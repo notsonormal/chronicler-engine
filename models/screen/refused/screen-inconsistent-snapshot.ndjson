@@ -1,0 +1,8 @@
+{"step":"Start","fields":{"games":["1","2"],"active":"1","exists":[true,false],"busy":[false,false]}}
+{"step":"BusyStart","fields":{"game":"1","bumps":1,"pending":true}}
+{"step":"Bump","fields":{"rev":1}}
+{"step":"ScreenBegin","fields":{"req":"r1","rev":1}}
+{"step":"ScreenSnapshot","fields":{"req":"r1","game":"1","dataVer":1,"busy":true,"pending":true}}
+{"step":"BusyEnd","fields":{"game":"1","bumps":1}}
+{"step":"Bump","fields":{"rev":2}}
+{"step":"ScreenRespond","fields":{"req":"r1","stamp":1,"game":"1","dataVer":1,"busy":false,"pending":true}}

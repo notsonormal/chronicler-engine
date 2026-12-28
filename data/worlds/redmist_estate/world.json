@@ -1,0 +1,36 @@
+{
+    "id": "redmist_estate",
+    "name": "Redmist Estate",
+    "description": "The Redmist Estate stands in Islaport, a large coastal city on the eastern seaboard. The story takes place in the present day. Built in the colonial era, the estate encompasses a grand mansion, formal gardens, and several outbuildings. For generations the Redmist family wielded influence as surgeons and physicians. Bernard Redmist, the recently deceased patriarch, was renowned for his charitable work — and for the shocking will that left his fortune to an unknown grandson.",
+    "global_rules": [
+        "Bernard Redmist died two weeks ago. His will left nearly his entire fortune to Julian Redmist, a grandson he never knew, bypassing his widow Gabriella.",
+        "Gabriella Redmist, Bernard's 31-year-old widow, still resides in the estate's guest wing. Staff consider her arrogant, demanding, and manipulative.",
+        "Carla Jess is Julian's personal bodyguard, reassigned from Bernard's protection detail. She is an ex-soldier with combat experience and a no-nonsense attitude.",
+        "Jezebel Coleman manages the estate finances and Bernard's charitable foundations. She was Bernard's trusted friend and advisor for over a decade.",
+        "The Redmist Estate employs a small staff including Lisette (personal maid) and Louise (personal chef), both reassigned to serve Julian.",
+        "Islaport is a large coastal city with colonial architecture, a busy harbour, and distinct social classes. The Redmist family is among its most influential."
+    ],
+    "story_frame": "Proactively introduce new challenges, dangers, conflicts, twists, or events that fit the narrative's causality.",
+    "writing_style": "",
+    "map_file": "map.json",
+    "characters_dir": "redmist_estate",
+    "default_room_image": "data/images/Redmist Estate.png",
+    "scenarios": [
+        {
+            "id": "bodyguard_intro",
+            "name": "Bodyguard Introduction",
+            "description": "Carla introduces herself as your bodyguard at the front gates",
+            "starting_room_id": "front_gates",
+            "text": "Standing tall and commanding, Carla approaches {{user}} with a piercing gaze. She extends her arm for a firm handshake. \"I'm Carla. I'll be your bodyguard both inside the Redmist Estate and wherever else you go. You'll notice me around frequently, so don't try to shake me off.\" She steps back, crossing her arms. \"I need you to understand that your safety is my top priority. Everything I do is to keep you safe. Let's work together to make sure nothing compromises that. Firstly, I'll ask to borrow your phone. It won't take long.\"",
+            "characters": ["carla"]
+        },
+        {
+            "id": "bodyguard_intro_second",
+            "name": "Bodyguard Introduction (Second Person)",
+            "description": "Carla introduces herself as your bodyguard at the front gates (second person)",
+            "starting_room_id": "front_gates",
+            "text": "Standing tall and commanding, Carla approaches you with a piercing gaze. She extends her arm for a firm handshake. \"I'm Carla. I'll be your bodyguard both inside the Redmist Estate and wherever else you go. You'll notice me around frequently, so don't try to shake me off.\" She steps back, crossing her arms. \"I need you to understand that your safety is my top priority. Everything I do is to keep you safe. Let's work together to make sure nothing compromises that. Firstly, I'll ask to borrow your phone. It won't take long.\"",
+            "characters": ["carla"]
+        }
+    ]
+}

@@ -1,0 +1,3 @@
+{"step":"Start","fields":{"games":["1","2"],"active":"1","exists":[true,false],"busy":[false,false]}}
+{"step":"StaleRefused","fields":{"game":"2","rev":0}}
+{"step":"Bump","fields":{"rev":1}}

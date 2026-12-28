@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en" data-poll-ms="1000">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chronicler Engine</title>
+    <script src="/assets/htmx.min.js"></script>
+    <script src="/assets/idiomorph-ext.min.js"></script>
+    <link rel="stylesheet" href="/assets/styles.css" />
+    <link rel="stylesheet" href="/assets/worlds.css" />
+    <link rel="stylesheet" href="/assets/games.css" />
+  </head>
+  <body>
+    <!-- Icons are Lucide (ISC; the Feather-derived ones MIT); licence text in /assets/LICENSE-lucide.txt. -->
+    <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+      <symbol id="i-pencil" viewBox="0 0 24 24">
+        <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+        <path d="m15 5 4 4" />
+      </symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M10 11v6" />
+        <path d="M14 11v6" />
+        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+        <path d="M3 6h18" />
+        <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24">
+        <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+      </symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24">
+        <path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z" />
+      </symbol>
+      <symbol id="i-refresh-cw" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+        <path d="M21 3v5h-5" />
+        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+        <path d="M8 16H3v5" />
+      </symbol>
+      <symbol id="i-rotate-ccw" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+        <path d="M3 3v5h5" />
+      </symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24">
+        <path d="m15 18-6-6 6-6" />
+      </symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24">
+        <path d="m9 18 6-6-6-6" />
+      </symbol>
+      <symbol id="i-chevron-up" viewBox="0 0 24 24">
+        <path d="m18 15-6-6-6 6" />
+      </symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5" />
+      </symbol>
+      <symbol id="i-wand-sparkles" viewBox="0 0 24 24">
+        <path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" />
+        <path d="m14 7 3 3" />
+        <path d="M5 6v4" />
+        <path d="M19 14v4" />
+        <path d="M10 2v2" />
+        <path d="M7 8H3" />
+        <path d="M21 16h-4" />
+        <path d="M11 3H9" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24">
+        <path d="M18 6 6 18" />
+        <path d="m6 6 12 12" />
+      </symbol>
+      <symbol id="i-send" viewBox="0 0 24 24">
+        <path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" />
+        <path d="m21.854 2.147-10.94 10.939" />
+      </symbol>
+      <symbol id="i-loader-circle" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+      </symbol>
+      <symbol id="i-spell-check" viewBox="0 0 24 24">
+        <path d="m20 15-5.5 5.5L12 18" />
+        <path d="m4 16 6-12 5.115 10.23" />
+        <path d="M6 12h8" />
+      </symbol>
+      <symbol id="i-map-pin" viewBox="0 0 24 24">
+        <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
+        <circle cx="12" cy="10" r="3" />
+      </symbol>
+      <symbol id="i-triangle-alert" viewBox="0 0 24 24">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+      </symbol>
+      <symbol id="i-ellipsis" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="1" />
+        <circle cx="19" cy="12" r="1" />
+        <circle cx="5" cy="12" r="1" />
+      </symbol>
+      <symbol id="i-square" viewBox="0 0 24 24">
+        <rect x="6" y="6" width="12" height="12" rx="2" />
+      </symbol>
+      <symbol id="i-list" viewBox="0 0 24 24">
+        <path d="M3 12h.01" />
+        <path d="M3 18h.01" />
+        <path d="M3 6h.01" />
+        <path d="M8 12h13" />
+        <path d="M8 18h13" />
+        <path d="M8 6h13" />
+      </symbol>
+      <symbol id="i-user-round" viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="5" />
+        <path d="M20 21a8 8 0 0 0-16 0" />
+      </symbol>
+      <symbol id="i-compass" viewBox="0 0 24 24">
+        <path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z" />
+        <circle cx="12" cy="12" r="10" />
+      </symbol>
+      <symbol id="i-chevrons-right" viewBox="0 0 24 24">
+        <path d="m6 17 5-5-5-5" />
+        <path d="m13 17 5-5-5-5" />
+      </symbol>
+    </svg>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <div class="header-bar">
+      <div class="header" id="header" data-part="header"></div>
+    </div>
+    <div id="failure-banner" class="failure-banner" role="status" hidden>
+      <div
+        id="failure-banner-degraded"
+        class="failure-banner-degraded"
+        data-part="failure-banner"
+      ></div>
+      <div id="failure-banner-unreachable" class="failure-banner-unreachable"></div>
+    </div>
+    <!-- Outside [data-part] so screen loads do not clear request notices. -->
+    <div id="notice" class="notice" role="alert" hidden>
+      <div class="notice-report" data-error-slot="notice" data-report></div>
+      <button type="button" class="notice-close" data-close-notice aria-label="Close the notice">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+    </div>
+    <div class="tab-bar" role="tablist" aria-label="Dashboard sections">
+      <button class="tab active" role="tab" id="tab-game" aria-controls="game-tab" aria-selected="true" data-tab="game">Game</button>
+      <button class="tab" role="tab" id="tab-settings" aria-controls="settings-tab" aria-selected="false" data-tab="settings">Settings</button>
+      <button class="tab" role="tab" id="tab-prompt-presets" aria-controls="prompt-presets-tab" aria-selected="false" data-tab="prompt-presets">Prompt Presets</button>
+      <button class="tab" role="tab" id="tab-worlds" aria-controls="worlds-tab" aria-selected="false" data-tab="worlds">Worlds</button>
+      <button class="tab" role="tab" id="tab-games" aria-controls="games-tab" aria-selected="false" data-tab="games">Games</button>
+      <button class="tab" role="tab" id="tab-llm-messages" aria-controls="llm-messages-tab" aria-selected="false" data-tab="llm-messages">LLM Messages</button>
+    </div>
+    <main id="main-content" class="main-content" tabindex="-1">
+    <div class="tab-content active" id="game-tab" role="tabpanel" aria-labelledby="tab-game">
+      <div class="main-container">
+        <div
+          class="story-log"
+          id="story-log"
+          tabindex="0"
+          aria-label="Story log"
+          data-part="story-log"
+        ></div>
+        <div class="visual-sidebar" data-part="visual-sidebar"></div>
+        <!-- #rewrite-form sits outside [data-part] so screen loads preserve what the player types. -->
+        <aside
+          id="rewrite-panel"
+          class="rewrite-panel"
+          aria-labelledby="rewrite-title"
+          data-report-slot="rewrite"
+          hidden
+        >
+          <div class="rewrite-header">
+            <h2 class="rewrite-title" id="rewrite-title">Rewrite</h2>
+            <button type="button" class="rewrite-close" title="Close" aria-label="Close the Rewrite panel">
+              <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+            </button>
+          </div>
+          <div class="rewrite-refusal" data-error-slot="rewrite" role="alert" hidden></div>
+          <div class="rewrite-part" data-part="rewrite-panel" hidden></div>
+          <form
+            id="rewrite-form"
+            class="rewrite-composer"
+            hx-post="/rewrite"
+            hx-swap="none"
+            hx-sync="this:drop"
+          >
+            <input type="hidden" name="message" value="" />
+            <label class="visually-hidden" for="rewrite-request">Request</label>
+            <textarea
+              id="rewrite-request"
+              name="request"
+              rows="2"
+              placeholder="Ask for a change…"
+            ></textarea>
+            <button type="submit" id="rewrite-send" class="rewrite-send" title="Send" aria-label="Send the request" aria-disabled="true">
+              <svg class="icon" aria-hidden="true"><use href="#i-send"></use></svg>
+            </button>
+          </form>
+        </aside>
+      </div>
+
+      <div id="options-dock" data-part="options-dock"></div>
+      <div class="action-area" id="action-area">
+        <div id="action-preview" class="action-preview"></div>
+        <div class="more-wrap" id="more-actions">
+          <div id="more-actions-control" data-part="more-actions-control"></div>
+          <div
+            class="more-actions-menu"
+            id="more-actions-menu"
+            role="menu"
+            aria-label="More actions"
+            tabindex="-1"
+            hidden
+          >
+            <button
+              type="button"
+              class="more-menu-item"
+              id="menu-action-options"
+              role="menuitem"
+              tabindex="-1"
+              data-action="prefix"
+              data-prefix="/options"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg>
+              <span class="more-menu-text">
+                <span class="more-menu-name">Options</span>
+                <span class="more-menu-desc">Offer Options you can pick</span>
+              </span>
+              <span class="more-menu-cmd">/options</span>
+            </button>
+            <button
+              type="button"
+              class="more-menu-item"
+              id="menu-action-impersonate"
+              role="menuitem"
+              tabindex="-1"
+              data-action="prefix"
+              data-prefix="/impersonate"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#i-user-round"></use></svg>
+              <span class="more-menu-text">
+                <span class="more-menu-name">Impersonate</span>
+                <span class="more-menu-desc">The narrator writes your next Action</span>
+              </span>
+              <span class="more-menu-cmd">/impersonate</span>
+            </button>
+            <button
+              type="button"
+              class="more-menu-item"
+              id="menu-action-guide"
+              role="menuitem"
+              tabindex="-1"
+              data-action="prefix"
+              data-prefix="/guide"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#i-compass"></use></svg>
+              <span class="more-menu-text">
+                <span class="more-menu-name">Guide</span>
+                <span class="more-menu-desc">Steer the next Narration</span>
+              </span>
+              <span class="more-menu-cmd">/guide</span>
+            </button>
+            <hr class="more-menu-divider" />
+            <button
+              type="button"
+              class="more-menu-item"
+              id="menu-action-autoplay"
+              role="menuitem"
+              tabindex="-1"
+              aria-expanded="false"
+              aria-controls="autoplay-form"
+              data-action="toggle-autoplay"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+              <span class="more-menu-text">
+                <span class="more-menu-name">Autoplay…</span>
+                <span class="more-menu-desc">The engine plays for you</span>
+              </span>
+            </button>
+            <form
+              id="autoplay-form"
+              class="more-autoplay-panel"
+              hx-post="/autoplay"
+              hx-swap="none"
+              hx-sync="this:drop"
+              hx-on::after-request="onAutoplayAfterRequest(event)"
+              hidden
+            >
+              <div class="cycles">
+                <label class="cycles-label" for="autoplay-cycles">Cycles</label>
+                <input
+                  id="autoplay-cycles"
+                  type="number"
+                  name="cycles"
+                  value="10"
+                  min="1"
+                  max="100"
+                  step="1"
+                />
+                <span id="autoplay-start-control" data-part="autoplay-start-control"></span>
+              </div>
+              <div class="inline-error-slot" data-error-slot="autoplay" hidden></div>
+            </form>
+          </div>
+        </div>
+        <form
+          id="command-form"
+          hx-post="/action/check"
+          hx-target="#action-preview"
+          hx-swap="innerHTML"
+          hx-sync="this:drop"
+          hx-on::before-request="onCommandBeforeRequest()"
+          hx-on::after-request="onCommandAfterRequest(event)"
+          hx-on::on-load-error="onCommandLoadError()"
+        >
+          <label class="visually-hidden" for="command-input">Action</label>
+          <input
+            id="command-input"
+            type="text"
+            name="command"
+            placeholder="Enter an action..."
+            autocomplete="off"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="slash-menu"
+            aria-autocomplete="list"
+          />
+          <div class="inline-error-slot" data-error-slot="action" hidden></div>
+        </form>
+        <div id="send-control" data-part="send-control"></div>
+        <div id="autoplay-controls" data-part="autoplay-controls"></div>
+        <div class="status thinking" id="action-status"></div>
+        <div
+          class="status"
+          id="status-display"
+          data-part="status-display"
+        ></div>
+      </div>
+      <div
+        id="restore-notice"
+        class="restore-notice"
+        role="status"
+        aria-live="polite"
+      ></div>
+      <!-- Separate regions so a load does not re-announce unchanged content. -->
+      <div
+        id="narration-announcer"
+        class="visually-hidden"
+        role="status"
+        aria-live="polite"
+      ></div>
+      <div
+        id="options-announcer"
+        class="visually-hidden"
+        role="status"
+        aria-live="polite"
+      ></div>
+      <div
+        id="status-announcer"
+        class="visually-hidden"
+        role="status"
+        aria-live="polite"
+      ></div>
+      <div
+        id="status-error-announcer"
+        class="visually-hidden"
+        role="alert"
+      ></div>
+    </div>
+    <div class="tab-content" id="settings-tab" role="tabpanel" aria-labelledby="tab-settings">
+      <div class="settings-panel" data-part="settings"></div>
+    </div>
+    <div class="tab-content" id="prompt-presets-tab" role="tabpanel" aria-labelledby="tab-prompt-presets">
+      <div class="prompt-presets-panel" data-part="prompt-presets"></div>
+    </div>
+    <div class="tab-content" id="worlds-tab" role="tabpanel" aria-labelledby="tab-worlds">
+      <div class="worlds-panel" data-part="worlds"></div>
+    </div>
+    <div class="tab-content" id="games-tab" role="tabpanel" aria-labelledby="tab-games">
+      <div class="games-panel" data-part="games"></div>
+    </div>
+    <div class="tab-content" id="llm-messages-tab" role="tabpanel" aria-labelledby="tab-llm-messages">
+      <div class="llm-messages-panel" data-part="llm-messages"></div>
+    </div>
+    </main>
+    <dialog id="edit-dialog" aria-labelledby="edit-dialog-title">
+      <div id="edit-dialog-body"></div>
+      <div id="edit-dialog-status" class="edit-dialog-status" role="status"></div>
+    </dialog>
+
+
+    <!-- The markup of the server's `error_disclosure`, which `dashboard-errors.js` clones. A guardrail compares the two, and no whitespace may sit between the tags. -->
+    <template id="error-disclosure"><div class="error-disclosure"><span class="error-disclosure-message"><span class="error-disclosure-text"></span></span><button type="button" class="error-details-toggle" aria-expanded="false" data-keep="aria-expanded">Details</button><div class="error-detail-popover" hidden data-keep="hidden style"><pre class="error-detail-raw"></pre></div></div></template>
+    <script src="/assets/dashboard-errors.js"></script>
+    <script src="/assets/dashboard-screen.js"></script>
+    <script src="/assets/dashboard-saves.js"></script>
+    <script src="/assets/dashboard-action-area.js"></script>
+    <script src="/assets/dashboard-story-log.js"></script>
+    <script src="/assets/dashboard-slash-menu.js"></script>
+    <script src="/assets/dashboard-more-actions.js"></script>
+    <script src="/assets/dashboard-panels.js"></script>
+    <script src="/assets/dashboard-dialog.js"></script>
+    <script src="/assets/dashboard-card-editor.js"></script>
+    <script src="/assets/dashboard-game-settings.js"></script>
+    <script src="/assets/dashboard-rewrite.js"></script>
+    <script src="/assets/dashboard-room.js"></script>
+  </body>
+</html>

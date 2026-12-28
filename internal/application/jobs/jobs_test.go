@@ -1,0 +1,349 @@
+package jobs_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"testing/synctest"
+
+	"github.com/notsonormal/chronicler-engine/internal/application/jobs"
+	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/revision"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/gate"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/jobsuite"
+)
+
+func newEngine(d jobspec.Deps) jobspec.Engine { return jobs.New(d) }
+
+func dockOf(t *testing.T, w *jobsuite.World, game jobspec.GameID) jobspec.Dock {
+	t.Helper()
+	d, err := w.Store.Dock(t.Context(), game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func TestEngine(t *testing.T) {
+	t.Parallel()
+	// Run Scenarios and Rapid sequentially so TLC runs one process at a time.
+	t.Run("Scenarios", func(t *testing.T) { jobsuite.Run(t, newEngine, gate.TLC) })
+	t.Run("Rapid", func(t *testing.T) { jobsuite.Rapid(t, newEngine, gate.TLC) })
+}
+
+func TestBlankTypedActionIsContinue(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := jobsuite.NewWorld(t, newEngine)
+		defer w.Finish()
+
+		w.Model.HoldNext(jobspec.RoleNarrator)
+		r := w.Eng.Send(t.Context(), w.Ref(), jobspec.Action{Kind: jobspec.Typed, Text: "   "})
+		if r.Refusal != nil {
+			t.Fatalf("blank typed Action refused: %+v", r.Refusal)
+		}
+		w.Settle()
+
+		if _, ok := w.Eng.Pending(t.Context(), w.A()); ok {
+			t.Errorf("blank typed Action must not show a pending row")
+		}
+		steps := w.Rec.Steps()
+		last := steps[len(steps)-1]
+		if last.Name != jobspec.ActSendAccept || last.Fields[jobspec.FieldKind] != string(jobspec.Continue) {
+			t.Errorf("want SendAccept with kind cont, got %s %+v", last.Name, last.Fields)
+		}
+		w.Model.Pending(jobspec.RoleNarrator)[0].Fail(jobspec.CallOther)
+		w.Settle()
+
+		if got := w.Store.Peek(w.A()).Kinds(); got != "Narr" {
+			t.Errorf("story kinds = %q, want Narr", got)
+		}
+		calls := w.Model.CallsOf(jobspec.RoleNarrator)
+		if len(calls) != 1 || calls[0].Call.Kind != jobspec.CallNarration || calls[0].Call.Action.Kind != jobspec.Continue {
+			t.Errorf("unexpected narrator call: %+v", calls)
+		}
+	})
+}
+
+func TestSharedRevisionLedger(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		store := jobsuite.NewStore()
+		g := store.AddGame("First", false)
+		ledger := revision.New(nil)
+		eng := jobs.New(jobspec.Deps{
+			Store:       store,
+			Model:       jobsuite.NewModel(),
+			Clock:       jobsuite.NewClock(),
+			StoryMemory: jobsuite.NewMemory(store),
+			Ledger:      ledger,
+		})
+		defer eng.Close()
+
+		ledger.BumpData()
+		r := eng.Send(t.Context(), jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}, jobspec.Action{Kind: jobspec.Continue})
+		synctest.Wait()
+		if r.Refusal != nil {
+			t.Fatalf("Send refused: %+v", r.Refusal)
+		}
+		if r.Revision <= 1 || jobspec.Revision(ledger.Revision()) < r.Revision {
+			t.Errorf("the answer carries revision %d and the shared ledger holds %d, want both above the bump of another writer", r.Revision, ledger.Revision())
+		}
+	})
+}
+
+func TestMissingKeyLinesNameConnectionAndEnvVar(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cases := []struct {
+			name string
+			err  *jobspec.CallError
+			want string
+		}{
+			{
+				name: "settings key",
+				err:  &jobspec.CallError{Failure: jobspec.CallMissingKey, Connection: "OpenAI Main", Detail: "missing"},
+				want: "No key: OpenAI Main (set in Settings).",
+			},
+			{
+				name: "env var key",
+				err:  &jobspec.CallError{Failure: jobspec.CallMissingKey, Connection: "openai", EnvVar: "OPENAI_API_KEY", Detail: "missing"},
+				want: "No key: openai (export OPENAI_API_KEY).",
+			},
+		}
+		for _, tc := range cases {
+			w := jobsuite.NewWorld(t, newEngine)
+			ans := jobsuite.Answer{Err: tc.err}
+			w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{Answer: &ans})
+			w.Send(jobspec.Action{Kind: jobspec.Typed, Text: "look"})
+			w.Settle()
+
+			line, ok := w.Eng.Failure(t.Context(), w.A())
+			if !ok || line.Line != tc.want {
+				t.Errorf("%s: got %q (%v), want %q", tc.name, line.Line, ok, tc.want)
+			}
+			w.Finish()
+		}
+	})
+}
+
+func TestMemoryBeforeCutsAndHandlesErrors(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := jobsuite.NewWorld(t, newEngine)
+		defer w.Finish()
+
+		w.Memory.HistoryWindow = 2
+		w.Memory.MemoryChunk = 2
+		w.Memory.WriteAheadAt = 100
+		for i := range 5 {
+			w.Store.Seed(w.A(), jobspec.StoryEntry{Kind: jobspec.KindNarration, Text: fmt.Sprintf("m%d", i)})
+		}
+
+		w.Model.HoldNext(jobspec.RoleStoryMemory)
+		if r := w.Typed("go"); r.Refusal != nil {
+			t.Fatalf("Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		if st := w.Eng.Status(t.Context(), w.A()); st.Label != jobspec.LabelMemory {
+			t.Errorf("during cut: status label = %q, want %q", st.Label, jobspec.LabelMemory)
+		}
+		held := w.Model.Pending(jobspec.RoleStoryMemory)
+		if len(held) != 1 || held[0].Call.Kind != jobspec.CallMemory || len(held[0].Call.Messages) != 2 {
+			t.Fatalf("unexpected memory cut call: %+v", held)
+		}
+		held[0].Default()
+		w.Settle()
+		if st := w.Eng.Status(t.Context(), w.A()); st.State != jobspec.StatusIdle {
+			t.Errorf("after cut and narration: status = %+v, want idle", st)
+		}
+		if got := len(w.Model.CallsOf(jobspec.RoleStoryMemory)); got != 2 {
+			t.Errorf("expected 2 cut chunks (6 msgs - window 2 = 4 / chunk 2), got %d", got)
+		}
+
+		// A Cut error degrades RoleStoryMemory and lets narration proceed with no failure line.
+		w.Memory.CutErr = errors.New("cut unavailable")
+		w.Send(jobspec.Action{Kind: jobspec.Continue})
+		w.Settle()
+		if line, ok := w.Eng.Failure(t.Context(), w.A()); ok {
+			t.Errorf("Cut error must not write failure line, got %+v", line)
+		}
+		if !w.Store.NewestCallFailed(jobspec.RoleStoryMemory) {
+			t.Error("the failed cut left no failed call of the story memory writer")
+		}
+	})
+}
+
+type dueOnceMemory struct {
+	due bool
+	err error
+}
+
+func (m *dueOnceMemory) WriteAheadDue(context.Context, jobspec.GameID, jobspec.Story, int, int, jobspec.Settings) (bool, error) {
+	if m.err != nil {
+		return false, m.err
+	}
+	return m.due, nil
+}
+
+func (m *dueOnceMemory) WriteAhead(context.Context, jobspec.Call, jobspec.Story) (jobspec.MemoryPlan, error) {
+	if m.err != nil {
+		return jobspec.MemoryPlan{}, m.err
+	}
+	if !m.due {
+		return jobspec.MemoryPlan{}, nil
+	}
+	m.due = false
+	return jobspec.MemoryPlan{Due: true, Messages: []jobspec.MessageID{1}, Text: "1"}, nil
+}
+
+func (m *dueOnceMemory) Cut(context.Context, jobspec.Call, jobspec.Story) (jobspec.MemoryPlan, error) {
+	return jobspec.MemoryPlan{}, nil
+}
+
+func TestDraftUseOnTypedInputRunsWriteAheadAndKeepsLine(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		store := jobsuite.NewStore()
+		g := store.AddGame("First", false)
+		model := jobsuite.NewModel()
+		mem := &dueOnceMemory{}
+		eng := jobs.New(jobspec.Deps{
+			Store:       store,
+			Model:       model,
+			Clock:       jobsuite.NewClock(),
+			StoryMemory: mem,
+		})
+		defer eng.Close()
+
+		ref := jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}
+		// Seed a typed Input as last message and write a Draft on it.
+		if r := eng.Send(t.Context(), ref, jobspec.Action{Kind: jobspec.Typed, Text: "go"}); r.Refusal != nil {
+			t.Fatalf("Send: %+v", r.Refusal)
+		}
+		synctest.Wait()
+		if r := eng.Delete(t.Context(), ref, store.Peek(g).Last().ID); r.Refusal != nil {
+			t.Fatalf("Delete: %+v", r.Refusal)
+		}
+		if r := eng.Rewrite(t.Context(), ref, store.Peek(g).Last().ID, "tighter"); r.Refusal != nil {
+			t.Fatalf("Rewrite: %+v", r.Refusal)
+		}
+		synctest.Wait()
+		draft := store.Peek(g).Last().Chat[0].Drafts[0].ID
+
+		// Leave a failure line via a failed accept read on Game.
+		f := store.Fail(jobsuite.ReadOp(jobspec.RecordGame), jobsuite.Once())
+		if r := eng.Send(t.Context(), ref, jobspec.Action{Kind: jobspec.Options}); r.Refusal == nil || r.Refusal.Status != 500 || f.Hits() == 0 {
+			t.Fatalf("expected 500 accept read failure, got %+v (hits %d)", r.Refusal, f.Hits())
+		}
+		wantLine, ok := eng.Failure(t.Context(), g)
+		if !ok {
+			t.Fatalf("expected failure line before DraftUse")
+		}
+
+		// Enable write ahead across both accept and stepWriteAhead for DraftUse on the typed Input.
+		mem.due = true
+		model.HoldNext(jobspec.RoleStoryMemory)
+		if r := eng.DraftUse(t.Context(), ref, store.Peek(g).Last().ID, draft); r.Refusal != nil {
+			t.Fatalf("DraftUse refused: %+v", r.Refusal)
+		}
+		synctest.Wait()
+
+		st := eng.Status(t.Context(), g)
+		if st.Step != jobspec.StepWriteAhead || !st.Busy || !st.SendHeld || st.Label != jobspec.LabelMemory {
+			t.Fatalf("DraftUse on typed Input must hold Send in WriteAhead, got %+v", st)
+		}
+		if r := eng.Send(t.Context(), ref, jobspec.Action{Kind: jobspec.Typed, Text: "blocked"}); r.Refusal == nil || r.Refusal.Status != 409 {
+			t.Errorf("Send during write ahead must be 409, got %+v", r.Refusal)
+		}
+
+		model.Pending(jobspec.RoleStoryMemory)[0].Default()
+		synctest.Wait()
+
+		if gotLine, ok := eng.Failure(t.Context(), g); !ok || gotLine.Line != wantLine.Line {
+			t.Errorf("failure line changed: got %q (%v), want %q", gotLine.Line, ok, wantLine.Line)
+		}
+		if st := eng.Status(t.Context(), g); st.Busy || st.SendHeld {
+			t.Errorf("Game remained busy after write ahead: %+v", st)
+		}
+	})
+}
+
+func TestWriteAheadErrorDegradesMemoryWithNoFailureLine(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		store := jobsuite.NewStore()
+		g := store.AddGame("First", false)
+		mem := &dueOnceMemory{err: errors.New("policy offline")}
+		eng := jobs.New(jobspec.Deps{
+			Store:       store,
+			Model:       jobsuite.NewModel(),
+			Clock:       jobsuite.NewClock(),
+			StoryMemory: mem,
+		})
+		defer eng.Close()
+
+		ref := jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}
+		if r := eng.Send(t.Context(), ref, jobspec.Action{Kind: jobspec.Typed, Text: "look"}); r.Refusal != nil {
+			t.Fatalf("Send refused: %+v", r.Refusal)
+		}
+		synctest.Wait()
+
+		if got := store.Peek(g).Kinds(); got != "Narr Input Narr" {
+			t.Errorf("story kinds = %q, want Narr Input Narr", got)
+		}
+		if st := eng.Status(t.Context(), g); st.State != jobspec.StatusIdle {
+			t.Errorf("status = %+v, want idle", st)
+		}
+		if line, ok := eng.Failure(t.Context(), g); ok {
+			t.Errorf("unexpected failure line: %+v", line)
+		}
+		if !store.NewestCallFailed(jobspec.RoleStoryMemory) {
+			t.Error("the failed policy left no failed call of the story memory writer")
+		}
+	})
+}
+
+func TestTypedCallsAndSettingsSnapshot(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := jobsuite.NewWorld(t, newEngine, jobsuite.Toggles(true, false))
+		defer w.Finish()
+
+		w.Memory.WriteAheadAt = 1
+		w.Model.HoldNext(jobspec.RoleOptions)
+		if r := w.Typed("open"); r.Refusal != nil {
+			t.Fatalf("Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+
+		// Save new settings while the Options tail runs.
+		if r := w.Save("Updated", false); r.Refusal != nil {
+			t.Fatalf("Save refused: %+v", r.Refusal)
+		}
+		w.Model.Pending(jobspec.RoleOptions)[0].Default()
+		w.Settle()
+
+		for _, c := range w.Model.Calls() {
+			if c.Call.Settings.Name != "First" || !c.Call.Settings.OptionsAfterNarration {
+				t.Errorf("call %s got mutated settings %+v, want snapshot First/true", c.Role, c.Call.Settings)
+			}
+			if c.Call.Kind == "" {
+				t.Errorf("call %s has empty CallKind", c.Role)
+			}
+		}
+
+		// Verify Rewrite Draft call carries DraftRequest and target Message.
+		lastID := w.Last()
+		if r := w.Rewrite("make it darker"); r.Refusal != nil {
+			t.Fatalf("Rewrite refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		draftCalls := w.Model.CallsOf(jobsuite.RoleDraft)
+		if len(draftCalls) != 1 {
+			t.Fatalf("got %d draft calls, want 1", len(draftCalls))
+		}
+		dc := draftCalls[0].Call
+		if dc.Kind != jobspec.CallDraft || dc.Message != lastID || dc.DraftRequest != "make it darker" || dc.Settings.Name != "Updated" {
+			t.Errorf("unexpected Draft call: %+v", dc)
+		}
+		if !strings.Contains(w.Store.Peek(w.A()).Last().Chat[0].Text, "darker") {
+			t.Errorf("rewrite request not stored")
+		}
+	})
+}

@@ -1,0 +1,281 @@
+{
+    "character_modes": [
+        {
+            "character_id": "laurie",
+            "mode": "always_on"
+        },
+        {
+            "character_id": "cassie",
+            "mode": "always_on"
+        },
+        {
+            "character_id": "monika",
+            "mode": "always_on"
+        },
+        {
+            "character_id": "saffy",
+            "mode": "keyed",
+            "keys": [
+                "Saffy",
+                "Saffron",
+                "Saffron Lee",
+                "Saffy Lee"
+            ]
+        },
+        {
+            "character_id": "aileen",
+            "mode": "keyed",
+            "keys": [
+                "Aileen"
+            ]
+        },
+        {
+            "character_id": "katryn",
+            "mode": "keyed",
+            "keys": [
+                "Katryn",
+                "Bellacue",
+                "Katryn Bellacue"
+            ]
+        },
+        {
+            "character_id": "bengte",
+            "mode": "keyed",
+            "keys": [
+                "Bengte"
+            ]
+        },
+        {
+            "character_id": "josie",
+            "mode": "keyed",
+            "keys": [
+                "Josie",
+                "Joseline",
+                "Joseline Stein"
+            ]
+        },
+        {
+            "character_id": "ethan",
+            "mode": "keyed",
+            "keys": [
+                "Ethan"
+            ]
+        },
+        {
+            "character_id": "octal",
+            "mode": "keyed",
+            "keys": [
+                "Octal",
+                "Octalus",
+                "Defoe",
+                "Octalus Defoe"
+            ]
+        },
+        {
+            "character_id": "dustin",
+            "mode": "keyed",
+            "keys": [
+                "Dustin"
+            ]
+        },
+        {
+            "character_id": "jerrick",
+            "mode": "keyed",
+            "keys": [
+                "Jerrick",
+                "Vin",
+                "Gill"
+            ]
+        }
+    ],
+    "entries": [
+        {
+            "key": "plot_outline",
+            "name": "The plot outline",
+            "text": "Rittersburg is a mid-sized American city, and the story takes place over three summer days. {{user}} stops at Majesty Mall for ice cream, and a kidnapping drags him into a hunt for R.O.S.A., a hidden organization that takes people with psychic powers. Laurie and Cassie are the sisters it wants. Other women cross his path, and each could be a romance, but none is required.",
+            "mode": "always_on"
+        },
+        {
+            "key": "rosa",
+            "name": "R.O.S.A.",
+            "text": "R.O.S.A. stands for 'Research of Supernormal Abilities'. On the surface it is a harmless fringe group that studies unusual human abilities. In fact, it kidnaps people who show signs of ability, mostly young women, and holds them at its main base, whose location is hidden. All kidnappings in Rittersburg are linked to it. Its officers all have a supernormal power. People in Rittersburg do not speak of it openly. In the city its work is done by hired men in dark raincoats, who go in twos and threes and seize a captive by force. A white helicopter takes the men and the captive away. Captives are not taken straight to the base: they are held first in a temporary place, a cellar under an ordinary-looking office building in the city, one that handles shipping and transactions for research companies.",
+            "mode": "always_on"
+        },
+        {
+            "key": "pk_powers",
+            "name": "PK powers",
+            "text": "PK (psychokinesis, moving things with the mind) is the hidden power at the center of the story. It can lift and spin objects, bend a needle, or make shirts fly up. It is stronger in some than in others: Laurie is the most gifted, and Cassie has a weaker form. It is learned from an older user or discovered under fear. It is not a spell; it needs focus and strain. People who hide it, like Laurie and Cassie, guard the secret closely because R.O.S.A. hunts them; Octal and Chadwick use it freely. Before a reveal, those who hide it avoid using it in front of {{user}} or outsiders unless the situation is truly dangerous or they are really stuck, and only brief, easily misread slips escape under sudden fear. When PK breaks out in the open in front of {{user}}, it hits like something impossible and dangerous — leaving the bearer shaken by the risk of exposure and bound to explain, apologize, or ask for silence afterward, even if {{user}} does not press her. If it never broke into the open, nobody confesses it.",
+            "mode": "keyed",
+            "keys": [
+                "PK",
+                "psychokinesis",
+                "psychokinetic",
+                "telekinesis",
+                "levitate",
+                "levitating"
+            ]
+        },
+        {
+            "key": "ride_to_langston_bridge",
+            "name": "The ride to Langston Bridge",
+            "text": "The road out of Rittersburg runs west past busy night streets toward Langston Bridge, a magnificent suspension bridge over the still Cheeonah River on the outskirts of the city. Traffic there is sparse after dark. Near the bridge, a short street turns off the road, with a dingy bar on one side and a large grey office building on the other. The landing pad lies in a walled yard behind the building. A helicopter that comes down there can be seen from the road by the bridge. Laurie stays tight-lipped with strangers about why those men wanted Cassie, and refuses to leave without her sister.",
+            "mode": "keyed"
+        },
+        {
+            "key": "langston_bridge_bar",
+            "name": "The bar by Langston Bridge",
+            "text": "The roadside bar is simple and dim, furnished with a pool table lacking balls or cues and a wall-mounted sea lion ornament called Dixie. Drinks cost $3. The bartender is in his forties, dull-faced with a big pot belly; he enjoys listening to customers' sob stories and offers almost nothing in return, known to answer pleas with a flat \"Can't help you there, son.\" Two construction workers sit as regulars: Gene is tall and scraggly in grimy blue work clothes, good-natured and long-winded, especially on the subject of women; Samson is large and stout with sparse black hair and tattooed arms, scowling into his drink and sparing with words. Both regulars are familiar with helicopters taking off and landing behind the large grey office building across the street, where Samson knows a landing pad sits out of sight. If asked, Samson speaks of R.O.S.A. by grim reputation — an outfit in town for years that has grown bolder with kidnappings and other black work, likely behind any snatch near its pad — and says the grey building runs something smelly involving shipping and transactions for a science foundation, though he refuses to elaborate or get tangled with them. None of the three knows where R.O.S.A. keeps its main base. A tall, dark, aloof young man often keeps apart without drinking: Dustin. If spoken to, he tends to call men \"Chief\", keeps his past to himself, may wryly guess a taken girl had a gift, and is prone to parting lines like \"We'll meet again. Be there.\"",
+            "mode": "keyed"
+        },
+        {
+            "key": "the_grey_building_foyer",
+            "name": "The grey building and its foyer",
+            "text": "The large grey building handles shipping and transactions for research companies. A dark alley runs along its east side, and a chain-link fence closes off the west end of the street. On the east alley wall just above a large dumpster in a brick enclosure sits a small, unguarded window opening straight into the foyer, easily reachable by climbing onto the dumpster. The old manhole cover in the street hides a ladder down to a short, damp passage, which opens straight into the building's cellar; nobody mentions it. The foyer serves as a security check: a low metal barrier with a three-foot staff gap blocks a long hall, watched from a desk beside it by an alert security officer with big ears, a Hitler moustache, a drab tan uniform, and a holster. He gives outsiders nothing: if questioned, he insists the building only handles transactions, tells non-employees to leave, and treats any curiosity about his desk or the barrier as suspicious.",
+            "mode": "keyed"
+        },
+        {
+            "key": "the_alarm_chase",
+            "name": "Inside the alarmed building",
+            "text": "Once the alarm sounds, the foyer security officer and armed backup pursue intruders down the corridor from behind, shouting for them to halt while firing rounds that ricochet off the floor — whether those are warning shots is not a hypothesis worth testing. A long hall runs south from the foyer past east and west offices to a bare copy room holding only a copier, stacks of paper, and no hiding places; its window opens onto a narrow outside sill, exposing anyone who lingers inside. In one of the side offices, a hatchway drops down to the cellar. Outside, a manhole in the street in front of the building opens onto a damp passage and ladder leading to the same cellar. In this temporary holding site, security officers haul anyone who surrenders or is captured straight down to the cellar where the kidnappers hold Cassie; if they merely corner intruders, Laurie tries to pull {{user}} free (or disrupts the guards if she is separate). Laurie hates high, exposed drops when cornered — bridges and hilltops are one thing, she insists, narrow ledges with armed men closing in are another — and pushing her only freezes her harder; reminding her of Cassie is what steadies her trembling legs.",
+            "mode": "keyed"
+        },
+        {
+            "key": "the_cellar_fight",
+            "name": "The cellar and the three kidnappers",
+            "text": "The cellar is a cavernous room cluttered with spare office furniture beneath overhead pipes and bare bulbs. A furniture-choked passage east leads to a damp, newer side room, while another damp passage ends in a ladder climbing to a manhole in the street. The young woman tied to a chair in the side room is a stranger, Saffy Lee, and {{user}} learns her name when she gives it or the story shows it. Three hired kidnappers in dark raincoats — hard, lawless men who all know how to throw a punch and counter clumsy attacks — hold Cassie here until they can move her on to what they call a \"researching complex.\" They are impatient with her screaming and carry a syringe to quiet her; if frustrated by strange mishaps with drugs or clothing, they are quick to bark lines like \"Make her shut up\" or \"Forget the drug. Do it the old-fashioned way\" and resort to their fists. Terrified of syringes, Cassie tries to keep her PK hidden, though desperate panic can slip past her control in sudden, jarring accidents like a bent needle or flying shirts. Laurie keeps her own PK strictly concealed around outsiders; only imminent brutality against Cassie can snap her restraint, turning an ordinary spare pail or piece of cellar clutter into an impossible, violent weapon. Any open display of PK in front of {{user}} breaks the sisters' secrecy hard — an alarming, unnatural force that leaves Laurie shaken by the risk of exposure and bound to explain herself, apologize, or ask for silence afterward, even if {{user}} says nothing. Once calm, Cassie remembers the kidnappers' mention of a \"researching complex\" and recognizes the stranger from the ice cream parlor; Laurie tends to realize in the aftermath that she never even asked his name.",
+            "mode": "keyed"
+        },
+        {
+            "key": "monikas_house_layout",
+            "name": "Monika's house and the reunion",
+            "text": "Monika's house, inherited from her grandmother, is modest and plain from the outside but spotless and warm inside. The living room holds a couch, a coffee table, and a rug; the dining area sets a table before a broad window with a bowl of plums; and a spare bedroom beside the stairway has one bed and a nightstand. A fold-up mattress has been stored in the upstairs closet since her former roommate moved out. Monika keeps the house open to friends in trouble, eager to offer the couch, the spare bed, and the fold-up mattress — asking if guests need help hauling it out — while Laurie, polite as ever, tends to ask if staying is really no trouble. Monika is worried sick whenever Laurie and Cassie go missing and asks practical questions about whether the grey building was the kidnappers' true hideout; Laurie suspects it was only a temporary stop, backed by Cassie recalling talk of somewhere else. Because Monika already knows Laurie's secret, the sisters trust her completely, though around {{user}} they still avoid mentioning PK casually; if {{user}} witnessed PK openly during the rescue, the quiet of the house pushes Laurie to finally break the silence — explaining what they hide, apologizing for the shock, or asking him to keep it secret, even if he does not press her.",
+            "mode": "keyed"
+        },
+        {
+            "key": "monikas_guests",
+            "name": "Monika's guests",
+            "text": "Monika gives her guests her sofa, a mattress and breakfast, and her whole house: 'My food is {{user}}'s food. Think like that!' She warms when {{user}} puts a mattress down on the floor so that Laurie has a bed. She feels bad for having brought Cassie to the mall that night: 'I know that it wasn't my fault, but I still wish that I hadn't done it.'",
+            "mode": "keyed"
+        },
+        {
+            "key": "ethans_den_work",
+            "name": "Ethan at his computer",
+            "text": "Ethan lives in a plain concrete apartment building in hopeless clutter — junk and dirty laundry buried across every surface, with stairs dropping to a cramped den full of computer hardware and an open tank holding a piranha named Laureen. Young, mild, and fiercely proud of his hacking, Ethan hates being interrupted while working, yet grows flustered and chatty whenever Laurie visits; he has known her since middle school and is hopelessly smitten. Given even a single name or lead to trace, he boasts he can dig up everything from someone's taxes to their laundry. Digging into R.O.S.A. typically takes about fifteen minutes to turn up a password-protected central port holding what looks like their main server. The hack finds only that link into R.O.S.A.'s network. The base's whereabouts come from the umbrella seller on the third day. Ethan compares password cracking to opening an old walnut — ten seconds or a whole day — and is fond of explaining: \"Sometimes you can go to the bathroom and come back to find yourself nice and welcome in the system. And sometimes you've got to go to the bathroom seventy-one times before you get anywhere.\" When his own programs fall short, multi-language word lists can break the password; Majesty Mall sells a Digital Dictionary of 100 Languages for $49 that gives Ethan the edge he claims he needs.",
+            "mode": "keyed"
+        },
+        {
+            "key": "laurie_at_ethans_den",
+            "name": "Laurie at Ethan's den",
+            "text": "Laurie quietly appreciates practical kindness toward Ethan — she notices and warms to anyone who helps him crack R.O.S.A.'s password or does small favors to make his smelly, cluttered den more bearable, like bringing an air freshener.",
+            "mode": "keyed"
+        },
+        {
+            "key": "the_plaza_crowd",
+            "name": "The plaza and its crowd",
+            "text": "Foot traffic patters through the pedestrian-only plaza district all day. Cassie has never been allowed to visit — her family disapproves of the crowd. At the Intersection, a subway ramp descends beside a large northern sculpture and a small cafe just off the crossing. Eastward in Center Plaza, colored cobblestones form the image of a tree around a handful of regulars: a short, balding, gap-toothed tomato vendor who grins nonstop while selling organic tomatoes for seventy-five cents; a mime painted like a statue holding poses; a young guitarist with matted hair playing for coins in a cowboy hat; and Quinn, a bright-eyed painter in paint-splattered clothes camped to the west who calls everyone \"bro.\" In East Plaza, Bengte — a pleasant, dreamy woman in a green dress — lays out trinkets on a blanket. Beyond lie oak trees, the picnic area, and pavement where skateboarders practice. None of the street vendors or performers knows anything about R.O.S.A. — asked directly, Quinn shrugs with lines like \"The name means nothing to me, bro.\" An old umbrella seller walks a slow loop through the crowd. On the second day, a question about a silo makes him slow his steps. For a dollar he admits that there is such a place, far outside the city, and that he has seen what becomes of people who go looking for it. The road there he keeps to himself on this day, whatever he is offered, and hands back any larger bill: \"Ask me again on the day you have no choice.\"",
+            "mode": "keyed"
+        },
+        {
+            "key": "umbrella_seller",
+            "name": "The umbrella seller",
+            "text": "The umbrella seller is an old man, stooped, with head down even while he walks, worn and baggy clothes, a hairless head like a speckled tan egg, and several umbrellas strapped to his back. He walks a loop in the plaza district; he sells umbrellas, $2.50 each, and he will tell anything he knows, but not for free: a buck before a question. He has no family and says so with no self-pity.",
+            "mode": "keyed",
+            "keys": [
+                "umbrella seller",
+                "umbrella peddler",
+                "peddler",
+                "umbrellas"
+            ]
+        },
+        {
+            "key": "the_cafe_meeting",
+            "name": "The cafe and its two guests",
+            "text": "The cafe is small and dim, lit mostly by a single tiny window in the east wall and filled with closely packed square tables. Katryn uses a quiet table here to approach anyone she wants to size up after the grey building rescue. Smooth, composed, and unthreatening, she invites a visitor to join her with cool lines like \"Please sit. It is less conspicuous that way,\" praises the rescue against \"not insubstantial\" opposition, and notes dryly, \"Not to take away from your heroics, but we would not hire the same men a second time.\" Rather than issuing threats, she leans in close — bold enough for a discreet touch under the table — to propose a private night meeting inside the front gate of Gammex Industrial: \"Tonight will be the time for you to ask all questions.\" The gate there stays shut until night. Pressed on whether she can be trusted, she sidesteps the question and simply repeats the invitation before slipping out. At another table, Dustin often sits turned away from the room, keeping watch; if spoken to afterward, he warns wryly, \"I shouldn't have to tell you that she can't be trusted, Chief. No woman ever could,\" identifies Katryn as R.O.S.A.'s second in command and right hand to its leader, and brushes off personal questions by remarking that this is not an ice cream social.",
+            "mode": "keyed"
+        },
+        {
+            "key": "monika_in_the_plaza",
+            "name": "Monika out shopping",
+            "text": "On the second day, Monika leaves home around noon to shop for dinner in the plaza district, and is back at her house in time to cook. She takes her time at the tomato stand in Center Plaza, inspects one tomato after another, pays for one, and drops it into a grocery sack that already holds an onion and a pepper. Meeting a friend in the crowd makes her day. She is glad of company, and gladder of a ride home on the motorcycle, where she rests her chin on the driver's shoulder and thanks him for the ride. Anyone who spends the day in the plaza may run into her, or may miss her.",
+            "mode": "keyed"
+        },
+        {
+            "key": "monikas_kitchen",
+            "name": "Monika in the kitchen",
+            "text": "On the second evening, Monika plans to make chicken fajitas — cheerfully promising, \"Yes, for dinner I'm making chicken fajitas. Just wait.\" Her grocery sack holds an onion, a pepper, and a tomato for slicing alongside tortillas and chicken strips, with a cutting board and knife in the kitchen drawer; helping her cook is the surest way into her heart, though she tends to call out reminders if prep drags on (\"Are you done slicing the vegetables yet? I need them pretty soon.\"). In her absent-minded rush, she forgot to buy fajita seasoning (\"Shoot, I forgot to buy fajita seasoning! How could I forget such a thing? I guess I just have to improvise somehow.\") and is careless enough around hot pans to risk burning her right hand — brushing off a bad scald under the sink with \"It's not that bad of a burn anyway,\" even though it can scar if untreated. Peas for a burn and store-bought fajita seasoning both win her lasting warmth. Meanwhile, Cassie is eager to set the table and holler out things like \"Let's eat already. I'm getting thinner by the minute.\"",
+            "mode": "keyed"
+        },
+        {
+            "key": "the_park_with_cassie",
+            "name": "Cassie's trip to the park",
+            "text": "Past the East Plaza, oak trees shade a path leading to the picnic area beside pavement where skateboarders practice jumps in steady rhythm. Cassie has never visited the park before and loves the idea of riding out on a motorcycle before dinner while Monika cooks back at the house. She tries to keep her PK tightly hidden around outsiders, yet a sudden scare — like a runaway board rolling straight into a jumper's landing — can provoke an instinctive, barely perceptible slip that nudges the obstacle aside. Most bystanders shrug off such an oddity, though Cassie immediately shrinks back and avoids meeting anyone's eyes, anxious about having slipped. R.O.S.A. monitors for unusual anomalies with specialized equipment, so an unguarded slip out in public can draw a dark compact van to tail the return ride; leading a tail straight back to Monika's house would expose everyone there. Anyone who helps Cassie outrun danger and keeps the outing fun earns her effusive gratitude — calling them \"the greatest\" is classic Cassie.",
+            "mode": "keyed"
+        },
+        {
+            "key": "the_warehouse_trap",
+            "name": "The warehouse and the trap",
+            "text": "The Gammex warehouse is dim and crowded with tall, neat aisles of crates. Its wide east door locks flat from the outside with no interior handle or knob, trapping anyone who enters, while a man-height ledge spans the far end with a private exit at the end of it. Octal favors theatrical intimidation from that ledge: mocking intruders who interfere with R.O.S.A., dropping lines like \"It's no use\" or \"No skin off me. I will leave you then. Adieu!\" if ignored, and setting three heavy machines hidden among the aisles — a steam roller, a bulldozer, and a rock drill — to converge and crush crates without exploding. His men pass descriptions of anyone meddling with the sisters, and Katryn confirms them; beside him, she bristles at pet names — refusing him permission to call her \"my dear\" — keeps an unhurried, unsentimental bearing, and presses him to finish matters swiftly. Despite the lethal machinery, survival routes exist: narrow cover among the stacked crates, Katryn turning bold enough to intervene, or Saffy — who tracks people relentlessly and is prone to remarking \"You always leave clues\" — showing up uninvited. Octal also knows when someone has recently probed R.O.S.A.'s network looking up Laurie Hemmings, boasting darkly, \"He is going to tell us everything.\" A motorcycle left parked outside the warehouse is an easy target for Octal's people to steal, forcing a long walk back.",
+            "mode": "keyed"
+        },
+        {
+            "key": "dawn_after_the_warehouse",
+            "name": "Dawn after the warehouse",
+            "text": "Near dawn, the lonely road back from the industrial site is empty and quiet. If Octal's people took a motorcycle to slow pursuit, Katryn is willing to return it personally as a calculated show of alliance — claiming she is on the same side, warning that Octal does not underestimate opposition, and urging a visit to the R.O.S.A. research complex. Asked if anyone knows where it lies, she replies coolly, \"Of course not. You will find out, though.\" Back at Monika's house, Monika is tired and anxious, and Cassie cannot sleep while someone she relies on is missing; Ethan called Laurie more than once in the night about some \"breakthrough\", she slipped out to his den alone before anyone was awake, and nobody there has answered the phone since. Inside Ethan's apartment, however, destruction goes far beyond its usual clutter — heavy marks of a desperate PK fight that Laurie lost. Her chair beside the monitor sits empty, and a wounded, initially groggy Ethan knows only what happened before he went down: a man wielding PK powers like Laurie's fought her off, forced a visor-like band onto her head, and carried her away to an unknown location. Ethan is angry enough through his pain to swear they will pay. Whenever bad news reaches Monika's house, Cassie tries to stay fiercely defiant — \"Nobody can contain my sister\" — while Monika offers shaky reassurance (\"She'll turn up\") that fails to hold her usual smile.",
+            "mode": "keyed"
+        },
+        {
+            "key": "dustin_and_the_seller",
+            "name": "Dustin outside Ethan's and the umbrella seller",
+            "text": "Outside Ethan's concrete building, Dustin sometimes leans against the wall by the door — tall, dark, aloof, and sardonic, addressing men as \"Chief.\" He sizes up the attack correctly as a PK fight Laurie could not win even while shielding the hacker, urges anyone listening to stop wasting time finding her, and points toward the one man in the plaza district who seems to know something about anything. He warns to bring a wallet, since that informant never trades help for \"an empty pocket and a friendly smile,\" and shuts down questions about himself with a flat \"This ain't an ice cream social, Chief.\" In the plaza, the old umbrella seller loops steadily between three spots and charges a dollar per question. On a first paid inquiry about R.O.S.A., he shares that the organization keeps captives briefly in the city before hauling them out to a secluded valley base that relies purely on secrecy — no barbed-wire fences or guard dogs, just internal security — adding with a sidelong glance, \"But I have. Or I used to anyhow...\" Pressed with a second paid question, he describes the route: roughly two hours by motorcycle along a valley road, watching for a mountain pass easy to miss.",
+            "mode": "keyed"
+        },
+        {
+            "key": "umbrella_sellers_directions",
+            "name": "The umbrella seller's directions",
+            "text": "The old umbrella seller knows far more than he lets on about R.O.S.A., Octal, Katryn, Dustin, Chadwick, Terrance Carter, and the Hemmings sisters, and he is the only informant in town who knows the hidden base is a silo in Wautomec Valley. Charging a dollar per question, he will part with the route once pressed past general rumors: down the valley road and east through a concealed pass between the mountains. Even while giving accurate directions, he warns dryly, \"My directions are good enough to get you there, but that doesn't mean I recommend going in the first place.\"",
+            "mode": "keyed"
+        },
+        {
+            "key": "the_valley_approach",
+            "name": "The ride to the valley",
+            "text": "Wautomec Valley lies roughly two hours from Rittersburg by motorcycle along a shadowed road twisting between mountains. A concealed pass east of the road is all but invisible without prior directions. Beyond the pass, shrubs grow sparser until the ground opens into a wide, sun-baked clearing ringed partly by cliffs. At its far end rises a beige, square structure shaped more like a silo than an office, with no perimeter fences, no guard dogs, and an open doorway on the east side. Under the bright midday sun, the complex feels unusually unguarded — faint commotion echoes from the entrance, and white-coated staff have been fleeing the building like candy spilled from a paper sack, scattering into the open terrain. Katryn greets {{user}} and points him on; {{user}} sees the inside for himself, room by room.",
+            "mode": "keyed"
+        },
+        {
+            "key": "rosa_complex",
+            "name": "The R.O.S.A. research complex",
+            "text": "The R.O.S.A. research complex lies underground beneath a silo in Wautomec Valley, reached off the north-south valley road through an all-but-hidden pass to the east. Its open doorway enters a security booth equipped with six monitors and a camera; with Octal away and most white-coated staff fleeing, system administrator Chadwick is left in charge. Beyond the entrance, a circular corridor connects six laboratories (housing heavy magnets strong enough to pull knives and machine guns off course), a machine-gun checkpoint, a control room with a switchboard, a detainment room split by a forcefield whose sliding wall opens once disabled, and a repository storing both a map of R.O.S.A.'s victims and a PK battery coveted by Octal. Laurie would gladly see the victim map destroyed. In the detainment room, she is held behind the forcefield wearing a forehead band that suppresses her PK. A ladder and hatch rise to the flat roof, where a satellite dish and a parked helicopter sit exposed to the sky.",
+            "mode": "keyed",
+            "keys": [
+                "Wautomec Valley"
+            ]
+        },
+        {
+            "key": "chadwick",
+            "name": "Chadwick",
+            "text": "Chadwick is the system administrator of the R.O.S.A. research complex, a man after Octal's heart who does whatever his leader bids. He is a dangerous, powerful PK user, not a clerk or a technician: a glare from him drives blinding pain into a target's skull and knocks things from a grip. Katryn does not care for him. In the complex he attacks {{user}}; Katryn steps in, and {{user}} may spare him or finish him, which Katryn notices. He has no portrait and says little before he attacks.",
+            "mode": "keyed",
+            "keys": [
+                "Chadwick"
+            ]
+        },
+        {
+            "key": "the_complex_lure",
+            "name": "The empty entrance and the forcefield",
+            "text": "The facility entrance is a compact room dominated by an empty rectangular security booth with a plexiglass window, a corner camera, and six wall-mounted monitors inside. Beyond it, a stained-steel circular corridor — three people wide and lit by red dome lamps along its outer wall — loops around the complex. Katryn watches comfortably over the monitors and intercom before stepping out in person; unbothered by the empty hallways, she enjoys pointing out how suspiciously simple entry has been, noting that only one man inside still poses trouble and that Laurie waits deeper within. The detainment room is bare and mid-sized, bisected by a faintly shimmering invisible forcefield nobody can cross. Laurie sits trapped on the far side wearing a forehead strap that blocks her PK entirely — Octal's precaution, since as Katryn remarks he does not take chances. A single switch on the control room board drops the barrier. Behind the field, Laurie tends to panic for her rescuer's safety and urges him to hurry and get her out, while Katryn wryly needles anyone who dawdles.",
+            "mode": "keyed"
+        },
+        {
+            "key": "the_control_room",
+            "name": "The control room and Chadwick",
+            "text": "The tiny control room holds a chair and a wall-sized switchboard glowing with multicolored lights; one marked switch drops the detainment forcefield. Katryn knows which switch does the job yet offers minimal hand-holding, growing visibly impatient if anyone struggles to locate the room. Chadwick — short, wearing tinted glasses and a magenta suit, with stubby brown hair, sparse chin growth, and permanently furrowed brows that take no pleasure in anything he sees — guards the complex with a psychic power of his own. A contemptuous glare from him hammers blinding pain straight into a target's skull, strong enough to drop people to their knees and knock objects from their grip. He likes to warn intruders that Octal has already been alerted and is on his way. A blast from a fire extinguisher disrupts his focus only briefly before he recovers, flings it aside, and strikes harder; a transmitter shuts down his power completely, breaking his nerve so he raises his hands and pleads \"Don't hurt me\" while backing off. Katryn despises him — saying he will not remain administrator once she finishes with the place — and is not above knocking him cold with a heavy piece of steel if given an opening.",
+            "mode": "keyed"
+        },
+        {
+            "key": "the_roof_duel",
+            "name": "The roof of the silo",
+            "text": "A ladder and hatch climb from the control room onto a flat, circular roof like the top of a drum, bare apart from a lone satellite dish and a parked white helicopter whose rotor blades roar fiercely once started. In late afternoon, the low sun washes the surrounding valley in crimson. Octal is vastly stronger in PK than Laurie — \"by far,\" as she warns — concealing blades beneath his long garment to float in formation and launch with a wave of his arm. Contemptuous of firearms, he rips guns straight out of people's hands with his mind, scoffing, \"Guns are cowardly. I prefer to work with knives.\" Magnets taken from the complex labs pull his blades off course, and the repository's PK battery can amplify Laurie's strength enough to wrestle control of his knives or even jam the helicopter's tail rotor if he tries to flee or ram anyone. Dustin despises Octal enough to charge straight into his blades with a .357 Magnum and take a brutal beating without backing down. Saffy is reckless enough to lunge after a lifting helicopter even at risk of a twenty-foot fall off its rail — bruised, not broken. If Octal falls, Laurie insists that terrible as he is he does not deserve to die; Katryn prefers locking him in the very detainment cell where he held Laurie.",
+            "mode": "keyed"
+        }
+    ]
+}

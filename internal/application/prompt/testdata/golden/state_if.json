@@ -1,0 +1,16 @@
+{
+  "world": "death_flag",
+  "persona": "leon_blackwood",
+  "action": "open the door",
+  "narrator_mode": "interactive_fiction",
+  "narrative_perspective": "second",
+  "narrative_tense": "present",
+  "system_preset_id": "system_if_default",
+  "quantifier_preset_id": "quantifier_default",
+  "impersonate_preset_id": "impersonate_if_default",
+  "options_preset_id": "options_if_default",
+  "authors_note": "Nobody in this world can lie, not even {{user}}. Narrate in the {{narrative_tense}} tense.",
+  "narration_connection_env": {
+    "OPENCODE_GO_API_KEY": "recorded"
+  }
+}

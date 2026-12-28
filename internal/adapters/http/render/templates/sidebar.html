@@ -1,0 +1,8 @@
+{{define "visual-sidebar"}}
+<div id="visual-sidebar" class="location-header-bar">
+{{if .RoomImage}}<div class="image-container location-image"><img src="{{.RoomImage}}" alt="{{.RoomName}}" /></div>
+{{else}}<div class="image-container no-image"><div class="placeholder">No Room Image</div></div>{{end}}
+</div><div class="character-portrait-divider"></div><div class="character-portraits">
+{{range .Characters}}<div class="image-container character-portrait"><img src="{{.Image}}" alt="{{.Name}}" /><div class="image-label" aria-hidden="true" title="{{.Name}}">{{.Name}}</div></div>{{end}}
+</div>
+{{end}}

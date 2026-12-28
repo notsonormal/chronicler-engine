@@ -1,0 +1,110 @@
+package story_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+func TestStartingStateCopiesFiredTriggersObjectiveAndDefaultRoom(t *testing.T) {
+	t.Parallel()
+	w := world.World{
+		WorldMeta: world.WorldMeta{
+			Key: "test", Name: "Test",
+			Scenarios: []world.Scenario{{
+				ID:            "s1",
+				Text:          "Hello {{user}}",
+				Characters:    []ident.CharacterID{"alec", "ghost"},
+				FiredTriggers: []ident.TriggerKey{"t_one", "t_gone", "t_two", "t_one"},
+			}},
+		},
+		Characters: []world.Character{{ID: "alec", CardSheet: world.CardSheet{Name: "Alec"}}},
+		Objectives: []world.Objective{{Key: "obj_first"}},
+		Triggers:   []world.Trigger{{Key: "t_one"}, {Key: "t_two"}},
+	}
+	swipes, _ := story.NewOpening(w, "Leon")
+	if len(swipes) != 1 {
+		t.Fatalf("got %d swipes, want 1", len(swipes))
+	}
+	sw := swipes[0]
+	if sw.Text != "Hello Leon" {
+		t.Fatalf("text %q", sw.Text)
+	}
+	if sw.State.CurrentRoomID != story.DefaultStartingRoomID() {
+		t.Fatalf("room %q, want %q", sw.State.CurrentRoomID, story.DefaultStartingRoomID())
+	}
+	if !slices.Equal(sw.State.FiredTriggers, []ident.TriggerKey{"t_one", "t_two"}) {
+		t.Fatalf("fired triggers %v", sw.State.FiredTriggers)
+	}
+	if sw.State.Objectives["obj_first"].Status != story.ObjectiveCurrent {
+		t.Fatalf("objectives %+v, want obj_first current", sw.State.Objectives)
+	}
+	if !slices.Equal(sw.State.CharactersPresent, []ident.CharacterID{"alec"}) {
+		t.Fatalf("present %v", sw.State.CharactersPresent)
+	}
+	// Mutating the Scenario slice must not mutate the built SwipeState.
+	w.Scenarios[0].FiredTriggers[0] = "mutated"
+	if sw.State.FiredTriggers[0] != "t_one" {
+		t.Fatalf("FiredTriggers aliased Scenario slice: %v", sw.State.FiredTriggers)
+	}
+}
+
+func TestADisplayNameIsTrimmedAndNeverBlank(t *testing.T) {
+	t.Parallel()
+	if got, ok := story.ParseDisplayName("  Night Watch  "); !ok || got != "Night Watch" {
+		t.Fatalf("got %q %v", got, ok)
+	}
+	if _, ok := story.ParseDisplayName("   \t\n "); ok {
+		t.Fatal("expected blank display name to be rejected")
+	}
+}
+
+func TestGamePagePagerHelpers(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ requested, total, size, page, pages, offset int }{
+		{1, 0, 50, 1, 1, 0},
+		{2, 50, 50, 1, 1, 0},
+		{9, 51, 50, 2, 2, 50},
+		{0, 51, 50, 1, 2, 0},
+		{2, 51, 0, 2, 2, 50},
+		{2, 5, 2, 2, 3, 2},
+	} {
+		p := story.NewGamePage(tc.requested, tc.total, tc.size)
+		if p.Page != tc.page || p.PageCount() != tc.pages || p.Offset() != tc.offset {
+			t.Errorf("%+v: page %d of %d, offset %d", tc, p.Page, p.PageCount(), p.Offset())
+		}
+	}
+	p1 := story.NewGamePage(1, 51, story.SavedGamesPageSize)
+	if p1.HasPrevious() || !p1.HasNext() || p1.PreviousPage() != 1 || p1.NextPage() != 2 {
+		t.Fatalf("page 1 helpers wrong: %+v", p1)
+	}
+	p2 := story.NewGamePage(2, 51, story.SavedGamesPageSize)
+	if !p2.HasPrevious() || p2.HasNext() || p2.PreviousPage() != 1 || p2.NextPage() != 2 {
+		t.Fatalf("page 2 helpers wrong: %+v", p2)
+	}
+}
+
+func TestCountsAsNarrationFollowsMessageKindAndAuthoredOpening(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		kind     story.MessageKind
+		authored bool
+		want     bool
+	}{
+		{story.MessageNarration, false, true},
+		{story.MessageNarration, true, true},
+		{story.MessageOpeningNarration, true, false},
+		{story.MessageOpeningNarration, false, true},
+		{story.MessageEventNarration, false, false},
+		{story.MessageImpersonateInput, false, false},
+		{story.MessageTypedInput, false, false},
+	}
+	for _, tc := range cases {
+		if got := story.CountsAsNarration(tc.kind, tc.authored); got != tc.want {
+			t.Errorf("CountsAsNarration(%q, %v) = %v, want %v", tc.kind, tc.authored, got, tc.want)
+		}
+	}
+}

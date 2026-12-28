@@ -1,0 +1,154 @@
+package jobs
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+)
+
+type liveGameSnap struct {
+	hasFront       bool
+	hasTail        bool
+	hasRun         bool
+	frontLabel     string
+	tailLabel      string
+	runLabel       string
+	step           jobspec.Step
+	busy           bool
+	sendHeld       bool
+	draft          bool
+	pending        string
+	hasPending     bool
+	pendingAfterID jobspec.MessageID
+}
+
+// liveSnapLocked captures all in-memory state of game while the caller holds e.mu.
+func (e *Engine) liveSnapLocked(game jobspec.GameID) liveGameSnap {
+	g := e.games[game]
+	if g == nil {
+		return liveGameSnap{}
+	}
+	front, tail, rn := g.front(), g.tail(), g.run
+	snap := liveGameSnap{
+		hasFront: front != nil,
+		hasTail:  tail != nil,
+		hasRun:   rn != nil,
+		busy:     g.busy(),
+		sendHeld: g.sendHeld(),
+	}
+	cur := front
+	if cur == nil {
+		cur = tail
+	}
+	if cur != nil {
+		snap.step = cur.step
+		snap.draft = cur.kind == kindDraft
+	}
+	if front != nil {
+		snap.frontLabel = front.label()
+		if front.kind == kindAct && front.inp && !front.saved {
+			snap.pending = front.action.Text
+			snap.hasPending = true
+			snap.pendingAfterID = front.baseLastID
+		}
+	}
+	if tail != nil {
+		snap.tailLabel = tail.label()
+	}
+	if rn != nil {
+		snap.runLabel = fmt.Sprintf(jobspec.AutoplayLeadFormat, min(rn.cycles+1, rn.budget), rn.budget)
+		if cur != nil {
+			snap.runLabel += " " + cur.label()
+		}
+	}
+	return snap
+}
+
+func buildStatus(live liveGameSnap, rec jobspec.Game, err error) jobspec.Status {
+	st := jobspec.Status{
+		Step:     live.step,
+		Busy:     live.busy,
+		SendHeld: live.sendHeld,
+		Draft:    live.draft,
+	}
+	switch {
+	case err != nil:
+		st.State, st.Label = jobspec.StatusFailed, missingLine(jobspec.RecordGame, "").Line
+	case live.hasRun:
+		st.State, st.Label = jobspec.StatusAutoplay, live.runLabel
+	case live.hasFront:
+		st.State, st.Label = jobspec.StatusThinking, live.frontLabel
+	case rec.Failure != nil:
+		st.State, st.Label = jobspec.StatusFailed, rec.Failure.Line
+	case live.hasTail:
+		st.State, st.Label = jobspec.StatusThinking, live.tailLabel
+	default:
+		st.State, st.Label = jobspec.StatusIdle, jobspec.LabelReady
+	}
+	return st
+}
+
+// Snapshot reads live engine state together with the Game failure line inside one e.mu hold
+// (matching the engine's acyclic e.mu -> store -> ledger.mu lock order) so transitions such
+// as Failed -> Busy can never render as Idle or mix pending rows with idle status.
+func (e *Engine) Snapshot(ctx context.Context, game jobspec.GameID) jobspec.GameSnapshot {
+	if game == 0 {
+		return jobspec.GameSnapshot{
+			Status: jobspec.Status{State: jobspec.StatusIdle, Label: jobspec.LabelReady},
+		}
+	}
+	e.mu.Lock()
+	live := e.liveSnapLocked(game)
+	rec, gErr := e.store.Game(ctx, game)
+	e.mu.Unlock()
+	snap := jobspec.GameSnapshot{
+		Status: buildStatus(live, rec, gErr),
+	}
+	if gErr == nil {
+		// Clear pending when the Game read fails so a StatusFailed snapshot never carries a pending row.
+		snap.Pending = live.pending
+		snap.HasPending = live.hasPending
+		snap.PendingAfterID = live.pendingAfterID
+		if rec.Failure != nil {
+			snap.Failure = *rec.Failure
+			snap.HasFailure = true
+		}
+	}
+	return snap
+}
+
+// Status is the status display of the Game (R7, R32, R32a, R33, R36).
+func (e *Engine) Status(ctx context.Context, game jobspec.GameID) jobspec.Status {
+	if game == 0 {
+		return jobspec.Status{State: jobspec.StatusIdle, Label: jobspec.LabelReady}
+	}
+	e.mu.Lock()
+	live := e.liveSnapLocked(game)
+	rec, err := e.store.Game(ctx, game)
+	e.mu.Unlock()
+	return buildStatus(live, rec, err)
+}
+
+// Failure is the stored failure line of the Game (R34).
+func (e *Engine) Failure(ctx context.Context, game jobspec.GameID) (jobspec.FailureLine, bool) {
+	rec, err := e.store.Game(ctx, game)
+	if err != nil || rec.Failure == nil {
+		return jobspec.FailureLine{}, false
+	}
+	return *rec.Failure, true
+}
+
+// Pending is the typed Input of the pending row (R5).
+func (e *Engine) Pending(_ context.Context, game jobspec.GameID) (string, bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	g := e.games[game]
+	if g == nil {
+		return "", false
+	}
+	if j := g.front(); j != nil && j.kind == kindAct && j.inp && !j.saved {
+		return j.action.Text, true
+	}
+	return "", false
+}

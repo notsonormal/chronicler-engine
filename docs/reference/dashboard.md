@@ -1,0 +1,141 @@
+# Dashboard
+
+## Overview
+
+The dashboard is a single-page HTMX application served at `/`. Play happens on the Game tab. The other five tabs (`Settings`, `Prompt Presets`, `Worlds`, `Games`, and `LLM Messages`) are management panels.
+
+## Shell and Fragments
+
+A static HTML shell (`assets/index.html`) holds the page frame. The server (`internal/adapters/http/server`, `internal/adapters/http/render`, and `internal/application/views`) renders all domain content as HTML fragments. The shell fetches visible parts in one `GET /screen` request.
+
+Six invariants govern every part and request:
+
+1. **Data flows one way.** Every mutating `POST` returns only its outcome: an HTTP status and `X-Revision`. Three `POST` routes also return non-stored HTML into targets outside every `[data-part]`: `POST /action/check` (text-check preview), `POST /connections/test`, and `POST /connections/{id}/test` (Connection test result). Screen parts update only via `GET /screen`.
+2. **One screen load per revision.** When `GET /changes` reports a new `<server>:<revision>`, one `GET /screen` loads every visible `[data-part]` on the active tab. No request targets a part element directly, and no response swaps out of band.
+3. **Morphing preserves unchanged state.** Idiomorph morphs each part's `innerHTML`. Unchanged nodes keep focus, selection, scroll position, and attributes listed in `data-keep`. Morphing skips any story-log entry marked `data-editing` and any element whose request is currently in flight (`requestsInFlight`).
+4. **Screen loads never overwrite drafts.** Forms awaiting Save live inside the modal `<dialog id="edit-dialog">` outside every part. The single in-part draft is an inline story-log Message edit, which morphing skips.
+5. **The server owns control states; the browser owns view state.** Most scripts never write `disabled`. Three shell/dialog exceptions exist because screen loads do not reach them: `#rewrite-form` (script sets `aria-disabled` and `readOnly` while busy), the Game settings dialog Save button (mirrors `data-settings-held` from the `games` part), and the New Game dialog (disables Persona selection and submit when a World has no fitting Persona).
+6. **Lists send short rows.** Summary rows load in panels; full records open on demand in `#edit-dialog`. Saved Games are paginated (`story.SavedGamesPageSize`).
+
+Every request ends in one of five outcomes based on HTTP status:
+
+- **Done (`2xx`).** Accepted or completed.
+- **Refused (`409`).** Busy Game, stale active Game (`X-Chronicler-Game` mismatch), or target Message is no longer the last Message.
+- **Invalid (other `4xx`).** Bad input, `403` cross-site POST refusal (`httpkit.RefuseCrossSite`), `404` missing dialog/record target, `413` oversized body, or `415` wrong `Content-Type`.
+- **Failed (`5xx`).** Engine or storage error.
+- **No answer.** Network failure or silence timeout (`DEFAULT_ASK_TIMEOUT_MS`, 10 seconds per chunk) on `GET /changes` or `GET /screen`.
+
+`httpkit.StampPosts` writes `X-Revision` (`<server>:<revision>`) on every `POST` response. Confirmations, dialog closes, and Action input clears wait until `GET /screen` displays that stamp (or a newer server id after a restart). On refusal, the engine writes nothing. The first line of an error fragment (`<div class="error-message">`) is the summary; remaining lines appear under Details.
+
+Every `GameBound` route registered in `server.Server.Routes` checks `X-Chronicler-Game` via `httpkit.GameBound`: a mismatch or a header sent while no Game is active returns `409`; an absent header with no active Game returns `400`. `Delete`, `Retry`, `Retrigger`, swipe switch, Room change, and the four Rewrite routes also name their target Message id. Drafts (`#command-form` when non-empty, inline Message edits, and `#action-preview`) pin `data-draft-game` to the Game shown when editing started.
+
+Cross-site `POST` requests are rejected with `403` when `Sec-Fetch-Site` is present and not `same-origin` or `none`, or when `Origin` does not match `r.Host` (including `same-site` on another port).
+
+The browser owns only client view state:
+
+- active tab, Settings sub-tab, saved Games page, and Worlds tree open nodes and selection (`sessionStorage`)
+- LLM Messages Game filter (`data-llm-game`)
+- open state of error popovers, Details disclosures, and Draft Show changes toggles
+- displayed `data-revision` and `data-game`
+- elements with requests in flight (`requestsInFlight`)
+- `#notice` report text and source
+- `#edit-dialog` opener id and repeated status summary
+- action-area state and `#action-status`
+- unsaved Action text per Game (`unsavedActions`)
+- live-region announcement memories
+- inline story-log edit state, edit lock, and scroll-follow state
+- Unreachable banner state
+- dismissed Role failure watermarks per Role (`localStorage`)
+- slash menu and More actions menu open state
+- active Rewrite panel Message id
+
+## Parts of the Game Tab
+
+The shell displays `#header`, `#failure-banner`, `#notice`, the tab bar, and the active tab panel. The header shows the active Game's Display name (or `No active game`).
+
+The Game tab contains nine `[data-part]` containers:
+
+- **`story-log`**: the newest `views.StoryWindowSize` (50) Messages in order, optional World description above the opening Narration, any pending typed Input row, and the Story memory write indicator line (`WritesMemory`).
+- **`visual-sidebar`**: the current Room's image (or `World.DefaultRoomImage`) and portraits of Characters present that have an image.
+- **`rewrite-panel`**: the Rewrite chat and Drafts for the selected Message while open. The shell holds the panel frame (close button, `.rewrite-refusal`, and `#rewrite-form`).
+- **`options-dock`**: offered Options buttons (each with send and edit-before-send controls) or the Options failure disclosure. Controls render disabled while `SendHeld` is true.
+- **`more-actions-control`**: the More actions button beside the Action input. Disabled while `SendHeld` is true.
+- **`send-control`**: Send, Stop, or both beside the Action input.
+- **`autoplay-start-control`**: Start inside the More actions menu. Disabled while `Busy` is true.
+- **`autoplay-controls`**: Stop button shown while an Autoplay run holds the Game.
+- **`status-display`**: `Ready`, current Step label, `Autoplay: cycle X/Y ...`, or the stored failure line with Details.
+
+The action area (`#action-area`) derives one of five states in priority order: **Checking**, **Autoplay**, **Generating**, **Preview**, and **Idle**.
+
+`send-control` renders according to `views.SendMode`:
+
+- **`SendIdle`**: Send enabled.
+- **`SendStop`** (Job holds Send): Stop replaces Send. More actions and Options dock render disabled. Action input stays enabled; story-changing controls in `story-log` render disabled.
+- **`SendBoth`** (tail work running after Send freed): Send and Stop appear together; More actions and Options dock open; story-changing controls in `story-log` remain disabled until tail work ends.
+- **`SendAutoplay`** (Autoplay run holds the Game): Autoplay Stop replaces play controls, and the Game is view-only in the Games list.
+
+While a typed Input Job has not yet saved its text, `story-log` renders a `data-pending="input"` row at the end of the log from the Engine snapshot. Once saved, the persisted Messages replace it. When `Status.Busy` is true and the Step is writing Story memory (`StepWrite` or `StepWriteAhead` with `LabelMemory`), `story-log` renders the muted `Writing the story memory…` line after the newest entry (and after any pending row).
+
+## The Screen Protocol
+
+`GET /screen?parts=<comma-separated-names>` returns one `<template data-part="<name>">…</template>` per requested part in order, with `X-Revision` and `X-Game` headers. `GET /changes` returns `{"server":"<uuid>","revision":<n>}`. The server captures `revision.Ledger.StampScreen()`, active Game, and `jobs.Engine.Snapshot()` before rendering parts (see `docs/diagrams/README.md` for the `ScreenSync.tla` model diagrams).
+
+The 16 screen parts of `render.KnownParts` are:
+
+| Section | Parts |
+|---|---|
+| Always visible | `header`, `failure-banner` |
+| Game | `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `more-actions-control`, `send-control`, `autoplay-start-control`, `autoplay-controls`, `status-display` |
+| Settings | `settings` |
+| Prompt Presets | `prompt-presets` |
+| Worlds | `worlds` |
+| Games | `games` |
+| LLM Messages | `llm-messages` |
+
+Optional query parameters on `GET /screen`: `games_page` (1-based integer), `rewrite_message` (required whenever `rewrite-panel` is requested), `llm_game` (`all` or positive Game id), and `worlds_selection`.
+
+The page polls `GET /changes` every `DEFAULT_POLL_MS` (1000 ms) while visible, keeping at most one poll chain in flight. Eight events clear `data-revision` so the next poll reloads immediately:
+
+1. a non-read HTMX request finishes
+2. a tab closes
+3. the Games pager changes page
+4. the Worlds tree selection changes
+5. an inline story-log edit ends
+6. the Rewrite panel opens on a Message
+7. the LLM Messages Game filter changes
+8. a screen load clears an explicit LLM Messages Game filter after the active Game changes
+
+## Failures and Health
+
+Error placement follows scope:
+
+- Invalid answers on forms with typed input render inside that form's `[data-error-slot]`.
+- Failed answers from the Rewrite panel render inside `.rewrite-refusal`.
+- All other request errors render inside `#notice` below the header; `#edit-dialog` mirrors the summary text while open.
+- Generation failures render in `status-display`.
+- Engine-wide Role failures render in `#failure-banner` (dismissible per Role up to that Role's failed call id, stored in `localStorage`).
+- Lost connectivity renders `#failure-banner` in the non-dismissible Unreachable state (`role="alert"`).
+
+Role health is engine-wide across all Games, computed from the newest `llm_messages` row per Role: **Healthy** (succeeded), **Degraded** (failed), or **No calls yet**. Connectivity loss adds **Unreachable**. Role health displays in the failure banner, in each Settings Role row, and as a degraded marker on the Connections sub-tab (for the Roles with a row there: Narrator, Quantifier and Objective check).
+
+## Story Log, Swipes, and Dialogs
+
+Each entry in `story-log` is one Message showing its active Swipe. Its header names the Room when the Message moved the player, and the event when it is an event Narration; an event Narration that moves the player shows both. Only the last Message exposes delete (when `story.CanDeleteLast` is true), Retrigger (when `story.HasRetrigger` is true and the active Swipe state holds an `EventRecord`), swipe arrows / Retry (when `story.HasRetry` is true or multiple Swipes exist), Rewrite, and the Change Room button. The Change Room dialog lets the player pick an existing Room or create a new added Room.
+
+The World description appears inside a collapsible `<details>` block above the opening Narration and is not a Message. Only World-authored text may render images: the World description and the Swipes that `story.NewOpening` marks as `Authored`. A Retry of the opening is written by the model, so it shows none.
+
+When a Character or Persona copy `POST` succeeds, the server sends `X-Chronicler-Copy-Selection` and `X-Chronicler-Copy-Edit` headers. The dashboard selects the copy, waits for the refreshed screen, closes the copy dialog, and opens the copy's edit dialog.
+
+## Management Panels
+
+- **Settings**: Connections sub-tab (Narrator, Quantifier and Objective check Role selectors with health cells, Connection list with Add/Edit/Test/Delete) and Text Check sub-tab (`Disabled`, `Spell Check Only`, `Grammar Check Only`, `Spell + Grammar`).
+- **Prompt Presets**: cards grouped by the five preset types (`System`, `Quantifier`, `ObjectiveCheck`, `Impersonate`, `Options`). Short rows link to read-only View or editable forms in `#edit-dialog`, plus Duplicate, Delete, and Make Mode default.
+- **Worlds**: tree of Worlds (Characters, World Personas, Triggers) and Free Personas beside a full preview pane for the selected item. World and Trigger forms edit metadata (including Story frame and Writing style), map/Scenarios, or Trigger conditions while preserving stored `Objectives` and `Lorebook`, and each Trigger's `Loads`, `Objective`, `After`, `Nudge` and `Every`. Portrait uploads accept PNG, JPEG, or WebP detected from file bytes.
+- **Games**: active Game row, New Game button, and paginated saved Games across all Worlds. Each Game shows its Display name and carries `data-settings-held` while Send or an Autoplay run holds it.
+- **LLM Messages**: newest-first log of stored model calls (up to `ports.DefaultLLMMessagesLimit`), filterable by Game (`all` or a specific Game). Narration and event Narration rows that matched unprompted keyed Lorebook entries show a non-error `UNPROMPTED: N` badge and list. Clicking Open loads the full record in `#edit-dialog`.
+
+## Related Documents
+
+- [Dashboard Design](../explanation/dashboard.md) — Why the screen model, outcomes, drafts, and polling work this way.
+- [Game Flow Reference](game-flow.md) — Busy state, Send release, Rewrite, and active Game lifecycle.
+- [Model Diagrams](../diagrams/README.md) — Generated diagrams for `models/screen/ScreenSync.tla` and `models/game_life/GameLife.tla`.

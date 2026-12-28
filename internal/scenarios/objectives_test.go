@@ -1,0 +1,540 @@
+package scenarios_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+)
+
+const (
+	objArrive          = "The storm presses against the shutters."
+	objLeave           = "The innkeeper reaches for the door bolt."
+	objEnd             = "Dawn breaks over the empty road."
+	objArriveMaterial  = "Wet coats steam beside the hearth."
+	objLeaveMaterial   = "The iron bolt drags across weathered oak."
+	objQuestion        = "<ObjectiveCheck>"
+	objDoorDone        = "The player unlocked the iron door."
+	objLeadIn          = "Where the author wants the story to go next. It has not happened unless the story above shows it."
+	objAuthorsNoteText = "Keep it dark."
+)
+
+// storyObjectives are three Objectives in a row. The Triggers "knock_done" and "bolt_door" end
+// the first two.
+func storyObjectives() []world.Objective {
+	return []world.Objective{
+		{Key: "arrive", Direction: objArrive, DoneBy: "knock_done", Material: []ident.LoreKey{"arrive_lore"}},
+		{
+			Key: "leave", Direction: objLeave, DoneBy: "bolt_door",
+			Needs: []ident.ObjectiveKey{"arrive"}, Material: []ident.LoreKey{"leave_lore"},
+		},
+		{Key: "end", Direction: objEnd, Needs: []ident.ObjectiveKey{"leave"}},
+	}
+}
+
+func objectiveLorebook() []world.LoreEntry {
+	return []world.LoreEntry{
+		{Key: "arrive_lore", Name: "Hearth Room", Text: objArriveMaterial, Mode: world.LoadKeyed},
+		{Key: "leave_lore", Name: "Iron Bolt", Text: objLeaveMaterial, Mode: world.LoadKeyed},
+	}
+}
+
+func timedTrigger(key ident.TriggerKey, obj ident.ObjectiveKey, after *int, direction string) world.Trigger {
+	return world.Trigger{
+		Key:       key,
+		Objective: obj,
+		After:     after,
+		Narration: &world.TriggerNarration{
+			Name:      string(key),
+			Direction: direction,
+		},
+	}
+}
+
+func objectiveSeed(objs []world.Objective, triggers []world.Trigger) harness.Option {
+	return harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds[0].Objectives = objs
+		s.Worlds[0].Triggers = triggers
+		s.Worlds[0].Lorebook.Entries = append(s.Worlds[0].Lorebook.Entries, objectiveLorebook()...)
+		for i := range s.Presets {
+			if s.Presets[i].Type == preset.System && s.Presets[i].WritingStyle == "" {
+				s.Presets[i].WritingStyle = "Plain prose."
+			}
+		}
+	})
+}
+
+func objReport() mock.Reply {
+	return mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`}
+}
+
+func objBlockOf(direction string) string {
+	return "<Objective>\n" + objLeadIn + "\n" + direction + "\n</Objective>"
+}
+
+type objDebugState struct {
+	Objectives    []views.DebugObjective `json:"objectives"`
+	FiredTriggers []string               `json:"fired_triggers"`
+}
+
+func readObjDebug(t *testing.T, a *harness.App) objDebugState {
+	t.Helper()
+	rec := a.Get("/debug/state")
+	if rec.Code != 200 {
+		t.Fatalf("GET /debug/state = %d: %s", rec.Code, rec.Body.String())
+	}
+	var st objDebugState
+	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
+		t.Fatalf("decode debug state: %v", err)
+	}
+	return st
+}
+
+// assertObjectives checks the Objectives of the debug state, each as "key state" and, for a
+// current one, its count of Narrations.
+func assertObjectives(t *testing.T, st objDebugState, want ...string) {
+	t.Helper()
+	got := make([]string, len(st.Objectives))
+	for i, o := range st.Objectives {
+		got[i] = o.Key + " " + o.State
+		if o.Narrations != nil {
+			got[i] += " " + strconv.Itoa(*o.Narrations)
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("debug objectives = %v, want %v", got, want)
+	}
+}
+
+func setObjAuthorsNote(t *testing.T, a *harness.App, note string) {
+	t.Helper()
+	err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
+		g, err := tx.Game()
+		if err != nil {
+			return err
+		}
+		g.Settings.AuthorsNote = note
+		return tx.UpdateGameSettings(g.DisplayName, g.Settings)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func reqsOfKind(a *harness.App, kind string) []ports.ModelRequest {
+	var out []ports.ModelRequest
+	for _, req := range a.Model.Requests() {
+		if mock.KindOf(req) == kind {
+			out = append(out, req)
+		}
+	}
+	return out
+}
+
+func assertBetween(t *testing.T, text, block, before, after string) {
+	t.Helper()
+	bi := strings.Index(text, before)
+	mi := strings.Index(text, block)
+	ai := strings.Index(text, after)
+	if bi < 0 || mi < 0 || ai < 0 {
+		t.Fatalf("missing segment (before=%d block=%d after=%d) in:\n%s", bi, mi, ai, text)
+	}
+	if bi >= mi || mi >= ai {
+		t.Fatalf("expected %q between %q and %q in:\n%s", block, before, after, text)
+	}
+}
+
+// [docs/specs/objectives.md] SCENARIO: 1
+func TestObjectiveDirectionShowsAfterAuthorsNoteAndLaterDirectionsNeverShow(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, objectiveSeed(storyObjectives(), []world.Trigger{
+		timedTrigger("knock", "arrive", nil, "Someone knocks."),
+	}))
+	setObjAuthorsNote(t, a, objAuthorsNoteText)
+	a.Model.Queue("narration",
+		mock.Reply{Text: "You look around."},
+		mock.Reply{Text: "Someone knocks at the door."},
+	).Queue("quantifier", objReport(), objReport())
+
+	a.Run("look")
+
+	block := objBlockOf(objArrive)
+	narrs := reqsOfKind(a, "narration")
+	if len(narrs) != 2 {
+		t.Fatalf("got %d narration/event calls, want 2", len(narrs))
+	}
+	for _, call := range narrs {
+		user := reqUserPrompt(call)
+		assertBetween(t, user, block, "</AuthorsNote>", "<WritingStyle>")
+		assertBetween(t, harness.RequestText(call), objArriveMaterial, "<ObjectiveStarted>\nObjective: arrive\n", "<ConversationHistory>")
+	}
+	if checks := reqsOfKind(a, "objective_check"); len(checks) != 0 {
+		t.Fatalf("got %d Objective check calls, want none", len(checks))
+	}
+	for _, req := range a.Model.Requests() {
+		all := harness.RequestText(req)
+		if strings.Contains(all, objLeave) || strings.Contains(all, objEnd) || strings.Contains(all, objQuestion) {
+			t.Fatalf("call held a later direction or a question:\n%s", all)
+		}
+		if mock.KindOf(req) == "quantifier" && strings.Contains(all, objArrive) {
+			t.Fatalf("quantifier call contained objective direction:\n%s", all)
+		}
+	}
+}
+
+// [docs/specs/objectives.md] SCENARIO: 2
+func TestImpersonateShowsNoObjectiveMakesNoCheckAndCountsNoNarration(t *testing.T) {
+	t.Parallel()
+	objs := storyObjectives()
+	objs[0].DoneBy, objs[0].DoneWhen = "", "The traveler has come in."
+	a := harness.New(t, objectiveSeed(objs, nil))
+	a.Model.Queue("narration",
+		mock.Reply{Text: "I sit by the fire."},
+		mock.Reply{Text: "You look around."},
+	).Queue("quantifier", objReport(), objReport())
+
+	a.Run("/impersonate")
+
+	impUser := reqUserPrompt(reqsOfKind(a, "narration")[0])
+	if strings.Contains(impUser, "<Objective>") || strings.Contains(impUser, objLeadIn) {
+		t.Fatalf("impersonate prompt held objective:\n%s", impUser)
+	}
+	if checks := reqsOfKind(a, "objective_check"); len(checks) != 0 {
+		t.Fatalf("an Impersonate made %d Objective check calls", len(checks))
+	}
+	assertObjectives(t, readObjDebug(t, a), "arrive current 0", "leave waiting", "end waiting")
+
+	a.Run("look")
+	assertObjectives(t, readObjDebug(t, a), "arrive current 1", "leave waiting", "end waiting")
+}
+
+// [docs/specs/objectives.md] SCENARIO: 3
+func TestDoneByTriggerWithEventNarrationEndsItsObjectiveInTheEventState(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, objectiveSeed(storyObjectives(), []world.Trigger{
+		timedTrigger("knock_done", "arrive", nil, "A heavy knock rattles the door."),
+	}))
+	a.Model.Queue("narration",
+		mock.Reply{Text: "You listen to the shutters."},
+		mock.Reply{Text: "A heavy knock rattles the door."},
+		mock.Reply{Text: "Someone hammers on the door."},
+		mock.Reply{Text: "You cross toward the bolt."},
+	).Queue("quantifier", objReport(), objReport(), objReport(), objReport())
+
+	a.Run("listen")
+
+	st := readObjDebug(t, a)
+	if !slices.Equal(st.FiredTriggers, []string{"knock_done"}) {
+		t.Fatalf("fired_triggers = %v, want [knock_done]", st.FiredTriggers)
+	}
+	assertObjectives(t, st, "arrive done", "leave current 0", "end waiting")
+	event := reqUserPrompt(reqsOfKind(a, "narration")[1])
+	if !strings.Contains(event, objBlockOf(objArrive)) {
+		t.Fatalf("event call lacks the direction of arrive:\n%s", event)
+	}
+
+	// A Retry adds a Swipe to the event Narration, which ends the Objective as the first one did.
+	rows := a.Rows()
+	knock := rows[len(rows)-1]
+	if rec := a.Post("/swipe/new", url.Values{"message": {fmt.Sprint(knock.ID)}}); rec.Code != 200 {
+		t.Fatalf("POST /swipe/new = %d: %s", rec.Code, rec.Body.String())
+	}
+	a.Done()
+	rows = a.Rows()
+	if last := rows[len(rows)-1]; last.ID != knock.ID || last.ActiveSwipeIndex != 1 {
+		t.Fatalf("after the Retry: Message %d, Swipe %d", last.ID, last.ActiveSwipeIndex)
+	}
+	assertObjectives(t, readObjDebug(t, a), "arrive done", "leave current 0", "end waiting")
+
+	a.Run("cross the room")
+
+	next := reqUserPrompt(reqsOfKind(a, "narration")[3])
+	for _, want := range []string{
+		"<ObjectiveEnded>\nObjective: arrive\nStatus: done\n</ObjectiveEnded>",
+		"<ObjectiveStarted>\nObjective: leave\n",
+		objLeaveMaterial,
+		objBlockOf(objLeave),
+	} {
+		if !strings.Contains(next, want) {
+			t.Fatalf("next Narration lacks %q:\n%s", want, next)
+		}
+	}
+	if strings.Contains(next, objBlockOf(objArrive)) {
+		t.Fatalf("next Narration still holds the direction of arrive:\n%s", next)
+	}
+}
+
+// [docs/specs/objectives.md] SCENARIO: 4
+func TestFailedEventCallForDoneByTriggerLeavesTheObjectiveCurrent(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, objectiveSeed(storyObjectives(), []world.Trigger{
+		timedTrigger("knock_done", "arrive", nil, "A heavy knock rattles the door."),
+	}))
+	a.Model.Queue("narration",
+		mock.Reply{Text: "You listen to the shutters."},
+		mock.Reply{Err: &ports.ModelError{Kind: ports.ErrParse, Detail: "bad json"}},
+		mock.Reply{Text: "You listen again."},
+		mock.Reply{Text: "A heavy knock rattles the door."},
+	).Queue("quantifier", objReport(), objReport(), objReport())
+
+	a.Run("listen")
+
+	st := readObjDebug(t, a)
+	if len(st.FiredTriggers) != 0 {
+		t.Fatalf("a failed event call marked its Trigger fired: %v", st.FiredTriggers)
+	}
+	assertObjectives(t, st, "arrive current 1", "leave waiting", "end waiting")
+
+	a.Run("listen again")
+
+	st = readObjDebug(t, a)
+	if !slices.Equal(st.FiredTriggers, []string{"knock_done"}) {
+		t.Fatalf("fired_triggers = %v, want [knock_done]", st.FiredTriggers)
+	}
+	assertObjectives(t, st, "arrive done", "leave current 0", "end waiting")
+}
+
+// [docs/specs/objectives.md] SCENARIO: 5
+func TestTriggerWithAfterWaitsForThatManyNarrationsOfItsObjective(t *testing.T) {
+	t.Parallel()
+	two, three := 2, 3
+	a := harness.New(t, objectiveSeed([]world.Objective{
+		{Key: "branch_a", Direction: objArrive},
+		{Key: "branch_b", Direction: objLeave},
+	}, []world.Trigger{
+		timedTrigger("late_a", "branch_a", &two, "A knock sounds."),
+		timedTrigger("never_b", "branch_b", &three, "B knocks."),
+	}))
+	a.Model.Queue("narration",
+		mock.Reply{Text: "You look around."},
+		mock.Reply{Text: "You look again."},
+		mock.Reply{Text: "A late knock sounds."},
+	).Queue("quantifier", objReport(), objReport(), objReport())
+
+	a.Run("look")
+	if st := readObjDebug(t, a); len(st.FiredTriggers) != 0 || len(reqsOfKind(a, "narration")) != 1 {
+		t.Fatalf("trigger fired early: fired=%v calls=%d", st.FiredTriggers, len(reqsOfKind(a, "narration")))
+	}
+
+	a.Run("look again")
+	st := readObjDebug(t, a)
+	if !slices.Equal(st.FiredTriggers, []string{"late_a"}) || len(reqsOfKind(a, "narration")) != 3 {
+		t.Fatalf("after 2 Narrations: fired=%v calls=%d, want only late_a", st.FiredTriggers, len(reqsOfKind(a, "narration")))
+	}
+	assertObjectives(t, st, "branch_a current 2", "branch_b current 2")
+}
+
+// [docs/specs/objectives.md] SCENARIO: 6
+func TestRetryStartsFromThePriorObjectiveState(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, objectiveSeed(storyObjectives(), []world.Trigger{{Key: "knock_done", Objective: "arrive"}}))
+	a.Model.Queue("narration",
+		mock.Reply{Text: "You look around."},
+		mock.Reply{Text: "You wait by the door."},
+	).Queue("quantifier", objReport(), objReport())
+
+	a.Run("look")
+	assertObjectives(t, readObjDebug(t, a), "arrive done", "leave current 0", "end waiting")
+
+	rows := a.Rows()
+	last := rows[len(rows)-1]
+	if rec := a.Post("/swipe/new", url.Values{"message": {fmt.Sprint(last.ID)}}); rec.Code != 200 {
+		t.Fatalf("POST /swipe/new = %d: %s", rec.Code, rec.Body.String())
+	}
+	a.Done()
+
+	narrs := reqsOfKind(a, "narration")
+	retry := reqUserPrompt(narrs[len(narrs)-1])
+	if len(narrs) != 2 || !strings.Contains(retry, objBlockOf(objArrive)) || strings.Contains(retry, objLeaveMaterial) {
+		t.Fatalf("Retry of %d calls must start before the advance:\n%s", len(narrs), retry)
+	}
+}
+
+// [docs/specs/objectives.md] SCENARIO: 7
+func TestScenarioSwipeStartsAtItsObjectivesAndMarksNeededOnesDone(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
+		roomID := s.Worlds[0].Map.Rooms()[0].ID
+		s.Worlds[0].Objectives = storyObjectives()
+		s.Worlds[0].Lorebook.Entries = append(s.Worlds[0].Lorebook.Entries, objectiveLorebook()...)
+		s.Worlds[0].Scenarios = []world.Scenario{
+			{ID: "first", Name: "first", Description: "first", StartingRoomID: roomID, Text: "The first scenario opens."},
+			{
+				ID: "second", Name: "second", Description: "second", StartingRoomID: roomID,
+				Text: "The second scenario opens.", Objectives: []ident.ObjectiveKey{"leave"},
+			},
+		}
+	}))
+	assertObjectives(t, readObjDebug(t, a), "arrive current 0", "leave waiting", "end waiting")
+
+	openingID := a.Rows()[0].ID
+	if rec := a.Post(fmt.Sprintf("/message/%d/swipe/1", openingID), nil); rec.Code != 200 {
+		t.Fatalf("POST /message/%d/swipe/1 = %d: %s", openingID, rec.Code, rec.Body.String())
+	}
+	assertObjectives(t, readObjDebug(t, a), "arrive done", "leave current 0", "end waiting")
+
+	a.Model.Queue("narration", mock.Reply{Text: "You wait."})
+	a.Run("wait")
+	user := reqUserPrompt(reqsOfKind(a, "narration")[0])
+	if !strings.Contains(user, objBlockOf(objLeave)) || !strings.Contains(user, objLeaveMaterial) ||
+		strings.Contains(user, objArrive) {
+		t.Fatalf("after the Scenario Swipe want the direction and material of leave alone:\n%s", user)
+	}
+}
+
+// [docs/specs/objectives.md] SCENARIO: 8
+func TestWorldWithoutObjectivesShowsNoneAndAddsNoWordsToAnyCall(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, objectiveSeed(nil, nil))
+	a.Model.Queue("narration", mock.Reply{Text: "You look around."})
+
+	a.Run("look")
+
+	assertObjectives(t, readObjDebug(t, a))
+	if checks := reqsOfKind(a, "objective_check"); len(checks) != 0 {
+		t.Fatalf("got %d Objective check calls, want none", len(checks))
+	}
+	for _, req := range a.Model.Requests() {
+		all := harness.RequestText(req)
+		for _, word := range []string{"<Objective>", "<ObjectiveStarted>", "<ObjectiveEnded>", objQuestion} {
+			if strings.Contains(all, word) {
+				t.Fatalf("call holds %s:\n%s", word, all)
+			}
+		}
+	}
+}
+
+func unlockDoor() []world.Objective {
+	return []world.Objective{{Key: "unlock_door", Direction: objArrive, DoneWhen: objDoorDone}}
+}
+
+// [docs/specs/objectives.md] SCENARIO: 9
+func TestAnObjectiveCheckYesEndsTheObjectiveWithItsQuoteAndARetryUndoesIt(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, objectiveSeed(unlockDoor(), nil))
+	a.Model.Queue("narration",
+		mock.Reply{Text: "The key turns and the iron door swings open."},
+		mock.Reply{Text: "The key sticks."},
+	).Queue("objective_check",
+		mock.Reply{Text: `[{"key": "unlock_door", "done": true, "quote": "The key turns and the iron door swings open."}]`},
+		mock.Reply{Text: `[{"key": "unlock_door", "done": false}]`},
+	).Queue("quantifier", objReport(), objReport())
+
+	a.Run("turn the key")
+
+	st := readObjDebug(t, a)
+	assertObjectives(t, st, "unlock_door done")
+	if got := st.Objectives[0].Quote; got != "The key turns and the iron door swings open." {
+		t.Fatalf("quote = %q", got)
+	}
+	var rows []story.LLMMessage
+	for _, row := range a.Calls() {
+		if row.Kind == story.CallObjectiveCheck {
+			rows = append(rows, row)
+		}
+	}
+	if len(rows) != 1 || rows[0].Error != "" {
+		t.Fatalf("objective_check LLM messages = %+v, want one without error", rows)
+	}
+
+	msgs := a.Rows()
+	if rec := a.Post("/swipe/new", url.Values{"message": {fmt.Sprint(msgs[len(msgs)-1].ID)}}); rec.Code != 200 {
+		t.Fatalf("POST /swipe/new = %d: %s", rec.Code, rec.Body.String())
+	}
+	a.Done()
+
+	st = readObjDebug(t, a)
+	assertObjectives(t, st, "unlock_door current 1")
+	if got := st.Objectives[0].Quote; got != "" {
+		t.Fatalf("quote after the Retry = %q, want none", got)
+	}
+}
+
+// [docs/specs/objectives.md] SCENARIO: 10
+func TestImpersonateMakesNoObjectiveCheckAndLeavesTheObjectiveCurrent(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, objectiveSeed(unlockDoor(), nil))
+	a.Model.Queue("narration", mock.Reply{Text: "I try the key."})
+
+	a.Run("/impersonate")
+
+	if checks := reqsOfKind(a, "objective_check"); len(checks) != 0 {
+		t.Fatalf("an Impersonate made %d Objective check calls", len(checks))
+	}
+	assertObjectives(t, readObjDebug(t, a), "unlock_door current 0")
+}
+
+// [docs/specs/objectives.md] SCENARIO: 11
+func TestTheObjectiveCheckAsksOnlyWhatTheStoryCanReach(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, objectiveSeed([]world.Objective{
+		{Key: "arrive", Direction: objArrive, DoneBy: "knock_done"},
+		{Key: "investigate", Direction: objLeave, DoneWhen: "The room is searched.", Needs: []ident.ObjectiveKey{"arrive"}},
+		{Key: "escape", Direction: objEnd, DoneWhen: "The gate is behind them.", Needs: []ident.ObjectiveKey{"investigate"}},
+		{Key: "dawn", Direction: "The sun comes.", DoneWhen: "The sun is up.", Needs: []ident.ObjectiveKey{"escape"}},
+	}, []world.Trigger{{Key: "knock_done", Objective: "arrive"}}))
+	a.Model.Queue("narration", mock.Reply{Text: "You look around."}, mock.Reply{Text: "You slip through the gate."}).
+		Queue("quantifier", objReport(), objReport()).
+		Queue("objective_check", mock.Reply{Text: `[{"key": "escape", "done": true}]`})
+
+	a.Run("look")
+
+	if checks := reqsOfKind(a, "objective_check"); len(checks) != 0 {
+		t.Fatalf("got %d Objective check calls, want none", len(checks))
+	}
+	assertObjectives(t, readObjDebug(t, a), "arrive done", "investigate current 0", "escape waiting", "dawn waiting")
+
+	a.Run("reach the gate")
+
+	checks := reqsOfKind(a, "objective_check")
+	if len(checks) != 1 {
+		t.Fatalf("got %d Objective check calls, want 1", len(checks))
+	}
+	text := harness.RequestText(checks[0])
+	question := text[strings.LastIndex(text, "<ObjectiveCheck>"):]
+	for _, want := range []string{`key: "investigate"`, `key: "escape"`} {
+		if !strings.Contains(question, want) {
+			t.Fatalf("the question lacks %s:\n%s", want, question)
+		}
+	}
+	if strings.Contains(question, `key: "dawn"`) {
+		t.Fatalf("the question asks about dawn:\n%s", question)
+	}
+	assertObjectives(t, readObjDebug(t, a), "arrive done", "investigate skipped", "escape done", "dawn current 0")
+}
+
+// [docs/specs/options.md] SCENARIO: 31
+func TestOptionsCallShowsCurrentObjectiveAfterAuthorsNote(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, objectiveSeed([]world.Objective{
+		{Key: "arrive", Direction: objArrive},
+	}, nil))
+	setObjAuthorsNote(t, a, objAuthorsNoteText)
+	a.Model.Queue("options", mock.Reply{Text: setA})
+
+	a.Run("/options")
+
+	opts := reqsOfKind(a, "options")
+	if len(opts) != 1 {
+		t.Fatalf("got %d options calls, want 1", len(opts))
+	}
+	user := reqUserPrompt(opts[0])
+	noteIdx := strings.Index(user, "</AuthorsNote>")
+	objIdx := strings.Index(user, objBlockOf(objArrive))
+	if noteIdx < 0 || objIdx < 0 || noteIdx >= objIdx {
+		t.Fatalf("expected Objective after </AuthorsNote> (note=%d obj=%d) in:\n%s", noteIdx, objIdx, user)
+	}
+}

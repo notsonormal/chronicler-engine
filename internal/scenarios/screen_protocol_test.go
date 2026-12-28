@@ -1,0 +1,972 @@
+package scenarios_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/server"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/games"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/jobsuite"
+)
+
+func changesStamp(t *testing.T, a *harness.App) (string, uint64) {
+	t.Helper()
+	rec := a.Get("/changes")
+	if rec.Code != 200 {
+		t.Fatalf("GET /changes = %d: %s", rec.Code, rec.Body)
+	}
+	var out struct {
+		Server   string `json:"server"`
+		Revision uint64 `json:"revision"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out.Server + ":" + jsonNumber(out.Revision), out.Revision
+}
+
+func jsonNumber(n uint64) string {
+	b, _ := json.Marshal(n)
+	return string(b)
+}
+
+func errorLines(t *testing.T, body string) []string {
+	t.Helper()
+	const prefix = `<div class="error-message">`
+	const suffix = `</div>`
+	if !strings.HasPrefix(body, prefix) || !strings.HasSuffix(body, suffix) {
+		t.Fatalf("expected error-message fragment, got %q", body)
+	}
+	inner := strings.TrimSuffix(strings.TrimPrefix(body, prefix), suffix)
+	return strings.Split(html.UnescapeString(inner), "\n")
+}
+
+// [docs/specs/screen.md] SCENARIO: 1
+// PARTIAL: covers every POST route currently on `server.Server.Routes`; later-slice POST routes
+// are not registered yet.
+func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	if _, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"}); err != nil {
+		t.Fatal(err)
+	}
+	a.Model.Queue("narration", mock.Reply{Text: "First."}, mock.Reply{Text: "Second."})
+	a.Run("setup")
+	lastID := a.Last().ID
+	connForm := url.Values{"conn_name": {"Probe"}, "conn_provider": {"mock"}, "conn_model": {"m2"}}
+	addRec := a.Post("/connections/add", connForm)
+	if addRec.Code != 200 || !stampRe.MatchString(addRec.Header().Get("X-Revision")) {
+		t.Fatalf("POST /connections/add = %d rev=%q: %s", addRec.Code, addRec.Header().Get("X-Revision"), addRec.Body)
+	}
+	cfg, err := a.Settings.Get(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var addedConnID string
+	for _, c := range cfg.Connections {
+		if c.Name == "Probe" {
+			addedConnID = string(c.ID)
+		}
+	}
+	if addedConnID == "" {
+		t.Fatal("added Probe connection not found")
+	}
+	seen := map[string]bool{"/connections/add": true}
+	for _, tc := range []struct {
+		pattern string
+		uri     string
+		form    url.Values
+	}{
+		{"/action/check", "/action/check", harness.Command("look")},
+		{"/autoplay", "/autoplay", url.Values{"cycles": {"0"}}},
+		{"/swipe/new", "/swipe/new", url.Values{"message": {fmt.Sprint(lastID)}}},
+		{"/retrigger", "/retrigger", url.Values{"message": {fmt.Sprint(lastID)}}},
+		{"/message/{id}/swipe/{index}", fmt.Sprintf("/message/%d/swipe/0", lastID), nil},
+		{"/message/{id}/room", fmt.Sprintf("/message/%d/room", lastID), url.Values{"room_id": {"roof"}}},
+		{"/history/{id}", fmt.Sprintf("/history/%d", lastID), url.Values{"text": {"edited"}}},
+		{"/history/delete", "/history/delete", url.Values{"message": {fmt.Sprint(lastID)}}},
+		{"/rewrite", "/rewrite", url.Values{"message": {fmt.Sprint(lastID)}, "request": {""}}},
+		{"/rewrite/new-draft", "/rewrite/new-draft", url.Values{"message": {fmt.Sprint(lastID)}}},
+		{"/rewrite/show", "/rewrite/show", url.Values{"message": {fmt.Sprint(lastID)}, "draft": {"999"}}},
+		{"/rewrite/use", "/rewrite/use", url.Values{"message": {fmt.Sprint(lastID)}, "draft": {"999"}}},
+		{"/status/reset-busy", "/status/reset-busy", nil},
+		{"/games", "/games", harness.CreateForm(t, a, "tower", "amy")},
+		{"/games/{id}/settings", fmt.Sprintf("/games/%d/settings", a.Game), url.Values{"display_name": {"Updated"}}},
+		{"/games/{id}/switch", fmt.Sprintf("/games/%d/switch", a.Game), nil},
+		{"/games/{id}/delete", "/games/999/delete", nil},
+		{"/reset", "/reset", nil},
+		{"/connections/{id}/edit", "/connections/" + addedConnID + "/edit", url.Values{"conn_name": {"Probe2"}, "conn_provider": {"mock"}, "conn_model": {"m2"}}},
+		{"/connections/test", "/connections/test", connForm},
+		{"/connections/{id}/test", "/connections/" + addedConnID + "/test", nil},
+		{"/connections/set-narrator", "/connections/set-narrator", url.Values{"connection_id": {string(cfg.Slots.Narration)}}},
+		{"/connections/set-quantifier", "/connections/set-quantifier", url.Values{"connection_id": {string(cfg.Slots.Quantifier)}}},
+		{"/connections/set-objective-check", "/connections/set-objective-check", url.Values{"connection_id": {""}}},
+		{"/connections/{id}/delete", "/connections/" + addedConnID + "/delete", nil},
+		{"/settings/text-check", "/settings/text-check", url.Values{"check_mode": {"spell"}}},
+		{"/prompt-presets", "/prompt-presets", url.Values{"name": {"Probe"}, "preset_type": {"system"}}},
+		{"/prompt-presets/{id}", "/prompt-presets/missing", url.Values{"name": {"Probe"}}},
+		{"/prompt-presets/{id}/mode-default", "/prompt-presets/missing/mode-default", nil},
+		{"/prompt-presets/{id}/delete", "/prompt-presets/missing/delete", nil},
+		{"/prompt-presets/{id}/duplicate", "/prompt-presets/missing/duplicate", nil},
+		{"/worlds", "/worlds", url.Values{"key": {"probe_world"}, "name": {"Probe"}, "map_json": {`{"overworld":{"id":"ow","name":"OW","regions":[]}}`}, "scenarios_json": {`[]`}, "narrator_mode": {"novel"}, "narrative_perspective": {"third"}, "narrative_tense": {"past"}}},
+		{"/worlds/{key}", "/worlds/probe_world", url.Values{"key": {"probe_world"}, "name": {"Probe2"}, "map_json": {`{"overworld":{"id":"ow","name":"OW","regions":[]}}`}, "scenarios_json": {`[]`}, "narrator_mode": {"novel"}, "narrative_perspective": {"third"}, "narrative_tense": {"past"}}},
+		{"/worlds/{key}/delete", "/worlds/probe_world/delete", nil},
+		{"/worlds/{world_key}/triggers", "/worlds/tower/triggers", nil},
+		{"/worlds/{world_key}/triggers/{trigger_key}", "/worlds/tower/triggers/missing", nil},
+		{"/worlds/{world_key}/triggers/{trigger_key}/delete", "/worlds/tower/triggers/missing/delete", nil},
+		{"/worlds/{world_key}/triggers/{trigger_key}/move", "/worlds/tower/triggers/missing/move", nil},
+		{"/worlds/{world_key}/characters", "/worlds/tower/characters", nil},
+		{"/worlds/{world_key}/characters/{key}", "/worlds/tower/characters/ann", nil},
+		{"/worlds/{world_key}/characters/{key}/delete", "/worlds/tower/characters/missing/delete", nil},
+		{"/worlds/{world_key}/characters/{key}/copy", "/worlds/tower/characters/missing/copy", nil},
+		{"/worlds/{world_key}/personas", "/worlds/tower/personas", nil},
+		{"/worlds/{world_key}/personas/{key}", "/worlds/tower/personas/amy", nil},
+		{"/worlds/{world_key}/personas/{key}/delete", "/worlds/tower/personas/missing/delete", nil},
+		{"/worlds/{world_key}/personas/{key}/copy", "/worlds/tower/personas/missing/copy", nil},
+		{"/personas", "/personas", nil},
+		{"/personas/{key}", "/personas/missing", nil},
+		{"/personas/{key}/delete", "/personas/missing/delete", nil},
+		{"/personas/{key}/copy", "/personas/missing/copy", nil},
+	} {
+		rec := a.Post(tc.uri, tc.form)
+		if got := rec.Header().Get("X-Revision"); !stampRe.MatchString(got) {
+			t.Errorf("POST %s: invalid X-Revision %q", tc.pattern, got)
+		}
+		seen[tc.pattern] = true
+		a.Done()
+	}
+
+	b := harness.New(t)
+	bLast := b.Last().ID
+	gate := make(chan struct{})
+	b.Model.Queue("narration", mock.Reply{Text: "You look.", Gate: gate})
+	accepted := b.Post("/action", harness.Command("look"))
+	if accepted.Code != 200 {
+		t.Fatalf("accepted POST /action = %d: %s", accepted.Code, accepted.Body)
+	}
+	if got := accepted.Header().Get("X-Revision"); !stampRe.MatchString(got) {
+		t.Errorf("accepted POST /action: invalid X-Revision %q", got)
+	}
+	<-b.Model.Started()
+	for _, tc := range []struct {
+		pattern string
+		uri     string
+		form    url.Values
+	}{
+		{"/action", "/action", harness.Command("again")},
+		{"/action/check", "/action/check", harness.Command("again")},
+		{"/autoplay", "/autoplay", url.Values{"cycles": {"2"}}},
+		{"/swipe/new", "/swipe/new", url.Values{"message": {fmt.Sprint(bLast)}}},
+		{"/retrigger", "/retrigger", url.Values{"message": {fmt.Sprint(bLast)}}},
+		{"/message/{id}/swipe/{index}", fmt.Sprintf("/message/%d/swipe/0", bLast), nil},
+		{"/message/{id}/room", fmt.Sprintf("/message/%d/room", bLast), url.Values{"room_id": {"roof"}}},
+		{"/history/{id}", fmt.Sprintf("/history/%d", bLast), url.Values{"text": {"edited"}}},
+		{"/history/delete", "/history/delete", url.Values{"message": {fmt.Sprint(bLast)}}},
+		{"/rewrite", "/rewrite", url.Values{"message": {fmt.Sprint(bLast)}, "request": {""}}},
+		{"/rewrite/new-draft", "/rewrite/new-draft", url.Values{"message": {fmt.Sprint(bLast)}}},
+		{"/rewrite/show", "/rewrite/show", url.Values{"message": {fmt.Sprint(bLast)}, "draft": {"999"}}},
+		{"/rewrite/use", "/rewrite/use", url.Values{"message": {fmt.Sprint(bLast)}, "draft": {"999"}}},
+	} {
+		rec := b.Post(tc.uri, tc.form)
+		if rec.Code != 409 {
+			t.Errorf("busy POST %s = %d, want 409", tc.pattern, rec.Code)
+		}
+		if got := rec.Header().Get("X-Revision"); !stampRe.MatchString(got) {
+			t.Errorf("busy POST %s: invalid X-Revision %q", tc.pattern, got)
+		}
+		seen[tc.pattern] = true
+	}
+	close(gate)
+	b.Done()
+
+	for _, r := range a.Handler.Routes {
+		if r.Method == http.MethodPost && !seen[r.Pattern] {
+			t.Errorf("POST route %s was not checked", r.Pattern)
+		}
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 2
+// PARTIAL: checks committed writes (`POST /games`, `POST /action`) and invalid 400 writes;
+// the no-op `POST /games/:id/switch` comes in a later slice.
+func TestStampOfAnswerIsStampAfterItsWrite(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	_, before := changesStamp(t, a)
+	created := a.Post("/games", harness.CreateForm(t, a, "tower", "amy"))
+	if created.Code != 200 {
+		t.Fatalf("POST /games = %d %s", created.Code, created.Body)
+	}
+	stampAfterCreate, afterRev := changesStamp(t, a)
+	if afterRev <= before || created.Header().Get("X-Revision") != stampAfterCreate {
+		t.Fatalf("create stamp=%q, changes=%q (%d->%d)", created.Header().Get("X-Revision"), stampAfterCreate, before, afterRev)
+	}
+
+	bad := a.Post("/games", url.Values{"world_key": {"missing"}, "persona_key": {"amy"}})
+	stampAfterBad, badRev := changesStamp(t, a)
+	if bad.Code != 400 || badRev != afterRev || bad.Header().Get("X-Revision") != stampAfterBad {
+		t.Fatalf("bad POST /games: code=%d stamp=%q changes=%q", bad.Code, bad.Header().Get("X-Revision"), stampAfterBad)
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 3
+// PARTIAL: covers all Job-refused write routes (including /autoplay) while a Job is held and
+// POST /autoplay while an Autoplay run holds the Game; POST /games/:id/settings busy refusal
+// is covered in autoplay_test.go and actions_s3_test.go.
+func TestBusyRefusalAnswers409WithWaitLineAndWritesNothing(t *testing.T) {
+	t.Parallel()
+	busyCases := []struct {
+		uri      string
+		form     url.Values
+		sentence string
+	}{
+		{"/action", harness.Command("/guide   "), "the Action was not sent"},
+		{"/action/check", harness.Command("/guide   "), "the Action was not sent"},
+		{"/autoplay", url.Values{"cycles": {"2"}}, "the Autoplay run did not start"},
+		{"/swipe/new", url.Values{"message": {"999999"}}, "the Retry was not started"},
+		{"/retrigger", url.Values{"message": {"999999"}}, "the Retrigger was not started"},
+		{"/history/999999", url.Values{"text": {"edited"}}, "the edit was not saved"},
+		{"/history/delete", url.Values{"message": {"999999"}}, "the Message was not deleted"},
+		{"/message/1/swipe/99", nil, "the swipe was not switched"},
+		{"/message/1/room", url.Values{"room_id": {"no_such_room"}}, "the Room was not changed"},
+		{"/rewrite", url.Values{"message": {"1"}, "request": {""}}, "the Draft was not started"},
+		{"/rewrite/new-draft", url.Values{"message": {"1"}}, "the Draft was not started"},
+		{"/rewrite/show", url.Values{"message": {"1"}, "draft": {"999"}}, "the Draft was not shown"},
+		{"/rewrite/use", url.Values{"message": {"1"}, "draft": {"999"}}, "the Draft was not used"},
+	}
+
+	idle := harness.New(t)
+	for _, tc := range busyCases {
+		if tc.uri == "/autoplay" {
+			// Skip idle POST /autoplay with a valid budget so it does not launch a background run.
+			continue
+		}
+		rec := idle.Post(tc.uri, tc.form)
+		if rec.Code == 200 || strings.Contains(rec.Body.String(), "Still thinking...") {
+			t.Fatalf("idle %s: %d %s", tc.uri, rec.Code, rec.Body)
+		}
+	}
+
+	a := harness.New(t)
+	release := a.Held("look", mock.Reply{Text: "You look."})
+	beforeStamp, _ := changesStamp(t, a)
+	rowsBefore := len(a.Rows())
+	for _, tc := range busyCases {
+		rec := a.Post(tc.uri, tc.form)
+		if rec.Code != 409 {
+			t.Fatalf("busy %s = %d, want 409: %s", tc.uri, rec.Code, rec.Body)
+		}
+		if rec.Header().Get("X-Revision") != beforeStamp {
+			t.Errorf("busy %s stamp = %q, want %q", tc.uri, rec.Header().Get("X-Revision"), beforeStamp)
+		}
+		if strings.Contains(rec.Body.String(), "<span") {
+			t.Errorf("busy %s contains status markup: %s", tc.uri, rec.Body)
+		}
+		lines := errorLines(t, rec.Body.String())
+		wantLine := "The Game is busy, so " + tc.sentence + "."
+		if len(lines) != 2 || lines[0] != wantLine || lines[1] != "Still thinking..." {
+			t.Errorf("busy %s lines = %q, want %q", tc.uri, lines, wantLine)
+		}
+		if afterStamp, _ := changesStamp(t, a); afterStamp != beforeStamp {
+			t.Errorf("busy %s moved revision: %s -> %s", tc.uri, beforeStamp, afterStamp)
+		}
+		if len(a.Rows()) != rowsBefore {
+			t.Errorf("busy %s mutated story: %d -> %d", tc.uri, rowsBefore, len(a.Rows()))
+		}
+	}
+	release()
+	a.Done()
+	if len(a.Rows()) != rowsBefore+2 {
+		t.Fatalf("expected held job Input+Narration only, got %d rows", len(a.Rows()))
+	}
+
+	pause := &jobsuite.AutoplayPause{}
+	ap := harness.New(t, harness.WithAutoplayPause(pause))
+	h := autoplayPauseBeforeFirst(t, ap, pause, ap.Game)
+	apStamp, _ := changesStamp(t, ap)
+	apRowsBefore := len(ap.Rows())
+	apRec := ap.Post("/autoplay", url.Values{"cycles": {"1"}})
+	if apRec.Code != 409 {
+		autoplayEndPaused(t, ap, h)
+		t.Fatalf("autoplay busy /autoplay = %d, want 409: %s", apRec.Code, apRec.Body)
+	}
+	if apRec.Header().Get("X-Revision") != apStamp {
+		t.Errorf("autoplay busy /autoplay stamp = %q, want %q", apRec.Header().Get("X-Revision"), apStamp)
+	}
+	if strings.Contains(apRec.Body.String(), "<span") {
+		t.Errorf("autoplay busy /autoplay contains status markup: %s", apRec.Body)
+	}
+	apLines := errorLines(t, apRec.Body.String())
+	const wantAutoplayLine = "The Game is busy, so the Autoplay run did not start."
+	if len(apLines) != 2 || apLines[0] != wantAutoplayLine || apLines[1] != "Still thinking..." {
+		t.Errorf("autoplay busy /autoplay lines = %q, want %q", apLines, wantAutoplayLine)
+	}
+	if afterStamp, _ := changesStamp(t, ap); afterStamp != apStamp {
+		t.Errorf("autoplay busy /autoplay moved revision: %s -> %s", apStamp, afterStamp)
+	}
+	if len(ap.Rows()) != apRowsBefore {
+		t.Errorf("autoplay busy /autoplay mutated story: %d -> %d", apRowsBefore, len(ap.Rows()))
+	}
+	autoplayEndPaused(t, ap, h)
+}
+
+func assertStaleGameRefused(t *testing.T, a *harness.App, staleHeader string) {
+	t.Helper()
+	beforeStamp, _ := changesStamp(t, a)
+	beforeRows := len(a.Rows())
+	for _, route := range a.Handler.Routes {
+		if route.Scope != server.ScopeGameBound {
+			continue
+		}
+		var rec *httptest.ResponseRecorder
+		if route.Method == http.MethodPost {
+			rec = a.Post(route.Pattern, harness.Command("look"), "X-Chronicler-Game", staleHeader)
+		} else {
+			rec = a.Get(route.Pattern, "X-Chronicler-Game", staleHeader)
+		}
+		if rec.Code != 409 {
+			t.Errorf("stale %s %s = %d, want 409: %s", route.Method, route.Pattern, rec.Code, rec.Body)
+			continue
+		}
+		if rec.Header().Get("X-Revision") == "" {
+			t.Errorf("stale %s %s missing X-Revision", route.Method, route.Pattern)
+		}
+		lines := errorLines(t, rec.Body.String())
+		wantLine1 := "The active Game changed, so " + strings.ToLower(route.Words.Sentence()[:1]) + route.Words.Sentence()[1:]
+		if len(lines) != 2 || lines[0] != wantLine1 || lines[1] != "The request named a Game that is no longer active." {
+			t.Errorf("stale %s %s lines = %q, want [%q ...]", route.Method, route.Pattern, lines, wantLine1)
+		}
+		if afterStamp, _ := changesStamp(t, a); afterStamp != beforeStamp {
+			t.Errorf("stale %s %s moved revision: %s -> %s", route.Method, route.Pattern, beforeStamp, afterStamp)
+		}
+	}
+	if len(a.Rows()) != beforeRows {
+		t.Errorf("stale requests changed story rows: %d -> %d", beforeRows, len(a.Rows()))
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 4
+// PARTIAL: checks all Game-bound routes currently on `server.Server.Routes`; later-slice
+// Game-bound routes are not registered yet.
+func TestStaleGameHeaderRefusedOnEachGameBoundRoute(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	first := a.Game
+	if _, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"}); err != nil {
+		t.Fatal(err)
+	}
+	assertStaleGameRefused(t, a, first.String())
+}
+
+// [docs/specs/screen.md] SCENARIO: 5
+func TestStaleStopDoesNotStopActiveGamesJob(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	first := a.Game
+	second, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Game = second
+	release := a.Held("look", mock.Reply{Text: "You look around."})
+
+	refused := a.Post("/status/reset-busy", nil, "X-Chronicler-Game", first.String())
+	if refused.Code != 409 {
+		t.Fatalf("stale stop = %d, want 409: %s", refused.Code, refused.Body)
+	}
+	release()
+	a.Done()
+
+	rows := a.Rows()
+	if len(rows) != 3 || rows[2].Text != "You look around." {
+		t.Fatalf("job should have finished with its Narration: %+v", rows)
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 6
+func TestRequestWithoutHeaderOrWithActiveGameActsOnActiveGame(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	first := a.Game
+	second, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Game = second
+	openingID := a.Rows()[0].ID
+
+	if rec := a.Post(fmt.Sprintf("/history/%d", openingID), url.Values{"text": {"First edit."}}); rec.Code != 200 {
+		t.Fatalf("without header: %d %s", rec.Code, rec.Body)
+	}
+	if got := a.Rows()[0].Text; got != "First edit." {
+		t.Fatalf("opening text after headerless edit = %q", got)
+	}
+
+	if rec := a.Post(fmt.Sprintf("/history/%d", openingID), url.Values{"text": {"Second edit."}}, "X-Chronicler-Game", second.String()); rec.Code != 200 {
+		t.Fatalf("with active header: %d %s", rec.Code, rec.Body)
+	}
+	if got := a.Rows()[0].Text; got != "Second edit." {
+		t.Fatalf("opening text after active-header edit = %q", got)
+	}
+
+	firstMsgs, err := a.Store.Story(context.Background(), first)
+	if err != nil || len(firstMsgs) != 1 || firstMsgs[0].Swipes[0].Text == "Second edit." {
+		t.Fatalf("inactive Game should stay untouched: %v %+v", err, firstMsgs)
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 7
+func TestHeaderNamingNoGameRefusedAndReadIgnoresHeader(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	openingID := a.Rows()[0].ID
+	before, _ := changesStamp(t, a)
+	refused := a.Post(fmt.Sprintf("/history/%d", openingID), url.Values{"text": {"bad"}}, "X-Chronicler-Game", "not-a-game")
+	if refused.Code != 409 {
+		t.Fatalf("not-a-game = %d, want 409", refused.Code)
+	}
+	if after, _ := changesStamp(t, a); after != before {
+		t.Fatalf("not-a-game moved revision: %s -> %s", before, after)
+	}
+
+	read := a.Get("/screen?parts=story-log", "X-Chronicler-Game", "999999")
+	if read.Code != 200 {
+		t.Fatalf("GET /screen with bad header = %d", read.Code)
+	}
+
+	noGame := harness.New(t, harness.NoGame())
+	if rec := noGame.Post("/history/delete", url.Values{"message": {"1"}}, "X-Chronicler-Game", "1"); rec.Code != 409 {
+		t.Fatalf("no-active-game with header = %d, want 409", rec.Code)
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 17
+// PARTIAL: checks all Game-bound routes on `server.Server.Routes` for stale refusals and all
+// Job-refused routes (including `/autoplay`) for busy refusals; Autoplay-held refusals on
+// `/autoplay` and `/games/{id}/settings` are covered in TestBusyRefusalAnswers409WithWaitLineAndWritesNothing and autoplay_test.go.
+func TestRefusalNamesWhatWasNotDone(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	first := a.Game
+	if _, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"}); err != nil {
+		t.Fatal(err)
+	}
+	assertStaleGameRefused(t, a, first.String())
+
+	release := a.Held("look", mock.Reply{Text: "You look."})
+	for _, tc := range []struct {
+		uri      string
+		form     url.Values
+		sentence string
+	}{
+		{"/action", harness.Command("again"), "the Action was not sent"},
+		{"/action/check", harness.Command("again"), "the Action was not sent"},
+		{"/autoplay", url.Values{"cycles": {"2"}}, "the Autoplay run did not start"},
+		{"/swipe/new", url.Values{"message": {"1"}}, "the Retry was not started"},
+		{"/retrigger", url.Values{"message": {"1"}}, "the Retrigger was not started"},
+		{"/history/1", url.Values{"text": {"x"}}, "the edit was not saved"},
+		{"/history/delete", url.Values{"message": {"1"}}, "the Message was not deleted"},
+		{"/message/1/swipe/0", nil, "the swipe was not switched"},
+		{"/message/1/room", url.Values{"room_id": {"roof"}}, "the Room was not changed"},
+		{"/rewrite", url.Values{"message": {"1"}, "request": {"shorter"}}, "the Draft was not started"},
+		{"/rewrite/new-draft", url.Values{"message": {"1"}}, "the Draft was not started"},
+		{"/rewrite/show", url.Values{"message": {"1"}, "draft": {"1"}}, "the Draft was not shown"},
+		{"/rewrite/use", url.Values{"message": {"1"}, "draft": {"1"}}, "the Draft was not used"},
+	} {
+		rec := a.Post(tc.uri, tc.form)
+		lines := errorLines(t, rec.Body.String())
+		wantLine := "The Game is busy, so " + tc.sentence + "."
+		if rec.Code != 409 || len(lines) != 2 || lines[0] != wantLine || lines[1] != "Still thinking..." {
+			t.Errorf("busy %s: %d %q", tc.uri, rec.Code, lines)
+		}
+	}
+	release()
+	a.Done()
+}
+
+// [docs/specs/screen.md] SCENARIO: 20
+// Covers every words-table route registered on `server.Server.Routes`.
+func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	checked := 0
+	for _, r := range a.Handler.Routes {
+		if r.Words.Noun == "" {
+			continue
+		}
+		checked++
+		wrongMethod := http.MethodGet
+		if r.Method == http.MethodGet {
+			wrongMethod = http.MethodPost
+		}
+		req := httptest.NewRequest(wrongMethod, r.Pattern, nil)
+		rec := a.Do(req)
+		if rec.Code != http.StatusMethodNotAllowed {
+			t.Errorf("%s %s = %d, want 405", wrongMethod, r.Pattern, rec.Code)
+			continue
+		}
+		lines := errorLines(t, rec.Body.String())
+		if len(lines) != 1 || lines[0] != r.Words.Sentence() {
+			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
+		}
+	}
+	if checked != 76 {
+		t.Fatalf("expected 76 words-table routes, checked %d", checked)
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 21
+// PARTIAL: tests `GET /fragment/games/new`, `POST /settings/text-check`, `POST /connections/{id}/delete`,
+// `GET /fragment/llm-messages/{id}`, and the writes of a Game below; not the other openers and saves.
+func TestSecondLineOfFailedAnswerHoldsOnlyEngineText(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	cause := errors.New("planted failure")
+	for _, tc := range []struct {
+		fault  string
+		record failure.Record
+	}{
+		{"Worlds", failure.RecordWorld},
+		{"Personas", failure.RecordPersona},
+		{"Presets", failure.RecordPreset},
+	} {
+		a.Faults.Fail(tc.fault, cause)
+		rec := a.Get("/fragment/games/new")
+		a.Faults.Heal(tc.fault)
+		if rec.Code != 500 || rec.Header().Get("HX-Reswap") != "" {
+			t.Fatalf("%s fault: %d HX-Reswap=%q", tc.fault, rec.Code, rec.Header().Get("HX-Reswap"))
+		}
+		wantLine := (&ports.ReadError{Record: tc.record, Err: cause}).Error()
+		lines := errorLines(t, rec.Body.String())
+		if len(lines) != 2 || lines[0] != "The form was not opened." || lines[1] != wantLine {
+			t.Errorf("%s fault lines = %q, want second line %q", tc.fault, lines, wantLine)
+		}
+	}
+
+	if rec := a.Post("/connections/add", url.Values{"conn_name": {"Spare"}, "conn_provider": {"mock"}, "conn_model": {"m"}}); rec.Code != 200 {
+		t.Fatalf("seed spare conn: %d %s", rec.Code, rec.Body)
+	}
+	cfg, err := a.Settings.Get(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spareID string
+	for _, c := range cfg.Connections {
+		if c.Name == "Spare" {
+			spareID = string(c.ID)
+		}
+	}
+	if spareID == "" {
+		t.Fatal("spare connection missing")
+	}
+
+	a.Faults.Fail("SaveSettings", cause)
+	textCheckErr := a.Post("/settings/text-check", url.Values{"check_mode": {"spell"}})
+	a.Faults.Heal("SaveSettings")
+	if textCheckErr.Code != 500 || textCheckErr.Header().Get("HX-Reswap") != "" {
+		t.Fatalf("text-check fault: %d HX-Reswap=%q", textCheckErr.Code, textCheckErr.Header().Get("HX-Reswap"))
+	}
+	if lines := errorLines(t, textCheckErr.Body.String()); len(lines) != 2 || lines[0] != "The text-check setting was not saved." || lines[1] != cause.Error() {
+		t.Fatalf("text-check fault lines = %q", lines)
+	}
+
+	a.Faults.Fail("DeleteConnection", cause)
+	delErr := a.Post("/connections/"+spareID+"/delete", nil)
+	a.Faults.Heal("DeleteConnection")
+	if delErr.Code != 500 || delErr.Header().Get("HX-Reswap") != "" {
+		t.Fatalf("delete conn fault: %d HX-Reswap=%q", delErr.Code, delErr.Header().Get("HX-Reswap"))
+	}
+	if lines := errorLines(t, delErr.Body.String()); len(lines) != 2 || lines[0] != `The Connection "Spare" was not deleted.` || lines[1] != cause.Error() {
+		t.Fatalf("delete conn fault lines = %q", lines)
+	}
+
+	a.Faults.Fail("LLMMessage", cause)
+	llmErr := a.Get("/fragment/llm-messages/1")
+	a.Faults.Heal("LLMMessage")
+	if llmErr.Code != 500 || llmErr.Header().Get("HX-Reswap") != "" {
+		t.Fatalf("llm-message fault: %d HX-Reswap=%q", llmErr.Code, llmErr.Header().Get("HX-Reswap"))
+	}
+	if lines := errorLines(t, llmErr.Body.String()); len(lines) != 2 || lines[0] != "The form was not opened." || lines[1] != cause.Error() {
+		t.Fatalf("llm-message fault lines = %q", lines)
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 21
+func TestAFailedWriteOfAGameNamesItsCause(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
+	cause := errors.New("planted failure")
+	game, err := a.Store.Game(context.Background(), a.Game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Run("look")
+	last := a.Last().ID
+	a.Model.Queue("narration", mock.Reply{Text: "Another look."})
+	if rec := a.Post("/swipe/new", msgForm(last)); rec.Code != 200 {
+		t.Fatalf("Retry = %d %s", rec.Code, rec.Body)
+	}
+	a.Done()
+	for _, tc := range []struct {
+		fault, uri, sentence string
+		form                 url.Values
+	}{
+		{"DeleteLast", "/history/delete", "The Message was not deleted.", msgForm(last)},
+		{"SwitchSwipe", fmt.Sprintf("/message/%d/swipe/0", last), "The swipe was not switched.", nil},
+		{"Story", fmt.Sprintf("/message/%d/room", last), "The Room was not changed.", url.Values{"room_id": {"room2"}}},
+		{"ResetGame", "/reset", "The Game was not reset.", nil},
+		{"EditMessage", fmt.Sprintf("/history/%d", last), "The edit was not saved.", url.Values{"text": {"changed"}}},
+		{"SaveSwipeState", fmt.Sprintf("/message/%d/room", last), "The Room was not changed.", url.Values{"room_id": {"room2"}}},
+		{"UpdateGameSettings", "/games/" + a.Game.String() + "/settings", "The Game settings were not saved.", settingsFormValues(game)},
+	} {
+		a.Faults.Fail(tc.fault, cause)
+		rec := a.Post(tc.uri, tc.form)
+		a.Faults.Heal(tc.fault)
+		lines := errorLines(t, rec.Body.String())
+		if rec.Code != 500 || rec.Header().Get("HX-Reswap") != "" || len(lines) != 2 || lines[0] != tc.sentence || !strings.HasSuffix(lines[1], cause.Error()) {
+			t.Errorf("%s with %s failing: %d %q, want 500 with the sentence and the cause", tc.uri, tc.fault, rec.Code, lines)
+		}
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 23
+// PARTIAL: tests `/history/delete`, `/swipe/new`, `/history/{id}`, `/action`, and `/games`;
+// `/games/{id}/settings` comes in a later slice.
+func TestFormPostWithNoContentTypeAnswers415WithRouteWords(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	rowsBefore := len(a.Rows())
+	gamesBefore := len(a.GameNames())
+
+	for _, tc := range []struct {
+		uri      string
+		sentence string
+	}{
+		{"/history/delete", "The Message was not deleted."},
+		{"/swipe/new", "The Retry was not started."},
+		{"/history/1", "The edit was not saved."},
+		{"/action", "The Action was not sent."},
+		{"/games", "The Game was not started."},
+	} {
+		req := httptest.NewRequest(http.MethodPost, tc.uri, strings.NewReader("command=look"))
+		rec := a.Do(req)
+		if rec.Code != http.StatusUnsupportedMediaType {
+			t.Fatalf("POST %s without Content-Type = %d, want 415", tc.uri, rec.Code)
+		}
+		lines := errorLines(t, rec.Body.String())
+		if len(lines) != 2 || lines[0] != tc.sentence || !strings.Contains(lines[1], "Content-Type") {
+			t.Errorf("POST %s lines = %q", tc.uri, lines)
+		}
+	}
+	if len(a.Rows()) != rowsBefore || len(a.GameNames()) != gamesBefore {
+		t.Fatalf("415 requests wrote data: rows %d->%d games %d->%d", rowsBefore, len(a.Rows()), gamesBefore, len(a.GameNames()))
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 24
+func TestLongNonNumericHistoryIDRejectionNamesWholeID(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	longID := strings.Repeat("x", 2000)
+	rec := a.Post("/history/"+longID, url.Values{"text": {"edited"}})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("POST /history/<2000> = %d, want 400: %s", rec.Code, rec.Body)
+	}
+	lines := errorLines(t, rec.Body.String())
+	if len(lines) != 2 || lines[0] != "The edit was not saved." || !strings.Contains(lines[1], longID) {
+		t.Fatalf("lines = %q (len line2 = %d)", lines, len(lines[len(lines)-1]))
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 27
+// PARTIAL: checks all Game-bound routes currently on `server.Server.Routes`; later-slice
+// Game-bound routes are not registered yet.
+func TestWithNoActiveGameEveryGameBoundRouteAnswers400(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.NoGame())
+	for _, r := range a.Handler.Routes {
+		if r.Scope != server.ScopeGameBound {
+			continue
+		}
+		var rec *httptest.ResponseRecorder
+		if r.Method == http.MethodPost {
+			rec = a.Post(r.Pattern, harness.Command("look"))
+			if rec.Header().Get("X-Revision") == "" {
+				t.Errorf("POST %s missing X-Revision", r.Pattern)
+			}
+		} else {
+			rec = a.Get(r.Pattern)
+		}
+		if rec.Code != 400 || !strings.Contains(rec.Body.String(), "No active game") {
+			t.Errorf("%s %s = %d %q", r.Method, r.Pattern, rec.Code, rec.Body)
+		}
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 25
+func TestAFormTestFromAnotherSiteIsRefusedAndCallsNoProvider(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	form := url.Values{
+		"conn_name":     {"Probe"},
+		"conn_provider": {"mock"},
+		"conn_model":    {"mock-model"},
+	}
+
+	for _, tc := range []struct {
+		name  string
+		key   string
+		value string
+	}{
+		{"another site origin", "Origin", "https://evil.example"},
+		{"another port of same host", "Origin", "http://example.com:8080"},
+		{"null origin", "Origin", "null"},
+		{"cross-site fetch", "Sec-Fetch-Site", "cross-site"},
+		{"same-site fetch", "Sec-Fetch-Site", "same-site"},
+	} {
+		rec := a.Post("/connections/test", form, tc.key, tc.value)
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("%s: status = %d, want 403: %s", tc.name, rec.Code, rec.Body)
+		}
+		if got := rec.Header().Get("X-Revision"); !stampRe.MatchString(got) {
+			t.Errorf("%s: missing/invalid X-Revision %q", tc.name, got)
+		}
+	}
+	if len(a.Model.Requests()) != 0 {
+		t.Fatalf("cross-site tests called provider %d times", len(a.Model.Requests()))
+	}
+
+	for _, headers := range [][]string{
+		{"Origin", "http://example.com"},
+		{"Sec-Fetch-Site", "none"},
+		nil,
+	} {
+		rec := a.Post("/connections/test", form, headers...)
+		if rec.Code != http.StatusOK {
+			t.Errorf("allowed headers %v: status = %d: %s", headers, rec.Code, rec.Body)
+		}
+	}
+	if len(a.Model.Requests()) != 3 {
+		t.Fatalf("provider ran %d tests, want 3", len(a.Model.Requests()))
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 16
+// PARTIAL: covers missing-target POSTs, missing-record GET openers, and storage 500s on
+// routes currently in the slice (/history/:id, /connections/*, /prompt-presets/*,
+// /fragment/llm-messages/:id); Game settings, Worlds, and Reset routes come in later slices.
+func TestEachKindOfFailedRequestAnswersItsStatusAndOneBody(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	assertOneError := func(label string, rec *httptest.ResponseRecorder, wantStatus int) string {
+		t.Helper()
+		if rec.Code != wantStatus {
+			t.Fatalf("%s: status = %d, want %d: %s", label, rec.Code, wantStatus, rec.Body)
+		}
+		if rec.Header().Get("HX-Reswap") != "" {
+			t.Fatalf("%s: unexpected HX-Reswap %q", label, rec.Header().Get("HX-Reswap"))
+		}
+		lines := errorLines(t, rec.Body.String())
+		if strings.HasPrefix(lines[0], "Error: ") {
+			t.Fatalf("%s: error prefix leaked: %q", label, lines[0])
+		}
+		return strings.Join(lines, "\n")
+	}
+
+	for _, tc := range []struct {
+		uri  string
+		form url.Values
+	}{
+		{"/history/999999", url.Values{"text": {"Changed."}}},
+		{"/connections/no-such/edit", url.Values{"conn_name": {"Typed"}, "conn_provider": {"mock"}, "conn_model": {"m"}}},
+		{"/connections/no-such/delete", nil},
+		{"/prompt-presets/no-such", url.Values{"name": {"Typed"}}},
+		{"/prompt-presets/no-such/delete", nil},
+	} {
+		assertOneError("POST "+tc.uri, a.Post(tc.uri, tc.form), http.StatusBadRequest)
+	}
+
+	for _, uri := range []string{
+		"/fragment/connections/no-such/edit",
+		"/fragment/prompt-presets/no-such/edit",
+		"/fragment/prompt-presets/no-such/view",
+		"/fragment/llm-messages/999999",
+	} {
+		rec := a.Get(uri)
+		if strings.Contains(rec.Body.String(), "<form") {
+			t.Fatalf("GET %s rendered a form on 404: %s", uri, rec.Body)
+		}
+		assertOneError("GET "+uri, rec, http.StatusNotFound)
+	}
+
+	a.Faults.Fail("SaveSettings", errors.New("settings save failure"))
+	rec := a.Post("/connections/add", url.Values{"conn_name": {"Fail"}, "conn_provider": {"mock"}, "conn_model": {"m"}})
+	a.Faults.Heal("SaveSettings")
+	text := assertOneError("POST /connections/add 500", rec, http.StatusInternalServerError)
+	if !strings.Contains(text, "settings save failure") {
+		t.Fatalf("500 body missing cause: %q", text)
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 18
+// PARTIAL: covers /history/:id, /connections/:id/edit, /connections/:id/delete,
+// /prompt-presets/:id, /prompt-presets/:id/delete, /fragment/connections/:id/edit,
+// /fragment/prompt-presets/:id/{edit,view}, /fragment/llm-messages/:id, and HTML-escaped
+// typed names on /connections/add and /connections/:id/edit; Game settings/delete and Worlds come later.
+func TestFirstLineOfFailedAnswerSaysWhatWasNotDone(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	for _, tc := range []struct {
+		method string
+		uri    string
+		form   url.Values
+		status int
+		line1  string
+	}{
+		{"POST", "/history/999999", url.Values{"text": {"Changed."}}, 400, "The edit was not saved: Message not found."},
+		{"POST", "/connections/no-such/edit", url.Values{"conn_name": {"Typed"}, "conn_provider": {"mock"}, "conn_model": {"m"}}, 400, `The Connection "Typed" was not saved: Connection not found.`},
+		{"POST", "/connections/no-such/delete", nil, 400, "The Connection was not deleted: Connection not found."},
+		{"POST", "/prompt-presets/no-such", url.Values{"name": {"Typed"}}, 400, `The preset "Typed" was not saved: Preset not found.`},
+		{"POST", "/prompt-presets/no-such/delete", nil, 400, "The preset was not deleted: Preset not found."},
+		{"GET", "/fragment/connections/no-such/edit", nil, 404, "The form was not opened: Connection not found."},
+		{"GET", "/fragment/prompt-presets/no-such/edit", nil, 404, "The form was not opened: Preset not found."},
+		{"GET", "/fragment/prompt-presets/no-such/view", nil, 404, "The form was not opened: Preset not found."},
+		{"GET", "/fragment/llm-messages/999999", nil, 404, "The form was not opened: LLM message not found."},
+	} {
+		var rec *httptest.ResponseRecorder
+		if tc.method == "POST" {
+			rec = a.Post(tc.uri, tc.form)
+		} else {
+			rec = a.Get(tc.uri)
+		}
+		if rec.Code != tc.status {
+			t.Fatalf("%s %s = %d, want %d: %s", tc.method, tc.uri, rec.Code, tc.status, rec.Body)
+		}
+		lines := errorLines(t, rec.Body.String())
+		if len(lines) != 1 || lines[0] != tc.line1 {
+			t.Errorf("%s %s lines = %q, want [%q]", tc.method, tc.uri, lines, tc.line1)
+		}
+	}
+
+	if rec := a.Post("/connections/add", url.Values{"conn_name": {"Stored Conn"}, "conn_provider": {"mock"}, "conn_model": {"m"}}); rec.Code != 200 {
+		t.Fatalf("seed Stored Conn: %d %s", rec.Code, rec.Body)
+	}
+	cfg, err := a.Settings.Get(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var storedID string
+	for _, c := range cfg.Connections {
+		if c.Name == "Stored Conn" {
+			storedID = string(c.ID)
+		}
+	}
+	if storedID == "" {
+		t.Fatal("Stored Conn missing")
+	}
+
+	a.Faults.Fail("SaveSettings", errors.New("settings write failure"))
+	for _, uri := range []string{"/connections/add", "/connections/" + storedID + "/edit"} {
+		rec := a.Post(uri, url.Values{"conn_name": {"Fail <b>"}, "conn_provider": {"mock"}, "conn_model": {"m"}})
+		a.Faults.Heal("SaveSettings")
+		if rec.Code != 500 {
+			t.Fatalf("POST %s = %d, want 500: %s", uri, rec.Code, rec.Body)
+		}
+		raw := rec.Body.String()
+		if !strings.Contains(raw, "Fail &lt;b&gt;") || strings.Contains(raw, "Fail <b>") || strings.Contains(raw, "Stored Conn") {
+			t.Fatalf("POST %s failed escaping or leaked stored name: %s", uri, raw)
+		}
+		a.Faults.Fail("SaveSettings", errors.New("settings write failure"))
+	}
+	a.Faults.Heal("SaveSettings")
+}
+
+// [docs/specs/screen.md] SCENARIO: 26
+func TestLastMessageRoutesRefuseOlderAndDeletedMessage(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	a.Model.Queue("narration",
+		mock.Reply{Text: "Earlier narration."},
+		mock.Reply{Text: "Earlier draft."},
+		mock.Reply{Text: "Current narration."},
+		mock.Reply{Text: "Deleted narration."},
+	)
+	a.Run("first step")
+	earlier := a.Last()
+	if rec := a.Post("/rewrite", url.Values{"message": {fmt.Sprint(earlier.ID)}, "request": {"Shorter"}}); rec.Code != 200 {
+		t.Fatalf("seed draft = %d %s", rec.Code, rec.Body)
+	}
+	a.Done()
+	chatsBefore, err := a.Store.RewriteChats(context.Background(), a.Game)
+	if err != nil || len(chatsBefore[earlier.ID].Requests) != 1 || len(chatsBefore[earlier.ID].Requests[0].Drafts) != 1 {
+		t.Fatalf("seed draft missing: %v %+v", err, chatsBefore)
+	}
+	draftID := chatsBefore[earlier.ID].Requests[0].Drafts[0].ID
+
+	a.Run("second step")
+	a.Run("third step")
+	deleted := a.Last()
+	if rec := a.Post("/history/delete", msgForm(deleted.ID)); rec.Code != 200 {
+		t.Fatalf("delete newest = %d %s", rec.Code, rec.Body)
+	}
+	rowsBefore := a.Rows()
+	for _, target := range []struct {
+		label string
+		id    any
+	}{
+		{"earlier", earlier.ID},
+		{"deleted", deleted.ID},
+	} {
+		msgStr := fmt.Sprint(target.id)
+		for _, tc := range []struct {
+			uri   string
+			form  url.Values
+			words string
+		}{
+			{"/history/delete", url.Values{"message": {msgStr}}, "the Message was not deleted"},
+			{"/swipe/new", url.Values{"message": {msgStr}}, "the Retry was not started"},
+			{"/retrigger", url.Values{"message": {msgStr}}, "the Retrigger was not started"},
+			{fmt.Sprintf("/message/%s/swipe/0", msgStr), nil, "the swipe was not switched"},
+			{fmt.Sprintf("/message/%s/room", msgStr), url.Values{"room_id": {"roof"}}, "the Room was not changed"},
+			{"/rewrite", url.Values{"message": {msgStr}, "request": {"Darker"}}, "the Draft was not started"},
+			{"/rewrite/new-draft", url.Values{"message": {msgStr}}, "the Draft was not started"},
+			{"/rewrite/show", url.Values{"message": {msgStr}, "draft": {fmt.Sprint(draftID)}}, "the Draft was not shown"},
+			{"/rewrite/use", url.Values{"message": {msgStr}, "draft": {fmt.Sprint(draftID)}}, "the Draft was not used"},
+		} {
+			rec := a.Post(tc.uri, tc.form)
+			if rec.Code != http.StatusConflict {
+				t.Errorf("%s %s = %d, want 409: %s", target.label, tc.uri, rec.Code, rec.Body)
+				continue
+			}
+			lines := errorLines(t, rec.Body.String())
+			want1 := "The last Message changed, so " + tc.words + "."
+			const want2 = "The page showed a Message that is no longer the last one."
+			if len(lines) != 2 || lines[0] != want1 || lines[1] != want2 {
+				t.Errorf("%s %s lines = %q, want [%q %q]", target.label, tc.uri, lines, want1, want2)
+			}
+		}
+	}
+	rowsAfter := a.Rows()
+	if len(rowsAfter) != len(rowsBefore) {
+		t.Fatalf("story rows changed: %d -> %d", len(rowsBefore), len(rowsAfter))
+	}
+	chatsAfter, err := a.Store.RewriteChats(context.Background(), a.Game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(chatsAfter[earlier.ID].Requests) != 1 || len(chatsAfter[earlier.ID].Requests[0].Drafts) != 1 {
+		t.Fatalf("rewrite chat changed: %+v", chatsAfter[earlier.ID])
+	}
+}

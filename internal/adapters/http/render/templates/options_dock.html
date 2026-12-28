@@ -1,0 +1,6 @@
+{{define "options-dock"}}
+{{$busy := .IsBusy}}
+{{if .Failure}}<div class="options-notice" role="status"><span class="options-notice-line">{{.Failure.Line}}</span><details class="options-notice-details" data-keep="open"><summary>Details</summary><pre>{{.Failure.Raw}}</pre></details></div>
+{{else if .Options}}<div class="options-strip"><div class="options-label"><span>Options — pick one, or type your own</span><form class="options-regen-form" hx-post="/action/check" hx-swap="none" hx-sync="this:drop" hx-on::before-request="updateToThinking()" hx-on::after-request="endPendingAfterRequest(event)"><input type="hidden" name="command" value="/options" /><button type="submit" class="mini-btn" title="New options" aria-label="New options"{{if $busy}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"/></svg></button></form></div>{{range .Options}}<div class="option-item"><button type="button" class="option-btn" data-raw-text="{{.RawText}}" onclick="useOption(this)"{{if $busy}} disabled{{end}}>{{.HTML}}</button><button type="button" class="mini-btn" onclick="editOption(this)" title="Edit before send" aria-label="Edit before send"{{if $busy}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button></div>{{end}}</div>
+{{end}}
+{{end}}

@@ -1,0 +1,31 @@
+{{define "rewrite-panel"}}
+{{if .Found}}{{$msg := .MessageID}}{{$busy := .Busy}}
+<div class="rewrite-body" data-message="{{$msg}}" data-busy="{{$busy}}">
+<div class="rewrite-current">{{.CurrentText}}</div>
+<ol class="rewrite-chat">
+{{range .Requests}}
+<li class="rewrite-turn">
+<div class="rewrite-request">{{.Text}}</div>
+{{with .Draft}}
+<div class="rewrite-draft{{if .Used}} rewrite-used{{end}}" data-draft="{{.ID}}">
+<div class="rewrite-draft-text">{{.Text}}</div>
+<div class="rewrite-changes">{{range .Changes}}{{if .IsCut}}<del>{{.Words}}</del>{{else if .IsAdded}}<ins>{{.Words}}</ins>{{else}}{{.Words}}{{end}}{{.SpaceAfter}}{{end}}</div>
+<div class="rewrite-draft-controls">
+<button type="button" class="rewrite-diff-toggle" aria-pressed="false" data-keep="aria-pressed">Show changes</button>
+{{with .Arrows}}
+<span class="rewrite-arrows">
+{{if .HasPrevious}}<button type="button" class="rewrite-draft-arrow rewrite-draft-prev" hx-post="/rewrite/show" hx-vals='{"message": {{$msg}}, "draft": {{.Previous}}}' hx-swap="none" title="Previous Draft" aria-label="Previous Draft"{{if $busy}} disabled{{end}}>‹</button>{{end}}
+<span class="rewrite-draft-counter">{{.Counter}}</span>
+{{if .HasNext}}<button type="button" class="rewrite-draft-arrow rewrite-draft-next" hx-post="/rewrite/show" hx-vals='{"message": {{$msg}}, "draft": {{.Next}}}' hx-swap="none" title="Next Draft" aria-label="Next Draft"{{if $busy}} disabled{{end}}>›</button>{{else}}<button type="button" class="rewrite-draft-arrow rewrite-draft-new" hx-post="/rewrite/new-draft" hx-vals='{"message": {{$msg}}}' hx-swap="none" title="Another Draft" aria-label="Another Draft"{{if $busy}} disabled{{end}}>›</button>{{end}}
+</span>
+{{end}}
+{{if .Used}}<span class="rewrite-used-label">Used</span>{{else}}<button type="button" class="rewrite-use" hx-post="/rewrite/use" hx-vals='{"message": {{$msg}}, "draft": {{.ID}}}' hx-swap="none"{{if $busy}} disabled{{end}}>Use this</button>{{end}}
+</div></div>
+{{end}}
+{{if .Writing}}<div class="rewrite-pending" role="status">Writing a Draft…</div>{{end}}
+{{if .NoDraft}}<div class="rewrite-failed">No Draft was written.{{if .TryAgain}} <button type="button" class="rewrite-try-again" hx-post="/rewrite/new-draft" hx-vals='{"message": {{$msg}}}' hx-swap="none"{{if $busy}} disabled{{end}}>Try again</button>{{end}}</div>{{end}}
+</li>
+{{end}}
+</ol></div>
+{{else}}<div class="rewrite-gone">This Message is no longer in the story.</div>{{end}}
+{{end}}

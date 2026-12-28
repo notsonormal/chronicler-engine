@@ -1,0 +1,6 @@
+{
+  "comment": "Follow-up requests on the Death Flag Game after the initial Action of state_death_flag.json: Retry of the Narration, /guide, /impersonate with direction, and bare /impersonate.",
+  "guide_command": "/guide Focus on the cold draught under the door and Alec's reaction.",
+  "impersonate_command": "/impersonate I listen at the iron door and whisper to Alec.",
+  "impersonate_bare_command": "/impersonate"
+}

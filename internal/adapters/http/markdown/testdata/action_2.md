@@ -1,0 +1,1 @@
+I inspect the *iron chains* and check the lantern's glow.

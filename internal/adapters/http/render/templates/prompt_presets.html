@@ -1,0 +1,153 @@
+{{define "prompt-presets"}}
+{{range .Sections}}
+<div class="preset-section">
+<h2>{{.Heading}}</h2>
+<p class="preset-section-desc">{{.Description}}</p>
+{{range .Cards}}{{$id := .ID}}
+<div class="preset-card{{if .IsDefault}} default{{end}}{{if .ModeDefaultBadges}} mode-default{{end}}{{if .UsedByGame}} used{{end}}" id="preset-card-{{.ID}}">
+<div class="card-header">
+<span class="card-title">{{.Name}}</span>
+<div class="card-badges">
+{{if .IsDefault}}<span class="badge">Built-in</span>{{end}}
+{{range .ModeDefaultBadges}}<span class="badge primary" title="{{.Tooltip}}">{{.Label}}</span>{{end}}
+{{if .UsedByGame}}<span class="badge used">Used by this Game</span>{{end}}
+</div>
+</div>
+<div class="card-details preset-preview">{{.Preview}}</div>
+<div class="card-actions">
+{{range .ModeDefaultButtons}}<button hx-post="/prompt-presets/{{$id}}/mode-default{{.ModeQuery}}" hx-swap="none" class="btn-primary">{{.Label}}</button>{{end}}
+{{if .IsDefault}}<button id="preset-view-open-{{.ID}}" hx-get="/fragment/prompt-presets/{{.ID}}/view" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">View</button>{{else}}<button id="preset-edit-open-{{.ID}}" hx-get="/fragment/prompt-presets/{{.ID}}/edit" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">Edit</button><button hx-post="/prompt-presets/{{.ID}}/delete" hx-confirm="Delete this preset?" hx-swap="none" class="btn-danger">Delete</button>{{end}}
+<button hx-post="/prompt-presets/{{.ID}}/duplicate" hx-swap="none" class="btn-cyan">Duplicate</button>
+</div>
+</div>
+{{end}}
+<button type="button" class="btn-cyan" id="preset-add-open-{{.Type}}" hx-get="/fragment/prompt-presets/new?type={{.Type}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">{{.AddLabel}}</button>
+</div>
+{{end}}
+{{end}}
+
+{{define "prompt-preset-add-form"}}
+<div class="preset-add-form" data-dialog-form>
+<h2 id="edit-dialog-title">Add {{.Title}} Preset</h2>
+<form hx-post="/prompt-presets" hx-swap="none">
+<input type="hidden" name="preset_type" value="{{.PresetType}}" />
+<div class="form-group">
+<label for="{{.PresetType}}-preset-name">Name</label>
+<input type="text" id="{{.PresetType}}-preset-name" name="name" placeholder="My Custom {{.Title}}" required />
+</div>
+<div class="form-group">
+<label for="{{.PresetType}}-preset-role">Role</label>
+<textarea id="{{.PresetType}}-preset-role" name="role" rows="4" placeholder="Enter role description..."></textarea>
+</div>
+<div class="form-group">
+<label for="{{.PresetType}}-preset-instructions">Instructions</label>
+<textarea id="{{.PresetType}}-preset-instructions" name="instructions" rows="8" placeholder="Enter instructions..."></textarea>
+</div>
+{{if .HasWritingStyle}}
+<div class="form-group">
+<label for="{{.PresetType}}-preset-style">Writing Style</label>
+<textarea id="{{.PresetType}}-preset-style" name="writing_style" rows="4" placeholder="Enter writing style..."></textarea>
+</div>
+{{end}}
+<div class="form-group">
+<label for="{{.PresetType}}-preset-output">Output Format</label>
+<textarea id="{{.PresetType}}-preset-output" name="output_format" rows="6" placeholder="Enter output format..."></textarea>
+</div>
+{{if .HasResponseLength}}
+<div class="form-group">
+<label for="{{.PresetType}}-preset-response-length">Response Length</label>
+<select id="{{.PresetType}}-preset-response-length" name="response_length">
+{{range .ResponseLengthOptions}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+</select>
+</div>
+{{end}}
+<div class="inline-error-slot" data-error-slot="preset-add-{{.PresetType}}" hidden></div>
+<div class="form-actions">
+<button type="submit" class="btn-primary">Add Preset</button>
+<button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>
+</form>
+</div>
+{{end}}
+
+{{define "prompt-preset-edit-form"}}
+<div class="preset-form edit-form" data-dialog-form>
+<h2 id="edit-dialog-title">Edit {{.Name}}</h2>
+<form hx-post="/prompt-presets/{{.ID}}" hx-swap="none">
+<input type="hidden" name="preset_type" value="{{.PresetType}}" />
+<div class="form-group">
+<label for="edit-name-{{.ID}}">Name</label>
+<input type="text" id="edit-name-{{.ID}}" name="name" value="{{.Name}}" required />
+</div>
+<div class="form-group">
+<label for="edit-role-{{.ID}}">Role</label>
+<textarea id="edit-role-{{.ID}}" name="role" rows="4">{{.Role}}</textarea>
+</div>
+<div class="form-group">
+<label for="edit-instructions-{{.ID}}">Instructions</label>
+<textarea id="edit-instructions-{{.ID}}" name="instructions" rows="10">{{.Instructions}}</textarea>
+</div>
+<div class="form-group">
+<label for="edit-style-{{.ID}}">Writing Style</label>
+<textarea id="edit-style-{{.ID}}" name="writing_style" rows="4">{{.WritingStyle}}</textarea>
+</div>
+<div class="form-group">
+<label for="edit-output-{{.ID}}">Output Format</label>
+<textarea id="edit-output-{{.ID}}" name="output_format" rows="6">{{.OutputFormat}}</textarea>
+</div>
+{{if .HasResponseLength}}
+<div class="form-group">
+<label for="edit-response-length-{{.ID}}">Response Length</label>
+<select id="edit-response-length-{{.ID}}" name="response_length">
+{{range .ResponseLengthOptions}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+</select>
+</div>
+{{end}}
+<div class="form-group">
+<label>Allowed Modes</label>
+<label class="checkbox-label"><input type="checkbox" name="allowed_mode_novel" value="true"{{if .NovelChecked}} checked{{end}} /> {{.NovelLabel}}</label>
+<label class="checkbox-label"><input type="checkbox" name="allowed_mode_if" value="true"{{if .InteractiveFictionChecked}} checked{{end}} /> {{.InteractiveFictionLabel}}</label>
+</div>
+<div class="inline-error-slot" data-error-slot="preset-edit-{{.ID}}" hidden></div>
+<div class="form-actions">
+<button type="submit" class="btn-primary">Save</button>
+<button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>
+</form>
+</div>
+{{end}}
+
+{{define "prompt-preset-view-form"}}
+<div class="preset-form view-form" data-dialog-form>
+<h2 id="edit-dialog-title">View {{.Name}}</h2>
+<div class="form-group">
+<label>Name</label>
+<input type="text" value="{{.Name}}" readonly />
+</div>
+<div class="form-group">
+<label>Role</label>
+<textarea rows="4" disabled>{{.Role}}</textarea>
+</div>
+<div class="form-group">
+<label>Instructions</label>
+<textarea rows="10" disabled>{{.Instructions}}</textarea>
+</div>
+<div class="form-group">
+<label>Writing Style</label>
+<textarea rows="4" disabled>{{.WritingStyle}}</textarea>
+</div>
+<div class="form-group">
+<label>Output Format</label>
+<textarea rows="6" disabled>{{.OutputFormat}}</textarea>
+</div>
+{{if .HasResponseLength}}
+<div class="form-group">
+<label>Response Length</label>
+<input type="text" value="{{.ResponseLengthLabel}}" readonly />
+</div>
+{{end}}
+<div class="form-actions">
+<button type="button" class="btn-cyan" data-close-dialog>Close</button>
+</div>
+</div>
+{{end}}

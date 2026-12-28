@@ -1,0 +1,62 @@
+{{define "game-settings-form"}}
+<div class="game-settings-form" data-dialog-form>
+<h2 id="edit-dialog-title">Game settings</h2>
+<form hx-post="/games/{{.GameID}}/settings" hx-swap="none" data-game-id="{{.GameID}}" data-saved-flag="game-row-saved-{{.GameID}}" data-mode-defaults="{{.ModeDefaultsJSON}}">
+<div class="form-group">
+<label for="game-settings-name">Display name</label>
+<input type="text" id="game-settings-name" name="display_name" value="{{.DisplayName}}" maxlength="120" required>
+</div>
+<div class="game-settings-pair">
+<div class="form-group"><span class="game-settings-label">World</span><span class="game-settings-fixed">{{.WorldName}}</span></div>
+<div class="form-group"><span class="game-settings-label">Persona</span><span class="game-settings-fixed">{{.PersonaName}}</span></div>
+</div>
+<p class="game-settings-hint game-settings-fixed-hint">The World and the Persona are fixed once the Game exists.</p>
+<div class="form-group">
+<label for="game-settings-mode">Narrator Mode</label>
+<select id="game-settings-mode" name="narrator_mode" aria-describedby="game-settings-mode-description game-settings-mode-hint">
+{{range .Mode}}<option value="{{.Value}}" data-description="{{.Description}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+{{end}}</select>
+<p class="game-settings-description" id="game-settings-mode-description">{{.ModeDescription}}</p>
+<p class="game-settings-hint" id="game-settings-mode-hint">Changing the Mode also sets the Perspective and the prompt presets to that Mode's defaults.</p>
+</div>
+<div class="game-settings-pair">
+<div class="form-group">
+<label for="game-settings-perspective">Perspective</label>
+<select id="game-settings-perspective" name="narrative_perspective">
+{{range .Perspectives}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+{{end}}</select>
+</div>
+<div class="form-group">
+<label for="game-settings-tense">Tense</label>
+<select id="game-settings-tense" name="narrative_tense">
+{{range .Tenses}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+{{end}}</select>
+</div>
+</div>
+<div class="game-settings-check">
+<label class="checkbox-label"><input type="checkbox" id="game-settings-options-always-on" name="options_always_on" value="true"{{if .OptionsAlwaysOn}} checked{{end}}> Generate options after each narration</label>
+</div>
+<div class="form-group">
+<label for="game-settings-authors-note">Author's Note</label>
+<textarea id="game-settings-authors-note" name="authors_note" rows="4" aria-describedby="game-settings-authors-note-hint">{{.AuthorsNote}}</textarea>
+<p class="game-settings-hint" id="game-settings-authors-note-hint">The narrator and the Options read this text near the end of every prompt, until you change it.</p>
+</div>
+<details class="game-settings-advanced">
+<summary>Advanced: prompt presets</summary>
+<div class="game-settings-pair">
+<div class="form-group"><label for="game-settings-system">System</label><select id="game-settings-system" name="system_preset_id" data-mode-tagged>{{template "preset-options" .System}}</select></div>
+<div class="form-group"><label for="game-settings-quantifier">Quantifier</label><select id="game-settings-quantifier" name="quantifier_preset_id" data-mode-tagged>{{template "preset-options" .Quantifier}}</select></div>
+<div class="form-group"><label for="game-settings-objective-check">Objective check</label><select id="game-settings-objective-check" name="objective_check_preset_id" data-mode-tagged>{{template "preset-options" .ObjectiveCheck}}</select></div>
+<div class="form-group"><label for="game-settings-impersonate">Impersonate</label><select id="game-settings-impersonate" name="impersonate_preset_id" data-mode-tagged>{{template "preset-options" .Impersonate}}</select></div>
+<div class="form-group"><label for="game-settings-options">Options</label><select id="game-settings-options" name="options_preset_id" data-mode-tagged>{{template "preset-options" .Options}}</select></div>
+</div>
+</details>
+<div class="inline-error-slot" data-error-slot="game-settings" hidden></div>
+<p class="game-settings-held" id="game-settings-held"{{if not .SettingsHeld}} hidden{{end}}>A generation or an Autoplay run holds this Game. Stop it to save.</p>
+<div class="form-actions">
+<button type="submit" class="btn-primary"{{if .SettingsHeld}} disabled aria-describedby="game-settings-held"{{end}}>Save</button>
+<button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>
+</form>
+</div>
+{{end}}

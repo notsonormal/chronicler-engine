@@ -1,0 +1,1 @@
+I open the **cell door** and whisper, "Wait here" -- stay calm.

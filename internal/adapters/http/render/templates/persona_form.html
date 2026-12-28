@@ -1,0 +1,30 @@
+{{define "persona-form"}}
+<div class="editor-form-container world-form-container" data-dialog-form>
+<h2 id="edit-dialog-title">{{if .IsEdit}}Edit {{.TitleName}}{{else if .WorldName}}New World Persona in {{.WorldName}}{{else}}New Free Persona{{end}}</h2>
+<p class="editor-dialog-sub muted">{{if .IsEdit}}Key: <code>{{.Key}}</code> · {{end}}{{if .WorldName}}World: {{.WorldName}}{{else}}Free Persona (no World){{end}}</p>
+<form hx-post="{{.FormAction}}" hx-swap="none" enctype="multipart/form-data" novalidate data-card-editor-form>
+<div class="editor-tabs" role="tablist" aria-label="Persona sections">
+<button type="button" class="editor-subtab" id="persona-tab-btn-card" role="tab" aria-selected="true" aria-controls="persona-tab-card" data-dialog-tab="card">Card</button>
+<button type="button" class="editor-subtab" id="persona-tab-btn-inventory" role="tab" aria-selected="false" aria-controls="persona-tab-inventory" data-dialog-tab="inventory">Inventory</button>
+<button type="button" class="editor-subtab" id="persona-tab-btn-portrait" role="tab" aria-selected="false" aria-controls="persona-tab-portrait" data-dialog-tab="portrait">Portrait</button>
+</div>
+<div class="editor-tabpanel" id="persona-tab-card" role="tabpanel" aria-labelledby="persona-tab-btn-card" data-dialog-tabpanel="card">
+{{template "card-sheet-fields" .SheetFields}}
+</div>
+<div class="editor-tabpanel" id="persona-tab-inventory" role="tabpanel" aria-labelledby="persona-tab-btn-inventory" data-dialog-tabpanel="inventory" hidden>
+<label for="persona-inventory">Inventory (one item per line)
+<textarea id="persona-inventory" name="inventory" rows="5">{{.InventoryText}}</textarea>
+</label>
+<p class="form-field-hint">Blank lines are dropped when saved.</p>
+</div>
+<div class="editor-tabpanel" id="persona-tab-portrait" role="tabpanel" aria-labelledby="persona-tab-btn-portrait" data-dialog-tabpanel="portrait" hidden>
+{{template "card-portrait-tab" .PortraitTab}}
+</div>
+<div class="inline-error-slot" data-error-slot="persona-form" hidden></div>
+<div class="form-actions">
+<button type="submit" class="btn-primary">{{.SubmitLabel}}</button>
+<button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>
+</form>
+</div>
+{{end}}

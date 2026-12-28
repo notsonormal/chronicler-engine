@@ -1,0 +1,15 @@
+{
+  "name": "chronicler-engine-browser-tests",
+  "private": true,
+  "type": "module",
+  "description": "Playwright tests of the Go engine, run by run.py inside the browser slot.",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

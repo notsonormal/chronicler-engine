@@ -1,0 +1,5 @@
+{
+  "comment": "Options requests on the Death Flag Game after the initial Action of state_death_flag.json: plain /options and guided /options with {{user}} and {{system}} placeholders.",
+  "options_command": "/options",
+  "options_guided_command": "/options {{user}} asks {{system}} to wait quietly."
+}

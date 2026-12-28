@@ -1,0 +1,7 @@
+{{define "status-display"}}
+{{if eq .Kind "idle"}}<span class="status ready" data-status="idle">Ready</span>
+{{else if eq .Kind "thinking"}}<span class="status thinking" data-status="thinking">{{.Label}}</span>
+{{else if eq .Kind "autoplay"}}<span class="status thinking autoplay" data-status="autoplay">{{.Label}}</span>
+{{else}}<div data-status="failed">{{template "error-disclosure" .}}</div>{{end}}
+{{end}}
+{{define "error-disclosure"}}<div class="error-disclosure"><span class="error-disclosure-message"><span class="error-disclosure-text">{{.Line}}</span></span><button type="button" class="error-details-toggle" aria-expanded="false" aria-controls="status-error-popover" data-keep="aria-expanded">Details</button><div class="error-detail-popover" id="status-error-popover" hidden data-keep="hidden style"><pre class="error-detail-raw">{{.Raw}}</pre></div></div>{{end}}

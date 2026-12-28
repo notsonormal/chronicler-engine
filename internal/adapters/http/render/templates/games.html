@@ -1,0 +1,47 @@
+{{define "games-run-badge"}}{{if .}}<span class="run-badge" title="An Autoplay run holds this game"><svg class="icon icon-spin" aria-hidden="true"><use href="#i-loader-circle"/></svg> Autoplay</span>{{end}}{{end}}
+{{define "games-saved-flag"}}<span class="saved-flag game-saved-flag" id="game-row-saved-{{.}}" data-keep="data-saved"></span>{{end}}
+{{define "games-settings-buttons"}}<button type="button" class="btn-cyan" id="game-rename-open-{{.}}" data-select-text hx-get="/fragment/games/{{.}}/settings" hx-target="#edit-dialog-body" hx-swap="innerHTML">Rename</button><button type="button" class="btn-cyan" id="game-settings-open-{{.}}" hx-get="/fragment/games/{{.}}/settings" hx-target="#edit-dialog-body" hx-swap="innerHTML">Settings</button>{{end}}
+{{define "games"}}
+<div class="games-section">
+<h2>Active Game</h2>
+{{if .ActiveGame}}<div class="game-item active" id="game-row-{{.ActiveGame.ID}}"{{if .ActiveGame.RunHeld}} data-run-held{{end}}{{if .ActiveGame.SettingsHeld}} data-settings-held{{end}}>
+<div class="active-game-info">
+<span class="game-name">{{.ActiveGame.DisplayName}}</span>
+<span class="world-badge">{{.ActiveGame.WorldName}}</span>
+<span class="persona-badge">{{.ActiveGame.PersonaName}}</span>{{template "games-run-badge" .ActiveGame.RunHeld}}
+{{template "games-saved-flag" .ActiveGame.ID}}
+</div>
+<div class="game-actions">
+{{template "games-settings-buttons" .ActiveGame.ID}}
+<button class="btn-reset-small" data-shows-game-tab hx-post="/reset" hx-confirm="Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept." hx-swap="none" title="Reset game" aria-label="Reset game"><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg></button>
+</div>
+</div>
+{{else}}<div class="game-item"><span class="game-name">No active game</span></div>
+{{end}}</div>
+<div class="games-section new-game-section">
+{{if not .HasWorlds}}<h2>New Game</h2><div class="games-empty">No worlds available. Create a world first.</div>
+{{else}}<button type="button" class="btn-cyan" id="game-new-open" hx-get="/fragment/games/new" hx-target="#edit-dialog-body" hx-swap="innerHTML">New Game</button>
+{{end}}</div>
+<div class="games-section">
+<h2>Saved Games</h2>
+<div class="games-list">
+{{if not .SavedGames}}<div class="games-empty">No other saved games.</div>
+{{else}}{{range .SavedGames}}<div class="game-item" id="game-row-{{.ID}}" data-id="{{.ID}}"{{if .RunHeld}} data-run-held{{end}}{{if .SettingsHeld}} data-settings-held{{end}}>
+<span class="game-name">{{.DisplayName}}</span>
+<span class="world-badge">{{.WorldName}}</span>
+<span class="persona-badge">{{.PersonaName}}</span>{{template "games-run-badge" .RunHeld}}
+{{template "games-saved-flag" .ID}}
+<div class="game-actions">
+{{template "games-settings-buttons" .ID}}
+<button class="btn-primary" data-shows-game-tab hx-post="/games/{{.ID}}/switch" hx-swap="none">Switch</button>
+<button class="btn-danger" hx-post="/games/{{.ID}}/delete" hx-swap="none" hx-confirm="Delete this Game? This cannot be undone.">Delete</button>
+</div>
+</div>
+{{end}}{{end}}</div>
+{{if .Pager.Show}}<nav class="games-pager" aria-label="Saved Games pages">
+<button type="button" class="btn-cyan games-page-previous" data-page="{{.Pager.PreviousPage}}"{{if not .Pager.HasPrevious}} aria-disabled="true"{{end}}>Previous</button>
+<span class="games-page-position">Page {{.Pager.Page}} of {{.Pager.PageCount}}</span>
+<button type="button" class="btn-cyan games-page-next" data-page="{{.Pager.NextPage}}"{{if not .Pager.HasNext}} aria-disabled="true"{{end}}>Next</button>
+</nav>
+{{end}}</div>
+{{end}}

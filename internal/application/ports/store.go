@@ -1,0 +1,193 @@
+package ports
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+const DefaultLLMMessagesLimit = 50
+
+// Migration is one ordered, immutable SQLite schema step. Versions are numbered 1..N with no gaps.
+type Migration struct {
+	Version int
+	Name    string
+	SQL     string
+}
+
+// Shipped holds the read-only shipped resources supplied when a Store opens.
+type Shipped struct {
+	Worlds          []world.World
+	Characters      []world.Character
+	Personas        []world.Persona
+	Presets         []preset.Preset
+	DefaultSettings settings.Settings
+}
+
+type Options struct {
+	Shipped Shipped
+	// OnCommit runs once after each committed Store write returned after Open succeeds. Nil is a no-op.
+	OnCommit func()
+	// Clock supplies UTC timestamps. Nil defaults to a clock returning time.Now().UTC().
+	Clock func() time.Time
+	// Log receives database lifecycle events. Nil discards.
+	Log *slog.Logger
+}
+
+// GameTx performs reads and atomic writes scoped to the single Game named by Store.Update.
+// Returning a non-nil error rolls back every write in the transaction. A callback must not call
+// back into Store.
+type GameTx interface {
+	Game() (story.Game, error)
+	// Story reads all Messages of the Game oldest-first, each with its Swipes in index order.
+	Story() ([]story.Message, error)
+	Dock() (story.Dock, error)
+	RewriteChats() (map[ident.MessageID]story.RewriteChat, error)
+	// MemoryEntries reads all Memory entries owned by the active Swipes of the Game's Messages.
+	MemoryEntries() ([]story.MemoryEntry, error)
+
+	// SaveText appends one or more Messages (each with one Swipe indexed 0) atomically and bumps
+	// UpdatedAt. If any entry is a Narration, event Narration or opening Narration, it empties
+	// the dock.
+	SaveText(entries ...story.NewMessage) ([]ident.MessageID, error)
+	// AddSwipe appends the next contiguous Swipe to msgID (which must be the last Message),
+	// makes it active, bumps UpdatedAt, and empties the dock for Narration, event Narration or
+	// opening Narration Messages. Returns the new Swipe index.
+	AddSwipe(msgID ident.MessageID, swipe story.NewSwipe) (int, error)
+	// AddEvent appends an event Narration Message with one Swipe, empties the dock and bumps
+	// UpdatedAt.
+	AddEvent(msg story.NewMessage) (ident.MessageID, error)
+	// SaveSwipeState replaces the active Swipe's SwipeState on msgID and bumps UpdatedAt. Returns
+	// ErrNotFound if msgID does not belong to this Game.
+	SaveSwipeState(msgID ident.MessageID, state story.SwipeState) error
+	// EditMessage updates the active Swipe's text on any Message of this Game and bumps UpdatedAt.
+	EditMessage(msgID ident.MessageID, text string) error
+	// SwitchSwipe sets the active Swipe on the last Message, empties the dock, clears the Game's
+	// failure line and bumps UpdatedAt.
+	SwitchSwipe(msgID ident.MessageID, swipeIndex int) error
+	// DeleteLast deletes the last Message, its Rewrite chat and cascaded Swipes, Memory entries
+	// and Card changes, empties the dock, clears the failure line and bumps UpdatedAt. Refuses
+	// with ErrCannotDeleteOpening if only one Message exists.
+	DeleteLast() error
+	// SetFailure writes or clears (when nil) the Game's failure line.
+	SetFailure(line *failure.Failure) error
+	SetDock(dock story.Dock) error
+	// UpdateGameSettings trims displayName, updates Display name and Game settings, and bumps
+	// UpdatedAt.
+	UpdateGameSettings(displayName string, settings story.GameSettings) error
+
+	// AddChatRequest appends a player Rewrite request (creating the Rewrite chat if needed) with
+	// ShownDraft set to -1.
+	AddChatRequest(msgID ident.MessageID, text string) (ident.RequestID, error)
+	// StoreDraft appends an unused Draft to reqID on msgID and makes it the request's shown Draft.
+	StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string) (ident.DraftID, error)
+	// ShowDraft selects draftIndex on the last Rewrite request of msgID.
+	ShowDraft(msgID ident.MessageID, reqID ident.RequestID, draftIndex int) error
+	// UseDraft promotes an unused Draft on the last Message into a new active Swipe (copying the
+	// prior active Swipe's EventRecord, directions, SwipeState, and the Memory entries and Card
+	// changes that story.KeptByDraft keeps), marks the Draft used, empties the dock for
+	// Narration kinds, and bumps UpdatedAt. Returns the new Swipe index.
+	UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, error)
+
+	// SaveMemoryEntries stores immutable Memory entries on the given Swipe.
+	SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries []story.NewMemoryEntry) ([]ident.MemoryEntryID, error)
+	SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []story.NewCardChange) ([]ident.CardChangeID, error)
+	// SaveManualCardChange stores an unowned Card change on the Game (nil owning Swipe).
+	SaveManualCardChange(change story.NewCardChange) (ident.CardChangeID, error)
+}
+
+// Store holds all persisted state. All methods are safe for concurrent use.
+type Store interface {
+	// Close releases the database handles and, for file-backed SQLite, the exclusive OS file lock.
+	Close() error
+
+	// Update runs fn inside one atomic transaction scoped to gameID.
+	Update(ctx context.Context, gameID ident.GameID, fn func(GameTx) error) error
+
+	// Worlds, Characters, Personas and Presets resolve user copies over shipped resources while
+	// hiding tombstoned shipped entries.
+	Worlds(ctx context.Context) ([]world.World, error)
+	World(ctx context.Context, key ident.WorldKey) (world.World, error)
+	// CreateWorld atomically inserts a new World when key is neither tombstoned (ErrKeyReserved)
+	// nor already visible as a shipped or user World (ErrDuplicateName).
+	CreateWorld(ctx context.Context, w world.WorldMeta) error
+	SaveWorld(ctx context.Context, w world.WorldMeta) error
+	SaveTriggers(ctx context.Context, worldKey ident.WorldKey, triggers []world.Trigger) error
+	DeleteWorld(ctx context.Context, key ident.WorldKey) error
+
+	Characters(ctx context.Context, worldKey ident.WorldKey) ([]world.Character, error)
+	Character(ctx context.Context, worldKey ident.WorldKey, id ident.CharacterID) (world.Character, error)
+	SaveCharacter(ctx context.Context, c world.Character) error
+	DeleteCharacter(ctx context.Context, worldKey ident.WorldKey, id ident.CharacterID) error
+
+	Personas(ctx context.Context) ([]world.Persona, error)
+	Persona(ctx context.Context, key ident.PersonaKey) (world.Persona, error)
+	SavePersona(ctx context.Context, p world.Persona) error
+	DeletePersona(ctx context.Context, key ident.PersonaKey) error
+
+	Presets(ctx context.Context) ([]preset.Preset, error)
+	Preset(ctx context.Context, id ident.PresetID) (preset.Preset, error)
+	SavePreset(ctx context.Context, p preset.Preset) error
+	DeletePreset(ctx context.Context, id ident.PresetID) error
+
+	// Settings is the singleton app-wide configuration.
+	Settings(ctx context.Context) (settings.Settings, error)
+	SaveSettings(ctx context.Context, s settings.Settings) error
+	DeleteConnection(ctx context.Context, id ident.ConnectionID) error
+	SetModeDefault(ctx context.Context, mode world.NarratorMode, presetID ident.PresetID) error
+
+	ActiveGame(ctx context.Context) (ident.GameID, bool, error)
+	SetActiveGame(ctx context.Context, id ident.GameID) error
+	Game(ctx context.Context, id ident.GameID) (story.Game, error)
+	ListSavedGames(ctx context.Context, page, pageSize int) (story.GamePage, error)
+	ListAllGameIDs(ctx context.Context) ([]ident.GameID, error)
+	CreateGame(ctx context.Context, g story.NewGame) (ident.GameID, error)
+	ResetGame(ctx context.Context, id ident.GameID, newName string) (ident.GameID, error)
+	DeleteGame(ctx context.Context, id ident.GameID) error
+
+	Story(ctx context.Context, id ident.GameID) ([]story.Message, error)
+	Dock(ctx context.Context, id ident.GameID) (story.Dock, error)
+	RewriteChats(ctx context.Context, id ident.GameID) (map[ident.MessageID]story.RewriteChat, error)
+	MemoryEntries(ctx context.Context, id ident.GameID) ([]story.MemoryEntry, error)
+	CardChanges(ctx context.Context, id ident.GameID) ([]story.CardChange, error)
+
+	RecordCall(ctx context.Context, msg story.LLMMessage) (int64, error)
+	LLMMessage(ctx context.Context, id int64) (story.LLMMessage, error)
+	ListLLMMessages(ctx context.Context, gameFilter *ident.GameID, limit int) ([]story.LLMMessage, error)
+	ListAllLLMMessages(ctx context.Context) ([]story.LLMMessage, error)
+	NewestPerRole(ctx context.Context) (map[failure.Role]story.LLMMessage, error)
+	PruneLLMMessages(ctx context.Context, keepPerGame int) (int, error)
+
+	PutImage(ctx context.Context, img world.Image) error
+	Image(ctx context.Context, hash string) (world.Image, error)
+	DeleteImage(ctx context.Context, hash string) error
+	ListImageHashes(ctx context.Context) ([]string, error)
+
+	// GameRecords reads everything about one Game in one consistent snapshot, for the export.
+	GameRecords(ctx context.Context, id ident.GameID) (GameRecords, error)
+}
+
+type GameRecords struct {
+	Game    story.Game
+	World   world.World
+	Persona world.Persona
+	// Characters are those of the World, by ID ascending.
+	Characters []world.Character
+	Settings   settings.Settings
+	// Presets are those that the Game names and that still exist.
+	Presets []preset.Preset
+	Story   []story.Message
+	// MemoryEntries are those of every Swipe, by owning Message, Swipe, Position, then ID.
+	MemoryEntries []story.MemoryEntry
+	// CardChanges are those of every Swipe and those that no Swipe owns, by CreatedAt, then ID.
+	CardChanges []story.CardChange
+	// LLMMessages are by ID ascending.
+	LLMMessages []story.LLMMessage
+}

@@ -1,0 +1,138 @@
+{
+  "world": {
+    "id": "proof_nudges",
+    "name": "Proof Inn",
+    "narrative_perspective": "third",
+    "narrative_tense": "past",
+    "description": "A roadside inn built for deterministic nudge checks.",
+    "global_rules": [],
+    "map_file": "map.json",
+    "characters_dir": "proof_nudges",
+    "default_room_image": "",
+    "default_scenario_id": "start",
+    "scenarios": [
+      {
+        "id": "start",
+        "name": "Rain",
+        "description": "Evening rain outside the inn.",
+        "starting_room_id": "taproom",
+        "text": "Rain lashes the shutters of the roadside inn.",
+        "characters": [
+          "maren"
+        ],
+        "objectives": [
+          "arrive"
+        ]
+      }
+    ]
+  },
+  "map": {
+    "overworld": {
+      "id": "proof_nudges",
+      "name": "Proof Inn",
+      "regions": [
+        {
+          "id": "reg_inn",
+          "name": "Inn",
+          "rooms": [
+            {
+              "id": "taproom",
+              "name": "Taproom",
+              "description": "Warm hearth smoke and scarred oak tables.",
+              "exits": {},
+              "items": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "lorebook": {
+    "character_modes": [
+      {
+        "character_id": "maren",
+        "mode": "always_on"
+      }
+    ],
+    "entries": [
+      {
+        "key": "house_lore",
+        "name": "House Rule",
+        "mode": "always_on",
+        "text": "The inn bars its door at dusk."
+      },
+      {
+        "key": "kettle_lore",
+        "name": "Copper Kettle",
+        "mode": "keyed",
+        "keys": [
+          "kettle"
+        ],
+        "text": "The copper kettle steams beside the hearth."
+      }
+    ]
+  },
+  "objectives": [
+    {
+      "key": "arrive",
+      "direction": "The storm drives {{user}} to the hearth."
+    }
+  ],
+  "triggers": [
+    {
+      "key": "tea_nudge",
+      "repeat": true,
+      "nudge": "Laurie offers {{user}} a mug of tea."
+    },
+    {
+      "key": "tired_nudge",
+      "repeat": false,
+      "every": 3,
+      "nudge": "Laurie stifles a yawn and wonders aloud about bed."
+    },
+    {
+      "key": "kettle_nudge",
+      "repeat": false,
+      "every": 2,
+      "loads": {
+        "lore": [
+          "kettle_lore"
+        ]
+      },
+      "nudge": "The copper kettle begins to sing over the hearth."
+    },
+    {
+      "key": "bound_nudge",
+      "repeat": false,
+      "every": 2,
+      "objective": "arrive",
+      "nudge": "Maren glances toward the shutters when {{user}} speaks."
+    }
+  ],
+  "characters": [
+    {
+      "id": "maren",
+      "name": "Maren",
+      "description": "Quiet innkeeper wiping glasses behind the bar.",
+      "personality": "Guarded and practical.",
+      "scenario": "Watches newcomers closely.",
+      "secrets": "",
+      "example_dialogue": "",
+      "relationships": [],
+      "inventory": []
+    }
+  ],
+  "persona": {
+    "name": "Leon",
+    "description": "Weary traveler seeking shelter.",
+    "personality": "Calm and observant.",
+    "scenario": "Arrives soaked from the road.",
+    "secrets": "",
+    "example_dialogue": "",
+    "inventory": []
+  },
+  "authors_note": "",
+  "max_context_tokens": 8192,
+  "max_history_tokens": 4096,
+  "max_output_tokens": 256
+}

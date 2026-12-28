@@ -1,0 +1,7 @@
+{"step":"Start","fields":{"games":["1","2"],"active":"1","exists":[true,false],"busy":[false,false]}}
+{"step":"CommitData","fields":{"game":"1","bumps":1}}
+{"step":"Bump","fields":{"rev":1}}
+{"step":"Changes","fields":{"rev":1}}
+{"step":"CommitData","fields":{"game":"1","bumps":1}}
+{"step":"Bump","fields":{"rev":2}}
+{"step":"Changes","fields":{"rev":1}}

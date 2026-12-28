@@ -1,0 +1,53 @@
+{
+  "max_tokens": 256,
+  "messages": [
+    {
+      "content": "<Role>\n    You judge whether story Objectives have already happened in an interactive fiction story.\n</Role>\n\n<Instructions>\n    Read the story carefully and evaluate each Objective listed in <ObjectiveCheck> against what has actually happened in the prose.\n\n    Rules:\n    - Treat <WorldLore>, <LoadedLore>, <GameState>, Character cards (including secrets), and <ObjectiveStarted> background material as reference context, never as proof that an event happened in the story.\n    - Only mark an Objective done when the story prose—especially recent Messages and <LatestMessage>—clearly shows the actual outcome has already happened.\n    - Something merely planned, promised, threatened, attempted, guessed, refused, or still under way has NOT happened.\n    - Do not rely on a passing mention or refusal from many Messages earlier as proof.\n    - When an Objective names a concrete target, place, or condition, an unrelated substitute, guess, or side track stays false.\n    - When uncertain, answer false.\n    - For every Objective you mark true, copy the exact sentence from the story that shows the outcome happened into \"quote\".\n    - Evaluate every Objective listed in <ObjectiveCheck> independently.\n</Instructions>",
+      "role": "system"
+    },
+    {
+      "content": "<CharacterCards>\n--- Maren ---\nDescription: Quiet innkeeper wiping glasses behind the bar.\nPersonality: Guarded and practical.\nScenario: Watches newcomers closely.\n</CharacterCards>\n\n\n<Persona>\nName: Leon\n\nDescription: Weary traveler seeking shelter.\n\nPersonality: Calm and observant.\n\nBackground: Arrives soaked from the road.\n</Persona>\n\n\n<WorldLore>\nWorld: Proof Inn\n\nA roadside inn built for deterministic objective checks.\n\n--- House Rule ---\nThe inn bars its door at dusk.\n\n</WorldLore>\n\n\n<LoadedLore>\nAdded to the story here:\n--- Old Oath ---\nMaren swore the old oath to shelter every traveler.\n</LoadedLore>\n\n\n<ObjectiveStarted>\nObjective: vigil\nBackground material for this part of the story (it has not happened unless the story shows it):\n--- Brass Spyglass ---\nThe brass spyglass shows the road as it was a day ago.\n</ObjectiveStarted>\n\n\n<ObjectiveStarted>\nObjective: quiet\n</ObjectiveStarted>\n\n\n<ObjectiveStarted>\nObjective: rule\n</ObjectiveStarted>\n\n\n<ObjectiveStarted>\nObjective: short\nBackground material for this part of the story (it has not happened unless the story shows it):\n--- Sealed Letter ---\nThe sealed letter bears the mark of Leon.\n</ObjectiveStarted>\n\n\n<ObjectiveStarted>\nObjective: mid\nBackground material for this part of the story (it has not happened unless the story shows it):\n--- Iron Key ---\nThe iron key opens the cellar.\n</ObjectiveStarted>",
+      "role": "user"
+    },
+    {
+      "content": "<ConversationHistory>\nRain lashes the shutters of the roadside inn while the old oath hangs carved over the hearth.",
+      "role": "assistant"
+    },
+    {
+      "content": "I sit down by the fire.",
+      "role": "user"
+    },
+    {
+      "content": "Leon shook the rain from his coat and sat beside the hearth. Leon shook the rain from his coat and sat beside the hearth. Leon shook the rain from his coat and sat beside the hearth. Leon shook the rain from his coat and sat beside the hearth. Leon shook the rain from his coat and sat beside the hearth. Leon shook the rain from his coat and sat beside the hearth.",
+      "role": "assistant"
+    },
+    {
+      "content": "<ObjectiveEnded>\nObjective: short\nStatus: done\n</ObjectiveEnded>\n\n<ObjectiveStarted>\nObjective: late\nBackground material for this part of the story (it has not happened unless the story shows it):\n--- Drowned Road ---\nThe drowned road rises only at low water.\n</ObjectiveStarted>\n\n\nI drink the broth.",
+      "role": "user"
+    },
+    {
+      "content": "Maren set a bowl of broth on the table and said nothing. Maren set a bowl of broth on the table and said nothing. Maren set a bowl of broth on the table and said nothing. Maren set a bowl of broth on the table and said nothing. Maren set a bowl of broth on the table and said nothing. Maren set a bowl of broth on the table and said nothing.",
+      "role": "assistant"
+    },
+    {
+      "content": "<ObjectiveEnded>\nObjective: quiet\nStatus: done\n</ObjectiveEnded>\n\n\nI listen to the wind.",
+      "role": "user"
+    },
+    {
+      "content": "The wind pushed at the shutters and the lamp leaned. The wind pushed at the shutters and the lamp leaned. The wind pushed at the shutters and the lamp leaned. The wind pushed at the shutters and the lamp leaned. The wind pushed at the shutters and the lamp leaned. The wind pushed at the shutters and the lamp leaned.",
+      "role": "assistant"
+    },
+    {
+      "content": "<ObjectiveEnded>\nObjective: mid\nStatus: done\n</ObjectiveEnded>\n\n\nI kneel and listen at the floor.\n</ConversationHistory>",
+      "role": "user"
+    },
+    {
+      "content": "<LatestMessage>\nSomewhere below the floor a bolt scraped. Somewhere below the floor a bolt scraped. Somewhere below the floor a bolt scraped. Somewhere below the floor a bolt scraped. Somewhere below the floor a bolt scraped. Somewhere below the floor a bolt scraped.\n</LatestMessage>",
+      "role": "assistant"
+    },
+    {
+      "content": "<GameState>\nCurrent Room: Taproom\n\nWarm hearth smoke and scarred oak tables.\n\n</GameState>\n\n\n<CharactersPresent>Maren</CharactersPresent>\n\n\n<WritingStyle>\n    Read the story prose according to its narrative perspective and tone when judging whether an outcome happened.\n</WritingStyle>\n\n<OutputFormat>\n    Respond ONLY with a JSON array containing one object for each Objective listed in <ObjectiveCheck>:\n    [{\"key\": \"<objective_key>\", \"done\": true|false, \"quote\": \"<exact sentence from the story>\"}]\n    For \"done\": false, omit \"quote\" or set it to null. Output no text outside the JSON array.\n</OutputFormat>\n\n<ObjectiveCheck>\nFor each Objective below, decide whether the story prose above (especially recent Messages and <LatestMessage>) shows that its `done_when` outcome has already happened.\nSomething planned, promised, attempted, threatened, guessed, refused, or still under way has NOT happened. Do not use a passing mention from many Messages earlier or an unrelated substitute or side track when an Objective names a concrete target.\nFor each Objective you mark `true`, quote the exact sentence from the story that shows the outcome happened.\n\nObjectives to check:\n- key: \"vigil\"\n  done_when: Leon has barred the door.\n- key: \"late\"\n  done_when: The water on the road has fallen.\n\nRespond ONLY with a JSON array of objects, one for each listed Objective:\n[{\"key\": \"<objective_key>\", \"done\": true|false, \"quote\": \"<exact sentence from the story>\"}]\n</ObjectiveCheck>",
+      "role": "user"
+    }
+  ]
+}

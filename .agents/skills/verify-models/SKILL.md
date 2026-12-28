@@ -1,0 +1,60 @@
+---
+name: verify-models
+description: "Verify TLA+ models (d1, screen, game_life) and modelled Go rules. Use when editing models/, changing jobs, revision, or games lifecycle rules, or inspecting TLC model-check failures."
+---
+
+# Verify TLA+ models
+
+Three TLA+ models check the rules that unit tests rarely reach: interleavings across concurrent HTTP requests, background Jobs, Autoplay runs, stale tabs, and Game lifecycle changes. Sync commit: `df5db41`.
+
+## Which check to run
+
+- **Go-only edits (modelled rules unchanged):** run `scripts/gate.py` (or `scripts/gate.py --no-browser`), which runs the Go TLC trace tests automatically against committed logs and engine-written traces (cached by inputs; set `CHRONICLER_FORCE_TRACES=1` to force a rerun).
+- **Model edits, or Go changes that alter modelled rules:**
+  1. Update the affected model and its `spec.md` (`models/d1/spec.md`, `models/screen/spec.md`, or `models/game_life/spec.md`).
+  2. Run `scripts/tla_verify.py` (fast default, ~2 minutes: checks `GameLife.cfg`, `ScreenSync.cfg`, and `models/d1/fast/*.cfg`, then runs the Go TLC trace tests; pass `d1`, `screen`, or `game_life` to check one model without trace tests).
+  3. Regenerate `docs/diagrams/` with `python3 scripts/gen_diagrams.py`.
+  4. Run `scripts/tla_verify.py --full` (~30 to 40 minutes for all 11 exhaustive configs plus trace tests; pass `d1`, `screen`, or `game_life` to check only that model's exhaustive configs without trace tests) before merging changes to `.tla` definitions or `models/*/*.cfg`.
+  5. Run `scripts/gate.py` before committing Go changes.
+
+## Models, coverage, and bounds
+
+### 1. Job, busy state, and failure line (`models/d1/JobBusy.tla`)
+
+- **Spec and rules:** `models/d1/spec.md`, rules R1 to R43.
+- **Proves:** Job step ordering, early Send release and Options dock tail fence (`LateOptionsDropped`), Autoplay run exclusivity and Stop handling, Rewrite Draft chats and Draft use on Inputs vs. Narrations, failure line lifecycle (`FailureClearedOnlyBy`), Action box return, and per-Game isolation (`JobWritesOwnGameOnly`).
+- **Covered Go files:**
+  - `internal/application/jobs/` (`engine.go`, `requests.go`, `steps.go`, `run.go`, `games.go`, `queries.go`, `lines.go`)
+  - `internal/application/jobspec/`
+  - `internal/adapters/http/server/` (`action.go`, `autoplay.go`, `games.go`, `history.go`, `rewrite.go`)
+- **Bounds and assumptions:** At most 2 Games (`Games`), bounded Jobs (`MaxJobs`), Messages (`MaxMsgs`), Swipes (`MaxSwipes`), and Autoplay `Budget` per run. Concurrent request accept races (R3) are one atomic step in the model; every request names a Game (un-named requests under R31a are excluded); one Autoplay run flag per Game leaves stopped-run vs. new-run identity (R23b) to Go tests. Default `scripts/tla_verify.py` runs `models/d1/fast/*.cfg`, checking all 10 safety invariants and 20 safety action properties under tight bounds. Liveness (`JobsEnd` in `live.cfg`, `RunEnds` in `runlive.cfg`) and larger bounds or combinations (such as Autoplay with `GameOps`, tail panic after a newer Job, and concurrent Jobs across two Games) run under `--full` (all 9 exhaustive `models/d1/*.cfg` configs).
+
+### 2. Screen sync and revision ledger (`models/screen/ScreenSync.tla`)
+
+- **Spec and rules:** `models/screen/spec.md`, rules S1 to S9.
+- **Proves:** Revision ledger monotonicity, `GET /changes` boundedness, `GET /screen` stamp-before-data read order (`ScreenStampNotNewerThanData`), atomic live-state snapshot per response (`ScreenSnapshotConsistent`), `X-Game` accuracy, stale `X-Chronicler-Game` 409 refusal, and dialog wait clearing only after a matching screen stamp.
+- **Covered Go files:**
+  - `internal/application/revision/revision.go`
+  - `internal/application/observe/screen.go`
+  - `internal/adapters/http/httpkit/httpkit.go`
+  - `internal/adapters/http/server/server.go`
+- **Bounds and assumptions:** `Games = {g1, g2}`, single concurrent `GET /screen` slot (`ScreenReqs = {r1}`), `MaxRev = 3`, `MaxVer = 2`, `BumpChoices = {1, 2}` (at most two revision bumps per committed visible change).
+
+### 3. Game lifecycle (`models/game_life/GameLife.tla`)
+
+- **Spec and rules:** `models/game_life/spec.md`, rules L1 to L9.
+- **Proves:** `active` Game validity, Game create, switch, non-active delete, active reset, Stop targeting only the active Game, Game settings Save respecting `sendHeld`, incarnation monotonicity, and dropped late answers from killed Jobs (`DropLateNeverMutates`).
+- **Covered Go files:**
+  - `internal/application/games/` (`games.go`, `settings.go`)
+  - `internal/application/jobs/games.go`
+  - `internal/application/observe/gamelife.go`
+  - `internal/adapters/http/server/games.go`
+- **Bounds and assumptions:** `Games = {g1, g2}`, `MaxRev = 3`, `MaxGen = 2`, `MaxLate = 2`. Models at most one running Job per Game slot (`busy` boolean and `jobGen` counter per slot).
+
+## Reading results, drift vs. bugs, and sync commit
+
+- **Read results with `/statechart`:** Use `/statechart` to inspect state transitions and render any violated invariant as a short step-by-step path in plain words.
+- **Tell drift from a bug:** Replay every counterexample step against the covered Go files.
+  - If a step in the counterexample cannot happen in Go, or the code changed an intended rule, the model drifted. Update the `.tla` model and `spec.md` from the code (keeping invariants and properties intact), then rerun `scripts/tla_verify.py` and `python3 scripts/gen_diagrams.py`.
+  - If every step can happen in Go, it is a code bug. Report or fix the Go code rather than weakening the model property.
+- **Keep the sync commit current:** When you confirm that the models still describe the covered Go files (either while changing a modelled rule or during a `/maintain-formal-verification-skill` pass over `git log df5db41..HEAD -- <covered files>`), move the sync commit in this file forward to that verified commit.

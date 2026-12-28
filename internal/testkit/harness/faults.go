@@ -1,0 +1,380 @@
+package harness
+
+import (
+	"context"
+	"sync"
+
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+// Faults makes a Store or GameTx method fail or pause. Method names match ports.Store and
+// ports.GameTx: "World", "Persona", "Personas", "Preset", "Settings", "Game", "Story",
+// "SaveText", "SaveSwipeState", "SetFailure", "RecordCall", "NewestPerRole", and so on.
+// GameTx.Story has a name of its own, "TxStory", so a fault on "Story" leaves the reads inside a
+// write transaction alone.
+type Faults struct {
+	mu           sync.Mutex
+	errs         map[string]error
+	skip         map[string]int
+	pauses       map[string]*Pause
+	editSettings func(*settings.Settings)
+}
+
+// EditSettings installs a hook that rewrites Settings returned by Store.Settings.
+func (f *Faults) EditSettings(edit func(*settings.Settings)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.editSettings = edit
+}
+
+// Pause holds one call of a store method at its start, until the test releases it.
+type Pause struct {
+	entered chan struct{}
+	release chan struct{}
+}
+
+// Entered is closed when the call has reached the pause.
+func (p *Pause) Entered() <-chan struct{} { return p.entered }
+
+// Release lets the paused call go on.
+func (p *Pause) Release() { close(p.release) }
+
+// PauseNext holds the next call of the method until Release. Later calls pass.
+func (f *Faults) PauseNext(method string) *Pause {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.pauses == nil {
+		f.pauses = map[string]*Pause{}
+	}
+	p := &Pause{entered: make(chan struct{}), release: make(chan struct{})}
+	f.pauses[method] = p
+	return p
+}
+
+// Fail makes every later call of the method answer err.
+func (f *Faults) Fail(method string, err error) { f.FailAfter(method, 0, err) }
+
+// FailAfter lets n calls of the method pass, then fails the rest.
+func (f *Faults) FailAfter(method string, n int, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.errs == nil {
+		f.errs, f.skip = map[string]error{}, map[string]int{}
+	}
+	f.errs[method], f.skip[method] = err, n
+}
+
+// Heal ends the fault of the method.
+func (f *Faults) Heal(method string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.errs, method)
+}
+
+func (f *Faults) check(method string) error {
+	f.mu.Lock()
+	pause := f.pauses[method]
+	delete(f.pauses, method)
+	f.mu.Unlock()
+	if pause != nil {
+		close(pause.entered)
+		<-pause.release
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	err := f.errs[method]
+	if err == nil {
+		return nil
+	}
+	if f.skip[method] > 0 {
+		f.skip[method]--
+		return nil
+	}
+	return err
+}
+
+func (f *Faults) wrap(store ports.Store) ports.Store { return faultyStore{Store: store, f: f} }
+
+type faultyStore struct {
+	ports.Store
+	f *Faults
+}
+
+func (s faultyStore) Update(ctx context.Context, gameID ident.GameID, fn func(ports.GameTx) error) error {
+	return s.Store.Update(ctx, gameID, func(tx ports.GameTx) error {
+		return fn(faultyTx{GameTx: tx, f: s.f})
+	})
+}
+
+func (s faultyStore) World(ctx context.Context, key ident.WorldKey) (world.World, error) {
+	if err := s.f.check("World"); err != nil {
+		return world.World{}, &ports.ReadError{Record: failure.RecordWorld, Err: err}
+	}
+	return s.Store.World(ctx, key)
+}
+
+func (s faultyStore) Worlds(ctx context.Context) ([]world.World, error) {
+	if err := s.f.check("Worlds"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordWorld, Err: err}
+	}
+	return s.Store.Worlds(ctx)
+}
+
+func (s faultyStore) Persona(ctx context.Context, key ident.PersonaKey) (world.Persona, error) {
+	if err := s.f.check("Persona"); err != nil {
+		return world.Persona{}, &ports.ReadError{Record: failure.RecordPersona, Err: err}
+	}
+	return s.Store.Persona(ctx, key)
+}
+
+func (s faultyStore) Personas(ctx context.Context) ([]world.Persona, error) {
+	if err := s.f.check("Personas"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordPersona, Err: err}
+	}
+	return s.Store.Personas(ctx)
+}
+
+func (s faultyStore) Preset(ctx context.Context, id ident.PresetID) (preset.Preset, error) {
+	if err := s.f.check("Preset"); err != nil {
+		return preset.Preset{}, &ports.ReadError{Record: failure.RecordPreset, Err: err}
+	}
+	return s.Store.Preset(ctx, id)
+}
+
+func (s faultyStore) Presets(ctx context.Context) ([]preset.Preset, error) {
+	if err := s.f.check("Presets"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordPreset, Err: err}
+	}
+	return s.Store.Presets(ctx)
+}
+
+func (s faultyStore) Settings(ctx context.Context) (settings.Settings, error) {
+	if err := s.f.check("Settings"); err != nil {
+		return settings.Settings{}, &ports.ReadError{Record: failure.RecordSettings, Err: err}
+	}
+	cfg, err := s.Store.Settings(ctx)
+	if err != nil {
+		return cfg, err
+	}
+	s.f.mu.Lock()
+	edit := s.f.editSettings
+	s.f.mu.Unlock()
+	if edit != nil {
+		edit(&cfg)
+	}
+	return cfg, nil
+}
+
+func (s faultyStore) SetActiveGame(ctx context.Context, id ident.GameID) error {
+	if err := s.f.check("SetActiveGame"); err != nil {
+		return err
+	}
+	return s.Store.SetActiveGame(ctx, id)
+}
+
+func (s faultyStore) Game(ctx context.Context, id ident.GameID) (story.Game, error) {
+	if err := s.f.check("Game"); err != nil {
+		return story.Game{}, &ports.ReadError{Record: failure.RecordGame, Err: err}
+	}
+	return s.Store.Game(ctx, id)
+}
+
+func (s faultyStore) ListAllGameIDs(ctx context.Context) ([]ident.GameID, error) {
+	if err := s.f.check("ListAllGameIDs"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordGame, Err: err}
+	}
+	return s.Store.ListAllGameIDs(ctx)
+}
+
+func (s faultyStore) Story(ctx context.Context, id ident.GameID) ([]story.Message, error) {
+	if err := s.f.check("Story"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return s.Store.Story(ctx, id)
+}
+
+func (s faultyStore) Dock(ctx context.Context, id ident.GameID) (story.Dock, error) {
+	if err := s.f.check("Dock"); err != nil {
+		return story.Dock{}, &ports.ReadError{Record: failure.RecordDock, Err: err}
+	}
+	return s.Store.Dock(ctx, id)
+}
+
+func (s faultyStore) RewriteChats(ctx context.Context, id ident.GameID) (map[ident.MessageID]story.RewriteChat, error) {
+	if err := s.f.check("RewriteChats"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return s.Store.RewriteChats(ctx, id)
+}
+
+func (s faultyStore) MemoryEntries(ctx context.Context, id ident.GameID) ([]story.MemoryEntry, error) {
+	if err := s.f.check("MemoryEntries"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return s.Store.MemoryEntries(ctx, id)
+}
+
+func (s faultyStore) CardChanges(ctx context.Context, id ident.GameID) ([]story.CardChange, error) {
+	if err := s.f.check("CardChanges"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return s.Store.CardChanges(ctx, id)
+}
+
+func (s faultyStore) CreateGame(ctx context.Context, g story.NewGame) (ident.GameID, error) {
+	if err := s.f.check("CreateGame"); err != nil {
+		return 0, err
+	}
+	return s.Store.CreateGame(ctx, g)
+}
+
+func (s faultyStore) ResetGame(ctx context.Context, id ident.GameID, newName string) (ident.GameID, error) {
+	if err := s.f.check("ResetGame"); err != nil {
+		return 0, err
+	}
+	return s.Store.ResetGame(ctx, id, newName)
+}
+
+func (s faultyStore) RecordCall(ctx context.Context, msg story.LLMMessage) (int64, error) {
+	if err := s.f.check("RecordCall"); err != nil {
+		return 0, err
+	}
+	return s.Store.RecordCall(ctx, msg)
+}
+
+func (s faultyStore) NewestPerRole(ctx context.Context) (map[failure.Role]story.LLMMessage, error) {
+	if err := s.f.check("NewestPerRole"); err != nil {
+		return nil, err
+	}
+	return s.Store.NewestPerRole(ctx)
+}
+
+func (s faultyStore) SaveSettings(ctx context.Context, cfg settings.Settings) error {
+	if err := s.f.check("SaveSettings"); err != nil {
+		return err
+	}
+	return s.Store.SaveSettings(ctx, cfg)
+}
+
+func (s faultyStore) DeleteConnection(ctx context.Context, id ident.ConnectionID) error {
+	if err := s.f.check("DeleteConnection"); err != nil {
+		return err
+	}
+	return s.Store.DeleteConnection(ctx, id)
+}
+
+func (s faultyStore) LLMMessage(ctx context.Context, id int64) (story.LLMMessage, error) {
+	if err := s.f.check("LLMMessage"); err != nil {
+		return story.LLMMessage{}, err
+	}
+	return s.Store.LLMMessage(ctx, id)
+}
+
+func (s faultyStore) ListLLMMessages(ctx context.Context, gameFilter *ident.GameID, limit int) ([]story.LLMMessage, error) {
+	if err := s.f.check("ListLLMMessages"); err != nil {
+		return nil, err
+	}
+	return s.Store.ListLLMMessages(ctx, gameFilter, limit)
+}
+
+func (s faultyStore) ListAllLLMMessages(ctx context.Context) ([]story.LLMMessage, error) {
+	if err := s.f.check("ListAllLLMMessages"); err != nil {
+		return nil, err
+	}
+	return s.Store.ListAllLLMMessages(ctx)
+}
+
+type faultyTx struct {
+	ports.GameTx
+	f *Faults
+}
+
+func (t faultyTx) SaveText(entries ...story.NewMessage) ([]ident.MessageID, error) {
+	if err := t.f.check("SaveText"); err != nil {
+		return nil, err
+	}
+	return t.GameTx.SaveText(entries...)
+}
+
+func (t faultyTx) Story() ([]story.Message, error) {
+	if err := t.f.check("TxStory"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return t.GameTx.Story()
+}
+
+func (t faultyTx) RewriteChats() (map[ident.MessageID]story.RewriteChat, error) {
+	if err := t.f.check("RewriteChats"); err != nil {
+		return nil, err
+	}
+	return t.GameTx.RewriteChats()
+}
+
+func (t faultyTx) AddEvent(msg story.NewMessage) (ident.MessageID, error) {
+	if err := t.f.check("AddEvent"); err != nil {
+		return 0, err
+	}
+	return t.GameTx.AddEvent(msg)
+}
+
+func (t faultyTx) SaveSwipeState(msgID ident.MessageID, state story.SwipeState) error {
+	if err := t.f.check("SaveSwipeState"); err != nil {
+		return err
+	}
+	return t.GameTx.SaveSwipeState(msgID, state)
+}
+
+func (t faultyTx) EditMessage(msgID ident.MessageID, text string) error {
+	if err := t.f.check("EditMessage"); err != nil {
+		return err
+	}
+	return t.GameTx.EditMessage(msgID, text)
+}
+
+func (t faultyTx) DeleteLast() error {
+	if err := t.f.check("DeleteLast"); err != nil {
+		return err
+	}
+	return t.GameTx.DeleteLast()
+}
+
+func (t faultyTx) SwitchSwipe(msgID ident.MessageID, swipeIndex int) error {
+	if err := t.f.check("SwitchSwipe"); err != nil {
+		return err
+	}
+	return t.GameTx.SwitchSwipe(msgID, swipeIndex)
+}
+
+func (t faultyTx) SetFailure(line *failure.Failure) error {
+	if err := t.f.check("SetFailure"); err != nil {
+		return err
+	}
+	return t.GameTx.SetFailure(line)
+}
+
+func (t faultyTx) SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries []story.NewMemoryEntry) ([]ident.MemoryEntryID, error) {
+	if err := t.f.check("SaveMemoryEntries"); err != nil {
+		return nil, err
+	}
+	return t.GameTx.SaveMemoryEntries(msgID, swipeIndex, entries)
+}
+
+func (t faultyTx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []story.NewCardChange) ([]ident.CardChangeID, error) {
+	if err := t.f.check("SaveCardChanges"); err != nil {
+		return nil, err
+	}
+	return t.GameTx.SaveCardChanges(msgID, swipeIndex, changes)
+}
+
+func (t faultyTx) UpdateGameSettings(displayName string, s story.GameSettings) error {
+	if err := t.f.check("UpdateGameSettings"); err != nil {
+		return err
+	}
+	return t.GameTx.UpdateGameSettings(displayName, s)
+}

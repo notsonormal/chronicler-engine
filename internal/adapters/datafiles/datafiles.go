@@ -1,0 +1,234 @@
+// Package datafiles reads the authored data folder (`data/`) into domain values. It
+// only reads: the store serves what it read beside the player's own copies.
+package datafiles
+
+import (
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"path"
+	"sort"
+	"strings"
+
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+// manifest is `world.json`: the World and the names of the files that hold the rest of it.
+type manifest struct {
+	world.World
+	MapFile       string `json:"map_file"`
+	CharactersDir string `json:"characters_dir"`
+}
+
+// mapFile matches `map.json`, which nests the Regions under `overworld`.
+type mapFile struct {
+	Overworld world.Map `json:"overworld"`
+}
+
+type modePresetsDTO struct {
+	Mode                         world.NarratorMode `json:"mode"`
+	SystemPromptPresetID         ident.PresetID     `json:"system_prompt_preset_id"`
+	QuantifierPromptPresetID     ident.PresetID     `json:"quantifier_prompt_preset_id"`
+	ObjectiveCheckPromptPresetID ident.PresetID     `json:"objective_check_prompt_preset_id"`
+	ImpersonatePromptPresetID    ident.PresetID     `json:"impersonate_prompt_preset_id"`
+	OptionsPromptPresetID        ident.PresetID     `json:"options_prompt_preset_id"`
+}
+
+type textCheckDTO struct {
+	Mode         string   `json:"mode"`
+	IgnoredWords []string `json:"ignored_words"`
+}
+
+type settingsDTO struct {
+	Connections              []settings.Connection `json:"connections"`
+	NarrationConnection      ident.ConnectionID    `json:"narration_connection_id"`
+	QuantifierConnection     ident.ConnectionID    `json:"quantifier_connection_id"`
+	ObjectiveCheckConnection ident.ConnectionID    `json:"objective_check_connection_id"`
+	TextCheck                textCheckDTO          `json:"text_check"`
+	Agents                   []settings.Agent      `json:"agents"`
+	ModePresetRegistry       []modePresetsDTO      `json:"mode_preset_registry"`
+}
+
+func (dto settingsDTO) toDomain() (settings.Settings, error) {
+	mode, err := parseTextCheckMode(dto.TextCheck.Mode)
+	if err != nil {
+		return settings.Settings{}, err
+	}
+	defaults := make(map[world.NarratorMode]settings.ModePresetBundle, len(dto.ModePresetRegistry))
+	for _, b := range dto.ModePresetRegistry {
+		defaults[b.Mode] = settings.ModePresetBundle{
+			System:         b.SystemPromptPresetID,
+			Quantifier:     b.QuantifierPromptPresetID,
+			ObjectiveCheck: b.ObjectiveCheckPromptPresetID,
+			Impersonate:    b.ImpersonatePromptPresetID,
+			Options:        b.OptionsPromptPresetID,
+		}
+	}
+	return settings.Settings{
+		Connections: dto.Connections,
+		Slots: settings.ConnectionSlots{
+			Narration:      dto.NarrationConnection,
+			Quantifier:     dto.QuantifierConnection,
+			ObjectiveCheck: dto.ObjectiveCheckConnection,
+		},
+		TextCheck: settings.TextCheck{
+			Mode:         mode,
+			IgnoredWords: dto.TextCheck.IgnoredWords,
+		},
+		Agents:       dto.Agents,
+		ModeDefaults: defaults,
+	}, nil
+}
+
+func parseTextCheckMode(raw string) (settings.TextCheckMode, error) {
+	if raw == "" || raw == "Disabled" {
+		return settings.TextCheckDisabled, nil
+	}
+	mode, err := settings.ParseTextCheckMode(raw)
+	if err != nil {
+		return "", fmt.Errorf("settings.json: unknown text_check.mode %q", raw)
+	}
+	return mode, nil
+}
+
+func loadWorld(fsys fs.FS, key string) (world.World, []world.Character, error) {
+	var m manifest
+	if err := readJSON(fsys, path.Join("worlds", key, "world.json"), &m); err != nil {
+		return world.World{}, nil, err
+	}
+	w := m.World
+	if string(w.Key) != key {
+		return world.World{}, nil, fmt.Errorf("worlds/%s/world.json: the id %q is not the folder name", key, w.Key)
+	}
+	if m.MapFile != "" {
+		var mf mapFile
+		if err := readJSON(fsys, path.Join("worlds", key, m.MapFile), &mf); err != nil {
+			return world.World{}, nil, err
+		}
+		w.Map = mf.Overworld
+	}
+	var chars []world.Character
+	if m.CharactersDir != "" {
+		files, err := jsonFiles(fsys, path.Join("characters", m.CharactersDir))
+		if err != nil {
+			return world.World{}, nil, err
+		}
+		for _, file := range files {
+			var c world.Character
+			if err := readJSON(fsys, file, &c); err != nil {
+				return world.World{}, nil, err
+			}
+			c.WorldKey = w.Key
+			chars = append(chars, c)
+		}
+	}
+	return w.WithDefaults(), chars, nil
+}
+
+func loadSettings(fsys fs.FS) (settings.Settings, error) {
+	var dto settingsDTO
+	if err := readJSON(fsys, "settings.json", &dto); err != nil {
+		return settings.Settings{}, err
+	}
+	return dto.toDomain()
+}
+
+func loadPersonas(fsys fs.FS, worldKeys []string) ([]world.Persona, error) {
+	var out []world.Persona
+	add := func(dir string, owner ident.WorldKey) error {
+		files, err := jsonFiles(fsys, dir)
+		if err != nil {
+			return err
+		}
+		for _, file := range files {
+			p := world.Persona{
+				Key:      ident.PersonaKey(strings.TrimSuffix(path.Base(file), ".json")),
+				WorldKey: owner,
+			}
+			if err := readJSON(fsys, file, &p.CardSheet); err != nil {
+				return err
+			}
+			out = append(out, p)
+		}
+		return nil
+	}
+	if err := add("personas", ""); err != nil {
+		return nil, err
+	}
+	for _, key := range worldKeys {
+		if err := add(path.Join("personas", key), ident.WorldKey(key)); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func loadPresets(fsys fs.FS) ([]preset.Preset, error) {
+	kinds, err := subdirs(fsys, "prompt_presets")
+	if err != nil {
+		return nil, err
+	}
+	var out []preset.Preset
+	for _, kind := range kinds {
+		files, err := jsonFiles(fsys, path.Join("prompt_presets", kind))
+		if err != nil {
+			return nil, err
+		}
+		for _, file := range files {
+			var p preset.Preset
+			if err := readJSON(fsys, file, &p); err != nil {
+				return nil, err
+			}
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+func readJSON(fsys fs.FS, name string, into any) error {
+	raw, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(raw, into); err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	return nil
+}
+
+func subdirs(fsys fs.FS, dir string) ([]string, error) {
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			names = append(names, entry.Name())
+		}
+	}
+	sort.Strings(names)
+	return names, nil
+}
+
+// jsonFiles lists the `.json` files of a folder, sorted. A missing folder is empty.
+func jsonFiles(fsys fs.FS, dir string) ([]string, error) {
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		if _, statErr := fs.Stat(fsys, dir); statErr != nil {
+			return nil, nil //nolint:nilerr // a folder that is not there holds no files
+		}
+		return nil, err
+	}
+	var names []string
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".json") {
+			names = append(names, path.Join(dir, entry.Name()))
+		}
+	}
+	sort.Strings(names)
+	return names, nil
+}

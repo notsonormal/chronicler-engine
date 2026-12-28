@@ -1,0 +1,31 @@
+{{define "room-dialog"}}
+<div class="room-dialog-form" data-dialog-form>
+<h2 id="edit-dialog-title">Change Room</h2>
+<form hx-post="/message/{{.MessageID}}/room" hx-swap="none" data-room-form data-new-room-value="{{.NewRoomValue}}" data-empty-description="{{.EmptyDescription}}">
+<div class="form-group">
+<label for="room-select">Room</label>
+<select id="room-select" name="room_id" aria-describedby="room-select-description">
+{{if .MapRooms}}<optgroup label="World Rooms">{{range .MapRooms}}<option value="{{.ID}}" data-description="{{.Description}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}
+{{if .AddedRooms}}<optgroup label="Added Rooms">{{range .AddedRooms}}<option value="{{.ID}}" data-description="{{.Description}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}
+<option value="{{.NewRoomValue}}">Create a new Room…</option>
+</select>
+<p class="room-description" id="room-select-description">{{.SelectedDescription}}</p>
+</div>
+<div class="room-new-fields" id="room-new-fields" hidden>
+<div class="form-group">
+<label for="room-new-name">Room name</label>
+<input type="text" id="room-new-name" name="name" maxlength="{{.NameMaxChars}}" placeholder="e.g. Downtown Café">
+</div>
+<div class="form-group">
+<label for="room-new-description">Description (optional)</label>
+<textarea id="room-new-description" name="description" rows="3" maxlength="{{.DescriptionMaxChars}}" placeholder="Describe the place for the narrator…"></textarea>
+</div>
+</div>
+<div class="inline-error-slot" data-error-slot="room" hidden></div>
+<div class="form-actions">
+<button type="submit" class="btn-primary">Save</button>
+<button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>
+</form>
+</div>
+{{end}}

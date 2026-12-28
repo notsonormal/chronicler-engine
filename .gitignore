@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite.lock
+*.log
+/logs/
+/db/
+/tmp/
+node_modules
+test-results/
+playwright-report/
+__pycache__/
+internal/testkit/jobsuite/testdata/

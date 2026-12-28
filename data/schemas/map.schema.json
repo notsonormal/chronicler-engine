@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Map Definition",
+  "description": "Configuration for a Chronicler Engine map.",
+  "type": "object",
+  "properties": {
+    "overworld": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "regions": {
+          "description": "Named areas that group Rooms. Added Rooms inherit the Region of the Room moved from.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "rooms": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string" },
+                    "name": { "type": "string" },
+                    "description": { "type": "string" },
+                    "exits": {
+                      "type": "object",
+                      "propertyNames": { "enum": ["north", "south", "east", "west", "up", "down"] },
+                      "additionalProperties": { "type": "string" }
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    },
+                    "image_path": {
+                      "type": ["string", "null"]
+                    },
+                    "navigation_description": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["id", "name", "description", "exits"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["id", "name", "rooms"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["id", "name", "regions"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["overworld"],
+  "additionalProperties": false
+}

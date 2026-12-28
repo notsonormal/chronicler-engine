@@ -1,0 +1,7 @@
+{{define "failure-banner"}}
+{{if .Lines}}<div class="error-disclosure" data-keep="hidden"><span class="error-disclosure-message"><span class="error-disclosure-text failure-banner-lines">
+{{range .Lines}}<span class="failure-banner-role" id="failure-banner-role-{{.Agent}}" data-role="{{.Agent}}" data-failure-id="{{.FailureID}}" data-keep="hidden"><span class="failure-banner-role-text">{{.Sentence}}</span><button type="button" class="failure-banner-dismiss" data-dismiss-role="{{.Agent}}" data-dismiss-id="{{.FailureID}}" aria-label="Dismiss {{.Label}} failure" title="Dismiss"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></span>{{end}}
+<span class="failure-banner-scope">(engine-wide role health)</span></span></span><button type="button" class="error-details-toggle" aria-expanded="false" aria-controls="failure-banner-popover" data-keep="aria-expanded">Details</button><div class="error-detail-popover" id="failure-banner-popover" hidden data-keep="hidden style">
+{{range .Details}}<div class="{{.Class}}"><div class="error-role-header"><span class="error-role-name">{{.Name}}</span><span class="error-role-backend">{{.Backend}}</span></div>{{if .Error}}<pre class="error-detail-raw">{{.Error}}</pre>{{else if .Succeeded}}<span class="error-role-ok">last call succeeded</span>{{else}}<span class="error-role-nocalls">No calls yet</span>{{end}}</div>{{end}}
+</div></div>{{end}}
+{{end}}

@@ -1,0 +1,72 @@
+{{define "card-sheet-fields"}}
+<div class="field-row">
+<label for="{{.IDPrefix}}-name">Name
+<input id="{{.IDPrefix}}-name" type="text" name="name" value="{{.Sheet.Name}}"{{if not .IsEdit}} data-autokey-src="{{.IDPrefix}}-key"{{end}} required />
+</label>
+<label for="{{.IDPrefix}}-key">Key{{if .IsEdit}} (read-only){{end}}
+<input id="{{.IDPrefix}}-key" type="text" name="{{.KeyFieldName}}" value="{{.Key}}"{{if .IsEdit}} readonly{{else}} data-autokey{{end}} maxlength="64" required aria-describedby="{{.IDPrefix}}-key-hint" />
+</label>
+</div>
+<p class="form-field-hint" id="{{.IDPrefix}}-key-hint">Lowercase letters, digits, underscores, starting with a letter. Cannot change after create.</p>
+<label for="{{.IDPrefix}}-description">Description
+<textarea id="{{.IDPrefix}}-description" name="description" rows="4">{{.Sheet.Description}}</textarea>
+</label>
+<label for="{{.IDPrefix}}-personality">Personality
+<textarea id="{{.IDPrefix}}-personality" name="personality" rows="3">{{.Sheet.Personality}}</textarea>
+</label>
+<label for="{{.IDPrefix}}-scenario">Scenario
+<textarea id="{{.IDPrefix}}-scenario" name="scenario" rows="3">{{.Sheet.Scenario}}</textarea>
+</label>
+<label for="{{.IDPrefix}}-example-dialogue">Example dialogue
+<textarea id="{{.IDPrefix}}-example-dialogue" name="example_dialogue" rows="3">{{.Sheet.ExampleDialogue}}</textarea>
+</label>
+<label for="{{.IDPrefix}}-secrets">Secrets
+<textarea id="{{.IDPrefix}}-secrets" name="secrets" rows="3">{{.Sheet.Secrets}}</textarea>
+</label>
+{{end}}
+{{define "card-portrait-tab"}}
+<p class="form-field-hint">The play portrait strip shows the headshot if set, otherwise the profile picture.</p>
+{{$images := .PickableImages}}{{range .Slots}}{{$stored := .StoredPath}}<section class="slot" data-slot="{{.FieldName}}">
+<input type="hidden" name="{{.FieldName}}" value="{{$stored}}" data-slot-input />
+<input type="file" name="{{.UploadFieldName}}" accept="image/png,image/jpeg,image/webp" hidden data-slot-file />
+<div class="slot-head">
+<strong>{{.Label}}</strong>
+<div class="slot-actions">
+<button type="button" class="btn-cyan" data-slot-upload>Upload…</button>
+<button type="button" class="btn-cyan" data-slot-pick aria-expanded="false">Pick existing…</button>
+<button type="button" class="btn-danger" data-slot-clear aria-disabled="{{if $stored}}false{{else}}true{{end}}">Remove</button>
+</div>
+</div>
+<div class="slot-preview" data-slot-preview>
+<img src="{{.PreviewURL}}" alt="" data-slot-img{{if not $stored}} hidden{{end}} />
+<span class="slot-empty muted" data-slot-empty{{if $stored}} hidden{{end}}>No image chosen</span>
+<code class="slot-path" data-slot-path>{{$stored}}</code>
+</div>
+<div class="slot-picker-grid" data-slot-grid hidden>
+{{if not $images}}<p class="muted">No images found.</p>
+{{else}}{{range $images}}<button type="button" class="pick{{if eq $stored .Path}} is-picked{{end}}" data-slot-choose data-path="{{.Path}}" data-src="{{.URL}}">
+<img src="{{.URL}}" alt="" loading="lazy" />
+<span>{{.Label}}</span>
+</button>{{end}}{{end}}
+</div>
+</section>{{end}}
+{{end}}
+{{define "copy-dialog"}}
+<div class="editor-form-container world-form-container" data-dialog-form>
+<h2 id="edit-dialog-title">Copy {{.KindLabel}} "{{.SourceName}}"</h2>
+<p class="editor-dialog-sub muted">{{.SourcePlace}} · Key: <code>{{.SourceKey}}</code></p>
+<form hx-post="{{.FormAction}}" hx-swap="none" enctype="application/x-www-form-urlencoded" data-copy-form>
+{{if not .Targets}}<p class="muted">{{.EmptyMessage}}</p>
+{{else}}<label for="copy-target">Copy to
+<select id="copy-target" name="target" required>
+{{range .Targets}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
+</select>
+</label>
+{{end}}<div class="inline-error-slot" data-error-slot="copy-form" hidden></div>
+<div class="form-actions">
+{{if .Targets}}<button type="submit" class="btn-primary">{{.ActionLabel}}</button>{{end}}
+<button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>
+</form>
+</div>
+{{end}}

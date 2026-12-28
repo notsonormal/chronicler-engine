@@ -1,0 +1,30 @@
+{{define "text-check-preview"}}
+<div class="text-check-preview" role="group" aria-label="Text check suggestions" data-shell-form>
+    <div class="preview-header">
+        <svg class="icon preview-icon" aria-hidden="true"><use href="#i-spell-check"/></svg>
+        <span>Text check suggestions</span>
+    </div>
+    <p class="preview-note">Suggestions only — nothing changes unless you choose “Send with edits”.</p>
+    <div class="preview-original">
+        <label>Original</label>
+        <span>{{.Original}}</span>
+    </div>
+    <div class="preview-corrected">
+        <label>Suggested text (edit freely)</label>
+        <textarea name="command" class="preview-edit-textarea" id="corrected-textarea">{{.Corrected}}</textarea>
+    </div>
+    <div class="preview-issues">
+        {{range .Issues}}<span class="issue-tag {{.Kind}}">{{.Message}}</span>{{end}}
+    </div>
+    <div class="form-actions">
+        <form method="post" hx-post="/action" hx-swap="none" hx-on::before-request="onPreviewBeforeRequest()" hx-on::after-request="onPreviewSendAfterRequest(event)">
+            <input type="hidden" name="command" value="{{.Original}}" />
+            <button type="submit" class="btn-primary btn-original">Send Original</button>
+        </form>
+        <form method="post" hx-post="/action" hx-swap="none" hx-include="#corrected-textarea" hx-on::before-request="onPreviewBeforeRequest()" hx-on::after-request="onPreviewSendAfterRequest(event)">
+            <button type="submit" class="btn-cyan">Send with edits</button>
+        </form>
+        <button type="button" class="btn-cyan preview-cancel" onclick="closeActionPreview()">Cancel</button>
+    </div>
+</div>
+{{end}}

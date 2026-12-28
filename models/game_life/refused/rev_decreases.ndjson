@@ -1,0 +1,3 @@
+{"step": "Start", "fields": {"games": ["g1", "g2", ""], "active": "g1", "exists": [true, true, false], "busy": [false, false, false], "sendHeld": [false, false, false]}}
+{"step": "Switch", "fields": {"game": "g2", "rev": 1}}
+{"step": "Switch", "fields": {"game": "g1", "rev": 0}}

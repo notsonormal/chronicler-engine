@@ -1,0 +1,233 @@
+package quantifier_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/quantifier"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+var known = []ident.CharacterID{"ann", "bob"}
+
+func TestAJSONAnswerNamesTheCharactersAndTheMovement(t *testing.T) {
+	t.Parallel()
+	r, err := quantifier.Read(`{"characters_present":["ann","ghost"],"movement":{"destination":"hall","new_room_description":"Cool."}}`, false, "", known)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Characters) != 1 || r.Characters[0] != "ann" || r.Destination != "hall" || r.NewRoom != "Cool." {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestTheAnswerMayBeFencedOrWrappedInProse(t *testing.T) {
+	t.Parallel()
+	for _, answer := range []string{
+		"```json\n{\"characters_present\":[\"bob\"]}\n```",
+		"Here you go: {\"characters_present\":[\"bob\"]} Hope it helps.",
+		`{"npcs_in_room":["bob"]}`,
+	} {
+		r, err := quantifier.Read(answer, false, "", known)
+		if err != nil || len(r.Characters) != 1 || r.Characters[0] != "bob" {
+			t.Errorf("%q: %+v %v", answer, r, err)
+		}
+	}
+}
+
+func TestAnAnswerThatIsNotJSONButNamesACharacterIsReadWithLessConfidence(t *testing.T) {
+	t.Parallel()
+	r, err := quantifier.Read("Ann is here.", false, "", known)
+	if err != nil || len(r.Characters) != 1 || r.Characters[0] != "ann" {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+func TestAnAnswerWithNeitherJSONNorACharacterIsRefused(t *testing.T) {
+	t.Parallel()
+	_, err := quantifier.Read("Nobody.", false, "raw", known)
+	var model *ports.ModelError
+	if !errors.As(err, &model) || model.Kind != ports.ErrParse || model.RawResponse != "raw" {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestACutAnswerIsRefusedWhateverItHolds(t *testing.T) {
+	t.Parallel()
+	_, err := quantifier.Read(`{"characters_present":["ann"]}`, true, "", known)
+	var model *ports.ModelError
+	if !errors.As(err, &model) || model.Kind != ports.ErrTooLong {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestRepeatedCharacterIDsAreDeduplicated(t *testing.T) {
+	t.Parallel()
+	r, err := quantifier.Read(`{"characters_present":["ann","ann","bob","ann"]}`, false, "", known)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Characters) != 2 || r.Characters[0] != "ann" || r.Characters[1] != "bob" {
+		t.Fatalf("got %v, want [ann bob]", r.Characters)
+	}
+	// Fallback branch also deduplicates even if known contains duplicates.
+	r, err = quantifier.Read("Ann is here.", false, "", []ident.CharacterID{"ann", "ann"})
+	if err != nil || len(r.Characters) != 1 || r.Characters[0] != "ann" {
+		t.Fatalf("fallback got %+v %v", r, err)
+	}
+}
+
+func TestAMapWithNoRegionsSendsNoRegionList(t *testing.T) {
+	t.Parallel()
+	in := input()
+	in.World.Map.Regions = nil
+	system, _ := in.Prompt()
+	if strings.Contains(system, "<AvailableRegions>\n") {
+		t.Errorf("a map with no Region sends a Region list:\n%s", system)
+	}
+}
+
+// [docs/specs/actions.md] SCENARIO: 45
+func TestTheRegionOfAnAddedRoomIsReadAsOneOfThreeAnswersAndNeverCostsTheRest(t *testing.T) {
+	t.Parallel()
+	none := rules.AddedRoomRegion{}
+	for name, tc := range map[string]struct {
+		field string
+		want  rules.AddedRoomRegion
+	}{
+		"left out":     {"", none},
+		"null":         {`,"new_room_region":null`, rules.AddedRoomRegion{Outside: true}},
+		"a text":       {`,"new_room_region":" valley "`, rules.AddedRoomRegion{Named: "valley"}},
+		"blank":        {`,"new_room_region":"  "`, none},
+		"a number":     {`,"new_room_region":7`, none},
+		"an object":    {`,"new_room_region":{"id":"valley"}`, none},
+		"a list":       {`,"new_room_region":["valley"]`, none},
+		"a true/false": {`,"new_room_region":false`, none},
+	} {
+		r, err := quantifier.Read(`{"characters_present":["ann"],"movement":{"destination":"Shack"`+tc.field+`}}`, false, "", known)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if r.Region != tc.want || r.Destination != "Shack" || len(r.Characters) != 1 {
+			t.Errorf("%s: got %+v, want the Region %+v with the destination and the Character", name, r, tc.want)
+		}
+	}
+}
+
+// [docs/specs/actions.md] SCENARIO: 47
+func TestAJoinThatIsNoTextNeverCostsTheRest(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ value, want string }{
+		"a text":    {`" roof "`, "roof"},
+		"null":      {`null`, ""},
+		"a number":  {`7`, ""},
+		"an object": {`{"id":"roof"}`, ""},
+	} {
+		answer := `{"characters_present":["ann"],"movement":{"destination":"Shack","new_room_joins":` + tc.value + `,"new_room_direction":` + tc.value + `}}`
+		r, err := quantifier.Read(answer, false, "", known)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if r.Joins != tc.want || r.Direction != tc.want || r.Destination != "Shack" || len(r.Characters) != 1 {
+			t.Errorf("%s: got %+v, want the join and the direction %q with the destination and the Character", name, r, tc.want)
+		}
+	}
+}
+
+func TestThePromptListsTheExitsOfARoomCompassFirst(t *testing.T) {
+	t.Parallel()
+	in := input()
+	in.World.Map.Regions[0].Rooms[0].Exits = map[string]ident.RoomID{
+		"through the hatch": "loft", "down": "hall", "north": "ledge", "across": "tower", "west": "stair",
+	}
+	system, _ := in.Prompt()
+	want := `<Room id="roof" name="Roof" region="r1" exits="north: ledge, west: stair, down: hall, across: tower, through the hatch: loft"/>`
+	if !strings.Contains(system, want) {
+		t.Errorf("the system prompt lacks %q:\n%s", want, system)
+	}
+}
+
+func input() quantifier.Input {
+	ann := world.Character{ID: "ann", CardSheet: world.CardSheet{Name: "Ann", Description: "A guard."}}
+	bob := world.Character{ID: "bob", CardSheet: world.CardSheet{Name: "Bob"}}
+	w := world.World{
+		WorldMeta:  world.WorldMeta{Key: "tower", Name: "The Tower"},
+		Characters: []world.Character{ann, bob},
+	}
+	w.Map.ID = "tower"
+	w.Map.Name = "The Tower"
+	w.Map.Regions = []world.Region{{ID: "r1", Name: "Top", Rooms: []world.Room{
+		{ID: "roof", Name: "Roof", Description: "Windy."},
+		{ID: "hall", Name: "Hall", Description: "Quiet."},
+	}}}
+	room, _ := w.Map.Room("roof")
+	qPreset := preset.Preset{ID: "quantifier_default", Name: "Default", Type: preset.Quantifier}
+	persona := world.Persona{Key: "amy", WorldKey: "tower", CardSheet: world.CardSheet{Name: "Amy"}}
+	return quantifier.Input{
+		Preset: qPreset, World: w, Persona: persona, Room: room, Present: []world.Character{ann},
+		Recent: []story.Row{{Kind: story.MessageNarration, Text: "You stand."}, {Kind: story.MessageTypedInput, Text: "go down"}},
+		Latest: "You go down.",
+	}
+}
+
+func TestThePromptListsTheCharactersAndTheRoomsInIdOrder(t *testing.T) {
+	t.Parallel()
+	system, user := input().Prompt()
+	for _, want := range []string{
+		`<Character id="ann" name="Ann"/>`, `<Region id="r1" name="Top"/>`,
+		`<Room id="hall" name="Hall" region="r1"/>`, `<Room id="roof" name="Roof" region="r1"/>`,
+	} {
+		if !strings.Contains(system, want) {
+			t.Errorf("the system prompt lacks %q:\n%s", want, system)
+		}
+	}
+	if strings.Index(system, `id="ann"`) > strings.Index(system, `id="bob"`) {
+		t.Error("the Characters are not in id order")
+	}
+	for _, want := range []string{"<Name>Roof</Name>", `<Entry sender="Amy">go down</Entry>`, "<LatestMessage>\n  You go down.\n</LatestMessage>"} {
+		if !strings.Contains(user, want) {
+			t.Errorf("the user prompt lacks %q:\n%s", want, user)
+		}
+	}
+}
+
+func TestThePromptListsRegionsInMapOrderAndAddedRoomsWithTheirRegion(t *testing.T) {
+	t.Parallel()
+	in := input()
+	in.World.Map.Regions = []world.Region{
+		{ID: "valley", Name: "Valley", Rooms: []world.Room{{ID: "road", Name: "Road"}}},
+		{ID: "mall", Name: "Mall"},
+	}
+	in.AddedRooms = []world.Room{{ID: "added_zoo", Name: "Zoo", RegionID: "mall"}, {ID: "added_alley", Name: "Alley"}}
+
+	system, _ := in.Prompt()
+
+	want := `<AvailableRegions>
+  <Region id="valley" name="Valley"/>
+  <Region id="mall" name="Mall"/>
+</AvailableRegions>
+
+<AvailableRooms>
+  <Room id="road" name="Road" region="valley"/>
+  <Room id="added_alley" name="Alley"/>
+  <Room id="added_zoo" name="Zoo" region="mall"/>
+</AvailableRooms>
+`
+	if !strings.HasSuffix(system, want) {
+		t.Errorf("the system prompt does not end with\n%s\ngot:\n%s", want, system)
+	}
+}
+
+func TestThePromptIsTwoMessages(t *testing.T) {
+	t.Parallel()
+	m := input().Messages()
+	if len(m) != 2 || m[0].Role != ports.RoleSystem || m[1].Role != ports.RoleUser {
+		t.Fatalf("%+v", m)
+	}
+}

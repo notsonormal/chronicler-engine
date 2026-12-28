@@ -1,0 +1,6 @@
+{"step":"Start","fields":{"games":["g1","g2"],"active":"g1","toggles":[true,false]}}
+{"step":"Typing","fields":{"game":"g1"}}
+{"step":"SendAccept","fields":{"game":"g1","kind":"typed","job":"j1","writeAhead":false}}
+{"step":"Typing","fields":{"game":"g1"}}
+{"step":"SendAccept","fields":{"game":"g1","kind":"typed","job":"j2","writeAhead":false}}
+{"step":"WriteOk","fields":{"job":"j1"}}

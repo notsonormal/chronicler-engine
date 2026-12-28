@@ -1,0 +1,109 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "World Manifest",
+  "description": "Configuration for a Chronicler Engine world.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Unique identifier for the world"
+    },
+    "name": {
+      "type": "string",
+      "description": "Display name of the world"
+    },
+    "description": {
+      "type": "string",
+      "description": "Lore or description of the world, in Markdown. Narrator, Impersonate, Draft, and Options calls read it on every call, and a new Game shows it above the opening Narration. Prompt sanitization strips every ![alt](<path or https address>) image before reaching any model, while standalone image lines show in the story log."
+    },
+    "global_rules": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Global prompt rules applied to Narrator, Impersonate, Draft, and Options calls."
+    },
+    "story_frame": {
+      "type": "string",
+      "default": "",
+      "description": "Optional direction for what kind of story and challenges this World drives. Empty text adds nothing. An edited preset copy keeps its old lines, so this field adds to them."
+    },
+    "writing_style": {
+      "type": "string",
+      "default": "",
+      "description": "Optional prose voice for this World. Empty text adds nothing. An edited preset copy keeps its old lines, so this field adds to them."
+    },
+    "map_file": {
+      "type": "string",
+      "default": "map.json"
+    },
+    "characters_dir": {
+      "type": "string",
+      "default": ""
+    },
+    "default_room_image": {
+      "type": ["string", "null"]
+    },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "starting_room_id": { "type": "string", "default": "start" },
+          "text": {
+            "type": "string",
+            "description": "The opening Narration of a Game, in Markdown. Prompt sanitization strips every ![alt](<path or https address>) image before reaching any model, while standalone image lines show in the story log."
+          },
+          "characters": {
+            "description": "The ids of the Characters present at the start. Keyed Characters in this list also load at the Opening.",
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "fired_triggers": {
+            "description": "Keys of one-time Triggers already fired at the start of this Scenario.",
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "default": []
+          },
+          "objectives": {
+            "description": "Keys of the Objectives that are current at the start of a Game of this Scenario. Every Objective they transitively need starts done. When empty or omitted, every Objective without needs starts current.",
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "default": []
+          }
+        },
+        "required": ["id", "name", "description", "starting_room_id", "text"],
+        "additionalProperties": false
+      }
+    },
+    "default_scenario_id": {
+      "type": ["string", "null"]
+    },
+    "narrator_mode": {
+      "description": "The Narrator Mode a new Game of this World starts with.",
+      "type": "string",
+      "enum": ["novel", "interactive_fiction"],
+      "default": "novel"
+    },
+    "narrative_perspective": {
+      "description": "The Perspective a new Game of this World starts with.",
+      "type": "string",
+      "enum": ["second", "third"],
+      "default": "third"
+    },
+    "narrative_tense": {
+      "description": "The Tense a new Game of this World starts with.",
+      "type": "string",
+      "enum": ["present", "past"],
+      "default": "past"
+    },
+    "options_always_on": {
+      "description": "Whether a new Game of this World starts with \"Generate options after each narration\" on.",
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "required": ["id", "name", "description", "global_rules"],
+  "additionalProperties": false
+}

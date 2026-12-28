@@ -1,0 +1,132 @@
+{
+  "opening_text": "Dawn settles over the quiet keep while the courier badge rests beside the hearth. Stone arches echo softly. Stone arches echo softly. Stone arches echo softly. Stone arches echo softly. Stone arches echo softly. Stone arches echo softly. ",
+  "world": {
+    "id": "proof_lore",
+    "name": "Proof Keep",
+    "narrative_perspective": "third",
+    "narrative_tense": "past",
+    "description": "A small keep built for deterministic lore and story-memory checks.",
+    "global_rules": [],
+    "map_file": "map.json",
+    "characters_dir": "proof_lore",
+    "default_room_image": "",
+    "scenarios": [
+      {
+        "id": "start",
+        "name": "Dawn",
+        "description": "Morning in the keep hall.",
+        "starting_room_id": "hall",
+        "text": "Dawn settles over the quiet keep while the courier badge rests beside the hearth. Stone arches echo softly. Stone arches echo softly. Stone arches echo softly. Stone arches echo softly. Stone arches echo softly. Stone arches echo softly. ",
+        "characters": [
+          "aria"
+        ]
+      }
+    ]
+  },
+  "map": {
+    "overworld": {
+      "id": "proof_lore",
+      "name": "Proof Keep",
+      "regions": [
+        {
+          "id": "reg_keep",
+          "name": "Keep",
+          "rooms": [
+            {
+              "id": "hall",
+              "name": "Great Hall",
+              "description": "Cold stone floor and tall narrow windows.",
+              "exits": {},
+              "items": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "lorebook": {
+    "character_modes": [
+      {
+        "character_id": "aria",
+        "mode": "always_on"
+      },
+      {
+        "character_id": "sera",
+        "mode": "keyed",
+        "keys": [
+          "Sera"
+        ]
+      }
+    ],
+    "entries": [
+      {
+        "key": "keep_lore",
+        "name": "Keep Lore",
+        "mode": "always_on",
+        "text": "Proof Keep stands on the western cliff."
+      },
+      {
+        "key": "relic",
+        "name": "Sunstone Relic",
+        "mode": "keyed",
+        "keys": [
+          "sunstone"
+        ],
+        "text": "The sunstone hums softly whenever oaths are sworn."
+      }
+    ]
+  },
+  "characters": [
+    {
+      "id": "aria",
+      "name": "Aria",
+      "description": "Watch captain of the keep.\nAppearance: Grey cloak and iron badge.",
+      "personality": "Steady and observant.",
+      "scenario": "Guards the gate for {{user}}.",
+      "secrets": "",
+      "example_dialogue": "",
+      "relationships": [
+        {
+          "with": "sera",
+          "static": "Aria trusts Sera with urgent dispatches."
+        }
+      ],
+      "inventory": []
+    },
+    {
+      "id": "sera",
+      "name": "Sera",
+      "description": "Secret courier.\nAppearance: Dark hood.",
+      "personality": "Quiet and swift.",
+      "scenario": "Carries sealed letters through the valley.",
+      "secrets": "Reports directly to the duke.",
+      "example_dialogue": "",
+      "relationships": [],
+      "inventory": []
+    }
+  ],
+  "persona": {
+    "name": "Leon",
+    "description": "Envoy arriving from the capital.\nAppearance: Signet ring.",
+    "personality": "Curious and calm.",
+    "scenario": "Arrives at dawn to inspect the keep.",
+    "secrets": "",
+    "example_dialogue": "",
+    "inventory": []
+  },
+  "authors_note": "Keep the mood tense and hushed.",
+  "actions": [
+    "I ask Aria about Sera.",
+    "I wait by the hearth.",
+    "I walk the gallery. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. Stone echoes under my boots. "
+  ],
+  "narrations": [
+    "Aria checks the latch while mentioning the sunstone sealed below the floor.",
+    "She lowers her voice as rain strikes the tall narrow windows.",
+    "A lantern flickers along the wet stone gallery."
+  ],
+  "memory_reply": "{\"entries\": [{\"from\": 1, \"to\": 99, \"time\": \"Day 1, dawn\", \"place\": \"Great Hall\", \"took_part\": [\"Leon\", \"Aria\"], \"others\": [], \"what_happened\": \"Leon arrived in the Great Hall and spoke with Aria about the sunstone beneath the floor.\"}], \"card_changes\": [{\"card\": \"Aria\", \"field\": \"scenario\", \"replaces\": \"Guards the gate for Leon.\", \"text\": \"Escorts Leon inside the keep.\", \"message\": 1}]}",
+  "max_context_tokens": 8192,
+  "max_history_tokens": 650,
+  "max_output_tokens": 256
+}

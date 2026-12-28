@@ -1,0 +1,57 @@
+{
+  "max_tokens": 256,
+  "messages": [
+    {
+      "content": "<Role>\n    You write pickable next-turn options for Leon in a collaborative story. Each option is an in-voice passage the player can click to send straight into the story as Leon's next move.\n</Role>\n\n<Instructions>\n    Offer exactly 3 distinct, grounded options for what Leon can say or do next in the current scene. Give the player genuinely different choices — for example, a cautious or conciliatory move, a bolder or more confrontational move, and a change in focus or investigation — while staying true to the scene, the world, and Leon's situation.\n\n    Write only what Leon says, thinks, or does. Never write another character's reaction, spoken line, or the outcome of Leon's move.\n\n    Everything outside the story prose, Leon's Persona card, and established relationships with Leon is narrator reference only — including lore, map data, Character cards, Objectives, and nudges. Write only from what Leon has directly seen, heard, or already knows in the story: refer to unintroduced people and unseen places only by what the prose shows, never by reference names or unrevealed facts.\n</Instructions>",
+      "role": "system"
+    },
+    {
+      "content": "<CharacterCards>\n--- Maren ---\nDescription: Quiet innkeeper wiping glasses behind the bar.\nPersonality: Guarded and practical.\nScenario: Watches newcomers closely.\n</CharacterCards>\n\n\n<Persona>\nName: Leon\n\nDescription: Weary traveler seeking shelter.\n\nPersonality: Calm and observant.\n\nBackground: Arrives soaked from the road.\n</Persona>\n\n\n<WorldLore>\nWorld: Proof Inn\n\nA roadside inn built for deterministic objective checks.\n\n--- House Rule ---\nThe inn bars its door at dusk.\n\n</WorldLore>\n\n\n<LoadedLore>\nAdded to the story here:\n--- Old Oath ---\nMaren swore the old oath to shelter every traveler.\n</LoadedLore>\n\n\n<ObjectiveStarted>\nObjective: arrive\nBackground material for this part of the story (it has not happened unless the story shows it):\n--- Sealed Letter ---\nThe sealed letter bears the mark of Leon.\n</ObjectiveStarted>\n\n\n<ObjectiveStarted>\nObjective: watch\nBackground material for this part of the story (it has not happened unless the story shows it):\n--- Brass Spyglass ---\nThe brass spyglass shows the road as it was a day ago.\n\n--- Iron Key ---\nThe iron key opens the cellar.\n</ObjectiveStarted>\n\n\n<ObjectiveStarted>\nObjective: find\nBackground material for this part of the story (it has not happened unless the story shows it):\n--- Iron Key ---\nThe iron key opens the cellar.\n</ObjectiveStarted>\n\n\n<ObjectiveStarted>\nObjective: flee\n</ObjectiveStarted>",
+      "role": "user"
+    },
+    {
+      "content": "<ConversationHistory>\nRain lashes the shutters of the roadside inn.",
+      "role": "assistant"
+    },
+    {
+      "content": "I sit down by the fire.",
+      "role": "user"
+    },
+    {
+      "content": "Leon shook the rain from his coat and sat beside the hearth.",
+      "role": "assistant"
+    },
+    {
+      "content": "<LoadedLore>\nAdded to the story here:\n--- Tobin ---\nDescription: A ferryman with a torn sail cloak.\nPersonality: Loud and kind.\nScenario: Waits for the flood to fall.\n</LoadedLore>\n\n<ObjectiveEnded>\nObjective: arrive\nStatus: done\n</ObjectiveEnded>\n\n<ObjectiveEnded>\nObjective: find\nStatus: skipped\n</ObjectiveEnded>\n\n<ObjectiveEnded>\nObjective: flee\nStatus: done\n</ObjectiveEnded>\n\n<ObjectiveStarted>\nObjective: leave\nBackground material for this part of the story (it has not happened unless the story shows it):\n--- Drowned Road ---\nThe drowned road rises only at low water.\n</ObjectiveStarted>\n\n\nI watch the door.",
+      "role": "user"
+    },
+    {
+      "content": "Maren set a bowl of broth on the table and said nothing.",
+      "role": "assistant"
+    },
+    {
+      "content": "<ObjectiveEnded>\nObjective: leave\nStatus: done\n</ObjectiveEnded>\n\n<ObjectiveStarted>\nObjective: end\n</ObjectiveStarted>\n",
+      "role": "user"
+    },
+    {
+      "content": "Maren lowered her glass and looked at Leon for a long moment.",
+      "role": "assistant"
+    },
+    {
+      "content": "<ObjectiveEnded>\nObjective: watch\nStatus: done\n</ObjectiveEnded>\n\n\nI ask Maren what she saw through the shutters.",
+      "role": "user"
+    },
+    {
+      "content": "I wait.\n</ConversationHistory>",
+      "role": "user"
+    },
+    {
+      "content": "<LatestMessage>\nThe bolt slid home as the lamp guttered.\n</LatestMessage>",
+      "role": "assistant"
+    },
+    {
+      "content": "<GameState>\nCurrent Room: Taproom\n\nWarm hearth smoke and scarred oak tables.\n\n</GameState>\n\n\n<CharactersPresent>Maren</CharactersPresent>\n\n\n<Objective>\nWhere the author wants the story to go next. It has not happened unless the story above shows it.\nThe night closes over the inn.\n</Objective>\n\n\n<WritingStyle>\n    Write every option in third person, past tense, matching the prose of the story. In second person, refer to Leon as \"you\"; in third person, refer to Leon by name or third-person pronouns.\n\n    Keep each option brief enough to scan as a choice — a short action, a spoken line, or a quick beat of one or two sentences — without turning it into a full scene.\n</WritingStyle>\n\n<OutputFormat>\n    Output ONLY exactly 3 `<Suggestion>...</Suggestion>` blocks, one per option, with no wrapper tags, preamble, or extra commentary.\n</OutputFormat>\n\nEach Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them.\n\nBased on the scene above, respond with options in the format the system instructions specify. Each option is a possible player move — something the protagonist could say or do next — not a story outcome or another character's reaction.",
+      "role": "user"
+    }
+  ]
+}

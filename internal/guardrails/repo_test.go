@@ -1,0 +1,141 @@
+package guardrails_test
+
+import (
+	"slices"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/notsonormal/chronicler-engine/internal/guardrails"
+)
+
+func repoFiles(t *testing.T) (guardrails.Repo, []guardrails.GoFile) {
+	t.Helper()
+	repo, err := guardrails.FindRepo()
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := repo.GoFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) == 0 {
+		t.Fatal("no Go files found: the guardrails would check nothing")
+	}
+	return repo, files
+}
+
+func fail(t *testing.T, problems []string) {
+	t.Helper()
+	if len(problems) > 0 {
+		t.Fatalf("%d problem(s):\n  %s", len(problems), strings.Join(problems, "\n  "))
+	}
+}
+
+func TestTheImportsFollowTheLayers(t *testing.T) {
+	t.Parallel()
+	_, files := repoFiles(t)
+	imports, err := guardrails.Imports(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fail(t, guardrails.CheckImports(imports))
+}
+
+func TestNoFileIsOverItsLineBudget(t *testing.T) {
+	t.Parallel()
+	_, files := repoFiles(t)
+	sources := guardrails.Sources(files)
+	t.Logf("lines per package:\n%s", guardrails.Sizes(sources))
+	fail(t, guardrails.CheckBudget(sources))
+}
+
+func TestTheTestsFollowTheHygieneRules(t *testing.T) {
+	t.Parallel()
+	_, files := repoFiles(t)
+	var problems []string
+	for _, f := range files {
+		found, err := guardrails.CheckHygiene(f.Path, f.Source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		problems = append(problems, found...)
+	}
+	fail(t, problems)
+}
+
+func TestDomainAndApplicationHaveNoDBStructTags(t *testing.T) {
+	t.Parallel()
+	_, files := repoFiles(t)
+	var problems []string
+	for _, f := range files {
+		found, err := guardrails.CheckStructTags(f.Path, f.Source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		problems = append(problems, found...)
+	}
+	fail(t, problems)
+}
+
+func TestNoCommentHidesAVetFinding(t *testing.T) {
+	t.Parallel()
+	_, files := repoFiles(t)
+	var problems []string
+	for _, f := range files {
+		found, err := guardrails.CheckNolint(f.Path, f.Source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		problems = append(problems, found...)
+	}
+	fail(t, problems)
+}
+
+// The spec-coverage check: every scenario of `docs/specs/` has a tagged test or a skip with a
+// reason, and every tag and skip is valid.
+func TestEverySpecScenarioIsCoveredOrSkippedWithAReason(t *testing.T) {
+	t.Parallel()
+	repo, files := repoFiles(t)
+	specs, err := repo.Specs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(specs) == 0 {
+		t.Fatal("no spec files: docs/specs is empty or missing")
+	}
+	var names []string
+	for name := range specs {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	tests, err := repo.TestSources(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	coverage := guardrails.CheckCoverage(guardrails.CoverageInput{
+		Specs: specs, Tests: tests, Skips: guardrails.AllSkips(),
+	})
+	t.Log(coverage.Summary())
+
+	references := map[string]string{}
+	for name, text := range specs {
+		references[name] = text
+	}
+	for path, text := range tests {
+		if !strings.HasPrefix(path, "internal/guardrails/") {
+			references[path] = text
+		}
+	}
+	fail(t, slices.Concat(coverage.Problems, guardrails.CheckReferences(references, names)))
+}
+
+func TestABrowserTestThatReadsLayoutRunsOnChromium(t *testing.T) {
+	t.Parallel()
+	repo, files := repoFiles(t)
+	sources, err := repo.TestSources(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fail(t, guardrails.CheckLayoutTags(sources))
+}

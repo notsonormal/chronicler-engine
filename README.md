@@ -1,0 +1,122 @@
+# Chronicler Engine
+
+Chronicler Engine is a local interactive fiction engine.
+An LLM writes the story of each Game, and the engine keeps the state of each Game in SQLite.
+
+Unlike card-based chat apps, a Game takes place in an authored World with a map of Rooms, Characters, Triggers, a Lorebook, Scenarios, and Objectives.
+Many Games can share one World.
+After each generation, the Quantifier reads the new text and updates the Characters present and the Persona's Room.
+After a Narration, the Objective check runs beside the Quantifier and says which Objectives are done.
+Two Narrator Modes are available: Novel mode and Interactive Fiction mode.
+Autoplay lets the model play the Persona for a set number of Cycles.
+You play and tune in one browser dashboard with six tabs: Game, Settings, Prompt Presets, Worlds, Games, and LLM Messages.
+
+## Prerequisites
+
+Run `mise install` to install every pinned tool listed in `mise.toml`, or install the required tools directly:
+
+- **Go 1.27.5** to build and run the server and tests.
+- **Node 24** for the Playwright browser tests.
+- **Lightpanda 1.0.10** for most of the browser tests, on x86-64 Linux. The browser tests need Linux. On another CPU, set `CHRONICLER_BROWSER=chromium`.
+- **Python 3** to run repository scripts, slot coordination, browser tests, and diagram checks.
+- **golangci-lint, gitleaks, a JDK and tla2tools** for `scripts/gate.py`, at the versions in `mise.toml`.
+- **`harper-ls` 3.4.0** (optional) for spell and grammar checking of player Actions.
+  The release bundles include it. To run from source, put it on `PATH`.
+  Text Check is off by default. With Text Check on and no helper, a typed Action is refused with an error.
+
+Install the packages and the Chromium of the browser tests once:
+
+```sh
+cd tests/browser
+npm ci
+npx playwright install chromium-headless-shell
+```
+
+## API Keys and Initial Settings
+
+On a brand-new database, `data/settings.json` seeds the singleton Settings record once.
+Later starts keep the stored Settings and ignore `data/settings.json`.
+
+You can store an API key on a Connection in the Settings tab, or provide it through a fallback environment variable:
+
+- `OPENCODE_GO_API_KEY` for OpenCode Go Connections at the default address.
+- `OPENROUTER_API_KEY` for OpenRouter Connections at the default address.
+- Ollama Connections need no API key.
+
+At startup, the server loads the first `.env` file found by walking the current working directory and its parents, then the executable directory and its parents.
+Variables already set in the process environment keep their values.
+`.env` is listed in `.gitignore` and must never be committed.
+
+## Quick Start
+
+Start the server from the repository root:
+
+```sh
+go run ./cmd/chronicler
+```
+
+The server opens the last Game you had open. When no saved Game can open, it makes a new Game in `death_flag`.
+It keeps the database in `db/chronicler.sqlite` and creates the folder.
+Open `http://127.0.0.1:3000/` in a desktop browser.
+
+### Server Flags
+
+| Flag | Default | Purpose |
+| --- | --- | --- |
+| `-addr` | `127.0.0.1:3000` | Address and port to listen on. |
+| `-data` | `data` | Folder containing authored Worlds, Characters, Personas, presets, `settings.json`, and `images/`. |
+| `-db` | `db/chronicler.sqlite` | Path to the SQLite database file. Its folder is created when missing. |
+| `-world` | empty | World key that limits the boot Game to that World. Empty allows any World. The start stops when a new Game needs a World that does not exist. |
+| `-persona` | `leon_blackwood` | Persona key tried first when creating the boot Game. |
+| `-log-level` | `info` | Minimum log level (`debug`, `info`, `warn`, `error`). Overrides `CHRONICLER_LOG_LEVEL`. |
+
+### Export a Game
+
+Export one Game (with API keys omitted) or list Games from a database opened read-only:
+
+```sh
+chronicler export --db <path> (--game <id|active> | --list-games) [--data <dir>] [--out <path>]
+```
+
+## Development Commands
+
+| Command | Purpose |
+| --- | --- |
+| `scripts/changed.py [go test flags]` | Test packages changed against `HEAD` and every package that depends on them. |
+| `scripts/gate.py` | Run the full gate (public check, format, lint, `-race` tests, rapid suites, diagram check, trace validation, browser test types, and browser tests). Trace validation, like the rapid suites and the browser tests, is skipped when it already passed with the same inputs. |
+| `scripts/gate.py --no-browser` | Run the full gate without the Playwright browser tests and their type check. |
+| `scripts/gate.py --release` | Run the gate before a release: reuse no earlier result, build for Windows, and run every browser test on Chromium. |
+| `scripts/tla_verify.py` | Run the fast TLA+ model checks (~2 min), allowed and refused trace checks, and live gated TLC tests (`--full` runs all 11 exhaustive configs). |
+| `python3 tests/browser/run.py` | Run Playwright browser tests inside the shared browser slot. |
+
+## Release Bundles
+
+`scripts/release.py` builds self-contained Linux (`linux-amd64`) and Windows (`windows-amd64`) bundles with `chronicler`, `data/`, and the pinned `harper-ls` 3.4.0 binary verified by SHA-256:
+
+```sh
+scripts/release.py [--out <dir>] [--cache <dir>] [--target <linux|windows|all>]
+```
+
+Run `scripts/gate.py --release` first: `release.py` does not run it.
+
+Bundles are written under `tmp/release` by default.
+
+## Where to Read Next
+
+| Document | Topic |
+| --- | --- |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | The principles that the structure of the code follows. |
+| [CONTEXT.md](CONTEXT.md) | Domain glossary used across code, UI, specs, and docs. |
+| [docs/storage-spec.md](docs/storage-spec.md) | Storage, migrations, shipped overlay, tombstones, and export specification. |
+| [docs/logging.md](docs/logging.md) | Structured log levels, privacy rules, and key events. |
+| [docs/diagrams/README.md](docs/diagrams/README.md) | Mermaid statecharts and scenario sequence diagrams generated from TLC and TLA+ models. |
+| [docs/explanation/agent-system.md](docs/explanation/agent-system.md) | How Agents, Hooks, State writers, and Role health fit together. |
+| [docs/explanation/dashboard.md](docs/explanation/dashboard.md) | How the HTMX dashboard, static shell, and screen sync work. |
+| [docs/explanation/prompt-system.md](docs/explanation/prompt-system.md) | How prompts, token budgets, and Story memory cuts work. |
+| [docs/reference/game-flow.md](docs/reference/game-flow.md) | Step-by-step Job execution flow and Game rules. |
+| [docs/reference/dashboard.md](docs/reference/dashboard.md) | Screen parts, DOM structure, routes, and dashboard controls. |
+| [docs/reference/agent-system.md](docs/reference/agent-system.md) | Reference for Quantifier, Objective check, Options Agent, and Story memory writer. |
+| [docs/reference/narration-system.md](docs/reference/narration-system.md) | Reference for Narration, Retry, Rewrite, Impersonate, and Guided Generation. |
+| [docs/reference/prompt-system.md](docs/reference/prompt-system.md) | Reference for prompt blocks by call, template variables, and presets. |
+| [AGENTS.md](AGENTS.md) | Repository workflow rules for agents. |
+| [CODING_STANDARDS.md](CODING_STANDARDS.md) | Coding, comment, review, test, and documentation standards. |

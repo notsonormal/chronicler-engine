@@ -1,0 +1,55 @@
+package sqlite
+
+import (
+	"context"
+	"errors"
+
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+)
+
+// GameRecords reads everything about one Game inside one read snapshot.
+func (l *ledgerStore) GameRecords(ctx context.Context, id ident.GameID) (ports.GameRecords, error) {
+	return view(ctx, l.db, func(q queryer) (rec ports.GameRecords, err error) {
+		if rec.Game, err = loadGame(ctx, q, id); err != nil {
+			return rec, err
+		}
+		if rec.World, err = l.cat.worldQ(ctx, q, rec.Game.WorldKey); err != nil {
+			return rec, err
+		}
+		if rec.Persona, err = l.cat.personaQ(ctx, q, rec.Game.PersonaKey); err != nil {
+			return rec, err
+		}
+		if rec.Characters, err = l.cat.charactersQ(ctx, q, rec.Game.WorldKey); err != nil {
+			return rec, &ports.ReadError{Record: failure.RecordCharacter, Err: err}
+		}
+		if rec.Settings, err = loadSettings(ctx, q); err != nil {
+			return rec, err
+		}
+		if rec.Story, err = loadStory(ctx, q, id); err != nil {
+			return rec, err
+		}
+		if rec.MemoryEntries, err = loadMemory(ctx, q, id, false); err != nil {
+			return rec, err
+		}
+		if rec.CardChanges, err = loadCards(ctx, q, id, false); err != nil {
+			return rec, err
+		}
+		if rec.LLMMessages, err = loadCalls(ctx, q, "WHERE game_id=?", []any{id}, "ORDER BY id ASC"); err != nil {
+			return rec, err
+		}
+		for _, slot := range rec.Game.Settings.Presets.Slots() {
+			p, err := l.cat.presetQ(ctx, q, slot.ID)
+			if errors.Is(err, errtext.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return rec, err
+			}
+			rec.Presets = append(rec.Presets, p)
+		}
+		return rec, nil
+	})
+}

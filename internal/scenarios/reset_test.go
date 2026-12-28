@@ -1,0 +1,272 @@
+package scenarios_test
+
+import (
+	"context"
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+)
+
+// [docs/specs/reset.md] SCENARIO: 1
+func TestResetClearsPreviousGameStoryHistory(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	a.Model.Queue("narration", mock.Reply{Text: "You inspect the parapet."})
+	a.Run("look around")
+	if len(a.Rows()) != 3 {
+		t.Fatalf("setup rows = %d, want 3", len(a.Rows()))
+	}
+
+	if rec := a.Post("/reset", nil); rec.Code != 200 {
+		t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
+	}
+	a.Game = activeGame(t, a)
+	rows := a.Rows()
+	if len(rows) != 1 || !story.IsNarrationKind(rows[0].Kind) || rows[0].Text != "You stand on the roof." {
+		t.Fatalf("rows after reset = %+v", rows)
+	}
+	entries := storyLogEntries(a)
+	if len(entries) != 1 || entries[0].Class != "narration" {
+		t.Fatalf("story-log entries after reset = %+v", entries)
+	}
+}
+
+// [docs/specs/reset.md] SCENARIO: 2
+func TestActionAfterResetProducesFreshInput(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	a.Model.Queue("narration", mock.Reply{Text: "First."}, mock.Reply{Text: "Second."})
+	a.Run("examine room")
+
+	if rec := a.Post("/reset", nil); rec.Code != 200 {
+		t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
+	}
+	a.Game = activeGame(t, a)
+	a.Run("look around")
+
+	rows := a.Rows()
+	var inputs []string
+	for _, r := range rows {
+		if !story.IsNarrationKind(r.Kind) {
+			inputs = append(inputs, r.Text)
+		}
+	}
+	if len(inputs) != 1 || inputs[0] != "look around" {
+		t.Fatalf("inputs after reset = %v, rows = %+v", inputs, rows)
+	}
+}
+
+// [docs/specs/reset.md] SCENARIO: 3
+func TestResetWhileJobRunsLeavesNewGameWithOpeningNarrationOnly(t *testing.T) {
+	t.Parallel()
+	r := newDashRig(t)
+	h := r.model.holdLate(jobspec.RoleNarrator)
+	t.Cleanup(h.closeRelease)
+	r.model.narrReplies = []struct {
+		text string
+		err  error
+	}{{text: "Late narration that must be dropped."}}
+
+	r.act("old action")
+	<-h.started
+
+	rec := r.post("/reset", nil)
+	if rec.Code != 200 {
+		t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
+	}
+	h.closeRelease()
+	r.obs.waitOne(jobspec.ActLateAnswer)
+
+	newID, ok := r.games.Active(context.Background())
+	if !ok || newID == r.game {
+		t.Fatalf("active after reset = (%d, %v), old = %d", newID, ok, r.game)
+	}
+	msgs, err := r.store.Story(context.Background(), newID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(msgs) != 1 || msgs[0].Kind != story.MessageOpeningNarration {
+		t.Fatalf("story after reset + late answer = %+v", msgs)
+	}
+}
+
+// [docs/specs/reset.md] SCENARIO: 4
+func TestResetAnswersEmpty200WithoutRefreshAndActivatesNewGame(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	before := a.Game
+
+	rec := a.Post("/reset", nil)
+	if rec.Code != 200 || rec.Body.Len() != 0 || rec.Header().Get("HX-Refresh") != "" {
+		t.Fatalf("POST /reset = %d body=%q headers=%v", rec.Code, rec.Body, rec.Header())
+	}
+	after := activeGame(t, a)
+	if after == before {
+		t.Fatalf("active Game did not change from %d", before)
+	}
+}
+
+// [docs/specs/reset.md] SCENARIO: 5
+func TestResetKeepsDisplayNameAndGameSettings(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
+		s.Presets = append(s.Presets,
+			preset.Preset{ID: "sys_custom", Name: "Custom Sys", Type: preset.System, AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction}},
+			preset.Preset{ID: "quant_custom", Name: "Custom Quant", Type: preset.Quantifier, AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction}},
+			preset.Preset{ID: "oc_custom", Name: "Custom Check", Type: preset.ObjectiveCheck, AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction}},
+			preset.Preset{ID: "imp_custom", Name: "Custom Imp", Type: preset.Impersonate, AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction}},
+			preset.Preset{ID: "opt_custom", Name: "Custom Opt", Type: preset.Options, AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction}},
+		)
+	}))
+	form := url.Values{
+		"display_name":              {"Custom Watch"},
+		"narrator_mode":             {"interactive_fiction"},
+		"narrative_perspective":     {"third"},
+		"narrative_tense":           {"present"},
+		"system_preset_id":          {"sys_custom"},
+		"quantifier_preset_id":      {"quant_custom"},
+		"objective_check_preset_id": {"oc_custom"},
+		"impersonate_preset_id":     {"imp_custom"},
+		"options_preset_id":         {"opt_custom"},
+		"options_always_on":         {"true"},
+		"authors_note":              {"  Nobody lies here.\n  "},
+	}
+	if rec := a.Post("/games/"+a.Game.String()+"/settings", form); rec.Code != 200 {
+		t.Fatalf("POST settings = %d %s", rec.Code, rec.Body)
+	}
+	oldID := a.Game
+	if rec := a.Post("/reset", nil); rec.Code != 200 {
+		t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
+	}
+	newID := activeGame(t, a)
+	if newID == oldID {
+		t.Fatal("active Game did not change")
+	}
+	g, err := a.Store.Game(context.Background(), newID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := story.GameSettings{
+		NarratorMode:    world.ModeInteractiveFiction,
+		Perspective:     world.PerspectiveThird,
+		Tense:           world.TensePresent,
+		Presets:         settings.ModePresetBundle{System: "sys_custom", Quantifier: "quant_custom", ObjectiveCheck: "oc_custom", Impersonate: "imp_custom", Options: "opt_custom"},
+		OptionsAlwaysOn: true,
+		AuthorsNote:     "  Nobody lies here.\n  ",
+	}
+	if g.DisplayName != "Custom Watch" || g.Settings != want {
+		t.Fatalf("reset Game = %q %+v, want %+v", g.DisplayName, g.Settings, want)
+	}
+}
+
+// [docs/specs/reset.md] SCENARIO: 6
+func TestResetKeepsPresetNotInStorage(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	ctx := context.Background()
+	g0, err := a.Store.Game(ctx, a.Game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g0.Settings.Presets.System = "deleted_system_preset"
+	if err := memstore.SetLegacyGamePresets(a.Store, a.Game, g0.Settings.NarratorMode, g0.Settings.Presets); err != nil {
+		t.Fatal(err)
+	}
+
+	if rec := a.Post("/reset", nil); rec.Code != 200 {
+		t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
+	}
+	newID := activeGame(t, a)
+	g, err := a.Store.Game(ctx, newID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Settings.Presets.System != "deleted_system_preset" {
+		t.Fatalf("reset System preset = %q, want deleted_system_preset", g.Settings.Presets.System)
+	}
+}
+
+// [docs/specs/reset.md] SCENARIO: 7
+func TestResetConfirmExplainsWhatIsDeletedAndWhatIsKept(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	panel := a.Screen("games")
+	contains(t, panel,
+		`hx-post="/reset"`,
+		`hx-confirm="Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept."`,
+	)
+}
+
+// [docs/specs/reset.md] SCENARIO: 8
+func TestResetWhileQuantifierOrOptionsCallHeldLeavesNewGameUntouched(t *testing.T) {
+	t.Parallel()
+	t.Run("held at Quantifier call", func(t *testing.T) {
+		t.Parallel()
+		r := newDashRig(t)
+		h := r.model.holdLate(jobspec.RoleQuantifier)
+		t.Cleanup(h.closeRelease)
+		r.model.quantReplies = []struct {
+			res jobspec.QuantifierResult
+			err error
+		}{{res: jobspec.QuantifierResult{Room: "hall", Present: []string{"bob"}}}}
+
+		r.act("go downstairs")
+		<-h.started
+
+		if rec := r.post("/reset", nil); rec.Code != 200 {
+			t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
+		}
+		h.closeRelease()
+		r.obs.waitOne(jobspec.ActLateAnswer)
+
+		newID, ok := r.games.Active(context.Background())
+		if !ok || newID == r.game {
+			t.Fatalf("active after reset = (%d, %v)", newID, ok)
+		}
+		msgs, err := r.store.Story(context.Background(), newID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		state := msgs[len(msgs)-1].Swipes[0].State
+		if state.CurrentRoomID != "roof" || !slices.Equal(state.CharactersPresent, []ident.CharacterID{"ann"}) {
+			t.Fatalf("new Game state mutated: room=%q present=%v", state.CurrentRoomID, state.CharactersPresent)
+		}
+		if st := r.screen("status-display"); !strings.Contains(st, `data-status="idle"`) || !strings.Contains(st, ">Ready<") {
+			t.Errorf("status = %s", st)
+		}
+	})
+
+	t.Run("held at Options call", func(t *testing.T) {
+		t.Parallel()
+		r := newDashRig(t, alwaysOnSeed)
+		h := r.model.holdLate(jobspec.RoleOptions)
+		t.Cleanup(h.closeRelease)
+		r.model.optionsReplies = [][]string{setAItems}
+
+		r.act("look")
+		<-h.started
+
+		if rec := r.post("/reset", nil); rec.Code != 200 {
+			t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
+		}
+		h.closeRelease()
+		r.obs.waitOne(jobspec.ActLateAnswer)
+
+		dock := r.screen("options-dock")
+		if strings.Contains(dock, "options-strip") || strings.Contains(dock, "options-notice-line") {
+			t.Fatalf("dock after reset + late Options = %s", dock)
+		}
+	})
+}

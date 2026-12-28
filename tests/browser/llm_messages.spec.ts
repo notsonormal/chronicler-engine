@@ -1,0 +1,156 @@
+import { execFileSync } from "node:child_process";
+import type { Page } from "@playwright/test";
+import { expect, gameOf, openDashboard, sendAction, test } from "./support/fixtures";
+import { needsRealClicks } from "./support/chromium";
+
+async function openLLMMessages(page: Page): Promise<void> {
+  await page.locator('[data-tab="llm-messages"]').click();
+  await expect(page.locator("#llm-messages-game-filter")).toBeVisible();
+}
+
+function seedMessagesAndKeepGameOne(dbPath: string, game1: string, game2: string): void {
+  const script = `
+import sqlite3, sys
+conn = sqlite3.connect(sys.argv[1], timeout=10.0)
+conn.execute("UPDATE active_game SET game_id = ? WHERE id = 1", (int(sys.argv[2]),))
+rows = [
+    (int(sys.argv[2]), "narrator", "narration", "Mock", "Mock", "active-model", "2026-12-20T12:00:01.000000000Z"),
+    (int(sys.argv[3]), "options", "options", "Mock", "Mock", "second-model", "2026-12-20T12:00:02.000000000Z"),
+    (None, "quantifier", "quantifier", "Mock", "Mock", "deleted-model", "2026-12-20T12:00:03.000000000Z"),
+]
+conn.executemany(
+    "INSERT INTO llm_messages(game_id, role, kind, connection_name, provider, model, called_at, raw_request, raw_response, parsed_text, error_text, unprompted_entries) "
+    "VALUES(?, ?, ?, ?, ?, ?, ?, NULL, NULL, '', '', NULL)",
+    rows,
+)
+conn.commit()
+conn.close()
+`;
+  execFileSync("python3", ["-c", script, dbPath, game1, game2]);
+}
+
+function switchActiveGameInDB(dbPath: string, gameId: string): void {
+  const script = `
+import sqlite3, sys
+conn = sqlite3.connect(sys.argv[1], timeout=10.0)
+conn.execute("UPDATE active_game SET game_id = ? WHERE id = 1", (int(sys.argv[2]),))
+conn.commit()
+conn.close()
+`;
+  execFileSync("python3", ["-c", script, dbPath, gameId]);
+}
+
+// [docs/specs/browser_llm_messages.md] SCENARIO: 1
+test("a new LLM message appears after any number of opens and closes", async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+  const game = await gameOf(page);
+
+  await sendAction(page, "look around");
+  await expect(page.locator("#story-log")).toContainText("look around");
+  await expect(page.locator("#story-log .log-entry[data-pending]")).toHaveCount(0);
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  await openLLMMessages(page);
+  await expect(page.locator(".llm-message-card").first()).toBeVisible();
+  const initialCount = await page.locator(".llm-message-card").count();
+  expect(initialCount).toBeGreaterThan(0);
+
+  await page.evaluate(() => {
+    (window as unknown as { __samePage?: boolean }).__samePage = true;
+  });
+
+  for (let i = 0; i < 2; i += 1) {
+    await page.locator(".llm-message-open").first().press("Enter");
+    await expect(page.locator("#edit-dialog .llm-message-record")).toBeVisible();
+    await page.locator("#edit-dialog [data-close-dialog]").click();
+    await expect(page.locator("#edit-dialog")).toBeHidden();
+    await expect(page.locator("#edit-dialog-body > *")).toHaveCount(0);
+  }
+
+  const second = await page.request.post(engine.url + "/action", {
+    form: { command: "wait" },
+    headers: { "X-Chronicler-Game": game },
+  });
+  expect(second.ok()).toBe(true);
+
+  await expect
+    .poll(() => page.locator(".llm-message-card").count())
+    .toBeGreaterThan(initialCount);
+  expect(await page.evaluate(() => (window as unknown as { __samePage?: boolean }).__samePage)).toBe(true);
+});
+
+// Real clicks: the LLM Messages tab.
+// [docs/specs/browser_llm_messages.md] SCENARIO: 2
+test("the Game filter switches between Games and All Games, and rows show their call kind", needsRealClicks, async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch();
+
+  const screen1 = await page.request.get(engine.url + "/screen?parts=header");
+  expect(screen1.ok()).toBe(true);
+  const game1 = screen1.headers()["x-game"];
+  expect(game1).toBeTruthy();
+
+  const createRes = await page.request.post(engine.url + "/games", {
+    form: {
+      world_key: "death_flag",
+      persona_key: "leon_blackwood",
+      display_name: "Second Game",
+      narrator_mode: "novel",
+      narrative_perspective: "second",
+      narrative_tense: "present",
+      system_preset_id: "system_default",
+      quantifier_preset_id: "quantifier_default",
+      impersonate_preset_id: "impersonate_default",
+      options_preset_id: "options_default",
+    },
+  });
+  expect(createRes.ok()).toBe(true);
+  const screen2 = await page.request.get(engine.url + "/screen?parts=header");
+  expect(screen2.ok()).toBe(true);
+  const game2 = screen2.headers()["x-game"];
+  expect(game2).toBeTruthy();
+  expect(game1).not.toBe(game2);
+
+  seedMessagesAndKeepGameOne(engine.dbPath, game1, game2);
+
+  await openDashboard(page, engine);
+  expect(await gameOf(page)).toBe(game1);
+
+  await openLLMMessages(page);
+
+  await expect(page.locator("#llm-messages-game-filter")).toHaveValue(game1);
+  const list = page.locator(".llm-message-list");
+  await expect(list).toContainText("active-model");
+  await expect(list).toContainText("Narration");
+  await expect(list).not.toContainText("second-model");
+  await expect(list).not.toContainText("deleted-model");
+
+  await page.locator("#llm-messages-game-filter").selectOption(game2);
+  await expect(list).toContainText("second-model");
+  await expect(list).toContainText("Options");
+  await expect(list).not.toContainText("active-model");
+  await expect(list).not.toContainText("deleted-model");
+
+  await page.locator("#llm-messages-game-filter").selectOption("all");
+  await expect(list).toContainText("active-model");
+  await expect(list).toContainText("Narration");
+  await expect(list).toContainText("second-model");
+  await expect(list).toContainText("Options");
+  await expect(list).toContainText("deleted-model");
+  await expect(list).toContainText("Quantifier");
+
+  // Switch active Game to game2 and bump the engine revision so the page reloads the screen.
+  switchActiveGameInDB(engine.dbPath, game2);
+  const bump = await page.request.post(engine.url + "/settings/text-check", {
+    form: { check_mode: "disabled" },
+  });
+  expect(bump.ok()).toBe(true);
+
+  await expect(page.locator("#llm-messages-game-filter")).toHaveValue(game2);
+  await expect(list).toContainText("second-model");
+  await expect(list).not.toContainText("active-model");
+  await expect(list).not.toContainText("deleted-model");
+});

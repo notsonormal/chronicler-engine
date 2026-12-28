@@ -1,0 +1,269 @@
+package rules_test
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+func objectiveWorld(objectives []world.Objective, triggers ...world.Trigger) world.World {
+	return world.World{
+		WorldMeta: world.WorldMeta{Map: world.Map{Regions: []world.Region{{
+			ID: "r1", Rooms: []world.Room{{ID: "hall", Name: "Hall"}},
+		}}}},
+		Objectives: objectives,
+		Triggers:   triggers,
+	}
+}
+
+// doneBy is a load-only Trigger of objective, or an event Trigger when it narrates.
+func doneBy(key ident.TriggerKey, objective ident.ObjectiveKey, narrates bool) world.Trigger {
+	tr := world.Trigger{Key: key, Objective: objective}
+	if narrates {
+		tr.Narration = &world.TriggerNarration{Name: string(key), Direction: "A direction."}
+	}
+	return tr
+}
+
+func storyOfThree() []world.Objective {
+	return []world.Objective{
+		{Key: "a", DoneBy: "t_a"},
+		{Key: "b", DoneBy: "t_b", Needs: []ident.ObjectiveKey{"a"}},
+		{Key: "c", Needs: []ident.ObjectiveKey{"b"}},
+	}
+}
+
+func startAt(w world.World, named ...ident.ObjectiveKey) story.SwipeState {
+	return story.StartingState(&world.Scenario{Objectives: named}, w, "hall")
+}
+
+func applyAt(t *testing.T, kind rules.Kind, state story.SwipeState, event ident.TriggerKey, w world.World, at ident.MessageID) rules.Outcome {
+	t.Helper()
+	out, err := rules.Apply(kind, state, rules.Keeping(state), nil, event, w, "Leon", at, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func firedKey(out rules.Outcome) ident.TriggerKey {
+	if out.Fired == nil {
+		return ""
+	}
+	return out.Fired.TriggerKey
+}
+
+func statusOf(state story.SwipeState, key ident.ObjectiveKey) story.ObjectiveStatus {
+	return state.Objectives[key].Status
+}
+
+func messageAt(id ident.MessageID) *ident.MessageID { return &id }
+
+func TestOnlyANarrationAddsToTheCountOfEachCurrentObjective(t *testing.T) {
+	t.Parallel()
+	w := objectiveWorld([]world.Objective{{Key: "a"}, {Key: "b"}})
+	for kind, want := range map[rules.Kind]int{rules.KindNarration: 1, rules.KindEvent: 0, rules.KindImpersonate: 0} {
+		out := applyAt(t, kind, startAt(w), "", w, 1)
+		if out.State.Objectives["a"].Narrations != want || out.State.Objectives["b"].Narrations != want {
+			t.Errorf("kind %d: %+v", kind, out.State.Objectives)
+		}
+	}
+}
+
+func TestEveryApplyPromotesAWaitingObjectiveWhoseNeedsHaveEnded(t *testing.T) {
+	t.Parallel()
+	w := objectiveWorld(storyOfThree())
+	state := startAt(w)
+	state.Objectives["a"] = story.ObjectiveState{Status: story.ObjectiveDone}
+
+	out := applyAt(t, rules.KindImpersonate, state, "", w, 3)
+
+	want := story.ObjectiveState{Status: story.ObjectiveCurrent, StartedAt: messageAt(3)}
+	if !reflect.DeepEqual(out.State.Objectives["b"], want) {
+		t.Errorf("b = %+v", out.State.Objectives["b"])
+	}
+	if state.Objectives["b"].Status != story.ObjectiveWaiting {
+		t.Errorf("Apply changed the state that it was given: %+v", state.Objectives)
+	}
+}
+
+// [docs/specs/objectives.md] SCENARIO: 16
+func TestADoneByTriggerWithoutAnEventEndsItsObjectiveOnTheMatchingNarration(t *testing.T) {
+	t.Parallel()
+	w := objectiveWorld(storyOfThree(), doneBy("t_b", "b", false))
+
+	out := applyAt(t, rules.KindNarration, startAt(w, "b"), "", w, 3)
+
+	if out.Fired != nil {
+		t.Errorf("fired %+v", out.Fired)
+	}
+	want := story.ObjectiveState{Status: story.ObjectiveDone, StartedAt: messageAt(0), EndedAt: messageAt(3)}
+	if !reflect.DeepEqual(out.State.Objectives["b"], want) || statusOf(out.State, "c") != story.ObjectiveCurrent {
+		t.Errorf("%+v", out.State.Objectives)
+	}
+}
+
+func TestADoneByTriggerWithAnEventEndsItsObjectiveInTheEventNarration(t *testing.T) {
+	t.Parallel()
+	w := objectiveWorld(storyOfThree(), doneBy("t_b", "b", true))
+
+	matching := applyAt(t, rules.KindNarration, startAt(w, "b"), "", w, 5)
+	if firedKey(matching) != "t_b" {
+		t.Fatalf("fired %+v", matching.Fired)
+	}
+	if statusOf(matching.State, "b") != story.ObjectiveCurrent || statusOf(matching.State, "c") != story.ObjectiveWaiting {
+		t.Fatalf("b must stay current until the event Narration is saved: %+v", matching.State.Objectives)
+	}
+
+	// An event Narration of another Trigger ends nothing.
+	other := applyAt(t, rules.KindEvent, matching.State, "t_a", w, 6)
+	if statusOf(other.State, "b") != story.ObjectiveCurrent {
+		t.Errorf("%+v", other.State.Objectives)
+	}
+
+	event := applyAt(t, rules.KindEvent, matching.State, "t_b", w, 6)
+	done := story.ObjectiveState{Status: story.ObjectiveDone, Narrations: 0, StartedAt: messageAt(0), EndedAt: messageAt(6)}
+	promoted := story.ObjectiveState{Status: story.ObjectiveCurrent, StartedAt: messageAt(6)}
+	if !reflect.DeepEqual(event.State.Objectives["b"], done) || !reflect.DeepEqual(event.State.Objectives["c"], promoted) {
+		t.Errorf("%+v", event.State.Objectives)
+	}
+}
+
+// endedA is a state of storyOfThree in which a has ended and b still waits, so the next apply
+// makes b current before it evaluates the Triggers.
+func endedA(w world.World) story.SwipeState {
+	state := startAt(w)
+	state.Objectives["a"] = story.ObjectiveState{Status: story.ObjectiveDone}
+	return state
+}
+
+// [docs/specs/objectives.md] SCENARIO: 16
+func TestTheDoneByTriggerOfANewObjectiveWaitsForTheNextApply(t *testing.T) {
+	t.Parallel()
+	w := objectiveWorld(storyOfThree(), doneBy("t_b", "b", false))
+
+	first := applyAt(t, rules.KindNarration, endedA(w), "", w, 1)
+	if statusOf(first.State, "b") != story.ObjectiveCurrent {
+		t.Fatalf("t_b must wait in the apply that began b: %+v", first.State.Objectives)
+	}
+
+	second := applyAt(t, rules.KindNarration, first.State, "", w, 2)
+	if statusOf(second.State, "b") != story.ObjectiveDone || statusOf(second.State, "c") != story.ObjectiveCurrent {
+		t.Errorf("%+v", second.State.Objectives)
+	}
+}
+
+func TestAnotherTriggerOfANewObjectiveFiresInTheSameApply(t *testing.T) {
+	t.Parallel()
+	w := objectiveWorld(storyOfThree(), doneBy("greet", "b", true))
+
+	out := applyAt(t, rules.KindNarration, endedA(w), "", w, 1)
+
+	if firedKey(out) != "greet" {
+		t.Errorf("fired %+v", out.Fired)
+	}
+}
+
+func TestEachCurrentObjectiveKeepsItsOwnCountForAfter(t *testing.T) {
+	t.Parallel()
+	one, two := 1, 2
+	lateA := doneBy("late_a", "a", true)
+	lateA.After = &two
+	earlyB := doneBy("early_b", "b", true)
+	earlyB.After = &one
+	w := objectiveWorld([]world.Objective{{Key: "a"}, {Key: "b"}}, lateA, earlyB)
+
+	first := applyAt(t, rules.KindNarration, startAt(w), "", w, 1)
+	if firedKey(first) != "early_b" {
+		t.Fatalf("fired %+v", first.Fired)
+	}
+	state := first.State
+	state.FiredTriggers = append(state.FiredTriggers, "early_b")
+
+	second := applyAt(t, rules.KindNarration, state, "", w, 2)
+	if firedKey(second) != "late_a" {
+		t.Errorf("fired %+v", second.Fired)
+	}
+}
+
+func TestATriggerOfAnObjectiveThatIsNotCurrentDoesNotMatch(t *testing.T) {
+	t.Parallel()
+	w := objectiveWorld(storyOfThree(),
+		doneBy("of_a", "a", true), doneBy("of_b", "b", true), doneBy("of_c", "c", true), doneBy("of_gone", "gone", true))
+	state := startAt(w)
+	state.Objectives["a"] = story.ObjectiveState{Status: story.ObjectiveSkipped, EndedAt: messageAt(1)}
+	state.Objectives["b"] = story.ObjectiveState{Status: story.ObjectiveDone, EndedAt: messageAt(1)}
+
+	// c is promoted by this apply, so its Trigger is the only one that can match.
+	out := applyAt(t, rules.KindNarration, state, "", w, 2)
+
+	if firedKey(out) != "of_c" {
+		t.Errorf("fired %+v", out.Fired)
+	}
+}
+
+func TestAStateThatNamesAnObjectiveThatTheWorldLacksMovesNothing(t *testing.T) {
+	t.Parallel()
+	w := objectiveWorld(storyOfThree(), doneBy("t", "gone", true))
+	state := startAt(w)
+	state.Objectives = story.ObjectiveProgress{"gone": {Status: story.ObjectiveCurrent, Narrations: 1, StartedAt: messageAt(0)}}
+
+	out := applyAt(t, rules.KindNarration, state, "t", w, 2)
+
+	want := story.ObjectiveProgress{"gone": {Status: story.ObjectiveCurrent, Narrations: 2, StartedAt: messageAt(0)}}
+	if out.Fired != nil || !reflect.DeepEqual(out.State.Objectives, want) {
+		t.Errorf("fired %+v, objectives %+v", out.Fired, out.State.Objectives)
+	}
+}
+
+func TestAnObjectiveWhoseDoneByTriggerTheWorldLacksNeverEnds(t *testing.T) {
+	t.Parallel()
+	w := objectiveWorld(storyOfThree())
+
+	out := applyAt(t, rules.KindNarration, startAt(w, "b"), "", w, 1)
+
+	if statusOf(out.State, "b") != story.ObjectiveCurrent || out.State.Objectives["b"].Narrations != 1 {
+		t.Errorf("%+v", out.State.Objectives)
+	}
+}
+
+// [docs/specs/objectives.md] SCENARIO: 17
+func TestANewObjectiveLoadsWhatItsDirectionNamesButNotItsMaterial(t *testing.T) {
+	t.Parallel()
+	w := objectiveWorld([]world.Objective{
+		{Key: "chase", DoneBy: "t_chase"},
+		{
+			Key: "bridge", DoneBy: "t_bridge", Needs: []ident.ObjectiveKey{"chase"},
+			Direction: "Sera waits where the vault hums under the bridge.",
+			Material:  []ident.LoreKey{"bridge_bar", "nowhere"},
+		},
+	}, doneBy("t_chase", "chase", false), doneBy("t_bridge", "bridge", false))
+	w.Characters = []world.Character{{ID: "sera", CardSheet: world.CardSheet{Name: "Sera"}}}
+	w.Lorebook = world.Lorebook{
+		CharacterModes: []world.CharacterLoadRule{{CharacterID: "sera", Mode: world.LoadKeyed, Keys: []string{"Sera"}}},
+		Entries: []world.LoreEntry{
+			{Key: "vault", Name: "Vault", Mode: world.LoadKeyed, Keys: []string{"vault"}},
+			{Key: "bridge_bar", Name: "Langston Bridge", Mode: world.LoadKeyed, Keys: []string{"bridge"}},
+		},
+	}
+
+	out := applyAt(t, rules.KindNarration, startAt(w), "", w, 5)
+
+	want := story.LoadedEntries{
+		Characters: map[ident.CharacterID]ident.MessageID{"sera": 5},
+		Lore:       map[ident.LoreKey]ident.MessageID{"vault": 5},
+	}
+	if !reflect.DeepEqual(out.State.LoadedEntries, want) {
+		t.Errorf("loaded = %+v", out.State.LoadedEntries)
+	}
+	// bridge ends on its first Narration: it keeps where it started.
+	next := applyAt(t, rules.KindNarration, out.State, "", w, 6)
+	done := story.ObjectiveState{Status: story.ObjectiveDone, Narrations: 0, StartedAt: messageAt(5), EndedAt: messageAt(6)}
+	if !reflect.DeepEqual(next.State.Objectives["bridge"], done) {
+		t.Errorf("bridge = %+v", next.State.Objectives["bridge"])
+	}
+}

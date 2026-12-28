@@ -1,0 +1,2 @@
+{"step":"Start","fields":{"games":["1","2"],"active":"1","exists":[true,false],"busy":[false,false]}}
+{"step":"WriteRejected","fields":{"status":400,"rev":1}}

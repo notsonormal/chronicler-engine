@@ -1,0 +1,692 @@
+package scenarios_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+)
+
+// [docs/specs/settings.md] SCENARIO: 15
+func TestAddingDuplicateConnectionNameAnswers400(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.NoGame())
+	postExpectEmpty200(t, a, "/connections/add", connForm("Duplicate Probe", "mock", "mock-model"))
+
+	for _, name := range []string{"Duplicate Probe", "  duplicate probe  "} {
+		body := postExpect400(t, a, "/connections/add", connForm(name, "mock", "mock-model"))
+		if !strings.Contains(strings.ToLower(body), "duplicate probe") || !strings.Contains(body, "already exists") {
+			t.Fatalf("duplicate refusal for %q = %q", name, body)
+		}
+	}
+	if count := strings.Count(settingsPanel(t, a), `<span class="connection-name">Duplicate Probe</span>`); count != 1 {
+		t.Fatalf("expected 1 Duplicate Probe row, got %d", count)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 16
+func TestFailedConnectionAddAnswers400WithFailure(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.NoGame())
+	body := postExpect400(t, a, "/connections/add", connForm("Bogus", "bogus_provider", "m"))
+	if !strings.Contains(body, "Unknown LLM backend") || !strings.Contains(body, "bogus_provider") {
+		t.Fatalf("unknown provider refusal = %q", body)
+	}
+	if !strings.Contains(settingsPanel(t, a), `<span class="connection-name">`) {
+		t.Fatalf("connection list missing after refused add")
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 17
+func TestConnectionFormsAnswerDialogFragments(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.NoGame())
+	add := getHTML(t, a, "/fragment/connections/new")
+	if !strings.Contains(add, "data-dialog-form") || !strings.Contains(add, `<h2 id="edit-dialog-title">Add Connection</h2>`) ||
+		!strings.Contains(add, `hx-post="/connections/add"`) {
+		t.Fatalf("bad add dialog: %s", add)
+	}
+	edit := getHTML(t, a, "/fragment/connections/c1/edit")
+	if !strings.Contains(edit, "data-dialog-form") || !strings.Contains(edit, `<h2 id="edit-dialog-title">Edit c1</h2>`) ||
+		!strings.Contains(edit, `hx-post="/connections/c1/edit"`) {
+		t.Fatalf("bad edit dialog: %s", edit)
+	}
+	for _, form := range []string{add, edit} {
+		for _, want := range []string{
+			"data-close-dialog",
+			`hx-post="/connections/test"`,
+			`hx-include="closest form"`,
+			`data-error-slot="connection-form"`,
+		} {
+			if !strings.Contains(form, want) {
+				t.Errorf("dialog missing %q: %s", want, form)
+			}
+		}
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 18
+func TestConnectionFormsListProvidersAndMarkStoredOne(t *testing.T) {
+	t.Parallel()
+	cfg := singleConnSettings("provider-conn", "Provider", "llama3")
+	cfg.Connections[0].Provider = settings.ProviderOllama
+	a := appWithSettings(t, cfg, harness.NoGame())
+
+	providerSelect := func(form string) string {
+		_, rest, ok := strings.Cut(form, `<select name="conn_provider"`)
+		if !ok {
+			t.Fatalf("provider select missing: %s", form)
+		}
+		sel, _, _ := strings.Cut(rest, "</select>")
+		return sel
+	}
+
+	addSel := providerSelect(getHTML(t, a, "/fragment/connections/new"))
+	iOR := strings.Index(addSel, `value="openrouter"`)
+	iOG := strings.Index(addSel, `value="opencode-go"`)
+	iOL := strings.Index(addSel, `value="ollama"`)
+	if iOR < 0 || iOG < 0 || iOL < 0 || iOR >= iOG || iOG >= iOL {
+		t.Fatalf("provider order wrong: %s", addSel)
+	}
+	if strings.Count(addSel, " selected") != 1 || !strings.Contains(addSel, `<option value="openrouter" selected>OpenRouter</option>`) {
+		t.Fatalf("add form should select only OpenRouter: %s", addSel)
+	}
+
+	editSel := providerSelect(getHTML(t, a, "/fragment/connections/provider-conn/edit"))
+	if strings.Count(editSel, " selected") != 1 || !strings.Contains(editSel, `<option value="ollama" selected>Ollama</option>`) {
+		t.Fatalf("edit form should select only Ollama: %s", editSel)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 19
+func TestEditingConnectionKeepsOwnName(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.NoGame())
+	postExpectEmpty200(t, a, "/connections/add", connForm("Alpha", "mock", "alpha-model"))
+	id := addedConnectionID(t, settingsPanel(t, a), "c1")
+
+	postExpectEmpty200(t, a, "/connections/"+string(id)+"/edit", connForm("Alpha", "mock", "alpha-model-2"))
+	row := connectionRow(t, settingsPanel(t, a), id)
+	if !strings.Contains(row, `<span class="connection-name">Alpha</span>`) || !strings.Contains(row, "alpha-model-2") {
+		t.Fatalf("row after edit = %s", row)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 20
+func TestEditingConnectionSavesTypedMaxOutputTokens(t *testing.T) {
+	t.Parallel()
+	cfg := singleConnSettings("output-conn", "Capped", "mock-model")
+	cfg.Connections[0].MaxOutputTokens = 8000
+	a := appWithSettings(t, cfg, harness.NoGame())
+
+	postExpectEmpty200(t, a, "/connections/output-conn/edit", connForm(
+		"Capped", "mock", "changed-model", "conn_max_output_tokens", "20000",
+	))
+	got := storedConnection(t, a, "output-conn")
+	if got.Model != "changed-model" || got.MaxOutputTokens != 20000 {
+		t.Fatalf("stored = %+v", got)
+	}
+	if form := getHTML(t, a, "/fragment/connections/output-conn/edit"); !strings.Contains(form, `name="conn_max_output_tokens" value="20000"`) {
+		t.Fatalf("edit form missing 20000: %s", form)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 21
+func TestFailedConnectionEditAnswers400WithFailure(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.NoGame())
+	postExpectEmpty200(t, a, "/connections/add", connForm("Alpha", "mock", "alpha-model"))
+	id := addedConnectionID(t, settingsPanel(t, a), "c1")
+
+	body := postExpect400(t, a, "/connections/"+string(id)+"/edit", connForm("Alpha", "bogus_provider", "alpha-model"))
+	if !strings.Contains(body, "Unknown LLM backend") || !strings.Contains(body, "bogus_provider") {
+		t.Fatalf("refusal = %q", body)
+	}
+	if !strings.Contains(settingsPanel(t, a), `<span class="connection-name">Alpha</span>`) {
+		t.Fatalf("Alpha missing after refused edit")
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 22
+func TestFailedConnectionEditNamesTypedName(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.NoGame())
+	postExpectEmpty200(t, a, "/connections/add", connForm("Alpha", "mock", "alpha-model"))
+	alpha := addedConnectionID(t, settingsPanel(t, a), "c1")
+	postExpectEmpty200(t, a, "/connections/add", connForm("Beta", "mock", "beta-model"))
+	beta := addedConnectionID(t, settingsPanel(t, a), "c1", string(alpha))
+
+	body := postExpect400(t, a, "/connections/"+string(beta)+"/edit", connForm("Alpha", "mock", "beta-model"))
+	if !strings.HasPrefix(body, `<div class="error-message">The Connection "Alpha" was not saved`) || strings.Contains(body, "Beta") {
+		t.Fatalf("edit failure wording wrong: %q", body)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 23
+func TestDeletingLastConnectionAnswers400(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("only-one", "Only", "only-model"), harness.NoGame())
+	body := postExpect400(t, a, "/connections/only-one/delete", nil)
+	if !strings.Contains(body, "Cannot delete the last connection") {
+		t.Fatalf("last delete refusal = %q", body)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 24
+func TestContextWindowFieldSetsWindowNextNarrationUses(t *testing.T) {
+	t.Parallel()
+	a := seedLongStory(t, 0)
+	a.Run("first look")
+	postExpectEmpty200(t, a, "/connections/narration-conn/edit", connForm(
+		"Wide", "mock", "mock-model", "conn_max_context_tokens", "131072",
+	))
+	a.Run("second look")
+
+	prompts := narratorPrompts(t, a)
+	if len(prompts) != 2 {
+		t.Fatalf("expected 2 narrator prompts, got %d", len(prompts))
+	}
+	tight := strings.Count(prompts[0], "Story entry ")
+	wide := strings.Count(prompts[1], "Story entry ")
+	if tight >= 150 || wide <= tight {
+		t.Fatalf("expected wide (%d) > tight (%d) and tight < 150", wide, tight)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 25
+func TestEmptyContextWindowFieldUsesProviderDefault(t *testing.T) {
+	t.Parallel()
+	a := seedLongStory(t, 131072)
+	a.Run("first look")
+	postExpectEmpty200(t, a, "/connections/narration-conn/edit", connForm(
+		"Default", "mock", "mock-model", "conn_max_context_tokens", "",
+	))
+	a.Run("second look")
+
+	prompts := narratorPrompts(t, a)
+	if len(prompts) != 2 {
+		t.Fatalf("expected 2 narrator prompts, got %d", len(prompts))
+	}
+	wide := strings.Count(prompts[0], "Story entry ")
+	narrow := strings.Count(prompts[1], "Story entry ")
+	if narrow >= wide {
+		t.Fatalf("expected narrow (%d) < wide (%d)", narrow, wide)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 26
+func TestEditChangingProviderKeepsExplicitContextWindow(t *testing.T) {
+	t.Parallel()
+	cfg := singleConnSettings("window-conn", "Wide", "mock-model")
+	cfg.Connections[0].MaxContextTokens = 65536
+	a := appWithSettings(t, cfg, harness.NoGame())
+
+	postExpectEmpty200(t, a, "/connections/window-conn/edit", connForm(
+		"Wide", "ollama", "llama3", "conn_max_context_tokens", "65536",
+	))
+	got := storedConnection(t, a, "window-conn")
+	if got.Provider != settings.ProviderOllama || got.MaxContextTokens != 65536 {
+		t.Fatalf("stored = %+v", got)
+	}
+	if form := getHTML(t, a, "/fragment/connections/window-conn/edit"); !strings.Contains(form, `name="conn_max_context_tokens" value="65536"`) {
+		t.Fatalf("edit form missing 65536: %s", form)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 27
+func TestNonPositiveContextWindowAnswers400(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("alpha-conn", "Alpha", "mock-model"), harness.NoGame())
+	for _, typed := range []string{"wide", "0", "-5", "4294967296"} {
+		body := postExpect400(t, a, "/connections/alpha-conn/edit", connForm(
+			"Alpha", "mock", "mock-model", "conn_max_context_tokens", typed,
+		))
+		if !strings.Contains(body, "Context window must be a positive whole number, or empty for the provider default") {
+			t.Fatalf("refusal for %q = %q", typed, body)
+		}
+	}
+	if !strings.Contains(settingsPanel(t, a), `<span class="connection-name">Alpha</span>`) {
+		t.Fatalf("Alpha missing after refused edits")
+	}
+	postExpect400(t, a, "/connections/add", connForm("Refused", "mock", "mock-model", "conn_max_context_tokens", "wide"))
+	if len(storedSettings(t, a).Connections) != 1 || storedConnection(t, a, "alpha-conn").MaxContextTokens != 0 {
+		t.Fatalf("refused context window mutated storage")
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 28
+func TestHistoryFieldSetsHistoryNextNarrationHolds(t *testing.T) {
+	t.Parallel()
+	a := seedLongStory(t, 1_000_000)
+	a.Run("first look")
+	postExpectEmpty200(t, a, "/connections/narration-conn/edit", connForm(
+		"Short", "mock", "mock-model", "conn_max_history_tokens", "1000",
+	))
+	if got := storedConnection(t, a, "narration-conn").MaxHistoryTokens; got != 1000 {
+		t.Fatalf("MaxHistoryTokens = %d, want 1000", got)
+	}
+	if form := getHTML(t, a, "/fragment/connections/narration-conn/edit"); !strings.Contains(form, `name="conn_max_history_tokens" value="1000"`) {
+		t.Fatalf("edit form missing 1000: %s", form)
+	}
+	a.Run("second look")
+
+	prompts := narratorPrompts(t, a)
+	if len(prompts) != 2 {
+		t.Fatalf("expected 2 narrator prompts, got %d", len(prompts))
+	}
+	whole := strings.Count(prompts[0], "Story entry ")
+	cut := strings.Count(prompts[1], "Story entry ")
+	if whole < 150 || cut >= whole/2 {
+		t.Fatalf("expected whole >= 150 (%d) and cut < whole/2 (%d)", whole, cut)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 29
+func TestEmptyHistoryFieldStoresNoHistorySize(t *testing.T) {
+	t.Parallel()
+	cfg := singleConnSettings("history-conn", "Default", "mock-model")
+	cfg.Connections[0].MaxHistoryTokens = 16000
+	a := appWithSettings(t, cfg, harness.NoGame())
+
+	postExpectEmpty200(t, a, "/connections/history-conn/edit", connForm(
+		"Default", "mock", "mock-model", "conn_max_history_tokens", "",
+	))
+	if got := storedConnection(t, a, "history-conn").MaxHistoryTokens; got != 0 {
+		t.Fatalf("MaxHistoryTokens = %d, want 0", got)
+	}
+	if form := getHTML(t, a, "/fragment/connections/history-conn/edit"); !strings.Contains(form, `name="conn_max_history_tokens" value=""`) {
+		t.Fatalf("edit form not empty: %s", form)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 30
+func TestNonPositiveHistorySizeAnswers400(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("alpha-conn", "Alpha", "mock-model"), harness.NoGame())
+	for _, typed := range []string{"long", "0", "-5", "4294967296"} {
+		body := postExpect400(t, a, "/connections/alpha-conn/edit", connForm(
+			"Alpha", "mock", "mock-model", "conn_max_history_tokens", typed,
+		))
+		if !strings.Contains(body, "History size must be a positive whole number, or empty for the default") {
+			t.Fatalf("refusal for %q = %q", typed, body)
+		}
+	}
+	postExpect400(t, a, "/connections/add", connForm("Refused", "mock", "mock-model", "conn_max_history_tokens", "long"))
+	if len(storedSettings(t, a).Connections) != 1 || storedConnection(t, a, "alpha-conn").MaxHistoryTokens != 0 {
+		t.Fatalf("refused history size mutated storage")
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 31
+func TestReasoningEffortFieldStoresChosenEffort(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("effort-conn", "Effort", "mock-model"), harness.NoGame())
+	postExpectEmpty200(t, a, "/connections/effort-conn/edit", connForm(
+		"Effort", "mock", "mock-model", "conn_reasoning_effort", "high",
+	))
+	if got := storedConnection(t, a, "effort-conn").ReasoningEffort; got != "high" {
+		t.Fatalf("ReasoningEffort = %q, want high", got)
+	}
+	form := getHTML(t, a, "/fragment/connections/effort-conn/edit")
+	if !strings.Contains(form, `<option value="high" selected>High</option>`) || strings.Contains(form, `<option value="" selected>`) {
+		t.Fatalf("edit form effort selection wrong: %s", form)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 32
+func TestEmptyReasoningEffortFieldStoresNoEffort(t *testing.T) {
+	t.Parallel()
+	cfg := singleConnSettings("effort-conn", "Effort", "mock-model")
+	cfg.Connections[0].ReasoningEffort = "high"
+	a := appWithSettings(t, cfg, harness.NoGame())
+
+	postExpectEmpty200(t, a, "/connections/effort-conn/edit", connForm(
+		"Effort", "mock", "mock-model", "conn_reasoning_effort", "",
+	))
+	if got := storedConnection(t, a, "effort-conn").ReasoningEffort; got != "" {
+		t.Fatalf("ReasoningEffort = %q, want empty", got)
+	}
+	if form := getHTML(t, a, "/fragment/connections/effort-conn/edit"); !strings.Contains(form, `<option value="" selected>Provider default</option>`) {
+		t.Fatalf("edit form did not select Provider default: %s", form)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 33
+func TestUnknownReasoningEffortAnswers400(t *testing.T) {
+	t.Parallel()
+	cfg := singleConnSettings("effort-conn", "Effort", "mock-model")
+	cfg.Connections[0].ReasoningEffort = "high"
+	a := appWithSettings(t, cfg, harness.NoGame())
+
+	const wantMsg = "Reasoning effort must be one of the listed values, or empty for the provider default"
+	if body := postExpect400(t, a, "/connections/effort-conn/edit", connForm(
+		"Effort", "mock", "mock-model", "conn_reasoning_effort", "turbo",
+	)); !strings.Contains(body, wantMsg) {
+		t.Fatalf("edit refusal = %q", body)
+	}
+	if got := storedConnection(t, a, "effort-conn").ReasoningEffort; got != "high" {
+		t.Fatalf("stored ReasoningEffort changed to %q", got)
+	}
+
+	if body := postExpect400(t, a, "/connections/add", connForm(
+		"Refused", "mock", "mock-model", "conn_reasoning_effort", "turbo",
+	)); !strings.Contains(body, wantMsg) {
+		t.Fatalf("add refusal = %q", body)
+	}
+	if len(storedSettings(t, a).Connections) != 1 {
+		t.Fatalf("refused add saved a connection")
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 34
+func TestAddingConnectionStoresChosenReasoningEffort(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.NoGame())
+	postExpectEmpty200(t, a, "/connections/add", connForm(
+		"Added", "mock", "mock-model", "conn_reasoning_effort", "low",
+	))
+	for _, c := range storedSettings(t, a).Connections {
+		if c.Name == "Added" {
+			if c.ReasoningEffort != "low" {
+				t.Fatalf("ReasoningEffort = %q, want low", c.ReasoningEffort)
+			}
+			return
+		}
+	}
+	t.Fatal("added connection not stored")
+}
+
+// [docs/specs/settings.md] SCENARIO: 35
+func TestProviderOrderFieldStoresTypedOrder(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("routed-conn", "Routed", "mock-model"), harness.NoGame())
+	postExpectEmpty200(t, a, "/connections/routed-conn/edit", connForm(
+		"Routed", "mock", "mock-model",
+		"conn_provider_order", "deepinfra, , novita",
+		"pin_provider_order", "true",
+	))
+	got := storedConnection(t, a, "routed-conn")
+	if len(got.ProviderOrder) != 2 || got.ProviderOrder[0] != "deepinfra" || got.ProviderOrder[1] != "novita" || !got.PinProviderOrder {
+		t.Fatalf("stored = %+v", got)
+	}
+	form := getHTML(t, a, "/fragment/connections/routed-conn/edit")
+	if !strings.Contains(form, `name="conn_provider_order" value="deepinfra, novita"`) ||
+		!strings.Contains(form, `name="pin_provider_order" value="true" checked`) {
+		t.Fatalf("edit form missing provider order or pin: %s", form)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 36
+func TestEmptyProviderOrderFieldStoresNoOrder(t *testing.T) {
+	t.Parallel()
+	cfg := singleConnSettings("routed-conn", "Routed", "mock-model")
+	cfg.Connections[0].ProviderOrder = []string{"deepinfra"}
+	cfg.Connections[0].PinProviderOrder = true
+	a := appWithSettings(t, cfg, harness.NoGame())
+
+	postExpectEmpty200(t, a, "/connections/routed-conn/edit", connForm(
+		"Routed", "mock", "mock-model", "conn_provider_order", "",
+	))
+	got := storedConnection(t, a, "routed-conn")
+	if len(got.ProviderOrder) != 0 || got.PinProviderOrder {
+		t.Fatalf("expected cleared order and pin, got %+v", got)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 37
+func TestPassingConnectionTestReportsTimeAndRecordsNothing(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("mock-a", "Mock A", "mock-model-a"), harness.NoGame())
+
+	rec := a.Post("/connections/mock-a/test", nil)
+	if rec.Code != 200 {
+		t.Fatalf("POST /connections/mock-a/test = %d: %s", rec.Code, rec.Body)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"connection-test-result success",
+		"mock-model-a",
+		" ms",
+		"data-dialog-form",
+		`<h2 id="edit-dialog-title">Test `,
+		"data-close-dialog",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("test result missing %q: %s", want, body)
+		}
+	}
+	if len(a.Calls()) != 0 {
+		t.Fatalf("connection test recorded %d LLM messages", len(a.Calls()))
+	}
+	newest, err := a.Store.NewestPerRole(t.Context())
+	if err != nil || len(newest) != 0 {
+		t.Fatalf("role health moved: newest=%v err=%v", newest, err)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 38
+func TestFailedConnectionTestRendersErrorDisclosure(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("mock-a", "Mock A", "mock-model-a"), harness.NoGame())
+	a.Model.Queue("narration", mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 500, Detail: "configured_failure"}})
+
+	rec := a.Post("/connections/mock-a/test", nil)
+	if rec.Code != 200 {
+		t.Fatalf("POST /connections/mock-a/test = %d: %s", rec.Code, rec.Body)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`<div class="error-disclosure">`,
+		`id="connection-test-mock-a-popover"`,
+		`<pre class="error-detail-raw">`,
+		"configured_failure",
+		"data-dialog-form",
+		"data-close-dialog",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("failed test result missing %q: %s", want, body)
+		}
+	}
+	if len(a.Calls()) != 0 {
+		t.Fatalf("failed connection test recorded %d LLM messages", len(a.Calls()))
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 39
+func TestFormConnectionTestUsesTypedValuesBeforeSave(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("saved-conn", "Saved", "saved-model"), harness.NoGame())
+
+	rec := a.Post("/connections/test", connForm("Typed", "mock", "typed-model"))
+	if rec.Code != 200 {
+		t.Fatalf("POST /connections/test = %d: %s", rec.Code, rec.Body)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "connection-test-result success") || !strings.Contains(body, "typed-model") {
+		t.Fatalf("form test result = %s", body)
+	}
+	if cfg := storedSettings(t, a); len(cfg.Connections) != 1 || cfg.Connections[0].ID != ident.ConnectionID("saved-conn") {
+		t.Fatalf("form test changed saved connections: %+v", cfg.Connections)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 40
+func TestFormTestHandsTypedReasoningEffortToProvider(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("saved-conn", "Saved", "saved-model"), harness.NoGame())
+
+	rec := a.Post("/connections/test", connForm("Typed", "mock", "typed-model", "conn_reasoning_effort", "low"))
+	if rec.Code != 200 {
+		t.Fatalf("POST /connections/test = %d: %s", rec.Code, rec.Body)
+	}
+	reqs := a.Model.Requests()
+	if len(reqs) != 1 || reqs[0].Connection.Model != "typed-model" || reqs[0].Connection.ReasoningEffort != "low" {
+		t.Fatalf("requests = %+v", reqs)
+	}
+	if len(storedSettings(t, a).Connections) != 1 {
+		t.Fatalf("form test saved a connection")
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 41
+func TestFormTestHandsTypedProviderOrderToProvider(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("saved-conn", "Saved", "saved-model"), harness.NoGame())
+
+	rec := a.Post("/connections/test", connForm(
+		"Typed", "mock", "typed-model",
+		"conn_provider_order", "deepinfra",
+		"pin_provider_order", "true",
+	))
+	if rec.Code != 200 {
+		t.Fatalf("POST /connections/test = %d: %s", rec.Code, rec.Body)
+	}
+	reqs := a.Model.Requests()
+	if len(reqs) != 1 || len(reqs[0].Connection.ProviderOrder) != 1 ||
+		reqs[0].Connection.ProviderOrder[0] != "deepinfra" || !reqs[0].Connection.PinProviderOrder {
+		t.Fatalf("requests = %+v", reqs)
+	}
+	if len(storedSettings(t, a).Connections) != 1 {
+		t.Fatalf("form test saved a connection")
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 42
+func TestNonDefaultBaseURLGetsNoEnvAPIKey(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("saved-conn", "Saved", "saved-model"), harness.NoGame())
+	a.Env["OPENROUTER_API_KEY"] = "sk-environment"
+
+	custom := a.Post("/connections/test", connForm(
+		"Typed", "openrouter", "m",
+		"conn_base_url", "https://attacker.example/v1",
+	))
+	if custom.Code != 200 || !strings.Contains(custom.Body.String(), "error-disclosure") || !strings.Contains(custom.Body.String(), "has no API key") {
+		t.Fatalf("custom base URL answer = %d %s", custom.Code, custom.Body)
+	}
+	if len(a.Model.Requests()) != 0 {
+		t.Fatalf("custom base URL ran %d requests", len(a.Model.Requests()))
+	}
+
+	def := a.Post("/connections/test", connForm("Typed", "openrouter", "m"))
+	if def.Code != 200 {
+		t.Fatalf("default base URL answer = %d %s", def.Code, def.Body)
+	}
+	reqs := a.Model.Requests()
+	if len(reqs) != 1 || reqs[0].APIKey != "sk-environment" {
+		t.Fatalf("requests = %+v", reqs)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 43
+func TestEmptyMaxOutputTokensFieldStoresNoValue(t *testing.T) {
+	t.Parallel()
+	cfg := singleConnSettings("output-conn", "Default", "mock-model")
+	cfg.Connections[0].MaxOutputTokens = 8000
+	a := appWithSettings(t, cfg, harness.NoGame())
+
+	postExpectEmpty200(t, a, "/connections/output-conn/edit", connForm(
+		"Default", "mock", "mock-model", "conn_max_output_tokens", "",
+	))
+	if got := storedConnection(t, a, "output-conn").MaxOutputTokens; got != 0 {
+		t.Fatalf("MaxOutputTokens = %d, want 0", got)
+	}
+	if form := getHTML(t, a, "/fragment/connections/output-conn/edit"); !strings.Contains(form, `name="conn_max_output_tokens" value=""`) {
+		t.Fatalf("edit form not empty: %s", form)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 44
+func TestNonPositiveMaxOutputTokensAnswers400(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("alpha-conn", "Alpha", "mock-model"), harness.NoGame())
+	for _, typed := range []string{"long", "0", "-5", "4294967296"} {
+		body := postExpect400(t, a, "/connections/alpha-conn/edit", connForm(
+			"Alpha", "mock", "mock-model", "conn_max_output_tokens", typed,
+		))
+		if !strings.Contains(body, "Max output tokens must be a positive whole number, or empty for the default") {
+			t.Fatalf("refusal for %q = %q", typed, body)
+		}
+	}
+	postExpect400(t, a, "/connections/add", connForm("Refused", "mock", "mock-model", "conn_max_output_tokens", "long"))
+	if len(storedSettings(t, a).Connections) != 1 || storedConnection(t, a, "alpha-conn").MaxOutputTokens != 0 {
+		t.Fatalf("refused max output tokens mutated storage")
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 45
+func TestEditingConnectionSavesTypedTimeout(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("timeout-conn", "Default", "mock-model"), harness.NoGame())
+	postExpectEmpty200(t, a, "/connections/timeout-conn/edit", connForm(
+		"Default", "mock", "mock-model", "conn_call_timeout_secs", "600",
+	))
+	if got := storedConnection(t, a, "timeout-conn").CallTimeoutSecs; got != 600 {
+		t.Fatalf("CallTimeoutSecs = %d, want 600", got)
+	}
+	if form := getHTML(t, a, "/fragment/connections/timeout-conn/edit"); !strings.Contains(form, `name="conn_call_timeout_secs" value="600"`) {
+		t.Fatalf("edit form missing 600: %s", form)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 46
+func TestEmptyTimeoutFieldStoresNoTimeout(t *testing.T) {
+	t.Parallel()
+	cfg := singleConnSettings("timeout-conn", "Default", "mock-model")
+	cfg.Connections[0].CallTimeoutSecs = 600
+	a := appWithSettings(t, cfg, harness.NoGame())
+
+	postExpectEmpty200(t, a, "/connections/timeout-conn/edit", connForm(
+		"Default", "mock", "mock-model", "conn_call_timeout_secs", "",
+	))
+	if got := storedConnection(t, a, "timeout-conn").CallTimeoutSecs; got != 0 {
+		t.Fatalf("CallTimeoutSecs = %d, want 0", got)
+	}
+	if form := getHTML(t, a, "/fragment/connections/timeout-conn/edit"); !strings.Contains(form, `name="conn_call_timeout_secs" value=""`) {
+		t.Fatalf("edit form not empty: %s", form)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 47
+func TestNonPositiveTimeoutAnswers400(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("alpha-conn", "Alpha", "mock-model"), harness.NoGame())
+	for _, typed := range []string{"slow", "0", "-5", "4294967296"} {
+		body := postExpect400(t, a, "/connections/alpha-conn/edit", connForm(
+			"Alpha", "mock", "mock-model", "conn_call_timeout_secs", typed,
+		))
+		if !strings.Contains(body, "Timeout must be a positive whole number of seconds, or empty for the default") {
+			t.Fatalf("refusal for %q = %q", typed, body)
+		}
+	}
+	postExpect400(t, a, "/connections/add", connForm("Refused", "mock", "mock-model", "conn_call_timeout_secs", "slow"))
+	if len(storedSettings(t, a).Connections) != 1 || storedConnection(t, a, "alpha-conn").CallTimeoutSecs != 0 {
+		t.Fatalf("refused timeout mutated storage")
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 48
+func TestFormTestHandsTypedMaxOutputAndTimeoutToProvider(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("saved-conn", "Saved", "saved-model"), harness.NoGame())
+
+	rec := a.Post("/connections/test", connForm(
+		"Typed", "mock", "typed-model",
+		"conn_max_output_tokens", "4000",
+		"conn_call_timeout_secs", "90",
+	))
+	if rec.Code != 200 {
+		t.Fatalf("POST /connections/test = %d: %s", rec.Code, rec.Body)
+	}
+	reqs := a.Model.Requests()
+	if len(reqs) != 1 || reqs[0].Connection.MaxOutputTokens != 4000 || reqs[0].Connection.CallTimeoutSecs != 90 {
+		t.Fatalf("requests = %+v", reqs)
+	}
+	if len(storedSettings(t, a).Connections) != 1 {
+		t.Fatalf("form test saved a connection")
+	}
+}

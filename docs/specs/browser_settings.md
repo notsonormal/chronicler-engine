@@ -1,0 +1,71 @@
+# Feature Spec: Browser Settings
+
+Endpoint: browser DOM.
+
+## Scenarios
+
+#### Scenario 1: The Settings sub-tabs switch and keep their place across a top-level tab change
+
+```gherkin
+Given the dashboard is loaded
+When the client opens Settings and activates the Text Check sub-tab
+Then the Text Check sub-tab reports itself selected (aria-selected)
+And the Text Check panel is the visible sub-tab panel
+And the Connections panel is hidden
+When the client switches to another top-level tab and back to Settings
+Then the Text Check sub-tab is still selected and its panel is still the visible one
+```
+
+#### Scenario 2: Add and Edit open the connection form in the dialog
+
+```gherkin
+Given the dashboard is loaded on the Connections sub-tab
+When the client activates the Add Connection control
+Then the edit dialog is open with the connection form, titled "Add Connection"
+When the client activates Cancel
+Then the edit dialog is closed and its body is empty
+And Cancel sent no request
+When the client activates a connection's Edit control
+Then the edit dialog is open with the same form, titled with the connection's name
+When the client activates Cancel
+Then the edit dialog is closed
+```
+
+#### Scenario 3: A text check change shows "Saved" when it is saved, and the line clears when the next save starts
+
+```gherkin
+Given the dashboard is loaded on the Text Check sub-tab
+And #text-check-status shows no text
+When the client changes the Check Mode select to "spell"
+And the engine answers 200
+Then the browser POSTs /settings/text-check
+And #text-check-status shows the text "Saved"
+When the client changes the Check Mode select to "grammar" and the engine has not answered yet
+Then #text-check-status shows no text
+When the engine answers 200 and the screen shows the answer
+Then #text-check-status shows the text "Saved" again
+```
+
+#### Scenario 4: A degraded Settings role row shows the failed call time, backend, and model without story wording or a Clear control
+
+```gherkin
+Given the dashboard is loaded on the Connections sub-tab with a degraded Role
+Then that Role's row shows Degraded with the failed call timestamp, backend, and model
+And the row holds no story-effect wording such as no narration was written or keeping the Room
+And the row carries no Clear Degraded control
+And opening its Details control shows the raw error
+```
+
+#### Scenario 5: A Role change that is saved shows the visible "Saved" sign on its row
+
+```gherkin
+Given the dashboard is loaded on the Connections sub-tab
+And #role-saved-narrator and #role-saved-quantifier show no text
+When the client changes the Quantifier role to another Connection
+And the engine answers 200
+Then #role-saved-quantifier shows the text "Saved"
+And #role-saved-narrator shows no text
+When the client changes the Narrator role to another Connection
+And the engine answers 200
+Then #role-saved-narrator shows the text "Saved"
+```

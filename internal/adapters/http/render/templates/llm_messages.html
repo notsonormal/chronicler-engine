@@ -1,0 +1,82 @@
+{{define "llm-messages"}}
+<div class="llm-messages-toolbar">
+<label class="llm-messages-filter-label" for="llm-messages-game-filter">Game</label>
+<select id="llm-messages-game-filter" class="llm-messages-game-filter" name="llm_game" data-screen-filter>
+{{range .GameOptions}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+</select>
+</div>
+<div class="llm-message-list" id="llm-message-list">
+{{range .Messages}}
+<div class="llm-message-card" id="llm-msg-{{.ID}}">
+<div class="llm-message-header">
+<span class="llm-message-agent">{{.RoleName}}</span>
+{{if .CallKind}}<span class="llm-message-kind">{{.CallKind}}</span>{{end}}
+<span class="llm-message-model">{{.BackendName}} / {{.ModelName}}</span>
+<span class="llm-message-time">{{.Timestamp}}</span>
+{{if .UnpromptedEntries}}<span class="llm-message-unprompted">UNPROMPTED: {{len .UnpromptedEntries}}</span>{{end}}
+{{if .ErrorSummary}}<span class="llm-message-error">ERROR</span>{{end}}
+<button type="button" class="btn-cyan llm-message-open" id="llm-msg-open-{{.ID}}" hx-get="/fragment/llm-messages/{{.ID}}" hx-target="#edit-dialog-body" hx-swap="innerHTML" aria-label="Open the record of {{.RoleName}} at {{.Timestamp}}">Open</button>
+</div>
+{{if .ErrorSummary}}<div class="llm-message-error-summary">{{.ErrorSummary}}</div>{{end}}
+{{if .UnpromptedEntries}}<div class="llm-message-unprompted-list">Unprompted: {{range $i, $e := .UnpromptedEntries}}{{if $i}}, {{end}}<span class="llm-message-unprompted-entry" data-entry-kind="{{$e.Kind}}" data-entry-key="{{$e.Key}}">{{$e.Name}}</span>{{end}}</div>{{end}}
+</div>
+{{end}}
+{{if not .Messages}}<div class="llm-message-empty">No LLM messages yet.</div>{{end}}
+</div>
+{{end}}
+
+{{define "llm-message-record"}}
+<div class="llm-message-record" data-dialog-form>
+<h2 id="edit-dialog-title">{{.RoleName}}{{if .CallKind}} ({{.CallKind}}){{end}} &middot; {{.Timestamp}}</h2>
+<p class="llm-message-record-model">{{.BackendName}} / {{.ModelName}}</p>
+{{if .ErrorMessage}}
+<div class="llm-message-failure">
+<span class="llm-message-failure-label">Failure</span>
+<pre class="llm-message-failure-text">{{.ErrorMessage}}</pre>
+</div>
+{{end}}
+{{if .UnpromptedEntries}}
+<div class="llm-message-unprompted-detail">
+<span class="llm-message-unprompted">UNPROMPTED: {{len .UnpromptedEntries}}</span>
+<ul class="llm-message-unprompted-entries">
+{{range .UnpromptedEntries}}<li><span class="llm-message-unprompted-kind">{{.KindLabel}}</span>: {{.Name}} <span class="llm-message-unprompted-key">({{.Key}})</span></li>{{end}}
+</ul>
+</div>
+{{end}}
+{{if or .SentParts .ParsedResponse}}
+<div class="llm-message-prompts">
+{{range .SentParts}}
+<details class="llm-message-prompt-details">
+<summary>{{.RoleLabel}}</summary>
+<pre class="llm-message-prompt-pre">{{.Text}}</pre>
+</details>
+{{end}}
+{{if .ParsedResponse}}
+<details class="llm-message-prompt-details" open>
+<summary>Response</summary>
+<pre class="llm-message-prompt-pre">{{.ParsedResponse}}</pre>
+</details>
+{{end}}
+</div>
+{{end}}
+{{if or .RawRequestJSON .RawResponseJSON}}
+<div class="llm-message-raw">
+{{if .RawRequestJSON}}
+<details>
+<summary>Raw Request JSON</summary>
+<pre>{{.RawRequestJSON}}</pre>
+</details>
+{{end}}
+{{if .RawResponseJSON}}
+<details>
+<summary>Raw Response JSON</summary>
+<pre>{{.RawResponseJSON}}</pre>
+</details>
+{{end}}
+</div>
+{{end}}
+<div class="form-actions">
+<button type="button" class="btn-cyan" data-close-dialog>Close</button>
+</div>
+</div>
+{{end}}

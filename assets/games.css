@@ -1,0 +1,286 @@
+#games-tab {
+    overflow-y: auto;
+}
+
+.games-panel {
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-lg);
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+}
+
+.games-section h2 {
+    font-size: 1.1em;
+    color: var(--color-text-primary);
+    margin-bottom: var(--spacing-sm);
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: var(--spacing-xs);
+}
+
+.games-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+}
+
+.games-empty {
+    color: var(--color-text-muted);
+    font-style: italic;
+    padding: var(--spacing-md);
+    text-align: center;
+}
+
+.game-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    padding: var(--spacing-sm) var(--spacing-md);
+    gap: var(--spacing-sm);
+}
+
+.game-item.active {
+    border-color: var(--color-accent-ok);
+    background: color-mix(in srgb, var(--color-accent-ok) 6%, transparent);
+}
+
+.game-item .game-name {
+    font-weight: 500;
+    color: var(--color-text-primary);
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.game-item.active .game-name {
+    color: var(--color-accent-ok);
+}
+
+.game-saved-flag {
+    color: var(--color-accent-ok);
+    font-size: var(--font-size-small);
+    margin-left: 8px;
+    flex-shrink: 0;
+}
+
+.world-badge {
+    font-size: var(--font-size-xs);
+    padding: 2px 8px;
+    margin-left: 8px;
+    border-radius: 4px;
+    background: var(--color-bg-tertiary);
+    color: var(--color-text-muted);
+    font-weight: normal;
+    letter-spacing: 0.3px;
+}
+
+.persona-badge {
+    font-size: var(--font-size-xs);
+    padding: 2px 8px;
+    margin-left: 8px;
+    border-radius: 4px;
+    background: var(--color-bg-header);
+    color: var(--color-text-muted);
+    font-weight: normal;
+    letter-spacing: 0.3px;
+}
+
+.run-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--font-size-xs);
+    padding: 2px 8px;
+    margin-left: 8px;
+    border-radius: 4px;
+    background: var(--color-tint-orange);
+    border: 1px solid var(--color-tint-orange-edge);
+    color: var(--color-accent-orange);
+    font-weight: normal;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+}
+
+.run-badge .icon {
+    width: 12px;
+    height: 12px;
+}
+
+.game-actions {
+    display: flex;
+    gap: var(--spacing-sm);
+    flex-shrink: 0;
+}
+
+.active-game-info {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    flex: 1;
+    min-width: 0;
+}
+
+.active-game-info .game-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.btn-reset-small {
+    background: none;
+    border: 1px solid var(--color-accent-red);
+    color: var(--color-accent-red);
+    border-radius: 4px;
+    padding: 0;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background var(--transition-fast);
+}
+
+.btn-reset-small .icon {
+    width: 16px;
+    height: 16px;
+}
+
+.btn-reset-small:hover {
+    background: var(--color-tint-red);
+}
+
+#edit-dialog:has(.game-settings-form) {
+    width: min(92vw, 600px);
+}
+
+.game-settings-form h2 {
+    font-size: 1.15em;
+    font-weight: 600;
+    margin-bottom: var(--spacing-md);
+}
+
+#edit-dialog .game-settings-form .form-group {
+    margin-bottom: var(--spacing-md);
+    min-width: 0;
+}
+
+.game-settings-form .form-group input[type="text"],
+.game-settings-form .form-group select,
+.game-settings-form .form-group textarea {
+    width: 100%;
+}
+
+.game-settings-form .form-group textarea {
+    resize: vertical;
+}
+
+.game-settings-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--spacing-md);
+}
+
+.game-settings-label {
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+}
+
+.game-settings-fixed {
+    padding: var(--spacing-sm) 0;
+    color: var(--color-text-primary);
+}
+
+.game-settings-description {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.game-settings-description:empty {
+    display: none;
+}
+
+.game-settings-fixed-hint {
+    margin: calc(-1 * var(--spacing-sm)) 0 var(--spacing-md);
+}
+
+.game-settings-check {
+    margin-bottom: var(--spacing-md);
+}
+
+.game-settings-advanced {
+    margin-bottom: var(--spacing-md);
+    border-top: 1px solid var(--color-border);
+    padding-top: var(--spacing-sm);
+}
+
+.game-settings-advanced summary {
+    cursor: pointer;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+    padding: 4px 0;
+}
+
+.game-settings-advanced summary:hover {
+    color: var(--color-text-primary);
+}
+
+.game-settings-advanced summary:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus-ring);
+    border-radius: 4px;
+}
+
+.game-settings-advanced[open] summary {
+    margin-bottom: var(--spacing-sm);
+}
+
+.game-settings-held {
+    font-size: var(--font-size-small);
+    color: var(--color-text-primary);
+    margin-bottom: var(--spacing-sm);
+}
+
+.game-settings-form .form-actions {
+    display: flex;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-sm);
+}
+
+.game-settings-form .form-actions button {
+    font-size: var(--font-size-base);
+    padding: 8px 20px;
+}
+
+.games-pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-md);
+    margin-top: var(--spacing-sm);
+}
+
+.games-page-position {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    /* Wide enough for "Page 99 of 99", so Previous and Next keep their places as the page number changes. */
+    min-width: 13ch;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.games-pager button[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

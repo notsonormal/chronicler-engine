@@ -1,0 +1,588 @@
+package storesuite
+
+import (
+	"context"
+	"fmt"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+)
+
+func storyGroup() group {
+	return group{
+		Name: "story",
+		Scenarios: []scenario{
+			{Name: "save_text_swipe_event_and_dock", Covers: "S26,S27", Run: testSaveTextSwipeEvent},
+			{Name: "edit_reading_room_switch_delete_and_settings", Covers: "S27", Run: testStoryEditsAndDelete},
+			{Name: "rewrite_chats_and_use_draft", Covers: "S28", Run: testRewriteAndUseDraft},
+			{Name: "only_the_start_of_a_game_is_authored", Covers: "S26", Run: testAuthoredSwipes},
+		},
+	}
+}
+
+func testSaveTextSwipeEvent(t *testing.T, design memstore.Design) {
+	ctx := context.Background()
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+		gid, err := env.Store.CreateGame(ctx, story.NewGame{
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-story", DisplayName: "Story", Settings: memstore.SampleGameSettings(),
+		})
+		memstore.WantOK(t, "CreateGame", err)
+
+		memstore.WantOK(t, "seed dock", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SetDock(story.Dock{Offered: []string{"opt1"}, Failure: &failure.Failure{Line: "err"}})
+		}))
+		memstore.WantErr(t, "SaveText empty", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.SaveText()
+			return e
+		}), errtext.ErrInvalidInput)
+		memstore.WantErr(t, "SaveText batch invalid kind atomic", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.SaveText(
+				story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "ok"}},
+				story.NewMessage{Kind: "bad", Swipe: story.NewSwipe{Text: "bad"}},
+			)
+			return e
+		}), errtext.ErrInvalidInput)
+		msgs, err := env.Store.Story(ctx, gid)
+		memstore.WantOK(t, "Story", err)
+		if len(msgs) != 1 {
+			t.Fatalf("failed batch inserted rows: %d", len(msgs))
+		}
+
+		var typedID ident.MessageID
+		env.Clock.Advance(time.Second)
+		memstore.WantOK(t, "SaveText typed", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "look"}})
+			if e != nil {
+				return e
+			}
+			typedID = ids[0]
+			return nil
+		}))
+		dock, _ := env.Store.Dock(ctx, gid)
+		if len(dock.Offered) != 1 || dock.Failure == nil {
+			t.Fatalf("typed SaveText cleared dock: %+v", dock)
+		}
+
+		memstore.WantErr(t, "AddSwipe non-last", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.AddSwipe(msgs[0].ID, story.NewSwipe{Text: "alt"})
+			return e
+		}), ports.ErrNotLastMessage)
+		memstore.WantErr(t, "AddSwipe missing", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.AddSwipe(99999, story.NewSwipe{Text: "alt"})
+			return e
+		}), errtext.ErrNotFound)
+
+		memstore.WantOK(t, "AddSwipe typed", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			idx, e := tx.AddSwipe(typedID, story.NewSwipe{Text: "examine"})
+			if e != nil {
+				return e
+			}
+			if idx != 1 {
+				return fmt.Errorf("swipe idx = %d, want 1", idx)
+			}
+			return nil
+		}))
+		dock, _ = env.Store.Dock(ctx, gid)
+		if len(dock.Offered) != 1 {
+			t.Fatalf("typed AddSwipe cleared dock: %+v", dock)
+		}
+
+		var narrID ident.MessageID
+		memstore.WantOK(t, "SaveText narration", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "wind blows"}})
+			if e != nil {
+				return e
+			}
+			narrID = ids[0]
+			return nil
+		}))
+		dock, _ = env.Store.Dock(ctx, gid)
+		if len(dock.Offered) != 0 || dock.Failure != nil {
+			t.Fatalf("narration SaveText did not empty dock: %+v", dock)
+		}
+
+		memstore.WantOK(t, "re-seed dock", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SetDock(story.Dock{Offered: []string{"opt"}, Failure: &failure.Failure{Line: "f"}})
+		}))
+		memstore.WantOK(t, "AddSwipe narration", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.AddSwipe(narrID, story.NewSwipe{Text: "rain falls"})
+			return e
+		}))
+		dock, _ = env.Store.Dock(ctx, gid)
+		if len(dock.Offered) != 0 || dock.Failure != nil {
+			t.Fatalf("narration AddSwipe did not empty dock: %+v", dock)
+		}
+
+		memstore.WantOK(t, "re-seed dock 2", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SetDock(story.Dock{Offered: []string{"opt"}, Failure: &failure.Failure{Line: "f"}})
+		}))
+		memstore.WantErr(t, "AddEvent non-event kind", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.AddEvent(story.NewMessage{Kind: story.MessageNarration})
+			return e
+		}), errtext.ErrInvalidInput)
+		var evID ident.MessageID
+		wantHeld := []world.LoadedEntryKey{world.LoreEntryKey("bell_lore"), world.CharacterEntryKey("aria")}
+		evState := memstore.SampleSwipeState("yard")
+		evState.EventRecord = &story.EventRecord{TriggerKey: "trig-pending", Repeat: true, Name: "Pending", Direction: "Wait."}
+		evState.HeldByRepeatingTriggers = wantHeld
+		memstore.WantOK(t, "AddEvent default kind", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			var e error
+			evID, e = tx.AddEvent(story.NewMessage{Swipe: story.NewSwipe{
+				Text:        "Bell tolls.",
+				EventRecord: &story.EventRecord{TriggerKey: "trig-bell", Repeat: true, Name: "Bell", Direction: "Ring."},
+				State:       evState,
+			}})
+			return e
+		}))
+		if b.SQLite {
+			env.Reopen(ctx, t)
+		}
+		dock, _ = env.Store.Dock(ctx, gid)
+		if len(dock.Offered) != 0 || dock.Failure != nil {
+			t.Fatalf("AddEvent did not empty dock: %+v", dock)
+		}
+		msgs, _ = env.Store.Story(ctx, gid)
+		if msgs[0].Swipes[0].State.HeldByRepeatingTriggers != nil {
+			t.Fatalf("empty HeldByRepeatingTriggers = %#v, want nil", msgs[0].Swipes[0].State.HeldByRepeatingTriggers)
+		}
+		last := msgs[len(msgs)-1]
+		sw := last.Swipes[0]
+		if last.ID != evID || last.Kind != story.MessageEventNarration ||
+			sw.EventRecord == nil || !sw.EventRecord.Repeat ||
+			sw.State.EventRecord == nil || sw.State.EventRecord.TriggerKey != "trig-pending" || !sw.State.EventRecord.Repeat ||
+			!slices.Equal(sw.State.HeldByRepeatingTriggers, wantHeld) {
+			t.Fatalf("event message = %+v", last)
+		}
+	})
+}
+
+func testStoryEditsAndDelete(t *testing.T, design memstore.Design) {
+	ctx := context.Background()
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
+		gid, err := env.Store.CreateGame(ctx, story.NewGame{
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-edit", DisplayName: "Edit", Settings: memstore.SampleGameSettings(),
+		})
+		memstore.WantOK(t, "CreateGame", err)
+
+		memstore.WantErr(t, "DeleteLast opening", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.DeleteLast()
+		}), ports.ErrCannotDeleteOpening)
+
+		var msg2 ident.MessageID
+		memstore.WantOK(t, "append msg2", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "v0", State: memstore.SampleSwipeState("yard")}})
+			if e != nil {
+				return e
+			}
+			msg2 = ids[0]
+			_, e = tx.AddSwipe(msg2, story.NewSwipe{Text: "v1", State: memstore.SampleSwipeState("yard")})
+			return e
+		}))
+
+		saved := memstore.SampleSwipeState("loft")
+		saved.PlayerChosenRoom = true
+		saved.AddedRooms = map[ident.RoomID]story.AddedRoom{"loft": {ID: "loft", Name: "Loft", Description: "Drafty.", RegionID: "attic", Joins: "hall", Direction: "up"}}
+		memstore.WantOK(t, "EditMessage & SaveSwipeState", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			if e := tx.EditMessage(msg2, "v1-edited"); e != nil {
+				return e
+			}
+			return tx.SaveSwipeState(msg2, saved)
+		}))
+
+		msgs, _ := env.Store.Story(ctx, gid)
+		last := msgs[1]
+		if last.Swipes[1].Text != "v1-edited" || !reflect.DeepEqual(last.Swipes[1].State, saved) {
+			t.Fatalf("after Edit/SaveSwipeState: %+v", last.Swipes[1])
+		}
+
+		gBefore, _ := env.Store.Game(ctx, gid)
+		env.Clock.Advance(time.Minute)
+		memstore.WantOK(t, "SetFailure & SetDock", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			if e := tx.SetFailure(&failure.Failure{Line: "boom", Raw: "raw"}); e != nil {
+				return e
+			}
+			return tx.SetDock(story.Dock{Offered: []string{"opt"}, Failure: &failure.Failure{Line: "df"}})
+		}))
+		gAfter, _ := env.Store.Game(ctx, gid)
+		if !gAfter.UpdatedAt.Equal(gBefore.UpdatedAt) {
+			t.Fatalf("SetFailure/SetDock bumped UpdatedAt: %v -> %v", gBefore.UpdatedAt, gAfter.UpdatedAt)
+		}
+
+		memstore.WantErr(t, "SwitchSwipe out of range", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SwitchSwipe(msg2, 2)
+		}), errtext.ErrInvalidInput)
+		memstore.WantOK(t, "SwitchSwipe same idx", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SwitchSwipe(msg2, 1)
+		}))
+		gSw, _ := env.Store.Game(ctx, gid)
+		dock, _ := env.Store.Dock(ctx, gid)
+		if gSw.Failure != nil || len(dock.Offered) != 0 || dock.Failure != nil || !gSw.UpdatedAt.After(gBefore.UpdatedAt) {
+			t.Fatalf("SwitchSwipe same idx did not clear/bump: game=%+v dock=%+v", gSw, dock)
+		}
+
+		memstore.WantErr(t, "UpdateGameSettings blank", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.UpdateGameSettings("  ", memstore.SampleGameSettings())
+		}), errtext.ErrInvalidInput)
+		env.Clock.Advance(time.Minute)
+		memstore.WantOK(t, "UpdateGameSettings", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.UpdateGameSettings("  New Display  ", memstore.SampleGameSettings())
+		}))
+		gSet, _ := env.Store.Game(ctx, gid)
+		if gSet.DisplayName != "New Display" || !gSet.UpdatedAt.After(gSw.UpdatedAt) {
+			t.Fatalf("UpdateGameSettings = %+v", gSet)
+		}
+
+		memstore.WantOK(t, "attach children & DeleteLast", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			if _, e := tx.AddChatRequest(msg2, "rewrite me"); e != nil {
+				return e
+			}
+			if _, e := tx.SaveMemoryEntries(msg2, 1, []story.NewMemoryEntry{{FirstMessageID: msg2, LastMessageID: msg2, WhatHappened: "m"}}); e != nil {
+				return e
+			}
+			if _, e := tx.SaveCardChanges(msg2, 1, []story.NewCardChange{{SourceMessageID: msg2, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "x"}}); e != nil {
+				return e
+			}
+			if e := tx.SetFailure(&failure.Failure{Line: "f"}); e != nil {
+				return e
+			}
+			return tx.SetDock(story.Dock{Offered: []string{"o"}})
+		}))
+		memstore.WantOK(t, "DeleteLast", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.DeleteLast()
+		}))
+		msgs, _ = env.Store.Story(ctx, gid)
+		chats, _ := env.Store.RewriteChats(ctx, gid)
+		mems, _ := env.Store.MemoryEntries(ctx, gid)
+		ccs, _ := env.Store.CardChanges(ctx, gid)
+		dock, _ = env.Store.Dock(ctx, gid)
+		gDel, _ := env.Store.Game(ctx, gid)
+		if len(msgs) != 1 || len(chats) != 0 || len(mems) != 0 || len(ccs) != 0 || len(dock.Offered) != 0 || gDel.Failure != nil {
+			t.Fatalf("DeleteLast cascade incomplete: story=%d chats=%d mems=%d ccs=%d dock=%+v fail=%+v",
+				len(msgs), len(chats), len(mems), len(ccs), dock, gDel.Failure)
+		}
+	})
+}
+
+// A Retry, a used Draft and an edit of the opening add no authored Swipe and take none away.
+func testAuthoredSwipes(t *testing.T, design memstore.Design) {
+	ctx := context.Background()
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+		gid, err := env.Store.CreateGame(ctx, story.NewGame{
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-auth", DisplayName: "Auth", Settings: memstore.SampleGameSettings(),
+		})
+		memstore.WantOK(t, "CreateGame", err)
+		opening, err := env.Store.Story(ctx, gid)
+		memstore.WantOK(t, "Story", err)
+		scenarios := len(opening[0].Swipes)
+		memstore.WantOK(t, "add to the opening", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			msg := opening[0].ID
+			if e := tx.EditMessage(msg, "Edited by the player."); e != nil {
+				return e
+			}
+			req, e := tx.AddChatRequest(msg, "shorter")
+			if e != nil {
+				return e
+			}
+			draft, e := tx.StoreDraft(msg, req, "Draft")
+			if e != nil {
+				return e
+			}
+			if _, e = tx.UseDraft(msg, draft); e != nil {
+				return e
+			}
+			_, e = tx.AddSwipe(msg, story.NewSwipe{Text: "Retry", State: memstore.SampleSwipeState("yard")})
+			return e
+		}))
+		if b.SQLite {
+			env.Reopen(ctx, t)
+		}
+		after, err := env.Store.Story(ctx, gid)
+		memstore.WantOK(t, "Story", err)
+		if len(after[0].Swipes) != scenarios+2 {
+			t.Fatalf("%d Swipes, want %d", len(after[0].Swipes), scenarios+2)
+		}
+		for _, sw := range after[0].Swipes {
+			if want := sw.Index < scenarios; sw.Authored != want {
+				t.Errorf("Swipe %d %q: authored = %v, want %v", sw.Index, sw.Text, sw.Authored, want)
+			}
+		}
+	})
+}
+
+func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
+	ctx := context.Background()
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+		gid, err := env.Store.CreateGame(ctx, story.NewGame{
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-rw", DisplayName: "RW", Settings: memstore.SampleGameSettings(),
+		})
+		memstore.WantOK(t, "CreateGame", err)
+
+		var msg1, msg2 ident.MessageID
+		var req1, req2 ident.RequestID
+		var draft1, draft2 ident.DraftID
+		var earlyCCAt time.Time
+		memstore.WantOK(t, "setup messages", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			st, e := tx.Story()
+			if e != nil {
+				return e
+			}
+			msg1 = st[0].ID
+			baseState := memstore.SampleSwipeState("yard")
+			baseState.EventRecord = &story.EventRecord{TriggerKey: "t-state", Repeat: true, Name: "SE", Direction: "SD"}
+			baseState.HeldByRepeatingTriggers = []world.LoadedEntryKey{world.LoreEntryKey("bell_lore"), world.CharacterEntryKey("aria")}
+			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{
+				Text:                 "Original.",
+				EventRecord:          &story.EventRecord{TriggerKey: "t1", Repeat: true, Name: "E", Direction: "D"},
+				GuideDirection:       "guide-dir",
+				ImpersonateDirection: "imp-dir",
+				State:                baseState,
+			}})
+			if e != nil {
+				return e
+			}
+			msg2 = ids[0]
+			// Memory entry strictly before msg2 -> MUST be copied on UseDraft. Entries ending at or
+			// after msg2, including entries whose Messages are gone, are not copied.
+			if _, e = tx.SaveMemoryEntries(msg2, 0, []story.NewMemoryEntry{
+				{FirstMessageID: msg1, LastMessageID: msg1, WhatHappened: "before", Position: 0},
+				{FirstMessageID: msg1, LastMessageID: msg2, WhatHappened: "covers-msg2", Position: 1},
+				{FirstMessageID: 99999, LastMessageID: 99999, WhatHappened: "missing-anchors", Position: 2},
+			}); e != nil {
+				return e
+			}
+			// Card changes: one from msg1 (copied preserving CreatedAt), one from msg2 (excluded).
+			earlyCCAt = env.Clock.Now()
+			if _, e = tx.SaveCardChanges(msg2, 0, []story.NewCardChange{
+				{SourceMessageID: msg1, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "ally"},
+				{SourceMessageID: msg2, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldSecrets, NewText: "drop"},
+			}); e != nil {
+				return e
+			}
+			return tx.SetDock(story.Dock{Offered: []string{"opt"}})
+		}))
+
+		gBeforeRW, _ := env.Store.Game(ctx, gid)
+		env.Clock.Advance(time.Minute)
+		memstore.WantOK(t, "rewrite requests", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			var e error
+			req1, e = tx.AddChatRequest(msg2, "make it tense")
+			if e != nil {
+				return e
+			}
+			draft1, e = tx.StoreDraft(msg2, req1, "Draft 1")
+			if e != nil {
+				return e
+			}
+			req2, e = tx.AddChatRequest(msg2, "more rain")
+			if e != nil {
+				return e
+			}
+			draft2, e = tx.StoreDraft(msg2, req2, "Draft 2")
+			if e != nil {
+				return e
+			}
+			_, e = tx.StoreDraft(msg2, req2, "Draft 3")
+			return e
+		}))
+		gAfterRW, _ := env.Store.Game(ctx, gid)
+		if !gAfterRW.UpdatedAt.Equal(gBeforeRW.UpdatedAt) {
+			t.Fatalf("AddChatRequest/StoreDraft bumped UpdatedAt")
+		}
+
+		memstore.WantErr(t, "ShowDraft non-last request", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.ShowDraft(msg2, req1, 0)
+		}), errtext.ErrInvalidInput)
+		memstore.WantErr(t, "ShowDraft out of range", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.ShowDraft(msg2, req2, 2)
+		}), ports.ErrInvalidDraftIndex)
+		memstore.WantOK(t, "ShowDraft valid", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.ShowDraft(msg2, req2, 0)
+		}))
+
+		if b.SQLite {
+			env.Reopen(ctx, t)
+		}
+		chats, err := env.Store.RewriteChats(ctx, gid)
+		memstore.WantOK(t, "RewriteChats", err)
+		if chats[msg2].Requests[1].ShownDraft != 0 || len(chats[msg2].Requests[1].Drafts) != 2 {
+			t.Fatalf("RewriteChats = %+v", chats[msg2])
+		}
+
+		env.Clock.Advance(time.Hour)
+		var newIdx int
+		memstore.WantOK(t, "UseDraft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			var e error
+			newIdx, e = tx.UseDraft(msg2, draft2)
+			return e
+		}))
+		if newIdx != 1 {
+			t.Fatalf("UseDraft index = %d, want 1", newIdx)
+		}
+		memstore.WantErr(t, "UseDraft twice", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.UseDraft(msg2, draft2)
+			return e
+		}), ports.ErrDraftUsed)
+		memstore.WantErr(t, "UseDraft non-last msg", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.UseDraft(msg1, draft1)
+			return e
+		}), ports.ErrNotLastMessage)
+		var draftOnMsg1 ident.DraftID
+		memstore.WantOK(t, "create draft on msg1", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			reqOnMsg1, e := tx.AddChatRequest(msg1, "rewrite opening")
+			if e != nil {
+				return e
+			}
+			draftOnMsg1, e = tx.StoreDraft(msg1, reqOnMsg1, "Opening draft")
+			return e
+		}))
+		memstore.WantErr(t, "UseDraft wrong chat draft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.UseDraft(msg2, draftOnMsg1)
+			return e
+		}), errtext.ErrNotFound)
+
+		if b.SQLite {
+			env.Reopen(ctx, t)
+		}
+		story, _ := env.Store.Story(ctx, gid)
+		sw := story[1].Swipes[1]
+		wantHeld := []world.LoadedEntryKey{world.LoreEntryKey("bell_lore"), world.CharacterEntryKey("aria")}
+		if sw.Text != "Draft 2" || sw.GuideDirection != "guide-dir" || sw.ImpersonateDirection != "imp-dir" ||
+			sw.EventRecord == nil || sw.EventRecord.TriggerKey != "t1" || !sw.EventRecord.Repeat ||
+			sw.State.CurrentRoomID != "yard" ||
+			sw.State.EventRecord == nil || sw.State.EventRecord.TriggerKey != "t-state" || !sw.State.EventRecord.Repeat ||
+			sw.State.EventRecord.Name != "SE" || sw.State.EventRecord.Direction != "SD" ||
+			!slices.Equal(sw.State.HeldByRepeatingTriggers, wantHeld) {
+			t.Fatalf("UseDraft swipe = %+v", sw)
+		}
+		mems, _ := env.Store.MemoryEntries(ctx, gid)
+		if len(mems) != 1 || mems[0].WhatHappened != "before" || mems[0].OwningSwipeIndex != 1 {
+			t.Fatalf("UseDraft memory entries = %+v", mems)
+		}
+		ccs, _ := env.Store.CardChanges(ctx, gid)
+		if len(ccs) != 1 || ccs[0].NewText != "ally" || ccs[0].OwningSwipeIndex == nil || *ccs[0].OwningSwipeIndex != 1 || !ccs[0].CreatedAt.Equal(earlyCCAt) {
+			t.Fatalf("UseDraft card changes = %+v (want CreatedAt %v)", ccs, earlyCCAt)
+		}
+		dock, _ := env.Store.Dock(ctx, gid)
+		if len(dock.Offered) != 0 {
+			t.Fatalf("UseDraft did not empty dock: %+v", dock)
+		}
+		chats, _ = env.Store.RewriteChats(ctx, gid)
+		if !chats[msg2].Requests[1].Drafts[0].Used {
+			t.Fatalf("draft not marked Used: %+v", chats[msg2].Requests[1].Drafts[0])
+		}
+
+		assertUseDraftDropsOwnSceneInputCardChange(ctx, t, env, b)
+		assertUseDraftDropsOwnedCardChangeWithSourceZero(ctx, t, env, b)
+	})
+}
+
+func assertUseDraftDropsOwnSceneInputCardChange(ctx context.Context, t *testing.T, env *memstore.Env, b memstore.Backend) {
+	t.Helper()
+	// Card change whose SourceMessageID < msgID yet falls inside msgID's covered scene must be dropped.
+	gid2, err := env.Store.CreateGame(ctx, story.NewGame{
+		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-rw-scene", DisplayName: "RW Scene", Settings: memstore.SampleGameSettings(),
+	})
+	memstore.WantOK(t, "CreateGame scene", err)
+	var s1End, s2In, s2Narr ident.MessageID
+	var s2Draft ident.DraftID
+	memstore.WantOK(t, "seed multi-scene card changes", env.Store.Update(ctx, gid2, func(tx ports.GameTx) error {
+		st, e := tx.Story()
+		if e != nil {
+			return e
+		}
+		s1End = st[0].ID
+		ids, e := tx.SaveText(
+			story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "Step in.", State: memstore.SampleSwipeState("yard")}},
+			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Scene 2.", State: memstore.SampleSwipeState("yard")}},
+		)
+		if e != nil {
+			return e
+		}
+		s2In, s2Narr = ids[0], ids[1]
+		if _, e = tx.SaveMemoryEntries(s2Narr, 0, []story.NewMemoryEntry{
+			{FirstMessageID: s1End, LastMessageID: s1End, WhatHappened: "scene 1", Position: 0},
+			{FirstMessageID: s2In, LastMessageID: s2Narr, WhatHappened: "scene 2", Position: 1},
+		}); e != nil {
+			return e
+		}
+		if _, e = tx.SaveCardChanges(s2Narr, 0, []story.NewCardChange{
+			{SourceMessageID: s1End, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "kept-scene-1"},
+			{SourceMessageID: s2In, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldSecrets, NewText: "dropped-scene-2-input"},
+		}); e != nil {
+			return e
+		}
+		rq, e := tx.AddChatRequest(s2Narr, "revise")
+		if e != nil {
+			return e
+		}
+		s2Draft, e = tx.StoreDraft(s2Narr, rq, "Draft scene 2.")
+		return e
+	}))
+	memstore.WantOK(t, "UseDraft scene 2", env.Store.Update(ctx, gid2, func(tx ports.GameTx) error {
+		_, e := tx.UseDraft(s2Narr, s2Draft)
+		return e
+	}))
+	if b.SQLite {
+		env.Reopen(ctx, t)
+	}
+	mems2, err := env.Store.MemoryEntries(ctx, gid2)
+	memstore.WantOK(t, "MemoryEntries scene 2", err)
+	if len(mems2) != 1 || mems2[0].WhatHappened != "scene 1" {
+		t.Fatalf("UseDraft scene 2 memory entries = %+v, want only scene 1", mems2)
+	}
+	ccs2, err := env.Store.CardChanges(ctx, gid2)
+	memstore.WantOK(t, "CardChanges scene 2", err)
+	if len(ccs2) != 1 || ccs2[0].NewText != "kept-scene-1" {
+		t.Fatalf("UseDraft scene 2 card changes = %+v, want only kept-scene-1", ccs2)
+	}
+}
+
+func assertUseDraftDropsOwnedCardChangeWithSourceZero(ctx context.Context, t *testing.T, env *memstore.Env, b memstore.Backend) {
+	t.Helper()
+	gid, err := env.Store.CreateGame(ctx, story.NewGame{
+		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-rw-zero", DisplayName: "RW Zero", Settings: memstore.SampleGameSettings(),
+	})
+	memstore.WantOK(t, "CreateGame zero source", err)
+	var msg ident.MessageID
+	var draft ident.DraftID
+	memstore.WantOK(t, "seed zero source card change", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		st, e := tx.Story()
+		if e != nil {
+			return e
+		}
+		last := st[len(st)-1]
+		msg = last.ID
+		if _, e = tx.SaveCardChanges(msg, last.ActiveSwipeIndex, []story.NewCardChange{
+			{SourceMessageID: 0, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "no-source"},
+		}); e != nil {
+			return e
+		}
+		rq, e := tx.AddChatRequest(msg, "revise")
+		if e != nil {
+			return e
+		}
+		draft, e = tx.StoreDraft(msg, rq, "Draft zero.")
+		return e
+	}))
+	memstore.WantOK(t, "UseDraft zero source", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		_, e := tx.UseDraft(msg, draft)
+		return e
+	}))
+	if b.SQLite {
+		env.Reopen(ctx, t)
+	}
+	ccs, err := env.Store.CardChanges(ctx, gid)
+	memstore.WantOK(t, "CardChanges zero source", err)
+	if len(ccs) != 0 {
+		t.Fatalf("UseDraft copied source-0 card change: %+v", ccs)
+	}
+}

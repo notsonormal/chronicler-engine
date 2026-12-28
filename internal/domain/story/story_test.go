@@ -1,0 +1,97 @@
+package story_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+var now = time.Date(2026, 9, 29, 14, 5, 0, 0, time.UTC)
+
+func TestGenerateNameCountsUpPerWorldAndDate(t *testing.T) {
+	t.Parallel()
+	existing := []string{"Redmist Estate_2026-09-29_1", "Redmist Estate_2026-09-29_7", "Redmist Estate_2026-09-28_9", "Other_2026-09-29_3"}
+	if got := story.GenerateName("Redmist Estate", existing, now); got != "Redmist Estate_2026-09-29_8" {
+		t.Fatal(got)
+	}
+	if got := story.GenerateName("New", nil, now); got != "New_2026-09-29_1" {
+		t.Fatal(got)
+	}
+}
+
+func TestDefaultDisplayName(t *testing.T) {
+	t.Parallel()
+	cases := map[string]string{
+		"Redmist Estate_2026-09-29_1": "Redmist Estate — 29 Sep 2026 (1)",
+		"hand written":                "hand written",
+		"x_notadate_1":                "x_notadate_1",
+		"x_2026-09-29_n":              "x_2026-09-29_n",
+	}
+	for in, want := range cases {
+		if got := story.DefaultDisplayName(in); got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+}
+
+func sampleWorld() world.World {
+	return world.World{
+		WorldMeta: world.WorldMeta{
+			Key: "df", Description: "Hello {{user}}.",
+			Scenarios: []world.Scenario{{
+				ID: "dungeon", StartingRoomID: "dungeon", Text: "![x](a.png)\n\nYou, {{user}}.",
+				Characters: []ident.CharacterID{"alec", "ghost"},
+			}},
+		},
+		Characters: []world.Character{{ID: "alec"}},
+	}
+}
+
+func TestOpeningHasOneSwipeAtTheStartingRoomWithKnownCharactersMetOnce(t *testing.T) {
+	t.Parallel()
+	swipes, active := story.NewOpening(sampleWorld(), "Leon")
+	if len(swipes) != 1 || active != 0 {
+		t.Fatalf("active %d of %+v", active, swipes)
+	}
+	swipe := swipes[0]
+	if swipe.Text != "![x](a.png)\n\nYou, Leon." {
+		t.Fatalf("%+v", swipe)
+	}
+	state := swipe.State
+	if state.CurrentRoomID != "dungeon" ||
+		len(state.CharactersPresent) != 1 || state.CharactersPresent[0] != "alec" {
+		t.Fatalf("%+v", state)
+	}
+	if e := state.Encounters["alec"]; e.TimesMet != 1 || !e.CurrentlyMeeting {
+		t.Fatalf("%+v", e)
+	}
+	if _, ghost := state.Encounters["ghost"]; ghost {
+		t.Fatal("an unknown Character was met")
+	}
+}
+
+func TestShownWorldDescriptionFillsVariablesAndIsEmptyForBlankText(t *testing.T) {
+	t.Parallel()
+	w := sampleWorld()
+	if got := story.ShownWorldDescription(w, "Leon"); got != "Hello Leon." {
+		t.Fatal(got)
+	}
+	w.Description = "  \n"
+	if got := story.ShownWorldDescription(w, "Leon"); got != "" {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestRoomHeadersShowOnlyWhereTheRoomChanges(t *testing.T) {
+	t.Parallel()
+	got := story.RoomHeaders([]string{"A", "A", "B", "", "B", "B"})
+	want := []string{"A", "", "B", "", "B", ""}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	}
+}

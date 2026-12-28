@@ -1,0 +1,608 @@
+package render_test
+
+import (
+	"encoding/json"
+	"flag"
+	"html"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/markdown"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
+	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+)
+
+var update = flag.Bool("update", false, "rewrite the golden files")
+
+func newRenderer(t *testing.T) *render.Renderer {
+	t.Helper()
+	r, err := render.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+var at = time.Date(2026, 5, 17, 9, 30, 0, 0, time.UTC)
+
+func populatedLog() views.StoryLog {
+	return views.StoryLog{
+		GameID: 7, WorldDescription: "A **tall** tower.", WritesMemory: true,
+		Pending: &views.PendingInput{Time: "09:31", Text: "open <the> door"},
+		Entries: []views.Entry{
+			{ID: 1, Time: "09:30", LogType: "narration", Text: "You stand \"here\".\n\n![x](a.png)", ShowsImages: true, RoomHeader: "Roof"},
+			{ID: 2, Time: "09:31", LogType: "input", Text: "go", EventHeader: "Event"},
+			{ID: 3, Time: "09:32", LogType: "narration", Text: "Wind."},
+			{ID: 4, Time: "09:33", LogType: "narration", Text: "A bell.", RoomHeader: "Hall", EventHeader: "Alarm"},
+		},
+	}
+}
+
+func populatedNewGameForm() views.NewGameForm {
+	settings := views.GameSettingsValues{NarratorMode: "novel", Perspective: "second", Tense: "past", System: "s", OptionsAlwaysOn: true}
+	return views.NewGameForm{
+		Worlds:                []views.WorldChoice{{Key: "w", Name: "W <1>", Description: "A \"world\"", Settings: settings}},
+		FirstWorldDescription: "A \"world\"",
+		Mode:                  []views.ChoiceOption{{Value: "novel", Label: "Novel", Selected: true}},
+		Perspectives:          []views.ChoiceOption{{Value: "second", Label: "Second person", Selected: true}},
+		Tenses:                []views.ChoiceOption{{Value: "past", Label: "Past", Selected: true}},
+		OptionsAlwaysOn:       true,
+		System:                []views.PresetOption{{Value: "s", Label: "S", Modes: "novel", Selected: true}, {Value: "t", Label: "T", Hidden: true}},
+		ModeDefaults:          map[string]views.ModeDefaults{"novel": {Perspective: "third", System: "s"}},
+		Personas: views.PersonaPicker{
+			WorldGroup: []views.PersonaChoice{{Key: "p", FitsWorlds: []string{"w"}, Name: "P", Selected: true}}, HasAny: true, HasVisible: true,
+			FreeGroup: []views.PersonaChoice{{Key: "f", FitsWorlds: []string{"w"}, Name: "F"}},
+		},
+	}
+}
+
+func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	add := func(name string, html string, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		out[name] = html
+	}
+	html, err := r.Header(views.Header{Line: "The Tower"})
+	add("header populated", html, err)
+	html, err = r.Header(views.Header{})
+	add("header empty", html, err)
+	html, err = r.StoryLog(populatedLog())
+	add("story-log populated", html, err)
+	html, err = r.StoryLog(views.StoryLog{})
+	add("story-log empty", html, err)
+	html, err = r.Sidebar(views.Sidebar{RoomImage: "data/x.png", RoomName: "Roof", Characters: []views.Portrait{{Image: "data/a.png", Name: "Ann"}}})
+	add("visual-sidebar populated", html, err)
+	html, err = r.Sidebar(views.Sidebar{})
+	add("visual-sidebar empty", html, err)
+	prevDraft, nextDraft := ident.DraftID(10), ident.DraftID(12)
+	html, err = r.RewritePanel(views.RewritePanel{
+		Found: true, MessageID: 5, CurrentText: "Old <text>.", Busy: false,
+		Requests: []views.RequestView{
+			{
+				Text: "Make it longer",
+				Draft: &views.DraftView{
+					ID: 9, Text: "First draft.", Used: true,
+					Changes: []views.WordRun{{Change: views.WordCut, Words: "Old", SpaceAfter: " "}, {Change: views.WordAdded, Words: "First", SpaceAfter: " "}, {Change: views.WordKept, Words: "draft."}},
+				},
+			},
+			{
+				Text: "Refine <it>",
+				Draft: &views.DraftView{
+					ID: 11, Text: "Second draft.",
+					Changes: []views.WordRun{{Change: views.WordAdded, Words: "Second", SpaceAfter: " "}, {Change: views.WordKept, Words: "draft."}},
+				},
+				Arrows: &views.DraftArrows{Previous: &prevDraft, Next: &nextDraft, Counter: "2 / 3"},
+			},
+			{Text: "Pending request", Writing: true},
+			{Text: "Failed request", NoDraft: true, TryAgain: true},
+		},
+	})
+	add("rewrite-panel populated", html, err)
+	html, err = r.RewritePanel(views.RewritePanel{})
+	add("rewrite-panel gone", html, err)
+	html, err = r.OptionsDock(views.OptionsDock{Options: []string{"Examine **the** gate", "Wait"}})
+	add("options-dock populated", html, err)
+	html, err = r.OptionsDock(views.OptionsDock{Failure: &failure.Failure{Line: "Options failed", Raw: "bad <x>"}})
+	add("options-dock failure", html, err)
+	html, err = r.OptionsDock(views.OptionsDock{})
+	add("options-dock empty", html, err)
+	for name, status := range map[string]views.Status{
+		"status idle":     {Kind: views.Idle},
+		"status thinking": {Kind: views.Thinking, Label: "Quantifying…"},
+		"status autoplay": {Kind: views.Autoplay, Label: "Autoplay: cycle 1/2 Generating narration…"},
+		"status failed":   {Kind: views.Failed, Failure: failure.Failure{Line: "Narrator failed", Raw: "<raw>"}},
+	} {
+		html, err = r.Status(status)
+		add(name, html, err)
+	}
+	for _, mode := range []views.SendMode{views.SendIdle, views.SendStop, views.SendBoth, views.SendAutoplay} {
+		html, err = r.SendControl(mode)
+		add("send "+string(rune('0'+mode)), html, err)
+	}
+	for _, disabled := range []bool{true, false} {
+		html, err = r.MoreActions(disabled)
+		add("more actions "+map[bool]string{true: "disabled", false: "enabled"}[disabled], html, err)
+		html, err = r.AutoplayStart(disabled)
+		add("autoplay start "+map[bool]string{true: "disabled", false: "enabled"}[disabled], html, err)
+	}
+	for _, shown := range []bool{true, false} {
+		html, err = r.AutoplayControls(shown)
+		add("autoplay controls "+map[bool]string{true: "shown", false: "empty"}[shown], html, err)
+	}
+	html, err = r.FailureBanner([]views.RoleHealth{
+		{Role: failure.Narrator, FailureID: 4, BackendModel: "m", LastError: "boom <x>"},
+		{Role: failure.Quantifier, BackendModel: "m"},
+		{Role: failure.Options},
+	})
+	add("failure-banner populated", html, err)
+	html, err = r.FailureBanner(nil)
+	add("failure-banner empty", html, err)
+	html, err = r.NewGameForm(populatedNewGameForm())
+	add("new-game-form populated", html, err)
+	html, err = r.NewGameForm(views.NewGameForm{})
+	add("new-game-form empty", html, err)
+	html, err = r.Games(views.GamesPanel{
+		ActiveGame: &views.GameRow{ID: 1, DisplayName: "One <script>", WorldName: "W", PersonaName: "Amy", RunHeld: true, SettingsHeld: true},
+		SavedGames: []views.GameRow{{ID: 2, DisplayName: "Two", WorldName: "W2", PersonaName: "Bob"}},
+		Pager:      views.GamesPager{Page: 1, PageCount: 2, Show: true, HasNext: true, PreviousPage: 1, NextPage: 2},
+		HasWorlds:  true,
+	})
+	add("games populated", html, err)
+	html, err = r.Games(views.GamesPanel{})
+	add("games empty", html, err)
+	html, err = r.GameSettingsForm(views.GameSettingsForm{
+		GameID: 2, DisplayName: "Two", WorldName: "W2", PersonaName: "Bob", SettingsHeld: true,
+		Mode:            []views.ChoiceOption{{Value: "novel", Label: "Novel", Selected: true, Description: "Desc"}},
+		ModeDescription: "Desc",
+		Perspectives:    []views.ChoiceOption{{Value: "second", Label: "Second person", Selected: true}},
+		Tenses:          []views.ChoiceOption{{Value: "past", Label: "Past", Selected: true}},
+		OptionsAlwaysOn: true,
+		AuthorsNote:     "  keep me\n  ",
+		System:          []views.PresetOption{{Value: "missing_s", Label: "(missing) missing_s", Modes: "novel", Selected: true}},
+		ModeDefaults:    map[string]views.ModeDefaults{"novel": {Perspective: "third", System: "s"}},
+	})
+	add("game-settings-form populated", html, err)
+	html, err = r.GameSettingsForm(views.GameSettingsForm{})
+	add("game-settings-form empty", html, err)
+	html, err = r.Settings(views.SettingsPanel{
+		Degraded: true,
+		Roles: []views.SettingsRoleRow{
+			{Role: "narrator", Label: "Narrator", HealthCellID: "role-health-narrator", SavedFlagID: "role-saved-narrator", SetRoute: "/connections/set-narrator",
+				Options: []views.ChoiceOption{{Value: "c1", Label: "Default", Selected: true}},
+				Health:  views.RoleHealth{Role: failure.Narrator, HasCalls: true, BackendModel: "Mock m", LastError: "boom", At: at}},
+			{Role: "quantifier", Label: "Quantifier", HealthCellID: "role-health-quantifier", SavedFlagID: "role-saved-quantifier", SetRoute: "/connections/set-quantifier",
+				Options: []views.ChoiceOption{{Value: "c1", Label: "Default", Selected: true}},
+				Health:  views.RoleHealth{Role: failure.Quantifier}},
+		},
+		Connections: []views.ConnectionRow{
+			{ID: "c1", Name: "Default", ProviderLabel: "Mock", Model: "m", UsedByNarrator: true, LacksAPIKey: true, DeleteTitle: "Cannot delete"},
+		},
+		TextCheckOptions: []views.ChoiceOption{{Value: "disabled", Label: "Disabled", Selected: true}},
+	})
+	add("settings populated", html, err)
+	html, err = r.Settings(views.SettingsPanel{})
+	add("settings empty", html, err)
+	html, err = r.ConnectionForm(views.ConnectionForm{Editing: true, Name: "Alpha", FormAction: "/connections/c1/edit", SingleUserMessage: true, PinProviderOrder: true})
+	add("connection-form populated", html, err)
+	html, err = r.ConnectionForm(views.ConnectionForm{})
+	add("connection-form empty", html, err)
+	html, err = r.ConnectionTestDialog(render.ConnectionTestDialog{ConnectionName: "Alpha", Result: render.ConnectionTestResult{BackendName: "Mock", ModelName: "m", ElapsedMs: 4}})
+	add("connection-test-dialog ok", html, err)
+	html, err = r.ConnectionTestDialog(render.ConnectionTestDialog{ConnectionName: "Alpha", Result: render.ConnectionTestResult{Error: "failed", PopoverID: "p1"}})
+	add("connection-test-dialog err", html, err)
+	html, err = r.ConnectionTestResult(render.ConnectionTestResult{})
+	add("connection-test-result empty", html, err)
+	html, err = r.LLMMessages(views.LLMMessagesPanel{
+		GameOptions: []views.ChoiceOption{{Value: "all", Label: "All Games", Selected: true}},
+		Messages: []views.LLMMessageRow{{
+			ID: 1, RoleName: "Narrator", CallKind: "Narration", BackendName: "Mock", ModelName: "m", Timestamp: "09:30:00",
+			ErrorSummary: "boom", UnpromptedEntries: []views.UnpromptedEntry{{Kind: "lore", KindLabel: "Lore entry", Key: "k", Name: "N"}},
+		}},
+	})
+	add("llm-messages populated", html, err)
+	html, err = r.LLMMessages(views.LLMMessagesPanel{})
+	add("llm-messages empty", html, err)
+	html, err = r.LLMMessageRecord(views.LLMMessageRecord{
+		RoleName: "Narrator", CallKind: "Narration", BackendName: "Mock", ModelName: "m", Timestamp: "09:30:00",
+		SentParts: []views.SentPart{{RoleLabel: "System", Text: "sys"}}, ParsedResponse: "ok", ErrorMessage: "err",
+		UnpromptedEntries: []views.UnpromptedEntry{{Kind: "character", KindLabel: "Character", Key: "ann", Name: "Ann"}},
+		RawRequestJSON:    "{}", RawResponseJSON: "{}",
+	})
+	add("llm-message-record populated", html, err)
+	html, err = r.LLMMessageRecord(views.LLMMessageRecord{})
+	add("llm-message-record empty", html, err)
+	html, err = r.RoomDialog(views.RoomDialog{
+		MessageID:           2,
+		MapRooms:            []views.RoomOption{{ID: "room_1", Name: "Room room_1", Description: "First.", Selected: true}},
+		AddedRooms:          []views.RoomOption{{ID: "added_cafe", Name: "Café", Description: ""}},
+		SelectedDescription: "First.", NewRoomValue: views.NewRoomOptionValue, EmptyDescription: "No description.",
+		NameMaxChars: 120, DescriptionMaxChars: 2000,
+	})
+	add("room-dialog populated", html, err)
+	html, err = r.RoomDialog(views.RoomDialog{})
+	add("room-dialog empty", html, err)
+	html, err = r.PromptPresets(views.PromptPresetsPanel{
+		Sections: []views.PromptPresetSection{{
+			Type: "system", Heading: "System Prompts", Description: "Desc", AddLabel: "Add System Prompt Preset",
+			Cards: []views.PromptPresetCard{{
+				ID: "s1", Name: "Default", IsDefault: true, Preview: "Role...", UsedByGame: true,
+				ModeDefaultBadges:  []views.PromptPresetBadge{{Label: "Novel default", Tooltip: "Tip"}},
+				ModeDefaultButtons: []views.PromptPresetModeButton{{Label: "Make IF default", ModeQuery: "?mode=interactive_fiction"}},
+			}, {
+				ID: "s2", Name: "Custom", Preview: "Text",
+			}},
+		}},
+	})
+	add("prompt-presets populated", html, err)
+	html, err = r.PromptPresets(views.PromptPresetsPanel{})
+	add("prompt-presets empty", html, err)
+	html, err = r.PromptPresetAddForm(views.PromptPresetAddForm{
+		PresetType: "system", Title: "System Prompt", HasWritingStyle: true, HasResponseLength: true,
+		ResponseLengthOptions: []views.ChoiceOption{{Value: "flexible", Label: "Flexible", Selected: true}},
+	})
+	add("prompt-preset-add-form populated", html, err)
+	html, err = r.PromptPresetAddForm(views.PromptPresetAddForm{})
+	add("prompt-preset-add-form empty", html, err)
+	html, err = r.PromptPresetEditForm(views.PromptPresetEditForm{
+		ID: "s2", Name: "Custom", PresetType: "system", Role: "R", Instructions: "I", WritingStyle: "W", OutputFormat: "O",
+		HasResponseLength:     true,
+		ResponseLengthOptions: []views.ChoiceOption{{Value: "short", Label: "Short (under 150 words)", Selected: true}},
+		NovelChecked:          true, InteractiveFictionChecked: false, NovelLabel: "Novel", InteractiveFictionLabel: "Interactive Fiction",
+	})
+	add("prompt-preset-edit-form populated", html, err)
+	html, err = r.PromptPresetEditForm(views.PromptPresetEditForm{})
+	add("prompt-preset-edit-form empty", html, err)
+	html, err = r.PromptPresetViewForm(views.PromptPresetViewForm{
+		Name: "Default", Role: "R", Instructions: "I", WritingStyle: "W", OutputFormat: "O",
+		HasResponseLength: true, ResponseLengthLabel: "Flexible",
+	})
+	add("prompt-preset-view-form populated", html, err)
+	html, err = r.PromptPresetViewForm(views.PromptPresetViewForm{})
+	add("prompt-preset-view-form empty", html, err)
+	return out
+}
+
+func TestEveryTemplateParsesAndRunsOnAPopulatedAndAnEmptyModel(t *testing.T) {
+	t.Parallel()
+	outputs := partOutputs(t, newRenderer(t))
+	for name, html := range outputs {
+		if strings.Contains(html, "<no value>") || strings.Contains(html, "ZgotmplZ") {
+			t.Errorf("%s: %s", name, html)
+		}
+	}
+	if outputs["failure-banner empty"] != "" {
+		t.Errorf("a healthy banner is empty: %q", outputs["failure-banner empty"])
+	}
+	if outputs["options-dock empty"] != "" {
+		t.Errorf("an empty options dock is empty: %q", outputs["options-dock empty"])
+	}
+	if !strings.Contains(outputs["options-dock populated"], `<div class="options-strip">`) ||
+		!strings.Contains(outputs["options-dock populated"], `Examine <strong>the</strong> gate`) {
+		t.Errorf("options-dock populated: %s", outputs["options-dock populated"])
+	}
+	if !strings.Contains(outputs["options-dock failure"], `<div class="options-notice" role="status">`) ||
+		!strings.Contains(outputs["options-dock failure"], `<pre>bad &lt;x&gt;</pre>`) {
+		t.Errorf("options-dock failure: %s", outputs["options-dock failure"])
+	}
+	if outputs["autoplay controls empty"] != "" {
+		t.Errorf("idle autoplay controls are empty: %q", outputs["autoplay controls empty"])
+	}
+	if got := outputs["rewrite-panel gone"]; got != `<div class="rewrite-gone">This Message is no longer in the story.</div>` {
+		t.Errorf("rewrite-panel gone: %q", got)
+	}
+	for _, want := range []string{
+		`<div class="rewrite-body" data-message="5" data-busy="false">`,
+		`<div class="rewrite-current">Old &lt;text&gt;.</div>`,
+		`<div class="rewrite-draft rewrite-used" data-draft="9">`,
+		`<del>Old</del> <ins>First</ins> draft.`,
+		`<span class="rewrite-used-label">Used</span>`,
+		`hx-post="/rewrite/show" hx-vals='{"message": 5, "draft": 10}'`,
+		`<span class="rewrite-draft-counter">2 / 3</span>`,
+		`hx-post="/rewrite/show" hx-vals='{"message": 5, "draft": 12}'`,
+		`hx-post="/rewrite/use" hx-vals='{"message": 5, "draft": 11}'`,
+		`<div class="rewrite-pending" role="status">Writing a Draft…</div>`,
+		`<div class="rewrite-failed">No Draft was written. <button type="button" class="rewrite-try-again" hx-post="/rewrite/new-draft" hx-vals='{"message": 5}' hx-swap="none">Try again</button></div>`,
+	} {
+		if !strings.Contains(outputs["rewrite-panel populated"], want) {
+			t.Errorf("rewrite-panel populated missing %s\nin %s", want, outputs["rewrite-panel populated"])
+		}
+	}
+}
+
+func TestNewGameFormEscapesFittingWorldKeysInDataWorlds(t *testing.T) {
+	t.Parallel()
+	form := populatedNewGameForm()
+	oddKey := `world "one" & <two>`
+	form.Personas = views.PersonaPicker{
+		WorldGroup: []views.PersonaChoice{
+			{Key: `persona "one"`, Name: "One", FitsWorlds: []string{oddKey, "second world"}, Selected: true},
+		},
+		FreeGroup:  []views.PersonaChoice{{Key: "free", Name: "Free"}},
+		HasAny:     true,
+		HasVisible: true,
+	}
+	out, err := newRenderer(t).NewGameForm(form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches := regexp.MustCompile(`<option value="[^"]*" data-worlds="([^"]*)"`).FindAllStringSubmatch(out, -1)
+	if len(matches) != 2 {
+		t.Fatalf("data-worlds options = %d in %s", len(matches), out)
+	}
+	for i, want := range [][]string{{oddKey, "second world"}, {}} {
+		raw := html.UnescapeString(matches[i][1])
+		if i == 1 && raw != "[]" {
+			t.Errorf("empty fits list = %q, want []", raw)
+		}
+		var got []string
+		if err := json.Unmarshal([]byte(raw), &got); err != nil {
+			t.Fatalf("option %d data-worlds %q: %v", i, raw, err)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("option %d fits = %v, want %v", i, got, want)
+		}
+	}
+}
+
+func TestEveryImplementedPartHasAPartNameInTheSpecAndAnOutput(t *testing.T) {
+	t.Parallel()
+	spec, err := os.ReadFile("../../../../docs/specs/screen.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := regexp.MustCompile(`The part names are ([^.]*)\.`).FindStringSubmatch(string(spec))
+	if line == nil {
+		t.Fatal("docs/specs/screen.md has no line that lists the part names")
+	}
+	var named []string
+	for _, name := range regexp.MustCompile("`([a-z-]+)`").FindAllStringSubmatch(line[1], -1) {
+		named = append(named, name[1])
+	}
+	if !slices.Equal(named, render.KnownParts) {
+		t.Fatalf("spec parts %v\nrender parts %v", named, render.KnownParts)
+	}
+	if render.IsKnownPart("nonsense") {
+		t.Error("an unknown name is known")
+	}
+}
+
+func TestStoryLogMarkup(t *testing.T) {
+	t.Parallel()
+	html, err := newRenderer(t).StoryLog(populatedLog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`<details class="world-description" id="world-description-7" open data-keep="open">`,
+		`<div class="world-description-text"><p>A <strong>tall</strong> tower.</p>`,
+		`<div class="log-entry narration location" id="entry-1" data-id="1" data-raw-text="`,
+		`<span class="location-header">Roof</span><span class="location-timestamp">- 09:30</span>`,
+		`<span class="header-end"><span class="event-header"><span class="visually-hidden">Event: </span>Event</span><span class="event-timestamp">- 09:31</span></span>`,
+		`<span class="location-header">Hall</span><span class="header-end"><span class="event-header"><span class="visually-hidden">Event: </span>Alarm</span><span class="location-timestamp">- 09:33</span></span>`,
+		`<span class="text"><p>You stand <q>here</q>.</p>`,
+		`<img src="a.png" alt="x" />`,
+		`<div class="log-entry input" data-pending="input">`,
+		`<span class="text">open &lt;the&gt; door</span>`,
+		`<div class="story-memory-line">`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %s\nin %s", want, html)
+		}
+	}
+	if strings.Contains(html, "</div>\n<") {
+		t.Error("the templates leave no line breaks between tags")
+	}
+}
+
+func TestStoryLogEntryControlsMarkup(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+	log := views.StoryLog{
+		GameID: 7, CurrentRoomName: "Room room_1",
+		Entries: []views.Entry{
+			{ID: 1, Time: "09:30", LogType: "narration", Text: "Opening"},
+			{
+				ID: 2, Time: "09:31", LogType: "narration", Text: "Second",
+				SwipeCount: 2, ActiveSwipeIndex: 1,
+				Controls: &views.LastControls{
+					CanDelete: true, CanRetrigger: true,
+					CanRetry: true, ShowsSwipeArrows: true,
+					HasPrevious: true, PreviousSwipe: 0,
+				},
+			},
+		},
+	}
+	html, err := r.StoryLog(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`id="edit-entry-1"`,
+		`hx-post="/history/1"`,
+		`data-error-slot="edit-1"`,
+		`class="action-btn delete-btn" hx-post="/history/delete" hx-vals='{"message": 2}'`,
+		`class="action-btn retrigger-btn" hx-post="/retrigger" hx-vals='{"message": 2}'`,
+		`hx-confirm="Delete this message?"`,
+		`hx-post="/message/2/swipe/0"`,
+		`<span class="swipe-counter">2 / 2</span>`,
+		`hx-post="/swipe/new" hx-vals='{"message": 2}'`,
+		`id="room-btn-2" hx-get="/fragment/message/2/room"`,
+		`<span class="room-btn-label">Room room_1</span>`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %s\nin %s", want, html)
+		}
+	}
+
+	// Typed Input with 2 swipes keeps Previous/Next and omits Retry.
+	typedTwo := views.StoryLog{
+		GameID: 7,
+		Entries: []views.Entry{{
+			ID: 3, Time: "09:32", LogType: "input", Text: "hi",
+			SwipeCount: 2, ActiveSwipeIndex: 1,
+			Controls: &views.LastControls{
+				CanDelete: true, CanRetry: false, ShowsSwipeArrows: true,
+				HasPrevious: true, PreviousSwipe: 0,
+			},
+		}},
+	}
+	typedHTML, err := r.StoryLog(typedTwo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(typedHTML, "/swipe/new") || !strings.Contains(typedHTML, `disabled title="Next swipe"`) {
+		t.Errorf("typed input 2-swipe markup: %s", typedHTML)
+	}
+}
+
+func TestSendControlShowsSendOrStop(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+	idle, _ := r.SendControl(views.SendIdle)
+	stop, _ := r.SendControl(views.SendStop)
+	has := func(html, id string) bool { return strings.Contains(html, `id="`+id+`"`) }
+	if !has(idle, "submit-btn") || has(idle, "stop-btn") ||
+		has(stop, "submit-btn") || !has(stop, "stop-btn") {
+		t.Fatalf("idle %s\nstop %s", idle, stop)
+	}
+	if !strings.Contains(stop, `hx-post="/status/reset-busy"`) {
+		t.Fatal(stop)
+	}
+}
+
+func TestStatusMarkup(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+	idle, _ := r.Status(views.Status{})
+	if idle != `<span class="status ready" data-status="idle">Ready</span>` {
+		t.Error(idle)
+	}
+	thinking, _ := r.Status(views.Status{Kind: views.Thinking, Label: jobspec.LabelNarration})
+	if thinking != `<span class="status thinking" data-status="thinking">Generating narration…</span>` {
+		t.Error(thinking)
+	}
+	autoplay, _ := r.Status(views.Status{Kind: views.Autoplay, Label: "Autoplay: cycle 1/2 Generating narration…"})
+	if autoplay != `<span class="status thinking autoplay" data-status="autoplay">Autoplay: cycle 1/2 Generating narration…</span>` {
+		t.Error(autoplay)
+	}
+	failed, _ := r.Status(views.Status{Kind: views.Failed, Failure: failure.Failure{Line: "Narrator failed — no narration was written", Raw: "x & y"}})
+	if !strings.HasPrefix(failed, `<div data-status="failed"><div class="error-disclosure">`) ||
+		!strings.Contains(failed, `<pre class="error-detail-raw">x &amp; y</pre>`) {
+		t.Error(failed)
+	}
+}
+
+func TestTheMoreActionsButtonIsDisabledOnRequest(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+	off, _ := r.MoreActions(true)
+	on, _ := r.MoreActions(false)
+	if !strings.Contains(off, `id="more-actions-btn"`) || !strings.Contains(off, " disabled>") || strings.Contains(on, " disabled>") {
+		t.Fatalf("%s\n%s", off, on)
+	}
+}
+
+func TestFailureBannerNamesTheDegradedRolesAndDetailsAll(t *testing.T) {
+	t.Parallel()
+	html, err := newRenderer(t).FailureBanner([]views.RoleHealth{
+		{Role: failure.Narrator, FailureID: 4, BackendModel: "m", LastError: "boom <x>"},
+		{Role: failure.Quantifier, BackendModel: "m"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`id="failure-banner-role-narrator" data-role="narrator" data-failure-id="4"`,
+		`Narrator failed — no narration was written`,
+		`<pre class="error-detail-raw">boom &lt;x&gt;</pre>`,
+		`<span class="error-role-ok">last call succeeded</span>`,
+		`(engine-wide role health)`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %s\nin %s", want, html)
+		}
+	}
+	if strings.Contains(html, "failure-banner-role-quantifier") {
+		t.Error("a healthy Role has no banner line")
+	}
+}
+
+// A change to the Markdown rules shows as a diff of the golden file.
+func TestDeathFlagOpeningMarkdownGolden(t *testing.T) {
+	t.Parallel()
+	data, err := datafiles.LoadShipped(os.DirFS("../../../../data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := data.Worlds[0]
+	for _, c := range data.Characters {
+		if c.WorldKey == w.Key {
+			w.Characters = append(w.Characters, c)
+		}
+	}
+	opening, _ := story.NewOpening(w, "Leon")
+	got := markdown.ToHTML(opening[0].Text, markdown.AllImages)
+	if images := strings.Count(got, "<img "); images != 12 {
+		t.Errorf("the opening shows %d images, want 12", images)
+	}
+	if hidden := markdown.ToHTML(opening[0].Text, markdown.NoImages); strings.Contains(hidden, "<img") {
+		t.Error("an image shows in text that is not the author's")
+	}
+	const golden = "testdata/death_flag_opening.golden.html"
+	if *update {
+		if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != string(want) {
+		t.Fatalf("the HTML differs from %s (run `go test ./internal/adapters/http/render -update` to rewrite it)\n got: %.600s\nwant: %.600s", golden, got, want)
+	}
+}
+
+// Renderers share one parsed template set. Under `go test -race`, renderers made at the
+// same time and used from many goroutines must neither race nor give different HTML.
+func TestRenderersRenderConcurrently(t *testing.T) {
+	t.Parallel()
+	const workers = 8
+	results := make([]string, workers)
+	var wg sync.WaitGroup
+	for i := range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			r, err := render.New()
+			if err != nil {
+				results[i] = "error: " + err.Error()
+				return
+			}
+			results[i], err = r.StoryLog(populatedLog())
+			if err != nil {
+				results[i] = "error: " + err.Error()
+			}
+		}()
+	}
+	wg.Wait()
+	for i, got := range results {
+		if strings.HasPrefix(got, "error: ") || got == "" || got != results[0] {
+			t.Errorf("renderer %d gave %q, the first gave %q", i, got, results[0])
+		}
+	}
+}

@@ -1,0 +1,1244 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Page } from "@playwright/test";
+import { needsLayout } from "./support/chromium";
+import { acceptDialogs } from "./support/dialogs";
+import { expect, gameOf, openDashboard, sendAction, test, waitForScreen } from "./support/fixtures";
+import {
+  askNow,
+  bumpRevision,
+  holdRoutes,
+  holdScreenLoads,
+  pollUntilCount,
+  pollUntilReady,
+  recordScreenLoads,
+  slowTheTimer,
+  waitUntilEngineIdle,
+  keepTheTimer,
+} from "./support/screen";
+
+const ENTRIES = "#story-log .log-entry[data-id]";
+const SLOW_IMAGE_URL = "**/data/images/death_flag/game.png";
+const SLOW_IMAGE_SELECTOR = 'img[src="data/images/death_flag/game.png"]';
+
+interface Scroll {
+  overflows: boolean;
+  bottomGap: number;
+  scrollTop: number;
+  entries: number;
+  newestInView: boolean;
+  newestTailBelowView: boolean;
+}
+
+async function readScroll(page: Page): Promise<Scroll> {
+  return page.evaluate((entries) => {
+    const log = document.getElementById("story-log")!;
+    const all = log.querySelectorAll(entries);
+    const newest = all[all.length - 1]?.getBoundingClientRect();
+    const view = log.getBoundingClientRect();
+    return {
+      overflows: log.scrollHeight > log.clientHeight,
+      bottomGap: log.scrollHeight - log.scrollTop - log.clientHeight,
+      scrollTop: log.scrollTop,
+      entries: all.length,
+      newestInView: !!newest && newest.bottom > view.top && newest.top < view.bottom,
+      newestTailBelowView: !!newest && newest.bottom > view.bottom,
+    };
+  }, ENTRIES);
+}
+
+async function waitForLoadedImages(page: Page): Promise<void> {
+  await page.waitForFunction(
+    (entries) => [...document.querySelectorAll(entries + " img")].every((img) => (img as HTMLImageElement).complete),
+    ENTRIES,
+  );
+}
+
+async function scrollStoryLogAndSettle(page: Page, position: number | "bottom"): Promise<void> {
+  await page.evaluate((pos) => {
+    return new Promise<void>((resolve) => {
+      const log = document.getElementById("story-log")!;
+      log.scrollTop = pos === "bottom" ? log.scrollHeight : pos;
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+  }, position);
+}
+
+async function postExternalAction(page: Page, engineUrl: string, command: string): Promise<void> {
+  const game = await gameOf(page);
+  const sent = await page.request.post(engineUrl + "/action", {
+    form: { command },
+    headers: { "X-Chronicler-Game": game },
+  });
+  expect(sent.ok()).toBe(true);
+}
+
+async function enterEdit(page: Page, entrySelector: string): Promise<void> {
+  await page.locator(`${entrySelector} .edit-btn`).click();
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+}
+
+async function editMarks(page: Page): Promise<[boolean, boolean]> {
+  return page.evaluate(() => [
+    !!document.querySelector("#story-log .log-entry[data-editing]"),
+    document.getElementById("story-log")!.hasAttribute("data-editing-entry"),
+  ]);
+}
+
+async function waitTwoFrames(page: Page): Promise<void> {
+  await page.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+}
+
+// [docs/specs/browser_story_log.md] SCENARIO: 1
+test("clicking the edit button activates edit mode", async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+
+  await page.locator(`${ENTRIES} .edit-btn`).first().click();
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 2
+test("cancelling edit restores the original text", async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+
+  const textLocator = page.locator(".log-entry.narration .text").first();
+  const original = await textLocator.innerText();
+  expect(original.length).toBeGreaterThan(0);
+
+  await enterEdit(page, "#entry-1");
+  await page.locator("#edit-textarea").fill("Modified text for testing");
+  await page.locator("[data-editing] .cancel-btn").click();
+
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  expect(await textLocator.innerText()).toBe(original);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 3
+test("an entry in edit survives loads of the story log, and the rest of the log loads", async ({ page, launch }) => {
+  const engine = await launch({ narration: [{ text: "Narration that arrived during the edit." }] });
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+
+  await enterEdit(page, "#entry-1");
+  await page.locator("#edit-textarea").fill("A draft that a load must not erase");
+
+  await postExternalAction(page, engine.url, "look around");
+  await waitUntilEngineIdle(page, engine);
+  await askNow(page);
+
+  await expect(page.locator("#story-log")).toContainText("Narration that arrived during the edit.");
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  await expect(page.locator("#edit-textarea")).toHaveValue("A draft that a load must not erase");
+  expect(await editMarks(page)).toEqual([true, true]);
+  await expect(page.locator("#entry-1[data-editing]")).toHaveCount(1);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 4
+test("a failed save restores the entry and unlocks the log", async ({ page, launch }) => {
+  const engine = await launch({ narration: [{ text: "First response." }] });
+  await openDashboard(page, engine);
+  await sendAction(page, "look around");
+  await expect(page.locator(ENTRIES)).toHaveCount(3);
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  const original = await page.locator("#entry-3 .text").innerText();
+  await enterEdit(page, "#entry-3");
+  expect(await editMarks(page)).toEqual([true, true]);
+
+  const otherLocked = await page.evaluate(() => {
+    const other = document.querySelector("#entry-2 .edit-btn")!;
+    const style = getComputedStyle(other);
+    return style.pointerEvents === "none" && Number(style.opacity) < 1;
+  });
+  expect(otherLocked).toBe(true);
+
+  await page.route(
+    "**/history/*",
+    (route) => route.fulfill({ status: 500, body: "The edit was not saved.\nSave failed." }),
+    { times: 1 },
+  );
+
+  await page.locator("#edit-textarea").fill("Modified text that fails to save");
+  await page.locator("[data-editing] .save-btn").click();
+
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  expect(await page.locator("#entry-3 .text").innerText()).toBe(original);
+
+  const controlsRestored = await page.evaluate(() => {
+    const entry = document.getElementById("entry-3")!;
+    const edit = entry.querySelector(".edit-btn")!;
+    const retry = entry.querySelector(".swipe-controls .swipe-btn:not([disabled])");
+    return getComputedStyle(edit).display !== "none" && !!retry;
+  });
+  expect(controlsRestored).toBe(true);
+  expect(await editMarks(page)).toEqual([false, false]);
+
+  await page.locator("#entry-2 .edit-btn").click();
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  await expect(page.locator("#entry-2[data-editing]")).toHaveCount(1);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 5
+test("the edit textarea fits the entry and takes focus", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+
+  await enterEdit(page, "#entry-1");
+  const textarea = page.locator("#edit-textarea");
+  await expect(textarea).toBeFocused();
+
+  await textarea.fill("A short edit.");
+  const shortMeasure = await page.evaluate(() => {
+    const ta = document.getElementById("edit-textarea")!;
+    return { client: ta.clientHeight, scroll: ta.scrollHeight };
+  });
+  expect(shortMeasure.scroll).toBeLessThanOrEqual(shortMeasure.client + 1);
+
+  await textarea.fill("A line of text for the cap check.\n".repeat(120));
+  const longMeasure = await page.evaluate(() => {
+    const ta = document.getElementById("edit-textarea")!;
+    return { client: ta.clientHeight, scroll: ta.scrollHeight, viewport: window.innerHeight };
+  });
+  expect(longMeasure.client).toBeLessThanOrEqual(longMeasure.viewport * 0.5 + 1);
+  expect(longMeasure.scroll).toBeGreaterThan(longMeasure.client);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 6
+test("escape cancels edit mode", async ({ page, launch }) => {
+  const engine = await launch({ narration: [{ text: "Arrival while editing." }] });
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  const loads = recordScreenLoads(page);
+
+  const original = await page.locator("#entry-1 .text").innerText();
+  await enterEdit(page, "#entry-1");
+  const textarea = page.locator("#edit-textarea");
+  await textarea.fill("Modified text that Escape abandons");
+
+  await postExternalAction(page, engine.url, "look around");
+  await waitUntilEngineIdle(page, engine);
+  const loadsBeforeEscape = loads.length;
+
+  await textarea.press("Escape");
+
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  expect(await page.locator("#entry-1 .text").innerText()).toBe(original);
+  await expect(page.locator("#entry-1 .edit-btn")).toBeVisible();
+  await expect(page.locator("#entry-1 .edit-btn")).toBeFocused();
+
+  await expect.poll(() => loads.slice(loadsBeforeEscape).some((l) => l.written.includes("story-log"))).toBe(true);
+  await expect(page.locator("#story-log")).toContainText("Arrival while editing.");
+  await expect(page.locator("#entry-1 .edit-btn")).toBeFocused();
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 7
+test("ctrl+enter saves the edit", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+
+  const savedBodies: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() === "POST" && new URL(req.url()).pathname.startsWith("/history/")) {
+      savedBodies.push(new URLSearchParams(req.postData() ?? "").get("text") ?? "");
+    }
+  });
+
+  for (const [shortcut, text] of [
+    ["Control+Enter", "Ctrl+Enter text"],
+    ["Meta+Enter", "Cmd+Enter text"],
+  ] as const) {
+    await enterEdit(page, "#entry-1");
+    const textarea = page.locator("#edit-textarea");
+    await textarea.fill(text);
+    await textarea.press(shortcut);
+    await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  }
+  expect(savedBodies).toEqual(["Ctrl+Enter text", "Cmd+Enter text"]);
+
+  const held = holdScreenLoads(page);
+  await held.start();
+  await enterEdit(page, "#entry-1");
+  const textarea = page.locator("#edit-textarea");
+  await textarea.fill("Saved text");
+  await textarea.press("Control+Enter");
+
+  await held.waitForHeld();
+  await expect(page.locator("#entry-1[data-editing]")).toHaveCount(0);
+  await expect(textarea).toBeVisible();
+
+  await textarea.press("Control+Enter");
+  await held.release();
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  expect(savedBodies).toEqual(["Ctrl+Enter text", "Cmd+Enter text", "Saved text"]);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 8
+test("editing locks the entry's swipe controls", async ({ page, launch }) => {
+  const engine = await launch({
+    narration: [{ text: "First narration." }, { text: "Second narration." }],
+  });
+  // This test counts requests.
+  await keepTheTimer(page);
+  await openDashboard(page, engine);
+  await sendAction(page, "look around");
+  await expect(page.locator(ENTRIES)).toHaveCount(3);
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  let retryRequests = 0;
+  page.on("request", (req) => {
+    if (new URL(req.url()).pathname === "/swipe/new") retryRequests += 1;
+  });
+
+  await enterEdit(page, "#entry-3");
+
+  const lockedState = await page.evaluate(() => {
+    const entry = document.getElementById("entry-3")!;
+    const buttons = Array.from(entry.querySelectorAll(".swipe-controls .action-btn"));
+    const editBtn = entry.querySelector(".edit-btn")!;
+    const retryBtn = entry.querySelector('.swipe-controls .swipe-btn[title="Retry"]') as HTMLElement;
+    retryBtn.click();
+    return {
+      hasDataEditing: entry.hasAttribute("data-editing"),
+      hasButtons: buttons.length > 0,
+      allPointerNone: buttons.every((b) => getComputedStyle(b).pointerEvents === "none"),
+      editHidden: getComputedStyle(editBtn).display === "none",
+    };
+  });
+  expect(lockedState).toEqual({
+    hasDataEditing: true,
+    hasButtons: true,
+    allPointerNone: true,
+    editHidden: true,
+  });
+  expect(retryRequests).toBe(0);
+
+  const restoredImmediately = await page.evaluate(() => {
+    (document.querySelector("[data-editing] .cancel-btn") as HTMLElement).click();
+    const entry = document.getElementById("entry-3")!;
+    const editBtn = entry.querySelector(".edit-btn")!;
+    const retryBtn = entry.querySelector('.swipe-controls .swipe-btn[title="Retry"]') as HTMLElement;
+    const restored = getComputedStyle(editBtn).display !== "none" && getComputedStyle(retryBtn).pointerEvents !== "none";
+    retryBtn.click();
+    return restored;
+  });
+  expect(restoredImmediately).toBe(true);
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  await expect(page.locator("#story-log .swipe-counter")).toHaveText("2 / 2");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  expect(retryRequests).toBe(1);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 9
+test("a text selection in the log survives a load", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  const loads = recordScreenLoads(page);
+
+  const selected = await page.evaluate(() => {
+    const text = document.querySelector(".log-entry.narration .text")!;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    (window as unknown as { __selectedNode: Element }).__selectedNode = text;
+    return selection.toString();
+  });
+  expect(selected.length).toBeGreaterThan(0);
+
+  for (let i = 0; i < 2; i++) {
+    const before = loads.length;
+    await bumpRevision(page, engine);
+    await askNow(page);
+    await expect.poll(() => loads.slice(before).some((l) => l.written.includes("story-log"))).toBe(true);
+  }
+
+  const check = await page.evaluate(() => {
+    const selection = window.getSelection();
+    const text = document.querySelector(".log-entry.narration .text");
+    return {
+      selected: selection ? selection.toString() : "",
+      sameNode: text === (window as unknown as { __selectedNode: Element }).__selectedNode,
+    };
+  });
+  expect(check.selected).toBe(selected);
+  expect(check.sameNode).toBe(true);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 10
+test("focus inside a log entry survives a load", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await sendAction(page, "look around");
+  await pollUntilCount(page, page.locator(ENTRIES), 3);
+  await pollUntilReady(page);
+
+  const loads = recordScreenLoads(page);
+  const retry = page.locator('#entry-3 .swipe-btn[title="Retry"]');
+  await retry.focus();
+  await page.evaluate(() => {
+    const btn = document.querySelector('#entry-3 .swipe-btn[title="Retry"]')!;
+    (window as unknown as { __focusedBtn: Element; __focusedEntry: Element }).__focusedBtn = btn;
+    (window as unknown as { __focusedEntry: Element }).__focusedEntry = btn.closest(".log-entry")!;
+  });
+
+  for (let i = 0; i < 2; i++) {
+    const before = loads.length;
+    await bumpRevision(page, engine);
+    await askNow(page);
+    await expect.poll(() => loads.slice(before).some((l) => l.written.includes("story-log"))).toBe(true);
+  }
+
+  const check = await page.evaluate(() => {
+    const btn = document.querySelector('#entry-3 .swipe-btn[title="Retry"]')!;
+    const entry = btn.closest(".log-entry")!;
+    const w = window as unknown as { __focusedBtn: Element; __focusedEntry: Element };
+    return {
+      stillFocused: document.activeElement === btn,
+      sameControl: btn === w.__focusedBtn,
+      sameEntry: entry === w.__focusedEntry,
+    };
+  });
+  expect(check).toEqual({ stillFocused: true, sameControl: true, sameEntry: true });
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 11
+test("the story log is keyboard-scrollable", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await page.route("**/data/images/**", () => {});
+  await openDashboard(page, engine);
+
+  const info = await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    return {
+      tabindex: log.getAttribute("tabindex"),
+      ariaLabel: log.getAttribute("aria-label") ?? "",
+      overflows: log.scrollHeight > log.clientHeight,
+    };
+  });
+  expect(info.tabindex).toBe("0");
+  expect(info.ariaLabel.length).toBeGreaterThan(0);
+  expect(info.overflows).toBe(true);
+
+  await scrollStoryLogAndSettle(page, 0);
+  await page.locator("#story-log").focus();
+  await expect(page.locator("#story-log")).toBeFocused();
+
+  const before = await page.evaluate(() => document.getElementById("story-log")!.scrollTop);
+  await expect
+    .poll(async () => {
+      await page.keyboard.press("ArrowDown");
+      return page.evaluate(() => document.getElementById("story-log")!.scrollTop);
+    })
+    .toBeGreaterThan(before);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 12
+test("a load that drops the oldest entry keeps the rest", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await sendAction(page, "look around");
+  await pollUntilCount(page, page.locator(ENTRIES), 3);
+  await pollUntilReady(page);
+
+  await page.evaluate(() => {
+    (window as unknown as { __survivors: Element[] }).__survivors = Array.from(
+      document.querySelectorAll("#story-log .log-entry[data-id]"),
+    ).slice(1);
+  });
+
+  // Simulate the server dropping the oldest entry once the story window shifts.
+  await page.route(
+    "**/screen?*",
+    async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      const patched = body.replace(
+        /<div class="log-entry [^"]*" id="entry-1"[\s\S]*?(?=<div class="log-entry [^"]*" id="entry-2")/,
+        "",
+      );
+      expect(patched).not.toBe(body);
+      await route.fulfill({ response, body: patched });
+    },
+    { times: 1 },
+  );
+
+  await bumpRevision(page, engine);
+  await askNow(page);
+
+  await expect(page.locator(ENTRIES)).toHaveCount(2);
+  await expect(page.locator("#entry-1")).toHaveCount(0);
+
+  const kept = await page.evaluate(() => {
+    const now = Array.from(document.querySelectorAll("#story-log .log-entry[data-id]"));
+    const before = (window as unknown as { __survivors: Element[] }).__survivors;
+    return now.length === before.length && now.every((el, i) => el === before[i]);
+  });
+  expect(kept).toBe(true);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 13
+test("editing locks the other entries' edit controls", async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+  await sendAction(page, "look around");
+  await expect(page.locator(ENTRIES)).toHaveCount(3);
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  await enterEdit(page, "#entry-3");
+
+  const locked = await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    const other = document.querySelector("#entry-2 .edit-btn") as HTMLElement;
+    const style = getComputedStyle(other);
+    other.click();
+    return {
+      logMarked: log.hasAttribute("data-editing-entry"),
+      pointerNone: style.pointerEvents === "none",
+      dimmed: Number(style.opacity) < 1,
+      textareaCount: document.querySelectorAll("#edit-textarea").length,
+      otherMarked: document.getElementById("entry-2")!.hasAttribute("data-editing"),
+    };
+  });
+  expect(locked).toEqual({
+    logMarked: true,
+    pointerNone: true,
+    dimmed: true,
+    textareaCount: 1,
+    otherMarked: false,
+  });
+
+  const unlockedImmediately = await page.evaluate(() => {
+    (document.querySelector("[data-editing] .cancel-btn") as HTMLElement).click();
+    const log = document.getElementById("story-log")!;
+    const other = document.querySelector("#entry-2 .edit-btn")!;
+    return !log.hasAttribute("data-editing-entry") && getComputedStyle(other).pointerEvents !== "none";
+  });
+  expect(unlockedImmediately).toBe(true);
+
+  await page.locator("#entry-2 .edit-btn").click();
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  await expect(page.locator("#entry-2[data-editing]")).toHaveCount(1);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 14
+test("a successful save holds the edit lock until the load re-renders", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await sendAction(page, "look around");
+  await pollUntilCount(page, page.locator(ENTRIES), 3);
+  await pollUntilReady(page);
+
+  await page.evaluate(() => {
+    (window as unknown as { __earlyUnlock: boolean }).__earlyUnlock = false;
+    const log = document.getElementById("story-log")!;
+    const observer = new MutationObserver(() => {
+      if (!document.getElementById("edit-textarea")) return;
+      const swipe = document.querySelector("#entry-3 .swipe-controls .action-btn");
+      if (!log.hasAttribute("data-editing-entry") || (swipe && getComputedStyle(swipe).pointerEvents !== "none")) {
+        (window as unknown as { __earlyUnlock: boolean }).__earlyUnlock = true;
+      }
+    });
+    observer.observe(log, { subtree: true, childList: true, attributes: true });
+  });
+
+  await enterEdit(page, "#entry-3");
+  expect(await editMarks(page)).toEqual([true, true]);
+
+  const held = holdScreenLoads(page);
+  await held.start();
+
+  await page.locator("#edit-textarea").fill("Updated narration text.");
+  await page.locator("[data-editing] .save-btn").click();
+  await held.waitForHeld();
+
+  const whileHeld = await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    const swipe = document.querySelector("#entry-3 .swipe-controls .action-btn")!;
+    return {
+      hasEditor: !!document.getElementById("edit-textarea"),
+      hasLogMark: log.hasAttribute("data-editing-entry"),
+      swipePointerEvents: getComputedStyle(swipe).pointerEvents,
+    };
+  });
+  expect(whileHeld).toEqual({
+    hasEditor: true,
+    hasLogMark: true,
+    swipePointerEvents: "none",
+  });
+
+  await held.release();
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-editing-entry", "");
+  await expect(page.locator("#entry-3 .text")).toContainText("Updated narration text.");
+  expect(await page.evaluate(() => (window as unknown as { __earlyUnlock: boolean }).__earlyUnlock)).toBe(false);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 15
+test("a load that appends an entry follows the log's bottom", needsLayout, async ({ page, launch }) => {
+  const engine = await launch({ narration: [{ text: "A new dawn breaks over the courtyard." }] });
+  await openDashboard(page, engine);
+  // An image that loads after the scroll makes the log taller, so the test waits for all of them.
+  await waitForLoadedImages(page);
+  await scrollStoryLogAndSettle(page, "bottom");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "the test starts at the bottom").toBeLessThanOrEqual(8);
+  const before = await readScroll(page);
+  expect(before.overflows, "the opening overflows its container").toBe(true);
+
+  // The Action is sent outside the page, so the append comes from a load of the screen.
+  await postExternalAction(page, engine.url, "look at the courtyard");
+
+  await expect(page.locator("#story-log")).toContainText("A new dawn breaks over the courtyard.");
+  await expect.poll(async () => (await readScroll(page)).entries).toBeGreaterThan(before.entries);
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "the log follows its bottom").toBeLessThanOrEqual(8);
+  expect((await readScroll(page)).newestInView, "the appended entry is in view").toBe(true);
+});
+
+// The label of an event header is hidden text that lies outside the flow. It must lie inside
+// the log, or the page grows by the log's length and scrolls.
+// [docs/specs/browser_story_log.md] SCENARIO: 15
+test("a load that appends an event Narration follows the log's bottom and does not make the page scroll", needsLayout, async ({ page, launch }) => {
+  const road = Array.from({ length: 40 }, (_, i) => `Turn ${i + 1} of the road.`).join("\n\n");
+  const engine = await launch(
+    { narration: [{ text: road }, { text: "The gate swings open." }] },
+    { prepareData: prepareEventTrigger },
+  );
+  await openDashboard(page, engine);
+  await waitForLoadedImages(page);
+  await scrollStoryLogAndSettle(page, "bottom");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "the test starts at the bottom").toBeLessThanOrEqual(8);
+
+  await postExternalAction(page, engine.url, "open the gate");
+
+  await expect(page.locator("#story-log .event-header")).toContainText("The gate opens");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "the log follows its bottom").toBeLessThanOrEqual(8);
+  const scrolled = await page.evaluate(() => {
+    window.scrollTo(0, 99999);
+    return { height: document.documentElement.scrollHeight, viewport: window.innerHeight, y: window.scrollY };
+  });
+  expect(scrolled.height, "the page does not grow past the window").toBeLessThanOrEqual(scrolled.viewport);
+  expect(scrolled.y, "the page stays at its top").toBe(0);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 16
+test("a load that appends an entry leaves a scrolled-up log alone", needsLayout, async ({ page, launch }) => {
+  const engine = await launch({ narration: [{ text: "A new dawn breaks over the courtyard." }] });
+  await openDashboard(page, engine);
+  await waitForLoadedImages(page);
+  await scrollStoryLogAndSettle(page, 0);
+
+  const before = await readScroll(page);
+  expect(before.overflows, "the opening overflows its container").toBe(true);
+  expect(before.bottomGap, "the test starts scrolled away from the bottom").toBeGreaterThan(8);
+
+  await postExternalAction(page, engine.url, "look at the courtyard");
+
+  await expect(page.locator("#story-log")).toContainText("A new dawn breaks over the courtyard.");
+  await expect.poll(async () => (await readScroll(page)).entries).toBeGreaterThan(before.entries);
+
+  const after = await readScroll(page);
+  expect(after.scrollTop).toBe(before.scrollTop);
+  expect(after.newestTailBelowView, "the bottom of the appended entry stays below the fold").toBe(true);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 17
+test("a successful delete keeps keyboard focus in the log", async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+  await sendAction(page, "look around");
+  await expect(page.locator(ENTRIES)).toHaveCount(3);
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  await acceptDialogs(page);
+
+  const deleteBtn = page.locator(`${ENTRIES} .delete-btn`).last();
+  await deleteBtn.focus();
+  await deleteBtn.click();
+
+  await expect(page.locator(ENTRIES)).toHaveCount(2);
+  await expect(page.locator(`${ENTRIES} .edit-btn`).last()).toBeFocused();
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 18
+test("the first load swap leaves the log at its bottom", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  // The scenario is about the swap, so no image arrives to grow the log after it. A log whose
+  // images arrive in one burst can end short of its bottom (a defect of the dashboard, filed
+  // apart from this scenario): that is not what this scenario claims. A held request leaves
+  // the image at zero height, matching a text-only log.
+  await page.route("**/data/images/**", () => {});
+  await openDashboard(page, engine);
+
+  const loaded = await readScroll(page);
+  expect(loaded.overflows, "the opening overflows its container").toBe(true);
+  await expect.poll(async () => (await readScroll(page)).bottomGap).toBeLessThanOrEqual(8);
+  expect((await readScroll(page)).newestInView, "the newest entry is in view").toBe(true);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 19
+test("an invalid answer to a save reports in the slot of the entry and keeps the draft", async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+
+  await enterEdit(page, "#entry-1");
+  await page.locator("#edit-textarea").fill("A draft that the engine does not accept");
+
+  await page.route(
+    "**/history/*",
+    (route) => route.fulfill({ status: 400, body: "The edit was not saved: The value is not allowed." }),
+    { times: 1 },
+  );
+  await page.locator("[data-editing] .save-btn").click();
+
+  const editSlot = page.locator("#story-log [data-editing] .edit-actions > [data-error-slot]");
+  await expect(editSlot).toBeVisible();
+  await expect(editSlot.locator(".error-disclosure-text")).toHaveText(
+    "The edit was not saved: The value is not allowed.",
+  );
+  await expect(page.locator("#notice")).toBeHidden();
+  await expect(page.locator("#edit-textarea")).toHaveValue("A draft that the engine does not accept");
+  expect(await editMarks(page)).toEqual([true, true]);
+
+  await page.locator("[data-editing] .cancel-btn").click();
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  const slot = page.locator("#entry-1 .edit-actions > [data-error-slot]");
+  await expect(slot).toBeHidden();
+  await expect(slot.locator(".error-disclosure")).toHaveCount(0);
+});
+
+function prepareShortHistoryLimit(dataDir: string, maxHistoryTokens: number): void {
+  const path = join(dataDir, "settings.json");
+  const settings = JSON.parse(readFileSync(path, "utf8"));
+  settings.connections[0].max_history_tokens = maxHistoryTokens;
+  writeFileSync(path, JSON.stringify(settings));
+}
+
+/** A World whose one Trigger fires on the first Action, so that an event Narration follows. */
+function prepareEventTrigger(dataDir: string): void {
+  writeFileSync(
+    join(dataDir, "worlds/death_flag/triggers.json"),
+    JSON.stringify([{ key: "gate", repeat: false, narration: { name: "The gate opens", narration_prompt: "The gate opens." } }]),
+  );
+}
+
+async function readEndRow(page: Page, selector: string) {
+  return page.evaluate((sel) => {
+    const log = document.getElementById("story-log")!;
+    const line = log.querySelector(sel);
+    const entries = log.querySelectorAll(".log-entry[data-id]");
+    const newest = entries[entries.length - 1];
+    const view = log.getBoundingClientRect();
+    const box = line ? line.getBoundingClientRect() : null;
+    return {
+      present: !!line,
+      last: !!line && log.lastElementChild === line,
+      belowNewest: !!box && !!newest && box.top >= newest.getBoundingClientRect().bottom,
+      inView: !!box && box.top >= view.top && box.bottom <= view.bottom,
+      bottomGap: log.scrollHeight - log.scrollTop - log.clientHeight,
+      entries: entries.length,
+    };
+  }, selector);
+}
+
+// [docs/specs/browser_story_log.md] SCENARIO: 20
+test("a load that adds the story memory line follows the log's bottom", needsLayout, async ({ page, launch }) => {
+  const engine = await launch(
+    {
+      narration: [{ text: "The hall falls quiet as the clock strikes." }],
+      quantifier: [{ hold: true }],
+      memory: [
+        {
+          text: JSON.stringify({
+            entries: [
+              {
+                from: 1,
+                to: 1,
+                time: "Day 1",
+                place: "Estate",
+                took_part: [],
+                others: [],
+                what_happened: "Earlier events occurred.",
+              },
+            ],
+            card_changes: [],
+          }),
+          hold: true,
+        },
+      ],
+    },
+    { prepareData: (dir) => prepareShortHistoryLimit(dir, 1_500) },
+  );
+  await openDashboard(page, engine);
+  await waitForLoadedImages(page);
+  await scrollStoryLogAndSettle(page, "bottom");
+
+  const before = await readScroll(page);
+  expect(before.overflows, "the opening overflows its container").toBe(true);
+  expect(before.bottomGap).toBeLessThanOrEqual(8);
+
+  await sendAction(page, "look at the hall");
+  await expect(page.locator(ENTRIES)).toHaveCount(3);
+  await expect(page.locator("#story-log .story-memory-line")).toHaveCount(0);
+
+  await engine.release("quantifier");
+  await expect(page.locator("#status-display")).toContainText("Writing the story memory", { timeout: 10_000 });
+  await expect(page.locator("#story-log .story-memory-line")).toBeVisible();
+  await expect.poll(async () => (await readEndRow(page, ".story-memory-line")).bottomGap).toBeLessThanOrEqual(8);
+
+  const during = await readEndRow(page, ".story-memory-line");
+  expect(during.present).toBe(true);
+  expect(during.last).toBe(true);
+  expect(during.belowNewest).toBe(true);
+  expect(during.inView).toBe(true);
+  expect(during.entries).toBe(3);
+
+  await engine.release("memory");
+  await expect(page.locator("#status-display")).toHaveText("Ready", { timeout: 10_000 });
+  await expect(page.locator("#story-log .story-memory-line")).toHaveCount(0);
+  await expect(page.locator(ENTRIES)).toHaveCount(3);
+});
+
+function prepareSingleOpeningPicture(dataDir: string): void {
+  const path = join(dataDir, "worlds/death_flag/world.json");
+  const world = JSON.parse(readFileSync(path, "utf8"));
+  const text: string = world.scenarios[0].text;
+  const plain = text.replace(/!\[[^\]]*\]\([^)]+\)\n*/g, "").trim();
+  world.scenarios[0].text = `${plain}\n\n![Game](data/images/death_flag/game.png)`;
+  writeFileSync(path, JSON.stringify(world));
+}
+
+async function readSlowImage(page: Page) {
+  return page.evaluate((sel) => {
+    const log = document.getElementById("story-log")!;
+    const picture = log.querySelector(sel) as HTMLImageElement | null;
+    const entry = picture ? picture.closest(".log-entry") : null;
+    return {
+      rendered: !!picture,
+      loaded: !!picture && picture.complete && picture.naturalWidth > 0,
+      height: picture ? picture.getBoundingClientRect().height : 0,
+      entryId: entry ? Number((entry as HTMLElement).dataset.id) : 0,
+      overflows: log.scrollHeight > log.clientHeight,
+      scrollTop: log.scrollTop,
+      bottomGap: log.scrollHeight - log.scrollTop - log.clientHeight,
+    };
+  }, SLOW_IMAGE_SELECTOR);
+}
+
+interface SlowImageLoadReading {
+  scrollTop: number;
+  bottomGap: number;
+  pictureInView: boolean;
+}
+
+async function installSlowImageLoadRecorder(page: Page): Promise<void> {
+  await page.evaluate((sel) => {
+    const w = window as unknown as { __slowImageLoadReadings?: SlowImageLoadReading[] };
+    w.__slowImageLoadReadings = [];
+    document.addEventListener(
+      "load",
+      (evt) => {
+        const log = document.getElementById("story-log");
+        const target = evt.target;
+        if (!(target instanceof HTMLImageElement)) return;
+        if (!log || !log.contains(target) || !target.matches(sel)) return;
+        const view = log.getBoundingClientRect();
+        const box = target.getBoundingClientRect();
+        w.__slowImageLoadReadings!.push({
+          scrollTop: log.scrollTop,
+          bottomGap: log.scrollHeight - log.scrollTop - log.clientHeight,
+          pictureInView: box.top < view.bottom && box.bottom > view.top,
+        });
+      },
+      true,
+    );
+  }, SLOW_IMAGE_SELECTOR);
+}
+
+async function waitForSlowImageLoadReading(page: Page): Promise<SlowImageLoadReading> {
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () => ((window as unknown as { __slowImageLoadReadings?: SlowImageLoadReading[] }).__slowImageLoadReadings ?? []).length,
+      ),
+    )
+    .toBeGreaterThanOrEqual(1);
+  return page.evaluate(() => {
+    const w = window as unknown as { __slowImageLoadReadings: SlowImageLoadReading[] };
+    return w.__slowImageLoadReadings.shift()!;
+  });
+}
+
+async function loadFirstScreenOfGame(page: Page): Promise<void> {
+  await page.locator('[data-tab="games"]').click();
+  await expect(page.locator(".games-panel")).toBeVisible();
+  await page.locator('[data-tab="game"]').click();
+  await expect(page.locator(ENTRIES).first()).toBeVisible();
+}
+
+async function waitForPendingSlowImage(page: Page): Promise<void> {
+  await expect.poll(async () => {
+    const img = await readSlowImage(page);
+    return img.rendered && !img.loaded;
+  }).toBe(true);
+  const img = await readSlowImage(page);
+  expect(img.height).toBeLessThan(30);
+}
+
+async function waitForLogBottom(page: Page): Promise<void> {
+  await expect.poll(async () => {
+    const img = await readSlowImage(page);
+    return img.overflows && img.bottomGap <= 8;
+  }).toBe(true);
+}
+
+// [docs/specs/browser_story_log.md] SCENARIO: 21
+test("a picture that arrives after the swap keeps a bottom-pinned log at its bottom", needsLayout, async ({ page, launch }) => {
+  // The shipped pictures: the one test that shows that the browser can draw one of them.
+  const engine = await launch({}, { prepareData: prepareSingleOpeningPicture, shippedImages: true });
+  const heldImage = holdRoutes(page, SLOW_IMAGE_URL);
+  await heldImage.start();
+  heldImage.setHeaderOverride({ "Cache-Control": "no-store" });
+
+  await openDashboard(page, engine);
+  await waitForPendingSlowImage(page);
+  expect((await readSlowImage(page)).entryId).toBe(1);
+  await waitForLogBottom(page);
+
+  await heldImage.release();
+  await expect.poll(async () => {
+    const img = await readSlowImage(page);
+    return img.loaded && img.height > 100 && img.bottomGap <= 8;
+  }).toBe(true);
+  expect((await readScroll(page)).newestInView).toBe(true);
+
+  await heldImage.start();
+  heldImage.setHeaderOverride({ "Cache-Control": "no-store" });
+  await page.reload();
+  await waitForScreen(page);
+  await waitForPendingSlowImage(page);
+  await waitForLogBottom(page);
+
+  await scrollStoryLogAndSettle(page, 0);
+  expect((await readScroll(page)).bottomGap).toBeGreaterThan(8);
+  await scrollStoryLogAndSettle(page, "bottom");
+  expect((await readScroll(page)).bottomGap).toBeLessThanOrEqual(8);
+
+  await installSlowImageLoadRecorder(page);
+  await heldImage.release();
+  await waitForSlowImageLoadReading(page);
+  await waitTwoFrames(page);
+  const after = await readSlowImage(page);
+  expect(after.height).toBeGreaterThan(100);
+  expect(after.bottomGap).toBeLessThanOrEqual(8);
+  expect((await readScroll(page)).newestInView).toBe(true);
+});
+
+const LONGER_LAST_ENTRY_TEXT =
+  "The tavern door swings shut behind you, and the cold of the pass comes with it. " +
+  "The innkeeper looks up from the same clean spot on the bar and says nothing, and the " +
+  "card player folds his hand as though he had lost on purpose. Above the village the bell " +
+  "rings once more, and this time every lamp in the room leans with it.\n\n" +
+  "The floorboards creak beneath your boots as you cross to the shuttered window and peer " +
+  "out at the empty street. Frost has settled along every sill, and a lantern swings from " +
+  "its iron hook at the corner of the square without anyone standing beneath it.";
+
+// [docs/specs/browser_story_log.md] SCENARIO: 22
+test("a picture that arrives after the swap leaves an unpinned log alone", needsLayout, async ({ page, launch }) => {
+  const engine = await launch({}, { prepareData: prepareSingleOpeningPicture });
+  const heldImage = holdRoutes(page, SLOW_IMAGE_URL);
+
+  const assertUnpinnedAfterImage = async (expectedScrollTop: number, checkBelowFold: boolean) => {
+    await installSlowImageLoadRecorder(page);
+    await heldImage.release();
+    const reading = await waitForSlowImageLoadReading(page);
+    await waitTwoFrames(page);
+    const after = await readSlowImage(page);
+    expect(after.height).toBeGreaterThan(100);
+    expect(reading.scrollTop).toBe(expectedScrollTop);
+    expect(reading.bottomGap).toBeGreaterThan(8);
+    if (checkBelowFold) {
+      expect(reading.pictureInView).toBe(false);
+    }
+    expect(after.scrollTop).toBe(expectedScrollTop);
+    expect(after.bottomGap).toBeGreaterThan(8);
+  };
+
+  const editOpeningText = async (text: string) => {
+    const game = await gameOf(page);
+    const saved = await page.request.post(engine.url + "/history/1", {
+      form: { text },
+      headers: { "X-Chronicler-Game": game },
+    });
+    expect(saved.ok()).toBe(true);
+  };
+
+  await heldImage.start();
+  heldImage.setHeaderOverride({ "Cache-Control": "no-store" });
+  await openDashboard(page, engine);
+  await waitForPendingSlowImage(page);
+  await waitForLogBottom(page);
+  const shortOpening = (await page.locator("#entry-1").getAttribute("data-raw-text")) ?? "";
+  expect(shortOpening).toContain("data/images/death_flag/game.png");
+
+  // 1. Scrolled away from the bottom before the picture arrives.
+  await scrollStoryLogAndSettle(page, 0);
+  const scrolledUp = await readScroll(page);
+  expect(scrolledUp.bottomGap).toBeGreaterThan(8);
+  await assertUnpinnedAfterImage(scrolledUp.scrollTop, true);
+
+  // 2. Grew the last entry without adding one before the picture arrives.
+  await heldImage.start();
+  heldImage.setHeaderOverride({ "Cache-Control": "no-store" });
+  await loadFirstScreenOfGame(page);
+  await waitForPendingSlowImage(page);
+  await waitForLogBottom(page);
+  const followed = await readScroll(page);
+
+  const longOpening = shortOpening.replace(
+    "![Game](data/images/death_flag/game.png)",
+    `${LONGER_LAST_ENTRY_TEXT}\n\n![Game](data/images/death_flag/game.png)`,
+  );
+  await editOpeningText(longOpening);
+  await expect(page.locator("#entry-1 .text")).toContainText("The floorboards creak beneath your boots");
+
+  const grown = await readScroll(page);
+  expect(grown.entries).toBe(followed.entries);
+  expect(grown.bottomGap).toBeGreaterThan(8);
+  expect(grown.scrollTop).toBe(followed.scrollTop);
+  await assertUnpinnedAfterImage(grown.scrollTop, true);
+
+  // 3. Returned to where an earlier follow stopped (after scrolling away) before the picture arrives.
+  await editOpeningText(shortOpening);
+  await expect(page.locator("#entry-1 .text")).not.toContainText("The floorboards creak beneath your boots");
+  await heldImage.start();
+  heldImage.setHeaderOverride({ "Cache-Control": "no-store" });
+  await loadFirstScreenOfGame(page);
+  await waitForPendingSlowImage(page);
+  await waitForLogBottom(page);
+  const followed2 = await readScroll(page);
+
+  await editOpeningText(longOpening);
+  await expect(page.locator("#entry-1 .text")).toContainText("The floorboards creak beneath your boots");
+
+  await scrollStoryLogAndSettle(page, 0);
+  expect((await readScroll(page)).scrollTop).toBe(0);
+  await scrollStoryLogAndSettle(page, followed2.scrollTop);
+  const returned = await readScroll(page);
+  expect(returned.scrollTop).toBe(followed2.scrollTop);
+  expect(returned.bottomGap).toBeGreaterThan(8);
+  await assertUnpinnedAfterImage(returned.scrollTop, true);
+
+  // 4. Holds an entry in edit before the picture arrives.
+  await sendAction(page, "look around");
+  await expect(page.locator(ENTRIES)).toHaveCount(3);
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  await heldImage.start();
+  heldImage.setHeaderOverride({ "Cache-Control": "no-store" });
+  await loadFirstScreenOfGame(page);
+  await waitForPendingSlowImage(page);
+  await enterEdit(page, "#entry-2");
+  await scrollStoryLogAndSettle(page, "bottom");
+  const atBottomEditing = await readScroll(page);
+  expect(atBottomEditing.bottomGap).toBeLessThanOrEqual(8);
+  await assertUnpinnedAfterImage(atBottomEditing.scrollTop, false);
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  await page.locator("[data-editing] .cancel-btn").click();
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 23
+test("a load that adds the pending input row follows the log's bottom", needsLayout, async ({ page, launch }) => {
+  const engine = await launch({ narration: [{ text: "The door swings open.", hold: true }] });
+  await openDashboard(page, engine);
+  await waitForLoadedImages(page);
+  await scrollStoryLogAndSettle(page, "bottom");
+
+  const before = await readScroll(page);
+  expect(before.overflows, "the opening overflows its container").toBe(true);
+  expect(before.bottomGap).toBeLessThanOrEqual(8);
+
+  await sendAction(page, "look at the door");
+
+  const pendingSel = '.log-entry.input[data-pending="input"]';
+  await expect(page.locator(`#story-log ${pendingSel}`)).toBeVisible();
+  await expect.poll(async () => (await readEndRow(page, pendingSel)).bottomGap).toBeLessThanOrEqual(8);
+
+  const shown = await readEndRow(page, pendingSel);
+  expect(shown.present).toBe(true);
+  expect(shown.last).toBe(true);
+  expect(shown.belowNewest).toBe(true);
+  expect(shown.inView).toBe(true);
+  expect(shown.entries).toBe(before.entries);
+
+  await engine.release("narration");
+  await expect(page.locator("#status-display")).toHaveText("Ready", { timeout: 10_000 });
+});
+
+const LATE_IMAGE_LOAD_MS = 400;
+
+/** Simulates a browser finishing several pictures together and delivering their load events after the log has already grown. */
+async function delayStoryLogImageLoadEvents(page: Page): Promise<void> {
+  await page.addInitScript((delay) => {
+    const w = window as unknown as { __replayedImageLoads?: number };
+    w.__replayedImageLoads = 0;
+    document.addEventListener(
+      "load",
+      (evt) => {
+        const image = evt.target;
+        if (!(image instanceof HTMLImageElement) || !image.closest("#story-log")) return;
+        if ((evt as Event & { __replayed?: boolean }).__replayed) return;
+        evt.stopImmediatePropagation();
+        setTimeout(() => {
+          const replay = new Event("load") as Event & { __replayed?: boolean };
+          replay.__replayed = true;
+          image.dispatchEvent(replay);
+          w.__replayedImageLoads = (w.__replayedImageLoads ?? 0) + 1;
+        }, delay);
+      },
+      true,
+    );
+  }, LATE_IMAGE_LOAD_MS);
+}
+
+// [docs/specs/browser_story_log.md] SCENARIO: 24
+test("pictures that load late leave a bottom-pinned log at its bottom", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await delayStoryLogImageLoadEvents(page);
+  await openDashboard(page, engine);
+
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const images = Array.from(document.querySelectorAll<HTMLImageElement>("#story-log img"));
+        const replayed = (window as unknown as { __replayedImageLoads?: number }).__replayedImageLoads ?? 0;
+        return images.length > 0 && images.every((img) => img.complete) && replayed >= images.length;
+      }),
+    )
+    .toBe(true);
+  await waitTwoFrames(page);
+
+  const loaded = await readScroll(page);
+  expect(loaded.overflows, "the opening overflows its container").toBe(true);
+  expect(loaded.bottomGap, "the log ends at its bottom").toBeLessThanOrEqual(8);
+  expect(loaded.newestInView, "the newest entry is in view").toBe(true);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 24
+test("pictures that fail to load leave a bottom-pinned log at its bottom", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  let failImages = () => {};
+  const failing = new Promise<void>((resolve) => (failImages = resolve));
+  await page.route("**/data/images/**", async (route) => {
+    await failing;
+    await route.fulfill({ status: 404, body: "" });
+  });
+  await openDashboard(page, engine);
+  await expect(page.locator("#story-log img").first()).toBeAttached();
+  await waitTwoFrames(page);
+  const held = await readScroll(page);
+
+  failImages();
+  await waitForLoadedImages(page);
+  await waitTwoFrames(page);
+
+  const failed = await readScroll(page);
+  expect(failed.scrollTop + failed.bottomGap, "the broken pictures grow the log").toBeGreaterThan(
+    held.scrollTop + held.bottomGap,
+  );
+  expect(failed.bottomGap, "the log ends at its bottom").toBeLessThanOrEqual(8);
+});
+
+interface VisibleText {
+  text: string;
+  top: number;
+}
+
+async function markVisibleText(page: Page): Promise<VisibleText[]> {
+  return page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    const view = log.getBoundingClientRect();
+    const lines: VisibleText[] = [];
+    const marked: Element[] = [];
+    for (const element of log.querySelectorAll(".log-entry .text *")) {
+      if ([...element.children].some((child) => (child.textContent ?? "").trim().length > 0)) continue;
+      const text = (element.textContent ?? "").trim().replace(/\s+/g, " ");
+      if (!text) continue;
+      const box = element.getBoundingClientRect();
+      if (box.bottom <= view.top || box.top >= view.bottom) continue;
+      marked.push(element);
+      lines.push({ text, top: box.top - view.top });
+    }
+    (window as unknown as { __readTextLines?: Element[] }).__readTextLines = marked;
+    return lines;
+  });
+}
+
+async function readMarkedText(page: Page): Promise<VisibleText[]> {
+  return page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    const view = log.getBoundingClientRect();
+    const marked = (window as unknown as { __readTextLines?: Element[] }).__readTextLines ?? [];
+    return marked.map((element) => ({
+      text: (element.textContent ?? "").trim().replace(/\s+/g, " "),
+      top: element.getBoundingClientRect().top - view.top,
+    }));
+  });
+}
+
+// [docs/specs/browser_story_log.md] SCENARIO: 25
+test("a scrolled-up log keeps the text the player reads still while pictures load above", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  const heldImages = holdRoutes(page, "**/data/images/**");
+  await heldImages.start();
+  await openDashboard(page, engine);
+
+  await expect.poll(async () => {
+    return page.evaluate(() => document.querySelectorAll("#story-log img").length > 0);
+  }).toBe(true);
+  expect(
+    await page.evaluate(() => document.getElementById("story-log")!.hasAttribute("data-pinned-to-bottom")),
+    "the opening pins the log to its bottom",
+  ).toBe(true);
+
+  // The wheel makes the player's own scroll, which unpins the log and hands the position to the
+  // browser's anchoring.
+  const box = (await page.locator("#story-log").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -1200);
+  await waitTwoFrames(page);
+  await expect
+    .poll(async () => page.evaluate(() => document.getElementById("story-log")!.hasAttribute("data-pinned-to-bottom")))
+    .toBe(false);
+
+  const before = await readScroll(page);
+  expect(before.bottomGap, "the log is scrolled away from its bottom").toBeGreaterThan(8);
+  const above = await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    const view = log.getBoundingClientRect();
+    return [...log.querySelectorAll("img")].filter((img) => img.getBoundingClientRect().bottom <= view.top).length;
+  });
+  expect(above, "pictures load above the viewport").toBeGreaterThan(0);
+  const linesBefore = await markVisibleText(page);
+  expect(linesBefore.length, "the player reads text in the viewport").toBeGreaterThan(0);
+
+  await heldImages.release();
+  await waitForLoadedImages(page);
+  await waitTwoFrames(page);
+
+  const linesAfter = await readMarkedText(page);
+  expect(linesAfter.length).toBe(linesBefore.length);
+  expect(
+    Math.abs(linesAfter[0].top - linesBefore[0].top),
+    `the text the player reads stays where it was: ${linesBefore[0].text}`,
+  ).toBeLessThanOrEqual(2);
+});

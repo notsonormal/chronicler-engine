@@ -1,0 +1,76 @@
+{
+  "connections": [
+    {
+      "id": "openrouter-gpt-4o-mini",
+      "name": "openrouter-gpt-4o-mini",
+      "provider": "OpenRouter",
+      "model": "openai/gpt-4o-mini",
+      "single_user_message": false
+    },
+    {
+      "id": "deepseek-v4-flash",
+      "name": "deepseek-v4-flash",
+      "provider": "OpenRouter",
+      "model": "deepseek/deepseek-v4-flash",
+      "single_user_message": false,
+      "reasoning_effort": "low"
+    },
+    {
+      "id": "opencode-go-deepseek-v4.1-flash",
+      "name": "opencode-go-deepseek-v4.1-flash",
+      "provider": "OpenCodeGo",
+      "model": "deepseek-v4.1-flash",
+      "single_user_message": false,
+      "reasoning_effort": "low"
+    },
+    {
+      "id": "opencode-go-glm-5.3-flash",
+      "name": "opencode-go-glm-5.3-flash",
+      "provider": "OpenCodeGo",
+      "model": "glm-5.3-flash",
+      "single_user_message": false,
+      "reasoning_effort": "low"
+    }
+  ],
+  "narration_connection_id": "opencode-go-deepseek-v4.1-flash",
+  "quantifier_connection_id": "opencode-go-deepseek-v4.1-flash",
+  "text_check": {
+    "mode": "Disabled",
+    "ignored_words": []
+  },
+  "agents": [
+    {
+      "name": "quantifier",
+      "agent_type": "quantifier",
+      "enabled": true
+    },
+    {
+      "name": "objective_check",
+      "agent_type": "objective_check",
+      "enabled": true
+    },
+    {
+      "name": "options",
+      "agent_type": "options",
+      "enabled": true
+    }
+  ],
+  "mode_preset_registry": [
+    {
+      "mode": "novel",
+      "system_prompt_preset_id": "system_default",
+      "quantifier_prompt_preset_id": "quantifier_default",
+      "objective_check_prompt_preset_id": "objective_check_default",
+      "impersonate_prompt_preset_id": "impersonate_default",
+      "options_prompt_preset_id": "options_default"
+    },
+    {
+      "mode": "interactive_fiction",
+      "system_prompt_preset_id": "system_if_default",
+      "quantifier_prompt_preset_id": "quantifier_default",
+      "objective_check_prompt_preset_id": "objective_check_default",
+      "impersonate_prompt_preset_id": "impersonate_if_default",
+      "options_prompt_preset_id": "options_if_default"
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+{{define "settings"}}
+<div class="settings-subtabs" role="tablist" aria-label="Settings sections">
+<button class="settings-subtab" role="tab" id="subtab-connections" aria-controls="settings-connections" aria-selected="true" data-keep="aria-selected">Connections<span class="subtab-marker-slot" id="subtab-connections-marker">{{if .Degraded}}<span class="subtab-degraded-marker" aria-hidden="true" title="A role is degraded (engine-wide role health)"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg></span>{{end}}</span></button>
+<button class="settings-subtab" role="tab" id="subtab-text-check" aria-controls="settings-text-check" aria-selected="false" data-keep="aria-selected">Text Check</button>
+</div>
+<div class="settings-subtab-panel" id="settings-connections" role="tabpanel" aria-labelledby="subtab-connections" data-keep="hidden">
+{{range .MissingAPIKeyWarnings}}<p class="settings-key-warning">{{.Message}}</p>{{end}}
+<h3 class="section-heading">Roles</h3>
+<div class="role-rows">
+{{range .Roles}}
+<div class="role-row" id="role-row-{{.Role}}" data-role="{{.Role}}">
+<label class="role-name" for="role-select-{{.Role}}">{{.Label}}</label>
+<select id="role-select-{{.Role}}" name="connection_id" class="role-connection-select" hx-post="{{.SetRoute}}" hx-trigger="change" hx-swap="none" data-saved-flag="{{.SavedFlagID}}">
+{{range .Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+</select>
+<span class="role-saved saved-flag" id="{{.SavedFlagID}}" data-keep="data-saved"></span>
+<span class="role-health-slot" id="{{.HealthCellID}}">{{if .Health.LastError}}<span class="role-health degraded">Degraded</span><div class="error-disclosure"><span class="error-disclosure-message"><span class="error-disclosure-text">{{.Health.Summary}}</span></span><button type="button" class="error-details-toggle" aria-expanded="false" aria-controls="role-health-{{.Role}}-popover" data-keep="aria-expanded">Details</button><div class="error-detail-popover" id="role-health-{{.Role}}-popover" hidden data-keep="hidden style"><pre class="error-detail-raw">{{.Health.LastError}}</pre></div></div>{{else if or .Health.HasCalls .Health.BackendModel}}<span class="role-health healthy">Healthy</span>{{else}}<span class="role-health unknown">No calls yet</span>{{end}}</span>
+</div>
+{{end}}
+</div>
+<h3 class="section-heading">Connections</h3>
+<div class="connection-list">
+{{range .Connections}}
+<div class="connection-row" id="connection-{{.ID}}">
+<div class="connection-meta">
+<span class="connection-name">{{.Name}}</span>
+<span class="connection-provider">{{.ProviderLabel}} - {{.Model}}</span>
+</div>
+<div class="connection-roles">{{if .UsedByNarrator}}<span class="badge">Narrator</span>{{end}}{{if .UsedByQuantifier}}<span class="badge quantifier">Quantifier</span>{{end}}{{if .LacksAPIKey}}<span class="badge key-missing">No API key</span>{{end}}</div>
+<div class="connection-actions">
+<button type="button" id="connection-edit-open-{{.ID}}" hx-get="/fragment/connections/{{.ID}}/edit" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">Edit</button>
+<button type="button" id="connection-test-open-{{.ID}}" hx-post="/connections/{{.ID}}/test" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">Test</button>
+<button type="button" hx-post="/connections/{{.ID}}/delete" hx-confirm="Delete this connection?" hx-swap="none" class="btn-danger"{{if .DeleteTitle}} disabled title="{{.DeleteTitle}}"{{end}}>Delete</button>
+</div>
+</div>
+{{end}}
+</div>
+<div class="connection-add">
+<button type="button" id="connection-add-open" hx-get="/fragment/connections/new" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-primary">Add Connection</button>
+</div>
+</div>
+<div class="settings-subtab-panel" id="settings-text-check" role="tabpanel" aria-labelledby="subtab-text-check" hidden data-keep="hidden">
+<div class="connection-card" id="text-check-card">
+<div class="card-header">
+<span class="card-title">Spell &amp; Grammar Check</span>
+<span class="text-check-status saved-flag" id="text-check-status" data-keep="data-saved"></span>
+</div>
+<div class="card-details">Check player input for spelling and grammar issues before sending to the LLM.</div>
+<form class="text-check-form" hx-post="/settings/text-check" hx-trigger="change" hx-swap="none" data-autosave data-saved-flag="text-check-status">
+<div class="form-group">
+<label for="check_mode">Check Mode</label>
+<select name="check_mode" id="check_mode">
+{{range .TextCheckOptions}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+</select>
+</div>
+</form>
+</div>
+</div>
+{{end}}
+
+{{define "connection-form"}}
+<div class="connection-form" data-dialog-form>
+<h2 id="edit-dialog-title">{{if .Editing}}Edit {{.Name}}{{else}}Add Connection{{end}}</h2>
+<form hx-post="{{.FormAction}}" hx-swap="none">
+<div class="form-group">
+<label for="conn_name">Name</label>
+<input type="text" id="conn_name" name="conn_name" value="{{.Name}}" placeholder="My OpenRouter" />
+</div>
+<div class="form-group">
+<label for="conn_provider">Provider</label>
+<select name="conn_provider" id="conn_provider">
+{{range .Providers}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+</select>
+</div>
+<div class="form-group">
+<label for="conn_model">Model</label>
+<input type="text" id="conn_model" name="conn_model" value="{{.Model}}" placeholder="openai/gpt-4o-mini" />
+</div>
+<div class="form-group">
+<label for="conn_max_context_tokens">Context window (tokens)</label>
+<input type="number" id="conn_max_context_tokens" name="conn_max_context_tokens" value="{{.MaxContextTokens}}" min="1" placeholder="Empty uses the provider default" />
+</div>
+<div class="form-group">
+<label for="conn_max_history_tokens">History (tokens)</label>
+<input type="number" id="conn_max_history_tokens" name="conn_max_history_tokens" value="{{.MaxHistoryTokens}}" min="1" placeholder="Empty uses the default (24,576)" />
+</div>
+<div class="form-group">
+<label for="conn_max_output_tokens">Max output tokens</label>
+<input type="number" id="conn_max_output_tokens" name="conn_max_output_tokens" value="{{.MaxOutputTokens}}" min="1" placeholder="Empty uses the default (32,768)" />
+</div>
+<div class="form-group">
+<label for="conn_call_timeout_secs">Timeout (seconds)</label>
+<input type="number" id="conn_call_timeout_secs" name="conn_call_timeout_secs" value="{{.CallTimeoutSecs}}" min="1" placeholder="Empty uses the default (180)" />
+</div>
+<div class="form-group">
+<label for="conn_reasoning_effort">Reasoning effort</label>
+<select name="conn_reasoning_effort" id="conn_reasoning_effort">
+{{range .ReasoningEfforts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+</select>
+</div>
+<div class="form-group">
+<label for="conn_api_key">API Key</label>
+<input type="password" id="conn_api_key" name="conn_api_key" value="{{.APIKey}}" placeholder="(optional)" />
+</div>
+<div class="form-group">
+<label for="conn_base_url">Base URL</label>
+<input type="text" id="conn_base_url" name="conn_base_url" value="{{.BaseURL}}" placeholder="(optional)" />
+</div>
+<div class="form-group">
+<label class="checkbox-label"><input type="checkbox" name="single_user_message" value="true"{{if .SingleUserMessage}} checked{{end}} />Single User Message (merge system + user for models that ignore system prompts)</label>
+</div>
+<div class="form-group">
+<label for="conn_provider_order">Provider order (OpenRouter only)</label>
+<input type="text" id="conn_provider_order" name="conn_provider_order" value="{{.ProviderOrder}}" placeholder="deepinfra, novita — empty lets OpenRouter choose" />
+</div>
+<div class="form-group">
+<label class="checkbox-label"><input type="checkbox" name="pin_provider_order" value="true"{{if .PinProviderOrder}} checked{{end}} />Use only these providers (no fallback: a busy host fails the call)</label>
+</div>
+<div class="inline-error-slot" data-error-slot="connection-form" hidden></div>
+<div class="form-actions">
+<button type="submit" class="btn-primary">Save</button>
+<button type="button" class="btn-cyan" hx-post="/connections/test" hx-include="closest form" hx-target="next .connection-test-slot" hx-swap="innerHTML">Test</button>
+<button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>
+<div class="inline-error-slot connection-test-slot"></div>
+</form>
+</div>
+{{end}}
+
+{{define "connection-test-result"}}
+{{if .Error}}<div class="error-disclosure"><span class="error-disclosure-message"><span class="error-disclosure-text">The connection test failed.</span></span><button type="button" class="error-details-toggle" aria-expanded="false" aria-controls="{{.PopoverID}}" data-keep="aria-expanded">Details</button><div class="error-detail-popover" id="{{.PopoverID}}" hidden data-keep="hidden style"><pre class="error-detail-raw">{{.Error}}</pre></div></div>{{else}}<div class="connection-test-result success">OK &middot; {{.BackendName}} {{.ModelName}} &middot; {{.ElapsedMs}} ms</div>{{end}}
+{{end}}
+
+{{define "connection-test-dialog"}}
+<div class="connection-test-dialog" data-dialog-form>
+<h2 id="edit-dialog-title">Test {{.ConnectionName}}</h2>
+{{template "connection-test-result" .Result}}
+<div class="form-actions">
+<button type="button" class="btn-cyan" data-close-dialog>Close</button>
+</div>
+</div>
+{{end}}

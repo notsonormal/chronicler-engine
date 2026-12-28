@@ -1,0 +1,90 @@
+package memstore
+
+import (
+	"context"
+	"errors"
+	"sort"
+
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+)
+
+func (s *memStore) GameRecords(_ context.Context, id ident.GameID) (rec ports.GameRecords, err error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	g, err := s.games.GameRecord(id)
+	if err != nil {
+		return rec, err
+	}
+	rec.Game = cloneGame(g.Game)
+	if rec.World, err = s.worldLocked(g.Game.WorldKey); err != nil {
+		return rec, err
+	}
+	if rec.Persona, err = s.personaLocked(g.Game.PersonaKey); err != nil {
+		return rec, err
+	}
+	rec.Characters = s.charactersLocked(g.Game.WorldKey)
+	if !s.hasSettings {
+		return rec, &ports.ReadError{Record: failure.RecordSettings, Err: ports.ErrMissingSettings}
+	}
+	rec.Settings = cloneSettings(s.settings)
+	rec.Story = g.StoryCopy()
+	rec.MemoryEntries = []story.MemoryEntry{}
+	for _, e := range g.Memories {
+		rec.MemoryEntries = append(rec.MemoryEntries, cloneMemoryEntry(e))
+	}
+	sortMemories(rec.MemoryEntries)
+	rec.CardChanges = []story.CardChange{}
+	for _, c := range g.Cards {
+		rec.CardChanges = append(rec.CardChanges, cloneCardChange(c))
+	}
+	sortCards(rec.CardChanges)
+	rec.LLMMessages = []story.LLMMessage{}
+	for _, m := range s.llmMessages {
+		if m.GameID != nil && *m.GameID == id {
+			rec.LLMMessages = append(rec.LLMMessages, cloneLLMMessage(m))
+		}
+	}
+	for _, slot := range rec.Game.Settings.Presets.Slots() {
+		p, err := s.presetLocked(slot.ID)
+		if errors.Is(err, errtext.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return rec, err
+		}
+		rec.Presets = append(rec.Presets, p)
+	}
+	return rec, nil
+}
+
+// sortMemories orders entries by owning message ID, swipe index, position, then ID ascending.
+func sortMemories(entries []story.MemoryEntry) {
+	sort.Slice(entries, func(i, j int) bool {
+		a, b := entries[i], entries[j]
+		if a.OwningMessageID != b.OwningMessageID {
+			return a.OwningMessageID < b.OwningMessageID
+		}
+		if a.OwningSwipeIndex != b.OwningSwipeIndex {
+			return a.OwningSwipeIndex < b.OwningSwipeIndex
+		}
+		if a.Position != b.Position {
+			return a.Position < b.Position
+		}
+		return a.ID < b.ID
+	})
+}
+
+// sortCards orders card changes by CreatedAt ascending, then ID ascending.
+func sortCards(cards []story.CardChange) {
+	sort.Slice(cards, func(i, j int) bool {
+		a, b := cards[i], cards[j]
+		if cmp := a.CreatedAt.UTC().Compare(b.CreatedAt.UTC()); cmp != 0 {
+			return cmp < 0
+		}
+		return a.ID < b.ID
+	})
+}

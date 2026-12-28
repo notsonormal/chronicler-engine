@@ -1,0 +1,51 @@
+version: "2"
+
+run:
+  tests: true
+
+linters:
+  default: none
+  # golangci-lint is the only run of the vet analyzers in the gate, so it also reads generated files.
+  exclusions:
+    generated: disable
+    rules:
+      # Two tests may say the same thing in the same way.
+      - path: _test\.go$
+        linters: [dupl]
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - errorlint
+    - exhaustive
+    - gochecksumtype
+    - unused
+    - ineffassign
+    - nilerr
+    - forcetypeassert
+    - bodyclose
+    - contextcheck
+    - unparam
+    - revive
+    - gocritic
+    - rowserrcheck
+    - sqlclosecheck
+    - durationcheck
+    - misspell
+    - dupl
+    - nolintlint
+  settings:
+    # In tokens: about 15 lines. It compares files of one package only.
+    dupl:
+      threshold: 100
+    nolintlint:
+      allow-unused: false
+      require-explanation: true
+      # A comment that turns every linter off would turn the vet analyzers off with them.
+      require-specific: true
+    exhaustive:
+      default-signifies-exhaustive: false
+    revive:
+      rules:
+        - name: context-as-argument
+        - name: redefines-builtin-id

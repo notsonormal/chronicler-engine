@@ -1,0 +1,11 @@
+{"step": "Start", "fields": {"games": ["g1", "g2", ""], "active": "g1", "exists": [true, true, false], "busy": [false, false, false], "sendHeld": [false, false, false]}}
+{"step": "JobStart", "fields": {"game": "g1", "rev": 1}}
+{"step": "Switch", "fields": {"game": "g2", "rev": 2}}
+{"step": "JobStart", "fields": {"game": "g2", "rev": 3}}
+{"step": "Stop", "fields": {"game": "g2", "rev": 4}}
+{"step": "JobCommit", "fields": {"game": "g1", "rev": 5}}
+{"step": "DropLate", "fields": {"game": "g2", "rev": 5}}
+{"step": "Delete", "fields": {"game": "g1", "rev": 6}}
+{"step": "Reset", "fields": {"game": "g2", "into": "g3", "rev": 7}}
+{"step": "Create", "fields": {"game": "g4", "rev": 8}}
+{"step": "SaveSettings", "fields": {"game": "g4", "rev": 9}}

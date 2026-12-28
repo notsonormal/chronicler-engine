@@ -1,0 +1,5 @@
+{"step": "Start", "fields": {"games": ["g1", "g2", "g3"], "active": "g2", "exists": [true, true, true], "busy": [false, false, false], "sendHeld": [false, false, false]}}
+{"step": "JobStart", "fields": {"game": "g1", "rev": 1}}
+{"step": "Delete", "fields": {"game": "g1", "rev": 2}}
+{"step": "Create", "fields": {"game": "g4", "rev": 3}}
+{"step": "DropLate", "fields": {"game": "g1", "rev": 3}}

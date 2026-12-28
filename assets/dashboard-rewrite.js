@@ -1,0 +1,315 @@
+function rewritePanel() {
+  return document.getElementById("rewrite-panel");
+}
+
+function rewritePart() {
+  const panel = rewritePanel();
+  return panel ? panel.querySelector('[data-part="rewrite-panel"]') : null;
+}
+
+function rewriteForm() {
+  return document.getElementById("rewrite-form");
+}
+
+function rewriteRequest() {
+  return document.getElementById("rewrite-request");
+}
+
+let rewriteKnownMessage = null;
+let rewriteKnownDraftIds = new Set();
+let rewriteSwapBefore = null;
+
+function resetRewriteScrollState() {
+  rewriteKnownMessage = null;
+  rewriteKnownDraftIds.clear();
+  rewriteSwapBefore = null;
+}
+
+function clearRewriteRefusal() {
+  clearInlineError(panelSlotOf(rewritePanel()));
+}
+
+// Drop the stamp so an unchanged server revision still loads the new Message.
+function showRewriteOf(message) {
+  const panel = rewritePanel();
+  const part = rewritePart();
+  const form = rewriteForm();
+  if (!panel || !part || !form) return;
+  const nextMessage = String(message);
+  const request = rewriteRequest();
+  if (request && part.dataset.rewriteMessage !== nextMessage) request.value = "";
+  panel.hidden = false;
+  part.hidden = false;
+  part.dataset.rewriteMessage = nextMessage;
+  part.replaceChildren();
+  resetRewriteScrollState();
+  form.elements.message.value = nextMessage;
+  clearRewriteRefusal();
+  syncRewriteForm();
+  forgetScreenStamp();
+  askNow();
+}
+
+function openRewrite(message) {
+  showRewriteOf(message);
+  const request = rewriteRequest();
+  if (request) request.focus();
+}
+
+function closeRewrite() {
+  const panel = rewritePanel();
+  const part = rewritePart();
+  if (!panel || !part) return;
+  panel.hidden = true;
+  part.hidden = true;
+  delete part.dataset.rewriteMessage;
+  part.replaceChildren();
+  resetRewriteScrollState();
+  const request = rewriteRequest();
+  if (request) request.value = "";
+  clearRewriteRefusal();
+}
+
+// A request in flight counts as busy: the load that shows its Job comes after it.
+function rewriteIsBusy() {
+  const part = rewritePart();
+  const body = part ? part.querySelector(".rewrite-body") : null;
+  const form = rewriteForm();
+  return (
+    !body ||
+    body.dataset.busy === "true" ||
+    (!!form && requestIsInFlight(form))
+  );
+}
+
+function rewriteCanSend() {
+  const request = rewriteRequest();
+  return !!request && request.value.trim() !== "" && !rewriteIsBusy();
+}
+
+// `aria-disabled` keeps the request's text and focus while a Draft is written.
+function syncRewriteForm() {
+  const request = rewriteRequest();
+  const send = document.getElementById("rewrite-send");
+  const busy = rewriteIsBusy();
+  if (request) {
+    request.readOnly = busy;
+    request.setAttribute("aria-disabled", String(busy));
+  }
+  if (send) send.setAttribute("aria-disabled", String(!rewriteCanSend()));
+}
+
+function sendRewriteRequest() {
+  const form = rewriteForm();
+  if (form && rewriteCanSend()) form.requestSubmit();
+}
+
+document.addEventListener("click", function (evt) {
+  const target = evt.target;
+  if (!(target instanceof Element)) return;
+  if (target.closest(".rewrite-close")) {
+    closeRewrite();
+    return;
+  }
+  const toggle = target.closest(".rewrite-diff-toggle");
+  if (toggle) {
+    const shown = toggle.getAttribute("aria-pressed") === "true";
+    toggle.setAttribute("aria-pressed", String(!shown));
+  }
+});
+
+// Capture phase stops blank or busy submits before htmx's bubble-phase listener sees them.
+document.addEventListener(
+  "submit",
+  function (evt) {
+    if (evt.target !== rewriteForm() || rewriteCanSend()) return;
+    evt.preventDefault();
+    evt.stopPropagation();
+  },
+  true,
+);
+
+document.addEventListener("keydown", function (evt) {
+  if (evt.target !== rewriteRequest() || evt.key !== "Enter" || evt.shiftKey) return;
+  if (evt.isComposing) return;
+  evt.preventDefault();
+  sendRewriteRequest();
+});
+
+document.addEventListener("input", function (evt) {
+  if (evt.target === rewriteRequest()) syncRewriteForm();
+});
+
+// `dashboard-screen.js` registers its `beforeSend` hold before this file loads, so
+// `requestIsInFlight` already reflects the new request here and clears before our `loadend`.
+document.body.addEventListener("htmx:beforeSend", function (evt) {
+  const detail = evt.detail;
+  if (!detail || detail.elt !== rewriteForm()) return;
+  syncRewriteForm();
+  if (detail.xhr) {
+    detail.xhr.addEventListener("loadend", syncRewriteForm);
+  }
+});
+
+document.body.addEventListener("htmx:afterRequest", function (evt) {
+  if (evt.detail.elt !== rewriteForm()) return;
+  const request = rewriteRequest();
+  if (evt.detail.successful && request) request.value = "";
+  syncRewriteForm();
+});
+
+// Prev/next controls name existing Drafts not currently in the DOM, so stepping through them does not look like a new Draft.
+function readDraftIdsInPart(part) {
+  const ids = new Set();
+  part.querySelectorAll(".rewrite-draft[data-draft]").forEach((el) => {
+    if (el.dataset.draft) ids.add(el.dataset.draft);
+  });
+  part
+    .querySelectorAll(".rewrite-draft-prev[hx-vals], .rewrite-draft-next[hx-vals]")
+    .forEach((btn) => {
+      try {
+        const vals = JSON.parse(btn.getAttribute("hx-vals"));
+        if (vals && vals.draft !== undefined && vals.draft !== null) {
+          ids.add(String(vals.draft));
+        }
+      } catch (_error) {}
+    });
+  return ids;
+}
+
+function findEntryWithNewDraft(part, knownDraftIds) {
+  const drafts = part.querySelectorAll(".rewrite-draft[data-draft]");
+  for (let i = drafts.length - 1; i >= 0; i -= 1) {
+    const id = drafts[i].dataset.draft;
+    if (id && !knownDraftIds.has(id)) {
+      return drafts[i].closest(".rewrite-turn");
+    }
+  }
+  return null;
+}
+
+function rewritePartPadding(part) {
+  const style = getComputedStyle(part);
+  return {
+    top: parseFloat(style.paddingTop) || 0,
+    bottom: parseFloat(style.paddingBottom) || 0,
+  };
+}
+
+function rewriteBoxInScrollContent(part, element) {
+  const partRect = part.getBoundingClientRect();
+  const rect = element.getBoundingClientRect();
+  return {
+    top: part.scrollTop + (rect.top - partRect.top),
+    bottom: part.scrollTop + (rect.bottom - partRect.top),
+  };
+}
+
+function scrollPendingEntryIntoView(part, entry) {
+  const request = entry.querySelector(".rewrite-request");
+  const pending = entry.querySelector(".rewrite-pending");
+  if (!pending) return;
+  const topBox = rewriteBoxInScrollContent(part, request || pending);
+  const bottomBox = rewriteBoxInScrollContent(part, pending);
+  const pad = rewritePartPadding(part);
+  const viewTop = part.scrollTop;
+  const viewBottom = viewTop + part.clientHeight;
+  if (topBox.top >= viewTop && bottomBox.bottom <= viewBottom) return;
+  if (bottomBox.bottom - topBox.top <= part.clientHeight) {
+    if (bottomBox.bottom > viewBottom) {
+      const ideal = Math.min(
+        topBox.top - pad.top,
+        bottomBox.bottom + pad.bottom - part.clientHeight,
+      );
+      const target =
+        bottomBox.bottom - ideal > part.clientHeight
+          ? bottomBox.bottom - part.clientHeight
+          : ideal;
+      part.scrollTop = Math.max(0, target);
+    } else if (topBox.top < viewTop) {
+      let target = Math.max(0, topBox.top - pad.top);
+      if (bottomBox.bottom - target > part.clientHeight) {
+        target = Math.max(0, bottomBox.bottom - part.clientHeight);
+      }
+      part.scrollTop = target;
+    }
+    return;
+  }
+  // When an existing Draft makes the entry taller than the view, keep the new pending line in view.
+  if (bottomBox.bottom > viewBottom) {
+    part.scrollTop = bottomBox.bottom + pad.bottom - part.clientHeight;
+  } else if (bottomBox.top < viewTop) {
+    part.scrollTop = Math.max(0, bottomBox.top - pad.top);
+  }
+}
+
+function scrollDraftIntoView(part, entry) {
+  const request = entry.querySelector(".rewrite-request");
+  const draft = entry.querySelector(".rewrite-draft");
+  if (!draft) return;
+  const topBox = rewriteBoxInScrollContent(part, request || draft);
+  const bottomBox = rewriteBoxInScrollContent(part, draft);
+  const pad = rewritePartPadding(part);
+  let target = Math.max(0, topBox.top - pad.top);
+  if (
+    bottomBox.bottom - topBox.top <= part.clientHeight &&
+    bottomBox.bottom - target > part.clientHeight
+  ) {
+    target = Math.max(0, bottomBox.bottom - part.clientHeight);
+  }
+  part.scrollTop = target;
+}
+
+function updateRewriteScrollOnLoad(part, before) {
+  const body = part ? part.querySelector(".rewrite-body") : null;
+  if (!part || !body) {
+    resetRewriteScrollState();
+    return;
+  }
+  const message = body.dataset.message || "";
+  const sameMessage = !!before && before.message === message;
+  const knownIds = sameMessage ? before.draftIds : new Set();
+  const hadPending = sameMessage ? before.hadPending : false;
+  const currentIds = readDraftIdsInPart(part);
+  rewriteKnownMessage = message;
+  rewriteKnownDraftIds = sameMessage ? new Set([...knownIds, ...currentIds]) : currentIds;
+
+  if (sameMessage) {
+    const newDraftEntry = findEntryWithNewDraft(part, knownIds);
+    if (newDraftEntry) {
+      scrollDraftIntoView(part, newDraftEntry);
+      return;
+    }
+  }
+  const pending = part.querySelector(".rewrite-pending");
+  if (pending && !hadPending) {
+    const pendingEntry = pending.closest(".rewrite-turn");
+    if (pendingEntry) scrollPendingEntryIntoView(part, pendingEntry);
+  }
+}
+
+document.addEventListener("screen:beforemorph", function (evt) {
+  if (!evt.detail.parts.includes("rewrite-panel")) return;
+  const part = rewritePart();
+  const body = part ? part.querySelector(".rewrite-body") : null;
+  if (!part || !body) {
+    rewriteSwapBefore = null;
+    return;
+  }
+  const message = body.dataset.message || "";
+  rewriteSwapBefore = {
+    message: message,
+    hadPending: !!part.querySelector(".rewrite-pending"),
+    draftIds: new Set(
+      rewriteKnownMessage === message ? rewriteKnownDraftIds : readDraftIdsInPart(part),
+    ),
+  };
+});
+
+document.addEventListener("screen:loaded", function (evt) {
+  const before = rewriteSwapBefore;
+  rewriteSwapBefore = null;
+  if (!evt.detail.parts.includes("rewrite-panel")) return;
+  syncRewriteForm();
+  updateRewriteScrollOnLoad(rewritePart(), before);
+});

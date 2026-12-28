@@ -1,0 +1,14 @@
+# The tools of the repo. `mise install` fetches them. The scripts in `scripts/` put them on PATH.
+# Go, the linter and Node are for the gate and the browser tests. gremlins is for mutation tests,
+# which the gate does not run. The JDK and tla2tools (TLC) are for the trace validation: one TLC
+# run takes up to 2 GiB of memory.
+# Lightpanda (AGPL-3.0) is the second browser of the browser tests, on x86-64 Linux.
+[tools]
+go = "1.27.5"
+golangci-lint = "2.16.0"
+"go:github.com/go-gremlins/gremlins/cmd/gremlins" = "0.9.2"
+node = "24"
+gitleaks = "8.30.1"
+java = "temurin-25"
+"http:tla2tools" = { version = "1.7.4", url = "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar", checksum = "sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88" }
+"http:lightpanda" = { version = "1.0.10", url = "https://github.com/lightpanda-io/browser/releases/download/1.0.10/lightpanda-x86_64-linux", checksum = "sha256:72b2d02b9deddbd168e9aef5ee57636fd016585413d26f6d5846d48944343e82", bin = "lightpanda", os = ["linux/x64"] }

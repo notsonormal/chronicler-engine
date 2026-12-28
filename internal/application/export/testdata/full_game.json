@@ -1,0 +1,422 @@
+{
+  "schema_version": 2,
+  "exported_at": "2026-03-02T00:00:00Z",
+  "game": {
+    "id": 998,
+    "world_key": "Game.WorldKey",
+    "persona_key": "Game.PersonaKey",
+    "name": "Game.Name",
+    "display_name": "Game.DisplayName",
+    "created_at": "2026-01-01T01:21:36Z",
+    "updated_at": "2026-01-01T01:05:19Z",
+    "failure": {
+      "line": "Game.Failure.Line",
+      "raw": "Game.Failure.Raw"
+    },
+    "settings": {
+      "narrator_mode": "Game.Settings.NarratorMode",
+      "perspective": "Game.Settings.Perspective",
+      "tense": "Game.Settings.Tense",
+      "presets": {
+        "system": "Game.Settings.Presets.System",
+        "quantifier": "Game.Settings.Presets.Quantifier",
+        "objective_check": "Game.Settings.Presets.ObjectiveCheck",
+        "impersonate": "Game.Settings.Presets.Impersonate",
+        "options": "Game.Settings.Presets.Options"
+      },
+      "options_always_on": true,
+      "authors_note": "Game.Settings.AuthorsNote"
+    }
+  },
+  "world": {
+    "world_key": "World.WorldMeta.Key",
+    "name": "World.WorldMeta.Name",
+    "story_frame": "World.WorldMeta.StoryFrame",
+    "writing_style": "World.WorldMeta.WritingStyle",
+    "options_always_on": true,
+    "scenarios": [
+      {
+        "id": "World.WorldMeta.Scenarios[0].ID",
+        "name": "World.WorldMeta.Scenarios[0].Name",
+        "description": "World.WorldMeta.Scenarios[0].Description",
+        "starting_room_id": "World.WorldMeta.Scenarios[0].StartingRoomID",
+        "text": "World.WorldMeta.Scenarios[0].Text",
+        "characters": [
+          "World.WorldMeta.Scenarios[0].Characters[0]"
+        ],
+        "fired_triggers": [
+          "World.WorldMeta.Scenarios[0].FiredTriggers[0]"
+        ],
+        "objectives": [
+          "World.WorldMeta.Scenarios[0].Objectives[0]"
+        ]
+      }
+    ],
+    "objectives": [
+      {
+        "key": "World.Objectives[0].Key",
+        "direction": "World.Objectives[0].Direction",
+        "done_when": "World.Objectives[0].DoneWhen",
+        "done_by": "World.Objectives[0].DoneBy",
+        "needs": [
+          "World.Objectives[0].Needs[0]"
+        ],
+        "material": [
+          "World.Objectives[0].Material[0]"
+        ]
+      }
+    ],
+    "persona": {
+      "key": "Persona.Key",
+      "world_key": "Persona.WorldKey",
+      "name": "Persona.CardSheet.Name",
+      "description": "Persona.CardSheet.Description",
+      "personality": "Persona.CardSheet.Personality",
+      "scenario": "Persona.CardSheet.Scenario",
+      "secrets": "Persona.CardSheet.Secrets",
+      "example_dialogue": "Persona.CardSheet.ExampleDialogue",
+      "inventory": [
+        "Persona.CardSheet.Inventory[0]"
+      ],
+      "relationships": [
+        {
+          "with": "Persona.CardSheet.Relationships[0].With",
+          "static": "Persona.CardSheet.Relationships[0].Static"
+        }
+      ],
+      "profile_image": "Persona.CardSheet.ProfileImage",
+      "headshot_image": "Persona.CardSheet.HeadshotImage"
+    },
+    "characters": [
+      {
+        "id": "Characters[0].ID",
+        "name": "Characters[0].CardSheet.Name",
+        "description": "Characters[0].CardSheet.Description",
+        "personality": "Characters[0].CardSheet.Personality",
+        "scenario": "Characters[0].CardSheet.Scenario",
+        "secrets": "Characters[0].CardSheet.Secrets",
+        "example_dialogue": "Characters[0].CardSheet.ExampleDialogue",
+        "inventory": [
+          "Characters[0].CardSheet.Inventory[0]"
+        ],
+        "relationships": [
+          {
+            "with": "Characters[0].CardSheet.Relationships[0].With",
+            "static": "Characters[0].CardSheet.Relationships[0].Static"
+          }
+        ],
+        "profile_image": "Characters[0].CardSheet.ProfileImage",
+        "headshot_image": "Characters[0].CardSheet.HeadshotImage"
+      }
+    ]
+  },
+  "story": [
+    {
+      "id": 9027,
+      "kind": "Story[0].Kind",
+      "timestamp": "2026-01-01T01:43:34Z",
+      "active_swipe_index": 0,
+      "swipes": [
+        {
+          "index": 0,
+          "active": true,
+          "text": "Story[0].Swipes[0].Text",
+          "authored": true,
+          "event_record": {
+            "trigger_key": "Story[0].Swipes[0].EventRecord.TriggerKey",
+            "repeat": true,
+            "name": "Story[0].Swipes[0].EventRecord.Name",
+            "direction": "Story[0].Swipes[0].EventRecord.Direction"
+          },
+          "guide_direction": "Story[0].Swipes[0].GuideDirection",
+          "impersonate_direction": "Story[0].Swipes[0].ImpersonateDirection",
+          "swipe_state": {
+            "current_room_id": "Story[0].Swipes[0].State.CurrentRoomID",
+            "added_rooms": {
+              "Story[0].Swipes[0].State.AddedRooms.key": {
+                "id": "Story[0].Swipes[0].State.AddedRooms.value.ID",
+                "name": "Story[0].Swipes[0].State.AddedRooms.value.Name",
+                "description": "Story[0].Swipes[0].State.AddedRooms.value.Description",
+                "region_id": "Story[0].Swipes[0].State.AddedRooms.value.RegionID",
+                "joins": "Story[0].Swipes[0].State.AddedRooms.value.Joins",
+                "direction": "Story[0].Swipes[0].State.AddedRooms.value.Direction"
+              }
+            },
+            "player_chosen_room": true,
+            "characters_present": [
+              "Story[0].Swipes[0].State.CharactersPresent[0]"
+            ],
+            "encounters": {
+              "Story[0].Swipes[0].State.Encounters.key": {
+                "times_met": 9293,
+                "currently_meeting": true
+              }
+            },
+            "fired_triggers": [
+              "Story[0].Swipes[0].State.FiredTriggers[0]"
+            ],
+            "event_record": {
+              "trigger_key": "Story[0].Swipes[0].State.EventRecord.TriggerKey",
+              "repeat": true,
+              "name": "Story[0].Swipes[0].State.EventRecord.Name",
+              "direction": "Story[0].Swipes[0].State.EventRecord.Direction"
+            },
+            "loaded_entries": {
+              "characters": {
+                "Story[0].Swipes[0].State.LoadedEntries.Characters.key": 3056
+              },
+              "lore": {
+                "Story[0].Swipes[0].State.LoadedEntries.Lore.key": 9136
+              }
+            },
+            "held_by_repeating_triggers": [
+              {
+                "kind": "Story[0].Swipes[0].State.HeldByRepeatingTriggers[0].Kind",
+                "character_id": "Story[0].Swipes[0].State.HeldByRepeatingTriggers[0].CharacterID",
+                "lore_key": "Story[0].Swipes[0].State.HeldByRepeatingTriggers[0].LoreKey"
+              }
+            ],
+            "objectives": {
+              "Story[0].Swipes[0].State.Objectives.key": {
+                "state": "Story[0].Swipes[0].State.Objectives.value.Status",
+                "narrations": 2688,
+                "started_at": 9393,
+                "ended_at": 7640,
+                "quote": "Story[0].Swipes[0].State.Objectives.value.Quote"
+              }
+            },
+            "narration_count": 6209,
+            "nudge_first_shown": {
+              "Story[0].Swipes[0].State.NudgeFirstShown.key": 7847
+            }
+          },
+          "memory_entries": [
+            {
+              "id": 1703,
+              "owning_message_id": 9027,
+              "owning_swipe_index": 0,
+              "first_message_id": 6778,
+              "last_message_id": 7000,
+              "story_time": "MemoryEntries[0].StoryTime",
+              "place": "MemoryEntries[0].Place",
+              "took_part": [
+                "MemoryEntries[0].TookPart[0]"
+              ],
+              "others": [
+                "MemoryEntries[0].Others[0]"
+              ],
+              "what_happened": "MemoryEntries[0].WhatHappened",
+              "position": 677
+            }
+          ],
+          "card_changes": [
+            {
+              "id": 2121,
+              "game_id": 6851,
+              "owning_message_id": 9027,
+              "owning_swipe_index": 0,
+              "origin": "CardChanges[0].Origin",
+              "source_message_id": 2821,
+              "target_kind": "CardChanges[0].TargetKind",
+              "target_id": "CardChanges[0].TargetID",
+              "target_name": "CardChanges[0].TargetName",
+              "field": "CardChanges[0].Field",
+              "partner_kind": "CardChanges[0].PartnerKind",
+              "partner_id": "CardChanges[0].PartnerID",
+              "partner_name": "CardChanges[0].PartnerName",
+              "replaced_text": "CardChanges[0].ReplacedText",
+              "new_text": "CardChanges[0].NewText",
+              "created_at": "2026-01-01T00:48:09Z"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "card_changes": [
+    {
+      "id": 2121,
+      "game_id": 6851,
+      "owning_message_id": 9027,
+      "owning_swipe_index": 0,
+      "origin": "CardChanges[0].Origin",
+      "source_message_id": 2821,
+      "target_kind": "CardChanges[0].TargetKind",
+      "target_id": "CardChanges[0].TargetID",
+      "target_name": "CardChanges[0].TargetName",
+      "field": "CardChanges[0].Field",
+      "partner_kind": "CardChanges[0].PartnerKind",
+      "partner_id": "CardChanges[0].PartnerID",
+      "partner_name": "CardChanges[0].PartnerName",
+      "replaced_text": "CardChanges[0].ReplacedText",
+      "new_text": "CardChanges[0].NewText",
+      "created_at": "2026-01-01T00:48:09Z"
+    }
+  ],
+  "llm_messages": [
+    {
+      "id": 1293,
+      "game_id": 9263,
+      "role": "LLMMessages[0].Role",
+      "kind": "LLMMessages[0].Kind",
+      "connection_name": "LLMMessages[0].ConnectionName",
+      "provider": "LLMMessages[0].Provider",
+      "model": "LLMMessages[0].Model",
+      "at": "2026-01-01T00:17:25Z",
+      "raw_request": "LLMMessages[0].RawRequest",
+      "raw_response": "LLMMessages[0].RawResponse",
+      "parsed_text": "LLMMessages[0].ParsedText",
+      "error": "LLMMessages[0].Error",
+      "unprompted_entries": [
+        "LLMMessages[0].UnpromptedEntries[0]"
+      ]
+    }
+  ],
+  "settings": {
+    "connections": [
+      {
+        "id": "Settings.Connections[0].ID",
+        "name": "Settings.Connections[0].Name",
+        "provider": "Settings.Connections[0].Provider",
+        "model": "Settings.Connections[0].Model",
+        "base_url": "Settings.Connections[0].BaseURL",
+        "single_user_message": true,
+        "max_context_tokens": 3368,
+        "max_history_tokens": 3463,
+        "max_output_tokens": 4980,
+        "call_timeout_secs": 3248,
+        "reasoning_effort": "Settings.Connections[0].ReasoningEffort",
+        "provider_order": [
+          "Settings.Connections[0].ProviderOrder[0]"
+        ],
+        "pin_provider_order": true
+      }
+    ],
+    "slots": {
+      "narration": "Settings.Slots.Narration",
+      "quantifier": "Settings.Slots.Quantifier",
+      "objective_check": "Settings.Slots.ObjectiveCheck",
+      "impersonate": "Settings.Slots.Impersonate",
+      "options": "Settings.Slots.Options"
+    },
+    "agents": [
+      {
+        "name": "Settings.Agents[0].Name",
+        "agent_type": "Settings.Agents[0].AgentType",
+        "enabled": true
+      }
+    ],
+    "presets": {
+      "system": {
+        "id": "Game.Settings.Presets.System",
+        "name": "Presets[0].Name",
+        "kind": "Presets[0].Type",
+        "role": "Presets[0].Role",
+        "instructions": "Presets[0].Instructions",
+        "writing_style": "Presets[0].WritingStyle",
+        "output_format": "Presets[0].OutputFormat",
+        "allowed_modes": [
+          "Presets[0].AllowedModes[0]"
+        ],
+        "is_default": true,
+        "parameters": {
+          "temperature": 4111,
+          "top_p": 2798,
+          "custom": {
+            "Presets[0].Parameters.Custom.key": "Presets[0].Parameters.Custom.value"
+          }
+        },
+        "option_count": 7433,
+        "response_length": "Presets[0].ResponseLength"
+      },
+      "quantifier": {
+        "id": "Game.Settings.Presets.Quantifier",
+        "name": "Presets[1].Name",
+        "kind": "Presets[1].Type",
+        "role": "Presets[1].Role",
+        "instructions": "Presets[1].Instructions",
+        "writing_style": "Presets[1].WritingStyle",
+        "output_format": "Presets[1].OutputFormat",
+        "allowed_modes": [
+          "Presets[1].AllowedModes[0]"
+        ],
+        "is_default": true,
+        "parameters": {
+          "temperature": 1724,
+          "top_p": 6787,
+          "custom": {
+            "Presets[1].Parameters.Custom.key": "Presets[1].Parameters.Custom.value"
+          }
+        },
+        "option_count": 1208,
+        "response_length": "Presets[1].ResponseLength"
+      },
+      "objective_check": {
+        "id": "Game.Settings.Presets.ObjectiveCheck",
+        "name": "Presets[4].Name",
+        "kind": "Presets[4].Type",
+        "role": "Presets[4].Role",
+        "instructions": "Presets[4].Instructions",
+        "writing_style": "Presets[4].WritingStyle",
+        "output_format": "Presets[4].OutputFormat",
+        "allowed_modes": [
+          "Presets[4].AllowedModes[0]"
+        ],
+        "is_default": true,
+        "parameters": {
+          "temperature": 6595,
+          "top_p": 2658,
+          "custom": {
+            "Presets[4].Parameters.Custom.key": "Presets[4].Parameters.Custom.value"
+          }
+        },
+        "option_count": 1013,
+        "response_length": "Presets[4].ResponseLength"
+      },
+      "impersonate": {
+        "id": "Game.Settings.Presets.Impersonate",
+        "name": "Presets[2].Name",
+        "kind": "Presets[2].Type",
+        "role": "Presets[2].Role",
+        "instructions": "Presets[2].Instructions",
+        "writing_style": "Presets[2].WritingStyle",
+        "output_format": "Presets[2].OutputFormat",
+        "allowed_modes": [
+          "Presets[2].AllowedModes[0]"
+        ],
+        "is_default": true,
+        "parameters": {
+          "temperature": 6809,
+          "top_p": 424,
+          "custom": {
+            "Presets[2].Parameters.Custom.key": "Presets[2].Parameters.Custom.value"
+          }
+        },
+        "option_count": 5687,
+        "response_length": "Presets[2].ResponseLength"
+      },
+      "options": {
+        "id": "Game.Settings.Presets.Options",
+        "name": "Presets[3].Name",
+        "kind": "Presets[3].Type",
+        "role": "Presets[3].Role",
+        "instructions": "Presets[3].Instructions",
+        "writing_style": "Presets[3].WritingStyle",
+        "output_format": "Presets[3].OutputFormat",
+        "allowed_modes": [
+          "Presets[3].AllowedModes[0]"
+        ],
+        "is_default": true,
+        "parameters": {
+          "temperature": 4702,
+          "top_p": 3013,
+          "custom": {
+            "Presets[3].Parameters.Custom.key": "Presets[3].Parameters.Custom.value"
+          }
+        },
+        "option_count": 2382,
+        "response_length": "Presets[3].ResponseLength"
+      }
+    }
+  }
+}

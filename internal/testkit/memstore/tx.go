@@ -1,0 +1,495 @@
+package memstore
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+// playTx implements ports.GameTx over a cloned gameRec and idSeqs snapshot.
+type playTx struct {
+	engine    *playEngine
+	id        ident.GameID
+	game      *gameRec
+	seqs      idSeqs
+	mutated   bool
+	checkSlot func(ident.PresetID, preset.Type, world.NarratorMode) error
+}
+
+var _ ports.GameTx = (*playTx)(nil)
+
+func (t *playTx) Game() (story.Game, error)       { return cloneGame(t.game.Game), nil }
+func (t *playTx) Story() ([]story.Message, error) { return t.game.StoryCopy(), nil }
+func (t *playTx) Dock() (story.Dock, error)       { return cloneDock(t.game.Dock), nil }
+func (t *playTx) RewriteChats() (map[ident.MessageID]story.RewriteChat, error) {
+	return t.game.chatsCopy(), nil
+}
+func (t *playTx) MemoryEntries() ([]story.MemoryEntry, error) { return t.game.activeMemories(), nil }
+
+func (t *playTx) msgIndex(id ident.MessageID) (int, error) {
+	for i := range t.game.Messages {
+		if t.game.Messages[i].ID == id {
+			return i, nil
+		}
+	}
+	return -1, fmt.Errorf("%w: message %d", errtext.ErrNotFound, id)
+}
+
+func (t *playTx) requireLast(id ident.MessageID) (int, error) {
+	idx, err := t.msgIndex(id)
+	if err != nil {
+		return -1, err
+	}
+	if idx != len(t.game.Messages)-1 {
+		return -1, fmt.Errorf("%w: message %d", ports.ErrNotLastMessage, id)
+	}
+	return idx, nil
+}
+
+func (t *playTx) swipeExists(msgID ident.MessageID, swipeIdx int) error {
+	idx, err := t.msgIndex(msgID)
+	if err != nil {
+		return fmt.Errorf("%w: message %d swipe %d", errtext.ErrNotFound, msgID, swipeIdx)
+	}
+	if swipeIdx < 0 || swipeIdx >= len(t.game.Messages[idx].Swipes) {
+		return fmt.Errorf("%w: message %d swipe %d", errtext.ErrNotFound, msgID, swipeIdx)
+	}
+	return nil
+}
+
+func (t *playTx) appendMessage(kind story.MessageKind, ts time.Time, sw story.NewSwipe) ident.MessageID {
+	t.seqs.Msg++
+	mid := t.seqs.Msg
+	t.game.Messages = append(t.game.Messages, story.Message{
+		ID:               mid,
+		GameID:           t.id,
+		Kind:             kind,
+		Timestamp:        normTime(ts),
+		ActiveSwipeIndex: 0,
+		Swipes:           []story.Swipe{storedSwipe(0, sw)},
+	})
+	return mid
+}
+
+func (t *playTx) SaveText(entries ...story.NewMessage) ([]ident.MessageID, error) {
+	if len(entries) == 0 {
+		return nil, bad("no messages to save")
+	}
+	for _, e := range entries {
+		if !story.ValidMessageKind(e.Kind) {
+			return nil, bad("invalid message kind %q", e.Kind)
+		}
+	}
+	now := t.engine.Now()
+	ids := make([]ident.MessageID, 0, len(entries))
+	emptyDock := false
+	for _, e := range entries {
+		ts := now
+		if !e.Timestamp.IsZero() {
+			ts = normTime(e.Timestamp)
+		}
+		ids = append(ids, t.appendMessage(e.Kind, ts, e.Swipe))
+		if story.IsNarrationKind(e.Kind) {
+			emptyDock = true
+		}
+	}
+	if emptyDock {
+		t.game.Dock = story.Dock{}
+	}
+	t.game.Game.UpdatedAt = now
+	t.mutated = true
+	return ids, nil
+}
+
+func (t *playTx) AddSwipe(msgID ident.MessageID, swipe story.NewSwipe) (int, error) {
+	idx, err := t.requireLast(msgID)
+	if err != nil {
+		return 0, err
+	}
+	m := &t.game.Messages[idx]
+	next := len(m.Swipes)
+	m.Swipes = append(m.Swipes, storedSwipe(next, swipe))
+	m.ActiveSwipeIndex = next
+	if story.IsNarrationKind(m.Kind) {
+		t.game.Dock = story.Dock{}
+	}
+	t.game.Game.UpdatedAt = t.engine.Now()
+	t.mutated = true
+	return next, nil
+}
+
+func (t *playTx) AddEvent(msg story.NewMessage) (ident.MessageID, error) {
+	if msg.Kind == "" {
+		msg.Kind = story.MessageEventNarration
+	}
+	if msg.Kind != story.MessageEventNarration {
+		return 0, bad("AddEvent needs an event narration, got %q", msg.Kind)
+	}
+	now := t.engine.Now()
+	ts := now
+	if !msg.Timestamp.IsZero() {
+		ts = normTime(msg.Timestamp)
+	}
+	id := t.appendMessage(msg.Kind, ts, msg.Swipe)
+	t.game.Dock = story.Dock{}
+	t.game.Game.UpdatedAt = now
+	t.mutated = true
+	return id, nil
+}
+
+func (t *playTx) SaveSwipeState(msgID ident.MessageID, state story.SwipeState) error {
+	idx, err := t.msgIndex(msgID)
+	if err != nil {
+		return err
+	}
+	m := &t.game.Messages[idx]
+	m.Swipes[m.ActiveSwipeIndex].State = cloneSwipeState(state)
+	t.game.Game.UpdatedAt = t.engine.Now()
+	t.mutated = true
+	return nil
+}
+
+func (t *playTx) EditMessage(msgID ident.MessageID, text string) error {
+	idx, err := t.msgIndex(msgID)
+	if err != nil {
+		return err
+	}
+	m := &t.game.Messages[idx]
+	m.Swipes[m.ActiveSwipeIndex].Text = text
+	t.game.Game.UpdatedAt = t.engine.Now()
+	t.mutated = true
+	return nil
+}
+
+func (t *playTx) SwitchSwipe(msgID ident.MessageID, swipeIndex int) error {
+	idx, err := t.requireLast(msgID)
+	if err != nil {
+		return err
+	}
+	m := &t.game.Messages[idx]
+	if swipeIndex < 0 || swipeIndex >= len(m.Swipes) {
+		return bad("swipe index %d out of range 0..%d", swipeIndex, len(m.Swipes)-1)
+	}
+	m.ActiveSwipeIndex = swipeIndex
+	t.game.Dock = story.Dock{}
+	t.game.Game.Failure = nil
+	t.game.Game.UpdatedAt = t.engine.Now()
+	t.mutated = true
+	return nil
+}
+
+func (t *playTx) DeleteLast() error {
+	n := len(t.game.Messages)
+	if n == 0 {
+		return fmt.Errorf("%w: game has no messages", errtext.ErrNotFound)
+	}
+	if n == 1 {
+		return ports.ErrCannotDeleteOpening
+	}
+	lastID := t.game.Messages[n-1].ID
+	t.game.Messages = t.game.Messages[:n-1]
+	delete(t.game.Chats, lastID)
+	keptMem := t.game.Memories[:0]
+	for _, e := range t.game.Memories {
+		if e.OwningMessageID != lastID {
+			keptMem = append(keptMem, e)
+		}
+	}
+	clear(t.game.Memories[len(keptMem):])
+	t.game.Memories = keptMem
+	keptCards := t.game.Cards[:0]
+	for _, c := range t.game.Cards {
+		if c.OwningMessageID == nil || *c.OwningMessageID != lastID {
+			keptCards = append(keptCards, c)
+		}
+	}
+	clear(t.game.Cards[len(keptCards):])
+	t.game.Cards = keptCards
+	t.game.Dock = story.Dock{}
+	t.game.Game.Failure = nil
+	t.game.Game.UpdatedAt = t.engine.Now()
+	t.mutated = true
+	return nil
+}
+
+func (t *playTx) SetFailure(line *failure.Failure) error {
+	t.game.Game.Failure = cloneFailure(line)
+	t.mutated = true
+	return nil
+}
+
+func (t *playTx) SetDock(dock story.Dock) error {
+	t.game.Dock = cloneDock(dock)
+	t.mutated = true
+	return nil
+}
+
+func (t *playTx) UpdateGameSettings(displayName string, settings story.GameSettings) error {
+	name := strings.TrimSpace(displayName)
+	if name == "" {
+		return bad("display name must not be empty")
+	}
+	if t.checkSlot != nil {
+		cur := t.game.Game.Settings
+		modeChanged := settings.NarratorMode != cur.NarratorMode
+		held := cur.Presets.Slots()
+		for i, slot := range settings.Presets.Slots() {
+			if slot.ID == "" || (slot.ID == held[i].ID && !modeChanged) {
+				continue
+			}
+			if err := t.checkSlot(slot.ID, slot.Type, settings.NarratorMode); err != nil {
+				return err
+			}
+		}
+	}
+	t.game.Game.DisplayName = name
+	t.game.Game.Settings = settings
+	t.game.Game.UpdatedAt = t.engine.Now()
+	t.mutated = true
+	return nil
+}
+
+func (t *playTx) AddChatRequest(msgID ident.MessageID, text string) (ident.RequestID, error) {
+	if _, err := t.msgIndex(msgID); err != nil {
+		return 0, err
+	}
+	t.seqs.Req++
+	rid := t.seqs.Req
+	chat := t.game.Chats[msgID]
+	chat.MessageID = msgID
+	chat.Requests = append(chat.Requests, story.RewriteRequest{
+		ID: rid, Text: text, ShownDraft: -1, Drafts: []story.Draft{},
+	})
+	t.game.Chats[msgID] = chat
+	t.mutated = true
+	return rid, nil
+}
+
+func (t *playTx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string) (ident.DraftID, error) {
+	if _, err := t.msgIndex(msgID); err != nil {
+		return 0, err
+	}
+	chat, ok := t.game.Chats[msgID]
+	if !ok {
+		return 0, fmt.Errorf("%w: request %d", errtext.ErrNotFound, reqID)
+	}
+	for i := range chat.Requests {
+		if chat.Requests[i].ID != reqID {
+			continue
+		}
+		t.seqs.Draft++
+		did := t.seqs.Draft
+		chat.Requests[i].Drafts = append(chat.Requests[i].Drafts, story.Draft{
+			ID: did, Text: text, Used: false, CreatedAt: t.engine.Now(),
+		})
+		chat.Requests[i].ShownDraft = len(chat.Requests[i].Drafts) - 1
+		t.game.Chats[msgID] = chat
+		t.mutated = true
+		return did, nil
+	}
+	return 0, fmt.Errorf("%w: request %d", errtext.ErrNotFound, reqID)
+}
+
+func (t *playTx) ShowDraft(msgID ident.MessageID, reqID ident.RequestID, draftIndex int) error {
+	if _, err := t.msgIndex(msgID); err != nil {
+		return err
+	}
+	chat, ok := t.game.Chats[msgID]
+	if !ok {
+		return fmt.Errorf("%w: request %d", errtext.ErrNotFound, reqID)
+	}
+	found := -1
+	for i := range chat.Requests {
+		if chat.Requests[i].ID == reqID {
+			found = i
+			break
+		}
+	}
+	if found < 0 {
+		return fmt.Errorf("%w: request %d", errtext.ErrNotFound, reqID)
+	}
+	if found != len(chat.Requests)-1 {
+		return bad("request %d is not the last request", reqID)
+	}
+	n := len(chat.Requests[found].Drafts)
+	if draftIndex < 0 || draftIndex >= n {
+		return fmt.Errorf("%w: %d of %d", ports.ErrInvalidDraftIndex, draftIndex, n)
+	}
+	chat.Requests[found].ShownDraft = draftIndex
+	t.game.Chats[msgID] = chat
+	t.mutated = true
+	return nil
+}
+
+func (t *playTx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, error) {
+	if _, err := t.requireLast(msgID); err != nil {
+		return 0, err
+	}
+	chat, ok := t.game.Chats[msgID]
+	if !ok {
+		return 0, fmt.Errorf("%w: draft %d", errtext.ErrNotFound, draftID)
+	}
+	ri, di := -1, -1
+	for i := range chat.Requests {
+		for j := range chat.Requests[i].Drafts {
+			if chat.Requests[i].Drafts[j].ID == draftID {
+				ri, di = i, j
+				break
+			}
+		}
+		if ri >= 0 {
+			break
+		}
+	}
+	if ri < 0 {
+		return 0, fmt.Errorf("%w: draft %d", errtext.ErrNotFound, draftID)
+	}
+	draft := &chat.Requests[ri].Drafts[di]
+	if draft.Used {
+		return 0, fmt.Errorf("%w: draft %d", ports.ErrDraftUsed, draftID)
+	}
+	m := &t.game.Messages[len(t.game.Messages)-1]
+	prior := m.ActiveSwipeIndex
+	next := len(m.Swipes)
+	base := m.Swipes[prior]
+	m.Swipes = append(m.Swipes, storedSwipe(next, story.NewSwipe{
+		Text:                 draft.Text,
+		EventRecord:          base.EventRecord,
+		GuideDirection:       base.GuideDirection,
+		ImpersonateDirection: base.ImpersonateDirection,
+		State:                base.State,
+	}))
+	draft.Used = true
+	t.game.Chats[msgID] = chat
+
+	var priorEntries []story.MemoryEntry
+	for _, e := range t.game.Memories {
+		if e.OwningMessageID == msgID && e.OwningSwipeIndex == prior {
+			priorEntries = append(priorEntries, e)
+		}
+	}
+	var priorChanges []story.CardChange
+	for _, c := range t.game.Cards {
+		if c.OwningMessageID != nil && *c.OwningMessageID == msgID &&
+			c.OwningSwipeIndex != nil && *c.OwningSwipeIndex == prior {
+			priorChanges = append(priorChanges, c)
+		}
+	}
+	keptEntries, keptChanges := story.KeptByDraft(priorEntries, priorChanges, msgID)
+	for _, e := range keptEntries {
+		t.seqs.Mem++
+		cp := cloneMemoryEntry(e)
+		cp.ID = t.seqs.Mem
+		cp.OwningSwipeIndex = next
+		t.game.Memories = append(t.game.Memories, cp)
+	}
+	for _, c := range keptChanges {
+		t.seqs.Card++
+		cp := cloneCardChange(c)
+		cp.ID = t.seqs.Card
+		swIdx := next
+		cp.OwningSwipeIndex = &swIdx
+		t.game.Cards = append(t.game.Cards, cp)
+	}
+	m.ActiveSwipeIndex = next
+	if story.IsNarrationKind(m.Kind) {
+		t.game.Dock = story.Dock{}
+	}
+	t.game.Game.UpdatedAt = t.engine.Now()
+	t.mutated = true
+	return next, nil
+}
+
+func (t *playTx) SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries []story.NewMemoryEntry) ([]ident.MemoryEntryID, error) {
+	if err := t.swipeExists(msgID, swipeIndex); err != nil {
+		return nil, err
+	}
+	if len(entries) == 0 {
+		t.mutated = true
+		return nil, nil
+	}
+	ids := make([]ident.MemoryEntryID, 0, len(entries))
+	for _, e := range entries {
+		t.seqs.Mem++
+		id := t.seqs.Mem
+		t.game.Memories = append(t.game.Memories, story.MemoryEntry{
+			ID:               id,
+			OwningMessageID:  msgID,
+			OwningSwipeIndex: swipeIndex,
+			FirstMessageID:   e.FirstMessageID,
+			LastMessageID:    e.LastMessageID,
+			StoryTime:        e.StoryTime,
+			Place:            e.Place,
+			TookPart:         cloneSlice(e.TookPart),
+			Others:           cloneSlice(e.Others),
+			WhatHappened:     e.WhatHappened,
+			Position:         e.Position,
+		})
+		ids = append(ids, id)
+	}
+	t.mutated = true
+	return ids, nil
+}
+
+func (t *playTx) appendCard(owner *ident.MessageID, swipeIdx int, c story.NewCardChange, now time.Time) ident.CardChangeID {
+	t.seqs.Card++
+	id := t.seqs.Card
+	var om *ident.MessageID
+	var oi *int
+	if owner != nil {
+		m := *owner
+		i := swipeIdx
+		om, oi = &m, &i
+	}
+	t.game.Cards = append(t.game.Cards, story.CardChange{
+		ID: id, GameID: t.id, OwningMessageID: om, OwningSwipeIndex: oi,
+		Origin: c.Origin, SourceMessageID: c.SourceMessageID,
+		TargetKind: c.TargetKind, TargetID: c.TargetID, TargetName: c.TargetName,
+		Field: c.Field, PartnerKind: c.PartnerKind, PartnerID: c.PartnerID, PartnerName: c.PartnerName,
+		ReplacedText: c.ReplacedText, NewText: c.NewText, CreatedAt: now,
+	})
+	return id
+}
+
+func (t *playTx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []story.NewCardChange) ([]ident.CardChangeID, error) {
+	if err := t.swipeExists(msgID, swipeIndex); err != nil {
+		return nil, err
+	}
+	if len(changes) == 0 {
+		t.mutated = true
+		return nil, nil
+	}
+	checked := make([]story.NewCardChange, 0, len(changes))
+	for _, c := range changes {
+		c, err := c.Checked(story.OriginMemoryWriter)
+		if err != nil {
+			return nil, bad("%v", err)
+		}
+		checked = append(checked, c)
+	}
+	now := t.engine.Now()
+	ids := make([]ident.CardChangeID, 0, len(changes))
+	for _, c := range checked {
+		ids = append(ids, t.appendCard(&msgID, swipeIndex, c, now))
+	}
+	t.mutated = true
+	return ids, nil
+}
+
+func (t *playTx) SaveManualCardChange(change story.NewCardChange) (ident.CardChangeID, error) {
+	change, err := change.Checked(story.OriginPlayer)
+	if err != nil {
+		return 0, bad("%v", err)
+	}
+	id := t.appendCard(nil, 0, change, t.engine.Now())
+	t.mutated = true
+	return id, nil
+}
