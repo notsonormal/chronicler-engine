@@ -14,14 +14,13 @@ import (
 )
 
 func (t *gtx) AddChatRequest(msgID ident.MessageID, text string) (ident.RequestID, error) {
-	if _, _, err := t.msg(msgID); err != nil {
+	_, active, err := t.msg(msgID)
+	if err != nil {
 		return 0, err
 	}
-	if _, err := t.q.ExecContext(t.ctx, "INSERT OR IGNORE INTO rewrite_chats(message_id) VALUES(?)", msgID); err != nil {
-		return 0, err
-	}
-	res, err := t.q.ExecContext(t.ctx, `INSERT INTO rewrite_requests(message_id,seq,text,shown_draft)
-VALUES(?, (SELECT COALESCE(MAX(seq),-1)+1 FROM rewrite_requests WHERE message_id=?), ?, -1)`, msgID, msgID, text)
+	res, err := t.q.ExecContext(t.ctx, `INSERT INTO rewrite_requests(message_id,swipe_idx,seq,text,shown_draft)
+VALUES(?, ?, (SELECT COALESCE(MAX(seq),-1)+1 FROM rewrite_requests WHERE message_id=? AND swipe_idx=?), ?, -1)`,
+		msgID, active, msgID, active, text)
 	if err != nil {
 		return 0, err
 	}
@@ -33,8 +32,9 @@ VALUES(?, (SELECT COALESCE(MAX(seq),-1)+1 FROM rewrite_requests WHERE message_id
 	return ident.RequestID(n), nil
 }
 
-func (t *gtx) requestOf(msgID ident.MessageID, reqID ident.RequestID) error {
-	ok, err := exists(t.ctx, t.q, "SELECT 1 FROM rewrite_requests WHERE id=? AND message_id=?", reqID, msgID)
+func (t *gtx) requestOf(msgID ident.MessageID, swipeIdx int, reqID ident.RequestID) error {
+	ok, err := exists(t.ctx, t.q,
+		"SELECT 1 FROM rewrite_requests WHERE id=? AND message_id=? AND swipe_idx=?", reqID, msgID, swipeIdx)
 	if err != nil {
 		return err
 	}
@@ -45,10 +45,11 @@ func (t *gtx) requestOf(msgID ident.MessageID, reqID ident.RequestID) error {
 }
 
 func (t *gtx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string) (ident.DraftID, error) {
-	if _, _, err := t.msg(msgID); err != nil {
+	_, active, err := t.msg(msgID)
+	if err != nil {
 		return 0, err
 	}
-	if err := t.requestOf(msgID, reqID); err != nil {
+	if err := t.requestOf(msgID, active, reqID); err != nil {
 		return 0, err
 	}
 	var n int
@@ -72,13 +73,15 @@ func (t *gtx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text stri
 }
 
 func (t *gtx) ShowDraft(msgID ident.MessageID, reqID ident.RequestID, draftIndex int) error {
-	if _, _, err := t.msg(msgID); err != nil {
+	_, active, err := t.msg(msgID)
+	if err != nil {
 		return err
 	}
 	var seq, maxSeq int
-	err := t.q.QueryRowContext(t.ctx,
-		"SELECT r.seq, (SELECT MAX(seq) FROM rewrite_requests WHERE message_id=?) FROM rewrite_requests r WHERE r.id=? AND r.message_id=?",
-		msgID, reqID, msgID).Scan(&seq, &maxSeq)
+	err = t.q.QueryRowContext(t.ctx,
+		`SELECT r.seq, (SELECT MAX(seq) FROM rewrite_requests WHERE message_id=? AND swipe_idx=?)
+FROM rewrite_requests r WHERE r.id=? AND r.message_id=? AND r.swipe_idx=?`,
+		msgID, active, reqID, msgID, active).Scan(&seq, &maxSeq)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("%w: request %d", errtext.ErrNotFound, reqID)
 	}
@@ -110,8 +113,8 @@ func (t *gtx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, error
 	var text string
 	var used bool
 	err = t.q.QueryRowContext(t.ctx,
-		"SELECT d.text, d.used FROM rewrite_drafts d JOIN rewrite_requests r ON r.id=d.request_id WHERE d.id=? AND r.message_id=?",
-		draftID, msgID).Scan(&text, &used)
+		"SELECT d.text, d.used FROM rewrite_drafts d JOIN rewrite_requests r ON r.id=d.request_id WHERE d.id=? AND r.message_id=? AND r.swipe_idx=?",
+		draftID, msgID, prior).Scan(&text, &used)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, fmt.Errorf("%w: draft %d", errtext.ErrNotFound, draftID)
 	}
@@ -197,6 +200,24 @@ FROM swipes WHERE message_id=? AND idx=?`, n, text, msgID, prior)
 	}
 	t.mark()
 	return n, nil
+}
+
+func (t *gtx) RemoveChatRequest(msgID ident.MessageID, reqID ident.RequestID) error {
+	_, active, err := t.msg(msgID)
+	if err != nil {
+		return err
+	}
+	if err := t.requestOf(msgID, active, reqID); err != nil {
+		return err
+	}
+	if _, err := t.q.ExecContext(t.ctx, `DELETE FROM rewrite_requests
+WHERE message_id=? AND swipe_idx=? AND seq >=
+(SELECT seq FROM rewrite_requests WHERE id=? AND message_id=? AND swipe_idx=?)`,
+		msgID, active, reqID, msgID, active); err != nil {
+		return err
+	}
+	t.mark()
+	return nil
 }
 
 func (t *gtx) swipeExists(msgID ident.MessageID, idx int) error {

@@ -119,6 +119,7 @@ type diffRunner struct {
 	games    []ident.GameID
 	msgs     []ident.MessageID
 	reqs     []ident.RequestID
+	reqMsgs  []ident.MessageID
 	drafts   []ident.DraftID
 }
 
@@ -129,7 +130,7 @@ func (d *diffRunner) nextSeq() int {
 
 func (d *diffRunner) step(idx int) {
 	d.clock.Advance(time.Millisecond)
-	op := rapid.IntRange(0, 19).Draw(d.rt, fmt.Sprintf("op-%d", idx))
+	op := rapid.IntRange(0, 20).Draw(d.rt, fmt.Sprintf("op-%d", idx))
 	label := fmt.Sprintf("step %d op %d", idx, op)
 
 	var errS, errM error
@@ -271,6 +272,7 @@ func (d *diffRunner) step(idx int) {
 				d.rt.Fatalf("%s: rewrite IDs sqlite=(%d,%d) memory=(%d,%d)", label, rS, dS, rM, dM)
 			}
 			d.reqs = append(d.reqs, rS)
+			d.reqMsgs = append(d.reqMsgs, msgID)
 			d.drafts = append(d.drafts, dS)
 		}
 	case 13:
@@ -278,6 +280,15 @@ func (d *diffRunner) step(idx int) {
 		errS, errM = d.updatePair(idx, func(tx ports.GameTx) error {
 			_, e := tx.UseDraft(msgID, draftID)
 			return e
+		})
+	case 20:
+		if len(d.reqs) == 0 {
+			return
+		}
+		k := rapid.IntRange(0, len(d.reqs)-1).Draw(d.rt, fmt.Sprintf("req-%d", idx))
+		msgID, reqID := d.reqMsgs[k], d.reqs[k]
+		errS, errM = d.updatePair(idx, func(tx ports.GameTx) error {
+			return tx.RemoveChatRequest(msgID, reqID)
 		})
 	case 14:
 		msgID := d.pickMsg(idx)

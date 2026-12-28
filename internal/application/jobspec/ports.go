@@ -109,6 +109,7 @@ type Message struct {
 }
 
 type RewriteRequest struct {
+	ID     RequestID
 	Text   string
 	Drafts []Draft
 }
@@ -251,6 +252,7 @@ type Tx interface {
 	SwitchSwipe(ctx context.Context, id GameID, message MessageID, swipe int) error
 	DeleteLast(ctx context.Context, id GameID) error
 	ShowDraft(ctx context.Context, id GameID, message MessageID, draft DraftID) error
+	RemoveChatRequest(ctx context.Context, id GameID, message MessageID, request RequestID) error
 	// Clears the dock when the Message is a Narration or event Narration.
 	DraftUse(ctx context.Context, id GameID, message MessageID, draft DraftID, worldSnap any) error
 	AddChatRequest(ctx context.Context, id GameID, message MessageID, text string) error

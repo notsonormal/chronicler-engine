@@ -22,6 +22,36 @@ import (
 
 func ageSchema(t *testing.T, raw *sql.DB, version int) {
 	t.Helper()
+	if version < 13 {
+		execAll(t, raw,
+			"ALTER TABLE rewrite_drafts RENAME TO rewrite_drafts_per_swipe",
+			"ALTER TABLE rewrite_requests RENAME TO rewrite_requests_per_swipe",
+			`CREATE TABLE rewrite_chats (
+    message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE
+)`,
+			`CREATE TABLE rewrite_requests (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id  INTEGER NOT NULL REFERENCES rewrite_chats(message_id) ON DELETE CASCADE,
+    seq         INTEGER NOT NULL CHECK (seq >= 0),
+    text        TEXT NOT NULL,
+    shown_draft INTEGER NOT NULL DEFAULT -1 CHECK (shown_draft >= -1),
+    UNIQUE (message_id, seq)
+)`,
+			`CREATE TABLE rewrite_drafts (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    request_id INTEGER NOT NULL REFERENCES rewrite_requests(id) ON DELETE CASCADE,
+    seq        INTEGER NOT NULL CHECK (seq >= 0),
+    text       TEXT NOT NULL,
+    used       INTEGER NOT NULL DEFAULT 0 CHECK (used IN (0,1)),
+    created_at TEXT NOT NULL,
+    UNIQUE (request_id, seq)
+)`,
+			"INSERT INTO rewrite_chats(message_id) SELECT DISTINCT message_id FROM rewrite_requests_per_swipe",
+			"INSERT INTO rewrite_requests(id, message_id, seq, text, shown_draft) SELECT id, message_id, seq, text, shown_draft FROM rewrite_requests_per_swipe",
+			"INSERT INTO rewrite_drafts(id, request_id, seq, text, used, created_at) SELECT id, request_id, seq, text, used, created_at FROM rewrite_drafts_per_swipe",
+			"DROP TABLE rewrite_drafts_per_swipe",
+			"DROP TABLE rewrite_requests_per_swipe")
+	}
 	if version < 12 {
 		execAll(t, raw, "ALTER TABLE swipes DROP COLUMN start_premise")
 	}

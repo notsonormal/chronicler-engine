@@ -49,6 +49,8 @@ type GameTx interface {
 	// Story reads all Messages of the Game oldest-first, each with its Swipes in index order.
 	Story() ([]story.Message, error)
 	Dock() (story.Dock, error)
+	// RewriteChats reads the Rewrite chat of each Message's active Swipe. A Message whose
+	// active Swipe has no requests is absent.
 	RewriteChats() (map[ident.MessageID]story.RewriteChat, error)
 	// MemoryEntries reads all Memory entries owned by the active Swipes of the Game's Messages.
 	MemoryEntries() ([]story.MemoryEntry, error)
@@ -86,15 +88,22 @@ type GameTx interface {
 	// AddChatRequest appends a player Rewrite request (creating the Rewrite chat if needed) with
 	// ShownDraft set to -1.
 	AddChatRequest(msgID ident.MessageID, text string) (ident.RequestID, error)
-	// StoreDraft appends an unused Draft to reqID on msgID and makes it the request's shown Draft.
+	// StoreDraft appends an unused Draft to reqID of the active Swipe's Rewrite chat on msgID,
+	// makes it the request's shown Draft, and does not bump UpdatedAt.
 	StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string) (ident.DraftID, error)
-	// ShowDraft selects draftIndex on the last Rewrite request of msgID.
+	// ShowDraft selects draftIndex on the last Rewrite request of the active Swipe's chat on
+	// msgID.
 	ShowDraft(msgID ident.MessageID, reqID ident.RequestID, draftIndex int) error
-	// UseDraft promotes an unused Draft on the last Message into a new active Swipe (copying the
-	// prior active Swipe's EventRecord, directions, SwipeState, and the Memory entries and Card
-	// changes that story.KeptByDraft keeps), marks the Draft used, empties the dock for
-	// Narration kinds, and bumps UpdatedAt. Returns the new Swipe index.
+	// UseDraft promotes an unused Draft of the active Swipe's chat on the last Message into a new
+	// active Swipe with an empty chat (copying the prior active Swipe's EventRecord, directions,
+	// SwipeState, and the Memory entries and Card changes that story.KeptByDraft keeps), marks
+	// the Draft used on the old Swipe, empties the dock for Narration kinds, and bumps
+	// UpdatedAt. Returns the new Swipe index.
 	UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, error)
+	// RemoveChatRequest removes reqID and every later request of the active Swipe's chat on
+	// msgID, with their Drafts. Returns ErrNotFound if reqID is not in that chat. Clear chat is
+	// this method with the first request. Does not bump UpdatedAt.
+	RemoveChatRequest(msgID ident.MessageID, reqID ident.RequestID) error
 
 	// SaveMemoryEntries stores immutable Memory entries on the given Swipe.
 	SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries []story.NewMemoryEntry) ([]ident.MemoryEntryID, error)
@@ -154,6 +163,8 @@ type Store interface {
 
 	Story(ctx context.Context, id ident.GameID) ([]story.Message, error)
 	Dock(ctx context.Context, id ident.GameID) (story.Dock, error)
+	// RewriteChats reads the Rewrite chat of each Message's active Swipe. A Message whose active
+	// Swipe has no requests is absent.
 	RewriteChats(ctx context.Context, id ident.GameID) (map[ident.MessageID]story.RewriteChat, error)
 	MemoryEntries(ctx context.Context, id ident.GameID) ([]story.MemoryEntry, error)
 	CardChanges(ctx context.Context, id ident.GameID) ([]story.CardChange, error)

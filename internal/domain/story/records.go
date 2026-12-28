@@ -83,8 +83,9 @@ type RewriteRequest struct {
 }
 
 type RewriteChat struct {
-	MessageID ident.MessageID
-	Requests  []RewriteRequest
+	MessageID  ident.MessageID
+	SwipeIndex int
+	Requests   []RewriteRequest
 }
 
 type MemoryEntry struct {

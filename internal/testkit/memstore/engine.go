@@ -23,12 +23,17 @@ type idSeqs struct {
 	Card  ident.CardChangeID
 }
 
+type chatKey struct {
+	message ident.MessageID
+	swipe   int
+}
+
 // gameRec stores one Game with its Story, Dock, Rewrite chats, Memory entries and Card changes.
 type gameRec struct {
 	Game     story.Game
 	Dock     story.Dock
 	Messages []story.Message
-	Chats    map[ident.MessageID]story.RewriteChat
+	Chats    map[chatKey]story.RewriteChat
 	Memories []story.MemoryEntry
 	Cards    []story.CardChange
 }
@@ -38,7 +43,7 @@ func cloneGameRec(g *gameRec) *gameRec {
 	for i, m := range g.Messages {
 		msgs[i] = cloneMessage(m)
 	}
-	chats := make(map[ident.MessageID]story.RewriteChat, len(g.Chats))
+	chats := make(map[chatKey]story.RewriteChat, len(g.Chats))
 	for k, c := range g.Chats {
 		chats[k] = cloneRewriteChat(c)
 	}
@@ -219,7 +224,7 @@ func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona) (
 		Game:     cloneGame(g),
 		Dock:     story.Dock{},
 		Messages: []story.Message{msg},
-		Chats:    map[ident.MessageID]story.RewriteChat{},
+		Chats:    map[chatKey]story.RewriteChat{},
 	}
 	e.ActiveID = gid
 	e.HasActive = true
@@ -272,9 +277,15 @@ func (g *gameRec) StoryCopy() []story.Message {
 }
 
 func (g *gameRec) chatsCopy() map[ident.MessageID]story.RewriteChat {
-	out := make(map[ident.MessageID]story.RewriteChat, len(g.Chats))
-	for k, c := range g.Chats {
-		out[k] = cloneRewriteChat(c)
+	out := make(map[ident.MessageID]story.RewriteChat)
+	for _, m := range g.Messages {
+		c, ok := g.Chats[chatKey{m.ID, m.ActiveSwipeIndex}]
+		if !ok || len(c.Requests) == 0 {
+			continue
+		}
+		c.MessageID = m.ID
+		c.SwipeIndex = m.ActiveSwipeIndex
+		out[m.ID] = cloneRewriteChat(c)
 	}
 	return out
 }
@@ -333,7 +344,7 @@ func (e *playEngine) Dock(id ident.GameID) (story.Dock, error) {
 	return cloneDock(g.Dock), nil
 }
 
-// RewriteChats reads all Rewrite chats of gameID.
+// RewriteChats reads the Rewrite chat of each Message's active Swipe of gameID.
 func (e *playEngine) RewriteChats(id ident.GameID) (map[ident.MessageID]story.RewriteChat, error) {
 	g, err := e.GameRecord(id)
 	if err != nil {

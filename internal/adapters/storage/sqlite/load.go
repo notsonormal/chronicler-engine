@@ -184,16 +184,19 @@ func loadChats(ctx context.Context, q queryer, id ident.GameID) (map[ident.Messa
 	}
 	chats := map[ident.MessageID]*story.RewriteChat{}
 	reqs := map[ident.RequestID]loc{}
-	err := eachRow(ctx, q, `SELECT r.message_id,r.id,r.text,r.shown_draft FROM rewrite_requests r JOIN messages m ON m.id=r.message_id
-WHERE m.game_id=? ORDER BY r.message_id, r.seq`, []any{id}, func(rows *sql.Rows) error {
+	err := eachRow(ctx, q, `SELECT r.message_id,r.swipe_idx,r.id,r.text,r.shown_draft
+FROM rewrite_requests r JOIN messages m ON m.id=r.message_id
+WHERE m.game_id=? AND r.swipe_idx=m.active_swipe_index
+ORDER BY r.message_id, r.seq`, []any{id}, func(rows *sql.Rows) error {
 		var mid ident.MessageID
+		var swipe int
 		rq := story.RewriteRequest{Drafts: []story.Draft{}}
-		if err := rows.Scan(&mid, &rq.ID, &rq.Text, &rq.ShownDraft); err != nil {
+		if err := rows.Scan(&mid, &swipe, &rq.ID, &rq.Text, &rq.ShownDraft); err != nil {
 			return err
 		}
 		c := chats[mid]
 		if c == nil {
-			c = &story.RewriteChat{MessageID: mid}
+			c = &story.RewriteChat{MessageID: mid, SwipeIndex: swipe}
 			chats[mid] = c
 		}
 		c.Requests = append(c.Requests, rq)
@@ -205,7 +208,8 @@ WHERE m.game_id=? ORDER BY r.message_id, r.seq`, []any{id}, func(rows *sql.Rows)
 	}
 	err = eachRow(ctx, q, `SELECT d.request_id,d.id,d.text,d.used,d.created_at FROM rewrite_drafts d
 JOIN rewrite_requests r ON r.id=d.request_id JOIN messages m ON m.id=r.message_id
-WHERE m.game_id=? ORDER BY d.request_id, d.seq`, []any{id}, func(rows *sql.Rows) error {
+WHERE m.game_id=? AND r.swipe_idx=m.active_swipe_index
+ORDER BY d.request_id, d.seq`, []any{id}, func(rows *sql.Rows) error {
 		var rid ident.RequestID
 		var d story.Draft
 		var ts string
@@ -228,8 +232,8 @@ WHERE m.game_id=? ORDER BY d.request_id, d.seq`, []any{id}, func(rows *sql.Rows)
 		return fail(err)
 	}
 	out := make(map[ident.MessageID]story.RewriteChat, len(chats))
-	for k, c := range chats {
-		out[k] = *c
+	for mid, c := range chats {
+		out[mid] = *c
 	}
 	return out, nil
 }
