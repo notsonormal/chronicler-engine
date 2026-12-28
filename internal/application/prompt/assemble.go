@@ -297,9 +297,9 @@ func (r *renderer) fixedAfterLayers(cards resolvedCards) []string {
 }
 
 // speaksForPlayer reports whether this call writes or offers words for the Persona:
-// Options, Impersonate, or a Draft of an Input.
+// Options, Impersonate, or a Draft of an Input (newRenderer maps DraftOfInput to Impersonate).
 func (r *renderer) speaksForPlayer() bool {
-	return r.n.Impersonate || (r.n.Rewrite != nil && r.n.Rewrite.Of == story.DraftOfInput) || r.n.Options != nil
+	return r.n.Impersonate || r.n.Options != nil
 }
 
 // currentObjectives are the Objectives that <Objective> names. Calls that speak for the

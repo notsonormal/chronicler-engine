@@ -17,7 +17,7 @@ Narration, Impersonate, Draft, and Options calls all include the fixed dramatic-
 Prompt parts are emitted in this order:
 
 1. **System part**: Layer 0.
-2. **First `user` part**: Layers 1–3. Before any history cut, it also holds keyed `<LoadedLore>` entries anchored at opening and any opening `<ObjectiveStarted>` blocks. When the active opening Swipe carries a non-empty Start premise, `<StartPremise>` sits next (right after opening Objective blocks and before `<StoryMemory>`), included in `fixedTokens` and present on Retry or Draft of Message 1. After a history cut, `<StoryMemory>` and any post-cut `<LoadedLore>` block follow `<StartPremise>`.
+2. **First `user` part**: Layers 1–3. Before any history cut, it also holds keyed `<LoadedLore>` entries anchored at opening and, except on calls that speak for the player, any opening `<ObjectiveStarted>` blocks. When the active opening Swipe carries a non-blank Start premise, `<StartPremise>` sits next, right after opening Objective blocks and before `<StoryMemory>`. It is counted in `fixedTokens` and stays present on Retry or Draft of Message 1. After a history cut, `<StoryMemory>` and any post-cut `<LoadedLore>` block follow `<StartPremise>`.
 3. **History parts**: one `ports.Message` per kept history entry (Layer 4), with any `<LoadedLore>` block anchored at that entry appended after it (placed on the `user` message when adjacent, or as a standalone `user` message when separating assistant messages).
 4. **Suffix**: Layers 5–7, the post-history splice, and Layers 8–9 (or `<Rewrite>` / `<Direction>` + Options closing line). If the last kept message is a `user` message, the suffix appends to it; otherwise it forms one final `user` message.
 

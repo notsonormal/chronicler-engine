@@ -22,7 +22,7 @@ Use these words with these meanings (the project glossary).
 | Game settings | The settings stored on one Game: its Narrator Mode, Perspective, Tense, five prompt presets, "Generate options after each narration", and Author's Note. |
 | Author's Note | A lasting direction written by the player for one Game, outside the story. |
 | World | A static authored template with its map of Regions and Rooms, Characters, Triggers, Lorebook, Scenarios, Objectives, Story frame and Writing style. Many Games can share one World. |
-| Scenario | A starting state of a new Game in a World, with starting Room, opening text, Characters present, already-fired Triggers and starting Objectives. |
+| Scenario | A starting state of a new Game in a World, with starting Room, opening text, optional Start premise, Characters present, already-fired Triggers and starting Objectives. |
 | Objective | One story step of a World. It can need other Objectives and name Lore entries as its material. Several can be current in a Game. |
 | Region | A named area of a World's map that groups Rooms. |
 | Room | A place on a World's map, or an added Room created during a Game. |

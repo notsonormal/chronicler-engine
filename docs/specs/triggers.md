@@ -14,7 +14,7 @@ An edit keeps the stored loads, Objective, `after` count, `nudge`, and `every` i
 
 A Trigger can hold an event `narration` or a `nudge` with an optional `every` interval (at least 1), never both. A nudge Trigger shows its note in `<Nudge>` after `<Objective>` when a Narration's starting Swipe state matches its condition. Without `every`, it shows once and records its key in the fired Triggers. With `every` N, it shows on the first matching Narration and on every Nth Narration of its Objective (or of the Game when no Objective is named) after that while the condition holds.
 
-A Retry starts from the same starting Swipe state and keeps the same nudges. Calls that speak for the player—Options, Impersonate, and a Draft of an Input—omit `<Nudge>`.
+A Retry starts from the same starting Swipe state and keeps the same nudges. Calls that speak for the player (Options, Impersonate, and a Draft of an Input) omit `<Nudge>`.
 
 A Trigger's `objective` condition requires that Objective to be `current`, and `after` counts that Objective's own Narrations. When a `done_by` Trigger carries an event Narration, its Objective ends in the event Narration's Swipe state, so a failed event call ends nothing.
 

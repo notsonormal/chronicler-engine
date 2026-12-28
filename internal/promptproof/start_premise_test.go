@@ -288,11 +288,15 @@ func TestStartPremiseAcrossAllCallKinds(t *testing.T) {
 				sawImpersonate = hasPrem
 			}
 		case "options":
-			if hasPrem {
+			if !hasPrem {
+				t.Errorf("options call missing <StartPremise>:\n%s", text)
+			} else {
 				sawOptions = true
 			}
 		case "objective_check":
-			if hasPrem {
+			if !hasPrem {
+				t.Errorf("objective_check call missing <StartPremise>:\n%s", text)
+			} else {
 				sawObjectiveCheck = true
 			}
 		case "quantifier":
@@ -300,6 +304,8 @@ func TestStartPremiseAcrossAllCallKinds(t *testing.T) {
 			switch {
 			case hasMsg1 && hasPrem:
 				sawQuantifierWith1 = true
+			case hasMsg1 && !hasPrem:
+				t.Errorf("quantifier with Message 1 missing <StartPremise>:\n%s", text)
 			case !hasMsg1 && !hasPrem:
 				sawQuantifierWithout1 = true
 			case !hasMsg1 && hasPrem:
@@ -310,6 +316,8 @@ func TestStartPremiseAcrossAllCallKinds(t *testing.T) {
 			switch {
 			case hasMsg1 && hasPrem:
 				sawMemoryWith1 = true
+			case hasMsg1 && !hasPrem:
+				t.Errorf("memory writer with Message 1 missing <StartPremise>:\n%s", text)
 			case !hasMsg1 && !hasPrem:
 				sawMemoryWithout1 = true
 			case !hasMsg1 && hasPrem:
@@ -333,7 +341,7 @@ func TestStartPremiseAcrossAllCallKinds(t *testing.T) {
 		"memoryWithout1":     sawMemoryWithout1,
 	} {
 		if !ok {
-			t.Errorf("missing or missing <StartPremise> for %s", name)
+			t.Errorf("missing call or <StartPremise> for %s", name)
 		}
 	}
 }
