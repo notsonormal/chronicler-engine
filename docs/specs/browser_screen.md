@@ -20,9 +20,9 @@ When the stamp of the answer differs from the stamp of the page, the page sends 
 
 A tab's parts exist only while the tab is open. A tab change empties each part of the tab that closes and loads the tab that opens. No part holds a dialog form. A form that waits for a Save is in the edit dialog, outside every part. The story-log entry in edit is the one draft inside a part.
 
-A load keeps what it does not change. It skips two kinds of element: the story-log entry in edit (`data-editing`), and a control whose request is in flight. When a load starts, it carries the tab that was visible and the requested Games page (`<html data-games-page>`, `docs/specs/browser_games.md`). It also carries the Game filter of the LLM Messages panel (`<html data-llm-game>`, `docs/specs/browser_llm_messages.md`) and the Worlds tree selection (`<html data-worlds-selection>`, `docs/specs/browser_worlds.md`). The load drops an answer for another tab, page, Game filter, or Worlds selection.
+A load keeps what it does not change. It skips two kinds of element: the story-log entry in edit (`data-editing`), and a control whose request is in flight. An element whose htmx request attributes come, go, or name another route is replaced instead of morphed; it keeps its kept attribute values and focus. When a load starts, it carries the tab that was visible and the requested Games page (`<html data-games-page>`, `docs/specs/browser_games.md`). It also carries the Game filter of the LLM Messages panel (`<html data-llm-game>`, `docs/specs/browser_llm_messages.md`) and the Worlds tree selection (`<html data-worlds-selection>`, `docs/specs/browser_worlds.md`). The load drops an answer that does not match what is visible now: another tab, page, Game filter, or Worlds selection, or a part visible now (such as the opened Rewrite panel, or the panel on another Message) that was not part of the load.
 
-A load always records the stamp of what it rendered. Eight events clear that stamp until the next load. Five are a completed non-read request, a tab close, a Games pager click, a Worlds tree selection click, and an LLM Messages Game filter change. The others are the end of a story-log edit and opening the Rewrite panel on a Message. A load clearing an explicit LLM Messages Game filter after the active Game changed also clears it.
+A load that morphs an answer records the stamp of what it rendered. Eight events clear that stamp until the next load. Five are a completed non-read request, a tab close, a Games pager click, a Worlds tree selection click, and an LLM Messages Game filter change. The others are the end of a story-log edit and opening the Rewrite panel on a Message. A load clearing an explicit LLM Messages Game filter after the active Game changed also clears it.
 
 A non-2xx answer of `GET /changes` or `GET /screen` shows in `#notice`, and every part keeps its content. Only a network error, or an engine that stays silent for the time limit (`<html data-ask-timeout-ms>`, 10 s), shows the Unreachable banner. The silence counts from the start of the request, and again from each piece of the answer that the page receives.
 
@@ -303,13 +303,13 @@ And #story-log is not locked
 And a new edit opens
 ```
 
-#### Scenario 26: A load makes a new row's post work and a changed post use its new value
+#### Scenario 26: A load makes a new row's post work and replaces a row whose post changes
 
 ```gherkin
 Given the header part holds a button with hx-post="/old"
 When a screen load answers the header with the same button changed to hx-post="/changed" and a new button with hx-post="/added"
 Then the new button posts to "/added"
-And the kept button, the same node, posts to "/changed"
+And the button whose post changed is a new node, and posts to "/changed"
 ```
 
 #### Scenario 27: A direct morph applies the keep rules

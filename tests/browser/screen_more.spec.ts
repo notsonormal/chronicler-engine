@@ -119,7 +119,7 @@ test("leaving the Game tab discards the story-log edit and its lock", async ({ p
 });
 
 // [docs/specs/browser_screen.md] SCENARIO: 26
-test("a load makes a new row's post work and a changed post use its new value", async ({ page, launch }) => {
+test("a load makes a new row's post work and replaces a row whose post changes", async ({ page, launch }) => {
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
@@ -151,7 +151,7 @@ test("a load makes a new row's post work and a changed post use its new value", 
   const sameNode = await page.evaluate(
     () => document.getElementById("kept") === (window as unknown as { __keptNode: Element }).__keptNode,
   );
-  expect(sameNode).toBe(true);
+  expect(sameNode).toBe(false);
 
   const probePosts: string[] = [];
   await page.route("**/probe/*", (route) => {

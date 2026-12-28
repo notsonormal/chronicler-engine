@@ -303,57 +303,133 @@ function clearScreenError() {
   if (place && place.dataset.source === "screen") clearNotice();
 }
 
-// Safe to drop stale answers here because tab, page, Game filter, and Worlds selection changes each trigger a fresh ask.
-async function loadScreen() {
-  const section = visibleSection();
-  const gamesPage = screenRoot.dataset.gamesPage;
-  const llmGame = screenRoot.dataset.llmGame;
-  const worldsSelection = screenRoot.dataset.worldsSelection;
+function partKey(part) {
+  const name = part.dataset.part || "";
+  return name === "rewrite-panel" ? name + ":" + (part.dataset.rewriteMessage || "") : name;
+}
+
+function visibleScreen() {
   const parts = visibleParts();
-  const names = parts.map((part) => part.dataset.part);
-  const rewritePart = parts.find((part) => part.dataset.part === "rewrite-panel");
-  const askedRewriteMessage = rewritePart ? rewritePart.dataset.rewriteMessage || "" : "";
+  return {
+    section: visibleSection(),
+    gamesPage: screenRoot.dataset.gamesPage,
+    llmGame: screenRoot.dataset.llmGame,
+    worldsSelection: screenRoot.dataset.worldsSelection,
+    parts: parts,
+    keys: parts.map(partKey),
+  };
+}
+
+function sameScreenLook(asked, now) {
+  return (
+    asked.section === now.section &&
+    asked.gamesPage === now.gamesPage &&
+    asked.llmGame === now.llmGame &&
+    asked.worldsSelection === now.worldsSelection
+  );
+}
+
+// Safe to drop stale answers here because every change of what is visible triggers a fresh ask.
+async function loadScreen() {
+  const asked = visibleScreen();
   const number = (loadsStarted += 1);
   const query =
     "parts=" +
-    names.join(",") +
-    (gamesPage ? "&games_page=" + gamesPage : "") +
-    (llmGame ? "&llm_game=" + encodeURIComponent(llmGame) : "") +
-    (worldsSelection
-      ? "&worlds_selection=" + encodeURIComponent(worldsSelection)
+    asked.parts.map((part) => part.dataset.part).join(",") +
+    (asked.gamesPage ? "&games_page=" + asked.gamesPage : "") +
+    (asked.llmGame ? "&llm_game=" + encodeURIComponent(asked.llmGame) : "") +
+    (asked.worldsSelection
+      ? "&worlds_selection=" + encodeURIComponent(asked.worldsSelection)
       : "") +
-    partQuery(parts);
+    partQuery(asked.parts);
   const answer = await readGoodAnswer("GET /screen", (signal) =>
     fetch("/screen?" + query, { cache: "no-store", signal: signal }),
   );
   if (!answer) return;
   const { response, body } = answer;
-  if (
-    visibleSection() !== section ||
-    screenRoot.dataset.gamesPage !== gamesPage ||
-    screenRoot.dataset.llmGame !== llmGame ||
-    screenRoot.dataset.worldsSelection !== worldsSelection
-  )
+  const now = visibleScreen();
+  const askedKeys = new Set(asked.keys);
+  // An answer is usable only when every part visible now was asked for as it is now.
+  // A part that closed meanwhile is simply not in `now.parts`; an opened part or a
+  // changed panel Message makes the whole answer stale.
+  if (!sameScreenLook(asked, now) || !now.parts.every((part) => askedKeys.has(partKey(part)))) {
     return;
-  const freshParts = parts.filter((part) => {
-    if (part.dataset.part !== "rewrite-panel") return true;
-    if (part.hidden) return false;
-    return (part.dataset.rewriteMessage || "") === askedRewriteMessage;
-  });
-  const staleRewrite =
-    !!rewritePart &&
-    !rewritePart.hidden &&
-    (rewritePart.dataset.rewriteMessage || "") !== askedRewriteMessage;
+  }
   try {
-    morphParts(freshParts, body, response, number);
+    morphParts(now.parts, body, response, number);
   } catch (error) {
     showScreenException("GET /screen", "could not be shown", error);
   }
-  // The answer belongs to the Message the panel showed before the player opened
-  // another one. Its stamp must not hide the queued load for the new Message.
-  if (staleRewrite) {
-    forgetScreenStamp();
-    askNow();
+}
+
+const HTMX_REQUEST_ATTRS = ["get", "post", "put", "delete", "patch"].flatMap((verb) => [
+  "hx-" + verb,
+  "data-hx-" + verb,
+]);
+
+function htmxRequestSignature(node) {
+  if (!node || node.nodeType !== 1) return "";
+  return HTMX_REQUEST_ATTRS.map((name) =>
+    node.hasAttribute(name) ? name + "=" + node.getAttribute(name) : "",
+  )
+    .filter(Boolean)
+    .join("|");
+}
+
+function keepsSubtree(node) {
+  if (loadKeeps(node)) return true;
+  if (node.nodeType !== 1) return false;
+  if (node.querySelector("[data-editing], [data-keep]")) return true;
+  for (const active of requestsInFlight.keys()) {
+    if (node.contains(active)) return true;
+  }
+  return false;
+}
+
+function copyKeptAttributes(oldNode, fresh) {
+  const keep = oldNode.getAttribute("data-keep");
+  if (!keep) return;
+  for (const name of keep.split(/\s+/)) {
+    if (!name || !oldNode.hasAttribute(name)) continue;
+    fresh.setAttribute(name, oldNode.getAttribute(name));
+  }
+}
+
+function focusPathIn(node) {
+  const focused = document.activeElement;
+  if (!focused || !node.contains(focused)) return null;
+  const path = [];
+  let current = focused;
+  while (current && current !== node) {
+    const parent = current.parentElement;
+    if (!parent) return null;
+    path.unshift(Array.prototype.indexOf.call(parent.children, current));
+    current = parent;
+  }
+  return path;
+}
+
+function childAtPath(node, path) {
+  let current = node;
+  for (const index of path) {
+    current = current && current.children[index];
+  }
+  return current || null;
+}
+
+function replaceMismatchedNodes(replacements, plan) {
+  for (const { oldNode, newNode } of replacements) {
+    if (!oldNode.parentNode) continue;
+    const focusPath = focusPathIn(oldNode);
+    const fresh = newNode.cloneNode(true);
+    copyKeptAttributes(oldNode, fresh);
+    oldNode.replaceWith(fresh);
+    if (!focusPath) continue;
+    const target = childAtPath(fresh, focusPath);
+    if (target && typeof target.focus === "function") {
+      target.focus();
+      if (plan && !plan.focused.isConnected) plan.focused = target;
+    }
   }
 }
 
@@ -369,10 +445,23 @@ function morphParts(parts, body, response, loadNumber) {
   const names = written.map((part) => part.dataset.part);
   fireScreenEvent("screen:beforemorph", { parts: names });
   const plans = written.map((part) => planFocusAfterLoad(part));
-  written.forEach((part) => {
+  written.forEach((part, index) => {
+    const replacements = [];
     Idiomorph.morph(part, templates.get(part.dataset.part).innerHTML, {
       morphStyle: "innerHTML",
+      callbacks: {
+        beforeNodeMorphed(oldNode, newNode) {
+          if (Idiomorph.defaults.callbacks.beforeNodeMorphed(oldNode, newNode) === false) {
+            return false;
+          }
+          if (htmxRequestSignature(oldNode) === htmxRequestSignature(newNode)) return;
+          if (keepsSubtree(oldNode)) return false;
+          replacements.push({ oldNode: oldNode, newNode: newNode.cloneNode(true) });
+          return false;
+        },
+      },
     });
+    replaceMismatchedNodes(replacements, plans[index]);
     htmx.process(part);
   });
   written.forEach((part, index) => applyFocusPlan(part, plans[index]));
