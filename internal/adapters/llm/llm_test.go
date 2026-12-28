@@ -688,3 +688,135 @@ func TestOversizedGzipResponseIsRejected(t *testing.T) {
 		t.Fatalf("unexpected error: %+v", m)
 	}
 }
+
+func TestRetryAfterHeaderParsing(t *testing.T) {
+	t.Parallel()
+	futureDate := time.Now().Add(20 * time.Second).UTC().Format(http.TimeFormat)
+	pastDate := time.Now().Add(-10 * time.Second).UTC().Format(http.TimeFormat)
+
+	cases := []struct {
+		name      string
+		status    int
+		header    string
+		hasHeader bool
+		check     func(t *testing.T, d time.Duration)
+	}{
+		{
+			name:      "delta seconds",
+			status:    429,
+			header:    "7",
+			hasHeader: true,
+			check: func(t *testing.T, d time.Duration) {
+				if d != 7*time.Second {
+					t.Fatalf("RetryAfter = %v, want 7s", d)
+				}
+			},
+		},
+		{
+			name:      "trimmed delta seconds on 503",
+			status:    503,
+			header:    "  12  ",
+			hasHeader: true,
+			check: func(t *testing.T, d time.Duration) {
+				if d != 12*time.Second {
+					t.Fatalf("RetryAfter = %v, want 12s", d)
+				}
+			},
+		},
+		{
+			name:      "future http date",
+			status:    429,
+			header:    futureDate,
+			hasHeader: true,
+			check: func(t *testing.T, d time.Duration) {
+				if d < 10*time.Second || d > 21*time.Second {
+					t.Fatalf("RetryAfter = %v, want between 10s and 21s", d)
+				}
+			},
+		},
+		{
+			name:      "zero",
+			status:    429,
+			header:    "0",
+			hasHeader: true,
+			check: func(t *testing.T, d time.Duration) {
+				if d != 0 {
+					t.Fatalf("RetryAfter = %v, want 0", d)
+				}
+			},
+		},
+		{
+			name:      "negative",
+			status:    429,
+			header:    "-5",
+			hasHeader: true,
+			check: func(t *testing.T, d time.Duration) {
+				if d != 0 {
+					t.Fatalf("RetryAfter = %v, want 0", d)
+				}
+			},
+		},
+		{
+			name:      "past http date",
+			status:    429,
+			header:    pastDate,
+			hasHeader: true,
+			check: func(t *testing.T, d time.Duration) {
+				if d != 0 {
+					t.Fatalf("RetryAfter = %v, want 0", d)
+				}
+			},
+		},
+		{
+			name:      "garbage",
+			status:    429,
+			header:    "soon",
+			hasHeader: true,
+			check: func(t *testing.T, d time.Duration) {
+				if d != 0 {
+					t.Fatalf("RetryAfter = %v, want 0", d)
+				}
+			},
+		},
+		{
+			name:      "missing header",
+			status:    429,
+			hasHeader: false,
+			check: func(t *testing.T, d time.Duration) {
+				if d != 0 {
+					t.Fatalf("RetryAfter = %v, want 0", d)
+				}
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var hits atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				hits.Add(1)
+				if tc.hasHeader {
+					w.Header().Set("Retry-After", tc.header)
+				}
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(`{"error":"busy"}`))
+			}))
+			t.Cleanup(srv.Close)
+
+			_, err := llm.New(nil).Complete(context.Background(), ports.ModelRequest{
+				Connection: settings.Connection{Provider: settings.ProviderOpenRouter, Model: "m1", BaseURL: srv.URL},
+				APIKey:     "k",
+				MaxTokens:  16,
+				Messages:   []ports.Message{{Role: ports.RoleUser, Text: "hi"}},
+			})
+			if hits.Load() != 1 {
+				t.Fatalf("expected 1 HTTP attempt, got %d", hits.Load())
+			}
+			m := modelError(t, err)
+			if m.Kind != ports.ErrHTTP || m.Status != tc.status {
+				t.Fatalf("got %+v, want ErrHTTP %d", m, tc.status)
+			}
+			tc.check(t, m.RetryAfter)
+		})
+	}
+}

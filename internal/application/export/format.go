@@ -248,6 +248,7 @@ type LLMMessage struct {
 	Provider          string          `json:"provider"`
 	Model             string          `json:"model"`
 	At                string          `json:"at"`
+	DurationMS        int64           `json:"duration_ms"`
 	RawRequest        json.RawMessage `json:"raw_request"`
 	RawResponse       json.RawMessage `json:"raw_response"`
 	ParsedText        string          `json:"parsed_text"`

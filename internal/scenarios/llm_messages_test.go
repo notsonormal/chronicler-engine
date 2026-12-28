@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/export"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
@@ -570,4 +572,38 @@ func TestNonNarrationCallsRecordNoUnpromptedEntries(t *testing.T) {
 	if strings.Contains(panel, "UNPROMPTED:") || strings.Contains(panel, "llm-message-unprompted") {
 		t.Errorf("panel shows unprompted badge on non-narration calls: %s", panel)
 	}
+}
+
+// [docs/specs/llm_messages.md] SCENARIO: 14
+func TestARecordedLLMMessageStoresTotalDurationIncludingRetryWaits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := harness.New(t)
+		rate := mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 429, Detail: "rate limited"}}
+		a.Model.Queue("narration", rate, rate, mock.Reply{Text: "Third attempt succeeds."})
+		a.Run("look")
+
+		narrators := a.CallsOf(failure.Narrator)
+		if len(narrators) != 1 || narrators[0].Error != "" || narrators[0].DurationMS != 6_000 {
+			t.Fatalf("recorded Narrator calls = %+v, want 1 call with DurationMS=6000", narrators)
+		}
+
+		records, err := a.Store.GameRecords(context.Background(), a.Game)
+		if err != nil {
+			t.Fatalf("GameRecords: %v", err)
+		}
+		exp, err := export.Build(records, harness.Now)
+		if err != nil {
+			t.Fatalf("export.Build: %v", err)
+		}
+		var exportedNarr *export.LLMMessage
+		for i := range exp.LLMMessages {
+			if exp.LLMMessages[i].ID == narrators[0].ID {
+				exportedNarr = &exp.LLMMessages[i]
+				break
+			}
+		}
+		if exportedNarr == nil || exportedNarr.DurationMS != 6_000 {
+			t.Fatalf("exported LLM message = %+v, want DurationMS=6000", exportedNarr)
+		}
+	})
 }

@@ -260,7 +260,7 @@ func exportCall(m story.LLMMessage) (LLMMessage, error) {
 	}
 	out := LLMMessage{
 		ID: m.ID, Role: m.Role, Kind: m.Kind, ConnectionName: m.ConnectionName, Provider: m.Provider, Model: m.Model,
-		At: ts(m.At), RawRequest: req, RawResponse: resp, ParsedText: m.ParsedText,
+		At: ts(m.At), DurationMS: m.DurationMS, RawRequest: req, RawResponse: resp, ParsedText: m.ParsedText,
 		Error: m.Error, UnpromptedEntries: m.UnpromptedEntries,
 	}
 	if m.GameID != nil {

@@ -313,6 +313,7 @@ func (d *diffRunner) step(idx int) {
 		}
 		m := story.LLMMessage{
 			GameID: gPtr, Role: failure.Narrator, Kind: story.CallNarration,
+			DurationMS: rapid.Int64Range(0, 60000).Draw(d.rt, fmt.Sprintf("llm-dur-%d", idx)),
 			RawRequest: []byte(`{"ok":true}`), RawResponse: []byte("raw-text"), ParsedText: "out",
 		}
 		_, errS = d.sq.RecordCall(d.ctx, m)

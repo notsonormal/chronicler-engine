@@ -200,6 +200,7 @@ type LLMMessage struct {
 	Provider          string
 	Model             string
 	At                time.Time
+	DurationMS        int64
 	RawRequest        []byte
 	RawResponse       []byte
 	ParsedText        string
@@ -207,7 +208,7 @@ type LLMMessage struct {
 	UnpromptedEntries []string
 }
 
-// Validate fails on a record whose Role or call kind does not exist.
+// Validate fails on a record whose Role or call kind does not exist or whose duration is negative.
 func (m LLMMessage) Validate() error {
 	switch m.Role {
 	case failure.Narrator, failure.Quantifier, failure.ObjectiveCheck, failure.Options, failure.Trigger, failure.StoryMemory:
@@ -219,6 +220,9 @@ func (m LLMMessage) Validate() error {
 		CallStoryMemory, CallRewrite:
 	default:
 		return fmt.Errorf("invalid call kind %q", m.Kind)
+	}
+	if m.DurationMS < 0 {
+		return fmt.Errorf("invalid duration_ms %d", m.DurationMS)
 	}
 	return nil
 }

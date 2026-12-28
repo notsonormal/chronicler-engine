@@ -70,9 +70,12 @@ func TestAnOlderDatabaseOpensWithItsGamesAndPlays(t *testing.T) {
 	if version != 5 {
 		t.Fatalf("dump schema version = %d, want 5", version)
 	}
-	// Every column of the player's presets and of the model call records, which a later version
-	// copies into new tables.
-	kept := []string{"SELECT * FROM presets ORDER BY id", "SELECT * FROM llm_messages WHERE id<=20 ORDER BY id"}
+	// Every column of the player's presets and the pre-v11 columns of the model call records,
+	// which later versions copy or extend.
+	kept := []string{
+		"SELECT * FROM presets ORDER BY id",
+		"SELECT id, game_id, role, kind, connection_name, provider, model, called_at, raw_request, raw_response, parsed_text, error_text, unprompted_entries FROM llm_messages WHERE id<=20 ORDER BY id",
+	}
 	before := make([][]string, len(kept))
 	for i, query := range kept {
 		before[i] = dumpRows(ctx, t, load, query)
@@ -117,6 +120,7 @@ func TestAnOlderDatabaseOpensWithItsGamesAndPlays(t *testing.T) {
 		{"SELECT json_extract(a.value, '$.enabled') FROM settings s, json_each(s.agents) a WHERE json_extract(a.value, '$.name')='objective_check'", "1"},
 		{"SELECT c.provider FROM settings s JOIN connections c ON c.id=s.slot_narration WHERE c.id=s.slot_quantifier", "Mock"},
 		{"SELECT COUNT(*) FROM llm_messages", "20"},
+		{"SELECT COUNT(*) FROM llm_messages WHERE duration_ms=0", "20"},
 		// Messages and Swipes of each Game, the Room it is in, and the author's Swipes of its opening.
 		{"SELECT group_concat(n, '|') FROM (SELECT m.game_id || ':' || COUNT(DISTINCT m.id) || '/' || COUNT(*) n FROM messages m JOIN swipes s ON s.message_id=m.id GROUP BY m.game_id ORDER BY m.game_id)", "1:6/9|2:11/13|3:1/2|4:1/1|5:1/2"},
 		{"SELECT group_concat(room, '|') FROM (SELECT json_extract(s.state, '$.current_room_id') room FROM messages m JOIN swipes s ON s.message_id=m.id AND s.idx=m.active_swipe_index WHERE m.id IN (SELECT MAX(id) FROM messages GROUP BY game_id) ORDER BY m.game_id)", "center_plaza|ethans_den|mall_front|start|front_gates"},

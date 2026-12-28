@@ -182,3 +182,13 @@ When the client runs an Impersonate Input, a Rewrite, a Quantifier call, an Opti
 Then none of the Impersonate, Rewrite, Quantifier, Options or Story memory LLM messages record unprompted entries
 And GET /screen?parts=llm-messages and GET /fragment/llm-messages/{id} show no unprompted badge or entry list on those rows
 ```
+
+#### Scenario 14: A recorded LLM message stores the total call duration including retry waits
+
+```gherkin
+Given an active Game whose narrator call fails with HTTP 429 on its first two attempts and answers on its third
+When the client POST /action with command="look"
+And the Job is no longer busy
+Then one LLM message is stored for the Narrator call with its total duration covering the 2-second and 4-second retry waits
+And the Game export carries that recorded duration in milliseconds
+```

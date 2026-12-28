@@ -148,6 +148,10 @@ func testLLMMessages(t *testing.T, design memstore.Design) {
 			_, e := env.Store.RecordCall(ctx, story.LLMMessage{Role: failure.Narrator, Kind: "bad"})
 			return e
 		}(), errtext.ErrInvalidInput)
+		memstore.WantErr(t, "negative duration_ms", func() error {
+			_, e := env.Store.RecordCall(ctx, story.LLMMessage{Role: failure.Narrator, Kind: story.CallNarration, DurationMS: -1})
+			return e
+		}(), errtext.ErrInvalidInput)
 		memstore.WantErr(t, "missing gameID", func() error {
 			_, e := env.Store.RecordCall(ctx, story.LLMMessage{GameID: memstore.GameIDPtr(999), Role: failure.Narrator, Kind: story.CallNarration})
 			return e
@@ -161,7 +165,7 @@ func testLLMMessages(t *testing.T, design memstore.Design) {
 		est := time.FixedZone("EST", -5*3600)
 		rawAt := time.Date(2026, 5, 1, 8, 0, 0, 555666777, est)
 		id1, err := env.Store.RecordCall(ctx, story.LLMMessage{
-			GameID: nil, Role: failure.Trigger, Kind: story.CallQuantifier, At: rawAt,
+			GameID: nil, Role: failure.Trigger, Kind: story.CallQuantifier, At: rawAt, DurationMS: 6420,
 			RawRequest: []byte("not-json{{{"), RawResponse: []byte("bad-json"), Error: "timeout",
 		})
 		memstore.WantOK(t, "RecordCall nil game", err)
@@ -181,12 +185,12 @@ func testLLMMessages(t *testing.T, design memstore.Design) {
 		all, err := env.Store.ListLLMMessages(ctx, nil, 0)
 		memstore.WantOK(t, "ListLLMMessages nil", err)
 		if len(all) != 2 || all[0].ID != id2 || all[1].ID != id1 || string(all[1].RawRequest) != "not-json{{{" ||
-			!all[1].At.Equal(rawAt) || all[1].At.Location() != time.UTC {
+			!all[1].At.Equal(rawAt) || all[1].At.Location() != time.UTC || all[1].DurationMS != 6420 || all[0].DurationMS != 0 {
 			t.Fatalf("ListLLMMessages nil = %+v", all)
 		}
 		gotOne, err := env.Store.LLMMessage(ctx, id1)
 		memstore.WantOK(t, "LLMMessage id1", err)
-		if gotOne.ID != id1 || string(gotOne.RawRequest) != "not-json{{{" || !gotOne.At.Equal(rawAt) {
+		if gotOne.ID != id1 || string(gotOne.RawRequest) != "not-json{{{" || !gotOne.At.Equal(rawAt) || gotOne.DurationMS != 6420 {
 			t.Fatalf("LLMMessage(id1) = %+v", gotOne)
 		}
 		_, err = env.Store.LLMMessage(ctx, id2+999)

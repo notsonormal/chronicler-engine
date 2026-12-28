@@ -3,6 +3,7 @@ package ports
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -92,6 +93,7 @@ type ModelError struct {
 	Detail                   string
 	URL                      string
 	TimeoutSecs, ElapsedSecs int
+	RetryAfter               time.Duration
 	FinishReason             string
 	ExpectedFormat           string
 	RawRequest, RawResponse  string

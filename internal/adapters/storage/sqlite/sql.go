@@ -300,3 +300,7 @@ CREATE TABLE llm_messages (
 CREATE INDEX llm_messages_game ON llm_messages(game_id, id DESC);
 CREATE INDEX llm_messages_role ON llm_messages(role, id DESC);
 `
+
+const llmDurationSQL = `
+ALTER TABLE llm_messages ADD COLUMN duration_ms INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0);
+`

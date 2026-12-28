@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -164,19 +165,22 @@ func TestAFailedStateUpdateShowsTheContradictionLineAndKeepsTheText(t *testing.T
 
 // [docs/specs/failure_display.md] SCENARIO: 18
 func TestAFailureLineThatCannotBeSavedLeavesTheGameIdleWithNoFailureLine(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t)
-	release := a.Held("look", httpFailure(429, "slow down"))
-	a.Faults.Fail("SetFailure", errors.New("the failure line is refused"))
-	release()
-	a.Done()
-	body := a.Status()
-	if !strings.Contains(body, `data-status="idle"`) || strings.Contains(body, "failed") {
-		t.Errorf("the status is not Ready with no line: %s", body)
-	}
-	if a.Inputs() != 0 || a.Narrations() != 1 {
-		t.Errorf("the story log: %+v", a.Rows())
-	}
+	synctest.Test(t, func(t *testing.T) {
+		a := harness.New(t)
+		rate := httpFailure(429, "slow down")
+		release := a.Held("look", rate)
+		a.Model.Queue("narration", rate, rate, rate)
+		a.Faults.Fail("SetFailure", errors.New("the failure line is refused"))
+		release()
+		a.Done()
+		body := a.Status()
+		if !strings.Contains(body, `data-status="idle"`) || strings.Contains(body, "failed") {
+			t.Errorf("the status is not Ready with no line: %s", body)
+		}
+		if a.Inputs() != 0 || a.Narrations() != 1 {
+			t.Errorf("the story log: %+v", a.Rows())
+		}
+	})
 }
 
 // [docs/specs/failure_display.md] SCENARIO: 19

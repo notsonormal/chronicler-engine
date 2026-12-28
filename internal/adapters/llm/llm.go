@@ -16,8 +16,10 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -122,7 +124,13 @@ func (c *Client) Complete(ctx context.Context, req ports.ModelRequest) (ports.Mo
 		return reply, transportFailure(ctx, err, url, "Failed to read response body", reply.RawRequest)
 	}
 	if response.StatusCode < 200 || response.StatusCode > 299 {
-		return reply, &ports.ModelError{Kind: ports.ErrHTTP, Status: response.StatusCode, Detail: head(string(data)), RawRequest: reply.RawRequest}
+		return reply, &ports.ModelError{
+			Kind:       ports.ErrHTTP,
+			Status:     response.StatusCode,
+			Detail:     head(string(data)),
+			RetryAfter: parseRetryAfter(response.Header.Get("Retry-After"), time.Now()),
+			RawRequest: reply.RawRequest,
+		}
 	}
 	reply.RawResponse = string(data)
 	parsed, err := Parse(reply.RawResponse)
@@ -258,6 +266,33 @@ func readResponseBody(resp *http.Response) ([]byte, error) {
 		return nil, fmt.Errorf("response body exceeded %d bytes", maxResponseBytes)
 	}
 	return data, nil
+}
+
+// parseRetryAfter parses a Retry-After header as delta-seconds or an HTTP-date relative to now.
+// Missing, invalid, or non-positive values return 0.
+func parseRetryAfter(header string, now time.Time) time.Duration {
+	s := strings.TrimSpace(header)
+	if s == "" {
+		return 0
+	}
+	if !strings.HasPrefix(s, "+") {
+		if secs, err := strconv.ParseInt(s, 10, 64); err == nil {
+			if secs <= 0 {
+				return 0
+			}
+			const maxSecs = math.MaxInt64 / int64(time.Second)
+			if secs > maxSecs {
+				return time.Duration(math.MaxInt64)
+			}
+			return time.Duration(secs) * time.Second
+		}
+	}
+	if when, err := http.ParseTime(s); err == nil {
+		if d := when.Sub(now); d > 0 {
+			return d
+		}
+	}
+	return 0
 }
 
 // transportFailure keeps a context error as it is, so the caller can tell a timeout from a Stop.

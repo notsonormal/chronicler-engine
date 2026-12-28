@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -53,14 +54,15 @@ func TestTheDisclosureOfAFailedCallNamesNoInternalKind(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			a := harness.New(t)
-			a.Model.Queue("narration", mock.Reply{Err: tc.err})
-			a.Run("look")
-			d := harness.ReadDisclosure(a.Status())
-			if d.Line != tc.line || d.Raw != tc.raw {
-				t.Errorf("the status shows %q with %q, want %q with %q", d.Line, d.Raw, tc.line, tc.raw)
-			}
+			synctest.Test(t, func(t *testing.T) {
+				a := harness.New(t)
+				a.Model.Queue("narration", mock.Reply{Err: tc.err}, mock.Reply{Err: tc.err}, mock.Reply{Err: tc.err}, mock.Reply{Err: tc.err})
+				a.Run("look")
+				d := harness.ReadDisclosure(a.Status())
+				if d.Line != tc.line || d.Raw != tc.raw {
+					t.Errorf("the status shows %q with %q, want %q with %q", d.Line, d.Raw, tc.line, tc.raw)
+				}
+			})
 		})
 	}
 }
@@ -107,36 +109,37 @@ func TestASpentTokenBudgetClampsToItsOwnLineWithTheCountsInTheDisclosure(t *test
 
 // [docs/specs/failure_display.md] SCENARIO: 8
 func TestAnEmptyAnswerKeepsItsOwnLineAndSavesNoText(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t)
-	a.Model.Queue("narration", mock.Reply{Text: ""})
-	a.Run("look")
-	d := harness.CheckFailed(t, a.Status(), "The language model gave an empty answer.", "LLM returned an empty response")
-	if d.Line == failure.Of(failure.UnreadableAnswer, "").Line {
-		t.Error("the line is the one of an unreadable answer")
-	}
-	if a.Narrations() != 1 || a.Inputs() != 0 {
-		t.Errorf("the story log holds %d Narrations and %d Inputs", a.Narrations(), a.Inputs())
-	}
-	narrator := a.CallsOf(failure.Narrator)
-	if len(narrator) != 1 || !strings.Contains(narrator[0].Error, "LLM returned an empty response") {
-		t.Fatalf("the recorded Narrator call: %+v", narrator)
-	}
-	settings := a.Screen("settings")
-	if !strings.Contains(settings, `<span class="role-health-slot" id="role-health-narrator"><span class="role-health degraded">Degraded</span>`) ||
-		!strings.Contains(settings, "LLM returned an empty response") ||
-		!strings.Contains(settings, `<span class="subtab-marker-slot" id="subtab-connections-marker"><span class="subtab-degraded-marker"`) {
-		t.Errorf("settings Narrator role row not degraded with empty-answer error: %s", settings)
-	}
-	banner := a.Screen("failure-banner")
-	if harness.BannerLines(banner) != 1 || !strings.Contains(banner, `data-role="narrator"`) {
-		t.Errorf("the banner does not name the Narrator: %s", banner)
-	}
-	rows := harness.BannerRoles(banner)
-	if len(rows) == 0 || rows[0].Name != "Narrator" || !rows[0].Degraded() ||
-		!strings.Contains(rows[0].Body, "LLM returned an empty response") {
-		t.Errorf("the Narrator row: %+v", rows)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		a := harness.New(t)
+		a.Model.Queue("narration", mock.Reply{Text: ""}, mock.Reply{Text: ""}, mock.Reply{Text: ""}, mock.Reply{Text: ""})
+		a.Run("look")
+		d := harness.CheckFailed(t, a.Status(), "The language model gave an empty answer.", "LLM returned an empty response")
+		if d.Line == failure.Of(failure.UnreadableAnswer, "").Line {
+			t.Error("the line is the one of an unreadable answer")
+		}
+		if a.Narrations() != 1 || a.Inputs() != 0 {
+			t.Errorf("the story log holds %d Narrations and %d Inputs", a.Narrations(), a.Inputs())
+		}
+		narrator := a.CallsOf(failure.Narrator)
+		if len(narrator) != 1 || !strings.Contains(narrator[0].Error, "LLM returned an empty response") {
+			t.Fatalf("the recorded Narrator call: %+v", narrator)
+		}
+		settings := a.Screen("settings")
+		if !strings.Contains(settings, `<span class="role-health-slot" id="role-health-narrator"><span class="role-health degraded">Degraded</span>`) ||
+			!strings.Contains(settings, "LLM returned an empty response") ||
+			!strings.Contains(settings, `<span class="subtab-marker-slot" id="subtab-connections-marker"><span class="subtab-degraded-marker"`) {
+			t.Errorf("settings Narrator role row not degraded with empty-answer error: %s", settings)
+		}
+		banner := a.Screen("failure-banner")
+		if harness.BannerLines(banner) != 1 || !strings.Contains(banner, `data-role="narrator"`) {
+			t.Errorf("the banner does not name the Narrator: %s", banner)
+		}
+		rows := harness.BannerRoles(banner)
+		if len(rows) == 0 || rows[0].Name != "Narrator" || !rows[0].Degraded() ||
+			!strings.Contains(rows[0].Body, "LLM returned an empty response") {
+			t.Errorf("the Narrator row: %+v", rows)
+		}
+	})
 }
 
 // [docs/specs/failure_display.md] SCENARIO: 9
@@ -241,18 +244,20 @@ func TestProviderAnswers401402403And429ShowCauseSpecificFailureLines(t *testing.
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprint(tc.status), func(t *testing.T) {
-			t.Parallel()
-			a := harness.New(t)
-			detail := fmt.Sprintf(`{"error":"provider detail %d"}`, tc.status)
-			a.Model.Queue("narration", httpFailure(tc.status, detail))
-			a.Run("look")
-			d := harness.CheckFailed(t, a.Status(), tc.line, detail)
-			if strings.Contains(d.Line, "not sent") {
-				t.Errorf("the line says not sent: %q", d.Line)
-			}
-			if a.Inputs() != 0 || a.Narrations() != 1 {
-				t.Errorf("the story log: %+v", a.Rows())
-			}
+			synctest.Test(t, func(t *testing.T) {
+				a := harness.New(t)
+				detail := fmt.Sprintf(`{"error":"provider detail %d"}`, tc.status)
+				fail := httpFailure(tc.status, detail)
+				a.Model.Queue("narration", fail, fail, fail, fail)
+				a.Run("look")
+				d := harness.CheckFailed(t, a.Status(), tc.line, detail)
+				if strings.Contains(d.Line, "not sent") {
+					t.Errorf("the line says not sent: %q", d.Line)
+				}
+				if a.Inputs() != 0 || a.Narrations() != 1 {
+					t.Errorf("the story log: %+v", a.Rows())
+				}
+			})
 		})
 	}
 }
@@ -270,18 +275,19 @@ func TestAFailedCallRecordWriteKeepsTheOriginalFailureLine(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			a := harness.New(t)
-			a.Faults.Fail("RecordCall", errors.New("the call row is refused"))
-			a.Model.Queue("narration", tc.reply)
-			a.Run("look")
-			d := harness.CheckFailed(t, a.Status(), tc.line, "")
-			if strings.Contains(d.Raw, "the call row is refused") || strings.Contains(d.Line, "record") {
-				t.Errorf("the record failure took the place of the call failure: %q / %q", d.Line, d.Raw)
-			}
-			if len(a.Calls()) != 0 {
-				t.Errorf("a refused row was stored: %+v", a.Calls())
-			}
+			synctest.Test(t, func(t *testing.T) {
+				a := harness.New(t)
+				a.Faults.Fail("RecordCall", errors.New("the call row is refused"))
+				a.Model.Queue("narration", tc.reply, tc.reply, tc.reply, tc.reply)
+				a.Run("look")
+				d := harness.CheckFailed(t, a.Status(), tc.line, "")
+				if strings.Contains(d.Raw, "the call row is refused") || strings.Contains(d.Line, "record") {
+					t.Errorf("the record failure took the place of the call failure: %q / %q", d.Line, d.Raw)
+				}
+				if len(a.Calls()) != 0 {
+					t.Errorf("a refused row was stored: %+v", a.Calls())
+				}
+			})
 		})
 	}
 }

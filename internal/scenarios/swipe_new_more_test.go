@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -179,17 +180,19 @@ func TestRetryLLMFailureSetsFailed(t *testing.T) {
 
 // [docs/specs/swipe_new.md] SCENARIO: 19
 func TestRetryEmptyNarrationSetsFailed(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t)
-	a.Model.Queue("narration", mock.Reply{Text: "First."}, mock.Reply{Text: "   "})
-	a.Run("look")
-	retryLast(t, a)
-	if st := a.Status(); !strings.Contains(st, `data-status="failed"`) || !strings.Contains(strings.ToLower(st), "empty") {
-		t.Fatalf("status = %s", st)
-	}
-	if last := a.Last(); last.SwipeCount != 1 {
-		t.Fatalf("swipes changed = %+v", last)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		a := harness.New(t)
+		empty := mock.Reply{Text: "   "}
+		a.Model.Queue("narration", mock.Reply{Text: "First."}, empty, empty, empty, empty)
+		a.Run("look")
+		retryLast(t, a)
+		if st := a.Status(); !strings.Contains(st, `data-status="failed"`) || !strings.Contains(strings.ToLower(st), "empty") {
+			t.Fatalf("status = %s", st)
+		}
+		if last := a.Last(); last.SwipeCount != 1 {
+			t.Fatalf("swipes changed = %+v", last)
+		}
+	})
 }
 
 // [docs/specs/swipe_new.md] SCENARIO: 20

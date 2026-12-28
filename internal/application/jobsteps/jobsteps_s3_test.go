@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
@@ -315,33 +316,35 @@ func TestRetryRestoresPriorStateAndReportsInvalidPriorRoom(t *testing.T) {
 }
 
 func TestNarratorReturnsEmptyWriteMetaOnEmptyReplyAndMetaOnSuccess(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	env := newMultiScenarioEnv(t)
+	synctest.Test(t, func(t *testing.T) {
+		ctx := context.Background()
+		env := newMultiScenarioEnv(t)
 
-	// Empty reply returns empty WriteMeta so SaveText never receives stale direction.
-	env.mock.Queue("narration", mock.Reply{Text: "   "})
-	emptyRes, err := env.jmodel.Narrator(ctx, jobspec.Call{
-		Game: env.gameID, Settings: env.settings(), JobID: 11, Kind: jobspec.CallNarration,
-		Action: jobspec.Action{Kind: jobspec.Guide, Text: "Stale direction."},
-	})
-	if err == nil {
-		t.Fatal("expected error for empty Narrator reply")
-	}
-	if emptyRes.Meta != (jobspec.WriteMeta{}) || emptyRes.World != nil {
-		t.Fatalf("empty Narrator reply returned metadata: meta=%+v world=%v", emptyRes.Meta, emptyRes.World)
-	}
+		// Empty reply exhausts transient retries and returns empty WriteMeta so SaveText never receives stale direction.
+		empty := mock.Reply{Text: "   "}
+		env.mock.Queue("narration", empty, empty, empty, empty)
+		emptyRes, err := env.jmodel.Narrator(ctx, jobspec.Call{
+			Game: env.gameID, Settings: env.settings(), JobID: 11, Kind: jobspec.CallNarration,
+			Action: jobspec.Action{Kind: jobspec.Guide, Text: "Stale direction."},
+		})
+		if err == nil {
+			t.Fatal("expected error for empty Narrator reply")
+		}
+		if emptyRes.Meta != (jobspec.WriteMeta{}) || emptyRes.World != nil {
+			t.Fatalf("empty Narrator reply returned metadata: meta=%+v world=%v", emptyRes.Meta, emptyRes.World)
+		}
 
-	// Non-empty reply returns the direction explicitly on the result struct.
-	env.mock.Queue("narration", mock.Reply{Text: "Valid text."})
-	okRes, err := env.jmodel.Narrator(ctx, jobspec.Call{
-		Game: env.gameID, Settings: env.settings(), JobID: 12, Kind: jobspec.CallNarration,
-		Action: jobspec.Action{Kind: jobspec.Guide, Text: "Fresh direction."},
+		// Non-empty reply returns the direction explicitly on the result struct.
+		env.mock.Queue("narration", mock.Reply{Text: "Valid text."})
+		okRes, err := env.jmodel.Narrator(ctx, jobspec.Call{
+			Game: env.gameID, Settings: env.settings(), JobID: 12, Kind: jobspec.CallNarration,
+			Action: jobspec.Action{Kind: jobspec.Guide, Text: "Fresh direction."},
+		})
+		if err != nil {
+			t.Fatalf("Narrator non-empty reply: %v", err)
+		}
+		if okRes.Meta.Guide != "Fresh direction." || okRes.World == nil {
+			t.Fatalf("Narrator non-empty reply missing explicit metadata: meta=%+v world=%v", okRes.Meta, okRes.World)
+		}
 	})
-	if err != nil {
-		t.Fatalf("Narrator non-empty reply: %v", err)
-	}
-	if okRes.Meta.Guide != "Fresh direction." || okRes.World == nil {
-		t.Fatalf("Narrator non-empty reply missing explicit metadata: meta=%+v world=%v", okRes.Meta, okRes.World)
-	}
 }

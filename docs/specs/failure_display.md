@@ -437,3 +437,46 @@ And the story log holds the Narration and no event Narration
 And the newest recorded call of the Narrator, the Quantifier and the Trigger carries no error
 And GET /screen?parts=failure-banner carries no failure banner
 ```
+
+#### Scenario 30: Transient failures retry up to three times and succeed when a later attempt answers
+
+```gherkin
+Given an active Game whose narrator call fails with HTTP 429, HTTP 503, or an empty answer
+When the client POST /action with command="look"
+Then the Game stays busy with no failure line shown while the engine waits 2 s, 4 s, and 8 s before each retry
+When the fourth attempt answers with Narration text
+And the Job ends
+Then the status response is Ready with no failure line
+And the story log holds that Action's Input and Narration
+And one LLM message is recorded with no error and total duration covering the retry waits
+And the Narrator role row reports Healthy
+
+Given an active Game whose narrator call fails with HTTP 429 carrying a Retry-After header of 5 seconds
+When the client POST /action with command="look"
+And the second attempt answers with Narration text
+And the Job ends
+Then the single recorded LLM message records a duration covering the 5-second wait rather than the default 2-second wait
+And a Retry-After header above 30 seconds caps the wait at 30 seconds
+```
+
+#### Scenario 31: A transient failure shows its failure line after the third retry fails
+
+```gherkin
+Given an active Game whose narrator call receives HTTP 429, HTTP 503, or an empty answer on all four attempts
+When the client POST /action with command="look"
+And the Job ends
+And the client GET /screen?parts=status-display
+Then the status response carries data-status "failed" and the cause-specific failure line
+And the story log holds neither that Action's Input nor a Narration of that Action
+And one LLM message is recorded with the final error and total duration covering all three retry waits
+```
+
+#### Scenario 32: Stopping a Game during a retry wait cancels the wait at once and moves no Role health
+
+```gherkin
+Given an active Game with a Healthy Narrator whose narrator call fails with HTTP 429 and starts its retry wait
+When the client POST /status/reset-busy
+Then the Game becomes idle with no failure line
+And no further retry attempt reaches the model
+And the Narrator role row stays Healthy with no failure banner raised
+```

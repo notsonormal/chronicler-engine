@@ -17,8 +17,13 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// Tries is the number of attempts that a Role makes before its call fails.
-const Tries = 2
+const (
+	// Tries is the number of attempts that CompleteAndRead makes when the answer cannot be read.
+	Tries = 2
+	// transientRetries is how many times Recorder.Complete retries a transient failure.
+	transientRetries = 3
+	maxRetryAfter    = 30 * time.Second
+)
 
 // Models gives the model behind a Connection.
 type Models func(settings.Connection) (ports.Model, error)
@@ -113,8 +118,9 @@ func (r *Recorder) logCallFailure(c Call, provider, model string, failErr error,
 	r.logger().Error("provider call failed", attrs...)
 }
 
-// Complete makes one attempt. The judge reads the answer and may refuse it; a refusal is
-// recorded on the row of the call, as an error of the call.
+// Complete makes one call, retrying transient failures (HTTP 429, HTTP 503, and empty
+// answers) up to three times before failing. The judge reads the answer and may refuse it;
+// a refusal is recorded on the row of the call, as an error of the call.
 func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) error) (Answer, error) {
 	if err := CheckKey(c.Connection, r.env); err != nil {
 		r.logMissingKey(c, err)
@@ -127,16 +133,29 @@ func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) erro
 	}
 	messages := prompt.RemoveImages(c.Messages)
 	timeout := time.Duration(c.Connection.ResolveCallTimeoutSecs()) * time.Second
-	callCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
 	started := r.clock.Now()
-	reply, err := model.Complete(callCtx, ports.ModelRequest{
-		Connection: c.Connection, APIKey: APIKey(c.Connection, r.env), Messages: messages,
-		MaxTokens: c.MaxTokens, Temperature: c.Temperature, TopP: c.TopP, Custom: c.Custom,
-		GameID: c.Game, Purpose: string(c.Role),
-	})
+
+	var (
+		reply         ports.ModelReply
+		answer        Answer
+		attemptErr    error
+		modelErrRaw   bool
+		cancelledWait bool
+	)
+	for attempt := 1; attempt <= 1+transientRetries; attempt++ {
+		reply, answer, attemptErr, modelErrRaw = r.completeAttempt(ctx, model, c, messages, timeout, judge)
+		if attemptErr == nil || !isTransientFailure(attemptErr) || attempt > transientRetries || ctx.Err() != nil {
+			break
+		}
+		r.logger().Warn("model call failed, trying again", "role", c.Role, "try", attempt, "failure", kindOf(attemptErr).String(), "error_line", FailureOf(attemptErr).Line)
+		if !waitRetry(ctx, retryWait(attemptErr, attempt)) {
+			cancelledWait = true
+			break
+		}
+	}
+
 	finished := r.clock.Now()
-	elapsed := finished.Sub(started)
+	durationMS := max(0, finished.Sub(started).Milliseconds())
 	var gameID *ident.GameID
 	if c.Game != 0 {
 		id := c.Game
@@ -144,50 +163,74 @@ func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) erro
 	}
 	row := story.LLMMessage{
 		GameID: gameID, Role: c.Role, Kind: story.CallKind(c.Kind),
-		ConnectionName: c.Connection.Label(), Provider: c.Connection.ProviderLabel(), Model: c.Connection.Model,
-		RawRequest: []byte(reply.RawRequest), RawResponse: []byte(reply.RawResponse), At: finished,
+		ConnectionName: c.Connection.Label(),
+		Provider:       firstNonEmpty(reply.Backend, c.Connection.ProviderLabel()),
+		Model:          firstNonEmpty(reply.Model, c.Connection.Model),
+		RawRequest:     []byte(reply.RawRequest), RawResponse: []byte(reply.RawResponse),
+		At: finished, DurationMS: durationMS,
 	}
-	if err != nil {
-		err = asModelError(ctx, callCtx, err, c.Connection, elapsed)
-		var model *ports.ModelError
-		if errors.As(err, &model) {
-			if model.RawRequest != "" {
-				row.RawRequest = []byte(model.RawRequest)
-			}
-			if model.RawResponse != "" {
-				row.RawResponse = []byte(model.RawResponse)
-			}
+	if attemptErr == nil {
+		row.ParsedText = answer.Text
+		if c.Annotate != nil {
+			c.Annotate(answer, &row)
 		}
-		row.Error = "LLM Error: " + err.Error()
 		r.record(ctx, c, row)
-		if ctx.Err() == nil {
-			r.logCallFailure(c, row.Provider, row.Model, err, elapsed.Milliseconds())
+		return answer, nil
+	}
+	if cancelledWait {
+		attemptErr = ctx.Err()
+	} else if !modelErrRaw {
+		row.ParsedText = answer.Text
+	}
+	var modelErr *ports.ModelError
+	if errors.As(attemptErr, &modelErr) {
+		if modelErr.RawRequest != "" {
+			row.RawRequest = []byte(modelErr.RawRequest)
 		}
-		return Answer{}, err
+		if modelErr.RawResponse != "" {
+			row.RawResponse = []byte(modelErr.RawResponse)
+		}
+	}
+	row.Error = "LLM Error: " + attemptErr.Error()
+	r.record(ctx, c, row)
+	if ctx.Err() == nil {
+		r.logCallFailure(c, row.Provider, row.Model, attemptErr, durationMS)
+	}
+	return answer, attemptErr
+}
+
+func (r *Recorder) completeAttempt(
+	ctx context.Context,
+	model ports.Model,
+	c Call,
+	messages []ports.Message,
+	timeout time.Duration,
+	judge func(Answer) error,
+) (ports.ModelReply, Answer, error, bool) {
+	attemptStarted := r.clock.Now()
+	callCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	reply, err := model.Complete(callCtx, ports.ModelRequest{
+		Connection: c.Connection, APIKey: APIKey(c.Connection, r.env), Messages: messages,
+		MaxTokens: c.MaxTokens, Temperature: c.Temperature, TopP: c.TopP, Custom: c.Custom,
+		GameID: c.Game, Purpose: string(c.Role),
+	})
+	attemptElapsed := max(0, r.clock.Now().Sub(attemptStarted))
+	if err != nil {
+		return reply, Answer{}, asModelError(ctx, callCtx, err, c.Connection, attemptElapsed), true
 	}
 	answer := Answer{Text: reply.Text, StoppedAtLimit: reply.StoppedAtLimit, RawResponse: reply.RawResponse}
-	row.Provider, row.Model = firstNonEmpty(reply.Backend, row.Provider), firstNonEmpty(reply.Model, row.Model)
-	row.ParsedText = answer.Text
-	verdict := error(nil)
 	if strings.TrimSpace(answer.Text) == "" {
-		verdict = &ports.ModelError{Kind: ports.ErrEmpty, RawResponse: reply.RawResponse}
-	} else if judge != nil {
-		verdict = judge(answer)
+		return reply, answer, &ports.ModelError{Kind: ports.ErrEmpty, RawResponse: reply.RawResponse}, false
 	}
-	if verdict != nil {
-		row.Error = "LLM Error: " + verdict.Error()
-		if ctx.Err() == nil {
-			r.logCallFailure(c, row.Provider, row.Model, verdict, elapsed.Milliseconds())
-		}
-	} else if c.Annotate != nil {
-		c.Annotate(answer, &row)
+	if judge != nil {
+		return reply, answer, judge(answer), false
 	}
-	r.record(ctx, c, row)
-	return answer, verdict
+	return reply, answer, nil, false
 }
 
 // CompleteAndRead is Complete with Tries attempts, for a Role whose answer a reader may
-// refuse. It stops when ctx ends.
+// refuse. It stops when ctx ends or when Recorder.Complete already exhausted transient retries.
 func CompleteAndRead[T any](ctx context.Context, r *Recorder, c Call, read func(Answer) (T, error)) (T, error) {
 	var value T
 	var err error
@@ -207,12 +250,51 @@ func CompleteAndRead[T any](ctx context.Context, r *Recorder, c Call, read func(
 			return value, nil
 		}
 		var missing *ports.MissingKeyError
-		if errors.As(err, &missing) {
+		if errors.As(err, &missing) || isTransientFailure(err) || ctx.Err() != nil {
 			break
 		}
 	}
 	var zero T
 	return zero, err
+}
+
+func isTransientFailure(err error) bool {
+	var model *ports.ModelError
+	if !errors.As(err, &model) {
+		return false
+	}
+	switch model.Kind {
+	case ports.ErrHTTP:
+		return model.Status == 429 || model.Status == 503
+	case ports.ErrEmpty:
+		return true
+	case ports.ErrNetwork, ports.ErrTimeout, ports.ErrBudgetSpent, ports.ErrParse, ports.ErrTooLong:
+		return false
+	default:
+		return false
+	}
+}
+
+func retryWait(err error, retry int) time.Duration {
+	var model *ports.ModelError
+	if errors.As(err, &model) && model.RetryAfter > 0 {
+		return min(model.RetryAfter, maxRetryAfter)
+	}
+	return time.Second << retry
+}
+
+func waitRetry(ctx context.Context, d time.Duration) bool {
+	if d <= 0 {
+		return ctx.Err() == nil
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 func (r *Recorder) record(ctx context.Context, c Call, row story.LLMMessage) {

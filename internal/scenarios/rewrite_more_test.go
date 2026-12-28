@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
@@ -78,26 +79,28 @@ func TestRewriteFailedDraftCallKeepsRequestWritesNoDraftAndShowsFailed(t *testin
 
 // [docs/specs/rewrite.md] SCENARIO: 28
 func TestRewriteEmptyDraftAnswerWritesNoDraftAndReportsEmpty(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t)
-	a.Model.Queue("narration",
-		mock.Reply{Text: "First narration."},
-		mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 500, Detail: "first fail"}},
-		mock.Reply{Text: "   "},
-	)
-	a.Run("look")
-	narr := a.Last()
-	postRewriteOK(t, a, narr.ID, "Shorter")
-	postNewDraftOK(t, a, narr.ID)
+	synctest.Test(t, func(t *testing.T) {
+		a := harness.New(t)
+		empty := mock.Reply{Text: "   "}
+		a.Model.Queue("narration",
+			mock.Reply{Text: "First narration."},
+			mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 500, Detail: "first fail"}},
+			empty, empty, empty, empty,
+		)
+		a.Run("look")
+		narr := a.Last()
+		postRewriteOK(t, a, narr.ID, "Shorter")
+		postNewDraftOK(t, a, narr.ID)
 
-	status := a.Status()
-	if !strings.Contains(status, `data-status="failed"`) || !strings.Contains(strings.ToLower(status), "empty") {
-		t.Errorf("status after empty draft = %s", status)
-	}
-	panel := rewritePanelHTML(t, a, narr.ID)
-	if !strings.Contains(panel, "Shorter") || strings.Contains(panel, `class="rewrite-draft"`) {
-		t.Errorf("panel after empty draft = %s", panel)
-	}
+		status := a.Status()
+		if !strings.Contains(status, `data-status="failed"`) || !strings.Contains(strings.ToLower(status), "empty") {
+			t.Errorf("status after empty draft = %s", status)
+		}
+		panel := rewritePanelHTML(t, a, narr.ID)
+		if !strings.Contains(panel, "Shorter") || strings.Contains(panel, `class="rewrite-draft"`) {
+			t.Errorf("panel after empty draft = %s", panel)
+		}
+	})
 }
 
 // [docs/specs/rewrite.md] SCENARIO: 29
@@ -774,9 +777,10 @@ func TestUseDraftOnTypedInputHoldsForWriteAheadAndKeepsFailureLine(t *testing.T)
 		}
 		a.AppendInput("I walk north.")
 		inp := a.Last()
+		rate := mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 429, Detail: "rate limited"}}
 		a.Model.Queue("narration",
 			mock.Reply{Text: draftText},
-			mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 429, Detail: "rate limited"}},
+			rate, rate, rate, rate,
 		)
 		postRewriteOK(t, a, inp.ID, "First")
 		draftID := firstDraftID(t, a, inp.ID)
@@ -788,73 +792,75 @@ func TestUseDraftOnTypedInputHoldsForWriteAheadAndKeepsFailureLine(t *testing.T)
 	}
 
 	t.Run("short_draft_runs_no_model_call", func(t *testing.T) {
-		t.Parallel()
-		a, inpID, draftID := setupFailedChat(t, false, "I walk slowly north.")
-		seen := len(a.Model.Requests())
+		synctest.Test(t, func(t *testing.T) {
+			a, inpID, draftID := setupFailedChat(t, false, "I walk slowly north.")
+			seen := len(a.Model.Requests())
 
-		pause := a.Faults.PauseNext("MemoryEntries")
-		rec := a.Post("/rewrite/use", url.Values{
-			"message": {fmt.Sprint(inpID)},
-			"draft":   {fmt.Sprint(draftID)},
+			pause := a.Faults.PauseNext("MemoryEntries")
+			rec := a.Post("/rewrite/use", url.Values{
+				"message": {fmt.Sprint(inpID)},
+				"draft":   {fmt.Sprint(draftID)},
+			})
+			if rec.Code != 200 || rec.Body.Len() != 0 {
+				t.Fatalf("POST /rewrite/use = %d %q", rec.Code, rec.Body)
+			}
+			<-pause.Entered()
+			if busy := a.Get("/debug/is_busy").Body.String(); busy != "true" {
+				t.Fatalf("expected Game busy during write-ahead check, got %q", busy)
+			}
+			pause.Release()
+			a.Done()
+
+			if calls := callsSince(a, seen); len(calls) != 0 {
+				t.Fatalf("expected 0 model calls for short Draft, got %+v", kindsOf(calls))
+			}
+			if status := a.Status(); !strings.Contains(status, "Too many requests.") {
+				t.Errorf("failure line cleared after short input DraftUse: %s", status)
+			}
 		})
-		if rec.Code != 200 || rec.Body.Len() != 0 {
-			t.Fatalf("POST /rewrite/use = %d %q", rec.Code, rec.Body)
-		}
-		<-pause.Entered()
-		if busy := a.Get("/debug/is_busy").Body.String(); busy != "true" {
-			t.Fatalf("expected Game busy during write-ahead check, got %q", busy)
-		}
-		pause.Release()
-		a.Done()
-
-		if calls := callsSince(a, seen); len(calls) != 0 {
-			t.Fatalf("expected 0 model calls for short Draft, got %+v", kindsOf(calls))
-		}
-		if status := a.Status(); !strings.Contains(status, "Too many requests.") {
-			t.Errorf("failure line cleared after short input DraftUse: %s", status)
-		}
 	})
 
 	t.Run("long_draft_writes_ahead_and_keeps_failure_line", func(t *testing.T) {
-		t.Parallel()
-		var b strings.Builder
-		for prompt.MessageTokens(b.String()) < 1200 {
-			b.WriteString("LONG-INPUT-DRAFT ")
-		}
-		a, inpID, draftID := setupFailedChat(t, true, b.String())
-		seen := len(a.Model.Requests())
+		synctest.Test(t, func(t *testing.T) {
+			var b strings.Builder
+			for prompt.MessageTokens(b.String()) < 1200 {
+				b.WriteString("LONG-INPUT-DRAFT ")
+			}
+			a, inpID, draftID := setupFailedChat(t, true, b.String())
+			seen := len(a.Model.Requests())
 
-		drainStarted(a)
-		gate := make(chan struct{})
-		reply := sceneReply(memFirstEntry)
-		reply.Gate = gate
-		a.Model.Queue("memory", reply)
+			drainStarted(a)
+			gate := make(chan struct{})
+			reply := sceneReply(memFirstEntry)
+			reply.Gate = gate
+			a.Model.Queue("memory", reply)
 
-		rec := a.Post("/rewrite/use", url.Values{
-			"message": {fmt.Sprint(inpID)},
-			"draft":   {fmt.Sprint(draftID)},
+			rec := a.Post("/rewrite/use", url.Values{
+				"message": {fmt.Sprint(inpID)},
+				"draft":   {fmt.Sprint(draftID)},
+			})
+			if rec.Code != 200 || rec.Body.Len() != 0 {
+				t.Fatalf("POST /rewrite/use = %d %q", rec.Code, rec.Body)
+			}
+			<-a.Model.Started()
+
+			if status := a.Status(); !strings.Contains(status, "Writing the story memory…") {
+				t.Errorf("status while write-ahead held = %s", status)
+			}
+			if busy := a.Get("/debug/is_busy").Body.String(); busy != "true" {
+				t.Errorf("Game not busy during write-ahead: %q", busy)
+			}
+			close(gate)
+			a.Done()
+
+			calls := callsSince(a, seen)
+			if got := kindsOf(calls); !slices.Equal(got, []string{"memory"}) {
+				t.Fatalf("calls = %v, want [memory]", got)
+			}
+			if status := a.Status(); !strings.Contains(status, "Too many requests.") {
+				t.Errorf("failure line cleared after write-ahead: %s", status)
+			}
 		})
-		if rec.Code != 200 || rec.Body.Len() != 0 {
-			t.Fatalf("POST /rewrite/use = %d %q", rec.Code, rec.Body)
-		}
-		<-a.Model.Started()
-
-		if status := a.Status(); !strings.Contains(status, "Writing the story memory…") {
-			t.Errorf("status while write-ahead held = %s", status)
-		}
-		if busy := a.Get("/debug/is_busy").Body.String(); busy != "true" {
-			t.Errorf("Game not busy during write-ahead: %q", busy)
-		}
-		close(gate)
-		a.Done()
-
-		calls := callsSince(a, seen)
-		if got := kindsOf(calls); !slices.Equal(got, []string{"memory"}) {
-			t.Fatalf("calls = %v, want [memory]", got)
-		}
-		if status := a.Status(); !strings.Contains(status, "Too many requests.") {
-			t.Errorf("failure line cleared after write-ahead: %s", status)
-		}
 	})
 }
 

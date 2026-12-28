@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
@@ -327,26 +328,28 @@ func TestPruningKeepsEachRolesNewestCallRowSoARareRoleStaysVisible(t *testing.T)
 // Note: this harness restarts the server, engine, ledger, and reader over the same in-memory store.
 // [docs/specs/failure_display.md] SCENARIO: 28
 func TestRoleHealthSurvivesAServerRestart(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t)
-	a.Model.Queue("narration", httpFailure(429, "rate limited"))
-	a.Run("look")
-	oldBanner := a.Screen("failure-banner")
-	if harness.BannerLines(oldBanner) != 1 || !strings.Contains(oldBanner, `data-role="narrator"`) {
-		t.Fatalf("before restart, banner does not name Narrator: %s", oldBanner)
-	}
-	oldSettings := a.Screen("settings")
-	if !strings.Contains(oldSettings, `<span class="role-health-slot" id="role-health-narrator"><span class="role-health degraded">Degraded</span>`) {
-		t.Fatalf("before restart, settings Narrator row not degraded: %s", oldSettings)
-	}
-	a.Restart()
-	newBanner := a.Screen("failure-banner")
-	if newBanner != oldBanner {
-		t.Fatalf("banner changed across restart:\n old: %s\n new: %s", oldBanner, newBanner)
-	}
-	newSettings := a.Screen("settings")
-	if !strings.Contains(newSettings, `<span class="role-health-slot" id="role-health-narrator"><span class="role-health degraded">Degraded</span>`) ||
-		!strings.Contains(newSettings, "rate limited") {
-		t.Fatalf("after restart, settings Narrator row not degraded: %s", newSettings)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		a := harness.New(t)
+		rate := httpFailure(429, "rate limited")
+		a.Model.Queue("narration", rate, rate, rate, rate)
+		a.Run("look")
+		oldBanner := a.Screen("failure-banner")
+		if harness.BannerLines(oldBanner) != 1 || !strings.Contains(oldBanner, `data-role="narrator"`) {
+			t.Fatalf("before restart, banner does not name Narrator: %s", oldBanner)
+		}
+		oldSettings := a.Screen("settings")
+		if !strings.Contains(oldSettings, `<span class="role-health-slot" id="role-health-narrator"><span class="role-health degraded">Degraded</span>`) {
+			t.Fatalf("before restart, settings Narrator row not degraded: %s", oldSettings)
+		}
+		a.Restart()
+		newBanner := a.Screen("failure-banner")
+		if newBanner != oldBanner {
+			t.Fatalf("banner changed across restart:\n old: %s\n new: %s", oldBanner, newBanner)
+		}
+		newSettings := a.Screen("settings")
+		if !strings.Contains(newSettings, `<span class="role-health-slot" id="role-health-narrator"><span class="role-health degraded">Degraded</span>`) ||
+			!strings.Contains(newSettings, "rate limited") {
+			t.Fatalf("after restart, settings Narrator row not degraded: %s", newSettings)
+		}
+	})
 }
