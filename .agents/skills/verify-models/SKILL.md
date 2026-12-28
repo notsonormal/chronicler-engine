@@ -5,7 +5,7 @@ description: "Verify TLA+ models (d1, screen, game_life) and modelled Go rules. 
 
 # Verify TLA+ models
 
-Three TLA+ models check the rules that unit tests rarely reach: interleavings across concurrent HTTP requests, background Jobs, Autoplay runs, stale tabs, and Game lifecycle changes. Sync commit: `df5db41`.
+Three TLA+ models check the rules that unit tests rarely reach: interleavings across concurrent HTTP requests, background Jobs, Autoplay runs, stale tabs, and Game lifecycle changes. Sync commit: `e24a726`.
 
 ## Which check to run
 
@@ -14,7 +14,7 @@ Three TLA+ models check the rules that unit tests rarely reach: interleavings ac
   1. Update the affected model and its `spec.md` (`models/d1/spec.md`, `models/screen/spec.md`, or `models/game_life/spec.md`).
   2. Run `scripts/tla_verify.py` (fast default, ~2 minutes: checks `GameLife.cfg`, `ScreenSync.cfg`, and `models/d1/fast/*.cfg`, then runs the Go TLC trace tests; pass `d1`, `screen`, or `game_life` to check one model without trace tests).
   3. Regenerate `docs/diagrams/` with `python3 scripts/gen_diagrams.py`.
-  4. Run `scripts/tla_verify.py --full` (~30 to 40 minutes for all 11 exhaustive configs plus trace tests; pass `d1`, `screen`, or `game_life` to check only that model's exhaustive configs without trace tests) before merging changes to `.tla` definitions or `models/*/*.cfg`.
+  4. Run `scripts/tla_verify.py --full` (~30 to 40 minutes for all 12 exhaustive configs plus trace tests; pass `d1`, `screen`, or `game_life` to check only that model's exhaustive configs without trace tests) before merging changes to `.tla` definitions or `models/*/*.cfg`.
   5. Run `scripts/gate.py` before committing Go changes.
 
 ## Models, coverage, and bounds
@@ -27,7 +27,7 @@ Three TLA+ models check the rules that unit tests rarely reach: interleavings ac
   - `internal/application/jobs/` (`engine.go`, `requests.go`, `steps.go`, `run.go`, `games.go`, `queries.go`, `lines.go`)
   - `internal/application/jobspec/`
   - `internal/adapters/http/server/` (`action.go`, `autoplay.go`, `games.go`, `history.go`, `rewrite.go`)
-- **Bounds and assumptions:** At most 2 Games (`Games`), bounded Jobs (`MaxJobs`), Messages (`MaxMsgs`), Swipes (`MaxSwipes`), and Autoplay `Budget` per run. Concurrent request accept races (R3) are one atomic step in the model; every request names a Game (un-named requests under R31a are excluded); one Autoplay run flag per Game leaves stopped-run vs. new-run identity (R23b) to Go tests. Default `scripts/tla_verify.py` runs `models/d1/fast/*.cfg`, checking all 10 safety invariants and 20 safety action properties under tight bounds. Liveness (`JobsEnd` in `live.cfg`, `RunEnds` in `runlive.cfg`) and larger bounds or combinations (such as Autoplay with `GameOps`, tail panic after a newer Job, and concurrent Jobs across two Games) run under `--full` (all 9 exhaustive `models/d1/*.cfg` configs).
+- **Bounds and assumptions:** At most 2 Games (`Games`), bounded Jobs (`MaxJobs`), Messages (`MaxMsgs`), Swipes (`MaxSwipes`), and Autoplay `Budget` per run. Concurrent request accept races (R3) are one atomic step in the model; every request names a Game (un-named requests under R31a are excluded); one Autoplay run flag per Game leaves stopped-run vs. new-run identity (R23b) to Go tests. Default `scripts/tla_verify.py` runs `models/d1/fast/*.cfg`, checking all 10 safety invariants and 23 safety action properties under tight bounds. Liveness (`JobsEnd` in `live.cfg`, `RunEnds` in `runlive.cfg`) and larger bounds or combinations (such as Autoplay with `GameOps`, tail panic after a newer Job, and concurrent Jobs across two Games) run under `--full` (all 10 exhaustive `models/d1/*.cfg` configs).
 
 ### 2. Screen sync and revision ledger (`models/screen/ScreenSync.tla`)
 
