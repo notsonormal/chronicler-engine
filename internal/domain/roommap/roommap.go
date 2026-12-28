@@ -3,6 +3,7 @@
 package roommap
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -82,22 +83,21 @@ type edge struct {
 	added  bool
 }
 
-type adjEntry struct {
-	to       int
-	dir      string
-	own      bool
-	priority bool
+type compEntry struct {
+	to     int
+	dir    string
+	agreed bool
+}
+
+type hint struct {
+	from int
+	to   int
+	dir  string
 }
 
 type area struct {
 	root  int
 	nodes []int
-}
-
-// orderConstraint says less must stay left of (axis 0) or above (axis 1) greater.
-type orderConstraint struct {
-	less, greater int
-	axis          int
 }
 
 type goals struct {
@@ -106,17 +106,17 @@ type goals struct {
 }
 
 type mapModel struct {
-	current     story.SwipeState
-	states      []story.SwipeState
-	objectives  []world.Objective
-	nodes       []node
-	nodeByID    map[ident.RoomID]int
-	regions     map[ident.RegionID]regionInfo
-	regionOf    map[ident.RegionID][]int
-	adj         [][]adjEntry
-	edges       []edge
-	constraints []orderConstraint
-	areaRoot    []int
+	current    story.SwipeState
+	states     []story.SwipeState
+	objectives []world.Objective
+	nodes      []node
+	nodeByID   map[ident.RoomID]int
+	regions    map[ident.RegionID]regionInfo
+	regionOf   map[ident.RegionID][]int
+	compAdj    [][]compEntry
+	edges      []edge
+	hints      []hint
+	areaRoot   []int
 }
 
 // Build returns the Room map for the last Swipe state, showing what the active Swipe
@@ -243,8 +243,21 @@ func newMapModel(w world.World, states []story.SwipeState) mapModel {
 	return m
 }
 
-// buildGraph makes the ways and the map areas. Rooms of one Region share an area, and
-// so do Rooms that an exit or an added Room's join links.
+func roomHasExit(room node, dir string, target ident.RoomID) bool {
+	if dir == "" {
+		return false
+	}
+	for _, ex := range room.exits {
+		if normalizeDirection(ex.dir) == dir && ex.to == target {
+			return true
+		}
+	}
+	return false
+}
+
+// buildGraph makes the unique ways, the authored exit hints, the compass adjacency
+// used for blocks, and the map areas. Rooms of one Region share an area, and so do
+// Rooms that an exit or an added Room's join links.
 func (m *mapModel) buildGraph() {
 	n := len(m.nodes)
 	parent := make([]int, n)
@@ -276,7 +289,7 @@ func (m *mapModel) buildGraph() {
 		}
 	}
 
-	m.adj = make([][]adjEntry, n)
+	m.compAdj = make([][]compEntry, n)
 	pairs := map[edgeKey]*edge{}
 	addPair := func(a, b int, stairs bool) {
 		k := edgeKey{a: min(a, b), b: max(a, b)}
@@ -287,6 +300,13 @@ func (m *mapModel) buildGraph() {
 		}
 		e.stairs = e.stairs || stairs
 		e.added = e.added || m.nodes[a].added || m.nodes[b].added
+	}
+	addCompass := func(from, to int, dir string, agreed bool) {
+		if !isCompass(dir) {
+			return
+		}
+		m.compAdj[from] = append(m.compAdj[from], compEntry{to: to, dir: dir, agreed: agreed})
+		m.compAdj[to] = append(m.compAdj[to], compEntry{to: from, dir: reverseDirection(dir), agreed: agreed})
 	}
 	for i, room := range m.nodes {
 		if room.added {
@@ -301,8 +321,10 @@ func (m *mapModel) buildGraph() {
 			dir := normalizeDirection(ex.dir)
 			addPair(i, j, isStairs(dir))
 			agreed := roomHasExit(m.nodes[j], reverseDirection(dir), room.id)
-			m.adj[i] = append(m.adj[i], adjEntry{to: j, dir: dir, own: true, priority: agreed})
-			m.adj[j] = append(m.adj[j], adjEntry{to: i, dir: reverseDirection(dir), own: false, priority: agreed})
+			if dir != "" {
+				m.hints = append(m.hints, hint{from: i, to: j, dir: dir})
+			}
+			addCompass(i, j, dir, agreed)
 		}
 	}
 	for i, room := range m.nodes {
@@ -316,8 +338,10 @@ func (m *mapModel) buildGraph() {
 		union(i, j)
 		dir := normalizeDirection(room.direction)
 		addPair(i, j, isStairs(dir))
-		m.adj[j] = append(m.adj[j], adjEntry{to: i, dir: dir, own: true})
-		m.adj[i] = append(m.adj[i], adjEntry{to: j, dir: reverseDirection(dir), own: false})
+		if dir != "" {
+			m.hints = append(m.hints, hint{from: j, to: i, dir: dir})
+		}
+		addCompass(j, i, dir, false)
 	}
 	m.edges = make([]edge, 0, len(pairs))
 	for _, e := range pairs {
@@ -329,90 +353,34 @@ func (m *mapModel) buildGraph() {
 		}
 		return m.edges[i].b < m.edges[j].b
 	})
-	for i := range m.adj {
-		entries := m.adj[i]
-		sort.SliceStable(entries, func(a, b int) bool {
-			if entries[a].priority != entries[b].priority {
-				return entries[a].priority
-			}
+	sort.Slice(m.hints, func(i, j int) bool {
+		if m.hints[i].from != m.hints[j].from {
+			return m.hints[i].from < m.hints[j].from
+		}
+		if m.hints[i].to != m.hints[j].to {
+			return m.hints[i].to < m.hints[j].to
+		}
+		return compareDirection(m.hints[i].dir, m.hints[j].dir) < 0
+	})
+	for i := range m.compAdj {
+		entries := m.compAdj[i]
+		sort.Slice(entries, func(a, b int) bool {
 			if entries[a].to != entries[b].to {
 				return entries[a].to < entries[b].to
 			}
-			if entries[a].own != entries[b].own {
-				return entries[a].own
+			if entries[a].agreed != entries[b].agreed {
+				return entries[a].agreed
 			}
 			return compareDirection(entries[a].dir, entries[b].dir) < 0
+		})
+		m.compAdj[i] = slices.CompactFunc(entries, func(a, b compEntry) bool {
+			return a == b
 		})
 	}
 	m.areaRoot = make([]int, n)
 	for i := range m.nodes {
 		m.areaRoot[i] = find(i)
 	}
-	m.constraints = m.buildOrderConstraints()
-}
-
-// buildOrderConstraints returns the relative orders that agreeing cardinal exits
-// state. Repairs must keep them so a replacing row or column does not reorder Rooms.
-func (m mapModel) buildOrderConstraints() []orderConstraint {
-	type key struct{ less, greater, axis int }
-	seen := map[key]bool{}
-	var out []orderConstraint
-	add := func(less, greater, axis int) {
-		k := key{less, greater, axis}
-		if seen[k] {
-			return
-		}
-		seen[k] = true
-		out = append(out, orderConstraint{less: less, greater: greater, axis: axis})
-	}
-	for i, room := range m.nodes {
-		if room.added {
-			continue
-		}
-		for _, ex := range room.exits {
-			j, ok := m.nodeByID[ex.to]
-			if !ok || j == i {
-				continue
-			}
-			dir := normalizeDirection(ex.dir)
-			rev := reverseDirection(dir)
-			if !roomHasExit(m.nodes[j], rev, room.id) {
-				continue
-			}
-			switch dir {
-			case "east":
-				add(i, j, 0)
-			case "west":
-				add(j, i, 0)
-			case "south":
-				add(i, j, 1)
-			case "north":
-				add(j, i, 1)
-			}
-		}
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].axis != out[j].axis {
-			return out[i].axis < out[j].axis
-		}
-		if out[i].less != out[j].less {
-			return out[i].less < out[j].less
-		}
-		return out[i].greater < out[j].greater
-	})
-	return out
-}
-
-func roomHasExit(room node, dir string, target ident.RoomID) bool {
-	if dir == "" {
-		return false
-	}
-	for _, ex := range room.exits {
-		if normalizeDirection(ex.dir) == dir && ex.to == target {
-			return true
-		}
-	}
-	return false
 }
 
 func (m mapModel) visibleNodes() []bool {
@@ -575,40 +543,8 @@ func Label(name string) string {
 	return name
 }
 
-// localComponents labels each Room of one area by the group of ways that joins it.
-func (m mapModel) localComponents(local []int) map[int]int {
-	parent := map[int]int{}
-	for _, idx := range local {
-		parent[idx] = idx
-	}
-	find := func(x int) int {
-		for parent[x] != x {
-			parent[x] = parent[parent[x]]
-			x = parent[x]
-		}
-		return x
-	}
-	for _, e := range m.edges {
-		if _, okA := parent[e.a]; !okA {
-			continue
-		}
-		if _, okB := parent[e.b]; !okB {
-			continue
-		}
-		ra, rb := find(e.a), find(e.b)
-		if ra != rb {
-			parent[rb] = ra
-		}
-	}
-	out := make(map[int]int, len(local))
-	for _, idx := range local {
-		out[idx] = find(idx)
-	}
-	return out
-}
-
 func (m mapModel) buildLocal(out *Map, local []int, visible []bool, hereIdx int, hereRegion ident.RegionID, g goals) {
-	raw := m.layoutArea(local)
+	coords := m.layoutArea(local, visible)
 	vis := m.visibleInArea(local, visible)
 	visibleLocal := map[int]bool{}
 	for _, idx := range vis {
@@ -620,14 +556,6 @@ func (m mapModel) buildLocal(out *Map, local []int, visible []bool, hereIdx int,
 			localEdges = append(localEdges, e)
 		}
 	}
-	var localConstraints []orderConstraint
-	for _, c := range m.constraints {
-		if visibleLocal[c.less] && visibleLocal[c.greater] {
-			localConstraints = append(localConstraints, c)
-		}
-	}
-	compOf := m.localComponents(local)
-	coords := finalCoords(raw, vis, localEdges, localConstraints, compOf)
 	for _, idx := range vis {
 		p := coords[idx]
 		n := m.nodes[idx]
@@ -641,23 +569,4 @@ func (m mapModel) buildLocal(out *Map, local []int, visible []bool, hereIdx int,
 			From: m.nodes[e.a].id, To: m.nodes[e.b].id, Stairs: e.stairs, Added: e.added,
 		})
 	}
-}
-
-func sortedUnique(in []int) []int {
-	sort.Ints(in)
-	out := make([]int, 0, len(in))
-	for _, v := range in {
-		if len(out) == 0 || out[len(out)-1] != v {
-			out = append(out, v)
-		}
-	}
-	return out
-}
-
-func rankMap(sorted []int) map[int]int {
-	out := make(map[int]int, len(sorted))
-	for i, v := range sorted {
-		out[v] = i
-	}
-	return out
 }

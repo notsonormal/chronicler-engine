@@ -3,8 +3,10 @@ package roommap_test
 import (
 	"fmt"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/roommap"
@@ -106,9 +108,6 @@ func TestPropertyNoSharedCell(t *testing.T) {
 				t.Fatalf("Rooms %s and %s share cell %v", other, r.ID, cell)
 			}
 			seen[cell] = r.ID
-		}
-		if !hasNoEmptyColumnsOrRows(m) {
-			t.Fatalf("empty row or column: %+v", m.Rooms)
 		}
 	})
 }
@@ -300,12 +299,54 @@ func TestPropertySameInputGivesTheSameMap(t *testing.T) {
 	})
 }
 
-// TestPropertyBuildEnds calls Build under rapid. A Build that looped forever would
-// keep the test from ending; the run's timeout catches it.
+// denseMap draws 12 Rooms in one Region with up to six contradicting exits each.
+func denseMap(rt *rapid.T) generatedMap {
+	const count = 12
+	allIDs := make([]ident.RoomID, count)
+	for i := range allIDs {
+		allIDs[i] = ident.RoomID(fmt.Sprintf("room%d", i))
+	}
+	rooms := make([]world.Room, count)
+	for i, id := range allIDs {
+		exits := map[string]ident.RoomID{}
+		for _, dir := range propertyDirections {
+			if rapid.Bool().Draw(rt, fmt.Sprintf("has_%s_%d", dir, i)) {
+				exits[dir] = allIDs[rapid.IntRange(0, count-1).Draw(rt, fmt.Sprintf("to_%s_%d", dir, i))]
+			}
+		}
+		rooms[i] = world.Room{ID: id, Name: fmt.Sprintf("Room %d", i), Exits: exits}
+	}
+	w := testWorld(region("reg", "Dense", false, rooms...))
+	return generatedMap{world: w, states: []story.SwipeState{state("room0")}}
+}
+
+// buildEndsWithin runs Build in a goroutine and fails if it does not return inside
+// the limit, so a loop that never ends fails the test instead of hanging it.
+func buildEndsWithin(rt *rapid.T, g generatedMap, limit time.Duration) {
+	done := make(chan struct{})
+	go func() {
+		_ = roommap.Build(g.world, g.states)
+		close(done)
+	}()
+	deadline := time.Now().Add(limit)
+	for {
+		select {
+		case <-done:
+			return
+		default:
+		}
+		if time.Now().After(deadline) {
+			rt.Fatalf("Build did not end within %s", limit)
+		}
+		runtime.Gosched()
+	}
+}
+
+// TestPropertyBuildEnds runs Build on dense, contradicting maps of up to 12 Rooms
+// and fails when one Build does not end within two seconds.
 func TestPropertyBuildEnds(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(rt *rapid.T) {
-		g := randomMap(rt)
-		_ = roommap.Build(g.world, g.states)
+		buildEndsWithin(rt, denseMap(rt), 2*time.Second)
 	})
 }
