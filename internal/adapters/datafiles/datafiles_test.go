@@ -408,3 +408,116 @@ func TestTheShippedQuantifierPresetNamesTheRoadAsTheRulesDo(t *testing.T) {
 	}
 	t.Errorf("no shipped Quantifier preset holds %q", story.OnTheRoad().Name)
 }
+
+func TestLoadsHiddenPlacesAndObjectivePlace(t *testing.T) {
+	t.Parallel()
+	fsys := fstest.MapFS{
+		"worlds/a/world.json": {Data: []byte(`{"id":"a","name":"A","map_file":"map.json"}`)},
+		"worlds/a/map.json": {Data: []byte(`{"overworld":{"id":"m","name":"M","regions":[
+			{"id":"r","name":"R","hidden":true,"rooms":[
+				{"id":"a","name":"A","description":"A.","exits":{}},
+				{"id":"b","name":"B","description":"B.","exits":{},"hidden":true}
+			]}
+		]}}`)},
+		"worlds/a/objectives.json": {Data: []byte(`[{"key":"o","direction":"D.","place":"r"}]`)},
+		"settings.json":            {Data: []byte(`{}`)},
+		"prompt_presets/x/p.json":  {Data: []byte(`{"id":"p","name":"P","preset_type":"System"}`)},
+	}
+	shipped, err := datafiles.LoadShipped(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	region := shipped.Worlds[0].Map.Regions[0]
+	if !region.Hidden || !region.Rooms[1].Hidden || region.Rooms[0].Hidden {
+		t.Fatalf("region = %+v", region)
+	}
+	if got := shipped.Worlds[0].Objectives[0].Place; got != "r" {
+		t.Fatalf("Objective place = %q", got)
+	}
+}
+
+func TestShippedObjectivePlacesExistAndShareNoIdWithRooms(t *testing.T) {
+	t.Parallel()
+	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range shipped.Worlds {
+		regions := map[string]bool{}
+		rooms := map[string]bool{}
+		for _, r := range w.Map.Regions {
+			regions[string(r.ID)] = true
+			for _, rm := range r.Rooms {
+				rooms[string(rm.ID)] = true
+			}
+		}
+		for id := range rooms {
+			if regions[id] {
+				t.Errorf("World %s names both a Region and a Room %q", w.Key, id)
+			}
+		}
+		for _, o := range w.Objectives {
+			if o.Place != "" && !regions[o.Place] && !rooms[o.Place] {
+				t.Errorf("World %s Objective %s place %q is not a Room or Region", w.Key, o.Key, o.Place)
+			}
+		}
+	}
+}
+
+func TestThePKGirlHidesPlacesAndNamesThePlacesOfItsObjectives(t *testing.T) {
+	t.Parallel()
+	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pk world.World
+	for _, w := range shipped.Worlds {
+		if w.Key == "the_pk_girl" {
+			pk = w
+		}
+	}
+	for _, r := range pk.Map.Regions {
+		wantRegionHidden := r.ID != "majesty_mall"
+		if r.Hidden != wantRegionHidden {
+			t.Errorf("Region %s hidden = %v, want %v", r.ID, r.Hidden, wantRegionHidden)
+		}
+		for _, rm := range r.Rooms {
+			wantRoomHidden := rm.ID == "womens_clothing" || rm.ID == "game_center"
+			if rm.Hidden != wantRoomHidden {
+				t.Errorf("Room %s hidden = %v, want %v", rm.ID, rm.Hidden, wantRoomHidden)
+			}
+		}
+	}
+	wantPlaces := map[ident.ObjectiveKey]string{
+		"the_helicopter": "mall_front", "the_chase": "langston_bridge", "the_small_window": "alley_east",
+		"away_from_the_grey_building": "monikas_house", "ethan_and_rosa": "ethans_building",
+		"the_plaza": "plaza_district", "home_for_dinner": "monikas_house",
+		"the_valley_road": "wautomec_valley", "the_roof": "top_of_the_silo",
+	}
+	for _, o := range pk.Objectives {
+		if o.Place != wantPlaces[o.Key] {
+			t.Errorf("Objective %s place = %q, want %q", o.Key, o.Place, wantPlaces[o.Key])
+		}
+		delete(wantPlaces, o.Key)
+	}
+	if len(wantPlaces) != 0 {
+		t.Errorf("missing Objectives: %v", wantPlaces)
+	}
+	for _, key := range []string{"death_flag", "redmist_estate"} {
+		for _, w := range shipped.Worlds {
+			if w.Key != ident.WorldKey(key) {
+				continue
+			}
+			for _, r := range w.Map.Regions {
+				if r.Hidden {
+					t.Errorf("%s Region %s is hidden", key, r.ID)
+				}
+				for _, rm := range r.Rooms {
+					if rm.Hidden {
+						t.Errorf("%s Room %s is hidden", key, rm.ID)
+					}
+				}
+			}
+		}
+	}
+}

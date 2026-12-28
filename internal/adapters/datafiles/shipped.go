@@ -66,6 +66,7 @@ type objectiveDTO struct {
 	Direction string             `json:"direction"`
 	DoneWhen  string             `json:"done_when"`
 	DoneBy    ident.TriggerKey   `json:"done_by"`
+	Place     string             `json:"place"`
 	// Needs and Material are optional.
 	Needs    []ident.ObjectiveKey `json:"needs"`
 	Material []ident.LoreKey      `json:"material"`
@@ -202,6 +203,7 @@ func loadObjectives(fsys fs.FS, worldKey string) ([]world.Objective, error) {
 			Direction: d.Direction,
 			DoneWhen:  d.DoneWhen,
 			DoneBy:    d.DoneBy,
+			Place:     d.Place,
 			Needs:     d.Needs,
 			Material:  d.Material,
 		}

@@ -17,6 +17,11 @@
             "properties": {
               "id": { "type": "string" },
               "name": { "type": "string" },
+              "hidden": {
+                "description": "Whether every Room of the Region starts hidden from the Room map.",
+                "type": "boolean",
+                "default": false
+              },
               "rooms": {
                 "type": "array",
                 "items": {
@@ -24,6 +29,11 @@
                   "properties": {
                     "id": { "type": "string" },
                     "name": { "type": "string" },
+                    "hidden": {
+                      "description": "Whether the Room starts hidden from the Room map.",
+                      "type": "boolean",
+                      "default": false
+                    },
                     "description": { "type": "string" },
                     "exits": {
                       "type": "object",

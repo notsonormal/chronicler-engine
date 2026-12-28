@@ -13,7 +13,8 @@
         "needs": [
             "an_evening_at_the_mall"
         ],
-        "material": []
+        "material": [],
+        "place": "mall_front"
     },
     {
         "key": "the_chase",
@@ -24,7 +25,8 @@
         ],
         "material": [
             "ride_to_langston_bridge"
-        ]
+        ],
+        "place": "langston_bridge"
     },
     {
         "key": "the_small_window",
@@ -36,7 +38,8 @@
         "material": [
             "langston_bridge_bar",
             "the_grey_building_foyer"
-        ]
+        ],
+        "place": "alley_east"
     },
     {
         "key": "the_run",
@@ -67,7 +70,8 @@
         "needs": [
             "the_rescue"
         ],
-        "material": []
+        "material": [],
+        "place": "monikas_house"
     },
     {
         "key": "monikas_house",
@@ -91,7 +95,8 @@
         "material": [
             "ethans_den_work",
             "laurie_at_ethans_den"
-        ]
+        ],
+        "place": "ethans_building"
     },
     {
         "key": "the_plaza",
@@ -105,7 +110,8 @@
             "umbrella_seller",
             "the_cafe_meeting",
             "monika_in_the_plaza"
-        ]
+        ],
+        "place": "plaza_district"
     },
     {
         "key": "home_for_dinner",
@@ -117,7 +123,8 @@
         "material": [
             "monikas_kitchen",
             "the_park_with_cassie"
-        ]
+        ],
+        "place": "monikas_house"
     },
     {
         "key": "the_night_meeting",
@@ -164,7 +171,8 @@
         "material": [
             "the_valley_approach",
             "rosa_complex"
-        ]
+        ],
+        "place": "wautomec_valley"
     },
     {
         "key": "the_empty_complex",
@@ -198,7 +206,8 @@
         ],
         "material": [
             "the_roof_duel"
-        ]
+        ],
+        "place": "top_of_the_silo"
     },
     {
         "key": "the_sunset",

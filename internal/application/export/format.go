@@ -87,6 +87,7 @@ type Objective struct {
 	Direction string               `json:"direction"`
 	DoneWhen  string               `json:"done_when,omitempty"`
 	DoneBy    ident.TriggerKey     `json:"done_by,omitempty"`
+	Place     string               `json:"place,omitempty"`
 	Needs     []ident.ObjectiveKey `json:"needs,omitempty"`
 	Material  []ident.LoreKey      `json:"material,omitempty"`
 }

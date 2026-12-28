@@ -59,6 +59,7 @@
         "direction": "World.Objectives[0].Direction",
         "done_when": "World.Objectives[0].DoneWhen",
         "done_by": "World.Objectives[0].DoneBy",
+        "place": "World.Objectives[0].Place",
         "needs": [
           "World.Objectives[0].Needs[0]"
         ],

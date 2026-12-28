@@ -26,6 +26,11 @@
         "type": "string",
         "minLength": 1
       },
+      "place": {
+        "description": "Optional id of a Room or a Region of the World's map that the Room map shows and highlights while the Objective is current.",
+        "type": "string",
+        "minLength": 1
+      },
       "needs": {
         "description": "Keys of Objectives that must be done or skipped before this Objective becomes current.",
         "type": "array",
