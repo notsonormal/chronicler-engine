@@ -23,7 +23,6 @@ type swipeKey struct {
 	index   int
 }
 
-// Build turns the records of one Game into its export, made at the time at.
 func Build(rec ports.GameRecords, at time.Time) (GameExport, error) {
 	activeSwipe := make(map[ident.MessageID]int, len(rec.Story))
 	for _, m := range rec.Story {
@@ -95,8 +94,6 @@ func Build(rec ports.GameRecords, at time.Time) (GameExport, error) {
 	return ex, nil
 }
 
-// chosenPresets resolves the five presets that the Game names. A preset that no longer exists is
-// left out.
 func chosenPresets(rec ports.GameRecords) ChosenPresets {
 	pick := func(id ident.PresetID) *Preset {
 		for _, p := range rec.Presets {
@@ -293,7 +290,6 @@ func exportPreset(p preset.Preset) *Preset {
 	}
 }
 
-// exportSettings never copies an API key: the exported Connection has no field for one.
 func exportSettings(s settings.Settings, chosen ChosenPresets) SettingsSnapshot {
 	out := SettingsSnapshot{
 		Connections: make([]Connection, 0, len(s.Connections)),

@@ -76,7 +76,6 @@ func TestRepeatedCharacterIDsAreDeduplicated(t *testing.T) {
 	if len(r.Characters) != 2 || r.Characters[0] != "ann" || r.Characters[1] != "bob" {
 		t.Fatalf("got %v, want [ann bob]", r.Characters)
 	}
-	// Fallback branch also deduplicates even if known contains duplicates.
 	r, err = quantifier.Read("Ann is here.", false, "", []ident.CharacterID{"ann", "ann"})
 	if err != nil || len(r.Characters) != 1 || r.Characters[0] != "ann" {
 		t.Fatalf("fallback got %+v %v", r, err)

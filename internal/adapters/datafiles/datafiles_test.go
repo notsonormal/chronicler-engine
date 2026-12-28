@@ -99,7 +99,6 @@ func TestLoadShippedLoadsAllSections(t *testing.T) {
 	if event < 0 || pkGirl.Triggers[event].Narration.Direction == "" {
 		t.Fatalf("expected trigger narration_prompt to map to Direction: %+v", pkGirl.Triggers)
 	}
-	// An unknown field is dropped in silence, so the new ones are read by name.
 	second := pkGirl.Objectives[1]
 	if second.Key != "the_helicopter" || !slices.Equal(second.Needs, []ident.ObjectiveKey{"an_evening_at_the_mall"}) {
 		t.Errorf("second Objective = %+v", second)
@@ -140,7 +139,6 @@ func TestLoadsNudgeAndEveryOfATrigger(t *testing.T) {
 	}
 }
 
-// A misspelled field in a shipped file is dropped in silence, so its settings are asserted by value.
 func TestLoadsTheSettingsAndThePresetOfTheObjectiveCheck(t *testing.T) {
 	t.Parallel()
 	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
@@ -205,7 +203,6 @@ func TestShippedQuantifierPresetForbidsGuessingStrangers(t *testing.T) {
 	t.Fatal("no shipped Quantifier preset found")
 }
 
-// No shipped World has material yet.
 func TestLoadShippedReadsTheMaterialOfAnObjective(t *testing.T) {
 	t.Parallel()
 	fsys := fstest.MapFS{
@@ -380,7 +377,6 @@ func TestShippedPresetsRenderStoryFrameAndWritingStyle(t *testing.T) {
 		}
 		writingStyle := filled.Render(p.WritingStyle)
 		wantStyle := "<WorldWritingStyle>\n" + worldStyle + "\n</WorldWritingStyle>"
-		// The Objective check judges what happened, so it does not read how the prose must sound.
 		if got, want := strings.Contains(writingStyle, wantStyle), p.Type != preset.ObjectiveCheck; got != want {
 			t.Errorf("%s writing style holds the World's Writing style = %v, want %v:\n%s", p.ID, got, want, writingStyle)
 		}

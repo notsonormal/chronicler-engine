@@ -1243,7 +1243,6 @@ func TestShowDraftTargetsTheChosenDraftAndRefusesUnknownOrOld(t *testing.T) {
 		env, oldDraft, _ := seed(t)
 		chats, err := env.store.RewriteChats(ctx, env.gid)
 		memstore.WantOK(t, "RewriteChats", err)
-		// Make the last request show its second draft, which a wrong target would overwrite.
 		if err := env.store.Update(ctx, env.gid, func(tx ports.GameTx) error {
 			return tx.ShowDraft(env.msgID, chats[env.msgID].Requests[1].ID, 1)
 		}); err != nil {

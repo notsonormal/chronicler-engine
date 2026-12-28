@@ -66,8 +66,6 @@ func assertRecorded(t *testing.T, a *proofApp, kind string, names map[int]string
 }
 
 // [docs/specs/objectives.md] SCENARIO: 17
-// Objectives start and end inside the kept history, some are skipped, two are current at once,
-// Retry and Draft of a Narration keep the Objective blocks, and Impersonate, Options, and Draft of an Input omit them.
 func TestObjectiveBlocksInTheStoryMatchGolden(t *testing.T) {
 	t.Parallel()
 	a := newObjectiveBlocksApp(t, "state_objective_stream.json", 4096)
@@ -113,8 +111,6 @@ func TestObjectiveBlocksInTheStoryMatchGolden(t *testing.T) {
 }
 
 // [docs/specs/objectives.md] SCENARIO: 18
-// A history cut drops the start of current Objectives: one with keyed material shows again as
-// still active, one without does not, and an ended one does not.
 func TestObjectiveBlocksBehindAHistoryCutMatchGolden(t *testing.T) {
 	t.Parallel()
 	a := newObjectiveBlocksApp(t, "state_objective_cut.json", 420)

@@ -273,7 +273,6 @@ func testStoryEditsAndDelete(t *testing.T, design memstore.Design) {
 	})
 }
 
-// A Retry, a used Draft and an edit of the opening add no authored Swipe and take none away.
 func testAuthoredSwipes(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
@@ -351,8 +350,6 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 				return e
 			}
 			msg2 = ids[0]
-			// Memory entry strictly before msg2 -> MUST be copied on UseDraft. Entries ending at or
-			// after msg2, including entries whose Messages are gone, are not copied.
 			if _, e = tx.SaveMemoryEntries(msg2, 0, []story.NewMemoryEntry{
 				{FirstMessageID: msg1, LastMessageID: msg1, WhatHappened: "before", Position: 0},
 				{FirstMessageID: msg1, LastMessageID: msg2, WhatHappened: "covers-msg2", Position: 1},
@@ -360,7 +357,6 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 			}); e != nil {
 				return e
 			}
-			// Card changes: one from msg1 (copied preserving CreatedAt), one from msg2 (excluded).
 			earlyCCAt = env.Clock.Now()
 			if _, e = tx.SaveCardChanges(msg2, 0, []story.NewCardChange{
 				{SourceMessageID: msg1, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "ally"},
@@ -488,7 +484,6 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 
 func assertUseDraftDropsOwnSceneInputCardChange(ctx context.Context, t *testing.T, env *memstore.Env, b memstore.Backend) {
 	t.Helper()
-	// Card change whose SourceMessageID < msgID yet falls inside msgID's covered scene must be dropped.
 	gid2, err := env.Store.CreateGame(ctx, story.NewGame{
 		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-rw-scene", DisplayName: "RW Scene", Settings: memstore.SampleGameSettings(),
 	})
@@ -615,7 +610,6 @@ func testStartPremiseStorage(t *testing.T, design memstore.Design) {
 			t.Fatalf("opening premises = (%q, %q)", msgs[0].Swipes[0].StartPremise, msgs[0].Swipes[1].StartPremise)
 		}
 
-		// EditMessage updates only text, leaving StartPremise untouched.
 		memstore.WantOK(t, "EditMessage", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.EditMessage(openID, "Edited first opening.")
 		}))
@@ -625,7 +619,6 @@ func testStartPremiseStorage(t *testing.T, design memstore.Design) {
 			t.Fatalf("EditMessage altered StartPremise: %+v", msgs[0].Swipes[0])
 		}
 
-		// SwitchSwipe selects the newly active Swipe's StartPremise; UseDraft preserves it.
 		var draftID ident.DraftID
 		memstore.WantOK(t, "Switch and Draft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			if e := tx.SwitchSwipe(openID, 1); e != nil {

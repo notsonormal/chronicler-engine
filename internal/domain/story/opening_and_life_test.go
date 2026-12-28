@@ -45,7 +45,6 @@ func TestStartingStateCopiesFiredTriggersObjectiveAndDefaultRoom(t *testing.T) {
 	if !slices.Equal(sw.State.CharactersPresent, []ident.CharacterID{"alec"}) {
 		t.Fatalf("present %v", sw.State.CharactersPresent)
 	}
-	// Mutating the Scenario slice must not mutate the built SwipeState.
 	w.Scenarios[0].FiredTriggers[0] = "mutated"
 	if sw.State.FiredTriggers[0] != "t_one" {
 		t.Fatalf("FiredTriggers aliased Scenario slice: %v", sw.State.FiredTriggers)

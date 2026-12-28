@@ -580,9 +580,6 @@ func TestStoryMemoryOpeningNarrationStripsImagesInWriterAndOpeningBlock(t *testi
 	}
 }
 
-// What the current Objectives add to a call moves its cut: the cut of the Narration that is
-// about to run, and the cut of the next call, which Story Memory is written ahead for.
-//
 // [docs/specs/story_memory.md] SCENARIO: 18
 func TestStoryMemoryIsWrittenForTheCutThatTheCurrentObjectiveMoves(t *testing.T) {
 	t.Parallel()

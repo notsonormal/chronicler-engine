@@ -14,7 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// playTx implements ports.GameTx over a cloned gameRec and idSeqs snapshot.
 type playTx struct {
 	engine    *playEngine
 	id        ident.GameID

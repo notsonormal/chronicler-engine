@@ -32,8 +32,6 @@ const (
 	objAuthorsNoteText = "Keep it dark."
 )
 
-// storyObjectives are three Objectives in a row. The Triggers "knock_done" and "bolt_door" end
-// the first two.
 func storyObjectives() []world.Objective {
 	return []world.Objective{
 		{Key: "arrive", Direction: objArrive, DoneBy: "knock_done", Material: []ident.LoreKey{"arrive_lore"}},
@@ -103,8 +101,6 @@ func readObjDebug(t *testing.T, a *harness.App) objDebugState {
 	return st
 }
 
-// assertObjectives checks the Objectives of the debug state, each as "key state" and, for a
-// current one, its count of Narrations.
 func assertObjectives(t *testing.T, st objDebugState, want ...string) {
 	t.Helper()
 	got := make([]string, len(st.Objectives))
@@ -250,7 +246,6 @@ func TestDoneByTriggerWithEventNarrationEndsItsObjectiveInTheEventState(t *testi
 		t.Fatalf("event call lacks the direction of arrive:\n%s", event)
 	}
 
-	// A Retry adds a Swipe to the event Narration, which ends the Objective as the first one did.
 	rows := a.Rows()
 	knock := rows[len(rows)-1]
 	if rec := a.Post("/swipe/new", url.Values{"message": {fmt.Sprint(knock.ID)}}); rec.Code != 200 {

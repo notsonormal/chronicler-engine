@@ -9,7 +9,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 )
 
-// Migrations returns a fresh ordered copy of all migrations, versions 1..N.
 func Migrations() []ports.Migration {
 	return []ports.Migration{
 		{Version: 1, Name: "catalog", SQL: catalogSQL},
@@ -26,8 +25,6 @@ func Migrations() []ports.Migration {
 	}
 }
 
-// applyMigrations runs every migration with Version > from, each in its own transaction that also
-// converts the stored data and sets PRAGMA user_version. It returns the resulting schema version.
 func applyMigrations(ctx context.Context, db *sql.DB, from int, shipped ports.Shipped, log *slog.Logger) (int, error) {
 	to := from
 	convert := conversions()

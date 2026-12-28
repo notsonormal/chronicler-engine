@@ -77,7 +77,6 @@ func TestSQLiteTargetedFixes(t *testing.T) {
 		memstore.WantOK(t, "open raw sqlite", err)
 		t.Cleanup(func() { _ = raw.Close() })
 
-		// Write custom sentinel JSON directly into triggers and name so any rewrite clobbers them.
 		const trigSentinel = `[{"key":"raw-keep","character_id":"aria","repeat":false,"room_id":"","region_id":"","loads":{"characters":[],"lore":[]},"objective":""}]`
 		_, err = raw.ExecContext(ctx, "UPDATE worlds SET triggers=? WHERE world_key='alpha'", trigSentinel)
 		memstore.WantOK(t, "inject triggers sentinel", err)
@@ -90,7 +89,6 @@ func TestSQLiteTargetedFixes(t *testing.T) {
 			t.Fatalf("SaveWorld overwrote triggers: name=%q triggers=%s", gotName, gotTrig)
 		}
 
-		// Inject a raw sentinel into map_json and confirm SaveTriggers leaves it untouched.
 		const mapSentinel = `{"id":"raw-map","name":"Keep","regions":[]}`
 		_, err = raw.ExecContext(ctx, "UPDATE worlds SET map_json=? WHERE world_key='alpha'", mapSentinel)
 		memstore.WantOK(t, "inject map sentinel", err)
@@ -248,7 +246,6 @@ VALUES(?, 'bad', 0, 'character', 'a', '', 'role', '', '', '', '', '', '2026-01-0
 			t.Fatalf("saved empty Dock.Offered = %#v, want non-nil empty slice", d.Offered)
 		}
 
-		// Clearing active_game exercises ListSavedGames without WHERE id <> ?.
 		raw, err := sql.Open("sqlite", dbPath)
 		memstore.WantOK(t, "open raw sqlite", err)
 		t.Cleanup(func() { _ = raw.Close() })
@@ -273,7 +270,6 @@ VALUES(?, 'bad', 0, 'character', 'a', '', 'role', '', '', '', '', '', '2026-01-0
 		memstore.WantOK(t, "seed v1", err)
 		memstore.WantOK(t, "checkpoint v1", func() error { _, e := writer.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); return e }())
 
-		// Hold a read snapshot so the next PRAGMA user_version stays uncheckpointed in -wal.
 		reader, err := sql.Open("sqlite", dbPath)
 		memstore.WantOK(t, "open wal reader", err)
 		reader.SetMaxOpenConns(1)
@@ -368,7 +364,6 @@ func TestAGameThatNamesDeletedPresetsIsReadAndReset(t *testing.T) {
 	})
 	memstore.WantOK(t, "CreateGame", err)
 
-	// Simulate pre-existing rows created before storage-level preset enforcement.
 	raw, err := sql.Open("sqlite", dbPath)
 	memstore.WantOK(t, "open raw sqlite", err)
 	t.Cleanup(func() { _ = raw.Close() })
@@ -382,7 +377,6 @@ func TestAGameThatNamesDeletedPresetsIsReadAndReset(t *testing.T) {
 		t.Fatalf("Presets = %+v, want the three that still exist", rec.Presets)
 	}
 
-	// Reset must preserve the legacy dangling preset IDs without re-checking them.
 	newID, err := st.ResetGame(ctx, gid, "g-legacy-reset")
 	memstore.WantOK(t, "ResetGame", err)
 	resetGame, err := st.Game(ctx, newID)

@@ -21,8 +21,6 @@ const apiKey = "sk-never-export-this"
 
 func ptr[T any](v T) *T { return &v }
 
-// aGame is a Game whose last Message has two Swipes, the second one active. Each Swipe owns a
-// Memory entry and a Card change, and one Card change has no owner.
 func aGame() ports.GameRecords {
 	at := time.Date(2026, 3, 1, 14, 0, 0, 5, time.FixedZone("UTC+2", 2*60*60))
 	return ports.GameRecords{
@@ -151,8 +149,6 @@ func TestEveryTimeIsInUTCWithNanoseconds(t *testing.T) {
 	}
 }
 
-// A reader of the file must not have to tell a list that is null or missing from an empty one. The
-// payloads of a model call may be null.
 func TestAnEmptyListOrMapIsWrittenAsEmpty(t *testing.T) {
 	t.Parallel()
 	_, nothing := build(t, ports.GameRecords{})

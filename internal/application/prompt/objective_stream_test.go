@@ -12,7 +12,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// The recorded requests hold no Material that a World names twice or lacks, and no blank direction.
 func TestAnObjectiveShowsEachKeyedEntryOfItsMaterialOnceAndSaysNothingForABlankDirection(t *testing.T) {
 	t.Parallel()
 	n := sample()
@@ -41,7 +40,6 @@ func TestAnObjectiveShowsEachKeyedEntryOfItsMaterialOnceAndSaysNothingForABlankD
 }
 
 // [docs/specs/objectives.md] SCENARIO: 17
-// The recorded requests hold no Objective that starts and ends at one Message.
 func TestAnObjectiveStatusFollowsItsMaterialWhichCountsAsShown(t *testing.T) {
 	t.Parallel()
 	n := sample()

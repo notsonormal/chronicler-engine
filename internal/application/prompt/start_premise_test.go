@@ -66,7 +66,6 @@ func TestStartPremisePlacementAndSurvivalAcrossCut(t *testing.T) {
 		Lore:       map[ident.LoreKey]ident.MessageID{"vault": 0},
 	}
 
-	// Empty History (Retry or Draft of Message 1) still renders <StartPremise> after opening objectives.
 	retryBuilt, err := assemble(n, roomy)
 	if err != nil {
 		t.Fatalf("assemble retry: %v", err)
@@ -80,8 +79,6 @@ func TestStartPremisePlacementAndSurvivalAcrossCut(t *testing.T) {
 		t.Fatalf("retry prompt order wrong:\n%s", retryUser)
 	}
 
-	// Across a history cut, <StartPremise> sits right before <StoryMemory>, is not trimmed by
-	// MemorySpace, and post-cut <LoadedLore> retains Katryn and Vault scanned from StartPremise.
 	n.History = []prompt.HistoryMessage{
 		{ID: 1, Role: ports.RoleAssistant, Text: "Rain falls on the alley."},
 		{ID: 2, Role: ports.RoleUser, Text: strings.Repeat("walk ", 120)},

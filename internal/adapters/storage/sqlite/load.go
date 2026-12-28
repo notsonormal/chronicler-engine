@@ -39,7 +39,6 @@ func scanGame(sc rowScanner) (story.Game, error) {
 	return g, nil
 }
 
-// loadGame reads one Game; a missing or unreadable Game is *ReadError{RecordGame}.
 func loadGame(ctx context.Context, q queryer, id ident.GameID) (story.Game, error) {
 	g, err := scanGame(q.QueryRowContext(ctx, "SELECT "+gameCols+" FROM games WHERE id=?", id))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -84,7 +83,6 @@ ON CONFLICT(game_id) DO UPDATE SET offered=excluded.offered, failure_line=exclud
 	return err
 }
 
-// loadStory reads all Messages oldest-first with Swipes, verifying every Story invariant.
 func loadStory(ctx context.Context, q queryer, id ident.GameID) ([]story.Message, error) {
 	fail := func(err error) ([]story.Message, error) {
 		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
@@ -156,7 +154,6 @@ WHERE m.game_id=? ORDER BY s.message_id, s.idx`, []any{id}, func(r *sql.Rows) er
 	return msgs, nil
 }
 
-// loadDock reads the Game's dock, preserving nil Offered for an empty opening dock.
 func loadDock(ctx context.Context, q queryer, id ident.GameID) (story.Dock, error) {
 	var offered string
 	var fl, fr sql.NullString
@@ -177,7 +174,6 @@ func loadDock(ctx context.Context, q queryer, id ident.GameID) (story.Dock, erro
 	return d, nil
 }
 
-// loadChats reads all Rewrite chats of the Game keyed by Message.
 func loadChats(ctx context.Context, q queryer, id ident.GameID) (map[ident.MessageID]story.RewriteChat, error) {
 	fail := func(err error) (map[ident.MessageID]story.RewriteChat, error) {
 		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
@@ -238,7 +234,6 @@ WHERE m.game_id=? ORDER BY d.request_id, d.seq`, []any{id}, func(rows *sql.Rows)
 	return out, nil
 }
 
-// loadMemory reads Memory entries: of active Swipes only, or of every Swipe.
 func loadMemory(ctx context.Context, q queryer, id ident.GameID, activeOnly bool) ([]story.MemoryEntry, error) {
 	query := `SELECT e.id,e.owning_message_id,e.owning_swipe_index,e.first_message_id,e.last_message_id,e.story_time,e.place,
 e.took_part,e.others,e.what_happened,e.position FROM memory_entries e`
@@ -272,7 +267,6 @@ e.took_part,e.others,e.what_happened,e.position FROM memory_entries e`
 	return out, nil
 }
 
-// loadCards reads unowned Card changes plus owned ones (of active Swipes only, or of every Swipe).
 func loadCards(ctx context.Context, q queryer, id ident.GameID, activeOnly bool) ([]story.CardChange, error) {
 	query := `SELECT id,game_id,owning_message_id,owning_swipe_index,origin,source_message_id,target_kind,target_id,target_name,field,
 partner_kind,partner_id,partner_name,replaced_text,new_text,created_at FROM card_changes c WHERE game_id=?`

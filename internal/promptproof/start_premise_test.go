@@ -70,7 +70,6 @@ func TestPKGirlChapter1AndChapter6StartPremiseAndLoreSurvival(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Configure a small history budget on the Narration connection to trigger a cut cleanly.
 	for i := range data.DefaultSettings.Connections {
 		if data.DefaultSettings.Connections[i].ID == data.DefaultSettings.Slots.Narration {
 			data.DefaultSettings.Connections[i].MaxContextTokens = 65536
@@ -80,14 +79,12 @@ func TestPKGirlChapter1AndChapter6StartPremiseAndLoreSurvival(t *testing.T) {
 	}
 	a := newCustomProofApp(t, data, "the_pk_girl", "jake_calloway")
 
-	// Chapter 1 starts active and must load no unexpected keyed Character card from start_premise.
 	msgs := a.messages()
 	ch1 := msgs[0].Swipes[msgs[0].ActiveSwipeIndex]
 	if len(ch1.State.LoadedEntries.Characters) != 0 {
 		t.Fatalf("Chapter 1 loaded unexpected keyed Characters from start_premise: %+v", ch1.State.LoadedEntries.Characters)
 	}
 
-	// Switch to Chapter 6 (laurie_is_gone, index 2).
 	if rep := a.engine.SwitchSwipe(ctx, a.ref(), msgs[0].ID, 3); rep.Refusal != nil {
 		t.Fatalf("SwitchSwipe to Chapter 6 refused: %+v", rep.Refusal)
 	}
@@ -102,7 +99,6 @@ func TestPKGirlChapter1AndChapter6StartPremiseAndLoreSurvival(t *testing.T) {
 		t.Fatalf("Chapter 6 missing pk_powers at Message 0: %+v", ch6.State.LoadedEntries.Lore)
 	}
 
-	// Play enough long replies to force a history cut past Message 1.
 	longReply := strings.Repeat("Ethan leans over the monitor while the street stays quiet outside. ", 18)
 	for range 3 {
 		a.model.Queue("narration", mock.Reply{Text: longReply})
@@ -202,7 +198,6 @@ func TestStartPremiseAcrossAllCallKinds(t *testing.T) {
 	a := newCustomProofApp(t, data, "prem_world", "julian")
 	wantBlock := "<StartPremise>\nHow things stood when the story began. The player does not see this note.\nJulian arrived alone with a secret brass key.\n</StartPremise>"
 
-	// 1. Opening Retry + Quantifier on Message 1 (Latest).
 	msgs := a.messages()
 	a.model.Queue("narration", mock.Reply{Text: "Retried hall opening."})
 	a.model.Queue("quantifier", mock.Reply{Text: `{"characters_present":[],"movement":{"destination":"Start"}}`})
@@ -211,14 +206,12 @@ func TestStartPremiseAcrossAllCallKinds(t *testing.T) {
 	}
 	a.done()
 
-	// 2. Opening Draft (Rewrite on Message 1).
 	a.model.Queue("narration", mock.Reply{Text: "Drafted hall opening."})
 	if rep := a.engine.Rewrite(ctx, a.ref(), msgs[0].ID, "Make it shorter."); rep.Refusal != nil {
 		t.Fatalf("Rewrite opening refused: %+v", rep.Refusal)
 	}
 	a.done()
 
-	// 3. Action that moves to Vault, fires event Narration, runs Objective check and Options.
 	a.model.Queue("narration", mock.Reply{Text: "You enter the vault."})
 	a.model.Queue("quantifier", mock.Reply{Text: `{"characters_present":[],"movement":{"destination":"Vault"}}`})
 	a.model.Queue("objective_check", mock.Reply{Text: `[]`})
@@ -228,12 +221,10 @@ func TestStartPremiseAcrossAllCallKinds(t *testing.T) {
 	a.model.Queue("options", mock.Reply{Text: "<Suggestion>Search the stone.</Suggestion>\n<Suggestion>Listen.</Suggestion>\n<Suggestion>Step back.</Suggestion>"})
 	a.run("Go to the vault.")
 
-	// 4. Impersonate.
 	a.model.Queue("narration", mock.Reply{Text: "I examine the dust carefully."})
 	a.model.Queue("quantifier", mock.Reply{Text: `{"characters_present":[],"movement":{"destination":"Vault"}}`})
 	a.run("/impersonate")
 
-	// 5. Draft of Input (last Message from Impersonate).
 	msgs = a.messages()
 	a.model.Queue("narration", mock.Reply{Text: "I kneel beside the stones."})
 	if rep := a.engine.Rewrite(ctx, a.ref(), msgs[len(msgs)-1].ID, "Kneel instead."); rep.Refusal != nil {
@@ -241,7 +232,6 @@ func TestStartPremiseAcrossAllCallKinds(t *testing.T) {
 	}
 	a.done()
 
-	// 6. Push past 4 Messages before latest (so Message 1 leaves Quantifier's Recent window) and past a cut.
 	longText := strings.Repeat("Stone walls echo softly in the torchlight. ", 16)
 	for range 4 {
 		a.model.Queue("narration", mock.Reply{Text: longText})
@@ -250,7 +240,6 @@ func TestStartPremiseAcrossAllCallKinds(t *testing.T) {
 		a.run("Walk further down the long dark corridor.")
 	}
 
-	// 7. Draft of Narration (last Message after step 6).
 	msgs = a.messages()
 	a.model.Queue("narration", mock.Reply{Text: "Torchlight flickers along the damp stone."})
 	if rep := a.engine.Rewrite(ctx, a.ref(), msgs[len(msgs)-1].ID, "Mention the dampness."); rep.Refusal != nil {

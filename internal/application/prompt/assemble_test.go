@@ -223,8 +223,6 @@ func TestImpersonateShowsOnlyPersonaExtrasAndSuppressesGuide(t *testing.T) {
 	}
 }
 
-// assemble cuts the history of n for budget and renders the prompt, as a call without Memory
-// entries does.
 func assemble(n prompt.Narration, budget prompt.Budget) (prompt.Built, error) {
 	return prompt.AssembleWithCut(n, budget, prompt.ReserveCut(n, budget))
 }

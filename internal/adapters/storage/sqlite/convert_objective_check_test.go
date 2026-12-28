@@ -20,8 +20,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
-// ageSchema sets an older version on a database that the program of today made. Below version 10
-// it also takes away the columns that migration 10 adds, so that the migration can run again.
 func ageSchema(t *testing.T, raw *sql.DB, version int) {
 	t.Helper()
 	if version < 10 {
@@ -44,8 +42,6 @@ func execAll(t *testing.T, raw *sql.DB, statements ...string) {
 	}
 }
 
-// lines returns each row of the query as one line of SQL literals, so that a value and its
-// storage type both show.
 func lines(t *testing.T, raw *sql.DB, query string, args ...any) []string {
 	t.Helper()
 	rows, err := raw.QueryContext(t.Context(), query, args...)
@@ -71,8 +67,6 @@ func lines(t *testing.T, raw *sql.DB, query string, args ...any) []string {
 	return out
 }
 
-// tableShape is every row and column of a table that migration 10 makes again, with its columns,
-// foreign keys, indexes and triggers.
 func tableShape(t *testing.T, raw *sql.DB, table string) []string {
 	t.Helper()
 	out := lines(t, raw, "SELECT * FROM "+table+" ORDER BY id")
@@ -82,13 +76,11 @@ func tableShape(t *testing.T, raw *sql.DB, table string) []string {
 		WHERE tbl_name = ? AND type IN ('index','trigger') ORDER BY name`, table)...)
 }
 
-// agedSettings describes the settings row and the presets of one older database.
 type agedSettings struct {
 	agents  string
 	presets []string
 }
 
-// openVersionNine makes a database with the schema of the version before the Objective check.
 func openVersionNine(t *testing.T, aged agedSettings) (*sql.DB, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "old.db")
@@ -128,8 +120,6 @@ func openConverted(t *testing.T, path string) (ports.Store, string) {
 	return st, logged.String()
 }
 
-// Migration 10 makes the tables of presets and LLM messages again. Every row and column stays, so
-// do the ids, and the next id is above every id the database ever gave out.
 func TestOpeningAnOlderDatabaseKeepsEveryPresetAndLLMMessage(t *testing.T) {
 	t.Parallel()
 	insert := `INSERT INTO llm_messages(id,game_id,role,kind,connection_name,provider,model,called_at,raw_request,
@@ -159,7 +149,6 @@ func TestOpeningAnOlderDatabaseKeepsEveryPresetAndLLMMessage(t *testing.T) {
 
 	for table, before := range map[string][]string{"presets": presets, "llm_messages": calls} {
 		after := tableShape(t, raw, table)
-		// The stored text of an index names the table, which has its old name again.
 		if !slices.Equal(before, after) {
 			t.Errorf("%s changed:\nbefore %s\nafter  %s", table, strings.Join(before, "\n"), strings.Join(after, "\n"))
 		}
@@ -193,9 +182,6 @@ func TestOpeningAnOlderDatabaseKeepsEveryPresetAndLLMMessage(t *testing.T) {
 	}))
 }
 
-// The player of an older database has not chosen an Objective check: the Mode defaults and the
-// Games get the built-in preset, also beside presets of the player, the slot stays empty, and the
-// Agent is listed and switched on.
 func TestOpeningAnOlderDatabaseSwitchesTheObjectiveCheckOn(t *testing.T) {
 	t.Parallel()
 	quantifier := settings.Agent{Name: "quantifier", AgentType: "quantifier", Enabled: false}
@@ -249,8 +235,6 @@ func TestOpeningAnOlderDatabaseSwitchesTheObjectiveCheckOn(t *testing.T) {
 	}
 }
 
-// A write that fails is not an unreadable value: the open fails, and the database stays as it was.
-// So does a delete that removes nothing: the old LLM messages are not dropped before all have moved.
 func TestAFailedWriteOfTheObjectiveCheckConversionLeavesTheOldVersion(t *testing.T) {
 	t.Parallel()
 	const options = `INSERT INTO presets VALUES('my-options','O','Options','','i','','','["novel"]',5,'','{}')`
@@ -259,7 +243,7 @@ func TestAFailedWriteOfTheObjectiveCheckConversionLeavesTheOldVersion(t *testing
 	const full, fullText = "ABORT, 'the disk is full'", "the disk is full"
 	for name, c := range map[string]struct {
 		rows  []string
-		write string // the write that fails
+		write string
 		raise string
 		want  string
 	}{

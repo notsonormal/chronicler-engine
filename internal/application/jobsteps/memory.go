@@ -59,14 +59,11 @@ func leavingStartPremise(rows []story.Row, startPremise string, leaving story.Le
 
 type storyMemoryAdapter struct{ b *Steps }
 
-// WriteAheadDue reports whether a write-ahead check should run after a Job saves text.
-// A Job with no failure always inspects the next planned cut after save because the Narration
-// text size is unknown at accept time.
+// Always true: Narration text size is unknown at accept time, so the next cut must be inspected after save.
 func (s *storyMemoryAdapter) WriteAheadDue(context.Context, jobspec.GameID, jobspec.Story, int, int, jobspec.Settings) (bool, error) {
 	return true, nil
 }
 
-// Cut plans the next uncovered story-memory chunk dropped by call's reserved cut.
 func (s *storyMemoryAdapter) Cut(ctx context.Context, call jobspec.Call, _ jobspec.Story) (jobspec.MemoryPlan, error) {
 	collected, err := s.b.collectPrompt(ctx, call)
 	if err != nil {
@@ -119,8 +116,6 @@ func (s *storyMemoryAdapter) Cut(ctx context.Context, call jobspec.Call, _ jobsp
 	}, nil
 }
 
-// WriteAhead plans the next uncovered chunk that the next Narration or Impersonate call
-// would drop, using the Stand-in Input for a new Player Input.
 func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, _ jobspec.Story) (jobspec.MemoryPlan, error) {
 	gid := call.Game
 	g, err := s.b.store.Game(ctx, gid)
@@ -214,8 +209,6 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 	}, nil
 }
 
-// planWriteAheadCut plans the cut of the calls that can come next and gives the one that keeps
-// the least history.
 func planWriteAheadCut(
 	ctx context.Context,
 	store ports.Store,
