@@ -690,3 +690,14 @@ When the client POST /games/{game_id}/settings with valid Game settings that omi
 Then the response status is "200 OK"
 And the Game keeps its custom Objective check preset
 ```
+
+#### Scenario 56: A Scenario's Start premise renders for models and stays out of the story log
+
+```gherkin
+Given a seeded World whose default Scenario carries a Start premise naming "{{user}}" and a keyed Lore entry, and a Persona
+When the client POST /games with that World and that Persona
+Then the response status is "200 OK"
+And the story log holds the opening text without the Start premise
+When the client sends POST /action with command="look"
+Then the narrator prompt holds a <StartPremise> block with the Persona's name in place of "{{user}}" and a <LoadedLore> block with that keyed Lore entry
+```

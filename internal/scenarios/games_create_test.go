@@ -204,3 +204,42 @@ func TestAPersonaOfAnotherWorldIsRefusedWhileAFreePersonaPlaysInAnyWorld(t *test
 		t.Fatalf("%+v, Games %v", game, a.GameNames())
 	}
 }
+
+// [docs/specs/games.md] SCENARIO: 56
+func TestScenarioStartPremiseRendersForModelsAndStaysOutOfStoryLog(t *testing.T) {
+	t.Parallel()
+	w := harness.NewWorld("prem", "Premise World", "novel")
+	w.Lorebook = world.Lorebook{
+		Entries: []world.LoreEntry{
+			{Key: "vault", Name: "Vault", Text: "Hidden beneath the floor.", Mode: world.LoadKeyed, Keys: []string{"vault"}},
+		},
+	}
+	w.Scenarios = []world.Scenario{{
+		ID:             "s1",
+		Name:           "Start",
+		StartingRoomID: "start",
+		Text:           "You enter the quiet hall.",
+		StartPremise:   "{{user}} already knows about the vault.",
+		Characters:     []ident.CharacterID{},
+	}}
+	a := harness.New(t, harness.NoGame(), harness.WithCatalogue(
+		[]world.World{w},
+		[]world.Persona{harness.NewPersona("julian", "Julian", "")},
+	))
+	if rec := a.Post("/games", harness.CreateForm(t, a, "prem", "julian")); rec.Code != 200 {
+		t.Fatalf("POST /games: %d %s", rec.Code, rec.Body)
+	}
+	a.Game = activeGame(t, a)
+	storyLog := a.Screen("story-log")
+	if !strings.Contains(storyLog, "You enter the quiet hall.") || strings.Contains(storyLog, "already knows about the vault") || strings.Contains(storyLog, "<StartPremise>") {
+		t.Fatalf("story-log leaked StartPremise:\n%s", storyLog)
+	}
+	a.Act("look")
+	a.Done()
+	reqs := a.RequestTexts("narration")
+	if len(reqs) != 1 ||
+		!strings.Contains(reqs[0], "<StartPremise>\nHow things stood when the story began. The player does not see this note.\nJulian already knows about the vault.\n</StartPremise>") ||
+		!strings.Contains(reqs[0], "--- Vault ---\nHidden beneath the floor.") {
+		t.Fatalf("narrator prompt missing rendered StartPremise or keyed lore:\n%v", reqs)
+	}
+}

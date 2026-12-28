@@ -1,6 +1,3 @@
-// Package memstore is the store that the tests of the product run on: ports.Store over Go maps, with
-// the fixtures and assertions that those tests share. They do not run on SQLite, because the same
-// tests take several times as long there.
 package memstore
 
 import (
@@ -14,17 +11,15 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// NormTime converts t to UTC and strips any monotonic clock reading so DeepEqual matches SQLite round-trips.
+// Strip monotonic clock reading with Round(0) so DeepEqual matches SQLite round-trips.
 func normTime(t time.Time) time.Time { return t.UTC().Round(0) }
 
-// CloneSlice returns a non-nil shallow copy of in.
 func cloneSlice[T any](in []T) []T {
 	out := make([]T, len(in))
 	copy(out, in)
 	return out
 }
 
-// OptStrings copies an optional string slice while preserving nil vs non-nil empty.
 func optStrings(in []string) []string {
 	if in == nil {
 		return nil
@@ -34,7 +29,6 @@ func optStrings(in []string) []string {
 	return out
 }
 
-// CloneBytes copies a byte slice while preserving nil vs non-nil empty.
 func cloneBytes(in []byte) []byte {
 	if in == nil {
 		return nil
@@ -44,7 +38,6 @@ func cloneBytes(in []byte) []byte {
 	return out
 }
 
-// CloneIntPtr copies an optional *int.
 func cloneIntPtr(p *int) *int {
 	if p == nil {
 		return nil
@@ -53,7 +46,6 @@ func cloneIntPtr(p *int) *int {
 	return &v
 }
 
-// CloneFailure copies an optional *FailureLine.
 func cloneFailure(f *failure.Failure) *failure.Failure {
 	if f == nil {
 		return nil
@@ -62,7 +54,6 @@ func cloneFailure(f *failure.Failure) *failure.Failure {
 	return &cp
 }
 
-// CloneGameIDPtr copies an optional *GameID.
 func cloneGameIDPtr(id *ident.GameID) *ident.GameID {
 	if id == nil {
 		return nil
@@ -71,7 +62,6 @@ func cloneGameIDPtr(id *ident.GameID) *ident.GameID {
 	return &v
 }
 
-// CloneMsgIDPtr copies an optional *MessageID.
 func cloneMsgIDPtr(id *ident.MessageID) *ident.MessageID {
 	if id == nil {
 		return nil
@@ -80,7 +70,6 @@ func cloneMsgIDPtr(id *ident.MessageID) *ident.MessageID {
 	return &v
 }
 
-// Settings deep-copies Settings and normalizes its collections non-nil.
 func cloneSettings(s settings.Settings) settings.Settings {
 	conns := make([]settings.Connection, len(s.Connections))
 	for i, c := range s.Connections {
@@ -103,7 +92,6 @@ func cloneSettings(s settings.Settings) settings.Settings {
 	}
 }
 
-// Game deep-copies a Game.
 func cloneGame(g story.Game) story.Game {
 	g.CreatedAt = normTime(g.CreatedAt)
 	g.UpdatedAt = normTime(g.UpdatedAt)
@@ -111,7 +99,6 @@ func cloneGame(g story.Game) story.Game {
 	return g
 }
 
-// Dock deep-copies a Dock while preserving nil Offered vs empty non-nil Offered.
 func cloneDock(d story.Dock) story.Dock {
 	return story.Dock{Offered: optStrings(d.Offered), Failure: cloneFailure(d.Failure)}
 }
@@ -123,7 +110,6 @@ func cloneHeldEntries(in []world.LoadedEntryKey) []world.LoadedEntryKey {
 	return slices.Clone(in)
 }
 
-// cloneSwipeState copies s as a store reads it back: a missing list is an empty one.
 func cloneSwipeState(s story.SwipeState) story.SwipeState {
 	out := story.CloneSwipeState(s)
 	out.CharactersPresent = cloneSlice(out.CharactersPresent)
@@ -132,11 +118,11 @@ func cloneSwipeState(s story.SwipeState) story.SwipeState {
 	return out
 }
 
-// storedSwipe is the Swipe at index that saving sw makes.
 func storedSwipe(index int, sw story.NewSwipe) story.Swipe {
 	return story.Swipe{
 		Index:                index,
 		Text:                 sw.Text,
+		StartPremise:         sw.StartPremise,
 		Authored:             sw.Authored,
 		EventRecord:          story.CloneEventRecord(sw.EventRecord),
 		GuideDirection:       sw.GuideDirection,
@@ -145,11 +131,11 @@ func storedSwipe(index int, sw story.NewSwipe) story.Swipe {
 	}
 }
 
-// Swipe deep-copies a Swipe.
 func cloneSwipe(sw story.Swipe) story.Swipe {
 	return story.Swipe{
 		Index:                sw.Index,
 		Text:                 sw.Text,
+		StartPremise:         sw.StartPremise,
 		Authored:             sw.Authored,
 		EventRecord:          story.CloneEventRecord(sw.EventRecord),
 		GuideDirection:       sw.GuideDirection,
@@ -158,7 +144,6 @@ func cloneSwipe(sw story.Swipe) story.Swipe {
 	}
 }
 
-// Message deep-copies a Message and all of its Swipes.
 func cloneMessage(m story.Message) story.Message {
 	swipes := make([]story.Swipe, len(m.Swipes))
 	for i, sw := range m.Swipes {
@@ -174,7 +159,6 @@ func cloneMessage(m story.Message) story.Message {
 	}
 }
 
-// RewriteChat deep-copies a RewriteChat.
 func cloneRewriteChat(c story.RewriteChat) story.RewriteChat {
 	reqs := make([]story.RewriteRequest, len(c.Requests))
 	for i, r := range c.Requests {
@@ -188,14 +172,12 @@ func cloneRewriteChat(c story.RewriteChat) story.RewriteChat {
 	return story.RewriteChat{MessageID: c.MessageID, Requests: reqs}
 }
 
-// MemoryEntry deep-copies a MemoryEntry.
 func cloneMemoryEntry(e story.MemoryEntry) story.MemoryEntry {
 	e.TookPart = cloneSlice(e.TookPart)
 	e.Others = cloneSlice(e.Others)
 	return e
 }
 
-// CardChange deep-copies a CardChange.
 func cloneCardChange(c story.CardChange) story.CardChange {
 	c.OwningMessageID = cloneMsgIDPtr(c.OwningMessageID)
 	c.OwningSwipeIndex = cloneIntPtr(c.OwningSwipeIndex)
@@ -203,7 +185,6 @@ func cloneCardChange(c story.CardChange) story.CardChange {
 	return c
 }
 
-// LLMMessage deep-copies an LLMMessage while preserving nil vs non-nil empty blobs and slices.
 func cloneLLMMessage(m story.LLMMessage) story.LLMMessage {
 	m.GameID = cloneGameIDPtr(m.GameID)
 	m.At = normTime(m.At)
@@ -213,7 +194,6 @@ func cloneLLMMessage(m story.LLMMessage) story.LLMMessage {
 	return m
 }
 
-// Image deep-copies an Image.
 func cloneImage(img world.Image) world.Image {
 	return world.Image{Hash: img.Hash, MIMEType: img.MIMEType, Data: cloneBytes(img.Data)}
 }

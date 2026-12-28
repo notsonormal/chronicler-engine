@@ -32,8 +32,6 @@ const (
 	objAuthorsNoteText = "Keep it dark."
 )
 
-// storyObjectives are three Objectives in a row. The Triggers "knock_done" and "bolt_door" end
-// the first two.
 func storyObjectives() []world.Objective {
 	return []world.Objective{
 		{Key: "arrive", Direction: objArrive, DoneBy: "knock_done", Material: []ident.LoreKey{"arrive_lore"}},
@@ -103,8 +101,6 @@ func readObjDebug(t *testing.T, a *harness.App) objDebugState {
 	return st
 }
 
-// assertObjectives checks the Objectives of the debug state, each as "key state" and, for a
-// current one, its count of Narrations.
 func assertObjectives(t *testing.T, st objDebugState, want ...string) {
 	t.Helper()
 	got := make([]string, len(st.Objectives))
@@ -208,9 +204,13 @@ func TestImpersonateShowsNoObjectiveMakesNoCheckAndCountsNoNarration(t *testing.
 
 	a.Run("/impersonate")
 
-	impUser := reqUserPrompt(reqsOfKind(a, "narration")[0])
-	if strings.Contains(impUser, "<Objective>") || strings.Contains(impUser, objLeadIn) {
-		t.Fatalf("impersonate prompt held objective:\n%s", impUser)
+	impCall := reqsOfKind(a, "narration")[0]
+	impUser := reqUserPrompt(impCall)
+	impAll := harness.RequestText(impCall)
+	if strings.Contains(impUser, "<Objective>") || strings.Contains(impUser, objLeadIn) ||
+		strings.Contains(impAll, "<ObjectiveStarted>") || strings.Contains(impAll, "<ObjectiveEnded>") ||
+		strings.Contains(impAll, objArriveMaterial) {
+		t.Fatalf("impersonate prompt held objective block or material:\n%s", impAll)
 	}
 	if checks := reqsOfKind(a, "objective_check"); len(checks) != 0 {
 		t.Fatalf("an Impersonate made %d Objective check calls", len(checks))
@@ -246,7 +246,6 @@ func TestDoneByTriggerWithEventNarrationEndsItsObjectiveInTheEventState(t *testi
 		t.Fatalf("event call lacks the direction of arrive:\n%s", event)
 	}
 
-	// A Retry adds a Swipe to the event Narration, which ends the Objective as the first one did.
 	rows := a.Rows()
 	knock := rows[len(rows)-1]
 	if rec := a.Post("/swipe/new", url.Values{"message": {fmt.Sprint(knock.ID)}}); rec.Code != 200 {
@@ -517,24 +516,30 @@ func TestTheObjectiveCheckAsksOnlyWhatTheStoryCanReach(t *testing.T) {
 }
 
 // [docs/specs/options.md] SCENARIO: 31
-func TestOptionsCallShowsCurrentObjectiveAfterAuthorsNote(t *testing.T) {
+func TestOptionsCallHoldsNoObjectiveOrLifecycleBlocks(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t, objectiveSeed([]world.Objective{
-		{Key: "arrive", Direction: objArrive},
-	}, nil))
+	a := harness.New(t, objectiveSeed(storyObjectives(), []world.Trigger{
+		{Key: "knock_done", Objective: "arrive"},
+	}))
 	setObjAuthorsNote(t, a, objAuthorsNoteText)
-	a.Model.Queue("options", mock.Reply{Text: setA})
+	a.Model.Queue("narration", mock.Reply{Text: "You listen at the door."}).
+		Queue("quantifier", objReport()).
+		Queue("options", mock.Reply{Text: setA})
 
+	a.Run("listen")
 	a.Run("/options")
 
 	opts := reqsOfKind(a, "options")
 	if len(opts) != 1 {
 		t.Fatalf("got %d options calls, want 1", len(opts))
 	}
-	user := reqUserPrompt(opts[0])
-	noteIdx := strings.Index(user, "</AuthorsNote>")
-	objIdx := strings.Index(user, objBlockOf(objArrive))
-	if noteIdx < 0 || objIdx < 0 || noteIdx >= objIdx {
-		t.Fatalf("expected Objective after </AuthorsNote> (note=%d obj=%d) in:\n%s", noteIdx, objIdx, user)
+	all := harness.RequestText(opts[0])
+	if !strings.Contains(all, objAuthorsNoteText) {
+		t.Fatalf("Options call lost Author's Note:\n%s", all)
+	}
+	for _, forbidden := range []string{"<Objective>", "<ObjectiveStarted>", "<ObjectiveEnded>", objLeadIn, objArrive, objLeave, objArriveMaterial, objLeaveMaterial} {
+		if strings.Contains(all, forbidden) {
+			t.Fatalf("Options call held %q:\n%s", forbidden, all)
+		}
 	}
 }

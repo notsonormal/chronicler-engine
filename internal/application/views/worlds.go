@@ -14,7 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// WorldGroupKind identifies one of the three child groups beneath a World tree node.
 type WorldGroupKind string
 
 const (
@@ -23,7 +22,6 @@ const (
 	GroupTriggers   WorldGroupKind = "triggers"
 )
 
-// WorldsSelectionKind distinguishes the selectable node kinds in the Worlds tree.
 type WorldsSelectionKind int
 
 const (
@@ -36,7 +34,6 @@ const (
 	SelectFreePersona
 )
 
-// WorldsSelection identifies one item in the Worlds tree.
 type WorldsSelection struct {
 	Kind        WorldsSelectionKind
 	WorldKey    ident.WorldKey
@@ -48,7 +45,6 @@ type WorldsSelection struct {
 
 const freeNodeKey = "free"
 
-// WorldKey returns the owning World key, or "" for Free Personas selections.
 func (s WorldsSelection) WorldKeyOrEmpty() ident.WorldKey {
 	switch s.Kind {
 	case SelectWorld, SelectWorldGroup, SelectCharacter, SelectWorldPersona, SelectTrigger:
@@ -60,12 +56,10 @@ func (s WorldsSelection) WorldKeyOrEmpty() ident.WorldKey {
 	}
 }
 
-// IsFree reports whether s selects the Free Personas node or one of its Personas.
 func (s WorldsSelection) IsFree() bool {
 	return s.Kind == SelectFreePersonas || s.Kind == SelectFreePersona
 }
 
-// Encode serializes s into the worlds_selection query format with percent-encoded keys.
 func (s WorldsSelection) Encode() string {
 	switch s.Kind {
 	case SelectWorld:
@@ -91,8 +85,6 @@ func worldNodeKey(key ident.WorldKey) string {
 	return "world:" + encodeSelSegment(string(key))
 }
 
-// ParseWorldsSelection parses an optional worlds_selection query parameter list.
-// Returning (nil, "") means the parameter was absent.
 func ParseWorldsSelection(values []string) (*WorldsSelection, string) {
 	if len(values) == 0 {
 		return nil, ""
@@ -225,13 +217,11 @@ func fromHex(b byte) (byte, bool) {
 	}
 }
 
-// TreeThumb holds either a portrait URL or fallback initials for a tree or list row.
 type TreeThumb struct {
 	Src      string
 	Initials string
 }
 
-// TreeLeaf represents one Character or Persona leaf inside the Worlds tree.
 type TreeLeaf struct {
 	Key       string
 	Name      string
@@ -240,7 +230,6 @@ type TreeLeaf struct {
 	Thumb     TreeThumb
 }
 
-// TriggerLeaf represents one ordered Trigger leaf inside the Worlds tree.
 type TriggerLeaf struct {
 	Number    int
 	Key       string
@@ -250,7 +239,6 @@ type TriggerLeaf struct {
 	Flagged   bool
 }
 
-// WorldGroupSelections holds the encoded worlds_selection strings for a World's three groups.
 type WorldGroupSelections struct {
 	Characters string
 	Personas   string
@@ -265,7 +253,6 @@ func groupSelectionsFor(worldKey ident.WorldKey) WorldGroupSelections {
 	}
 }
 
-// WorldTreeNode is one World subtree in the Worlds rail.
 type WorldTreeNode struct {
 	Key                string
 	NodeKey            string
@@ -282,7 +269,6 @@ type WorldTreeNode struct {
 	Triggers           []TriggerLeaf
 }
 
-// FreePersonasNode is the Free Personas subtree in the Worlds rail.
 type FreePersonasNode struct {
 	NodeKey   string
 	Selection string
@@ -291,7 +277,6 @@ type FreePersonasNode struct {
 	Personas  []TreeLeaf
 }
 
-// WorldPreview describes the selected World overview pane.
 type WorldPreview struct {
 	Key              string
 	GroupSelections  WorldGroupSelections
@@ -305,7 +290,6 @@ type WorldPreview struct {
 	GlobalRulesCount int
 }
 
-// CardListItem is one row inside a Characters, World Personas, or Free Personas group preview.
 type CardListItem struct {
 	Name             string
 	ShortDescription string
@@ -313,14 +297,12 @@ type CardListItem struct {
 	Thumb            TreeThumb
 }
 
-// CardNewButton configures the primary create button in a group preview header.
 type CardNewButton struct {
 	ID    string
 	HxGet string
 	Label string
 }
 
-// CardListPreview describes a list preview for Characters, World Personas, or Free Personas.
 type CardListPreview struct {
 	Title     string
 	Subtitle  string
@@ -329,21 +311,18 @@ type CardListPreview struct {
 	Items     []CardListItem
 }
 
-// TriggerFlag describes why a Trigger never fires because it references a missing entity.
 type TriggerFlag struct {
 	KindLabel  string
 	MissingKey string
 	PlaceLabel string
 }
 
-// TriggerCondition describes a Trigger's encounter count check.
 type TriggerCondition struct {
 	CharacterLabel   string
 	CharacterMissing bool
 	ComparisonText   string
 }
 
-// TriggerSentence holds the structured pieces of a condition-to-narration sentence.
 type TriggerSentence struct {
 	RoomLabel   string
 	RoomMissing bool
@@ -352,7 +331,6 @@ type TriggerSentence struct {
 	Repeat      bool
 }
 
-// TriggerListItem is one row inside the ordered Triggers group preview.
 type TriggerListItem struct {
 	Number      int
 	Key         string
@@ -364,27 +342,23 @@ type TriggerListItem struct {
 	CanMoveDown bool
 }
 
-// TriggersGroupPreview describes the ordered Triggers list pane for a World.
 type TriggersGroupPreview struct {
 	WorldKey  string
 	WorldName string
 	Triggers  []TriggerListItem
 }
 
-// RelationshipPreview describes one static Character relationship row.
 type RelationshipPreview struct {
 	TargetLabel string
 	Missing     bool
 	StaticText  string
 }
 
-// TriggerLink links from a Character preview to a Trigger naming that Character.
 type TriggerLink struct {
 	Name      string
 	Selection string
 }
 
-// CardEditActions configures Edit, Copy and Delete buttons for a Character or Persona preview.
 type CardEditActions struct {
 	EditID        string
 	EditGet       string
@@ -396,7 +370,6 @@ type CardEditActions struct {
 	DeleteConfirm string
 }
 
-// CardPreview describes a single Character or Persona preview pane.
 type CardPreview struct {
 	Name              string
 	PlaceLine         string
@@ -415,7 +388,6 @@ type CardPreview struct {
 	EditActions       *CardEditActions
 }
 
-// TriggerPreview describes a single Trigger preview pane.
 type TriggerPreview struct {
 	WorldKey  string
 	Name      string
@@ -428,7 +400,6 @@ type TriggerPreview struct {
 	Flags     []TriggerFlag
 }
 
-// WorldsPreview holds whichever single preview variant is active.
 type WorldsPreview struct {
 	Empty         bool
 	World         *WorldPreview
@@ -438,14 +409,12 @@ type WorldsPreview struct {
 	Trigger       *TriggerPreview
 }
 
-// WorldsPanel is the read model of the `worlds` screen part.
 type WorldsPanel struct {
 	Worlds   []WorldTreeNode
 	FreeNode FreePersonasNode
 	Preview  WorldsPreview
 }
 
-// WorldForm is the read model of the Create/Edit World dialog.
 type WorldForm struct {
 	IsEdit               bool
 	IsReadonly           bool
@@ -474,7 +443,6 @@ type preparedWorld struct {
 	personas   []world.Persona
 }
 
-// WorldsPanel loads all Worlds, Characters, Personas and Game counts and builds the tree and preview.
 func (r *Reader) WorldsPanel(ctx context.Context, requested *WorldsSelection) (WorldsPanel, error) {
 	cat := catalogue.NewWorlds(r.store)
 	details, err := cat.ListDetails(ctx)
@@ -492,7 +460,6 @@ func (r *Reader) WorldsPanel(ctx context.Context, requested *WorldsSelection) (W
 	return BuildWorldsPanel(details, personas, gamesPerWorld, requested), nil
 }
 
-// BuildWorldsPanel constructs the Worlds tree and preview purely from loaded data.
 func BuildWorldsPanel(details []catalogue.WorldDetails, personas []world.Persona, gamesPerWorld map[ident.WorldKey]int, requested *WorldsSelection) WorldsPanel {
 	prepared := make([]preparedWorld, 0, len(details))
 	for _, entry := range details {
@@ -520,7 +487,6 @@ func BuildWorldsPanel(details []catalogue.WorldDetails, personas []world.Persona
 	}
 }
 
-// BuildWorldForm prepares the Create New World (when w is nil) or Edit World dialog model.
 func BuildWorldForm(w *world.World) (WorldForm, error) {
 	isEdit := w != nil
 	val := world.World{}.WithDefaults()
@@ -561,7 +527,7 @@ func BuildWorldForm(w *world.World) (WorldForm, error) {
 		form.SubmitText = "Update World"
 	} else {
 		form.MapPlaceholder = `Example: {"overworld":{"id":"overworld","name":"Overworld","regions":[]}}`
-		form.ScenariosPlaceholder = "Example: []"
+		form.ScenariosPlaceholder = `Example: [{"id":"intro","name":"Intro","starting_room_id":"start","text":"...","start_premise":"...","characters":[]}]`
 	}
 	return form, nil
 }
@@ -816,7 +782,6 @@ func cardListItem(card world.CardSheet, selection WorldsSelection) CardListItem 
 	}
 }
 
-// cardGroup lists the cards of one kind that a World has. noun names one of them.
 func cardGroup(worldName, noun string, items []CardListItem, add CardNewButton) WorldsPreview {
 	add.Label = "New " + noun
 	return WorldsPreview{CardList: &CardListPreview{
@@ -1068,7 +1033,6 @@ func buildTriggerSentence(entry preparedWorld, tr world.Trigger) TriggerSentence
 	}
 }
 
-// ComparisonText renders a Trigger encounter comparison phrase.
 func ComparisonText(op world.RequirementOperator, times string) string {
 	switch op {
 	case world.OperatorEq:
@@ -1086,7 +1050,6 @@ func ComparisonText(op world.RequirementOperator, times string) string {
 	}
 }
 
-// PreviewURLFor converts a relative stored asset path into a root-relative URL.
 func PreviewURLFor(path string) string {
 	if path == "" {
 		return ""
@@ -1104,7 +1067,6 @@ func cardThumb(sheet world.CardSheet) TreeThumb {
 	}
 }
 
-// Initials returns up to two uppercase starting letters from name, or "?" when empty.
 func Initials(name string) string {
 	fields := strings.Fields(name)
 	var b strings.Builder
@@ -1120,7 +1082,6 @@ func Initials(name string) string {
 	return b.String()
 }
 
-// TruncatedPreview shortens a long card description at a word boundary with an ellipsis.
 func TruncatedPreview(text string) string {
 	const maxChars = 120
 	text = strings.TrimSpace(strings.ReplaceAll(text, "\n", " "))

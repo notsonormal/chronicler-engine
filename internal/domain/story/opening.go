@@ -11,12 +11,9 @@ import (
 
 const defaultStartRoom ident.RoomID = "start"
 
-// DefaultStartingRoomID is the fallback starting Room ID when a Scenario leaves it empty.
 func DefaultStartingRoomID() ident.RoomID { return defaultStartRoom }
 
-// NewOpening builds the Swipes of the opening Narration of a Game: one for each Scenario of the
-// World, or an empty one when it has none. It also returns the index of the active Swipe: the
-// Scenario that the World names, else the first. The World must carry its Characters.
+// NewOpening expects w.Characters to be loaded.
 func NewOpening(w world.World, personaName string) (swipes []NewSwipe, active int) {
 	if len(w.Scenarios) == 0 {
 		state := StartingState(nil, w, DefaultStartingRoomID())
@@ -27,10 +24,12 @@ func NewOpening(w world.World, personaName string) (swipes []NewSwipe, active in
 	for i := range w.Scenarios {
 		scenario := &w.Scenarios[i]
 		text := vars.Render(scenario.Text)
+		startPremise := vars.Render(scenario.StartPremise)
 		state := StartingState(scenario, w, scenario.StartingRoomID)
 		state.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, text, 0)
+		state.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, startPremise, 0)
 		recordObjectiveStartLoads(&state, w)
-		swipes = append(swipes, NewSwipe{Text: text, Authored: true, State: state})
+		swipes = append(swipes, NewSwipe{Text: text, StartPremise: startPremise, Authored: true, State: state})
 	}
 	if chosen, ok := w.DefaultScenario(); ok {
 		active = slices.IndexFunc(w.Scenarios, func(s world.Scenario) bool { return s.ID == chosen.ID })
@@ -38,9 +37,6 @@ func NewOpening(w world.World, personaName string) (swipes []NewSwipe, active in
 	return swipes, active
 }
 
-// StartingState is the state before the first Action: the Room, the Characters that the Scenario
-// names (each met once, and loaded at Message 0 when keyed), any pre-fired Triggers, and the
-// state of each Objective. It skips a Character or a Trigger that the World does not have.
 func StartingState(scenario *world.Scenario, w world.World, room ident.RoomID) SwipeState {
 	if room == "" {
 		room = DefaultStartingRoomID()
@@ -83,7 +79,6 @@ func StartingState(scenario *world.Scenario, w world.World, room ident.RoomID) S
 	return state
 }
 
-// recordObjectiveStartLoads anchors at Message 0 what each starting Objective loads.
 func recordObjectiveStartLoads(state *SwipeState, w world.World) {
 	for _, objective := range state.Objectives.Current(w.Objectives) {
 		for _, key := range ObjectiveStartLoads(objective, w) {
@@ -92,8 +87,6 @@ func recordObjectiveStartLoads(state *SwipeState, w world.World) {
 	}
 }
 
-// ShownWorldDescription is the World description above the opening Narration, with
-// its variables filled; empty when the World has none.
 func ShownWorldDescription(w world.World, personaName string) string {
 	description := preset.NewVars(personaName).Render(w.Description)
 	if strings.TrimSpace(description) == "" {

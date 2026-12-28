@@ -20,7 +20,7 @@ A memory entry belongs to one Swipe. The Job that saves the Swipe writes its ent
 
 A call shows the entries of the active Swipes of the Messages before its place. For a Retry, that is the Messages before the last Message. A Draft call also shows the entries of the active Swipe of the last Message that cover only the Messages before it.
 
-Each writer call gets `<CharacterCards>` for every Character in the World, the cast names, the Messages that leave, and the last memory entry written before. A cut over 4,000 tokens of Messages goes to several writer calls of at most 4,000 tokens each, one after the other.
+Each writer call gets `<CharacterCards>` for every Character in the World, the cast names, the Messages that leave, the last memory entry written before, and any Scenario Start premise when Message 1 leaves. A cut over 4,000 tokens of Messages goes to several writer calls of at most 4,000 tokens each, one after the other.
 
 The engine sets the last Message of each scene, so the entries of one call cover its Messages with no gap. A writer call that fails is tried once more with the same prompt. A call that fails twice adds nothing.
 
@@ -599,4 +599,13 @@ When the client starts a Game on that Scenario
 And the client POST /action with command="look"
 Then the narrator's prompt holds a <LoadedLore> block with the card of the present Character and both named Lore entries
 And the narrator's prompt holds neither of the entries that the start does not name
+```
+
+#### Scenario 47: The first memory cut passes the Scenario's Start premise to the writer and keeps keyed entries named only in Start premise across the cut
+
+```gherkin
+Given a World whose default Scenario carries a Start premise naming a keyed Character and a keyed Lore entry that neither the opening text nor later Messages name
+When a Game on that World plays past a history cut
+Then the Story memory writer prompt for the cut that includes Message 1 holds the <StartPremise> block inside <Messages>
+And the post-cut narrator prompt still holds <StartPremise> before <StoryMemory> and keeps that keyed Character card and keyed Lore entry in post-cut <LoadedLore>
 ```

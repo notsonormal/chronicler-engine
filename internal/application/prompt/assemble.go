@@ -1,9 +1,8 @@
-// Package prompt builds the messages of Narration, Impersonate, Options, Story memory writer,
-// and Quantifier-adjacent calls. It is pure: no I/O and no clock, so equal inputs produce equal bytes.
 package prompt
 
 import (
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -14,41 +13,32 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// HistoryMessage is one Message of the story as prompt assembly sees it.
 type HistoryMessage struct {
 	ID   ident.MessageID
 	Role ports.ChatRole
 	Text string
 }
 
-// Options configures prompt assembly for an Options Agent call.
 type Options struct {
 	Direction string
 	Count     int
 }
 
-// Narration holds all inputs for assembling a Narration, Impersonate, Options or Objective check
-// prompt.
 type Narration struct {
-	World       world.World
-	Persona     world.Persona
-	Perspective string
-	Tense       string
-	Room        world.Room
-	Present     []world.Character
-	// Action is the Player Input of this call, already free of `{{user}}`.
-	Action      string
-	History     []HistoryMessage
-	AuthorsNote string
-	// ObjectiveProgress places the blocks of the Objectives in the history, and names the current
-	// ones for <Objective>.
+	World             world.World
+	Persona           world.Persona
+	Perspective       string
+	Tense             string
+	Room              world.Room
+	Present           []world.Character
+	Action            string
+	StartPremise      string
+	History           []HistoryMessage
+	AuthorsNote       string
 	ObjectiveProgress story.ObjectiveProgress
-	// Nudges are the due nudge texts, in World Trigger order. Impersonate, a Draft of a typed
-	// Input and the Objective check show none.
-	Nudges []string
-	Guide  string
-	// When Impersonate is true, the impersonate preset supplies the Persona's profile and scene
-	// instructions, so <Persona> holds only extras and any Guide is suppressed.
+	Nudges            []string
+	Guide             string
+	// Impersonate uses a preset that already supplies the Persona's profile and scene instructions.
 	Impersonate             bool
 	MemoryEntries           []story.MemoryEntry
 	CardChanges             []story.CardChange
@@ -56,31 +46,26 @@ type Narration struct {
 	HeldByRepeatingTriggers []world.LoadedEntryKey
 	Rewrite                 *Rewrite
 	Options                 *Options
-	// ObjectiveCheck is the question of the Objective check. A prompt that asks it gives no
-	// <Objective> and no <Nudge>, which would tell the model what the author wants to happen.
+	// ObjectiveCheck omits <Objective> and <Nudge> so the check does not see what the author wants to happen.
 	ObjectiveCheck string
 	Preset         preset.Preset
 }
 
-// Built is an assembled prompt together with its Output token limit and the keyed entries rendered.
 type Built struct {
 	Messages        []ports.Message
 	MaxTokens       int
 	PromptedEntries []world.LoadedEntryKey
 }
 
-// ReservedCut holds a planned history cut and `<StoryMemory>` space for a prompt.
-// Pass it to AssembleWithCut with the same inputs (except MemoryEntries).
+// Pass ReservedCut to AssembleWithCut with the same inputs (except MemoryEntries).
 type ReservedCut struct {
 	cut         story.HistoryCut
 	entryTokens []int
 	memorySpace MemorySpace
 }
 
-// Cut returns the planned HistoryCut.
 func (r ReservedCut) Cut() story.HistoryCut { return r.cut }
 
-// EntryTokens returns the estimated token count of each history entry used in the cut.
 func (r ReservedCut) EntryTokens() []int { return append([]int(nil), r.entryTokens...) }
 
 const (
@@ -95,7 +80,7 @@ const (
 		"do next in the current scene. Write only what {{user}} says, thinks, or does, in " +
 		"{{narrative_perspective}} person and {{narrative_tense}} tense. Everything outside the story " +
 		"prose, {{user}}'s Persona card, and established relationships with {{user}} is narrator reference " +
-		"only — including lore, map data, Character cards, Objectives, and nudges. Write only from what " +
+		"only — including lore, map data, and Character cards. Write only from what " +
 		"{{user}} has directly seen, heard, or already knows in the story: refer to unintroduced people " +
 		"and unseen places only by what the prose shows, never by reference names or unrevealed facts. " +
 		"Output ONLY exactly {{option_count}} `<Suggestion>...</Suggestion>` blocks, one per option, with " +
@@ -188,18 +173,15 @@ func (r *renderer) resolveCards(firstKept *ident.MessageID) resolvedCards {
 	return r.buildCards(chars, persona)
 }
 
-// ReserveCut plans the history cut and `<StoryMemory>` space for n under budget.
 func ReserveCut(n Narration, budget Budget) ReservedCut {
 	return newRenderer(n).reserveCut(budget, nil)
 }
 
-// ReserveCutWithin plans the cut while capping KeptFrom at maxKeptFrom so no uncovered Message
-// leaves the prompt.
+// ReserveCutWithin caps KeptFrom at maxKeptFrom so no uncovered Message is dropped.
 func ReserveCutWithin(n Narration, budget Budget, maxKeptFrom int) ReservedCut {
 	return newRenderer(n).reserveCut(budget, &maxKeptFrom)
 }
 
-// AssembleWithCut renders n using reserved and validates the response token budget.
 func AssembleWithCut(n Narration, budget Budget, reserved ReservedCut) (Built, error) {
 	r := newRenderer(n)
 	entries := r.historyEntries()
@@ -231,8 +213,7 @@ func (r *renderer) reserveCut(budget Budget, maxKeptFrom *int) ReservedCut {
 	fixedTokens := r.fixedTokens(initial)
 	unreservedSpace := budget.HistorySpace(systemTokens, fixedTokens)
 	unreserved := r.cutWithReserve(entries, budget, fixedTokens, systemTokens, MemorySpace{}, maxKeptFrom)
-	// Without a drop the history starts at the first Message, so no entry is shown and a
-	// <StoryMemory> block would only repeat the opening.
+	// Without a drop, history[0] is still in the prompt and <StoryMemory> would repeat it.
 	if len(unreserved.cut.Blocks()) == 0 {
 		return unreserved
 	}
@@ -253,7 +234,7 @@ func (r *renderer) cutWithReserve(
 	}
 	space := budget.HistorySpace(systemTokens, fixedTokens+reserve.Tokens())
 	cut := story.CutHistory(entryTokens, space)
-	// Keep the guard block at 1 token so the search stays monotonic: only the opening renders.
+	// A 1-token guard keeps the search monotonic because only <Opening> renders.
 	var guardSpace MemorySpace
 	if reserve.IsSet() {
 		guardSpace = NewMemorySpace(1)
@@ -277,8 +258,9 @@ func (r *renderer) cutWithReserve(
 
 func (r *renderer) fixedTokens(cards resolvedCards) int {
 	tags := historyOpen + historyClose + lastMessageOpen + lastMessageClose
+	before := append(slices.Clone(cards.beforeLayers), startPremiseLayer(r.n.StartPremise))
 	after := append(r.fixedAfterLayers(cards), closingLine)
-	return EstimateTokens(joinLayers(cards.beforeLayers)) + EstimateTokens(joinLayers(after)) +
+	return EstimateTokens(joinLayers(before)) + EstimateTokens(joinLayers(after)) +
 		EstimateTokens(tags) + fixedUserParts*messageOverhead
 }
 
@@ -293,19 +275,19 @@ func (r *renderer) fixedAfterLayers(cards resolvedCards) []string {
 	}
 }
 
-// currentObjectives are the Objectives that <Objective> names. Impersonate writes the Persona,
-// whom no direction of the author steers, and the Objective check only reads the story.
+func (r *renderer) speaksForPlayer() bool {
+	return r.n.Impersonate || r.n.Options != nil
+}
+
 func (r *renderer) currentObjectives() []world.Objective {
-	if r.n.Impersonate || r.n.ObjectiveCheck != "" {
+	if r.speaksForPlayer() || r.n.ObjectiveCheck != "" {
 		return nil
 	}
 	return r.n.ObjectiveProgress.Current(r.n.World.Objectives)
 }
 
-// currentNudges are the due nudges <Nudge> shows. A call that writes the Persona sees none, nor
-// does the Objective check.
 func (r *renderer) currentNudges() []string {
-	if r.n.Impersonate || r.n.ObjectiveCheck != "" {
+	if r.speaksForPlayer() || r.n.ObjectiveCheck != "" {
 		return nil
 	}
 	return r.n.Nudges
@@ -382,6 +364,7 @@ func (r *renderer) renderPromptInner(
 		))
 	}
 	before = append(before, objectives.atOpening...)
+	before = append(before, startPremiseLayer(r.n.StartPremise))
 	before = append(before, storyMemory)
 	if len(handledBeforeKept) > 0 {
 		extendVisiblePartnersMap(visiblePartners, handledBeforeKept)

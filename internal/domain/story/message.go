@@ -18,9 +18,6 @@ const (
 	MessageEventNarration   MessageKind = "event_narration"
 )
 
-// CountsAsNarration reports whether a Swipe of a Message adds one to the Game's
-// Narration count: an ordinary Narration always, a Retry of the opening (an opening Swipe
-// that the model wrote), and never an authored opening, an event Narration or an Impersonate.
 func CountsAsNarration(kind MessageKind, authored bool) bool {
 	switch kind {
 	case MessageNarration:
@@ -59,14 +56,11 @@ type AddedRoom struct {
 	Name        string         `json:"name"`
 	Description string         `json:"description"`
 	RegionID    ident.RegionID `json:"region_id,omitempty"`
-	// Joins is the Room that one can walk to this one from; empty for a Room that stands on its own.
-	Joins ident.RoomID `json:"joins,omitempty"`
-	// Direction is the side of the joined Room where this one lies, in the words of the Quantifier.
-	Direction string `json:"direction,omitempty"`
+	Joins       ident.RoomID   `json:"joins,omitempty"`
+	Direction   string         `json:"direction,omitempty"`
 }
 
-// OnTheRoad is the added Room of a Persona who is still travelling when a Narration ends. It
-// lies outside every Region, so that no Region Trigger fires during the ride.
+// OnTheRoad leaves RegionID empty so no Region Trigger fires while travelling.
 func OnTheRoad() AddedRoom {
 	return AddedRoom{ID: "added_on_the_road", Name: "On the Road", Description: "The way between two places."}
 }
@@ -110,7 +104,8 @@ func (s SwipeState) Room(m world.Map) (world.Room, bool) {
 type Swipe struct {
 	Index                int
 	Text                 string
-	Authored             bool // the World's author wrote the text: it is the opening of a Scenario
+	StartPremise         string
+	Authored             bool
 	EventRecord          *EventRecord
 	GuideDirection       string
 	ImpersonateDirection string
@@ -119,6 +114,7 @@ type Swipe struct {
 
 type NewSwipe struct {
 	Text                 string
+	StartPremise         string
 	Authored             bool
 	EventRecord          *EventRecord
 	GuideDirection       string

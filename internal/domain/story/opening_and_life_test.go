@@ -45,7 +45,6 @@ func TestStartingStateCopiesFiredTriggersObjectiveAndDefaultRoom(t *testing.T) {
 	if !slices.Equal(sw.State.CharactersPresent, []ident.CharacterID{"alec"}) {
 		t.Fatalf("present %v", sw.State.CharactersPresent)
 	}
-	// Mutating the Scenario slice must not mutate the built SwipeState.
 	w.Scenarios[0].FiredTriggers[0] = "mutated"
 	if sw.State.FiredTriggers[0] != "t_one" {
 		t.Fatalf("FiredTriggers aliased Scenario slice: %v", sw.State.FiredTriggers)
@@ -106,5 +105,56 @@ func TestCountsAsNarrationFollowsMessageKindAndAuthoredOpening(t *testing.T) {
 		if got := story.CountsAsNarration(tc.kind, tc.authored); got != tc.want {
 			t.Errorf("CountsAsNarration(%q, %v) = %v, want %v", tc.kind, tc.authored, got, tc.want)
 		}
+	}
+}
+
+func TestNewOpeningRendersAndScansStartPremise(t *testing.T) {
+	t.Parallel()
+	w := world.World{
+		WorldMeta: world.WorldMeta{
+			Key: "test", Name: "Test",
+			Scenarios: []world.Scenario{{
+				ID:           "s1",
+				Text:         "Morning in the den.",
+				StartPremise: "{{user}} knows Katryn and the vault.",
+			}, {
+				ID:           "s2",
+				Text:         "Evening.",
+				StartPremise: "   ",
+			}},
+		},
+		Characters: []world.Character{
+			{ID: "katryn", CardSheet: world.CardSheet{Name: "Katryn"}},
+			{ID: "octal", CardSheet: world.CardSheet{Name: "Octal"}},
+		},
+		Lorebook: world.Lorebook{
+			CharacterModes: []world.CharacterLoadRule{
+				{CharacterID: "katryn", Mode: world.LoadKeyed, Keys: []string{"Katryn"}},
+				{CharacterID: "octal", Mode: world.LoadKeyed, Keys: []string{"Octal"}},
+			},
+			Entries: []world.LoreEntry{
+				{Key: "vault", Name: "Vault", Mode: world.LoadKeyed, Keys: []string{"vault"}},
+			},
+		},
+	}
+
+	swipes, _ := story.NewOpening(w, "Julian")
+	if len(swipes) != 2 {
+		t.Fatalf("got %d swipes, want 2", len(swipes))
+	}
+	if swipes[0].StartPremise != "Julian knows Katryn and the vault." {
+		t.Fatalf("swipe 0 StartPremise = %q", swipes[0].StartPremise)
+	}
+	if msg, ok := swipes[0].State.LoadedEntries.Characters["katryn"]; !ok || msg != 0 {
+		t.Fatalf("katryn loaded = (%d, %v), want (0, true)", msg, ok)
+	}
+	if _, ok := swipes[0].State.LoadedEntries.Characters["octal"]; ok {
+		t.Fatalf("octal should not be loaded from s1")
+	}
+	if msg, ok := swipes[0].State.LoadedEntries.Lore["vault"]; !ok || msg != 0 {
+		t.Fatalf("vault loaded = (%d, %v), want (0, true)", msg, ok)
+	}
+	if len(swipes[1].State.LoadedEntries.Characters) != 0 || len(swipes[1].State.LoadedEntries.Lore) != 0 {
+		t.Fatalf("blank StartPremise loaded entries: %+v", swipes[1].State.LoadedEntries)
 	}
 }

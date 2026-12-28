@@ -55,6 +55,11 @@
             "type": "string",
             "description": "The opening Narration of a Game, in Markdown. Prompt sanitization strips every ![alt](<path or https address>) image before reaching any model, while standalone image lines show in the story log."
           },
+          "start_premise": {
+            "type": "string",
+            "default": "",
+            "description": "Optional note on how things stood when the story began. Only models see it; the player does not. Empty text adds nothing."
+          },
           "characters": {
             "description": "The ids of the Characters present at the start. Keyed Characters in this list also load at the Opening.",
             "type": "array",

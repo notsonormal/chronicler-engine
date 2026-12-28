@@ -14,7 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// playTx implements ports.GameTx over a cloned gameRec and idSeqs snapshot.
 type playTx struct {
 	engine    *playEngine
 	id        ident.GameID
@@ -362,6 +361,7 @@ func (t *playTx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, er
 	base := m.Swipes[prior]
 	m.Swipes = append(m.Swipes, storedSwipe(next, story.NewSwipe{
 		Text:                 draft.Text,
+		StartPremise:         base.StartPremise,
 		EventRecord:          base.EventRecord,
 		GuideDirection:       base.GuideDirection,
 		ImpersonateDirection: base.ImpersonateDirection,

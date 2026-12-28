@@ -22,6 +22,9 @@ import (
 
 func ageSchema(t *testing.T, raw *sql.DB, version int) {
 	t.Helper()
+	if version < 12 {
+		execAll(t, raw, "ALTER TABLE swipes DROP COLUMN start_premise")
+	}
 	if version < 11 {
 		execAll(t, raw, "ALTER TABLE llm_messages DROP COLUMN duration_ms")
 	}

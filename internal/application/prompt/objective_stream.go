@@ -17,28 +17,27 @@ const (
 		"(background material; it has not happened unless the story shows it):"
 )
 
-// objectivePlacements are the blocks that say where each Objective started and ended, placed like
-// the Lore that loads in the story, so the text above a block never changes.
+// Objective blocks anchor in the history stream like loaded Lore to keep the earlier prefix stable.
 type objectivePlacements struct {
 	atOpening []string
 	postCut   []string
-	// perKept holds the blocks after each kept Message.
-	perKept  []string
-	prompted []world.LoadedEntryKey
+	perKept   []string
+	prompted  []world.LoadedEntryKey
 }
 
-// objectiveStream collects the placements of one rendering of a prompt.
 type objectiveStream struct {
-	world    world.World
-	vars     preset.Vars
-	keptRows []HistoryMessage
-	keptFrom int
-	// ends and starts hold the blocks after each kept Message.
+	world        world.World
+	vars         preset.Vars
+	keptRows     []HistoryMessage
+	keptFrom     int
 	ends, starts [][]string
 	out          objectivePlacements
 }
 
 func (r *renderer) placeObjectives(vars preset.Vars, keptFrom int) objectivePlacements {
+	if r.speaksForPlayer() {
+		return objectivePlacements{}
+	}
 	keptFrom = min(keptFrom, len(r.n.History))
 	keptRows := r.n.History[keptFrom:]
 	s := objectiveStream{
@@ -85,8 +84,6 @@ func (s *objectiveStream) place(o world.Objective, state story.ObjectiveState) {
 	}
 }
 
-// anchor is the position of the kept Message after which a block of the Message at belongs. It
-// reports false for a Message before the kept history.
 func (s *objectiveStream) anchor(at ident.MessageID) (int, bool) {
 	if len(s.keptRows) == 0 || at < s.keptRows[0].ID {
 		return 0, false
@@ -95,8 +92,6 @@ func (s *objectiveStream) anchor(at ident.MessageID) (int, bool) {
 	return pos, pos >= 0
 }
 
-// started renders the block of an Objective that became current, with the keyed Lore of its
-// material.
 func (s *objectiveStream) started(o world.Objective, header string) string {
 	var sections []string
 	var seen []ident.LoreKey

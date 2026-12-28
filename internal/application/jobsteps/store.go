@@ -1,5 +1,3 @@
-// Package jobsteps adapts ports.Store, ports.Model, prompt assembly, quantifier parsing,
-// and call recording onto the jobspec interfaces consumed by internal/application/jobs.
 package jobsteps
 
 import (
@@ -21,8 +19,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// stashedReading holds the full quantifier result (including NewRoomDescription) and the
-// World snapshot loaded before Store.Update acquires any lock.
+// stashedReading carries the quantifier result and World snapshot loaded before Store.Update locks.
 type stashedReading struct {
 	result      rules.QuantifierResult
 	world       world.World
@@ -38,13 +35,10 @@ func resolveCutFloor(c jobspec.CutFloor, current ident.MessageID) ident.MessageI
 	case c.UseCurrent:
 		return current
 	default:
-		// If SaveText resolved UsePendingInput, Message is already set; otherwise fall back to current.
 		return current
 	}
 }
 
-// Steps adapts ports.Store and calls.Models onto jobspec.Store, jobspec.Model, and
-// jobspec.StoryMemory without retaining per-Game or per-Job state.
 type Steps struct {
 	store  ports.Store
 	models calls.Models
@@ -328,8 +322,6 @@ func (s *storeAdapter) readStartStateCheck(ctx context.Context, gid ident.GameID
 	return s.CheckActiveRoom(ctx, gid, nil)
 }
 
-// CheckActiveRoom checks the last Message's active Swipe against worldSnap (loaded when nil)
-// without re-reading the Game record.
 func (s *storeAdapter) CheckActiveRoom(ctx context.Context, id jobspec.GameID, worldSnap any) error {
 	w, ok := worldSnap.(world.World)
 	if !ok {
@@ -358,7 +350,6 @@ func (s *storeAdapter) CheckActiveRoom(ctx context.Context, id jobspec.GameID, w
 	return nil
 }
 
-// CheckStartState returns a fresh World snapshot for the Tx writes that follow.
 func (s *storeAdapter) CheckStartState(ctx context.Context, id jobspec.GameID, validateRoom bool) (any, error) {
 	gid := id
 	g, err := s.b.store.Game(ctx, gid)
@@ -403,7 +394,6 @@ func (s *storeAdapter) Update(ctx context.Context, id jobspec.GameID, fn func(jo
 	return err
 }
 
-// The newest LLM message of each Role is kept as well, because it shows the health of the Role.
 const callRecordsKept = 1_000
 
 func (s *storeAdapter) SetRoom(ctx context.Context, id jobspec.GameID, choice rules.RoomChoice) error {
@@ -721,11 +711,16 @@ func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspe
 	case story.MessageEventNarration:
 		sw.EventRecord = story.CloneEventRecord(active.EventRecord)
 		rules.MarkEventFired(&sw.State, sw.EventRecord)
-	case story.MessageOpeningNarration, story.MessageTypedInput:
+	case story.MessageOpeningNarration:
+		sw.StartPremise = active.StartPremise
+	case story.MessageTypedInput:
 	}
 	if hasWorld {
 		if dir != "" && len(msgs) > 1 {
 			sw.State.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, dir, msgs[len(msgs)-2].ID)
+		}
+		if last.Kind == story.MessageOpeningNarration && sw.StartPremise != "" {
+			sw.State.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, sw.StartPremise, 0)
 		}
 		sw.State.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, text, mid)
 	}
@@ -894,7 +889,11 @@ func (t *txAdapter) DraftUse(_ context.Context, _ jobspec.GameID, message jobspe
 			dir = sw.ImpersonateDirection
 		case story.MessageEventNarration:
 			rules.MarkEventFired(&swState, sw.EventRecord)
-		case story.MessageOpeningNarration, story.MessageTypedInput:
+		case story.MessageOpeningNarration:
+			if hasWorld && sw.StartPremise != "" {
+				swState.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, sw.StartPremise, 0)
+			}
+		case story.MessageTypedInput:
 		}
 		if hasWorld {
 			if dir != "" && len(msgsAfter) > 1 {

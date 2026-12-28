@@ -16,13 +16,28 @@ const (
 	loadedLorePostCutHeader = "Still active from earlier in the story:"
 )
 
-// nonBlankLayer returns an empty string for a blank body because an empty tagged block reads
-// to the model as an empty instruction.
+// Omit empty tagged blocks because the model reads them as empty instructions.
 func nonBlankLayer(open, body, closing string) string {
 	if strings.TrimSpace(body) == "" {
 		return ""
 	}
 	return open + "\n" + body + "\n" + closing + "\n"
+}
+
+func RenderStartPremise(premise string) string {
+	trimmed := strings.TrimSpace(premise)
+	if trimmed == "" {
+		return ""
+	}
+	return "<StartPremise>\nHow things stood when the story began. The player does not see this note.\n" + trimmed + "\n</StartPremise>"
+}
+
+func startPremiseLayer(premise string) string {
+	block := RenderStartPremise(premise)
+	if block == "" {
+		return ""
+	}
+	return block + "\n"
 }
 
 func namedDescriptionLayer(tag, label, name, description string, v preset.Vars) string {
@@ -243,8 +258,7 @@ func authorsNoteLayer(note string, v preset.Vars) string {
 
 const objectiveLeadIn = "Where the author wants the story to go next. It has not happened unless the story above shows it.\n"
 
-// objectiveLayer renders the directions of the current Objectives. A direction is data of the
-// World's author, so it renders template variables and is not sanitized.
+// Objective directions are author data, so template variables render without prompt sanitization.
 func objectiveLayer(objectives []world.Objective, v preset.Vars) string {
 	var directions []string
 	for _, o := range objectives {
@@ -260,8 +274,7 @@ func objectiveLayer(objectives []world.Objective, v preset.Vars) string {
 
 const nudgeLeadIn = "The narrator may let the Characters or the world bring this up, and the player may decline it.\n"
 
-// nudgeLayer renders the due nudge texts. A nudge is author data from a World Trigger, so it
-// renders template variables and is not sanitized.
+// Nudges are author data from World Triggers, so template variables render without prompt sanitization.
 func nudgeLayer(nudges []string, v preset.Vars) string {
 	var bodies []string
 	for _, nudge := range nudges {

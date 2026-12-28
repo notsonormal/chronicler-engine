@@ -38,27 +38,32 @@ type memoryWriterPlan struct {
 	landAt *jobspec.MemoryTarget
 }
 
-func memoryWriterInput(w world.World, prev *story.MemoryEntry, chars []world.Character, per world.Persona, leaving story.LeavingMessages) memory.Input {
+func memoryWriterInput(w world.World, prev *story.MemoryEntry, chars []world.Character, per world.Persona, startPremise string, leaving story.LeavingMessages) memory.Input {
 	return memory.Input{
 		PreviousEntry: prev,
 		Characters:    chars,
 		Persona:       per,
 		StoryFrame:    w.StoryFrame,
 		WritingStyle:  w.WritingStyle,
+		StartPremise:  startPremise,
 		Leaving:       leaving,
 	}
 }
 
+func leavingStartPremise(rows []story.Row, startPremise string, leaving story.LeavingMessages) string {
+	if startPremise == "" || len(rows) == 0 || leaving.Oldest() != rows[0].ID {
+		return ""
+	}
+	return startPremise
+}
+
 type storyMemoryAdapter struct{ b *Steps }
 
-// WriteAheadDue reports whether a write-ahead check should run after a Job saves text.
-// A Job with no failure always inspects the next planned cut after save because the Narration
-// text size is unknown at accept time.
+// Always true: Narration text size is unknown at accept time, so the next cut must be inspected after save.
 func (s *storyMemoryAdapter) WriteAheadDue(context.Context, jobspec.GameID, jobspec.Story, int, int, jobspec.Settings) (bool, error) {
 	return true, nil
 }
 
-// Cut plans the next uncovered story-memory chunk dropped by call's reserved cut.
 func (s *storyMemoryAdapter) Cut(ctx context.Context, call jobspec.Call, _ jobspec.Story) (jobspec.MemoryPlan, error) {
 	collected, err := s.b.collectPrompt(ctx, call)
 	if err != nil {
@@ -104,15 +109,13 @@ func (s *storyMemoryAdapter) Cut(ctx context.Context, call jobspec.Call, _ jobsp
 		Messages: messageIDsOf(leaving),
 		State:    state,
 		Writer: memoryWriterPlan{
-			input:  memoryWriterInput(w, prev, chars, per, leaving),
+			input:  memoryWriterInput(w, prev, chars, per, leavingStartPremise(collected.rows, narration.StartPremise, leaving), leaving),
 			conn:   memConn,
 			landAt: landAt,
 		},
 	}, nil
 }
 
-// WriteAhead plans the next uncovered chunk that the next Narration or Impersonate call
-// would drop, using the Stand-in Input for a new Player Input.
 func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, _ jobspec.Story) (jobspec.MemoryPlan, error) {
 	gid := call.Game
 	g, err := s.b.store.Game(ctx, gid)
@@ -158,13 +161,15 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 	}
 	var firstKept *ident.MessageID
 	var leavingCalls []story.LeavingMessages
+	startPremise := openingStartPremise(msgs)
 	if ws, pinned := call.MemoryState.(writeAheadState); pinned {
 		firstKept = ws.firstKept
 		leavingCalls = ws.chunks
 	} else {
 		view := storyView{
 			world: w, persona: persona, settings: call.Settings, room: room, state: state,
-			history: historyOf(rows), memory: memEntries, cards: cardChanges,
+			startPremise: startPremise,
+			history:      historyOf(rows), memory: memEntries, cards: cardChanges,
 		}
 		reserved, fk, found, err := planWriteAheadCut(ctx, s.b.store, cfg, view, last)
 		if err != nil {
@@ -197,15 +202,13 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 		Messages: messageIDsOf(leaving),
 		State:    writeAheadState{firstKept: firstKept, chunks: leavingCalls[1:]},
 		Writer: memoryWriterPlan{
-			input:  memoryWriterInput(w, prev, chars, per, leaving),
+			input:  memoryWriterInput(w, prev, chars, per, leavingStartPremise(rows, startPremise, leaving), leaving),
 			conn:   memConn,
 			landAt: landAt,
 		},
 	}, nil
 }
 
-// planWriteAheadCut plans the cut of the calls that can come next and gives the one that keeps
-// the least history.
 func planWriteAheadCut(
 	ctx context.Context,
 	store ports.Store,

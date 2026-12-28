@@ -12,7 +12,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// The recorded requests hold no Material that a World names twice or lacks, and no blank direction.
 func TestAnObjectiveShowsEachKeyedEntryOfItsMaterialOnceAndSaysNothingForABlankDirection(t *testing.T) {
 	t.Parallel()
 	n := sample()
@@ -41,7 +40,6 @@ func TestAnObjectiveShowsEachKeyedEntryOfItsMaterialOnceAndSaysNothingForABlankD
 }
 
 // [docs/specs/objectives.md] SCENARIO: 17
-// The recorded requests hold no Objective that starts and ends at one Message.
 func TestAnObjectiveStatusFollowsItsMaterialWhichCountsAsShown(t *testing.T) {
 	t.Parallel()
 	n := sample()
@@ -64,6 +62,44 @@ func TestAnObjectiveStatusFollowsItsMaterialWhichCountsAsShown(t *testing.T) {
 	}
 	if !slices.Equal(built.PromptedEntries, []world.LoadedEntryKey{world.LoreEntryKey("bar")}) {
 		t.Errorf("prompted = %v", built.PromptedEntries)
+	}
+}
+
+func TestPlayerSpeakingCallsOmitObjectiveStreamBlocksAndPromptedMaterial(t *testing.T) {
+	t.Parallel()
+	base := sample()
+	base.World.Lorebook.Entries = []world.LoreEntry{{Key: "bar", Name: "Bridge Bar", Text: "A neon sign.", Mode: world.LoadKeyed}}
+	base.World.Objectives = []world.Objective{{Key: "bridge", Direction: "Reach the bridge.", Material: []ident.LoreKey{"bar"}}}
+	base.History = []prompt.HistoryMessage{
+		{ID: 1, Role: ports.RoleAssistant, Text: "You stand on the roof."},
+		{ID: 2, Role: ports.RoleAssistant, Text: "The bridge glows."},
+	}
+	at := ident.MessageID(2)
+	base.ObjectiveProgress = story.ObjectiveProgress{"bridge": {Status: story.ObjectiveDone, StartedAt: &at, EndedAt: &at}}
+
+	for _, tc := range []struct {
+		name string
+		edit func(*prompt.Narration)
+	}{
+		{"options", func(n *prompt.Narration) { n.Options = &prompt.Options{Count: 3} }},
+		{"impersonate", func(n *prompt.Narration) { n.Impersonate = true }},
+		{"input_draft", func(n *prompt.Narration) { n.Rewrite = &prompt.Rewrite{Of: story.DraftOfInput, CurrentText: "I wait."} }},
+	} {
+		n := base
+		tc.edit(&n)
+		built, err := assemble(n, roomy)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		got := allText(built)
+		for _, tag := range []string{"<ObjectiveStarted>", "<ObjectiveEnded>", "<Objective>", "--- Bridge Bar ---"} {
+			if strings.Contains(got, tag) {
+				t.Errorf("%s prompt included %q:\n%s", tc.name, tag, got)
+			}
+		}
+		if len(built.PromptedEntries) != 0 {
+			t.Errorf("%s PromptedEntries = %v, want empty", tc.name, built.PromptedEntries)
+		}
 	}
 }
 

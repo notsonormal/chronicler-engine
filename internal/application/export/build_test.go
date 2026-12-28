@@ -174,3 +174,28 @@ func TestAnEmptyListOrMapIsWrittenAsEmpty(t *testing.T) {
 		}
 	}
 }
+
+func TestStartPremiseExportsOnlyWhenNonEmpty(t *testing.T) {
+	t.Parallel()
+	emptyRec := aGame()
+	emptyRec.World.Scenarios = []world.Scenario{{ID: "s1", Text: "Opening"}}
+	_, emptyRaw := build(t, emptyRec)
+	if bytes.Contains(emptyRaw, []byte("start_premise")) {
+		t.Fatalf("empty start_premise must be omitted: %s", emptyRaw)
+	}
+
+	filledRec := aGame()
+	filledRec.World.Scenarios = []world.Scenario{{ID: "s1", Text: "Opening", StartPremise: "Scenario premise."}}
+	filledRec.Story[0].Swipes[0].StartPremise = "Swipe premise."
+	exp, filledRaw := build(t, filledRec)
+	if exp.World.Scenarios[0].StartPremise != "Scenario premise." {
+		t.Fatalf("Scenario StartPremise = %q", exp.World.Scenarios[0].StartPremise)
+	}
+	if exp.Story[0].Swipes[0].StartPremise != "Swipe premise." {
+		t.Fatalf("Swipe StartPremise = %q", exp.Story[0].Swipes[0].StartPremise)
+	}
+	if !bytes.Contains(filledRaw, []byte(`"start_premise":"Scenario premise."`)) ||
+		!bytes.Contains(filledRaw, []byte(`"start_premise":"Swipe premise."`)) {
+		t.Fatalf("filled start_premise missing from export JSON: %s", filledRaw)
+	}
+}

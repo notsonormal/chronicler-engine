@@ -22,6 +22,7 @@ func Migrations() []ports.Migration {
 		{Version: 9, Name: "narration_count", SQL: "-- The columns stay; the conversion fills narration_count in the stored Swipe states."},
 		{Version: 10, Name: "objective_check", SQL: objectiveCheckSQL},
 		{Version: 11, Name: "llm_message_duration_ms", SQL: llmDurationSQL},
+		{Version: 12, Name: "swipe_start_premise", SQL: "ALTER TABLE swipes ADD COLUMN start_premise TEXT NOT NULL DEFAULT '';"},
 	}
 }
 

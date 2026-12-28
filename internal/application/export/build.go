@@ -70,7 +70,7 @@ func Build(rec ports.GameRecords, at time.Time) (GameExport, error) {
 		for _, s := range m.Swipes {
 			k := swipeKey{m.ID, s.Index}
 			es := Swipe{
-				Index: s.Index, Active: s.Index == m.ActiveSwipeIndex, Text: s.Text, Authored: s.Authored,
+				Index: s.Index, Active: s.Index == m.ActiveSwipeIndex, Text: s.Text, StartPremise: s.StartPremise, Authored: s.Authored,
 				GuideDirection: s.GuideDirection, ImpersonateDirection: s.ImpersonateDirection,
 				SwipeState:    exportState(s.State),
 				MemoryEntries: list(memBy[k]),
@@ -156,7 +156,8 @@ func exportWorld(w world.World, per world.Persona, chars []world.Character) Worl
 	for _, s := range w.Scenarios {
 		out.Scenarios = append(out.Scenarios, Scenario{
 			ID: s.ID, Name: s.Name, Description: s.Description, StartingRoomID: s.StartingRoomID, Text: s.Text,
-			Characters: list(s.Characters), FiredTriggers: list(s.FiredTriggers), Objectives: list(s.Objectives),
+			StartPremise: s.StartPremise,
+			Characters:   list(s.Characters), FiredTriggers: list(s.FiredTriggers), Objectives: list(s.Objectives),
 		})
 	}
 	for _, o := range w.Objectives {

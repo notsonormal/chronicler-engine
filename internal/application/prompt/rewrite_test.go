@@ -120,8 +120,8 @@ func TestInputDraftNamesPersonaFiltersRequestAndSuppressesObjective(t *testing.T
 	if !strings.Contains(text, "<CharacterCards>") || !strings.Contains(text, "Secrets (dramatic irony): Hides a key.") {
 		t.Fatalf("input draft must keep Character cards:\n%s", text)
 	}
-	if strings.Contains(text, "<Objective>") {
-		t.Fatalf("input draft must suppress <Objective> (impersonate mode):\n%s", text)
+	if strings.Contains(text, "<Objective>") || strings.Contains(text, "<ObjectiveStarted>") || strings.Contains(text, "<ObjectiveEnded>") || strings.Contains(text, "<Nudge>") {
+		t.Fatalf("input draft must suppress Objective and Nudge blocks:\n%s", text)
 	}
 }
 

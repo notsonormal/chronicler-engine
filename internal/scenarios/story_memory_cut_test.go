@@ -580,9 +580,6 @@ func TestStoryMemoryOpeningNarrationStripsImagesInWriterAndOpeningBlock(t *testi
 	}
 }
 
-// What the current Objectives add to a call moves its cut: the cut of the Narration that is
-// about to run, and the cut of the next call, which Story Memory is written ahead for.
-//
 // [docs/specs/story_memory.md] SCENARIO: 18
 func TestStoryMemoryIsWrittenForTheCutThatTheCurrentObjectiveMoves(t *testing.T) {
 	t.Parallel()
@@ -609,5 +606,46 @@ func TestStoryMemoryIsWrittenForTheCutThatTheCurrentObjectiveMoves(t *testing.T)
 		if got := kinds(c.padding, long); !slices.Equal(got, c.want) {
 			t.Errorf("%s: calls with a long direction = %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// [docs/specs/story_memory.md] SCENARIO: 47
+func TestStoryMemoryFirstCutPassesStartPremiseAndKeepsPremiseKeyedEntries(t *testing.T) {
+	t.Parallel()
+	a := newStoryMemoryApp(t, memShapeOneCut, harness.WithSeed(func(s *ports.Shipped) {
+		w := &s.Worlds[0]
+		w.Characters = append(w.Characters, world.Character{
+			ID:        "katryn",
+			CardSheet: world.CardSheet{Name: "Katryn", Description: "A cool broker."},
+		})
+		w.Lorebook = world.Lorebook{
+			CharacterModes: []world.CharacterLoadRule{
+				{CharacterID: "katryn", Mode: world.LoadKeyed, Keys: []string{"Katryn"}},
+			},
+			Entries: []world.LoreEntry{
+				{Key: "sigil", Name: "Silver Sigil", Text: "Mark of the guild.", Mode: world.LoadKeyed, Keys: []string{"sigil"}},
+			},
+		}
+		w.Scenarios[0].Text = "Morning breaks over the quiet square."
+		w.Scenarios[0].StartPremise = "The player met Katryn and saw the sigil before today."
+	}))
+	a.Model.Queue("memory", sceneReply(memFirstEntry)).
+		Queue("narration", mock.Reply{Text: "You look around the empty square."})
+
+	calls := callsOfAction(a, "look")
+	writerPrompt := reqUserPrompt(ofKind(t, calls, "memory"))
+	if !strings.Contains(writerPrompt, "<StartPremise>\nHow things stood when the story began. The player does not see this note.\nThe player met Katryn and saw the sigil before today.\n</StartPremise>") {
+		t.Fatalf("first memory cut writer prompt missing <StartPremise>:\n%s", writerPrompt)
+	}
+
+	narrPrompt := reqUserPrompt(ofKind(t, calls, "narration"))
+	premPos := strings.Index(narrPrompt, "<StartPremise>")
+	memPos := strings.Index(narrPrompt, "<StoryMemory>")
+	lorePos := strings.Index(narrPrompt, "<LoadedLore>")
+	if premPos < 0 || memPos < 0 || lorePos < 0 || premPos >= memPos || memPos >= lorePos {
+		t.Fatalf("post-cut narrator prompt out of order:\n%s", narrPrompt)
+	}
+	if !strings.Contains(narrPrompt, "--- Katryn ---") || !strings.Contains(narrPrompt, "--- Silver Sigil ---") {
+		t.Fatalf("post-cut narrator prompt dropped StartPremise keyed entries:\n%s", narrPrompt)
 	}
 }

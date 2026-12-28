@@ -30,13 +30,11 @@ const (
 	narrationLabel       = "Narration"
 )
 
-// MemorySpace holds the token budget reserved for `<StoryMemory>` and post-cut `<LoadedLore>`.
-// Zero means no block renders, not even `<Opening>`.
+// A zero MemorySpace disables the whole <StoryMemory> block, including <Opening>.
 type MemorySpace struct {
 	tokens int
 }
 
-// NewMemorySpace returns a MemorySpace capped at tokens (0 disables the block).
 func NewMemorySpace(tokens int) MemorySpace {
 	if tokens <= 0 {
 		return MemorySpace{}
@@ -44,13 +42,10 @@ func NewMemorySpace(tokens int) MemorySpace {
 	return MemorySpace{tokens: tokens}
 }
 
-// Tokens returns the token cap, or 0 when disabled.
 func (s MemorySpace) Tokens() int { return s.tokens }
 
-// IsSet reports whether the `<StoryMemory>` block is enabled.
 func (s MemorySpace) IsSet() bool { return s.tokens > 0 }
 
-// AtMost clamps s to at most tokens.
 func (s MemorySpace) AtMost(tokens int) MemorySpace {
 	return NewMemorySpace(min(s.tokens, tokens))
 }
@@ -138,17 +133,16 @@ func combinedLayerTokens(first, second string) int {
 	return (chars + charsPerToken - 1) / charsPerToken
 }
 
-// StoryMemoryWriterInput holds all data needed to build a Story memory writer prompt.
 type StoryMemoryWriterInput struct {
 	PreviousEntry *story.MemoryEntry
 	Characters    []world.Character
 	Persona       world.Persona
 	StoryFrame    string
 	WritingStyle  string
+	StartPremise  string
 	Leaving       story.LeavingMessages
 }
 
-// BuildStoryMemoryWriterPrompt builds the system and user prompts for one Story memory writer call.
 func BuildStoryMemoryWriterPrompt(in StoryMemoryWriterInput) (system, user string) {
 	pLabel := story.PersonaLabel(in.Persona.Name)
 	ordered := inIDOrder(in.Characters)
@@ -177,6 +171,9 @@ func BuildStoryMemoryWriterPrompt(in StoryMemoryWriterInput) (system, user strin
 	entries := make([]string, len(rows))
 	for i, row := range rows {
 		entries[i] = fmt.Sprintf("[#%d %s]\n%s", row.ID, transcriptLabel(row, pLabel), strings.TrimSpace(row.Text))
+	}
+	if block := RenderStartPremise(in.StartPremise); block != "" && len(entries) > 0 {
+		entries[0] = block + "\n\n" + entries[0]
 	}
 	user = fmt.Sprintf(
 		"The cast: %s. %s is the player character.\n\n"+

@@ -76,7 +76,6 @@ func TestRepeatedCharacterIDsAreDeduplicated(t *testing.T) {
 	if len(r.Characters) != 2 || r.Characters[0] != "ann" || r.Characters[1] != "bob" {
 		t.Fatalf("got %v, want [ann bob]", r.Characters)
 	}
-	// Fallback branch also deduplicates even if known contains duplicates.
 	r, err = quantifier.Read("Ann is here.", false, "", []ident.CharacterID{"ann", "ann"})
 	if err != nil || len(r.Characters) != 1 || r.Characters[0] != "ann" {
 		t.Fatalf("fallback got %+v %v", r, err)
@@ -229,5 +228,35 @@ func TestThePromptIsTwoMessages(t *testing.T) {
 	m := input().Messages()
 	if len(m) != 2 || m[0].Role != ports.RoleSystem || m[1].Role != ports.RoleUser {
 		t.Fatalf("%+v", m)
+	}
+}
+
+func TestStartPremisePlacementInQuantifierPrompt(t *testing.T) {
+	t.Parallel()
+	base := input()
+	baseSys, baseUser := base.Prompt()
+
+	blank := input()
+	blank.StartPremise = "  \n\t "
+	blankSys, blankUser := blank.Prompt()
+	if blankSys != baseSys || blankUser != baseUser {
+		t.Fatalf("blank StartPremise changed quantifier prompt:\nwant: %q\ngot:  %q", baseUser, blankUser)
+	}
+
+	withRecent := input()
+	withRecent.StartPremise = "  Amy arrived alone.  "
+	_, recentUser := withRecent.Prompt()
+	wantBlock := "<StartPremise>\nHow things stood when the story began. The player does not see this note.\nAmy arrived alone.\n</StartPremise>\n\n<RecentHistory>"
+	if !strings.Contains(recentUser, wantBlock) {
+		t.Fatalf("StartPremise must appear right before <RecentHistory>:\n%s", recentUser)
+	}
+
+	noRecent := input()
+	noRecent.Recent = nil
+	noRecent.StartPremise = "Amy arrived alone."
+	_, latestUser := noRecent.Prompt()
+	wantLatest := "<StartPremise>\nHow things stood when the story began. The player does not see this note.\nAmy arrived alone.\n</StartPremise>\n\n<LatestMessage>"
+	if !strings.Contains(latestUser, wantLatest) {
+		t.Fatalf("StartPremise must appear right before <LatestMessage> when Recent is empty:\n%s", latestUser)
 	}
 }

@@ -457,13 +457,17 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	for _, rm := range state.AddedRooms {
 		added = append(added, world.Room{ID: rm.ID, Name: rm.Name, Description: rm.Description, RegionID: rm.RegionID})
 	}
+	startPremise := ""
+	if idx == 0 || (len(recent) > 0 && recent[0].ID == rows[0].ID) {
+		startPremise = openingStartPremise(msgs)
+	}
 	overlaidChars, overlaidPersona, _ := story.ApplyCardChanges(w.Characters, persona, cardChanges)
 	overlaidWorld := w
 	overlaidWorld.Characters = overlaidChars
 	in := quantifier.Input{
 		Preset: qPreset, World: overlaidWorld, Persona: overlaidPersona, Room: room,
 		Present: presentChars(overlaidWorld, state.CharactersPresent), AddedRooms: added,
-		Recent: recent, Latest: latest,
+		Recent: recent, Latest: latest, StartPremise: startPremise,
 	}
 	known := make([]ident.CharacterID, 0, len(w.Characters))
 	for _, c := range w.Characters {

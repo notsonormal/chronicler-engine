@@ -17,7 +17,7 @@ Narration, Impersonate, Draft, and Options calls all include the fixed dramatic-
 Prompt parts are emitted in this order:
 
 1. **System part**: Layer 0.
-2. **First `user` part**: Layers 1–3. Before any history cut, it also holds keyed `<LoadedLore>` entries anchored at opening. After a history cut, it holds `<StoryMemory>` and any post-cut `<LoadedLore>` block.
+2. **First `user` part**: Layers 1–3. Before any history cut, it also holds keyed `<LoadedLore>` entries anchored at opening and, except on calls that speak for the player, any opening `<ObjectiveStarted>` blocks. When the active opening Swipe carries a non-blank Start premise, `<StartPremise>` sits next, right after opening Objective blocks and before `<StoryMemory>`. It is counted in `fixedTokens` and stays present on Retry or Draft of Message 1. After a history cut, `<StoryMemory>` and any post-cut `<LoadedLore>` block follow `<StartPremise>`.
 3. **History parts**: one `ports.Message` per kept history entry (Layer 4), with any `<LoadedLore>` block anchored at that entry appended after it (placed on the `user` message when adjacent, or as a standalone `user` message when separating assistant messages).
 4. **Suffix**: Layers 5–7, the post-history splice, and Layers 8–9 (or `<Rewrite>` / `<Direction>` + Options closing line). If the last kept message is a `user` message, the suffix appends to it; otherwise it forms one final `user` message.
 
@@ -30,7 +30,7 @@ Prompt parts are emitted in this order:
 | 4 | History | one part per entry | Wrapped history entries plus per-entry `<LoadedLore>` blocks |
 | 5 | Game State | last `user` | `<GameState>` current Room name and description |
 | 6 | Characters Present | last `user` | `<CharactersPresent>` comma-separated names in Character id order, or `nobody` |
-| 7 | Author's Note, Objective & Nudge | last `user` | `<AuthorsNote>` and `<Objective>` (plan lead-in + the `Direction` of each current Objective, in World order), then `<Nudge>` (lead-in + one line per due nudge Trigger in World order, blank line between them). Each block is omitted when its text is absent; `<Objective>` and `<Nudge>` are omitted on Impersonate, a Draft or Rewrite of a typed Input, and the Objective check |
+| 7 | Author's Note, Objective & Nudge | last `user` | `<AuthorsNote>` and `<Objective>` (plan lead-in + the `Direction` of each current Objective, in World order), then `<Nudge>` (lead-in + one line per due nudge Trigger in World order, blank line between them). Each block is omitted when its text is absent; `<Objective>` and `<Nudge>` are omitted on Options, Impersonate, a Draft of an Input, and the Objective check |
 | — | Post-history splice | last `user` | `<WritingStyle>` and `<OutputFormat>` from the preset |
 | 8 | Player Input | last `user` | `<PlayerInput>` sanitized text; omitted when blank or identical to the last kept history entry |
 | 9 | Guide | last `user` | `<Guide>` transient direction on Guided Generation; omitted on Impersonate, Draft, Options, or when blank |
@@ -39,17 +39,17 @@ On a Draft call, `<Rewrite>` (containing `<CurrentText>` and `<Chat>` with `<Req
 
 ## Prompt Blocks by Call
 
-| Call | `<Objective>` | `<Nudge>` | Objective blocks in history | Author's Note | Story frame and Writing style | Card changes | History |
-|---|---|---|---|---|---|---|---|
-| Narration | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| event Narration | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Impersonate | No | No | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Draft of a Narration | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Draft or Rewrite of a typed Input | No | No | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Options | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
-| Quantifier | No | No | No | No | No | Applied, no cut gate | Up to 4 recent Messages and latest |
-| Objective check | No | No | Yes | Yes | Story frame only | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
-| Story memory writer | No | No | No | No | Yes | Applied, cut-gated; asks for changes | Leaving Messages only |
+| Call | `<Objective>` | `<Nudge>` | Objective blocks in history | Start premise | Author's Note | Story frame and Writing style | Card changes | History |
+|---|---|---|---|---|---|---|---|---|
+| Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
+| event Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
+| Impersonate | No | No | No | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
+| Draft of a Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
+| Draft of an Input | No | No | No | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
+| Options | No | No | No | Yes | Yes | Yes | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
+| Quantifier | No | No | No | When Message 1 is in `Recent` or is `Latest` | No | No | Applied, no cut gate | Up to 4 recent Messages and latest |
+| Objective check | No | No | Yes | Yes | Yes | Story frame only | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
+| Story memory writer | No | No | No | When `Leaving` holds Message 1 | No | Yes | Applied, cut-gated; asks for changes | Leaving Messages only |
 
 Objective blocks in history are `<ObjectiveStarted>` and `<ObjectiveEnded>`. A cut-gated card change applies only after its source Message leaves kept history (`story.CardChangesShownBefore`).
 
@@ -61,7 +61,7 @@ Matching (`Lorebook.MatchingKeyedEntries`) is case-insensitive, collapses whites
 
 Keyed entries enter a Swipe state's `LoadedEntries` map (mapping entry key to anchor `MessageID`) from four sources:
 
-- **Game start**: `story.NewOpening` anchors at Message `0` each keyed Character that is present, and the keyed entries that the opening text or the `Direction` of a starting Objective names (and Scenario starting state initializes Rooms, Characters present, encounters, fired Triggers, and the state of each Objective).
+- **Game start**: `story.NewOpening` anchors at Message `0` each keyed Character that is present, and the keyed entries that the opening text, the Start premise, or the `Direction` of a starting Objective names (and Scenario starting state initializes Rooms, Characters present, encounters, fired Triggers, and the state of each Objective).
 - **Before narration / save**: `jobsteps.loadedForCall` scans typed Input, Guided Generation direction, or Impersonate direction against the Lorebook in memory for the prompt; `SaveText` and `AddSwipe` persist Guided Generation/Impersonate direction matches anchored at the preceding Message and saved text matches anchored at the new Message.
 - **Generated text save**: `SaveText`, `AddSwipe`, `AddEvent`, and `DraftUse` scan the saved reply text and anchor matches at that Message.
 - **Trigger evaluation**: `rules.Apply` loads every matching Trigger's keyed `Loads` and what the `Direction` of each newly current Objective names, without its `Material`. Repeating Triggers add their loads to `HeldByRepeatingTriggers` until a later evaluation no longer matches.
@@ -70,11 +70,11 @@ Key-word scans never overwrite an existing anchor (`RecordIfAbsent`). Trigger lo
 
 `<LoadedLore>` renders keyed Character cards before Lore entries, each sorted by `LoadedEntryKey.Compare`. Always-on Character cards show relationships only to always-on Characters (and non-World partners like the Persona). Loaded keyed Character cards show relationships only to always-on Characters and keyed Characters loaded earlier or in the same block.
 
-Before any history cut (`keptFrom == 0`), pre-opening entries render in `<LoadedLore>` right after `<WorldLore>`, and later entries render after their anchor Message. After a history cut, `postCutKeys` places entries matched in `<Opening>`, visible Memory entries, or `HeldByRepeatingTriggers` in `<LoadedLore>` right after `<StoryMemory>`. Remaining pre-cut entries render after the first kept Message that matches them, or after the last kept Message if matched by active steering text (`Guide` or `Impersonate` action).
+Before any history cut (`keptFrom == 0`), pre-opening entries render in `<LoadedLore>` right after `<WorldLore>`, and later entries render after their anchor Message. After a history cut, `postCutKeys` places entries matched in `<Opening>`, `StartPremise`, visible Memory entries, or `HeldByRepeatingTriggers` in `<LoadedLore>` right after `<StoryMemory>`. Remaining pre-cut entries render after the first kept Message that matches them, or after the last kept Message if matched by active steering text (`Guide` or `Impersonate` action).
 
 ## Objective Blocks
 
-`prompt/objective_stream.go` places the start and the end of each Objective in the history, as `<LoadedLore>` is placed, so the text above a block never changes. A block stands after the Message at which the Objective started or ended:
+`prompt/objective_stream.go` places the start and the end of each Objective in the history, as `<LoadedLore>` is placed, so the text above a block never changes. Calls that speak for the player (Options, Impersonate, and a Draft of an Input) omit `<ObjectiveStarted>` and `<ObjectiveEnded>`. For all other calls, a block stands after the Message at which the Objective started or ended:
 
 - `<ObjectiveStarted>` names the Objective and holds the keyed Lore entries of its `Material`, whether or not a key word names them. A `Material` entry that is always on, or not in the Lorebook, adds nothing here.
 - `<ObjectiveEnded>` names the Objective and its status, `done` or `skipped`. A start and an end at the same Message stand in that order.

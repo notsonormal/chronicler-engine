@@ -14,22 +14,31 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// storyView is the story input of a narrator prompt. The calls that write the story, those that
-// only ask about it and the cuts that Story memory plans all take the common fields from it.
 type storyView struct {
-	world    world.World
-	persona  world.Persona
-	settings jobspec.Settings
-	room     world.Room
-	state    story.SwipeState
-	history  []prompt.HistoryMessage
-	rows     []story.Row
-	memory   []story.MemoryEntry
-	cards    []story.CardChange
+	world        world.World
+	persona      world.Persona
+	settings     jobspec.Settings
+	room         world.Room
+	state        story.SwipeState
+	startPremise string
+	history      []prompt.HistoryMessage
+	rows         []story.Row
+	memory       []story.MemoryEntry
+	cards        []story.CardChange
 }
 
-// readStoryView reads what the Options call and the Objective check share: the story at its end.
-// msgs is the story up to the Message that the call reads, and is not empty.
+func openingStartPremise(msgs []story.Message) string {
+	if len(msgs) == 0 {
+		return ""
+	}
+	open := msgs[0]
+	if open.ActiveSwipeIndex < 0 || open.ActiveSwipeIndex >= len(open.Swipes) {
+		return ""
+	}
+	return open.Swipes[open.ActiveSwipeIndex].StartPremise
+}
+
+// readStoryView assumes msgs is non-empty and ends at the Message the call reads.
 func (m *modelAdapter) readStoryView(ctx context.Context, g story.Game, snap jobspec.Settings, w world.World, msgs []story.Message) (storyView, error) {
 	persona, err := m.b.store.Persona(ctx, g.PersonaKey)
 	if err != nil {
@@ -54,23 +63,23 @@ func (m *modelAdapter) readStoryView(ctx context.Context, g story.Game, snap job
 	rows := story.Rows(msgs)
 	return storyView{
 		world: w, persona: persona, settings: snap, room: room, state: state,
-		history: historyOf(rows), rows: rows, memory: memory, cards: cards,
+		startPremise: openingStartPremise(msgs),
+		history:      historyOf(rows), rows: rows, memory: memory, cards: cards,
 	}, nil
 }
 
-// narration is the input of the prompt, without what the one call asks.
 func (v storyView) narration() prompt.Narration {
 	return prompt.Narration{
 		World: v.world, Persona: v.persona, Perspective: v.settings.Perspective, Tense: v.settings.Tense,
 		Room: v.room, Present: presentChars(v.world, v.state.CharactersPresent),
-		History: v.history, AuthorsNote: v.settings.AuthorsNote,
+		StartPremise: v.startPremise,
+		History:      v.history, AuthorsNote: v.settings.AuthorsNote,
 		ObjectiveProgress: v.state.Objectives, Nudges: dueNudgeTexts(v.state, v.world),
 		MemoryEntries: v.memory, CardChanges: v.cards,
 		LoadedEntries: v.state.LoadedEntries, HeldByRepeatingTriggers: v.state.HeldByRepeatingTriggers,
 	}
 }
 
-// vars fills the placeholders of a text of the World that the question of a call quotes.
 func (v storyView) vars() preset.Vars {
 	vars := preset.NewVars(v.persona.Name)
 	vars.PersonaDescription = v.persona.Description
@@ -81,16 +90,13 @@ func (v storyView) vars() preset.Vars {
 	return vars
 }
 
-// assemble cuts the history of n for the context window of conn, keeping each Message that no
-// memory entry covers, and builds the prompt.
 func (v storyView) assemble(n prompt.Narration, conn settings.Connection) (prompt.Built, error) {
 	budget := prompt.BudgetOf(conn)
 	reserved := prompt.ReserveCutWithin(n, budget, story.FirstUncovered(v.memory, v.rows))
 	return prompt.AssembleWithCut(n, budget, reserved)
 }
 
-// callPrompt is what Narrator, Draft and Cut collect for one call. All three collect it here,
-// so the ReservedCut that Cut plans fits the call.
+// Narrator, Draft, and Cut share collectPrompt so Cut's ReservedCut fits the call.
 type callPrompt struct {
 	spec      narratorSpec
 	cfg       settings.Settings
@@ -168,9 +174,10 @@ func (b *Steps) collectPrompt(ctx context.Context, call jobspec.Call) (callPromp
 	rows := story.Rows(msgs)
 	narration := storyView{
 		world: w, persona: persona, settings: call.Settings, room: room, state: spec.state,
-		history: spec.history,
-		memory:  appendMemoryEntries(mem, stagedEntries),
-		cards:   appendCardChanges(cards, stagedChanges),
+		startPremise: openingStartPremise(msgs),
+		history:      spec.history,
+		memory:       appendMemoryEntries(mem, stagedEntries),
+		cards:        appendCardChanges(cards, stagedChanges),
 	}.narration()
 	narration.Action, narration.Guide, narration.Impersonate = spec.action, spec.guide, spec.impersonate
 	narration.LoadedEntries = loadedForCall(call.Kind, spec, w, rows)
@@ -178,8 +185,6 @@ func (b *Steps) collectPrompt(ctx context.Context, call jobspec.Call) (callPromp
 	return callPrompt{spec: spec, cfg: cfg, conn: conn, rows: rows, narration: narration}, nil
 }
 
-// reserve gives the cut that Cut pinned on the call, or else plans it, and the Message that the
-// cut keeps as the oldest.
 func (p callPrompt) reserve(call jobspec.Call) (prompt.ReservedCut, jobspec.CutFloor) {
 	if pinned, ok := call.MemoryState.(cutState); ok {
 		return pinned.reserved, pinned.cutFloor
