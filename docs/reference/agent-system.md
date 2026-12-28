@@ -50,9 +50,11 @@ The offered Options set and any Options failure live in the Game's dock record, 
 
 ## Retry behavior
 
-The Quantifier, Objective check and Options Agents call the model through `calls.CompleteAndRead`, which makes up to `calls.Tries` (`2`) attempts using the same prompt. The Story memory writer uses the same 2-attempt loop via `jobs.Engine.writeMemory`. Retries stop immediately when the API key is missing (`ports.MissingKeyError` / `jobspec.CallMissingKey`) or when the Job context is canceled.
+Every model call through `calls.Recorder.Complete` retries transient failures (HTTP 429, HTTP 503, and empty answers including whitespace-only cleaned replies) up to three times before failing, waiting 2 seconds, 4 seconds, and 8 seconds by default or following `Retry-After` capped at 30 seconds. `CallTimeoutSecs` applies per attempt inside the loop, and timed-out attempts do not retry.
 
-Each live attempt is written as its own `llm_messages` row when `jobs.Engine` calls `e.called` under `e.mu` for a live Job. A parser refusal is recorded in that row's `Error` column, marking that Role Degraded if it remains the Role's newest row. Stopped, reset, or deleted Jobs drop late call records before reaching storage.
+The Quantifier, Objective check and Options Agents call the model through `calls.CompleteAndRead`, which makes up to `calls.Tries` (`2`) outer attempts when an answer fails parsing or size checks. The Story memory writer uses a 2-attempt outer loop via `jobs.Engine.writeMemory`. Both outer loops stop immediately when the API key is missing (`ports.MissingKeyError` / `jobspec.CallMissingKey`), when the Job context is canceled, or when `calls.Recorder.Complete` already exhausted its inner transient retries (`calls.IsTransientFailure` / `jobspec.CallError.Transient`).
+
+Each live `calls.Recorder.Complete` call produces one `llm_messages` row across its inner transient retries, written when `jobs.Engine` calls `e.called` under `e.mu` for a live Job. That row records the final outcome, total `DurationMS` including retry waits, and any parser refusal in `Error`, marking that Role Degraded if it remains the Role's newest row. Stopped, reset, or deleted Jobs cancel waits immediately and drop late call records before reaching storage.
 
 ## Related Documents
 

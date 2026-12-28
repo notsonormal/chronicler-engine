@@ -120,7 +120,7 @@ func (e *Engine) writeMemory(j *job, plan jobspec.MemoryPlan) (jobspec.MemoryWri
 			return res, true, nil
 		}
 		var ce *jobspec.CallError
-		if j.ctx.Err() != nil || (errors.As(err, &ce) && (ce.Failure == jobspec.CallMissingKey || ce.Failure == jobspec.CallRateLimited || ce.Failure == jobspec.CallEmpty || ce.Status == 503)) {
+		if j.ctx.Err() != nil || (errors.As(err, &ce) && (ce.Failure == jobspec.CallMissingKey || ce.Transient)) {
 			break
 		}
 	}

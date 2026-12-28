@@ -276,7 +276,8 @@ func parseRetryAfter(header string, now time.Time) time.Duration {
 		return 0
 	}
 	if !strings.HasPrefix(s, "+") {
-		if secs, err := strconv.ParseInt(s, 10, 64); err == nil {
+		secs, err := strconv.ParseInt(s, 10, 64)
+		if err == nil {
 			if secs <= 0 {
 				return 0
 			}
@@ -286,6 +287,9 @@ func parseRetryAfter(header string, now time.Time) time.Duration {
 			}
 			return time.Duration(secs) * time.Second
 		}
+		if errors.Is(err, strconv.ErrRange) && isASCIIDigits(s) {
+			return time.Duration(math.MaxInt64)
+		}
 	}
 	if when, err := http.ParseTime(s); err == nil {
 		if d := when.Sub(now); d > 0 {
@@ -293,6 +297,18 @@ func parseRetryAfter(header string, now time.Time) time.Duration {
 		}
 	}
 	return 0
+}
+
+func isASCIIDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := range len(s) {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // transportFailure keeps a context error as it is, so the caller can tell a timeout from a Stop.

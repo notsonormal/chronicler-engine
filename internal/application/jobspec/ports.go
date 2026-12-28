@@ -502,6 +502,7 @@ const (
 type CallError struct {
 	Failure    CallFailure
 	Status     int
+	Transient  bool
 	Detail     string
 	Connection string
 	EnvVar     string

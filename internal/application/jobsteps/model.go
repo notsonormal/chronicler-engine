@@ -664,7 +664,11 @@ func toCallError(err error) *jobspec.CallError {
 	if !errors.As(err, &model) {
 		return &jobspec.CallError{Failure: jobspec.CallOther, Detail: err.Error()}
 	}
-	ce := &jobspec.CallError{Status: model.Status, Detail: "LLM error: " + model.Error()}
+	ce := &jobspec.CallError{
+		Status:    model.Status,
+		Transient: calls.IsTransientFailure(err),
+		Detail:    "LLM error: " + model.Error(),
+	}
 	switch model.Kind {
 	case ports.ErrHTTP:
 		switch model.Status {

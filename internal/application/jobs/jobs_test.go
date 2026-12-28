@@ -347,3 +347,50 @@ func TestTypedCallsAndSettingsSnapshot(t *testing.T) {
 		}
 	})
 }
+
+func TestWriteMemorySkipsOuterRetryOnTransientCallError(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := jobsuite.NewWorld(t, newEngine)
+		defer w.Finish()
+
+		w.Memory.HistoryWindow = 2
+		w.Memory.MemoryChunk = 2
+		w.Memory.WriteAheadAt = 100
+		for i := range 3 {
+			w.Store.Seed(w.A(), jobspec.StoryEntry{Kind: jobspec.KindNarration, Text: fmt.Sprintf("m%d", i)})
+		}
+
+		// Transient CallError (already retried by the inner call) must not trigger a second outer try.
+		w.Model.Next(jobspec.RoleStoryMemory, jobsuite.Plan{
+			Answer: &jobsuite.Answer{Err: &jobspec.CallError{
+				Failure: jobspec.CallRateLimited, Status: 429, Transient: true, Detail: "rate limited",
+			}},
+		})
+		if r := w.Typed("go"); r.Refusal != nil {
+			t.Fatalf("Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		if got := len(w.Model.CallsOf(jobspec.RoleStoryMemory)); got != 1 {
+			t.Fatalf("transient MemoryWriter calls = %d, want 1 (no outer retry)", got)
+		}
+
+		// Non-transient CallError still runs the second outer try with FinalAttempt=true.
+		bad := jobsuite.Plan{Answer: &jobsuite.Answer{Err: &jobspec.CallError{
+			Failure: jobspec.CallUnreadable, Detail: "bad json",
+		}}}
+		w.Model.Next(jobspec.RoleStoryMemory, bad)
+		w.Model.Next(jobspec.RoleStoryMemory, bad)
+		if r := w.Typed("go again"); r.Refusal != nil {
+			t.Fatalf("Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		calls := w.Model.CallsOf(jobspec.RoleStoryMemory)
+		if len(calls) != 3 {
+			t.Fatalf("total MemoryWriter calls = %d, want 3 (1 transient + 2 non-transient)", len(calls))
+		}
+		if calls[1].Call.FinalAttempt || !calls[2].Call.FinalAttempt {
+			t.Fatalf("FinalAttempt flags on non-transient retries = (%v, %v), want (false, true)",
+				calls[1].Call.FinalAttempt, calls[2].Call.FinalAttempt)
+		}
+	})
+}

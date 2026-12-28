@@ -1,6 +1,7 @@
 package scenarios_test
 
 import (
+	"context"
 	"net/url"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/export"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
@@ -27,20 +29,46 @@ func TestTransientFailuresRetryUpToThreeTimesAndSucceed(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				a := harness.New(t)
-				started := make(chan struct{})
-				first := tc.reply
-				first.Started = started
-				a.Model.Queue("narration", first, tc.reply, tc.reply, mock.Reply{Text: "Finally answered."})
+				s1, s2, s3, s4 := make(chan struct{}), make(chan struct{}), make(chan struct{}), make(chan struct{})
+				r1, r2, r3 := tc.reply, tc.reply, tc.reply
+				r1.Started, r2.Started, r3.Started = s1, s2, s3
+				r4 := mock.Reply{Text: "Finally answered.", Started: s4}
+				a.Model.Queue("narration", r1, r2, r3, r4)
 
+				start := time.Now()
 				a.Act("look")
-				<-started
-				time.Sleep(time.Second)
 
-				if got := a.Get("/debug/is_busy").Body.String(); got != "true" {
-					t.Fatalf("during retry wait, is_busy = %q, want true", got)
+				checkBusyNoFailure := func(label string) {
+					t.Helper()
+					if got := a.Get("/debug/is_busy").Body.String(); got != "true" {
+						t.Fatalf("%s: is_busy = %q, want true", label, got)
+					}
+					if st := a.Status(); strings.Contains(st, `data-status="failed"`) {
+						t.Fatalf("%s: status showed failure: %s", label, st)
+					}
 				}
-				if st := a.Status(); strings.Contains(st, `data-status="failed"`) {
-					t.Fatalf("during retry wait, status showed failure: %s", st)
+
+				<-s1
+				time.Sleep(time.Second)
+				checkBusyNoFailure("during 2s wait")
+
+				<-s2
+				if elapsed := time.Since(start); elapsed != 2*time.Second {
+					t.Fatalf("first retry started at %v, want 2s", elapsed)
+				}
+				time.Sleep(2 * time.Second)
+				checkBusyNoFailure("during 4s wait")
+
+				<-s3
+				if elapsed := time.Since(start); elapsed != 6*time.Second {
+					t.Fatalf("second retry started at %v, want 6s", elapsed)
+				}
+				time.Sleep(4 * time.Second)
+				checkBusyNoFailure("during 8s wait")
+
+				<-s4
+				if elapsed := time.Since(start); elapsed != 14*time.Second {
+					t.Fatalf("third retry started at %v, want 14s", elapsed)
 				}
 
 				a.Done()
@@ -54,6 +82,24 @@ func TestTransientFailuresRetryUpToThreeTimesAndSucceed(t *testing.T) {
 				narrators := a.CallsOf(failure.Narrator)
 				if len(narrators) != 1 || narrators[0].Error != "" || narrators[0].DurationMS != 14_000 {
 					t.Fatalf("recorded Narrator calls = %+v, want 1 healthy call with DurationMS=14000", narrators)
+				}
+				records, err := a.Store.GameRecords(context.Background(), a.Game)
+				if err != nil {
+					t.Fatalf("GameRecords: %v", err)
+				}
+				exp, err := export.Build(records, harness.Now)
+				if err != nil {
+					t.Fatalf("export.Build: %v", err)
+				}
+				var exportedNarr *export.LLMMessage
+				for i := range exp.LLMMessages {
+					if exp.LLMMessages[i].ID == narrators[0].ID {
+						exportedNarr = &exp.LLMMessages[i]
+						break
+					}
+				}
+				if exportedNarr == nil || exportedNarr.DurationMS != 14_000 {
+					t.Fatalf("exported LLM message = %+v, want DurationMS=14000", exportedNarr)
 				}
 				if harness.BannerLines(a.Screen("failure-banner")) != 0 {
 					t.Fatalf("unexpected failure banner after recovery: %s", a.Screen("failure-banner"))
@@ -167,6 +213,9 @@ func TestStoppingAGameDuringARetryWaitCancelsAtOnceAndMovesNoRoleHealth(t *testi
 		}
 		if harness.BannerLines(a.Screen("failure-banner")) != 0 {
 			t.Fatalf("unexpected failure banner after Stop: %s", a.Screen("failure-banner"))
+		}
+		if settings := a.Screen("settings"); !strings.Contains(settings, `<span class="role-health-slot" id="role-health-narrator"><span class="role-health healthy">Healthy</span>`) {
+			t.Fatalf("Narrator role not Healthy after Stop: %s", settings)
 		}
 	})
 }

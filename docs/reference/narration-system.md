@@ -23,14 +23,14 @@ API keys resolve from `Connection.APIKey` first, then from the provider's enviro
 
 ## The Model Port and Workarounds
 
-`llm.Client.Complete` posts one non-streaming `/chat/completions` request with `Accept-Encoding: gzip, deflate`, a 20-second dial timeout, no client-wide timeout (so `CallTimeoutSecs` on the call context governs each call), and a 16 MiB decoded response cap. `llm.Parse` reads only string `choices[0].message.content`; reasoning channels are ignored. If `content` is blank and `finish_reason` is `"length"`, it returns `ports.ErrBudgetSpent`; otherwise blank content returns `ports.ErrEmpty`.
+`llm.Client.Complete` posts one non-streaming `/chat/completions` request with `Accept-Encoding: gzip, deflate`, a 20-second dial timeout, no client-wide timeout (so `CallTimeoutSecs` on the call context governs each attempt), and a 16 MiB decoded response cap. `llm.Parse` reads only string `choices[0].message.content`; reasoning channels are ignored. If `content` is blank and `finish_reason` is `"length"`, it returns `ports.ErrBudgetSpent`; otherwise blank content returns `ports.ErrEmpty`. Non-2xx responses also parse `Retry-After` (delta-seconds or HTTP-date) into `ports.ModelError.RetryAfter`.
 
 `llm.WithWorkarounds` wraps the `ports.Model` transport:
 
 1. Before sending, `Workarounds.ShapePrompt` merges parts into one `user` message if `Connection.SingleUserMessage` is enabled.
 2. After receiving a response, `CleanAnswer` replaces HTML line-break tags (`<br>`, `</br>`, `<br/>`) with spaces and trims leading Unicode whitespace on each line (preventing indented paragraphs from rendering as Markdown code blocks). `RawResponse` stays untouched as received on the wire.
 
-`calls.Recorder.Complete` strips Markdown images (`prompt.RemoveImages`), enforces `CallTimeoutSecs`, rejects empty cleaned answers as `ports.ErrEmpty`, invokes any answer parser, and records an `llm_messages` row for every live call (including failures). Per-Game retention defaults to `calls.DefaultRetentionPerGame` (`1_000`) rows, always preserving each Role's newest row for Role health.
+`calls.Recorder.Complete` strips Markdown images (`prompt.RemoveImages`), applies `CallTimeoutSecs` per attempt, retries transient failures (HTTP 429, HTTP 503, and empty cleaned answers) up to three times with 2 s, 4 s, and 8 s waits (or `Retry-After` capped at 30 s), invokes any answer parser, and records one `llm_messages` row per call with total `DurationMS` including retry waits. Per-Game retention defaults to `calls.DefaultRetentionPerGame` (`1_000`) rows, always preserving each Role's newest row for Role health.
 
 After a completed Narration or event Narration call (never Impersonate, Options, Quantifier, Objective check, Story memory, Rewrite, or failed calls), `jobsteps` scans the clean reply text with `Lorebook.UnpromptedEntries` against the prompt's `PromptedEntries`. Matches are stored on `LLMMessage.UnpromptedEntries` without changing error status or Role health.
 

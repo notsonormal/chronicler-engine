@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -817,6 +818,37 @@ func TestRetryAfterHeaderParsing(t *testing.T) {
 				t.Fatalf("got %+v, want ErrHTTP %d", m, tc.status)
 			}
 			tc.check(t, m.RetryAfter)
+		})
+	}
+}
+
+func TestParseRetryAfterExact(t *testing.T) {
+	t.Parallel()
+	fixedNow := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name   string
+		header string
+		want   time.Duration
+	}{
+		{"delta seconds", "15", 15 * time.Second},
+		{"trimmed delta seconds", "  42  ", 42 * time.Second},
+		{"overflow digits", "999999999999999999999999", time.Duration(math.MaxInt64)},
+		{"plus prefix rejected", "+5", 0},
+		{"zero", "0", 0},
+		{"negative", "-5", 0},
+		{"negative overflow", "-999999999999999999999999", 0},
+		{"exact future http date", "Mon, 01 Jun 2026 12:00:25 GMT", 25 * time.Second},
+		{"exact current http date", "Mon, 01 Jun 2026 12:00:00 GMT", 0},
+		{"exact past http date", "Mon, 01 Jun 2026 11:59:45 GMT", 0},
+		{"invalid string", "not-a-delay", 0},
+		{"decimal string", "1.5", 0},
+		{"empty", "", 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := llm.ParseRetryAfter(tc.header, fixedNow); got != tc.want {
+				t.Fatalf("ParseRetryAfter(%q) = %v, want %v", tc.header, got, tc.want)
+			}
 		})
 	}
 }

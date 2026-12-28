@@ -443,7 +443,7 @@ And GET /screen?parts=failure-banner carries no failure banner
 ```gherkin
 Given an active Game whose narrator call fails with HTTP 429, HTTP 503, or an empty answer
 When the client POST /action with command="look"
-Then the Game stays busy with no failure line shown while the engine waits 2 s, 4 s, and 8 s before each retry
+Then the Game stays busy with no failure line shown while the engine waits 2 seconds before the first retry, 4 seconds before the second, and 8 seconds before the third
 When the fourth attempt answers with Narration text
 And the Job ends
 Then the status response is Ready with no failure line
@@ -455,8 +455,13 @@ Given an active Game whose narrator call fails with HTTP 429 carrying a Retry-Af
 When the client POST /action with command="look"
 And the second attempt answers with Narration text
 And the Job ends
-Then the single recorded LLM message records a duration covering the 5-second wait rather than the default 2-second wait
-And a Retry-After header above 30 seconds caps the wait at 30 seconds
+Then the single recorded LLM message stores a duration covering the 5-second wait rather than the default 2-second wait
+
+Given an active Game whose narrator call fails with HTTP 429 carrying a Retry-After header of 120 seconds
+When the client POST /action with command="look"
+And the second attempt answers with Narration text
+And the Job ends
+Then the single recorded LLM message stores a duration capped at 30 seconds
 ```
 
 #### Scenario 31: A transient failure shows its failure line after the third retry fails

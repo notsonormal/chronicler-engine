@@ -118,6 +118,10 @@ func (r *Recorder) logCallFailure(c Call, provider, model string, failErr error,
 	r.logger().Error("provider call failed", attrs...)
 }
 
+func (r *Recorder) logRetry(c Call, try int, err error) {
+	r.logger().Warn("model call failed, trying again", "role", c.Role, "try", try, "failure", kindOf(err).String(), "error_line", FailureOf(err).Line)
+}
+
 // Complete makes one call, retrying transient failures (HTTP 429, HTTP 503, and empty
 // answers) up to three times before failing. The judge reads the answer and may refuse it;
 // a refusal is recorded on the row of the call, as an error of the call.
@@ -139,15 +143,14 @@ func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) erro
 		reply         ports.ModelReply
 		answer        Answer
 		attemptErr    error
-		modelErrRaw   bool
 		cancelledWait bool
 	)
 	for attempt := 1; attempt <= 1+transientRetries; attempt++ {
-		reply, answer, attemptErr, modelErrRaw = r.completeAttempt(ctx, model, c, messages, timeout, judge)
-		if attemptErr == nil || !isTransientFailure(attemptErr) || attempt > transientRetries || ctx.Err() != nil {
+		reply, answer, attemptErr = r.completeAttempt(ctx, model, c, messages, timeout, judge)
+		if attemptErr == nil || !IsTransientFailure(attemptErr) || attempt > transientRetries || ctx.Err() != nil {
 			break
 		}
-		r.logger().Warn("model call failed, trying again", "role", c.Role, "try", attempt, "failure", kindOf(attemptErr).String(), "error_line", FailureOf(attemptErr).Line)
+		r.logRetry(c, attempt, attemptErr)
 		if !waitRetry(ctx, retryWait(attemptErr, attempt)) {
 			cancelledWait = true
 			break
@@ -179,7 +182,7 @@ func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) erro
 	}
 	if cancelledWait {
 		attemptErr = ctx.Err()
-	} else if !modelErrRaw {
+	} else {
 		row.ParsedText = answer.Text
 	}
 	var modelErr *ports.ModelError
@@ -206,7 +209,7 @@ func (r *Recorder) completeAttempt(
 	messages []ports.Message,
 	timeout time.Duration,
 	judge func(Answer) error,
-) (ports.ModelReply, Answer, error, bool) {
+) (ports.ModelReply, Answer, error) {
 	attemptStarted := r.clock.Now()
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -217,16 +220,16 @@ func (r *Recorder) completeAttempt(
 	})
 	attemptElapsed := max(0, r.clock.Now().Sub(attemptStarted))
 	if err != nil {
-		return reply, Answer{}, asModelError(ctx, callCtx, err, c.Connection, attemptElapsed), true
+		return reply, Answer{}, asModelError(ctx, callCtx, err, c.Connection, attemptElapsed)
 	}
 	answer := Answer{Text: reply.Text, StoppedAtLimit: reply.StoppedAtLimit, RawResponse: reply.RawResponse}
 	if strings.TrimSpace(answer.Text) == "" {
-		return reply, answer, &ports.ModelError{Kind: ports.ErrEmpty, RawResponse: reply.RawResponse}, false
+		return reply, answer, &ports.ModelError{Kind: ports.ErrEmpty, RawResponse: reply.RawResponse}
 	}
 	if judge != nil {
-		return reply, answer, judge(answer), false
+		return reply, answer, judge(answer)
 	}
-	return reply, answer, nil, false
+	return reply, answer, nil
 }
 
 // CompleteAndRead is Complete with Tries attempts, for a Role whose answer a reader may
@@ -239,7 +242,7 @@ func CompleteAndRead[T any](ctx context.Context, r *Recorder, c Call, read func(
 			if ctx.Err() != nil {
 				break
 			}
-			r.logger().Warn("model call failed, trying again", "role", c.Role, "try", try-1, "failure", kindOf(err).String(), "error_line", FailureOf(err).Line)
+			r.logRetry(c, try-1, err)
 		}
 		_, err = r.Complete(ctx, c, func(a Answer) error {
 			var readErr error
@@ -250,7 +253,7 @@ func CompleteAndRead[T any](ctx context.Context, r *Recorder, c Call, read func(
 			return value, nil
 		}
 		var missing *ports.MissingKeyError
-		if errors.As(err, &missing) || isTransientFailure(err) || ctx.Err() != nil {
+		if errors.As(err, &missing) || IsTransientFailure(err) || ctx.Err() != nil {
 			break
 		}
 	}
@@ -258,7 +261,8 @@ func CompleteAndRead[T any](ctx context.Context, r *Recorder, c Call, read func(
 	return zero, err
 }
 
-func isTransientFailure(err error) bool {
+// IsTransientFailure reports whether err is a transient model failure that Recorder.Complete retries.
+func IsTransientFailure(err error) bool {
 	var model *ports.ModelError
 	if !errors.As(err, &model) {
 		return false
