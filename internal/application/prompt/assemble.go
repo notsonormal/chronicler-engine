@@ -154,7 +154,7 @@ func (r *renderer) buildCards(chars []world.Character, persona world.Persona) re
 		characters:  chars,
 		persona:     persona,
 		vars:        vars,
-		system:      r.n.Preset.SystemText(r.n.World.GlobalRules, vars),
+		system:      r.n.Preset.SystemText(vars),
 		postHistory: r.n.Preset.PostHistoryText(vars),
 		beforeLayers: []string{
 			characterCardsLayerWithPartners(chars, r.alwaysOnIDs, vars),
@@ -177,7 +177,7 @@ func ReserveCut(n Narration, budget Budget) ReservedCut {
 	return newRenderer(n).reserveCut(budget, nil)
 }
 
-// ReserveCutWithin caps KeptFrom at maxKeptFrom so no uncovered Message is dropped.
+// Prevents dropping Messages not yet covered by Story Memory.
 func ReserveCutWithin(n Narration, budget Budget, maxKeptFrom int) ReservedCut {
 	return newRenderer(n).reserveCut(budget, &maxKeptFrom)
 }

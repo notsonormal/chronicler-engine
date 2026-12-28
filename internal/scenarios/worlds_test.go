@@ -28,7 +28,6 @@ func worldFormValues(key, name string, extra ...string) url.Values {
 		"key":                   {key},
 		"name":                  {name},
 		"description":           {"A test world."},
-		"global_rules":          {""},
 		"default_room_image":    {""},
 		"narrator_mode":         {"novel"},
 		"narrative_perspective": {"third"},
@@ -272,7 +271,6 @@ func TestNewWorldFormHoldsCreateInputs(t *testing.T) {
 		`name="key"`,
 		`name="name"`,
 		`name="description"`,
-		`name="global_rules"`,
 		`name="story_frame"`,
 		`name="writing_style"`,
 		`name="default_room_image"`,
@@ -810,26 +808,6 @@ func TestWorldDeleteRemovesWorldPersonasAndKeepsFreePersonas(t *testing.T) {
 	}
 	if !strings.Contains(form, "Free Hero") {
 		t.Errorf("free persona missing from new game form:\n%s", form)
-	}
-}
-
-// [docs/specs/worlds.md] SCENARIO: 22
-func TestWorldRulesFieldTrimsAndDropsBlankLines(t *testing.T) {
-	t.Parallel()
-	w := seedWorld("rules_world", "Rules World", world.ModeNovel, world.PerspectiveThird)
-	a := appWithSingleWorld(t, w)
-
-	rules := "a\n\n  b  \n"
-	postExpectEmpty200(t, a, "/worlds/rules_world", worldFormValues("rules_world", "Rules World", "global_rules", rules))
-	got := storedWorld(t, a, "rules_world").GlobalRules
-	if len(got) != 2 || got[0] != "a" || got[1] != "b" {
-		t.Fatalf("updated GlobalRules = %#v, want [a b]", got)
-	}
-
-	postExpectEmpty200(t, a, "/worlds", worldFormValues("rules_new", "Rules New", "global_rules", rules))
-	created := storedWorld(t, a, "rules_new").GlobalRules
-	if len(created) != 2 || created[0] != "a" || created[1] != "b" {
-		t.Fatalf("created GlobalRules = %#v, want [a b]", created)
 	}
 }
 

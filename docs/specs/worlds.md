@@ -95,7 +95,7 @@ Given a fresh app state
 When the client GET /fragment/worlds/new
 Then the response status is "200 OK"
 And the body is a form that posts to /worlds
-And the form holds an input named for each field that the create route reads: key, name, description, global_rules, story_frame, writing_style, default_room_image, map_json, scenarios_json and options_always_on
+And the form holds an input named for each field that the create route reads: key, name, description, story_frame, writing_style, default_room_image, map_json, scenarios_json and options_always_on
 And the form holds the narrator_mode, narrative_perspective and narrative_tense selects
 And the form shows the hint "New Games in this World start with this Narrator Mode, Perspective and Tense."
 And the form holds no fieldset and no legend
@@ -293,19 +293,7 @@ Then a following GET /screen?parts=worlds still does not list "seed_a" and lists
 And a following GET /fragment/games/new does not list the World Persona of "seed_a"
 ```
 
-### The rules and the room image of the World form
-
-#### Scenario 22: The rules field saves one rule for each non-blank line, trimmed
-
-```gherkin
-Given a seeded World with no rules
-When the client POST /worlds/{key} with a rules field of "a", a blank line, "  b  " and a trailing newline
-Then the response is a 200 with an empty body
-And the stored World holds the rules "a" and "b", in that order
-When the client POST /worlds with a new key and the same rules field
-Then the response is a 200 with an empty body
-And the new stored World holds the rules "a" and "b", in that order
-```
+### The room image of the World form
 
 #### Scenario 23: The default room image field saves a path and drops an empty value
 
