@@ -44,6 +44,55 @@ func TestRoomMapDrawsEveryRegionOfTheShippedWorldsWithAllRoomsVisible(t *testing
 	}
 }
 
+// TestRoomMapGreyBuildingMatchesTheMock checks the hard layout case of the ticket:
+// with every Room visible, the grey building has the mock's cells.
+func TestRoomMapGreyBuildingMatchesTheMock(t *testing.T) {
+	t.Parallel()
+	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var w world.World
+	for _, original := range shipped.Worlds {
+		if original.Key == "the_pk_girl" {
+			w = original.Clone()
+			break
+		}
+	}
+	if w.Key != "the_pk_girl" {
+		t.Fatal("the_pk_girl not loaded")
+	}
+	for ri := range w.Map.Regions {
+		w.Map.Regions[ri].Hidden = false
+		for mi := range w.Map.Regions[ri].Rooms {
+			w.Map.Regions[ri].Rooms[mi].Hidden = false
+		}
+	}
+	m := roommap.Build(w, []story.SwipeState{{CurrentRoomID: "security_check"}})
+	want := map[ident.RoomID][2]int{
+		"bar":            {0, 0},
+		"roadside":       {0, 1},
+		"alley_east":     {1, 1},
+		"security_check": {1, 2},
+		"copy_room":      {1, 3},
+		"cellar_main":    {0, 4},
+		"side_room":      {1, 4},
+	}
+	if len(m.Rooms) != len(want) {
+		t.Fatalf("grey building has %d Rooms, want %d: %+v", len(m.Rooms), len(want), m.Rooms)
+	}
+	for _, r := range m.Rooms {
+		cell, ok := want[r.ID]
+		if !ok {
+			t.Errorf("unexpected Room on the grey building map: %+v", r)
+			continue
+		}
+		if r.Column != cell[0] || r.Row != cell[1] {
+			t.Errorf("Room %s at (%d,%d), want (%d,%d)", r.ID, r.Column, r.Row, cell[0], cell[1])
+		}
+	}
+}
+
 func checkAnswer(t *testing.T, name string, region world.Region, m roommap.Map) {
 	t.Helper()
 	if m.Title == "" || m.OnTheRoad {

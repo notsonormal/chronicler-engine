@@ -630,7 +630,7 @@ func TestRoomMapIgnoresAnUnknownObjectivePlace(t *testing.T) {
 }
 
 // [docs/specs/visual_sidebar.md] SCENARIO: 21
-func TestRoomMapLayoutFollowsExitsInsertsAClashAndKeepsAGroupWithNoWayApart(t *testing.T) {
+func TestRoomMapLayoutFollowsExitsStartsABlockOnAClashAndKeepsAGroupWithNoWayApart(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, rmWorld("a", []world.Region{
 		rmRegion("reg", "Layout", false,

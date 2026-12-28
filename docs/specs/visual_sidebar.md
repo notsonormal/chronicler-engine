@@ -216,14 +216,14 @@ Then the map shows the ordinary local map with no highlight
 And the places line is empty
 ```
 
-#### Scenario 21: Layout follows exits, inserts on a clash, and keeps a group with no way apart
+#### Scenario 21: Layout follows exits, starts a new block on a clash, and keeps a block with no way apart
 
 ```gherkin
 Given a Region whose exits agree in direction and have two different Rooms claiming the same cell
 And one Room of the Region has no way
 When the server reads the sidebar Room map
-Then every Room has its own cell in a dense grid
-And each agreeing exit keeps its direction order after the clash inserts space
+Then every Room has its own cell
+And each agreeing exit keeps its direction order after the clash starts a new block later
 And no way passes through a Room it does not join
 And the Room with no way is not beside any other Room
 ```
@@ -233,11 +233,11 @@ And the Room with no way is not beside any other Room
 ```gherkin
 Given a Game with a hidden Room north of the starting Room and another Room east of it
 When the hidden Room is not shown
-Then the grid has no empty row or column
+Then every empty row or column that can be removed without putting a way through a Room is gone
 When the hidden Room is visited and appears
 Then the hidden Room is placed north of the starting Room
 And the starting Room and the eastern Room keep their relative order
-And the grid has no empty row or column
+And every empty row or column that can be removed without putting a way through a Room is gone
 ```
 
 #### Scenario 23: Contradicting exits still give a map with separate Rooms
