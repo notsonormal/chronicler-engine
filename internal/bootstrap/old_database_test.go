@@ -155,6 +155,13 @@ func TestAnOlderDatabaseOpensWithItsGamesAndPlays(t *testing.T) {
 			t.Errorf("%s changed:\nbefore %q\nafter  %q", query, before[i], after)
 		}
 	}
+	worldCols := tableColumns(ctx, t, db, "worlds")
+	if slices.Contains(worldCols, "global_rules") {
+		t.Fatalf("worlds table still has global_rules column after migration: %v", worldCols)
+	}
+	if !slices.Contains(worldCols, "story_frame") || !slices.Contains(worldCols, "writing_style") {
+		t.Fatalf("migrated worlds columns missing expected fields: %v", worldCols)
+	}
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -229,4 +236,27 @@ func dumpRows(ctx context.Context, t *testing.T, db *sql.DB, query string) []str
 		t.Fatal(err)
 	}
 	return out
+}
+
+func tableColumns(ctx context.Context, t *testing.T, db *sql.DB, table string) []string {
+	t.Helper()
+	rows, err := db.QueryContext(ctx, fmt.Sprintf("PRAGMA table_info(%s)", table))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var cols []string
+	for rows.Next() {
+		var cid, notnull, pk int
+		var name, colType string
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &colType, &notnull, &dflt, &pk); err != nil {
+			t.Fatal(err)
+		}
+		cols = append(cols, name)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return cols
 }

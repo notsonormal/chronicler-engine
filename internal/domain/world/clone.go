@@ -42,7 +42,6 @@ func (w World) Clone() World {
 
 // Clone copies m with its Scenarios and its Map.
 func (m WorldMeta) Clone() WorldMeta {
-	m.GlobalRules = cloneList(m.GlobalRules)
 	m.Scenarios = cloneEach(m.Scenarios)
 	m.Map = m.Map.Clone()
 	return m

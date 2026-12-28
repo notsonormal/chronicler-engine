@@ -98,8 +98,3 @@ func FormatScenariosJSON(scenarios []Scenario) (string, error) {
 	}
 	return string(raw), nil
 }
-
-// CleanGlobalRules splits raw by line, trims whitespace, and drops blank lines.
-func CleanGlobalRules(raw string) []string {
-	return CleanInventory(raw)
-}

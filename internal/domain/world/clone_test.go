@@ -27,7 +27,7 @@ func TestACloneTurnsAMissingListIntoAnEmptyOne(t *testing.T) {
 	t.Parallel()
 	w := world.World{WorldMeta: world.WorldMeta{Map: world.Map{Regions: []world.Region{{Rooms: []world.Room{{}}}}}}}.Clone()
 	room := w.Map.Regions[0].Rooms[0]
-	if w.Triggers == nil || w.GlobalRules == nil || w.Lorebook.Entries == nil || room.Exits == nil || room.Items == nil {
+	if w.Triggers == nil || w.Lorebook.Entries == nil || room.Exits == nil || room.Items == nil {
 		t.Fatalf("nil list in %+v", w)
 	}
 	if w.Characters != nil {

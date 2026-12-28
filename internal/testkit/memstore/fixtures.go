@@ -298,7 +298,6 @@ func ShippedWorldAlpha() world.World {
 			Key:               "alpha",
 			Name:              "Alpha Keep",
 			Description:       "A rain-washed citadel.",
-			GlobalRules:       []string{"No modern slang."},
 			StoryFrame:        "Raise the stakes.",
 			WritingStyle:      "Dry and plain.",
 			DefaultRoomImage:  "/static/keep.png",

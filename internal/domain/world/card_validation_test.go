@@ -103,7 +103,7 @@ func TestCleanInventoryAndRelationshipsValidation(t *testing.T) {
 	}
 }
 
-func TestMapAndScenariosJSONAndGlobalRules(t *testing.T) {
+func TestMapAndScenariosJSON(t *testing.T) {
 	t.Parallel()
 	m, err := world.ParseMapJSON(`{"overworld":{"id":"overworld","name":"Overworld","regions":[]}}`)
 	if err != nil || m.ID != "overworld" || m.Name != "Overworld" || len(m.Regions) != 0 {
@@ -130,9 +130,6 @@ func TestMapAndScenariosJSONAndGlobalRules(t *testing.T) {
 	}
 	if emptyScns, err := world.FormatScenariosJSON(nil); err != nil || emptyScns != "[]" {
 		t.Fatalf("FormatScenariosJSON(nil) = (%q, %v), want []", emptyScns, err)
-	}
-	if got := world.CleanGlobalRules("a\n\n  b  \n"); !reflect.DeepEqual(got, []string{"a", "b"}) {
-		t.Fatalf("CleanGlobalRules = %#v", got)
 	}
 	if got := (world.Trigger{Key: ident.TriggerKey("k")}).DisplayName(); got != "k" {
 		t.Fatalf("DisplayName fallback = %q", got)

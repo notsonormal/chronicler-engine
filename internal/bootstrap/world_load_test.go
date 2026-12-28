@@ -34,7 +34,6 @@ func TestShippedWorldDirectoryLoadsIntoSQLiteAndEditsAsCopy(t *testing.T) {
   "name": "Harbor Mystery",
   "description": "Fog hangs over the old pier.",
   "narrative_perspective": "second",
-  "global_rules": ["Keep the fog heavy."],
   "map_file": "map.json",
   "characters_dir": "harbor_mystery",
   "scenarios": [
@@ -139,7 +138,7 @@ func TestShippedWorldDirectoryLoadsIntoSQLiteAndEditsAsCopy(t *testing.T) {
 	}
 	updatedMeta := loaded.WorldMeta
 	updatedMeta.Name = "Harbor Mystery (Edited)"
-	updatedMeta.GlobalRules = []string{"Keep the fog heavy.", "No modern radios."}
+	updatedMeta.Description = "Fog hangs over the old pier at midnight."
 	if err := worlds.Update(ctx, "harbor_mystery", updatedMeta); err != nil {
 		t.Fatalf("catalogue.Update: %v", err)
 	}
@@ -157,7 +156,7 @@ func TestShippedWorldDirectoryLoadsIntoSQLiteAndEditsAsCopy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reopened Get: %v", err)
 	}
-	if got.Name != "Harbor Mystery (Edited)" || len(got.GlobalRules) != 2 {
+	if got.Name != "Harbor Mystery (Edited)" || got.Description != "Fog hangs over the old pier at midnight." {
 		t.Fatalf("reopened world = %+v", got.WorldMeta)
 	}
 	if shipped.Worlds[0].Name != "Harbor Mystery" {

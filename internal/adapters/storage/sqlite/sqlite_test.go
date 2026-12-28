@@ -216,7 +216,7 @@ VALUES(?, 'bad', 0, 'character', 'a', '', 'role', '', '', '', '', '', '2026-01-0
 		memstore.WantOK(t, "SaveWorld empty", st.SaveWorld(ctx, world.WorldMeta{Key: "empty", Name: "Empty"}))
 		w, err := st.World(ctx, "empty")
 		memstore.WantOK(t, "World empty", err)
-		if w.GlobalRules == nil || w.Scenarios == nil || w.Map.Regions == nil ||
+		if w.Scenarios == nil || w.Map.Regions == nil ||
 			w.Triggers == nil || w.Lorebook.CharacterModes == nil || w.Lorebook.Entries == nil || w.Objectives == nil {
 			t.Fatalf("empty World has nil collection: %#v", w)
 		}

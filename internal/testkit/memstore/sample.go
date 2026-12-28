@@ -30,7 +30,6 @@ func SampleShipped() ports.Shipped {
 	w := world.World{
 		WorldMeta: world.WorldMeta{
 			Key: "tower", Name: "The Tower", Description: "A tall tower, {{user}}.",
-			GlobalRules:      []string{"No flying."},
 			DefaultRoomImage: "data/images/tower.png",
 			NarratorMode:     world.ModeNovel,
 			Perspective:      world.PerspectiveSecond,

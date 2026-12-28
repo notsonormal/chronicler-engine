@@ -147,7 +147,6 @@ function writeTestWorld(
       narrative_perspective: opts.narrative_perspective,
       narrative_tense: opts.narrative_tense,
       options_always_on: opts.options_always_on,
-      global_rules: [],
       scenarios: [
         {
           id: "start",

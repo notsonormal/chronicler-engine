@@ -302,3 +302,37 @@ CREATE INDEX llm_messages_role ON llm_messages(role, id DESC);
 const llmDurationSQL = `
 ALTER TABLE llm_messages ADD COLUMN duration_ms INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0);
 `
+
+// Rebuild worlds rather than DROP COLUMN because global_rules carries a CHECK constraint.
+const dropWorldGlobalRulesSQL = `
+CREATE TABLE worlds_new (
+    world_key           TEXT PRIMARY KEY CHECK (world_key <> ''),
+    name                TEXT NOT NULL,
+    description         TEXT NOT NULL,
+    default_room_image  TEXT NOT NULL,
+    default_scenario_id TEXT NOT NULL,
+    narrator_mode       TEXT NOT NULL,
+    perspective         TEXT NOT NULL,
+    tense               TEXT NOT NULL,
+    options_always_on   INTEGER NOT NULL CHECK (options_always_on IN (0,1)),
+    map_json            TEXT NOT NULL CHECK (json_valid(map_json)),
+    scenarios           TEXT NOT NULL CHECK (json_valid(scenarios)),
+    triggers            TEXT NOT NULL CHECK (json_valid(triggers)),
+    lorebook            TEXT NOT NULL CHECK (json_valid(lorebook)),
+    objectives          TEXT NOT NULL CHECK (json_valid(objectives)),
+    story_frame         TEXT NOT NULL DEFAULT '',
+    writing_style       TEXT NOT NULL DEFAULT ''
+);
+INSERT INTO worlds_new (
+    world_key, name, description, default_room_image, default_scenario_id,
+    narrator_mode, perspective, tense, options_always_on,
+    map_json, scenarios, triggers, lorebook, objectives, story_frame, writing_style
+)
+SELECT
+    world_key, name, description, default_room_image, default_scenario_id,
+    narrator_mode, perspective, tense, options_always_on,
+    map_json, scenarios, triggers, lorebook, objectives, story_frame, writing_style
+FROM worlds;
+DROP TABLE worlds;
+ALTER TABLE worlds_new RENAME TO worlds;
+`

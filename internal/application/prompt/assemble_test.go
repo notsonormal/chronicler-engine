@@ -25,7 +25,6 @@ func sample() prompt.Narration {
 	w := world.World{
 		WorldMeta: world.WorldMeta{
 			Key: "tower", Name: "The Tower", Description: "A tall tower, {{user}}.",
-			GlobalRules:      []string{"No flying."},
 			DefaultRoomImage: "data/images/tower.png",
 			NarratorMode:     world.ModeNovel,
 			Perspective:      world.PerspectiveSecond,
@@ -80,14 +79,12 @@ func TestTheNarrationPromptIsASystemMessageHistoryAndOneUserMessage(t *testing.T
 	}
 }
 
-func TestTheSystemMessageHoldsThePresetAndTheRulesAndTheFirstUserMessageTheCards(t *testing.T) {
+func TestTheSystemMessageHoldsThePresetAndTheFirstUserMessageTheCards(t *testing.T) {
 	t.Parallel()
 	built, _ := assemble(sample(), roomy)
 	system, cards := built.Messages[0].Text, built.Messages[1].Text
-	for _, want := range []string{"<Role>\n    You write.", "- No flying."} {
-		if !strings.Contains(system, want) {
-			t.Errorf("the system message lacks %q:\n%s", want, system)
-		}
+	if !strings.Contains(system, "<Role>\n    You write.") {
+		t.Errorf("the system message lacks role:\n%s", system)
 	}
 	for _, want := range []string{"--- Ann ---", "- Bob: her brother", "<Persona>\nName: Amy", "World: The Tower\n\nA tall tower, Amy."} {
 		if !strings.Contains(cards, want) {
@@ -133,7 +130,7 @@ func TestTheHistoryDropsItsOldestMessagesToFitTheBudget(t *testing.T) {
 func TestAPromptThatCannotFitTheContextIsAnOverflow(t *testing.T) {
 	t.Parallel()
 	n := sample()
-	n.World.GlobalRules = []string{strings.Repeat("rule ", 5000)}
+	n.World.Description = strings.Repeat("lore ", 5000)
 	_, err := assemble(n, prompt.Budget{MaxContext: 2048, MaxHistory: 1024, MaxOutput: 512})
 	var overflow *prompt.OverflowError
 	if !errors.As(err, &overflow) {

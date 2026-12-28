@@ -136,7 +136,6 @@ func TestWorldsCatalogueCreateUpdateDeleteAndPreserveSections(t *testing.T) {
 		Key:              "keep",
 		Name:             "Alpha Keep Updated",
 		Description:      "New desc",
-		GlobalRules:      []string{"r1"},
 		DefaultRoomImage: "/r.png",
 		Scenarios:        []world.Scenario{{ID: "gate", Name: "Gate", StartingRoomID: "gate"}},
 		NarratorMode:     world.ModeNovel,

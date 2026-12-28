@@ -402,7 +402,7 @@ func TestTheShippedQuantifierPresetNamesTheRoadAsTheRulesDo(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range shipped.Presets {
-		if p.Type == preset.Quantifier && strings.Contains(p.AssembledText(nil, nil), `"`+story.OnTheRoad().Name+`"`) {
+		if p.Type == preset.Quantifier && strings.Contains(p.AssembledText(nil), `"`+story.OnTheRoad().Name+`"`) {
 			return
 		}
 	}

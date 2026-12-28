@@ -27,7 +27,6 @@ test("updating a World saves Narrator Mode, Perspective and Tense together, and 
       key: "test",
       name: "Test World",
       description: "Browser test world.",
-      global_rules: "",
       default_room_image: "",
       narrator_mode: "novel",
       narrative_perspective: "third",

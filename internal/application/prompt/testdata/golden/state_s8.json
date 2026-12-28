@@ -6,7 +6,6 @@
     "narrative_perspective": "third",
     "narrative_tense": "past",
     "description": "A small keep built for deterministic lore and story-memory checks.",
-    "global_rules": [],
     "map_file": "map.json",
     "characters_dir": "proof_lore",
     "default_room_image": "",

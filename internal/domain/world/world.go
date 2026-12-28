@@ -116,7 +116,6 @@ type WorldMeta struct {
 	Key               ident.WorldKey   `json:"id"`
 	Name              string           `json:"name"`
 	Description       string           `json:"description"`
-	GlobalRules       []string         `json:"global_rules"`
 	StoryFrame        string           `json:"story_frame"`
 	WritingStyle      string           `json:"writing_style"`
 	DefaultRoomImage  string           `json:"default_room_image"`

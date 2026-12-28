@@ -48,7 +48,6 @@ func testShippedIsolation(t *testing.T, design memstore.Design) {
 		ws[0].Name = "MUTATED"
 		ws[0].StoryFrame = "MUTATED"
 		ws[0].WritingStyle = "MUTATED"
-		ws[0].GlobalRules[0] = "MUTATED"
 		ws[0].Scenarios[0].Characters[0] = "MUTATED"
 		ws[0].Map.Regions[0].Rooms[0].Exits["north"] = "MUTATED"
 		ws[0].Triggers[0].Loads.Characters[0] = "MUTATED"
@@ -57,7 +56,6 @@ func testShippedIsolation(t *testing.T, design memstore.Design) {
 		w, err := env.Store.World(ctx, "alpha")
 		memstore.WantOK(t, "World alpha", err)
 		if w.Name != "Alpha Keep" || w.StoryFrame != "Raise the stakes." || w.WritingStyle != "Dry and plain." ||
-			w.GlobalRules[0] != "No modern slang." ||
 			w.Scenarios[0].Characters[0] != "bram" || w.Map.Regions[0].Rooms[0].Exits["north"] != "hall" ||
 			w.Triggers[0].Loads.Characters[0] != "aria" || w.Lorebook.Entries[0].Keys[0] != "bell" ||
 			len(w.Triggers) != 2 || w.Triggers[1].Nudge != "Mention the bell." ||

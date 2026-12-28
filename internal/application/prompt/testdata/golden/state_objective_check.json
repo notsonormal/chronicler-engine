@@ -5,7 +5,6 @@
     "narrative_perspective": "third",
     "narrative_tense": "past",
     "description": "A roadside inn built for deterministic objective checks.",
-    "global_rules": [],
     "map_file": "map.json",
     "characters_dir": "proof_check",
     "default_room_image": "",

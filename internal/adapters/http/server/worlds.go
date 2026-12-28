@@ -116,7 +116,6 @@ func parseWorldMetaForm(form url.Values, key ident.WorldKey) (world.WorldMeta, e
 		Key:              key,
 		Name:             form.Get("name"),
 		Description:      form.Get("description"),
-		GlobalRules:      world.CleanGlobalRules(form.Get("global_rules")),
 		StoryFrame:       form.Get("story_frame"),
 		WritingStyle:     form.Get("writing_style"),
 		DefaultRoomImage: roomImage,

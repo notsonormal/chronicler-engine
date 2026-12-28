@@ -63,6 +63,19 @@ func promptText(req ports.ModelRequest) string {
 	return b.String()
 }
 
+func worldLoreBlock(text string) string {
+	const openTag, closeTag = "<WorldLore>", "</WorldLore>"
+	start := strings.Index(text, openTag)
+	if start < 0 {
+		return ""
+	}
+	end := strings.Index(text[start:], closeTag)
+	if end < 0 {
+		return ""
+	}
+	return text[start : start+end+len(closeTag)]
+}
+
 func TestPKGirlChapter1AndChapter6StartPremiseAndLoreSurvival(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -77,14 +90,35 @@ func TestPKGirlChapter1AndChapter6StartPremiseAndLoreSurvival(t *testing.T) {
 			data.DefaultSettings.Connections[i].MaxOutputTokens = 512
 		}
 	}
-	a := newCustomProofApp(t, data, "the_pk_girl", "jake_calloway")
-
-	msgs := a.messages()
-	ch1 := msgs[0].Swipes[msgs[0].ActiveSwipeIndex]
+	ch1App := newCustomProofApp(t, data, "the_pk_girl", "jake_calloway")
+	ch1Msgs := ch1App.messages()
+	ch1 := ch1Msgs[0].Swipes[ch1Msgs[0].ActiveSwipeIndex]
 	if len(ch1.State.LoadedEntries.Characters) != 0 {
 		t.Fatalf("Chapter 1 loaded unexpected keyed Characters from start_premise: %+v", ch1.State.LoadedEntries.Characters)
 	}
+	if _, ok := ch1.State.LoadedEntries.Lore["pk_powers"]; ok {
+		t.Fatalf("Chapter 1 unexpectedly recorded always_on pk_powers in LoadedEntries.Lore: %+v", ch1.State.LoadedEntries.Lore)
+	}
+	ch1App.model.Queue("narration", mock.Reply{Text: "You glance at the mall entrance."})
+	ch1App.model.Queue("quantifier", mock.Reply{Text: `{"characters_present":[],"movement":{"destination":"Majesty Mall: Front"}}`})
+	ch1App.run("Look around.")
+	var ch1Narrator *ports.ModelRequest
+	for i := range ch1App.model.Requests() {
+		req := ch1App.model.Requests()[i]
+		if mock.KindOf(req) == "narration" {
+			ch1Narrator = &req
+			break
+		}
+	}
+	if ch1Narrator == nil {
+		t.Fatal("expected a Chapter 1 Narrator request")
+	}
+	if wl := worldLoreBlock(promptText(*ch1Narrator)); !strings.Contains(wl, "--- PK powers ---") {
+		t.Fatalf("Chapter 1 <WorldLore> missing always-on PK powers:\n%s", wl)
+	}
 
+	a := newCustomProofApp(t, data, "the_pk_girl", "jake_calloway")
+	msgs := a.messages()
 	if rep := a.engine.SwitchSwipe(ctx, a.ref(), msgs[0].ID, 3); rep.Refusal != nil {
 		t.Fatalf("SwitchSwipe to Chapter 6 refused: %+v", rep.Refusal)
 	}
@@ -95,8 +129,8 @@ func TestPKGirlChapter1AndChapter6StartPremiseAndLoreSurvival(t *testing.T) {
 			t.Fatalf("Chapter 6 missing keyed Character %q at Message 0: %+v", id, ch6.State.LoadedEntries.Characters)
 		}
 	}
-	if at, ok := ch6.State.LoadedEntries.Lore["pk_powers"]; !ok || at != 0 {
-		t.Fatalf("Chapter 6 missing pk_powers at Message 0: %+v", ch6.State.LoadedEntries.Lore)
+	if _, ok := ch6.State.LoadedEntries.Lore["pk_powers"]; ok {
+		t.Fatalf("Chapter 6 unexpectedly recorded always_on pk_powers in LoadedEntries.Lore: %+v", ch6.State.LoadedEntries.Lore)
 	}
 
 	longReply := strings.Repeat("Ethan leans over the monitor while the street stays quiet outside. ", 18)
@@ -107,16 +141,25 @@ func TestPKGirlChapter1AndChapter6StartPremiseAndLoreSurvival(t *testing.T) {
 	}
 
 	reqs := a.model.Requests()
-	var cutWriter, postCutNarrator *ports.ModelRequest
+	var cutWriter, firstNarrator, postCutNarrator *ports.ModelRequest
 	for i := range reqs {
 		kind := mock.KindOf(reqs[i])
 		text := promptText(reqs[i])
 		if kind == "memory" && strings.Contains(text, "[#1 Narration]") && cutWriter == nil {
 			cutWriter = &reqs[i]
 		}
+		if kind == "narration" && firstNarrator == nil {
+			firstNarrator = &reqs[i]
+		}
 		if kind == "narration" && strings.Contains(text, "<StoryMemory>") {
 			postCutNarrator = &reqs[i]
 		}
+	}
+	if firstNarrator == nil {
+		t.Fatal("expected a Chapter 6 Narrator request")
+	}
+	if wl := worldLoreBlock(promptText(*firstNarrator)); !strings.Contains(wl, "--- PK powers ---") {
+		t.Fatalf("Chapter 6 <WorldLore> missing always-on PK powers:\n%s", wl)
 	}
 	if cutWriter == nil {
 		t.Fatal("expected a Story memory writer call covering Message 1")
@@ -128,6 +171,9 @@ func TestPKGirlChapter1AndChapter6StartPremiseAndLoreSurvival(t *testing.T) {
 		t.Fatal("expected a post-cut Narrator prompt with <StoryMemory>")
 	}
 	postText := promptText(*postCutNarrator)
+	if wl := worldLoreBlock(postText); !strings.Contains(wl, "--- PK powers ---") {
+		t.Fatalf("post-cut Chapter 6 <WorldLore> missing always-on PK powers:\n%s", wl)
+	}
 	premIdx := strings.Index(postText, "<StartPremise>")
 	memIdx := strings.Index(postText, "<StoryMemory>")
 	if premIdx < 0 || memIdx < 0 || premIdx >= memIdx {

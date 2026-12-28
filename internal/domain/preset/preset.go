@@ -402,22 +402,14 @@ func wrapXML(content, tag string) string {
 	return "<" + tag + ">\n" + strings.Join(lines, "\n") + "\n</" + tag + ">"
 }
 
-// SystemText is the part of the preset that leads the prompt: role, instructions and the
-// World's global rules.
-func (p Preset) SystemText(globalRules []string, v Vars) string {
+// SystemText is the part of the preset that leads the prompt: role and instructions.
+func (p Preset) SystemText(v Vars) string {
 	var parts []string
 	if p.Role != "" {
 		parts = append(parts, wrapXML(v.Render(p.Role), "Role"))
 	}
 	if p.Instructions != "" {
 		parts = append(parts, wrapXML(v.Render(p.Instructions), "Instructions"))
-	}
-	if len(globalRules) > 0 {
-		rules := make([]string, len(globalRules))
-		for i, rule := range globalRules {
-			rules[i] = "- " + v.Render(rule)
-		}
-		parts = append(parts, wrapXML(strings.Join(rules, "\n"), "GlobalRules"))
 	}
 	return strings.Join(parts, "\n\n")
 }
@@ -437,7 +429,7 @@ func (p Preset) PostHistoryText(v Vars) string {
 
 // AssembledText is every field of the preset in one text: the form that a Quantifier or
 // an Options preset takes as the system prompt of its call.
-func (p Preset) AssembledText(globalRules []string, v *Vars) string {
+func (p Preset) AssembledText(v *Vars) string {
 	render := func(s string) string { return s }
 	if v != nil {
 		render = v.Render
@@ -447,13 +439,6 @@ func (p Preset) AssembledText(globalRules []string, v *Vars) string {
 		if f.text != "" {
 			parts = append(parts, wrapXML(render(f.text), f.tag))
 		}
-	}
-	if len(globalRules) > 0 {
-		rules := make([]string, len(globalRules))
-		for i, rule := range globalRules {
-			rules[i] = "- " + render(rule)
-		}
-		parts = append(parts, wrapXML(strings.Join(rules, "\n"), "GlobalRules"))
 	}
 	if p.OutputFormat != "" {
 		parts = append(parts, wrapXML(render(p.OutputFormat), "OutputFormat"))

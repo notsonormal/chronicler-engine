@@ -154,7 +154,7 @@ func (r *renderer) buildCards(chars []world.Character, persona world.Persona) re
 		characters:  chars,
 		persona:     persona,
 		vars:        vars,
-		system:      r.n.Preset.SystemText(r.n.World.GlobalRules, vars),
+		system:      r.n.Preset.SystemText(vars),
 		postHistory: r.n.Preset.PostHistoryText(vars),
 		beforeLayers: []string{
 			characterCardsLayerWithPartners(chars, r.alwaysOnIDs, vars),
