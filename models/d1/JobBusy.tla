@@ -855,17 +855,20 @@ DeleteGivesEarlierChatBack ==
          (G'[g].chats = SubSeq(G[g].chats, 1, Len(G[g].chats) - 1)
           /\ G'[g].actives = SubSeq(G[g].actives, 1, Len(G[g].actives) - 1))]_vars
 
-\* R21a: a Retry and a use give the new active Swipe an empty chat, and a use marks the
+\* R21a: a Retry and a use make the new Swipe active, with an empty chat, and a use marks the
 \* old active Swipe's chat used. A swipe switch and an edit keep every Swipe's chat.
 \* [docs/specs/rewrite.md] SCENARIO: 10, 34, 48
 RetryAndUseGiveNewSwipeEmptyChat ==
     [][\A g \in Games :
-         LET li == Len(G'[g].story) IN
+         LET li == Len(G'[g].story)
+             newSwipeActive == /\ G'[g].actives[li] = G'[g].swipes[li]
+                               /\ G'[g].chats[li][G'[g].actives[li]] = "none"
+         IN
          /\ ((\E s \in Stamps : Live(s) /\ jb[s].g = g /\ jb[s].kind = "Retry"
                                /\ ((jb[s].step = "Write" /\ WriteOk(s))
                                    \/ (jb[s].step = "Event" /\ EventOk(s))))
-             => G'[g].chats[li][G'[g].actives[li]] = "none")
-         /\ (UseAccept(g) => G'[g].chats[li][G'[g].actives[li]] = "none")]_vars
+             => newSwipeActive)
+         /\ (UseAccept(g) => newSwipeActive)]_vars
 
 UseMarksOldSwipeChatUsed ==
     [][\A g \in Games : UseAccept(g) =>
