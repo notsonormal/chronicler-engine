@@ -1017,7 +1017,6 @@ func (n *Snapshot) Present(i int) []string {
 	return nil
 }
 
-// ChatAt is the Rewrite chat of one Swipe of the Message at index i (counted from 0).
 func (n *Snapshot) ChatAt(i, swipe int) []jobspec.RewriteRequest {
 	if n == nil || i < 0 || i >= len(n.g.story) {
 		return nil

@@ -19,7 +19,6 @@ type DraftArrows struct {
 }
 
 // DraftView is the shown Draft of one Rewrite request together with its inline word diff.
-// Shortened marks a Draft of an earlier request, which the panel shortens until opened.
 type DraftView struct {
 	ID        ident.DraftID
 	Text      string

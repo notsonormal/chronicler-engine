@@ -349,9 +349,6 @@ async function loadScreen() {
   const { response, body } = answer;
   const now = visibleScreen();
   const askedKeys = new Set(asked.keys);
-  // An answer is usable only when every part visible now was asked for as it is now.
-  // A part that closed meanwhile is simply not in `now.parts`; an opened part or a
-  // changed panel Message makes the whole answer stale.
   if (!sameScreenLook(asked, now) || !now.parts.every((part) => askedKeys.has(partKey(part)))) {
     return;
   }

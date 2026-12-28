@@ -475,7 +475,6 @@ func (e *Engine) RemoveChatRequest(ctx context.Context, ref jobspec.GameRef, las
 	return e.removeChatRequest(ctx, g, msg, r, request)
 }
 
-// ClearChat removes every request of the active Swipe's chat through RemoveChatRequest (R21b).
 func (e *Engine) ClearChat(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID) jobspec.Reply {
 	const r = jobspec.RequestRewriteClear
 	g, _, msg, rep := e.idleLastMsg(ctx, ref, last, 0, false, r)

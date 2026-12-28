@@ -19,7 +19,6 @@ type MessageID = ident.MessageID
 // DraftID names a Draft of a Rewrite chat.
 type DraftID = ident.DraftID
 
-// RequestID names a player request in a Rewrite chat.
 type RequestID = ident.RequestID
 
 // RoomID names a Room of a World.
@@ -208,8 +207,7 @@ type Engine interface {
 	// RemoveChatRequest removes requestID and every later request of the active Swipe's chat
 	// on the last Message. It changes no Swipe and starts no Job (R21b).
 	RemoveChatRequest(ctx context.Context, game GameRef, last MessageID, request RequestID) Reply
-	// ClearChat removes every request of the active Swipe's chat on the last Message through
-	// RemoveChatRequest from the first request. It changes no Swipe and starts no Job (R21b).
+	// ClearChat changes no Swipe and starts no Job (R21b).
 	ClearChat(ctx context.Context, game GameRef, last MessageID) Reply
 	// Edit saves new text of a Message (R26). Not a model action: it reports nothing when accepted.
 	Edit(ctx context.Context, game GameRef, message MessageID, text string) Reply

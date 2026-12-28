@@ -136,7 +136,6 @@ document.addEventListener("click", function (evt) {
   }
 });
 
-// A Draft of an earlier request is short enough to show whole or it offers its open control.
 function syncDraftMoreButton(button) {
   const draft = button.closest(".rewrite-draft");
   const text = draft ? draft.querySelector(".rewrite-draft-text") : null;

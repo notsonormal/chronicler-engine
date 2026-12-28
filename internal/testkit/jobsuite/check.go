@@ -379,8 +379,6 @@ func (c *check) Draft(g jobspec.GameID) jobspec.DraftID {
 	return ids[0]
 }
 
-// draftOf is the first Draft of the last request of the active Swipe's chat of the Message. A missing one ends
-// the scenario.
 func (c *check) DraftOf(m jobspec.Message) jobspec.Draft {
 	c.T.Helper()
 	if len(m.Chat) == 0 || len(m.Chat[len(m.Chat)-1].Drafts) == 0 {

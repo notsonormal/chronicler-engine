@@ -343,7 +343,6 @@ func (e *playEngine) Dock(id ident.GameID) (story.Dock, error) {
 	return cloneDock(g.Dock), nil
 }
 
-// RewriteChats reads the Rewrite chat of each Message's active Swipe of gameID.
 func (e *playEngine) RewriteChats(id ident.GameID) (map[ident.MessageID]story.RewriteChat, error) {
 	g, err := e.GameRecord(id)
 	if err != nil {

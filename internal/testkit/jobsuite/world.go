@@ -261,7 +261,6 @@ func (w *World) RemoveRequest(id jobspec.RequestID) jobspec.Reply {
 	return w.Eng.RemoveChatRequest(context.Background(), w.ref(), w.Last(), id)
 }
 
-// ClearChat removes every request of the active Swipe's chat.
 func (w *World) ClearChat() jobspec.Reply {
 	w.T.Helper()
 	return w.Eng.ClearChat(context.Background(), w.ref(), w.Last())

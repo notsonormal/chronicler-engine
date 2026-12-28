@@ -337,8 +337,6 @@ DROP TABLE worlds;
 ALTER TABLE worlds_new RENAME TO worlds;
 `
 
-// rewriteChatPerSwipeSQL moves Rewrite requests from one chat per Message to one chat per Swipe
-// and drops rewrite_chats. Existing requests move to the Swipe that was active at migration.
 const rewriteChatPerSwipeSQL = `
 ALTER TABLE rewrite_drafts RENAME TO rewrite_drafts_before_per_swipe;
 ALTER TABLE rewrite_requests RENAME TO rewrite_requests_before_per_swipe;

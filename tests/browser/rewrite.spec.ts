@@ -621,7 +621,6 @@ test("a Retry, a Swipe switch or an edit keeps the panel on each Swipe's own cha
   await pollUntilVisible(page, page.locator("#rewrite-panel .rewrite-draft"));
   await pollUntilReady(page);
 
-  // Retry gives a new Swipe with an empty chat.
   await lastEntry.locator('.swipe-controls .swipe-btn[title="Retry"]').click();
   await pollUntilContainText(page, lastEntry.locator(".swipe-counter"), "3 / 3");
   await pollUntilReady(page);
@@ -636,7 +635,6 @@ test("a Retry, a Swipe switch or an edit keeps the panel on each Swipe's own cha
   await expect(page.locator("#rewrite-panel .rewrite-draft-text")).toHaveText("Darker after retry.");
   await expect(page.locator("#rewrite-panel .rewrite-refusal")).toBeHidden();
 
-  // Switching back shows the second Swipe's chat.
   await lastEntry.locator('.swipe-controls .swipe-btn[title="Previous swipe"]').click();
   await pollUntilContainText(page, lastEntry.locator(".swipe-counter"), "2 / 3");
   await pollUntilContainText(page, page.locator("#rewrite-panel .rewrite-title"), "Rewrite · Swipe 2 of 3");
@@ -644,7 +642,6 @@ test("a Retry, a Swipe switch or an edit keeps the panel on each Swipe's own cha
   await expect(page.locator("#rewrite-panel .rewrite-draft-text")).toHaveText("Draft one.");
   await expect(page.locator("#rewrite-panel .rewrite-current")).toHaveText("Second narration.");
 
-  // The first Swipe has its own empty chat, and an edit keeps it.
   await lastEntry.locator('.swipe-controls .swipe-btn[title="Previous swipe"]').click();
   await pollUntilContainText(page, lastEntry.locator(".swipe-counter"), "1 / 3");
   await pollUntilContainText(page, page.locator("#rewrite-panel .rewrite-title"), "Rewrite · Swipe 1 of 3");

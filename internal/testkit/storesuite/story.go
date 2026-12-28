@@ -388,7 +388,7 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 			t.Fatalf("swipe A chat after reopen = %+v", c)
 		}
 
-		// DeleteLast removes chats on every Swipe of the Message, not only the active one.
+		// DeleteLast removes chats on every Swipe of the Message.
 		var delMsg ident.MessageID
 		memstore.WantOK(t, "save message for delete", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Delete me."}})
@@ -624,7 +624,6 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 		if len(dock.Offered) != 0 {
 			t.Fatalf("UseDraft did not empty dock: %+v", dock)
 		}
-		// The new active Swipe has an empty chat; the old chat and its Used mark stay on Swipe 0.
 		chats, _ = env.Store.RewriteChats(ctx, gid)
 		if _, ok := chats[msg2]; ok {
 			t.Fatalf("new active Swipe chat = %+v, want empty", chats[msg2])
