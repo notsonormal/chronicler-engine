@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
@@ -305,28 +306,33 @@ func TestAutoplayTriggerInContinueJobAddsEventNarrationToCycle(t *testing.T) {
 
 // [docs/specs/autoplay.md] SCENARIO: 4
 func TestAutoplayFailedNarratorCallEndsRunAndFailureLineStays(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t)
-	a.Model.Queue("narration",
-		mock.Reply{Text: "I try the latch."},
-		httpFailure(429, "rate limited"),
-	)
+	synctest.Test(t, func(t *testing.T) {
+		a := harness.New(t)
+		rate := httpFailure(429, "rate limited")
+		a.Model.Queue("narration",
+			mock.Reply{Text: "I try the latch."},
+			rate, rate, rate, rate,
+		)
 
-	autoplayStart(t, a, url.Values{"cycles": {"3"}})
-	a.Done()
+		autoplayStart(t, a, url.Values{"cycles": {"3"}})
+		a.Done()
 
-	autoplayCheckKindsAndTexts(t,
-		autoplayStoryAfterOpening(t, a, a.Game),
-		[]story.MessageKind{story.MessageImpersonateInput},
-		[]string{"I try the latch."},
-	)
-	harness.CheckFailed(t, a.Status(), "Too many requests. Wait a moment and try again.", "rate limited")
-	if got := a.Get("/debug/is_busy").Body.String(); got != "false" {
-		t.Errorf("GET /debug/is_busy = %q, want false", got)
-	}
-	if calls := autoplayNarrationRequests(a); len(calls) != 2 {
-		t.Errorf("narrator calls = %d, want 2 (no further Job started)", len(calls))
-	}
+		autoplayCheckKindsAndTexts(t,
+			autoplayStoryAfterOpening(t, a, a.Game),
+			[]story.MessageKind{story.MessageImpersonateInput},
+			[]string{"I try the latch."},
+		)
+		harness.CheckFailed(t, a.Status(), "Too many requests. Wait a moment and try again.", "rate limited")
+		if got := a.Get("/debug/is_busy").Body.String(); got != "false" {
+			t.Errorf("GET /debug/is_busy = %q, want false", got)
+		}
+		if calls := autoplayNarrationRequests(a); len(calls) != 5 {
+			t.Errorf("narrator calls = %d, want 5 (1 impersonate + 4 narration attempts, no further Job started)", len(calls))
+		}
+		if msgs := a.CallsOf(failure.Narrator); len(msgs) != 2 {
+			t.Errorf("recorded narrator messages = %d, want 2", len(msgs))
+		}
+	})
 }
 
 // [docs/specs/autoplay.md] SCENARIO: 5
@@ -692,7 +698,6 @@ func TestAutoplayAndActiveJobRefuseGameSettingsSaveUntilAvailable(t *testing.T) 
 		t.Fatalf("settings did not update after stop: %+v", afterStop)
 	}
 
-	// Plain Job held before Send frees refuses, then accepts in post-Quantifier tail.
 	narrGate := make(chan struct{})
 	optGate := make(chan struct{})
 	narrating := make(chan struct{})

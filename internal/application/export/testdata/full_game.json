@@ -265,6 +265,7 @@
       "provider": "LLMMessages[0].Provider",
       "model": "LLMMessages[0].Model",
       "at": "2026-01-01T00:17:25Z",
+      "duration_ms": 8476,
       "raw_request": "LLMMessages[0].RawRequest",
       "raw_response": "LLMMessages[0].RawResponse",
       "parsed_text": "LLMMessages[0].ParsedText",

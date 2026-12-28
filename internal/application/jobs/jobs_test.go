@@ -159,7 +159,6 @@ func TestMemoryBeforeCutsAndHandlesErrors(t *testing.T) {
 			t.Errorf("expected 2 cut chunks (6 msgs - window 2 = 4 / chunk 2), got %d", got)
 		}
 
-		// A Cut error degrades RoleStoryMemory and lets narration proceed with no failure line.
 		w.Memory.CutErr = errors.New("cut unavailable")
 		w.Send(jobspec.Action{Kind: jobspec.Continue})
 		w.Settle()
@@ -214,7 +213,6 @@ func TestDraftUseOnTypedInputRunsWriteAheadAndKeepsLine(t *testing.T) {
 		defer eng.Close()
 
 		ref := jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}
-		// Seed a typed Input as last message and write a Draft on it.
 		if r := eng.Send(t.Context(), ref, jobspec.Action{Kind: jobspec.Typed, Text: "go"}); r.Refusal != nil {
 			t.Fatalf("Send: %+v", r.Refusal)
 		}
@@ -228,7 +226,6 @@ func TestDraftUseOnTypedInputRunsWriteAheadAndKeepsLine(t *testing.T) {
 		synctest.Wait()
 		draft := store.Peek(g).Last().Chat[0].Drafts[0].ID
 
-		// Leave a failure line via a failed accept read on Game.
 		f := store.Fail(jobsuite.ReadOp(jobspec.RecordGame), jobsuite.Once())
 		if r := eng.Send(t.Context(), ref, jobspec.Action{Kind: jobspec.Options}); r.Refusal == nil || r.Refusal.Status != 500 || f.Hits() == 0 {
 			t.Fatalf("expected 500 accept read failure, got %+v (hits %d)", r.Refusal, f.Hits())
@@ -238,7 +235,6 @@ func TestDraftUseOnTypedInputRunsWriteAheadAndKeepsLine(t *testing.T) {
 			t.Fatalf("expected failure line before DraftUse")
 		}
 
-		// Enable write ahead across both accept and stepWriteAhead for DraftUse on the typed Input.
 		mem.due = true
 		model.HoldNext(jobspec.RoleStoryMemory)
 		if r := eng.DraftUse(t.Context(), ref, store.Peek(g).Last().ID, draft); r.Refusal != nil {
@@ -312,7 +308,6 @@ func TestTypedCallsAndSettingsSnapshot(t *testing.T) {
 		}
 		w.Settle()
 
-		// Save new settings while the Options tail runs.
 		if r := w.Save("Updated", false); r.Refusal != nil {
 			t.Fatalf("Save refused: %+v", r.Refusal)
 		}
@@ -328,7 +323,6 @@ func TestTypedCallsAndSettingsSnapshot(t *testing.T) {
 			}
 		}
 
-		// Verify Rewrite Draft call carries DraftRequest and target Message.
 		lastID := w.Last()
 		if r := w.Rewrite("make it darker"); r.Refusal != nil {
 			t.Fatalf("Rewrite refused: %+v", r.Refusal)
@@ -344,6 +338,51 @@ func TestTypedCallsAndSettingsSnapshot(t *testing.T) {
 		}
 		if !strings.Contains(w.Store.Peek(w.A()).Last().Chat[0].Text, "darker") {
 			t.Errorf("rewrite request not stored")
+		}
+	})
+}
+
+func TestWriteMemorySkipsOuterRetryOnTransientCallError(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := jobsuite.NewWorld(t, newEngine)
+		defer w.Finish()
+
+		w.Memory.HistoryWindow = 2
+		w.Memory.MemoryChunk = 2
+		w.Memory.WriteAheadAt = 100
+		for i := range 3 {
+			w.Store.Seed(w.A(), jobspec.StoryEntry{Kind: jobspec.KindNarration, Text: fmt.Sprintf("m%d", i)})
+		}
+
+		w.Model.Next(jobspec.RoleStoryMemory, jobsuite.Plan{
+			Answer: &jobsuite.Answer{Err: &jobspec.CallError{
+				Failure: jobspec.CallRateLimited, Status: 429, Transient: true, Detail: "rate limited",
+			}},
+		})
+		if r := w.Typed("go"); r.Refusal != nil {
+			t.Fatalf("Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		if got := len(w.Model.CallsOf(jobspec.RoleStoryMemory)); got != 1 {
+			t.Fatalf("transient MemoryWriter calls = %d, want 1 (no outer retry)", got)
+		}
+
+		bad := jobsuite.Plan{Answer: &jobsuite.Answer{Err: &jobspec.CallError{
+			Failure: jobspec.CallUnreadable, Detail: "bad json",
+		}}}
+		w.Model.Next(jobspec.RoleStoryMemory, bad)
+		w.Model.Next(jobspec.RoleStoryMemory, bad)
+		if r := w.Typed("go again"); r.Refusal != nil {
+			t.Fatalf("Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		calls := w.Model.CallsOf(jobspec.RoleStoryMemory)
+		if len(calls) != 3 {
+			t.Fatalf("total MemoryWriter calls = %d, want 3 (1 transient + 2 non-transient)", len(calls))
+		}
+		if calls[1].Call.FinalAttempt || !calls[2].Call.FinalAttempt {
+			t.Fatalf("FinalAttempt flags on non-transient retries = (%v, %v), want (false, true)",
+				calls[1].Call.FinalAttempt, calls[2].Call.FinalAttempt)
 		}
 	})
 }

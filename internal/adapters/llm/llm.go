@@ -1,7 +1,3 @@
-// Package llm is the chat-completions client shared by OpenRouter, OpenCode Go, and
-// Ollama. It sends one non-streaming POST with provider-specific headers and routing,
-// decodes compressed bodies, parses choices and token usage, and maps errors to
-// ports.ModelError. Model-specific prompt and answer adjustments live in workarounds.go.
 package llm
 
 import (
@@ -16,8 +12,10 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -28,36 +26,29 @@ import (
 )
 
 const (
-	// failureBodyHeadBytes is how much of the body of a refused call the failure line keeps.
 	failureBodyHeadBytes = 500
-	// engineVersion accompanies userAgentProduct in the User-Agent header requested by OpenCode Go.
+	// OpenCode Go requires a User-Agent header.
 	userAgentProduct = "chronicler-engine"
 	engineVersion    = "0.1.0"
 	userAgent        = userAgentProduct + "/" + engineVersion
-	// openRouterReferer accompanies X-Title for OpenRouter usage rankings.
-	openRouterReferer = "https://github.com/chronicler-engine"
-	// maxResponseBytes bounds decoded HTTP response bodies so compressed payloads cannot exhaust memory.
-	maxResponseBytes = 16 << 20
-	// defaultConnectTimeout bounds TCP dial time separately from the per-call context deadline.
-	defaultConnectTimeout = 20 * time.Second
-	defaultKeepAlive      = 30 * time.Second
-	// unsavedConnectionOwner matches the session-header fallback when testing an unsaved form.
+	// OpenRouter uses HTTP-Referer alongside X-Title for usage rankings.
+	openRouterReferer      = "https://github.com/chronicler-engine"
+	maxResponseBytes       = 16 << 20
+	defaultConnectTimeout  = 20 * time.Second
+	defaultKeepAlive       = 30 * time.Second
 	unsavedConnectionOwner = "unsaved-connection"
 )
 
-// gameSessionNamespace is fixed so a Game keeps the same UUIDv5 session ID across restarts.
 var gameSessionNamespace = [16]byte{
 	0x63, 0x68, 0x72, 0x6f, 0x6e, 0x69, 0x63, 0x6c,
 	0x65, 0x72, 0x2d, 0x67, 0x61, 0x6d, 0x65, 0x31,
 }
 
-// Client makes the calls. One Client serves every Connection so connections are pooled.
 type Client struct {
 	http *http.Client
 }
 
-// New returns a Client. When h is nil, it builds a shared pooled transport with an explicit
-// dial timeout and no client-level Timeout so CallTimeoutSecs on the context governs each call.
+// Leave http.Client.Timeout unset so each call's context deadline governs it.
 func New(h *http.Client) *Client {
 	if h == nil {
 		h = &http.Client{Transport: defaultTransport()}
@@ -97,8 +88,6 @@ type providerRouting struct {
 	Order          []string `json:"order"`
 }
 
-// Complete posts one non-streaming chat-completions request. A context cancellation or
-// deadline comes back as the context error so the caller can distinguish timeout from Stop.
 func (c *Client) Complete(ctx context.Context, req ports.ModelRequest) (ports.ModelReply, error) {
 	conn := req.Connection
 	raw, err := buildPayload(req)
@@ -122,7 +111,13 @@ func (c *Client) Complete(ctx context.Context, req ports.ModelRequest) (ports.Mo
 		return reply, transportFailure(ctx, err, url, "Failed to read response body", reply.RawRequest)
 	}
 	if response.StatusCode < 200 || response.StatusCode > 299 {
-		return reply, &ports.ModelError{Kind: ports.ErrHTTP, Status: response.StatusCode, Detail: head(string(data)), RawRequest: reply.RawRequest}
+		return reply, &ports.ModelError{
+			Kind:       ports.ErrHTTP,
+			Status:     response.StatusCode,
+			Detail:     head(string(data)),
+			RetryAfter: parseRetryAfter(response.Header.Get("Retry-After"), time.Now()),
+			RawRequest: reply.RawRequest,
+		}
 	}
 	reply.RawResponse = string(data)
 	parsed, err := Parse(reply.RawResponse)
@@ -174,7 +169,6 @@ func buildPayload(req ports.ModelRequest) ([]byte, error) {
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
-	// Keep XML prompt tags (<Role>, <PlayerInput>, etc.) literal rather than \u003c-escaped.
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(body); err != nil {
 		return nil, err
@@ -187,8 +181,6 @@ func setRequestHeaders(httpReq *http.Request, req ports.ModelRequest) {
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept-Encoding", "gzip, deflate")
 	httpReq.Header.Set("User-Agent", userAgent)
-	// Providers without a key environment variable never receive an Authorization header,
-	// even when a key happens to be stored on the Connection.
 	if conn.APIKeyEnvVar() != "" && req.APIKey != "" {
 		httpReq.Header.Set("Authorization", "Bearer "+req.APIKey)
 	}
@@ -219,16 +211,13 @@ func gameSession(gameID ident.GameID) string {
 	_, _ = h.Write(name[:])
 	var sum [20]byte
 	h.Sum(sum[:0])
-	// Stamp UUIDv5 version (5) and RFC 9562 variant (10xx).
 	sum[6] = (sum[6] & 0x0f) | 0x50
 	sum[8] = (sum[8] & 0x3f) | 0x80
 	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x",
 		sum[0:4], sum[4:6], sum[6:8], sum[8:10], sum[10:16])
 }
 
-// readResponseBody decodes gzip and deflate responses explicitly because setting
-// Accept-Encoding on the request disables net/http's automatic decompression,
-// capping the decoded stream at maxResponseBytes.
+// Setting Accept-Encoding disables net/http's automatic decompression.
 func readResponseBody(resp *http.Response) ([]byte, error) {
 	var reader io.Reader = resp.Body
 	switch strings.ToLower(strings.TrimSpace(resp.Header.Get("Content-Encoding"))) {
@@ -260,7 +249,48 @@ func readResponseBody(resp *http.Response) ([]byte, error) {
 	return data, nil
 }
 
-// transportFailure keeps a context error as it is, so the caller can tell a timeout from a Stop.
+func parseRetryAfter(header string, now time.Time) time.Duration {
+	s := strings.TrimSpace(header)
+	if s == "" {
+		return 0
+	}
+	if !strings.HasPrefix(s, "+") {
+		secs, err := strconv.ParseInt(s, 10, 64)
+		if err == nil {
+			if secs <= 0 {
+				return 0
+			}
+			const maxSecs = math.MaxInt64 / int64(time.Second)
+			if secs > maxSecs {
+				return time.Duration(math.MaxInt64)
+			}
+			return time.Duration(secs) * time.Second
+		}
+		if errors.Is(err, strconv.ErrRange) && isASCIIDigits(s) {
+			return time.Duration(math.MaxInt64)
+		}
+	}
+	if when, err := http.ParseTime(s); err == nil {
+		if d := when.Sub(now); d > 0 {
+			return d
+		}
+	}
+	return 0
+}
+
+func isASCIIDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := range len(s) {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// Return ctx.Err() unwrapped so the caller can distinguish timeout from Stop.
 func transportFailure(ctx context.Context, err error, url, step, rawRequest string) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -268,7 +298,6 @@ func transportFailure(ctx context.Context, err error, url, step, rawRequest stri
 	return &ports.ModelError{Kind: ports.ErrNetwork, URL: url, Detail: step + ": " + err.Error(), RawRequest: rawRequest}
 }
 
-// head is the start of a body, cut at a character boundary.
 func head(body string) string {
 	if len(body) <= failureBodyHeadBytes {
 		return body
@@ -282,7 +311,6 @@ func head(body string) string {
 
 func isBoundary(s string, i int) bool { return i >= len(s) || s[i]&0xC0 != 0x80 }
 
-// ParsedAnswer is the extracted text, cutoff flag, and token usage from a 200 response.
 type ParsedAnswer struct {
 	Text           string
 	StoppedAtLimit bool
@@ -326,8 +354,6 @@ type response struct {
 	Usage *responseUsage `json:"usage"`
 }
 
-// Parse reads the body of a 200 answer. Only string `choices[0].message.content` can
-// become the answer: reasoning and reasoning_content channels are ignored.
 func Parse(raw string) (ParsedAnswer, error) {
 	trimmed := strings.TrimLeftFunc(raw, unicode.IsSpace)
 	var r response

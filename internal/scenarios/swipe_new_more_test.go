@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -179,17 +180,19 @@ func TestRetryLLMFailureSetsFailed(t *testing.T) {
 
 // [docs/specs/swipe_new.md] SCENARIO: 19
 func TestRetryEmptyNarrationSetsFailed(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t)
-	a.Model.Queue("narration", mock.Reply{Text: "First."}, mock.Reply{Text: "   "})
-	a.Run("look")
-	retryLast(t, a)
-	if st := a.Status(); !strings.Contains(st, `data-status="failed"`) || !strings.Contains(strings.ToLower(st), "empty") {
-		t.Fatalf("status = %s", st)
-	}
-	if last := a.Last(); last.SwipeCount != 1 {
-		t.Fatalf("swipes changed = %+v", last)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		a := harness.New(t)
+		empty := mock.Reply{Text: "   "}
+		a.Model.Queue("narration", mock.Reply{Text: "First."}, empty, empty, empty, empty)
+		a.Run("look")
+		retryLast(t, a)
+		if st := a.Status(); !strings.Contains(st, `data-status="failed"`) || !strings.Contains(strings.ToLower(st), "empty") {
+			t.Fatalf("status = %s", st)
+		}
+		if last := a.Last(); last.SwipeCount != 1 {
+			t.Fatalf("swipes changed = %+v", last)
+		}
+	})
 }
 
 // [docs/specs/swipe_new.md] SCENARIO: 20
@@ -477,7 +480,7 @@ func TestEventRetryRunsQuantifierThatMovesPlayerThenRunsOptionsWhenOn(t *testing
 	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
 		harness.TwoRoomsSeed(false)(s)
 		s.Worlds[0].OptionsAlwaysOn = true
-		// Would fire in the Room that the retry moves to, so a new event Narration would show.
+		// Seeded for room_1 to verify event retries do not fire triggers when moving there.
 		s.Worlds[0].Triggers = []world.Trigger{{
 			Key: "back_home", RoomID: "room_1", Narration: &world.TriggerNarration{Name: "Home", Direction: "A door creaks."},
 		}}
@@ -519,7 +522,6 @@ func TestEventRetryRunsQuantifierThatMovesPlayerThenRunsOptionsWhenOn(t *testing
 		t.Fatalf("options-dock = %s, want Set A One", dock)
 	}
 
-	// Same Game with OptionsAlwaysOn off and an older set in the dock.
 	ctx := context.Background()
 	g, err := a.Store.Game(ctx, a.Game)
 	if err != nil {

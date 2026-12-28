@@ -256,9 +256,7 @@ CREATE INDEX llm_messages_game ON llm_messages(game_id, id DESC);
 CREATE INDEX llm_messages_role ON llm_messages(role, id DESC);
 `
 
-// objectiveCheckSQL adds the Objective check: its slot, its preset in Mode defaults and Games,
-// and the new values of the preset kind and of the Role and call kind of a call record. SQLite
-// cannot change a CHECK, so the two tables are made again; the conversion moves their rows.
+// SQLite cannot alter a CHECK constraint in place, so these tables are rebuilt and their rows moved by the conversion.
 const objectiveCheckSQL = `
 ALTER TABLE settings ADD COLUMN slot_objective_check TEXT NOT NULL DEFAULT '';
 ALTER TABLE mode_defaults ADD COLUMN objective_check_preset TEXT NOT NULL DEFAULT 'objective_check_default';
@@ -299,4 +297,8 @@ CREATE TABLE llm_messages (
 );
 CREATE INDEX llm_messages_game ON llm_messages(game_id, id DESC);
 CREATE INDEX llm_messages_role ON llm_messages(role, id DESC);
+`
+
+const llmDurationSQL = `
+ALTER TABLE llm_messages ADD COLUMN duration_ms INTEGER NOT NULL DEFAULT 0 CHECK (duration_ms >= 0);
 `

@@ -8,7 +8,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// CallKind identifies the specific call kind recorded in an LLM message.
 type CallKind string
 
 const (
@@ -22,7 +21,6 @@ const (
 	CallRewrite        CallKind = "rewrite"
 )
 
-// Label returns the glossary label shown for a recorded call kind.
 func (k CallKind) Label() string {
 	switch k {
 	case CallNarration:
@@ -46,7 +44,6 @@ func (k CallKind) Label() string {
 	}
 }
 
-// CardChangeOrigin says who produced a Card change.
 type CardChangeOrigin string
 
 const (
@@ -54,7 +51,6 @@ const (
 	OriginPlayer       CardChangeOrigin = "player"
 )
 
-// CardTargetKind says whether a Card change targets a Character or a Persona.
 type CardTargetKind string
 
 const (
@@ -62,7 +58,6 @@ const (
 	CardPersona   CardTargetKind = "persona"
 )
 
-// CardField names the card field modified by a Card change.
 type CardField string
 
 const (
@@ -72,7 +67,6 @@ const (
 	FieldRelationship CardField = "relationship"
 )
 
-// Draft is one Rewrite text belonging to a RewriteRequest.
 type Draft struct {
 	ID        ident.DraftID
 	Text      string
@@ -80,8 +74,7 @@ type Draft struct {
 	CreatedAt time.Time
 }
 
-// RewriteRequest is one player Rewrite request and its Drafts in order. ShownDraft is a 0-based
-// index into Drafts, or -1 when Drafts is empty.
+// ShownDraft is a 0-based index into Drafts, or -1 when Drafts is empty.
 type RewriteRequest struct {
 	ID         ident.RequestID
 	Text       string
@@ -89,13 +82,11 @@ type RewriteRequest struct {
 	Drafts     []Draft
 }
 
-// RewriteChat is the ordered Rewrite requests for one Message.
 type RewriteChat struct {
 	MessageID ident.MessageID
 	Requests  []RewriteRequest
 }
 
-// MemoryEntry is an immutable Story memory record owned by one Swipe.
 type MemoryEntry struct {
 	ID               ident.MemoryEntryID
 	OwningMessageID  ident.MessageID
@@ -110,7 +101,6 @@ type MemoryEntry struct {
 	Position         int
 }
 
-// NewMemoryEntry carries the fields of an immutable Memory entry to save on a Swipe.
 type NewMemoryEntry struct {
 	FirstMessageID ident.MessageID
 	LastMessageID  ident.MessageID
@@ -122,7 +112,6 @@ type NewMemoryEntry struct {
 	Position       int
 }
 
-// CardChange is one lasting edit to a Character or Persona card within a single Game.
 // OwningMessageID and OwningSwipeIndex are nil for unowned player edits.
 type CardChange struct {
 	ID               ident.CardChangeID
@@ -143,7 +132,6 @@ type CardChange struct {
 	CreatedAt        time.Time
 }
 
-// NewCardChange carries the fields of a Card change to save.
 type NewCardChange struct {
 	Origin          CardChangeOrigin
 	SourceMessageID ident.MessageID
@@ -158,8 +146,6 @@ type NewCardChange struct {
 	NewText         string
 }
 
-// Checked returns c with its Origin, or with fallback when c names none. It fails on an origin,
-// target, field or partner that does not exist.
 func (c NewCardChange) Checked(fallback CardChangeOrigin) (NewCardChange, error) {
 	if c.Origin == "" {
 		c.Origin = fallback
@@ -167,7 +153,6 @@ func (c NewCardChange) Checked(fallback CardChangeOrigin) (NewCardChange, error)
 	return c, checkCardChange(c.Origin, c.TargetKind, c.Field, c.PartnerKind)
 }
 
-// Validate fails on a stored change whose origin, target, field or partner does not exist.
 func (c CardChange) Validate() error {
 	return checkCardChange(c.Origin, c.TargetKind, c.Field, c.PartnerKind)
 }
@@ -190,7 +175,6 @@ func checkCardChange(origin CardChangeOrigin, target CardTargetKind, field CardF
 	return nil
 }
 
-// LLMMessage is the stored record of one model call. RawRequest and RawResponse hold JSON bytes.
 type LLMMessage struct {
 	ID                int64
 	GameID            *ident.GameID
@@ -200,6 +184,7 @@ type LLMMessage struct {
 	Provider          string
 	Model             string
 	At                time.Time
+	DurationMS        int64
 	RawRequest        []byte
 	RawResponse       []byte
 	ParsedText        string
@@ -207,7 +192,6 @@ type LLMMessage struct {
 	UnpromptedEntries []string
 }
 
-// Validate fails on a record whose Role or call kind does not exist.
 func (m LLMMessage) Validate() error {
 	switch m.Role {
 	case failure.Narrator, failure.Quantifier, failure.ObjectiveCheck, failure.Options, failure.Trigger, failure.StoryMemory:
@@ -219,6 +203,9 @@ func (m LLMMessage) Validate() error {
 		CallStoryMemory, CallRewrite:
 	default:
 		return fmt.Errorf("invalid call kind %q", m.Kind)
+	}
+	if m.DurationMS < 0 {
+		return fmt.Errorf("invalid duration_ms %d", m.DurationMS)
 	}
 	return nil
 }

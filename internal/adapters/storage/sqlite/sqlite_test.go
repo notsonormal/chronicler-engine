@@ -386,21 +386,21 @@ func TestAGameThatNamesDeletedPresetsIsReadAndReset(t *testing.T) {
 	}
 }
 
-func TestMigration11AddsSwipeStartPremiseAndPersistsWorldAndSwipe(t *testing.T) {
+func TestMigration12AddsSwipeStartPremiseAndPersistsWorldAndSwipe(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	dbPath := filepath.Join(t.TempDir(), "v10.db")
+	dbPath := filepath.Join(t.TempDir(), "v11.db")
 	raw, err := sql.Open("sqlite", dbPath)
-	memstore.WantOK(t, "open raw v10", err)
+	memstore.WantOK(t, "open raw v11", err)
 	raw.SetMaxOpenConns(1)
 	for _, m := range sqlite.Migrations() {
-		if m.Version <= 10 {
+		if m.Version <= 11 {
 			if _, err := raw.ExecContext(ctx, m.SQL); err != nil {
 				t.Fatalf("migration %d: %v", m.Version, err)
 			}
 		}
 	}
-	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 10"); err != nil {
+	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 11"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := raw.ExecContext(ctx, `INSERT INTO worlds(world_key,name,description,global_rules,default_room_image,default_scenario_id,
@@ -424,10 +424,10 @@ func TestMigration11AddsSwipeStartPremiseAndPersistsWorldAndSwipe(t *testing.T) 
 		VALUES(1,0,'Old opening.',1,0,0,'','','','','','{"current_room_id":"start","added_rooms":{},"characters_present":[],"encounters":{},"fired_triggers":[],"loaded_entries":{"characters":{},"lore":{}},"objectives":{}}')`); err != nil {
 		t.Fatal(err)
 	}
-	memstore.WantOK(t, "close raw v10", raw.Close())
+	memstore.WantOK(t, "close raw v11", raw.Close())
 
 	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-	memstore.WantOK(t, "OpenSQLite migrates v10 to v11", err)
+	memstore.WantOK(t, "OpenSQLite migrates v11 to v12", err)
 	t.Cleanup(func() { _ = st.Close() })
 
 	oldMsgs, err := st.Story(ctx, 1)

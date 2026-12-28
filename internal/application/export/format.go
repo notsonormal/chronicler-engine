@@ -12,8 +12,7 @@ import (
 
 const SchemaVersion = 2
 
-// Every non-omitempty slice and map field must be initialized non-nil (so it marshals as [] or {},
-// never null), and every timestamp string uses UTC time.RFC3339Nano.
+// Non-omitempty slices and maps must be non-nil ([] or {}, never null); timestamps use UTC time.RFC3339Nano.
 type GameExport struct {
 	SchemaVersion int              `json:"schema_version"`
 	ExportedAt    string           `json:"exported_at"`
@@ -236,7 +235,6 @@ type CardChange struct {
 	CreatedAt        string                 `json:"created_at"`
 }
 
-// Invalid or empty raw payloads serialize as null or a JSON string rather than failing export encoding.
 type LLMMessage struct {
 	ID                int64           `json:"id"`
 	GameID            *ident.GameID   `json:"game_id,omitempty"`
@@ -246,6 +244,7 @@ type LLMMessage struct {
 	Provider          string          `json:"provider"`
 	Model             string          `json:"model"`
 	At                string          `json:"at"`
+	DurationMS        int64           `json:"duration_ms"`
 	RawRequest        json.RawMessage `json:"raw_request"`
 	RawResponse       json.RawMessage `json:"raw_response"`
 	ParsedText        string          `json:"parsed_text"`

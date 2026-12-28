@@ -22,14 +22,17 @@ import (
 
 func ageSchema(t *testing.T, raw *sql.DB, version int) {
 	t.Helper()
+	if version < 12 {
+		execAll(t, raw, "ALTER TABLE swipes DROP COLUMN start_premise")
+	}
+	if version < 11 {
+		execAll(t, raw, "ALTER TABLE llm_messages DROP COLUMN duration_ms")
+	}
 	if version < 10 {
 		execAll(t, raw,
 			"ALTER TABLE settings DROP COLUMN slot_objective_check",
 			"ALTER TABLE mode_defaults DROP COLUMN objective_check_preset",
 			"ALTER TABLE games DROP COLUMN preset_objective_check")
-	}
-	if version < 11 {
-		execAll(t, raw, "ALTER TABLE swipes DROP COLUMN start_premise")
 	}
 	execAll(t, raw, fmt.Sprintf("PRAGMA user_version = %d", version))
 }
@@ -74,6 +77,16 @@ func tableShape(t *testing.T, raw *sql.DB, table string) []string {
 	out = append(out, lines(t, raw, "SELECT * FROM pragma_foreign_key_list(?)", table)...)
 	return append(out, lines(t, raw, `SELECT type, name, sql FROM sqlite_master
 		WHERE tbl_name = ? AND type IN ('index','trigger') ORDER BY name`, table)...)
+}
+
+// Omits duration_ms and column info because openConverted also runs migration 11.
+func llmTableShape(t *testing.T, raw *sql.DB) []string {
+	t.Helper()
+	const cols = "id,game_id,role,kind,connection_name,provider,model,called_at,raw_request,raw_response,parsed_text,error_text,unprompted_entries"
+	out := lines(t, raw, "SELECT "+cols+" FROM llm_messages ORDER BY id")
+	out = append(out, lines(t, raw, "SELECT * FROM pragma_foreign_key_list(?)", "llm_messages")...)
+	return append(out, lines(t, raw, `SELECT type, name, sql FROM sqlite_master
+		WHERE tbl_name = ? AND type IN ('index','trigger') ORDER BY name`, "llm_messages")...)
 }
 
 type agedSettings struct {
@@ -143,15 +156,18 @@ func TestOpeningAnOlderDatabaseKeepsEveryPresetAndLLMMessage(t *testing.T) {
 			SELECT 13 + i + i/10, 3, 'narrator', 'narration', 'n', 'mock', 'm', 't', 'p' || i, '' FROM n`,
 		"DELETE FROM llm_messages WHERE id = 500",
 	}})
-	presets, calls := tableShape(t, raw, "presets"), tableShape(t, raw, "llm_messages")
+	presets, calls := tableShape(t, raw, "presets"), llmTableShape(t, raw)
 
 	st, _ := openConverted(t, path)
 
-	for table, before := range map[string][]string{"presets": presets, "llm_messages": calls} {
-		after := tableShape(t, raw, table)
-		if !slices.Equal(before, after) {
-			t.Errorf("%s changed:\nbefore %s\nafter  %s", table, strings.Join(before, "\n"), strings.Join(after, "\n"))
-		}
+	if after := tableShape(t, raw, "presets"); !slices.Equal(presets, after) {
+		t.Errorf("presets changed:\nbefore %s\nafter  %s", strings.Join(presets, "\n"), strings.Join(after, "\n"))
+	}
+	if after := llmTableShape(t, raw); !slices.Equal(calls, after) {
+		t.Errorf("llm_messages changed:\nbefore %s\nafter  %s", strings.Join(calls, "\n"), strings.Join(after, "\n"))
+	}
+	if nonZero := lines(t, raw, "SELECT id FROM llm_messages WHERE duration_ms <> 0"); len(nonZero) != 0 {
+		t.Errorf("migrated llm_messages with non-zero duration_ms: %v", nonZero)
 	}
 	if got := lines(t, raw, "PRAGMA foreign_key_check"); len(got) != 0 {
 		t.Errorf("broken foreign keys: %v", got)

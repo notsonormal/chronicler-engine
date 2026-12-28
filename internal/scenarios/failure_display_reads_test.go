@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -36,11 +37,9 @@ func TestAnUnreadableGameWhileTheJobChoosesAHookPresetEndsTheJobWithAFailureLine
 func TestAReadThatFailsInAJobShowsTheMissingDataLineWithTheNameOfItsRecord(t *testing.T) {
 	t.Parallel()
 	rows := []struct {
-		name string
-		// The read fails once the call of this kind has started; with none, before the Action.
-		call   string
-		method string
-		// The calls of the method that still pass.
+		name               string
+		call               string
+		method             string
 		pass               int
 		record             string
 		narrations, inputs int
@@ -164,19 +163,22 @@ func TestAFailedStateUpdateShowsTheContradictionLineAndKeepsTheText(t *testing.T
 
 // [docs/specs/failure_display.md] SCENARIO: 18
 func TestAFailureLineThatCannotBeSavedLeavesTheGameIdleWithNoFailureLine(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t)
-	release := a.Held("look", httpFailure(429, "slow down"))
-	a.Faults.Fail("SetFailure", errors.New("the failure line is refused"))
-	release()
-	a.Done()
-	body := a.Status()
-	if !strings.Contains(body, `data-status="idle"`) || strings.Contains(body, "failed") {
-		t.Errorf("the status is not Ready with no line: %s", body)
-	}
-	if a.Inputs() != 0 || a.Narrations() != 1 {
-		t.Errorf("the story log: %+v", a.Rows())
-	}
+	synctest.Test(t, func(t *testing.T) {
+		a := harness.New(t)
+		rate := httpFailure(429, "slow down")
+		release := a.Held("look", rate)
+		a.Model.Queue("narration", rate, rate, rate)
+		a.Faults.Fail("SetFailure", errors.New("the failure line is refused"))
+		release()
+		a.Done()
+		body := a.Status()
+		if !strings.Contains(body, `data-status="idle"`) || strings.Contains(body, "failed") {
+			t.Errorf("the status is not Ready with no line: %s", body)
+		}
+		if a.Inputs() != 0 || a.Narrations() != 1 {
+			t.Errorf("the story log: %+v", a.Rows())
+		}
+	})
 }
 
 // [docs/specs/failure_display.md] SCENARIO: 19
@@ -223,8 +225,6 @@ func TestAJobPanicSavesTheInternalErrorLineFreesTheGameAndStoresNothingOfTheJob(
 	})
 }
 
-// PARTIAL: the first half (a panic in the Quantifier after the Narration is saved). The second
-// half (an Options tail panic near a cut) needs story-memory write-ahead, which is a later slice.
 // [docs/specs/failure_display.md] SCENARIO: 27
 func TestAPanicAfterTheTextSaveKeepsTheSavedTextAndSavesTheInternalErrorLine(t *testing.T) {
 	t.Parallel()

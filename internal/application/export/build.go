@@ -15,7 +15,7 @@ import (
 
 func ts(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
 
-// list returns a non-nil copy of in, so that an empty list marshals as [] and not as null.
+// Uses []T{} rather than slices.Clone so nil slices still marshal as [] instead of null.
 func list[T any](in []T) []T { return append([]T{}, in...) }
 
 type swipeKey struct {
@@ -258,7 +258,7 @@ func exportCall(m story.LLMMessage) (LLMMessage, error) {
 	}
 	out := LLMMessage{
 		ID: m.ID, Role: m.Role, Kind: m.Kind, ConnectionName: m.ConnectionName, Provider: m.Provider, Model: m.Model,
-		At: ts(m.At), RawRequest: req, RawResponse: resp, ParsedText: m.ParsedText,
+		At: ts(m.At), DurationMS: m.DurationMS, RawRequest: req, RawResponse: resp, ParsedText: m.ParsedText,
 		Error: m.Error, UnpromptedEntries: m.UnpromptedEntries,
 	}
 	if m.GameID != nil {

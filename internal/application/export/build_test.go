@@ -59,7 +59,7 @@ func aGame() ports.GameRecords {
 		},
 		LLMMessages: []story.LLMMessage{
 			{ID: 1, At: at, RawRequest: []byte(" \n\t "), RawResponse: []byte("not-json{!")},
-			{ID: 2, At: at, RawRequest: []byte(`{"a":1}`)},
+			{ID: 2, At: at, DurationMS: 4200, RawRequest: []byte(`{"a":1}`)},
 		},
 	}
 }
@@ -131,6 +131,9 @@ func TestARawPayloadThatIsNotJSONBecomesNullOrAString(t *testing.T) {
 		if string(got.RawRequest) != want[0] || string(got.RawResponse) != want[1] {
 			t.Errorf("call %d = %s, %s, want %v", i, got.RawRequest, got.RawResponse, want)
 		}
+	}
+	if exp.LLMMessages[0].DurationMS != 0 || exp.LLMMessages[1].DurationMS != 4200 {
+		t.Errorf("durations = %d, %d, want 0, 4200", exp.LLMMessages[0].DurationMS, exp.LLMMessages[1].DurationMS)
 	}
 }
 

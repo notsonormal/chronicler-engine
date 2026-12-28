@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
@@ -665,46 +666,53 @@ func TestAutoplayActionAfterStopBetweenJobsKeepsItsGame(t *testing.T) {
 
 // [docs/specs/autoplay.md] SCENARIO: 30
 func TestAutoplayRunOnGameWithOldFailureLinePlaysBudgetAndClearsLine(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t)
-	a.Model.Queue("narration",
-		httpFailure(429, "rate limited"),
-		mock.Reply{Text: "I check the stairs."},
-		mock.Reply{Text: "The stairs wind down into shadow."},
-	)
-	a.Run("look")
-	harness.CheckFailed(t, a.Status(), "Too many requests. Wait a moment and try again.", "rate limited")
+	synctest.Test(t, func(t *testing.T) {
+		a := harness.New(t)
+		rate := httpFailure(429, "rate limited")
+		a.Model.Queue("narration",
+			rate, rate, rate, rate,
+			mock.Reply{Text: "I check the stairs."},
+			mock.Reply{Text: "The stairs wind down into shadow."},
+		)
+		a.Run("look")
+		harness.CheckFailed(t, a.Status(), "Too many requests. Wait a moment and try again.", "rate limited")
 
-	autoplayStart(t, a, url.Values{"cycles": {"1"}})
-	a.Done()
+		autoplayStart(t, a, url.Values{"cycles": {"1"}})
+		a.Done()
 
-	autoplayCheckKindsAndTexts(t,
-		autoplayStoryAfterOpening(t, a, a.Game),
-		[]story.MessageKind{story.MessageImpersonateInput, story.MessageNarration},
-		[]string{"I check the stairs.", "The stairs wind down into shadow."},
-	)
-	st := a.Status()
-	if !strings.Contains(st, `data-status="idle"`) || strings.Contains(st, "status-error-popover") {
-		t.Errorf("status after run = %s, want Ready with no failure line", st)
-	}
+		autoplayCheckKindsAndTexts(t,
+			autoplayStoryAfterOpening(t, a, a.Game),
+			[]story.MessageKind{story.MessageImpersonateInput, story.MessageNarration},
+			[]string{"I check the stairs.", "The stairs wind down into shadow."},
+		)
+		st := a.Status()
+		if !strings.Contains(st, `data-status="idle"`) || strings.Contains(st, "status-error-popover") {
+			t.Errorf("status after run = %s, want Ready with no failure line", st)
+		}
+	})
 }
 
 // [docs/specs/autoplay.md] SCENARIO: 31
 func TestAutoplayFailedImpersonateJobEndsRunAndStoresNothing(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t)
-	a.Model.Queue("narration", httpFailure(429, "rate limited"))
+	synctest.Test(t, func(t *testing.T) {
+		a := harness.New(t)
+		rate := httpFailure(429, "rate limited")
+		a.Model.Queue("narration", rate, rate, rate, rate)
 
-	autoplayStart(t, a, url.Values{"cycles": {"3"}})
-	a.Done()
+		autoplayStart(t, a, url.Values{"cycles": {"3"}})
+		a.Done()
 
-	if got := autoplayStoryAfterOpening(t, a, a.Game); len(got) != 0 {
-		t.Errorf("story after failed Impersonate = %+v, want empty", got)
-	}
-	harness.CheckFailed(t, a.Status(), "Too many requests. Wait a moment and try again.", "rate limited")
-	if calls := autoplayNarrationRequests(a); len(calls) != 1 {
-		t.Errorf("narrator calls = %d, want 1", len(calls))
-	}
+		if got := autoplayStoryAfterOpening(t, a, a.Game); len(got) != 0 {
+			t.Errorf("story after failed Impersonate = %+v, want empty", got)
+		}
+		harness.CheckFailed(t, a.Status(), "Too many requests. Wait a moment and try again.", "rate limited")
+		if calls := autoplayNarrationRequests(a); len(calls) != 4 {
+			t.Errorf("narrator calls = %d, want 4", len(calls))
+		}
+		if msgs := a.CallsOf(failure.Narrator); len(msgs) != 1 {
+			t.Errorf("recorded narrator messages = %d, want 1", len(msgs))
+		}
+	})
 }
 
 // [docs/specs/autoplay.md] SCENARIO: 32
@@ -726,7 +734,7 @@ func TestAutoplayGameSettingsSaveRefusedBeforePresetChecks(t *testing.T) {
 
 	form := autoplayGameSettingsForm(g, g.DisplayName)
 	form.Set("narrator_mode", "interactive_fiction")
-	form.Set("system_preset_id", "system_default") // Novel-only preset, invalid in IF mode.
+	form.Set("system_preset_id", "system_default")
 	rec := a.Post("/games/"+a.Game.String()+"/settings", form)
 
 	close(gate)

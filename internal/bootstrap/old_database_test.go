@@ -22,8 +22,6 @@ const (
 	migratedWritingStyle = "Write plain prose that prefers the specific and understated over the dramatic and general, with subverted turns of phrase and a pinch of dry humor."
 )
 
-// activeObjectives is the FROM clause over the Objectives in the active Swipe of the newest
-// Message of a Game.
 func activeObjectives(game int) string {
 	return fmt.Sprintf(`FROM messages m JOIN swipes s ON s.message_id=m.id AND s.idx=m.active_swipe_index,
 		json_each(s.state, '$.objectives') o WHERE m.id=(SELECT MAX(id) FROM messages WHERE game_id=%d)`, game)
@@ -34,7 +32,6 @@ func objectiveCounts(game int) string {
 		activeObjectives(game) + " GROUP BY 1 ORDER BY 1)"
 }
 
-// activeNarrationCount is the Narration count in the active Swipe of a Game's newest Message.
 func activeNarrationCount(game int) string {
 	return fmt.Sprintf(`SELECT json_extract(s.state, '$.narration_count') FROM messages m
 		JOIN swipes s ON s.message_id=m.id AND s.idx=m.active_swipe_index
@@ -70,9 +67,10 @@ func TestAnOlderDatabaseOpensWithItsGamesAndPlays(t *testing.T) {
 	if version != 5 {
 		t.Fatalf("dump schema version = %d, want 5", version)
 	}
-	// Every column of the player's presets and of the model call records, which a later version
-	// copies into new tables.
-	kept := []string{"SELECT * FROM presets ORDER BY id", "SELECT * FROM llm_messages WHERE id<=20 ORDER BY id"}
+	kept := []string{
+		"SELECT * FROM presets ORDER BY id",
+		"SELECT id, game_id, role, kind, connection_name, provider, model, called_at, raw_request, raw_response, parsed_text, error_text, unprompted_entries FROM llm_messages WHERE id<=20 ORDER BY id",
+	}
 	before := make([][]string, len(kept))
 	for i, query := range kept {
 		before[i] = dumpRows(ctx, t, load, query)
@@ -117,20 +115,16 @@ func TestAnOlderDatabaseOpensWithItsGamesAndPlays(t *testing.T) {
 		{"SELECT json_extract(a.value, '$.enabled') FROM settings s, json_each(s.agents) a WHERE json_extract(a.value, '$.name')='objective_check'", "1"},
 		{"SELECT c.provider FROM settings s JOIN connections c ON c.id=s.slot_narration WHERE c.id=s.slot_quantifier", "Mock"},
 		{"SELECT COUNT(*) FROM llm_messages", "20"},
-		// Messages and Swipes of each Game, the Room it is in, and the author's Swipes of its opening.
+		{"SELECT COUNT(*) FROM llm_messages WHERE duration_ms=0", "20"},
 		{"SELECT group_concat(n, '|') FROM (SELECT m.game_id || ':' || COUNT(DISTINCT m.id) || '/' || COUNT(*) n FROM messages m JOIN swipes s ON s.message_id=m.id GROUP BY m.game_id ORDER BY m.game_id)", "1:6/9|2:11/13|3:1/2|4:1/1|5:1/2"},
 		{"SELECT group_concat(room, '|') FROM (SELECT json_extract(s.state, '$.current_room_id') room FROM messages m JOIN swipes s ON s.message_id=m.id AND s.idx=m.active_swipe_index WHERE m.id IN (SELECT MAX(id) FROM messages GROUP BY game_id) ORDER BY m.game_id)", "center_plaza|ethans_den|mall_front|start|front_gates"},
 		{"SELECT group_concat(a, '|') FROM (SELECT group_concat(s.authored, '' ORDER BY s.idx) a FROM messages m JOIN swipes s ON s.message_id=m.id WHERE m.kind='opening_narration' GROUP BY m.id ORDER BY m.game_id)", "1110|111|11|1|10"},
 		{"SELECT COUNT(*) FROM messages m JOIN swipes s ON s.message_id=m.id WHERE m.kind<>'opening_narration' AND s.authored<>0", "0"},
-		// The Narration count of each Game, from the newest Message of its story.
 		{activeNarrationCount(1), "3"},
 		{activeNarrationCount(2), "5"},
 		{activeNarrationCount(3), "0"},
 		{activeNarrationCount(4), "0"},
 		{activeNarrationCount(5), "1"},
-		// The Objective state of each Game, from the newest Message of its story.
-		// Game 1's current Objective is one that the shipped The PK Girl renamed. The new one dates
-		// from the start of the two old ones that it replaced.
 		{objectiveCounts(1), "current=1,done=9,waiting=9"},
 		{currentObjectives(1), "the_plaza narrations=0 started_at=3"},
 		{objectiveCounts(2), "done=19"},
@@ -138,10 +132,8 @@ func TestAnOlderDatabaseOpensWithItsGamesAndPlays(t *testing.T) {
 		{currentObjectives(3), "an_evening_at_the_mall narrations=0 started_at=0"},
 		{objectiveCounts(4), "<nil>"},
 		{objectiveCounts(5), "<nil>"},
-		// An older state, from which a Retry starts.
 		{"SELECT json_extract(state, '$.objectives.the_roof.state') || ' ' || json_extract(state, '$.objectives.the_switch.state') FROM swipes WHERE message_id=16", "current done"},
 		{"SELECT COUNT(*) FROM swipes WHERE json_type(state, '$.objective_progress') IS NOT NULL", "0"},
-		// The edited World plays in list order: each Objective needs the one before it.
 		{"SELECT json_extract(objectives, '$[0].needs') || json_extract(objectives, '$[1].needs') FROM worlds WHERE world_key='the_pk_girl_edited'", `[]["an_evening_at_the_mall"]`},
 		{"SELECT group_concat(json_extract(s.value, '$.objectives'), '') FROM worlds w, json_each(w.scenarios) s WHERE w.world_key='the_pk_girl_edited'", `["an_evening_at_the_mall"]["ethan_and_rosa"]`},
 	}
@@ -207,7 +199,6 @@ func TestAnOlderDatabaseOpensWithItsGamesAndPlays(t *testing.T) {
 	}
 }
 
-// dumpRows returns each row of the query with every column and its value.
 func dumpRows(ctx context.Context, t *testing.T, db *sql.DB, query string) []string {
 	t.Helper()
 	rows, err := db.QueryContext(ctx, query)

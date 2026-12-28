@@ -3,6 +3,7 @@ package ports
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -21,7 +22,6 @@ type Message struct {
 	Text string
 }
 
-// Nil fields mean the provider did not report that count.
 type TokenUsage struct {
 	Prompt     *int64
 	Completion *int64
@@ -29,7 +29,6 @@ type TokenUsage struct {
 	Cached     *int64
 }
 
-// String formats completion and reasoning counts as a suffix for log and failure lines.
 func (u TokenUsage) String() string {
 	switch {
 	case u.Completion != nil && u.Reasoning != nil:
@@ -48,16 +47,13 @@ type ModelRequest struct {
 	MaxTokens   int
 	Temperature *float64
 	TopP        *float64
-	// Custom holds extra sampler parameters written before engine-owned keys.
-	Custom map[string]any
-	// GameID identifies the Game for providers that group calls by Game session. Zero means no Game.
-	GameID ident.GameID
-	// Purpose names the Role or probe kind (for example "narrator", "quantifier", "connection_test").
+	// Engine-owned keys overwrite conflicting entries in Custom.
+	Custom  map[string]any
+	GameID  ident.GameID
 	Purpose string
 }
 
 type ModelReply struct {
-	// Text is the content of the answer, cleaned when wrapped with workarounds.
 	Text           string
 	StoppedAtLimit bool
 	Usage          TokenUsage
@@ -73,25 +69,24 @@ type Model interface {
 type ModelErrorKind int
 
 const (
-	// ErrHTTP is a non-2xx answer, or an error object in a 200 answer.
+	// Includes HTTP 200 responses whose JSON body contains an error object.
 	ErrHTTP ModelErrorKind = iota + 1
 	ErrNetwork
 	ErrTimeout
 	ErrEmpty
 	ErrBudgetSpent
 	ErrParse
-	// ErrTooLong is an answer that the provider cut at the output limit: a cut text is
-	// never an answer.
 	ErrTooLong
 )
 
-// Error() text is shown directly as the raw text of the failure disclosure.
+// Error() is displayed directly in the player-facing failure disclosure.
 type ModelError struct {
 	Kind                     ModelErrorKind
 	Status                   int
 	Detail                   string
 	URL                      string
 	TimeoutSecs, ElapsedSecs int
+	RetryAfter               time.Duration
 	FinishReason             string
 	ExpectedFormat           string
 	RawRequest, RawResponse  string
@@ -122,9 +117,8 @@ func (e *ModelError) Error() string {
 
 type MissingKeyError struct {
 	Connection string
-	// EnvVar is the variable that would serve, empty when the address is not the default.
-	EnvVar string
-	Detail string
+	EnvVar     string
+	Detail     string
 }
 
 func (e *MissingKeyError) Error() string { return e.Detail }

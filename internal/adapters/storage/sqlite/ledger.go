@@ -13,20 +13,18 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// ledgerStore serves model-call records and GameRecords.
 type ledgerStore struct {
 	db  *database
 	cat *catalogStore
 }
 
-// newLedgerStore builds a ledgerStore.
 func newLedgerStore(db *database, cat *catalogStore) *ledgerStore {
 	return &ledgerStore{db: db, cat: cat}
 }
 
 const (
-	llmCols       = "id,game_id,role,kind,connection_name,provider,model,called_at,raw_request,raw_response,parsed_text,error_text,unprompted_entries"
-	llmInsertCols = "game_id,role,kind,connection_name,provider,model,called_at,raw_request,raw_response,parsed_text,error_text,unprompted_entries"
+	llmCols       = "id,game_id,role,kind,connection_name,provider,model,called_at,duration_ms,raw_request,raw_response,parsed_text,error_text,unprompted_entries"
+	llmInsertCols = "game_id,role,kind,connection_name,provider,model,called_at,duration_ms,raw_request,raw_response,parsed_text,error_text,unprompted_entries"
 )
 
 func scanLLM(sc rowScanner) (story.LLMMessage, error) {
@@ -35,7 +33,7 @@ func scanLLM(sc rowScanner) (story.LLMMessage, error) {
 	var at string
 	var unp sql.NullString
 	if err := sc.Scan(&m.ID, &gid, &m.Role, &m.Kind, &m.ConnectionName, &m.Provider, &m.Model, &at,
-		&m.RawRequest, &m.RawResponse, &m.ParsedText, &m.Error, &unp); err != nil {
+		&m.DurationMS, &m.RawRequest, &m.RawResponse, &m.ParsedText, &m.Error, &unp); err != nil {
 		return m, err
 	}
 	if err := m.Validate(); err != nil {
@@ -58,7 +56,6 @@ func scanLLM(sc rowScanner) (story.LLMMessage, error) {
 	return m, nil
 }
 
-// loadCalls reads LLM rows with an optional WHERE clause and a full ORDER/LIMIT suffix.
 func loadCalls(ctx context.Context, q queryer, where string, args []any, suffix string) ([]story.LLMMessage, error) {
 	out := []story.LLMMessage{}
 	err := eachRow(ctx, q, "SELECT "+llmCols+" FROM llm_messages "+where+" "+suffix, args, func(r *sql.Rows) error {
@@ -79,7 +76,6 @@ func blob(b []byte) any {
 	return b
 }
 
-// RecordCall stores one model call; it never touches Game.Failure.
 func (l *ledgerStore) RecordCall(ctx context.Context, msg story.LLMMessage) (int64, error) {
 	if err := msg.Validate(); err != nil {
 		return 0, bad("%v", err)
@@ -109,9 +105,9 @@ func (l *ledgerStore) RecordCall(ctx context.Context, msg story.LLMMessage) (int
 		if msg.At.IsZero() {
 			at = l.db.now()
 		}
-		res, err := q.ExecContext(ctx, "INSERT INTO llm_messages("+llmInsertCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+		res, err := q.ExecContext(ctx, "INSERT INTO llm_messages("+llmInsertCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
 			gid, msg.Role, msg.Kind, msg.ConnectionName, msg.Provider, msg.Model, formatTime(at),
-			blob(msg.RawRequest), blob(msg.RawResponse), msg.ParsedText, msg.Error, unp)
+			msg.DurationMS, blob(msg.RawRequest), blob(msg.RawResponse), msg.ParsedText, msg.Error, unp)
 		if err != nil {
 			return false, err
 		}
@@ -124,7 +120,6 @@ func (l *ledgerStore) RecordCall(ctx context.Context, msg story.LLMMessage) (int
 	return id, nil
 }
 
-// LLMMessage returns one recorded model call by ID, or ErrNotFound if absent.
 func (l *ledgerStore) LLMMessage(ctx context.Context, id int64) (story.LLMMessage, error) {
 	return view(ctx, l.db, func(q queryer) (story.LLMMessage, error) {
 		m, err := scanLLM(q.QueryRowContext(ctx, "SELECT "+llmCols+" FROM llm_messages WHERE id=?", id))
@@ -135,7 +130,6 @@ func (l *ledgerStore) LLMMessage(ctx context.Context, id int64) (story.LLMMessag
 	})
 }
 
-// ListLLMMessages returns rows newest first, optionally for one Game.
 func (l *ledgerStore) ListLLMMessages(ctx context.Context, gameFilter *ident.GameID, limit int) ([]story.LLMMessage, error) {
 	if limit <= 0 {
 		limit = ports.DefaultLLMMessagesLimit
@@ -148,14 +142,12 @@ func (l *ledgerStore) ListLLMMessages(ctx context.Context, gameFilter *ident.Gam
 	})
 }
 
-// ListAllLLMMessages returns every row ascending by ID.
 func (l *ledgerStore) ListAllLLMMessages(ctx context.Context) ([]story.LLMMessage, error) {
 	return view(ctx, l.db, func(q queryer) ([]story.LLMMessage, error) {
 		return loadCalls(ctx, q, "", nil, "ORDER BY id ASC")
 	})
 }
 
-// NewestPerRole returns the newest row of each Role that has any row, across all Games.
 func (l *ledgerStore) NewestPerRole(ctx context.Context) (map[failure.Role]story.LLMMessage, error) {
 	return view(ctx, l.db, func(q queryer) (map[failure.Role]story.LLMMessage, error) {
 		rows, err := loadCalls(ctx, q, "WHERE id IN (SELECT MAX(id) FROM llm_messages GROUP BY role)", nil, "ORDER BY id")
@@ -167,8 +159,6 @@ func (l *ledgerStore) NewestPerRole(ctx context.Context) (map[failure.Role]story
 	})
 }
 
-// PruneLLMMessages keeps the newest keepPerGame rows per Game (and per NULL group), but never the
-// single newest row of any Role.
 func (l *ledgerStore) PruneLLMMessages(ctx context.Context, keepPerGame int) (int, error) {
 	if keepPerGame < 0 {
 		return 0, fmt.Errorf("%w: keepPerGame %d", errtext.ErrInvalidInput, keepPerGame)

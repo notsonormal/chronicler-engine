@@ -409,7 +409,7 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	if err != nil {
 		return skipQuantifier(jobspec.RecordWorld, err)
 	}
-	// The preset and the Connection are read with the Agent off too.
+	// Read the preset and Connection before checking agentOn so missing config still errors when disabled.
 	qPresetID := call.Settings.Presets.Quantifier
 	qPreset, err := m.b.store.Preset(ctx, qPresetID)
 	if err != nil {
@@ -437,7 +437,6 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 		}
 	}
 	latest := rows[idx].Text
-	// The text save gave the new Swipe a copy of the start state of its Job.
 	state, ok := activeSwipeState(msgs[idx])
 	if !ok {
 		return skipQuantifier(jobspec.RecordStartState, errors.New("active swipe index out of range"))
@@ -577,7 +576,6 @@ func (m *modelAdapter) Options(ctx context.Context, call jobspec.Call) (jobspec.
 	return jobspec.OptionsResult{Items: items, Log: sink.log()}, nil
 }
 
-// Trigger returns nil on read or contradiction errors so SaveQuantifierResult reports them without affecting RoleTrigger health.
 func (m *modelAdapter) Trigger(ctx context.Context, call jobspec.Call) (jobspec.TriggerResult, error) {
 	skip := jobspec.TriggerResult{Log: jobspec.CallLog{Skip: true}}
 	stashed, ok := call.Reading.State.(stashedReading)
@@ -661,7 +659,11 @@ func toCallError(err error) *jobspec.CallError {
 	if !errors.As(err, &model) {
 		return &jobspec.CallError{Failure: jobspec.CallOther, Detail: err.Error()}
 	}
-	ce := &jobspec.CallError{Status: model.Status, Detail: "LLM error: " + model.Error()}
+	ce := &jobspec.CallError{
+		Status:    model.Status,
+		Transient: calls.IsTransientFailure(err),
+		Detail:    "LLM error: " + model.Error(),
+	}
 	switch model.Kind {
 	case ports.ErrHTTP:
 		switch model.Status {

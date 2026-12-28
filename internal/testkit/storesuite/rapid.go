@@ -42,9 +42,6 @@ var sentinels = []error{
 	errtext.ErrInvalidInput,
 }
 
-// Rapid runs a differential pgregory.net/rapid state machine executing random sequences of storage
-// operations against both OpenSQLite and OpenMemory with identical Shipped data and a shared
-// stepped Clock, asserting identical errors, OnCommit counts, reads, and GameRecords.
 func Rapid(t *testing.T, design memstore.Design) {
 	t.Helper()
 	t.Run("Differential", func(t *testing.T) {
@@ -137,21 +134,21 @@ func (d *diffRunner) step(idx int) {
 
 	var errS, errM error
 	switch op {
-	case 0: // SaveWorld
+	case 0:
 		wk := d.pickWorld(idx)
 		meta := world.WorldMeta{Key: wk, Name: fmt.Sprintf("World-%d", d.nextSeq())}
 		errS = d.sq.SaveWorld(d.ctx, meta)
 		errM = d.mem.SaveWorld(d.ctx, meta)
-	case 1: // DeleteWorld
+	case 1:
 		wk := d.pickWorld(idx)
 		errS = d.sq.DeleteWorld(d.ctx, wk)
 		errM = d.mem.DeleteWorld(d.ctx, wk)
-	case 2: // SaveCharacter
+	case 2:
 		wk := d.pickWorld(idx)
 		c := world.Character{WorldKey: wk, ID: "aria", CardSheet: world.CardSheet{Name: fmt.Sprintf("Aria-%d", d.nextSeq())}}
 		errS = d.sq.SaveCharacter(d.ctx, c)
 		errM = d.mem.SaveCharacter(d.ctx, c)
-	case 3: // SavePersona (sometimes with uploaded image)
+	case 3:
 		pk := d.pickPersona(idx)
 		p := world.Persona{Key: pk, CardSheet: world.CardSheet{Name: fmt.Sprintf("P-%d", d.nextSeq())}}
 		if rapid.Bool().Draw(d.rt, fmt.Sprintf("pimg-%d", idx)) {
@@ -159,7 +156,7 @@ func (d *diffRunner) step(idx int) {
 		}
 		errS = d.sq.SavePersona(d.ctx, p)
 		errM = d.mem.SavePersona(d.ctx, p)
-	case 4: // SavePreset / DeletePreset
+	case 4:
 		if rapid.Bool().Draw(d.rt, fmt.Sprintf("pdel-%d", idx)) {
 			pid := d.pickPreset(idx)
 			errS = d.sq.DeletePreset(d.ctx, pid)
@@ -172,7 +169,7 @@ func (d *diffRunner) step(idx int) {
 			errS = d.sq.SavePreset(d.ctx, pr)
 			errM = d.mem.SavePreset(d.ctx, pr)
 		}
-	case 5: // SaveSettings / DeleteConnection
+	case 5:
 		if rapid.Bool().Draw(d.rt, fmt.Sprintf("cdel-%d", idx)) {
 			errS = d.sq.DeleteConnection(d.ctx, "conn-aux")
 			errM = d.mem.DeleteConnection(d.ctx, "conn-aux")
@@ -182,7 +179,7 @@ func (d *diffRunner) step(idx int) {
 			errS = d.sq.SaveSettings(d.ctx, s)
 			errM = d.mem.SaveSettings(d.ctx, s)
 		}
-	case 6: // CreateGame
+	case 6:
 		n := d.nextSeq()
 		ng := story.NewGame{
 			WorldKey: d.pickWorld(idx), PersonaKey: d.pickPersona(idx),
@@ -200,7 +197,7 @@ func (d *diffRunner) step(idx int) {
 			d.games = append(d.games, gS)
 		}
 		return
-	case 7: // SaveText
+	case 7:
 		text := fmt.Sprintf("t-%d", d.nextSeq())
 		var idsS, idsM []ident.MessageID
 		gid := d.pickGame(idx)
@@ -220,20 +217,20 @@ func (d *diffRunner) step(idx int) {
 		if errS == nil && errM == nil && !reflect.DeepEqual(idsS, idsM) {
 			d.rt.Fatalf("%s: SaveText IDs sqlite=%v memory=%v", label, idsS, idsM)
 		}
-	case 8: // AddSwipe
+	case 8:
 		msgID := d.pickMsg(idx)
 		text := fmt.Sprintf("sw-%d", d.nextSeq())
 		errS, errM = d.updatePair(idx, func(tx ports.GameTx) error {
 			_, e := tx.AddSwipe(msgID, story.NewSwipe{Text: text})
 			return e
 		})
-	case 9: // SwitchSwipe
+	case 9:
 		msgID := d.pickMsg(idx)
 		swIdx := rapid.IntRange(0, 2).Draw(d.rt, fmt.Sprintf("swi-%d", idx))
 		errS, errM = d.updatePair(idx, func(tx ports.GameTx) error {
 			return tx.SwitchSwipe(msgID, swIdx)
 		})
-	case 10: // EditMessage / SaveSwipeState
+	case 10:
 		msgID := d.pickMsg(idx)
 		text := fmt.Sprintf("edit-%d", d.nextSeq())
 		errS, errM = d.updatePair(idx, func(tx ports.GameTx) error {
@@ -242,11 +239,11 @@ func (d *diffRunner) step(idx int) {
 			}
 			return tx.SaveSwipeState(msgID, memstore.SampleSwipeState("yard"))
 		})
-	case 11: // DeleteLast
+	case 11:
 		errS, errM = d.updatePair(idx, func(tx ports.GameTx) error {
 			return tx.DeleteLast()
 		})
-	case 12: // AddChatRequest & StoreDraft
+	case 12:
 		gid := d.pickGame(idx)
 		msgID := d.pickMsg(idx)
 		var rS, rM ident.RequestID
@@ -276,13 +273,13 @@ func (d *diffRunner) step(idx int) {
 			d.reqs = append(d.reqs, rS)
 			d.drafts = append(d.drafts, dS)
 		}
-	case 13: // UseDraft
+	case 13:
 		msgID, draftID := d.pickMsg(idx), d.pickDraft(idx)
 		errS, errM = d.updatePair(idx, func(tx ports.GameTx) error {
 			_, e := tx.UseDraft(msgID, draftID)
 			return e
 		})
-	case 14: // SaveMemoryEntries / SaveCardChanges / SaveManualCardChange
+	case 14:
 		msgID := d.pickMsg(idx)
 		errS, errM = d.updatePair(idx, func(tx ports.GameTx) error {
 			if _, e := tx.SaveMemoryEntries(msgID, 0, []story.NewMemoryEntry{{FirstMessageID: msgID, LastMessageID: msgID, WhatHappened: "mem"}}); e != nil {
@@ -294,7 +291,7 @@ func (d *diffRunner) step(idx int) {
 			_, e := tx.SaveManualCardChange(story.NewCardChange{TargetKind: story.CardPersona, TargetID: "hero-alpha", Field: story.FieldSecrets, NewText: "s"})
 			return e
 		})
-	case 15: // SetFailure / SetDock / UpdateGameSettings
+	case 15:
 		n := d.nextSeq()
 		errS, errM = d.updatePair(idx, func(tx ports.GameTx) error {
 			if e := tx.SetFailure(&failure.Failure{Line: fmt.Sprintf("f-%d", n)}); e != nil {
@@ -305,7 +302,7 @@ func (d *diffRunner) step(idx int) {
 			}
 			return tx.UpdateGameSettings(fmt.Sprintf("Disp %d", n), memstore.SampleGameSettings())
 		})
-	case 16: // RecordCall
+	case 16:
 		var gPtr *ident.GameID
 		if len(d.games) > 0 && rapid.Bool().Draw(d.rt, fmt.Sprintf("llm-g-%d", idx)) {
 			g := d.pickGame(idx)
@@ -313,11 +310,12 @@ func (d *diffRunner) step(idx int) {
 		}
 		m := story.LLMMessage{
 			GameID: gPtr, Role: failure.Narrator, Kind: story.CallNarration,
+			DurationMS: rapid.Int64Range(0, 60000).Draw(d.rt, fmt.Sprintf("llm-dur-%d", idx)),
 			RawRequest: []byte(`{"ok":true}`), RawResponse: []byte("raw-text"), ParsedText: "out",
 		}
 		_, errS = d.sq.RecordCall(d.ctx, m)
 		_, errM = d.mem.RecordCall(d.ctx, m)
-	case 17: // PruneLLMMessages
+	case 17:
 		keep := rapid.IntRange(0, 2).Draw(d.rt, fmt.Sprintf("keep-%d", idx))
 		var nS, nM int
 		nS, errS = d.sq.PruneLLMMessages(d.ctx, keep)
@@ -327,11 +325,11 @@ func (d *diffRunner) step(idx int) {
 			d.rt.Fatalf("%s: prune count sqlite=%d memory=%d", label, nS, nM)
 		}
 		return
-	case 18: // PutImage
+	case 18:
 		img := d.imgs[rapid.IntRange(0, len(d.imgs)-1).Draw(d.rt, fmt.Sprintf("img-%d", idx))]
 		errS = d.sq.PutImage(d.ctx, img)
 		errM = d.mem.PutImage(d.ctx, img)
-	case 19: // ResetGame or DeleteGame
+	case 19:
 		gid := d.pickGame(idx)
 		if rapid.Bool().Draw(d.rt, fmt.Sprintf("reset-%d", idx)) {
 			name := fmt.Sprintf("rst-%d", d.nextSeq())

@@ -32,7 +32,7 @@ Updating cards inside the same cut call avoids a second pass over the leaving tr
 
 The model names only where each scene starts (`from`). The engine computes where each scene ends (`to`), so the entries of one call always cover its Messages in order with no gap and no overlap. A model that misjudges a scene boundary cannot silently drop a Message from Story memory.
 
-A failed writer call saves nothing, and later calls wait for its Messages in the next cut. The writer retries once with the same prompt—skipping retry when the API key is missing or the context is canceled—because provider errors and malformed JSON are often transient.
+A failed writer call saves nothing, and later calls wait for its Messages in the next cut. The writer keeps one outer retry with the same prompt for malformed JSON and card refusals, skipping that outer retry when the API key is missing, the Job context is canceled, or the inner call already exhausted its transient retries.
 
 The Story memory writer is wired directly in `jobs.Engine` and `jobsteps.Steps` outside `settings.Agents`. Existing databases seeded before a setting entry existed keep Story memory enabled automatically.
 

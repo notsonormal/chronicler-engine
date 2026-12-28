@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
@@ -68,7 +69,6 @@ func TestRetryOpeningUsesSwitchedScenario(t *testing.T) {
 	ctx := context.Background()
 	env := newMultiScenarioEnv(t)
 
-	// Switch opening Narration from the first Scenario ("yard", Ann) to the second Scenario ("loft", nobody).
 	err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		return tx.SwitchSwipe(ctx, env.gameID, env.msgID, 2)
 	})
@@ -105,7 +105,6 @@ func TestGuideAndImpersonateDirectionsPersistAcrossRetryAndUseCurrentPreset(t *t
 	ctx := context.Background()
 	env := newMultiScenarioEnv(t)
 
-	// Guided narration stores GuideDirection and preserves it on Retry.
 	env.mock.Queue("narration", mock.Reply{Text: "Guided first."})
 	guideRes, err := env.jmodel.Narrator(ctx, jobspec.Call{
 		Game: env.gameID, Settings: env.settings(), JobID: 1, Kind: jobspec.CallNarration,
@@ -143,7 +142,6 @@ func TestGuideAndImpersonateDirectionsPersistAcrossRetryAndUseCurrentPreset(t *t
 		t.Fatalf("guided retry did not copy GuideDirection")
 	}
 
-	// Impersonate stores ImpersonateDirection, and Retry uses the current impersonate preset content.
 	env.mock.Queue("narration", mock.Reply{Text: "I draw my cloak tight."})
 	impRes, err := env.jmodel.Narrator(ctx, jobspec.Call{
 		Game: env.gameID, Settings: env.settings(), JobID: 3, Kind: jobspec.CallImpersonate,
@@ -195,7 +193,6 @@ func TestEventRetryReusesStoredEventRecordAndMovesAsTheNewSwipeSays(t *testing.T
 	ctx := context.Background()
 	env := newMultiScenarioEnv(t)
 
-	// Append an event Narration in "yard" with a stored EventRecord whose Trigger is not in the World.
 	var evID ident.MessageID
 	memstore.WantOK(t, "AddEvent", env.store.Update(ctx, env.gid, func(tx ports.GameTx) error {
 		st := story.SwipeState{
@@ -232,7 +229,6 @@ func TestEventRetryReusesStoredEventRecordAndMovesAsTheNewSwipeSays(t *testing.T
 		return tx.AddSwipe(ctx, env.gameID, evJID, nil, evRes.World, "The bronze bell booms twice.")
 	}))
 
-	// The Quantifier moves the player to "loft" after the event retry, as after any Narration.
 	env.mock.Queue("quantifier", mock.Reply{Text: `{"characters_present":["ann"],"movement":{"destination":"loft"}}`})
 	res, err := env.jmodel.Quantifier(ctx, jobspec.Call{
 		Game: env.gameID, Settings: env.settings(), JobID: 1, Kind: jobspec.CallQuantifier, Message: evJID, MessageKind: jobspec.KindEvent,
@@ -258,7 +254,6 @@ func TestRetryRestoresPriorStateAndReportsInvalidPriorRoom(t *testing.T) {
 	ctx := context.Background()
 	env := newMultiScenarioEnv(t)
 
-	// Save a Narration whose active Swipe moved into an added room, while the opening stayed in "yard".
 	var narrID ident.MessageID
 	memstore.WantOK(t, "Save narration with added room", env.store.Update(ctx, env.gid, func(tx ports.GameTx) error {
 		ids, err := tx.SaveText(story.NewMessage{
@@ -287,7 +282,6 @@ func TestRetryRestoresPriorStateAndReportsInvalidPriorRoom(t *testing.T) {
 		t.Fatalf("retry did not restore prior state: %+v", msgs[1].Swipes[1].State)
 	}
 
-	// Corrupt the prior Message's room and verify Retry returns ErrNoRoom without calling the model.
 	memstore.WantOK(t, "corrupt prior room", env.store.Update(ctx, env.gid, func(tx ports.GameTx) error {
 		return tx.SaveSwipeState(msgs[0].ID, story.SwipeState{
 			CurrentRoomID: "missing_room",
@@ -315,33 +309,33 @@ func TestRetryRestoresPriorStateAndReportsInvalidPriorRoom(t *testing.T) {
 }
 
 func TestNarratorReturnsEmptyWriteMetaOnEmptyReplyAndMetaOnSuccess(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	env := newMultiScenarioEnv(t)
+	synctest.Test(t, func(t *testing.T) {
+		ctx := context.Background()
+		env := newMultiScenarioEnv(t)
 
-	// Empty reply returns empty WriteMeta so SaveText never receives stale direction.
-	env.mock.Queue("narration", mock.Reply{Text: "   "})
-	emptyRes, err := env.jmodel.Narrator(ctx, jobspec.Call{
-		Game: env.gameID, Settings: env.settings(), JobID: 11, Kind: jobspec.CallNarration,
-		Action: jobspec.Action{Kind: jobspec.Guide, Text: "Stale direction."},
-	})
-	if err == nil {
-		t.Fatal("expected error for empty Narrator reply")
-	}
-	if emptyRes.Meta != (jobspec.WriteMeta{}) || emptyRes.World != nil {
-		t.Fatalf("empty Narrator reply returned metadata: meta=%+v world=%v", emptyRes.Meta, emptyRes.World)
-	}
+		empty := mock.Reply{Text: "   "}
+		env.mock.Queue("narration", empty, empty, empty, empty)
+		emptyRes, err := env.jmodel.Narrator(ctx, jobspec.Call{
+			Game: env.gameID, Settings: env.settings(), JobID: 11, Kind: jobspec.CallNarration,
+			Action: jobspec.Action{Kind: jobspec.Guide, Text: "Stale direction."},
+		})
+		if err == nil {
+			t.Fatal("expected error for empty Narrator reply")
+		}
+		if emptyRes.Meta != (jobspec.WriteMeta{}) || emptyRes.World != nil {
+			t.Fatalf("empty Narrator reply returned metadata: meta=%+v world=%v", emptyRes.Meta, emptyRes.World)
+		}
 
-	// Non-empty reply returns the direction explicitly on the result struct.
-	env.mock.Queue("narration", mock.Reply{Text: "Valid text."})
-	okRes, err := env.jmodel.Narrator(ctx, jobspec.Call{
-		Game: env.gameID, Settings: env.settings(), JobID: 12, Kind: jobspec.CallNarration,
-		Action: jobspec.Action{Kind: jobspec.Guide, Text: "Fresh direction."},
+		env.mock.Queue("narration", mock.Reply{Text: "Valid text."})
+		okRes, err := env.jmodel.Narrator(ctx, jobspec.Call{
+			Game: env.gameID, Settings: env.settings(), JobID: 12, Kind: jobspec.CallNarration,
+			Action: jobspec.Action{Kind: jobspec.Guide, Text: "Fresh direction."},
+		})
+		if err != nil {
+			t.Fatalf("Narrator non-empty reply: %v", err)
+		}
+		if okRes.Meta.Guide != "Fresh direction." || okRes.World == nil {
+			t.Fatalf("Narrator non-empty reply missing explicit metadata: meta=%+v world=%v", okRes.Meta, okRes.World)
+		}
 	})
-	if err != nil {
-		t.Fatalf("Narrator non-empty reply: %v", err)
-	}
-	if okRes.Meta.Guide != "Fresh direction." || okRes.World == nil {
-		t.Fatalf("Narrator non-empty reply missing explicit metadata: meta=%+v world=%v", okRes.Meta, okRes.World)
-	}
 }

@@ -1,6 +1,7 @@
 package calls_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -24,15 +25,28 @@ type clock struct{}
 
 func (clock) Now() time.Time { return fixedNow }
 
+type fakeClock struct{ start time.Time }
+
+func newFakeClock() fakeClock { return fakeClock{start: time.Now()} }
+
+func (c fakeClock) Now() time.Time { return fixedNow.Add(time.Since(c.start)) }
+
 func noEnv(string) string { return "" }
 
-func recorderWith(model ports.Model, env calls.Env) (*calls.Recorder, ports.Store) {
-	store, err := memstore.Open(ports.Options{Clock: clock{}.Now})
+func recorderWithClock(model ports.Model, env calls.Env, clk ports.Clock, log *slog.Logger) (*calls.Recorder, ports.Store) {
+	store, err := memstore.Open(ports.Options{Clock: clk.Now})
 	if err != nil {
 		panic(err)
 	}
+	if log == nil {
+		log = slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
 	return calls.New(func(settings.Connection) (ports.Model, error) { return model, nil },
-		store, clock{}, env, slog.New(slog.NewTextHandler(io.Discard, nil))), store
+		store, clk, env, log), store
+}
+
+func recorderWith(model ports.Model, env calls.Env) (*calls.Recorder, ports.Store) {
+	return recorderWithClock(model, env, clock{}, nil)
 }
 
 func conn() settings.Connection {
@@ -113,18 +127,28 @@ func TestACallIsRecordedWithItsRequestAndAnswer(t *testing.T) {
 }
 
 func TestAnEmptyAnswerIsAFailedCallWithARecord(t *testing.T) {
-	t.Parallel()
-	m := mock.New().Queue("narration", mock.Reply{Text: "  "})
-	r, store := recorderWith(m, noEnv)
-	_, err := r.Complete(context.Background(), call(conn()), nil)
-	var model *ports.ModelError
-	if !errors.As(err, &model) || model.Kind != ports.ErrEmpty {
-		t.Fatalf("%v", err)
-	}
-	newest, _ := store.NewestPerRole(context.Background())
-	if !strings.HasPrefix(newest[failure.Narrator].Error, "LLM Error: ") {
-		t.Fatalf("%+v", newest[failure.Narrator])
-	}
+	synctest.Test(t, func(t *testing.T) {
+		m := mock.New().Queue("narration",
+			mock.Reply{Text: "  "},
+			mock.Reply{Text: "  "},
+			mock.Reply{Text: "  "},
+			mock.Reply{Text: "  "},
+		)
+		r, store := recorderWithClock(m, noEnv, newFakeClock(), nil)
+		_, err := r.Complete(context.Background(), call(conn()), nil)
+		var model *ports.ModelError
+		if !errors.As(err, &model) || model.Kind != ports.ErrEmpty {
+			t.Fatalf("%v", err)
+		}
+		if len(m.Requests()) != 4 {
+			t.Fatalf("attempts = %d, want 4", len(m.Requests()))
+		}
+		newest, _ := store.NewestPerRole(context.Background())
+		row := newest[failure.Narrator]
+		if !strings.HasPrefix(row.Error, "LLM Error: ") || row.DurationMS != 14_000 {
+			t.Fatalf("%+v", row)
+		}
+	})
 }
 
 func TestImagesNeverReachTheModel(t *testing.T) {
@@ -217,4 +241,169 @@ func TestEachModelFailureHasItsOwnLine(t *testing.T) {
 			t.Errorf("%v: %+v", tc.err, got)
 		}
 	}
+}
+
+func TestTransientFailuresRetryUpToThreeTimesAndRecordTotalDuration(t *testing.T) {
+	cases := []struct {
+		name string
+		fail mock.Reply
+	}{
+		{"429", mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 429, Detail: "rate limited"}}},
+		{"503", mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 503, Detail: "unavailable"}}},
+		{"err_empty", mock.Reply{Err: &ports.ModelError{Kind: ports.ErrEmpty, FinishReason: "stop"}}},
+		{"whitespace_empty", mock.Reply{Text: " \n\t "}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var buf bytes.Buffer
+				log := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn}))
+				m := mock.New().Queue("narration", tc.fail, tc.fail, tc.fail, mock.Reply{Text: "Recovered."})
+				r, store := recorderWithClock(m, noEnv, newFakeClock(), log)
+
+				got, err := r.Complete(context.Background(), call(conn()), nil)
+				if err != nil || got.Text != "Recovered." {
+					t.Fatalf("Complete = (%q, %v), want Recovered.", got.Text, err)
+				}
+				if len(m.Requests()) != 4 {
+					t.Fatalf("attempts = %d, want 4", len(m.Requests()))
+				}
+				all, _ := store.ListAllLLMMessages(context.Background())
+				if len(all) != 1 || all[0].Error != "" || all[0].DurationMS != 14_000 {
+					t.Fatalf("recorded rows = %+v, want 1 healthy row with DurationMS=14000", all)
+				}
+				logged := buf.String()
+				if strings.Count(logged, `msg="model call failed, trying again"`) != 3 {
+					t.Fatalf("expected 3 retry warnings, got:\n%s", logged)
+				}
+				if strings.Contains(logged, `msg="provider call failed"`) {
+					t.Fatalf("unexpected error log on recovered call:\n%s", logged)
+				}
+			})
+		})
+	}
+}
+
+func TestRetryAfterOverridesBackoffAndIsCappedAtThirtySeconds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := mock.New().Queue("narration",
+			mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 429, RetryAfter: 5 * time.Second}},
+			mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 503, RetryAfter: 90 * time.Second}},
+			mock.Reply{Text: "Done."},
+		)
+		r, store := recorderWithClock(m, noEnv, newFakeClock(), nil)
+		got, err := r.Complete(context.Background(), call(conn()), nil)
+		if err != nil || got.Text != "Done." {
+			t.Fatalf("Complete = (%q, %v)", got.Text, err)
+		}
+		all, _ := store.ListAllLLMMessages(context.Background())
+		if len(all) != 1 || all[0].DurationMS != 35_000 {
+			t.Fatalf("recorded rows = %+v, want DurationMS=35000", all)
+		}
+	})
+}
+
+func TestNonTransientFailuresAndTimeoutsAreNotRetried(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		reply mock.Reply
+		kind  ports.ModelErrorKind
+	}{
+		{"401", mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 401}}, ports.ErrHTTP},
+		{"500", mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 500}}, ports.ErrHTTP},
+		{"plain_error_is_network_not_timeout", mock.Reply{Err: errors.New("upstream failed")}, ports.ErrNetwork},
+		{"network", mock.Reply{Err: &ports.ModelError{Kind: ports.ErrNetwork, URL: "http://x", Detail: "down"}}, ports.ErrNetwork},
+		{"timeout", mock.Reply{Text: "late", Delay: time.Hour}, ports.ErrTimeout},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				m := mock.New().Queue("narration", tc.reply, mock.Reply{Text: "should not run"})
+				r, _ := recorderWithClock(m, noEnv, newFakeClock(), nil)
+				c := conn()
+				c.CallTimeoutSecs = 10
+				_, err := r.Complete(context.Background(), call(c), nil)
+				var model *ports.ModelError
+				if !errors.As(err, &model) || model.Kind != tc.kind {
+					t.Fatalf("got %v, want kind %v", err, tc.kind)
+				}
+				if len(m.Requests()) != 1 {
+					t.Fatalf("attempts = %d, want 1", len(m.Requests()))
+				}
+			})
+		})
+	}
+}
+
+func TestCallTimeoutAppliesPerAttemptAcrossRetries(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := mock.New().Queue("narration",
+			mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 429}, Delay: 10 * time.Second},
+			mock.Reply{Text: "Second attempt ok.", Delay: 20 * time.Second},
+		)
+		r, store := recorderWithClock(m, noEnv, newFakeClock(), nil)
+		c := conn()
+		c.CallTimeoutSecs = 25
+		got, err := r.Complete(context.Background(), call(c), nil)
+		if err != nil || got.Text != "Second attempt ok." {
+			t.Fatalf("Complete = (%q, %v)", got.Text, err)
+		}
+		all, _ := store.ListAllLLMMessages(context.Background())
+		if len(all) != 1 || all[0].DurationMS != 32_000 {
+			t.Fatalf("recorded rows = %+v, want DurationMS=32000", all)
+		}
+	})
+}
+
+func TestCancelDuringRetryWaitStopsImmediatelyWithoutRetrying(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := mock.New().Queue("narration",
+			mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 429}},
+			mock.Reply{Text: "Should never run."},
+		)
+		r, store := recorderWithClock(m, noEnv, newFakeClock(), nil)
+		ctx, cancel := context.WithCancel(context.Background())
+		go func() {
+			time.Sleep(500 * time.Millisecond)
+			cancel()
+		}()
+		_, err := r.Complete(ctx, call(conn()), nil)
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("err = %v, want context.Canceled", err)
+		}
+		if len(m.Requests()) != 1 {
+			t.Fatalf("attempts = %d, want 1", len(m.Requests()))
+		}
+		all, _ := store.ListAllLLMMessages(context.Background())
+		if len(all) != 1 || all[0].DurationMS != 500 {
+			t.Fatalf("recorded rows = %+v, want DurationMS=500", all)
+		}
+	})
+}
+
+func TestCompleteAndReadDoesNotDoubleRetryTransientErrors(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rateErr := &ports.ModelError{Kind: ports.ErrHTTP, Status: 429}
+		m := mock.New().Queue("narration",
+			mock.Reply{Err: rateErr},
+			mock.Reply{Err: rateErr},
+			mock.Reply{Err: rateErr},
+			mock.Reply{Err: rateErr},
+			mock.Reply{Text: "fifth should not run"},
+		)
+		r, store := recorderWithClock(m, noEnv, newFakeClock(), nil)
+		_, err := calls.CompleteAndRead(context.Background(), r, call(conn()), func(a calls.Answer) (string, error) {
+			return a.Text, nil
+		})
+		var model *ports.ModelError
+		if !errors.As(err, &model) || model.Status != 429 {
+			t.Fatalf("got %v, want 429", err)
+		}
+		if len(m.Requests()) != 4 {
+			t.Fatalf("attempts = %d, want 4 (no double retry)", len(m.Requests()))
+		}
+		all, _ := store.ListAllLLMMessages(context.Background())
+		if len(all) != 1 || all[0].DurationMS != 14_000 {
+			t.Fatalf("recorded rows = %+v, want 1 row with DurationMS=14000", all)
+		}
+	})
 }
