@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 The HTTP side of the panel is in [rewrite.md](rewrite.md).
 
-The Rewrite panel is `#rewrite-panel`. Its `rewrite-panel` part renders the panel header and the chat of the Message whose Rewrite control opened it. The server renders the title and Clear chat in the header; Clear chat shows when the active Swipe's chat holds a request. The title reads "Rewrite · Swipe X of Y", or "Rewrite" when the Message has one Swipe. The shell holds `.rewrite-close`, so Close stays available while the part loads or after a failed load, and Clear chat sits directly to its left.
+The Rewrite panel is `#rewrite-panel`. Its `rewrite-panel` part renders the panel header and the chat of the active Swipe of the Message whose Rewrite control opened it. The server renders the title and Clear chat in the header; Clear chat shows when the active Swipe's chat holds a request. The title reads "Rewrite · Swipe X of Y", or "Rewrite" when the Message has one Swipe. The shell holds `.rewrite-close`, so Close stays available while the part loads or after a failed load, and Clear chat sits directly to its left.
 
 The panel closes only with `.rewrite-close`, or when no Game is active. When its Message is no longer in the story of the active Game, it moves to the last Message of that story. Requests sit on one side and Drafts on the other. Any refusal from the panel's controls shows its first line in `.rewrite-refusal`, with the chat still on screen.
 
@@ -260,10 +260,9 @@ And the story log shows no new Swipe
 When the client clicks Clear chat
 Then the panel shows no request and no Draft
 And Clear chat is hidden
+And #rewrite-request has focus
 And the title still names the same Swipe
 And the story log shows no new Swipe
-When a request of the chat is refused
-Then .rewrite-refusal in #rewrite-panel shows its first line and the chat stays on screen
 ```
 
 #### Scenario 18: Every Draft has a label, and an older Draft opens and closes with a keyboard button

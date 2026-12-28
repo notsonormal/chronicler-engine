@@ -104,7 +104,7 @@ def _collect_configs(full: bool) -> list[tuple[str, str, Path]]:
         for cfg in sorted((ROOT / "models" / "d1").glob("*.cfg")):
             if cfg.name != "Trace.cfg":
                 configs.append(("d1", "JobBusy.tla", cfg))
-        if len(configs) != 11:
+        if len(configs) != 12:
             die(f"expected 12 exhaustive model configurations, found {len(configs)}")
     else:
         fast_cfgs = sorted((ROOT / "models" / "d1" / "fast").glob("*.cfg"))

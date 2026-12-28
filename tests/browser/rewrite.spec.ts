@@ -943,6 +943,7 @@ test("Clear chat and the remove control act at once on the active Swipe's chat",
   await page.locator("#rewrite-panel .rewrite-clear").click();
   await pollUntilCount(page, turns, 0);
   await expect(page.locator("#rewrite-panel .rewrite-clear")).toHaveCount(0);
+  await expect(page.locator("#rewrite-request")).toBeFocused();
   await expect(page.locator("#rewrite-panel .rewrite-title")).toHaveText("Rewrite");
   await expect(page.locator(ENTRIES)).toHaveCount(entriesBefore);
 });

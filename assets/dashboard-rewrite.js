@@ -195,8 +195,9 @@ document.body.addEventListener("htmx:beforeSend", function (evt) {
 });
 
 document.body.addEventListener("htmx:afterRequest", function (evt) {
-  if (evt.detail.elt !== rewriteForm()) return;
   const request = rewriteRequest();
+  if (evt.detail.successful && request && evt.detail.elt.matches(".rewrite-clear")) request.focus();
+  if (evt.detail.elt !== rewriteForm()) return;
   if (evt.detail.successful && request) request.value = "";
   syncRewriteForm();
 });

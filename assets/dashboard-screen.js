@@ -424,7 +424,7 @@ function replaceMismatchedNodes(replacements, plan) {
     if (!focusPath) continue;
     const target = childAtPath(fresh, focusPath);
     if (target && typeof target.focus === "function") {
-      target.focus();
+      target.focus({ preventScroll: true });
       if (plan && !plan.focused.isConnected) plan.focused = target;
     }
   }
