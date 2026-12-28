@@ -231,26 +231,35 @@ func assemble(n prompt.Narration, budget prompt.Budget) (prompt.Built, error) {
 
 func TestPromptsThatTakeNoDirectionShowNoNudgeAndNoObjective(t *testing.T) {
 	t.Parallel()
-	obj := world.Objective{Key: "arrive", Direction: "Reach the hall."}
+	obj := world.Objective{Key: "arrive", Direction: "Reach the hall.", Material: []ident.LoreKey{"note"}}
 	w := world.World{
 		WorldMeta:  world.WorldMeta{Key: "keep", Map: world.Map{Regions: []world.Region{{ID: "r", Rooms: []world.Room{{ID: "gate", Name: "Gate"}}}}}},
 		Objectives: []world.Objective{obj},
+		Lorebook:   world.Lorebook{Entries: []world.LoreEntry{{Key: "note", Name: "Note", Text: "A note.", Mode: world.LoadKeyed}}},
 	}
-	progress := story.ObjectiveProgress{"arrive": {Status: story.ObjectiveCurrent}}
+	startedAt := ident.MessageID(1)
+	endedAt := ident.MessageID(2)
+	progress := story.ObjectiveProgress{"arrive": {Status: story.ObjectiveDone, StartedAt: &startedAt, EndedAt: &endedAt}}
 	base := prompt.Narration{
-		World:             w,
-		Room:              w.Map.Regions[0].Rooms[0],
+		World: w,
+		Room:  w.Map.Regions[0].Rooms[0],
+		History: []prompt.HistoryMessage{
+			{ID: 1, Role: ports.RoleAssistant, Text: "Opening."},
+			{ID: 2, Role: ports.RoleAssistant, Text: "Next."},
+		},
 		ObjectiveProgress: progress,
 		Nudges:            []string{"A due nudge."},
 		Preset:            preset.Preset{Type: preset.System},
 	}
 	for _, tc := range []struct {
-		name string
-		edit func(*prompt.Narration)
+		name            string
+		expectLifecycle bool
+		edit            func(*prompt.Narration)
 	}{
-		{"impersonate", func(n *prompt.Narration) { n.Impersonate = true }},
-		{"objective check", func(n *prompt.Narration) { n.ObjectiveCheck = "Which are done?" }},
-		{"rewrite of typed input", func(n *prompt.Narration) {
+		{"impersonate", false, func(n *prompt.Narration) { n.Impersonate = true }},
+		{"options", false, func(n *prompt.Narration) { n.Options = &prompt.Options{Count: 3} }},
+		{"objective check", true, func(n *prompt.Narration) { n.ObjectiveCheck = "Which are done?" }},
+		{"rewrite of typed input", false, func(n *prompt.Narration) {
 			n.Rewrite = &prompt.Rewrite{Of: story.DraftOfInput, CurrentText: "A typed command."}
 		}},
 	} {
@@ -267,6 +276,10 @@ func TestPromptsThatTakeNoDirectionShowNoNudgeAndNoObjective(t *testing.T) {
 		}
 		if strings.Contains(all, "<Nudge>") || strings.Contains(all, "<Objective>") {
 			t.Fatalf("%s prompt held Nudge or Objective:\n%s", tc.name, all)
+		}
+		hasLifecycle := strings.Contains(all, "<ObjectiveStarted>") || strings.Contains(all, "<ObjectiveEnded>")
+		if hasLifecycle != tc.expectLifecycle {
+			t.Fatalf("%s prompt lifecycle blocks = %v, want %v:\n%s", tc.name, hasLifecycle, tc.expectLifecycle, all)
 		}
 	}
 }

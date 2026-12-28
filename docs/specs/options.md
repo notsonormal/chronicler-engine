@@ -371,13 +371,14 @@ And the Options prompt holds the secrets header and the dramatic-irony closing l
 And the Options prompt hides the unloaded keyed entries
 ```
 
-#### Scenario 31: The Options call shows the direction of the current Objective after the Author's Note
+#### Scenario 31: The Options call omits Objective direction, material, and lifecycle blocks while keeping Author's Note
 
 ```gherkin
-Given a Game in a World whose current Objective has a direction, and an Author's Note
+Given a Game in a World whose current Objective has a direction and keyed material, a finished Objective, and an Author's Note
 When the client POST /action with command="/options"
 And the Game is no longer busy
-Then the Options call's user prompt holds the direction after the plan lead-in inside an <Objective> block after the </AuthorsNote> block
+Then the Options call's user prompt holds the Author's Note
+And it holds no <Objective>, <ObjectiveStarted>, or <ObjectiveEnded> block, no plan lead-in, and no Objective material
 ```
 
 #### Scenario 32: A Save after Send frees changes nothing in the Job: it keeps the Game settings it started with
