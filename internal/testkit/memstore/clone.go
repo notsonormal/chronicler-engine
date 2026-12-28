@@ -137,6 +137,7 @@ func storedSwipe(index int, sw story.NewSwipe) story.Swipe {
 	return story.Swipe{
 		Index:                index,
 		Text:                 sw.Text,
+		StartPremise:         sw.StartPremise,
 		Authored:             sw.Authored,
 		EventRecord:          story.CloneEventRecord(sw.EventRecord),
 		GuideDirection:       sw.GuideDirection,
@@ -150,6 +151,7 @@ func cloneSwipe(sw story.Swipe) story.Swipe {
 	return story.Swipe{
 		Index:                sw.Index,
 		Text:                 sw.Text,
+		StartPremise:         sw.StartPremise,
 		Authored:             sw.Authored,
 		EventRecord:          story.CloneEventRecord(sw.EventRecord),
 		GuideDirection:       sw.GuideDirection,

@@ -953,3 +953,26 @@ func TestWorldStoryFrameAndWritingStyleSaveAndDisplay(t *testing.T) {
 		t.Fatalf("created World fields = (%q, %q)", created.StoryFrame, created.WritingStyle)
 	}
 }
+
+// [docs/specs/worlds.md] SCENARIO: 28
+func TestWorldStartPremiseRoundTripsThroughWorldForm(t *testing.T) {
+	t.Parallel()
+	w := seedWorld("prem_world", "Premise World", world.ModeInteractiveFiction, world.PerspectiveSecond)
+	w.Scenarios[0].StartPremise = "{{user}} came alone and knows nobody."
+	a := appWithSingleWorld(t, w)
+
+	scnJSON, err := world.FormatScenariosJSON(w.Scenarios)
+	if err != nil {
+		t.Fatal(err)
+	}
+	postExpectEmpty200(t, a, "/worlds/prem_world", worldFormValues("prem_world", "Premise World", "scenarios_json", scnJSON))
+
+	stored := storedWorld(t, a, "prem_world")
+	if len(stored.Scenarios) != 1 || stored.Scenarios[0].StartPremise != "{{user}} came alone and knows nobody." {
+		t.Fatalf("stored Scenarios = %+v", stored.Scenarios)
+	}
+	editHTML := getHTML(t, a, "/worlds/prem_world/edit")
+	if !strings.Contains(editHTML, "came alone and knows nobody.") {
+		t.Fatalf("edit form missing start_premise in scenarios_json:\n%s", editHTML)
+	}
+}

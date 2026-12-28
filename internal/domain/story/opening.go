@@ -27,10 +27,12 @@ func NewOpening(w world.World, personaName string) (swipes []NewSwipe, active in
 	for i := range w.Scenarios {
 		scenario := &w.Scenarios[i]
 		text := vars.Render(scenario.Text)
+		startPremise := vars.Render(scenario.StartPremise)
 		state := StartingState(scenario, w, scenario.StartingRoomID)
 		state.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, text, 0)
+		state.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, startPremise, 0)
 		recordObjectiveStartLoads(&state, w)
-		swipes = append(swipes, NewSwipe{Text: text, Authored: true, State: state})
+		swipes = append(swipes, NewSwipe{Text: text, StartPremise: startPremise, Authored: true, State: state})
 	}
 	if chosen, ok := w.DefaultScenario(); ok {
 		active = slices.IndexFunc(w.Scenarios, func(s world.Scenario) bool { return s.ID == chosen.ID })

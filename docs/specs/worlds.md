@@ -369,3 +369,13 @@ When the client POST /action
 Then the prompt holds no placeholder, no lead-in, no <StoryFrame> and no <WorldWritingStyle>
 And the empty line after each placeholder goes with it
 ```
+
+#### Scenario 28: A Scenario's Start premise saves and loads through the World form
+
+```gherkin
+Given a seeded World whose Scenario carries a Start premise in scenarios_json
+When the client POST /worlds/{key} with the full World form carrying that Scenario's start_premise
+Then the response is a 200 with an empty body
+And the stored World keeps that Scenario's start_premise
+And GET /worlds/{key}/edit renders that start_premise inside scenarios_json
+```

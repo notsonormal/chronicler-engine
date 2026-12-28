@@ -68,6 +68,7 @@ type Scenario struct {
 	Description    string              `json:"description"`
 	StartingRoomID ident.RoomID        `json:"starting_room_id"`
 	Text           string              `json:"text"`
+	StartPremise   string              `json:"start_premise,omitempty"`
 	Characters     []ident.CharacterID `json:"characters"`
 	FiredTriggers  []ident.TriggerKey  `json:"fired_triggers,omitempty"`
 	// Objectives are current at the start of a Game of the Scenario; what they need starts done.

@@ -81,6 +81,7 @@ type Scenario struct {
 	Description    string               `json:"description"`
 	StartingRoomID ident.RoomID         `json:"starting_room_id"`
 	Text           string               `json:"text"`
+	StartPremise   string               `json:"start_premise,omitempty"`
 	Characters     []ident.CharacterID  `json:"characters"`
 	FiredTriggers  []ident.TriggerKey   `json:"fired_triggers,omitempty"`
 	Objectives     []ident.ObjectiveKey `json:"objectives,omitempty"`
@@ -141,6 +142,7 @@ type Swipe struct {
 	Index                int           `json:"index"`
 	Active               bool          `json:"active"`
 	Text                 string        `json:"text"`
+	StartPremise         string        `json:"start_premise,omitempty"`
 	Authored             bool          `json:"authored,omitempty"`
 	EventRecord          *EventRecord  `json:"event_record,omitempty"`
 	GuideDirection       string        `json:"guide_direction,omitempty"`

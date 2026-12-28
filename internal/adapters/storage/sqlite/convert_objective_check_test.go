@@ -30,6 +30,9 @@ func ageSchema(t *testing.T, raw *sql.DB, version int) {
 			"ALTER TABLE mode_defaults DROP COLUMN objective_check_preset",
 			"ALTER TABLE games DROP COLUMN preset_objective_check")
 	}
+	if version < 11 {
+		execAll(t, raw, "ALTER TABLE swipes DROP COLUMN start_premise")
+	}
 	execAll(t, raw, fmt.Sprintf("PRAGMA user_version = %d", version))
 }
 

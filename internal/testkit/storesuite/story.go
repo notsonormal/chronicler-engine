@@ -25,6 +25,7 @@ func storyGroup() group {
 			{Name: "edit_reading_room_switch_delete_and_settings", Covers: "S27", Run: testStoryEditsAndDelete},
 			{Name: "rewrite_chats_and_use_draft", Covers: "S28", Run: testRewriteAndUseDraft},
 			{Name: "only_the_start_of_a_game_is_authored", Covers: "S26", Run: testAuthoredSwipes},
+			{Name: "start_premise_edit_switch_and_draft", Covers: "S26,S27,S28", Run: testStartPremiseStorage},
 		},
 	}
 }
@@ -585,4 +586,73 @@ func assertUseDraftDropsOwnedCardChangeWithSourceZero(ctx context.Context, t *te
 	if len(ccs) != 0 {
 		t.Fatalf("UseDraft copied source-0 card change: %+v", ccs)
 	}
+}
+
+func testStartPremiseStorage(t *testing.T, design memstore.Design) {
+	ctx := context.Background()
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+		w := world.WorldMeta{
+			Key: "prem-store", Name: "Prem Store",
+			NarratorMode: world.ModeNovel, Perspective: world.PerspectiveSecond, Tense: world.TensePast,
+			Map: world.Map{ID: "m", Name: "M", Regions: []world.Region{{ID: "r", Name: "R", Rooms: []world.Room{{ID: "start", Name: "Start"}}}}},
+			Scenarios: []world.Scenario{
+				{ID: "s1", Name: "One", StartingRoomID: "start", Text: "First opening.", StartPremise: "Premise one for {{user}}.", Characters: []ident.CharacterID{}},
+				{ID: "s2", Name: "Two", StartingRoomID: "start", Text: "Second opening.", StartPremise: "Premise two for {{user}}.", Characters: []ident.CharacterID{}},
+			},
+		}
+		memstore.WantOK(t, "SaveWorld", env.Store.SaveWorld(ctx, w))
+		memstore.WantOK(t, "SavePersona", env.Store.SavePersona(ctx, world.Persona{Key: "p-prem", WorldKey: "prem-store", CardSheet: world.CardSheet{Name: "Julian"}}))
+
+		gid, err := env.Store.CreateGame(ctx, story.NewGame{
+			WorldKey: "prem-store", PersonaKey: "p-prem", Name: "g-prem", DisplayName: "Prem", Settings: memstore.SampleGameSettings(),
+		})
+		memstore.WantOK(t, "CreateGame", err)
+
+		msgs, err := env.Store.Story(ctx, gid)
+		memstore.WantOK(t, "Story initial", err)
+		openID := msgs[0].ID
+		if msgs[0].Swipes[0].StartPremise != "Premise one for Julian." || msgs[0].Swipes[1].StartPremise != "Premise two for Julian." {
+			t.Fatalf("opening premises = (%q, %q)", msgs[0].Swipes[0].StartPremise, msgs[0].Swipes[1].StartPremise)
+		}
+
+		// EditMessage updates only text, leaving StartPremise untouched.
+		memstore.WantOK(t, "EditMessage", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.EditMessage(openID, "Edited first opening.")
+		}))
+		msgs, err = env.Store.Story(ctx, gid)
+		memstore.WantOK(t, "Story after edit", err)
+		if msgs[0].Swipes[0].Text != "Edited first opening." || msgs[0].Swipes[0].StartPremise != "Premise one for Julian." {
+			t.Fatalf("EditMessage altered StartPremise: %+v", msgs[0].Swipes[0])
+		}
+
+		// SwitchSwipe selects the newly active Swipe's StartPremise; UseDraft preserves it.
+		var draftID ident.DraftID
+		memstore.WantOK(t, "Switch and Draft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			if e := tx.SwitchSwipe(openID, 1); e != nil {
+				return e
+			}
+			reqID, e := tx.AddChatRequest(openID, "Shorter")
+			if e != nil {
+				return e
+			}
+			draftID, e = tx.StoreDraft(openID, reqID, "Drafted second opening.")
+			return e
+		}))
+		memstore.WantOK(t, "UseDraft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.UseDraft(openID, draftID)
+			return e
+		}))
+		if b.SQLite {
+			env.Reopen(ctx, t)
+		}
+		msgs, err = env.Store.Story(ctx, gid)
+		memstore.WantOK(t, "Story after UseDraft", err)
+		if msgs[0].ActiveSwipeIndex != 2 {
+			t.Fatalf("ActiveSwipeIndex = %d, want 2", msgs[0].ActiveSwipeIndex)
+		}
+		got := msgs[0].Swipes[2]
+		if got.Text != "Drafted second opening." || got.StartPremise != "Premise two for Julian." || got.Authored {
+			t.Fatalf("drafted opening swipe = %+v", got)
+		}
+	})
 }

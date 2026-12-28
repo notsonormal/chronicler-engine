@@ -63,9 +63,9 @@ func insertSwipe(ctx context.Context, q queryer, msgID ident.MessageID, idx int,
 		repeat = sw.EventRecord.Repeat
 		key, name, dir = string(sw.EventRecord.TriggerKey), sw.EventRecord.Name, sw.EventRecord.Direction
 	}
-	_, err = q.ExecContext(ctx, `INSERT INTO swipes(message_id,idx,text,authored,has_event,event_repeat,event_trigger_key,event_name,event_direction,guide_direction,impersonate_direction,state)
-VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
-		msgID, idx, sw.Text, boolInt(sw.Authored), boolInt(has), boolInt(repeat), key, name, dir, sw.GuideDirection, sw.ImpersonateDirection, stateJSON)
+	_, err = q.ExecContext(ctx, `INSERT INTO swipes(message_id,idx,text,start_premise,authored,has_event,event_repeat,event_trigger_key,event_name,event_direction,guide_direction,impersonate_direction,state)
+VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		msgID, idx, sw.Text, sw.StartPremise, boolInt(sw.Authored), boolInt(has), boolInt(repeat), key, name, dir, sw.GuideDirection, sw.ImpersonateDirection, stateJSON)
 	return err
 }
 
@@ -113,14 +113,14 @@ func loadStory(ctx context.Context, q queryer, id ident.GameID) ([]story.Message
 	if err != nil {
 		return fail(err)
 	}
-	err = eachRow(ctx, q, `SELECT s.message_id,s.idx,s.text,s.authored,s.has_event,s.event_repeat,s.event_trigger_key,s.event_name,s.event_direction,
+	err = eachRow(ctx, q, `SELECT s.message_id,s.idx,s.text,s.start_premise,s.authored,s.has_event,s.event_repeat,s.event_trigger_key,s.event_name,s.event_direction,
 s.guide_direction,s.impersonate_direction,s.state FROM swipes s JOIN messages m ON m.id=s.message_id
 WHERE m.game_id=? ORDER BY s.message_id, s.idx`, []any{id}, func(r *sql.Rows) error {
 		var mid ident.MessageID
 		var sw story.Swipe
 		var has, repeat bool
 		var key, name, dir, state string
-		if err := r.Scan(&mid, &sw.Index, &sw.Text, &sw.Authored, &has, &repeat, &key, &name, &dir, &sw.GuideDirection, &sw.ImpersonateDirection, &state); err != nil {
+		if err := r.Scan(&mid, &sw.Index, &sw.Text, &sw.StartPremise, &sw.Authored, &has, &repeat, &key, &name, &dir, &sw.GuideDirection, &sw.ImpersonateDirection, &state); err != nil {
 			return err
 		}
 		i, ok := pos[mid]

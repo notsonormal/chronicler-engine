@@ -721,11 +721,16 @@ func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspe
 	case story.MessageEventNarration:
 		sw.EventRecord = story.CloneEventRecord(active.EventRecord)
 		rules.MarkEventFired(&sw.State, sw.EventRecord)
-	case story.MessageOpeningNarration, story.MessageTypedInput:
+	case story.MessageOpeningNarration:
+		sw.StartPremise = active.StartPremise
+	case story.MessageTypedInput:
 	}
 	if hasWorld {
 		if dir != "" && len(msgs) > 1 {
 			sw.State.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, dir, msgs[len(msgs)-2].ID)
+		}
+		if last.Kind == story.MessageOpeningNarration && sw.StartPremise != "" {
+			sw.State.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, sw.StartPremise, 0)
 		}
 		sw.State.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, text, mid)
 	}
@@ -894,7 +899,11 @@ func (t *txAdapter) DraftUse(_ context.Context, _ jobspec.GameID, message jobspe
 			dir = sw.ImpersonateDirection
 		case story.MessageEventNarration:
 			rules.MarkEventFired(&swState, sw.EventRecord)
-		case story.MessageOpeningNarration, story.MessageTypedInput:
+		case story.MessageOpeningNarration:
+			if hasWorld && sw.StartPremise != "" {
+				swState.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, sw.StartPremise, 0)
+			}
+		case story.MessageTypedInput:
 		}
 		if hasWorld {
 			if dir != "" && len(msgsAfter) > 1 {

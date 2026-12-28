@@ -212,3 +212,50 @@ func TestSwitchingOpeningNarrationBetweenScenariosUpdatesTextRoomAndCharacters(t
 		t.Fatalf("first opening state = %+v", row)
 	}
 }
+
+// [docs/specs/swipe_switch.md] SCENARIO: 7
+func TestSwitchingOpeningNarrationSwitchesStartPremise(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
+		harness.TwoRoomsSeed(false)(s)
+		w := &s.Worlds[0]
+		w.DefaultScenarioID = "s1"
+		w.Scenarios = []world.Scenario{
+			{ID: "s1", Name: "First", Text: "Opening one.", StartingRoomID: "room_1", StartPremise: "Premise one."},
+			{ID: "s2", Name: "Second", Text: "Opening two.", StartingRoomID: "room2", StartPremise: "Premise two."},
+		}
+	}))
+	opening := a.Rows()[0]
+	if rec := a.Post(fmt.Sprintf("/message/%d/swipe/1", opening.ID), url.Values{}); rec.Code != 200 {
+		t.Fatalf("switch 1 = %d %s", rec.Code, rec.Body)
+	}
+	a.Act("look")
+	a.Done()
+	reqs := a.RequestTexts("narration")
+	if len(reqs) != 1 || !strings.Contains(reqs[0], "Premise two.") || strings.Contains(reqs[0], "Premise one.") {
+		t.Fatalf("after switch to 1, narrator prompt = %v", reqs)
+	}
+
+	b := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
+		harness.TwoRoomsSeed(false)(s)
+		w := &s.Worlds[0]
+		w.DefaultScenarioID = "s1"
+		w.Scenarios = []world.Scenario{
+			{ID: "s1", Name: "First", Text: "Opening one.", StartingRoomID: "room_1", StartPremise: "Premise one."},
+			{ID: "s2", Name: "Second", Text: "Opening two.", StartingRoomID: "room2", StartPremise: "Premise two."},
+		}
+	}))
+	openB := b.Rows()[0]
+	if rec := b.Post(fmt.Sprintf("/message/%d/swipe/1", openB.ID), url.Values{}); rec.Code != 200 {
+		t.Fatalf("switch 1 = %d %s", rec.Code, rec.Body)
+	}
+	if rec := b.Post(fmt.Sprintf("/message/%d/swipe/0", openB.ID), url.Values{}); rec.Code != 200 {
+		t.Fatalf("switch 0 = %d %s", rec.Code, rec.Body)
+	}
+	b.Act("look")
+	b.Done()
+	reqsB := b.RequestTexts("narration")
+	if len(reqsB) != 1 || !strings.Contains(reqsB[0], "Premise one.") || strings.Contains(reqsB[0], "Premise two.") {
+		t.Fatalf("after switch back to 0, narrator prompt = %v", reqsB)
+	}
+}

@@ -112,6 +112,14 @@ func TestLoadShippedLoadsAllSections(t *testing.T) {
 	if !slices.Equal(starts, want) {
 		t.Errorf("Objectives of the Scenarios = %v, want %v", starts, want)
 	}
+	for _, s := range pkGirl.Scenarios {
+		if strings.TrimSpace(s.StartPremise) == "" {
+			t.Errorf("Scenario %q has empty StartPremise", s.ID)
+		}
+	}
+	if strings.Contains(pkGirl.Objectives[0].Direction, "golden-haired girl") {
+		t.Errorf("Chapter 1 Objective still contains moved name-boundary sentence: %q", pkGirl.Objectives[0].Direction)
+	}
 }
 
 func TestLoadsNudgeAndEveryOfATrigger(t *testing.T) {

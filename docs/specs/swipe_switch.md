@@ -73,3 +73,15 @@ Then the opening Narration shows the opening text of the first Scenario
 And the player stands in the Room of the first Scenario
 And the Characters present are the Characters of the first Scenario
 ```
+
+#### Scenario 7: Switching the opening Narration to another Scenario's Swipe switches its Start premise
+
+```gherkin
+Given a seeded World with two Scenarios that each carry a distinct Start premise, and a Persona
+When the client POST /games with that World and that Persona
+And the client POST /message/{opening_id}/swipe/1
+And the client sends POST /action with command="look"
+Then the narrator prompt holds the second Scenario's Start premise and not the first
+When the client switches back to Swipe 0 on the opening Narration (in a fresh Game on the same World)
+Then the narrator prompt holds the first Scenario's Start premise
+```

@@ -561,7 +561,7 @@ func BuildWorldForm(w *world.World) (WorldForm, error) {
 		form.SubmitText = "Update World"
 	} else {
 		form.MapPlaceholder = `Example: {"overworld":{"id":"overworld","name":"Overworld","regions":[]}}`
-		form.ScenariosPlaceholder = "Example: []"
+		form.ScenariosPlaceholder = `Example: [{"id":"intro","name":"Intro","starting_room_id":"start","text":"...","start_premise":"...","characters":[]}]`
 	}
 	return form, nil
 }

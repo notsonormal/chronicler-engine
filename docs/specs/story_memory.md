@@ -600,3 +600,12 @@ And the client POST /action with command="look"
 Then the narrator's prompt holds a <LoadedLore> block with the card of the present Character and both named Lore entries
 And the narrator's prompt holds neither of the entries that the start does not name
 ```
+
+#### Scenario 47: The first memory cut passes the Scenario's Start premise to the writer and keeps keyed entries named only in Start premise across the cut
+
+```gherkin
+Given a World whose default Scenario carries a Start premise naming a keyed Character and a keyed Lore entry that neither the opening text nor later Messages name
+When a Game on that World plays past a history cut
+Then the Story memory writer prompt for the cut that includes Message 1 holds the <StartPremise> block inside <Messages>
+And the post-cut narrator prompt still holds <StartPremise> before <StoryMemory> and keeps that keyed Character card and keyed Lore entry in post-cut <LoadedLore>
+```

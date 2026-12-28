@@ -17,15 +17,27 @@ import (
 // storyView is the story input of a narrator prompt. The calls that write the story, those that
 // only ask about it and the cuts that Story memory plans all take the common fields from it.
 type storyView struct {
-	world    world.World
-	persona  world.Persona
-	settings jobspec.Settings
-	room     world.Room
-	state    story.SwipeState
-	history  []prompt.HistoryMessage
-	rows     []story.Row
-	memory   []story.MemoryEntry
-	cards    []story.CardChange
+	world        world.World
+	persona      world.Persona
+	settings     jobspec.Settings
+	room         world.Room
+	state        story.SwipeState
+	startPremise string
+	history      []prompt.HistoryMessage
+	rows         []story.Row
+	memory       []story.MemoryEntry
+	cards        []story.CardChange
+}
+
+func openingStartPremise(msgs []story.Message) string {
+	if len(msgs) == 0 {
+		return ""
+	}
+	open := msgs[0]
+	if open.ActiveSwipeIndex < 0 || open.ActiveSwipeIndex >= len(open.Swipes) {
+		return ""
+	}
+	return open.Swipes[open.ActiveSwipeIndex].StartPremise
 }
 
 // readStoryView reads what the Options call and the Objective check share: the story at its end.
@@ -54,7 +66,8 @@ func (m *modelAdapter) readStoryView(ctx context.Context, g story.Game, snap job
 	rows := story.Rows(msgs)
 	return storyView{
 		world: w, persona: persona, settings: snap, room: room, state: state,
-		history: historyOf(rows), rows: rows, memory: memory, cards: cards,
+		startPremise: openingStartPremise(msgs),
+		history:      historyOf(rows), rows: rows, memory: memory, cards: cards,
 	}, nil
 }
 
@@ -63,7 +76,8 @@ func (v storyView) narration() prompt.Narration {
 	return prompt.Narration{
 		World: v.world, Persona: v.persona, Perspective: v.settings.Perspective, Tense: v.settings.Tense,
 		Room: v.room, Present: presentChars(v.world, v.state.CharactersPresent),
-		History: v.history, AuthorsNote: v.settings.AuthorsNote,
+		StartPremise: v.startPremise,
+		History:      v.history, AuthorsNote: v.settings.AuthorsNote,
 		ObjectiveProgress: v.state.Objectives, Nudges: dueNudgeTexts(v.state, v.world),
 		MemoryEntries: v.memory, CardChanges: v.cards,
 		LoadedEntries: v.state.LoadedEntries, HeldByRepeatingTriggers: v.state.HeldByRepeatingTriggers,
@@ -168,9 +182,10 @@ func (b *Steps) collectPrompt(ctx context.Context, call jobspec.Call) (callPromp
 	rows := story.Rows(msgs)
 	narration := storyView{
 		world: w, persona: persona, settings: call.Settings, room: room, state: spec.state,
-		history: spec.history,
-		memory:  appendMemoryEntries(mem, stagedEntries),
-		cards:   appendCardChanges(cards, stagedChanges),
+		startPremise: openingStartPremise(msgs),
+		history:      spec.history,
+		memory:       appendMemoryEntries(mem, stagedEntries),
+		cards:        appendCardChanges(cards, stagedChanges),
 	}.narration()
 	narration.Action, narration.Guide, narration.Impersonate = spec.action, spec.guide, spec.impersonate
 	narration.LoadedEntries = loadedForCall(call.Kind, spec, w, rows)

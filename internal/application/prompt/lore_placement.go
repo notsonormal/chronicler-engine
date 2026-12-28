@@ -2,6 +2,7 @@ package prompt
 
 import (
 	"maps"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -33,6 +34,17 @@ func newLoreScan(n Narration) loreScan {
 	var openingMatches map[world.LoadedEntryKey]bool
 	if len(historyMatches) > 0 {
 		openingMatches = historyMatches[0]
+	}
+	if strings.TrimSpace(n.StartPremise) != "" {
+		premiseMatches := scanText(n.StartPremise)
+		if len(premiseMatches) > 0 {
+			if openingMatches == nil {
+				openingMatches = make(map[world.LoadedEntryKey]bool, len(premiseMatches))
+			} else {
+				openingMatches = maps.Clone(openingMatches)
+			}
+			maps.Copy(openingMatches, premiseMatches)
+		}
 	}
 	var steeringMatches map[world.LoadedEntryKey]bool
 	switch {
