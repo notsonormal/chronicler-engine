@@ -508,3 +508,11 @@ When the held save answers 500
 Then #notice shows "The Game settings were not saved."
 And the page loads the screen on the next revision check
 ```
+
+#### Scenario 45: A load replaces a changed route even when the element holds a kept descendant
+
+```gherkin
+Given the header part holds a button with hx-post="/old" and a descendant carrying data-keep
+When a screen load answers the header with that button changed to hx-post="/changed" and new content
+Then the button is a new node, shows the new content, and posts to "/changed"
+```

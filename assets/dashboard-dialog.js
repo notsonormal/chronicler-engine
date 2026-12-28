@@ -172,8 +172,6 @@ document.body.addEventListener("htmx:afterRequest", function (evt) {
     readyCopiedEditor = null;
     screenRoot.dataset.worldsSelection = copySelection;
     rememberWorldsSelection(copySelection);
-    forgetScreenStamp();
-    askNow();
   }
   const session = dialogSession;
   editDialog.setAttribute("data-saving", "");

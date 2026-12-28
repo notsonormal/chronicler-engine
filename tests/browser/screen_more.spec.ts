@@ -843,3 +843,49 @@ test("a dialog Save that fails after Escape releases its hold and reports in the
   await expect.poll(() => page.evaluate("requestsInFlight.size")).toBe(0);
   await expect.poll(() => loads.length).toBeGreaterThanOrEqual(1);
 });
+
+// [docs/specs/browser_screen.md] SCENARIO: 45
+test("a load replaces a changed route even when the element holds a kept descendant", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+
+  let injectedHeader =
+    '<button id="kept" type="button" hx-post="/probe/old" hx-swap="none">' +
+    '<span data-keep="data-view" data-view="open">Old content</span></button>';
+  await page.route("**/screen?*", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      '<template data-part="header">',
+      `<template data-part="header">${injectedHeader}`,
+    );
+    await route.fulfill({ response, body });
+  });
+
+  await bumpRevision(page, engine);
+  await askNow(page);
+  await expect(page.locator("#kept")).toContainText("Old content");
+  await page.evaluate(() => {
+    (window as unknown as { __keptNode: Element }).__keptNode = document.getElementById("kept")!;
+  });
+
+  injectedHeader =
+    '<button id="kept" type="button" hx-post="/probe/changed" hx-swap="none">' +
+    '<span data-keep="data-view" data-view="closed">New content</span></button>';
+  await bumpRevision(page, engine);
+  await askNow(page);
+
+  const sameNode = await page.evaluate(
+    () => document.getElementById("kept") === (window as unknown as { __keptNode: Element }).__keptNode,
+  );
+  expect(sameNode).toBe(false);
+  await expect(page.locator("#kept")).toContainText("New content");
+
+  const probePosts: string[] = [];
+  await page.route("**/probe/*", (route) => {
+    probePosts.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+    return route.fulfill({ status: 200, body: "" });
+  });
+  await page.locator("#kept").click();
+  await expect.poll(() => probePosts).toEqual(["POST /probe/changed"]);
+});

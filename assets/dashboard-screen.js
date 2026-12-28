@@ -379,7 +379,7 @@ function htmxRequestSignature(node) {
 function keepsSubtree(node) {
   if (loadKeeps(node)) return true;
   if (node.nodeType !== 1) return false;
-  if (node.querySelector("[data-editing], [data-keep]")) return true;
+  if (node.querySelector("[data-editing]")) return true;
   for (const active of requestsInFlight.keys()) {
     if (node.contains(active)) return true;
   }
