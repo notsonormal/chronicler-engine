@@ -35,7 +35,7 @@ The browser owns only client view state:
 
 - active tab, Settings sub-tab, saved Games page, and Worlds tree open nodes and selection (`sessionStorage`)
 - LLM Messages Game filter (`data-llm-game`)
-- open state of error popovers, Details disclosures, and Draft Show changes toggles
+- open state of error popovers, Details disclosures, Draft Show changes toggles, and opened older Drafts
 - displayed `data-revision` and `data-game`
 - elements with requests in flight (`requestsInFlight`)
 - `#notice` report text and source
@@ -57,7 +57,7 @@ The Game tab contains nine `[data-part]` containers:
 
 - **`story-log`**: the newest `views.StoryWindowSize` (50) Messages in order, optional World description above the opening Narration, any pending typed Input row, and the Story memory write indicator line (`WritesMemory`).
 - **`visual-sidebar`**: the current Room's image (or `World.DefaultRoomImage`) and portraits of Characters present that have an image.
-- **`rewrite-panel`**: the Rewrite chat and Drafts for the selected Message while open. The shell holds the panel frame (close button, `.rewrite-refusal`, and `#rewrite-form`).
+- **`rewrite-panel`**: the header (title with Swipe number and count, Clear chat while the active Swipe's chat holds a request, and the close control), the current text, and the Rewrite chat and Drafts of the selected Message while open. Controls render disabled while the Game is busy. The shell holds `.rewrite-refusal` and `#rewrite-form` around the part.
 - **`options-dock`**: offered Options buttons (each with send and edit-before-send controls) or the Options failure disclosure. Controls render disabled while `SendHeld` is true.
 - **`more-actions-control`**: the More actions button beside the Action input. Disabled while `SendHeld` is true.
 - **`send-control`**: Send, Stop, or both beside the Action input.

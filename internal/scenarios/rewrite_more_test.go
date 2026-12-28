@@ -288,12 +288,12 @@ func TestDeleteRemovesMessagesChatAndRestoresPriorMessageChat(t *testing.T) {
 	postExpectEmpty200(t, a, "/history/delete", msgForm(n2.ID))
 	postExpectEmpty200(t, a, "/history/delete", msgForm(i2.ID))
 
-	gone := rewritePanelHTML(t, a, n2.ID)
-	if gone != `<div class="rewrite-gone">This Message is no longer in the story.</div>` {
-		t.Fatalf("deleted N2 panel = %q", gone)
-	}
 	if a.Last().ID != n1.ID {
 		t.Fatalf("last = %d, want N1 %d", a.Last().ID, n1.ID)
+	}
+	moved := rewritePanelHTML(t, a, n2.ID)
+	if !strings.Contains(moved, fmt.Sprintf(`data-message="%d"`, n1.ID)) || !strings.Contains(moved, "Shorter") {
+		t.Fatalf("deleted N2 panel did not move to N1: %s", moved)
 	}
 	if p1 := rewritePanelHTML(t, a, n1.ID); !strings.Contains(p1, "Shorter") {
 		t.Errorf("N1 panel lost chat: %s", p1)
@@ -446,11 +446,11 @@ func TestResetDeletesChatsOfOldGame(t *testing.T) {
 	}
 	a.Game = active
 
-	gone := rewritePanelHTML(t, a, oldNarr.ID)
-	if gone != `<div class="rewrite-gone">This Message is no longer in the story.</div>` {
-		t.Fatalf("old narration panel after reset = %q", gone)
-	}
 	newOpen := a.Last()
+	moved := rewritePanelHTML(t, a, oldNarr.ID)
+	if !strings.Contains(moved, fmt.Sprintf(`data-message="%d"`, newOpen.ID)) || strings.Contains(moved, "rewrite-request") {
+		t.Fatalf("old narration panel after reset did not show the new opening: %s", moved)
+	}
 	if panel := rewritePanelHTML(t, a, newOpen.ID); strings.Contains(panel, "rewrite-request") {
 		t.Errorf("new game opening panel has request: %s", panel)
 	}
@@ -475,8 +475,9 @@ func TestGameSwitchShowsChatOnlyWhileItsGameIsActive(t *testing.T) {
 	}
 	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/switch", gameA), nil)
 	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/switch", gameB), nil)
-	if gone := rewritePanelHTML(t, a, narrA.ID); gone != `<div class="rewrite-gone">This Message is no longer in the story.</div>` {
-		t.Fatalf("panel under gameB = %q", gone)
+	if moved := rewritePanelHTML(t, a, narrA.ID); strings.Contains(moved, "Shorter") ||
+		!strings.Contains(moved, `class="rewrite-body"`) {
+		t.Fatalf("panel under gameB did not move to B's last Message: %s", moved)
 	}
 
 	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/switch", gameA), nil)

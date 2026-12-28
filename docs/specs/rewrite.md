@@ -15,7 +15,7 @@ Each Swipe of each Message can have one Rewrite chat. A Rewrite chat holds the r
 
 `POST /rewrite` adds a request to the Rewrite chat of the active Swipe of the last Message and starts a Draft Job for that Swipe. `POST /rewrite/new-draft` starts a Draft Job for the last request of the active Swipe again. The arrow after the last Draft sends it. `POST /rewrite/show` makes another Draft of the last request of the active Swipe the shown one. `POST /rewrite/use` starts the Job that makes a Draft a Swipe: the new Swipe becomes active with an empty chat, and the old chat, marked with its Used Draft, stays on the Swipe it came from. `POST /rewrite/remove` removes the named request and every later request of the active Swipe's chat. `POST /rewrite/clear` removes every request of the active Swipe's chat through the same removal from its first request. Neither removal changes a Swipe, the text of a Swipe or the failure line, and neither starts a Job. A request or Draft of another Swipe is not in the active Swipe's chat.
 
-The panel part renders the Rewrite chat of the active Swipe of the Message that `rewrite_message` names, and the Swipe number and count of that Message. The six routes refuse a Message that is no longer the last one, and the Rewrite chat stays on screen. A Message that the story of the active Game does not hold is gone, with its Rewrite chats. The panel part then renders `.rewrite-gone` and nothing else, with the one line "This Message is no longer in the story."
+The panel part renders the header, the Rewrite chat of the active Swipe of the Message that `rewrite_message` names, and the Swipe number and count of that Message. The header holds Clear chat while the chat holds a request, and each request holds a remove control; both are disabled while the Game is busy. When the story of the active Game does not hold that Message, the panel part renders the last Message of that story instead, and names that Message in `data-message`. With no active Game the panel part renders empty. The six routes refuse a Message that is no longer the last one, and the Rewrite chat stays on screen.
 
 The six routes are Game-bound, so the Game header check of `docs/specs/screen.md` I.4 applies to each. A refusal starts with the words of its route:
 
@@ -453,9 +453,9 @@ Then the panel shows the same requests, the same Drafts and the same shown Draft
 Given a Game whose Narration N1 has a chat with the request "Shorter"
 And a later Action whose Narration N2 has a chat with the request "Longer"
 When the client deletes N2 and then the Input before it with POST /history/delete
-Then the panel of N2 renders only .rewrite-gone, "This Message is no longer in the story."
-And N1 is the last Message
-And the panel of N1 shows the request "Shorter"
+Then N1 is the last Message
+And the panel of N2 renders the chat of N1
+And the panel shows the request "Shorter"
 And a POST /rewrite for N1 with request="Darker" starts a Draft Job
 ```
 
@@ -496,8 +496,8 @@ And the panel part of that Narration still shows the request "Shorter" with its 
 ```gherkin
 Given a Game whose last Narration has a chat with a request
 When the client POST /reset
-Then the panel of that Narration renders only .rewrite-gone, "This Message is no longer in the story."
-And the panel of the opening Narration of the new Game shows no request
+Then the panel of that Narration renders the opening Narration of the new Game
+And the panel shows no request and names the opening Narration in its data-message
 ```
 
 #### Scenario 37: A Game switch shows the chat of each Game only while that Game is active
@@ -506,7 +506,8 @@ And the panel of the opening Narration of the new Game shows no request
 Given a Game A whose last Narration has a chat with the request "Shorter"
 And a second saved Game B
 When the client POST /games/{B}/switch
-Then the panel of A's Narration renders only .rewrite-gone, "This Message is no longer in the story."
+Then the panel of A's Narration renders the last Message of B
+And the panel shows no request
 When the client POST /games/{A}/switch
 Then the panel of A's Narration shows the request "Shorter"
 ```

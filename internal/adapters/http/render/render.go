@@ -130,11 +130,12 @@ type draftArrowsData struct {
 }
 
 type draftData struct {
-	ID      int64
-	Text    string
-	Used    bool
-	Changes []draftRunData
-	Arrows  *draftArrowsData
+	ID        int64
+	Text      string
+	Used      bool
+	Shortened bool
+	Changes   []draftRunData
+	Arrows    *draftArrowsData
 }
 
 type rewriteRequestData struct {
@@ -185,10 +186,11 @@ func (r *Renderer) RewritePanel(v views.RewritePanel) (string, error) {
 				})
 			}
 			dd := &draftData{
-				ID:      int64(req.Draft.ID),
-				Text:    req.Draft.Text,
-				Used:    req.Draft.Used,
-				Changes: runs,
+				ID:        int64(req.Draft.ID),
+				Text:      req.Draft.Text,
+				Used:      req.Draft.Used,
+				Shortened: req.Draft.Shortened,
+				Changes:   runs,
 			}
 			if req.Arrows != nil {
 				arr := &draftArrowsData{Counter: req.Arrows.Counter}

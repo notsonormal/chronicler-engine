@@ -311,6 +311,8 @@ async function loadScreen() {
   const worldsSelection = screenRoot.dataset.worldsSelection;
   const parts = visibleParts();
   const names = parts.map((part) => part.dataset.part);
+  const rewritePart = parts.find((part) => part.dataset.part === "rewrite-panel");
+  const askedRewriteMessage = rewritePart ? rewritePart.dataset.rewriteMessage || "" : "";
   const number = (loadsStarted += 1);
   const query =
     "parts=" +
@@ -333,10 +335,25 @@ async function loadScreen() {
     screenRoot.dataset.worldsSelection !== worldsSelection
   )
     return;
+  const freshParts = parts.filter((part) => {
+    if (part.dataset.part !== "rewrite-panel") return true;
+    if (part.hidden) return false;
+    return (part.dataset.rewriteMessage || "") === askedRewriteMessage;
+  });
+  const staleRewrite =
+    !!rewritePart &&
+    !rewritePart.hidden &&
+    (rewritePart.dataset.rewriteMessage || "") !== askedRewriteMessage;
   try {
-    morphParts(parts, body, response, number);
+    morphParts(freshParts, body, response, number);
   } catch (error) {
     showScreenException("GET /screen", "could not be shown", error);
+  }
+  // The answer belongs to the Message the panel showed before the player opened
+  // another one. Its stamp must not hide the queued load for the new Message.
+  if (staleRewrite) {
+    forgetScreenStamp();
+    askNow();
   }
 }
 

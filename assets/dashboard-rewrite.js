@@ -15,14 +15,23 @@ function rewriteRequest() {
   return document.getElementById("rewrite-request");
 }
 
-let rewriteKnownMessage = null;
+let rewriteKnownKey = null;
 let rewriteKnownDraftIds = new Set();
 let rewriteSwapBefore = null;
 
 function resetRewriteScrollState() {
-  rewriteKnownMessage = null;
+  rewriteKnownKey = null;
   rewriteKnownDraftIds.clear();
   rewriteSwapBefore = null;
+}
+
+function rewriteScroller(part) {
+  if (!part) return null;
+  return part.querySelector(".rewrite-scroll") || part;
+}
+
+function rewriteKeyOf(body) {
+  return (body.dataset.message || "") + ":" + (body.dataset.swipe || "");
 }
 
 function clearRewriteRefusal() {
@@ -115,7 +124,37 @@ document.addEventListener("click", function (evt) {
   if (toggle) {
     const shown = toggle.getAttribute("aria-pressed") === "true";
     toggle.setAttribute("aria-pressed", String(!shown));
+    const more = toggle.closest(".rewrite-draft")?.querySelector(".rewrite-draft-more");
+    if (more) syncDraftMoreButton(more);
+    return;
   }
+  const more = target.closest(".rewrite-draft-more");
+  if (more) {
+    const expanded = more.getAttribute("aria-expanded") === "true";
+    more.setAttribute("aria-expanded", String(!expanded));
+    syncDraftMoreButton(more);
+  }
+});
+
+// A Draft of an earlier request is short enough to show whole or it offers its open control.
+function syncDraftMoreButton(button) {
+  const draft = button.closest(".rewrite-draft");
+  const text = draft ? draft.querySelector(".rewrite-draft-text") : null;
+  if (!text) return;
+  const expanded = button.getAttribute("aria-expanded") === "true";
+  button.textContent = expanded ? "Show less" : "Show more";
+  if (text.getClientRects().length === 0) return;
+  const lineHeight = parseFloat(getComputedStyle(text).lineHeight) || 20;
+  button.hidden = text.scrollHeight <= 2 * lineHeight + 1;
+}
+
+function syncDraftMoreButtons(root) {
+  if (!root) return;
+  root.querySelectorAll(".rewrite-draft-more").forEach(syncDraftMoreButton);
+}
+
+window.addEventListener("resize", function () {
+  syncDraftMoreButtons(rewritePart());
 });
 
 // Capture phase stops blank or busy submits before htmx's bubble-phase listener sees them.
@@ -188,76 +227,78 @@ function findEntryWithNewDraft(part, knownDraftIds) {
   return null;
 }
 
-function rewritePartPadding(part) {
-  const style = getComputedStyle(part);
+function rewritePartPadding(scroller) {
+  const style = getComputedStyle(scroller);
   return {
     top: parseFloat(style.paddingTop) || 0,
     bottom: parseFloat(style.paddingBottom) || 0,
   };
 }
 
-function rewriteBoxInScrollContent(part, element) {
-  const partRect = part.getBoundingClientRect();
+function rewriteBoxInScrollContent(scroller, element) {
+  const partRect = scroller.getBoundingClientRect();
   const rect = element.getBoundingClientRect();
   return {
-    top: part.scrollTop + (rect.top - partRect.top),
-    bottom: part.scrollTop + (rect.bottom - partRect.top),
+    top: scroller.scrollTop + (rect.top - partRect.top),
+    bottom: scroller.scrollTop + (rect.bottom - partRect.top),
   };
 }
 
 function scrollPendingEntryIntoView(part, entry) {
+  const scroller = rewriteScroller(part);
   const request = entry.querySelector(".rewrite-request");
   const pending = entry.querySelector(".rewrite-pending");
-  if (!pending) return;
-  const topBox = rewriteBoxInScrollContent(part, request || pending);
-  const bottomBox = rewriteBoxInScrollContent(part, pending);
-  const pad = rewritePartPadding(part);
-  const viewTop = part.scrollTop;
-  const viewBottom = viewTop + part.clientHeight;
+  if (!scroller || !pending) return;
+  const topBox = rewriteBoxInScrollContent(scroller, request || pending);
+  const bottomBox = rewriteBoxInScrollContent(scroller, pending);
+  const pad = rewritePartPadding(scroller);
+  const viewTop = scroller.scrollTop;
+  const viewBottom = viewTop + scroller.clientHeight;
   if (topBox.top >= viewTop && bottomBox.bottom <= viewBottom) return;
-  if (bottomBox.bottom - topBox.top <= part.clientHeight) {
+  if (bottomBox.bottom - topBox.top <= scroller.clientHeight) {
     if (bottomBox.bottom > viewBottom) {
       const ideal = Math.min(
         topBox.top - pad.top,
-        bottomBox.bottom + pad.bottom - part.clientHeight,
+        bottomBox.bottom + pad.bottom - scroller.clientHeight,
       );
       const target =
-        bottomBox.bottom - ideal > part.clientHeight
-          ? bottomBox.bottom - part.clientHeight
+        bottomBox.bottom - ideal > scroller.clientHeight
+          ? bottomBox.bottom - scroller.clientHeight
           : ideal;
-      part.scrollTop = Math.max(0, target);
+      scroller.scrollTop = Math.max(0, target);
     } else if (topBox.top < viewTop) {
       let target = Math.max(0, topBox.top - pad.top);
-      if (bottomBox.bottom - target > part.clientHeight) {
-        target = Math.max(0, bottomBox.bottom - part.clientHeight);
+      if (bottomBox.bottom - target > scroller.clientHeight) {
+        target = Math.max(0, bottomBox.bottom - scroller.clientHeight);
       }
-      part.scrollTop = target;
+      scroller.scrollTop = target;
     }
     return;
   }
   // When an existing Draft makes the entry taller than the view, keep the new pending line in view.
   if (bottomBox.bottom > viewBottom) {
-    part.scrollTop = bottomBox.bottom + pad.bottom - part.clientHeight;
+    scroller.scrollTop = bottomBox.bottom + pad.bottom - scroller.clientHeight;
   } else if (bottomBox.top < viewTop) {
-    part.scrollTop = Math.max(0, bottomBox.top - pad.top);
+    scroller.scrollTop = Math.max(0, bottomBox.top - pad.top);
   }
 }
 
 function scrollDraftIntoView(part, entry) {
+  const scroller = rewriteScroller(part);
   const request = entry.querySelector(".rewrite-request");
   const draft = entry.querySelector(".rewrite-draft");
-  if (!draft) return;
-  const topBox = rewriteBoxInScrollContent(part, request || draft);
-  const bottomBox = rewriteBoxInScrollContent(part, draft);
-  const pad = rewritePartPadding(part);
+  if (!scroller || !draft) return;
+  const topBox = rewriteBoxInScrollContent(scroller, request || draft);
+  const bottomBox = rewriteBoxInScrollContent(scroller, draft);
+  const pad = rewritePartPadding(scroller);
   let target = Math.max(0, topBox.top - pad.top);
   if (
-    bottomBox.bottom - topBox.top <= part.clientHeight &&
-    bottomBox.bottom - target > part.clientHeight
+    bottomBox.bottom - topBox.top <= scroller.clientHeight &&
+    bottomBox.bottom - target > scroller.clientHeight
   ) {
-    target = Math.max(0, bottomBox.bottom - part.clientHeight);
+    target = Math.max(0, bottomBox.bottom - scroller.clientHeight);
   }
-  part.scrollTop = target;
+  scroller.scrollTop = target;
 }
 
 function updateRewriteScrollOnLoad(part, before) {
@@ -266,20 +307,23 @@ function updateRewriteScrollOnLoad(part, before) {
     resetRewriteScrollState();
     return;
   }
-  const message = body.dataset.message || "";
-  const sameMessage = !!before && before.message === message;
-  const knownIds = sameMessage ? before.draftIds : new Set();
-  const hadPending = sameMessage ? before.hadPending : false;
+  const key = rewriteKeyOf(body);
+  const same = !!before && before.key === key;
+  const knownIds = same ? before.draftIds : new Set();
+  const hadPending = same ? before.hadPending : false;
   const currentIds = readDraftIdsInPart(part);
-  rewriteKnownMessage = message;
-  rewriteKnownDraftIds = sameMessage ? new Set([...knownIds, ...currentIds]) : currentIds;
+  rewriteKnownKey = key;
+  rewriteKnownDraftIds = same ? new Set([...knownIds, ...currentIds]) : currentIds;
 
-  if (sameMessage) {
-    const newDraftEntry = findEntryWithNewDraft(part, knownIds);
-    if (newDraftEntry) {
-      scrollDraftIntoView(part, newDraftEntry);
-      return;
-    }
+  if (!same) {
+    const scroller = rewriteScroller(part);
+    if (scroller) scroller.scrollTop = 0;
+    return;
+  }
+  const newDraftEntry = findEntryWithNewDraft(part, knownIds);
+  if (newDraftEntry) {
+    scrollDraftIntoView(part, newDraftEntry);
+    return;
   }
   const pending = part.querySelector(".rewrite-pending");
   if (pending && !hadPending) {
@@ -296,20 +340,43 @@ document.addEventListener("screen:beforemorph", function (evt) {
     rewriteSwapBefore = null;
     return;
   }
-  const message = body.dataset.message || "";
+  const key = rewriteKeyOf(body);
   rewriteSwapBefore = {
-    message: message,
+    key: key,
     hadPending: !!part.querySelector(".rewrite-pending"),
     draftIds: new Set(
-      rewriteKnownMessage === message ? rewriteKnownDraftIds : readDraftIdsInPart(part),
+      rewriteKnownKey === key ? rewriteKnownDraftIds : readDraftIdsInPart(part),
     ),
   };
 });
+
+// The server moves the open panel to the last Message when the shown Message is gone.
+function syncRewritePanelTarget() {
+  const panel = rewritePanel();
+  const part = rewritePart();
+  const form = rewriteForm();
+  if (!panel || !part || !form || panel.hidden) return;
+  const body = part.querySelector(".rewrite-body");
+  if (!body) {
+    closeRewrite();
+    return;
+  }
+  const rendered = body.dataset.message || "";
+  const current = part.dataset.rewriteMessage || "";
+  if (!rendered || rendered === current) return;
+  part.dataset.rewriteMessage = rendered;
+  form.elements.message.value = rendered;
+  const request = rewriteRequest();
+  if (request) request.value = "";
+  clearRewriteRefusal();
+}
 
 document.addEventListener("screen:loaded", function (evt) {
   const before = rewriteSwapBefore;
   rewriteSwapBefore = null;
   if (!evt.detail.parts.includes("rewrite-panel")) return;
+  syncRewritePanelTarget();
   syncRewriteForm();
+  syncDraftMoreButtons(rewritePart());
   updateRewriteScrollOnLoad(rewritePart(), before);
 });

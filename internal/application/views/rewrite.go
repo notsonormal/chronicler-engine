@@ -19,11 +19,13 @@ type DraftArrows struct {
 }
 
 // DraftView is the shown Draft of one Rewrite request together with its inline word diff.
+// Shortened marks a Draft of an earlier request, which the panel shortens until opened.
 type DraftView struct {
-	ID      ident.DraftID
-	Text    string
-	Used    bool
-	Changes []WordRun
+	ID        ident.DraftID
+	Text      string
+	Used      bool
+	Shortened bool
+	Changes   []WordRun
 }
 
 // RequestView is one player request row inside the Rewrite panel.
@@ -38,7 +40,8 @@ type RequestView struct {
 }
 
 // RewritePanel is the read model of the `rewrite-panel` screen part.
-// Found is false when the active Game's story no longer holds the named Message.
+// When the active Game's story no longer holds the named Message, the panel shows its last Message.
+// Found is false only when the active Game has no story.
 type RewritePanel struct {
 	Found       bool
 	MessageID   ident.MessageID
@@ -59,6 +62,9 @@ func (r *Reader) RewritePanel(ctx context.Context, gameID ident.GameID, messageI
 	if err != nil {
 		return RewritePanel{}, err
 	}
+	if len(msgs) == 0 {
+		return RewritePanel{}, nil
+	}
 	var target *story.Message
 	for i := range msgs {
 		if msgs[i].ID == messageID {
@@ -67,7 +73,8 @@ func (r *Reader) RewritePanel(ctx context.Context, gameID ident.GameID, messageI
 		}
 	}
 	if target == nil {
-		return RewritePanel{}, nil
+		target = &msgs[len(msgs)-1]
+		messageID = target.ID
 	}
 	chats, err := r.store.RewriteChats(ctx, gameID)
 	if err != nil && !errors.Is(err, errtext.ErrNotFound) {
@@ -96,10 +103,11 @@ func (r *Reader) RewritePanel(ctx context.Context, gameID ident.GameID, messageI
 		if req.ShownDraft >= 0 && req.ShownDraft < len(req.Drafts) {
 			shown := req.Drafts[req.ShownDraft]
 			rv.Draft = &DraftView{
-				ID:      shown.ID,
-				Text:    shown.Text,
-				Used:    shown.Used,
-				Changes: DraftChangesBetween(revised, shown.Text),
+				ID:        shown.ID,
+				Text:      shown.Text,
+				Used:      shown.Used,
+				Shortened: !isLastReq,
+				Changes:   DraftChangesBetween(revised, shown.Text),
 			}
 			revised = shown.Text
 			if isLastReq {
