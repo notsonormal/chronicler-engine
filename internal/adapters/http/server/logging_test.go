@@ -101,7 +101,6 @@ func TestPrivacyAndFailureCauseLogging(t *testing.T) {
 			}),
 		)
 
-		// Normal 200 and 404 must not emit refusal or internal error logs.
 		if rec := a.Get("/changes"); rec.Code != http.StatusOK {
 			t.Fatalf("GET /changes = %d", rec.Code)
 		}
@@ -109,7 +108,6 @@ func TestPrivacyAndFailureCauseLogging(t *testing.T) {
 			t.Fatalf("GET /assets/missing.js = %d", rec.Code)
 		}
 
-		// 1. Failing provider calls: HTTP 401 (with key sentinel in raw detail) and HTTP 429.
 		a.Model.Queue("narration", mock.Reply{Err: &ports.ModelError{
 			Kind:        ports.ErrHTTP,
 			Status:      401,
@@ -129,19 +127,16 @@ func TestPrivacyAndFailureCauseLogging(t *testing.T) {
 		a.Act(storySentinel)
 		a.Done()
 
-		// 2. Job panic.
 		panicWrap.set(true)
 		a.Act(storySentinel)
 		a.Done()
 		panicWrap.set(false)
 
-		// 3. HTTP 409 refusal with private action text and stale game header.
 		staleRec := a.Post("/action", harness.Command(storySentinel), "X-Chronicler-Game", "999")
 		if staleRec.Code != http.StatusConflict {
 			t.Fatalf("stale POST /action = %d, want 409", staleRec.Code)
 		}
 
-		// 4. Missing API key on the Connection.
 		cfg, err := a.Store.Settings(context.Background())
 		if err != nil {
 			t.Fatal(err)
@@ -153,7 +148,6 @@ func TestPrivacyAndFailureCauseLogging(t *testing.T) {
 		a.Act(storySentinel)
 		a.Done()
 
-		// 5. HTTP 500 internal error during placeholder expansion with private action text.
 		a.Faults.Fail("Persona", errors.New("persona store unavailable"))
 		errRec := a.Post("/action", harness.Command("{{user}} "+storySentinel))
 		if errRec.Code != http.StatusInternalServerError {

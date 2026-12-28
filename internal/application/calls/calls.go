@@ -1,5 +1,3 @@
-// Package calls makes every model call of a Job and records it. A call goes through one place,
-// so each Role fails and is shown the same way.
 package calls
 
 import (
@@ -18,22 +16,17 @@ import (
 )
 
 const (
-	// Tries is the number of attempts that CompleteAndRead makes when the answer cannot be read.
-	Tries = 2
-	// transientRetries is how many times Recorder.Complete retries a transient failure.
+	Tries            = 2
 	transientRetries = 3
 	maxRetryAfter    = 30 * time.Second
 )
 
-// Models gives the model behind a Connection.
 type Models func(settings.Connection) (ports.Model, error)
 
-// CallWriter stores one recorded model call. ports.Store implements it directly.
 type CallWriter interface {
 	RecordCall(ctx context.Context, msg story.LLMMessage) (int64, error)
 }
 
-// Recorder makes the calls and writes a row of `llm_messages` for each.
 type Recorder struct {
 	models Models
 	store  CallWriter
@@ -46,24 +39,20 @@ func New(models Models, store CallWriter, clock ports.Clock, env Env, log *slog.
 	return &Recorder{models: models, store: store, clock: clock, env: env, log: log}
 }
 
-// Call is one call of a Role.
 type Call struct {
-	Role       failure.Role
-	Kind       string // the call kind of the row: narration, quantifier
-	Game       ident.GameID
-	Job        uint64 // non-zero when called inside a Job
-	Connection settings.Connection
-	Messages   []ports.Message
-	// MaxTokens is the limit of the answer.
+	Role        failure.Role
+	Kind        string
+	Game        ident.GameID
+	Job         uint64
+	Connection  settings.Connection
+	Messages    []ports.Message
 	MaxTokens   int
 	Temperature *float64
 	TopP        *float64
 	Custom      map[string]any
-	// Annotate runs on accepted answers before the row is written (for example, to record unprompted entries).
-	Annotate func(Answer, *story.LLMMessage)
+	Annotate    func(Answer, *story.LLMMessage)
 }
 
-// Answer is what a call returned.
 type Answer struct {
 	Text           string
 	StoppedAtLimit bool
@@ -122,9 +111,6 @@ func (r *Recorder) logRetry(c Call, try int, err error) {
 	r.logger().Warn("model call failed, trying again", "role", c.Role, "try", try, "failure", kindOf(err).String(), "error_line", FailureOf(err).Line)
 }
 
-// Complete makes one call, retrying transient failures (HTTP 429, HTTP 503, and empty
-// answers) up to three times before failing. The judge reads the answer and may refuse it;
-// a refusal is recorded on the row of the call, as an error of the call.
 func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) error) (Answer, error) {
 	if err := CheckKey(c.Connection, r.env); err != nil {
 		r.logMissingKey(c, err)
@@ -232,8 +218,6 @@ func (r *Recorder) completeAttempt(
 	return reply, answer, nil
 }
 
-// CompleteAndRead is Complete with Tries attempts, for a Role whose answer a reader may
-// refuse. It stops when ctx ends or when Recorder.Complete already exhausted transient retries.
 func CompleteAndRead[T any](ctx context.Context, r *Recorder, c Call, read func(Answer) (T, error)) (T, error) {
 	var value T
 	var err error
@@ -253,6 +237,7 @@ func CompleteAndRead[T any](ctx context.Context, r *Recorder, c Call, read func(
 			return value, nil
 		}
 		var missing *ports.MissingKeyError
+		// Transient failures already exhausted Recorder.Complete's inner retries, so do not retry them again here.
 		if errors.As(err, &missing) || IsTransientFailure(err) || ctx.Err() != nil {
 			break
 		}
@@ -261,7 +246,6 @@ func CompleteAndRead[T any](ctx context.Context, r *Recorder, c Call, read func(
 	return zero, err
 }
 
-// IsTransientFailure reports whether err is a transient model failure that Recorder.Complete retries.
 func IsTransientFailure(err error) bool {
 	var model *ports.ModelError
 	if !errors.As(err, &model) {
@@ -302,7 +286,6 @@ func waitRetry(ctx context.Context, d time.Duration) bool {
 }
 
 func (r *Recorder) record(ctx context.Context, c Call, row story.LLMMessage) {
-	// The row is written even when the request is over, so a Stop leaves no gap.
 	noCancel := context.WithoutCancel(ctx)
 	if _, err := r.store.RecordCall(noCancel, row); err != nil {
 		r.logger().Warn("the call could not be recorded", "role", c.Role, "error", err)
@@ -310,8 +293,6 @@ func (r *Recorder) record(ctx context.Context, c Call, row story.LLMMessage) {
 	}
 }
 
-// asModelError names the failure of a call that did not return a ModelError: the deadline
-// of the call is a timeout, anything else did not reach the model.
 func asModelError(parent, callCtx context.Context, err error, c settings.Connection, elapsed time.Duration) error {
 	var model *ports.ModelError
 	var missing *ports.MissingKeyError

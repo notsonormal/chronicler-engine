@@ -18,7 +18,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
-// recordsGroup returns scenarios covering S29 through S32 on both Memory and SQLite.
 func recordsGroup() group {
 	return group{
 		Name: "records",
@@ -57,7 +56,6 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 
 		gBefore, _ := env.Store.Game(ctx, gid)
 		env.Clock.Advance(time.Minute)
-		// Empty slice still validates (msgID, swipeIndex).
 		memstore.WantErr(t, "SaveMemoryEntries bad swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.SaveMemoryEntries(msg2, 9, nil)
 			return e
@@ -84,7 +82,6 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 			return nil
 		}))
 
-		// Save memories on inactive swipe 0 and active swipe 1 across msg1 and msg2.
 		memstore.WantOK(t, "save memories and card changes", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			if _, e := tx.SaveMemoryEntries(msg2, 0, []story.NewMemoryEntry{{FirstMessageID: msg2, LastMessageID: msg2, WhatHappened: "hidden-inactive", Position: 0}}); e != nil {
 				return e
@@ -126,7 +123,6 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 			t.Fatalf("CardChanges = %+v", ccs)
 		}
 
-		// DeleteLast deletes swipe-owned card change on msg2, but both manual card changes survive.
 		memstore.WantOK(t, "DeleteLast", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.DeleteLast()
 		}))
@@ -174,7 +170,6 @@ func testLLMMessages(t *testing.T, design memstore.Design) {
 		})
 		memstore.WantOK(t, "RecordCall game", err)
 
-		// RecordCall never touches Game.Failure.
 		g, _ := env.Store.Game(ctx, gid)
 		if g.Failure != nil {
 			t.Fatalf("RecordCall modified Game.Failure: %+v", g.Failure)
@@ -231,7 +226,6 @@ func testPruneLLMMessages(t *testing.T, design memstore.Design) {
 		g2, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g-pr2", DisplayName: "P2", Settings: memstore.SampleGameSettings()})
 		memstore.WantOK(t, "g2", err)
 
-		// RoleNarrator newest is on g1 (id3); RoleOptions only exists on nil game (id2).
 		_, err = env.Store.RecordCall(ctx, story.LLMMessage{GameID: memstore.GameIDPtr(g1), Role: failure.Narrator, Kind: story.CallNarration})
 		memstore.WantOK(t, "id1", err)
 		id2, err := env.Store.RecordCall(ctx, story.LLMMessage{GameID: nil, Role: failure.Options, Kind: story.CallOptions})
@@ -279,7 +273,6 @@ func testImagesAndGC(t *testing.T, design memstore.Design) {
 		env.Commits.Reset()
 		memstore.WantOK(t, "PutImage img1", env.Store.PutImage(ctx, img1))
 		memstore.AssertCommits(t, "PutImage new", env.Commits, 1)
-		// Mutate caller slice to verify deep copy on Memory.
 		img1.Data[0] = 'X'
 		got, err := env.Store.Image(ctx, img1.Hash)
 		memstore.WantOK(t, "Image img1", err)
@@ -291,7 +284,6 @@ func testImagesAndGC(t *testing.T, design memstore.Design) {
 		if !bytes.Equal(got2.Data, []byte("portrait-one")) {
 			t.Fatalf("Image did not copy data")
 		}
-		// Duplicate PutImage is idempotent no-op with 0 OnCommit.
 		dup := memstore.MakeImage(world.ImagePNG, []byte("portrait-one"))
 		env.Commits.Reset()
 		memstore.WantOK(t, "PutImage dup", env.Store.PutImage(ctx, dup))
@@ -305,7 +297,6 @@ func testImagesAndGC(t *testing.T, design memstore.Design) {
 			t.Fatalf("ListImageHashes initial = %v, want [%s %s %s]", hashes, img1.Hash, img2.Hash, imgUnref.Hash)
 		}
 
-		// Unknown image rejected on Character and Persona save; static paths untouched.
 		memstore.WantErr(t, "Char unknown image", env.Store.SaveCharacter(ctx, world.Character{
 			WorldKey: "alpha", ID: "aria", CardSheet: world.CardSheet{Name: "Aria", ProfileImage: world.UploadedImagePrefix + memstore.HashBytes([]byte("missing"))},
 		}), ports.ErrUnknownImage)
@@ -313,14 +304,12 @@ func testImagesAndGC(t *testing.T, design memstore.Design) {
 			Key: "hero-alpha", WorldKey: "alpha", CardSheet: world.CardSheet{Name: "Rowan", HeadshotImage: world.UploadedImagePrefix + memstore.HashBytes([]byte("missing"))},
 		}), ports.ErrUnknownImage)
 
-		// Both aria and hero-alpha reference img1; aria also has img2 as headshot.
 		memstore.WantOK(t, "SaveCharacter aria imgs", env.Store.SaveCharacter(ctx, world.Character{
 			WorldKey: "alpha", ID: "aria", CardSheet: world.CardSheet{Name: "Aria", ProfileImage: world.UploadedImagePrefix + img1.Hash, HeadshotImage: world.UploadedImagePrefix + img2.Hash},
 		}))
 		memstore.WantOK(t, "SavePersona hero-alpha img1", env.Store.SavePersona(ctx, world.Persona{
 			Key: "hero-alpha", WorldKey: "alpha", CardSheet: world.CardSheet{Name: "Rowan", ProfileImage: world.UploadedImagePrefix + img1.Hash},
 		}))
-		// Removing img2 from aria GCs img2, leaves img1 (still used by hero-alpha) and imgUnref.
 		memstore.WantOK(t, "Update aria drop img2", env.Store.SaveCharacter(ctx, world.Character{
 			WorldKey: "alpha", ID: "aria", CardSheet: world.CardSheet{Name: "Aria", ProfileImage: world.UploadedImagePrefix + img1.Hash},
 		}))
@@ -331,7 +320,6 @@ func testImagesAndGC(t *testing.T, design memstore.Design) {
 		_, err = env.Store.Image(ctx, imgUnref.Hash)
 		memstore.WantOK(t, "imgUnref not swept", err)
 
-		// DeleteWorld alpha removes aria and hero-alpha, GC'ing img1, still keeping imgUnref.
 		memstore.WantOK(t, "DeleteWorld alpha", env.Store.DeleteWorld(ctx, "alpha"))
 		if b.SQLite {
 			env.Reopen(ctx, t)
@@ -341,7 +329,6 @@ func testImagesAndGC(t *testing.T, design memstore.Design) {
 		_, err = env.Store.Image(ctx, imgUnref.Hash)
 		memstore.WantOK(t, "imgUnref still kept", err)
 
-		// DeleteCharacter and DeletePersona also GC unreferenced portraits.
 		imgChar := memstore.MakeImage(world.ImagePNG, []byte("beta-char-portrait"))
 		imgPers := memstore.MakeImage(world.ImagePNG, []byte("free-persona-portrait"))
 		memstore.WantOK(t, "PutImage char", env.Store.PutImage(ctx, imgChar))
@@ -366,7 +353,6 @@ func testImagesAndGC(t *testing.T, design memstore.Design) {
 			t.Fatalf("ListImageHashes final = %v, want [%s]", hashes, imgUnref.Hash)
 		}
 
-		// DeleteImage removes an unreferenced image and is a no-op for missing hashes.
 		env.Commits.Reset()
 		memstore.WantOK(t, "DeleteImage missing", env.Store.DeleteImage(ctx, memstore.HashBytes([]byte("absent"))))
 		memstore.AssertCommits(t, "DeleteImage missing", env.Commits, 0)

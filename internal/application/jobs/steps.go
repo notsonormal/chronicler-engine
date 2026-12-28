@@ -23,7 +23,6 @@ func (e *Engine) runJob(j *job) {
 	}
 }
 
-// protect runs the current Step inside a panic guard (R40). It returns true when the Job is over.
 func (e *Engine) protect(j *job) (over bool) {
 	defer func() {
 		if p := recover(); p != nil {
@@ -53,8 +52,6 @@ func (e *Engine) protect(j *job) (over bool) {
 	return true
 }
 
-// lockLive takes e.mu and reports whether j is still live. A dead Job reports LateAnswer once
-// and changes nothing (R29). After Close it is silent.
 func (e *Engine) lockLive(j *job) (live bool) {
 	e.mu.Lock()
 	defer func() {
@@ -96,7 +93,6 @@ func mergeCallLogs(a, b jobspec.CallLog) jobspec.CallLog {
 	return jobspec.CallLog{Messages: msgs}
 }
 
-// writeMemory calls the story memory writer with one retry (R39).
 func (e *Engine) writeMemory(j *job, plan jobspec.MemoryPlan) (jobspec.MemoryWriteResult, bool, error) {
 	call := jobspec.Call{
 		Game: j.g.id, JobID: j.seq, Kind: jobspec.CallMemory,
@@ -163,8 +159,6 @@ func (e *Engine) writeCall(j *job) jobspec.Call {
 	return c
 }
 
-// memoryBefore asks the StoryMemory port for history cuts before a narrator or Draft call (R4,
-// R20, R20a). It returns true when the Job is over.
 func (e *Engine) memoryBefore(j *job) bool {
 	if e.memory == nil {
 		return false
@@ -336,7 +330,6 @@ func saveWrite(ctx context.Context, tx jobspec.Tx, j *job, res jobspec.NarratorR
 	return nil, nil
 }
 
-// stepDraft is the Write Step of a Draft Job (R20, R20a).
 func (e *Engine) stepDraft(j *job) bool {
 	g := j.g
 	if e.memoryBefore(j) {
@@ -378,7 +371,6 @@ func (e *Engine) failWrite(j *job, line *jobspec.FailureLine) bool {
 	return true
 }
 
-// stepQuantify reads the new text, saves the QuantifierResult and asks the Trigger (R4, R9, R10).
 func (e *Engine) stepQuantify(j *job) bool {
 	g := j.g
 	if e.root.Err() != nil {
@@ -418,7 +410,7 @@ func (e *Engine) stepQuantify(j *job) bool {
 	}
 	over := true
 	e.locked(j, func() {
-		e.analysed(j, got)
+		e.analysedLocked(j, got)
 		if asked {
 			e.called(j, jobspec.RoleTrigger, tRes.Log, tErr)
 			if tErr != nil {
@@ -448,19 +440,15 @@ func (e *Engine) stepQuantify(j *job) bool {
 	return over
 }
 
-// analysisFails ends the Step after its two calls, when a record cannot be read: both calls are
-// recorded and nothing of their answers is saved (R9, R10a).
 func (e *Engine) analysisFails(j *job, got analysis, err error) bool {
 	over := true
 	e.locked(j, func() {
-		e.analysed(j, got)
+		e.analysedLocked(j, got)
 		over = e.quantifyFailsLocked(j, missingFrom(err, jobspec.RecordSavedState))
 	})
 	return over
 }
 
-// analysis is what the two calls of the Quantify Step gave. reading carries the Objectives that
-// the Objective check found done.
 type analysis struct {
 	reading    jobspec.QuantifierResult
 	readingErr error
@@ -468,18 +456,12 @@ type analysis struct {
 	checkErr   error
 }
 
-// analyse asks the Quantifier about the Message of the Job and, when it is a Narration, asks the
-// Objective check at the same time. It returns when both calls have ended. The Quantifier runs on
-// the goroutine of the Job, and the check on one of its own that only analyse waits for; neither
-// reads or writes j or the engine. A panic of the check is raised again here, with its stack, so
-// that the guard of the Step handles it like any other.
 func (e *Engine) analyse(ctx context.Context, j *job, msg jobspec.Message) analysis {
 	call := jobspec.Call{Game: j.g.id, JobID: j.seq, Kind: jobspec.CallQuantifier, Message: msg.ID, MessageKind: msg.Kind, Settings: j.settings}
 	got := analysis{check: jobspec.ObjectiveCheckResult{Log: jobspec.CallLog{Skip: true}}}
 	var checking sync.WaitGroup
 	var checkPanic *carriedPanic
-	// Also on a panic of the Quantifier, the Step does not end before the check. The guard of the
-	// Step then sees only that panic, so a panic of the check is logged here.
+	// Wait for ObjectiveCheck even if Quantifier panics, and log a concurrent check panic since only one panic propagates.
 	answered := false
 	defer func() {
 		checking.Wait()
@@ -512,11 +494,9 @@ func (e *Engine) analyse(ctx context.Context, j *job, msg jobspec.Message) analy
 	return got
 }
 
-// analysed records the two calls of the Quantify Step and logs what failed. Caller holds e.mu.
-func (e *Engine) analysed(j *job, got analysis) {
+func (e *Engine) analysedLocked(j *job, got analysis) {
 	e.called(j, jobspec.RoleQuantifier, got.reading.Log, got.readingErr)
 	var unread *jobspec.ReadError
-	// A record that cannot be read is no failed call: the line of the Job reports it.
 	if got.readingErr != nil && !errors.As(got.readingErr, &unread) {
 		e.warnQuantifyStep(j, jobspec.RoleQuantifier, got.readingErr)
 	}
@@ -545,7 +525,6 @@ func (e *Engine) quantifyFailsLocked(j *job, line *jobspec.FailureLine) bool {
 	return ended
 }
 
-// stepEvent writes the event Narration: a new Message, or a new Swipe of a Retry (R4, R11, R17, G28).
 func (e *Engine) stepEvent(j *job) bool {
 	g := j.g
 	kind := jobspec.CallEvent
@@ -557,7 +536,7 @@ func (e *Engine) stepEvent(j *job) bool {
 	callErr = textOrEmpty(res.Text, callErr)
 	over := true
 	e.locked(j, func() {
-		// R11, R39, G28: every event call belongs to RoleTrigger, and save errors move no health.
+		// Event calls from Model.Narrator count toward RoleTrigger health, not RoleNarrator.
 		e.called(j, jobspec.RoleTrigger, res.Log, callErr)
 		var detail string
 		swipe := j.kind == kindRetry && j.tgtKind == jobspec.KindEvent
@@ -592,7 +571,6 @@ func (e *Engine) stepEvent(j *job) bool {
 	return over
 }
 
-// stepOptions is the Options Step and the Step of an /options Job (R18, R19, R19a, R26).
 func (e *Engine) stepOptions(j *job) bool {
 	g := j.g
 	call := jobspec.Call{Game: g.id, JobID: j.seq, Kind: jobspec.CallOptions, Action: j.action, Message: j.target, Settings: j.settings}
@@ -628,7 +606,6 @@ func (e *Engine) stepOptions(j *job) bool {
 				return tx.SetDock(e.root, g.id, jobspec.Dock{Offered: d.Offered, Failure: failure})
 			}
 		case j.kind != kindOpts && (g.narrSeq > j.seq || g.dockSeq > j.seq):
-			// R19a: a newer Narration or a newer set drops the late answer.
 		case ok:
 			write, dockSeq = setDock(e.root, g.id, res.Items, nil), j.seq
 		default:
@@ -653,7 +630,6 @@ func (e *Engine) stepOptions(j *job) bool {
 	return over
 }
 
-// stepWriteAhead writes the story memory after the Job's Steps (R4, R39).
 func (e *Engine) stepWriteAhead(j *job) bool {
 	g := j.g
 	ok := true
@@ -790,8 +766,6 @@ func (e *Engine) finish(j *job) {
 	}
 }
 
-// carriedPanic is a panic of another goroutine of a Step, raised again on the goroutine of the
-// Job with the stack of the place where it happened.
 type carriedPanic struct {
 	value any
 	stack []byte

@@ -15,7 +15,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
-// httpFailure is a provider answer with a status.
 func httpFailure(status int, detail string) mock.Reply {
 	return mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: status, Detail: detail}}
 }

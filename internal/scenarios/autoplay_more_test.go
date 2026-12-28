@@ -734,7 +734,7 @@ func TestAutoplayGameSettingsSaveRefusedBeforePresetChecks(t *testing.T) {
 
 	form := autoplayGameSettingsForm(g, g.DisplayName)
 	form.Set("narrator_mode", "interactive_fiction")
-	form.Set("system_preset_id", "system_default") // Novel-only preset, invalid in IF mode.
+	form.Set("system_preset_id", "system_default")
 	rec := a.Post("/games/"+a.Game.String()+"/settings", form)
 
 	close(gate)

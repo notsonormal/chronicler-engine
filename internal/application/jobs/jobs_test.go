@@ -159,7 +159,6 @@ func TestMemoryBeforeCutsAndHandlesErrors(t *testing.T) {
 			t.Errorf("expected 2 cut chunks (6 msgs - window 2 = 4 / chunk 2), got %d", got)
 		}
 
-		// A Cut error degrades RoleStoryMemory and lets narration proceed with no failure line.
 		w.Memory.CutErr = errors.New("cut unavailable")
 		w.Send(jobspec.Action{Kind: jobspec.Continue})
 		w.Settle()
@@ -214,7 +213,6 @@ func TestDraftUseOnTypedInputRunsWriteAheadAndKeepsLine(t *testing.T) {
 		defer eng.Close()
 
 		ref := jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}
-		// Seed a typed Input as last message and write a Draft on it.
 		if r := eng.Send(t.Context(), ref, jobspec.Action{Kind: jobspec.Typed, Text: "go"}); r.Refusal != nil {
 			t.Fatalf("Send: %+v", r.Refusal)
 		}
@@ -228,7 +226,6 @@ func TestDraftUseOnTypedInputRunsWriteAheadAndKeepsLine(t *testing.T) {
 		synctest.Wait()
 		draft := store.Peek(g).Last().Chat[0].Drafts[0].ID
 
-		// Leave a failure line via a failed accept read on Game.
 		f := store.Fail(jobsuite.ReadOp(jobspec.RecordGame), jobsuite.Once())
 		if r := eng.Send(t.Context(), ref, jobspec.Action{Kind: jobspec.Options}); r.Refusal == nil || r.Refusal.Status != 500 || f.Hits() == 0 {
 			t.Fatalf("expected 500 accept read failure, got %+v (hits %d)", r.Refusal, f.Hits())
@@ -238,7 +235,6 @@ func TestDraftUseOnTypedInputRunsWriteAheadAndKeepsLine(t *testing.T) {
 			t.Fatalf("expected failure line before DraftUse")
 		}
 
-		// Enable write ahead across both accept and stepWriteAhead for DraftUse on the typed Input.
 		mem.due = true
 		model.HoldNext(jobspec.RoleStoryMemory)
 		if r := eng.DraftUse(t.Context(), ref, store.Peek(g).Last().ID, draft); r.Refusal != nil {
@@ -312,7 +308,6 @@ func TestTypedCallsAndSettingsSnapshot(t *testing.T) {
 		}
 		w.Settle()
 
-		// Save new settings while the Options tail runs.
 		if r := w.Save("Updated", false); r.Refusal != nil {
 			t.Fatalf("Save refused: %+v", r.Refusal)
 		}
@@ -328,7 +323,6 @@ func TestTypedCallsAndSettingsSnapshot(t *testing.T) {
 			}
 		}
 
-		// Verify Rewrite Draft call carries DraftRequest and target Message.
 		lastID := w.Last()
 		if r := w.Rewrite("make it darker"); r.Refusal != nil {
 			t.Fatalf("Rewrite refused: %+v", r.Refusal)
@@ -360,7 +354,6 @@ func TestWriteMemorySkipsOuterRetryOnTransientCallError(t *testing.T) {
 			w.Store.Seed(w.A(), jobspec.StoryEntry{Kind: jobspec.KindNarration, Text: fmt.Sprintf("m%d", i)})
 		}
 
-		// Transient CallError (already retried by the inner call) must not trigger a second outer try.
 		w.Model.Next(jobspec.RoleStoryMemory, jobsuite.Plan{
 			Answer: &jobsuite.Answer{Err: &jobspec.CallError{
 				Failure: jobspec.CallRateLimited, Status: 429, Transient: true, Detail: "rate limited",
@@ -374,7 +367,6 @@ func TestWriteMemorySkipsOuterRetryOnTransientCallError(t *testing.T) {
 			t.Fatalf("transient MemoryWriter calls = %d, want 1 (no outer retry)", got)
 		}
 
-		// Non-transient CallError still runs the second outer try with FinalAttempt=true.
 		bad := jobsuite.Plan{Answer: &jobsuite.Answer{Err: &jobspec.CallError{
 			Failure: jobspec.CallUnreadable, Detail: "bad json",
 		}}}

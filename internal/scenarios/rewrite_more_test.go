@@ -200,7 +200,6 @@ func TestUseDraftFailingBeforeSaveLeavesSwipesAndDraftUnused(t *testing.T) {
 		if _, err := tx.AddChatRequest(narrID, "Shorter"); err != nil {
 			return err
 		}
-		// AddChatRequest returns reqID; StoreDraft targets that request.
 		chats, err := tx.RewriteChats()
 		if err != nil {
 			return err
@@ -452,7 +451,6 @@ func TestGameSwitchShowsChatOnlyWhileItsGameIsActive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Create activates gameB; explicitly switch back and forth via HTTP.
 	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/switch", gameA), nil)
 	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/switch", gameB), nil)
 	if gone := rewritePanelHTML(t, a, narrA.ID); gone != `<div class="rewrite-gone">This Message is no longer in the story.</div>` {

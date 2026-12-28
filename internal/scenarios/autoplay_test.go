@@ -698,7 +698,6 @@ func TestAutoplayAndActiveJobRefuseGameSettingsSaveUntilAvailable(t *testing.T) 
 		t.Fatalf("settings did not update after stop: %+v", afterStop)
 	}
 
-	// Plain Job held before Send frees refuses, then accepts in post-Quantifier tail.
 	narrGate := make(chan struct{})
 	optGate := make(chan struct{})
 	narrating := make(chan struct{})

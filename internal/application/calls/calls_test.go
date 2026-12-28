@@ -297,7 +297,6 @@ func TestRetryAfterOverridesBackoffAndIsCappedAtThirtySeconds(t *testing.T) {
 			t.Fatalf("Complete = (%q, %v)", got.Text, err)
 		}
 		all, _ := store.ListAllLLMMessages(context.Background())
-		// 5s + min(90s, 30s) = 35,000ms.
 		if len(all) != 1 || all[0].DurationMS != 35_000 {
 			t.Fatalf("recorded rows = %+v, want DurationMS=35000", all)
 		}
@@ -349,7 +348,6 @@ func TestCallTimeoutAppliesPerAttemptAcrossRetries(t *testing.T) {
 			t.Fatalf("Complete = (%q, %v)", got.Text, err)
 		}
 		all, _ := store.ListAllLLMMessages(context.Background())
-		// 10s + 2s + 20s = 32s.
 		if len(all) != 1 || all[0].DurationMS != 32_000 {
 			t.Fatalf("recorded rows = %+v, want DurationMS=32000", all)
 		}

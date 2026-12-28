@@ -17,8 +17,6 @@ import (
 
 const usableReading = `{"characters_present": [], "movement": {"destination": null}}`
 
-// degradedQuantifier is a Game whose Narrator succeeded and whose newest Quantifier attempt
-// carries an error: both attempts of the Action read plain text that names no Character.
 func degradedQuantifier(t *testing.T) *harness.App {
 	t.Helper()
 	a := harness.New(t)
@@ -70,7 +68,6 @@ func TestADegradedRoleRaisesTheBannerAndClearsOnRecovery(t *testing.T) {
 			}
 		}
 	}
-	// The raw failure text is only in the Details popover, never in the line.
 	beforeDetails, _, _ := strings.Cut(body, `id="failure-banner-popover"`)
 	if strings.Contains(beforeDetails, "Failed to parse") || strings.Count(body, "Failed to parse LLM response") != 1 {
 		t.Errorf("the raw text is not only in the disclosure: %s", body)
@@ -170,13 +167,11 @@ func TestUnusableOrCutQuantifierAnswersMarkTheQuantifierDegradedUntilAUsableRead
 	}
 }
 
-// PARTIAL: the first half, with POST /status/reset-busy. POST /reset and the Game delete
-// route are outside the slice, and so is the Options step of the second half (a tail Job).
 // [docs/specs/failure_display.md] SCENARIO: 22
 func TestAStoppedJobsLateAnswerDoesNotMoveRoleHealth(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
-	a.Run("look") // a Healthy Narrator
+	a.Run("look")
 	if got := a.CallsOf(failure.Narrator); len(got) != 1 || got[0].Error != "" {
 		t.Fatalf("the Narrator is not Healthy: %+v", got)
 	}
@@ -301,7 +296,7 @@ func TestPruningKeepsEachRolesNewestCallRowSoARareRoleStaysVisible(t *testing.T)
 		record(failure.Options, story.CallOptions, "")
 	}
 
-	a.Run("/options") // its row goes over the limit of 1,000
+	a.Run("/options")
 	rows, err := a.Store.ListAllLLMMessages(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -325,7 +320,6 @@ func TestPruningKeepsEachRolesNewestCallRowSoARareRoleStaysVisible(t *testing.T)
 	}
 }
 
-// Note: this harness restarts the server, engine, ledger, and reader over the same in-memory store.
 // [docs/specs/failure_display.md] SCENARIO: 28
 func TestRoleHealthSurvivesAServerRestart(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

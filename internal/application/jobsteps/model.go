@@ -284,8 +284,6 @@ func skipNarrator(err error) (jobspec.NarratorResult, error) {
 	return jobspec.NarratorResult{Log: jobspec.CallLog{Skip: true}}, err
 }
 
-// skipUnread is the answer of Narrator and Draft when the prompt cannot be collected: the call
-// failed, except that a start state without its Room has a line of its own.
 func skipUnread(err error) (jobspec.NarratorResult, error) {
 	if !errors.Is(err, jobspec.ErrNoRoom) {
 		err = &jobspec.CallError{Failure: jobspec.CallOther, Detail: err.Error()}
@@ -338,12 +336,10 @@ func (m *modelAdapter) Narrator(ctx context.Context, call jobspec.Call) (jobspec
 	return res, nil
 }
 
-// agentOn reports whether the settings hold an enabled Agent of agentType.
 func agentOn(cfg settings.Settings, agentType string) bool {
 	return slices.ContainsFunc(cfg.Agents, func(a settings.Agent) bool { return a.AgentType == agentType && a.Enabled })
 }
 
-// skipQuantifier is a record that could not be read before the call. It ends the Job (R9).
 func skipQuantifier(record jobspec.Record, err error) (jobspec.QuantifierResult, error) {
 	return jobspec.QuantifierResult{Log: jobspec.CallLog{Skip: true}}, &jobspec.ReadError{Record: record, Err: err}
 }
@@ -371,7 +367,6 @@ func quantifierResult(applied rules.QuantifierResult, w world.World, personaName
 	}
 }
 
-// askQuantifier makes the call. Each failure gives the fallback reading together with its error.
 func (m *modelAdapter) askQuantifier(ctx context.Context, call jobspec.Call, ask quantifierAsk) (jobspec.QuantifierResult, error) {
 	fallback := func(log jobspec.CallLog) jobspec.QuantifierResult {
 		return quantifierResult(rules.Keeping(ask.state), ask.world, ask.personaName, log)
@@ -414,7 +409,7 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	if err != nil {
 		return skipQuantifier(jobspec.RecordWorld, err)
 	}
-	// The preset and the Connection are read with the Agent off too.
+	// Read the preset and Connection before checking agentOn so missing config still errors when disabled.
 	qPresetID := call.Settings.Presets.Quantifier
 	qPreset, err := m.b.store.Preset(ctx, qPresetID)
 	if err != nil {
@@ -442,7 +437,6 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 		}
 	}
 	latest := rows[idx].Text
-	// The text save gave the new Swipe a copy of the start state of its Job.
 	state, ok := activeSwipeState(msgs[idx])
 	if !ok {
 		return skipQuantifier(jobspec.RecordStartState, errors.New("active swipe index out of range"))
@@ -578,9 +572,6 @@ func (m *modelAdapter) Options(ctx context.Context, call jobspec.Call) (jobspec.
 	return jobspec.OptionsResult{Items: items, Log: sink.log()}, nil
 }
 
-// Trigger evaluates pure Game rules against the Quantifier reading carried on call without making
-// a model call or moving RoleTrigger health. Read and contradiction errors return (nil, nil) so
-// SaveQuantifierResult reports them without changing RoleTrigger health.
 func (m *modelAdapter) Trigger(ctx context.Context, call jobspec.Call) (jobspec.TriggerResult, error) {
 	skip := jobspec.TriggerResult{Log: jobspec.CallLog{Skip: true}}
 	stashed, ok := call.Reading.State.(stashedReading)
@@ -699,7 +690,6 @@ func toCallError(err error) *jobspec.CallError {
 	return ce
 }
 
-// dueNudgeTexts returns the Nudge texts of Triggers due for a Narration starting from state.
 func dueNudgeTexts(state story.SwipeState, w world.World) []string {
 	triggers := rules.DueNudges(state, w)
 	if len(triggers) == 0 {

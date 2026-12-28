@@ -37,11 +37,9 @@ func TestAnUnreadableGameWhileTheJobChoosesAHookPresetEndsTheJobWithAFailureLine
 func TestAReadThatFailsInAJobShowsTheMissingDataLineWithTheNameOfItsRecord(t *testing.T) {
 	t.Parallel()
 	rows := []struct {
-		name string
-		// The read fails once the call of this kind has started; with none, before the Action.
-		call   string
-		method string
-		// The calls of the method that still pass.
+		name               string
+		call               string
+		method             string
 		pass               int
 		record             string
 		narrations, inputs int
@@ -227,8 +225,6 @@ func TestAJobPanicSavesTheInternalErrorLineFreesTheGameAndStoresNothingOfTheJob(
 	})
 }
 
-// PARTIAL: the first half (a panic in the Quantifier after the Narration is saved). The second
-// half (an Options tail panic near a cut) needs story-memory write-ahead, which is a later slice.
 // [docs/specs/failure_display.md] SCENARIO: 27
 func TestAPanicAfterTheTextSaveKeepsTheSavedTextAndSavesTheInternalErrorLine(t *testing.T) {
 	t.Parallel()

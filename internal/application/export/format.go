@@ -1,5 +1,3 @@
-// Package export builds the versioned JSON export of one Game from the records that a store
-// loads for it.
 package export
 
 import (
@@ -14,10 +12,7 @@ import (
 
 const SchemaVersion = 2
 
-// GameExport has its own types with their own JSON tags, so the wire format stays fixed
-// independently of storage representation.
-// Every non-omitempty slice and map field must be initialized non-nil (so it marshals as [] or {},
-// never null), and every timestamp string uses UTC time.RFC3339Nano.
+// Non-omitempty slices and maps must be non-nil ([] or {}, never null); timestamps use UTC time.RFC3339Nano.
 type GameExport struct {
 	SchemaVersion int              `json:"schema_version"`
 	ExportedAt    string           `json:"exported_at"`
@@ -238,7 +233,6 @@ type CardChange struct {
 	CreatedAt        string                 `json:"created_at"`
 }
 
-// Invalid or empty raw payloads serialize as null or a JSON string rather than failing export encoding.
 type LLMMessage struct {
 	ID                int64           `json:"id"`
 	GameID            *ident.GameID   `json:"game_id,omitempty"`
@@ -263,7 +257,6 @@ type SettingsSnapshot struct {
 	Presets     ChosenPresets   `json:"presets"`
 }
 
-// Connection deliberately omits API keys so an export never holds a secret.
 type Connection struct {
 	ID                ident.ConnectionID `json:"id"`
 	Name              string             `json:"name"`
@@ -294,7 +287,6 @@ type Agent struct {
 	Enabled   bool   `json:"enabled"`
 }
 
-// Each preset is set only when the preset overlay shows it (shipped or custom).
 type ChosenPresets struct {
 	System         *Preset `json:"system,omitempty"`
 	Quantifier     *Preset `json:"quantifier,omitempty"`

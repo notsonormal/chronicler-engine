@@ -480,7 +480,7 @@ func TestEventRetryRunsQuantifierThatMovesPlayerThenRunsOptionsWhenOn(t *testing
 	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
 		harness.TwoRoomsSeed(false)(s)
 		s.Worlds[0].OptionsAlwaysOn = true
-		// Would fire in the Room that the retry moves to, so a new event Narration would show.
+		// Seeded for room_1 to verify event retries do not fire triggers when moving there.
 		s.Worlds[0].Triggers = []world.Trigger{{
 			Key: "back_home", RoomID: "room_1", Narration: &world.TriggerNarration{Name: "Home", Direction: "A door creaks."},
 		}}
@@ -522,7 +522,6 @@ func TestEventRetryRunsQuantifierThatMovesPlayerThenRunsOptionsWhenOn(t *testing
 		t.Fatalf("options-dock = %s, want Set A One", dock)
 	}
 
-	// Same Game with OptionsAlwaysOn off and an older set in the dock.
 	ctx := context.Background()
 	g, err := a.Store.Game(ctx, a.Game)
 	if err != nil {
