@@ -43,15 +43,15 @@ On a Draft call, `<Rewrite>` (containing `<CurrentText>` and `<Chat>` with `<Req
 |---|---|---|---|---|---|---|---|---|
 | Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
 | event Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Impersonate | No | No | No | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
+| Impersonate | No | No | No | Yes | Yes | Writing style only | Applied, cut-gated | Whole, cut to fit |
 | Draft of a Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Draft of an Input | No | No | No | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
+| Draft of an Input | No | No | No | Yes | Yes | Writing style only | Applied, cut-gated | Whole, cut to fit |
 | Options | No | No | No | Yes | Yes | Writing style only | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
 | Quantifier | No | No | No | When Message 1 is in `Recent` or is `Latest` | No | No | Applied, no cut gate | Up to 4 recent Messages and latest |
 | Objective check | No | No | Yes | Yes | Yes | Story frame only | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
 | Story memory writer | No | No | No | When `Leaving` holds Message 1 | No | Yes | Applied, cut-gated; asks for changes | Leaving Messages only |
 
-The Story frame and Writing style column describes the built-in presets. In a call that renders a preset, a field appears only where the preset holds `{{story_frame}}` or `{{writing_style}}`.
+The Story frame and Writing style column describes the built-in presets. In a call that renders a preset, a field appears only where the preset holds `{{story_frame}}` or `{{writing_style}}`. The built-in Options and Impersonate presets may use from `<StartPremise>` only what that note says the Persona knows.
 
 Objective blocks in history are `<ObjectiveStarted>` and `<ObjectiveEnded>`. A cut-gated card change applies only after its source Message leaves kept history (`story.CardChangesShownBefore`).
 
