@@ -63,7 +63,6 @@ type Deps struct {
 	StorePrompts *bool
 }
 
-// App holds the wired services, Job engine, revision ledger, and HTTP handler.
 type App struct {
 	Handler     *server.Server
 	Ledger      *revision.Ledger
@@ -82,7 +81,7 @@ type App struct {
 	Renderer    *render.Renderer
 }
 
-// Wire constructs the shared engine graph over store. Callers own store.Close and Engine.Close.
+// Callers own store.Close and Engine.Close.
 func Wire(store ports.Store, deps Deps) (*App, error) {
 	if store == nil {
 		return nil, errors.New("wiring: store must not be nil")

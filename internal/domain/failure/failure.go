@@ -34,7 +34,6 @@ const (
 	Other
 )
 
-// Canonical failure-line sentences shared across the engine, storage, and status display.
 const (
 	LineUnreachable    = "The language model could not be reached."
 	LineTimedOut       = "The language model took too long to answer."
@@ -174,7 +173,6 @@ func Named(kind Kind, named, raw string) Failure {
 	return Failure{Line: kind.Line(named), Raw: raw}
 }
 
-// Record is a stored record kind named in missing-data and read errors.
 type Record string
 
 const (
@@ -190,7 +188,6 @@ const (
 	RecordDock       Record = "dock"
 )
 
-// AllRecords lists every Record kind defined in this package.
 var AllRecords = []Record{
 	RecordGame,
 	RecordCharacter,
@@ -204,7 +201,6 @@ var AllRecords = []Record{
 	RecordDock,
 }
 
-// IsKnownRecordName reports whether name matches one of the defined Record values.
 func IsKnownRecordName(name string) bool {
 	for _, r := range AllRecords {
 		if string(r) == name {

@@ -108,12 +108,10 @@ export function recordScreenLoads(page: Page): ScreenLoad[] {
   return loads;
 }
 
-/** Asks the page to look for a change now, as the timer does. */
 export async function askNow(page: Page): Promise<void> {
   await page.evaluate(() => (window as unknown as { askNow(): Promise<void> }).askNow());
 }
 
-/** Polls the server's status-display part until the engine is idle. */
 export async function waitUntilEngineIdle(page: Page, engine: Engine): Promise<void> {
   await expect
     .poll(async () => (await (await page.request.get(engine.url + "/screen?parts=status-display")).text()).includes('data-status="idle"'), POLL)
@@ -129,7 +127,6 @@ export async function stopClock(page: Page): Promise<void> {
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
 }
 
-/** Polls askNow until the locator matches `count` elements. */
 export async function pollUntilCount(page: Page, locator: Locator, count: number): Promise<void> {
   await expect
     .poll(async () => {
@@ -139,7 +136,6 @@ export async function pollUntilCount(page: Page, locator: Locator, count: number
     .toBe(count);
 }
 
-/** Polls askNow until the locator is visible. */
 export async function pollUntilVisible(page: Page, locator: Locator): Promise<void> {
   await expect
     .poll(async () => {
@@ -170,7 +166,6 @@ export async function waitForSendsDone(page: Page): Promise<void> {
   await expect(page.locator("#action-area")).toHaveAttribute("data-state", "idle");
 }
 
-/** Polls askNow until the locator's text contains `text`. */
 export async function pollUntilContainText(page: Page, locator: Locator, text: string): Promise<void> {
   await expect
     .poll(async () => {
@@ -180,7 +175,6 @@ export async function pollUntilContainText(page: Page, locator: Locator, text: s
     .toContain(text);
 }
 
-/** Polls askNow until the locator has non-whitespace text. */
 export async function pollUntilNonEmptyText(page: Page, locator: Locator): Promise<void> {
   await expect
     .poll(async () => {
@@ -256,7 +250,6 @@ export function holdRoutes(
   };
 }
 
-/** Holds every GET /screen of the page until released. */
 export function holdScreenLoads(page: Page, options?: { times?: number }) {
   return holdRoutes(page, "**/screen?*", options);
 }

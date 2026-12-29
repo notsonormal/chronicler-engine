@@ -17,8 +17,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
-// gamesGroup returns scenarios covering S20 through S25 (except raw-SQL dangling pointer check,
-// which lives in storesuite).
 func gamesGroup() group {
 	return group{
 		Name: "games",
@@ -143,7 +141,6 @@ func testCreateGame(t *testing.T, design memstore.Design) {
 	})
 }
 
-// startedObjective is the state of an Objective that is current from the start of the Game.
 func startedObjective() story.ObjectiveState {
 	return story.ObjectiveState{Status: story.ObjectiveCurrent, StartedAt: new(ident.MessageID)}
 }
@@ -333,7 +330,7 @@ func testResetGame(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
 		gs := memstore.SampleGameSettings()
-		// CreateGame now enforces preset existence; legacy deleted-preset Reset is tested in sqlite_test.go.
+		// Reset of a Game with a deleted preset is tested in sqlite_test.go.
 		oldID, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "old-name", DisplayName: "Keep Me", Settings: gs,
 		})
@@ -463,7 +460,6 @@ func testDeleteGame(t *testing.T, design memstore.Design) {
 		g3, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g3", DisplayName: "G3", Settings: gs})
 		memstore.WantOK(t, "g3", err)
 		g2 = g3
-		// Restore single g1 delete verification expectation on g2=g3:
 		g1Check, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g1b", DisplayName: "G1b", Settings: gs})
 		memstore.WantOK(t, "g1b", err)
 		_, err = env.Store.RecordCall(ctx, story.LLMMessage{GameID: memstore.GameIDPtr(g1Check), Role: failure.Narrator, Kind: story.CallNarration})

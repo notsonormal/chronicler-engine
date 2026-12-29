@@ -18,22 +18,17 @@ import (
 )
 
 const (
-	// WorldFileFormatVersion is the format version written into format.json of an exported World file.
 	WorldFileFormatVersion = 1
-	// MaxWorldFileBytes caps the compressed size of an imported World file upload (100 MB).
-	MaxWorldFileBytes = 100 * 1024 * 1024
-	// MaxWorldUnpackedBytes caps the total uncompressed byte size read from an imported zip (128 MB).
-	MaxWorldUnpackedBytes = 128 * 1024 * 1024
-	// MaxWorldZipEntries caps the number of entries in an imported World file zip.
-	MaxWorldZipEntries = 1000
-	// MaxWorldJSONEntryBytes caps any single JSON file inside an imported World file (4 MB).
+	// Compressed size limit for an imported World zip; MaxWorldUnpackedBytes caps unpacked bytes.
+	MaxWorldFileBytes      = 100 * 1024 * 1024
+	MaxWorldUnpackedBytes  = 128 * 1024 * 1024
+	MaxWorldZipEntries     = 1000
 	MaxWorldJSONEntryBytes = 4 * 1024 * 1024
 
 	worldImageZipPrefix  = "images/"
 	worldImageDataPrefix = "data/images/"
 )
 
-// ErrWorldFileTooLarge indicates an imported World file exceeds MaxWorldFileBytes.
 var ErrWorldFileTooLarge = errors.New("world file too large")
 
 // WorldFile is the in-memory representation of a World file zip.
@@ -46,18 +41,15 @@ type WorldFile struct {
 	Images        map[string][]byte
 }
 
-// WorldFileCodec serializes and parses World file zips in memory.
 type WorldFileCodec interface {
 	EncodeWorldFile(wf WorldFile) ([]byte, error)
 	DecodeWorldFile(raw []byte) (WorldFile, error)
 }
 
-// StaticImageReader reads static image files from configured data/seed directories.
 type StaticImageReader interface {
 	ReadStaticImage(storedPath string) ([]byte, bool, error)
 }
 
-// WorldExportResult holds the zip payload and suggested download filename for an exported World.
 type WorldExportResult struct {
 	Filename string
 	Data     []byte
@@ -180,9 +172,7 @@ func (s *Worlds) bundleExportImageRef(ctx context.Context, worldKey ident.WorldK
 	return ref, nil
 }
 
-// Import validates a World file zip in memory and commits the World, its Characters, its World
-// Personas, and its images atomically. When the World key is already in use or reserved, Import
-// stores a copy with a new key and a clear copy name.
+// When the World key is already in use or reserved, Import stores a copy with a new key and copy name.
 func (s *Worlds) Import(ctx context.Context, raw []byte) (world.World, error) {
 	if s.codec == nil {
 		return world.World{}, errors.New("world file codec is not configured")
@@ -325,7 +315,6 @@ func validateAndPrepareImport(wf WorldFile) (ports.WorldImport, error) {
 		}
 	}
 
-	// Validate every image entry in the World file first using the portrait upload checks.
 	decodedImages := make(map[string]world.Image, len(wf.Images))
 	zipPaths := make([]string, 0, len(wf.Images))
 	for zp := range wf.Images {

@@ -45,9 +45,6 @@ func UnusedCode(root string) (map[string]string, error) {
 	return p.unusedCode(), nil
 }
 
-// ProductProblems type-checks the product code once and returns the problems of every check that
-// reads its types: unused code that is not kept, and a call that writes a saved Game outside the
-// places the single writer principle allows.
 func ProductProblems(root string, kept map[string]string) ([]string, error) {
 	p, err := loadProduct(root)
 	if err != nil {
@@ -106,7 +103,6 @@ func CheckUnused(unused, kept map[string]string) []string {
 	return problems
 }
 
-// product is the type-checked code of the module without its tests.
 type product struct {
 	root     string
 	module   string
@@ -184,7 +180,6 @@ type call struct {
 	method  types.Object
 }
 
-// reach is every object that the product reaches from its main and init functions.
 func (p *product) reach(calls []call) map[types.Object]bool {
 	names := p.names()
 	reached := map[types.Object]bool{}
@@ -272,8 +267,6 @@ func (p *product) names() map[types.Object][]types.Object {
 	return names
 }
 
-// constraintMethods are the methods that a generic function or type asks of the type arguments that
-// it gets at id.
 func (p *product) constraintMethods(id *ast.Ident) []types.Object {
 	instance, ok := p.info.Instances[id]
 	if !ok {
@@ -330,7 +323,6 @@ func (p *product) interfaceCalls() []call {
 	return calls
 }
 
-// interfaces are the ones that the product or a package that it imports declares.
 func (p *product) interfaces() []*types.Interface {
 	var out []*types.Interface
 	declares := func(scope *types.Scope) {
@@ -409,7 +401,6 @@ func importedTransitively(packages ...*types.Package) map[*types.Package]bool {
 	return seen
 }
 
-// namedType is the type that o declares, nil when o is no type or an alias.
 func namedType(o types.Object) *types.Named {
 	if t, ok := o.(*types.TypeName); ok && !t.IsAlias() {
 		if named, ok := t.Type().(*types.Named); ok {
@@ -426,7 +417,6 @@ func interfaceMethodOn(t types.Type, m *types.Func) types.Object {
 	return nil
 }
 
-// origin is the declared object of an instance of a generic one.
 func origin(o types.Object) types.Object {
 	switch o := o.(type) {
 	case *types.Func:

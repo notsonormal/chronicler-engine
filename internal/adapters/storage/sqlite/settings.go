@@ -66,7 +66,6 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 	return nil
 }
 
-// loadSettings reads the singleton Settings; an absent row is ErrMissingSettings.
 func loadSettings(ctx context.Context, q queryer) (settings.Settings, error) {
 	fail := func(err error) (settings.Settings, error) {
 		return settings.Settings{}, &ports.ReadError{Record: failure.RecordSettings, Err: err}
@@ -136,7 +135,6 @@ func (c *catalogStore) Settings(ctx context.Context) (settings.Settings, error) 
 	return view(ctx, c.db, func(q queryer) (settings.Settings, error) { return loadSettings(ctx, q) })
 }
 
-// SaveSettings validates and replaces the app-wide Settings.
 func (c *catalogStore) SaveSettings(ctx context.Context, s settings.Settings) error {
 	if err := s.Check(); err != nil {
 		return bad("%v", err)
@@ -152,7 +150,6 @@ func (c *catalogStore) SaveSettings(ctx context.Context, s settings.Settings) er
 	})
 }
 
-// DeleteConnection removes a Connection, clearing optional slots that named it.
 func (c *catalogStore) DeleteConnection(ctx context.Context, id ident.ConnectionID) error {
 	return c.db.write(ctx, func(q queryer) (bool, error) {
 		s, err := loadSettings(ctx, q)

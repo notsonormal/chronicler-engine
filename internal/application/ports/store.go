@@ -150,7 +150,6 @@ type Store interface {
 	SavePreset(ctx context.Context, p preset.Preset) error
 	DeletePreset(ctx context.Context, id ident.PresetID) error
 
-	// Settings is the singleton app-wide configuration.
 	Settings(ctx context.Context) (settings.Settings, error)
 	SaveSettings(ctx context.Context, s settings.Settings) error
 	DeleteConnection(ctx context.Context, id ident.ConnectionID) error
@@ -190,8 +189,6 @@ type Store interface {
 	GameRecords(ctx context.Context, id ident.GameID) (GameRecords, error)
 }
 
-// SanitizePurgedError computes the safe error summary for a purged LLMMessage row.
-// Empty inputs stay empty; non-empty inputs fall back to "LLM call failed" if fn is nil or returns empty.
 func SanitizePurgedError(errText string, fn func(string) string) string {
 	if errText == "" {
 		return ""
@@ -224,7 +221,6 @@ type GameRecords struct {
 	LLMMessages []story.LLMMessage
 }
 
-// WorldImport bundles a World, its Characters, its World Personas, and its images for atomic import.
 type WorldImport struct {
 	World      world.World
 	Characters []world.Character
@@ -232,7 +228,6 @@ type WorldImport struct {
 	Images     []world.Image
 }
 
-// Validate checks that imp has well-formed keys, no duplicates within the batch, and valid images.
 func (imp WorldImport) Validate() error {
 	if imp.World.Key == "" {
 		return fmt.Errorf("%w: world key is empty", errtext.ErrInvalidInput)
@@ -282,7 +277,6 @@ func InitialGame(ctx context.Context, s Store) (ident.GameID, bool, error) {
 	return page.Items[0].ID, true, nil
 }
 
-// GameExists reports whether id names a stored Game.
 func GameExists(ctx context.Context, s Store, id ident.GameID) (bool, error) {
 	if _, err := s.Game(ctx, id); err != nil {
 		if errors.Is(err, errtext.ErrNotFound) {

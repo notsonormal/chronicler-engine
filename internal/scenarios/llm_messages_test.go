@@ -617,13 +617,9 @@ func TestStopStoringPromptsOmitsRequestAndReplyOnEveryCallKind(t *testing.T) {
 	a.Model.Queue("memory", sceneReply(memoryRep), sceneReply(memoryRep), sceneReply(memoryRep))
 	a.Model.Queue("options", mock.Reply{Text: "<Option>REPLY-OPTIONS-SENTINEL-6</Option>"})
 
-	// 1. Action -> Narration + Quantifier + ObjectiveCheck + Trigger Event + WriteAhead StoryMemory.
 	a.Run(actionPrompt)
-	// 2. Impersonate -> Impersonate + Quantifier + ObjectiveCheck.
 	a.Run("/impersonate " + impersonateHint)
-	// 3. Options -> Options.
 	a.Run("/options " + optionsHint)
-	// 4. Rewrite -> Rewrite draft.
 	lastID := a.Last().ID
 	if rec := a.Post("/rewrite", url.Values{"message": {fmt.Sprint(lastID)}, "request": {rewriteHint}}); rec.Code != 200 {
 		t.Fatalf("POST /rewrite = %d %s", rec.Code, rec.Body)
@@ -686,7 +682,6 @@ func TestStopStoringPromptsRedactsProviderErrorsAndKeepsFailureBannerWorking(t *
 		netEcho    = "NET-DETAIL-ECHO-999"
 	)
 
-	// 1. HTTP error echoing prompt text.
 	a.Model.Queue("narration", mock.Reply{Err: &ports.ModelError{
 		Kind:       ports.ErrHTTP,
 		Status:     400,
@@ -717,7 +712,6 @@ func TestStopStoringPromptsRedactsProviderErrorsAndKeepsFailureBannerWorking(t *
 		t.Fatalf("settings role health unexpected: %s", settingsHTML)
 	}
 
-	// 2. Recovery succeeds and clears the failure banner; Quantifier parse failure echoes reply text -> redacted.
 	a.Model.Queue("narration", mock.Reply{Text: "You step forward."})
 	a.Model.Queue("quantifier",
 		mock.Reply{Text: "bad json " + replyEcho},
@@ -742,7 +736,6 @@ func TestStopStoringPromptsRedactsProviderErrorsAndKeepsFailureBannerWorking(t *
 		t.Fatalf("banner after recovery = %s", banner)
 	}
 
-	// 3. Network error whose Detail echoes prompt text -> redacted, and recovery clears banner.
 	a.Model.Queue("narration", mock.Reply{Err: &ports.ModelError{
 		Kind:   ports.ErrNetwork,
 		URL:    "https://provider.example/v1/chat/completions",

@@ -871,7 +871,6 @@ func (s *Store) Delete(ctx context.Context, id jobspec.GameID) error {
 
 // The accessors below are for the tests: they read what the Store holds, with no fault.
 
-// Reads without faults.
 func (s *Store) Peek(id jobspec.GameID) *Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -136,7 +136,6 @@ func (e *playEngine) GameRecord(id ident.GameID) (*gameRec, error) {
 	return g, nil
 }
 
-// Game reads a deep copy of one Game.
 func (e *playEngine) Game(id ident.GameID) (story.Game, error) {
 	g, err := e.GameRecord(id)
 	if err != nil {
@@ -145,7 +144,6 @@ func (e *playEngine) Game(id ident.GameID) (story.Game, error) {
 	return cloneGame(g.Game), nil
 }
 
-// ListSavedGames pages all Games except exclude (when non-nil), ordered by UpdatedAt desc then ID desc.
 func (e *playEngine) ListSavedGames(exclude *ident.GameID, page, pageSize int) (story.GamePage, error) {
 	all := make([]story.Game, 0, len(e.Games))
 	for id, g := range e.Games {
@@ -165,7 +163,6 @@ func (e *playEngine) ListSavedGames(exclude *ident.GameID, page, pageSize int) (
 	return out, nil
 }
 
-// ListAllGameIDs returns every stored Game ID ordered ascending.
 func (e *playEngine) ListAllGameIDs() []ident.GameID {
 	ids := make([]ident.GameID, 0, len(e.Games))
 	for id := range e.Games {
@@ -175,8 +172,7 @@ func (e *playEngine) ListAllGameIDs() []ident.GameID {
 	return ids
 }
 
-// StartGame inserts a Game with its opening Message and empty dock and marks it active. The World
-// must carry its Characters.
+// w.Characters must be populated.
 func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
 	gid, err := e.InsertGame(g, w, per)
 	if err != nil {
@@ -187,7 +183,6 @@ func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona) (
 	return gid, nil
 }
 
-// InsertGame inserts a Game with its opening Message and empty dock without changing ActiveID.
 func (e *playEngine) InsertGame(g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
 	for _, existing := range e.Games {
 		if existing.Game.Name == g.Name {
@@ -226,7 +221,6 @@ func (e *playEngine) InsertGame(g story.Game, w world.World, per world.Persona) 
 	return gid, nil
 }
 
-// DeleteGame deletes a Game, clearing ActiveID if it pointed to it, and returns deleted=true, or deleted=false if missing.
 func (e *playEngine) DeleteGame(id ident.GameID) (bool, error) {
 	if _, ok := e.Games[id]; !ok {
 		return false, nil
@@ -239,7 +233,6 @@ func (e *playEngine) DeleteGame(id ident.GameID) (bool, error) {
 	return true, nil
 }
 
-// BeginTx clones gameID for an isolated GameTx; Commit applies changes only when mutated.
 func (e *playEngine) BeginTx(gameID ident.GameID) (*playTx, error) {
 	g, err := e.GameRecord(gameID)
 	if err != nil {

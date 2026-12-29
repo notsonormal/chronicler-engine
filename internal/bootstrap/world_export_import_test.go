@@ -82,7 +82,6 @@ func TestEveryShippedWorldExportsFromSQLiteAndPKGirlPlaysOnFreshInstall(t *testi
 	}
 	defer func() { _ = srcApp.Close() }()
 
-	// Export all 3 shipped Worlds over HTTP from the SQLite-backed source engine.
 	exports := map[string][]byte{}
 	for _, key := range []string{"death_flag", "redmist_estate", "the_pk_girl"} {
 		rec := httptest.NewRecorder()
@@ -93,7 +92,6 @@ func TestEveryShippedWorldExportsFromSQLiteAndPKGirlPlaysOnFreshInstall(t *testi
 		exports[key] = rec.Body.Bytes()
 	}
 
-	// Boot a second, fresh SQLite install that has none of the shipped Worlds.
 	sig := newStepSignal()
 	dstCfg := bootstrap.Config{
 		Addr:     "127.0.0.1:0",
@@ -109,7 +107,6 @@ func TestEveryShippedWorldExportsFromSQLiteAndPKGirlPlaysOnFreshInstall(t *testi
 	}
 	defer func() { _ = dstApp.Close() }()
 
-	// Import all 3 exported Worlds into the fresh install and verify every image and field round-trips.
 	for _, key := range []string{"death_flag", "redmist_estate", "the_pk_girl"} {
 		var body bytes.Buffer
 		mw := multipart.NewWriter(&body)
@@ -135,7 +132,6 @@ func TestEveryShippedWorldExportsFromSQLiteAndPKGirlPlaysOnFreshInstall(t *testi
 		}
 	}
 
-	// Create and play a Game in the imported The PK Girl World using its imported World Persona.
 	form := url.Values{
 		"world_key":                 {"the_pk_girl"},
 		"persona_key":               {"jake_calloway"},
@@ -157,7 +153,6 @@ func TestEveryShippedWorldExportsFromSQLiteAndPKGirlPlaysOnFreshInstall(t *testi
 		t.Fatalf("POST /games in imported PK Girl = %d: %s", createRec.Code, createRec.Body)
 	}
 
-	// Read active Game ID from GET /screen header and play one Action.
 	initScreen := httptest.NewRecorder()
 	dstApp.Handler.ServeHTTP(initScreen, httptest.NewRequest("GET", "/screen?parts=story-log,visual-sidebar,status-display", nil))
 	if initScreen.Code != http.StatusOK {

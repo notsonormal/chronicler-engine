@@ -14,7 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 )
 
-// StaticImageResolver resolves a slash-separated path relative to ordered images roots.
 type StaticImageResolver func(roots []string, rel string) (resolved string, found bool, err error)
 
 // immutableImageCache lets browsers keep content-addressed uploads permanently.
@@ -53,9 +52,6 @@ func (s *server) pickableImages(r *http.Request) ([]views.PickableImage, error) 
 	return images, nil
 }
 
-// dataImagesHandler serves files from `<dir>/images` across dataDirs in order.
-// It refuses paths with parent references, backslashes, leading/repeated slashes,
-// null bytes, or symlinks pointing outside an images folder.
 func dataImagesHandler(dataDirs []string, resolve StaticImageResolver) http.Handler {
 	roots := make([]string, 0, len(dataDirs))
 	for _, dir := range dataDirs {

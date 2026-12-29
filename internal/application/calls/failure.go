@@ -13,8 +13,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// FailureOf is the failure line of an error from a model call or from the assembly of its
-// prompt (`GenerationFailure::from_engine_error`). The raw text is the error's own text.
 func FailureOf(err error) failure.Failure {
 	var missing *ports.MissingKeyError
 	if errors.As(err, &missing) {
@@ -31,8 +29,8 @@ type safeSummary interface {
 	SafeSummary() string
 }
 
-// SafeError returns a non-empty failure summary for err that omits raw provider response bodies,
-// transport error details, and parsed-answer excerpts that could echo prompt or reply text.
+// SafeError summarizes err without raw provider bodies, transport details, or parsed-answer
+// excerpts that could echo prompt or reply text.
 func SafeError(err error) string {
 	if err == nil {
 		return ""
@@ -88,8 +86,6 @@ func SafeError(err error) string {
 	}
 }
 
-// SafeErrorText strips any raw provider body, transport detail, or parsed-answer excerpt from a
-// previously formatted error string while preserving known safe failure summaries.
 func SafeErrorText(raw string) string {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -159,7 +155,6 @@ func SafeErrorText(raw string) string {
 	}
 }
 
-// RedactMessage strips prompt, reply, and raw error details from msg while preserving call metadata.
 func RedactMessage(msg story.LLMMessage, callErr error) story.LLMMessage {
 	msg.RawRequest = nil
 	msg.RawResponse = nil

@@ -131,7 +131,6 @@ test("the Game filter switches between Games and All Games, and rows show their 
   await expect(list).toContainText("deleted-model");
   await expect(list).toContainText("Quantifier");
 
-  // Switch this tab to game2 and reopen LLM Messages: the filter resets to game2.
   await page.locator('[data-tab="games"]').click();
   await page.locator(`.games-list button[hx-post="/games/${game2}/switch"]`).click();
   await expect.poll(() => gameOf(page)).toBe(game2);

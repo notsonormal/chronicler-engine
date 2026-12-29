@@ -30,7 +30,6 @@ type CreateGuard interface {
 	HoldGameCreate(create func() (jobspec.GameID, error)) (jobspec.GameID, error)
 }
 
-// Service manages Game lifecycle operations and reading the persisted active Game.
 type Service struct {
 	store ports.Store
 	clock ports.Clock
@@ -38,8 +37,7 @@ type Service struct {
 	log   *slog.Logger
 }
 
-// New constructs a Service. Pass a non-nil CreateGuard (implemented by *jobs.Engine) whenever
-// Game creation must serialize against running Jobs. A nil log discards.
+// Pass a non-nil CreateGuard whenever Game creation must serialize against running Jobs; a nil log discards.
 func New(store ports.Store, clock ports.Clock, guard CreateGuard, log *slog.Logger) *Service {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
@@ -47,8 +45,6 @@ func New(store ports.Store, clock ports.Clock, guard CreateGuard, log *slog.Logg
 	return &Service{store: store, clock: clock, guard: guard, log: log}
 }
 
-// ExpandUser replaces `{{user}}` placeholders in text with the Game's Persona name.
-// When text contains no `{{user}}` placeholder, no store read is performed.
 func (s *Service) ExpandUser(ctx context.Context, id ident.GameID, text string) (string, error) {
 	if !strings.Contains(text, "{{user}}") {
 		return text, nil
@@ -64,8 +60,6 @@ func (s *Service) ExpandUser(ctx context.Context, id ident.GameID, text string) 
 	return preset.ReplaceUserPlaceholder(text, p.Name), nil
 }
 
-// Initial chooses the initial Game when a tab names none, falling back to the newest saved
-// Game when no stored active pointer is set.
 func (s *Service) Initial(ctx context.Context) (ident.GameID, bool) {
 	id, ok, err := ports.InitialGame(ctx, s.store)
 	if err != nil {
@@ -74,12 +68,10 @@ func (s *Service) Initial(ctx context.Context) (ident.GameID, bool) {
 	return id, ok
 }
 
-// Exists reports whether id names a stored Game.
 func (s *Service) Exists(ctx context.Context, id ident.GameID) (bool, error) {
 	return ports.GameExists(ctx, s.store, id)
 }
 
-// CreateRequest is the Games tab's form, reduced to what the slice reads.
 type CreateRequest struct {
 	WorldKey    ident.WorldKey
 	PersonaKey  ident.PersonaKey
@@ -88,8 +80,6 @@ type CreateRequest struct {
 	Settings *story.GameSettings
 }
 
-// Create makes a Game with the opening Message of the World's default Scenario and makes
-// it the active Game.
 func (s *Service) Create(ctx context.Context, req CreateRequest) (ident.GameID, error) {
 	w, err := s.store.World(ctx, req.WorldKey)
 	if errors.Is(err, errtext.ErrNotFound) {
@@ -143,7 +133,6 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (ident.GameID, 
 		if !hasDisplay {
 			display = story.DefaultDisplayName(name)
 		}
-		// CreateGame persists the opening Message, dock, and active Game pointer atomically.
 		created, err := s.store.CreateGame(ctx, story.NewGame{
 			WorldKey: w.Key, PersonaKey: persona.Key,
 			Name: name, DisplayName: display,
@@ -185,13 +174,8 @@ func (s *Service) gameNames(ctx context.Context) ([]string, error) {
 	return names, nil
 }
 
-// defaultWorldKey is the World of a new Game when the start names no World.
 const defaultWorldKey ident.WorldKey = "death_flag"
 
-// Boot makes a Game active and returns it. It tries the active Game, then the saved Games newest
-// first, and takes the first whose World and Persona exist; a named worldKey leaves out the Games
-// of other Worlds. When none opens, it makes a new Game in worldKey, else in defaultWorldKey, with
-// the requested Persona, else the first Persona of the World by key, else the first free Persona.
 func (s *Service) Boot(ctx context.Context, worldKey ident.WorldKey, personaKey ident.PersonaKey) (ident.GameID, error) {
 	// The saved Games are read only when the active one does not open, so a damaged saved Game
 	// cannot stop the start of a healthy active one.
@@ -238,8 +222,6 @@ func (s *Service) savedGames(ctx context.Context) ([]story.Game, error) {
 	return page.Items, err
 }
 
-// openable reports whether the World and the Persona of g exist: without one of them the page
-// cannot show the Game. Only a missing record skips g; any other read error stops the start.
 func (s *Service) openable(ctx context.Context, g story.Game) (bool, error) {
 	if _, err := s.store.World(ctx, g.WorldKey); errors.Is(err, errtext.ErrNotFound) {
 		s.log.Warn("skipping a Game whose World is missing", "game", g.ID, "game_name", g.Name, "world_key", g.WorldKey)

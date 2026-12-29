@@ -239,7 +239,6 @@ func TestCheckRouteShadowingRejectsFixedVsParamConflict(t *testing.T) {
 		t.Fatalf("expected segment 1 conflict, got %v", problems)
 	}
 
-	// Wildcard route conflicts even when segment counts differ.
 	wildcard := []server.RouteInfo{
 		{Method: "GET", Pattern: "/worlds/{file...}", Scope: server.ScopeGlobal, Reason: "test"},
 		{Method: "GET", Pattern: "/worlds/new/preview", Scope: server.ScopeGlobal, Reason: "test"},
@@ -248,7 +247,6 @@ func TestCheckRouteShadowingRejectsFixedVsParamConflict(t *testing.T) {
 		t.Fatalf("expected wildcard conflict, got %v", got)
 	}
 
-	// Different segment counts without a wildcard do not conflict in ServeMux.
 	diffLen := []server.RouteInfo{
 		{Method: "GET", Pattern: "/worlds/{key}", Scope: server.ScopeGlobal, Reason: "test"},
 		{Method: "GET", Pattern: "/worlds/new/preview", Scope: server.ScopeGlobal, Reason: "test"},
@@ -257,7 +255,6 @@ func TestCheckRouteShadowingRejectsFixedVsParamConflict(t *testing.T) {
 		t.Fatalf("different segment counts without wildcard should not conflict: %v", got)
 	}
 
-	// Different methods do not shadow each other.
 	diffMethod := []server.RouteInfo{
 		{Method: "POST", Pattern: "/worlds/{key}", Scope: server.ScopeGlobal, Reason: "test"},
 		{Method: "GET", Pattern: "/worlds/new", Scope: server.ScopeGlobal, Reason: "test"},
@@ -266,7 +263,6 @@ func TestCheckRouteShadowingRejectsFixedVsParamConflict(t *testing.T) {
 		t.Fatalf("different methods should not conflict: %v", got)
 	}
 
-	// Only GET /{file...} root static-file fallback is exempted by rule.
 	rootFallback := []server.RouteInfo{
 		{Method: "GET", Pattern: "/{file...}", Scope: server.ScopeGlobal, Reason: "test"},
 		{Method: "GET", Pattern: "/screen", Scope: server.ScopeGlobal, Reason: "test"},
@@ -292,7 +288,6 @@ func TestCheckRouteShadowingAllowlistRequiresPairAndReason(t *testing.T) {
 		{Method: "GET", Pattern: "/worlds/new", Scope: server.ScopeGlobal, Reason: "test"},
 		{Method: "GET", Pattern: "/worlds/other", Scope: server.ScopeGlobal, Reason: "test"},
 	}
-	// Allowing (/worlds/new, /worlds/{key}) must not suppress (/worlds/other, /worlds/{key}).
 	allow := []shadowAllowEntry{
 		{Method: "GET", FixedPattern: "/worlds/new", ParamPattern: "/worlds/{key}", Reason: "explicitly ordered"},
 	}
@@ -301,7 +296,6 @@ func TestCheckRouteShadowingAllowlistRequiresPairAndReason(t *testing.T) {
 		t.Fatalf("expected only /worlds/other conflict, got %v", got)
 	}
 
-	// Empty reason is rejected.
 	noReason := []shadowAllowEntry{
 		{Method: "GET", FixedPattern: "/worlds/new", ParamPattern: "/worlds/{key}", Reason: "  "},
 	}

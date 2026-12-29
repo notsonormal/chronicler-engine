@@ -79,7 +79,6 @@ const (
 	ErrTooLong
 )
 
-// Known parse-format labels used in ModelError.ExpectedFormat and safe error summaries.
 const (
 	ParseFormatValidJSON       = "valid JSON"
 	ParseFormatChoiceContent   = "choices[0].message.content"
@@ -96,14 +95,12 @@ var knownParseFormats = []string{
 	ParseFormatOptions,
 }
 
-// KnownParseFormats returns a copy of all expected parse formats produced by model parsers.
 func KnownParseFormats() []string {
 	out := make([]string, len(knownParseFormats))
 	copy(out, knownParseFormats)
 	return out
 }
 
-// IsKnownParseFormat reports whether format is one of the known parser format labels.
 func IsKnownParseFormat(format string) bool {
 	for _, known := range knownParseFormats {
 		if known == format {

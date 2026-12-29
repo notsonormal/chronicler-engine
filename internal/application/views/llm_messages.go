@@ -30,13 +30,11 @@ type UnpromptedEntry struct {
 	Name      string
 }
 
-// SentPart is one message from a recorded LLM request payload.
 type SentPart struct {
 	RoleLabel string
 	Text      string
 }
 
-// LLMMessageRow is one header card in the `llm-messages` screen part.
 type LLMMessageRow struct {
 	ID                int64
 	RoleName          string
@@ -48,7 +46,6 @@ type LLMMessageRow struct {
 	UnpromptedEntries []UnpromptedEntry
 }
 
-// LLMMessageRecord is the read-only detail dialog for one recorded LLM call.
 type LLMMessageRecord struct {
 	RoleName          string
 	CallKind          string
@@ -63,14 +60,12 @@ type LLMMessageRecord struct {
 	RawResponseJSON   string
 }
 
-// LLMMessagesPanel is the read model of the `llm-messages` screen part.
 type LLMMessagesPanel struct {
 	GameOptions        []ChoiceOption
 	Messages           []LLMMessageRow
 	StopStoringPrompts bool
 }
 
-// LLMMessages builds the read model of the `llm-messages` screen part.
 func (r *Reader) LLMMessages(ctx context.Context, activeGame *ident.GameID, filter *calls.GameFilter) (LLMMessagesPanel, error) {
 	cfg, err := r.store.Settings(ctx)
 	if err != nil && !errors.Is(err, ports.ErrMissingSettings) {
@@ -146,7 +141,6 @@ func (r *Reader) LLMMessages(ctx context.Context, activeGame *ident.GameID, filt
 	}, nil
 }
 
-// LLMMessageRecord builds the read-only detail view for one recorded LLM call.
 func (r *Reader) LLMMessageRecord(ctx context.Context, id int64) (LLMMessageRecord, error) {
 	m, err := calls.MessageDetail(ctx, r.store, id)
 	if err != nil {

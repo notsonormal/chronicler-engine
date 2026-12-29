@@ -681,7 +681,6 @@ func TestUploadingAPortraitStoresServesAndShowsItInPortraitStrip(t *testing.T) {
 		}
 	}
 
-	// Spoofed .svg extension whose bytes are JPEG is stored and served as image/jpeg.
 	jpeg := makeJPEGBytes("disguised-svg")
 	jpegHash := sha256Hex(jpeg)
 	upd := postMultipart(t, a, "/worlds/test/characters/character_1", map[string]string{
@@ -699,7 +698,6 @@ func TestUploadingAPortraitStoresServesAndShowsItInPortraitStrip(t *testing.T) {
 		t.Fatalf("spoofed .svg Content-Type = %q, want %q", ct, world.ImageJPEG)
 	}
 
-	// Exactly 10 MB PNG succeeds.
 	exact10MB := append(makePNGBytes(""), bytes.Repeat([]byte{0x42}, catalogue.MaxPortraitBytes-8)...)
 	bigHash := sha256Hex(exact10MB)
 	bigRec := postMultipart(t, a, "/worlds/test/characters", map[string]string{
@@ -710,7 +708,6 @@ func TestUploadingAPortraitStoresServesAndShowsItInPortraitStrip(t *testing.T) {
 		t.Fatalf("exact 10 MB upload failed: %d %q", bigRec.Code, bigRec.Body)
 	}
 
-	// Empty file parts with empty file names leave existing uploads intact.
 	keepRec := postMultipart(t, a, "/worlds/test/characters/uploader", map[string]string{
 		"name":               "Uploader",
 		"headshot_image":     catalogue.PathFor(pngHash),
@@ -864,7 +861,6 @@ func TestUnreferencedUploadIsDeletedAndSharedUploadStays(t *testing.T) {
 		t.Fatal("shared image should be served")
 	}
 
-	// Clearing uploader keeps upload because twin and keeper still name it.
 	if rec := postMultipart(t, a, "/worlds/test/characters/uploader", map[string]string{
 		"name": "Uploader", "headshot_image": "", "relationships_json": "[]",
 	}); rec.Code != http.StatusOK {
@@ -873,14 +869,12 @@ func TestUnreferencedUploadIsDeletedAndSharedUploadStays(t *testing.T) {
 	if a.Get(sharedPath).Code != http.StatusOK {
 		t.Fatal("shared image deleted while twin and keeper still name it")
 	}
-	// Deleting twin keeps upload because keeper still names it.
 	if rec := a.Post("/worlds/second_world/characters/twin/delete", url.Values{"name": {"Twin"}}); rec.Code != http.StatusOK {
 		t.Fatalf("delete twin = %d %q", rec.Code, rec.Body)
 	}
 	if a.Get(sharedPath).Code != http.StatusOK {
 		t.Fatal("shared image deleted while keeper still names it")
 	}
-	// Moving keeper to a seed image deletes the shared upload.
 	if err := a.Store.SavePersona(context.Background(), world.Persona{
 		Key:       "keeper",
 		CardSheet: world.CardSheet{Name: "Keeper", HeadshotImage: "data/images/a.png"},
@@ -891,7 +885,6 @@ func TestUnreferencedUploadIsDeletedAndSharedUploadStays(t *testing.T) {
 		t.Fatal("shared image should be gone after last reference cleared")
 	}
 
-	// Save uploader with two new files, then replace headshot with a third keeping the second.
 	first := makePNGBytes("first")
 	second := makeJPEGBytes("second")
 	third := makeWebPBytes("third")

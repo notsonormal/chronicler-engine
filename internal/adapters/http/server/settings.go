@@ -134,8 +134,7 @@ func (s *server) setQuantifier(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-// setObjectiveCheck empties the slot on an empty connection_id. A form without the field is
-// refused: it must not empty what the player chose.
+// Refuse a form missing connection_id so an incomplete submit cannot clear the player's choice.
 func (s *server) setObjectiveCheck(w http.ResponseWriter, r *http.Request) {
 	if !s.parseForm(w, r, setObjectiveCheckWords) {
 		return

@@ -49,7 +49,6 @@ func TestExampleInstanceFileLoadsAndValidates(t *testing.T) {
 		t.Errorf("StorePrompts = %v, want true", cfg.StorePrompts)
 	}
 
-	// Verify the example config builds a real engine when pointed at a temporary database.
 	cfg.DBPath = filepath.Join(t.TempDir(), "example.sqlite")
 	app, err := bootstrap.Build(context.Background(), cfg)
 	if err != nil {
@@ -202,7 +201,6 @@ func TestTwoInstancesRunFromTwoInstanceFilesWithSeparateWorldsAndImages(t *testi
 	addr1 := servingAddr.FindStringSubmatch(startEngine(t, cfg1))[1]
 	addr2 := servingAddr.FindStringSubmatch(startEngine(t, cfg2))[1]
 
-	// Instance 1 shows only shipped Worlds and does not serve the private image.
 	worlds1 := httpGetText(t, "http://"+addr1+"/screen?parts=worlds")
 	for _, want := range []string{"Death Flag", "Redmist Estate", "The PK Girl"} {
 		if !strings.Contains(worlds1, want) {
@@ -225,7 +223,6 @@ func TestTwoInstancesRunFromTwoInstanceFilesWithSeparateWorldsAndImages(t *testi
 		t.Errorf("instance 1 private image status = %d, want 404", img1Res.StatusCode)
 	}
 
-	// Instance 2 shows shipped + private Worlds, serves the private image, and plays a Game in the private World.
 	worlds2 := httpGetText(t, "http://"+addr2+"/screen?parts=worlds")
 	if !strings.Contains(worlds2, "Death Flag") || !strings.Contains(worlds2, "Obsidian Keep") {
 		t.Errorf("instance 2 worlds missing shipped or private World:\n%s", worlds2)
@@ -254,7 +251,6 @@ func TestTwoInstancesRunFromTwoInstanceFilesWithSeparateWorldsAndImages(t *testi
 		}
 	}
 
-	// Play one Action in the private World and observe the Narration in the story log.
 	postReq, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+addr2+"/action", strings.NewReader(url.Values{"command": {"unbar the iron gate"}}.Encode()))
 	if err != nil {
 		t.Fatal(err)
@@ -449,7 +445,6 @@ func TestInstanceFileStorePromptsFalseEnforcesNonStorage(t *testing.T) {
 	mockDir := mockData(t)
 	dbPath := filepath.Join(t.TempDir(), "db.sqlite")
 
-	// Seed a database with StopStoringPrompts off and one recorded call holding a stored prompt.
 	seedSig := newStepSignal()
 	seedCfg := bootstrap.DefaultConfig()
 	seedCfg.DataDirs = []string{mockDir}
@@ -499,7 +494,6 @@ func TestInstanceFileStorePromptsFalseEnforcesNonStorage(t *testing.T) {
 		return ids
 	}
 
-	// Non-storage notice shows even though the DB Settings record still has StopStoringPrompts=false.
 	beforePanel := httpGetText(t, "http://"+addr+"/screen?parts=llm-messages")
 	if !strings.Contains(beforePanel, `id="llm-messages-notice"`) {
 		t.Fatalf("llm-messages panel missing notice:\n%s", beforePanel)
@@ -513,7 +507,6 @@ func TestInstanceFileStorePromptsFalseEnforcesNonStorage(t *testing.T) {
 		oldSet[id] = true
 	}
 
-	// Settings shows the switch on and disabled with the instance-file note and purge control.
 	settingsPanel := httpGetText(t, "http://"+addr+"/screen?parts=settings")
 	for _, want := range []string{
 		`id="stop-storing-prompts-switch"`,
@@ -527,7 +520,6 @@ func TestInstanceFileStorePromptsFalseEnforcesNonStorage(t *testing.T) {
 		}
 	}
 
-	// Turning prompt storage back on is refused with 400.
 	enableStatus, enableBody := httpPostForm(t, "http://"+addr+"/settings/prompt-storage", url.Values{
 		"stop_storing_prompts": {"false"},
 	})
@@ -535,7 +527,6 @@ func TestInstanceFileStorePromptsFalseEnforcesNonStorage(t *testing.T) {
 		t.Fatalf("POST /settings/prompt-storage = (%d, %q), want 400 mentioning instance file", enableStatus, enableBody)
 	}
 
-	// Playing a new Action stores no prompt, reply, or parsed text.
 	actStatus, actBody := httpPostForm(t, "http://"+addr+"/action", url.Values{"command": {"inspect the stone gate"}})
 	if actStatus != http.StatusOK {
 		t.Fatalf("POST /action = %d: %s", actStatus, actBody)
@@ -564,7 +555,6 @@ func TestInstanceFileStorePromptsFalseEnforcesNonStorage(t *testing.T) {
 		}
 	}
 
-	// Purging previously stored prompts is still allowed.
 	purgeStatus, purgeBody := httpPostForm(t, "http://"+addr+"/settings/prompt-storage/purge", nil)
 	if purgeStatus != http.StatusOK {
 		t.Fatalf("POST /settings/prompt-storage/purge = (%d, %q), want 200", purgeStatus, purgeBody)

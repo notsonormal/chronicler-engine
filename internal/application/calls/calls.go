@@ -23,7 +23,6 @@ const (
 
 type Models func(settings.Connection) (ports.Model, error)
 
-// Store is the persistence contract used by Recorder and Record.
 type Store interface {
 	Settings(ctx context.Context) (settings.Settings, error)
 	RecordCall(ctx context.Context, msg story.LLMMessage) (int64, error)
@@ -42,16 +41,11 @@ func New(models Models, store Store, clock ports.Clock, env Env, log *slog.Logge
 	return &Recorder{models: models, store: store, clock: clock, env: env, log: log}
 }
 
-// WithForceStopStoringPrompts forces prompt, reply, and raw error redaction on every
-// recorded call regardless of the stored Settings record.
 func (r *Recorder) WithForceStopStoringPrompts(forced bool) *Recorder {
 	r.forceStopStoringPrompts = forced
 	return r
 }
 
-// Record is the single source of truth for storing an LLMMessage. When Stop storing prompts
-// is enabled in Settings or forceStop is true, it omits the request, response, and parsed text
-// and stores only a safe error summary.
 func Record(ctx context.Context, store Store, msg story.LLMMessage, callErr error, forceStop bool) (int64, error) {
 	stop := forceStop
 	if !stop {

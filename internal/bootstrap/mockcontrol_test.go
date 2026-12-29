@@ -39,8 +39,6 @@ func runEngine(t *testing.T, mockScript string) string {
 	return startEngine(t, cfg)
 }
 
-// startEngine runs the engine until the test ends, and returns its log up to the line that says it
-// listens.
 func startEngine(t *testing.T, cfg bootstrap.Config) string {
 	t.Helper()
 	sig := &serveSignal{serving: make(chan struct{})}
@@ -66,7 +64,6 @@ func startEngine(t *testing.T, cfg bootstrap.Config) string {
 	return sig.logged()
 }
 
-// request returns the status and the body of one request.
 func request(t *testing.T, method, target string, form url.Values) (int, string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -117,7 +114,6 @@ func TestAMockScriptOpensALoopbackControlThatTheEngineServerDoesNotServe(t *test
 		t.Fatal(err)
 	}
 	engine := "http://127.0.0.1:" + port
-	// The engine's mux answers 405 for a POST that no route takes.
 	const path = "/release?kind=narration"
 	if status, _ := request(t, "POST", engine+path, nil); status != http.StatusNotFound && status != http.StatusMethodNotAllowed {
 		t.Errorf("the engine's server answers %s with %d", path, status)

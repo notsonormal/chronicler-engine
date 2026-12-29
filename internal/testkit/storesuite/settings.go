@@ -13,7 +13,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
-// settingsGroup returns scenarios covering S17 through S19 on both Memory and SQLite.
 func settingsGroup() group {
 	return group{
 		Name: "settings",
@@ -75,7 +74,6 @@ func testDeleteConnection(t *testing.T, design memstore.Design) {
 		memstore.WantErr(t, "missing conn", env.Store.DeleteConnection(ctx, "nope"), errtext.ErrNotFound)
 		memstore.WantErr(t, "required narration", env.Store.DeleteConnection(ctx, "conn-main"), errtext.ErrInUse)
 
-		// A Connection that only the Objective check slot names is deleted, and the slot empties.
 		only := memstore.DefaultSettings()
 		only.Slots.Impersonate, only.Slots.Options, only.Slots.ObjectiveCheck = "", "", "conn-aux"
 		memstore.WantOK(t, "SaveSettings Objective check only", env.Store.SaveSettings(ctx, only))
@@ -87,7 +85,6 @@ func testDeleteConnection(t *testing.T, design memstore.Design) {
 		}
 		memstore.WantOK(t, "SaveSettings restore", env.Store.SaveSettings(ctx, memstore.DefaultSettings()))
 
-		// Move Quantifier to conn-aux so Quantifier (not Narration) blocks deletion.
 		s := memstore.DefaultSettings()
 		s.Slots.Quantifier = "conn-aux"
 		memstore.WantOK(t, "SaveSettings move quantifier", env.Store.SaveSettings(ctx, s))
@@ -95,7 +92,6 @@ func testDeleteConnection(t *testing.T, design memstore.Design) {
 		s.Slots.Quantifier = "conn-main"
 		memstore.WantOK(t, "SaveSettings restore quantifier", env.Store.SaveSettings(ctx, s))
 
-		// Delete optional aux connection clears both optional slots.
 		memstore.WantOK(t, "delete aux", env.Store.DeleteConnection(ctx, "conn-aux"))
 		got, err := env.Store.Settings(ctx)
 		memstore.WantOK(t, "Settings", err)
@@ -103,7 +99,6 @@ func testDeleteConnection(t *testing.T, design memstore.Design) {
 			t.Fatalf("after deleting aux: %+v", got)
 		}
 
-		// Last connection cannot be deleted.
 		memstore.WantErr(t, "delete last conn", env.Store.DeleteConnection(ctx, "conn-main"), errtext.ErrInUse)
 	})
 }
@@ -120,7 +115,6 @@ func testSetModeDefault(t *testing.T, design memstore.Design) {
 		}))
 		memstore.WantErr(t, "mode not allowed", env.Store.SetModeDefault(ctx, world.ModeNovel, "if-only-sys"), errtext.ErrPresetModeNotAllowed)
 
-		// Clear ModeDefaults map first so SetModeDefault must create the entry.
 		s := memstore.DefaultSettings()
 		s.ModeDefaults = map[world.NarratorMode]settings.ModePresetBundle{}
 		memstore.WantOK(t, "SaveSettings empty ModeDefaults", env.Store.SaveSettings(ctx, s))

@@ -195,7 +195,6 @@ test("turning Stop storing prompts on confirms deleting stored prompts, supports
   const toggle = page.locator("#stop-storing-prompts-switch");
   await expect(toggle).toHaveAttribute("aria-checked", "false");
 
-  // Cancel keeps the setting off.
   await toggle.click();
   await expect(page.locator("#edit-dialog .prompt-storage-dialog")).toBeVisible();
   await expect(page.locator("#edit-dialog-title")).toHaveText("Stop storing prompts?");
@@ -203,14 +202,12 @@ test("turning Stop storing prompts on confirms deleting stored prompts, supports
   await expect(page.locator("#edit-dialog")).toBeHidden();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
 
-  // Turn on and delete stored prompts.
   await toggle.click();
   await expect(page.locator("#prompt-storage-confirm-purge")).toBeVisible();
   await page.locator("#prompt-storage-confirm-purge").click();
   await expect(page.locator("#edit-dialog")).toBeHidden();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
 
-  // Earlier call in LLM Messages has no prompt or reply text.
   await page.locator('[data-tab="llm-messages"]').click();
   await expect(page.locator(".llm-message-open").first()).toBeVisible();
   await page.locator(".llm-message-open").first().click();
@@ -220,7 +217,6 @@ test("turning Stop storing prompts on confirms deleting stored prompts, supports
   await page.locator("#edit-dialog [data-close-dialog]").click();
   await expect(page.locator("#edit-dialog")).toBeHidden();
 
-  // Turn back off from Settings and verify Saved flag.
   await openSettings(page);
   await page.locator("#subtab-prompt-storage").click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");

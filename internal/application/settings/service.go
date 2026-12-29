@@ -1,5 +1,3 @@
-// Package settings implements app-wide Settings operations: Connection CRUD,
-// slot assignments, text-check mode updates, API-key warnings, and Connection tests.
 package settings
 
 import (
@@ -26,7 +24,6 @@ const (
 	errCallTimeout   = "Timeout must be a positive whole number of seconds, or empty for the default"
 )
 
-// ConnectionInput carries raw form values for adding, editing, or testing a Connection.
 type ConnectionInput struct {
 	Name              string
 	Provider          string
@@ -43,7 +40,6 @@ type ConnectionInput struct {
 	PinProviderOrder  bool
 }
 
-// ToConnection validates and converts form input into a domain Connection.
 func (in ConnectionInput) ToConnection(id ident.ConnectionID) (settings.Connection, error) {
 	provider, err := settings.ParseProvider(in.Provider)
 	if err != nil {
@@ -87,13 +83,11 @@ func (in ConnectionInput) ToConnection(id ident.ConnectionID) (settings.Connecti
 	}, nil
 }
 
-// MissingAPIKeyWarning reports a slot-assigned Connection that lacks a usable API key.
 type MissingAPIKeyWarning struct {
 	ConnectionID ident.ConnectionID
 	Message      string
 }
 
-// Service serializes Settings read-modify-write updates over ports.Store.
 type Service struct {
 	store                   ports.Store
 	env                     calls.Env
@@ -102,7 +96,6 @@ type Service struct {
 	newID                   func() ident.ConnectionID
 }
 
-// New constructs a Settings Service reading provider env vars from env.
 func New(store ports.Store, env calls.Env) *Service {
 	if env == nil {
 		env = func(string) string { return "" }
@@ -114,13 +107,11 @@ func New(store ports.Store, env calls.Env) *Service {
 	}
 }
 
-// WithForceStopStoringPrompts configures whether the Instance file forces prompt storage off.
 func (s *Service) WithForceStopStoringPrompts(forced bool) *Service {
 	s.forceStopStoringPrompts = forced
 	return s
 }
 
-// ForceStopStoringPrompts reports whether the Instance file forces prompt storage off.
 func (s *Service) ForceStopStoringPrompts() bool {
 	return s.forceStopStoringPrompts
 }
@@ -133,12 +124,10 @@ func randomConnectionID() ident.ConnectionID {
 	return ident.ConnectionID("conn-" + hex.EncodeToString(b[:]))
 }
 
-// Get returns the current app-wide Settings.
 func (s *Service) Get(ctx context.Context) (settings.Settings, error) {
 	return s.store.Settings(ctx)
 }
 
-// AddConnection validates and appends a new Connection.
 func (s *Service) AddConnection(ctx context.Context, input ConnectionInput) (settings.Connection, error) {
 	conn, err := input.ToConnection(s.newID())
 	if err != nil {
@@ -163,7 +152,6 @@ func (s *Service) AddConnection(ctx context.Context, input ConnectionInput) (set
 	return conn, nil
 }
 
-// UpdateConnection validates and replaces an existing Connection in place.
 func (s *Service) UpdateConnection(ctx context.Context, id ident.ConnectionID, input ConnectionInput) (settings.Connection, error) {
 	replacement, err := input.ToConnection(id)
 	if err != nil {
@@ -198,8 +186,6 @@ func (s *Service) UpdateConnection(ctx context.Context, id ident.ConnectionID, i
 	return replacement, nil
 }
 
-// DeleteConnection removes a Connection unless it is the last one or used by Narration/Quantifier.
-// Optional Impersonate and Options slots naming id are cleared atomically by the store.
 func (s *Service) DeleteConnection(ctx context.Context, id ident.ConnectionID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -218,7 +204,6 @@ func (s *Service) DeleteConnection(ctx context.Context, id ident.ConnectionID) e
 	return s.store.DeleteConnection(ctx, id)
 }
 
-// setSlot stores id in the slot that assign writes. Only an optional slot can be emptied.
 func (s *Service) setSlot(ctx context.Context, id ident.ConnectionID, optional bool, assign func(*settings.ConnectionSlots, ident.ConnectionID)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -233,30 +218,24 @@ func (s *Service) setSlot(ctx context.Context, id ident.ConnectionID, optional b
 	return s.store.SaveSettings(ctx, cfg)
 }
 
-// SetNarrator assigns the required Narration Connection slot.
 func (s *Service) SetNarrator(ctx context.Context, id ident.ConnectionID) error {
 	return s.setSlot(ctx, id, false, func(slots *settings.ConnectionSlots, cid ident.ConnectionID) {
 		slots.Narration = cid
 	})
 }
 
-// SetQuantifier assigns the required Quantifier Connection slot.
 func (s *Service) SetQuantifier(ctx context.Context, id ident.ConnectionID) error {
 	return s.setSlot(ctx, id, false, func(slots *settings.ConnectionSlots, cid ident.ConnectionID) {
 		slots.Quantifier = cid
 	})
 }
 
-// SetObjectiveCheck assigns the optional Objective check Connection slot. An empty id empties it,
-// which means the Quantifier Connection.
 func (s *Service) SetObjectiveCheck(ctx context.Context, id ident.ConnectionID) error {
 	return s.setSlot(ctx, id, true, func(slots *settings.ConnectionSlots, cid ident.ConnectionID) {
 		slots.ObjectiveCheck = cid
 	})
 }
 
-// SetTextCheckMode strictly validates raw and stores the text-check mode.
-// Unrecognized or empty values are refused with ErrInvalidInput rather than defaulting.
 func (s *Service) SetTextCheckMode(ctx context.Context, raw string) error {
 	mode, err := settings.ParseTextCheckMode(raw)
 	if err != nil {
@@ -272,8 +251,6 @@ func (s *Service) SetTextCheckMode(ctx context.Context, raw string) error {
 	return s.store.SaveSettings(ctx, cfg)
 }
 
-// SetPromptStorage sets StopStoringPrompts and, when enabling with purge, clears stored prompts,
-// replies, parsed text, and raw error details from existing LLM messages.
 func (s *Service) SetPromptStorage(ctx context.Context, stop, purge bool) (int, error) {
 	if s.forceStopStoringPrompts {
 		return 0, fmt.Errorf("%w: Prompt storage is forced off by the instance file", errtext.ErrInvalidInput)
@@ -294,17 +271,14 @@ func (s *Service) SetPromptStorage(ctx context.Context, stop, purge bool) (int, 
 	return 0, nil
 }
 
-// PurgeStoredPrompts clears stored prompts, replies, parsed text, and raw error details from
-// all existing LLM messages.
 func (s *Service) PurgeStoredPrompts(ctx context.Context) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.store.PurgeLLMPrompts(ctx, calls.SafeErrorText)
 }
 
-// SetModeDefault makes the preset the default of its type for mode. It is here, and not with the
-// presets, because every change of the Settings must take the same lock: the others write back the
-// whole record that they read.
+// Lives here rather than in catalogue so every Settings change takes s.mu; the other setters
+// rewrite the whole record they read.
 func (s *Service) SetModeDefault(ctx context.Context, mode world.NarratorMode, presetID ident.PresetID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -315,8 +289,6 @@ func (s *Service) SetModeDefault(ctx context.Context, mode world.NarratorMode, p
 	return err
 }
 
-// MissingAPIKeys returns one warning per unique slot-assigned Connection that lacks a usable key
-// under env.
 func MissingAPIKeys(cfg settings.Settings, env calls.Env) []MissingAPIKeyWarning {
 	if env == nil {
 		env = func(string) string { return "" }

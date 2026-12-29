@@ -39,7 +39,6 @@ func TestRunExportFlags(t *testing.T) {
 	}
 }
 
-// runExportOK runs the export command in this process and fails the test unless it exits 0.
 func runExportOK(t *testing.T, args ...string) (stdout string) {
 	t.Helper()
 	var out, errBuf bytes.Buffer
@@ -54,7 +53,6 @@ func runExportOK(t *testing.T, args ...string) (stdout string) {
 func TestExportCLI(t *testing.T) {
 	t.Parallel()
 
-	// Missing DB fails non-zero and does not create the file.
 	missingDB := filepath.Join(t.TempDir(), "missing.db")
 	var out, errBuf bytes.Buffer
 	if code := runExport([]string{"--db", missingDB, "--game", "1", "--data", "../../data"}, &out, &errBuf); code == 0 {
@@ -64,7 +62,6 @@ func TestExportCLI(t *testing.T) {
 		t.Fatalf("missing DB file was created: err=%v", err)
 	}
 
-	// Initialize a real DB through bootstrap.Build (same path as server boot).
 	dbPath := filepath.Join(t.TempDir(), "cli.db")
 	dataDir := "../../data"
 	app, err := bootstrap.Build(t.Context(), bootstrap.Config{
@@ -81,7 +78,6 @@ func TestExportCLI(t *testing.T) {
 		t.Fatalf("app.Close: %v", err)
 	}
 
-	// --list-games returns the active Game.
 	listOut := runExportOK(t, "--db", dbPath, "--data", dataDir, "--list-games")
 	var list bootstrap.GameList
 	if err := json.Unmarshal([]byte(listOut), &list); err != nil {
@@ -91,7 +87,6 @@ func TestExportCLI(t *testing.T) {
 		t.Fatalf("unexpected GameList: %+v (want active %d)", list, gameID)
 	}
 
-	// --out writes valid GameExport JSON and leaves stdout empty.
 	outPath := filepath.Join(t.TempDir(), "out.json")
 	if stdout := runExportOK(t, "--db", dbPath, "--data", dataDir, "--game", "active", "--out", outPath); stdout != "" {
 		t.Fatalf("expected empty stdout with --out, got %q", stdout)
@@ -108,7 +103,6 @@ func TestExportCLI(t *testing.T) {
 		t.Fatalf("schema_version = %v, want 2", decoded["schema_version"])
 	}
 
-	// Unknown game ID fails non-zero and does not create --out.
 	badOut := filepath.Join(t.TempDir(), "bad.json")
 	out.Reset()
 	errBuf.Reset()

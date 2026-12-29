@@ -350,7 +350,6 @@ func TestWorldImportCollisionRetriesOnlyCollidingKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	// Case 1: Tombstoned Persona key + free World key -> only Persona key gets suffixed; World keeps its key and name.
 	t.Run("tombstoned_persona_key_with_free_world_key", func(t *testing.T) {
 		t.Parallel()
 		srcStore, err := memstore.Open(ports.Options{})
@@ -393,7 +392,6 @@ func TestWorldImportCollisionRetriesOnlyCollidingKey(t *testing.T) {
 		}
 	})
 
-	// Case 2: Tombstoned World key + free Persona key -> only World key gets suffixed; free Persona keeps its key.
 	t.Run("tombstoned_world_key_with_free_persona_key", func(t *testing.T) {
 		t.Parallel()
 		srcStore, err := memstore.Open(ports.Options{})

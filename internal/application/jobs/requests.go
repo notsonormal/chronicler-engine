@@ -479,8 +479,7 @@ func (e *Engine) RemoveChatRequest(ctx context.Context, ref jobspec.GameRef, las
 	return e.answer()
 }
 
-// Refuses empty or whitespace-only text. Editing the last Narration clears the dock so offered
-// Options do not reflect superseded story text (reporting ActEditClearDock).
+// Editing the last Narration clears the dock so offered Options do not reflect superseded story text.
 func (e *Engine) Edit(ctx context.Context, ref jobspec.GameRef, message jobspec.MessageID, text string) jobspec.Reply {
 	const r = jobspec.RequestEdit
 	g, rep := e.idleLast(ctx, ref, message, 0, false, r)
@@ -577,7 +576,6 @@ func (e *Engine) SwitchSwipe(ctx context.Context, ref jobspec.GameRef, last jobs
 		func(tx jobspec.Tx) error { return tx.SwitchSwipe(ctx, g.id, msg.ID, swipe) })
 }
 
-// Runs no model call and fires no Trigger, and keeps the dock and the failure line.
 func (e *Engine) ChangeRoom(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, choice rules.RoomChoice) jobspec.Reply {
 	const r = jobspec.RequestChangeRoom
 	g, _, _, rep := e.idleLastMsg(ctx, ref, last, 0, false, r)
@@ -678,8 +676,6 @@ func (e *Engine) invalid(r jobspec.Request, why string) jobspec.Reply {
 	return e.refuse(400, jobspec.ReasonInvalid, capital(words(r))+": "+why)
 }
 
-// notSaved answers a write that failed: 400 for a value that cannot be saved, else 500 with the
-// cause on the second line.
 func (e *Engine) notSaved(r jobspec.Request, err error) jobspec.Reply {
 	var invalid *jobspec.InvalidError
 	if errors.As(err, &invalid) {

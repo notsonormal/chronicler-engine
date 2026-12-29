@@ -13,10 +13,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// Read gives the Objectives of asked that the answer marks done, each with its quote. It refuses
-// an answer that was cut off, that holds no JSON list, or whose list holds an item that is no
-// object or has no text key. Only the JSON value true marks done. An Objective that was not
-// asked and a key that comes a second time are ignored.
 func Read(answer string, stoppedAtLimit bool, rawResponse string, asked []world.Objective) ([]story.CompletedObjective, error) {
 	if stoppedAtLimit {
 		return nil, &ports.ModelError{Kind: ports.ErrTooLong, RawResponse: rawResponse}
@@ -50,8 +46,6 @@ func Read(answer string, stoppedAtLimit bool, rawResponse string, asked []world.
 	return done, nil
 }
 
-// list tries the answer as it is, then the content of a ```json fence, then the text from the
-// first `[` to the last `]`.
 func list(answer string) ([]any, error) {
 	candidates := []string{strings.TrimSpace(answer)}
 	if fenced, ok := calls.JSONFence(answer); ok {

@@ -66,8 +66,6 @@ func TestAMissingUnknownOrRepeatedPartAnswers400AndRendersNothing(t *testing.T) 
 }
 
 // [docs/specs/screen.md] SCENARIO: 10
-// PARTIAL: the slice has no `settings`, `prompt-presets`, `worlds` or `games` part, so this
-// test makes a read of the parts that the slice has fail: `story-log` and `visual-sidebar`.
 func TestAPartThatFailsToRenderFailsTheWholeScreenWithItsFailure(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -176,8 +174,6 @@ func TestWithNoActiveGameTheGamePartsRenderEmptyAndTheHeaderSaysSo(t *testing.T)
 }
 
 // [docs/specs/screen.md] SCENARIO: 11
-// PARTIAL: uses `POST /games` with a Display name to change the active Game's header name
-// and bump the revision (`POST /games/:id/settings` comes in a later slice).
 func TestScreenCarriesRevisionOfChangesAndWriteMovesIt(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -210,8 +206,6 @@ func TestScreenCarriesRevisionOfChangesAndWriteMovesIt(t *testing.T) {
 }
 
 // [docs/specs/screen.md] SCENARIO: 15
-// PARTIAL: tests `failure-banner`, `settings`, and `llm-messages`; `prompt-presets`, `worlds`,
-// and `games` come in later slices.
 func TestPartWhoseReadFailsAnswersFailureNotConfigurationError(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -233,8 +227,6 @@ func TestPartWhoseReadFailsAnswersFailureNotConfigurationError(t *testing.T) {
 }
 
 // [docs/specs/screen.md] SCENARIO: 28
-// PARTIAL: tests GET /, all implemented GET /screen?parts=<name> (including `.edit-actions` in
-// `story-log`), and GET /fragment/games/new; other dialog openers come in a later slice.
 func TestEachFormAndReportSlotPanelRendersOneErrorSlot(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithAssets(assets.Files))
@@ -307,8 +299,6 @@ var (
 )
 
 // [docs/specs/screen.md] SCENARIO: 29
-// PARTIAL: checks all implemented tab parts (including `settings` and `llm-messages`);
-// `prompt-presets`, `worlds`, and `games` parts come in later slices.
 func TestEachControlThatOpensDialogRendersUniqueID(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)

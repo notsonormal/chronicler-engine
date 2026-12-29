@@ -328,7 +328,6 @@ func TestLiveGameLifeTrace(t *testing.T) {
 	}
 	defer lr.engine.Close()
 
-	// Switch to Game 1 so both Game 1 (active) and Game 2 (saved) exist.
 	if rec := lr.post("/games/1/switch", nil); rec.Code != 200 {
 		t.Fatalf("switch 1 = %d %s", rec.Code, rec.Body)
 	}
@@ -342,7 +341,6 @@ func TestLiveGameLifeTrace(t *testing.T) {
 		observe.FieldSendHeld: []bool{false, false, false},
 	})
 
-	// 1. Start a held Job on Game 1 (blocked at narration, then at options).
 	narrEntered, releaseNarr := lr.gated.arm("narration")
 	optEntered, releaseOpt := lr.gated.arm("options")
 	lr.model.Queue("options", mock.Reply{Text: `["look around","wait"]`})
@@ -353,7 +351,6 @@ func TestLiveGameLifeTrace(t *testing.T) {
 	}
 	<-narrEntered
 
-	// 2. SaveSettings is refused while Send is held on Game 1.
 	form1, err := lr.settingsForm("1", "Blocked Save")
 	if err != nil {
 		t.Fatal(err)
@@ -362,7 +359,6 @@ func TestLiveGameLifeTrace(t *testing.T) {
 		t.Fatalf("save while held = %d %s", rec.Code, rec.Body)
 	}
 
-	// 3. Switch to Game 2 (Job on 1 keeps running), then SwitchSame to Game 2.
 	if rec := lr.post("/games/2/switch", nil); rec.Code != 200 {
 		t.Fatalf("switch 2 = %d %s", rec.Code, rec.Body)
 	}
@@ -370,19 +366,16 @@ func TestLiveGameLifeTrace(t *testing.T) {
 		t.Fatalf("switch same 2 = %d %s", rec.Code, rec.Body)
 	}
 
-	// 4. Release narration on Game 1 so Send frees into the Options tail.
 	wantRelease := lr.rec.count(observe.ActJobReleaseSend) + 1
 	releaseNarr()
 	<-optEntered
 	lr.rec.waitCount(observe.ActJobReleaseSend, wantRelease)
 
-	// 5. SaveSettings succeeds on non-active Game 1 during its tail.
 	form1.Set("display_name", "Updated G1")
 	if rec := lr.post("/games/1/settings", form1); rec.Code != 200 {
 		t.Fatalf("save in tail = %d %s", rec.Code, rec.Body)
 	}
 
-	// 6. Delete non-active Game 1 while its tail holds it; late Options answer drops cleanly.
 	wantDrop := lr.rec.count(observe.ActDropLate) + 1
 	if rec := lr.post("/games/1/delete", nil); rec.Code != 200 {
 		t.Fatalf("delete 1 = %d %s", rec.Code, rec.Body)
@@ -390,7 +383,6 @@ func TestLiveGameLifeTrace(t *testing.T) {
 	releaseOpt()
 	lr.rec.waitCount(observe.ActDropLate, wantDrop)
 
-	// 7. Deleting an unknown Game is idempotent; deleting active Game 2 is refused.
 	if rec := lr.post("/games/99999/delete", nil); rec.Code != 200 {
 		t.Fatalf("delete unknown = %d %s", rec.Code, rec.Body)
 	}
@@ -398,7 +390,6 @@ func TestLiveGameLifeTrace(t *testing.T) {
 		t.Fatalf("delete active = %d %s", rec.Code, rec.Body)
 	}
 
-	// 8. Reset active Game 2 while a Job runs -> Game 3 becomes active, late answer drops as Game 3.
 	narr2Entered, releaseNarr2 := lr.gated.arm("narration")
 	if rec := lr.post("/action", harness.Command("step")); rec.Code != 200 {
 		releaseNarr2()
@@ -415,7 +406,6 @@ func TestLiveGameLifeTrace(t *testing.T) {
 	releaseNarr2()
 	lr.rec.waitCount(observe.ActDropLate, wantDrop)
 
-	// 9. Create Game 4, start a held Job on it, Stop it, and drop its late answer.
 	cForm, err := lr.createForm()
 	if err != nil {
 		t.Fatal(err)

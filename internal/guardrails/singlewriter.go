@@ -75,9 +75,6 @@ type placeMethod struct {
 	method string
 }
 
-// CheckSingleWriter returns the problems of the product code in root with the single writer
-// principle: no call of a Game write of a store outside the allowed places, every method of each
-// store marked as a Game write or as something else, and no stale allowed place.
 func CheckSingleWriter(root string, rules []StoreRule, places []WritePlace) ([]string, error) {
 	p, err := loadProduct(root)
 	if err != nil {

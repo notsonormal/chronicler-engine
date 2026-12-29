@@ -39,7 +39,6 @@ const (
 
 type GameRef struct {
 	Kind RefKind
-	// Game is the Game of the page, for NamesGame.
 	Game GameID
 }
 
@@ -279,7 +278,6 @@ type Status struct {
 // strip (R19).
 type Dock = story.Dock
 
-// GameSnapshot captures live and stored Engine state for one Game in a single read.
 // HasPending is true only when Status.Busy is true and Status.State is Thinking or Autoplay.
 // PendingAfterID is the highest MessageID in the story when the pending Job was accepted.
 type GameSnapshot struct {

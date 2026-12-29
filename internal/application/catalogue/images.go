@@ -16,19 +16,16 @@ import (
 )
 
 const (
-	// MaxPortraitBytes is the maximum size of a single uploaded portrait image (10 MB).
 	MaxPortraitBytes = 10 * 1024 * 1024
-	// CardFormBodyLimitBytes fits two max-size images plus 1 MB for the remaining card form fields.
+	// 1 MB headroom above two max-size uploads for the remaining card form fields.
 	CardFormBodyLimitBytes = 2*MaxPortraitBytes + 1024*1024
 )
 
-// PortraitUpload holds the raw bytes submitted for one portrait upload slot.
-// A non-nil pointer with empty Data represents an empty file that did have a filename.
+// A non-nil PortraitUpload with empty Data means an empty file was submitted with a filename.
 type PortraitUpload struct {
 	Data []byte
 }
 
-// PortraitUploads holds the optional uploaded portrait files carried by a single card save.
 type PortraitUploads struct {
 	Headshot *PortraitUpload
 	Profile  *PortraitUpload
@@ -79,8 +76,6 @@ func checkPortraitBytes(data []byte, slot string) (world.Image, error) {
 	}, nil
 }
 
-// DetectImageMIMEType determines a portrait MIME type strictly from magic bytes, never from
-// the file name or multipart Content-Type header.
 func DetectImageMIMEType(data []byte) (string, bool) {
 	switch {
 	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
@@ -212,22 +207,18 @@ func mapUnknownImageError(sheet world.CardSheet, err error) error {
 	return invalid("The image is no longer stored. Choose a file or another image again")
 }
 
-// Images reads and stores content-addressed uploaded portraits over ports.Store.
 type Images struct {
 	store ports.Store
 }
 
-// NewImages constructs an Images catalogue service backed by store.
 func NewImages(store ports.Store) *Images {
 	return &Images{store: store}
 }
 
-// Get returns the uploaded image stored under hash.
 func (s *Images) Get(ctx context.Context, hash string) (world.Image, error) {
 	return s.store.Image(ctx, hash)
 }
 
-// ListUploadPaths returns the serving paths of all uploaded images, oldest upload first.
 func (s *Images) ListUploadPaths(ctx context.Context) ([]string, error) {
 	hashes, err := s.store.ListImageHashes(ctx)
 	if err != nil {
@@ -240,7 +231,6 @@ func (s *Images) ListUploadPaths(ctx context.Context) ([]string, error) {
 	return paths, nil
 }
 
-// PathFor returns the serving URL path for an uploaded image hash.
 func PathFor(hash string) string {
 	return world.UploadedImagePrefix + hash
 }

@@ -48,7 +48,6 @@ func (e *PresetInUseError) Error() string {
 
 func (e *PresetInUseError) Unwrap() error { return errtext.ErrInUse }
 
-// ImportCollisionError identifies the exact World or Persona key that collided on ImportWorld.
 type ImportCollisionError struct {
 	Record failure.Record
 	Key    string

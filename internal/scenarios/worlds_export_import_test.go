@@ -95,7 +95,6 @@ func seedRichExportableWorld(a *harness.App, key ident.WorldKey) {
 		a.T.Fatal(err)
 	}
 
-	// Upload a portrait for the Character via the HTTP multipart form.
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	for k, v := range map[string]string{
@@ -123,7 +122,6 @@ func seedRichExportableWorld(a *harness.App, key ident.WorldKey) {
 		a.T.Fatalf("create character with upload: %d %s", rec.Code, rec.Body)
 	}
 
-	// Edit the seeded World to verify edits of a shipped World are exported.
 	form := worldFormValues(string(key), "Edited Shipped World",
 		"description", "Edited description.",
 		"story_frame", "Edited story frame.",
@@ -201,7 +199,6 @@ func TestWorldExportReturnsDataLayoutZipWithEditsAndImages(t *testing.T) {
 		t.Errorf("uploaded portrait was not rewritten to data/images path: %s", entries["characters/shipped_world/hero_ally.json"])
 	}
 
-	// Unpacked zip must load cleanly through datafiles.LoadShipped without any edit.
 	unpackedDir := t.TempDir()
 	unpackWorldZipToDir(t, rec.Body.Bytes(), unpackedDir)
 	loaded, err := datafiles.LoadShipped(os.DirFS(unpackedDir))

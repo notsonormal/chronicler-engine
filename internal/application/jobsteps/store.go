@@ -55,8 +55,6 @@ func New(store ports.Store, models calls.Models, clock ports.Clock, env calls.En
 	return &Steps{store: store, models: models, clock: clock, env: env, log: log}
 }
 
-// WithForceStopStoringPrompts forces prompt, reply, and raw error redaction on every
-// recorded model call regardless of the stored Settings record.
 func (b *Steps) WithForceStopStoringPrompts(forced bool) *Steps {
 	b.forceStopStoringPrompts = forced
 	return b

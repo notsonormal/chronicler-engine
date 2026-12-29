@@ -85,8 +85,6 @@ func Parse(response string, count int) []string {
 	return nil
 }
 
-// Read refuses answers cut at the output limit before parsing, and refuses answers with no
-// recognizable option shape, so callers retry and record failed attempts cleanly.
 func Read(answer string, stoppedAtLimit bool, rawResponse string, count int) ([]string, error) {
 	if stoppedAtLimit {
 		return nil, &ports.ModelError{Kind: ports.ErrTooLong, RawResponse: rawResponse}

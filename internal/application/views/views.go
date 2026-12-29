@@ -18,7 +18,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// StoryWindowSize is the number of Messages that the story log shows.
 const StoryWindowSize = 50
 
 const (
@@ -33,7 +32,6 @@ type boundSnapshot struct {
 	data jobspec.GameSnapshot
 }
 
-// Reader reads the screen's data.
 type Reader struct {
 	store                   ports.Store
 	engine                  jobspec.Engine
@@ -46,20 +44,17 @@ func NewReader(store ports.Store, engine jobspec.Engine) *Reader {
 	return &Reader{store: store, engine: engine}
 }
 
-// WithEnv configures the environment reader used for API key availability warnings in Settings.
 func (r *Reader) WithEnv(env calls.Env) *Reader {
 	r.env = env
 	return r
 }
 
-// WithForceStopStoringPrompts configures whether the Instance file forces Stop storing prompts on.
 func (r *Reader) WithForceStopStoringPrompts(forced bool) *Reader {
 	r.forceStopStoringPrompts = forced
 	return r
 }
 
-// WithSnapshot returns a shallow copy of Reader bound to one immutable Engine snapshot for game.
-// Concurrent requests keep separate Reader copies.
+// Returns a new Reader copy so concurrent requests do not share snap.
 func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Reader {
 	return &Reader{
 		store:                   r.store,
@@ -104,11 +99,10 @@ func (r *Reader) pending(ctx context.Context, id ident.GameID, msgs []story.Mess
 	return r.engine.Pending(ctx, id)
 }
 
-// Header is the title line: the Display name of the active Game.
 type Header struct{ Line string }
 
-// Header falls back to a short line when there is no Game or it cannot be read, so the
-// rest of the screen still loads.
+// Falls back to a placeholder line instead of failing so a missing or unreadable Game never
+// blocks the rest of the screen.
 func (r *Reader) Header(ctx context.Context, game *ident.GameID, missing bool) Header {
 	if game == nil {
 		if missing {
@@ -123,7 +117,6 @@ func (r *Reader) Header(ctx context.Context, game *ident.GameID, missing bool) H
 	return Header{Line: g.DisplayName}
 }
 
-// LastControls are the actions rendered on the last Message of the story log.
 type LastControls struct {
 	CanDelete        bool
 	CanRetrigger     bool
@@ -135,7 +128,6 @@ type LastControls struct {
 	NextSwipe        int
 }
 
-// Entry is one row of the story log.
 type Entry struct {
 	ID               ident.MessageID
 	Time             string
@@ -154,11 +146,10 @@ type PendingInput struct {
 	Text string
 }
 
-// StoryLog is the read model of the `story-log` part.
 type StoryLog struct {
 	GameID           ident.GameID
 	WorldDescription string // Markdown source, empty for none
-	CurrentRoomName  string // empty when the last Message's Room is unknown
+	CurrentRoomName  string
 	Entries          []Entry
 	IsBusy           bool
 	WritesMemory     bool
@@ -266,12 +257,10 @@ func logType(k story.MessageKind) string {
 	return "input"
 }
 
-// Portrait is a Character's image in the sidebar.
 type Portrait struct{ Image, Name string }
 
-// Sidebar is the read model of the `visual-sidebar` part.
 type Sidebar struct {
-	RoomImage  string // empty for none
+	RoomImage  string
 	RoomName   string
 	Characters []Portrait
 }
@@ -316,7 +305,6 @@ func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) 
 	return out, nil
 }
 
-// OptionsDock is the read model of the `options-dock` part.
 type OptionsDock struct {
 	Options []string
 	IsBusy  bool
@@ -338,7 +326,6 @@ func (r *Reader) OptionsDock(ctx context.Context, id ident.GameID) (OptionsDock,
 	}, nil
 }
 
-// StatusKind is which status element the status display shows.
 type StatusKind int
 
 const (
@@ -348,10 +335,9 @@ const (
 	Failed
 )
 
-// Status is the read model of the `status-display` part.
 type Status struct {
 	Kind    StatusKind
-	Label   string // for Thinking or Autoplay
+	Label   string
 	Failure failure.Failure
 }
 
@@ -374,7 +360,6 @@ func (r *Reader) Status(ctx context.Context, id ident.GameID) Status {
 	}
 }
 
-// SendMode is what the `send-control` part shows.
 type SendMode int
 
 const (
@@ -398,22 +383,18 @@ func (r *Reader) SendMode(ctx context.Context, id ident.GameID) SendMode {
 	}
 }
 
-// MoreActionsDisabled is true while a Job holds Send.
 func (r *Reader) MoreActionsDisabled(ctx context.Context, id ident.GameID) bool {
 	return r.status(ctx, id).SendHeld
 }
 
-// AutoplayStartDisabled is true while any Job or Autoplay run holds the Game.
 func (r *Reader) AutoplayStartDisabled(ctx context.Context, id ident.GameID) bool {
 	return r.status(ctx, id).Busy
 }
 
-// AutoplayStopShown is true while an Autoplay run holds the Game.
 func (r *Reader) AutoplayStopShown(ctx context.Context, id ident.GameID) bool {
 	return r.status(ctx, id).State == jobspec.StatusAutoplay
 }
 
-// RoleHealth is the newest call of a Role, as the failure banner and Settings panel read it.
 type RoleHealth struct {
 	Role         failure.Role
 	HasCalls     bool
@@ -423,7 +404,6 @@ type RoleHealth struct {
 	At           time.Time
 }
 
-// Summary formats the Settings panel summary line for a degraded Role.
 func (h RoleHealth) Summary() string {
 	var b strings.Builder
 	b.WriteString("Last call failed")
@@ -438,7 +418,6 @@ func (h RoleHealth) Summary() string {
 	return b.String()
 }
 
-// RoleHealthAll returns the engine-wide health of every Role in failure.AllRoles order.
 func (r *Reader) RoleHealthAll(ctx context.Context) ([]RoleHealth, error) {
 	newest, err := r.store.NewestPerRole(ctx)
 	if err != nil {
@@ -457,9 +436,8 @@ func (r *Reader) RoleHealthAll(ctx context.Context) ([]RoleHealth, error) {
 	return all, nil
 }
 
-// FailureBanner is the engine-wide role health, from the newest call of each Role. It is
-// empty while no Role's newest call failed. When one failed, it lists every Role, so the
-// Details show the healthy ones too.
+// Returns every Role when any newest call failed so the Details disclosure shows the healthy
+// ones too.
 func (r *Reader) FailureBanner(ctx context.Context) ([]RoleHealth, error) {
 	all, err := r.RoleHealthAll(ctx)
 	if err != nil {
@@ -473,7 +451,6 @@ func (r *Reader) FailureBanner(ctx context.Context) ([]RoleHealth, error) {
 	return nil, nil
 }
 
-// IsBusy is true while a Job or run holds the Game.
 func (r *Reader) IsBusy(ctx context.Context, id ident.GameID) bool {
 	return r.status(ctx, id).Busy
 }

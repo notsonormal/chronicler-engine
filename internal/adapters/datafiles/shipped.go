@@ -74,21 +74,16 @@ type objectiveDTO struct {
 	Material []ident.LoreKey      `json:"material"`
 }
 
-// ShippedSource pairs a data folder path (used in error messages) with its readable filesystem.
 type ShippedSource struct {
 	Path string
 	FS   fs.FS
 }
 
-// LoadShipped reads a single shipped data folder at the root of fsys into ports.Shipped,
-// including optional triggers.json, lorebook.json, and objectives.json.
 func LoadShipped(fsys fs.FS) (ports.Shipped, error) {
 	return LoadShippedSources([]ShippedSource{{FS: fsys}})
 }
 
-// LoadShippedDirs validates that every entry in dirs exists and is a directory, then loads
-// and merges all shipped data in order. Duplicate World keys, Persona keys, Preset IDs, or
-// settings.json files across folders fail with an error naming both paths.
+// Duplicate World keys, Persona keys, Preset IDs, or settings.json files across folders fail naming both paths.
 func LoadShippedDirs(dirs []string) (ports.Shipped, error) {
 	if len(dirs) == 0 {
 		return ports.Shipped{}, errors.New("at least one data folder is required")
@@ -110,7 +105,6 @@ func LoadShippedDirs(dirs []string) (ports.Shipped, error) {
 	return LoadShippedSources(sources)
 }
 
-// LoadShippedSources loads and merges shipped data from ordered sources.
 func LoadShippedSources(sources []ShippedSource) (ports.Shipped, error) {
 	var shipped ports.Shipped
 	worldPaths := map[ident.WorldKey]string{}

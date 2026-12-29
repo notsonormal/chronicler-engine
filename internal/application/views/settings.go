@@ -14,7 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 )
 
-// SettingsRoleRow is one Role selector and health cell on the Settings Connections sub-tab.
 type SettingsRoleRow struct {
 	Role         string
 	Label        string
@@ -25,7 +24,6 @@ type SettingsRoleRow struct {
 	Health       RoleHealth
 }
 
-// ConnectionRow is one saved Connection row in the Settings Connections list.
 type ConnectionRow struct {
 	ID               ident.ConnectionID
 	Name             string
@@ -37,7 +35,6 @@ type ConnectionRow struct {
 	DeleteTitle      string
 }
 
-// SettingsPanel is the read model of the `settings` screen part.
 type SettingsPanel struct {
 	Roles                    []SettingsRoleRow
 	Degraded                 bool
@@ -48,7 +45,6 @@ type SettingsPanel struct {
 	MissingAPIKeyWarnings    []appsettings.MissingAPIKeyWarning
 }
 
-// ConnectionForm is the read model of the Add/Edit Connection dialog fragment.
 type ConnectionForm struct {
 	Editing           bool
 	Name              string
@@ -67,7 +63,6 @@ type ConnectionForm struct {
 	FormAction        string
 }
 
-// Settings builds the read model of the `settings` screen part.
 func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 	cfg, err := r.store.Settings(ctx)
 	if err != nil {
@@ -91,7 +86,7 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 		role       failure.Role
 		route      string
 		selectedID ident.ConnectionID
-		emptyLabel string // the choice that empties an optional slot
+		emptyLabel string
 	}{
 		{failure.Narrator, "/connections/set-narrator", cfg.Slots.Narration, ""},
 		{failure.Quantifier, "/connections/set-quantifier", cfg.Slots.Quantifier, ""},
@@ -165,8 +160,6 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 	}, nil
 }
 
-// ConnectionForm builds the read model for adding a new Connection (id == nil) or editing
-// an existing Connection.
 func (r *Reader) ConnectionForm(ctx context.Context, id *ident.ConnectionID) (ConnectionForm, error) {
 	if id == nil {
 		return buildConnectionForm(nil), nil

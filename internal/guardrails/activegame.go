@@ -13,8 +13,7 @@ import (
 
 const activeGameSQLTarget = "sql.active_game"
 
-// ActiveReadRule identifies an interface method, concrete method, or package function that reads
-// the stored active Game pointer. When Type is empty, Method names a package-level function.
+// When Type is empty, Method names a package-level function.
 type ActiveReadRule struct {
 	Name   string
 	Pkg    string
@@ -64,14 +63,10 @@ type activeRuleSpec struct {
 	fn    *types.Func
 }
 
-// ActiveGameProblems checks that only initial-Game resolution and startup read the stored
-// active Game pointer.
 func ActiveGameProblems(root string) ([]string, error) {
 	return CheckActiveGame(root, activeGameRules, activeGamePlaces)
 }
 
-// CheckActiveGame type-checks root and checks rules and active_game SQL literals against places,
-// reporting forbidden reads and stale allowlist entries.
 func CheckActiveGame(root string, rules []ActiveReadRule, places []ActiveReadPlace) ([]string, error) {
 	p, err := loadProduct(root)
 	if err != nil {

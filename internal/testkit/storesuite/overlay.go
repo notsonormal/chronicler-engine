@@ -768,7 +768,6 @@ func testImportWorldAtomic(t *testing.T, design memstore.Design) {
 		// Guardrail: verify every exported field on World (across the two triggers/objectives union), Character, and Persona is non-zero.
 		assertFieldUnionPopulated(t, w, ch, per)
 
-		// Atomic rollback when a card references a missing uploaded image: nothing is written.
 		badChar := ch
 		badChar.HeadshotImage = world.UploadedImagePrefix + strings.Repeat("0", 64)
 		err := env.Store.ImportWorld(ctx, ports.WorldImport{
@@ -788,7 +787,6 @@ func testImportWorldAtomic(t *testing.T, design memstore.Design) {
 			t.Fatalf("failed ImportWorld left Image behind: %v", gerr)
 		}
 
-		// Atomic rollback when a World references a missing uploaded image: nothing is written.
 		badWorld := w.Clone()
 		badWorld.DefaultRoomImage = world.UploadedImagePrefix + strings.Repeat("f", 64)
 		err = env.Store.ImportWorld(ctx, ports.WorldImport{
@@ -802,7 +800,6 @@ func testImportWorldAtomic(t *testing.T, design memstore.Design) {
 			t.Fatalf("failed world-image ImportWorld left World behind: %v", gerr)
 		}
 
-		// Atomic rollback when Persona key collides with an existing Persona.
 		badPer := per
 		badPer.Key = "hero-alpha"
 		err = env.Store.ImportWorld(ctx, ports.WorldImport{
@@ -816,7 +813,6 @@ func testImportWorldAtomic(t *testing.T, design memstore.Design) {
 			t.Fatalf("persona-collision ImportWorld left World behind: %v", gerr)
 		}
 
-		// Valid import writes World, Characters, Personas, and Images together.
 		memstore.WantOK(t, "ImportWorld valid", env.Store.ImportWorld(ctx, ports.WorldImport{
 			World:      w,
 			Characters: []world.Character{ch},
@@ -844,7 +840,6 @@ func testImportWorldAtomic(t *testing.T, design memstore.Design) {
 			t.Fatalf("imported Image mismatch")
 		}
 
-		// Importing the same World key again fails with ErrDuplicateName.
 		err = env.Store.ImportWorld(ctx, ports.WorldImport{World: w})
 		memstore.WantErr(t, "ImportWorld duplicate world", err, errtext.ErrDuplicateName)
 	})
@@ -1000,7 +995,6 @@ func testWorldImageGCAndProtection(t *testing.T, design memstore.Design) {
 			Images:     []world.Image{imgDef, imgRoom, imgDesc, imgScen, imgShared},
 		}))
 
-		// DeleteImage is a no-op while images are referenced by the World.
 		for _, img := range []world.Image{imgDef, imgRoom, imgDesc, imgScen, imgShared} {
 			memstore.WantOK(t, "DeleteImage while referenced", env.Store.DeleteImage(ctx, img.Hash))
 			if _, err := env.Store.Image(ctx, img.Hash); err != nil {
@@ -1008,13 +1002,11 @@ func testWorldImageGCAndProtection(t *testing.T, design memstore.Design) {
 			}
 		}
 
-		// Deleting the Character must not garbage-collect imgShared because rm2.ImagePath still uses it.
 		memstore.WantOK(t, "DeleteCharacter", env.Store.DeleteCharacter(ctx, "img_world", "c1"))
 		if _, err := env.Store.Image(ctx, imgShared.Hash); err != nil {
 			t.Fatalf("DeleteCharacter deleted image still referenced by World room: %v", err)
 		}
 
-		// Updating the World to drop imgDef garbage-collects imgDef but keeps the remaining World images.
 		meta := w.WorldMeta
 		meta.DefaultRoomImage = ""
 		memstore.WantOK(t, "SaveWorld drops imgDef", env.Store.SaveWorld(ctx, meta))
@@ -1025,7 +1017,6 @@ func testWorldImageGCAndProtection(t *testing.T, design memstore.Design) {
 			t.Fatalf("SaveWorld dropped still-referenced room image: %v", err)
 		}
 
-		// Deleting the World garbage-collects all remaining unshared World images.
 		memstore.WantOK(t, "DeleteWorld", env.Store.DeleteWorld(ctx, "img_world"))
 		for _, img := range []world.Image{imgRoom, imgDesc, imgScen, imgShared} {
 			if _, err := env.Store.Image(ctx, img.Hash); !errors.Is(err, errtext.ErrNotFound) {

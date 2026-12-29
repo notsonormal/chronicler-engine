@@ -25,11 +25,8 @@ type formatFile struct {
 	FormatVersion int `json:"format_version"`
 }
 
-// WorldFileCodec encodes and decodes World file zips using the data/ layout.
 type WorldFileCodec struct{}
 
-// EncodeWorldFile writes a single World, its Characters, its World Personas, its images,
-// and format.json into a zip in memory.
 func (WorldFileCodec) EncodeWorldFile(wf catalogue.WorldFile) ([]byte, error) {
 	key := string(wf.World.Key)
 	if !world.IsValidWorldFolderName(key) {
@@ -139,8 +136,6 @@ func (WorldFileCodec) EncodeWorldFile(wf catalogue.WorldFile) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// DecodeWorldFile reads a zip World file into memory, enforces size, count, path, and
-// format-version checks, and parses the World through LoadShipped without writing to disk.
 func (WorldFileCodec) DecodeWorldFile(raw []byte) (catalogue.WorldFile, error) {
 	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
 	if err != nil {
@@ -437,12 +432,10 @@ func encodeObjectiveDTOs(in []world.Objective) []objectiveDTO {
 	return out
 }
 
-// StaticImageReader reads image files referenced as data/images/... from configured data folders in order.
 type StaticImageReader struct {
 	roots []string
 }
 
-// NewStaticImageReader constructs a StaticImageReader over ordered dataDirs (matching HTTP image serving).
 func NewStaticImageReader(dataDirs []string) StaticImageReader {
 	var roots []string
 	for _, dir := range dataDirs {
@@ -453,11 +446,8 @@ func NewStaticImageReader(dataDirs []string) StaticImageReader {
 	return StaticImageReader{roots: roots}
 }
 
-// ErrUnsafeStaticImage reports a static image path or symlink that escapes its configured images root.
 var ErrUnsafeStaticImage = errors.New("unsafe static image path")
 
-// ResolveStaticImage resolves rel across ordered image roots without following symlinks
-// outside a root. It returns found=false and a nil error when no root holds rel as a regular file.
 func ResolveStaticImage(roots []string, rel string) (resolved string, found bool, err error) {
 	if rel == "" || strings.Contains(rel, "..") || strings.ContainsRune(rel, '\\') ||
 		strings.ContainsRune(rel, '\x00') || strings.HasPrefix(rel, "/") || strings.Contains(rel, "//") {
@@ -492,8 +482,6 @@ func ResolveStaticImage(roots []string, rel string) (resolved string, found bool
 	return "", false, nil
 }
 
-// ReadStaticImage loads a file referenced by storedPath (e.g. "data/images/foo.png") without following
-// symlinks outside any configured root.
 func (r StaticImageReader) ReadStaticImage(storedPath string) ([]byte, bool, error) {
 	rel, ok := strings.CutPrefix(strings.TrimPrefix(storedPath, "/"), "data/images/")
 	if !ok {

@@ -332,7 +332,6 @@ func testPurgeLLMPrompts(t *testing.T, design memstore.Design) {
 		}
 		memstore.AssertCommits(t, "PurgeLLMPrompts dirty", env.Commits, 1)
 
-		// Repeating purge when already clean modifies 0 rows and fires 0 commits.
 		purged2, err := env.Store.PurgeLLMPrompts(ctx, calls.SafeErrorText)
 		memstore.WantOK(t, "PurgeLLMPrompts noop", err)
 		if purged2 != 0 {

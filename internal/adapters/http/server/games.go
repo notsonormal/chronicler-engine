@@ -13,7 +13,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// Games resolves the initial Game, checks Game existence, creates Games, and expands placeholders. `games.Service` is one.
 type Games interface {
 	httpkit.GameLookup
 	Create(ctx context.Context, req games.CreateRequest) (ident.GameID, error)
@@ -26,7 +25,6 @@ const (
 	formNotOpened    = "The form was not opened."
 )
 
-// writeDialog answers with the HTML of a dialog, or says that the dialog did not open.
 func writeDialog(w http.ResponseWriter, html string, err error) {
 	if err != nil {
 		httpkit.Fragment(w, http.StatusInternalServerError, formNotOpened, err.Error())
@@ -56,8 +54,7 @@ func settingsFieldsFromForm(form url.Values) games.SettingsFields {
 	}
 }
 
-// createGame starts a Game from the New Game form, updates the stored initial Game, and
-// returns its id in X-Game so the requesting tab navigates to it.
+// Sets X-Game to the new Game id so the requesting tab navigates to it.
 func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 	if !s.parseForm(w, r, gameWords) {
 		return
@@ -126,7 +123,6 @@ func (s *server) deleteGame(w http.ResponseWriter, r *http.Request) {
 	s.writeReply(w, jobspec.GameRef{Kind: jobspec.NamesNothing}, deleteGameWords, rep)
 }
 
-// resetGame replaces the named Game with a fresh incarnation, preserving Display name and Game settings.
 func (s *server) resetGame(w http.ResponseWriter, r *http.Request, game ident.GameID) {
 	ref := gameRefOf(game)
 	rep, into := s.Engine.Reset(r.Context(), ref)
@@ -167,7 +163,6 @@ func (s *server) saveGameSettings(w http.ResponseWriter, r *http.Request) {
 	s.writeReply(w, ref, saveGameSettingsWords, s.Engine.SaveGameSettings(r.Context(), id, displayName, chosen))
 }
 
-// gameSettingsForm opens the Game settings dialog for any saved Game.
 func (s *server) gameSettingsForm(w http.ResponseWriter, r *http.Request) {
 	id, ok := parseGameID(r.PathValue("id"))
 	if !ok {
@@ -187,7 +182,6 @@ func (s *server) gameSettingsForm(w http.ResponseWriter, r *http.Request) {
 	writeDialog(w, html, err)
 }
 
-// newGameForm opens the New Game dialog.
 func (s *server) newGameForm(w http.ResponseWriter, r *http.Request) {
 	resolved, err := httpkit.ResolveGame(r.Context(), r, s.Games)
 	if err != nil {
