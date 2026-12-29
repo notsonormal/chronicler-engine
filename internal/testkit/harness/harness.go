@@ -260,7 +260,11 @@ func New(t *testing.T, opts ...Option) *App {
 	}
 	a.assets = files
 	a.wire()
-	t.Cleanup(func() { a.Engine.Close() })
+	t.Cleanup(func() {
+		a.Engine.Close()
+		// The testing package keeps this function until the whole package ends.
+		a = nil
+	})
 	if !o.noGame {
 		if a.Game, err = a.Games.Create(ctx, games.CreateRequest{WorldKey: o.world, PersonaKey: o.persona}); err != nil {
 			t.Fatal(err)

@@ -160,6 +160,13 @@ def _format_check() -> None:
         raise _StepFailed
 
 
+def _lint_env() -> dict[str, str]:
+    # With a cold cache, GOGC=400 takes lint from 81 s to 47 s, and the limit takes its peak from
+    # 2.9 GB to 1.2 GB. Other steps keep Go's defaults: GOGC=400 doubles the memory of the race
+    # tests and saves them no time.
+    return {"GOGC": "400", "GOMEMLIMIT": "1200MiB", **os.environ}
+
+
 def gated(kind: str) -> tuple[str, list[str]]:
     out = _run_cmd(["go", "run", "scripts/gated_tests.go", kind], capture=True)
     lines = [line for line in out.splitlines() if line]
@@ -251,10 +258,6 @@ def main() -> int:
                 if missing:
                     die(missing)
 
-            # Raise GOGC so Go tools collect garbage less often (measured ~3 GiB peak vs 1.6 GiB).
-            caller_gogc = os.environ.get("GOGC")
-            os.environ["GOGC"] = caller_gogc or "400"
-
             # go test's vet pass is off because golangci-lint already ran those analyzers.
             test_flags = ["-vet=off", *fresh]
             total_start = time.monotonic()
@@ -262,7 +265,7 @@ def main() -> int:
             _step("trim the Go build cache", trim_go_cache.main)
             _step("public check (tracked files)", lambda: _run_cmd([sys.executable, "scripts/public_check.py"]))
             _step("gofmt", _format_check)
-            _step("golangci-lint", lambda: _run_cmd(["golangci-lint", "run", "./..."]))
+            _step("golangci-lint", lambda: _run_cmd(["golangci-lint", "run", "./..."], env=_lint_env()))
             if release:
                 _step(
                     "build for Windows",
@@ -286,8 +289,6 @@ def main() -> int:
                 lambda: gate_reuse.run_with_reuse("traces", ["traces"], lambda: traces(test_flags)),
             )
 
-            if not caller_gogc:
-                os.environ.pop("GOGC", None)
             if browser:
                 _step("browser test types", _browser_types)
                 browser_cmd = ["python3", "tests/browser/run.py", "--forbid-only"]
