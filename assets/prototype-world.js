@@ -1,0 +1,470 @@
+// PROTOTYPE, throwaway. Question: how does a person who never sees JSON set up a whole World, from
+// its first Room to its last Objective, and see how the parts connect?
+// Three variants of the Worlds screen, switched with ?variant=A|B|C. Edits live in memory only.
+(() => {
+  const params = new URLSearchParams(location.search);
+  if (!params.has("variant")) return;
+
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const words = (key) => {
+    const s = String(key || "").replace(/_/g, " ");
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  };
+  const NAMES = {
+    ethan_and_rosa: "Ask Ethan for help", the_plaza: "The plaza", monikas_house: "Monika's house",
+    laurie_suggests_monikas: "Laurie suggests Monika's house", pk_reveal_at_monikas: "Laurie explains PK",
+    pk_aftermath_escape: "Laurie asks him to keep quiet", monikas_bedtime_nudge: "Monika sends everyone to bed",
+    laurie_suggests_ethan: "Laurie suggests Ethan", laurie_phones_ethan: "Laurie phones Ethan", ethan_phones_laurie: "Ethan phones Laurie",
+    check_on_laurie_at_ethans: "Check on Laurie at Ethan's",
+  };
+  const CHAPTERS = [["an_evening_at_the_mall", "1 · An Evening of Incident"], ["the_run", "2 · The Rescue"],
+    ["ethan_and_rosa", "3 · Friends and Clues"], ["the_night_meeting", "4 · The Night Meeting"],
+    ["the_empty_chair", "5 · Missing"], ["the_valley_road", "6 · The Valley"]];
+
+  function shipped() {
+    const d = clone(window.PW_DATA);
+    const rooms = d.regions.flatMap((r) => r.rooms.map((x) => ({ ...x, region: r.id, pos: d.pos[x.id] })));
+    const regions = d.regions.map(({ rooms: _, ...r }) => r);
+    let chapter = "";
+    d.objectives.forEach((o) => {
+      chapter = CHAPTERS.find(([k]) => k === o.key)?.[1] || chapter;
+      Object.assign(o, { name: NAMES[o.key] || words(o.key), chapter, needs: o.needs || [], material: o.material || [], shows: o.shows || [] });
+    });
+    d.triggers.forEach((t) => {
+      t.kind = t.narration ? "event" : "nudge";
+      t.name = t.narration?.name || NAMES[t.key] || words(t.key);
+      t.text = t.narration?.narration_prompt || t.nudge;
+      t.loads = { characters: t.loads?.characters || [], lore: t.loads?.lore || [] };
+    });
+    return { world: d.world, scenarios: d.scenarios, regions, rooms, objectives: d.objectives, triggers: d.triggers, lore: d.lore, characters: d.characters, ways: d.ways };
+  }
+  const empty = () => ({
+    world: { id: "new_world", name: "", description: "", story_frame: "", writing_style: "", narrator_mode: "interactive_fiction", narrative_perspective: "second", narrative_tense: "present" },
+    scenarios: [], regions: [], rooms: [], objectives: [], triggers: [], lore: [], characters: [], ways: [],
+  });
+
+  const PW = (window.PW = {
+    S: shipped(), blank: false, sel: null, variant: (params.get("variant") || "A").toUpperCase(), variants: {},
+    esc, words, ui: { gaps: false }, actions: {}, clone,
+  });
+
+  // ---- look-ups ----
+  const LISTS = { scenario: ["scenarios", "id"], region: ["regions", "id"], room: ["rooms", "id"], character: ["characters", "id"], lore: ["lore", "key"], objective: ["objectives", "key"], trigger: ["triggers", "key"] };
+  PW.get = (type, id) => (type === "world" ? PW.S.world : PW.S[LISTS[type][0]].find((x) => x[LISTS[type][1]] === id));
+  const roomLabel = (r) => (r ? r.name.replace(/^.*?: /, "") : "?");
+  PW.roomLabel = roomLabel;
+  PW.nameOf = (type, id) => {
+    const x = PW.get(type, id);
+    if (!x) return words(id);
+    return type === "room" ? roomLabel(x) : x.name || (type === "world" ? "New World" : "No name yet");
+  };
+  PW.placeType = (id) => (PW.get("room", id) ? "room" : "region");
+  PW.placeName = (id) => PW.nameOf(PW.placeType(id), id);
+  PW.scenesOf = (key) => PW.S.triggers.filter((t) => t.objective === key);
+  PW.endsBy = (o) => (o.done_by !== undefined ? "event" : o.done_room !== undefined ? "room" : "ai");
+  PW.inPlace = (room, t) => (!t.room_id || t.room_id === room) && (!t.region_id || PW.get("room", room)?.region === t.region_id);
+  PW.whenText = (t) => {
+    const n = t.after || 0;
+    const parts = [n ? `after ${n} turn${n > 1 ? "s" : ""}` : "at once"];
+    if (t.room_id || t.region_id) parts.push("in " + PW.placeName(t.room_id || t.region_id));
+    if (t.every) parts.push(`again every ${t.every}`);
+    return parts.join(" · ");
+  };
+  // The first words of a direction that are a condition the engine never reads.
+  PW.hidden = (t) => {
+    const m = /^((?:If|Only once|Unless|When)\b[^.:]*?)(?:, (?=[a-zA-Z]+ )|: |\.)/.exec(t.text || "");
+    return m ? m[1] : "";
+  };
+
+  // ---- what connects to what ----
+  PW.links = (type, id) => {
+    const out = [];
+    const add = (t, i) => i && !out.some(([a, b]) => a === t && b === i) && !(t === type && i === id) && out.push([t, i]);
+    const place = (p) => p && add(PW.placeType(p), p);
+    const S = PW.S;
+    if (type === "objective") {
+      const o = PW.get(type, id);
+      o.needs.forEach((k) => add("objective", k));
+      S.objectives.filter((x) => x.needs.includes(id)).forEach((x) => add("objective", x.key));
+      o.material.forEach((k) => add("lore", k));
+      place(o.place); place(o.done_room); o.shows.forEach((r) => add("room", r));
+      PW.scenesOf(id).forEach((t) => add("trigger", t.key));
+      S.scenarios.filter((s) => s.objectives.includes(id)).forEach((s) => add("scenario", s.id));
+    } else if (type === "trigger") {
+      const t = PW.get(type, id);
+      add("objective", t.objective); place(t.room_id || t.region_id); add("character", t.character_id);
+      t.loads.characters.forEach((c) => add("character", c)); t.loads.lore.forEach((l) => add("lore", l));
+      S.objectives.filter((o) => o.done_by === id).forEach((o) => add("objective", o.key));
+    } else if (type === "scenario") {
+      const s = PW.get(type, id);
+      place(s.starting_room_id); s.characters.forEach((c) => add("character", c)); s.objectives.forEach((o) => add("objective", o));
+    } else if (type === "room" || type === "region") {
+      if (type === "room") Object.values(PW.get(type, id).exits || {}).forEach((r) => add("room", r));
+      S.objectives.filter((o) => o.place === id || o.done_room === id || o.shows.includes(id)).forEach((o) => add("objective", o.key));
+      S.triggers.filter((t) => t.room_id === id || t.region_id === id).forEach((t) => add("trigger", t.key));
+      S.scenarios.filter((s) => s.starting_room_id === id).forEach((s) => add("scenario", s.id));
+    } else if (type === "character") {
+      S.triggers.filter((t) => t.character_id === id || t.loads.characters.includes(id)).forEach((t) => add("trigger", t.key));
+      S.scenarios.filter((s) => s.characters.includes(id)).forEach((s) => add("scenario", s.id));
+    } else if (type === "lore") {
+      S.objectives.filter((o) => o.material.includes(id)).forEach((o) => add("objective", o.key));
+      S.triggers.filter((t) => t.loads.lore.includes(id)).forEach((t) => add("trigger", t.key));
+    }
+    return out;
+  };
+
+  // ---- the gaps ----
+  // One entry per kind of gap, so that the list stays short: [heading, why, [[type, id, note]]].
+  PW.gaps = () => {
+    const S = PW.S, out = [];
+    const add = (title, why, items, level = "gap") => items.length && out.push({ title, why, items, level });
+    if (!S.scenarios.length) add("The World has no Scenario", "A Game cannot start without one.", [["world", S.world.id, "Add a Scenario"]]);
+    add("A stuck player gets no help", "No arrow on the map, no Nudge that repeats, and no late Event that moves the story on.",
+      S.objectives.filter((o) => !PW.pulls(o).length).map((o) => ["objective", o.key, PW.scenesOf(o.key).some((t) => t.kind === "nudge") ? "one Nudge, once" : "nothing"]));
+    add("An Event waits in a place that nothing points to", "Its Objective sends the player somewhere else, or nowhere.",
+      S.triggers.filter((t) => t.kind === "event" && t.objective && (t.room_id || t.region_id) && !leadsTo(t)).map((t) => ["trigger", t.key, "in " + PW.placeName(t.room_id || t.region_id)]));
+    add("Nothing in the story uses this Region", "No Objective, Event or Scenario names it.",
+      S.regions.filter((r) => ![...S.rooms.filter((x) => x.region === r.id).map((x) => x.id), r.id].some((p) => S.objectives.some((o) => o.place === p || o.done_room === p || o.shows.includes(p)) || S.triggers.some((t) => t.room_id === p || t.region_id === p) || S.scenarios.some((s) => s.starting_room_id === p))).map((r) => ["region", r.id, ""]));
+    add("Two Objectives start together", "Both arrows appear at once. This is right only if the player should choose.",
+      S.objectives.filter((o) => o.place && S.objectives.some((p) => p !== o && p.place && p.needs.length && p.needs.join() === o.needs.join())).map((o) => ["objective", o.key, ""]));
+    add("A condition is hidden in the text", "The engine shows the text anyway. Only the AI reads the condition, so it can get it wrong.",
+      S.triggers.filter((t) => PW.hidden(t)).map((t) => ["trigger", t.key, "“" + PW.hidden(t) + "…”"]), "ai");
+    add("The AI decides when this ends", "It reads a sentence after every turn and says yes or no.",
+      S.objectives.filter((o) => PW.endsBy(o) === "ai").map((o) => ["objective", o.key, ""]), "ai");
+    return out;
+  };
+  // The player can be where the Objective points, where the one before it left him, or next door.
+  const leadsTo = (t) => {
+    const regionOf = (p) => (PW.placeType(p) === "room" ? PW.get("room", p)?.region : p);
+    const o = PW.get("objective", t.objective), region = regionOf(t.region_id || t.room_id), near = new Set();
+    if (!o) return true;
+    if (o.place) near.add(regionOf(o.place));
+    for (let at = PW.get("objective", o.needs[0]), i = 0; at && i < 30; at = PW.get("objective", at.needs[0]), i++) {
+      const before = [at.place, at.done_room, ...PW.scenesOf(at.key).map((x) => x.region_id || x.room_id)].filter(Boolean);
+      if (before.length) { before.forEach((p) => near.add(regionOf(p))); break; }
+    }
+    if (!near.size) return true;
+    PW.S.rooms.filter((r) => near.has(r.region)).flatMap((r) => Object.values(r.exits)).map((r) => PW.get("room", r)?.region).forEach((r) => near.add(r));
+    return near.has(region);
+  };
+  PW.pulls = (o) => {
+    const out = [];
+    if (o.place) out.push("arrow to " + PW.placeName(o.place));
+    PW.scenesOf(o.key).forEach((t) => {
+      if (t.kind === "nudge" && t.every) out.push("repeating Nudge");
+      if (t.kind === "event" && (t.after || 0) >= 2) out.push(`Event after ${t.after} turns`);
+      if (t.kind === "event" && !(t.after || 0) && o.done_by === t.key) out.push("Event at once");
+    });
+    return out;
+  };
+
+  // ---- a turn-by-turn run of the engine's own rules over a written way ----
+  PW.run = (way) => {
+    const S = PW.S, st = {}, fired = new Set(), firstShown = {}, loaded = { lore: new Set(), characters: new Set() }, seen = new Set(), met = new Set();
+    S.objectives.forEach((o) => (st[o.key] = { status: "waiting", n: 0 }));
+    const load = (o, news) => o.material.forEach((l) => !loaded.lore.has(l) && (loaded.lore.add(l), news.lore.push(l)));
+    const before = (key) => PW.get("objective", key)?.needs.forEach((k) => { if (st[k].status !== "done") { st[k].status = "done"; before(k); } });
+    const news0 = { lore: [], characters: [] };
+    const scenario = way.start.scenario && PW.get("scenario", way.start.scenario);
+    const startKeys = scenario ? scenario.objectives : way.start.objective ? [way.start.objective] : [];
+    startKeys.filter((k) => st[k]).forEach((k) => { before(k); st[k].status = "current"; load(PW.get("objective", k), news0); });
+    (scenario?.fired_triggers || []).forEach((k) => fired.add(k));
+    (scenario?.characters || []).forEach((c) => met.add(c));
+    if (scenario && !startKeys.length) S.objectives.filter((o) => !o.needs.length).forEach((o) => { st[o.key].status = "current"; load(o, news0); });
+    let room = scenario?.starting_room_id || way.start.room;
+    seen.add(room);
+    const matches = (t) => {
+      if (t.objective ? !(st[t.objective]?.status === "current" && st[t.objective].n >= (t.after || 0)) : t.after != null) return false;
+      if (t.character_id && t.requirement) {
+        const n = met.has(t.character_id) ? 1 : 0, k = t.requirement.threshold;
+        if (!{ Eq: n === k, Lt: n < k, Gte: n >= k, Lte: n <= k, Gt: n > k }[t.requirement.operator]) return false;
+      }
+      return PW.inPlace(room, t);
+    };
+    const current = () => S.objectives.filter((o) => st[o.key].status === "current").map((o) => ({ key: o.key, n: st[o.key].n }));
+    const turns = [];
+    let quiet = 0;
+    const first = { room, current: current(), lore: [...news0.lore], characters: [...met] };
+    for (const step of way.steps) {
+      const news = { lore: [], characters: [] }, turn = { step, news, started: [], ended: [], events: [], nudges: [] };
+      const briefing = current(), was = { room, seen: [...seen], lore: [...loaded.lore], characters: [...met] };
+      for (const t of S.triggers.filter((t) => t.kind === "nudge")) {
+        if (!matches(t)) continue;
+        const n = t.objective ? st[t.objective].n : 0;
+        if (t.every ? firstShown[t.key] == null || (n - firstShown[t.key]) % t.every === 0 : !fired.has(t.key)) {
+          turn.nudges.push(t.key);
+          if (t.every) firstShown[t.key] ??= n; else fired.add(t.key);
+          bring(t);
+        }
+      }
+      function bring(t) {
+        t.loads.lore.forEach((l) => !loaded.lore.has(l) && (loaded.lore.add(l), news.lore.push(l)));
+        t.loads.characters.forEach((c) => { if (!met.has(c)) { news.characters.push(c); met.add(c); } });
+      }
+      const changed = room !== step.room;
+      room = step.room; seen.add(room);
+      Object.values(st).forEach((s) => s.status === "current" && s.n++);
+      const end = (keys) => {
+        keys = keys.filter((k) => st[k] && st[k].status !== "done");
+        keys.forEach((k) => { st[k].status = "done"; turn.ended.push(k); before(k); });
+        if (!keys.length) return;
+        S.objectives.forEach((o) => {
+          if (st[o.key].status === "waiting" && o.needs.length && o.needs.every((k) => st[k]?.status === "done")) {
+            st[o.key] = { status: "current", n: 0 }; turn.started.push(o.key); load(o, news);
+          }
+        });
+      };
+      const due = () => S.triggers.filter((t) => t.kind === "event" && !fired.has(t.key) && matches(t));
+      const byRoom = S.objectives.filter((o) => st[o.key].status === "current" && o.done_room && (o.done_room === room || o.done_room === PW.get("room", room)?.region)).map((o) => o.key);
+      const early = due(), late = step.done.filter((k) => early.some((t) => t.objective === k));
+      end([...step.done.filter((k) => !late.includes(k)), ...byRoom]);
+      const now = due();
+      if (now.length) {
+        const t = now[0];
+        turn.events.push(t.key); fired.add(t.key); now.forEach(bring);
+        end([...S.objectives.filter((o) => o.done_by === t.key && st[o.key].status === "current").map((o) => o.key), ...late]);
+      }
+      quiet = turn.events.length || turn.nudges.length || turn.started.length || changed ? 0 : quiet + 1;
+      Object.assign(turn, { room, moved: changed, briefing, current: current(), quiet, loaded: { lore: [...loaded.lore], characters: [...met] }, was });
+      turns.push(turn);
+    }
+    return { first, turns };
+  };
+
+  // ---- forms ----
+  const chip = (type, id, extra = "") => `<button type="button" class="pw-chip pw-${type}" data-act="select" data-type="${type}" data-id="${esc(id)}">${icon(type, id)}${esc(PW.nameOf(type, id))}</button>${extra}`;
+  const icon = (type, id) => {
+    if (type === "character") { const c = PW.get(type, id); return c?.image ? `<img src="${c.image}" alt="">` : ""; }
+    if (type === "trigger") return `<i class="pw-dot pw-${PW.get(type, id)?.kind}"></i>`;
+    return `<i class="pw-dot pw-dot-${type}"></i>`;
+  };
+  PW.chip = chip; PW.icon = icon;
+  const field = (label, html, hint = "") => `<label class="pw-field"><span>${label}</span>${html}${hint ? `<small>${hint}</small>` : ""}</label>`;
+  const input = (path, v, ph = "") => `<input type="text" id="f-${path}" data-path="${path}" value="${esc(v)}" placeholder="${esc(ph)}">`;
+  const area = (path, v, rows = 4, ph = "") => `<textarea id="f-${path}" data-path="${path}" rows="${rows}" placeholder="${esc(ph)}">${esc(v)}</textarea>`;
+  const options = (list, v) => list.map(([id, name]) => `<option value="${esc(id)}"${id === (v ?? "") ? " selected" : ""}>${esc(name)}</option>`).join("");
+  const select = (path, list, v) => `<select id="f-${path}" data-path="${path}">${options(list, v)}</select>`;
+  const placeOptions = (v, none, regions = true) => `<option value="">${none}</option>` + PW.S.regions.map((r) => `<optgroup label="${esc(r.name || "New Region")}">${regions ? options([[r.id, "Anywhere in " + (r.name || "this Region")]], v) : ""}${options(PW.S.rooms.filter((x) => x.region === r.id).map((x) => [x.id, roomLabel(x)]), v)}</optgroup>`).join("");
+  PW.placeOptions = placeOptions;
+  const place = (path, v, none, regions) => `<select id="f-${path}" data-path="${path}">${placeOptions(v, none, regions)}</select>`;
+  const chips = (path, type, ids, addLabel) => {
+    const [list, key] = LISTS[type];
+    const rest = PW.S[list].filter((x) => !ids.includes(x[key]) && !(type === PW.sel?.type && x[key] === PW.sel.id));
+    return `<div class="pw-chips">${ids.map((id) => chip(type, id, `<button type="button" class="pw-x" data-act="unlink" data-path="${path}" data-id="${esc(id)}" aria-label="Remove ${esc(PW.nameOf(type, id))}">×</button>`)).join("")}<select class="pw-addlink" data-link="${path}" aria-label="${addLabel}"><option value="">+ ${addLabel}</option>${options(rest.map((x) => [x[key], PW.nameOf(type, x[key])]), null)}</select></div>`;
+  };
+  const isNew = `<span class="pw-new" title="The World files cannot hold this yet.">not in the engine yet</span>`;
+  const sceneRow = (t) => `<button type="button" class="pw-scene" data-act="select" data-type="trigger" data-id="${t.key}">${icon("trigger", t.key)}<b>${esc(t.name)}</b><span>${esc(PW.whenText(t))}</span></button>`;
+  const addButtons = (attrs) => `<div class="pw-row"><button type="button" class="pw-add" data-act="add-trigger" data-kind="event" ${attrs}>+ Event</button><button type="button" class="pw-add" data-act="add-trigger" data-kind="nudge" ${attrs}>+ Nudge</button></div>`;
+
+  const FORMS = {
+    world: (w) => field("Name", input("name", w.name, "My World")) + field("What the player reads first", area("description", w.description, 4, "A city, a season, and a reason to be there.")) +
+      field("Story frame", area("story_frame", w.story_frame, 5, "What kind of story is this? What does not fit?"), "The narrator reads this on every turn.") +
+      field("Writing style", area("writing_style", w.writing_style, 2, "Leave empty for the normal style.")) +
+      `<div class="pw-two">${field("Person", select("narrative_perspective", [["second", "You (second person)"], ["third", "He or she (third person)"], ["first", "I (first person)"]], w.narrative_perspective))}${field("Tense", select("narrative_tense", [["present", "Present"], ["past", "Past"]], w.narrative_tense))}</div>`,
+    scenario: (s) => field("Name", input("name", s.name, "The first evening")) + field("The player starts in", place("starting_room_id", s.starting_room_id, "Choose a Room", false)) +
+      field("Opening text", area("text", s.text, 7, "The first thing that the player reads.")) +
+      field("What is true at the start", area("start_premise", s.start_premise, 4, "Who does the player know? What has already happened?"), "Only the narrator reads this.") +
+      `<div class="pw-field"><span>Who is there</span>${chips("characters", "character", s.characters, "Character")}</div><div class="pw-field"><span>The story starts at</span>${chips("objectives", "objective", s.objectives, "Objective")}</div>`,
+    region: (r) => field("Name", input("name", r.name, "The harbour")) + `<label class="pw-check"><input type="checkbox" data-path="hidden"${r.hidden ? " checked" : ""}> Keep this Region off the map until the story reaches it</label>
+      <div class="pw-field"><span>Rooms</span><div class="pw-chips">${PW.S.rooms.filter((x) => x.region === r.id).map((x) => chip("room", x.id)).join("")}<button type="button" class="pw-add" data-act="add-room" data-region="${r.id}">+ Room</button></div></div>
+      ${field("Players arrive at", place("travel_room", r.travel_room, "The first Room", false))}
+      <div class="pw-field"><span>Can happen anywhere here</span>${PW.S.triggers.filter((t) => t.region_id === r.id).map(sceneRow).join("") || "<p class='pw-none'>Nothing</p>"}${addButtons(`data-region="${r.id}"`)}</div>`,
+    room: (r) => {
+      const sides = [...new Set(["north", "east", "south", "west", "up", "down", ...Object.keys(r.exits)])];
+      const lost = Object.entries(r.exits).filter(([side, to]) => to && !new RegExp(`\\b${side}`, "i").test(r.description || "") && !(r.description || "").toLowerCase().includes(roomLabel(PW.get("room", to)).toLowerCase()));
+      return field("Name", input("name", r.name, "Kitchen")) + field("What it looks like", area("description", r.description, 6, "Say what is here and where each way leads."), "The narrator reads only this text. It does not see the ways out below.") +
+        `<div class="pw-field"><span>Ways out</span><div class="pw-exits">${sides.map((s) => `<label><em>${s}</em><select data-exit="${s}" id="f-exit-${s}">${placeOptions(r.exits[s], "—", false)}</select></label>`).join("")}</div>${lost.length ? `<p class="pw-warn">The text does not mention the way ${lost.map(([s, to]) => `${s} to ${esc(roomLabel(PW.get("room", to)))}`).join(", or ")}. The narrator does not know about it.</p>` : ""}</div>
+        <label class="pw-check"><input type="checkbox" data-path="hidden"${r.hidden ? " checked" : ""}> Keep this Room off the map until the player finds it</label>
+        <div class="pw-field"><span>What can happen in this Room, in story order</span>${byStory(PW.S.triggers.filter((t) => t.room_id === r.id || t.region_id === r.region)).map(sceneRow).join("") || "<p class='pw-none'>Nothing</p>"}${addButtons(`data-room="${r.id}"`)}</div>`;
+    },
+    character: (c) => `${c.image ? `<img class="pw-portrait" src="${c.image}" alt="">` : ""}` + field("Name", input("name", c.name, "Anna")) + field("Looks", area("description", c.description, 3)) + field("Personality", area("personality", c.personality, 3)) + field("Secrets", area("secrets", c.secrets, 3), "The narrator keeps these from the player until the story shows them.") +
+      field("The narrator knows this Character", select("mode", [["always_on", "All the time"], ["keyed", "Only once an Event, a Scenario or a word brings them in"]], c.mode)) + field("Words that bring them in", input("keys", (c.keys || []).join(", "), "Names or descriptions, with commas")) +
+      `<div class="pw-field"><span>Events and Scenarios with ${esc(c.name || "this Character")}</span>${PW.byStory(PW.S.triggers.filter((t) => t.loads.characters.includes(c.id) || t.character_id === c.id)).map(sceneRow).join("")}<div class="pw-chips">${PW.S.scenarios.filter((x) => x.characters.includes(c.id)).map((x) => chip("scenario", x.id)).join("")}</div>${PW.links("character", c.id).length ? "" : "<p class='pw-none'>None. Only a word in the story brings this Character in.</p>"}</div>`,
+    lore: (l) => field("Name", input("name", l.name, "The old mill")) + field("Text", area("text", l.text, 9, "Facts that the narrator needs.")) + field("The narrator knows this", select("mode", [["always_on", "All the time"], ["keyed", "Only once something below brings it in"]], l.mode)) +
+      (l.mode === "keyed" ? field("Words that bring it in", input("keys", (l.keys || []).join(", "), "None")) + `<div class="pw-field"><span>Objectives that bring it in</span><div class="pw-chips">${PW.S.objectives.filter((o) => o.material.includes(l.key)).map((o) => chip("objective", o.key)).join("") || "<p class='pw-none'>None</p>"}</div></div>` : ""),
+    objective: (o) => {
+      const ends = PW.endsBy(o), pulls = PW.pulls(o);
+      const radio = (v, label, body, mark = "") => `<div class="pw-option${ends === v ? " on" : ""}"><label class="pw-check"><input type="radio" name="ends" data-ends="${v}"${ends === v ? " checked" : ""}> ${label} ${mark}</label>${ends === v ? body : ""}</div>`;
+      return field("Name", input("name", o.name, "Find the key")) + field("What is going on now", area("direction", o.direction, 5, "Who wants what, and why now?"), "The narrator reads this on every turn while this Objective is current. The player never does.") +
+        `<div class="pw-field"><span>Comes after</span>${chips("needs", "objective", o.needs, "Objective")}</div>
+        <div class="pw-field"><span>It ends when</span>${radio("event", "an Event happens", select("done_by", [["", "Choose an Event"], ...PW.S.triggers.filter((t) => t.kind === "event" && (t.objective === o.key || t.key === o.done_by)).map((t) => [t.key, t.name])], o.done_by) + "<small>The engine decides. This cannot go wrong.</small>")}${radio("room", "the player reaches a place", place("done_room", o.done_room, "Choose a place") + "<small>The engine decides. This cannot go wrong.</small>", isNew)}${radio("ai", "the AI agrees that this is true", area("done_when", o.done_when, 3, "{{user}} has found the key.") + "<small>The AI decides after every turn. It can be early or late.</small>")}</div>
+        <div class="pw-two">${field("The arrow on the map leads to", place("place", o.place, "Nowhere"))}<div class="pw-field"><span>The map also shows</span>${chips("shows", "room", o.shows, "Room")}</div></div>
+        <div class="pw-field"><span>If the player is stuck</span>${pulls.length ? `<p class="pw-ok">${pulls.map(esc).join(" · ")}</p>` : `<p class="pw-warn">Nothing helps. Add an arrow, a Nudge that repeats, or a late Event.</p>`}</div>
+        <div class="pw-field"><span>What happens while it is current</span>${PW.scenesOf(o.key).map(sceneRow).join("") || "<p class='pw-none'>Nothing yet</p>"}${addButtons(`data-objective="${o.key}"`)}</div>
+        <div class="pw-field"><span>Lore that the narrator learns now</span>${chips("material", "lore", o.material, "Lore")}</div>`;
+    },
+    trigger: (t) => {
+      const cond = PW.hidden(t), ends = PW.S.objectives.find((o) => o.key === t.objective);
+      return `<div class="pw-seg"><button type="button" data-act="kind" data-kind="event" class="${t.kind === "event" ? "on" : ""}">Event<small>The narrator tells this scene</small></button><button type="button" data-act="kind" data-kind="nudge" class="${t.kind === "nudge" ? "on" : ""}">Nudge<small>A hint in the next reply</small></button></div>` +
+        field("Name", input("name", t.name, "The lights go out")) +
+        `<div class="pw-sentence"><h4>When</h4><p>the current Objective is ${select("objective", [["", "any"], ...PW.S.objectives.map((o) => [o.key, o.name || "No name yet"])], t.objective)}</p><p>for at least <input type="number" min="0" data-path="after" id="f-after" value="${t.after || 0}"${t.objective ? "" : " disabled"}> turns</p><p>and the player is ${place("where", t.room_id || t.region_id, "anywhere")}</p>
+        <p>and ${select("meeting", [["", "it does not matter whom he has met"], ...PW.S.characters.flatMap((c) => [["Eq0:" + c.id, `he has not met ${c.name || "?"} yet`], ["Gte1:" + c.id, `he has met ${c.name || "?"}`]])], t.character_id ? (t.requirement.operator === "Eq" ? "Eq0:" : "Gte1:") + t.character_id : "")}</p>
+        <h4>Then</h4>${area("text", t.text, 9, t.kind === "event" ? "What happens, in order." : "What somebody says or does.")}
+        ${cond ? `<p class="pw-warn">“${esc(cond)}” is a condition in the text. The engine does not check it. The AI does.</p>` : ""}
+        <h4>How often</h4>${t.kind === "nudge" ? `<p><select data-path="repeats" id="f-repeats">${options([["", "once"], ["1", "again and again"]], t.every ? "1" : "")}</select>${t.every ? ` every <input type="number" min="1" data-path="every" id="f-every" value="${t.every}"> turns` : ""}</p>` : "<p>once</p>"}</div>
+        ${t.kind === "event" && ends ? `<label class="pw-check"><input type="checkbox" data-path="endsIt"${ends.done_by === t.key ? " checked" : ""}> This Event ends “${esc(ends.name)}”</label>` : ""}
+        <div class="pw-field"><span>It also brings in</span>${chips("loads.characters", "character", t.loads.characters, "Character")}${chips("loads.lore", "lore", t.loads.lore, "Lore")}</div>`;
+    },
+  };
+  const TITLES = { world: "World", scenario: "Scenario", region: "Region", room: "Room", character: "Character", lore: "Lore", objective: "Objective", trigger: "" };
+  const byStory = (list) => [...list].sort((a, b) => PW.S.objectives.findIndex((o) => o.key === a.objective) - PW.S.objectives.findIndex((o) => o.key === b.objective) || (a.after || 0) - (b.after || 0));
+  PW.byStory = byStory;
+  PW.editor = () => {
+    if (PW.ui.gaps) return gapsPanel();
+    if (!PW.sel) return "";
+    const { type, id } = PW.sel, x = PW.get(type, id);
+    if (!x) return "";
+    const kind = type === "trigger" ? (x.kind === "event" ? "Event" : "Nudge") : TITLES[type];
+    return `<aside class="pw-editor" data-key="${type}:${id}"><header><span class="pw-kind pw-${type === "trigger" ? x.kind : type}">${kind}</span><button type="button" class="pw-x" data-act="close" aria-label="Close">×</button></header><div class="pw-form">${FORMS[type](x)}${type === "world" ? "" : `<button type="button" class="pw-delete" data-act="delete">Delete this ${kind}</button>`}</div></aside>`;
+  };
+  const gapsPanel = () => `<aside class="pw-editor" data-key="gaps"><header><b>What this World still lacks</b><button type="button" class="pw-x" data-act="close" aria-label="Close">×</button></header><div class="pw-form">${PW.gaps().map((g) => `<section class="pw-gap pw-gap-${g.level}"><h4>${g.title} <em>${g.items.length}</em></h4><p>${g.why}</p>${g.items.map(([t, i, note]) => `<button type="button" class="pw-scene" data-act="select" data-type="${t}" data-id="${esc(i)}">${icon(t, i)}<b>${esc(PW.nameOf(t, i))}</b><span>${esc(note)}</span></button>`).join("")}</section>`).join("") || "<p class='pw-ok'>Nothing found.</p>"}</div></aside>`;
+
+  // ---- changes ----
+  let made = 0;
+  const newKey = (stem) => `new_${stem}_${++made}`;
+  PW.select = (type, id) => { PW.sel = type ? { type, id } : null; PW.ui.gaps = false; };
+  PW.add = {
+    region() { const id = newKey("region"); PW.S.regions.push({ id, name: "", hidden: false }); return id; },
+    room(region, from, side) {
+      if (!region) region = PW.S.regions[0]?.id || PW.add.region();
+      const id = newKey("room"), D = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
+      const mates = PW.S.rooms.filter((r) => r.region === region), base = from && PW.get("room", from);
+      const g = base?.pos.g ?? mates[0]?.pos.g ?? "n" + region;
+      const taken = (x, y) => PW.S.rooms.some((r) => r.pos.g === g && r.pos.x === x && r.pos.y === y);
+      let [x, y] = base ? [base.pos.x + D[side][0], base.pos.y + D[side][1]] : [0, 0];
+      while (taken(x, y)) { if (base) { x += D[side][0]; y += D[side][1]; } else x++; }
+      PW.S.rooms.push({ id, name: "", description: "", exits: {}, region, pos: { g, x, y } });
+      if (base) PW.connect(from, side, id);
+      return id;
+    },
+    objective(after) {
+      const key = newKey("objective"), last = after ?? PW.S.objectives.at(-1)?.key;
+      PW.S.objectives.push({ key, name: "", direction: "", done_when: "", needs: last ? [last] : [], material: [], shows: [], chapter: PW.S.objectives.at(-1)?.chapter || "1" });
+      if (!last) PW.S.scenarios.forEach((s) => !s.objectives.length && s.objectives.push(key));
+      return key;
+    },
+    trigger(kind, at = {}) {
+      const key = newKey(kind);
+      PW.S.triggers.push({ key, kind, name: "", text: "", objective: at.objective || "", after: at.after || 0, room_id: at.room, region_id: at.region, loads: { characters: [], lore: [] } });
+      return key;
+    },
+    character() { const id = newKey("character"); PW.S.characters.push({ id, name: "", description: "", personality: "", secrets: "", mode: "always_on", keys: [] }); return id; },
+    lore() { const key = newKey("lore"); PW.S.lore.push({ key, name: "", text: "", mode: "keyed", keys: [] }); return key; },
+    scenario() { const id = newKey("scenario"); PW.S.scenarios.push({ id, name: "", text: "", start_premise: "", starting_room_id: PW.S.rooms[0]?.id || "", characters: [], objectives: PW.S.objectives.slice(0, 1).map((o) => o.key) }); return id; },
+  };
+  const OPP = { north: "south", south: "north", east: "west", west: "east", up: "down", down: "up" };
+  PW.connect = (a, side, b) => {
+    const from = PW.get("room", a), old = from.exits[side];
+    if (old) { const o = PW.get("room", old); if (o?.exits[OPP[side]] === a) delete o.exits[OPP[side]]; }
+    if (!b) { delete from.exits[side]; return; }
+    from.exits[side] = b;
+    const to = PW.get("room", b);
+    if (OPP[side] && !to.exits[OPP[side]]) to.exits[OPP[side]] = a;
+  };
+  const listAt = (path) => path.split(".").reduce((x, k) => x[k], PW.get(PW.sel.type, PW.sel.id));
+
+  Object.assign(PW.actions, {
+    select: (d) => PW.select(d.type, d.id),
+    close: () => PW.select(null),
+    gaps: () => { PW.ui.gaps = !PW.ui.gaps; PW.sel = null; },
+    unlink: (d) => { const l = listAt(d.path); l.splice(l.indexOf(d.id), 1); },
+    kind: (d) => { const t = PW.get("trigger", PW.sel.id); t.kind = d.kind; if (d.kind === "event") delete t.every; },
+    "add-trigger": (d) => PW.select("trigger", PW.add.trigger(d.kind, { objective: d.objective || PW.ui.moment, room: d.room, region: d.region, after: +d.after || 0 })),
+    "add-room": (d) => PW.select("room", PW.add.room(d.region, d.from, d.side)),
+    "add-objective": (d) => PW.select("objective", PW.add.objective(d.after)),
+    add: (d) => PW.select(d.type, PW.add[d.type]()),
+    delete: () => {
+      const { type, id } = PW.sel, [list, key] = LISTS[type], S = PW.S;
+      S[list] = S[list].filter((x) => x[key] !== id);
+      if (type === "region") S.rooms = S.rooms.filter((r) => r.region !== id);
+      const gone = (p) => p && !PW.get("room", p) && !PW.get("region", p);
+      S.rooms.forEach((r) => Object.entries(r.exits).forEach(([s, to]) => gone(to) && delete r.exits[s]));
+      S.objectives.forEach((o) => {
+        if (type === "objective" && o.needs.includes(id)) o.needs = o.needs.filter((k) => k !== id);
+        if (gone(o.place)) o.place = ""; if (gone(o.done_room)) o.done_room = "";
+        o.shows = o.shows.filter((r) => !gone(r)); o.material = o.material.filter((l) => PW.get("lore", l));
+        if (o.done_by && !PW.get("trigger", o.done_by)) o.done_by = "";
+      });
+      S.triggers.forEach((t) => {
+        if (gone(t.room_id)) t.room_id = undefined; if (gone(t.region_id)) t.region_id = undefined;
+        if (type === "objective" && t.objective === id) t.objective = "";
+        if (type === "character" && t.character_id === id) { delete t.character_id; delete t.requirement; }
+        t.loads.characters = t.loads.characters.filter((c) => PW.get("character", c)); t.loads.lore = t.loads.lore.filter((l) => PW.get("lore", l));
+      });
+      S.scenarios.forEach((s) => { s.objectives = s.objectives.filter((k) => PW.get("objective", k)); s.characters = s.characters.filter((c) => PW.get("character", c)); if (gone(s.starting_room_id)) s.starting_room_id = ""; });
+      S.ways.forEach((w) => { w.steps = w.steps.filter((x) => PW.get("room", x.room)); w.steps.forEach((x) => (x.done = x.done.filter((k) => PW.get("objective", k)))); });
+      PW.select(null);
+    },
+    variant: (d) => go(d.to),
+    "world-shipped": () => load(false), "world-empty": () => load(true),
+    leave: () => { params.delete("variant"); location.search = params; },
+  });
+  const load = (blank) => { PW.S = blank ? empty() : shipped(); PW.blank = blank; PW.ui = { gaps: false }; PW.select(null); PW.variants[PW.variant].reset?.(); };
+  const go = (v) => { PW.variant = v; params.set("variant", v); history.replaceState(null, "", "?" + params); PW.ui.gaps = false; };
+
+  function setField(el) {
+    const x = PW.get(PW.sel.type, PW.sel.id), p = el.dataset.path, v = el.type === "checkbox" ? el.checked : el.value;
+    if (p === "keys") x.keys = v.split(",").map((s) => s.trim()).filter(Boolean);
+    else if (p === "where") { x.room_id = PW.get("room", v) ? v : undefined; x.region_id = PW.get("region", v) ? v : undefined; }
+    else if (p === "meeting") { if (v) { x.character_id = v.split(":")[1]; x.requirement = v.startsWith("Eq") ? { operator: "Eq", threshold: 0 } : { operator: "Gte", threshold: 1 }; } else { delete x.character_id; delete x.requirement; } }
+    else if (p === "repeats") { if (v) x.every = 3; else delete x.every; }
+    else if (p === "after" || p === "every") x[p] = Math.max(p === "every" ? 1 : 0, +v || 0);
+    else if (p === "endsIt") { const o = PW.get("objective", x.objective); delete o.done_by; delete o.done_room; if (v) { o.done_by = x.key; delete o.done_when; } else o.done_when = ""; }
+    else x[p] = v;
+  }
+
+  // ---- shell ----
+  const root = document.createElement("div");
+  root.id = "pw";
+  const TITLE = { A: "Story board", B: "Map", C: "Walkthrough" };
+  function render() {
+    const V = PW.variants[PW.variant], count = PW.gaps().filter((g) => g.level === "gap").reduce((n, g) => n + g.items.length, 0);
+    const html = `<header class="pw-top"><button type="button" class="pw-back" data-act="leave">Worlds</button><span class="pw-sep">›</span><button type="button" class="pw-title" data-act="select" data-type="world" data-id="${esc(PW.S.world.id)}">${esc(PW.S.world.name || "New World")}</button>${V.tools?.() || ""}<span class="pw-grow"></span><button type="button" class="pw-gaps${count ? " has" : ""}${PW.ui.gaps ? " on" : ""}" data-act="gaps">${count ? `${count} gap${count > 1 ? "s" : ""}` : "No gaps"}</button></header>
+      <div class="pw-body pw-body-${PW.variant}">${V.render()}</div>
+      <div class="pw-switch"><button type="button" data-act="variant" data-to="${{ A: "C", B: "A", C: "B" }[PW.variant]}" aria-label="Previous">←</button><b>${PW.variant} · ${TITLE[PW.variant]}</b><button type="button" data-act="variant" data-to="${{ A: "B", B: "C", C: "A" }[PW.variant]}" aria-label="Next">→</button><i></i><button type="button" data-act="world-shipped" class="${PW.blank ? "" : "on"}">The PK Girl</button><button type="button" data-act="world-empty" class="${PW.blank ? "on" : ""}">Empty World</button></div>`;
+    window.Idiomorph.morph(root, html, { morphStyle: "innerHTML" });
+    // Morphing keeps what the person typed or chose, so set the values that the state now says.
+    root.querySelectorAll("select").forEach((s) => { const o = [...s.options].findIndex((o) => o.hasAttribute("selected")); if (s !== document.activeElement || s.classList.contains("pw-addlink")) s.selectedIndex = Math.max(o, 0); });
+    root.querySelectorAll("input[type=checkbox],input[type=radio]").forEach((i) => (i.checked = i.hasAttribute("checked")));
+    root.querySelectorAll("textarea,input[type=text],input[type=number]").forEach((i) => { if (i !== document.activeElement) i.value = i.tagName === "TEXTAREA" ? i.defaultValue : i.getAttribute("value"); });
+    const ed = root.querySelector(".pw-editor");
+    if (ed && ed.dataset.key !== PW.shown) ed.querySelector(".pw-form").scrollTop = 0;
+    const opened = ed && ed.dataset.key !== PW.shown;
+    PW.shown = ed?.dataset.key;
+    V.after?.(root, opened);
+  }
+  PW.render = render;
+
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]");
+    if (!b || !root.contains(b)) return;
+    PW.actions[b.dataset.act]?.(b.dataset, e);
+    render();
+    if (PW.sel?.id?.startsWith?.("new_") && b.dataset.act.startsWith("add")) root.querySelector("#f-name")?.focus();
+  });
+  root.addEventListener("input", (e) => { if (e.target.matches("textarea[data-path],input[type=text][data-path]")) setField(e.target); });
+  root.addEventListener("change", (e) => {
+    const el = e.target;
+    if (el.dataset.link) { if (el.value) listAt(el.dataset.link).push(el.value); }
+    else if (el.dataset.exit) PW.connect(PW.sel.id, el.dataset.exit, el.value);
+    else if (el.dataset.ends) { const o = PW.get("objective", PW.sel.id); delete o.done_by; delete o.done_room; delete o.done_when; o[{ event: "done_by", room: "done_room", ai: "done_when" }[el.dataset.ends]] = ""; }
+    else if (el.dataset.path) setField(el);
+    else if (!PW.variants[PW.variant].change?.(el)) return;
+    el.blur?.();
+    render();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!root.classList.contains("on") || e.target.closest?.("input,textarea,select,[contenteditable]")) return;
+    if (e.key === "Escape") { PW.select(null); render(); }
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { const k = "ABC"; go(k[(k.indexOf(PW.variant) + (e.key === "ArrowRight" ? 1 : 2)) % 3]); render(); }
+  });
+
+  document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("worlds-tab").append(root);
+    const tab = document.getElementById("tab-worlds");
+    const sync = () => root.classList.toggle("on", tab.classList.contains("active"));
+    new MutationObserver(sync).observe(tab, { attributes: true });
+    tab.click(); sync(); render();
+  });
+})();

@@ -1,0 +1,312 @@
+[
+ {
+  "id": "normal",
+  "name": "The expected way",
+  "about": "Chapter 1 and 2, from the mall to Monika's house.",
+  "start": {
+   "scenario": "an_evening_at_the_mall"
+  },
+  "steps": [
+   {
+    "room": "mall_center",
+    "text": "Walks in and looks around",
+    "done": []
+   },
+   {
+    "room": "ice_cream_parlor",
+    "text": "Orders an ice cream beside the three girls",
+    "done": []
+   },
+   {
+    "room": "mall_center",
+    "text": "Runs after the two men",
+    "done": []
+   },
+   {
+    "room": "mall_front",
+    "text": "Runs out to the parking lot",
+    "done": [
+     "the_helicopter"
+    ]
+   },
+   {
+    "room": "roadside",
+    "text": "Follows on the motorcycle with Laurie",
+    "done": [
+     "the_chase"
+    ]
+   },
+   {
+    "room": "alley_east",
+    "text": "Looks for another way in",
+    "done": []
+   },
+   {
+    "room": "security_check",
+    "text": "Climbs through the small window",
+    "done": [
+     "the_small_window"
+    ]
+   },
+   {
+    "room": "long_hall",
+    "text": "Runs",
+    "done": []
+   },
+   {
+    "room": "side_offices",
+    "text": "Ducks into the side offices",
+    "done": []
+   },
+   {
+    "room": "hatch_office",
+    "text": "Follows the voice from below",
+    "done": []
+   },
+   {
+    "room": "cellar_main",
+    "text": "Climbs down the hatch",
+    "done": [
+     "the_run"
+    ]
+   },
+   {
+    "room": "cellar_main",
+    "text": "Points the gun at the men",
+    "done": [
+     "the_rescue"
+    ]
+   },
+   {
+    "room": "damp_passage",
+    "text": "Leaves with Laurie and Cassie",
+    "done": []
+   },
+   {
+    "room": "side_room",
+    "text": "Opens the door on the way",
+    "done": []
+   },
+   {
+    "room": "roadside",
+    "text": "Climbs the ladder",
+    "done": []
+   },
+   {
+    "room": "monikas_front",
+    "text": "Rides to Monika's house",
+    "done": [
+     "away_from_the_grey_building"
+    ]
+   },
+   {
+    "room": "living_room",
+    "text": "Goes in",
+    "done": []
+   }
+  ]
+ },
+ {
+  "id": "manhole",
+  "name": "He finds the manhole",
+  "about": "He goes in under the building and skips the window.",
+  "start": {
+   "objective": "the_small_window",
+   "room": "roadside"
+  },
+  "steps": [
+   {
+    "room": "roadside",
+    "text": "Searches the ground by the fence",
+    "done": []
+   },
+   {
+    "room": "damp_passage",
+    "text": "Climbs down the manhole",
+    "done": [
+     "the_small_window"
+    ],
+    "note": "The alarm scene has shots behind him and Cassie screaming under the floor. He is already under the floor."
+   },
+   {
+    "room": "side_room",
+    "text": "Opens the first door",
+    "done": [],
+    "note": "Saffy is tied up in this Room, but her Event waits until Cassie is free."
+   },
+   {
+    "room": "cellar_main",
+    "text": "Goes on to the cellar",
+    "done": [
+     "the_run"
+    ]
+   },
+   {
+    "room": "cellar_main",
+    "text": "Fights the three men",
+    "done": [
+     "the_rescue"
+    ]
+   },
+   {
+    "room": "damp_passage",
+    "text": "Leaves the way he came",
+    "done": []
+   }
+  ]
+ },
+ {
+  "id": "outside",
+  "name": "He stays outside",
+  "about": "He waits in the street and never finds the window.",
+  "start": {
+   "objective": "the_small_window",
+   "room": "roadside"
+  },
+  "steps": [
+   {
+    "room": "roadside",
+    "text": "Watches the building",
+    "done": []
+   },
+   {
+    "room": "bar",
+    "text": "Asks about the building in the bar",
+    "done": []
+   },
+   {
+    "room": "bar",
+    "text": "Buys a drink",
+    "done": []
+   },
+   {
+    "room": "roadside",
+    "text": "Goes back to the street",
+    "done": []
+   },
+   {
+    "room": "roadside",
+    "text": "Calls the police",
+    "done": []
+   },
+   {
+    "room": "roadside",
+    "text": "Waits",
+    "done": []
+   },
+   {
+    "room": "roadside",
+    "text": "Waits",
+    "done": []
+   },
+   {
+    "room": "roadside",
+    "text": "Waits",
+    "done": []
+   },
+   {
+    "room": "roadside",
+    "text": "Waits",
+    "done": [],
+    "note": "Laurie spoke about the dumpster once, on turn 5. Nothing helps him now."
+   }
+  ]
+ },
+ {
+  "id": "ethan",
+  "name": "Day two: Ethan first",
+  "about": "The order that the original game tells.",
+  "start": {
+   "scenario": "the_second_morning"
+  },
+  "steps": [
+   {
+    "room": "dining_room",
+    "text": "Sits down for breakfast",
+    "done": [],
+    "note": "Both places already have an arrow. Nobody has said why he would go to the plaza."
+   },
+   {
+    "room": "front_of_ethans",
+    "text": "Rides to Ethan's with Laurie",
+    "done": []
+   },
+   {
+    "room": "ethans_den",
+    "text": "Asks Ethan for help",
+    "done": [
+     "ethan_and_rosa"
+    ]
+   },
+   {
+    "room": "living_room",
+    "text": "Goes back to the house",
+    "done": []
+   },
+   {
+    "room": "center_plaza",
+    "text": "Goes to the plaza",
+    "done": [],
+    "note": "Cassie's hint about the silo is the reason to go to the plaza. It comes only now, when he is already going there."
+   },
+   {
+    "room": "cafe",
+    "text": "Meets Katryn in the cafe",
+    "done": []
+   },
+   {
+    "room": "kitchen",
+    "text": "Goes home",
+    "done": [
+     "the_plaza"
+    ]
+   },
+   {
+    "room": "dining_room",
+    "text": "Eats dinner",
+    "done": [
+     "home_for_dinner"
+    ]
+   },
+   {
+    "room": "outside_the_site",
+    "text": "Rides to Gammex to meet Katryn",
+    "done": []
+   }
+  ]
+ },
+ {
+  "id": "plaza",
+  "name": "Day two: straight to the plaza",
+  "about": "He follows the second arrow before he talks to anybody.",
+  "start": {
+   "scenario": "the_second_morning"
+  },
+  "steps": [
+   {
+    "room": "intersection",
+    "text": "Rides to the plaza at once",
+    "done": [],
+    "note": "Katryn's card comes before he knows about the silo or Ethan."
+   },
+   {
+    "room": "center_plaza",
+    "text": "Walks through the crowd",
+    "done": []
+   },
+   {
+    "room": "living_room",
+    "text": "Goes home",
+    "done": [
+     "the_plaza"
+    ],
+    "note": "Dinner starts now, on the same morning."
+   },
+   {
+    "room": "living_room",
+    "text": "Asks what the others did",
+    "done": []
+   }
+  ]
+ }
+]
