@@ -509,7 +509,6 @@ body {
     color: var(--color-text-muted);
 }
 
-/* The box shares the map and the Room picture; the portraits fill the column below it. */
 .room-sidebar {
     flex: 1;
     min-width: 0;

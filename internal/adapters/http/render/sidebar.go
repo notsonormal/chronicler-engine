@@ -8,8 +8,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/roommap"
 )
 
-// sidebarData is the sidebar's read model plus the presentation values that the template
-// needs: the text for a screen reader and the row count that sizes the portraits.
 type sidebarData struct {
 	views.Sidebar
 	MapSummary    string
@@ -17,7 +15,6 @@ type sidebarData struct {
 	PortraitRows  int
 }
 
-// Sidebar renders the visual sidebar: the Room map and picture box, and the portraits.
 func (r *Renderer) Sidebar(v views.Sidebar) (string, error) {
 	rows := 0
 	if n := len(v.Characters); n > 0 {
@@ -25,15 +22,13 @@ func (r *Renderer) Sidebar(v views.Sidebar) (string, error) {
 	}
 	return r.run("visual-sidebar", sidebarData{
 		Sidebar:       v,
-		MapSummary:    roomMapSummary(v.RoomMap),
+		MapSummary:    roomMapScreenReaderText(v.RoomMap),
 		PortraitCount: len(v.Characters),
 		PortraitRows:  rows,
 	})
 }
 
-// roomMapSummary is the map's text for a screen reader: where the Persona is, where the
-// story points, the Rooms and the other places.
-func roomMapSummary(m roommap.Map) string {
+func roomMapScreenReaderText(m roommap.Map) string {
 	if !m.OnTheRoad && m.Title == "" && len(m.Rooms) == 0 && len(m.OtherPlaces) == 0 {
 		return ""
 	}

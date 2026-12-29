@@ -25,7 +25,7 @@ async function createGame(page: Page, engine: Engine, worldKey: string, personaK
   expect(res.ok(), `POST /games failed: ${res.status()} ${await res.text()}`).toBe(true);
 }
 
-/** Seven Rooms in a row, so the map is wider than its box and the middle Rooms can centre. */
+/** A wide chain so the map overflows its box and the middle Rooms can centre. */
 function prepareWideChain(dir: string): void {
   const mapPath = join(dir, "worlds/redmist_estate/map.json");
   const map = JSON.parse(readFileSync(mapPath, "utf8"));
@@ -174,7 +174,6 @@ async function mapCentreOffset(page: Page): Promise<{ dx: number; dy: number }> 
   });
 }
 
-/** Waits until the map is drawn for the size that its view has now. */
 async function mapFitsItsView(page: Page): Promise<void> {
   await expect
     .poll(() =>
@@ -283,11 +282,9 @@ test("a map larger than the box can be dragged with mouse, touch and arrow keys,
   const start = await mapShift(page);
   expect(start.x).toBeGreaterThan(-1000);
 
-  // A click without moving does nothing.
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   expect(await mapShift(page)).toEqual(start);
 
-  // Mouse drag right to the edge.
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 1000, box.y + box.height / 2);
@@ -296,7 +293,6 @@ test("a map larger than the box can be dragged with mouse, touch and arrow keys,
   expect(rightEdge.x).toBeGreaterThan(start.x);
   expect(rightEdge.x).toBeLessThanOrEqual(4.5);
 
-  // Mouse drag left to the edge.
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 - 2000, box.y + box.height / 2);
@@ -304,7 +300,6 @@ test("a map larger than the box can be dragged with mouse, touch and arrow keys,
   const leftEdge = await mapShift(page);
   expect(leftEdge.x).toBeLessThan(rightEdge.x);
 
-  // Arrow keys move by a step and stop at the edge.
   await view.focus();
   await page.keyboard.press("ArrowLeft");
   const afterLeft = await mapShift(page);
@@ -313,7 +308,6 @@ test("a map larger than the box can be dragged with mouse, touch and arrow keys,
   const afterRight = await mapShift(page);
   expect(afterRight.x).toBeLessThan(afterLeft.x);
 
-  // A touch pointer drags the map too.
   await page.keyboard.press("ArrowLeft");
   const beforeTouch = await mapShift(page);
   await view.evaluate(
@@ -341,7 +335,6 @@ test("a map larger than the box can be dragged with mouse, touch and arrow keys,
   const afterTouch = await mapShift(page);
   expect(afterTouch.x).toBeLessThan(beforeTouch.x);
 
-  // A real touch drag through the browser's input pipeline.
   await page.keyboard.press("ArrowLeft");
   const beforeRealTouch = await mapShift(page);
   const cdp = await page.context().newCDPSession(page);
@@ -693,7 +686,6 @@ test("a screen load during a mouse or touch drag keeps the drag", needsLayout, a
     (window as unknown as { __mapView?: Element }).__mapView = document.querySelector(".room-map-view")!;
   });
 
-  // Mouse: keep the button down across a screen load.
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 25, box.y + box.height / 2);
@@ -707,7 +699,6 @@ test("a screen load during a mouse or touch drag keeps the drag", needsLayout, a
   expect((await mapShift(page)).x).toBeGreaterThan(mouseBefore.x + 5);
   await page.mouse.up();
 
-  // Touch: keep the finger down across a screen load.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -784,7 +775,6 @@ test("long Room names wrap inside the view, rows grow, and The PK Girl names sta
     expect(tallest).toBeGreaterThan(Math.max(...others) + 5);
   }
 
-  // The names of The PK Girl stay on one line.
   const pkEngine = await launch({}, { prepareData: preparePkGirlAllOpen });
   await openWithGame(page, pkEngine, "the_pk_girl", "jake_calloway");
   await page.setViewportSize({ width: 1280, height: 800 });

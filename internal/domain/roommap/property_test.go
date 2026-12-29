@@ -136,8 +136,6 @@ func TestPropertyNoWayPassesThroughARoomItDoesNotJoin(t *testing.T) {
 	})
 }
 
-// Two Rooms that no ways connect are never right beside each other, also when hidden Rooms
-// between them are left out.
 func TestPropertyUnconnectedRoomsAreNeverBesideEachOther(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(rt *rapid.T) {
@@ -170,7 +168,6 @@ func TestPropertyUnconnectedRoomsAreNeverBesideEachOther(t *testing.T) {
 	})
 }
 
-// A World drawn on a grid, with exits only between neighbours, comes back as it was drawn.
 func TestPropertyAGridComesBackAsDrawn(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(rt *rapid.T) {
@@ -207,8 +204,6 @@ func TestPropertyAGridComesBackAsDrawn(t *testing.T) {
 	})
 }
 
-// A Room that appears, because it was hidden or because the story added it, never changes
-// the order of the Rooms that were there.
 func TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(rt *rapid.T) {
@@ -268,7 +263,6 @@ func TestPropertySameInputGivesTheSameMap(t *testing.T) {
 	})
 }
 
-// denseMap draws 12 Rooms in one Region with up to six contradicting exits each.
 func denseMap(rt *rapid.T) generatedMap {
 	const count = 12
 	allIDs := make([]ident.RoomID, count)
@@ -289,8 +283,6 @@ func denseMap(rt *rapid.T) generatedMap {
 	return generatedMap{world: w, states: []story.SwipeState{state("room0")}}
 }
 
-// Build ends on dense Worlds whose exits contradict each other. A loop without an end
-// fails on the timeout of the test run.
 func TestPropertyBuildEnds(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(rt *rapid.T) {

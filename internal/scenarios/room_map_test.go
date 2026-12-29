@@ -26,7 +26,6 @@ var (
 	rmPlacePattern = regexp.MustCompile(`<span class="room-map-place([^"]*)">([^<]*)`)
 )
 
-// rmMap reads the Room map from the rendered visual-sidebar markup, through GET /screen.
 func rmMap(t *testing.T, a *harness.App) roommap.Map {
 	t.Helper()
 	body := a.Screen("visual-sidebar")
@@ -485,7 +484,6 @@ func TestRoomMapRegionPlaceShowsOpenRoomsAndNoHighlightWhileInsideIt(t *testing.
 	if !c1.Highlight || !c3.Highlight {
 		t.Errorf("Rooms in other Region not highlighted: c1=%+v c3=%+v", c1, c3)
 	}
-	// Move into the Region: its Rooms stay visible without a highlight.
 	a.PutState(func(st *story.SwipeState) {
 		st.CurrentRoomID = "c1"
 		st.Objectives = rmProgress(caveObjective, map[ident.ObjectiveKey]story.ObjectiveState{"cave": rmCurrent()})

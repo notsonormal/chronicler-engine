@@ -38,8 +38,6 @@ func TestRoomMapDrawsEveryRegionOfTheShippedWorldsWithAllRoomsVisible(t *testing
 	}
 }
 
-// TestRoomMapGreyBuildingMatchesTheMock checks the hard layout case:
-// with every Room visible, the grey building has the mock's cells.
 func TestRoomMapGreyBuildingMatchesTheMock(t *testing.T) {
 	t.Parallel()
 	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))

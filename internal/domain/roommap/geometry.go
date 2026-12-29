@@ -6,7 +6,6 @@ func (p point) plus(q point) point { return point{p.x + q.x, p.y + q.y} }
 
 func abs(v int) int { return max(v, -v) }
 
-// box is the smallest rectangle around some cells.
 type box struct{ min, max point }
 
 func boxOf(cells []point) box {

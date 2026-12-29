@@ -94,7 +94,7 @@ test("the Character portraits are at most 150 px, two in a row, and at most 96 p
   expect(Math.abs(phone.width - phone.height)).toBeLessThan(0.5);
 });
 
-/** Four Characters present at the opening, so the portrait grid has two rows. */
+/** Four present Characters make the portrait grid two rows. */
 function prepareFourCharacters(dir: string): void {
   const path = join(dir, "worlds/death_flag/world.json");
   const world = JSON.parse(readFileSync(path, "utf8"));

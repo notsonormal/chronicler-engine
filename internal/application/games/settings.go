@@ -52,10 +52,10 @@ func (f SettingsFields) Read() (story.GameSettings, error) {
 	if f.ObjectiveCheck != nil && strings.TrimSpace(*f.ObjectiveCheck) != "" {
 		out.Presets.ObjectiveCheck = ident.PresetID(*f.ObjectiveCheck)
 	}
-	if out.OptionsAlwaysOn, err = readCheckbox(f.OptionsAlwaysOn, "Generate options after each narration"); err != nil {
+	if out.OptionsAlwaysOn, err = readCheckboxDefaultOff(f.OptionsAlwaysOn, "Generate options after each narration"); err != nil {
 		return story.GameSettings{}, err
 	}
-	if out.AllowRoomChange, err = readCheckbox(f.AllowRoomChange, "Allow changing the Room"); err != nil {
+	if out.AllowRoomChange, err = readCheckboxDefaultOff(f.AllowRoomChange, "Allow changing the Room"); err != nil {
 		return story.GameSettings{}, err
 	}
 	if f.AuthorsNote != nil {
@@ -64,8 +64,7 @@ func (f SettingsFields) Read() (story.GameSettings, error) {
 	return out, nil
 }
 
-// readCheckbox reads a field that was not sent as off.
-func readCheckbox(field *string, label string) (bool, error) {
+func readCheckboxDefaultOff(field *string, label string) (bool, error) {
 	if field == nil {
 		return false, nil
 	}

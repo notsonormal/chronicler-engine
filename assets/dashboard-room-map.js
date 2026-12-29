@@ -8,7 +8,6 @@
   const KEY_STEP = 40;
   const SVG_NS = "http://www.w3.org/2000/svg";
 
-  // A label wider than 130 px at 14 px wraps onto more lines.
   const WRAP_AT_14 = 130;
   const X_TIGHT = { pad: 9, gap: 9 };
   const X_ROOMY = { pad: 24, gap: 26 };

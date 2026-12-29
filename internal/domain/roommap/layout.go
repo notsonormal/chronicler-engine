@@ -17,19 +17,18 @@ var compass = map[string]point{"north": {0, -1}, "south": {0, 1}, "east": {1, 0}
 // stairs have a wanted side on a flat map, not a fixed one.
 var stairs = map[string]point{"up": {0, -1}, "down": {0, 1}}
 
-// drawing holds the cell of each Room that has one.
 type drawing struct {
-	links []link
-	ways  [][2]int
-	group []int // Rooms that ways connect, directly or not, have the same number
-	cells []point
-	on    []bool
+	links       []link
+	ways        [][2]int
+	componentOf []int
+	cells       []point
+	on          []bool
 }
 
 func newDrawing(rooms int, links []link) *drawing {
 	ways := pairs(links)
 	return &drawing{
-		links: links, ways: ways, group: groups(rooms, ways),
+		links: links, ways: ways, componentOf: groups(rooms, ways),
 		cells: make([]point, rooms), on: make([]bool, rooms),
 	}
 }
@@ -76,10 +75,9 @@ func pairs(links []link) [][2]int {
 	return out
 }
 
-// layout gives the visible Rooms their cells. Each part of the World is drawn on its own. The
-// added Rooms follow one by one, and each keeps the parts that it brings together in their
-// shape. Hidden Rooms keep their place until the end. So a Room that appears never changes
-// the order of the others. The pairs in together are the Rooms that share a map.
+// layout keeps the order of the Rooms that stay visible when another appears. Added Rooms
+// join one by one, each keeping the parts that it brings together in their shape, and hidden
+// Rooms keep their place until the end. The pairs in together are the Rooms that share a map.
 func (d *drawing) layout(fixed, added, visible []int, together [][2]int) []point {
 	world := slices.DeleteFunc(slices.Clone(together), func(p [2]int) bool {
 		return !slices.Contains(fixed, p[0]) || !slices.Contains(fixed, p[1])
@@ -107,7 +105,6 @@ func (d *drawing) layout(fixed, added, visible []int, together [][2]int) []point
 	return d.cells
 }
 
-// assemble places the blocks on an empty map, one after the other, and returns them as one.
 func (d *drawing) assemble(blocks []block) block {
 	clear(d.on)
 	var all block
@@ -123,14 +120,11 @@ func (d *drawing) assemble(blocks []block) block {
 	return all
 }
 
-// block is a group of Rooms with a fixed shape.
 type block struct {
 	rooms []int
 	cells []point
 }
 
-// blocks follows the compass exits. A Room whose cell is taken, or whose ways would cross
-// another Room, starts a block of its own.
 func (d *drawing) blocks(rooms []int) []block {
 	var out []block
 	done := map[int]bool{}
@@ -138,7 +132,7 @@ func (d *drawing) blocks(rooms []int) []block {
 		if done[start] {
 			continue
 		}
-		shape := &drawing{ways: d.ways, group: d.group, cells: make([]point, len(d.cells)), on: make([]bool, len(d.on))}
+		shape := &drawing{ways: d.ways, componentOf: d.componentOf, cells: make([]point, len(d.cells)), on: make([]bool, len(d.on))}
 		b := block{rooms: []int{start}, cells: []point{{}}}
 		shape.put(b, point{})
 		done[start] = true
@@ -185,10 +179,9 @@ func (d *drawing) lift(b block) {
 	}
 }
 
-// place puts a block at the cheapest offset that fits. On equal cost, the top and then the
-// right wins. The search ends: only finitely many slopes lead from one Room through
-// another, so far enough out there is an offset whose ways use none of them. A block that
-// joins no placed Room goes outside the others.
+// On equal cost the top and then the right offset wins. The search ends: only finitely many
+// slopes lead from one Room through another, so far enough out there is an offset whose ways
+// use none of them. A block that joins no placed Room goes outside the others.
 func (d *drawing) place(b block) {
 	if !slices.Contains(d.on, true) {
 		d.put(b, point{})
@@ -221,7 +214,6 @@ func (b block) reaches(around box, offset point) bool {
 	return slices.ContainsFunc(b.cells, func(cell point) bool { return around.holds(cell.plus(offset)) })
 }
 
-// fits is true when the block shares no cell and the map would not mislead.
 func (d *drawing) fits(b block, offset point) bool {
 	for _, cell := range b.cells {
 		for room, on := range d.on {
@@ -240,7 +232,7 @@ func (d *drawing) fits(b block, offset point) bool {
 func (d *drawing) misleads(b block) bool {
 	for _, room := range b.rooms {
 		for other, on := range d.on {
-			if on && d.group[other] != d.group[room] &&
+			if on && d.componentOf[other] != d.componentOf[room] &&
 				abs(d.cells[other].x-d.cells[room].x)+abs(d.cells[other].y-d.cells[room].y) == 1 {
 				return true
 			}
@@ -249,7 +241,7 @@ func (d *drawing) misleads(b block) bool {
 	return d.countHits(b, through) > 0
 }
 
-// cost orders the offsets of a block. The first number that differs decides.
+// The offset cost is lexicographic: the first number that differs decides.
 func (d *drawing) cost(b block, offset point) []int {
 	d.put(b, offset)
 	defer d.lift(b)
@@ -278,8 +270,7 @@ func (d *drawing) cost(b block, offset point) []int {
 	return []int{wrongSides, wrongStairs, d.countHits(b, closeTo), length, area}
 }
 
-// countHits counts the Rooms that a way they do not join hits, where the way or the Room is
-// in the block. All other pairs stand already.
+// Only pairs with a way or a Room in the block can change; all other pairs stand already.
 func (d *drawing) countHits(b block, hits func(cell, a, z point) bool) int {
 	count := 0
 	for _, w := range d.ways {
@@ -304,8 +295,6 @@ func (d *drawing) countHits(b block, hits func(cell, a, z point) bool) int {
 	return count
 }
 
-// trim moves the map to the origin and removes each empty row and column, unless the map
-// would then mislead.
 func (d *drawing) trim(visible []int) {
 	all := block{rooms: visible}
 	around := d.box()

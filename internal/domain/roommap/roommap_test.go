@@ -172,12 +172,12 @@ func TestObjectiveRevealAndHighlight(t *testing.T) {
 		{Key: "missing", Place: "nowhere"},
 	}
 	cases := []struct {
-		name      string
-		objective story.ObjectiveProgress
-		visible   map[ident.RoomID]bool
-		highlight map[ident.RoomID]bool
-		cave      bool // the Cave is an other place with a highlight
-		deep      bool // the Room c2, hidden on its own, is visible from c1
+		name                 string
+		objective            story.ObjectiveProgress
+		visible              map[ident.RoomID]bool
+		highlight            map[ident.RoomID]bool
+		cavePlaceHighlighted bool
+		deepVisibleFromC1    bool
 	}{
 		{
 			name:      "waiting shows nothing",
@@ -211,17 +211,17 @@ func TestObjectiveRevealAndHighlight(t *testing.T) {
 			objective: story.ObjectiveProgress{
 				"cave": {Status: story.ObjectiveCurrent, StartedAt: at(1)},
 			},
-			visible: map[ident.RoomID]bool{"a": true, "c1": false, "c2": false},
-			cave:    true,
+			visible:              map[ident.RoomID]bool{"a": true, "c1": false, "c2": false},
+			cavePlaceHighlighted: true,
 		},
 		{
 			name: "a Room as place shows it even inside a hidden Region and when hidden on its own",
 			objective: story.ObjectiveProgress{
 				"deep": {Status: story.ObjectiveCurrent, StartedAt: at(1)},
 			},
-			visible: map[ident.RoomID]bool{"a": true, "c1": false, "c2": false},
-			cave:    true,
-			deep:    true,
+			visible:              map[ident.RoomID]bool{"a": true, "c1": false, "c2": false},
+			cavePlaceHighlighted: true,
+			deepVisibleFromC1:    true,
 		},
 	}
 	for _, tc := range cases {
@@ -238,12 +238,12 @@ func TestObjectiveRevealAndHighlight(t *testing.T) {
 					t.Errorf("room %s highlight = %v, want %v", id, r.Highlight, want)
 				}
 			}
-			if place, ok := findPlace(got, "Cave"); ok != tc.cave || place.Highlight != tc.cave {
-				t.Errorf("Cave place = %+v, found %v, want %v", got.OtherPlaces, ok, tc.cave)
+			if place, ok := findPlace(got, "Cave"); ok != tc.cavePlaceHighlighted || place.Highlight != tc.cavePlaceHighlighted {
+				t.Errorf("Cave place = %+v, found %v, want %v", got.OtherPlaces, ok, tc.cavePlaceHighlighted)
 			}
 			inside := roomsByID(roommap.Build(w, []story.SwipeState{state("c1", tc.objective)}))
-			if _, ok := inside["c2"]; ok != tc.deep {
-				t.Errorf("c2 is visible from c1: %v, want %v", ok, tc.deep)
+			if _, ok := inside["c2"]; ok != tc.deepVisibleFromC1 {
+				t.Errorf("c2 is visible from c1: %v, want %v", ok, tc.deepVisibleFromC1)
 			}
 		})
 	}
@@ -299,7 +299,6 @@ func TestRegionPlaceHasNoHighlightWhileInThatRegion(t *testing.T) {
 	if place, ok := findPlace(got, "Hill"); ok && place.Highlight {
 		t.Errorf("Hill highlighted by Town objective: %+v", got.OtherPlaces)
 	}
-	// A Room objective in the same Region as the player still highlights other Rooms.
 	got = roommap.Build(w, []story.SwipeState{state("a", story.ObjectiveProgress{
 		"top": {Status: story.ObjectiveCurrent, StartedAt: at(1)},
 	})})

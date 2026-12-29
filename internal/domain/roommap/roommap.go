@@ -13,7 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// Map is the finished local Room map. On the Road it has no Rooms and no Ways.
+// On the Road a Map has no Rooms and no Ways.
 type Map struct {
 	Title       string
 	OnTheRoad   bool
@@ -22,7 +22,6 @@ type Map struct {
 	OtherPlaces []OtherPlace
 }
 
-// Room is one visible Room, at a grid cell.
 type Room struct {
 	ID        ident.RoomID
 	Name      string
@@ -32,16 +31,13 @@ type Room struct {
 	Highlight bool
 }
 
-// Way is a line between two visible Rooms.
 type Way struct{ From, To ident.RoomID }
 
-// OtherPlace is another map that has a visible Room.
 type OtherPlace struct {
 	Name      string
 	Highlight bool
 }
 
-// mapRoom is a Room of the World, or one that the Game added.
 type mapRoom struct {
 	id     ident.RoomID
 	name   string
@@ -217,9 +213,9 @@ func (a atlas) together() [][2]int {
 
 func (a atlas) areaName(first mapRoom) string {
 	if name := a.regions[first.region]; name != "" {
-		return label(name)
+		return stripNamePrefix(name)
 	}
-	return label(first.name)
+	return stripNamePrefix(first.name)
 }
 
 func (a atlas) highlighted(r mapRoom) bool {
@@ -237,7 +233,7 @@ func (a atlas) draw(area, visible []int) ([]Room, []Way) {
 	for _, i := range visible {
 		r := a.rooms[i]
 		rooms = append(rooms, Room{
-			ID: r.id, Name: label(r.name), Column: cells[i].x, Row: cells[i].y,
+			ID: r.id, Name: stripNamePrefix(r.name), Column: cells[i].x, Row: cells[i].y,
 			Here: r.id == a.here.id, Highlight: a.highlighted(r),
 		})
 	}
@@ -250,8 +246,7 @@ func (a atlas) draw(area, visible []int) ([]Room, []Way) {
 	return rooms, ways
 }
 
-// label leaves out the prefix before ": ", so "Grey Building: Street" is "Street".
-func label(name string) string {
+func stripNamePrefix(name string) string {
 	if i := strings.LastIndex(name, ": "); i >= 0 && i+2 < len(name) {
 		return name[i+2:]
 	}
