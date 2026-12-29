@@ -58,13 +58,17 @@ And each fragment named above shows at least one icon
 ```gherkin
 Given a Game with an offered set and a Job that holds Send
 When the client requests GET /screen?parts=options-dock and GET /debug/is_busy
-Then the dock shows no Options and no Options failure
+Then the dock shows no Options
 And the debug response body is "true"
 
 Given a Game with an offered set and no Job
 When the client requests GET /screen?parts=options-dock and GET /debug/is_busy
 Then the dock shows the offered option buttons with none disabled
 And the debug response body is "false"
+
+Given a Game with a stored Options failure and a Job that holds Send
+When the client requests GET /screen?parts=options-dock
+Then the dock shows the Options failure and no Options
 ```
 
 #### Scenario 4: A stop at each model call leaves the records of the step it reached

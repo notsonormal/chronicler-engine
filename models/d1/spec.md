@@ -39,7 +39,7 @@ Use these words with these meanings (the project glossary).
 | Busy state | A Game is busy while a Job or an Autoplay run holds it. Otherwise it is idle. |
 | Quantifier | The Agent that reads a new text and says where the player is and which Characters are present. |
 | Objective check | The Agent that reads the story after a Narration or an event Narration and says which Objectives are done. |
-| Options | Pre-written Actions that the engine offers. The **dock** shows the offered set. The **Options failure** is the failure that the dock shows in place of the set. |
+| Options | Pre-written Actions that the engine offers. The **dock** shows the stored set only while Send is free, and its controls are never disabled. The **Options failure** is the failure that the dock shows in place of the set, also while Send is held. |
 | Role | A kind of model call that the engine makes, with its own health: Narrator, Quantifier, Objective check, Options, Trigger or Story memory. The health is Healthy or Degraded. It covers every Game. |
 | Failure banner | The part of the screen that names each Degraded Role. |
 | Status display | The part of the screen that shows what the Game is doing: a Step label, the failure line, or "Ready". |
@@ -162,11 +162,11 @@ The Job frees Send after step 5, when it has saved a Narration (R24). Steps 6 an
 - A delete of the last Message empties the dock and clears the Options failure. [(new scenario: story_log 27)]
 - A Retry of the opening Narration, a Retry of an event Narration, a Retrigger and the use of a Draft each save a Narration, so each empties the dock first and then runs the Options Step when the toggle is on. [(new scenario: swipe_new 31, 32; retrigger 10; rewrite 45)]
 - A Stop makes the dock show the previous set again: it clears the Options failure. [options 3, 6]
-- While a Job holds the Game, the dock's controls are disabled. [dashboard 3]
+- While Send is held, the dock shows no offered set, its controls are never disabled, and a stored Options failure stays shown. [dashboard 3]
 
 The Options failure is not the failure line (R35), except for the missing-data line of R18. An Options failure after a Narration shows in the dock and in the failure banner only, and the status display stays Ready. [(new scenario: options 33)]
 
-**R19a. Options that arrive late are dropped.** The answer of an Options Step is dropped, whether it holds a set or a failure, when a newer Narration saved after its Job's Narration. The dock keeps the newer set and shows no failure from the dropped answer. A late answer that arrives after a newer `/options` set showed is dropped too. A late answer that arrives after a newer Job was accepted, but before that Job's Narration saved, shows: the dock keeps its set until the newer Narration saves, and that Narration then empties the dock. [options 25, 26; (new scenario: options 33)]
+**R19a. Options that arrive late are dropped.** The answer of an Options Step is dropped, whether it holds a set or a failure, when a newer Narration saved after its Job's Narration. The dock keeps the newer set and shows no failure from the dropped answer. A late answer that arrives after a newer `/options` set showed is dropped too. A late answer that arrives after a newer Job was accepted, but before that Job's Narration saved, is kept in the dock. While Send is held, the dock shows no offered set; a late failure shows. If the newer Job ends before its Narration saves, the dock shows the kept set; a newer Narration then empties the dock. [options 25, 26; (new scenario: options 33)]
 
 ### 2.5 The Draft Job and the use of a Draft
 
@@ -195,7 +195,7 @@ A Stop during the Quantifier keeps the new Swipe. A use that fails before its sa
 
 **R23. What a run starts.** Its Budget is a whole number from 1 to 100. A missing `cycles` field means 10. A Budget of 0, above 100 or not a whole number answers 400 and starts no run, and the answer comes before the busy check. For each Cycle the run starts one Job:
 - a Continue, when the last Message is an Input;
-- the first offered Option as an Action, when the last Message is a Narration and the dock offers Options;
+- the first offered Option as an Action, when the last Message is a Narration and the Game has an offered set;
 - an Impersonate Job, in every other case.
 
 A Trigger that fires in a Continue Job adds its event Narration to the Cycle. A Trigger that fires in an Impersonate Job answers the Input and ends the Cycle. When the Budget is spent, the accept of the run lets go of the Game and the Game is idle. [autoplay intro, 1, 2, 3, 5, 6, 7, 10, 11, 12, 23]
@@ -308,7 +308,7 @@ A read of the status that races with a new accept never answers Ready: a failed 
 
 **R33. The action controls follow the busy state.** While a Job holds Send, Stop replaces Send, and More actions and Autoplay are disabled. While a run holds the Game, Send and Autoplay are disabled and Stop is present. While a tail runs, Send and More actions are enabled beside Stop, and Autoplay is disabled. More actions then offers the Action requests only: the Retry-like requests of the story log stay disabled (R26). While a Draft Job runs, Stop replaces Send. A Game with a failure line is not busy: its controls are enabled. With no active Game, or when the status cannot be read, the controls are enabled. [dashboard 11, 12, 13, 14, 15, 17, 22, 23; autoplay 27]
 
-**R33a. The other controls of the screen follow the busy state.** While a Job or a run holds the Game: the story log's Edit, Delete, Previous swipe, Retry and Rewrite controls are disabled; so are its Retrigger and Next swipe controls during a run; the Game settings form shows Save disabled, with the reason, during a run. The dock's option buttons follow Send: they are disabled while a Job holds Send or a run holds the Game, and enabled during a tail. During a write ahead the story log ends with a line "Writing the story memory…" under the Narration. [autoplay 20, 21, 22, 24; dashboard 3, 18; story_memory 19]
+**R33a. The other controls of the screen follow the busy state.** While a Job or a run holds the Game: the story log's Edit, Delete, Previous swipe, Retry and Rewrite controls are disabled; so are its Retrigger and Next swipe controls during a run; the Game settings form shows Save disabled, with the reason, during a run. The dock shows the stored set only while Send is free: it shows no offered set while a Job holds Send or a run holds the Game, and shows the offered set during a tail. Its controls are never disabled, and a stored Options failure shows also while Send is held. During a write ahead the story entries end with a line "Writing the story memory…" under the Narration. [autoplay 20, 21, 22, 24; dashboard 3, 18; story_memory 19]
 
 ## 4. The failure line and the failure messages
 
@@ -401,7 +401,7 @@ Earlier versions of this spec listed 15 conflicts and gaps between the scenarios
 | G9: a late answer after a reset | It changes nothing of the new Game, at every Step. | R29 |
 | G10: the Options failure and the failure line | The Options failure shows in the dock and the failure banner only. A record that cannot be read in an `/options` Job writes the line. | R18, R19 |
 | G11: when Send frees | After no failure, it frees early. A Job that failed keeps Send through its Options Step and writes nothing ahead. | R12, R24 |
-| G12: Options that arrive after a newer accept | They show until a newer Narration saves, and a newer `/options` set drops them. | R19a |
+| G12: Options that arrive after a newer accept | They are kept until a newer Narration saves or a newer `/options` set drops them. A late set shows only if the newer Job ends before its Narration saves; a late failure shows while Send is held. | R19a |
 | G13: the Quantifier and Options after a Retrigger, and the effect of a delete | A Retrigger runs both. A delete clears the failure line, the Options failure and the set. | R17, R19, R35 |
 | G14: a Draft used on a typed Input and the failure line | The line stays. | R21, R35 |
 | G15: the Action of an `/options` or `/guide` request that fails or stops | It comes back, also when only the Options call failed. | R28 |

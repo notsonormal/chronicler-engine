@@ -76,9 +76,9 @@ func TestLateOptionsFailureBehindNewerNarrationLeavesNewerDockUntouched(t *testi
 }
 
 // [docs/specs/options.md] SCENARIO: 33
-func TestLateOptionsShowUntilNewerNarrationSavesAndNewerSetDropsThem(t *testing.T) {
+func TestLateOptionsWaitWhileJobHoldsSendAndNewerSetReplacesThem(t *testing.T) {
 	t.Parallel()
-	t.Run("late set A shows until newer Narration saves, then set B replaces it", func(t *testing.T) {
+	t.Run("late set A waits while the second Job holds Send, then set B replaces it", func(t *testing.T) {
 		t.Parallel()
 		a := harness.New(t, harness.WithSeed(alwaysOnSeed))
 		firstOptGate := make(chan struct{})

@@ -1036,11 +1036,14 @@ body {
     line-height: 1.25;
 }
 
+#options-dock {
+    max-width: min(85%, var(--measure-reading));
+}
+
 .options-strip {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    max-width: min(85%, var(--measure-reading));
     margin-bottom: 12px;
     padding: 8px var(--spacing-md);
     flex-shrink: 0;
@@ -1062,7 +1065,6 @@ body {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    max-width: min(85%, var(--measure-reading));
     margin-bottom: 12px;
     padding: 8px var(--spacing-md);
     background: var(--color-tint-red);
@@ -1115,14 +1117,9 @@ body {
     transition: background var(--transition-fast), border-color var(--transition-fast);
 }
 
-.option-btn:hover:not(:disabled) {
+.option-btn:hover {
     background: var(--color-tint-cyan-strong);
     border-color: var(--color-accent-cyan);
-}
-
-.option-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
 }
 
 .mini-btn {

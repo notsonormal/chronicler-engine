@@ -8,6 +8,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
@@ -62,6 +63,31 @@ func TestTheDockShowsOptionsOnlyWhileSendIsFreeAndIsBusyStaysTrue(t *testing.T) 
 	if got := a.Get("/debug/is_busy").Body.String(); got != "false" {
 		t.Fatalf("idle is_busy = %q, want false", got)
 	}
+}
+
+// [docs/specs/dashboard.md] SCENARIO: 3
+func TestTheDockShowsAStoredOptionsFailureWhileSendIsHeld(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
+		return tx.SetDock(story.Dock{
+			Offered: []string{"Ask the bartender"},
+			Failure: &failure.Failure{Line: "Options generation failed.", Raw: "not parseable"},
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := a.Held("look", mock.Reply{Text: "You look around."})
+	dock := a.Screen("options-dock")
+	if !strings.Contains(dock, "options-notice") || !strings.Contains(dock, "Options generation failed.") {
+		t.Errorf("busy dock should show the stored Options failure: %s", dock)
+	}
+	if strings.Contains(dock, "option-btn") || strings.Contains(dock, "options-strip") {
+		t.Errorf("busy dock should show no Options: %s", dock)
+	}
+	release()
+	a.Done()
 }
 
 // [docs/specs/dashboard.md] SCENARIO: 11

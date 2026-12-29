@@ -206,10 +206,8 @@ function storyLogPendingEntryCount(log) {
   return log.querySelectorAll(".log-entry[data-pending]").length;
 }
 
-function storyLogOptionsContent(log) {
-  const dock = log.querySelector("#options-dock");
-  if (!dock) return "";
-  return dock.childElementCount + "|" + dock.textContent;
+function storyLogEntriesHeight(log) {
+  return log.querySelector('[data-part="story-log"]').scrollHeight;
 }
 
 function storyLogCanScroll(log) {
@@ -246,7 +244,8 @@ function followStoryLogBottom(log) {
 
 // The pin holds the answer of "at its end" from before the growth that follows it. A
 // check made when an image's event runs measures the log that the image already grew.
-// The player's scroll owns the pin, and a follow sets it.
+// The player's scroll owns the pin; a follow sets it, and a load keeps the answer the
+// player had when the entries have not grown.
 function pinStoryLogToItsScrollPosition(evt) {
   const log = storyLogRoot();
   if (!log || evt.target !== log) return;
@@ -286,11 +285,10 @@ document.addEventListener("screen:beforemorph", function (evt) {
   if (!log || !evt.detail.parts.includes("story-log")) return;
   storyLogSwapStart = {
     atBottom: storyLogIsAtBottom(log),
-    scrollHeight: log.scrollHeight,
+    entriesHeight: storyLogEntriesHeight(log),
     savedEntries: storyLogSavedEntryCount(log),
     memoryLine: storyLogShowsMemoryLine(log),
     pendingEntries: storyLogPendingEntryCount(log),
-    options: storyLogOptionsContent(log),
   };
 });
 
@@ -303,21 +301,18 @@ document.addEventListener("screen:loaded", function (evt) {
   const addsSavedEntry = storyLogSavedEntryCount(log) > start.savedEntries;
   const addsMemoryLine = !start.memoryLine && storyLogShowsMemoryLine(log);
   const addsPendingEntry = storyLogPendingEntryCount(log) > start.pendingEntries;
-  const optionsChanged = storyLogOptionsContent(log) !== start.options;
-  if (
-    start.atBottom &&
-    (addsSavedEntry || addsMemoryLine || addsPendingEntry || optionsChanged)
-  ) {
+  if (start.atBottom && (addsSavedEntry || addsMemoryLine || addsPendingEntry)) {
     followStoryLogBottom(log);
     return;
   }
-  // A swipe, a saved edit or a retrigger loads a longer text into an entry that the log
-  // already holds, so no follow runs and the end of the log moves below the position the
-  // player reads. The pin of the follow before that load no longer holds. A load that
-  // changed only the Options keeps it, and the observer on the dock moves the log.
+  // A swipe, a saved edit or a retrigger can load a longer text into an entry that the
+  // log already holds, so no follow runs and the end of the log moves below the position
+  // the player reads. The pin from before that load no longer holds. A load that changed
+  // only the Options leaves the entries height alone, so the pin survives and the
+  // observer on the dock moves the log.
   setStoryLogPinnedToBottom(
     storyLogIsAtBottom(log) ||
-      (start.atBottom && log.scrollHeight <= start.scrollHeight)
+      (start.atBottom && storyLogEntriesHeight(log) <= start.entriesHeight)
   );
 });
 
@@ -328,17 +323,17 @@ document.addEventListener("screen:cleared", function () {
   unlockEditing();
 });
 
-// The log's box changes without a swap when the Rewrite panel narrows the log, and the
-// Options dock inside it changes the height of the content. A log at its end keeps its
-// end, so the last Narration and the Options stay in view. The observers come last, so
-// that a throw here cannot drop the listeners above.
+// The ResizeObserver watches the log's box, which changes without a swap when the
+// Rewrite panel narrows the log, and the Options dock, which changes the height of the
+// content. A pinned log keeps its end, so the last Narration and the Options stay in
+// view. The observer comes last, so that a throw here cannot drop the listeners above.
 const storyLogRootElement = storyLogRoot();
 if (storyLogRootElement) {
   const keepBottom = function () {
     if (!storyLogPinnedToBottom || editState !== null) return;
     returnStoryLogToItsBottom(storyLogRootElement);
   };
-  new ResizeObserver(keepBottom).observe(storyLogRootElement);
-  const optionsElement = storyLogRootElement.querySelector("#options-dock");
-  if (optionsElement) new ResizeObserver(keepBottom).observe(optionsElement);
+  const observer = new ResizeObserver(keepBottom);
+  observer.observe(storyLogRootElement);
+  observer.observe(storyLogRootElement.querySelector("#options-dock"));
 }

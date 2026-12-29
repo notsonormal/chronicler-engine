@@ -58,7 +58,7 @@ The Game tab contains nine `[data-part]` containers:
 - **`story-log`**: the newest `views.StoryWindowSize` (50) Messages in order, optional World description above the opening Narration, any pending typed Input row, and the Story memory write indicator line (`WritesMemory`).
 - **`visual-sidebar`**: the current Room's image (or `World.DefaultRoomImage`) and portraits of Characters present that have an image.
 - **`rewrite-panel`**: the header, the current text and the Rewrite chat of the active Swipe of one Message, while open. The shell holds the panel frame (`.rewrite-close`, `.rewrite-refusal`, and `#rewrite-form`).
-- **`options-dock`**: inside `#story-log` after the entries, offered Options buttons (each with send and edit-before-send controls) while Send is free, or the Options failure disclosure. It shows no Options while `SendHeld` is true; a failure still shows.
+- **`options-dock`**: inside `#story-log` after the entries. It shows the offered Options buttons (each with send and edit-before-send controls) only while Send is free, and the Options failure disclosure also while `SendHeld` is true.
 - **`more-actions-control`**: the More actions button beside the Action input. Disabled while `SendHeld` is true.
 - **`send-control`**: Send, Stop, or both beside the Action input.
 - **`autoplay-start-control`**: Start inside the More actions menu. Disabled while `Busy` is true.
@@ -74,7 +74,7 @@ The action area (`#action-area`) derives one of five states in priority order: *
 - **`SendBoth`** (tail work running after Send freed): Send and Stop appear together; More actions open and the options dock offers its Options; story-changing controls in `story-log` remain disabled until tail work ends.
 - **`SendAutoplay`** (Autoplay run holds the Game): Autoplay Stop replaces play controls, and the Game is view-only in the Games list.
 
-While a typed Input Job has not yet saved its text, `story-log` renders a `data-pending="input"` row at the end of the log from the Engine snapshot. Once saved, the persisted Messages replace it. When `Status.Busy` is true and the Step is writing Story memory (`StepWrite` or `StepWriteAhead` with `LabelMemory`), `story-log` renders the muted `Writing the story memory…` line after the newest entry (and after any pending row).
+While a typed Input Job has not yet saved its text, `story-log` renders a `data-pending="input"` row at the end of the log from the Engine snapshot. Once saved, the persisted Messages replace it. When `Status.Busy` is true and the Step is writing Story memory (`StepWrite` or `StepWriteAhead` with `LabelMemory`), `story-log` renders the muted `Writing the story memory…` line after the story entries (after any pending row) and above the Options.
 
 ## The Screen Protocol
 

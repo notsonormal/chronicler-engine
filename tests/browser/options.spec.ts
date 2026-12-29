@@ -406,3 +406,110 @@ test("an Option at the end of the story keeps the reading width and does not wid
   expect(look.background, "the block has no background of its own").toBe("rgba(0, 0, 0, 0)");
   expect(look.border, "the block has no border of its own").toBe("0px");
 });
+
+async function storyLogScroll(page: Page): Promise<{ scrollTop: number; bottomGap: number; overflows: boolean }> {
+  return page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const log = document.getElementById("story-log")!;
+            resolve({
+              scrollTop: log.scrollTop,
+              bottomGap: log.scrollHeight - log.scrollTop - log.clientHeight,
+              overflows: log.scrollHeight > log.clientHeight,
+            });
+          }),
+        ),
+      ),
+  );
+}
+
+async function askForOptions(page: Page, engineUrl: string, count: number): Promise<void> {
+  const sent = await page.request.post(engineUrl + "/action", {
+    form: { command: "/options" },
+    headers: { "X-Chronicler-Game": await gameOf(page) },
+  });
+  expect(sent.ok()).toBe(true);
+  await expect(page.locator("#options-dock .option-item")).toHaveCount(count);
+  await waitForSendsDone(page);
+}
+
+// [docs/specs/browser_options.md] SCENARIO: 11
+test("a Previous swipe to a longer Swipe keeps a story at its end in place", needsLayout, async ({ page, launch }) => {
+  const earlier = Array.from({ length: 30 }, (_, i) => `Turn ${i + 1} of the road.`).join("\n\n");
+  const longer = `The longer swipe begins. ${Array.from({ length: 60 }, (_, i) => `Longer paragraph ${i + 1}.`).join(" ")}`;
+  const shorter = "The shorter swipe ends.";
+  const engine = await launch({
+    narration: [{ text: earlier }, { text: longer }, { text: shorter }],
+    options: [{ text: "<Option>Wait</Option><Option>Leave</Option>" }],
+  });
+  await openDashboard(page, engine);
+  await sendAction(page, "look");
+  await expect(page.locator("#story-log")).toContainText("Turn 30 of the road.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  await sendAction(page, "wait");
+  await expect(page.locator("#story-log")).toContainText("The longer swipe begins.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await page.locator("#story-log .swipe-btn[title='Retry']").click();
+  await expect(page.locator("#story-log .swipe-counter")).toHaveText("2 / 2");
+  await expect(page.locator("#story-log")).toContainText(shorter);
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  await waitUntilEngineIdle(page, engine);
+  await askForOptions(page, engine.url, 2);
+  await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    log.scrollTop = log.scrollHeight;
+  });
+  await expect.poll(() => storyLogBottomGap(page)).toBeLessThanOrEqual(1);
+  const before = await storyLogScroll(page);
+  expect(before.overflows, "the story overflows its container").toBe(true);
+
+  await page.locator("#story-log .swipe-btn[title='Previous swipe']").click();
+  await expect(page.locator("#story-log .swipe-counter")).toHaveText("1 / 2");
+  await expect(page.locator("#story-log")).toContainText(longer);
+  const after = await storyLogScroll(page);
+  expect(after.bottomGap, "the story does not follow to its end").toBeGreaterThan(8);
+  expect(after.scrollTop, "the story stays where the player left it").toBeLessThanOrEqual(before.scrollTop);
+});
+
+// [docs/specs/browser_options.md] SCENARIO: 11
+test("a saved edit that makes the last Narration longer keeps a story at its end in place", needsLayout, async ({ page, launch }) => {
+  const road = Array.from({ length: 30 }, (_, i) => `Turn ${i + 1} of the road.`).join("\n\n");
+  const engine = await launch({
+    narration: [{ text: road }, { text: "A short last narration." }],
+    options: [{ text: "<Option>Wait</Option><Option>Leave</Option>" }],
+  });
+  await openDashboard(page, engine);
+  await sendAction(page, "look");
+  await expect(page.locator("#story-log")).toContainText("Turn 30 of the road.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  await sendAction(page, "wait");
+  await expect(page.locator("#story-log")).toContainText("A short last narration.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await waitUntilEngineIdle(page, engine);
+  await askForOptions(page, engine.url, 2);
+
+  await page.locator("#story-log .log-entry.narration .edit-btn").last().click();
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  const longEdit = Array.from({ length: 80 }, (_, i) => `Edited paragraph ${i + 1} of the last narration.`).join("\n\n");
+  await page.locator("#edit-textarea").fill(longEdit);
+  await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    log.scrollTop = log.scrollHeight;
+  });
+  await expect.poll(() => storyLogBottomGap(page)).toBeLessThanOrEqual(1);
+  const before = await storyLogScroll(page);
+  expect(before.overflows, "the story overflows its container").toBe(true);
+
+  await page.locator("#edit-textarea").press("Control+Enter");
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  await expect(page.locator("#options-dock .option-item")).toHaveCount(0);
+  await expect(page.locator("#story-log")).toContainText("Edited paragraph 80 of the last narration.");
+  const after = await storyLogScroll(page);
+  expect(after.bottomGap, "the story does not follow to its end").toBeGreaterThan(8);
+  expect(after.scrollTop, "the story stays where the player left it").toBeLessThanOrEqual(before.scrollTop);
+});

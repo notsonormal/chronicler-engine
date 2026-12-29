@@ -122,3 +122,18 @@ When a load shows an Option with a long unbroken word in #options-dock inside #s
 Then .options-strip has the reading width of a Narration and no background or border of its own
 And the page has no horizontal overflow
 ```
+
+#### Scenario 11: A longer Swipe or a saved longer edit does not make a story at its end follow it
+
+```gherkin
+Given #story-log overflows and is scrolled to its bottom
+And #options-dock shows Options
+When the player switches to a longer Swipe with Previous swipe
+Then #story-log does not follow to its end
+
+Given #story-log overflows and is scrolled to its bottom
+And #options-dock shows Options
+And the last Narration is open in edit
+When the player saves an edit that makes the last Narration longer
+Then #story-log does not follow to its end
+```
