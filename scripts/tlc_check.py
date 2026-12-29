@@ -53,7 +53,7 @@ def main() -> int:
     except (OSError, ValueError) as error:
         die(f"the log cannot be read: {error}")
 
-    tlc_heap = os.environ.get("TLC_HEAP") or "-Xmx2g"
+    tlc_heap = os.environ.get("TLC_HEAP") or "-Xmx512m"
     # TieredStopAtLevel=1 compiles with the first compiler only: a check of a log ends too soon to
     # repay the second one (measured: 30 % less time and half the CPU, also for the longest logs).
     # TLC unpacks its standard modules into java.io.tmpdir and removes them at its end, so runs that
