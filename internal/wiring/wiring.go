@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/server"
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
@@ -137,7 +138,10 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	settingsService := appsettings.New(store, env)
 	connTestService := appsettings.NewTestService(settingsService, deps.Models, env)
 	presetService := presets.New(store)
-	worldCatalogue := catalogue.NewWorlds(store)
+	worldCatalogue := catalogue.NewWorlds(store).WithWorldFiles(
+		datafiles.WorldFileCodec{},
+		datafiles.NewStaticImageReader(deps.DataDir, deps.SeedDirs, deps.SeedDirBase),
+	)
 	characterCatalogue := catalogue.NewCharacters(store)
 	personaCatalogue := catalogue.NewPersonas(store)
 	triggerCatalogue := catalogue.NewTriggers(store)

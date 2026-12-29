@@ -2,9 +2,11 @@ package ports
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
@@ -129,6 +131,7 @@ type Store interface {
 	CreateWorld(ctx context.Context, w world.WorldMeta) error
 	SaveWorld(ctx context.Context, w world.WorldMeta) error
 	SaveTriggers(ctx context.Context, worldKey ident.WorldKey, triggers []world.Trigger) error
+	ImportWorld(ctx context.Context, imp WorldImport) error
 	DeleteWorld(ctx context.Context, key ident.WorldKey) error
 
 	Characters(ctx context.Context, worldKey ident.WorldKey) ([]world.Character, error)
@@ -201,4 +204,45 @@ type GameRecords struct {
 	CardChanges []story.CardChange
 	// LLMMessages are by ID ascending.
 	LLMMessages []story.LLMMessage
+}
+
+// WorldImport bundles a World, its Characters, its World Personas, and its images for atomic import.
+type WorldImport struct {
+	World      world.World
+	Characters []world.Character
+	Personas   []world.Persona
+	Images     []world.Image
+}
+
+// Validate checks that imp has well-formed keys, no duplicates within the batch, and valid images.
+func (imp WorldImport) Validate() error {
+	if imp.World.Key == "" {
+		return fmt.Errorf("%w: world key is empty", errtext.ErrInvalidInput)
+	}
+	seenChars := make(map[ident.CharacterID]bool, len(imp.Characters))
+	for _, ch := range imp.Characters {
+		if ch.ID == "" || ch.WorldKey != imp.World.Key {
+			return fmt.Errorf("%w: character needs the imported world key and an id", errtext.ErrInvalidInput)
+		}
+		if seenChars[ch.ID] {
+			return fmt.Errorf("%w: duplicate character %q", errtext.ErrInvalidInput, ch.ID)
+		}
+		seenChars[ch.ID] = true
+	}
+	seenPers := make(map[ident.PersonaKey]bool, len(imp.Personas))
+	for _, p := range imp.Personas {
+		if p.Key == "" || p.WorldKey != imp.World.Key {
+			return fmt.Errorf("%w: persona needs the imported world key and a key", errtext.ErrInvalidInput)
+		}
+		if seenPers[p.Key] {
+			return fmt.Errorf("%w: duplicate persona %q", errtext.ErrInvalidInput, p.Key)
+		}
+		seenPers[p.Key] = true
+	}
+	for _, img := range imp.Images {
+		if err := img.Validate(); err != nil {
+			return fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
+		}
+	}
+	return nil
 }

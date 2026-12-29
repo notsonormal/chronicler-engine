@@ -5,6 +5,7 @@
 <nav class="worlds-rail" aria-label="Worlds, Characters, Personas and Triggers">
 <div class="worlds-rail-top">
 <button type="button" class="btn-primary btn-new-world" id="world-new-open" hx-get="/fragment/worlds/new" hx-target="#edit-dialog-body" hx-swap="innerHTML">Create New World</button>
+<button type="button" class="btn-cyan btn-import-world" id="world-import-open" hx-get="/fragment/worlds/import" hx-target="#edit-dialog-body" hx-swap="innerHTML">Import World</button>
 </div>
 {{if .Worlds}}<ul class="world-tree">
 {{range .Worlds}}<li class="world-tree-world" id="world-{{.Key}}">
@@ -61,6 +62,7 @@
 <div class="world-pane-sub">World · {{.GameCount}} {{if eq .GameCount 1}}Game{{else}}Games{{end}}</div>
 </div>
 <div class="world-pane-actions">
+<a class="btn-cyan" id="world-export-{{.Key}}" href="/worlds/{{.Key}}/export" download="{{.Key}}.zip">Export</a>
 <button type="button" class="btn-cyan" id="world-edit-open-{{.Key}}" hx-get="/worlds/{{.Key}}/edit" hx-target="#edit-dialog-body" hx-swap="innerHTML">Edit World</button>
 <button type="button" class="btn-danger" id="world-delete-{{.Key}}" hx-post="/worlds/{{.Key}}/delete" hx-confirm="Delete this world? This cannot be undone." hx-swap="none">Delete</button>
 </div>

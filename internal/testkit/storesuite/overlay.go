@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -32,6 +33,8 @@ func overlayGroup() group {
 			{Name: "objective_check_preset_of_games_and_mode_defaults", Covers: "S15", Run: testObjectiveCheckPreset},
 			{Name: "presets_concurrent_delete_and_reference", Covers: "S15", Run: testPresetDeleteRace},
 			{Name: "missing_reads_record_kinds", Covers: "S9", Run: testMissingReadRecords},
+			{Name: "import_world_atomic_and_rollback", Covers: "S9,S10,S11", Run: testImportWorldAtomic},
+			{Name: "world_image_gc_and_protection", Covers: "S32", Run: testWorldImageGCAndProtection},
 		},
 	}
 }
@@ -636,5 +639,398 @@ func testMissingReadRecords(t *testing.T, design memstore.Design) {
 		memstore.WantReadErr(t, "CardChanges", err, failure.RecordGame, errtext.ErrNotFound)
 		_, err = env.Store.GameRecords(ctx, 999)
 		memstore.WantReadErr(t, "GameRecords", err, failure.RecordGame, errtext.ErrNotFound)
+	})
+}
+
+func testImportWorldAtomic(t *testing.T, design memstore.Design) {
+	ctx := context.Background()
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
+		img := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nimport-test"))
+		afterVal := 2
+		everyVal := 3
+		w := world.World{
+			WorldMeta: world.WorldMeta{
+				Key:              "imported",
+				Name:             "Imported World",
+				Description:      "Imported desc",
+				StoryFrame:       "Frame",
+				WritingStyle:     "Style",
+				DefaultRoomImage: world.UploadedImagePrefix + img.Hash,
+				NarratorMode:     world.ModeInteractiveFiction,
+				Perspective:      world.PerspectiveSecond,
+				Tense:            world.TensePresent,
+				OptionsAlwaysOn:  true,
+				Map: world.Map{
+					ID:   "overworld",
+					Name: "Overworld",
+					Regions: []world.Region{{
+						ID:   "r1",
+						Name: "R1",
+						Rooms: []world.Room{{
+							ID:                    "start",
+							Name:                  "Start",
+							Description:           "Room desc",
+							Exits:                 map[string]ident.RoomID{"north": "hall"},
+							NavigationDescription: "Go north",
+							Items:                 []string{"key"},
+							ImagePath:             world.UploadedImagePrefix + img.Hash,
+							RegionID:              "r1",
+						}},
+					}},
+				},
+				Scenarios: []world.Scenario{{
+					ID:             "s1",
+					Name:           "S1",
+					Description:    "SD",
+					StartingRoomID: "start",
+					Text:           "Open.",
+					StartPremise:   "Premise.",
+					Characters:     []ident.CharacterID{"c1"},
+					FiredTriggers:  []ident.TriggerKey{"t1"},
+					Objectives:     []ident.ObjectiveKey{"o1"},
+				}},
+				DefaultScenarioID: "s1",
+			},
+			Triggers: []world.Trigger{
+				{
+					Key:         "t1",
+					CharacterID: "c1",
+					Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 1},
+					Narration:   &world.TriggerNarration{Name: "N", Direction: "D"},
+					Repeat:      true,
+					RoomID:      "start",
+					Loads:       world.TriggerLoads{Characters: []ident.CharacterID{"c1"}, Lore: []ident.LoreKey{"l1"}},
+					Objective:   "o1",
+					After:       &afterVal,
+				},
+				{
+					Key:      "t2",
+					RegionID: "r1",
+					Loads:    world.TriggerLoads{Characters: []ident.CharacterID{}, Lore: []ident.LoreKey{}},
+					Nudge:    "Keep moving.",
+					Every:    &everyVal,
+				},
+			},
+			Lorebook: world.Lorebook{
+				CharacterModes: []world.CharacterLoadRule{{CharacterID: "c1", Mode: world.LoadKeyed, Keys: []string{"k"}}},
+				Entries:        []world.LoreEntry{{Key: "l1", Name: "L1", Text: "Text", Mode: world.LoadAlwaysOn, Keys: []string{"lore"}}},
+			},
+			Objectives: []world.Objective{
+				{
+					Key:       "o1",
+					Direction: "Do",
+					DoneWhen:  "Done",
+					Needs:     []ident.ObjectiveKey{"o0"},
+					Material:  []ident.LoreKey{"l1"},
+				},
+				{
+					Key:       "o2",
+					Direction: "Then",
+					DoneBy:    "t1",
+					Needs:     []ident.ObjectiveKey{"o1"},
+					Material:  []ident.LoreKey{"l1"},
+				},
+			},
+		}
+		ch := world.Character{
+			WorldKey: "imported",
+			ID:       "c1",
+			CardSheet: world.CardSheet{
+				Name:            "Char 1",
+				Description:     "Desc",
+				Personality:     "Sharp",
+				Scenario:        "At the gate",
+				Secrets:         "Keeps the spare key",
+				ExampleDialogue: `"Who goes there?"`,
+				Inventory:       []string{"lantern"},
+				Relationships:   []world.Relationship{{With: "c2", Static: "Partner"}},
+				ProfileImage:    world.UploadedImagePrefix + img.Hash,
+				HeadshotImage:   world.UploadedImagePrefix + img.Hash,
+			},
+		}
+		per := world.Persona{
+			Key:      "p1",
+			WorldKey: "imported",
+			CardSheet: world.CardSheet{
+				Name:            "Persona 1",
+				Description:     "Traveler",
+				Personality:     "Curious",
+				Scenario:        "Just arrived",
+				Secrets:         "Carries a sealed letter",
+				ExampleDialogue: `"Good evening."`,
+				Inventory:       []string{"compass"},
+				Relationships:   []world.Relationship{{With: "c1", Static: "Acquaintance"}},
+				ProfileImage:    world.UploadedImagePrefix + img.Hash,
+				HeadshotImage:   world.UploadedImagePrefix + img.Hash,
+			},
+		}
+
+		// Guardrail: verify every exported field on World (across the two triggers/objectives union), Character, and Persona is non-zero.
+		assertFieldUnionPopulated(t, w, ch, per)
+
+		// Atomic rollback when a card references a missing uploaded image: nothing is written.
+		badChar := ch
+		badChar.HeadshotImage = world.UploadedImagePrefix + strings.Repeat("0", 64)
+		err := env.Store.ImportWorld(ctx, ports.WorldImport{
+			World:      w,
+			Characters: []world.Character{badChar},
+			Personas:   []world.Persona{per},
+			Images:     []world.Image{img},
+		})
+		memstore.WantErr(t, "ImportWorld missing image", err, ports.ErrUnknownImage)
+		if _, gerr := env.Store.World(ctx, "imported"); !errors.Is(gerr, errtext.ErrNotFound) {
+			t.Fatalf("failed ImportWorld left World behind: %v", gerr)
+		}
+		if _, gerr := env.Store.Persona(ctx, "p1"); !errors.Is(gerr, errtext.ErrNotFound) {
+			t.Fatalf("failed ImportWorld left Persona behind: %v", gerr)
+		}
+		if _, gerr := env.Store.Image(ctx, img.Hash); !errors.Is(gerr, errtext.ErrNotFound) {
+			t.Fatalf("failed ImportWorld left Image behind: %v", gerr)
+		}
+
+		// Atomic rollback when a World references a missing uploaded image: nothing is written.
+		badWorld := w.Clone()
+		badWorld.DefaultRoomImage = world.UploadedImagePrefix + strings.Repeat("f", 64)
+		err = env.Store.ImportWorld(ctx, ports.WorldImport{
+			World:      badWorld,
+			Characters: []world.Character{ch},
+			Personas:   []world.Persona{per},
+			Images:     []world.Image{img},
+		})
+		memstore.WantErr(t, "ImportWorld missing world image", err, ports.ErrUnknownImage)
+		if _, gerr := env.Store.World(ctx, "imported"); !errors.Is(gerr, errtext.ErrNotFound) {
+			t.Fatalf("failed world-image ImportWorld left World behind: %v", gerr)
+		}
+
+		// Atomic rollback when Persona key collides with an existing Persona.
+		badPer := per
+		badPer.Key = "hero-alpha"
+		err = env.Store.ImportWorld(ctx, ports.WorldImport{
+			World:      w,
+			Characters: []world.Character{ch},
+			Personas:   []world.Persona{badPer},
+			Images:     []world.Image{img},
+		})
+		memstore.WantErr(t, "ImportWorld colliding persona", err, errtext.ErrDuplicateName)
+		if _, gerr := env.Store.World(ctx, "imported"); !errors.Is(gerr, errtext.ErrNotFound) {
+			t.Fatalf("persona-collision ImportWorld left World behind: %v", gerr)
+		}
+
+		// Valid import writes World, Characters, Personas, and Images together.
+		memstore.WantOK(t, "ImportWorld valid", env.Store.ImportWorld(ctx, ports.WorldImport{
+			World:      w,
+			Characters: []world.Character{ch},
+			Personas:   []world.Persona{per},
+			Images:     []world.Image{img},
+		}))
+		gotW, err := env.Store.World(ctx, "imported")
+		memstore.WantOK(t, "World imported", err)
+		if !reflect.DeepEqual(gotW, w) {
+			t.Fatalf("imported World mismatch:\n got: %+v\nwant: %+v", gotW, w)
+		}
+		gotChars, err := env.Store.Characters(ctx, "imported")
+		memstore.WantOK(t, "Characters imported", err)
+		if len(gotChars) != 1 || !reflect.DeepEqual(gotChars[0], ch) {
+			t.Fatalf("imported Characters mismatch:\n got: %+v\nwant: %+v", gotChars, ch)
+		}
+		gotPer, err := env.Store.Persona(ctx, "p1")
+		memstore.WantOK(t, "Persona p1", err)
+		if !reflect.DeepEqual(gotPer, per) {
+			t.Fatalf("imported Persona mismatch:\n got: %+v\nwant: %+v", gotPer, per)
+		}
+		gotImg, err := env.Store.Image(ctx, img.Hash)
+		memstore.WantOK(t, "Image imported", err)
+		if !reflect.DeepEqual(gotImg, img) {
+			t.Fatalf("imported Image mismatch")
+		}
+
+		// Importing the same World key again fails with ErrDuplicateName.
+		err = env.Store.ImportWorld(ctx, ports.WorldImport{World: w})
+		memstore.WantErr(t, "ImportWorld duplicate world", err, errtext.ErrDuplicateName)
+	})
+}
+
+func assertFieldUnionPopulated(t *testing.T, w world.World, ch world.Character, per world.Persona) {
+	t.Helper()
+	nonZero := map[string]bool{}
+	var walk func(prefix string, v reflect.Value)
+	walk = func(prefix string, v reflect.Value) {
+		for v.Kind() == reflect.Pointer {
+			if v.IsNil() {
+				return
+			}
+			v = v.Elem()
+		}
+		if v.Kind() == reflect.Struct {
+			if prefix != "" {
+				nonZero[prefix] = true
+			}
+			typ := v.Type()
+			for i := 0; i < v.NumField(); i++ {
+				sf := typ.Field(i)
+				if !sf.IsExported() {
+					continue
+				}
+				if sf.Anonymous {
+					walk(prefix, v.Field(i))
+					continue
+				}
+				walk(prefix+"."+sf.Name, v.Field(i))
+			}
+			return
+		}
+		if v.Kind() == reflect.Slice {
+			if v.Len() > 0 {
+				nonZero[prefix] = true
+			}
+			for i := 0; i < v.Len(); i++ {
+				walk(prefix+"[]", v.Index(i))
+			}
+			return
+		}
+		if v.Kind() == reflect.Map {
+			if v.Len() > 0 {
+				nonZero[prefix] = true
+			}
+			for _, k := range v.MapKeys() {
+				walk(prefix+"[key]", k)
+				walk(prefix+"[val]", v.MapIndex(k))
+			}
+			return
+		}
+		if !v.IsZero() {
+			nonZero[prefix] = true
+		}
+	}
+	walk("World", reflect.ValueOf(w))
+	walk("Character", reflect.ValueOf(ch))
+	walk("Persona", reflect.ValueOf(per))
+
+	var checkType func(prefix string, typ reflect.Type)
+	checkType = func(prefix string, typ reflect.Type) {
+		for typ.Kind() == reflect.Pointer {
+			typ = typ.Elem()
+		}
+		if typ.Kind() == reflect.Struct {
+			for i := 0; i < typ.NumField(); i++ {
+				sf := typ.Field(i)
+				if !sf.IsExported() {
+					continue
+				}
+				if sf.Anonymous {
+					checkType(prefix, sf.Type)
+					continue
+				}
+				fieldPath := prefix + "." + sf.Name
+				if fieldPath == "World.Characters" {
+					continue
+				}
+				if !nonZero[fieldPath] {
+					t.Errorf("%s is zero across the storesuite ImportWorld fixture", fieldPath)
+				}
+				checkType(fieldPath, sf.Type)
+			}
+			return
+		}
+		if typ.Kind() == reflect.Slice {
+			checkType(prefix+"[]", typ.Elem())
+			return
+		}
+		if typ.Kind() == reflect.Map {
+			checkType(prefix+"[key]", typ.Key())
+			checkType(prefix+"[val]", typ.Elem())
+		}
+	}
+	checkType("World", reflect.TypeOf(w))
+	checkType("Character", reflect.TypeOf(ch))
+	checkType("Persona", reflect.TypeOf(per))
+}
+
+func testWorldImageGCAndProtection(t *testing.T, design memstore.Design) {
+	ctx := context.Background()
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
+		imgDef := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\ndefault-room"))
+		imgRoom := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nroom-only"))
+		imgDesc := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\ndesc-md"))
+		imgScen := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nscen-md"))
+		imgShared := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nshared-room-char"))
+
+		w := world.World{
+			WorldMeta: world.WorldMeta{
+				Key:              "img_world",
+				Name:             "Image World",
+				Description:      "See ![D](" + world.UploadedImagePrefix + imgDesc.Hash + ")",
+				DefaultRoomImage: world.UploadedImagePrefix + imgDef.Hash,
+				NarratorMode:     world.ModeNovel,
+				Perspective:      world.PerspectiveThird,
+				Tense:            world.TensePast,
+				Map: world.Map{
+					ID:   "ow",
+					Name: "OW",
+					Regions: []world.Region{{
+						ID: "r1", Name: "R1",
+						Rooms: []world.Room{
+							{ID: "rm1", Name: "RM1", ImagePath: world.UploadedImagePrefix + imgRoom.Hash},
+							{ID: "rm2", Name: "RM2", ImagePath: world.UploadedImagePrefix + imgShared.Hash},
+						},
+					}},
+				},
+				Scenarios: []world.Scenario{{
+					ID:             "s1",
+					Name:           "S1",
+					StartingRoomID: "rm1",
+					Text:           "Start ![S](" + world.UploadedImagePrefix + imgScen.Hash + ")",
+					Characters:     []ident.CharacterID{"c1"},
+				}},
+			},
+		}
+		ch := world.Character{
+			WorldKey: "img_world",
+			ID:       "c1",
+			CardSheet: world.CardSheet{
+				Name:          "Char",
+				ProfileImage:  world.UploadedImagePrefix + imgShared.Hash,
+				Inventory:     []string{},
+				Relationships: []world.Relationship{},
+			},
+		}
+		memstore.WantOK(t, "ImportWorld", env.Store.ImportWorld(ctx, ports.WorldImport{
+			World:      w,
+			Characters: []world.Character{ch},
+			Images:     []world.Image{imgDef, imgRoom, imgDesc, imgScen, imgShared},
+		}))
+
+		// DeleteImage is a no-op while images are referenced by the World.
+		for _, img := range []world.Image{imgDef, imgRoom, imgDesc, imgScen, imgShared} {
+			memstore.WantOK(t, "DeleteImage while referenced", env.Store.DeleteImage(ctx, img.Hash))
+			if _, err := env.Store.Image(ctx, img.Hash); err != nil {
+				t.Fatalf("DeleteImage deleted World-referenced image %s: %v", img.Hash, err)
+			}
+		}
+
+		// Deleting the Character must not garbage-collect imgShared because rm2.ImagePath still uses it.
+		memstore.WantOK(t, "DeleteCharacter", env.Store.DeleteCharacter(ctx, "img_world", "c1"))
+		if _, err := env.Store.Image(ctx, imgShared.Hash); err != nil {
+			t.Fatalf("DeleteCharacter deleted image still referenced by World room: %v", err)
+		}
+
+		// Updating the World to drop imgDef garbage-collects imgDef but keeps the remaining World images.
+		meta := w.WorldMeta
+		meta.DefaultRoomImage = ""
+		memstore.WantOK(t, "SaveWorld drops imgDef", env.Store.SaveWorld(ctx, meta))
+		if _, err := env.Store.Image(ctx, imgDef.Hash); !errors.Is(err, errtext.ErrNotFound) {
+			t.Fatalf("SaveWorld did not GC dropped DefaultRoomImage: %v", err)
+		}
+		if _, err := env.Store.Image(ctx, imgRoom.Hash); err != nil {
+			t.Fatalf("SaveWorld dropped still-referenced room image: %v", err)
+		}
+
+		// Deleting the World garbage-collects all remaining unshared World images.
+		memstore.WantOK(t, "DeleteWorld", env.Store.DeleteWorld(ctx, "img_world"))
+		for _, img := range []world.Image{imgRoom, imgDesc, imgScen, imgShared} {
+			if _, err := env.Store.Image(ctx, img.Hash); !errors.Is(err, errtext.ErrNotFound) {
+				t.Fatalf("DeleteWorld left World image %s behind: %v", img.Hash, err)
+			}
+		}
 	})
 }

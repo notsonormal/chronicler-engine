@@ -3,16 +3,23 @@ package server
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+const (
+	worldFileUploadField = "world_file"
+	worldSelectionHeader = "X-Chronicler-World-Selection"
 )
 
 func (s *server) newWorldForm(w http.ResponseWriter, _ *http.Request) {
@@ -93,6 +100,100 @@ func (s *server) deleteWorld(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+func (s *server) exportWorld(w http.ResponseWriter, r *http.Request) {
+	key := ident.WorldKey(r.PathValue("key"))
+	res, err := s.Worlds.Export(r.Context(), key)
+	if err != nil {
+		s.writeSettingsError(w, r.Method, exportWorldWords, "", err, true)
+		return
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, res.Filename))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(res.Data)
+}
+
+func (s *server) importWorldForm(w http.ResponseWriter, _ *http.Request) {
+	html, err := s.Renderer.WorldImportForm()
+	writeDialog(w, html, err)
+}
+
+func (s *server) importWorld(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, int64(catalogue.MaxWorldFileBytes)+64*1024)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		s.writeWorldImportReadError(w, err)
+		return
+	}
+	var fileData []byte
+	var found bool
+	for {
+		part, err := mr.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			s.writeWorldImportReadError(w, err)
+			return
+		}
+		name := part.FormName()
+		data, readErr := io.ReadAll(io.LimitReader(part, int64(catalogue.MaxWorldFileBytes)+1))
+		_ = part.Close()
+		if readErr != nil {
+			s.writeWorldImportReadError(w, readErr)
+			return
+		}
+		switch name {
+		case worldFileUploadField:
+			if !isEmptyUnchosenFile(part, data) {
+				fileData = data
+				found = true
+			}
+		default:
+			// Other multipart fields are ignored.
+		}
+	}
+	if !found {
+		s.writeSettingsError(w, r.Method, importWorldWords, "", fmt.Errorf("%w: Choose a World file (.zip) to import", errtext.ErrInvalidInput), false)
+		return
+	}
+	if len(fileData) > catalogue.MaxWorldFileBytes {
+		s.writeWorldImportTooLarge(w)
+		return
+	}
+	imported, err := s.Worlds.Import(r.Context(), fileData)
+	if err != nil {
+		if errors.Is(err, catalogue.ErrWorldFileTooLarge) {
+			s.writeWorldImportTooLarge(w)
+			return
+		}
+		s.writeSettingsError(w, r.Method, importWorldWords, "", err, false)
+		return
+	}
+	sel := (views.WorldsSelection{Kind: views.SelectWorld, WorldKey: imported.Key}).Encode()
+	w.Header().Set(worldSelectionHeader, sel)
+	w.WriteHeader(http.StatusOK)
+}
+
+func (s *server) writeWorldImportReadError(w http.ResponseWriter, err error) {
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		s.writeWorldImportTooLarge(w)
+		return
+	}
+	s.Ledger.WriteRejected(http.StatusBadRequest)
+	httpkit.Fragment(w, http.StatusBadRequest, importWorldWords.Sentence(), "The World file could not be read.")
+}
+
+func (s *server) writeWorldImportTooLarge(w http.ResponseWriter) {
+	s.Ledger.WriteRejected(http.StatusRequestEntityTooLarge)
+	httpkit.Fragment(w, http.StatusRequestEntityTooLarge,
+		fmt.Sprintf("The World was not imported: The World file is larger than %d MB.", catalogue.MaxWorldFileBytes/(1024*1024)),
+	)
 }
 
 func parseWorldMetaForm(form url.Values, key ident.WorldKey) (world.WorldMeta, error) {

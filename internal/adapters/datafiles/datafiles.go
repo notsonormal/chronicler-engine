@@ -4,6 +4,7 @@ package datafiles
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -130,8 +131,12 @@ func loadWorld(fsys fs.FS, key string) (world.World, []world.Character, error) {
 
 func loadSettings(fsys fs.FS) (settings.Settings, error) {
 	var dto settingsDTO
-	if err := readJSON(fsys, "settings.json", &dto); err != nil {
+	ok, err := readOptionalJSON(fsys, "settings.json", &dto)
+	if err != nil {
 		return settings.Settings{}, err
+	}
+	if !ok {
+		return settings.Settings{}, nil
 	}
 	return dto.toDomain()
 }
@@ -167,6 +172,12 @@ func loadPersonas(fsys fs.FS, worldKeys []string) ([]world.Persona, error) {
 }
 
 func loadPresets(fsys fs.FS) ([]preset.Preset, error) {
+	if _, err := fs.Stat(fsys, "prompt_presets"); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
 	kinds, err := subdirs(fsys, "prompt_presets")
 	if err != nil {
 		return nil, err

@@ -66,6 +66,8 @@ var (
 	createWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not created"}
 	saveWorldWords         = httpkit.Words{Noun: "World", Predicate: "was not saved"}
 	deleteWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not deleted"}
+	exportWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not exported"}
+	importWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not imported"}
 	createTriggerWords     = httpkit.Words{Noun: "Trigger", Predicate: "was not created"}
 	saveTriggerWords       = httpkit.Words{Noun: "Trigger", Predicate: "was not saved"}
 	deleteTriggerWords     = httpkit.Words{Noun: "Trigger", Predicate: "was not deleted"}
@@ -156,8 +158,11 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("POST", "/prompt-presets/{id}/delete", "deletes an unused engine-wide custom prompt preset", s.deletePreset, deletePresetWords),
 		globalFunc("POST", "/prompt-presets/{id}/duplicate", "duplicates an engine-wide prompt preset", s.duplicatePreset, duplicatePresetWords),
 		globalFunc("GET", "/fragment/worlds/new", "opens the Create New World dialog without an active Game", s.newWorldForm, formWords),
+		globalFunc("GET", "/fragment/worlds/import", "opens the Import World dialog without an active Game", s.importWorldForm, formWords),
 		globalFunc("GET", "/worlds/{key}/edit", "opens the Edit World dialog without an active Game", s.editWorldForm, formWords),
+		globalFunc("GET", "/worlds/{key}/export", "exports a World, its Characters, its World Personas, and its images as a zip World file", s.exportWorld, exportWorldWords),
 		globalFunc("POST", "/worlds", "creates a World template independent of the active Game", s.createWorld, createWorldWords),
+		globalFunc("POST", "/worlds/import", "imports a World file zip independent of the active Game", s.importWorld, importWorldWords),
 		globalFunc("POST", "/worlds/{key}", "updates a World template independent of the active Game", s.updateWorld, saveWorldWords),
 		globalFunc("POST", "/worlds/{key}/delete", "deletes an unused World template independent of the active Game", s.deleteWorld, deleteWorldWords),
 		globalFunc("GET", "/fragment/worlds/{world_key}/triggers/new", "opens the New Trigger dialog independent of the active Game", s.newTriggerForm, formWords),

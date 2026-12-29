@@ -87,6 +87,10 @@
 }
 
 .btn-cyan {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
     background: linear-gradient(180deg, var(--color-button-cyan-start) 0%, var(--color-button-cyan-end) 100%);
     border: 1px solid var(--color-accent-cyan);
     border-radius: 4px;

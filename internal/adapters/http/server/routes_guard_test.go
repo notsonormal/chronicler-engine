@@ -192,6 +192,12 @@ var routeShadowAllowlist = []shadowAllowEntry{
 		ParamPattern: "/history/{id}",
 		Reason:       "POST /history/delete is a fixed action route that takes ServeMux precedence over POST /history/{id}",
 	},
+	{
+		Method:       "POST",
+		FixedPattern: "/worlds/import",
+		ParamPattern: "/worlds/{key}",
+		Reason:       "POST /worlds/import is a fixed action route that takes ServeMux precedence over POST /worlds/{key}",
+	},
 }
 
 func failProblems(t *testing.T, problems []string) {

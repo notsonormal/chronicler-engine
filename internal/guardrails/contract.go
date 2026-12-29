@@ -180,6 +180,11 @@ func DefaultFormContracts() []FormContract {
 			},
 		},
 		{
+			File:     tmpl + "world_import_form.html",
+			Marker:   `hx-post="/worlds/import"`,
+			Handlers: []HandlerContract{{Func: "importWorld"}},
+		},
+		{
 			File:   tmpl + "trigger_form.html",
 			Marker: `data-trigger-form`,
 			// Shared create/edit form keeps key readonly (still submitted); updateTrigger reads key from the URL path.

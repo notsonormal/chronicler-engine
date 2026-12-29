@@ -57,3 +57,22 @@ Then the preview pane shows the updated description
 When the client deletes the new World from the preview pane header and confirms
 Then the deleted World leaves the tree and the preview falls back to the remaining World
 ```
+
+#### Scenario 5: Exporting a World downloads a World file and importing adds it and imports a copy on collision
+
+```gherkin
+Given the Worlds tab is open with a World
+When the client activates Export in the World preview pane header
+Then the browser downloads a ".zip" World file
+When the client activates Import World, chooses the downloaded World file, and submits
+Then the edit dialog closes and the imported copy appears in the tree with a clear copy name and is selected in the preview pane
+```
+
+#### Scenario 6: Importing an invalid World file shows an inline error and leaves the tree unchanged
+
+```gherkin
+Given the Worlds tab is open
+When the client activates Import World, chooses a non-zip file, and submits
+Then the edit dialog stays open and shows an inline error message
+And the Worlds tree stays unchanged
+```

@@ -28,6 +28,10 @@ _Avoid_: Narrator Action, World alteration
 A static, authored template with Rooms, Characters, Triggers, a Lorebook, Scenarios, Objectives, a Story frame and a Writing style. Many Games can share one World.
 _Avoid_: Setting, environment
 
+**World file**:
+A zip file holding one World, its Characters, its World Personas, and the images they use, in the layout of a data folder. Exporting saves a World to a World file, and importing adds it to an install without overwriting existing Worlds.
+_Avoid_: World archive, World bundle, World package
+
 **Story frame**:
 A World field that names the World's kind of story, conflict source, and limits on what the narrator adds. An empty Story frame adds nothing to a prompt.
 

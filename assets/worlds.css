@@ -22,10 +22,14 @@
 }
 
 .worlds-rail-top {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     padding: 0 4px 10px;
 }
 
-.worlds-rail-top .btn-new-world {
+.worlds-rail-top .btn-new-world,
+.worlds-rail-top .btn-import-world {
     width: 100%;
     padding: 6px 12px;
 }

@@ -19,12 +19,21 @@ type WorldDetails struct {
 
 // Worlds reads and mutates Worlds over ports.Store.
 type Worlds struct {
-	store ports.Store
+	store        ports.Store
+	codec        WorldFileCodec
+	staticImages StaticImageReader
 }
 
 // NewWorlds constructs a Worlds catalogue service backed by store.
 func NewWorlds(store ports.Store) *Worlds {
 	return &Worlds{store: store}
+}
+
+// WithWorldFiles configures the zip World file codec and static image reader used by Export and Import.
+func (s *Worlds) WithWorldFiles(codec WorldFileCodec, staticImages StaticImageReader) *Worlds {
+	s.codec = codec
+	s.staticImages = staticImages
+	return s
 }
 
 // ListDetails returns all visible Worlds together with their visible Characters.
