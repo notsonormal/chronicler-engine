@@ -34,6 +34,8 @@ Cross-site `POST` requests are rejected with `403` when `Sec-Fetch-Site` is pres
 The browser owns only client view state:
 
 - active tab, Settings sub-tab, saved Games page, and Worlds tree open nodes and selection (`sessionStorage`)
+- the Room box's Map or Picture tab (`localStorage`)
+- the Room map's dragged position, kept across a screen load of `visual-sidebar` and a tab switch, and reset when the current Room changes
 - LLM Messages Game filter (`data-llm-game`)
 - open state of error popovers, Details disclosures, and Draft Show changes toggles
 - displayed `data-revision` and `data-game`
@@ -56,7 +58,16 @@ The shell displays `#header`, `#failure-banner`, `#notice`, the tab bar, and the
 The Game tab contains nine `[data-part]` containers:
 
 - **`story-log`**: the newest `views.StoryWindowSize` (50) Messages in order, optional World description above the opening Narration, any pending typed Input row, and the Story memory write indicator line (`WritesMemory`).
-- **`visual-sidebar`**: the current Room's image (or `World.DefaultRoomImage`) and portraits of Characters present that have an image.
+- **`visual-sidebar`**: one box sharing the Map tab and, when the Room has an image (or the World has a
+  `DefaultRoomImage`), the Picture tab, then the portraits of Characters present that have an image.
+  The Map tab holds the current Region's Room map as semantic markup (each Room with its column, row,
+  here and highlight flags, each Way, the text for a screen reader) and the "Also:" line of other
+  places. `dashboard-room-map.js` measures the labels and draws the map in the box; without it the
+  markup shows the list of Rooms. The script opens the box on his Room, centres it there, keeps the
+  dragged position across a screen load and a tab switch, and lets the mouse, touch and arrow keys
+  move a map larger than the box. Screen loads morph the part; the box keeps its chosen tab and
+  position. The box is 320x260 px in the right column at 1280 px, and 162 px high on a phone beside
+  the portraits. Portraits are at most 150 px in two columns and at most 96 px on a phone.
 - **`rewrite-panel`**: the Rewrite chat and Drafts for the selected Message while open. The shell holds the panel frame (close button, `.rewrite-refusal`, and `#rewrite-form`).
 - **`options-dock`**: offered Options buttons (each with send and edit-before-send controls) or the Options failure disclosure. Controls render disabled while `SendHeld` is true.
 - **`more-actions-control`**: the More actions button beside the Action input. Disabled while `SendHeld` is true.
