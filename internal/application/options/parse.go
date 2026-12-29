@@ -1,4 +1,3 @@
-// Package options parses answers from the Options Agent and resolves its option count.
 package options
 
 import (
@@ -9,7 +8,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 )
 
-// DefaultCount is the number of Options requested when a preset sets no OptionCount.
 const DefaultCount = 3
 
 const optionsFormat = "options as `<Option>` tags, a numbered list or `Option N:` lines"
@@ -23,7 +21,6 @@ var (
 	reOptionPrefix = regexp.MustCompile(`(?im)^[\s*_#>-]*(?:option|suggestion)\s+\d+\s*:\s*(.+?)\s*$`)
 )
 
-// Count returns the preset's OptionCount, or DefaultCount when unset.
 func Count(p preset.Preset) int {
 	if p.OptionCount != nil {
 		return *p.OptionCount
@@ -61,8 +58,7 @@ func parseOptionTags(response string, take int) []string {
 	return items
 }
 
-// Parse extracts up to count (at least 1) option strings using the first matching shape so
-// one answer never mixes formats.
+// Uses the first matching shape, so one answer never mixes formats.
 func Parse(response string, count int) []string {
 	take := max(count, 1)
 	if tagged := parseOptionTags(response, take); len(tagged) > 0 {

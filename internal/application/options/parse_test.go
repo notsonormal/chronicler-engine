@@ -167,7 +167,6 @@ func TestParseShapes(t *testing.T) {
 
 func TestReadRefusesCutAndUnparseableAnswers(t *testing.T) {
 	t.Parallel()
-	// Even when the cut text contains valid tags, Read refuses it without parsing.
 	_, err := options.Read("<Option>Half written</Option><Option>Cut", true, `{"cut":true}`, 3)
 	var me *ports.ModelError
 	if !errors.As(err, &me) || me.Kind != ports.ErrTooLong || me.RawResponse != `{"cut":true}` {

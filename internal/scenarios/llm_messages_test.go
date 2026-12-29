@@ -275,8 +275,6 @@ func TestTheRecordRouteShowsTheMessagesOfTheRequestPayloadWithTheirRoles(t *test
 	}
 }
 
-// PARTIAL: POST /games/:id/delete comes in a later slice; exercises Store.DeleteGame and
-// GET /screen?parts=llm-messages&llm_game=all.
 // [docs/specs/llm_messages.md] SCENARIO: 6
 func TestADeleteOfAGameRemovesItsAttemptsAndKeepsTheAttemptsOfOtherGames(t *testing.T) {
 	t.Parallel()
@@ -286,7 +284,7 @@ func TestADeleteOfAGameRemovesItsAttemptsAndKeepsTheAttemptsOfOtherGames(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.Game = second // second is active; first is inactive
+	a.Game = second
 	ids := seedCalls(t, a, activeAttempt(first, -10), activeAttempt(second, -5))
 
 	if err := a.Store.DeleteGame(context.Background(), first); err != nil {
@@ -298,8 +296,6 @@ func TestADeleteOfAGameRemovesItsAttemptsAndKeepsTheAttemptsOfOtherGames(t *test
 	}
 }
 
-// PARTIAL: POST /reset comes in a later slice; exercises Store.ResetGame and
-// GET /screen?parts=llm-messages.
 // [docs/specs/llm_messages.md] SCENARIO: 7
 func TestAResetKeepsTheAttemptsOfTheOldGameAndGivesThemToTheNewGame(t *testing.T) {
 	t.Parallel()
@@ -348,8 +344,6 @@ func TestTheLLMMessagesListShowsOnlyThe50NewestAttempts(t *testing.T) {
 	}
 }
 
-// PARTIAL: Narration, Quantifier, Impersonate, and Options run through POST /action; Event,
-// Story memory, and Rewrite Jobs come in later slices and are seeded via Store.RecordCall.
 // [docs/specs/llm_messages.md] SCENARIO: 9
 func TestEveryModelCallRecordsItsCallKindAndShowsItOnItsRow(t *testing.T) {
 	t.Parallel()
@@ -473,9 +467,6 @@ func TestAnInvalidLLMGameQueryAnswers400AndRendersNothing(t *testing.T) {
 	}
 }
 
-// PARTIAL: keyed Lorebook and Triggers come in later slices; records Narration and Event rows
-// with unprompted entries via Store.RecordCall and checks llm-messages, record dialog,
-// failure-banner, and settings.
 // [docs/specs/llm_messages.md] SCENARIO: 12
 func TestNarrationAndEventShowNonErrorUnpromptedBadgeAndKeepRoleHealthHealthy(t *testing.T) {
 	t.Parallel()
@@ -532,8 +523,6 @@ func TestNarrationAndEventShowNonErrorUnpromptedBadgeAndKeepRoleHealthHealthy(t 
 	}
 }
 
-// PARTIAL: Impersonate, Quantifier, and Options run through POST /action; Rewrite and Story
-// memory come in later slices and are seeded via Store.RecordCall.
 // [docs/specs/llm_messages.md] SCENARIO: 13
 func TestNonNarrationCallsRecordNoUnpromptedEntries(t *testing.T) {
 	t.Parallel()

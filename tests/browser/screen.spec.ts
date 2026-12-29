@@ -420,7 +420,6 @@ test("a load keeps the engaged state of each part", async ({ page, launch }) => 
     await expect.poll(() => loads.slice(start).filter((l) => l.written.includes(partName)).length).toBe(2);
   }
 
-  // header
   await page.evaluate(() => {
     (window as unknown as { __headerNode: Element }).__headerNode = document.querySelector("#header > *")!;
   });
@@ -432,7 +431,6 @@ test("a load keeps the engaged state of each part", async ({ page, launch }) => 
     ),
   );
 
-  // story-log (open edit with typed text and focus)
   await page.locator(".log-entry.narration .edit-btn").first().click();
   await page.locator("#edit-textarea").fill("typed into the edit");
   await page.locator("#edit-textarea").focus();
@@ -451,7 +449,6 @@ test("a load keeps the engaged state of each part", async ({ page, launch }) => 
   // The cancel asks for a load of every part, which the count below must not take in.
   await expect(page.locator("html")).not.toHaveAttribute("data-screen-busy", "");
 
-  // visual-sidebar (text selection on .image-label)
   const hasSelection = await page.evaluate(() => {
     const label = document.querySelector(".visual-sidebar .image-label");
     if (!label) return false;
@@ -472,7 +469,6 @@ test("a load keeps the engaged state of each part", async ({ page, launch }) => 
     }),
   );
 
-  // options-dock (focused Option)
   await sendAction(page, "/options");
   await pollUntilVisible(page, page.locator("#options-dock .option-btn").first());
   await pollUntilReady(page);
@@ -489,7 +485,6 @@ test("a load keeps the engaged state of each part", async ({ page, launch }) => 
     }),
   );
 
-  // options-dock (open Details disclosure)
   await sendAction(page, "/options");
   await pollUntilVisible(page, page.locator("#options-dock details"));
   await pollUntilReady(page);
@@ -506,7 +501,6 @@ test("a load keeps the engaged state of each part", async ({ page, launch }) => 
     }),
   );
 
-  // status-display (open error Details popover) + failure-banner (degraded role)
   await sendAction(page, "look around");
   await pollUntilVisible(page, page.locator("#status-display .error-details-toggle"));
   await pollUntilVisible(page, page.locator("#failure-banner-degraded .error-details-toggle"));
@@ -525,7 +519,6 @@ test("a load keeps the engaged state of each part", async ({ page, launch }) => 
     }),
   );
 
-  // llm-messages (focused Open control)
   await page.locator('[data-tab="llm-messages"]').click();
   await expect(page.locator(".llm-message-open").first()).toBeVisible();
   await page.evaluate(() => {
@@ -541,7 +534,6 @@ test("a load keeps the engaged state of each part", async ({ page, launch }) => 
     }),
   );
 
-  // failure-banner (open Details popover + toggle focus)
   await page.locator("#failure-banner-degraded .error-details-toggle").click();
   await page.locator("#failure-banner-degraded .error-details-toggle").focus();
   await page.evaluate(() => {
@@ -564,7 +556,6 @@ test("a load keeps the engaged state of each part", async ({ page, launch }) => 
     }),
   );
 
-  // settings (chosen sub-tab)
   await page.locator('[data-tab="settings"]').click();
   await expect(page.locator("#subtab-text-check")).toBeVisible();
   await page.locator("#subtab-text-check").click();
@@ -607,7 +598,6 @@ test("at page start the screen of the Game tab loads exactly once", async ({ pag
   }
 });
 
-// Real clicks: Stop, and Delete on a story entry.
 // [docs/specs/browser_screen.md] SCENARIO: 14
 test("a request asks at once when it ends", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch({
@@ -625,7 +615,6 @@ test("a request asks at once when it ends", needsRealClicks, async ({ page, laun
     if (new URL(req.url()).pathname === "/changes") asks += 1;
   });
 
-  // 1. Stop control ends -> GET /changes at once and screen shows Ready.
   await sendAction(page, "slow move");
   await expect(page.locator("#stop-btn")).toBeVisible();
   const asksBeforeStop = asks;
@@ -633,7 +622,6 @@ test("a request asks at once when it ends", needsRealClicks, async ({ page, laun
   await expect.poll(() => asks).toBeGreaterThan(asksBeforeStop);
   await expect(page.locator("#status-display")).toHaveText("Ready");
 
-  // 2. Delete control ends -> GET /changes at once and entry is gone.
   await sendAction(page, "entry to delete");
   await pollUntilContainText(page, page.locator("#story-log"), "Second entry to delete.");
   await pollUntilReady(page);
@@ -644,7 +632,6 @@ test("a request asks at once when it ends", needsRealClicks, async ({ page, laun
   await expect.poll(() => asks).toBeGreaterThan(asksBeforeDelete);
   await expect(page.locator("#story-log .log-entry[data-id]")).toHaveCount(entryCountBefore - 1);
 
-  // 3. Request that wrote nothing (failing Retry) -> GET /changes at once and screen loads once.
   await sendAction(page, "for retry");
   await pollUntilContainText(page, page.locator("#story-log"), "Entry for retry failure.");
   await pollUntilReady(page);
@@ -716,7 +703,6 @@ test("an error or refusal keeps the dialog open with its draft", async ({ page, 
     (window as unknown as { __gsFocus: Element | null }).__gsFocus = document.activeElement;
   });
 
-  // 1. 500 error
   const failSave = (route: import("@playwright/test").Route) =>
     route.fulfill({ status: 500, body: "The Game settings were not saved.\nDisk full." });
   await page.route(`**/games/${id}/settings`, failSave);
@@ -742,7 +728,6 @@ test("an error or refusal keeps the dialog open with its draft", async ({ page, 
   });
   expect(keptAfter500).toBe("");
 
-  // 2. 409 refusal
   await page.unroute(`**/games/${id}/settings`, failSave);
   await page.route(
     `**/games/${id}/settings`,
@@ -764,7 +749,6 @@ test("an error or refusal keeps the dialog open with its draft", async ({ page, 
   await page.locator("#edit-dialog [data-close-dialog]").click();
   await expect(page.locator("#edit-dialog")).toBeHidden();
 
-  // 3. Preset Add form with an inline slot answering 400
   await page.route("**/prompt-presets", (route) =>
     route.fulfill({ status: 400, body: "Invalid preset type." }),
   );
@@ -946,7 +930,6 @@ test("a load skips a select whose request is in flight", async ({ page, launch }
   await held.waitForHeld();
   await expect(page.locator("#role-select-quantifier")).toHaveClass(/htmx-request/);
 
-  // Engine still renders the old connection.
   const serverHtml = await (await page.request.get(engine.url + "/screen?parts=settings")).text();
   expect(serverHtml).toContain(`value="${stored}" selected`);
 

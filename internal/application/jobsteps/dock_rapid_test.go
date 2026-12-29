@@ -366,7 +366,6 @@ func TestRapidDockReferenceMachine(t *testing.T) {
 				if r := env.eng.Edit(ctx, env.ref, jobspec.MessageID(last.ID), "Edited narration."); r.Refusal != nil {
 					rt.Fatalf("edit_last_narr refused: %+v", r.Refusal)
 				}
-				// Clears Offered while keeping Options failure.
 				env.want.offered = nil
 			case "edit_earlier_or_input":
 				target := last

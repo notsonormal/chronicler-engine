@@ -590,7 +590,6 @@ func TestPromptPresetsResponseLengthRendersIntoNarratorPromptOnlyWithPlaceholder
 		if narrCall == nil {
 			t.Fatalf("missing narration call for response_length %q", rl)
 		}
-		// The prompt indents each line of a block.
 		want := strings.ReplaceAll(preset.ResponseLengthText(rl), "\n", "\n    ")
 		if text := promptTextOfCall(t, *narrCall); !strings.Contains(text, want) {
 			t.Fatalf("response_length %q: prompt missing %q:\n%s", rl, want, text)

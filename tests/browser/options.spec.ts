@@ -14,7 +14,6 @@ async function chooseOptionsFromMoreActions(page: Page): Promise<void> {
   await expect(page.locator("#more-actions-menu")).toBeHidden();
 }
 
-// Real clicks: Edit before send on an Option.
 // [docs/specs/browser_options.md] SCENARIO: 1
 test("clicking Edit fills the input without submitting", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch({ options: [{ text: MRS_R_OPTIONS }] });
@@ -95,7 +94,6 @@ test("an option click during a generation does not submit", async ({ page, launc
   expect(submitted).toBe(0);
 });
 
-// Real clicks: an Option.
 // [docs/specs/browser_options.md] SCENARIO: 4
 test("clicking Use sends the raw option text and not the text of the button", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch({ options: [{ text: MRS_R_OPTIONS }] });
@@ -250,14 +248,12 @@ test("a dock that opens or grows moves neither a reader who scrolled up nor one 
     await expect(page.locator("#options-dock .option-item")).toHaveCount(count);
   };
 
-  // A reader who has scrolled up to the start of the story.
   await page.evaluate(() => (document.getElementById("story-log")!.scrollTop = 0));
   expect(await storyLogBottomGap(page), "the start of the story is far from the bottom").toBeGreaterThan(100);
   await askForOptions(2);
   await storyLogBottomGap(page);
   expect(await scrollTop(), "a dock that opens leaves a scrolled-up reader in place").toBe(0);
 
-  // A reader who edits the last Message, at the bottom of the log.
   await page.evaluate(() => {
     const log = document.getElementById("story-log")!;
     log.scrollTop = log.scrollHeight;
