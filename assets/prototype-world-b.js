@@ -5,7 +5,7 @@
   if (!PW) return;
   const { esc } = PW;
   const CW = 150, RH = 84, W = 122, H = 48, PAD = 26, HEAD = 40;
-  const WIDE = 1240;
+  let WIDE = 1240;
   let palette = "characters";
 
   // What the player can have on his map at a moment: open Rooms, and what each Objective showed so far.
@@ -38,9 +38,7 @@
     return { groups: out, w: WIDE + 10, h: y + tall + 90 };
   }
 
-  PW.variants.B = {
-    reset() { PW.ui.moment = ""; },
-    render() {
+  const parts = () => {
       const S = PW.S, moment = S.objectives.some((o) => o.key === PW.ui.moment) ? PW.ui.moment : "", o = moment && PW.get("objective", moment);
       const L = layout(), seen = moment ? known(moment) : null;
       const scenes = moment ? PW.scenesOf(moment) : S.triggers;
@@ -73,7 +71,16 @@
       const blank = !S.rooms.length ? `<div class="pw-first"><h3>Start with a place</h3><p>Where does the player stand when the story begins?</p><button type="button" class="btn-primary" data-act="add-room">Add the first Room</button></div>` : "";
       const strip = `<div class="pw-strip"><button type="button" class="pw-step all${moment ? "" : " on"}" data-act="moment" data-k="">Whole story</button>${S.objectives.map((x, i) => `<button type="button" class="pw-step${x.key === moment ? " on" : ""}${near.has("objective:" + x.key) ? " near" : ""}${PW.pulls(x).length ? "" : " gap"}" data-act="moment" data-k="${x.key}"><i>${i + 1}</i>${esc(x.name || "No name yet")}</button>`).join("")}<button type="button" class="pw-step pw-add" data-act="add-moment">+ Objective</button></div>`;
       const now = moment ? `<div class="pw-now"><button type="button" class="pw-chip pw-objective" data-act="select" data-type="objective" data-id="${moment}">${esc(o.name || "No name yet")}</button>${o.place ? `<span>Arrow to ${esc(PW.placeName(o.place))}</span>` : `<span class="pw-warnline">No arrow on the map</span>`}${everywhere.length ? `<span>Anywhere:</span>${pins(everywhere)}` : ""}<span class="pw-grow"></span><button type="button" class="pw-add" data-act="add-trigger" data-kind="event" data-objective="${moment}">+ Event</button><button type="button" class="pw-add" data-act="add-trigger" data-kind="nudge" data-objective="${moment}">+ Nudge</button></div>` : `<div class="pw-now"><span><i class="pw-dot pw-event"></i> Event</span><span><i class="pw-dot pw-nudge"></i> Nudge</span><span>Dashed: hidden until the story gets there</span><span class="pw-grow"></span><button type="button" class="pw-add" data-act="add" data-type="region">+ Region</button></div>`;
-      return `${rail}<div class="pw-mapcol">${now}<div class="pw-canvas"><div class="pw-world" style="width:${L.w}px;height:${L.h}px">${groups}<svg width="${L.w}" height="${L.h}">${lines.join("")}</svg>${rooms}</div>${blank}</div>${strip}</div>${PW.editor()}`;
+      const canvas = `<div class="pw-canvas"><div class="pw-world" style="width:${L.w}px;height:${L.h}px">${groups}<svg width="${L.w}" height="${L.h}">${lines.join("")}</svg>${rooms}</div>${blank}</div>`;
+      return { rail, now, canvas, strip };
+  };
+
+  PW.variants.B = {
+    reset() { PW.ui.moment = ""; },
+    render() {
+      WIDE = 1240;
+      const p = parts();
+      return `${p.rail}<div class="pw-mapcol">${p.now}${p.canvas}${p.strip}</div>${PW.editor()}`;
     },
     after(root) {
       const goal = root.querySelector(".pw-rm.goal, .pw-area.goal"), canvas = root.querySelector(".pw-canvas");
@@ -85,4 +92,57 @@
   PW.actions.palette = (d) => (palette = d.k);
   PW.actions.moment = (d) => { PW.ui.moment = d.k; PW.ui.jump = true; PW.select(...(d.k ? ["objective", d.k] : [null])); };
   PW.actions["add-moment"] = () => { const k = PW.add.objective(); PW.ui.moment = k; PW.select("objective", k); };
+
+  // Variant D: the whole story in reading order on the left, the map of the same World on the right.
+  // A World without Objectives keeps the same screen: its story column holds only what can happen any time.
+  let tab = "story";
+  const plain = (text) => esc(String(text || "").replace(/\{\{user\}\}/g, "the player").replace(/^./, (c) => c.toUpperCase()));
+  function story() {
+    const S = PW.S, s = PW.sel, near = s ? new Set(PW.links(s.type, s.id).map(([t, i]) => t + ":" + i)) : new Set();
+    const mark = (type, id) => (s?.type === type && s.id === id ? " sel" : near.has(type + ":" + id) ? " near" : "");
+    const beat = (t) => `<button type="button" class="pw-line${mark("trigger", t.key)}" data-act="beat" data-id="${t.key}">${PW.icon("trigger", t.key)}<b>${esc(t.name || "No name yet")}</b><span>${esc(PW.whenText(t))}</span></button>`;
+    const add = (key) => `<span class="pw-adds"><button type="button" class="pw-add" data-act="add-trigger" data-kind="event" data-objective="${key}">+ Event</button><button type="button" class="pw-add" data-act="add-trigger" data-kind="nudge" data-objective="${key}">+ Nudge</button>${key ? `<button type="button" class="pw-add" data-act="add-after" data-after="${key}">+ Objective after this</button>` : ""}</span>`;
+    const free = PW.S.triggers.filter((t) => !t.objective);
+    const starts = `<section class="pw-part"><h4>The player can start at</h4>${S.scenarios.map((x) => `<button type="button" class="pw-line${mark("scenario", x.id)}" data-act="select" data-type="scenario" data-id="${x.id}">${PW.icon("scenario", x.id)}<b>${esc(x.name || "No name yet")}</b><span>${x.starting_room_id ? esc(PW.placeName(x.starting_room_id)) : "no Room yet"}${x.objectives.length && S.objectives[0]?.key !== x.objectives[0] ? " · later in the story" : ""}</span></button>`).join("")}<button type="button" class="pw-add" data-act="add" data-type="scenario">+ Scenario</button></section>`;
+    const any = `<section class="pw-part"><h4>Can happen any time</h4>${free.map(beat).join("") || "<p class='pw-none'>Nothing yet</p>"}${add("")}</section>`;
+    let chapter = null;
+    const goals = S.objectives.map((o, i) => {
+      const prev = S.objectives[i - 1], after = o.needs.length && !(o.needs.length === 1 && o.needs[0] === prev?.key) ? `<p class="pw-after">After ${o.needs.map((k) => esc(PW.nameOf("objective", k))).join(" and ")}</p>` : "";
+      const head = o.chapter !== chapter && o.chapter ? `<h3>${esc(o.chapter)}</h3>` : "";
+      chapter = o.chapter;
+      const end = PW.endsBy(o) === "event" ? "Ends with the Event “" + esc(PW.nameOf("trigger", o.done_by)) + "”" : "Ends when: " + (plain(o.done_when) || "nothing yet");
+      return `${head}<section class="pw-goal${PW.ui.moment === o.key ? " on" : ""}${mark("objective", o.key)}"><button type="button" class="pw-goalhead" data-act="moment" data-k="${o.key}"><i>${i + 1}</i><b>${esc(o.name || "No name yet")}</b><p>${plain(o.direction) || "What is going on now?"}</p></button>${after}${o.place ? `<p class="pw-to">Arrow to ${esc(PW.placeName(o.place))}</p>` : ""}${PW.byStory(PW.scenesOf(o.key)).map(beat).join("")}<p class="pw-end" title="${plain(o.done_when)}">${end}</p>${PW.pulls(o).length ? "" : `<p class="pw-stuck">Nothing helps a stuck player</p>`}${add(o.key)}</section>`;
+    }).join("");
+    const none = `<section class="pw-part pw-nostory"><h4>No set story</h4><p>The player goes where he likes. The narrator, the Characters and the Events above make the story.</p><button type="button" class="pw-add" data-act="add-moment">+ Add a story, one Objective at a time</button></section>`;
+    return starts + any + (S.objectives.length ? goals + `<button type="button" class="pw-add pw-lastadd" data-act="add-moment">+ Objective at the end</button>` : none);
+  }
+  const cards = (type, list, key) => {
+    const s = PW.sel, near = s ? new Set(PW.links(s.type, s.id).map(([t, i]) => t + ":" + i)) : new Set();
+    return `<section class="pw-part">${list.map((x) => { const id = x[key], n = PW.links(type, id).length; return `<button type="button" class="pw-scene${s?.id === id ? " sel" : ""}${near.has(type + ":" + id) ? " near" : ""}" data-act="select" data-type="${type}" data-id="${esc(id)}">${PW.icon(type, id)}<b>${esc(x.name || "No name yet")}</b><span>${x.mode === "always_on" ? "The narrator always knows this" : n ? `Comes in at ${n} point${n > 1 ? "s" : ""} of the story` : "Comes in only by its words"}</span></button>`; }).join("")}<button type="button" class="pw-add" data-act="add" data-type="${type}">+ ${type === "lore" ? "Lore" : "Character"}</button></section>`;
+  };
+  PW.variants.D = {
+    reset() { PW.ui.moment = ""; tab = "story"; },
+    render() {
+      WIDE = Math.max(640, innerWidth - 860);
+      const p = parts();
+      const body = tab === "story" ? story() : tab === "characters" ? cards("character", PW.S.characters, "id") : cards("lore", PW.S.lore, "key");
+      return `<nav class="pw-rail pw-story"><div class="pw-railtabs">${[["story", "Story"], ["characters", "Characters"], ["lore", "Lore"]].map(([k, n]) => `<button type="button" class="${k === tab ? "on" : ""}" data-act="storytab" data-k="${k}">${n}</button>`).join("")}</div><div class="pw-storylist">${body}</div></nav><div class="pw-mapcol">${p.now}${p.canvas}</div>${PW.editor()}`;
+    },
+    after(root) {
+      if (PW.ui.jump) {
+        const canvas = root.querySelector(".pw-canvas"), to = canvas.querySelector(".pw-pin.sel, .pw-rm.goal, .pw-area.goal") || canvas.querySelector(".pw-pins");
+        if (to) canvas.scrollTo({ top: to.closest(".pw-rm, .pw-area").getBoundingClientRect().top - canvas.getBoundingClientRect().top + canvas.scrollTop - 160 });
+      }
+      // A click on the map turns the story to the first place that it belongs to.
+      if (PW.sel && !PW.ui.jump && PW.shown !== PW.ui.lastShown) {
+        const list = root.querySelector(".pw-storylist"), box = list.getBoundingClientRect(), hits = [...list.querySelectorAll(".sel, .near")];
+        const seen = (el) => { const r = el.getBoundingClientRect(); return r.bottom > box.top && r.top < box.bottom; };
+        if (hits.length && !hits.some(seen)) hits[0].scrollIntoView({ block: "center" });
+      }
+      PW.ui.lastShown = PW.shown; PW.ui.jump = false;
+    },
+  };
+  PW.actions.storytab = (d) => (tab = d.k);
+  PW.actions.beat = (d) => { PW.ui.moment = PW.get("trigger", d.id).objective || ""; PW.ui.jump = true; PW.select("trigger", d.id); };
+  PW.actions["add-after"] = (d) => { const k = PW.add.objective(d.after); PW.ui.moment = k; PW.select("objective", k); };
 })();

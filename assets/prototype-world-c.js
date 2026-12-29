@@ -27,7 +27,7 @@
     const room = PW.get("room", t.was.room), scenes = [...t.nudges];
     const block = (title, body) => (body ? `<section><h4>${title}</h4>${body}</section>` : "");
     return `<aside class="pw-editor pw-brief" data-key="turn${ui.turn}"><header><b>Turn ${ui.turn + 1}: what the narrator reads</b><button type="button" class="pw-x" data-act="turn" data-i="-1" aria-label="Close">×</button></header><div class="pw-form">${map(t.was.room, t.was.seen)}
-      ${block("Room", PW.chip("room", t.was.room) + `<p>${esc(room.description || "No description yet.")}</p>`)}
+      ${block("Room", PW.chip("room", t.was.room) + `<p>${esc(room?.description || "No description yet.")}</p>`)}
       ${block("What is going on", t.briefing.map((o) => PW.chip("objective", o.key) + `<p>${esc(PW.get("objective", o.key).direction)}</p>`).join(""))}
       ${block("Hint on this turn", scenes.map((k) => PW.chip("trigger", k)).join(""))}
       ${block("Characters", `<div class="pw-chips">${[...new Set([...PW.S.characters.filter((c) => c.mode === "always_on").map((c) => c.id), ...t.was.characters])].map((c) => PW.chip("character", c)).join("")}</div>`)}

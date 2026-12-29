@@ -1,6 +1,6 @@
 // PROTOTYPE, throwaway. Question: how does a person who never sees JSON set up a whole World, from
 // its first Room to its last Objective, and see how the parts connect?
-// Three variants of the Worlds screen, switched with ?variant=A|B|C. Edits live in memory only.
+// Four variants of the Worlds screen, switched with ?variant=A|B|C|D. Edits live in memory only.
 (() => {
   const params = new URLSearchParams(location.search);
   if (!params.has("variant")) return;
@@ -22,8 +22,8 @@
     ["ethan_and_rosa", "3 · Friends and Clues"], ["the_night_meeting", "4 · The Night Meeting"],
     ["the_empty_chair", "5 · Missing"], ["the_valley_road", "6 · The Valley"]];
 
-  function shipped() {
-    const d = clone(window.PW_DATA);
+  function shipped(key) {
+    const d = clone(window.PW_DATA[key]);
     const rooms = d.regions.flatMap((r) => r.rooms.map((x) => ({ ...x, region: r.id, pos: d.pos[x.id] })));
     const regions = d.regions.map(({ rooms: _, ...r }) => r);
     let chapter = "";
@@ -37,6 +37,7 @@
       t.text = t.narration?.narration_prompt || t.nudge;
       t.loads = { characters: t.loads?.characters || [], lore: t.loads?.lore || [] };
     });
+    d.scenarios.forEach((s) => Object.assign(s, { objectives: s.objectives || [], characters: s.characters || [] }));
     return { world: d.world, scenarios: d.scenarios, regions, rooms, objectives: d.objectives, triggers: d.triggers, lore: d.lore, characters: d.characters, ways: d.ways };
   }
   const empty = () => ({
@@ -45,7 +46,7 @@
   });
 
   const PW = (window.PW = {
-    S: shipped(), blank: false, sel: null, variant: (params.get("variant") || "A").toUpperCase(), variants: {},
+    S: shipped("the_pk_girl"), from: "the_pk_girl", sel: null, variant: (params.get("variant") || "A").toUpperCase(), variants: {},
     esc, words, ui: { gaps: false }, actions: {}, clone,
   });
 
@@ -66,10 +67,11 @@
   PW.inPlace = (room, t) => (!t.room_id || t.room_id === room) && (!t.region_id || PW.get("room", room)?.region === t.region_id);
   PW.whenText = (t) => {
     const n = t.after || 0;
-    const parts = [n ? `after ${n} turn${n > 1 ? "s" : ""}` : "at once"];
+    const parts = t.objective ? [n ? `after ${n} turn${n > 1 ? "s" : ""}` : "at once"] : [];
+    if (t.character_id && t.requirement) parts.push((t.requirement.operator === "Eq" ? "before he meets " : "after he meets ") + PW.nameOf("character", t.character_id));
     if (t.room_id || t.region_id) parts.push("in " + PW.placeName(t.room_id || t.region_id));
     if (t.every) parts.push(`again every ${t.every}`);
-    return parts.join(" · ");
+    return parts.join(" · ") || "any time";
   };
   // The first words of a direction that are a condition the engine never reads.
   PW.hidden = (t) => {
@@ -130,8 +132,6 @@
       S.objectives.filter((o) => o.place && S.objectives.some((p) => p !== o && p.place && p.needs.length && p.needs.join() === o.needs.join())).map((o) => ["objective", o.key, ""]));
     add("A condition is hidden in the text", "The engine shows the text anyway. Only the AI reads the condition, so it can get it wrong.",
       S.triggers.filter((t) => PW.hidden(t)).map((t) => ["trigger", t.key, "“" + PW.hidden(t) + "…”"]), "ai");
-    add("The AI decides when this ends", "It reads a sentence after every turn and says yes or no.",
-      S.objectives.filter((o) => PW.endsBy(o) === "ai").map((o) => ["objective", o.key, ""]), "ai");
     return out;
   };
   // The player can be where the Objective points, where the one before it left him, or next door.
@@ -253,7 +253,6 @@
     const rest = PW.S[list].filter((x) => !ids.includes(x[key]) && !(type === PW.sel?.type && x[key] === PW.sel.id));
     return `<div class="pw-chips">${ids.map((id) => chip(type, id, `<button type="button" class="pw-x" data-act="unlink" data-path="${path}" data-id="${esc(id)}" aria-label="Remove ${esc(PW.nameOf(type, id))}">×</button>`)).join("")}<select class="pw-addlink" data-link="${path}" aria-label="${addLabel}"><option value="">+ ${addLabel}</option>${options(rest.map((x) => [x[key], PW.nameOf(type, x[key])]), null)}</select></div>`;
   };
-  const isNew = `<span class="pw-new" title="The World files cannot hold this yet.">not in the engine yet</span>`;
   const sceneRow = (t) => `<button type="button" class="pw-scene" data-act="select" data-type="trigger" data-id="${t.key}">${icon("trigger", t.key)}<b>${esc(t.name)}</b><span>${esc(PW.whenText(t))}</span></button>`;
   const addButtons = (attrs) => `<div class="pw-row"><button type="button" class="pw-add" data-act="add-trigger" data-kind="event" ${attrs}>+ Event</button><button type="button" class="pw-add" data-act="add-trigger" data-kind="nudge" ${attrs}>+ Nudge</button></div>`;
 
@@ -288,7 +287,7 @@
       const radio = (v, label, body, mark = "") => `<div class="pw-option${ends === v ? " on" : ""}"><label class="pw-check"><input type="radio" name="ends" data-ends="${v}"${ends === v ? " checked" : ""}> ${label} ${mark}</label>${ends === v ? body : ""}</div>`;
       return field("Name", input("name", o.name, "Find the key")) + field("What is going on now", area("direction", o.direction, 5, "Who wants what, and why now?"), "The narrator reads this on every turn while this Objective is current. The player never does.") +
         `<div class="pw-field"><span>Comes after</span>${chips("needs", "objective", o.needs, "Objective")}</div>
-        <div class="pw-field"><span>It ends when</span>${radio("event", "an Event happens", select("done_by", [["", "Choose an Event"], ...PW.S.triggers.filter((t) => t.kind === "event" && (t.objective === o.key || t.key === o.done_by)).map((t) => [t.key, t.name])], o.done_by) + "<small>The engine decides. This cannot go wrong.</small>")}${radio("room", "the player reaches a place", place("done_room", o.done_room, "Choose a place") + "<small>The engine decides. This cannot go wrong.</small>", isNew)}${radio("ai", "the AI agrees that this is true", area("done_when", o.done_when, 3, "{{user}} has found the key.") + "<small>The AI decides after every turn. It can be early or late.</small>")}</div>
+        <div class="pw-field"><span>It ends when</span>${radio("event", "an Event happens", select("done_by", [["", "Choose an Event"], ...PW.S.triggers.filter((t) => t.kind === "event" && (t.objective === o.key || t.key === o.done_by)).map((t) => [t.key, t.name])], o.done_by) + "<small>The scene itself is the end.</small>")}${radio("ai", "this is true in the story", area("done_when", o.done_when, 3, "{{user}} has found the key.") + "<small>The AI reads the story after every turn and checks this.</small>")}</div>
         <div class="pw-two">${field("The arrow on the map leads to", place("place", o.place, "Nowhere"))}<div class="pw-field"><span>The map also shows</span>${chips("shows", "room", o.shows, "Room")}</div></div>
         <div class="pw-field"><span>If the player is stuck</span>${pulls.length ? `<p class="pw-ok">${pulls.map(esc).join(" · ")}</p>` : `<p class="pw-warn">Nothing helps. Add an arrow, a Nudge that repeats, or a late Event.</p>`}</div>
         <div class="pw-field"><span>What happens while it is current</span>${PW.scenesOf(o.key).map(sceneRow).join("") || "<p class='pw-none'>Nothing yet</p>"}${addButtons(`data-objective="${o.key}"`)}</div>
@@ -339,8 +338,10 @@
       return id;
     },
     objective(after) {
-      const key = newKey("objective"), last = after ?? PW.S.objectives.at(-1)?.key;
-      PW.S.objectives.push({ key, name: "", direction: "", done_when: "", needs: last ? [last] : [], material: [], shows: [], chapter: PW.S.objectives.at(-1)?.chapter || "1" });
+      const all = PW.S.objectives, key = newKey("objective"), last = after || all.at(-1)?.key, at = all.findIndex((o) => o.key === last) + 1;
+      // What came after the older Objective now comes after the new one.
+      all.forEach((o) => (o.needs = o.needs.map((k) => (k === last ? key : k))));
+      all.splice(at, 0, { key, name: "", direction: "", done_when: "", needs: last ? [last] : [], material: [], shows: [], chapter: all[at - 1]?.chapter || "" });
       if (!last) PW.S.scenarios.forEach((s) => !s.objectives.length && s.objectives.push(key));
       return key;
     },
@@ -397,10 +398,10 @@
       PW.select(null);
     },
     variant: (d) => go(d.to),
-    "world-shipped": () => load(false), "world-empty": () => load(true),
+    world: (d) => load(d.from),
     leave: () => { params.delete("variant"); location.search = params; },
   });
-  const load = (blank) => { PW.S = blank ? empty() : shipped(); PW.blank = blank; PW.ui = { gaps: false }; PW.select(null); PW.variants[PW.variant].reset?.(); };
+  const load = (from) => { PW.S = from ? shipped(from) : empty(); PW.from = from; PW.ui = { gaps: false }; PW.select(null); PW.variants[PW.variant].reset?.(); };
   const go = (v) => { PW.variant = v; params.set("variant", v); history.replaceState(null, "", "?" + params); PW.ui.gaps = false; };
 
   function setField(el) {
@@ -417,12 +418,13 @@
   // ---- shell ----
   const root = document.createElement("div");
   root.id = "pw";
-  const TITLE = { A: "Story board", B: "Map", C: "Walkthrough" };
+  const TITLE = { A: "Story board", B: "Map", C: "Walkthrough", D: "Story and map" }, ORDER = "ABCD";
+  const step = (n) => ORDER[(ORDER.indexOf(PW.variant) + n + ORDER.length) % ORDER.length];
   function render() {
     const V = PW.variants[PW.variant], count = PW.gaps().filter((g) => g.level === "gap").reduce((n, g) => n + g.items.length, 0);
     const html = `<header class="pw-top"><button type="button" class="pw-back" data-act="leave">Worlds</button><span class="pw-sep">›</span><button type="button" class="pw-title" data-act="select" data-type="world" data-id="${esc(PW.S.world.id)}">${esc(PW.S.world.name || "New World")}</button>${V.tools?.() || ""}<span class="pw-grow"></span><button type="button" class="pw-gaps${count ? " has" : ""}${PW.ui.gaps ? " on" : ""}" data-act="gaps">${count ? `${count} gap${count > 1 ? "s" : ""}` : "No gaps"}</button></header>
       <div class="pw-body pw-body-${PW.variant}">${V.render()}</div>
-      <div class="pw-switch"><button type="button" data-act="variant" data-to="${{ A: "C", B: "A", C: "B" }[PW.variant]}" aria-label="Previous">←</button><b>${PW.variant} · ${TITLE[PW.variant]}</b><button type="button" data-act="variant" data-to="${{ A: "B", B: "C", C: "A" }[PW.variant]}" aria-label="Next">→</button><i></i><button type="button" data-act="world-shipped" class="${PW.blank ? "" : "on"}">The PK Girl</button><button type="button" data-act="world-empty" class="${PW.blank ? "on" : ""}">Empty World</button></div>`;
+      <div class="pw-switch"><button type="button" data-act="variant" data-to="${step(-1)}" aria-label="Previous">←</button><b>${PW.variant} · ${TITLE[PW.variant]}</b><button type="button" data-act="variant" data-to="${step(1)}" aria-label="Next">→</button><i></i>${[["the_pk_girl", "The PK Girl"], ["redmist_estate", "Redmist Estate"], ["", "Empty World"]].map(([k, n]) => `<button type="button" data-act="world" data-from="${k}" class="${PW.from === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
     window.Idiomorph.morph(root, html, { morphStyle: "innerHTML" });
     // Morphing keeps what the person typed or chose, so set the values that the state now says.
     root.querySelectorAll("select").forEach((s) => { const o = [...s.options].findIndex((o) => o.hasAttribute("selected")); if (s !== document.activeElement || s.classList.contains("pw-addlink")) s.selectedIndex = Math.max(o, 0); });
@@ -457,7 +459,7 @@
   document.addEventListener("keydown", (e) => {
     if (!root.classList.contains("on") || e.target.closest?.("input,textarea,select,[contenteditable]")) return;
     if (e.key === "Escape") { PW.select(null); render(); }
-    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { const k = "ABC"; go(k[(k.indexOf(PW.variant) + (e.key === "ArrowRight" ? 1 : 2)) % 3]); render(); }
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { go(step(e.key === "ArrowRight" ? 1 : -1)); render(); }
   });
 
   document.addEventListener("DOMContentLoaded", () => {
