@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""ui SESSION look | click X Y | hover X Y | choose X Y "OPTION" | type "TEXT" | replace X Y "TEXT" | key NAME | scroll X Y AMOUNT"""
+import json, sys, urllib.request
+a = sys.argv[1:]
+if len(a) < 2: sys.exit(__doc__)
+b = {"session": a[0], "do": a[1]}; r = a[2:]
+if a[1] == "open": b["world"] = r[0] if r else "the_pk_girl"
+elif a[1] in ("click", "hover", "choose", "replace", "scroll"):
+    b["x"], b["y"] = r[:2]; b["text"] = r[2] if len(r) > 2 else ""
+elif r: b["text"] = r[0]
+print(urllib.request.urlopen("http://127.0.0.1:19448/", json.dumps(b).encode()).read().decode().strip())
