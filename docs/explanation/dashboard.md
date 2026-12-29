@@ -53,7 +53,7 @@ The costs: non-form refusals appear away from the clicked control (which is why 
 
 One shared script (`assets/dashboard-errors.js`) interprets every HTTP response and places every report. A new route needs no custom response parser.
 
-The server renders all request-sending controls and report slots inside screen parts, except for controls that must survive screen loads and tab switches. The shell (`assets/index.html`) holds `#notice`, the Action command form, the Autoplay form, and the Rewrite panel frame (`.rewrite-close`, `.rewrite-refusal`, and `#rewrite-form`). The Rewrite panel's header title, Clear chat, and chat controls come from the server in the `rewrite-panel` part, so Clear chat and the remove controls follow the Game's busy state without script; Close needs no server state and never mirrors it. Keeping the forms in the shell preserves typed text across polls.
+The server renders all request-sending controls and report slots inside screen parts, except for controls that must survive screen loads and tab switches. The shell (`assets/index.html`) holds `#notice`, the Action command form, the Autoplay form, and the Rewrite panel frame (`.rewrite-close`, `.rewrite-refusal`, and `#rewrite-form`). Keeping those frames in the shell preserves typed text across polls.
 
 ### Cannot act has more than one source
 
@@ -73,7 +73,7 @@ Write ahead runs after new Narration text is already visible, keeping the Game b
 
 ### A draft lives outside the screen
 
-Forms awaiting Save open in one modal `<dialog>` (`#edit-dialog`) outside every screen part. Screen loads never collide with typed form fields, and the page needs no field-dirty tracking. The Action input, Autoplay form, and Rewrite request form sit in the shell for the same reason; when a screen load moves the Rewrite panel to another Message, it keeps the unsent request text. The cost is that a modal dialog shows a snapshot from when it opened, and the last Save wins.
+Forms awaiting Save open in one modal `<dialog>` (`#edit-dialog`) outside every screen part. Screen loads never collide with typed form fields, and the page needs no field-dirty tracking. The Action input, Autoplay form, and Rewrite request form sit in the shell for the same reason. The cost is that a modal dialog shows a snapshot from when it opened, and the last Save wins.
 
 The inline Message edit is the single draft inside a screen part, kept beside the story text it modifies. Its trade-off is a small set of dedicated rules:
 

@@ -232,7 +232,7 @@ func TestMigration14FailureKeepsVersion13AndRows(t *testing.T) {
 	if version != 13 {
 		t.Fatalf("user_version = %d, want 13", version)
 	}
-	if got := lines(t, raw, "SELECT name FROM sqlite_master WHERE name IN ('rewrite_requests_per_swipe','rewrite_drafts_per_swipe')"); len(got) != 0 {
+	if got := lines(t, raw, "SELECT name FROM sqlite_master WHERE name IN ('rewrite_requests_before_per_swipe','rewrite_drafts_before_per_swipe')"); len(got) != 0 {
 		t.Fatalf("migration 14 left renamed tables behind: %v", got)
 	}
 	for table, order := range orders {

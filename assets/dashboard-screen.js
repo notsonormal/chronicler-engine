@@ -359,77 +359,6 @@ async function loadScreen() {
   }
 }
 
-const HTMX_REQUEST_ATTRS = ["get", "post", "put", "delete", "patch"].flatMap((verb) => [
-  "hx-" + verb,
-  "data-hx-" + verb,
-]);
-
-function htmxRequestSignature(node) {
-  if (!node || node.nodeType !== 1) return "";
-  return HTMX_REQUEST_ATTRS.map((name) =>
-    node.hasAttribute(name) ? name + "=" + node.getAttribute(name) : "",
-  )
-    .filter(Boolean)
-    .join("|");
-}
-
-function keepsSubtree(node) {
-  if (loadKeeps(node)) return true;
-  if (node.nodeType !== 1) return false;
-  if (node.querySelector("[data-editing]")) return true;
-  for (const active of requestsInFlight.keys()) {
-    if (node.contains(active)) return true;
-  }
-  return false;
-}
-
-function copyKeptAttributes(oldNode, fresh) {
-  const keep = oldNode.getAttribute("data-keep");
-  if (!keep) return;
-  for (const name of keep.split(/\s+/)) {
-    if (!name || !oldNode.hasAttribute(name)) continue;
-    fresh.setAttribute(name, oldNode.getAttribute(name));
-  }
-}
-
-function focusPathIn(node) {
-  const focused = document.activeElement;
-  if (!focused || !node.contains(focused)) return null;
-  const path = [];
-  let current = focused;
-  while (current && current !== node) {
-    const parent = current.parentElement;
-    if (!parent) return null;
-    path.unshift(Array.prototype.indexOf.call(parent.children, current));
-    current = parent;
-  }
-  return path;
-}
-
-function childAtPath(node, path) {
-  let current = node;
-  for (const index of path) {
-    current = current && current.children[index];
-  }
-  return current || null;
-}
-
-function replaceMismatchedNodes(replacements, plan) {
-  for (const { oldNode, newNode } of replacements) {
-    if (!oldNode.parentNode) continue;
-    const focusPath = focusPathIn(oldNode);
-    const fresh = newNode.cloneNode(true);
-    copyKeptAttributes(oldNode, fresh);
-    oldNode.replaceWith(fresh);
-    if (!focusPath) continue;
-    const target = childAtPath(fresh, focusPath);
-    if (target && typeof target.focus === "function") {
-      target.focus({ preventScroll: true });
-      if (plan && !plan.focused.isConnected) plan.focused = target;
-    }
-  }
-}
-
 function morphParts(parts, body, response, loadNumber) {
   const answer = document.createElement("template");
   answer.innerHTML = body;
@@ -442,23 +371,14 @@ function morphParts(parts, body, response, loadNumber) {
   const names = written.map((part) => part.dataset.part);
   fireScreenEvent("screen:beforemorph", { parts: names });
   const plans = written.map((part) => planFocusAfterLoad(part));
-  written.forEach((part, index) => {
-    const replacements = [];
-    Idiomorph.morph(part, templates.get(part.dataset.part).innerHTML, {
-      morphStyle: "innerHTML",
-      callbacks: {
-        beforeNodeMorphed(oldNode, newNode) {
-          if (Idiomorph.defaults.callbacks.beforeNodeMorphed(oldNode, newNode) === false) {
-            return false;
-          }
-          if (htmxRequestSignature(oldNode) === htmxRequestSignature(newNode)) return;
-          if (keepsSubtree(oldNode)) return false;
-          replacements.push({ oldNode: oldNode, newNode: newNode.cloneNode(true) });
-          return false;
-        },
-      },
+  written.forEach((part) => {
+    // After the morph, htmx.process(part) no longer finds a control that lost its route, and that
+    // control would keep posting the old one.
+    const routed = part.querySelectorAll("[hx-get], [hx-post]");
+    Idiomorph.morph(part, templates.get(part.dataset.part).innerHTML, { morphStyle: "innerHTML" });
+    routed.forEach((control) => {
+      if (control.isConnected) htmx.process(control);
     });
-    replaceMismatchedNodes(replacements, plans[index]);
     htmx.process(part);
   });
   written.forEach((part, index) => applyFocusPlan(part, plans[index]));

@@ -195,7 +195,6 @@ func busyScenarios() []scenario {
 				{"DraftShow", jobspec.WordsDraftShow, c.Eng.DraftShow(ctx, ref, old, 1)},
 				{"DraftUse", jobspec.WordsDraftUse, c.Eng.DraftUse(ctx, ref, old, 1)},
 				{"RemoveChatRequest", jobspec.WordsChatRemove, c.Eng.RemoveChatRequest(ctx, ref, old, 1)},
-				{"ClearChat", jobspec.WordsChatClear, c.Eng.ClearChat(ctx, ref, old)},
 				{"ChangeRoom", jobspec.WordsChangeRoom, c.Eng.ChangeRoom(ctx, ref, old, rules.RoomChoice{ExistingRoomID: "cellar"})},
 			} {
 				c.Refused(rc.name, rc.r, 409, jobspec.ReasonLastChanged, lead+rc.words+".", jobspec.LastChangedWhy)

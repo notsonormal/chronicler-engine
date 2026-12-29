@@ -40,9 +40,6 @@ func (stub) DraftUse(context.Context, jobspec.GameRef, jobspec.MessageID, jobspe
 func (stub) RemoveChatRequest(context.Context, jobspec.GameRef, jobspec.MessageID, jobspec.RequestID) jobspec.Reply {
 	return no()
 }
-func (stub) ClearChat(context.Context, jobspec.GameRef, jobspec.MessageID) jobspec.Reply {
-	return no()
-}
 func (stub) Edit(context.Context, jobspec.GameRef, jobspec.MessageID, string) jobspec.Reply {
 	return no()
 }

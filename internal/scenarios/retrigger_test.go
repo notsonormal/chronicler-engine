@@ -477,7 +477,6 @@ func TestRequestNamingNoLastMessageIsInvalid(t *testing.T) {
 		{"/rewrite/show", nil, "The Draft was not shown: The request names no Message."},
 		{"/rewrite/use", nil, "The Draft was not used: The request names no Message."},
 		{"/rewrite/remove", url.Values{"request": {"1"}}, "The request was not removed: The request names no Message."},
-		{"/rewrite/clear", nil, "The chat was not cleared: The request names no Message."},
 	} {
 		if tc.form == nil {
 			tc.form = url.Values{}

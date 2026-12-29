@@ -6,18 +6,17 @@ Endpoints:
 - `POST /rewrite/show`, with the form fields `message` and `draft`: the id of a Draft in the Rewrite chat of the active Swipe of that Message
 - `POST /rewrite/use`, with the form fields `message` and `draft`
 - `POST /rewrite/remove`, with the form fields `message` and `request`: the id of a Request in the Rewrite chat of the active Swipe of that Message
-- `POST /rewrite/clear`, with the form field `message`
 - `GET /screen?parts=rewrite-panel&rewrite_message=<id>`
 - `GET /changes`
 - The routes that change the last Message or the Game while a chat exists: `POST /action`, `POST /swipe/new`, `POST /message/:id/swipe/:index`, `POST /history/:id`, `POST /history/delete`, `POST /reset`, `POST /games/:id/switch`, `POST /games/:id/delete` and `POST /status/reset-busy`
 
-Each Swipe of each Message can have one Rewrite chat. A Rewrite chat holds the requests of the player for that Swipe and the Drafts that answer them, in order. A request has zero or more Drafts, and one of them is the shown Draft. The chat so far is each request with its shown Draft. A new Swipe starts with no Rewrite chat: a Retry, a use of a Draft and a Swipe switch show the chat of the active Swipe, and the chat of each earlier Swipe stays on the Swipe it came from. An edit of a Swipe's text keeps its chat. A delete of a Message deletes the chats of every Swipe of that Message.
+Each Swipe of each Message can have one Rewrite chat. A Rewrite chat holds the requests of the player for that Swipe and the Drafts that answer them, in order. A request has zero or more Drafts, and one of them is the shown Draft. The chat so far is each request with its shown Draft. A new Swipe starts with no Rewrite chat. After a Retry, a use of a Draft or a Swipe switch, the panel shows the chat of the active Swipe. Each other Swipe keeps its chat. An edit of a Swipe's text keeps its chat. A delete of a Message deletes the chats of every Swipe of that Message.
 
-`POST /rewrite` adds a request to the Rewrite chat of the active Swipe of the last Message and starts a Draft Job for that Swipe. `POST /rewrite/new-draft` starts a Draft Job for the last request of the active Swipe again. The arrow after the last Draft sends it. `POST /rewrite/show` makes another Draft of the last request of the active Swipe the shown one. `POST /rewrite/use` starts the Job that makes a Draft a Swipe: the new Swipe becomes active with an empty chat, and the old chat, marked with its Used Draft, stays on the Swipe it came from. `POST /rewrite/remove` removes the named request and every later request of the active Swipe's chat. `POST /rewrite/clear` removes every request of the active Swipe's chat through the same removal from its first request. Neither removal changes a Swipe, the text of a Swipe or the failure line, and neither starts a Job. A request or Draft of another Swipe is not in the active Swipe's chat.
+`POST /rewrite` adds a request to the Rewrite chat of the active Swipe of the last Message and starts a Draft Job for that Swipe. `POST /rewrite/new-draft` starts a Draft Job for the last request of the active Swipe again. The arrow after the last Draft sends it. `POST /rewrite/show` makes another Draft of the last request of the active Swipe the shown one. `POST /rewrite/use` starts the Job that makes a Draft a Swipe. The new Swipe becomes active with an empty chat. The old chat stays on its Swipe, and its Draft is marked used. `POST /rewrite/remove` removes the named request and every later request of the active Swipe's chat. Clear chat sends it for the first request. A removal changes no Swipe, no text and no failure line, and starts no Job.
 
-The panel part renders the header, the Rewrite chat of the active Swipe of the Message that `rewrite_message` names, and the Swipe number and count of that Message. The header holds Clear chat while the chat holds a request, and each request holds a remove control; both are disabled while the Game is busy. When the story of the active Game does not hold that Message, the panel part renders the last Message of that story instead, and names that Message in `data-message`. With no active Game the panel part renders empty. The six routes refuse a Message that is no longer the last one, and the Rewrite chat stays on screen.
+The panel part renders the header, the text of the active Swipe and its Rewrite chat, for the Message that `rewrite_message` names. When that Message has more than one Swipe, the header names the number of the active Swipe and the count. The header holds Clear chat while the chat holds a request, and each request holds a remove control. Both are disabled while the Game is busy. When the story of the active Game does not hold that Message, the panel part renders the last Message of that story instead, and names that Message in `data-message`. With no active Game the panel part renders empty. The `/rewrite` routes refuse a Message that is no longer the last one, and the Rewrite chat stays on screen.
 
-The six routes are Game-bound, so the Game header check of `docs/specs/screen.md` I.4 applies to each. A refusal starts with the words of its route:
+The `/rewrite` routes are Game-bound, so the Game header check of `docs/specs/screen.md` I.4 applies to each. A refusal starts with the words of its route:
 
 | Route | Words of the route |
 |---|---|
@@ -26,7 +25,6 @@ The six routes are Game-bound, so the Game header check of `docs/specs/screen.md
 | `POST /rewrite/show` | the Draft was not shown |
 | `POST /rewrite/use` | the Draft was not used |
 | `POST /rewrite/remove` | the request was not removed |
-| `POST /rewrite/clear` | the chat was not cleared |
 
 ## Scenarios
 
@@ -340,10 +338,10 @@ And the body is one line, "The Draft was not started: The chat has no request ye
 And the Game is idle
 ```
 
-#### Scenario 24: A show or a use of a Draft that the active Swipe's chat does not hold is refused
+#### Scenario 24: A show, a use or a remove that names no Draft or request of the active Swipe's chat is refused
 
 ```gherkin
-Given a Game whose last Narration has an active Swipe whose chat has one request and its Draft
+Given a Game whose last Narration has a chat with one request and its Draft
 When the client POST /rewrite/show and POST /rewrite/use with draft set to an id that no Draft of that chat has
 Then each response is 400
 And the bodies are "The Draft was not shown: Draft not found." and "The Draft was not used: Draft not found."
@@ -593,7 +591,6 @@ When the client sends one of these, each on a fresh server, and waits until the 
 | POST /rewrite/show                  |
 | POST /rewrite/use, with Options off |
 | POST /rewrite/remove                |
-| POST /rewrite/clear                 |
 Then the response status is 200
 And the `revision` of GET /changes went up
 ```
@@ -675,25 +672,24 @@ And the Narration's Swipes and the failure line are unchanged
 And no model call ran
 When the client sends the same POST /rewrite/remove again
 Then the response is 400 with one line, "The request was not removed: Request not found."
-When the client POST /rewrite/remove on another Swipe of that Narration with the id of "One"
+When the client POST /swipe/new for that Narration and the Retry is done
+And the client POST /rewrite/remove with the id of "One"
 Then the response is 400 with one line, "The request was not removed: Request not found."
 And the first Swipe still shows "One"
 ```
 
-#### Scenario 50: Clearing the chat removes every request of the active Swipe and keeps other Swipes, failure line and Swipes
+#### Scenario 50: Removing the first request empties the chat of the active Swipe and keeps the other Swipe's chat
 
 ```gherkin
 Given a Game whose last Narration has two Swipes, the second active with the request "Third" and its Draft, and the first with two requests
 And a failure line
-When the client POST /rewrite/clear for that Narration
+When the client POST /rewrite/remove with the id of "Third"
 Then the response is 200 with an empty body
 And the revision went up
 And the active Swipe's Rewrite chat is empty
 And both Swipes keep their texts and the second stays active
 And the failure line is unchanged
 And no model call ran
-When the client POST /rewrite/clear again for the empty chat
-Then the response is 400 with one line, "The chat was not cleared: The chat has no request yet."
 When the client switches the Narration to its first Swipe
 Then the first Swipe shows its two requests
 ```
@@ -726,10 +722,10 @@ And the first Swipe's Rewrite chat is empty
 
 ## Properties
 
-These properties hold across every request of the six routes, and are observable through HTTP.
+These properties hold across every request of the `/rewrite` routes, and are observable through HTTP.
 
 - **I.1** A Draft Job always ends: the generation status then reads Idle or an error, never a step.
 - **I.2** A Draft Job writes no Message, no Swipe, no Swipe state and no dock record. Its only write to the story is the memory entries of Scenario 29 of `docs/specs/story_memory.md`.
-- **I.3** Of the six routes, only `POST /rewrite/use` adds a Swipe. It adds exactly one, to the last Message, and makes it active. It changes the text of no Swipe. `POST /rewrite/remove` and `POST /rewrite/clear` change no Swipe.
+- **I.3** Of the `/rewrite` routes, only `POST /rewrite/use` adds a Swipe. It adds exactly one, to the last Message, and makes it active. It changes the text of no Swipe.
 - **I.4** The requests of a Rewrite chat never reach a prompt other than a Draft prompt.
 - **I.5** A refused request adds nothing to the Rewrite chat and starts no Job. A request or Draft that belongs to another Swipe is treated as not found.

@@ -42,7 +42,6 @@ var requestWords = map[jobspec.Request]string{
 	jobspec.RequestDraftShow:        jobspec.WordsDraftShow,
 	jobspec.RequestDraftUse:         jobspec.WordsDraftUse,
 	jobspec.RequestRewriteRemove:    jobspec.WordsChatRemove,
-	jobspec.RequestRewriteClear:     jobspec.WordsChatClear,
 	jobspec.RequestEdit:             jobspec.WordsEdit,
 	jobspec.RequestDelete:           "the Message was not deleted",
 	jobspec.RequestSwipeSwitch:      "the swipe was not switched",

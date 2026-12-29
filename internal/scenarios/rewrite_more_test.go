@@ -7,6 +7,7 @@ import (
 	"html"
 	"net/url"
 	"slices"
+	"reflect"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -701,6 +702,13 @@ func TestRewriteChatWritesRaiseRevision(t *testing.T) {
 				postUseDraftOK(t, a, narr, firstReqDraftID(t, a, narr, 1))
 			},
 		},
+		{
+			name: "post_remove",
+			run: func(t *testing.T, a *harness.App, narr ident.MessageID) {
+				request := rewriteChatOf(t, a, narr).Requests[0].ID
+				postExpectEmpty200(t, a, "/rewrite/remove", url.Values{"message": {fmt.Sprint(narr)}, "request": {fmt.Sprint(request)}})
+			},
+		},
 	}
 
 	for _, tc := range cases {
@@ -954,6 +962,7 @@ func TestRemoveRequestRemovesItAndLaterRequestsOnActiveSwipeOnly(t *testing.T) {
 	}
 	beforeStamp, _ := changesStamp(t, a)
 	_, beforeRev := changesStamp(t, a)
+	beforeSwipes := storedMessage(t, a, narr.ID).Swipes
 	beforeRows := len(a.Rows())
 	beforeCalls := len(a.Model.Requests())
 
@@ -974,6 +983,9 @@ func TestRemoveRequestRemovesItAndLaterRequestsOnActiveSwipeOnly(t *testing.T) {
 	}
 	if status := a.Status(); !strings.Contains(status, "planted failure.") {
 		t.Fatalf("remove changed the failure line: %s", status)
+	}
+	if after := storedMessage(t, a, narr.ID).Swipes; !reflect.DeepEqual(after, beforeSwipes) {
+		t.Fatalf("remove changed the Swipes: %+v -> %+v", beforeSwipes, after)
 	}
 	chat = rewriteChatOf(t, a, narr.ID)
 	if len(chat.Requests) != 1 || chat.Requests[0].ID != reqOne.ID || len(chat.Requests[0].Drafts) != len(reqOne.Drafts) {
@@ -1018,7 +1030,7 @@ func TestRemoveRequestRemovesItAndLaterRequestsOnActiveSwipeOnly(t *testing.T) {
 }
 
 // [docs/specs/rewrite.md] SCENARIO: 50
-func TestClearChatRemovesTheActiveSwipeChatAndKeepsOtherSwipesAndFailureLine(t *testing.T) {
+func TestRemovingTheFirstRequestEmptiesTheActiveSwipeChatOnly(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	a.Model.Queue("narration",
@@ -1049,9 +1061,10 @@ func TestClearChatRemovesTheActiveSwipeChatAndKeepsOtherSwipesAndFailureLine(t *
 	_, beforeRev := changesStamp(t, a)
 	beforeCalls := len(a.Model.Requests())
 
-	rec := a.Post("/rewrite/clear", msgForm(narr.ID))
+	first := rewriteChatOf(t, a, narr.ID).Requests[0].ID
+	rec := a.Post("/rewrite/remove", url.Values{"message": {fmt.Sprint(narr.ID)}, "request": {fmt.Sprint(first)}})
 	if rec.Code != 200 || rec.Body.Len() != 0 {
-		t.Fatalf("POST /rewrite/clear = %d %q", rec.Code, rec.Body)
+		t.Fatalf("POST /rewrite/remove = %d %q", rec.Code, rec.Body)
 	}
 	afterStamp, afterRev := changesStamp(t, a)
 	if afterRev <= beforeRev || rec.Header().Get("X-Revision") != afterStamp {
@@ -1073,13 +1086,6 @@ func TestClearChatRemovesTheActiveSwipeChatAndKeepsOtherSwipesAndFailureLine(t *
 	}
 	if panel := rewritePanelHTML(t, a, narr.ID); strings.Contains(panel, "Third") || strings.Contains(panel, "Draft C.") {
 		t.Fatalf("panel after clear = %s", panel)
-	}
-	empty := a.Post("/rewrite/clear", msgForm(narr.ID))
-	if empty.Code != 400 {
-		t.Fatalf("clear of empty chat = %d %s", empty.Code, empty.Body)
-	}
-	if lines := errorLines(t, empty.Body.String()); len(lines) != 1 || lines[0] != "The chat was not cleared: The chat has no request yet." {
-		t.Fatalf("empty clear lines = %q", lines)
 	}
 	switchSwipe(t, a, narr.ID, 0)
 	if chat := rewriteChatOf(t, a, narr.ID); len(chat.Requests) != 2 {
@@ -1227,6 +1233,9 @@ func TestRetryGivesNewSwipeEmptyChatAndNextDraftPromptOmitsEarlierSwipe(t *testi
 		t.Fatalf("<CurrentText> = %q (ok=%v)", cur, ok)
 	}
 	panel := html.UnescapeString(rewritePanelHTML(t, a, narr.ID))
+	if !strings.Contains(panel, "Darker") || !strings.Contains(panel, "Later draft.") {
+		t.Fatalf("new Swipe does not show its own chat:\n%s", panel)
+	}
 	if strings.Contains(panel, "Shorter") || strings.Contains(panel, "Earlier draft.") {
 		t.Fatalf("new Swipe shows the earlier Swipe's chat:\n%s", panel)
 	}

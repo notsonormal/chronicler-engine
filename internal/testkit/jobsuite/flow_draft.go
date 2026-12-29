@@ -247,7 +247,7 @@ func draftScenarios() []scenario {
 				c.T.Errorf("a reset leaves a chat or a story: %q", c.Store.Peek(active).Kinds())
 			}
 		}},
-		{Name: "remove_and_clear_take_requests_off_the_active_swipe_only", Covers: "R21b", Run: func(c *check) {
+		{Name: "remove_takes_requests_off_the_active_swipe_only", Covers: "R21b", Run: func(c *check) {
 			g := c.A()
 			c.SendTyped("go")
 			c.RewriteOK("one")
@@ -268,14 +268,13 @@ func draftScenarios() []scenario {
 				c.T.Errorf("RemoveChatRequest called the model")
 			}
 			c.Refused("remove of a gone request", c.RemoveRequest(second), 400, jobspec.ReasonInvalid, jobspec.ChatRemoveNotFound)
-			c.Accepted("ClearChat", c.ClearChat())
+			c.Accepted("remove of the first request", c.RemoveRequest(first))
 			c.Settle()
 			if m := c.LastMessage(g); len(m.Chat) != 0 || c.Text(g, 1) != text {
-				c.T.Errorf("after clearing the chat: %+v", m)
+				c.T.Errorf("after removing the first request: %+v", m)
 			}
-			c.Refused("clear of an empty chat", c.ClearChat(), 400, jobspec.ReasonInvalid, jobspec.ChatClearEmpty)
 			if len(c.Model.Calls()) != calls {
-				c.T.Errorf("ClearChat called the model")
+				c.T.Errorf("the remove of the first request called the model")
 			}
 			c.Accepted("Retry", c.Retry())
 			c.Settle()

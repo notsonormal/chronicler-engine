@@ -309,8 +309,8 @@ func TestEveryTemplateParsesAndRunsOnAPopulatedAndAnEmptyModel(t *testing.T) {
 	for _, want := range []string{
 		`<div class="rewrite-body" data-message="5" data-swipe="2" data-busy="false">`,
 		`<h2 class="rewrite-title" id="rewrite-title">Rewrite · Swipe 2 of 3</h2>`,
-		`<button type="button" class="rewrite-clear" hx-post="/rewrite/clear" hx-vals='{"message": 5}' hx-swap="none" hx-sync="this:drop" title="Clear the requests and Drafts of this Swipe">Clear chat</button>`,
-		`<div class="rewrite-turn-entry" id="rewrite-turn-2">`,
+		`<button type="button" class="rewrite-clear" hx-post="/rewrite/remove" hx-vals='{"message": 5, "request": 2}' hx-swap="none" hx-sync="this:drop" title="Clear the requests and Drafts of this Swipe">Clear chat</button>`,
+		`<li class="rewrite-turn" id="rewrite-turn-2">`,
 		`<div class="rewrite-request">Make it longer</div>`,
 		`<button type="button" class="rewrite-remove" hx-post="/rewrite/remove" hx-vals='{"message": 5, "request": 2}' hx-swap="none" hx-sync="this:drop" title="Remove this request and everything after it" aria-label="Remove this request and everything after it">`,
 		`<div class="rewrite-current">Old &lt;text&gt;.</div>`,

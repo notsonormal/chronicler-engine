@@ -19,7 +19,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
-var rewriteTurnRe = regexp.MustCompile(`(?s)<li class="rewrite-turn">(.*?)</li>`)
+var rewriteTurnRe = regexp.MustCompile(`(?s)<li class="rewrite-turn"[^>]*>(.*?)</li>`)
 
 func rewritePanelHTML(t *testing.T, a *harness.App, msgID ident.MessageID) string {
 	t.Helper()

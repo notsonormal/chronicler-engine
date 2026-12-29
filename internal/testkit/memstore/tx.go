@@ -271,7 +271,6 @@ func (t *playTx) activeChat(msgID ident.MessageID) (chatKey, story.RewriteChat, 
 	if !ok {
 		c = story.RewriteChat{MessageID: msgID}
 	}
-	c.MessageID = msgID
 	return k, c, nil
 }
 

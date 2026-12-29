@@ -327,7 +327,6 @@ func writeCalls() []busyCall {
 		{"DraftShow", jobspec.WordsDraftShow, func(c *check) jobspec.Reply { return c.DraftShow(1) }},
 		{"DraftUse", jobspec.WordsDraftUse, func(c *check) jobspec.Reply { return c.DraftUse(1) }},
 		{"RemoveChatRequest", jobspec.WordsChatRemove, func(c *check) jobspec.Reply { return c.RemoveRequest(1) }},
-		{"ClearChat", jobspec.WordsChatClear, func(c *check) jobspec.Reply { return c.ClearChat() }},
 		{"Edit", jobspec.WordsEdit, func(c *check) jobspec.Reply { return c.Edit(c.Last(), "changed") }},
 		{"Delete", "", func(c *check) jobspec.Reply { return c.Delete() }},
 		{"SwitchSwipe", "", func(c *check) jobspec.Reply { return c.SwitchSwipe(1) }},

@@ -261,11 +261,6 @@ func (w *World) RemoveRequest(id jobspec.RequestID) jobspec.Reply {
 	return w.Eng.RemoveChatRequest(context.Background(), w.ref(), w.Last(), id)
 }
 
-func (w *World) ClearChat() jobspec.Reply {
-	w.T.Helper()
-	return w.Eng.ClearChat(context.Background(), w.ref(), w.Last())
-}
-
 // Edit edits a Message.
 func (w *World) Edit(m jobspec.MessageID, text string) jobspec.Reply {
 	w.T.Helper()

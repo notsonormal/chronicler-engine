@@ -2213,7 +2213,6 @@ input[type="checkbox"]:focus {
 }
 
 .rewrite-close {
-    flex: none;
     position: absolute;
     top: var(--spacing-sm);
     right: var(--rewrite-panel-pad);
@@ -2304,11 +2303,7 @@ input[type="checkbox"]:focus {
 }
 
 .rewrite-turn {
-    display: block;
     margin-top: var(--spacing-md);
-}
-
-.rewrite-turn-entry {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-sm);
@@ -2337,7 +2332,6 @@ input[type="checkbox"]:focus {
     flex-shrink: 0;
     width: 28px;
     height: 28px;
-    margin-top: 0;
     padding: 0;
     display: inline-flex;
     align-items: center;
@@ -2640,7 +2634,6 @@ input[type="checkbox"]:focus {
     }
 
     .rewrite-panel {
-        --rewrite-panel-pad: var(--spacing-sm);
         --rewrite-close-gap: 6px;
     }
 

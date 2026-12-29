@@ -84,15 +84,3 @@ func (s *server) removeRequest(w http.ResponseWriter, r *http.Request, game iden
 	ref := gameRefOf(game)
 	s.writeReply(w, ref, chatRemoveWords, s.Engine.RemoveChatRequest(r.Context(), ref, msgID, jobspec.RequestID(requestRaw)))
 }
-
-func (s *server) clearChat(w http.ResponseWriter, r *http.Request, game ident.GameID) {
-	if !s.parseForm(w, r, chatClearWords) {
-		return
-	}
-	msgID, ok := s.parseOptionalLastMessage(w, r, chatClearWords)
-	if !ok {
-		return
-	}
-	ref := gameRefOf(game)
-	s.writeReply(w, ref, chatClearWords, s.Engine.ClearChat(r.Context(), ref, msgID))
-}

@@ -439,18 +439,6 @@ func (e *Engine) DraftUse(ctx context.Context, ref jobspec.GameRef, last jobspec
 	return e.answer()
 }
 
-// removeChatRequest writes the removal under e.mu. The caller checked that request is in the
-// active Swipe's chat while e.mu was held, and every engine write takes e.mu, so the store
-// cannot lose it before this update.
-func (e *Engine) removeChatRequest(ctx context.Context, g *gameState, msg jobspec.Message, r jobspec.Request, request jobspec.RequestID) jobspec.Reply {
-	if err := e.update(ctx, g, func(tx jobspec.Tx) error {
-		return tx.RemoveChatRequest(ctx, g.id, msg.ID, request)
-	}); err != nil {
-		return e.notSaved(r, err)
-	}
-	return e.answer()
-}
-
 // RemoveChatRequest removes a request and every later request of the active Swipe's chat (R21b).
 func (e *Engine) RemoveChatRequest(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, request jobspec.RequestID) jobspec.Reply {
 	const r = jobspec.RequestRewriteRemove
@@ -472,20 +460,12 @@ func (e *Engine) RemoveChatRequest(ctx context.Context, ref jobspec.GameRef, las
 	if !found {
 		return e.refuse(400, jobspec.ReasonInvalid, jobspec.ChatRemoveNotFound)
 	}
-	return e.removeChatRequest(ctx, g, msg, r, request)
-}
-
-func (e *Engine) ClearChat(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID) jobspec.Reply {
-	const r = jobspec.RequestRewriteClear
-	g, _, msg, rep := e.idleLastMsg(ctx, ref, last, 0, false, r)
-	if rep != nil {
-		return *rep
+	if err := e.update(ctx, g, func(tx jobspec.Tx) error {
+		return tx.RemoveChatRequest(ctx, g.id, msg.ID, request)
+	}); err != nil {
+		return e.notSaved(r, err)
 	}
-	defer e.mu.Unlock()
-	if len(msg.Chat) == 0 {
-		return e.refuse(400, jobspec.ReasonInvalid, jobspec.ChatClearEmpty)
-	}
-	return e.removeChatRequest(ctx, g, msg, r, msg.Chat[0].ID)
+	return e.answer()
 }
 
 // Edit saves new text of a Message (R26).

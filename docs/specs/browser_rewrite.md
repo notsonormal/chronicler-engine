@@ -4,7 +4,7 @@ Endpoint: browser DOM.
 
 The HTTP side of the panel is in [rewrite.md](rewrite.md).
 
-The Rewrite panel is `#rewrite-panel`. Its `rewrite-panel` part renders the panel header and the chat of the active Swipe of the Message whose Rewrite control opened it. The server renders the title and Clear chat in the header; Clear chat shows when the active Swipe's chat holds a request. The title reads "Rewrite · Swipe X of Y", or "Rewrite" when the Message has one Swipe. The shell holds `.rewrite-close`, so Close stays available while the part loads or after a failed load, and Clear chat sits directly to its left.
+The Rewrite panel is `#rewrite-panel`. The Rewrite control of a Message opens the panel on that Message. The `rewrite-panel` part renders the header and the chat of the active Swipe of the Message that the panel is on. The header holds the title and Clear chat. The title reads "Rewrite · Swipe X of Y", or "Rewrite" when the Message has one Swipe. Clear chat shows when the chat holds a request, and sits directly left of `.rewrite-close`. `.rewrite-close` stays available while the part loads and after a failed load.
 
 The panel closes only with `.rewrite-close`, or when no Game is active. When its Message is no longer in the story of the active Game, it moves to the last Message of that story. Requests sit on one side and Drafts on the other. Any refusal from the panel's controls shows its first line in `.rewrite-refusal`, with the chat still on screen.
 
@@ -122,7 +122,7 @@ Examples:
 | clicks the right arrow of the newest Draft | The last Message changed, so the Draft was not started. |
 | clicks the left arrow of .rewrite-arrows | The last Message changed, so the Draft was not shown. |
 | clicks a .rewrite-use | The last Message changed, so the Draft was not used. |
-| clicks Clear chat | The last Message changed, so the chat was not cleared. |
+| clicks Clear chat | The last Message changed, so the request was not removed. |
 | clicks a .rewrite-remove | The last Message changed, so the request was not removed. |
 ```
 
@@ -162,7 +162,7 @@ And that Draft carries .rewrite-used, and it has no .rewrite-use
 
 ### The story changes under the panel
 
-#### Scenario 11: A Retry, a Swipe switch or an edit keeps the panel on each Swipe's own chat
+#### Scenario 11: After a Retry, a Swipe switch or an edit, the panel stays open and shows the chat of the active Swipe
 
 ```gherkin
 Given #rewrite-panel is open on the last Narration, which has 2 Swipes
@@ -206,6 +206,8 @@ And it shows the chat of the new last Message, with .rewrite-current its text
 And the panel holds no request
 And #rewrite-request still holds "Keep this"
 And .visual-sidebar is still hidden
+When the client presses Enter in #rewrite-request
+Then the panel shows a Draft under the request "Keep this"
 When the client clicks .rewrite-close
 Then #rewrite-panel is hidden, and .visual-sidebar shows again
 ```
@@ -246,7 +248,9 @@ And Clear chat is hidden
 When the client switches the Narration to its first Swipe
 Then the title reads "Rewrite · Swipe 1 of 2"
 And Clear chat shows
-And at 375 px the title, Clear chat and close control stay on one row, inside the panel
+And at 1280, 768 and 375 px the title, Clear chat and the close control stay on one row, inside the panel
+And the title starts at the left edge of .rewrite-current
+And Clear chat, the close control and .rewrite-remove are each at least 28 px high and wide
 ```
 
 #### Scenario 17: Clear chat and the remove control act at once on the active Swipe's chat
@@ -256,6 +260,7 @@ Given #rewrite-panel is open on the last Narration with three requests "First", 
 Then each request carries a .rewrite-remove with the accessible name "Remove this request and everything after it"
 When the client clicks the .rewrite-remove of "Second"
 Then the panel shows only "First" and its Draft
+And #rewrite-request has focus
 And the story log shows no new Swipe
 When the client clicks Clear chat
 Then the panel shows no request and no Draft
@@ -297,9 +302,11 @@ And the panel holds no request
 ```gherkin
 Given #rewrite-panel is open on the last Narration of Game A, and its chat holds the request "Shorter"
 And a second saved Game B
+And #rewrite-request holds unsent text
 When the client switches to Game B
 Then #rewrite-panel is still open, and shows the last Message of Game B
 And the panel holds no request
+And #rewrite-request is empty
 When the client switches to Game A
 Then #rewrite-panel shows the last Message of Game A
 And the panel shows the request "Shorter"
@@ -314,7 +321,7 @@ Then #rewrite-panel is hidden
 And .visual-sidebar shows again
 ```
 
-#### Scenario 23: A slow answer for the old Message does not overwrite the panel after it opens another Message
+#### Scenario 23: A slow old load does not overwrite or hide the panel's new load
 
 ```gherkin
 Given #rewrite-panel is open on an older Narration, and the new last Message shows its Rewrite control
@@ -333,23 +340,7 @@ When the new load answers
 Then the panel shows the chat of that Message
 ```
 
-#### Scenario 24: A control whose htmx route changes is replaced and posts only its own action
-
-```gherkin
-Given #rewrite-panel is open, and its chat holds a request and its Draft
-When the client sends another request and its Draft arrives
-And the client clicks the .rewrite-diff-toggle of the first Draft
-Then the client sends no POST /rewrite/use
-And #notice and .rewrite-refusal are hidden
-And the first Draft shows its changes
-When the client clicks the .rewrite-use of the second Draft and the new Swipe becomes active
-And the client clicks .rewrite-close
-Then the client sends no POST /rewrite/clear
-And #rewrite-panel is hidden
-And #notice and .rewrite-refusal are hidden
-```
-
-#### Scenario 25: Close stays available while the panel loads and after a failed screen load
+#### Scenario 24: Close stays available while the panel loads and after a failed screen load
 
 ```gherkin
 Given #rewrite-panel is closed, and the next GET /screen is held
@@ -364,11 +355,12 @@ When the client clicks .rewrite-close
 Then #rewrite-panel is hidden
 ```
 
-#### Scenario 26: The panel uses the approved look
+#### Scenario 25: Clear chat on an old page removes nothing from the chat of another Swipe
 
 ```gherkin
-Given #rewrite-panel is open with a request and its Draft
-Then .rewrite-clear is 28 px high with the light orange fill
-And .rewrite-draft-label is the green accent
-And .rewrite-remove is a target of at least 28 px
+Given #rewrite-panel shows the chat of the second Swipe, and the first Swipe has its own chat
+And another tab switched the Message to its first Swipe
+When the client clicks Clear chat before the next screen load
+Then .rewrite-refusal shows "The request was not removed: Request not found."
+And the panel shows the chat of the first Swipe, with its request
 ```

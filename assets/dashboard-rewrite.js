@@ -15,6 +15,8 @@ function rewriteRequest() {
   return document.getElementById("rewrite-request");
 }
 
+// The Game that the unsent request text was typed for.
+let rewriteGame;
 let rewriteKnownKey = null;
 let rewriteKnownDraftIds = new Set();
 let rewriteSwapBefore = null;
@@ -26,8 +28,7 @@ function resetRewriteScrollState() {
 }
 
 function rewriteScroller(part) {
-  if (!part) return null;
-  return part.querySelector(".rewrite-scroll") || part;
+  return part ? part.querySelector(".rewrite-scroll") : null;
 }
 
 function rewriteKeyOf(body) {
@@ -45,6 +46,7 @@ function showRewriteOf(message) {
   const form = rewriteForm();
   if (!panel || !part || !form) return;
   const nextMessage = String(message);
+  rewriteGame = document.documentElement.dataset.game;
   const request = rewriteRequest();
   if (request && part.dataset.rewriteMessage !== nextMessage) request.value = "";
   panel.hidden = false;
@@ -162,7 +164,9 @@ document.body.addEventListener("htmx:beforeSend", function (evt) {
 
 document.body.addEventListener("htmx:afterRequest", function (evt) {
   const request = rewriteRequest();
-  if (evt.detail.successful && request && evt.detail.elt.matches(".rewrite-clear")) request.focus();
+  if (evt.detail.successful && request && evt.detail.elt.matches(".rewrite-clear, .rewrite-remove")) {
+    request.focus();
+  }
   if (evt.detail.elt !== rewriteForm()) return;
   if (evt.detail.successful && request) request.value = "";
   syncRewriteForm();
@@ -332,6 +336,10 @@ function syncRewritePanelTarget() {
     closeRewrite();
     return;
   }
+  const game = document.documentElement.dataset.game;
+  const request = rewriteRequest();
+  if (request && rewriteGame !== game) request.value = "";
+  rewriteGame = game;
   const rendered = body.dataset.message || "";
   const current = part.dataset.rewriteMessage || "";
   if (!rendered || rendered === current) return;
