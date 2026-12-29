@@ -10,7 +10,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// EntryKind distinguishes a keyed Character from a keyed Lore entry.
 type EntryKind string
 
 const (
@@ -18,7 +17,6 @@ const (
 	EntryLore      EntryKind = "lore"
 )
 
-// Label returns the display label for an entry kind.
 func (k EntryKind) Label() string {
 	if k == EntryCharacter {
 		return "Character"
@@ -26,24 +24,20 @@ func (k EntryKind) Label() string {
 	return "Lore"
 }
 
-// LoadedEntryKey uniquely identifies a keyed Character or Lore entry.
 type LoadedEntryKey struct {
 	Kind        EntryKind
 	CharacterID ident.CharacterID
 	LoreKey     ident.LoreKey
 }
 
-// CharacterEntryKey builds a LoadedEntryKey for a Character.
 func CharacterEntryKey(id ident.CharacterID) LoadedEntryKey {
 	return LoadedEntryKey{Kind: EntryCharacter, CharacterID: id}
 }
 
-// LoreEntryKey builds a LoadedEntryKey for a Lore entry.
 func LoreEntryKey(key ident.LoreKey) LoadedEntryKey {
 	return LoadedEntryKey{Kind: EntryLore, LoreKey: key}
 }
 
-// Compare orders Character keys before Lore keys, then lexicographically by id or key.
 func (k LoadedEntryKey) Compare(other LoadedEntryKey) int {
 	if k.Kind != other.Kind {
 		if k.Kind == EntryCharacter {
@@ -57,14 +51,12 @@ func (k LoadedEntryKey) Compare(other LoadedEntryKey) int {
 	return cmp.Compare(k.LoreKey, other.LoreKey)
 }
 
-// UnpromptedEntry describes a keyed entry matched in output text that was not in the prompt.
 type UnpromptedEntry struct {
 	Kind EntryKind
 	Key  string
 	Name string
 }
 
-// CharacterMode returns the Character's configured loading mode, defaulting to always-on.
 func (l Lorebook) CharacterMode(id ident.CharacterID) LoadingMode {
 	for _, rule := range l.CharacterModes {
 		if rule.CharacterID == id {
@@ -77,13 +69,10 @@ func (l Lorebook) CharacterMode(id ident.CharacterID) LoadingMode {
 	return LoadAlwaysOn
 }
 
-// IsCharacterKeyed reports whether the Character loads by key word or Trigger.
 func (l Lorebook) IsCharacterKeyed(id ident.CharacterID) bool {
 	return l.CharacterMode(id) == LoadKeyed
 }
 
-// CharacterKeys returns the Character's non-blank configured keys, or DefaultCharacterKeys when
-// none are configured.
 func (l Lorebook) CharacterKeys(id ident.CharacterID, characterName string) []string {
 	var configured []string
 	for _, rule := range l.CharacterModes {
@@ -103,7 +92,6 @@ func (l Lorebook) CharacterKeys(id ident.CharacterID, characterName string) []st
 	return configured
 }
 
-// CharacterTags returns the Character's configured keys other than her first name and full name.
 func (l Lorebook) CharacterTags(id ident.CharacterID, characterName string) []string {
 	names := DefaultCharacterKeys(characterName)
 	var tags []string
@@ -116,8 +104,6 @@ func (l Lorebook) CharacterTags(id ident.CharacterID, characterName string) []st
 	return tags
 }
 
-// DefaultCharacterKeys derives match keys from a Character's name: first word (when distinct)
-// followed by the full trimmed name.
 func DefaultCharacterKeys(characterName string) []string {
 	fullName := strings.TrimSpace(characterName)
 	if fullName == "" {
@@ -130,7 +116,6 @@ func DefaultCharacterKeys(characterName string) []string {
 	return []string{fullName}
 }
 
-// Entry looks up a Lore entry by key.
 func (l Lorebook) Entry(key ident.LoreKey) (LoreEntry, bool) {
 	for _, entry := range l.Entries {
 		if entry.Key == key {
@@ -140,7 +125,6 @@ func (l Lorebook) Entry(key ident.LoreKey) (LoreEntry, bool) {
 	return LoreEntry{}, false
 }
 
-// IsKeyedEntry reports whether key names a keyed Character or an existing keyed Lore entry.
 func (l Lorebook) IsKeyedEntry(key LoadedEntryKey) bool {
 	if key.Kind == EntryCharacter {
 		return l.IsCharacterKeyed(key.CharacterID)
@@ -149,7 +133,6 @@ func (l Lorebook) IsKeyedEntry(key LoadedEntryKey) bool {
 	return ok && entry.Mode == LoadKeyed
 }
 
-// PartitionEntries splits Lore entries into always-on and keyed slices, preserving order.
 func (l Lorebook) PartitionEntries() (alwaysOn, keyed []LoreEntry) {
 	for _, entry := range l.Entries {
 		if entry.Mode == LoadKeyed {
@@ -161,8 +144,6 @@ func (l Lorebook) PartitionEntries() (alwaysOn, keyed []LoreEntry) {
 	return alwaysOn, keyed
 }
 
-// MatchingKeyedEntries returns all keyed Characters and Lore entries whose keys match text on
-// word boundaries, deduplicated and sorted in LoadedEntryKey order.
 func (l Lorebook) MatchingKeyedEntries(characters []Character, text string) []LoadedEntryKey {
 	normText := normalizeForMatch(text)
 	if normText == "" {
@@ -203,7 +184,6 @@ func (l Lorebook) MatchingKeyedEntries(characters []Character, text string) []Lo
 	return matches
 }
 
-// UnpromptedEntries returns keyed entries matched in text that were not in prompted.
 func (l Lorebook) UnpromptedEntries(characters []Character, text string, prompted map[LoadedEntryKey]bool) []UnpromptedEntry {
 	matches := l.MatchingKeyedEntries(characters, text)
 	var out []UnpromptedEntry

@@ -1183,8 +1183,7 @@ func TestSaveWithoutTheObjectiveCheckPresetKeepsTheGamesOne(t *testing.T) {
 
 // [docs/specs/games.md] SCENARIO: 55
 //
-// The preset of a new Game that names none is the built-in one, not the Mode default of the
-// World: that one need not allow the Narrator Mode of the form.
+// The World's Mode default need not allow the Narrator Mode of the form.
 func TestANewGameWithoutTheObjectiveCheckPresetUsesTheBuiltInOne(t *testing.T) {
 	t.Parallel()
 	for name, sent := range map[string][]string{"left out": nil, "blank": {"  "}} {
