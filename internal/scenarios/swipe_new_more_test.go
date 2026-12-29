@@ -496,8 +496,8 @@ func TestEventRetryRunsQuantifierThatMovesPlayerThenRunsOptionsWhenOn(t *testing
 		harness.QuantifierResult("room_1", "", "ann"),
 	)
 	a.Model.Queue("options",
-		mock.Reply{Text: "<Suggestion>Initial option</Suggestion>"},
-		mock.Reply{Text: "<Suggestion>Set A One</Suggestion><Suggestion>Set A Two</Suggestion>"},
+		mock.Reply{Text: "<Option>Initial option</Option>"},
+		mock.Reply{Text: "<Option>Set A One</Option><Option>Set A Two</Option>"},
 	)
 
 	a.Run("walk north")

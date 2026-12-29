@@ -76,7 +76,7 @@ Because Objective directions are author data, they expand template variables and
 
 Rules on how to narrate well stay shared in the System preset, and the built-in ones ask for a plain narrator. A World's Story frame sets the type of story. Its Writing style is for a World that wants another voice, and can stay empty. One shared preset then serves Worlds with different tones and forces no twists or dry humor onto a World where they clash.
 
-Every call that reads the story receives both fields unless a reason excludes it, as the [Prompt Blocks by Call](../reference/prompt-system.md#prompt-blocks-by-call) table shows. The Objective check gets the Story frame only: it writes no prose, so a voice cannot help it judge an outcome. The Quantifier gets neither, because broader narrative direction does not help its extraction of movement and Characters present.
+Every call that reads the story receives both fields unless a reason excludes it, as the [Prompt Blocks by Call](../reference/prompt-system.md#prompt-blocks-by-call) table shows. The built-in Options presets get the Writing style only: the Story frame can name what the player has not met yet. The Objective check gets the Story frame only: it writes no prose, so a voice cannot help it judge an outcome. The Quantifier gets neither, because broader narrative direction does not help its extraction of movement and Characters present.
 
 ## Content labels
 

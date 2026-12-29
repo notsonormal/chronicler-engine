@@ -626,8 +626,8 @@ func TestUseDraftOnNarrationMakesNewOptionsWhenOptionsOn(t *testing.T) {
 		mock.Reply{Text: "First scene."},
 		mock.Reply{Text: "Rewritten scene."},
 	).Queue("options",
-		mock.Reply{Text: "<Suggestion>Set A1</Suggestion>\n<Suggestion>Set A2</Suggestion>"},
-		mock.Reply{Text: "<Suggestion>Set B1</Suggestion>\n<Suggestion>Set B2</Suggestion>"},
+		mock.Reply{Text: "<Option>Set A1</Option>\n<Option>Set A2</Option>"},
+		mock.Reply{Text: "<Option>Set B1</Option>\n<Option>Set B2</Option>"},
 	)
 	a.Run("look")
 	narr := a.Last()

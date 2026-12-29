@@ -355,7 +355,7 @@ func TestEveryModelCallRecordsItsCallKindAndShowsItOnItsRow(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	a.Model.Queue("narration", mock.Reply{Text: "You look."}, mock.Reply{Text: "I greet them."})
-	a.Model.Queue("options", mock.Reply{Text: "<Suggestion>Ask Katryn</Suggestion>"})
+	a.Model.Queue("options", mock.Reply{Text: "<Option>Ask Katryn</Option>"})
 	a.Run("look")
 	a.Run("/impersonate greet")
 	a.Run("/options")
@@ -539,7 +539,7 @@ func TestNonNarrationCallsRecordNoUnpromptedEntries(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	a.Model.Queue("narration", mock.Reply{Text: "I glance at Katryn beside the vault."})
-	a.Model.Queue("options", mock.Reply{Text: "<Suggestion>Ask Katryn</Suggestion>"})
+	a.Model.Queue("options", mock.Reply{Text: "<Option>Ask Katryn</Option>"})
 	a.Run("/impersonate hello")
 	a.Run("/options")
 

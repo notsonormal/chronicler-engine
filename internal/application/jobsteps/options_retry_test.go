@@ -45,8 +45,8 @@ func TestOptionsCutThenCompleteRetriesAndSucceeds(t *testing.T) {
 				env.model.Queue("quantifier", mock.Reply{Text: `{"characters_present":[],"movement":{"destination":null}}`})
 			}
 			env.model.Queue("options",
-				mock.Reply{Text: "<Suggestion>Cut A</Suggestion><Suggestion>Cut", Cut: true},
-				mock.Reply{Text: "<Suggestion>Inspect the lock</Suggestion>\n<Suggestion>Listen at the door</Suggestion>"},
+				mock.Reply{Text: "<Option>Cut A</Option><Option>Cut", Cut: true},
+				mock.Reply{Text: "<Option>Inspect the lock</Option>\n<Option>Listen at the door</Option>"},
 			)
 
 			ctx := context.Background()

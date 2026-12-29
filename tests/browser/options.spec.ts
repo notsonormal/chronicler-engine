@@ -4,8 +4,8 @@ import { waitForSendsDone, keepTheTimer, waitUntilEngineIdle } from "./support/s
 import { needsLayout, needsRealClicks } from "./support/chromium";
 
 const MRS_R_OPTIONS =
-  "<Suggestion>Ask the bartender about *Mrs. R.* of the Test Realm</Suggestion>" +
-  "<Suggestion>Wait</Suggestion><Suggestion>Leave</Suggestion>";
+  "<Option>Ask the bartender about *Mrs. R.* of the Test Realm</Option>" +
+  "<Option>Wait</Option><Option>Leave</Option>";
 
 async function chooseOptionsFromMoreActions(page: Page): Promise<void> {
   await page.locator("#more-actions-btn").click();
@@ -181,8 +181,8 @@ test("a dock that opens or grows keeps a story log at its bottom", needsLayout, 
   const engine = await launch({
     narration: [{ text: Array.from({ length: 40 }, (_, i) => `Turn ${i + 1} of the road.`).join("\n\n") }],
     options: [
-      { text: "<Suggestion>Wait</Suggestion><Suggestion>Leave</Suggestion>" },
-      { text: `<Suggestion>${longOption}</Suggestion>`.repeat(3) },
+      { text: "<Option>Wait</Option><Option>Leave</Option>" },
+      { text: `<Option>${longOption}</Option>`.repeat(3) },
     ],
   });
   await openDashboard(page, engine);
@@ -230,8 +230,8 @@ test("a dock that opens or grows moves neither a reader who scrolled up nor one 
   const engine = await launch({
     narration: [{ text: "The road goes on." }],
     options: [
-      { text: "<Suggestion>Wait</Suggestion><Suggestion>Leave</Suggestion>" },
-      { text: `<Suggestion>${longOption}</Suggestion>`.repeat(3) },
+      { text: "<Option>Wait</Option><Option>Leave</Option>" },
+      { text: `<Option>${longOption}</Option>`.repeat(3) },
     ],
   });
   await openDashboard(page, engine);

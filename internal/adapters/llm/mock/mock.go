@@ -217,7 +217,7 @@ func defaultAnswer(kind string, req ports.ModelRequest) string {
 		return "[]"
 	}
 	if kind == "options" {
-		return "<Suggestion>Look around carefully.</Suggestion>\n<Suggestion>Wait and listen.</Suggestion>\n<Suggestion>Step forward.</Suggestion>"
+		return "<Option>Look around carefully.</Option>\n<Option>Wait and listen.</Option>\n<Option>Step forward.</Option>"
 	}
 	if kind == "narration" {
 		last := ""

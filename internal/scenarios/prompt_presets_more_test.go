@@ -219,7 +219,7 @@ func TestPromptPresetsSamplersAndConnectionMaxOutputSetModelCalls(t *testing.T) 
 
 	a.Model.Queue("narration", mock.Reply{Text: "You look around."})
 	a.Model.Queue("quantifier", mock.Reply{Text: `{"characters_present":[],"movement":{"destination":null}}`})
-	a.Model.Queue("options", mock.Reply{Text: "<Suggestion>Wait</Suggestion>\n<Suggestion>Check</Suggestion>\n<Suggestion>Leave</Suggestion>"})
+	a.Model.Queue("options", mock.Reply{Text: "<Option>Wait</Option>\n<Option>Check</Option>\n<Option>Leave</Option>"})
 	a.Run("look")
 	a.Run("/options")
 
@@ -330,7 +330,7 @@ func TestPromptPresetsUnsetMaxOutputTokensUsesDefault32768(t *testing.T) {
 	}))
 	a.Model.Queue("narration", mock.Reply{Text: "You look around."})
 	a.Model.Queue("quantifier", mock.Reply{Text: `{"characters_present":[],"movement":{"destination":null}}`})
-	a.Model.Queue("options", mock.Reply{Text: "<Suggestion>Wait</Suggestion>\n<Suggestion>Check</Suggestion>\n<Suggestion>Leave</Suggestion>"})
+	a.Model.Queue("options", mock.Reply{Text: "<Option>Wait</Option>\n<Option>Check</Option>\n<Option>Leave</Option>"})
 	a.Run("look")
 	a.Run("/options")
 
@@ -653,7 +653,7 @@ func TestPromptPresetsWindowClampsOutputOfEveryCall(t *testing.T) {
 	}))
 	a.Model.Queue("narration", mock.Reply{Text: "You look around."})
 	a.Model.Queue("quantifier", mock.Reply{Text: `{"characters_present":[],"movement":{"destination":null}}`})
-	a.Model.Queue("options", mock.Reply{Text: "<Suggestion>Wait</Suggestion>\n<Suggestion>Check</Suggestion>\n<Suggestion>Leave</Suggestion>"})
+	a.Model.Queue("options", mock.Reply{Text: "<Option>Wait</Option>\n<Option>Check</Option>\n<Option>Leave</Option>"})
 	a.Run("look")
 	a.Run("/options")
 

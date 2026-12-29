@@ -264,7 +264,7 @@ func TestStartPremiseAcrossAllCallKinds(t *testing.T) {
 	a.model.Queue("narration", mock.Reply{Text: "A cold draft swirls around your ankles."})
 	a.model.Queue("quantifier", mock.Reply{Text: `{"characters_present":[],"movement":{"destination":"Vault"}}`})
 	a.model.Queue("objective_check", mock.Reply{Text: `[]`})
-	a.model.Queue("options", mock.Reply{Text: "<Suggestion>Search the stone.</Suggestion>\n<Suggestion>Listen.</Suggestion>\n<Suggestion>Step back.</Suggestion>"})
+	a.model.Queue("options", mock.Reply{Text: "<Option>Search the stone.</Option>\n<Option>Listen.</Option>\n<Option>Step back.</Option>"})
 	a.run("Go to the vault.")
 
 	a.model.Queue("narration", mock.Reply{Text: "I examine the dust carefully."})

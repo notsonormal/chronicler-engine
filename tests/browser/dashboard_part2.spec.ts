@@ -118,8 +118,8 @@ test("a check answer whose swap throws leaves the command form dead and the scre
 test("a pending state ends when the screen shows the answer of its request", async ({ page, launch }) => {
   const engine = await launch({
     options: [
-      { text: "<Suggestion>Open the door</Suggestion><Suggestion>Wait</Suggestion>" },
-      { text: "<Suggestion>Listen</Suggestion><Suggestion>Knock</Suggestion>" },
+      { text: "<Option>Open the door</Option><Option>Wait</Option>" },
+      { text: "<Option>Listen</Option><Option>Knock</Option>" },
     ],
     narration: [
       { text: "One." },
@@ -229,7 +229,7 @@ test("a pending state ends when the screen shows the answer of its request", asy
 // [docs/specs/browser_dashboard.md] SCENARIO: 41
 test("a pending state ends at once when the engine does not take its request", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch({
-    options: [{ text: "<Suggestion>Open the door</Suggestion><Suggestion>Wait</Suggestion>" }],
+    options: [{ text: "<Option>Open the door</Option><Option>Wait</Option>" }],
   });
   await slowTheTimer(page);
   await openDashboard(page, engine);
@@ -631,7 +631,7 @@ test("no answer raises the unreachable banner and nothing else", async ({ page, 
 // [docs/specs/browser_dashboard.md] SCENARIO: 47
 test("a load error of the new-options form does not end a check that is in flight", async ({ page, launch }) => {
   const engine = await launch({
-    options: [{ text: "<Suggestion>Open</Suggestion><Suggestion>Wait</Suggestion>" }],
+    options: [{ text: "<Option>Open</Option><Option>Wait</Option>" }],
   });
   await slowTheTimer(page);
   await openDashboard(page, engine);
@@ -831,8 +831,8 @@ test("the action input keeps focus through a send", async ({ page, launch }) => 
 test("an option clicked after a game change names the new game", async ({ page, launch }) => {
   const engine = await launch({
     options: [
-      { text: "<Suggestion>Option A</Suggestion><Suggestion>Option B</Suggestion>" },
-      { text: "<Suggestion>Option C</Suggestion><Suggestion>Option D</Suggestion>" },
+      { text: "<Option>Option A</Option><Option>Option B</Option>" },
+      { text: "<Option>Option C</Option><Option>Option D</Option>" },
     ],
   });
   await slowTheTimer(page);
@@ -875,8 +875,8 @@ test("an option clicked after a game change names the new game", async ({ page, 
 test("an option edited after a game change names the new game", async ({ page, launch }) => {
   const engine = await launch({
     options: [
-      { text: "<Suggestion>Option A</Suggestion><Suggestion>Option B</Suggestion>" },
-      { text: "<Suggestion>Option C</Suggestion><Suggestion>Option D</Suggestion>" },
+      { text: "<Option>Option A</Option><Option>Option B</Option>" },
+      { text: "<Option>Option C</Option><Option>Option D</Option>" },
     ],
   });
   await slowTheTimer(page);
@@ -1197,8 +1197,8 @@ test("a game switch resets the announcement memories, and a cleared failure line
 }) => {
   const engine = await launch({
     options: [
-      { text: "<Suggestion>First A</Suggestion><Suggestion>First B</Suggestion>" },
-      { text: "<Suggestion>Second A</Suggestion><Suggestion>Second B</Suggestion>" },
+      { text: "<Option>First A</Option><Option>First B</Option>" },
+      { text: "<Option>Second A</Option><Option>Second B</Option>" },
     ],
     narration: [
       { text: "Game two earlier turn." },
@@ -1625,10 +1625,10 @@ test("a /options action is given back when its job or its options call fails, an
 }) => {
   const engine = await launch({
     options: [
-      { text: "<Suggestion>Slow</Suggestion>", delay_ms: HOLD_MS },
+      { text: "<Option>Slow</Option>", delay_ms: HOLD_MS },
       { status: 500, body: "options failed", hold: true },
       { status: 500, body: "options failed" },
-      { text: "<Suggestion>Look around</Suggestion><Suggestion>Wait</Suggestion>", hold: true },
+      { text: "<Option>Look around</Option><Option>Wait</Option>", hold: true },
     ],
   });
   await slowTheTimer(page);

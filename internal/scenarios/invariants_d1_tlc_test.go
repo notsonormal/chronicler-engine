@@ -168,7 +168,7 @@ func TestProductionD1Trace(t *testing.T) {
 	a.Done()
 
 	// 5. On-demand Options through POST /action /options.
-	a.Model.Queue("options", mock.Reply{Text: "<Suggestion>Climb down</Suggestion>"})
+	a.Model.Queue("options", mock.Reply{Text: "<Option>Climb down</Option>"})
 	rec.harnessStep(jobspec.ActTyping, observe.Fields{jobspec.FieldGame: g1.String()})
 	a.Act("/options")
 	a.Done()

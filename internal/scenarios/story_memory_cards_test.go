@@ -376,7 +376,7 @@ func TestStoryMemoryPersonaRelationshipReachesNarrationImpersonateAndOptions(t *
 		mock.Reply{Text: "You check the ledger."},
 		mock.Reply{Text: "I glance at Ann."},
 		mock.Reply{Text: "A fresh game opens."},
-	).Queue("options", mock.Reply{Text: "<Suggestion>Ask carefully</Suggestion><Suggestion>Wait</Suggestion><Suggestion>Leave</Suggestion>"})
+	).Queue("options", mock.Reply{Text: "<Option>Ask carefully</Option><Option>Wait</Option><Option>Leave</Option>"})
 
 	callsOfAction(a, "look")
 

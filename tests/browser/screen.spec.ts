@@ -396,7 +396,7 @@ test("focus moves to a surviving row when a load removes the focused node", asyn
 test("a load keeps the engaged state of each part", async ({ page, launch }) => {
   const engine = await launch({
     options: [
-      { text: "<Suggestion>Examine the letter</Suggestion><Suggestion>Leave the hall</Suggestion>" },
+      { text: "<Option>Examine the letter</Option><Option>Leave the hall</Option>" },
       { status: 500, body: "options failed" },
       { status: 500, body: "options failed" },
     ],
@@ -1002,7 +1002,7 @@ test("after the save, the next load sets the select to the server value", async 
 
 // [docs/specs/browser_screen.md] SCENARIO: 22
 test("no part of any tab holds a draft control", async ({ page, launch }) => {
-  const engine = await launch({ options: [{ text: "<Suggestion>Look around</Suggestion><Suggestion>Wait</Suggestion>" }] });
+  const engine = await launch({ options: [{ text: "<Option>Look around</Option><Option>Wait</Option>" }] });
   await slowTheTimer(page);
   await openDashboard(page, engine);
   await sendAction(page, "/options");

@@ -209,7 +209,7 @@ func TestWriteAheadCardOverlayAndNextActionVisibility(t *testing.T) {
 	memJSON := `{"entries":[{"from":1,"to":99,"time":"Day 1, dawn","place":"Hall","took_part":["Leon","Aria"],"others":[],"what_happened":"Aria swore fealty to Leon."}],"card_changes":[{"card":"Aria","field":"scenario","replaces":"Guards the keep.","text":"Sworn to protect Leon.","message":1},{"card":"Leon","field":"relationship","with":"Aria","replaces":"","text":"Trusts Aria completely.","message":1}]}`
 	r.model.Queue("narration", mock.Reply{Text: longNarration}, mock.Reply{Text: "Short beat."}, mock.Reply{Text: "Long beat."}).
 		Queue("memory", mock.Reply{Text: memJSON}).
-		Queue("options", mock.Reply{Text: "<Suggestion>Ask Aria</Suggestion><Suggestion>Wait</Suggestion>"})
+		Queue("options", mock.Reply{Text: "<Option>Ask Aria</Option><Option>Wait</Option>"})
 
 	r.send(jobspec.Action{Kind: jobspec.Typed, Text: "I greet Aria."})
 	reqs := r.model.Requests()

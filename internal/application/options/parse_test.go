@@ -30,10 +30,22 @@ func TestParseShapes(t *testing.T) {
 		want     []string
 	}{
 		{
-			name:     "suggestion tags",
-			response: "<Suggestion>Search the desk</Suggestion>\n<Suggestion>Question the guard</Suggestion>\n<Suggestion>Leave through the gate</Suggestion>",
+			name:     "option tags",
+			response: "<Option>Search the desk</Option>\n<Option>Question the guard</Option>\n<Option>Leave through the gate</Option>",
 			count:    3,
 			want:     []string{"Search the desk", "Question the guard", "Leave through the gate"},
+		},
+		{
+			name:     "suggestion tags of a preset that a person wrote",
+			response: "<Suggestion>Search the desk</Suggestion>\n<Suggestion>Leave</Suggestion>",
+			count:    3,
+			want:     []string{"Search the desk", "Leave"},
+		},
+		{
+			name:     "suggestion prefix of a preset that a person wrote",
+			response: "Suggestion 1: Check the cellar\nSuggestion 2: Follow the cat",
+			count:    2,
+			want:     []string{"Check the cellar", "Follow the cat"},
 		},
 		{
 			name:     "numbered list",
@@ -48,26 +60,26 @@ func TestParseShapes(t *testing.T) {
 			want:     []string{"Look behind the tapestry", "Ask about the heir"},
 		},
 		{
-			name:     "suggestion prefix fallback",
-			response: "Suggestion 1: Check the cellar\nSuggestion 2: Follow the cat",
+			name:     "option prefix fallback",
+			response: "Option 1: Check the cellar\nOption 2: Follow the cat",
 			count:    2,
 			want:     []string{"Check the cellar", "Follow the cat"},
 		},
 		{
 			name:     "case insensitive and multiline tags",
-			response: "<SUGGESTION>First\ncontinued line</SUGGESTION>\n<Suggestion>Second</Suggestion>",
+			response: "<OPTION>First\ncontinued line</OPTION>\n<Option>Second</Option>",
 			count:    2,
 			want:     []string{"First\ncontinued line", "Second"},
 		},
 		{
 			name:     "first matching strategy wins without mixing",
-			response: "<Suggestion>Tag option</Suggestion>\n1. Numbered option",
+			response: "<Option>Tag option</Option>\n1. Numbered option",
 			count:    3,
 			want:     []string{"Tag option"},
 		},
 		{
 			name:     "trims to requested count",
-			response: "<Suggestion>One</Suggestion><Suggestion>Two</Suggestion><Suggestion>Three</Suggestion><Suggestion>Four</Suggestion>",
+			response: "<Option>One</Option><Option>Two</Option><Option>Three</Option><Option>Four</Option>",
 			count:    3,
 			want:     []string{"One", "Two", "Three"},
 		},
@@ -91,21 +103,21 @@ func TestParseShapes(t *testing.T) {
 		},
 		{
 			name:     "empty tag bodies skipped",
-			response: "<Suggestion></Suggestion><Suggestion>  </Suggestion><Suggestion>Real option</Suggestion>",
+			response: "<Option></Option><Option>  </Option><Option>Real option</Option>",
 			count:    3,
 			want:     []string{"Real option"},
 		},
 		{
 			name:     "zero count still returns one option",
-			response: "<Suggestion>Only</Suggestion>",
+			response: "<Option>Only</Option>",
 			count:    0,
 			want:     []string{"Only"},
 		},
 		{
 			name: "missing inner closing tags",
-			response: "<Suggestion>Strike up a conversation with the girl in the white bow.\n" +
-				"<Suggestion>Take a seat by the fountain and watch.\n" +
-				"<Suggestion>Ask at the parlor counter about the regulars.</Suggestion>\n" +
+			response: "<Option>Strike up a conversation with the girl in the white bow.\n" +
+				"<Option>Take a seat by the fountain and watch.\n" +
+				"<Option>Ask at the parlor counter about the regulars.</Option>\n" +
 				"Trailing commentary",
 			count: 3,
 			want: []string{
@@ -117,15 +129,15 @@ func TestParseShapes(t *testing.T) {
 		{
 			name: "missing all closing tags",
 			response: "Here are your choices:\n" +
-				"<Suggestion>First option\n" +
-				"<Suggestion>Second option\n" +
-				"<Suggestion>Third option",
+				"<Option>First option\n" +
+				"<Option>Second option\n" +
+				"<Option>Third option",
 			count: 3,
 			want:  []string{"First option", "Second option", "Third option"},
 		},
 		{
 			name:     "lone unclosed suggestion tag falls back to numbered list",
-			response: "Use <Suggestion> tags:\n1. Left\n2. Right",
+			response: "Use <Option> tags:\n1. Left\n2. Right",
 			count:    3,
 			want:     []string{"Left", "Right"},
 		},
@@ -144,7 +156,7 @@ func TestParseShapes(t *testing.T) {
 func TestReadRefusesCutAndUnparseableAnswers(t *testing.T) {
 	t.Parallel()
 	// Even when the cut text contains valid tags, Read refuses it without parsing.
-	_, err := options.Read("<Suggestion>Half written</Suggestion><Suggestion>Cut", true, `{"cut":true}`, 3)
+	_, err := options.Read("<Option>Half written</Option><Option>Cut", true, `{"cut":true}`, 3)
 	var me *ports.ModelError
 	if !errors.As(err, &me) || me.Kind != ports.ErrTooLong || me.RawResponse != `{"cut":true}` {
 		t.Fatalf("cut answer err = %#v, want ErrTooLong with raw response", err)

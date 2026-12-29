@@ -105,7 +105,7 @@ func (d *dockEnv) queueOptionsOutcome(mode string, set []string) (expectOK bool,
 	case "ok":
 		var b strings.Builder
 		for _, item := range set {
-			b.WriteString("<Suggestion>" + item + "</Suggestion>\n")
+			b.WriteString("<Option>" + item + "</Option>\n")
 		}
 		d.model.Queue("options", mock.Reply{Text: b.String()})
 		return true, ""
@@ -114,8 +114,8 @@ func (d *dockEnv) queueOptionsOutcome(mode string, set []string) (expectOK bool,
 		return false, "Options generation failed."
 	case "cut":
 		d.model.Queue("options",
-			mock.Reply{Text: "<Suggestion>Cut A</Suggestion>", Cut: true},
-			mock.Reply{Text: "<Suggestion>Cut B</Suggestion>", Cut: true},
+			mock.Reply{Text: "<Option>Cut A</Option>", Cut: true},
+			mock.Reply{Text: "<Option>Cut B</Option>", Cut: true},
 		)
 		return false, "Options generation failed: answer limit reached."
 	default:
@@ -324,7 +324,7 @@ func TestRapidDockReferenceMachine(t *testing.T) {
 				gate := make(chan struct{})
 				env.model.Queue("narration", mock.Reply{Text: "Scene before tail stop."})
 				env.model.Queue("quantifier", mock.Reply{Text: `{"characters_present":[],"movement":{"destination":null}}`})
-				env.model.Queue("options", mock.Reply{Text: "<Suggestion>Late tail</Suggestion>", Gate: gate})
+				env.model.Queue("options", mock.Reply{Text: "<Option>Late tail</Option>", Gate: gate})
 				if r := env.eng.Send(ctx, env.ref, jobspec.Action{Kind: jobspec.Typed, Text: "tail"}); r.Refusal != nil {
 					close(gate)
 					rt.Fatalf("stop_tail send refused: %+v", r.Refusal)
