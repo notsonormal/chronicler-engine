@@ -206,14 +206,17 @@ function storyLogPendingEntryCount(log) {
   return log.querySelectorAll(".log-entry[data-pending]").length;
 }
 
+function storyLogEntriesHeight(log) {
+  return log.querySelector('[data-part="story-log"]').scrollHeight;
+}
+
 function storyLogCanScroll(log) {
   return log.scrollHeight > log.clientHeight;
 }
 
-// The log's box settles only once the parts beside it have loaded (the options dock
-// alone takes ~150px of it), so a scroll assignment made in the swap or in the next
-// frame can measure a log that does not overflow yet and clamp to the top. The
-// follow retries each frame until the box can hold the bottom.
+// The log's box settles only once the layout around it has loaded, so a scroll
+// assignment in the swap or the next frame can clamp to the top of a log that does
+// not overflow yet.
 const STORY_LOG_FOLLOW_TIMEOUT_MS = 1000;
 
 function storyLogWriteBottom(log) {
@@ -280,7 +283,7 @@ document.addEventListener("screen:beforemorph", function (evt) {
   if (!log || !evt.detail.parts.includes("story-log")) return;
   storyLogSwapStart = {
     atBottom: storyLogIsAtBottom(log),
-    scrollHeight: log.scrollHeight,
+    entriesHeight: storyLogEntriesHeight(log),
     savedEntries: storyLogSavedEntryCount(log),
     memoryLine: storyLogShowsMemoryLine(log),
     pendingEntries: storyLogPendingEntryCount(log),
@@ -300,14 +303,12 @@ document.addEventListener("screen:loaded", function (evt) {
     followStoryLogBottom(log);
     return;
   }
-  // A swipe, a saved edit or a retrigger loads a longer text into an entry that the log
-  // already holds, so no follow runs and the end of the log moves below the position the
-  // player reads. The pin of the follow before that load no longer holds. A load that left
-  // the text alone and changed only the box (the dock) keeps it, and the box observer
-  // moves the log.
+  // A swipe, a saved edit or a retrigger can load longer text without a follow, moving
+  // the end below the player; a load that changed only the Options leaves the entries
+  // height alone and keeps the pin.
   setStoryLogPinnedToBottom(
     storyLogIsAtBottom(log) ||
-      (start.atBottom && log.scrollHeight <= start.scrollHeight)
+      (start.atBottom && storyLogEntriesHeight(log) <= start.entriesHeight)
   );
 });
 
@@ -318,14 +319,16 @@ document.addEventListener("screen:cleared", function () {
   unlockEditing();
 });
 
-// The log's box changes without a swap when the options dock opens or changes height and
-// when the Rewrite panel narrows the log. A log at its end keeps its end, so the last
-// Narration stays in view. The observer comes last, so that a throw here cannot drop the
-// listeners above.
+// The ResizeObserver watches the log's box, which the Rewrite panel narrows without a
+// swap, and the Options dock, which changes the content height. It comes last so a
+// throw here cannot drop the listeners above.
 const storyLogRootElement = storyLogRoot();
 if (storyLogRootElement) {
-  new ResizeObserver(function () {
+  const keepBottom = function () {
     if (!storyLogPinnedToBottom || editState !== null) return;
     returnStoryLogToItsBottom(storyLogRootElement);
-  }).observe(storyLogRootElement);
+  };
+  const observer = new ResizeObserver(keepBottom);
+  observer.observe(storyLogRootElement);
+  observer.observe(storyLogRootElement.querySelector("#options-dock"));
 }

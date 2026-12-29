@@ -70,7 +70,7 @@ The table shows which Agents run for each generation kind, whether it adds to th
 | Draft call (Rewrite) | No | No | No | No |
 | Options (`/options`) | No | No | No | No |
 
-An Autoplay Cycle runs one Impersonate (when the dock is empty) or first offered Option, then one Continue if the last Message is an Input, so each Cycle adds one Narration count. The opening Narration adds none.
+An Autoplay Cycle runs one Impersonate (when the Game has no offered set) or first offered Option, then one Continue if the last Message is an Input, so each Cycle adds one Narration count. The opening Narration adds none.
 
 ## Call-Kind Role Mapping
 

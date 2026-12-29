@@ -76,9 +76,9 @@ func TestLateOptionsFailureBehindNewerNarrationLeavesNewerDockUntouched(t *testi
 }
 
 // [docs/specs/options.md] SCENARIO: 33
-func TestLateOptionsShowUntilNewerNarrationSavesAndNewerSetDropsThem(t *testing.T) {
+func TestLateOptionsWaitWhileJobHoldsSendAndNewerSetReplacesThem(t *testing.T) {
 	t.Parallel()
-	t.Run("late set A shows until newer Narration saves, then set B replaces it", func(t *testing.T) {
+	t.Run("late set A waits while the second Job holds Send, then set B replaces it", func(t *testing.T) {
 		t.Parallel()
 		a := harness.New(t, harness.WithSeed(alwaysOnSeed))
 		firstOptGate := make(chan struct{})
@@ -105,6 +105,9 @@ func TestLateOptionsShowUntilNewerNarrationSavesAndNewerSetDropsThem(t *testing.
 			d := currentDock(t, a)
 			return len(d.Offered) > 0 && d.Offered[0] == "Search the desk"
 		})
+		if dock := a.Screen("options-dock"); strings.Contains(dock, "options-strip") {
+			t.Fatalf("dock rendered late set A while second Job held Send: %s", dock)
+		}
 
 		close(secondNarrGate)
 		waitOptionsCalls(a, 2)
@@ -116,6 +119,9 @@ func TestLateOptionsShowUntilNewerNarrationSavesAndNewerSetDropsThem(t *testing.
 		a.Done()
 		if d := currentDock(t, a); !slices.Equal(d.Offered, setBItems) {
 			t.Fatalf("dock = %v, want %v", d.Offered, setBItems)
+		}
+		if dock := a.Screen("options-dock"); !strings.Contains(dock, "Open the gate") {
+			t.Fatalf("dock after second Options = %s, want set B", dock)
 		}
 	})
 

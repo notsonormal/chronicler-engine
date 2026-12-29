@@ -214,7 +214,7 @@ Then the slot of the entry holds no report
 Given a story log whose content overflows its container
 And #story-log is scrolled to its bottom
 When the status display shows a Job at a story memory writer call, and the story log loads
-Then .story-memory-line is the last element of #story-log, below the newest .log-entry
+Then .story-memory-line is the last row of the story entries, below the newest .log-entry
 And #story-log is scrolled to its bottom, with .story-memory-line in view
 When the status display shows Ready, and the story log loads
 Then #story-log holds no .story-memory-line
@@ -249,7 +249,7 @@ The pending Input carries `data-pending="input"` and no `data-id`, so it adds no
 Given a story log whose content overflows its container
 And #story-log is scrolled to its bottom
 When the player sends "look at the door", and the load shows its Job
-Then the last element of #story-log is the pending .log-entry.input[data-pending="input"], below the newest saved .log-entry[data-id]
+Then the pending .log-entry.input[data-pending="input"] is the last row of the story entries, below the newest saved .log-entry[data-id]
 And #story-log is scrolled to its bottom, with the pending Input row in view
 And the saved entries are the ones it showed before
 ```

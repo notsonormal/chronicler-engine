@@ -409,14 +409,15 @@ When the Job ends
 Then the model received no Options call for that Job
 ```
 
-#### Scenario 33: Late Options show until a newer Narration saves, and a newer set drops them
+#### Scenario 33: Late Options wait while a Job holds Send, and a newer set replaces them
 
 ```gherkin
 Given a World with the always-on toggle on and an options agent
 And the first Job's Options call is held after its Narration and Quantifier finish
 When the client sends a second POST /action with command="listen" whose narrator call is held
 And the held Options call of the first Job answers with set A
-Then the dock renders set A
+Then the dock renders no options strip
+And the offered set is set A
 When the narrator call of the second Job answers and its Narration saves while its Options call is held
 Then the dock renders no options strip
 When the Options call of the second Job answers with set B

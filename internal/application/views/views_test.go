@@ -276,7 +276,7 @@ func TestControlsAndStatusReflectBusyAndAutoplayStates(t *testing.T) {
 	}
 }
 
-func TestOptionsDockReadsOfferedFailureAndSendHeld(t *testing.T) {
+func TestOptionsDockShowsOptionsOnlyWhenSendIsFreeAndKeepsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	store, err := memstore.Open(ports.Options{Shipped: memstore.SampleShipped(), Clock: clock{}.Now})
@@ -304,13 +304,16 @@ func TestOptionsDockReadsOfferedFailureAndSendHeld(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dock.IsBusy || len(dock.Options) != 2 || dock.Failure == nil || dock.Failure.Line != "Options failed" {
-		t.Fatalf("dock = %+v", dock)
+	if len(dock.Options) != 2 || dock.Failure == nil || dock.Failure.Line != "Options failed" {
+		t.Fatalf("idle dock = %+v", dock)
 	}
 	eng.status[id] = jobspec.Status{State: jobspec.StatusThinking, Busy: true, SendHeld: true}
 	dock, err = reader.OptionsDock(ctx, id)
-	if err != nil || !dock.IsBusy {
-		t.Fatalf("busy dock = %+v %v", dock, err)
+	if err != nil {
+		t.Fatalf("busy dock error = %v", err)
+	}
+	if len(dock.Options) != 0 || dock.Failure == nil || dock.Failure.Line != "Options failed" {
+		t.Fatalf("busy dock = %+v, want no Options and the stored failure", dock)
 	}
 }
 

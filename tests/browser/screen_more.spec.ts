@@ -92,7 +92,7 @@ test("a tab change during a load drops the old answer", async ({ page, launch })
   await firstAsk;
 
   await expect(page.locator("#games-tab .games-section").first()).toBeVisible();
-  expect(await page.locator("#story-log").evaluate((el) => el.childNodes.length)).toBe(0);
+  expect(await page.locator('#story-log [data-part="story-log"]').evaluate((el) => el.childNodes.length)).toBe(0);
   expect(loads.at(-1)?.asked).toEqual(["header", "failure-banner", "games"]);
 });
 
