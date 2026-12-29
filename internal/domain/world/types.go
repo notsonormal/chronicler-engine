@@ -80,7 +80,7 @@ type Trigger struct {
 	Loads       TriggerLoads
 	Objective   ident.ObjectiveKey
 	After       *int
-	// Nudge is shown to the narrator when this Trigger matches, and a Nudge Trigger has no Narration.
+	// Nudge is shown to the narrator when this Trigger is due. A Nudge Trigger has no Narration.
 	Nudge string
 	// Every is the repeat interval in Narrations for a Nudge Trigger.
 	Every *int

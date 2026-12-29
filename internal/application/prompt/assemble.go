@@ -280,7 +280,7 @@ func (r *renderer) speaksForPlayer() bool {
 	return r.n.Impersonate || r.n.Options != nil
 }
 
-// The list gives real names, which would tell the Persona the name of a Character he has not met.
+// The list gives real names, and Options then uses a name before the story has said it.
 func (r *renderer) charactersPresent() string {
 	if r.speaksForPlayer() {
 		return ""
