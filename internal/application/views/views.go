@@ -304,10 +304,10 @@ func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) 
 	return out, nil
 }
 
-// OptionsDock is the read model of the `options-dock` part.
+// OptionsDock is the read model of the `options-dock` part. It offers the stored
+// set only while Send is free, and keeps a stored failure visible while busy.
 type OptionsDock struct {
 	Options []string
-	IsBusy  bool
 	Failure *failure.Failure
 }
 
@@ -319,11 +319,11 @@ func (r *Reader) OptionsDock(ctx context.Context, id ident.GameID) (OptionsDock,
 	if err != nil {
 		return OptionsDock{}, err
 	}
-	return OptionsDock{
-		Options: dock.Offered,
-		IsBusy:  r.status(ctx, id).SendHeld,
-		Failure: dock.Failure,
-	}, nil
+	out := OptionsDock{Failure: dock.Failure}
+	if !r.status(ctx, id).SendHeld {
+		out.Options = dock.Offered
+	}
+	return out, nil
 }
 
 // StatusKind is which status element the status display shows.

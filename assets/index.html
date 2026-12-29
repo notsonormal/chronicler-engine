@@ -154,8 +154,10 @@
           id="story-log"
           tabindex="0"
           aria-label="Story log"
-          data-part="story-log"
-        ></div>
+        >
+          <div data-part="story-log"></div>
+          <div id="options-dock" data-part="options-dock"></div>
+        </div>
         <div class="visual-sidebar" data-part="visual-sidebar"></div>
         <!-- #rewrite-form sits outside [data-part] so screen loads preserve what the player types. -->
         <aside
@@ -190,7 +192,6 @@
         </aside>
       </div>
 
-      <div id="options-dock" data-part="options-dock"></div>
       <div class="action-area" id="action-area">
         <div id="action-preview" class="action-preview"></div>
         <div class="more-wrap" id="more-actions">

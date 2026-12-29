@@ -53,17 +53,17 @@ And every icon the shell or a fragment named above references is one the shell d
 And each fragment named above shows at least one icon
 ```
 
-#### Scenario 3: The dock and the debug endpoint answer from the busy state
+#### Scenario 3: The dock shows Options only while Send is free and the debug endpoint answers from the busy state
 
 ```gherkin
-Given a Game with an offered set and a Job
+Given a Game with an offered set and a Job that holds Send
 When the client requests GET /screen?parts=options-dock and GET /debug/is_busy
-Then the dock's controls are disabled
+Then the dock shows no Options and no Options failure
 And the debug response body is "true"
 
 Given a Game with an offered set and no Job
 When the client requests GET /screen?parts=options-dock and GET /debug/is_busy
-Then the dock's controls are enabled
+Then the dock shows the offered option buttons with none disabled
 And the debug response body is "false"
 ```
 

@@ -29,7 +29,7 @@ func templatePart(t *testing.T, body, part string) string {
 }
 
 // [docs/specs/dashboard.md] SCENARIO: 3
-func TestTheDockAndIsBusyAnswerFromTheBusyState(t *testing.T) {
+func TestTheDockShowsOptionsOnlyWhileSendIsFreeAndIsBusyStaysTrue(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
@@ -40,8 +40,8 @@ func TestTheDockAndIsBusyAnswerFromTheBusyState(t *testing.T) {
 	}
 	release := a.Held("look", mock.Reply{Text: "You look around."})
 	busyDock := a.Screen("options-dock")
-	if !strings.Contains(busyDock, `class="option-btn"`) || !strings.Contains(busyDock, " disabled>") {
-		t.Fatalf("busy dock should have disabled controls: %s", busyDock)
+	if strings.Contains(busyDock, "option-btn") || strings.Contains(busyDock, "options-strip") || strings.Contains(busyDock, "options-notice") {
+		t.Fatalf("busy dock should show no Options: %s", busyDock)
 	}
 	if got := a.Get("/debug/is_busy").Body.String(); got != "true" {
 		t.Fatalf("busy is_busy = %q, want true", got)
@@ -56,8 +56,8 @@ func TestTheDockAndIsBusyAnswerFromTheBusyState(t *testing.T) {
 		t.Fatal(err)
 	}
 	idleDock := a.Screen("options-dock")
-	if !strings.Contains(idleDock, `class="option-btn"`) || strings.Contains(idleDock, " disabled>") {
-		t.Fatalf("idle dock should have enabled controls: %s", idleDock)
+	if !strings.Contains(idleDock, `class="option-btn"`) || strings.Contains(idleDock, " disabled") {
+		t.Fatalf("idle dock should offer enabled Options: %s", idleDock)
 	}
 	if got := a.Get("/debug/is_busy").Body.String(); got != "false" {
 		t.Fatalf("idle is_busy = %q, want false", got)

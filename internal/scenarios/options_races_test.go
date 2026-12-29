@@ -105,6 +105,9 @@ func TestLateOptionsShowUntilNewerNarrationSavesAndNewerSetDropsThem(t *testing.
 			d := currentDock(t, a)
 			return len(d.Offered) > 0 && d.Offered[0] == "Search the desk"
 		})
+		if dock := a.Screen("options-dock"); strings.Contains(dock, "options-strip") {
+			t.Fatalf("dock rendered late set A while second Job held Send: %s", dock)
+		}
 
 		close(secondNarrGate)
 		waitOptionsCalls(a, 2)
@@ -116,6 +119,9 @@ func TestLateOptionsShowUntilNewerNarrationSavesAndNewerSetDropsThem(t *testing.
 		a.Done()
 		if d := currentDock(t, a); !slices.Equal(d.Offered, setBItems) {
 			t.Fatalf("dock = %v, want %v", d.Offered, setBItems)
+		}
+		if dock := a.Screen("options-dock"); !strings.Contains(dock, "Open the gate") {
+			t.Fatalf("dock after second Options = %s, want set B", dock)
 		}
 	})
 

@@ -733,6 +733,7 @@ function prepareEventTrigger(dataDir: string): void {
 async function readEndRow(page: Page, selector: string) {
   return page.evaluate((sel) => {
     const log = document.getElementById("story-log")!;
+    const entriesRoot = log.querySelector('[data-part="story-log"]')!;
     const line = log.querySelector(sel);
     const entries = log.querySelectorAll(".log-entry[data-id]");
     const newest = entries[entries.length - 1];
@@ -740,7 +741,7 @@ async function readEndRow(page: Page, selector: string) {
     const box = line ? line.getBoundingClientRect() : null;
     return {
       present: !!line,
-      last: !!line && log.lastElementChild === line,
+      last: !!line && entriesRoot.lastElementChild === line,
       belowNewest: !!box && !!newest && box.top >= newest.getBoundingClientRect().bottom,
       inView: !!box && box.top >= view.top && box.bottom <= view.bottom,
       bottomGap: log.scrollHeight - log.scrollTop - log.clientHeight,

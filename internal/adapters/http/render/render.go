@@ -214,13 +214,12 @@ type optionItemData struct {
 }
 
 type optionsDockData struct {
-	IsBusy  bool
 	Failure *failure.Failure
 	Options []optionItemData
 }
 
 func (r *Renderer) OptionsDock(v views.OptionsDock) (string, error) {
-	data := optionsDockData{IsBusy: v.IsBusy, Failure: v.Failure}
+	data := optionsDockData{Failure: v.Failure}
 	for _, raw := range v.Options {
 		data.Options = append(data.Options, optionItemData{
 			RawText: raw,

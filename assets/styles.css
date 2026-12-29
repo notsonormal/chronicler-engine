@@ -1040,10 +1040,9 @@ body {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    max-width: min(85%, var(--measure-reading));
+    margin-bottom: 12px;
     padding: 8px var(--spacing-md);
-    background: var(--color-bg-header);
-    border: 1px solid var(--color-border);
-    border-bottom: none;
     flex-shrink: 0;
 }
 
@@ -1063,10 +1062,12 @@ body {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    max-width: min(85%, var(--measure-reading));
+    margin-bottom: 12px;
     padding: 8px var(--spacing-md);
     background: var(--color-tint-red);
     border: 1px solid var(--color-accent-red);
-    border-bottom: none;
+    border-radius: 6px;
     flex-shrink: 0;
 }
 
@@ -1099,6 +1100,8 @@ body {
 .option-btn {
     flex: 1;
     width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
     text-align: left;
     background: var(--color-tint-cyan);
     border: 1px solid var(--color-border);
