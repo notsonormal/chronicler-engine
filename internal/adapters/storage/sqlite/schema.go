@@ -25,6 +25,7 @@ func Migrations() []ports.Migration {
 		{Version: 12, Name: "swipe_start_premise", SQL: "ALTER TABLE swipes ADD COLUMN start_premise TEXT NOT NULL DEFAULT '';"},
 		{Version: 13, Name: "drop_world_global_rules", SQL: dropWorldGlobalRulesSQL},
 		{Version: 14, Name: "rewrite_chat_per_swipe", SQL: rewriteChatPerSwipeSQL},
+		{Version: 15, Name: "stop_storing_prompts", SQL: "ALTER TABLE settings ADD COLUMN stop_storing_prompts INTEGER NOT NULL DEFAULT 0 CHECK (stop_storing_prompts IN (0,1));"},
 	}
 }
 

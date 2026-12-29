@@ -59,6 +59,7 @@ Use these words with these meanings (the project glossary).
 - Migration 9 adds no column. Its conversion fills `narration_count` in every stored Swipe state. For each Game, it counts ordinary Narrations along the active Swipes before each Message. Then for each Swipe of that Message it adds one when the counting rule says its own Message narrates. A Retry of the opening counts. An authored opening, event Narration and Impersonate do not. A Swipe state that cannot be read stays as it is, with one log line for its Game.
 - Migration 10 adds the Objective check: an empty Connection slot, and `objective_check_default` as its preset in every Mode default and Game. It makes `presets` and `llm_messages` again, for the new preset type, Role and call kind. Its conversion moves every row with its id, and the next id of an LLM message stays above every id given out before. A stored list of Agents without `objective_check` gets it, switched on. An empty list stays empty. A list that cannot be read stays as it is and is logged.
 - Migration 14 moves each Rewrite chat to the Swipe that is active on its Message at the migration. Each request keeps its id, order and shown Draft. Each Draft keeps its id, order, Used mark and timestamp.
+- Migration 15 adds `stop_storing_prompts` (`0` or `1`, default `0`) to `settings`.
 
 **S3. SQLite durability and concurrency settings.** After passing the `PRAGMA user_version` check of S2 and creating the database folder, `OpenSQLite` enables WAL mode (`journal_mode=wal`) and reads the answer. An answer other than `wal` stops the open with an error that names the folder and the answer. Per-connection pragmas (`foreign_keys=ON`, `synchronous=NORMAL`, `busy_timeout=5000`) apply to every connection in both writer and reader pools. Writes execute through a single writer handle using `BEGIN IMMEDIATE` transactions, while reads may use a separate read pool. Both `OpenSQLite` and `OpenMemory` are safe for concurrent callers under `go test -race`. `OpenReadOnly` creates no folder.
 
@@ -68,12 +69,13 @@ Use these words with these meanings (the project glossary).
 - `Update(ctx, gameID, fn)` returning `nil`: fires once if `fn` called at least one mutating `GameTx` method, and 0 times if `fn` was read-only.
 - `DeleteGame(ctx, missingID)` returning `nil` idempotently: 0 times.
 - `PruneLLMMessages` deleting `0` rows: 0 times.
+- `PurgeLLMPrompts` modifying `0` rows: 0 times.
 - `PutImage` for an already-stored `Hash`: 0 times (1 time when newly inserted).
 - All other successful mutating `Store` methods: 1 time.
 
 It never runs on reads, failed writes, rolled-back transactions, or during initial open migrations and boot seeding. It runs after the database write transaction has already committed (outside the write hold), so a callback can safely read from the store.
 
-**S6. Atomic transactions and callback rule.** `Update(ctx, gameID, fn)` runs all reads and writes inside `fn(GameTx)` as a single atomic transaction scoped to `gameID`. Returning a non-nil error (or panicking) rolls back every write in that transaction; a panic is re-panicked after rollback. Callers must not call back into `Store` from inside `fn`. Every Store-level write method (`CreateGame`, `ResetGame`, `DeleteGame`, `CreateWorld`, `SaveWorld`, `SaveTriggers`, `ImportWorld`, `SaveLorebook`, `SaveObjectives`, `DeleteWorld`, `SaveCharacter`, `DeleteCharacter`, `SavePersona`, `DeletePersona`, `SavePreset`, `DeletePreset`, `SaveSettings`, `DeleteConnection`, `SetModeDefault`, `SetActiveGame`, `RecordCall`, `PruneLLMMessages`, `PutImage`) is itself a single atomic transaction. If `gameID` does not exist, `Update` returns `*ReadError{Record: RecordGame, Err: ErrNotFound}` without invoking `fn`.
+**S6. Atomic transactions and callback rule.** `Update(ctx, gameID, fn)` runs all reads and writes inside `fn(GameTx)` as a single atomic transaction scoped to `gameID`. Returning a non-nil error (or panicking) rolls back every write in that transaction; a panic is re-panicked after rollback. Callers must not call back into `Store` from inside `fn`. Every Store-level write method (`CreateGame`, `ResetGame`, `DeleteGame`, `CreateWorld`, `SaveWorld`, `SaveTriggers`, `ImportWorld`, `SaveLorebook`, `SaveObjectives`, `DeleteWorld`, `SaveCharacter`, `DeleteCharacter`, `SavePersona`, `DeletePersona`, `SavePreset`, `DeletePreset`, `SaveSettings`, `DeleteConnection`, `SetModeDefault`, `SetActiveGame`, `RecordCall`, `PruneLLMMessages`, `PurgeLLMPrompts`, `PutImage`) is itself a single atomic transaction. If `gameID` does not exist, `Update` returns `*ReadError{Record: RecordGame, Err: ErrNotFound}` without invoking `fn`.
 
 **S7. In-memory parity.** `OpenMemory(opts)` provides the exact same behavior, error values, validation, tombstone semantics, transactional rollback, `OnCommit` firing, concurrency safety, and `GameRecords` as `OpenSQLite`, without requiring disk I/O or a file lock.
 
@@ -115,7 +117,7 @@ List methods (`Worlds`, `Characters`, `Personas`, `Presets`) return visible entr
 
 ## 3. App-wide Settings
 
-**S17. Settings contents and validation.** `Settings` stores `Connections`, `Slots` (`Narration` and `Quantifier` required; `Objective check`, `Impersonate` and `Options` optional), `TextCheck` (`Mode` and `IgnoredWords`), `Agents`, and `ModeDefaults` (mapping `NarratorMode` to a 5-ID `ModePresetBundle`). `SaveSettings(ctx, s)` refuses with `ErrInvalidInput` what `settings.Settings.Check` refuses:
+**S17. Settings contents and validation.** `Settings` stores `Connections`, `Slots` (`Narration` and `Quantifier` required; `Objective check`, `Impersonate` and `Options` optional), `TextCheck` (`Mode` and `IgnoredWords`), `Agents`, `ModeDefaults` (mapping `NarratorMode` to a 5-ID `ModePresetBundle`), and `StopStoringPrompts` (`bool`, false by default). `SaveSettings(ctx, s)` refuses with `ErrInvalidInput` what `settings.Settings.Check` refuses:
 - At least one Connection is present.
 - Each Connection has a unique non-empty `ID` and a non-empty trimmed `Name`, stored trimmed; Connection names are unique ignoring letter case after trimming.
 - `Slots.Narration` and `Slots.Quantifier` each name a Connection in `s.Connections`.
@@ -212,6 +214,8 @@ List methods (`Worlds`, `Characters`, `Personas`, `Presets`) return visible entr
 - `NewestPerRole(ctx)` returns the newest row (`ID` descending) for each `Role` that has at least one row across all Games (including rows with `GameID == nil`), surviving restarts.
 
 **S31. Pruning while preserving Role health.** `PruneLLMMessages(ctx, keepPerGame)` removes older rows so that each Game (and the group of rows with `GameID == nil`) retains at most `keepPerGame` newest rows (`keepPerGame < 0` returns `ErrInvalidInput`), **except** that the single newest row (`ID` descending) of each `Role` across the entire database is never deleted, even when `keepPerGame == 0`. Returns the number of deleted rows. `jobsteps` calls it with `1000` after each call record that a Job saves.
+
+**S35. Purging stored prompts and compacting SQLite.** `PurgeLLMPrompts(ctx, sanitizeError)` clears `RawRequest` (`nil`), `RawResponse` (`nil`), and `ParsedText` (`""`) on every `LLMMessage` row, replaces any non-empty `Error` using `sanitizeError` (or `"LLM call failed"` when `sanitizeError` is `nil`), preserves every row's `ID`, `GameID`, `Role`, `Kind`, `ConnectionName`, `Provider`, `Model`, `At`, `DurationMS`, and `UnpromptedEntries`, and returns the count of modified rows (firing `OnCommit` once when that count is nonzero, and 0 times otherwise). On file-backed SQLite, after committing those row updates, it runs `VACUUM` and `PRAGMA wal_checkpoint(TRUNCATE)` so deleted prompt and reply bytes do not remain in the database file or its `-wal`/`-shm` sidecars.
 
 ## 8. Uploaded images
 

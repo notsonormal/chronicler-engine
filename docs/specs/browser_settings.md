@@ -69,3 +69,23 @@ When the client changes the Narrator role to another Connection
 And the engine answers 200
 Then #role-saved-narrator shows the text "Saved"
 ```
+
+#### Scenario 6: Turning Stop storing prompts on confirms deleting stored prompts, supports Cancel, and can turn back off
+
+```gherkin
+Given the dashboard is loaded and at least one LLM call with prompt text is recorded
+When the client opens Settings and activates the Prompt Storage sub-tab
+Then the Stop storing prompts switch is off (aria-checked="false")
+When the client activates the Stop storing prompts switch
+Then the edit dialog opens asking whether to delete already stored prompts
+When the client activates Cancel
+Then the edit dialog closes and the Stop storing prompts switch stays off
+When the client activates the Stop storing prompts switch again
+And activates "Turn on and delete stored prompts"
+Then the edit dialog closes
+And the Stop storing prompts switch is on (aria-checked="true")
+And opening the earlier LLM message record shows no prompt or reply text
+When the client activates the Stop storing prompts switch again
+Then the Stop storing prompts switch becomes off (aria-checked="false")
+And #prompt-storage-status shows the text "Saved"
+```

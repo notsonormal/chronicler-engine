@@ -1,0 +1,261 @@
+package scenarios_test
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+)
+
+// [docs/specs/settings.md] SCENARIO: 50
+func TestPromptStorageSubTabRendersSwitchOffByDefault(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	panel := settingsPanel(t, a)
+	for _, want := range []string{
+		`id="subtab-prompt-storage" aria-controls="settings-prompt-storage" aria-selected="false" data-keep="aria-selected"`,
+		`id="settings-prompt-storage" role="tabpanel" aria-labelledby="subtab-prompt-storage" hidden data-keep="hidden"`,
+		`id="prompt-storage-card"`,
+		`id="stop-storing-prompts-switch"`,
+		`aria-checked="false"`,
+		`hx-get="/fragment/settings/prompt-storage/enable"`,
+	} {
+		if !strings.Contains(panel, want) {
+			t.Errorf("settings panel missing %q: %s", want, panel)
+		}
+	}
+	if strings.Contains(panel, "data-error-slot") {
+		t.Fatalf("settings panel must hold no data-error-slot: %s", panel)
+	}
+
+	dlg := getHTML(t, a, "/fragment/settings/prompt-storage/enable")
+	for _, want := range []string{
+		"data-dialog-form",
+		`<h2 id="edit-dialog-title">Stop storing prompts?</h2>`,
+		`hx-post="/settings/prompt-storage"`,
+		`id="prompt-storage-confirm-purge"`,
+		`id="prompt-storage-confirm-keep"`,
+		"data-close-dialog",
+	} {
+		if !strings.Contains(dlg, want) {
+			t.Errorf("enable dialog missing %q: %s", want, dlg)
+		}
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 51
+func TestTurningStopStoringPromptsOnWithoutPurgeKeepsExistingPrompts(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	gid := a.Game
+	id, err := a.Store.RecordCall(context.Background(), story.LLMMessage{
+		GameID:      &gid,
+		Role:        failure.Narrator,
+		Kind:        story.CallNarration,
+		Provider:    "Mock",
+		Model:       "m",
+		RawRequest:  []byte(`{"messages":[{"role":"user","content":"KEEP-OLD-PROMPT"}]}`),
+		RawResponse: []byte(`{"reply":"KEEP-OLD-REPLY"}`),
+		ParsedText:  "KEEP-OLD-REPLY",
+		At:          harness.Now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	postExpectEmpty200(t, a, "/settings/prompt-storage", url.Values{
+		"stop_storing_prompts": {"true"},
+		"purge":                {"false"},
+	})
+	if !storedSettings(t, a).StopStoringPrompts {
+		t.Fatal("StopStoringPrompts = false, want true")
+	}
+	if panel := settingsPanel(t, a); !strings.Contains(panel, `aria-checked="true"`) {
+		t.Fatalf("settings panel switch not on: %s", panel)
+	}
+	got, err := a.Store.LLMMessage(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got.RawRequest), "KEEP-OLD-PROMPT") || got.ParsedText != "KEEP-OLD-REPLY" {
+		t.Fatalf("existing call lost prompts when purge=false: %+v", got)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 52
+func TestTurningStopStoringPromptsOnWithPurgeClearsStoredPromptsAndSanitizesErrors(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	gid := a.Game
+	const (
+		promptSecret = "OLD-PROMPT-SECRET-441"
+		replySecret  = "OLD-REPLY-SECRET-442"
+		errSecret    = "OLD-ERROR-ECHO-443"
+	)
+	ids := seedCalls(t, a,
+		story.LLMMessage{
+			GameID:         &gid,
+			Role:           failure.Narrator,
+			Kind:           story.CallNarration,
+			ConnectionName: "Main",
+			Provider:       "Mock",
+			Model:          "mock-a",
+			RawRequest:     []byte(`{"messages":[{"role":"user","content":"` + promptSecret + `"}]}`),
+			RawResponse:    []byte(`{"text":"` + replySecret + `"}`),
+			ParsedText:     replySecret,
+			At:             harness.Now,
+		},
+		story.LLMMessage{
+			GameID:         &gid,
+			Role:           failure.Quantifier,
+			Kind:           story.CallQuantifier,
+			ConnectionName: "Main",
+			Provider:       "Mock",
+			Model:          "mock-q",
+			RawRequest:     []byte(`{"messages":[{"role":"user","content":"` + promptSecret + `"}]}`),
+			Error:          "LLM Error: LLM API returned HTTP 400: bad input echoing " + errSecret,
+			At:             harness.Now,
+		},
+	)
+
+	postExpectEmpty200(t, a, "/settings/prompt-storage", url.Values{
+		"stop_storing_prompts": {"true"},
+		"purge":                {"true"},
+	})
+	if !storedSettings(t, a).StopStoringPrompts {
+		t.Fatal("StopStoringPrompts = false, want true")
+	}
+	if panel := settingsPanel(t, a); !strings.Contains(panel, `aria-checked="true"`) {
+		t.Fatalf("settings panel switch not on: %s", panel)
+	}
+
+	for _, id := range ids {
+		msg, err := a.Store.LLMMessage(context.Background(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(msg.RawRequest) != 0 || len(msg.RawResponse) != 0 || msg.ParsedText != "" {
+			t.Fatalf("purged message %d still has prompt/reply: %+v", id, msg)
+		}
+		for _, secret := range []string{promptSecret, replySecret, errSecret} {
+			if strings.Contains(msg.Error, secret) {
+				t.Fatalf("purged message %d Error leaked %q: %q", id, secret, msg.Error)
+			}
+		}
+		if msg.ConnectionName != "Main" || msg.Provider != "Mock" || msg.Model == "" || msg.At.IsZero() {
+			t.Fatalf("purged message %d lost metadata: %+v", id, msg)
+		}
+	}
+	failed, _ := a.Store.LLMMessage(context.Background(), ids[1])
+	if failed.Error != "LLM API returned HTTP 400" {
+		t.Fatalf("failed Error = %q, want LLM API returned HTTP 400", failed.Error)
+	}
+
+	banner := a.Screen("failure-banner")
+	if !strings.Contains(banner, "Quantifier failed") || !strings.Contains(banner, "LLM API returned HTTP 400") {
+		t.Fatalf("failure banner after purge = %s", banner)
+	}
+	if strings.Contains(banner, errSecret) {
+		t.Fatalf("failure banner leaked secret: %s", banner)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 53
+func TestPurgeStoredPromptsEndpointClearsExistingPrompts(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	postExpectEmpty200(t, a, "/settings/prompt-storage", url.Values{
+		"stop_storing_prompts": {"true"},
+		"purge":                {"false"},
+	})
+	gid := a.Game
+	id, err := a.Store.RecordCall(context.Background(), story.LLMMessage{
+		GameID:         &gid,
+		Role:           failure.Options,
+		Kind:           story.CallOptions,
+		ConnectionName: "Main",
+		Provider:       "Mock",
+		Model:          "mock-o",
+		RawRequest:     []byte(`{"prompt":"PURGE-ME-PROMPT"}`),
+		RawResponse:    []byte(`{"reply":"PURGE-ME-REPLY"}`),
+		ParsedText:     "PURGE-ME-REPLY",
+		At:             harness.Now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dlg := getHTML(t, a, "/fragment/settings/prompt-storage/purge")
+	if !strings.Contains(dlg, "data-dialog-form") || !strings.Contains(dlg, `hx-post="/settings/prompt-storage/purge"`) {
+		t.Fatalf("bad purge dialog: %s", dlg)
+	}
+
+	postExpectEmpty200(t, a, "/settings/prompt-storage/purge", nil)
+	got, err := a.Store.LLMMessage(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.RawRequest) != 0 || len(got.RawResponse) != 0 || got.ParsedText != "" {
+		t.Fatalf("after purge = %+v", got)
+	}
+	if got.Role != failure.Options || got.Kind != story.CallOptions || got.ConnectionName != "Main" || got.Model != "mock-o" {
+		t.Fatalf("after purge metadata = %+v", got)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 54
+func TestTurningStopStoringPromptsOffResumesStoringPrompts(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	postExpectEmpty200(t, a, "/settings/prompt-storage", url.Values{
+		"stop_storing_prompts": {"true"},
+		"purge":                {"true"},
+	})
+	postExpectEmpty200(t, a, "/settings/prompt-storage", url.Values{
+		"stop_storing_prompts": {"false"},
+	})
+	if storedSettings(t, a).StopStoringPrompts {
+		t.Fatal("StopStoringPrompts = true, want false")
+	}
+	if panel := settingsPanel(t, a); !strings.Contains(panel, `aria-checked="false"`) {
+		t.Fatalf("settings panel switch not off: %s", panel)
+	}
+
+	a.Model.Queue("narration", mock.Reply{Text: "RESUMED-NARRATION-TEXT"})
+	a.Run("resume-action")
+
+	narrators := a.CallsOf(failure.Narrator)
+	if len(narrators) == 0 {
+		t.Fatal("expected narration call")
+	}
+	last := narrators[len(narrators)-1]
+	if !strings.Contains(string(last.RawRequest), "resume-action") || last.ParsedText != "RESUMED-NARRATION-TEXT" {
+		t.Fatalf("resumed call did not store prompt/reply: %+v", last)
+	}
+	detail := getHTML(t, a, fmt.Sprintf("/fragment/llm-messages/%d", last.ID))
+	if !strings.Contains(detail, "RESUMED-NARRATION-TEXT") || !strings.Contains(detail, "Raw Request JSON") {
+		t.Fatalf("resumed record dialog missing prompt/reply: %s", detail)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 55
+func TestInvalidPromptStorageFormAnswers400AndKeepsSetting(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	for _, form := range []url.Values{
+		nil,
+		{"stop_storing_prompts": {"maybe"}},
+		{"stop_storing_prompts": {"true"}, "purge": {"maybe"}},
+	} {
+		_ = postExpect400(t, a, "/settings/prompt-storage", form)
+		if storedSettings(t, a).StopStoringPrompts {
+			t.Fatalf("invalid form %v mutated StopStoringPrompts", form)
+		}
+	}
+}

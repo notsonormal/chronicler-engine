@@ -178,6 +178,7 @@ type Store interface {
 	ListAllLLMMessages(ctx context.Context) ([]story.LLMMessage, error)
 	NewestPerRole(ctx context.Context) (map[failure.Role]story.LLMMessage, error)
 	PruneLLMMessages(ctx context.Context, keepPerGame int) (int, error)
+	PurgeLLMPrompts(ctx context.Context, sanitizeError func(string) string) (int, error)
 
 	PutImage(ctx context.Context, img world.Image) error
 	Image(ctx context.Context, hash string) (world.Image, error)
@@ -186,6 +187,22 @@ type Store interface {
 
 	// GameRecords reads everything about one Game in one consistent snapshot, for the export.
 	GameRecords(ctx context.Context, id ident.GameID) (GameRecords, error)
+}
+
+// SanitizePurgedError computes the safe error summary for a purged LLMMessage row.
+// Empty inputs stay empty; non-empty inputs fall back to "LLM call failed" if fn is nil or returns empty.
+func SanitizePurgedError(errText string, fn func(string) string) string {
+	if errText == "" {
+		return ""
+	}
+	var next string
+	if fn != nil {
+		next = fn(errText)
+	}
+	if next == "" {
+		return "LLM call failed"
+	}
+	return next
 }
 
 type GameRecords struct {

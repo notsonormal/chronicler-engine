@@ -23,20 +23,36 @@ const (
 
 type Models func(settings.Connection) (ports.Model, error)
 
-type CallWriter interface {
+// Store is the persistence contract used by Recorder and Record.
+type Store interface {
+	Settings(ctx context.Context) (settings.Settings, error)
 	RecordCall(ctx context.Context, msg story.LLMMessage) (int64, error)
 }
 
 type Recorder struct {
 	models Models
-	store  CallWriter
+	store  Store
 	clock  ports.Clock
 	env    Env
 	log    *slog.Logger
 }
 
-func New(models Models, store CallWriter, clock ports.Clock, env Env, log *slog.Logger) *Recorder {
+func New(models Models, store Store, clock ports.Clock, env Env, log *slog.Logger) *Recorder {
 	return &Recorder{models: models, store: store, clock: clock, env: env, log: log}
+}
+
+// Record is the single source of truth for storing an LLMMessage. When Stop storing prompts
+// is enabled in Settings, it omits the request, response, and parsed text and stores only a
+// safe error summary.
+func Record(ctx context.Context, store Store, msg story.LLMMessage, callErr error) (int64, error) {
+	cfg, err := store.Settings(ctx)
+	if err != nil && !errors.Is(err, ports.ErrMissingSettings) {
+		return 0, err
+	}
+	if err == nil && cfg.StopStoringPrompts {
+		msg = RedactMessage(msg, callErr)
+	}
+	return store.RecordCall(ctx, msg)
 }
 
 type Call struct {
@@ -163,7 +179,7 @@ func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) erro
 		if c.Annotate != nil {
 			c.Annotate(answer, &row)
 		}
-		r.record(ctx, c, row)
+		r.record(ctx, c, row, nil)
 		return answer, nil
 	}
 	if cancelledWait {
@@ -181,7 +197,7 @@ func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) erro
 		}
 	}
 	row.Error = "LLM Error: " + attemptErr.Error()
-	r.record(ctx, c, row)
+	r.record(ctx, c, row, attemptErr)
 	if ctx.Err() == nil {
 		r.logCallFailure(c, row.Provider, row.Model, attemptErr, durationMS)
 	}
@@ -285,9 +301,9 @@ func waitRetry(ctx context.Context, d time.Duration) bool {
 	}
 }
 
-func (r *Recorder) record(ctx context.Context, c Call, row story.LLMMessage) {
+func (r *Recorder) record(ctx context.Context, c Call, row story.LLMMessage, attemptErr error) {
 	noCancel := context.WithoutCancel(ctx)
-	if _, err := r.store.RecordCall(noCancel, row); err != nil {
+	if _, err := Record(noCancel, r.store, row, attemptErr); err != nil {
 		r.logger().Warn("the call could not be recorded", "role", c.Role, "error", err)
 		return
 	}

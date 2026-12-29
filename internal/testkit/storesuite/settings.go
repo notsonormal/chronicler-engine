@@ -28,18 +28,25 @@ func settingsGroup() group {
 
 func testSaveSettings(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
 		invalid := memstore.DefaultSettings()
 		invalid.Slots.Narration = "ghost"
 		memstore.WantErr(t, "invalid Settings", env.Store.SaveSettings(ctx, invalid), errtext.ErrInvalidInput)
 
 		s := memstore.DefaultSettings()
+		if s.StopStoringPrompts {
+			t.Fatalf("default StopStoringPrompts = true, want false")
+		}
 		s.Connections[0].Name = "  Trimmed Main  "
 		s.Slots.Impersonate = ""
 		s.Slots.Options = ""
 		s.Slots.ObjectiveCheck = "conn-aux"
+		s.StopStoringPrompts = true
 		bundle := memstore.DefaultPresetBundle()
 		memstore.WantOK(t, "SaveSettings valid", env.Store.SaveSettings(ctx, s))
+		if b.SQLite {
+			env.Reopen(ctx, t)
+		}
 		got, err := env.Store.Settings(ctx)
 		memstore.WantOK(t, "Settings", err)
 		if got.Connections[0].Name != "Trimmed Main" {
@@ -50,6 +57,9 @@ func testSaveSettings(t *testing.T, design memstore.Design) {
 		}
 		if got.Slots.ObjectiveCheck != "conn-aux" {
 			t.Fatalf("Objective check slot = %q, want conn-aux", got.Slots.ObjectiveCheck)
+		}
+		if !got.StopStoringPrompts {
+			t.Fatalf("StopStoringPrompts = false after save/reopen, want true")
 		}
 		if got.ModeDefaults[world.ModeNovel] != bundle {
 			t.Fatalf("Novel presets = %+v, want %+v", got.ModeDefaults[world.ModeNovel], bundle)

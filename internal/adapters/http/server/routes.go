@@ -59,6 +59,8 @@ var (
 	setQuantifierWords     = httpkit.Words{Noun: "Quantifier", Predicate: "was not changed"}
 	setObjectiveCheckWords = httpkit.Words{Noun: "Objective check", Predicate: "was not changed"}
 	textCheckWords         = httpkit.Words{Noun: "text-check setting", Predicate: "was not saved"}
+	promptStorageWords     = httpkit.Words{Noun: "prompt-storage setting", Predicate: "was not saved"}
+	purgePromptsWords      = httpkit.Words{Noun: "stored prompts", Predicate: "were not deleted"}
 	savePresetWords        = httpkit.Words{Noun: "preset", Predicate: "was not saved"}
 	deletePresetWords      = httpkit.Words{Noun: "preset", Predicate: "was not deleted"}
 	duplicatePresetWords   = httpkit.Words{Noun: "preset", Predicate: "was not duplicated"}
@@ -149,6 +151,10 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("POST", "/connections/set-quantifier", "assigns the engine-wide Quantifier Connection slot", s.setQuantifier, setQuantifierWords),
 		globalFunc("POST", "/connections/set-objective-check", "assigns or empties the engine-wide Objective check Connection slot", s.setObjectiveCheck, setObjectiveCheckWords),
 		globalFunc("POST", "/settings/text-check", "updates the engine-wide Text Check mode", s.saveTextCheck, textCheckWords),
+		globalFunc("GET", "/fragment/settings/prompt-storage/enable", "opens the Stop storing prompts confirmation dialog", s.enablePromptStorageForm, formWords),
+		globalFunc("GET", "/fragment/settings/prompt-storage/purge", "opens the Delete stored prompts confirmation dialog", s.purgePromptStorageForm, formWords),
+		globalFunc("POST", "/settings/prompt-storage", "updates the engine-wide Stop storing prompts setting", s.savePromptStorage, promptStorageWords),
+		globalFunc("POST", "/settings/prompt-storage/purge", "deletes stored prompts and replies from existing LLM messages", s.purgeStoredPrompts, purgePromptsWords),
 		globalFunc("GET", "/fragment/prompt-presets/new", "opens the Add Prompt Preset dialog for an engine-wide preset", s.newPresetForm, formWords),
 		globalFunc("GET", "/fragment/prompt-presets/{id}/edit", "opens the Edit Prompt Preset dialog for an engine-wide custom preset", s.editPresetForm, formWords),
 		globalFunc("GET", "/fragment/prompt-presets/{id}/view", "opens the read-only View Prompt Preset dialog for an engine-wide preset", s.viewPresetForm, formWords),

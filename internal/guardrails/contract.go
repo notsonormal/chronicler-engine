@@ -115,6 +115,21 @@ func DefaultFormContracts() []FormContract {
 			Handlers: []HandlerContract{{Func: "saveTextCheck"}},
 		},
 		{
+			File:     tmpl + "settings.html",
+			Marker:   `class="prompt-storage-form"`,
+			Handlers: []HandlerContract{{Func: "savePromptStorage", OptionalHandlerFields: []string{"purge"}}},
+		},
+		{
+			File:     tmpl + "settings.html",
+			Marker:   `class="prompt-storage-enable-form"`,
+			Handlers: []HandlerContract{{Func: "savePromptStorage"}},
+		},
+		{
+			File:     tmpl + "settings.html",
+			Marker:   `hx-post="/settings/prompt-storage/purge"`,
+			Handlers: []HandlerContract{{Func: "purgeStoredPrompts"}},
+		},
+		{
 			File:   tmpl + "settings.html",
 			Marker: `hx-post="{{.FormAction}}"`,
 			// testFormConnection is triggered by the Test button inside this form via hx-include="closest form".

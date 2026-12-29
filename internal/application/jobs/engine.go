@@ -317,7 +317,7 @@ func (e *Engine) update(ctx context.Context, g *gameState, fn func(jobspec.Tx) e
 // called stores the record of a live model call. Its failure never changes a failure line (R39).
 // Caller holds e.mu.
 func (e *Engine) called(j *job, role jobspec.Role, log jobspec.CallLog, err error) {
-	rec := jobspec.CallRecord{Game: j.g.id, JobID: j.seq, Role: role, At: e.now(), Log: log}
+	rec := jobspec.CallRecord{Game: j.g.id, JobID: j.seq, Role: role, At: e.now(), Log: log, Err: err}
 	if err != nil {
 		rec.Error = err.Error()
 	}

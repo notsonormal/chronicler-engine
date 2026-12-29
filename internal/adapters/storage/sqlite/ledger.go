@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -179,4 +180,98 @@ WHERE id NOT IN (SELECT MAX(id) FROM llm_messages GROUP BY role)
 		return 0, err
 	}
 	return deleted, nil
+}
+
+func (l *ledgerStore) PurgeLLMPrompts(ctx context.Context, sanitizeError func(string) string) (int, error) {
+	if l.db.w == nil {
+		return 0, errors.New("database is opened read-only")
+	}
+	conn, err := l.db.w.Conn(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var updated int
+	defer func() {
+		_ = conn.Close()
+		if updated > 0 && l.db.onCommit != nil {
+			l.db.onCommit()
+		}
+	}()
+
+	if _, err := conn.ExecContext(ctx, "PRAGMA secure_delete = ON"); err != nil {
+		return 0, err
+	}
+	updated, err = purgeRowsTx(ctx, conn, sanitizeError)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := conn.ExecContext(ctx, "VACUUM"); err != nil {
+		return 0, err
+	}
+	if err := checkpointTruncate(ctx, conn); err != nil {
+		return 0, err
+	}
+	return updated, nil
+}
+
+func purgeRowsTx(ctx context.Context, conn *sql.Conn, sanitizeError func(string) string) (int, error) {
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	type rowUpdate struct {
+		id      int64
+		errText string
+	}
+	var updates []rowUpdate
+	err = eachRow(ctx, tx, "SELECT id, raw_request IS NOT NULL, raw_response IS NOT NULL, parsed_text, error_text FROM llm_messages", nil, func(r *sql.Rows) error {
+		var id int64
+		var hasReq, hasResp bool
+		var parsedText, errText string
+		if err := r.Scan(&id, &hasReq, &hasResp, &parsedText, &errText); err != nil {
+			return err
+		}
+		nextErr := ports.SanitizePurgedError(errText, sanitizeError)
+		if hasReq || hasResp || parsedText != "" || nextErr != errText {
+			updates = append(updates, rowUpdate{id: id, errText: nextErr})
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, u := range updates {
+		if _, err := tx.ExecContext(ctx, "UPDATE llm_messages SET raw_request = NULL, raw_response = NULL, parsed_text = '', error_text = ? WHERE id = ?", u.errText, u.id); err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return len(updates), nil
+}
+
+func checkpointTruncate(ctx context.Context, conn *sql.Conn) error {
+	for attempt := range 20 {
+		var busy, logFrames, checkpointed int
+		if err := conn.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &logFrames, &checkpointed); err != nil {
+			return err
+		}
+		if busy == 0 {
+			return nil
+		}
+		if attempt == 19 {
+			return fmt.Errorf("wal_checkpoint(TRUNCATE) busy after retries (log=%d, checkpointed=%d)", logFrames, checkpointed)
+		}
+		timer := time.NewTimer(5 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
+	}
+	return nil
 }

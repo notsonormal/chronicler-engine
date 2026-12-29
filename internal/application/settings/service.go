@@ -260,6 +260,33 @@ func (s *Service) SetTextCheckMode(ctx context.Context, raw string) error {
 	return s.store.SaveSettings(ctx, cfg)
 }
 
+// SetPromptStorage sets StopStoringPrompts and, when enabling with purge, clears stored prompts,
+// replies, parsed text, and raw error details from existing LLM messages.
+func (s *Service) SetPromptStorage(ctx context.Context, stop, purge bool) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cfg, err := s.store.Settings(ctx)
+	if err != nil {
+		return 0, err
+	}
+	cfg.StopStoringPrompts = stop
+	if err := s.store.SaveSettings(ctx, cfg); err != nil {
+		return 0, err
+	}
+	if stop && purge {
+		return s.store.PurgeLLMPrompts(ctx, calls.SafeErrorText)
+	}
+	return 0, nil
+}
+
+// PurgeStoredPrompts clears stored prompts, replies, parsed text, and raw error details from
+// all existing LLM messages.
+func (s *Service) PurgeStoredPrompts(ctx context.Context) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.store.PurgeLLMPrompts(ctx, calls.SafeErrorText)
+}
+
 // SetModeDefault makes the preset the default of its type for mode. It is here, and not with the
 // presets, because every change of the Settings must take the same lock: the others write back the
 // whole record that they read.

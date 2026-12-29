@@ -1,4 +1,7 @@
 {{define "llm-messages"}}
+{{if .StopStoringPrompts}}
+<div class="llm-messages-notice" id="llm-messages-notice" role="status">Prompts and replies are not stored. Call metadata (time, role, model, and result) and the story itself are still stored.</div>
+{{end}}
 <div class="llm-messages-toolbar">
 <label class="llm-messages-filter-label" for="llm-messages-game-filter">Game</label>
 <select id="llm-messages-game-filter" class="llm-messages-game-filter" name="llm_game" data-screen-filter>
@@ -74,6 +77,9 @@
 </details>
 {{end}}
 </div>
+{{end}}
+{{if and (not .SentParts) (not .ParsedResponse) (not .RawRequestJSON) (not .RawResponseJSON)}}
+<p class="llm-message-omitted">No prompt or reply is stored for this call.</p>
 {{end}}
 <div class="form-actions">
 <button type="button" class="btn-cyan" data-close-dialog>Close</button>
