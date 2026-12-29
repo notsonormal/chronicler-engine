@@ -18,7 +18,6 @@ type DraftArrows struct {
 	Counter  string
 }
 
-// DraftView is the shown Draft of one Rewrite request together with its inline word diff.
 type DraftView struct {
 	ID      ident.DraftID
 	Text    string
@@ -26,7 +25,6 @@ type DraftView struct {
 	Changes []WordRun
 }
 
-// RequestView is one player request row inside the Rewrite panel.
 type RequestView struct {
 	ID       ident.RequestID
 	Text     string
@@ -37,21 +35,19 @@ type RequestView struct {
 	TryAgain bool
 }
 
-// RewritePanel is the read model of the `rewrite-panel` screen part.
 // When the active Game's story no longer holds the named Message, the panel shows its last Message.
 // Found is false only when the active Game has no story.
 type RewritePanel struct {
 	Found       bool
 	MessageID   ident.MessageID
 	CurrentText string
-	// Swipe is the active Swipe number, 1-based, and SwipeCount is the Message's Swipe count.
+	// Swipe is 1-based.
 	Swipe      int
 	SwipeCount int
 	Requests   []RequestView
 	Busy       bool
 }
 
-// RewritePanel builds the Rewrite chat view for one Message of a Game.
 func (r *Reader) RewritePanel(ctx context.Context, gameID ident.GameID, messageID ident.MessageID) (RewritePanel, error) {
 	msgs, err := r.store.Story(ctx, gameID)
 	if errors.Is(err, errtext.ErrNotFound) {

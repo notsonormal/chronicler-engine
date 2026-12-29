@@ -411,7 +411,6 @@ func TestRewriteUsesSystemForNarrationAndImpersonateForInputs(t *testing.T) {
 		s.Worlds[0].Characters[0].Secrets = "Hides a spare key."
 	}
 
-	// Narration Rewrite
 	a := harness.New(t, harness.WithSeed(seedTwoConns))
 	a.Model.Queue("narration",
 		mock.Reply{Text: "Action narration."},
@@ -431,7 +430,6 @@ func TestRewriteUsesSystemForNarrationAndImpersonateForInputs(t *testing.T) {
 		t.Fatalf("narration draft prompt mismatch:\n%s", narrText)
 	}
 
-	// Input Examples: typed Input and Impersonate Input
 	for _, kind := range []string{"a typed Input", "an Impersonate Input"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()

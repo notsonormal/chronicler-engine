@@ -687,7 +687,6 @@ test("a load that keeps arriving loads the screen with no banner", async ({ page
   const stamp = await (await page.request.get(engine.url + "/changes")).json();
   const expectedStamp = `${stamp.server}:${stamp.revision}`;
 
-  // Prepare chunked delivery backed by a controllable ReadableStream.
   await page.evaluate(() => {
     const realFetch = window.fetch;
     const w = window as unknown as {

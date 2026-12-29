@@ -1,4 +1,3 @@
-// Package render turns the read models of views into the HTML of the screen parts and the dialogs.
 package render
 
 import (

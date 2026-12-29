@@ -147,7 +147,6 @@ const (
 	ActRunRelease = "RunRelease"
 )
 
-// The keys of the fields of a step.
 const (
 	FieldGame            = "game"
 	FieldJob             = "job"

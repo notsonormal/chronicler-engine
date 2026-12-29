@@ -459,7 +459,6 @@ func TestStoryLogEntryControlsMarkup(t *testing.T) {
 		}
 	}
 
-	// Typed Input with 2 swipes keeps Previous/Next and omits Retry.
 	typedTwo := views.StoryLog{
 		GameID: 7,
 		Entries: []views.Entry{{

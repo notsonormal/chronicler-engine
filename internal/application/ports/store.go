@@ -105,14 +105,14 @@ type GameTx interface {
 	// this method with the first request. Does not bump UpdatedAt.
 	RemoveChatRequest(msgID ident.MessageID, reqID ident.RequestID) error
 
-	// SaveMemoryEntries stores immutable Memory entries on the given Swipe.
+	// Memory entries are immutable.
 	SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries []story.NewMemoryEntry) ([]ident.MemoryEntryID, error)
 	SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []story.NewCardChange) ([]ident.CardChangeID, error)
-	// SaveManualCardChange stores an unowned Card change on the Game (nil owning Swipe).
+	// The Card change has no owning Swipe.
 	SaveManualCardChange(change story.NewCardChange) (ident.CardChangeID, error)
 }
 
-// Store holds all persisted state. All methods are safe for concurrent use.
+// All methods are safe for concurrent use.
 type Store interface {
 	// Close releases the database handles and, for file-backed SQLite, the exclusive OS file lock.
 	Close() error

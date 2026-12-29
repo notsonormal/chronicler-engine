@@ -105,7 +105,6 @@ test("the Rewrite control opens the panel in the place of the visual sidebar", n
   expect(panelBox!.x).toBeGreaterThanOrEqual(logBox!.x + logBox!.width - 2);
 });
 
-// Real clicks: Close of the Rewrite panel.
 // [docs/specs/browser_rewrite.md] SCENARIO: 2
 test("the close control brings the visual sidebar back", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch({
@@ -402,7 +401,6 @@ test("a failed Draft Job shows its failure line, and Try again writes a Draft fo
   await expect(page.locator("#rewrite-panel .rewrite-failed")).toHaveCount(0);
 });
 
-// Real clicks: Use this in the Rewrite panel.
 // [docs/specs/browser_rewrite.md] SCENARIO: 8
 test("each control of the panel shows its refusal in the panel, and the chat stays", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch({

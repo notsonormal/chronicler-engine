@@ -46,8 +46,8 @@ type memRef struct {
 type rewriteEnv struct {
 	*dockEnv
 	usedEver   map[ident.DraftID]bool
-	cardBySwip map[swipeKey][]cardRef // expected CardChange entries per (msgID, swipeIdx)
-	memBySwip  map[swipeKey][]memRef  // expected MemoryEntry entries per (msgID, swipeIdx)
+	cardBySwip map[swipeKey][]cardRef
+	memBySwip  map[swipeKey][]memRef
 	chatModel  map[swipeKey][]reqRef
 	seq        int
 }
@@ -276,7 +276,6 @@ func TestRapidRewriteDraftLifecycle(t *testing.T) {
 				}
 				env.waitIdle(rt)
 			case "seed_card_change":
-				// Attach either an earlier-message card change or an own-message card change to the last swipe.
 				srcID := last.ID
 				if len(msgs) > 1 && rapid.Bool().Draw(rt, "earlierSource") {
 					idx := rapid.IntRange(0, len(msgs)-2).Draw(rt, "srcIdx")
@@ -296,7 +295,6 @@ func TestRapidRewriteDraftLifecycle(t *testing.T) {
 				sk := swipeKey{msg: last.ID, swipe: last.ActiveSwipeIndex}
 				env.cardBySwip[sk] = append(env.cardBySwip[sk], cardRef{source: srcID, text: label})
 			case "seed_memory":
-				// Attach either an earlier-scene memory entry or an own-scene entry covering last.ID.
 				firstID, endID := last.ID, last.ID
 				if len(msgs) > 1 && rapid.Bool().Draw(rt, "earlierMem") {
 					endIdx := rapid.IntRange(0, len(msgs)-2).Draw(rt, "memEndIdx")

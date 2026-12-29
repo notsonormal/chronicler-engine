@@ -411,7 +411,6 @@ func TestStoryLogOffersRetriggerOnImpersonateInput(t *testing.T) {
 // [docs/specs/retrigger.md] SCENARIO: 10
 func TestRetriggerRunsQuantifierThatMovesPlayerThenOptions(t *testing.T) {
 	t.Parallel()
-	// Subcase 1: toggle on — the Quantifier reads the new event Narration and moves the player, then Options yields set B.
 	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)), harness.WithSeed(alwaysOnSeed))
 	last := putLastEventRecord(t, a, &story.EventRecord{TriggerKey: "omen", Name: "Omen", Direction: "A gate opens."})
 	seedOffered(t, a, setAItems)
@@ -438,7 +437,6 @@ func TestRetriggerRunsQuantifierThatMovesPlayerThenOptions(t *testing.T) {
 		}
 	}
 
-	// Subcase 2: toggle off — no Options call and no options strip rendered.
 	b := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
 	bLast := putLastEventRecord(t, b, &story.EventRecord{TriggerKey: "omen", Name: "Omen", Direction: "A gate opens."})
 	seedOffered(t, b, setAItems)

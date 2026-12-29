@@ -244,7 +244,7 @@ type Tx interface {
 	SaveText(ctx context.Context, id GameID, meta WriteMeta, staged []MemoryChunk, worldSnap any, messages ...StoryEntry) ([]MessageID, error)
 	// Clears the dock when the Message is a Narration or event Narration.
 	AddSwipe(ctx context.Context, id GameID, message MessageID, staged []MemoryChunk, worldSnap any, text string) error
-	// Appends an event Narration and clears the dock.
+	// Clears the dock.
 	AddEvent(ctx context.Context, id GameID, worldSnap any, text string) error
 	// Returns ErrContradiction if the update contradicts the World.
 	SaveQuantifierResult(ctx context.Context, id GameID, message MessageID, result QuantifierResult, fired *Fired, cutFloor CutFloor) error

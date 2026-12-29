@@ -283,8 +283,6 @@ func busyScenarios() []scenario {
 	}
 }
 
-// Groups are the scenarios of the requests that send and stop, and of the health and the
-// revision.
 func sendGroups() []group {
 	return []group{
 		{Name: "Send", Scenarios: sendScenarios()},

@@ -388,7 +388,6 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 			t.Fatalf("swipe A chat after reopen = %+v", c)
 		}
 
-		// DeleteLast removes chats on every Swipe of the Message.
 		var delMsg ident.MessageID
 		memstore.WantOK(t, "save message for delete", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Delete me."}})

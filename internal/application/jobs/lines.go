@@ -9,7 +9,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 )
 
-// Validation and failure lines (R37). Failure wording lives in domain/failure.
+// Failure wording lives in domain/failure (R37).
 const (
 	optionsFailed       = "Options generation failed."
 	optionsLimitReached = "Options generation failed: answer limit reached."
@@ -157,7 +157,7 @@ func optionsFailureLine(err error) *failure.Failure {
 	return &failure.Failure{Line: optionsFailed, Raw: errText(err)}
 }
 
-// callLine maps a failed model call to its FailureLine (R37). Raw text stays in Raw only.
+// Raw text stays in Raw only (R37).
 func callLine(err error) *jobspec.FailureLine {
 	var ce *jobspec.CallError
 	if !errors.As(err, &ce) {

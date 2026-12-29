@@ -10,24 +10,20 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// GameID names a Game. The Store makes it. A reset makes a new Game and so a new GameID (R30).
+// A reset makes a new Game and so a new GameID (R30).
 type GameID = ident.GameID
 
-// MessageID names a Message of a story.
 type MessageID = ident.MessageID
 
-// DraftID names a Draft of a Rewrite chat.
 type DraftID = ident.DraftID
 
 type RequestID = ident.RequestID
 
-// RoomID names a Room of a World.
 type RoomID = ident.RoomID
 
 // Revision is the one number that rises on each change that the screen can show (R41).
 type Revision uint64
 
-// RefKind says how a request names its Game.
 type RefKind int
 
 const (
@@ -41,34 +37,30 @@ const (
 	NamesNothing
 )
 
-// GameRef is the Game that a Game-bound request names (R31, R31a, R31b).
 type GameRef struct {
 	Kind RefKind
 	// Game is the Game of the page, for NamesGame.
 	Game GameID
 }
 
-// The kinds of an Action: what the player sent (R1).
 const (
-	// Typed is free text. It saves an Input with its Narration (R5).
+	// Saves an Input with its Narration (R5).
 	Typed = action.Typed
-	// Continue is an empty Action: it adds a Narration and no Input (R5).
+	// Adds a Narration and no Input (R5).
 	Continue = action.Continue
-	// Guide is a `/guide` Action. A blank one is refused with 400 (R6).
+	// A blank Guide is refused with 400 (R6).
 	Guide = action.Guide
-	// Impersonate is an `/impersonate` Action: the narrator writes the Input (R13).
+	// The narrator writes the Input (R13).
 	Impersonate = action.Impersonate
-	// Options is an `/options` Action: it replaces the offered set (R18).
+	// Replaces the offered set (R18).
 	Options = action.Options
 )
 
-// Action is what the player submits. Text is empty for a Continue.
 type Action = action.Action
 
-// Settings are the Game settings that a Save writes (R26) and that a Job snapshots at accept.
+// A Job snapshots the settings at accept (R26).
 type Settings struct {
-	Name string
-	// OptionsAfterNarration is the toggle "Generate options after each narration" (R4, R19).
+	Name                  string
 	OptionsAfterNarration bool
 	Perspective           string
 	Tense                 string
@@ -76,12 +68,11 @@ type Settings struct {
 	Presets               settings.ModePresetBundle
 }
 
-// Request names a request for a refusal (R25, R26). The Observer reports it in a Refused step.
+// The Observer reports a Request in a Refused step (R25, R26).
 type Request string
 
-// The requests. Each acts on the Game that its GameRef names.
 const (
-	RequestAction           Request = "Action" // an Action of any kind
+	RequestAction           Request = "Action"
 	RequestRetry            Request = "Retry"
 	RequestRetrigger        Request = "Retrigger"
 	RequestRewrite          Request = "Rewrite"
@@ -90,7 +81,7 @@ const (
 	RequestDraftUse         Request = "DraftUse"
 	RequestRewriteRemove    Request = "RewriteRemove"
 	RequestEdit             Request = "Edit"
-	RequestDelete           Request = "Delete" // a delete of a Message
+	RequestDelete           Request = "Delete"
 	RequestSwipeSwitch      Request = "SwipeSwitch"
 	RequestChangeRoom       Request = "ChangeRoom"
 	RequestSaveGameSettings Request = "SaveGameSettings"
@@ -99,7 +90,6 @@ const (
 	RequestReset            Request = "Reset"
 )
 
-// Reason is the cause of a refusal. The status code and the lines follow from it.
 type Reason string
 
 const (
@@ -120,17 +110,15 @@ const (
 	ReasonFailed Reason = "failed"
 )
 
-// Refusal is a request that did not start. It writes nothing of the story. Lines is the body,
-// first line first (R25: two lines for a 409).
+// Writes nothing of the story. Lines is the body, first line first (R25: two lines for a 409).
 type Refusal struct {
 	Status int
 	Reason Reason
 	Lines  []string
 }
 
-// Reply is the answer of a request. Refusal is nil when the request is accepted. The revision is
-// that of the engine after the write of the request, or the current one for a refusal, which does
-// not move it (R42, R43).
+// Refusal is nil when the request is accepted. The revision is that of the engine after the write
+// of the request, or the current one for a refusal, which does not move it (R42, R43).
 type Reply struct {
 	Revision Revision
 	Refusal  *Refusal
@@ -150,10 +138,10 @@ const (
 	WordsSaveSettings  = "the Game settings were not saved"
 	WordsChangeRoom    = "the Room was not changed"
 	WordsReset         = "the Game was not reset"
-	StopNotDone        = "The Generation was not stopped." // first line of the 500 of R27a
-	BusyLead           = "The Game is busy, so "           // then the words, then "."
-	BusyWait           = "Still thinking..."               // second line of a busy refusal
-	LastChangedLead    = "The last Message changed, so "   // then the words, then "."
+	StopNotDone        = "The Generation was not stopped."
+	BusyLead           = "The Game is busy, so "         // then the words, then "."
+	BusyWait           = "Still thinking..."             // second line of a busy refusal
+	LastChangedLead    = "The last Message changed, so " // then the words, then "."
 	LastChangedWhy     = "The page showed a Message that is no longer the last one."
 	NoMessageTail      = ": The request names no Message." // after the words of the request
 	StaleLead          = "The active Game changed, so "    // then the words, then "."
@@ -168,20 +156,20 @@ const (
 	ChatRemoveNotFound = "The request was not removed: Request not found."
 	DeleteActiveLead   = `The Game "` // then the Display name, then DeleteActiveTail
 	DeleteActiveTail   = `" was not deleted: Cannot delete the active game.`
-	DefaultAutoplayRun = 10 // the Budget when `cycles` is missing (R23)
+	DefaultAutoplayRun = 10
 )
 
-// Engine is what a person does and sees. A design implements it. Each method that returns a Reply
-// is one request. Where a method says "reports", the Observer step is named in observer.go.
+// Each method that returns a Reply is one request. Where a method says "reports", the Observer
+// step is named in observer.go.
 //
 // The order of the checks is the one of R25: the form first; a request that names no Message (or
 // no Draft) answers 400; the Budget of a run; then the Game of the request (R31), the busy state (R25,
 // R26), the last Message (R25a), and last the checks that the request has of its own, such as the
 // Display name of a Save.
 type Engine interface {
-	// Send sends an Action (R1, R3, R5, R6, R13, R18, R24, R26). A refusal reports Refused or
-	// StaleRefused. An accept reports SendAccept, or Accept500 when a record cannot be read (R37).
-	// It is accepted while a tail runs, and refused while a Job holds Send or a run holds the Game.
+	// A refusal reports Refused or StaleRefused. An accept reports SendAccept, or Accept500 when a
+	// record cannot be read (R37). It is accepted while a tail runs, and refused while a Job holds
+	// Send or a run holds the Game.
 	Send(ctx context.Context, game GameRef, action Action) Reply
 	// Retry redoes the last Message as a new Swipe (R14, R15, R16). It reports RetryAccept.
 	Retry(ctx context.Context, game GameRef, last MessageID) Reply
@@ -237,25 +225,20 @@ type Engine interface {
 	// R30). It reports RemoveGame.
 	RemoveGame(ctx context.Context, game GameID) Reply
 
-	// Status is the status display of the Game (R7, R32, R36). With no active Game it is Ready.
+	// With no active Game it is Ready.
 	Status(ctx context.Context, game GameID) Status
-	// Failure is the failure line of the Game, false when it has none (R34). It is stored even
-	// while the status display still shows a Step (R36).
+	// Stored even while the status display still shows a Step (R36).
 	Failure(ctx context.Context, game GameID) (FailureLine, bool)
-	// Pending is the typed Input of the pending row, false when there is none (R5).
 	Pending(ctx context.Context, game GameID) (string, bool)
-	// Snapshot returns the Game's Status, Failure, and Pending state from one consistent
-	// read under the engine lock so live state and stored failure match one instant.
+	// One consistent read under the engine lock, so live state and stored failure match one instant.
 	Snapshot(ctx context.Context, game GameID) GameSnapshot
-	// Close ends the background work of the engine, for a shutdown or the end of a test. It is
-	// not a model action: it reports nothing and writes nothing.
+	// Ends the background work of the engine without reporting or writing anything.
 	Close()
 }
 
-// StatusState is the state of the status display. The four words are exact (R7).
+// The four words are exact (R7).
 type StatusState string
 
-// The states of the status display.
 const (
 	StatusIdle     StatusState = "idle"
 	StatusThinking StatusState = "thinking"
@@ -263,7 +246,7 @@ const (
 	StatusFailed   StatusState = "failed"
 )
 
-// The labels of R7. An Autoplay label is AutoplayLead, then the Step label when a Job runs.
+// An Autoplay label is AutoplayLead, then the Step label when a Job runs (R7).
 const (
 	LabelReady         = "Ready"
 	LabelNarration     = "Generating narration…"
@@ -276,12 +259,11 @@ const (
 	AutoplayLeadFormat = "Autoplay: cycle %d/%d" // the Cycle in progress from 1, the Budget
 )
 
-// Status is what the status display and the controls show (R7, R24, R32, R32a, R33).
 type Status struct {
 	State StatusState
-	// Label is the Step label, the Autoplay progress, the failure line or LabelReady.
+	// The Step label, the Autoplay progress, the failure line or LabelReady.
 	Label string
-	// Step is the Step of the Job that holds the Game, empty when none runs.
+	// Empty when no Job holds the Game.
 	Step Step
 	// Busy is true while a Job or a run holds the Game, also during a tail and between two Jobs
 	// of a run (R32a).
@@ -292,8 +274,8 @@ type Status struct {
 	Draft bool
 }
 
-// Dock is the persisted dock of a Game (R19). Offered is empty when no set is offered.
-// Failure is the Options failure shown in place of the strip.
+// Offered is empty when no set is offered. Failure is the Options failure shown in place of the
+// strip (R19).
 type Dock = story.Dock
 
 // GameSnapshot captures live and stored Engine state for one Game in a single read.
