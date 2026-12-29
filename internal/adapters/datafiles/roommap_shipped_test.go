@@ -62,18 +62,16 @@ func TestRoomMapPutsEachRoomOfTheGreyBuildingInItsCell(t *testing.T) {
 	}
 	m := roommap.Build(w, []story.SwipeState{{CurrentRoomID: "security_check"}})
 	want := map[ident.RoomID][2]int{
-		"bar":            {2, 0},
-		"roadside":       {2, 1},
-		"alley_east":     {3, 1},
-		"damp_passage":   {0, 1},
-		"front_entrance": {2, 2},
-		"security_check": {3, 2},
-		"cellar_main":    {0, 2},
-		"side_room":      {1, 2},
-		"long_hall":      {3, 3},
-		"side_offices":   {2, 3},
-		"hatch_office":   {2, 4},
-		"copy_room":      {3, 4},
+		"bar":                   {2, 0},
+		"roadside":              {2, 1},
+		"alley_east":            {3, 1},
+		"passage_to_the_street": {0, 3},
+		"front_entrance":        {2, 2},
+		"security_check":        {3, 2},
+		"cellar_main":           {0, 4},
+		"side_room":             {1, 3},
+		"long_hall":             {3, 3},
+		"copy_room":             {3, 4},
 	}
 	if len(m.Rooms) != len(want) {
 		t.Fatalf("grey building has %d Rooms, want %d: %+v", len(m.Rooms), len(want), m.Rooms)

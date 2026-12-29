@@ -71,7 +71,7 @@
         },
         "narration": {
             "name": "Saffy in the Side Room",
-            "narration_prompt": "In the damp side room added on to the cellar, someone sits in a chair with its back to the doorway, tied to it: a young woman with fiery red eyes, her elbows and knees dirty and slightly bruised, a sword missing from her side. She has been here for hours. She is Saffy Lee. She is curt with anyone who frees her and does not thank them warmly; she says only that she will not forget the favor, and that she has no friends. She asks nothing and answers little. She leaves by herself the moment she is free, and tells {{user}} and Laurie that they should leave the place as well, as more kidnappers will come. End this turn while she is still tied to the chair and looking at {{user}}: whether to free her is his choice, so do not free her here. If {{user}} walks away later, someone else finds her, or she frees herself: she does not stay long. This can also be played in another way; what matters is that {{user}} meets her here, angry, proud, and an enemy of the same people."
+            "narration_prompt": "In the side room off the passage to the street, someone sits in a chair with its back to the doorway, tied to it: a young woman with fiery red eyes, her elbows and knees dirty and slightly bruised, a sword missing from her side. She has been here for hours. She is Saffy Lee. She is curt with anyone who frees her and does not thank them warmly; she says only that she will not forget the favor, and that she has no friends. She asks nothing and answers little. She leaves by herself the moment she is free, and tells {{user}} and Laurie that they should leave the place as well, as more kidnappers will come. End this turn while she is still tied to the chair and looking at {{user}}: whether to free her is his choice, so do not free her here. If {{user}} walks away later, someone else finds her, or she frees herself: she does not stay long. This can also be played in another way; what matters is that {{user}} meets her here, angry, proud, and an enemy of the same people."
         },
         "repeat": false,
         "room_id": "side_room",
@@ -85,7 +85,7 @@
     },
     {
         "key": "side_room_sound",
-        "nudge": "If {{user}} is still at the grey building and has not yet checked the side room off the cellar, the scrape of a chair and a faint muffled thump come from behind its door: a bound young woman (Saffy Lee, a stranger to {{user}}) trying to make herself heard.",
+        "nudge": "If {{user}} is in the cellar or the passage to the street and has not yet looked into the side room, the scrape of a chair and a faint muffled thump come from behind its closed door in the passage: a bound young woman (Saffy Lee, a stranger to {{user}}) trying to make herself heard.",
         "repeat": false,
         "region_id": "grey_building",
         "objective": "away_from_the_grey_building",
