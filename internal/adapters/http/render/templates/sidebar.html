@@ -13,6 +13,7 @@
 {{if .RoomMap.OnTheRoad}}
 <p class="room-map-road">{{.RoomMap.Title}}</p>
 {{else}}
+{{if .RoomMap.Title}}<p class="room-map-title" aria-hidden="true">{{.RoomMap.Title}}</p>{{end}}
 <ol class="room-map-rooms" aria-label="Rooms">
 {{range .RoomMap.Rooms}}
 <li class="room-map-room" data-room-id="{{.ID}}" data-column="{{.Column}}" data-row="{{.Row}}"{{if .Here}} data-here{{end}}{{if .Highlight}} data-highlight{{end}}><span class="room-map-label">{{.Name}}</span>{{if .Here}}<span class="visually-hidden">, you are here</span>{{end}}{{if .Highlight}}<span class="visually-hidden">, the story points here</span>{{end}}</li>
@@ -25,7 +26,7 @@
 {{end}}
 <div class="room-map-view"></div>
 {{if .RoomMap.OtherPlaces}}
-<p class="room-map-also"><span class="room-map-also-label">Also: </span>{{range $i, $p := .RoomMap.OtherPlaces}}{{if $i}}<span class="room-map-sep" aria-hidden="true"> · </span><span class="visually-hidden">, </span>{{end}}<span class="room-map-place{{if $p.Highlight}} room-map-place-highlight{{end}}">{{$p.Name}}{{if $p.Highlight}}<span class="visually-hidden">, the story points here</span>{{end}}</span>{{end}}</p>
+<p class="room-map-also">{{if .NextPlaces}}<span class="room-map-line">Next: {{range $i, $p := .NextPlaces}}{{if $i}}<span class="room-map-sep" aria-hidden="true"> · </span><span class="visually-hidden">, </span>{{end}}<span class="room-map-place room-map-place-highlight">{{$p.Name}}<span class="visually-hidden">, the story points here</span></span>{{end}}</span> {{end}}{{if .OtherPlaces}}<span class="room-map-line">Other places: {{range $i, $p := .OtherPlaces}}{{if $i}}<span class="room-map-sep" aria-hidden="true"> · </span><span class="visually-hidden">, </span>{{end}}<span class="room-map-place">{{$p.Name}}</span>{{end}}</span>{{end}}</p>
 {{end}}
 </div>
 </div>

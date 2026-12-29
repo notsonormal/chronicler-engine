@@ -107,7 +107,8 @@ Then the map draws a highlight on that Room with text for a screen reader that t
 And the current Room has no highlight
 Given a Game whose World has many other visible Regions
 When the dashboard is loaded
-Then the "Also:" line lists the other places, with highlighted places first
+Then the name of the current Region stands above the map
+And below it "Next:" lists the places that the story points to, and "Other places:" the rest
 And the line wraps onto more than one line
 And the line's top stays below the map view and inside the box
 ```
@@ -160,7 +161,7 @@ And each label fits inside its Room box, not cut off
 Given the browser cannot load dashboard-room-map.js
 When the dashboard is loaded
 Then the box shows the Room list with the current Room marked here
-And the box shows the "Also:" line of other places
+And the box shows the "Next:" and "Other places:" lines
 And no drawn map is added
 And the empty map view element is hidden
 ```

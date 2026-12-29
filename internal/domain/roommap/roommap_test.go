@@ -600,3 +600,16 @@ func TestDeterministicWithMapOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestTheTitleNamesTheRegionOfTheCurrentRoomWhenRegionsShareAMap(t *testing.T) {
+	t.Parallel()
+	w := world.World{Map: world.Map{Regions: []world.Region{
+		{ID: "bridge", Name: "Bridge", Rooms: []world.Room{{ID: "street", Name: "Street", Exits: map[string]ident.RoomID{"down": "cellar"}}}},
+		{ID: "building", Name: "Building", Rooms: []world.Room{{ID: "cellar", Name: "Cellar"}}},
+	}}}
+	for room, want := range map[ident.RoomID]string{"street": "Bridge", "cellar": "Building"} {
+		if got := roommap.Build(w, []story.SwipeState{{CurrentRoomID: room}}).Title; got != want {
+			t.Errorf("title in %s = %q, want %q", room, got, want)
+		}
+	}
+}

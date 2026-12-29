@@ -266,7 +266,12 @@
   function drawMap(root) {
     const width = root.clientWidth;
     const also = root.querySelector(".room-map-also");
-    const height = root.clientHeight - (also ? also.offsetHeight + parseFloat(getComputedStyle(also).marginBottom) : 0);
+    let height = root.clientHeight;
+    for (const line of [root.querySelector(".room-map-title"), also]) {
+      if (!line) continue;
+      const style = getComputedStyle(line);
+      height -= line.offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
+    }
     if (!width || !height) return;
     const map = readMap(root);
     let view = root.querySelector(".room-map-view");

@@ -79,6 +79,9 @@ func Build(w world.World, states []story.SwipeState) Map {
 		name := a.areaName(a.rooms[visible[0]])
 		if !out.OnTheRoad && slices.ContainsFunc(area, func(i int) bool { return a.rooms[i].id == a.here.id }) {
 			out.Title = name
+			if a.regions[a.here.region] != "" {
+				out.Title = a.areaName(a.here)
+			}
 			out.Rooms, out.Ways = a.draw(area, visible)
 			continue
 		}

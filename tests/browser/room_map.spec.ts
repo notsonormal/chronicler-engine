@@ -428,7 +428,9 @@ test("a current Objective highlights its place, and a long line of places wraps 
   await expect(page.locator(".room-map-svg .room-box-mark.highlight")).toHaveCount(1);
 
   const also = page.locator(".room-map-also");
-  await expect(also).toContainText("Also:");
+  await expect(page.locator(".room-map-title")).toHaveText("Majesty Mall");
+  await expect(also.locator(".room-map-line").nth(0)).toContainText("Next: Langston Bridge");
+  await expect(also.locator(".room-map-line").nth(1)).toContainText("Other places: ");
   await expect(also.locator(".room-map-place-highlight").first()).toHaveText(/Langston Bridge\s*, the story points here/);
   await expect(also.locator(".room-map-place")).toHaveCount(7);
 

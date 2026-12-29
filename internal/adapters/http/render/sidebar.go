@@ -11,6 +11,8 @@ import (
 type sidebarData struct {
 	views.Sidebar
 	MapSummary    string
+	NextPlaces    []roommap.OtherPlace
+	OtherPlaces   []roommap.OtherPlace
 	PortraitCount int
 	PortraitRows  int
 }
@@ -20,9 +22,19 @@ func (r *Renderer) Sidebar(v views.Sidebar) (string, error) {
 	if n := len(v.Characters); n > 0 {
 		rows = (n + 1) / 2
 	}
+	var next, others []roommap.OtherPlace
+	for _, place := range v.RoomMap.OtherPlaces {
+		if place.Highlight {
+			next = append(next, place)
+		} else {
+			others = append(others, place)
+		}
+	}
 	return r.run("visual-sidebar", sidebarData{
 		Sidebar:       v,
 		MapSummary:    roomMapScreenReaderText(v.RoomMap),
+		NextPlaces:    next,
+		OtherPlaces:   others,
 		PortraitCount: len(v.Characters),
 		PortraitRows:  rows,
 	})
