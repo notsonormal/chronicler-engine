@@ -35,7 +35,7 @@ The browser owns only client view state:
 
 - active tab, Settings sub-tab, saved Games page, and Worlds tree open nodes and selection (`sessionStorage`)
 - LLM Messages Game filter (`data-llm-game`)
-- open state of error popovers, Details disclosures, Draft Show changes toggles, and opened older Drafts
+- open state of error popovers, Details disclosures, and Draft Show changes toggles
 - displayed `data-revision` and `data-game`
 - elements with requests in flight (`requestsInFlight`)
 - `#notice` report text and source

@@ -20,11 +20,10 @@ type DraftArrows struct {
 
 // DraftView is the shown Draft of one Rewrite request together with its inline word diff.
 type DraftView struct {
-	ID        ident.DraftID
-	Text      string
-	Used      bool
-	Shortened bool
-	Changes   []WordRun
+	ID      ident.DraftID
+	Text    string
+	Used    bool
+	Changes []WordRun
 }
 
 // RequestView is one player request row inside the Rewrite panel.
@@ -102,11 +101,10 @@ func (r *Reader) RewritePanel(ctx context.Context, gameID ident.GameID, messageI
 		if req.ShownDraft >= 0 && req.ShownDraft < len(req.Drafts) {
 			shown := req.Drafts[req.ShownDraft]
 			rv.Draft = &DraftView{
-				ID:        shown.ID,
-				Text:      shown.Text,
-				Used:      shown.Used,
-				Shortened: !isLastReq,
-				Changes:   DraftChangesBetween(revised, shown.Text),
+				ID:      shown.ID,
+				Text:    shown.Text,
+				Used:    shown.Used,
+				Changes: DraftChangesBetween(revised, shown.Text),
 			}
 			revised = shown.Text
 			if isLastReq {

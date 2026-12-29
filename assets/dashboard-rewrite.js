@@ -124,41 +124,7 @@ document.addEventListener("click", function (evt) {
   if (toggle) {
     const shown = toggle.getAttribute("aria-pressed") === "true";
     toggle.setAttribute("aria-pressed", String(!shown));
-    const more = toggle.closest(".rewrite-draft")?.querySelector(".rewrite-draft-more");
-    if (more) syncDraftMoreButton(more);
-    return;
   }
-  const more = target.closest(".rewrite-draft-more");
-  if (more) {
-    const expanded = more.getAttribute("aria-expanded") === "true";
-    more.setAttribute("aria-expanded", String(!expanded));
-    syncDraftMoreButton(more);
-  }
-});
-
-function syncDraftMoreButton(button) {
-  const draft = button.closest(".rewrite-draft");
-  const text = draft ? draft.querySelector(".rewrite-draft-text") : null;
-  if (!text) return;
-  const expanded = button.getAttribute("aria-expanded") === "true";
-  button.textContent = expanded ? "Show less" : "Show more";
-  const changes = draft.querySelector(".rewrite-diff-toggle");
-  if (changes && changes.getAttribute("aria-pressed") === "true") {
-    button.hidden = true;
-    return;
-  }
-  if (text.getClientRects().length === 0) return;
-  const lineHeight = parseFloat(getComputedStyle(text).lineHeight) || 20;
-  button.hidden = text.scrollHeight <= 2 * lineHeight + 1;
-}
-
-function syncDraftMoreButtons(root) {
-  if (!root) return;
-  root.querySelectorAll(".rewrite-draft-more").forEach(syncDraftMoreButton);
-}
-
-window.addEventListener("resize", function () {
-  syncDraftMoreButtons(rewritePart());
 });
 
 // Capture phase stops blank or busy submits before htmx's bubble-phase listener sees them.
@@ -380,6 +346,5 @@ document.addEventListener("screen:loaded", function (evt) {
   if (!evt.detail.parts.includes("rewrite-panel")) return;
   syncRewritePanelTarget();
   syncRewriteForm();
-  syncDraftMoreButtons(rewritePart());
   updateRewriteScrollOnLoad(rewritePart(), before);
 });

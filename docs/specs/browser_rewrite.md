@@ -265,28 +265,12 @@ And the title still names the same Swipe
 And the story log shows no new Swipe
 ```
 
-#### Scenario 18: Every Draft has a label, and an older Draft opens and closes with a keyboard button
+#### Scenario 18: Every Draft has a label and shows its full text
 
 ```gherkin
 Given #rewrite-panel shows two requests, the first with a long Draft and the second with its Draft
 Then both Drafts show the label "Draft"
-And only the first Draft is shortened
-And the first Draft carries a .rewrite-draft-more button with the text "Show more"
-When the client opens .rewrite-draft-more of the first Draft with the keyboard
-Then the first Draft shows its full text
-And the button has the text "Show less"
-When a screen load arrives for another part
-Then the first Draft stays open
-When the client clicks .rewrite-diff-toggle of the first Draft
-Then .rewrite-changes of the first Draft shows its changes in full
-And .rewrite-draft-more is hidden
-When the client clicks .rewrite-diff-toggle of the first Draft again
-Then .rewrite-draft-more is visible again
-When the client activates .rewrite-draft-more again
-Then the first Draft is shortened again
-And the button has the text "Show more"
-When the client sends one more request and its Draft arrives
-Then the second Draft, now an older one, shows no .rewrite-draft-more button if it is short enough to show whole
+And both Drafts show their full text
 ```
 
 #### Scenario 19: After Use this and after a swipe switch, the panel shows the top of the new Swipe
@@ -387,8 +371,4 @@ Given #rewrite-panel is open with a request and its Draft
 Then .rewrite-clear is 28 px high with the light orange fill
 And .rewrite-draft-label is the green accent
 And .rewrite-remove is a target of at least 28 px
-When the chat holds a second request, and the client turns on Show changes of the first Draft
-Then .rewrite-draft-more of that Draft is hidden
-When the client turns Show changes off
-Then .rewrite-draft-more is visible again
 ```

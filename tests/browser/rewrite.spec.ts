@@ -949,12 +949,11 @@ test("Clear chat and the remove control act at once on the active Swipe's chat",
 });
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 18
-test("every Draft has a label, and an older Draft opens and closes with a keyboard button", needsLayout, async ({ page, launch }) => {
+test("every Draft has a label and shows its full text", needsLayout, async ({ page, launch }) => {
   const engine = await launch({
     narration: [
       { text: longDraft("Long first") },
       { text: "Brief." },
-      { text: "Third draft." },
     ],
   });
   await slowTheTimer(page);
@@ -977,51 +976,12 @@ test("every Draft has a label, and an older Draft opens and closes with a keyboa
   await expect(labels.nth(0)).toHaveText("Draft");
   await expect(labels.nth(1)).toHaveText("Draft");
 
-  const first = turns.nth(0).locator(".rewrite-draft");
-  const firstText = first.locator(".rewrite-draft-text");
-  const more = first.locator(".rewrite-draft-more");
-  await expect(more).toBeVisible();
-  await expect(more).toHaveText("Show more");
-  await expect(turns.nth(1).locator(".rewrite-draft-more")).toHaveCount(0);
-  const clamped = await firstText.evaluate((el) => ({
-    clamp: getComputedStyle(el).webkitLineClamp,
-    cut: el.scrollHeight > el.clientHeight + 1,
-  }));
-  expect(clamped.clamp).toBe("2");
-  expect(clamped.cut).toBe(true);
-
-  await more.focus();
-  await page.keyboard.press("Enter");
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  await expect(more).toHaveText("Show less");
-  await expect.poll(() => firstText.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
-
-  await bumpRevision(page, engine);
-  await askNow(page);
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  await expect(more).toHaveText("Show less");
-
-  await first.locator(".rewrite-diff-toggle").click();
-  const changes = first.locator(".rewrite-changes");
-  await expect(changes).toBeVisible();
-  await expect(changes).toContainText("Long first filler line 45.");
-  expect(await changes.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
-  await expect(more).toBeHidden();
-
-  await first.locator(".rewrite-diff-toggle").click();
-  await expect(firstText).toBeVisible();
-  await expect(more).toBeVisible();
-  await more.click();
-  await expect(more).toHaveAttribute("aria-expanded", "false");
-  await expect(more).toHaveText("Show more");
-  await expect.poll(() => firstText.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true);
-
-  await sendRewriteRequest(page, "Third");
-  await pollUntilCount(page, turns, 3);
-  await pollUntilVisible(page, turns.nth(2).locator(".rewrite-draft"));
-  await pollUntilReady(page);
-  await expect(turns.nth(1).locator(".rewrite-draft")).toHaveClass(/rewrite-draft-short/);
-  await expect(turns.nth(1).locator(".rewrite-draft-more")).toBeHidden();
+  const texts = page.locator("#rewrite-panel .rewrite-draft-text");
+  await expect(texts.nth(0)).toContainText("Long first filler line 45.");
+  await expect(texts.nth(1)).toHaveText("Brief.");
+  for (const text of await texts.all()) {
+    expect(await text.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  }
 });
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 19
@@ -1358,7 +1318,7 @@ test("close stays available while the panel loads and after a failed screen load
 // [docs/specs/browser_rewrite.md] SCENARIO: 26
 test("the panel uses the approved look", needsLayout, async ({ page, launch }) => {
   const engine = await launch({
-    narration: [{ text: longDraft("Long first") }, { text: "Brief." }],
+    narration: [{ text: "Draft one." }],
   });
   await slowTheTimer(page);
   await openDashboard(page, engine);
@@ -1399,17 +1359,4 @@ test("the panel uses the approved look", needsLayout, async ({ page, launch }) =
   expect(look.labelColor).toBe(look.green);
   expect(look.removeWidth).toBeGreaterThanOrEqual(28);
   expect(look.removeHeight).toBeGreaterThanOrEqual(28);
-
-  await sendRewriteRequest(page, "Second");
-  await expect(panel.locator(".rewrite-turn")).toHaveCount(2);
-  await pollUntilVisible(page, panel.locator(".rewrite-turn").nth(1).locator(".rewrite-draft"));
-  await pollUntilReady(page);
-  const first = panel.locator(".rewrite-turn").nth(0);
-  const more = first.locator(".rewrite-draft-more");
-  await expect(more).toBeVisible();
-  await first.locator(".rewrite-diff-toggle").click();
-  await expect(first.locator(".rewrite-changes")).toBeVisible();
-  await expect(more).toBeHidden();
-  await first.locator(".rewrite-diff-toggle").click();
-  await expect(more).toBeVisible();
 });

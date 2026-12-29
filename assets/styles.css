@@ -2236,7 +2236,7 @@ input[type="checkbox"]:focus {
     color: var(--color-accent-cyan);
 }
 
-:is(.rewrite-close, .rewrite-clear, .rewrite-remove, .rewrite-draft-more, .rewrite-diff-toggle, .rewrite-draft-arrow, .rewrite-use, .rewrite-try-again):focus-visible {
+:is(.rewrite-close, .rewrite-clear, .rewrite-remove, .rewrite-diff-toggle, .rewrite-draft-arrow, .rewrite-use, .rewrite-try-again):focus-visible {
     outline: 2px solid var(--color-accent-cyan);
     outline-offset: 1px;
 }
@@ -2394,14 +2394,6 @@ input[type="checkbox"]:focus {
     line-height: 1.5;
 }
 
-.rewrite-draft-short:not(:has(.rewrite-diff-toggle[aria-pressed="true"])):has(.rewrite-draft-more[aria-expanded="false"]) .rewrite-draft-text {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
-
 .rewrite-changes,
 .rewrite-draft:has(.rewrite-diff-toggle[aria-pressed="true"]) .rewrite-draft-text {
     display: none;
@@ -2447,7 +2439,6 @@ input[type="checkbox"]:focus {
     font-variant-numeric: tabular-nums;
 }
 
-.rewrite-draft-more,
 .rewrite-diff-toggle,
 .rewrite-draft-arrow,
 .rewrite-use,
@@ -2489,12 +2480,12 @@ input[type="checkbox"]:focus {
     content: "✓ ";
 }
 
-:is(.rewrite-draft-more, .rewrite-diff-toggle, .rewrite-draft-arrow, .rewrite-use, .rewrite-try-again):hover:not(:disabled) {
+:is(.rewrite-diff-toggle, .rewrite-draft-arrow, .rewrite-use, .rewrite-try-again):hover:not(:disabled) {
     border-color: var(--color-accent-cyan);
     color: var(--color-accent-cyan);
 }
 
-:is(.rewrite-draft-more, .rewrite-diff-toggle, .rewrite-draft-arrow, .rewrite-use, .rewrite-try-again):disabled {
+:is(.rewrite-diff-toggle, .rewrite-draft-arrow, .rewrite-use, .rewrite-try-again):disabled {
     opacity: 0.4;
     cursor: not-allowed;
 }
