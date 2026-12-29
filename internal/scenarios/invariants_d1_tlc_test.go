@@ -85,8 +85,7 @@ func (r *d1Recorder) checkErr() error {
 	return r.log.Err()
 }
 
-// TestProductionD1Trace drives the full production HTTP -> jobs.Engine -> jobsteps -> memstore
-// path and validates the recorded NDJSON trace against models/d1/Trace.tla.
+// Validates the recorded NDJSON trace against models/d1/Trace.tla.
 func TestProductionD1Trace(t *testing.T) {
 	t.Parallel()
 	gate.TLC(t)
@@ -118,7 +117,6 @@ func TestProductionD1Trace(t *testing.T) {
 		jobspec.FieldToggles: []bool{game1.Settings.OptionsAlwaysOn, game2.Settings.OptionsAlwaysOn},
 	})
 
-	// 1. Normal Action through POST /action.
 	a.Model.Queue("narration", mock.Reply{Text: "The wind crosses the roof."})
 	rec.harnessStep(jobspec.ActTyping, observe.Fields{jobspec.FieldGame: g1.String()})
 	a.Act("look around")
@@ -127,7 +125,6 @@ func TestProductionD1Trace(t *testing.T) {
 	rows := a.Rows()
 	lastID := strconv.FormatInt(int64(rows[len(rows)-1].ID), 10)
 
-	// 2. Retry the last Narration and switch back to the first Swipe.
 	a.Model.Queue("narration", mock.Reply{Text: "A crow circles the parapet."})
 	if res := a.Post("/swipe/new", url.Values{"message": {lastID}}); res.Code != 200 {
 		t.Fatalf("POST /swipe/new = %d %s", res.Code, res.Body)
@@ -137,7 +134,6 @@ func TestProductionD1Trace(t *testing.T) {
 		t.Fatalf("POST /message/%s/swipe/0 = %d %s", lastID, res.Code, res.Body)
 	}
 
-	// 3. Stop a held Action and wait for its late answer to be dropped.
 	rec.harnessStep(jobspec.ActTyping, observe.Fields{jobspec.FieldGame: g1.String()})
 	release := a.Held("listen", mock.Reply{Text: "Too late."})
 	if res := a.Post("/status/reset-busy", url.Values{}); res.Code != 200 || res.Body.String() != "reset" {
@@ -147,7 +143,6 @@ func TestProductionD1Trace(t *testing.T) {
 	release()
 	a.WaitLate(1)
 
-	// 4. Draft rewrite and promote the Draft into a new Swipe.
 	a.Model.Queue("narration", mock.Reply{Text: "Wind sweeps the roof."})
 	if res := a.Post("/rewrite", url.Values{"message": {lastID}, "request": {"Make it shorter."}}); res.Code != 200 {
 		t.Fatalf("POST /rewrite = %d %s", res.Code, res.Body)
@@ -167,13 +162,11 @@ func TestProductionD1Trace(t *testing.T) {
 	}
 	a.Done()
 
-	// 5. On-demand Options through POST /action /options.
-	a.Model.Queue("options", mock.Reply{Text: "<Suggestion>Climb down</Suggestion>"})
+	a.Model.Queue("options", mock.Reply{Text: "<Option>Climb down</Option>"})
 	rec.harnessStep(jobspec.ActTyping, observe.Fields{jobspec.FieldGame: g1.String()})
 	a.Act("/options")
 	a.Done()
 
-	// 6. Autoplay for one cycle through POST /autoplay.
 	a.Model.Queue("narration", mock.Reply{Text: "You descend the stairs."})
 	if res := a.Post("/autoplay", url.Values{"cycles": {"1"}}); res.Code != 200 {
 		t.Fatalf("POST /autoplay = %d %s", res.Code, res.Body)

@@ -72,8 +72,8 @@ func TestRecognizedEngineCommandsBypassTextCheck(t *testing.T) {
 	a := harness.New(t, harness.WithSeed(spellSeed), harness.WithTextChecker(realHarperChecker(t)))
 	a.Model.Queue("narration", mock.Reply{Text: "You look at the castle."})
 	a.Model.Queue("options",
-		mock.Reply{Text: "<Suggestion>Step closer</Suggestion>"},
-		mock.Reply{Text: "<Suggestion>Listen</Suggestion>"},
+		mock.Reply{Text: "<Option>Step closer</Option>"},
+		mock.Reply{Text: "<Option>Listen</Option>"},
 	)
 
 	rec := a.Post("/action/check", harness.Command("/guide look at the casle"))

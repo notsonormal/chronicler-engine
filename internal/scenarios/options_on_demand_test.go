@@ -95,7 +95,7 @@ func TestOptionsPresetSetsOptionCount(t *testing.T) {
 	a := harness.New(t, harness.WithSeed(twoOptionsPresetSeed))
 	a.Model.Queue("narration", mock.Reply{Text: "You look around."})
 	a.Model.Queue("options", mock.Reply{
-		Text: "<Suggestion>Search the desk</Suggestion><Suggestion>Question the guard</Suggestion><Suggestion>Leave the hall</Suggestion><Suggestion>Climb the tower</Suggestion>",
+		Text: "<Option>Search the desk</Option><Option>Question the guard</Option><Option>Leave the hall</Option><Option>Climb the tower</Option>",
 	})
 	a.Run("look")
 	a.Run("/options")

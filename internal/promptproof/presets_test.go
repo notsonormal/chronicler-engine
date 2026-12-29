@@ -17,9 +17,9 @@ const (
 	mockNarrationReply   = "[MockNarration] look around"
 	mockQuantifierReply  = "[Continuation: <CurrentRoom>]"
 	mockImpersonateReply = "[MockNarration] <CharacterCards>"
-	mockOptionsReply     = "<Suggestion>Option one from the mock.</Suggestion>\n" +
-		"<Suggestion>Option two from the mock.</Suggestion>\n" +
-		"<Suggestion>Option three from the mock.</Suggestion>"
+	mockOptionsReply     = "<Option>Option one from the mock.</Option>\n" +
+		"<Option>Option two from the mock.</Option>\n" +
+		"<Option>Option three from the mock.</Option>"
 )
 
 func configureMockConnection(t *testing.T, a *proofApp) {
