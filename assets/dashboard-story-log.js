@@ -215,9 +215,8 @@ function storyLogCanScroll(log) {
 }
 
 // The log's box settles only once the layout around it has loaded, so a scroll
-// assignment made in the swap or in the next frame can measure a log that does not
-// overflow yet and clamp to the top. The follow retries each frame until the box can
-// hold the bottom.
+// assignment in the swap or the next frame can clamp to the top of a log that does
+// not overflow yet.
 const STORY_LOG_FOLLOW_TIMEOUT_MS = 1000;
 
 function storyLogWriteBottom(log) {
@@ -244,8 +243,7 @@ function followStoryLogBottom(log) {
 
 // The pin holds the answer of "at its end" from before the growth that follows it. A
 // check made when an image's event runs measures the log that the image already grew.
-// The player's scroll owns the pin; a follow sets it, and a load keeps the answer the
-// player had when the entries have not grown.
+// The player's scroll owns the pin, and a follow sets it.
 function pinStoryLogToItsScrollPosition(evt) {
   const log = storyLogRoot();
   if (!log || evt.target !== log) return;
@@ -305,11 +303,9 @@ document.addEventListener("screen:loaded", function (evt) {
     followStoryLogBottom(log);
     return;
   }
-  // A swipe, a saved edit or a retrigger can load a longer text into an entry that the
-  // log already holds, so no follow runs and the end of the log moves below the position
-  // the player reads. The pin from before that load no longer holds. A load that changed
-  // only the Options leaves the entries height alone, so the pin survives and the
-  // observer on the dock moves the log.
+  // A swipe, a saved edit or a retrigger can load longer text without a follow, moving
+  // the end below the player; a load that changed only the Options leaves the entries
+  // height alone and keeps the pin.
   setStoryLogPinnedToBottom(
     storyLogIsAtBottom(log) ||
       (start.atBottom && storyLogEntriesHeight(log) <= start.entriesHeight)
@@ -323,10 +319,9 @@ document.addEventListener("screen:cleared", function () {
   unlockEditing();
 });
 
-// The ResizeObserver watches the log's box, which changes without a swap when the
-// Rewrite panel narrows the log, and the Options dock, which changes the height of the
-// content. A pinned log keeps its end, so the last Narration and the Options stay in
-// view. The observer comes last, so that a throw here cannot drop the listeners above.
+// The ResizeObserver watches the log's box, which the Rewrite panel narrows without a
+// swap, and the Options dock, which changes the content height. It comes last so a
+// throw here cannot drop the listeners above.
 const storyLogRootElement = storyLogRoot();
 if (storyLogRootElement) {
   const keepBottom = function () {

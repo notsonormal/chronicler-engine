@@ -304,8 +304,6 @@ func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) 
 	return out, nil
 }
 
-// OptionsDock is the read model of the `options-dock` part. It offers the stored
-// set only while Send is free, and keeps a stored failure visible while Send is held.
 type OptionsDock struct {
 	Options []string
 	Failure *failure.Failure
