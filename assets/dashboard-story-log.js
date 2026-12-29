@@ -194,8 +194,13 @@ function storyLogIsAtBottom(log) {
   );
 }
 
-function storyLogSavedEntryCount(log) {
-  return log.querySelectorAll(".log-entry[data-id]").length;
+function storyLogLastSavedEntryId(log) {
+  const entries = log.querySelectorAll(".log-entry[data-id]");
+  if (!entries.length) return null;
+  const raw = entries[entries.length - 1].getAttribute("data-id");
+  if (!raw) return null;
+  const id = Number(raw);
+  return Number.isFinite(id) ? id : null;
 }
 
 function storyLogShowsMemoryLine(log) {
@@ -284,7 +289,7 @@ document.addEventListener("screen:beforemorph", function (evt) {
   storyLogSwapStart = {
     atBottom: storyLogIsAtBottom(log),
     entriesHeight: storyLogEntriesHeight(log),
-    savedEntries: storyLogSavedEntryCount(log),
+    lastSavedEntryId: storyLogLastSavedEntryId(log),
     memoryLine: storyLogShowsMemoryLine(log),
     pendingEntries: storyLogPendingEntryCount(log),
   };
@@ -296,7 +301,10 @@ document.addEventListener("screen:loaded", function (evt) {
   const log = storyLogRoot();
   if (!start || !log || !evt.detail.parts.includes("story-log")) return;
   if (editState !== null) return;
-  const addsSavedEntry = storyLogSavedEntryCount(log) > start.savedEntries;
+  const lastSavedEntryId = storyLogLastSavedEntryId(log);
+  const addsSavedEntry =
+    lastSavedEntryId !== null &&
+    (start.lastSavedEntryId === null || lastSavedEntryId > start.lastSavedEntryId);
   const addsMemoryLine = !start.memoryLine && storyLogShowsMemoryLine(log);
   const addsPendingEntry = storyLogPendingEntryCount(log) > start.pendingEntries;
   if (start.atBottom && (addsSavedEntry || addsMemoryLine || addsPendingEntry)) {
