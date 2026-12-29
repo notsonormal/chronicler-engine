@@ -103,7 +103,7 @@ func (l Lorebook) CharacterKeys(id ident.CharacterID, characterName string) []st
 	return configured
 }
 
-// CharacterTags returns the Character's configured keys that are not her name.
+// CharacterTags returns the Character's configured keys other than her first name and full name.
 func (l Lorebook) CharacterTags(id ident.CharacterID, characterName string) []string {
 	names := DefaultCharacterKeys(characterName)
 	var tags []string

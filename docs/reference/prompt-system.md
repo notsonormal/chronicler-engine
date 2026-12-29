@@ -59,7 +59,7 @@ Objective blocks in history are `<ObjectiveStarted>` and `<ObjectiveEnded>`. A c
 
 A World's Lorebook marks each Character and Lore entry as `always_on` or `keyed`. Characters absent from `Lorebook.CharacterModes` default to `always_on`. A keyed Character with no configured keys defaults to `world.DefaultCharacterKeys` (first word and full trimmed name, or full name alone when single-word). An always-on Character can have key words too: they load nothing.
 
-The Quantifier reads the key words that are not the Character's name (`Lorebook.CharacterTags`) as the `tags` of that Character in `<AvailableCharacterIds>`. It counts a Character as present by her name or one of her tags, so a Character whom the story only describes can be present.
+The Quantifier reads the key words other than the Character's first name and full name (`Lorebook.CharacterTags`) as the `tags` of that Character in `<AvailableCharacterIds>`, so that it can recognise a Character whom the story only describes.
 
 Matching (`Lorebook.MatchingKeyedEntries`) is case-insensitive, collapses whitespace runs, and requires non-alphanumeric word boundaries on both sides.
 

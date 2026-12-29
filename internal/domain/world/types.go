@@ -104,7 +104,7 @@ func (t Trigger) DisplayName() string {
 	return string(t.Key)
 }
 
-// CharacterLoadRule configures when a Character card enters the prompt.
+// CharacterLoadRule configures when a Character card enters the prompt, and the Keys that identify her.
 type CharacterLoadRule struct {
 	CharacterID ident.CharacterID
 	Mode        LoadingMode

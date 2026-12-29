@@ -65,7 +65,7 @@ A named area of a World's map that groups Rooms.
 The World data that holds its lore entries and each Character's loading mode and key words.
 
 **Key word**:
-A word or phrase that loads a keyed Character or Lore entry when the story uses it. The Quantifier also recognises a Character by her key words, which it sees as tags.
+A word or phrase that stands for a Character or Lore entry in the story. It loads a keyed one. The Quantifier also recognises a Character by her key words other than her name, called tags.
 
 **Lore entry**:
 A named piece of World lore in a Lorebook that enters the prompt always on or when loaded by key word or Trigger.

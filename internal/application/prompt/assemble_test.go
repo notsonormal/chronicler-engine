@@ -224,7 +224,7 @@ func assemble(n prompt.Narration, budget prompt.Budget) (prompt.Built, error) {
 	return prompt.AssembleWithCut(n, budget, prompt.ReserveCut(n, budget))
 }
 
-func TestPromptsThatTakeNoDirectionShowNoNudgeAndNoObjective(t *testing.T) {
+func TestEachCallHoldsOnlyTheBlocksItMayRead(t *testing.T) {
 	t.Parallel()
 	obj := world.Objective{Key: "arrive", Direction: "Reach the hall.", Material: []ident.LoreKey{"note"}}
 	w := world.World{
