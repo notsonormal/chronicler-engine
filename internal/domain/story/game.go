@@ -18,6 +18,7 @@ type GameSettings struct {
 	Tense           world.Tense
 	Presets         settings.ModePresetBundle
 	OptionsAlwaysOn bool
+	AllowRoomChange bool
 	AuthorsNote     string
 }
 

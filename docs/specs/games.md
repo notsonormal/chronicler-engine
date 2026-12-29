@@ -701,3 +701,40 @@ And the story log holds the opening text without the Start premise
 When the client sends POST /action with command="look"
 Then the narrator prompt holds a <StartPremise> block with the Persona's name in place of "{{user}}" and a <LoadedLore> block with that keyed Lore entry
 ```
+
+#### Scenario 57: A new Game starts with Allow changing the Room off, and a World does not set it
+
+```gherkin
+Given a seeded World and a Persona
+When the client GET /fragment/games/new
+Then the response status is "200 OK"
+And the New Game form has no allow_room_change field
+When the client GET /worlds/{world_key}/edit
+Then the response status is "200 OK"
+And the World form has no allow_room_change field
+When the client POST /games with that World, that Persona and every Game setting, without allow_room_change
+Then the response status is "200 OK"
+And the Game's "Allow changing the Room" setting is off
+And GET /fragment/games/{game_id}/settings has an unchecked allow_room_change checkbox
+```
+
+#### Scenario 58: The Debug section of the Game settings form saves Allow changing the Room on and off
+
+```gherkin
+Given an active Game whose "Allow changing the Room" setting is off
+When the client GET /fragment/games/{game_id}/settings
+Then the response status is "200 OK"
+And a closed details element (`game-settings-debug`) holds the Debug section
+And the allow_room_change checkbox inside it is unchecked
+When the client POST /games/{game_id}/settings with every Game setting and allow_room_change="true"
+Then the response status is "200 OK"
+And the Game's "Allow changing the Room" setting is on
+And GET /fragment/games/{game_id}/settings shows the allow_room_change checkbox as checked
+When the client POST /games/{game_id}/settings with every Game setting and no allow_room_change field
+Then the response status is "200 OK"
+And the Game's "Allow changing the Room" setting is off
+When the client POST /games/{game_id}/settings with every Game setting and allow_room_change="maybe"
+Then the response status is "400 BAD_REQUEST"
+And the response body mentions "Invalid value for Allow changing the Room"
+And the Game's "Allow changing the Room" setting stays off
+```

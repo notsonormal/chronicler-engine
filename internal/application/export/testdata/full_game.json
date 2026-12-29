@@ -25,6 +25,7 @@
         "options": "Game.Settings.Presets.Options"
       },
       "options_always_on": true,
+      "allow_room_change": true,
       "authors_note": "Game.Settings.AuthorsNote"
     }
   },

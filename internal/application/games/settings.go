@@ -17,6 +17,7 @@ type SettingsFields struct {
 	// takes the built-in one, not the Mode default.
 	ObjectiveCheck  *string
 	OptionsAlwaysOn *string
+	AllowRoomChange *string
 	AuthorsNote     *string
 }
 
@@ -58,6 +59,13 @@ func (f SettingsFields) Read() (story.GameSettings, error) {
 			return story.GameSettings{}, &InvalidError{"Invalid value for Generate options after each narration: " + *f.OptionsAlwaysOn}
 		}
 		out.OptionsAlwaysOn = on
+	}
+	if f.AllowRoomChange != nil {
+		on, err := strconv.ParseBool(*f.AllowRoomChange)
+		if err != nil || (*f.AllowRoomChange != "true" && *f.AllowRoomChange != "false") {
+			return story.GameSettings{}, &InvalidError{"Invalid value for Allow changing the Room: " + *f.AllowRoomChange}
+		}
+		out.AllowRoomChange = on
 	}
 	if f.AuthorsNote != nil {
 		out.AuthorsNote = *f.AuthorsNote

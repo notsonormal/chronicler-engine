@@ -47,6 +47,7 @@ type GameSettings struct {
 	Tense           world.Tense        `json:"tense"`
 	Presets         PresetBundle       `json:"presets"`
 	OptionsAlwaysOn bool               `json:"options_always_on"`
+	AllowRoomChange bool               `json:"allow_room_change"`
 	AuthorsNote     string             `json:"authors_note"`
 }
 
