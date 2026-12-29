@@ -240,14 +240,14 @@ func (p lorePlacer) cardPartnerDeltaChars(
 	return max(withLen-baseLen, 0)
 }
 
-func (p lorePlacer) renderPerKeptBlocks(perKept [][]world.LoadedEntryKey, visiblePartners map[ident.CharacterID]bool) []string {
-	blocks := make([]string, len(perKept))
+func (p lorePlacer) renderPerKeptParts(perKept [][]world.LoadedEntryKey, visiblePartners map[ident.CharacterID]bool) [][]Part {
+	blocks := make([][]Part, len(perKept))
 	for i, keys := range perKept {
 		if len(keys) == 0 {
 			continue
 		}
 		extendVisiblePartners(visiblePartners, keys)
-		blocks[i] = renderLoadedLoreBlock(
+		blocks[i] = renderLoadedLoreParts(
 			p.world,
 			p.allCharacters,
 			keys,

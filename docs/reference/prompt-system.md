@@ -4,7 +4,7 @@
 
 `internal/application/prompt` is a pure package (no I/O, no clock) that builds prompts for Narration, event Narration, Impersonate, Draft, Options, and Objective check calls. An Impersonate or a Draft of an Input uses the `Impersonate` preset; an Options call uses the `Options` preset; an Objective check uses the `Objective check` preset; every other call uses the `System` preset.
 
-Each assembled prompt (`prompt.Built`) holds ordered `ports.Message` parts (`system`, `user`, or `assistant`), the clamped `MaxTokens` Output token limit, and `PromptedEntries` (keyed Lorebook entries rendered in the prompt, used for unprompted-entry detection). The Quantifier (`quantifier.Input.Prompt`) and Story memory writer (`prompt.BuildStoryMemoryWriterPrompt`) construct their own two-message prompts outside `prompt.AssembleWithCut`.
+Each assembled prompt (`prompt.Built`) holds ordered `ports.Message` values (`system`, `user`, or `assistant`), the ordered `prompt.Part` list from which those messages are joined, the clamped `MaxTokens` Output token limit, and `PromptedEntries` (keyed Lorebook entries rendered in the prompt, used for unprompted-entry detection). The Quantifier (`quantifier.Input.Prompt`) and Story memory writer (`prompt.BuildStoryMemoryWriterPrompt`) construct their own two-message prompts outside `prompt.AssembleWithCut`.
 
 No outgoing model call contains a Markdown image. `calls.Recorder.Complete` runs `prompt.RemoveImages` on every Role's messages before calling the provider.
 
@@ -36,6 +36,18 @@ Prompt parts are emitted in this order:
 | 9 | Guide | last `user` | `<Guide>` transient direction on Guided Generation; omitted on Impersonate, Draft, Options, or when blank |
 
 On a Draft call, `<Rewrite>` (containing `<CurrentText>` and `<Chat>` with `<Request>`/`<Draft>` lines) replaces Layers 8 and 9. On an Options call, optional `<Direction>` (sanitized), the dramatic-irony sentence, and the Options closing line replace Layers 8 and 9. On an Objective check call, the `<ObjectiveCheck>` block (`objectivecheck.Question`) ends the prompt.
+
+## Prompt Parts
+
+`prompt.AssembleWithCut` builds every call's prompt as an ordered list of `prompt.Part` items and concatenates each message's parts to produce `Built.Messages`. Because the outgoing text comes directly from that list, the parts and the sent messages cannot drift.
+
+Each part records its kind, the source item key or id when one exists (such as a Character id, Lore key, Memory entry id, Message id, Objective key, Room id, World key, Persona key, or preset id), the index of the `Built.Messages` entry it stands in, and its text. Headings, XML wrappers, and separators belong to a part's text so that summing character counts across parts equals the character count of every message and of the whole prompt, while `Budget` continues to use the existing four-runes-per-token estimate.
+
+Each item a player or World author can edit stands as its own part:
+
+- **Preset and World blocks**: each preset section (`Role`, `Instructions`, `WritingStyle`, `OutputFormat`) is its own part, with embedded `StoryFrame` and `WorldWritingStyle` split out into separate parts inside the surrounding preset section.
+- **Cast and Lore**: the World description, each always-on Character card, the Persona card, each always-on Lore entry, each loaded keyed Character or Lore entry, and each Objective `Material` Lore entry is its own part.
+- **Story and state**: `<StartPremise>`, `<Opening>`, each Memory entry, each kept history Message, `<GameState>`, `<CharactersPresent>`, `<AuthorsNote>`, each current Objective direction, each due Nudge, and call-specific tails (`<PlayerInput>`, `<Guide>`, `<Rewrite>`, `<Direction>`, `<ObjectiveCheck>`, closing lines) are separate parts.
 
 ## Prompt Blocks by Call
 

@@ -374,26 +374,146 @@ func wrapXML(content, tag string) string {
 	return "<" + tag + ">\n" + strings.Join(lines, "\n") + "\n</" + tag + ">"
 }
 
-func (p Preset) SystemText(v Vars) string {
-	var parts []string
-	if p.Role != "" {
-		parts = append(parts, wrapXML(v.Render(p.Role), "Role"))
-	}
-	if p.Instructions != "" {
-		parts = append(parts, wrapXML(v.Render(p.Instructions), "Instructions"))
-	}
-	return strings.Join(parts, "\n\n")
+type SectionKind string
+
+const (
+	SectionRole         SectionKind = "role"
+	SectionInstructions SectionKind = "instructions"
+	SectionWritingStyle SectionKind = "writing_style"
+	SectionOutputFormat SectionKind = "output_format"
+	SectionStoryFrame   SectionKind = "story_frame"
+	SectionWorldStyle   SectionKind = "world_writing_style"
+)
+
+type Part struct {
+	Kind SectionKind
+	Text string
 }
 
-func (p Preset) PostHistoryText(v Vars) string {
-	var parts []string
-	if p.WritingStyle != "" {
-		parts = append(parts, wrapXML(v.Render(p.WritingStyle), "WritingStyle"))
+func (v Vars) splitWorldBlocks(raw string, baseKind SectionKind) []Part {
+	sf := v.storyFrameBlock()
+	ws := v.writingStyleBlock()
+	text := raw
+	if sf == "" {
+		text = replaceOptionalBlock(text, "{{story_frame}}", "")
 	}
-	if p.OutputFormat != "" {
-		parts = append(parts, wrapXML(v.Render(p.OutputFormat), "OutputFormat"))
+	if ws == "" {
+		text = replaceOptionalBlock(text, "{{writing_style}}", "")
 	}
-	return strings.Join(parts, "\n\n")
+	var segs []Part
+	for len(text) > 0 {
+		nextIdx := -1
+		nextKind := baseKind
+		nextLen := 0
+		nextBlock := ""
+		if sf != "" {
+			if idx := strings.Index(text, "{{story_frame}}"); idx >= 0 {
+				nextIdx = idx
+				nextKind = SectionStoryFrame
+				nextLen = len("{{story_frame}}")
+				nextBlock = sf
+			}
+		}
+		if ws != "" {
+			if idx := strings.Index(text, "{{writing_style}}"); idx >= 0 && (nextIdx < 0 || idx < nextIdx) {
+				nextIdx = idx
+				nextKind = SectionWorldStyle
+				nextLen = len("{{writing_style}}")
+				nextBlock = ws
+			}
+		}
+		if nextIdx < 0 {
+			if rendered := v.renderBase(text); rendered != "" {
+				segs = append(segs, Part{Kind: baseKind, Text: rendered})
+			}
+			break
+		}
+		if nextIdx > 0 {
+			if rendered := v.renderBase(text[:nextIdx]); rendered != "" {
+				segs = append(segs, Part{Kind: baseKind, Text: rendered})
+			}
+		}
+		segs = append(segs, Part{Kind: nextKind, Text: nextBlock})
+		text = text[nextIdx+nextLen:]
+	}
+	if len(segs) == 0 {
+		return []Part{{Kind: baseKind, Text: ""}}
+	}
+	return segs
+}
+
+func renderWrappedField(raw, tag string, baseKind SectionKind, v Vars) []Part {
+	if raw == "" {
+		return nil
+	}
+	segs := v.splitWorldBlocks(raw, baseKind)
+	if n := len(segs); n > 0 {
+		segs[n-1].Text = strings.TrimSuffix(segs[n-1].Text, "\n")
+	}
+	nonEmpty := segs[:0]
+	for _, seg := range segs {
+		if seg.Text != "" {
+			nonEmpty = append(nonEmpty, seg)
+		}
+	}
+	segs = nonEmpty
+	if len(segs) == 0 {
+		return []Part{{Kind: baseKind, Text: "<" + tag + ">\n\n</" + tag + ">"}}
+	}
+	atLineStart := true
+	for i := range segs {
+		isLastSeg := i == len(segs)-1
+		lines := strings.Split(segs[i].Text, "\n")
+		var b strings.Builder
+		b.Grow(len(segs[i].Text) + len(lines)*4)
+		for j, line := range lines {
+			hasNewlineAfter := j < len(lines)-1
+			if hasNewlineAfter || isLastSeg {
+				line = strings.TrimSuffix(line, "\r")
+			}
+			if line != "" {
+				if atLineStart {
+					b.WriteString("    ")
+					atLineStart = false
+				}
+				b.WriteString(line)
+			}
+			if hasNewlineAfter {
+				b.WriteByte('\n')
+				atLineStart = true
+			}
+		}
+		segs[i].Text = b.String()
+	}
+	if segs[0].Kind == baseKind {
+		segs[0].Text = "<" + tag + ">\n" + segs[0].Text
+	} else {
+		segs = append([]Part{{Kind: baseKind, Text: "<" + tag + ">\n"}}, segs...)
+	}
+	if segs[len(segs)-1].Kind == baseKind {
+		segs[len(segs)-1].Text += "\n</" + tag + ">"
+	} else {
+		segs = append(segs, Part{Kind: baseKind, Text: "\n</" + tag + ">"})
+	}
+	return segs
+}
+
+func (p Preset) SystemParts(v Vars) []Part {
+	role := renderWrappedField(p.Role, "Role", SectionRole, v)
+	instr := renderWrappedField(p.Instructions, "Instructions", SectionInstructions, v)
+	if len(role) > 0 && len(instr) > 0 {
+		role[len(role)-1].Text += "\n\n"
+	}
+	return append(role, instr...)
+}
+
+func (p Preset) PostHistoryParts(v Vars) []Part {
+	ws := renderWrappedField(p.WritingStyle, "WritingStyle", SectionWritingStyle, v)
+	of := renderWrappedField(p.OutputFormat, "OutputFormat", SectionOutputFormat, v)
+	if len(ws) > 0 && len(of) > 0 {
+		ws[len(ws)-1].Text += "\n\n"
+	}
+	return append(ws, of...)
 }
 
 func (p Preset) AssembledText(v *Vars) string {
