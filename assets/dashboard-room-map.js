@@ -2,10 +2,19 @@
   "use strict";
 
   const TAB_KEY = "chronicle.roomBoxTab";
+  const PHONE_QUERY = "(max-width: 768px), (max-height: 500px)";
   const EDGE = 4;
   const FADE = 30;
   const KEY_STEP = 40;
   const SVG_NS = "http://www.w3.org/2000/svg";
+
+  // A label wider than 130 px at 14 px wraps onto more lines.
+  const WRAP_AT_14 = 130;
+  const X_TIGHT = { pad: 9, gap: 9 };
+  const X_ROOMY = { pad: 24, gap: 26 };
+  const Y_TIGHT = { pad: 8, gap: 7 };
+  const Y_ROOMY = { pad: 18, gap: 16 };
+  // internal/domain/roommap/geometry.go closeTo assumes these pads and gaps.
 
   const measureCanvas = document.createElement("canvas").getContext("2d");
   const pan = { key: null, dragged: false, x: 0, y: 0 };
@@ -16,7 +25,7 @@
   let held = null;
   let restoreMapFocus = false;
 
-  function savedTab() {
+  function readStoredTab() {
     try {
       return localStorage.getItem(TAB_KEY) === "picture" ? "picture" : "map";
     } catch (err) {
@@ -24,11 +33,14 @@
     }
   }
 
+  let tabChoice = readStoredTab();
+
   function rememberTab(tab) {
+    tabChoice = tab;
     try {
       localStorage.setItem(TAB_KEY, tab);
     } catch (err) {
-      // The choice lasts until reload when storage is unavailable.
+      // The choice lasts until the page reloads when storage is unavailable.
     }
   }
 
@@ -36,9 +48,17 @@
     return document.querySelector('[data-part="visual-sidebar"]');
   }
 
+  function showMapPanel(part) {
+    const panel = part.querySelector('[data-room-panel="map"]');
+    if (panel) panel.hidden = false;
+  }
+
   function selectTab(part, name, remember) {
     const tabs = Array.from(part.querySelectorAll("[data-room-tab]"));
-    if (!tabs.length) return;
+    if (!tabs.length) {
+      showMapPanel(part);
+      return;
+    }
     const chosen = tabs.find(function (tab) { return tab.dataset.roomTab === name; }) || tabs[0];
     for (const tab of tabs) {
       const selected = tab === chosen;
@@ -49,16 +69,51 @@
       panel.hidden = panel.id !== chosen.getAttribute("aria-controls");
     }
     if (remember) rememberTab(chosen.dataset.roomTab);
-    if (chosen.dataset.roomTab === "map" && part.querySelector("[data-room-map]")) drawMap(part);
+    if (chosen.dataset.roomTab === "map") drawMap(part.querySelector("[data-room-map]"));
   }
 
   function syncOrientation(tablist) {
-    tablist.setAttribute("aria-orientation", window.matchMedia("(max-width: 768px)").matches ? "vertical" : "horizontal");
+    tablist.setAttribute("aria-orientation", window.matchMedia(PHONE_QUERY).matches ? "vertical" : "horizontal");
   }
 
   function measureLabel(text, size, bold, font) {
     measureCanvas.font = (bold ? "700 " : "400 ") + size + "px " + font;
     return measureCanvas.measureText(text).width;
+  }
+
+  function wrapLabel(text, size, bold, font, limit) {
+    if (measureLabel(text, size, bold, font) <= limit) return [text];
+    const lines = [];
+    let line = "";
+    const words = text.split(" ");
+    for (const word of words) {
+      const candidate = line ? line + " " + word : word;
+      if (measureLabel(candidate, size, bold, font) <= limit) {
+        line = candidate;
+        continue;
+      }
+      if (line) {
+        lines.push(line);
+        line = "";
+      }
+      if (measureLabel(word, size, bold, font) <= limit) {
+        line = word;
+        continue;
+      }
+      let chunk = "";
+      for (const ch of word) {
+        const next = chunk + ch;
+        if (chunk && measureLabel(next, size, bold, font) > limit) {
+          lines.push(chunk);
+          chunk = ch;
+        } else {
+          chunk = next;
+        }
+      }
+      line = chunk;
+    }
+    if (line) lines.push(line);
+    return lines.length ? lines : [text];
   }
 
   function axis(sizes, space, tight, roomy) {
@@ -113,16 +168,27 @@
 
   function layoutMap(map, width, height, phone, font) {
     function planAt(size) {
-      const nameWidths = Array.from({ length: map.cols }, function (_, col) {
-        const names = map.rooms.filter(function (room) { return room.col === col; }).map(function (room) {
-          return measureLabel(room.name, size, room.here || room.highlight, font);
-        });
-        return names.length ? Math.max.apply(null, names) : 0;
-      });
-      const rowHeights = Array.from({ length: map.rows }, function () { return size; });
-      const x = axis(nameWidths, width - EDGE * 2, { pad: 9, gap: 9 }, { pad: 24, gap: 26 });
-      const y = axis(rowHeights, height - EDGE * 2, { pad: 8, gap: 7 }, { pad: 18, gap: 16 });
-      return { size: size, x: x, y: y, fits: x.fits && y.fits };
+      const lineHeight = size * 1.2;
+      const wrapLimit = Math.min((WRAP_AT_14 * size) / 14, Math.max(20, width - EDGE * 2 - 24));
+      const labels = new Map();
+      const nameWidths = Array.from({ length: map.cols }, function () { return 0; });
+      const rowHeights = Array.from({ length: map.rows }, function () { return 0; });
+      for (const room of map.rooms) {
+        const bold = room.here || room.highlight;
+        const lines = wrapLabel(room.name, size, bold, font, wrapLimit);
+        const widths = lines.map(function (line) { return measureLabel(line, size, bold, font); });
+        const label = {
+          lines: lines,
+          width: Math.max.apply(null, widths),
+          height: size + (lines.length - 1) * lineHeight
+        };
+        labels.set(room.id, label);
+        nameWidths[room.col] = Math.max(nameWidths[room.col], label.width);
+        rowHeights[room.row] = Math.max(rowHeights[room.row], label.height);
+      }
+      const x = axis(nameWidths, width - EDGE * 2, X_TIGHT, X_ROOMY);
+      const y = axis(rowHeights, height - EDGE * 2, Y_TIGHT, Y_ROOMY);
+      return { size: size, lineHeight: lineHeight, x: x, y: y, labels: labels, fits: x.fits && y.fits };
     }
     if (!phone) return planAt(14);
     const big = planAt(14);
@@ -170,36 +236,65 @@
     setFades();
   }
 
-  function drawMap(part) {
-    const root = part.querySelector("[data-room-map]");
-    if (!root) {
-      active = null;
-      return;
+  function stopHeld(view) {
+    if (!held || held.view !== view) return;
+    if (view.isConnected) {
+      view.classList.remove("held");
+      try {
+        view.releasePointerCapture(held.id);
+      } catch (err) {
+        // The pointer was already released.
+      }
     }
+    held = null;
+  }
+
+  function clearView(view) {
+    stopHeld(view);
+    view.replaceChildren();
+    view.className = "room-map-view";
+    view.removeAttribute("tabindex");
+    view.removeAttribute("role");
+    view.removeAttribute("aria-label");
+    delete view.dataset.drag;
+    view.style.removeProperty("--l");
+    view.style.removeProperty("--r");
+    view.style.removeProperty("--t");
+    view.style.removeProperty("--b");
+  }
+
+  function drawMap(root) {
     const width = root.clientWidth;
     const also = root.querySelector(".room-map-also");
     const height = root.clientHeight - (also ? also.offsetHeight : 0);
     if (!width || !height) return;
     const map = readMap(root);
+    let view = root.querySelector(".room-map-view");
+    if (!view) {
+      view = document.createElement("div");
+      view.className = "room-map-view";
+      if (also) root.insertBefore(view, also);
+      else root.appendChild(view);
+    }
     if (!map.rooms.length) {
-      const old = root.querySelector(".room-map-view");
-      if (old) old.remove();
+      clearView(view);
       root.removeAttribute("data-drawn");
       active = null;
-      pan.key = (root.dataset.mapTitle || "") + "/";
+      pan.key = null;
       pan.dragged = false;
       pan.x = 0;
       pan.y = 0;
       return;
     }
-    const phone = window.matchMedia("(max-width: 768px)").matches;
+    const phone = window.matchMedia(PHONE_QUERY).matches;
     const font = getComputedStyle(document.body).fontFamily;
     const plan = layoutMap(map, width, height, phone, font);
     const boxes = boxesOf(map, plan);
     const byId = new Map(boxes.map(function (box) { return [box.id, box]; }));
     const here = boxes.find(function (box) { return box.here; }) || boxes[0];
+    const gameId = document.documentElement.dataset.game || "";
     const range = { x: bounds(width, plan.x.total), y: bounds(height, plan.y.total) };
-    const key = (root.dataset.mapTitle || "") + "/" + here.id;
+    const key = gameId + "/" + here.id;
     if (pan.key !== key) {
       pan.key = key;
       pan.dragged = false;
@@ -216,16 +311,19 @@
     const movesX = range.x[1] - range.x[0] > 1;
     const movesY = range.y[1] - range.y[0] > 1;
 
-    const oldView = root.querySelector(".room-map-view");
-    const keepFocus = restoreMapFocus || Boolean(oldView && oldView.contains(document.activeElement));
+    const keepFocus = restoreMapFocus || view.contains(document.activeElement);
     restoreMapFocus = false;
-    const view = document.createElement("div");
-    view.className = "room-map-view";
+    view.className = "room-map-view" + (held && held.view === view ? " held" : "");
     if (movesX || movesY) {
       view.tabIndex = 0;
       view.setAttribute("role", "group");
       view.setAttribute("aria-label", "Map. Drag it or use the arrow keys to see more.");
       view.dataset.drag = movesX && movesY ? "both" : movesX ? "x" : "y";
+    } else {
+      view.removeAttribute("tabindex");
+      view.removeAttribute("role");
+      view.removeAttribute("aria-label");
+      delete view.dataset.drag;
     }
     const svg = svgElement("svg", {
       class: "room-map-svg",
@@ -256,22 +354,26 @@
         height: box.h,
         rx: 3
       }));
+      const label = plan.labels.get(box.id);
       const text = svgElement("text", {
         class: (box.here ? "here" : "") + (box.highlight ? " highlight" : ""),
-        x: box.l + box.w / 2,
-        y: box.t + box.h / 2 + plan.size * 0.35,
         "font-size": plan.size
       });
-      text.textContent = box.name;
+      const blockTop = box.t + box.h / 2 - (label.lines.length * plan.lineHeight) / 2;
+      label.lines.forEach(function (line, index) {
+        const span = svgElement("tspan", {
+          x: box.l + box.w / 2,
+          y: blockTop + index * plan.lineHeight + plan.lineHeight / 2 + plan.size * 0.35
+        });
+        span.textContent = line;
+        text.appendChild(span);
+      });
       g.appendChild(text);
     }
     svg.appendChild(g);
-    view.appendChild(svg);
-    if (oldView) oldView.replaceWith(view);
-    else if (also) root.insertBefore(view, also);
-    else root.appendChild(view);
+    view.replaceChildren(svg);
     root.setAttribute("data-drawn", "");
-    active = { root: root, view: view, g: g, range: range, width: width, height: height };
+    active = { view: view, g: g, range: range };
     setFades();
     if (keepFocus && (movesX || movesY)) view.focus({ preventScroll: true });
   }
@@ -281,7 +383,7 @@
     scheduledFrame = requestAnimationFrame(function () {
       scheduledFrame = 0;
       const part = sidebarPart();
-      if (part) drawMap(part);
+      if (part) drawMap(part.querySelector("[data-room-map]"));
     });
   }
 
@@ -306,15 +408,13 @@
     const tablist = box.querySelector('[role="tablist"]');
     if (tablist) {
       syncOrientation(tablist);
-      selectTab(part, savedTab(), false);
+      selectTab(part, tabChoice, false);
+    } else {
+      showMapPanel(part);
     }
     const root = part.querySelector("[data-room-map]");
-    if (!root) {
-      active = null;
-      return;
-    }
     observeMap(root);
-    if (!tablist) drawMap(part);
+    if (!tablist) drawMap(root);
   }
 
   document.addEventListener("click", function (event) {
@@ -335,7 +435,6 @@
       const axis = step[0] ? active.range.x : active.range.y;
       if (axis[1] - axis[0] <= 1) return;
       event.preventDefault();
-      event.stopPropagation();
       moveView(view, pan.x + step[0] * KEY_STEP, pan.y + step[1] * KEY_STEP);
       return;
     }
@@ -353,7 +452,6 @@
     else if (event.key === "End") next = tabs.length - 1;
     if (next < 0) return;
     event.preventDefault();
-    event.stopPropagation();
     const part = tab.closest('[data-part="visual-sidebar"]');
     if (!part) return;
     selectTab(part, tabs[next].dataset.roomTab, true);

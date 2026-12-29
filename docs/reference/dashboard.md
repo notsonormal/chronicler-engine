@@ -34,8 +34,8 @@ Cross-site `POST` requests are rejected with `403` when `Sec-Fetch-Site` is pres
 The browser owns only client view state:
 
 - active tab, Settings sub-tab, saved Games page, and Worlds tree open nodes and selection (`sessionStorage`)
-- the Room box's Map or Picture tab (`localStorage`)
-- the Room map's dragged position
+- the Room box's Map or Picture tab (`localStorage`, read once into the script)
+- the Room map's dragged position (keyed by Game id and Room id)
 - LLM Messages Game filter (`data-llm-game`)
 - open state of error popovers, Details disclosures, and Draft Show changes toggles
 - displayed `data-revision` and `data-game`
@@ -58,7 +58,7 @@ The shell displays `#header`, `#failure-banner`, `#notice`, the tab bar, and the
 The Game tab contains nine `[data-part]` containers:
 
 - **`story-log`**: the newest `views.StoryWindowSize` (50) Messages in order, optional World description above the opening Narration, any pending typed Input row, and the Story memory write indicator line (`WritesMemory`).
-- **`visual-sidebar`**: the Room box (the Room map, and the Room picture when there is one) and the portraits of Characters present that have an image. `roommap.Build` works out the map from the World and the active Swipe states on each read, and a Game stores nothing for it. The server renders the map as markup, and `assets/dashboard-room-map.js` draws it.
+- **`visual-sidebar`**: the Room box (the Room map, and the Room picture when there is one) and the portraits of Characters present that have an image. `roommap.Build` works out the map from the World and the active Swipe states on each read, and a Game stores nothing for it. The server renders the map as markup and one empty `.room-map-view`; `assets/dashboard-room-map.js` keeps that view element across screen loads, replaces only what it shows, wraps long labels, and sizes the columns and rows. The tabs and panels carry no `data-keep`: the script sets the chosen tab and panel visibility after each load.
 - **`rewrite-panel`**: the Rewrite chat and Drafts for the selected Message while open. The shell holds the panel frame (close button, `.rewrite-refusal`, and `#rewrite-form`).
 - **`options-dock`**: offered Options buttons (each with send and edit-before-send controls) or the Options failure disclosure. Controls render disabled while `SendHeld` is true.
 - **`more-actions-control`**: the More actions button beside the Action input. Disabled while `SendHeld` is true.

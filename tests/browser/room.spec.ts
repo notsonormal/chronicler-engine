@@ -194,3 +194,67 @@ test("the Debug Game setting switches the last Message between plain Room name a
   await expect(page.locator("#story-log")).not.toContainText("Change Room");
   expect(await page.evaluate(() => (window as unknown as { roomSettingReloadMarker?: string }).roomSettingReloadMarker)).toBe("kept");
 });
+
+// [docs/specs/browser_room.md] SCENARIO: 4
+test("the Game settings dialog keeps a focused control and the opened Debug section clear of Save and Cancel", needsRealClicks, async ({ page, launch }) => {
+  await openDashboard(page, await launch());
+  const dialog = page.locator("#edit-dialog");
+  const debug = dialog.locator("details.game-settings-debug");
+  const summary = debug.locator("summary");
+  const checkbox = debug.locator('input[name="allow_room_change"]');
+  const clear = async (where: string, control: "summary" | "checkbox") => {
+    const look = await page.evaluate((which) => {
+      const dialog = document.getElementById("edit-dialog")!;
+      const actions = dialog.querySelector(".form-actions")!;
+      const target =
+        which === "summary"
+          ? dialog.querySelector("details.game-settings-debug summary")!
+          : document.getElementById("game-settings-allow-room-change")!;
+      const d = dialog.getBoundingClientRect();
+      const a = actions.getBoundingClientRect();
+      const c = target.getBoundingClientRect();
+      return {
+        top: c.top,
+        bottom: c.bottom,
+        dialogTop: d.top,
+        dialogBottom: d.bottom,
+        actionsTop: a.top,
+      };
+    }, control);
+    expect(look.top, `${control} top at ${where}`).toBeGreaterThanOrEqual(look.dialogTop - 0.5);
+    expect(look.bottom, `${control} bottom at ${where}`).toBeLessThanOrEqual(look.actionsTop + 0.5);
+    expect(look.bottom, `${control} bottom in dialog at ${where}`).toBeLessThanOrEqual(look.dialogBottom + 0.5);
+  };
+
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
+    await page.setViewportSize(viewport);
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(viewport.width);
+    if (!(await page.locator("#games-tab").isVisible())) {
+      await page.locator('[data-tab="games"]').click();
+      await expect(page.locator("#games-tab .games-section").first()).toBeVisible();
+    }
+    await page.locator('.game-item.active [id^="game-settings-open-"]').click();
+    await expect(dialog).toBeVisible();
+    await page.locator("#game-settings-name").focus();
+
+    for (let i = 0; i < 20; i += 1) {
+      await page.keyboard.press("Tab");
+      if (await page.evaluate(() => !!document.activeElement?.closest("details.game-settings-debug"))) break;
+    }
+    await expect(summary).toBeFocused();
+    await clear(`Tab to Debug at ${viewport.width}x${viewport.height}`, "summary");
+
+    const spot = (await summary.boundingBox())!;
+    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await expect(debug).toHaveAttribute("open", "");
+    await clear(`Debug clicked at ${viewport.width}x${viewport.height}`, "checkbox");
+
+    await summary.focus();
+    await page.keyboard.press("Tab");
+    await expect(checkbox).toBeFocused();
+    await clear(`Tab to checkbox at ${viewport.width}x${viewport.height}`, "checkbox");
+
+    await dialog.locator("[data-close-dialog]").click();
+    await expect(dialog).toBeHidden();
+  }
+});

@@ -124,6 +124,7 @@ Then the portraits stand two in a row, side by side
 And each portrait is at most 150 px square and smaller than with one Character
 When the window is a phone
 Then each portrait is at most 96 px square
+And when a portrait is below 60 px, its name label and padding are smaller than on a larger portrait
 ```
 
 #### Scenario 11: On a phone the box sits beside the portraits with the tabs at the left edge
@@ -159,4 +160,95 @@ When the dashboard is loaded
 Then the box shows the Room list with the current Room marked here
 And the box shows the "Also:" line of other places
 And no drawn map is added
+And the empty map view element is hidden
+```
+
+
+#### Scenario 14: A refresh that brings a Room without a picture shows the map and no tab row
+
+```gherkin
+Given a Game whose current Room has a picture and whose World has no default Room picture
+And the player chose the Picture tab
+When an Action moves the Persona to a Room without a picture and the sidebar loads again
+Then the box has no tab row and no Picture tab
+And the map panel is visible and drawn
+```
+
+#### Scenario 15: The chosen tab survives a screen load when localStorage is blocked
+
+```gherkin
+Given localStorage throws when it is read or written
+And the player chose the Picture tab
+When the sidebar loads a screen again
+Then the Picture tab is still selected and the picture panel is visible
+```
+
+#### Scenario 16: The map position belongs to the Game and the Room, and a Reset centres again
+
+```gherkin
+Given the player dragged the map away from its centre in one Game
+When another Game of the same World starts in the same Room
+Then the map opens centred on the current Room
+When the player drags it away again and the Game is Reset
+Then the new Game opens with the map centred on the current Room
+```
+
+#### Scenario 17: A screen load during a mouse or touch drag keeps the drag
+
+```gherkin
+Given the player holds a mouse button down and drags the map
+When the sidebar loads a screen again
+Then the map view is the same element
+And moving the mouse again still moves the map
+Given the player holds a finger down and drags the map
+When the sidebar loads a screen again
+Then the map view is the same element
+And moving the finger again still moves the map
+```
+
+#### Scenario 18: Long Room names wrap inside the view and rows grow, while The PK Girl names stay on one line
+
+```gherkin
+Given a Room with a 58-character name on the Redmist Estate map
+When the dashboard is loaded at 1280 by 800 and at 390 by 844
+Then the name wraps onto more than one line, each line at most about 130 px at 14 px
+And the label fits inside its Room box, not cut off
+And no Room box is wider than the map view
+And the row with the long name is taller than the rows without it
+Given maps of The PK Girl with "Ice Cream Parlor" and "Security Check"
+When the dashboard is loaded
+Then those names stay on one line
+```
+
+#### Scenario 19: A long place name wraps and the places line scrolls within two rows on a phone
+
+```gherkin
+Given a Game whose World has many other visible Regions and one has a long name
+When the dashboard is loaded at a desktop window
+Then the places line wraps the long name without overflowing sideways
+When the window is 390 by 844
+Then the places line is limited to two rows and scrolls inside them
+And the highlighted places stay first
+And the places line stays below the map view and inside the box
+```
+
+#### Scenario 20: A phone on its side uses the phone layout
+
+```gherkin
+Given the window is 812 by 375
+When the dashboard is loaded
+Then the story log sits above the box and the portraits
+And the box and the portraits share the 162 px band below it with the tabs at the left edge
+And the map is visible and its labels are at least 13 px
+And the portrait is not shrunk to nothing
+And no part of the page overflows sideways
+```
+
+#### Scenario 21: An upward touch swipe on a phone can scroll the page when the map is taller than its box
+
+```gherkin
+Given a Game whose map is taller than its box at 390 by 844
+And the page has something to scroll
+When the player swipes upward over the map with a touch
+Then the page scrolls instead of the map trapping the gesture
 ```

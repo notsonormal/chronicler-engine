@@ -53,6 +53,7 @@ When the client GET /screen?parts=visual-sidebar
 Then the response body holds a `location-image` element whose image is the image of the Room
 And the response body holds a Map tab selected first and a Picture tab unselected
 And the response body holds no `placeholder` element
+And the tab buttons and panels carry no `data-keep` attribute
 
 Given a Game whose current Room has no image and whose World has a default Room image
 When the client GET /screen?parts=visual-sidebar
@@ -68,7 +69,7 @@ And the response body holds no `location-image` element and no `placeholder` ele
 
 ```gherkin
 Given a World whose current Region has a Room to its east and another Region has a visible Room
-When the server reads the sidebar Room map
+When the client GET /screen?parts=visual-sidebar
 Then the map is titled with the current Region's name
 And it shows the current Room as here and the Room to its east at column +1
 And it draws the way between them even though the player has not used it
@@ -109,7 +110,7 @@ And the hidden Room is no longer on the map
 
 ```gherkin
 Given a Game where the Persona visited a hidden Room and then returned to the starting Room
-When the server reads the sidebar Room map
+When the client GET /screen?parts=visual-sidebar
 Then the hidden Room is still on the map
 And the starting Room is shown as here
 And the way between them is drawn
@@ -163,7 +164,7 @@ And the Room hidden on its own is still not on the map
 
 ```gherkin
 Given a Game with current Objectives naming the current Room, another Room in the same Region, a hidden Region and an open Region as places
-When the server reads the sidebar Room map
+When the client GET /screen?parts=visual-sidebar
 Then the other Room has highlight and the current Room does not
 And the places line lists the highlighted hidden Region first, then the unhighlighted open Region
 ```
@@ -183,7 +184,7 @@ And the added Room is not listed as another place
 
 ```gherkin
 Given a Game whose state has an added Room with a Region and no join
-When the server reads the sidebar Room map
+When the client GET /screen?parts=visual-sidebar
 Then the added Room appears on that Region's map
 And it has no way
 And it is not beside another Room
@@ -206,7 +207,7 @@ And the previous Region is listed as another place without highlight
 
 ```gherkin
 Given a Game whose current Room is On the Road and whose current Objective names a hidden Region
-When the server reads the sidebar Room map
+When the client GET /screen?parts=visual-sidebar
 Then the map is titled "On the Road" and is marked On the Road
 And it has no Rooms and no ways
 And the places line lists the highlighted Objective Region first, then the visible Town
@@ -216,42 +217,9 @@ And the places line lists the highlighted Objective Region first, then the visib
 
 ```gherkin
 Given a Game whose current Objective names a place that is not in the World map
-When the server reads the sidebar Room map
+When the client GET /screen?parts=visual-sidebar
 Then the map shows the ordinary local map with no highlight
 And the places line is empty
-```
-
-#### Scenario 21: Layout follows exits, starts a new block on a clash, and keeps a block with no way apart
-
-```gherkin
-Given a Region whose exits agree in direction and have two different Rooms claiming the same cell
-And one Room of the Region has no way
-When the server reads the sidebar Room map
-Then every Room has its own cell
-And each agreeing exit keeps its direction order after the clash starts a new block later
-And no way passes through a Room it does not join
-And the Room with no way is not beside any other Room
-```
-
-#### Scenario 22: A hidden Room takes its place before trimming, and appearing does not reorder others
-
-```gherkin
-Given a Game with a hidden Room north of the starting Room and another Room east of it
-When the hidden Room is not shown
-Then every empty row or column that can be removed without putting a way through a Room is gone
-When the hidden Room is visited and appears
-Then the hidden Room is placed north of the starting Room
-And the starting Room and the eastern Room keep their relative order
-And every empty row or column that can be removed without putting a way through a Room is gone
-```
-
-#### Scenario 23: Contradicting exits still give a map with separate Rooms
-
-```gherkin
-Given a Region whose Rooms give contradicting exits for the same directions
-When the server reads the sidebar Room map
-Then every Room is shown in its own cell
-And no way passes through a Room it does not join
 ```
 
 #### Scenario 24: The map markup holds every Room with its cell, the ways, the highlights and the text for a screen reader
@@ -265,6 +233,7 @@ And the highlighted Room's item carries `data-highlight`
 And the highlighted Room and highlighted place each carry text that the story points there
 And each Way is a `room-map-way` item naming its two Rooms
 And a visually hidden `room-map-say` paragraph names the map, the current Room, the highlighted place, the Rooms and the other places
+And the map holds one empty `room-map-view` element for the script to fill
 ```
 
 #### Scenario 25: The On the Road markup shows the words and the line of places with no Rooms

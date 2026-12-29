@@ -79,6 +79,9 @@ func TestTheSidebarMapMarkupCarriesCellsWaysHighlightsAndScreenReaderText(t *tes
 	if !strings.Contains(body, `class="room-map-place room-map-place-highlight"`) || !strings.Contains(body, `Field`) {
 		t.Errorf("highlighted place missing:\n%s", body)
 	}
+	if strings.Count(body, `<div class="room-map-view"></div>`) != 1 {
+		t.Errorf("map needs one empty room-map-view element to keep across loads:\n%s", body)
+	}
 }
 
 // [docs/specs/visual_sidebar.md] SCENARIO: 25
@@ -136,6 +139,9 @@ func TestThePictureTabShowsTheRoomImageOrTheWorldDefault(t *testing.T) {
 	}
 	if strings.Contains(body, `class="placeholder"`) {
 		t.Fatal(body)
+	}
+	if strings.Contains(body, "data-keep") {
+		t.Errorf("sidebar markup carries data-keep; the script sets tab state after each load:\n%s", body)
 	}
 
 	withDefault := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {

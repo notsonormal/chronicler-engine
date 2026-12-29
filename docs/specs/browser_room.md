@@ -6,7 +6,7 @@ The HTTP side of Room selection is in [room.md](room.md).
 
 The last Message's control row shows a Room button (`.room-btn`) labelled with the active Swipe's Room name beside the swipe controls and the Rewrite button only while the Game's "Allow changing the Room" setting is on. Clicking it opens the Room dialog inside `#edit-dialog`. While the setting is off, the control row shows the Room name and map pin as quiet plain text (`.room-name`), without a button or the words "Change Room".
 
-The Game settings dialog has a closed "Debug" section (`details.game-settings-debug`) holding the checkbox "Allow changing the Room".
+The Game settings dialog has a closed "Debug" section (`details.game-settings-debug`) holding the checkbox "Allow changing the Room". Its scrolling element reserves space below the sticky Save and Cancel row with `scroll-padding-bottom`, so a focused control and the opened Debug section stay in view.
 
 ## Scenarios
 
@@ -60,4 +60,15 @@ And the player returns to the Game tab
 Then the page did not reload
 And the last Message shows the Room name "Room room_1" with the map pin as plain text
 And there is no Room button and no "Change Room" on the last Message
+```
+
+
+#### Scenario 4: The Game settings dialog keeps a focused control and the opened Debug section clear of Save and Cancel
+
+```gherkin
+Given the Game settings dialog is open at 1280 by 800 and at 375 by 812
+When the player moves focus with Tab to the Debug summary
+Then the Debug summary is inside the dialog and above the sticky Save and Cancel row
+When the player clicks Debug and Tabs to "Allow changing the Room"
+Then the checkbox is in view, focused, and above the Save and Cancel row
 ```

@@ -2,12 +2,12 @@
 <div id="visual-sidebar" class="room-sidebar">
 <section class="room-box" aria-label="Where you are">
 {{if .RoomImage}}
-<div class="room-box-tabs" role="tablist" aria-label="Map or Picture" data-keep="aria-orientation">
-<button type="button" class="room-box-tab" role="tab" id="room-box-tab-map" aria-controls="room-box-map" aria-selected="true" tabindex="0" data-room-tab="map" data-keep="aria-selected tabindex">Map</button>
-<button type="button" class="room-box-tab" role="tab" id="room-box-tab-picture" aria-controls="room-box-picture" aria-selected="false" tabindex="-1" data-room-tab="picture" data-keep="aria-selected tabindex">Picture</button>
+<div class="room-box-tabs" role="tablist" aria-label="Map or Picture">
+<button type="button" class="room-box-tab" role="tab" id="room-box-tab-map" aria-controls="room-box-map" aria-selected="true" tabindex="0" data-room-tab="map">Map</button>
+<button type="button" class="room-box-tab" role="tab" id="room-box-tab-picture" aria-controls="room-box-picture" aria-selected="false" tabindex="-1" data-room-tab="picture">Picture</button>
 </div>
 {{end}}
-<div class="room-box-panel" id="room-box-map"{{if .RoomImage}} role="tabpanel" aria-labelledby="room-box-tab-map"{{end}} data-room-panel="map" data-keep="hidden">
+<div class="room-box-panel" id="room-box-map"{{if .RoomImage}} role="tabpanel" aria-labelledby="room-box-tab-map"{{end}} data-room-panel="map">
 <div class="room-map" data-room-map data-map-title="{{.RoomMap.Title}}">
 <p class="room-map-say visually-hidden">{{.MapSummary}}</p>
 {{if .RoomMap.OnTheRoad}}
@@ -23,13 +23,14 @@
 {{end}}
 </ul>
 {{end}}
+<div class="room-map-view"></div>
 {{if .RoomMap.OtherPlaces}}
 <p class="room-map-also"><span class="room-map-also-label">Also: </span>{{range $i, $p := .RoomMap.OtherPlaces}}{{if $i}}<span class="room-map-sep" aria-hidden="true"> · </span><span class="visually-hidden">, </span>{{end}}<span class="room-map-place{{if $p.Highlight}} room-map-place-highlight{{end}}">{{$p.Name}}{{if $p.Highlight}}<span class="visually-hidden">, the story points here</span>{{end}}</span>{{end}}</p>
 {{end}}
 </div>
 </div>
 {{if .RoomImage}}
-<div class="room-box-panel" id="room-box-picture" role="tabpanel" aria-labelledby="room-box-tab-picture" data-room-panel="picture" hidden data-keep="hidden">
+<div class="room-box-panel" id="room-box-picture" role="tabpanel" aria-labelledby="room-box-tab-picture" data-room-panel="picture" hidden>
 <div class="image-container location-image"><img src="{{.RoomImage}}" alt="{{.RoomName}}" /></div>
 </div>
 {{end}}

@@ -646,6 +646,10 @@ body {
     color: var(--color-text-primary);
 }
 
+.room-map:not([data-drawn]) .room-map-view {
+    display: none;
+}
+
 .room-map-view {
     --l: 0px;
     --r: 0px;
@@ -745,10 +749,6 @@ body {
     overflow-wrap: anywhere;
 }
 
-.room-map-place {
-    white-space: nowrap;
-}
-
 .room-map-place-highlight {
     color: var(--color-accent-yellow);
     font-weight: 700;
@@ -760,6 +760,7 @@ body {
 
 .image-container.character-portrait {
     --size: min(var(--most), max(min(100cqw, 100cqh / var(--people) - var(--gap)), min((100cqw - var(--gap)) / 2, 100cqh / var(--rows) - var(--gap))));
+    container-type: size;
     position: relative;
     display: block;
     width: var(--size);
@@ -793,6 +794,13 @@ body {
 .image-container .image-label {
     font-size: var(--font-size-small);
     text-align: center;
+}
+
+@container (max-width: 60px) {
+    .image-container.character-portrait .image-label {
+        font-size: var(--font-size-xs);
+        padding: 4px 2px 1px;
+    }
 }
 
 .character-portraits {
@@ -2328,6 +2336,7 @@ input[type="checkbox"]:focus {
     width: min(90vw, 560px);
     max-height: 90vh;
     overflow-y: auto;
+    scroll-padding-bottom: 72px;
     padding: var(--spacing-lg) var(--spacing-lg) 0;
     background: var(--color-bg-secondary);
     color: var(--color-text-primary);
@@ -2734,7 +2743,7 @@ input[type="checkbox"]:focus {
     line-height: 1.45;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) {
     .main-container {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr) 162px;
@@ -2810,6 +2819,16 @@ input[type="checkbox"]:focus {
         grid-column: 1;
         grid-row: 2;
         border-left: 1px solid var(--color-border);
+    }
+
+    .room-map-also {
+        max-height: calc(2 * 14px + 4px);
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    .room-map-view[data-drag] {
+        touch-action: pan-y;
     }
 }
 

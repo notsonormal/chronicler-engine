@@ -1,14 +1,16 @@
 package scenarios_test
 
 import (
-	"context"
 	"fmt"
+	"html"
 	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
-	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/roommap"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -16,15 +18,53 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
-func rmReader(a *harness.App) *views.Reader { return views.NewReader(a.Store, a.Engine) }
+var (
+	rmTitlePattern = regexp.MustCompile(`data-map-title="([^"]*)"`)
+	rmRoomPattern  = regexp.MustCompile(`<li class="room-map-room" data-room-id="([^"]+)" data-column="(\d+)" data-row="(\d+)"([^>]*)><span class="room-map-label">([^<]*)</span>`)
+	rmWayPattern   = regexp.MustCompile(`<li class="room-map-way" data-way-from="([^"]+)" data-way-to="([^"]+)"></li>`)
+	rmAlsoPattern  = regexp.MustCompile(`(?s)<p class="room-map-also">(.*?)</p>`)
+	rmPlacePattern = regexp.MustCompile(`<span class="room-map-place([^"]*)">([^<]*)`)
+)
 
+// rmMap reads the Room map from the rendered visual-sidebar markup, through GET /screen.
 func rmMap(t *testing.T, a *harness.App) roommap.Map {
 	t.Helper()
-	sb, err := rmReader(a).Sidebar(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
+	body := a.Screen("visual-sidebar")
+	var m roommap.Map
+	if match := rmTitlePattern.FindStringSubmatch(body); match != nil {
+		m.Title = html.UnescapeString(match[1])
 	}
-	return sb.RoomMap
+	m.OnTheRoad = strings.Contains(body, `<p class="room-map-road">`)
+	for _, match := range rmRoomPattern.FindAllStringSubmatch(body, -1) {
+		column, err := strconv.Atoi(match[2])
+		if err != nil {
+			t.Fatal(err)
+		}
+		row, err := strconv.Atoi(match[3])
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.Rooms = append(m.Rooms, roommap.Room{
+			ID:        ident.RoomID(match[1]),
+			Name:      html.UnescapeString(match[5]),
+			Column:    column,
+			Row:       row,
+			Here:      strings.Contains(match[4], "data-here"),
+			Highlight: strings.Contains(match[4], "data-highlight"),
+		})
+	}
+	for _, match := range rmWayPattern.FindAllStringSubmatch(body, -1) {
+		m.Ways = append(m.Ways, roommap.Way{From: ident.RoomID(match[1]), To: ident.RoomID(match[2])})
+	}
+	if also := rmAlsoPattern.FindStringSubmatch(body); also != nil {
+		for _, match := range rmPlacePattern.FindAllStringSubmatch(also[1], -1) {
+			m.OtherPlaces = append(m.OtherPlaces, roommap.OtherPlace{
+				Name:      html.UnescapeString(match[2]),
+				Highlight: strings.Contains(match[1], "room-map-place-highlight"),
+			})
+		}
+	}
+	return m
 }
 
 func rmWorld(start string, regions []world.Region, objectives ...world.Objective) harness.Option {
@@ -627,99 +667,4 @@ func TestRoomMapIgnoresAnUnknownObjectivePlace(t *testing.T) {
 	if len(m.OtherPlaces) != 0 {
 		t.Fatalf("places = %+v", m.OtherPlaces)
 	}
-}
-
-// [docs/specs/visual_sidebar.md] SCENARIO: 21
-func TestRoomMapLayoutFollowsExitsStartsABlockOnAClashAndKeepsAGroupWithNoWayApart(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t, rmWorld("a", []world.Region{
-		rmRegion("reg", "Layout", false,
-			rmRoom("a", "A", false, map[string]ident.RoomID{"east": "b", "south": "c"}),
-			rmRoom("b", "B", false, map[string]ident.RoomID{"west": "a", "south": "d"}),
-			rmRoom("c", "C", false, map[string]ident.RoomID{"east": "e"}),
-			rmRoom("d", "D", false, map[string]ident.RoomID{"north": "b"}),
-			rmRoom("e", "E", false, map[string]ident.RoomID{"west": "c"}),
-			rmRoom("loose", "Loose", false, nil),
-		),
-	}))
-	m := rmMap(t, a)
-	rmCheckCells(t, m)
-	if m.Title != "Layout" || len(m.Rooms) != 6 {
-		t.Fatalf("map = %+v", m)
-	}
-	aRoom, _ := rmRoomByID(m, "a")
-	bRoom, _ := rmRoomByID(m, "b")
-	cRoom, _ := rmRoomByID(m, "c")
-	dRoom, _ := rmRoomByID(m, "d")
-	eRoom, _ := rmRoomByID(m, "e")
-	loose, _ := rmRoomByID(m, "loose")
-	if bRoom.Column <= aRoom.Column {
-		t.Errorf("east exit not to the right: a=%+v b=%+v", aRoom, bRoom)
-	}
-	if cRoom.Row <= aRoom.Row {
-		t.Errorf("south exit not below: a=%+v c=%+v", aRoom, cRoom)
-	}
-	if dRoom.Row <= bRoom.Row {
-		t.Errorf("south exit not below: b=%+v d=%+v", bRoom, dRoom)
-	}
-	if eRoom.Column <= cRoom.Column {
-		t.Errorf("clashing east exit lost order: c=%+v e=%+v", cRoom, eRoom)
-	}
-	for _, r := range m.Rooms {
-		if r.ID != "loose" && rmOrthAdjacent(r, loose) {
-			t.Errorf("Room with no way is beside %s: %+v %+v", r.ID, loose, r)
-		}
-	}
-	if len(m.Ways) != 4 || rmHasWay(m, "loose", "a") || rmHasWay(m, "loose", "b") {
-		t.Fatalf("ways = %+v", m.Ways)
-	}
-}
-
-// [docs/specs/visual_sidebar.md] SCENARIO: 22
-func TestRoomMapPlacesHiddenRoomsBeforeTrimmingAndKeepsTheOrderOfOthers(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t, rmWorld("a", []world.Region{
-		rmRegion("town", "Town", false,
-			rmRoom("a", "A", false, map[string]ident.RoomID{"east": "b", "north": "secret"}),
-			rmRoom("b", "B", false, map[string]ident.RoomID{"west": "a"}),
-			rmRoom("secret", "Secret", true, map[string]ident.RoomID{"south": "a"}),
-		),
-	}))
-	before := rmMap(t, a)
-	rmCheckCells(t, before)
-	aRoom, _ := rmRoomByID(before, "a")
-	bRoom, _ := rmRoomByID(before, "b")
-	if _, ok := rmRoomByID(before, "secret"); ok {
-		t.Fatal("hidden Room shown")
-	}
-	a.PutState(func(st *story.SwipeState) { st.CurrentRoomID = "secret" })
-	after := rmMap(t, a)
-	rmCheckCells(t, after)
-	aAfter, _ := rmRoomByID(after, "a")
-	bAfter, _ := rmRoomByID(after, "b")
-	secret, ok := rmRoomByID(after, "secret")
-	if !ok || !secret.Here {
-		t.Fatalf("secret not shown after visit: %+v", after.Rooms)
-	}
-	if (bAfter.Column > aAfter.Column) != (bRoom.Column > aRoom.Column) ||
-		(bAfter.Row > aAfter.Row) != (bRoom.Row > aRoom.Row) {
-		t.Errorf("existing Rooms reordered by hidden Room: before a=%+v b=%+v after a=%+v b=%+v", aRoom, bRoom, aAfter, bAfter)
-	}
-}
-
-// [docs/specs/visual_sidebar.md] SCENARIO: 23
-func TestRoomMapWithContradictingExitsStillShowsEveryRoomApart(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t, rmWorld("x", []world.Region{
-		rmRegion("reg", "Cross", false,
-			rmRoom("x", "X", false, map[string]ident.RoomID{"east": "y", "north": "y", "south": "z"}),
-			rmRoom("y", "Y", false, map[string]ident.RoomID{"west": "x", "north": "x", "south": "z"}),
-			rmRoom("z", "Z", false, map[string]ident.RoomID{"north": "y", "west": "x"}),
-		),
-	}))
-	m := rmMap(t, a)
-	if len(m.Rooms) != 3 || len(m.Ways) != 3 {
-		t.Fatalf("map = %+v", m)
-	}
-	rmCheckCells(t, m)
 }
