@@ -170,12 +170,18 @@ export async function waitForSendsDone(page: Page): Promise<void> {
   await expect(page.locator("#action-area")).toHaveAttribute("data-state", "idle");
 }
 
+// `locator.textContent()` blocks for actionTimeout when absent, starving `askNow()` in `expect.poll`.
+async function textContentIfAttached(locator: Locator): Promise<string> {
+  if ((await locator.count()) === 0) return "";
+  return (await locator.textContent()) ?? "";
+}
+
 /** Polls askNow until the locator's text contains `text`. */
 export async function pollUntilContainText(page: Page, locator: Locator, text: string): Promise<void> {
   await expect
     .poll(async () => {
       await askNow(page);
-      return (await locator.textContent()) ?? "";
+      return textContentIfAttached(locator);
     }, POLL)
     .toContain(text);
 }
@@ -185,7 +191,7 @@ export async function pollUntilNonEmptyText(page: Page, locator: Locator): Promi
   await expect
     .poll(async () => {
       await askNow(page);
-      return ((await locator.textContent()) ?? "").trim();
+      return (await textContentIfAttached(locator)).trim();
     }, POLL)
     .not.toBe("");
 }
