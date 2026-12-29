@@ -3,7 +3,7 @@
         "key": "cassie_taken",
         "narration": {
             "name": "The Kidnapping",
-            "narration_prompt": "Two men in dark raincoats take the younger girl. In this order:\n1. They seize her where she is. She screams.\n2. They drag her out on foot and are gone from sight. It is over before anyone can stop them.\n3. Her friends scream \"Cassie!\"\n4. The golden-haired girl, Laurie, runs to {{user}}, takes hold of his arm and begs him to help.\n\nStop there. {{user}} only sees and hears all this: at the end he is still where he was when it began, and has said and done nothing. Whether he runs after them is his choice. If he is in another part of the mall, he hears the screams from there, and Laurie comes running to him. If he has left the mall, the women have come the same way, and it happens near him."
+            "narration_prompt": "Two men in dark raincoats take the younger girl with the honey-blonde curls and the white bow. In this order:\n1. They seize her where she is. She screams.\n2. They drag her out on foot and are gone from sight. It is over before anyone can stop them.\n3. Her friends scream \"Cassie!\"\n4. The golden-haired girl, Laurie, runs to {{user}}, takes hold of his arm and begs him to help.\n\nStop there. {{user}} only sees and hears all this: at the end he is still where he was when it began, and has said and done nothing. Whether he runs after them is his choice. If he is in another part of the mall, he hears the screams from there, and Laurie comes running to him. If he has left the mall, the women have come the same way, and it happens near him."
         },
         "repeat": false,
         "objective": "an_evening_at_the_mall",
@@ -13,7 +13,7 @@
         "key": "helicopter_leaves",
         "narration": {
             "name": "The Helicopter",
-            "narration_prompt": "{{user}} comes too late. In this order:\n1. The two men push Cassie into the white helicopter and climb in after her.\n2. It lifts off before anyone can reach it, and flies west toward Langston Bridge.\n3. Laurie begs {{user}} to follow it on his motorcycle. It seats two, so the shorter girl stays behind.\n4. The last words are hers: \"Be careful, Laurie!\"\n\nStop there, before he starts the engine. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} comes too late. In this order:\n1. The two men push Cassie into the white helicopter and climb in after her.\n2. It lifts off before anyone can reach it, and flies west toward Langston Bridge.\n3. Laurie begs {{user}} to follow it on his motorcycle. It seats two, so the shorter girl with lavender hair stays behind.\n4. The last words are hers: \"Be careful, Laurie!\"\n\nStop there, before he starts the engine. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "room_id": "mall_front",
