@@ -36,3 +36,26 @@ And the opening Narration's Room heading and Room button both read "Downtown Caf
 When the player reloads the page
 Then the opening Narration's Room heading and Room button still read "Downtown Café"
 ```
+
+#### Scenario 3: The Debug Game setting switches the Room button on the last Message without a page reload
+
+```gherkin
+Given a running dashboard on a new Game whose opening Narration starts in "Room room_1"
+Then the last Message shows the Room name "Room room_1" with the map pin as quiet plain text
+And there is no Room button and no "Change Room" on the last Message
+And the plain Room name is not a button and has no pointer cursor
+When the player opens the active Game's settings on the Games tab
+Then the Debug section is closed
+And the "Allow changing the Room" checkbox is unchecked
+When the player opens the Debug section, checks "Allow changing the Room" and saves
+And the player returns to the Game tab
+Then the page did not reload
+And a story-log screen load was asked and written after the save
+And the last Message shows the Room button labelled "Room room_1" with "Change Room"
+And the Room name is no longer plain text
+When the player opens the active Game's settings, unchecks "Allow changing the Room" and saves
+And the player returns to the Game tab
+Then the page did not reload
+And the last Message shows the Room name "Room room_1" with the map pin as plain text
+And there is no Room button and no "Change Room" on the last Message
+```

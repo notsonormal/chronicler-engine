@@ -109,3 +109,88 @@ test("creating an added Room from the last Message works while the Rewrite panel
   await expect(page.locator("#story-log .location-header")).toHaveText("Downtown Café");
   await expect(page.locator("#story-log .room-btn .room-btn-label")).toHaveText("Downtown Café");
 });
+
+// Real clicks: opening Debug, the checkbox, Save, and switching tabs with the Room control.
+// [docs/specs/browser_room.md] SCENARIO: 3
+test("the Debug Game setting switches the last Message between plain Room name and Room button without a page reload", needsRealClicks, async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+
+  const plain = page.locator("#story-log .room-name");
+  await expect(plain).toBeVisible();
+  await expect(plain.locator(".room-name-label")).toHaveText("Estate Dungeon");
+  await expect(plain.locator('svg use[href="#i-map-pin"]')).toHaveCount(1);
+  await expect(page.locator("#story-log .room-btn")).toHaveCount(0);
+  await expect(page.locator("#story-log")).not.toContainText("Change Room");
+  const quiet = await plain.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { tag: element.tagName, cursor: style.cursor, role: element.getAttribute("role"), tabIndex: element.getAttribute("tabindex") };
+  });
+  expect(quiet.tag).toBe("SPAN");
+  expect(quiet.cursor).not.toBe("pointer");
+  expect(quiet.role).toBeNull();
+  expect(quiet.tabIndex).toBeNull();
+
+  await page.evaluate(() => {
+    (window as unknown as { roomSettingReloadMarker?: string }).roomSettingReloadMarker = "kept";
+  });
+  const loads = recordScreenLoads(page);
+  const dialog = page.locator("#edit-dialog");
+  const debug = dialog.locator("details.game-settings-debug");
+  const checkbox = debug.locator('input[name="allow_room_change"]');
+
+  await page.locator('[data-tab="games"]').click();
+  await expect(page.locator("#games-tab .games-section").first()).toBeVisible();
+  await page.locator('.game-item.active [id^="game-settings-open-"]').click();
+  await expect(dialog).toBeVisible();
+  await expect(page.locator("#edit-dialog-title")).toHaveText("Game settings");
+  await expect(debug).toHaveCount(1);
+  expect(await debug.evaluate((element: HTMLDetailsElement) => element.open)).toBe(false);
+  await expect(debug.locator("summary")).toHaveText("Debug");
+  await expect(checkbox).not.toBeChecked();
+  await expect(debug.locator("label.checkbox-label")).toContainText("Allow changing the Room");
+
+  await debug.locator("summary").click();
+  expect(await debug.evaluate((element: HTMLDetailsElement) => element.open)).toBe(true);
+  await checkbox.check();
+  const revisionBefore = await page.evaluate(() => document.documentElement.dataset.revision ?? "");
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.url().endsWith("/settings"),
+  );
+  await dialog.locator('button[type="submit"]').click();
+  expect((await saved).ok()).toBe(true);
+  await expect(dialog).toBeHidden();
+
+  await page.locator('[data-tab="game"]').click();
+  const button = page.locator("#story-log .room-btn");
+  await expect(button).toBeVisible();
+  await expect(button.locator(".room-btn-label")).toHaveText("Estate Dungeon");
+  await expect(button).toHaveAttribute("title", "Change Room: Estate Dungeon");
+  await expect(page.locator("#story-log .room-name")).toHaveCount(0);
+  await expect
+    .poll(() => loads.some((load) => load.asked.includes("story-log") && load.written.includes("story-log")))
+    .toBe(true);
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.revision ?? "")).not.toBe(revisionBefore);
+  expect(await page.evaluate(() => (window as unknown as { roomSettingReloadMarker?: string }).roomSettingReloadMarker)).toBe("kept");
+
+  await page.locator('[data-tab="games"]').click();
+  await expect(page.locator("#games-tab .games-section").first()).toBeVisible();
+  await page.locator('.game-item.active [id^="game-settings-open-"]').click();
+  await expect(dialog).toBeVisible();
+  expect(await debug.evaluate((element: HTMLDetailsElement) => element.open)).toBe(false);
+  await expect(checkbox).toBeChecked();
+  await debug.locator("summary").click();
+  await checkbox.uncheck();
+  const savedOff = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.url().endsWith("/settings"),
+  );
+  await dialog.locator('button[type="submit"]').click();
+  expect((await savedOff).ok()).toBe(true);
+  await expect(dialog).toBeHidden();
+
+  await page.locator('[data-tab="game"]').click();
+  await expect(page.locator("#story-log .room-name .room-name-label")).toHaveText("Estate Dungeon");
+  await expect(page.locator("#story-log .room-btn")).toHaveCount(0);
+  await expect(page.locator("#story-log")).not.toContainText("Change Room");
+  expect(await page.evaluate(() => (window as unknown as { roomSettingReloadMarker?: string }).roomSettingReloadMarker)).toBe("kept");
+});
