@@ -805,12 +805,12 @@ test("long Room names wrap inside the view, rows grow, and The PK Girl names sta
   const security = await securityPage.evaluate(() => {
     const names = Array.from(document.querySelectorAll(".room-map-room .room-map-label")).map((el) => el.textContent ?? "");
     const texts = Array.from(document.querySelectorAll(".room-map-svg text"));
-    const index = names.indexOf("Damp Passage");
+    const index = names.indexOf("Side Room");
     return { index, lines: index < 0 ? -1 : texts[index].querySelectorAll("tspan").length, text: index < 0 ? "" : texts[index].textContent };
   });
   expect(security.index).toBeGreaterThanOrEqual(0);
   expect(security.lines).toBe(1);
-  expect(security.text).toBe("Damp Passage");
+  expect(security.text).toBe("Side Room");
   await securityPage.close();
 });
 

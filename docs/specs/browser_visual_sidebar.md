@@ -218,7 +218,7 @@ Then the name wraps onto more than one line, each line at most about 130 px at 1
 And the label fits inside its Room box, not cut off
 And no Room box is wider than the map view
 And only its own box grows, while the other boxes stay one line high
-Given maps of The PK Girl with "Ice Cream Parlor" and "Damp Passage"
+Given maps of The PK Girl with "Ice Cream Parlor" and "Side Room"
 When the dashboard is loaded
 Then those names stay on one line
 ```

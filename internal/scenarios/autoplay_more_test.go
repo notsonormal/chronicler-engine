@@ -60,16 +60,21 @@ func autoplayAssertStoryControlsDisabled(t *testing.T, storyLog string, wantDisa
 	}
 }
 
-func autoplayAssertDockDisabled(t *testing.T, dock string, wantDisabled bool, label string) {
+func autoplayAssertDockShowsOptions(t *testing.T, dock string, wantShown bool, label string) {
 	t.Helper()
 	buttons := autoplayButtonTagsWithClass(dock, "option-btn")
+	if !wantShown {
+		if len(buttons) > 0 || strings.Contains(dock, "options-strip") || strings.Contains(dock, "options-notice") {
+			t.Fatalf("%s: dock should show no Options: %s", label, dock)
+		}
+		return
+	}
 	if len(buttons) == 0 {
 		t.Fatalf("%s: missing .option-btn in dock: %s", label, dock)
 	}
 	for _, btn := range buttons {
-		got := strings.Contains(btn, " disabled")
-		if got != wantDisabled {
-			t.Errorf("%s: option button disabled=%v, want %v: %s", label, got, wantDisabled, btn)
+		if strings.Contains(btn, " disabled") {
+			t.Errorf("%s: option button should have no disabled attribute: %s", label, btn)
 		}
 	}
 }
@@ -192,7 +197,7 @@ func TestAutoplayStoppedRunDoesNotReleaseNewerRun(t *testing.T) {
 }
 
 // [docs/specs/autoplay.md] SCENARIO: 20
-func TestAutoplayAndJobDisableStoryLogAndOptionsDockControls(t *testing.T) {
+func TestAutoplayAndJobDisableStoryLogAndHideOptionsDock(t *testing.T) {
 	t.Parallel()
 	pause := &jobsuite.AutoplayPause{}
 	a := harness.New(t, harness.WithAutoplayPause(pause))
@@ -215,13 +220,13 @@ func TestAutoplayAndJobDisableStoryLogAndOptionsDockControls(t *testing.T) {
 	idleLog := a.Screen("story-log")
 	idleDock := a.Screen("options-dock")
 	autoplayAssertStoryControlsDisabled(t, idleLog, false, "idle")
-	autoplayAssertDockDisabled(t, idleDock, false, "idle")
+	autoplayAssertDockShowsOptions(t, idleDock, true, "idle")
 
 	h := autoplayPauseBeforeFirst(t, a, pause, a.Game)
 	duringLog := a.Screen("story-log")
 	duringDock := a.Screen("options-dock")
 	autoplayAssertStoryControlsDisabled(t, duringLog, true, "run holds Game")
-	autoplayAssertDockDisabled(t, duringDock, true, "run holds Game")
+	autoplayAssertDockShowsOptions(t, duringDock, false, "run holds Game")
 	if !strings.Contains(duringLog, "Second swipe text.") || !strings.Contains(duringLog, "look") {
 		t.Errorf("story entries altered while held: %s", duringLog)
 	}
@@ -230,7 +235,7 @@ func TestAutoplayAndJobDisableStoryLogAndOptionsDockControls(t *testing.T) {
 	afterLog := a.Screen("story-log")
 	afterDock := a.Screen("options-dock")
 	autoplayAssertStoryControlsDisabled(t, afterLog, false, "after stop")
-	autoplayAssertDockDisabled(t, afterDock, false, "after stop")
+	autoplayAssertDockShowsOptions(t, afterDock, true, "after stop")
 
 	release := a.Held("listen", mock.Reply{Text: "You listen carefully."})
 	autoplayAssertStoryControlsDisabled(t, a.Screen("story-log"), true, "plain Job at narrator call")

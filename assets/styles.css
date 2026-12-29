@@ -1286,14 +1286,16 @@ body {
     line-height: 1.25;
 }
 
+#options-dock {
+    max-width: min(85%, var(--measure-reading));
+}
+
 .options-strip {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    margin-bottom: 12px;
     padding: 8px var(--spacing-md);
-    background: var(--color-bg-header);
-    border: 1px solid var(--color-border);
-    border-bottom: none;
     flex-shrink: 0;
 }
 
@@ -1313,10 +1315,11 @@ body {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    margin-bottom: 12px;
     padding: 8px var(--spacing-md);
     background: var(--color-tint-red);
     border: 1px solid var(--color-accent-red);
-    border-bottom: none;
+    border-radius: 6px;
     flex-shrink: 0;
 }
 
@@ -1349,6 +1352,8 @@ body {
 .option-btn {
     flex: 1;
     width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
     text-align: left;
     background: var(--color-tint-cyan);
     border: 1px solid var(--color-border);
@@ -1362,14 +1367,9 @@ body {
     transition: background var(--transition-fast), border-color var(--transition-fast);
 }
 
-.option-btn:hover:not(:disabled) {
+.option-btn:hover {
     background: var(--color-tint-cyan-strong);
     border-color: var(--color-accent-cyan);
-}
-
-.option-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
 }
 
 .mini-btn {

@@ -116,8 +116,12 @@ test("the pending Input row shows the Action, and the saved Messages replace it"
   const pending = page.locator("#story-log .log-entry.input[data-pending]");
   await expect(pending).toHaveText(/look at the door/);
   expect(
-    await page.evaluate(() => (document.getElementById("story-log")!.lastElementChild as HTMLElement).dataset.pending),
-    "the pending Input row is the last row of the log",
+    await page.evaluate(
+      () =>
+        (document.querySelector('#story-log [data-part="story-log"]')!.lastElementChild as HTMLElement).dataset
+          .pending,
+    ),
+    "the pending Input row is the last row of the story entries",
   ).toBe("input");
 
   await engine.release("narration");

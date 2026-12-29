@@ -84,9 +84,9 @@
                             "north": "bar",
                             "east": "alley_east",
                             "south": "front_entrance",
-                            "down": "damp_passage"
+                            "down": "passage_to_the_street"
                         },
-                        "navigation_description": "You can go north to the bar, south to the front door of the grey building, east into the dark alley beside the grey building, or down the manhole into a damp passage under the grey building.",
+                        "navigation_description": "You can go north to the bar, south to the front door of the grey building, east into the dark alley beside the grey building, or down the manhole into the passage under the grey building.",
                         "items": [],
                         "image_path": null
                     },
@@ -116,7 +116,7 @@
                     {
                         "id": "alley_east",
                         "name": "Grey Building: Alley East",
-                        "description": "The east side of the large grey building. It is especially dark here, in the shadows provided by the building's wall. The alley continues into an urban wilderness to the south, but is not worthy of exploration beyond this point. There is a large dumpster here, enclosed on three sides by a brick wall. Just above the dumpster sits a small, unguarded window that can easily be reached by climbing onto the dumpster.",
+                        "description": "The east side of the large grey building. It is especially dark here, in the shadows provided by the building's wall. The alley continues into an urban wilderness to the south, but is not worthy of exploration beyond this point. There is a large dumpster here, enclosed on three sides by a brick wall. Just above the dumpster sits a small, unguarded window into the foyer that can easily be reached by climbing onto the dumpster.",
                         "exits": {
                             "west": "roadside",
                             "up": "security_check"
@@ -148,74 +148,48 @@
                     {
                         "id": "long_hall",
                         "name": "Grey Building: Long Hall",
-                        "description": "The long hallway of an office building, running south from the foyer. Doors line it on both sides; those on the west open into a row of small side offices. At its south end, an open doorway leads into a copy room.",
+                        "description": "The long hallway of an office building, running south from the foyer. The doors along it open into the offices.",
                         "exits": {
                             "north": "security_check",
-                            "south": "copy_room",
-                            "west": "side_offices"
+                            "south": "copy_room"
                         },
-                        "navigation_description": "You can go south to the copy room, west into the side offices, or north to the foyer.",
-                        "items": [],
-                        "image_path": null
-                    },
-                    {
-                        "id": "side_offices",
-                        "name": "Grey Building: Side Offices",
-                        "description": "A row of small, dark offices on the west side of the long hall, joined to each other by connecting doors. Each has a desk and a chair. The last connecting door, at the south end, opens into a one-person office with a carpet.",
-                        "exits": {
-                            "east": "long_hall",
-                            "south": "hatch_office"
-                        },
-                        "navigation_description": "You can go south through the connecting doors into the small office, or east into the long hall.",
+                        "navigation_description": "You can go south into the offices, or north to the foyer.",
                         "items": [],
                         "image_path": null
                     },
                     {
                         "id": "copy_room",
-                        "name": "Grey Building: Copy Room",
-                        "description": "There are no furnishings here other than a copy machine in one corner and stacks of papers all around. To the north is the main hallway. A door to the west leads into a small office, and one to the east into an empty meeting room. To the south is a window.",
+                        "name": "Grey Building: Offices",
+                        "description": "A row of dark offices off the long hall, joined to each other by connecting doors: rooms with a desk and a chair, one with a copy machine and stacks of paper, and at the end a one-person office with a nice carpet. In the floor of that last office, beside a large cardboard box, an open, square hatchway leads down into the cellar.",
                         "exits": {
                             "north": "long_hall",
-                            "west": "hatch_office"
+                            "down": "cellar_main"
                         },
-                        "navigation_description": "You can go west into the small office, or north to the long hall.",
-                        "items": [],
-                        "image_path": null
-                    },
-                    {
-                        "id": "hatch_office",
-                        "name": "Grey Building: Office",
-                        "description": "A one-person office with a nice carpet, a desk and a swivel chair. Under the desk stands a large cardboard box, and beside it an open, square hatchway in the floor leads down into the cellar.",
-                        "exits": {
-                            "east": "copy_room",
-                            "down": "cellar_main",
-                            "north": "side_offices"
-                        },
-                        "navigation_description": "You can drop down the hatchway under the desk into the cellar, go east to the copy room, or north into the side offices.",
+                        "navigation_description": "You can drop down the hatchway in the last office into the cellar, or go north to the long hall.",
                         "items": [],
                         "image_path": null
                     },
                     {
                         "id": "cellar_main",
                         "name": "Grey Building: Cellar",
-                        "description": "The main body of the cellar is a very large room that contains a good deal of spare office furniture lying about in a less than organized fashion. Pipes hang from the ceiling with light bulbs between them at regular intervals. To the east is the opening of a passage partially blocked by some furniture, and to the north is another, damp and easily overlooked. The hatchway to the office above is out of reach from here.",
+                        "description": "The main body of the cellar is a very large room that contains a good deal of spare office furniture lying about in a less than organized fashion. Pipes hang from the ceiling with light bulbs between them at regular intervals. The hatchway to the office above is out of reach from here. The only way out is a low passage to the north, half hidden behind the furniture, that leads out to the street.",
                         "exits": {
-                            "north": "damp_passage",
-                            "east": "side_room"
+                            "north": "passage_to_the_street"
                         },
-                        "navigation_description": "You can go east to the side room, or north along the damp passage, which leads out to the street.",
+                        "navigation_description": "You can go north into the passage to the street, the only way out.",
                         "items": [],
                         "image_path": null
                     },
                     {
-                        "id": "damp_passage",
-                        "name": "Grey Building: Damp Passage",
-                        "description": "A dark, damp passage with pipes along the ceiling and the feel of a forgotten sewer. It ends at a ladder built into the wall, which goes up to the underside of a manhole cover. The street in front of the building lies above it.",
+                        "id": "passage_to_the_street",
+                        "name": "Grey Building: Passage to the Street",
+                        "description": "A dark, damp passage that leads out of the cellar to the street, with pipes along the ceiling and the feel of a forgotten sewer. On its east side is a closed door. At its far end a ladder built into the wall goes up to a manhole cover, and the street in front of the building lies above it.",
                         "exits": {
                             "south": "cellar_main",
+                            "east": "side_room",
                             "up": "roadside"
                         },
-                        "navigation_description": "You can climb the ladder and go out through the manhole to the street, or go south to the cellar.",
+                        "navigation_description": "You can climb the ladder and go out through the manhole to the street, go east through the door into the side room, or go south to the cellar.",
                         "items": [],
                         "image_path": null
                     },
@@ -224,9 +198,9 @@
                         "name": "Grey Building: Side Room",
                         "description": "From the look of the moldering walls it is clear that this room was recently added on. The only feature to speak of is a chair situated so that its back is facing the doorway. The exit is west.",
                         "exits": {
-                            "west": "cellar_main"
+                            "west": "passage_to_the_street"
                         },
-                        "navigation_description": "You can go west to the cellar.",
+                        "navigation_description": "You can go west to the passage to the street.",
                         "items": [],
                         "image_path": null
                     }
