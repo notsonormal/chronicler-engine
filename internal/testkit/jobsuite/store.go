@@ -36,6 +36,7 @@ const (
 	OpShowDraft            Op = "ShowDraft"
 	OpDraftUse             Op = "DraftUse"
 	OpAddChatRequest       Op = "AddChatRequest"
+	OpRemoveChatRequest    Op = "RemoveChatRequest"
 	OpStoreDraft           Op = "StoreDraft"
 	OpSaveMemory           Op = "SaveMemory"
 	OpSaveSettings         Op = "SaveSettings"
@@ -49,17 +50,13 @@ const (
 	OpDelete               Op = "Delete"
 )
 
-// ReadOp is the Op of a read of a record. Game(), Settings(), Story() and Dock() read the records
-// of the same names; Read reads the record that it is given.
 func ReadOp(r jobspec.Record) Op { return Op("read " + string(r)) }
 
-// ErrInjected is the error of a fault that names none.
 var ErrInjected = errors.New("injected store failure")
 
-// ErrNotStored is what a call on a Game that the Store does not hold answers.
 var ErrNotStored = errors.New("the Game is not stored")
 
-// Fault makes a read or a write fail. A fault stays until Clear.
+// A fault stays until Clear.
 type Fault struct {
 	op    Op
 	game  jobspec.GameID
@@ -70,33 +67,26 @@ type Fault struct {
 	s     *Store
 }
 
-// FaultOpt changes a Fault.
 type FaultOpt func(*Fault)
 
-// ForGame limits the fault to the calls on one Game.
 func ForGame(id jobspec.GameID) FaultOpt { return func(f *Fault) { f.game = id } }
 
-// With sets the error. A read answers it inside a *jobspec.ReadError, except
-// jobspec.ErrNoRoom, which a read answers as it is.
+// A read answers the error inside a *jobspec.ReadError, except jobspec.ErrNoRoom, which a read
+// answers as it is.
 func With(err error) FaultOpt { return func(f *Fault) { f.err = err } }
 
-// Skip lets the first n matching calls through.
 func Skip(n int) FaultOpt { return func(f *Fault) { f.skip = n } }
 
-// Times limits the fault to n failures.
 func Times(n int) FaultOpt { return func(f *Fault) { f.times = n } }
 
-// Once is Times(1).
 func Once() FaultOpt { return Times(1) }
 
-// Clear removes the fault.
 func (f *Fault) Clear() {
 	f.s.mu.Lock()
 	defer f.s.mu.Unlock()
 	f.s.faults = slices.DeleteFunc(f.s.faults, func(x *Fault) bool { return x == f })
 }
 
-// Hits is the number of calls that the fault failed.
 func (f *Fault) Hits() int {
 	f.s.mu.Lock()
 	defer f.s.mu.Unlock()
@@ -110,6 +100,7 @@ type draftRec struct {
 }
 
 type requestRec struct {
+	id     jobspec.RequestID
 	text   string
 	drafts []*draftRec
 	shown  int
@@ -122,14 +113,14 @@ type swipeRec struct {
 	analysed bool
 	fired    *jobspec.Fired
 	done     []story.CompletedObjective
+	chat     []*requestRec
 }
 
 type messageRec struct {
 	id     jobspec.MessageID
 	kind   jobspec.StoryKind
 	swipes []*swipeRec
-	active int // index into swipes
-	chat   []*requestRec
+	active int
 }
 
 type gameRec struct {
@@ -151,17 +142,17 @@ func (g *gameRec) clone() *gameRec {
 		for j, s := range m.swipes {
 			sc := *s
 			sc.present = slices.Clone(s.present)
-			mc.swipes[j] = &sc
-		}
-		mc.chat = make([]*requestRec, len(m.chat))
-		for j, r := range m.chat {
-			rc := *r
-			rc.drafts = make([]*draftRec, len(r.drafts))
-			for k, d := range r.drafts {
-				dc := *d
-				rc.drafts[k] = &dc
+			sc.chat = make([]*requestRec, len(s.chat))
+			for k, r := range s.chat {
+				rc := *r
+				rc.drafts = make([]*draftRec, len(r.drafts))
+				for l, d := range r.drafts {
+					dc := *d
+					rc.drafts[l] = &dc
+				}
+				sc.chat[k] = &rc
 			}
-			mc.chat[j] = &rc
+			mc.swipes[j] = &sc
 		}
 		c.story[i] = &mc
 	}
@@ -192,12 +183,11 @@ func (s *Store) lock() {
 	s.mu.Lock()
 }
 
-// NewStore is an empty Store. AddGame makes the Games of a test.
 func NewStore() *Store {
 	return &Store{games: map[jobspec.GameID]*gameRec{}}
 }
 
-// AddGame stores a new Game with its opening Narration. The first Game added is the active Game.
+// The first Game added is the active Game.
 func (s *Store) AddGame(name string, optionsAfterNarration bool) jobspec.GameID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -224,7 +214,6 @@ func (s *Store) newMessage(kind jobspec.StoryKind, text string) *messageRec {
 	return &messageRec{id: jobspec.MessageID(s.nextID()), kind: kind, swipes: []*swipeRec{{text: text}}}
 }
 
-// Fail adds a fault.
 func (s *Store) Fail(op Op, opts ...FaultOpt) *Fault {
 	f := &Fault{op: op, times: -1, s: s}
 	for _, o := range opts {
@@ -242,7 +231,7 @@ func (s *Store) Fail(op Op, opts ...FaultOpt) *Fault {
 	return f
 }
 
-// check answers the error of the first fault that applies to the call. The mutex is held.
+// The mutex is held.
 func (s *Store) check(op Op, game jobspec.GameID) error {
 	for _, f := range s.faults {
 		if f.op != op || (f.game != 0 && f.game != game) {
@@ -279,7 +268,7 @@ func (s *Store) game(id jobspec.GameID) (*gameRec, error) {
 	return g, nil
 }
 
-// read is a read of the Store or of a Tx (g is then the copy of the Tx).
+// A Tx reads the copy that its Update works on in g; a Store read has nil g.
 func (s *Store) read(ctx context.Context, id jobspec.GameID, record jobspec.Record, g *gameRec, get func(*gameRec)) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -306,8 +295,8 @@ func (g *gameRec) messages() jobspec.Story {
 			ID: m.id, Kind: m.kind, Swipes: len(m.swipes), Active: m.active + 1,
 			HasEvent: m.swipes[m.active].fired != nil,
 		}
-		for _, r := range m.chat {
-			req := jobspec.RewriteRequest{Text: r.text}
+		for _, r := range m.swipes[m.active].chat {
+			req := jobspec.RewriteRequest{ID: r.id, Text: r.text}
 			for _, d := range r.drafts {
 				req.Drafts = append(req.Drafts, jobspec.Draft{ID: d.id, Text: d.text, Used: d.used})
 			}
@@ -368,7 +357,6 @@ func (r reader) Read(ctx context.Context, id jobspec.GameID, record jobspec.Reco
 	return r.do(func() error { return r.s.read(ctx, id, record, r.g, func(*gameRec) {}) })
 }
 
-// Game, Settings, Story, Dock and Read are the reads of the Store.
 func (s *Store) Game(ctx context.Context, id jobspec.GameID) (jobspec.Game, error) {
 	return reader{s: s, mu: true}.Game(ctx, id)
 }
@@ -389,7 +377,6 @@ func (s *Store) Read(ctx context.Context, id jobspec.GameID, record jobspec.Reco
 	return reader{s: s, mu: true}.Read(ctx, id, record)
 }
 
-// StoryHasText reports whether any active Swipe in the Game's story has non-blank text.
 func (s *Store) StoryHasText(ctx context.Context, id jobspec.GameID) (bool, error) {
 	s.lock()
 	defer s.mu.Unlock()
@@ -405,7 +392,6 @@ func (s *Store) StoryHasText(ctx context.Context, id jobspec.GameID) (bool, erro
 	return has, err
 }
 
-// CheckStartState checks the start state record when validateRoom is true.
 func (s *Store) CheckStartState(ctx context.Context, id jobspec.GameID, validateRoom bool) (any, error) {
 	if !validateRoom {
 		return nil, nil
@@ -413,13 +399,10 @@ func (s *Store) CheckStartState(ctx context.Context, id jobspec.GameID, validate
 	return nil, s.Read(ctx, id, jobspec.RecordStartState)
 }
 
-// CheckActiveRoom checks the start state record.
 func (s *Store) CheckActiveRoom(ctx context.Context, id jobspec.GameID, _ any) error {
 	return s.Read(ctx, id, jobspec.RecordStartState)
 }
 
-// Update runs fn on a copy of the Game and keeps the copy only when fn answers nil and the
-// commit does not fail.
 func (s *Store) Update(ctx context.Context, id jobspec.GameID, fn func(jobspec.Tx) error) error {
 	s.lock()
 	defer s.mu.Unlock()
@@ -450,7 +433,6 @@ type tx struct {
 	id jobspec.GameID
 }
 
-// write checks the fault of the write and notes it. It answers the copy to change.
 func (t *tx) write(ctx context.Context, id jobspec.GameID, op Op) (*gameRec, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -609,10 +591,11 @@ func (t *tx) ShowDraft(ctx context.Context, id jobspec.GameID, message jobspec.M
 	if err != nil {
 		return err
 	}
-	if len(m.chat) == 0 {
+	sw := m.swipes[m.active]
+	if len(sw.chat) == 0 {
 		return errors.New("the chat has no request")
 	}
-	last := m.chat[len(m.chat)-1]
+	last := sw.chat[len(sw.chat)-1]
 	for i, d := range last.drafts {
 		if d.id == draft {
 			last.shown = i
@@ -631,7 +614,8 @@ func (t *tx) DraftUse(ctx context.Context, id jobspec.GameID, message jobspec.Me
 	if err != nil {
 		return err
 	}
-	for _, r := range m.chat {
+	sw := m.swipes[m.active]
+	for _, r := range sw.chat {
 		for _, d := range r.drafts {
 			if d.id != draft {
 				continue
@@ -661,8 +645,28 @@ func (t *tx) AddChatRequest(ctx context.Context, id jobspec.GameID, message jobs
 	if err != nil {
 		return err
 	}
-	m.chat = append(m.chat, &requestRec{text: text})
+	sw := m.swipes[m.active]
+	sw.chat = append(sw.chat, &requestRec{id: jobspec.RequestID(t.s.nextID()), text: text})
 	return nil
+}
+
+func (t *tx) RemoveChatRequest(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, request jobspec.RequestID) error {
+	g, err := t.write(ctx, id, OpRemoveChatRequest)
+	if err != nil {
+		return err
+	}
+	m, err := g.message(message)
+	if err != nil {
+		return err
+	}
+	sw := m.swipes[m.active]
+	for i, r := range sw.chat {
+		if r.id == request {
+			sw.chat = sw.chat[:i]
+			return nil
+		}
+	}
+	return fmt.Errorf("no request %d", request)
 }
 
 func (t *tx) StoreDraft(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, text string) (jobspec.DraftID, error) {
@@ -674,11 +678,12 @@ func (t *tx) StoreDraft(ctx context.Context, id jobspec.GameID, message jobspec.
 	if err != nil {
 		return 0, err
 	}
-	if len(m.chat) == 0 {
+	sw := m.swipes[m.active]
+	if len(sw.chat) == 0 {
 		return 0, errors.New("the chat has no request")
 	}
 	d := &draftRec{id: jobspec.DraftID(t.s.nextID()), text: text}
-	last := m.chat[len(m.chat)-1]
+	last := sw.chat[len(sw.chat)-1]
 	last.drafts = append(last.drafts, d)
 	return d.id, nil
 }
@@ -733,7 +738,6 @@ func (s *Store) change(ctx context.Context, id jobspec.GameID, op Op, write func
 	return nil
 }
 
-// SetRoom moves the active Swipe of the last Message to the Room.
 func (s *Store) SetRoom(ctx context.Context, id jobspec.GameID, choice rules.RoomChoice) error {
 	return s.change(ctx, id, OpSetRoom, func(g *gameRec) {
 		m := g.story[len(g.story)-1]
@@ -741,14 +745,13 @@ func (s *Store) SetRoom(ctx context.Context, id jobspec.GameID, choice rules.Roo
 	})
 }
 
-// SaveSettings keeps the Display name and the toggle, the settings that a Job reads.
+// The settings that a Job reads.
 func (s *Store) SaveSettings(ctx context.Context, id jobspec.GameID, displayName string, chosen story.GameSettings) error {
 	return s.change(ctx, id, OpSaveSettings, func(g *gameRec) {
 		g.settings.Name, g.settings.OptionsAfterNarration = displayName, chosen.OptionsAlwaysOn
 	})
 }
 
-// RecordCall keeps the record of a model call.
 func (s *Store) RecordCall(ctx context.Context, call jobspec.CallRecord) error {
 	s.lock()
 	defer s.mu.Unlock()
@@ -762,8 +765,7 @@ func (s *Store) RecordCall(ctx context.Context, call jobspec.CallRecord) error {
 	return nil
 }
 
-// NewestCallFailed says whether the newest recorded call of the Role failed: the health of the Role
-// is read from it (R39).
+// The health of the Role is read from it (R39).
 func (s *Store) NewestCallFailed(role jobspec.Role) bool {
 	failed := false
 	for _, rec := range s.Calls() {
@@ -774,7 +776,6 @@ func (s *Store) NewestCallFailed(role jobspec.Role) bool {
 	return failed
 }
 
-// Active is the active Game.
 func (s *Store) Active(ctx context.Context) (jobspec.GameID, bool, error) {
 	s.lock()
 	defer s.mu.Unlock()
@@ -787,7 +788,6 @@ func (s *Store) Active(ctx context.Context) (jobspec.GameID, bool, error) {
 	return s.active, s.hasActive, nil
 }
 
-// SetActive makes a stored Game the active Game.
 func (s *Store) SetActive(ctx context.Context, id jobspec.GameID) error {
 	s.lock()
 	defer s.mu.Unlock()
@@ -804,7 +804,6 @@ func (s *Store) SetActive(ctx context.Context, id jobspec.GameID) error {
 	return nil
 }
 
-// Reset replaces a Game by a new one with the same settings and makes it the active Game.
 func (s *Store) Reset(ctx context.Context, id jobspec.GameID) (jobspec.GameID, error) {
 	s.lock()
 	defer s.mu.Unlock()
@@ -824,7 +823,6 @@ func (s *Store) Reset(ctx context.Context, id jobspec.GameID) (jobspec.GameID, e
 	return g.id, nil
 }
 
-// Delete removes a Game.
 func (s *Store) Delete(ctx context.Context, id jobspec.GameID) error {
 	s.lock()
 	defer s.mu.Unlock()
@@ -846,7 +844,7 @@ func (s *Store) Delete(ctx context.Context, id jobspec.GameID) error {
 
 // The accessors below are for the tests: they read what the Store holds, with no fault.
 
-// Peek reads a Game without faults. It answers nil for a Game that is not stored.
+// Reads without faults.
 func (s *Store) Peek(id jobspec.GameID) *Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -869,7 +867,6 @@ func (s *Store) Calls() []jobspec.CallRecord {
 // design that stored too little fails the assert of the test and does not crash it.
 type Snapshot struct{ g *gameRec }
 
-// Failure is the stored failure line.
 func (n *Snapshot) Failure() *jobspec.FailureLine {
 	if n == nil {
 		return nil
@@ -877,7 +874,6 @@ func (n *Snapshot) Failure() *jobspec.FailureLine {
 	return n.g.failure
 }
 
-// Settings are the stored settings.
 func (n *Snapshot) Settings() jobspec.Settings {
 	if n == nil {
 		return jobspec.Settings{}
@@ -885,7 +881,6 @@ func (n *Snapshot) Settings() jobspec.Settings {
 	return n.g.settings
 }
 
-// Dock is the stored dock.
 func (n *Snapshot) Dock() jobspec.Dock {
 	if n == nil {
 		return jobspec.Dock{}
@@ -893,7 +888,6 @@ func (n *Snapshot) Dock() jobspec.Dock {
 	return n.g.dock
 }
 
-// Story is the Messages.
 func (n *Snapshot) Story() jobspec.Story {
 	if n == nil {
 		return nil
@@ -928,7 +922,6 @@ func shortKind(k jobspec.StoryKind) string {
 	}
 }
 
-// Last is the last Message, the zero Message when the story is empty.
 func (n *Snapshot) Last() jobspec.Message {
 	if n == nil {
 		return jobspec.Message{}
@@ -949,7 +942,6 @@ func (n *Snapshot) Done(i int) []story.CompletedObjective {
 	return nil
 }
 
-// swipe is the active Swipe of the Message at index i, nil when there is none.
 func (n *Snapshot) swipe(i int) *swipeRec {
 	if n == nil || i < 0 || i >= len(n.g.story) {
 		return nil
@@ -961,7 +953,6 @@ func (n *Snapshot) swipe(i int) *swipeRec {
 	return m.swipes[m.active]
 }
 
-// Text is the text of the active Swipe of the Message at index i (counted from 0).
 func (n *Snapshot) Text(i int) string {
 	if sw := n.swipe(i); sw != nil {
 		return sw.text
@@ -969,8 +960,6 @@ func (n *Snapshot) Text(i int) string {
 	return ""
 }
 
-// Room is the Room that the Quantifier saved on the active Swipe of the Message at index i,
-// empty when the Swipe is not analysed.
 func (n *Snapshot) Room(i int) jobspec.RoomID {
 	if sw := n.swipe(i); sw != nil {
 		return sw.room
@@ -978,18 +967,35 @@ func (n *Snapshot) Room(i int) jobspec.RoomID {
 	return ""
 }
 
-// Analysed is true when the active Swipe of the Message at index i holds a reading.
 func (n *Snapshot) Analysed(i int) bool {
 	sw := n.swipe(i)
 	return sw != nil && sw.analysed
 }
 
-// Present is the Characters present saved on the active Swipe of the Message at index i.
 func (n *Snapshot) Present(i int) []string {
 	if sw := n.swipe(i); sw != nil {
 		return slices.Clone(sw.present)
 	}
 	return nil
+}
+
+func (n *Snapshot) ChatAt(i, swipe int) []jobspec.RewriteRequest {
+	if n == nil || i < 0 || i >= len(n.g.story) {
+		return nil
+	}
+	m := n.g.story[i]
+	if swipe < 0 || swipe >= len(m.swipes) {
+		return nil
+	}
+	var out []jobspec.RewriteRequest
+	for _, r := range m.swipes[swipe].chat {
+		req := jobspec.RewriteRequest{ID: r.id, Text: r.text}
+		for _, d := range r.drafts {
+			req.Drafts = append(req.Drafts, jobspec.Draft{ID: d.id, Text: d.text, Used: d.used})
+		}
+		out = append(out, req)
+	}
+	return out
 }
 
 // Digest is one string of everything that a Game holds, so a test can say that a request
@@ -1010,14 +1016,15 @@ func (s *Store) Digest() string {
 		for _, m := range g.story {
 			fmt.Fprintf(&b, " [%d %s act=%d", m.id, shortKind(m.kind), m.active)
 			for _, sw := range m.swipes {
-				fmt.Fprintf(&b, " (%q %s %v %v %v)", sw.text, sw.room, sw.present, sw.analysed, sw.fired != nil)
-			}
-			for _, r := range m.chat {
-				fmt.Fprintf(&b, " <%q", r.text)
-				for _, d := range r.drafts {
-					fmt.Fprintf(&b, " %d:%q:%v", d.id, d.text, d.used)
+				fmt.Fprintf(&b, " (%q %s %v %v %v", sw.text, sw.room, sw.present, sw.analysed, sw.fired != nil)
+				for _, r := range sw.chat {
+					fmt.Fprintf(&b, " <%q", r.text)
+					for _, d := range r.drafts {
+						fmt.Fprintf(&b, " %d:%q:%v", d.id, d.text, d.used)
+					}
+					b.WriteString(">")
 				}
-				b.WriteString(">")
+				b.WriteString(")")
 			}
 			b.WriteString("]")
 		}

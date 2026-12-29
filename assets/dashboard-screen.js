@@ -303,38 +303,57 @@ function clearScreenError() {
   if (place && place.dataset.source === "screen") clearNotice();
 }
 
-// Safe to drop stale answers here because tab, page, Game filter, and Worlds selection changes each trigger a fresh ask.
-async function loadScreen() {
-  const section = visibleSection();
-  const gamesPage = screenRoot.dataset.gamesPage;
-  const llmGame = screenRoot.dataset.llmGame;
-  const worldsSelection = screenRoot.dataset.worldsSelection;
+function partKey(part) {
+  const name = part.dataset.part || "";
+  return name === "rewrite-panel" ? name + ":" + (part.dataset.rewriteMessage || "") : name;
+}
+
+function visibleScreen() {
   const parts = visibleParts();
-  const names = parts.map((part) => part.dataset.part);
+  return {
+    section: visibleSection(),
+    gamesPage: screenRoot.dataset.gamesPage,
+    llmGame: screenRoot.dataset.llmGame,
+    worldsSelection: screenRoot.dataset.worldsSelection,
+    parts: parts,
+    keys: parts.map(partKey),
+  };
+}
+
+function sameScreenLook(asked, now) {
+  return (
+    asked.section === now.section &&
+    asked.gamesPage === now.gamesPage &&
+    asked.llmGame === now.llmGame &&
+    asked.worldsSelection === now.worldsSelection
+  );
+}
+
+// Safe to drop stale answers here because every change of what is visible triggers a fresh ask.
+async function loadScreen() {
+  const asked = visibleScreen();
   const number = (loadsStarted += 1);
   const query =
     "parts=" +
-    names.join(",") +
-    (gamesPage ? "&games_page=" + gamesPage : "") +
-    (llmGame ? "&llm_game=" + encodeURIComponent(llmGame) : "") +
-    (worldsSelection
-      ? "&worlds_selection=" + encodeURIComponent(worldsSelection)
+    asked.parts.map((part) => part.dataset.part).join(",") +
+    (asked.gamesPage ? "&games_page=" + asked.gamesPage : "") +
+    (asked.llmGame ? "&llm_game=" + encodeURIComponent(asked.llmGame) : "") +
+    (asked.worldsSelection
+      ? "&worlds_selection=" + encodeURIComponent(asked.worldsSelection)
       : "") +
-    partQuery(parts);
+    partQuery(asked.parts);
   const answer = await readGoodAnswer("GET /screen", (signal) =>
     fetch("/screen?" + query, { cache: "no-store", signal: signal }),
   );
   if (!answer) return;
   const { response, body } = answer;
-  if (
-    visibleSection() !== section ||
-    screenRoot.dataset.gamesPage !== gamesPage ||
-    screenRoot.dataset.llmGame !== llmGame ||
-    screenRoot.dataset.worldsSelection !== worldsSelection
-  )
+  const now = visibleScreen();
+  const askedKeys = new Set(asked.keys);
+  if (!sameScreenLook(asked, now) || !now.parts.every((part) => askedKeys.has(partKey(part)))) {
     return;
+  }
   try {
-    morphParts(parts, body, response, number);
+    morphParts(now.parts, body, response, number);
   } catch (error) {
     showScreenException("GET /screen", "could not be shown", error);
   }
@@ -353,8 +372,12 @@ function morphParts(parts, body, response, loadNumber) {
   fireScreenEvent("screen:beforemorph", { parts: names });
   const plans = written.map((part) => planFocusAfterLoad(part));
   written.forEach((part) => {
-    Idiomorph.morph(part, templates.get(part.dataset.part).innerHTML, {
-      morphStyle: "innerHTML",
+    // After the morph, htmx.process(part) no longer finds a control that lost its route, and that
+    // control would keep posting the old one.
+    const routed = part.querySelectorAll("[hx-get], [hx-post]");
+    Idiomorph.morph(part, templates.get(part.dataset.part).innerHTML, { morphStyle: "innerHTML" });
+    routed.forEach((control) => {
+      if (control.isConnected) htmx.process(control);
     });
     htmx.process(part);
   });

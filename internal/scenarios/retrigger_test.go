@@ -411,7 +411,6 @@ func TestStoryLogOffersRetriggerOnImpersonateInput(t *testing.T) {
 // [docs/specs/retrigger.md] SCENARIO: 10
 func TestRetriggerRunsQuantifierThatMovesPlayerThenOptions(t *testing.T) {
 	t.Parallel()
-	// Subcase 1: toggle on — the Quantifier reads the new event Narration and moves the player, then Options yields set B.
 	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)), harness.WithSeed(alwaysOnSeed))
 	last := putLastEventRecord(t, a, &story.EventRecord{TriggerKey: "omen", Name: "Omen", Direction: "A gate opens."})
 	seedOffered(t, a, setAItems)
@@ -438,7 +437,6 @@ func TestRetriggerRunsQuantifierThatMovesPlayerThenOptions(t *testing.T) {
 		}
 	}
 
-	// Subcase 2: toggle off — no Options call and no options strip rendered.
 	b := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
 	bLast := putLastEventRecord(t, b, &story.EventRecord{TriggerKey: "omen", Name: "Omen", Direction: "A gate opens."})
 	seedOffered(t, b, setAItems)
@@ -466,17 +464,22 @@ func TestRequestNamingNoLastMessageIsInvalid(t *testing.T) {
 	before := len(a.Rows())
 	for _, tc := range []struct {
 		uri   string
+		form  url.Values
 		line1 string
 	}{
-		{"/history/delete", "The Message was not deleted: The request names no Message."},
-		{"/swipe/new", "The Retry was not started: The request names no Message."},
-		{"/retrigger", "The Retrigger was not started: The request names no Message."},
-		{"/rewrite", "The Draft was not started: The request names no Message."},
-		{"/rewrite/new-draft", "The Draft was not started: The request names no Message."},
-		{"/rewrite/show", "The Draft was not shown: The request names no Message."},
-		{"/rewrite/use", "The Draft was not used: The request names no Message."},
+		{"/history/delete", nil, "The Message was not deleted: The request names no Message."},
+		{"/swipe/new", nil, "The Retry was not started: The request names no Message."},
+		{"/retrigger", nil, "The Retrigger was not started: The request names no Message."},
+		{"/rewrite", nil, "The Draft was not started: The request names no Message."},
+		{"/rewrite/new-draft", nil, "The Draft was not started: The request names no Message."},
+		{"/rewrite/show", nil, "The Draft was not shown: The request names no Message."},
+		{"/rewrite/use", nil, "The Draft was not used: The request names no Message."},
+		{"/rewrite/remove", url.Values{"request": {"1"}}, "The request was not removed: The request names no Message."},
 	} {
-		rec := a.Post(tc.uri, url.Values{})
+		if tc.form == nil {
+			tc.form = url.Values{}
+		}
+		rec := a.Post(tc.uri, tc.form)
 		if rec.Code != 400 {
 			t.Errorf("POST %s = %d, want 400: %s", tc.uri, rec.Code, rec.Body)
 			continue

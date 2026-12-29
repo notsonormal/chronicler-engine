@@ -536,6 +536,9 @@ func TestStopAtEachModelCallLeavesTheRecordsOfTheStepReached(t *testing.T) {
 		if len(last.Swipes) != 2 || last.ActiveSwipeIndex != 1 || last.Swipes[1].Text != "Brief draft." || last.Swipes[1].State.CurrentRoomID != "room_1" {
 			t.Fatalf("expected draft swipe without room move, got %+v", last)
 		}
+		if rep := r.engine.SwitchSwipe(context.Background(), jobspec.GameRef{Kind: jobspec.NamesGame, Game: r.jid}, lastID, 1); rep.Refusal != nil {
+			t.Fatal(rep.Refusal)
+		}
 		chats, _ := r.store.RewriteChats(context.Background(), r.game)
 		if !chats[lastID].Requests[0].Drafts[0].Used {
 			t.Fatalf("expected draft marked used: %+v", chats[lastID])

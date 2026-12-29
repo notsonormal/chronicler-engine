@@ -31,7 +31,7 @@ Use these words with these meanings (the project glossary).
 | Impersonate | The narrator writes the player's next Message as the Persona. |
 | Retry | Redo the generation of the last Message as a new Swipe. Only a Message that the model wrote has a Retry: a Narration, an event Narration or an Impersonate Input. |
 | Retrigger | Write the event Narration of the last Narration again, from its event record. It adds a Message. |
-| Rewrite / Draft | A Rewrite asks the narrator for a new text of the last Message. The text is a **Draft**. It becomes a Swipe only when the player **uses** it. The **Rewrite chat** of a Message holds its requests and Drafts. |
+| Rewrite / Draft | A Rewrite asks the narrator for a new text of the last Message. The text is a **Draft**. It becomes a Swipe only when the player **uses** it. The **Rewrite chat** of a Swipe of a Message holds its requests and Drafts. |
 | Job | The background work of one accepted request. While it runs, its Game is busy. |
 | Step | One named part of a Job that the player sees while it runs. |
 | Autoplay run | A series of Jobs that the engine starts one after the other. It holds its Game from its start until it ends. This spec says "run" for it. |
@@ -170,13 +170,13 @@ The Options failure is not the failure line (R35), except for the missing-data l
 
 ### 2.5 The Draft Job and the use of a Draft
 
-**R20. A Rewrite request starts a Draft Job. The story does not change.** The Draft Job writes the Draft into the Rewrite chat of the last Message. Before the Draft call, when the history must be cut, the story memory is written for the Messages that the cut drops (the status says "Writing the story memory…"). A failed call writes no Draft, keeps the request in the chat and shows the failure line. An empty Draft answer writes no Draft. A request whose start state cannot be read starts no Job, so no model call runs. It answers 500 with the missing-data line "The data for this request is missing: the start state.", writes that line as the failure line, and writes nothing in the chat: the chat holds no request. While the Draft Job runs, the panel shows the request with a pending line "Writing a Draft…" and its controls are disabled. [rewrite 1, 26, 27, 28, 42; story_memory 29]
+**R20. A Rewrite request starts a Draft Job. The story does not change.** The Draft Job writes the Draft into the Rewrite chat of the active Swipe of the last Message, the Swipe that was active at its accept. A Swipe switch during a Draft Job is refused as busy, so the Draft lands on that Swipe. [rewrite 52] Before the Draft call, when the history must be cut, the story memory is written for the Messages that the cut drops (the status says "Writing the story memory…"). A failed call writes no Draft, keeps the request in the chat and shows the failure line. An empty Draft answer writes no Draft. A request whose start state cannot be read starts no Job, so no model call runs. It answers 500 with the missing-data line "The data for this request is missing: the start state.", writes that line as the failure line, and writes nothing in the chat: the chat holds no request. While the Draft Job runs, the panel shows the request with a pending line "Writing a Draft…" and its controls are disabled. [rewrite 1, 26, 27, 28, 42; story_memory 29]
 
-**R20a. A Stop during a Draft Job keeps the request.** The late answer writes no Draft. A Stop during the story memory writer of a Draft Job keeps the entries of the calls before it. After a failed or stopped Draft Job, the chat says that no Draft was written and offers another try. [rewrite 29, 43; story_memory 32]
+**R20a. A Stop during a Draft Job keeps the request.** The late answer writes no Draft and shows no failure line, also when the player removed its request after the Stop. [rewrite 51] A Stop during the story memory writer of a Draft Job keeps the entries of the calls before it. After a failed or stopped Draft Job, the chat says that no Draft was written and offers another try. [rewrite 29, 43; story_memory 32]
 
-**R20b. What is refused for a Rewrite.** An empty request answers 400 "The Draft was not started: The request is empty." and writes nothing. "Another Draft" with no request in the chat answers 400 "The Draft was not started: The chat has no request yet." A show or a use of a Draft that the chat of the last Message does not hold answers 400 ("The Draft was not shown: Draft not found." and "The Draft was not used: Draft not found."). A show of a Draft of an earlier request answers 400 "The Draft was not shown: Only a Draft of the last request can be shown." A use of a Draft that is already a Swipe answers 400 "The Draft was not used: The Draft is already a Swipe of the Message." Any unused Draft in the chat of the last Message may be used, also a Draft of an earlier request. Only a show is limited to the last request. [rewrite 20, 22, 23, 24, 25]
+**R20b. What is refused for a Rewrite.** An empty request answers 400 "The Draft was not started: The request is empty." and writes nothing. "Another Draft" with no request in the active Swipe's chat answers 400 "The Draft was not started: The chat has no request yet." A show or a use of a Draft that the active Swipe's chat of the last Message does not hold answers 400 ("The Draft was not shown: Draft not found." and "The Draft was not used: Draft not found."). A show of a Draft of an earlier request answers 400 "The Draft was not shown: Only a Draft of the last request can be shown." A use of a Draft that is already a Swipe answers 400 "The Draft was not used: The Draft is already a Swipe of the Message." Any unused Draft in the active Swipe's chat of the last Message may be used, also a Draft of an earlier request. Only a show is limited to the last request. A request or Draft of another Swipe is treated as not found. [rewrite 20, 22, 23, 24, 25]
 
-**R21. The use of a Draft makes a Swipe at once.** The Swipe is the active Swipe and the Draft is marked used. Then:
+**R21. The use of a Draft makes a Swipe at once.** The Swipe is the active Swipe and the Draft is marked used (R21a). Then:
 - on a Narration it starts a Job: the Quantifier reads the Swipe, a Trigger can fire, the Options Step follows when the toggle is on, and the dock is empty when it is off. The Job then writes ahead when a write ahead is due; the writer sees the Draft, not the earlier Swipe;
 - on an event Narration it starts a Job: the Quantifier reads the Swipe and can move the player, and no Trigger fires;
 - on an Impersonate Input it starts a Job: the Quantifier reads the Swipe, and a Trigger can fire; the Job writes ahead when due, and it holds Send through the write ahead (R24);
@@ -185,7 +185,9 @@ The Options failure is not the failure line (R35), except for the missing-data l
 
 A Stop during the Quantifier keeps the new Swipe. A use that fails before its save adds no Swipe and leaves the Draft unused. A Trigger that fires after a used Draft adds an event Narration, and a request on the used Narration is then refused (R25a). [rewrite 10, 11, 12, 13, 14, 15, 16, 18, 21, 30, 31; story_memory 30, 31, 40; dashboard 4]
 
-**R21a. A Rewrite chat belongs to a Message.** A delete of the last Message deletes its chat, and the Message before it gives its own chat back (the model holds one chat per Message and checks this). A Retry, a swipe switch or an edit keeps the Message last. A reset deletes the chats of the old Game. A Game switch shows the chat of each Game only while that Game is active. After an Action, the panel of the old Message still shows its chat, and its requests are refused. The chat is stored, so a new server process shows it again. [rewrite 32, 33, 34, 35, 36, 37, 38]
+**R21a. A Rewrite chat belongs to a Swipe.** A new Swipe starts with an empty chat: a Retry adds a Swipe with an empty chat and makes it active, and a use of a Draft adds a Swipe with an empty chat and marks the Draft used in the old Swipe's chat. A swipe switch shows the chat of the active Swipe and keeps every Swipe's chat; an edit keeps the active Swipe's chat. The Draft prompt of a Swipe holds only the requests and Drafts of that Swipe. A delete of the last Message deletes the chats of all its Swipes, and the Message before it gives its own chats and active Swipe back. A reset deletes the chats of the old Game. A Game switch shows the chat of each Game only while that Game is active. After an Action, the panel of the old Message still shows the chat of its active Swipe, and its requests are refused. The chat is stored, so a new server process shows it again. The model holds one chat per Swipe. It checks the empty new chat, the Used mark on the old Swipe, the chats that a switch and an edit keep, and the chats that a delete gives back. [rewrite 32, 33, 34, 35, 36, 37, 38, 48, 52]
+
+**R21b. Remove acts on the active Swipe's chat.** A remove deletes the named request and every later request of that chat, with their Drafts. Clear chat is a remove of the first request. A remove needs the last Message and an idle Game, and raises the revision. It starts no Job, adds no Swipe, changes no text and keeps the failure line. A remove of an unknown request, or of a request of another Swipe, answers 400 "The request was not removed: Request not found." The model has no remove action, so it does not check this rule. [rewrite 49, 50, 51]
 
 ### 2.6 Autoplay
 
@@ -232,6 +234,7 @@ The words of the request come from this table. Each starts with a lower-case let
 | Rewrite request, Another Draft | the Draft was not started |
 | show of a Draft | the Draft was not shown |
 | use of a Draft | the Draft was not used |
+| remove of a request | the request was not removed |
 | edit of a Message | the edit was not saved |
 | Game settings save | the Game settings were not saved |
 | Room change of a Message | the Room was not changed |
@@ -240,9 +243,9 @@ The words of the request come from this table. Each starts with a lower-case let
 
 For a request that this table does not list (Retrigger, the start of an Autoplay run, a delete of a Message, a swipe switch): the words are the design's: one sentence in the form "the `<thing>` was not `<done>`".
 
-**The order of the checks.** The busy refusal comes first, once the form parses. Three requests run another check first: a request that names no Message (or no Draft) answers 400; the Budget of an Autoplay run is checked before the busy check; the text check of an Action runs first and can answer a preview. A Game settings save during a Job that holds Send, or during a run, is refused as busy before its Display name check and its preset checks (R26). A request that fails a later check while the Game is idle answers with that failure and no wait line. [screen 3, 17; actions 26; screen I.2; autoplay 10]
+**The order of the checks.** The busy refusal comes first, once the form parses. Three requests run another check first: a request that names no Message answers 400, as does a show or a use that names no Draft and a remove that names no request; the Budget of an Autoplay run is checked before the busy check; the text check of an Action runs first and can answer a preview. A Game settings save during a Job that holds Send, or during a run, is refused as busy before its Display name check and its preset checks (R26). A request that fails a later check while the Game is idle answers with that failure and no wait line. [screen 3, 17; actions 26; screen I.2; autoplay 10]
 
-**R25a. A request on a Message that is not the last one answers 409.** It applies to every request that acts on the last Message: Retry, Retrigger, delete, swipe switch, Room change, Rewrite request, Another Draft, show and use. The first line is "The last Message changed, so `<the words of the request>`." Example: "The last Message changed, so the Draft was not used." The second line is "The page showed a Message that is no longer the last one." The request changes nothing. A request that names no Message answers 400 with one line ending in ": The request names no Message." [screen 19, 26; rewrite 18, 35]
+**R25a. A request on a Message that is not the last one answers 409.** It applies to every request that acts on the last Message: Retry, Retrigger, delete, swipe switch, Room change, Rewrite request, Another Draft, show, use and remove. The first line is "The last Message changed, so `<the words of the request>`." Example: "The last Message changed, so the Draft was not used." The second line is "The page showed a Message that is no longer the last one." The request changes nothing. A request that names no Message answers 400 with one line ending in ": The request names no Message." [screen 19, 26; rewrite 18, 35, 49, 50]
 
 **R26. What is accepted and what is refused.**
 
@@ -251,7 +254,7 @@ For a request that this table does not list (Retrigger, the start of an Autoplay
 | Action, `/guide`, `/impersonate`, `/options` (they start a Job) | refused | accepted | accepted |
 | A Save of the Game settings | refused | accepted | accepted |
 | Start of an Autoplay run | refused | refused | accepted |
-| Retry, Retrigger, Rewrite request, "Another Draft", use of a Draft | refused | refused | accepted |
+| Retry, Retrigger, Rewrite request, "Another Draft", use of a Draft, remove of a request | refused | refused | accepted |
 | A swipe switch, an edit, a delete of a Message, a Room change | refused | refused | accepted |
 | Stop | accepted | accepted | accepted |
 | Reset, Game switch, Game create, Game delete | accepted | accepted | accepted |
@@ -418,7 +421,7 @@ Earlier versions of this spec listed 15 conflicts and gaps between the scenarios
 | G29: the Autoplay label between two Jobs | The finished Cycles plus one. A Cycle is finished when its Narration is saved. | R7, R23d |
 | G30: is there a most number of Swipes? | No. The engine asks the part that stores Swipes (Q6), and none refuses today. | R14, §5a Q6 |
 | G31: does the health of a Role survive a new server process? | Yes. It is read from the newest recorded call of the Role, and it covers every Game. | R39 |
-| G32: may an older unused Draft of the last Message be used? | Yes. Any unused Draft in the chat of the last Message may be used. Only a show is limited to the last request. A used Draft is refused. | R20b, R21 |
+| G32: may an older unused Draft of the last Message be used? | Yes. Any unused Draft in the chat of the active Swipe of the last Message may be used. Only a show is limited to the last request. A used Draft is refused. | R20b, R21 |
 | G33: a Stop of an idle Game whose dock cannot be read | It answers 500 and changes nothing, also on an idle Game. The failure line stays. | R27a |
 | G34: a Save of the Game settings during a run: which check comes first? | The busy refusal (409), before the Display name check and the preset checks. | R25, R26 |
 | G35: the use of a Draft on a typed Input (R21, R35 said "starts no Job") | It starts no generation but holds the Game, Send included, for a write ahead that may run. It keeps the line and the dock. | R1, R21, R35 |

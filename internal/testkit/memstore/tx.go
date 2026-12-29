@@ -195,7 +195,11 @@ func (t *playTx) DeleteLast() error {
 	}
 	lastID := t.game.Messages[n-1].ID
 	t.game.Messages = t.game.Messages[:n-1]
-	delete(t.game.Chats, lastID)
+	for k := range t.game.Chats {
+		if k.message == lastID {
+			delete(t.game.Chats, k)
+		}
+	}
 	keptMem := t.game.Memories[:0]
 	for _, e := range t.game.Memories {
 		if e.OwningMessageID != lastID {
@@ -256,29 +260,39 @@ func (t *playTx) UpdateGameSettings(displayName string, settings story.GameSetti
 	return nil
 }
 
+func (t *playTx) activeChat(msgID ident.MessageID) (chatKey, story.RewriteChat, error) {
+	idx, err := t.msgIndex(msgID)
+	if err != nil {
+		return chatKey{}, story.RewriteChat{}, err
+	}
+	m := t.game.Messages[idx]
+	k := chatKey{message: msgID, swipe: m.ActiveSwipeIndex}
+	c, ok := t.game.Chats[k]
+	if !ok {
+		c = story.RewriteChat{MessageID: msgID}
+	}
+	return k, c, nil
+}
+
 func (t *playTx) AddChatRequest(msgID ident.MessageID, text string) (ident.RequestID, error) {
-	if _, err := t.msgIndex(msgID); err != nil {
+	k, chat, err := t.activeChat(msgID)
+	if err != nil {
 		return 0, err
 	}
 	t.seqs.Req++
 	rid := t.seqs.Req
-	chat := t.game.Chats[msgID]
-	chat.MessageID = msgID
 	chat.Requests = append(chat.Requests, story.RewriteRequest{
 		ID: rid, Text: text, ShownDraft: -1, Drafts: []story.Draft{},
 	})
-	t.game.Chats[msgID] = chat
+	t.game.Chats[k] = chat
 	t.mutated = true
 	return rid, nil
 }
 
 func (t *playTx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string) (ident.DraftID, error) {
-	if _, err := t.msgIndex(msgID); err != nil {
+	k, chat, err := t.activeChat(msgID)
+	if err != nil {
 		return 0, err
-	}
-	chat, ok := t.game.Chats[msgID]
-	if !ok {
-		return 0, fmt.Errorf("%w: request %d", errtext.ErrNotFound, reqID)
 	}
 	for i := range chat.Requests {
 		if chat.Requests[i].ID != reqID {
@@ -290,7 +304,7 @@ func (t *playTx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text s
 			ID: did, Text: text, Used: false, CreatedAt: t.engine.Now(),
 		})
 		chat.Requests[i].ShownDraft = len(chat.Requests[i].Drafts) - 1
-		t.game.Chats[msgID] = chat
+		t.game.Chats[k] = chat
 		t.mutated = true
 		return did, nil
 	}
@@ -298,12 +312,9 @@ func (t *playTx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text s
 }
 
 func (t *playTx) ShowDraft(msgID ident.MessageID, reqID ident.RequestID, draftIndex int) error {
-	if _, err := t.msgIndex(msgID); err != nil {
+	k, chat, err := t.activeChat(msgID)
+	if err != nil {
 		return err
-	}
-	chat, ok := t.game.Chats[msgID]
-	if !ok {
-		return fmt.Errorf("%w: request %d", errtext.ErrNotFound, reqID)
 	}
 	found := -1
 	for i := range chat.Requests {
@@ -323,7 +334,7 @@ func (t *playTx) ShowDraft(msgID ident.MessageID, reqID ident.RequestID, draftIn
 		return fmt.Errorf("%w: %d of %d", ports.ErrInvalidDraftIndex, draftIndex, n)
 	}
 	chat.Requests[found].ShownDraft = draftIndex
-	t.game.Chats[msgID] = chat
+	t.game.Chats[k] = chat
 	t.mutated = true
 	return nil
 }
@@ -332,9 +343,9 @@ func (t *playTx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, er
 	if _, err := t.requireLast(msgID); err != nil {
 		return 0, err
 	}
-	chat, ok := t.game.Chats[msgID]
-	if !ok {
-		return 0, fmt.Errorf("%w: draft %d", errtext.ErrNotFound, draftID)
+	k, chat, err := t.activeChat(msgID)
+	if err != nil {
+		return 0, err
 	}
 	ri, di := -1, -1
 	for i := range chat.Requests {
@@ -368,7 +379,7 @@ func (t *playTx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, er
 		State:                base.State,
 	}))
 	draft.Used = true
-	t.game.Chats[msgID] = chat
+	t.game.Chats[k] = chat
 
 	var priorEntries []story.MemoryEntry
 	for _, e := range t.game.Memories {
@@ -406,6 +417,31 @@ func (t *playTx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, er
 	t.game.Game.UpdatedAt = t.engine.Now()
 	t.mutated = true
 	return next, nil
+}
+
+func (t *playTx) RemoveChatRequest(msgID ident.MessageID, reqID ident.RequestID) error {
+	k, chat, err := t.activeChat(msgID)
+	if err != nil {
+		return err
+	}
+	found := -1
+	for i := range chat.Requests {
+		if chat.Requests[i].ID == reqID {
+			found = i
+			break
+		}
+	}
+	if found < 0 {
+		return fmt.Errorf("%w: request %d", errtext.ErrNotFound, reqID)
+	}
+	chat.Requests = chat.Requests[:found]
+	if len(chat.Requests) == 0 {
+		delete(t.game.Chats, k)
+	} else {
+		t.game.Chats[k] = chat
+	}
+	t.mutated = true
+	return nil
 }
 
 func (t *playTx) SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries []story.NewMemoryEntry) ([]ident.MemoryEntryID, error) {

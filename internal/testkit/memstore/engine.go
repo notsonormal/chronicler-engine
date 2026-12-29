@@ -23,12 +23,16 @@ type idSeqs struct {
 	Card  ident.CardChangeID
 }
 
-// gameRec stores one Game with its Story, Dock, Rewrite chats, Memory entries and Card changes.
+type chatKey struct {
+	message ident.MessageID
+	swipe   int
+}
+
 type gameRec struct {
 	Game     story.Game
 	Dock     story.Dock
 	Messages []story.Message
-	Chats    map[ident.MessageID]story.RewriteChat
+	Chats    map[chatKey]story.RewriteChat
 	Memories []story.MemoryEntry
 	Cards    []story.CardChange
 }
@@ -38,7 +42,7 @@ func cloneGameRec(g *gameRec) *gameRec {
 	for i, m := range g.Messages {
 		msgs[i] = cloneMessage(m)
 	}
-	chats := make(map[ident.MessageID]story.RewriteChat, len(g.Chats))
+	chats := make(map[chatKey]story.RewriteChat, len(g.Chats))
 	for k, c := range g.Chats {
 		chats[k] = cloneRewriteChat(c)
 	}
@@ -60,7 +64,6 @@ func cloneGameRec(g *gameRec) *gameRec {
 	}
 }
 
-// playEngine holds all in-memory Game records and the active Game pointer.
 type playEngine struct {
 	Now       func() time.Time
 	HasActive bool
@@ -69,18 +72,15 @@ type playEngine struct {
 	Seqs      idSeqs
 }
 
-// newPlayEngine creates an empty playEngine using now for UTC timestamps.
 func newPlayEngine(now func() time.Time) *playEngine {
 	return &playEngine{Now: now, Games: map[ident.GameID]*gameRec{}}
 }
 
-// Exists reports whether id names a stored Game.
 func (e *playEngine) Exists(id ident.GameID) bool {
 	_, ok := e.Games[id]
 	return ok
 }
 
-// UsesWorld reports whether any Game references worldKey.
 func (e *playEngine) UsesWorld(key ident.WorldKey) bool {
 	for _, g := range e.Games {
 		if g.Game.WorldKey == key {
@@ -90,7 +90,6 @@ func (e *playEngine) UsesWorld(key ident.WorldKey) bool {
 	return false
 }
 
-// UsesPersona reports whether any Game references personaKey.
 func (e *playEngine) UsesPersona(key ident.PersonaKey) bool {
 	for _, g := range e.Games {
 		if g.Game.PersonaKey == key {
@@ -100,7 +99,6 @@ func (e *playEngine) UsesPersona(key ident.PersonaKey) bool {
 	return false
 }
 
-// CountGamesUsingPreset returns the number of distinct Games referencing id in any preset slot.
 func (e *playEngine) CountGamesUsingPreset(id ident.PresetID) int {
 	count := 0
 	for _, g := range e.Games {
@@ -111,7 +109,6 @@ func (e *playEngine) CountGamesUsingPreset(id ident.PresetID) int {
 	return count
 }
 
-// ActiveGame returns the active Game ID, or *ReadError{RecordGame, ErrNotFound} when dangling.
 func (e *playEngine) ActiveGame() (ident.GameID, bool, error) {
 	if !e.HasActive {
 		return 0, false, nil
@@ -122,7 +119,6 @@ func (e *playEngine) ActiveGame() (ident.GameID, bool, error) {
 	return e.ActiveID, true, nil
 }
 
-// SetActiveGame points the active pointer at an existing Game.
 func (e *playEngine) SetActiveGame(id ident.GameID) error {
 	if _, ok := e.Games[id]; !ok {
 		return fmt.Errorf("%w: game %d", errtext.ErrNotFound, id)
@@ -132,7 +128,6 @@ func (e *playEngine) SetActiveGame(id ident.GameID) error {
 	return nil
 }
 
-// GameRecord returns the internal gameRec or *ReadError{RecordGame, ErrNotFound}.
 func (e *playEngine) GameRecord(id ident.GameID) (*gameRec, error) {
 	g, ok := e.Games[id]
 	if !ok {
@@ -219,7 +214,7 @@ func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona) (
 		Game:     cloneGame(g),
 		Dock:     story.Dock{},
 		Messages: []story.Message{msg},
-		Chats:    map[ident.MessageID]story.RewriteChat{},
+		Chats:    map[chatKey]story.RewriteChat{},
 	}
 	e.ActiveID = gid
 	e.HasActive = true
@@ -252,7 +247,6 @@ func (e *playEngine) BeginTx(gameID ident.GameID) (*playTx, error) {
 	}, nil
 }
 
-// Commit stores tx's cloned gameRec and ID counters if mutated and reports whether it mutated.
 func (t *playTx) Commit() bool {
 	if !t.mutated {
 		return false
@@ -272,9 +266,14 @@ func (g *gameRec) StoryCopy() []story.Message {
 }
 
 func (g *gameRec) chatsCopy() map[ident.MessageID]story.RewriteChat {
-	out := make(map[ident.MessageID]story.RewriteChat, len(g.Chats))
-	for k, c := range g.Chats {
-		out[k] = cloneRewriteChat(c)
+	out := make(map[ident.MessageID]story.RewriteChat)
+	for _, m := range g.Messages {
+		c, ok := g.Chats[chatKey{m.ID, m.ActiveSwipeIndex}]
+		if !ok || len(c.Requests) == 0 {
+			continue
+		}
+		c.MessageID = m.ID
+		out[m.ID] = cloneRewriteChat(c)
 	}
 	return out
 }
@@ -315,7 +314,6 @@ func (g *gameRec) activeCards() []story.CardChange {
 	return out
 }
 
-// Story reads all Messages of gameID oldest-first.
 func (e *playEngine) Story(id ident.GameID) ([]story.Message, error) {
 	g, err := e.GameRecord(id)
 	if err != nil {
@@ -324,7 +322,6 @@ func (e *playEngine) Story(id ident.GameID) ([]story.Message, error) {
 	return g.StoryCopy(), nil
 }
 
-// Dock reads the dock of gameID.
 func (e *playEngine) Dock(id ident.GameID) (story.Dock, error) {
 	g, err := e.GameRecord(id)
 	if err != nil {
@@ -333,7 +330,6 @@ func (e *playEngine) Dock(id ident.GameID) (story.Dock, error) {
 	return cloneDock(g.Dock), nil
 }
 
-// RewriteChats reads all Rewrite chats of gameID.
 func (e *playEngine) RewriteChats(id ident.GameID) (map[ident.MessageID]story.RewriteChat, error) {
 	g, err := e.GameRecord(id)
 	if err != nil {
@@ -342,7 +338,6 @@ func (e *playEngine) RewriteChats(id ident.GameID) (map[ident.MessageID]story.Re
 	return g.chatsCopy(), nil
 }
 
-// MemoryEntries reads active-Swipe Memory entries of gameID.
 func (e *playEngine) MemoryEntries(id ident.GameID) ([]story.MemoryEntry, error) {
 	g, err := e.GameRecord(id)
 	if err != nil {

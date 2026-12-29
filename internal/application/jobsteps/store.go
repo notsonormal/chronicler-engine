@@ -186,7 +186,7 @@ func convertStory(msgs []story.Message, chats map[ident.MessageID]story.RewriteC
 				for di, d := range rq.Drafts {
 					drafts[di] = jobspec.Draft{ID: d.ID, Text: d.Text, Used: d.Used}
 				}
-				jchat[ri] = jobspec.RewriteRequest{Text: rq.Text, Drafts: drafts}
+				jchat[ri] = jobspec.RewriteRequest{ID: rq.ID, Text: rq.Text, Drafts: drafts}
 			}
 		}
 		out[i] = jobspec.Message{
@@ -837,6 +837,10 @@ func (t *txAdapter) SwitchSwipe(_ context.Context, _ jobspec.GameID, message job
 }
 
 func (t *txAdapter) DeleteLast(context.Context, jobspec.GameID) error { return t.gtx.DeleteLast() }
+
+func (t *txAdapter) RemoveChatRequest(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, request ident.RequestID) error {
+	return t.gtx.RemoveChatRequest(message, request)
+}
 
 func (t *txAdapter) ShowDraft(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, draft jobspec.DraftID) error {
 	chats, err := t.gtx.RewriteChats()

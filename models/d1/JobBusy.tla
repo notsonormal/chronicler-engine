@@ -3,7 +3,7 @@
 (* Spec-level model of the Job and the busy state of Chronicler.           *)
 (*                                                                         *)
 (* States are what a spec scenario can observe: the story, the dock, the   *)
-(* failure line, the Action box, the Rewrite chat of each Message, the     *)
+(* failure line, the Action box, the Rewrite chat of each Swipe, the      *)
 (* Autoplay run, what the status display shows.                            *)
 (* Actions are what a person or the model does: send an Action, press      *)
 (* Stop, a model answer (or its failure, or a late answer after a Stop).   *)
@@ -71,9 +71,14 @@ vars == <<G, jb, late, health, active, page, next>>
 (*  failure  the failure line of the status display, or "none"              *)
 (*  box      the Action box: "empty", "new" (text of the person) or         *)
 (*           "sent" (the Action that a failed or stopped Job gave back)     *)
-(*  chats    the Rewrite chat of each Message, oldest first (same length as *)
-(*           story): "none", "noDraft" (the last request has no Draft),     *)
-(*           "draft" (it has a shown Draft) or "used" (that Draft is a Swipe)*)
+(*  chats    the Rewrite chat of each Swipe, per Message oldest first:     *)
+(*           chats[i][j] belongs to Swipe j of Message i (same length as    *)
+(*           swipes[i]). "none", "noDraft" (the last request has no Draft), *)
+(*           "draft" (it has a shown Draft) or "used" (that Draft is a     *)
+(*           Swipe). The model tracks one chat state per Swipe, not the    *)
+(*           individual requests of a chat.                                *)
+(*  actives  the active Swipe index of each Message, oldest first (same   *)
+(*           length as story)                                              *)
 (*  narr     the stamp of the Job that saved the newest Narration           *)
 (*  run      "off" or "on": an Autoplay run holds the Game                  *)
 (*  cycles   the Cycles that the run completed                              *)
@@ -81,7 +86,7 @@ vars == <<G, jb, late, health, active, page, next>>
 (***************************************************************************)
 FreshGame(t) == [story |-> <<"Narr">>, swipes |-> <<1>>, analysed |-> TRUE, evCtx |-> FALSE,
                  dockSet |-> 0, dockFail |-> FALSE, toggle |-> t, failure |-> "none",
-                 box |-> "empty", chats |-> <<"none">>, narr |-> 0,
+                 box |-> "empty", chats |-> << <<"none">> >>, actives |-> <<1>>, narr |-> 0,
                  run |-> "off", cycles |-> 0, exists |-> TRUE]
 
 NoJob == [st |-> "new", g |-> "none", kind |-> "Act", step |-> "Write",
@@ -111,16 +116,21 @@ RunOn(g)  == G[g].run = "on"
 SendHeld(g) == Front(g) # {} \/ RunOn(g)
 Busy(g)       == Jobs(g) # {} \/ RunOn(g)
 Last(g)   == G[g].story[Len(G[g].story)]
-\* the Rewrite chat of the last Message
-Chat(g)   == G[g].chats[Len(G[g].story)]
+\* the Rewrite chat of the active Swipe of the last Message
+Chat(g)   == G[g].chats[Len(G[g].story)][G[g].actives[Len(G[g].story)]]
 \* the number of Swipes of the last Message
 LastSwipes(g) == G[g].swipes[Len(G[g].story)]
-\* Add Messages to a story; each new Message has one Swipe and no chat.
-AddMsgs(ng, ks) == [ng EXCEPT !.story = @ \o ks, !.swipes = @ \o [i \in 1 .. Len(ks) |-> 1], !.chats = @ \o [i \in 1 .. Len(ks) |-> "none"]]
-\* Add a Swipe to the last Message.
-IncSwipes(ng) == [ng EXCEPT !.swipes = [@ EXCEPT ![Len(ng.story)] = @ + 1]]
-\* Set the chat of the last Message.
-SetChat(ng, c) == [ng EXCEPT !.chats = [@ EXCEPT ![Len(ng.story)] = c]]
+\* Add Messages to a story; each new Message has one Swipe, active Swipe 1, and an empty chat.
+AddMsgs(ng, ks) == [ng EXCEPT !.story = @ \o ks,
+                               !.swipes = @ \o [i \in 1 .. Len(ks) |-> 1],
+                               !.chats = @ \o [i \in 1 .. Len(ks) |-> <<"none">>],
+                               !.actives = @ \o [i \in 1 .. Len(ks) |-> 1]]
+\* Add a Swipe to the last Message. The new Swipe has an empty chat and becomes active.
+IncSwipes(ng) == [ng EXCEPT !.swipes = [@ EXCEPT ![Len(ng.story)] = @ + 1],
+                              !.chats = [@ EXCEPT ![Len(ng.story)] = Append(@, "none")],
+                              !.actives = [@ EXCEPT ![Len(ng.story)] = ng.swipes[Len(ng.story)] + 1]]
+\* Set the chat of the active Swipe of the last Message.
+SetChat(ng, c) == [ng EXCEPT !.chats = [@ EXCEPT ![Len(ng.story)][ng.actives[Len(ng.story)]] = c]]
 \* the pending Input row of the story log
 \* [docs/specs/dashboard.md] SCENARIO: 19
 Pending(g) == \E s \in Front(g) : jb[s].kind = "Act" /\ jb[s].inp /\ ~jb[s].saved
@@ -335,9 +345,13 @@ UseAccept(g) ==
     LET lk == Last(g)
         isIn == lk = "Input"
         gets == lk \in {"Narr", "Event"}
-        \* a use on a typed Input starts no generation: it leaves the failure line and the dock alone
-        g1 == SetChat(IncSwipes([G[g] EXCEPT !.failure = IF isIn THEN @ ELSE "none",
-                                   !.analysed = IF isIn THEN @ ELSE FALSE, !.evCtx = FALSE]), "used")
+        \* a use on a typed Input starts no generation: it leaves the failure line and the dock alone.
+        \* The old Swipe keeps its chat with the Draft marked used; the new active Swipe has an empty chat.
+        oldActive == G[g].actives[Len(G[g].story)]
+        marked == [G[g] EXCEPT !.failure = IF isIn THEN @ ELSE "none",
+                              !.analysed = IF isIn THEN @ ELSE FALSE, !.evCtx = FALSE,
+                              !.chats = [@ EXCEPT ![Len(G[g].story)][oldActive] = "used"]]
+        g1 == IncSwipes(marked)
         g2 == IF gets THEN NarrationSaved(g1, next) ELSE g1
         j == [MkJob(g, "Use", IF isIn THEN "WriteAhead" ELSE "Quantify", FALSE, FALSE, FALSE, lk,
                     lk \in {"Narr", "Imp"}, lk = "Event", FALSE)
@@ -377,9 +391,11 @@ SwipeSwitch(g) ==
     /\ PageReq(g) /\ g \in JobGames
     /\ ~Busy(g)
     /\ LastSwipes(g) > 1
-    /\ \E ev \in IF Last(g) \in {"Narr", "Imp"} THEN BOOLEAN ELSE {FALSE} :
+    /\ \E ev \in IF Last(g) \in {"Narr", "Imp"} THEN BOOLEAN ELSE {FALSE},
+          idx \in 1 .. LastSwipes(g) :
          G' = [G EXCEPT ![g].failure = "none", ![g].dockFail = FALSE, ![g].dockSet = 0,
-                        ![g].evCtx = ev]
+                        ![g].evCtx = ev,
+                        ![g].actives = [@ EXCEPT ![Len(G[g].story)] = idx]]
     /\ UNCHANGED <<jb, late, health, active, page, next>>
 
 \* Delete the last Message (never the only one).
@@ -391,10 +407,12 @@ RemoveLastMessage(g) ==
     /\ ~Busy(g)
     /\ Len(G[g].story) >= 2
     /\ \E ev \in BOOLEAN :
-         \* the chat of the deleted Message goes with it; the Message before it has its own chat back
+         \* the chats of every Swipe of the deleted Message go with it; the Message before it
+         \* has its own chats and active Swipes back
          G' = [G EXCEPT ![g].story = SubSeq(@, 1, Len(@) - 1),
                         ![g].swipes = SubSeq(G[g].swipes, 1, Len(G[g].swipes) - 1),
                         ![g].chats = SubSeq(G[g].chats, 1, Len(G[g].chats) - 1),
+                        ![g].actives = SubSeq(G[g].actives, 1, Len(G[g].actives) - 1),
                         ![g].analysed = TRUE, ![g].evCtx = ev,
                         ![g].failure = "none", ![g].dockSet = 0, ![g].dockFail = FALSE]
     /\ UNCHANGED <<jb, late, health, active, page, next>>
@@ -782,8 +800,13 @@ TypeOK ==
     /\ active \in Games /\ page \in Games \cup {"stale"}
     /\ \A g \in Games :
          /\ G[g].story \in Seq(MsgKinds) /\ Len(G[g].story) \in 1..MaxMsgs
-         /\ G[g].chats \in Seq({"none", "noDraft", "draft", "used"})
-         /\ Len(G[g].chats) = Len(G[g].story)      \* a Rewrite chat belongs to a Message
+         /\ G[g].chats \in Seq(Seq({"none", "noDraft", "draft", "used"}))
+         /\ Len(G[g].chats) = Len(G[g].story)      \* a Rewrite chat belongs to a Swipe
+         /\ G[g].actives \in Seq(1 .. MaxSwipes)
+         /\ Len(G[g].actives) = Len(G[g].story)
+         /\ \A i \in 1 .. Len(G[g].story) :
+              /\ Len(G[g].chats[i]) = G[g].swipes[i]
+              /\ G[g].actives[i] <= G[g].swipes[i]
          /\ G[g].swipes \in Seq(1..MaxSwipes) /\ Len(G[g].swipes) = Len(G[g].story)
          /\ G[g].failure \in FailKinds \cup {"none"}
          /\ G[g].box \in {"empty", "new", "sent"}
@@ -829,7 +852,34 @@ NoDoubleAction ==
 \* chat back. [docs/specs/rewrite.md] SCENARIO: 33
 DeleteGivesEarlierChatBack ==
     [][\A g \in Games : RemoveLastMessage(g) =>
-         G'[g].chats = SubSeq(G[g].chats, 1, Len(G[g].chats) - 1)]_vars
+         (G'[g].chats = SubSeq(G[g].chats, 1, Len(G[g].chats) - 1)
+          /\ G'[g].actives = SubSeq(G[g].actives, 1, Len(G[g].actives) - 1))]_vars
+
+\* R21a: a Retry and a use make the new Swipe active, with an empty chat, and a use marks the
+\* old active Swipe's chat used. A swipe switch and an edit keep every Swipe's chat.
+\* [docs/specs/rewrite.md] SCENARIO: 10, 34, 48
+RetryAndUseGiveNewSwipeEmptyChat ==
+    [][\A g \in Games :
+         LET li == Len(G'[g].story)
+             newSwipeActive == /\ G'[g].actives[li] = G'[g].swipes[li]
+                               /\ G'[g].chats[li][G'[g].actives[li]] = "none"
+         IN
+         /\ ((\E s \in Stamps : Live(s) /\ jb[s].g = g /\ jb[s].kind = "Retry"
+                               /\ ((jb[s].step = "Write" /\ WriteOk(s))
+                                   \/ (jb[s].step = "Event" /\ EventOk(s))))
+             => newSwipeActive)
+         /\ (UseAccept(g) => newSwipeActive)]_vars
+
+UseMarksOldSwipeChatUsed ==
+    [][\A g \in Games : UseAccept(g) =>
+         LET li == Len(G[g].story)
+             old == G[g].actives[li]
+         IN G'[g].chats[li][old] = "used"]_vars
+
+SwipeSwitchAndEditKeepChats ==
+    [][\A g \in Games :
+         /\ (SwipeSwitch(g) => (G'[g].chats = G[g].chats /\ G'[g].swipes = G[g].swipes))
+         /\ (EditClearDock(g) => G'[g].chats = G[g].chats)]_vars
 
 \* R12, R24: a Job that ends with a failure line writes nothing ahead.
 \* [docs/specs/story_memory.md] SCENARIO: 25
@@ -869,7 +919,7 @@ SaveRefusedWhileSendHeld ==
 \* [docs/specs/rewrite.md] SCENARIO: 20, 24, 25
 NewRequestKeepsUnusedDraft ==
     [][\A g \in Games : (\E again \in BOOLEAN : DraftAccept(g, again) /\ Chat(g) = "draft")
-         => G'[g].chats[Len(G'[g].story)] = "draft"]_vars
+         => G'[g].chats[Len(G'[g].story)][G'[g].actives[Len(G'[g].story)]] = "draft"]_vars
 
 \* R39: a write ahead that fails keeps the Narration and shows no failure line.
 \* [docs/specs/story_memory.md] SCENARIO: 23, 26
@@ -999,7 +1049,8 @@ NR_RunCompletes   == \A g \in Games : G[g].cycles < 2
 \* a failure ends a run [docs/specs/autoplay.md] SCENARIO: 4
 NR_RunEndsOnFailure == \A g \in Games : ~(G[g].run = "off" /\ G[g].cycles = 1 /\ G[g].failure = "Call")
 \* a used Draft [docs/specs/rewrite.md] SCENARIO: 10
-NR_DraftUsed      == \A g \in Games : \A i \in 1 .. Len(G[g].chats) : G[g].chats[i] # "used"
+NR_DraftUsed      == \A g \in Games : \A i \in 1 .. Len(G[g].chats) :
+                        \A j \in 1 .. Len(G[g].chats[i]) : G[g].chats[i][j] # "used"
 \* an event Narration [docs/specs/actions.md] SCENARIO: 3
 NR_EventMessage   == \A g \in Games : ~("Event" \in {G[g].story[i] : i \in 1..Len(G[g].story)})
 \* a Retry [docs/specs/swipe_new.md] SCENARIO: 1
@@ -1035,7 +1086,8 @@ NR_StoryMemoryDegraded == health["Memory"] = "ok"
 \* a delete that gives an earlier Message its chat back [docs/specs/rewrite.md] SCENARIO: 33
 NR_EarlierChatBack ==
     [][\A g \in Games : ~(RemoveLastMessage(g)
-         /\ \E i \in 1 .. (Len(G[g].chats) - 1) : G[g].chats[i] # "none")]_vars
+         /\ \E i \in 1 .. (Len(G[g].chats) - 1) :
+              \E j \in 1 .. Len(G[g].chats[i]) : G[g].chats[i][j] # "none")]_vars
 \* a use of a Draft on a typed Input [docs/specs/rewrite.md] SCENARIO: 14
 NR_UseOnInput == [][\A g \in Games : ~(UseAccept(g) /\ Last(g) = "Input")]_vars
 \* a use of a Draft on a typed Input starts a Job for its write ahead [docs/specs/rewrite.md] SCENARIO: 46

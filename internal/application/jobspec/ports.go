@@ -109,6 +109,7 @@ type Message struct {
 }
 
 type RewriteRequest struct {
+	ID     RequestID
 	Text   string
 	Drafts []Draft
 }
@@ -243,7 +244,7 @@ type Tx interface {
 	SaveText(ctx context.Context, id GameID, meta WriteMeta, staged []MemoryChunk, worldSnap any, messages ...StoryEntry) ([]MessageID, error)
 	// Clears the dock when the Message is a Narration or event Narration.
 	AddSwipe(ctx context.Context, id GameID, message MessageID, staged []MemoryChunk, worldSnap any, text string) error
-	// Appends an event Narration and clears the dock.
+	// Clears the dock.
 	AddEvent(ctx context.Context, id GameID, worldSnap any, text string) error
 	// Returns ErrContradiction if the update contradicts the World.
 	SaveQuantifierResult(ctx context.Context, id GameID, message MessageID, result QuantifierResult, fired *Fired, cutFloor CutFloor) error
@@ -251,6 +252,7 @@ type Tx interface {
 	SwitchSwipe(ctx context.Context, id GameID, message MessageID, swipe int) error
 	DeleteLast(ctx context.Context, id GameID) error
 	ShowDraft(ctx context.Context, id GameID, message MessageID, draft DraftID) error
+	RemoveChatRequest(ctx context.Context, id GameID, message MessageID, request RequestID) error
 	// Clears the dock when the Message is a Narration or event Narration.
 	DraftUse(ctx context.Context, id GameID, message MessageID, draft DraftID, worldSnap any) error
 	AddChatRequest(ctx context.Context, id GameID, message MessageID, text string) error

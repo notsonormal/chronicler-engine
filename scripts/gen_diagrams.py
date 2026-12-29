@@ -252,7 +252,7 @@ def render_readme(header: str, statecharts: list[dict[str, Any]], scenarios: lis
             "python3 scripts/gen_diagrams.py --check",
             "```",
             "",
-            "Model-check the TLA+ models (`--full` runs all 11 exhaustive configs):",
+            "Model-check the TLA+ models (`--full` runs all 12 exhaustive configs):",
             "",
             "```bash",
             "python3 scripts/tla_verify.py",

@@ -220,7 +220,7 @@ Code, tests, docs and specs use these names. These names change with the design.
 ### Jobs
 
 **Rewrite chat**:
-The requests of the player on one Message and the Drafts that answer each request, in order. One Message has at most one Rewrite chat.
+The requests of the player on one Swipe of a Message and the Drafts that answer each request, in order. One Swipe has at most one Rewrite chat, and a new Swipe starts with none.
 _Avoid_: Chat row
 
 **Job**:

@@ -336,3 +336,35 @@ FROM worlds;
 DROP TABLE worlds;
 ALTER TABLE worlds_new RENAME TO worlds;
 `
+
+const rewriteChatPerSwipeSQL = `
+ALTER TABLE rewrite_drafts RENAME TO rewrite_drafts_before_per_swipe;
+ALTER TABLE rewrite_requests RENAME TO rewrite_requests_before_per_swipe;
+CREATE TABLE rewrite_requests (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id  INTEGER NOT NULL,
+    swipe_idx   INTEGER NOT NULL CHECK (swipe_idx >= 0),
+    seq         INTEGER NOT NULL CHECK (seq >= 0),
+    text        TEXT NOT NULL,
+    shown_draft INTEGER NOT NULL DEFAULT -1 CHECK (shown_draft >= -1),
+    UNIQUE (message_id, swipe_idx, seq),
+    FOREIGN KEY (message_id, swipe_idx) REFERENCES swipes(message_id, idx) ON DELETE CASCADE
+);
+CREATE TABLE rewrite_drafts (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    request_id INTEGER NOT NULL REFERENCES rewrite_requests(id) ON DELETE CASCADE,
+    seq        INTEGER NOT NULL CHECK (seq >= 0),
+    text       TEXT NOT NULL,
+    used       INTEGER NOT NULL DEFAULT 0 CHECK (used IN (0,1)),
+    created_at TEXT NOT NULL,
+    UNIQUE (request_id, seq)
+);
+INSERT INTO rewrite_requests(id, message_id, swipe_idx, seq, text, shown_draft)
+SELECT r.id, r.message_id, m.active_swipe_index, r.seq, r.text, r.shown_draft
+FROM rewrite_requests_before_per_swipe r JOIN messages m ON m.id = r.message_id;
+INSERT INTO rewrite_drafts(id, request_id, seq, text, used, created_at)
+SELECT id, request_id, seq, text, used, created_at FROM rewrite_drafts_before_per_swipe;
+DROP TABLE rewrite_drafts_before_per_swipe;
+DROP TABLE rewrite_requests_before_per_swipe;
+DROP TABLE rewrite_chats;
+`

@@ -119,12 +119,14 @@ test("leaving the Game tab discards the story-log edit and its lock", async ({ p
 });
 
 // [docs/specs/browser_screen.md] SCENARIO: 26
-test("a load makes a new row's post work and a changed post use its new value", async ({ page, launch }) => {
+test("after a load each control sends only the request that it names now", async ({ page, launch }) => {
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
 
-  let injectedHeader = '<button id="kept" type="button" hx-post="/probe/old" hx-swap="none">Kept</button>';
+  let injectedHeader =
+    '<button id="kept" type="button" hx-post="/probe/old" hx-swap="none">Kept</button>' +
+    '<button id="dropped" type="button" hx-post="/probe/dropped" hx-swap="none">Dropped</button>';
   await page.route("**/screen?*", async (route) => {
     const response = await route.fetch();
     const body = (await response.text()).replace(
@@ -137,28 +139,22 @@ test("a load makes a new row's post work and a changed post use its new value", 
   await bumpRevision(page, engine);
   await askNow(page);
   await expect(page.locator("#kept")).toBeVisible();
-  await page.evaluate(() => {
-    (window as unknown as { __keptNode: Element }).__keptNode = document.getElementById("kept")!;
-  });
 
   injectedHeader =
     '<button id="kept" type="button" hx-post="/probe/changed" hx-swap="none">Kept</button>' +
+    '<button id="dropped" type="button">Dropped</button>' +
     '<button id="added" type="button" hx-post="/probe/added" hx-swap="none">Added</button>';
   await bumpRevision(page, engine);
   await askNow(page);
 
   await expect(page.locator("#added")).toBeVisible();
-  const sameNode = await page.evaluate(
-    () => document.getElementById("kept") === (window as unknown as { __keptNode: Element }).__keptNode,
-  );
-  expect(sameNode).toBe(true);
-
   const probePosts: string[] = [];
   await page.route("**/probe/*", (route) => {
     probePosts.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
     return route.fulfill({ status: 200, body: "" });
   });
 
+  await page.locator("#dropped").click();
   await page.locator("#added").click();
   await page.locator("#kept").click();
   await expect.poll(() => probePosts).toEqual(["POST /probe/added", "POST /probe/changed"]);
@@ -691,7 +687,6 @@ test("a load that keeps arriving loads the screen with no banner", async ({ page
   const stamp = await (await page.request.get(engine.url + "/changes")).json();
   const expectedStamp = `${stamp.server}:${stamp.revision}`;
 
-  // Prepare chunked delivery backed by a controllable ReadableStream.
   await page.evaluate(() => {
     const realFetch = window.fetch;
     const w = window as unknown as {

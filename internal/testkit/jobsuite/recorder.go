@@ -10,7 +10,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/tlc"
 )
 
-// Step is a step that the Recorder was told of.
 type recStep struct {
 	Name   string
 	Fields observe.Fields
@@ -31,7 +30,6 @@ type recorder struct {
 
 var _ observe.Observer = (*recorder)(nil)
 
-// New is an empty Recorder.
 func newRecorder() *recorder {
 	r := &recorder{}
 	r.log = tlc.NewLog(&r.buf)
@@ -45,7 +43,6 @@ func (r *recorder) OnStep(fn func(recStep)) {
 	r.onStep = fn
 }
 
-// Step records a step of the design.
 func (r *recorder) Step(name string, fields observe.Fields) { r.add(name, fields, false) }
 
 // Harness records a step of the page: Start, Typing or PageLoad.
@@ -70,21 +67,18 @@ func (r *recorder) add(name string, fields observe.Fields, harness bool) {
 	}
 }
 
-// Log is the NDJSON log so far.
 func (r *recorder) Log() []byte {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return bytes.Clone(r.buf.Bytes())
 }
 
-// Steps are the steps so far.
 func (r *recorder) Steps() []recStep {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]recStep(nil), r.steps...)
 }
 
-// Count is the number of steps with the name.
 func (r *recorder) Count(name string) int {
 	n := 0
 	for _, s := range r.Steps() {
@@ -155,8 +149,9 @@ var recShapes = map[string]recShape{
 		jobspec.FieldJob: str, jobspec.FieldAgain: boolean})},
 	jobspec.ActUseAccept: {required: recGame,
 		optional: map[string]recKind{jobspec.FieldJob: str, jobspec.FieldWriteAhead: boolean}},
-	jobspec.ActUseAcceptFails:    {required: recWith(recGame, map[string]recKind{jobspec.FieldKind: str})},
-	jobspec.ActSwipeSwitch:       {required: recWith(recGame, map[string]recKind{jobspec.FieldOffersRetrigger: boolean})},
+	jobspec.ActUseAcceptFails: {required: recWith(recGame, map[string]recKind{jobspec.FieldKind: str})},
+	jobspec.ActSwipeSwitch: {required: recWith(recGame, map[string]recKind{
+		jobspec.FieldSwipe: integer, jobspec.FieldOffersRetrigger: boolean})},
 	jobspec.ActRemoveLastMessage: {required: recWith(recGame, map[string]recKind{jobspec.FieldOffersRetrigger: boolean})},
 	jobspec.ActEditClearDock:     {required: recGame},
 	jobspec.ActSaveGameSettings:  {required: recWith(recGame, map[string]recKind{jobspec.FieldToggle: boolean})},

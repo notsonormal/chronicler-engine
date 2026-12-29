@@ -54,8 +54,6 @@ func errorLines(t *testing.T, body string) []string {
 }
 
 // [docs/specs/screen.md] SCENARIO: 1
-// PARTIAL: covers every POST route currently on `server.Server.Routes`; later-slice POST routes
-// are not registered yet.
 func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -101,6 +99,7 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/rewrite/new-draft", "/rewrite/new-draft", url.Values{"message": {fmt.Sprint(lastID)}}},
 		{"/rewrite/show", "/rewrite/show", url.Values{"message": {fmt.Sprint(lastID)}, "draft": {"999"}}},
 		{"/rewrite/use", "/rewrite/use", url.Values{"message": {fmt.Sprint(lastID)}, "draft": {"999"}}},
+		{"/rewrite/remove", "/rewrite/remove", url.Values{"message": {fmt.Sprint(lastID)}, "request": {"999"}}},
 		{"/status/reset-busy", "/status/reset-busy", nil},
 		{"/games", "/games", harness.CreateForm(t, a, "tower", "amy")},
 		{"/games/{id}/settings", fmt.Sprintf("/games/%d/settings", a.Game), url.Values{"display_name": {"Updated"}}},
@@ -178,6 +177,7 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/rewrite/new-draft", "/rewrite/new-draft", url.Values{"message": {fmt.Sprint(bLast)}}},
 		{"/rewrite/show", "/rewrite/show", url.Values{"message": {fmt.Sprint(bLast)}, "draft": {"999"}}},
 		{"/rewrite/use", "/rewrite/use", url.Values{"message": {fmt.Sprint(bLast)}, "draft": {"999"}}},
+		{"/rewrite/remove", "/rewrite/remove", url.Values{"message": {fmt.Sprint(bLast)}, "request": {"999"}}},
 	} {
 		rec := b.Post(tc.uri, tc.form)
 		if rec.Code != 409 {
@@ -199,8 +199,6 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 }
 
 // [docs/specs/screen.md] SCENARIO: 2
-// PARTIAL: checks committed writes (`POST /games`, `POST /action`) and invalid 400 writes;
-// the no-op `POST /games/:id/switch` comes in a later slice.
 func TestStampOfAnswerIsStampAfterItsWrite(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -222,9 +220,6 @@ func TestStampOfAnswerIsStampAfterItsWrite(t *testing.T) {
 }
 
 // [docs/specs/screen.md] SCENARIO: 3
-// PARTIAL: covers all Job-refused write routes (including /autoplay) while a Job is held and
-// POST /autoplay while an Autoplay run holds the Game; POST /games/:id/settings busy refusal
-// is covered in autoplay_test.go and actions_s3_test.go.
 func TestBusyRefusalAnswers409WithWaitLineAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	busyCases := []struct {
@@ -245,6 +240,7 @@ func TestBusyRefusalAnswers409WithWaitLineAndWritesNothing(t *testing.T) {
 		{"/rewrite/new-draft", url.Values{"message": {"1"}}, "the Draft was not started"},
 		{"/rewrite/show", url.Values{"message": {"1"}, "draft": {"999"}}, "the Draft was not shown"},
 		{"/rewrite/use", url.Values{"message": {"1"}, "draft": {"999"}}, "the Draft was not used"},
+		{"/rewrite/remove", url.Values{"message": {"1"}, "request": {"999"}}, "the request was not removed"},
 	}
 
 	idle := harness.New(t)
@@ -358,8 +354,6 @@ func assertStaleGameRefused(t *testing.T, a *harness.App, staleHeader string) {
 }
 
 // [docs/specs/screen.md] SCENARIO: 4
-// PARTIAL: checks all Game-bound routes currently on `server.Server.Routes`; later-slice
-// Game-bound routes are not registered yet.
 func TestStaleGameHeaderRefusedOnEachGameBoundRoute(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -453,9 +447,6 @@ func TestHeaderNamingNoGameRefusedAndReadIgnoresHeader(t *testing.T) {
 }
 
 // [docs/specs/screen.md] SCENARIO: 17
-// PARTIAL: checks all Game-bound routes on `server.Server.Routes` for stale refusals and all
-// Job-refused routes (including `/autoplay`) for busy refusals; Autoplay-held refusals on
-// `/autoplay` and `/games/{id}/settings` are covered in TestBusyRefusalAnswers409WithWaitLineAndWritesNothing and autoplay_test.go.
 func TestRefusalNamesWhatWasNotDone(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -484,6 +475,7 @@ func TestRefusalNamesWhatWasNotDone(t *testing.T) {
 		{"/rewrite/new-draft", url.Values{"message": {"1"}}, "the Draft was not started"},
 		{"/rewrite/show", url.Values{"message": {"1"}, "draft": {"1"}}, "the Draft was not shown"},
 		{"/rewrite/use", url.Values{"message": {"1"}, "draft": {"1"}}, "the Draft was not used"},
+		{"/rewrite/remove", url.Values{"message": {"1"}, "request": {"1"}}, "the request was not removed"},
 	} {
 		rec := a.Post(tc.uri, tc.form)
 		lines := errorLines(t, rec.Body.String())
@@ -497,7 +489,6 @@ func TestRefusalNamesWhatWasNotDone(t *testing.T) {
 }
 
 // [docs/specs/screen.md] SCENARIO: 20
-// Covers every words-table route registered on `server.Server.Routes`.
 func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -522,14 +513,12 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
 		}
 	}
-	if checked != 76 {
-		t.Fatalf("expected 76 words-table routes, checked %d", checked)
+	if checked != 77 {
+		t.Fatalf("expected 77 words-table routes, checked %d", checked)
 	}
 }
 
 // [docs/specs/screen.md] SCENARIO: 21
-// PARTIAL: tests `GET /fragment/games/new`, `POST /settings/text-check`, `POST /connections/{id}/delete`,
-// `GET /fragment/llm-messages/{id}`, and the writes of a Game below; not the other openers and saves.
 func TestSecondLineOfFailedAnswerHoldsOnlyEngineText(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -642,8 +631,6 @@ func TestAFailedWriteOfAGameNamesItsCause(t *testing.T) {
 }
 
 // [docs/specs/screen.md] SCENARIO: 23
-// PARTIAL: tests `/history/delete`, `/swipe/new`, `/history/{id}`, `/action`, and `/games`;
-// `/games/{id}/settings` comes in a later slice.
 func TestFormPostWithNoContentTypeAnswers415WithRouteWords(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -691,8 +678,6 @@ func TestLongNonNumericHistoryIDRejectionNamesWholeID(t *testing.T) {
 }
 
 // [docs/specs/screen.md] SCENARIO: 27
-// PARTIAL: checks all Game-bound routes currently on `server.Server.Routes`; later-slice
-// Game-bound routes are not registered yet.
 func TestWithNoActiveGameEveryGameBoundRouteAnswers400(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.NoGame())
@@ -764,9 +749,6 @@ func TestAFormTestFromAnotherSiteIsRefusedAndCallsNoProvider(t *testing.T) {
 }
 
 // [docs/specs/screen.md] SCENARIO: 16
-// PARTIAL: covers missing-target POSTs, missing-record GET openers, and storage 500s on
-// routes currently in the slice (/history/:id, /connections/*, /prompt-presets/*,
-// /fragment/llm-messages/:id); Game settings, Worlds, and Reset routes come in later slices.
 func TestEachKindOfFailedRequestAnswersItsStatusAndOneBody(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -821,10 +803,6 @@ func TestEachKindOfFailedRequestAnswersItsStatusAndOneBody(t *testing.T) {
 }
 
 // [docs/specs/screen.md] SCENARIO: 18
-// PARTIAL: covers /history/:id, /connections/:id/edit, /connections/:id/delete,
-// /prompt-presets/:id, /prompt-presets/:id/delete, /fragment/connections/:id/edit,
-// /fragment/prompt-presets/:id/{edit,view}, /fragment/llm-messages/:id, and HTML-escaped
-// typed names on /connections/add and /connections/:id/edit; Game settings/delete and Worlds come later.
 func TestFirstLineOfFailedAnswerSaysWhatWasNotDone(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -944,6 +922,7 @@ func TestLastMessageRoutesRefuseOlderAndDeletedMessage(t *testing.T) {
 			{"/rewrite/new-draft", url.Values{"message": {msgStr}}, "the Draft was not started"},
 			{"/rewrite/show", url.Values{"message": {msgStr}, "draft": {fmt.Sprint(draftID)}}, "the Draft was not shown"},
 			{"/rewrite/use", url.Values{"message": {msgStr}, "draft": {fmt.Sprint(draftID)}}, "the Draft was not used"},
+			{"/rewrite/remove", url.Values{"message": {msgStr}, "request": {"1"}}, "the request was not removed"},
 		} {
 			rec := a.Post(tc.uri, tc.form)
 			if rec.Code != http.StatusConflict {
