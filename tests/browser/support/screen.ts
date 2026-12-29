@@ -171,9 +171,13 @@ export async function waitForSendsDone(page: Page): Promise<void> {
 }
 
 // `locator.textContent()` blocks for actionTimeout when absent, starving `askNow()` in `expect.poll`.
-async function textContentIfAttached(locator: Locator): Promise<string> {
-  if ((await locator.count()) === 0) return "";
-  return (await locator.textContent()) ?? "";
+async function textContentIfAttached(locator: Locator): Promise<string | null> {
+  const texts = await locator.allTextContents();
+  if (texts.length === 0) return null;
+  if (texts.length > 1) {
+    throw new Error(`strict mode violation: locator resolved to ${texts.length} elements`);
+  }
+  return texts[0];
 }
 
 /** Polls askNow until the locator's text contains `text`. */
@@ -191,7 +195,7 @@ export async function pollUntilNonEmptyText(page: Page, locator: Locator): Promi
   await expect
     .poll(async () => {
       await askNow(page);
-      return (await textContentIfAttached(locator)).trim();
+      return (await textContentIfAttached(locator))?.trim() ?? "";
     }, POLL)
     .not.toBe("");
 }
