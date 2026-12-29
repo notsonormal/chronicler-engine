@@ -414,7 +414,7 @@ func TestLoadsHiddenPlacesAndObjectivePlace(t *testing.T) {
 	fsys := fstest.MapFS{
 		"worlds/a/world.json": {Data: []byte(`{"id":"a","name":"A","map_file":"map.json"}`)},
 		"worlds/a/map.json": {Data: []byte(`{"overworld":{"id":"m","name":"M","regions":[
-			{"id":"r","name":"R","hidden":true,"rooms":[
+			{"id":"r","name":"R","hidden":true,"travel_room":"a","travel_directions":{"s":"west"},"rooms":[
 				{"id":"a","name":"A","description":"A.","exits":{}},
 				{"id":"b","name":"B","description":"B.","exits":{},"hidden":true}
 			]}
@@ -431,12 +431,15 @@ func TestLoadsHiddenPlacesAndObjectivePlace(t *testing.T) {
 	if !region.Hidden || !region.Rooms[1].Hidden || region.Rooms[0].Hidden {
 		t.Fatalf("region = %+v", region)
 	}
+	if region.TravelRoom != "a" || region.TravelDirections["s"] != "west" {
+		t.Fatalf("region = %+v", region)
+	}
 	if got := shipped.Worlds[0].Objectives[0].Place; got != "r" {
 		t.Fatalf("Objective place = %q", got)
 	}
 }
 
-func TestShippedObjectivePlacesExistAndShareNoIdWithRooms(t *testing.T) {
+func TestShippedPlacesAndTravelRoomsExistAndRegionsShareNoIdWithRooms(t *testing.T) {
 	t.Parallel()
 	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
 	if err != nil {
@@ -454,6 +457,16 @@ func TestShippedObjectivePlacesExistAndShareNoIdWithRooms(t *testing.T) {
 		for id := range rooms {
 			if regions[id] {
 				t.Errorf("World %s names both a Region and a Room %q", w.Key, id)
+			}
+		}
+		for _, r := range w.Map.Regions {
+			if r.TravelRoom != "" && !rooms[string(r.TravelRoom)] {
+				t.Errorf("World %s Region %s travel Room %q does not exist", w.Key, r.ID, r.TravelRoom)
+			}
+			for to := range r.TravelDirections {
+				if !regions[string(to)] {
+					t.Errorf("World %s Region %s has a direction to %q, which is not a Region", w.Key, r.ID, to)
+				}
 			}
 		}
 		for _, o := range w.Objectives {

@@ -5,6 +5,7 @@ import (
 	"html"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,7 +22,7 @@ import (
 var (
 	rmTitlePattern = regexp.MustCompile(`data-map-title="([^"]*)"`)
 	rmRoomPattern  = regexp.MustCompile(`<li class="room-map-room" data-room-id="([^"]+)" data-column="(\d+)" data-row="(\d+)"([^>]*)><span class="room-map-label">([^<]*)</span>`)
-	rmWayPattern   = regexp.MustCompile(`<li class="room-map-way" data-way-from="([^"]+)" data-way-to="([^"]+)"></li>`)
+	rmWayPattern   = regexp.MustCompile(`<li class="room-map-way" data-way-from="([^"]+)" data-way-to="([^"]+)"( data-route)?></li>`)
 	rmAlsoPattern  = regexp.MustCompile(`(?s)<p class="room-map-also">(.*?)</p>`)
 	rmPlacePattern = regexp.MustCompile(`<span class="room-map-place([^"]*)">([^<]*)`)
 )
@@ -44,16 +45,17 @@ func rmMap(t *testing.T, a *harness.App) roommap.Map {
 			t.Fatal(err)
 		}
 		m.Rooms = append(m.Rooms, roommap.Room{
-			ID:        ident.RoomID(match[1]),
-			Name:      html.UnescapeString(match[5]),
-			Column:    column,
-			Row:       row,
-			Here:      strings.Contains(match[4], "data-here"),
-			Highlight: strings.Contains(match[4], "data-highlight"),
+			ID:         ident.RoomID(match[1]),
+			Name:       html.UnescapeString(match[5]),
+			Column:     column,
+			Row:        row,
+			Here:       strings.Contains(match[4], "data-here"),
+			Highlight:  strings.Contains(match[4], "data-highlight"),
+			TravelExit: strings.Contains(match[4], "data-travel-exit"),
 		})
 	}
 	for _, match := range rmWayPattern.FindAllStringSubmatch(body, -1) {
-		m.Ways = append(m.Ways, roommap.Way{From: ident.RoomID(match[1]), To: ident.RoomID(match[2])})
+		m.Ways = append(m.Ways, roommap.Way{From: ident.RoomID(match[1]), To: ident.RoomID(match[2]), Route: match[3] != ""})
 	}
 	if also := rmAlsoPattern.FindStringSubmatch(body); also != nil {
 		for _, match := range rmPlacePattern.FindAllStringSubmatch(also[1], -1) {
@@ -667,5 +669,50 @@ func TestRoomMapIgnoresAnUnknownObjectivePlace(t *testing.T) {
 	}
 	if len(m.OtherPlaces) != 0 {
 		t.Fatalf("places = %+v", m.OtherPlaces)
+	}
+}
+
+// [docs/specs/visual_sidebar.md] SCENARIO: 26
+func TestRoomMapLeadsToAnObjectiveInAnotherRegionThroughTheTravelRoom(t *testing.T) {
+	t.Parallel()
+	objectives := []world.Objective{
+		{Key: "event", Direction: "It leaves.", Place: "lot"},
+		{Key: "chase", Direction: "Follow it.", Place: "bridge"},
+	}
+	mall := rmRegion("mall", "Mall", false,
+		rmRoom("a", "Mall: Center", false, map[string]ident.RoomID{"south": "lot"}),
+		rmRoom("lot", "Mall: Lot", false, map[string]ident.RoomID{"north": "a"}),
+	)
+	mall.TravelRoom, mall.TravelDirections = "lot", map[ident.RegionID]string{"bridge": "west"}
+	a := harness.New(t, rmWorld("a", []world.Region{mall, rmRegion("bridge", "Bridge", true, rmRoom("street", "Bridge: Street", false, nil))}, objectives...))
+
+	rmSetObjectives(t, a, objectives, map[ident.ObjectiveKey]story.ObjectiveState{"event": rmCurrent()})
+	if body := a.Screen("visual-sidebar"); strings.Contains(body, "Bridge") || strings.Contains(body, "street") {
+		t.Fatalf("the Region shows before its Objective starts: %s", body)
+	}
+	if m := rmMap(t, a); !slices.Equal(m.Ways, []roommap.Way{{From: "a", To: "lot", Route: true}}) {
+		t.Fatalf("ways = %+v", m.Ways)
+	}
+
+	rmSetObjectives(t, a, objectives, map[ident.ObjectiveKey]story.ObjectiveState{"event": rmDone(), "chase": rmCurrent()})
+	m := rmMap(t, a)
+	exit, ok := rmRoomByID(m, "street")
+	lot, _ := rmRoomByID(m, "lot")
+	if !ok || !exit.TravelExit || !exit.Highlight || exit.Name != "Bridge" || exit.Column != lot.Column-1 || exit.Row != lot.Row {
+		t.Fatalf("exit = %+v, lot = %+v", exit, lot)
+	}
+	if want := []roommap.Way{{From: "a", To: "lot", Route: true}, {From: "lot", To: "street", Route: true}}; !slices.Equal(m.Ways, want) {
+		t.Errorf("ways = %+v, want %+v", m.Ways, want)
+	}
+	if len(m.OtherPlaces) != 0 {
+		t.Errorf("other places = %+v", m.OtherPlaces)
+	}
+	if body := a.Screen("visual-sidebar"); !strings.Contains(body, "The way there: Center to Lot, Lot to Bridge. Rooms: Center, Lot.") {
+		t.Errorf("screen reader text: %s", body)
+	}
+
+	rmSetObjectives(t, a, objectives, map[ident.ObjectiveKey]story.ObjectiveState{"event": rmDone(), "chase": rmDone()})
+	if m := rmMap(t, a); len(m.Rooms) != 2 || len(m.OtherPlaces) != 1 || m.OtherPlaces[0].Highlight {
+		t.Errorf("after the Objective: %+v", m)
 	}
 }

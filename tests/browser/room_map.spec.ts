@@ -139,6 +139,14 @@ function prepareGridMap(dir: string): void {
   writeFileSync(worldPath, JSON.stringify(world));
 }
 
+/** Without a Room to travel from, a highlighted place stays in the line below the map. */
+function removeTravelRooms(dir: string): void {
+  const path = join(dir, "worlds/the_pk_girl/map.json");
+  const map = JSON.parse(readFileSync(path, "utf8"));
+  for (const region of map.overworld.regions) delete region.travel_room;
+  writeFileSync(path, JSON.stringify(map));
+}
+
 function prepareLongPlace(dir: string): void {
   const path = join(dir, "worlds/the_pk_girl/map.json");
   const map = JSON.parse(readFileSync(path, "utf8"));
@@ -425,14 +433,14 @@ test("a current Objective highlights its place, and a long line of places wraps 
   await expect(page.locator(".room-map-room[data-room-id='mall_center']")).not.toHaveAttribute("data-highlight", "");
   await expect(page.locator(".room-map-say")).toContainText("The story points to Parking Lot and Langston Bridge.");
   await expect(page.locator(".room-map-room[data-room-id='mall_front']")).toContainText("the story points here");
-  await expect(page.locator(".room-map-svg .room-box-mark.highlight")).toHaveCount(1);
+  await expect(page.locator(".room-map-svg .room-box-mark.highlight")).toHaveCount(2);
 
   const also = page.locator(".room-map-also");
   await expect(page.locator(".room-map-title")).toHaveText("Majesty Mall");
-  await expect(also.locator(".room-map-line").nth(0)).toContainText("Next: Langston Bridge");
-  await expect(also.locator(".room-map-line").nth(1)).toContainText("Other places: ");
-  await expect(also.locator(".room-map-place-highlight").first()).toHaveText(/Langston Bridge\s*, the story points here/);
-  await expect(also.locator(".room-map-place")).toHaveCount(7);
+  await expect(also).toContainText("Other places: ");
+  await expect(also).not.toContainText("Next:");
+  await expect(also).not.toContainText("Langston Bridge");
+  await expect(also.locator(".room-map-place")).toHaveCount(6);
 
   const geometry = await page.evaluate(() => {
     const also = document.querySelector(".room-map-also")!.getBoundingClientRect();
@@ -590,7 +598,7 @@ test("without the map script the box shows the Room list and the places line", n
   await expect(page.locator(".room-map-rooms")).toBeVisible();
   await expect(page.locator(".room-map-room[data-here]")).toContainText("Center");
   await expect(page.locator(".room-map-also")).toBeVisible();
-  await expect(page.locator(".room-map-also")).toContainText("Langston Bridge");
+  await expect(page.locator(".room-map-rooms")).toContainText("Langston Bridge");
   await expect(page.locator(".room-map-say")).toBeAttached();
 });
 
@@ -814,6 +822,7 @@ test("the places line wraps a long place name and scrolls within two rows on a p
       prepareData: (dir) => {
         preparePkGirlAllOpen(dir);
         prepareLongPlace(dir);
+        removeTravelRooms(dir);
       },
     },
   );
@@ -952,4 +961,36 @@ test("the map keeps the keyboard focus across a screen load", needsLayout, async
   await askNow(page);
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.revision)).not.toBe(revision);
   await expect(view).toBeFocused();
+});
+
+// [docs/specs/browser_visual_sidebar.md] SCENARIO: 24
+test("arrows lead from the current Room to the next area, which is an exit of the map", needsLayout, async ({ page, launch }) => {
+  const engine = await launch({}, { prepareData: preparePkGirlAllOpen });
+  await openWithGame(page, engine, "the_pk_girl", "jake_calloway");
+  await mapFitsItsView(page);
+
+  const drawn = await page.evaluate(() => {
+    const boxes: Record<string, DOMRect> = {};
+    const marks = Array.from(document.querySelectorAll(".room-map-svg .room-box-mark"));
+    document.querySelectorAll<HTMLElement>(".room-map-room").forEach((room, i) => {
+      boxes[room.dataset.roomId!] = marks[i].getBoundingClientRect();
+    });
+    const heads = Array.from(document.querySelectorAll(".room-map-route-head")).map((el) => el.getBoundingClientRect());
+    return {
+      heads,
+      center: boxes["mall_center"],
+      lot: boxes["mall_front"],
+      bridge: boxes["roadside"],
+      dashed: Array.from(document.querySelectorAll(".room-map-route-line")).map((el) => getComputedStyle(el).strokeDasharray !== "none"),
+    };
+  });
+  expect(drawn.bridge.right).toBeLessThan(drawn.lot.left);
+  expect(Math.abs(drawn.bridge.top - drawn.lot.top)).toBeLessThan(2);
+  expect(drawn.heads).toHaveLength(2);
+  expect(drawn.dashed).toEqual([false, true]);
+  const [down, west] = drawn.heads;
+  expect(Math.abs(down.bottom - drawn.lot.top)).toBeLessThan(2);
+  expect(down.top).toBeGreaterThanOrEqual(drawn.center.bottom - 1);
+  expect(Math.abs(west.left - drawn.bridge.right)).toBeLessThan(2);
+  expect(west.right).toBeLessThanOrEqual(drawn.lot.left + 1);
 });

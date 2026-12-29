@@ -613,3 +613,71 @@ func TestTheTitleNamesTheRegionOfTheCurrentRoomWhenRegionsShareAMap(t *testing.T
 		}
 	}
 }
+
+func travelWorld() world.World {
+	mall := region("mall", "Mall", false,
+		room("lot", "Mall: Lot", false, map[string]ident.RoomID{"north": "center"}),
+		room("center", "Mall: Center", false, map[string]ident.RoomID{"south": "lot", "west": "parlor"}),
+		room("parlor", "Mall: Parlor", false, map[string]ident.RoomID{"east": "center"}),
+	)
+	mall.TravelRoom, mall.TravelDirections = "lot", map[ident.RegionID]string{"bridge": "west"}
+	bridge := region("bridge", "Bridge", true, room("street", "Bridge: Street", false, nil))
+	bridge.TravelRoom = "street"
+	w := testWorld(mall, bridge)
+	w.Objectives = []world.Objective{{Key: "helicopter", Place: "lot"}, {Key: "chase", Place: "bridge"}}
+	return w
+}
+
+func TestAHighlightedAreaIsAnExitOfTheRoomToTravelFrom(t *testing.T) {
+	t.Parallel()
+	now := func(helicopter, chase story.ObjectiveStatus) story.ObjectiveProgress {
+		return story.ObjectiveProgress{"helicopter": {Status: helicopter}, "chase": {Status: chase}}
+	}
+	t.Run("before the area is known the route ends in the Room", func(t *testing.T) {
+		got := roommap.Build(travelWorld(), []story.SwipeState{state("parlor", now(story.ObjectiveCurrent, story.ObjectiveWaiting))})
+		want := []roommap.Way{{From: "parlor", To: "center", Route: true}, {From: "center", To: "lot", Route: true}}
+		if len(got.Rooms) != 3 || !reflect.DeepEqual(got.Ways, want) || len(got.OtherPlaces) != 0 {
+			t.Fatalf("map = %+v", got)
+		}
+	})
+	t.Run("the area lies on its side of that Room and the route goes on to it", func(t *testing.T) {
+		got := roommap.Build(travelWorld(), []story.SwipeState{state("center", now(story.ObjectiveDone, story.ObjectiveCurrent))})
+		rooms := roomsByID(got)
+		exit, lot := rooms["street"], rooms["lot"]
+		if !exit.TravelExit || !exit.Highlight || exit.Name != "Bridge" || exit.Row != lot.Row || exit.Column != lot.Column-1 {
+			t.Errorf("exit = %+v, lot = %+v", exit, lot)
+		}
+		want := []roommap.Way{{From: "center", To: "lot", Route: true}, {From: "lot", To: "street", Route: true}, {From: "center", To: "parlor"}}
+		if !reflect.DeepEqual(got.Ways, want) {
+			t.Errorf("ways = %+v, want %+v", got.Ways, want)
+		}
+		if len(got.OtherPlaces) != 0 {
+			t.Errorf("other places = %+v", got.OtherPlaces)
+		}
+	})
+	t.Run("a direction counts in reverse", func(t *testing.T) {
+		w := travelWorld()
+		w.Objectives = []world.Objective{{Key: "chase", Place: "mall"}}
+		rooms := roomsByID(roommap.Build(w, []story.SwipeState{state("street", now("", story.ObjectiveCurrent))}))
+		if exit, street := rooms["lot"], rooms["street"]; !exit.TravelExit || exit.Column != street.Column+1 || exit.Row != street.Row {
+			t.Errorf("exit = %+v, street = %+v", exit, street)
+		}
+	})
+	t.Run("an area without a highlight is only named", func(t *testing.T) {
+		got := roommap.Build(travelWorld(), []story.SwipeState{state("center", now(story.ObjectiveDone, story.ObjectiveDone))})
+		if len(got.Rooms) != 3 || !reflect.DeepEqual(got.OtherPlaces, []roommap.OtherPlace{{Name: "Bridge"}}) {
+			t.Errorf("map = %+v", got)
+		}
+	})
+	t.Run("without a visible Room to travel from the area is only named", func(t *testing.T) {
+		for _, from := range []ident.RoomID{"", "center"} {
+			w := travelWorld()
+			w.Map.Regions[0].TravelRoom = from
+			w.Map.Regions[0].Rooms[1].Hidden = true
+			got := roommap.Build(w, []story.SwipeState{state("lot", now(story.ObjectiveDone, story.ObjectiveCurrent))})
+			if len(got.Rooms) != 2 || !reflect.DeepEqual(got.OtherPlaces, []roommap.OtherPlace{{Name: "Bridge", Highlight: true}}) {
+				t.Errorf("travel Room %q: map = %+v", from, got)
+			}
+		}
+	})
+}

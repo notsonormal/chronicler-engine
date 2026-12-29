@@ -108,7 +108,7 @@ And the current Room has no highlight
 Given a Game whose World has many other visible Regions
 When the dashboard is loaded
 Then the name of the current Region stands above the map
-And below it "Next:" lists the places that the story points to, and "Other places:" the rest
+And below it "Other places:" lists the areas that the map does not draw
 And the line wraps onto more than one line
 And the line's top stays below the map view and inside the box
 ```
@@ -161,7 +161,7 @@ And each label fits inside its Room box, not cut off
 Given the browser cannot load dashboard-room-map.js
 When the dashboard is loaded
 Then the box shows the Room list with the current Room marked here
-And the box shows the "Next:" and "Other places:" lines
+And the list holds the next area, and the box shows the "Other places:" line
 And no drawn map is added
 And the empty map view element is hidden
 ```
@@ -226,7 +226,7 @@ Then those names stay on one line
 #### Scenario 19: A long place name wraps and the places line scrolls within two rows on a phone
 
 ```gherkin
-Given a Game whose World has many other visible Regions and one has a long name
+Given a Game whose World has many other visible Regions, one with a long name, and no Travel Room
 When the dashboard is loaded at a desktop window
 Then the places line wraps the long name without overflowing sideways
 When the window is 390 by 844
@@ -270,4 +270,14 @@ And moving the held pointer does not move the map
 Given a Game whose map is larger than its box and has the keyboard focus
 When the screen loads the sidebar again
 Then the map still has the focus
+```
+
+#### Scenario 24: Arrows lead from the current Room to the next area, which is an exit of the map
+
+```gherkin
+Given a Game whose current Objective names a Region to the west, and whose current Room joins the Travel Room
+When the dashboard is loaded
+Then the map draws the Region as one box to the west of the Travel Room
+And an arrow points from the current Room to the Travel Room
+And a dashed arrow points from there to the Region
 ```

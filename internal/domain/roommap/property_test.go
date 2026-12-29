@@ -65,9 +65,20 @@ func randomMap(rt *rapid.T) generatedMap {
 		}
 		regions[ri].Rooms = rooms
 	}
+	for ri := range regions {
+		regions[ri].TravelRoom = rapid.SampledFrom(allIDs).Draw(rt, fmt.Sprintf("travelRoom%d", ri))
+		if side := rapid.SampledFrom([]string{"", "north", "south", "east", "west"}).Draw(rt, fmt.Sprintf("travelSide%d", ri)); side != "" {
+			regions[ri].TravelDirections = map[ident.RegionID]string{rapid.SampledFrom(regions).Draw(rt, fmt.Sprintf("travelTo%d", ri)).ID: side}
+		}
+	}
 	w := testWorld(regions...)
+	places := []string{"", string(rapid.SampledFrom(regions).Draw(rt, "Region as place").ID), string(rapid.SampledFrom(allIDs).Draw(rt, "Room as place"))}
+	w.Objectives = []world.Objective{
+		{Key: "one", Place: rapid.SampledFrom(places).Draw(rt, "place one")},
+		{Key: "two", Place: rapid.SampledFrom(places).Draw(rt, "place two")},
+	}
 	current := allIDs[rapid.IntRange(0, len(allIDs)-1).Draw(rt, "current")]
-	st := state(string(current))
+	st := state(string(current), story.ObjectiveProgress{"one": {Status: story.ObjectiveCurrent}, "two": {Status: story.ObjectiveCurrent}})
 	addedCount := rapid.IntRange(0, 2).Draw(rt, "added")
 	if addedCount > 0 {
 		st.AddedRooms = map[ident.RoomID]story.AddedRoom{}
@@ -211,7 +222,7 @@ func TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers(t *testing.T) {
 		here := g.states[0].CurrentRoomID
 		var before, after []story.SwipeState
 		if rapid.Bool().Draw(rt, "the story adds it") {
-			later := state(string(here))
+			later := state(string(here), g.states[0].Objectives)
 			later.AddedRooms = maps.Clone(g.states[0].AddedRooms)
 			if later.AddedRooms == nil {
 				later.AddedRooms = map[ident.RoomID]story.AddedRoom{}
@@ -241,10 +252,71 @@ func TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers(t *testing.T) {
 		old, now := roommap.Build(g.world, before), roomsByID(roommap.Build(g.world, after))
 		for _, p := range old.Rooms {
 			for _, q := range old.Rooms {
+				// A travel exit goes where the Rooms leave space.
+				if p.TravelExit || q.TravelExit {
+					continue
+				}
 				if cmp.Compare(p.Column, q.Column) != cmp.Compare(now[p.ID].Column, now[q.ID].Column) ||
 					cmp.Compare(p.Row, q.Row) != cmp.Compare(now[p.ID].Row, now[q.ID].Row) {
 					rt.Fatalf("%s and %s changed their order:\n%+v\n%+v", p.ID, q.ID, old.Rooms, now)
 				}
+			}
+		}
+	})
+}
+
+func TestPropertyATravelExitKeepsTheOrderOfTheRooms(t *testing.T) {
+	t.Parallel()
+	rapid.Check(t, func(rt *rapid.T) {
+		g := randomMap(rt)
+		now := roomsByID(roommap.Build(g.world, g.states))
+		g.world.Objectives = nil
+		old := roommap.Build(g.world, g.states)
+		for _, p := range old.Rooms {
+			for _, q := range old.Rooms {
+				if cmp.Compare(p.Column, q.Column) != cmp.Compare(now[p.ID].Column, now[q.ID].Column) ||
+					cmp.Compare(p.Row, q.Row) != cmp.Compare(now[p.ID].Row, now[q.ID].Row) {
+					rt.Fatalf("%s and %s changed their order:\n%+v\n%+v", p.ID, q.ID, old.Rooms, now)
+				}
+			}
+		}
+	})
+}
+
+func TestPropertyTheRouteLeadsFromTheCurrentRoomToEachHighlightThatWaysReach(t *testing.T) {
+	t.Parallel()
+	rapid.Check(t, func(rt *rapid.T) {
+		g := randomMap(rt)
+		m := roommap.Build(g.world, g.states)
+		rooms := roomsByID(m)
+		onRoute := map[ident.RoomID]bool{g.states[0].CurrentRoomID: true}
+		leaves := map[ident.RoomID]bool{}
+		for _, way := range m.Ways {
+			if !way.Route {
+				continue
+			}
+			if !onRoute[way.From] || onRoute[way.To] {
+				rt.Fatalf("route way %+v does not go on from the current Room: %+v", way, m.Ways)
+			}
+			onRoute[way.To] = true
+			leaves[way.From], leaves[way.To] = false, true
+		}
+		for id, last := range leaves {
+			if last && !rooms[id].Highlight {
+				rt.Fatalf("the route ends in %s, which has no highlight: %+v", id, m.Ways)
+			}
+		}
+		reached := map[ident.RoomID]bool{g.states[0].CurrentRoomID: true}
+		for range m.Rooms {
+			for _, way := range m.Ways {
+				if reached[way.From] || reached[way.To] {
+					reached[way.From], reached[way.To] = true, true
+				}
+			}
+		}
+		for _, r := range m.Rooms {
+			if r.Highlight && reached[r.ID] && !onRoute[r.ID] {
+				rt.Fatalf("no route to %s: %+v", r.ID, m.Ways)
 			}
 		}
 	})

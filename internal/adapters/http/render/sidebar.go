@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/roommap"
 )
 
@@ -70,14 +71,27 @@ func roomMapScreenReaderText(m roommap.Map) string {
 	if len(points) > 0 {
 		fmt.Fprintf(&b, " The story points to %s.", strings.Join(points, " and "))
 	}
-	names := make([]string, len(m.Rooms))
-	for i, room := range m.Rooms {
-		names[i] = room.Name
+	names := map[ident.RoomID]string{}
+	var rooms []string
+	for _, room := range m.Rooms {
+		names[room.ID] = room.Name
+		if !room.TravelExit {
+			rooms = append(rooms, room.Name)
+		}
 	}
-	if len(names) == 0 {
+	var steps []string
+	for _, way := range m.Ways {
+		if way.Route {
+			steps = append(steps, names[way.From]+" to "+names[way.To])
+		}
+	}
+	if len(steps) > 0 {
+		fmt.Fprintf(&b, " The way there: %s.", strings.Join(steps, ", "))
+	}
+	if len(rooms) == 0 {
 		b.WriteString(" Rooms: none.")
 	} else {
-		fmt.Fprintf(&b, " Rooms: %s.", strings.Join(names, ", "))
+		fmt.Fprintf(&b, " Rooms: %s.", strings.Join(rooms, ", "))
 	}
 	if len(m.OtherPlaces) > 0 {
 		places := make([]string, len(m.OtherPlaces))

@@ -6,6 +6,7 @@
   const EDGE = 4;
   const FADE = 30;
   const KEY_STEP = 40;
+  const ARROW = 10;
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   const WRAP_AT_14 = 130;
@@ -154,11 +155,12 @@
         col: Number(el.dataset.column),
         row: Number(el.dataset.row),
         here: el.hasAttribute("data-here"),
-        highlight: el.hasAttribute("data-highlight")
+        highlight: el.hasAttribute("data-highlight"),
+        exit: el.hasAttribute("data-travel-exit")
       };
     });
     const ways = Array.from(root.querySelectorAll(".room-map-way")).map(function (el) {
-      return { from: el.dataset.wayFrom, to: el.dataset.wayTo };
+      return { from: el.dataset.wayFrom, to: el.dataset.wayTo, route: el.hasAttribute("data-route") };
     });
     const cols = rooms.length ? Math.max.apply(null, rooms.map(function (room) { return room.col; })) + 1 : 0;
     const rows = rooms.length ? Math.max.apply(null, rooms.map(function (room) { return room.row; })) + 1 : 0;
@@ -207,6 +209,38 @@
     const el = document.createElementNS(SVG_NS, name);
     for (const key in attrs) el.setAttribute(key, attrs[key]);
     return el;
+  }
+
+  /** Where the line between the middles of two boxes crosses the edge of the first. */
+  function edgePoint(box, other) {
+    const x = box.l + box.w / 2;
+    const y = box.t + box.h / 2;
+    const dx = other.l + other.w / 2 - x;
+    const dy = other.t + other.h / 2 - y;
+    const share = Math.min(dx ? box.w / 2 / Math.abs(dx) : Infinity, dy ? box.h / 2 / Math.abs(dy) : Infinity);
+    return { x: x + dx * share, y: y + dy * share };
+  }
+
+  function drawRoute(g, from, to) {
+    const start = edgePoint(from, to);
+    const tip = edgePoint(to, from);
+    const length = Math.hypot(tip.x - start.x, tip.y - start.y);
+    if (!length) return;
+    const ux = (tip.x - start.x) / length;
+    const uy = (tip.y - start.y) / length;
+    const head = Math.min(ARROW, length);
+    const neck = { x: tip.x - ux * head, y: tip.y - uy * head };
+    const side = head * 0.65;
+    g.appendChild(svgElement("line", {
+      class: "room-map-route-line" + (to.exit ? " exit" : ""),
+      x1: start.x, y1: start.y, x2: neck.x, y2: neck.y
+    }));
+    g.appendChild(svgElement("path", {
+      class: "room-map-route-head",
+      d: "M" + tip.x + " " + tip.y +
+        "L" + (neck.x - uy * side) + " " + (neck.y + ux * side) +
+        "L" + (neck.x + uy * side) + " " + (neck.y - ux * side) + "Z"
+    }));
   }
 
   function shift() {
@@ -343,6 +377,10 @@
       const a = byId.get(way.from);
       const b = byId.get(way.to);
       if (!a || !b) continue;
+      if (way.route) {
+        drawRoute(g, a, b);
+        continue;
+      }
       g.appendChild(svgElement("line", {
         class: "room-map-way-line",
         x1: a.l + a.w / 2,

@@ -245,3 +245,19 @@ Then the map shows the words "On the Road"
 And the map holds no `room-map-room` item and no `room-map-way` item
 And the line of places lists the highlighted place first
 ```
+
+#### Scenario 26: The map leads to an Objective in another Region through the Travel Room
+
+```gherkin
+Given a World whose current Region has a Travel Room and says that a hidden Region lies to its west
+And an Objective that names the Travel Room, and a later one that names the hidden Region
+When the first Objective is current
+Then the ways from the current Room to that Room are marked as the route
+And the response body does not name the hidden Region
+When the first Objective is done and the later one is current
+Then the hidden Region is one highlighted box on the map, west of the Travel Room
+And the route goes on to that box, and the text for a screen reader tells it
+And the line of places does not list the Region
+When the later Objective is done
+Then the Region is only in the line of places, without highlight
+```

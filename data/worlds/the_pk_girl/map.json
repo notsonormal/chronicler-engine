@@ -6,6 +6,8 @@
             {
                 "id": "majesty_mall",
                 "name": "Majesty Mall",
+                "travel_room": "mall_front",
+                "travel_directions": { "langston_bridge": "west" },
                 "rooms": [
                     {
                         "id": "mall_front",
@@ -72,6 +74,7 @@
             {
                 "id": "langston_bridge",
                 "name": "Langston Bridge",
+                "travel_room": "roadside",
                 "rooms": [
                     {
                         "id": "roadside",
@@ -115,6 +118,7 @@
             {
                 "id": "grey_building",
                 "name": "The Grey Building and its Cellar",
+                "travel_room": "roadside",
                 "rooms": [
                     {
                         "id": "security_check",
@@ -169,6 +173,7 @@
             {
                 "id": "monikas_house",
                 "name": "Monika's House",
+                "travel_room": "monikas_front",
                 "rooms": [
                     {
                         "id": "monikas_front",
@@ -236,6 +241,7 @@
             {
                 "id": "ethans_building",
                 "name": "Ethan's Building",
+                "travel_room": "front_of_ethans",
                 "rooms": [
                     {
                         "id": "front_of_ethans",
@@ -265,6 +271,7 @@
             {
                 "id": "plaza_district",
                 "name": "Plaza District",
+                "travel_room": "intersection",
                 "rooms": [
                     {
                         "id": "intersection",
@@ -330,6 +337,7 @@
             {
                 "id": "stein_estate",
                 "name": "The Stein Estate",
+                "travel_room": "gate_entrance",
                 "rooms": [
                     {
                         "id": "gate_entrance",
@@ -371,6 +379,7 @@
             {
                 "id": "industrial_site",
                 "name": "Gammex Industrial Site",
+                "travel_room": "outside_the_site",
                 "rooms": [
                     {
                         "id": "outside_the_site",
@@ -409,6 +418,7 @@
             {
                 "id": "wautomec_valley",
                 "name": "Wautomec Valley",
+                "travel_room": "valley_road",
                 "rooms": [
                     {
                         "id": "valley_road",
@@ -439,6 +449,7 @@
             {
                 "id": "research_complex",
                 "name": "R.O.S.A. Research Complex",
+                "travel_room": "valley_road",
                 "rooms": [
                     {
                         "id": "facility_entrance",

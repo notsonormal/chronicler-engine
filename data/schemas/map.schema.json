@@ -22,6 +22,15 @@
                 "type": "boolean",
                 "default": false
               },
+              "travel_room": {
+                "description": "The Room from which the Persona leaves for places off the local Room map, such as where a motorcycle is parked. It can be a Room of another Region that shares the map.",
+                "type": "string"
+              },
+              "travel_directions": {
+                "description": "The compass side on which another Region lies, by Region id. A direction also counts in reverse. Leave out what the story does not say.",
+                "type": "object",
+                "additionalProperties": { "enum": ["north", "south", "east", "west"] }
+              },
               "rooms": {
                 "type": "array",
                 "items": {
