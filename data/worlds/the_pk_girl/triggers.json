@@ -13,7 +13,7 @@
         "key": "helicopter_leaves",
         "narration": {
             "name": "The Helicopter",
-            "narration_prompt": "{{user}} comes too late. In this order:\n1. The two men push Cassie into the white helicopter and climb in after her.\n2. It lifts off before anyone can reach it, and flies west toward Langston Bridge.\n3. Laurie begs {{user}} to follow it on his motorcycle. It seats two, so the shorter girl stays behind.\n4. The last words are hers: \"Be careful, Laurie!\"\n\nStop there, before he starts the engine. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} comes too late. In this order:\n1. The two men push Cassie into the white helicopter and climb in after her.\n2. It lifts off before anyone can reach it, and flies west toward Langston Bridge.\n3. Laurie says aloud where it is heading, Langston Bridge, and begs {{user}} to follow it on his motorcycle. It seats two, so the shorter girl stays behind.\n4. The last words are hers: \"Be careful, Laurie!\"\n\nStop there, before he starts the engine. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "room_id": "mall_front",
@@ -24,6 +24,14 @@
         "nudge": "If {{user}} is still inside the mall, the beat of the rotors outside grows louder, and Laurie pulls at his arm: there is no time left. If he is away from the mall, the white helicopter rises where he can see it and flies west toward Langston Bridge with Cassie on board. Laurie begs him to follow it on his motorcycle, which seats two, and her friend stays behind and calls: \"Be careful, Laurie!\"",
         "repeat": false,
         "objective": "the_helicopter",
+        "after": 1,
+        "every": 2
+    },
+    {
+        "key": "follow_it_to_the_bridge",
+        "nudge": "If {{user}} has not set off after the white helicopter yet, Laurie will not wait any longer, not for the police either. She tells him that it was heading for Langston Bridge and that they can still catch up with it there on his motorcycle, and she pulls him toward it. If he is already on the way, leave this out.",
+        "repeat": false,
+        "objective": "the_chase",
         "after": 1,
         "every": 2
     },
