@@ -18,22 +18,17 @@
     laurie_suggests_ethan: "Laurie suggests Ethan", laurie_phones_ethan: "Laurie phones Ethan", ethan_phones_laurie: "Ethan phones Laurie",
     check_on_laurie_at_ethans: "Check on Laurie at Ethan's",
   };
-  const CHAPTERS = [["an_evening_at_the_mall", "1 · An Evening of Incident"], ["the_run", "2 · The Rescue"],
-    ["ethan_and_rosa", "3 · Friends and Clues"], ["the_night_meeting", "4 · The Night Meeting"],
-    ["the_empty_chair", "5 · Missing"], ["the_valley_road", "6 · The Valley"]];
 
   function shipped(key) {
     const d = clone(window.PW_DATA[key]);
     const rooms = d.regions.flatMap((r) => r.rooms.map((x) => ({ ...x, region: r.id, pos: d.pos[x.id] })));
     const regions = d.regions.map(({ rooms: _, ...r }) => r);
-    let chapter = "";
     d.objectives.forEach((o) => {
-      chapter = CHAPTERS.find(([k]) => k === o.key)?.[1] || chapter;
-      Object.assign(o, { name: NAMES[o.key] || words(o.key), chapter, needs: o.needs || [], material: o.material || [], shows: o.shows || [] });
+      Object.assign(o, { name: o.name || NAMES[o.key] || words(o.key), needs: o.needs || [], material: o.material || [], shows: o.shows || [] });
     });
     d.triggers.forEach((t) => {
       t.kind = t.narration ? "event" : "nudge";
-      t.name = t.narration?.name || NAMES[t.key] || words(t.key);
+      t.name = t.narration?.name || t.label || NAMES[t.key] || words(t.key);
       t.text = t.narration?.narration_prompt || t.nudge;
       t.loads = { characters: t.loads?.characters || [], lore: t.loads?.lore || [] };
     });
@@ -126,7 +121,7 @@
     const need = (type, list, tests) => list.flatMap((x) => { const miss = tests.filter(([, has]) => !has(x)).map(([n]) => n); return miss.length ? [[type, x.id || x.key, "no " + miss.join(", no ")]] : []; });
     const name = ["name", (x) => x.name];
     add("A Game cannot start yet", "A Game starts from a Scenario. It needs a Room and an opening text.",
-      S.scenarios.length ? need("scenario", S.scenarios, [["Room", (x) => x.starting_room_id], ["opening text", (x) => x.text]]) : [["world", S.world.id, "There is no Scenario yet"]], "todo");
+      S.scenarios.length ? need("scenario", S.scenarios, [["Room", (x) => x.starting_room_id || S.world.no_map], ["opening text", (x) => x.text]]) : [["world", S.world.id, "There is no Scenario yet"]], "todo");
     add("Not finished", "These still have an empty part.", [
       ...need("world", [S.world], [name, ["story frame", (x) => x.story_frame]]), ...need("scenario", S.scenarios, [name]), ...need("region", S.regions, [name]),
       ...need("room", S.rooms, [name, ["description", (x) => x.description]]),
@@ -135,6 +130,8 @@
       ...need("character", S.characters, [name, ["looks or personality", (x) => x.description || x.personality], ["way into the story", (x) => x.mode === "always_on" || x.keys?.length || PW.links("character", x.id).length]]),
       ...need("lore", S.lore, [name, ["text", (x) => x.text], ["way into the story", (x) => x.mode === "always_on" || x.keys?.length || PW.links("lore", x.key).length]]),
     ], "todo");
+    add("These Objectives never start", "They wait for nothing, and no Scenario starts them.",
+      S.objectives.filter((o) => !o.needs.length && S.scenarios.length && S.scenarios.every((s) => s.objectives.length && !s.objectives.includes(o.key))).map((o) => ["objective", o.key, "in no Scenario"]), "todo");
     add("A stuck player gets no help", "No arrow on the map, no Nudge that repeats, and no late Event that moves the story on.",
       S.objectives.filter((o) => !PW.pulls(o).length).map((o) => ["objective", o.key, PW.scenesOf(o.key).some((t) => t.kind === "nudge") ? "one Nudge, once" : "nothing"]));
     add("An Event waits in a place that nothing points to", "Its Objective sends the player somewhere else, or nowhere.",
@@ -246,7 +243,7 @@
   // ---- forms ----
   const chip = (type, id, extra = "") => `<button type="button" class="pw-chip pw-${type}" data-act="select" data-type="${type}" data-id="${esc(id)}">${icon(type, id)}${esc(PW.nameOf(type, id))}</button>${extra}`;
   const icon = (type, id) => {
-    if (type === "character") { const c = PW.get(type, id); return c?.image ? `<img src="${c.image}" alt="">` : ""; }
+    if (type === "character") return PW.face(id);
     if (type === "trigger") return `<i class="pw-dot pw-${PW.get(type, id)?.kind}"></i>`;
     return `<i class="pw-dot pw-dot-${type}"></i>`;
   };
@@ -275,15 +272,15 @@
     world: (w) => field("Name", input("name", w.name, "My World")) + field("What this World is", area("description", w.description, 4, "A city, a season, and the people in it."), "You see this when you start a Game, and the narrator reads it on every turn. The first words of the story are in a Scenario.") +
       field("Story frame", area("story_frame", w.story_frame, 5, "What kind of story is this? What does not fit?"), "The narrator reads this on every turn.") +
       field("Writing style", area("writing_style", w.writing_style, 2, "Leave empty for the normal style.")) +
-      `<div class="pw-two">${field("Person", select("narrative_perspective", [["second", "You (second person)"], ["third", "He or she (third person)"], ["first", "I (first person)"]], w.narrative_perspective))}${field("Tense", select("narrative_tense", [["present", "Present"], ["past", "Past"]], w.narrative_tense))}</div>`,
-    scenario: (s) => field("Name", input("name", s.name, "The first evening")) + field("The player starts in", place("starting_room_id", s.starting_room_id, "Choose a Room", false)) +
+      `<div class="pw-two">${field("Person", select("narrative_perspective", [["second", "You (second person)"], ["third", "He or she (third person)"], ["first", "I (first person)"]], w.narrative_perspective))}${field("Tense", select("narrative_tense", [["present", "Present"], ["past", "Past"]], w.narrative_tense))}</div><label class="pw-check"><input type="checkbox" data-path="no_map"${w.no_map ? " checked" : ""}> This World has no map. The story does not depend on where the player stands</label>`,
+    scenario: (s) => field("Name", input("name", s.name, "The first evening")) + (PW.S.world.no_map ? "" : field("The player starts in", place("starting_room_id", s.starting_room_id, "Choose a Room", false))) +
       field("Opening text", area("text", s.text, 7, "The first thing that the player reads.")) +
       field("What is true at the start", area("start_premise", s.start_premise, 4, "Who does the player know? What has already happened?"), "Only the narrator reads this.") +
       `<div class="pw-field"><span>Who is there</span>${chips("characters", "character", s.characters, "Character")}</div><div class="pw-field"><span>The story starts at</span>${chips("objectives", "objective", s.objectives, "Objective")}</div>`,
     region: (r) => field("Name", input("name", r.name, "The harbour")) + `<label class="pw-check"><input type="checkbox" data-path="hidden"${r.hidden ? " checked" : ""}> Keep this Region off the map until the story reaches it</label>
       <div class="pw-field"><span>Rooms</span><div class="pw-chips">${PW.S.rooms.filter((x) => x.region === r.id).map((x) => chip("room", x.id)).join("")}<button type="button" class="pw-add" data-act="add-room" data-region="${r.id}">+ Room</button></div></div>
       ${field("Players arrive at", place("travel_room", r.travel_room, "The first Room", false))}
-      <div class="pw-field"><span>Can happen anywhere here</span>${PW.S.triggers.filter((t) => t.region_id === r.id).map(sceneRow).join("") || "<p class='pw-none'>Nothing</p>"}${addButtons(`data-region="${r.id}"`)}</div>`,
+      <div class="pw-field"><span>What can happen here, in story order</span>${byStory(PW.S.triggers.filter((t) => t.region_id === r.id || PW.get("room", t.room_id)?.region === r.id)).map(sceneRow).join("") || "<p class='pw-none'>Nothing</p>"}${addButtons(`data-region="${r.id}"`)}</div>`,
     room: (r) => {
       const sides = [...new Set(["north", "east", "south", "west", "up", "down", ...Object.keys(r.exits)])];
       const lost = Object.entries(r.exits).filter(([side, to]) => to && !new RegExp(`\\b${side}`, "i").test(r.description || "") && !(r.description || "").toLowerCase().includes(roomLabel(PW.get("room", to)).toLowerCase()));
@@ -294,17 +291,17 @@
     },
     character: (c) => `${c.image ? `<img class="pw-portrait" src="${c.image}" alt="">` : ""}` + field("Name", input("name", c.name, "Anna")) + field("Looks", area("description", c.description, 3)) + field("Personality", area("personality", c.personality, 3)) + field("Secrets", area("secrets", c.secrets, 3), "The narrator keeps these from the player until the story shows them.") +
       field("The narrator knows this Character", select("mode", [["always_on", "All the time"], ["keyed", "Only once an Event, a Scenario or a word brings them in"]], c.mode)) + (c.mode === "keyed" ? field("Words that bring them in", input("keys", (c.keys || []).join(", "), "Names or descriptions, with commas")) : "") +
-      `<div class="pw-field"><span>Events and Scenarios with ${esc(c.name || "this Character")}</span>${PW.byStory(PW.S.triggers.filter((t) => t.loads.characters.includes(c.id) || t.character_id === c.id)).map(sceneRow).join("")}<div class="pw-chips">${PW.S.scenarios.filter((x) => x.characters.includes(c.id)).map((x) => chip("scenario", x.id)).join("")}</div>${PW.links("character", c.id).length ? "" : `<p class='pw-none'>None. ${c.mode === "always_on" ? "The narrator can use this Character at any time." : c.keys?.length ? "Only the words above bring this Character in." : "Nothing brings this Character in yet."}</p>`}</div>`,
+      `<div class="pw-field"><span>In the story</span><div class="pw-chips">${PW.about("character", c.id).filter(([t]) => t === "objective" || t === "lore").map(([t, i]) => chip(t, i)).join("")}</div>${PW.byStory(PW.about("character", c.id).filter(([t]) => t === "trigger").map(([, i]) => PW.get("trigger", i))).map(sceneRow).join("")}<div class="pw-chips">${PW.S.scenarios.filter((x) => x.characters.includes(c.id)).map((x) => chip("scenario", x.id)).join("")}</div>${PW.about("character", c.id).length ? "" : `<p class='pw-none'>None. ${c.mode === "always_on" ? "The narrator can use this Character at any time." : c.keys?.length ? "Only the words above bring this Character in." : "Nothing brings this Character in yet."}</p>`}</div>`,
     lore: (l) => field("Name", input("name", l.name, "The old mill")) + field("Text", area("text", l.text, 9, "Facts that the narrator needs.")) + field("The narrator knows this", select("mode", [["always_on", "All the time"], ["keyed", "Only once something below brings it in"]], l.mode)) +
-      (l.mode === "keyed" ? field("Words that bring it in", input("keys", (l.keys || []).join(", "), "None")) + `<div class="pw-field"><span>What brings it in</span><div class="pw-chips">${PW.links("lore", l.key).map(([t, i]) => chip(t, i)).join("") || "<p class='pw-none'>Nothing yet</p>"}<button type="button" class="pw-add" data-act="add-trigger" data-kind="event" data-lore="${l.key}">+ Event that brings it in</button></div><small>To tell it when the player enters a Room, add an Event in that Room. From then on, the narrator keeps it in mind.</small></div>` : ""),
+      (l.mode === "keyed" ? field("Words that bring it in", input("keys", (l.keys || []).join(", "), "None")) + `<div class="pw-field"><span>What brings it in</span><div class="pw-chips">${PW.links("lore", l.key).map(([t, i]) => chip(t, i)).join("") || "<p class='pw-none'>Nothing yet</p>"}<button type="button" class="pw-add" data-act="add-trigger" data-kind="event" data-lore="${l.key}">+ New Event that brings it in</button><select class="pw-addlink" data-into="${l.key}" aria-label="Event that is already there"><option value="">+ Event that is already there</option>${options(PW.byStory(PW.S.triggers.filter((t) => !t.loads.lore.includes(l.key))).map((t) => [t.key, t.name || "No name yet"]), null)}</select></div><small>To tell it when the player enters a Room, add an Event in that Room. From then on, the narrator keeps it in mind.</small></div>` : ""),
     objective: (o) => {
       const ends = PW.endsBy(o), pulls = PW.pulls(o);
       const radio = (v, label, body, mark = "") => `<div class="pw-option${ends === v ? " on" : ""}"><label class="pw-check"><input type="radio" name="ends" data-ends="${v}"${ends === v ? " checked" : ""}> ${label} ${mark}</label>${ends === v ? body : ""}</div>`;
       return field("Name", input("name", o.name, "Find the key")) + field("What is going on now", area("direction", o.direction, 5, "Who wants what, and why now?"), "The narrator reads this on every turn while this Objective is current. The player never does: to tell him the goal, add an Event in which somebody says it.") +
-        `<div class="pw-field"><span>Comes after</span>${chips("needs", "objective", o.needs, "Objective")}</div>
+        `<div class="pw-field"><span>Comes after</span>${chips("needs", "objective", o.needs, "Objective")}</div><div class="pw-field"><span>Comes next</span><div class="pw-chips">${PW.S.objectives.filter((x) => x.needs.includes(o.key)).map((x) => chip("objective", x.key)).join("")}${PW.nextButtons(o)}</div></div>
         <div class="pw-field"><span>It ends when</span>${radio("event", "an Event happens", select("done_by", [["", "Choose an Event"], ...PW.S.triggers.filter((t) => t.kind === "event" && (t.objective === o.key || t.key === o.done_by)).map((t) => [t.key, t.name])], o.done_by) + "<small>The scene itself is the end.</small>")}${radio("ai", "this is true in the story", area("done_when", o.done_when, 3, "The player has found the key.") + "<small>The AI reads the story after every turn and checks this.</small>")}</div>
-        ${field("The arrow on the player's map leads to", place("place", o.place, "Nowhere"))}<div class="pw-field"><span>The player's map also shows</span>${chips("shows", "room", o.shows, "Room")}</div>
-        <div class="pw-field"><span>If the player is stuck</span>${pulls.length ? `<p class="pw-ok">${pulls.map(esc).join(" · ")}</p>` : `<p class="pw-warn">Nothing helps yet. A Nudge that repeats is the usual help: somebody gives a hint every few turns. An arrow on the map also helps.</p><div class="pw-row"><button type="button" class="pw-add" data-act="add-trigger" data-kind="nudge" data-objective="${o.key}" data-after="3" data-every="3">+ Nudge that repeats</button></div>`}</div>
+        ${PW.S.world.no_map ? "" : `${field("The arrow on the player's map leads to", place("place", o.place, "Nowhere"))}<div class="pw-field"><span>The player's map also shows</span>${chips("shows", "room", o.shows, "Room")}</div>`}
+        <div class="pw-field"><span>If the player is stuck</span>${pulls.length ? `<p class="pw-ok">${pulls.map(esc).join(" · ")}</p>` : `<p class="pw-warn">Nothing helps yet. A Nudge that repeats is the usual help: somebody gives a hint every few turns.${PW.S.world.no_map ? "" : " An arrow on the map also helps."}</p><div class="pw-row"><button type="button" class="pw-add" data-act="add-trigger" data-kind="nudge" data-objective="${o.key}" data-after="3" data-every="3">+ Nudge that repeats</button></div>`}</div>
         <div class="pw-field"><span>What happens while it is current</span>${PW.scenesOf(o.key).map(sceneRow).join("") || "<p class='pw-none'>Nothing yet</p>"}${addButtons(`data-objective="${o.key}"`)}</div>
         <div class="pw-field"><span>Lore that the narrator learns now</span>${chips("material", "lore", o.material, "Lore")}</div>`;
     },
@@ -312,7 +309,7 @@
       const ends = PW.S.objectives.find((o) => o.key === t.objective), endOf = PW.S.objectives.find((o) => o.done_by === t.key);
       return `<div class="pw-seg"><button type="button" data-act="kind" data-kind="event" class="${t.kind === "event" ? "on" : ""}">Event<small>The narrator tells this scene</small></button><button type="button" data-act="kind" data-kind="nudge" class="${t.kind === "nudge" ? "on" : ""}"${endOf ? " disabled" : ""}>Nudge<small>${endOf ? `Not possible: it ends “${esc(endOf.name || "this Objective")}”` : "A hint in the next reply"}</small></button></div>` +
         field("Name", input("name", t.name, "The lights go out")) +
-        `<div class="pw-sentence"><h4>When</h4><p>the current Objective is ${select("objective", [["", "any"], ...PW.S.objectives.map((o) => [o.key, o.name || "No name yet"])], t.objective)}</p><p>for at least <input type="number" min="0" aria-label="Turns" data-path="after" id="f-after" value="${t.after || 0}"${t.objective ? "" : " disabled"}> turns</p><p>and the player is ${place("where", t.room_id || t.region_id, "anywhere")}</p>
+        `<div class="pw-sentence"><h4>When</h4><p>the current Objective is ${select("objective", [["", "any"], ...PW.S.objectives.map((o) => [o.key, o.name || "No name yet"])], t.objective)}</p><p>for at least <input type="number" min="0" aria-label="Turns" data-path="after" id="f-after" value="${t.after || 0}"${t.objective ? "" : " disabled"}> turns</p>${PW.S.world.no_map ? "" : `<p>and the player is ${place("where", t.room_id || t.region_id, "anywhere")}</p>`}
         <p>and ${select("meeting", [["", "it does not matter who the player has met"], ...PW.S.characters.flatMap((c) => [["Eq0:" + c.id, `the player has not met ${c.name || "?"} yet`], ["Gte1:" + c.id, `the player has met ${c.name || "?"}`]])], t.character_id ? (t.requirement.operator === "Eq" ? "Eq0:" : "Gte1:") + t.character_id : "")}</p>
         <h4>Then</h4>${area("text", t.text, 9, t.kind === "event" ? "What happens, in order." : "What somebody says or does.")}
         <h4>How often</h4>${t.kind === "nudge" ? `<p><select aria-label="How often" data-path="repeats" id="f-repeats">${options([["", "once"], ["1", "again and again"]], t.every ? "1" : "")}</select>${t.every ? ` every <input type="number" min="1" aria-label="Turns between" data-path="every" id="f-every" value="${t.every}"> turns` : ""}</p>` : "<p>once</p>"}</div>
@@ -335,7 +332,7 @@
   // ---- changes ----
   let made = 0;
   const newKey = (stem) => `new_${stem}_${++made}`;
-  PW.select = (type, id) => { PW.sel = type && type !== "world" ? { type, id } : null; PW.ui.gaps = PW.ui.fromList = false; };
+  PW.select = (type, id) => { PW.sel = type && type !== "world" && PW.get(type, id) ? { type, id } : null; PW.ui.gaps = PW.ui.fromList = false; };
   // The moment of the story that the map shows follows from what is chosen. There is no second state to leave.
   PW.moment = () => (PW.sel?.type === "objective" ? PW.sel.id : PW.sel?.type === "trigger" ? PW.get("trigger", PW.sel.id)?.objective || "" : "");
   const SIDE = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0], up: [0, -1], down: [0, 1] };
@@ -369,12 +366,14 @@
       if (base) PW.connect(from, side, id);
       return id;
     },
-    objective(after) {
-      const all = PW.S.objectives, key = newKey("objective"), last = after || all.at(-1)?.key, at = all.findIndex((o) => o.key === last) + 1;
+    // After another Objective it steps in between, or it stands beside what already comes next. With no other one it waits for nothing.
+    objective(last, beside) {
+      const all = PW.S.objectives, key = newKey("objective"), at = last ? all.findIndex((o) => o.key === last) + 1 : all.length;
       // What came after the older Objective now comes after the new one.
-      all.forEach((o) => (o.needs = o.needs.map((k) => (k === last ? key : k))));
-      all.splice(at, 0, { key, name: "", direction: "", done_when: "", needs: last ? [last] : [], material: [], shows: [], chapter: all[at - 1]?.chapter || "" });
-      if (!last) PW.S.scenarios.forEach((s) => !s.objectives.length && s.objectives.push(key));
+      if (last && !beside) all.forEach((o) => (o.needs = o.needs.map((k) => (k === last ? key : k))));
+      all.splice(at, 0, { key, name: "", direction: "", done_when: "", needs: last ? [last] : [], material: [], shows: [] });
+      // An Objective that waits for nothing starts with the Game, so every Scenario that starts the story opens it.
+      if (!last) PW.S.scenarios.forEach((s) => (!s.objectives.length || s.objectives.some((k) => !PW.get("objective", k)?.needs.length)) && s.objectives.push(key));
       return key;
     },
     trigger(kind, at = {}) {
@@ -398,6 +397,9 @@
     if (OPP[side] && !to.exits[OPP[side]]) to.exits[OPP[side]] = a;
     settle(from);
   };
+  // A Scenario that opens an Objective counts everything before it as over. So one that now waits for another start of the same Scenario leaves that Scenario.
+  const earlier = (key, seen = new Set()) => { PW.get("objective", key)?.needs.forEach((k) => { if (!seen.has(k)) { seen.add(k); earlier(k, seen); } }); return seen; };
+  const waits = (key) => PW.S.scenarios.forEach((s) => { const before = earlier(key); if (s.objectives.includes(key) && s.objectives.some((k) => k !== key && before.has(k))) s.objectives = s.objectives.filter((k) => k !== key); });
   const listAt = (path) => path.split(".").reduce((x, k) => x[k], PW.get(PW.sel.type, PW.sel.id));
 
   Object.assign(PW.actions, {
@@ -410,7 +412,7 @@
     kind: (d) => { const t = PW.get("trigger", PW.sel.id); t.kind = d.kind; if (d.kind === "event") delete t.every; },
     "add-trigger": (d) => PW.select("trigger", PW.add.trigger(d.kind, { objective: d.objective, room: d.room, region: d.region, lore: d.lore, after: +d.after || 0, ...(d.every ? { every: +d.every } : {}) })),
     "add-room": (d) => PW.select("room", PW.add.room(d.region, d.from, d.side)),
-    "add-objective": (d) => PW.select("objective", PW.add.objective(d.after)),
+    "add-objective": (d) => PW.select("objective", PW.add.objective(d.after || PW.S.objectives.at(-1)?.key)),
     add: (d) => PW.select(d.type, PW.add[d.type]()),
     delete: () => {
       const { type, id } = PW.sel, [list, key] = LISTS[type], S = PW.S, mates = type === "region" ? S.rooms.filter((r) => r.region === id).length : 0;
@@ -439,7 +441,7 @@
     world: (d) => load(d.from),
     leave: () => { params.delete("variant"); location.search = params; },
   });
-  const load = (from) => { PW.S = from ? shipped(from) : empty(); last = JSON.stringify(PW.S); past.length = 0; PW.from = from; PW.ui = { gaps: false }; PW.select(null); PW.variants[PW.variant].reset?.(); };
+  const load = (from) => { PW.S = from ? shipped(from) : empty(); PW.S.world.no_map ??= false; last = JSON.stringify(PW.S); past.length = 0; PW.from = from; PW.ui = { gaps: false }; PW.select(null); PW.variants[PW.variant].reset?.(); };
   const go = (v) => { PW.variant = v; params.set("variant", v); history.replaceState(null, "", "?" + params); PW.ui.gaps = false; };
 
   // One step back for each change, whatever made it.
@@ -476,12 +478,12 @@
     const V = PW.variants[PW.variant], all = PW.gaps(), sum = (l) => all.filter((g) => g.level === l).reduce((n, g) => n + g.items.length, 0), todo = sum("todo"), tips = sum("tip");
     const html = `<header class="pw-top"><button type="button" class="pw-back" data-act="leave">Worlds</button><span class="pw-sep">›</span><button type="button" class="pw-title" data-act="select" data-type="world" data-id="${esc(PW.S.world.id)}">${esc(PW.S.world.name || "New World")}</button>${V.tools?.() || ""}<span class="pw-grow"></span><button type="button" class="pw-gaps" data-act="undo"${past.length ? "" : " disabled"}>Undo</button><button type="button" class="pw-gaps${todo ? " has" : ""}${PW.ui.gaps ? " on" : ""}" data-act="gaps">Check: ${[todo && `${todo} unfinished`, tips && `${tips} tip${tips > 1 ? "s" : ""}`].filter(Boolean).join(", ") || "nothing missing"}</button></header>
       <div class="pw-body pw-body-${PW.variant}">${V.render()}</div>
-      <div role="status">${PW.ui.said ? `<div class="pw-said">${esc(PW.ui.said)} <button type="button" data-act="undo">Undo</button></div>` : ""}</div><div class="pw-switch"><button type="button" data-act="variant" data-to="${step(-1)}" aria-label="Previous">←</button><b>${PW.variant} · ${TITLE[PW.variant]}</b><button type="button" data-act="variant" data-to="${step(1)}" aria-label="Next">→</button><i></i>${[["the_pk_girl", "The PK Girl"], ["redmist_estate", "Redmist Estate"], ["", "Empty World"]].map(([k, n]) => `<button type="button" data-act="world" data-from="${k}" class="${PW.from === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
+      <div role="status">${PW.ui.said ? `<div class="pw-said">${esc(PW.ui.said)} <button type="button" data-act="undo">Undo</button></div>` : ""}</div><div class="pw-switch"><button type="button" data-act="variant" data-to="${step(-1)}" aria-label="Previous">←</button><b>${PW.variant} · ${TITLE[PW.variant]}</b><button type="button" data-act="variant" data-to="${step(1)}" aria-label="Next">→</button><i></i>${[...Object.keys(PW_DATA).filter((k) => PW_DATA[k].world).map((k) => [k, esc(PW_DATA[k].world.name.replace(/^The /, "").split(":")[0].replace(/^(.{16})\S* .*/, "$1…"))]), ["", "Empty World"]].map(([k, n]) => `<button type="button" data-act="world" data-from="${k}" class="${PW.from === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
     window.Idiomorph.morph(root, html, { morphStyle: "innerHTML" });
     // Morphing keeps what the person typed or chose, so set the values that the state now says.
     root.querySelectorAll("select").forEach((s) => { const o = [...s.options].findIndex((o) => o.hasAttribute("selected")); if (s !== document.activeElement || s.classList.contains("pw-addlink")) s.selectedIndex = Math.max(o, 0); });
     root.querySelectorAll("input[type=checkbox],input[type=radio]").forEach((i) => (i.checked = i.hasAttribute("checked")));
-    root.querySelectorAll("textarea,input[type=text],input[type=number]").forEach((i) => { if (i !== document.activeElement) i.value = i.tagName === "TEXTAREA" ? i.defaultValue : i.getAttribute("value"); });
+    root.querySelectorAll("textarea,input[type=text],input[type=search],input[type=number]").forEach((i) => { if (i !== document.activeElement) i.value = i.tagName === "TEXTAREA" ? i.defaultValue : i.getAttribute("value"); });
     const ed = root.querySelector(".pw-editor");
     if (ed && ed.dataset.key !== PW.shown) ed.querySelector(".pw-form").scrollTop = 0;
     const opened = ed && ed.dataset.key !== PW.shown;
@@ -502,13 +504,15 @@
     if (!e.detail && PW.shown !== was) focusAfter(from);
     if (PW.sel?.id?.startsWith?.("new_") && b.dataset.act.startsWith("add")) root.querySelector("#f-name")?.focus();
   });
-  root.addEventListener("input", (e) => { if (!e.target.matches("textarea[data-path],input[type=text][data-path],input[type=number][data-path]") || (e.target.type === "number" && e.target.value === "")) return; setField(e.target); note(PW.shown + e.target.dataset.path); clearTimeout(typing); typing = setTimeout(render, 60); });
+  root.addEventListener("input", (e) => { if (e.target.dataset.find != null) { PW.ui0.find = e.target.value; return render(); } if (!e.target.matches("textarea[data-path],input[type=text][data-path],input[type=number][data-path]") || (e.target.type === "number" && e.target.value === "")) return; setField(e.target); note(PW.shown + e.target.dataset.path); clearTimeout(typing); typing = setTimeout(render, 60); });
   let typing;
   // The keyboard goes into the panel that it opened, and back to where it came from.
   const focusAfter = (from) => (PW.sel || PW.ui.gaps ? root.querySelector("#f-name") || root.querySelector(".pw-editor button") : from && (root.querySelector(`.pw-body [data-type="${from.type}"][data-id="${from.id}"]`) || root.querySelector(from.type === "objective" ? `.pw-goalhead[data-k="${from.id}"]` : `.pw-line[data-act=beat][data-id="${from.id}"]`)))?.focus();
   root.addEventListener("change", (e) => {
     const el = e.target;
-    if (el.dataset.link) { if (el.value) listAt(el.dataset.link).push(el.value); }
+    if (el.dataset.link) PW.ui.said = "";
+    if (el.dataset.link) { if (el.value) listAt(el.dataset.link).push(el.value); if (el.dataset.link === "needs") waits(PW.sel.id); }
+    else if (el.dataset.into) { if (el.value) PW.get("trigger", el.value).loads.lore.push(el.dataset.into); }
     else if (el.dataset.exit && el.value === "+") { PW.connect(PW.sel.id, el.dataset.exit, ""); PW.select("room", PW.add.room(PW.get("room", PW.sel.id).region, PW.sel.id, el.dataset.exit)); }
     else if (el.dataset.exit) PW.connect(PW.sel.id, el.dataset.exit, el.value);
     else if (el.dataset.ends) setEnd(PW.get("objective", PW.sel.id), el.dataset.ends);

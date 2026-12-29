@@ -5,14 +5,28 @@ Room to its last Objective, and see how the parts connect?
 
 Two variants on the Worlds tab, switched with `?variant=`. Without that parameter the dashboard is unchanged.
 
-- `D` Story and map: the whole story in reading order, beside the map and a panel for the chosen part.
+- `D` Story and map: a list of the World on the left, the map or the story lines in the middle, and a panel for the
+  chosen part on the right.
 - `C` Walkthrough: the person writes a way through, turn by turn, and sees what the World does on each turn. It may
   become a way to test a story.
 
 A story board (`A`) and a map with a strip of Objectives (`B`) came first. `A` did not earn its place, and `B` became
 the map of `D`. `C` did not show the whole story and did not suit a World without one.
 
-The bar at the bottom also switches the World: The PK Girl (a story), Redmist Estate (no Objectives) or an empty one.
+The bar at the bottom also switches the World: the shipped ones, an empty one, and any private World in
+`data/worlds/_<name>.json`. Private Worlds stay out of git.
+
+## How the list is grouped
+
+The World files stay flat lists. Nobody types a group: each one follows from a link that the files already have.
+
+- Story: `needs` gives the order. Objectives that open together stand side by side, and Objectives that no `needs` ties
+  to the others make a story line of their own.
+- Places: the Region of an Event's Room, and the `place` of an Objective.
+- Characters: who an Event brings in, and whose name stands in the text. An Objective has no field for a Character.
+- Lore: what brings each entry in.
+
+"Only what connects to" shows the neighbours of the chosen part, and "Find" looks through everything.
 
 Run `prototypes/world-editor/serve.sh start`, then open `http://localhost:19440/?variant=D`.
 Edits stay in the memory of the page. Nothing is saved.
@@ -37,3 +51,7 @@ Event belongs to the list that its button stands in.
 The second round (3 testers, 15 tasks, all done) changed small things: a new Nudge waits 3 turns and repeats, a new
 Character is not known "all the time", and a way that goes only one direction has an arrow. What both rounds still
 missed: a button that plays the World from here, and a sign that the work is saved. Both need the real screen.
+
+The third round (4 testers, 20 tasks, all done) used three larger Worlds: one that branches and joins, one with two story
+lines side by side, and one with no map. It changed how an Objective is added after another one (from the picture, the
+panel and the list), and made the list, the panel and "Find" agree on where a Character appears.

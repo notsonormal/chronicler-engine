@@ -8,7 +8,7 @@ stop() { if [ -f "$pid" ]; then kill "$(cat "$pid")" 2>/dev/null || true; rm -f 
 stop; mkdir -p "$run"; rm -rf "$run/data" "$run"/chronicler.sqlite*
 python3 "$root/prototypes/world-editor/make.py"
 (cd "$root" && go build -o "$run/chronicler" ./cmd/chronicler)
-cp -r "$root/data" "$run/data"
+cp -r "$root/data" "$run/data"; mv "$root/tmp/private-worlds.js" "$run/data/images/"
 python3 - "$run/data/settings.json" <<'PY'
 import json, sys
 s = json.load(open(sys.argv[1]))

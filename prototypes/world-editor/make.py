@@ -31,3 +31,7 @@ def world(key):
 
 out = {k: world(k) for k in ("the_pk_girl", "redmist_estate")}
 (root / "assets/prototype-world-data.js").write_text("window.PW_DATA = " + json.dumps(out) + ";\n")
+# Private test Worlds: data/worlds/_NAME.json, which git ignores. serve.sh puts them where the scratch server can send them.
+extra = {p.stem[1:]: load(p) for p in sorted((root / "data/worlds").glob("_*.json"))}
+(root / "tmp").mkdir(exist_ok=True)
+(root / "tmp/private-worlds.js").write_text("Object.assign(window.PW_DATA, " + json.dumps(extra) + ");\n")

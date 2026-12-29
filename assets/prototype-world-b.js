@@ -44,7 +44,7 @@
       const scenes = moment ? PW.scenesOf(moment) : S.triggers;
       const at = new Map(L.groups.flatMap((g) => [...g.at]));
       const starts = new Map(S.scenarios.filter((s) => !moment || s.objectives.includes(moment)).map((s) => [s.starting_room_id, s]));
-      const s = PW.sel, near = s ? new Set(PW.links(s.type, s.id).map(([t, i]) => t + ":" + i)) : new Set();
+      const s = PW.sel, near = s ? new Set(PW.about(s.type, s.id).map(([t, i]) => t + ":" + i)) : new Set();
       const goal = (id, region) => o && (o.place === id || o.place === region);
       const pin = (t) => `<button type="button" class="pw-pin pw-${t.kind}${s?.id === t.key ? " sel" : ""}${near.has("trigger:" + t.key) ? " near" : ""}${s && s.type !== "objective" && !near.has("trigger:" + t.key) && s.id !== t.key ? " off" : ""}" data-act="select" data-type="trigger" data-id="${t.key}" title="${esc(t.name + " · " + PW.whenText(t))}">${moment ? esc(t.name) : ""}</button>`;
       const pins = (list) => { const l = PW.byStory(list); return l.length ? `<div class="pw-pins">${l.slice(0, moment ? 9 : 8).map(pin).join("")}</div>` : ""; };
@@ -79,55 +79,23 @@
       return { now, canvas };
   };
 
-  // Variant D: the whole story in reading order on the left, the map of the same World on the right.
-  // A World without Objectives keeps the same screen: its story column holds only what can happen any time.
-  let tab = "story";
-  const plain = PW.plain;
-  function story() {
-    const S = PW.S, s = PW.sel, near = s ? new Set(PW.links(s.type, s.id).map(([t, i]) => t + ":" + i)) : new Set();
-    const mark = (type, id) => (s?.type === type && s.id === id ? " sel" : near.has(type + ":" + id) ? " near" : "");
-    const beat = (t) => `<button type="button" class="pw-line${mark("trigger", t.key)}" data-act="beat" data-id="${t.key}">${PW.icon("trigger", t.key)}<b>${esc(t.name || "No name yet")}</b><span>${esc(PW.whenText(t))}</span></button>`;
-    const add = (key) => `<span class="pw-adds"><button type="button" class="pw-add" data-act="add-trigger" data-kind="event" data-objective="${key}">+ Event</button><button type="button" class="pw-add" data-act="add-trigger" data-kind="nudge" data-objective="${key}">+ Nudge</button>${key ? `<button type="button" class="pw-add" data-act="add-after" data-after="${key}">+ Objective after this</button>` : ""}</span>`;
-    const free = PW.S.triggers.filter((t) => !t.objective);
-    const starts = `<section class="pw-part"><h4>The player can start at</h4>${S.scenarios.map((x) => `<button type="button" class="pw-line${mark("scenario", x.id)}" data-act="select" data-type="scenario" data-id="${x.id}">${PW.icon("scenario", x.id)}<b>${esc(x.name || "No name yet")}</b><span>${x.starting_room_id ? esc(PW.placeName(x.starting_room_id)) : "no Room yet"}${x.objectives.length && S.objectives[0]?.key !== x.objectives[0] ? " · later in the story" : ""}</span></button>`).join("")}<button type="button" class="pw-add" data-act="add" data-type="scenario">+ Scenario</button></section>`;
-    const any = `<section class="pw-part"><h4>Can happen any time</h4>${free.map(beat).join("") || "<p class='pw-none'>Nothing yet</p>"}${add("")}</section>`;
-    let chapter = null;
-    const goals = S.objectives.map((o, i) => {
-      const prev = S.objectives[i - 1], after = o.needs.length && !(o.needs.length === 1 && o.needs[0] === prev?.key) ? `<p class="pw-after">After ${o.needs.map((k) => esc(PW.nameOf("objective", k))).join(" and ")}</p>` : "";
-      const head = o.chapter !== chapter && o.chapter ? `<h3 data-chapter="${esc(o.chapter)}">${esc(o.chapter)}</h3>` : "";
-      chapter = o.chapter;
-      const end = PW.endsBy(o) === "event" && !o.done_by ? "Ends with an Event that is not chosen yet" : PW.endsBy(o) === "event" ? "Ends with the Event “" + esc(PW.nameOf("trigger", o.done_by)) + "”" : "Ends when: " + (plain(o.done_when) || "nothing yet");
-      return `${head}<section class="pw-goal${PW.moment() === o.key ? " on" : ""}${mark("objective", o.key)}"><button type="button" class="pw-goalhead" data-act="moment" data-k="${o.key}"><i>${i + 1}</i><b>${esc(o.name || "No name yet")}</b><p>${plain(o.direction) || "What is going on now?"}</p></button>${after}${o.place ? `<p class="pw-to">Arrow to ${esc(PW.placeName(o.place))}</p>` : ""}${PW.byStory(PW.scenesOf(o.key)).map(beat).join("")}<p class="pw-end" title="${plain(o.done_when)}">${end}</p>${PW.pulls(o).length ? "" : `<p class="pw-stuck">Nothing helps a stuck player</p>`}${add(o.key)}</section>`;
-    }).join("");
-    const none = `<section class="pw-part pw-nostory"><h4>No set story</h4><p>The player is free to go anywhere. The narrator, the Characters and the Events above make the story.</p><button type="button" class="pw-add" data-act="add-moment">+ Add a story, one Objective at a time</button></section>`;
-    const chapters = [...new Set(S.objectives.map((o) => o.chapter).filter(Boolean))];
-    const jump = chapters.length > 1 ? `<select class="pw-addlink pw-jump" data-jump aria-label="Go to a chapter"><option value="">Go to a chapter</option>${chapters.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select>` : "";
-    PW.ui.jumpList = jump;
-    return starts + any + (S.objectives.length ? goals + `<p class="pw-theend">The story ends here. The player can play on after it.</p>`+ `<button type="button" class="pw-add pw-lastadd" data-act="add-moment">+ Objective at the end</button>` : none);
-  }
-  const cards = (type, list, key) => {
-    const s = PW.sel, near = s ? new Set(PW.links(s.type, s.id).map(([t, i]) => t + ":" + i)) : new Set();
-    return `<section class="pw-part">${list.map((x) => { const id = x[key], n = PW.links(type, id).length; return `<button type="button" class="pw-scene${s?.id === id ? " sel" : ""}${near.has(type + ":" + id) ? " near" : ""}" data-act="select" data-type="${type}" data-id="${esc(id)}">${PW.icon(type, id)}<b>${esc(x.name || "No name yet")}</b><span>${x.mode === "always_on" ? "The narrator always knows this" : n ? `Comes in at ${n} point${n > 1 ? "s" : ""} of the story` : x.keys?.length ? "Comes in by its words" : "Nothing brings it in yet"}</span></button>`; }).join("")}<button type="button" class="pw-add" data-act="add" data-type="${type}">+ ${type === "lore" ? "Lore" : "Character"}</button></section>`;
-  };
   PW.variants.D = {
-    reset() { tab = "story"; },
+    reset() { Object.assign(PW.ui0, { tab: "story", find: "", only: false, open: {}, center: "" }); },
     render() {
       const side = Math.min(400, Math.max(300, innerWidth * 0.27));
       WIDE = innerWidth - 2 * side - 48;
-      const p = parts();
-      const body = tab === "story" ? story() : tab === "characters" ? cards("character", PW.S.characters, "id") : cards("lore", PW.S.lore, "key");
-      return `<nav class="pw-rail pw-story"><div class="pw-railtabs">${[["story", "Story"], ["characters", "Characters"], ["lore", "Lore"]].map(([k, n]) => `<button type="button" class="${k === tab ? "on" : ""}" data-act="storytab" data-k="${k}">${n}</button>`).join("")}</div>${tab === "story" ? PW.ui.jumpList : ""}<div class="pw-storylist">${body}</div></nav><div class="pw-mapcol">${p.now}${p.canvas}</div>${PW.editor()}`;
+      const u = PW.ui0, map = !PW.S.world.no_map && (u.center || (PW.S.rooms.length || !PW.S.objectives.length ? "map" : "lines")) === "map";
+      const pick = PW.S.world.no_map ? "" : `<div class="pw-pick">${[["map", "Map"], ["lines", "Story lines"]].map(([k, t]) => `<button type="button" data-act="center" data-k="${k}" class="${(k === "map") === map ? "on" : ""}">${t}</button>`).join("")}</div>`;
+      const p = map ? parts() : { now: `<div class="pw-now"><span>Top to bottom: an Objective opens when all the ones above it are over</span><span class="pw-sign"><i class="pw-event"></i>Event <i class="pw-nudge"></i>Nudge</span></div>`, canvas: PW.lines(WIDE) };
+      return `${PW.list()}<div class="pw-mapcol">${p.now.replace(">", ">" + pick)}${p.canvas}</div>${PW.editor()}`;
     },
-    change(el) {
-      if (el.dataset.jump == null) return false;
-      const h = [...document.querySelectorAll("#pw [data-chapter]")].find((x) => x.dataset.chapter === el.value), list = h?.closest(".pw-storylist");
-      if (h) list.scrollTop += h.getBoundingClientRect().top - list.getBoundingClientRect().top - 10;
-      return true;
-    },
+    change(el) { if (el.dataset.only == null) return false; PW.ui0.only = el.checked; return true; },
     after(root) {
       if (PW.ui.jump) {
         const canvas = root.querySelector(".pw-canvas"), to = canvas.querySelector(".pw-pin.sel, .pw-rm.goal, .pw-area.goal") || canvas.querySelector(".pw-pins");
-        if (to) canvas.scrollTo({ top: to.closest(".pw-rm, .pw-area").getBoundingClientRect().top - canvas.getBoundingClientRect().top + canvas.scrollTop - 160 });
+        const node = canvas.querySelector(".pw-node.sel, .pw-node .pw-pin.sel");
+        if (node) node.scrollIntoView({ block: "nearest", inline: "nearest" });
+        else if (to?.closest(".pw-rm, .pw-area")) canvas.scrollTo({ top: to.closest(".pw-rm, .pw-area").getBoundingClientRect().top - canvas.getBoundingClientRect().top + canvas.scrollTop - 160 });
       }
       // A click on the map turns the story to the first place that it belongs to.
       if (PW.sel && !PW.ui.jump && PW.shown !== PW.ui.lastShown) {
@@ -137,14 +105,5 @@
       }
       PW.ui.lastShown = PW.shown; PW.ui.jump = false;
     },
-  };
-  PW.actions.storytab = (d) => (tab = d.k);
-  PW.actions.moment = (d) => { PW.select("objective", d.k); PW.ui.jump = true; };
-  PW.actions["add-moment"] = () => PW.select("objective", PW.add.objective());
-  PW.actions.beat = (d) => { PW.ui.jump = true; PW.select("trigger", d.id); };
-  PW.actions["add-after"] = (d) => {
-    const k = PW.add.objective(d.after), next = PW.S.objectives.filter((o) => o.needs.includes(k)).map((o) => `“${o.name || "No name yet"}”`);
-    if (next.length) PW.ui.said = `${next.join(" and ")} now come${next.length > 1 ? "" : "s"} after the new Objective.`;
-    PW.select("objective", k);
   };
 })();
