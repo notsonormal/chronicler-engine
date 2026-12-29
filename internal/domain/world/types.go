@@ -2,7 +2,6 @@ package world
 
 import "github.com/notsonormal/chronicler-engine/internal/domain/ident"
 
-// NarratorMode chooses the narrator's stance in a Game.
 type NarratorMode string
 
 const (
@@ -10,10 +9,8 @@ const (
 	ModeInteractiveFiction NarratorMode = "interactive_fiction"
 )
 
-// Valid reports whether m is one of the Narrator Modes.
 func (m NarratorMode) Valid() bool { return m == ModeNovel || m == ModeInteractiveFiction }
 
-// Perspective chooses the grammatical perspective of narration.
 type Perspective string
 
 const (
@@ -21,7 +18,6 @@ const (
 	PerspectiveThird  Perspective = "third"
 )
 
-// Tense chooses the grammatical tense of narration.
 type Tense string
 
 const (
@@ -29,7 +25,6 @@ const (
 	TensePast    Tense = "past"
 )
 
-// LoadingMode chooses when a Lore entry or Character enters the prompt.
 type LoadingMode string
 
 const (
@@ -37,7 +32,6 @@ const (
 	LoadKeyed    LoadingMode = "keyed"
 )
 
-// RequirementOperator compares a Trigger's encounter count against its threshold.
 type RequirementOperator string
 
 const (
@@ -48,8 +42,7 @@ const (
 	OperatorGt  RequirementOperator = "Gt"
 )
 
-// Objective is one step of the story of a World. It becomes current when every Objective it
-// needs is done or skipped.
+// Objective becomes current when every Objective in Needs is done or skipped.
 type Objective struct {
 	Key       ident.ObjectiveKey
 	Direction string
@@ -70,19 +63,16 @@ type TriggerRequirement struct {
 	Threshold int
 }
 
-// TriggerNarration holds the event header name and direction for a Trigger that narrates.
 type TriggerNarration struct {
 	Name      string
 	Direction string
 }
 
-// TriggerLoads lists Characters and Lore entries loaded when a Trigger fires.
 type TriggerLoads struct {
 	Characters []ident.CharacterID
 	Lore       []ident.LoreKey
 }
 
-// Trigger is an authored World condition that can load entries or cause an event Narration.
 type Trigger struct {
 	Key         ident.TriggerKey
 	CharacterID ident.CharacterID
@@ -94,13 +84,12 @@ type Trigger struct {
 	Loads       TriggerLoads
 	Objective   ident.ObjectiveKey
 	After       *int
-	// Nudge is a short note shown to the narrator when this Trigger matches. It excludes Narration.
+	// Nudge is shown to the narrator when this Trigger is due. A Nudge Trigger has no Narration.
 	Nudge string
 	// Every is the repeat interval in Narrations for a Nudge Trigger.
 	Every *int
 }
 
-// DisplayName returns the Trigger's event header name, or its key when unnamed.
 func (t Trigger) DisplayName() string {
 	if t.Narration != nil && t.Narration.Name != "" {
 		return t.Narration.Name
@@ -108,14 +97,12 @@ func (t Trigger) DisplayName() string {
 	return string(t.Key)
 }
 
-// CharacterLoadRule configures when a Character card enters the prompt.
 type CharacterLoadRule struct {
 	CharacterID ident.CharacterID
 	Mode        LoadingMode
 	Keys        []string
 }
 
-// LoreEntry is a named piece of World lore in a Lorebook.
 type LoreEntry struct {
 	Key  ident.LoreKey
 	Name string
@@ -124,7 +111,6 @@ type LoreEntry struct {
 	Keys []string
 }
 
-// Lorebook holds a World's lore entries and Character loading rules.
 type Lorebook struct {
 	CharacterModes []CharacterLoadRule
 	Entries        []LoreEntry

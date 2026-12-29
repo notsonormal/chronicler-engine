@@ -196,6 +196,24 @@ func TestThePromptListsTheCharactersAndTheRoomsInIdOrder(t *testing.T) {
 	}
 }
 
+func TestThePromptGivesTheTagsOfACharacterWithoutHerName(t *testing.T) {
+	t.Parallel()
+	in := input()
+	in.World.Lorebook.CharacterModes = []world.CharacterLoadRule{
+		{CharacterID: "ann", Mode: world.LoadAlwaysOn, Keys: []string{"Ann", "golden-haired girl", "girl in blue"}},
+		{CharacterID: "bob", Mode: world.LoadKeyed, Keys: []string{"bob"}},
+	}
+	system, _ := in.Prompt()
+	for _, want := range []string{
+		`<Character id="ann" name="Ann" tags="golden-haired girl, girl in blue"/>`,
+		`<Character id="bob" name="Bob"/>`,
+	} {
+		if !strings.Contains(system, want) {
+			t.Errorf("the system prompt lacks %q:\n%s", want, system)
+		}
+	}
+}
+
 func TestThePromptListsRegionsInMapOrderAndAddedRoomsWithTheirRegion(t *testing.T) {
 	t.Parallel()
 	in := input()

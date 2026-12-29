@@ -16,7 +16,7 @@ History is the largest part of the prompt and grows with every Cycle. Providers 
 
 Every card list renders in Character id order. An unstable order would break the cache at the first card and make identical setups diverge for reasons no author chose. The Character id is unique and stable inside a World, giving one deterministic order on every call.
 
-Blocks that stay fixed during a story—always-on `<CharacterCards>`, `<Persona>`, and `<WorldLore>`—sit before history. Blocks that change with the Room—`<GameState>` and `<CharactersPresent>`—sit after history. A Room change or a Character entering or leaving therefore invalidates only the suffix after history, never moving or resending the Character cards.
+Blocks that stay fixed during a story—always-on `<CharacterCards>`, `<Persona>`, and `<WorldLore>`—sit before history. Blocks that change with the Room—`<GameState>` and `<CharactersPresent>`—sit after history. A Room change or a Character entering or leaving therefore invalidates only the suffix after history, never moving or resending the Character cards. A call that speaks for the player (Options, Impersonate, and a Draft of an Input) omits `<CharactersPresent>`: it lists real names, and in a trial Options then used the name of a Character before the story had said it.
 
 Keyed entries load inline at the Message that introduced them rather than in Layer 1. Inserting a mid-story card or lore entry into Layer 1 would break the entire prefix cache. Always-on Character cards list relationships only to always-on Characters (and the Persona). Loaded keyed Character cards list relationships only to always-on Characters and keyed Characters loaded earlier or in the same block. A late Character load therefore never rewrites an earlier card block.
 
@@ -56,7 +56,7 @@ An empty block near the end of the prompt reads like an empty instruction right 
 
 The Author's Note alters the World for a single Game (for example, "nobody in this world can lie"). It is a Game setting rather than a preset or World field so players can experiment per Game without duplicating presets or editing Worlds.
 
-Character cards above history describe Characters as authored in the World. For the Author's Note to outweigh those cards, `<AuthorsNote>` sits after `<CharactersPresent>` and before `<WritingStyle>` in the last `user` message, where recency gives it greater weight than in the `system` message or above history. A controlled trial comparing the same World changes in both positions confirmed this effect: placed as the Author's Note, 16 of 24 responses clearly reflected the change, compared with 8 of 24 in the system preset.
+Character cards above history describe Characters as authored in the World. For the Author's Note to outweigh those cards, `<AuthorsNote>` sits after `<GameState>` and before `<WritingStyle>` in the last `user` message, where recency gives it greater weight than in the `system` message or above history. A controlled trial comparing the same World changes in both positions confirmed this effect: placed as the Author's Note, 16 of 24 responses clearly reflected the change, compared with 8 of 24 in the system preset.
 
 SillyTavern places its Author's Note inside history at a fixed depth from the end, which shifts on every call and breaks provider caching at that depth. Placing it in the post-history suffix costs no cache because that suffix already changes on every call. The History space counts the note, so changing its length can move the history start once.
 

@@ -66,6 +66,9 @@ A mark on a Region or a Room of a World's map: the player does not know of it un
 **Lorebook**:
 The World data that holds its lore entries and each Character's loading mode and key words.
 
+**Key word**:
+A word or phrase that stands for a Character or Lore entry in the story. It loads a keyed one. The Quantifier also recognises a Character by her key words other than her name, called tags.
+
 **Lore entry**:
 A named piece of World lore in a Lorebook.
 

@@ -224,7 +224,7 @@ func assemble(n prompt.Narration, budget prompt.Budget) (prompt.Built, error) {
 	return prompt.AssembleWithCut(n, budget, prompt.ReserveCut(n, budget))
 }
 
-func TestPromptsThatTakeNoDirectionShowNoNudgeAndNoObjective(t *testing.T) {
+func TestEachCallHoldsOnlyTheBlocksItMayRead(t *testing.T) {
 	t.Parallel()
 	obj := world.Objective{Key: "arrive", Direction: "Reach the hall.", Material: []ident.LoreKey{"note"}}
 	w := world.World{
@@ -249,12 +249,13 @@ func TestPromptsThatTakeNoDirectionShowNoNudgeAndNoObjective(t *testing.T) {
 	for _, tc := range []struct {
 		name            string
 		expectLifecycle bool
+		expectPresent   bool
 		edit            func(*prompt.Narration)
 	}{
-		{"impersonate", false, func(n *prompt.Narration) { n.Impersonate = true }},
-		{"options", false, func(n *prompt.Narration) { n.Options = &prompt.Options{Count: 3} }},
-		{"objective check", true, func(n *prompt.Narration) { n.ObjectiveCheck = "Which are done?" }},
-		{"rewrite of typed input", false, func(n *prompt.Narration) {
+		{"impersonate", false, false, func(n *prompt.Narration) { n.Impersonate = true }},
+		{"options", false, false, func(n *prompt.Narration) { n.Options = &prompt.Options{Count: 3} }},
+		{"objective check", true, true, func(n *prompt.Narration) { n.ObjectiveCheck = "Which are done?" }},
+		{"rewrite of typed input", false, false, func(n *prompt.Narration) {
 			n.Rewrite = &prompt.Rewrite{Of: story.DraftOfInput, CurrentText: "A typed command."}
 		}},
 	} {
@@ -271,6 +272,9 @@ func TestPromptsThatTakeNoDirectionShowNoNudgeAndNoObjective(t *testing.T) {
 		}
 		if strings.Contains(all, "<Nudge>") || strings.Contains(all, "<Objective>") {
 			t.Fatalf("%s prompt held Nudge or Objective:\n%s", tc.name, all)
+		}
+		if got := strings.Contains(all, "<CharactersPresent>"); got != tc.expectPresent {
+			t.Fatalf("%s prompt holds CharactersPresent = %v, want %v:\n%s", tc.name, got, tc.expectPresent, all)
 		}
 		hasLifecycle := strings.Contains(all, "<ObjectiveStarted>") || strings.Contains(all, "<ObjectiveEnded>")
 		if hasLifecycle != tc.expectLifecycle {
