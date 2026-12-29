@@ -45,18 +45,23 @@ When the client requests paths under /data/ or /<seed-dir>/images/ containing ".
 Then every response is a 4xx client error
 ```
 
-#### Scenario 5: The sidebar shows the image of the current Room, or the placeholder when the Room has none
+#### Scenario 5: The Picture tab shows the image of the Room, or the World default, and no Picture tab appears when there is no image
 
 ```gherkin
 Given a Game whose current Room has an image
 When the client GET /screen?parts=visual-sidebar
 Then the response body holds a `location-image` element whose image is the image of the Room
+And the response body holds a Map tab selected first and a Picture tab unselected
 And the response body holds no `placeholder` element
 
-Given a Game whose current Room has no image
+Given a Game whose current Room has no image and whose World has a default Room image
 When the client GET /screen?parts=visual-sidebar
-Then the response body holds the `placeholder` element
-And the response body holds no `location-image` element
+Then the Picture tab's image is the default Room image of the World
+
+Given a Game whose current Room has no image and whose World has no default Room image
+When the client GET /screen?parts=visual-sidebar
+Then the response body holds no tab row and no Picture tab
+And the response body holds no `location-image` element and no `placeholder` element
 ```
 
 #### Scenario 6: The Room map shows the current Region, its Rooms, ways and other places
@@ -247,4 +252,27 @@ Given a Region whose Rooms give contradicting exits for the same directions
 When the server reads the sidebar Room map
 Then every Room is shown in its own cell
 And no way passes through a Room it does not join
+```
+
+#### Scenario 24: The map markup holds every Room with its cell, the ways, the highlights and the text for a screen reader
+
+```gherkin
+Given a World whose current Region has a Room to the east and a hidden Room north that a current Objective names, and another Region has a visible Room
+When the client GET /screen?parts=visual-sidebar
+Then each visible Room is a `room-map-room` item carrying `data-column` and `data-row`
+And the current Room's item carries `data-here`
+And the highlighted Room's item carries `data-highlight`
+And the highlighted Room and highlighted place each carry text that the story points there
+And each Way is a `room-map-way` item naming its two Rooms
+And a visually hidden `room-map-say` paragraph names the map, the current Room, the highlighted place, the Rooms and the other places
+```
+
+#### Scenario 25: The On the Road markup shows the words and the line of places with no Rooms
+
+```gherkin
+Given a Game whose current Room is On the Road and whose current Objective names a hidden Region
+When the client GET /screen?parts=visual-sidebar
+Then the map shows the words "On the Road"
+And the map holds no `room-map-room` item and no `room-map-way` item
+And the line of places lists the highlighted place first
 ```

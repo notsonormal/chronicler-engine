@@ -112,8 +112,6 @@ func (r *Renderer) StoryLog(v views.StoryLog) (string, error) {
 	return r.run("story-log", data)
 }
 
-func (r *Renderer) Sidebar(v views.Sidebar) (string, error) { return r.run("visual-sidebar", v) }
-
 type draftRunData struct {
 	IsCut      bool
 	IsAdded    bool
