@@ -16,6 +16,7 @@
 <button class="btn-reset-small" data-shows-game-tab hx-post="/reset" hx-confirm="Reset this Game? The story so far is deleted, and the story starts again from the opening. The Display name and the Game settings are kept." hx-swap="none" title="Reset game" aria-label="Reset game"><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg></button>
 </div>
 </div>
+{{else if .MissingGame}}<div class="game-item"><span class="game-name">Game not found</span></div>
 {{else}}<div class="game-item"><span class="game-name">No active game</span></div>
 {{end}}</div>
 <div class="games-section new-game-section">

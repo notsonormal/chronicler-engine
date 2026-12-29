@@ -34,3 +34,12 @@ And the opening Narration's Room heading and Room button both read "Downtown Caf
 When the player reloads the page
 Then the opening Narration's Room heading and Room button still read "Downtown Café"
 ```
+
+#### Scenario 3: Changing Room in one tab acts on that tab's Game only
+
+```gherkin
+Given Game 1 in Tab 1 and Game 2 in Tab 2
+When Tab 2 opens the Room dialog and moves Game 2 to another Room
+Then Tab 2's Game moves to that Room
+And Tab 1's Game keeps its own Room
+```

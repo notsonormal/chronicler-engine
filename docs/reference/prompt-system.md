@@ -124,7 +124,7 @@ Only entries whose `FirstMessageID` is strictly less than the first kept Message
 
 When a Connection enables `SingleUserMessage`, `llm.WithWorkarounds` merges all prompt parts into one `user` message before sending: `system` parts get `[SYSTEM]`, `assistant` parts get `[ASSISTANT]`, `user` parts have no header, and empty parts are skipped.
 
-On HTTP ingress (`action`, `action/check`, `history/{id}`, `rewrite`), `games.Service.ExpandUser` replaces `{{user}}` with the active Game's Persona name. Inside `<PlayerInput>`, `<Direction>`, and Rewrite `<Request>`, `prompt.SanitizeForPrompt` replaces every remaining non-empty `{{...}}` block with `[FILTERED]`. History entries, `<AuthorsNote>`, and `<Objective>` are not sanitized; `<AuthorsNote>` and `<Objective>` expand template variables.
+On HTTP ingress (`action`, `action/check`, `history/{id}`, `rewrite`), `games.Service.ExpandUser` replaces `{{user}}` with that Game's Persona name. Inside `<PlayerInput>`, `<Direction>`, and Rewrite `<Request>`, `prompt.SanitizeForPrompt` replaces every remaining non-empty `{{...}}` block with `[FILTERED]`. History entries, `<AuthorsNote>`, and `<Objective>` are not sanitized; `<AuthorsNote>` and `<Objective>` expand template variables.
 
 ## Template Variables
 

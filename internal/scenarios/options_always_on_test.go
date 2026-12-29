@@ -28,7 +28,7 @@ func TestAlwaysOnToggleGeneratesOptionsAfterNarration(t *testing.T) {
 	if rec := a.Post("/games", harness.CreateForm(t, a, "tower", "amy")); rec.Code != 200 {
 		t.Fatalf("POST /games = %d %s", rec.Code, rec.Body)
 	}
-	id, ok := a.Games.Active(context.Background())
+	id, ok := a.Games.Initial(context.Background())
 	if !ok {
 		t.Fatal("no active game after create")
 	}

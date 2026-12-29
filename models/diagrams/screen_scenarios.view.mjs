@@ -7,8 +7,8 @@ const gameLabel = (g) => (g === "g1" ? "Game 1" : g === "g2" ? "Game 2" : "none"
 export const message = (a, from, to) => {
   if (a === "StaleRefused") {
     return [
-      { call: "POST with stale X-Chronicler-Game", from: "Page", to: "Server" },
-      { refused: `409 active Game changed (no bump, rev ${to.rev})`, from: "Server", to: "Page" },
+      { call: "POST with gone X-Chronicler-Game", from: "Page", to: "Server" },
+      { refused: `409 gone Game (no bump, rev ${to.rev})`, from: "Server", to: "Page" },
     ];
   }
   if (a === "ScreenBegin") {

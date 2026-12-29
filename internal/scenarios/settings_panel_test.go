@@ -393,7 +393,7 @@ func TestOptionsSlotDecidesModelOfOptionsCall(t *testing.T) {
 	if rec := a.Post("/games", harness.CreateForm(t, a, "tower", "amy")); rec.Code != 200 {
 		t.Fatalf("POST /games = %d: %s", rec.Code, rec.Body)
 	}
-	active, ok := a.Games.Active(context.Background())
+	active, ok := a.Games.Initial(context.Background())
 	if !ok {
 		t.Fatal("expected active Game")
 	}
@@ -428,7 +428,7 @@ func TestImpersonateSlotDecidesModelOfImpersonateCall(t *testing.T) {
 	if rec := a.Post("/games", harness.CreateForm(t, a, "tower", "amy")); rec.Code != 200 {
 		t.Fatalf("POST /games = %d: %s", rec.Code, rec.Body)
 	}
-	active, ok := a.Games.Active(context.Background())
+	active, ok := a.Games.Initial(context.Background())
 	if !ok {
 		t.Fatal("expected active Game")
 	}

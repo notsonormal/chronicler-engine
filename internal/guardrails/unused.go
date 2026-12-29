@@ -55,6 +55,7 @@ func ProductProblems(root string, kept map[string]string) ([]string, error) {
 	}
 	problems := CheckUnused(p.unusedCode(), kept)
 	problems = append(problems, p.singleWriterProblems(storeRules, writePlaces)...)
+	problems = append(problems, p.activeGameProblems(activeGameRules, activeGamePlaces)...)
 	slices.Sort(problems)
 	return problems, nil
 }

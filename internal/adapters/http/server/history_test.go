@@ -54,7 +54,7 @@ func TestHistoryAndSwipeRoutesValidateInputAndGameBinding(t *testing.T) {
 		{"/history/delete", url.Values{"message": {fmt.Sprint(last.ID)}}},
 	} {
 		rec := a.Post(tc.path, tc.form, stale...)
-		if rec.Code != 409 || !strings.Contains(rec.Body.String(), "The active Game changed") {
+		if rec.Code != 409 || !strings.Contains(rec.Body.String(), "The Game is gone") {
 			t.Errorf("stale %s = %d %s", tc.path, rec.Code, rec.Body)
 		}
 		if rec.Header().Get("X-Revision") == "" {

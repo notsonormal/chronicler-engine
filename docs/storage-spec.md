@@ -131,7 +131,7 @@ List methods (`Worlds`, `Characters`, `Personas`, `Presets`) return visible entr
 
 **S21. Active Game pointer.** `ActiveGame(ctx)` returns `(0, false, nil)` when no active Game is set. If the stored active pointer names a Game that does not exist, `ActiveGame(ctx)` returns `*ReadError{Record: RecordGame, Err: ErrNotFound}` and never silently clears or repairs the pointer. `SetActiveGame(ctx, id)` verifies that `id` exists (`ErrNotFound`) before updating the active pointer.
 
-**S22. Listing saved Games.** `ListSavedGames(ctx, page, pageSize)` returns all Games **except** the active Game, ordered by `UpdatedAt` descending and then `ID` descending. If the active Game pointer is dangling (names a Game that does not exist), it returns `*ReadError{Record: RecordGame, Err: ErrNotFound}`. A `pageSize <= 0` defaults to `50` (`story.SavedGamesPageSize`). A `page < 1` clamps to `1`. When `Total == 0`, it returns `Page: 1` with an empty non-nil `Items` slice. When `Total > 0` and `page` is past the last page, it clamps to the last page. `UpdateGameSettings` and story mutations bump `UpdatedAt`, moving that Game toward page 1.
+**S22. Listing saved Games.** `ListSavedGames(ctx, exclude, page, pageSize)` returns all Games **except** `exclude` (when non-nil), ordered by `UpdatedAt` descending and then `ID` descending. A `pageSize <= 0` defaults to `50` (`story.SavedGamesPageSize`). A `page < 1` clamps to `1`. When `Total == 0`, it returns `Page: 1` with an empty non-nil `Items` slice. When `Total > 0` and `page` is past the last page, it clamps to the last page. `UpdateGameSettings` and story mutations bump `UpdatedAt`, moving that Game toward page 1.
 
 **S23. Creating a Game.** `CreateGame(ctx, g)` rejects empty or whitespace-only `g.Name` or `g.DisplayName` (`ErrInvalidInput`) and runs one atomic transaction that:
 1. Checks that `g.WorldKey` resolves to a visible World (`*ReadError{Record: RecordWorld, Err: ErrNotFound}` otherwise).
@@ -149,9 +149,9 @@ List methods (`Worlds`, `Characters`, `Personas`, `Presets`) return visible entr
 3. Builds a fresh opening Message (using the rule in S23), an empty dock, and no Rewrite chats.
 4. Re-associates all `LLMMessage` rows whose `GameID` equals `id` to the new Game's ID **before** deleting the old Game.
 5. Deletes the old Game along with all its Messages, Swipes, Rewrite chats, Memory entries, Card changes and dock.
-6. Sets the new Game as the active Game and returns its `GameID`.
+6. Updates the stored active pointer to the new Game when `id` was the stored active Game (or none was set) and returns its `GameID`.
 
-**S25. Deleting a Game.** `DeleteGame(ctx, id)` checks existence first: if no Game has `id`, it succeeds idempotently (returns `nil`, with 0 `OnCommit` calls). If `id` exists and is the active Game, it refuses with `ErrActiveGame`. Otherwise, in one atomic transaction, it deletes the Game, all its Messages, Swipes, Rewrite chats, Memory entries, Card changes, dock, and all `LLMMessage` rows whose `GameID` equals `id`.
+**S25. Deleting a Game.** `DeleteGame(ctx, id)` checks existence first: if no Game has `id`, it succeeds idempotently (returns `nil`, with 0 `OnCommit` calls). Otherwise, in one atomic transaction, it clears the stored active pointer if it pointed to `id`, and deletes the Game, all its Messages, Swipes, Rewrite chats, Memory entries, Card changes, dock, and all `LLMMessage` rows whose `GameID` equals `id`.
 
 ## 5. Messages, Swipes and Swipe state
 

@@ -286,9 +286,9 @@ A Draft Job holds Send like a Narration Job. A Save of the Game settings is also
 
 **R30. A Job writes only to its own Game.** The Job goes on when the player switches the active Game. A reset of the Game while a Job holds it leaves a new Game with its opening Narration only. A delete of a saved Game while a Job holds it answers success, and the Job's end leaves the active Game idle. [games 14, 20; reset 3; autoplay 16]
 
-**R31. A request from a stale page is refused.** A page shows one Game. Each Game-bound request carries the Game that the page shows. When the active Game is another Game, the answer is 409. The first line is "The active Game changed, so `<the words of the request>`." The second line is "The request named a Game that is no longer active." Nothing is written, the revision does not move, and a Stop of the active Game does not happen. A header that names no Game is refused the same way. A switch, a create or a reset that this page sent also makes the page stale until its next load. A refused send keeps the typed text in the Action box. [screen 4, 5, 7, I.4; browser_dashboard 31, 49]
+**R31. A request naming a gone Game is refused.** A browser tab opens one Game and may name it via `X-Chronicler-Game` (or `?game=`). When the named Game does not exist in storage (for example, deleted or reset by another tab, or an invalid id), the answer is 409. The first line is "The Game is gone, so `<the words of the request>`." The second line is "The request named a Game that does not exist." Nothing is written, the revision does not move, and a Stop of another Game does not happen. A header that names no Game is refused the same way. A reset that this tab sent also makes the old Game id gone until the tab's next load switches to the replacement Game. A refused send keeps the typed text in the Action box. [screen 4, 5, 7, I.4; browser_dashboard 31, 49]
 
-**R31a. A request that carries no Game name acts on the active Game.** [screen 6, I.3] (The model's requests all name their Game, so the model does not hold this.)
+**R31a. A request that carries no Game name acts on the initial Game.** [screen 6, I.3] (The model's requests all name their Game, so the model does not hold this.)
 
 **R31b. With no active Game, every Game-bound request answers 400 and its body holds "No active game".** [screen 27, I.8]
 

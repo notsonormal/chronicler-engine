@@ -144,8 +144,8 @@ const (
 	LastChangedLead    = "The last Message changed, so " // then the words, then "."
 	LastChangedWhy     = "The page showed a Message that is no longer the last one."
 	NoMessageTail      = ": The request names no Message." // after the words of the request
-	StaleLead          = "The active Game changed, so "    // then the words, then "."
-	StaleWhy           = "The request named a Game that is no longer active."
+	StaleLead          = "The Game is gone, so "           // then the words, then "."
+	StaleWhy           = "The request named a Game that does not exist."
 	NoActiveGame       = "No active game"
 	DraftRequestEmpty  = "The Draft was not started: The request is empty."
 	DraftNoRequest     = "The Draft was not started: The chat has no request yet."
@@ -210,22 +210,23 @@ type Engine interface {
 	// StartAutoplay starts a run of cycles Cycles; nil means DefaultAutoplayRun. A Budget outside
 	// 1 to 100 answers 400 before the busy check (R23). It reports StartRun.
 	StartAutoplay(ctx context.Context, game GameRef, cycles *int) Reply
-	// Stop ends every Job and the run of the active Game at once (R27, R27a, R29). It reports Stop,
-	// or StopFails when it cannot read the dock. It is never refused as busy.
+	// Stop ends every Job and the run of the named or initial Game at once (R27, R27a, R29). It
+	// reports Stop, or StopFails when it cannot read the dock. It is never refused as busy.
 	Stop(ctx context.Context, game GameRef) Reply
-	// Reset makes a new Game of the Game (R21a, R29, R30) and answers its ID, 0 on a refusal. The
-	// new Game is the active Game. It reports ResetGame.
+	// Reset makes a new Game of the named or initial Game (R21a, R29, R30) and answers its ID, 0
+	// on a refusal. It sets the stored initial Game only when the reset Game was initial or none
+	// was set. It reports ResetGame.
 	Reset(ctx context.Context, game GameRef) (Reply, GameID)
 	// HoldGameCreate runs the create of a Game with no other request between its steps.
 	HoldGameCreate(create func() (GameID, error)) (GameID, error)
-	// SwitchGame makes another stored Game the active Game. A Job goes on (R23c, R30). It reports
-	// SwitchGame.
+	// SwitchGame updates the stored initial Game pointer to game. Running Jobs continue
+	// (R23c, R30). It reports SwitchGame.
 	SwitchGame(ctx context.Context, game GameID) Reply
-	// RemoveGame deletes a stored Game that is not active; a Job or run of it ends (R23c, R26,
-	// R30). It reports RemoveGame.
-	RemoveGame(ctx context.Context, game GameID) Reply
+	// RemoveGame deletes a stored Game unless it is open in requester; a Job or run of it ends
+	// (R23c, R26, R30). It reports RemoveGame.
+	RemoveGame(ctx context.Context, requester GameRef, game GameID) Reply
 
-	// With no active Game it is Ready.
+	// With no Game it is Ready.
 	Status(ctx context.Context, game GameID) Status
 	// Stored even while the status display still shows a Step (R36).
 	Failure(ctx context.Context, game GameID) (FailureLine, bool)

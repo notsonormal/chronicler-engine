@@ -1,13 +1,13 @@
 ----------------------------- MODULE ScreenSync -----------------------------
 (***************************************************************************)
-(* Spec-level model of the screen sync protocol, revision ledger, stale    *)
-(* Game header guard, and server-side dialog-save / busy transitions.      *)
+(* Spec-level model of the screen sync protocol, revision ledger, gone    *)
+(* Game refusal guard, and server-side dialog-save / busy transitions.     *)
 (*                                                                         *)
 (* Rules S1 to S9 live in models/screen/spec.md.                           *)
 (*                                                                         *)
 (* HTTP header mapping:                                                    *)
 (*   - Response revision header: X-Revision ("<server>:<revision>")        *)
-(*   - Response Game header:     X-Game (active Game id, or "" if none)    *)
+(*   - Response Game header:     X-Game (resolved Game id, or "" if none)  *)
 (*   - Request Game header:      X-Chronicler-Game (named Game id)         *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets
@@ -31,7 +31,7 @@ VARIABLES
     stateVer,     \* monotonic counter of committed visible mutations
     revStateVer,  \* stateVer already visible at the latest Bump
     pendingBumps, \* bumps owed by committed visible mutations
-    active,       \* current active Game, or "none"
+    active,       \* stored initial Game for tabs that name none, or "none"
     exists,       \* [Games -> BOOLEAN]: which Games exist in storage
     busy,         \* [Games -> BOOLEAN]: server-side busy state per Game
     pending,      \* [Games -> BOOLEAN]: pending typed Input row while busy
@@ -99,44 +99,43 @@ GameCreate(g, b) ==
     /\ lastWriteOK' = TRUE
     /\ UNCHANGED <<rev, revStateVer, lastChanges, inFlight, dialogWait, lastPostRev>>
 
-\* Switch active Game to a different existing Game.
+\* Switch stored initial Game to an existing Game.
 GameSwitch(g, b) ==
     /\ exists[g]
-    /\ active # g
     /\ CanCommit(b)
     /\ active' = g
     /\ BumpVars(b)
     /\ lastWriteOK' = TRUE
     /\ UNCHANGED <<rev, revStateVer, exists, busy, pending, lastChanges, inFlight, dialogWait, lastPostRev>>
 
-\* Switch to the already-active Game: no-op, no bump (screen.md Scenario 2).
+\* Switch to the already-active Game: no-op, no bump.
 GameSwitchSame(g) ==
     /\ exists[g]
     /\ active = g
     /\ Quiet
 
-\* Delete an existing non-active Game.
+\* Delete any existing Game; clears stored initial Game if it pointed to g.
 GameDelete(g, b) ==
     /\ exists[g]
-    /\ active # g
     /\ CanCommit(b)
     /\ exists' = [exists EXCEPT ![g] = FALSE]
     /\ busy' = [busy EXCEPT ![g] = FALSE]
     /\ pending' = [pending EXCEPT ![g] = FALSE]
+    /\ active' = IF active = g THEN NoGame ELSE active
     /\ BumpVars(b)
     /\ lastWriteOK' = TRUE
-    /\ UNCHANGED <<rev, revStateVer, active, lastChanges, inFlight, dialogWait, lastPostRev>>
+    /\ UNCHANGED <<rev, revStateVer, lastChanges, inFlight, dialogWait, lastPostRev>>
 
-\* Reset the active Game, clearing its busy state.
+\* Reset any existing Game, clearing its busy state and setting active if empty.
 GameReset(g, b) ==
     /\ exists[g]
-    /\ active = g
     /\ CanCommit(b)
+    /\ active' = IF active = NoGame THEN g ELSE active
     /\ busy' = [busy EXCEPT ![g] = FALSE]
     /\ pending' = [pending EXCEPT ![g] = FALSE]
     /\ BumpVars(b)
     /\ lastWriteOK' = TRUE
-    /\ UNCHANGED <<rev, revStateVer, active, exists, lastChanges, inFlight, dialogWait, lastPostRev>>
+    /\ UNCHANGED <<rev, revStateVer, exists, lastChanges, inFlight, dialogWait, lastPostRev>>
 
 \* Busy state transitions: Job/Autoplay start, pending clear after save, and end (or Stop).
 BusyStart(g, b, p) ==
@@ -185,7 +184,7 @@ Changes ==
     /\ UNCHANGED <<rev, stateVer, revStateVer, pendingBumps, active, exists, busy, pending,
                    inFlight, dialogWait, lastPostRev, lastWriteOK>>
 
-\* GET /screen step 1: read X-Revision BEFORE active Game and data (screen.md S.1).
+\* GET /screen step 1: read X-Revision BEFORE resolved Game and data (models/screen/spec.md S3).
 ScreenBegin(r) ==
     /\ ~inFlight[r].open
     /\ inFlight' = [inFlight EXCEPT ![r] =
@@ -195,15 +194,21 @@ ScreenBegin(r) ==
     /\ UNCHANGED <<rev, stateVer, revStateVer, pendingBumps, active, exists, busy, pending,
                    lastChanges, dialogWait, lastPostRev, lastWriteOK>>
 
-\* GET /screen step 2: read active Game, live busy/pending snapshot, and data version atomically.
-ScreenSnapshot(r) ==
+\* GET /screen step 2: read named Game (or initial Game when target = NoGame),
+\* live busy/pending snapshot, and data version atomically.
+ScreenSnapshot(r, target) ==
+    /\ target \in Games \cup {NoGame, "other"}
     /\ inFlight[r].open
     /\ ~inFlight[r].hasSnap
-    /\ inFlight' = [inFlight EXCEPT ![r].hasSnap = TRUE,
-                                    ![r].game = active,
-                                    ![r].dataVer = stateVer,
-                                    ![r].snapBusy = IF active = NoGame THEN FALSE ELSE busy[active],
-                                    ![r].snapPending = IF active = NoGame THEN FALSE ELSE pending[active]]
+    /\ LET resolved == IF target = NoGame THEN active
+                       ELSE IF target \in Games /\ exists[target] THEN target
+                       ELSE NoGame
+       IN
+       /\ inFlight' = [inFlight EXCEPT ![r].hasSnap = TRUE,
+                                       ![r].game = resolved,
+                                       ![r].dataVer = stateVer,
+                                       ![r].snapBusy = IF resolved = NoGame THEN FALSE ELSE busy[resolved],
+                                       ![r].snapPending = IF resolved = NoGame THEN FALSE ELSE pending[resolved]]
     /\ UNCHANGED <<rev, stateVer, revStateVer, pendingBumps, active, exists, busy, pending,
                    lastChanges, dialogWait, lastPostRev, lastWriteOK>>
 
@@ -231,10 +236,10 @@ RejectWrite ==
     /\ UNCHANGED <<rev, stateVer, revStateVer, pendingBumps, active, exists, busy, pending,
                    lastChanges, inFlight, dialogWait, lastPostRev>>
 
-\* Stale X-Chronicler-Game header on a Game-bound route: 409, zero mutation, no bump.
+\* Gone Game name on a Game-bound route: 409, zero mutation, no bump.
 StaleRefused(named) ==
     /\ named \in Games \cup {NoGame, "other"}
-    /\ named # active
+    /\ (IF named \in Games THEN ~exists[named] ELSE TRUE)
     /\ RejectWrite
 
 \* Rejected or failed write (400, 409 busy, 500 storage error): zero mutation, no bump.
@@ -264,7 +269,7 @@ Next ==
     \/ Changes
     \/ \E r \in ScreenReqs :
          \/ ScreenBegin(r)
-         \/ ScreenSnapshot(r)
+         \/ \E tgt \in Games \cup {NoGame, "other"} : ScreenSnapshot(r, tgt)
          \/ ScreenRespond(r)
          \/ ScreenFail(r)
     \/ ScreenBadQuery

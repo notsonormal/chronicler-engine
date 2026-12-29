@@ -34,11 +34,11 @@ func (s faultStore) Persona(ctx context.Context, key ident.PersonaKey) (world.Pe
 	return s.Store.Persona(ctx, key)
 }
 
-func (s faultStore) ListSavedGames(ctx context.Context, page, size int) (story.GamePage, error) {
+func (s faultStore) ListSavedGames(ctx context.Context, exclude *ident.GameID, page, size int) (story.GamePage, error) {
 	if s.saved != nil {
 		return story.GamePage{}, s.saved
 	}
-	return s.Store.ListSavedGames(ctx, page, size)
+	return s.Store.ListSavedGames(ctx, exclude, page, size)
 }
 
 func (s faultStore) World(ctx context.Context, key ident.WorldKey) (world.World, error) {

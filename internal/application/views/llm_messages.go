@@ -71,7 +71,7 @@ type LLMMessagesPanel struct {
 
 // LLMMessages builds the read model of the `llm-messages` screen part.
 func (r *Reader) LLMMessages(ctx context.Context, activeGame *ident.GameID, filter *calls.GameFilter) (LLMMessagesPanel, error) {
-	page, err := r.store.ListSavedGames(ctx, 1, 1_000_000)
+	page, err := r.store.ListSavedGames(ctx, activeGame, 1, 1_000_000)
 	if err != nil {
 		return LLMMessagesPanel{}, err
 	}

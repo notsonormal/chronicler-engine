@@ -477,12 +477,12 @@ func (s *storeAdapter) RecordCall(ctx context.Context, rec jobspec.CallRecord) e
 	return nil
 }
 
-func (s *storeAdapter) Active(ctx context.Context) (jobspec.GameID, bool, error) {
-	id, ok, err := s.b.store.ActiveGame(ctx)
-	if err != nil || !ok {
-		return 0, false, err
-	}
-	return id, true, nil
+func (s *storeAdapter) Exists(ctx context.Context, id jobspec.GameID) (bool, error) {
+	return ports.GameExists(ctx, s.b.store, id)
+}
+
+func (s *storeAdapter) Initial(ctx context.Context) (jobspec.GameID, bool, error) {
+	return ports.InitialGame(ctx, s.b.store)
 }
 
 func (s *storeAdapter) SetActive(ctx context.Context, id jobspec.GameID) error {

@@ -483,7 +483,7 @@ func TestRapidAutoplayLifecycle(t *testing.T) {
 					release()
 					rt.Fatalf("Autoplay on %d leaked busy state to active Game %d", active, other)
 				}
-				if r := env.eng.RemoveGame(ctx, activeJID); r.Refusal != nil {
+				if r := env.eng.RemoveGame(ctx, jobspec.GameRef{Kind: jobspec.NamesGame, Game: other}, activeJID); r.Refusal != nil {
 					release()
 					rt.Fatalf("RemoveGame refused: %+v", r.Refusal)
 				}

@@ -340,8 +340,8 @@ func assertStaleGameRefused(t *testing.T, a *harness.App, staleHeader string) {
 			t.Errorf("stale %s %s missing X-Revision", route.Method, route.Pattern)
 		}
 		lines := errorLines(t, rec.Body.String())
-		wantLine1 := "The active Game changed, so " + strings.ToLower(route.Words.Sentence()[:1]) + route.Words.Sentence()[1:]
-		if len(lines) != 2 || lines[0] != wantLine1 || lines[1] != "The request named a Game that is no longer active." {
+		wantLine1 := "The Game is gone, so " + strings.ToLower(route.Words.Sentence()[:1]) + route.Words.Sentence()[1:]
+		if len(lines) != 2 || lines[0] != wantLine1 || lines[1] != "The request named a Game that does not exist." {
 			t.Errorf("stale %s %s lines = %q, want [%q ...]", route.Method, route.Pattern, lines, wantLine1)
 		}
 		if afterStamp, _ := changesStamp(t, a); afterStamp != beforeStamp {
@@ -358,8 +358,13 @@ func TestStaleGameHeaderRefusedOnEachGameBoundRoute(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	first := a.Game
-	if _, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"}); err != nil {
+	second, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
+	if err != nil {
 		t.Fatal(err)
+	}
+	a.Game = second
+	if rec := a.Post("/games/"+first.String()+"/delete", nil); rec.Code != 200 {
+		t.Fatalf("delete first = %d %s", rec.Code, rec.Body)
 	}
 	assertStaleGameRefused(t, a, first.String())
 }
@@ -368,15 +373,9 @@ func TestStaleGameHeaderRefusedOnEachGameBoundRoute(t *testing.T) {
 func TestStaleStopDoesNotStopActiveGamesJob(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
-	first := a.Game
-	second, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.Game = second
 	release := a.Held("look", mock.Reply{Text: "You look around."})
 
-	refused := a.Post("/status/reset-busy", nil, "X-Chronicler-Game", first.String())
+	refused := a.Post("/status/reset-busy", nil, "X-Chronicler-Game", "99999")
 	if refused.Code != 409 {
 		t.Fatalf("stale stop = %d, want 409: %s", refused.Code, refused.Body)
 	}
@@ -409,20 +408,30 @@ func TestRequestWithoutHeaderOrWithActiveGameActsOnActiveGame(t *testing.T) {
 	}
 
 	if rec := a.Post(fmt.Sprintf("/history/%d", openingID), url.Values{"text": {"Second edit."}}, "X-Chronicler-Game", second.String()); rec.Code != 200 {
-		t.Fatalf("with active header: %d %s", rec.Code, rec.Body)
+		t.Fatalf("with second header: %d %s", rec.Code, rec.Body)
 	}
 	if got := a.Rows()[0].Text; got != "Second edit." {
-		t.Fatalf("opening text after active-header edit = %q", got)
+		t.Fatalf("opening text after second-header edit = %q", got)
 	}
 
+	firstMsgsBefore, err := a.Store.Story(context.Background(), first)
+	if err != nil || len(firstMsgsBefore) != 1 {
+		t.Fatalf("read first: %v %+v", err, firstMsgsBefore)
+	}
+	if rec := a.Post(fmt.Sprintf("/history/%d", firstMsgsBefore[0].ID), url.Values{"text": {"First tab edit."}}, "X-Chronicler-Game", first.String()); rec.Code != 200 {
+		t.Fatalf("with first header: %d %s", rec.Code, rec.Body)
+	}
 	firstMsgs, err := a.Store.Story(context.Background(), first)
-	if err != nil || len(firstMsgs) != 1 || firstMsgs[0].Swipes[0].Text == "Second edit." {
-		t.Fatalf("inactive Game should stay untouched: %v %+v", err, firstMsgs)
+	if err != nil || len(firstMsgs) != 1 || firstMsgs[0].Swipes[0].Text != "First tab edit." {
+		t.Fatalf("first Game should hold its own edit: %v %+v", err, firstMsgs)
+	}
+	if got := a.Rows()[0].Text; got != "Second edit." {
+		t.Fatalf("second Game should stay untouched: %q", got)
 	}
 }
 
 // [docs/specs/screen.md] SCENARIO: 7
-func TestHeaderNamingNoGameRefusedAndReadIgnoresHeader(t *testing.T) {
+func TestHeaderNamingNoGameRefusedAndScreenShowsGameNotFound(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	openingID := a.Rows()[0].ID
@@ -435,9 +444,20 @@ func TestHeaderNamingNoGameRefusedAndReadIgnoresHeader(t *testing.T) {
 		t.Fatalf("not-a-game moved revision: %s -> %s", before, after)
 	}
 
-	read := a.Get("/screen?parts=story-log", "X-Chronicler-Game", "999999")
-	if read.Code != 200 {
-		t.Fatalf("GET /screen with bad header = %d", read.Code)
+	for _, read := range []*httptest.ResponseRecorder{
+		a.Get("/screen?parts=header,story-log,games", "X-Chronicler-Game", "999999"),
+		a.Get("/screen?parts=header,story-log,games&game=999999"),
+	} {
+		body := read.Body.String()
+		if read.Code != 200 || read.Header().Get("X-Game") != "" || read.Header().Get("X-Game-Missing") != "1" {
+			t.Fatalf("missing game screen = %d X-Game=%q X-Game-Missing=%q", read.Code, read.Header().Get("X-Game"), read.Header().Get("X-Game-Missing"))
+		}
+		if !strings.Contains(body, `<template data-part="header"><span class="game-title">Chronicler Engine</span><span class="game-name">Game not found</span></template>`) {
+			t.Fatalf("missing Game not found in header: %s", body)
+		}
+		if !strings.Contains(body, `<template data-part="story-log"></template>`) {
+			t.Fatalf("story-log not empty: %s", body)
+		}
 	}
 
 	noGame := harness.New(t, harness.NoGame())
@@ -451,8 +471,13 @@ func TestRefusalNamesWhatWasNotDone(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	first := a.Game
-	if _, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"}); err != nil {
+	second, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
+	if err != nil {
 		t.Fatal(err)
+	}
+	a.Game = second
+	if rec := a.Post("/games/"+first.String()+"/delete", nil); rec.Code != 200 {
+		t.Fatalf("delete first = %d %s", rec.Code, rec.Body)
 	}
 	assertStaleGameRefused(t, a, first.String())
 
@@ -513,8 +538,8 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
 		}
 	}
-	if checked != 77 {
-		t.Fatalf("expected 77 words-table routes, checked %d", checked)
+	if checked != 78 {
+		t.Fatalf("expected 78 words-table routes, checked %d", checked)
 	}
 }
 

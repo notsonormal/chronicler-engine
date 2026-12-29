@@ -15,7 +15,7 @@ The engine keeps one monotonic revision counter in `revision.Ledger`, paired wit
 The costs:
 
 - A revision change reloads the whole visible tab, even when no visible part changed. Idiomorph keeps unchanged nodes intact so the player sees no flicker.
-- The server reads the revision stamp, the active Game, and the live Engine snapshot (`jobs.Engine.Snapshot`) once before rendering the requested parts in sequence. Every part in one answer shares at least that revision, one active Game, and one busy/pending snapshot. Under concurrent commits, a story log from before a Narration can briefly appear beside a sidebar or dock from after it until the next poll.
+- The server reads the revision stamp, the tab's resolved Game (or stored initial Game), and the live Engine snapshot (`jobs.Engine.Snapshot`) once before rendering the requested parts in sequence. Every part in one answer shares at least that revision, one resolved Game, and one busy/pending snapshot. Under concurrent commits, a story log from before a Narration can briefly appear beside a sidebar or dock from after it until the next poll.
 
 ### A request answers only its outcome
 
@@ -28,7 +28,7 @@ Two kinds of `POST` return content instead of an empty outcome because the engin
 Every request ends in Done, Refused, Invalid, Failed, or No answer. Each outcome tells the player a different next step:
 
 - **Done (`2xx`).** Proceed.
-- **Refused (`409`).** The Game is busy, the active Game changed, or the target Message is no longer the last one. Wait or inspect the updated screen.
+- **Refused (`409`).** The Game is busy, the named Game is gone (`"The Game is gone, so ..."`), or the target Message is no longer the last one. Wait or inspect the updated screen.
 - **Invalid (other `4xx`).** Fix the input or read why it was rejected.
 - **Failed (`5xx`).** An engine fault stopped the request. Retry later or inspect the details.
 - **No answer.** A network error or a silence timeout occurred. Wait for the engine.
@@ -39,7 +39,7 @@ The server writes the summary sentence of every failed answer because only the e
 
 ### A request names what its control showed
 
-A control that acts on the last Message names that Message id. Every non-read request names its Game in `X-Chronicler-Game`, and a draft (the Action input while non-empty, an inline Message edit, or the text-check preview) pins the Game that was shown when editing began. A stale browser tab must never mutate a Message or Game the player cannot see. When the engine refuses, it writes nothing and the player's typed text stays intact. After a `409` refusal, the Action input rebinds to the Game that the refreshed screen shows, because the player sees that Game now.
+A control that acts on the last Message names that Message id. Every `GET` and `POST` request names its tab's Game in `X-Chronicler-Game` (with `?game=<id>` in the tab URL, `GET /screen`, and `GET /changes`), and a draft (the Action input while non-empty, an inline Message edit, or the text-check preview) pins the Game that was shown when editing began. A tab must never mutate a Message or Game that is gone or belongs to another tab's Game. When the engine refuses, it writes nothing and the player's typed text stays intact. After a `409` refusal, the Action input rebinds to the Game that the refreshed screen shows, because the player sees that Game now.
 
 The cost is an occasional refusal caused by another browser tab, an Autoplay run, or a finished Job moving the story after the page rendered.
 

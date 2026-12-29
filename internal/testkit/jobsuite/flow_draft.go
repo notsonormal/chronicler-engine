@@ -242,7 +242,7 @@ func draftScenarios() []scenario {
 			c.RewriteOK("again")
 			c.Accepted("Reset", c.Reset())
 			c.Load()
-			active, _, _ := c.Store.Active(c.T.Context())
+			active, _, _ := c.Store.Initial(c.T.Context())
 			if c.ChatRequests(active) != 0 || c.Store.Peek(active).Kinds() != "Narr" {
 				c.T.Errorf("a reset leaves a chat or a story: %q", c.Store.Peek(active).Kinds())
 			}

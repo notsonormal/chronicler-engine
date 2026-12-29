@@ -28,7 +28,6 @@ var sentinels = []error{
 	errtext.ErrReadOnly,
 	errtext.ErrKeyReserved,
 	errtext.ErrDuplicateName,
-	ports.ErrActiveGame,
 	ports.ErrNotLastMessage,
 	ports.ErrCannotDeleteOpening,
 	ports.ErrDraftUsed,
@@ -447,8 +446,8 @@ func (d *diffRunner) assertFullParity(label string) {
 	missM, errMM := d.mem.LLMMessage(d.ctx, 999999)
 	d.assertEqualRead(label+".LLMMessage(missing)", missS, errMS, missM, errMM)
 
-	gS, eS := d.sq.ListSavedGames(d.ctx, 1, 50)
-	gM, eM := d.mem.ListSavedGames(d.ctx, 1, 50)
+	gS, eS := d.sq.ListSavedGames(d.ctx, nil, 1, 50)
+	gM, eM := d.mem.ListSavedGames(d.ctx, nil, 1, 50)
 	d.assertEqualRead(label+".ListSavedGames", gS, eS, gM, eM)
 
 	nrS, eS := d.sq.NewestPerRole(d.ctx)

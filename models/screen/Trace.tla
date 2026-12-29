@@ -124,11 +124,18 @@ TScreenBegin(f) ==
 
 TScreenSnapshot(f) ==
     /\ KnownReq(f.req)
-    /\ LET r == ReqSlot(f.req) IN
-       /\ f.game = ActiveStr
+    /\ LET r == ReqSlot(f.req)
+           tgt == IF f.game = ""
+                  THEN IF active = NoGame THEN NoGame ELSE "other"
+                  ELSE IF Known(f.game) /\ exists[Slot(f.game)] THEN Slot(f.game) ELSE "other"
+           resolved == IF tgt = NoGame THEN active
+                       ELSE IF tgt \in Games /\ exists[tgt] THEN tgt
+                       ELSE NoGame
+       IN
+       /\ f.game = GameLabel(resolved)
        /\ f.dataVer = stateVer
        /\ IF busyTracked \/ ~(Has(f, "busy") /\ Has(f, "pending"))
-          THEN /\ ScreenSnapshot(r)
+          THEN /\ ScreenSnapshot(r, tgt)
                /\ inFlight'[r].minVer <= f.dataVer
                /\ (Has(f, "busy") => f.busy = inFlight'[r].snapBusy)
                /\ (Has(f, "pending") => f.pending = inFlight'[r].snapPending)
@@ -137,9 +144,9 @@ TScreenSnapshot(f) ==
                /\ inFlight[r].open /\ ~inFlight[r].hasSnap
                /\ inFlight[r].minVer <= f.dataVer
                /\ (f.pending => f.busy)
-               /\ (ActiveStr = "" => (~f.busy /\ ~f.pending))
+               /\ (f.game = "" => (~f.busy /\ ~f.pending))
                /\ inFlight' = [inFlight EXCEPT ![r].hasSnap = TRUE,
-                                               ![r].game = active,
+                                               ![r].game = resolved,
                                                ![r].dataVer = stateVer,
                                                ![r].snapBusy = f.busy,
                                                ![r].snapPending = f.pending]
@@ -174,7 +181,7 @@ TScreenFail(f) ==
 
 TStaleRefused(f) ==
     /\ f.rev = rev
-    /\ f.game # "" /\ f.game # ActiveStr
+    /\ (IF Known(f.game) THEN ~exists[Slot(f.game)] ELSE TRUE)
     /\ RejectWrite /\ Same
 
 TWriteRejected(f) ==

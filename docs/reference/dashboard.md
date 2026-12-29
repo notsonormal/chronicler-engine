@@ -20,14 +20,14 @@ Six invariants govern every part and request:
 Every request ends in one of five outcomes based on HTTP status:
 
 - **Done (`2xx`).** Accepted or completed.
-- **Refused (`409`).** Busy Game, stale active Game (`X-Chronicler-Game` mismatch), or target Message is no longer the last Message.
+- **Refused (`409`).** Busy Game, gone Game (`X-Chronicler-Game` or `?game=` naming a Game that no longer exists: `"The Game is gone, so ..."`), or target Message is no longer the last Message.
 - **Invalid (other `4xx`).** Bad input, `403` cross-site POST refusal (`httpkit.RefuseCrossSite`), `404` missing dialog/record target, `413` oversized body, or `415` wrong `Content-Type`.
 - **Failed (`5xx`).** Engine or storage error.
 - **No answer.** Network failure or silence timeout (`DEFAULT_ASK_TIMEOUT_MS`, 10 seconds per chunk) on `GET /changes` or `GET /screen`.
 
 `httpkit.StampPosts` writes `X-Revision` (`<server>:<revision>`) on every `POST` response. Confirmations, dialog closes, and Action input clears wait until `GET /screen` displays that stamp (or a newer server id after a restart). On refusal, the engine writes nothing. The first line of an error fragment (`<div class="error-message">`) is the summary; remaining lines appear under Details.
 
-Every `GameBound` route registered in `server.Server.Routes` checks `X-Chronicler-Game` via `httpkit.GameBound`: a mismatch or a header sent while no Game is active returns `409`; an absent header with no active Game returns `400`. `Delete`, `Retry`, `Retrigger`, swipe switch, Room change, and the `/rewrite` routes also name their target Message id. Drafts (`#command-form` when non-empty, inline Message edits, and `#action-preview`) pin `data-draft-game` to the Game shown when editing started.
+Every `GameBound` route registered in `server.Server.Routes` (including `GET /debug/is_busy`, `GET /debug/state`, and `GET /fragment/message/{id}/room`) checks `X-Chronicler-Game` (or `?game=`) via `httpkit.GameBound`: a named Game that does not exist returns `409` (`"The Game is gone, so ..."`); when no Game is named, it falls back to the stored initial Game (or `400` `"No active game"` if none exists). `Delete`, `Retry`, `Retrigger`, swipe switch, Room change, and the `/rewrite` routes also name their target Message id. Drafts (`#command-form` when non-empty, inline Message edits, and `#action-preview`) pin `data-draft-game` to the Game shown when editing started.
 
 Cross-site `POST` requests are rejected with `403` when `Sec-Fetch-Site` is present and not `same-origin` or `none`, or when `Origin` does not match `r.Host` (including `same-site` on another port).
 
@@ -51,7 +51,7 @@ The browser owns only client view state:
 
 ## Parts of the Game Tab
 
-The shell displays `#header`, `#failure-banner`, `#notice`, the tab bar, and the active tab panel. The header shows the active Game's Display name (or `No active game`).
+The shell displays `#header`, `#failure-banner`, `#notice`, the tab bar, and the active tab panel. The header shows the tab's Game Display name (`Game not found` when the named Game no longer exists, or `No active game` when storage holds no Games).
 
 The Game tab contains nine `[data-part]` containers:
 
@@ -78,7 +78,7 @@ While a typed Input Job has not yet saved its text, `story-log` renders a `data-
 
 ## The Screen Protocol
 
-`GET /screen?parts=<comma-separated-names>` returns one `<template data-part="<name>">…</template>` per requested part in order, with `X-Revision` and `X-Game` headers. `GET /changes` returns `{"server":"<uuid>","revision":<n>}`. The server captures `revision.Ledger.StampScreen()`, active Game, and `jobs.Engine.Snapshot()` before rendering parts (see `docs/diagrams/README.md` for the `ScreenSync.tla` model diagrams).
+`GET /screen?parts=<comma-separated-names>` returns one `<template data-part="<name>">…</template>` per requested part in order, with `X-Revision` and `X-Game` headers (when the tab names a Game that is gone, `X-Game` is empty and `X-Game-Missing: 1` is sent so the page displays `"This Game no longer exists."`). Each tab carries its chosen Game id in the URL (`?game=<id>`) and sends `X-Chronicler-Game` on every `GET` and `POST` request (with `?game=<id>` on `GET /screen` and `GET /changes` when set); tabs without a named Game fall back to the stored initial Game (or the newest saved Game). `GET /changes` returns `{"server":"<uuid>","revision":<n>}`. The server captures `revision.Ledger.StampScreen()`, the resolved Game, and `jobs.Engine.Snapshot()` before rendering parts (see `docs/diagrams/README.md` for the `ScreenSync.tla` model diagrams).
 
 The 16 screen parts of `render.KnownParts` are:
 
@@ -92,7 +92,7 @@ The 16 screen parts of `render.KnownParts` are:
 | Games | `games` |
 | LLM Messages | `llm-messages` |
 
-Optional query parameters on `GET /screen`: `games_page` (1-based integer), `rewrite_message` (required whenever `rewrite-panel` is requested), `llm_game` (`all` or positive Game id), and `worlds_selection`.
+Optional query parameters on `GET /screen`: `game` (Game id open in the requesting tab), `games_page` (1-based integer), `rewrite_message` (required whenever `rewrite-panel` is requested), `llm_game` (`all` or positive Game id), and `worlds_selection`.
 
 The page polls `GET /changes` every `DEFAULT_POLL_MS` (1000 ms) while visible, keeping at most one poll chain in flight. Eight events clear `data-revision` so the next poll reloads immediately:
 
@@ -103,7 +103,7 @@ The page polls `GET /changes` every `DEFAULT_POLL_MS` (1000 ms) while visible, k
 5. an inline story-log edit ends
 6. the Rewrite panel opens on a Message
 7. the LLM Messages Game filter changes
-8. a screen load clears an explicit LLM Messages Game filter after the active Game changes
+8. a screen load clears an explicit LLM Messages Game filter after the tab's Game changes
 
 ## Failures and Health
 

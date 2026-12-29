@@ -65,9 +65,14 @@ func (s *trackingStore) RecordCall(ctx context.Context, call jobspec.CallRecord)
 	return s.Store.RecordCall(ctx, call)
 }
 
-func (s *trackingStore) Active(ctx context.Context) (jobspec.GameID, bool, error) {
+func (s *trackingStore) Exists(ctx context.Context, id jobspec.GameID) (bool, error) {
 	s.note(ctx)
-	return s.Store.Active(ctx)
+	return s.Store.Exists(ctx, id)
+}
+
+func (s *trackingStore) Initial(ctx context.Context) (jobspec.GameID, bool, error) {
+	s.note(ctx)
+	return s.Store.Initial(ctx)
 }
 
 func (s *trackingStore) CheckStartState(ctx context.Context, id jobspec.GameID, validateRoom bool) (any, error) {

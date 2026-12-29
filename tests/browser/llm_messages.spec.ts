@@ -29,17 +29,6 @@ conn.close()
   execFileSync("python3", ["-c", script, dbPath, game1, game2]);
 }
 
-function switchActiveGameInDB(dbPath: string, gameId: string): void {
-  const script = `
-import sqlite3, sys
-conn = sqlite3.connect(sys.argv[1], timeout=10.0)
-conn.execute("UPDATE active_game SET game_id = ? WHERE id = 1", (int(sys.argv[2]),))
-conn.commit()
-conn.close()
-`;
-  execFileSync("python3", ["-c", script, dbPath, gameId]);
-}
-
 // [docs/specs/browser_llm_messages.md] SCENARIO: 1
 test("a new LLM message appears after any number of opens and closes", async ({ page, launch }) => {
   const engine = await launch();
@@ -142,12 +131,11 @@ test("the Game filter switches between Games and All Games, and rows show their 
   await expect(list).toContainText("deleted-model");
   await expect(list).toContainText("Quantifier");
 
-  // Switch active Game to game2 and bump the engine revision so the page reloads the screen.
-  switchActiveGameInDB(engine.dbPath, game2);
-  const bump = await page.request.post(engine.url + "/settings/text-check", {
-    form: { check_mode: "disabled" },
-  });
-  expect(bump.ok()).toBe(true);
+  // Switch this tab to game2 and reopen LLM Messages: the filter resets to game2.
+  await page.locator('[data-tab="games"]').click();
+  await page.locator(`.games-list button[hx-post="/games/${game2}/switch"]`).click();
+  await expect.poll(() => gameOf(page)).toBe(game2);
+  await openLLMMessages(page);
 
   await expect(page.locator("#llm-messages-game-filter")).toHaveValue(game2);
   await expect(list).toContainText("second-model");

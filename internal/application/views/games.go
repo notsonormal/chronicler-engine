@@ -35,10 +35,11 @@ type GamesPager struct {
 
 // GamesPanel is the read model of the `games` screen part.
 type GamesPanel struct {
-	ActiveGame *GameRow
-	SavedGames []GameRow
-	Pager      GamesPager
-	HasWorlds  bool
+	ActiveGame  *GameRow
+	MissingGame bool
+	SavedGames  []GameRow
+	Pager       GamesPager
+	HasWorlds   bool
 }
 
 // GameSettingsForm is the read model of the Game settings dialog for one existing Game.
@@ -60,7 +61,7 @@ type GameSettingsForm struct {
 }
 
 // GamesPanel builds the active Game card, one clamped page of saved Games, and pager metadata.
-func (r *Reader) GamesPanel(ctx context.Context, active *ident.GameID, requestedPage int) (GamesPanel, error) {
+func (r *Reader) GamesPanel(ctx context.Context, active *ident.GameID, requestedPage int, missing ...bool) (GamesPanel, error) {
 	worlds, err := r.store.Worlds(ctx)
 	if err != nil {
 		return GamesPanel{}, err
@@ -104,7 +105,10 @@ func (r *Reader) GamesPanel(ctx context.Context, active *ident.GameID, requested
 			RunHeld:      runHeld,
 		}
 	}
-	panel := GamesPanel{HasWorlds: len(worlds) > 0}
+	panel := GamesPanel{
+		HasWorlds:   len(worlds) > 0,
+		MissingGame: active == nil && len(missing) > 0 && missing[0],
+	}
 	if active != nil {
 		g, err := r.store.Game(ctx, *active)
 		if err != nil {
@@ -113,7 +117,7 @@ func (r *Reader) GamesPanel(ctx context.Context, active *ident.GameID, requested
 		row := rowOf(g)
 		panel.ActiveGame = &row
 	}
-	page, err := r.store.ListSavedGames(ctx, requestedPage, story.SavedGamesPageSize)
+	page, err := r.store.ListSavedGames(ctx, active, requestedPage, story.SavedGamesPageSize)
 	if err != nil {
 		return GamesPanel{}, err
 	}

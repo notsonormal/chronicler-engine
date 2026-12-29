@@ -274,15 +274,7 @@ func (s *server) isBusy(w http.ResponseWriter, r *http.Request, game ident.GameI
 	_, _ = w.Write([]byte("false"))
 }
 
-func (s *server) debugState(w http.ResponseWriter, r *http.Request) {
-	id, ok := s.Games.Active(r.Context())
-	if !ok {
-		if rl := httpkit.RequestLogFor(w); rl != nil {
-			rl.Reason = "no-game"
-		}
-		httpkit.Fragment(w, http.StatusBadRequest, "The debug state was not read: No active game.")
-		return
-	}
+func (s *server) debugState(w http.ResponseWriter, r *http.Request, id ident.GameID) {
 	view, err := s.Reader.DebugState(r.Context(), id)
 	if err != nil {
 		if rl := httpkit.RequestLogFor(w); rl != nil {
@@ -338,15 +330,38 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	var game *ident.GameID
 	var snap jobspec.GameSnapshot
 	gameHeader := ""
+	missing := false
 	reader := s.Reader
-	if id, ok := s.Games.Active(r.Context()); ok {
+	if _, namedID, present, valid := httpkit.NamedGame(r); present {
+		if !valid {
+			missing = true
+		} else {
+			exists, err := s.Games.Exists(r.Context(), namedID)
+			if err != nil {
+				if rl := httpkit.RequestLogFor(w); rl != nil {
+					rl.Err = err.Error()
+				}
+				s.Ledger.ScreenFail(req, http.StatusInternalServerError)
+				httpkit.Fragment(w, http.StatusInternalServerError, "The screen was not read.", err.Error())
+				return
+			}
+			if exists {
+				game = &namedID
+			} else {
+				missing = true
+			}
+		}
+	} else if id, ok := s.Games.Initial(r.Context()); ok {
 		game = &id
+	}
+	if game != nil {
+		id := *game
 		gameHeader = id.String()
 		snap = s.Engine.Snapshot(r.Context(), id)
 		reader = s.Reader.WithSnapshot(id, snap)
 	}
 	dataVer := s.Ledger.ScreenSnapshot(req, gameHeader, snap.Status.Busy, snap.HasPending)
-	opts := screenOptions{gamesPage: gamesPage, rewriteMessage: rewriteMsg, llmFilter: llmFilter, worldsSel: worldsSel}
+	opts := screenOptions{gamesPage: gamesPage, rewriteMessage: rewriteMsg, llmFilter: llmFilter, worldsSel: worldsSel, missingGame: missing}
 	var body strings.Builder
 	for _, name := range names {
 		html, err := s.renderPart(r.Context(), reader, name, game, opts)
@@ -366,6 +381,9 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set(httpkit.RevisionHeader, stamp)
 	w.Header().Set(httpkit.GameAnswerHeader, gameHeader)
+	if missing {
+		w.Header().Set(httpkit.GameMissingHeader, "1")
+	}
 	s.Ledger.ScreenRespond(req, stampRev, gameHeader, dataVer, snap.Status.Busy, snap.HasPending)
 	_, _ = w.Write([]byte(body.String()))
 }
@@ -449,14 +467,15 @@ type screenOptions struct {
 	rewriteMessage *ident.MessageID
 	llmFilter      *calls.GameFilter
 	worldsSel      *views.WorldsSelection
+	missingGame    bool
 }
 
-// partRenderer renders one part. The Game is nil while none is active.
+// partRenderer renders one part. The Game is nil when none exists or the named Game is gone.
 type partRenderer func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error)
 
 // partRenderers has one entry for each of `render.KnownParts`; a test keeps the two in step.
 func (s *server) partRenderers() map[string]partRenderer {
-	// onGame is a part of the active Game: empty while no Game is active.
+	// onGame is a part of the resolved Game: empty when no Game is resolved.
 	onGame := func(build func(ctx context.Context, reader *views.Reader, game ident.GameID) (string, error)) partRenderer {
 		return func(ctx context.Context, reader *views.Reader, game *ident.GameID, _ screenOptions) (string, error) {
 			if game == nil {
@@ -466,8 +485,8 @@ func (s *server) partRenderers() map[string]partRenderer {
 		}
 	}
 	return map[string]partRenderer{
-		"header": func(ctx context.Context, reader *views.Reader, game *ident.GameID, _ screenOptions) (string, error) {
-			return s.Renderer.Header(reader.Header(ctx, game))
+		"header": func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
+			return s.Renderer.Header(reader.Header(ctx, game, opts.missingGame))
 		},
 		"failure-banner": func(ctx context.Context, reader *views.Reader, _ *ident.GameID, _ screenOptions) (string, error) {
 			roles, err := reader.FailureBanner(ctx)
@@ -554,7 +573,7 @@ func (s *server) partRenderers() map[string]partRenderer {
 			return s.Renderer.Worlds(view)
 		},
 		"games": func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
-			view, err := reader.GamesPanel(ctx, game, opts.gamesPage)
+			view, err := reader.GamesPanel(ctx, game, opts.gamesPage, opts.missingGame)
 			if err != nil {
 				return "", err
 			}
