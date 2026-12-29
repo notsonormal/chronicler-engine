@@ -118,8 +118,8 @@ test("a check answer whose swap throws leaves the command form dead and the scre
 test("a pending state ends when the screen shows the answer of its request", async ({ page, launch }) => {
   const engine = await launch({
     options: [
-      { text: "<Suggestion>Open the door</Suggestion><Suggestion>Wait</Suggestion>" },
-      { text: "<Suggestion>Listen</Suggestion><Suggestion>Knock</Suggestion>" },
+      { text: "<Option>Open the door</Option><Option>Wait</Option>" },
+      { text: "<Option>Listen</Option><Option>Knock</Option>" },
     ],
     narration: [
       { text: "One." },
@@ -132,7 +132,6 @@ test("a pending state ends when the screen shows the answer of its request", asy
   await slowTheTimer(page);
   await openDashboard(page, engine);
 
-  // Load options and ensure a retryable narration row is present.
   await sendAction(page, "/options");
   await pollUntilCount(page, page.locator("#options-dock .option-btn"), 2);
   await pollUntilReady(page);
@@ -225,11 +224,10 @@ test("a pending state ends when the screen shows the answer of its request", asy
   }
 });
 
-// Real clicks: Retry and new Swipe on a story entry, and new Options.
 // [docs/specs/browser_dashboard.md] SCENARIO: 41
 test("a pending state ends at once when the engine does not take its request", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch({
-    options: [{ text: "<Suggestion>Open the door</Suggestion><Suggestion>Wait</Suggestion>" }],
+    options: [{ text: "<Option>Open the door</Option><Option>Wait</Option>" }],
   });
   await slowTheTimer(page);
   await openDashboard(page, engine);
@@ -283,7 +281,6 @@ test("a pending state ends at once when the engine does not take its request", n
   await askNow(page);
 });
 
-// Real clicks: the close control of the notice.
 // [docs/specs/browser_dashboard.md] SCENARIO: 42
 test("the close control of the notice hides it", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();
@@ -320,7 +317,6 @@ test("request answers route by status and context and format line one and detail
   const game = await gameOf(page);
   await acceptDialogs(page);
 
-  // 1. Status 0 -> #failure-banner unreachable, #notice and all slots empty.
   const abortCheck = (route: Route) => route.abort("failed");
   const abortChanges = (route: Route) => route.abort("failed");
   await page.route("**/action/check", abortCheck);
@@ -336,7 +332,6 @@ test("request answers route by status and context and format line one and detail
   await askNow(page);
   await expect(page.locator("#failure-banner")).toBeHidden();
 
-  // 2. Inside a panel with a report slot (#rewrite-panel): 409, 4xx, 5xx stay in panel slot, #notice empty.
   await page.locator("#story-log .rewrite-btn").first().click();
   await expect(page.locator("#rewrite-panel .rewrite-body")).toBeVisible();
 
@@ -362,7 +357,6 @@ test("request answers route by status and context and format line one and detail
   await page.locator("#rewrite-panel .rewrite-close").click();
   await expect(page.locator("#rewrite-panel")).toBeHidden();
 
-  // 3a. 500 on command form -> #notice with Details.
   await page.route(
     "**/action/check",
     (route) => route.fulfill({ status: 500, body: "The Action was not sent.\nFailed to process action: look around" }),
@@ -372,7 +366,6 @@ test("request answers route by status and context and format line one and detail
   await expect(page.locator("#notice .error-disclosure-text")).toHaveText("The Action was not sent.");
   await expect(page.locator("#notice .error-detail-raw")).toHaveText("Failed to process action: look around");
 
-  // 3b. 409 on dialog form -> #notice with Details.
   await page.locator('[data-tab="games"]').click();
   await page.locator(`#game-rename-open-${game}`).click();
   await expect(page.locator("#edit-dialog")).toHaveAttribute("open", "");
@@ -387,7 +380,6 @@ test("request answers route by status and context and format line one and detail
   await page.locator("#edit-dialog [data-close-dialog]").first().click();
   await expect(page.locator("#edit-dialog")).not.toHaveAttribute("open", "");
 
-  // 3c. 1-line 400 on row button -> #notice with NO Details.
   await page.route(
     "**/worlds/redmist_estate/delete",
     (route) => route.fulfill({ status: 400, body: 'The World "Redmist Estate" was not deleted: World still has games.' }),
@@ -404,7 +396,6 @@ test("request answers route by status and context and format line one and detail
   await expect(page.locator("#notice .error-details-toggle, #notice .error-detail-popover")).toHaveCount(0);
   expect(await visibleSlotsOutsideNotice(page)).toEqual([]);
 
-  // 4a. 1-line 400 on #command-form -> form slot with no Details, #notice empty.
   await page.locator('[data-tab="game"]').click();
   await page.route(
     "**/action/check",
@@ -418,7 +409,6 @@ test("request answers route by status and context and format line one and detail
   await expect(page.locator("#notice")).toBeHidden();
   await expect(page.locator("#command-input")).toHaveValue("look around");
 
-  // 4b. 1-line 400 on #autoplay-form -> autoplay slot with no Details, #notice empty.
   await page.locator("#more-actions-btn").click();
   await page.locator("#menu-action-autoplay").click();
   await page.locator("#autoplay-cycles").fill("50");
@@ -436,7 +426,6 @@ test("request answers route by status and context and format line one and detail
   await expect(page.locator("#notice")).toBeHidden();
   await expect(page.locator("#autoplay-cycles")).toHaveValue("50");
 
-  // 4c. 1-line 422 on story-log edit -> .edit-actions slot with no Details, #notice empty.
   await page.route(
     "**/history/*",
     (route) => route.fulfill({ status: 422, body: "The edit was not saved: The value is not allowed." }),
@@ -554,7 +543,6 @@ test("no answer raises the unreachable banner and nothing else", async ({ page, 
 
   const abortChanges = (route: Route) => route.abort("failed");
 
-  // 1. Row button.
   await page.locator('[data-tab="worlds"]').click();
   await expect(page.locator("#world-redmist_estate")).toBeVisible();
   await page.locator('[data-worlds-sel="world:redmist_estate"]').click();
@@ -569,7 +557,6 @@ test("no answer raises the unreachable banner and nothing else", async ({ page, 
   await askNow(page);
   await expect(page.locator("#failure-banner")).toBeHidden();
 
-  // 2. Control that saves on change (requires a second connection to switch to).
   await page.locator('[data-tab="settings"]').click();
   await page.locator(".connection-add button").click();
   await page.locator("#conn_name").fill("Second");
@@ -593,7 +580,6 @@ test("no answer raises the unreachable banner and nothing else", async ({ page, 
   await askNow(page);
   await expect(page.locator("#failure-banner")).toBeHidden();
 
-  // 3. Dialog form save.
   await page.locator('[data-tab="games"]').click();
   await page.locator(`#game-rename-open-${game}`).click();
   await expect(page.locator("#edit-dialog")).toHaveAttribute("open", "");
@@ -612,7 +598,6 @@ test("no answer raises the unreachable banner and nothing else", async ({ page, 
   await expect(page.locator("#edit-dialog-status")).not.toContainText("unreachable");
   await page.locator("#edit-dialog [data-close-dialog]").first().click();
 
-  // 4. Story-log edit Save.
   await page.locator('[data-tab="game"]').click();
   await page.locator(".log-entry.narration .edit-btn").first().click();
   await expect(page.locator("#edit-textarea")).toBeVisible();
@@ -631,7 +616,7 @@ test("no answer raises the unreachable banner and nothing else", async ({ page, 
 // [docs/specs/browser_dashboard.md] SCENARIO: 47
 test("a load error of the new-options form does not end a check that is in flight", async ({ page, launch }) => {
   const engine = await launch({
-    options: [{ text: "<Suggestion>Open</Suggestion><Suggestion>Wait</Suggestion>" }],
+    options: [{ text: "<Option>Open</Option><Option>Wait</Option>" }],
   });
   await slowTheTimer(page);
   await openDashboard(page, engine);
@@ -831,8 +816,8 @@ test("the action input keeps focus through a send", async ({ page, launch }) => 
 test("an option clicked after a game change names the new game", async ({ page, launch }) => {
   const engine = await launch({
     options: [
-      { text: "<Suggestion>Option A</Suggestion><Suggestion>Option B</Suggestion>" },
-      { text: "<Suggestion>Option C</Suggestion><Suggestion>Option D</Suggestion>" },
+      { text: "<Option>Option A</Option><Option>Option B</Option>" },
+      { text: "<Option>Option C</Option><Option>Option D</Option>" },
     ],
   });
   await slowTheTimer(page);
@@ -875,8 +860,8 @@ test("an option clicked after a game change names the new game", async ({ page, 
 test("an option edited after a game change names the new game", async ({ page, launch }) => {
   const engine = await launch({
     options: [
-      { text: "<Suggestion>Option A</Suggestion><Suggestion>Option B</Suggestion>" },
-      { text: "<Suggestion>Option C</Suggestion><Suggestion>Option D</Suggestion>" },
+      { text: "<Option>Option A</Option><Option>Option B</Option>" },
+      { text: "<Option>Option C</Option><Option>Option D</Option>" },
     ],
   });
   await slowTheTimer(page);
@@ -940,7 +925,6 @@ test("a single job's stop leaves ready and gives the action back", async ({ page
   await sendAction(page, "look at the door");
   await expect(page.locator("#story-log .log-entry.input[data-pending]")).toBeVisible();
   await expect(page.locator("#send-control #stop-btn")).toBeVisible();
-  // The input clears once the send has its answer; until then the area reads "checking".
   await expect(page.locator("#command-input")).toHaveValue("");
 
   const during = await page.evaluate(() => {
@@ -1059,7 +1043,6 @@ test("a switch to another game keeps the unsaved action of its own game", async 
   await askNow(page);
   expect(await gameOf(page)).toBe(game1);
 
-  // Send in Game 1 and let the page clear the input, then hold /screen before the Job fails.
   await sendAction(page, "look at the door");
   await expect(page.locator("#command-input")).toHaveValue("");
   await expect(page.locator("#send-control #stop-btn")).toBeVisible();
@@ -1071,7 +1054,6 @@ test("a switch to another game keeps the unsaved action of its own game", async 
     return (await res.text()).trim();
   }).toBe("false");
 
-  // Fail a narration in Game 2 as well so Game 2's status display carries a failure line.
   expect((await page.request.post(engine.url + `/games/${game2}/switch`)).ok()).toBe(true);
   expect(
     (await page.request.post(engine.url + "/action", {
@@ -1197,8 +1179,8 @@ test("a game switch resets the announcement memories, and a cleared failure line
 }) => {
   const engine = await launch({
     options: [
-      { text: "<Suggestion>First A</Suggestion><Suggestion>First B</Suggestion>" },
-      { text: "<Suggestion>Second A</Suggestion><Suggestion>Second B</Suggestion>" },
+      { text: "<Option>First A</Option><Option>First B</Option>" },
+      { text: "<Option>Second A</Option><Option>Second B</Option>" },
     ],
     narration: [
       { text: "Game two earlier turn." },
@@ -1233,7 +1215,6 @@ test("a game switch resets the announcement memories, and a cleared failure line
   await expect(page.locator("#narration-announcer")).toHaveText("");
   await expect(page.locator("#options-announcer")).toHaveText("");
 
-  // Switch to Game 2: other Game's story and options must not be announced.
   expect((await page.request.post(engine.url + `/games/${game2}/switch`)).ok()).toBe(true);
   await askNow(page);
   await expect.poll(() => gameOf(page)).toBe(game2);
@@ -1241,7 +1222,6 @@ test("a game switch resets the announcement memories, and a cleared failure line
   await expect(page.locator("#narration-announcer")).toHaveText("");
   await expect(page.locator("#options-announcer")).toHaveText("");
 
-  // A new Narration in Game 2 announces only that new Narration.
   await sendAction(page, "look at the quay");
   await expect.poll(async () => {
     await askNow(page);
@@ -1251,7 +1231,7 @@ test("a game switch resets the announcement memories, and a cleared failure line
   // The narration shows before its Job ends, and the engine refuses a send until then.
   await pollUntilReady(page);
 
-  // Now test cleared failure line announcing Ready even after Ready had been shown earlier.
+  // A cleared failure line announces Ready even after Ready was shown earlier.
   await sendAction(page, "slow step");
   await expect(page.locator("#status-announcer")).toContainText("Generating narration");
   await page.locator("#stop-btn").click();
@@ -1280,7 +1260,6 @@ test("a game switch resets the announcement memories, and a cleared failure line
   expect(await page.evaluate(() => (window as unknown as { __statusChanges: number }).__statusChanges)).toBeGreaterThanOrEqual(1);
 });
 
-// Real clicks: Delete of a Game.
 // [docs/specs/browser_dashboard.md] SCENARIO: 65
 test("dismissing a role's failure line hides it across reloads, tab switches, and game deletes until a newer failed call arrives", needsRealClicks, async ({
   page,
@@ -1625,17 +1604,16 @@ test("a /options action is given back when its job or its options call fails, an
 }) => {
   const engine = await launch({
     options: [
-      { text: "<Suggestion>Slow</Suggestion>", delay_ms: HOLD_MS },
+      { text: "<Option>Slow</Option>", delay_ms: HOLD_MS },
       { status: 500, body: "options failed", hold: true },
       { status: 500, body: "options failed" },
-      { text: "<Suggestion>Look around</Suggestion><Suggestion>Wait</Suggestion>", hold: true },
+      { text: "<Option>Look around</Option><Option>Wait</Option>", hold: true },
     ],
   });
   await slowTheTimer(page);
   await openDashboard(page, engine);
   const game = await gameOf(page);
 
-  // 1. Job fails before storing anything (settings read failure): status-display reports failed, no options notice.
   await interceptScreen(page, (body) =>
     body.replace(
       /<template data-part="status-display">[\s\S]*?<\/template>/,
@@ -1655,7 +1633,6 @@ test("a /options action is given back when its job or its options call fails, an
   await page.unroute("**/screen?*");
   await page.locator("#command-input").fill("");
 
-  // 2. Options call fails -> dock shows Options failure, input holds /options.
   await sendAction(page, "/options");
   await expect(page.locator("#send-control #stop-btn")).toBeVisible();
   await expect(page.locator("#command-input")).toHaveValue("");
@@ -1668,7 +1645,6 @@ test("a /options action is given back when its job or its options call fails, an
   await expect(page.locator("#command-input")).toHaveValue("/options");
   await page.locator("#command-input").fill("");
 
-  // 3. Options call works -> dock shows options with no failure, input stays empty.
   await sendAction(page, "/options");
   await expect(page.locator("#send-control #stop-btn")).toBeVisible();
   await expect(page.locator("#command-input")).toHaveValue("");

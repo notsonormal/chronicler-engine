@@ -722,7 +722,7 @@ func TestUseDraftOnOpeningRunsQuantifierRulesAndOptions(t *testing.T) {
 		harness.QuantifierResult("room2", "", "ann"),
 		harness.QuantifierResult("room2", "", "ann"),
 	).Queue("options",
-		mock.Reply{Text: "<Suggestion>Set B1</Suggestion>\n<Suggestion>Set B2</Suggestion>"},
+		mock.Reply{Text: "<Option>Set B1</Option>\n<Option>Set B2</Option>"},
 	)
 
 	postRewriteOK(t, a, open.ID, "Move to room2")

@@ -20,26 +20,20 @@ type Reply struct {
 	Err   error
 	Delay time.Duration
 	Gate  <-chan struct{}
-	// Hold holds the call until Release names its kind, for a caller that has no channel
-	// to close, such as a script file.
-	Hold bool
-	// Started, when set, is closed when a call takes this reply.
+	// For a caller with no channel to close, such as a script file.
+	Hold    bool
 	Started chan<- struct{}
 	Panic   any
 	Cut     bool
 }
 
-// Model is the scripted model. Replies are queued by the kind of call, as KindOf names it.
-// A call with an empty queue gets the default answer of its kind.
 type Model struct {
 	mu       sync.Mutex
 	queues   map[string][]Reply
 	requests []ports.ModelRequest
 	started  chan struct{}
-	// held are the calls that wait for Release, by kind, oldest first. arrived is closed
-	// and replaced each time a call joins them.
-	held    map[string][]heldCall
-	arrived chan struct{}
+	held     map[string][]heldCall
+	arrived  chan struct{}
 }
 
 type heldCall struct {
@@ -71,23 +65,19 @@ func (m *Model) Queued() int {
 	return n
 }
 
-// Requests are the requests so far, oldest first.
 func (m *Model) Requests() []ports.ModelRequest {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return append([]ports.ModelRequest(nil), m.requests...)
 }
 
-// Started receives one value each time a call begins. Values that no test received stay, so
-// a test that waits for the call of one reply uses Reply.Started.
+// Unread values stay queued, so a test that waits for the call of one reply uses Reply.Started.
 func (m *Model) Started() <-chan struct{} { return m.started }
 
-// Release lets the oldest held call of a kind answer. When no such call waits yet, it
-// waits for one until the context ends, so a caller cannot run ahead of the call.
+// When no held call waits yet, it waits for one until the context ends, so a caller cannot run ahead of the call.
 func (m *Model) Release(ctx context.Context, kind string) error {
 	for {
 		m.mu.Lock()
-		// A call whose context ended no longer waits, though it may not have left yet.
 		for len(m.held[kind]) > 0 {
 			call := m.held[kind][0]
 			m.held[kind] = m.held[kind][1:]
@@ -217,7 +207,7 @@ func defaultAnswer(kind string, req ports.ModelRequest) string {
 		return "[]"
 	}
 	if kind == "options" {
-		return "<Suggestion>Look around carefully.</Suggestion>\n<Suggestion>Wait and listen.</Suggestion>\n<Suggestion>Step forward.</Suggestion>"
+		return "<Option>Look around carefully.</Option>\n<Option>Wait and listen.</Option>\n<Option>Step forward.</Option>"
 	}
 	if kind == "narration" {
 		last := ""
@@ -263,7 +253,6 @@ type scriptFile map[string][]struct {
 	Body    string `json:"body"`
 }
 
-// FromFile reads a script: `{"narration":[{"text":"…","hold":true}],"quantifier":[…]}`.
 func FromFile(path string) (*Model, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {

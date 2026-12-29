@@ -77,7 +77,6 @@ func (o *observer) snapshot() (ch <-chan struct{}, late int) {
 	return o.changed, o.late
 }
 
-// App is one wired application.
 type App struct {
 	T          *testing.T
 	Handler    *server.Server
@@ -97,12 +96,9 @@ type App struct {
 	Faults     *Faults
 	Game       ident.GameID // the Game that New made; 0 with NoGame
 	// DataDir holds images/a.png, served at /data/images/a.png.
-	DataDir string
-	// SeedDirs lists optional extra seed directories served alongside DataDir.
-	SeedDirs []string
-	// SeedDirBase anchors relative SeedDirs entries when set.
-	SeedDirBase string
-	// Env is the environment that the Connections read their API key from.
+	DataDir       string
+	SeedDirs      []string
+	SeedDirBase   string
 	Env           map[string]string
 	obs           *observer
 	extraObs      observe.Observer
@@ -133,16 +129,12 @@ type options struct {
 	seedDirBase   string
 }
 
-// Option changes how New wires the app.
 type Option func(*options)
 
-// NoGame starts with no Game at all.
 func NoGame() Option { return func(o *options) { o.noGame = true } }
 
-// WithAssets serves these files in place of the two stub files.
 func WithAssets(files fs.FS) Option { return func(o *options) { o.assets = files } }
 
-// WithSeed edits the sample shipped dataset before opening the store.
 func WithSeed(edit func(*ports.Shipped)) Option {
 	return func(o *options) {
 		if edit != nil {
@@ -151,46 +143,36 @@ func WithSeed(edit func(*ports.Shipped)) Option {
 	}
 }
 
-// WithGame makes the Game of this World and Persona, for a test that replaces the seed.
 func WithGame(world ident.WorldKey, persona ident.PersonaKey) Option {
 	return func(o *options) { o.world, o.persona = world, persona }
 }
 
-// WithTextChecker injects a TextChecker for POST /action/check. By default the harness
-// leaves checking disabled so tests do not spawn a harper-ls child process.
+// By default POST /action/check is disabled so tests do not spawn a harper-ls child process.
 func WithTextChecker(checker ports.TextChecker) Option {
 	return func(o *options) { o.textChecker = checker }
 }
 
-// WithAutoplayPause attaches an AutoplayPause hook so tests can hold an Autoplay run before
-// its next Job deterministically.
 func WithAutoplayPause(pause *jobsuite.AutoplayPause) Option {
 	return func(o *options) { o.autoplayPause = pause }
 }
 
-// WithObserver attaches an additional observe.Observer fanned out alongside the harness's own
-// waiter observer on the Job engine.
 func WithObserver(obs observe.Observer) Option {
 	return func(o *options) { o.extraObs = obs }
 }
 
-// WithLog sets the structured logger passed into wiring.Wire. Nil discards logs.
 func WithLog(log *slog.Logger) Option {
 	return func(o *options) { o.log = log }
 }
 
-// WithWrapJobModel wraps jobsteps.Steps.Model in wiring.Wire for fault injection.
 func WithWrapJobModel(wrap func(jobspec.Model) jobspec.Model) Option {
 	return func(o *options) { o.wrapJobModel = wrap }
 }
 
-// WithSeedDir appends an extra seed directory whose images/ folder is served and pickable.
 func WithSeedDir(dir string) Option {
 	return func(o *options) { o.seedDirs = append(o.seedDirs, dir) }
 }
 
-// WithRelativeSeedDir appends a relative seed directory resolved under baseDir so tests can
-// mount /<relDir>/images/ without changing the process working directory.
+// So tests can mount /<relDir>/images/ without changing the process working directory.
 func WithRelativeSeedDir(baseDir, relDir string) Option {
 	return func(o *options) {
 		o.seedDirBase = baseDir
@@ -198,7 +180,6 @@ func WithRelativeSeedDir(baseDir, relDir string) Option {
 	}
 }
 
-// New wires the app: the sample shipped data, and one Game of World tower with Persona amy.
 // Call it inside a synctest bubble when the test runs a model call past a timeout.
 func New(t *testing.T, opts ...Option) *App {
 	t.Helper()
@@ -262,7 +243,7 @@ func New(t *testing.T, opts ...Option) *App {
 	a.wire()
 	t.Cleanup(func() {
 		a.Engine.Close()
-		// The testing package keeps this function until the whole package ends.
+		// The testing package can keep this function, and so the app, until the whole package ends.
 		a = nil
 	})
 	if !o.noGame {
@@ -315,21 +296,18 @@ func (a *App) wire() {
 	a.addresses = pageaddr.New(wired.Handler.Routes)
 }
 
-// Restart closes the current engine and builds a fresh server, engine, ledger and reader over
-// the same Store, dropping all in-memory state outside storage.
 func (a *App) Restart() {
 	a.T.Helper()
 	a.Engine.Close()
 	a.wire()
 }
 
-// Get sends a GET. Headers are name, value pairs.
+// headers are name, value pairs.
 func (a *App) Get(path string, headers ...string) *httptest.ResponseRecorder {
 	a.T.Helper()
 	return a.do(httptest.NewRequest("GET", path, nil), headers)
 }
 
-// Post sends a form POST.
 func (a *App) Post(path string, form url.Values, headers ...string) *httptest.ResponseRecorder {
 	a.T.Helper()
 	req := httptest.NewRequest("POST", path, strings.NewReader(form.Encode()))
@@ -348,7 +326,6 @@ func (a *App) do(req *http.Request, headers []string) *httptest.ResponseRecorder
 	return rec
 }
 
-// Do sends a request that Get and Post cannot build.
 func (a *App) Do(req *http.Request) *httptest.ResponseRecorder {
 	a.T.Helper()
 	return a.do(req, nil)
@@ -364,10 +341,8 @@ func (a *App) checkAddresses(req *http.Request, rec *httptest.ResponseRecorder) 
 	}
 }
 
-// Command is the form of POST /action.
 func Command(text string) url.Values { return url.Values{"command": {text}} }
 
-// Act posts an Action and fails the test unless it was accepted.
 func (a *App) Act(text string) {
 	a.T.Helper()
 	if rec := a.Post("/action", Command(text)); rec.Code != 200 {
@@ -375,7 +350,6 @@ func (a *App) Act(text string) {
 	}
 }
 
-// Done waits until the active Game is no longer busy.
 func (a *App) Done() {
 	ctx := context.Background()
 	for {
@@ -387,7 +361,6 @@ func (a *App) Done() {
 	}
 }
 
-// WaitFor waits until cond returns true, re-checking on every engine observer step.
 func (a *App) WaitFor(cond func() bool) {
 	a.T.Helper()
 	for {
@@ -399,7 +372,6 @@ func (a *App) WaitFor(cond func() bool) {
 	}
 }
 
-// WaitLate waits until at least want stopped Jobs have reported LateAnswer.
 func (a *App) WaitLate(want int) {
 	for {
 		ch, late := a.obs.snapshot()
@@ -410,14 +382,12 @@ func (a *App) WaitLate(want int) {
 	}
 }
 
-// Run is Act then Done.
 func (a *App) Run(text string) {
 	a.T.Helper()
 	a.Act(text)
 	a.Done()
 }
 
-// Rows are the story rows of the Game, oldest first.
 func (a *App) Rows() []story.Row {
 	a.T.Helper()
 	return a.rowsOfGame(a.Game)
@@ -432,7 +402,6 @@ func (a *App) rowsOfGame(id ident.GameID) []story.Row {
 	return story.Rows(msgs)
 }
 
-// AppendInput saves a typed Input Message directly onto the App's Game.
 func (a *App) AppendInput(text string) {
 	a.T.Helper()
 	rows := a.Rows()
@@ -449,7 +418,6 @@ func (a *App) AppendInput(text string) {
 	}
 }
 
-// Calls returns all recorded LLM messages oldest first.
 func (a *App) Calls() []story.LLMMessage {
 	a.T.Helper()
 	msgs, err := a.Store.ListAllLLMMessages(context.Background())
@@ -459,13 +427,11 @@ func (a *App) Calls() []story.LLMMessage {
 	return msgs
 }
 
-// Status is the body of the status display.
 func (a *App) Status() string {
 	a.T.Helper()
 	return a.Get("/screen?parts=status-display").Body.String()
 }
 
-// Screen is the body of the named parts.
 func (a *App) Screen(parts ...string) string {
 	a.T.Helper()
 	rec := a.Get("/screen?parts=" + strings.Join(parts, ","))
@@ -475,8 +441,6 @@ func (a *App) Screen(parts ...string) string {
 	return rec.Body.String()
 }
 
-// Held starts an Action whose Narrator call waits on a gate, and waits until that call is at
-// the model. The test calls release to open the gate.
 func (a *App) Held(text string, reply mock.Reply) (release func()) {
 	a.T.Helper()
 	gate, started := make(chan struct{}), make(chan struct{})
@@ -487,7 +451,6 @@ func (a *App) Held(text string, reply mock.Reply) (release func()) {
 	return func() { close(gate) }
 }
 
-// bothObservers tells the harness and the test of each step. The test may have no Observer.
 type bothObservers struct{ harness, test observe.Observer }
 
 func (b bothObservers) Step(name string, fields observe.Fields) {

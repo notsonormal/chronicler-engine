@@ -84,7 +84,7 @@ func TestObjectiveBlocksInTheStoryMatchGolden(t *testing.T) {
 		a.model.Queue("quantifier", mock.Reply{Text: stayingReading})
 	}
 	a.model.Queue("narration", narrations...).Queue("options", mock.Reply{
-		Text: "<Suggestion>Pull up a stool.</Suggestion>\n<Suggestion>Order hot broth.</Suggestion>\n<Suggestion>Watch the door.</Suggestion>",
+		Text: "<Option>Pull up a stool.</Option>\n<Option>Order hot broth.</Option>\n<Option>Watch the door.</Option>",
 	})
 
 	a.run("I sit down by the fire.")
@@ -127,7 +127,7 @@ func TestObjectiveBlocksBehindAHistoryCutMatchGolden(t *testing.T) {
 			Queue("memory", mock.Reply{Text: `{"entries": [{"from": 1, "to": 99, "time": "Day 1, dusk", "place": "Taproom", "took_part": ["Leon", "Maren"], "others": [], "what_happened": "Leon took shelter at the inn."}], "card_changes": []}`})
 	}
 	a.model.Queue("options", mock.Reply{
-		Text: "<Suggestion>Pull up a stool.</Suggestion>\n<Suggestion>Order hot broth.</Suggestion>\n<Suggestion>Watch the door.</Suggestion>",
+		Text: "<Option>Pull up a stool.</Option>\n<Option>Order hot broth.</Option>\n<Option>Watch the door.</Option>",
 	})
 
 	for _, act := range []string{

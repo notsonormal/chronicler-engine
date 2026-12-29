@@ -36,7 +36,7 @@ func TestNudgeBlocksMatchGolden(t *testing.T) {
 		mock.Reply{Text: `{"characters_present": ["maren"], "movement": {"destination": null}}`},
 		mock.Reply{Text: `{"characters_present": ["maren"], "movement": {"destination": null}}`},
 	).Queue("options", mock.Reply{
-		Text: "<Suggestion>Lift the kettle.</Suggestion>\n<Suggestion>Ask about the road.</Suggestion>\n<Suggestion>Watch the door.</Suggestion>",
+		Text: "<Option>Lift the kettle.</Option>\n<Option>Ask about the road.</Option>\n<Option>Watch the door.</Option>",
 	})
 	a.run("I warm my hands by the hearth.")
 	a.run("I ask Maren about the road.")

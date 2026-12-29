@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	setA        = "<Suggestion>Search the desk</Suggestion><Suggestion>Question the guard</Suggestion><Suggestion>Leave the hall</Suggestion>"
-	setB        = "<Suggestion>Open the gate</Suggestion><Suggestion>Feed the horse</Suggestion><Suggestion>Climb the tower</Suggestion>"
-	setC        = "<Suggestion>Set C One</Suggestion><Suggestion>Set C Two</Suggestion>"
+	setA        = "<Option>Search the desk</Option><Option>Question the guard</Option><Option>Leave the hall</Option>"
+	setB        = "<Option>Open the gate</Option><Option>Feed the horse</Option><Option>Climb the tower</Option>"
+	setC        = "<Option>Set C One</Option><Option>Set C Two</Option>"
 	numberedSet = "1. Search the desk\n2. Question the guard\n3. Leave the hall"
 )
 

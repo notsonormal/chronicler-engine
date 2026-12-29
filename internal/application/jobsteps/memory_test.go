@@ -62,8 +62,7 @@ type memRig struct {
 	waiter *memStepWaiter
 }
 
-// settings is the snapshot that a Job takes of the Game at accept.
-func (r *memRig) settings() jobspec.Settings {
+func (r *memRig) settingsSnapshot() jobspec.Settings {
 	r.t.Helper()
 	s, err := r.bridge.Store().Settings(r.t.Context(), r.game)
 	memstore.WantOK(r.t, "Settings", err)
@@ -209,7 +208,7 @@ func TestWriteAheadCardOverlayAndNextActionVisibility(t *testing.T) {
 	memJSON := `{"entries":[{"from":1,"to":99,"time":"Day 1, dawn","place":"Hall","took_part":["Leon","Aria"],"others":[],"what_happened":"Aria swore fealty to Leon."}],"card_changes":[{"card":"Aria","field":"scenario","replaces":"Guards the keep.","text":"Sworn to protect Leon.","message":1},{"card":"Leon","field":"relationship","with":"Aria","replaces":"","text":"Trusts Aria completely.","message":1}]}`
 	r.model.Queue("narration", mock.Reply{Text: longNarration}, mock.Reply{Text: "Short beat."}, mock.Reply{Text: "Long beat."}).
 		Queue("memory", mock.Reply{Text: memJSON}).
-		Queue("options", mock.Reply{Text: "<Suggestion>Ask Aria</Suggestion><Suggestion>Wait</Suggestion>"})
+		Queue("options", mock.Reply{Text: "<Option>Ask Aria</Option><Option>Wait</Option>"})
 
 	r.send(jobspec.Action{Kind: jobspec.Typed, Text: "I greet Aria."})
 	reqs := r.model.Requests()
@@ -220,7 +219,6 @@ func TestWriteAheadCardOverlayAndNextActionVisibility(t *testing.T) {
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("memory entries = (%+v, %v), want 1", entries, err)
 	}
-	// Short second Action keeps Message 1 in history, so <StoryMemory> and card changes stay held back.
 	r.send(jobspec.Action{Kind: jobspec.Typed, Text: "I nod."})
 	reqs = r.model.Requests()
 	if len(reqs) != 3 || mock.KindOf(reqs[2]) != "narration" {
@@ -233,7 +231,6 @@ func TestWriteAheadCardOverlayAndNextActionVisibility(t *testing.T) {
 	if strings.Contains(shortPrompt, "Sworn to protect Leon.") {
 		t.Fatalf("short action must hold back card change whose source Message is still in history")
 	}
-	// Stand-in-length third Action drops Message 1 before narration with no writer call, revealing <StoryMemory> and card changes.
 	r.send(jobspec.Action{Kind: jobspec.Typed, Text: strings.Repeat("x", prompt.StandInInputTokens*4)})
 	reqs = r.model.Requests()
 	if len(reqs) < 4 || mock.KindOf(reqs[3]) != "narration" {
@@ -249,7 +246,6 @@ func TestWriteAheadCardOverlayAndNextActionVisibility(t *testing.T) {
 	if !strings.Contains(narrPrompt, "- Aria: Trusts Aria completely.") {
 		t.Fatalf("narration missing overlaid Persona relationship: %s", narrPrompt)
 	}
-	// Options call keeps uncovered Messages and shows the memory entry and overlaid Persona relationship.
 	beforeOpts := len(reqs)
 	r.send(jobspec.Action{Kind: jobspec.Options})
 	reqs = r.model.Requests()
@@ -326,7 +322,6 @@ func TestMemoryWriterPromptGetsWorldStoryFrameAndWritingStyle(t *testing.T) {
 func TestKeyedLoreAnchoringAcrossIDGapAndUnpromptedEntries(t *testing.T) {
 	t.Parallel()
 	r := newMemRig(t, 4096, 2000)
-	// Create and delete a message to leave a real ID gap.
 	r.model.Queue("narration",
 		mock.Reply{Text: "Nothing special yet."},
 		mock.Reply{Text: "The sunstone glints in the dark."},
@@ -341,7 +336,6 @@ func TestKeyedLoreAnchoringAcrossIDGapAndUnpromptedEntries(t *testing.T) {
 	if rep := r.engine.Delete(t.Context(), r.ref(), lastID); rep.Refusal != nil {
 		t.Fatalf("Delete refused: %+v", rep.Refusal)
 	}
-	// Next Action names keyed Character Sera in Input and keyed Lore sunstone in Narration.
 	r.send(jobspec.Action{Kind: jobspec.Typed, Text: "I ask about Sera."})
 	msgs, err = r.store.Story(t.Context(), r.game)
 	if err != nil {
@@ -358,8 +352,6 @@ func TestKeyedLoreAnchoringAcrossIDGapAndUnpromptedEntries(t *testing.T) {
 	if got := narrMsg.Swipes[0].State.LoadedEntries.Lore["relic"]; got != narrMsg.ID {
 		t.Fatalf("Relic anchored at %d on narration, want %d", got, narrMsg.ID)
 	}
-	// Next Action with neither loaded in Input checks unprompted recording when Narration names Sera/sunstone? Wait:
-	// Sera and relic are now already loaded in active state, so verify a retry without sunstone rolls back.
 	r.model.Queue("narration", mock.Reply{Text: "Only silence follows."})
 	if rep := r.engine.Retry(t.Context(), r.ref(), narrMsg.ID); rep.Refusal != nil {
 		t.Fatalf("Retry refused: %+v", rep.Refusal)
@@ -373,7 +365,6 @@ func TestKeyedLoreAnchoringAcrossIDGapAndUnpromptedEntries(t *testing.T) {
 	if _, stillLoaded := retried.Swipes[retried.ActiveSwipeIndex].State.LoadedEntries.Lore["relic"]; stillLoaded {
 		t.Fatal("expected relic to drop on retried swipe without sunstone")
 	}
-	// Switching back to Swipe 0 restores relic.
 	if rep := r.engine.SwitchSwipe(t.Context(), r.ref(), retried.ID, 1); rep.Refusal != nil {
 		t.Fatalf("SwitchSwipe refused: %+v", rep.Refusal)
 	}
@@ -384,7 +375,6 @@ func TestKeyedLoreAnchoringAcrossIDGapAndUnpromptedEntries(t *testing.T) {
 	if got := msgs[len(msgs)-1].Swipes[0].State.LoadedEntries.Lore["relic"]; got != retried.ID {
 		t.Fatalf("switching back lost relic anchor: got %d", got)
 	}
-	// Delete a fresh Narration whose output mentions an unprompted entry (in a fresh rig).
 	r2 := newMemRig(t, 4096, 2000)
 	r2.model.Queue("narration", mock.Reply{Text: "She whispered about the sunstone."})
 	r2.send(jobspec.Action{Kind: jobspec.Typed, Text: "I listen quietly."})
@@ -450,7 +440,6 @@ func TestOverlappingDelayedWriteAheadSkipsAlreadySavedEntries(t *testing.T) {
 	if rep := r.engine.Send(t.Context(), r.ref(), jobspec.Action{Kind: jobspec.Typed, Text: "First look."}); rep.Refusal != nil {
 		t.Fatalf("first Send refused: %+v", rep.Refusal)
 	}
-	// Wait until the first Action's write-ahead memory writer is held on gate (Send is released!).
 	for {
 		reqs := r.model.Requests()
 		if len(reqs) >= 2 && mock.KindOf(reqs[1]) == "memory" {
@@ -458,11 +447,9 @@ func TestOverlappingDelayedWriteAheadSkipsAlreadySavedEntries(t *testing.T) {
 		}
 		<-r.model.Started()
 	}
-	// Second Action is accepted during write-ahead and saves the same cut before the delayed call returns.
 	if rep := r.engine.Send(t.Context(), r.ref(), jobspec.Action{Kind: jobspec.Typed, Text: strings.Repeat("x", prompt.StandInInputTokens*4)}); rep.Refusal != nil {
 		t.Fatalf("second Send refused: %+v", rep.Refusal)
 	}
-	// Wait until the second Action's narration finishes saving its before-narration memory entries.
 	for {
 		ch := r.waiter.next()
 		entries, _ := r.store.MemoryEntries(t.Context(), r.game)
@@ -517,7 +504,6 @@ func TestRetryAndDeleteScopeMemoryEntriesAndCardChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	lastID := msgs[len(msgs)-1].ID
-	// Retry hides swipe 1's entry & card change and writes swipe 2's entry & card change.
 	if rep := r.engine.Retry(t.Context(), r.ref(), lastID); rep.Refusal != nil {
 		t.Fatalf("Retry refused: %+v", rep.Refusal)
 	}
@@ -530,7 +516,6 @@ func TestRetryAndDeleteScopeMemoryEntriesAndCardChanges(t *testing.T) {
 	if err != nil || len(changes) != 1 || changes[0].NewText != "Swipe two scenario." {
 		t.Fatalf("after retry changes = (%+v, %v)", changes, err)
 	}
-	// Delete removes swipe 2's entries and card changes cleanly.
 	if rep := r.engine.Delete(t.Context(), r.ref(), lastID); rep.Refusal != nil {
 		t.Fatalf("Delete refused: %+v", rep.Refusal)
 	}
@@ -565,7 +550,6 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// Mutate live Game settings to clear the note and simulate missing legacy presets.
 	if err := r.store.Update(t.Context(), r.game, func(tx ports.GameTx) error {
 		g, err := tx.Game()
 		if err != nil {
@@ -597,7 +581,6 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 	sm := r.bridge.StoryMemory()
 	gid := r.game
 
-	// Cut (Narration) uses snapshot System preset instead of missing live preset.
 	plan, err := sm.Cut(t.Context(), jobspec.Call{
 		Game: gid, JobID: 1, Kind: jobspec.CallNarration,
 		Action: jobspec.Action{Kind: jobspec.Typed, Text: strings.Repeat("x", prompt.StandInInputTokens*4)}, Settings: snap,
@@ -609,7 +592,6 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 		t.Fatalf("Cut(narration) plan = %+v, want Due with messages", plan)
 	}
 
-	// Cut (Impersonate) uses snapshot Impersonate preset instead of missing live preset.
 	plan, err = sm.Cut(t.Context(), jobspec.Call{
 		Game: gid, JobID: 2, Kind: jobspec.CallImpersonate, Settings: snap,
 	}, nil)
@@ -620,7 +602,6 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 		t.Fatalf("Cut(impersonate) plan = %+v, want Due with messages", plan)
 	}
 
-	// WriteAhead uses snapshot System/Impersonate presets instead of missing live presets.
 	plan, err = sm.WriteAhead(t.Context(), jobspec.Call{
 		Game: gid, JobID: 3, Kind: jobspec.CallMemory, Settings: snap,
 	}, nil)
@@ -631,7 +612,6 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 		t.Fatalf("WriteAhead plan = %+v, want Due with messages", plan)
 	}
 
-	// Verify snapshot AuthorsNote shrinks available HistorySpace in both Cut and WriteAhead.
 	// With maxContext=1800, InputLimit=1288 and reserve=225, so a 313-token AuthorsNote flips both calls from Due=false to Due=true.
 	rNote := newMemRig(t, 1800, 1000)
 	if err := rNote.store.Update(t.Context(), rNote.game, func(tx ports.GameTx) error {
@@ -653,7 +633,7 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 		Tense:       "past",
 		AuthorsNote: strings.Repeat("note ", 250),
 	}
-	liveNoteCut, err := smNote.Cut(t.Context(), jobspec.Call{Game: gidNote, JobID: 4, Kind: jobspec.CallNarration, Action: standInAction, Settings: rNote.settings()}, nil)
+	liveNoteCut, err := smNote.Cut(t.Context(), jobspec.Call{Game: gidNote, JobID: 4, Kind: jobspec.CallNarration, Action: standInAction, Settings: rNote.settingsSnapshot()}, nil)
 	if err != nil {
 		t.Fatalf("live AuthorsNote Cut error: %v", err)
 	}
@@ -664,7 +644,7 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 	if liveNoteCut.Due || !snapNoteCut.Due {
 		t.Fatalf("AuthorsNote snapshot Cut: want live Due=false snap Due=true, got live=%+v snap=%+v", liveNoteCut, snapNoteCut)
 	}
-	liveNoteWA, err := smNote.WriteAhead(t.Context(), jobspec.Call{Game: gidNote, JobID: 6, Kind: jobspec.CallMemory, Settings: rNote.settings()}, nil)
+	liveNoteWA, err := smNote.WriteAhead(t.Context(), jobspec.Call{Game: gidNote, JobID: 6, Kind: jobspec.CallMemory, Settings: rNote.settingsSnapshot()}, nil)
 	if err != nil {
 		t.Fatalf("live AuthorsNote WriteAhead error: %v", err)
 	}
@@ -676,7 +656,6 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 		t.Fatalf("AuthorsNote snapshot WriteAhead: want live Due=false snap Due=true, got live=%+v snap=%+v", liveNoteWA, snapNoteWA)
 	}
 
-	// Verify snapshot Perspective and Tense also govern the reserved budget in Cut and WriteAhead.
 	// With 240 repetitions of "{{narrative_perspective}} {{narrative_tense}} ":
 	// "third past" = 2640 chars (660 tokens), "second present" = 3600 chars (900 tokens) — a 240-token gap.
 	r2 := newMemRig(t, 2400, 1000)
@@ -719,7 +698,7 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 	}
 	sm2 := r2.bridge.StoryMemory()
 	gid2 := r2.game
-	livePlan, err := sm2.Cut(t.Context(), jobspec.Call{Game: gid2, JobID: 10, Kind: jobspec.CallNarration, Action: standInAction, Settings: r2.settings()}, nil)
+	livePlan, err := sm2.Cut(t.Context(), jobspec.Call{Game: gid2, JobID: 10, Kind: jobspec.CallNarration, Action: standInAction, Settings: r2.settingsSnapshot()}, nil)
 	if err != nil {
 		t.Fatalf("live Cut error: %v", err)
 	}
@@ -735,7 +714,7 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 	if livePlan.Due || !snapPlan.Due {
 		t.Fatalf("expected live (third/past) Due=false and snapshot (second/present) Due=true, got live=%+v snap=%+v", livePlan, snapPlan)
 	}
-	liveWA, err := sm2.WriteAhead(t.Context(), jobspec.Call{Game: gid2, JobID: 12, Kind: jobspec.CallMemory, Settings: r2.settings()}, nil)
+	liveWA, err := sm2.WriteAhead(t.Context(), jobspec.Call{Game: gid2, JobID: 12, Kind: jobspec.CallMemory, Settings: r2.settingsSnapshot()}, nil)
 	if err != nil {
 		t.Fatalf("live WriteAhead error: %v", err)
 	}
@@ -750,7 +729,6 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 
 func TestWriteAheadSavesOnceAndFailedWriteAheadOrNarratorErrorPersistsNothing(t *testing.T) {
 	t.Parallel()
-	// (a) Normal write-ahead completion saves the memory entry.
 	r := newMemRig(t, 4096, 450)
 	longNarration := strings.Repeat("stone ", 160)
 	memJSON := `{"entries":[{"from":1,"to":99,"time":"Day 1, dawn","place":"Hall","took_part":["Leon","Aria"],"others":[],"what_happened":"Aria waited."}],"card_changes":[]}`
@@ -761,7 +739,6 @@ func TestWriteAheadSavesOnceAndFailedWriteAheadOrNarratorErrorPersistsNothing(t 
 		t.Fatalf("after normal write-ahead entries = (%+v, %v), want 1", entries, err)
 	}
 
-	// (b) Failed write-ahead (writer returns invalid JSON twice) persists no entry and records both attempts.
 	rFail := newMemRig(t, 4096, 450)
 	rFail.model.Queue("narration", mock.Reply{Text: longNarration}).
 		Queue("memory", mock.Reply{Text: "not json"}, mock.Reply{Text: "still not json"})
@@ -792,7 +769,6 @@ func TestWriteAheadSavesOnceAndFailedWriteAheadOrNarratorErrorPersistsNothing(t 
 		t.Fatalf("failed write-ahead recorded %d memory rows, want 2", memRows)
 	}
 
-	// (c) Failed Narrator after a Cut leaves zero persisted memory entries and does not affect another Job.
 	rNarr := newMemRig(t, 4096, 450)
 	if err := rNarr.store.Update(t.Context(), rNarr.game, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{
@@ -924,7 +900,7 @@ func TestDueNudgeChangesTheReservedCutOfCutAndWriteAhead(t *testing.T) {
 	cut := func() jobspec.MemoryPlan {
 		t.Helper()
 		plan, err := sm.Cut(t.Context(), jobspec.Call{
-			Game: gid, JobID: 1, Kind: jobspec.CallNarration, Action: standIn, Settings: r.settings(),
+			Game: gid, JobID: 1, Kind: jobspec.CallNarration, Action: standIn, Settings: r.settingsSnapshot(),
 		}, nil)
 		if err != nil {
 			t.Fatalf("Cut: %v", err)
@@ -933,7 +909,7 @@ func TestDueNudgeChangesTheReservedCutOfCutAndWriteAhead(t *testing.T) {
 	}
 	writeAhead := func() jobspec.MemoryPlan {
 		t.Helper()
-		plan, err := sm.WriteAhead(t.Context(), jobspec.Call{Game: gid, JobID: 2, Kind: jobspec.CallMemory, Settings: r.settings()}, nil)
+		plan, err := sm.WriteAhead(t.Context(), jobspec.Call{Game: gid, JobID: 2, Kind: jobspec.CallMemory, Settings: r.settingsSnapshot()}, nil)
 		if err != nil {
 			t.Fatalf("WriteAhead: %v", err)
 		}

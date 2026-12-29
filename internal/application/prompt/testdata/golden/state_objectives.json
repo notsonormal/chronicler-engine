@@ -83,7 +83,7 @@
   "replies": [
     "Leon steps toward the hearth as sparks curl up the flue.",
     "{\"characters_present\": [\"maren\"], \"movement\": {\"destination\": null}, \"objective_done\": false}",
-    "<Suggestion>Pull up a stool.</Suggestion>\n<Suggestion>Order hot broth.</Suggestion>\n<Suggestion>Watch the door.</Suggestion>"
+    "<Option>Pull up a stool.</Option>\n<Option>Order hot broth.</Option>\n<Option>Watch the door.</Option>"
   ],
   "max_context_tokens": 8192,
   "max_history_tokens": 4096,

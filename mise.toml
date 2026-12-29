@@ -1,7 +1,7 @@
 # The tools of the repo. `mise install` fetches them. The scripts in `scripts/` put them on PATH.
 # Go, the linter and Node are for the gate and the browser tests. gremlins is for mutation tests,
-# which the gate does not run. The JDK and tla2tools (TLC) are for the trace validation: one TLC
-# run takes up to 2 GiB of memory.
+# which the gate does not run. The JDK and tla2tools (TLC) are for the model checks and
+# the trace validation: each TLC run has a 512 MB Java heap unless `TLC_HEAP` sets another.
 # Lightpanda (AGPL-3.0) is the second browser of the browser tests, on x86-64 Linux.
 [tools]
 go = "1.27.5"

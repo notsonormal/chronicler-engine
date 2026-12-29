@@ -259,7 +259,7 @@ func TestFailureLineFromEarlierJobsTailShowsAfterNewerJobEnds(t *testing.T) {
 	)
 	a.Model.Queue("options",
 		mock.Reply{Gate: optGate, Panic: "the first Options call panics"},
-		mock.Reply{Text: "<Suggestion>Step forward</Suggestion>"},
+		mock.Reply{Text: "<Option>Step forward</Option>"},
 	)
 
 	a.Act("first")
