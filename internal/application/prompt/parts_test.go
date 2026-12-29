@@ -348,8 +348,6 @@ func TestFullPromptNamesEveryPartAndSumsCharacters(t *testing.T) {
 		AllowedModes: []world.NarratorMode{world.ModeNovel},
 	}
 
-	// Build a history that cuts after Message 3 so Messages 1..3 drop into StoryMemory,
-	// while Messages 4..5 stay in kept history.
 	history := []prompt.HistoryMessage{
 		{ID: 1, Role: ports.RoleAssistant, Text: "Julian stepped off the ferry at dusk."},
 		{ID: 2, Role: ports.RoleUser, Text: strings.Repeat("walk along the pier ", 140)},
@@ -419,7 +417,6 @@ func TestFullPromptNamesEveryPartAndSumsCharacters(t *testing.T) {
 		}
 		assertPartsJoinAndSum(t, "full_prompt_post_cut", built)
 
-		// Verify CardChange applied to Alice's part.
 		foundAliceUpdated := false
 		for _, p := range built.Parts {
 			if p.Kind == prompt.PartCharacter && p.Item == "alice" {

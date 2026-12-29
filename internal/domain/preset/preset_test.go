@@ -315,7 +315,6 @@ func TestSystemAndPostHistoryPartsMatchAssembledText(t *testing.T) {
 		})
 	}
 
-	// Verify Vars.Render matches SystemParts/PostHistoryParts inner content when StoryFrame embeds {{writing_style}}.
 	nestedPreset := preset.Preset{
 		Instructions: "{{story_frame}}",
 	}
@@ -351,7 +350,6 @@ func TestSystemAndPostHistoryPartsMatchAssembledText(t *testing.T) {
 		})
 	}
 
-	// Verify StoryFrame and WorldWritingStyle are isolated parts in the embedded case.
 	p := cases[0].p
 	sys := p.SystemParts(varsWithWorld)
 	if len(sys) != 4 || sys[0].Kind != preset.SectionRole || sys[1].Kind != preset.SectionInstructions ||

@@ -59,7 +59,7 @@ function showEditForm(id) {
   if (entry) {
     const textSpan = entry.querySelector(".text");
 
-    // The save round-trips the original markdown, so the textarea takes the raw text.
+    // The save round-trips the original markdown.
     const rawText = entry.getAttribute("data-raw-text") || "";
     editState.text = textSpan.innerHTML;
 
@@ -140,7 +140,7 @@ function onEditSaved(event) {
   afterScreenShows(answer.stamp).then(unlockEditing);
 }
 
-// A restored swipe leaves no state signal, so the restore is announced explicitly.
+// A restored swipe leaves no state signal.
 function announceSwipeRestore() {
   const notice = document.getElementById("restore-notice");
   if (!notice) return;
@@ -235,7 +235,6 @@ function followStoryLogBottom(log) {
   if (storyLogCanScroll(log)) return;
   const deadline = performance.now() + STORY_LOG_FOLLOW_TIMEOUT_MS;
   const retry = () => {
-    // An edit opened meanwhile owns the log's position.
     if (editState !== null) return;
     if (storyLogCanScroll(log)) {
       storyLogWriteBottom(log);
@@ -248,7 +247,6 @@ function followStoryLogBottom(log) {
 
 // The pin holds the answer of "at its end" from before the growth that follows it. A
 // check made when an image's event runs measures the log that the image already grew.
-// The player's scroll owns the pin, and a follow sets it.
 function pinStoryLogToItsScrollPosition(evt) {
   const log = storyLogRoot();
   if (!log || evt.target !== log) return;
@@ -269,7 +267,7 @@ function returnStoryLogToItsBottom(log) {
 }
 
 // A picture of the World's author has no size until it loads or fails, so the log grows
-// after the follow of the swap has given up. An entry in edit owns the log's position.
+// after the follow of the swap has given up.
 function followStoryLogBottomWhenAnImageSettles(evt) {
   if (!storyLogPinnedToBottom || editState !== null) return;
   const image = evt.target;

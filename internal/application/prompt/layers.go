@@ -315,7 +315,6 @@ func authorsNoteParts(note string, v preset.Vars) []Part {
 
 const objectiveLeadIn = "Where the author wants the story to go next. It has not happened unless the story above shows it.\n"
 
-// Objective directions are author data, so template variables render without prompt sanitization.
 func objectiveParts(objectives []world.Objective, v preset.Vars) []Part {
 	var parts []Part
 	for _, o := range objectives {
@@ -339,7 +338,6 @@ func objectiveParts(objectives []world.Objective, v preset.Vars) []Part {
 
 const nudgeLeadIn = "The narrator may let the Characters or the world bring this up, and the player may decline it.\n"
 
-// Nudges are author data from World Triggers, so template variables render without prompt sanitization.
 func nudgeParts(nudges []string, v preset.Vars) []Part {
 	var parts []Part
 	for _, nudge := range nudges {

@@ -283,7 +283,6 @@ test("editing locks the entry's swipe controls", async ({ page, launch }) => {
   const engine = await launch({
     narration: [{ text: "First narration." }, { text: "Second narration." }],
   });
-  // This test counts requests.
   await keepTheTimer(page);
   await openDashboard(page, engine);
   await sendAction(page, "look around");
@@ -456,7 +455,6 @@ test("a load that drops the oldest entry keeps the rest", async ({ page, launch 
     ).slice(1);
   });
 
-  // Simulate the server dropping the oldest entry once the story window shifts.
   await page.route(
     "**/screen?*",
     async (route) => {
@@ -588,14 +586,12 @@ test("a successful save holds the edit lock until the load re-renders", async ({
 test("a load that appends an entry follows the log's bottom", needsLayout, async ({ page, launch }) => {
   const engine = await launch({ narration: [{ text: "A new dawn breaks over the courtyard." }] });
   await openDashboard(page, engine);
-  // An image that loads after the scroll makes the log taller, so the test waits for all of them.
   await waitForLoadedImages(page);
   await scrollStoryLogAndSettle(page, "bottom");
   await expect.poll(async () => (await readScroll(page)).bottomGap, "the test starts at the bottom").toBeLessThanOrEqual(8);
   const before = await readScroll(page);
   expect(before.overflows, "the opening overflows its container").toBe(true);
 
-  // The Action is sent outside the page, so the append comes from a load of the screen.
   await postExternalAction(page, engine.url, "look at the courtyard");
 
   await expect(page.locator("#story-log")).toContainText("A new dawn breaks over the courtyard.");
@@ -796,7 +792,6 @@ function prepareShortHistoryLimit(dataDir: string, maxHistoryTokens: number): vo
   writeFileSync(path, JSON.stringify(settings));
 }
 
-/** A World whose one Trigger fires on the first Action, so that an event Narration follows. */
 function prepareEventTrigger(dataDir: string): void {
   writeFileSync(
     join(dataDir, "worlds/death_flag/triggers.json"),
@@ -1064,13 +1059,11 @@ test("a picture that arrives after the swap leaves an unpinned log alone", needs
   const shortOpening = (await page.locator("#entry-1").getAttribute("data-raw-text")) ?? "";
   expect(shortOpening).toContain("data/images/death_flag/game.png");
 
-  // 1. Scrolled away from the bottom before the picture arrives.
   await scrollStoryLogAndSettle(page, 0);
   const scrolledUp = await readScroll(page);
   expect(scrolledUp.bottomGap).toBeGreaterThan(8);
   await assertUnpinnedAfterImage(scrolledUp.scrollTop, true);
 
-  // 2. Grew the last entry without adding one before the picture arrives.
   await heldImage.start();
   heldImage.setHeaderOverride({ "Cache-Control": "no-store" });
   await loadFirstScreenOfGame(page);
@@ -1091,7 +1084,6 @@ test("a picture that arrives after the swap leaves an unpinned log alone", needs
   expect(grown.scrollTop).toBe(followed.scrollTop);
   await assertUnpinnedAfterImage(grown.scrollTop, true);
 
-  // 3. Returned to where an earlier follow stopped (after scrolling away) before the picture arrives.
   await editOpeningText(shortOpening);
   await expect(page.locator("#entry-1 .text")).not.toContainText("The floorboards creak beneath your boots");
   await heldImage.start();
@@ -1112,7 +1104,6 @@ test("a picture that arrives after the swap leaves an unpinned log alone", needs
   expect(returned.bottomGap).toBeGreaterThan(8);
   await assertUnpinnedAfterImage(returned.scrollTop, true);
 
-  // 4. Holds an entry in edit before the picture arrives.
   await sendAction(page, "look around");
   await expect(page.locator(ENTRIES)).toHaveCount(3);
   await expect(page.locator("#status-display")).toHaveText("Ready");
@@ -1161,7 +1152,6 @@ test("a load that adds the pending input row follows the log's bottom", needsLay
 
 const LATE_IMAGE_LOAD_MS = 400;
 
-/** Simulates a browser finishing several pictures together and delivering their load events after the log has already grown. */
 async function delayStoryLogImageLoadEvents(page: Page): Promise<void> {
   await page.addInitScript((delay) => {
     const w = window as unknown as { __replayedImageLoads?: number };
