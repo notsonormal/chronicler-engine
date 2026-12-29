@@ -64,7 +64,9 @@ func (stub) HoldGameCreate(create func() (jobspec.GameID, error)) (jobspec.GameI
 	return create()
 }
 func (stub) SwitchGame(context.Context, jobspec.GameID) jobspec.Reply { return no() }
-func (stub) RemoveGame(context.Context, jobspec.GameID) jobspec.Reply { return no() }
+func (stub) RemoveGame(context.Context, jobspec.GameRef, jobspec.GameID) jobspec.Reply {
+	return no()
+}
 
 func (stub) Status(context.Context, jobspec.GameID) jobspec.Status {
 	return jobspec.Status{State: jobspec.StatusIdle, Label: jobspec.LabelReady}

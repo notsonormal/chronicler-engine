@@ -131,37 +131,25 @@ test("a new server id loads the screen", async ({ page, launch }) => {
 });
 
 // [docs/specs/browser_screen.md] SCENARIO: 4
-test("a new active Game loads the screen and the page names it", async ({ page, launch }) => {
+test("switching this tab's Game loads the new Game, updates the address, and names it", async ({ page, launch }) => {
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
   const firstGame = await gameOf(page);
   expect(firstGame).not.toBe("");
 
-  const loads = recordScreenLoads(page);
-  const created = await page.request.post(engine.url + "/games", {
-    form: {
-      world_key: "death_flag",
-      persona_key: "leon_blackwood",
-      display_name: "Second Game",
-      narrator_mode: "novel",
-      narrative_perspective: "second",
-      narrative_tense: "past",
-      system_preset_id: "system_default",
-      quantifier_preset_id: "quantifier_default",
-      impersonate_preset_id: "impersonate_default",
-      options_preset_id: "options_default",
-    },
-  });
-  expect(created.ok()).toBe(true);
-
+  const secondGame = await createExtraGame(page, engine, "Second Game");
   await askNow(page);
+
+  await page.locator('[data-tab="games"]').click();
+  await expect(page.locator(`.games-list button[hx-post="/games/${secondGame}/switch"]`)).toBeVisible();
+  const loads = recordScreenLoads(page);
+  await page.locator(`.games-list button[hx-post="/games/${secondGame}/switch"]`).click();
 
   await expect.poll(() => loads.length).toBe(1);
   await expect.poll(() => [...loads[0].written].sort()).toEqual([...GAME_TAB_PARTS].sort());
-  const secondGame = await gameOf(page);
-  expect(secondGame).not.toBe("");
-  expect(secondGame).not.toBe(firstGame);
+  await expect.poll(() => gameOf(page)).toBe(secondGame);
+  expect(new URL(page.url()).searchParams.get("game")).toBe(secondGame);
 });
 
 // [docs/specs/browser_screen.md] SCENARIO: 5
@@ -1025,4 +1013,190 @@ test("no part of any tab holds a draft control", async ({ page, launch }) => {
 
     expect(drafts, `${tab} holds no draft controls inside a part`).toEqual([]);
   }
+});
+
+async function createExtraGame(page: Page, engine: Engine, displayName: string): Promise<string> {
+  const res = await page.request.post(engine.url + "/games", {
+    form: {
+      world_key: "death_flag",
+      persona_key: "leon_blackwood",
+      display_name: displayName,
+      narrator_mode: "novel",
+      narrative_perspective: "second",
+      narrative_tense: "past",
+      system_preset_id: "system_default",
+      quantifier_preset_id: "quantifier_default",
+      impersonate_preset_id: "impersonate_default",
+      options_preset_id: "options_default",
+    },
+  });
+  expect(res.ok()).toBe(true);
+  return res.headers()["x-game"] ?? "";
+}
+
+// [docs/specs/browser_screen.md] SCENARIO: 45
+test("two tabs play two Games side by side with overlapping Jobs", async ({ page, context, launch }) => {
+  const engine = await launch({
+    narration: [
+      { text: "Narration for one.", hold: true },
+      { text: "Narration for two.", hold: true },
+    ],
+  });
+  await openDashboard(page, engine);
+  const g1 = await gameOf(page);
+  const g2 = await createExtraGame(page, engine, "Tab Two Story");
+  expect(g2).not.toBe(g1);
+
+  const tab2 = await context.newPage();
+  await tab2.goto(`${engine.url}/?game=${g2}`);
+  await waitForScreen(tab2);
+  expect(await gameOf(tab2)).toBe(g2);
+
+  await sendAction(page, "action for one");
+  await expect(page.locator('#story-log .log-entry[data-pending="input"]')).toContainText("action for one");
+  await expect(page.locator("#send-control #stop-btn")).toBeVisible();
+
+  await sendAction(tab2, "action for two");
+  await expect(tab2.locator('#story-log .log-entry[data-pending="input"]')).toContainText("action for two");
+  await expect(tab2.locator("#send-control #stop-btn")).toBeVisible();
+
+  await expect(page.locator("#story-log")).not.toContainText("action for two");
+  await expect(tab2.locator("#story-log")).not.toContainText("action for one");
+
+  await engine.release("narration");
+  await engine.release("narration");
+
+  await pollUntilContainText(page, page.locator("#story-log"), "Narration for one.");
+  await pollUntilReady(page);
+  await pollUntilContainText(tab2, tab2.locator("#story-log"), "Narration for two.");
+  await pollUntilReady(tab2);
+
+  await expect(page.locator("#story-log")).not.toContainText("Narration for two.");
+  await expect(tab2.locator("#story-log")).not.toContainText("Narration for one.");
+
+  await page.reload();
+  await waitForScreen(page);
+  await tab2.reload();
+  await waitForScreen(tab2);
+  expect(await gameOf(page)).toBe(g1);
+  expect(await gameOf(tab2)).toBe(g2);
+  await expect(page.locator("#story-log")).toContainText("Narration for one.");
+  await expect(page.locator("#story-log")).not.toContainText("Narration for two.");
+  await expect(tab2.locator("#story-log")).toContainText("Narration for two.");
+  await expect(tab2.locator("#story-log")).not.toContainText("Narration for one.");
+});
+
+// [docs/specs/browser_screen.md] SCENARIO: 46
+test("one Game open in two tabs stays in sync and guards against concurrent sends", async ({ page, context, launch }) => {
+  const engine = await launch({
+    narration: [{ text: "Shared reply.", hold: true }],
+  });
+  await openDashboard(page, engine);
+  const g1 = await gameOf(page);
+
+  const tab2 = await context.newPage();
+  await tab2.goto(`${engine.url}/?game=${g1}`);
+  await waitForScreen(tab2);
+  expect(await gameOf(tab2)).toBe(g1);
+
+  await sendAction(page, "shared step");
+  await pollUntilContainText(tab2, tab2.locator("#story-log"), "shared step");
+  await expect(tab2.locator("#status-display")).toContainText("Generating narration");
+
+  const busy = await tab2.request.post(engine.url + "/action", {
+    form: { command: "second send" },
+    headers: { "X-Chronicler-Game": g1 },
+  });
+  expect(busy.status()).toBe(409);
+  expect(await busy.text()).toContain("The Game is busy");
+
+  await engine.release("narration");
+  await pollUntilContainText(page, page.locator("#story-log"), "Shared reply.");
+  await pollUntilContainText(tab2, tab2.locator("#story-log"), "Shared reply.");
+});
+
+// [docs/specs/browser_screen.md] SCENARIO: 47
+test("deleting or resetting a Game updates another tab showing it, and a gone URL shows Game not found", async ({
+  page,
+  context,
+  launch,
+}) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+  const g1 = await gameOf(page);
+  const g2 = await createExtraGame(page, engine, "Tab Two Story");
+
+  const tab2 = await context.newPage();
+  await tab2.goto(`${engine.url}/?game=${g2}`);
+  await waitForScreen(tab2);
+
+  await tab2.locator('[data-tab="games"]').click();
+  await acceptDialogs(tab2);
+  await tab2.locator(`#game-row-${g1} button[hx-post="/games/${g1}/delete"]`).click();
+  await expect(tab2.locator(`#game-row-${g1}`)).toHaveCount(0);
+
+  await pollUntilContainText(page, page.locator("#header .game-name"), "Game not found");
+  await expect(page.locator("#story-log")).toBeEmpty();
+  await expect(page.locator("#notice")).toBeVisible();
+  await expect(page.locator("#notice .error-disclosure-text")).toHaveText("This Game no longer exists.");
+
+  await page.locator('[data-tab="games"]').click();
+  await page.locator(`.games-list button[hx-post="/games/${g2}/switch"]`).click();
+  await expect.poll(() => gameOf(page)).toBe(g2);
+  await expect(page.locator("#notice")).toBeHidden();
+  await expect(page.locator("#game-tab")).toHaveClass(/active/);
+  await expect(page.locator("#story-log .log-entry[data-id]")).not.toHaveCount(0);
+
+  await acceptDialogs(tab2);
+  await tab2.locator(`#game-row-${g2} .btn-reset-small`).click();
+  await expect.poll(() => gameOf(tab2)).not.toBe(g2);
+  const g2Reset = await gameOf(tab2);
+
+  await pollUntilContainText(page, page.locator("#header .game-name"), "Game not found");
+  await expect(page.locator("#story-log")).toBeEmpty();
+  await expect(page.locator("#notice")).toBeVisible();
+  await expect(page.locator("#notice .error-disclosure-text")).toHaveText("This Game no longer exists.");
+
+  const goneTab = await context.newPage();
+  await goneTab.goto(`${engine.url}/?game=999999`);
+  await waitForScreen(goneTab);
+  await expect(goneTab.locator("#header .game-name")).toHaveText("Game not found");
+  await expect(goneTab.locator("#story-log")).toBeEmpty();
+  await goneTab.locator('[data-tab="games"]').click();
+  await expect(goneTab.locator(`#game-row-${g2Reset}`)).toBeVisible();
+});
+
+// [docs/specs/browser_screen.md] SCENARIO: 48
+test("Settings and Worlds stay shared across tabs", async ({ page, context, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+  const g1 = await gameOf(page);
+  const g2 = await createExtraGame(page, engine, "Second Tab Game");
+
+  const tab2 = await context.newPage();
+  await tab2.goto(`${engine.url}/?game=${g2}`);
+  await waitForScreen(tab2);
+  expect(await gameOf(page)).toBe(g1);
+  expect(await gameOf(tab2)).toBe(g2);
+
+  await page.locator('[data-tab="settings"]').click();
+  await page.locator("#subtab-text-check").click();
+  await expect(page.locator("#check_mode")).toBeVisible();
+  await page.locator("#check_mode").selectOption("spell");
+
+  await tab2.locator('[data-tab="settings"]').click();
+  await tab2.locator("#subtab-text-check").click();
+  await expect(tab2.locator("#check_mode")).toHaveValue("spell");
+
+  await page.locator('[data-tab="worlds"]').click();
+  const editWorld = page.locator('#worlds-tab button[hx-get^="/worlds/"][hx-get$="/edit"]').first();
+  await expect(editWorld).toBeVisible();
+  await editWorld.click();
+  await expect(page.locator("#edit-dialog form")).toBeVisible();
+  await page.locator('#edit-dialog input[name="name"]').fill("Shared Renamed World");
+  await page.locator('#edit-dialog button[type="submit"]').click();
+  await expect(page.locator("#edit-dialog")).toBeHidden();
+
+  await tab2.locator('[data-tab="worlds"]').click();
+  await pollUntilContainText(tab2, tab2.locator("#worlds-tab"), "Shared Renamed World");
 });

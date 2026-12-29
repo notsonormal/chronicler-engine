@@ -9,7 +9,6 @@ import (
 )
 
 var (
-	ErrActiveGame          = errors.New("cannot delete the active game")
 	ErrNotLastMessage      = errors.New("message is not the last message")
 	ErrCannotDeleteOpening = errors.New("cannot delete the opening message")
 	ErrDraftUsed           = errors.New("draft is already used")

@@ -21,12 +21,7 @@ func parseMessageID(raw string) (ident.MessageID, bool) {
 	return ident.MessageID(id), true
 }
 
-func (s *server) roomForm(w http.ResponseWriter, r *http.Request) {
-	gameID, ok := s.Games.Active(r.Context())
-	if !ok {
-		httpkit.Fragment(w, http.StatusBadRequest, "The form was not opened: No active game.")
-		return
-	}
+func (s *server) roomForm(w http.ResponseWriter, r *http.Request, gameID ident.GameID) {
 	msgID, ok := parseMessageID(r.PathValue("id"))
 	if !ok {
 		httpkit.Fragment(w, http.StatusBadRequest, formNotOpened, "Invalid Message id.")

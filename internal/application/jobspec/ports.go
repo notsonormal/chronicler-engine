@@ -271,9 +271,11 @@ type Store interface {
 	SaveSettings(ctx context.Context, id GameID, displayName string, chosen story.GameSettings) error
 	RecordCall(ctx context.Context, call CallRecord) error
 
-	Active(ctx context.Context) (GameID, bool, error)
+	Exists(ctx context.Context, id GameID) (bool, error)
+	Initial(ctx context.Context) (GameID, bool, error)
 	SetActive(ctx context.Context, id GameID) error
-	// Replaces the Game with a fresh copy of its opening and settings, and activates it.
+	// Replaces the Game with a fresh copy of its opening and settings; updates the stored
+	// active pointer only when it pointed to id.
 	Reset(ctx context.Context, id GameID) (GameID, error)
 	Delete(ctx context.Context, id GameID) error
 	StoryHasText(ctx context.Context, id GameID) (bool, error)

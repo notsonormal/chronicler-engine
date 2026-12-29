@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -158,7 +159,7 @@ type Store interface {
 	ActiveGame(ctx context.Context) (ident.GameID, bool, error)
 	SetActiveGame(ctx context.Context, id ident.GameID) error
 	Game(ctx context.Context, id ident.GameID) (story.Game, error)
-	ListSavedGames(ctx context.Context, page, pageSize int) (story.GamePage, error)
+	ListSavedGames(ctx context.Context, exclude *ident.GameID, page, pageSize int) (story.GamePage, error)
 	ListAllGameIDs(ctx context.Context) ([]ident.GameID, error)
 	CreateGame(ctx context.Context, g story.NewGame) (ident.GameID, error)
 	ResetGame(ctx context.Context, id ident.GameID, newName string) (ident.GameID, error)
@@ -245,4 +246,32 @@ func (imp WorldImport) Validate() error {
 		}
 	}
 	return nil
+}
+
+// InitialGame chooses the initial Game when a tab names none, falling back to the newest saved
+// Game when no stored active pointer is set.
+func InitialGame(ctx context.Context, s Store) (ident.GameID, bool, error) {
+	id, ok, err := s.ActiveGame(ctx)
+	if err == nil && ok {
+		return id, true, nil
+	}
+	if err != nil && !errors.Is(err, errtext.ErrNotFound) {
+		return 0, false, err
+	}
+	page, err := s.ListSavedGames(ctx, nil, 1, 1)
+	if err != nil || len(page.Items) == 0 {
+		return 0, false, err
+	}
+	return page.Items[0].ID, true, nil
+}
+
+// GameExists reports whether id names a stored Game.
+func GameExists(ctx context.Context, s Store, id ident.GameID) (bool, error) {
+	if _, err := s.Game(ctx, id); err != nil {
+		if errors.Is(err, errtext.ErrNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
 }

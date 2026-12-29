@@ -145,15 +145,11 @@ func (e *playEngine) Game(id ident.GameID) (story.Game, error) {
 	return cloneGame(g.Game), nil
 }
 
-// ListSavedGames pages all Games except the active one, ordered by UpdatedAt desc then ID desc.
-func (e *playEngine) ListSavedGames(page, pageSize int) (story.GamePage, error) {
-	active, hasActive, err := e.ActiveGame()
-	if err != nil {
-		return story.GamePage{}, err
-	}
+// ListSavedGames pages all Games except exclude (when non-nil), ordered by UpdatedAt desc then ID desc.
+func (e *playEngine) ListSavedGames(exclude *ident.GameID, page, pageSize int) (story.GamePage, error) {
 	all := make([]story.Game, 0, len(e.Games))
 	for id, g := range e.Games {
-		if hasActive && id == active {
+		if exclude != nil && id == *exclude {
 			continue
 		}
 		all = append(all, cloneGame(g.Game))
@@ -182,6 +178,17 @@ func (e *playEngine) ListAllGameIDs() []ident.GameID {
 // StartGame inserts a Game with its opening Message and empty dock and marks it active. The World
 // must carry its Characters.
 func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
+	gid, err := e.InsertGame(g, w, per)
+	if err != nil {
+		return 0, err
+	}
+	e.ActiveID = gid
+	e.HasActive = true
+	return gid, nil
+}
+
+// InsertGame inserts a Game with its opening Message and empty dock without changing ActiveID.
+func (e *playEngine) InsertGame(g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
 	for _, existing := range e.Games {
 		if existing.Game.Name == g.Name {
 			return 0, fmt.Errorf("%w: game name %q", errtext.ErrDuplicateName, g.Name)
@@ -216,18 +223,17 @@ func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona) (
 		Messages: []story.Message{msg},
 		Chats:    map[chatKey]story.RewriteChat{},
 	}
-	e.ActiveID = gid
-	e.HasActive = true
 	return gid, nil
 }
 
-// DeleteGame deletes an inactive Game and returns deleted=true, or deleted=false if missing.
+// DeleteGame deletes a Game, clearing ActiveID if it pointed to it, and returns deleted=true, or deleted=false if missing.
 func (e *playEngine) DeleteGame(id ident.GameID) (bool, error) {
 	if _, ok := e.Games[id]; !ok {
 		return false, nil
 	}
 	if e.HasActive && e.ActiveID == id {
-		return false, fmt.Errorf("%w: game %d", ports.ErrActiveGame, id)
+		e.HasActive = false
+		e.ActiveID = 0
 	}
 	delete(e.Games, id)
 	return true, nil

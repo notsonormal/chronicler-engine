@@ -45,6 +45,7 @@ var (
 	chatRemoveWords        = httpkit.Words{Noun: "request", Predicate: "was not removed"}
 	stopWords              = httpkit.Words{Noun: "Generation", Predicate: "was not stopped"}
 	busyWords              = httpkit.Words{Noun: "busy state", Predicate: "was not read"}
+	debugStateWords        = httpkit.Words{Noun: "debug state", Predicate: "was not read"}
 	gameWords              = httpkit.Words{Noun: "Game", Predicate: "was not started"}
 	switchGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not switched"}
 	deleteGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not deleted"}
@@ -131,10 +132,12 @@ func (s *server) routeTable() []routeEntry {
 		gameRoute("POST", "/reset", resetGameWords, s.resetGame),
 		gameRoute("POST", "/status/reset-busy", stopWords, s.reset),
 		gameRoute("GET", "/debug/is_busy", busyWords, s.isBusy),
+		gameRoute("GET", "/debug/state", debugStateWords, s.debugState),
+		gameRoute("GET", "/fragment/message/{id}/room", formWords, s.roomForm),
 
 		globalFunc("POST", "/games", "creates a new Game and works with or without an active Game", s.createGame, gameWords),
-		globalFunc("POST", "/games/{id}/switch", "switches the active Game by id and works even when another Game is active", s.switchGame, switchGameWords),
-		globalFunc("POST", "/games/{id}/delete", "deletes a non-active Game by id", s.deleteGame, deleteGameWords),
+		globalFunc("POST", "/games/{id}/switch", "sets the stored initial Game pointer and responds with X-Game for the requesting tab", s.switchGame, switchGameWords),
+		globalFunc("POST", "/games/{id}/delete", "deletes a Game by id unless it is open in the requesting tab", s.deleteGame, deleteGameWords),
 		globalFunc("POST", "/games/{id}/settings", "saves Game settings for any saved Game including non-active ones", s.saveGameSettings, saveGameSettingsWords),
 		globalFunc("GET", "/fragment/games/new", "opens the New Game dialog and works with or without an active Game", s.newGameForm, formWords),
 		globalFunc("GET", "/fragment/games/{id}/settings", "opens the Game settings dialog for any saved Game", s.gameSettingsForm, formWords),
@@ -194,10 +197,8 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("POST", "/worlds/{world_key}/personas/{key}/copy", "copies a World Persona card into another World or Free Personas independent of the active Game", s.copyWorldPersona, copyPersonaWords),
 		globalFunc("POST", "/personas/{key}/copy", "copies a Free Persona card into a World independent of the active Game", s.copyFreePersona, copyPersonaWords),
 		globalFunc("GET", "/fragment/llm-messages/{id}", "opens the read-only LLM message record dialog across Games", s.llmMessageRecord, formWords),
-		globalFunc("GET", "/fragment/message/{id}/room", "opens the Change Room dialog for the active Game's last Message without reading X-Chronicler-Game per screen.md", s.roomForm, formWords),
 		globalFunc("GET", "/changes", "reads the engine-wide server id and revision counter", s.changes),
-		globalFunc("GET", "/screen", "reads the active Game directly and ignores X-Chronicler-Game per screen.md", s.screen),
-		globalFunc("GET", "/debug/state", "reads the active Game directly and ignores X-Chronicler-Game per screen.md", s.debugState),
+		globalFunc("GET", "/screen", "reads the named Game (via game query or X-Chronicler-Game) or the initial Game when none is named", s.screen),
 		globalFunc("GET", "/debug/backend", "reads the current Narration Connection backend and model", s.debugBackend),
 	}
 }

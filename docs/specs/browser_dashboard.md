@@ -366,29 +366,27 @@ Then that request carries the header X-Chronicler-Game with the same id
 
 ```gherkin
 Given the dashboard shows Game 1
-And the engine switched the active Game to Game 2
+When this tab switches to Game 2
 And the screen load that shows Game 2 is still in flight
-Then the page still names Game 1
+Then `<html data-game>` still names Game 1
 When the screen load ends
-Then the page names Game 2
+Then `<html data-game>` names Game 2
 ```
 
-#### Scenario 31: A send after a switch that this page sent gets the refusal of a changed Game and keeps its text
+#### Scenario 31: A send after a reset that this page sent gets the refusal of a gone Game and keeps its text
 
 ```gherkin
-Given the dashboard shows Game 1 and the Games panel lists a second saved Game
+Given the dashboard shows Game 1
 And the client typed a command in the Action input
-When the client presses Switch for the second Game and the engine accepts it
-Then the page still names Game 1 until the next load shows Game 2
+When the client confirms Reset for Game 1 and the engine accepts it
+Then `<html data-game>` still names Game 1 until the next load shows the new Game
 When the client sends the command before that load ends
-Then the engine refuses it with 409 and "The active Game changed"
-And #notice says that the active Game changed
+Then the engine refuses it with 409 and "The Game is gone"
+And #notice says that the Game is gone
 And the Action input still holds the command
 When the load ends
-Then the page names the second Game
+Then `<html data-game>` names the new Game
 ```
-
-A create and a Reset that this page sent do the same.
 
 #### Scenario 32: A preview send clears the Action input only if it still holds the text that the preview sent
 
@@ -589,14 +587,14 @@ Then the dialog gives focus to no control, and focus is on the body
 ```gherkin
 Given the dashboard shows Game 1
 And the client typed a command in the Action input
-When the engine switches the active Game to Game 2 and the page shows Game 2
+When another tab resets Game 1 and a load is held so the page still shows Game 1
 And the client presses Enter in the Action input
 Then the request carries the header X-Chronicler-Game with the id of Game 1
-And the engine refuses it with 409 and "The active Game changed, so the Action was not sent."
+And the engine refuses it with 409 and "The Game is gone, so the Action was not sent."
 And #notice shows that line
 And the engine took no Action
 And the Action input still holds the typed command
-When the screen shows the answer and the client presses Enter again
+When the client switches to Game 2 and presses Enter
 Then the request carries the header X-Chronicler-Game with the id of Game 2
 And the engine takes the Action
 ```
@@ -605,12 +603,12 @@ And the engine takes the Action
 
 ```gherkin
 Given the dashboard shows Game 1 and an entry of the story log is in edit with typed text
-When the engine switches the active Game to Game 2 and the page shows Game 2
+When another tab deletes Game 1 while the edit is open
 And the client presses Save
-Then the engine refuses the save with 409 and "The active Game changed, so the edit was not saved."
+Then the engine refuses the save with 409 and "The Game is gone, so the edit was not saved."
 And #notice shows that line
 And the engine saved no text
-And the editor is still open and holds the typed text
+And the editor stays open until cancelled
 When the client activates Cancel
 Then the entry is no longer in edit
 ```
@@ -630,7 +628,7 @@ Then focus is on the Action input
 ```gherkin
 Given the dashboard shows Game 1 with Options in the dock
 And the client typed a command in the Action input
-When the engine switches the active Game to Game 2 and the page shows Game 2
+When this tab switches to Game 2 and the page shows Game 2
 And the client clicks an Option
 Then the request carries the header X-Chronicler-Game with the id of Game 2
 ```
@@ -640,7 +638,7 @@ Then the request carries the header X-Chronicler-Game with the id of Game 2
 ```gherkin
 Given the dashboard shows Game 1 with Options in the dock
 And the client typed a command in the Action input
-When the engine switches the active Game to Game 2 and the page shows Game 2
+When this tab switches to Game 2 and the page shows Game 2
 And the client activates "Edit before send" of an Option and presses Enter
 Then the request carries the header X-Chronicler-Game with the id of Game 2
 ```
@@ -757,10 +755,10 @@ Then #action-status is empty
 Given the dashboard shows Game 1
 And the text check returned a preview for a command in the Action input
 When the client empties the Action input
-And the engine switches the active Game to Game 2 and the page shows Game 2
+And another tab deletes Game 1 while the preview stays open
 And the client presses Send Original in the preview
 Then the request carries the header X-Chronicler-Game with the id of Game 1
-And the engine refuses it with 409 and "The active Game changed, so the Action was not sent."
+And the engine refuses it with 409 and "The Game is gone, so the Action was not sent."
 And #notice shows that line
 And the engine took no Action
 ```

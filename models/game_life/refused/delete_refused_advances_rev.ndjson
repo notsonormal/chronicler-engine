@@ -1,2 +1,2 @@
 {"step": "Start", "fields": {"games": ["g1", "g2", ""], "active": "g1", "exists": [true, true, false], "busy": [false, false, false], "sendHeld": [false, false, false]}}
-{"step": "Delete", "fields": {"game": "g1", "rev": 1}}
+{"step": "DeleteActiveRefused", "fields": {"game": "g1", "rev": 1}}

@@ -330,8 +330,7 @@ test("an open Game settings dialog disables its Save when a run starts", async (
   await openDashboard(page, engine);
 
   await createSecondGame(page, engine, "Second Game");
-  const switchBack = await page.request.post(`${engine.url}/games/1/switch`);
-  expect(switchBack.ok()).toBe(true);
+  await askNow(page);
 
   await openGamesTab(page);
   await expect(page.locator("#games-tab [data-run-held]")).toHaveCount(0);
@@ -340,7 +339,10 @@ test("an open Game settings dialog disables its Save when a run starts", async (
   await expect(page.locator("#game-settings-held")).toBeHidden();
 
   await page.locator("#game-settings-name").fill("Typed Before Start");
-  const started1 = await page.request.post(`${engine.url}/autoplay`, { form: { cycles: "1" } });
+  const started1 = await page.request.post(`${engine.url}/autoplay`, {
+    form: { cycles: "1" },
+    headers: { "X-Chronicler-Game": "1" },
+  });
   expect(started1.ok()).toBe(true);
   await askNow(page);
 
@@ -354,15 +356,16 @@ test("an open Game settings dialog disables its Save when a run starts", async (
     "A generation or an Autoplay run holds this Game. Stop it to save.",
   );
 
-  const stopRes = await page.request.post(`${engine.url}/status/reset-busy`);
+  const stopRes = await page.request.post(`${engine.url}/status/reset-busy`, {
+    headers: { "X-Chronicler-Game": "1" },
+  });
   expect(stopRes.ok()).toBe(true);
   await waitUntilEngineIdle(page, engine);
-  const switch2 = await page.request.post(`${engine.url}/games/2/switch`);
-  expect(switch2.ok()).toBe(true);
-  const started2 = await page.request.post(`${engine.url}/autoplay`, { form: { cycles: "1" } });
+  const started2 = await page.request.post(`${engine.url}/autoplay`, {
+    form: { cycles: "1" },
+    headers: { "X-Chronicler-Game": "2" },
+  });
   expect(started2.ok()).toBe(true);
-  const switch1 = await page.request.post(`${engine.url}/games/1/switch`);
-  expect(switch1.ok()).toBe(true);
   await askNow(page);
 
   await expect(page.locator("#game-row-2")).toHaveAttribute("data-run-held", "");

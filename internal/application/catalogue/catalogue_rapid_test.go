@@ -965,28 +965,15 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 				if err != nil {
 					rt.Fatalf("ActiveGame: %v", err)
 				}
-				if hasActive && gid == activeID {
-					var other ident.GameID
-					for _, cand := range ids {
-						if cand != gid {
-							other = cand
-							break
-						}
-					}
-					if other == 0 {
-						if err := store.DeleteGame(ctx, gid); err == nil {
-							rt.Fatalf("expected DeleteGame(%d) on sole active game to fail", gid)
-						}
-						continue
-					}
-					if err := store.SetActiveGame(ctx, other); err != nil {
-						rt.Fatalf("SetActiveGame(%d): %v", other, err)
-					}
-				}
 				if err := store.DeleteGame(ctx, gid); err != nil {
 					rt.Fatalf("DeleteGame(%d): %v", gid, err)
 				}
 				delete(m.games, gid)
+				if hasActive && gid == activeID {
+					if _, stillActive, err := store.ActiveGame(ctx); err != nil || stillActive {
+						rt.Fatalf("ActiveGame after deleting active(%d) = (%v, %v)", gid, stillActive, err)
+					}
+				}
 			}
 
 			m.assertInvariants(ctx, rt, store)

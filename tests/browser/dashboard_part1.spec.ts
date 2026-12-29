@@ -870,39 +870,37 @@ test("the page names a Game only when the screen shows it", async ({ page, launc
   const firstGame = await gameOf(page);
 
   await createSecondGame(page, engine);
+  await askNow(page);
+  await page.locator('[data-tab="games"]').click();
+  const switchBtn = page.locator('.games-list button[hx-post^="/games/"][hx-post$="/switch"]').first();
+  await expect(switchBtn).toBeVisible();
+
   const held = holdScreenLoads(page, { times: 1 });
   await held.start();
-  const askPromise = askNow(page);
+  await switchBtn.click();
   await held.waitForHeld();
 
   expect(await gameOf(page)).toBe(firstGame);
 
   await held.release();
-  await askPromise;
-  const secondGame = await gameOf(page);
-  expect(secondGame).not.toBe(firstGame);
+  await expect.poll(() => gameOf(page)).not.toBe(firstGame);
 });
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 31
-test("a send after a switch that this page sent gets the refusal of a changed Game and keeps its text", async ({
+test("a send after a reset that this page sent gets the refusal of a gone Game and keeps its text", async ({
   page,
   launch,
 }) => {
   const engine = await launch();
   await slowTheTimer(page);
+  await acceptDialogs(page);
   await openDashboard(page, engine);
   const firstGame = await gameOf(page);
 
-  await createSecondGame(page, engine);
-  const switchBack = await page.request.post(engine.url + `/games/${firstGame}/switch`);
-  expect(switchBack.ok()).toBe(true);
-  await askNow(page);
-  expect(await gameOf(page)).toBe(firstGame);
-
   await page.locator("#command-input").fill("look around");
   await page.locator('[data-tab="games"]').click();
-  const switchBtn = page.locator('.games-list button[hx-post^="/games/"][hx-post$="/switch"]').first();
-  await expect(switchBtn).toBeVisible();
+  const resetBtn = page.locator(".game-item.active .btn-reset-small");
+  await expect(resetBtn).toBeVisible();
 
   const sentHeaders: string[] = [];
   page.on("request", (req) => {
@@ -913,12 +911,12 @@ test("a send after a switch that this page sent gets the refusal of a changed Ga
 
   const held = holdScreenLoads(page, { times: 1 });
   await held.start();
-  await switchBtn.click();
+  await resetBtn.click();
   await held.waitForHeld();
   expect(await gameOf(page)).toBe(firstGame);
 
   await submitCommand(page);
-  await expect(page.locator("#notice .error-disclosure-text")).toContainText("The active Game changed");
+  await expect(page.locator("#notice .error-disclosure-text")).toContainText("The Game is gone");
   expect(sentHeaders).toEqual([firstGame]);
   await expect(page.locator("#command-input")).toHaveValue("look around");
 

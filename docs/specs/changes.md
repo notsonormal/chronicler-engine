@@ -1,7 +1,7 @@
 # Feature Spec: Change revision
 
 Endpoints:
-- `GET /changes`
+- `GET /changes` (accepts optional `?game=<id>` or `X-Chronicler-Game` from a tab poll)
 
 The server keeps one **revision** for the whole engine. It goes up once a write is committed, so a client that reads a new revision then reads the new data. A change of the busy state of any Game also raises it. A read and a rolled-back transaction leave it as it was. A failed save leaves it as it was, unless the engine saves a failure line for the Game. That save raises it.
 
@@ -116,12 +116,13 @@ And the Job ends
 Then the `revision` went up again
 ```
 
-#### Scenario 8: A Job in a Game that is not the active Game raises the revision
+#### Scenario 8: A Job in any Game raises the revision so every tab can refresh its own Game
 
 ```gherkin
 Given a Job that is held at its narrator call in the first Game
-And the client created a second Game, which is the active Game
+And the client created a second Game
 When the Job's model answer arrives
 And the Job ends
 Then the `revision` went up since the creation of the second Game
+And GET /changes?game={first} returns the new revision
 ```

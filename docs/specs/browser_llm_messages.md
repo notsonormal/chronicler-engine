@@ -28,6 +28,6 @@ When the client chooses the second Game in the Game dropdown
 Then the panel shows only the second Game's attempts, each with its call kind
 When the client chooses "All Games" in the Game dropdown
 Then the panel shows the attempts of the active Game, the second Game and the attempt whose Game was deleted, each with its call kind
-When the active Game switches to the second Game
+When this tab switches to the second Game
 Then the Game dropdown resets to the second Game
 ```

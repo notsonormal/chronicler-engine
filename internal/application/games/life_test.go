@@ -9,6 +9,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -50,29 +51,39 @@ func setupLife(t *testing.T) (*games.Service, ports.Store, *stubGuard) {
 	return games.New(store, fixedClock{}, guard, nil), store, guard
 }
 
-func TestSavedGamesPageClampsAndExcludesActive(t *testing.T) {
+func TestSavedGamesPageClampsAndExcludesNamedGame(t *testing.T) {
 	t.Parallel()
 	svc, store, _ := setupLife(t)
 	ctx := context.Background()
+	var last ident.GameID
 	for i := range 52 {
-		if _, err := svc.Create(ctx, games.CreateRequest{
+		id, err := svc.Create(ctx, games.CreateRequest{
 			WorldKey: "tower", PersonaKey: "amy", DisplayName: fmt.Sprintf("G%02d", i),
-		}); err != nil {
+		})
+		if err != nil {
 			t.Fatal(err)
 		}
+		last = id
 	}
-	p1, err := store.ListSavedGames(ctx, 1, story.SavedGamesPageSize)
+	p1, err := store.ListSavedGames(ctx, &last, 1, story.SavedGamesPageSize)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p1.Total != 51 || len(p1.Items) != 50 || p1.Page != 1 || p1.PageCount() != 2 {
 		t.Fatalf("p1: %+v", p1)
 	}
-	p9, err := store.ListSavedGames(ctx, 9, story.SavedGamesPageSize)
+	p9, err := store.ListSavedGames(ctx, &last, 9, story.SavedGamesPageSize)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p9.Page != 2 || len(p9.Items) != 1 || p9.Items[0].DisplayName != "G00" {
 		t.Fatalf("p9: %+v", p9)
+	}
+	all, err := store.ListSavedGames(ctx, nil, 1, story.SavedGamesPageSize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if all.Total != 52 || len(all.Items) != 50 || all.Items[0].ID != last {
+		t.Fatalf("all: %+v", all)
 	}
 }

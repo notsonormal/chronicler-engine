@@ -8,7 +8,7 @@ Endpoints:
 - `POST /games/:id/delete` (it removes the attempts of the Game)
 - `POST /reset` (it keeps the attempts of the Game)
 
-`GET /screen?parts=llm-messages` answers the Game filter dropdown and a header for each of the 50 newest attempts of the selected Game. When `llm_game` is absent or names no existing Game, the filter selects the active Game, or `All Games` when no Game is active. `llm_game=all` selects every retained attempt across all Games, including rows whose Game was deleted.
+`GET /screen?parts=llm-messages` answers the Game filter dropdown and a header for each of the 50 newest attempts of the selected Game. When `llm_game` is absent or names no existing Game, the filter selects the tab's named Game (or the initial Game when none is named), or `All Games` when no Game is selected or the named Game is gone. `llm_game=all` selects every retained attempt across all Games, including rows whose Game was deleted.
 A header holds the Role, the call kind when known, the backend and model, and the time. A header of a failed
 attempt also holds the error mark with a short line of its failure text. A Narration or event Narration header shows a non-error unprompted badge when its text names unprompted keyed entries. The badge holds the count, and a list under the header names the keyed entries absent from the prompt. A header
 holds no prompt, no response and no Raw JSON.

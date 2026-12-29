@@ -118,7 +118,7 @@ func (w *World) Load() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.Rec.Harness(jobspec.ActPageLoad, fieldsOf())
-	active, ok, _ := w.Store.Active(context.Background())
+	active, ok, _ := w.Store.Initial(context.Background())
 	if !ok {
 		w.pageGame, w.pageStale = 0, true
 		return
@@ -292,7 +292,7 @@ func (w *World) SwitchGame(g jobspec.GameID) jobspec.Reply {
 
 func (w *World) RemoveGame(g jobspec.GameID) jobspec.Reply {
 	w.T.Helper()
-	return w.Eng.RemoveGame(context.Background(), g)
+	return w.Eng.RemoveGame(context.Background(), w.ref(), g)
 }
 
 // Finish ends the Engine: it calls Close, and answers the model calls that still wait when Close

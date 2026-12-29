@@ -1,4 +1,4 @@
-import { expect, openDashboard, test, waitForScreen } from "./support/fixtures";
+import { expect, gameOf, openDashboard, test, waitForScreen } from "./support/fixtures";
 import { needsRealClicks } from "./support/chromium";
 
 // [docs/specs/browser_room.md] SCENARIO: 1
@@ -71,4 +71,43 @@ test("creating an added Room from the last Message works while the Rewrite panel
   await expect(page.locator("#rewrite-panel")).toBeHidden();
   await expect(page.locator("#story-log .location-header")).toHaveText("Downtown Café");
   await expect(page.locator("#story-log .room-btn .room-btn-label")).toHaveText("Downtown Café");
+});
+
+// [docs/specs/browser_room.md] SCENARIO: 3
+test("changing Room in one tab acts on that tab's Game only", async ({ page, context, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+  const g1 = await gameOf(page);
+
+  const res = await page.request.post(engine.url + "/games", {
+    form: {
+      world_key: "death_flag",
+      persona_key: "leon_blackwood",
+      display_name: "Room Tab Two",
+      narrator_mode: "novel",
+      narrative_perspective: "second",
+      narrative_tense: "past",
+      system_preset_id: "system_default",
+      quantifier_preset_id: "quantifier_default",
+      impersonate_preset_id: "impersonate_default",
+      options_preset_id: "options_default",
+    },
+  });
+  expect(res.ok()).toBe(true);
+  const g2 = res.headers()["x-game"] ?? "";
+  expect(g2).not.toBe(g1);
+
+  const tab2 = await context.newPage();
+  await tab2.goto(engine.url + `/?game=${g2}`);
+  await waitForScreen(tab2);
+  expect(await gameOf(tab2)).toBe(g2);
+
+  await tab2.locator("#story-log .room-btn").click();
+  await expect(tab2.locator("#edit-dialog")).toBeVisible();
+  await tab2.locator("#room-select").selectOption("estate");
+  await tab2.locator('#edit-dialog button[type="submit"]').click();
+  await expect(tab2.locator("#edit-dialog")).toBeHidden();
+  await expect(tab2.locator("#story-log .location-header")).toHaveText("Blackwood Estate");
+
+  await expect(page.locator("#story-log .location-header")).toHaveText("Estate Dungeon");
 });

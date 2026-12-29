@@ -64,13 +64,19 @@ func (s *Service) ExpandUser(ctx context.Context, id ident.GameID, text string) 
 	return preset.ReplaceUserPlaceholder(text, p.Name), nil
 }
 
-// Active is false when no Game is active.
-func (s *Service) Active(ctx context.Context) (ident.GameID, bool) {
-	id, ok, err := s.store.ActiveGame(ctx)
-	if err != nil || !ok {
+// Initial chooses the initial Game when a tab names none, falling back to the newest saved
+// Game when no stored active pointer is set.
+func (s *Service) Initial(ctx context.Context) (ident.GameID, bool) {
+	id, ok, err := ports.InitialGame(ctx, s.store)
+	if err != nil {
 		return 0, false
 	}
-	return id, true
+	return id, ok
+}
+
+// Exists reports whether id names a stored Game.
+func (s *Service) Exists(ctx context.Context, id ident.GameID) (bool, error) {
+	return ports.GameExists(ctx, s.store, id)
 }
 
 // CreateRequest is the Games tab's form, reduced to what the slice reads.
@@ -189,12 +195,17 @@ const defaultWorldKey ident.WorldKey = "death_flag"
 func (s *Service) Boot(ctx context.Context, worldKey ident.WorldKey, personaKey ident.PersonaKey) (ident.GameID, error) {
 	// The saved Games are read only when the active one does not open, so a damaged saved Game
 	// cannot stop the start of a healthy active one.
+	seen := map[ident.GameID]bool{}
 	for _, candidates := range []func(context.Context) ([]story.Game, error){s.activeGame, s.savedGames} {
 		list, err := candidates(ctx)
 		if err != nil {
 			return 0, err
 		}
 		for _, g := range list {
+			if seen[g.ID] {
+				continue
+			}
+			seen[g.ID] = true
 			if worldKey != "" && g.WorldKey != worldKey {
 				continue
 			}
@@ -223,7 +234,7 @@ func (s *Service) activeGame(ctx context.Context) ([]story.Game, error) {
 }
 
 func (s *Service) savedGames(ctx context.Context) ([]story.Game, error) {
-	page, err := s.store.ListSavedGames(ctx, 1, 1_000_000)
+	page, err := s.store.ListSavedGames(ctx, nil, 1, 1_000_000)
 	return page.Items, err
 }
 

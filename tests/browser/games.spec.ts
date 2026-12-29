@@ -53,11 +53,12 @@ async function createGame(
   page: Page,
   engine: Engine,
   fields: Record<string, string>,
-): Promise<void> {
+): Promise<string> {
   const res = await page.request.post(engine.url + "/games", {
     form: { ...DEFAULT_GAME_FIELDS, ...fields },
   });
   expect(res.ok(), `POST /games failed: ${res.status()} ${await res.text()}`).toBe(true);
+  return res.headers()["x-game"] ?? "";
 }
 
 async function seedSavedGames(page: Page, engine: Engine, savedCount: number): Promise<void> {
@@ -564,7 +565,7 @@ test("The Game settings dialog of the active Game shows its Game settings, and a
     authors_note: "Cyberpunk Lord of the Rings.",
     presets: ["First System", "First Quantifier", "First Objective check", "First Impersonate", "First Options"],
   };
-  await createGame(page, engine, {
+  const createdId = await createGame(page, engine, {
     world_key: "death_flag",
     persona_key: "leon_blackwood",
     display_name: initial.display_name,
@@ -580,6 +581,9 @@ test("The Game settings dialog of the active Game shows its Game settings, and a
     options_preset_id: "first_options",
   });
   await askNow(page);
+  await openGamesTab(page);
+  await page.locator(`.games-list button[hx-post="/games/${createdId}/switch"]`).click();
+  await expect.poll(() => gameOf(page)).toBe(createdId);
   await openGamesTab(page);
 
   const activeSettingsBtn = page.locator('.game-item.active [id^="game-settings-open-"]');
@@ -762,7 +766,7 @@ test("A Narrator Mode change in the Game settings dialog switches the Mode prese
     },
   });
   await openDashboard(page, engine);
-  await createGame(page, engine, {
+  const createdId = await createGame(page, engine, {
     world_key: "death_flag",
     persona_key: "leon_blackwood",
     display_name: "Mode Switch Game",
@@ -776,6 +780,9 @@ test("A Narrator Mode change in the Game settings dialog switches the Mode prese
     options_preset_id: "both_options",
   });
   await askNow(page);
+  await openGamesTab(page);
+  await page.locator(`.games-list button[hx-post="/games/${createdId}/switch"]`).click();
+  await expect.poll(() => gameOf(page)).toBe(createdId);
   await openGamesTab(page);
   await openGameDialog(page, page.locator('.game-item.active [id^="game-settings-open-"]'));
 
@@ -875,15 +882,14 @@ test("The Game settings dialog sends no Save with an empty Display name", async 
 test("Switch, Reset, and Start New Game show the Game tab after the engine answers 200", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();
   await openDashboard(page, engine);
-  const savedId = await gameOf(page);
-  await createGame(page, engine, {
+  const secondId = await createGame(page, engine, {
     world_key: "death_flag",
     persona_key: "leon_blackwood",
     display_name: "Second Game",
   });
   await openGamesTab(page);
 
-  await page.locator(`#game-row-${savedId} button:has-text("Switch")`).click();
+  await page.locator(`#game-row-${secondId} button:has-text("Switch")`).click();
   await expect(page.locator("#game-tab")).toHaveClass(/active/);
 
   await openGamesTab(page);
@@ -904,11 +910,14 @@ test("A refused switch or an invalid New Game from the Games tab keeps the open 
   const engine = await launch();
   await openDashboard(page, engine);
   const savedId = await gameOf(page);
-  await createGame(page, engine, {
+  const activeId = await createGame(page, engine, {
     world_key: "death_flag",
     persona_key: "leon_blackwood",
     display_name: "Active Game",
   });
+  await openGamesTab(page);
+  await page.locator(`.games-list button[hx-post="/games/${activeId}/switch"]`).click();
+  await expect.poll(() => gameOf(page)).toBe(activeId);
   await openGamesTab(page);
 
   await page.route(
@@ -954,11 +963,14 @@ test("A Save of the Game settings says \"Saved\" on the row of that Game, and a 
   const engine = await launch();
   await openDashboard(page, engine);
   const savedId = await gameOf(page);
-  await createGame(page, engine, {
+  const activeId = await createGame(page, engine, {
     world_key: "death_flag",
     persona_key: "leon_blackwood",
     display_name: "Active Game",
   });
+  await openGamesTab(page);
+  await page.locator(`.games-list button[hx-post="/games/${activeId}/switch"]`).click();
+  await expect.poll(() => gameOf(page)).toBe(activeId);
   await openGamesTab(page);
 
   await expect.poll(() => savedFlagState(page, savedId)).toEqual({
@@ -1176,4 +1188,31 @@ test("Switching to a World with no Persona shows the empty state and disables St
   await expect(form.locator('select[name="persona_key"]')).toHaveValue("leon_blackwood");
   await expect(empty).toBeHidden();
   await expect(submit).toBeEnabled();
+});
+
+// [docs/specs/browser_games.md] SCENARIO: 19
+test("reloading a tab keeps that tab's chosen Game independent of other tabs", async ({ page, context, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+  const g1 = await gameOf(page);
+
+  const createRes = await page.request.post(engine.url + "/games", {
+    form: { ...DEFAULT_GAME_FIELDS, display_name: "Second Tab Game" },
+  });
+  expect(createRes.ok()).toBe(true);
+  const g2 = createRes.headers()["x-game"] ?? "";
+  expect(g2).not.toBe(g1);
+
+  const tab2 = await context.newPage();
+  await tab2.goto(engine.url + `/?game=${g1}`);
+  await waitForScreen(tab2);
+  await openGamesTab(tab2);
+  await tab2.locator(`.games-list button[hx-post="/games/${g2}/switch"]`).click();
+  await expect.poll(() => gameOf(tab2)).toBe(g2);
+
+  await tab2.reload();
+  await waitForScreen(tab2);
+  expect(await gameOf(tab2)).toBe(g2);
+  expect(await gameOf(page)).toBe(g1);
+  await expect(tab2.locator("#header .game-name")).toHaveText("Second Tab Game");
 });

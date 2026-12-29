@@ -14,9 +14,9 @@ The dashboard shows one **screen**: the header, the failure banner and the visib
 | Games | `games` |
 | LLM Messages | `llm-messages` |
 
-The page asks `GET /changes` (`docs/specs/changes.md`) while it is visible. The answer holds the `server` and the `revision` of the engine. The page shows the **stamp** `<server>:<revision>` of its last good load in `<html data-revision>`, and the id of the Game that the load showed in `<html data-game>`.
+The page asks `GET /changes` (`docs/specs/changes.md`) while it is visible, carrying its Game when one is named. The answer holds the `server` and the `revision` of the engine. The page reads its initial Game from `?game=<id>` in the address bar (or omits `game` on the first load to let the engine pick the stored initial Game, then updates the address bar to `?game=<id>`). It shows the **stamp** `<server>:<revision>` of its last good load in `<html data-revision>`, and the id of the Game that the load showed in `<html data-game>`.
 
-When the stamp of the answer differs from the stamp of the page, the page sends one `GET /screen?parts=<names>` (`docs/specs/screen.md`). It loads the header, the failure banner and the visible parts of the active tab. The `rewrite-panel` part is hidden while closed, so it is named only while open, with `rewrite_message`. A direct morph writes each part. The interval of the ask is `<html data-poll-ms>`. While an ask or a load is in flight, `<html>` has the attribute `data-screen-busy`.
+When the stamp of the answer differs from the stamp of the page, the page sends one `GET /screen?parts=<names>` (`docs/specs/screen.md`), carrying `game=<id>` when the tab names a Game. It loads the header, the failure banner and the visible parts of the active tab. The `rewrite-panel` part is hidden while closed, so it is named only while open, with `rewrite_message`. A direct morph writes each part. The interval of the ask is `<html data-poll-ms>`. While an ask or a load is in flight, `<html>` has the attribute `data-screen-busy`.
 
 A tab's parts exist only while the tab is open. A tab change empties each part of the tab that closes and loads the tab that opens. No part holds a dialog form. A form that waits for a Save is in the edit dialog, outside every part. The story-log entry in edit is the one draft inside a part.
 
@@ -57,13 +57,14 @@ Then the visible screen loads once
 And the stamp of the page names the new server
 ```
 
-#### Scenario 4: A new active Game loads the screen and the page names it
+#### Scenario 4: Switching this tab's Game loads the new Game, updates the address, and names it
 
 ```gherkin
-Given the dashboard is loaded and the page is quiet, and the screen names the active Game
-When the active Game changes, so the revision moves, and the page asks
-Then the visible screen loads once
-And `<html data-game>` is the id of the new active Game
+Given the dashboard is loaded and the page is quiet, and the screen names Game 1
+When this tab switches to Game 2 (or creates or resets into Game 2) and the page asks
+Then the visible screen loads once with game=2
+And `<html data-game>` is the id of Game 2
+And the page address holds ?game=2
 ```
 
 #### Scenario 5: A network error shows the Unreachable banner, and any answer clears it
@@ -508,4 +509,50 @@ Then the edit dialog closes and empties its body
 When the held save answers 500
 Then #notice shows "The Game settings were not saved."
 And the page loads the screen on the next revision check
+```
+
+#### Scenario 45: Two tabs play two Games side by side with overlapping Jobs
+
+```gherkin
+Given two Games G1 and G2 with distinct stories and a narrator that holds overlapping calls
+When Tab 1 opens G1 and Tab 2 opens /?game={G2}
+And Tab 1 sends an Action in G1 while Tab 2 sends a different Action in G2 before Tab 1 finishes
+Then Tab 1's story log shows only G1's pending row and G1's Narration
+And Tab 2's story log shows only G2's pending row and G2's Narration
+And reloading both tabs keeps Tab 1 on G1 and Tab 2 on G2
+```
+
+#### Scenario 46: One Game open in two tabs stays in sync and guards against concurrent sends
+
+```gherkin
+Given Game G1 open in both Tab 1 and Tab 2
+When Tab 1 sends an Action whose narrator call is held
+Then Tab 2 shows the pending row and busy status on its next poll
+And a send from Tab 2 while G1 holds Send is refused with 409 "The Game is busy"
+When the narrator answers
+Then both Tab 1 and Tab 2 show the new Narration
+```
+
+#### Scenario 47: Deleting or resetting a Game in one tab updates another tab showing it, and a gone URL shows Game not found
+
+```gherkin
+Given Game G1 open in Tab 1 and Game G2 open in Tab 2
+When Tab 2 deletes G1
+Then Tab 1's next screen load clears G1's story log, shows "Game not found" in the header, and reports that the Game is gone
+And Tab 1 can still switch to G2 from the Games tab
+
+Given Game G2 open in both Tab 1 and Tab 2
+When Tab 2 resets G2
+Then Tab 1's next screen load clears G2's story log, shows "Game not found" in the header, and reports that the old G2 id is gone
+
+When a tab opens /?game=999999 (a Game that does not exist)
+Then the header shows "Game not found", the story log is empty, and the Games tab lists existing Games
+```
+
+#### Scenario 48: Settings, Worlds, and Prompt Presets stay shared across tabs
+
+```gherkin
+Given Tab 1 showing Game G1 and Tab 2 showing Game G2
+When Tab 1 updates a Settings value (such as Text Check mode) or edits a World
+Then Tab 2 sees the updated Settings and World on its tab load
 ```

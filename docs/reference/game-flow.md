@@ -24,13 +24,13 @@ Actions (free text, Continue, `/guide`, `/impersonate`, `/options`), Retry, Retr
 
 `jobs.Engine` guards all in-memory busy state for all Games under a single mutex (`e.mu`), mapping `GameID -> *gameState`. Each `gameState` tracks `live` Jobs (at most one holding Send plus any tail Jobs), an optional Autoplay `run` pointer, `narrSeq`, `dockSeq`, `gone`, and `resetInto`. Model calls and step reads run outside `e.mu`; every state commit checks `!j.dead` under `e.mu`, executes `Store.Update`, reports to any attached observer, and bumps `revision.Ledger`.
 
-The **active Game** pointer persists in SQLite's `active_game` table (see [storage-spec.md](../storage-spec.md)), read and written through `ports.Store`. The Job engine writes it on a switch and a Reset, and `games.Service` writes it at boot and on create. There is no separate in-memory active-Game mutex. Lock order is acyclic: `jobs.Engine.mu -> store -> revision.Ledger.mu`.
+The **initial Game** pointer persists in SQLite's `active_game` table (see [storage-spec.md](../storage-spec.md)), read and written through `ports.Store`. It answers which Game a tab opens when it names none. `games.Service` sets it at boot and on create, and the Job engine updates it on a switch, clears it on delete when matching, and updates it on Reset only when the reset Game was initial or none was set. There is no separate in-memory active-Game mutex. Lock order is acyclic: `jobs.Engine.mu -> store -> revision.Ledger.mu`.
 
-- Every request that writes a Game goes through the engine. `SaveGameSettings` takes any stored Game and is refused with `409` while `sendHeld()` is true. `ChangeRoom`, an edit, a delete and a Swipe switch take the active Game and are refused while `busy()` is true.
+- Every request that writes a Game goes through the engine, passing a `jobspec.GameRef` (`NamesNothing` or `NamesGame`). `SaveGameSettings` takes any stored Game by id and is refused with `409` while `sendHeld()` is true. `ChangeRoom`, an edit, a delete, and a Swipe switch act on the tab's named (or initial) Game and are refused while `busy()` is true.
 - `games.Service.Create` runs its steps inside `HoldGameCreate`, so no other request comes between them.
 - `Stop`, `Reset`, and `RemoveGame` call `e.kill(g, reason)`, setting `j.dead = true`, canceling each Job context, and clearing `g.live` and `g.run`. The browser puts an unsaved Action back into the Action box. Late answers hit `lockLive`, emit `DropLate`, and write neither game data nor `llm_messages`.
-- `SwitchGame` updates the `active_game` pointer without stopping Jobs on the previous Game.
-- `RemoveGame` refuses to delete the active Game (`400`) and kills any background Jobs on a deleted inactive Game.
+- `SwitchGame` updates the stored `active_game` initial Game pointer without stopping Jobs on any Game.
+- `RemoveGame(ctx, requester, game)` refuses (`400`) only when `game` is open in the requesting tab (`requester`), and otherwise deletes `game` (even if open in another tab or pointed to by `active_game`), killing any background Jobs on it.
 
 ## Job Pipeline
 

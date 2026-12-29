@@ -290,7 +290,7 @@ func TestDeleteNonActiveGameSucceeds(t *testing.T) {
 func TestDeleteActiveGameAnswers400(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
-	rec := a.Post("/games/"+a.Game.String()+"/delete", nil)
+	rec := a.Post("/games/"+a.Game.String()+"/delete", nil, "X-Chronicler-Game", a.Game.String())
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "Cannot delete the active game") {
 		t.Fatalf("delete active = %d %s", rec.Code, rec.Body)
 	}
@@ -1255,5 +1255,30 @@ func TestAPresetOfAnotherTypeIsRefusedForANewGameAndForASave(t *testing.T) {
 	}
 	if after.Settings != before.Settings || len(a.GameNames()) != 1 {
 		t.Errorf("settings %+v, Games %v: something changed", after.Settings, a.GameNames())
+	}
+}
+
+// [docs/specs/games.md] SCENARIO: 57
+func TestAnotherTabCanDeleteStoredInitialGameAndUnnamedScreenFallsBack(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	g1 := a.Game
+	g2 := a.StartGame("tower", "amy", nil)
+	if rec := a.Post("/games/"+g1.String()+"/switch", nil); rec.Code != 200 {
+		t.Fatalf("switch initial to g1 = %d %s", rec.Code, rec.Body)
+	}
+	if rec := a.Post("/games/"+g1.String()+"/delete", nil, "X-Chronicler-Game", g2.String()); rec.Code != 200 {
+		t.Fatalf("delete g1 from g2 tab = %d %s", rec.Code, rec.Body)
+	}
+	if _, err := a.Store.Game(context.Background(), g1); !errors.Is(err, errtext.ErrNotFound) {
+		t.Fatalf("g1 still readable: %v", err)
+	}
+	gone := a.Get("/screen?parts=header,story-log,games&game=" + g1.String())
+	if gone.Code != 200 || gone.Header().Get("X-Game") != "" || !strings.Contains(gone.Body.String(), "Game not found") || !strings.Contains(gone.Body.String(), `id="game-row-`+g2.String()+`"`) {
+		t.Fatalf("gone screen = %d X-Game=%q body=%s", gone.Code, gone.Header().Get("X-Game"), gone.Body.String())
+	}
+	fallback := a.Get("/screen?parts=header")
+	if fallback.Code != 200 || fallback.Header().Get("X-Game") != g2.String() {
+		t.Fatalf("unnamed fallback = %d X-Game=%q, want %s", fallback.Code, fallback.Header().Get("X-Game"), g2)
 	}
 }
