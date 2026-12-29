@@ -1,0 +1,164 @@
+# Feature Spec: Browser Visual Sidebar
+
+Endpoint: browser DOM.
+
+The sidebar is the `visual-sidebar` part. Its box shows the Map tab first, and the Picture tab when the Room has an image or the World has a default Room image. The server renders the map as semantic markup: the Rooms with their cells, here and highlight flags, the ways, the "Also:" line of other places and the text for a screen reader. `assets/dashboard-room-map.js` measures the labels, sizes the columns and rows, and draws the map in the box. Without the script the box shows the markup.
+
+The map opens centred on the current Room and can be dragged with the mouse, touch and the arrow keys when it is larger than the box. Its position survives a screen load of the part and a tab switch, and centres again when the current Room changes.
+
+#### Scenario 1: The box opens on the Map tab and switches to the Picture tab
+
+```gherkin
+Given a Game whose current Room has an image
+When the dashboard is loaded
+Then the box shows the Map tab selected and the map panel visible
+And the Picture tab is unselected and the picture panel is hidden
+When the player clicks the Picture tab
+Then the Picture tab is selected and shows the Room image
+And the Map tab is unselected and the map panel is hidden
+And the box has the same size on both tabs
+```
+
+#### Scenario 2: The box has no tab row when only one tab has content
+
+```gherkin
+Given a Game whose current Room has no image and whose World has no default Room image
+When the dashboard is loaded
+Then the box has no tab row and no Picture tab
+And the map is visible
+```
+
+#### Scenario 3: The browser remembers the chosen tab across a reload
+
+```gherkin
+Given the player chose the Picture tab
+When the page is reloaded
+Then the Picture tab is selected and the picture panel is visible
+When the player chooses the Map tab again
+And the page is reloaded
+Then the Map tab is selected and the map panel is visible
+```
+
+#### Scenario 4: The tabs follow the ARIA tab pattern
+
+```gherkin
+Given the box has a tab row
+When the Map tab has focus and the player presses ArrowRight
+Then the Picture tab has focus and is selected, and its panel is visible
+When the player presses ArrowLeft
+Then the Map tab has focus and is selected
+When the window is a phone and the tab row is vertical
+Then the tablist reports vertical orientation and ArrowDown moves to the next tab
+```
+
+#### Scenario 5: A map larger than the box can be dragged with the mouse, touch and arrow keys, and a click does nothing
+
+```gherkin
+Given a Game whose Room map is larger than the box
+When the player presses a map and drags it with the mouse
+Then the map moves and stops at its edges
+When the player drags it with a touch
+Then the map moves and stops at its edges
+When the player focuses the map and presses ArrowRight
+Then the map moves and stops at its edges
+When the player clicks the map without dragging
+Then the map stays where it was
+```
+
+#### Scenario 6: The map opens centred on the current Room and centres again after a move
+
+```gherkin
+Given a Game whose Room map is larger than the box and whose current Room is not at the edge
+When the dashboard is loaded
+Then the current Room's box is centred in the map view
+When an Action moves the Persona to another Room
+Then the map shows the new current Room as here
+And the new current Room's box is centred in the map view
+```
+
+#### Scenario 7: The map position survives a screen load and a tab switch
+
+```gherkin
+Given the player dragged the map away from its centre
+When the part loads a screen again
+Then the map keeps its dragged position
+When the player switches to the Picture tab and back to the Map tab
+Then the map keeps its dragged position
+```
+
+#### Scenario 8: A move and a swipe switch show the active Swipe's Room map
+
+```gherkin
+Given a Game whose World has a hidden Room east of the current Room
+When an Action moves the Persona into the hidden Room
+Then the map shows the hidden Room as here and the way to it
+And the previous Room stays on the map
+When the last Message gets another Swipe that stays in the previous Room
+And the player switches to that Swipe
+Then the map shows the previous Room as here and the hidden Room is not on the map
+When the player switches back
+Then the map shows the hidden Room as here again
+```
+
+#### Scenario 9: A current Objective highlights its place, and a long line of places wraps without covering a Room
+
+```gherkin
+Given a Game whose current Objective names another Room as its place
+When the dashboard is loaded
+Then the map draws a highlight on that Room with text for a screen reader that the story points there
+And the current Room has no highlight
+Given a Game whose World has many other visible Regions
+When the dashboard is loaded
+Then the "Also:" line lists the other places, with highlighted places first
+And the line wraps onto more than one line
+And the line's top stays below the map view and inside the box
+```
+
+#### Scenario 10: The portraits are at most 150 px in two columns, smaller only when height runs out
+
+```gherkin
+Given a Game with one Character present at a desktop window
+When the dashboard is loaded
+Then the portrait is at most 150 px square
+Given a Game with four Characters present at a desktop window
+When the dashboard is loaded
+Then the portraits stand two in a row, side by side
+And each portrait is at most 150 px square and smaller than with one Character
+When the window is a phone
+Then each portrait is at most 96 px square
+```
+
+#### Scenario 11: On a phone the box sits beside the portraits with the tabs at the left edge
+
+```gherkin
+Given the window is 390 by 844
+When the dashboard is loaded
+Then the story log sits above the box and the portraits
+And the box and the portraits share the 162 px band below it
+And the Map and Picture tabs stand at the left edge of the box, stacked vertically, as tall as the box
+And the map sits to the right of the tabs
+And the map labels are at least 13 px
+And no part of the page overflows sideways
+```
+
+#### Scenario 12: Room names are 14 px on a desktop and at least 13 px on a phone, inside their boxes
+
+```gherkin
+Given a Game whose Room map has many Rooms and is larger than the box
+When the dashboard is loaded at a desktop window
+Then every Room label is 14 px
+And each label fits inside its Room box, not cut off
+When the window is 390 by 844
+Then every Room label is at least 13 px
+And each label fits inside its Room box, not cut off
+```
+
+#### Scenario 13: Without the map script the box shows the server's Room list and places line
+
+```gherkin
+Given the browser cannot load dashboard-room-map.js
+When the dashboard is loaded
+Then the box shows the Room list with the current Room marked here
+And the box shows the "Also:" line of other places
+And no drawn map is added
+```

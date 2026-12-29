@@ -15,7 +15,7 @@ The panel never closes by itself: only `.rewrite-close` closes it. Requests sit 
 #### Scenario 1: The Rewrite control opens the panel in the place of the visual sidebar
 
 ```gherkin
-Given the Game tab shows .visual-sidebar with the Room picture and the Character portraits
+Given the Game tab shows .visual-sidebar with the Room box and the Character portraits
 When the client clicks the .rewrite-btn of the last Message
 Then #rewrite-panel shows inside .main-container, beside #story-log
 And .visual-sidebar is hidden
@@ -29,7 +29,7 @@ And #rewrite-request has focus
 Given #rewrite-panel is open, and its chat holds a request and its Draft
 When the client clicks .rewrite-close
 Then #rewrite-panel is hidden
-And .visual-sidebar shows the Room picture and the Character portraits again
+And .visual-sidebar shows the Room box and the Character portraits again
 When the client clicks the .rewrite-btn of the last Message again
 Then #rewrite-panel shows the same request and Draft
 ```
