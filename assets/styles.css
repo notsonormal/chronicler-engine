@@ -31,6 +31,8 @@
     --color-button-send-start: #2c4466;
     --color-button-send-end: #243650;
 
+    --color-map-here: #2b66a6;
+
     --color-log-input: #272727;
     --color-log-narration: #1f1f1f;
     --color-log-system: #27251c;
@@ -621,7 +623,7 @@ body {
 
 .room-map-room[data-here] {
     border-color: var(--color-accent-ok);
-    background: var(--color-button-primary-start);
+    background: var(--color-map-here);
     font-weight: 700;
 }
 
@@ -709,7 +711,7 @@ body {
 }
 
 .room-map-svg .room-box-mark.here {
-    fill: var(--color-button-primary-start);
+    fill: var(--color-map-here);
     stroke: var(--color-accent-ok);
     stroke-width: 1.5;
 }
@@ -791,10 +793,6 @@ body {
 .image-container .image-label {
     font-size: var(--font-size-small);
     text-align: center;
-}
-
-.character-portrait-divider {
-    display: none;
 }
 
 .character-portraits {
