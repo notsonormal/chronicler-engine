@@ -13,8 +13,8 @@
             "name": "An Evening of Incident (Chapter 1)",
             "description": "The game start: {{user}} stops his motorcycle at Majesty Mall for ice cream, and the kidnapping is about to happen.",
             "starting_room_id": "mall_front",
-            "text": "You pull up in the parking lot of Majesty Mall and switch off the engine. It is a cool summer evening, and the double doors to the north are busy. The parlor inside sells the best ice cream in town, which is what you came for.\n\nThree young women pass you on their way in, laughing: one golden-haired in a silky blue dress, one shorter, and the youngest with a white bow in her hair. They disappear into the crowd inside.",
-            "start_premise": "{{user}} came to the mall alone. He has never met Laurie, Cassie, or Monika, and does not know their names: they are the golden-haired girl, the shorter girl, and the younger girl until someone says a name aloud.",
+            "text": "You pull up in the parking lot of Majesty Mall and switch off the engine. It is a cool summer evening, and the double doors to the north are busy. The parlor inside sells the best ice cream in town, which is what you came for.\n\nThree young women pass you on their way in, laughing: one golden-haired in a silky blue dress, one shorter, with long lavender hair, and the youngest with honey-blonde curls and a white bow. They disappear into the crowd inside.",
+            "start_premise": "{{user}} came to the mall alone. He has never met Laurie, Monika, or Cassie, and does not know their names. Until someone says a name aloud, Laurie is the golden-haired girl in the blue dress, Monika is the shorter girl with lavender hair, and Cassie is the younger girl with honey-blonde curls and a white bow.",
             "characters": [],
             "objectives": ["an_evening_at_the_mall"]
         },

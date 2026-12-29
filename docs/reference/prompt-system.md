@@ -29,7 +29,7 @@ Prompt parts are emitted in this order:
 | 3 | World Info | first `user` | `<WorldLore>` with World name, description, and every always-on Lore entry |
 | 4 | History | one part per entry | Wrapped history entries plus per-entry `<LoadedLore>` blocks |
 | 5 | Game State | last `user` | `<GameState>` current Room name and description |
-| 6 | Characters Present | last `user` | `<CharactersPresent>` comma-separated names in Character id order, or `nobody` |
+| 6 | Characters Present | last `user` | `<CharactersPresent>` comma-separated names in Character id order, or `nobody`; omitted on Options, Impersonate, and a Draft of an Input |
 | 7 | Author's Note, Objective & Nudge | last `user` | `<AuthorsNote>` and `<Objective>` (plan lead-in + the `Direction` of each current Objective, in World order), then `<Nudge>` (lead-in + one line per due nudge Trigger in World order, blank line between them). Each block is omitted when its text is absent; `<Objective>` and `<Nudge>` are omitted on Options, Impersonate, a Draft of an Input, and the Objective check |
 | — | Post-history splice | last `user` | `<WritingStyle>` and `<OutputFormat>` from the preset |
 | 8 | Player Input | last `user` | `<PlayerInput>` sanitized text; omitted when blank or identical to the last kept history entry |
@@ -43,21 +43,23 @@ On a Draft call, `<Rewrite>` (containing `<CurrentText>` and `<Chat>` with `<Req
 |---|---|---|---|---|---|---|---|---|
 | Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
 | event Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Impersonate | No | No | No | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
+| Impersonate | No | No | No | Yes | Yes | Writing style only | Applied, cut-gated | Whole, cut to fit |
 | Draft of a Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Draft of an Input | No | No | No | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
+| Draft of an Input | No | No | No | Yes | Yes | Writing style only | Applied, cut-gated | Whole, cut to fit |
 | Options | No | No | No | Yes | Yes | Writing style only | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
 | Quantifier | No | No | No | When Message 1 is in `Recent` or is `Latest` | No | No | Applied, no cut gate | Up to 4 recent Messages and latest |
 | Objective check | No | No | Yes | Yes | Yes | Story frame only | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
 | Story memory writer | No | No | No | When `Leaving` holds Message 1 | No | Yes | Applied, cut-gated; asks for changes | Leaving Messages only |
 
-The Story frame and Writing style column describes the built-in presets. In a call that renders a preset, a field appears only where the preset holds `{{story_frame}}` or `{{writing_style}}`.
+The Story frame and Writing style column describes the built-in presets. In a call that renders a preset, a field appears only where the preset holds `{{story_frame}}` or `{{writing_style}}`. The built-in Options and Impersonate presets may use from `<StartPremise>` only what that note says the Persona knows.
 
 Objective blocks in history are `<ObjectiveStarted>` and `<ObjectiveEnded>`. A cut-gated card change applies only after its source Message leaves kept history (`story.CardChangesShownBefore`).
 
 ## Lorebook and Loaded Entries
 
-A World's Lorebook marks each Character and Lore entry as `always_on` or `keyed`. Characters absent from `Lorebook.CharacterModes` default to `always_on`. A keyed Character with no configured keys defaults to `world.DefaultCharacterKeys` (first word and full trimmed name, or full name alone when single-word).
+A World's Lorebook marks each Character and Lore entry as `always_on` or `keyed`. Characters absent from `Lorebook.CharacterModes` default to `always_on`. A keyed Character with no configured keys defaults to `world.DefaultCharacterKeys` (first word and full trimmed name, or full name alone when single-word). An always-on Character can have key words too: they load nothing.
+
+The Quantifier reads the key words other than the Character's first name and full name (`Lorebook.CharacterTags`) as the `tags` of that Character in `<AvailableCharacterIds>`, so that it can recognise a Character whom the story only describes.
 
 Matching (`Lorebook.MatchingKeyedEntries`) is case-insensitive, collapses whitespace runs, and requires non-alphanumeric word boundaries on both sides.
 
