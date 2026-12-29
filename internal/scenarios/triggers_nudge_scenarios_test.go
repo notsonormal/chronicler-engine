@@ -100,7 +100,7 @@ func TestNudgeShowsOnItsTurnsInRetryAndStaysOutOfOptionsAndImpersonate(t *testin
 		mock.Reply{Text: `{"characters_present": ["aria"], "movement": {"destination": null}}`},
 		mock.Reply{Text: `{"characters_present": ["aria"], "movement": {"destination": null}}`},
 	).Queue("options", mock.Reply{
-		Text: "<Suggestion>Wait.</Suggestion>\n<Suggestion>Speak.</Suggestion>\n<Suggestion>Watch.</Suggestion>",
+		Text: "<Option>Wait.</Option>\n<Option>Speak.</Option>\n<Option>Watch.</Option>",
 	})
 
 	a.Run("I look around.")

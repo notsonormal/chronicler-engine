@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	autoplayOfferedOptions = "<Suggestion>Search the desk</Suggestion><Suggestion>Question the guard</Suggestion><Suggestion>Leave the hall</Suggestion>"
+	autoplayOfferedOptions = "<Option>Search the desk</Option><Option>Question the guard</Option><Option>Leave the hall</Option>"
 	autoplayFirstOption    = "Search the desk"
 	autoplaySecondOption   = "Question the guard"
 	autoplayThirdOption    = "Leave the hall"

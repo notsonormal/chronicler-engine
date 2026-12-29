@@ -372,8 +372,8 @@ func TestShippedPresetsRenderStoryFrameAndWritingStyle(t *testing.T) {
 
 		instructions := filled.Render(p.Instructions)
 		wantFrame := preset.StoryFrameLeadIn + "\n<StoryFrame>\n" + redmist.StoryFrame + "\n</StoryFrame>"
-		if !strings.Contains(instructions, wantFrame) {
-			t.Errorf("%s instructions lack Redmist Story frame:\n%s", p.ID, instructions)
+		if got, want := strings.Contains(instructions, wantFrame), p.Type != preset.Options; got != want {
+			t.Errorf("%s instructions hold Redmist Story frame = %v, want %v:\n%s", p.ID, got, want, instructions)
 		}
 		writingStyle := filled.Render(p.WritingStyle)
 		wantStyle := "<WorldWritingStyle>\n" + worldStyle + "\n</WorldWritingStyle>"

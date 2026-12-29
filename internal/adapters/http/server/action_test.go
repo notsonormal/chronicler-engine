@@ -35,7 +35,7 @@ func TestOptionsCommandDispatchesAndRefusesBlankGuide(t *testing.T) {
 	if a.Get("/debug/is_busy").Body.String() != "false" {
 		t.Fatal("the Game is held")
 	}
-	a.Model.Queue("options", mock.Reply{Text: "<Suggestion>Wait</Suggestion>"})
+	a.Model.Queue("options", mock.Reply{Text: "<Option>Wait</Option>"})
 	if rec = a.Post("/action", harness.Command("/options")); rec.Code != 200 {
 		t.Fatalf("/options = %d %s", rec.Code, rec.Body)
 	}

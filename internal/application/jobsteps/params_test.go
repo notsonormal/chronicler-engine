@@ -78,7 +78,7 @@ func TestPresetSamplersAndConnectionMaxOutputTokensReachModelCalls(t *testing.T)
 	m := mock.New()
 	m.Queue("narration", mock.Reply{Text: "You look around."})
 	m.Queue("quantifier", mock.Reply{Text: `{"characters_present":[],"movement":{"destination":null}}`})
-	m.Queue("options", mock.Reply{Text: "<Suggestion>Wait</Suggestion>"})
+	m.Queue("options", mock.Reply{Text: "<Option>Wait</Option>"})
 
 	b := jobsteps.New(st, func(settings.Connection) (ports.Model, error) { return m, nil }, clock, func(string) string { return "" }, nil)
 	eng := jobs.New(jobspec.Deps{Store: b.Store(), Model: b.Model(), Clock: clock})

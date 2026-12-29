@@ -261,8 +261,8 @@ test("status-display changes are announced to assistive technology", async ({ pa
 test("a new narration and a changed option set are announced once", async ({ page, launch }) => {
   const engine = await launch({
     options: [
-      { text: "<Suggestion>Open the gate</Suggestion><Suggestion>Check the lock</Suggestion>" },
-      { text: "<Suggestion>Search the cellar</Suggestion><Suggestion>Climb the stairs</Suggestion>" },
+      { text: "<Option>Open the gate</Option><Option>Check the lock</Option>" },
+      { text: "<Option>Search the cellar</Option><Option>Climb the stairs</Option>" },
     ],
     narration: [{ text: "A new dawn breaks over the courtyard." }],
   });
@@ -516,7 +516,6 @@ test("an invalid or failed row button keeps its row untouched and reports in the
   await expect(page.locator("#failure-banner")).toBeHidden();
 });
 
-// Real clicks: the two send buttons of the text check preview.
 // [docs/specs/browser_dashboard.md] SCENARIO: 17
 test("a confirmed preview consumes the command text", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();
@@ -740,7 +739,6 @@ test("a save that the engine accepts closes the dialog", async ({ page, launch }
   await expect(page.locator("#edit-dialog-body > *")).toHaveCount(0);
 });
 
-// Real clicks: the Test button of a Connection.
 // [docs/specs/browser_dashboard.md] SCENARIO: 26
 test("an answer that comes from outside never replaces the form of the open dialog", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();
@@ -952,7 +950,6 @@ test("a preview send clears the Action input only if it still holds the text tha
   await expect(page.locator("#command-input")).toHaveValue("look at the casle and then wait");
 });
 
-// Real clicks: Send.
 // [docs/specs/browser_dashboard.md] SCENARIO: 33
 test("a check request shows Send as busy and leaves the Action input enabled until it ends", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();
