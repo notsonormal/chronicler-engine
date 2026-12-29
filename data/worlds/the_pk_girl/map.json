@@ -148,12 +148,25 @@
                     {
                         "id": "long_hall",
                         "name": "Grey Building: Long Hall",
-                        "description": "The long hallway of an office building, running south from the foyer. Doors to offices line it on the west and east sides. At its south end, an open doorway leads into a copy room.",
+                        "description": "The long hallway of an office building, running south from the foyer. Doors line it on both sides; those on the west open into a row of small side offices. At its south end, an open doorway leads into a copy room.",
                         "exits": {
                             "north": "security_check",
-                            "south": "copy_room"
+                            "south": "copy_room",
+                            "west": "side_offices"
                         },
-                        "navigation_description": "You can go south to the copy room, or north to the foyer.",
+                        "navigation_description": "You can go south to the copy room, west into the side offices, or north to the foyer.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "side_offices",
+                        "name": "Grey Building: Side Offices",
+                        "description": "A row of small, dark offices on the west side of the long hall, joined to each other by connecting doors. Each has a desk and a chair. The last connecting door, at the south end, opens into a one-person office with a carpet.",
+                        "exits": {
+                            "east": "long_hall",
+                            "south": "hatch_office"
+                        },
+                        "navigation_description": "You can go south through the connecting doors into the small office, or east into the long hall.",
                         "items": [],
                         "image_path": null
                     },
@@ -175,9 +188,10 @@
                         "description": "A one-person office with a nice carpet, a desk and a swivel chair. Under the desk stands a large cardboard box, and beside it an open, square hatchway in the floor leads down into the cellar.",
                         "exits": {
                             "east": "copy_room",
-                            "down": "cellar_main"
+                            "down": "cellar_main",
+                            "north": "side_offices"
                         },
-                        "navigation_description": "You can drop down the hatchway under the desk into the cellar, or go east to the copy room.",
+                        "navigation_description": "You can drop down the hatchway under the desk into the cellar, go east to the copy room, or north into the side offices.",
                         "items": [],
                         "image_path": null
                     },
