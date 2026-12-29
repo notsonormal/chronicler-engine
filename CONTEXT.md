@@ -17,7 +17,7 @@ The name of a Game that the player sees and can change, distinct from its stable
 _Avoid_: Title, label, nickname
 
 **Game settings**:
-The settings of one Game that the player can change: its Narrator Mode, Perspective, Tense, presets, "Generate options after each narration", "Allow changing the Room" and Author's Note.
+The settings that belong to one Game, and that the player can change.
 _Avoid_: Game config, configuration
 
 **Author's Note**:
