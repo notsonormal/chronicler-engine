@@ -6,7 +6,7 @@
     scripts/tla_verify.py --full           all 11 exhaustive configurations, then the TLC tests
     scripts/tla_verify.py --full <model>   exhaustive configurations for models/<model> only (skips TLC tests)
 
-Env: `TLC_HEAP` (default `-Xmx2g`), `TLC_WORKERS` (default `auto`). Logs stay under `tmp/tlc/`.
+Env: `TLC_HEAP` (default `-Xmx512m`), `TLC_WORKERS` (default `auto`). Logs stay under `tmp/tlc/`.
 Exit codes: 0 passed, 1 check/test failed, 2 invalid args or missing tool/input.
 """
 
@@ -191,7 +191,7 @@ def main() -> int:
 
     java_bin, jar = java_and_tlc()
 
-    tlc_heap = os.environ.get("TLC_HEAP") or "-Xmx2g"
+    tlc_heap = os.environ.get("TLC_HEAP") or "-Xmx512m"
     tlc_workers = os.environ.get("TLC_WORKERS") or "auto"
     total_start = time.monotonic()
 
