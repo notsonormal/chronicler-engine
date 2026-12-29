@@ -95,10 +95,11 @@ type MissingAPIKeyWarning struct {
 
 // Service serializes Settings read-modify-write updates over ports.Store.
 type Service struct {
-	store ports.Store
-	env   calls.Env
-	mu    sync.Mutex
-	newID func() ident.ConnectionID
+	store                   ports.Store
+	env                     calls.Env
+	forceStopStoringPrompts bool
+	mu                      sync.Mutex
+	newID                   func() ident.ConnectionID
 }
 
 // New constructs a Settings Service reading provider env vars from env.
@@ -111,6 +112,12 @@ func New(store ports.Store, env calls.Env) *Service {
 		env:   env,
 		newID: randomConnectionID,
 	}
+}
+
+// WithForceStopStoringPrompts configures whether the Instance file forces prompt storage off.
+func (s *Service) WithForceStopStoringPrompts(forced bool) *Service {
+	s.forceStopStoringPrompts = forced
+	return s
 }
 
 func randomConnectionID() ident.ConnectionID {
@@ -263,6 +270,9 @@ func (s *Service) SetTextCheckMode(ctx context.Context, raw string) error {
 // SetPromptStorage sets StopStoringPrompts and, when enabling with purge, clears stored prompts,
 // replies, parsed text, and raw error details from existing LLM messages.
 func (s *Service) SetPromptStorage(ctx context.Context, stop, purge bool) (int, error) {
+	if s.forceStopStoringPrompts && !stop {
+		return 0, fmt.Errorf("%w: Prompt storage is forced off by the instance file", errtext.ErrInvalidInput)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cfg, err := s.store.Settings(ctx)

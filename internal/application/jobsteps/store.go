@@ -40,11 +40,12 @@ func resolveCutFloor(c jobspec.CutFloor, current ident.MessageID) ident.MessageI
 }
 
 type Steps struct {
-	store  ports.Store
-	models calls.Models
-	clock  ports.Clock
-	env    calls.Env
-	log    *slog.Logger
+	store                   ports.Store
+	models                  calls.Models
+	clock                   ports.Clock
+	env                     calls.Env
+	log                     *slog.Logger
+	forceStopStoringPrompts bool
 }
 
 func New(store ports.Store, models calls.Models, clock ports.Clock, env calls.Env, log *slog.Logger) *Steps {
@@ -52,6 +53,13 @@ func New(store ports.Store, models calls.Models, clock ports.Clock, env calls.En
 		log = slog.New(slog.DiscardHandler)
 	}
 	return &Steps{store: store, models: models, clock: clock, env: env, log: log}
+}
+
+// WithForceStopStoringPrompts forces prompt, reply, and raw error redaction on every
+// recorded model call regardless of the stored Settings record.
+func (b *Steps) WithForceStopStoringPrompts(forced bool) *Steps {
+	b.forceStopStoringPrompts = forced
+	return b
 }
 
 func loadWorld(ctx context.Context, st ports.Store, key ident.WorldKey) (world.World, error) {
@@ -469,7 +477,7 @@ func (s *storeAdapter) RecordCall(ctx context.Context, rec jobspec.CallRecord) e
 		msgs = []story.LLMMessage{msg}
 	}
 	for _, msg := range msgs {
-		if _, err := calls.Record(ctx, s.b.store, msg, fallbackErr); err != nil {
+		if _, err := calls.Record(ctx, s.b.store, msg, fallbackErr, s.b.forceStopStoringPrompts); err != nil {
 			return err
 		}
 	}

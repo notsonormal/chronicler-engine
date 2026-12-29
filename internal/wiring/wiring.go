@@ -110,7 +110,9 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	if obs == nil {
 		obs = observe.Nop{}
 	}
-	steps := jobsteps.New(store, deps.Models, clock, env, log)
+	forceStopStoringPrompts := deps.StorePrompts != nil && !*deps.StorePrompts
+	steps := jobsteps.New(store, deps.Models, clock, env, log).
+		WithForceStopStoringPrompts(forceStopStoringPrompts)
 	jobModel := steps.Model()
 	if deps.WrapJobModel != nil {
 		jobModel = deps.WrapJobModel(jobModel)
@@ -133,7 +135,8 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	if deps.GameLifeObserver != nil {
 		engine.SetGameLifeObserver(deps.GameLifeObserver)
 	}
-	settingsService := appsettings.New(store, env)
+	settingsService := appsettings.New(store, env).
+		WithForceStopStoringPrompts(forceStopStoringPrompts)
 	connTestService := appsettings.NewTestService(settingsService, deps.Models, env)
 	presetService := presets.New(store)
 	worldCatalogue := catalogue.NewWorlds(store).WithWorldFiles(
@@ -145,7 +148,9 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	triggerCatalogue := catalogue.NewTriggers(store)
 	imageCatalogue := catalogue.NewImages(store)
 	actionCheckService := apptextcheck.New(store, deps.TextChecker, log)
-	reader := views.NewReader(store, engine).WithEnv(env)
+	reader := views.NewReader(store, engine).
+		WithEnv(env).
+		WithForceStopStoringPrompts(forceStopStoringPrompts)
 	renderer, err := render.New()
 	if err != nil {
 		engine.Close()

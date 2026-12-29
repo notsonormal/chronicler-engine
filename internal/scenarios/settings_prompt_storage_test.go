@@ -259,3 +259,61 @@ func TestInvalidPromptStorageFormAnswers400AndKeepsSetting(t *testing.T) {
 		}
 	}
 }
+
+// [docs/specs/settings.md] SCENARIO: 56
+func TestForcedPromptStorageOffDisablesSwitchRefusesEnableAndAllowsPurge(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.WithStorePrompts(false))
+	if storedSettings(t, a).StopStoringPrompts {
+		t.Fatal("expected DB StopStoringPrompts to remain false")
+	}
+
+	gid := a.Game
+	id, err := a.Store.RecordCall(context.Background(), story.LLMMessage{
+		GameID:      &gid,
+		Role:        failure.Narrator,
+		Kind:        story.CallNarration,
+		Provider:    "Mock",
+		Model:       "m",
+		RawRequest:  []byte(`{"prompt":"PRE-EXISTING-PROMPT"}`),
+		RawResponse: []byte(`{"reply":"PRE-EXISTING-REPLY"}`),
+		ParsedText:  "PRE-EXISTING-REPLY",
+		At:          harness.Now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	panel := settingsPanel(t, a)
+	for _, want := range []string{
+		`id="stop-storing-prompts-switch"`,
+		`aria-checked="true"`,
+		` disabled`,
+		`id="prompt-storage-forced-note"`,
+		`Prompt storage is forced off by the instance file.`,
+		`id="purge-stored-prompts-open"`,
+	} {
+		if !strings.Contains(panel, want) {
+			t.Errorf("forced settings panel missing %q: %s", want, panel)
+		}
+	}
+	if strings.Contains(panel, `hx-get="/fragment/settings/prompt-storage/enable"`) || strings.Contains(panel, `class="prompt-storage-form"`) {
+		t.Fatalf("forced settings panel unexpectedly allows toggling switch: %s", panel)
+	}
+
+	errBody := postExpect400(t, a, "/settings/prompt-storage", url.Values{
+		"stop_storing_prompts": {"false"},
+	})
+	if !strings.Contains(errBody, "forced off by the instance file") {
+		t.Fatalf("refusal body = %q, want instance file message", errBody)
+	}
+
+	postExpectEmpty200(t, a, "/settings/prompt-storage/purge", nil)
+	got, err := a.Store.LLMMessage(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.RawRequest) != 0 || len(got.RawResponse) != 0 || got.ParsedText != "" {
+		t.Fatalf("after purge = %+v, want prompts cleared", got)
+	}
+}

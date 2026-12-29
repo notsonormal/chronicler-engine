@@ -234,3 +234,14 @@ When Stop storing prompts is turned off again
 And the client GET /screen?parts=llm-messages
 Then the body holds no non-storage notice
 ```
+
+#### Scenario 17: When the Instance file sets store_prompts to false, calls omit prompts and replies, redact errors, and show the non-storage notice
+
+```gherkin
+Given an active Game started from an Instance file with store_prompts set to false while the stored Stop storing prompts setting is off
+When the client GET /screen?parts=llm-messages
+Then the body holds the non-storage notice
+When a narration succeeds and another narration fails with an HTTP error whose provider body echoes a sentinel string from the prompt
+Then every new recorded LLM message keeps its metadata and has no raw request, no raw response, and no parsed text
+And the failed LLM message holds only the safe error summary without the echoed sentinel string
+```

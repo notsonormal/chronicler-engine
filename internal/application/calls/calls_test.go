@@ -492,7 +492,7 @@ func TestRecordOmitsPromptsAndRedactsErrorsWhenSettingIsOn(t *testing.T) {
 		RawResponse:    []byte(replySentinel),
 		ParsedText:     replySentinel,
 		Error:          "LLM Error: LLM API returned HTTP 400: " + promptSentinel,
-	}, nil); err != nil {
+	}, nil, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -512,6 +512,68 @@ func TestRecordOmitsPromptsAndRedactsErrorsWhenSettingIsOn(t *testing.T) {
 		}
 		if row.At.IsZero() || row.Role == "" || row.Kind == "" || row.ConnectionName == "" || row.Model == "" {
 			t.Fatalf("row %d lost metadata: %+v", i, row)
+		}
+	}
+	if all[1].Error != "LLM API returned HTTP 400" || all[2].Error != "LLM API returned HTTP 400" {
+		t.Fatalf("errors = [%q, %q], want LLM API returned HTTP 400", all[1].Error, all[2].Error)
+	}
+}
+
+func TestRecordOmitsPromptsAndRedactsErrorsWhenForcedEvenIfSettingIsOff(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	shipped := memstore.DefaultShipped()
+	shipped.DefaultSettings.StopStoringPrompts = false
+	store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const promptSentinel = "FORCED-PROMPT-SENTINEL"
+	const replySentinel = "FORCED-REPLY-SENTINEL"
+	m := mock.New().Queue("narration",
+		mock.Reply{Text: replySentinel},
+		mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 400, Detail: "bad prompt: " + promptSentinel, RawRequest: promptSentinel, RawResponse: replySentinel}},
+	)
+	rec := calls.New(func(settings.Connection) (ports.Model, error) { return m, nil }, store, clock{}, noEnv, nil).
+		WithForceStopStoringPrompts(true)
+
+	c := call(conn())
+	c.Messages = []ports.Message{{Role: ports.RoleUser, Text: promptSentinel}}
+	ans, err := rec.Complete(ctx, c, nil)
+	if err != nil || ans.Text != replySentinel {
+		t.Fatalf("first call = (%q, %v)", ans.Text, err)
+	}
+	if _, err := rec.Complete(ctx, c, nil); err == nil {
+		t.Fatal("expected second call to fail")
+	}
+
+	if _, err := calls.Record(ctx, store, story.LLMMessage{
+		Role:           failure.Options,
+		Kind:           story.CallOptions,
+		ConnectionName: "Main",
+		Provider:       "Mock",
+		Model:          "m",
+		RawRequest:     []byte(promptSentinel),
+		RawResponse:    []byte(replySentinel),
+		ParsedText:     replySentinel,
+		Error:          "LLM Error: LLM API returned HTTP 400: " + promptSentinel,
+	}, nil, true); err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := store.ListAllLLMMessages(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 3 {
+		t.Fatalf("len = %d, want 3", len(all))
+	}
+	for i, row := range all {
+		if len(row.RawRequest) != 0 || len(row.RawResponse) != 0 || row.ParsedText != "" {
+			t.Fatalf("row %d retained prompt/reply: %+v", i, row)
+		}
+		if strings.Contains(row.Error, promptSentinel) || strings.Contains(row.Error, replySentinel) {
+			t.Fatalf("row %d leaked sentinel in Error: %q", i, row.Error)
 		}
 	}
 	if all[1].Error != "LLM API returned HTTP 400" || all[2].Error != "LLM API returned HTTP 400" {

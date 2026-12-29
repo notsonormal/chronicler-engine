@@ -796,3 +796,60 @@ func TestLLMMessagesPanelShowsNoticeOnlyWhenStopStoringPromptsIsOn(t *testing.T)
 		t.Fatalf("notice remained after turning StopStoringPrompts off: %s", afterOff)
 	}
 }
+
+// [docs/specs/llm_messages.md] SCENARIO: 17
+func TestForcedStorePromptsFalseOmitsPromptsRedactsErrorsAndShowsNotice(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.WithStorePrompts(false))
+	if storedSettings(t, a).StopStoringPrompts {
+		t.Fatal("expected DB StopStoringPrompts to remain false")
+	}
+
+	panel := a.Screen("llm-messages")
+	if !strings.Contains(panel, `id="llm-messages-notice"`) {
+		t.Fatalf("notice missing when store_prompts is forced off: %s", panel)
+	}
+
+	const (
+		promptSentinel = "FORCED-ACTION-PROMPT-101"
+		replySentinel  = "FORCED-NARRATION-REPLY-102"
+		errEcho        = "FORCED-ERROR-ECHO-103"
+	)
+
+	a.Model.Queue("narration", mock.Reply{Text: replySentinel})
+	a.Run(promptSentinel)
+
+	a.Model.Queue("narration", mock.Reply{Err: &ports.ModelError{
+		Kind:       ports.ErrHTTP,
+		Status:     400,
+		Detail:     "bad request near " + errEcho,
+		RawRequest: `{"messages":[{"role":"user","content":"` + errEcho + `"}]}`,
+	}})
+	a.Run("fail " + errEcho)
+
+	calls := a.Calls()
+	if len(calls) < 2 {
+		t.Fatalf("expected at least 2 calls, got %d", len(calls))
+	}
+	for _, c := range calls {
+		if len(c.RawRequest) != 0 || len(c.RawResponse) != 0 || c.ParsedText != "" {
+			t.Fatalf("call %d (%s) retained prompt or reply: %+v", c.ID, c.Kind, c)
+		}
+		for _, secret := range []string{promptSentinel, replySentinel, errEcho} {
+			if strings.Contains(c.Error, secret) {
+				t.Fatalf("call %d Error leaked %q: %q", c.ID, secret, c.Error)
+			}
+		}
+		if c.At.IsZero() || c.Role == "" || c.Kind == "" || c.ConnectionName == "" || c.Provider == "" || c.Model == "" {
+			t.Fatalf("call %d missing metadata: %+v", c.ID, c)
+		}
+	}
+
+	narrators := a.CallsOf(failure.Narrator)
+	if len(narrators) != 2 {
+		t.Fatalf("narrator calls = %d, want 2", len(narrators))
+	}
+	if narrators[1].Error != "LLM API returned HTTP 400" {
+		t.Fatalf("failed narrator Error = %q, want LLM API returned HTTP 400", narrators[1].Error)
+	}
+}

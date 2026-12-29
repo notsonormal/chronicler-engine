@@ -107,6 +107,7 @@ type App struct {
 	clock         Clock
 	assets        fs.FS
 	log           *slog.Logger
+	storePrompts  *bool
 	currentLedger atomic.Pointer[revision.Ledger]
 	addresses     pageaddr.Routes
 }
@@ -124,6 +125,7 @@ type options struct {
 	wrapJobModel  func(jobspec.Model) jobspec.Model
 	log           *slog.Logger
 	extraDataDirs []string
+	storePrompts  *bool
 }
 
 type Option func(*options)
@@ -169,6 +171,10 @@ func WithDataDir(dir string) Option {
 	return func(o *options) { o.extraDataDirs = append(o.extraDataDirs, dir) }
 }
 
+func WithStorePrompts(store bool) Option {
+	return func(o *options) { o.storePrompts = &store }
+}
+
 // Call it inside a synctest bubble when the test runs a model call past a timeout.
 func New(t *testing.T, opts ...Option) *App {
 	t.Helper()
@@ -197,6 +203,7 @@ func New(t *testing.T, opts ...Option) *App {
 		extraObs:      o.extraObs,
 		wrapJobModel:  o.wrapJobModel,
 		log:           log,
+		storePrompts:  o.storePrompts,
 	}
 	store, err := memstore.Open(ports.Options{
 		Shipped: shipped,
@@ -273,6 +280,7 @@ func (a *App) wire() {
 		TextChecker:  a.textChecker,
 		Assets:       a.assets,
 		DataDirs:     a.DataDirs,
+		StorePrompts: a.storePrompts,
 	})
 	if err != nil {
 		a.T.Fatal(err)

@@ -30,26 +30,38 @@ type Store interface {
 }
 
 type Recorder struct {
-	models Models
-	store  Store
-	clock  ports.Clock
-	env    Env
-	log    *slog.Logger
+	models                  Models
+	store                   Store
+	clock                   ports.Clock
+	env                     Env
+	log                     *slog.Logger
+	forceStopStoringPrompts bool
 }
 
 func New(models Models, store Store, clock ports.Clock, env Env, log *slog.Logger) *Recorder {
 	return &Recorder{models: models, store: store, clock: clock, env: env, log: log}
 }
 
+// WithForceStopStoringPrompts forces prompt, reply, and raw error redaction on every
+// recorded call regardless of the stored Settings record.
+func (r *Recorder) WithForceStopStoringPrompts(forced bool) *Recorder {
+	r.forceStopStoringPrompts = forced
+	return r
+}
+
 // Record is the single source of truth for storing an LLMMessage. When Stop storing prompts
-// is enabled in Settings, it omits the request, response, and parsed text and stores only a
-// safe error summary.
-func Record(ctx context.Context, store Store, msg story.LLMMessage, callErr error) (int64, error) {
-	cfg, err := store.Settings(ctx)
-	if err != nil && !errors.Is(err, ports.ErrMissingSettings) {
-		return 0, err
+// is enabled in Settings or forceStop is true, it omits the request, response, and parsed text
+// and stores only a safe error summary.
+func Record(ctx context.Context, store Store, msg story.LLMMessage, callErr error, forceStop bool) (int64, error) {
+	stop := forceStop
+	if !stop {
+		cfg, err := store.Settings(ctx)
+		if err != nil && !errors.Is(err, ports.ErrMissingSettings) {
+			return 0, err
+		}
+		stop = err == nil && cfg.StopStoringPrompts
 	}
-	if err == nil && cfg.StopStoringPrompts {
+	if stop {
 		msg = RedactMessage(msg, callErr)
 	}
 	return store.RecordCall(ctx, msg)
@@ -303,7 +315,7 @@ func waitRetry(ctx context.Context, d time.Duration) bool {
 
 func (r *Recorder) record(ctx context.Context, c Call, row story.LLMMessage, attemptErr error) {
 	noCancel := context.WithoutCancel(ctx)
-	if _, err := Record(noCancel, r.store, row, attemptErr); err != nil {
+	if _, err := Record(noCancel, r.store, row, attemptErr, r.forceStopStoringPrompts); err != nil {
 		r.logger().Warn("the call could not be recorded", "role", c.Role, "error", err)
 		return
 	}

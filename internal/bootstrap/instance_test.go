@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -440,4 +442,156 @@ func waitHTTPIdle(t *testing.T, addr string, sig *stepSignal) {
 		}
 		<-ch
 	}
+}
+
+func TestInstanceFileStorePromptsFalseEnforcesNonStorage(t *testing.T) {
+	t.Parallel()
+	mockDir := mockData(t)
+	dbPath := filepath.Join(t.TempDir(), "db.sqlite")
+
+	// Seed a database with StopStoringPrompts off and one recorded call holding a stored prompt.
+	seedSig := newStepSignal()
+	seedCfg := bootstrap.DefaultConfig()
+	seedCfg.DataDirs = []string{mockDir}
+	seedCfg.DBPath = dbPath
+	seedCfg.Observer = seedSig
+	seedApp, err := bootstrap.Build(context.Background(), seedCfg)
+	if err != nil {
+		t.Fatalf("seed Build: %v", err)
+	}
+	seedReq := httptest.NewRequest(http.MethodPost, "/action", strings.NewReader(url.Values{"command": {"seed stored prompt"}}.Encode()))
+	seedReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	seedRec := httptest.NewRecorder()
+	seedApp.Handler.ServeHTTP(seedRec, seedReq)
+	if seedRec.Code != http.StatusOK {
+		_ = seedApp.Close()
+		t.Fatalf("seed POST /action = %d: %s", seedRec.Code, seedRec.Body)
+	}
+	waitIdle(context.Background(), t, seedApp, seedSig, seedApp.Game)
+	if err := seedApp.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	instPath := filepath.Join(t.TempDir(), "instance.json")
+	writeJSONFile(t, instPath, map[string]any{
+		"address":       "127.0.0.1:0",
+		"storage_mode":  "sqlite",
+		"database":      dbPath,
+		"data_dirs":     []string{mockDir},
+		"store_prompts": false,
+	})
+	cfg, err := bootstrap.LoadInstanceFile(instPath)
+	if err != nil {
+		t.Fatalf("LoadInstanceFile: %v", err)
+	}
+	sig := newStepSignal()
+	cfg.Observer = sig
+
+	addr := servingAddr.FindStringSubmatch(startEngine(t, cfg))[1]
+
+	llmMsgOpenRe := regexp.MustCompile(`id="llm-msg-open-(\d+)"`)
+	extractIDs := func(html string) []string {
+		matches := llmMsgOpenRe.FindAllStringSubmatch(html, -1)
+		ids := make([]string, 0, len(matches))
+		for _, m := range matches {
+			ids = append(ids, m[1])
+		}
+		return ids
+	}
+
+	// Non-storage notice shows even though the DB Settings record still has StopStoringPrompts=false.
+	beforePanel := httpGetText(t, "http://"+addr+"/screen?parts=llm-messages")
+	if !strings.Contains(beforePanel, `id="llm-messages-notice"`) {
+		t.Fatalf("llm-messages panel missing notice:\n%s", beforePanel)
+	}
+	oldIDs := extractIDs(beforePanel)
+	if len(oldIDs) == 0 {
+		t.Fatalf("expected seeded LLM messages in panel:\n%s", beforePanel)
+	}
+	oldSet := make(map[string]bool, len(oldIDs))
+	for _, id := range oldIDs {
+		oldSet[id] = true
+	}
+
+	// Settings shows the switch on and disabled with the instance-file note and purge control.
+	settingsPanel := httpGetText(t, "http://"+addr+"/screen?parts=settings")
+	for _, want := range []string{
+		`id="stop-storing-prompts-switch"`,
+		`aria-checked="true"`,
+		` disabled`,
+		`id="prompt-storage-forced-note"`,
+		`id="purge-stored-prompts-open"`,
+	} {
+		if !strings.Contains(settingsPanel, want) {
+			t.Fatalf("settings panel missing %q:\n%s", want, settingsPanel)
+		}
+	}
+
+	// Turning prompt storage back on is refused with 400.
+	enableStatus, enableBody := httpPostForm(t, "http://"+addr+"/settings/prompt-storage", url.Values{
+		"stop_storing_prompts": {"false"},
+	})
+	if enableStatus != http.StatusBadRequest || !strings.Contains(enableBody, "instance file") {
+		t.Fatalf("POST /settings/prompt-storage = (%d, %q), want 400 mentioning instance file", enableStatus, enableBody)
+	}
+
+	// Playing a new Action stores no prompt, reply, or parsed text.
+	actStatus, actBody := httpPostForm(t, "http://"+addr+"/action", url.Values{"command": {"inspect the stone gate"}})
+	if actStatus != http.StatusOK {
+		t.Fatalf("POST /action = %d: %s", actStatus, actBody)
+	}
+	waitHTTPIdle(t, addr, sig)
+
+	afterPanel := httpGetText(t, "http://"+addr+"/screen?parts=llm-messages")
+	var newIDs []string
+	for _, id := range extractIDs(afterPanel) {
+		if !oldSet[id] {
+			newIDs = append(newIDs, id)
+		}
+	}
+	if len(newIDs) < 2 {
+		t.Fatalf("expected at least 2 new LLM messages (Narrator + Quantifier), got %v", newIDs)
+	}
+	for _, id := range newIDs {
+		detail := httpGetText(t, "http://"+addr+"/fragment/llm-messages/"+id)
+		if !strings.Contains(detail, "No prompt or reply is stored for this call.") {
+			t.Fatalf("new call %s stored prompt/reply:\n%s", id, detail)
+		}
+		for _, forbidden := range []string{"inspect the stone gate", "[MockNarration]", "Raw Request JSON", "Raw Response JSON"} {
+			if strings.Contains(detail, forbidden) {
+				t.Fatalf("new call %s leaked %q:\n%s", id, forbidden, detail)
+			}
+		}
+	}
+
+	// Purging previously stored prompts is still allowed.
+	purgeStatus, purgeBody := httpPostForm(t, "http://"+addr+"/settings/prompt-storage/purge", nil)
+	if purgeStatus != http.StatusOK {
+		t.Fatalf("POST /settings/prompt-storage/purge = (%d, %q), want 200", purgeStatus, purgeBody)
+	}
+	for _, id := range oldIDs {
+		detail := httpGetText(t, "http://"+addr+"/fragment/llm-messages/"+id)
+		if !strings.Contains(detail, "No prompt or reply is stored for this call.") || strings.Contains(detail, "seed stored prompt") {
+			t.Fatalf("seeded call %s not purged:\n%s", id, detail)
+		}
+	}
+}
+
+func httpPostForm(t *testing.T, rawURL string, form url.Values) (int, string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, rawURL, strings.NewReader(form.Encode()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.StatusCode, string(body)
 }

@@ -35,10 +35,11 @@ type boundSnapshot struct {
 
 // Reader reads the screen's data.
 type Reader struct {
-	store  ports.Store
-	engine jobspec.Engine
-	env    calls.Env
-	snap   *boundSnapshot
+	store                   ports.Store
+	engine                  jobspec.Engine
+	env                     calls.Env
+	forceStopStoringPrompts bool
+	snap                    *boundSnapshot
 }
 
 func NewReader(store ports.Store, engine jobspec.Engine) *Reader {
@@ -51,14 +52,21 @@ func (r *Reader) WithEnv(env calls.Env) *Reader {
 	return r
 }
 
+// WithForceStopStoringPrompts configures whether the Instance file forces Stop storing prompts on.
+func (r *Reader) WithForceStopStoringPrompts(forced bool) *Reader {
+	r.forceStopStoringPrompts = forced
+	return r
+}
+
 // WithSnapshot returns a shallow copy of Reader bound to one immutable Engine snapshot for game.
 // Concurrent requests keep separate Reader copies.
 func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Reader {
 	return &Reader{
-		store:  r.store,
-		engine: r.engine,
-		env:    r.env,
-		snap:   &boundSnapshot{game: game, data: snap},
+		store:                   r.store,
+		engine:                  r.engine,
+		env:                     r.env,
+		forceStopStoringPrompts: r.forceStopStoringPrompts,
+		snap:                    &boundSnapshot{game: game, data: snap},
 	}
 }
 

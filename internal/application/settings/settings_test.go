@@ -15,9 +15,11 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
@@ -417,5 +419,34 @@ func TestAPresetMadeTheDefaultWhileAConnectionIsAddedIsKept(t *testing.T) {
 	}
 	if !slices.ContainsFunc(cfg.Connections, func(c settings.Connection) bool { return c.Name == "New" }) {
 		t.Errorf("the new Connection is lost: %+v", cfg.Connections)
+	}
+}
+
+func TestForcedStopStoringPromptsRefusesEnablingStorageAndAllowsPurge(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	store := openTestStore(t, defaultTestSettings())
+	if _, err := store.RecordCall(ctx, story.LLMMessage{
+		Role:       failure.Narrator,
+		Kind:       story.CallNarration,
+		Provider:   "Mock",
+		Model:      "m",
+		RawRequest: []byte(`{"prompt":"secret"}`),
+		ParsedText: "secret",
+		At:         time.Now().UTC(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := appsettings.New(store, nil).WithForceStopStoringPrompts(true)
+	if _, err := svc.SetPromptStorage(ctx, false, false); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("SetPromptStorage(false) = %v, want ErrInvalidInput", err)
+	}
+	if _, err := svc.SetPromptStorage(ctx, true, false); err != nil {
+		t.Fatalf("SetPromptStorage(true, false) = %v, want nil", err)
+	}
+	purged, err := svc.PurgeStoredPrompts(ctx)
+	if err != nil || purged != 1 {
+		t.Fatalf("PurgeStoredPrompts = (%d, %v), want (1, nil)", purged, err)
 	}
 }

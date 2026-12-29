@@ -39,12 +39,13 @@ type ConnectionRow struct {
 
 // SettingsPanel is the read model of the `settings` screen part.
 type SettingsPanel struct {
-	Roles                 []SettingsRoleRow
-	Degraded              bool
-	Connections           []ConnectionRow
-	TextCheckOptions      []ChoiceOption
-	StopStoringPrompts    bool
-	MissingAPIKeyWarnings []appsettings.MissingAPIKeyWarning
+	Roles                    []SettingsRoleRow
+	Degraded                 bool
+	Connections              []ConnectionRow
+	TextCheckOptions         []ChoiceOption
+	StopStoringPrompts       bool
+	StopStoringPromptsForced bool
+	MissingAPIKeyWarnings    []appsettings.MissingAPIKeyWarning
 }
 
 // ConnectionForm is the read model of the Add/Edit Connection dialog fragment.
@@ -154,12 +155,13 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 	}
 
 	return SettingsPanel{
-		Roles:                 roleRows,
-		Degraded:              slices.ContainsFunc(roleRows, func(r SettingsRoleRow) bool { return r.Health.LastError != "" }),
-		Connections:           connRows,
-		TextCheckOptions:      checkOpts,
-		StopStoringPrompts:    cfg.StopStoringPrompts,
-		MissingAPIKeyWarnings: warnings,
+		Roles:                    roleRows,
+		Degraded:                 slices.ContainsFunc(roleRows, func(r SettingsRoleRow) bool { return r.Health.LastError != "" }),
+		Connections:              connRows,
+		TextCheckOptions:         checkOpts,
+		StopStoringPrompts:       r.forceStopStoringPrompts || cfg.StopStoringPrompts,
+		StopStoringPromptsForced: r.forceStopStoringPrompts,
+		MissingAPIKeyWarnings:    warnings,
 	}, nil
 }
 

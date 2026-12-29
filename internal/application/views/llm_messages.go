@@ -76,7 +76,7 @@ func (r *Reader) LLMMessages(ctx context.Context, activeGame *ident.GameID, filt
 	if err != nil && !errors.Is(err, ports.ErrMissingSettings) {
 		return LLMMessagesPanel{}, err
 	}
-	stopStoringPrompts := err == nil && cfg.StopStoringPrompts
+	stopStoringPrompts := r.forceStopStoringPrompts || (err == nil && cfg.StopStoringPrompts)
 
 	page, err := r.store.ListSavedGames(ctx, activeGame, 1, 1_000_000)
 	if err != nil {

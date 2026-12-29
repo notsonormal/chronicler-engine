@@ -65,7 +65,10 @@
 </div>
 <div class="card-details">When on, new model calls keep only the time, role, model, connection, and a safe result summary. Your story itself is still stored.</div>
 <div class="prompt-storage-row">
-{{if .StopStoringPrompts}}
+{{if .StopStoringPromptsForced}}
+<button type="button" id="stop-storing-prompts-switch" class="prompt-storage-switch is-on" role="switch" aria-checked="true" disabled>On</button>
+<button type="button" id="purge-stored-prompts-open" class="btn-danger" hx-get="/fragment/settings/prompt-storage/purge" hx-target="#edit-dialog-body" hx-swap="innerHTML">Delete stored prompts</button>
+{{else if .StopStoringPrompts}}
 <form class="prompt-storage-form" hx-post="/settings/prompt-storage" hx-swap="none" data-saved-flag="prompt-storage-status">
 <input type="hidden" name="stop_storing_prompts" value="false" />
 <button type="submit" id="stop-storing-prompts-switch" class="prompt-storage-switch is-on" role="switch" aria-checked="true">On</button>
@@ -75,6 +78,9 @@
 <button type="button" id="stop-storing-prompts-switch" class="prompt-storage-switch" role="switch" aria-checked="false" hx-get="/fragment/settings/prompt-storage/enable" hx-target="#edit-dialog-body" hx-swap="innerHTML">Off</button>
 {{end}}
 </div>
+{{if .StopStoringPromptsForced}}
+<p class="prompt-storage-note" id="prompt-storage-forced-note">Prompt storage is forced off by the instance file.</p>
+{{end}}
 </div>
 </div>
 {{end}}

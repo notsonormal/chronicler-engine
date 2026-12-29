@@ -63,7 +63,8 @@ func (s *callSink) log() jobspec.CallLog {
 
 func (m *modelAdapter) newRecorder() (*calls.Recorder, *callSink) {
 	sink := &callSink{store: m.b.store}
-	return calls.New(m.b.models, sink, m.b.clock, m.b.env, m.b.log), sink
+	return calls.New(m.b.models, sink, m.b.clock, m.b.env, m.b.log).
+		WithForceStopStoringPrompts(m.b.forceStopStoringPrompts), sink
 }
 
 type narratorSpec struct {
