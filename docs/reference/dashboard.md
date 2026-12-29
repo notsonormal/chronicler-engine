@@ -131,7 +131,7 @@ Role health is engine-wide across all Games, computed from the newest `llm_messa
 
 ## Story Log, Swipes, and Dialogs
 
-Each entry in `story-log` is one Message showing its active Swipe. Its header names the Room when the Message moved the player, and the event when it is an event Narration; an event Narration that moves the player shows both. Only the last Message exposes delete (when `story.CanDeleteLast` is true), Retrigger (when `story.HasRetrigger` is true and the active Swipe state holds an `EventRecord`), swipe arrows / Retry (when `story.HasRetry` is true or multiple Swipes exist), Rewrite, and the Change Room button. The Change Room dialog lets the player pick an existing Room or create a new added Room.
+Each entry in `story-log` is one Message showing its active Swipe. Its header names the Room when the Message moved the player, and the event when it is an event Narration; an event Narration that moves the player shows both. Only the last Message exposes delete (when `story.CanDeleteLast` is true), Retrigger (when `story.HasRetrigger` is true and the active Swipe state holds an `EventRecord`), swipe arrows / Retry (when `story.HasRetry` is true or multiple Swipes exist), Rewrite, and either the Change Room button when `AllowRoomChange` is on or the Room name as plain text when it is off. The Change Room dialog lets the player pick an existing Room or create a new added Room.
 
 The World description appears inside a collapsible `<details>` block above the opening Narration and is not a Message. Only World-authored text may render images: the World description and the Swipes that `story.NewOpening` marks as `Authored`. A Retry of the opening is written by the model, so it shows none.
 

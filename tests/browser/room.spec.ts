@@ -1,10 +1,46 @@
-import { expect, openDashboard, test, waitForScreen } from "./support/fixtures";
+import type { Page } from "@playwright/test";
 import { needsRealClicks } from "./support/chromium";
+import type { Engine } from "./support/engine";
+import { expect, openDashboard, test, waitForScreen } from "./support/fixtures";
+import { askNow, recordScreenLoads } from "./support/screen";
+
+async function enableRoomChange(page: Page, engine: Engine): Promise<void> {
+  const game = await page.evaluate(() => document.documentElement.dataset.game ?? "");
+  const form = await page.evaluate(async (id) => {
+    const response = await fetch(`/fragment/games/${id}/settings`);
+    const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+    const element = doc.querySelector("form[data-game-id]");
+    if (!(element instanceof HTMLFormElement)) throw new Error("the Game settings form did not open");
+    const values: Record<string, string> = {};
+    for (const field of Array.from(element.querySelectorAll("input, select, textarea"))) {
+      if (
+        !(field instanceof HTMLInputElement) &&
+        !(field instanceof HTMLSelectElement) &&
+        !(field instanceof HTMLTextAreaElement)
+      ) {
+        continue;
+      }
+      if (!field.name) continue;
+      if (field instanceof HTMLInputElement && field.type === "checkbox") {
+        if (field.checked) values[field.name] = field.value;
+      } else {
+        values[field.name] = field.value;
+      }
+    }
+    values.allow_room_change = "true";
+    return values;
+  }, game);
+  const answer = await page.request.post(`${engine.url}/games/${game}/settings`, { form });
+  expect(answer.ok(), `enabling changing the Room failed: ${answer.status()} ${await answer.text()}`).toBe(true);
+  await askNow(page);
+  await expect(page.locator("#story-log .room-btn")).toBeVisible();
+}
 
 // [docs/specs/browser_room.md] SCENARIO: 1
 test("the Room dialog previews each Room description and toggles new-Room fields", async ({ page, launch }) => {
   const engine = await launch();
   await openDashboard(page, engine);
+  await enableRoomChange(page, engine);
 
   const btn = page.locator("#story-log .room-btn");
   await expect(btn).toBeVisible();
@@ -44,6 +80,7 @@ test("the Room dialog previews each Room description and toggles new-Room fields
 test("creating an added Room from the last Message works while the Rewrite panel is open and persists across reload", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();
   await openDashboard(page, engine);
+  await enableRoomChange(page, engine);
 
   await page.locator("#story-log .rewrite-btn").click();
   await expect(page.locator("#rewrite-panel")).toBeVisible();

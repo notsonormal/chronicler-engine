@@ -148,6 +148,7 @@ type StoryLog struct {
 	GameID           ident.GameID
 	WorldDescription string // Markdown source, empty for none
 	CurrentRoomName  string // empty when the last Message's Room is unknown
+	AllowRoomChange  bool
 	Entries          []Entry
 	IsBusy           bool
 	WritesMemory     bool
@@ -206,6 +207,7 @@ func (r *Reader) StoryLog(ctx context.Context, id ident.GameID) (StoryLog, error
 	if len(roomNames) > 0 {
 		view.CurrentRoomName = roomNames[len(roomNames)-1]
 	}
+	view.AllowRoomChange = game.Settings.AllowRoomChange
 	headers := story.RoomHeaders(roomNames)
 	for i, msg := range msgs {
 		sw := activeSwipe(msg)

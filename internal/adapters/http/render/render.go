@@ -82,6 +82,7 @@ type storyLogData struct {
 	GameID           int64
 	WorldDescription template.HTML
 	CurrentRoomName  string
+	AllowRoomChange  bool
 	Entries          []entryData
 	IsBusy           bool
 	WritesMemory     bool
@@ -92,6 +93,7 @@ func (r *Renderer) StoryLog(v views.StoryLog) (string, error) {
 	data := storyLogData{
 		GameID:          int64(v.GameID),
 		CurrentRoomName: v.CurrentRoomName,
+		AllowRoomChange: v.AllowRoomChange,
 		IsBusy:          v.IsBusy,
 		WritesMemory:    v.WritesMemory, Pending: v.Pending,
 	}

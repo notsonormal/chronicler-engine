@@ -738,3 +738,13 @@ Then the response status is "400 BAD_REQUEST"
 And the response body mentions "Invalid value for Allow changing the Room"
 And the Game's "Allow changing the Room" setting stays off
 ```
+
+#### Scenario 59: A Game stored before Allow changing the Room existed opens with it off
+
+```gherkin
+Given a database written before the Allow changing the Room column existed, with Games in it
+When the engine opens that database
+Then the games table has allow_room_change and every stored Game has it set to 0
+And every opened Game's "Allow changing the Room" setting is off
+And GET /screen?parts=story-log for each Game shows its Room name as plain text with no Room button
+```
