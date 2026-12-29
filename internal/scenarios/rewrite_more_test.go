@@ -478,8 +478,11 @@ func TestGameSwitchShowsChatOnlyWhileItsGameIsActive(t *testing.T) {
 	}
 	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/switch", gameA), nil)
 	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/switch", gameB), nil)
+	a.Game = gameB
+	lastB := a.Last().ID
+	a.Game = gameA
 	if moved := rewritePanelHTML(t, a, narrA.ID); strings.Contains(moved, "Shorter") ||
-		!strings.Contains(moved, `class="rewrite-body"`) {
+		!strings.Contains(moved, fmt.Sprintf(`data-message="%d"`, lastB)) {
 		t.Fatalf("panel under gameB did not move to B's last Message: %s", moved)
 	}
 
