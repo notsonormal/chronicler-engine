@@ -13,9 +13,12 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
+	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
@@ -406,4 +409,112 @@ func TestCompleteAndReadDoesNotDoubleRetryTransientErrors(t *testing.T) {
 			t.Fatalf("recorded rows = %+v, want 1 row with DurationMS=14000", all)
 		}
 	})
+}
+
+func TestSafeErrorOmitsEchoedPromptAndIsIdempotent(t *testing.T) {
+	t.Parallel()
+	const sentinel = "SECRET-PROMPT-ECHO-991"
+	errs := []error{
+		&ports.ModelError{Kind: ports.ErrHTTP, Status: 400, Detail: "invalid request near " + sentinel},
+		&ports.ModelError{Kind: ports.ErrHTTP, Status: 200, Detail: "model refused " + sentinel},
+		&ports.ModelError{Kind: ports.ErrNetwork, URL: "https://api.example/v1/" + sentinel, Detail: "dial failed " + sentinel},
+		&ports.ModelError{Kind: ports.ErrTimeout, ElapsedSecs: 12, TimeoutSecs: 30},
+		&ports.ModelError{Kind: ports.ErrEmpty, FinishReason: sentinel},
+		&ports.ModelError{Kind: ports.ErrBudgetSpent, Detail: " (" + sentinel + ")"},
+		&ports.ModelError{Kind: ports.ErrParse, ExpectedFormat: "a room report", Detail: "got " + sentinel},
+		&ports.ModelError{Kind: ports.ErrTooLong},
+		&ports.MissingKeyError{Connection: "c", EnvVar: "K", Detail: sentinel},
+		&prompt.OverflowError{Requested: 9000, Max: 8192},
+		context.Canceled,
+		context.DeadlineExceeded,
+		&jobspec.CallError{Failure: jobspec.CallRateLimited, Status: 429, Detail: sentinel},
+		&jobspec.ReadError{Record: failure.RecordWorld, Err: errors.New(sentinel)},
+		errors.New("unexpected " + sentinel),
+	}
+	for _, err := range errs {
+		safe := calls.SafeError(err)
+		if safe == "" {
+			t.Fatalf("SafeError(%T) returned empty", err)
+		}
+		if strings.Contains(safe, sentinel) {
+			t.Fatalf("SafeError(%T) leaked sentinel: %q", err, safe)
+		}
+		if again := calls.SafeErrorText("LLM Error: " + safe); again != safe {
+			t.Fatalf("SafeErrorText(LLM Error: %q) = %q, want %q", safe, again, safe)
+		}
+		if again := calls.SafeErrorText(safe); again != safe {
+			t.Fatalf("SafeErrorText(%q) = %q, want %q", safe, again, safe)
+		}
+	}
+	if got := calls.SafeErrorText("LLM Error: LLM API returned HTTP 422: you sent " + sentinel); got != "LLM API returned HTTP 422" {
+		t.Fatalf("SafeErrorText(HTTP 422) = %q", got)
+	}
+	if got := calls.SafeErrorText("LLM Error: Failed to parse LLM response as a room report: " + sentinel); got != "Failed to parse LLM response as a room report" {
+		t.Fatalf("SafeErrorText(parse) = %q", got)
+	}
+}
+
+func TestRecordOmitsPromptsAndRedactsErrorsWhenSettingIsOn(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	shipped := memstore.DefaultShipped()
+	shipped.DefaultSettings.StopStoringPrompts = true
+	store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const promptSentinel = "PROMPT-SENTINEL-ABC"
+	const replySentinel = "REPLY-SENTINEL-XYZ"
+	m := mock.New().Queue("narration",
+		mock.Reply{Text: replySentinel},
+		mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 400, Detail: "bad prompt: " + promptSentinel, RawRequest: promptSentinel, RawResponse: replySentinel}},
+	)
+	rec := calls.New(func(settings.Connection) (ports.Model, error) { return m, nil }, store, clock{}, noEnv, nil)
+
+	c := call(conn())
+	c.Messages = []ports.Message{{Role: ports.RoleUser, Text: promptSentinel}}
+	ans, err := rec.Complete(ctx, c, nil)
+	if err != nil || ans.Text != replySentinel {
+		t.Fatalf("first call = (%q, %v)", ans.Text, err)
+	}
+	if _, err := rec.Complete(ctx, c, nil); err == nil {
+		t.Fatal("expected second call to fail")
+	}
+
+	// Direct calls.Record path with already-populated fields must also redact.
+	if _, err := calls.Record(ctx, store, story.LLMMessage{
+		Role:           failure.Options,
+		Kind:           story.CallOptions,
+		ConnectionName: "Main",
+		Provider:       "Mock",
+		Model:          "m",
+		RawRequest:     []byte(promptSentinel),
+		RawResponse:    []byte(replySentinel),
+		ParsedText:     replySentinel,
+		Error:          "LLM Error: LLM API returned HTTP 400: " + promptSentinel,
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := store.ListAllLLMMessages(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 3 {
+		t.Fatalf("len = %d, want 3", len(all))
+	}
+	for i, row := range all {
+		if len(row.RawRequest) != 0 || len(row.RawResponse) != 0 || row.ParsedText != "" {
+			t.Fatalf("row %d retained prompt/reply: %+v", i, row)
+		}
+		if strings.Contains(row.Error, promptSentinel) || strings.Contains(row.Error, replySentinel) {
+			t.Fatalf("row %d leaked sentinel in Error: %q", i, row.Error)
+		}
+		if row.At.IsZero() || row.Role == "" || row.Kind == "" || row.ConnectionName == "" || row.Model == "" {
+			t.Fatalf("row %d lost metadata: %+v", i, row)
+		}
+	}
+	if all[1].Error != "LLM API returned HTTP 400" || all[2].Error != "LLM API returned HTTP 400" {
+		t.Fatalf("errors = [%q, %q], want LLM API returned HTTP 400", all[1].Error, all[2].Error)
+	}
 }

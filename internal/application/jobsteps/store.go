@@ -455,7 +455,9 @@ func (s *storeAdapter) RecordCall(ctx context.Context, rec jobspec.CallRecord) e
 		return nil
 	}
 	msgs := rec.Log.Messages
+	var fallbackErr error
 	if len(msgs) == 0 {
+		fallbackErr = rec.Err
 		msg := story.LLMMessage{
 			Role: rec.Role, Kind: callKindOf(rec.Role),
 			ConnectionName: rec.Connection, Provider: rec.Connection, Model: rec.Model,
@@ -467,7 +469,7 @@ func (s *storeAdapter) RecordCall(ctx context.Context, rec jobspec.CallRecord) e
 		msgs = []story.LLMMessage{msg}
 	}
 	for _, msg := range msgs {
-		if _, err := s.b.store.RecordCall(ctx, msg); err != nil {
+		if _, err := calls.Record(ctx, s.b.store, msg, fallbackErr); err != nil {
 			return err
 		}
 	}

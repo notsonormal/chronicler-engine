@@ -65,12 +65,19 @@ type LLMMessageRecord struct {
 
 // LLMMessagesPanel is the read model of the `llm-messages` screen part.
 type LLMMessagesPanel struct {
-	GameOptions []ChoiceOption
-	Messages    []LLMMessageRow
+	GameOptions        []ChoiceOption
+	Messages           []LLMMessageRow
+	StopStoringPrompts bool
 }
 
 // LLMMessages builds the read model of the `llm-messages` screen part.
 func (r *Reader) LLMMessages(ctx context.Context, activeGame *ident.GameID, filter *calls.GameFilter) (LLMMessagesPanel, error) {
+	cfg, err := r.store.Settings(ctx)
+	if err != nil && !errors.Is(err, ports.ErrMissingSettings) {
+		return LLMMessagesPanel{}, err
+	}
+	stopStoringPrompts := err == nil && cfg.StopStoringPrompts
+
 	page, err := r.store.ListSavedGames(ctx, activeGame, 1, 1_000_000)
 	if err != nil {
 		return LLMMessagesPanel{}, err
@@ -132,7 +139,11 @@ func (r *Reader) LLMMessages(ctx context.Context, activeGame *ident.GameID, filt
 		})
 	}
 	slices.Reverse(rows)
-	return LLMMessagesPanel{GameOptions: opts, Messages: rows}, nil
+	return LLMMessagesPanel{
+		GameOptions:        opts,
+		Messages:           rows,
+		StopStoringPrompts: stopStoringPrompts,
+	}, nil
 }
 
 // LLMMessageRecord builds the read-only detail view for one recorded LLM call.

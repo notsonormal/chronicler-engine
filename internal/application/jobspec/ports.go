@@ -3,6 +3,7 @@ package jobspec
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -224,6 +225,7 @@ type CallRecord struct {
 	Connection string
 	Model      string
 	Error      string
+	Err        error
 	At         time.Time
 	Log        CallLog
 }
@@ -371,6 +373,41 @@ type CallError struct {
 
 func (e *CallError) Error() string { return e.Detail }
 
+func (e *CallError) SafeSummary() string {
+	switch e.Failure {
+	case CallKeyRefused:
+		if e.Status > 0 {
+			return fmt.Sprintf("LLM API returned HTTP %d", e.Status)
+		}
+		return "LLM API key was refused"
+	case CallNoCredit:
+		return "LLM API returned HTTP 402"
+	case CallRateLimited:
+		return "LLM API returned HTTP 429"
+	case CallTimedOut:
+		return "LLM request timed out"
+	case CallEmpty:
+		return "LLM returned an empty response"
+	case CallUnreadable:
+		return "Failed to parse LLM response"
+	case CallBudgetSpent:
+		return "LLM returned no answer after spending its whole token budget"
+	case CallPromptTooLong:
+		return "Context overflow: prompt too long"
+	case CallTooLong:
+		return "LLM answer is longer than its size limit (finish_reason: length)"
+	case CallMissingKey:
+		return "Missing API key"
+	case CallOther:
+		if e.Status > 0 {
+			return fmt.Sprintf("LLM API returned HTTP %d", e.Status)
+		}
+		return "LLM call failed"
+	default:
+		return "LLM call failed"
+	}
+}
+
 type ReadError struct {
 	Record Record
 	Err    error
@@ -380,6 +417,13 @@ func (e *ReadError) Error() string {
 	return "cannot read the " + string(e.Record) + ": " + e.Err.Error()
 }
 func (e *ReadError) Unwrap() error { return e.Err }
+
+func (e *ReadError) SafeSummary() string {
+	if e.Record == "" {
+		return "Cannot read stored data"
+	}
+	return "Cannot read " + string(e.Record)
+}
 
 type Clock interface {
 	Now() time.Time

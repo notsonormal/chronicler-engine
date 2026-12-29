@@ -4,7 +4,11 @@ Endpoints:
  - `GET /screen?parts=settings`
  - `GET /fragment/connections/new`
  - `GET /fragment/connections/{id}/edit`
+ - `GET /fragment/settings/prompt-storage/enable`
+ - `GET /fragment/settings/prompt-storage/purge`
  - `POST /settings/text-check`
+ - `POST /settings/prompt-storage`
+ - `POST /settings/prompt-storage/purge`
  - `POST /connections/add`
  - `POST /connections/test`
  - `POST /connections/{id}/test`
@@ -19,8 +23,8 @@ Endpoints:
 
 ### Settings panel
 
-The panel splits into two client-side sub-tabs: **Connections** (default) and
-**Text Check**. The selected sub-tab is view state. It lives in `aria-selected`
+The panel splits into three client-side sub-tabs: **Connections** (default),
+**Text Check**, and **Prompt Storage**. The selected sub-tab is view state. It lives in `aria-selected`
 on the sub-tab buttons and in `hidden` on the sub-tab panels. Each lists
 its attribute in `data-keep`, so a load of the panel keeps the selected
 sub-tab.
@@ -35,13 +39,13 @@ fragment, and a failure a 500 error fragment. The page shows the report of a sav
 the notice place, or in the form that holds the typed input. The change reaches the
 screen when the panel loads.
 
-#### Scenario 1: Settings panel renders the Connections and Text Check sub-tabs
+#### Scenario 1: Settings panel renders the Connections, Text Check, and Prompt Storage sub-tabs
 
 ```gherkin
 Given a fresh app state with the default connections
 When the client GET /screen?parts=settings
 Then the response is 200
-And the body holds a Connections sub-tab and a Text Check sub-tab, and no root element of its own
+And the body holds a Connections sub-tab, a Text Check sub-tab, and a Prompt Storage sub-tab, and no root element of its own
 And the body holds no editor slot and no slot for the result of a connection Test
 And the Connections sub-tab is the selected one, and the sub-tab attributes are listed in data-keep
 And the connection rows and the role rows carry stable ids
@@ -49,6 +53,7 @@ And the Connections panel holds a role row for Narrator and a role row for Quant
 And the Connections panel holds one connection row per connection with its name, provider and model, role tags, Edit, Test and Delete
 And the Connections panel offers an Add Connection control
 And the Text Check panel holds the check_mode select
+And the Prompt Storage panel holds the Stop storing prompts switch
 And the body contains no "Set as Narrator" or "Set as Quantifier" control
 And the body contains no always-open Add Connection form
 ```
@@ -627,4 +632,79 @@ When the client tests the Add/Edit form with the Max output tokens field set to 
 Then the response is 200
 And the provider that runs the test is built from a connection that holds a Max output tokens of 4000 and a call timeout of 90 seconds
 And the saved connections are unchanged
+```
+
+### Prompt Storage
+
+The Prompt Storage sub-tab holds the **Stop storing prompts** setting, which is off by default. Turning it on opens a confirmation dialog asking whether to also delete prompts and replies that are already stored.
+
+#### Scenario 50: Prompt Storage sub-tab renders the Stop storing prompts switch off by default
+
+```gherkin
+Given a fresh app state
+When the client GET /screen?parts=settings
+Then the response is 200
+And the body holds a Prompt Storage sub-tab and its panel
+And the Stop storing prompts switch has aria-checked="false"
+And the Prompt Storage card holds no error slot
+When the client GET /fragment/settings/prompt-storage/enable
+Then the response is 200
+And the body is a dialog fragment asking whether to delete already stored prompts
+And it offers choices to turn on and delete stored prompts, turn on and keep existing, and Cancel
+```
+
+#### Scenario 51: Turning Stop storing prompts on without deleting keeps existing stored prompts
+
+```gherkin
+Given an app state with an existing recorded LLM call holding prompt and reply text
+When the client POST /settings/prompt-storage with stop_storing_prompts="true" and purge="false"
+Then the response is 200 with an empty body
+And a following GET /screen?parts=settings renders the Stop storing prompts switch with aria-checked="true"
+And the existing recorded LLM call still holds its prompt and reply text
+```
+
+#### Scenario 52: Turning Stop storing prompts on with delete clears stored prompts and replaces raw errors with safe summaries
+
+```gherkin
+Given an app state with a succeeded LLM call holding prompt and reply text
+And a failed LLM call holding prompt text and a raw provider error body echoing that prompt text
+When the client POST /settings/prompt-storage with stop_storing_prompts="true" and purge="true"
+Then the response is 200 with an empty body
+And a following GET /screen?parts=settings renders the Stop storing prompts switch with aria-checked="true"
+And both stored LLM calls have no raw request, no raw response, and no parsed text
+And the failed LLM call keeps a safe error summary without the echoed prompt text
+And both calls keep their Role, call kind, timestamp, Connection, provider, and model
+And GET /screen?parts=failure-banner still reports the failed Role as degraded
+```
+
+#### Scenario 53: Deleting stored prompts alone clears existing stored prompts while keeping metadata
+
+```gherkin
+Given an app state with Stop storing prompts on and an existing recorded LLM call holding prompt and reply text
+When the client GET /fragment/settings/prompt-storage/purge
+Then the response is 200 with a confirmation dialog fragment
+When the client POST /settings/prompt-storage/purge
+Then the response is 200 with an empty body
+And the stored LLM call has no raw request, no raw response, and no parsed text
+And its Role, call kind, timestamp, Connection, provider, and model remain
+```
+
+#### Scenario 54: Turning Stop storing prompts off resumes storing prompts on later calls
+
+```gherkin
+Given an app state with Stop storing prompts on
+When the client POST /settings/prompt-storage with stop_storing_prompts="false"
+Then the response is 200 with an empty body
+And a following GET /screen?parts=settings renders the Stop storing prompts switch with aria-checked="false"
+When an Action runs and settles
+Then the new recorded LLM call holds its raw request, raw response, and parsed text
+```
+
+#### Scenario 55: Invalid Stop storing prompts form values answer 400 and leave the setting unchanged
+
+```gherkin
+Given a fresh app state with Stop storing prompts off
+When the client POST /settings/prompt-storage with missing stop_storing_prompts, with stop_storing_prompts="maybe", or with purge="maybe"
+Then each response is a 400
+And the stored Stop storing prompts setting is still off
 ```

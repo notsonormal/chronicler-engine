@@ -126,8 +126,8 @@ func TestMigration14MovesEachChatToTheActiveSwipeOfItsMessage(t *testing.T) {
 	raw.SetMaxOpenConns(1)
 	var version int
 	memstore.WantOK(t, "read version", raw.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
-	if version != 14 {
-		t.Fatalf("user_version = %d, want 14", version)
+	if want := len(sqlite.Migrations()); version != want {
+		t.Fatalf("user_version = %d, want %d", version, want)
 	}
 	if got := lines(t, raw, "SELECT name FROM sqlite_master WHERE name='rewrite_chats'"); len(got) != 0 {
 		t.Fatalf("old rewrite_chats table remains: %v", got)

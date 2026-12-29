@@ -165,6 +165,64 @@ func (s *server) saveTextCheck(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
+func (s *server) enablePromptStorageForm(w http.ResponseWriter, _ *http.Request) {
+	html, err := s.Renderer.PromptStorageEnableDialog()
+	writeDialog(w, html, err)
+}
+
+func (s *server) purgePromptStorageForm(w http.ResponseWriter, _ *http.Request) {
+	html, err := s.Renderer.PromptStoragePurgeDialog()
+	writeDialog(w, html, err)
+}
+
+func (s *server) savePromptStorage(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r, promptStorageWords) {
+		return
+	}
+	if !r.PostForm.Has("stop_storing_prompts") {
+		err := fmt.Errorf("%w: stop_storing_prompts is required", errtext.ErrInvalidInput)
+		s.writeSettingsError(w, r.Method, promptStorageWords, "", err, false)
+		return
+	}
+	stop, err := parseStrictBool(r.PostForm.Get("stop_storing_prompts"))
+	if err != nil {
+		s.writeSettingsError(w, r.Method, promptStorageWords, "", err, false)
+		return
+	}
+	purge := false
+	if rawPurge := strings.TrimSpace(r.PostForm.Get("purge")); rawPurge != "" {
+		purge, err = parseStrictBool(rawPurge)
+		if err != nil {
+			s.writeSettingsError(w, r.Method, promptStorageWords, "", err, false)
+			return
+		}
+	}
+	if _, err := s.Settings.SetPromptStorage(r.Context(), stop, purge); err != nil {
+		s.writeSettingsError(w, r.Method, promptStorageWords, "", err, false)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+func (s *server) purgeStoredPrompts(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.Settings.PurgeStoredPrompts(r.Context()); err != nil {
+		s.writeSettingsError(w, r.Method, purgePromptsWords, "", err, false)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+func parseStrictBool(raw string) (bool, error) {
+	switch strings.TrimSpace(strings.ToLower(raw)) {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	default:
+		return false, fmt.Errorf("%w: %q must be true or false", errtext.ErrInvalidInput, raw)
+	}
+}
+
 func (s *server) connectionTitle(ctx context.Context, id ident.ConnectionID) string {
 	cfg, err := s.Settings.Get(ctx)
 	if err == nil {

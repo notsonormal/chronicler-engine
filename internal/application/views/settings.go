@@ -43,6 +43,7 @@ type SettingsPanel struct {
 	Degraded              bool
 	Connections           []ConnectionRow
 	TextCheckOptions      []ChoiceOption
+	StopStoringPrompts    bool
 	MissingAPIKeyWarnings []appsettings.MissingAPIKeyWarning
 }
 
@@ -157,6 +158,7 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 		Degraded:              slices.ContainsFunc(roleRows, func(r SettingsRoleRow) bool { return r.Health.LastError != "" }),
 		Connections:           connRows,
 		TextCheckOptions:      checkOpts,
+		StopStoringPrompts:    cfg.StopStoringPrompts,
 		MissingAPIKeyWarnings: warnings,
 	}, nil
 }

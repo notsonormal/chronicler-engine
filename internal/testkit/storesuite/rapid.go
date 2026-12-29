@@ -12,6 +12,7 @@ import (
 
 	"pgregory.net/rapid"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
@@ -176,6 +177,7 @@ func (d *diffRunner) step(idx int) {
 		} else {
 			s := memstore.DefaultSettings()
 			s.Connections[0].Name = fmt.Sprintf("Main-%d", d.nextSeq())
+			s.StopStoringPrompts = rapid.Bool().Draw(d.rt, fmt.Sprintf("stop-prompts-%d", idx))
 			errS = d.sq.SaveSettings(d.ctx, s)
 			errM = d.mem.SaveSettings(d.ctx, s)
 		}
@@ -326,6 +328,16 @@ func (d *diffRunner) step(idx int) {
 		_, errS = d.sq.RecordCall(d.ctx, m)
 		_, errM = d.mem.RecordCall(d.ctx, m)
 	case 17:
+		if rapid.Bool().Draw(d.rt, fmt.Sprintf("purge-%d", idx)) {
+			var nS, nM int
+			nS, errS = d.sq.PurgeLLMPrompts(d.ctx, calls.SafeErrorText)
+			nM, errM = d.mem.PurgeLLMPrompts(d.ctx, calls.SafeErrorText)
+			d.assertSameResult(label, errS, errM)
+			if nS != nM {
+				d.rt.Fatalf("%s: purge count sqlite=%d memory=%d", label, nS, nM)
+			}
+			return
+		}
 		keep := rapid.IntRange(0, 2).Draw(d.rt, fmt.Sprintf("keep-%d", idx))
 		var nS, nM int
 		nS, errS = d.sq.PruneLLMMessages(d.ctx, keep)

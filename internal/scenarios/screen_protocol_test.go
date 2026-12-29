@@ -114,6 +114,8 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/connections/set-objective-check", "/connections/set-objective-check", url.Values{"connection_id": {""}}},
 		{"/connections/{id}/delete", "/connections/" + addedConnID + "/delete", nil},
 		{"/settings/text-check", "/settings/text-check", url.Values{"check_mode": {"spell"}}},
+		{"/settings/prompt-storage", "/settings/prompt-storage", url.Values{"stop_storing_prompts": {"false"}}},
+		{"/settings/prompt-storage/purge", "/settings/prompt-storage/purge", nil},
 		{"/prompt-presets", "/prompt-presets", url.Values{"name": {"Probe"}, "preset_type": {"system"}}},
 		{"/prompt-presets/{id}", "/prompt-presets/missing", url.Values{"name": {"Probe"}}},
 		{"/prompt-presets/{id}/mode-default", "/prompt-presets/missing/mode-default", nil},
@@ -539,8 +541,8 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
 		}
 	}
-	if checked != 81 {
-		t.Fatalf("expected 81 words-table routes, checked %d", checked)
+	if checked != 85 {
+		t.Fatalf("expected 85 words-table routes, checked %d", checked)
 	}
 }
 

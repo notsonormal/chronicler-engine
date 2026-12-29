@@ -472,6 +472,14 @@ type ConnectionTestDialog struct {
 
 func (r *Renderer) Settings(v views.SettingsPanel) (string, error) { return r.run("settings", v) }
 
+func (r *Renderer) PromptStorageEnableDialog() (string, error) {
+	return r.run("prompt-storage-enable-dialog", nil)
+}
+
+func (r *Renderer) PromptStoragePurgeDialog() (string, error) {
+	return r.run("prompt-storage-purge-dialog", nil)
+}
+
 func (r *Renderer) ConnectionForm(v views.ConnectionForm) (string, error) {
 	return r.run("connection-form", v)
 }

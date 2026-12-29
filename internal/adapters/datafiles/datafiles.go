@@ -51,6 +51,7 @@ type settingsDTO struct {
 	TextCheck                textCheckDTO          `json:"text_check"`
 	Agents                   []settings.Agent      `json:"agents"`
 	ModePresetRegistry       []modePresetsDTO      `json:"mode_preset_registry"`
+	StopStoringPrompts       bool                  `json:"stop_storing_prompts"`
 }
 
 func (dto settingsDTO) toDomain() (settings.Settings, error) {
@@ -79,8 +80,9 @@ func (dto settingsDTO) toDomain() (settings.Settings, error) {
 			Mode:         mode,
 			IgnoredWords: dto.TextCheck.IgnoredWords,
 		},
-		Agents:       dto.Agents,
-		ModeDefaults: defaults,
+		Agents:             dto.Agents,
+		ModeDefaults:       defaults,
+		StopStoringPrompts: dto.StopStoringPrompts,
 	}, nil
 }
 
