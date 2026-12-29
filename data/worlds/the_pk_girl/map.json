@@ -83,9 +83,10 @@
                         "exits": {
                             "north": "bar",
                             "east": "alley_east",
-                            "down": "cellar_main"
+                            "south": "front_entrance",
+                            "down": "damp_passage"
                         },
-                        "navigation_description": "You can go north to the bar, east into the dark alley beside the grey building, or down the manhole into the cellar of the grey building.",
+                        "navigation_description": "You can go north to the bar, south to the front door of the grey building, east into the dark alley beside the grey building, or down the manhole into a damp passage under the grey building.",
                         "items": [],
                         "image_path": null
                     },
@@ -99,6 +100,18 @@
                         "navigation_description": "You can go south to the street.",
                         "items": [],
                         "image_path": null
+                    },
+                    {
+                        "id": "front_entrance",
+                        "name": "Grey Building: Outside the Front Door",
+                        "description": "The glass front door of the large grey office building. It is locked. Through the glass, a lit foyer can be seen, with a low metal barrier and a desk where a security officer keeps watch.",
+                        "exits": {
+                            "north": "roadside"
+                        },
+                        "navigation_description": "You can go back north to the street. The front door is locked.",
+                        "items": [],
+                        "image_path": null,
+                        "hidden": true
                     },
                     {
                         "id": "alley_east",
@@ -122,37 +135,73 @@
                 "rooms": [
                     {
                         "id": "security_check",
-                        "name": "Grey Building: Security Check",
+                        "name": "Grey Building: Foyer",
                         "description": "The foyer of the large building, now plain to be just a large office building. A long hallway is to the south, but access to it is blocked by a low metal barrier, with a gap of about three feet for personnel to pass through. There is a desk beside the barrier, where a security officer with big ears and a Hitler moustache keeps watch. On the other side of the barrier, a small window can be seen high up on the east wall.",
                         "exits": {
-                            "south": "copy_room",
+                            "south": "long_hall",
                             "down": "alley_east"
                         },
-                        "navigation_description": "You can go south through the barrier to the long hall and the copy room, or back out through the window.",
+                        "navigation_description": "You can go south through the barrier into the long hall, or back out through the window.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "long_hall",
+                        "name": "Grey Building: Long Hall",
+                        "description": "The long hallway of an office building, running south from the foyer. Doors to offices line it on the west and east sides. At its south end, an open doorway leads into a copy room.",
+                        "exits": {
+                            "north": "security_check",
+                            "south": "copy_room"
+                        },
+                        "navigation_description": "You can go south to the copy room, or north to the foyer.",
                         "items": [],
                         "image_path": null
                     },
                     {
                         "id": "copy_room",
                         "name": "Grey Building: Copy Room",
-                        "description": "There are no furnishings here other than a copy machine in one corner and stacks of papers all around. To the north is the main hallway, with offices to the east and west. To the south is a window. In one of the offices a hatchway leads down into the cellar.",
+                        "description": "There are no furnishings here other than a copy machine in one corner and stacks of papers all around. To the north is the main hallway. A door to the west leads into a small office, and one to the east into an empty meeting room. To the south is a window.",
                         "exits": {
-                            "north": "security_check",
+                            "north": "long_hall",
+                            "west": "hatch_office"
+                        },
+                        "navigation_description": "You can go west into the small office, or north to the long hall.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "hatch_office",
+                        "name": "Grey Building: Office",
+                        "description": "A one-person office with a nice carpet, a desk and a swivel chair. Under the desk stands a large cardboard box, and beside it an open, square hatchway in the floor leads down into the cellar.",
+                        "exits": {
+                            "east": "copy_room",
                             "down": "cellar_main"
                         },
-                        "navigation_description": "You can go north to the security check or down the hatchway into the cellar.",
+                        "navigation_description": "You can drop down the hatchway under the desk into the cellar, or go east to the copy room.",
                         "items": [],
                         "image_path": null
                     },
                     {
                         "id": "cellar_main",
                         "name": "Grey Building: Cellar",
-                        "description": "The main body of the cellar is a very large room that contains a good deal of spare office furniture lying about in a less than organized fashion. Pipes hang from the ceiling with light bulbs between them at regular intervals. To the east is the opening of a passage partially blocked by some furniture, and to the north is another passage. A damp passage ends in a ladder up to the underside of a manhole, which leads out to the street in front of the building.",
+                        "description": "The main body of the cellar is a very large room that contains a good deal of spare office furniture lying about in a less than organized fashion. Pipes hang from the ceiling with light bulbs between them at regular intervals. To the east is the opening of a passage partially blocked by some furniture, and to the north is another, damp and easily overlooked. The hatchway to the office above is out of reach from here.",
                         "exits": {
-                            "up": "roadside",
+                            "north": "damp_passage",
                             "east": "side_room"
                         },
-                        "navigation_description": "You can go east to the side room, or up the ladder and the manhole to the street in front of the building.",
+                        "navigation_description": "You can go east to the side room, or north along the damp passage, which leads out to the street.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "damp_passage",
+                        "name": "Grey Building: Damp Passage",
+                        "description": "A dark, damp passage with pipes along the ceiling and the feel of a forgotten sewer. It ends at a ladder built into the wall, which goes up to the underside of a manhole cover. The street in front of the building lies above it.",
+                        "exits": {
+                            "south": "cellar_main",
+                            "up": "roadside"
+                        },
+                        "navigation_description": "You can climb the ladder and go out through the manhole to the street, or go south to the cellar.",
                         "items": [],
                         "image_path": null
                     },

@@ -419,7 +419,7 @@ func TestLoadsHiddenPlacesAndObjectivePlace(t *testing.T) {
 				{"id":"b","name":"B","description":"B.","exits":{},"hidden":true}
 			]}
 		]}}`)},
-		"worlds/a/objectives.json": {Data: []byte(`[{"key":"o","direction":"D.","place":"r"}]`)},
+		"worlds/a/objectives.json": {Data: []byte(`[{"key":"o","direction":"D.","place":"r","shows":["a"]}]`)},
 		"settings.json":            {Data: []byte(`{}`)},
 		"prompt_presets/x/p.json":  {Data: []byte(`{"id":"p","name":"P","preset_type":"System"}`)},
 	}
@@ -434,8 +434,8 @@ func TestLoadsHiddenPlacesAndObjectivePlace(t *testing.T) {
 	if region.TravelRoom != "a" || region.TravelDirections["s"] != "west" {
 		t.Fatalf("region = %+v", region)
 	}
-	if got := shipped.Worlds[0].Objectives[0].Place; got != "r" {
-		t.Fatalf("Objective place = %q", got)
+	if got := shipped.Worlds[0].Objectives[0]; got.Place != "r" || !slices.Equal(got.Shows, []ident.RoomID{"a"}) {
+		t.Fatalf("Objective = %+v", got)
 	}
 }
 
@@ -473,6 +473,11 @@ func TestShippedPlacesAndTravelRoomsExistAndRegionsShareNoIdWithRooms(t *testing
 			if o.Place != "" && !regions[o.Place] && !rooms[o.Place] {
 				t.Errorf("World %s Objective %s place %q is not a Room or Region", w.Key, o.Key, o.Place)
 			}
+			for _, id := range o.Shows {
+				if !rooms[string(id)] {
+					t.Errorf("World %s Objective %s shows %q, which is not a Room", w.Key, o.Key, id)
+				}
+			}
 		}
 	}
 }
@@ -495,7 +500,7 @@ func TestThePKGirlHidesPlacesAndNamesThePlacesOfItsObjectives(t *testing.T) {
 			t.Errorf("Region %s hidden = %v, want %v", r.ID, r.Hidden, wantRegionHidden)
 		}
 		for _, rm := range r.Rooms {
-			wantRoomHidden := rm.ID == "womens_clothing" || rm.ID == "game_center"
+			wantRoomHidden := rm.ID == "womens_clothing" || rm.ID == "game_center" || rm.ID == "front_entrance"
 			if rm.Hidden != wantRoomHidden {
 				t.Errorf("Room %s hidden = %v, want %v", rm.ID, rm.Hidden, wantRoomHidden)
 			}

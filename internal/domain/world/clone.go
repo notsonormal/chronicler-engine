@@ -81,6 +81,7 @@ func (t Trigger) Clone() Trigger {
 }
 
 func (o Objective) Clone() Objective {
+	o.Shows = cloneList(o.Shows)
 	o.Needs = cloneList(o.Needs)
 	o.Material = cloneList(o.Material)
 	return o

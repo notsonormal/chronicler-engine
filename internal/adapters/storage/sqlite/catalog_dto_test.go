@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,7 +37,7 @@ func TestMapAndObjectiveFieldsSurviveTheStoredForm(t *testing.T) {
 		t.Fatalf("decoded Region = %+v", r)
 	}
 
-	objectives := []world.Objective{{Key: "o", Direction: "D.", Place: "r"}}
+	objectives := []world.Objective{{Key: "o", Direction: "D.", Place: "r", Shows: []ident.RoomID{"a"}}}
 	raw, err = encodeObjectives(objectives)
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +49,7 @@ func TestMapAndObjectiveFieldsSurviveTheStoredForm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotObjectives[0].Place != "r" {
+	if gotObjectives[0].Place != "r" || !slices.Equal(gotObjectives[0].Shows, []ident.RoomID{"a"}) {
 		t.Fatalf("decoded objectives = %+v", gotObjectives)
 	}
 

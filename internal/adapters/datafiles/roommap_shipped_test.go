@@ -38,7 +38,7 @@ func TestRoomMapDrawsEveryRegionOfTheShippedWorldsWithAllRoomsVisible(t *testing
 	}
 }
 
-func TestRoomMapGreyBuildingMatchesTheMock(t *testing.T) {
+func TestRoomMapPutsEachRoomOfTheGreyBuildingInItsCell(t *testing.T) {
 	t.Parallel()
 	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
 	if err != nil {
@@ -62,13 +62,17 @@ func TestRoomMapGreyBuildingMatchesTheMock(t *testing.T) {
 	}
 	m := roommap.Build(w, []story.SwipeState{{CurrentRoomID: "security_check"}})
 	want := map[ident.RoomID][2]int{
-		"bar":            {0, 0},
-		"roadside":       {0, 1},
-		"alley_east":     {1, 1},
-		"security_check": {1, 2},
-		"copy_room":      {1, 3},
-		"cellar_main":    {0, 4},
-		"side_room":      {1, 4},
+		"bar":            {1, 0},
+		"roadside":       {1, 1},
+		"alley_east":     {2, 1},
+		"damp_passage":   {0, 2},
+		"front_entrance": {1, 2},
+		"security_check": {2, 2},
+		"cellar_main":    {0, 3},
+		"side_room":      {1, 3},
+		"long_hall":      {2, 3},
+		"hatch_office":   {1, 4},
+		"copy_room":      {2, 4},
 	}
 	if len(m.Rooms) != len(want) {
 		t.Fatalf("grey building has %d Rooms, want %d: %+v", len(m.Rooms), len(want), m.Rooms)

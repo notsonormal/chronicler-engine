@@ -31,6 +31,12 @@
         "type": "string",
         "minLength": 1
       },
+      "shows": {
+        "description": "Ids of more Rooms that the Room map shows once the Objective has started, without a highlight, such as a way out that the story now points to.",
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 },
+        "default": []
+      },
       "needs": {
         "description": "Keys of Objectives that must be done or skipped before this Objective becomes current.",
         "type": "array",

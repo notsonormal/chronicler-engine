@@ -210,7 +210,7 @@ func TestObjectivePlaceExportsOnlyWhenNonEmptyAndKeepsSchemaVersion(t *testing.T
 	}
 
 	rec := aGame()
-	rec.World.Objectives = []world.Objective{{Key: "o", Direction: "D.", Place: "room_1"}}
+	rec.World.Objectives = []world.Objective{{Key: "o", Direction: "D.", Place: "room_1", Shows: []ident.RoomID{"room_2"}}}
 	exp, raw := build(t, rec)
 	if exp.SchemaVersion != 2 {
 		t.Fatalf("SchemaVersion = %d, want 2 for the optional place field", exp.SchemaVersion)
@@ -218,7 +218,7 @@ func TestObjectivePlaceExportsOnlyWhenNonEmptyAndKeepsSchemaVersion(t *testing.T
 	if got := exp.World.Objectives[0].Place; got != "room_1" {
 		t.Fatalf("Objective place = %q", got)
 	}
-	if !bytes.Contains(raw, []byte(`"place":"room_1"`)) {
-		t.Fatalf("place missing from export JSON: %s", raw)
+	if !bytes.Contains(raw, []byte(`"place":"room_1","shows":["room_2"]`)) {
+		t.Fatalf("place or shows missing from export JSON: %s", raw)
 	}
 }

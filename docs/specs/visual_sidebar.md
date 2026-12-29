@@ -261,3 +261,17 @@ And the line of places does not list the Region
 When the later Objective is done
 Then the Region is only in the line of places, without highlight
 ```
+
+#### Scenario 27: An Objective shows the way out before its route leads there
+
+```gherkin
+Given a hidden Region with a cellar, an office and a passage, where the passage leads out to a street with the Travel Room
+And an Objective that names another Region as its place, and that also shows the passage
+When the player is in the cellar and the Objective is waiting
+Then the passage is not on the map
+When the Objective is current
+Then the passage is on the map without highlight
+And the route goes from the cellar through the passage to the street, and on to the other Region
+When the Objective is done
+Then the passage is still on the map
+```

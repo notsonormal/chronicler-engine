@@ -716,3 +716,43 @@ func TestRoomMapLeadsToAnObjectiveInAnotherRegionThroughTheTravelRoom(t *testing
 		t.Errorf("after the Objective: %+v", m)
 	}
 }
+
+// [docs/specs/visual_sidebar.md] SCENARIO: 27
+func TestRoomMapShowsTheWayOutThatAnObjectiveShows(t *testing.T) {
+	t.Parallel()
+	objectives := []world.Objective{{Key: "away", Direction: "Leave.", Place: "house", Shows: []ident.RoomID{"passage"}}}
+	building := rmRegion("building", "Building", true,
+		rmRoom("office", "Building: Office", false, map[string]ident.RoomID{"down": "cellar"}),
+		rmRoom("cellar", "Building: Cellar", false, map[string]ident.RoomID{"north": "passage"}),
+		rmRoom("passage", "Building: Passage", false, map[string]ident.RoomID{"south": "cellar", "up": "street"}),
+	)
+	building.TravelRoom = "street"
+	a := harness.New(t, rmWorld("cellar", []world.Region{
+		rmRegion("bridge", "Bridge", false, rmRoom("street", "Bridge: Street", false, map[string]ident.RoomID{"down": "passage"})),
+		building,
+		rmRegion("house", "House", true, rmRoom("porch", "House: Porch", false, nil)),
+	}, objectives...))
+
+	rmSetObjectives(t, a, objectives, map[ident.ObjectiveKey]story.ObjectiveState{"away": {Status: story.ObjectiveWaiting}})
+	if body := a.Screen("visual-sidebar"); strings.Contains(body, "Passage") || strings.Contains(body, "passage") {
+		t.Fatalf("the passage shows before the Objective starts: %s", body)
+	}
+
+	rmSetObjectives(t, a, objectives, map[ident.ObjectiveKey]story.ObjectiveState{"away": rmCurrent()})
+	m := rmMap(t, a)
+	if passage, ok := rmRoomByID(m, "passage"); !ok || passage.Highlight {
+		t.Fatalf("passage = %+v, found %v", passage, ok)
+	}
+	if _, ok := rmRoomByID(m, "office"); ok {
+		t.Errorf("the office shows although no Objective shows it: %+v", m.Rooms)
+	}
+	want := []roommap.Way{{From: "cellar", To: "passage", Route: true}, {From: "passage", To: "street", Route: true}, {From: "street", To: "porch", Route: true}}
+	if !slices.Equal(m.Ways, want) {
+		t.Errorf("ways = %+v, want %+v", m.Ways, want)
+	}
+
+	rmSetObjectives(t, a, objectives, map[ident.ObjectiveKey]story.ObjectiveState{"away": rmDone()})
+	if _, ok := rmRoomByID(rmMap(t, a), "passage"); !ok {
+		t.Error("the passage is gone after the Objective")
+	}
+}

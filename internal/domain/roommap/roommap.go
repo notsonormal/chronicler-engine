@@ -184,22 +184,19 @@ func newAtlas(w world.World, states []story.SwipeState) atlas {
 	return a
 }
 
-// applyObjectives shows the place of each Objective that has started, and marks the
-// places of the current ones. A Region as the place leaves its own hidden Rooms hidden.
+// applyObjectives shows the place and the other Rooms of each Objective that has started, and
+// marks the places of the current ones. A Region as the place leaves its own hidden Rooms hidden.
 func (a *atlas) applyObjectives(w world.World, states []story.SwipeState) {
 	for _, objective := range w.Objectives {
-		if objective.Place == "" {
-			continue
-		}
 		progress := func(s story.SwipeState) story.ObjectiveState { return s.Objectives[objective.Key] }
-		if progress(states[len(states)-1]).Status == story.ObjectiveCurrent {
+		if progress(states[len(states)-1]).Status == story.ObjectiveCurrent && objective.Place != "" {
 			a.highlight[string(objective.Place)] = true
 		}
 		if !slices.ContainsFunc(states, func(s story.SwipeState) bool { return hasStarted(progress(s)) }) {
 			continue
 		}
 		for _, room := range w.Map.Rooms() {
-			if string(room.ID) == string(objective.Place) || string(room.RegionID) == string(objective.Place) && !room.Hidden {
+			if string(room.ID) == objective.Place || string(room.RegionID) == objective.Place && !room.Hidden || slices.Contains(objective.Shows, room.ID) {
 				a.visible[room.ID] = true
 			}
 		}

@@ -100,6 +100,7 @@ type storedObjective struct {
 	DoneWhen  string   `json:"done_when"`
 	DoneBy    string   `json:"done_by"`
 	Place     string   `json:"place,omitempty"`
+	Shows     []string `json:"shows,omitempty"`
 	Needs     []string `json:"needs"`
 	Material  []string `json:"material"`
 }
@@ -324,7 +325,7 @@ func encodeObjectives(in []world.Objective) (string, error) {
 	for i, o := range in {
 		out[i] = storedObjective{
 			Key: string(o.Key), Direction: o.Direction, DoneWhen: o.DoneWhen, DoneBy: string(o.DoneBy), Place: o.Place,
-			Needs: toStrings(o.Needs), Material: toStrings(o.Material),
+			Shows: toStrings(o.Shows), Needs: toStrings(o.Needs), Material: toStrings(o.Material),
 		}
 	}
 	return encodeJSON(out)
@@ -339,7 +340,7 @@ func decodeObjectives(raw string) ([]world.Objective, error) {
 	for i, o := range st {
 		out[i] = world.Objective{
 			Key: ident.ObjectiveKey(o.Key), Direction: o.Direction, DoneWhen: o.DoneWhen, DoneBy: ident.TriggerKey(o.DoneBy), Place: o.Place,
-			Needs: fromStrings[ident.ObjectiveKey](o.Needs), Material: fromStrings[ident.LoreKey](o.Material),
+			Shows: fromStrings[ident.RoomID](o.Shows), Needs: fromStrings[ident.ObjectiveKey](o.Needs), Material: fromStrings[ident.LoreKey](o.Material),
 		}
 	}
 	return out, nil
