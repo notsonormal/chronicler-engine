@@ -268,7 +268,7 @@ func (r *renderer) fixedTokens(cards resolvedCards) int {
 func (r *renderer) fixedAfterLayers(cards resolvedCards) []string {
 	return []string{
 		gameStateLayer(r.n.Room, cards.vars),
-		charactersPresentLayer(r.n.Present),
+		r.charactersPresent(),
 		authorsNoteLayer(r.n.AuthorsNote, cards.vars),
 		objectiveLayer(r.currentObjectives(), cards.vars),
 		nudgeLayer(r.currentNudges(), cards.vars),
@@ -278,6 +278,14 @@ func (r *renderer) fixedAfterLayers(cards resolvedCards) []string {
 
 func (r *renderer) speaksForPlayer() bool {
 	return r.n.Impersonate || r.n.Options != nil
+}
+
+// The list gives real names, which would tell the Persona the name of a Character he has not met.
+func (r *renderer) charactersPresent() string {
+	if r.speaksForPlayer() {
+		return ""
+	}
+	return charactersPresentLayer(r.n.Present)
 }
 
 func (r *renderer) currentObjectives() []world.Objective {

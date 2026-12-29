@@ -103,6 +103,19 @@ func (l Lorebook) CharacterKeys(id ident.CharacterID, characterName string) []st
 	return configured
 }
 
+// CharacterTags returns the Character's configured keys that are not her name.
+func (l Lorebook) CharacterTags(id ident.CharacterID, characterName string) []string {
+	names := DefaultCharacterKeys(characterName)
+	var tags []string
+	for _, key := range l.CharacterKeys(id, characterName) {
+		key = strings.TrimSpace(key)
+		if !slices.ContainsFunc(names, func(name string) bool { return strings.EqualFold(name, key) }) {
+			tags = append(tags, key)
+		}
+	}
+	return tags
+}
+
 // DefaultCharacterKeys derives match keys from a Character's name: first word (when distinct)
 // followed by the full trimmed name.
 func DefaultCharacterKeys(characterName string) []string {

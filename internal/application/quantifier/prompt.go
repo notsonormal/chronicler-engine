@@ -63,7 +63,11 @@ func (in Input) Prompt() (system, user string) {
 	}
 	s.WriteString("<AvailableCharacterIds>\n")
 	for _, c := range inIDOrder(in.World.Characters) {
-		s.WriteString("  <Character id=\"" + string(c.ID) + "\" name=\"" + c.Name + "\"/>\n")
+		s.WriteString("  <Character id=\"" + string(c.ID) + "\" name=\"" + c.Name + "\"")
+		if tags := in.World.Lorebook.CharacterTags(c.ID, c.Name); len(tags) > 0 {
+			s.WriteString(" tags=\"" + strings.Join(tags, ", ") + "\"")
+		}
+		s.WriteString("/>\n")
 	}
 	s.WriteString("</AvailableCharacterIds>\n\n")
 	if len(in.World.Map.Regions) > 0 {

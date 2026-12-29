@@ -366,11 +366,13 @@ And the Game has no Author's Note
 Given an active Game whose Author's Note is "Nobody in this world can lie, not even {{user}}. Narrate in the {{narrative_tense}} tense.", whose Tense is present, and whose "Generate options after each narration" is off
 When the client sends POST /action with command="/impersonate"
 Then the last user prompt part of the Impersonate call holds an <AuthorsNote> block with the note, with the name of the Persona in place of {{user}} and "present" in place of {{narrative_tense}}
-And the block comes after <CharactersPresent> and before <WritingStyle>
+And the block comes after <GameState> and before <WritingStyle>
+And the Impersonate call holds no <CharactersPresent>
 When the client turns on "Generate options after each narration" with a Save of the Game settings
 And the client sends POST /action with command="look"
 Then the last user prompt part of the narrator call holds the same <AuthorsNote> block after <CharactersPresent> and before <WritingStyle>
-And the last user prompt part of the Options call holds the same <AuthorsNote> block after <CharactersPresent> and before the line that asks for the Options
+And the last user prompt part of the Options call holds the same <AuthorsNote> block after <GameState> and before the line that asks for the Options
+And the Options call holds no <CharactersPresent>
 And the prompt of the Quantifier call holds no <AuthorsNote> block
 ```
 

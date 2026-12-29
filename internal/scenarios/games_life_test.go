@@ -668,7 +668,7 @@ func TestSaveGameSettingsStoresFormValuesAndAuthorsNoteVerbatim(t *testing.T) {
 }
 
 // [docs/specs/games.md] SCENARIO: 28
-func TestAuthorsNoteAppearsBetweenCharactersPresentAndWritingStyle(t *testing.T) {
+func TestAuthorsNoteAppearsAfterTheSceneAndBeforeWritingStyle(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(seedLifePresets))
 	g, err := a.Store.Game(context.Background(), a.Game)
@@ -691,7 +691,10 @@ func TestAuthorsNoteAppearsBetweenCharactersPresentAndWritingStyle(t *testing.T)
 	if len(impReqs) != 1 {
 		t.Fatalf("narration reqs = %d", len(impReqs))
 	}
-	assertBlockOrder(t, "impersonate", impReqs[0], "<CharactersPresent>", wantBlock, "<WritingStyle>")
+	assertBlockOrder(t, "impersonate", impReqs[0], "<GameState>", wantBlock, "<WritingStyle>")
+	if strings.Contains(impReqs[0], "<CharactersPresent>") {
+		t.Errorf("impersonate prompt holds <CharactersPresent>: %s", impReqs[0])
+	}
 
 	form.Set("options_always_on", "true")
 	if rec := a.Post("/games/"+a.Game.String()+"/settings", form); rec.Code != 200 {
@@ -709,7 +712,10 @@ func TestAuthorsNoteAppearsBetweenCharactersPresentAndWritingStyle(t *testing.T)
 	if len(optReqs) != 1 {
 		t.Fatalf("options reqs = %d", len(optReqs))
 	}
-	assertBlockOrder(t, "options", optReqs[0], "<CharactersPresent>", wantBlock, "Based on the scene above, respond with options")
+	assertBlockOrder(t, "options", optReqs[0], "<GameState>", wantBlock, "Based on the scene above, respond with options")
+	if strings.Contains(optReqs[0], "<CharactersPresent>") {
+		t.Errorf("options prompt holds <CharactersPresent>: %s", optReqs[0])
+	}
 
 	quantReqs := a.RequestTexts("quantifier")
 	if len(quantReqs) == 0 {

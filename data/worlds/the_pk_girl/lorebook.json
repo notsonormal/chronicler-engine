@@ -2,15 +2,18 @@
     "character_modes": [
         {
             "character_id": "laurie",
-            "mode": "always_on"
+            "mode": "always_on",
+            "keys": ["golden-haired girl"]
         },
         {
             "character_id": "cassie",
-            "mode": "always_on"
+            "mode": "always_on",
+            "keys": ["younger girl", "girl with the white bow"]
         },
         {
             "character_id": "monika",
-            "mode": "always_on"
+            "mode": "always_on",
+            "keys": ["shorter girl"]
         },
         {
             "character_id": "saffy",

@@ -87,6 +87,12 @@ func TestCharacterModeDefaultsAndKeyedKeys(t *testing.T) {
 	if got := lorebook.CharacterKeys("octal", "Octal"); !slices.Equal(got, []string{"Octal", "the boss"}) {
 		t.Fatalf("octal configured keys = %v", got)
 	}
+	if got := lorebook.CharacterTags("octal", "Octal"); !slices.Equal(got, []string{"the boss"}) {
+		t.Fatalf("octal tags = %v", got)
+	}
+	if got := lorebook.CharacterTags("katryn", "Katryn Vance"); len(got) != 0 {
+		t.Fatalf("a Character without configured keys has tags %v", got)
+	}
 	chars := []world.Character{{ID: "katryn", CardSheet: world.CardSheet{Name: "Katryn Vance"}}}
 	if got := lorebook.MatchingKeyedEntries(chars, "Ask Katryn about it."); !slices.Equal(got, []world.LoadedEntryKey{world.CharacterEntryKey("katryn")}) {
 		t.Fatalf("expected katryn match, got %v", got)

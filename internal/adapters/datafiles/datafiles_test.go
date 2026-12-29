@@ -192,7 +192,7 @@ func TestShippedQuantifierPresetForbidsGuessingStrangers(t *testing.T) {
 		}
 		for _, required := range []string{
 			"<PreviousCharactersPresent>", "<AvailableCharacterIds>",
-			"an unnamed stranger has no id", `"characters_present": []`,
+			"one of the tags in <AvailableCharacterIds>", "New people have no id", `"characters_present": []`,
 		} {
 			if !strings.Contains(p.Instructions, required) {
 				t.Errorf("%s instructions must carry %q", p.ID, required)

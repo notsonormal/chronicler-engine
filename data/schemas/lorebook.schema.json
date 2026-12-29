@@ -20,7 +20,7 @@
             "type": "array",
             "items": { "type": "string", "minLength": 1 },
             "default": [],
-            "description": "Whole-word keys that load a keyed Character. Defaults to her first name and full name when omitted or empty."
+            "description": "Names and tags of a Character. In the story, each one loads the card of a keyed Character by a whole-word match. The Quantifier also counts a Character as present when the story uses one, so use a specific phrase such as 'golden-haired girl', not 'blonde'. Defaults to her first name and full name when omitted or empty."
           }
         },
         "required": ["character_id", "mode"],
