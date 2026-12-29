@@ -57,12 +57,10 @@ type Deps struct {
 	TextChecker ports.TextChecker
 	// Assets holds the dashboard static files, with index.html at its root.
 	Assets fs.FS
-	// DataDir holds images/ served at /data/images/.
-	DataDir string
-	// SeedDirs lists optional extra seed directories whose images/ folders are served.
-	SeedDirs []string
-	// SeedDirBase optionally anchors relative entries in SeedDirs instead of the process working directory.
-	SeedDirBase string
+	// DataDirs holds ordered data folders whose images/ directories are served at /data/images/.
+	DataDirs []string
+	// StorePrompts controls whether prompt and reply bodies may be stored. Nil defaults to true.
+	StorePrompts *bool
 }
 
 // App holds the wired services, Job engine, revision ledger, and HTTP handler.
@@ -140,7 +138,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	presetService := presets.New(store)
 	worldCatalogue := catalogue.NewWorlds(store).WithWorldFiles(
 		datafiles.WorldFileCodec{},
-		datafiles.NewStaticImageReader(deps.DataDir, deps.SeedDirs, deps.SeedDirBase),
+		datafiles.NewStaticImageReader(deps.DataDirs),
 	)
 	characterCatalogue := catalogue.NewCharacters(store)
 	personaCatalogue := catalogue.NewPersonas(store)
@@ -169,9 +167,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		Reader:      reader,
 		Renderer:    renderer,
 		Assets:      deps.Assets,
-		DataDir:     deps.DataDir,
-		SeedDirs:    deps.SeedDirs,
-		SeedDirBase: deps.SeedDirBase,
+		DataDirs:    deps.DataDirs,
 		Log:         log,
 	})
 	return &App{

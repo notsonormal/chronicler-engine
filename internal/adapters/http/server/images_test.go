@@ -24,7 +24,7 @@ func TestServeImageFileSetsNoSniffAndSupportsRangeAndIfModifiedSince(t *testing.
 		t.Fatal(err)
 	}
 
-	h := http.StripPrefix("/", imageFiles(dir))
+	h := http.StripPrefix("/", imageRoots([]string{dir}))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/sample.png", nil)

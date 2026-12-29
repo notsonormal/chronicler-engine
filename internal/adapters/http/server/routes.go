@@ -112,7 +112,7 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("GET", "/assets/{file...}", "serves static dashboard JS and CSS assets", s.asset),
 		globalFunc("GET", "/{file...}", "serves root-level static shell files and 404s per dashboard.md", s.asset),
 		globalHandler("GET", "/data/images/", "serves static World and Character portrait images",
-			http.StripPrefix("/data/images/", dataImagesHandler(s.DataDir, s.SeedDirs, s.SeedDirBase))),
+			http.StripPrefix("/data/images/", dataImagesHandler(s.DataDirs))),
 		globalFunc("GET", "/images/{hash}", "serves content-addressed uploaded portrait images regardless of active Game", s.image),
 
 		gameRoute("POST", "/action", actionWords, s.action),

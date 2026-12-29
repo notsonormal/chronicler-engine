@@ -60,10 +60,10 @@ Then every response is 400 and the stored Character is unchanged
 #### Scenario 5: Edit and create forms show plain-text Triggers without links and list seed images recursively
 
 ```gherkin
-Given an app configured with seed directory "tests/data" and a World containing Character "gabriella", Trigger "Gabriella Introduction", a Trigger without narration keyed "gabriella_silent_flag", and a missing-Character relationship
+Given an app configured with an extra data folder and a World containing Character "gabriella", Trigger "Gabriella Introduction", a Trigger without narration keyed "gabriella_silent_flag", and a missing-Character relationship
 When the client GET /fragment/worlds/redmist_estate/characters/gabriella/edit
 Then the response is 200
-And the form includes a readonly key input, the missing-Character row flag, plain-text "Gabriella Introduction" and the key of a Trigger without narration, "Edit them in the World's Triggers group", no "data-worlds-sel" Trigger links, and seed images from both "data/images/" subfolders and "tests/data/images/"
+And the form includes a readonly key input, the missing-Character row flag, plain-text "Gabriella Introduction" and the key of a Trigger without narration, "Edit them in the World's Triggers group", no "data-worlds-sel" Trigger links, and seed images from "data/images/" subfolders across all configured data folders
 When the client GET /fragment/worlds/redmist_estate/characters/new
 Then the response is 200 and includes an editable autokey input and the save-first Triggers hint
 ```

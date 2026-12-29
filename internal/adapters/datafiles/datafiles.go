@@ -129,20 +129,22 @@ func loadWorld(fsys fs.FS, key string) (world.World, []world.Character, error) {
 	return w.WithDefaults(), chars, nil
 }
 
-func loadSettings(fsys fs.FS) (settings.Settings, error) {
+func loadSettingsPresence(fsys fs.FS) (settings.Settings, bool, error) {
 	var dto settingsDTO
 	ok, err := readOptionalJSON(fsys, "settings.json", &dto)
+	if err != nil || !ok {
+		return settings.Settings{}, ok, err
+	}
+	cfg, err := dto.toDomain()
 	if err != nil {
-		return settings.Settings{}, err
+		return settings.Settings{}, true, err
 	}
-	if !ok {
-		return settings.Settings{}, nil
-	}
-	return dto.toDomain()
+	return cfg, true, nil
 }
 
-func loadPersonas(fsys fs.FS, worldKeys []string) ([]world.Persona, error) {
+func loadPersonasWithPaths(fsys fs.FS, worldKeys []string) ([]world.Persona, []string, error) {
 	var out []world.Persona
+	var paths []string
 	add := func(dir string, owner ident.WorldKey) error {
 		files, err := jsonFiles(fsys, dir)
 		if err != nil {
@@ -157,46 +159,57 @@ func loadPersonas(fsys fs.FS, worldKeys []string) ([]world.Persona, error) {
 				return err
 			}
 			out = append(out, p)
+			paths = append(paths, file)
 		}
 		return nil
 	}
 	if err := add("personas", ""); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, key := range worldKeys {
 		if err := add(path.Join("personas", key), ident.WorldKey(key)); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return out, nil
+	return out, paths, nil
 }
 
-func loadPresets(fsys fs.FS) ([]preset.Preset, error) {
+func loadPresetsWithPaths(fsys fs.FS) ([]preset.Preset, []string, error) {
 	if _, err := fs.Stat(fsys, "prompt_presets"); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil
+			return nil, nil, nil
 		}
-		return nil, err
+		return nil, nil, err
 	}
 	kinds, err := subdirs(fsys, "prompt_presets")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var out []preset.Preset
+	var paths []string
 	for _, kind := range kinds {
 		files, err := jsonFiles(fsys, path.Join("prompt_presets", kind))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, file := range files {
 			var p preset.Preset
 			if err := readJSON(fsys, file, &p); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			out = append(out, p)
+			paths = append(paths, file)
 		}
 	}
-	return out, nil
+	return out, paths, nil
+}
+
+func optionalSubdirs(fsys fs.FS, dir string) ([]string, error) {
+	names, err := subdirs(fsys, dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return names, err
 }
 
 func readJSON(fsys fs.FS, name string, into any) error {

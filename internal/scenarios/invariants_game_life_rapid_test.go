@@ -219,7 +219,7 @@ func newLifeRig(dataDir string, buf *bytes.Buffer, initialGames int) (*lifeRig, 
 		Models:      func(settings.Connection) (ports.Model, error) { return gm, nil },
 		StoryMemory: harness.NoMemory{},
 		Assets:      fstest.MapFS{"index.html": {Data: []byte("<html></html>")}},
-		DataDir:     dataDir,
+		DataDirs:    []string{dataDir},
 	})
 	if err != nil {
 		return nil, err

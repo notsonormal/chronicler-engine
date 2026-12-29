@@ -64,54 +64,58 @@ func TestACharacterNameWithHTMLCharactersIsEscaped(t *testing.T) {
 // [docs/specs/visual_sidebar.md] SCENARIO: 3
 func TestTheDataImageRouteServesImageBytes(t *testing.T) {
 	t.Parallel()
-	seedBase := t.TempDir()
-	seedImages := filepath.Join(seedBase, "tests", "data", "images")
-	if err := os.MkdirAll(seedImages, 0o755); err != nil {
+	extraDataDir := t.TempDir()
+	extraImages := filepath.Join(extraDataDir, "images")
+	if err := os.MkdirAll(extraImages, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(seedImages, "test_room.jpg"), []byte("JPEG"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(extraImages, "test_room.jpg"), []byte("JPEG"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(extraImages, "a.png"), []byte("SECOND"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	a := harness.New(t, harness.WithRelativeSeedDir(seedBase, "tests/data"))
+	a := harness.New(t, harness.WithDataDir(extraDataDir))
 	rec := a.Get("/data/images/a.png")
 	if rec.Code != 200 || rec.Body.String() != "PNG" {
-		t.Fatalf("/data/images/a.png: %d %q", rec.Code, rec.Body)
+		t.Fatalf("/data/images/a.png: %d %q (first folder should win)", rec.Code, rec.Body)
 	}
-	rec = a.Get("/tests/data/images/test_room.jpg")
+	rec = a.Get("/data/images/test_room.jpg")
 	if rec.Code != 200 || rec.Body.String() != "JPEG" {
-		t.Fatalf("/tests/data/images/test_room.jpg: %d %q", rec.Code, rec.Body)
+		t.Fatalf("/data/images/test_room.jpg: %d %q", rec.Code, rec.Body)
 	}
 }
 
 // [docs/specs/visual_sidebar.md] SCENARIO: 4
 func TestTheDataImageRouteRejectsPathTraversal(t *testing.T) {
 	t.Parallel()
-	seedBase := t.TempDir()
-	seedImages := filepath.Join(seedBase, "tests", "data", "images")
-	if err := os.MkdirAll(seedImages, 0o755); err != nil {
+	extraDataDir := t.TempDir()
+	extraImages := filepath.Join(extraDataDir, "images")
+	if err := os.MkdirAll(extraImages, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(seedImages, "test_room.jpg"), []byte("JPEG"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(extraImages, "test_room.jpg"), []byte("JPEG"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	a := harness.New(t, harness.WithRelativeSeedDir(seedBase, "tests/data"))
+	a := harness.New(t, harness.WithDataDir(extraDataDir))
 	outside := filepath.Join(t.TempDir(), "secret.png")
 	if err := os.WriteFile(outside, []byte("SECRET"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, filepath.Join(a.DataDir, "images", "escape.png")); err != nil {
+	if err := os.Symlink(outside, filepath.Join(a.DataDirs[0], "images", "escape.png")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, filepath.Join(seedImages, "escape.jpg")); err != nil {
+	if err := os.Symlink(outside, filepath.Join(extraImages, "escape.jpg")); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range []string{
-		"/data/images/escape.png", "/data/images/../a.png", "/data/images/%2e%2e/images/a.png", "/data/images/..%2fa.png",
+		"/data/images/escape.png", "/data/images/escape.jpg",
+		"/data/images/../a.png", "/data/images/%2e%2e/images/a.png", "/data/images/..%2fa.png",
 		"//data/images/a.png", "/data//images/a.png", "/data/images//a.png", `/data/images/..\a.png`, `/data/images/%5c..%5ca.png`,
-		"/tests/data/images/escape.jpg", "/tests/data/images/../test_room.jpg", "/tests/data/images/%2e%2e/images/test_room.jpg", "/tests/data/images/..%2ftest_room.jpg",
-		"//tests/data/images/test_room.jpg", "/tests/data//images/test_room.jpg", "/tests/data/images//test_room.jpg", `/tests/data/images/..\test_room.jpg`, `/tests/data/images/%5c..%5ctest_room.jpg`,
+		"/data/images/../test_room.jpg", "/data/images/%2e%2e/images/test_room.jpg", "/data/images/..%2ftest_room.jpg",
+		"//data/images/test_room.jpg", "/data//images/test_room.jpg", "/data/images//test_room.jpg", `/data/images/..\test_room.jpg`, `/data/images/%5c..%5ctest_room.jpg`,
 	} {
 		if rec := a.Get(path); rec.Code == 200 || rec.Code >= 500 {
 			t.Errorf("%s answered %d, want 4xx or a redirect", path, rec.Code)

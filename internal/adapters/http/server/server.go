@@ -16,7 +16,6 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,12 +52,8 @@ type Deps struct {
 	Renderer    *render.Renderer
 	// Assets holds the dashboard files, with `index.html` at its root.
 	Assets fs.FS
-	// DataDir holds `images/`, which the pages show.
-	DataDir string
-	// SeedDirs lists optional extra seed directories whose `images/` folders are served and pickable.
-	SeedDirs []string
-	// SeedDirBase optionally anchors relative entries in SeedDirs instead of the process working directory.
-	SeedDirBase string
+	// DataDirs holds ordered data folders whose `images/` directories are served at `/data/images/` and pickable.
+	DataDirs []string
 	// Log receives HTTP panic, internal error, and refusal diagnostics. Nil discards.
 	Log *slog.Logger
 }
@@ -121,17 +116,6 @@ func New(deps Deps) *Server {
 			}
 			mux.HandleFunc(other+" "+entry.Pattern, s.methodNotAllowed(entry.Words))
 		}
-	}
-	mounted := map[string]bool{}
-	for _, seedDir := range deps.SeedDirs {
-		mount, ok := relativeImagesMountPath(seedDir)
-		if !ok || mounted[mount] {
-			continue
-		}
-		mounted[mount] = true
-		prefix := mount + "/"
-		fsDir := resolveSeedDir(deps.SeedDirBase, seedDir)
-		mux.Handle("GET "+prefix, http.StripPrefix(prefix, imageFiles(filepath.Join(fsDir, "images"))))
 	}
 	return &Server{
 		Handler: s.observeRequests(httpkit.StampPosts(deps.Ledger, httpkit.RefuseCrossSite(mux))),

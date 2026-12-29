@@ -120,7 +120,7 @@ func newRapidRig(rt *rapid.T, dataDir string, buf *bytes.Buffer, withGame bool) 
 		StoryMemory: harness.NoMemory{},
 		Observer:    notify,
 		Assets:      fstest.MapFS{"index.html": {Data: []byte("<html></html>")}},
-		DataDir:     dataDir,
+		DataDirs:    []string{dataDir},
 	})
 	if err != nil {
 		rt.Fatal(err)

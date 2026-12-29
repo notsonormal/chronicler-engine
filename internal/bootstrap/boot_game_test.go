@@ -96,7 +96,7 @@ func TestDefaultConfigStartsInAFolderThatHoldsOnlyData(t *testing.T) {
 
 func exportGameIDs(t *testing.T, dataDir, dbPath string) []int64 {
 	t.Helper()
-	raw, err := bootstrap.Export(context.Background(), bootstrap.ExportConfig{DataDir: dataDir, DBPath: dbPath, List: true})
+	raw, err := bootstrap.Export(context.Background(), bootstrap.ExportConfig{DataDirs: []string{dataDir}, DBPath: dbPath, List: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestRemovingTheActiveGamesWorldOpensAnotherGameAndLogsWhy(t *testing.T) {
 	dataDir := copyDataDir(t)
 	dbPath := filepath.Join(t.TempDir(), "db.sqlite")
 	ctx := context.Background()
-	cfg := bootstrap.Config{DataDir: dataDir, DBPath: dbPath}
+	cfg := bootstrap.Config{DataDirs: []string{dataDir}, DBPath: dbPath}
 
 	first, err := bootstrap.Build(ctx, cfg)
 	if err != nil {
@@ -187,7 +187,7 @@ func TestDeletingTheDefaultWorldStopsTheStartAndListsTheWorlds(t *testing.T) {
 	dataDir := copyDataDir(t)
 	dbPath := filepath.Join(t.TempDir(), "db.sqlite")
 	ctx := context.Background()
-	cfg := bootstrap.Config{DataDir: dataDir, DBPath: dbPath}
+	cfg := bootstrap.Config{DataDirs: []string{dataDir}, DBPath: dbPath}
 
 	first, err := bootstrap.Build(ctx, cfg)
 	if err != nil {
@@ -227,7 +227,7 @@ func TestAWorldKeyTypoStopsTheStartAndNeverOpensAnotherWorld(t *testing.T) {
 	dataDir := copyDataDir(t)
 	dbPath := filepath.Join(t.TempDir(), "db.sqlite")
 	ctx := context.Background()
-	cfg := bootstrap.Config{DataDir: dataDir, DBPath: dbPath}
+	cfg := bootstrap.Config{DataDirs: []string{dataDir}, DBPath: dbPath}
 
 	first, err := bootstrap.Build(ctx, cfg)
 	if err != nil {
@@ -275,7 +275,7 @@ func TestWithAWorldFilterTheStartOpensThatWorldsGameNotAnotherActiveGame(t *test
 	dataDir := copyDataDir(t)
 	dbPath := filepath.Join(t.TempDir(), "db.sqlite")
 	ctx := context.Background()
-	cfg := bootstrap.Config{DataDir: dataDir, DBPath: dbPath}
+	cfg := bootstrap.Config{DataDirs: []string{dataDir}, DBPath: dbPath}
 
 	deathFlag, err := bootstrap.Build(ctx, cfg)
 	if err != nil {

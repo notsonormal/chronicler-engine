@@ -456,7 +456,7 @@ func TestAllShippedWorldsUnpackAndLoadViaLoadShipped(t *testing.T) {
 	}
 
 	codec := datafiles.WorldFileCodec{}
-	imgReader := datafiles.NewStaticImageReader("../../../data", nil, "")
+	imgReader := datafiles.NewStaticImageReader([]string{"../../../data"})
 
 	for _, w := range shipped.Worlds {
 		t.Run(string(w.Key), func(t *testing.T) {
@@ -556,5 +556,34 @@ func TestAllShippedWorldsUnpackAndLoadViaLoadShipped(t *testing.T) {
 				t.Fatalf("reloaded Personas mismatch for %s", w.Key)
 			}
 		})
+	}
+}
+
+func TestStaticImageReaderReadsAcrossDataDirsInOrder(t *testing.T) {
+	t.Parallel()
+	dir1 := t.TempDir()
+	dir2 := t.TempDir()
+	for _, d := range []struct {
+		root, rel, body string
+	}{
+		{dir1, "images/shared.png", "FIRST"},
+		{dir2, "images/shared.png", "SECOND"},
+		{dir2, "images/extra.png", "EXTRA"},
+	} {
+		full := filepath.Join(d.root, filepath.FromSlash(d.rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(d.body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	reader := datafiles.NewStaticImageReader([]string{dir1, dir2})
+	if data, ok, err := reader.ReadStaticImage("data/images/shared.png"); err != nil || !ok || string(data) != "FIRST" {
+		t.Fatalf("shared.png = (%q, %v, %v), want FIRST", data, ok, err)
+	}
+	if data, ok, err := reader.ReadStaticImage("data/images/extra.png"); err != nil || !ok || string(data) != "EXTRA" {
+		t.Fatalf("extra.png = (%q, %v, %v), want EXTRA", data, ok, err)
 	}
 }

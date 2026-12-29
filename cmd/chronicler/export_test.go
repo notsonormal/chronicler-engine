@@ -68,10 +68,10 @@ func TestExportCLI(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "cli.db")
 	dataDir := "../../data"
 	app, err := bootstrap.Build(t.Context(), bootstrap.Config{
-		DataDir: dataDir,
-		DBPath:  dbPath,
-		World:   "death_flag",
-		Persona: "leon_blackwood",
+		DataDirs: []string{dataDir},
+		DBPath:   dbPath,
+		World:    "death_flag",
+		Persona:  "leon_blackwood",
 	})
 	if err != nil {
 		t.Fatalf("bootstrap.Build: %v", err)

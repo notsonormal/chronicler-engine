@@ -91,7 +91,7 @@ func unpackWorldZipToDir(t *testing.T, raw []byte, dir string) {
 func seedRichExportableWorld(a *harness.App, key ident.WorldKey) {
 	a.T.Helper()
 	ctx := context.Background()
-	if err := os.WriteFile(filepath.Join(a.DataDir, "images", "room_banner.png"), testPNGBytes, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(a.DataDirs[0], "images", "room_banner.png"), testPNGBytes, 0o644); err != nil {
 		a.T.Fatal(err)
 	}
 

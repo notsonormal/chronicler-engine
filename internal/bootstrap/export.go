@@ -19,8 +19,8 @@ import (
 
 // ExportConfig configures a read-only Game export or Game listing.
 type ExportConfig struct {
-	// DataDir holds the shipped authored data overlaid under stored user edits.
-	DataDir string
+	// DataDirs holds the ordered shipped authored data overlaid under stored user edits.
+	DataDirs []string
 	// DBPath is the existing SQLite database file, opened strictly read-only.
 	DBPath string
 	// Game is a positive numeric Game ID or "active". Unused when List is true.
@@ -35,10 +35,10 @@ type GameList struct {
 	GameIDs      []ident.GameID `json:"game_ids"`
 }
 
-func openReadOnlyStore(ctx context.Context, dataDir, dbPath string) (ports.Store, error) {
-	shipped, err := datafiles.LoadShipped(os.DirFS(dataDir))
+func openReadOnlyStore(ctx context.Context, dataDirs []string, dbPath string) (ports.Store, error) {
+	shipped, err := datafiles.LoadShippedDirs(dataDirs)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", dataDir, err)
+		return nil, err
 	}
 	st, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{
 		Shipped: shipped,
@@ -73,7 +73,7 @@ func Export(ctx context.Context, cfg ExportConfig) ([]byte, error) {
 	if _, err := os.Stat(cfg.DBPath); err != nil {
 		return nil, fmt.Errorf("open the database: %w", err)
 	}
-	st, err := openReadOnlyStore(ctx, cfg.DataDir, cfg.DBPath)
+	st, err := openReadOnlyStore(ctx, cfg.DataDirs, cfg.DBPath)
 	if err != nil {
 		return nil, err
 	}

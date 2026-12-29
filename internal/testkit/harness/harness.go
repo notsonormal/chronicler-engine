@@ -95,10 +95,8 @@ type App struct {
 	Store      ports.Store
 	Faults     *Faults
 	Game       ident.GameID // the Game that New made; 0 with NoGame
-	// DataDir holds images/a.png, served at /data/images/a.png.
-	DataDir       string
-	SeedDirs      []string
-	SeedDirBase   string
+	// DataDirs holds ordered data folders; DataDirs[0] starts with images/a.png, served at /data/images/a.png.
+	DataDirs      []string
 	Env           map[string]string
 	obs           *observer
 	extraObs      observe.Observer
@@ -125,8 +123,7 @@ type options struct {
 	extraObs      observe.Observer
 	wrapJobModel  func(jobspec.Model) jobspec.Model
 	log           *slog.Logger
-	seedDirs      []string
-	seedDirBase   string
+	extraDataDirs []string
 }
 
 type Option func(*options)
@@ -168,16 +165,8 @@ func WithWrapJobModel(wrap func(jobspec.Model) jobspec.Model) Option {
 	return func(o *options) { o.wrapJobModel = wrap }
 }
 
-func WithSeedDir(dir string) Option {
-	return func(o *options) { o.seedDirs = append(o.seedDirs, dir) }
-}
-
-// So tests can mount /<relDir>/images/ without changing the process working directory.
-func WithRelativeSeedDir(baseDir, relDir string) Option {
-	return func(o *options) {
-		o.seedDirBase = baseDir
-		o.seedDirs = append(o.seedDirs, relDir)
-	}
+func WithDataDir(dir string) Option {
+	return func(o *options) { o.extraDataDirs = append(o.extraDataDirs, dir) }
 }
 
 // Call it inside a synctest bubble when the test runs a model call past a timeout.
@@ -207,8 +196,6 @@ func New(t *testing.T, opts ...Option) *App {
 		autoplayPause: o.autoplayPause,
 		extraObs:      o.extraObs,
 		wrapJobModel:  o.wrapJobModel,
-		SeedDirs:      append([]string(nil), o.seedDirs...),
-		SeedDirBase:   o.seedDirBase,
 		log:           log,
 	}
 	store, err := memstore.Open(ports.Options{
@@ -225,13 +212,14 @@ func New(t *testing.T, opts ...Option) *App {
 	}
 	a.Store = store
 	a.wrapped = a.Faults.wrap(store)
-	a.DataDir = t.TempDir()
-	if err := os.MkdirAll(a.DataDir+"/images", 0o755); err != nil {
+	primaryDataDir := t.TempDir()
+	if err := os.MkdirAll(primaryDataDir+"/images", 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(a.DataDir+"/images/a.png", []byte("PNG"), 0o644); err != nil {
+	if err := os.WriteFile(primaryDataDir+"/images/a.png", []byte("PNG"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	a.DataDirs = append([]string{primaryDataDir}, o.extraDataDirs...)
 	var files fs.FS = fstest.MapFS{
 		"index.html": {Data: []byte("<html>shell</html>")},
 		"app.js":     {Data: []byte("1+1")},
@@ -284,9 +272,7 @@ func (a *App) wire() {
 		WrapJobModel: a.wrapJobModel,
 		TextChecker:  a.textChecker,
 		Assets:       a.assets,
-		DataDir:      a.DataDir,
-		SeedDirs:     a.SeedDirs,
-		SeedDirBase:  a.SeedDirBase,
+		DataDirs:     a.DataDirs,
 	})
 	if err != nil {
 		a.T.Fatal(err)

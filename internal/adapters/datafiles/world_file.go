@@ -437,26 +437,18 @@ func encodeObjectiveDTOs(in []world.Objective) []objectiveDTO {
 	return out
 }
 
-// StaticImageReader reads image files referenced as data/images/... from configured data and seed roots.
+// StaticImageReader reads image files referenced as data/images/... from configured data folders in order.
 type StaticImageReader struct {
 	roots []string
 }
 
-// NewStaticImageReader constructs a StaticImageReader over dataDir and seedDirs (matching HTTP image serving).
-func NewStaticImageReader(dataDir string, seedDirs []string, seedDirBase string) StaticImageReader {
+// NewStaticImageReader constructs a StaticImageReader over ordered dataDirs (matching HTTP image serving).
+func NewStaticImageReader(dataDirs []string) StaticImageReader {
 	var roots []string
-	if dataDir != "" {
-		roots = append(roots, filepath.Join(dataDir, "images"))
-	}
-	for _, dir := range seedDirs {
-		if dir == "" {
-			continue
+	for _, dir := range dataDirs {
+		if dir != "" {
+			roots = append(roots, filepath.Join(dir, "images"))
 		}
-		resolved := dir
-		if seedDirBase != "" && !filepath.IsAbs(dir) {
-			resolved = filepath.Join(seedDirBase, dir)
-		}
-		roots = append(roots, filepath.Join(resolved, "images"))
 	}
 	return StaticImageReader{roots: roots}
 }

@@ -25,7 +25,7 @@ func TestExportCreatesNoFolderOrDatabase(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	dbPath := filepath.Join(root, "missing", "nested", "nope.db")
-	if _, err := bootstrap.Export(context.Background(), bootstrap.ExportConfig{DataDir: "../../data", DBPath: dbPath, List: true}); err == nil {
+	if _, err := bootstrap.Export(context.Background(), bootstrap.ExportConfig{DataDirs: []string{"../../data"}, DBPath: dbPath, List: true}); err == nil {
 		t.Fatal("want an error for a missing database")
 	}
 	if _, err := os.Stat(filepath.Join(root, "missing")); !os.IsNotExist(err) {
@@ -169,7 +169,7 @@ func TestExportAndListGames(t *testing.T) {
 		t.Fatalf("read before: %v", err)
 	}
 
-	listRaw, err := bootstrap.Export(ctx, bootstrap.ExportConfig{DataDir: dataDir, DBPath: dbPath, List: true})
+	listRaw, err := bootstrap.Export(ctx, bootstrap.ExportConfig{DataDirs: []string{dataDir}, DBPath: dbPath, List: true})
 	if err != nil {
 		t.Fatalf("Export list: %v", err)
 	}
@@ -184,7 +184,7 @@ func TestExportAndListGames(t *testing.T) {
 		t.Fatalf("GameIDs = %v, want [%d %d]", list.GameIDs, g1, g2)
 	}
 
-	raw, err := bootstrap.Export(ctx, bootstrap.ExportConfig{DataDir: dataDir, DBPath: dbPath, Game: g1.String()})
+	raw, err := bootstrap.Export(ctx, bootstrap.ExportConfig{DataDirs: []string{dataDir}, DBPath: dbPath, Game: g1.String()})
 	if err != nil {
 		t.Fatalf("Export g1: %v", err)
 	}
@@ -217,7 +217,7 @@ func TestExportAndListGames(t *testing.T) {
 		t.Fatalf("card_changes=%d llm_messages=%d, want 2 and 1", len(exp.CardChanges), len(exp.LLMMessages))
 	}
 
-	activeRaw, err := bootstrap.Export(ctx, bootstrap.ExportConfig{DataDir: dataDir, DBPath: dbPath, Game: "active"})
+	activeRaw, err := bootstrap.Export(ctx, bootstrap.ExportConfig{DataDirs: []string{dataDir}, DBPath: dbPath, Game: "active"})
 	if err != nil {
 		t.Fatalf("Export active: %v", err)
 	}
@@ -229,11 +229,11 @@ func TestExportAndListGames(t *testing.T) {
 		t.Fatalf("active export Game.ID = %d, want %d", activeExp.Game.ID, g2)
 	}
 
-	if _, err := bootstrap.Export(ctx, bootstrap.ExportConfig{DataDir: dataDir, DBPath: dbPath, Game: "999"}); err == nil {
+	if _, err := bootstrap.Export(ctx, bootstrap.ExportConfig{DataDirs: []string{dataDir}, DBPath: dbPath, Game: "999"}); err == nil {
 		t.Fatal("expected error for unknown Game ID")
 	}
 	missingDB := filepath.Join(t.TempDir(), "nope.db")
-	if _, err := bootstrap.Export(ctx, bootstrap.ExportConfig{DataDir: dataDir, DBPath: missingDB, Game: "1"}); err == nil {
+	if _, err := bootstrap.Export(ctx, bootstrap.ExportConfig{DataDirs: []string{dataDir}, DBPath: missingDB, Game: "1"}); err == nil {
 		t.Fatal("expected error for missing DB")
 	}
 	if _, err := os.Stat(missingDB); !os.IsNotExist(err) {

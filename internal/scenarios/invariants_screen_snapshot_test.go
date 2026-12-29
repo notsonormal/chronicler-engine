@@ -169,7 +169,7 @@ func TestScreenRendersOneConsistentEngineSnapshotAcrossTransition(t *testing.T) 
 				StoryMemory: harness.NoMemory{},
 				Observer:    notify,
 				Assets:      fstest.MapFS{"index.html": {Data: []byte("<html></html>")}},
-				DataDir:     t.TempDir(),
+				DataDirs:    []string{t.TempDir()},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -188,7 +188,7 @@ func TestScreenRendersOneConsistentEngineSnapshotAcrossTransition(t *testing.T) 
 				Reader:   views.NewReader(hookStore, counting),
 				Renderer: renderer,
 				Assets:   fstest.MapFS{"index.html": {Data: []byte("<html></html>")}},
-				DataDir:  t.TempDir(),
+				DataDirs: []string{t.TempDir()},
 			})
 			gate := make(chan struct{})
 			reply := tc.reply
@@ -282,7 +282,7 @@ func TestScreenRendersOneConsistentEngineSnapshotAcrossTransition(t *testing.T) 
 			StoryMemory: harness.NoMemory{},
 			Observer:    notify,
 			Assets:      fstest.MapFS{"index.html": {Data: []byte("<html></html>")}},
-			DataDir:     t.TempDir(),
+			DataDirs:    []string{t.TempDir()},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -301,7 +301,7 @@ func TestScreenRendersOneConsistentEngineSnapshotAcrossTransition(t *testing.T) 
 			Reader:   views.NewReader(raw, counting),
 			Renderer: renderer,
 			Assets:   fstest.MapFS{"index.html": {Data: []byte("<html></html>")}},
-			DataDir:  t.TempDir(),
+			DataDirs: []string{t.TempDir()},
 		})
 		gate := make(chan struct{})
 		mdl.Queue("narration", mock.Reply{Text: "You look around.", Gate: gate})

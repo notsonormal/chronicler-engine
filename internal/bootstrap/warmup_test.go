@@ -70,12 +70,13 @@ func warmUpConfig(t *testing.T, mode string) (cfg bootstrap.Config, marker strin
 	marker = filepath.Join(dir, "started")
 	cfg = config(t)
 	cfg.Addr = "127.0.0.1:0"
-	cfg.DataDir = mockData(t)
+	mockDir := mockData(t)
+	cfg.DataDirs = []string{mockDir}
 	cfg.TextCheckerBin = filepath.Join(dir, "harper-ls")
 	if err := os.WriteFile(cfg.TextCheckerBin, []byte("#!/bin/sh\ntouch "+marker+"\nexit 1\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	setStoredTextCheckMode(t, cfg.DataDir, mode)
+	setStoredTextCheckMode(t, mockDir, mode)
 	return cfg, marker
 }
 

@@ -97,7 +97,7 @@ func TestEveryShippedWorldExportsFromSQLiteAndPKGirlPlaysOnFreshInstall(t *testi
 	sig := newStepSignal()
 	dstCfg := bootstrap.Config{
 		Addr:     "127.0.0.1:0",
-		DataDir:  minimalEmptyDataDir(t),
+		DataDirs: []string{minimalEmptyDataDir(t)},
 		DBPath:   filepath.Join(t.TempDir(), "fresh.sqlite"),
 		World:    "placeholder",
 		Persona:  "traveler",

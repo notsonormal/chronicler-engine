@@ -29,7 +29,7 @@ func runEngine(t *testing.T, mockScript string) string {
 	t.Helper()
 	cfg := config(t)
 	cfg.Addr = "0.0.0.0:0"
-	cfg.DataDir = mockData(t)
+	cfg.DataDirs = []string{mockData(t)}
 	if mockScript != "" {
 		cfg.MockScript = filepath.Join(t.TempDir(), "script.json")
 		if err := os.WriteFile(cfg.MockScript, []byte(mockScript), 0o600); err != nil {

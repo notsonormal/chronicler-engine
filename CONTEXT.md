@@ -307,6 +307,12 @@ _Avoid_: Trigger context
 One lasting edit to a Character or Persona card in one Game, replacing a passage or adding a relationship line. A writer change belongs to one Swipe, and only the memory writer writes card changes today.
 _Avoid_: Card delta, trait edit
 
+### Startup
+
+**Instance file**:
+A JSON file passed at startup that configures one running server instance: its listen address, storage mode, database, ordered data folders, starting World and Persona, and whether prompts may be stored. It is separate from the Settings record in the database and `data/settings.json`.
+_Avoid_: Instance settings, settings file
+
 ## Deprecated Terms
 
 **Turn**:

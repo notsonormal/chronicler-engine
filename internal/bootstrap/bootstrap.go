@@ -29,17 +29,21 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
 )
 
-// Config is what the command line decides.
+// Config is what the command line and optional Instance file decide.
 type Config struct {
 	// Addr is the address to listen on, `host:port`.
 	Addr string
-	// DataDir holds the authored data (`worlds/`, `personas/`, …) and `images/`.
-	DataDir string
+	// StorageMode names the storage backend (`"sqlite"` is supported). Empty defaults to SQLite.
+	StorageMode StorageMode
+	// DataDirs holds ordered folders of authored data (`worlds/`, `personas/`, …) and `images/`.
+	DataDirs []string
 	// DBPath is the SQLite file.
 	DBPath string
 	// World and Persona choose the Game that the server starts on.
 	World   string
 	Persona string
+	// StorePrompts controls whether prompt and reply bodies may be stored. Nil defaults to true.
+	StorePrompts *bool
 	// Env reads the environment, for the API keys. Nil reads the process's.
 	Env calls.Env
 	// MockScript is the file of the scripted model that a Connection of the Mock provider
@@ -60,9 +64,11 @@ type Config struct {
 
 // DefaultConfig is the config of a server started with no flags.
 func DefaultConfig() Config {
+	storePrompts := true
 	return Config{
-		Addr: "0.0.0.0:3000", DataDir: "data", DBPath: "db/chronicler.sqlite",
-		World: "", Persona: "leon_blackwood",
+		Addr: "0.0.0.0:3000", StorageMode: StorageSQLite,
+		DataDirs: []string{"data"}, DBPath: "db/chronicler.sqlite",
+		World: "", Persona: "leon_blackwood", StorePrompts: &storePrompts,
 	}
 }
 
@@ -126,11 +132,14 @@ func modelFor(client *llm.Client, scripted ports.Model) calls.Models {
 	}
 }
 
-// Build opens the database with shipped data from the data folder, wires the engine, and boots the Game.
+// Build opens the database with shipped data from the data folders, wires the engine, and boots the Game.
 func Build(ctx context.Context, cfg Config) (*App, error) {
-	shipped, err := datafiles.LoadShipped(os.DirFS(cfg.DataDir))
+	if err := validateStorageMode(cfg.StorageMode); err != nil {
+		return nil, err
+	}
+	shipped, err := datafiles.LoadShippedDirs(cfg.DataDirs)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", cfg.DataDir, err)
+		return nil, err
 	}
 	log := cfg.Log
 	if log == nil {
@@ -172,7 +181,8 @@ func Build(ctx context.Context, cfg Config) (*App, error) {
 		GameLifeObserver: cfg.GameLifeObserver,
 		TextChecker:      checker,
 		Assets:           assets.Files,
-		DataDir:          cfg.DataDir,
+		DataDirs:         cfg.DataDirs,
+		StorePrompts:     cfg.StorePrompts,
 	})
 	if err != nil {
 		_ = store.Close()
