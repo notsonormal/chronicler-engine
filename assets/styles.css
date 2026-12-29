@@ -733,7 +733,7 @@ body {
 }
 
 .room-map-svg .room-map-route-line.exit {
-    stroke-dasharray: 4 3;
+    stroke-dasharray: 3 2;
 }
 
 .room-map-svg .room-map-route-head {

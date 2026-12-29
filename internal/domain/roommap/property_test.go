@@ -101,6 +101,16 @@ func randomMap(rt *rapid.T) generatedMap {
 			st.CurrentRoomID = ident.RoomID(fmt.Sprintf("added%d", rapid.IntRange(0, addedCount-1).Draw(rt, "currentAddedPick")))
 		}
 	}
+	if len(regions) > 1 && rapid.Bool().Draw(rt, "a travel exit") {
+		here := 0
+		for ri, region := range regions {
+			if region.ID == roomRegions[current] {
+				here = ri
+			}
+		}
+		regions[here].TravelRoom = current
+		w.Objectives[0].Place = string(regions[(here+1)%len(regions)].ID)
+	}
 	return generatedMap{world: w, states: []story.SwipeState{st}}
 }
 
@@ -315,7 +325,8 @@ func TestPropertyTheRouteLeadsFromTheCurrentRoomToEachHighlightThatWaysReach(t *
 			}
 		}
 		for _, r := range m.Rooms {
-			if r.Highlight && reached[r.ID] && !onRoute[r.ID] {
+			named := r.TravelExit || slices.ContainsFunc(g.world.Objectives, func(o world.Objective) bool { return o.Place == string(r.ID) })
+			if r.Highlight && named && reached[r.ID] && !onRoute[r.ID] {
 				rt.Fatalf("no route to %s: %+v", r.ID, m.Ways)
 			}
 		}

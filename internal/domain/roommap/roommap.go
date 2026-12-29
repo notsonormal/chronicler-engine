@@ -292,7 +292,8 @@ func (a atlas) draw(area, visible []int) ([]Room, []Way) {
 }
 
 // ways lists the shortest routes from the current Room to the highlights first, from the
-// near ways to the far ones, and then the other ways.
+// near ways to the far ones, and then the other ways. A Region with several highlighted
+// Rooms gets one route, to the nearest of them.
 func (a atlas) ways(visible []int) []Way {
 	joined := slices.DeleteFunc(pairs(a.links), func(p [2]int) bool {
 		return !slices.Contains(visible, p[0]) || !slices.Contains(visible, p[1])
@@ -311,8 +312,15 @@ func (a atlas) ways(visible []int) []Way {
 		}
 	}
 	onRoute := map[int]bool{}
+	led := map[ident.RegionID]bool{}
 	for _, room := range reached {
-		if a.highlighted(a.rooms[room]) {
+		r := a.rooms[room]
+		if !a.highlighted(r) {
+			continue
+		}
+		asRegion := !r.exit && !a.highlight[string(r.id)]
+		if !asRegion || !led[r.region] {
+			led[r.region] = led[r.region] || asRegion
 			for ; room != here; room = cameFrom[room] {
 				onRoute[room] = true
 			}

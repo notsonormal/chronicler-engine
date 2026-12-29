@@ -228,7 +228,7 @@
     if (!length) return;
     const ux = (tip.x - start.x) / length;
     const uy = (tip.y - start.y) / length;
-    const head = Math.min(ARROW, length);
+    const head = Math.min(ARROW, Math.max(length * 0.55, Math.min(6, length)));
     const neck = { x: tip.x - ux * head, y: tip.y - uy * head };
     const side = head * 0.65;
     g.appendChild(svgElement("line", {

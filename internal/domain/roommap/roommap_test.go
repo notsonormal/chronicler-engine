@@ -681,3 +681,24 @@ func TestAHighlightedAreaIsAnExitOfTheRoomToTravelFrom(t *testing.T) {
 		}
 	})
 }
+
+func TestARegionAsPlaceGetsOneRouteToItsNearestRoom(t *testing.T) {
+	t.Parallel()
+	w := testWorld(
+		region("cellar", "Cellar", false, room("deep", "Deep", false, map[string]ident.RoomID{"up": "street"})),
+		region("bridge", "Bridge", false,
+			room("street", "Street", false, map[string]ident.RoomID{"north": "bar", "east": "alley"}),
+			room("bar", "Bar", false, nil), room("alley", "Alley", false, nil)),
+	)
+	w.Objectives = []world.Objective{{Key: "o", Place: "bridge"}}
+	got := roommap.Build(w, []story.SwipeState{state("deep", story.ObjectiveProgress{"o": {Status: story.ObjectiveCurrent}})})
+	var route []roommap.Way
+	for _, way := range got.Ways {
+		if way.Route {
+			route = append(route, way)
+		}
+	}
+	if want := []roommap.Way{{From: "deep", To: "street", Route: true}}; !reflect.DeepEqual(route, want) {
+		t.Errorf("route = %+v, want %+v", route, want)
+	}
+}
