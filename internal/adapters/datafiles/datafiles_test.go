@@ -502,7 +502,7 @@ func TestThePKGirlHidesPlacesAndNamesThePlacesOfItsObjectives(t *testing.T) {
 		}
 	}
 	wantPlaces := map[ident.ObjectiveKey]string{
-		"the_helicopter": "mall_front", "the_chase": "langston_bridge", "the_small_window": "alley_east",
+		"the_helicopter": "mall_front", "the_chase": "langston_bridge",
 		"away_from_the_grey_building": "monikas_house", "ethan_and_rosa": "ethans_building",
 		"the_plaza": "plaza_district", "home_for_dinner": "monikas_house",
 		"the_valley_road": "wautomec_valley", "the_roof": "top_of_the_silo",

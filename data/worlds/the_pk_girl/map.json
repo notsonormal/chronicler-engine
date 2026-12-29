@@ -117,7 +117,7 @@
             },
             {
                 "id": "grey_building",
-                "name": "The Grey Building and its Cellar",
+                "name": "The Grey Building",
                 "travel_room": "roadside",
                 "rooms": [
                     {
