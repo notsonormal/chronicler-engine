@@ -262,7 +262,7 @@ func New(t *testing.T, opts ...Option) *App {
 	a.wire()
 	t.Cleanup(func() {
 		a.Engine.Close()
-		// The testing package keeps this function until the whole package ends.
+		// The testing package can keep this function, and so the app, until the whole package ends.
 		a = nil
 	})
 	if !o.noGame {

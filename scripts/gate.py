@@ -161,9 +161,9 @@ def _format_check() -> None:
 
 
 def _lint_env() -> dict[str, str]:
-    # With a cold cache, GOGC=400 takes lint from 81 s to 47 s, and the limit takes its peak from
-    # 2.9 GB to 1.2 GB. Other steps keep Go's defaults: GOGC=400 doubles the memory of the race
-    # tests and saves them no time.
+    # With a cold cache, GOGC=400 cuts lint from 81 s to 47 s, and GOMEMLIMIT cuts its peak memory
+    # from 2.9 GB to 1.2 GB. Other steps keep Go's defaults: GOGC=400 doubles the memory of the
+    # race tests and saves them no time.
     return {"GOGC": "400", "GOMEMLIMIT": "1200MiB", **os.environ}
 
 

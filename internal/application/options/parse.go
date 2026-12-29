@@ -20,7 +20,7 @@ var (
 	reOptionOpen   = regexp.MustCompile(`(?i)<(?:Option|Suggestion)>`)
 	reOptionClose  = regexp.MustCompile(`(?i)</(?:Option|Suggestion)>`)
 	reNumberedLine = regexp.MustCompile(`(?m)^\s*\d+[.)]\s+(.+?)\s*$`)
-	reOptionPrefix = regexp.MustCompile(`(?im)(?:option|suggestion)\s+\d+\s*:\s*(.+?)\s*$`)
+	reOptionPrefix = regexp.MustCompile(`(?im)^[\s*_#>-]*(?:option|suggestion)\s+\d+\s*:\s*(.+?)\s*$`)
 )
 
 // Count returns the preset's OptionCount, or DefaultCount when unset.

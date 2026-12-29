@@ -136,10 +136,22 @@ func TestParseShapes(t *testing.T) {
 			want:  []string{"First option", "Second option", "Third option"},
 		},
 		{
-			name:     "lone unclosed suggestion tag falls back to numbered list",
+			name:     "lone unclosed option tag falls back to numbered list",
 			response: "Use <Option> tags:\n1. Left\n2. Right",
 			count:    3,
 			want:     []string{"Left", "Right"},
+		},
+		{
+			name:     "bulleted option prefixes",
+			response: "- Option 1: Left\n- Option 2: Right",
+			count:    3,
+			want:     []string{"Left", "Right"},
+		},
+		{
+			name:     "option named inside a sentence is not an offered option",
+			response: "I think option 2: the gate, is the wisest.",
+			count:    3,
+			want:     nil,
 		},
 	}
 	for _, tc := range cases {
