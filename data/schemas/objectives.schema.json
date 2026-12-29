@@ -27,7 +27,7 @@
         "minLength": 1
       },
       "place": {
-        "description": "Optional id of a Room or a Region of the World's map that the Room map shows once the Objective has started, and highlights while it is current.",
+        "description": "Optional id of a Room or a Region of the World's map. The Room map shows it once the Objective has started, and highlights it while the Objective is current and the Persona is elsewhere. A Region's own hidden Rooms stay hidden.",
         "type": "string",
         "minLength": 1
       },

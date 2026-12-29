@@ -520,7 +520,7 @@ body {
 
 .room-box {
     flex: none;
-    height: 260px;
+    height: min(260px, 55%);
     min-width: 0;
     min-height: 0;
     display: flex;
@@ -664,24 +664,13 @@ body {
 
 .room-map-view[data-drag] {
     cursor: grab;
+    touch-action: none;
     user-select: none;
     -webkit-user-select: none;
     mask-image:
         linear-gradient(90deg, transparent, var(--color-bg-primary) var(--l), var(--color-bg-primary) calc(100% - var(--r)), transparent),
         linear-gradient(transparent, var(--color-bg-primary) var(--t), var(--color-bg-primary) calc(100% - var(--b)), transparent);
     mask-composite: intersect;
-}
-
-.room-map-view[data-drag="x"] {
-    touch-action: pan-y;
-}
-
-.room-map-view[data-drag="y"] {
-    touch-action: pan-x;
-}
-
-.room-map-view[data-drag="both"] {
-    touch-action: none;
 }
 
 .room-map-view.held {
@@ -741,7 +730,8 @@ body {
 
 .room-map-also {
     flex: none;
-    padding: 0 6px 4px;
+    margin-bottom: 4px;
+    padding: 0 6px;
     font-size: var(--font-size-small);
     line-height: 14px;
     color: var(--color-text-muted);
@@ -759,7 +749,7 @@ body {
 }
 
 .image-container.character-portrait {
-    --size: min(var(--most), max(min(100cqw, 100cqh / var(--people) - var(--gap)), min((100cqw - var(--gap)) / 2, 100cqh / var(--rows) - var(--gap))));
+    --size: min(var(--most), max(48px, min(100cqw, 100cqh / var(--people) - var(--gap)), min((100cqw - var(--gap)) / 2, 100cqh / var(--rows) - var(--gap))));
     container-type: size;
     position: relative;
     display: block;
@@ -2365,6 +2355,7 @@ input[type="checkbox"]:focus {
     position: sticky;
     bottom: 0;
     background: var(--color-bg-secondary);
+    box-shadow: 0 -8px 8px var(--color-bg-secondary);
     padding-top: var(--spacing-sm);
 }
 
@@ -2743,10 +2734,10 @@ input[type="checkbox"]:focus {
     line-height: 1.45;
 }
 
-@media (max-width: 768px), (max-height: 500px) {
+@media (max-width: 768px) {
     .main-container {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr) 162px;
+        grid-template-rows: minmax(0, 1fr) min(162px, 45%);
     }
 
     .story-log {
@@ -2820,11 +2811,12 @@ input[type="checkbox"]:focus {
         grid-row: 2;
         border-left: 1px solid var(--color-border);
     }
+}
 
+@media (max-width: 768px), (max-height: 500px) {
     .room-map-also {
-        max-height: calc(2 * 14px + 4px);
-        overflow-x: hidden;
-        overflow-y: auto;
+        max-height: calc(2 * 14px);
+        overflow: hidden auto;
     }
 }
 

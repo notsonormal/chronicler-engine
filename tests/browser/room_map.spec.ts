@@ -107,7 +107,7 @@ function prepareLongRoomName(dir: string): void {
   const map = JSON.parse(readFileSync(path, "utf8"));
   for (const region of map.overworld.regions) {
     for (const room of region.rooms) {
-      if (room.id === "front_gates") room.name = LONG_ROOM_NAME;
+      if (room.id === "gardens") room.name = LONG_ROOM_NAME;
     }
   }
   writeFileSync(path, JSON.stringify(map));
@@ -172,6 +172,18 @@ async function mapCentreOffset(page: Page): Promise<{ dx: number; dy: number }> 
       dy: Math.abs(here.top + here.height / 2 - (view.top + view.height / 2)),
     };
   });
+}
+
+/** Waits until the map is drawn for the size that its view has now. */
+async function mapFitsItsView(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const width = document.querySelector(".room-map-svg")?.getAttribute("width");
+        return width === String(document.querySelector(".room-map")!.clientWidth);
+      }),
+    )
+    .toBe(true);
 }
 
 // [docs/specs/browser_visual_sidebar.md] SCENARIO: 1
@@ -266,7 +278,7 @@ test("a map larger than the box can be dragged with mouse, touch and arrow keys,
 
   const view = page.locator(".room-map-view[data-drag]");
   await expect(view).toHaveAttribute("data-drag", "x");
-  expect(await view.evaluate((element) => getComputedStyle(element).touchAction)).toBe("pan-y");
+  expect(await view.evaluate((element) => getComputedStyle(element).touchAction)).toBe("none");
   const box = (await view.boundingBox())!;
   const start = await mapShift(page);
   expect(start.x).toBeGreaterThan(-1000);
@@ -348,23 +360,14 @@ test("the map opens centred on the current Room and centres again after a move",
   const engine = await launch({ narration: [{ text: "You walk east." }], quantifier: [{ text: `{"characters_present":[],"movement":{"destination":"Room Four"}}` }] }, { prepareData: prepareWideChain });
   await openWithGame(page, engine, "redmist_estate", "julian");
 
-  const centreOffset = () =>
-    page.evaluate(() => {
-      const view = document.querySelector(".room-map-view")!.getBoundingClientRect();
-      const here = document.querySelector(".room-map-svg .room-box-mark.here")!.getBoundingClientRect();
-      return {
-        dx: Math.abs(here.left + here.width / 2 - (view.left + view.width / 2)),
-        dy: Math.abs(here.top + here.height / 2 - (view.top + view.height / 2)),
-      };
-    });
-  const before = await centreOffset();
+  const before = await mapCentreOffset(page);
   expect(before.dx).toBeLessThan(1.5);
   expect(before.dy).toBeLessThan(1.5);
 
   await sendAction(page, "go east");
   await expect(page.locator(".room-map-room[data-here]")).toHaveAttribute("data-room-id", "r4");
-  await expect.poll(async () => (await centreOffset()).dx).toBeLessThan(1.5);
-  const after = await centreOffset();
+  await expect.poll(async () => (await mapCentreOffset(page)).dx).toBeLessThan(1.5);
+  const after = await mapCentreOffset(page);
   expect(after.dy).toBeLessThan(1.5);
 });
 
@@ -489,6 +492,10 @@ test("the portraits are at most 150 px in two columns, smaller only when height 
   expect(smallLabel.paddingTop).toBeLessThan(8);
   expect(smallLabel.paddingBottom).toBeLessThan(3);
   expect(smallLabel.height).toBeLessThan(phone!.height * 0.5);
+
+  await second.setViewportSize({ width: 1280, height: 501 });
+  await expect.poll(() => second.evaluate(() => window.innerHeight)).toBe(501);
+  expect((await second.locator(".character-portrait").first().boundingBox())!.width).toBeGreaterThanOrEqual(47.5);
   await second.close();
 });
 
@@ -497,7 +504,7 @@ test("on a phone the box sits beside the portraits with the tabs at the left edg
   await openDashboard(page, await launch());
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(390);
-  await expect(page.locator(".room-map-svg").first()).toBeVisible();
+  await mapFitsItsView(page);
 
   const look = await page.evaluate(() => {
     const log = document.getElementById("story-log")!.getBoundingClientRect();
@@ -568,7 +575,7 @@ test("the Room map labels are 14 px on a desktop and at least 13 px on a phone, 
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(390);
-  await expect.poll(() => page.locator(".room-map-svg").first().isVisible()).toBe(true);
+  await mapFitsItsView(page);
   const phone = await labelLook();
   for (const label of phone) {
     expect(label.attr).toBeGreaterThanOrEqual(13);
@@ -758,7 +765,7 @@ test("long Room names wrap inside the view, rows grow, and The PK Girl names sta
   for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(viewport.width);
-    await expect.poll(() => page.locator(".room-map-svg").first().isVisible()).toBe(true);
+    await mapFitsItsView(page);
     const look = await longLabels();
     const long = look.labels.find((label) => label.joined === LONG_ROOM_NAME);
     expect(long, `long Room label at ${viewport.width}`).toBeTruthy();
@@ -769,6 +776,8 @@ test("long Room names wrap inside the view, rows grow, and The PK Girl names sta
       expect(label.inside, `${label.joined} at ${viewport.width}`).toBe(true);
       expect(label.boxWidth).toBeLessThanOrEqual(look.viewWidth + 0.5);
     }
+    const oneLine = look.labels.filter((label) => label.lines.length === 1).map((label) => label.rowHeight);
+    expect(Math.max(...oneLine) - Math.min(...oneLine)).toBeLessThan(0.5);
     const tallest = look.rowHeights.find((row) => row.row === long!.row)!.height;
     const others = look.rowHeights.filter((row) => row.row !== long!.row).map((row) => row.height);
     expect(others.length).toBeGreaterThan(0);
@@ -837,7 +846,7 @@ test("the places line wraps a long place name and scrolls within two rows on a p
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(390);
-  await expect.poll(() => page.locator(".room-map-svg").first().isVisible()).toBe(true);
+  await mapFitsItsView(page);
   const phone = await page.evaluate(() => {
     const also = document.querySelector(".room-map-also")!;
     const view = document.querySelector(".room-map-view")!.getBoundingClientRect();
@@ -867,48 +876,28 @@ test("the places line wraps a long place name and scrolls within two rows on a p
 });
 
 // [docs/specs/browser_visual_sidebar.md] SCENARIO: 20
-test("a phone on its side uses the phone layout without shrinking the portraits to nothing", needsLayout, async ({ page, launch }) => {
+test("a phone on its side keeps room for the story, the map and the portraits", needsLayout, async ({ page, launch }) => {
   await openDashboard(page, await launch());
-  await page.setViewportSize({ width: 812, height: 375 });
-  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(812);
-  await expect.poll(() => page.locator(".room-map-svg").first().isVisible()).toBe(true);
-  const look = await page.evaluate(() => {
-    const log = document.getElementById("story-log")!.getBoundingClientRect();
-    const sidebar = document.querySelector(".visual-sidebar")!.getBoundingClientRect();
-    const box = document.querySelector(".room-box")!.getBoundingClientRect();
-    const tabs = document.querySelector(".room-box-tabs")!.getBoundingClientRect();
-    const portraits = document.querySelector(".character-portraits")!.getBoundingClientRect();
-    const map = document.querySelector(".room-map-view")!.getBoundingClientRect();
-    const portrait = document.querySelector(".character-portrait")!.getBoundingClientRect();
-    return {
-      storyAbove: log.bottom <= sidebar.top + 0.5,
-      sidebarHeight: sidebar.height,
-      beside: box.right <= portraits.left + 0.5,
-      tabsLeft: tabs.left - box.left,
-      tabsTall: Math.abs(tabs.height - box.height),
-      tabDirection: getComputedStyle(document.querySelector(".room-box-tabs")!).flexDirection,
-      panelLeft: document.querySelector("#room-box-map")!.getBoundingClientRect().left,
-      tabsRight: tabs.right,
-      labels: Array.from(document.querySelectorAll(".room-map-svg text")).map((text) => Number(text.getAttribute("font-size"))),
-      mapHeight: map.height,
-      portrait: portrait.width,
-      overflow: document.documentElement.scrollWidth - window.innerWidth,
-    };
-  });
-  expect(look.storyAbove).toBe(true);
-  expect(Math.abs(look.sidebarHeight - 162)).toBeLessThan(1.5);
-  expect(look.beside).toBe(true);
-  expect(look.tabsLeft).toBeLessThanOrEqual(2);
-  expect(look.tabsTall).toBeLessThanOrEqual(1.5);
-  expect(look.panelLeft).toBeGreaterThanOrEqual(look.tabsRight - 0.5);
-  expect(look.tabDirection).toBe("column");
-  expect(await page.locator(".room-box [role=tablist]").getAttribute("aria-orientation")).toBe("vertical");
-  expect(look.labels.length).toBeGreaterThan(0);
-  for (const size of look.labels) expect(size).toBeGreaterThanOrEqual(13);
-  expect(look.mapHeight).toBeGreaterThan(60);
-  expect(look.portrait).toBeGreaterThan(30);
-  expect(look.portrait).toBeLessThanOrEqual(96.5);
-  expect(look.overflow).toBeLessThanOrEqual(0);
+  for (const width of [812, 667]) {
+    await page.setViewportSize({ width, height: 375 });
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
+    await mapFitsItsView(page);
+    const look = await page.evaluate(() => {
+      const height = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().height;
+      const here = document.querySelector(".room-map-svg .room-box-mark.here")!.getBoundingClientRect();
+      const view = document.querySelector(".room-map-view")!.getBoundingClientRect();
+      return {
+        story: height("#story-log"),
+        portrait: height(".character-portrait"),
+        hereInView: here.top >= view.top - 1 && here.bottom <= view.bottom + 1,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+    expect(look.story, `story at ${width}`).toBeGreaterThan(100);
+    expect(look.portrait, `portrait at ${width}`).toBeGreaterThan(48);
+    expect(look.hereInView, `current Room at ${width}`).toBe(true);
+    expect(look.overflow).toBeLessThanOrEqual(0);
+  }
 });
 
 // [docs/specs/browser_visual_sidebar.md] SCENARIO: 21
@@ -917,7 +906,7 @@ test("a touch drags a map that is taller than its box up and down on a phone", n
   await openWithGame(page, engine, "redmist_estate", "julian");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(390);
-  await expect.poll(() => page.locator(".room-map-svg").first().isVisible()).toBe(true);
+  await mapFitsItsView(page);
   const view = page.locator(".room-map-view[data-drag]");
   await expect(view).toHaveAttribute("data-drag", /both|y/);
 
@@ -937,4 +926,38 @@ test("a touch drags a map that is taller than its box up and down on a phone", n
   const up = await drag(-60);
   expect(up).toBeLessThan(down - 20);
   expect(await drag(200)).toBe(down);
+});
+
+// [docs/specs/browser_visual_sidebar.md] SCENARIO: 22
+test("a move during a drag ends the drag and centres the map on the new Room", needsLayout, async ({ page, launch }) => {
+  const engine = await launch(
+    { narration: [{ text: "You walk east." }], quantifier: [{ text: `{"characters_present":[],"movement":{"destination":"Room Four"}}` }] },
+    { prepareData: prepareWideChain },
+  );
+  await openWithGame(page, engine, "redmist_estate", "julian");
+  const box = (await page.locator(".room-map-view[data-drag]").boundingBox())!;
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 30, at.y);
+  await sendAction(page, "go east");
+  await expect(page.locator(".room-map-room[data-here]")).toHaveAttribute("data-room-id", "r4");
+  await expect.poll(async () => (await mapCentreOffset(page)).dx).toBeLessThan(1.5);
+  await page.mouse.move(at.x + 60, at.y);
+  expect((await mapCentreOffset(page)).dx).toBeLessThan(1.5);
+  await page.mouse.up();
+});
+
+// [docs/specs/browser_visual_sidebar.md] SCENARIO: 23
+test("the map keeps the keyboard focus across a screen load", needsLayout, async ({ page, launch }) => {
+  const engine = await launch({}, { prepareData: prepareWideChain });
+  await slowTheTimer(page);
+  await openWithGame(page, engine, "redmist_estate", "julian");
+  const view = page.locator(".room-map-view[data-drag]");
+  await view.focus();
+  const revision = await page.evaluate(() => document.documentElement.dataset.revision);
+  await bumpRevision(page, engine);
+  await askNow(page);
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.revision)).not.toBe(revision);
+  await expect(view).toBeFocused();
 });

@@ -2,7 +2,7 @@
   "use strict";
 
   const TAB_KEY = "chronicle.roomBoxTab";
-  const PHONE_QUERY = "(max-width: 768px), (max-height: 500px)";
+  const PHONE_QUERY = "(max-width: 768px)";
   const EDGE = 4;
   const FADE = 30;
   const KEY_STEP = 40;
@@ -188,7 +188,7 @@
       }
       const x = axis(nameWidths, width - EDGE * 2, X_TIGHT, X_ROOMY);
       const y = axis(rowHeights, height - EDGE * 2, Y_TIGHT, Y_ROOMY);
-      return { size: size, lineHeight: lineHeight, x: x, y: y, labels: labels, fits: x.fits && y.fits };
+      return { size: size, lineHeight: lineHeight, x: x, y: y, labels: labels, tallest: rowHeights, fits: x.fits && y.fits };
     }
     if (!phone) return planAt(14);
     const big = planAt(14);
@@ -199,7 +199,8 @@
     return map.rooms.map(function (room) {
       const x = plan.x.spans[room.col];
       const y = plan.y.spans[room.row];
-      return Object.assign({}, room, { l: x.at, w: x.size, t: y.at, h: y.size });
+      const h = y.size - (plan.tallest[room.row] - plan.labels.get(room.id).height);
+      return Object.assign({}, room, { l: x.at, w: x.size, t: y.at + (y.size - h) / 2, h: h });
     });
   }
 
@@ -266,7 +267,7 @@
   function drawMap(root) {
     const width = root.clientWidth;
     const also = root.querySelector(".room-map-also");
-    const height = root.clientHeight - (also ? also.offsetHeight : 0);
+    const height = root.clientHeight - (also ? also.offsetHeight + parseFloat(getComputedStyle(also).marginBottom) : 0);
     if (!width || !height) return;
     const map = readMap(root);
     let view = root.querySelector(".room-map-view");
@@ -296,6 +297,7 @@
     const range = { x: bounds(width, plan.x.total), y: bounds(height, plan.y.total) };
     const key = gameId + "/" + here.id;
     if (pan.key !== key) {
+      stopHeld(view);
       pan.key = key;
       pan.dragged = false;
       pan.x = 0;

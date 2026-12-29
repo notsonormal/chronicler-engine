@@ -38,6 +38,6 @@ func BenchmarkLayoutWithManyAddedRooms(b *testing.B) {
 		}
 	}
 	for b.Loop() {
-		newDrawing(count, links).layout([]int{0}, added, visible)
+		newDrawing(count, links).layout([]int{0}, added, visible, pairs(links))
 	}
 }

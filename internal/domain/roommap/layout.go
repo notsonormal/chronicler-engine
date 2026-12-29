@@ -1,6 +1,9 @@
 package roommap
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // link says that a Room lies at a side of another. A side that is not a compass side or a
 // stair says only that they join.
@@ -48,6 +51,19 @@ func groups(items int, pairs [][2]int) []int {
 	return group
 }
 
+// members lists the items of each group, in the order of their first item.
+func members(group []int) [][]int {
+	of := map[int][]int{}
+	for i, g := range group {
+		of[g] = append(of[g], i)
+	}
+	var out [][]int
+	for _, g := range slices.Sorted(maps.Keys(of)) {
+		out = append(out, of[g])
+	}
+	return out
+}
+
 // pairs lists each pair of joined Rooms once, in the order of the Rooms.
 func pairs(links []link) [][2]int {
 	var out [][2]int
@@ -60,24 +76,51 @@ func pairs(links []link) [][2]int {
 	return out
 }
 
-// layout gives the visible Rooms their cells. The Rooms of the World go first and the added
-// Rooms follow one by one, and hidden Rooms keep their place until the end. So a Room that
-// appears never changes the order of the others.
-func (d *drawing) layout(fixed, added, visible []int) []point {
-	blocks := d.blocks(fixed)
-	for len(blocks) > 0 {
-		next := max(0, slices.IndexFunc(blocks, d.joinsPlaced))
-		d.place(blocks[next])
-		blocks = slices.Delete(blocks, next, next+1)
+// layout gives the visible Rooms their cells. Each part of the World is drawn on its own. The
+// added Rooms follow one by one, and each keeps the parts that it brings together in their
+// shape. Hidden Rooms keep their place until the end. So a Room that appears never changes
+// the order of the others. The pairs in together are the Rooms that share a map.
+func (d *drawing) layout(fixed, added, visible []int, together [][2]int) []point {
+	world := slices.DeleteFunc(slices.Clone(together), func(p [2]int) bool {
+		return !slices.Contains(fixed, p[0]) || !slices.Contains(fixed, p[1])
+	})
+	var parts []block
+	for _, rooms := range members(groups(len(d.cells), world)) {
+		if slices.Contains(fixed, rooms[0]) {
+			parts = append(parts, d.assemble(d.blocks(rooms)))
+		}
 	}
 	for _, room := range added {
-		d.place(block{rooms: []int{room}, cells: []point{{}}})
+		apart := func(part block) bool {
+			return !slices.ContainsFunc(together, func(p [2]int) bool {
+				return p[0] == room && slices.Contains(part.rooms, p[1]) || p[1] == room && slices.Contains(part.rooms, p[0])
+			})
+		}
+		joined := append(slices.DeleteFunc(slices.Clone(parts), apart), block{rooms: []int{room}, cells: []point{{}}})
+		parts = append(slices.DeleteFunc(parts, func(part block) bool { return !apart(part) }), d.assemble(joined))
 	}
+	d.assemble(parts)
 	for i := range d.on {
 		d.on[i] = slices.Contains(visible, i)
 	}
 	d.trim(visible)
 	return d.cells
+}
+
+// assemble places the blocks on an empty map, one after the other, and returns them as one.
+func (d *drawing) assemble(blocks []block) block {
+	clear(d.on)
+	var all block
+	for len(blocks) > 0 {
+		next := max(0, slices.IndexFunc(blocks, d.joinsPlaced))
+		d.place(blocks[next])
+		all.rooms = append(all.rooms, blocks[next].rooms...)
+		blocks = slices.Delete(blocks, next, next+1)
+	}
+	for _, room := range all.rooms {
+		all.cells = append(all.cells, d.cells[room])
+	}
+	return all
 }
 
 // block is a group of Rooms with a fixed shape.

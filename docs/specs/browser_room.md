@@ -6,7 +6,7 @@ The HTTP side of Room selection is in [room.md](room.md).
 
 The last Message's control row shows a Room button (`.room-btn`) labelled with the active Swipe's Room name beside the swipe controls and the Rewrite button only while the Game's "Allow changing the Room" setting is on. Clicking it opens the Room dialog inside `#edit-dialog`. While the setting is off, the control row shows the Room name and map pin as quiet plain text (`.room-name`), without a button or the words "Change Room".
 
-The Game settings dialog has a closed "Debug" section (`details.game-settings-debug`) holding the checkbox "Allow changing the Room". Its scrolling element reserves space below the sticky Save and Cancel row with `scroll-padding-bottom`, so a focused control and the opened Debug section stay in view.
+The Game settings dialog has a closed "Debug" section (`details.game-settings-debug`) holding the checkbox "Allow changing the Room".
 
 ## Scenarios
 

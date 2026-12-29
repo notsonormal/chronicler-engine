@@ -126,7 +126,7 @@ List methods (`Worlds`, `Characters`, `Personas`, `Presets`) return visible entr
 
 ## 4. Games and the active Game
 
-**S20. Game record and Game settings.** Each `Game` holds `ID`, `WorldKey`, `PersonaKey`, unique stable generated `Name` (enforced by a uniqueness constraint in storage; duplicate fails with `ErrDuplicateName`), trimmed `DisplayName`, UTC `CreatedAt` and `UpdatedAt`, embedded `GameSettings` (`NarratorMode`, `Perspective`, `Tense`, five preset IDs, `OptionsAlwaysOn`, `AuthorsNote`), and optional `Failure` (`*FailureLine`). Reading a missing or unreadable Game returns `*ReadError{Record: RecordGame, Err: ...}`.
+**S20. Game record and Game settings.** Each `Game` holds `ID`, `WorldKey`, `PersonaKey`, unique stable generated `Name` (enforced by a uniqueness constraint in storage; duplicate fails with `ErrDuplicateName`), trimmed `DisplayName`, UTC `CreatedAt` and `UpdatedAt`, embedded `GameSettings` (`NarratorMode`, `Perspective`, `Tense`, five preset IDs, `OptionsAlwaysOn`, `AllowRoomChange`, `AuthorsNote`), and optional `Failure` (`*FailureLine`). Reading a missing or unreadable Game returns `*ReadError{Record: RecordGame, Err: ...}`.
 
 **S21. Active Game pointer.** `ActiveGame(ctx)` returns `(0, false, nil)` when no active Game is set. If the stored active pointer names a Game that does not exist, `ActiveGame(ctx)` returns `*ReadError{Record: RecordGame, Err: ErrNotFound}` and never silently clears or repairs the pointer. `SetActiveGame(ctx, id)` verifies that `id` exists (`ErrNotFound`) before updating the active pointer.
 

@@ -41,8 +41,8 @@ type OtherPlace struct {
 	Highlight bool
 }
 
-// site is a Room of the World, or one that the Game added.
-type site struct {
+// mapRoom is a Room of the World, or one that the Game added.
+type mapRoom struct {
 	id     ident.RoomID
 	name   string
 	region ident.RegionID
@@ -50,11 +50,11 @@ type site struct {
 }
 
 type atlas struct {
-	sites     []site // the Rooms of the World in its order, then the added Rooms
+	rooms     []mapRoom // the Rooms of the World in its order, then the added Rooms
 	links     []link
-	shown     map[ident.RoomID]bool
+	visible   map[ident.RoomID]bool
 	regions   map[ident.RegionID]string
-	here      site
+	here      mapRoom
 	highlight map[string]bool // the Room and Region ids that a current Objective names
 }
 
@@ -68,25 +68,25 @@ func Build(w world.World, states []story.SwipeState) Map {
 	road := story.OnTheRoad()
 	current := states[len(states)-1].CurrentRoomID
 	var out Map
-	if i := slices.IndexFunc(a.sites, func(s site) bool { return s.id == current }); i >= 0 {
-		a.here = a.sites[i]
+	if i := slices.IndexFunc(a.rooms, func(r mapRoom) bool { return r.id == current }); i >= 0 {
+		a.here = a.rooms[i]
 	} else if current == road.ID {
 		out.Title, out.OnTheRoad = road.Name, true
 	} else {
 		return Map{}
 	}
-	for _, area := range areas(a.sites, a.links) {
-		visible := slices.DeleteFunc(slices.Clone(area), func(i int) bool { return !a.shown[a.sites[i].id] })
+	for _, area := range members(groups(len(a.rooms), a.together())) {
+		visible := slices.DeleteFunc(slices.Clone(area), func(i int) bool { return !a.visible[a.rooms[i].id] })
 		if len(visible) == 0 {
 			continue
 		}
-		name := a.areaName(a.sites[visible[0]])
-		if !out.OnTheRoad && slices.ContainsFunc(area, func(i int) bool { return a.sites[i].id == a.here.id }) {
+		name := a.areaName(a.rooms[visible[0]])
+		if !out.OnTheRoad && slices.ContainsFunc(area, func(i int) bool { return a.rooms[i].id == a.here.id }) {
 			out.Title = name
 			out.Rooms, out.Ways = a.draw(area, visible)
 			continue
 		}
-		highlighted := slices.ContainsFunc(visible, func(i int) bool { return a.highlighted(a.sites[i]) })
+		highlighted := slices.ContainsFunc(visible, func(i int) bool { return a.highlighted(a.rooms[i]) })
 		out.OtherPlaces = append(out.OtherPlaces, OtherPlace{Name: name, Highlight: highlighted})
 	}
 	slices.SortStableFunc(out.OtherPlaces, func(p, q OtherPlace) int { return cmp.Compare(rank(p.Highlight), rank(q.Highlight)) })
@@ -102,36 +102,36 @@ func rank(first bool) int {
 
 func newAtlas(w world.World, states []story.SwipeState) atlas {
 	a := atlas{
-		shown:     map[ident.RoomID]bool{},
+		visible:   map[ident.RoomID]bool{},
 		regions:   map[ident.RegionID]string{},
 		highlight: map[string]bool{},
 	}
 	index := map[ident.RoomID]int{}
-	add := func(s site) bool {
-		if _, known := index[s.id]; known {
+	add := func(r mapRoom) bool {
+		if _, known := index[r.id]; known {
 			return false
 		}
-		index[s.id] = len(a.sites)
-		a.sites = append(a.sites, s)
+		index[r.id] = len(a.rooms)
+		a.rooms = append(a.rooms, r)
 		return true
 	}
 	for _, region := range w.Map.Regions {
 		a.regions[region.ID] = region.Name
 		for _, room := range region.Rooms {
-			if add(site{id: room.ID, name: room.Name, region: region.ID}) && !region.Hidden && !room.Hidden {
-				a.shown[room.ID] = true
+			if add(mapRoom{id: room.ID, name: room.Name, region: region.ID}) && !region.Hidden && !room.Hidden {
+				a.visible[room.ID] = true
 			}
 		}
 	}
 	for _, state := range states {
-		a.shown[state.CurrentRoomID] = true
+		a.visible[state.CurrentRoomID] = true
 	}
 	a.applyObjectives(w, states)
 
 	added := addedRooms(states)
 	for _, room := range added {
-		add(site{id: room.ID, name: room.Name, region: room.RegionID, added: true})
-		a.shown[room.ID] = true
+		add(mapRoom{id: room.ID, name: room.Name, region: room.RegionID, added: true})
+		a.visible[room.ID] = true
 	}
 	join := func(from, to ident.RoomID, side string) {
 		i, okFrom := index[from]
@@ -167,7 +167,7 @@ func (a *atlas) applyObjectives(w world.World, states []story.SwipeState) {
 		}
 		for _, room := range w.Map.Rooms() {
 			if string(room.ID) == string(objective.Place) || string(room.RegionID) == string(objective.Place) && !room.Hidden {
-				a.shown[room.ID] = true
+				a.visible[room.ID] = true
 			}
 		}
 	}
@@ -199,60 +199,52 @@ func addedRooms(states []story.SwipeState) []story.AddedRoom {
 	return rooms
 }
 
-// areas groups the sites that share a map: those of one Region, and those that a link joins.
-func areas(sites []site, links []link) [][]int {
-	var together [][2]int
+// together pairs the Rooms that share a map: those of one Region, and those that a link joins.
+func (a atlas) together() [][2]int {
+	out := pairs(a.links)
 	first := map[ident.RegionID]int{}
-	for i, s := range sites {
-		if s.region == "" {
+	for i, r := range a.rooms {
+		if r.region == "" {
 			continue
 		}
-		if _, seen := first[s.region]; !seen {
-			first[s.region] = i
+		if _, seen := first[r.region]; !seen {
+			first[r.region] = i
 		}
-		together = append(together, [2]int{first[s.region], i})
-	}
-	members := map[int][]int{}
-	for i, root := range groups(len(sites), append(together, pairs(links)...)) {
-		members[root] = append(members[root], i)
-	}
-	var out [][]int
-	for _, root := range slices.Sorted(maps.Keys(members)) {
-		out = append(out, members[root])
+		out = append(out, [2]int{first[r.region], i})
 	}
 	return out
 }
 
-func (a atlas) areaName(first site) string {
+func (a atlas) areaName(first mapRoom) string {
 	if name := a.regions[first.region]; name != "" {
 		return label(name)
 	}
 	return label(first.name)
 }
 
-func (a atlas) highlighted(s site) bool {
-	if s.id == a.here.id {
+func (a atlas) highlighted(r mapRoom) bool {
+	if r.id == a.here.id {
 		return false
 	}
-	inOtherRegion := s.region != "" && s.region != a.here.region
-	return a.highlight[string(s.id)] || inOtherRegion && a.highlight[string(s.region)]
+	inOtherRegion := r.region != "" && r.region != a.here.region
+	return a.highlight[string(r.id)] || inOtherRegion && a.highlight[string(r.region)]
 }
 
 func (a atlas) draw(area, visible []int) ([]Room, []Way) {
-	fixed := slices.DeleteFunc(slices.Clone(area), func(i int) bool { return a.sites[i].added })
-	cells := newDrawing(len(a.sites), a.links).layout(fixed, area[len(fixed):], visible)
+	fixed := slices.DeleteFunc(slices.Clone(area), func(i int) bool { return a.rooms[i].added })
+	cells := newDrawing(len(a.rooms), a.links).layout(fixed, area[len(fixed):], visible, a.together())
 	rooms := make([]Room, 0, len(visible))
 	for _, i := range visible {
-		s := a.sites[i]
+		r := a.rooms[i]
 		rooms = append(rooms, Room{
-			ID: s.id, Name: label(s.name), Column: cells[i].x, Row: cells[i].y,
-			Here: s.id == a.here.id, Highlight: a.highlighted(s),
+			ID: r.id, Name: label(r.name), Column: cells[i].x, Row: cells[i].y,
+			Here: r.id == a.here.id, Highlight: a.highlighted(r),
 		})
 	}
 	var ways []Way
 	for _, p := range pairs(a.links) {
 		if slices.Contains(visible, p[0]) && slices.Contains(visible, p[1]) {
-			ways = append(ways, Way{From: a.sites[p[0]].id, To: a.sites[p[1]].id})
+			ways = append(ways, Way{From: a.rooms[p[0]].id, To: a.rooms[p[1]].id})
 		}
 	}
 	return rooms, ways

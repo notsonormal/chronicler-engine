@@ -491,8 +491,11 @@ func TestRoomMapRegionPlaceShowsOpenRoomsAndNoHighlightWhileInsideIt(t *testing.
 		st.Objectives = rmProgress(caveObjective, map[ident.ObjectiveKey]story.ObjectiveState{"cave": rmCurrent()})
 	})
 	m = rmMap(t, a)
-	c1, _ = rmRoomByID(m, "c1")
-	c3, _ = rmRoomByID(m, "c3")
+	c1, ok1 = rmRoomByID(m, "c1")
+	c3, ok3 = rmRoomByID(m, "c3")
+	if _, ok := rmRoomByID(m, "c2"); ok || !ok1 || !ok3 {
+		t.Fatalf("Rooms inside the named Region = %+v", m.Rooms)
+	}
 	if c1.Highlight || c3.Highlight {
 		t.Errorf("highlight inside named Region: c1=%+v c3=%+v", c1, c3)
 	}

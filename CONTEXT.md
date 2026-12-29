@@ -25,7 +25,7 @@ A lasting direction that the player writes for one Game, outside the story.
 _Avoid_: Narrator Action, World alteration
 
 **World**:
-A static, authored template with Rooms, Characters, Triggers, a Lorebook, Scenarios, Objectives, a Story frame and a Writing style. Many Games can share one World.
+A static, authored template of the places, people and plot that a Game plays. Many Games can share one World.
 _Avoid_: Setting, environment
 
 **Story frame**:
@@ -61,7 +61,7 @@ Where an Objective stands in a Game: waiting, current, done or skipped. A skippe
 A named area of a World's map that groups Rooms.
 
 **Hidden**:
-A mark on a Region or a Room of a World's map: the player does not know of it at the start.
+A mark on a Region or a Room of a World's map: the player does not know of it until the story shows it.
 
 **Lorebook**:
 The World data that holds its lore entries and each Character's loading mode and key words.
@@ -90,7 +90,7 @@ The mark on the Room map that shows where the story goes next.
 _Avoid_: Marker, pulse
 
 **Other place**:
-An area that the player knows of and that the current Room map does not show.
+An area that the player knows of, which the Room map names but does not draw.
 
 ### Persona and Characters
 
@@ -126,7 +126,7 @@ A Message that the narrator writes. An event Narration is a Narration that a fir
 _Avoid_: Narrative
 
 **Story memory**:
-The first Message of the story and the memory entries, which stand in for the older Messages when a model is called. The story that the player reads keeps every Message.
+The first Message of the story and the memory entries, which stand in for the Messages that left the history space. The story that the player reads keeps every Message.
 _Avoid_: Recap, summary, long-term memory
 
 **Memory entry**:
@@ -215,7 +215,7 @@ A kind of model call that the engine makes, with its own health. Each Agent has 
 _Avoid_: Agent (for the Narrator)
 
 **Connection**:
-A named way to reach one model: its provider, its address and its model.
+A named way to reach one model.
 _Avoid_: Backend, provider config
 
 **Call timeout**:
@@ -281,7 +281,7 @@ _Avoid_: Phase, stage, step, analysis hook, Options hook
 An Agent whose result decides one part of the state that the new Swipe holds.
 
 **Game rules**:
-The code that updates a Swipe state from the results of the Agents. It makes no model call.
+The code that updates a Swipe state from the results of the Quantifier and the Objective check. It makes no model call.
 _Avoid_: World rules, engine commit
 
 **Characters present**:
@@ -295,7 +295,7 @@ The most tokens that a Connection lets the model write in one call, reasoning in
 _Avoid_: Max tokens, token ceiling
 
 **Output token limit**:
-The most tokens that one call lets the model write. It is never above the Max output tokens of its Connection.
+The most tokens that one call asks the model to write, worked out for that call. It is never above the Max output tokens of its Connection.
 _Avoid_: Response length
 
 **History space**:
@@ -305,7 +305,7 @@ _Avoid_: History cap, history limit, history budget
 ### State
 
 **Swipe state**:
-The part of a Game's state that one Swipe holds.
+The state of play that one Swipe holds, such as the Room, the Characters present and the Objective states. Memory entries and Card changes are not part of it.
 _Avoid_: Snapshot, save, checkpoint
 
 **Current state**:

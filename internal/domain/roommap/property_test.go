@@ -221,11 +221,10 @@ func TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers(t *testing.T) {
 			if later.AddedRooms == nil {
 				later.AddedRooms = map[ident.RoomID]story.AddedRoom{}
 			}
-			var home ident.RegionID
-			if r, ok := g.states[0].Room(g.world.Map); ok {
-				home = r.RegionID
+			added := story.AddedRoom{ID: "a_new_one", Name: "A New One"}
+			if rapid.Bool().Draw(rt, "it has a Region") {
+				added.RegionID = rapid.SampledFrom(g.world.Map.Regions).Draw(rt, "Region").ID
 			}
-			added := story.AddedRoom{ID: "a_new_one", Name: "A New One", RegionID: home}
 			if rapid.Bool().Draw(rt, "it joins") {
 				added.Joins = here
 				added.Direction = rapid.SampledFrom(append([]string{""}, propertyDirections...)).Draw(rt, "side")

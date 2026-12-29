@@ -125,6 +125,8 @@ And each portrait is at most 150 px square and smaller than with one Character
 When the window is a phone
 Then each portrait is at most 96 px square
 And when a portrait is below 60 px, its name label and padding are smaller than on a larger portrait
+When the window is 1280 by 501
+Then each portrait is still at least 48 px square
 ```
 
 #### Scenario 11: On a phone the box sits beside the portraits with the tabs at the left edge
@@ -209,12 +211,12 @@ And moving the finger again still moves the map
 #### Scenario 18: Long Room names wrap inside the view and rows grow, while The PK Girl names stay on one line
 
 ```gherkin
-Given a Room with a 58-character name on the Redmist Estate map
+Given a Room with a 58-character name beside another Room on the Redmist Estate map
 When the dashboard is loaded at 1280 by 800 and at 390 by 844
 Then the name wraps onto more than one line, each line at most about 130 px at 14 px
 And the label fits inside its Room box, not cut off
 And no Room box is wider than the map view
-And the row with the long name is taller than the rows without it
+And only its own box grows, while the other boxes stay one line high
 Given maps of The PK Girl with "Ice Cream Parlor" and "Security Check"
 When the dashboard is loaded
 Then those names stay on one line
@@ -232,15 +234,14 @@ And the highlighted places stay first
 And the places line stays below the map view and inside the box
 ```
 
-#### Scenario 20: A phone on its side uses the phone layout
+#### Scenario 20: A phone on its side keeps room for the story, the map and the portraits
 
 ```gherkin
-Given the window is 812 by 375
+Given the window is 812 by 375 or 667 by 375
 When the dashboard is loaded
-Then the story log sits above the box and the portraits
-And the box and the portraits share the 162 px band below it with the tabs at the left edge
-And the map is visible and its labels are at least 13 px
-And the portrait is not shrunk to nothing
+Then the story log is more than 100 px high
+And the current Room is in view on the map
+And a portrait is more than 48 px high
 And no part of the page overflows sideways
 ```
 
@@ -250,4 +251,22 @@ And no part of the page overflows sideways
 Given a Game whose map is taller than its box at 390 by 844
 When the player drags the map down and then up with a touch
 Then the map follows the touch each time
+```
+
+#### Scenario 22: A move during a drag ends the drag and centres the map on the new Room
+
+```gherkin
+Given a Game whose map is larger than its box
+And the player holds a drag of the map
+When the Persona moves to another Room
+Then the map centres on the new Room
+And moving the held pointer does not move the map
+```
+
+#### Scenario 23: The map keeps the keyboard focus across a screen load
+
+```gherkin
+Given a Game whose map is larger than its box and has the keyboard focus
+When the screen loads the sidebar again
+Then the map still has the focus
 ```

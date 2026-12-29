@@ -3,7 +3,6 @@ package datafiles_test
 import (
 	"fmt"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
@@ -13,8 +12,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// TestRoomMapDrawsEveryRegionOfTheShippedWorldsWithAllRoomsVisible checks parts 1 to 3 on
-// every Region of the three shipped Worlds with every hidden mark cleared.
 func TestRoomMapDrawsEveryRegionOfTheShippedWorldsWithAllRoomsVisible(t *testing.T) {
 	t.Parallel()
 	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
@@ -37,9 +34,6 @@ func TestRoomMapDrawsEveryRegionOfTheShippedWorldsWithAllRoomsVisible(t *testing
 			name := fmt.Sprintf("%s/%s", w.Key, region.ID)
 			m := roommap.Build(w, []story.SwipeState{{CurrentRoomID: start}})
 			checkAnswer(t, name, region, m)
-			if testing.Verbose() {
-				t.Logf("%s\n%s", name, Draw(m))
-			}
 		}
 	}
 }
@@ -169,65 +163,4 @@ func between(p, a, b roommap.Room) bool {
 		return false
 	}
 	return (b.Column-a.Column)*(p.Row-a.Row)-(b.Row-a.Row)*(p.Column-a.Column) == 0
-}
-
-// Draw is the grid as text: each cell holds the Room name, with * for the here Room
-// and ! before a highlighted Room.
-func Draw(m roommap.Map) string {
-	maxCol, maxRow := 0, 0
-	for _, r := range m.Rooms {
-		if r.Column > maxCol {
-			maxCol = r.Column
-		}
-		if r.Row > maxRow {
-			maxRow = r.Row
-		}
-	}
-	grid := make([][]string, maxRow+1)
-	for r := range grid {
-		grid[r] = make([]string, maxCol+1)
-	}
-	for _, room := range m.Rooms {
-		label := room.Name
-		if room.Highlight {
-			label = "!" + label
-		}
-		if room.Here {
-			label = "*" + label
-		}
-		grid[room.Row][room.Column] = label
-	}
-	widths := make([]int, maxCol+1)
-	for c := range widths {
-		for r := range grid {
-			if len(grid[r][c]) > widths[c] {
-				widths[c] = len(grid[r][c])
-			}
-		}
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "Title: %s\n", m.Title)
-	for r := range grid {
-		for c := range grid[r] {
-			cell := grid[r][c]
-			b.WriteString(cell)
-			b.WriteString(strings.Repeat(" ", widths[c]-len(grid[r][c])+1))
-		}
-		b.WriteString("\n")
-	}
-	for _, way := range m.Ways {
-		fmt.Fprintf(&b, "Way %s -- %s\n", way.From, way.To)
-	}
-	if len(m.OtherPlaces) > 0 {
-		var places []string
-		for _, p := range m.OtherPlaces {
-			s := p.Name
-			if p.Highlight {
-				s = "!" + s
-			}
-			places = append(places, s)
-		}
-		fmt.Fprintf(&b, "Places: %s\n", strings.Join(places, ", "))
-	}
-	return b.String()
 }

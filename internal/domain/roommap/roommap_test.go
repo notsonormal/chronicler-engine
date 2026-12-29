@@ -176,6 +176,8 @@ func TestObjectiveRevealAndHighlight(t *testing.T) {
 		objective story.ObjectiveProgress
 		visible   map[ident.RoomID]bool
 		highlight map[ident.RoomID]bool
+		cave      bool // the Cave is an other place with a highlight
+		deep      bool // the Room c2, hidden on its own, is visible from c1
 	}{
 		{
 			name:      "waiting shows nothing",
@@ -210,6 +212,7 @@ func TestObjectiveRevealAndHighlight(t *testing.T) {
 				"cave": {Status: story.ObjectiveCurrent, StartedAt: at(1)},
 			},
 			visible: map[ident.RoomID]bool{"a": true, "c1": false, "c2": false},
+			cave:    true,
 		},
 		{
 			name: "a Room as place shows it even inside a hidden Region and when hidden on its own",
@@ -217,6 +220,8 @@ func TestObjectiveRevealAndHighlight(t *testing.T) {
 				"deep": {Status: story.ObjectiveCurrent, StartedAt: at(1)},
 			},
 			visible: map[ident.RoomID]bool{"a": true, "c1": false, "c2": false},
+			cave:    true,
+			deep:    true,
 		},
 	}
 	for _, tc := range cases {
@@ -224,9 +229,6 @@ func TestObjectiveRevealAndHighlight(t *testing.T) {
 			got := roommap.Build(w, []story.SwipeState{state("a", tc.objective)})
 			rooms := roomsByID(got)
 			for id, want := range tc.visible {
-				if id == "c1" || id == "c2" {
-					continue
-				}
 				if _, ok := rooms[id]; ok != want {
 					t.Errorf("room %s visible = %v, want %v (map %+v)", id, ok, want, got.Rooms)
 				}
@@ -236,11 +238,12 @@ func TestObjectiveRevealAndHighlight(t *testing.T) {
 					t.Errorf("room %s highlight = %v, want %v", id, r.Highlight, want)
 				}
 			}
-			if tc.name == "a Region as place shows open Rooms but not a Room hidden on its own" {
-				place, ok := findPlace(got, "Cave")
-				if !ok || !place.Highlight {
-					t.Errorf("Cave place = %+v, found %v", got.OtherPlaces, ok)
-				}
+			if place, ok := findPlace(got, "Cave"); ok != tc.cave || place.Highlight != tc.cave {
+				t.Errorf("Cave place = %+v, found %v, want %v", got.OtherPlaces, ok, tc.cave)
+			}
+			inside := roomsByID(roommap.Build(w, []story.SwipeState{state("c1", tc.objective)}))
+			if _, ok := inside["c2"]; ok != tc.deep {
+				t.Errorf("c2 is visible from c1: %v, want %v", ok, tc.deep)
 			}
 		})
 	}
