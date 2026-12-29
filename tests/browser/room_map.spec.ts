@@ -592,7 +592,6 @@ test("without the map script the box shows the Room list and the places line", n
   await expect(page.locator(".room-map-say")).toBeAttached();
 });
 
-
 // [docs/specs/browser_visual_sidebar.md] SCENARIO: 14
 test("a refresh that brings a Room without a picture shows the map with no tab row", needsLayout, async ({ page, launch }) => {
   const engine = await launch(
@@ -602,7 +601,6 @@ test("a refresh that brings a Room without a picture shows the map with no tab r
     },
     { prepareData: prepareNoPictureAfterMove },
   );
-  await slowTheTimer(page);
   await openWithGame(page, engine, "redmist_estate", "julian");
 
   await page.locator('[data-room-tab="picture"]').click();
@@ -914,7 +912,7 @@ test("a phone on its side uses the phone layout without shrinking the portraits 
 });
 
 // [docs/specs/browser_visual_sidebar.md] SCENARIO: 21
-test("an upward touch swipe on a phone can scroll the page when the map is taller than its box", needsLayout, async ({ page, launch }) => {
+test("a touch drags a map that is taller than its box up and down on a phone", needsLayout, async ({ page, launch }) => {
   const engine = await launch({}, { prepareData: prepareGridMap });
   await openWithGame(page, engine, "redmist_estate", "julian");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -922,22 +920,21 @@ test("an upward touch swipe on a phone can scroll the page when the map is talle
   await expect.poll(() => page.locator(".room-map-svg").first().isVisible()).toBe(true);
   const view = page.locator(".room-map-view[data-drag]");
   await expect(view).toHaveAttribute("data-drag", /both|y/);
-  expect(await view.evaluate((element) => getComputedStyle(element).touchAction)).toBe("pan-y");
 
-  // There is something to scroll: give the page some height, then swipe up over the map.
-  await page.evaluate(() => {
-    document.documentElement.style.height = "2000px";
-    document.body.style.height = "2000px";
-    window.scrollTo(0, 0);
-  });
   const box = (await view.boundingBox())!;
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
-  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
-  for (const offset of [20, 50, 90]) {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: at.x, y: at.y - offset }] });
-  }
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const drag = async (distance: number) => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+    for (const part of [0.25, 0.5, 1]) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: at.x, y: at.y + distance * part }] });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    return (await mapShift(page)).y;
+  };
+  const down = await drag(200);
+  const up = await drag(-60);
+  expect(up).toBeLessThan(down - 20);
+  expect(await drag(200)).toBe(down);
 });

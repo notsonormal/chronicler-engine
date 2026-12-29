@@ -2826,10 +2826,6 @@ input[type="checkbox"]:focus {
         overflow-x: hidden;
         overflow-y: auto;
     }
-
-    .room-map-view[data-drag] {
-        touch-action: pan-y;
-    }
 }
 
 @media (max-width: 480px) {

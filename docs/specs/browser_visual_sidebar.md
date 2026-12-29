@@ -244,11 +244,10 @@ And the portrait is not shrunk to nothing
 And no part of the page overflows sideways
 ```
 
-#### Scenario 21: An upward touch swipe on a phone can scroll the page when the map is taller than its box
+#### Scenario 21: A touch drags a map that is taller than its box up and down on a phone
 
 ```gherkin
 Given a Game whose map is taller than its box at 390 by 844
-And the page has something to scroll
-When the player swipes upward over the map with a touch
-Then the page scrolls instead of the map trapping the gesture
+When the player drags the map down and then up with a touch
+Then the map follows the touch each time
 ```
