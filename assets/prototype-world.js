@@ -79,7 +79,7 @@
     return m ? m[1] : "";
   };
 
-  PW.plain = (text) => esc(String(text || "").replace(/\{\{user\}\}/g, "the player").replace(/^./, (c) => c.toUpperCase()));
+  PW.plain = (text) => esc(String(text || "").replace(/\{\{user\}\}/g, "the player").replace(/(^|[.!?]["”]? )([a-z])/g, (_, a, c) => a + c.toUpperCase()));
 
   // ---- what connects to what ----
   PW.links = (type, id) => {
@@ -300,7 +300,7 @@
     objective: (o) => {
       const ends = PW.endsBy(o), pulls = PW.pulls(o);
       const radio = (v, label, body, mark = "") => `<div class="pw-option${ends === v ? " on" : ""}"><label class="pw-check"><input type="radio" name="ends" data-ends="${v}"${ends === v ? " checked" : ""}> ${label} ${mark}</label>${ends === v ? body : ""}</div>`;
-      return field("Name", input("name", o.name, "Find the key")) + field("What is going on now", area("direction", o.direction, 5, "Who wants what, and why now?"), "The narrator reads this on every turn while this Objective is current. The player never does.") +
+      return field("Name", input("name", o.name, "Find the key")) + field("What is going on now", area("direction", o.direction, 5, "Who wants what, and why now?"), "The narrator reads this on every turn while this Objective is current. The player never does: to tell him the goal, add an Event in which somebody says it.") +
         `<div class="pw-field"><span>Comes after</span>${chips("needs", "objective", o.needs, "Objective")}</div>
         <div class="pw-field"><span>It ends when</span>${radio("event", "an Event happens", select("done_by", [["", "Choose an Event"], ...PW.S.triggers.filter((t) => t.kind === "event" && (t.objective === o.key || t.key === o.done_by)).map((t) => [t.key, t.name])], o.done_by) + "<small>The scene itself is the end.</small>")}${radio("ai", "this is true in the story", area("done_when", o.done_when, 3, "The player has found the key.") + "<small>The AI reads the story after every turn and checks this.</small>")}</div>
         ${field("The arrow on the player's map leads to", place("place", o.place, "Nowhere"))}<div class="pw-field"><span>The player's map also shows</span>${chips("shows", "room", o.shows, "Room")}</div>
@@ -379,10 +379,12 @@
     },
     trigger(kind, at = {}) {
       const key = newKey(kind);
+      // Most Nudges help a player who is stuck, so a new one waits a little and then repeats.
+      if (kind === "nudge") at = { every: 3, ...at, after: at.after || (at.objective ? 3 : 0) };
       PW.S.triggers.push({ key, kind, name: "", text: "", objective: at.objective || "", after: at.after || 0, ...(at.every ? { every: at.every } : {}), room_id: at.room, region_id: at.region, loads: { characters: [], lore: at.lore ? [at.lore] : [] } });
       return key;
     },
-    character() { const id = newKey("character"); PW.S.characters.push({ id, name: "", description: "", personality: "", secrets: "", mode: "always_on", keys: [] }); return id; },
+    character() { const id = newKey("character"); PW.S.characters.push({ id, name: "", description: "", personality: "", secrets: "", mode: "keyed", keys: [] }); return id; },
     lore() { const key = newKey("lore"); PW.S.lore.push({ key, name: "", text: "", mode: "keyed", keys: [] }); return key; },
     scenario() { const id = newKey("scenario"); PW.S.scenarios.push({ id, name: "", text: "", start_premise: "", starting_room_id: PW.S.rooms[0]?.id || "", characters: [], objectives: PW.S.objectives.slice(0, 1).map((o) => o.key) }); return id; },
   };
@@ -406,7 +408,7 @@
     undo: () => { if (!past.length) return; PW.S = JSON.parse((last = past.pop())); if (PW.sel && !PW.get(PW.sel.type, PW.sel.id)) PW.select(null); },
     unlink: (d) => { const l = listAt(d.path); l.splice(l.indexOf(d.id), 1); },
     kind: (d) => { const t = PW.get("trigger", PW.sel.id); t.kind = d.kind; if (d.kind === "event") delete t.every; },
-    "add-trigger": (d) => PW.select("trigger", PW.add.trigger(d.kind, { objective: d.objective, room: d.room, region: d.region, lore: d.lore, after: +d.after || 0, every: +d.every || 0 })),
+    "add-trigger": (d) => PW.select("trigger", PW.add.trigger(d.kind, { objective: d.objective, room: d.room, region: d.region, lore: d.lore, after: +d.after || 0, ...(d.every ? { every: +d.every } : {}) })),
     "add-room": (d) => PW.select("room", PW.add.room(d.region, d.from, d.side)),
     "add-objective": (d) => PW.select("objective", PW.add.objective(d.after)),
     add: (d) => PW.select(d.type, PW.add[d.type]()),
@@ -443,7 +445,9 @@
   // One step back for each change, whatever made it.
   const past = [];
   let last = JSON.stringify(PW.S);
-  const note = () => { const now = JSON.stringify(PW.S); if (now !== last) { past.push(last); if (past.length > 60) past.shift(); last = now; } };
+  let field0 = "";
+  // The letters typed into one field count as one change.
+  const note = (field = "") => { const now = JSON.stringify(PW.S); if (now !== last) { if (!field || field !== field0) past.push(last); if (past.length > 60) past.shift(); last = now; } field0 = field; };
 
   function setField(el) {
     const x = PW.sel ? PW.get(PW.sel.type, PW.sel.id) : PW.S.world, p = el.dataset.path, v = el.type === "checkbox" ? el.checked : el.value;
@@ -498,7 +502,7 @@
     if (!e.detail && PW.shown !== was) focusAfter(from);
     if (PW.sel?.id?.startsWith?.("new_") && b.dataset.act.startsWith("add")) root.querySelector("#f-name")?.focus();
   });
-  root.addEventListener("input", (e) => { if (!e.target.matches("textarea[data-path],input[type=text][data-path]")) return; setField(e.target); clearTimeout(typing); typing = setTimeout(render, 250); });
+  root.addEventListener("input", (e) => { if (!e.target.matches("textarea[data-path],input[type=text][data-path],input[type=number][data-path]") || (e.target.type === "number" && e.target.value === "")) return; setField(e.target); note(PW.shown + e.target.dataset.path); clearTimeout(typing); typing = setTimeout(render, 60); });
   let typing;
   // The keyboard goes into the panel that it opened, and back to where it came from.
   const focusAfter = (from) => (PW.sel || PW.ui.gaps ? root.querySelector("#f-name") || root.querySelector(".pw-editor button") : from && (root.querySelector(`.pw-body [data-type="${from.type}"][data-id="${from.id}"]`) || root.querySelector(from.type === "objective" ? `.pw-goalhead[data-k="${from.id}"]` : `.pw-line[data-act=beat][data-id="${from.id}"]`)))?.focus();

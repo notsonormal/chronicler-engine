@@ -33,3 +33,7 @@ that he gets. Give each task file to a fresh sub-agent, then compare what it say
 What the first round (6 testers, 27 tasks) and a design review changed: the chosen part alone decides what the map
 shows; every change can be undone; Rooms can be added up and down; the check names what is unfinished; a new
 Event belongs to the list that its button stands in.
+
+The second round (3 testers, 15 tasks, all done) changed small things: a new Nudge waits 3 turns and repeats, a new
+Character is not known "all the time", and a way that goes only one direction has an arrow. What both rounds still
+missed: a button that plays the World from here, and a sign that the work is saved. Both need the real screen.

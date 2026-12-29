@@ -60,7 +60,7 @@
 .pw-mapcol { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .pw-now { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 14px; border-bottom: 1px solid var(--color-border); flex-wrap: wrap; color: var(--color-text-muted); flex: none; } .pw-warnline { color: var(--color-accent-orange); }
 .pw-canvas { flex: 1; overflow: auto; position: relative; scrollbar-width: thin; background: radial-gradient(#262626 1px, transparent 1px) 0 0 / 20px 20px; } .pw-canvas > .pw-world { position: relative; margin: 16px; } .pw-world svg { position: absolute; inset: 0; pointer-events: none; }
-.pw-world line { stroke: #6f6f6f; stroke-width: 2; } .pw-world line.faint { opacity: .3; stroke-dasharray: 4 4; }
+.pw-world polyline { fill: none; stroke: #6f6f6f; stroke-width: 2; } .pw-world polyline.faint { opacity: .3; stroke-dasharray: 4 4; }
 .pw-area { position: absolute; border: 1px solid var(--color-border); border-radius: 8px; background: #181818e0; } .pw-area.goal { border-color: var(--goal); } .pw-area header { display: flex; gap: 5px 8px; padding: 7px 9px; align-items: center; flex-wrap: wrap; }
 #pw .pw-regionname { font-weight: 600; padding: 1px 4px; border-radius: 4px; } #pw .pw-regionname:hover, #pw .pw-regionname.sel { background: var(--color-map-here); } .pw-area.goal .pw-regionname { color: var(--goal); } #pw .pw-regionname.near { outline: 1px solid var(--go); }
 .pw-rm { position: absolute; z-index: 2; } #pw .pw-roomname { width: 100%; height: 100%; border: 1px solid var(--color-button-border); border-radius: 6px; background: var(--color-bg-header); text-align: center; padding: 2px 6px; line-height: 1.2; }

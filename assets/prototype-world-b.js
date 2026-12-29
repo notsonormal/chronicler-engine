@@ -54,7 +54,8 @@
         if (!a || !b || done.has(k)) return;
         done.add(k);
         const faint = seen && (!seen.has(r.id) || !seen.has(to));
-        lines.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${faint ? "faint" : ""}"/>`);
+        const oneWay = !Object.values(PW.get("room", to).exits).includes(r.id);
+        lines.push(`<polyline points="${a.x},${a.y} ${(a.x + b.x) / 2},${(a.y + b.y) / 2} ${b.x},${b.y}" class="${faint ? "faint" : ""}"${oneWay ? ' marker-mid="url(#pw-one)"' : ""}/>`);
       }));
       const groups = L.groups.map((g) => {
         const isGoal = o && g.regions.includes(o.place);
@@ -74,7 +75,7 @@
       const blank = !S.rooms.length ? `<div class="pw-first"><h3>Start with a place</h3><p>Where does the player stand when the story begins?</p><button type="button" class="btn-primary" data-act="add-room">Add the first Room</button></div>` : "";
       const key = "<span>Dashed: the player does not know it yet</span>";
       const now = moment ? `<div class="pw-now"><span>The player's map during</span><button type="button" class="pw-chip pw-objective" data-act="select" data-type="objective" data-id="${moment}">${esc(o.name || "No name yet")}</button><button type="button" class="pw-add" data-act="close">Show the whole World</button>${o.place ? `<span>Arrow to ${esc(PW.placeName(o.place))}</span>` : `<span class="pw-warnline">No arrow on the map</span>`}${everywhere.length ? `<span>Anywhere:</span>${pins(everywhere)}` : ""}${key}</div>` : `<div class="pw-now"><span><i class="pw-dot pw-event"></i> Event</span><span><i class="pw-dot pw-nudge"></i> Nudge</span>${key}<span class="pw-grow"></span><button type="button" class="pw-add" data-act="add" data-type="region">+ Region</button></div>`;
-      const canvas = `<div class="pw-canvas"><div class="pw-world" style="width:${L.w}px;height:${L.h}px;zoom:${L.zoom}">${groups}<svg width="${L.w}" height="${L.h}">${lines.join("")}</svg>${rooms}${route}</div>${blank}</div>`;
+      const canvas = `<div class="pw-canvas"><div class="pw-world" style="width:${L.w}px;height:${L.h}px;zoom:${L.zoom}">${groups}<svg width="${L.w}" height="${L.h}"><defs><marker id="pw-one" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9a9a9a"/></marker></defs>${lines.join("")}</svg>${rooms}${route}</div>${blank}</div>`;
       return { now, canvas };
   };
 
@@ -95,7 +96,7 @@
       const prev = S.objectives[i - 1], after = o.needs.length && !(o.needs.length === 1 && o.needs[0] === prev?.key) ? `<p class="pw-after">After ${o.needs.map((k) => esc(PW.nameOf("objective", k))).join(" and ")}</p>` : "";
       const head = o.chapter !== chapter && o.chapter ? `<h3 data-chapter="${esc(o.chapter)}">${esc(o.chapter)}</h3>` : "";
       chapter = o.chapter;
-      const end = PW.endsBy(o) === "event" ? "Ends with the Event “" + esc(PW.nameOf("trigger", o.done_by)) + "”" : "Ends when: " + (plain(o.done_when) || "nothing yet");
+      const end = PW.endsBy(o) === "event" && !o.done_by ? "Ends with an Event that is not chosen yet" : PW.endsBy(o) === "event" ? "Ends with the Event “" + esc(PW.nameOf("trigger", o.done_by)) + "”" : "Ends when: " + (plain(o.done_when) || "nothing yet");
       return `${head}<section class="pw-goal${PW.moment() === o.key ? " on" : ""}${mark("objective", o.key)}"><button type="button" class="pw-goalhead" data-act="moment" data-k="${o.key}"><i>${i + 1}</i><b>${esc(o.name || "No name yet")}</b><p>${plain(o.direction) || "What is going on now?"}</p></button>${after}${o.place ? `<p class="pw-to">Arrow to ${esc(PW.placeName(o.place))}</p>` : ""}${PW.byStory(PW.scenesOf(o.key)).map(beat).join("")}<p class="pw-end" title="${plain(o.done_when)}">${end}</p>${PW.pulls(o).length ? "" : `<p class="pw-stuck">Nothing helps a stuck player</p>`}${add(o.key)}</section>`;
     }).join("");
     const none = `<section class="pw-part pw-nostory"><h4>No set story</h4><p>The player is free to go anywhere. The narrator, the Characters and the Events above make the story.</p><button type="button" class="pw-add" data-act="add-moment">+ Add a story, one Objective at a time</button></section>`;
@@ -141,5 +142,9 @@
   PW.actions.moment = (d) => { PW.select("objective", d.k); PW.ui.jump = true; };
   PW.actions["add-moment"] = () => PW.select("objective", PW.add.objective());
   PW.actions.beat = (d) => { PW.ui.jump = true; PW.select("trigger", d.id); };
-  PW.actions["add-after"] = (d) => PW.select("objective", PW.add.objective(d.after));
+  PW.actions["add-after"] = (d) => {
+    const k = PW.add.objective(d.after), next = PW.S.objectives.filter((o) => o.needs.includes(k)).map((o) => `“${o.name || "No name yet"}”`);
+    if (next.length) PW.ui.said = `${next.join(" and ")} now come${next.length > 1 ? "" : "s"} after the new Objective.`;
+    PW.select("objective", k);
+  };
 })();
