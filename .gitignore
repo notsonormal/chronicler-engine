@@ -9,6 +9,8 @@
 /logs/
 /db/
 /tmp/
+# Private Worlds, Characters and other data: any name in data/ that starts with an underscore.
+/data/**/_*
 node_modules
 test-results/
 playwright-report/
