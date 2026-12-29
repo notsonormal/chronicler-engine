@@ -465,15 +465,8 @@ function morphParts(parts, body, response, loadNumber) {
 }
 
 async function runAsk() {
-  const headers = tabGame ? { [GAME_HEADER]: tabGame } : undefined;
   const answer = await readGoodAnswer("GET /changes", (signal) =>
-    tabGame
-      ? fetch("/changes?game=" + encodeURIComponent(tabGame), {
-          cache: "no-store",
-          signal: signal,
-          headers: headers,
-        })
-      : fetch("/changes", { cache: "no-store", signal: signal }),
+    fetch("/changes", { cache: "no-store", signal: signal }),
   );
   if (!answer) return;
   let stamp;

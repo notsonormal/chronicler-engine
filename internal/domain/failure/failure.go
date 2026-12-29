@@ -189,3 +189,27 @@ const (
 	RecordPreset     Record = "preset"
 	RecordDock       Record = "dock"
 )
+
+// AllRecords lists every Record kind defined in this package.
+var AllRecords = []Record{
+	RecordGame,
+	RecordCharacter,
+	RecordPersona,
+	RecordStory,
+	RecordStartState,
+	RecordSavedState,
+	RecordWorld,
+	RecordSettings,
+	RecordPreset,
+	RecordDock,
+}
+
+// IsKnownRecordName reports whether name matches one of the defined Record values.
+func IsKnownRecordName(name string) bool {
+	for _, r := range AllRecords {
+		if string(r) == name {
+			return true
+		}
+	}
+	return false
+}

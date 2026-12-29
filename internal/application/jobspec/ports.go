@@ -126,9 +126,11 @@ type Story []Message
 type Fired struct{ Text string }
 
 // Skip suppresses fallback CallRecord emission when the adapter intentionally recorded no row.
+// Prepared is true when Messages already passed through calls.Record.
 type CallLog struct {
 	Messages []story.LLMMessage
 	Skip     bool
+	Prepared bool
 }
 
 type CutFloor struct {
@@ -277,7 +279,7 @@ type Store interface {
 	Initial(ctx context.Context) (GameID, bool, error)
 	SetActive(ctx context.Context, id GameID) error
 	// Replaces the Game with a fresh copy of its opening and settings; updates the stored
-	// active pointer only when it pointed to id.
+	// active pointer when it pointed to id or was unset.
 	Reset(ctx context.Context, id GameID) (GameID, error)
 	Delete(ctx context.Context, id GameID) error
 	StoryHasText(ctx context.Context, id GameID) (bool, error)

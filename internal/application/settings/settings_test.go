@@ -440,10 +440,20 @@ func TestForcedStopStoringPromptsRefusesEnablingStorageAndAllowsPurge(t *testing
 
 	svc := appsettings.New(store, nil).WithForceStopStoringPrompts(true)
 	if _, err := svc.SetPromptStorage(ctx, false, false); !errors.Is(err, errtext.ErrInvalidInput) {
-		t.Fatalf("SetPromptStorage(false) = %v, want ErrInvalidInput", err)
+		t.Fatalf("SetPromptStorage(false, false) = %v, want ErrInvalidInput", err)
 	}
-	if _, err := svc.SetPromptStorage(ctx, true, false); err != nil {
-		t.Fatalf("SetPromptStorage(true, false) = %v, want nil", err)
+	if _, err := svc.SetPromptStorage(ctx, true, false); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("SetPromptStorage(true, false) = %v, want ErrInvalidInput", err)
+	}
+	if _, err := svc.SetPromptStorage(ctx, true, true); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("SetPromptStorage(true, true) = %v, want ErrInvalidInput", err)
+	}
+	cfg, err := store.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.StopStoringPrompts {
+		t.Fatal("DB StopStoringPrompts mutated to true when forced off")
 	}
 	purged, err := svc.PurgeStoredPrompts(ctx)
 	if err != nil || purged != 1 {

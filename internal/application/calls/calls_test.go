@@ -580,3 +580,25 @@ func TestRecordOmitsPromptsAndRedactsErrorsWhenForcedEvenIfSettingIsOff(t *testi
 		t.Fatalf("errors = [%q, %q], want LLM API returned HTTP 400", all[1].Error, all[2].Error)
 	}
 }
+
+func TestSafeErrorCoversAllRecordsAndKnownParseFormats(t *testing.T) {
+	t.Parallel()
+	for _, rec := range failure.AllRecords {
+		want := "Cannot read " + string(rec)
+		if got := calls.SafeError(&jobspec.ReadError{Record: rec, Err: errors.New("SECRET")}); got != want {
+			t.Errorf("SafeError(ReadError{%q}) = %q, want %q", rec, got, want)
+		}
+		if got := calls.SafeErrorText(want); got != want {
+			t.Errorf("SafeErrorText(%q) = %q, want %q", want, got, want)
+		}
+	}
+	for _, format := range ports.KnownParseFormats() {
+		want := "Failed to parse LLM response as " + format
+		if got := calls.SafeError(&ports.ModelError{Kind: ports.ErrParse, ExpectedFormat: format, Detail: "SECRET"}); got != want {
+			t.Errorf("SafeError(ModelError{%q}) = %q, want %q", format, got, want)
+		}
+		if got := calls.SafeErrorText(want + ": SECRET"); got != want {
+			t.Errorf("SafeErrorText(%q) = %q, want %q", format, got, want)
+		}
+	}
+}

@@ -462,10 +462,7 @@ func (s *storeAdapter) RecordCall(ctx context.Context, rec jobspec.CallRecord) e
 	if rec.Log.Skip {
 		return nil
 	}
-	msgs := rec.Log.Messages
-	var fallbackErr error
-	if len(msgs) == 0 {
-		fallbackErr = rec.Err
+	if len(rec.Log.Messages) == 0 {
 		msg := story.LLMMessage{
 			Role: rec.Role, Kind: callKindOf(rec.Role),
 			ConnectionName: rec.Connection, Provider: rec.Connection, Model: rec.Model,
@@ -474,11 +471,20 @@ func (s *storeAdapter) RecordCall(ctx context.Context, rec jobspec.CallRecord) e
 		if rec.Game != 0 {
 			msg.GameID = &rec.Game
 		}
-		msgs = []story.LLMMessage{msg}
-	}
-	for _, msg := range msgs {
-		if _, err := calls.Record(ctx, s.b.store, msg, fallbackErr, s.b.forceStopStoringPrompts); err != nil {
+		if _, err := calls.Record(ctx, s.b.store, msg, rec.Err, s.b.forceStopStoringPrompts); err != nil {
 			return err
+		}
+	} else {
+		for _, msg := range rec.Log.Messages {
+			var err error
+			if rec.Log.Prepared {
+				_, err = s.b.store.RecordCall(ctx, msg)
+			} else {
+				_, err = calls.Record(ctx, s.b.store, msg, rec.Err, s.b.forceStopStoringPrompts)
+			}
+			if err != nil {
+				return err
+			}
 		}
 	}
 	if _, err := s.b.store.PruneLLMMessages(ctx, callRecordsKept); err != nil {

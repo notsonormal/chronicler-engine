@@ -217,8 +217,14 @@ The setting that names the Connection of one kind of call: Narration, Impersonat
 _Avoid_: Role connection, backend selector
 
 **LLM message**:
-The stored record of one model call: its time, Role, model, Connection, any failure, and (when stored) what the engine sent and what came back. It belongs to at most one Game.
+The stored record of one model call: its time, Role, model, Connection, any failure, and, when stored, what the engine sent and what came back. It belongs to at most one Game.
 _Avoid_: Forensics record, call log
+
+### Startup
+
+**Instance file**:
+A JSON file passed at startup that configures one running server instance instead of using command-line defaults. It is separate from the Settings record in the database and `data/settings.json`.
+_Avoid_: Instance settings, settings file
 
 ## Used only in the code and docs
 
@@ -306,12 +312,6 @@ _Avoid_: Trigger context
 **Card change**:
 One lasting edit to a Character or Persona card in one Game, replacing a passage or adding a relationship line. A writer change belongs to one Swipe, and only the memory writer writes card changes today.
 _Avoid_: Card delta, trait edit
-
-### Startup
-
-**Instance file**:
-A JSON file passed at startup that configures one running server instance: its listen address, storage mode, database, ordered data folders, starting World and Persona, and whether prompts may be stored. It is separate from the Settings record in the database and `data/settings.json`.
-_Avoid_: Instance settings, settings file
 
 ## Deprecated Terms
 

@@ -453,20 +453,23 @@ func NewStaticImageReader(dataDirs []string) StaticImageReader {
 	return StaticImageReader{roots: roots}
 }
 
-// ReadStaticImage loads a file referenced by storedPath (e.g. "data/images/foo.png") without following
-// symlinks outside any configured root.
-func (r StaticImageReader) ReadStaticImage(storedPath string) ([]byte, bool, error) {
-	rel, ok := strings.CutPrefix(strings.TrimPrefix(storedPath, "/"), "data/images/")
-	if !ok || rel == "" || strings.Contains(rel, "..") || strings.ContainsRune(rel, '\\') || strings.ContainsRune(rel, '\x00') {
-		return nil, false, nil
+// ErrUnsafeStaticImage reports a static image path or symlink that escapes its configured images root.
+var ErrUnsafeStaticImage = errors.New("unsafe static image path")
+
+// ResolveStaticImage resolves rel across ordered image roots without following symlinks
+// outside a root. It returns found=false and a nil error when no root holds rel as a regular file.
+func ResolveStaticImage(roots []string, rel string) (resolved string, found bool, err error) {
+	if rel == "" || strings.Contains(rel, "..") || strings.ContainsRune(rel, '\\') ||
+		strings.ContainsRune(rel, '\x00') || strings.HasPrefix(rel, "/") || strings.Contains(rel, "//") {
+		return "", false, fmt.Errorf("%w: %s", ErrUnsafeStaticImage, rel)
 	}
-	for _, root := range r.roots {
+	for _, root := range roots {
 		realRoot, err := filepath.EvalSymlinks(root)
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
-			return nil, false, err
+			return "", false, err
 		}
 		candidate := filepath.Join(root, filepath.FromSlash(rel))
 		realFile, err := filepath.EvalSymlinks(candidate)
@@ -474,21 +477,35 @@ func (r StaticImageReader) ReadStaticImage(storedPath string) ([]byte, bool, err
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
-			return nil, false, err
+			return "", false, err
 		}
 		relToRoot, err := filepath.Rel(realRoot, realFile)
 		if err != nil || relToRoot == ".." || strings.HasPrefix(relToRoot, ".."+string(filepath.Separator)) {
-			continue
+			return "", false, fmt.Errorf("%w: %s", ErrUnsafeStaticImage, rel)
 		}
 		info, err := os.Stat(realFile)
 		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
-		data, err := os.ReadFile(realFile)
-		if err != nil {
-			return nil, false, err
-		}
-		return data, true, nil
+		return realFile, true, nil
 	}
-	return nil, false, nil
+	return "", false, nil
+}
+
+// ReadStaticImage loads a file referenced by storedPath (e.g. "data/images/foo.png") without following
+// symlinks outside any configured root.
+func (r StaticImageReader) ReadStaticImage(storedPath string) ([]byte, bool, error) {
+	rel, ok := strings.CutPrefix(strings.TrimPrefix(storedPath, "/"), "data/images/")
+	if !ok {
+		return nil, false, nil
+	}
+	resolved, found, err := ResolveStaticImage(r.roots, rel)
+	if err != nil || !found {
+		return nil, false, err
+	}
+	data, err := os.ReadFile(resolved)
+	if err != nil {
+		return nil, false, err
+	}
+	return data, true, nil
 }

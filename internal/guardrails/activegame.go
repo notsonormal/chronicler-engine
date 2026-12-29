@@ -36,6 +36,7 @@ var activeGameRules = []ActiveReadRule{
 	{Name: "jobspec.Store.Initial", Pkg: "internal/application/jobspec", Type: "Store", Method: "Initial"},
 	{Name: "jobs.Engine.initialGame", Pkg: "internal/application/jobs", Type: "Engine", Method: "initialGame"},
 	{Name: "httpkit.GameLookup.Initial", Pkg: "internal/adapters/http/httpkit", Type: "GameLookup", Method: "Initial"},
+	{Name: "httpkit.ResolveGame", Pkg: "internal/adapters/http/httpkit", Method: "ResolveGame"},
 }
 
 var activeGamePlaces = []ActiveReadPlace{
@@ -46,9 +47,10 @@ var activeGamePlaces = []ActiveReadPlace{
 	{Target: "ports.InitialGame", File: "internal/application/jobsteps/store.go", Function: "Initial"},
 	{Target: "jobspec.Store.Initial", File: "internal/application/jobs/requests.go", Function: "initialGame"},
 	{Target: "jobs.Engine.initialGame", File: "internal/application/jobs/requests.go", Function: "begin"},
-	{Target: "httpkit.GameLookup.Initial", File: "internal/adapters/http/httpkit/httpkit.go", Function: "GameBound"},
-	{Target: "httpkit.GameLookup.Initial", File: "internal/adapters/http/server/server.go", Function: "screen"},
-	{Target: "httpkit.GameLookup.Initial", File: "internal/adapters/http/server/games.go", Function: "newGameForm"},
+	{Target: "httpkit.GameLookup.Initial", File: "internal/adapters/http/httpkit/httpkit.go", Function: "ResolveGame"},
+	{Target: "httpkit.ResolveGame", File: "internal/adapters/http/httpkit/httpkit.go", Function: "GameBound"},
+	{Target: "httpkit.ResolveGame", File: "internal/adapters/http/server/server.go", Function: "screen"},
+	{Target: "httpkit.ResolveGame", File: "internal/adapters/http/server/games.go", Function: "newGameForm"},
 	{Target: activeGameSQLTarget, File: "internal/adapters/storage/sqlite/sql.go"},
 	{Target: activeGameSQLTarget, File: "internal/adapters/storage/sqlite/play.go", Function: "activeID"},
 	{Target: activeGameSQLTarget, File: "internal/adapters/storage/sqlite/play.go", Function: "setActive"},

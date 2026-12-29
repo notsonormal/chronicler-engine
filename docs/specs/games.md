@@ -52,7 +52,7 @@ And a System, a Quantifier, an Impersonate and an Options preset that are not th
 When the client POST /games with that World, a valid persona, display_name="  The Long Road  ", narrator_mode="interactive_fiction", narrative_perspective="third", narrative_tense="present", those four presets, options_always_on="true" and authors_note="Nobody in this world can lie."
 Then the response status is "200 OK"
 And the response body is empty
-And the new Game is the active Game
+And the new Game is the stored initial Game
 And its Display name is "The Long Road"
 And its Narrator Mode is Interactive Fiction, its Perspective "third" and its Tense "present"
 And its four presets are the four chosen presets
@@ -66,7 +66,7 @@ And its Author's Note is "Nobody in this world can lie."
 Given a seeded world with key "test" and a persona with key "test_player"
 When the client POST /games with that World, that persona, display_name="   " and the Game settings of that World
 Then the response status is "200 OK"
-And the new Game is the active Game
+And the new Game is the stored initial Game
 And its Display name is the name generated from its stable name
 ```
 
@@ -78,7 +78,7 @@ And a System preset named "Novel Only System" that allows only Novel
 When the client POST /games with world "test", a valid persona, narrator_mode="interactive_fiction" and that System preset
 Then the response status is "400 BAD_REQUEST"
 And the response body mentions "Novel Only System"
-And the active Game is the Game that was active before
+And the stored initial Game is the Game that was initial before
 And no Game was made
 ```
 
@@ -101,7 +101,7 @@ And the response body mentions "no_such_mode"
 When the client POST /games with world "test", a valid persona, every Game setting and a System preset id that no preset has
 Then the response status is "400 BAD_REQUEST"
 And the response body mentions "Preset not found"
-And the active Game is the Game that was active before
+And the stored initial Game is the Game that was initial before
 And no Game was made
 ```
 
@@ -112,7 +112,7 @@ Given an active game
 When the client POST /games with an empty urlencoded body
 Then the response status is "400 BAD_REQUEST"
 And the response body mentions "The Game settings are incomplete"
-And the active Game is the Game that was active before
+And the stored initial Game is the Game that was initial before
 And no Game was made
 ```
 
@@ -174,13 +174,13 @@ Then the response status is "400 BAD_REQUEST"
 And the response body mentions "Game not found"
 ```
 
-#### Scenario 14: A Job goes on for its own Game while another Game is active
+#### Scenario 14: A Job goes on for its own Game while another Game is opened or switched to
 
 ```gherkin
 Given a Game A whose Job is held at its narrator call
 And a Game B created from Game A's World, whose Job is held at its narrator call
 When both Jobs' model answers arrive
-And the client switches back to Game A
+And the client opens Game A again
 Then Game A's story log holds its own Narration and no Narration of Game B
 And Game B's story log holds its own Narration and no Narration of Game A
 ```
@@ -198,10 +198,10 @@ And the initial game is still "id2"
 
 ### Delete
 
-#### Scenario 16: Deleting a non-active game returns success
+#### Scenario 16: Deleting another Game returns success
 
 ```gherkin
-Given two created games with ids "id1" (active) and "id2"
+Given two created games with ids "id1" (the tab's Game) and "id2"
 When the client POST /games/{id2}/delete
 Then the response status is "200 OK"
 ```
@@ -218,17 +218,17 @@ And the response body mentions "Cannot delete the active game"
 #### Scenario 18: Deleting an unknown game id returns success (idempotent)
 
 ```gherkin
-Given two created games, one of them active
+Given two created games, one of them the tab's Game
 When the client POST /games/99999999/delete
 Then the response status is "200 OK"
-And a GET /screen?parts=games still lists the game that is not active
-And the active game is unchanged
+And a GET /screen?parts=games still lists the other saved game
+And the tab's Game is unchanged
 ```
 
 #### Scenario 19: A delete answers nothing, and the Games list shows the empty state once the last saved game is gone
 
 ```gherkin
-Given three created games, one of them active, and two saved games "id2" and "id3"
+Given three created games, one of them the tab's Game, and two other saved games "id2" and "id3"
 When the client POST /games/{id2}/delete
 Then the response status is "200 OK"
 And the response body is empty
@@ -240,10 +240,10 @@ And the response body is empty
 And a GET /screen?parts=games renders the Saved Games empty state
 ```
 
-#### Scenario 20: Deleting a saved game while a Job holds it answers success, and the end of the Job leaves the active Game idle
+#### Scenario 20: Deleting another saved game while a Job holds it answers success, and the end of the Job leaves the tab's Game idle
 
 ```gherkin
-Given two created games, the second one active
+Given two created games, the second one the tab's Game
 And a Job of the first game held at its narrator call
 When the client POST /games/{first}/delete
 Then the response status is "200 OK"
@@ -520,17 +520,17 @@ When the client GET /fragment/games/{game_id}/settings
 Then the form carries the same defaults of each Narrator Mode
 ```
 
-#### Scenario 40: The New Game form lists the World of the active Game first and the other Worlds by name
+#### Scenario 40: The New Game form lists the World of the tab's or initial Game first and the other Worlds by name
 
 ```gherkin
-Given a seeded World "Zulu World" in Novel mode, then a World "alpha World" in Novel mode, then a World "Mid World" in Interactive Fiction mode, and the active Game is a Game of that World
+Given a seeded World "Zulu World" in Novel mode, then a World "alpha World" in Novel mode, then a World "Mid World" in Interactive Fiction mode, and the tab's or initial Game is a Game of that World
 When the client GET /fragment/games/new
 Then the World select lists first "Mid World", then the other Worlds by name, ignoring letter case: "alpha World", "Zulu World"
 And the World select has "Mid World" selected
 And the narrator_mode select has "interactive_fiction" selected, the Narrator Mode of "Mid World"
 ```
 
-#### Scenario 41: The New Game form lists the Worlds by name when no Game is active
+#### Scenario 41: The New Game form lists the Worlds by name when no Game exists
 
 ```gherkin
 Given a seeded World "Zulu World", then a World "Mid World", then a World "alpha World", and no Game
@@ -557,7 +557,7 @@ And no tooltip over the dialog holds the World's description
 
 ### Pages of saved Games
 
-The Saved Games section lists 50 Games for each page, newest `updated_at` first. A Game with the same `updated_at` as another lists after the Game with the greater id. The active Game is not in the list: it shows in the Active Game section above. The page is asked for with `games_page` on `GET /screen`. A request without it asks for page 1. A section with more than one page shows the pager with Previous, Next and the page position.
+The Saved Games section lists 50 Games for each page, newest `updated_at` first. A Game with the same `updated_at` as another lists after the Game with the greater id. The tab's open Game (or stored initial Game when none is named) is not in the list: it shows in the Active Game section above. The page is asked for with `games_page` on `GET /screen`. A request without it asks for page 1. A section with more than one page shows the pager with Previous, Next and the page position.
 
 #### Scenario 44: The first page lists 50 saved Games and offers the next page
 
@@ -630,10 +630,10 @@ And an active Game
 When the client POST /games with World B and the World Persona of World A
 Then the response status is "400 BAD_REQUEST"
 And the response body names the Persona and says it cannot play in World B
-And the active Game is unchanged, and no Game was made
+And the stored initial Game is unchanged, and no Game was made
 When the client POST /games with World B and the free Persona
 Then the response status is "200 OK"
-And a new Game of World B with that free Persona is the active Game
+And a new Game of World B with that free Persona becomes the stored initial Game
 ```
 
 #### Scenario 51: The New Game form lists the chosen World's Personas first, hides other Worlds' Personas, and lists free Personas second
@@ -671,17 +671,17 @@ And the body says "The form was not opened." and names the failure
 And the body is not the empty Persona state ("No personas available. Create a persona first.") and holds no dialog form
 ```
 
-#### Scenario 54: A Stop acts on the active Game only, so the Job of another Game goes on
+#### Scenario 54: A Stop acts on the target Game only, so the Job of another Game goes on
 
 ```gherkin
 Given a Game A whose Job is held at its narrator call
-And a Game B created from Game A's World, which is the active Game
-When the client POST /status/reset-busy
-Then the status display answers Ready
-When the client switches back to Game A
+And a Game B created from Game A's World, which becomes the stored initial Game
+When the client POST /status/reset-busy (for Game B)
+Then the status display of Game B answers Ready
+When the client checks Game A via X-Chronicler-Game (or switches the initial Game back to Game A)
 And the client GET /screen?parts=status-display
 Then the status display answers "Generating narration…"
-When the client POST /status/reset-busy
+When the client POST /status/reset-busy for Game A
 Then the status display answers Ready with no failure line
 And Game A's story log holds no Message of that Job
 ```

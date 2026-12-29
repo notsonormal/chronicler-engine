@@ -586,4 +586,16 @@ func TestStaticImageReaderReadsAcrossDataDirsInOrder(t *testing.T) {
 	if data, ok, err := reader.ReadStaticImage("data/images/extra.png"); err != nil || !ok || string(data) != "EXTRA" {
 		t.Fatalf("extra.png = (%q, %v, %v), want EXTRA", data, ok, err)
 	}
+
+	outside := t.TempDir()
+	secret := filepath.Join(outside, "secret.png")
+	if err := os.WriteFile(secret, []byte("SECRET"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, filepath.Join(dir1, "images", "escape.png")); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := reader.ReadStaticImage("data/images/escape.png"); err == nil || ok {
+		t.Fatalf("escape.png = (ok=%v, err=%v), want error", ok, err)
+	}
 }

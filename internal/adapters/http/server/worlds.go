@@ -140,21 +140,20 @@ func (s *server) importWorld(w http.ResponseWriter, r *http.Request) {
 			s.writeWorldImportReadError(w, err)
 			return
 		}
-		name := part.FormName()
-		data, readErr := io.ReadAll(io.LimitReader(part, int64(catalogue.MaxWorldFileBytes)+1))
-		_ = part.Close()
-		if readErr != nil {
-			s.writeWorldImportReadError(w, readErr)
-			return
-		}
-		switch name {
+		switch part.FormName() {
 		case worldFileUploadField:
+			data, readErr := io.ReadAll(io.LimitReader(part, int64(catalogue.MaxWorldFileBytes)+1))
+			_ = part.Close()
+			if readErr != nil {
+				s.writeWorldImportReadError(w, readErr)
+				return
+			}
 			if !isEmptyUnchosenFile(part, data) {
 				fileData = data
 				found = true
 			}
 		default:
-			// Other multipart fields are ignored.
+			_ = part.Close()
 		}
 	}
 	if !found {

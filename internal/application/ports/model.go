@@ -79,6 +79,40 @@ const (
 	ErrTooLong
 )
 
+// Known parse-format labels used in ModelError.ExpectedFormat and safe error summaries.
+const (
+	ParseFormatValidJSON       = "valid JSON"
+	ParseFormatChoiceContent   = "choices[0].message.content"
+	ParseFormatRoomReport      = "a room report"
+	ParseFormatObjectiveChecks = "a JSON list of objective checks"
+	ParseFormatOptions         = "options as `<Option>` tags, a numbered list or `Option N:` lines"
+)
+
+var knownParseFormats = []string{
+	ParseFormatValidJSON,
+	ParseFormatChoiceContent,
+	ParseFormatRoomReport,
+	ParseFormatObjectiveChecks,
+	ParseFormatOptions,
+}
+
+// KnownParseFormats returns a copy of all expected parse formats produced by model parsers.
+func KnownParseFormats() []string {
+	out := make([]string, len(knownParseFormats))
+	copy(out, knownParseFormats)
+	return out
+}
+
+// IsKnownParseFormat reports whether format is one of the known parser format labels.
+func IsKnownParseFormat(format string) bool {
+	for _, known := range knownParseFormats {
+		if known == format {
+			return true
+		}
+	}
+	return false
+}
+
 // Error() is displayed directly in the player-facing failure disclosure.
 type ModelError struct {
 	Kind                     ModelErrorKind

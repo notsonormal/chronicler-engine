@@ -31,27 +31,6 @@ type safeSummary interface {
 	SafeSummary() string
 }
 
-var knownParseFormats = map[string]bool{
-	"valid JSON":                      true,
-	"choices[0].message.content":      true,
-	"a room report":                   true,
-	"a JSON list of objective checks": true,
-	"options as `<Option>` tags, a numbered list or `Option N:` lines": true,
-}
-
-var knownRecordNames = map[string]bool{
-	string(failure.RecordGame):       true,
-	string(failure.RecordCharacter):  true,
-	string(failure.RecordPersona):    true,
-	string(failure.RecordStory):      true,
-	string(failure.RecordStartState): true,
-	string(failure.RecordSavedState): true,
-	string(failure.RecordWorld):      true,
-	string(failure.RecordSettings):   true,
-	string(failure.RecordPreset):     true,
-	string(failure.RecordDock):       true,
-}
-
 // SafeError returns a non-empty failure summary for err that omits raw provider response bodies,
 // transport error details, and parsed-answer excerpts that could echo prompt or reply text.
 func SafeError(err error) string {
@@ -83,7 +62,7 @@ func SafeError(err error) string {
 		case ports.ErrBudgetSpent:
 			return "LLM returned no answer after spending its whole token budget"
 		case ports.ErrParse:
-			if knownParseFormats[model.ExpectedFormat] {
+			if ports.IsKnownParseFormat(model.ExpectedFormat) {
 				return "Failed to parse LLM response as " + model.ExpectedFormat
 			}
 			return "Failed to parse LLM response"
@@ -145,7 +124,7 @@ func SafeErrorText(raw string) string {
 		return "LLM returned no answer after spending its whole token budget"
 	case strings.HasPrefix(s, "Failed to parse LLM response as "):
 		rest := strings.TrimPrefix(s, "Failed to parse LLM response as ")
-		for format := range knownParseFormats {
+		for _, format := range ports.KnownParseFormats() {
 			if rest == format || strings.HasPrefix(rest, format+": ") {
 				return "Failed to parse LLM response as " + format
 			}
@@ -169,7 +148,7 @@ func SafeErrorText(raw string) string {
 		return s
 	case strings.HasPrefix(s, "Cannot read "):
 		rec := strings.TrimPrefix(s, "Cannot read ")
-		if knownRecordNames[rec] {
+		if failure.IsKnownRecordName(rec) {
 			return s
 		}
 		return "Cannot read stored data"

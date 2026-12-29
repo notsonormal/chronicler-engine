@@ -61,7 +61,7 @@ type GameSettingsForm struct {
 }
 
 // GamesPanel builds the active Game card, one clamped page of saved Games, and pager metadata.
-func (r *Reader) GamesPanel(ctx context.Context, active *ident.GameID, requestedPage int, missing ...bool) (GamesPanel, error) {
+func (r *Reader) GamesPanel(ctx context.Context, active *ident.GameID, requestedPage int, missing bool) (GamesPanel, error) {
 	worlds, err := r.store.Worlds(ctx)
 	if err != nil {
 		return GamesPanel{}, err
@@ -107,7 +107,7 @@ func (r *Reader) GamesPanel(ctx context.Context, active *ident.GameID, requested
 	}
 	panel := GamesPanel{
 		HasWorlds:   len(worlds) > 0,
-		MissingGame: active == nil && len(missing) > 0 && missing[0],
+		MissingGame: active == nil && missing,
 	}
 	if active != nil {
 		g, err := r.store.Game(ctx, *active)

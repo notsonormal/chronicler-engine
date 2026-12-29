@@ -54,6 +54,8 @@ type Deps struct {
 	Assets fs.FS
 	// DataDirs holds ordered data folders whose `images/` directories are served at `/data/images/` and pickable.
 	DataDirs []string
+	// ResolveStaticImage resolves a `/data/images/` subpath across image roots with symlink containment checks.
+	ResolveStaticImage StaticImageResolver
 	// Log receives HTTP panic, internal error, and refusal diagnostics. Nil discards.
 	Log *slog.Logger
 }
@@ -311,33 +313,20 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req, stamp, stampRev := s.Ledger.StampScreen()
-	var game *ident.GameID
+	resolved, err := httpkit.ResolveGame(r.Context(), r, s.Games)
+	if err != nil {
+		if rl := httpkit.RequestLogFor(w); rl != nil {
+			rl.Err = err.Error()
+		}
+		s.Ledger.ScreenFail(req, http.StatusInternalServerError)
+		httpkit.Fragment(w, http.StatusInternalServerError, "The screen was not read.", err.Error())
+		return
+	}
+	game := resolved.Game
+	missing := resolved.Missing
 	var snap jobspec.GameSnapshot
 	gameHeader := ""
-	missing := false
 	reader := s.Reader
-	if _, namedID, present, valid := httpkit.NamedGame(r); present {
-		if !valid {
-			missing = true
-		} else {
-			exists, err := s.Games.Exists(r.Context(), namedID)
-			if err != nil {
-				if rl := httpkit.RequestLogFor(w); rl != nil {
-					rl.Err = err.Error()
-				}
-				s.Ledger.ScreenFail(req, http.StatusInternalServerError)
-				httpkit.Fragment(w, http.StatusInternalServerError, "The screen was not read.", err.Error())
-				return
-			}
-			if exists {
-				game = &namedID
-			} else {
-				missing = true
-			}
-		}
-	} else if id, ok := s.Games.Initial(r.Context()); ok {
-		game = &id
-	}
 	if game != nil {
 		id := *game
 		gameHeader = id.String()

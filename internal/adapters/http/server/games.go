@@ -189,22 +189,12 @@ func (s *server) gameSettingsForm(w http.ResponseWriter, r *http.Request) {
 
 // newGameForm opens the New Game dialog.
 func (s *server) newGameForm(w http.ResponseWriter, r *http.Request) {
-	var active *ident.GameID
-	if _, namedID, present, valid := httpkit.NamedGame(r); present {
-		if valid {
-			exists, err := s.Games.Exists(r.Context(), namedID)
-			if err != nil {
-				httpkit.Fragment(w, http.StatusInternalServerError, formNotOpened, err.Error())
-				return
-			}
-			if exists {
-				active = &namedID
-			}
-		}
-	} else if id, ok := s.Games.Initial(r.Context()); ok {
-		active = &id
+	resolved, err := httpkit.ResolveGame(r.Context(), r, s.Games)
+	if err != nil {
+		httpkit.Fragment(w, http.StatusInternalServerError, formNotOpened, err.Error())
+		return
 	}
-	form, err := s.Reader.NewGameForm(r.Context(), active)
+	form, err := s.Reader.NewGameForm(r.Context(), resolved.Game)
 	var html string
 	if err == nil {
 		html, err = s.Renderer.NewGameForm(form)

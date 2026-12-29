@@ -58,7 +58,7 @@ func (s *callSink) log() jobspec.CallLog {
 	if !s.recorded {
 		return jobspec.CallLog{Skip: true}
 	}
-	return jobspec.CallLog{Messages: slices.Clone(s.msgs)}
+	return jobspec.CallLog{Messages: slices.Clone(s.msgs), Prepared: true}
 }
 
 func (m *modelAdapter) newRecorder() (*calls.Recorder, *callSink) {

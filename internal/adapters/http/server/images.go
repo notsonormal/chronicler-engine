@@ -2,7 +2,6 @@ package server
 
 import (
 	"errors"
-	"io/fs"
 	"mime"
 	"net/http"
 	"os"
@@ -14,6 +13,9 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 )
+
+// StaticImageResolver resolves a slash-separated path relative to ordered images roots.
+type StaticImageResolver func(roots []string, rel string) (resolved string, found bool, err error)
 
 // immutableImageCache lets browsers keep content-addressed uploads permanently.
 const immutableImageCache = "public, max-age=31536000, immutable"
@@ -54,33 +56,35 @@ func (s *server) pickableImages(r *http.Request) ([]views.PickableImage, error) 
 // dataImagesHandler serves files from `<dir>/images` across dataDirs in order.
 // It refuses paths with parent references, backslashes, leading/repeated slashes,
 // null bytes, or symlinks pointing outside an images folder.
-func dataImagesHandler(dataDirs []string) http.Handler {
+func dataImagesHandler(dataDirs []string, resolve StaticImageResolver) http.Handler {
 	roots := make([]string, 0, len(dataDirs))
 	for _, dir := range dataDirs {
 		if dir != "" {
 			roots = append(roots, filepath.Join(dir, "images"))
 		}
 	}
-	return imageRoots(roots)
+	return imageRoots(roots, resolve)
 }
 
-func imageRoots(roots []string) http.Handler {
+func imageRoots(roots []string, resolve StaticImageResolver) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := r.URL.Path
 		if !validImageSubpath(name, r.URL.RawPath) {
 			http.Error(w, "400 bad image path", http.StatusBadRequest)
 			return
 		}
-		for _, root := range roots {
-			resolved, ok, safe := resolveSafeImage(root, name)
-			if !safe {
-				http.Error(w, "400 bad image path", http.StatusBadRequest)
-				return
-			}
-			if ok {
-				serveImageFile(w, r, resolved)
-				return
-			}
+		if resolve == nil {
+			http.NotFound(w, r)
+			return
+		}
+		resolved, found, err := resolve(roots, name)
+		if err != nil {
+			http.Error(w, "400 bad image path", http.StatusBadRequest)
+			return
+		}
+		if found {
+			serveImageFile(w, r, resolved)
+			return
 		}
 		http.NotFound(w, r)
 	})
@@ -102,33 +106,6 @@ func validImageSubpath(name, rawPath string) bool {
 		}
 	}
 	return true
-}
-
-func resolveSafeImage(root, name string) (resolved string, found, safe bool) {
-	realRoot, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return "", false, true
-		}
-		return "", false, false
-	}
-	candidate := filepath.Join(root, filepath.FromSlash(name))
-	realFile, err := filepath.EvalSymlinks(candidate)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return "", false, true
-		}
-		return "", false, false
-	}
-	rel, err := filepath.Rel(realRoot, realFile)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", false, false
-	}
-	info, err := os.Stat(realFile)
-	if err != nil || !info.Mode().IsRegular() {
-		return "", false, true
-	}
-	return realFile, true, true
 }
 
 func serveImageFile(w http.ResponseWriter, r *http.Request, filePath string) {

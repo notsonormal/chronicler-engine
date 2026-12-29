@@ -13,8 +13,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-const listFormat = "a JSON list of objective checks"
-
 // Read gives the Objectives of asked that the answer marks done, each with its quote. It refuses
 // an answer that was cut off, that holds no JSON list, or whose list holds an item that is no
 // object or has no text key. Only the JSON value true marks done. An Objective that was not
@@ -24,7 +22,7 @@ func Read(answer string, stoppedAtLimit bool, rawResponse string, asked []world.
 		return nil, &ports.ModelError{Kind: ports.ErrTooLong, RawResponse: rawResponse}
 	}
 	refuse := func(detail string) error {
-		return &ports.ModelError{Kind: ports.ErrParse, ExpectedFormat: listFormat, RawResponse: rawResponse, Detail: detail}
+		return &ports.ModelError{Kind: ports.ErrParse, ExpectedFormat: ports.ParseFormatObjectiveChecks, RawResponse: rawResponse, Detail: detail}
 	}
 	items, err := list(answer)
 	if err != nil {

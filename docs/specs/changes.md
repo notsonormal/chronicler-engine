@@ -1,7 +1,7 @@
 # Feature Spec: Change revision
 
 Endpoints:
-- `GET /changes` (accepts optional `?game=<id>` or `X-Chronicler-Game` from a tab poll)
+- `GET /changes` (engine-wide; ignores `?game=` and `X-Chronicler-Game`)
 
 The server keeps one **revision** for the whole engine. It goes up once a write is committed, so a client that reads a new revision then reads the new data. A change of the busy state of any Game also raises it. A read and a rolled-back transaction leave it as it was. A failed save leaves it as it was, unless the engine saves a failure line for the Game. That save raises it.
 
@@ -124,5 +124,5 @@ And the client created a second Game
 When the Job's model answer arrives
 And the Job ends
 Then the `revision` went up since the creation of the second Game
-And GET /changes?game={first} returns the new revision
+And GET /changes returns the new revision
 ```

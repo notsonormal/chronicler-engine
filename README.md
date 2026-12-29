@@ -74,7 +74,7 @@ To accept connections from this computer only, start it with `-addr 127.0.0.1:30
 | `-persona` | `leon_blackwood` | Persona key tried first when creating the boot Game. |
 | `-log-level` | `info` | Minimum log level (`debug`, `info`, `warn`, `error`). Overrides `CHRONICLER_LOG_LEVEL`. |
 
-### Instance File
+### Instance file
 
 Pass `-instance <path>` to start an instance from a JSON Instance file (see [instance.example.json](instance.example.json)).
 A start without `-instance` behaves identically to using the default flags.
@@ -90,7 +90,6 @@ Supported fields (all optional; unknown fields stop startup):
 - `store_prompts`: Boolean controlling whether prompt and reply bodies may be stored (defaults to `true` when omitted).
 
 API keys and passwords come from environment variables or `.env` only. Any secret-bearing field (such as `api_key`, `password`, `token`, or `secret`) stops startup.
-Explicitly passed CLI flags always override values loaded from the Instance file.
 
 ### Export a Game
 

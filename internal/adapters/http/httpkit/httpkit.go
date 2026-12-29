@@ -182,6 +182,40 @@ type GameLookup interface {
 	Exists(ctx context.Context, id ident.GameID) (bool, error)
 }
 
+// ResolvedGame is the result of resolving the Game named on a request or falling back to
+// lookup.Initial when no Game is named.
+type ResolvedGame struct {
+	Game      *ident.GameID
+	Missing   bool
+	StaleName string
+}
+
+// ResolveGame resolves the Game named on r (via X-Chronicler-Game or ?game=) if present, or
+// falls back to lookup.Initial when r names none. If r names an invalid or unknown Game,
+// Missing is true and StaleName holds the named value.
+func ResolveGame(ctx context.Context, r *http.Request, lookup GameLookup) (ResolvedGame, error) {
+	if raw, id, present, valid := NamedGame(r); present {
+		if !valid {
+			if raw == "" {
+				raw = "empty"
+			}
+			return ResolvedGame{Missing: true, StaleName: raw}, nil
+		}
+		exists, err := lookup.Exists(ctx, id)
+		if err != nil {
+			return ResolvedGame{}, err
+		}
+		if !exists {
+			return ResolvedGame{Missing: true, StaleName: id.String()}, nil
+		}
+		return ResolvedGame{Game: &id}, nil
+	}
+	if id, ok := lookup.Initial(ctx); ok {
+		return ResolvedGame{Game: &id}, nil
+	}
+	return ResolvedGame{}, nil
+}
+
 // GameBound is a route that acts on a named Game (or the initial Game when the request names
 // none). It refuses a request whose named Game is invalid or missing before running handle, and
 // refuses a request with no named and no initial Game with 400. Of a request refused with 409,
@@ -189,9 +223,6 @@ type GameLookup interface {
 // stamper when that is non-nil.
 func GameBound(lookup GameLookup, words Words, stamper Stamper, onStale func(named string), handle func(w http.ResponseWriter, r *http.Request, game ident.GameID)) http.Handler {
 	refuseGone := func(w http.ResponseWriter, r *http.Request, named string) {
-		if named == "" {
-			named = "empty"
-		}
 		if onStale != nil {
 			onStale(named)
 		}
@@ -204,34 +235,25 @@ func GameBound(lookup GameLookup, words Words, stamper Stamper, onStale func(nam
 		Refused(w, words, "The Game is gone", "The request named a Game that does not exist.")
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if raw, id, present, valid := NamedGame(r); present {
-			if !valid {
-				refuseGone(w, r, raw)
-				return
+		resolved, err := ResolveGame(r.Context(), r, lookup)
+		if err != nil {
+			if rl := RequestLogFor(w); rl != nil {
+				rl.Err = err.Error()
 			}
-			exists, err := lookup.Exists(r.Context(), id)
-			if err != nil {
-				if rl := RequestLogFor(w); rl != nil {
-					rl.Err = err.Error()
-				}
-				Fragment(w, http.StatusInternalServerError, capitalised(words.what())+".", err.Error())
-				return
-			}
-			if !exists {
-				refuseGone(w, r, id.String())
-				return
-			}
-			handle(w, r, id)
+			Fragment(w, http.StatusInternalServerError, capitalised(words.what())+".", err.Error())
 			return
 		}
-		game, ok := lookup.Initial(r.Context())
-		if !ok {
+		if resolved.Missing {
+			refuseGone(w, r, resolved.StaleName)
+			return
+		}
+		if resolved.Game == nil {
 			if rl := RequestLogFor(w); rl != nil {
 				rl.Reason = "no-game"
 			}
 			Fragment(w, http.StatusBadRequest, capitalised(words.what())+": No active game.")
 			return
 		}
-		handle(w, r, game)
+		handle(w, r, *resolved.Game)
 	})
 }

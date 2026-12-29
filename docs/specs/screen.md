@@ -230,7 +230,7 @@ Drift indicates a regression even if all scenarios pass.
 
 These properties hold across every Game-bound route (the endpoints above) and are observable through HTTP.
 
-- **I.3** A request without the `X-Chronicler-Game` header or `game` query acts on the stored initial Game (the choice of the first Game when a tab names none).
+- **I.3** A request without the `X-Chronicler-Game` header or `game` query acts on the stored initial Game, or the newest saved Game when unset (the choice of the first Game when a tab names none).
 - **I.4** A request naming a Game (via `X-Chronicler-Game` or `game` query) that does not exist (deleted, reset, or unknown) is refused with `409`. The first line of the body is "The Game is gone, so <the words of the route>." and the second line is "The request named a Game that does not exist.". The refusal writes nothing, and it comes before the handler runs. A request naming any existing Game acts on that Game, even when another Game is the stored initial Game.
 - **I.5** `GET /screen`, `GET /fragment/games/new`, `GET /debug/state`, `GET /debug/is_busy` and `GET /fragment/message/:id/room` read the Game named by `X-Chronicler-Game` or `game` query. `GET /screen` answers `200` with an empty `X-Game` and `"Game not found"` in `header` when the named Game is gone.
 - **I.6** A request acts on the Game it named (or the initial Game resolved when it arrived). This holds even when another request creates, switches, or deletes another Game.

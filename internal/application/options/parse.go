@@ -10,8 +10,6 @@ import (
 
 const DefaultCount = 3
 
-const optionsFormat = "options as `<Option>` tags, a numbered list or `Option N:` lines"
-
 // Compiled separately because models sometimes omit inner or trailing closing tags.
 // A preset that a person wrote can still ask for `<Suggestion>` tags.
 var (
@@ -97,7 +95,7 @@ func Read(answer string, stoppedAtLimit bool, rawResponse string, count int) ([]
 	if len(items) == 0 {
 		return nil, &ports.ModelError{
 			Kind:           ports.ErrParse,
-			ExpectedFormat: optionsFormat,
+			ExpectedFormat: ports.ParseFormatOptions,
 			RawResponse:    rawResponse,
 			Detail:         "the answer has none of these shapes",
 		}

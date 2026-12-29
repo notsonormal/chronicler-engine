@@ -176,15 +176,15 @@
 <div class="form-actions">
 <form class="prompt-storage-enable-form" hx-post="/settings/prompt-storage" hx-swap="none">
 <input type="hidden" name="stop_storing_prompts" value="true" />
-<input type="hidden" name="purge" value="true" />
-<div class="inline-error-slot" data-error-slot="prompt-storage-purge" hidden></div>
-<button type="submit" id="prompt-storage-confirm-purge" class="btn-danger">Turn on and delete stored prompts</button>
+<input type="hidden" name="purge" value="false" />
+<div class="inline-error-slot" data-error-slot="prompt-storage-keep" hidden></div>
+<button type="submit" id="prompt-storage-confirm-keep" class="btn-primary" autofocus>Turn on and keep existing</button>
 </form>
 <form class="prompt-storage-enable-form" hx-post="/settings/prompt-storage" hx-swap="none">
 <input type="hidden" name="stop_storing_prompts" value="true" />
-<input type="hidden" name="purge" value="false" />
-<div class="inline-error-slot" data-error-slot="prompt-storage-keep" hidden></div>
-<button type="submit" id="prompt-storage-confirm-keep" class="btn-primary">Turn on and keep existing</button>
+<input type="hidden" name="purge" value="true" />
+<div class="inline-error-slot" data-error-slot="prompt-storage-purge" hidden></div>
+<button type="submit" id="prompt-storage-confirm-purge" class="btn-danger">Turn on and delete stored prompts</button>
 </form>
 <button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
 </div>

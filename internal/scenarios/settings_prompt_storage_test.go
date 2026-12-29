@@ -301,11 +301,30 @@ func TestForcedPromptStorageOffDisablesSwitchRefusesEnableAndAllowsPurge(t *test
 		t.Fatalf("forced settings panel unexpectedly allows toggling switch: %s", panel)
 	}
 
-	errBody := postExpect400(t, a, "/settings/prompt-storage", url.Values{
-		"stop_storing_prompts": {"false"},
-	})
-	if !strings.Contains(errBody, "forced off by the instance file") {
-		t.Fatalf("refusal body = %q, want instance file message", errBody)
+	enableRec := a.Get("/fragment/settings/prompt-storage/enable")
+	if enableRec.Code != 400 || !strings.Contains(enableRec.Body.String(), "forced off by the instance file") {
+		t.Fatalf("GET /fragment/settings/prompt-storage/enable = (%d, %q), want 400 with instance file message", enableRec.Code, enableRec.Body.String())
+	}
+
+	for _, form := range []url.Values{
+		{"stop_storing_prompts": {"false"}},
+		{"stop_storing_prompts": {"true"}, "purge": {"false"}},
+		{"stop_storing_prompts": {"true"}, "purge": {"true"}},
+	} {
+		errBody := postExpect400(t, a, "/settings/prompt-storage", form)
+		if !strings.Contains(errBody, "forced off by the instance file") {
+			t.Fatalf("form %v refusal body = %q, want instance file message", form, errBody)
+		}
+		if storedSettings(t, a).StopStoringPrompts {
+			t.Fatalf("form %v mutated DB StopStoringPrompts to true", form)
+		}
+	}
+	prePurge, err := a.Store.LLMMessage(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prePurge.RawRequest) == 0 || prePurge.ParsedText != "PRE-EXISTING-REPLY" {
+		t.Fatalf("refused purge mutated pre-existing row: %+v", prePurge)
 	}
 
 	postExpectEmpty200(t, a, "/settings/prompt-storage/purge", nil)

@@ -120,6 +120,11 @@ func (s *Service) WithForceStopStoringPrompts(forced bool) *Service {
 	return s
 }
 
+// ForceStopStoringPrompts reports whether the Instance file forces prompt storage off.
+func (s *Service) ForceStopStoringPrompts() bool {
+	return s.forceStopStoringPrompts
+}
+
 func randomConnectionID() ident.ConnectionID {
 	var b [8]byte
 	if _, err := rand.Read(b[:]); err != nil {
@@ -270,7 +275,7 @@ func (s *Service) SetTextCheckMode(ctx context.Context, raw string) error {
 // SetPromptStorage sets StopStoringPrompts and, when enabling with purge, clears stored prompts,
 // replies, parsed text, and raw error details from existing LLM messages.
 func (s *Service) SetPromptStorage(ctx context.Context, stop, purge bool) (int, error) {
-	if s.forceStopStoringPrompts && !stop {
+	if s.forceStopStoringPrompts {
 		return 0, fmt.Errorf("%w: Prompt storage is forced off by the instance file", errtext.ErrInvalidInput)
 	}
 	s.mu.Lock()

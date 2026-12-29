@@ -165,7 +165,12 @@ func (s *server) saveTextCheck(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-func (s *server) enablePromptStorageForm(w http.ResponseWriter, _ *http.Request) {
+func (s *server) enablePromptStorageForm(w http.ResponseWriter, r *http.Request) {
+	if s.Settings.ForceStopStoringPrompts() {
+		err := fmt.Errorf("%w: Prompt storage is forced off by the instance file", errtext.ErrInvalidInput)
+		s.writeSettingsError(w, r.Method, formWords, "", err, false)
+		return
+	}
 	html, err := s.Renderer.PromptStorageEnableDialog()
 	writeDialog(w, html, err)
 }

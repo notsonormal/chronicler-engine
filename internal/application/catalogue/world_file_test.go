@@ -61,7 +61,44 @@ func makeValidImage(mimeType string, suffix string) world.Image {
 }
 
 func newWorldsService(store ports.Store, staticImgs map[string][]byte) *catalogue.Worlds {
-	return catalogue.NewWorlds(store).WithWorldFiles(datafiles.WorldFileCodec{}, mapStaticImageReader(staticImgs))
+	var reader catalogue.StaticImageReader
+	if staticImgs != nil {
+		reader = mapStaticImageReader(staticImgs)
+	}
+	return catalogue.NewWorlds(store).WithWorldFiles(datafiles.WorldFileCodec{}, reader)
+}
+
+func TestWorldExportFailsOnMissingOrEscapingStaticImage(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	store, err := memstore.Open(ports.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ImportWorld(ctx, ports.WorldImport{
+		World: world.World{
+			WorldMeta: world.WorldMeta{
+				Key:              "broken_static",
+				Name:             "Broken Static",
+				DefaultRoomImage: "data/images/broken_static/missing.png",
+				NarratorMode:     world.ModeNovel,
+				Perspective:      world.PerspectiveThird,
+				Tense:            world.TensePast,
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Non-nil staticImages must error rather than emitting a dangling data/images/... reference.
+	if _, err := newWorldsService(store, map[string][]byte{}).Export(ctx, "broken_static"); !errors.Is(err, errtext.ErrNotFound) {
+		t.Fatalf("Export with missing static image = %v, want ErrNotFound", err)
+	}
+	// Nil staticImages keeps existing unit-test tolerance.
+	if _, err := newWorldsService(store, nil).Export(ctx, "broken_static"); err != nil {
+		t.Fatalf("Export with nil staticImages = %v, want nil", err)
+	}
 }
 
 func TestWorldExportImportCoversEveryDomainField(t *testing.T) {

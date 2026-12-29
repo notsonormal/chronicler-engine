@@ -167,11 +167,15 @@ func (s *Worlds) bundleExportImageRef(ctx context.Context, worldKey ident.WorldK
 			if err != nil {
 				return "", err
 			}
-			if found {
-				out[worldImageZipPrefix+rel] = data
+			if !found {
+				return "", fmt.Errorf("%w: static image %q", errtext.ErrNotFound, worldImageDataPrefix+rel)
 			}
+			out[worldImageZipPrefix+rel] = data
 		}
 		return worldImageDataPrefix + rel, nil
+	}
+	if strings.HasPrefix(ref, worldImageDataPrefix) || strings.HasPrefix(ref, "/"+worldImageDataPrefix) {
+		return "", invalid(fmt.Sprintf("Unsafe image path %q", ref))
 	}
 	return ref, nil
 }

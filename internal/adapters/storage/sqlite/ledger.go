@@ -201,6 +201,9 @@ func (l *ledgerStore) PurgeLLMPrompts(ctx context.Context, sanitizeError func(st
 	if _, err := conn.ExecContext(ctx, "PRAGMA secure_delete = ON"); err != nil {
 		return 0, err
 	}
+	defer func() {
+		_, _ = conn.ExecContext(context.WithoutCancel(ctx), "PRAGMA secure_delete = OFF")
+	}()
 	updated, err = purgeRowsTx(ctx, conn, sanitizeError)
 	if err != nil {
 		return 0, err

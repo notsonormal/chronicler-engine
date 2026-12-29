@@ -137,14 +137,14 @@ Then each recorded attempt carries its call kind: Narration, Impersonate, Event,
 And GET /screen?parts=llm-messages shows the call kind on each attempt's row
 ```
 
-#### Scenario 10: The LLM Messages list defaults to the active Game and filters by Game or "All Games"
+#### Scenario 10: The LLM Messages list defaults to the tab's or initial Game and filters by Game or "All Games"
 
 ```gherkin
-Given an active Game, a second saved Game, and an attempt whose Game was deleted
-And a recorded attempt of the active Game and of the second Game
+Given an initial Game, a second saved Game, and an attempt whose Game was deleted
+And a recorded attempt of the initial Game and of the second Game
 When the client GET /screen?parts=llm-messages
-Then the Game filter selects the active Game
-And the list shows only the attempt of the active Game
+Then the Game filter selects the initial Game
+And the list shows only the attempt of the initial Game
 When the client GET /screen?parts=llm-messages&llm_game={second}
 Then the Game filter selects the second Game
 And the list shows only the attempt of the second Game
@@ -152,10 +152,10 @@ When the client GET /screen?parts=llm-messages&llm_game=all
 Then the Game filter selects "All Games"
 And the list shows the attempts of both saved Games and the attempt whose Game was deleted
 When the client GET /screen?parts=llm-messages&llm_game=999999
-Then the Game filter selects the active Game
-And the list shows only the attempt of the active Game
+Then the Game filter selects the initial Game
+And the list shows only the attempt of the initial Game
 
-Given an engine with no active Game and an attempt whose Game was deleted
+Given an engine with no Games and an attempt whose Game was deleted
 When the client GET /screen?parts=llm-messages
 Then the Game filter selects "All Games"
 And the list shows the attempt whose Game was deleted

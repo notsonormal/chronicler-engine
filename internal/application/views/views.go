@@ -109,9 +109,9 @@ type Header struct{ Line string }
 
 // Header falls back to a short line when there is no Game or it cannot be read, so the
 // rest of the screen still loads.
-func (r *Reader) Header(ctx context.Context, game *ident.GameID, missing ...bool) Header {
+func (r *Reader) Header(ctx context.Context, game *ident.GameID, missing bool) Header {
 	if game == nil {
-		if len(missing) > 0 && missing[0] {
+		if missing {
 			return Header{Line: missingGameLine}
 		}
 		return Header{Line: noActiveGame}

@@ -19,7 +19,7 @@ Log messages are stable lowercase phrases. Dynamic values go in key-value attrib
 
 Logs never include API keys, raw HTTP headers or bodies, prompt text, player Action text, or story text. Provider failures log the safe player-facing `error_line` and canonical `failure` kind instead of raw error bodies.
 
-To inspect full prompts, raw model answers, or engine state, use the LLM Messages panel or `GET /debug/state`.
+To inspect full prompts, raw model answers, or engine state, use the LLM Messages panel or `GET /debug/state` (accepting optional `?game=<id>` or `X-Chronicler-Game`). Prompts and raw answers are omitted from LLM Messages when Stop storing prompts or `store_prompts=false` is active.
 
 ## Key events
 
