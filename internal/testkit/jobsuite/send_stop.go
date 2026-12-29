@@ -124,7 +124,11 @@ func stopScenarios() []scenario {
 				if m.Swipes != 2 || m.Active != 2 {
 					c.T.Errorf("after a Stop in the Quantifier of a used Draft: swipes %d active %d, want 2 and 2", m.Swipes, m.Active)
 				}
-				if !c.DraftOf(m).Used {
+				if len(m.Chat) != 0 {
+					c.T.Errorf("the new Swipe got the chat: %+v", m.Chat)
+				}
+				c.Accepted("switch back", c.SwitchSwipe(1))
+				if !c.DraftOf(c.LastMessage(c.A())).Used {
 					c.T.Errorf("the Draft is not marked used")
 				}
 			}},

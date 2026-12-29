@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -176,9 +178,10 @@ func TestStopDuringUseDraftQuantifierKeepsSwipeShowsNoRoomAndMarksUsed(t *testin
 	if slice := entrySlice(a.Screen("story-log"), narr.ID); strings.Contains(slice, "location-header") {
 		t.Errorf("story-log showed room header on stopped DraftUse message: %s", slice)
 	}
+	switchSwipe(t, a, narr.ID, 0)
 	panel := rewritePanelHTML(t, a, narr.ID)
 	if !strings.Contains(panel, "rewrite-used") {
-		t.Errorf("panel did not mark Draft used: %s", panel)
+		t.Errorf("panel did not mark Draft used on the Swipe it came from: %s", panel)
 	}
 }
 
@@ -286,12 +289,12 @@ func TestDeleteRemovesMessagesChatAndRestoresPriorMessageChat(t *testing.T) {
 	postExpectEmpty200(t, a, "/history/delete", msgForm(n2.ID))
 	postExpectEmpty200(t, a, "/history/delete", msgForm(i2.ID))
 
-	gone := rewritePanelHTML(t, a, n2.ID)
-	if gone != `<div class="rewrite-gone">This Message is no longer in the story.</div>` {
-		t.Fatalf("deleted N2 panel = %q", gone)
-	}
 	if a.Last().ID != n1.ID {
 		t.Fatalf("last = %d, want N1 %d", a.Last().ID, n1.ID)
+	}
+	moved := rewritePanelHTML(t, a, n2.ID)
+	if !strings.Contains(moved, fmt.Sprintf(`data-message="%d"`, n1.ID)) || !strings.Contains(moved, "Shorter") {
+		t.Fatalf("deleted N2 panel did not move to N1: %s", moved)
 	}
 	if p1 := rewritePanelHTML(t, a, n1.ID); !strings.Contains(p1, "Shorter") {
 		t.Errorf("N1 panel lost chat: %s", p1)
@@ -306,9 +309,11 @@ func TestDeleteRemovesMessagesChatAndRestoresPriorMessageChat(t *testing.T) {
 func TestRetrySwipeSwitchAndEditKeepChatAndUpdateCurrentText(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name     string
-		apply    func(t *testing.T, a *harness.App, narr ident.MessageID)
-		wantText string
+		name      string
+		apply     func(t *testing.T, a *harness.App, narr ident.MessageID)
+		wantText  string
+		oldSwipe  int // -1 when the original chat stays on the active Swipe
+		keepsChat bool
 	}{
 		{
 			name: "retry",
@@ -317,6 +322,7 @@ func TestRetrySwipeSwitchAndEditKeepChatAndUpdateCurrentText(t *testing.T) {
 				retryLast(t, a)
 			},
 			wantText: "Retry text.",
+			oldSwipe: 1,
 		},
 		{
 			name: "swipe_switch",
@@ -324,13 +330,16 @@ func TestRetrySwipeSwitchAndEditKeepChatAndUpdateCurrentText(t *testing.T) {
 				switchSwipe(t, a, narr, 0)
 			},
 			wantText: "Swipe zero text.",
+			oldSwipe: 1,
 		},
 		{
 			name: "edit",
 			apply: func(t *testing.T, a *harness.App, narr ident.MessageID) {
 				postExpectEmpty200(t, a, fmt.Sprintf("/history/%d", narr), url.Values{"text": {"Edited text."}})
 			},
-			wantText: "Edited text.",
+			wantText:  "Edited text.",
+			oldSwipe:  -1,
+			keepsChat: true,
 		},
 	}
 
@@ -355,12 +364,28 @@ func TestRetrySwipeSwitchAndEditKeepChatAndUpdateCurrentText(t *testing.T) {
 			postRewriteOK(t, a, narr, "Darker")
 
 			panel := html.UnescapeString(rewritePanelHTML(t, a, narr))
-			if !strings.Contains(panel, "Shorter") || !strings.Contains(panel, "Draft one.") {
-				t.Errorf("panel lost original request/draft: %s", panel)
+			hasOld := strings.Contains(panel, "Shorter") && strings.Contains(panel, "Draft one.")
+			if !strings.Contains(panel, "Darker") || !strings.Contains(panel, "Darker draft.") {
+				t.Errorf("active Swipe does not show Darker with its Draft: %s", panel)
+			}
+			if tc.keepsChat {
+				if !hasOld {
+					t.Errorf("active Swipe lost its chat after edit: %s", panel)
+				}
+			} else if hasOld {
+				t.Errorf("new active Swipe shows the earlier Swipe's chat: %s", panel)
 			}
 			cur, ok := betweenTags(reqUserPrompt(callsSince(a, seen)[0]), "<CurrentText>", "</CurrentText>")
 			if !ok || strings.TrimSpace(cur) != tc.wantText {
 				t.Fatalf("<CurrentText> = %q, want %q", cur, tc.wantText)
+			}
+			chatPanel := panel
+			if tc.oldSwipe >= 0 {
+				switchSwipe(t, a, narr, tc.oldSwipe)
+				chatPanel = html.UnescapeString(rewritePanelHTML(t, a, narr))
+			}
+			if !strings.Contains(chatPanel, "Shorter") || !strings.Contains(chatPanel, "Draft one.") {
+				t.Errorf("the Swipe of the row lost the Shorter chat: %s", chatPanel)
 			}
 		})
 	}
@@ -424,11 +449,11 @@ func TestResetDeletesChatsOfOldGame(t *testing.T) {
 	}
 	a.Game = active
 
-	gone := rewritePanelHTML(t, a, oldNarr.ID)
-	if gone != `<div class="rewrite-gone">This Message is no longer in the story.</div>` {
-		t.Fatalf("old narration panel after reset = %q", gone)
-	}
 	newOpen := a.Last()
+	moved := rewritePanelHTML(t, a, oldNarr.ID)
+	if !strings.Contains(moved, fmt.Sprintf(`data-message="%d"`, newOpen.ID)) || strings.Contains(moved, "rewrite-request") {
+		t.Fatalf("old narration panel after reset did not show the new opening: %s", moved)
+	}
 	if panel := rewritePanelHTML(t, a, newOpen.ID); strings.Contains(panel, "rewrite-request") {
 		t.Errorf("new game opening panel has request: %s", panel)
 	}
@@ -453,8 +478,12 @@ func TestGameSwitchShowsChatOnlyWhileItsGameIsActive(t *testing.T) {
 	}
 	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/switch", gameA), nil)
 	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/switch", gameB), nil)
-	if gone := rewritePanelHTML(t, a, narrA.ID); gone != `<div class="rewrite-gone">This Message is no longer in the story.</div>` {
-		t.Fatalf("panel under gameB = %q", gone)
+	a.Game = gameB
+	lastB := a.Last().ID
+	a.Game = gameA
+	if moved := rewritePanelHTML(t, a, narrA.ID); strings.Contains(moved, "Shorter") ||
+		!strings.Contains(moved, fmt.Sprintf(`data-message="%d"`, lastB)) {
+		t.Fatalf("panel under gameB did not move to B's last Message: %s", moved)
 	}
 
 	postExpectEmpty200(t, a, fmt.Sprintf("/games/%d/switch", gameA), nil)
@@ -676,6 +705,13 @@ func TestRewriteChatWritesRaiseRevision(t *testing.T) {
 				postUseDraftOK(t, a, narr, firstReqDraftID(t, a, narr, 1))
 			},
 		},
+		{
+			name: "post_remove",
+			run: func(t *testing.T, a *harness.App, narr ident.MessageID) {
+				request := rewriteChatOf(t, a, narr).Requests[0].ID
+				postExpectEmpty200(t, a, "/rewrite/remove", url.Values{"message": {fmt.Sprint(narr)}, "request": {fmt.Sprint(request)}})
+			},
+		},
 	}
 
 	for _, tc := range cases {
@@ -891,9 +927,325 @@ func TestUseDraftAcceptsUnshownDraftFromEarlierRequest(t *testing.T) {
 		msg.Swipes[0].Text != "Original narration." || msg.Swipes[1].Text != "R1 D1." {
 		t.Fatalf("swipes = %+v", msg)
 	}
-	chatAfter := rewriteChatOf(t, a, narr.ID)
-	if !chatAfter.Requests[0].Drafts[0].Used || chatAfter.Requests[0].Drafts[1].Used {
-		t.Fatalf("draft used flags = %+v", chatAfter.Requests[0].Drafts)
+	if chatAfter := rewriteChatOf(t, a, narr.ID); len(chatAfter.Requests) != 0 {
+		t.Fatalf("new Swipe got the old chat: %+v", chatAfter)
+	}
+	switchSwipe(t, a, narr.ID, 0)
+	oldChat := rewriteChatOf(t, a, narr.ID)
+	if !oldChat.Requests[0].Drafts[0].Used || oldChat.Requests[0].Drafts[1].Used {
+		t.Fatalf("draft used flags = %+v", oldChat.Requests[0].Drafts)
+	}
+}
+
+// [docs/specs/rewrite.md] SCENARIO: 49
+func TestRemoveRequestRemovesItAndLaterRequestsOnActiveSwipeOnly(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	a.Model.Queue("narration",
+		mock.Reply{Text: "Original narration."},
+		mock.Reply{Text: "Draft one."},
+		mock.Reply{Text: "Draft two."},
+		mock.Reply{Text: "Draft three."},
+		mock.Reply{Text: "Retried narration."},
+	)
+	a.Run("look")
+	narr := a.Last()
+	postRewriteOK(t, a, narr.ID, "One")
+	postRewriteOK(t, a, narr.ID, "Two")
+	postRewriteOK(t, a, narr.ID, "Three")
+	chat := rewriteChatOf(t, a, narr.ID)
+	if len(chat.Requests) != 3 {
+		t.Fatalf("chat before remove = %+v", chat)
+	}
+	reqOne, reqTwo := chat.Requests[0], chat.Requests[1]
+	if err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
+		return tx.SetFailure(&failure.Failure{Line: "planted failure."})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	beforeStamp, _ := changesStamp(t, a)
+	_, beforeRev := changesStamp(t, a)
+	beforeSwipes := storedMessage(t, a, narr.ID).Swipes
+	beforeRows := len(a.Rows())
+	beforeCalls := len(a.Model.Requests())
+
+	rec := a.Post("/rewrite/remove", url.Values{
+		"message": {fmt.Sprint(narr.ID)},
+		"request": {fmt.Sprint(reqTwo.ID)},
+	})
+	if rec.Code != 200 || rec.Body.Len() != 0 {
+		t.Fatalf("POST /rewrite/remove = %d %q", rec.Code, rec.Body)
+	}
+	afterStamp, afterRev := changesStamp(t, a)
+	if afterRev <= beforeRev || rec.Header().Get("X-Revision") != afterStamp {
+		t.Fatalf("remove revision: before=%d after=%d header=%q stamp=%q", beforeRev, afterRev, rec.Header().Get("X-Revision"), afterStamp)
+	}
+	if beforeStamp == afterStamp || len(a.Rows()) != beforeRows || len(a.Model.Requests()) != beforeCalls {
+		t.Fatalf("remove touched story/model: rows %d->%d calls %d->%d stamp %q->%q",
+			beforeRows, len(a.Rows()), beforeCalls, len(a.Model.Requests()), beforeStamp, afterStamp)
+	}
+	if status := a.Status(); !strings.Contains(status, "planted failure.") {
+		t.Fatalf("remove changed the failure line: %s", status)
+	}
+	if after := storedMessage(t, a, narr.ID).Swipes; !reflect.DeepEqual(after, beforeSwipes) {
+		t.Fatalf("remove changed the Swipes: %+v -> %+v", beforeSwipes, after)
+	}
+	chat = rewriteChatOf(t, a, narr.ID)
+	if len(chat.Requests) != 1 || chat.Requests[0].ID != reqOne.ID || len(chat.Requests[0].Drafts) != len(reqOne.Drafts) {
+		t.Fatalf("chat after removing middle request = %+v", chat)
+	}
+	if panel := rewritePanelHTML(t, a, narr.ID); strings.Contains(panel, "Two") || strings.Contains(panel, "Three") {
+		t.Fatalf("removed requests still in panel: %s", panel)
+	}
+
+	oldPage := a.Post("/rewrite/remove", url.Values{
+		"message": {fmt.Sprint(narr.ID)},
+		"request": {fmt.Sprint(reqTwo.ID)},
+	})
+	if oldPage.Code != 400 {
+		t.Fatalf("second remove = %d %s", oldPage.Code, oldPage.Body)
+	}
+	if lines := errorLines(t, oldPage.Body.String()); len(lines) != 1 || lines[0] != "The request was not removed: Request not found." {
+		t.Fatalf("second remove lines = %q", lines)
+	}
+	if stamp, rev := changesStamp(t, a); rev != afterRev || oldPage.Header().Get("X-Revision") != stamp {
+		t.Fatalf("refused remove moved revision or wrong stamp: %q %d", oldPage.Header().Get("X-Revision"), rev)
+	}
+
+	if rec := a.Post("/swipe/new", msgForm(narr.ID)); rec.Code != 200 {
+		t.Fatalf("POST /swipe/new = %d %s", rec.Code, rec.Body)
+	}
+	a.Done()
+	otherSwipe := a.Post("/rewrite/remove", url.Values{
+		"message": {fmt.Sprint(narr.ID)},
+		"request": {fmt.Sprint(reqOne.ID)},
+	})
+	if otherSwipe.Code != 400 {
+		t.Fatalf("remove of request of another Swipe = %d %s", otherSwipe.Code, otherSwipe.Body)
+	}
+	if lines := errorLines(t, otherSwipe.Body.String()); len(lines) != 1 || lines[0] != "The request was not removed: Request not found." {
+		t.Fatalf("other swipe remove lines = %q", lines)
+	}
+	switchSwipe(t, a, narr.ID, 0)
+	if chat := rewriteChatOf(t, a, narr.ID); len(chat.Requests) != 1 || chat.Requests[0].ID != reqOne.ID {
+		t.Fatalf("request of the first Swipe changed: %+v", chat)
+	}
+}
+
+// [docs/specs/rewrite.md] SCENARIO: 50
+func TestRemovingTheFirstRequestEmptiesTheActiveSwipeChatOnly(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	a.Model.Queue("narration",
+		mock.Reply{Text: "Original narration."},
+		mock.Reply{Text: "Draft A."},
+		mock.Reply{Text: "Draft B."},
+		mock.Reply{Text: "Retried narration."},
+		mock.Reply{Text: "Draft C."},
+	)
+	a.Run("look")
+	narr := a.Last()
+	postRewriteOK(t, a, narr.ID, "First")
+	postRewriteOK(t, a, narr.ID, "Second")
+	if rec := a.Post("/swipe/new", msgForm(narr.ID)); rec.Code != 200 {
+		t.Fatalf("POST /swipe/new = %d %s", rec.Code, rec.Body)
+	}
+	a.Done()
+	postRewriteOK(t, a, narr.ID, "Third")
+	before := storedMessage(t, a, narr.ID)
+	if len(before.Swipes) != 2 || before.ActiveSwipeIndex != 1 || len(rewriteChatOf(t, a, narr.ID).Requests) != 1 {
+		t.Fatalf("before clear: msg=%+v chat=%+v", before, rewriteChatOf(t, a, narr.ID))
+	}
+	if err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
+		return tx.SetFailure(&failure.Failure{Line: "planted failure."})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, beforeRev := changesStamp(t, a)
+	beforeCalls := len(a.Model.Requests())
+
+	first := rewriteChatOf(t, a, narr.ID).Requests[0].ID
+	rec := a.Post("/rewrite/remove", url.Values{"message": {fmt.Sprint(narr.ID)}, "request": {fmt.Sprint(first)}})
+	if rec.Code != 200 || rec.Body.Len() != 0 {
+		t.Fatalf("POST /rewrite/remove = %d %q", rec.Code, rec.Body)
+	}
+	afterStamp, afterRev := changesStamp(t, a)
+	if afterRev <= beforeRev || rec.Header().Get("X-Revision") != afterStamp {
+		t.Fatalf("clear revision: before=%d after=%d header=%q stamp=%q", beforeRev, afterRev, rec.Header().Get("X-Revision"), afterStamp)
+	}
+	if len(a.Model.Requests()) != beforeCalls {
+		t.Fatalf("clear called the model")
+	}
+	if status := a.Status(); !strings.Contains(status, "planted failure.") {
+		t.Fatalf("clear changed the failure line: %s", status)
+	}
+	after := storedMessage(t, a, narr.ID)
+	if len(after.Swipes) != len(before.Swipes) || after.ActiveSwipeIndex != before.ActiveSwipeIndex ||
+		after.Swipes[0].Text != before.Swipes[0].Text || after.Swipes[1].Text != before.Swipes[1].Text {
+		t.Fatalf("clear changed Swipes: before=%+v after=%+v", before, after)
+	}
+	if chat := rewriteChatOf(t, a, narr.ID); len(chat.Requests) != 0 {
+		t.Fatalf("clear left requests on active Swipe: %+v", chat)
+	}
+	if panel := rewritePanelHTML(t, a, narr.ID); strings.Contains(panel, "Third") || strings.Contains(panel, "Draft C.") {
+		t.Fatalf("panel after clear = %s", panel)
+	}
+	switchSwipe(t, a, narr.ID, 0)
+	if chat := rewriteChatOf(t, a, narr.ID); len(chat.Requests) != 2 {
+		t.Fatalf("clear changed another Swipe's chat: %+v", chat)
+	}
+}
+
+// [docs/specs/rewrite.md] SCENARIO: 51
+func TestLateDraftAfterStopAndRemovedRequestWritesNothingAndShowsNoFailure(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	a.Model.Queue("narration", mock.Reply{Text: "First narration."})
+	a.Run("look")
+	narr := a.Last()
+
+	drainStarted(a)
+	gate := make(chan struct{})
+	a.Model.Queue("narration", mock.Reply{Text: "Late draft.", Gate: gate})
+	postExpectEmpty200(t, a, "/rewrite", url.Values{
+		"message": {fmt.Sprint(narr.ID)},
+		"request": {"Shorter"},
+	})
+	<-a.Model.Started()
+	stop := a.Post("/status/reset-busy", nil)
+	if stop.Code != 200 || stop.Body.String() != "reset" {
+		t.Fatalf("stop = %d %q", stop.Code, stop.Body)
+	}
+	requireIdle(t, a)
+	chat := rewriteChatOf(t, a, narr.ID)
+	if len(chat.Requests) != 1 {
+		t.Fatalf("chat after Stop = %+v", chat)
+	}
+	postExpectEmpty200(t, a, "/rewrite/remove", url.Values{
+		"message": {fmt.Sprint(narr.ID)},
+		"request": {fmt.Sprint(chat.Requests[0].ID)},
+	})
+	stampBefore, revBefore := changesStamp(t, a)
+	if len(rewriteChatOf(t, a, narr.ID).Requests) != 0 {
+		t.Fatalf("request remained after remove")
+	}
+
+	close(gate)
+	a.WaitLate(1)
+
+	if stampAfter, revAfter := changesStamp(t, a); revAfter != revBefore || stampAfter != stampBefore {
+		t.Fatalf("late Draft moved revision: %q/%d -> %q/%d", stampBefore, revBefore, stampAfter, revAfter)
+	}
+	requireIdle(t, a)
+	if status := a.Status(); strings.Contains(strings.ToLower(status), "fail") || strings.Contains(status, "Late draft") {
+		t.Fatalf("late Draft showed a failure line: %s", status)
+	}
+	if panel := rewritePanelHTML(t, a, narr.ID); strings.Contains(panel, "Shorter") || strings.Contains(panel, "Late draft.") || strings.Contains(panel, "rewrite-draft") {
+		t.Fatalf("late Draft wrote into the panel: %s", panel)
+	}
+	if chat := rewriteChatOf(t, a, narr.ID); len(chat.Requests) != 0 {
+		t.Fatalf("late Draft wrote into the chat: %+v", chat)
+	}
+}
+
+// [docs/specs/rewrite.md] SCENARIO: 52
+func TestDraftLandsOnSwipeActiveAtItsRequestWhileSwitchDuringJobIsRefused(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	a.Model.Queue("narration", mock.Reply{Text: "First swipe."}, mock.Reply{Text: "Second swipe."})
+	a.Run("look")
+	narr := a.Last()
+	retryLast(t, a)
+	if got := storedMessage(t, a, narr.ID); len(got.Swipes) != 2 || got.ActiveSwipeIndex != 1 {
+		t.Fatalf("swipes before rewrite = %+v", got)
+	}
+	drainStarted(a)
+	gate := make(chan struct{})
+	a.Model.Queue("narration", mock.Reply{Text: "Draft on the second Swipe.", Gate: gate})
+	postExpectEmpty200(t, a, "/rewrite", url.Values{
+		"message": {fmt.Sprint(narr.ID)},
+		"request": {"Shorter"},
+	})
+	<-a.Model.Started()
+	busy := a.Post(fmt.Sprintf("/message/%d/swipe/0", narr.ID), url.Values{})
+	if busy.Code != 409 {
+		t.Fatalf("swipe switch during Draft Job = %d %s", busy.Code, busy.Body)
+	}
+	if lines := errorLines(t, busy.Body.String()); len(lines) != 2 ||
+		lines[0] != "The Game is busy, so the swipe was not switched." || lines[1] != "Still thinking..." {
+		t.Fatalf("busy swipe switch lines = %q", lines)
+	}
+	close(gate)
+	a.Done()
+
+	chat := rewriteChatOf(t, a, narr.ID)
+	if len(chat.Requests) != 1 || len(chat.Requests[0].Drafts) != 1 || chat.Requests[0].Drafts[0].Text != "Draft on the second Swipe." {
+		t.Fatalf("Draft did not land on the active Swipe: %+v", chat)
+	}
+	if panel := rewritePanelHTML(t, a, narr.ID); !strings.Contains(panel, "Shorter") || !strings.Contains(panel, "Draft on the second Swipe.") {
+		t.Fatalf("panel of second Swipe lacks Draft: %s", panel)
+	}
+	switchSwipe(t, a, narr.ID, 0)
+	if chat := rewriteChatOf(t, a, narr.ID); len(chat.Requests) != 0 {
+		t.Fatalf("first Swipe got the Draft chat: %+v", chat)
+	}
+	if panel := rewritePanelHTML(t, a, narr.ID); strings.Contains(panel, "Shorter") || strings.Contains(panel, "Draft on the second Swipe.") {
+		t.Fatalf("panel of first Swipe shows second Swipe chat: %s", panel)
+	}
+}
+
+// [docs/specs/rewrite.md] SCENARIO: 48
+func TestRetryGivesNewSwipeEmptyChatAndNextDraftPromptOmitsEarlierSwipe(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	a.Model.Queue("narration",
+		mock.Reply{Text: "First narration."},
+		mock.Reply{Text: "Earlier draft."},
+		mock.Reply{Text: "Retry narration."},
+		mock.Reply{Text: "Later draft."},
+	)
+	a.Run("look")
+	narr := a.Last()
+	postRewriteOK(t, a, narr.ID, "Shorter")
+	if rec := a.Post("/swipe/new", msgForm(narr.ID)); rec.Code != 200 {
+		t.Fatalf("POST /swipe/new = %d %s", rec.Code, rec.Body)
+	}
+	a.Done()
+	stored := storedMessage(t, a, narr.ID)
+	if len(stored.Swipes) != 2 || stored.ActiveSwipeIndex != 1 || stored.Swipes[1].Text != "Retry narration." {
+		t.Fatalf("after Retry: %+v", stored)
+	}
+	if chat := rewriteChatOf(t, a, narr.ID); len(chat.Requests) != 0 {
+		t.Fatalf("Retry gave the new Swipe a chat: %+v", chat)
+	}
+	seen := len(a.Model.Requests())
+	postRewriteOK(t, a, narr.ID, "Darker")
+	user := reqUserPrompt(callsSince(a, seen)[0])
+	chatBlock, ok := betweenTags(user, "<Chat>", "</Chat>")
+	if !ok {
+		t.Fatalf("missing <Chat> block:\n%s", user)
+	}
+	if strings.Contains(chatBlock, "Shorter") || strings.Contains(chatBlock, "Earlier draft.") {
+		t.Fatalf("Draft prompt after Retry holds the earlier Swipe's chat: %s", chatBlock)
+	}
+	if !strings.Contains(chatBlock, "<Request>Darker</Request>") {
+		t.Fatalf("<Chat> missing new request: %s", chatBlock)
+	}
+	cur, ok := betweenTags(user, "<CurrentText>", "</CurrentText>")
+	if !ok || strings.TrimSpace(cur) != "Retry narration." {
+		t.Fatalf("<CurrentText> = %q (ok=%v)", cur, ok)
+	}
+	panel := html.UnescapeString(rewritePanelHTML(t, a, narr.ID))
+	if !strings.Contains(panel, "Darker") || !strings.Contains(panel, "Later draft.") {
+		t.Fatalf("new Swipe does not show its own chat:\n%s", panel)
+	}
+	if strings.Contains(panel, "Shorter") || strings.Contains(panel, "Earlier draft.") {
+		t.Fatalf("new Swipe shows the earlier Swipe's chat:\n%s", panel)
+	}
+	switchSwipe(t, a, narr.ID, 0)
+	oldPanel := html.UnescapeString(rewritePanelHTML(t, a, narr.ID))
+	if !strings.Contains(oldPanel, "Shorter") || !strings.Contains(oldPanel, "Earlier draft.") {
+		t.Fatalf("earlier Swipe lost its chat:\n%s", oldPanel)
 	}
 }
 

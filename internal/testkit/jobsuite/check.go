@@ -10,7 +10,6 @@ import (
 
 var fireOnce = Answer{Fired: &jobspec.Fired{Text: "the door opens"}}
 
-// scenario is one test of the suite. Covers lists the requirements of the spec that it checks.
 // Untraced says that the run leaves the model (a story the model cannot make, a fault that it
 // does not hold, a request that names no Game): its log is not given to TLC.
 type scenario struct {
@@ -21,7 +20,6 @@ type scenario struct {
 	Run      func(c *check)
 }
 
-// group is a set of scenarios of one requirement group of the spec.
 type group struct {
 	Name      string
 	Scenarios []scenario
@@ -31,32 +29,26 @@ func (c *check) OptionsAnswer(opts ...string) {
 	c.Model.Next(jobspec.RoleOptions, Plan{Answer: ptr(Answer{Options: opts})})
 }
 
-// fireNext makes the next Trigger call fire.
 func (c *check) FireNext() {
 	c.Model.Next(jobspec.RoleTrigger, Plan{Answer: &fireOnce})
 }
 
-// holdNext holds the next call of the Role.
 func (c *check) HoldNext(role jobspec.Role) { c.Model.HoldNext(role) }
 
-// typed sends free text, asserts the accept and lets the Job run as far as it can.
 func (c *check) SendTyped(text string) {
 	c.T.Helper()
 	c.Accepted("Action "+text, c.Typed(text))
 	c.Settle()
 }
 
-// check is a World with the asserts of the suite. An assert that fails marks the scenario failed
-// and goes on, except where a later step cannot make sense (then it is a Fatal).
+// A failed assert marks the scenario failed and goes on, except where a later step cannot make sense (then it is a Fatal).
 type check struct {
 	*World
 	T *testing.T
 }
 
-// AcceptTimeRead sends the typed Action. When the request answers 500, because a record could not
-// be read at the accept (R37, last paragraph), it checks what the model says of Accept500: no
-// Job, no Message, the failure line of the kind, the text still in the Action box, nothing given
-// back. It answers true then. When the request is accepted it answers false and checks nothing.
+// Checks the Accept500 state when the request answers 500 and answers true. When the request is
+// accepted it answers false and checks nothing.
 func (c *check) AcceptTimeRead(text string, kind jobspec.FailKind) bool {
 	c.T.Helper()
 	g := c.PageGame()
@@ -83,8 +75,8 @@ func (c *check) Accepted(what string, r jobspec.Reply) {
 	}
 }
 
-// refused asserts a refusal. Each non-empty line must equal the body line. A line that starts
-// with "~" must only be contained in it. Lines that are not given are not checked.
+// Each non-empty line must equal the body line; a line starting with "~" must only be
+// contained in it; missing lines are not checked.
 func (c *check) Refused(what string, r jobspec.Reply, status int, reason jobspec.Reason, lines ...string) {
 	c.T.Helper()
 	if r.Refusal == nil {
@@ -114,7 +106,6 @@ func (c *check) Refused(what string, r jobspec.Reply, status int, reason jobspec
 	}
 }
 
-// busy asserts the busy refusal of R25: 409, two lines.
 func (c *check) Busy(what string, r jobspec.Reply, words string) {
 	c.T.Helper()
 	if words == "" {
@@ -124,7 +115,6 @@ func (c *check) Busy(what string, r jobspec.Reply, words string) {
 	c.Refused(what, r, 409, jobspec.ReasonBusy, jobspec.BusyLead+words+".", jobspec.BusyWait)
 }
 
-// status asserts the status display of the Game.
 func (c *check) Status(g jobspec.GameID, state jobspec.StatusState, label string) jobspec.Status {
 	c.T.Helper()
 	s := c.Eng.Status(c.T.Context(), g)
@@ -134,7 +124,6 @@ func (c *check) Status(g jobspec.GameID, state jobspec.StatusState, label string
 	return s
 }
 
-// idle asserts that nothing holds the Game and it shows no failure line.
 func (c *check) Idle(g jobspec.GameID) {
 	c.T.Helper()
 	s := c.Status(g, jobspec.StatusIdle, jobspec.LabelReady)
@@ -146,7 +135,6 @@ func (c *check) Idle(g jobspec.GameID) {
 	}
 }
 
-// thinking asserts that a Job holds Send at the step.
 func (c *check) Thinking(g jobspec.GameID, step jobspec.Step, label string) {
 	c.T.Helper()
 	s := c.Status(g, jobspec.StatusThinking, label)
@@ -155,7 +143,6 @@ func (c *check) Thinking(g jobspec.GameID, step jobspec.Step, label string) {
 	}
 }
 
-// failed asserts that the Game is idle and shows the failure line with this text.
 func (c *check) Failed(g jobspec.GameID, text string) {
 	c.T.Helper()
 	s := c.Status(g, jobspec.StatusFailed, text)
@@ -184,7 +171,6 @@ func (c *check) NoLine(g jobspec.GameID) {
 	}
 }
 
-// kinds asserts the kinds of the Messages, as "Narr Input Narr".
 func (c *check) Kinds(g jobspec.GameID, want string) {
 	c.T.Helper()
 	snap := c.Store.Peek(g)
@@ -197,7 +183,6 @@ func (c *check) Kinds(g jobspec.GameID, want string) {
 	}
 }
 
-// calls asserts the number of model calls of the Role so far.
 func (c *check) Calls(role jobspec.Role, want int) {
 	c.T.Helper()
 	if got := len(c.Model.CallsOf(role)); got != want {
@@ -205,7 +190,6 @@ func (c *check) Calls(role jobspec.Role, want int) {
 	}
 }
 
-// Dock is the stored dock of the Game.
 func (c *check) Dock(g jobspec.GameID) jobspec.Dock {
 	c.T.Helper()
 	d, err := c.Store.Dock(c.T.Context(), g)
@@ -215,7 +199,6 @@ func (c *check) Dock(g jobspec.GameID) jobspec.Dock {
 	return d
 }
 
-// Offered asserts the offered set of the stored dock and answers the dock.
 func (c *check) Offered(g jobspec.GameID, want ...string) jobspec.Dock {
 	c.T.Helper()
 	d := c.Dock(g)
@@ -232,7 +215,6 @@ func (c *check) DockFailure(g jobspec.GameID, want bool) {
 	}
 }
 
-// digest is everything that the Store holds. same asserts that nothing changed since.
 func (c *check) Same(what, before string) {
 	c.T.Helper()
 	if after := c.Store.Digest(); after != before {
@@ -240,7 +222,6 @@ func (c *check) Same(what, before string) {
 	}
 }
 
-// moved and still assert on the revision.
 func (c *check) Revision() jobspec.Revision { return jobspec.Revision(c.Ledger.Revision()) }
 
 func (c *check) RevisionIs(what string, want jobspec.Revision) {
@@ -257,7 +238,6 @@ func (c *check) RevisionAbove(what string, floor jobspec.Revision) {
 	}
 }
 
-// Degraded asserts the health of the Role (R39).
 func (c *check) Degraded(role jobspec.Role, want bool) {
 	c.T.Helper()
 	if got := c.Store.NewestCallFailed(role); got != want {
@@ -265,7 +245,6 @@ func (c *check) Degraded(role jobspec.Role, want bool) {
 	}
 }
 
-// last is the last Message of the Game.
 func (c *check) LastMessage(g jobspec.GameID) jobspec.Message {
 	snap := c.Store.Peek(g)
 	if snap == nil {
@@ -274,10 +253,8 @@ func (c *check) LastMessage(g jobspec.GameID) jobspec.Message {
 	return snap.Last()
 }
 
-// text is the active text of the Message at index i.
 func (c *check) Text(g jobspec.GameID, i int) string { return c.Store.Peek(g).Text(i) }
 
-// held is the one held call of the Role.
 func (c *check) Held(role jobspec.Role) *Held {
 	c.T.Helper()
 	p := c.Model.Pending(role)
@@ -287,7 +264,6 @@ func (c *check) Held(role jobspec.Role) *Held {
 	return p[0]
 }
 
-// noHeld asserts that no call waits.
 func (c *check) NoHeld() {
 	c.T.Helper()
 	if p := c.Model.Pending(""); len(p) != 0 {
@@ -295,7 +271,6 @@ func (c *check) NoHeld() {
 	}
 }
 
-// each asserts that a request is refused as busy, with the words of its table row.
 func (c *check) BusyAll(prefix string, calls []busyCall) {
 	c.T.Helper()
 	for _, bc := range calls {
@@ -326,6 +301,7 @@ func writeCalls() []busyCall {
 		{"AnotherDraft", jobspec.WordsDraftStart, func(c *check) jobspec.Reply { return c.AnotherDraft() }},
 		{"DraftShow", jobspec.WordsDraftShow, func(c *check) jobspec.Reply { return c.DraftShow(1) }},
 		{"DraftUse", jobspec.WordsDraftUse, func(c *check) jobspec.Reply { return c.DraftUse(1) }},
+		{"RemoveChatRequest", jobspec.WordsChatRemove, func(c *check) jobspec.Reply { return c.RemoveRequest(1) }},
 		{"Edit", jobspec.WordsEdit, func(c *check) jobspec.Reply { return c.Edit(c.Last(), "changed") }},
 		{"Delete", "", func(c *check) jobspec.Reply { return c.Delete() }},
 		{"SwitchSwipe", "", func(c *check) jobspec.Reply { return c.SwitchSwipe(1) }},
@@ -334,9 +310,8 @@ func writeCalls() []busyCall {
 	}
 }
 
-// endsWith says whether the line ends in the suffix. The spec fixes the words of a tail, not the
-// case of its first letter: "the Retry was not started" is a sentence in the middle of a line (R25)
-// and the start of a line (R20b, R25a).
+// The spec fixes the words of a tail, not the case of its first letter: "the Retry was not
+// started" is a sentence in the middle of a line (R25) and the start of a line (R20b, R25a).
 func endsWith(s, suffix string) bool {
 	return strings.HasSuffix(strings.ToLower(s), strings.ToLower(suffix))
 }
@@ -367,7 +342,6 @@ func (c *check) Drafts(g jobspec.GameID) []jobspec.DraftID {
 
 func (c *check) ChatRequests(g jobspec.GameID) int { return len(c.LastMessage(g).Chat) }
 
-// draft is the first Draft of the last request of the Game. A missing one ends the scenario.
 func (c *check) Draft(g jobspec.GameID) jobspec.DraftID {
 	c.T.Helper()
 	ids := c.Drafts(g)
@@ -377,8 +351,6 @@ func (c *check) Draft(g jobspec.GameID) jobspec.DraftID {
 	return ids[0]
 }
 
-// draftOf is the first Draft of the last request of the chat of the Message. A missing one ends
-// the scenario.
 func (c *check) DraftOf(m jobspec.Message) jobspec.Draft {
 	c.T.Helper()
 	if len(m.Chat) == 0 || len(m.Chat[len(m.Chat)-1].Drafts) == 0 {
@@ -387,7 +359,6 @@ func (c *check) DraftOf(m jobspec.Message) jobspec.Draft {
 	return m.Chat[len(m.Chat)-1].Drafts[0]
 }
 
-// msg is the Message at index i of the story of the Game. A missing one ends the scenario.
 func (c *check) Msg(g jobspec.GameID, i int) jobspec.Message {
 	c.T.Helper()
 	st := c.Store.Peek(g).Story()
@@ -397,14 +368,12 @@ func (c *check) Msg(g jobspec.GameID, i int) jobspec.Message {
 	return st[i]
 }
 
-// rewrite sends a Rewrite request and lets the Draft Job run.
 func (c *check) RewriteOK(request string) {
 	c.T.Helper()
 	c.Accepted("Rewrite "+request, c.Rewrite(request))
 	c.Settle()
 }
 
-// autoplayLabel asserts the progress of a run: the lead, then the Step label when a Job runs.
 func (c *check) AutoplayLabel(g jobspec.GameID, n, budget int, step string) {
 	c.T.Helper()
 	want := fmt.Sprintf(jobspec.AutoplayLeadFormat, n, budget)
@@ -417,7 +386,6 @@ func (c *check) AutoplayLabel(g jobspec.GameID, n, budget int, step string) {
 	}
 }
 
-// failNext makes the next call of the Role fail in the way of kind.
 func (c *check) FailNext(role jobspec.Role, kind jobspec.CallFailure) {
 	c.Model.Next(role, Plan{Answer: ptr(Fail(kind))})
 }
@@ -426,7 +394,6 @@ func (c *check) PanicNext(role jobspec.Role) {
 	c.Model.Next(role, Plan{Answer: ptr(Boom())})
 }
 
-// lineOf is the failure line of the Game.
 func (c *check) LineOf(g jobspec.GameID) jobspec.FailureLine {
 	c.T.Helper()
 	line, ok := c.Eng.Failure(c.T.Context(), g)
@@ -436,8 +403,6 @@ func (c *check) LineOf(g jobspec.GameID) jobspec.FailureLine {
 	return line
 }
 
-// toggleOn is the option of a World whose first Game offers Options after a narration.
 var toggleOn = Toggles(true, false)
 
-// cycles is a pointer to a budget of Autoplay.
 func cycles(n int) *int { return &n }

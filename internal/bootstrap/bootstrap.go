@@ -61,7 +61,7 @@ type Config struct {
 // DefaultConfig is the config of a server started with no flags.
 func DefaultConfig() Config {
 	return Config{
-		Addr: "127.0.0.1:3000", DataDir: "data", DBPath: "db/chronicler.sqlite",
+		Addr: "0.0.0.0:3000", DataDir: "data", DBPath: "db/chronicler.sqlite",
 		World: "", Persona: "leon_blackwood",
 	}
 }

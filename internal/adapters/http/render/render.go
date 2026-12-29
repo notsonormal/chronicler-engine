@@ -1,4 +1,3 @@
-// Package render turns the read models of views into the HTML of the screen parts and the dialogs.
 package render
 
 import (
@@ -138,6 +137,7 @@ type draftData struct {
 }
 
 type rewriteRequestData struct {
+	ID       int64
 	Text     string
 	Draft    *draftData
 	Writing  bool
@@ -149,6 +149,8 @@ type rewritePanelData struct {
 	Found       bool
 	MessageID   int64
 	CurrentText string
+	Swipe       int
+	SwipeCount  int
 	Requests    []rewriteRequestData
 	Busy        bool
 }
@@ -158,11 +160,14 @@ func (r *Renderer) RewritePanel(v views.RewritePanel) (string, error) {
 		Found:       v.Found,
 		MessageID:   int64(v.MessageID),
 		CurrentText: v.CurrentText,
+		Swipe:       v.Swipe,
+		SwipeCount:  v.SwipeCount,
 		Busy:        v.Busy,
 		Requests:    make([]rewriteRequestData, 0, len(v.Requests)),
 	}
 	for _, req := range v.Requests {
 		rd := rewriteRequestData{
+			ID:       int64(req.ID),
 			Text:     req.Text,
 			Writing:  req.Writing,
 			NoDraft:  req.NoDraft,

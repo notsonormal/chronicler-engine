@@ -46,9 +46,9 @@ type memRef struct {
 type rewriteEnv struct {
 	*dockEnv
 	usedEver   map[ident.DraftID]bool
-	cardBySwip map[swipeKey][]cardRef // expected CardChange entries per (msgID, swipeIdx)
-	memBySwip  map[swipeKey][]memRef  // expected MemoryEntry entries per (msgID, swipeIdx)
-	chatModel  map[ident.MessageID][]reqRef
+	cardBySwip map[swipeKey][]cardRef
+	memBySwip  map[swipeKey][]memRef
+	chatModel  map[swipeKey][]reqRef
 	seq        int
 }
 
@@ -96,7 +96,7 @@ func newRewriteEnv(rt fataler) *rewriteEnv {
 		usedEver:   map[ident.DraftID]bool{},
 		cardBySwip: map[swipeKey][]cardRef{},
 		memBySwip:  map[swipeKey][]memRef{},
-		chatModel:  map[ident.MessageID][]reqRef{},
+		chatModel:  map[swipeKey][]reqRef{},
 	}
 }
 
@@ -121,10 +121,11 @@ func (e *rewriteEnv) assertInvariants(rt fataler, step string) {
 	}
 	seenDrafts := map[ident.DraftID]bool{}
 	for mid, chat := range chats {
-		if _, ok := validMsgs[mid]; !ok {
+		m, ok := validMsgs[mid]
+		if !ok {
 			rt.Fatalf("%s: RewriteChat exists for missing message %d", step, mid)
 		}
-		wantReqs := e.chatModel[mid]
+		wantReqs := e.chatModel[swipeKey{msg: mid, swipe: m.ActiveSwipeIndex}]
 		if len(chat.Requests) != len(wantReqs) {
 			rt.Fatalf("%s: msg %d requests = %d, want %d", step, mid, len(chat.Requests), len(wantReqs))
 		}
@@ -156,14 +157,20 @@ func (e *rewriteEnv) assertInvariants(rt fataler, step string) {
 			}
 		}
 	}
-	for mid, wantReqs := range e.chatModel {
-		if len(wantReqs) > 0 {
-			if _, ok := validMsgs[mid]; !ok {
-				rt.Fatalf("%s: reference model kept deleted message %d", step, mid)
-			}
-			if _, ok := chats[mid]; !ok {
-				rt.Fatalf("%s: message %d lost its RewriteChat", step, mid)
-			}
+	for _, m := range msgs {
+		sk := swipeKey{msg: m.ID, swipe: m.ActiveSwipeIndex}
+		wantReqs := e.chatModel[sk]
+		chat, ok := chats[m.ID]
+		if len(wantReqs) > 0 && !ok {
+			rt.Fatalf("%s: message %d swipe %d lost its RewriteChat", step, m.ID, m.ActiveSwipeIndex)
+		}
+		if len(wantReqs) == 0 && ok {
+			rt.Fatalf("%s: message %d swipe %d has an unexpected RewriteChat %+v", step, m.ID, m.ActiveSwipeIndex, chat)
+		}
+	}
+	for sk := range e.chatModel {
+		if _, ok := validMsgs[sk.msg]; !ok {
+			rt.Fatalf("%s: reference model kept deleted message %d", step, sk.msg)
 		}
 	}
 	// Card changes active for the current story must match the union of active swipe entries in order.
@@ -213,14 +220,17 @@ func (e *rewriteEnv) assertInvariants(rt fataler, step string) {
 	}
 }
 
-func (e *rewriteEnv) syncDraftIDs(rt fataler, mid ident.MessageID) {
+func (e *rewriteEnv) syncDraftIDs(rt fataler, sk swipeKey) {
 	ctx := context.Background()
 	chats, err := e.store.RewriteChats(ctx, e.gid)
 	if err != nil {
 		rt.Fatal(err)
 	}
-	chat := chats[mid]
-	reqs := e.chatModel[mid]
+	chat := chats[sk.msg]
+	reqs := e.chatModel[sk]
+	if len(chat.Requests) != len(reqs) {
+		rt.Fatalf("sync drafts: msg %d swipe %d requests=%d, want %d", sk.msg, sk.swipe, len(chat.Requests), len(reqs))
+	}
 	for ri := range chat.Requests {
 		reqs[ri].shown = chat.Requests[ri].ShownDraft
 		reqs[ri].drafts = make([]draftRef, len(chat.Requests[ri].Drafts))
@@ -228,7 +238,7 @@ func (e *rewriteEnv) syncDraftIDs(rt fataler, mid ident.MessageID) {
 			reqs[ri].drafts[di] = draftRef{id: d.ID, used: d.Used}
 		}
 	}
-	e.chatModel[mid] = reqs
+	e.chatModel[sk] = reqs
 }
 
 func TestRapidRewriteDraftLifecycle(t *testing.T) {
@@ -256,6 +266,7 @@ func TestRapidRewriteDraftLifecycle(t *testing.T) {
 			}
 			last := msgs[len(msgs)-1]
 			lastID := last.ID
+			sk := swipeKey{msg: last.ID, swipe: last.ActiveSwipeIndex}
 
 			switch op {
 			case "action_typed":
@@ -265,7 +276,6 @@ func TestRapidRewriteDraftLifecycle(t *testing.T) {
 				}
 				env.waitIdle(rt)
 			case "seed_card_change":
-				// Attach either an earlier-message card change or an own-message card change to the last swipe.
 				srcID := last.ID
 				if len(msgs) > 1 && rapid.Bool().Draw(rt, "earlierSource") {
 					idx := rapid.IntRange(0, len(msgs)-2).Draw(rt, "srcIdx")
@@ -285,7 +295,6 @@ func TestRapidRewriteDraftLifecycle(t *testing.T) {
 				sk := swipeKey{msg: last.ID, swipe: last.ActiveSwipeIndex}
 				env.cardBySwip[sk] = append(env.cardBySwip[sk], cardRef{source: srcID, text: label})
 			case "seed_memory":
-				// Attach either an earlier-scene memory entry or an own-scene entry covering last.ID.
 				firstID, endID := last.ID, last.ID
 				if len(msgs) > 1 && rapid.Bool().Draw(rt, "earlierMem") {
 					endIdx := rapid.IntRange(0, len(msgs)-2).Draw(rt, "memEndIdx")
@@ -320,18 +329,18 @@ func TestRapidRewriteDraftLifecycle(t *testing.T) {
 					rt.Fatalf("rewrite_ok refused: %+v", r.Refusal)
 				}
 				env.waitIdle(rt)
-				env.chatModel[last.ID] = append(env.chatModel[last.ID], reqRef{shown: 0})
-				env.syncDraftIDs(rt, last.ID)
+				env.chatModel[sk] = append(env.chatModel[sk], reqRef{shown: 0})
+				env.syncDraftIDs(rt, sk)
 			case "rewrite_fail":
 				env.model.Queue("narration", mock.Reply{Err: errors.New("draft fail")})
 				if r := env.eng.Rewrite(ctx, env.ref, lastID, env.nextLabel("req")); r.Refusal != nil {
 					rt.Fatalf("rewrite_fail refused: %+v", r.Refusal)
 				}
 				env.waitIdle(rt)
-				env.chatModel[last.ID] = append(env.chatModel[last.ID], reqRef{shown: -1})
-				env.syncDraftIDs(rt, last.ID)
+				env.chatModel[sk] = append(env.chatModel[sk], reqRef{shown: -1})
+				env.syncDraftIDs(rt, sk)
 			case "another_draft":
-				if len(env.chatModel[last.ID]) == 0 {
+				if len(env.chatModel[sk]) == 0 {
 					continue
 				}
 				env.model.Queue("narration", mock.Reply{Text: env.nextLabel("draft")})
@@ -339,9 +348,9 @@ func TestRapidRewriteDraftLifecycle(t *testing.T) {
 					rt.Fatalf("another_draft refused: %+v", r.Refusal)
 				}
 				env.waitIdle(rt)
-				env.syncDraftIDs(rt, last.ID)
+				env.syncDraftIDs(rt, sk)
 			case "draft_show":
-				reqs := env.chatModel[last.ID]
+				reqs := env.chatModel[sk]
 				if len(reqs) == 0 {
 					continue
 				}
@@ -362,9 +371,9 @@ func TestRapidRewriteDraftLifecycle(t *testing.T) {
 					rt.Fatalf("draft_show refused: %+v", r.Refusal)
 				}
 				reqs[ri].shown = di
-				env.chatModel[last.ID] = reqs
+				env.chatModel[sk] = reqs
 			case "draft_use":
-				reqs := env.chatModel[last.ID]
+				reqs := env.chatModel[sk]
 				var all [][2]int
 				for ri, rq := range reqs {
 					for di := range rq.drafts {
@@ -416,7 +425,7 @@ func TestRapidRewriteDraftLifecycle(t *testing.T) {
 					keptCards = append(keptCards, c)
 				}
 				reqs[pick[0]].drafts[pick[1]].used = true
-				env.chatModel[last.ID] = reqs
+				env.chatModel[sk] = reqs
 				env.usedEver[d.id] = true
 				newSK := swipeKey{msg: last.ID, swipe: len(last.Swipes)}
 				env.memBySwip[newSK] = keptMems
@@ -449,7 +458,11 @@ func TestRapidRewriteDraftLifecycle(t *testing.T) {
 				if r := env.eng.Delete(ctx, env.ref, lastID); r.Refusal != nil {
 					rt.Fatalf("delete refused: %+v", r.Refusal)
 				}
-				delete(env.chatModel, last.ID)
+				for k := range env.chatModel {
+					if k.msg == last.ID {
+						delete(env.chatModel, k)
+					}
+				}
 				for k := range env.cardBySwip {
 					if k.msg == last.ID {
 						delete(env.cardBySwip, k)

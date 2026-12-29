@@ -9,8 +9,9 @@
 \* parameters are in internal/application/jobspec/observer.go. The model has choices that a log
 \* must settle, because TLC takes every branch and a branch that gets stuck refuses the log:
 \* the write ahead of a Job (`writeAhead`), the toggle of a Save (`toggle`), whether the story log
-\* offers Retrigger after a swipe switch or a delete (`offersRetrigger`), which Game a switch
-\* makes active (`game`), whether a failure line could be saved (`lineSaved`).
+\* offers Retrigger after a swipe switch or a delete (`offersRetrigger`), which Swipe a swipe
+\* switch makes active (`swipe`), which Game a switch makes active (`game`), whether a failure
+\* line could be saved (`lineSaved`).
 \*
 \* Three things are not the model's own.
 \*   name  the GameID of each Game of the model. A reset makes a new GameID in the same place.
@@ -124,6 +125,7 @@ TUseOn(f) ==
 TSwipe(f) ==
     /\ Known(f.game)
     /\ SwipeSwitch(Slot(f.game))
+    /\ G'[Slot(f.game)].actives[Len(G'[Slot(f.game)].story)] = f.swipe
     /\ G'[Slot(f.game)].evCtx = f.offersRetrigger
     /\ Same
 

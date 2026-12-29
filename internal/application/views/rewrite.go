@@ -18,7 +18,6 @@ type DraftArrows struct {
 	Counter  string
 }
 
-// DraftView is the shown Draft of one Rewrite request together with its inline word diff.
 type DraftView struct {
 	ID      ident.DraftID
 	Text    string
@@ -26,8 +25,8 @@ type DraftView struct {
 	Changes []WordRun
 }
 
-// RequestView is one player request row inside the Rewrite panel.
 type RequestView struct {
+	ID       ident.RequestID
 	Text     string
 	Draft    *DraftView
 	Arrows   *DraftArrows
@@ -36,17 +35,19 @@ type RequestView struct {
 	TryAgain bool
 }
 
-// RewritePanel is the read model of the `rewrite-panel` screen part.
-// Found is false when the active Game's story no longer holds the named Message.
+// When the active Game's story no longer holds the named Message, the panel shows its last Message.
+// Found is false only when the active Game has no story.
 type RewritePanel struct {
 	Found       bool
 	MessageID   ident.MessageID
 	CurrentText string
-	Requests    []RequestView
-	Busy        bool
+	// Swipe is 1-based.
+	Swipe      int
+	SwipeCount int
+	Requests   []RequestView
+	Busy       bool
 }
 
-// RewritePanel builds the Rewrite chat view for one Message of a Game.
 func (r *Reader) RewritePanel(ctx context.Context, gameID ident.GameID, messageID ident.MessageID) (RewritePanel, error) {
 	msgs, err := r.store.Story(ctx, gameID)
 	if errors.Is(err, errtext.ErrNotFound) {
@@ -54,6 +55,9 @@ func (r *Reader) RewritePanel(ctx context.Context, gameID ident.GameID, messageI
 	}
 	if err != nil {
 		return RewritePanel{}, err
+	}
+	if len(msgs) == 0 {
+		return RewritePanel{}, nil
 	}
 	var target *story.Message
 	for i := range msgs {
@@ -63,7 +67,8 @@ func (r *Reader) RewritePanel(ctx context.Context, gameID ident.GameID, messageI
 		}
 	}
 	if target == nil {
-		return RewritePanel{}, nil
+		target = &msgs[len(msgs)-1]
+		messageID = target.ID
 	}
 	chats, err := r.store.RewriteChats(ctx, gameID)
 	if err != nil && !errors.Is(err, errtext.ErrNotFound) {
@@ -83,6 +88,7 @@ func (r *Reader) RewritePanel(ctx context.Context, gameID ident.GameID, messageI
 		writing := isLastReq && writingPanel
 		noDraft := len(req.Drafts) == 0 && !writing
 		rv := RequestView{
+			ID:       req.ID,
 			Text:     req.Text,
 			Writing:  writing,
 			NoDraft:  noDraft,
@@ -118,6 +124,8 @@ func (r *Reader) RewritePanel(ctx context.Context, gameID ident.GameID, messageI
 		Found:       true,
 		MessageID:   messageID,
 		CurrentText: currentText,
+		Swipe:       target.ActiveSwipeIndex + 1,
+		SwipeCount:  len(target.Swipes),
 		Requests:    requests,
 		Busy:        st.Busy,
 	}, nil

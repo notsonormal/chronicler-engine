@@ -13,10 +13,12 @@ type storedMap struct {
 }
 
 type storedRegion struct {
-	ID     string       `json:"id"`
-	Name   string       `json:"name"`
-	Rooms  []storedRoom `json:"rooms"`
-	Hidden bool         `json:"hidden,omitempty"`
+	ID               string            `json:"id"`
+	Name             string            `json:"name"`
+	Rooms            []storedRoom      `json:"rooms"`
+	Hidden           bool              `json:"hidden,omitempty"`
+	TravelRoom       string            `json:"travel_room,omitempty"`
+	TravelDirections map[string]string `json:"travel_directions,omitempty"`
 }
 
 type storedRoom struct {
@@ -130,7 +132,10 @@ func encodeMap(m world.Map) (string, error) {
 				Hidden:                rm.Hidden,
 			}
 		}
-		st.Regions[i] = storedRegion{ID: string(r.ID), Name: r.Name, Rooms: rooms, Hidden: r.Hidden}
+		st.Regions[i] = storedRegion{
+			ID: string(r.ID), Name: r.Name, Rooms: rooms, Hidden: r.Hidden,
+			TravelRoom: string(r.TravelRoom), TravelDirections: mapToStrings(r.TravelDirections),
+		}
 	}
 	return encodeJSON(st)
 }
@@ -156,7 +161,10 @@ func decodeMap(raw string) (world.Map, error) {
 				Hidden:                rm.Hidden,
 			}
 		}
-		regions[i] = world.Region{ID: ident.RegionID(r.ID), Name: r.Name, Rooms: rooms, Hidden: r.Hidden}
+		regions[i] = world.Region{
+			ID: ident.RegionID(r.ID), Name: r.Name, Rooms: rooms, Hidden: r.Hidden,
+			TravelRoom: ident.RoomID(r.TravelRoom), TravelDirections: mapFromStrings[ident.RegionID, string](r.TravelDirections),
+		}
 	}
 	return world.Map{ID: st.ID, Name: st.Name, Regions: regions}, nil
 }

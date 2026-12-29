@@ -89,6 +89,18 @@ _Avoid_: Edge, connection
 The mark on the Room map that shows where the story goes next.
 _Avoid_: Marker, pulse
 
+**Route**:
+The ways on the Room map that lead from the current Room to a Highlight, drawn as arrows.
+_Avoid_: Path, directions
+
+**Travel Room**:
+The Room of a Region from which the Persona leaves for places off the Room map, such as where the motorcycle is parked.
+_Avoid_: Hub, garage
+
+**Travel exit**:
+A highlighted area off the Room map, drawn as one box beside the Travel Room.
+_Avoid_: Portal, destination
+
 **Other place**:
 An area that the player knows of, which the Room map names but does not draw.
 
@@ -240,7 +252,7 @@ Code, tests, docs and specs use these names. These names change with the design.
 ### Jobs
 
 **Rewrite chat**:
-The requests of the player on one Message and the Drafts that answer each request, in order.
+The requests of the player on one Swipe of a Message and the Drafts that answer each request, in order. One Swipe has at most one Rewrite chat, and a new Swipe starts with none.
 _Avoid_: Chat row
 
 **Job**:

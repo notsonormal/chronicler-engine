@@ -14,6 +14,7 @@ func TestMapAndObjectiveFieldsSurviveTheStoredForm(t *testing.T) {
 		ID: "m", Name: "M",
 		Regions: []world.Region{{
 			ID: "r", Name: "R", Hidden: true,
+			TravelRoom: "a", TravelDirections: map[ident.RegionID]string{"s": "west"},
 			Rooms: []world.Room{{ID: "a", Name: "A", Hidden: true}},
 		}},
 	}
@@ -30,6 +31,9 @@ func TestMapAndObjectiveFieldsSurviveTheStoredForm(t *testing.T) {
 	}
 	if !got.Regions[0].Hidden || !got.Regions[0].Rooms[0].Hidden {
 		t.Fatalf("decoded map = %+v", got)
+	}
+	if r := got.Regions[0]; r.TravelRoom != "a" || r.TravelDirections["s"] != "west" {
+		t.Fatalf("decoded Region = %+v", r)
 	}
 
 	objectives := []world.Objective{{Key: "o", Direction: "D.", Place: "r"}}

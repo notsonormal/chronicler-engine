@@ -454,6 +454,7 @@ func TestNonNumericMessageFieldAnswers422(t *testing.T) {
 		{"/rewrite/new-draft", "The Draft was not started."},
 		{"/rewrite/show", "The Draft was not shown."},
 		{"/rewrite/use", "The Draft was not used."},
+		{"/rewrite/remove", "The request was not removed."},
 	} {
 		rec := a.Post(tc.uri, url.Values{"message": {"latest"}})
 		if rec.Code != 422 {

@@ -1,13 +1,22 @@
 {{define "rewrite-panel"}}
 {{if .Found}}{{$msg := .MessageID}}{{$busy := .Busy}}
-<div class="rewrite-body" data-message="{{$msg}}" data-busy="{{$busy}}">
+<div class="rewrite-body" data-message="{{$msg}}" data-swipe="{{.Swipe}}" data-busy="{{$busy}}">
+<div class="rewrite-header">
+<h2 class="rewrite-title" id="rewrite-title">Rewrite{{if gt .SwipeCount 1}} · Swipe {{.Swipe}} of {{.SwipeCount}}{{end}}</h2>
+{{if .Requests}}<button type="button" class="rewrite-clear" hx-post="/rewrite/remove" hx-vals='{"message": {{$msg}}, "request": {{(index .Requests 0).ID}}}' hx-swap="none" hx-sync="this:drop" title="Clear the requests and Drafts of this Swipe"{{if $busy}} disabled{{end}}>Clear chat</button>{{end}}
+</div>
+<div class="rewrite-scroll">
 <div class="rewrite-current">{{.CurrentText}}</div>
 <ol class="rewrite-chat">
 {{range .Requests}}
-<li class="rewrite-turn">
+<li class="rewrite-turn" id="rewrite-turn-{{.ID}}">
+<div class="rewrite-request-row">
 <div class="rewrite-request">{{.Text}}</div>
+<button type="button" class="rewrite-remove" hx-post="/rewrite/remove" hx-vals='{"message": {{$msg}}, "request": {{.ID}}}' hx-swap="none" hx-sync="this:drop" title="Remove this request and everything after it" aria-label="Remove this request and everything after it"{{if $busy}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
+</div>
 {{with .Draft}}
 <div class="rewrite-draft{{if .Used}} rewrite-used{{end}}" data-draft="{{.ID}}">
+<div class="rewrite-draft-label">Draft</div>
 <div class="rewrite-draft-text">{{.Text}}</div>
 <div class="rewrite-changes">{{range .Changes}}{{if .IsCut}}<del>{{.Words}}</del>{{else if .IsAdded}}<ins>{{.Words}}</ins>{{else}}{{.Words}}{{end}}{{.SpaceAfter}}{{end}}</div>
 <div class="rewrite-draft-controls">
@@ -26,6 +35,8 @@
 {{if .NoDraft}}<div class="rewrite-failed">No Draft was written.{{if .TryAgain}} <button type="button" class="rewrite-try-again" hx-post="/rewrite/new-draft" hx-vals='{"message": {{$msg}}}' hx-swap="none"{{if $busy}} disabled{{end}}>Try again</button>{{end}}</div>{{end}}
 </li>
 {{end}}
-</ol></div>
-{{else}}<div class="rewrite-gone">This Message is no longer in the story.</div>{{end}}
+</ol>
+</div>
+</div>
+{{end}}
 {{end}}

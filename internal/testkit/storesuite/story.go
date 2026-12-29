@@ -24,6 +24,7 @@ func storyGroup() group {
 			{Name: "save_text_swipe_event_and_dock", Covers: "S26,S27", Run: testSaveTextSwipeEvent},
 			{Name: "edit_reading_room_switch_delete_and_settings", Covers: "S27", Run: testStoryEditsAndDelete},
 			{Name: "rewrite_chats_and_use_draft", Covers: "S28", Run: testRewriteAndUseDraft},
+			{Name: "rewrite_chat_per_swipe_and_remove", Covers: "S28", Run: testRewriteChatPerSwipeAndRemove},
 			{Name: "only_the_start_of_a_game_is_authored", Covers: "S26", Run: testAuthoredSwipes},
 			{Name: "start_premise_edit_switch_and_draft", Covers: "S26,S27,S28", Run: testStartPremiseStorage},
 		},
@@ -275,6 +276,155 @@ func testStoryEditsAndDelete(t *testing.T, design memstore.Design) {
 	})
 }
 
+func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
+	ctx := context.Background()
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+		gid, err := env.Store.CreateGame(ctx, story.NewGame{
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-chat-swipe", DisplayName: "Chat Swipe", Settings: memstore.SampleGameSettings(),
+		})
+		memstore.WantOK(t, "CreateGame", err)
+		msgs, err := env.Store.Story(ctx, gid)
+		memstore.WantOK(t, "Story", err)
+		msgID := msgs[0].ID
+		swipeA := len(msgs[0].Swipes)
+
+		var reqA, reqB0, reqB1, reqB2 ident.RequestID
+		var draftA, draftB0 ident.DraftID
+		memstore.WantOK(t, "add second swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.AddSwipe(msgID, story.NewSwipe{Text: "Second opening.", State: memstore.SampleSwipeState("yard")})
+			return e
+		}))
+		memstore.WantOK(t, "chat on swipe 1", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			var e error
+			reqA, e = tx.AddChatRequest(msgID, "on-swipe-1")
+			if e != nil {
+				return e
+			}
+			draftA, e = tx.StoreDraft(msgID, reqA, "draft-a")
+			return e
+		}))
+		memstore.WantOK(t, "switch to swipe 0", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SwitchSwipe(msgID, 0)
+		}))
+		memstore.WantOK(t, "chat on swipe 0", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			var e error
+			if reqB0, e = tx.AddChatRequest(msgID, "on-swipe-0"); e != nil {
+				return e
+			}
+			if draftB0, e = tx.StoreDraft(msgID, reqB0, "draft-b0"); e != nil {
+				return e
+			}
+			if reqB1, e = tx.AddChatRequest(msgID, "later"); e != nil {
+				return e
+			}
+			if _, e = tx.StoreDraft(msgID, reqB1, "draft-b1"); e != nil {
+				return e
+			}
+			reqB2, e = tx.AddChatRequest(msgID, "last")
+			return e
+		}))
+
+		activeChat := func(label string) story.RewriteChat {
+			t.Helper()
+			chats, err := env.Store.RewriteChats(ctx, gid)
+			memstore.WantOK(t, label, err)
+			chat, ok := chats[msgID]
+			if !ok {
+				t.Fatalf("%s: no active chat in %+v", label, chats)
+			}
+			return chat
+		}
+		chats, err := env.Store.RewriteChats(ctx, gid)
+		memstore.WantOK(t, "RewriteChats swipe 0", err)
+		if c := chats[msgID]; len(c.Requests) != 3 || c.Requests[0].Text != "on-swipe-0" || c.Requests[2].ID != reqB2 {
+			t.Fatalf("swipe 0 chat = %+v", c)
+		}
+		memstore.WantOK(t, "switch to swipe A", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SwitchSwipe(msgID, swipeA)
+		}))
+		if c := activeChat("swipe A"); len(c.Requests) != 1 || c.Requests[0].ID != reqA || len(c.Requests[0].Drafts) != 1 || c.Requests[0].Drafts[0].ID != draftA {
+			t.Fatalf("swipe 1 chat = %+v", c)
+		}
+		memstore.WantErr(t, "StoreDraft with request of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.StoreDraft(msgID, reqB0, "wrong")
+			return e
+		}), errtext.ErrNotFound)
+		memstore.WantErr(t, "ShowDraft with request of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.ShowDraft(msgID, reqB0, 0)
+		}), errtext.ErrNotFound)
+		memstore.WantErr(t, "UseDraft with draft of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.UseDraft(msgID, draftB0)
+			return e
+		}), errtext.ErrNotFound)
+		memstore.WantErr(t, "RemoveChatRequest of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.RemoveChatRequest(msgID, reqB0)
+		}), errtext.ErrNotFound)
+
+		memstore.WantOK(t, "switch to swipe 0", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SwitchSwipe(msgID, 0)
+		}))
+		memstore.WantErr(t, "RemoveChatRequest unknown", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.RemoveChatRequest(msgID, 999999)
+		}), errtext.ErrNotFound)
+		memstore.WantOK(t, "remove middle request and later", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.RemoveChatRequest(msgID, reqB1)
+		}))
+		if c := activeChat("after remove middle"); len(c.Requests) != 1 || c.Requests[0].ID != reqB0 || len(c.Requests[0].Drafts) != 1 || c.Requests[0].Drafts[0].ID != draftB0 {
+			t.Fatalf("chat after removing middle = %+v", c)
+		}
+		memstore.WantOK(t, "remove first request clears chat", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.RemoveChatRequest(msgID, reqB0)
+		}))
+		chats, err = env.Store.RewriteChats(ctx, gid)
+		memstore.WantOK(t, "RewriteChats after clear", err)
+		if _, ok := chats[msgID]; ok {
+			t.Fatalf("chat not empty after removing first request: %+v", chats[msgID])
+		}
+		if b.SQLite {
+			env.Reopen(ctx, t)
+		}
+		memstore.WantOK(t, "switch to swipe A after reopen", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SwitchSwipe(msgID, swipeA)
+		}))
+		if c := activeChat("swipe A after reopen"); len(c.Requests) != 1 || c.Requests[0].ID != reqA {
+			t.Fatalf("swipe A chat after reopen = %+v", c)
+		}
+
+		var delMsg ident.MessageID
+		memstore.WantOK(t, "save message for delete", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Delete me."}})
+			if e == nil {
+				delMsg = ids[0]
+			}
+			return e
+		}))
+		memstore.WantOK(t, "chats on two swipes of last message", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			if _, e := tx.AddChatRequest(delMsg, "zero"); e != nil {
+				return e
+			}
+			if _, e := tx.AddSwipe(delMsg, story.NewSwipe{Text: "Second."}); e != nil {
+				return e
+			}
+			_, e := tx.AddChatRequest(delMsg, "one")
+			return e
+		}))
+		memstore.WantOK(t, "DeleteLast", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.DeleteLast()
+		}))
+		if b.SQLite {
+			env.Reopen(ctx, t)
+		}
+		if msgsAfter, err := env.Store.Story(ctx, gid); err != nil || len(msgsAfter) != 1 {
+			t.Fatalf("Story after DeleteLast = %+v, %v", msgsAfter, err)
+		}
+		chats, err = env.Store.RewriteChats(ctx, gid)
+		memstore.WantOK(t, "RewriteChats after delete last message", err)
+		if _, ok := chats[delMsg]; ok {
+			t.Fatalf("deleted Message kept a chat: %+v", chats)
+		}
+	})
+}
+
 func testAuthoredSwipes(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
@@ -426,7 +576,15 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 		if newIdx != 1 {
 			t.Fatalf("UseDraft index = %d, want 1", newIdx)
 		}
+		// The use made another Swipe active, whose chat is empty; the used Draft is on Swipe 0.
+		memstore.WantErr(t, "UseDraft of a Draft of another Swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.UseDraft(msg2, draft2)
+			return e
+		}), errtext.ErrNotFound)
 		memstore.WantErr(t, "UseDraft twice", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			if e := tx.SwitchSwipe(msg2, 0); e != nil {
+				return e
+			}
 			_, e := tx.UseDraft(msg2, draft2)
 			return e
 		}), ports.ErrDraftUsed)
@@ -474,6 +632,13 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 		if len(dock.Offered) != 0 {
 			t.Fatalf("UseDraft did not empty dock: %+v", dock)
 		}
+		chats, _ = env.Store.RewriteChats(ctx, gid)
+		if _, ok := chats[msg2]; ok {
+			t.Fatalf("new active Swipe chat = %+v, want empty", chats[msg2])
+		}
+		memstore.WantOK(t, "switch back to old Swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SwitchSwipe(msg2, 0)
+		}))
 		chats, _ = env.Store.RewriteChats(ctx, gid)
 		if !chats[msg2].Requests[1].Drafts[0].Used {
 			t.Fatalf("draft not marked Used: %+v", chats[msg2].Requests[1].Drafts[0])

@@ -90,9 +90,10 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 	add("visual-sidebar empty", html, err)
 	prevDraft, nextDraft := ident.DraftID(10), ident.DraftID(12)
 	html, err = r.RewritePanel(views.RewritePanel{
-		Found: true, MessageID: 5, CurrentText: "Old <text>.", Busy: false,
+		Found: true, MessageID: 5, CurrentText: "Old <text>.", Swipe: 2, SwipeCount: 3, Busy: false,
 		Requests: []views.RequestView{
 			{
+				ID:   2,
 				Text: "Make it longer",
 				Draft: &views.DraftView{
 					ID: 9, Text: "First draft.", Used: true,
@@ -100,6 +101,7 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 				},
 			},
 			{
+				ID:   3,
 				Text: "Refine <it>",
 				Draft: &views.DraftView{
 					ID: 11, Text: "Second draft.",
@@ -107,13 +109,13 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 				},
 				Arrows: &views.DraftArrows{Previous: &prevDraft, Next: &nextDraft, Counter: "2 / 3"},
 			},
-			{Text: "Pending request", Writing: true},
-			{Text: "Failed request", NoDraft: true, TryAgain: true},
+			{ID: 4, Text: "Pending request", Writing: true},
+			{ID: 5, Text: "Failed request", NoDraft: true, TryAgain: true},
 		},
 	})
 	add("rewrite-panel populated", html, err)
 	html, err = r.RewritePanel(views.RewritePanel{})
-	add("rewrite-panel gone", html, err)
+	add("rewrite-panel empty", html, err)
 	html, err = r.OptionsDock(views.OptionsDock{Options: []string{"Examine **the** gate", "Wait"}})
 	add("options-dock populated", html, err)
 	html, err = r.OptionsDock(views.OptionsDock{Failure: &failure.Failure{Line: "Options failed", Raw: "bad <x>"}})
@@ -301,13 +303,22 @@ func TestEveryTemplateParsesAndRunsOnAPopulatedAndAnEmptyModel(t *testing.T) {
 	if outputs["autoplay controls empty"] != "" {
 		t.Errorf("idle autoplay controls are empty: %q", outputs["autoplay controls empty"])
 	}
-	if got := outputs["rewrite-panel gone"]; got != `<div class="rewrite-gone">This Message is no longer in the story.</div>` {
-		t.Errorf("rewrite-panel gone: %q", got)
+	if got := outputs["rewrite-panel empty"]; got != "" {
+		t.Errorf("rewrite-panel empty: %q", got)
 	}
 	for _, want := range []string{
-		`<div class="rewrite-body" data-message="5" data-busy="false">`,
+		`<div class="rewrite-body" data-message="5" data-swipe="2" data-busy="false">`,
+		`<h2 class="rewrite-title" id="rewrite-title">Rewrite · Swipe 2 of 3</h2>`,
+		`<button type="button" class="rewrite-clear" hx-post="/rewrite/remove" hx-vals='{"message": 5, "request": 2}' hx-swap="none" hx-sync="this:drop" title="Clear the requests and Drafts of this Swipe">Clear chat</button>`,
+		`<li class="rewrite-turn" id="rewrite-turn-2">`,
+		`<div class="rewrite-request">Make it longer</div>`,
+		`<button type="button" class="rewrite-remove" hx-post="/rewrite/remove" hx-vals='{"message": 5, "request": 2}' hx-swap="none" hx-sync="this:drop" title="Remove this request and everything after it" aria-label="Remove this request and everything after it">`,
 		`<div class="rewrite-current">Old &lt;text&gt;.</div>`,
 		`<div class="rewrite-draft rewrite-used" data-draft="9">`,
+		`<div class="rewrite-draft-label">Draft</div>`,
+		`<div class="rewrite-draft-text">First draft.</div>`,
+		`<div class="rewrite-draft" data-draft="11">`,
+		`<div class="rewrite-draft-text">Second draft.</div>`,
 		`<del>Old</del> <ins>First</ins> draft.`,
 		`<span class="rewrite-used-label">Used</span>`,
 		`hx-post="/rewrite/show" hx-vals='{"message": 5, "draft": 10}'`,
@@ -468,7 +479,6 @@ func TestStoryLogEntryControlsMarkup(t *testing.T) {
 		}
 	}
 
-	// Typed Input with 2 swipes keeps Previous/Next and omits Retry.
 	typedTwo := views.StoryLog{
 		GameID: 7,
 		Entries: []views.Entry{{

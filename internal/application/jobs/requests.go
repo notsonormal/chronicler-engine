@@ -194,7 +194,6 @@ func (e *Engine) jobFields(g *gameState, j *job) observe.Fields {
 	return observe.Fields{jobspec.FieldGame: g.id.String(), jobspec.FieldJob: j.id, jobspec.FieldWriteAhead: j.wa}
 }
 
-// Send sends an Action (R1, R3, R5, R6, R13, R18, R24, R26).
 func (e *Engine) Send(ctx context.Context, ref jobspec.GameRef, a jobspec.Action) jobspec.Reply {
 	const r = jobspec.RequestAction
 	e.mu.Lock()
@@ -211,7 +210,6 @@ func (e *Engine) Send(ctx context.Context, ref jobspec.GameRef, a jobspec.Action
 	switch a.Kind {
 	case jobspec.Typed:
 		if blank {
-			// A blank typed Action is a Continue.
 			a = jobspec.Action{Kind: jobspec.Continue}
 		} else {
 			added = 2
@@ -254,7 +252,6 @@ func (e *Engine) Send(ctx context.Context, ref jobspec.GameRef, a jobspec.Action
 	return e.acceptJob(ctx, g, j, r, jobspec.ActSendAccept, f, p.story, nil)
 }
 
-// Retry redoes the last Message as a new Swipe (R14, R15, R16).
 func (e *Engine) Retry(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID) jobspec.Reply {
 	const r = jobspec.RequestRetry
 	g, p, msg, rep := e.prepareLast(ctx, ref, last, r)
@@ -276,7 +273,6 @@ func (e *Engine) Retry(ctx context.Context, ref jobspec.GameRef, last jobspec.Me
 	return e.acceptJob(ctx, g, j, r, jobspec.ActRetryAccept, e.jobFields(g, j), p.story, nil)
 }
 
-// Retrigger writes the event Narration of the last Narration again (R17).
 func (e *Engine) Retrigger(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID) jobspec.Reply {
 	const r = jobspec.RequestRetrigger
 	g, p, msg, rep := e.prepareLast(ctx, ref, last, r)
@@ -298,12 +294,10 @@ func (e *Engine) Retrigger(ctx context.Context, ref jobspec.GameRef, last jobspe
 	return e.acceptJob(ctx, g, j, r, jobspec.ActRetriggerAccept, e.jobFields(g, j), p.story, nil)
 }
 
-// Rewrite starts a Draft Job with a request of the player (R20, R20b).
 func (e *Engine) Rewrite(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, request string) jobspec.Reply {
 	return e.draftStart(ctx, ref, last, request, false)
 }
 
-// AnotherDraft starts a Draft Job for the last request of the chat (R20, R20b).
 func (e *Engine) AnotherDraft(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID) jobspec.Reply {
 	return e.draftStart(ctx, ref, last, "", true)
 }
@@ -339,7 +333,6 @@ func (e *Engine) draftStart(ctx context.Context, ref jobspec.GameRef, last jobsp
 	return e.acceptJob(ctx, g, j, r, jobspec.ActDraftAccept, f, p.story, extra)
 }
 
-// DraftShow shows a Draft of the last request (R20b). It changes nothing the model holds.
 func (e *Engine) DraftShow(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, draft jobspec.DraftID) jobspec.Reply {
 	const r = jobspec.RequestDraftShow
 	g, _, msg, rep := e.idleLastMsg(ctx, ref, last, draft, true, r)
@@ -362,7 +355,6 @@ func (e *Engine) DraftShow(ctx context.Context, ref jobspec.GameRef, last jobspe
 	return e.answer()
 }
 
-// DraftUse makes the Draft a Swipe at once and starts a Job when required (R21, G32, G35).
 func (e *Engine) DraftUse(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, draft jobspec.DraftID) (reply jobspec.Reply) {
 	const r = jobspec.RequestDraftUse
 	g, rep := e.idleLast(ctx, ref, last, draft, true, r)
@@ -439,9 +431,36 @@ func (e *Engine) DraftUse(ctx context.Context, ref jobspec.GameRef, last jobspec
 	return e.answer()
 }
 
-// Edit saves new text of a Message (R26).
-// It refuses empty or whitespace-only text, and editing the last Narration clears the dock so
-// offered Options no longer reflect superseded story text (reporting ActEditClearDock).
+func (e *Engine) RemoveChatRequest(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, request jobspec.RequestID) jobspec.Reply {
+	const r = jobspec.RequestRewriteRemove
+	if request == 0 {
+		return e.invalid(r, noRequest)
+	}
+	g, _, msg, rep := e.idleLastMsg(ctx, ref, last, 0, false, r)
+	if rep != nil {
+		return *rep
+	}
+	defer e.mu.Unlock()
+	found := false
+	for _, req := range msg.Chat {
+		if req.ID == request {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return e.refuse(400, jobspec.ReasonInvalid, jobspec.ChatRemoveNotFound)
+	}
+	if err := e.update(ctx, g, func(tx jobspec.Tx) error {
+		return tx.RemoveChatRequest(ctx, g.id, msg.ID, request)
+	}); err != nil {
+		return e.notSaved(r, err)
+	}
+	return e.answer()
+}
+
+// Refuses empty or whitespace-only text. Editing the last Narration clears the dock so offered
+// Options do not reflect superseded story text (reporting ActEditClearDock).
 func (e *Engine) Edit(ctx context.Context, ref jobspec.GameRef, message jobspec.MessageID, text string) jobspec.Reply {
 	const r = jobspec.RequestEdit
 	g, rep := e.idleLast(ctx, ref, message, 0, false, r)
@@ -483,7 +502,7 @@ func (e *Engine) Edit(ctx context.Context, ref jobspec.GameRef, message jobspec.
 	return e.answer()
 }
 
-func (e *Engine) clearDock(ctx context.Context, g *gameState, r jobspec.Request, act string, change func(jobspec.Tx) error) jobspec.Reply {
+func (e *Engine) clearDock(ctx context.Context, g *gameState, r jobspec.Request, act string, extra observe.Fields, change func(jobspec.Tx) error) jobspec.Reply {
 	var offers bool
 	err := e.update(ctx, g, func(tx jobspec.Tx) error {
 		if err := change(tx); err != nil {
@@ -503,11 +522,14 @@ func (e *Engine) clearDock(ctx context.Context, g *gameState, r jobspec.Request,
 		return e.notSaved(r, err)
 	}
 	g.dockSeq = 0
-	e.report(act, observe.Fields{jobspec.FieldGame: g.id.String(), jobspec.FieldOffersRetrigger: offers})
+	fields := observe.Fields{jobspec.FieldGame: g.id.String(), jobspec.FieldOffersRetrigger: offers}
+	for k, v := range extra {
+		fields[k] = v
+	}
+	e.report(act, fields)
 	return e.answer()
 }
 
-// Delete deletes the last Message with its Rewrite chat (R5a, R19, R21a, R35).
 func (e *Engine) Delete(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID) jobspec.Reply {
 	const r = jobspec.RequestDelete
 	g, story, _, rep := e.idleLastMsg(ctx, ref, last, 0, false, r)
@@ -518,10 +540,9 @@ func (e *Engine) Delete(ctx context.Context, ref jobspec.GameRef, last jobspec.M
 	if len(story) < 2 {
 		return e.invalid(r, keepOpening)
 	}
-	return e.clearDock(ctx, g, r, jobspec.ActRemoveLastMessage, func(tx jobspec.Tx) error { return tx.DeleteLast(ctx, g.id) })
+	return e.clearDock(ctx, g, r, jobspec.ActRemoveLastMessage, nil, func(tx jobspec.Tx) error { return tx.DeleteLast(ctx, g.id) })
 }
 
-// SwitchSwipe makes another Swipe of the last Message the active one (R19, R35).
 func (e *Engine) SwitchSwipe(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, swipe int) jobspec.Reply {
 	const r = jobspec.RequestSwipeSwitch
 	g, _, msg, rep := e.idleLastMsg(ctx, ref, last, 0, false, r)
@@ -532,11 +553,11 @@ func (e *Engine) SwitchSwipe(ctx context.Context, ref jobspec.GameRef, last jobs
 	if msg.Swipes < 2 || swipe < 1 || swipe > msg.Swipes {
 		return e.invalid(r, jobspec.LineNoSuchSwipe)
 	}
-	return e.clearDock(ctx, g, r, jobspec.ActSwipeSwitch, func(tx jobspec.Tx) error { return tx.SwitchSwipe(ctx, g.id, msg.ID, swipe) })
+	return e.clearDock(ctx, g, r, jobspec.ActSwipeSwitch, observe.Fields{jobspec.FieldSwipe: swipe},
+		func(tx jobspec.Tx) error { return tx.SwitchSwipe(ctx, g.id, msg.ID, swipe) })
 }
 
-// ChangeRoom moves the last Message to a Room that the player chose (R25, R25a). It runs no model
-// call and fires no Trigger, and it keeps the dock and the failure line.
+// Runs no model call and fires no Trigger, and keeps the dock and the failure line.
 func (e *Engine) ChangeRoom(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, choice rules.RoomChoice) jobspec.Reply {
 	const r = jobspec.RequestChangeRoom
 	g, _, _, rep := e.idleLastMsg(ctx, ref, last, 0, false, r)
@@ -551,8 +572,7 @@ func (e *Engine) ChangeRoom(ctx context.Context, ref jobspec.GameRef, last jobsp
 	return e.answer()
 }
 
-// SaveGameSettings saves the settings of a stored Game, which need not be the active one (R26). A
-// Job or a run that holds Send refuses it before any other check; a tail does not.
+// A Job or a run that holds Send refuses it before any other check; a tail does not.
 func (e *Engine) SaveGameSettings(ctx context.Context, game jobspec.GameID, displayName string, chosen story.GameSettings) jobspec.Reply {
 	const r = jobspec.RequestSaveGameSettings
 	e.mu.Lock()
@@ -577,7 +597,6 @@ func (e *Engine) SaveGameSettings(ctx context.Context, game jobspec.GameID, disp
 	return e.answer()
 }
 
-// StartAutoplay starts a run (R23). The Budget is checked before the busy check.
 func (e *Engine) StartAutoplay(ctx context.Context, ref jobspec.GameRef, cycles *int) jobspec.Reply {
 	const r = jobspec.RequestStartAutoplay
 	n := jobspec.DefaultAutoplayRun

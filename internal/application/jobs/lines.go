@@ -9,7 +9,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 )
 
-// Validation and failure lines (R37). Failure wording lives in domain/failure.
+// Failure wording lives in domain/failure (R37).
 const (
 	optionsFailed       = "Options generation failed."
 	optionsLimitReached = "Options generation failed: answer limit reached."
@@ -25,6 +25,7 @@ const (
 	lastIsEvent         = "The last Message is an event Narration."
 	noEventRecord       = "The Game has no event record."
 	noDraft             = "The request names no Draft."
+	noRequest           = "No request id was given."
 	msgNotFound         = "Message not found."
 	editEmpty           = "Message text cannot be empty."
 	keepOpening         = "The story keeps its last message"
@@ -40,6 +41,7 @@ var requestWords = map[jobspec.Request]string{
 	jobspec.RequestAnotherDraft:     jobspec.WordsDraftStart,
 	jobspec.RequestDraftShow:        jobspec.WordsDraftShow,
 	jobspec.RequestDraftUse:         jobspec.WordsDraftUse,
+	jobspec.RequestRewriteRemove:    jobspec.WordsChatRemove,
 	jobspec.RequestEdit:             jobspec.WordsEdit,
 	jobspec.RequestDelete:           "the Message was not deleted",
 	jobspec.RequestSwipeSwitch:      "the swipe was not switched",
@@ -155,7 +157,7 @@ func optionsFailureLine(err error) *failure.Failure {
 	return &failure.Failure{Line: optionsFailed, Raw: errText(err)}
 }
 
-// callLine maps a failed model call to its FailureLine (R37). Raw text stays in Raw only.
+// Raw text stays in Raw only (R37).
 func callLine(err error) *jobspec.FailureLine {
 	var ce *jobspec.CallError
 	if !errors.As(err, &ce) {

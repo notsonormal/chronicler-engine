@@ -57,13 +57,16 @@ go run ./cmd/chronicler
 
 The server opens the last Game you had open. When no saved Game can open, it makes a new Game in `death_flag`.
 It keeps the database in `db/chronicler.sqlite` and creates the folder.
-Open `http://127.0.0.1:3000/` in a desktop browser.
+Open `http://127.0.0.1:3000/` in a desktop browser, or `http://<host name>:3000/` from another computer on your network.
+
+The server has no login: anyone who can reach the port can play, change settings, and use your API keys to make calls.
+To accept connections from this computer only, start it with `-addr 127.0.0.1:3000`.
 
 ### Server Flags
 
 | Flag | Default | Purpose |
 | --- | --- | --- |
-| `-addr` | `127.0.0.1:3000` | Address and port to listen on. |
+| `-addr` | `0.0.0.0:3000` | Address and port to listen on. `0.0.0.0` accepts connections from other computers. |
 | `-data` | `data` | Folder containing authored Worlds, Characters, Personas, presets, `settings.json`, and `images/`. |
 | `-db` | `db/chronicler.sqlite` | Path to the SQLite database file. Its folder is created when missing. |
 | `-world` | empty | World key that limits the boot Game to that World. Empty allows any World. The start stops when a new Game needs a World that does not exist. |
@@ -86,7 +89,7 @@ chronicler export --db <path> (--game <id|active> | --list-games) [--data <dir>]
 | `scripts/gate.py` | Run the full gate (public check, format, lint, `-race` tests, rapid suites, diagram check, trace validation, browser test types, and browser tests). Trace validation, like the rapid suites and the browser tests, is skipped when it already passed with the same inputs. |
 | `scripts/gate.py --no-browser` | Run the full gate without the Playwright browser tests and their type check. |
 | `scripts/gate.py --release` | Run the gate before a release: reuse no earlier result, build for Windows, and run every browser test on Chromium. |
-| `scripts/tla_verify.py` | Run the fast TLA+ model checks (~2 min), allowed and refused trace checks, and live gated TLC tests (`--full` runs all 11 exhaustive configs). |
+| `scripts/tla_verify.py` | Run the fast TLA+ model checks (~2 min), allowed and refused trace checks, and live gated TLC tests (`--full` runs every exhaustive config). |
 | `python3 tests/browser/run.py` | Run Playwright browser tests inside the shared browser slot. |
 
 ## Release Bundles

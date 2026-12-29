@@ -238,8 +238,9 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 
 			msgs, _ := w.Store.Story(t.Context(), w.A())
 			last := msgs[len(msgs)-1]
-			if last.Swipes != 2 || last.Active != 2 || !last.Chat[0].Drafts[0].Used {
-				t.Fatalf("Stop during DraftUse quantifier must keep swipe and used mark: %+v", last)
+			oldChat := w.Store.Peek(w.A()).ChatAt(len(msgs)-1, 0)
+			if last.Swipes != 2 || last.Active != 2 || len(last.Chat) != 0 || len(oldChat) != 1 || len(oldChat[0].Drafts) != 1 || !oldChat[0].Drafts[0].Used {
+				t.Fatalf("Stop during DraftUse quantifier must keep swipe, empty new chat and used mark on old swipe: last=%+v oldChat=%+v", last, oldChat)
 			}
 		})
 	})
@@ -276,8 +277,10 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 			w.Settle()
 
 			msgs, _ := w.Store.Story(t.Context(), w.A())
-			if len(msgs) != 1 || msgs[0].Swipes != 2 || !msgs[0].Chat[0].Drafts[0].Used {
-				t.Fatalf("Stop during DraftUse event changed story unexpectedly: %+v", msgs)
+			oldChat := w.Store.Peek(w.A()).ChatAt(0, 0)
+			if len(msgs) != 1 || msgs[0].Swipes != 2 || msgs[0].Active != 2 || len(msgs[0].Chat) != 0 ||
+				len(oldChat) != 1 || len(oldChat[0].Drafts) != 1 || !oldChat[0].Drafts[0].Used {
+				t.Fatalf("Stop during DraftUse event changed story unexpectedly: %+v oldChat=%+v", msgs, oldChat)
 			}
 		})
 	})
@@ -360,8 +363,9 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 
 			msgs, _ := w.Store.Story(t.Context(), w.A())
 			last := msgs[len(msgs)-1]
-			if last.Swipes != 2 || last.Active != 2 || !last.Chat[0].Drafts[0].Used {
-				t.Fatalf("Stop during typed Input write-ahead lost swipe: %+v", last)
+			oldChat := w.Store.Peek(w.A()).ChatAt(len(msgs)-1, 0)
+			if last.Swipes != 2 || last.Active != 2 || len(last.Chat) != 0 || len(oldChat) != 1 || len(oldChat[0].Drafts) != 1 || !oldChat[0].Drafts[0].Used {
+				t.Fatalf("Stop during typed Input write-ahead lost swipe, empty chat or used mark: last=%+v oldChat=%+v", last, oldChat)
 			}
 		})
 	})
