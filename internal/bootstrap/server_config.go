@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -28,7 +29,7 @@ func validateStorageMode(mode StorageMode) error {
 	}
 }
 
-type instanceFileDTO struct {
+type serverConfigDTO struct {
 	Address         *string   `json:"address"`
 	StorageMode     *string   `json:"storage_mode"`
 	Database        *string   `json:"database"`
@@ -38,39 +39,39 @@ type instanceFileDTO struct {
 	StorePrompts    *bool     `json:"store_prompts"`
 }
 
-// LoadInstanceFile reads and validates a JSON Instance file at path, resolving relative
-// database and data_dirs paths relative to the file's directory.
-func LoadInstanceFile(path string) (Config, error) {
+// LoadServerConfig reads and validates a JSON Server config at path. Relative
+// database and data_dirs paths stay relative to the current working directory.
+func LoadServerConfig(path string) (Config, error) {
 	if strings.TrimSpace(path) == "" {
-		return Config{}, fmt.Errorf("read instance file %q: path must not be empty", path)
+		return Config{}, fmt.Errorf("read server config %q: path must not be empty", path)
 	}
 	absPath, err := filepath.Abs(path)
 	if err != nil {
-		return Config{}, fmt.Errorf("read instance file %s: %w", path, err)
+		return Config{}, fmt.Errorf("read server config %s: %w", path, err)
 	}
 	info, err := os.Stat(absPath)
 	if err != nil {
-		return Config{}, fmt.Errorf("read instance file %s: %w", path, err)
+		return Config{}, fmt.Errorf("read server config %s: %w", path, err)
 	}
 	if info.IsDir() {
-		return Config{}, fmt.Errorf("read instance file %s: path is a directory", path)
+		return Config{}, fmt.Errorf("read server config %s: path is a directory", path)
 	}
 	raw, err := os.ReadFile(absPath)
 	if err != nil {
-		return Config{}, fmt.Errorf("read instance file %s: %w", path, err)
+		return Config{}, fmt.Errorf("read server config %s: %w", path, err)
 	}
 
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	var rawObj map[string]json.RawMessage
 	if err := dec.Decode(&rawObj); err != nil {
-		return Config{}, fmt.Errorf("read instance file %s: invalid JSON: %w", path, err)
+		return Config{}, fmt.Errorf("read server config %s: invalid JSON: %w", path, err)
 	}
 	if rawObj == nil {
-		return Config{}, fmt.Errorf("read instance file %s: expected a JSON object", path)
+		return Config{}, fmt.Errorf("read server config %s: expected a JSON object", path)
 	}
 	var trailing any
 	if err := dec.Decode(&trailing); err != io.EOF {
-		return Config{}, fmt.Errorf("read instance file %s: unexpected trailing JSON data", path)
+		return Config{}, fmt.Errorf("read server config %s: unexpected trailing JSON data", path)
 	}
 
 	keys := make([]string, 0, len(rawObj))
@@ -80,61 +81,60 @@ func LoadInstanceFile(path string) (Config, error) {
 	sort.Strings(keys)
 	for _, k := range keys {
 		if err := checkNoSecrets(k, rawObj[k]); err != nil {
-			return Config{}, fmt.Errorf("read instance file %s: %w", path, err)
+			return Config{}, fmt.Errorf("read server config %s: %w", path, err)
 		}
 		if bytes.Equal(bytes.TrimSpace(rawObj[k]), []byte("null")) {
-			return Config{}, fmt.Errorf("read instance file %s: field %q must not be null", path, k)
+			return Config{}, fmt.Errorf("read server config %s: field %q must not be null", path, k)
 		}
 	}
 
 	strict := json.NewDecoder(bytes.NewReader(raw))
 	strict.DisallowUnknownFields()
-	var dto instanceFileDTO
+	var dto serverConfigDTO
 	if err := strict.Decode(&dto); err != nil {
-		return Config{}, fmt.Errorf("read instance file %s: %w", path, err)
+		return Config{}, fmt.Errorf("read server config %s: %w", path, err)
 	}
 
 	cfg := DefaultConfig()
-	baseDir := filepath.Dir(absPath)
 	if dto.Address != nil {
 		addr := strings.TrimSpace(*dto.Address)
 		if addr == "" {
-			return Config{}, fmt.Errorf("read instance file %s: address must not be empty", path)
+			return Config{}, fmt.Errorf("read server config %s: address must not be empty", path)
 		}
 		cfg.Addr = addr
 	}
 	if dto.StorageMode != nil {
 		modeRaw := strings.TrimSpace(*dto.StorageMode)
 		if modeRaw == "" {
-			return Config{}, fmt.Errorf("read instance file %s: storage_mode must not be empty (supported: %q)", path, StorageSQLite)
+			return Config{}, fmt.Errorf("read server config %s: storage_mode must not be empty (supported: %q)", path, StorageSQLite)
 		}
 		mode := StorageMode(modeRaw)
 		if err := validateStorageMode(mode); err != nil {
-			return Config{}, fmt.Errorf("read instance file %s: %w", path, err)
+			return Config{}, fmt.Errorf("read server config %s: %w", path, err)
 		}
 		cfg.StorageMode = mode
 	}
 	if dto.Database != nil {
 		db := strings.TrimSpace(*dto.Database)
 		if db == "" {
-			return Config{}, fmt.Errorf("read instance file %s: database must not be empty", path)
+			return Config{}, fmt.Errorf("read server config %s: database must not be empty", path)
 		}
 		if db == ":memory:" {
-			return Config{}, fmt.Errorf("read instance file %s: database cannot be %q", path, ":memory:")
+			return Config{}, fmt.Errorf("read server config %s: database cannot be %q", path, ":memory:")
 		}
-		cfg.DBPath = resolveInstancePath(baseDir, db)
+		cfg.DBPath = filepath.Clean(db)
 	}
 	if dto.DataDirs != nil {
 		if len(*dto.DataDirs) == 0 {
-			return Config{}, fmt.Errorf("read instance file %s: data_dirs must not be empty", path)
+			return Config{}, fmt.Errorf("read server config %s: data_dirs must not be empty", path)
 		}
 		dirs := make([]string, len(*dto.DataDirs))
 		for i, rawDir := range *dto.DataDirs {
 			d := strings.TrimSpace(rawDir)
 			if d == "" {
-				return Config{}, fmt.Errorf("read instance file %s: data_dirs must not contain an empty path", path)
+				return Config{}, fmt.Errorf("read server config %s: data_dirs must not contain an empty path", path)
 			}
-			dirs[i] = resolveInstancePath(baseDir, d)
+			dirs[i] = filepath.Clean(d)
 		}
 		cfg.DataDirs = dirs
 	}
@@ -151,16 +151,43 @@ func LoadInstanceFile(path string) (Config, error) {
 	return cfg, nil
 }
 
-func resolveInstancePath(baseDir, p string) string {
-	if filepath.IsAbs(p) {
-		return filepath.Clean(p)
+// AppendDataDirs splits extraRaw using the OS path-list separator, cleans each non-empty
+// entry, and appends paths not already present in base (comparing normalized paths).
+func AppendDataDirs(base []string, extraRaw string) []string {
+	out := slices.Clone(base)
+	if strings.TrimSpace(extraRaw) == "" {
+		return out
 	}
-	return filepath.Clean(filepath.Join(baseDir, p))
+	seen := make(map[string]struct{}, len(out))
+	for _, d := range out {
+		seen[normalizeDataDir(d)] = struct{}{}
+	}
+	for _, raw := range filepath.SplitList(extraRaw) {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			continue
+		}
+		cleaned := filepath.Clean(trimmed)
+		norm := normalizeDataDir(cleaned)
+		if _, exists := seen[norm]; exists {
+			continue
+		}
+		seen[norm] = struct{}{}
+		out = append(out, cleaned)
+	}
+	return out
+}
+
+func normalizeDataDir(p string) string {
+	if abs, err := filepath.Abs(p); err == nil {
+		return abs
+	}
+	return filepath.Clean(p)
 }
 
 func checkNoSecrets(keyPath string, raw json.RawMessage) error {
 	if isSecretFieldName(keyPath) {
-		return fmt.Errorf("secret field %q is not allowed; API keys and passwords must come from environment variables or .env, not the instance file", keyPath)
+		return fmt.Errorf("secret field %q is not allowed; API keys and passwords must come from environment variables or .env, not the server config", keyPath)
 	}
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {

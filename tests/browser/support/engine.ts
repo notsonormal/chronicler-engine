@@ -92,7 +92,7 @@ export async function startEngine(script: Script = {}, opts: EngineOptions = {})
   const child = spawn(
     "setpriv",
     ["--pdeathsig", "KILL", "--", binaryPath, ...args],
-    { cwd: dir, env: { ...process.env, ...noProviderKeys, CHRONICLER_MOCK_SCRIPT: scriptPath } },
+    { cwd: dir, env: { ...process.env, ...noProviderKeys, CHRONICLER_EXTRA_DATA_DIRS: "", CHRONICLER_MOCK_SCRIPT: scriptPath } },
   );
   let log = "";
   const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));

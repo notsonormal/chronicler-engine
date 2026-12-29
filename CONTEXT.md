@@ -222,9 +222,9 @@ _Avoid_: Forensics record, call log
 
 ### Startup
 
-**Instance file**:
-A JSON file passed at startup that configures one running server instance instead of using command-line defaults. It is separate from the Settings record in the database and `data/settings.json`.
-_Avoid_: Instance settings, settings file
+**Server config**:
+A JSON file passed at startup that configures one running server instead of using command-line defaults. It is separate from the Settings record in the database and `data/settings.json`.
+_Avoid_: Instance file, instance settings, settings file
 
 ## Used only in the code and docs
 

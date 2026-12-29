@@ -29,7 +29,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
 )
 
-// Config is what the command line and optional Instance file decide.
+// Config is what the command line and optional Server config decide.
 type Config struct {
 	// Addr is the address to listen on, `host:port`.
 	Addr string

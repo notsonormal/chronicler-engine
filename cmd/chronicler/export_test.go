@@ -113,3 +113,109 @@ func TestExportCLI(t *testing.T) {
 		t.Fatalf("failed export created %s", badOut)
 	}
 }
+
+func TestExportCLIUsesExtraDataDirs(t *testing.T) {
+	t.Parallel()
+	privateDir := t.TempDir()
+	writeTestDataFile(t, privateDir, "worlds/obsidian_keep/world.json", `{
+  "id": "obsidian_keep",
+  "name": "Obsidian Keep",
+  "description": "A basalt fortress.",
+  "default_room_image": "",
+  "map_file": "map.json",
+  "characters_dir": "obsidian_keep",
+  "scenarios": [
+    {
+      "id": "gate",
+      "name": "At the Gate",
+      "description": "Iron hinges.",
+      "starting_room_id": "courtyard",
+      "text": "{{user}} steps inside.",
+      "characters": ["castellan"]
+    }
+  ]
+}`)
+	writeTestDataFile(t, privateDir, "worlds/obsidian_keep/map.json", `{
+  "overworld": {
+    "id": "obsidian_keep",
+    "name": "Obsidian Keep",
+    "regions": [
+      {
+        "id": "outer",
+        "name": "Outer Ward",
+        "rooms": [
+          {
+            "id": "courtyard",
+            "name": "Courtyard",
+            "description": "Wet flagstones.",
+            "image_path": "",
+            "exits": {},
+            "items": []
+          }
+        ]
+      }
+    ]
+  }
+}`)
+	writeTestDataFile(t, privateDir, "characters/obsidian_keep/castellan.json", `{
+  "id": "castellan",
+  "name": "Castellan Vane",
+  "description": "Keeps the keys.",
+  "personality": "Stern",
+  "scenario": "",
+  "secrets": "",
+  "example_dialogue": "",
+  "inventory": [],
+  "relationships": []
+}`)
+	writeTestDataFile(t, privateDir, "personas/obsidian_keep/warden.json", `{
+  "name": "Warden Mire",
+  "description": "Sworn to the gate.",
+  "personality": "Steady",
+  "scenario": "",
+  "secrets": "",
+  "example_dialogue": "",
+  "inventory": []
+}`)
+
+	dbPath := filepath.Join(t.TempDir(), "private.db")
+	dataDir := "../../data"
+	app, err := bootstrap.Build(t.Context(), bootstrap.Config{
+		DataDirs: []string{dataDir, privateDir},
+		DBPath:   dbPath,
+		World:    "obsidian_keep",
+		Persona:  "warden",
+	})
+	if err != nil {
+		t.Fatalf("bootstrap.Build: %v", err)
+	}
+	if err := app.Close(); err != nil {
+		t.Fatalf("app.Close: %v", err)
+	}
+
+	var out, errBuf bytes.Buffer
+	env := func(key string) (string, bool) {
+		if key == "CHRONICLER_EXTRA_DATA_DIRS" {
+			return privateDir, true
+		}
+		return "", false
+	}
+	code := runExportWithEnv([]string{"--db", dbPath, "--data", dataDir, "--game", "active"}, env, &out, &errBuf)
+	if code != 0 {
+		t.Fatalf("runExportWithEnv exited %d: %s", code, errBuf.String())
+	}
+	if !strings.Contains(out.String(), `"obsidian_keep"`) {
+		t.Fatalf("export JSON missing obsidian_keep:\n%s", out.String())
+	}
+}
+
+func writeTestDataFile(t *testing.T, root, rel, body string) {
+	t.Helper()
+	p := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}

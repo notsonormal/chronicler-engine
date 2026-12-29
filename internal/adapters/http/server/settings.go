@@ -166,7 +166,7 @@ func (s *server) saveTextCheck(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) enablePromptStorageForm(w http.ResponseWriter, r *http.Request) {
 	if s.Settings.ForceStopStoringPrompts() {
-		err := fmt.Errorf("%w: Prompt storage is forced off by the instance file", errtext.ErrInvalidInput)
+		err := fmt.Errorf("%w: Prompt storage is forced off by the server config", errtext.ErrInvalidInput)
 		s.writeSettingsError(w, r.Method, formWords, "", err, false)
 		return
 	}

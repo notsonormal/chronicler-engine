@@ -290,7 +290,7 @@ func TestForcedPromptStorageOffDisablesSwitchRefusesEnableAndAllowsPurge(t *test
 		`aria-checked="true"`,
 		` disabled`,
 		`id="prompt-storage-forced-note"`,
-		`Prompt storage is forced off by the instance file.`,
+		`Prompt storage is forced off by the server config.`,
 		`id="purge-stored-prompts-open"`,
 	} {
 		if !strings.Contains(panel, want) {
@@ -302,8 +302,8 @@ func TestForcedPromptStorageOffDisablesSwitchRefusesEnableAndAllowsPurge(t *test
 	}
 
 	enableRec := a.Get("/fragment/settings/prompt-storage/enable")
-	if enableRec.Code != 400 || !strings.Contains(enableRec.Body.String(), "forced off by the instance file") {
-		t.Fatalf("GET /fragment/settings/prompt-storage/enable = (%d, %q), want 400 with instance file message", enableRec.Code, enableRec.Body.String())
+	if enableRec.Code != 400 || !strings.Contains(enableRec.Body.String(), "forced off by the server config") {
+		t.Fatalf("GET /fragment/settings/prompt-storage/enable = (%d, %q), want 400 with server config message", enableRec.Code, enableRec.Body.String())
 	}
 
 	for _, form := range []url.Values{
@@ -312,8 +312,8 @@ func TestForcedPromptStorageOffDisablesSwitchRefusesEnableAndAllowsPurge(t *test
 		{"stop_storing_prompts": {"true"}, "purge": {"true"}},
 	} {
 		errBody := postExpect400(t, a, "/settings/prompt-storage", form)
-		if !strings.Contains(errBody, "forced off by the instance file") {
-			t.Fatalf("form %v refusal body = %q, want instance file message", form, errBody)
+		if !strings.Contains(errBody, "forced off by the server config") {
+			t.Fatalf("form %v refusal body = %q, want server config message", form, errBody)
 		}
 		if storedSettings(t, a).StopStoringPrompts {
 			t.Fatalf("form %v mutated DB StopStoringPrompts to true", form)

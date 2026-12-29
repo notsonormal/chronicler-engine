@@ -253,7 +253,7 @@ func (s *Service) SetTextCheckMode(ctx context.Context, raw string) error {
 
 func (s *Service) SetPromptStorage(ctx context.Context, stop, purge bool) (int, error) {
 	if s.forceStopStoringPrompts {
-		return 0, fmt.Errorf("%w: Prompt storage is forced off by the instance file", errtext.ErrInvalidInput)
+		return 0, fmt.Errorf("%w: Prompt storage is forced off by the server config", errtext.ErrInvalidInput)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

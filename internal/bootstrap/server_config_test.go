@@ -17,16 +17,12 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/bootstrap"
 )
 
-func TestExampleInstanceFileLoadsAndValidates(t *testing.T) {
+func TestExampleServerConfigLoadsAndValidates(t *testing.T) {
 	t.Parallel()
-	examplePath := filepath.Join("..", "..", "instance.example.json")
-	cfg, err := bootstrap.LoadInstanceFile(examplePath)
+	examplePath := filepath.Join("..", "..", "server.example.json")
+	cfg, err := bootstrap.LoadServerConfig(examplePath)
 	if err != nil {
-		t.Fatalf("LoadInstanceFile(%s): %v", examplePath, err)
-	}
-	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
-	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("LoadServerConfig(%s): %v", examplePath, err)
 	}
 	if cfg.Addr != "127.0.0.1:3000" {
 		t.Errorf("Addr = %q, want 127.0.0.1:3000", cfg.Addr)
@@ -34,13 +30,13 @@ func TestExampleInstanceFileLoadsAndValidates(t *testing.T) {
 	if cfg.StorageMode != bootstrap.StorageSQLite {
 		t.Errorf("StorageMode = %q, want %q", cfg.StorageMode, bootstrap.StorageSQLite)
 	}
-	wantDB := filepath.Join(repoRoot, "db", "chronicler.sqlite")
+	wantDB := filepath.Join("db", "chronicler.sqlite")
 	if cfg.DBPath != wantDB {
 		t.Errorf("DBPath = %q, want %q", cfg.DBPath, wantDB)
 	}
-	wantData := filepath.Join(repoRoot, "data")
-	if !slices.Equal(cfg.DataDirs, []string{wantData}) {
-		t.Errorf("DataDirs = %v, want [%s]", cfg.DataDirs, wantData)
+	wantData := []string{"data"}
+	if !slices.Equal(cfg.DataDirs, wantData) {
+		t.Errorf("DataDirs = %v, want %v", cfg.DataDirs, wantData)
 	}
 	if cfg.World != "" || cfg.Persona != "leon_blackwood" {
 		t.Errorf("starting world/persona = (%q, %q)", cfg.World, cfg.Persona)
@@ -50,16 +46,60 @@ func TestExampleInstanceFileLoadsAndValidates(t *testing.T) {
 	}
 
 	cfg.DBPath = filepath.Join(t.TempDir(), "example.sqlite")
+	cfg.DataDirs = []string{filepath.Join("..", "..", "data")}
 	app, err := bootstrap.Build(context.Background(), cfg)
 	if err != nil {
-		t.Fatalf("bootstrap.Build with example instance file: %v", err)
+		t.Fatalf("bootstrap.Build with example server config: %v", err)
 	}
 	if err := app.Close(); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func TestStartWithoutInstanceFileBehavesAsBefore(t *testing.T) {
+func TestLoadServerConfigResolvesRelativePathsFromCWD(t *testing.T) {
+	t.Parallel()
+	nestedDir := filepath.Join(t.TempDir(), "configs", "nested")
+	if err := os.MkdirAll(nestedDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := filepath.Join(nestedDir, "server.json")
+	writeJSONFile(t, cfgPath, map[string]any{
+		"database":  "./db/../db/custom.sqlite",
+		"data_dirs": []string{"./data/", "sub/../extra-data/"},
+	})
+	cfg, err := bootstrap.LoadServerConfig(cfgPath)
+	if err != nil {
+		t.Fatalf("LoadServerConfig(%s): %v", cfgPath, err)
+	}
+	wantDB := filepath.Join("db", "custom.sqlite")
+	if cfg.DBPath != wantDB {
+		t.Errorf("DBPath = %q, want %q (relative to CWD, not %s)", cfg.DBPath, wantDB, nestedDir)
+	}
+	wantDirs := []string{"data", "extra-data"}
+	if !slices.Equal(cfg.DataDirs, wantDirs) {
+		t.Errorf("DataDirs = %v, want %v (relative to CWD, not %s)", cfg.DataDirs, wantDirs, nestedDir)
+	}
+
+	absDir := filepath.Join(t.TempDir(), "abs-data")
+	absDB := filepath.Join(t.TempDir(), "abs", "game.sqlite")
+	absCfgPath := filepath.Join(nestedDir, "abs-server.json")
+	writeJSONFile(t, absCfgPath, map[string]any{
+		"database":  absDB + string(filepath.Separator) + ".." + string(filepath.Separator) + "game.sqlite",
+		"data_dirs": []string{absDir + string(filepath.Separator)},
+	})
+	absCfg, err := bootstrap.LoadServerConfig(absCfgPath)
+	if err != nil {
+		t.Fatalf("LoadServerConfig(%s): %v", absCfgPath, err)
+	}
+	if absCfg.DBPath != absDB {
+		t.Errorf("abs DBPath = %q, want %q", absCfg.DBPath, absDB)
+	}
+	if !slices.Equal(absCfg.DataDirs, []string{absDir}) {
+		t.Errorf("abs DataDirs = %v, want [%s]", absCfg.DataDirs, absDir)
+	}
+}
+
+func TestStartWithoutServerConfigBehavesAsBefore(t *testing.T) {
 	t.Parallel()
 	defaults := bootstrap.DefaultConfig()
 	if defaults.Addr != "0.0.0.0:3000" || defaults.StorageMode != bootstrap.StorageSQLite ||
@@ -72,7 +112,7 @@ func TestStartWithoutInstanceFileBehavesAsBefore(t *testing.T) {
 	cfg := config(t)
 	app, err := bootstrap.Build(context.Background(), cfg)
 	if err != nil {
-		t.Fatalf("Build without instance file: %v", err)
+		t.Fatalf("Build without server config: %v", err)
 	}
 	defer func() { _ = app.Close() }()
 	if app.Game == 0 {
@@ -80,14 +120,9 @@ func TestStartWithoutInstanceFileBehavesAsBefore(t *testing.T) {
 	}
 }
 
-func TestTwoInstancesRunFromTwoInstanceFilesWithSeparateWorldsAndImages(t *testing.T) {
-	t.Parallel()
-	shippedMockDir := mockData(t)
-
-	// Extra private folder holding only a private World, Character, World Persona, and image
-	// (no settings.json, no prompt_presets/).
+func writePrivateObsidianKeepDir(t *testing.T, privatePNG []byte) string {
+	t.Helper()
 	privateDir := filepath.Join(t.TempDir(), "private-data")
-	privatePNG := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0}
 	writeDataFile(t, privateDir, "worlds/obsidian_keep/world.json", `{
   "id": "obsidian_keep",
   "name": "Obsidian Keep",
@@ -155,13 +190,24 @@ func TestTwoInstancesRunFromTwoInstanceFilesWithSeparateWorldsAndImages(t *testi
 	if err := os.WriteFile(imgPath, privatePNG, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	return privateDir
+}
+
+func TestTwoServersRunFromTwoServerConfigsWithSeparateWorldsAndImages(t *testing.T) {
+	t.Parallel()
+	shippedMockDir := mockData(t)
+
+	// Extra private folder holding only a private World, Character, World Persona, and image
+	// (no settings.json, no prompt_presets/).
+	privatePNG := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0}
+	privateDir := writePrivateObsidianKeepDir(t, privatePNG)
 
 	inst1Dir := t.TempDir()
 	inst1Path := filepath.Join(inst1Dir, "public.json")
 	writeJSONFile(t, inst1Path, map[string]any{
 		"address":          "127.0.0.1:0",
 		"storage_mode":     "sqlite",
-		"database":         "public.sqlite",
+		"database":         filepath.Join(inst1Dir, "public.sqlite"),
 		"data_dirs":        []string{shippedMockDir},
 		"starting_world":   "death_flag",
 		"starting_persona": "leon_blackwood",
@@ -170,27 +216,23 @@ func TestTwoInstancesRunFromTwoInstanceFilesWithSeparateWorldsAndImages(t *testi
 
 	inst2Dir := t.TempDir()
 	inst2Path := filepath.Join(inst2Dir, "private.json")
-	relPrivateDir, err := filepath.Rel(inst2Dir, privateDir)
-	if err != nil {
-		t.Fatal(err)
-	}
 	writeJSONFile(t, inst2Path, map[string]any{
 		"address":          "127.0.0.1:0",
 		"storage_mode":     "sqlite",
-		"database":         "db/private.sqlite",
-		"data_dirs":        []string{shippedMockDir, relPrivateDir},
+		"database":         filepath.Join(inst2Dir, "db", "private.sqlite"),
+		"data_dirs":        []string{shippedMockDir, privateDir},
 		"starting_world":   "obsidian_keep",
 		"starting_persona": "warden",
 		"store_prompts":    false,
 	})
 
-	cfg1, err := bootstrap.LoadInstanceFile(inst1Path)
+	cfg1, err := bootstrap.LoadServerConfig(inst1Path)
 	if err != nil {
-		t.Fatalf("LoadInstanceFile(inst1): %v", err)
+		t.Fatalf("LoadServerConfig(inst1): %v", err)
 	}
-	cfg2, err := bootstrap.LoadInstanceFile(inst2Path)
+	cfg2, err := bootstrap.LoadServerConfig(inst2Path)
 	if err != nil {
-		t.Fatalf("LoadInstanceFile(inst2): %v", err)
+		t.Fatalf("LoadServerConfig(inst2): %v", err)
 	}
 	if cfg2.StorePrompts == nil || *cfg2.StorePrompts {
 		t.Fatalf("inst2 StorePrompts = %v, want false", cfg2.StorePrompts)
@@ -274,7 +316,53 @@ func TestTwoInstancesRunFromTwoInstanceFilesWithSeparateWorldsAndImages(t *testi
 	}
 }
 
-func TestLoadInstanceFileValidationErrors(t *testing.T) {
+func TestAppendDataDirsAndBuildLoadsExtraWorldAndImages(t *testing.T) {
+	t.Parallel()
+	shippedMockDir := mockData(t)
+	privatePNG := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0}
+	privateDir := writePrivateObsidianKeepDir(t, privatePNG)
+
+	sep := string(os.PathListSeparator)
+	extraRaw := strings.Join([]string{
+		"  ",
+		shippedMockDir + string(filepath.Separator),
+		" " + privateDir + " ",
+		privateDir + string(filepath.Separator),
+	}, sep)
+
+	cfg := bootstrap.DefaultConfig()
+	cfg.Addr = "127.0.0.1:0"
+	cfg.DBPath = filepath.Join(t.TempDir(), "extra.sqlite")
+	cfg.DataDirs = bootstrap.AppendDataDirs([]string{shippedMockDir}, extraRaw)
+	if !slices.Equal(cfg.DataDirs, []string{shippedMockDir, privateDir}) {
+		t.Fatalf("AppendDataDirs = %v, want [%s %s]", cfg.DataDirs, shippedMockDir, privateDir)
+	}
+
+	addr := servingAddr.FindStringSubmatch(startEngine(t, cfg))[1]
+	worlds := httpGetText(t, "http://"+addr+"/screen?parts=worlds")
+	if !strings.Contains(worlds, "Death Flag") || !strings.Contains(worlds, "Obsidian Keep") {
+		t.Fatalf("worlds missing shipped or private World:\n%s", worlds)
+	}
+
+	imgReq, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+"/data/images/obsidian_keep/hall.png", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	imgRes, err := http.DefaultClient.Do(imgReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	imgBytes, err := io.ReadAll(imgRes.Body)
+	_ = imgRes.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if imgRes.StatusCode != http.StatusOK || string(imgBytes) != string(privatePNG) {
+		t.Fatalf("private image = %d len=%d, want 200 len=%d", imgRes.StatusCode, len(imgBytes), len(privatePNG))
+	}
+}
+
+func TestLoadServerConfigValidationErrors(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 
@@ -287,10 +375,10 @@ func TestLoadInstanceFileValidationErrors(t *testing.T) {
 	}
 
 	missingPath := filepath.Join(dir, "missing.json")
-	if _, err := bootstrap.LoadInstanceFile(missingPath); err == nil || !strings.Contains(err.Error(), missingPath) {
+	if _, err := bootstrap.LoadServerConfig(missingPath); err == nil || !strings.Contains(err.Error(), missingPath) {
 		t.Fatalf("missing file error = %v, want path %q", err, missingPath)
 	}
-	if _, err := bootstrap.LoadInstanceFile(dir); err == nil || !strings.Contains(err.Error(), dir) {
+	if _, err := bootstrap.LoadServerConfig(dir); err == nil || !strings.Contains(err.Error(), dir) {
 		t.Fatalf("directory path error = %v, want path %q", err, dir)
 	}
 
@@ -320,7 +408,7 @@ func TestLoadInstanceFileValidationErrors(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			p := writeCase(tc.name, tc.body)
-			_, err := bootstrap.LoadInstanceFile(p)
+			_, err := bootstrap.LoadServerConfig(p)
 			if err == nil {
 				t.Fatalf("expected error for %s", tc.name)
 			}
@@ -336,12 +424,12 @@ func TestLoadInstanceFileValidationErrors(t *testing.T) {
 	}
 }
 
-func TestLoadInstanceFileStorePromptsDefaultAndOverride(t *testing.T) {
+func TestLoadServerConfigStorePromptsDefaultAndOverride(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	omitted := filepath.Join(dir, "omitted.json")
 	writeJSONFile(t, omitted, map[string]any{"starting_world": "death_flag"})
-	cfgOmitted, err := bootstrap.LoadInstanceFile(omitted)
+	cfgOmitted, err := bootstrap.LoadServerConfig(omitted)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +439,7 @@ func TestLoadInstanceFileStorePromptsDefaultAndOverride(t *testing.T) {
 
 	disabled := filepath.Join(dir, "disabled.json")
 	writeJSONFile(t, disabled, map[string]any{"store_prompts": false})
-	cfgDisabled, err := bootstrap.LoadInstanceFile(disabled)
+	cfgDisabled, err := bootstrap.LoadServerConfig(disabled)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -440,7 +528,7 @@ func waitHTTPIdle(t *testing.T, addr string, sig *stepSignal) {
 	}
 }
 
-func TestInstanceFileStorePromptsFalseEnforcesNonStorage(t *testing.T) {
+func TestServerConfigStorePromptsFalseEnforcesNonStorage(t *testing.T) {
 	t.Parallel()
 	mockDir := mockData(t)
 	dbPath := filepath.Join(t.TempDir(), "db.sqlite")
@@ -467,17 +555,17 @@ func TestInstanceFileStorePromptsFalseEnforcesNonStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	instPath := filepath.Join(t.TempDir(), "instance.json")
-	writeJSONFile(t, instPath, map[string]any{
+	cfgPath := filepath.Join(t.TempDir(), "server.json")
+	writeJSONFile(t, cfgPath, map[string]any{
 		"address":       "127.0.0.1:0",
 		"storage_mode":  "sqlite",
 		"database":      dbPath,
 		"data_dirs":     []string{mockDir},
 		"store_prompts": false,
 	})
-	cfg, err := bootstrap.LoadInstanceFile(instPath)
+	cfg, err := bootstrap.LoadServerConfig(cfgPath)
 	if err != nil {
-		t.Fatalf("LoadInstanceFile: %v", err)
+		t.Fatalf("LoadServerConfig: %v", err)
 	}
 	sig := newStepSignal()
 	cfg.Observer = sig
@@ -523,8 +611,8 @@ func TestInstanceFileStorePromptsFalseEnforcesNonStorage(t *testing.T) {
 	enableStatus, enableBody := httpPostForm(t, "http://"+addr+"/settings/prompt-storage", url.Values{
 		"stop_storing_prompts": {"false"},
 	})
-	if enableStatus != http.StatusBadRequest || !strings.Contains(enableBody, "instance file") {
-		t.Fatalf("POST /settings/prompt-storage = (%d, %q), want 400 mentioning instance file", enableStatus, enableBody)
+	if enableStatus != http.StatusBadRequest || !strings.Contains(enableBody, "server config") {
+		t.Fatalf("POST /settings/prompt-storage = (%d, %q), want 400 mentioning server config", enableStatus, enableBody)
 	}
 
 	actStatus, actBody := httpPostForm(t, "http://"+addr+"/action", url.Values{"command": {"inspect the stone gate"}})

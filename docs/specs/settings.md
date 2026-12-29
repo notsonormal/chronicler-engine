@@ -709,19 +709,19 @@ Then each response is a 400
 And the stored Stop storing prompts setting is still off
 ```
 
-#### Scenario 56: When the Instance file sets store_prompts to false, Prompt Storage shows the switch on and disabled, refuses turning prompt storage back on, and still allows purging
+#### Scenario 56: When the Server config sets store_prompts to false, Prompt Storage shows the switch on and disabled, refuses turning prompt storage back on, and still allows purging
 
 ```gherkin
-Given an app state started from an Instance file with store_prompts set to false while the stored Stop storing prompts setting is off
+Given an app state started from a Server config with store_prompts set to false while the stored Stop storing prompts setting is off
 And an existing recorded LLM call holding prompt and reply text
 When the client GET /screen?parts=settings
 Then the response is 200
 And the Stop storing prompts switch has aria-checked="true" and is disabled
-And the Prompt Storage panel shows a note saying prompt storage is forced off by the instance file
+And the Prompt Storage panel shows a note saying prompt storage is forced off by the server config
 And the Delete stored prompts button is present
 When the client POST /settings/prompt-storage with stop_storing_prompts="false"
 Then the response is a 400
-And the body says prompt storage is forced off by the instance file
+And the body says prompt storage is forced off by the server config
 When the client POST /settings/prompt-storage/purge
 Then the response is 200 with an empty body
 And the existing recorded LLM call has no raw request, no raw response, and no parsed text

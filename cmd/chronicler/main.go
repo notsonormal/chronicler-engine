@@ -20,14 +20,15 @@ func main() { os.Exit(run()) }
 
 // run is main without the exit, so that its deferred calls run.
 func run() int {
-	if len(os.Args) > 1 && os.Args[1] == "export" {
-		return runExport(os.Args[2:], os.Stdout, os.Stderr)
-	}
 	// Load `.env` from the working folder or a parent, without overriding a variable that is
-	// already set. Before the flags: one default reads the environment.
+	// already set. Before flags and export: defaults and CHRONICLER_EXTRA_DATA_DIRS read the environment.
 	cwd, _ := os.Getwd()
 	exe, _ := os.Executable()
 	dotenvPath, dotenvErr := bootstrap.LoadDotenv(cwd, exe, os.LookupEnv, os.Setenv)
+
+	if len(os.Args) > 1 && os.Args[1] == "export" {
+		return runExport(os.Args[2:], os.Stdout, os.Stderr)
+	}
 
 	cfg, logLevel, err := parseServerFlags(os.Args[1:], os.LookupEnv, os.Stderr)
 	if err != nil {
@@ -80,19 +81,19 @@ func parseServerFlags(args []string, lookupEnv func(string) (string, bool), stde
 	}
 
 	var (
-		instancePath string
-		addrFlag     = defaults.Addr
-		dataFlag     = defaults.DataDirs[0]
-		dbFlag       = defaults.DBPath
-		worldFlag    = defaults.World
-		personaFlag  = defaults.Persona
-		mockFlag     = mockScript
-		logLevelRaw  string
+		configPath  string
+		addrFlag    = defaults.Addr
+		dataFlag    = defaults.DataDirs[0]
+		dbFlag      = defaults.DBPath
+		worldFlag   = defaults.World
+		personaFlag = defaults.Persona
+		mockFlag    = mockScript
+		logLevelRaw string
 	)
 
 	fs := flag.NewFlagSet("chronicler", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.StringVar(&instancePath, "instance", "", "JSON Instance file")
+	fs.StringVar(&configPath, "config", "", "JSON Server config file")
 	fs.StringVar(&addrFlag, "addr", addrFlag, "address to listen on")
 	fs.StringVar(&dataFlag, "data", dataFlag, "folder of the authored data and the images")
 	fs.StringVar(&dbFlag, "db", dbFlag, "SQLite file")
@@ -116,8 +117,8 @@ func parseServerFlags(args []string, lookupEnv func(string) (string, bool), stde
 
 	cfg := defaults
 	cfg.MockScript = mockScript
-	if visited["instance"] {
-		loaded, err := bootstrap.LoadInstanceFile(instancePath)
+	if visited["config"] {
+		loaded, err := bootstrap.LoadServerConfig(configPath)
 		if err != nil {
 			_, _ = fmt.Fprintln(stderr, err)
 			return defaults, 0, err
@@ -131,6 +132,8 @@ func parseServerFlags(args []string, lookupEnv func(string) (string, bool), stde
 	if visited["data"] {
 		cfg.DataDirs = []string{dataFlag}
 	}
+	extraDataRaw, _ := lookupEnv("CHRONICLER_EXTRA_DATA_DIRS")
+	cfg.DataDirs = bootstrap.AppendDataDirs(cfg.DataDirs, extraDataRaw)
 	if visited["db"] {
 		cfg.DBPath = dbFlag
 	}
@@ -147,6 +150,10 @@ func parseServerFlags(args []string, lookupEnv func(string) (string, bool), stde
 }
 
 func runExport(args []string, stdout, stderr io.Writer) int {
+	return runExportWithEnv(args, os.LookupEnv, stdout, stderr)
+}
+
+func runExportWithEnv(args []string, lookupEnv func(string) (string, bool), stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("export", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var cfg bootstrap.ExportConfig
@@ -167,7 +174,8 @@ func runExport(args []string, stdout, stderr io.Writer) int {
 		}
 		return 2
 	}
-	cfg.DataDirs = []string{dataDir}
+	extraDataRaw, _ := lookupEnv("CHRONICLER_EXTRA_DATA_DIRS")
+	cfg.DataDirs = bootstrap.AppendDataDirs([]string{dataDir}, extraDataRaw)
 	if fs.NArg() > 0 {
 		_, _ = fmt.Fprintf(stderr, "export: unexpected arguments: %v\n", fs.Args())
 		fs.Usage()
