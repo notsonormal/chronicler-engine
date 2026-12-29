@@ -99,7 +99,6 @@ type resolvedCards struct {
 	characters       []world.Character
 	persona          world.Persona
 	vars             preset.Vars
-	system           string
 	systemParts      []Part
 	postHistoryParts []Part
 	characterParts   []Part
@@ -160,7 +159,6 @@ func (r *renderer) buildCards(chars []world.Character, persona world.Persona) re
 		characters:       chars,
 		persona:          persona,
 		vars:             vars,
-		system:           partsText(sysParts),
 		systemParts:      sysParts,
 		postHistoryParts: postParts,
 		characterParts:   characterCardsPartsWithPartners(chars, r.alwaysOnIDs, vars),
@@ -214,7 +212,7 @@ func (r *renderer) reserveCut(budget Budget, maxKeptFrom *int) ReservedCut {
 	}
 	initial := r.resolveCards(initialKept)
 	entries := r.historyEntries()
-	systemTokens := MessageTokens(initial.system)
+	systemTokens := MessageTokens(partsText(initial.systemParts))
 	fixedTokens := r.fixedTokens(initial)
 	unreservedSpace := budget.HistorySpace(systemTokens, fixedTokens)
 	unreserved := r.cutWithReserve(entries, budget, fixedTokens, systemTokens, MemorySpace{}, maxKeptFrom)
@@ -436,10 +434,7 @@ func (r *renderer) renderPromptInner(
 	roles[0] = ports.RoleSystem
 	roles[1] = ports.RoleUser
 	parts := make([]Part, 0, 24+len(kept))
-	for _, p := range cards.systemParts {
-		p.Message = 0
-		parts = append(parts, p)
-	}
+	parts = appendPartsAt(parts, 0, cards.systemParts)
 	parts = appendLayerGroups(parts, 1, beforeGroups...)
 	roles, parts = appendWrappedKeptParts(roles, parts, kept, keptHist, perKeptBlocks)
 	var lastKept *ports.Message
@@ -457,10 +452,7 @@ func (r *renderer) renderPromptInner(
 			msgIdx = len(roles)
 			roles = append(roles, ports.RoleUser)
 		}
-		for _, p := range afterParts {
-			p.Message = msgIdx
-			parts = append(parts, p)
-		}
+		parts = appendPartsAt(parts, msgIdx, afterParts)
 	}
 	return buildMessages(roles, parts), parts, prompted
 }

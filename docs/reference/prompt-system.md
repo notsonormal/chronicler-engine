@@ -4,7 +4,7 @@
 
 `internal/application/prompt` is a pure package (no I/O, no clock) that builds prompts for Narration, event Narration, Impersonate, Draft, Options, and Objective check calls. An Impersonate or a Draft of an Input uses the `Impersonate` preset; an Options call uses the `Options` preset; an Objective check uses the `Objective check` preset; every other call uses the `System` preset.
 
-Each assembled prompt (`prompt.Built`) holds ordered `ports.Message` values (`system`, `user`, or `assistant`), the ordered `prompt.Part` list from which those messages are joined, the clamped `MaxTokens` Output token limit, and `PromptedEntries` (keyed Lorebook entries rendered in the prompt, used for unprompted-entry detection). The Quantifier (`quantifier.Input.Prompt`) and Story memory writer (`prompt.BuildStoryMemoryWriterPrompt`) construct their own two-message prompts outside `prompt.AssembleWithCut`.
+The Quantifier (`quantifier.Input.Prompt`) and Story memory writer (`prompt.BuildStoryMemoryWriterPrompt`) construct their own two-message prompts outside `prompt.AssembleWithCut`.
 
 No outgoing model call contains a Markdown image. `calls.Recorder.Complete` runs `prompt.RemoveImages` on every Role's messages before calling the provider.
 
@@ -14,20 +14,20 @@ No outgoing model call contains a Markdown image. `calls.Recorder.Complete` runs
 
 Narration, Impersonate, Draft, and Options calls all include the fixed dramatic-irony closing sentence: on Narration and Impersonate calls it follows `<PlayerInput>` and `<Guide>`; on Draft calls it precedes `<Rewrite>`; on Options calls it sits between `<Direction>` and the Options closing line.
 
-Prompt parts are emitted in this order:
+Prompt messages are emitted in this order:
 
-1. **System part**: Layer 0.
-2. **First `user` part**: Layers 1–3. Before any history cut, it also holds keyed `<LoadedLore>` entries anchored at opening and, except on calls that speak for the player, any opening `<ObjectiveStarted>` blocks. When the active opening Swipe carries a non-blank Start premise, `<StartPremise>` sits next, right after opening Objective blocks and before `<StoryMemory>`. It is counted in `fixedTokens` and stays present on Retry or Draft of Message 1. After a history cut, `<StoryMemory>` and any post-cut `<LoadedLore>` block follow `<StartPremise>`.
-3. **History parts**: one `ports.Message` per kept history entry (Layer 4), with any `<LoadedLore>` block anchored at that entry appended after it (placed on the `user` message when adjacent, or as a standalone `user` message when separating assistant messages).
+1. **System message**: Layer 0.
+2. **First `user` message**: Layers 1–3. Before any history cut, it also holds keyed `<LoadedLore>` entries anchored at opening and, except on calls that speak for the player, any opening `<ObjectiveStarted>` blocks. When the active opening Swipe carries a non-blank Start premise, `<StartPremise>` sits next, right after opening Objective blocks and before `<StoryMemory>`. It is counted in `fixedTokens` and stays present on Retry or Draft of Message 1. After a history cut, `<StoryMemory>` and any post-cut `<LoadedLore>` block follow `<StartPremise>`.
+3. **History messages**: one `ports.Message` per kept history entry (Layer 4), with any `<LoadedLore>` block anchored at that entry appended after it (placed on the `user` message when adjacent, or as a standalone `user` message when separating assistant messages).
 4. **Suffix**: Layers 5–7, the post-history splice, and Layers 8–9 (or `<Rewrite>` / `<Direction>` + Options closing line). If the last kept message is a `user` message, the suffix appends to it; otherwise it forms one final `user` message.
 
-| Layer | Name | Part | XML / Content |
+| Layer | Name | Message | XML / Content |
 |---|---|---|---|
 | 0 | System | `system` | `<Role>` and `<Instructions>` (with built-in fallback role for empty `Options` presets) |
 | 1 | Character Cards | first `user` | `<CharacterCards>` for every always-on Character (after active Card changes), with Secrets, relationships to always-on Characters (and non-World partners such as the Persona), and example dialogue |
 | 2 | Player | first `user` | `<Persona>` card (after active Card changes). On Impersonate and Draft of an Input, `<Persona>` includes **only** non-empty `Secrets`, `Relationships`, and `ExampleDialogue` (omitted if all three are empty) |
 | 3 | World Info | first `user` | `<WorldLore>` with World name, description, and every always-on Lore entry |
-| 4 | History | one part per entry | Wrapped history entries plus per-entry `<LoadedLore>` blocks |
+| 4 | History | one message per entry | Wrapped history entries plus per-entry `<LoadedLore>` blocks |
 | 5 | Game State | last `user` | `<GameState>` current Room name and description |
 | 6 | Characters Present | last `user` | `<CharactersPresent>` comma-separated names in Character id order, or `nobody`; omitted on Options, Impersonate, and a Draft of an Input |
 | 7 | Author's Note, Objective & Nudge | last `user` | `<AuthorsNote>` and `<Objective>` (plan lead-in + the `Direction` of each current Objective, in World order), then `<Nudge>` (lead-in + one line per due nudge Trigger in World order, blank line between them). Each block is omitted when its text is absent; `<Objective>` and `<Nudge>` are omitted on Options, Impersonate, a Draft of an Input, and the Objective check |
@@ -39,15 +39,9 @@ On a Draft call, `<Rewrite>` (containing `<CurrentText>` and `<Chat>` with `<Req
 
 ## Prompt Parts
 
-`prompt.AssembleWithCut` builds every call's prompt as an ordered list of `prompt.Part` items and concatenates each message's parts to produce `Built.Messages`. Because the outgoing text comes directly from that list, the parts and the sent messages cannot drift.
+`prompt.AssembleWithCut` builds every prompt as an ordered list of `prompt.Part` items and joins each message's parts into `Built.Messages`. Because `Built.Messages` comes directly from that list, the parts and the assembled messages cannot drift.
 
-Each part records its kind, the source item key or id when one exists (such as a Character id, Lore key, Memory entry id, Message id, Objective key, Room id, World key, Persona key, or preset id), the index of the `Built.Messages` entry it stands in, and its text. Headings, XML wrappers, and separators belong to a part's text so that summing character counts across parts equals the character count of every message and of the whole prompt, while `Budget` continues to use the existing four-runes-per-token estimate.
-
-Each item a player or World author can edit stands as its own part:
-
-- **Preset and World blocks**: each preset section (`Role`, `Instructions`, `WritingStyle`, `OutputFormat`) is its own part, with embedded `StoryFrame` and `WorldWritingStyle` split out into separate parts inside the surrounding preset section.
-- **Cast and Lore**: the World description, each always-on Character card, the Persona card, each always-on Lore entry, each loaded keyed Character or Lore entry, and each Objective `Material` Lore entry is its own part.
-- **Story and state**: `<StartPremise>`, `<Opening>`, each Memory entry, each kept history Message, `<GameState>`, `<CharactersPresent>`, `<AuthorsNote>`, each current Objective direction, each due Nudge, and call-specific tails (`<PlayerInput>`, `<Guide>`, `<Rewrite>`, `<Direction>`, `<ObjectiveCheck>`, closing lines) are separate parts.
+No prompt text sits outside `Built.Parts`. Headings, XML wrappers, and separators belong to part texts, so summing character counts across parts equals the character count of every message and of the assembled prompt.
 
 ## Prompt Blocks by Call
 
@@ -134,7 +128,7 @@ Only entries whose `FirstMessageID` is strictly less than the first kept Message
 
 ## Single-User-Message Mode and Sanitization
 
-When a Connection enables `SingleUserMessage`, `llm.WithWorkarounds` merges all prompt parts into one `user` message before sending: `system` parts get `[SYSTEM]`, `assistant` parts get `[ASSISTANT]`, `user` parts have no header, and empty parts are skipped.
+When a Connection enables `SingleUserMessage`, `llm.WithWorkarounds` merges all prompt messages into one `user` message before sending: `system` messages get `[SYSTEM]`, `assistant` messages get `[ASSISTANT]`, `user` messages have no header, and empty messages are skipped.
 
 On HTTP ingress (`action`, `action/check`, `history/{id}`, `rewrite`), `games.Service.ExpandUser` replaces `{{user}}` with the active Game's Persona name. Inside `<PlayerInput>`, `<Direction>`, and Rewrite `<Request>`, `prompt.SanitizeForPrompt` replaces every remaining non-empty `{{...}}` block with `[FILTERED]`. History entries, `<AuthorsNote>`, and `<Objective>` are not sanitized; `<AuthorsNote>` and `<Objective>` expand template variables.
 

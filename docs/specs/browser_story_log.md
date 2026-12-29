@@ -157,7 +157,7 @@ And the load that follows the save re-renders the log and removes data-editing-e
 
 #### Scenario 15: A load that appends an entry follows the log's bottom
 
-This holds even when the log already shows its 50-Message window and appending drops the oldest entry.
+The log follows the bottom even when it already shows its 50-Message window and appending drops oldest entries.
 
 ```gherkin
 Given a story log whose content overflows its container
@@ -169,7 +169,7 @@ And the appended entry is in view
 
 #### Scenario 16: A load that appends an entry leaves a scrolled-up log alone
 
-When the 50-Message window drops an oldest entry above the viewport, the text the player is reading stays in place.
+When the 50-Message window drops oldest entries above the viewport, the text the player is reading stays in place.
 
 ```gherkin
 Given a story log whose content overflows its container

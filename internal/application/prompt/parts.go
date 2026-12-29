@@ -73,9 +73,11 @@ func mapPresetParts(src []preset.Part, presetID ident.PresetID, worldKey ident.W
 		case preset.SectionStoryFrame:
 			kind = PartStoryFrame
 			item = string(worldKey)
-		case preset.SectionWorldStyle:
+		case preset.SectionWorldWritingStyle:
 			kind = PartWorldWritingStyle
 			item = string(worldKey)
+		default:
+			panic("prompt: unknown preset section kind: " + string(s.Kind))
 		}
 		out[i] = Part{Kind: kind, Item: item, Text: s.Text}
 	}

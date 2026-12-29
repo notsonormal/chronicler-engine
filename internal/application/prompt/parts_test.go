@@ -36,8 +36,6 @@ func assertPartsJoinAndSum(t *testing.T, name string, built prompt.Built) {
 		joined[p.Message].WriteString(p.Text)
 		partRunesByMsg[p.Message] += utf8.RuneCountInString(p.Text)
 	}
-	totalPartRunes := 0
-	totalMsgRunes := 0
 	for i, msg := range built.Messages {
 		got := joined[i].String()
 		if got != msg.Text {
@@ -47,11 +45,6 @@ func assertPartsJoinAndSum(t *testing.T, name string, built prompt.Built) {
 		if partRunesByMsg[i] != wantRunes {
 			t.Fatalf("%s: message %d rune sum = %d, want %d", name, i, partRunesByMsg[i], wantRunes)
 		}
-		totalPartRunes += partRunesByMsg[i]
-		totalMsgRunes += wantRunes
-	}
-	if totalPartRunes != totalMsgRunes {
-		t.Fatalf("%s: total rune sum = %d, want %d", name, totalPartRunes, totalMsgRunes)
 	}
 }
 
@@ -406,71 +399,128 @@ func TestFullPromptNamesEveryPartAndSumsCharacters(t *testing.T) {
 		Preset: sysPreset,
 	}
 
-	budget := prompt.Budget{MaxContext: 4096, MaxHistory: 550, MaxOutput: 256}
-	built, err := assemble(n, budget)
-	if err != nil {
-		t.Fatalf("assemble: %v", err)
-	}
-	assertPartsJoinAndSum(t, "full_prompt", built)
-
-	// Verify CardChange applied to Alice's part.
-	foundAliceUpdated := false
-	for _, p := range built.Parts {
-		if p.Kind == prompt.PartCharacter && p.Item == "alice" {
-			if !strings.Contains(p.Text, "Left the arch to follow Julian.") {
-				t.Fatalf("Alice card change missing from PartCharacter:\n%s", p.Text)
-			}
-			foundAliceUpdated = true
-		}
-	}
-	if !foundAliceUpdated {
-		t.Fatal("missing PartCharacter for alice")
-	}
-
-	// Verify every expected (Kind, Item) in order.
 	type kindItem struct {
 		kind prompt.PartKind
 		item string
 	}
-	var gotSeq []kindItem
-	for _, p := range built.Parts {
-		gotSeq = append(gotSeq, kindItem{p.Kind, p.Item})
+	seqOf := func(parts []prompt.Part) []kindItem {
+		out := make([]kindItem, len(parts))
+		for i, p := range parts {
+			out[i] = kindItem{p.Kind, p.Item}
+		}
+		return out
 	}
-	wantSeq := []kindItem{
-		{prompt.PartPresetRole, "sys_full"},
-		{prompt.PartPresetInstructions, "sys_full"},
-		{prompt.PartStoryFrame, "amber_keep"},
-		{prompt.PartPresetInstructions, "sys_full"},
-		{prompt.PartCharacter, "alice"},
-		{prompt.PartCharacter, "bob"},
-		{prompt.PartPersona, "hero"},
-		{prompt.PartWorld, "amber_keep"},
-		{prompt.PartWorldLore, "realm"},
-		{prompt.PartStartPremise, ""},
-		{prompt.PartOpening, "1"},
-		{prompt.PartMemoryEntry, "101"},
-		{prompt.PartMemoryEntry, "102"},
-		{prompt.PartLoadedLore, "relic"},
-		{prompt.PartMessage, "4"},
-		{prompt.PartObjectiveEnded, "obj_ended"},
-		{prompt.PartMessage, "5"},
-		{prompt.PartLoadedCharacter, "charlie"},
-		{prompt.PartObjectiveStarted, "obj_active"},
-		{prompt.PartObjectiveLore, "clue"},
-		{prompt.PartGameState, "tavern"},
-		{prompt.PartCharactersPresent, ""},
-		{prompt.PartAuthorsNote, ""},
-		{prompt.PartObjective, "obj_active"},
-		{prompt.PartNudge, ""},
-		{prompt.PartPresetWritingStyle, "sys_full"},
-		{prompt.PartWorldWritingStyle, "amber_keep"},
-		{prompt.PartPresetWritingStyle, "sys_full"},
-		{prompt.PartPresetOutputFormat, "sys_full"},
-		{prompt.PartPlayerInput, ""},
-		{prompt.PartGuide, ""},
-		{prompt.PartClosing, ""},
-	}
-	if !slices.Equal(gotSeq, wantSeq) {
-		t.Fatalf("parts sequence mismatch:\ngot:  %v\nwant: %v", gotSeq, wantSeq)
-	}
+
+	t.Run("post_cut", func(t *testing.T) {
+		budget := prompt.Budget{MaxContext: 4096, MaxHistory: 550, MaxOutput: 256}
+		built, err := assemble(n, budget)
+		if err != nil {
+			t.Fatalf("assemble: %v", err)
+		}
+		assertPartsJoinAndSum(t, "full_prompt_post_cut", built)
+
+		// Verify CardChange applied to Alice's part.
+		foundAliceUpdated := false
+		for _, p := range built.Parts {
+			if p.Kind == prompt.PartCharacter && p.Item == "alice" {
+				if !strings.Contains(p.Text, "Left the arch to follow Julian.") {
+					t.Fatalf("Alice card change missing from PartCharacter:\n%s", p.Text)
+				}
+				foundAliceUpdated = true
+			}
+		}
+		if !foundAliceUpdated {
+			t.Fatal("missing PartCharacter for alice")
+		}
+
+		wantSeq := []kindItem{
+			{prompt.PartPresetRole, "sys_full"},
+			{prompt.PartPresetInstructions, "sys_full"},
+			{prompt.PartStoryFrame, "amber_keep"},
+			{prompt.PartPresetInstructions, "sys_full"},
+			{prompt.PartCharacter, "alice"},
+			{prompt.PartCharacter, "bob"},
+			{prompt.PartPersona, "hero"},
+			{prompt.PartWorld, "amber_keep"},
+			{prompt.PartWorldLore, "realm"},
+			{prompt.PartStartPremise, ""},
+			{prompt.PartOpening, "1"},
+			{prompt.PartMemoryEntry, "101"},
+			{prompt.PartMemoryEntry, "102"},
+			{prompt.PartLoadedLore, "relic"},
+			{prompt.PartMessage, "4"},
+			{prompt.PartObjectiveEnded, "obj_ended"},
+			{prompt.PartMessage, "5"},
+			{prompt.PartLoadedCharacter, "charlie"},
+			{prompt.PartObjectiveStarted, "obj_active"},
+			{prompt.PartObjectiveLore, "clue"},
+			{prompt.PartGameState, "tavern"},
+			{prompt.PartCharactersPresent, ""},
+			{prompt.PartAuthorsNote, ""},
+			{prompt.PartObjective, "obj_active"},
+			{prompt.PartNudge, ""},
+			{prompt.PartPresetWritingStyle, "sys_full"},
+			{prompt.PartWorldWritingStyle, "amber_keep"},
+			{prompt.PartPresetWritingStyle, "sys_full"},
+			{prompt.PartPresetOutputFormat, "sys_full"},
+			{prompt.PartPlayerInput, ""},
+			{prompt.PartGuide, ""},
+			{prompt.PartClosing, ""},
+		}
+		if gotSeq := seqOf(built.Parts); !slices.Equal(gotSeq, wantSeq) {
+			t.Fatalf("parts sequence mismatch:\ngot:  %v\nwant: %v", gotSeq, wantSeq)
+		}
+	})
+
+	t.Run("pre_cut_at_opening", func(t *testing.T) {
+		pre := n
+		pre.LoadedEntries = story.LoadedEntries{
+			Characters: map[ident.CharacterID]ident.MessageID{"charlie": 5},
+			Lore:       map[ident.LoreKey]ident.MessageID{"relic": 0},
+		}
+		built, err := assemble(pre, roomy)
+		if err != nil {
+			t.Fatalf("assemble: %v", err)
+		}
+		assertPartsJoinAndSum(t, "full_prompt_pre_cut", built)
+
+		wantSeq := []kindItem{
+			{prompt.PartPresetRole, "sys_full"},
+			{prompt.PartPresetInstructions, "sys_full"},
+			{prompt.PartStoryFrame, "amber_keep"},
+			{prompt.PartPresetInstructions, "sys_full"},
+			{prompt.PartCharacter, "alice"},
+			{prompt.PartCharacter, "bob"},
+			{prompt.PartPersona, "hero"},
+			{prompt.PartWorld, "amber_keep"},
+			{prompt.PartWorldLore, "realm"},
+			{prompt.PartLoadedLore, "relic"},
+			{prompt.PartStartPremise, ""},
+			{prompt.PartMessage, "1"},
+			{prompt.PartMessage, "2"},
+			{prompt.PartObjectiveStarted, "obj_ended"},
+			{prompt.PartMessage, "3"},
+			{prompt.PartMessage, "4"},
+			{prompt.PartObjectiveEnded, "obj_ended"},
+			{prompt.PartMessage, "5"},
+			{prompt.PartLoadedCharacter, "charlie"},
+			{prompt.PartObjectiveStarted, "obj_active"},
+			{prompt.PartObjectiveLore, "clue"},
+			{prompt.PartGameState, "tavern"},
+			{prompt.PartCharactersPresent, ""},
+			{prompt.PartAuthorsNote, ""},
+			{prompt.PartObjective, "obj_active"},
+			{prompt.PartNudge, ""},
+			{prompt.PartPresetWritingStyle, "sys_full"},
+			{prompt.PartWorldWritingStyle, "amber_keep"},
+			{prompt.PartPresetWritingStyle, "sys_full"},
+			{prompt.PartPresetOutputFormat, "sys_full"},
+			{prompt.PartPlayerInput, ""},
+			{prompt.PartGuide, ""},
+			{prompt.PartClosing, ""},
+		}
+		if gotSeq := seqOf(built.Parts); !slices.Equal(gotSeq, wantSeq) {
+			t.Fatalf("parts sequence mismatch:\ngot:  %v\nwant: %v", gotSeq, wantSeq)
+		}
+	})
 }
