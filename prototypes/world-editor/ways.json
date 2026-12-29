@@ -54,12 +54,12 @@
     "done": []
    },
    {
-    "room": "side_offices",
+    "room": "copy_room",
     "text": "Ducks into the side offices",
     "done": []
    },
    {
-    "room": "hatch_office",
+    "room": "copy_room",
     "text": "Follows the voice from below",
     "done": []
    },
@@ -78,7 +78,7 @@
     ]
    },
    {
-    "room": "damp_passage",
+    "room": "passage_to_the_street",
     "text": "Leaves with Laurie and Cassie",
     "done": []
    },
@@ -121,7 +121,7 @@
     "done": []
    },
    {
-    "room": "damp_passage",
+    "room": "passage_to_the_street",
     "text": "Climbs down the manhole",
     "done": [
      "the_small_window"
@@ -149,7 +149,7 @@
     ]
    },
    {
-    "room": "damp_passage",
+    "room": "passage_to_the_street",
     "text": "Leaves the way he came",
     "done": []
    }
