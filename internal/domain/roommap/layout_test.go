@@ -5,6 +5,17 @@ import (
 	"testing"
 )
 
+func TestTrimKeepsAnEmptyColumnThatKeepsAWayOffTheCornerOfARoom(t *testing.T) {
+	t.Parallel()
+	cellar, sideOffices, office := point{0, 0}, point{2, 1}, point{2, 2}
+	d := newDrawing(3, []link{{from: 0, to: 2}, {from: 1, to: 2}})
+	d.put(block{rooms: []int{0, 1, 2}, cells: []point{cellar, sideOffices, office}}, point{})
+	d.trim([]int{0, 1, 2})
+	if want := []point{cellar, sideOffices, office}; !slices.Equal(d.cells, want) {
+		t.Errorf("%v, want %v", d.cells, want)
+	}
+}
+
 func TestTrimRemovesAnEmptyRowUnlessAWayWouldRunThroughARoom(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {

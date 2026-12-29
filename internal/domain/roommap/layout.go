@@ -307,13 +307,13 @@ func (d *drawing) trim(visible []int) {
 			if slices.ContainsFunc(visible, func(room int) bool { return along(room) == line }) {
 				continue
 			}
-			before := slices.Clone(d.cells)
+			before, touched := slices.Clone(d.cells), d.countHits(all, closeTo)
 			for _, room := range visible {
 				if along(room) > line {
 					d.cells[room] = point{d.cells[room].x - axis.x, d.cells[room].y - axis.y}
 				}
 			}
-			if d.misleads(all) {
+			if d.misleads(all) || d.countHits(all, closeTo) > touched {
 				d.cells = before
 			}
 		}

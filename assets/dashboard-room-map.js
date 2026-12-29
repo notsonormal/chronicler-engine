@@ -10,6 +10,8 @@
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   const WRAP_AT_14 = 130;
+  // A column that the layout keeps empty holds a way off the corner of a Room.
+  const EMPTY_COLUMN = 30;
   const X_TIGHT = { pad: 9, gap: 9 };
   const X_ROOMY = { pad: 24, gap: 26 };
   const Y_TIGHT = { pad: 8, gap: 7 };
@@ -172,7 +174,7 @@
       const lineHeight = size * 1.2;
       const wrapLimit = Math.min((WRAP_AT_14 * size) / 14, Math.max(20, width - EDGE * 2 - 24));
       const labels = new Map();
-      const nameWidths = Array.from({ length: map.cols }, function () { return 0; });
+      const nameWidths = Array.from({ length: map.cols }, function () { return EMPTY_COLUMN; });
       const rowHeights = Array.from({ length: map.rows }, function () { return 0; });
       for (const room of map.rooms) {
         const bold = room.here || room.highlight;
