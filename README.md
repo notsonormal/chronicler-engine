@@ -57,13 +57,16 @@ go run ./cmd/chronicler
 
 The server opens the last Game you had open. When no saved Game can open, it makes a new Game in `death_flag`.
 It keeps the database in `db/chronicler.sqlite` and creates the folder.
-Open `http://127.0.0.1:3000/` in a desktop browser.
+Open `http://127.0.0.1:3000/` in a desktop browser, or `http://<host name>:3000/` from another computer on your network.
+
+The server has no login: anyone who can reach the port can play, change settings, and use your API keys to make calls.
+To accept connections from this computer only, start it with `-addr 127.0.0.1:3000`.
 
 ### Server Flags
 
 | Flag | Default | Purpose |
 | --- | --- | --- |
-| `-addr` | `127.0.0.1:3000` | Address and port to listen on. |
+| `-addr` | `0.0.0.0:3000` | Address and port to listen on. `0.0.0.0` accepts connections from other computers. |
 | `-data` | `data` | Folder containing authored Worlds, Characters, Personas, presets, `settings.json`, and `images/`. |
 | `-db` | `db/chronicler.sqlite` | Path to the SQLite database file. Its folder is created when missing. |
 | `-world` | empty | World key that limits the boot Game to that World. Empty allows any World. The start stops when a new Game needs a World that does not exist. |
