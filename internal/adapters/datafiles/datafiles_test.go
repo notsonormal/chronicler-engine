@@ -285,7 +285,7 @@ func TestShippedPresetsCarryTheKnowledgeBoundaryRule(t *testing.T) {
 		count++
 		instructions := vars.Render(p.Instructions)
 		for _, required := range []string{
-			"narrator reference only", "Persona card", "established relationships with Julian",
+			"narrator reference only", "what <StartPremise> says Julian knows", "Persona card", "established relationships with Julian",
 			"unintroduced people", "unseen places", "unrevealed facts",
 		} {
 			if !strings.Contains(instructions, required) {
@@ -372,7 +372,7 @@ func TestShippedPresetsRenderStoryFrameAndWritingStyle(t *testing.T) {
 
 		instructions := filled.Render(p.Instructions)
 		wantFrame := preset.StoryFrameLeadIn + "\n<StoryFrame>\n" + redmist.StoryFrame + "\n</StoryFrame>"
-		if got, want := strings.Contains(instructions, wantFrame), p.Type != preset.Options; got != want {
+		if got, want := strings.Contains(instructions, wantFrame), p.Type != preset.Options && p.Type != preset.Impersonate; got != want {
 			t.Errorf("%s instructions hold Redmist Story frame = %v, want %v:\n%s", p.ID, got, want, instructions)
 		}
 		writingStyle := filled.Render(p.WritingStyle)
