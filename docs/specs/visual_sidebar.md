@@ -175,7 +175,7 @@ Given a Game whose state has an added Room with no Region that joins a Room to i
 When the Persona is in the added Room
 Then the map keeps the title of the joined Room's Region
 And both Rooms are shown with the added Room as here and at column +1
-And the way between them is drawn and marked added
+And the way between them is drawn
 And the added Room is not listed as another place
 ```
 

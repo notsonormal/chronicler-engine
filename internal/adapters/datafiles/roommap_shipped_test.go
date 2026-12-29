@@ -218,9 +218,9 @@ func Draw(m roommap.Map) string {
 	for _, way := range m.Ways {
 		fmt.Fprintf(&b, "Way %s -- %s\n", way.From, way.To)
 	}
-	if len(m.Places) > 0 {
+	if len(m.OtherPlaces) > 0 {
 		var places []string
-		for _, p := range m.Places {
+		for _, p := range m.OtherPlaces {
 			s := p.Name
 			if p.Highlight {
 				s = "!" + s

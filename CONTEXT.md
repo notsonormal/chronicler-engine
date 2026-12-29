@@ -17,7 +17,7 @@ The name of a Game that the player sees and can change, distinct from its stable
 _Avoid_: Title, label, nickname
 
 **Game settings**:
-The settings of one Game that the player can change: its Narrator Mode, Perspective, Tense, presets, "Generate options after each narration" and Author's Note.
+The settings of one Game that the player can change: its Narrator Mode, Perspective, Tense, presets, "Generate options after each narration", "Allow changing the Room" and Author's Note.
 _Avoid_: Game config, configuration
 
 **Author's Note**:
@@ -79,11 +79,11 @@ A Game can add Rooms that the map of its World does not have. The Quantifier add
 _Avoid_: Location, area
 
 **Room map**:
-The local map of Rooms in the visual sidebar, built from a World and the active Swipe states of a Game. It has Rooms at grid cells, the ways between them, the other places with a visible Room, and the line of places. A Game stores nothing for it.
+The local map of Rooms in the visual sidebar. It has Rooms at grid cells, the ways between them, and the line of other places.
 _Avoid_: Mini-map, map panel
 
 **Visible**:
-A Room of a World's map is visible on a Room map when it and its Region are not hidden, when the Persona has been in it in an active Swipe state, when an Objective that is or was current or is done names it or its Region, or when it is an added Room of the current Swipe state other than On the Road. A Region as a place does not show a Room that has its own hidden mark.
+A Room is visible on a Room map when it is a Room of the World's map and neither it nor its Region is hidden, when the Persona has been in it in an active Swipe state, when an Objective that is or was current or is done names it or its Region, or when it is an added Room of the current Swipe state other than On the Road. A Region as a place does not show a Room that has its own hidden mark.
 _Avoid_: Revealed, unlocked
 
 **Way**:
@@ -91,7 +91,7 @@ A line on the Room map between two visible Rooms joined by an exit in either dir
 _Avoid_: Edge, connection
 
 **Highlight**:
-The mark on a visible Room or other place that a current Objective names. The Room the Persona is in never has it, and a Region as the place has no highlight while the Persona is in that Region.
+The mark that a current Objective puts on the visible Room it names, on the visible Rooms of the Region it names, and on each other place that holds one of those Rooms. The Room the Persona is in never has it, and a named Region has none while the Persona is in it.
 _Avoid_: Marker, pulse
 
 **Other place**:

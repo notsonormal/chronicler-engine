@@ -10,6 +10,8 @@ The Game settings dialog has a closed "Debug" section (`details.game-settings-de
 
 ## Scenarios
 
+Each Game below has its "Allow changing the Room" setting on, unless the steps say otherwise.
+
 #### Scenario 1: The Room dialog previews each Room's description and toggles the new-Room fields
 
 ```gherkin

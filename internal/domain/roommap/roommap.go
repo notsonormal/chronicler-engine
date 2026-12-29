@@ -15,11 +15,11 @@ import (
 
 // Map is the finished local Room map. On the Road it has no Rooms and no Ways.
 type Map struct {
-	Title     string
-	OnTheRoad bool
-	Rooms     []Room
-	Ways      []Way
-	Places    []Place
+	Title       string
+	OnTheRoad   bool
+	Rooms       []Room
+	Ways        []Way
+	OtherPlaces []OtherPlace
 }
 
 // Room is one visible Room, at a grid cell.
@@ -35,8 +35,8 @@ type Room struct {
 // Way is a line between two visible Rooms.
 type Way struct{ From, To ident.RoomID }
 
-// Place is another map that has a visible Room.
-type Place struct {
+// OtherPlace is another map that has a visible Room.
+type OtherPlace struct {
 	Name      string
 	Highlight bool
 }
@@ -87,9 +87,9 @@ func Build(w world.World, states []story.SwipeState) Map {
 			continue
 		}
 		highlighted := slices.ContainsFunc(visible, func(i int) bool { return a.highlighted(a.sites[i]) })
-		out.Places = append(out.Places, Place{Name: name, Highlight: highlighted})
+		out.OtherPlaces = append(out.OtherPlaces, OtherPlace{Name: name, Highlight: highlighted})
 	}
-	slices.SortStableFunc(out.Places, func(p, q Place) int { return cmp.Compare(rank(p.Highlight), rank(q.Highlight)) })
+	slices.SortStableFunc(out.OtherPlaces, func(p, q OtherPlace) int { return cmp.Compare(rank(p.Highlight), rank(q.Highlight)) })
 	return out
 }
 
@@ -201,34 +201,19 @@ func addedRooms(states []story.SwipeState) []story.AddedRoom {
 
 // areas groups the sites that share a map: those of one Region, and those that a link joins.
 func areas(sites []site, links []link) [][]int {
-	area := make([]int, len(sites))
-	for i := range area {
-		area[i] = i
-	}
-	merge := func(i, j int) {
-		from, to := max(area[i], area[j]), min(area[i], area[j])
-		for k := range area {
-			if area[k] == from {
-				area[k] = to
-			}
-		}
-	}
+	var together [][2]int
 	first := map[ident.RegionID]int{}
 	for i, s := range sites {
 		if s.region == "" {
 			continue
 		}
-		if j, seen := first[s.region]; seen {
-			merge(i, j)
-		} else {
+		if _, seen := first[s.region]; !seen {
 			first[s.region] = i
 		}
-	}
-	for _, l := range links {
-		merge(l.from, l.to)
+		together = append(together, [2]int{first[s.region], i})
 	}
 	members := map[int][]int{}
-	for i, root := range area {
+	for i, root := range groups(len(sites), append(together, pairs(links)...)) {
 		members[root] = append(members[root], i)
 	}
 	var out [][]int
@@ -240,9 +225,9 @@ func areas(sites []site, links []link) [][]int {
 
 func (a atlas) areaName(first site) string {
 	if name := a.regions[first.region]; name != "" {
-		return Label(name)
+		return label(name)
 	}
-	return Label(first.name)
+	return label(first.name)
 }
 
 func (a atlas) highlighted(s site) bool {
@@ -260,7 +245,7 @@ func (a atlas) draw(area, visible []int) ([]Room, []Way) {
 	for _, i := range visible {
 		s := a.sites[i]
 		rooms = append(rooms, Room{
-			ID: s.id, Name: Label(s.name), Column: cells[i].x, Row: cells[i].y,
+			ID: s.id, Name: label(s.name), Column: cells[i].x, Row: cells[i].y,
 			Here: s.id == a.here.id, Highlight: a.highlighted(s),
 		})
 	}
@@ -273,8 +258,8 @@ func (a atlas) draw(area, visible []int) ([]Room, []Way) {
 	return rooms, ways
 }
 
-// Label leaves out the prefix before ": ", so "Grey Building: Street" is "Street".
-func Label(name string) string {
+// label leaves out the prefix before ": ", so "Grey Building: Street" is "Street".
+func label(name string) string {
 	if i := strings.LastIndex(name, ": "); i >= 0 && i+2 < len(name) {
 		return name[i+2:]
 	}

@@ -88,13 +88,13 @@ func rmRoomByID(m roommap.Map, id ident.RoomID) (roommap.Room, bool) {
 	return roommap.Room{}, false
 }
 
-func rmPlaceByName(m roommap.Map, name string) (roommap.Place, bool) {
-	for _, p := range m.Places {
+func rmPlaceByName(m roommap.Map, name string) (roommap.OtherPlace, bool) {
+	for _, p := range m.OtherPlaces {
 		if p.Name == name {
 			return p, true
 		}
 	}
-	return roommap.Place{}, false
+	return roommap.OtherPlace{}, false
 }
 
 func rmHasWay(m roommap.Map, from, to ident.RoomID) bool {
@@ -212,8 +212,8 @@ func TestRoomMapShowsTheCurrentRegionRoomsWaysAndOtherPlaces(t *testing.T) {
 	if len(m.Ways) != 1 || !rmHasWay(m, "a", "b") {
 		t.Fatalf("ways = %+v", m.Ways)
 	}
-	if len(m.Places) != 1 || m.Places[0].Name != "Field" || m.Places[0].Highlight {
-		t.Fatalf("places = %+v", m.Places)
+	if len(m.OtherPlaces) != 1 || m.OtherPlaces[0].Name != "Field" || m.OtherPlaces[0].Highlight {
+		t.Fatalf("places = %+v", m.OtherPlaces)
 	}
 	rmCheckCells(t, m)
 }
@@ -351,7 +351,7 @@ func TestRoomMapShowsOnlyTheVisitedRoomOfAHiddenRegion(t *testing.T) {
 		),
 	}))
 	before := rmMap(t, a)
-	if len(before.Rooms) != 1 || before.Rooms[0].ID != "a" || len(before.Places) != 0 {
+	if len(before.Rooms) != 1 || before.Rooms[0].ID != "a" || len(before.OtherPlaces) != 0 {
 		t.Fatalf("hidden Region shown before visit: %+v", before)
 	}
 	a.Model.Queue("narration", mock.Reply{Text: "You go in."})
@@ -487,8 +487,8 @@ func TestRoomMapHighlightsOnlyCurrentPlacesAndNeverTheCurrentRoomAndOrdersPlaces
 	if aRoom.Highlight || !bRoom.Highlight {
 		t.Errorf("highlight here=%v shop=%v", aRoom.Highlight, bRoom.Highlight)
 	}
-	if len(m.Places) != 2 || m.Places[0].Name != "Hill" || !m.Places[0].Highlight || m.Places[1].Name != "Field" || m.Places[1].Highlight {
-		t.Fatalf("places = %+v", m.Places)
+	if len(m.OtherPlaces) != 2 || m.OtherPlaces[0].Name != "Hill" || !m.OtherPlaces[0].Highlight || m.OtherPlaces[1].Name != "Field" || m.OtherPlaces[1].Highlight {
+		t.Fatalf("places = %+v", m.OtherPlaces)
 	}
 }
 
@@ -516,8 +516,8 @@ func TestRoomMapShowsAnAddedRoomThatJoinsARoomWithAWay(t *testing.T) {
 	if len(m.Ways) != 1 || !rmHasWay(m, "a", "side_office") {
 		t.Fatalf("ways = %+v", m.Ways)
 	}
-	if len(m.Places) != 0 {
-		t.Fatalf("joined added Room became another place: %+v", m.Places)
+	if len(m.OtherPlaces) != 0 {
+		t.Fatalf("joined added Room became another place: %+v", m.OtherPlaces)
 	}
 }
 
@@ -547,8 +547,8 @@ func TestRoomMapShowsAnAddedRoomWithARegionAndNoJoinOnThatRegionMapWithoutAWay(t
 	if rmOrthAdjacent(aRoom, shed) {
 		t.Errorf("Room with no way is beside another Room: a=%+v shed=%+v", aRoom, shed)
 	}
-	if len(m.Places) != 0 {
-		t.Fatalf("places = %+v", m.Places)
+	if len(m.OtherPlaces) != 0 {
+		t.Fatalf("places = %+v", m.OtherPlaces)
 	}
 }
 
@@ -568,7 +568,7 @@ func TestRoomMapShowsAnAddedRoomWithNoRegionAndNoJoinAsItsOwnPlace(t *testing.T)
 		t.Fatalf("lonely added Room on the local map: %+v", m.Rooms)
 	}
 	if place, ok := rmPlaceByName(m, "Tower"); !ok || place.Highlight {
-		t.Fatalf("places = %+v", m.Places)
+		t.Fatalf("places = %+v", m.OtherPlaces)
 	}
 	a.PutState(func(st *story.SwipeState) {
 		st.CurrentRoomID = "tower"
@@ -581,7 +581,7 @@ func TestRoomMapShowsAnAddedRoomWithNoRegionAndNoJoinAsItsOwnPlace(t *testing.T)
 		t.Fatalf("map in new area = %+v", m)
 	}
 	if place, ok := rmPlaceByName(m, "Town"); !ok || place.Highlight {
-		t.Fatalf("other places = %+v", m.Places)
+		t.Fatalf("other places = %+v", m.OtherPlaces)
 	}
 }
 
@@ -604,8 +604,8 @@ func TestRoomMapOnTheRoadHasNoRoomsAndStillShowsTheLineOfPlaces(t *testing.T) {
 	if !m.OnTheRoad || m.Title != "On the Road" || len(m.Rooms) != 0 || len(m.Ways) != 0 {
 		t.Fatalf("On the Road map = %+v", m)
 	}
-	if len(m.Places) != 2 || m.Places[0].Name != "Cave" || !m.Places[0].Highlight || m.Places[1].Name != "Town" {
-		t.Fatalf("places line on the road = %+v", m.Places)
+	if len(m.OtherPlaces) != 2 || m.OtherPlaces[0].Name != "Cave" || !m.OtherPlaces[0].Highlight || m.OtherPlaces[1].Name != "Town" {
+		t.Fatalf("places line on the road = %+v", m.OtherPlaces)
 	}
 }
 
@@ -624,8 +624,8 @@ func TestRoomMapIgnoresAnUnknownObjectivePlace(t *testing.T) {
 	if m.Title != "Town" || len(m.Rooms) != 1 || m.Rooms[0].ID != "a" || m.Rooms[0].Highlight {
 		t.Fatalf("map with unknown place = %+v", m)
 	}
-	if len(m.Places) != 0 {
-		t.Fatalf("places = %+v", m.Places)
+	if len(m.OtherPlaces) != 0 {
+		t.Fatalf("places = %+v", m.OtherPlaces)
 	}
 }
 

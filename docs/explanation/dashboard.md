@@ -84,7 +84,7 @@ The inline Message edit is the single draft inside a screen part, kept beside th
 
 ### View state and tabs
 
-The player owns view state such as open Details popovers, open Show changes toggles, the active tab, the Settings sub-tab, the saved Games page, and the Worlds tree's open nodes and selection (`sessionStorage`), plus dismissed Role failure watermarks (`localStorage`). Play happens on the Game tab, so creating, switching, or resetting a Game opens that tab automatically.
+The player owns view state such as open Details popovers, open Show changes toggles, the active tab, the Settings sub-tab, the saved Games page, and the Worlds tree's open nodes and selection (`sessionStorage`), plus dismissed Role failure watermarks and the Room box's Map or Picture tab (`localStorage`). Play happens on the Game tab, so creating, switching, or resetting a Game opens that tab automatically.
 
 A tab's `[data-part]` containers stay empty while the tab is closed. A closed tab cannot go stale and needs no background-refresh rules. The cost is that switching away from the Game tab drops the story-log scroll position and any open inline Message edit.
 

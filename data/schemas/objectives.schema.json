@@ -27,7 +27,7 @@
         "minLength": 1
       },
       "place": {
-        "description": "Optional id of a Room or a Region of the World's map that the Room map shows and highlights while the Objective is current.",
+        "description": "Optional id of a Room or a Region of the World's map that the Room map shows once the Objective has started, and highlights while it is current.",
         "type": "string",
         "minLength": 1
       },

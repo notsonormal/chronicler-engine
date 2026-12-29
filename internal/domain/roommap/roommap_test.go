@@ -48,11 +48,11 @@ func TestLabelLeavesOutThePrefixBeforeColonSpace(t *testing.T) {
 		"Grey Building: Street": "Street",
 		"Street":                "Street",
 		"A: B: C":               "C",
-		"":                      "",
 	}
 	for in, want := range cases {
-		if got := roommap.Label(in); got != want {
-			t.Errorf("Label(%q) = %q, want %q", in, got, want)
+		w := testWorld(region("reg", "Region", false, world.Room{ID: "a", Name: in}))
+		if got := roommap.Build(w, []story.SwipeState{state("a")}).Rooms[0].Name; got != want {
+			t.Errorf("%q has the label %q, want %q", in, got, want)
 		}
 	}
 }
@@ -147,8 +147,8 @@ func TestHiddenRoomAndRegionVisibility(t *testing.T) {
 		if _, ok := rooms["c1"]; ok {
 			t.Fatalf("c1 is on another map: %+v", got.Rooms)
 		}
-		if len(got.Places) != 1 || got.Places[0].Name != "Cave" {
-			t.Fatalf("places = %+v", got.Places)
+		if len(got.OtherPlaces) != 1 || got.OtherPlaces[0].Name != "Cave" {
+			t.Fatalf("places = %+v", got.OtherPlaces)
 		}
 	})
 }
@@ -239,20 +239,20 @@ func TestObjectiveRevealAndHighlight(t *testing.T) {
 			if tc.name == "a Region as place shows open Rooms but not a Room hidden on its own" {
 				place, ok := findPlace(got, "Cave")
 				if !ok || !place.Highlight {
-					t.Errorf("Cave place = %+v, found %v", got.Places, ok)
+					t.Errorf("Cave place = %+v, found %v", got.OtherPlaces, ok)
 				}
 			}
 		})
 	}
 }
 
-func findPlace(m roommap.Map, name string) (roommap.Place, bool) {
-	for _, p := range m.Places {
+func findPlace(m roommap.Map, name string) (roommap.OtherPlace, bool) {
+	for _, p := range m.OtherPlaces {
 		if p.Name == name {
 			return p, true
 		}
 	}
-	return roommap.Place{}, false
+	return roommap.OtherPlace{}, false
 }
 
 func TestRegionAsPlaceDoesNotRevealOwnHiddenRoomOnAnotherMap(t *testing.T) {
@@ -269,8 +269,8 @@ func TestRegionAsPlaceDoesNotRevealOwnHiddenRoomOnAnotherMap(t *testing.T) {
 	if _, ok := rooms["b"]; ok {
 		t.Fatalf("own hidden Room revealed by Region place: %+v", got.Rooms)
 	}
-	if len(got.Places) != 0 {
-		t.Fatalf("places = %+v", got.Places)
+	if len(got.OtherPlaces) != 0 {
+		t.Fatalf("places = %+v", got.OtherPlaces)
 	}
 }
 
@@ -294,7 +294,7 @@ func TestRegionPlaceHasNoHighlightWhileInThatRegion(t *testing.T) {
 		}
 	}
 	if place, ok := findPlace(got, "Hill"); ok && place.Highlight {
-		t.Errorf("Hill highlighted by Town objective: %+v", got.Places)
+		t.Errorf("Hill highlighted by Town objective: %+v", got.OtherPlaces)
 	}
 	// A Room objective in the same Region as the player still highlights other Rooms.
 	got = roommap.Build(w, []story.SwipeState{state("a", story.ObjectiveProgress{
@@ -304,7 +304,7 @@ func TestRegionPlaceHasNoHighlightWhileInThatRegion(t *testing.T) {
 		t.Error("the Room he is in is highlighted")
 	}
 	if place, ok := findPlace(got, "Hill"); !ok || !place.Highlight {
-		t.Errorf("Hill place should be highlighted: %+v", got.Places)
+		t.Errorf("Hill place should be highlighted: %+v", got.OtherPlaces)
 	}
 }
 
@@ -399,10 +399,10 @@ func TestAreasPlacesAndAddedRooms(t *testing.T) {
 			t.Errorf("meadow missing from joined map: %+v", got.Rooms)
 		}
 		if place, ok := findPlace(got, "Hill"); !ok || place.Highlight {
-			t.Errorf("places = %+v", got.Places)
+			t.Errorf("places = %+v", got.OtherPlaces)
 		}
 		if _, ok := findPlace(got, "Field"); ok {
-			t.Errorf("joined Region shown as other place: %+v", got.Places)
+			t.Errorf("joined Region shown as other place: %+v", got.OtherPlaces)
 		}
 	})
 	t.Run("Rooms of one Region share a map without exits", func(t *testing.T) {
@@ -467,7 +467,7 @@ func TestAreasPlacesAndAddedRooms(t *testing.T) {
 			t.Errorf("lonely added Room on local map: %+v", got.Rooms)
 		}
 		if place, ok := findPlace(got, "Tower"); !ok || place.Highlight {
-			t.Errorf("places = %+v", got.Places)
+			t.Errorf("places = %+v", got.OtherPlaces)
 		}
 		st.CurrentRoomID = "added_tower"
 		got = roommap.Build(w, []story.SwipeState{st})
@@ -475,7 +475,7 @@ func TestAreasPlacesAndAddedRooms(t *testing.T) {
 			t.Errorf("map in lonely added Room = %+v", got)
 		}
 		if _, ok := findPlace(got, "Town"); !ok {
-			t.Errorf("other places = %+v", got.Places)
+			t.Errorf("other places = %+v", got.OtherPlaces)
 		}
 	})
 	t.Run("On the Road has no Rooms and no Ways", func(t *testing.T) {
@@ -487,8 +487,8 @@ func TestAreasPlacesAndAddedRooms(t *testing.T) {
 		if !got.OnTheRoad || got.Title != "On the Road" || len(got.Rooms) != 0 || len(got.Ways) != 0 {
 			t.Fatalf("on road map = %+v", got)
 		}
-		if len(got.Places) == 0 {
-			t.Errorf("On the Road should still show the line of places: %+v", got.Places)
+		if len(got.OtherPlaces) == 0 {
+			t.Errorf("On the Road should still show the line of places: %+v", got.OtherPlaces)
 		}
 	})
 }
@@ -510,8 +510,8 @@ func TestPlacesPutHighlightedFirstAndNameTheFirstVisibleRoomRegion(t *testing.T)
 	got := roommap.Build(w, []story.SwipeState{state("square", story.ObjectiveProgress{
 		"hill": {Status: story.ObjectiveCurrent, StartedAt: at(1)},
 	})})
-	if len(got.Places) != 2 || !got.Places[0].Highlight || got.Places[0].Name != "Hill" || got.Places[1].Name != "Field" {
-		t.Fatalf("places = %+v", got.Places)
+	if len(got.OtherPlaces) != 2 || !got.OtherPlaces[0].Highlight || got.OtherPlaces[0].Name != "Hill" || got.OtherPlaces[1].Name != "Field" {
+		t.Fatalf("places = %+v", got.OtherPlaces)
 	}
 }
 

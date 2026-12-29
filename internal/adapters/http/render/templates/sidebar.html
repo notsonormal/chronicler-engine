@@ -23,8 +23,8 @@
 {{end}}
 </ul>
 {{end}}
-{{if .RoomMap.Places}}
-<p class="room-map-also"><span class="room-map-also-label">Also: </span>{{range $i, $p := .RoomMap.Places}}{{if $i}}<span class="room-map-sep" aria-hidden="true"> · </span><span class="visually-hidden">, </span>{{end}}<span class="room-map-place{{if $p.Highlight}} room-map-place-highlight{{end}}">{{$p.Name}}{{if $p.Highlight}}<span class="visually-hidden">, the story points here</span>{{end}}</span>{{end}}</p>
+{{if .RoomMap.OtherPlaces}}
+<p class="room-map-also"><span class="room-map-also-label">Also: </span>{{range $i, $p := .RoomMap.OtherPlaces}}{{if $i}}<span class="room-map-sep" aria-hidden="true"> · </span><span class="visually-hidden">, </span>{{end}}<span class="room-map-place{{if $p.Highlight}} room-map-place-highlight{{end}}">{{$p.Name}}{{if $p.Highlight}}<span class="visually-hidden">, the story points here</span>{{end}}</span>{{end}}</p>
 {{end}}
 </div>
 </div>

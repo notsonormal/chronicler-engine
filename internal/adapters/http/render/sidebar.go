@@ -34,7 +34,7 @@ func (r *Renderer) Sidebar(v views.Sidebar) (string, error) {
 // roomMapSummary is the map's text for a screen reader: where the Persona is, where the
 // story points, the Rooms and the other places.
 func roomMapSummary(m roommap.Map) string {
-	if !m.OnTheRoad && m.Title == "" && len(m.Rooms) == 0 && len(m.Places) == 0 {
+	if !m.OnTheRoad && m.Title == "" && len(m.Rooms) == 0 && len(m.OtherPlaces) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -55,7 +55,7 @@ func roomMapSummary(m roommap.Map) string {
 			points = append(points, room.Name)
 		}
 	}
-	for _, place := range m.Places {
+	for _, place := range m.OtherPlaces {
 		if place.Highlight {
 			points = append(points, place.Name)
 		}
@@ -72,9 +72,9 @@ func roomMapSummary(m roommap.Map) string {
 	} else {
 		fmt.Fprintf(&b, " Rooms: %s.", strings.Join(names, ", "))
 	}
-	if len(m.Places) > 0 {
-		places := make([]string, len(m.Places))
-		for i, place := range m.Places {
+	if len(m.OtherPlaces) > 0 {
+		places := make([]string, len(m.OtherPlaces))
+		for i, place := range m.OtherPlaces {
 			places[i] = place.Name
 		}
 		fmt.Fprintf(&b, " Other places: %s.", strings.Join(places, ", "))

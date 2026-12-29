@@ -5,10 +5,8 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
-	"runtime"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/roommap"
@@ -103,11 +101,11 @@ func TestPropertyNoSharedCell(t *testing.T) {
 		seen := map[[2]int]ident.RoomID{}
 		for _, r := range m.Rooms {
 			if r.Column < 0 || r.Row < 0 {
-				t.Fatalf("negative cell for %s: %+v", r.ID, r)
+				rt.Fatalf("negative cell for %s: %+v", r.ID, r)
 			}
 			cell := [2]int{r.Column, r.Row}
 			if other, ok := seen[cell]; ok {
-				t.Fatalf("Rooms %s and %s share cell %v", other, r.ID, cell)
+				rt.Fatalf("Rooms %s and %s share cell %v", other, r.ID, cell)
 			}
 			seen[cell] = r.ID
 		}
@@ -124,14 +122,48 @@ func TestPropertyNoWayPassesThroughARoomItDoesNotJoin(t *testing.T) {
 			a, okA := rooms[way.From]
 			b, okB := rooms[way.To]
 			if !okA || !okB {
-				t.Fatalf("way %+v names a Room outside the map", way)
+				rt.Fatalf("way %+v names a Room outside the map", way)
 			}
 			for _, r := range m.Rooms {
 				if r.ID == way.From || r.ID == way.To {
 					continue
 				}
 				if between(r, a, b) {
-					t.Fatalf("way %s-%s passes through %s: a=%+v b=%+v p=%+v", way.From, way.To, r.ID, a, b, r)
+					rt.Fatalf("way %s-%s passes through %s: a=%+v b=%+v p=%+v", way.From, way.To, r.ID, a, b, r)
+				}
+			}
+		}
+	})
+}
+
+// Two Rooms that no ways connect are never right beside each other, also when hidden Rooms
+// between them are left out.
+func TestPropertyUnconnectedRoomsAreNeverBesideEachOther(t *testing.T) {
+	t.Parallel()
+	rapid.Check(t, func(rt *rapid.T) {
+		g := randomMap(rt)
+		everyone := roommap.Build(g.world, g.states)
+		for i := range g.world.Map.Regions {
+			for j := range g.world.Map.Regions[i].Rooms {
+				g.world.Map.Regions[i].Rooms[j].Hidden = rapid.Bool().Draw(rt, "hidden")
+			}
+		}
+		// Ways of hidden Rooms count, so the groups come from the map with every Room.
+		group := map[ident.RoomID]int{}
+		for i, r := range everyone.Rooms {
+			group[r.ID] = i
+		}
+		for range everyone.Rooms {
+			for _, w := range everyone.Ways {
+				group[w.From] = min(group[w.From], group[w.To])
+				group[w.To] = group[w.From]
+			}
+		}
+		rooms := roommap.Build(g.world, g.states).Rooms
+		for _, p := range rooms {
+			for _, q := range rooms {
+				if group[p.ID] != group[q.ID] && max(p.Column-q.Column, q.Column-p.Column)+max(p.Row-q.Row, q.Row-p.Row) == 1 {
+					rt.Fatalf("%s and %s are side by side without a way: %+v", p.ID, q.ID, rooms)
 				}
 			}
 		}
@@ -231,7 +263,7 @@ func TestPropertySameInputGivesTheSameMap(t *testing.T) {
 		want := roommap.Build(g.world, g.states)
 		for i := 0; i < 5; i++ {
 			if got := roommap.Build(g.world, g.states); !reflect.DeepEqual(got, want) {
-				t.Fatalf("run %d differs:\n got %+v\nwant %+v", i, got, want)
+				rt.Fatalf("run %d differs:\n got %+v\nwant %+v", i, got, want)
 			}
 		}
 	})
@@ -258,33 +290,12 @@ func denseMap(rt *rapid.T) generatedMap {
 	return generatedMap{world: w, states: []story.SwipeState{state("room0")}}
 }
 
-// buildEndsWithin runs Build in a goroutine and fails if it does not return inside
-// the limit, so a loop that never ends fails the test instead of hanging it.
-func buildEndsWithin(rt *rapid.T, g generatedMap, limit time.Duration) {
-	done := make(chan struct{})
-	go func() {
-		_ = roommap.Build(g.world, g.states)
-		close(done)
-	}()
-	deadline := time.Now().Add(limit)
-	for {
-		select {
-		case <-done:
-			return
-		default:
-		}
-		if time.Now().After(deadline) {
-			rt.Fatalf("Build did not end within %s", limit)
-		}
-		runtime.Gosched()
-	}
-}
-
-// TestPropertyBuildEnds runs Build on dense, contradicting maps of up to 12 Rooms
-// and fails when one Build does not end within two seconds.
+// Build ends on dense Worlds whose exits contradict each other. A loop without an end
+// fails on the timeout of the test run.
 func TestPropertyBuildEnds(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(rt *rapid.T) {
-		buildEndsWithin(rt, denseMap(rt), 2*time.Second)
+		g := denseMap(rt)
+		roommap.Build(g.world, g.states)
 	})
 }

@@ -2,9 +2,7 @@
 
 Endpoint: browser DOM.
 
-The sidebar is the `visual-sidebar` part. Its box shows the Map tab first, and the Picture tab when the Room has an image or the World has a default Room image. The server renders the map as semantic markup: the Rooms with their cells, here and highlight flags, the ways, the "Also:" line of other places and the text for a screen reader. `assets/dashboard-room-map.js` measures the labels, sizes the columns and rows, and draws the map in the box. Without the script the box shows the markup.
-
-The map opens centred on the current Room and can be dragged with the mouse, touch and the arrow keys when it is larger than the box. Its position survives a screen load of the part and a tab switch, and centres again when the current Room changes.
+The sidebar is the `visual-sidebar` part. Its box shows the Map tab first, and the Picture tab when the Room has an image or the World has a default Room image.
 
 #### Scenario 1: The box opens on the Map tab and switches to the Picture tab
 

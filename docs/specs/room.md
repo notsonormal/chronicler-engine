@@ -4,13 +4,15 @@ Endpoints:
 - `GET /fragment/message/:id/room`
 - `POST /message/:id/room`, with form fields `room_id` (an existing Room id, or `__new__` to create an added Room), `name`, and `description`
 
-While the Game is idle, the player can change the Room on the active Swipe of the last Message when the Game's "Allow changing the Room" setting is on. The player picks a Room from the World's map or the Game's added Rooms, or creates a new added Room. Changing the Room is synchronous, runs no model call, fires no Trigger, and leaves the Characters present and the dock as they were.
+While the Game is idle and its "Allow changing the Room" setting is on, the story log offers a change of the Room on the active Swipe of the last Message. The player picks a Room from the World's map or the Game's added Rooms, or creates a new added Room. Changing the Room is synchronous, runs no model call, fires no Trigger, and leaves the Characters present and the dock as they were.
 
 While the setting is off, the last Message shows the Room name and the map pin as plain text, without a button and without the words "Change Room". The Room endpoints answer the same whether the setting is on or off.
 
 The route words (`docs/specs/screen.md`) are "the Room was not changed" on `POST /message/:id/room` and "the form was not opened" on `GET /fragment/message/:id/room`.
 
 ## Scenarios
+
+Each Game below has its "Allow changing the Room" setting on, unless the steps say otherwise.
 
 #### Scenario 1: Selecting a World map Room updates the last Message without firing Triggers or clearing Characters or the dock
 
