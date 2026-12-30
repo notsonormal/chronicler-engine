@@ -137,9 +137,26 @@ func (d *diffRunner) step(idx int) {
 	switch op {
 	case 0:
 		wk := d.pickWorld(idx)
-		meta := world.WorldMeta{Key: wk, Name: fmt.Sprintf("World-%d", d.nextSeq())}
-		errS = d.sq.SaveWorld(d.ctx, meta)
-		errM = d.mem.SaveWorld(d.ctx, meta)
+		name := fmt.Sprintf("World-%d", d.nextSeq())
+		if rapid.Bool().Draw(d.rt, fmt.Sprintf("wnew-%d", idx)) {
+			meta := world.WorldMeta{Key: wk, Name: name}
+			errS = d.sq.CreateWorld(d.ctx, meta)
+			errM = d.mem.CreateWorld(d.ctx, meta)
+			break
+		}
+		refuse := rapid.IntRange(0, 3).Draw(d.rt, fmt.Sprintf("wref-%d", idx)) == 0
+		edit := func(w *world.World) error {
+			w.Name = name
+			w.Triggers = append(w.Triggers, world.Trigger{Key: ident.TriggerKey(name)})
+			w.Objectives = append(w.Objectives, world.Objective{Key: ident.ObjectiveKey(name), Direction: "Go on."})
+			w.Lorebook.Entries = append(w.Lorebook.Entries, world.LoreEntry{Key: ident.LoreKey(name), Mode: world.LoadAlwaysOn})
+			if refuse {
+				return errtext.ErrInvalidInput
+			}
+			return nil
+		}
+		errS = d.sq.UpdateWorld(d.ctx, wk, edit)
+		errM = d.mem.UpdateWorld(d.ctx, wk, edit)
 	case 1:
 		wk := d.pickWorld(idx)
 		errS = d.sq.DeleteWorld(d.ctx, wk)

@@ -270,13 +270,11 @@ func TestMemoryWriterPromptGetsWorldStoryFrameAndWritingStyle(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			r := newMemRig(t, 4096, 450)
-			w, err := r.store.World(t.Context(), "w1")
-			if err != nil {
-				t.Fatal(err)
-			}
-			w.StoryFrame = "Escalate threats around {{user}}."
-			w.WritingStyle = "Plain, dry prose."
-			if err := r.store.SaveWorld(t.Context(), w.WorldMeta); err != nil {
+			if err := r.store.UpdateWorld(t.Context(), "w1", func(w *world.World) error {
+				w.StoryFrame = "Escalate threats around {{user}}."
+				w.WritingStyle = "Plain, dry prose."
+				return nil
+			}); err != nil {
 				t.Fatal(err)
 			}
 			if tc.cut {
@@ -922,12 +920,10 @@ func TestDueNudgeChangesTheReservedCutOfCutAndWriteAhead(t *testing.T) {
 		t.Fatalf("WriteAhead before the nudge is due: %+v", before)
 	}
 
-	w, err := r.store.World(t.Context(), "w1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.Triggers = append(w.Triggers, world.Trigger{Key: "whisper", Nudge: strings.Repeat("whisper ", 300)})
-	if err := r.store.SaveTriggers(t.Context(), "w1", w.Triggers); err != nil {
+	if err := r.store.UpdateWorld(t.Context(), "w1", func(w *world.World) error {
+		w.Triggers = append(w.Triggers, world.Trigger{Key: "whisper", Nudge: strings.Repeat("whisper ", 300)})
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if after := cut(); !after.Due || len(after.Messages) == 0 {

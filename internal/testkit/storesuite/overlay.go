@@ -108,52 +108,86 @@ func testShippedIsolation(t *testing.T, design memstore.Design) {
 	})
 }
 
+func noEdit(*world.World) error { return nil }
+
 func testWorldSections(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		memstore.WantErr(t, "SaveWorld empty key", env.Store.SaveWorld(ctx, world.WorldMeta{}), errtext.ErrInvalidInput)
-
 		shippedAlpha := memstore.ShippedWorldAlpha()
-		meta := shippedAlpha.WorldMeta
-		meta.Name = "Alpha Edited"
-		meta.StoryFrame = "Escalate gently."
-		meta.WritingStyle = "Plain, dry prose."
-		memstore.WantOK(t, "SaveWorld alpha", env.Store.SaveWorld(ctx, meta))
+		memstore.WantOK(t, "UpdateWorld alpha", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+			if w.Characters != nil {
+				t.Errorf("the edit got the Characters: %+v", w.Characters)
+			}
+			w.Name = "Alpha Edited"
+			w.StoryFrame = "Escalate gently."
+			w.WritingStyle = "Plain, dry prose."
+			return nil
+		}))
 		w, err := env.Store.World(ctx, "alpha")
 		memstore.WantOK(t, "World alpha", err)
-		if w.Name != "Alpha Edited" || w.StoryFrame != meta.StoryFrame || w.WritingStyle != meta.WritingStyle ||
+		if w.Name != "Alpha Edited" || w.StoryFrame != "Escalate gently." || w.WritingStyle != "Plain, dry prose." ||
 			len(w.Triggers) != 2 || w.Triggers[1].Nudge != "Mention the bell." ||
 			w.Triggers[1].Every == nil || *w.Triggers[1].Every != 3 ||
 			len(w.Lorebook.Entries) != 1 || len(w.Objectives) != 2 {
-			t.Fatalf("first SaveWorld did not seed sections or fields: %+v", w)
+			t.Fatalf("first UpdateWorld did not seed sections or fields: %+v", w)
 		}
 
 		newTrigs := []world.Trigger{{
 			Key: "t-custom", CharacterID: "aria", Nudge: "Mention the bell.", Every: memstore.IntPtr(3),
 		}}
-		memstore.WantOK(t, "SaveTriggers", env.Store.SaveTriggers(ctx, "alpha", newTrigs))
-		meta.Name = "Alpha Edited Again"
-		memstore.WantOK(t, "SaveWorld again", env.Store.SaveWorld(ctx, meta))
+		memstore.WantOK(t, "UpdateWorld Triggers", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+			w.Triggers = newTrigs
+			return nil
+		}))
+		newTrigs[0].Key = "changed after the save"
+		memstore.WantOK(t, "UpdateWorld again", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+			w.Name = "Alpha Edited Again"
+			return nil
+		}))
 		w, err = env.Store.World(ctx, "alpha")
 		memstore.WantOK(t, "World alpha again", err)
-		if w.Name != "Alpha Edited Again" || w.StoryFrame != meta.StoryFrame || w.WritingStyle != meta.WritingStyle ||
+		if w.Name != "Alpha Edited Again" || w.StoryFrame != "Escalate gently." || w.WritingStyle != "Plain, dry prose." ||
 			len(w.Triggers) != 1 || w.Triggers[0].Key != "t-custom" ||
 			w.Triggers[0].Nudge != "Mention the bell." || w.Triggers[0].Every == nil || *w.Triggers[0].Every != 3 ||
 			!reflect.DeepEqual(w.Lorebook, shippedAlpha.Lorebook) || !reflect.DeepEqual(w.Objectives, shippedAlpha.Clone().Objectives) {
-			t.Fatalf("SaveWorld overwrote sections or fields: %+v", w)
+			t.Fatalf("UpdateWorld lost sections or fields: %+v", w)
+		}
+
+		refused := errors.New("refused")
+		env.Commits.Reset()
+		if err := env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+			w.Name = "Half done"
+			w.Triggers[0].Key = "half_done"
+			w.Objectives = nil
+			return refused
+		}); err != refused { //nolint:errorlint // the error of the edit must come back unwrapped
+			t.Fatalf("UpdateWorld returned %v, want the error of the edit itself", err)
+		}
+		memstore.WantErr(t, "UpdateWorld changes the key", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+			w.Key = "beta"
+			return nil
+		}), errtext.ErrInvalidInput)
+		memstore.AssertCommits(t, "refused edits", env.Commits, 0)
+		after, err := env.Store.World(ctx, "alpha")
+		memstore.WantOK(t, "World alpha after refused edits", err)
+		if !reflect.DeepEqual(after, w) {
+			t.Fatalf("a refused edit changed the World:\n%+v\nwant\n%+v", after, w)
 		}
 
 		shippedBeta := memstore.ShippedWorldBeta()
-		memstore.WantOK(t, "SaveTriggers beta", env.Store.SaveTriggers(ctx, "beta", newTrigs))
+		memstore.WantOK(t, "UpdateWorld beta", env.Store.UpdateWorld(ctx, "beta", func(w *world.World) error {
+			w.Triggers = []world.Trigger{{Key: "t-custom"}}
+			return nil
+		}))
 		beta, err := env.Store.World(ctx, "beta")
 		memstore.WantOK(t, "World beta", err)
 		if beta.Name != "Beta Harbor" || beta.StoryFrame != shippedBeta.StoryFrame ||
 			beta.WritingStyle != shippedBeta.WritingStyle || len(beta.Triggers) != 1 || beta.Triggers[0].Key != "t-custom" {
-			t.Fatalf("SaveTriggers did not materialize shipped meta: %+v", beta)
+			t.Fatalf("UpdateWorld did not store the shipped meta: %+v", beta)
 		}
 
 		gammaMeta := world.WorldMeta{Key: "gamma", Name: "Gamma", StoryFrame: "Gamma frame.", WritingStyle: "Gamma style."}
-		memstore.WantOK(t, "SaveWorld gamma", env.Store.SaveWorld(ctx, gammaMeta))
+		memstore.WantOK(t, "CreateWorld gamma", env.Store.CreateWorld(ctx, gammaMeta))
 		gamma, err := env.Store.World(ctx, "gamma")
 		memstore.WantOK(t, "World gamma", err)
 		if gamma.Name != "Gamma" || gamma.StoryFrame != gammaMeta.StoryFrame || gamma.WritingStyle != gammaMeta.WritingStyle ||
@@ -161,7 +195,7 @@ func testWorldSections(t *testing.T, design memstore.Design) {
 			t.Fatalf("new world sections not empty or fields lost: %+v", gamma)
 		}
 
-		memstore.WantReadErr(t, "SaveTriggers missing", env.Store.SaveTriggers(ctx, "nope", nil), failure.RecordWorld, errtext.ErrNotFound)
+		memstore.WantReadErr(t, "UpdateWorld missing", env.Store.UpdateWorld(ctx, "nope", noEdit), failure.RecordWorld, errtext.ErrNotFound)
 	})
 }
 
@@ -274,8 +308,7 @@ func testDeleteWorldAndTombstones(t *testing.T, design memstore.Design) {
 		if free.Key != "traveler-free" {
 			t.Fatalf("free persona = %+v", free)
 		}
-		memstore.WantErr(t, "SaveWorld reserved", env.Store.SaveWorld(ctx, world.WorldMeta{Key: "alpha", Name: "X"}), errtext.ErrKeyReserved)
-		memstore.WantErr(t, "SaveTriggers reserved", env.Store.SaveTriggers(ctx, "alpha", nil), errtext.ErrKeyReserved)
+		memstore.WantErr(t, "UpdateWorld reserved", env.Store.UpdateWorld(ctx, "alpha", noEdit), errtext.ErrKeyReserved)
 		memstore.WantErr(t, "SavePersona hero-alpha reserved", env.Store.SavePersona(ctx, world.Persona{Key: "hero-alpha", WorldKey: "beta"}), errtext.ErrKeyReserved)
 		memstore.WantErr(t, "SaveCharacter alpha/bram reserved", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "bram"}), errtext.ErrKeyReserved)
 		memstore.WantErr(t, "SaveCharacter new in tombstoned world", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "new-char"}), errtext.ErrKeyReserved)
@@ -286,9 +319,9 @@ func testDeleteWorldAndTombstones(t *testing.T, design memstore.Design) {
 			t.Fatalf("beta/aria = %+v", betaAria)
 		}
 
-		memstore.WantOK(t, "SaveWorld tmp", env.Store.SaveWorld(ctx, world.WorldMeta{Key: "tmp-world", Name: "Tmp"}))
+		memstore.WantOK(t, "CreateWorld tmp", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-world", Name: "Tmp"}))
 		memstore.WantOK(t, "DeleteWorld tmp", env.Store.DeleteWorld(ctx, "tmp-world"))
-		memstore.WantOK(t, "SaveWorld tmp reused", env.Store.SaveWorld(ctx, world.WorldMeta{Key: "tmp-world", Name: "Tmp 2"}))
+		memstore.WantOK(t, "CreateWorld tmp reused", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-world", Name: "Tmp 2"}))
 	})
 }
 

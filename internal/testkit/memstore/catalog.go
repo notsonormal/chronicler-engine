@@ -108,55 +108,23 @@ func (s *memStore) CreateWorld(_ context.Context, meta world.WorldMeta) error {
 	})
 }
 
-func (s *memStore) SaveWorld(_ context.Context, meta world.WorldMeta) error {
-	if meta.Key == "" {
-		return bad("world key is empty")
-	}
-	cp := meta.Clone()
-	return s.write(func() (bool, error) {
-		if s.tombstones[tombKey{"world", "", string(cp.Key)}] {
-			return false, fmt.Errorf("%w: world %q", errtext.ErrKeyReserved, cp.Key)
-		}
-		if cur, ok := s.worlds[cp.Key]; ok {
-			cur.WorldMeta = cp
-			s.worlds[cp.Key] = cur
-			return true, nil
-		}
-		var base world.World
-		if sw, shipped := s.shippedWorlds[cp.Key]; shipped {
-			base = sw.Clone()
-		} else {
-			base = world.World{
-				Triggers:   []world.Trigger{},
-				Lorebook:   world.Lorebook{CharacterModes: []world.CharacterLoadRule{}, Entries: []world.LoreEntry{}},
-				Objectives: []world.Objective{},
-			}
-		}
-		base.WorldMeta = cp
-		s.worlds[cp.Key] = base
-		return true, nil
-	})
-}
-
-func (s *memStore) SaveTriggers(_ context.Context, key ident.WorldKey, triggers []world.Trigger) error {
-	cp := make([]world.Trigger, len(triggers))
-	for i, tr := range triggers {
-		cp[i] = tr.Clone()
-	}
+func (s *memStore) UpdateWorld(_ context.Context, key ident.WorldKey, edit func(*world.World) error) error {
 	return s.write(func() (bool, error) {
 		if s.tombstones[tombKey{"world", "", string(key)}] {
 			return false, fmt.Errorf("%w: world %q", errtext.ErrKeyReserved, key)
 		}
-		cur, ok := s.worlds[key]
-		if !ok {
-			shipped, has := s.shippedWorlds[key]
-			if !has {
-				return false, &ports.ReadError{Record: failure.RecordWorld, Err: errtext.ErrNotFound}
-			}
-			cur = shipped.Clone()
+		w, err := s.worldLocked(key)
+		if err != nil {
+			return false, err
 		}
-		cur.Triggers = cp
-		s.worlds[key] = cur
+		if err := edit(&w); err != nil {
+			return false, err
+		}
+		if w.Key != key {
+			return false, bad("an edit cannot change the world key")
+		}
+		w.Characters = nil
+		s.worlds[key] = w.Clone()
 		return true, nil
 	})
 }

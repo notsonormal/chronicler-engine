@@ -229,7 +229,10 @@ func testNewGameLoadsNamedEntries(t *testing.T, design memstore.Design) {
 		for _, start := range starts {
 			alpha.Scenarios = append(alpha.Scenarios, start.scenario)
 		}
-		memstore.WantOK(t, "SaveWorld", env.Store.SaveWorld(ctx, alpha.WorldMeta))
+		memstore.WantOK(t, "UpdateWorld", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+			w.WorldMeta = alpha.WorldMeta
+			return nil
+		}))
 
 		created, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "new", DisplayName: "New", Settings: memstore.SampleGameSettings(),

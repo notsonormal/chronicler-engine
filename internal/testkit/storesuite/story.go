@@ -762,7 +762,7 @@ func testStartPremiseStorage(t *testing.T, design memstore.Design) {
 				{ID: "s2", Name: "Two", StartingRoomID: "start", Text: "Second opening.", StartPremise: "Premise two for {{user}}.", Characters: []ident.CharacterID{}},
 			},
 		}
-		memstore.WantOK(t, "SaveWorld", env.Store.SaveWorld(ctx, w))
+		memstore.WantOK(t, "CreateWorld", env.Store.CreateWorld(ctx, w))
 		memstore.WantOK(t, "SavePersona", env.Store.SavePersona(ctx, world.Persona{Key: "p-prem", WorldKey: "prem-store", CardSheet: world.CardSheet{Name: "Julian"}}))
 
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{

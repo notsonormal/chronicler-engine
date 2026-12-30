@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -86,21 +87,29 @@ func (s *Worlds) Create(ctx context.Context, meta world.WorldMeta) error {
 // Update saves a World's metadata, Map and Scenarios while preserving its stored Triggers,
 // Lorebook, Objectives and (when still present in meta.Scenarios) DefaultScenarioID.
 func (s *Worlds) Update(ctx context.Context, key ident.WorldKey, meta world.WorldMeta) error {
-	existing, err := s.Get(ctx, key)
-	if err != nil {
-		return err
-	}
-	meta.Key = key
-	meta.DefaultScenarioID = ""
-	if existing.DefaultScenarioID != "" {
-		for _, sc := range meta.Scenarios {
-			if sc.ID == existing.DefaultScenarioID {
-				meta.DefaultScenarioID = existing.DefaultScenarioID
-				break
-			}
+	return editWorld(ctx, s.store, key, func(w *world.World) error {
+		meta.Key = key
+		meta.DefaultScenarioID = ""
+		if slices.ContainsFunc(meta.Scenarios, func(sc world.Scenario) bool { return sc.ID == w.DefaultScenarioID }) {
+			meta.DefaultScenarioID = w.DefaultScenarioID
 		}
+		w.WorldMeta = meta
+		return nil
+	})
+}
+
+// editWorld runs edit on the stored World and saves the result as one write. A World that is not
+// there, or that was deleted, is "not found".
+func editWorld(ctx context.Context, store ports.Store, key ident.WorldKey, edit func(*world.World) error) error {
+	found := false
+	err := store.UpdateWorld(ctx, key, func(w *world.World) error {
+		found = true
+		return edit(w)
+	})
+	if !found && (errors.Is(err, errtext.ErrNotFound) || errors.Is(err, errtext.ErrKeyReserved)) {
+		return worldNotFound(key)
 	}
-	return s.store.SaveWorld(ctx, meta)
+	return err
 }
 
 // An unknown key is a no-op. When Games still use the World, the returned error wraps
