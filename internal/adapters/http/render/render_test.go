@@ -447,6 +447,20 @@ func TestStoryLogMarkup(t *testing.T) {
 	if strings.Contains(html, "</div>\n<") {
 		t.Error("the templates leave no line breaks between tags")
 	}
+	if strings.Contains(html, "load-earlier-btn") {
+		t.Error("load-earlier-btn rendered when HasEarlier is false")
+	}
+	earlier := populatedLog()
+	earlier.HasEarlier = true
+	earlier.EarlierFrom = 12
+	earlierHTML, err := newRenderer(t).StoryLog(earlier)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantBtn := `<button type="button" class="load-earlier-btn" data-earlier-from="12">Load earlier Messages</button>`
+	if !strings.Contains(earlierHTML, wantBtn) {
+		t.Errorf("missing %s\nin %s", wantBtn, earlierHTML)
+	}
 }
 
 func TestStoryLogEntryControlsMarkup(t *testing.T) {

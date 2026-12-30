@@ -322,6 +322,30 @@ body {
     overflow-anchor: none;
 }
 
+.load-earlier-btn {
+    display: block;
+    margin: 0 auto var(--spacing-md);
+    padding: 6px 14px;
+    background: var(--color-bg-header);
+    border: 1px solid var(--color-button-border);
+    border-radius: 4px;
+    color: var(--color-accent-cyan);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: var(--font-size-small);
+    transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.load-earlier-btn:hover {
+    background: var(--color-tint-cyan);
+    border-color: var(--color-accent-cyan);
+}
+
+.load-earlier-btn:focus-visible {
+    outline: 2px solid var(--color-accent-ok);
+    outline-offset: 2px;
+}
+
 .visual-sidebar {
     grid-column: 2;
     grid-row: 1;
