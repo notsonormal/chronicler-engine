@@ -13,27 +13,53 @@ function prepareSmallHistoryWindow(dir: string): void {
   writeFileSync(settingsPath, JSON.stringify(settings));
 }
 
-async function openCharactersList(page: Page): Promise<void> {
-  await page.locator("#sidebar-characters-btn").click();
+function prepareKeyedFiona(dir: string): void {
+  writeFileSync(
+    join(dir, "worlds/death_flag/lorebook.json"),
+    JSON.stringify({
+      character_modes: [
+        { character_id: "alec", mode: "always_on", keys: ["Alec"] },
+        { character_id: "fiona", mode: "keyed", keys: ["silver_amulet"] },
+      ],
+      entries: [],
+    }),
+  );
+}
+
+function prepareAlecPreviewWithSecretsAndInventory(dir: string): void {
+  const charPath = join(dir, "characters/death_flag/alec.json");
+  const alec = JSON.parse(readFileSync(charPath, "utf8"));
+  alec.secrets = "Alec hides a royal signet.";
+  alec.inventory = ["Red Skies sword", "Silver locket for {{user}}"];
+  writeFileSync(charPath, JSON.stringify(alec));
+}
+
+async function openContextTab(page: Page): Promise<void> {
+  await page.locator('[data-tab="context"]').click();
+  await expect(page.locator('#context-tab [data-part="context"] .context-view')).toBeVisible();
+}
+
+async function openContextCardEditor(page: Page, editButtonId: string, notInPrompt = false): Promise<void> {
+  await openContextTab(page);
+  if (notInPrompt) {
+    await page.locator("#context-not-in-prompt-btn").click();
+  }
+  const btn = page.locator(`#${editButtonId}`);
+  await expect(btn).toBeVisible();
+  await btn.click();
   const dialog = page.locator("#edit-dialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator("#edit-dialog-title")).toHaveText("Characters");
 }
 
 // [docs/specs/browser_game_characters.md] SCENARIO: 1
-test("clicking Characters opens list with Persona first and cards omit Name, Key, and Inventory", async ({ page, launch }) => {
+test("clicking Edit on Context opens Persona or Character card without Name, Key, or Inventory", async ({ page, launch }) => {
   const engine = await launch();
   await openDashboard(page, engine);
-  await openCharactersList(page);
+
+  await expect(page.locator("#sidebar-characters-btn")).toHaveCount(0);
 
   const dialog = page.locator("#edit-dialog");
-  const items = dialog.locator(".game-char-list .game-char-open");
-  await expect(items.first()).toHaveId("game-character-open-persona");
-  await expect(items.first()).toContainText("Leon");
-  await expect(dialog.locator("#game-character-open-alec")).toBeVisible();
-  await expect(dialog.locator("#game-character-open-fiona")).toBeVisible();
-
-  await items.first().click();
+  await openContextCardEditor(page, "context-edit-persona");
   await expect(dialog.locator("#edit-dialog-title")).toHaveText("Leon");
   for (const name of ["description", "personality", "scenario", "example_dialogue", "secrets"]) {
     await expect(dialog.locator(`textarea[name="${name}"]`)).toBeVisible();
@@ -43,9 +69,11 @@ test("clicking Characters opens list with Persona first and cards omit Name, Key
     await expect(dialog.locator(`[name="${omitted}"]`)).toHaveCount(0);
   }
 
-  await dialog.locator("#game-card-back-btn").click();
-  await expect(dialog.locator("#edit-dialog-title")).toHaveText("Characters");
-  await dialog.locator("#game-character-open-alec").click();
+  await dialog.locator("[data-close-dialog]").click();
+  await expect(dialog).toBeHidden();
+
+  await page.locator("#context-edit-character-alec").click();
+  await expect(dialog).toBeVisible();
   await expect(dialog.locator("#edit-dialog-title")).toHaveText("Alec");
   for (const omitted of ["name", "id", "key", "inventory"]) {
     await expect(dialog.locator(`[name="${omitted}"]`)).toHaveCount(0);
@@ -53,8 +81,8 @@ test("clicking Characters opens list with Persona first and cards omit Name, Key
 });
 
 // [docs/specs/browser_game_characters.md] SCENARIO: 2
-test("clicking a Character portrait in the sidebar opens that Character card directly", async ({ page, launch }) => {
-  const engine = await launch();
+test("clicking a Character portrait in the sidebar opens the read-only preview with image and non-spoiler fields", async ({ page, launch }) => {
+  const engine = await launch({}, { prepareData: prepareAlecPreviewWithSecretsAndInventory });
   await openDashboard(page, engine);
 
   const portrait = page.locator("#sidebar-portrait-alec");
@@ -63,21 +91,35 @@ test("clicking a Character portrait in the sidebar opens that Character card dir
 
   const dialog = page.locator("#edit-dialog");
   await expect(dialog).toBeVisible();
+  await expect(dialog.locator("#game-character-preview")).toBeVisible();
   await expect(dialog.locator("#edit-dialog-title")).toHaveText("Alec");
-  await expect(dialog.locator("#game-card-scenario")).toContainText("Royal Academy");
+  await expect(dialog.locator(".character-preview-image")).toHaveAttribute("src", "/data/images/death_flag/alec.png");
+  await expect(dialog).toContainText("Alec Elberg");
+  await expect(dialog).toContainText("Tries to see the best in everybody, including Leon and Lysander.");
+  await expect(dialog).toContainText("Red Skies sword");
+  await expect(dialog).toContainText("Silver locket for Leon");
+
+  await expect(dialog).not.toContainText("Alec hides a royal signet.");
+  await expect(dialog).not.toContainText("Alec protects Fiona.");
+  await expect(dialog).not.toContainText("Royal Academy");
+  await expect(dialog).not.toContainText("I don't understand.");
+  await expect(dialog.locator('button[type="submit"]')).toHaveCount(0);
+  await expect(dialog.locator("textarea")).toHaveCount(0);
 });
 
 // [docs/specs/browser_game_characters.md] SCENARIO: 3
-test("editing an absent Character persists across reload and reaches the next Narration", needsRealClicks, async ({ page, launch }) => {
-  const engine = await launch({
-    narration: [{ text: "Alec says Fiona left a clue." }],
-    quantifier: [{ text: '{"characters_present":["alec"],"movement":{"destination":null}}' }],
-  });
+test("editing an absent Character from Context persists across reload and reaches the next Narration", needsRealClicks, async ({ page, launch }) => {
+  const engine = await launch(
+    {
+      narration: [{ text: "Alec says Fiona left a clue." }],
+      quantifier: [{ text: '{"characters_present":["alec"],"movement":{"destination":null}}' }],
+    },
+    { prepareData: prepareKeyedFiona },
+  );
   await openDashboard(page, engine);
-  await openCharactersList(page);
+  await openContextCardEditor(page, "context-edit-character-fiona", true);
 
   const dialog = page.locator("#edit-dialog");
-  await dialog.locator("#game-character-open-fiona").click();
   await expect(dialog.locator("#edit-dialog-title")).toHaveText("Fiona");
 
   await dialog.locator("#game-card-scenario").fill("Fiona waits outside the Blackwood gate.");
@@ -87,16 +129,15 @@ test("editing an absent Character persists across reload and reaches the next Na
 
   await page.reload();
   await waitForScreen(page);
-  await openCharactersList(page);
-  await expect(dialog.locator("#game-character-open-fiona")).toContainText("Changed by you");
-  await dialog.locator("#game-character-open-fiona").click();
+  await openContextCardEditor(page, "context-edit-character-fiona", true);
   await expect(dialog.locator("#game-card-scenario")).toHaveValue("Fiona waits outside the Blackwood gate.");
   await expect(dialog.locator("#game-card-secrets")).toHaveValue("Fiona carries a silver locket.");
   await expect(dialog.locator('[data-game-field="secrets"] .game-char-badge')).toHaveText("Changed by you");
   await dialog.locator("[data-close-dialog]").click();
   await expect(dialog).toBeHidden();
 
-  await sendAction(page, "Ask Alec about Fiona.");
+  await page.locator('[data-tab="game"]').click();
+  await sendAction(page, "Ask Alec about the silver_amulet.");
   await pollUntilReady(page);
 
   await page.locator('[data-tab="llm-messages"]').click();
@@ -141,7 +182,7 @@ test("undoing and redoing a story Card change updates the card in place", async 
   await sendAction(page, "Talk to Alec.");
   await pollUntilReady(page);
 
-  await page.locator("#sidebar-portrait-alec").click();
+  await openContextCardEditor(page, "context-edit-character-alec");
   const dialog = page.locator("#edit-dialog");
   const scenarioField = dialog.locator('[data-game-field="scenario"]');
   await expect(scenarioField.locator(".game-char-badge")).toHaveText("Changed by the story");
@@ -165,14 +206,15 @@ test("undoing and redoing a story Card change updates the card in place", async 
 test("clicking Use the World's text restores the World's text in place", async ({ page, launch }) => {
   const engine = await launch();
   await openDashboard(page, engine);
-  await page.locator("#sidebar-portrait-alec").click();
+  await openContextCardEditor(page, "context-edit-character-alec");
 
   const dialog = page.locator("#edit-dialog");
   await dialog.locator("#game-card-secrets").fill("Temporary secret in this Game.");
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
 
-  await page.locator("#sidebar-portrait-alec").click();
+  await page.locator("#context-edit-character-alec").click();
+  await expect(dialog).toBeVisible();
   const secretsField = dialog.locator('[data-game-field="secrets"]');
   await expect(secretsField.locator(".game-char-badge")).toHaveText("Changed by you");
   await expect(dialog.locator("#game-card-secrets")).toHaveValue("Temporary secret in this Game.");
@@ -187,7 +229,7 @@ test("clicking Use the World's text restores the World's text in place", async (
 test("a conflict on Save shows the new current text beside the typed draft without losing the draft", async ({ page, launch }) => {
   const engine = await launch();
   await openDashboard(page, engine);
-  await page.locator("#sidebar-portrait-alec").click();
+  await openContextCardEditor(page, "context-edit-character-alec");
 
   const dialog = page.locator("#edit-dialog");
   await expect(dialog.locator("#game-card-secrets")).toBeVisible();
@@ -221,7 +263,8 @@ test("a conflict on Save shows the new current text beside the typed draft witho
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
 
-  await page.locator("#sidebar-portrait-alec").click();
+  await page.locator("#context-edit-character-alec").click();
+  await expect(dialog).toBeVisible();
   await expect(dialog.locator("#game-card-secrets")).toHaveValue("Player draft secret.");
 });
 
@@ -233,7 +276,7 @@ test("saving while the Game is busy shows the inline error slot and keeps the ty
   await sendAction(page, "Wait.");
   await expect(page.locator("#send-control #stop-btn")).toBeVisible();
 
-  await page.locator("#sidebar-portrait-alec").click();
+  await openContextCardEditor(page, "context-edit-character-alec");
   const dialog = page.locator("#edit-dialog");
   await dialog.locator("#game-card-secrets").fill("Draft typed while busy.");
   await dialog.locator('button[type="submit"]').click();

@@ -29,6 +29,12 @@ func TestEachCharacterPortraitShowsTheCharactersName(t *testing.T) {
 	if !strings.Contains(body, `<div class="image-label" aria-hidden="true" title="Ann">Ann</div>`) {
 		t.Fatal(body)
 	}
+	if !strings.Contains(body, `id="sidebar-portrait-ann" hx-get="/fragment/game/characters/ann/view" hx-target="#edit-dialog-body"`) {
+		t.Fatalf("portrait missing read-only preview route:\n%s", body)
+	}
+	if strings.Contains(body, "sidebar-characters-btn") {
+		t.Fatalf("unexpected #sidebar-characters-btn in visual-sidebar:\n%s", body)
+	}
 }
 
 // [docs/specs/visual_sidebar.md] SCENARIO: 1

@@ -657,7 +657,17 @@ func TestScreenContextPartScopesPerTabAndHandlesBusyMissingOverflowAndReadOnlyCh
 		if !strings.Contains(b2, "your next Action") || strings.Contains(b2, "xxxx") {
 			t.Fatalf("expected Stand-in as 'your next Action' without raw placeholder: %s", b2)
 		}
-		for _, forbidden := range []string{"<input", "<textarea", "<select", ">Edit<", ">Save<", ">Cancel<", "Undo Card change"} {
+		for _, want := range []string{
+			`id="context-edit-persona"`,
+			`hx-get="/fragment/game/persona"`,
+			`id="context-edit-character-ann"`,
+			`hx-get="/fragment/game/characters/ann"`,
+		} {
+			if !strings.Contains(b1, want) || !strings.Contains(b2, want) {
+				t.Fatalf("expected Edit button %q in Next prompt Context", want)
+			}
+		}
+		for _, forbidden := range []string{"<input", "<textarea", "<select", ">Save<", ">Cancel<", "Undo Card change"} {
 			if strings.Contains(b1, forbidden) || strings.Contains(b2, forbidden) {
 				t.Fatalf("found forbidden edit/filter control %q in Context markup", forbidden)
 			}
@@ -665,6 +675,11 @@ func TestScreenContextPartScopesPerTabAndHandlesBusyMissingOverflowAndReadOnlyCh
 
 		release()
 		a.Done()
+
+		sentRec := a.Get("/screen?parts=context&context_mode=sent", "X-Chronicler-Game", fmt.Sprint(a.Game))
+		if sentRec.Code != 200 || strings.Contains(sentRec.Body.String(), "context-item-edit-btn") {
+			t.Fatalf("Last prompt sent should not include Edit buttons: %d %s", sentRec.Code, sentRec.Body)
+		}
 	})
 
 	t.Run("missing_room_preset_connection_lines", func(t *testing.T) {

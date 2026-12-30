@@ -53,6 +53,7 @@ Then the Character row marks "Engine Card change" on both the row and the change
 And the Persona row marks "Edited" on both the row and the changed field
 And the Objective's keyed Material appears in Lore marked "Loaded by Objective"
 And expandable fields stay structured and read-only for Characters, Persona, Lore, Objectives, Memory entries, Messages, World & State, and Instructions
+And in Next prompt, Character and Persona rows in Characters & Persona and Character rows in Not in prompt carry an Edit button opening GET /fragment/game/characters/:id or GET /fragment/game/persona into #edit-dialog-body
 ```
 
 #### Scenario 5: "Not in the prompt" lists all five excluded kinds with a reason on every line
@@ -97,7 +98,7 @@ When the client reads Context
 Then Context returns the same clamped failure line that a real Narration call fails with
 ```
 
-#### Scenario 9: GET /screen?parts=context renders the per-tab Game forecast without edit or filter controls
+#### Scenario 9: GET /screen?parts=context renders the per-tab Game forecast without inline form or filter controls
 
 ```gherkin
 Given two saved Games G1 and G2 with distinct stories, where G1 has a held Job or missing requirement and G2 has an overflowing prompt
@@ -105,5 +106,5 @@ When the client requests GET /screen?parts=context with X-Chronicler-Game set to
 Then each response renders only that Game's Context template
 And Stand-in appears as "your next Action" with no raw placeholder text
 And busy Games show the busy notice, missing items show their clamped failure line, and overflowing prompts still open and name the oversized slice
-And the rendered markup contains no edit, save, filter, search, or item turn-off/spoiler toggle controls (keeping only the read-only Next prompt / Last prompt sent mode switch)
+And Character and Persona rows in Next prompt carry Edit buttons opening the per-Game card dialog, while the rendered markup contains no inline input, textarea, select, save, filter, search, or item turn-off/spoiler toggle controls (keeping only the read-only Next prompt / Last prompt sent mode switch)
 ```

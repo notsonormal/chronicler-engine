@@ -560,8 +560,8 @@ func (r *Renderer) TextCheckPreview(v views.TextCheckPreview) (string, error) {
 	return r.run("text-check-preview", v)
 }
 
-func (r *Renderer) GameCharactersDialog(v views.GameCharactersDialog) (string, error) {
-	return r.run("game-characters-list", v)
+func (r *Renderer) GameCharacterPreview(v views.GameCharacterPreview) (string, error) {
+	return r.run("game-character-preview", v)
 }
 
 func (r *Renderer) GameCharacterCard(v views.GameCharacterCard) (string, error) {

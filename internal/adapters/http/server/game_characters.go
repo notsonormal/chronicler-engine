@@ -18,9 +18,21 @@ import (
 
 const cardConflictHeader = "X-Chronicler-Card-Conflict"
 
-func (s *server) gameCharactersList(w http.ResponseWriter, r *http.Request, gameID ident.GameID) {
-	dialog, err := s.Reader.GameCharactersDialog(r.Context(), gameID)
+func (s *server) gameCharacterPreview(w http.ResponseWriter, r *http.Request, gameID ident.GameID) {
+	id := strings.TrimSpace(r.PathValue("id"))
+	if id == "" {
+		httpkit.Fragment(w, http.StatusBadRequest, formNotOpened, "Character ID is required.")
+		return
+	}
+	preview, err := s.Reader.GameCharacterPreview(r.Context(), gameID, id)
 	if err != nil {
+		if errors.Is(err, errtext.ErrNotFound) {
+			if rl := httpkit.RequestLogFor(w); rl != nil {
+				rl.Reason = "not-found"
+			}
+			httpkit.Fragment(w, http.StatusNotFound, formNotOpened, "Character not found in this World.")
+			return
+		}
 		if rl := httpkit.RequestLogFor(w); rl != nil {
 			rl.Game = gameID.String()
 			rl.Err = err.Error()
@@ -28,7 +40,7 @@ func (s *server) gameCharactersList(w http.ResponseWriter, r *http.Request, game
 		httpkit.Fragment(w, http.StatusInternalServerError, formNotOpened, err.Error())
 		return
 	}
-	html, err := s.Renderer.GameCharactersDialog(dialog)
+	html, err := s.Renderer.GameCharacterPreview(preview)
 	writeDialog(w, html, err)
 }
 

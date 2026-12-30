@@ -1,7 +1,7 @@
 # Feature Spec: Characters and Persona in one Game
 
 Endpoints:
-- `GET /fragment/game/characters`
+- `GET /fragment/game/characters/:id/view`
 - `GET /fragment/game/persona`
 - `GET /fragment/game/characters/:id`
 - `POST /game/characters/save`
@@ -10,22 +10,24 @@ Endpoints:
 
 All six routes are Game-bound and follow `X-Chronicler-Game` (or `?game=`).
 
-The Characters dialog lets the player edit the Persona and any World Character for one Game without changing the World. The editable fields are Description, Personality, Scenario, Example dialogue, Secrets, and Relationships. Name, Key, portraits, Triggers, and Inventory stay in the World's editor.
+Per-Game Character and Persona editing (`GET /fragment/game/persona`, `GET /fragment/game/characters/:id`) opens from the Context tab's `Edit` buttons (`Characters & Persona` and `Not in prompt`) and lets the player edit the Persona and any World Character for one Game without changing the World. The editable fields are Description, Personality, Scenario, Example dialogue, Secrets, and Relationships. Name, Key, portraits, Triggers, and Inventory stay in the World's editor. Clicking a present Character's portrait in the Game sidebar opens the read-only preview (`GET /fragment/game/characters/:id/view`), which shows the larger image and non-spoiler overlaid fields without Secrets, Relationships, Scenario, or edit controls.
 
 The route words (`docs/specs/screen.md`) are "the card changes were not saved" on `POST /game/characters/save`, "the field was not reset to the World's text" on `POST /game/characters/reset`, and "the story card change was not updated" on `POST /game/characters/card-change`.
 
 ## Scenarios
 
-#### Scenario 1: The Characters list puts the Persona first and lists every World Character including absent ones
+#### Scenario 1: Opening the read-only Character preview shows the larger image and non-spoiler overlaid fields without Secrets, Relationships, or edit controls
 
 ```gherkin
-Given a Game whose World has two Characters, one present in the starting Room and one absent
-And the Persona has a Player change and the absent Character has an applied story Card change
-When the client GET /fragment/game/characters
+Given a Game whose World has a Character with ProfileImage, HeadshotImage, {{user}} placeholders, Description, Personality, Inventory, Scenario, Secrets, Example dialogue, and Relationships
+And a second Character with only HeadshotImage and empty Description, Personality, and Inventory
+And the first Character has an applied story Card change and a Player change
+When the client GET /fragment/game/characters/:id/view for the first Character
 Then the response is 200
-And the Persona appears before every World Character
-And both the present Character and the absent Character appear in the list
-And the Persona shows "Changed by you" and the absent Character shows "Changed by the story"
+And the preview shows ProfileImage (falling back to HeadshotImage on the second Character), overlaid Description, overlaid Personality, and Inventory with {{user}} expanded
+And the response never contains Secrets, Relationships, Scenario, Example dialogue, change badges, or edit, Undo, or Reset controls
+When the client GET /fragment/game/characters/:id/view for the second Character
+Then the response shows "No public details yet."
 ```
 
 #### Scenario 2: Opening a Character or Persona card omits Name, Key, and Inventory and shows waiting story changes
@@ -118,10 +120,10 @@ And no Player change or undone mark is written
 
 ```gherkin
 Given two saved Games G1 and G2 and a deleted Game G3
-When the client GETs /fragment/game/characters or POSTs /game/characters/save with X-Chronicler-Game set to G2
+When the client GETs /fragment/game/characters/:id/view or /fragment/game/characters/:id or POSTs /game/characters/save with X-Chronicler-Game set to G2
 Then G2 is read or updated while G1 stays untouched
 When the client sends any Character-in-Game GET or POST route with X-Chronicler-Game set to G3
 Then the response is 409 starting with "The Game is gone, so "
-When a Character is deleted from the World and the client GETs /fragment/game/characters/:id for that Character
+When a Character is deleted from the World and the client GETs /fragment/game/characters/:id or /fragment/game/characters/:id/view for that Character
 Then the response is 404
 ```

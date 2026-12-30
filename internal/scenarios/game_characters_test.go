@@ -35,19 +35,48 @@ func twoCharactersSeed(s *ports.Shipped) {
 }
 
 // [docs/specs/game_characters.md] SCENARIO: 1
-func TestGameCharactersListPersonaFirstAndAllWorldCharacters(t *testing.T) {
+func TestGameCharacterPreviewShowsOverlaidPublicFieldsAndOmitsSpoilers(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t, harness.WithSeed(twoCharactersSeed))
+	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
+		allCallKindsPromptSeed(s)
+		s.Worlds[0].Characters = append(s.Worlds[0].Characters,
+			world.Character{
+				WorldKey: "tower",
+				ID:       "bob",
+				CardSheet: world.CardSheet{
+					Name:            "Bob",
+					Description:     "Bob guards {{user}}.\nAppearance: Dark cloak.",
+					Personality:     "Loyal to {{user}}.",
+					Scenario:        "Hidden Bob scenario.",
+					Secrets:         "Hidden Bob secret.",
+					ExampleDialogue: "Hidden Bob dialogue.",
+					Inventory:       []string{"Silver key for {{user}}"},
+					Relationships:   []world.Relationship{{With: "Amy", Static: "Hidden Bob relationship."}},
+					ProfileImage:    "data/images/bob_profile.png",
+					HeadshotImage:   "data/images/bob_head.png",
+				},
+			},
+			world.Character{
+				WorldKey: "tower",
+				ID:       "cara",
+				CardSheet: world.CardSheet{
+					Name:          "Cara",
+					HeadshotImage: "data/images/cara_head.png",
+				},
+			},
+		)
+	}))
 	msgs, err := a.Store.Story(t.Context(), a.Game)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := a.Store.Update(t.Context(), a.Game, func(tx ports.GameTx) error {
 		if err := tx.SavePlayerChanges(story.NewPlayerChange{
-			TargetKind: story.CardPersona,
-			Field:      story.FieldSecrets,
-			NewText:    "Amy player secret.",
-			WorldText:  "World Amy secret.",
+			TargetKind: story.CardCharacter,
+			TargetID:   "bob",
+			Field:      story.FieldPersonality,
+			NewText:    "Warm toward {{user}}.",
+			WorldText:  "Loyal to {{user}}.",
 		}); err != nil {
 			return err
 		}
@@ -55,27 +84,53 @@ func TestGameCharactersListPersonaFirstAndAllWorldCharacters(t *testing.T) {
 			SourceMessageID: msgs[0].ID,
 			TargetKind:      story.CardCharacter,
 			TargetID:        "bob",
-			Field:           story.FieldScenario,
-			ReplacedText:    "World Bob scenario.",
-			NewText:         "Story Bob scenario.",
+			Field:           story.FieldRole,
+			ReplacedText:    "Bob guards Amy.",
+			NewText:         "Bob protects Amy.",
 		}})
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
 
-	rec := a.Get("/fragment/game/characters")
+	rec := a.Get("/fragment/game/characters/bob/view")
 	if rec.Code != 200 {
-		t.Fatalf("GET /fragment/game/characters = %d %s", rec.Code, rec.Body)
+		t.Fatalf("GET /fragment/game/characters/bob/view = %d %s", rec.Code, rec.Body)
 	}
 	body := rec.Body.String()
-	idxAmy := strings.Index(body, `id="game-character-open-persona"`)
-	idxAnn := strings.Index(body, `id="game-character-open-ann"`)
-	idxBob := strings.Index(body, `id="game-character-open-bob"`)
-	if idxAmy < 0 || idxAnn < idxAmy || idxBob < idxAnn {
-		t.Fatalf("unexpected order: amy=%d ann=%d bob=%d\n%s", idxAmy, idxAnn, idxBob, body)
+	contains(t, body,
+		`id="game-character-preview"`,
+		`src="/data/images/bob_profile.png"`,
+		"Bob protects Amy.",
+		"Appearance: Dark cloak.",
+		"Warm toward Amy.",
+		"Silver key for Amy",
+		"data-close-dialog",
+	)
+	for _, forbidden := range []string{
+		"bob_head.png",
+		"Hidden Bob scenario.",
+		"Hidden Bob secret.",
+		"Hidden Bob dialogue.",
+		"Hidden Bob relationship.",
+		"Changed by",
+		">Undo<",
+		">Redo<",
+		"Use the World's text",
+		"<form",
+		"<textarea",
+		"Relationships",
+	} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("preview leaked forbidden %q:\n%s", forbidden, body)
+		}
 	}
-	contains(t, body, "Amy", "Ann", "Bob", "Changed by you", "Changed by the story")
+
+	caraRec := a.Get("/fragment/game/characters/cara/view")
+	if caraRec.Code != 200 {
+		t.Fatalf("GET /fragment/game/characters/cara/view = %d %s", caraRec.Code, caraRec.Body)
+	}
+	contains(t, caraRec.Body.String(), `src="/data/images/cara_head.png"`, "No public details yet.")
 }
 
 // [docs/specs/game_characters.md] SCENARIO: 2
@@ -572,7 +627,7 @@ func TestGameCharacterRoutesFollowHeaderAndRejectGoneGameAndDeletedCharacter(t *
 		t.Fatalf("per-tab Game scoping failed: g2=%s g1=%s", g2Body, g1Body)
 	}
 
-	for _, path := range []string{"/fragment/game/characters", "/fragment/game/persona", "/fragment/game/characters/ann"} {
+	for _, path := range []string{"/fragment/game/characters/ann/view", "/fragment/game/persona", "/fragment/game/characters/ann"} {
 		rec := a.Get(path, "X-Chronicler-Game", g3.String())
 		if rec.Code != 409 || !strings.Contains(rec.Body.String(), "The Game is gone, so ") {
 			t.Errorf("gone GET %s = %d %s", path, rec.Code, rec.Body)
@@ -588,7 +643,9 @@ func TestGameCharacterRoutesFollowHeaderAndRejectGoneGameAndDeletedCharacter(t *
 	if err := a.Store.DeleteCharacter(t.Context(), "tower", ident.CharacterID("bob")); err != nil {
 		t.Fatal(err)
 	}
-	if rec := a.Get("/fragment/game/characters/bob"); rec.Code != 404 {
-		t.Fatalf("deleted character GET = %d, want 404: %s", rec.Code, rec.Body)
+	for _, path := range []string{"/fragment/game/characters/bob", "/fragment/game/characters/bob/view"} {
+		if rec := a.Get(path); rec.Code != 404 {
+			t.Fatalf("deleted character GET %s = %d, want 404: %s", path, rec.Code, rec.Body)
+		}
 	}
 }

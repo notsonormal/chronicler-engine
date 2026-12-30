@@ -275,20 +275,20 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 	add("prompt-preset-view-form populated", html, err)
 	html, err = r.PromptPresetViewForm(views.PromptPresetViewForm{})
 	add("prompt-preset-view-form empty", html, err)
-	html, err = r.GameCharactersDialog(views.GameCharactersDialog{
-		GameID: 1, GameDisplayName: "Tower", WorldName: "W",
-		Items: []views.GameCharacterListItem{
-			{TargetKind: story.CardPersona, Name: "Amy", IsPersona: true, HasPlayerChanges: true, OpenURL: "/fragment/game/persona", ControlID: "game-character-open-persona"},
-			{TargetKind: story.CardCharacter, TargetID: "ann", Name: "Ann", Present: true, HasStoryChanges: true, OpenURL: "/fragment/game/characters/ann", ControlID: "game-character-open-ann"},
-		},
+	html, err = r.GameCharacterPreview(views.GameCharacterPreview{
+		Name:        "Ann",
+		ImageURL:    "/data/images/ann_profile.png",
+		Description: "Tower guard.",
+		Personality: "Steady.",
+		Inventory:   "Lantern\nKey",
 	})
-	add("game-characters-list populated", html, err)
-	html, err = r.GameCharactersDialog(views.GameCharactersDialog{})
-	add("game-characters-list empty", html, err)
+	add("game-character-preview populated", html, err)
+	html, err = r.GameCharacterPreview(views.GameCharacterPreview{})
+	add("game-character-preview empty", html, err)
 	html, err = r.GameCharacterCard(views.GameCharacterCard{
 		GameID: 1, GameDisplayName: "Tower", WorldName: "W", TargetKind: story.CardCharacter, TargetID: "ann", Name: "Ann",
 		ReloadURL: "/fragment/game/characters/ann", SaveAction: "/game/characters/save", ResetAction: "/game/characters/reset",
-		CardChangeAction: "/game/characters/card-change", BackAction: "/fragment/game/characters",
+		CardChangeAction: "/game/characters/card-change",
 		Fields: []views.GameCardFieldView{{
 			Field: story.FieldScenario, FieldKey: "scenario", Label: "Scenario", InputID: "game-card-scenario",
 			InputName: "scenario", StartingInputName: "starting_scenario", WorldInputName: "starting_world_scenario",
@@ -808,6 +808,7 @@ func TestContextMarkup(t *testing.T) {
 				Kind: views.SliceCharactersAndPersona, Label: "Characters & Persona", Tokens: 400, Count: 1,
 				Items: []views.ContextItem{{
 					Kind: "character", ID: "ann", Name: "Ann", StatusNote: "Always on · Engine Card change · Edited",
+					EditTargetKind: story.CardCharacter, EditTargetID: "ann",
 					HasCardChange: true, HasPlayerChange: true, Tokens: 400,
 					Fields: []views.ContextField{{
 						Label: "Scenario / Background", Value: "Ann guards the gate.",
@@ -858,6 +859,8 @@ func TestContextMarkup(t *testing.T) {
 		`Engine Card change (from Message #1)`,
 		`Too large`,
 		`Key word did not match`,
+		`id="context-edit-character-ann"`,
+		`hx-get="/fragment/game/characters/ann"`,
 	} {
 		if !strings.Contains(full, want) {
 			t.Errorf("missing %s\nin %s", want, full)
@@ -927,6 +930,9 @@ func TestContextSentMarkup(t *testing.T) {
 	}
 	if strings.Contains(sliced, "ZgotmplZ") {
 		t.Fatalf("unexpected ZgotmplZ:\n%s", sliced)
+	}
+	if strings.Contains(sliced, "context-item-edit-btn") {
+		t.Fatalf("Last prompt sent must not render Edit buttons:\n%s", sliced)
 	}
 	for _, want := range []string{
 		`id="context-mode-next"`,

@@ -331,6 +331,12 @@ _Avoid_: Response length
 The tokens of story history that one call may hold.
 _Avoid_: History cap, history limit, history budget
 
+**History cut**:
+The boundary where the oldest Messages leave History space to keep the prompt within its limit, replaced by Story memory.
+
+**Prompt part**:
+One tagged piece of an assembled prompt whose category and byte span are stored with a model call so Context can inspect the prompt by section.
+
 ### State
 
 **Swipe state**:

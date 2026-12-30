@@ -4,34 +4,22 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
+	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
-	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-type GameCharacterListItem struct {
-	TargetKind       story.CardTargetKind
-	TargetID         string
-	Name             string
-	ImageURL         string
-	IsPersona        bool
-	Present          bool
-	HasPlayerChanges bool
-	HasStoryChanges  bool
-	OpenURL          string
-	ControlID        string
-}
-
-type GameCharactersDialog struct {
-	GameID          ident.GameID
-	GameDisplayName string
-	WorldName       string
-	Items           []GameCharacterListItem
+type GameCharacterPreview struct {
+	Name        string
+	ImageURL    string
+	Description string
+	Personality string
+	Inventory   string
 }
 
 type GameCardStoryChange struct {
@@ -103,7 +91,6 @@ type GameCharacterCard struct {
 	SaveAction        string
 	ResetAction       string
 	CardChangeAction  string
-	BackAction        string
 	ErrorBanner       string
 	Fields            []GameCardFieldView
 	Relationships     []GameCardFieldView
@@ -166,78 +153,35 @@ func overlayGameCards(ctx context.Context, r *Reader, gameID ident.GameID) (game
 	}, nil
 }
 
-func metadataChangeSummary(meta story.CardOverlayMetadata) (hasPlayer, hasStory bool) {
-	check := func(st story.CardFieldState) {
-		if st.PlayerChange != nil && !st.PlayerChange.UseWorld {
-			hasPlayer = true
-		}
-		if len(st.AppliedStoryChanges) > 0 {
-			hasStory = true
-		}
-	}
-	for _, st := range meta.Fields {
-		check(st)
-	}
-	for _, st := range meta.Relationships {
-		check(st)
-	}
-	return hasPlayer, hasStory
-}
-
-func (r *Reader) GameCharactersDialog(ctx context.Context, gameID ident.GameID) (GameCharactersDialog, error) {
+func (r *Reader) GameCharacterPreview(ctx context.Context, gameID ident.GameID, charID string) (GameCharacterPreview, error) {
 	gc, err := overlayGameCards(ctx, r, gameID)
 	if err != nil {
-		return GameCharactersDialog{}, err
+		return GameCharacterPreview{}, err
 	}
-	var presentIDs []ident.CharacterID
-	win, err := r.store.StoryWindow(ctx, gameID, ports.StoryWindowQuery{Limit: 1})
-	if err != nil {
-		return GameCharactersDialog{}, err
-	}
-	if len(win.Messages) > 0 {
-		presentIDs = activeSwipe(win.Messages[len(win.Messages)-1]).State.CharactersPresent
-	}
-	pPlayer, pStory := metadataChangeSummary(gc.overlaid.PersonaMeta)
-	var pImg string
-	if img := gc.persona.PreferredImage(); img != "" {
-		pImg = PreviewURLFor(img)
-	}
-	items := make([]GameCharacterListItem, 0, 1+len(gc.overlaid.CharacterMeta))
-	items = append(items, GameCharacterListItem{
-		TargetKind:       story.CardPersona,
-		Name:             gc.overlaid.PersonaMeta.Name,
-		ImageURL:         pImg,
-		IsPersona:        true,
-		HasPlayerChanges: pPlayer,
-		HasStoryChanges:  pStory,
-		OpenURL:          "/fragment/game/persona",
-		ControlID:        "game-character-open-persona",
-	})
-	charImages := make(map[string]string, len(gc.characters))
-	for _, ch := range gc.characters {
-		if img := ch.PreferredImage(); img != "" {
-			charImages[string(ch.ID)] = PreviewURLFor(img)
+	var found *world.Character
+	for i := range gc.overlaid.Characters {
+		if string(gc.overlaid.Characters[i].ID) == charID {
+			found = &gc.overlaid.Characters[i]
+			break
 		}
 	}
-	for _, meta := range gc.overlaid.CharacterMeta {
-		cPlayer, cStory := metadataChangeSummary(meta)
-		items = append(items, GameCharacterListItem{
-			TargetKind:       story.CardCharacter,
-			TargetID:         meta.TargetID,
-			Name:             meta.Name,
-			ImageURL:         charImages[meta.TargetID],
-			Present:          slices.Contains(presentIDs, ident.CharacterID(meta.TargetID)),
-			HasPlayerChanges: cPlayer,
-			HasStoryChanges:  cStory,
-			OpenURL:          "/fragment/game/characters/" + meta.TargetID,
-			ControlID:        "game-character-open-" + meta.TargetID,
-		})
+	if found == nil {
+		return GameCharacterPreview{}, fmt.Errorf("%w: Character not found in this World", errtext.ErrNotFound)
 	}
-	return GameCharactersDialog{
-		GameID:          gameID,
-		GameDisplayName: gc.game.DisplayName,
-		WorldName:       gc.world.Name,
-		Items:           items,
+	imgPath := found.ProfileImage
+	if imgPath == "" {
+		imgPath = found.HeadshotImage
+	}
+	personaLabel := story.PersonaLabel(gc.persona.Name)
+	expand := func(s string) string {
+		return strings.TrimSpace(preset.ReplaceUserPlaceholder(s, personaLabel))
+	}
+	return GameCharacterPreview{
+		Name:        found.Name,
+		ImageURL:    PreviewURLFor(imgPath),
+		Description: expand(found.Description),
+		Personality: expand(found.Personality),
+		Inventory:   expand(strings.Join(found.Inventory, "\n")),
 	}, nil
 }
 
@@ -528,7 +472,6 @@ func BuildGameCharacterCard(ctx GameCharacterCardContext) (GameCharacterCard, er
 		SaveAction:        "/game/characters/save",
 		ResetAction:       "/game/characters/reset",
 		CardChangeAction:  "/game/characters/card-change",
-		BackAction:        "/fragment/game/characters",
 		Fields:            fields,
 		Relationships:     rels,
 		RelationshipsJSON: string(rawRels),

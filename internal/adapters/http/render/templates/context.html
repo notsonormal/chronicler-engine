@@ -168,6 +168,7 @@
 {{if .Items}}
 <div class="context-item-list">
 {{range .Items}}
+{{if .EditURL}}<div class="context-item-row">{{end}}
 <details class="context-item-details{{if .HasCardChange}} has-card-change{{end}}{{if .HasPlayerChange}} has-player-change{{end}}{{if .ChangedSinceCall}} has-changed-since-call{{end}}" id="{{.DomID}}" data-keep="open">
 <summary class="context-item-summary">
 <span class="context-item-main">
@@ -190,6 +191,7 @@
 {{end}}
 </div>
 </details>
+{{if .EditURL}}<button type="button" class="btn-cyan context-item-edit-btn" id="{{.EditButtonID}}" hx-get="{{.EditURL}}" hx-target="#edit-dialog-body" aria-label="Edit {{.Name}}">Edit</button></div>{{end}}
 {{end}}
 </div>
 {{else}}
@@ -212,6 +214,7 @@
 <h4 class="context-out-group-head">{{.Label}} ({{.Count}})</h4>
 <div class="context-item-list">
 {{range .Items}}
+{{if .EditURL}}<div class="context-item-row">{{end}}
 <details class="context-item-details" id="{{.DomID}}" data-keep="open">
 <summary class="context-item-summary">
 <span class="context-item-main">
@@ -231,6 +234,7 @@
 </div>
 {{end}}
 </details>
+{{if .EditURL}}<button type="button" class="btn-cyan context-item-edit-btn" id="{{.EditButtonID}}" hx-get="{{.EditURL}}" hx-target="#edit-dialog-body" aria-label="Edit {{.Name}}">Edit</button></div>{{end}}
 {{end}}
 </div>
 </div>

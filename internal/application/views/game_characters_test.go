@@ -11,14 +11,33 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-func TestGameCharactersDialogListsPersonaFirstAndAllWorldCharacters(t *testing.T) {
+func TestGameCharacterPreviewAndCardOverlay(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := newFixture(t)
 	if err := f.store.SaveCharacter(ctx, world.Character{
-		WorldKey:  "tower",
-		ID:        "bob",
-		CardSheet: world.CardSheet{Name: "Bob", Scenario: "Bob world"},
+		WorldKey: "tower",
+		ID:       "bob",
+		CardSheet: world.CardSheet{
+			Name:          "Bob",
+			Description:   "Bob guards {{user}}.\nAppearance: Blue coat.",
+			Personality:   "Stoic around {{user}}.",
+			Scenario:      "Bob world",
+			Secrets:       "Bob secret",
+			Inventory:     []string{"Key for {{user}}"},
+			ProfileImage:  "data/images/bob_profile.png",
+			HeadshotImage: "data/images/bob_head.png",
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.SaveCharacter(ctx, world.Character{
+		WorldKey: "tower",
+		ID:       "cara",
+		CardSheet: world.CardSheet{
+			Name:          "Cara",
+			HeadshotImage: "data/images/cara_head.png",
+		},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -28,10 +47,11 @@ func TestGameCharactersDialogListsPersonaFirstAndAllWorldCharacters(t *testing.T
 	}
 	if err := f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
 		if err := tx.SavePlayerChanges(story.NewPlayerChange{
-			TargetKind: story.CardPersona,
-			Field:      story.FieldSecrets,
-			NewText:    "Amy player secret",
-			WorldText:  "",
+			TargetKind: story.CardCharacter,
+			TargetID:   "bob",
+			Field:      story.FieldPersonality,
+			NewText:    "Gentle around {{user}}.",
+			WorldText:  "Stoic around {{user}}.",
 		}); err != nil {
 			return err
 		}
@@ -39,30 +59,40 @@ func TestGameCharactersDialogListsPersonaFirstAndAllWorldCharacters(t *testing.T
 			SourceMessageID: msgs[0].ID,
 			TargetKind:      story.CardCharacter,
 			TargetID:        "bob",
-			Field:           story.FieldScenario,
-			ReplacedText:    "Bob world",
-			NewText:         "Bob story scenario",
+			Field:           story.FieldRole,
+			ReplacedText:    "Bob guards Amy.",
+			NewText:         "Bob shields Amy.",
 		}})
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
 
-	dlg, err := f.reader.GameCharactersDialog(ctx, f.game)
+	preview, err := f.reader.GameCharacterPreview(ctx, f.game, "bob")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(dlg.Items) != 3 {
-		t.Fatalf("items = %+v, want 3", dlg.Items)
+	if preview.Name != "Bob" ||
+		preview.ImageURL != "/data/images/bob_profile.png" ||
+		preview.Description != "Bob shields Amy.\nAppearance: Blue coat." ||
+		preview.Personality != "Gentle around Amy." ||
+		preview.Inventory != "Key for Amy" {
+		t.Fatalf("unexpected bob preview: %+v", preview)
 	}
-	if !dlg.Items[0].IsPersona || dlg.Items[0].Name != "Amy" || !dlg.Items[0].HasPlayerChanges || dlg.Items[0].HasStoryChanges {
-		t.Fatalf("unexpected persona row: %+v", dlg.Items[0])
+
+	fallbackPreview, err := f.reader.GameCharacterPreview(ctx, f.game, "cara")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if dlg.Items[1].TargetID != "ann" || !dlg.Items[1].Present || dlg.Items[1].HasPlayerChanges || dlg.Items[1].HasStoryChanges {
-		t.Fatalf("unexpected present character row: %+v", dlg.Items[1])
+	if fallbackPreview.ImageURL != "/data/images/cara_head.png" ||
+		fallbackPreview.Description != "" ||
+		fallbackPreview.Personality != "" ||
+		fallbackPreview.Inventory != "" {
+		t.Fatalf("unexpected cara fallback preview: %+v", fallbackPreview)
 	}
-	if dlg.Items[2].TargetID != "bob" || dlg.Items[2].Present || dlg.Items[2].HasPlayerChanges || !dlg.Items[2].HasStoryChanges {
-		t.Fatalf("unexpected absent character row: %+v", dlg.Items[2])
+
+	if _, err := f.reader.GameCharacterPreview(ctx, f.game, "missing"); err == nil {
+		t.Fatal("expected error for missing character")
 	}
 
 	card, err := f.reader.GameCharacterCard(ctx, f.game, story.CardCharacter, "bob")

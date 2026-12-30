@@ -61,6 +61,8 @@ type ContextItem struct {
 	ID                   string
 	Name                 string
 	StatusNote           string
+	EditTargetKind       story.CardTargetKind
+	EditTargetID         string
 	HasCardChange        bool
 	HasPlayerChange      bool
 	ChangedSinceCall     bool
@@ -80,11 +82,13 @@ type ContextSlice struct {
 }
 
 type ContextExcludedItem struct {
-	ID     string
-	Name   string
-	Reason string
-	Tokens int
-	Fields []ContextField
+	ID             string
+	Name           string
+	Reason         string
+	EditTargetKind story.CardTargetKind
+	EditTargetID   string
+	Tokens         int
+	Fields         []ContextField
 }
 
 type ContextExcludedGroup struct {
@@ -374,15 +378,28 @@ func contextItemForPart(next prompt.NextNarrator, idx contextLookup, part prompt
 	vars := next.Inspection.Vars
 	switch part.Kind {
 	case prompt.PartPersona:
-		return buildCardContextItem(string(part.Kind), part.Item, "Always on", tokens, next.Inspection.Overlaid.PersonaMeta, vars, nil, nil, idx.msgOrdinal)
+		item := buildCardContextItem(string(part.Kind), part.Item, "Always on", tokens, next.Inspection.Overlaid.PersonaMeta, vars, nil, nil, idx.msgOrdinal)
+		item.EditTargetKind = story.CardPersona
+		item.EditTargetID = ""
+		return item
 	case prompt.PartCharacter:
 		meta := idx.charMeta[part.Item]
 		visible := next.Inspection.CardPartners[ident.CharacterID(part.Item)]
-		return buildCardContextItem(string(part.Kind), part.Item, "Always on", tokens, meta, vars, visible, idx.worldChars, idx.msgOrdinal)
+		item := buildCardContextItem(string(part.Kind), part.Item, "Always on", tokens, meta, vars, visible, idx.worldChars, idx.msgOrdinal)
+		if idx.worldChars[ident.CharacterID(part.Item)] {
+			item.EditTargetKind = story.CardCharacter
+			item.EditTargetID = part.Item
+		}
+		return item
 	case prompt.PartLoadedCharacter:
 		meta := idx.charMeta[part.Item]
 		visible := next.Inspection.CardPartners[ident.CharacterID(part.Item)]
-		return buildCardContextItem(string(part.Kind), part.Item, "Keyed", tokens, meta, vars, visible, idx.worldChars, idx.msgOrdinal)
+		item := buildCardContextItem(string(part.Kind), part.Item, "Keyed", tokens, meta, vars, visible, idx.worldChars, idx.msgOrdinal)
+		if idx.worldChars[ident.CharacterID(part.Item)] {
+			item.EditTargetKind = story.CardCharacter
+			item.EditTargetID = part.Item
+		}
+		return item
 	case prompt.PartCharacterEmpty:
 		return ContextItem{
 			Kind:   string(part.Kind),
@@ -870,10 +887,12 @@ func buildNotInPrompt(next prompt.NextNarrator) ContextNotInPrompt {
 			reason = "Keyed Character has not loaded into the prompt"
 		}
 		charsExcluded = append(charsExcluded, ContextExcludedItem{
-			ID:     meta.TargetID,
-			Name:   meta.Name,
-			Reason: reason,
-			Fields: []ContextField{{Label: "Key words", Value: strings.Join(keys, ", ")}},
+			ID:             meta.TargetID,
+			Name:           meta.Name,
+			Reason:         reason,
+			EditTargetKind: story.CardCharacter,
+			EditTargetID:   meta.TargetID,
+			Fields:         []ContextField{{Label: "Key words", Value: strings.Join(keys, ", ")}},
 		})
 	}
 

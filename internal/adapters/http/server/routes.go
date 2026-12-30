@@ -137,7 +137,7 @@ func (s *server) routeTable() []routeEntry {
 		gameRoute("GET", "/debug/is_busy", busyWords, s.isBusy),
 		gameRoute("GET", "/debug/state", debugStateWords, s.debugState),
 		gameRoute("GET", "/fragment/message/{id}/room", formWords, s.roomForm),
-		gameRoute("GET", "/fragment/game/characters", formWords, s.gameCharactersList),
+		gameRoute("GET", "/fragment/game/characters/{id}/view", formWords, s.gameCharacterPreview),
 		gameRoute("GET", "/fragment/game/persona", formWords, s.gamePersonaForm),
 		gameRoute("GET", "/fragment/game/characters/{id}", formWords, s.gameCharacterForm),
 		gameRoute("POST", "/game/characters/save", savePlayerChangesWords, s.saveGameCharacterChanges),

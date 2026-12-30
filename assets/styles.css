@@ -832,18 +832,6 @@ button.image-container.character-portrait:hover img {
     flex-direction: column;
 }
 
-.sidebar-characters-bar {
-    flex: none;
-    padding: 6px 5px 0;
-    display: flex;
-}
-
-.sidebar-characters-btn {
-    width: 100%;
-    padding: 4px 8px;
-    font-size: var(--font-size-small);
-}
-
 .image-container.character-portrait img {
     display: block;
     width: 100%;
@@ -2513,6 +2501,60 @@ input[type="checkbox"]:focus {
     padding-top: var(--spacing-sm);
 }
 
+.game-character-dialog .editor-tabpanel {
+    padding-bottom: 1.5rem;
+}
+
+.game-character-preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+}
+
+.game-character-preview h2 {
+    margin: 0;
+    font-size: 18px;
+    color: var(--color-text-primary);
+}
+
+.character-preview-image-wrap {
+    display: flex;
+    justify-content: center;
+}
+
+.character-preview-image {
+    max-height: 420px;
+    max-width: 100%;
+    width: auto;
+    object-fit: contain;
+    border-radius: 8px;
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-primary);
+}
+
+.character-preview-section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.character-preview-section h3 {
+    margin: 0;
+    font-size: var(--font-size-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-accent-cyan);
+    font-weight: 600;
+}
+
+.character-preview-text {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+    color: var(--color-text-primary);
+}
+
 .main-container:has(> #rewrite-panel:not([hidden])) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
@@ -3055,15 +3097,6 @@ input[type="checkbox"]:focus {
         flex-direction: column;
     }
 
-    .sidebar-characters-bar {
-        padding: 4px 3px 0;
-    }
-
-    .sidebar-characters-btn {
-        padding: 2px 6px;
-        font-size: var(--font-size-xs);
-    }
-
     .character-portraits {
         flex: 1;
         width: 100%;
@@ -3102,15 +3135,6 @@ input[type="checkbox"]:focus {
 @media (min-width: 769px) and (max-height: 500px) {
     .room-box {
         height: min(260px, 46%);
-    }
-
-    .sidebar-characters-bar {
-        padding: 3px 5px 0;
-    }
-
-    .sidebar-characters-btn {
-        padding: 2px 6px;
-        font-size: var(--font-size-xs);
     }
 
     .character-portraits {
@@ -5005,12 +5029,39 @@ input[type="checkbox"]:focus {
     overflow: hidden;
 }
 
+.context-item-row {
+    display: flex;
+    align-items: flex-start;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.context-item-row:last-child {
+    border-bottom: none;
+}
+
+.context-item-row:has(> .context-item-details[open]) {
+    background: var(--color-bg-tertiary);
+}
+
 .context-item-details {
     border-bottom: 1px solid var(--color-border);
 }
 
 .context-item-details:last-child {
     border-bottom: none;
+}
+
+.context-item-row > .context-item-details {
+    flex: 1;
+    min-width: 0;
+    border-bottom: none;
+}
+
+.context-item-edit-btn {
+    flex: none;
+    width: auto;
+    margin: 7px 12px 7px 8px;
+    padding: 4px 12px;
 }
 
 .context-item-details[open] {
@@ -5267,6 +5318,11 @@ input[type="checkbox"]:focus {
         flex-wrap: wrap;
         gap: 4px 10px;
         padding: 10px 12px;
+    }
+
+    .context-item-edit-btn {
+        margin: 6px 10px 6px 6px;
+        padding: 4px 10px;
     }
 
     .context-header-actions {

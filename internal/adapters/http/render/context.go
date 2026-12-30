@@ -2,10 +2,12 @@ package render
 
 import (
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
 type contextMeterData struct {
@@ -29,6 +31,8 @@ type contextItemData struct {
 	DomID                string
 	Name                 string
 	StatusNote           string
+	EditURL              string
+	EditButtonID         string
 	HasCardChange        bool
 	HasPlayerChange      bool
 	ChangedSinceCall     bool
@@ -57,12 +61,14 @@ type contextSentRawMessageData struct {
 }
 
 type contextExcludedItemData struct {
-	DomID     string
-	Name      string
-	Reason    string
-	Tokens    int
-	TokensFmt string
-	Fields    []contextFieldData
+	DomID        string
+	Name         string
+	Reason       string
+	EditURL      string
+	EditButtonID string
+	Tokens       int
+	TokensFmt    string
+	Fields       []contextFieldData
 }
 
 type contextExcludedGroupData struct {
@@ -168,7 +174,8 @@ func (r *Renderer) Context(v views.ContextView) (string, error) {
 	}
 
 	seenIDs := make(map[string]int)
-	data.Slices = buildContextSlices(seenIDs, "ctx", v.Slices)
+	seenEditIDs := make(map[string]int)
+	data.Slices = buildContextSlices(seenIDs, seenEditIDs, "ctx", v.Slices)
 
 	data.NotInPromptTotal = v.NotInPrompt.TotalCount
 	data.NotInPromptLabel = countExcludedLabel(v.NotInPrompt.TotalCount)
@@ -178,13 +185,16 @@ func (r *Renderer) Context(v views.ContextView) (string, error) {
 		}
 		items := make([]contextExcludedItemData, 0, len(g.Items))
 		for _, it := range g.Items {
+			editURL, editBtnID := contextEditAction(seenEditIDs, it.EditTargetKind, it.EditTargetID)
 			items = append(items, contextExcludedItemData{
-				DomID:     uniqueContextDomID(seenIDs, "ctx-out", g.Kind, it.ID),
-				Name:      it.Name,
-				Reason:    it.Reason,
-				Tokens:    it.Tokens,
-				TokensFmt: formatTokenCount(it.Tokens),
-				Fields:    toContextFields(it.Fields),
+				DomID:        uniqueContextDomID(seenIDs, "ctx-out", g.Kind, it.ID),
+				Name:         it.Name,
+				Reason:       it.Reason,
+				EditURL:      editURL,
+				EditButtonID: editBtnID,
+				Tokens:       it.Tokens,
+				TokensFmt:    formatTokenCount(it.Tokens),
+				Fields:       toContextFields(it.Fields),
 			})
 		}
 		data.NotInPromptGroups = append(data.NotInPromptGroups, contextExcludedGroupData{
@@ -229,7 +239,7 @@ func (r *Renderer) ContextSent(v views.ContextSentView) (string, error) {
 		data.HasProviderInputTokens || data.HasProviderOutputTokens || data.SentCallKind != ""
 	if len(v.Slices) > 0 {
 		seenIDs := make(map[string]int)
-		data.Slices = buildContextSlices(seenIDs, "ctx-sent", v.Slices)
+		data.Slices = buildContextSlices(seenIDs, nil, "ctx-sent", v.Slices)
 	}
 	if len(v.RawMessages) > 0 {
 		data.RawMessages = make([]contextSentRawMessageData, 0, len(v.RawMessages))
@@ -243,7 +253,7 @@ func (r *Renderer) ContextSent(v views.ContextSentView) (string, error) {
 	return r.run("context", data)
 }
 
-func buildContextSlices(seenIDs map[string]int, domPrefix string, slices []views.ContextSlice) []contextSliceData {
+func buildContextSlices(seenIDs, seenEditIDs map[string]int, domPrefix string, slices []views.ContextSlice) []contextSliceData {
 	out := make([]contextSliceData, 0, len(slices))
 	for i, s := range slices {
 		items := make([]contextItemData, 0, len(s.Items))
@@ -252,10 +262,16 @@ func buildContextSlices(seenIDs map[string]int, domPrefix string, slices []views
 			if it.ChangedSinceCall {
 				changedCount++
 			}
+			var editURL, editBtnID string
+			if seenEditIDs != nil {
+				editURL, editBtnID = contextEditAction(seenEditIDs, it.EditTargetKind, it.EditTargetID)
+			}
 			items = append(items, contextItemData{
 				DomID:                uniqueContextDomID(seenIDs, domPrefix, it.Kind, it.ID),
 				Name:                 it.Name,
 				StatusNote:           it.StatusNote,
+				EditURL:              editURL,
+				EditButtonID:         editBtnID,
 				HasCardChange:        it.HasCardChange,
 				HasPlayerChange:      it.HasPlayerChange,
 				ChangedSinceCall:     it.ChangedSinceCall,
@@ -345,17 +361,39 @@ func formatTokenCount(n int) string {
 	return out.String()
 }
 
-func uniqueContextDomID(seen map[string]int, prefix, kind, id string) string {
-	base := prefix + "-" + slugContextID(kind)
-	if s := slugContextID(id); s != "" {
-		base += "-" + s
+func contextEditAction(seen map[string]int, kind story.CardTargetKind, targetID string) (editURL, editButtonID string) {
+	switch kind {
+	case story.CardPersona:
+		return "/fragment/game/persona", uniqueSlugID(seen, "context-edit-persona")
+	case story.CardCharacter:
+		if targetID == "" {
+			return "", ""
+		}
+		slug := slugContextID(targetID)
+		if slug == "" {
+			slug = "item"
+		}
+		return "/fragment/game/characters/" + url.PathEscape(targetID), uniqueSlugID(seen, "context-edit-character-"+slug)
+	default:
+		return "", ""
 	}
+}
+
+func uniqueSlugID(seen map[string]int, base string) string {
 	n := seen[base] + 1
 	seen[base] = n
 	if n == 1 {
 		return base
 	}
 	return fmt.Sprintf("%s-%d", base, n)
+}
+
+func uniqueContextDomID(seen map[string]int, prefix, kind, id string) string {
+	base := prefix + "-" + slugContextID(kind)
+	if s := slugContextID(id); s != "" {
+		base += "-" + s
+	}
+	return uniqueSlugID(seen, base)
 }
 
 func slugContextID(raw string) string {

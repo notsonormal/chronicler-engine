@@ -5,7 +5,6 @@
 <h2 id="edit-dialog-title">{{.Name}}</h2>
 <p class="editor-dialog-sub muted">{{if .IsPersona}}Persona{{else}}Character{{end}} · World: {{.WorldName}} · Game: {{.GameDisplayName}}</p>
 </div>
-<button type="button" class="btn-cyan game-card-back" id="game-card-back-btn" hx-get="{{.BackAction}}" hx-target="#edit-dialog-body">All Characters</button>
 </div>
 <button type="button" id="game-card-reload" hx-get="{{.ReloadURL}}" hx-target="#edit-dialog-body" hidden></button>
 <form hx-post="{{.SaveAction}}" hx-swap="none" enctype="application/x-www-form-urlencoded" novalidate data-game-character-form data-report-slot="game-character-form">

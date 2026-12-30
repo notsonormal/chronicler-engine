@@ -2,11 +2,11 @@
 
 Endpoint: browser DOM.
 
-The **Context** tab sits beside the Game tab and loads the `context` screen part (`docs/specs/context.md`, `docs/specs/context_sent.md`). It provides a read-only segmented mode switch between **Next prompt** (forecast of the next narrator prompt) and **Last prompt sent** (the prompt that wrote the active Swipe of the last Narration Message) for the tab's active Game.
+The **Context** tab sits beside the Game tab and loads the `context` screen part (`docs/specs/context.md`, `docs/specs/context_sent.md`). It provides a read-only segmented mode switch between **Next prompt** (forecast of the next narrator prompt) and **Last prompt sent** (the prompt that wrote the active Swipe of the last Narration Message) for the tab's active Game. In **Next prompt**, Character and Persona rows in `Characters & Persona` and Character rows in `Not in prompt` (`Absent keyed Characters`) include an `Edit` button that opens the per-Game card editor in `#edit-dialog`; **Last prompt sent** has no `Edit` buttons.
 
 ## Scenarios
 
-#### Scenario 1: Opening Context shows the ordered window bar, companion meters, and forecast notice with no edit or filter controls
+#### Scenario 1: Opening Context shows the ordered window bar, companion meters, forecast notice, and Edit buttons on Character and Persona rows only
 
 ```gherkin
 Given an active Game on the dashboard
@@ -15,7 +15,7 @@ Then the Context panel shows the forecast notice noting that sizes are estimates
 And the Context window bar displays Characters & Persona, Lore, Objectives, Story memory, Messages, World & State, and Instructions in order alongside Free and Reserved for reply
 And the Not in prompt button appears beside the bar with its count
 And the History space and Story memory companion meters show used, budget, and left estimated token counts alongside their descriptions
-And the Context panel holds no edit, save, filter, search, or item turn-off/spoiler toggle controls (keeping only the read-only Next prompt / Last prompt sent mode switch)
+And Character and Persona rows in Next prompt show Edit buttons opening #edit-dialog, while the Context panel holds no inline input, save, filter, search, or item turn-off/spoiler toggle controls (and Last prompt sent shows no Edit buttons)
 ```
 
 #### Scenario 2: Clicking window segments switches the slice list and expanding a row shows read-only structured fields

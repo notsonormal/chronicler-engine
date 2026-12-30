@@ -352,7 +352,7 @@ func TestEachControlThatOpensDialogRendersUniqueID(t *testing.T) {
 
 	seen := map[string]string{}
 	openerCount := 0
-	for _, part := range []string{"header", "failure-banner", "story-log", "visual-sidebar", "options-dock", "status-display", "settings", "llm-messages", "more-actions-control", "send-control", "autoplay-start-control", "autoplay-controls"} {
+	for _, part := range []string{"header", "failure-banner", "story-log", "visual-sidebar", "options-dock", "status-display", "context", "settings", "llm-messages", "more-actions-control", "send-control", "autoplay-start-control", "autoplay-controls"} {
 		body := a.Screen(part)
 		for _, tag := range dialogOpenerTagRe.FindAllString(body, -1) {
 			openerCount++

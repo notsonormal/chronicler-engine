@@ -282,6 +282,8 @@
   let pendingGameCardRestore = null;
 
   function captureGameCardDrafts(form, excludeFieldKey) {
+    const targetKind = form.querySelector('input[name="target_kind"]')?.value || "";
+    const targetID = form.querySelector('input[name="target_id"]')?.value || "";
     const activeTabBtn = form.querySelector('[role="tablist"] [data-dialog-tab][aria-selected="true"]');
     const activeTab = activeTabBtn ? activeTabBtn.getAttribute("data-dialog-tab") : "card";
     const drafts = new Map();
@@ -309,12 +311,15 @@
         textValue: textEl ? textEl.value : "",
       });
     }
-    return { activeTab: activeTab, drafts: drafts, addedRows: addedRows };
+    return { targetKind: targetKind, targetID: targetID, activeTab: activeTab, drafts: drafts, addedRows: addedRows };
   }
 
   function restoreGameCardDrafts(dialogBody, state) {
     const form = dialogBody.querySelector("form[data-game-character-form]");
     if (!form || !state) return;
+    const targetKind = form.querySelector('input[name="target_kind"]')?.value || "";
+    const targetID = form.querySelector('input[name="target_id"]')?.value || "";
+    if (targetKind !== state.targetKind || targetID !== state.targetID) return;
     if (state.activeTab && state.activeTab !== "card") {
       const tabBtn = form.querySelector('[role="tablist"] [data-dialog-tab="' + CSS.escape(state.activeTab) + '"]');
       const tablist = tabBtn ? tabBtn.closest('[role="tablist"]') : null;
@@ -340,6 +345,21 @@
       }
     }
     if (relEditor) syncRelationships(relEditor);
+  }
+
+  if (typeof editDialog !== "undefined" && editDialog) {
+    editDialog.addEventListener("close", function () {
+      pendingGameCardRestore = null;
+    });
+  }
+
+  for (const evtName of ["htmx:responseError", "htmx:sendError", "htmx:swapError"]) {
+    document.body.addEventListener(evtName, function (evt) {
+      const elt = evt.detail && evt.detail.elt;
+      if (elt && elt.id === "game-card-reload") {
+        pendingGameCardRestore = null;
+      }
+    });
   }
 
   document.body.addEventListener("htmx:afterRequest", function (evt) {
@@ -375,7 +395,13 @@
     }
     const activeTabBtn = form.querySelector('[role="tablist"] [data-dialog-tab][aria-selected="true"]');
     const activeTab = activeTabBtn ? activeTabBtn.getAttribute("data-dialog-tab") : "card";
-    pendingGameCardRestore = { activeTab: activeTab, drafts: new Map(), addedRows: [] };
+    pendingGameCardRestore = {
+      targetKind: form.querySelector('input[name="target_kind"]')?.value || "",
+      targetID: form.querySelector('input[name="target_id"]')?.value || "",
+      activeTab: activeTab,
+      drafts: new Map(),
+      addedRows: [],
+    };
   });
 
   document.addEventListener("card-conflict:afterswap", function () {

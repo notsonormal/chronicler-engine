@@ -107,6 +107,9 @@ test("Context shows ordered window segments, companion meters, forecast notice, 
   await expect(page.locator("#context-memory-meter")).toContainText("est. tokens");
   await expect(page.locator("#context-memory-meter")).toContainText("Summaries of older Messages");
 
+  await expect(page.locator("#context-edit-persona")).toBeVisible();
+  await expect(page.locator("#context-edit-character-alec")).toBeVisible();
+
   const forbidden = await page.locator('#context-tab [data-part="context"]').evaluate((panel) => {
     const inputs = panel.querySelectorAll("input, textarea, select").length;
     const buttons = Array.from(panel.querySelectorAll("button")).map((b) => b.textContent?.trim() ?? "");
@@ -114,8 +117,10 @@ test("Context shows ordered window segments, companion meters, forecast notice, 
   });
   expect(forbidden.inputs).toBe(0);
   for (const label of forbidden.buttons) {
-    expect(label).not.toMatch(/\b(Edit|Save|Cancel|Undo|Reset|Filter|Search|Hide)\b/i);
+    expect(label).not.toMatch(/\b(Save|Cancel|Undo|Reset|Filter|Search|Hide)\b/i);
   }
+  await page.locator("#context-mode-sent").click();
+  await expect(page.locator("#context-tab .context-item-edit-btn")).toHaveCount(0);
 });
 
 // [docs/specs/browser_context.md] SCENARIO: 2
@@ -443,16 +448,15 @@ test("changing a Character card after a call keeps old text in Last prompt sent 
   await sendAction(page, "Speak with Alec.");
   await pollUntilReady(page);
 
-  await page.locator("#sidebar-characters-btn").click();
+  await openContextTab(page);
+  await page.locator("#context-edit-character-alec").click();
   const dialog = page.locator("#edit-dialog");
   await expect(dialog).toBeVisible();
-  await dialog.locator("#game-character-open-alec").click();
   await expect(dialog.locator("#edit-dialog-title")).toHaveText("Alec");
   await dialog.locator("#game-card-description").fill("Alec now wears a crimson cloak.");
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
 
-  await openContextTab(page);
   const nextAlec = page.locator("#ctx-character-alec");
   await nextAlec.locator("summary").click();
   await expect(nextAlec).toContainText("Alec now wears a crimson cloak.");
@@ -482,13 +486,14 @@ test("Retry and SwitchSwipe back to Swipe 0 shows Swipe 0's call in Last prompt 
   await sendAction(page, "Observe the courtyard.");
   await pollUntilReady(page);
 
-  await page.locator("#sidebar-characters-btn").click();
+  await openContextTab(page);
+  await page.locator("#context-edit-character-alec").click();
   const dialog = page.locator("#edit-dialog");
   await expect(dialog).toBeVisible();
-  await dialog.locator("#game-character-open-alec").click();
   await dialog.locator("#game-card-description").fill("Alec holds a brass key on retry.");
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
+  await page.locator('[data-tab="game"]').click();
 
   const lastNarration = page.locator("#story-log .log-entry.narration").last();
   await lastNarration.locator('.swipe-btn[aria-label="Retry"]').click();
