@@ -67,7 +67,6 @@ func (m *Model) Queued() int {
 	return n
 }
 
-// Unused gives the kind of each queued reply that no call has taken.
 func (m *Model) Unused() []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()

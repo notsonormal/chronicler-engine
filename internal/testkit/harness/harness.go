@@ -94,8 +94,7 @@ type App struct {
 	Store      ports.Store
 	Faults     *Faults
 	Game       ident.GameID
-	// Commits counts the committed writes of the store.
-	Commits atomic.Int64
+	Commits    atomic.Int64
 	// DataDirs[0] is pre-seeded with images/a.png at /data/images/a.png.
 	DataDirs      []string
 	Env           map[string]string

@@ -219,7 +219,6 @@ func (e *Engine) memoryBefore(j *job) bool {
 	}
 }
 
-// saveChunk records a Story memory call, saves what it wrote, and reports whether both worked.
 // Caller holds e.mu.
 func (e *Engine) saveChunk(j *job, plan jobspec.MemoryPlan, res jobspec.MemoryWriteResult, ok bool, callErr error) bool {
 	e.called(j, jobspec.RoleStoryMemory, res.Log, callErr)
@@ -755,7 +754,7 @@ func (e *Engine) endJob(j *job) bool {
 	return saved
 }
 
-// saveFailure reports whether the line could be saved. Caller holds e.mu.
+// Caller holds e.mu.
 func (e *Engine) saveFailure(ctx context.Context, g *gameState, job string, line *jobspec.FailureLine) bool {
 	err := e.update(ctx, g, func(tx jobspec.Tx) error { return tx.SetFailure(ctx, g.id, line) })
 	if err != nil {

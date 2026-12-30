@@ -90,7 +90,6 @@ func turnTextCheckOn(a fullApp) {
 	}
 }
 
-// noIssues is a text checker that finds every text correct.
 type noIssues struct{}
 
 func (noIssues) Check(context.Context, string, settings.TextCheckMode, []string) (ports.TextCheckResult, error) {

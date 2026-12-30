@@ -134,7 +134,7 @@ func (e *Engine) Failure(ctx context.Context, game jobspec.GameID) (jobspec.Fail
 	return *line, true
 }
 
-// failureOf gives the failure line of the Game. When the Game cannot be read, the line says so.
+// When the Game cannot be read, the failure line says so.
 func (e *Engine) failureOf(ctx context.Context, game jobspec.GameID) (line *jobspec.FailureLine, unread bool) {
 	rec, err := e.store.Game(ctx, game)
 	if err != nil {

@@ -108,7 +108,6 @@ func (a fullApp) partURI(name string) string {
 	return "/screen?parts=" + name
 }
 
-// eachPart gives the HTML of every part of the screen, by the name of the part.
 func (a fullApp) eachPart() map[string]string {
 	a.T.Helper()
 	parts := map[string]string{}
@@ -132,7 +131,6 @@ func selectionURI(selection string) string {
 	return "/screen?parts=worlds&worlds_selection=" + url.QueryEscape(selection)
 }
 
-// eachWorldsSelection gives the HTML of the Worlds part for each item that the player can select in it.
 func (a fullApp) eachWorldsSelection() map[string]string {
 	a.T.Helper()
 	views := map[string]string{}
@@ -154,7 +152,6 @@ func (a fullApp) eachWorldsSelection() map[string]string {
 	return views
 }
 
-// screenRequest is one GET or POST that the screen makes to show something.
 type screenRequest struct{ method, uri string }
 
 func (a fullApp) send(r screenRequest) *httptest.ResponseRecorder {
@@ -164,7 +161,6 @@ func (a fullApp) send(r screenRequest) *httptest.ResponseRecorder {
 	return a.Get(r.uri)
 }
 
-// eachDialog gives the HTML of every dialog that a control on the screen opens, by its request.
 func (a fullApp) eachDialog() map[screenRequest]string {
 	a.T.Helper()
 	dialogs := map[screenRequest]string{}

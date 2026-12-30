@@ -99,7 +99,7 @@ func CheckCoverage(in CoverageInput) Coverage {
 	var cov Coverage
 	problem := func(format string, args ...any) { cov.Problems = append(cov.Problems, fmt.Sprintf(format, args...)) }
 
-	declared := map[string]map[string]bool{} // spec -> ids
+	declared := map[string]map[string]bool{}
 	for spec, text := range in.Specs {
 		declared[spec] = map[string]bool{}
 		lines := map[string][]int{}
@@ -117,7 +117,7 @@ func CheckCoverage(in CoverageInput) Coverage {
 		cov.Declared += len(declared[spec])
 	}
 
-	tagged := map[string]map[string][]tag{} // spec -> id -> tags
+	tagged := map[string]map[string][]tag{}
 	var paths []string
 	for path := range in.Tests {
 		paths = append(paths, path)

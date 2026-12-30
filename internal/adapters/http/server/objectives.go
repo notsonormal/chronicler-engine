@@ -82,7 +82,6 @@ func (s *server) undoWorld(w http.ResponseWriter, r *http.Request) {
 	s.writeStoryNote(w, r, worldKey, func(world.World) string { return views.UndoneNote(edited, restored) })
 }
 
-// writeStoryNote answers a saved edit with one line for the person, or with nothing.
 func (s *server) writeStoryNote(w http.ResponseWriter, r *http.Request, worldKey ident.WorldKey, note func(world.World) string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)

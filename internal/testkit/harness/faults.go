@@ -62,7 +62,6 @@ func (p *Pause) Entered() <-chan struct{} { return p.entered }
 
 func (p *Pause) Release() { close(p.release) }
 
-// Single-shot: pauses only the next call until Release.
 func (f *Faults) PauseNext(method string) *Pause {
 	mustKnow(method)
 	f.mu.Lock()
@@ -80,7 +79,6 @@ func (f *Faults) Fail(method string, err error) { f.FailAfter(method, 0, err) }
 // FailAfter lets n calls pass and fails every later one until Heal.
 func (f *Faults) FailAfter(method string, n int, err error) { f.plant(method, n, false, err) }
 
-// FailOnceAfter lets n calls pass and fails only the next one.
 func (f *Faults) FailOnceAfter(method string, n int, err error) { f.plant(method, n, true, err) }
 
 func (f *Faults) plant(method string, n int, once bool, err error) {
