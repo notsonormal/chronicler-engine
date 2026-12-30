@@ -214,7 +214,7 @@ function planFocusAfterLoad(part) {
 function focusFirstControlIn(row) {
   for (const control of row.querySelectorAll(SCREEN_FOCUSABLE)) {
     if (control.disabled) continue;
-    control.focus();
+    control.focus({ preventScroll: true });
     if (document.activeElement === control) return true;
   }
   return false;
@@ -231,7 +231,7 @@ function applyFocusPlan(part, plan) {
     }
   }
   if (!part.hasAttribute("tabindex")) part.setAttribute("tabindex", "-1");
-  part.focus();
+  part.focus({ preventScroll: true });
 }
 
 function forgetScreenStamp() {

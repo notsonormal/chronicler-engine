@@ -15,11 +15,17 @@ function scheduleNoticeClear(element, onClear, delayMs) {
 let editState = null;
 
 function autoResizeTextarea(textarea) {
+  const log = storyLogRoot();
+  const beforeScrollTop = log ? log.scrollTop : 0;
   textarea.style.height = "auto";
   // `box-sizing: border-box` excludes the border from `height`, so add it
   // back or the textarea overflows and grows its own scrollbar.
   const border = textarea.offsetHeight - textarea.clientHeight;
   textarea.style.height = textarea.scrollHeight + border + "px";
+  if (log) {
+    log.scrollTop = beforeScrollTop;
+    recordStoryLogGeometry(log);
+  }
 }
 
 // The edit lock sits on the root because a load morphs only its children.
@@ -54,7 +60,14 @@ document.addEventListener(
 
 function showEditForm(id) {
   if (editState !== null) return;
-  editState = { id: id, text: null };
+  const log = storyLogRoot();
+  const wasPinned = !!log && (storyLogPinnedToBottom || storyLogIsAtBottom(log));
+  editState = {
+    id: id,
+    text: null,
+    pinnedToBottom: wasPinned,
+    focusScrollTop: null,
+  };
   const entry = document.querySelector(`[data-id="${id}"]`);
   if (entry) {
     const textSpan = entry.querySelector(".text");
@@ -90,7 +103,14 @@ function showEditForm(id) {
     entry.setAttribute("data-editing", "");
     entry.setAttribute("data-draft-game", screenRoot.dataset.game || "");
     lockEditing();
+    const beforeFocusScrollTop = log ? log.scrollTop : null;
     textarea.focus();
+    if (log) {
+      if (beforeFocusScrollTop !== null && log.scrollTop !== beforeFocusScrollTop) {
+        editState.focusScrollTop = log.scrollTop;
+      }
+      recordStoryLogGeometry(log);
+    }
   }
 }
 
@@ -108,13 +128,20 @@ function clearEditState() {
 
 function revertEdit() {
   if (editState === null) return;
+  const wasPinned = editState.pinnedToBottom;
   const entry = document.querySelector(`[data-id="${editState.id}"]`);
   if (entry) {
     const textSpan = entry.querySelector(".text");
     textSpan.innerHTML = editState.text;
   }
+  setStoryLogPinnedToBottom(wasPinned);
   clearEditState();
   unlockEditing();
+  const log = storyLogRoot();
+  if (log) {
+    if (wasPinned) returnStoryLogToItsBottom(log);
+    recordStoryLogGeometry(log);
+  }
 }
 
 function cancelEdit() {
@@ -123,7 +150,7 @@ function cancelEdit() {
   revertEdit();
   const entry = document.querySelector(`[data-id="${entryId}"]`);
   const editBtn = entry ? entry.querySelector(".edit-btn") : null;
-  if (editBtn) editBtn.focus();
+  if (editBtn) editBtn.focus({ preventScroll: true });
 }
 
 // The lock of a done Save is released only once the screen shows the saved entry, so a
@@ -136,6 +163,8 @@ function onEditSaved(event) {
     revertEdit();
     return;
   }
+  const wasPinned = editState.pinnedToBottom;
+  setStoryLogPinnedToBottom(wasPinned);
   clearEditState();
   afterScreenShows(answer.stamp).then(unlockEditing);
 }
@@ -165,7 +194,11 @@ function focusAfterLogDelete() {
   const landing =
     (lastEntry && lastEntry.querySelector(".edit-btn")) ||
     document.getElementById("command-input");
-  if (landing) landing.focus();
+  if (landing) landing.focus({ preventScroll: true });
+  const log = storyLogRoot();
+  if (log && storyLogPinnedToBottom && editState === null) {
+    returnStoryLogToItsBottom(log);
+  }
 }
 
 function onMessageDeleted(event) {
@@ -178,6 +211,7 @@ const STORY_LOG_BOTTOM_SLACK_PX = 8;
 let storyLogSwapStart = null;
 let storyLogPinnedToBottom = false;
 let storyLogLastFollowPosition = null;
+let storyLogGeometry = null;
 
 // The attribute tells the stylesheet when the follow owns the log's position. It sits on
 // the root because a load morphs only its children.
@@ -194,25 +228,13 @@ function storyLogIsAtBottom(log) {
   );
 }
 
-function storyLogLastSavedEntryId(log) {
-  const entries = log.querySelectorAll(".log-entry[data-id]");
-  if (!entries.length) return null;
-  const raw = entries[entries.length - 1].getAttribute("data-id");
-  if (!raw) return null;
-  const id = Number(raw);
-  return Number.isFinite(id) ? id : null;
-}
-
-function storyLogShowsMemoryLine(log) {
-  return !!log.querySelector(".story-memory-line");
-}
-
-function storyLogPendingEntryCount(log) {
-  return log.querySelectorAll(".log-entry[data-pending]").length;
-}
-
-function storyLogEntriesHeight(log) {
-  return log.querySelector('[data-part="story-log"]').scrollHeight;
+function recordStoryLogGeometry(log) {
+  storyLogGeometry = {
+    clientWidth: log.clientWidth,
+    clientHeight: log.clientHeight,
+    scrollHeight: log.scrollHeight,
+    scrollTop: log.scrollTop,
+  };
 }
 
 function storyLogCanScroll(log) {
@@ -225,8 +247,10 @@ function storyLogCanScroll(log) {
 const STORY_LOG_FOLLOW_TIMEOUT_MS = 1000;
 
 function storyLogWriteBottom(log) {
+  const before = log.scrollTop;
   log.scrollTop = log.scrollHeight;
-  storyLogLastFollowPosition = log.scrollTop;
+  if (log.scrollTop !== before) storyLogLastFollowPosition = log.scrollTop;
+  recordStoryLogGeometry(log);
 }
 
 function followStoryLogBottom(log) {
@@ -235,7 +259,7 @@ function followStoryLogBottom(log) {
   if (storyLogCanScroll(log)) return;
   const deadline = performance.now() + STORY_LOG_FOLLOW_TIMEOUT_MS;
   const retry = () => {
-    if (editState !== null) return;
+    if (editState !== null || !storyLogPinnedToBottom) return;
     if (storyLogCanScroll(log)) {
       storyLogWriteBottom(log);
       return;
@@ -255,9 +279,39 @@ function pinStoryLogToItsScrollPosition(evt) {
   // that one event, so a player who later lands on the position of an old follow scrolls
   // the log and does not pin it. A player who comes back to the end pins it again, even
   // when the log has not grown.
-  const writesTheFollow = log.scrollTop === storyLogLastFollowPosition;
-  if (writesTheFollow) storyLogLastFollowPosition = null;
-  setStoryLogPinnedToBottom(storyLogIsAtBottom(log) || writesTheFollow);
+  const writesTheFollow =
+    storyLogLastFollowPosition !== null &&
+    log.scrollTop === storyLogLastFollowPosition;
+  storyLogLastFollowPosition = null;
+  if (editState !== null) {
+    const matchesFocusScroll =
+      editState.focusScrollTop !== null &&
+      log.scrollTop === editState.focusScrollTop;
+    editState.focusScrollTop = null;
+    if (matchesFocusScroll) {
+      recordStoryLogGeometry(log);
+      return;
+    }
+  }
+  const wasPinned =
+    editState !== null ? editState.pinnedToBottom : storyLogPinnedToBottom;
+  const atBottom = storyLogIsAtBottom(log);
+  const last = storyLogGeometry;
+  const layoutChanged =
+    !!last &&
+    (log.clientWidth !== last.clientWidth ||
+      log.clientHeight !== last.clientHeight ||
+      log.scrollHeight > last.scrollHeight);
+  const keptByLayout =
+    wasPinned &&
+    last !== null &&
+    log.scrollTop >= last.scrollTop &&
+    (layoutChanged || log.scrollTop === last.scrollTop);
+  const pinned = atBottom || writesTheFollow || keptByLayout;
+  if (editState !== null) editState.pinnedToBottom = pinned;
+  setStoryLogPinnedToBottom(pinned);
+  recordStoryLogGeometry(log);
+  if (editState === null && pinned && !atBottom) returnStoryLogToItsBottom(log);
 }
 
 // A write that moves nothing raises no scroll event, so it would leave the follow position
@@ -285,12 +339,9 @@ document.addEventListener("screen:beforemorph", function (evt) {
   const log = storyLogRoot();
   if (!log || !evt.detail.parts.includes("story-log")) return;
   storyLogSwapStart = {
-    atBottom: storyLogIsAtBottom(log),
-    entriesHeight: storyLogEntriesHeight(log),
-    lastSavedEntryId: storyLogLastSavedEntryId(log),
-    memoryLine: storyLogShowsMemoryLine(log),
-    pendingEntries: storyLogPendingEntryCount(log),
+    wasPinned: storyLogPinnedToBottom || storyLogIsAtBottom(log),
   };
+  recordStoryLogGeometry(log);
 });
 
 document.addEventListener("screen:loaded", function (evt) {
@@ -298,30 +349,24 @@ document.addEventListener("screen:loaded", function (evt) {
   storyLogSwapStart = null;
   const log = storyLogRoot();
   if (!start || !log || !evt.detail.parts.includes("story-log")) return;
-  if (editState !== null) return;
-  const lastSavedEntryId = storyLogLastSavedEntryId(log);
-  const addsSavedEntry =
-    lastSavedEntryId !== null &&
-    (start.lastSavedEntryId === null || lastSavedEntryId > start.lastSavedEntryId);
-  const addsMemoryLine = !start.memoryLine && storyLogShowsMemoryLine(log);
-  const addsPendingEntry = storyLogPendingEntryCount(log) > start.pendingEntries;
-  if (start.atBottom && (addsSavedEntry || addsMemoryLine || addsPendingEntry)) {
+  if (editState !== null) {
+    recordStoryLogGeometry(log);
+    return;
+  }
+  if (start.wasPinned) {
     followStoryLogBottom(log);
     return;
   }
-  // A swipe, a saved edit or a retrigger can load longer text without a follow, moving
-  // the end below the player; a load that changed only the Options leaves the entries
-  // height alone and keeps the pin.
-  setStoryLogPinnedToBottom(
-    storyLogIsAtBottom(log) ||
-      (start.atBottom && storyLogEntriesHeight(log) <= start.entriesHeight)
-  );
+  setStoryLogPinnedToBottom(storyLogIsAtBottom(log));
+  recordStoryLogGeometry(log);
 });
 
 document.addEventListener("screen:cleared", function () {
   editState = null;
   setStoryLogPinnedToBottom(false);
   storyLogLastFollowPosition = null;
+  storyLogSwapStart = null;
+  storyLogGeometry = null;
   unlockEditing();
 });
 
@@ -331,8 +376,10 @@ document.addEventListener("screen:cleared", function () {
 const storyLogRootElement = storyLogRoot();
 if (storyLogRootElement) {
   const keepBottom = function () {
-    if (!storyLogPinnedToBottom || editState !== null) return;
-    returnStoryLogToItsBottom(storyLogRootElement);
+    if (storyLogPinnedToBottom && editState === null) {
+      returnStoryLogToItsBottom(storyLogRootElement);
+    }
+    recordStoryLogGeometry(storyLogRootElement);
   };
   const observer = new ResizeObserver(keepBottom);
   observer.observe(storyLogRootElement);
