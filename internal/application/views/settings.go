@@ -47,6 +47,7 @@ type SettingsPanel struct {
 
 type ConnectionForm struct {
 	Editing           bool
+	ID                string
 	Name              string
 	Providers         []ChoiceOption
 	Model             string
@@ -55,7 +56,7 @@ type ConnectionForm struct {
 	MaxOutputTokens   string
 	CallTimeoutSecs   string
 	ReasoningEfforts  []ChoiceOption
-	APIKey            string
+	HasAPIKey         bool
 	BaseURL           string
 	SingleUserMessage bool
 	ProviderOrder     string
@@ -213,6 +214,7 @@ func buildConnectionForm(conn *settings.Connection) ConnectionForm {
 	}
 	return ConnectionForm{
 		Editing:           true,
+		ID:                string(conn.ID),
 		Name:              conn.Name,
 		Providers:         providers,
 		Model:             conn.Model,
@@ -221,7 +223,7 @@ func buildConnectionForm(conn *settings.Connection) ConnectionForm {
 		MaxOutputTokens:   formatPositiveInt(conn.MaxOutputTokens),
 		CallTimeoutSecs:   formatPositiveInt(conn.CallTimeoutSecs),
 		ReasoningEfforts:  efforts,
-		APIKey:            conn.APIKey,
+		HasAPIKey:         strings.TrimSpace(conn.APIKey) != "",
 		BaseURL:           conn.BaseURL,
 		SingleUserMessage: conn.SingleUserMessage,
 		ProviderOrder:     strings.Join(conn.ProviderOrder, ", "),

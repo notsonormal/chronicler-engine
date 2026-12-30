@@ -101,7 +101,10 @@ func (r *Reader) pending(ctx context.Context, id ident.GameID, msgs []story.Mess
 	return r.engine.Pending(ctx, id)
 }
 
-type Header struct{ Line string }
+type Header struct {
+	Line       string
+	ShowLogout bool
+}
 
 // Falls back to a short line when there is no Game or it cannot be read, so the rest of the
 // screen still loads.

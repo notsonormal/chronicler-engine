@@ -254,10 +254,12 @@ func connectionTestResult(res appsettings.TestResult, err error, popoverID strin
 
 func connectionInputFromForm(form url.Values) appsettings.ConnectionInput {
 	return appsettings.ConnectionInput{
+		ConnectionID:      strings.TrimSpace(form.Get("conn_id")),
 		Name:              form.Get("conn_name"),
 		Provider:          form.Get("conn_provider"),
 		Model:             form.Get("conn_model"),
 		APIKey:            form.Get("conn_api_key"),
+		ClearAPIKey:       formBool(form.Get("clear_api_key")),
 		BaseURL:           form.Get("conn_base_url"),
 		MaxContextTokens:  form.Get("conn_max_context_tokens"),
 		MaxHistoryTokens:  form.Get("conn_max_history_tokens"),

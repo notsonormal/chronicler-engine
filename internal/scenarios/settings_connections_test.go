@@ -1,6 +1,8 @@
 package scenarios_test
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -688,5 +690,133 @@ func TestFormTestHandsTypedMaxOutputAndTimeoutToProvider(t *testing.T) {
 	}
 	if len(storedSettings(t, a).Connections) != 1 {
 		t.Fatalf("form test saved a connection")
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 57
+func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
+	t.Parallel()
+	const keySentinel = "example-key-do-not-echo"
+	cfg := singleConnSettings("secret-conn", "Secret Conn", "mock-model")
+	cfg.Connections[0].Provider = settings.ProviderOpenRouter
+	cfg.Connections[0].APIKey = keySentinel
+	a := appWithSettings(t, cfg)
+
+	editForm := getHTML(t, a, "/fragment/connections/secret-conn/edit")
+	if !strings.Contains(editForm, "API key stored") {
+		t.Fatalf("edit form missing stored-key indicator: %s", editForm)
+	}
+	if !strings.Contains(editForm, `id="conn_api_key" name="conn_api_key" value=""`) {
+		t.Fatalf("edit form did not render empty api key input: %s", editForm)
+	}
+	if !strings.Contains(editForm, `name="clear_api_key"`) {
+		t.Fatalf("edit form missing clear_api_key control: %s", editForm)
+	}
+	if strings.Contains(editForm, keySentinel) {
+		t.Fatalf("edit form leaked stored API key: %s", editForm)
+	}
+
+	replacer := strings.NewReplacer(
+		"{id}", "secret-conn",
+		"{key}", "tower",
+		"{world_key}", "tower",
+		"{trigger_key}", "t1",
+		"{hash}", "deadbeef",
+		"{index}", "0",
+		"{file...}", "app.js",
+	)
+	for _, route := range a.Handler.Routes {
+		target := replacer.Replace(route.Pattern)
+		switch route.Pattern {
+		case "/{$}":
+			target = "/"
+		case "/data/images/":
+			target = "/data/images/a.png"
+		case "/screen":
+			target = "/screen?parts=header,failure-banner,story-log,visual-sidebar,options-dock,more-actions-control,send-control,autoplay-start-control,autoplay-controls,status-display,settings,prompt-presets,worlds,games,llm-messages"
+		case "/fragment/games/{id}/settings", "/games/{id}/settings", "/games/{id}/switch", "/games/{id}/delete":
+			target = strings.ReplaceAll(route.Pattern, "{id}", a.Game.String())
+		case "/fragment/message/{id}/room", "/message/{id}/swipe/{index}", "/message/{id}/room", "/history/{id}":
+			target = strings.ReplaceAll(strings.ReplaceAll(route.Pattern, "{id}", "1"), "{index}", "0")
+		}
+		var rec *httptest.ResponseRecorder
+		if route.Method == http.MethodPost {
+			rec = a.Post(target, nil)
+		} else {
+			rec = httptest.NewRecorder()
+			a.Handler.ServeHTTP(rec, httptest.NewRequest(route.Method, target, nil))
+		}
+		if strings.Contains(rec.Body.String(), keySentinel) {
+			t.Fatalf("%s %s leaked stored API key in response body", route.Method, target)
+		}
+	}
+
+	formTestRec := a.Post("/connections/test", connForm("Secret Conn", "openrouter", "mock-model", "conn_id", "secret-conn"))
+	if strings.Contains(formTestRec.Body.String(), keySentinel) {
+		t.Fatalf("POST /connections/test leaked stored API key: %s", formTestRec.Body.String())
+	}
+	badEditRec := a.Post("/connections/secret-conn/edit", connForm("Secret Conn", "bogus_provider", "mock-model", "conn_id", "secret-conn"))
+	if badEditRec.Code != http.StatusBadRequest || strings.Contains(badEditRec.Body.String(), keySentinel) {
+		t.Fatalf("bad POST /connections/secret-conn/edit = %d leaked key or unexpected status: %s", badEditRec.Code, badEditRec.Body.String())
+	}
+	conflictEditRec := a.Post("/connections/secret-conn/edit", connForm("Secret Conn", "openrouter", "mock-model", "conn_id", "secret-conn", "conn_api_key", "replacement", "clear_api_key", "true"))
+	if conflictEditRec.Code != http.StatusBadRequest || strings.Contains(conflictEditRec.Body.String(), keySentinel) {
+		t.Fatalf("conflicting POST /connections/secret-conn/edit = %d leaked key or unexpected status: %s", conflictEditRec.Code, conflictEditRec.Body.String())
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 58
+func TestEmptyAPIKeyFieldKeepsStoredKeyOnEditAndFormTest(t *testing.T) {
+	t.Parallel()
+	const storedKey = "example-kept-key"
+	cfg := singleConnSettings("kept-conn", "Kept", "mock-model")
+	cfg.Connections[0].APIKey = storedKey
+	a := appWithSettings(t, cfg, harness.NoGame())
+
+	postExpectEmpty200(t, a, "/connections/kept-conn/edit", connForm("Kept", "mock", "mock-model-2"))
+	if got := storedConnection(t, a, "kept-conn"); got.Model != "mock-model-2" || got.APIKey != storedKey {
+		t.Fatalf("after empty-key edit = %+v, want APIKey=%q", got, storedKey)
+	}
+
+	testRec := a.Post("/connections/test", connForm("Kept", "mock", "mock-model-2", "conn_id", "kept-conn"))
+	if testRec.Code != http.StatusOK {
+		t.Fatalf("POST /connections/test = %d: %s", testRec.Code, testRec.Body.String())
+	}
+	reqs := a.Model.Requests()
+	if len(reqs) != 1 || reqs[0].APIKey != storedKey {
+		t.Fatalf("form test APIKey = %+v, want %q", reqs, storedKey)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 59
+func TestClearStoredAPIKeyRemovesKeyAndRejectsSimultaneousReplacement(t *testing.T) {
+	t.Parallel()
+	const storedKey = "example-clearable-key"
+	cfg := singleConnSettings("clear-conn", "Clearable", "mock-model")
+	cfg.Connections[0].APIKey = storedKey
+	a := appWithSettings(t, cfg, harness.NoGame())
+
+	conflict := postExpect400(t, a, "/connections/clear-conn/edit", connForm(
+		"Clearable", "mock", "mock-model",
+		"conn_api_key", "example-new-key",
+		"clear_api_key", "true",
+	))
+	if !strings.Contains(conflict, "not both") {
+		t.Fatalf("conflict error = %q", conflict)
+	}
+	if got := storedConnection(t, a, "clear-conn").APIKey; got != storedKey {
+		t.Fatalf("conflict mutated stored APIKey to %q", got)
+	}
+
+	postExpectEmpty200(t, a, "/connections/clear-conn/edit", connForm(
+		"Clearable", "mock", "mock-model",
+		"clear_api_key", "true",
+	))
+	if got := storedConnection(t, a, "clear-conn").APIKey; got != "" {
+		t.Fatalf("stored APIKey after clear = %q, want empty", got)
+	}
+	editForm := getHTML(t, a, "/fragment/connections/clear-conn/edit")
+	if strings.Contains(editForm, "API key stored") || strings.Contains(editForm, `name="clear_api_key"`) {
+		t.Fatalf("edit form after clear still shows stored-key controls: %s", editForm)
 	}
 }

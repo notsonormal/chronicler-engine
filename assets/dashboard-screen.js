@@ -49,6 +49,10 @@ async function readGoodAnswer(label, send) {
   }
   clearUnreachable();
   if (!answer.response.ok) {
+    if (answer.response.status === 401) {
+      window.location.href = answer.response.headers.get("HX-Redirect") || "/login";
+      return null;
+    }
     showScreenFailure(label, answer.response, answer.body);
     return null;
   }

@@ -126,6 +126,7 @@ type options struct {
 	log           *slog.Logger
 	extraDataDirs []string
 	storePrompts  *bool
+	env           map[string]string
 }
 
 type Option func(*options)
@@ -175,6 +176,15 @@ func WithStorePrompts(store bool) Option {
 	return func(o *options) { o.storePrompts = &store }
 }
 
+func WithEnv(key, value string) Option {
+	return func(o *options) {
+		if o.env == nil {
+			o.env = map[string]string{}
+		}
+		o.env[key] = value
+	}
+}
+
 // Call it inside a synctest bubble when the test runs a model call past a timeout.
 func New(t *testing.T, opts ...Option) *App {
 	t.Helper()
@@ -195,9 +205,13 @@ func New(t *testing.T, opts ...Option) *App {
 	if log == nil {
 		log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
+	envMap := map[string]string{}
+	for k, v := range o.env {
+		envMap[k] = v
+	}
 	a := &App{
 		T: t, Model: mock.New(), Faults: &Faults{},
-		Env: map[string]string{}, clock: clock,
+		Env: envMap, clock: clock,
 		textChecker:   o.textChecker,
 		autoplayPause: o.autoplayPause,
 		extraObs:      o.extraObs,

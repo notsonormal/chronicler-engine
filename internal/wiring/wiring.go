@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/auth"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/server"
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
@@ -154,6 +155,10 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		engine.Close()
 		return nil, err
 	}
+	guard := auth.New(auth.Config{
+		Password: env("CHRONICLER_PASSWORD"),
+		Clock:    clock.Now,
+	})
 	handler := server.New(server.Deps{
 		Ledger:             ledger,
 		Games:              gameService,
@@ -173,6 +178,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		DataDirs:           deps.DataDirs,
 		ResolveStaticImage: datafiles.ResolveStaticImage,
 		Log:                log,
+		Auth:               guard,
 	})
 	return &App{
 		Handler:     handler,

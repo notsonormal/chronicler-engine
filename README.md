@@ -57,17 +57,18 @@ go run ./cmd/chronicler
 
 The server opens the last Game you had open. When no saved Game can open, it makes a new Game in `death_flag`.
 It keeps the database in `db/chronicler.sqlite` and creates the folder.
-Open `http://127.0.0.1:3000/` in a desktop browser, or `http://<host name>:3000/` from another computer on your network.
+By default it listens on `127.0.0.1:3000` (connections from this computer only): open `http://127.0.0.1:3000/` in a desktop browser.
 
-The server has no login: anyone who can reach the port can play, change settings, and use your API keys to make calls.
-To accept connections from this computer only, start it with `-addr 127.0.0.1:3000`.
+To protect the instance with a password, set `CHRONICLER_PASSWORD` in the environment or `.env`.
+When `CHRONICLER_PASSWORD` is set, every route except `/login` and `/health` requires signing in.
+The server refuses to start on a non-loopback address (such as `-addr 0.0.0.0:3000`) without `CHRONICLER_PASSWORD`, unless `allow_unauthenticated_network: true` is set in a Server config (or a browser-only storage mode is used).
 
 ### Server Flags
 
 | Flag | Default | Purpose |
 | --- | --- | --- |
 | `-config` | empty | Path to a JSON Server config file. Explicitly passed CLI flags override values from the file. |
-| `-addr` | `0.0.0.0:3000` | Address and port to listen on. `0.0.0.0` accepts connections from other computers. |
+| `-addr` | `127.0.0.1:3000` | Address and port to listen on. Non-loopback addresses (such as `0.0.0.0:3000`) require `CHRONICLER_PASSWORD` or `allow_unauthenticated_network: true`. |
 | `-data` | `data` | Folder containing authored Worlds, Characters, Personas, presets, `settings.json`, and `images/`. Overrides `data_dirs` from a Server config. |
 | `-db` | `db/chronicler.sqlite` | Path to the SQLite database file. Its folder is created when missing. |
 | `-world` | empty | World key that limits the boot Game to that World. Empty allows any World. The start stops when a new Game needs a World that does not exist. |
@@ -82,6 +83,7 @@ A start without `-config` behaves identically to using the default flags.
 Supported fields (all optional; unknown fields stop startup):
 
 - `address`: Listen address (`host:port`).
+- `allow_unauthenticated_network`: Boolean allowing non-loopback listening without `CHRONICLER_PASSWORD` (defaults to `false`).
 - `storage_mode`: Storage backend (`"sqlite"` is supported).
 - `database`: Path to the SQLite database file. Relative paths resolve against the current working directory.
 - `data_dirs`: Ordered list of data folders loaded together as shipped data. Images under `images/` in every folder are served at `/data/images/` in order. Relative paths resolve against the current working directory. Extra folders may hold only Worlds (with Characters, World Personas, and `images/`) without `settings.json` or `prompt_presets/`. Duplicate World keys, Persona keys, Preset IDs, or `settings.json` across folders stop startup and name both paths.

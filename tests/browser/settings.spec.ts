@@ -223,3 +223,47 @@ test("turning Stop storing prompts on confirms deleting stored prompts, supports
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect.poll(() => savedFlagContent(page, "prompt-storage-status")).toBe('"Saved"');
 });
+
+// [docs/specs/browser_settings.md] SCENARIO: 7
+test("Edit Connection never echoes a stored API key, keeps it on empty save, and clears it with the clear control", async ({
+  page,
+  launch,
+}) => {
+  const sentinelKey = "example-browser-key-do-not-echo";
+  const engine = await launch();
+  const addRes = await page.request.post(engine.url + "/connections/add", {
+    form: {
+      conn_name: "Keyed Conn",
+      conn_provider: "openrouter",
+      conn_model: "openai/gpt-4o-mini",
+      conn_api_key: sentinelKey,
+    },
+  });
+  expect(addRes.ok()).toBe(true);
+
+  await openDashboard(page, engine);
+  await openSettings(page);
+
+  const editButton = page.locator('.connection-row:has(.connection-name:text-is("Keyed Conn")) button:has-text("Edit")');
+  await editButton.click();
+  await expect(page.locator("#edit-dialog .connection-form")).toBeVisible();
+  await expect(page.locator("#conn_api_key_status")).toHaveText("API key stored");
+  await expect(page.locator("#conn_api_key")).toHaveValue("");
+  await expect(page.locator("#clear_api_key")).not.toBeChecked();
+  expect(await page.locator("#edit-dialog").innerHTML()).not.toContain(sentinelKey);
+
+  await page.locator('#edit-dialog button[type="submit"]').click();
+  await expect(page.locator("#edit-dialog")).toBeHidden();
+
+  await editButton.click();
+  await expect(page.locator("#conn_api_key_status")).toHaveText("API key stored");
+  await expect(page.locator("#conn_api_key")).toHaveValue("");
+
+  await page.locator("#clear_api_key").check();
+  await page.locator('#edit-dialog button[type="submit"]').click();
+  await expect(page.locator("#edit-dialog")).toBeHidden();
+
+  await editButton.click();
+  await expect(page.locator("#conn_api_key_status")).toHaveCount(0);
+  await expect(page.locator("#clear_api_key")).toHaveCount(0);
+});

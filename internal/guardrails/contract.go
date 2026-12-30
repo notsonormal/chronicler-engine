@@ -123,6 +123,16 @@ func DefaultFormContracts() []FormContract {
 			Handlers: []HandlerContract{{Func: "purgeStoredPrompts"}},
 		},
 		{
+			File:     tmpl + "login.html",
+			Marker:   `action="/login"`,
+			Handlers: []HandlerContract{{Func: "loginSubmit"}},
+		},
+		{
+			File:     tmpl + "header.html",
+			Marker:   `action="/logout"`,
+			Handlers: []HandlerContract{{Func: "logout"}},
+		},
+		{
 			File:   tmpl + "settings.html",
 			Marker: `hx-post="{{.FormAction}}"`,
 			// testFormConnection is triggered by the Test button inside this form via hx-include="closest form".

@@ -25,10 +25,12 @@ const (
 )
 
 type ConnectionInput struct {
+	ConnectionID      string
 	Name              string
 	Provider          string
 	Model             string
 	APIKey            string
+	ClearAPIKey       bool
 	BaseURL           string
 	MaxContextTokens  string
 	MaxHistoryTokens  string
@@ -41,6 +43,9 @@ type ConnectionInput struct {
 }
 
 func (in ConnectionInput) ToConnection(id ident.ConnectionID) (settings.Connection, error) {
+	if in.ClearAPIKey && strings.TrimSpace(in.APIKey) != "" {
+		return settings.Connection{}, fmt.Errorf("%w: Enter a new API key or clear the stored one, not both", errtext.ErrInvalidInput)
+	}
 	provider, err := settings.ParseProvider(in.Provider)
 	if err != nil {
 		return settings.Connection{}, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
@@ -178,6 +183,9 @@ func (s *Service) UpdateConnection(ctx context.Context, id ident.ConnectionID, i
 	}
 	if !settings.NameAvailable(cfg.Connections, replacement.Name, id) {
 		return settings.Connection{}, fmt.Errorf("%w: A connection named '%s' already exists", errtext.ErrDuplicateName, replacement.Name)
+	}
+	if replacement.APIKey == "" && !input.ClearAPIKey {
+		replacement.APIKey = cfg.Connections[idx].APIKey
 	}
 	cfg.Connections[idx] = replacement
 	if err := s.store.SaveSettings(ctx, cfg); err != nil {

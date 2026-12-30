@@ -29,6 +29,8 @@ export interface EngineOptions {
   prepareData?: (dataDir: string) => void;
   /** Serves data/images/ themselves instead of the small copies of the run. */
   shippedImages?: boolean;
+  /** Sets CHRONICLER_PASSWORD for the launched engine when provided. */
+  password?: string;
 }
 
 export interface Engine {
@@ -89,7 +91,16 @@ export async function startEngine(script: Script = {}, opts: EngineOptions = {})
   const child = spawn(
     "setpriv",
     ["--pdeathsig", "KILL", "--", binaryPath, ...args],
-    { cwd: dir, env: { ...process.env, ...noProviderKeys, CHRONICLER_EXTRA_DATA_DIRS: "", CHRONICLER_MOCK_SCRIPT: scriptPath } },
+    {
+      cwd: dir,
+      env: {
+        ...process.env,
+        ...noProviderKeys,
+        CHRONICLER_EXTRA_DATA_DIRS: "",
+        CHRONICLER_MOCK_SCRIPT: scriptPath,
+        CHRONICLER_PASSWORD: opts.password ?? "",
+      },
+    },
   );
   let log = "";
   const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));

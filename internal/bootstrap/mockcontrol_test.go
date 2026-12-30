@@ -28,6 +28,7 @@ func runEngine(t *testing.T, mockScript string) string {
 	t.Helper()
 	cfg := config(t)
 	cfg.Addr = "0.0.0.0:0"
+	cfg.AllowUnauthenticatedNetwork = true
 	cfg.DataDirs = []string{mockData(t)}
 	if mockScript != "" {
 		cfg.MockScript = filepath.Join(t.TempDir(), "script.json")

@@ -89,6 +89,7 @@
 <div class="connection-form" data-dialog-form>
 <h2 id="edit-dialog-title">{{if .Editing}}Edit {{.Name}}{{else}}Add Connection{{end}}</h2>
 <form hx-post="{{.FormAction}}" hx-swap="none">
+<input type="hidden" name="conn_id" value="{{.ID}}" />
 <div class="form-group">
 <label for="conn_name">Name</label>
 <input type="text" id="conn_name" name="conn_name" value="{{.Name}}" placeholder="My OpenRouter" />
@@ -127,7 +128,13 @@
 </div>
 <div class="form-group">
 <label for="conn_api_key">API Key</label>
-<input type="password" id="conn_api_key" name="conn_api_key" value="{{.APIKey}}" placeholder="(optional)" />
+{{if and .Editing .HasAPIKey}}
+<span class="connection-key-status" id="conn_api_key_status">API key stored</span>
+<input type="password" id="conn_api_key" name="conn_api_key" value="" placeholder="Leave blank to keep stored key" autocomplete="new-password" />
+<label class="checkbox-label"><input type="checkbox" id="clear_api_key" name="clear_api_key" value="true" />Clear stored API key</label>
+{{else}}
+<input type="password" id="conn_api_key" name="conn_api_key" value="" placeholder="(optional)" autocomplete="new-password" />
+{{end}}
 </div>
 <div class="form-group">
 <label for="conn_base_url">Base URL</label>

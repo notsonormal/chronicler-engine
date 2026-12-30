@@ -20,6 +20,12 @@ const (
 	StorageSQLite StorageMode = "sqlite"
 )
 
+// RequiresNetworkPassword reports whether this storage mode keeps server-side
+// state that requires a password when listening beyond loopback.
+func (m StorageMode) RequiresNetworkPassword() bool {
+	return m != "browser"
+}
+
 func validateStorageMode(mode StorageMode) error {
 	switch mode {
 	case "", StorageSQLite:
@@ -30,13 +36,14 @@ func validateStorageMode(mode StorageMode) error {
 }
 
 type serverConfigDTO struct {
-	Address         *string   `json:"address"`
-	StorageMode     *string   `json:"storage_mode"`
-	Database        *string   `json:"database"`
-	DataDirs        *[]string `json:"data_dirs"`
-	StartingWorld   *string   `json:"starting_world"`
-	StartingPersona *string   `json:"starting_persona"`
-	StorePrompts    *bool     `json:"store_prompts"`
+	Address                     *string   `json:"address"`
+	AllowUnauthenticatedNetwork *bool     `json:"allow_unauthenticated_network"`
+	StorageMode                 *string   `json:"storage_mode"`
+	Database                    *string   `json:"database"`
+	DataDirs                    *[]string `json:"data_dirs"`
+	StartingWorld               *string   `json:"starting_world"`
+	StartingPersona             *string   `json:"starting_persona"`
+	StorePrompts                *bool     `json:"store_prompts"`
 }
 
 // LoadServerConfig reads and validates a JSON Server config at path. Relative
@@ -102,6 +109,9 @@ func LoadServerConfig(path string) (Config, error) {
 			return Config{}, fmt.Errorf("read server config %s: address must not be empty", path)
 		}
 		cfg.Addr = addr
+	}
+	if dto.AllowUnauthenticatedNetwork != nil {
+		cfg.AllowUnauthenticatedNetwork = *dto.AllowUnauthenticatedNetwork
 	}
 	if dto.StorageMode != nil {
 		modeRaw := strings.TrimSpace(*dto.StorageMode)
@@ -224,6 +234,9 @@ func checkNoSecrets(keyPath string, raw json.RawMessage) error {
 }
 
 func isSecretFieldName(keyPath string) bool {
+	if strings.EqualFold(strings.TrimSpace(keyPath), "allow_unauthenticated_network") {
+		return false
+	}
 	last := keyPath
 	if idx := strings.LastIndexByte(last, '.'); idx >= 0 {
 		last = last[idx+1:]

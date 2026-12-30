@@ -1,0 +1,37 @@
+{{define "login"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sign in — Chronicler Engine</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: #14171d; color: #e6ebf2; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; line-height: 1.5; }
+.login-card { width: 100%; max-width: 24rem; background: #1c212b; border: 1px solid #2e3748; border-radius: 0.625rem; padding: 1.75rem; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); }
+.login-title { margin: 0 0 0.25rem; font-size: 1.35rem; font-weight: 600; color: #f3f6fb; }
+.login-subtitle { margin: 0 0 1.25rem; font-size: 0.92rem; color: #9aa7bd; }
+.login-error { margin: 0 0 1rem; padding: 0.65rem 0.8rem; border-radius: 0.4rem; background: rgba(220, 68, 68, 0.14); border: 1px solid rgba(220, 68, 68, 0.45); color: #ffb4b4; font-size: 0.9rem; }
+.login-field { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1rem; }
+.login-field label { font-size: 0.88rem; font-weight: 500; color: #cdd6e5; }
+.login-field input { width: 100%; padding: 0.6rem 0.75rem; border-radius: 0.4rem; border: 1px solid #394458; background: #12161d; color: #f3f6fb; font-size: 0.95rem; }
+.login-field input:focus { outline: 2px solid #58a6ff; outline-offset: 1px; border-color: #58a6ff; }
+.login-submit { width: 100%; padding: 0.65rem 1rem; border: 0; border-radius: 0.4rem; background: #3b82f6; color: #ffffff; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+.login-submit:hover { background: #2563eb; }
+.login-submit:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main class="login-card">
+<h1 class="login-title">Chronicler Engine</h1>
+<p class="login-subtitle">Enter the instance password to continue.</p>
+{{if .Error}}<div class="login-error" role="alert">{{.Error}}</div>{{end}}
+<form method="post" action="/login">
+<div class="login-field">
+<label for="login-password">Password</label>
+<input type="password" id="login-password" name="password" autocomplete="current-password" required autofocus />
+</div>
+<button type="submit" id="login-submit" class="login-submit">Sign in</button>
+</form>
+</main>
+</body>
+</html>{{end}}

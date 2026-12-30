@@ -70,6 +70,10 @@ func (r *Renderer) run(name string, data any) (string, error) {
 
 func (r *Renderer) Header(h views.Header) (string, error) { return r.run("header", h) }
 
+func (r *Renderer) LoginPage(errorMsg string) (string, error) {
+	return r.run("login", struct{ Error string }{Error: errorMsg})
+}
+
 type entryData struct {
 	views.Entry
 	HTML               template.HTML

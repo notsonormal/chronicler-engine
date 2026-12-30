@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/auth"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
@@ -56,10 +57,13 @@ type Deps struct {
 	ResolveStaticImage StaticImageResolver
 	// Log receives HTTP panic, internal error, and refusal diagnostics. Nil discards.
 	Log *slog.Logger
+	// Auth enforces an optional instance password across routes. Nil disables auth.
+	Auth *auth.Guard
 }
 
 type server struct {
 	Deps
+	auth  *auth.Guard
 	log   *slog.Logger
 	etags sync.Map // asset name -> ETag
 	// Embedded files have no time of their own, so every file shares this Last-Modified.
@@ -78,7 +82,11 @@ func New(deps Deps) *Server {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	s := &server{Deps: deps, log: log, modified: time.Now().UTC().Truncate(time.Second)}
+	guard := deps.Auth
+	if guard == nil {
+		guard = auth.New(auth.Config{})
+	}
+	s := &server{Deps: deps, auth: guard, log: log, modified: time.Now().UTC().Truncate(time.Second)}
 	s.parts = s.partRenderers()
 	mux := http.NewServeMux()
 	table := s.routeTable()
@@ -115,8 +123,10 @@ func New(deps Deps) *Server {
 			mux.HandleFunc(other+" "+entry.Pattern, s.methodNotAllowed(entry.Words))
 		}
 	}
+	public := httpkit.RefuseCrossSite(mux)
+	protected := httpkit.StampPosts(deps.Ledger, public)
 	return &Server{
-		Handler: s.observeRequests(httpkit.StampPosts(deps.Ledger, httpkit.RefuseCrossSite(mux))),
+		Handler: s.observeRequests(guard.Protect(protected, public)),
 		Routes:  routes,
 	}
 }
@@ -451,7 +461,9 @@ func (s *server) partRenderers() map[string]partRenderer {
 	}
 	return map[string]partRenderer{
 		"header": func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
-			return s.Renderer.Header(reader.Header(ctx, game, opts.missingGame))
+			h := reader.Header(ctx, game, opts.missingGame)
+			h.ShowLogout = s.auth.Enabled()
+			return s.Renderer.Header(h)
 		},
 		"failure-banner": func(ctx context.Context, reader *views.Reader, _ *ident.GameID, _ screenOptions) (string, error) {
 			roles, err := reader.FailureBanner(ctx)

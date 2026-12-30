@@ -141,6 +141,8 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/personas/{key}", "/personas/missing", nil},
 		{"/personas/{key}/delete", "/personas/missing/delete", nil},
 		{"/personas/{key}/copy", "/personas/missing/copy", nil},
+		{"/login", "/login", nil},
+		{"/logout", "/logout", nil},
 	} {
 		rec := a.Post(tc.uri, tc.form)
 		if got := rec.Header().Get("X-Revision"); !stampRe.MatchString(got) {

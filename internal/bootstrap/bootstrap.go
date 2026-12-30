@@ -9,7 +9,9 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/assets"
@@ -31,6 +33,8 @@ import (
 type Config struct {
 	// `host:port`.
 	Addr string
+	// AllowUnauthenticatedNetwork permits non-loopback listening without CHRONICLER_PASSWORD.
+	AllowUnauthenticatedNetwork bool
 	// Empty defaults to SQLite.
 	StorageMode StorageMode
 	// Ordered folders holding `worlds/`, `personas/`, … and `images/`.
@@ -60,7 +64,7 @@ type Config struct {
 func DefaultConfig() Config {
 	storePrompts := true
 	return Config{
-		Addr: "0.0.0.0:3000", StorageMode: StorageSQLite,
+		Addr: "127.0.0.1:3000", StorageMode: StorageSQLite,
 		DataDirs: []string{"data"}, DBPath: "db/chronicler.sqlite",
 		World: "", Persona: "leon_blackwood", StorePrompts: &storePrompts,
 	}
@@ -186,7 +190,50 @@ func Build(ctx context.Context, cfg Config) (*App, error) {
 	return app, nil
 }
 
+// ValidateNetworkGuard refuses non-loopback listening without CHRONICLER_PASSWORD
+// unless the storage mode is browser-only or allow_unauthenticated_network is enabled.
+func ValidateNetworkGuard(cfg Config) error {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(cfg.Addr))
+	if err != nil {
+		return fmt.Errorf("invalid listen address %q: %w", cfg.Addr, err)
+	}
+	if isLoopbackHost(host) {
+		return nil
+	}
+	env := cfg.Env
+	if env == nil {
+		env = os.Getenv
+	}
+	if strings.TrimSpace(env("CHRONICLER_PASSWORD")) != "" {
+		return nil
+	}
+	if !cfg.StorageMode.RequiresNetworkPassword() {
+		return nil
+	}
+	if cfg.AllowUnauthenticatedNetwork {
+		return nil
+	}
+	return fmt.Errorf("refusing to listen on non-loopback address %q without CHRONICLER_PASSWORD; set CHRONICLER_PASSWORD or allow_unauthenticated_network: true in a Server config", cfg.Addr)
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	return addr.Unmap().IsLoopback()
+}
+
 func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
+	if err := ValidateNetworkGuard(cfg); err != nil {
+		return err
+	}
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
 	cfg.Log = log
 	app, err := Build(ctx, cfg)
 	if err != nil {
