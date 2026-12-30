@@ -24,8 +24,8 @@ func TestExampleServerConfigLoadsAndValidates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadServerConfig(%s): %v", examplePath, err)
 	}
-	if cfg.Addr != "0.0.0.0:3000" {
-		t.Errorf("Addr = %q, want :3000", cfg.Addr)
+	if cfg.Addr != "127.0.0.1:3000" {
+		t.Errorf("Addr = %q, want 127.0.0.1:3000", cfg.Addr)
 	}
 	if cfg.StorageMode != bootstrap.StorageSQLite {
 		t.Errorf("StorageMode = %q, want %q", cfg.StorageMode, bootstrap.StorageSQLite)
