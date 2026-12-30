@@ -62,7 +62,6 @@ And the last Message shows the Room name "Room room_1" with the map pin as plain
 And there is no Room button and no "Change Room" on the last Message
 ```
 
-
 #### Scenario 4: The Game settings dialog keeps a focused control and the opened Debug section clear of Save and Cancel
 
 ```gherkin
@@ -71,4 +70,13 @@ When the player moves focus with Tab to the Debug summary
 Then the Debug summary is inside the dialog and above the sticky Save and Cancel row
 When the player clicks Debug and Tabs to "Allow changing the Room"
 Then the checkbox is in view, focused, and above the Save and Cancel row
+```
+
+#### Scenario 5: Changing Room in one tab acts on that tab's Game only
+
+```gherkin
+Given Game 1 in Tab 1 and Game 2 in Tab 2
+When Tab 2 opens the Room dialog and moves Game 2 to another Room
+Then Tab 2's Game moves to that Room
+And Tab 1's Game keeps its own Room
 ```

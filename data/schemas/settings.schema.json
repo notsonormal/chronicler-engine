@@ -120,6 +120,11 @@
       "required": ["mode"],
       "additionalProperties": false
     },
+    "stop_storing_prompts": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true, new LLM message records omit raw requests, raw responses, parsed text, and raw error details."
+    },
     "agents": {
       "type": "array",
       "description": "Agent configurations. A non-empty list registers exactly the agents it names; an empty list falls back to the built-in defaults.",

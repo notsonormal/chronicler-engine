@@ -366,8 +366,8 @@ func newDashRig(t *testing.T, opts ...func(*ports.Shipped)) *dashRig {
 			sModel = &scriptedJobModel{base: base}
 			return sModel
 		},
-		Assets:  fstest.MapFS{"index.html": {Data: []byte("<html></html>")}},
-		DataDir: t.TempDir(),
+		Assets:   fstest.MapFS{"index.html": {Data: []byte("<html></html>")}},
+		DataDirs: []string{t.TempDir()},
 	})
 	if err != nil {
 		t.Fatal(err)

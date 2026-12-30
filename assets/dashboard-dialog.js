@@ -162,7 +162,8 @@ document.body.addEventListener("htmx:afterRequest", function (evt) {
   const answer = requestAnswer(evt);
   if (answer.outcome !== "done") return;
   const xhr = evt.detail && evt.detail.xhr;
-  const copySelection = xhr && xhr.getResponseHeader("X-Chronicler-Worlds-Selection");
+  const copySelection = xhr && xhr.getResponseHeader("X-Chronicler-Copy-Selection");
+  const worldSelection = xhr && xhr.getResponseHeader("X-Chronicler-World-Selection");
   if (copySelection) {
     pendingCopiedEditor = {
       selection: copySelection,
@@ -171,6 +172,12 @@ document.body.addEventListener("htmx:afterRequest", function (evt) {
     readyCopiedEditor = null;
     screenRoot.dataset.worldsSelection = copySelection;
     rememberWorldsSelection(copySelection);
+    forgetScreenStamp();
+    askNow();
+  } else if (worldSelection) {
+    clearCopiedEditor();
+    screenRoot.dataset.worldsSelection = worldSelection;
+    rememberWorldsSelection(worldSelection);
     forgetScreenStamp();
     askNow();
   }

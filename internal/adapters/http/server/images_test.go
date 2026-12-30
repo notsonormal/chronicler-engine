@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 )
 
@@ -24,7 +25,7 @@ func TestServeImageFileSetsNoSniffAndSupportsRangeAndIfModifiedSince(t *testing.
 		t.Fatal(err)
 	}
 
-	h := http.StripPrefix("/", imageFiles(dir))
+	h := http.StripPrefix("/", imageRoots([]string{dir}, datafiles.ResolveStaticImage))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/sample.png", nil)

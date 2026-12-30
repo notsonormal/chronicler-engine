@@ -19,7 +19,7 @@ Endpoints:
 
 The copy request names its source in the path. It names its target in the form field `target`. Its value is `world:<key>` for a World or `free` for the Free Personas.
 
-The Persona editor, copy dialog, and delete confirmation dialog open inside `#edit-dialog-body`. A create or an edit is a `multipart/form-data` request: its text fields are the card, and its optional files `headshot_upload` and `profile_upload` are the portrait uploads. Valid creates, edits, copies, and deletes return an empty 200 and bump the revision stamp. A copy also names the copy's selection and editor in `X-Chronicler-Worlds-Selection` and `X-Chronicler-Copy-Edit`. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Persona return 404.
+The Persona editor, copy dialog, and delete confirmation dialog open inside `#edit-dialog-body`. A create or an edit is a `multipart/form-data` request: its text fields are the card, and its optional files `headshot_upload` and `profile_upload` are the portrait uploads. Valid creates, edits, copies, and deletes return an empty 200 and bump the revision stamp. A copy also names the copy's selection and editor in `X-Chronicler-Copy-Selection` and `X-Chronicler-Copy-Edit`. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Persona return 404.
 
 ## Scenarios
 
@@ -74,10 +74,10 @@ Then the response is 200 with an empty body and the stored Free Persona "copy" h
 #### Scenario 4: Edit and create Persona forms show Card, Inventory, and Portrait tabs without Relationships or Triggers, and list seed images recursively
 
 ```gherkin
-Given an app configured with seed directory "tests/data" and a World "redmist_estate" with World Persona "julian" and Free Persona "test_player"
+Given an app configured with an extra data folder and a World "redmist_estate" with World Persona "julian" and Free Persona "test_player"
 When the client GET /fragment/worlds/redmist_estate/personas/julian/edit and GET /fragment/personas/test_player/edit
 Then both responses are 200
-And each form includes the Card, Inventory, and Portrait tabs, no Relationships or Triggers tabs, a readonly key input, and seed images from both "data/images/" subfolders and "tests/data/images/"
+And each form includes the Card, Inventory, and Portrait tabs, no Relationships or Triggers tabs, a readonly key input, and seed images from "images/" (including subfolders) across all configured data folders
 When the client GET /fragment/worlds/redmist_estate/personas/new and GET /fragment/personas/new
 Then both responses are 200 and include an editable autokey input
 ```

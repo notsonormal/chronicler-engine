@@ -34,9 +34,14 @@ const errNoConnection = loadError("a Role names a Connection that the settings d
 type modelAdapter struct{ b *Steps }
 
 type callSink struct {
+	store    ports.Store
 	mu       sync.Mutex
 	msgs     []story.LLMMessage
 	recorded bool
+}
+
+func (s *callSink) Settings(ctx context.Context) (settings.Settings, error) {
+	return s.store.Settings(ctx)
 }
 
 func (s *callSink) RecordCall(_ context.Context, msg story.LLMMessage) (int64, error) {
@@ -53,12 +58,13 @@ func (s *callSink) log() jobspec.CallLog {
 	if !s.recorded {
 		return jobspec.CallLog{Skip: true}
 	}
-	return jobspec.CallLog{Messages: slices.Clone(s.msgs)}
+	return jobspec.CallLog{Messages: slices.Clone(s.msgs), Prepared: true}
 }
 
 func (m *modelAdapter) newRecorder() (*calls.Recorder, *callSink) {
-	sink := &callSink{}
-	return calls.New(m.b.models, sink, m.b.clock, m.b.env, m.b.log), sink
+	sink := &callSink{store: m.b.store}
+	return calls.New(m.b.models, sink, m.b.clock, m.b.env, m.b.log).
+		WithForceStopStoringPrompts(m.b.forceStopStoringPrompts), sink
 }
 
 type narratorSpec struct {

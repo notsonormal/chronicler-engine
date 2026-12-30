@@ -2,9 +2,12 @@ package ports
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
@@ -132,6 +135,7 @@ type Store interface {
 	// An error of edit comes back unchanged and leaves the World as it was. edit must not call the
 	// Store and must not change the key. A deleted shipped World fails with ErrKeyReserved.
 	UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.World) error) error
+	ImportWorld(ctx context.Context, imp WorldImport) error
 	DeleteWorld(ctx context.Context, key ident.WorldKey) error
 
 	Characters(ctx context.Context, worldKey ident.WorldKey) ([]world.Character, error)
@@ -149,7 +153,6 @@ type Store interface {
 	SavePreset(ctx context.Context, p preset.Preset) error
 	DeletePreset(ctx context.Context, id ident.PresetID) error
 
-	// Settings is the singleton app-wide configuration.
 	Settings(ctx context.Context) (settings.Settings, error)
 	SaveSettings(ctx context.Context, s settings.Settings) error
 	DeleteConnection(ctx context.Context, id ident.ConnectionID) error
@@ -158,7 +161,7 @@ type Store interface {
 	ActiveGame(ctx context.Context) (ident.GameID, bool, error)
 	SetActiveGame(ctx context.Context, id ident.GameID) error
 	Game(ctx context.Context, id ident.GameID) (story.Game, error)
-	ListSavedGames(ctx context.Context, page, pageSize int) (story.GamePage, error)
+	ListSavedGames(ctx context.Context, exclude *ident.GameID, page, pageSize int) (story.GamePage, error)
 	ListAllGameIDs(ctx context.Context) ([]ident.GameID, error)
 	CreateGame(ctx context.Context, g story.NewGame) (ident.GameID, error)
 	ResetGame(ctx context.Context, id ident.GameID, newName string) (ident.GameID, error)
@@ -178,6 +181,7 @@ type Store interface {
 	ListAllLLMMessages(ctx context.Context) ([]story.LLMMessage, error)
 	NewestPerRole(ctx context.Context) (map[failure.Role]story.LLMMessage, error)
 	PruneLLMMessages(ctx context.Context, keepPerGame int) (int, error)
+	PurgeLLMPrompts(ctx context.Context, sanitizeError func(string) string) (int, error)
 
 	PutImage(ctx context.Context, img world.Image) error
 	Image(ctx context.Context, hash string) (world.Image, error)
@@ -186,6 +190,20 @@ type Store interface {
 
 	// GameRecords reads everything about one Game in one consistent snapshot, for the export.
 	GameRecords(ctx context.Context, id ident.GameID) (GameRecords, error)
+}
+
+func SanitizePurgedError(errText string, fn func(string) string) string {
+	if errText == "" {
+		return ""
+	}
+	var next string
+	if fn != nil {
+		next = fn(errText)
+	}
+	if next == "" {
+		return "LLM call failed"
+	}
+	return next
 }
 
 type GameRecords struct {
@@ -204,4 +222,70 @@ type GameRecords struct {
 	CardChanges []story.CardChange
 	// LLMMessages are by ID ascending.
 	LLMMessages []story.LLMMessage
+}
+
+type WorldImport struct {
+	World      world.World
+	Characters []world.Character
+	Personas   []world.Persona
+	Images     []world.Image
+}
+
+func (imp WorldImport) Validate() error {
+	if imp.World.Key == "" {
+		return fmt.Errorf("%w: world key is empty", errtext.ErrInvalidInput)
+	}
+	seenChars := make(map[ident.CharacterID]bool, len(imp.Characters))
+	for _, ch := range imp.Characters {
+		if ch.ID == "" || ch.WorldKey != imp.World.Key {
+			return fmt.Errorf("%w: character needs the imported world key and an id", errtext.ErrInvalidInput)
+		}
+		if seenChars[ch.ID] {
+			return fmt.Errorf("%w: duplicate character %q", errtext.ErrInvalidInput, ch.ID)
+		}
+		seenChars[ch.ID] = true
+	}
+	seenPers := make(map[ident.PersonaKey]bool, len(imp.Personas))
+	for _, p := range imp.Personas {
+		if p.Key == "" || p.WorldKey != imp.World.Key {
+			return fmt.Errorf("%w: persona needs the imported world key and a key", errtext.ErrInvalidInput)
+		}
+		if seenPers[p.Key] {
+			return fmt.Errorf("%w: duplicate persona %q", errtext.ErrInvalidInput, p.Key)
+		}
+		seenPers[p.Key] = true
+	}
+	for _, img := range imp.Images {
+		if err := img.Validate(); err != nil {
+			return fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
+		}
+	}
+	return nil
+}
+
+// InitialGame chooses the initial Game when a tab names none, falling back to the newest saved
+// Game when no stored active pointer is set.
+func InitialGame(ctx context.Context, s Store) (ident.GameID, bool, error) {
+	id, ok, err := s.ActiveGame(ctx)
+	if err == nil && ok {
+		return id, true, nil
+	}
+	if err != nil && !errors.Is(err, errtext.ErrNotFound) {
+		return 0, false, err
+	}
+	page, err := s.ListSavedGames(ctx, nil, 1, 1)
+	if err != nil || len(page.Items) == 0 {
+		return 0, false, err
+	}
+	return page.Items[0].ID, true, nil
+}
+
+func GameExists(ctx context.Context, s Store, id ident.GameID) (bool, error) {
+	if _, err := s.Game(ctx, id); err != nil {
+		if errors.Is(err, errtext.ErrNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
 }

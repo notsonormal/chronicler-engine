@@ -40,11 +40,12 @@ func resolveCutFloor(c jobspec.CutFloor, current ident.MessageID) ident.MessageI
 }
 
 type Steps struct {
-	store  ports.Store
-	models calls.Models
-	clock  ports.Clock
-	env    calls.Env
-	log    *slog.Logger
+	store                   ports.Store
+	models                  calls.Models
+	clock                   ports.Clock
+	env                     calls.Env
+	log                     *slog.Logger
+	forceStopStoringPrompts bool
 }
 
 func New(store ports.Store, models calls.Models, clock ports.Clock, env calls.Env, log *slog.Logger) *Steps {
@@ -52,6 +53,11 @@ func New(store ports.Store, models calls.Models, clock ports.Clock, env calls.En
 		log = slog.New(slog.DiscardHandler)
 	}
 	return &Steps{store: store, models: models, clock: clock, env: env, log: log}
+}
+
+func (b *Steps) WithForceStopStoringPrompts(forced bool) *Steps {
+	b.forceStopStoringPrompts = forced
+	return b
 }
 
 func loadWorld(ctx context.Context, st ports.Store, key ident.WorldKey) (world.World, error) {
@@ -454,8 +460,7 @@ func (s *storeAdapter) RecordCall(ctx context.Context, rec jobspec.CallRecord) e
 	if rec.Log.Skip {
 		return nil
 	}
-	msgs := rec.Log.Messages
-	if len(msgs) == 0 {
+	if len(rec.Log.Messages) == 0 {
 		msg := story.LLMMessage{
 			Role: rec.Role, Kind: callKindOf(rec.Role),
 			ConnectionName: rec.Connection, Provider: rec.Connection, Model: rec.Model,
@@ -464,11 +469,20 @@ func (s *storeAdapter) RecordCall(ctx context.Context, rec jobspec.CallRecord) e
 		if rec.Game != 0 {
 			msg.GameID = &rec.Game
 		}
-		msgs = []story.LLMMessage{msg}
-	}
-	for _, msg := range msgs {
-		if _, err := s.b.store.RecordCall(ctx, msg); err != nil {
+		if _, err := calls.Record(ctx, s.b.store, msg, rec.Err, s.b.forceStopStoringPrompts); err != nil {
 			return err
+		}
+	} else {
+		for _, msg := range rec.Log.Messages {
+			var err error
+			if rec.Log.Prepared {
+				_, err = s.b.store.RecordCall(ctx, msg)
+			} else {
+				_, err = calls.Record(ctx, s.b.store, msg, rec.Err, s.b.forceStopStoringPrompts)
+			}
+			if err != nil {
+				return err
+			}
 		}
 	}
 	if _, err := s.b.store.PruneLLMMessages(ctx, callRecordsKept); err != nil {
@@ -477,12 +491,12 @@ func (s *storeAdapter) RecordCall(ctx context.Context, rec jobspec.CallRecord) e
 	return nil
 }
 
-func (s *storeAdapter) Active(ctx context.Context) (jobspec.GameID, bool, error) {
-	id, ok, err := s.b.store.ActiveGame(ctx)
-	if err != nil || !ok {
-		return 0, false, err
-	}
-	return id, true, nil
+func (s *storeAdapter) Exists(ctx context.Context, id jobspec.GameID) (bool, error) {
+	return ports.GameExists(ctx, s.b.store, id)
+}
+
+func (s *storeAdapter) Initial(ctx context.Context) (jobspec.GameID, bool, error) {
+	return ports.InitialGame(ctx, s.b.store)
 }
 
 func (s *storeAdapter) SetActive(ctx context.Context, id jobspec.GameID) error {

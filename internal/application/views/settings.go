@@ -36,11 +36,13 @@ type ConnectionRow struct {
 }
 
 type SettingsPanel struct {
-	Roles                 []SettingsRoleRow
-	Degraded              bool
-	Connections           []ConnectionRow
-	TextCheckOptions      []ChoiceOption
-	MissingAPIKeyWarnings []appsettings.MissingAPIKeyWarning
+	Roles                    []SettingsRoleRow
+	Degraded                 bool
+	Connections              []ConnectionRow
+	TextCheckOptions         []ChoiceOption
+	StopStoringPrompts       bool
+	StopStoringPromptsForced bool
+	MissingAPIKeyWarnings    []appsettings.MissingAPIKeyWarning
 }
 
 type ConnectionForm struct {
@@ -84,7 +86,7 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 		role       failure.Role
 		route      string
 		selectedID ident.ConnectionID
-		emptyLabel string // the choice that empties an optional slot
+		emptyLabel string
 	}{
 		{failure.Narrator, "/connections/set-narrator", cfg.Slots.Narration, ""},
 		{failure.Quantifier, "/connections/set-quantifier", cfg.Slots.Quantifier, ""},
@@ -148,11 +150,13 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 	}
 
 	return SettingsPanel{
-		Roles:                 roleRows,
-		Degraded:              slices.ContainsFunc(roleRows, func(r SettingsRoleRow) bool { return r.Health.LastError != "" }),
-		Connections:           connRows,
-		TextCheckOptions:      checkOpts,
-		MissingAPIKeyWarnings: warnings,
+		Roles:                    roleRows,
+		Degraded:                 slices.ContainsFunc(roleRows, func(r SettingsRoleRow) bool { return r.Health.LastError != "" }),
+		Connections:              connRows,
+		TextCheckOptions:         checkOpts,
+		StopStoringPrompts:       r.forceStopStoringPrompts || cfg.StopStoringPrompts,
+		StopStoringPromptsForced: r.forceStopStoringPrompts,
+		MissingAPIKeyWarnings:    warnings,
 	}, nil
 }
 

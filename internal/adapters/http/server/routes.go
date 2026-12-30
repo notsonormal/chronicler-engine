@@ -44,6 +44,7 @@ var (
 	chatRemoveWords        = httpkit.Words{Noun: "request", Predicate: "was not removed"}
 	stopWords              = httpkit.Words{Noun: "Generation", Predicate: "was not stopped"}
 	busyWords              = httpkit.Words{Noun: "busy state", Predicate: "was not read"}
+	debugStateWords        = httpkit.Words{Noun: "debug state", Predicate: "was not read"}
 	gameWords              = httpkit.Words{Noun: "Game", Predicate: "was not started"}
 	switchGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not switched"}
 	deleteGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not deleted"}
@@ -58,6 +59,8 @@ var (
 	setQuantifierWords     = httpkit.Words{Noun: "Quantifier", Predicate: "was not changed"}
 	setObjectiveCheckWords = httpkit.Words{Noun: "Objective check", Predicate: "was not changed"}
 	textCheckWords         = httpkit.Words{Noun: "text-check setting", Predicate: "was not saved"}
+	promptStorageWords     = httpkit.Words{Noun: "prompt-storage setting", Predicate: "was not saved"}
+	purgePromptsWords      = httpkit.Words{Noun: "stored prompts", Predicate: "were not deleted"}
 	savePresetWords        = httpkit.Words{Noun: "preset", Predicate: "was not saved"}
 	deletePresetWords      = httpkit.Words{Noun: "preset", Predicate: "was not deleted"}
 	duplicatePresetWords   = httpkit.Words{Noun: "preset", Predicate: "was not duplicated"}
@@ -65,6 +68,8 @@ var (
 	createWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not created"}
 	saveWorldWords         = httpkit.Words{Noun: "World", Predicate: "was not saved"}
 	deleteWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not deleted"}
+	exportWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not exported"}
+	importWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not imported"}
 	createTriggerWords     = httpkit.Words{Noun: "Trigger", Predicate: "was not created"}
 	saveTriggerWords       = httpkit.Words{Noun: "Trigger", Predicate: "was not saved"}
 	deleteTriggerWords     = httpkit.Words{Noun: "Trigger", Predicate: "was not deleted"}
@@ -112,7 +117,7 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("GET", "/assets/{file...}", "serves static dashboard JS and CSS assets", s.asset),
 		globalFunc("GET", "/{file...}", "serves root-level static shell files and 404s per dashboard.md", s.asset),
 		globalHandler("GET", "/data/images/", "serves static World and Character portrait images",
-			http.StripPrefix("/data/images/", dataImagesHandler(s.DataDir, s.SeedDirs, s.SeedDirBase))),
+			http.StripPrefix("/data/images/", dataImagesHandler(s.DataDirs, s.ResolveStaticImage))),
 		globalFunc("GET", "/images/{hash}", "serves content-addressed uploaded portrait images regardless of active Game", s.image),
 
 		gameRoute("POST", "/action", actionWords, s.action),
@@ -132,10 +137,12 @@ func (s *server) routeTable() []routeEntry {
 		gameRoute("POST", "/reset", resetGameWords, s.resetGame),
 		gameRoute("POST", "/status/reset-busy", stopWords, s.reset),
 		gameRoute("GET", "/debug/is_busy", busyWords, s.isBusy),
+		gameRoute("GET", "/debug/state", debugStateWords, s.debugState),
+		gameRoute("GET", "/fragment/message/{id}/room", formWords, s.roomForm),
 
 		globalFunc("POST", "/games", "creates a new Game and works with or without an active Game", s.createGame, gameWords),
-		globalFunc("POST", "/games/{id}/switch", "switches the active Game by id and works even when another Game is active", s.switchGame, switchGameWords),
-		globalFunc("POST", "/games/{id}/delete", "deletes a non-active Game by id", s.deleteGame, deleteGameWords),
+		globalFunc("POST", "/games/{id}/switch", "sets the stored initial Game pointer and responds with X-Game for the requesting tab", s.switchGame, switchGameWords),
+		globalFunc("POST", "/games/{id}/delete", "deletes a Game by id unless it is open in the requesting tab", s.deleteGame, deleteGameWords),
 		globalFunc("POST", "/games/{id}/settings", "saves Game settings for any saved Game including non-active ones", s.saveGameSettings, saveGameSettingsWords),
 		globalFunc("GET", "/fragment/games/new", "opens the New Game dialog and works with or without an active Game", s.newGameForm, formWords),
 		globalFunc("GET", "/fragment/games/{id}/settings", "opens the Game settings dialog for any saved Game", s.gameSettingsForm, formWords),
@@ -150,6 +157,10 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("POST", "/connections/set-quantifier", "assigns the engine-wide Quantifier Connection slot", s.setQuantifier, setQuantifierWords),
 		globalFunc("POST", "/connections/set-objective-check", "assigns or empties the engine-wide Objective check Connection slot", s.setObjectiveCheck, setObjectiveCheckWords),
 		globalFunc("POST", "/settings/text-check", "updates the engine-wide Text Check mode", s.saveTextCheck, textCheckWords),
+		globalFunc("GET", "/fragment/settings/prompt-storage/enable", "opens the Stop storing prompts confirmation dialog", s.enablePromptStorageForm, formWords),
+		globalFunc("GET", "/fragment/settings/prompt-storage/purge", "opens the Delete stored prompts confirmation dialog", s.purgePromptStorageForm, formWords),
+		globalFunc("POST", "/settings/prompt-storage", "updates the engine-wide Stop storing prompts setting", s.savePromptStorage, promptStorageWords),
+		globalFunc("POST", "/settings/prompt-storage/purge", "deletes stored prompts and replies from existing LLM messages", s.purgeStoredPrompts, purgePromptsWords),
 		globalFunc("GET", "/fragment/prompt-presets/new", "opens the Add Prompt Preset dialog for an engine-wide preset", s.newPresetForm, formWords),
 		globalFunc("GET", "/fragment/prompt-presets/{id}/edit", "opens the Edit Prompt Preset dialog for an engine-wide custom preset", s.editPresetForm, formWords),
 		globalFunc("GET", "/fragment/prompt-presets/{id}/view", "opens the read-only View Prompt Preset dialog for an engine-wide preset", s.viewPresetForm, formWords),
@@ -159,8 +170,11 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("POST", "/prompt-presets/{id}/delete", "deletes an unused engine-wide custom prompt preset", s.deletePreset, deletePresetWords),
 		globalFunc("POST", "/prompt-presets/{id}/duplicate", "duplicates an engine-wide prompt preset", s.duplicatePreset, duplicatePresetWords),
 		globalFunc("GET", "/fragment/worlds/new", "opens the Create New World dialog without an active Game", s.newWorldForm, formWords),
+		globalFunc("GET", "/fragment/worlds/import", "opens the Import World dialog without an active Game", s.importWorldForm, formWords),
 		globalFunc("GET", "/worlds/{key}/edit", "opens the Edit World dialog without an active Game", s.editWorldForm, formWords),
+		globalFunc("GET", "/worlds/{key}/export", "exports a World, its Characters, its World Personas, and its images as a zip World file", s.exportWorld, exportWorldWords),
 		globalFunc("POST", "/worlds", "creates a World template independent of the active Game", s.createWorld, createWorldWords),
+		globalFunc("POST", "/worlds/import", "imports a World file zip independent of the active Game", s.importWorld, importWorldWords),
 		globalFunc("POST", "/worlds/{key}", "updates a World template independent of the active Game", s.updateWorld, saveWorldWords),
 		globalFunc("POST", "/worlds/{key}/delete", "deletes an unused World template independent of the active Game", s.deleteWorld, deleteWorldWords),
 		globalFunc("GET", "/fragment/worlds/{world_key}/triggers/new", "opens the New Trigger dialog independent of the active Game", s.newTriggerForm, formWords),
@@ -197,10 +211,8 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("POST", "/worlds/{world_key}/personas/{key}/copy", "copies a World Persona card into another World or Free Personas independent of the active Game", s.copyWorldPersona, copyPersonaWords),
 		globalFunc("POST", "/personas/{key}/copy", "copies a Free Persona card into a World independent of the active Game", s.copyFreePersona, copyPersonaWords),
 		globalFunc("GET", "/fragment/llm-messages/{id}", "opens the read-only LLM message record dialog across Games", s.llmMessageRecord, formWords),
-		globalFunc("GET", "/fragment/message/{id}/room", "opens the Change Room dialog for the active Game's last Message without reading X-Chronicler-Game per screen.md", s.roomForm, formWords),
 		globalFunc("GET", "/changes", "reads the engine-wide server id and revision counter", s.changes),
-		globalFunc("GET", "/screen", "reads the active Game directly and ignores X-Chronicler-Game per screen.md", s.screen),
-		globalFunc("GET", "/debug/state", "reads the active Game directly and ignores X-Chronicler-Game per screen.md", s.debugState),
+		globalFunc("GET", "/screen", "reads the named Game (via game query or X-Chronicler-Game) or the initial Game when none is named", s.screen),
 		globalFunc("GET", "/debug/backend", "reads the current Narration Connection backend and model", s.debugBackend),
 	}
 }

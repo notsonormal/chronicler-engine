@@ -144,14 +144,10 @@ func (e *playEngine) Game(id ident.GameID) (story.Game, error) {
 	return cloneGame(g.Game), nil
 }
 
-func (e *playEngine) ListSavedGames(page, pageSize int) (story.GamePage, error) {
-	active, hasActive, err := e.ActiveGame()
-	if err != nil {
-		return story.GamePage{}, err
-	}
+func (e *playEngine) ListSavedGames(exclude *ident.GameID, page, pageSize int) (story.GamePage, error) {
 	all := make([]story.Game, 0, len(e.Games))
 	for id, g := range e.Games {
-		if hasActive && id == active {
+		if exclude != nil && id == *exclude {
 			continue
 		}
 		all = append(all, cloneGame(g.Game))
@@ -178,6 +174,16 @@ func (e *playEngine) ListAllGameIDs() []ident.GameID {
 
 // The World must carry its Characters.
 func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
+	gid, err := e.InsertGame(g, w, per)
+	if err != nil {
+		return 0, err
+	}
+	e.ActiveID = gid
+	e.HasActive = true
+	return gid, nil
+}
+
+func (e *playEngine) InsertGame(g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
 	for _, existing := range e.Games {
 		if existing.Game.Name == g.Name {
 			return 0, fmt.Errorf("%w: game name %q", errtext.ErrDuplicateName, g.Name)
@@ -212,8 +218,6 @@ func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona) (
 		Messages: []story.Message{msg},
 		Chats:    map[chatKey]story.RewriteChat{},
 	}
-	e.ActiveID = gid
-	e.HasActive = true
 	return gid, nil
 }
 
@@ -222,7 +226,8 @@ func (e *playEngine) DeleteGame(id ident.GameID) (bool, error) {
 		return false, nil
 	}
 	if e.HasActive && e.ActiveID == id {
-		return false, fmt.Errorf("%w: game %d", ports.ErrActiveGame, id)
+		e.HasActive = false
+		e.ActiveID = 0
 	}
 	delete(e.Games, id)
 	return true, nil

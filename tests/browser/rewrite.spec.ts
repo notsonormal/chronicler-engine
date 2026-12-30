@@ -1057,11 +1057,12 @@ test("after a Reset, the panel moves to the opening Narration of the new Game", 
   await pollUntilReady(page);
   const oldTarget = await page.locator("#rewrite-panel .rewrite-body").getAttribute("data-message");
 
-  const game = await gameOf(page);
-  const reset = await page.request.post(engine.url + "/reset", {
-    headers: { "X-Chronicler-Game": game },
-  });
-  expect(reset.ok()).toBe(true);
+  const oldGame = await gameOf(page);
+  await acceptDialogs(page);
+  await page.locator('[data-tab="games"]').click();
+  await page.locator(".game-item.active .btn-reset-small").click();
+  await expect.poll(() => gameOf(page)).not.toBe(oldGame);
+  await page.locator('[data-tab="game"]').click();
 
   await pollUntilCount(page, page.locator(ENTRIES), 1);
   await pollUntilCount(page, page.locator("#rewrite-panel .rewrite-turn"), 0);
@@ -1099,8 +1100,12 @@ test("after a Game switch, the panel shows the last Message of the active Game",
   const targetA = await page.locator("#rewrite-panel .rewrite-body").getAttribute("data-message");
 
   await page.locator("#rewrite-request").fill("Typed for Game A");
-  const created = await page.request.post(engine.url + "/games", { form: NEW_GAME_FIELDS });
-  expect(created.ok(), await created.text()).toBe(true);
+  await page.locator('[data-tab="games"]').click();
+  await page.locator("#game-new-open").click();
+  await expect(page.locator("#edit-dialog .game-settings-form form")).toBeVisible();
+  await page.locator('#edit-dialog .game-settings-form button[type="submit"]').click();
+  await expect(page.locator("#edit-dialog")).toBeHidden();
+  await page.locator('[data-tab="game"]').click();
   await pollUntilCount(page, page.locator("#rewrite-panel .rewrite-turn"), 0);
   await expect(page.locator("#rewrite-request")).toHaveValue("");
   await expect(page.locator("#rewrite-panel")).toBeVisible();
@@ -1111,8 +1116,9 @@ test("after a Game switch, the panel shows the last Message of the active Game",
     (await page.locator(ENTRIES).last().getAttribute("data-raw-text")) ?? "",
   );
 
-  const switched = await page.request.post(`${engine.url}/games/${gameA}/switch`);
-  expect(switched.ok()).toBe(true);
+  await page.locator('[data-tab="games"]').click();
+  await page.locator(`.games-list button[hx-post="/games/${gameA}/switch"]`).click();
+  await page.locator('[data-tab="game"]').click();
   await pollUntilCount(page, page.locator("#rewrite-panel .rewrite-turn"), 1);
   await expect(page.locator("#rewrite-panel .rewrite-body")).toHaveAttribute("data-message", targetA ?? "");
   await expect(page.locator("#rewrite-panel .rewrite-request")).toHaveText("Shorter");

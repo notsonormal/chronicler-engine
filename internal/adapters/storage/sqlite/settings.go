@@ -25,13 +25,13 @@ func putSettings(ctx context.Context, q queryer, s settings.Settings) error {
 	if err != nil {
 		return err
 	}
-	_, err = q.ExecContext(ctx, `INSERT INTO settings(id,slot_narration,slot_quantifier,slot_objective_check,slot_impersonate,slot_options,text_check_mode,ignored_words,agents)
-VALUES(1,?,?,?,?,?,?,?,?)
+	_, err = q.ExecContext(ctx, `INSERT INTO settings(id,slot_narration,slot_quantifier,slot_objective_check,slot_impersonate,slot_options,text_check_mode,ignored_words,agents,stop_storing_prompts)
+VALUES(1,?,?,?,?,?,?,?,?,?)
 ON CONFLICT(id) DO UPDATE SET slot_narration=excluded.slot_narration, slot_quantifier=excluded.slot_quantifier,
  slot_objective_check=excluded.slot_objective_check, slot_impersonate=excluded.slot_impersonate, slot_options=excluded.slot_options, text_check_mode=excluded.text_check_mode,
- ignored_words=excluded.ignored_words, agents=excluded.agents`,
+ ignored_words=excluded.ignored_words, agents=excluded.agents, stop_storing_prompts=excluded.stop_storing_prompts`,
 		s.Slots.Narration, s.Slots.Quantifier, s.Slots.ObjectiveCheck, s.Slots.Impersonate, s.Slots.Options,
-		s.TextCheck.Mode, words, agents)
+		s.TextCheck.Mode, words, agents, boolInt(s.StopStoringPrompts))
 	if err != nil {
 		return err
 	}
@@ -72,10 +72,10 @@ func loadSettings(ctx context.Context, q queryer) (settings.Settings, error) {
 	}
 	var s settings.Settings
 	var mode, wordsRaw, agentsRaw string
-	err := q.QueryRowContext(ctx, `SELECT slot_narration,slot_quantifier,slot_objective_check,slot_impersonate,slot_options,text_check_mode,ignored_words,agents
+	err := q.QueryRowContext(ctx, `SELECT slot_narration,slot_quantifier,slot_objective_check,slot_impersonate,slot_options,text_check_mode,ignored_words,agents,stop_storing_prompts
 FROM settings WHERE id=1`).
 		Scan(&s.Slots.Narration, &s.Slots.Quantifier, &s.Slots.ObjectiveCheck, &s.Slots.Impersonate, &s.Slots.Options,
-			&mode, &wordsRaw, &agentsRaw)
+			&mode, &wordsRaw, &agentsRaw, &s.StopStoringPrompts)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fail(ports.ErrMissingSettings)
 	}

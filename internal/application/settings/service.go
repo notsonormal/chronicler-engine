@@ -1,5 +1,3 @@
-// Package settings implements app-wide Settings operations: Connection CRUD,
-// slot assignments, text-check mode updates, API-key warnings, and Connection tests.
 package settings
 
 import (
@@ -91,10 +89,11 @@ type MissingAPIKeyWarning struct {
 }
 
 type Service struct {
-	store ports.Store
-	env   calls.Env
-	mu    sync.Mutex
-	newID func() ident.ConnectionID
+	store                   ports.Store
+	env                     calls.Env
+	forceStopStoringPrompts bool
+	mu                      sync.Mutex
+	newID                   func() ident.ConnectionID
 }
 
 func New(store ports.Store, env calls.Env) *Service {
@@ -106,6 +105,15 @@ func New(store ports.Store, env calls.Env) *Service {
 		env:   env,
 		newID: randomConnectionID,
 	}
+}
+
+func (s *Service) WithForceStopStoringPrompts(forced bool) *Service {
+	s.forceStopStoringPrompts = forced
+	return s
+}
+
+func (s *Service) ForceStopStoringPrompts() bool {
+	return s.forceStopStoringPrompts
 }
 
 func randomConnectionID() ident.ConnectionID {
@@ -245,6 +253,32 @@ func (s *Service) SetTextCheckMode(ctx context.Context, raw string) error {
 	}
 	cfg.TextCheck.Mode = mode
 	return s.store.SaveSettings(ctx, cfg)
+}
+
+func (s *Service) SetPromptStorage(ctx context.Context, stop, purge bool) (int, error) {
+	if s.forceStopStoringPrompts {
+		return 0, fmt.Errorf("%w: Prompt storage is forced off by the server config", errtext.ErrInvalidInput)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cfg, err := s.store.Settings(ctx)
+	if err != nil {
+		return 0, err
+	}
+	cfg.StopStoringPrompts = stop
+	if err := s.store.SaveSettings(ctx, cfg); err != nil {
+		return 0, err
+	}
+	if stop && purge {
+		return s.store.PurgeLLMPrompts(ctx, calls.SafeErrorText)
+	}
+	return 0, nil
+}
+
+func (s *Service) PurgeStoredPrompts(ctx context.Context) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.store.PurgeLLMPrompts(ctx, calls.SafeErrorText)
 }
 
 // It is here, and not with the presets, because every change of the Settings must take the same

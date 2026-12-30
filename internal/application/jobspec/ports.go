@@ -3,6 +3,7 @@ package jobspec
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -125,9 +126,11 @@ type Story []Message
 type Fired struct{ Text string }
 
 // Skip suppresses fallback CallRecord emission when the adapter intentionally recorded no row.
+// Prepared is true when Messages already passed through calls.Record.
 type CallLog struct {
 	Messages []story.LLMMessage
 	Skip     bool
+	Prepared bool
 }
 
 type CutFloor struct {
@@ -224,6 +227,7 @@ type CallRecord struct {
 	Connection string
 	Model      string
 	Error      string
+	Err        error
 	At         time.Time
 	Log        CallLog
 }
@@ -271,9 +275,11 @@ type Store interface {
 	SaveSettings(ctx context.Context, id GameID, displayName string, chosen story.GameSettings) error
 	RecordCall(ctx context.Context, call CallRecord) error
 
-	Active(ctx context.Context) (GameID, bool, error)
+	Exists(ctx context.Context, id GameID) (bool, error)
+	Initial(ctx context.Context) (GameID, bool, error)
 	SetActive(ctx context.Context, id GameID) error
-	// Replaces the Game with a fresh copy of its opening and settings, and activates it.
+	// Replaces the Game with a fresh copy of its opening and settings; updates the stored
+	// active pointer when it pointed to id or was unset.
 	Reset(ctx context.Context, id GameID) (GameID, error)
 	Delete(ctx context.Context, id GameID) error
 	StoryHasText(ctx context.Context, id GameID) (bool, error)
@@ -369,6 +375,41 @@ type CallError struct {
 
 func (e *CallError) Error() string { return e.Detail }
 
+func (e *CallError) SafeSummary() string {
+	switch e.Failure {
+	case CallKeyRefused:
+		if e.Status > 0 {
+			return fmt.Sprintf("LLM API returned HTTP %d", e.Status)
+		}
+		return "LLM API key was refused"
+	case CallNoCredit:
+		return "LLM API returned HTTP 402"
+	case CallRateLimited:
+		return "LLM API returned HTTP 429"
+	case CallTimedOut:
+		return "LLM request timed out"
+	case CallEmpty:
+		return "LLM returned an empty response"
+	case CallUnreadable:
+		return "Failed to parse LLM response"
+	case CallBudgetSpent:
+		return "LLM returned no answer after spending its whole token budget"
+	case CallPromptTooLong:
+		return "Context overflow: prompt too long"
+	case CallTooLong:
+		return "LLM answer is longer than its size limit (finish_reason: length)"
+	case CallMissingKey:
+		return "Missing API key"
+	case CallOther:
+		if e.Status > 0 {
+			return fmt.Sprintf("LLM API returned HTTP %d", e.Status)
+		}
+		return "LLM call failed"
+	default:
+		return "LLM call failed"
+	}
+}
+
 type ReadError struct {
 	Record Record
 	Err    error
@@ -378,6 +419,13 @@ func (e *ReadError) Error() string {
 	return "cannot read the " + string(e.Record) + ": " + e.Err.Error()
 }
 func (e *ReadError) Unwrap() error { return e.Err }
+
+func (e *ReadError) SafeSummary() string {
+	if e.Record == "" {
+		return "Cannot read stored data"
+	}
+	return "Cannot read " + string(e.Record)
+}
 
 type Clock interface {
 	Now() time.Time

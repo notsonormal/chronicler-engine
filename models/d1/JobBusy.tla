@@ -211,24 +211,23 @@ SetHealth(r, v) == health' = [health EXCEPT ![r] = v]
 (***************************************************************************)
 (* The person's actions                                                     *)
 (***************************************************************************)
-\* A request of the open page reaches the Game that it names, which is the active Game.
-\* A stale page gets a refusal. [docs/specs/screen.md] SCENARIO: 4, 5, 7
-PageReq(g) == /\ page = g /\ active = g /\ G[g].exists
+\* A request of an open tab reaches the Game that it names, as long as that Game exists.
+PageReq(g) == /\ g \in Games /\ G[g].exists
 
 Typing ==  \* [docs/specs/browser_dashboard.md] SCENARIO: 55, 60
-    /\ page \in Games /\ G[page].exists
-    /\ G' = [G EXCEPT ![page].box = "new"]
+    /\ \E g \in Games :
+         /\ G[g].exists
+         /\ G' = [G EXCEPT ![g].box = "new"]
     /\ UNCHANGED <<jb, late, health, active, page, next>>
 
-PageLoad ==  \* the screen load shows the active Game
+PageLoad ==  \* the screen load shows a named existing Game (or active)
     /\ page # active
     /\ page' = active
     /\ UNCHANGED <<G, jb, late, health, active, next>>
 
-StaleRefused ==  \* 409 "The active Game changed ..." and nothing is written
+StaleRefused ==  \* 409 "The Game is gone ..." and nothing is written
     \* [docs/specs/screen.md] SCENARIO: 4, 7  [docs/specs/browser_dashboard.md] SCENARIO: 31, 49
     /\ \/ page \notin Games
-       \/ page # active
        \/ (page \in Games /\ ~G[page].exists)
     /\ UNCHANGED <<G, jb, late, health, active, page, next>>
 
@@ -520,14 +519,14 @@ StopFails ==
 SwitchGame ==
     /\ "Switch" \in GameOps
     /\ \E h \in Games :
-         /\ h # active /\ G[h].exists
+         /\ G[h].exists
          /\ active' = h
     /\ UNCHANGED <<G, jb, late, health, page, next>>
 
 KillJobs(g) == [s \in Stamps |-> IF Live(s) /\ jb[s].g = g THEN [jb[s] EXCEPT !.st = "dead"] ELSE jb[s]]
 
 \* A reset makes a new Game. The page that sent it still names the old Game until the
-\* next load, so its next request is refused as stale.
+\* next load, so its next request is refused as gone.
 \* [docs/specs/browser_dashboard.md] SCENARIO: 31
 ResetOn(g) ==
     /\ "Reset" \in GameOps
@@ -542,12 +541,14 @@ ResetGame == \E g \in Games : ResetOn(g)
 
 RemoveOn(h) ==
     /\ "Delete" \in GameOps
-    /\ h # active /\ G[h].exists
+    /\ G[h].exists
     /\ \E o \in Games : o # h /\ G[o].exists
     /\ G' = [G EXCEPT ![h] = [FreshGame(FALSE) EXCEPT !.exists = FALSE]]
     /\ jb' = KillJobs(h)
     /\ late' = late \cup Jobs(h)
-    /\ UNCHANGED <<health, active, page, next>>
+    /\ active' = IF active = h THEN CHOOSE o \in Games : o # h /\ G[o].exists ELSE active
+    /\ page' = IF page = h THEN "stale" ELSE page
+    /\ UNCHANGED <<health, next>>
 
 RemoveGame == \E h \in Games : RemoveOn(h)
 
@@ -1059,8 +1060,8 @@ NR_SecondSwipe    == \A g \in Games : \A i \in 1 .. Len(G[g].swipes) : G[g].swip
 NR_OptionsOffered == \A g \in Games : G[g].dockSet = 0
 \* an Options failure [docs/specs/options.md] SCENARIO: 15
 NR_OptionsFailed  == \A g \in Games : ~G[g].dockFail
-\* a stale page [docs/specs/screen.md] SCENARIO: 4
-NR_StaleRefused   == ~(\E g \in Games : page # active)
+\* a gone page [docs/specs/screen.md] SCENARIO: 4
+NR_StaleRefused   == ~(\E g \in Games : page = "stale" \/ ~G[g].exists)
 \* a page made stale by its own reset [docs/specs/browser_dashboard.md] SCENARIO: 31
 NR_StaleAfterReset == page # "stale"
 \* a removed Game [docs/specs/games.md] SCENARIO: 20

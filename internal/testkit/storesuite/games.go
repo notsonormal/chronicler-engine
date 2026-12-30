@@ -265,7 +265,8 @@ func testNewGameLoadsNamedEntries(t *testing.T, design memstore.Design) {
 func testListSavedGames(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		empty, err := env.Store.ListSavedGames(ctx, 5, 0)
+		// Empty result returns Page 1 with non-nil Items.
+		empty, err := env.Store.ListSavedGames(ctx, nil, 5, 0)
 		memstore.WantOK(t, "ListSavedGames empty", err)
 		if empty.Total != 0 || empty.Page != 1 || empty.PageSize != story.SavedGamesPageSize || empty.Items == nil || len(empty.Items) != 0 {
 			t.Fatalf("empty page = %#v", empty)
@@ -285,24 +286,32 @@ func testListSavedGames(t *testing.T, design memstore.Design) {
 		g4, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g4", DisplayName: "G4", Settings: gs})
 		memstore.WantOK(t, "g4", err)
 
-		page1, err := env.Store.ListSavedGames(ctx, 0, 2)
+		// Excluding g4 leaves order [g3, g2, g1].
+		page1, err := env.Store.ListSavedGames(ctx, &g4, 0, 2)
 		memstore.WantOK(t, "page1", err)
 		if page1.Total != 3 || page1.Page != 1 || page1.PageSize != 2 || len(page1.Items) != 2 ||
 			page1.Items[0].ID != g3 || page1.Items[1].ID != g2 {
 			t.Fatalf("page1 = %+v (want [%d,%d])", page1, g3, g2)
 		}
-		pageLast, err := env.Store.ListSavedGames(ctx, 99, 2)
+		// Past-end page clamps to last page.
+		pageLast, err := env.Store.ListSavedGames(ctx, &g4, 99, 2)
 		memstore.WantOK(t, "pageLast", err)
 		if pageLast.Page != 2 || len(pageLast.Items) != 1 || pageLast.Items[0].ID != g1 {
 			t.Fatalf("pageLast = %+v (want [%d])", pageLast, g1)
 		}
+		// nil exclude lists all 4 games starting with g4.
+		allPage, err := env.Store.ListSavedGames(ctx, nil, 1, 10)
+		memstore.WantOK(t, "allPage", err)
+		if allPage.Total != 4 || len(allPage.Items) != 4 || allPage.Items[0].ID != g4 {
+			t.Fatalf("allPage = %+v (want first %d)", allPage, g4)
+		}
+		// Story mutation bumps g1 UpdatedAt so g1 moves to front of page 1.
 		env.Clock.Set(t1.Add(5 * time.Minute))
 		memstore.WantOK(t, "bump g1", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
 			_, e := tx.SaveText(story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "hi"}})
 			return e
 		}))
-		_ = g4
-		after, err := env.Store.ListSavedGames(ctx, 1, 2)
+		after, err := env.Store.ListSavedGames(ctx, &g4, 1, 2)
 		memstore.WantOK(t, "after bump", err)
 		if after.Items[0].ID != g1 {
 			t.Fatalf("after bump first ID = %d, want %d", after.Items[0].ID, g1)
@@ -314,6 +323,7 @@ func testResetGame(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
 		gs := memstore.SampleGameSettings()
+		// Reset of a Game with a deleted preset is tested in sqlite_test.go.
 		gs.AllowRoomChange = true
 		oldID, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "old-name", DisplayName: "Keep Me", Settings: gs,
@@ -370,9 +380,17 @@ func testResetGame(t *testing.T, design memstore.Design) {
 			t.Fatalf("new game = %+v", ng)
 		}
 		active, ok, err := env.Store.ActiveGame(ctx)
-		memstore.WantOK(t, "ActiveGame", err)
-		if !ok || active != newID {
-			t.Fatalf("active = (%d,%v), want (%d,true)", active, ok, newID)
+		memstore.WantOK(t, "ActiveGame after non-active reset", err)
+		if !ok || active != otherID {
+			t.Fatalf("active after non-active reset = (%d,%v), want (%d,true)", active, ok, otherID)
+		}
+		// Resetting the active Game updates ActiveGame to the reset copy.
+		resetActiveID, err := env.Store.ResetGame(ctx, otherID, "active-reset")
+		memstore.WantOK(t, "ResetGame active", err)
+		active, ok, err = env.Store.ActiveGame(ctx)
+		memstore.WantOK(t, "ActiveGame after active reset", err)
+		if !ok || active != resetActiveID {
+			t.Fatalf("active after active reset = (%d,%v), want (%d,true)", active, ok, resetActiveID)
 		}
 		story, err := env.Store.Story(ctx, newID)
 		memstore.WantOK(t, "Story new", err)
@@ -417,7 +435,6 @@ func testDeleteGame(t *testing.T, design memstore.Design) {
 		gs := memstore.SampleGameSettings()
 		g1, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g1", DisplayName: "G1", Settings: gs})
 		memstore.WantOK(t, "g1", err)
-		memstore.WantErr(t, "DeleteGame active", env.Store.DeleteGame(ctx, g1), ports.ErrActiveGame)
 
 		g2, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g2", DisplayName: "G2", Settings: gs})
 		memstore.WantOK(t, "g2", err)
@@ -426,6 +443,21 @@ func testDeleteGame(t *testing.T, design memstore.Design) {
 		env.Commits.Reset()
 		memstore.WantOK(t, "DeleteGame g1", env.Store.DeleteGame(ctx, g1))
 		memstore.AssertCommits(t, "DeleteGame g1", env.Commits, 1)
+
+		// Deleting the Game that held active_game clears active_game and leaves g2 intact.
+		memstore.WantOK(t, "DeleteGame active g2", env.Store.DeleteGame(ctx, g2))
+		if _, ok, err := env.Store.ActiveGame(ctx); err != nil || ok {
+			t.Fatalf("ActiveGame after deleting active = (%v, %v)", ok, err)
+		}
+		g3, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g3", DisplayName: "G3", Settings: gs})
+		memstore.WantOK(t, "g3", err)
+		g2 = g3
+		g1Check, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g1b", DisplayName: "G1b", Settings: gs})
+		memstore.WantOK(t, "g1b", err)
+		_, err = env.Store.RecordCall(ctx, story.LLMMessage{GameID: memstore.GameIDPtr(g1Check), Role: failure.Narrator, Kind: story.CallNarration})
+		memstore.WantOK(t, "RecordCall g1b", err)
+		memstore.WantOK(t, "DeleteGame g1b", env.Store.DeleteGame(ctx, g1Check))
+		g1 = g1Check
 
 		_, err = env.Store.Game(ctx, g1)
 		memstore.WantReadErr(t, "g1 gone", err, failure.RecordGame, errtext.ErrNotFound)

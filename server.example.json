@@ -1,0 +1,11 @@
+{
+  "address": "127.0.0.1:3000",
+  "storage_mode": "sqlite",
+  "database": "db/chronicler.sqlite",
+  "data_dirs": [
+    "data"
+  ],
+  "starting_world": "",
+  "starting_persona": "leon_blackwood",
+  "store_prompts": true
+}

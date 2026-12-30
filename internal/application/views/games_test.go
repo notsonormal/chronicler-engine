@@ -36,7 +36,7 @@ func TestGamesPanelPaginationAndActiveExclusion(t *testing.T) {
 		lastID = id
 	}
 	reader := views.NewReader(store, catalogue.NewWorlds(store), nil)
-	panel, err := reader.GamesPanel(ctx, &lastID, 1)
+	panel, err := reader.GamesPanel(ctx, &lastID, 1, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestGamesPanelPaginationAndActiveExclusion(t *testing.T) {
 	if len(panel.SavedGames) != 50 || !panel.Pager.Show || panel.Pager.Page != 1 || panel.Pager.PageCount != 2 || panel.Pager.HasPrevious || !panel.Pager.HasNext {
 		t.Fatalf("page 1 panel: len=%d pager=%+v", len(panel.SavedGames), panel.Pager)
 	}
-	page2, err := reader.GamesPanel(ctx, &lastID, 9)
+	page2, err := reader.GamesPanel(ctx, &lastID, 9, false)
 	if err != nil {
 		t.Fatal(err)
 	}

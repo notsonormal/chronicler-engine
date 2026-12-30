@@ -65,7 +65,6 @@ func New(d jobspec.Deps) *Engine {
 	return &Engine{store: d.Store, model: d.Model, clock: d.Clock, memory: d.StoryMemory, ledger: ledger, obs: obs, log: log, holdRun: d.HoldRun, games: map[jobspec.GameID]*gameState{}, root: root, cancel: cancel}
 }
 
-// gameState holds only the in-memory busy state of one Game, guarded by e.mu.
 type gameState struct {
 	id        jobspec.GameID
 	gone      bool
@@ -294,7 +293,6 @@ func (e *Engine) spawn(f func()) {
 	}()
 }
 
-// Close ends background work without reporting or writing anything.
 func (e *Engine) Close() {
 	e.mu.Lock()
 	e.closed = true
@@ -313,7 +311,7 @@ func (e *Engine) update(ctx context.Context, g *gameState, fn func(jobspec.Tx) e
 
 // A failure to store the record never changes a failure line (R39). Caller holds e.mu.
 func (e *Engine) called(j *job, role jobspec.Role, log jobspec.CallLog, err error) {
-	rec := jobspec.CallRecord{Game: j.g.id, JobID: j.seq, Role: role, At: e.now(), Log: log}
+	rec := jobspec.CallRecord{Game: j.g.id, JobID: j.seq, Role: role, At: e.now(), Log: log, Err: err}
 	if err != nil {
 		rec.Error = err.Error()
 	}

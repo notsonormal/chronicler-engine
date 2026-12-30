@@ -67,7 +67,7 @@ func TestAnActionNamingAnotherGameIsRefusedAndNoActiveGameIs400(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	if rec := a.Post("/action", harness.Command("look"), "X-Chronicler-Game", "999"); rec.Code != 409 ||
-		!strings.Contains(rec.Body.String(), "The active Game changed, so the Action was not sent.") {
+		!strings.Contains(rec.Body.String(), "The Game is gone, so the Action was not sent.") {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	if rec := harness.New(t, harness.NoGame()).Post("/action", harness.Command("look")); rec.Code != 400 || !strings.Contains(rec.Body.String(), "No active game") {

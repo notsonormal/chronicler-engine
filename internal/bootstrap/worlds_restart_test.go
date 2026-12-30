@@ -62,7 +62,7 @@ func TestDeletedSeededWorldStaysDeletedAcrossRestartWhileNewArrives(t *testing.T
   ]
 }`)
 
-	cfg := bootstrap.Config{DataDir: dataDir, DBPath: dbPath, World: "other", Persona: "free_traveler"}
+	cfg := bootstrap.Config{DataDirs: []string{dataDir}, DBPath: dbPath, World: "other", Persona: "free_traveler"}
 	app1, err := bootstrap.Build(ctx, cfg)
 	if err != nil {
 		t.Fatalf("first boot: %v", err)

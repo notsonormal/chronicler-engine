@@ -28,6 +28,10 @@ _Avoid_: Narrator Action, World alteration
 A static, authored template of the places, people and plot that a Game plays. Many Games can share one World.
 _Avoid_: Setting, environment
 
+**World file**:
+A zip file holding one World, its Characters, its World Personas, and the images they use, in the layout of a data folder. Exporting saves a World to a World file, and importing adds it to an install without overwriting existing Worlds.
+_Avoid_: World archive, World bundle, World package
+
 **Story frame**:
 A World field that names the World's kind of story, its source of conflict, and the limits on what the narrator adds.
 
@@ -251,8 +255,14 @@ The setting that names the Connection of one kind of call. A slot is not a Role,
 _Avoid_: Role connection, backend selector
 
 **LLM message**:
-The stored record of one model call: what the engine sent, what came back and any failure.
+The stored record of one model call: its time, Role, model, Connection, any failure, and, when stored, what the engine sent and what came back. It belongs to at most one Game.
 _Avoid_: Forensics record, call log
+
+### Startup
+
+**Server config**:
+A JSON file passed at startup that configures one running server instead of using command-line defaults. It is separate from the Settings record in the database and `data/settings.json`.
+_Avoid_: Instance file, instance settings, settings file
 
 ## Used only in the code and docs
 

@@ -29,8 +29,6 @@ type Result struct {
 	Direction   string
 }
 
-const roomReportFormat = "a room report"
-
 type answerJSON struct {
 	CharactersPresent *[]string `json:"characters_present"`
 	NPCsInRoom        *[]string `json:"npcs_in_room"`
@@ -124,7 +122,7 @@ func Read(answer string, stoppedAtLimit bool, rawResponse string, known []ident.
 		return result, nil
 	}
 	return Result{}, &ports.ModelError{
-		Kind: ports.ErrParse, ExpectedFormat: roomReportFormat, RawResponse: rawResponse,
+		Kind: ports.ErrParse, ExpectedFormat: ports.ParseFormatRoomReport, RawResponse: rawResponse,
 		Detail: jsonErr.Error() + ", and no known Character id is in the text",
 	}
 }

@@ -159,7 +159,7 @@ func TestANewObjectiveGoesWhereThePersonPutsIt(t *testing.T) {
 
 	note, header := mustPost(t, a, "/worlds/keep/objectives", url.Values{"name": {"The arcade"}, "where": {"after"}, "objective": {"mall"}})
 	arcade := added(t, a, "The arcade")
-	if note != "“The arcade” is added. “Dinner” now waits for it." || header.Get("X-Chronicler-Worlds-Selection") != "world:keep:objective:"+string(arcade) {
+	if note != "“The arcade” is added. “Dinner” now waits for it." || header.Get("X-Chronicler-World-Selection") != "world:keep:objective:"+string(arcade) {
 		t.Errorf("note %q, header %v", note, header)
 	}
 	mustPost(t, a, "/worlds/keep/objectives", url.Values{"name": {"The rooftop"}, "where": {"beside"}, "objective": {string(arcade)}})
@@ -257,7 +257,7 @@ func TestARunningGamePlaysTheEditedStory(t *testing.T) {
 	const newDirection = "Hail breaks the first window."
 	mustPost(t, a, "/worlds/tower/objectives/arrive", url.Values{"direction": {newDirection}})
 	_, header := mustPost(t, a, "/worlds/tower/objectives", url.Values{"name": {"The cellar"}, "where": {"after"}, "objective": {"arrive"}})
-	cellar := strings.TrimPrefix(header.Get("X-Chronicler-Worlds-Selection"), "world:tower:objective:")
+	cellar := strings.TrimPrefix(header.Get("X-Chronicler-World-Selection"), "world:tower:objective:")
 
 	a.Model.Queue("quantifier", objReport()).Queue("narration", mock.Reply{Text: "You look around."})
 	a.Run("look")

@@ -315,7 +315,7 @@ func TestPersonaFormsShowCardInventoryAndPortraitTabsWithoutRelationshipsOrTrigg
 	if err := os.WriteFile(filepath.Join(seedDir, "images", "test_room.jpg"), makeJPEGBytes("room"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a := harness.New(t, harness.NoGame(), harness.WithSeedDir(seedDir), harness.WithSeed(func(s *ports.Shipped) {
+	a := harness.New(t, harness.NoGame(), harness.WithDataDir(seedDir), harness.WithSeed(func(s *ports.Shipped) {
 		s.Worlds = []world.World{w}
 		s.Characters = nil
 		s.Personas = []world.Persona{
@@ -323,7 +323,7 @@ func TestPersonaFormsShowCardInventoryAndPortraitTabsWithoutRelationshipsOrTrigg
 			makePersona("", "test_player", "Test Player"),
 		}
 	}))
-	subDir := filepath.Join(a.DataDir, "images", "death_flag")
+	subDir := filepath.Join(a.DataDirs[0], "images", "death_flag")
 	if err := os.MkdirAll(subDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -892,10 +892,10 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 		if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
 			t.Fatalf("POST %s (%s) = %d %q", tc.postPath, tc.target, rec.Code, rec.Body)
 		}
-		if rec.Header().Get("X-Chronicler-Worlds-Selection") != tc.wantSel ||
+		if rec.Header().Get("X-Chronicler-Copy-Selection") != tc.wantSel ||
 			rec.Header().Get("X-Chronicler-Copy-Edit") != tc.wantEdit {
 			t.Fatalf("headers = (%q, %q), want (%q, %q)",
-				rec.Header().Get("X-Chronicler-Worlds-Selection"),
+				rec.Header().Get("X-Chronicler-Copy-Selection"),
 				rec.Header().Get("X-Chronicler-Copy-Edit"),
 				tc.wantSel, tc.wantEdit)
 		}
@@ -1035,10 +1035,10 @@ func TestOneWorldInstallOffersSubmittableFreePersonasCopyTarget(t *testing.T) {
 	if copyRec.Code != http.StatusOK {
 		t.Fatalf("POST copy to free = %d %q", copyRec.Code, copyRec.Body)
 	}
-	if copyRec.Header().Get("X-Chronicler-Worlds-Selection") != "free:persona:julian_2" ||
+	if copyRec.Header().Get("X-Chronicler-Copy-Selection") != "free:persona:julian_2" ||
 		copyRec.Header().Get("X-Chronicler-Copy-Edit") != "/fragment/personas/julian_2/edit" {
 		t.Fatalf("unexpected headers: sel=%q edit=%q",
-			copyRec.Header().Get("X-Chronicler-Worlds-Selection"),
+			copyRec.Header().Get("X-Chronicler-Copy-Selection"),
 			copyRec.Header().Get("X-Chronicler-Copy-Edit"))
 	}
 	copied := requirePersona(t, a, "julian_2")

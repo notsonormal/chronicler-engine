@@ -471,6 +471,14 @@ type ConnectionTestDialog struct {
 
 func (r *Renderer) Settings(v views.SettingsPanel) (string, error) { return r.run("settings", v) }
 
+func (r *Renderer) PromptStorageEnableDialog() (string, error) {
+	return r.run("prompt-storage-enable-dialog", nil)
+}
+
+func (r *Renderer) PromptStoragePurgeDialog() (string, error) {
+	return r.run("prompt-storage-purge-dialog", nil)
+}
+
 func (r *Renderer) ConnectionForm(v views.ConnectionForm) (string, error) {
 	return r.run("connection-form", v)
 }
@@ -521,6 +529,10 @@ func (r *Renderer) ObjectiveForm(v views.NewObjectiveForm) (string, error) {
 
 func (r *Renderer) WorldForm(v views.WorldForm) (string, error) {
 	return r.run("world-form", v)
+}
+
+func (r *Renderer) WorldImportForm() (string, error) {
+	return r.run("world-import-form", nil)
 }
 
 func (r *Renderer) CharacterForm(v views.CharacterForm) (string, error) {

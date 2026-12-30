@@ -176,3 +176,50 @@ test("a Role change that is saved shows the visible Saved sign on its row", need
   await page.locator("#role-select-narrator").selectOption({ label: "Second Connection" });
   await expect.poll(() => savedFlagContent(page, "role-saved-narrator")).toBe('"Saved"');
 });
+
+// [docs/specs/browser_settings.md] SCENARIO: 6
+test("turning Stop storing prompts on confirms deleting stored prompts, supports Cancel, and can turn back off", needsPseudoElementStyle, async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+
+  await sendAction(page, "browser-prompt-sentinel");
+  await expect(page.locator("#story-log")).toContainText("browser-prompt-sentinel");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  await openSettings(page);
+  await page.locator("#subtab-prompt-storage").click();
+  const toggle = page.locator("#stop-storing-prompts-switch");
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+
+  await toggle.click();
+  await expect(page.locator("#edit-dialog .prompt-storage-dialog")).toBeVisible();
+  await expect(page.locator("#edit-dialog-title")).toHaveText("Stop storing prompts?");
+  await page.locator("#edit-dialog [data-close-dialog]").click();
+  await expect(page.locator("#edit-dialog")).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+
+  await toggle.click();
+  await expect(page.locator("#prompt-storage-confirm-purge")).toBeVisible();
+  await page.locator("#prompt-storage-confirm-purge").click();
+  await expect(page.locator("#edit-dialog")).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+
+  await page.locator('[data-tab="llm-messages"]').click();
+  await expect(page.locator(".llm-message-open").first()).toBeVisible();
+  await page.locator(".llm-message-open").first().click();
+  await expect(page.locator("#edit-dialog .llm-message-record")).toBeVisible();
+  await expect(page.locator("#edit-dialog")).toContainText("No prompt or reply is stored for this call.");
+  await expect(page.locator("#edit-dialog")).not.toContainText("browser-prompt-sentinel");
+  await page.locator("#edit-dialog [data-close-dialog]").click();
+  await expect(page.locator("#edit-dialog")).toBeHidden();
+
+  await openSettings(page);
+  await page.locator("#subtab-prompt-storage").click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect.poll(() => savedFlagContent(page, "prompt-storage-status")).toBe('"Saved"');
+});
