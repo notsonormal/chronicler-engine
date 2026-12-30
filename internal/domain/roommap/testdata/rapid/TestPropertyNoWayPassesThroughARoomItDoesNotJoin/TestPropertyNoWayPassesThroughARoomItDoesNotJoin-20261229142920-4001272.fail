@@ -1,0 +1,67 @@
+# 2026/12/29 14:29:20.819050 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw roomCounts: []int{1, 2}
+# 2026/12/29 14:29:20.819073 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw deg_room0_0: 0
+# 2026/12/29 14:29:20.819076 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw deg_room1_0: 0
+# 2026/12/29 14:29:20.819079 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw deg_room1_1: 1
+# 2026/12/29 14:29:20.819081 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw dir_room1_1_0: 0
+# 2026/12/29 14:29:20.819086 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw to_room1_1_0: 1
+# 2026/12/29 14:29:20.819094 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw travelRoom0: "room0_0"
+# 2026/12/29 14:29:20.819098 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw travelSide0: ""
+# 2026/12/29 14:29:20.819100 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw travelRoom1: "room0_0"
+# 2026/12/29 14:29:20.819102 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw travelSide1: ""
+# 2026/12/29 14:29:20.819106 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw Region as place: world.Region{ID:"reg0", Name:"Region 0", Rooms:[]world.Room{world.Room{ID:"room0_0", Name:"Room 0 0", Description:"", Exits:map[string]ident.RoomID{}, NavigationDescription:"", Items:[]string(nil), ImagePath:"", RegionID:"", Hidden:false}}, Hidden:false, TravelRoom:"room0_0", TravelDirections:map[ident.RegionID]string(nil)}
+# 2026/12/29 14:29:20.819132 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw Room as place: "room0_0"
+# 2026/12/29 14:29:20.819134 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw place one: ""
+# 2026/12/29 14:29:20.819135 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw place two: ""
+# 2026/12/29 14:29:20.819139 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw current: 1
+# 2026/12/29 14:29:20.819141 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw added: 0
+# 2026/12/29 14:29:20.819144 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] [rapid] draw a travel exit: true
+# 2026/12/29 14:29:20.819188 [TestPropertyNoWayPassesThroughARoomItDoesNotJoin] way room1_0-room1_1 passes through room0_0: a={ID:room1_0 Name:Room 1 0 Column:0 Row:0 Here:true Highlight:false TravelExit:false} b={ID:room1_1 Name:Room 1 1 Column:0 Row:1 Here:false Highlight:false TravelExit:false} p={ID:room0_0 Name:Region 0 Column:0 Row:0 Here:false Highlight:true TravelExit:true}
+# 
+v0.4.8#210478218107882863
+0x0
+0x0
+0x0
+0x0
+0x10000000000000
+0x0
+0x0
+0x1
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x1
+0x0
+0x0
+0x0
+0x0
+0x0
+0x1
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x1
+0x0
+0x0
+0x0
+0x1

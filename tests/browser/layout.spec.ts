@@ -6,8 +6,6 @@ import { expect, gameOf, openDashboard, sendAction, test } from "./support/fixtu
 import { dataDir, repoRoot } from "./support/paths";
 import { keepTheTimer } from "./support/screen";
 
-// What the shared stylesheet must keep true of the page, whatever the engine sends.
-
 const LONG_SENTENCE =
   'The World "Typed Name" was not created: Invalid scenarios JSON: invalid type: map, expected a sequence at ' +
   "line 1 column 0, so the Scenarios field holds text that no World can read and the player must see all of " +
@@ -68,20 +66,57 @@ test("the Action input keeps its width when Stop replaces Send", needsLayout, as
   await expect(page.locator("#send-control #submit-btn")).toBeVisible();
 });
 
-test("the Character portraits stay in one row at their own width", needsLayout, async ({ page, launch }) => {
+test("the Character portraits are at most 150 px, two in a row, and at most 96 px on a phone", needsLayout, async ({ page, launch }) => {
   await openDashboard(page, await launch());
   await expect(page.locator(".image-container.character-portrait img").first()).toBeAttached();
 
-  const look = await page.evaluate(() => {
+  const desk = await page.evaluate(() => {
     const style = getComputedStyle(document.querySelector(".character-portraits")!);
-    const image = document.querySelector(".image-container.character-portrait img")!;
-    return { wrap: style.flexWrap, overflow: style.overflowX, width: image.getBoundingClientRect().width };
+    const portrait = document.querySelector(".image-container.character-portrait")!.getBoundingClientRect();
+    return { wrap: style.flexWrap, overflow: style.overflowY, width: portrait.width, height: portrait.height };
   });
+  expect(desk.wrap).toBe("wrap");
+  expect(["auto", "scroll"]).toContain(desk.overflow);
+  expect(desk.width).toBeLessThanOrEqual(150.5);
+  expect(desk.width).toBeGreaterThan(100);
+  expect(Math.abs(desk.width - desk.height)).toBeLessThan(0.5);
 
-  expect(look.wrap).toBe("nowrap");
-  expect(look.overflow).toBe("auto");
-  expect(look.width).toBeGreaterThan(50);
-  expect(look.width).toBeLessThan(120);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(390);
+  const phone = await page.evaluate(() => {
+    const portrait = document.querySelector(".image-container.character-portrait")!.getBoundingClientRect();
+    return { width: portrait.width, height: portrait.height };
+  });
+  expect(phone.width).toBeLessThanOrEqual(96.5);
+  expect(phone.width).toBeGreaterThan(50);
+  expect(Math.abs(phone.width - phone.height)).toBeLessThan(0.5);
+});
+
+/** Four present Characters make the portrait grid two rows. */
+function prepareFourCharacters(dir: string): void {
+  const path = join(dir, "worlds/death_flag/world.json");
+  const world = JSON.parse(readFileSync(path, "utf8"));
+  world.scenarios[0].characters = ["alec", "fiona", "elizabeth", "lucian"];
+  writeFileSync(path, JSON.stringify(world));
+}
+
+test("the portraits stand two in a row and shrink only when height runs out", needsLayout, async ({ page, launch }) => {
+  await openDashboard(page, await launch({}, { prepareData: prepareFourCharacters }));
+  await expect(page.locator(".image-container.character-portrait")).toHaveCount(4);
+
+  const look = await page.evaluate(() => {
+    const portraits = Array.from(document.querySelectorAll(".image-container.character-portrait")).map((element) => {
+      const box = element.getBoundingClientRect();
+      return { left: box.left, top: box.top, width: box.width, height: box.height };
+    });
+    return portraits;
+  });
+  expect(look[0].width).toBeLessThanOrEqual(150.5);
+  expect(look[0].width).toBeLessThan(150);
+  expect(Math.abs(look[0].top - look[1].top)).toBeLessThan(0.5);
+  expect(look[1].left).toBeGreaterThan(look[0].left + look[0].width);
+  expect(look[2].top).toBeGreaterThan(look[0].top + look[0].height);
+  for (const portrait of look) expect(Math.abs(portrait.width - portrait.height)).toBeLessThan(0.5);
 });
 
 test("the editor of a Message starts as tall as its text, up to its own limit", needsLayout, async ({ page, launch }) => {
@@ -101,14 +136,19 @@ test("the editor of a Message starts as tall as its text, up to its own limit", 
   expect(editor.height).toBeLessThanOrEqual(expected * 2 + 20);
 });
 
-test("a narrow window stacks the story log and the sidebar", needsLayout, async ({ page, launch }) => {
+test("a narrow window stacks the story log above the box and the portraits", needsLayout, async ({ page, launch }) => {
   await openDashboard(page, await launch());
 
   await page.setViewportSize({ width: 500, height: 800 });
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(500);
 
-  await expect
-    .poll(() => page.evaluate(() => getComputedStyle(document.querySelector(".main-container")!).flexDirection))
-    .toBe("column");
+  const look = await page.evaluate(() => {
+    const log = document.getElementById("story-log")!.getBoundingClientRect();
+    const sidebar = document.querySelector(".visual-sidebar")!.getBoundingClientRect();
+    return { stacked: log.bottom <= sidebar.top + 0.5, sidebarWidth: sidebar.width, window: window.innerWidth };
+  });
+  expect(look.stacked).toBe(true);
+  expect(look.sidebarWidth).toBeLessThanOrEqual(look.window + 0.5);
 });
 
 test("the root of the stylesheet defines the design tokens", needsLayout, async ({ page, launch }) => {
@@ -168,20 +208,28 @@ test("the action row keeps its layout while its button parts are empty", needsLa
   expect(look.empty).toEqual(look.filled);
 });
 
-test("the Room image box holds its size before the image arrives", needsLayout, async ({ page, launch }) => {
+test("the Room image box holds its size before the image arrives and on both tabs", needsLayout, async ({ page, launch }) => {
   await openDashboard(page, await launch());
 
+  const mapSize = await page.evaluate(() => {
+    const box = document.querySelector(".room-box")!.getBoundingClientRect();
+    return { width: box.width, height: box.height };
+  });
+  await page.locator('[data-room-tab="picture"]').click();
   const heights = await page.evaluate(() => {
-    const box = document.querySelector(".location-header-bar > .image-container")!;
-    const empty = box.cloneNode(false) as Element;
-    box.after(empty);
-    const found = [box.getBoundingClientRect().height, empty.getBoundingClientRect().height];
+    const box = document.querySelector(".room-box")!.getBoundingClientRect();
+    const image = document.querySelector("#room-box-picture .location-image")!;
+    const empty = image.cloneNode(false) as Element;
+    image.after(empty);
+    const found = [image.getBoundingClientRect().height, empty.getBoundingClientRect().height];
     empty.remove();
-    return found;
+    return { box: { width: box.width, height: box.height }, heights: found };
   });
 
-  expect(heights[1]).toBeGreaterThan(0);
-  expect(Math.abs(heights[0] - heights[1])).toBeLessThan(0.5);
+  expect(heights.heights[0]).toBeGreaterThan(0);
+  expect(Math.abs(heights.heights[0] - heights.heights[1])).toBeLessThan(0.5);
+  expect(Math.abs(heights.box.height - mapSize.height)).toBeLessThan(0.5);
+  expect(Math.abs(heights.box.width - mapSize.width)).toBeLessThan(0.5);
 });
 
 test("the header keeps one line on a phone, whatever the Game is called", needsLayout, async ({ page, launch }) => {
@@ -701,7 +749,6 @@ test("checkboxes keep their checked fill in dialogs and World forms", needsLayou
   await expect.poll(() => look(worldBox)).toEqual({ checked: true, filled: true });
 });
 
-/** The longest sentence that each kind of failure can show in the status display. */
 function longestFailureSentences(): string[] {
   const source = readFileSync(join(repoRoot, "internal/domain/failure/failure.go"), "utf8");
   const fixed = Array.from(source.matchAll(/^\tLine\w+\s*=\s*"(.*[.])"$/gm), (found) => found[1]);
@@ -808,10 +855,6 @@ test("author images fill their column under the height limit", needsLayout, asyn
   }
 });
 
-/**
- * The first row of the action area with its status below, as they stand now: the menu button, the
- * input, and Send or the Stop that replaces it.
- */
 function readActionBar(page: Page) {
   return page.evaluate(() => {
     const byId = (id: string) => document.getElementById(id)!;

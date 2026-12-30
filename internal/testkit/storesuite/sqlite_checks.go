@@ -26,7 +26,6 @@ func testBootSettings(t *testing.T, design memstore.Design) {
 	}
 	ctx := context.Background()
 
-	// Invalid non-empty DefaultSettings must fail open cleanly and release the file lock.
 	badPath := filepath.Join(t.TempDir(), "bad-defaults.db")
 	badShipped := memstore.DefaultShipped()
 	badShipped.DefaultSettings.Slots.Narration = "does-not-exist"
@@ -36,12 +35,10 @@ func testBootSettings(t *testing.T, design memstore.Design) {
 		t.Fatal("OpenSQLite succeeded with invalid DefaultSettings")
 	}
 	memstore.WantErr(t, "invalid DefaultSettings", err, errtext.ErrInvalidInput)
-	// Opening again with valid DefaultSettings proves the lock was released.
 	validStore, err := design.OpenSQLite(ctx, badPath, ports.Options{Shipped: memstore.DefaultShipped()})
 	memstore.WantOK(t, "OpenSQLite after failed open", err)
 	memstore.WantOK(t, "close validStore", validStore.Close())
 
-	// Seeded Settings row deleted via raw SQL must NOT be re-seeded on reopen (user_version > 0).
 	path := filepath.Join(t.TempDir(), "no-reseed.db")
 	shipped := memstore.DefaultShipped()
 	st, err := design.OpenSQLite(ctx, path, ports.Options{Shipped: shipped})
@@ -64,7 +61,6 @@ func testBootSettings(t *testing.T, design memstore.Design) {
 	memstore.WantReadErr(t, "Settings after reopen", err, failure.RecordSettings, ports.ErrMissingSettings)
 	memstore.WantOK(t, "close reopened before bad-defaults reopen", reopened.Close())
 
-	// Reopening an existing database (user_version > 0) skips DefaultSettings validation.
 	reopenedBad, err := design.OpenSQLite(ctx, path, ports.Options{Shipped: badShipped})
 	memstore.WantOK(t, "reopen existing DB with invalid DefaultSettings", err)
 	t.Cleanup(func() { _ = reopenedBad.Close() })
@@ -96,8 +92,7 @@ func testDanglingActivePointer(t *testing.T, design memstore.Design) {
 	memstore.WantOK(t, "CreateGame probe", err)
 	memstore.WantOK(t, "close before raw delete", st.Close())
 
-	// Delete only the Game row(s) containing sentinelName with foreign_keys OFF so the active
-	// Game pointer remains dangling.
+	// Foreign keys are off so the active Game pointer is left dangling.
 	raw := openRawSQLite(t, path)
 	if removed := deleteRowsWithSentinel(t, raw, sentinelName); removed == 0 {
 		t.Fatal("failed to locate and remove probe Game row via raw SQL")
@@ -112,7 +107,7 @@ func testDanglingActivePointer(t *testing.T, design memstore.Design) {
 	memstore.WantReadErr(t, "ActiveGame dangling", err, failure.RecordGame, errtext.ErrNotFound)
 	_, err = reopened.ListSavedGames(ctx, 1, 50)
 	memstore.WantReadErr(t, "ListSavedGames dangling", err, failure.RecordGame, errtext.ErrNotFound)
-	// Repeated read must still fail (pointer must not be silently cleared or repaired).
+	// The pointer must not be silently cleared or repaired.
 	_, _, err = reopened.ActiveGame(ctx)
 	memstore.WantReadErr(t, "ActiveGame dangling repeated", err, failure.RecordGame, errtext.ErrNotFound)
 }

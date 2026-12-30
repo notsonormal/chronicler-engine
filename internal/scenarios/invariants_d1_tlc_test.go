@@ -85,7 +85,6 @@ func (r *d1Recorder) checkErr() error {
 	return r.log.Err()
 }
 
-// Validates the recorded NDJSON trace against models/d1/Trace.tla.
 func TestProductionD1Trace(t *testing.T) {
 	t.Parallel()
 	gate.TLC(t)

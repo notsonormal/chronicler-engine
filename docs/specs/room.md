@@ -4,11 +4,15 @@ Endpoints:
 - `GET /fragment/message/:id/room`
 - `POST /message/:id/room`, with form fields `room_id` (an existing Room id, or `__new__` to create an added Room), `name`, and `description`
 
-While the Game is idle, the player can change the Room on the active Swipe of the last Message. The player picks a Room from the World's map or the Game's added Rooms, or creates a new added Room. Changing the Room is synchronous, runs no model call, fires no Trigger, and leaves the Characters present and the dock as they were.
+While the Game is idle and its "Allow changing the Room" setting is on, the story log offers a change of the Room on the active Swipe of the last Message. The player picks a Room from the World's map or the Game's added Rooms, or creates a new added Room. Changing the Room is synchronous, runs no model call, fires no Trigger, and leaves the Characters present and the dock as they were.
+
+While the setting is off, the last Message shows the Room name and the map pin as plain text, without a button and without the words "Change Room". The Room endpoints answer the same whether the setting is on or off.
 
 The route words (`docs/specs/screen.md`) are "the Room was not changed" on `POST /message/:id/room` and "the form was not opened" on `GET /fragment/message/:id/room`.
 
 ## Scenarios
+
+Each Game below has its "Allow changing the Room" setting on, unless the steps say otherwise.
 
 #### Scenario 1: Selecting a World map Room updates the last Message without firing Triggers or clearing Characters or the dock
 
@@ -128,4 +132,24 @@ When the client sends an Action that moves the Persona into a new unknown place
 Then GET /debug/state and GET /fragment/message/<last id>/room keep every earlier added Room beside the new one
 When the client sends an Action that moves the Persona back to "dynamic_1700000000"
 Then GET /debug/state reports current Room "dynamic_1700000000"
+```
+
+#### Scenario 11: Allow changing the Room decides whether the last Message shows a Room button or a plain Room name
+
+```gherkin
+Given a new Game whose World has two Rooms ("room_1" and "room2") and whose story holds only its opening Narration in "room_1", and whose "Allow changing the Room" setting is off
+Then GET /screen?parts=story-log shows the Room heading "Room room_1" and the Room name "Room room_1" with the map pin as plain text
+And the story log has no Room button and no "Change Room"
+And GET /fragment/message/<opening id>/room answers 200 and lists both map Rooms
+When the client POST /games/{game_id}/settings with every Game setting and allow_room_change="true"
+Then the response status is 200 and its X-Revision differs from the revision of the previous screen read
+And GET /screen?parts=story-log carries that X-Revision and shows the Room button labelled "Room room_1"
+And the Room name is no longer plain text
+When the client POST /games/{game_id}/settings with every Game setting and no allow_room_change field
+Then the response status is 200 and its X-Revision differs from the revision of the previous screen read
+And GET /screen?parts=story-log carries that X-Revision and shows the Room name "Room room_1" with the map pin as plain text
+And the story log has no Room button and no "Change Room"
+When the client POST /message/<opening id>/room with room_id="room2"
+Then the response is 200
+And GET /screen?parts=story-log shows the Room name "Room room2" as plain text and no Room button
 ```

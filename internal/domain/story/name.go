@@ -47,7 +47,6 @@ func DefaultDisplayName(stable string) string {
 	return fmt.Sprintf("%s — %s (%d)", stem[:cut], date.Format("02 Jan 2006"), ordinal)
 }
 
-// ParseDisplayName trims surrounding whitespace and reports false when empty.
 func ParseDisplayName(raw string) (string, bool) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {

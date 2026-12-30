@@ -52,7 +52,6 @@ func TestNudgeBlocksMatchGolden(t *testing.T) {
 	})
 	assertRecorded(t, a, "options", map[int]string{0: "nudge_options"})
 
-	// A due nudge stays out of Impersonate, a Rewrite of an Input, and a Draft of a typed Input.
 	b := newNudgesProofApp(t)
 	b.model.Queue("narration",
 		mock.Reply{Text: "Leon leans toward the hearth and watches the steam rise."},

@@ -8,8 +8,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 )
 
-// FailureOf is the failure line of an error from a model call or from the assembly of its
-// prompt (`GenerationFailure::from_engine_error`). The raw text is the error's own text.
 func FailureOf(err error) failure.Failure {
 	var missing *ports.MissingKeyError
 	if errors.As(err, &missing) {

@@ -50,12 +50,10 @@ func TestBudgetOverflowGuardRejectsWithoutClampingToOne(t *testing.T) {
 		t.Fatalf("fixed part over inputLimit: got %v, want *OverflowError", err)
 	}
 
-	// 2. Prompt 1 token over InputLimit even though room remains for a shorter answer (999 tokens).
 	if got, err := b.ResponseTokens(100, 2741); !errors.As(err, &overflow) {
 		t.Fatalf("prompt 1 token over inputLimit: got (%d, %v), want *OverflowError", got, err)
 	}
 
-	// 3. Preset MaxOutput == 0 with exact window fill (system + after == MaxContext - safetyMargin).
 	zeroOut := prompt.Budget{MaxContext: 4096, MaxHistory: 4096, MaxOutput: 0} // inputLimit = 3840
 	if got, err := zeroOut.ResponseTokens(100, 3740); !errors.As(err, &overflow) {
 		t.Fatalf("zero MaxOutput with exact window fill: got (%d, %v), want *OverflowError", got, err)
@@ -64,9 +62,8 @@ func TestBudgetOverflowGuardRejectsWithoutClampingToOne(t *testing.T) {
 		t.Fatalf("zero MaxOutput with free room: got (%d, %v), want *OverflowError", got, err)
 	}
 
-	// 4. Small context window where system + safetyMargin + minInput >= MaxContext.
 	small := prompt.Budget{MaxContext: 4096, MaxHistory: 4096, MaxOutput: 500}
-	largestSystem := 4096 - 256 - 512 // room == 0
+	largestSystem := 4096 - 256 - 512
 	if got, err := small.ResponseTokens(largestSystem, 0); !errors.As(err, &overflow) {
 		t.Fatalf("system filling small window (room=0): got (%d, %v), want *OverflowError", got, err)
 	}
@@ -79,7 +76,7 @@ func TestBudgetOverflowGuardRejectsWithoutClampingToOne(t *testing.T) {
 	}
 
 	n := sample()
-	n.Action = strings.Repeat("a", 12000) // ~3000 tokens
+	n.Action = strings.Repeat("a", 12000)
 	if got, err := assemble(n, b); !errors.As(err, &overflow) {
 		t.Fatalf("Assemble with fixed input over inputLimit: got (%d, %v), want *OverflowError", got.MaxTokens, err)
 	}

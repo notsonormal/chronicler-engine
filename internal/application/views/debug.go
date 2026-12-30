@@ -15,14 +15,12 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// DebugFailure mirrors the JSON shape of a failed generation status on GET /debug/state.
 type DebugFailure struct {
 	Kind  string `json:"kind"`
 	Named string `json:"named"`
 	Raw   string `json:"raw"`
 }
 
-// DebugStatus serializes as "Idle", "Busy", or {"Failed": {...}}.
 type DebugStatus struct {
 	State   string
 	Failure *DebugFailure
@@ -37,20 +35,17 @@ func (s DebugStatus) MarshalJSON() ([]byte, error) {
 	return json.Marshal(s.State)
 }
 
-// DebugLoadedEntries mirrors the JSON shape of loaded entries on GET /debug/state.
 type DebugLoadedEntries struct {
 	Characters map[string]int64 `json:"characters"`
 	Lore       map[string]int64 `json:"lore"`
 }
 
-// DebugStoryRow summarizes one trailing Message on GET /debug/state.
 type DebugStoryRow struct {
 	ID   int64  `json:"id"`
 	Kind string `json:"kind"`
 	Text string `json:"text"`
 }
 
-// DebugLoadedEntryKey serializes a LoadedEntryKey as {"character": id} or {"lore": key}.
 type DebugLoadedEntryKey struct {
 	Key world.LoadedEntryKey
 }
@@ -66,16 +61,13 @@ func (k DebugLoadedEntryKey) MarshalJSON() ([]byte, error) {
 	}{Lore: string(k.Key.LoreKey)})
 }
 
-// DebugObjective is one Objective on GET /debug/state. Narrations is set on a current one.
 type DebugObjective struct {
 	Key        string `json:"key"`
 	State      string `json:"state"`
 	Narrations *int   `json:"narrations,omitempty"`
-	// Quote is the sentence that the Objective check quoted for a done Objective.
-	Quote string `json:"quote,omitempty"`
+	Quote      string `json:"quote,omitempty"`
 }
 
-// debugObjectives lists an Objective that the Swipe state does not hold as waiting.
 func debugObjectives(objectives []world.Objective, progress story.ObjectiveProgress) []DebugObjective {
 	out := make([]DebugObjective, len(objectives))
 	for i, o := range objectives {
@@ -91,7 +83,6 @@ func debugObjectives(objectives []world.Objective, progress story.ObjectiveProgr
 	return out
 }
 
-// DebugState is the inspection JSON returned by GET /debug/state.
 type DebugState struct {
 	CurrentRoomID           string                     `json:"current_room_id"`
 	CharactersPresent       []string                   `json:"characters_present"`
@@ -101,21 +92,19 @@ type DebugState struct {
 	FiredTriggers           []string                   `json:"fired_triggers"`
 	LoadedEntries           DebugLoadedEntries         `json:"loaded_entries"`
 	HeldByRepeatingTriggers []DebugLoadedEntryKey      `json:"held_by_repeating_triggers"`
-	// Objectives are all Objectives of the World, in the order of its list.
-	Objectives             []DebugObjective `json:"objectives"`
-	NarrationHistoryTail   []DebugStoryRow  `json:"narration_history_tail"`
-	NarrationHistoryLength int              `json:"narration_history_length"`
-	AddedRooms             []string         `json:"added_rooms"`
-	AddedRoomCount         int              `json:"added_room_count"`
-	LastError              *string          `json:"last_error"`
-	BackendName            *string          `json:"backend_name"`
-	ModelName              *string          `json:"model_name"`
-	CurrentOptions         []string         `json:"current_options"`
+	Objectives              []DebugObjective           `json:"objectives"`
+	NarrationHistoryTail    []DebugStoryRow            `json:"narration_history_tail"`
+	NarrationHistoryLength  int                        `json:"narration_history_length"`
+	AddedRooms              []string                   `json:"added_rooms"`
+	AddedRoomCount          int                        `json:"added_room_count"`
+	LastError               *string                    `json:"last_error"`
+	BackendName             *string                    `json:"backend_name"`
+	ModelName               *string                    `json:"model_name"`
+	CurrentOptions          []string                   `json:"current_options"`
 }
 
 const debugHistoryTailLimit = 5
 
-// DebugState reads the active Game's diagnostic snapshot for GET /debug/state.
 func (r *Reader) DebugState(ctx context.Context, id ident.GameID) (DebugState, error) {
 	msgs, err := r.store.Story(ctx, id)
 	if err != nil {
@@ -233,7 +222,6 @@ func (r *Reader) DebugState(ctx context.Context, id ident.GameID) (DebugState, e
 	}, nil
 }
 
-// NarratorBackend reports the current Narration Connection's provider and model name.
 func (r *Reader) NarratorBackend(ctx context.Context) (string, string) {
 	return r.narratorBackend(ctx)
 }

@@ -464,3 +464,73 @@ func TestMigration12AddsSwipeStartPremiseAndPersistsWorldAndSwipe(t *testing.T) 
 		t.Fatalf("Swipe StartPremise = %q, want rendered premise", gotMsgs[0].Swipes[0].StartPremise)
 	}
 }
+
+func TestMigration14AddsAllowRoomChangeDefaultingOff(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "v13.db")
+	raw, err := sql.Open("sqlite", dbPath)
+	memstore.WantOK(t, "open raw v13", err)
+	raw.SetMaxOpenConns(1)
+	for _, m := range sqlite.Migrations() {
+		if m.Version <= 13 {
+			if _, err := raw.ExecContext(ctx, m.SQL); err != nil {
+				t.Fatalf("migration %d: %v", m.Version, err)
+			}
+		}
+	}
+	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 13"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, `INSERT INTO worlds(world_key,name,description,default_room_image,default_scenario_id,
+		narrator_mode,perspective,tense,options_always_on,map_json,scenarios,triggers,lorebook,objectives,story_frame,writing_style)
+		VALUES('old_world','Old','','','','novel','third','past',0,'{"id":"m","name":"M","regions":[]}','[{"id":"s1","name":"S1","starting_room_id":"start","text":"Old opening.","characters":[]}]','[]','{"character_modes":[],"entries":[]}','[]','','')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, `INSERT INTO personas(persona_key,world_key,name,description,personality,scenario,secrets,example_dialogue,inventory,relationships,profile_image,headshot_image)
+		VALUES('p1','old_world','P','','','','','','[]','[]','','')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, `INSERT INTO games(id,world_key,persona_key,name,display_name,created_at,updated_at,
+		narrator_mode,perspective,tense,preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options,options_always_on,authors_note)
+		VALUES(1,'old_world','p1','g1','Old Game','2026-01-01T00:00:00.000000000Z','2026-01-01T00:00:00.000000000Z','novel','third','past','sys','quant','obj','imp','opt',0,'')`); err != nil {
+		t.Fatal(err)
+	}
+	memstore.WantOK(t, "close raw v13", raw.Close())
+
+	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
+	memstore.WantOK(t, "OpenSQLite migrates v13 to v14", err)
+	t.Cleanup(func() { _ = st.Close() })
+
+	rawCheck, err := sql.Open("sqlite", dbPath)
+	memstore.WantOK(t, "open migrated raw", err)
+	defer func() { _ = rawCheck.Close() }()
+	var stored int
+	if err := rawCheck.QueryRowContext(ctx, "SELECT allow_room_change FROM games WHERE id = 1").Scan(&stored); err != nil {
+		t.Fatalf("read migrated allow_room_change: %v", err)
+	}
+	if stored != 0 {
+		t.Fatalf("migrated allow_room_change = %d, want 0", stored)
+	}
+
+	g, err := st.Game(ctx, 1)
+	memstore.WantOK(t, "Game after migration", err)
+	if g.Settings.AllowRoomChange {
+		t.Fatal("migrated Game has AllowRoomChange on")
+	}
+	g.Settings.AllowRoomChange = true
+	memstore.WantOK(t, "UpdateGameSettings on", st.Update(ctx, 1, func(tx ports.GameTx) error {
+		return tx.UpdateGameSettings(g.DisplayName, g.Settings)
+	}))
+	if err := rawCheck.QueryRowContext(ctx, "SELECT allow_room_change FROM games WHERE id = 1").Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored != 1 {
+		t.Fatalf("saved allow_room_change = %d, want 1", stored)
+	}
+	g, err = st.Game(ctx, 1)
+	memstore.WantOK(t, "Game after save", err)
+	if !g.Settings.AllowRoomChange {
+		t.Fatal("saved Game lost AllowRoomChange")
+	}
+}

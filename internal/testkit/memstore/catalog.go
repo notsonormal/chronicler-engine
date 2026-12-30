@@ -60,7 +60,6 @@ func (s *memStore) requireWorldLocked(key ident.WorldKey) error {
 	return nil
 }
 
-// visible lists the stored records and the shipped ones that are neither stored nor hidden, by key.
 func visible[K ~string, T interface{ Clone() T }](shipped, stored map[K]T, hidden func(K) bool) []T {
 	byKey := maps.Clone(stored)
 	for k, v := range shipped {

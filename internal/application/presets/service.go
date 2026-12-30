@@ -20,7 +20,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// CreateInput carries the fields submitted to create a custom prompt preset.
 type CreateInput struct {
 	Name         string
 	Type         string // lowercase wire name: system, quantifier, impersonate, or options
@@ -34,7 +33,6 @@ type CreateInput struct {
 	ResponseLength string // optional; empty leaves ResponseLength unset
 }
 
-// UpdateInput carries the fields submitted to edit a custom prompt preset.
 // Type is intentionally absent so updates always keep the stored preset type.
 type UpdateInput struct {
 	Name         string
@@ -50,14 +48,13 @@ type UpdateInput struct {
 	ResponseLength string
 }
 
-// Service coordinates prompt preset operations over ports.Store.
 type Service struct {
 	store ports.Store
 	mu    sync.Mutex
 	newID func() ident.PresetID
 }
 
-// New constructs a preset Service over store. Store.Options.OnCommit notifies the revision ledger.
+// Store.Options.OnCommit notifies the revision ledger.
 func New(store ports.Store) *Service {
 	return &Service{
 		store: store,
@@ -101,7 +98,7 @@ func bothModes() []world.NarratorMode {
 	return []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction}
 }
 
-// ListByType returns all built-in and custom presets matching kind ordered by ID.
+// The result is ordered by ID.
 func (s *Service) ListByType(ctx context.Context, kind preset.Type) ([]preset.Preset, error) {
 	all, err := s.store.Presets(ctx)
 	if err != nil {
@@ -116,12 +113,10 @@ func (s *Service) ListByType(ctx context.Context, kind preset.Type) ([]preset.Pr
 	return out, nil
 }
 
-// Get returns one built-in or custom preset by ID.
 func (s *Service) Get(ctx context.Context, id ident.PresetID) (preset.Preset, error) {
 	return s.store.Preset(ctx, id)
 }
 
-// Editable loads a preset and refuses built-in presets with ErrReadOnly.
 func (s *Service) Editable(ctx context.Context, id ident.PresetID) (preset.Preset, error) {
 	p, err := s.store.Preset(ctx, id)
 	if err != nil {
@@ -133,7 +128,6 @@ func (s *Service) Editable(ctx context.Context, id ident.PresetID) (preset.Prese
 	return p, nil
 }
 
-// EnsureEditable refuses built-in presets so callers never mutate shipped resources.
 func EnsureEditable(p preset.Preset) error {
 	if p.IsDefault {
 		return fmt.Errorf("%w: Cannot edit default presets", errtext.ErrReadOnly)
@@ -141,7 +135,6 @@ func EnsureEditable(p preset.Preset) error {
 	return nil
 }
 
-// Create validates input and persists a new custom preset.
 func (s *Service) Create(ctx context.Context, in CreateInput) (preset.Preset, error) {
 	kind, err := preset.ParseType(in.Type)
 	if err != nil {
@@ -185,7 +178,6 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (preset.Preset, er
 	return p, nil
 }
 
-// Update edits a custom preset while preserving its stored Type and any omitted fields.
 func (s *Service) Update(ctx context.Context, id ident.PresetID, in UpdateInput) (preset.Preset, error) {
 	respLen, err := preset.ParseResponseLength(in.ResponseLength)
 	if err != nil {
@@ -227,8 +219,6 @@ func (s *Service) Update(ctx context.Context, id ident.PresetID, in UpdateInput)
 	return cur, nil
 }
 
-// Duplicate creates a custom copy of a built-in or custom preset using "<name> (Copy)" or
-// "<name> (Copy N)" to keep sibling names unique within the preset category.
 func (s *Service) Duplicate(ctx context.Context, id ident.PresetID) (preset.Preset, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -288,10 +278,8 @@ func (s *Service) Delete(ctx context.Context, id ident.PresetID) error {
 	return s.store.DeletePreset(ctx, id)
 }
 
-// Unusable says why a Game cannot use the presets of chosen: the library lacks one, one is of
-// another type than the place it is chosen for, or its Narrator Mode is not allowed. It is empty
-// when the Game can. A preset that stays as it is in base passes while the Narrator Mode stays
-// too, so a Game keeps a preset that was deleted.
+// Empty when the Game can use the presets. A preset unchanged from base passes while the
+// Narrator Mode is unchanged too, so a Game keeps a preset that was deleted.
 func Unusable(ctx context.Context, store ports.Store, base, chosen story.GameSettings) (string, error) {
 	modeChanged := chosen.NarratorMode != base.NarratorMode
 	held := base.Presets.Slots()

@@ -15,11 +15,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
-// Migration 9 fills narration_count in every Swipe of every Message, not only the active
-// Swipes: the count before a Message comes from the active Swipes before it, and each Swipe of
-// the Message adds one for itself when its kind counts. The active opening Swipe is the authored
-// one even when a newer Retry is the last. An unreadable state stays as it is, with one log line
-// for its Game; other Games still open.
+// The active opening Swipe is the authored one even when a newer Retry is the last. An unreadable state stays as it is, with one log line for its Game; other Games still open.
 func TestOpeningAnOlderDatabaseFillsNarrationCountInEverySwipe(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

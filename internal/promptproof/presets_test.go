@@ -60,7 +60,9 @@ func assertMessagesMatchFixture(t *testing.T, name string, got ports.ModelReques
 func TestAllShippedPresetsMatchGolden(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		label       string
+		label string
+		// others names the case whose fixtures the calls other than the narrator share.
+		others      string
 		mode        world.NarratorMode
 		perspective world.Perspective
 		tense       world.Tense
@@ -71,6 +73,7 @@ func TestAllShippedPresetsMatchGolden(t *testing.T) {
 	}{
 		{
 			label:       "novel",
+			others:      "novel",
 			mode:        world.ModeNovel,
 			perspective: world.PerspectiveThird,
 			tense:       world.TensePast,
@@ -81,10 +84,22 @@ func TestAllShippedPresetsMatchGolden(t *testing.T) {
 		},
 		{
 			label:       "if",
+			others:      "if",
 			mode:        world.ModeInteractiveFiction,
 			perspective: world.PerspectiveSecond,
 			tense:       world.TensePresent,
 			system:      "system_if_default",
+			quantifier:  "quantifier_default",
+			impersonate: "impersonate_if_default",
+			options:     "options_if_default",
+		},
+		{
+			label:       "if_plain",
+			others:      "if",
+			mode:        world.ModeInteractiveFiction,
+			perspective: world.PerspectiveSecond,
+			tense:       world.TensePresent,
+			system:      "system_if_plain",
 			quantifier:  "quantifier_default",
 			impersonate: "impersonate_if_default",
 			options:     "options_if_default",
@@ -148,10 +163,10 @@ func TestAllShippedPresetsMatchGolden(t *testing.T) {
 				t.Fatalf("%s: got %d narration, %d quantifier, %d options calls (total %d)", tc.label, len(narrs), len(quants), len(opts), len(reqs))
 			}
 			assertMessagesMatchFixture(t, tc.label+"_system", narrs[0], "narration", "preset_"+tc.label+"_system.request.json")
-			assertMessagesMatchFixture(t, tc.label+"_quantifier", quants[0], "quantifier", "preset_"+tc.label+"_quantifier.request.json")
-			assertMessagesMatchFixture(t, tc.label+"_impersonate", narrs[1], "narration", "preset_"+tc.label+"_impersonate.request.json")
-			assertMessagesMatchFixture(t, tc.label+"_options_default", opts[0], "options", "preset_"+tc.label+"_options_default.request.json")
-			assertMessagesMatchFixture(t, tc.label+"_options_roadway_domains", opts[1], "options", "preset_"+tc.label+"_options_roadway_domains.request.json")
+			assertMessagesMatchFixture(t, tc.label+"_quantifier", quants[0], "quantifier", "preset_"+tc.others+"_quantifier.request.json")
+			assertMessagesMatchFixture(t, tc.label+"_impersonate", narrs[1], "narration", "preset_"+tc.others+"_impersonate.request.json")
+			assertMessagesMatchFixture(t, tc.label+"_options_default", opts[0], "options", "preset_"+tc.others+"_options_default.request.json")
+			assertMessagesMatchFixture(t, tc.label+"_options_roadway_domains", opts[1], "options", "preset_"+tc.others+"_options_roadway_domains.request.json")
 		})
 	}
 }

@@ -36,7 +36,6 @@ func (s *stepSignal) next() <-chan struct{} {
 	return s.ch
 }
 
-// waitIdle waits until no Job of the Game runs.
 func waitIdle(ctx context.Context, t *testing.T, app *bootstrap.App, sig *stepSignal, game ident.GameID) {
 	t.Helper()
 	for {
@@ -55,8 +54,6 @@ func config(t *testing.T) bootstrap.Config {
 	return cfg
 }
 
-// The first start seeds the catalogue and makes the Death Flag Game; the second start of
-// the same database opens that Game and makes no new one.
 func TestFirstStartMakesTheDeathFlagGameAndASecondStartOpensIt(t *testing.T) {
 	t.Parallel()
 	cfg := config(t)
@@ -134,8 +131,6 @@ func TestADatabaseFolderThatCannotBeCreatedStopsTheStartAndNamesIt(t *testing.T)
 	}
 }
 
-// mockData is a data folder like the shipped one, with its settings changed so that both
-// Roles use the Mock provider.
 func mockData(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -169,8 +164,6 @@ func mockData(t *testing.T) string {
 	return dir
 }
 
-// An Action on the real SQLite store with the Mock provider: the Narration is saved, and a
-// restart shows the same story and the call records.
 func TestAnActionSurvivesARestartOnTheRealStore(t *testing.T) {
 	t.Parallel()
 	cfg := config(t)

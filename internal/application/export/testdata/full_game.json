@@ -25,6 +25,7 @@
         "options": "Game.Settings.Presets.Options"
       },
       "options_always_on": true,
+      "allow_room_change": true,
       "authors_note": "Game.Settings.AuthorsNote"
     }
   },
@@ -59,6 +60,10 @@
         "direction": "World.Objectives[0].Direction",
         "done_when": "World.Objectives[0].DoneWhen",
         "done_by": "World.Objectives[0].DoneBy",
+        "place": "World.Objectives[0].Place",
+        "shows": [
+          "World.Objectives[0].Shows[0]"
+        ],
         "needs": [
           "World.Objectives[0].Needs[0]"
         ],

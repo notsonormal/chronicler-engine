@@ -18,7 +18,6 @@ const (
 	defaultCheckTimeout = 10 * time.Second
 )
 
-// Config configures a supervised harper-ls Checker.
 type Config struct {
 	// BinaryPath overrides binary discovery when non-empty (no PATH fallback).
 	BinaryPath string
@@ -35,8 +34,6 @@ type Config struct {
 	extraEnv []string
 }
 
-// Checker supervises a single persistent harper-ls stdio process behind a mutex.
-// It restarts the helper automatically on crash, EOF, or timeout.
 type Checker struct {
 	cfg Config
 	log *slog.Logger
@@ -68,15 +65,12 @@ func New(cfg Config) *Checker {
 	return &Checker{cfg: cfg, log: log}
 }
 
-// WarmUp starts harper-ls and runs a short check so its dictionary is loaded before
-// the first player Action.
+// WarmUp loads the dictionary before the first player Action.
 func (c *Checker) WarmUp(ctx context.Context) error {
 	_, err := c.Check(ctx, "Warm up.", settings.TextCheckSpell, nil)
 	return err
 }
 
-// Check runs harper-ls against text in mode, ignoring words normalized by DictionaryWords.
-// On a helper crash, EOF, or timeout it closes the child, spawns a fresh one, and retries once.
 func (c *Checker) Check(ctx context.Context, text string, mode settings.TextCheckMode, ignoredWords []string) (ports.TextCheckResult, error) {
 	linters, err := lintersForMode(mode)
 	if err != nil {
@@ -121,7 +115,6 @@ func (c *Checker) Check(ctx context.Context, text string, mode settings.TextChec
 	return ports.TextCheckResult{}, lastErr
 }
 
-// Close terminates the child process and deletes its temporary directory.
 func (c *Checker) Close() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()

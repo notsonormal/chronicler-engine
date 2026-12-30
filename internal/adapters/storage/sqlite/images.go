@@ -14,7 +14,6 @@ import (
 
 func uploaded(ref string) bool { return strings.HasPrefix(ref, world.UploadedImagePrefix) }
 
-// cardRefs returns the uploaded-image references of a card.
 func cardRefs(cs world.CardSheet) []string {
 	var out []string
 	for _, r := range []string{cs.ProfileImage, cs.HeadshotImage} {
@@ -25,7 +24,6 @@ func cardRefs(cs world.CardSheet) []string {
 	return out
 }
 
-// checkImages requires every uploaded-image reference of the card to exist in storage.
 func checkImages(ctx context.Context, q queryer, cs world.CardSheet) error {
 	for _, ref := range cardRefs(cs) {
 		ok, err := exists(ctx, q, "SELECT 1 FROM images WHERE hash=?", strings.TrimPrefix(ref, world.UploadedImagePrefix))
@@ -39,7 +37,6 @@ func checkImages(ctx context.Context, q queryer, cs world.CardSheet) error {
 	return nil
 }
 
-// gcImages deletes, among the given references only, uploaded images that no stored card uses.
 func gcImages(ctx context.Context, q queryer, refs []string) error {
 	seen := map[string]bool{}
 	for _, ref := range refs {
@@ -62,7 +59,6 @@ func gcImages(ctx context.Context, q queryer, refs []string) error {
 	return nil
 }
 
-// PutImage stores an uploaded image; storing an existing hash is a no-op.
 func (c *catalogStore) PutImage(ctx context.Context, img world.Image) error {
 	if err := img.Validate(); err != nil {
 		return bad("%v", err)
@@ -77,7 +73,6 @@ func (c *catalogStore) PutImage(ctx context.Context, img world.Image) error {
 	})
 }
 
-// Image returns a stored image or ErrNotFound.
 func (c *catalogStore) Image(ctx context.Context, hash string) (world.Image, error) {
 	return view(ctx, c.db, func(q queryer) (world.Image, error) {
 		img := world.Image{Hash: hash}
@@ -89,8 +84,6 @@ func (c *catalogStore) Image(ctx context.Context, hash string) (world.Image, err
 	})
 }
 
-// DeleteImage removes an uploaded image when no stored card uses it; deleting an absent
-// or referenced image is a no-op.
 func (c *catalogStore) DeleteImage(ctx context.Context, hash string) error {
 	return c.db.write(ctx, func(q queryer) (bool, error) {
 		ref := world.UploadedImagePrefix + hash
@@ -112,7 +105,6 @@ func (c *catalogStore) DeleteImage(ctx context.Context, hash string) error {
 	})
 }
 
-// ListImageHashes returns all stored uploaded image hashes, oldest upload first.
 func (c *catalogStore) ListImageHashes(ctx context.Context) ([]string, error) {
 	return view(ctx, c.db, func(q queryer) ([]string, error) {
 		var out []string

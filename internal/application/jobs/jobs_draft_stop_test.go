@@ -135,7 +135,6 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 				batch.Add("draft-stop-mem-2", log)
 			}()
 
-			// First writer call answers and saves; second writer call is held and stopped.
 			w.Model.Next(jobspec.RoleStoryMemory, jobsuite.Plan{Answer: &jobsuite.Answer{}})
 			w.Model.HoldNext(jobspec.RoleStoryMemory)
 			if r := w.Rewrite("Shorter"); r.Refusal != nil {

@@ -7,7 +7,6 @@ import (
 	"unicode"
 )
 
-// Kind identifies what kind of Action the player submitted.
 // Its string values match the model actions in models/d1/JobBusy.tla.
 type Kind string
 
@@ -16,24 +15,20 @@ const (
 	Typed Kind = "typed"
 	// Continue is an empty Action: it adds a Narration and no Input.
 	Continue Kind = "cont"
-	// Guide is a `/guide` Action.
-	Guide Kind = "guide"
-	// Impersonate is an `/impersonate` Action: the narrator writes the Input.
+	Guide    Kind = "guide"
+	// Impersonate: the narrator writes the Input.
 	Impersonate Kind = "imp"
-	// Options is an `/options` Action: it replaces the offered set.
+	// Options replaces the offered set.
 	Options Kind = "opts"
 )
 
-// Action is the parsed representation of a player submission.
 type Action struct {
 	Kind Kind
 	Text string
 }
 
-// Commands are the slash commands of the engine, without the slash.
 var Commands = map[string]Kind{"impersonate": Impersonate, "guide": Guide, "options": Options}
 
-// Parse classifies a raw Action string into a free Action, a Continue, or an engine slash command.
 // Unrecognized slash commands parse as Typed with the original input.
 func Parse(input string) Action {
 	trimmed := strings.TrimLeftFunc(input, unicode.IsSpace)
@@ -55,7 +50,6 @@ func Parse(input string) Action {
 	return Action{Kind: Typed, Text: input}
 }
 
-// IsEngineCommand reports whether the Action is a built-in slash command rather than free text.
 func (a Action) IsEngineCommand() bool {
 	return slices.Contains([]Kind{Guide, Impersonate, Options}, a.Kind)
 }

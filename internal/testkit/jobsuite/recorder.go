@@ -15,9 +15,8 @@ type recStep struct {
 	Fields observe.Fields
 }
 
-// Recorder is the Observer of a test. It writes the NDJSON log that `models/d1/Trace.tla` reads,
-// keeps the steps for the test to read, and notes each step that does not follow the contract of
-// `observer.go` (an unknown name, a missing or mistyped field). It is safe for concurrent use.
+// Recorder is the test Observer: it writes the NDJSON log that `models/d1/Trace.tla` reads and
+// notes each step that does not follow the contract of `observer.go`.
 type recorder struct {
 	gate
 	mu       sync.Mutex
@@ -45,7 +44,6 @@ func (r *recorder) OnStep(fn func(recStep)) {
 
 func (r *recorder) Step(name string, fields observe.Fields) { r.add(name, fields, false) }
 
-// Harness records a step of the page: Start, Typing or PageLoad.
 func (r *recorder) Harness(name string, fields observe.Fields) { r.add(name, fields, true) }
 
 func (r *recorder) add(name string, fields observe.Fields, harness bool) {
@@ -89,7 +87,6 @@ func (r *recorder) Count(name string) int {
 	return n
 }
 
-// Problems are the steps that broke the contract of the Observer, and the error of the writer.
 func (r *recorder) Problems() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()

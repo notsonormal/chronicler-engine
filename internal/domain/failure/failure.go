@@ -12,8 +12,7 @@ type Failure struct {
 	Raw string `json:"raw"`
 }
 
-// Kind is the cause of a failed Job. Each Kind has its own line, so the player reads what
-// to do and not a stack of text.
+// Each Kind has its own line, so the player reads what to do and not a stack of text.
 type Kind int
 
 const (
@@ -34,7 +33,6 @@ const (
 	Other
 )
 
-// Canonical failure-line sentences shared across the engine, storage, and status display.
 const (
 	LineUnreachable    = "The language model could not be reached."
 	LineTimedOut       = "The language model took too long to answer."
@@ -174,7 +172,6 @@ func Named(kind Kind, named, raw string) Failure {
 	return Failure{Line: kind.Line(named), Raw: raw}
 }
 
-// Record is a stored record kind named in missing-data and read errors.
 type Record string
 
 const (

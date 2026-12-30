@@ -114,7 +114,6 @@ func (s *server) setPresetModeDefault(w http.ResponseWriter, r *http.Request) {
 		s.writePresetError(w, r.Method, modeDefaultPresetWords, "", err, false)
 		return
 	}
-	// Any other mode, and none, means Novel.
 	mode := world.ModeNovel
 	if r.URL.Query().Get("mode") == string(world.ModeInteractiveFiction) {
 		mode = world.ModeInteractiveFiction

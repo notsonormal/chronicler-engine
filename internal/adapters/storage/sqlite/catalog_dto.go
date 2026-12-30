@@ -13,9 +13,12 @@ type storedMap struct {
 }
 
 type storedRegion struct {
-	ID    string       `json:"id"`
-	Name  string       `json:"name"`
-	Rooms []storedRoom `json:"rooms"`
+	ID               string            `json:"id"`
+	Name             string            `json:"name"`
+	Rooms            []storedRoom      `json:"rooms"`
+	Hidden           bool              `json:"hidden,omitempty"`
+	TravelRoom       string            `json:"travel_room,omitempty"`
+	TravelDirections map[string]string `json:"travel_directions,omitempty"`
 }
 
 type storedRoom struct {
@@ -27,6 +30,7 @@ type storedRoom struct {
 	Items                 []string          `json:"items"`
 	ImagePath             string            `json:"image_path"`
 	RegionID              string            `json:"region_id"`
+	Hidden                bool              `json:"hidden,omitempty"`
 }
 
 type storedScenario struct {
@@ -95,6 +99,8 @@ type storedObjective struct {
 	Direction string   `json:"direction"`
 	DoneWhen  string   `json:"done_when"`
 	DoneBy    string   `json:"done_by"`
+	Place     string   `json:"place,omitempty"`
+	Shows     []string `json:"shows,omitempty"`
 	Needs     []string `json:"needs"`
 	Material  []string `json:"material"`
 }
@@ -124,9 +130,13 @@ func encodeMap(m world.Map) (string, error) {
 				Items:                 nonNilStrings(rm.Items),
 				ImagePath:             rm.ImagePath,
 				RegionID:              string(rm.RegionID),
+				Hidden:                rm.Hidden,
 			}
 		}
-		st.Regions[i] = storedRegion{ID: string(r.ID), Name: r.Name, Rooms: rooms}
+		st.Regions[i] = storedRegion{
+			ID: string(r.ID), Name: r.Name, Rooms: rooms, Hidden: r.Hidden,
+			TravelRoom: string(r.TravelRoom), TravelDirections: mapToStrings(r.TravelDirections),
+		}
 	}
 	return encodeJSON(st)
 }
@@ -149,9 +159,13 @@ func decodeMap(raw string) (world.Map, error) {
 				Items:                 nonNilStrings(rm.Items),
 				ImagePath:             rm.ImagePath,
 				RegionID:              ident.RegionID(rm.RegionID),
+				Hidden:                rm.Hidden,
 			}
 		}
-		regions[i] = world.Region{ID: ident.RegionID(r.ID), Name: r.Name, Rooms: rooms}
+		regions[i] = world.Region{
+			ID: ident.RegionID(r.ID), Name: r.Name, Rooms: rooms, Hidden: r.Hidden,
+			TravelRoom: ident.RoomID(r.TravelRoom), TravelDirections: mapFromStrings[ident.RegionID, string](r.TravelDirections),
+		}
 	}
 	return world.Map{ID: st.ID, Name: st.Name, Regions: regions}, nil
 }
@@ -310,8 +324,8 @@ func encodeObjectives(in []world.Objective) (string, error) {
 	out := make([]storedObjective, len(in))
 	for i, o := range in {
 		out[i] = storedObjective{
-			Key: string(o.Key), Direction: o.Direction, DoneWhen: o.DoneWhen, DoneBy: string(o.DoneBy),
-			Needs: toStrings(o.Needs), Material: toStrings(o.Material),
+			Key: string(o.Key), Direction: o.Direction, DoneWhen: o.DoneWhen, DoneBy: string(o.DoneBy), Place: o.Place,
+			Shows: toStrings(o.Shows), Needs: toStrings(o.Needs), Material: toStrings(o.Material),
 		}
 	}
 	return encodeJSON(out)
@@ -325,8 +339,8 @@ func decodeObjectives(raw string) ([]world.Objective, error) {
 	out := make([]world.Objective, len(st))
 	for i, o := range st {
 		out[i] = world.Objective{
-			Key: ident.ObjectiveKey(o.Key), Direction: o.Direction, DoneWhen: o.DoneWhen, DoneBy: ident.TriggerKey(o.DoneBy),
-			Needs: fromStrings[ident.ObjectiveKey](o.Needs), Material: fromStrings[ident.LoreKey](o.Material),
+			Key: ident.ObjectiveKey(o.Key), Direction: o.Direction, DoneWhen: o.DoneWhen, DoneBy: ident.TriggerKey(o.DoneBy), Place: o.Place,
+			Shows: fromStrings[ident.RoomID](o.Shows), Needs: fromStrings[ident.ObjectiveKey](o.Needs), Material: fromStrings[ident.LoreKey](o.Material),
 		}
 	}
 	return out, nil

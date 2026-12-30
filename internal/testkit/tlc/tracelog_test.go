@@ -11,7 +11,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/tlc"
 )
 
-// counter is the code under test of the toy model: it reports each step to its Observer.
 type counter struct {
 	value int
 	steps observe.Observer
@@ -22,7 +21,6 @@ func (c *counter) increment() {
 	c.steps.Step("Increment", observe.Fields{"value": c.value})
 }
 
-// slip is a bug: the counter goes down, and still reports an Increment.
 func (c *counter) slip() {
 	c.value--
 	c.steps.Step("Increment", observe.Fields{"value": c.value})

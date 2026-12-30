@@ -145,7 +145,6 @@ func TestStoryMemoryWriterPromptMatchesReferenceFormat(t *testing.T) {
 		}
 	}
 
-	// First cut uses the nameless persona fallback label and "(none: ...)" previous entry marker.
 	firstLeaving, _ := story.NewLeavingMessages([]story.Row{{ID: 1, Kind: story.MessageTypedInput, Text: "Hello"}})
 	_, firstUser := prompt.BuildStoryMemoryWriterPrompt(prompt.StoryMemoryWriterInput{
 		Characters: chars,

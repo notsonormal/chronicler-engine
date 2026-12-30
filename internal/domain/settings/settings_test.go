@@ -207,7 +207,6 @@ func TestOrderedConnectionsNameAvailableAndDeleteRefusal(t *testing.T) {
 	}
 }
 
-// A Connection that only the Objective check uses is one of the Connections in use.
 func TestTheConnectionsInUseIncludeTheOneOfTheObjectiveCheck(t *testing.T) {
 	t.Parallel()
 	s := settings.Settings{

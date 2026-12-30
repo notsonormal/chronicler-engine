@@ -18,8 +18,6 @@ function removeOldEngineFolders(): void {
   }
 }
 
-// Removes old engine folders, and builds the real binary and the small pictures once for the
-// whole run.
 export default function globalSetup(): void {
   removeOldEngineFolders();
   mkdirSync(repoRoot + "/tmp", { recursive: true });

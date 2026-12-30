@@ -199,3 +199,26 @@ func TestStartPremiseExportsOnlyWhenNonEmpty(t *testing.T) {
 		t.Fatalf("filled start_premise missing from export JSON: %s", filledRaw)
 	}
 }
+
+func TestObjectivePlaceExportsOnlyWhenNonEmptyAndKeepsSchemaVersion(t *testing.T) {
+	t.Parallel()
+	emptyRec := aGame()
+	emptyRec.World.Objectives = []world.Objective{{Key: "o", Direction: "D."}}
+	_, emptyRaw := build(t, emptyRec)
+	if bytes.Contains(emptyRaw, []byte(`"key":"o","direction":"D.","place"`)) {
+		t.Fatalf("empty place must be omitted: %s", emptyRaw)
+	}
+
+	rec := aGame()
+	rec.World.Objectives = []world.Objective{{Key: "o", Direction: "D.", Place: "room_1", Shows: []ident.RoomID{"room_2"}}}
+	exp, raw := build(t, rec)
+	if exp.SchemaVersion != 2 {
+		t.Fatalf("SchemaVersion = %d, want 2 for the optional place field", exp.SchemaVersion)
+	}
+	if got := exp.World.Objectives[0].Place; got != "room_1" {
+		t.Fatalf("Objective place = %q", got)
+	}
+	if !bytes.Contains(raw, []byte(`"place":"room_1","shows":["room_2"]`)) {
+		t.Fatalf("place or shows missing from export JSON: %s", raw)
+	}
+}

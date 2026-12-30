@@ -1,5 +1,4 @@
-// Package pages reads the files that make the dashboard, and their HTML, for the checks on
-// them.
+// Package pages reads the files that make the dashboard.
 package pages
 
 import (
@@ -11,17 +10,15 @@ import (
 	"strings"
 )
 
-// Files are the first-party files of the dashboard, each as path from the repo root -> text.
+// Files holds each file as path from the repo root -> text.
 type Files struct {
 	Templates map[string]string
-	// Shell is the static HTML of the dashboard.
-	Shell   map[string]string
-	Scripts map[string]string
-	Styles  map[string]string
+	Shell     map[string]string
+	Scripts   map[string]string
+	Styles    map[string]string
 }
 
-// Read reads the files of the checkout at root. It fails when a kind has no file, so that no
-// check passes by reading nothing.
+// Fails when a kind has no file, so that no check passes by reading nothing.
 func Read(root string) (Files, error) {
 	var f Files
 	for _, kind := range []struct {
@@ -57,13 +54,13 @@ func Read(root string) (Files, error) {
 
 var comment = regexp.MustCompile(`(?ms)^[ \t]*(?://[^\n]*|/\*.*?\*/)`)
 
-// WithoutComments blanks the comments of a script that start their line, and keeps the line
-// numbers. A comment marker further right may be part of a string.
+// Only comments that start their line are blanked: a marker further right may be part of a
+// string. Keeps the line numbers.
 func WithoutComments(script string) string {
 	return comment.ReplaceAllStringFunc(script, blankLines)
 }
 
 func blankLines(found string) string { return strings.Repeat("\n", strings.Count(found, "\n")) }
 
-// Line is the line of a byte offset, from 1.
+// The line of a byte offset, from 1.
 func Line(text string, offset int) int { return 1 + strings.Count(text[:offset], "\n") }

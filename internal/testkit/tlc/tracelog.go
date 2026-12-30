@@ -8,7 +8,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
 )
 
-// Log writes the steps that it is told of. It is safe for concurrent use.
+// Log is safe for concurrent use.
 type Log struct {
 	mu  sync.Mutex
 	out io.Writer
@@ -17,7 +17,6 @@ type Log struct {
 
 var _ observe.Observer = (*Log)(nil)
 
-// NewLog returns a Log that writes to out.
 func NewLog(out io.Writer) *Log { return &Log{out: out} }
 
 type line struct {

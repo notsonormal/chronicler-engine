@@ -123,7 +123,6 @@ func TestDotenvCandidatesWindowsPaths(t *testing.T) {
 		t.Fatalf("windows UNC candidates:\ngot:  %q\nwant: %q", unc, wantUNC)
 	}
 
-	// Simulate launcher started in System32 with executable under Program Files.
 	files := map[string]string{
 		`D:\Apps\Chronicler\.env`: "OPENROUTER_API_KEY=win-test-key\r\n",
 	}
@@ -139,7 +138,6 @@ func TestDotenvCandidatesWindowsPaths(t *testing.T) {
 		t.Fatalf("windows fallback: found=%q err=%v env=%v", found, err, env)
 	}
 
-	// Unreadable file stops quietly without returning an error.
 	readDenied := func(string) ([]byte, error) { return nil, errors.New("access denied") }
 	found, err = loadDotenvWith(`C:\Locked`, `C:\Locked\chronicler.exe`, PathWindows, readDenied, lookup, set)
 	if err != nil || found != "" {

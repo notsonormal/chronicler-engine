@@ -80,7 +80,6 @@ func TestTwoNamesWithTheSameSlugGetNumberedIds(t *testing.T) {
 	t.Parallel()
 	state := apply(t, startState(), rules.QuantifierResult{Destination: "Cellar!"})
 	state = apply(t, state, rules.QuantifierResult{Destination: "estate"})
-	// "Cellar?" has the same key as "Cellar!", so it is the same Room, not a second one.
 	state = apply(t, state, rules.QuantifierResult{Destination: "Cellar?"})
 	if len(state.AddedRooms) != 1 {
 		t.Fatalf("%+v", state.AddedRooms)

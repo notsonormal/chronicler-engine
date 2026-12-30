@@ -29,7 +29,6 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// runFakeLSP is a tiny stdio LSP server used by unit and property tests.
 func runFakeLSP() {
 	if pidFile := os.Getenv("GO_TEST_FAKE_LSP_PIDFILE"); pidFile != "" {
 		f, err := os.OpenFile(pidFile, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
@@ -316,7 +315,6 @@ func TestResolveBinaryOrder(t *testing.T) {
 	lookMiss := func(string) (string, error) { return "", errors.New("not found") }
 	exeFn := func() (string, error) { return exePath, nil }
 
-	// Explicit path wins and does not fall back when missing.
 	if got, err := resolveBinary(pathBin, exeFn, lookMiss); err != nil || got != pathBin {
 		t.Fatalf("explicit found: got (%q, %v), want %q", got, err, pathBin)
 	}
@@ -325,12 +323,10 @@ func TestResolveBinaryOrder(t *testing.T) {
 		t.Fatalf("explicit missing: got %v, want ErrHelperNotFound", err)
 	}
 
-	// Sibling missing falls back to PATH.
 	if got, err := resolveBinary("", exeFn, lookFound); err != nil || got != pathBin {
 		t.Fatalf("PATH fallback: got (%q, %v), want %q", got, err, pathBin)
 	}
 
-	// Sibling present wins over PATH.
 	if err := os.WriteFile(sibling, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +334,6 @@ func TestResolveBinaryOrder(t *testing.T) {
 		t.Fatalf("sibling priority: got (%q, %v), want %q", got, err, sibling)
 	}
 
-	// Neither sibling nor PATH returns ErrHelperNotFound.
 	noSibling := func() (string, error) { return filepath.Join(dir, "other", "chronicler"), nil }
 	if _, err := resolveBinary("", noSibling, lookMiss); !errors.Is(err, ErrHelperNotFound) {
 		t.Fatalf("both missing: got %v, want ErrHelperNotFound", err)

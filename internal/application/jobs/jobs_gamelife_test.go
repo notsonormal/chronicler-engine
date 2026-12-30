@@ -107,7 +107,6 @@ func TestHoldGameCreateSerializesAndResetReportsReplacement(t *testing.T) {
 	life := &lifeStepRecorder{}
 	eng.SetGameLifeObserver(life)
 
-	// SwitchGame must block while HoldGameCreate holds the engine lock, and Create must report first.
 	entered := make(chan struct{})
 	release := make(chan struct{})
 	createdDone := make(chan jobspec.GameID, 1)
@@ -143,7 +142,6 @@ func TestHoldGameCreateSerializesAndResetReportsReplacement(t *testing.T) {
 		t.Fatalf("SwitchGame refused: %+v", rep.Refusal)
 	}
 
-	// Reset returns the replacement ID of first directly from inside the engine lock.
 	rep, into := eng.Reset(ctx, jobspec.GameRef{Kind: jobspec.NamesGame, Game: first})
 	if rep.Refusal != nil || into == 0 || into == first || into == created {
 		t.Fatalf("Reset = (%+v, %d), first=%d created=%d", rep.Refusal, into, first, created)

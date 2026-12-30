@@ -21,7 +21,6 @@ const (
 	ProviderMock       = "Mock"
 )
 
-// TextCheckMode selects the player-input text check behavior.
 type TextCheckMode string
 
 const (
@@ -31,7 +30,7 @@ const (
 	TextCheckSpellGrammar TextCheckMode = "spell_grammar"
 )
 
-// AllTextCheckModes lists the valid text-check modes in form order.
+// In the order the form lists them.
 var AllTextCheckModes = []TextCheckMode{
 	TextCheckDisabled,
 	TextCheckSpell,
@@ -39,7 +38,6 @@ var AllTextCheckModes = []TextCheckMode{
 	TextCheckSpellGrammar,
 }
 
-// Enabled reports whether a stored text-check mode turns the check on.
 func (m TextCheckMode) Enabled() bool {
 	switch m {
 	case TextCheckDisabled:
@@ -51,7 +49,6 @@ func (m TextCheckMode) Enabled() bool {
 	}
 }
 
-// Label returns the display label for a text-check mode.
 func (m TextCheckMode) Label() string {
 	switch m {
 	case TextCheckDisabled:
@@ -67,7 +64,6 @@ func (m TextCheckMode) Label() string {
 	}
 }
 
-// ParseTextCheckMode strictly parses a text-check mode string without silently defaulting.
 func ParseTextCheckMode(raw string) (TextCheckMode, error) {
 	for _, mode := range AllTextCheckModes {
 		if string(mode) == raw {
@@ -77,7 +73,6 @@ func ParseTextCheckMode(raw string) (TextCheckMode, error) {
 	return "", errtext.Errorf("Unknown text check mode: %s", raw)
 }
 
-// DeleteRefusalKind names why deleting a Connection cannot proceed.
 type DeleteRefusalKind int
 
 const (
@@ -86,13 +81,11 @@ const (
 	RefusalInUse
 )
 
-// DeleteRefusal describes why a Connection cannot be deleted.
 type DeleteRefusal struct {
 	Kind  DeleteRefusalKind
 	Roles []failure.Role
 }
 
-// Message returns the user-facing refusal wording shown in the Settings panel and HTTP 400 body.
 func (r DeleteRefusal) Message() string {
 	switch r.Kind {
 	case RefusalNotFound:
@@ -154,7 +147,6 @@ type Agent struct {
 	Enabled   bool   `json:"enabled"`
 }
 
-// ModePresetBundle names one prompt preset of each type for a Narrator Mode or a Game.
 type ModePresetBundle struct {
 	System         ident.PresetID `json:"system"`
 	Quantifier     ident.PresetID `json:"quantifier"`
@@ -163,17 +155,15 @@ type ModePresetBundle struct {
 	Options        ident.PresetID `json:"options"`
 }
 
-// DefaultObjectiveCheckPreset is the built-in Objective check preset. A new Game whose form names
-// none uses it, whatever the Mode default is.
+// A new Game whose form names none uses this preset, whatever the Mode default is.
 const DefaultObjectiveCheckPreset ident.PresetID = "objective_check_default"
 
-// PresetSlot is the preset that a bundle names for one type.
 type PresetSlot struct {
 	Type preset.Type
 	ID   ident.PresetID
 }
 
-// Preset is what b names for kind, empty for a kind that it lacks.
+// Empty for a kind that b lacks.
 func (b ModePresetBundle) Preset(kind preset.Type) ident.PresetID {
 	for _, slot := range b.Slots() {
 		if slot.Type == kind {
@@ -183,7 +173,6 @@ func (b ModePresetBundle) Preset(kind preset.Type) ident.PresetID {
 	return ""
 }
 
-// Slots lists what b names for each preset type, in the order of preset.AllTypes.
 func (b ModePresetBundle) Slots() []PresetSlot {
 	return []PresetSlot{
 		{preset.System, b.System},
@@ -211,8 +200,6 @@ func (s Settings) Connection(id ident.ConnectionID) (Connection, bool) {
 	return Connection{}, false
 }
 
-// NameAvailable reports whether name is unique among connections after trimming and folding case,
-// ignoring the connection with exceptID (empty checks all connections).
 func NameAvailable(connections []Connection, name string, exceptID ident.ConnectionID) bool {
 	key := strings.ToLower(strings.TrimSpace(name))
 	for _, connection := range connections {
@@ -226,8 +213,8 @@ func NameAvailable(connections []Connection, name string, exceptID ident.Connect
 	return true
 }
 
-// SlotConnection returns the Connection assigned to kind. An empty Objective check slot falls
-// back to the Quantifier slot, an empty Impersonate or Options slot to the Narration slot.
+// An empty Objective check slot falls back to the Quantifier slot, an empty Impersonate or
+// Options slot to the Narration slot.
 func (s Settings) SlotConnection(kind preset.Type) (Connection, bool) {
 	id := s.Slots.Narration
 	switch kind {
@@ -251,8 +238,8 @@ func (s Settings) SlotConnection(kind preset.Type) (Connection, bool) {
 	return s.Connection(id)
 }
 
-// SlotConnections returns each distinct Connection that a Connection slot uses, in Narration,
-// Impersonate, Quantifier, Objective check, Options order.
+// Returns each distinct Connection that a Connection slot uses, in Narration, Impersonate,
+// Quantifier, Objective check, Options order.
 func (s Settings) SlotConnections() []Connection {
 	order := []preset.Type{preset.System, preset.Impersonate, preset.Quantifier, preset.ObjectiveCheck, preset.Options}
 	seen := make(map[ident.ConnectionID]bool, len(order))
@@ -268,8 +255,7 @@ func (s Settings) SlotConnections() []Connection {
 	return out
 }
 
-// OrderedConnections returns the Connections with the Narration and Quantifier Connections first,
-// followed by the rest in stored order.
+// The Narration and Quantifier Connections come first, followed by the rest in stored order.
 func (s Settings) OrderedConnections() []Connection {
 	active := []ident.ConnectionID{s.Slots.Narration}
 	if s.Slots.Quantifier != s.Slots.Narration {
@@ -297,7 +283,6 @@ func (s Settings) OrderedConnections() []Connection {
 	return ordered
 }
 
-// DeleteRefusal returns why deleting id is refused, or nil when deletion is allowed.
 func (s Settings) DeleteRefusal(id ident.ConnectionID) *DeleteRefusal {
 	if _, ok := s.Connection(id); !ok {
 		return &DeleteRefusal{Kind: RefusalNotFound}
@@ -318,20 +303,16 @@ func (s Settings) DeleteRefusal(id ident.ConnectionID) *DeleteRefusal {
 	return nil
 }
 
-// PresetsOf is the preset bundle of a Narrator Mode.
 func (s Settings) PresetsOf(mode world.NarratorMode) (ModePresetBundle, bool) {
 	bundle, ok := s.ModeDefaults[mode]
 	return bundle, ok
 }
 
-// IsZero reports whether s names no Connection, no slot and no text check mode.
 func (s Settings) IsZero() bool {
 	return len(s.Connections) == 0 && s.Slots == ConnectionSlots{} && s.TextCheck.Mode == ""
 }
 
-// Check fails on Settings that would otherwise fail in the middle of a generation: no Connection,
-// a Connection without its own id and name, a slot that names no Connection, or an unknown text
-// check mode.
+// Fails on Settings that would otherwise fail in the middle of a generation.
 func (s Settings) Check() error {
 	if len(s.Connections) == 0 {
 		return errors.New("at least one connection is required")

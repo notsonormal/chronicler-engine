@@ -16,17 +16,13 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/pages"
 )
 
-// screenLoader is the one script that asks the server for data by hand.
 const screenLoader = "assets/dashboard-screen.js"
 
 var (
 	fetchCall = regexp.MustCompile(`\bfetch\s*\(`)
-	// goAction is one `{{...}}` of a Go template. Its group is the text between the braces.
-	goAction = regexp.MustCompile(`(?s)\{\{-?\s*(.*?)\s*-?\}\}`)
+	goAction  = regexp.MustCompile(`(?s)\{\{-?\s*(.*?)\s*-?\}\}`)
 )
 
-// CheckPageRules returns one line per break of the rules of the page. files are the page
-// files; handlers are the Go files that write the answers.
 func CheckPageRules(files pages.Files, handlers []GoFile) []string {
 	var out []string
 	markup := map[string]string{}
@@ -57,7 +53,6 @@ func CheckPageRules(files pages.Files, handlers []GoFile) []string {
 	return out
 }
 
-// bannedHeaders are the answers that change the page around the screen loader.
 var bannedHeaders = []string{"HX-Retarget", "HX-Refresh"}
 
 func checkHtmxLine(path string, line int, text string) []string {
@@ -105,9 +100,6 @@ func checkHandlerHeaders(handlers []GoFile) []string {
 	return out
 }
 
-// checkDraftControls refuses a control that holds unsaved typing in a part of the screen:
-// the load of the part replaces what the player typed. The parts are the `data-part` elements
-// of the shell, each filled by the template of its name.
 func checkDraftControls(shell, templates map[string]string) []string {
 	defs := map[string]string{}
 	for _, path := range slices.Sorted(maps.Keys(templates)) {
@@ -170,8 +162,7 @@ func describe(t pages.Token) string {
 	return "<" + t.Data + ">"
 }
 
-// unconditional is the tag without what stands between `{{if}}`, `{{range}}` or `{{with}}` and
-// its `{{end}}`: an attribute that is there only sometimes excuses no control.
+// An attribute that is there only sometimes excuses no control.
 func unconditional(t pages.Token) pages.Token {
 	var kept strings.Builder
 	depth, from := 0, 0
@@ -198,7 +189,6 @@ func unconditional(t pages.Token) pages.Token {
 	return tokens[0]
 }
 
-// savesOnChange says that htmx sends the value as soon as the player leaves it.
 func savesOnChange(t pages.Token) bool {
 	trigger, _ := t.Attr("hx-trigger")
 	first, _, _ := strings.Cut(trigger, " ")

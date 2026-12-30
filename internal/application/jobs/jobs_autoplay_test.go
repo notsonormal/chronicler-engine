@@ -44,7 +44,6 @@ func TestStopBetweenJobsIsolatesNewerRunAndAction(t *testing.T) {
 			}
 			w.Settle()
 
-			// Pause run A between Job 1 (Impersonate) and Job 2 (Continue).
 			hA := pause.Hold(w.A())
 			defer hA.Release()
 			w.Model.Pending(jobspec.RoleNarrator)[0].Default()
@@ -54,7 +53,6 @@ func TestStopBetweenJobsIsolatesNewerRunAndAction(t *testing.T) {
 			if r := w.Stop(); r.Refusal != nil {
 				t.Fatalf("Stop run A refused: %+v", r.Refusal)
 			}
-			// Arm run B before releasing run A; run A must not start a Job or release run B.
 			hB := pause.Hold(w.A())
 			defer hB.Release()
 			one := 1

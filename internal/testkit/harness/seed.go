@@ -5,7 +5,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
-// Now is the fixed starting timestamp used by test clocks.
+// The fixed starting timestamp of test clocks.
 var Now = memstore.Now
 
 // SampleShipped is a small shipped dataset: two Worlds, a free and a World Persona, and

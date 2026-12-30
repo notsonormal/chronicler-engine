@@ -51,8 +51,8 @@ func run(from, to string) error {
 	})
 }
 
-// small writes the copy of one file. The format comes from the content, not from the name. A
-// file that is not a PNG or a JPEG is copied as it is.
+// The format comes from the content, not from the name. A file that is not a PNG or a JPEG is
+// copied as it is.
 func small(from, to string) (err error) {
 	in, err := os.Open(from)
 	if err != nil {

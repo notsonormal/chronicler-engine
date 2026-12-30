@@ -13,9 +13,9 @@ type stopRow struct {
 	// hold names the Role whose call is held and which call of that Role (1 is the first).
 	hold  jobspec.Role
 	nth   int
-	setup func(c *check) // before the held request
-	start func(c *check) // the held request
-	after func(c *check) // asserts after the Stop and the late answer
+	setup func(c *check)
+	start func(c *check)
+	after func(c *check)
 }
 
 func (r stopRow) scenarios() []scenario {

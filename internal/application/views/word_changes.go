@@ -6,7 +6,6 @@ import (
 	"unicode/utf8"
 )
 
-// WordChange classifies one contiguous run in a word-level Draft diff.
 type WordChange int
 
 const (
@@ -30,8 +29,7 @@ type diffWord struct {
 // mostWordPairs bounds the LCS table allocation (one cell per word pair).
 const mostWordPairs = 4_000_000
 
-// DraftChangesBetween returns inline word-level changes from before to after.
-// Words compare without surrounding whitespace so reflowed line breaks mark no change.
+// Words compare without surrounding whitespace, so reflowed line breaks mark no change.
 func DraftChangesBetween(before, after string) []WordRun {
 	bw := splitWords(before)
 	aw := splitWords(after)

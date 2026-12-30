@@ -423,7 +423,7 @@ func TestStoryLogEntryControlsMarkup(t *testing.T) {
 	t.Parallel()
 	r := newRenderer(t)
 	log := views.StoryLog{
-		GameID: 7, CurrentRoomName: "Room room_1",
+		GameID: 7, CurrentRoomName: "Room room_1", AllowRoomChange: true,
 		Entries: []views.Entry{
 			{ID: 1, Time: "09:30", LogType: "narration", Text: "Opening"},
 			{
@@ -456,6 +456,26 @@ func TestStoryLogEntryControlsMarkup(t *testing.T) {
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("missing %s\nin %s", want, html)
+		}
+	}
+
+	log.AllowRoomChange = false
+	plainHTML, err := r.StoryLog(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`<span class="room-name"`,
+		`<svg class="icon" aria-hidden="true"><use href="#i-map-pin"/></svg>`,
+		`<span class="room-name-label">Room room_1</span>`,
+	} {
+		if !strings.Contains(plainHTML, want) {
+			t.Errorf("plain Room name missing %s\nin %s", want, plainHTML)
+		}
+	}
+	for _, forbidden := range []string{`room-btn`, `Change Room`, `hx-get="/fragment/message/2/room`} {
+		if strings.Contains(plainHTML, forbidden) {
+			t.Errorf("plain Room name unexpectedly contains %s\nin %s", forbidden, plainHTML)
 		}
 	}
 
@@ -551,7 +571,6 @@ func TestFailureBannerNamesTheDegradedRolesAndDetailsAll(t *testing.T) {
 	}
 }
 
-// A change to the Markdown rules shows as a diff of the golden file.
 func TestDeathFlagOpeningMarkdownGolden(t *testing.T) {
 	t.Parallel()
 	data, err := datafiles.LoadShipped(os.DirFS("../../../../data"))
@@ -587,8 +606,6 @@ func TestDeathFlagOpeningMarkdownGolden(t *testing.T) {
 	}
 }
 
-// Renderers share one parsed template set. Under `go test -race`, renderers made at the
-// same time and used from many goroutines must neither race nor give different HTML.
 func TestRenderersRenderConcurrently(t *testing.T) {
 	t.Parallel()
 	const workers = 8

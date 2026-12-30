@@ -6,7 +6,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 )
 
-// Scenarios for the rules that version 4 of the spec added (G16 to G39).
 func gapScenarios() []scenario {
 	return []scenario{
 		{Name: "failed_event_narration_still_runs_the_options_step_and_writes_nothing_ahead", Covers: "R11, R12, R19, G26", Opts: []Option{toggleOn}, Run: func(c *check) {

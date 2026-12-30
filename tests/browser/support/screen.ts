@@ -1,7 +1,6 @@
 import { expect, type BrowserContext, type Locator, type Page, type Request, type Route } from "@playwright/test";
 import type { Engine } from "./engine";
 
-/** The parts that the header, the failure banner and the Game tab name in a GET /screen. */
 export const GAME_TAB_PARTS = [
   "header",
   "failure-banner",
@@ -113,7 +112,6 @@ export async function askNow(page: Page): Promise<void> {
   await page.evaluate(() => (window as unknown as { askNow(): Promise<void> }).askNow());
 }
 
-/** Polls the server's status-display part until the engine is idle. */
 export async function waitUntilEngineIdle(page: Page, engine: Engine): Promise<void> {
   await expect
     .poll(async () => (await (await page.request.get(engine.url + "/screen?parts=status-display")).text()).includes('data-status="idle"'), POLL)
@@ -129,7 +127,6 @@ export async function stopClock(page: Page): Promise<void> {
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
 }
 
-/** Polls askNow until the locator matches `count` elements. */
 export async function pollUntilCount(page: Page, locator: Locator, count: number): Promise<void> {
   await expect
     .poll(async () => {
@@ -139,7 +136,6 @@ export async function pollUntilCount(page: Page, locator: Locator, count: number
     .toBe(count);
 }
 
-/** Polls askNow until the locator is visible. */
 export async function pollUntilVisible(page: Page, locator: Locator): Promise<void> {
   await expect
     .poll(async () => {
@@ -150,7 +146,6 @@ export async function pollUntilVisible(page: Page, locator: Locator): Promise<vo
 }
 
 /**
- * Polls askNow until #status-display shows Ready and no send of the page waits.
  * The status reads Ready before a send has its answer too, and the load that follows the
  * answer can show the Job still running, so only a later ask ends the wait.
  */
@@ -165,13 +160,12 @@ export async function pollUntilReady(page: Page): Promise<void> {
     .toBe("Ready, idle");
 }
 
-/** Waits until each send of the page has its answer and no Job runs for it. */
 export async function waitForSendsDone(page: Page): Promise<void> {
   await expect(page.locator("#action-area")).toHaveAttribute("data-state", "idle");
 }
 
-// `locator.textContent()` blocks for actionTimeout when absent, starving `askNow()` in `expect.poll`.
-async function textContentIfAttached(locator: Locator): Promise<string | null> {
+// `textContent` alone waits for a missing element, starving `askNow`; `allTextContents` reads atomically.
+async function textIfPresent(locator: Locator): Promise<string | null> {
   const texts = await locator.allTextContents();
   if (texts.length === 0) return null;
   if (texts.length > 1) {
@@ -180,22 +174,20 @@ async function textContentIfAttached(locator: Locator): Promise<string | null> {
   return texts[0];
 }
 
-/** Polls askNow until the locator's text contains `text`. */
 export async function pollUntilContainText(page: Page, locator: Locator, text: string): Promise<void> {
   await expect
     .poll(async () => {
       await askNow(page);
-      return textContentIfAttached(locator);
+      return textIfPresent(locator);
     }, POLL)
     .toContain(text);
 }
 
-/** Polls askNow until the locator has non-whitespace text. */
 export async function pollUntilNonEmptyText(page: Page, locator: Locator): Promise<void> {
   await expect
     .poll(async () => {
       await askNow(page);
-      return (await textContentIfAttached(locator))?.trim() ?? "";
+      return (await textIfPresent(locator))?.trim() ?? "";
     }, POLL)
     .not.toBe("");
 }
@@ -208,7 +200,6 @@ export async function bumpRevision(page: Page, engine: Engine): Promise<void> {
   expect(res.ok()).toBe(true);
 }
 
-/** Holds matching requests until released (or fulfilled with a custom outcome). */
 export function holdRoutes(
   page: Page,
   urlPattern: string | RegExp,
@@ -266,7 +257,6 @@ export function holdRoutes(
   };
 }
 
-/** Holds every GET /screen of the page until released. */
 export function holdScreenLoads(page: Page, options?: { times?: number }) {
   return holdRoutes(page, "**/screen?*", options);
 }

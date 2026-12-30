@@ -1,5 +1,3 @@
-// Ordering invariants test the order in which the application acts: the stamp before the
-// data, and no duplicated Action across the pending-to-saved transition.
 package scenarios_test
 
 import (
@@ -21,8 +19,8 @@ func TestTheScreenStampIsTakenBeforeTheDataIsRead(t *testing.T) {
 	pause := a.Faults.PauseNext("Story")
 	answer := make(chan *httptest.ResponseRecorder, 1)
 	go func() { answer <- a.Get("/screen?parts=story-log") }()
-	<-pause.Entered()   // the story log is being read
-	a.Ledger.BumpData() // a change lands during the read
+	<-pause.Entered()
+	a.Ledger.BumpData()
 	pause.Release()
 	rec := <-answer
 	if got := rec.Header().Get("X-Revision"); got != before {
@@ -30,8 +28,6 @@ func TestTheScreenStampIsTakenBeforeTheDataIsRead(t *testing.T) {
 	}
 }
 
-// While a Job runs Write and after it commits SaveText, the story log shows either the pending
-// row or the saved Input row, never both.
 func TestTheStoryLogNeverShowsBothPendingAndSavedAction(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)

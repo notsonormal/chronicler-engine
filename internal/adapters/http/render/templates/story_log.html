@@ -1,6 +1,7 @@
 {{define "story-log"}}
 {{$busy := .IsBusy}}
 {{$roomName := .CurrentRoomName}}
+{{$allowRoomChange := .AllowRoomChange}}
 {{if .WorldDescription}}<details class="world-description" id="world-description-{{.GameID}}" open data-keep="open"><summary>About this World</summary><div class="world-description-text">{{.WorldDescription}}</div></details>{{end}}
 {{range .Entries}}
 <div class="log-entry {{.LogType}}{{if .RoomHeader}} location{{end}}" id="entry-{{.ID}}" data-id="{{.ID}}" data-raw-text="{{.RawText}}">
@@ -28,7 +29,7 @@
 {{end}}
 {{end}}
 <button type="button" class="action-btn rewrite-btn" onclick="openRewrite({{.ID}})" title="Rewrite" aria-label="Rewrite"{{if $busy}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-wand-sparkles"/></svg><span class="rewrite-btn-label">Rewrite</span></button>
-{{if $roomName}}<button type="button" class="action-btn room-btn" id="room-btn-{{.ID}}" hx-get="/fragment/message/{{.ID}}/room" hx-target="#edit-dialog-body" hx-swap="innerHTML" title="Change Room: {{$roomName}}" aria-label="Change Room: {{$roomName}}"{{if $busy}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-map-pin"/></svg><span class="room-btn-label">{{$roomName}}</span></button>{{end}}
+{{if $roomName}}{{if $allowRoomChange}}<button type="button" class="action-btn room-btn" id="room-btn-{{.ID}}" hx-get="/fragment/message/{{.ID}}/room" hx-target="#edit-dialog-body" hx-swap="innerHTML" title="Change Room: {{$roomName}}" aria-label="Change Room: {{$roomName}}"{{if $busy}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-map-pin"/></svg><span class="room-btn-label">{{$roomName}}</span></button>{{else}}<span class="room-name"><svg class="icon" aria-hidden="true"><use href="#i-map-pin"/></svg><span class="room-name-label">{{$roomName}}</span></span>{{end}}{{end}}
 </div>
 {{end}}
 </div>
