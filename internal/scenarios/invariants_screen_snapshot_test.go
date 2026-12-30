@@ -85,6 +85,17 @@ func (s *storyHookStore) setHook(fn func()) {
 
 func (s *storyHookStore) Story(ctx context.Context, id ident.GameID) ([]story.Message, error) {
 	msgs, err := s.Store.Story(ctx, id)
+	s.runHook()
+	return msgs, err
+}
+
+func (s *storyHookStore) StoryWindow(ctx context.Context, id ident.GameID, query ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	win, err := s.Store.StoryWindow(ctx, id, query)
+	s.runHook()
+	return win, err
+}
+
+func (s *storyHookStore) runHook() {
 	s.mu.Lock()
 	fn := s.hook
 	s.hook = nil
@@ -92,7 +103,6 @@ func (s *storyHookStore) Story(ctx context.Context, id ident.GameID) ([]story.Me
 	if fn != nil {
 		fn()
 	}
-	return msgs, err
 }
 
 type snapNotify struct {

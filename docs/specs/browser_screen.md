@@ -556,3 +556,34 @@ Given Tab 1 showing Game G1 and Tab 2 showing Game G2
 When Tab 1 updates a Settings value (such as Text Check mode) or edits a World
 Then Tab 2 sees the updated Settings and World on its tab load
 ```
+
+#### Scenario 49: Status-only updates skip morphing story-log when story_token matches
+
+```gherkin
+Given the dashboard is loaded on the Game tab and the page is quiet
+When a non-story revision bump occurs (such as a Text Check Settings write) and the page asks
+Then GET /screen carries story_token
+And the server answers <template data-part="story-log" data-unchanged></template>
+And #story-log is not morphed and screen:loaded does not include story-log
+And X-Revision updates and changed parts still morph
+```
+
+#### Scenario 50: Ending an inline edit clears the cached story_token so the entry restores from server HTML
+
+```gherkin
+Given an inline edit is open in #story-log
+And a non-story revision bump returned data-unchanged for story-log
+When the player cancels the edit
+Then the next GET /screen omits story_token
+And #story-log reloads from server HTML with the entry restored
+```
+
+#### Scenario 51: Leaving the Game tab or switching Games clears the cached story_token
+
+```gherkin
+Given the dashboard is loaded on the Game tab with a cached story_token
+When the player opens another tab and returns to the Game tab
+Then the first GET /screen back on the Game tab omits story_token and reloads story-log
+When the player switches to a second Game
+Then GET /screen clears the prior story_token and renders the second Game's story-log
+```

@@ -80,7 +80,7 @@ While a typed Input Job has not yet saved its text, `story-log` renders a `data-
 
 ## The Screen Protocol
 
-`GET /screen?parts=<comma-separated-names>` returns one `<template data-part="<name>">…</template>` per requested part in order, with `X-Revision` and `X-Game` headers. When the tab names a Game that is gone, `X-Game` is empty and `X-Game-Missing: 1` is sent so the page displays `"This Game no longer exists."`. Each tab carries its chosen Game id in the URL (`?game=<id>`) and sends `X-Chronicler-Game` on HTMX requests and `GET /screen` (which also accepts `?game=<id>`), not on `GET /changes` or static asset, image, or export downloads. Tabs without a named Game fall back to the stored initial Game (or the newest saved Game). `GET /changes` returns `{"server":"<uuid>","revision":<n>}`. The server captures `revision.Ledger.StampScreen()`, the resolved Game, and `jobs.Engine.Snapshot()` before rendering parts (see `docs/diagrams/README.md` for the `ScreenSync.tla` model diagrams).
+`GET /screen?parts=<comma-separated-names>` returns one `<template data-part="<name>">…</template>` per requested part in order, with `X-Revision` and `X-Game` headers. When `story-log` is rendered for a Game, its template carries `data-token="<token>"`; when a client passes `story_token=<token>` that matches the current `(server, game, storyRevision, busy, hasPending, pendingAfterID, pendingTextDigest, writesMemory)` state, the server returns `<template data-part="story-log" data-unchanged></template>` without querying story storage, and the dashboard skips morphing `#story-log`. When the tab names a Game that is gone, `X-Game` is empty and `X-Game-Missing: 1` is sent so the page displays `"This Game no longer exists."`. Each tab carries its chosen Game id in the URL (`?game=<id>`) and sends `X-Chronicler-Game` on HTMX requests and `GET /screen` (which also accepts `?game=<id>`), not on `GET /changes` or static asset, image, or export downloads. Tabs without a named Game fall back to the stored initial Game (or the newest saved Game). `GET /changes` returns `{"server":"<uuid>","revision":<n>}`. The server captures `revision.Ledger.StampScreen()`, the resolved Game, and `jobs.Engine.Snapshot()` before rendering parts (see `docs/diagrams/README.md` for the `ScreenSync.tla` model diagrams).
 
 The 16 screen parts of `render.KnownParts` are:
 
@@ -94,7 +94,7 @@ The 16 screen parts of `render.KnownParts` are:
 | Games | `games` |
 | LLM Messages | `llm-messages` |
 
-Optional query parameters on `GET /screen`: `game` (Game id open in the requesting tab), `games_page` (1-based integer), `rewrite_message` (required whenever `rewrite-panel` is requested), `llm_game` (`all` or positive Game id), and `worlds_selection`.
+Optional query parameters on `GET /screen`: `game` (Game id open in the requesting tab), `games_page` (1-based integer), `rewrite_message` (required whenever `rewrite-panel` is requested), `llm_game` (`all` or positive Game id), `worlds_selection`, and `story_token` (cached token for skipping unchanged `story-log` renders).
 
 The page polls `GET /changes` every `DEFAULT_POLL_MS` (1000 ms) while visible, keeping at most one poll chain in flight. Eight events clear `data-revision` so the next poll reloads immediately:
 

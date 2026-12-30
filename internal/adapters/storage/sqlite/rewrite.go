@@ -198,7 +198,7 @@ FROM swipes WHERE message_id=? AND idx=?`, n, text, msgID, prior)
 	if err := t.bump(now); err != nil {
 		return 0, err
 	}
-	t.mark()
+	t.markStory()
 	return n, nil
 }
 

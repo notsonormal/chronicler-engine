@@ -159,33 +159,34 @@ type StoryLog struct {
 	Pending          *PendingInput
 }
 
+func WritesMemory(st jobspec.Status) bool {
+	return st.Busy && (st.Step == jobspec.StepWrite || st.Step == jobspec.StepWriteAhead) && strings.HasSuffix(st.Label, jobspec.LabelMemory)
+}
+
 func (r *Reader) StoryLog(ctx context.Context, id ident.GameID) (StoryLog, error) {
 	view := StoryLog{GameID: id, IsBusy: r.IsBusy(ctx, id)}
 	// Read persisted Messages before checking Pending: live reads rely on Story-before-Pending
 	// ordering, while snapshot reads (captured before Story) suppress Pending once a Message
 	// newer than snap.PendingAfterID has committed so the typed Input is never shown twice.
-	msgs, err := r.store.Story(ctx, id)
+	win, err := r.store.StoryWindow(ctx, id, ports.StoryWindowQuery{Limit: StoryWindowSize})
 	if errors.Is(err, errtext.ErrNotFound) {
 		return view, nil
 	}
 	if err != nil {
 		return StoryLog{}, err
 	}
+	msgs := win.Messages
 	if text, ok := r.pending(ctx, id, msgs); ok {
 		view.Pending = &PendingInput{Text: text}
 	}
-	st := r.status(ctx, id)
-	if st.Busy && (st.Step == jobspec.StepWrite || st.Step == jobspec.StepWriteAhead) && strings.HasSuffix(st.Label, jobspec.LabelMemory) {
+	if WritesMemory(r.status(ctx, id)) {
 		view.WritesMemory = true
 	}
 	if len(msgs) == 0 {
 		return view, nil
 	}
-	totalMsgs := len(msgs)
-	holdsFirst := totalMsgs <= StoryWindowSize
-	if !holdsFirst {
-		msgs = msgs[totalMsgs-StoryWindowSize:]
-	}
+	totalMsgs := win.Total
+	holdsFirst := !win.HasEarlier
 	game, err := r.store.Game(ctx, id)
 	if err != nil {
 		return StoryLog{}, err
@@ -271,11 +272,11 @@ type Sidebar struct {
 }
 
 func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) {
-	msgs, err := r.store.Story(ctx, id)
+	states, err := r.store.ActiveSwipeStates(ctx, id)
 	if err != nil {
 		return Sidebar{}, err
 	}
-	if len(msgs) == 0 {
+	if len(states) == 0 {
 		return Sidebar{}, errors.New("stories_tail: the current state is missing")
 	}
 	game, err := r.store.Game(ctx, id)
@@ -291,14 +292,10 @@ func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) 
 		return Sidebar{}, err
 	}
 	w.Characters = chars
-	state := activeSwipe(msgs[len(msgs)-1]).State
+	state := states[len(states)-1]
 	room, ok := state.Room(w.Map)
 	if !ok {
 		return Sidebar{}, errors.New("the current Room is not in the map: " + string(state.CurrentRoomID))
-	}
-	states := make([]story.SwipeState, 0, len(msgs))
-	for _, msg := range msgs {
-		states = append(states, activeSwipe(msg).State)
 	}
 	out := Sidebar{RoomImage: room.ImagePath, RoomName: room.Name, RoomMap: roommap.Build(w, states)}
 	if out.RoomImage == "" {

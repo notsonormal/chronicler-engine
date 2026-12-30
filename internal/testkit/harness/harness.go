@@ -212,6 +212,11 @@ func New(t *testing.T, opts ...Option) *App {
 				l.BumpData()
 			}
 		},
+		OnStoryCommit: func() {
+			if l := a.currentLedger.Load(); l != nil {
+				l.BumpStory()
+			}
+		},
 		Clock: clock.Now,
 	})
 	if err != nil {

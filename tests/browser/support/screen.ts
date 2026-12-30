@@ -26,8 +26,12 @@ export const POLL = { intervals: [15, 30, 60, 120] };
 export interface ScreenLoad {
   /** The parts that the request names, in order. */
   asked: string[];
-  /** The parts that the answer writes: one `<template data-part>` each. Empty until it arrived. */
+  /** The parts that the answer writes: one `<template data-part>` without `data-unchanged`. Empty until it arrived. */
   written: string[];
+  /** The parts whose `<template data-part>` carried `data-unchanged`. */
+  unchanged: string[];
+  /** The `story_token` query parameter sent on this request, if any. */
+  storyToken: string;
 }
 
 /**
@@ -90,7 +94,12 @@ export function recordScreenLoads(page: Page): ScreenLoad[] {
   page.on("request", (request: Request) => {
     const url = new URL(request.url());
     if (url.pathname !== "/screen") return;
-    const load: ScreenLoad = { asked: (url.searchParams.get("parts") ?? "").split(","), written: [] };
+    const load: ScreenLoad = {
+      asked: (url.searchParams.get("parts") ?? "").split(","),
+      written: [],
+      unchanged: [],
+      storyToken: url.searchParams.get("story_token") ?? "",
+    };
     loads.push(load);
     sent.set(request, load);
   });
@@ -102,7 +111,13 @@ export function recordScreenLoads(page: Page): ScreenLoad[] {
       .response()
       .then((response) => response?.text() ?? "")
       .catch(() => "");
-    load.written = [...body.matchAll(/<template data-part="([^"]+)"/g)].map((m) => m[1]);
+    for (const m of body.matchAll(/<template data-part="([^"]+)"([^>]*)>/g)) {
+      if (/\bdata-unchanged\b/.test(m[2])) {
+        load.unchanged.push(m[1]);
+      } else {
+        load.written.push(m[1]);
+      }
+    }
   });
   return loads;
 }
@@ -196,6 +211,24 @@ export async function bumpRevision(page: Page, engine: Engine): Promise<void> {
   const res = await page.request.post(engine.url + "/settings/text-check", {
     form: { check_mode: "disabled" },
   });
+  expect(res.ok()).toBe(true);
+}
+
+/** Triggers a server-side story revision bump without modifying story entries. */
+export async function bumpStoryRevision(page: Page, engine: Engine): Promise<void> {
+  const game = await page.evaluate(
+    () => document.documentElement.dataset.game || new URLSearchParams(window.location.search).get("game") || "",
+  );
+  const dlgRes = await page.request.get(engine.url + `/fragment/games/${game}/settings`);
+  expect(dlgRes.ok()).toBe(true);
+  const html = await dlgRes.text();
+  const form = await page.evaluate((markup) => {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = markup;
+    const f = tmp.querySelector("form")!;
+    return Object.fromEntries(new FormData(f).entries()) as Record<string, string>;
+  }, html);
+  const res = await page.request.post(engine.url + `/games/${game}/settings`, { form });
   expect(res.ok()).toBe(true);
 }
 

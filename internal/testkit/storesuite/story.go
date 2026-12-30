@@ -27,6 +27,7 @@ func storyGroup() group {
 			{Name: "rewrite_chat_per_swipe_and_remove", Covers: "S28", Run: testRewriteChatPerSwipeAndRemove},
 			{Name: "only_the_start_of_a_game_is_authored", Covers: "S26", Run: testAuthoredSwipes},
 			{Name: "start_premise_edit_switch_and_draft", Covers: "S26,S27,S28", Run: testStartPremiseStorage},
+			{Name: "story_window_and_active_swipe_states_parity", Covers: "S26,S27", Run: testStoryWindowAndActiveSwipeStates},
 		},
 	}
 }
@@ -813,6 +814,119 @@ func testStartPremiseStorage(t *testing.T, design memstore.Design) {
 		got := msgs[0].Swipes[2]
 		if got.Text != "Drafted second opening." || got.StartPremise != "Premise two for Julian." || got.Authored {
 			t.Fatalf("drafted opening swipe = %+v", got)
+		}
+	})
+}
+
+func testStoryWindowAndActiveSwipeStates(t *testing.T, design memstore.Design) {
+	ctx := context.Background()
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+		_, err := env.Store.StoryWindow(ctx, 99999, ports.StoryWindowQuery{Limit: 10})
+		memstore.WantReadErr(t, "StoryWindow missing game", err, failure.RecordGame, errtext.ErrNotFound)
+		_, err = env.Store.ActiveSwipeStates(ctx, 99999)
+		memstore.WantReadErr(t, "ActiveSwipeStates missing game", err, failure.RecordGame, errtext.ErrNotFound)
+
+		gid, err := env.Store.CreateGame(ctx, story.NewGame{
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-win", DisplayName: "Win", Settings: memstore.SampleGameSettings(),
+		})
+		memstore.WantOK(t, "CreateGame", err)
+
+		_, err = env.Store.StoryWindow(ctx, gid, ports.StoryWindowQuery{Limit: -1})
+		memstore.WantErr(t, "negative limit", err, errtext.ErrInvalidInput)
+		_, err = env.Store.StoryWindow(ctx, gid, ports.StoryWindowQuery{FromID: -1})
+		memstore.WantErr(t, "negative from", err, errtext.ErrInvalidInput)
+		_, err = env.Store.StoryWindow(ctx, gid, ports.StoryWindowQuery{BeforeID: -1})
+		memstore.WantErr(t, "negative before", err, errtext.ErrInvalidInput)
+
+		assertWindow := func(label string, query ports.StoryWindowQuery, wantSlice []story.Message, wantTotal int, wantEarlier bool) {
+			t.Helper()
+			win, err := env.Store.StoryWindow(ctx, gid, query)
+			memstore.WantOK(t, label, err)
+			if win.Total != wantTotal || win.HasEarlier != wantEarlier {
+				t.Fatalf("%s: Total=%d HasEarlier=%v, want Total=%d HasEarlier=%v", label, win.Total, win.HasEarlier, wantTotal, wantEarlier)
+			}
+			if !reflect.DeepEqual(win.Messages, wantSlice) {
+				t.Fatalf("%s: got %d msgs, want %d msgs\ngot=%+v\nwant=%+v", label, len(win.Messages), len(wantSlice), win.Messages, wantSlice)
+			}
+		}
+
+		shortStory, err := env.Store.Story(ctx, gid)
+		memstore.WantOK(t, "Story short", err)
+		assertWindow("short Limit=50", ports.StoryWindowQuery{Limit: 50}, shortStory, 1, false)
+		assertWindow("short Limit=1", ports.StoryWindowQuery{Limit: 1}, shortStory, 1, false)
+
+		memstore.WantOK(t, "add long story and swipes", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			for i := 0; i < 60; i++ {
+				env.Clock.Advance(time.Second)
+				kind := story.MessageTypedInput
+				if i%2 == 1 {
+					kind = story.MessageNarration
+				}
+				st := memstore.SampleSwipeState("yard")
+				st.NarrationCount = i + 1
+				ids, e := tx.SaveText(story.NewMessage{
+					Kind:  kind,
+					Swipe: story.NewSwipe{Text: fmt.Sprintf("msg-%d", i), State: st},
+				})
+				if e != nil {
+					return e
+				}
+				if i%10 == 5 {
+					if _, e := tx.AddSwipe(ids[0], story.NewSwipe{Text: fmt.Sprintf("msg-%d-alt", i), State: st}); e != nil {
+						return e
+					}
+					if i == 15 {
+						if e := tx.SwitchSwipe(ids[0], 0); e != nil {
+							return e
+						}
+					}
+				}
+			}
+			// Leave a gap at the end via DeleteLast, then append one more message.
+			if e := tx.DeleteLast(); e != nil {
+				return e
+			}
+			st := memstore.SampleSwipeState("yard")
+			st.NarrationCount = 999
+			_, e := tx.SaveText(story.NewMessage{
+				Kind:  story.MessageNarration,
+				Swipe: story.NewSwipe{Text: "final-after-delete", State: st},
+			})
+			return e
+		}))
+
+		if b.SQLite {
+			env.Reopen(ctx, t)
+		}
+
+		full, err := env.Store.Story(ctx, gid)
+		memstore.WantOK(t, "Story full", err)
+		total := len(full)
+		if total != 61 {
+			t.Fatalf("total = %d, want 61", total)
+		}
+
+		assertWindow("all", ports.StoryWindowQuery{}, full, total, false)
+		assertWindow("tail 50", ports.StoryWindowQuery{Limit: 50}, full[total-50:], total, true)
+		assertWindow("tail 1", ports.StoryWindowQuery{Limit: 1}, full[total-1:], total, true)
+		assertWindow("tail 100", ports.StoryWindowQuery{Limit: 100}, full, total, false)
+		assertWindow("from first", ports.StoryWindowQuery{FromID: full[0].ID}, full, total, false)
+		assertWindow("from middle", ports.StoryWindowQuery{FromID: full[20].ID}, full[20:], total, true)
+		assertWindow("from last", ports.StoryWindowQuery{FromID: full[total-1].ID}, full[total-1:], total, true)
+		assertWindow("from past end", ports.StoryWindowQuery{FromID: full[total-1].ID + 100}, []story.Message{}, total, true)
+		assertWindow("before first", ports.StoryWindowQuery{BeforeID: full[0].ID, Limit: 50}, []story.Message{}, total, false)
+		assertWindow("before[10] limit 5", ports.StoryWindowQuery{BeforeID: full[10].ID, Limit: 5}, full[5:10], total, true)
+		assertWindow("before[5] limit 10", ports.StoryWindowQuery{BeforeID: full[5].ID, Limit: 10}, full[:5], total, false)
+		assertWindow("from[10] before[25] limit 7", ports.StoryWindowQuery{FromID: full[10].ID, BeforeID: full[25].ID, Limit: 7}, full[10:17], total, true)
+
+		states, err := env.Store.ActiveSwipeStates(ctx, gid)
+		memstore.WantOK(t, "ActiveSwipeStates", err)
+		wantStates := make([]story.SwipeState, len(full))
+		for i, m := range full {
+			wantStates[i] = m.Swipes[m.ActiveSwipeIndex].State
+		}
+		if !reflect.DeepEqual(states, wantStates) {
+			t.Fatalf("ActiveSwipeStates mismatch with Story()")
 		}
 	})
 }

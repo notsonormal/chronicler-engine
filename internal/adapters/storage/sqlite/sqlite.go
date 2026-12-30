@@ -318,7 +318,7 @@ func assemble(ctx context.Context, w, r *sql.DB, lock *os.File, opts ports.Optio
 	if clock == nil {
 		clock = func() time.Time { return time.Now().UTC() }
 	}
-	db := &database{w: w, r: r, clock: clock, onCommit: opts.OnCommit}
+	db := &database{w: w, r: r, clock: clock, onCommit: opts.OnCommit, onStoryCommit: opts.OnStoryCommit}
 	cat := newCatalogStore(db, opts.Shipped)
 	if fresh && len(opts.Shipped.DefaultSettings.Connections) > 0 {
 		if err := cat.seed(ctx, opts.Shipped.DefaultSettings); err != nil {

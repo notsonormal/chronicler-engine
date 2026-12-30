@@ -232,7 +232,7 @@ func TestFailedSecondJobDuringTailSurfacesFailureImmediately(t *testing.T) {
 	if !strings.Contains(got, `data-status="failed"`) {
 		t.Fatalf("status-display should show failed: %s", got)
 	}
-	sendPart, _, _ := strings.Cut(got, `<template data-part="story-log">`)
+	sendPart, _, _ := strings.Cut(got, `<template data-part="story-log"`)
 	_, sendPart, _ = strings.Cut(sendPart, `<template data-part="send-control">`)
 	if !strings.Contains(sendPart, `id="submit-btn"`) || !strings.Contains(sendPart, `id="stop-btn"`) || strings.Contains(sendPart, " disabled>") {
 		t.Fatalf("send-control should keep enabled submit beside stop: %s", sendPart)

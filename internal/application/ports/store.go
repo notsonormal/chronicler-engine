@@ -38,10 +38,29 @@ type Options struct {
 	Shipped Shipped
 	// OnCommit runs once after each committed Store write returned after Open succeeds. Nil is a no-op.
 	OnCommit func()
+	// OnStoryCommit runs once before OnCommit after committed Store writes that can change
+	// rendered story-log output. Nil is a no-op.
+	OnStoryCommit func()
 	// Clock supplies UTC timestamps. Nil defaults to a clock returning time.Now().UTC().
 	Clock func() time.Time
 	// Log receives database lifecycle events. Nil discards.
 	Log *slog.Logger
+}
+
+// StoryWindowQuery selects a contiguous slice of a Game's Messages ordered oldest-first.
+// When FromID > 0, it selects Messages with ID >= FromID (and ID < BeforeID when BeforeID > 0),
+// taking up to Limit oldest Messages when Limit > 0. When FromID == 0, it selects up to Limit
+// newest Messages (with ID < BeforeID when BeforeID > 0), or all matching Messages when Limit <= 0.
+type StoryWindowQuery struct {
+	FromID   ident.MessageID
+	BeforeID ident.MessageID
+	Limit    int
+}
+
+type StoryWindow struct {
+	Messages   []story.Message
+	Total      int
+	HasEarlier bool
 }
 
 // GameTx performs reads and atomic writes scoped to the single Game named by Store.Update.
@@ -165,6 +184,8 @@ type Store interface {
 	DeleteGame(ctx context.Context, id ident.GameID) error
 
 	Story(ctx context.Context, id ident.GameID) ([]story.Message, error)
+	StoryWindow(ctx context.Context, id ident.GameID, query StoryWindowQuery) (StoryWindow, error)
+	ActiveSwipeStates(ctx context.Context, id ident.GameID) ([]story.SwipeState, error)
 	Dock(ctx context.Context, id ident.GameID) (story.Dock, error)
 	// RewriteChats reads the Rewrite chat of each Message's active Swipe. A Message whose active
 	// Swipe has no requests is absent.

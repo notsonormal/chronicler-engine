@@ -18,6 +18,7 @@ type Ledger struct {
 	server   string
 	mu       sync.Mutex
 	n        uint32
+	storyN   uint32
 	stateVer uint32
 	reqSeq   uint64
 	obs      observe.Observer
@@ -48,6 +49,19 @@ func (l *Ledger) Commit(step string, fields observe.Fields) {
 
 func (l *Ledger) BumpData() {
 	l.Commit(observe.ActCommitData, observe.Fields{observe.FieldGame: "", observe.FieldBumps: 1})
+}
+
+func (l *Ledger) BumpStory() {
+	l.mu.Lock()
+	l.storyN++
+	l.mu.Unlock()
+}
+
+func (l *Ledger) StoryVersion() (server string, storyRev uint32) {
+	l.mu.Lock()
+	n := l.storyN
+	l.mu.Unlock()
+	return l.server, n
 }
 
 func (l *Ledger) Revision() uint32 {

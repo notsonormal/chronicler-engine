@@ -23,9 +23,10 @@ type rowScanner interface {
 }
 
 type database struct {
-	w, r     *sql.DB
-	clock    func() time.Time
-	onCommit func()
+	w, r          *sql.DB
+	clock         func() time.Time
+	onCommit      func()
+	onStoryCommit func()
 }
 
 func (d *database) now() time.Time { return d.clock().UTC() }
@@ -55,15 +56,31 @@ func (d *database) run(ctx context.Context, fn func(queryer) (bool, error)) (boo
 	return changed, nil
 }
 
+func (d *database) notify(changed, storyChanged bool) {
+	if storyChanged && d.onStoryCommit != nil {
+		d.onStoryCommit()
+	}
+	if changed && d.onCommit != nil {
+		d.onCommit()
+	}
+}
+
 // onCommit runs after commit only when fn reports a change.
 func (d *database) write(ctx context.Context, fn func(queryer) (bool, error)) error {
 	changed, err := d.run(ctx, fn)
 	if err != nil {
 		return err
 	}
-	if changed && d.onCommit != nil {
-		d.onCommit()
+	d.notify(changed, false)
+	return nil
+}
+
+func (d *database) writeStory(ctx context.Context, fn func(queryer) (bool, error)) error {
+	changed, err := d.run(ctx, fn)
+	if err != nil {
+		return err
 	}
+	d.notify(changed, changed)
 	return nil
 }
 
