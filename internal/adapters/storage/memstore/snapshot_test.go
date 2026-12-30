@@ -49,7 +49,10 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 	customWorld.Name = "Custom World"
 	customWorld.DefaultRoomImage = world.UploadedImagePrefix + img1.Hash
 	testmem.WantOK(t, "CreateWorld", orig.CreateWorld(ctx, customWorld.WorldMeta))
-	testmem.WantOK(t, "SaveTriggers", orig.SaveTriggers(ctx, customWorld.Key, customWorld.Triggers))
+	testmem.WantOK(t, "UpdateWorld", orig.UpdateWorld(ctx, customWorld.Key, func(w *world.World) error {
+		w.Triggers = customWorld.Triggers
+		return nil
+	}))
 
 	customChar := world.Character{
 		WorldKey: customWorld.Key,

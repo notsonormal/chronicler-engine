@@ -311,7 +311,7 @@ func (s *memStore) restoreCatalog(snap Snapshot) error {
 		cp := w.Clone()
 		cp.Characters = nil
 		s.worlds[cp.Key] = cp
-		s.worldsBytes += worldBytes(cp)
+		s.worldsBytes += cp.Bytes()
 	}
 
 	for _, ch := range snap.Characters {
