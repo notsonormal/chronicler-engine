@@ -182,7 +182,7 @@ func TestOptionsReadsAlwaysOnAndLoadedEntriesWithRelationshipFiltering(t *testin
 	a.Model.Queue("options", mock.Reply{Text: setA})
 
 	a.Run("examine the hall")
-	// Anchor the loaded entries directly on the narration Swipe to match a Trigger load until Triggers land.
+	// Anchor the loaded entries directly on the narration Swipe, as a Trigger load does.
 	rows := a.Rows()
 	last := rows[len(rows)-1]
 	if err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {

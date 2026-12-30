@@ -48,12 +48,15 @@ type Objective struct {
 	Direction string
 	DoneWhen  string
 	DoneBy    ident.TriggerKey
-	Needs     []ident.ObjectiveKey
+	// Place optionally names a Room or Region id that the Room map reveals and highlights.
+	Place string
+	// Shows are more Rooms that the Room map shows from the start of the Objective, without a highlight.
+	Shows []ident.RoomID
+	Needs []ident.ObjectiveKey
 	// Material are the Lore entries shown with the Objective while it is current.
 	Material []ident.LoreKey
 }
 
-// TriggerRequirement checks a Character's encounter count.
 type TriggerRequirement struct {
 	Operator  RequirementOperator
 	Threshold int

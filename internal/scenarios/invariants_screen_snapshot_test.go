@@ -239,7 +239,6 @@ func TestScreenRendersOneConsistentEngineSnapshotAcrossTransition(t *testing.T) 
 				t.Fatalf("response mixed pending row with idle controls:\n%s", body)
 			}
 
-			// A follow-up GET /screen observes the completed state consistently.
 			nextReq := httptest.NewRequest(http.MethodGet, "/screen?parts=story-log,status-display,send-control", nil)
 			nextRec := httptest.NewRecorder()
 			handler.ServeHTTP(nextRec, nextReq)

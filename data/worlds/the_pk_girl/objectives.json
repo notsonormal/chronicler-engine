@@ -13,7 +13,8 @@
         "needs": [
             "an_evening_at_the_mall"
         ],
-        "material": []
+        "material": [],
+        "place": "mall_front"
     },
     {
         "key": "the_chase",
@@ -24,7 +25,8 @@
         ],
         "material": [
             "ride_to_langston_bridge"
-        ]
+        ],
+        "place": "langston_bridge"
     },
     {
         "key": "the_small_window",
@@ -40,7 +42,7 @@
     },
     {
         "key": "the_run",
-        "direction": "The grey building is on alert, and armed guards are closing in behind them through the halls. Cassie is somewhere below, and the only ways down are the hatchway off the copy room or the manhole in the street. Laurie fights panic as she looks for her sister. If guards corner them, Laurie tries to pull {{user}} free; if {{user}} surrenders or is captured, the guards haul captives straight down to the cellar.",
+        "direction": "The grey building is on alert, and armed guards are after them. Cassie is somewhere below. Laurie fights panic as she looks for a way down to her sister.",
         "done_when": "{{user}} has reached the cellar where Cassie is held, whether by escaping down to it or by being hauled down by guards.",
         "needs": [
             "the_small_window"
@@ -67,7 +69,11 @@
         "needs": [
             "the_rescue"
         ],
-        "material": []
+        "material": [],
+        "place": "monikas_house",
+        "shows": [
+            "passage_to_the_street"
+        ]
     },
     {
         "key": "monikas_house",
@@ -91,7 +97,8 @@
         "material": [
             "ethans_den_work",
             "laurie_at_ethans_den"
-        ]
+        ],
+        "place": "ethans_building"
     },
     {
         "key": "the_plaza",
@@ -105,7 +112,8 @@
             "umbrella_seller",
             "the_cafe_meeting",
             "monika_in_the_plaza"
-        ]
+        ],
+        "place": "plaza_district"
     },
     {
         "key": "home_for_dinner",
@@ -117,7 +125,8 @@
         "material": [
             "monikas_kitchen",
             "the_park_with_cassie"
-        ]
+        ],
+        "place": "monikas_house"
     },
     {
         "key": "the_night_meeting",
@@ -164,7 +173,8 @@
         "material": [
             "the_valley_approach",
             "rosa_complex"
-        ]
+        ],
+        "place": "wautomec_valley"
     },
     {
         "key": "the_empty_complex",
@@ -198,7 +208,8 @@
         ],
         "material": [
             "the_roof_duel"
-        ]
+        ],
+        "place": "top_of_the_silo"
     },
     {
         "key": "the_sunset",

@@ -203,7 +203,6 @@ func TestStoryMemoryDraftUseDropsOwnMessageEntryAndRewritesAheadWithDraft(t *tes
 		t.Fatalf("write-ahead writer prompt must hold Draft and not first swipe text:\n%s", writerPrompt[:min(len(writerPrompt), 500)])
 	}
 
-	// Switch back to swipe 0 and confirm the first swipe's memory entry returns.
 	if rec := a.Post(fmt.Sprintf("/message/%d/swipe/0", lastID), nil); rec.Code != 200 {
 		t.Fatalf("switch back to swipe 0 = %d %s", rec.Code, rec.Body)
 	}
@@ -229,8 +228,8 @@ func TestStoryMemoryStopDuringDraftJobWriterKeepsEarlierCalls(t *testing.T) {
 	if rec := a.Post("/rewrite", url.Values{"message": {fmt.Sprint(lastID)}, "request": {"Shorter"}}); rec.Code != 200 {
 		t.Fatalf("POST /rewrite = %d %s", rec.Code, rec.Body)
 	}
-	<-a.Model.Started() // first writer call
-	<-a.Model.Started() // second writer call, held
+	<-a.Model.Started()
+	<-a.Model.Started()
 
 	status := a.Status()
 	if !strings.Contains(status, "Writing the story memory…") {
@@ -275,7 +274,6 @@ func TestStoryMemoryDraftUsePreservesEarlierCardChangeAndDropsOwnSceneChange(t *
 	longOrig := textOfTokens(origNeedle)
 	longDraft := textOfTokens(draftNeedle)
 
-	// Action 1 writes an earlier scene (#1..#3) with a card change on Ann.
 	a.Model.Queue("narration", mock.Reply{Text: longFirst}).
 		Queue("memory", sceneWithChanges([]string{"Ann"}, memFirstEntry, scenarioChange("Ann", "Test scenario.", "Earlier scenario kept.", 1)))
 	firstCalls := callsOfAction(a, "first")

@@ -93,7 +93,7 @@ func startSession(ctx context.Context, bin string, initTimeout time.Duration, ex
 	}
 	s.currentLinters = linters
 
-	cmd := exec.Command(bin, "--stdio") // binary path comes from executable dir, PATH, or explicit Config
+	cmd := exec.Command(bin, "--stdio")
 	// Its own error output may quote the player, so only a failed start, which has seen no
 	// text yet, reports it.
 	stderr := &headBuffer{}
@@ -138,7 +138,6 @@ func startSession(ctx context.Context, bin string, initTimeout time.Duration, ex
 	return s, nil
 }
 
-// headBuffer keeps the first bytes that the helper writes to its error output.
 type headBuffer struct {
 	kept []byte
 }

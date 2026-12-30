@@ -33,12 +33,13 @@ type FormContractInput struct {
 	HTMLFiles map[string]string
 	// JSFiles maps repo-relative paths under assets/ to file text.
 	JSFiles map[string]string
-	// ServerGo maps repo-relative paths under internal/adapters/http/server/ to Go source bytes.
+	// ServerGo maps repo-relative paths under internal/adapters/http/server/ to Go source.
 	ServerGo map[string][]byte
-	// ViewsGo maps repo-relative paths under internal/application/views/ to Go source bytes.
-	ViewsGo  map[string][]byte
+	// ViewsGo maps repo-relative paths under internal/application/views/ to Go source.
+	ViewsGo map[string][]byte
+	// RenderGo holds internal/adapters/http/render/render.go.
 	RenderGo []byte
-	// Contracts overrides DefaultFormContracts when non-nil (for unit tests).
+	// Contracts replaces DefaultFormContracts when non-nil.
 	Contracts []FormContract
 }
 
@@ -50,14 +51,11 @@ type FormContract struct {
 }
 
 type HandlerContract struct {
-	Func string
-	// IgnoredFormFields are fields the form submits that this handler intentionally ignores.
-	IgnoredFormFields []string
-	// OptionalHandlerFields are fields this handler reads that the form intentionally omits.
+	Func                  string
+	IgnoredFormFields     []string
 	OptionalHandlerFields []string
 }
 
-// TemplateFieldSource locates the string values a view populates into a dynamic name="{{.Field}}" attribute.
 type TemplateFieldSource struct {
 	ViewFunc string
 	Struct   string
@@ -140,9 +138,10 @@ func DefaultFormContracts() []FormContract {
 			Handlers: []HandlerContract{{Func: "setRoom"}},
 		},
 		{
-			File:     tmpl + "new_game_form.html",
-			Marker:   `hx-post="/games"`,
-			Handlers: []HandlerContract{{Func: "createGame"}},
+			File:   tmpl + "new_game_form.html",
+			Marker: `hx-post="/games"`,
+			// The New Game form omits the Debug Allow changing Room setting; createGame defaults it to off while accepting it via form POST.
+			Handlers: []HandlerContract{{Func: "createGame", OptionalHandlerFields: []string{"allow_room_change"}}},
 		},
 		{
 			File:     tmpl + "game_settings_form.html",

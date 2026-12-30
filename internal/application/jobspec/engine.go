@@ -27,32 +27,27 @@ type Revision uint64
 type RefKind int
 
 const (
-	// NamesGame: the request carries the Game that its page shows. The request is refused when
-	// that Game is not the active Game (R31).
+	// NamesGame: refused when the named Game is not the active Game (R31).
 	NamesGame RefKind = iota
-	// NamesNoGame: the request carries a header that names no Game. It is refused like a stale
-	// page (R31). The page sends it after its own reset or create.
+	// NamesNoGame: refused like a stale page (R31). The page sends it after its own reset or create.
 	NamesNoGame
-	// NamesNothing: the request carries no Game name and acts on the active Game (R31a).
+	// NamesNothing: the request acts on the active Game (R31a).
 	NamesNothing
 )
 
 type GameRef struct {
 	Kind RefKind
+	// Set only for NamesGame.
 	Game GameID
 }
 
 const (
-	// Saves an Input with its Narration (R5).
-	Typed = action.Typed
-	// Adds a Narration and no Input (R5).
+	Typed    = action.Typed
 	Continue = action.Continue
 	// A blank Guide is refused with 400 (R6).
-	Guide = action.Guide
-	// The narrator writes the Input (R13).
+	Guide       = action.Guide
 	Impersonate = action.Impersonate
-	// Replaces the offered set (R18).
-	Options = action.Options
+	Options     = action.Options
 )
 
 type Action = action.Action
@@ -92,8 +87,8 @@ const (
 type Reason string
 
 const (
-	// ReasonBusy: 409, the busy refusal of R25. Two lines: BusyLead, the words of the request
-	// and ".", then BusyWait.
+	// ReasonBusy: 409 (R25). Two lines: BusyLead, the words of the request and ".", then
+	// BusyWait.
 	ReasonBusy Reason = "busy"
 	// ReasonLastChanged: 409, the request names a Message that is not the last (R25a).
 	ReasonLastChanged Reason = "last-changed"
@@ -123,9 +118,9 @@ type Reply struct {
 	Refusal  *Refusal
 }
 
-// The fixed words of the refusals. A design builds a line from these and the words of the
-// request. For a request that the table of R25 does not list (Retrigger, StartAutoplay, Delete,
-// SwipeSwitch) the words are the design's: one sentence "the <thing> was not <done>".
+// A design builds a refusal line from these words and the words of the request. For a request
+// that the table of R25 does not list (Retrigger, StartAutoplay, Delete, SwipeSwitch) the words
+// are the design's: one sentence "the <thing> was not <done>".
 const (
 	WordsAction        = "the Action was not sent"
 	WordsRetry         = "the Retry was not started"
@@ -170,59 +165,53 @@ type Engine interface {
 	// record cannot be read (R37). It is accepted while a tail runs, and refused while a Job holds
 	// Send or a run holds the Game.
 	Send(ctx context.Context, game GameRef, action Action) Reply
-	// Retry redoes the last Message as a new Swipe (R14, R15, R16). It reports RetryAccept.
+	// Adds a Swipe to the last Message (R14, R15, R16). It reports RetryAccept.
 	Retry(ctx context.Context, game GameRef, last MessageID) Reply
-	// Retrigger writes the event Narration of the last Narration again (R17). It reports
-	// RetriggerAccept.
+	// Writes the event Narration of the last Narration again (R17). It reports RetriggerAccept.
 	Retrigger(ctx context.Context, game GameRef, last MessageID) Reply
-	// Rewrite starts a Draft Job with a request of the player (R1, R20, R20b). It reports
-	// DraftAccept with again false.
+	// Starts a Draft Job (R1, R20, R20b). It reports DraftAccept with again false.
 	Rewrite(ctx context.Context, game GameRef, last MessageID, request string) Reply
-	// AnotherDraft starts a Draft Job for the last request of the chat (R20, R20b). It reports
-	// DraftAccept with again true.
+	// Starts a Draft Job for the last request of the chat (R20, R20b). It reports DraftAccept with
+	// again true.
 	AnotherDraft(ctx context.Context, game GameRef, last MessageID) Reply
-	// DraftShow shows a Draft of the last request (R20b). Accepted when idle; it changes nothing the
+	// Refused for a Draft of an earlier request (R20b). Accepted when idle; it changes nothing the
 	// model holds, so it reports nothing. A refusal reports as any other.
 	DraftShow(ctx context.Context, game GameRef, last MessageID, draft DraftID) Reply
-	// DraftUse makes the Draft a Swipe at once. On a typed Input it starts no generation, and
-	// starts a Job only when its write ahead may run (R21, G35). On any other Message it starts a
-	// Job at Quantify. It reports UseAccept, or UseAcceptFails when it fails before its save.
+	// Makes the Draft a Swipe at once. On a typed Input it starts no generation, and starts a Job
+	// only when its write ahead may run (R21, G35). On any other Message it starts a Job at
+	// Quantify. It reports UseAccept, or UseAcceptFails when it fails before its save.
 	DraftUse(ctx context.Context, game GameRef, last MessageID, draft DraftID) Reply
-	// RemoveChatRequest removes requestID and every later request of the active Swipe's chat
-	// on the last Message. Clear chat names the first request. It changes no Swipe and starts
-	// no Job (R21b).
+	// Removes the named request and every later request of the active Swipe's chat on the last
+	// Message. Clear chat names the first request. It changes no Swipe and starts no Job (R21b).
 	RemoveChatRequest(ctx context.Context, game GameRef, last MessageID, request RequestID) Reply
-	// Edit saves new text of a Message (R26). Not a model action: it reports nothing when accepted.
+	// Not a model action: it reports nothing when accepted.
 	Edit(ctx context.Context, game GameRef, message MessageID, text string) Reply
-	// Delete deletes the last Message, with the Rewrite chats of all its Swipes (R5a, R19,
-	// R21a, R35). It reports RemoveLastMessage.
+	// Deletes the last Message, with the Rewrite chats of all its Swipes (R5a, R19, R21a, R35).
+	// It reports RemoveLastMessage.
 	Delete(ctx context.Context, game GameRef, last MessageID) Reply
-	// SwitchSwipe makes another Swipe of the last Message the active one (R19, R35). It reports
-	// SwipeSwitch.
+	// Reports SwipeSwitch (R19, R35).
 	SwitchSwipe(ctx context.Context, game GameRef, last MessageID, swipe int) Reply
-	// ChangeRoom moves the last Message to a Room that the player chose (R25). Not a model action:
-	// it reports nothing when accepted.
+	// Not a model action: it reports nothing when accepted.
 	ChangeRoom(ctx context.Context, game GameRef, last MessageID, choice rules.RoomChoice) Reply
-	// SaveGameSettings saves the settings of a stored Game, the active one or another (R26).
-	// Accepted while a tail runs. It reports SaveGameSettings.
+	// Accepted while a tail runs (R26). It reports SaveGameSettings.
 	SaveGameSettings(ctx context.Context, game GameID, displayName string, chosen story.GameSettings) Reply
-	// StartAutoplay starts a run of cycles Cycles; nil means DefaultAutoplayRun. A Budget outside
-	// 1 to 100 answers 400 before the busy check (R23). It reports StartRun.
+	// nil cycles means DefaultAutoplayRun. A Budget outside 1 to 100 answers 400 before the busy
+	// check (R23). It reports StartRun.
 	StartAutoplay(ctx context.Context, game GameRef, cycles *int) Reply
-	// Stop ends every Job and the run of the named or initial Game at once (R27, R27a, R29). It
+	// Ends every Job and the run of the named or initial Game at once (R27, R27a, R29). It
 	// reports Stop, or StopFails when it cannot read the dock. It is never refused as busy.
 	Stop(ctx context.Context, game GameRef) Reply
-	// Reset makes a new Game of the named or initial Game (R21a, R29, R30) and answers its ID, 0
-	// on a refusal. It sets the stored initial Game only when the reset Game was initial or none
-	// was set. It reports ResetGame.
+	// Makes a new Game of the named or initial Game (R21a, R29, R30) and answers its ID, 0 on
+	// a refusal. Sets the stored initial Game only when the reset Game was initial or none was
+	// set. It reports ResetGame.
 	Reset(ctx context.Context, game GameRef) (Reply, GameID)
-	// HoldGameCreate runs the create of a Game with no other request between its steps.
+	// Runs the create with no other request between its steps.
 	HoldGameCreate(create func() (GameID, error)) (GameID, error)
-	// SwitchGame updates the stored initial Game pointer to game. Running Jobs continue
-	// (R23c, R30). It reports SwitchGame.
+	// Updates the stored initial Game pointer to game. Running Jobs continue (R23c, R30). It
+	// reports SwitchGame.
 	SwitchGame(ctx context.Context, game GameID) Reply
-	// RemoveGame deletes a stored Game unless it is open in requester; a Job or run of it ends
-	// (R23c, R26, R30). It reports RemoveGame.
+	// Deletes a stored Game unless it is open in requester; a Job or run of it ends (R23c, R26,
+	// R30). It reports RemoveGame.
 	RemoveGame(ctx context.Context, requester GameRef, game GameID) Reply
 
 	// With no Game it is Ready.
@@ -246,7 +235,7 @@ const (
 	StatusFailed   StatusState = "failed"
 )
 
-// An Autoplay label is AutoplayLead, then the Step label when a Job runs (R7).
+// An Autoplay label is AutoplayLeadFormat, then the Step label when a Job runs (R7).
 const (
 	LabelReady         = "Ready"
 	LabelNarration     = "Generating narration…"

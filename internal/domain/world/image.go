@@ -17,6 +17,7 @@ const (
 	ImageWebP = "image/webp"
 )
 
+// Hash is the lowercase hex SHA-256 of Data.
 type Image struct {
 	Hash     string
 	MIMEType string

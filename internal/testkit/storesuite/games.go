@@ -57,6 +57,7 @@ func testCreateGame(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
 		gs := memstore.SampleGameSettings()
+		gs.AllowRoomChange = true
 		memstore.WantErr(t, "blank Name", mustGameErr(env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "  ", DisplayName: "Ok", Settings: gs,
 		})), errtext.ErrInvalidInput)
@@ -70,16 +71,13 @@ func testCreateGame(t *testing.T, design memstore.Design) {
 			WorldKey: "alpha", PersonaKey: "missing", Name: "ok", DisplayName: "Ok", Settings: gs,
 		})), failure.RecordPersona, errtext.ErrNotFound)
 
-		// World Persona hero-alpha cannot play in beta.
 		memstore.WantErr(t, "persona mismatch", mustGameErr(env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "beta", PersonaKey: "hero-alpha", Name: "bad-p", DisplayName: "Bad", Settings: gs,
 		})), ports.ErrPersonaMismatch)
 
-		// Persona name with surrounding whitespace tests {{user}} trimming.
 		memstore.WantOK(t, "SavePersona spaced", env.Store.SavePersona(ctx, world.Persona{
 			Key: "hero-alpha", WorldKey: "alpha", CardSheet: world.CardSheet{Name: "  Rowan  "},
 		}))
-		// Check non-UTC clock normalization with nanoseconds.
 		est := time.FixedZone("EST", -5*3600)
 		wantNow := time.Date(2026, 4, 1, 10, 20, 30, 987654321, est)
 		env.Clock.Set(wantNow)
@@ -94,9 +92,9 @@ func testCreateGame(t *testing.T, design memstore.Design) {
 
 		g, err := env.Store.Game(ctx, gid)
 		memstore.WantOK(t, "Game", err)
-		if g.DisplayName != "My Alpha" || !g.CreatedAt.Equal(wantNow) || g.CreatedAt.Location() != time.UTC ||
+		if g.DisplayName != "My Alpha" || !g.Settings.AllowRoomChange || !g.CreatedAt.Equal(wantNow) || g.CreatedAt.Location() != time.UTC ||
 			!g.UpdatedAt.Equal(wantNow) || g.UpdatedAt.Location() != time.UTC || g.Failure != nil {
-			t.Fatalf("Game = %+v, want DisplayName='My Alpha', UTC %v", g, wantNow.UTC())
+			t.Fatalf("Game = %+v, want DisplayName='My Alpha', AllowRoomChange=true, UTC %v", g, wantNow.UTC())
 		}
 
 		msgs, err := env.Store.Story(ctx, gid)
@@ -107,8 +105,6 @@ func testCreateGame(t *testing.T, design memstore.Design) {
 		if !msgs[0].Timestamp.Equal(wantNow) || msgs[0].Timestamp.Location() != time.UTC {
 			t.Fatalf("opening Timestamp = %v (%s), want UTC %v", msgs[0].Timestamp, msgs[0].Timestamp.Location(), wantNow.UTC())
 		}
-		// Swipe 0: gate (empty StartingRoomID -> "start", filtered/deduped order [bram, aria], unknown Trigger skipped,
-		// the Objective that needs nothing current and the one that needs it waiting).
 		s0 := msgs[0].Swipes[0]
 		if s0.Index != 0 || s0.Text != "Rowan pauses at the iron gate." || s0.State.CurrentRoomID != "start" ||
 			len(s0.State.CharactersPresent) != 2 || s0.State.CharactersPresent[0] != "bram" || s0.State.CharactersPresent[1] != "aria" ||
@@ -117,7 +113,6 @@ func testCreateGame(t *testing.T, design memstore.Design) {
 			!reflect.DeepEqual(s0.State.Objectives, story.ObjectiveProgress{"obj-1": startedObjective(), "obj-2": {Status: story.ObjectiveWaiting}}) {
 			t.Fatalf("gate swipe = %+v", s0)
 		}
-		// Swipe 1: courtyard (DefaultScenarioID, {{user}} replaced twice, Objective obj-2 current and what it needs done).
 		s1 := msgs[0].Swipes[1]
 		if s1.Index != 1 || s1.Text != "Rowan steps onto wet cobbles as bells ring for Rowan." || s1.State.CurrentRoomID != "yard" ||
 			len(s1.State.CharactersPresent) != 1 || s1.State.CharactersPresent[0] != "aria" ||
@@ -127,7 +122,6 @@ func testCreateGame(t *testing.T, design memstore.Design) {
 			t.Fatalf("courtyard swipe = %+v", s1)
 		}
 
-		// World with no Scenarios falls back to one empty Swipe at room "start".
 		betaID, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "beta", PersonaKey: "traveler-free", Name: "g-beta", DisplayName: "Beta", Settings: gs,
 		})
@@ -145,8 +139,6 @@ func startedObjective() story.ObjectiveState {
 	return story.ObjectiveState{Status: story.ObjectiveCurrent, StartedAt: new(ident.MessageID)}
 }
 
-// A new Game and a reset Game start with the keyed entries loaded at Message 0 that the start
-// names: a Character who is present, the opening text, and the directions of the starting Objectives.
 func testNewGameLoadsNamedEntries(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	type loaded struct {
@@ -254,14 +246,12 @@ func testNewGameLoadsNamedEntries(t *testing.T, design memstore.Design) {
 			check(t, "reset Game, "+string(start.scenario.ID), again[0].Swipes[i].State, start.want)
 		}
 
-		// A World without a Scenario starts with each Objective that needs nothing.
 		beta, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "beta", PersonaKey: "traveler-free", Name: "beta", DisplayName: "Beta", Settings: memstore.SampleGameSettings(),
 		})
 		memstore.WantOK(t, "CreateGame beta", err)
 		msgs, err = env.Store.Story(ctx, beta)
 		memstore.WantOK(t, "Story beta", err)
-		// The World "beta" has no Character "bram".
 		check(t, "no Scenario", msgs[0].Swipes[0].State, loaded{
 			lore:    []ident.LoreKey{"bell-lore", "vault-lore"},
 			current: []ident.ObjectiveKey{"first", "quiet", "vault"},
@@ -283,7 +273,7 @@ func testListSavedGames(t *testing.T, design memstore.Design) {
 		t1 := env.Clock.Now()
 		g1, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g1", DisplayName: "G1", Settings: gs})
 		memstore.WantOK(t, "g1", err)
-		// Same UpdatedAt for g2 and g3 checks ID descending tie-break.
+		// g2 and g3 share UpdatedAt, to test the ID descending tie-break.
 		env.Clock.Set(t1.Add(time.Minute))
 		g2, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g2", DisplayName: "G2", Settings: gs})
 		memstore.WantOK(t, "g2", err)
@@ -331,6 +321,7 @@ func testResetGame(t *testing.T, design memstore.Design) {
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
 		gs := memstore.SampleGameSettings()
 		// Reset of a Game with a deleted preset is tested in sqlite_test.go.
+		gs.AllowRoomChange = true
 		oldID, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "old-name", DisplayName: "Keep Me", Settings: gs,
 		})
@@ -341,7 +332,6 @@ func testResetGame(t *testing.T, design memstore.Design) {
 		memstore.WantOK(t, "CreateGame other", err)
 		_ = otherID
 
-		// Populate story, rewrite chat, memory, card change and LLM message on oldID.
 		memstore.WantOK(t, "populate old", env.Store.Update(ctx, oldID, func(tx ports.GameTx) error {
 			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "turn 1"}})
 			if e != nil {
@@ -367,7 +357,6 @@ func testResetGame(t *testing.T, design memstore.Design) {
 		})
 		memstore.WantOK(t, "RecordCall", err)
 
-		// Validation errors.
 		memstore.WantErr(t, "whitespace newName", mustGameErr(env.Store.ResetGame(ctx, oldID, "  ")), errtext.ErrInvalidInput)
 		memstore.WantReadErr(t, "missing game", mustGameErr(env.Store.ResetGame(ctx, 999, "fresh")), failure.RecordGame, errtext.ErrNotFound)
 		memstore.WantErr(t, "same name", mustGameErr(env.Store.ResetGame(ctx, oldID, "old-name")), errtext.ErrDuplicateName)
@@ -384,7 +373,7 @@ func testResetGame(t *testing.T, design memstore.Design) {
 
 		ng, err := env.Store.Game(ctx, newID)
 		memstore.WantOK(t, "new game", err)
-		if ng.Name != "new-name" || ng.DisplayName != "Keep Me" || ng.Settings.Presets.System != "sys-default" {
+		if ng.Name != "new-name" || ng.DisplayName != "Keep Me" || !ng.Settings.AllowRoomChange || ng.Settings.Presets.System != "sys-default" {
 			t.Fatalf("new game = %+v", ng)
 		}
 		active, ok, err := env.Store.ActiveGame(ctx)

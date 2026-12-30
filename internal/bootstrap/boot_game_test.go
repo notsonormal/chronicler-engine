@@ -16,8 +16,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/bootstrap"
 )
 
-// copyDataDir makes a temporary data folder with real copies of the small data files and a link
-// to the shipped images, so a test can remove a World folder. The temporary parent holds only it.
+// copyDataDir copies the small data files and links the shipped images, so a test can remove a
+// World folder. The temporary parent holds only it.
 func copyDataDir(t *testing.T) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "data")
@@ -46,8 +46,6 @@ func copyDataDir(t *testing.T) string {
 	return dir
 }
 
-// serveDefaultConfig runs DefaultConfig on a free port in the folder that holds only data/,
-// with -data and -db left at their defaults.
 func serveDefaultConfig(t *testing.T) (status int, body string) {
 	t.Helper()
 	cfg := bootstrap.DefaultConfig()
@@ -68,7 +66,6 @@ func serveDefaultConfig(t *testing.T) (status int, body string) {
 
 const defaultConfigChildEnv = "CHRONICLER_TEST_DEFAULT_CONFIG_CHILD"
 
-// DefaultConfig starts with no options in a folder that holds only data/ and serves the dashboard.
 // The check runs in a child test process so that the working folder is the temporary folder
 // without changing the working folder of the other tests of this package.
 func TestDefaultConfigStartsInAFolderThatHoldsOnlyData(t *testing.T) {
@@ -141,7 +138,6 @@ func TestRemovingTheActiveGamesWorldOpensAnotherGameAndLogsWhy(t *testing.T) {
 		t.Fatal("the_pk_girl start did not make another Game")
 	}
 
-	// Starting with no options opens the Game that was open last, in The PK Girl.
 	again, err := bootstrap.Build(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -268,8 +264,6 @@ func TestAWorldKeyTypoStopsTheStartAndNeverOpensAnotherWorld(t *testing.T) {
 	}
 }
 
-// With -world, only Games of that World count, so the start opens its newest Game, not the active
-// Game of another World.
 func TestWithAWorldFilterTheStartOpensThatWorldsGameNotAnotherActiveGame(t *testing.T) {
 	t.Parallel()
 	dataDir := copyDataDir(t)
@@ -299,7 +293,6 @@ func TestWithAWorldFilterTheStartOpensThatWorldsGameNotAnotherActiveGame(t *test
 		t.Fatal("the -world the_pk_girl start did not make a Game in The PK Girl")
 	}
 
-	// The active Game is now in The PK Girl; asking for death_flag opens the death_flag Game.
 	filtered := cfg
 	filtered.World = "death_flag"
 	opened, err := bootstrap.Build(ctx, filtered)
@@ -312,7 +305,6 @@ func TestWithAWorldFilterTheStartOpensThatWorldsGameNotAnotherActiveGame(t *test
 	if err := opened.Close(); err != nil {
 		t.Fatal(err)
 	}
-	// Asking for the_pk_girl opens its Game again, while the active Game is death_flag.
 	filtered.World = "the_pk_girl"
 	openedPK, err := bootstrap.Build(ctx, filtered)
 	if err != nil {

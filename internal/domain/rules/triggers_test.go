@@ -51,7 +51,6 @@ func TestFirstMeetingTriggerReadsTimesMetBeforeTransition(t *testing.T) {
 	if out.State.EventRecord == nil || out.State.EventRecord.TriggerKey != "meet_lyra" {
 		t.Fatalf("state.EventRecord = %+v", out.State.EventRecord)
 	}
-	// One-shot narration Trigger waits for MarkEventFired when the event Narration commits.
 	if slices.Contains(out.State.FiredTriggers, "meet_lyra") {
 		t.Fatalf("narration trigger marked fired prematurely: %v", out.State.FiredTriggers)
 	}
@@ -59,7 +58,6 @@ func TestFirstMeetingTriggerReadsTimesMetBeforeTransition(t *testing.T) {
 		t.Fatalf("encounter = %+v", out.State.Encounters["lyra"])
 	}
 
-	// Committing the event marks it fired so it will not refire.
 	rules.MarkEventFired(&out.State, out.Fired)
 	if !slices.Contains(out.State.FiredTriggers, "meet_lyra") {
 		t.Fatalf("expected meet_lyra in FiredTriggers: %v", out.State.FiredTriggers)
@@ -122,7 +120,6 @@ func TestRepeatingTriggerHoldsAndReanchorsAcrossCutFloor(t *testing.T) {
 	}})
 	start := story.StartingState(&world.Scenario{StartingRoomID: "dungeon"}, w, "dungeon")
 
-	// First match anchors at message 2 and records HeldByRepeatingTriggers.
 	s1, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", w, "Leon", 2, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +128,6 @@ func TestRepeatingTriggerHoldsAndReanchorsAcrossCutFloor(t *testing.T) {
 	if !slices.Equal(s1.State.HeldByRepeatingTriggers, wantHeld) {
 		t.Fatalf("held = %+v, want %+v", s1.State.HeldByRepeatingTriggers, wantHeld)
 	}
-	// An event Narration preserves HeldByRepeatingTriggers while clearing EventRecord.
 	sEvOut, err := rules.Apply(rules.KindEvent, s1.State, rules.QuantifierResult{}, nil, "", w, "", 0, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +136,6 @@ func TestRepeatingTriggerHoldsAndReanchorsAcrossCutFloor(t *testing.T) {
 	if !slices.Equal(sEv.HeldByRepeatingTriggers, wantHeld) {
 		t.Fatalf("an event dropped held entries: %+v", sEv.HeldByRepeatingTriggers)
 	}
-	// While still held, advancing the cut floor past message 2 does NOT re-anchor.
 	s2, err := rules.Apply(rules.KindNarration, s1.State, rules.QuantifierResult{}, nil, "", w, "Leon", 10, 5)
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +143,6 @@ func TestRepeatingTriggerHoldsAndReanchorsAcrossCutFloor(t *testing.T) {
 	if s2.State.LoadedEntries.Lore["secret"] != 2 {
 		t.Fatalf("held entry re-anchored while still held: %+v", s2.State.LoadedEntries)
 	}
-	// Moving out drops held; moving back re-anchors because previouslyHeld is empty.
 	sOut, err := rules.Apply(rules.KindNarration, s2.State, rules.QuantifierResult{Destination: "gate"}, nil, "", w, "Leon", 12, 5)
 	if err != nil {
 		t.Fatal(err)
@@ -176,7 +170,6 @@ func TestRegionTriggerFiresInAddedRoomInheritingRegionAndInvalidTriggersSkip(t *
 	})
 	start := story.StartingState(&world.Scenario{StartingRoomID: "gate"}, w, "gate")
 
-	// Move to a brand-new added Room while in reg2: inherits reg2 and fires region_reg2.
 	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{Destination: "Windy Ridge"}, nil, "", w, "Leon", 4, 0)
 	if err != nil {
 		t.Fatal(err)

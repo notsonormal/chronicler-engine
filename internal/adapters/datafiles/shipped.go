@@ -67,9 +67,11 @@ type lorebookDTO struct {
 type objectiveDTO struct {
 	Key       ident.ObjectiveKey `json:"key"`
 	Direction string             `json:"direction"`
-	DoneWhen  string             `json:"done_when"`
-	DoneBy    ident.TriggerKey   `json:"done_by"`
-	// Needs and Material are optional.
+	DoneWhen  string             `json:"done_when,omitempty"`
+	DoneBy    ident.TriggerKey   `json:"done_by,omitempty"`
+	Place     string             `json:"place,omitempty"`
+	// Shows, Needs and Material are optional.
+	Shows    []ident.RoomID       `json:"shows,omitempty"`
 	Needs    []ident.ObjectiveKey `json:"needs"`
 	Material []ident.LoreKey      `json:"material"`
 }
@@ -300,6 +302,8 @@ func loadObjectives(fsys fs.FS, worldKey string) ([]world.Objective, error) {
 			Direction: d.Direction,
 			DoneWhen:  d.DoneWhen,
 			DoneBy:    d.DoneBy,
+			Place:     d.Place,
+			Shows:     d.Shows,
 			Needs:     d.Needs,
 			Material:  d.Material,
 		}

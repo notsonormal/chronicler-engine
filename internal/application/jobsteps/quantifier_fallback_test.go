@@ -17,7 +17,6 @@ import (
 
 var errRefused = errors.New("the read is refused")
 
-// failingStore fails the one read that it names, or changes what that read gives.
 type failingStore struct {
 	ports.Store
 	read string
@@ -90,8 +89,6 @@ func (s failingStore) CardChanges(ctx context.Context, id ident.GameID) ([]story
 	return s.Store.CardChanges(ctx, id)
 }
 
-// A record that the Quantifier cannot read before its call ends the Job with the line naming it,
-// so the call gives an error that carries the record, and no reading.
 func TestAReadThatFailsBeforeTheQuantifierCallNamesItsRecord(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

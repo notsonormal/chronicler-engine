@@ -10,8 +10,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/tlc"
 )
 
-// TestBatchRefusesABrokenLog is the proof that a design cannot pass by accident: a log that the
-// model allows passes, and the same log with one line taken out is refused and named.
 func TestBatchRefusesABrokenLog(t *testing.T) {
 	t.Parallel()
 	gate.TLC(t)

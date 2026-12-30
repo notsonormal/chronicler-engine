@@ -107,7 +107,6 @@ type prepared struct {
 	story    jobspec.Story
 }
 
-// prepare reads accept-time state and snapshots the Game settings once (R26, G40).
 func (e *Engine) prepare(ctx context.Context, g *gameState, fail func(*jobspec.FailureLine) jobspec.Reply) (prepared, *jobspec.Reply) {
 	var p prepared
 	var err error
@@ -479,7 +478,8 @@ func (e *Engine) RemoveChatRequest(ctx context.Context, ref jobspec.GameRef, las
 	return e.answer()
 }
 
-// Editing the last Narration clears the dock so offered Options do not reflect superseded story text.
+// Editing the last Narration clears the dock so offered Options do not reflect superseded story
+// text (reporting ActEditClearDock).
 func (e *Engine) Edit(ctx context.Context, ref jobspec.GameRef, message jobspec.MessageID, text string) jobspec.Reply {
 	const r = jobspec.RequestEdit
 	g, rep := e.idleLast(ctx, ref, message, 0, false, r)
@@ -576,6 +576,7 @@ func (e *Engine) SwitchSwipe(ctx context.Context, ref jobspec.GameRef, last jobs
 		func(tx jobspec.Tx) error { return tx.SwitchSwipe(ctx, g.id, msg.ID, swipe) })
 }
 
+// Makes no model call and fires no Trigger, and keeps the dock and the failure line.
 func (e *Engine) ChangeRoom(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, choice rules.RoomChoice) jobspec.Reply {
 	const r = jobspec.RequestChangeRoom
 	g, _, _, rep := e.idleLastMsg(ctx, ref, last, 0, false, r)

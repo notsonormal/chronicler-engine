@@ -2,7 +2,7 @@ const editDialog = document.getElementById("edit-dialog");
 const editDialogBody = document.getElementById("edit-dialog-body");
 
 const FOCUSABLE = "input:not([type=hidden]), select, textarea, button, a[href]";
-// An Edit that opens a form puts the caret in its first field, not a control above it.
+// An Edit that opens a form puts the caret in its first field.
 const FOCUSABLE_FIELD = "input:not([type=hidden]), select, textarea";
 
 // `focus()` is a no-op on a hidden or detached control, so a candidate counts
@@ -147,8 +147,7 @@ document.addEventListener("click", function (evt) {
 });
 
 // A save holds "Saving…" and takes no second submit, because the form is still on
-// screen and a second save would repeat the write. Only an accepted save whose
-// screen shows it closes the dialog; the Test control is a button and never closes it.
+// screen and a second save would repeat the write.
 document.body.addEventListener("htmx:confirm", function (evt) {
   const element = evt.detail && evt.detail.elt;
   if (!element || element.tagName !== "FORM") return;

@@ -1,5 +1,5 @@
-// Package ident holds the typed ids and keys that most packages share. It has no
-// imports and no logic, because an edit here recompiles every dependent.
+// Package ident holds the typed ids and keys that most packages share. Keep logic out of it: an
+// edit here recompiles every dependent.
 package ident
 
 import "strconv"

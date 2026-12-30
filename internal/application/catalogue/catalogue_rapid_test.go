@@ -984,7 +984,6 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 	})
 }
 
-// objectiveEqual compares two Objectives, with no list and an empty one as equal.
 func objectiveEqual(a, b world.Objective) bool {
 	return a.Key == b.Key && a.Direction == b.Direction && a.DoneWhen == b.DoneWhen && a.DoneBy == b.DoneBy &&
 		slices.Equal(a.Needs, b.Needs) && slices.Equal(a.Material, b.Material)

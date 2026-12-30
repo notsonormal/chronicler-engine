@@ -282,7 +282,6 @@ test("editing locks the entry's swipe controls", async ({ page, launch }) => {
   const engine = await launch({
     narration: [{ text: "First narration." }, { text: "Second narration." }],
   });
-  // This test counts requests.
   await keepTheTimer(page);
   await openDashboard(page, engine);
   await sendAction(page, "look around");
@@ -722,7 +721,6 @@ function prepareShortHistoryLimit(dataDir: string, maxHistoryTokens: number): vo
   writeFileSync(path, JSON.stringify(settings));
 }
 
-/** A World whose one Trigger fires on the first Action, so that an event Narration follows. */
 function prepareEventTrigger(dataDir: string): void {
   writeFileSync(
     join(dataDir, "worlds/death_flag/triggers.json"),
@@ -733,6 +731,7 @@ function prepareEventTrigger(dataDir: string): void {
 async function readEndRow(page: Page, selector: string) {
   return page.evaluate((sel) => {
     const log = document.getElementById("story-log")!;
+    const entriesRoot = log.querySelector('[data-part="story-log"]')!;
     const line = log.querySelector(sel);
     const entries = log.querySelectorAll(".log-entry[data-id]");
     const newest = entries[entries.length - 1];
@@ -740,7 +739,7 @@ async function readEndRow(page: Page, selector: string) {
     const box = line ? line.getBoundingClientRect() : null;
     return {
       present: !!line,
-      last: !!line && log.lastElementChild === line,
+      last: !!line && entriesRoot.lastElementChild === line,
       belowNewest: !!box && !!newest && box.top >= newest.getBoundingClientRect().bottom,
       inView: !!box && box.top >= view.top && box.bottom <= view.bottom,
       bottomGap: log.scrollHeight - log.scrollTop - log.clientHeight,
@@ -989,13 +988,11 @@ test("a picture that arrives after the swap leaves an unpinned log alone", needs
   const shortOpening = (await page.locator("#entry-1").getAttribute("data-raw-text")) ?? "";
   expect(shortOpening).toContain("data/images/death_flag/game.png");
 
-  // 1. Scrolled away from the bottom before the picture arrives.
   await scrollStoryLogAndSettle(page, 0);
   const scrolledUp = await readScroll(page);
   expect(scrolledUp.bottomGap).toBeGreaterThan(8);
   await assertUnpinnedAfterImage(scrolledUp.scrollTop, true);
 
-  // 2. Grew the last entry without adding one before the picture arrives.
   await heldImage.start();
   heldImage.setHeaderOverride({ "Cache-Control": "no-store" });
   await loadFirstScreenOfGame(page);
@@ -1016,7 +1013,6 @@ test("a picture that arrives after the swap leaves an unpinned log alone", needs
   expect(grown.scrollTop).toBe(followed.scrollTop);
   await assertUnpinnedAfterImage(grown.scrollTop, true);
 
-  // 3. Returned to where an earlier follow stopped (after scrolling away) before the picture arrives.
   await editOpeningText(shortOpening);
   await expect(page.locator("#entry-1 .text")).not.toContainText("The floorboards creak beneath your boots");
   await heldImage.start();
@@ -1037,7 +1033,6 @@ test("a picture that arrives after the swap leaves an unpinned log alone", needs
   expect(returned.bottomGap).toBeGreaterThan(8);
   await assertUnpinnedAfterImage(returned.scrollTop, true);
 
-  // 4. Holds an entry in edit before the picture arrives.
   await sendAction(page, "look around");
   await expect(page.locator(ENTRIES)).toHaveCount(3);
   await expect(page.locator("#status-display")).toHaveText("Ready");

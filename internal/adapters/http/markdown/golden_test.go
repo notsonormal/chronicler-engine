@@ -8,7 +8,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/markdown"
 )
 
-// Snapshots of the Death Flag opening Narration and multi-message rich Markdown replies.
 func TestLongStoryMarkdownMatchesGolden(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

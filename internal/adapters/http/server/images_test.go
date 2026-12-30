@@ -75,7 +75,6 @@ func TestCollectImagesUnderSkipsSymlinksAndCycles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(sub, "nested.webp"), []byte("WEBP"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// Symlinked file escaping root and symlinked directory creating a cycle.
 	if err := os.Symlink(outsideImg, filepath.Join(root, "escape.png")); err != nil {
 		t.Fatal(err)
 	}

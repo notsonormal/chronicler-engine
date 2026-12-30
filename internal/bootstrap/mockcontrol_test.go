@@ -22,9 +22,8 @@ var (
 	controlAddr = regexp.MustCompile(`msg="mock control" addr=(\S+)`)
 )
 
-// runEngine runs the engine until the test ends and gives the log up to the point where it
-// listens. The engine's own address is open to the network, so a test can tell that the
-// control listener does not take it over.
+// The engine's own address is open to the network, so a test can tell that the control
+// listener does not take it over.
 func runEngine(t *testing.T, mockScript string) string {
 	t.Helper()
 	cfg := config(t)

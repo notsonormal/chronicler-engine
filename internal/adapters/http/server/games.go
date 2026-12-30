@@ -50,7 +50,8 @@ func settingsFieldsFromForm(form url.Values) games.SettingsFields {
 		System: field("system_preset_id"), Quantifier: field("quantifier_preset_id"),
 		ObjectiveCheck: field("objective_check_preset_id"),
 		Impersonate:    field("impersonate_preset_id"), Options: field("options_preset_id"),
-		OptionsAlwaysOn: field("options_always_on"), AuthorsNote: field("authors_note"),
+		OptionsAlwaysOn: field("options_always_on"), AllowRoomChange: field("allow_room_change"),
+		AuthorsNote: field("authors_note"),
 	}
 }
 
@@ -123,6 +124,7 @@ func (s *server) deleteGame(w http.ResponseWriter, r *http.Request) {
 	s.writeReply(w, jobspec.GameRef{Kind: jobspec.NamesNothing}, deleteGameWords, rep)
 }
 
+// The fresh Game keeps the Display name and Game settings.
 func (s *server) resetGame(w http.ResponseWriter, r *http.Request, game ident.GameID) {
 	ref := gameRefOf(game)
 	rep, into := s.Engine.Reset(r.Context(), ref)

@@ -36,7 +36,6 @@ func TestOpenSQLiteLogsMigrationAndOpen(t *testing.T) {
 		t.Fatalf("missing open log %q in:\n%s", wantOpen, freshOut)
 	}
 
-	// Reopening at the current schema version logs open only (no migration).
 	buf.Reset()
 	st2, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped(), Log: debugLog})
 	memstore.WantOK(t, "OpenSQLite reopen", err)
@@ -50,7 +49,6 @@ func TestOpenSQLiteLogsMigrationAndOpen(t *testing.T) {
 		t.Fatalf("missing open log on reopen %q in:\n%s", wantOpen, reopenOut)
 	}
 
-	// At Info level, migration logs and debug open does not.
 	buf.Reset()
 	infoLog := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	infoDB := filepath.Join(t.TempDir(), "info.db")

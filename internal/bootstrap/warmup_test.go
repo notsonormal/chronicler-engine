@@ -14,7 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/bootstrap"
 )
 
-// serveSignal keeps the log and closes `serving` at the line that says the engine listens.
 type serveSignal struct {
 	mu      sync.Mutex
 	text    strings.Builder
@@ -38,7 +37,6 @@ func (s *serveSignal) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// setStoredTextCheckMode rewrites the temporary data folder's settings.json with a Text Check mode.
 func setStoredTextCheckMode(t *testing.T, dir, mode string) {
 	t.Helper()
 	path := filepath.Join(dir, "settings.json")
@@ -60,7 +58,6 @@ func setStoredTextCheckMode(t *testing.T, dir, mode string) {
 	}
 }
 
-// warmUpConfig is a config whose text checker writes the marker file when it starts.
 func warmUpConfig(t *testing.T, mode string) (cfg bootstrap.Config, marker string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {

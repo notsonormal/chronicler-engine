@@ -120,6 +120,7 @@ func exportGame(g story.Game) GameInfo {
 			Tense:           g.Settings.Tense,
 			Presets:         PresetBundle(g.Settings.Presets),
 			OptionsAlwaysOn: g.Settings.OptionsAlwaysOn,
+			AllowRoomChange: g.Settings.AllowRoomChange,
 			AuthorsNote:     g.Settings.AuthorsNote,
 		},
 	}

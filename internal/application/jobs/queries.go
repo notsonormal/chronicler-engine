@@ -23,7 +23,7 @@ type liveGameSnap struct {
 	pendingAfterID jobspec.MessageID
 }
 
-// liveSnapLocked captures all in-memory state of game while the caller holds e.mu.
+// Caller holds e.mu.
 func (e *Engine) liveSnapLocked(game jobspec.GameID) liveGameSnap {
 	g := e.games[game]
 	if g == nil {
@@ -118,7 +118,6 @@ func (e *Engine) Snapshot(ctx context.Context, game jobspec.GameID) jobspec.Game
 	return snap
 }
 
-// Status is the status display of the Game (R7, R32, R32a, R33, R36).
 func (e *Engine) Status(ctx context.Context, game jobspec.GameID) jobspec.Status {
 	if game == 0 {
 		return jobspec.Status{State: jobspec.StatusIdle, Label: jobspec.LabelReady}
@@ -130,7 +129,6 @@ func (e *Engine) Status(ctx context.Context, game jobspec.GameID) jobspec.Status
 	return buildStatus(live, rec, err)
 }
 
-// Failure is the stored failure line of the Game (R34).
 func (e *Engine) Failure(ctx context.Context, game jobspec.GameID) (jobspec.FailureLine, bool) {
 	rec, err := e.store.Game(ctx, game)
 	if err != nil || rec.Failure == nil {
@@ -139,7 +137,6 @@ func (e *Engine) Failure(ctx context.Context, game jobspec.GameID) (jobspec.Fail
 	return *rec.Failure, true
 }
 
-// Pending is the typed Input of the pending row (R5).
 func (e *Engine) Pending(_ context.Context, game jobspec.GameID) (string, bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()

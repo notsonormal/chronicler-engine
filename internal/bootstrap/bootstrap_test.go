@@ -131,8 +131,6 @@ func TestADatabaseFolderThatCannotBeCreatedStopsTheStartAndNamesIt(t *testing.T)
 	}
 }
 
-// mockData is a data folder like the shipped one, with its settings changed so that both
-// Roles use the Mock provider.
 func mockData(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()

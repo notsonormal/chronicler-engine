@@ -62,12 +62,12 @@ type server struct {
 	Deps
 	log   *slog.Logger
 	etags sync.Map // asset name -> ETag
-	// modified is the Last-Modified of every file: embedded files have no time of their own.
+	// Embedded files have no time of their own, so every file shares this Last-Modified.
 	modified time.Time
 	parts    map[string]partRenderer
 }
 
-// Routes lists the route table entries, excluding image folders and wrong-method responses.
+// Routes leaves out the image folders and the answers to a wrong method.
 type Server struct {
 	http.Handler
 	Routes []RouteInfo
@@ -207,14 +207,14 @@ func (s *server) index(w http.ResponseWriter, r *http.Request) { s.serve(w, r, "
 
 func (s *server) asset(w http.ResponseWriter, r *http.Request) { s.serve(w, r, r.PathValue("file")) }
 
-// notFound answers 404 with the same revalidation line as a file, so a file that appears
-// later is not hidden behind a cached miss.
+// The 404 shares a file's revalidation line so a file that appears later is not hidden behind a
+// cached miss.
 func notFound(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	http.NotFound(w, r)
 }
 
-// Cache-Control: no-cache with ETag lets the browser revalidate each load and get 304, so
+// The browser asks again on each load and gets a 304 while the file is the same, so
 // `index.html` needs no version in its script URLs.
 func (s *server) serve(w http.ResponseWriter, r *http.Request, name string) {
 	name = path.Clean(name)
@@ -279,8 +279,7 @@ func (s *server) debugBackend(w http.ResponseWriter, r *http.Request) {
 	}{backend, model})
 }
 
-// Reads the revision stamp before reading screen data so the answer never carries a stamp
-// newer than its data.
+// The stamp is read before the data, so the answer never carries a stamp newer than its data.
 func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	names, problem := partsNamed(r.URL.Query()["parts"])
 	gamesPage := 1
@@ -437,7 +436,7 @@ type screenOptions struct {
 	missingGame    bool
 }
 
-// partRenderer renders one part. The Game is nil when none exists or the named Game is gone.
+// The Game is nil when none exists or the named Game is gone.
 type partRenderer func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error)
 
 // partRenderers has one entry for each of `render.KnownParts`; a test keeps the two in step.

@@ -157,9 +157,8 @@ Idiomorph.defaults.callbacks.beforeAttributeUpdated = function (
   if (keep && keep.split(/\s+/).includes(attributeName)) return false;
 };
 
-// The htmx class `htmx-request` is not enough, because the settle of a swap that
-// lands during a request writes the old `class` back onto the element after the
-// request ended: the page counts the requests itself.
+// The settle of a swap that lands during a request writes the old `class` back onto the
+// element after the request ended, so the page counts the requests itself.
 const requestsInFlight = new Map();
 
 function holdInFlight(node) {

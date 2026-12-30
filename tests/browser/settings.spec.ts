@@ -83,7 +83,6 @@ test("a text check change shows Saved when it is saved, and the line clears when
   launch,
 }) => {
   const engine = await launch();
-  // This test counts requests.
   await keepTheTimer(page);
   await openDashboard(page, engine);
   await openSettings(page);

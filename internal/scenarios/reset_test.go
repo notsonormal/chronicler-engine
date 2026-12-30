@@ -141,6 +141,7 @@ func TestResetKeepsDisplayNameAndGameSettings(t *testing.T) {
 		"impersonate_preset_id":     {"imp_custom"},
 		"options_preset_id":         {"opt_custom"},
 		"options_always_on":         {"true"},
+		"allow_room_change":         {"true"},
 		"authors_note":              {"  Nobody lies here.\n  "},
 	}
 	if rec := a.Post("/games/"+a.Game.String()+"/settings", form); rec.Code != 200 {
@@ -164,6 +165,7 @@ func TestResetKeepsDisplayNameAndGameSettings(t *testing.T) {
 		Tense:           world.TensePresent,
 		Presets:         settings.ModePresetBundle{System: "sys_custom", Quantifier: "quant_custom", ObjectiveCheck: "oc_custom", Impersonate: "imp_custom", Options: "opt_custom"},
 		OptionsAlwaysOn: true,
+		AllowRoomChange: true,
 		AuthorsNote:     "  Nobody lies here.\n  ",
 	}
 	if g.DisplayName != "Custom Watch" || g.Settings != want {

@@ -14,7 +14,7 @@ A **cycle** ends when a Job of the run ends without a failure line and leaves th
 The next Job of a run is picked by the first of these rules that applies. These rules also pick the first Job.
 
 - A Continue, when the last Message is an Input.
-- An Action whose text is the raw text of the first Option, when the Options dock offers Options. Every time the Options dock offers Options, the first one is used.
+- An Action whose text is the raw text of the first Option, when the Game has an offered set. Every time the Game has an offered set, the first one is used.
 - An Impersonate, in every other case. So a Game with "Generate options after each narration" off impersonates, and so does a Game whose Options run failed.
 
 A run ends for one of these reasons:
@@ -286,26 +286,27 @@ Then the story log holds the Messages of run B's budget
 And the Game is idle
 ```
 
-#### Scenario 20: While a Job or a run holds the Game, the story log and the options dock render their story-changing controls disabled
+#### Scenario 20: While a Job or a run holds the Game, the story log renders its story-changing controls disabled and the options dock shows no Options
 
-While any Job or Autoplay run holds the Game, the story log renders its story-changing controls disabled, and the server refuses story writes while busy. Before Send frees (including Draft Jobs, `/options`, and `/impersonate`), the options dock and Game settings Save also render disabled. Once a Narration Job frees Send for post-Quantifier Options or write ahead, the options dock and Game settings Save render enabled. Story-log controls still stay disabled (Scenario 19 of `docs/specs/story_memory.md`). An Autoplay run writes the story by itself, so the story log, the options dock, and Game settings Save render disabled. Scenarios 20 to 24 of `docs/specs/autoplay.md` test this rule.
+While any Job or Autoplay run holds the Game, the story log renders its story-changing controls disabled, and the server refuses story writes while busy. While Send is held (including Draft Jobs, `/options`, `/impersonate`, a failed Job that still holds Send, and an Autoplay run), the options dock shows no Options and Game settings Save renders disabled. Once a Narration Job frees Send for post-Quantifier Options or write ahead, the options dock shows the offered set and Game settings Save renders enabled. Story-log controls still stay disabled (Scenario 19 of `docs/specs/story_memory.md`). An Autoplay run writes the story by itself, so the story log and Game settings Save render disabled. Scenarios 20 to 24 of `docs/specs/autoplay.md` test this rule.
 
 ```gherkin
 Given a Game whose last Message is a Narration with two Swipes, the second one active
 And an offered set of options in the dock
 When the client GET /screen?parts=story-log and GET /screen?parts=options-dock
 Then no Edit, Delete, Previous swipe, Retry or Rewrite control carries the `disabled` attribute
-And no option button carries the `disabled` attribute
+And the dock shows the offered option buttons and no option button carries the `disabled` attribute
 
 Given a run that holds the Game before its first Job
 When the client GET /screen?parts=story-log and GET /screen?parts=options-dock
 Then every Edit, Delete, Previous swipe, Retry and Rewrite control carries the `disabled` attribute
-And every option button carries the `disabled` attribute
+And the dock shows no option button and no Options failure
 And the entries and their text are as before
 
 When the client POST /status/reset-busy
 And the client GET /screen?parts=story-log and GET /screen?parts=options-dock
 Then none of those controls carries the `disabled` attribute
+And the dock shows the offered option buttons
 
 Given a plain Job at its narrator call
 When the client GET /screen?parts=story-log

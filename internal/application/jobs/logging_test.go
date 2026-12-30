@@ -43,19 +43,16 @@ func TestEngineLogsLifecycleFailuresStopPanicAndRedactsActionText(t *testing.T) 
 		})
 		defer w.Finish()
 
-		// 1. Degraded quantifier + successful job lifecycle.
 		qFail := jobsuite.Answer{Err: &jobspec.CallError{Failure: jobspec.CallOther, Detail: storySentinel}}
 		w.Model.Next(jobspec.RoleQuantifier, jobsuite.Plan{Answer: &qFail})
 		w.Eng.Send(t.Context(), w.Ref(), jobspec.Action{Kind: jobspec.Typed, Text: storySentinel})
 		w.Settle()
 
-		// 2. Main job failure (narrator call fails).
 		nFail := jobsuite.Answer{Err: &jobspec.CallError{Failure: jobspec.CallRateLimited, Status: 429, Detail: storySentinel}}
 		w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{Answer: &nFail})
 		w.Eng.Send(t.Context(), w.Ref(), jobspec.Action{Kind: jobspec.Typed, Text: storySentinel})
 		w.Settle()
 
-		// 3. Stopped job + late answer dropped.
 		w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{Hold: true, IgnoreCancel: true})
 		w.Eng.Send(t.Context(), w.Ref(), jobspec.Action{Kind: jobspec.Typed, Text: storySentinel})
 		w.Settle()
@@ -64,7 +61,6 @@ func TestEngineLogsLifecycleFailuresStopPanicAndRedactsActionText(t *testing.T) 
 		w.Model.Pending(jobspec.RoleNarrator)[0].Answer(jobsuite.Answer{Text: "late"})
 		w.Settle()
 
-		// 4. Job panic.
 		boom := jobsuite.Boom()
 		w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{Answer: &boom})
 		w.Eng.Send(t.Context(), w.Ref(), jobspec.Action{Kind: jobspec.Typed, Text: storySentinel})

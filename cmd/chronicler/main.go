@@ -1,4 +1,3 @@
-// Command chronicler starts the engine.
 package main
 
 import (

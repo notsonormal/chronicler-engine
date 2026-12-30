@@ -7,7 +7,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 )
 
-// Env reads an environment variable. `bootstrap` gives `os.Getenv`; a test gives a map.
 type Env func(name string) string
 
 func nonBlank(s string) string {

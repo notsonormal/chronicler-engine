@@ -309,7 +309,7 @@ func (e *Engine) update(ctx context.Context, g *gameState, fn func(jobspec.Tx) e
 	return nil
 }
 
-// Recording a call failure never changes a failure line (R39). Caller holds e.mu.
+// A failure to store the record never changes a failure line (R39). Caller holds e.mu.
 func (e *Engine) called(j *job, role jobspec.Role, log jobspec.CallLog, err error) {
 	rec := jobspec.CallRecord{Game: j.g.id, JobID: j.seq, Role: role, At: e.now(), Log: log, Err: err}
 	if err != nil {
@@ -318,7 +318,7 @@ func (e *Engine) called(j *job, role jobspec.Role, log jobspec.CallLog, err erro
 	_ = e.store.RecordCall(e.root, rec)
 }
 
-// Ends every Job and the run of g at once (R27, R29, R30). Caller holds e.mu.
+// Caller holds e.mu.
 func (e *Engine) kill(g *gameState, reason string) {
 	count := len(g.live)
 	for _, j := range g.live {
@@ -333,7 +333,8 @@ func (e *Engine) kill(g *gameState, reason string) {
 	}
 }
 
-// Returns true on error so stepWriteAhead records the failure against RoleStoryMemory.
+// When the port returns an error, it returns true so stepWriteAhead records the failure against
+// RoleStoryMemory.
 func (e *Engine) writeAheadDue(ctx context.Context, game jobspec.GameID, story jobspec.Story, added, firstChanged int, settings jobspec.Settings) bool {
 	if e.memory == nil {
 		return false

@@ -73,6 +73,9 @@ func settingsFormValues(g story.Game) url.Values {
 	if g.Settings.OptionsAlwaysOn {
 		v.Set("options_always_on", "true")
 	}
+	if g.Settings.AllowRoomChange {
+		v.Set("allow_room_change", "true")
+	}
 	if g.Settings.AuthorsNote != "" {
 		v.Set("authors_note", g.Settings.AuthorsNote)
 	}
@@ -1258,7 +1261,7 @@ func TestAPresetOfAnotherTypeIsRefusedForANewGameAndForASave(t *testing.T) {
 	}
 }
 
-// [docs/specs/games.md] SCENARIO: 57
+// [docs/specs/games.md] SCENARIO: 60
 func TestAnotherTabCanDeleteStoredInitialGameAndUnnamedScreenFallsBack(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -1280,5 +1283,93 @@ func TestAnotherTabCanDeleteStoredInitialGameAndUnnamedScreenFallsBack(t *testin
 	fallback := a.Get("/screen?parts=header")
 	if fallback.Code != 200 || fallback.Header().Get("X-Game") != g2.String() {
 		t.Fatalf("unnamed fallback = %d X-Game=%q, want %s", fallback.Code, fallback.Header().Get("X-Game"), g2)
+	}
+}
+
+// [docs/specs/games.md] SCENARIO: 57
+func TestNewGameStartsWithAllowRoomChangeOffAndWorldHasNoSuchField(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	newForm := a.Get("/fragment/games/new")
+	if newForm.Code != 200 {
+		t.Fatalf("new Game form = %d %s", newForm.Code, newForm.Body)
+	}
+	if strings.Contains(newForm.Body.String(), "allow_room_change") || strings.Contains(newForm.Body.String(), "Allow changing the Room") {
+		t.Errorf("New Game form unexpectedly carries Allow changing the Room: %s", newForm.Body)
+	}
+	worldForm := a.Get("/worlds/tower/edit")
+	if worldForm.Code != 200 {
+		t.Fatalf("World form = %d %s", worldForm.Code, worldForm.Body)
+	}
+	if strings.Contains(worldForm.Body.String(), "allow_room_change") || strings.Contains(worldForm.Body.String(), "Allow changing the Room") {
+		t.Errorf("World form unexpectedly carries Allow changing the Room: %s", worldForm.Body)
+	}
+	postExpectEmpty200(t, a, "/games", harness.CreateForm(t, a, "tower", "amy"))
+	id := activeGame(t, a)
+	form := openSettingsForm(t, a, id)
+	if regexp.MustCompile(`<input [^>]*name="allow_room_change"[^>]*checked`).MatchString(form) {
+		t.Error("new Game's Allow changing the Room checkbox is checked")
+	}
+	if !regexp.MustCompile(`<input [^>]*name="allow_room_change"[^>]*value="true"`).MatchString(form) {
+		t.Errorf("Game settings form lacks allow_room_change checkbox: %s", form)
+	}
+}
+
+// [docs/specs/games.md] SCENARIO: 58
+func TestDebugSectionOfGameSettingsSavesAllowRoomChangeOnAndOff(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	id := a.Game
+	form := openSettingsForm(t, a, id)
+	contains(t, form,
+		`<details class="game-settings-debug">`,
+		`<summary>Debug</summary>`,
+		`id="game-settings-allow-room-change" name="allow_room_change" value="true"`,
+		`Allow changing the Room`,
+	)
+	if strings.Contains(form, `<details class="game-settings-debug" open`) {
+		t.Error("Debug details element is open")
+	}
+	checkbox := regexp.MustCompile(`<input [^>]*name="allow_room_change"[^>]*>`).FindString(form)
+	if checkbox == "" || strings.Contains(checkbox, "checked") {
+		t.Errorf("allow_room_change checkbox = %q, want unchecked", checkbox)
+	}
+
+	g, err := a.Store.Game(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	onForm := settingsFormValues(g)
+	onForm.Set("allow_room_change", "true")
+	postExpectEmpty200(t, a, "/games/"+id.String()+"/settings", onForm)
+	form = openSettingsForm(t, a, id)
+	checkbox = regexp.MustCompile(`<input [^>]*name="allow_room_change"[^>]*>`).FindString(form)
+	if checkbox == "" || !strings.Contains(checkbox, "checked") {
+		t.Errorf("allow_room_change checkbox after on = %q, want checked", checkbox)
+	}
+
+	g, err = a.Store.Game(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offForm := settingsFormValues(g)
+	offForm.Del("allow_room_change")
+	postExpectEmpty200(t, a, "/games/"+id.String()+"/settings", offForm)
+	form = openSettingsForm(t, a, id)
+	checkbox = regexp.MustCompile(`<input [^>]*name="allow_room_change"[^>]*>`).FindString(form)
+	if checkbox == "" || strings.Contains(checkbox, "checked") {
+		t.Errorf("allow_room_change checkbox after off = %q, want unchecked", checkbox)
+	}
+
+	badForm := settingsFormValues(g)
+	badForm.Set("allow_room_change", "maybe")
+	body := postExpect400(t, a, "/games/"+id.String()+"/settings", badForm)
+	if !strings.Contains(body, "Invalid value for Allow changing the Room") {
+		t.Errorf("invalid allow_room_change body = %s", body)
+	}
+	form = openSettingsForm(t, a, id)
+	checkbox = regexp.MustCompile(`<input [^>]*name="allow_room_change"[^>]*>`).FindString(form)
+	if checkbox == "" || strings.Contains(checkbox, "checked") {
+		t.Errorf("allow_room_change checkbox after refused save = %q, want unchanged off", checkbox)
 	}
 }

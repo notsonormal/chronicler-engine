@@ -27,7 +27,7 @@ func FullRapid(t testing.TB) {
 	}
 }
 
-// FullRapidOrTLC is for rapid suites whose runs also produce logs checked by TLC, so both gate steps run them.
+// For rapid suites whose runs also produce logs checked by TLC: both gate steps run them.
 func FullRapidOrTLC(t testing.TB) {
 	t.Helper()
 	if os.Getenv("CHRONICLER_FULL_RAPID") != "1" && os.Getenv("CHRONICLER_TLC") != "1" {

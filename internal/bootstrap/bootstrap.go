@@ -1,6 +1,5 @@
-// Package bootstrap wires the engine: it reads the data folder, opens the database,
-// makes the boot Game active, and builds the HTTP handler. It is the only
-// package that names every other, so no other package has to.
+// Package bootstrap wires the engine. It is the only package that names every
+// other, so no other package has to.
 package bootstrap
 
 import (
@@ -29,40 +28,35 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
 )
 
-// Config is what the command line and optional Server config decide.
 type Config struct {
-	// Addr is the address to listen on, `host:port`.
+	// `host:port`.
 	Addr string
-	// StorageMode names the storage backend (`"sqlite"` is supported). Empty defaults to SQLite.
+	// Empty defaults to SQLite.
 	StorageMode StorageMode
-	// DataDirs holds ordered folders of authored data (`worlds/`, `personas/`, …) and `images/`.
+	// Ordered folders holding `worlds/`, `personas/`, … and `images/`.
 	DataDirs []string
-	// DBPath is the SQLite file.
-	DBPath string
-	// World and Persona choose the Game that the server starts on.
-	World   string
-	Persona string
-	// StorePrompts controls whether prompt and reply bodies may be stored. Nil defaults to true.
+	DBPath   string
+	World    string
+	Persona  string
+	// Controls whether prompt and reply bodies may be stored. Nil defaults to true.
 	StorePrompts *bool
-	// Env reads the environment, for the API keys. Nil reads the process's.
+	// Nil reads the process environment.
 	Env calls.Env
-	// MockScript is the file of the scripted model that a Connection of the Mock provider
-	// uses. Empty gives the mock its default answers. With a script, Run also opens the
-	// test control listener (see mockControl).
+	// MockScript is the script file of the Mock provider. Empty gives the mock its default
+	// answers. When set, Run also opens the test control listener (see mockControl).
 	MockScript string
-	// Log is the logger of the engine. Nil discards.
+	// Nil discards.
 	Log *slog.Logger
-	// Observer receives job-engine state steps. Nil uses observe.Nop.
+	// Nil uses observe.Nop.
 	Observer observe.Observer
-	// GameLifeObserver receives Model 3 Game-lifecycle steps. Nil emits nothing.
+	// Nil emits nothing.
 	GameLifeObserver observe.Observer
-	// TextCheckerBin overrides harper-ls lookup when non-empty.
+	// Overrides the harper-ls lookup when non-empty.
 	TextCheckerBin string
-	// TextChecker overrides the supervised harper-ls adapter when non-nil.
+	// Overrides the supervised harper-ls adapter when non-nil.
 	TextChecker ports.TextChecker
 }
 
-// DefaultConfig is the config of a server started with no flags.
 func DefaultConfig() Config {
 	storePrompts := true
 	return Config{
@@ -76,20 +70,15 @@ type systemClock struct{}
 
 func (systemClock) Now() time.Time { return time.Now().UTC() }
 
-// App is the wired engine.
 type App struct {
-	Handler http.Handler
-	// Engine runs the Jobs and tracks busy state of all Games.
-	Engine jobspec.Engine
-	// Game is the active Game after the boot.
+	Handler     http.Handler
+	Engine      jobspec.Engine
 	Game        ident.GameID
 	store       ports.Store
 	textChecker *harper.Checker
-	// scripted is the model of the mock script; nil without one.
-	scripted *mock.Model
+	scripted    *mock.Model
 }
 
-// Close ends background Jobs, stops the text-check helper if started, and closes the database.
 func (a *App) Close() error {
 	a.Engine.Close()
 	if a.textChecker != nil {
@@ -98,8 +87,7 @@ func (a *App) Close() error {
 	return a.store.Close()
 }
 
-// warmUpTextCheck starts the harper-ls helper when Text Check is on, so the first check does not
-// wait for its dictionary. A failure is logged and never stops the start.
+// Starts the harper-ls helper early, so the first check does not wait for its dictionary.
 func (a *App) warmUpTextCheck(ctx context.Context, log *slog.Logger) {
 	if a.textChecker == nil {
 		return
@@ -119,8 +107,6 @@ func (a *App) warmUpTextCheck(ctx context.Context, log *slog.Logger) {
 	}
 }
 
-// modelFor picks the model of a Connection: the scripted one for the Mock provider, the
-// chat-completions client for every other. Every model is wrapped with the active workarounds.
 func modelFor(client *llm.Client, scripted ports.Model) calls.Models {
 	remote := llm.WithWorkarounds(client)
 	mocked := llm.WithWorkarounds(scripted)
@@ -132,7 +118,6 @@ func modelFor(client *llm.Client, scripted ports.Model) calls.Models {
 	}
 }
 
-// Build opens the database with shipped data from the data folders, wires the engine, and boots the Game.
 func Build(ctx context.Context, cfg Config) (*App, error) {
 	if err := validateStorageMode(cfg.StorageMode); err != nil {
 		return nil, err
@@ -201,15 +186,12 @@ func Build(ctx context.Context, cfg Config) (*App, error) {
 	return app, nil
 }
 
-// Run builds the engine and serves it until the context ends, then stops the server
-// within five seconds.
 func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 	cfg.Log = log
 	app, err := Build(ctx, cfg)
 	if err != nil {
 		return err
 	}
-	// Close runs after ctx ends and creates its own shutdown deadline.
 	defer func() { _ = app.Close() }()
 	app.warmUpTextCheck(ctx, log)
 	listener, err := net.Listen("tcp", cfg.Addr)

@@ -51,6 +51,12 @@
 <div class="form-group"><label for="game-settings-options">Options</label><select id="game-settings-options" name="options_preset_id" data-mode-tagged>{{template "preset-options" .Options}}</select></div>
 </div>
 </details>
+<details class="game-settings-debug">
+<summary>Debug</summary>
+<div class="game-settings-check">
+<label class="checkbox-label"><input type="checkbox" id="game-settings-allow-room-change" name="allow_room_change" value="true"{{if .AllowRoomChange}} checked{{end}}> Allow changing the Room</label>
+</div>
+</details>
 <div class="inline-error-slot" data-error-slot="game-settings" hidden></div>
 <p class="game-settings-held" id="game-settings-held"{{if not .SettingsHeld}} hidden{{end}}>A generation or an Autoplay run holds this Game. Stop it to save.</p>
 <div class="form-actions">

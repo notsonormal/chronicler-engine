@@ -17,19 +17,16 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// ExportConfig configures a read-only Game export or Game listing.
 type ExportConfig struct {
-	// DataDirs holds the ordered shipped authored data overlaid under stored user edits.
+	// Ordered shipped data overlaid under stored user edits.
 	DataDirs []string
-	// DBPath is the existing SQLite database file, opened strictly read-only.
+	// Existing SQLite file, opened strictly read-only.
 	DBPath string
-	// Game is a positive numeric Game ID or "active". Unused when List is true.
+	// Positive numeric Game ID or "active". Ignored when List is true.
 	Game string
-	// List returns GameList JSON instead of a single GameExport.
 	List bool
 }
 
-// GameList is the JSON payload emitted for a read-only Game listing.
 type GameList struct {
 	ActiveGameID *ident.GameID  `json:"active_game_id"`
 	GameIDs      []ident.GameID `json:"game_ids"`
@@ -50,8 +47,6 @@ func openReadOnlyStore(ctx context.Context, dataDirs []string, dbPath string) (p
 	return st, nil
 }
 
-// Export reads one Game (or lists all Games when cfg.List is true) from cfg.DBPath without
-// modifying the database and returns formatted JSON bytes.
 func Export(ctx context.Context, cfg ExportConfig) ([]byte, error) {
 	if cfg.DBPath == "" {
 		return nil, fmt.Errorf("%w: database path is required", errtext.ErrInvalidInput)
@@ -77,7 +72,7 @@ func Export(ctx context.Context, cfg ExportConfig) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = st.Close() }() // Close takes no context and runs on deferred cleanup
+	defer func() { _ = st.Close() }()
 
 	if cfg.List {
 		active, ok, err := st.ActiveGame(ctx)

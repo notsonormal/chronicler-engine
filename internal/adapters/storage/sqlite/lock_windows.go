@@ -23,8 +23,7 @@ const (
 	errLockViolation        = syscall.Errno(33) // ERROR_LOCK_VIOLATION
 )
 
-// acquireLock takes an exclusive non-blocking byte-range lock on path. Windows file locks
-// are per-handle, so contention inside one process is detected as well.
+// Windows file locks are per-handle, so contention inside one process is detected as well.
 func acquireLock(path string) (*os.File, error) {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {

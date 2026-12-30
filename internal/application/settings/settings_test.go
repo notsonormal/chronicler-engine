@@ -82,21 +82,18 @@ func TestConnectionCRUDAndDuplicateNameRules(t *testing.T) {
 		t.Fatalf("unexpected added connection: %+v", added)
 	}
 
-	// Case-insensitive trimmed duplicate rejected on add.
 	if _, err := svc.AddConnection(ctx, appsettings.ConnectionInput{
 		Name: "  gamma ", Provider: "openrouter", Model: "m",
 	}); !errors.Is(err, errtext.ErrDuplicateName) || !strings.Contains(err.Error(), "gamma") {
 		t.Fatalf("expected duplicate error, got %v", err)
 	}
 
-	// Unknown provider rejected.
 	if _, err := svc.AddConnection(ctx, appsettings.ConnectionInput{
 		Name: "Bad", Provider: "bogus_provider", Model: "m",
 	}); !errors.Is(err, errtext.ErrInvalidInput) || !strings.Contains(err.Error(), "bogus_provider") {
 		t.Fatalf("expected unknown backend error, got %v", err)
 	}
 
-	// Editing a Connection keeps its own name and clears optional numeric/effort/routing fields.
 	edited, err := svc.UpdateConnection(ctx, added.ID, appsettings.ConnectionInput{
 		Name:     "Gamma",
 		Provider: "ollama",
@@ -112,14 +109,12 @@ func TestConnectionCRUDAndDuplicateNameRules(t *testing.T) {
 		t.Fatalf("unexpected edited connection: %+v", edited)
 	}
 
-	// Editing Beta to Alpha refuses with duplicate error naming Alpha and not Beta.
 	if _, err := svc.UpdateConnection(ctx, "c2", appsettings.ConnectionInput{
 		Name: "Alpha", Provider: "mock", Model: "m",
 	}); !errors.Is(err, errtext.ErrDuplicateName) || strings.Contains(err.Error(), "Beta") || !strings.Contains(err.Error(), "Alpha") {
 		t.Fatalf("unexpected duplicate edit error: %v", err)
 	}
 
-	// Invalid numeric and reasoning effort values fail with exact wording.
 	cases := []struct {
 		name  string
 		input appsettings.ConnectionInput
@@ -159,7 +154,6 @@ func TestSlotsAndDeleteConnectionRules(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Required slots refuse deletion without clearing optional slots.
 	if err := svc.DeleteConnection(ctx, "c1"); !errors.Is(err, errtext.ErrInUse) || !strings.Contains(err.Error(), "Narrator") {
 		t.Fatalf("expected narrator in-use refusal, got %v", err)
 	}
@@ -171,7 +165,6 @@ func TestSlotsAndDeleteConnectionRules(t *testing.T) {
 		t.Fatalf("refused delete altered optional slots: %+v", cfg.Slots)
 	}
 
-	// Moving Quantifier back to c1 lets c2 be deleted and clears the optional Impersonate slot.
 	if err := svc.SetQuantifier(ctx, "c1"); err != nil {
 		t.Fatal(err)
 	}
@@ -187,8 +180,6 @@ func TestSlotsAndDeleteConnectionRules(t *testing.T) {
 	}
 }
 
-// The Objective check slot is optional, so it blocks no delete: the slot empties, and the
-// Quantifier Connection serves the Role again.
 func TestDeletingAConnectionThatOnlyTheObjectiveCheckUsesEmptiesItsSlot(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -276,7 +267,6 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 	}
 	tester := appsettings.NewTestService(svc, factory, env)
 
-	// Passing saved connection test records zero LLM messages.
 	res, err := tester.TestSaved(ctx, "mock")
 	if err != nil || res.ModelName != "mock-model-a" || res.BackendName != "Mock" {
 		t.Fatalf("TestSaved = (%+v, %v)", res, err)
@@ -285,7 +275,6 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 		t.Fatalf("connection test recorded LLM messages: %+v", rows)
 	}
 
-	// Custom BaseURL refuses env key before calling provider factory.
 	modelCalls = 0
 	if _, err := tester.TestInput(ctx, appsettings.ConnectionInput{
 		Name: "Attack", Provider: "openrouter", Model: "m", BaseURL: "https://attacker.example/v1",
@@ -293,7 +282,6 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 		t.Fatalf("expected missing key before provider call: calls=%d err=%v", modelCalls, err)
 	}
 
-	// Default BaseURL receives env key and passes typed fields without saving.
 	res, err = tester.TestInput(ctx, appsettings.ConnectionInput{
 		Name: "Probe", Provider: "openrouter", Model: "typed-model",
 		MaxOutputTokens: "4000", CallTimeoutSecs: "90", ReasoningEffort: "low",
@@ -310,7 +298,7 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 		t.Fatalf("TestInput mutated saved connections: %+v", cfg.Connections)
 	}
 
-	// TokenBudgetSpent still proves reachability.
+	// A spent token budget still proves that the model is reachable.
 	budgetTester := appsettings.NewTestService(svc, func(settings.Connection) (ports.Model, error) {
 		return modelFunc(func(context.Context, ports.ModelRequest) (ports.ModelReply, error) {
 			return ports.ModelReply{}, &ports.ModelError{Kind: ports.ErrBudgetSpent}
@@ -320,7 +308,6 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 		t.Fatalf("budget spent test = (%+v, %v)", res, err)
 	}
 
-	// Failing provider returns error and writes no LLM messages.
 	failTester := appsettings.NewTestService(svc, func(settings.Connection) (ports.Model, error) {
 		return modelFunc(func(context.Context, ports.ModelRequest) (ports.ModelReply, error) {
 			return ports.ModelReply{}, &ports.ModelError{Kind: ports.ErrHTTP, Status: 502, Detail: "bad gateway"}

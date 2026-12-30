@@ -37,7 +37,6 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 	ctx := context.Background()
 	svc, st, commits := openTestService(t)
 
-	// Invalid type and response length are refused without bumping commits.
 	if _, err := svc.Create(ctx, presets.CreateInput{Name: "Bad", Type: "invalid"}); !errors.Is(err, errtext.ErrInvalidInput) || !strings.Contains(err.Error(), "Invalid preset type") {
 		t.Fatalf("bad type err = %v", err)
 	}
@@ -54,7 +53,6 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 		t.Fatalf("failed creates bumped OnCommit %d times", commits.Load())
 	}
 
-	// Omitted AllowedModes defaults to both modes.
 	two := 2
 	created, err := svc.Create(ctx, presets.CreateInput{
 		Name: "Alpha", Type: "system", Instructions: "Narrate.", ResponseLength: "short",
@@ -69,7 +67,6 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 		t.Fatalf("commits after create = %d, want 1", commits.Load())
 	}
 
-	// Duplicate name in same category (case/space insensitive) refused; different category allowed.
 	if _, err := svc.Create(ctx, presets.CreateInput{Name: "  alpha  ", Type: "system"}); !errors.Is(err, errtext.ErrDuplicateName) || !strings.Contains(err.Error(), "system preset") {
 		t.Fatalf("dup create err = %v", err)
 	}
@@ -81,7 +78,6 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 		t.Fatalf("non-system response_length update err = %v", err)
 	}
 
-	// Self-rename, preserving omitted AllowedModes and ResponseLength.
 	updated, err := svc.Update(ctx, created.ID, presets.UpdateInput{Name: "Alpha", Instructions: "Updated."})
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +86,6 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 		t.Fatalf("updated lost preserved fields: %+v", updated)
 	}
 
-	// OptionCount preserved when omitted on Options update.
 	opt, err := svc.Create(ctx, presets.CreateInput{Name: "OptA", Type: "options", OptionCount: &two})
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +98,6 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 		t.Fatalf("OptionCount not preserved: %+v", optUpd)
 	}
 
-	// Built-in presets cannot be edited or deleted, and Editable refuses them.
 	if _, err := svc.Editable(ctx, "sys-default"); !errors.Is(err, errtext.ErrReadOnly) || !strings.Contains(err.Error(), "Cannot edit default presets") {
 		t.Fatalf("Editable built-in err = %v", err)
 	}
@@ -114,7 +108,6 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 		t.Fatalf("Delete built-in err = %v", err)
 	}
 
-	// Duplicate 3 times produces "(Copy)", "(Copy 2)", "(Copy 3)" and preserves ResponseLength.
 	c1, err := svc.Duplicate(ctx, created.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +127,6 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 		t.Fatalf("copy lost response_length: %+v", c1)
 	}
 
-	// Duplicating a built-in creates an editable custom copy.
 	builtInCopy, err := svc.Duplicate(ctx, "sys-default")
 	if err != nil {
 		t.Fatal(err)
@@ -143,7 +135,6 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 		t.Fatalf("built-in copy = %+v", builtInCopy)
 	}
 
-	// Rename onto sibling refused.
 	if _, err := svc.Update(ctx, c1.ID, presets.UpdateInput{Name: "Alpha"}); !errors.Is(err, errtext.ErrDuplicateName) || !strings.Contains(err.Error(), "Alpha") {
 		t.Fatalf("sibling rename err = %v", err)
 	}
@@ -157,7 +148,6 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 	if err := st.SetModeDefault(ctx, world.ModeInteractiveFiction, ifOnly.ID); err != nil {
 		t.Fatal(err)
 	}
-	// Delete refused while mode default.
 	var inUse *ports.PresetInUseError
 	if err := svc.Delete(ctx, ifOnly.ID); !errors.As(err, &inUse) || !strings.Contains(err.Error(), "Preset is a mode default; change the default before deleting") {
 		t.Fatalf("delete mode default err = %v", err)
@@ -166,7 +156,6 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Delete refused with exact game count (1 then 2).
 	gs := memstore.SampleGameSettings()
 	gs.NarratorMode = world.ModeInteractiveFiction
 	gs.Presets.System = ifOnly.ID
@@ -185,7 +174,6 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 		t.Fatalf("delete 2 games err = %v", err)
 	}
 
-	// Switch games back and delete succeeds.
 	gs.Presets.System = "sys-default"
 	for _, gid := range []ident.GameID{g1, g2} {
 		if err := st.Update(ctx, gid, func(tx ports.GameTx) error { return tx.UpdateGameSettings("G", gs) }); err != nil {
@@ -207,7 +195,6 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 		t.Fatalf("deleted preset still listed: %+v", all)
 	}
 
-	// Update preserves stored GenerationParameters, and Duplicate copies them deeply.
 	temp := 0.3
 	topP := 0.85
 	withParams := preset.Preset{

@@ -14,10 +14,8 @@ import (
 )
 
 // Faults makes a Store or GameTx method fail or pause. Method names match ports.Store and
-// ports.GameTx: "World", "Persona", "Personas", "Preset", "Settings", "Game", "Story",
-// "SaveText", "SaveSwipeState", "SetFailure", "RecordCall", "NewestPerRole", and so on.
-// GameTx.Story has a name of its own, "TxStory", so a fault on "Story" leaves the reads inside a
-// write transaction alone.
+// ports.GameTx. GameTx.Story has a name of its own, "TxStory", so a fault on "Story" leaves
+// the reads inside a write transaction alone.
 type Faults struct {
 	mu           sync.Mutex
 	errs         map[string]error
@@ -37,11 +35,12 @@ type Pause struct {
 	release chan struct{}
 }
 
+// Closed when the call reaches the pause.
 func (p *Pause) Entered() <-chan struct{} { return p.entered }
 
 func (p *Pause) Release() { close(p.release) }
 
-// Later calls pass.
+// Holds the next call of the method until Release; later calls pass.
 func (f *Faults) PauseNext(method string) *Pause {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -53,6 +52,7 @@ func (f *Faults) PauseNext(method string) *Pause {
 	return p
 }
 
+// Fail makes every later call answer err.
 func (f *Faults) Fail(method string, err error) { f.FailAfter(method, 0, err) }
 
 func (f *Faults) FailAfter(method string, n int, err error) {

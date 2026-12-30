@@ -86,7 +86,7 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 					}
 				}
 				state = out.State
-				// Commit or fail the event Narration when a Trigger fired.
+
 				if out.Fired != nil {
 					eventSucceeds := rapid.Bool().Draw(rt, "event_succeeds")
 					if eventSucceeds {
@@ -118,7 +118,6 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 						refPresent = evLyra
 						state = afterEv
 					}
-					// If event fails, refFired stays false and state.EventRecord remains set.
 				}
 			case 1: // Manual Room change to an existing map Room or the added Room.
 				target := ident.RoomID("estate")
@@ -200,9 +199,6 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 	})
 }
 
-// TestRapidObjectivesRepeatingTriggersAndCutFloor checks the Objective states, done_by,
-// repeating Triggers, and HeldByRepeatingTriggers re-anchoring across non-zero keptHistoryFloor
-// values against an independent reference model.
 func TestRapidObjectivesRepeatingTriggersAndCutFloor(t *testing.T) {
 	t.Parallel()
 	afterOne := 1
@@ -276,14 +272,12 @@ func TestRapidObjectivesRepeatingTriggersAndCutFloor(t *testing.T) {
 				rt.Fatalf("Apply: %v", err)
 			}
 
-			// Independent reference step.
 			if dest != "" {
 				refRoom = ident.RoomID(dest)
 			}
 			if kind == rules.KindNarration && refObjIdx < 2 {
 				refObjCount++
 			}
-			// endRef ends the current Objective of the model.
 			endRef := func() {
 				refObjIdx++
 				refObjCount = 0
@@ -343,7 +337,6 @@ func TestRapidObjectivesRepeatingTriggersAndCutFloor(t *testing.T) {
 				}
 			}
 
-			// Verify the state of each Objective.
 			for i, key := range []ident.ObjectiveKey{"obj1", "obj2"} {
 				wantStatus, wantCount := story.ObjectiveWaiting, 0
 				switch {
@@ -357,7 +350,6 @@ func TestRapidObjectivesRepeatingTriggersAndCutFloor(t *testing.T) {
 				}
 			}
 
-			// Verify HeldByRepeatingTriggers.
 			wantHeld := make([]world.LoadedEntryKey, 0, len(refHeld))
 			for k := range refHeld {
 				wantHeld = append(wantHeld, k)
@@ -367,7 +359,6 @@ func TestRapidObjectivesRepeatingTriggersAndCutFloor(t *testing.T) {
 				rt.Fatalf("HeldByRepeatingTriggers = %+v, want %+v", state.HeldByRepeatingTriggers, wantHeld)
 			}
 
-			// Verify LoadedEntries anchors.
 			if len(state.LoadedEntries.Lore) != len(refAnchors) {
 				rt.Fatalf("LoadedEntries.Lore = %+v, want %+v (floor=%d, msg=%d)", state.LoadedEntries.Lore, refAnchors, floor, msgID)
 			}
@@ -377,7 +368,6 @@ func TestRapidObjectivesRepeatingTriggersAndCutFloor(t *testing.T) {
 				}
 			}
 
-			// Verify FiredTriggers never includes repeating triggers and matches one-shot marks.
 			if slices.Contains(state.FiredTriggers, "t_rep") || slices.Contains(state.FiredTriggers, "t_rep_ev") {
 				rt.Fatalf("repeating trigger recorded in FiredTriggers: %v", state.FiredTriggers)
 			}

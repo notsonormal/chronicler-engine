@@ -72,15 +72,13 @@ func (p *AutoplayPause) HoldRun(game jobspec.GameID) func(context.Context) {
 	return st.wait
 }
 
-// PauseHandle controls one armed Autoplay pause point.
 type PauseHandle struct {
 	state *pauseState
 }
 
-// WaitPaused waits until the Autoplay run reaches the pause point.
 func (h *PauseHandle) WaitPaused() { <-h.state.paused }
 
-// Release lets the paused Autoplay run continue. Calling Release more than once is safe.
+// Calling Release more than once is safe.
 func (h *PauseHandle) Release() {
 	h.state.release()
 }

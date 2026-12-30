@@ -820,7 +820,7 @@ func (t *txAdapter) SaveQuantifierResult(_ context.Context, _ jobspec.GameID, me
 	}
 	t.afterCommit = append(t.afterCommit, func() {
 		if outcome.UnknownRegion != "" {
-			// The model writes the name, at any length.
+			// The model writes a name of any length, so the log keeps only 64 characters.
 			t.b.log.Warn("the Quantifier named a Region that the map lacks; the added Room takes the Region of the Room before it",
 				"game", t.gid.String(), "region", fmt.Sprintf("%.64s", outcome.UnknownRegion))
 		}

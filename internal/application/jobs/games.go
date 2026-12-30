@@ -8,7 +8,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
 )
 
-// Stop ends every Job and the run of the active Game at once (R27, R27a, R29).
 func (e *Engine) Stop(ctx context.Context, ref jobspec.GameRef) jobspec.Reply {
 	const r = jobspec.RequestStop
 	e.mu.Lock()
@@ -40,7 +39,6 @@ func (e *Engine) Stop(ctx context.Context, ref jobspec.GameRef) jobspec.Reply {
 	return e.answer()
 }
 
-// Reset makes a new Game of the active Game and answers its ID (R21a, R29, R30).
 func (e *Engine) Reset(ctx context.Context, ref jobspec.GameRef) (jobspec.Reply, jobspec.GameID) {
 	const r = jobspec.RequestReset
 	e.mu.Lock()
@@ -111,8 +109,8 @@ func (e *Engine) RemoveGame(ctx context.Context, requester jobspec.GameRef, game
 	return e.answer()
 }
 
-// HoldGameCreate runs fn under e.mu and emits Create with the created Game ID while holding e.mu,
-// serializing creation with every other request (reset.md I.1).
+// Runs fn under e.mu and emits Create while holding e.mu, serializing creation with every other
+// request (reset.md I.1).
 func (e *Engine) HoldGameCreate(fn func() (jobspec.GameID, error)) (jobspec.GameID, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()

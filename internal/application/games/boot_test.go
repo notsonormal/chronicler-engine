@@ -18,7 +18,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
-// faultStore hides or fails chosen reads, leaving the others alone.
 type faultStore struct {
 	ports.Store
 	missing  map[ident.WorldKey]bool

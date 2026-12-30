@@ -1,8 +1,43 @@
 {{define "visual-sidebar"}}
-<div id="visual-sidebar" class="location-header-bar">
-{{if .RoomImage}}<div class="image-container location-image"><img src="{{.RoomImage}}" alt="{{.RoomName}}" /></div>
-{{else}}<div class="image-container no-image"><div class="placeholder">No Room Image</div></div>{{end}}
-</div><div class="character-portrait-divider"></div><div class="character-portraits">
+<div id="visual-sidebar" class="room-sidebar">
+<section class="room-box" aria-label="Where you are">
+{{if .RoomImage}}
+<div class="room-box-tabs" role="tablist" aria-label="Map or Picture">
+<button type="button" class="room-box-tab" role="tab" id="room-box-tab-map" aria-controls="room-box-map" aria-selected="true" tabindex="0" data-room-tab="map">Map</button>
+<button type="button" class="room-box-tab" role="tab" id="room-box-tab-picture" aria-controls="room-box-picture" aria-selected="false" tabindex="-1" data-room-tab="picture">Picture</button>
+</div>
+{{end}}
+<div class="room-box-panel" id="room-box-map"{{if .RoomImage}} role="tabpanel" aria-labelledby="room-box-tab-map"{{end}} data-room-panel="map">
+<div class="room-map" data-room-map data-map-title="{{.RoomMap.Title}}">
+<p class="room-map-say visually-hidden">{{.MapSummary}}</p>
+{{if .RoomMap.OnTheRoad}}
+<p class="room-map-road">{{.RoomMap.Title}}</p>
+{{else}}
+{{if .RoomMap.Title}}<p class="room-map-title" aria-hidden="true">{{.RoomMap.Title}}</p>{{end}}
+<ol class="room-map-rooms" aria-label="Rooms">
+{{range .RoomMap.Rooms}}
+<li class="room-map-room" data-room-id="{{.ID}}" data-column="{{.Column}}" data-row="{{.Row}}"{{if .Here}} data-here{{end}}{{if .Highlight}} data-highlight{{end}}{{if .TravelExit}} data-travel-exit{{end}}><span class="room-map-label">{{.Name}}</span>{{if .Here}}<span class="visually-hidden">, you are here</span>{{end}}{{if .Highlight}}<span class="visually-hidden">, the story points here</span>{{end}}</li>
+{{end}}
+</ol>
+<ul class="room-map-ways" aria-hidden="true">
+{{range .RoomMap.Ways}}<li class="room-map-way" data-way-from="{{.From}}" data-way-to="{{.To}}"{{if .Route}} data-route{{end}}></li>
+{{end}}
+</ul>
+{{end}}
+<div class="room-map-view"></div>
+{{if .RoomMap.OtherPlaces}}
+<p class="room-map-also">{{if .NextPlaces}}<span class="room-map-line">Next: {{range $i, $p := .NextPlaces}}{{if $i}}<span class="room-map-sep" aria-hidden="true"> · </span><span class="visually-hidden">, </span>{{end}}<span class="room-map-place room-map-place-highlight">{{$p.Name}}<span class="visually-hidden">, the story points here</span></span>{{end}}</span> {{end}}{{if .OtherPlaces}}<span class="room-map-line">Other places: {{range $i, $p := .OtherPlaces}}{{if $i}}<span class="room-map-sep" aria-hidden="true"> · </span><span class="visually-hidden">, </span>{{end}}<span class="room-map-place">{{$p.Name}}</span>{{end}}</span>{{end}}</p>
+{{end}}
+</div>
+</div>
+{{if .RoomImage}}
+<div class="room-box-panel" id="room-box-picture" role="tabpanel" aria-labelledby="room-box-tab-picture" data-room-panel="picture" hidden>
+<div class="image-container location-image"><img src="{{.RoomImage}}" alt="{{.RoomName}}" /></div>
+</div>
+{{end}}
+</section>
+<div class="character-portraits" style="--people:{{.PortraitCount}};--rows:{{.PortraitRows}}">
 {{range .Characters}}<div class="image-container character-portrait"><img src="{{.Image}}" alt="{{.Name}}" /><div class="image-label" aria-hidden="true" title="{{.Name}}">{{.Name}}</div></div>{{end}}
+</div>
 </div>
 {{end}}

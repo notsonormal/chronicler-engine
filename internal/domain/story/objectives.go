@@ -9,7 +9,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// ObjectiveStatus is where an Objective stands in a Swipe state.
 type ObjectiveStatus string
 
 const (
@@ -21,8 +20,7 @@ const (
 	ObjectiveSkipped ObjectiveStatus = "skipped"
 )
 
-// ObjectiveState is the state of one Objective in one Swipe state. Its Message ids are not
-// changed through the pointer.
+// Message ids are not changed through the pointers.
 type ObjectiveState struct {
 	Status ObjectiveStatus `json:"state"`
 	// Narrations counts the ordinary Narrations while the Objective is current.
@@ -45,12 +43,10 @@ type CompletedObjective struct {
 	Quote string
 }
 
-// Ended reports whether the Objective is done or skipped.
 func (s ObjectiveState) Ended() bool {
 	return s.Status == ObjectiveDone || s.Status == ObjectiveSkipped
 }
 
-// ObjectiveProgress holds the state of each Objective in one Swipe state.
 type ObjectiveProgress map[ident.ObjectiveKey]ObjectiveState
 
 // StartingObjectives returns the progress of a new Game. The named Objectives that the World has
@@ -83,7 +79,6 @@ func StartingObjectives(objectives []world.Objective, named []ident.ObjectiveKey
 	return progress
 }
 
-// AllObjectives returns progress in which each Objective has status and no Message.
 func AllObjectives(objectives []world.Objective, status ObjectiveStatus) ObjectiveProgress {
 	progress := make(ObjectiveProgress, len(objectives))
 	for _, o := range objectives {
@@ -92,7 +87,6 @@ func AllObjectives(objectives []world.Objective, status ObjectiveStatus) Objecti
 	return progress
 }
 
-// Current lists the current Objectives in the order of the World's list.
 func (p ObjectiveProgress) Current(objectives []world.Objective) []world.Objective {
 	var current []world.Objective
 	for _, o := range objectives {
@@ -103,7 +97,6 @@ func (p ObjectiveProgress) Current(objectives []world.Objective) []world.Objecti
 	return current
 }
 
-// CountNarration adds 1 to the count of each current Objective.
 func (p ObjectiveProgress) CountNarration() {
 	for key, s := range p {
 		if s.Status == ObjectiveCurrent {
@@ -165,15 +158,14 @@ func (p ObjectiveProgress) end(key ident.ObjectiveKey, status ObjectiveStatus, a
 	p[key] = ObjectiveState{Status: status, StartedAt: p[key].StartedAt, EndedAt: &at}
 }
 
-// Clone copies p. A nil p becomes an empty one, as it is when a store reads it back.
+// A nil p becomes an empty one, as when a store reads it back.
 func (p ObjectiveProgress) Clone() ObjectiveProgress {
 	out := make(ObjectiveProgress, len(p))
 	maps.Copy(out, p)
 	return out
 }
 
-// neededBy returns every Objective that one of from needs, directly or through others. Needs that
-// go in a circle end the walk.
+// Needs that go in a circle end the walk.
 func neededBy(objectives []world.Objective, from []ident.ObjectiveKey) map[ident.ObjectiveKey]bool {
 	needs := make(map[ident.ObjectiveKey][]ident.ObjectiveKey, len(objectives))
 	for _, o := range objectives {

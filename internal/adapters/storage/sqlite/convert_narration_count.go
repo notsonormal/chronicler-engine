@@ -11,10 +11,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// convertNarrationCount fills narration_count in every stored Swipe state. The count before a
-// Message comes along the active Swipes of the Messages before it; each Swipe of a Message then
-// adds one for itself when the counting rule says it narrates. A state that cannot be read stays
-// as it is, with one log line for its Game.
 func convertNarrationCount(ctx context.Context, tx *sql.Tx, _ ports.Shipped, log *slog.Logger) error {
 	swipes, err := readNarrationCountSwipes(ctx, tx)
 	if err != nil {
@@ -33,7 +29,6 @@ type countSwipe struct {
 	state         string
 }
 
-// readNarrationCountSwipes reads every Swipe of every Game in the order of its Messages.
 func readNarrationCountSwipes(ctx context.Context, tx *sql.Tx) ([]countSwipe, error) {
 	var swipes []countSwipe
 	err := eachRow(ctx, tx, `SELECT g.id, g.world_key, m.id, m.kind, m.active_swipe_index, s.idx, s.authored, s.state
@@ -51,8 +46,6 @@ func readNarrationCountSwipes(ctx context.Context, tx *sql.Tx) ([]countSwipe, er
 	return swipes, err
 }
 
-// writeNarrationCounts writes the count of each Swipe. A Swipe whose state cannot be read is left
-// unchanged, and a failed write ends the conversion.
 func writeNarrationCounts(ctx context.Context, tx *sql.Tx, swipes []countSwipe, log *slog.Logger) error {
 	var game, message, unreadable int64
 	// before counts up to the current Message, after includes its active Swipe.

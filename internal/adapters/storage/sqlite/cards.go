@@ -16,7 +16,6 @@ import (
 
 const cardCols = "name,description,personality,scenario,secrets,example_dialogue,inventory,relationships,profile_image,headshot_image"
 
-// cardRow is the private stored form of a Character or Persona card (world, id, then the card columns).
 type cardRow struct {
 	world, id, name, desc, pers, scen, sec, ex, inv, rels, prof, head string
 }
@@ -104,7 +103,7 @@ func storedPersona(ctx context.Context, q queryer, key ident.PersonaKey) (world.
 	return p, err == nil, err
 }
 
-// charactersQ lists the visible Characters of a World (caller has checked the World) by ID.
+// The caller checks the World's visibility before calling.
 func (c *catalogStore) charactersQ(ctx context.Context, q queryer, wk ident.WorldKey) ([]world.Character, error) {
 	tomb, err := tombSet(ctx, q, "character", string(wk))
 	if err != nil {
@@ -139,7 +138,6 @@ func (c *catalogStore) charactersQ(ctx context.Context, q queryer, wk ident.Worl
 	return out, nil
 }
 
-// Characters lists the visible Characters of a visible World.
 func (c *catalogStore) Characters(ctx context.Context, wk ident.WorldKey) ([]world.Character, error) {
 	return view(ctx, c.db, func(q queryer) ([]world.Character, error) {
 		vis, err := c.worldVisible(ctx, q, wk)
@@ -154,7 +152,6 @@ func (c *catalogStore) Characters(ctx context.Context, wk ident.WorldKey) ([]wor
 	})
 }
 
-// Character returns one visible Character.
 func (c *catalogStore) Character(ctx context.Context, wk ident.WorldKey, id ident.CharacterID) (world.Character, error) {
 	return view(ctx, c.db, func(q queryer) (world.Character, error) {
 		ch, ok, err := storedChar(ctx, q, wk, id)
@@ -177,7 +174,6 @@ func (c *catalogStore) Character(ctx context.Context, wk ident.WorldKey, id iden
 	})
 }
 
-// SaveCharacter stores a user copy of a Character.
 func (c *catalogStore) SaveCharacter(ctx context.Context, ch world.Character) error {
 	if ch.WorldKey == "" || ch.ID == "" {
 		return bad("character needs a world key and an id")
@@ -215,7 +211,6 @@ func (c *catalogStore) SaveCharacter(ctx context.Context, ch world.Character) er
 	})
 }
 
-// DeleteCharacter removes a Character, tombstoning it if it is shipped.
 func (c *catalogStore) DeleteCharacter(ctx context.Context, wk ident.WorldKey, id ident.CharacterID) error {
 	return c.db.write(ctx, func(q queryer) (bool, error) {
 		old, had, err := storedChar(ctx, q, wk, id)
@@ -255,12 +250,10 @@ func (c *catalogStore) personaQ(ctx context.Context, q queryer, key ident.Person
 	return resolve(ctx, q, failure.RecordPersona, "persona", key, c.personas, storedPersona)
 }
 
-// Persona returns one visible Persona.
 func (c *catalogStore) Persona(ctx context.Context, key ident.PersonaKey) (world.Persona, error) {
 	return view(ctx, c.db, func(q queryer) (world.Persona, error) { return c.personaQ(ctx, q, key) })
 }
 
-// Personas lists visible Personas ordered by Key.
 func (c *catalogStore) Personas(ctx context.Context) ([]world.Persona, error) {
 	out, err := view(ctx, c.db, func(q queryer) ([]world.Persona, error) {
 		tomb, err := tombSet(ctx, q, "persona", "")
@@ -298,7 +291,6 @@ func (c *catalogStore) Personas(ctx context.Context) ([]world.Persona, error) {
 	return out, wrapRead(failure.RecordPersona, err)
 }
 
-// SavePersona stores a user copy of a Persona.
 func (c *catalogStore) SavePersona(ctx context.Context, p world.Persona) error {
 	if p.Key == "" {
 		return bad("persona key is empty")
@@ -338,7 +330,6 @@ func (c *catalogStore) SavePersona(ctx context.Context, p world.Persona) error {
 	})
 }
 
-// DeletePersona removes a Persona, tombstoning it if it is shipped.
 func (c *catalogStore) DeletePersona(ctx context.Context, key ident.PersonaKey) error {
 	return c.db.write(ctx, func(q queryer) (bool, error) {
 		if used, err := exists(ctx, q, "SELECT 1 FROM games WHERE persona_key=?", key); err != nil {

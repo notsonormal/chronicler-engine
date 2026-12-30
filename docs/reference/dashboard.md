@@ -34,6 +34,8 @@ Cross-site `POST` requests are rejected with `403` when `Sec-Fetch-Site` is pres
 The browser owns only client view state:
 
 - active tab, Settings sub-tab, saved Games page, and Worlds tree open nodes and selection (`sessionStorage`)
+- the Room box's Map or Picture tab (`localStorage`, read once into the script)
+- the Room map's dragged position (keyed by Game id and Room id)
 - LLM Messages Game filter (`data-llm-game`)
 - open state of error popovers, Details disclosures, and Draft Show changes toggles
 - displayed `data-revision` and `data-game`
@@ -56,9 +58,9 @@ The shell displays `#header`, `#failure-banner`, `#notice`, the tab bar, and the
 The Game tab contains nine `[data-part]` containers:
 
 - **`story-log`**: the newest `views.StoryWindowSize` (50) Messages in order, optional World description above the opening Narration, any pending typed Input row, and the Story memory write indicator line (`WritesMemory`).
-- **`visual-sidebar`**: the current Room's image (or `World.DefaultRoomImage`) and portraits of Characters present that have an image.
+- **`visual-sidebar`**: the Room box (the Room map, and the Room picture when there is one) and the portraits of Characters present that have an image. `roommap.Build` works out the map from the World and the active Swipe states on each read, and a Game stores nothing for it. The server renders the map as markup. `assets/dashboard-room-map.js` draws it into `.room-map-view` and keeps that element across screen loads. It sets the chosen tab after each load, so the tabs and panels carry no `data-keep`.
 - **`rewrite-panel`**: the header, the current text and the Rewrite chat of the active Swipe of one Message, while open. The shell holds the panel frame (`.rewrite-close`, `.rewrite-refusal`, and `#rewrite-form`).
-- **`options-dock`**: offered Options buttons (each with send and edit-before-send controls) or the Options failure disclosure. Controls render disabled while `SendHeld` is true.
+- **`options-dock`**: inside `#story-log` after the entries. It shows the offered Options buttons (each with send and edit-before-send controls) only while Send is free, and the Options failure disclosure also while `SendHeld` is true.
 - **`more-actions-control`**: the More actions button beside the Action input. Disabled while `SendHeld` is true.
 - **`send-control`**: Send, Stop, or both beside the Action input.
 - **`autoplay-start-control`**: Start inside the More actions menu. Disabled while `Busy` is true.
@@ -70,11 +72,11 @@ The action area (`#action-area`) derives one of five states in priority order: *
 `send-control` renders according to `views.SendMode`:
 
 - **`SendIdle`**: Send enabled.
-- **`SendStop`** (Job holds Send): Stop replaces Send. More actions and Options dock render disabled. Action input stays enabled; story-changing controls in `story-log` render disabled.
-- **`SendBoth`** (tail work running after Send freed): Send and Stop appear together; More actions and Options dock open; story-changing controls in `story-log` remain disabled until tail work ends.
+- **`SendStop`** (Job holds Send): Stop replaces Send. More actions render disabled and the options dock shows no Options. Action input stays enabled; story-changing controls in `story-log` render disabled.
+- **`SendBoth`** (tail work running after Send freed): Send and Stop appear together; More actions open and the options dock offers its Options; story-changing controls in `story-log` remain disabled until tail work ends.
 - **`SendAutoplay`** (Autoplay run holds the Game): Autoplay Stop replaces play controls, and the Game is view-only in the Games list.
 
-While a typed Input Job has not yet saved its text, `story-log` renders a `data-pending="input"` row at the end of the log from the Engine snapshot. Once saved, the persisted Messages replace it. When `Status.Busy` is true and the Step is writing Story memory (`StepWrite` or `StepWriteAhead` with `LabelMemory`), `story-log` renders the muted `Writing the story memory…` line after the newest entry (and after any pending row).
+While a typed Input Job has not yet saved its text, `story-log` renders a `data-pending="input"` row at the end of the log from the Engine snapshot. Once saved, the persisted Messages replace it. When `Status.Busy` is true and the Step is writing Story memory (`StepWrite` or `StepWriteAhead` with `LabelMemory`), `story-log` renders the muted `Writing the story memory…` line after the story entries (after any pending row) and above the Options.
 
 ## The Screen Protocol
 
@@ -120,7 +122,7 @@ Role health is engine-wide across all Games, computed from the newest `llm_messa
 
 ## Story Log, Swipes, and Dialogs
 
-Each entry in `story-log` is one Message showing its active Swipe. Its header names the Room when the Message moved the player, and the event when it is an event Narration; an event Narration that moves the player shows both. Only the last Message exposes delete (when `story.CanDeleteLast` is true), Retrigger (when `story.HasRetrigger` is true and the active Swipe state holds an `EventRecord`), swipe arrows / Retry (when `story.HasRetry` is true or multiple Swipes exist), Rewrite, and the Change Room button. The Change Room dialog lets the player pick an existing Room or create a new added Room.
+Each entry in `story-log` is one Message showing its active Swipe. Its header names the Room when the Message moved the player, and the event when it is an event Narration; an event Narration that moves the player shows both. Only the last Message exposes delete (when `story.CanDeleteLast` is true), Retrigger (when `story.HasRetrigger` is true and the active Swipe state holds an `EventRecord`), swipe arrows / Retry (when `story.HasRetry` is true or multiple Swipes exist), Rewrite, and either the Change Room button when `AllowRoomChange` is on or the Room name as plain text when it is off. The Change Room dialog lets the player pick an existing Room or create a new added Room.
 
 The World description appears inside a collapsible `<details>` block above the opening Narration and is not a Message. Only World-authored text may render images: the World description and the Swipes that `story.NewOpening` marks as `Authored`. A Retry of the opening is written by the model, so it shows none.
 

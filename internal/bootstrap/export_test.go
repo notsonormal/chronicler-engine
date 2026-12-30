@@ -77,6 +77,7 @@ func seedExportDB(t *testing.T, dbPath, dataDir string) (ident.GameID, ident.Gam
 		Tense:           world.TensePast,
 		Presets:         bundle,
 		OptionsAlwaysOn: true,
+		AllowRoomChange: true,
 		AuthorsNote:     "Keep it crisp.",
 	}
 
@@ -200,6 +201,9 @@ func TestExportAndListGames(t *testing.T) {
 	}
 	if exp.SchemaVersion != export.SchemaVersion {
 		t.Fatalf("SchemaVersion = %d, want %d", exp.SchemaVersion, export.SchemaVersion)
+	}
+	if !exp.Game.Settings.AllowRoomChange {
+		t.Fatalf("exported AllowRoomChange = false, want true")
 	}
 	if exp.Game.ID != g1 || exp.World.WorldKey == "" || exp.World.Persona.Name == "" || len(exp.Settings.Connections) == 0 {
 		t.Fatalf("incomplete export header: game=%+v world=%q persona=%q conns=%d", exp.Game.ID, exp.World.WorldKey, exp.World.Persona.Name, len(exp.Settings.Connections))

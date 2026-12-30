@@ -63,8 +63,6 @@ func TestValidateTriggerFieldsAcceptsValidOperatorsAndRejectsInvalid(t *testing.
 	}
 }
 
-// A Trigger has a nudge or an event, never both; a nudge is not blank; every needs a nudge
-// and is at least 1.
 func TestNudgeTriggerValidationAcceptsAndRefusesFields(t *testing.T) {
 	t.Parallel()
 	every3 := 3

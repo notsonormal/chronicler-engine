@@ -670,7 +670,7 @@ And the Action input does not hold "look at the door"
 ```gherkin
 Given an idle Game
 When the player sends "look at the door"
-Then #story-log ends with a pending .log-entry.input showing "look at the door"
+Then the last row of the story entries is a pending .log-entry.input showing "look at the door"
 When the Job saves its text and ends
 Then the story log holds no .log-entry[data-pending] and shows the saved Message
 And the Action input stays empty

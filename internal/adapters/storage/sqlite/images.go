@@ -93,7 +93,6 @@ func imageUsed(ctx context.Context, q queryer, ref string) (bool, error) {
 	return foundInWorld, err
 }
 
-// gcImages deletes, among the given references only, uploaded images that no stored card or World uses.
 func gcImages(ctx context.Context, q queryer, refs []string) error {
 	seen := map[string]bool{}
 	var candidates []string

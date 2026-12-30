@@ -13,7 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// idSeqs tracks monotonic ID counters rolled back atomically on failed Update calls.
+// Monotonic ID counters, rolled back atomically on failed Update calls.
 type idSeqs struct {
 	Game  ident.GameID
 	Msg   ident.MessageID
@@ -172,7 +172,7 @@ func (e *playEngine) ListAllGameIDs() []ident.GameID {
 	return ids
 }
 
-// w.Characters must be populated.
+// The World must carry its Characters.
 func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
 	gid, err := e.InsertGame(g, w, per)
 	if err != nil {
@@ -255,7 +255,6 @@ func (t *playTx) Commit() bool {
 	return true
 }
 
-// StoryCopy returns a deep copy of g's Messages oldest-first.
 func (g *gameRec) StoryCopy() []story.Message {
 	out := make([]story.Message, len(g.Messages))
 	for i, m := range g.Messages {
@@ -345,7 +344,6 @@ func (e *playEngine) MemoryEntries(id ident.GameID) ([]story.MemoryEntry, error)
 	return g.activeMemories(), nil
 }
 
-// CardChanges reads unowned and active-Swipe Card changes of gameID.
 func (e *playEngine) CardChanges(id ident.GameID) ([]story.CardChange, error) {
 	g, err := e.GameRecord(id)
 	if err != nil {

@@ -48,7 +48,6 @@ func scanPreset(sc rowScanner) (preset.Preset, error) {
 	return p, nil
 }
 
-// presetQ resolves a visible preset (shipped built-in or stored custom) inside a transaction.
 func (c *catalogStore) presetQ(ctx context.Context, q queryer, id ident.PresetID) (preset.Preset, error) {
 	if p, ok := c.presets[id]; ok {
 		return p.Clone(), nil
@@ -63,12 +62,10 @@ func (c *catalogStore) presetQ(ctx context.Context, q queryer, id ident.PresetID
 	return p, nil
 }
 
-// Preset returns one visible preset.
 func (c *catalogStore) Preset(ctx context.Context, id ident.PresetID) (preset.Preset, error) {
 	return view(ctx, c.db, func(q queryer) (preset.Preset, error) { return c.presetQ(ctx, q, id) })
 }
 
-// Presets lists built-in and custom presets ordered by ID.
 func (c *catalogStore) Presets(ctx context.Context) ([]preset.Preset, error) {
 	out, err := view(ctx, c.db, func(q queryer) ([]preset.Preset, error) {
 		list := make([]preset.Preset, 0, len(c.presets))
@@ -89,7 +86,6 @@ func (c *catalogStore) Presets(ctx context.Context) ([]preset.Preset, error) {
 	return out, wrapRead(failure.RecordPreset, err)
 }
 
-// checkPresetSlot validates that id exists, matches slotType, and allows mode (when non-empty).
 func (c *catalogStore) checkPresetSlot(ctx context.Context, q queryer, id ident.PresetID, slotType preset.Type, mode world.NarratorMode) error {
 	p, err := c.presetQ(ctx, q, id)
 	if err != nil {
@@ -107,7 +103,6 @@ func (c *catalogStore) checkPresetSlot(ctx context.Context, q queryer, id ident.
 	return nil
 }
 
-// checkBundle validates every non-empty preset slot of bundle against mode.
 func (c *catalogStore) checkBundle(ctx context.Context, q queryer, bundle settings.ModePresetBundle, mode world.NarratorMode) error {
 	for _, slot := range bundle.Slots() {
 		if slot.ID == "" {
@@ -166,7 +161,7 @@ func (c *catalogStore) ensurePresetModesInUseAllowed(ctx context.Context, q quer
 	return checkModes("SELECT DISTINCT narrator_mode FROM games WHERE ? IN (preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options)")
 }
 
-// SavePreset stores a custom preset; built-ins are read-only (checked before input validation).
+// Built-ins are read-only, checked before input validation.
 func (c *catalogStore) SavePreset(ctx context.Context, p preset.Preset) error {
 	if _, shipped := c.presets[p.ID]; shipped || p.IsDefault {
 		return fmt.Errorf("%w: Cannot edit default presets", errtext.ErrReadOnly)
@@ -212,8 +207,6 @@ func (c *catalogStore) SavePreset(ctx context.Context, p preset.Preset) error {
 	})
 }
 
-// DeletePreset removes a custom preset atomically after verifying it is not built-in, a mode
-// default, or used by any Game.
 func (c *catalogStore) DeletePreset(ctx context.Context, id ident.PresetID) error {
 	if _, shipped := c.presets[id]; shipped {
 		return fmt.Errorf("%w: Cannot delete default presets", errtext.ErrReadOnly)

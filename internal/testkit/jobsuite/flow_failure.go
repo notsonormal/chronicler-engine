@@ -314,7 +314,6 @@ func failureMore() []scenario {
 	}
 }
 
-// failure line clearing (R35)
 func clearingScenarios() []scenario {
 	setup := func(c *check) {
 		c.SendTyped("one")
@@ -358,8 +357,6 @@ func clearingScenarios() []scenario {
 	return out
 }
 
-// Groups are the scenarios of the failures, the dock, Retry and Retrigger, the Draft, Autoplay
-// and the Games.
 func flowGroups() []group {
 	return []group{
 		{Name: "Failure", Scenarios: append(failureScenarios(), clearingScenarios()...)},

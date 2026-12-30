@@ -37,7 +37,6 @@ func (t *gtx) RewriteChats() (map[ident.MessageID]story.RewriteChat, error) {
 }
 func (t *gtx) MemoryEntries() ([]story.MemoryEntry, error) { return loadMemory(t.ctx, t.q, t.id, true) }
 
-// msg checks that msgID belongs to this Game and returns its kind and active Swipe index.
 func (t *gtx) msg(id ident.MessageID) (story.MessageKind, int, error) {
 	var kind story.MessageKind
 	var active int
@@ -320,10 +319,10 @@ func (t *gtx) UpdateGameSettings(displayName string, s story.GameSettings) error
 		}
 	}
 	if _, err := t.q.ExecContext(t.ctx, `UPDATE games SET display_name=?, narrator_mode=?, perspective=?, tense=?, preset_system=?, preset_quantifier=?,
-preset_objective_check=?, preset_impersonate=?, preset_options=?, options_always_on=?, authors_note=?, updated_at=? WHERE id=?`,
+preset_objective_check=?, preset_impersonate=?, preset_options=?, options_always_on=?, allow_room_change=?, authors_note=?, updated_at=? WHERE id=?`,
 		name, s.NarratorMode, s.Perspective, s.Tense, s.Presets.System, s.Presets.Quantifier,
 		s.Presets.ObjectiveCheck, s.Presets.Impersonate, s.Presets.Options,
-		boolInt(s.OptionsAlwaysOn), s.AuthorsNote, formatTime(t.db.now()), t.id); err != nil {
+		boolInt(s.OptionsAlwaysOn), boolInt(s.AllowRoomChange), s.AuthorsNote, formatTime(t.db.now()), t.id); err != nil {
 		return err
 	}
 	t.mark()

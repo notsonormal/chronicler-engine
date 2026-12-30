@@ -21,8 +21,6 @@ const (
 	maxErrorPreviewLen = 120
 )
 
-// UnpromptedEntry describes one keyed World or Character entry named in a Narration without
-// being loaded in its prompt.
 type UnpromptedEntry struct {
 	Kind      string
 	KindLabel string

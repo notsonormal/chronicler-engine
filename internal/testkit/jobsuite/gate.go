@@ -18,7 +18,6 @@ func (g *gate) Pass() {
 	}
 }
 
-// Kill parks every later call that the design makes on the double. It cannot be undone.
 func (g *gate) Kill() { g.dead.Store(true) }
 
 // parked is locked for good. A wait on a mutex is not a durable block of a `testing/synctest`

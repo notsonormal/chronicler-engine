@@ -16,7 +16,6 @@ const (
 	namelessPersonaLabel = "Player"
 )
 
-// PersonaLabel returns name, or "Player" when name is empty or whitespace.
 func PersonaLabel(name string) string {
 	if strings.TrimSpace(name) == "" {
 		return namelessPersonaLabel
@@ -24,7 +23,6 @@ func PersonaLabel(name string) string {
 	return name
 }
 
-// RoleOfDescription returns the role text before "Appearance:" in description, if non-empty.
 func RoleOfDescription(description string) (string, bool) {
 	before, _, found := strings.Cut(description, appearanceMarker)
 	if !found {
@@ -37,8 +35,6 @@ func RoleOfDescription(description string) (string, bool) {
 	return role, true
 }
 
-// ReplaceRoleInDescription replaces the first occurrence of replaces inside the role section
-// before "Appearance:" while preserving surrounding whitespace.
 func ReplaceRoleInDescription(description, replaces, text string) (string, bool) {
 	before, after, found := strings.Cut(description, appearanceMarker)
 	if !found {
@@ -58,16 +54,14 @@ func ReplaceRoleInDescription(description, replaces, text string) (string, bool)
 	return leading + updated + sep + appearanceMarker + after, true
 }
 
-// CardChangesShownBefore holds back writer changes whose source Message is still in kept history
-// so cards before history stay stable between cuts. Unowned player edits (SourceMessageID == 0)
-// always apply.
+// Holds back writer changes whose source Message is still in kept history so cards before
+// history stay stable between cuts.
 func CardChangesShownBefore(changes []CardChange, firstKept *ident.MessageID) []CardChange {
 	return ItemsBefore(changes, firstKept, func(c CardChange, cut ident.MessageID) bool {
 		return c.SourceMessageID == 0 || c.SourceMessageID < cut
 	})
 }
 
-// ApplyCardChanges overlays changes in chronological order onto copies of characters and persona.
 // Stale or invalid changes are skipped and returned as warnings.
 func ApplyCardChanges(
 	characters []world.Character,
@@ -173,8 +167,6 @@ func (c *editableCard) candidatePlaces(named fieldPlace) []fieldPlace {
 	return places
 }
 
-// CardDeck holds cloned Character and Persona cards with `{{user}}` expanded so validated card
-// changes can be applied sequentially.
 type CardDeck struct {
 	characters   []world.Character
 	persona      world.Persona
@@ -183,7 +175,6 @@ type CardDeck struct {
 	personaName  string
 }
 
-// NewCardDeck clones characters and persona, expands `{{user}}`, and prepares sequential edits.
 func NewCardDeck(characters []world.Character, persona world.Persona, personaLabel string) *CardDeck {
 	charsCopy := cloneCharacters(characters)
 	personaCopy := persona.Clone()
@@ -233,13 +224,12 @@ func NewCardDeck(characters []world.Character, persona world.Persona, personaLab
 	return d
 }
 
-// Cards returns the deck's current Character and Persona copies.
 func (d *CardDeck) Cards() ([]world.Character, world.Persona) {
 	return d.characters, d.persona
 }
 
-// ApplyOrPlace validates and applies change, re-aiming a non-empty ReplacedText to the first
-// matching field or relationship line on the target card when the named field lacks it.
+// Re-aims a non-empty ReplacedText to the first matching field or relationship line on the
+// target card when the named field lacks it.
 func (d *CardDeck) ApplyOrPlace(change NewCardChange) (NewCardChange, error) {
 	return d.applyOne(change, true)
 }

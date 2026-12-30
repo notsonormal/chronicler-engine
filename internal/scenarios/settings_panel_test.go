@@ -465,7 +465,6 @@ func TestSettingObjectiveCheckFromRoleRowStoresOrClearsTheConnection(t *testing.
 		t.Fatalf("Objective check row of an empty slot: %s", row)
 	}
 
-	// The spaces around an id, and a blank value, do not count.
 	postExpectEmpty200(t, a, "/connections/set-objective-check", url.Values{"connection_id": {" mock-b "}})
 	row = roleRowSection(t, settingsPanel(t, a), "objective_check")
 	if !strings.Contains(row, `<option value="mock-b" selected>`) {
@@ -487,7 +486,6 @@ func TestSettingObjectiveCheckFromRoleRowStoresOrClearsTheConnection(t *testing.
 
 // An empty connection_id empties the slot, so a form that does not send the field at all must not
 // count as empty.
-//
 // [docs/specs/settings.md] SCENARIO: 49
 func TestSettingObjectiveCheckWithoutTheFieldKeepsTheSlot(t *testing.T) {
 	t.Parallel()

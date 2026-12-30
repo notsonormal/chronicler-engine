@@ -60,7 +60,6 @@ func newBridgeEnv(t *testing.T, editSettings func(*settings.Settings)) *bridgeEn
 	}
 }
 
-// settings is the snapshot that a Job takes of the Game at accept.
 func (e *bridgeEnv) settings() jobspec.Settings {
 	s, err := e.jstore.Settings(context.Background(), e.gameID)
 	if err != nil {
@@ -76,7 +75,6 @@ func TestLateStoppedJobCannotCorruptNewerJobCallsOrReadings(t *testing.T) {
 
 	snapshot := e.settings()
 
-	// Job 1 enters Narrator and blocks on gate1.
 	gate1 := make(chan struct{})
 	e.mock.Queue("narration", mock.Reply{Gate: gate1, Err: errors.New("job1 late failure")})
 	ctx1, cancel1 := context.WithCancel(ctx)
@@ -88,10 +86,8 @@ func TestLateStoppedJobCannotCorruptNewerJobCallsOrReadings(t *testing.T) {
 	})
 	<-e.mock.Started()
 
-	// Stop cancels Job 1 while it is still inside Narrator.
 	cancel1()
 
-	// Job 2 runs Narrator and Quantifier, then commits RecordCall and SaveQuantifierResult.
 	e.mock.Queue("narration", mock.Reply{Text: "Job 2 enters the hall."})
 	e.mock.Queue("quantifier", mock.Reply{Text: `{"movement":{"destination":"hall"},"characters_present":["aria"]}`})
 	narr2, err := e.jmodel.Narrator(ctx, jobspec.Call{Game: e.gameID, Settings: snapshot, JobID: 2, Kind: jobspec.CallNarration})
@@ -99,7 +95,6 @@ func TestLateStoppedJobCannotCorruptNewerJobCallsOrReadings(t *testing.T) {
 	if narr2.Text != "Job 2 enters the hall." {
 		t.Fatalf("Job 2 Narrator = %q", narr2.Text)
 	}
-	// Release Job 1's late error BEFORE Job 2 records its calls or saves its reading.
 	close(gate1)
 	if err := <-narr1Err; err == nil {
 		t.Fatal("expected Job 1 late Narrator error")
@@ -111,8 +106,6 @@ func TestLateStoppedJobCannotCorruptNewerJobCallsOrReadings(t *testing.T) {
 		t.Fatalf("Job 2 Quantifier room = %q, want hall", qRes.Room)
 	}
 
-	// Simulate Job 1 being cancelled while blocked in Quantifier, and also returning
-	// a late non-error Quantifier reply on an already-cancelled context after Stop.
 	ctx1Q, cancel1Q := context.WithCancel(ctx)
 	qGate1, qStarted1 := make(chan struct{}), make(chan struct{})
 	e.mock.Queue("quantifier", mock.Reply{Gate: qGate1, Started: qStarted1, Text: `{"movement":{"destination":"yard"},"characters_present":[]}`})
@@ -131,7 +124,6 @@ func TestLateStoppedJobCannotCorruptNewerJobCallsOrReadings(t *testing.T) {
 	e.mock.Queue("quantifier", mock.Reply{Text: `{"movement":{"destination":"yard"},"characters_present":[]}`})
 	_, _ = e.jmodel.Quantifier(ctx1Q, jobspec.Call{Game: e.gameID, Settings: snapshot, JobID: 1, Kind: jobspec.CallQuantifier, Message: e.msgID})
 
-	// Job 2 commits its Narrator and Quantifier call records and its reading.
 	memstore.WantOK(t, "Job 2 RecordCall Narrator", e.jstore.RecordCall(ctx, jobspec.CallRecord{
 		Game: e.gameID, JobID: 2, Role: jobspec.RoleNarrator, At: memstore.BaseTime(), Log: narr2.Log,
 	}))
@@ -142,7 +134,6 @@ func TestLateStoppedJobCannotCorruptNewerJobCallsOrReadings(t *testing.T) {
 		return tx.SaveQuantifierResult(ctx, e.gameID, e.msgID, qRes, nil, jobspec.CutFloor{NoCut: true})
 	}))
 
-	// Verify only Job 2's healthy records landed and Job 2's room won.
 	newest, err := e.store.NewestPerRole(ctx)
 	memstore.WantOK(t, "NewestPerRole", err)
 	for _, role := range []failure.Role{failure.Narrator, failure.Quantifier} {

@@ -235,11 +235,13 @@ func testStoryEditsAndDelete(t *testing.T, design memstore.Design) {
 			return tx.UpdateGameSettings("  ", memstore.SampleGameSettings())
 		}), errtext.ErrInvalidInput)
 		env.Clock.Advance(time.Minute)
+		updatedSettings := memstore.SampleGameSettings()
+		updatedSettings.AllowRoomChange = true
 		memstore.WantOK(t, "UpdateGameSettings", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
-			return tx.UpdateGameSettings("  New Display  ", memstore.SampleGameSettings())
+			return tx.UpdateGameSettings("  New Display  ", updatedSettings)
 		}))
 		gSet, _ := env.Store.Game(ctx, gid)
-		if gSet.DisplayName != "New Display" || !gSet.UpdatedAt.After(gSw.UpdatedAt) {
+		if gSet.DisplayName != "New Display" || !gSet.Settings.AllowRoomChange || !gSet.UpdatedAt.After(gSw.UpdatedAt) {
 			t.Fatalf("UpdateGameSettings = %+v", gSet)
 		}
 

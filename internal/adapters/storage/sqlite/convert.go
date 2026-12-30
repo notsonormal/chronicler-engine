@@ -13,8 +13,7 @@ import (
 // stays as it is and is logged, so that the program still starts.
 type convertFunc func(ctx context.Context, tx *sql.Tx, shipped ports.Shipped, log *slog.Logger) error
 
-// conversions holds the convertFunc of each migration that needs one, by version. Each works on
-// the schema of its own version, so it uses plain SQL and no query of this package.
+// Each convertFunc works on the schema of its own version, so it uses plain SQL and no query of this package.
 func conversions() map[int]convertFunc {
 	return map[int]convertFunc{
 		6:  markAuthoredSwipes,
@@ -25,8 +24,6 @@ func conversions() map[int]convertFunc {
 	}
 }
 
-// markAuthoredSwipes marks the first Swipes of each opening as the author's, one for each Scenario
-// that the World has now. A World without Scenarios starts with one Swipe.
 func markAuthoredSwipes(ctx context.Context, tx *sql.Tx, shipped ports.Shipped, _ *slog.Logger) error {
 	scenarios := make(map[string]int, len(shipped.Worlds))
 	for _, w := range shipped.Worlds {

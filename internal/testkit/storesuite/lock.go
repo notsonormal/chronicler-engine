@@ -49,7 +49,6 @@ func testFlockAndClose(t *testing.T, design memstore.Design) {
 		t.Fatalf("second OpenSQLite took %v (expected immediate failure without busy_timeout)", elapsed)
 	}
 
-	// Close is idempotent and leaves <path>.lock in place while releasing the lock.
 	memstore.WantOK(t, "first Close", s1.Close())
 	memstore.WantOK(t, "second Close", s1.Close())
 	if _, err := os.Stat(path + ".lock"); err != nil {

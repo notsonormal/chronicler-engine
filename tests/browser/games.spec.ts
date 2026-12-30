@@ -716,7 +716,7 @@ test("A World change in the New Game dialog sets the defaults of the new World a
   await expect(form.locator('select[name="impersonate_preset_id"]')).toHaveValue("impersonate_if_default");
   await expect(form.locator('select[name="options_preset_id"]')).toHaveValue("options_if_default");
 
-  expect(await visibleSelectOptions(page, "system_preset_id")).toEqual(["both_system", "system_if_default"]);
+  expect(await visibleSelectOptions(page, "system_preset_id")).toEqual(["both_system", "system_if_default", "system_if_plain"]);
   expect(await visibleSelectOptions(page, "quantifier_preset_id")).toEqual([
     "both_quantifier",
     "quantifier_if_default",
@@ -794,7 +794,7 @@ test("A Narrator Mode change in the Game settings dialog switches the Mode prese
   await expect(form.locator('select[name="objective_check_preset_id"]')).toHaveValue("objective_check_if_default");
   await expect(form.locator('select[name="impersonate_preset_id"]')).toHaveValue("impersonate_if_default");
   await expect(form.locator('select[name="options_preset_id"]')).toHaveValue("options_if_default");
-  expect(await visibleSelectOptions(page, "system_preset_id")).toEqual(["both_system", "system_if_default"]);
+  expect(await visibleSelectOptions(page, "system_preset_id")).toEqual(["both_system", "system_if_default", "system_if_plain"]);
   expect(await visibleSelectOptions(page, "quantifier_preset_id")).toEqual([
     "both_quantifier",
     "quantifier_if_default",

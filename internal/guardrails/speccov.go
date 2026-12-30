@@ -7,13 +7,12 @@ import (
 	"strings"
 )
 
-// This file validates spec coverage across tests. A test names the scenario it covers
-// on the line above it:
+// A test names the scenario it covers on the line above it:
 //
 //	// [docs/specs/actions.md] SCENARIO: 12
 //	func TestSendStartsAJob(t *testing.T) {
 //
-// The test must follow within five lines. A test has one tag.
+// The test follows within five lines, and has one tag.
 
 var (
 	scenarioHeading = regexp.MustCompile(`^#{1,6}\s+Scenario\s+(\d+):`)
@@ -25,8 +24,7 @@ var (
 
 const tagLookahead = 5
 
-// layoutChecks hold the checks of computed style and layout. They need no tag, because no spec
-// describes how the shared stylesheet draws the page.
+// layoutChecks need no tag, because no spec describes how the shared stylesheet draws the page.
 const layoutChecks = browserDir + "layout.spec.ts"
 
 const (
@@ -34,7 +32,6 @@ const (
 	scenariosDir = "internal/scenarios/"
 )
 
-// An empty Scenario covers every untagged scenario of Spec.
 type Skip struct {
 	Spec     string
 	Scenario string
@@ -51,8 +48,7 @@ type Coverage struct {
 	Problems []string
 	Declared int
 	Tagged   int
-	// Skipped is the number of scenarios skipped, by reason.
-	Skipped map[string]int
+	Skipped  map[string]int
 }
 
 func (c Coverage) Summary() string {
@@ -266,7 +262,7 @@ func CheckReferences(texts map[string]string, specFiles []string) []string {
 	var out []string
 	for _, path := range paths {
 		for i, line := range strings.Split(texts[path], "\n") {
-			// A mention has a number. The test for a digit is cheap and skips most lines.
+			// The digit test is cheap and skips most lines.
 			if !strings.ContainsAny(line, "0123456789") || !scenarioMention.MatchString(line) ||
 				scenarioHeading.MatchString(line) || namesAny(line, names) {
 				continue

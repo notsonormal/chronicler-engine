@@ -425,6 +425,8 @@ func encodeObjectiveDTOs(in []world.Objective) []objectiveDTO {
 			Direction: o.Direction,
 			DoneWhen:  o.DoneWhen,
 			DoneBy:    o.DoneBy,
+			Place:     o.Place,
+			Shows:     o.Shows,
 			Needs:     needs,
 			Material:  mat,
 		}

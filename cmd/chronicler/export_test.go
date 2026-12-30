@@ -48,8 +48,6 @@ func runExportOK(t *testing.T, args ...string) (stdout string) {
 	return out.String()
 }
 
-// TestExportCLI runs the command through runExport, the function that main calls, so the test
-// does not build a second binary.
 func TestExportCLI(t *testing.T) {
 	t.Parallel()
 

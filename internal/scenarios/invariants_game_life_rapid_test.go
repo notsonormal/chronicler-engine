@@ -439,7 +439,7 @@ func TestLiveGameLifeTrace(t *testing.T) {
 }
 
 type heldJob struct {
-	stage       string // "narration" or "options"
+	stage       string
 	releaseNarr func()
 	releaseOpt  func()
 }

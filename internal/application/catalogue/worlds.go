@@ -107,6 +107,8 @@ func (s *Worlds) Update(ctx context.Context, key ident.WorldKey, meta world.Worl
 	return s.store.SaveWorld(ctx, meta)
 }
 
+// An unknown key is a no-op. When Games still use the World, the returned error wraps
+// errtext.ErrInUse.
 func (s *Worlds) Delete(ctx context.Context, key ident.WorldKey) error {
 	err := s.store.DeleteWorld(ctx, key)
 	if err == nil || errors.Is(err, errtext.ErrNotFound) {

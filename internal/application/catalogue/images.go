@@ -17,11 +17,11 @@ import (
 
 const (
 	MaxPortraitBytes = 10 * 1024 * 1024
-	// 1 MB headroom above two max-size uploads for the remaining card form fields.
+	// Two max-size images plus 1 MB for the remaining card form fields.
 	CardFormBodyLimitBytes = 2*MaxPortraitBytes + 1024*1024
 )
 
-// A non-nil PortraitUpload with empty Data means an empty file was submitted with a filename.
+// A non-nil pointer with empty Data represents an empty file that did have a filename.
 type PortraitUpload struct {
 	Data []byte
 }
@@ -76,6 +76,8 @@ func checkPortraitBytes(data []byte, slot string) (world.Image, error) {
 	}, nil
 }
 
+// The type comes from magic bytes, never from the file name or the multipart Content-Type
+// header.
 func DetectImageMIMEType(data []byte) (string, bool) {
 	switch {
 	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
@@ -219,6 +221,7 @@ func (s *Images) Get(ctx context.Context, hash string) (world.Image, error) {
 	return s.store.Image(ctx, hash)
 }
 
+// The paths are ordered oldest upload first.
 func (s *Images) ListUploadPaths(ctx context.Context) ([]string, error) {
 	hashes, err := s.store.ListImageHashes(ctx)
 	if err != nil {

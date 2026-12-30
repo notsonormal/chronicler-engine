@@ -20,7 +20,8 @@ const (
 	GameMissingHeader = "X-Game-Missing"
 )
 
-// Zero fields are omitted from request logs.
+// Safe diagnostic metadata that handlers and middleware attach for the outermost server log
+// wrapper; zero fields are omitted from logs.
 type RequestLog struct {
 	Game   string
 	Reason string
@@ -31,6 +32,7 @@ type requestLogCarrier interface {
 	RequestLog() *RequestLog
 }
 
+// Returns nil when no RequestLog carrier wraps w.
 func RequestLogFor(w http.ResponseWriter) *RequestLog {
 	for w != nil {
 		if c, ok := w.(requestLogCarrier); ok {
@@ -45,7 +47,6 @@ func RequestLogFor(w http.ResponseWriter) *RequestLog {
 	return nil
 }
 
-// Words say what a route does, for the first line of a refusal: "the Action was not sent".
 type Words struct{ Noun, Predicate string }
 
 func (w Words) what() string { return "the " + w.Noun + " " + w.Predicate }
@@ -69,13 +70,13 @@ func Refused(w http.ResponseWriter, words Words, reason, engineLine string) {
 	Fragment(w, http.StatusConflict, reason+", so "+words.what()+".", engineLine)
 }
 
-// Stamper gives the value of the X-Revision header.
 type Stamper interface {
 	Stamp() string
 	StampPost(dialog bool) string
 }
 
-// Reads the stamp on first write so it reflects the handler's own write.
+// The stamp is read when the handler first writes, so it reflects the revision after the
+// handler's own write.
 func StampPosts(ledger Stamper, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
@@ -110,8 +111,9 @@ func (s *stampingWriter) Write(p []byte) (int, error) {
 }
 func (s *stampingWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
-// A browser sends `Origin` and `Sec-Fetch-Site`; a CLI sends neither and passes. `same-site` is
-// refused because a page on another port of the same host is same-site to the browser, not the dashboard.
+// A browser sends `Origin` and `Sec-Fetch-Site`; a command-line client sends neither and passes.
+// `same-site` is refused: a page on another port of the same host is same-site to the browser
+// and not the dashboard.
 func RefuseCrossSite(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && comesFromAnotherSite(r) {

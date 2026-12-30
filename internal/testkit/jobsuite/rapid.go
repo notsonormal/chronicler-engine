@@ -59,7 +59,6 @@ func Rapid(t *testing.T, newEngine Constructor, requireTLC func(testing.TB)) {
 	t.Run("TLC", func(t *testing.T) { checkLogs(t, requireTLC, batch, "rapid") })
 }
 
-// sequence is one random run.
 type sequence struct {
 	rt   *rapid.T
 	bt   *testing.T // the test of the bubble: its context is the one for queries
@@ -143,7 +142,6 @@ func (s *sequence) drain() {
 	}
 }
 
-// full says that the run is as long as the model bound allows.
 func (s *sequence) full() bool {
 	jobs := 0
 	for _, st := range s.w.Rec.Steps() {
@@ -234,9 +232,8 @@ func (s *sequence) act(name string) {
 	}
 }
 
-// release answers one of the held model calls: with its default, with a failure, with a panic.
-// A call that a Stop, a reset or a delete cancelled, and that a plan made ignore the cancel, is
-// still held: its answer is the late answer of R29.
+// A call cancelled by a Stop, reset or delete that ignores the cancel is still held: its answer
+// is the late answer of R29.
 func (s *sequence) release() {
 	held := s.w.Model.Pending("")
 	if len(held) == 0 {
@@ -356,7 +353,6 @@ func (s *sequence) request(name string) func() jobspec.Reply {
 	return nil
 }
 
-// someDraft is a Draft of the last request of the page, or an id that no Draft has.
 func (s *sequence) someDraft(pick int) jobspec.DraftID {
 	chat := s.w.Store.Peek(s.w.PageGame()).Last().Chat
 	if len(chat) == 0 || len(chat[len(chat)-1].Drafts) == 0 || pick == 3 {
@@ -392,7 +388,6 @@ func (s *sequence) pair() {
 	wg.Wait()
 }
 
-// liveGames are the two Games of the run and the Game that a reset made, when stored.
 func (s *sequence) liveGames() []jobspec.GameID {
 	games := append([]jobspec.GameID(nil), s.w.Games[:]...)
 	if active, ok, _ := s.w.Store.Initial(s.bt.Context()); ok && active != games[0] && active != games[1] {
@@ -401,7 +396,6 @@ func (s *sequence) liveGames() []jobspec.GameID {
 	return games
 }
 
-// invariants are what the screen must show in every state, whatever the history.
 func (s *sequence) invariants() {
 	w, rt := s.w, s.rt
 	ctx := s.bt.Context()

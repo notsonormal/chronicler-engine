@@ -330,7 +330,6 @@ func fieldsOf(kv ...any) map[string]any {
 	return out
 }
 
-// Kill parks every later call that the design makes on the test doubles.
 func (w *World) Kill() {
 	w.Store.Kill()
 	w.Model.Kill()

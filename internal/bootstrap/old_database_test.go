@@ -44,6 +44,7 @@ func currentObjectives(game int) string {
 		activeObjectives(game) + " AND json_extract(o.value, '$.state')='current'"
 }
 
+// [docs/specs/games.md] SCENARIO: 59
 func TestAnOlderDatabaseOpensWithItsGamesAndPlays(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -98,6 +99,7 @@ func TestAnOlderDatabaseOpensWithItsGamesAndPlays(t *testing.T) {
 
 	facts := []struct{ query, want string }{
 		{"SELECT group_concat(id || ':' || display_name || ':' || world_key, '|') FROM (SELECT * FROM games ORDER BY id)", "1:Cafe Run:the_pk_girl|2:Last Objective Run:the_pk_girl|3:Edited Copy Run:the_pk_girl_edited|4:Player World Run:riders_rest|5:Redmist Retry Run:redmist_estate"},
+		{"SELECT group_concat(DISTINCT allow_room_change) FROM games", "0"},
 		{"SELECT group_concat(game_id || ':' || active_swipe_index, '|') FROM (SELECT game_id, active_swipe_index FROM messages WHERE kind='opening_narration' ORDER BY game_id)", "1:3|2:2|3:0|4:0|5:1"},
 		{"SELECT text FROM swipes WHERE message_id=(SELECT id FROM messages WHERE game_id=1 AND kind='opening_narration') AND idx=3", "The opening again, briefly."},
 		{"SELECT instr(text, 'Early morning. Yes, things are not right.') FROM swipes WHERE message_id=(SELECT id FROM messages WHERE game_id=2 AND kind='opening_narration') AND idx=2", "1"},
@@ -163,6 +165,10 @@ func TestAnOlderDatabaseOpensWithItsGamesAndPlays(t *testing.T) {
 	if !slices.Contains(worldCols, "story_frame") || !slices.Contains(worldCols, "writing_style") {
 		t.Fatalf("migrated worlds columns missing expected fields: %v", worldCols)
 	}
+	gameCols := tableColumns(ctx, t, db, "games")
+	if !slices.Contains(gameCols, "allow_room_change") {
+		t.Fatalf("migrated games columns missing allow_room_change: %v", gameCols)
+	}
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -189,6 +195,9 @@ func TestAnOlderDatabaseOpensWithItsGamesAndPlays(t *testing.T) {
 		}
 		if !strings.Contains(body, `data-status="idle"`) || strings.Contains(body, "failure-banner-role") {
 			t.Errorf("screen of Game %d is not idle without a failure", id)
+		}
+		if !strings.Contains(body, `class="room-name"`) || strings.Contains(body, `room-btn`) || strings.Contains(body, "Change Room") {
+			t.Errorf("screen of old Game %d does not show the Room name as plain text: %s", id, body)
 		}
 		command := fmt.Sprintf("Look around in Game %d.", id)
 		code, body = request(t, "POST", srv.URL+"/action", url.Values{"command": {command}})

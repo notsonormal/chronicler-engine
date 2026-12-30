@@ -2,9 +2,6 @@ import type { Page } from "@playwright/test";
 import { isLightpanda } from "./lightpanda";
 
 /**
- * Answers yes to the confirm dialogs of the page from now on, or with `once` to the next one
- * only. The list that it gives fills with the message of each dialog.
- *
  * Lightpanda never holds a dialog open: the answer is set before the dialog opens, with a
  * command of its own, and `dialog.accept()` fails there.
  */

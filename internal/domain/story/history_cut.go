@@ -6,7 +6,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// KeptAfterCutPercent is the share of History space retained when a cut triggers.
 const KeptAfterCutPercent = 75
 
 // HistoryBlock is one contiguous half-open range [Start, End) of dropped history indices.
@@ -15,7 +14,6 @@ type HistoryBlock struct {
 	End   int
 }
 
-// HistoryCut records how history was trimmed to fit a History space.
 type HistoryCut struct {
 	historySpace int
 	messageCount int
@@ -23,8 +21,6 @@ type HistoryCut struct {
 	blocks       []HistoryBlock
 }
 
-// CutHistory walks entryTokens in order and drops the oldest Messages down to 75% of
-// historySpace whenever the kept total exceeds historySpace.
 func CutHistory(entryTokens []int, historySpace int) HistoryCut {
 	if historySpace < 0 {
 		historySpace = 0
@@ -72,7 +68,6 @@ func (c *HistoryCut) DropUntilFits(fits func(keptFrom int) bool) {
 	c.blocks = append(c.blocks, HistoryBlock{Start: blockStart, End: fittingFrom})
 }
 
-// ClampKeptFrom caps KeptFrom so no Message past maxKeptFrom leaves the prompt.
 func (c *HistoryCut) ClampKeptFrom(maxKeptFrom int) {
 	if maxKeptFrom < 0 {
 		maxKeptFrom = 0
@@ -94,21 +89,18 @@ func (c *HistoryCut) ClampKeptFrom(maxKeptFrom int) {
 	c.blocks = kept
 }
 
-// KeptFrom returns the index of the first kept Message.
 func (c HistoryCut) KeptFrom() int { return c.keptFrom }
 
-// HistorySpace returns the History space used to plan the cut.
 func (c HistoryCut) HistorySpace() int { return c.historySpace }
 
 // Blocks returns the dropped blocks, oldest first, covering [0, KeptFrom) with no gap.
 func (c HistoryCut) Blocks() []HistoryBlock { return slices.Clone(c.blocks) }
 
-// LeavingMessages is a non-empty slice of story Rows in story order leaving the history.
+// A non-empty slice of story Rows in story order leaving the history.
 type LeavingMessages struct {
 	rows []Row
 }
 
-// NewLeavingMessages wraps rows when non-empty.
 func NewLeavingMessages(rows []Row) (LeavingMessages, bool) {
 	if len(rows) == 0 {
 		return LeavingMessages{}, false
@@ -116,13 +108,10 @@ func NewLeavingMessages(rows []Row) (LeavingMessages, bool) {
 	return LeavingMessages{rows: rows}, true
 }
 
-// Rows returns the leaving Messages in story order.
 func (l LeavingMessages) Rows() []Row { return l.rows }
 
-// Oldest returns the id of the first leaving Message.
 func (l LeavingMessages) Oldest() ident.MessageID { return l.rows[0].ID }
 
-// Newest returns the id of the last leaving Message.
 func (l LeavingMessages) Newest() ident.MessageID { return l.rows[len(l.rows)-1].ID }
 
 // WriterCalls splits the uncovered Messages dropped by cut into consecutive story-memory writer

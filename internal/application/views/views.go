@@ -15,6 +15,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/roommap"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
@@ -44,6 +45,7 @@ func NewReader(store ports.Store, engine jobspec.Engine) *Reader {
 	return &Reader{store: store, engine: engine}
 }
 
+// The environment reader supplies the API key availability warnings in Settings.
 func (r *Reader) WithEnv(env calls.Env) *Reader {
 	r.env = env
 	return r
@@ -101,8 +103,8 @@ func (r *Reader) pending(ctx context.Context, id ident.GameID, msgs []story.Mess
 
 type Header struct{ Line string }
 
-// Falls back to a placeholder line instead of failing so a missing or unreadable Game never
-// blocks the rest of the screen.
+// Falls back to a short line when there is no Game or it cannot be read, so the rest of the
+// screen still loads.
 func (r *Reader) Header(ctx context.Context, game *ident.GameID, missing bool) Header {
 	if game == nil {
 		if missing {
@@ -149,7 +151,8 @@ type PendingInput struct {
 type StoryLog struct {
 	GameID           ident.GameID
 	WorldDescription string // Markdown source, empty for none
-	CurrentRoomName  string
+	CurrentRoomName  string // empty when the last Message's Room is unknown
+	AllowRoomChange  bool
 	Entries          []Entry
 	IsBusy           bool
 	WritesMemory     bool
@@ -208,6 +211,7 @@ func (r *Reader) StoryLog(ctx context.Context, id ident.GameID) (StoryLog, error
 	if len(roomNames) > 0 {
 		view.CurrentRoomName = roomNames[len(roomNames)-1]
 	}
+	view.AllowRoomChange = game.Settings.AllowRoomChange
 	headers := story.RoomHeaders(roomNames)
 	for i, msg := range msgs {
 		sw := activeSwipe(msg)
@@ -263,6 +267,7 @@ type Sidebar struct {
 	RoomImage  string
 	RoomName   string
 	Characters []Portrait
+	RoomMap    roommap.Map
 }
 
 func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) {
@@ -291,7 +296,11 @@ func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) 
 	if !ok {
 		return Sidebar{}, errors.New("the current Room is not in the map: " + string(state.CurrentRoomID))
 	}
-	out := Sidebar{RoomImage: room.ImagePath, RoomName: room.Name}
+	states := make([]story.SwipeState, 0, len(msgs))
+	for _, msg := range msgs {
+		states = append(states, activeSwipe(msg).State)
+	}
+	out := Sidebar{RoomImage: room.ImagePath, RoomName: room.Name, RoomMap: roommap.Build(w, states)}
 	if out.RoomImage == "" {
 		out.RoomImage = w.DefaultRoomImage
 	}
@@ -307,7 +316,6 @@ func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) 
 
 type OptionsDock struct {
 	Options []string
-	IsBusy  bool
 	Failure *failure.Failure
 }
 
@@ -319,11 +327,11 @@ func (r *Reader) OptionsDock(ctx context.Context, id ident.GameID) (OptionsDock,
 	if err != nil {
 		return OptionsDock{}, err
 	}
-	return OptionsDock{
-		Options: dock.Offered,
-		IsBusy:  r.status(ctx, id).SendHeld,
-		Failure: dock.Failure,
-	}, nil
+	out := OptionsDock{Failure: dock.Failure}
+	if !r.status(ctx, id).SendHeld {
+		out.Options = dock.Offered
+	}
+	return out, nil
 }
 
 type StatusKind int
@@ -395,6 +403,7 @@ func (r *Reader) AutoplayStopShown(ctx context.Context, id ident.GameID) bool {
 	return r.status(ctx, id).State == jobspec.StatusAutoplay
 }
 
+// The newest call of a Role, as the failure banner and Settings panel read it.
 type RoleHealth struct {
 	Role         failure.Role
 	HasCalls     bool
@@ -418,6 +427,7 @@ func (h RoleHealth) Summary() string {
 	return b.String()
 }
 
+// Returns the health of every Role in failure.AllRoles order.
 func (r *Reader) RoleHealthAll(ctx context.Context) ([]RoleHealth, error) {
 	newest, err := r.store.NewestPerRole(ctx)
 	if err != nil {
@@ -436,8 +446,8 @@ func (r *Reader) RoleHealthAll(ctx context.Context) ([]RoleHealth, error) {
 	return all, nil
 }
 
-// Returns every Role when any newest call failed so the Details disclosure shows the healthy
-// ones too.
+// Empty while no Role's newest call failed. When one failed, it lists every Role, so the
+// Details show the healthy ones too.
 func (r *Reader) FailureBanner(ctx context.Context) ([]RoleHealth, error) {
 	all, err := r.RoleHealthAll(ctx)
 	if err != nil {

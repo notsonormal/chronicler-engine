@@ -279,7 +279,7 @@ func TestControlsAndStatusReflectBusyAndAutoplayStates(t *testing.T) {
 	}
 }
 
-func TestOptionsDockReadsOfferedFailureAndSendHeld(t *testing.T) {
+func TestOptionsDockShowsOptionsOnlyWhenSendIsFreeAndKeepsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	store, err := memstore.Open(ports.Options{Shipped: memstore.SampleShipped(), Clock: clock{}.Now})
@@ -307,13 +307,16 @@ func TestOptionsDockReadsOfferedFailureAndSendHeld(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dock.IsBusy || len(dock.Options) != 2 || dock.Failure == nil || dock.Failure.Line != "Options failed" {
-		t.Fatalf("dock = %+v", dock)
+	if len(dock.Options) != 2 || dock.Failure == nil || dock.Failure.Line != "Options failed" {
+		t.Fatalf("idle dock = %+v", dock)
 	}
 	eng.status[id] = jobspec.Status{State: jobspec.StatusThinking, Busy: true, SendHeld: true}
 	dock, err = reader.OptionsDock(ctx, id)
-	if err != nil || !dock.IsBusy {
-		t.Fatalf("busy dock = %+v %v", dock, err)
+	if err != nil {
+		t.Fatalf("busy dock error = %v", err)
+	}
+	if len(dock.Options) != 0 || dock.Failure == nil || dock.Failure.Line != "Options failed" {
+		t.Fatalf("busy dock = %+v, want no Options and the stored failure", dock)
 	}
 }
 
@@ -369,7 +372,6 @@ func TestRoleHealthAllAndConnectionsDegradedScope(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	// Fresh state: no calls recorded for any Role.
 	all, err := f.reader.RoleHealthAll(ctx)
 	if err != nil || len(all) != len(failure.AllRoles) {
 		t.Fatalf("RoleHealthAll = (%+v, %v)", all, err)
@@ -384,7 +386,6 @@ func TestRoleHealthAllAndConnectionsDegradedScope(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The Roles with a row on the Connections sub-tab.
 		var rows []string
 		for _, r := range panel.Roles {
 			rows = append(rows, r.Role)
@@ -398,7 +399,6 @@ func TestRoleHealthAllAndConnectionsDegradedScope(t *testing.T) {
 		t.Fatal("fresh state should not mark Connections degraded")
 	}
 
-	// Trigger failure raises banner but leaves Connections marker clean.
 	if _, err := f.store.RecordCall(ctx, story.LLMMessage{
 		Role: failure.Trigger, Kind: story.CallEvent, Provider: "Mock", Model: "m1", Error: "boom",
 	}); err != nil {
@@ -411,7 +411,6 @@ func TestRoleHealthAllAndConnectionsDegradedScope(t *testing.T) {
 		t.Fatalf("expected failure banner for Trigger: %+v %v", banner, err)
 	}
 
-	// Narrator failure marks Connections degraded and formats summary.
 	if _, err := f.store.RecordCall(ctx, story.LLMMessage{
 		Role: failure.Narrator, Kind: story.CallNarration, Provider: "Mock", Model: "m2", Error: "timeout",
 	}); err != nil {
@@ -447,7 +446,6 @@ func TestRewritePanelPendingRequiresDraftJob(t *testing.T) {
 	}
 
 	jid := f.game
-	// Non-Draft Job (Action/Retry/Impersonate) paused in StepWrite with LabelMemory must not show Writing.
 	f.engine.status[jid] = jobspec.Status{
 		State: jobspec.StatusThinking, Step: jobspec.StepWrite, Label: jobspec.LabelMemory, Busy: true, SendHeld: true, Draft: false,
 	}
@@ -459,7 +457,6 @@ func TestRewritePanelPendingRequiresDraftJob(t *testing.T) {
 		t.Fatalf("non-draft memory step RewritePanel = %+v, want Writing=false NoDraft=true", panel.Requests)
 	}
 
-	// Draft Job paused in StepWrite with LabelMemory must show Writing.
 	f.engine.status[jid] = jobspec.Status{
 		State: jobspec.StatusThinking, Step: jobspec.StepWrite, Label: jobspec.LabelMemory, Busy: true, SendHeld: true, Draft: true,
 	}

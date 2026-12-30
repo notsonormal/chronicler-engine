@@ -1,5 +1,4 @@
-// Package datafiles reads the authored data folder (`data/`) into domain values. It
-// only reads: the store serves what it read beside the player's own copies.
+// Package datafiles reads the authored data folder (`data/`) into domain values.
 package datafiles
 
 import (
@@ -17,14 +16,12 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// manifest is `world.json`: the World and the names of the files that hold the rest of it.
 type manifest struct {
 	world.World
 	MapFile       string `json:"map_file"`
 	CharactersDir string `json:"characters_dir"`
 }
 
-// mapFile matches `map.json`, which nests the Regions under `overworld`.
 type mapFile struct {
 	Overworld world.Map `json:"overworld"`
 }
@@ -240,7 +237,7 @@ func subdirs(fsys fs.FS, dir string) ([]string, error) {
 	return names, nil
 }
 
-// jsonFiles lists the `.json` files of a folder, sorted. A missing folder is empty.
+// A missing folder yields no files and no error.
 func jsonFiles(fsys fs.FS, dir string) ([]string, error) {
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {

@@ -15,8 +15,7 @@ type runPlan struct {
 	settings jobspec.Settings
 }
 
-// runGoesOn says whether rn still holds the Game and may start its next Job. It ends a run whose
-// budget is spent. Caller holds e.mu.
+// Also ends a run whose budget is spent. Caller holds e.mu.
 func (e *Engine) runGoesOn(g *gameState, rn *run) bool {
 	if e.closed || g.gone || g.run != rn || len(g.live) > 0 {
 		return false
@@ -30,8 +29,8 @@ func (e *Engine) runGoesOn(g *gameState, rn *run) bool {
 	return true
 }
 
-// runStep accepts the next Job of a run or ends it (R23, R23a). It acts only while rn still
-// holds the Game and no Job is live, so a stopped run never acts (R23b).
+// Acts only while rn still holds the Game and no Job is live, so a stopped run never acts
+// (R23b).
 func (e *Engine) runStep(g *gameState, rn *run) {
 	e.mu.Lock()
 	goesOn := e.runGoesOn(g, rn)
@@ -127,7 +126,7 @@ func (e *Engine) readRunPlan(g *gameState) (plan runPlan, failLine *jobspec.Fail
 	return plan, nil
 }
 
-// runFails ends the run whose accept cannot read a record, with that line (R23a). Caller holds e.mu.
+// Caller holds e.mu.
 func (e *Engine) runFails(g *gameState, line *jobspec.FailureLine) {
 	e.log.Error("job failed", "game", g.id.String(), "job", "", "step", "accept", "failure", string(line.Kind), "error_line", line.Line)
 	_ = e.update(e.root, g, func(tx jobspec.Tx) error { return tx.SetFailure(e.root, g.id, line) })

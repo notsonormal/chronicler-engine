@@ -180,8 +180,8 @@ func (s *memStore) CardChanges(_ context.Context, id ident.GameID) ([]story.Card
 	return s.games.CardChanges(id)
 }
 
-// SetLegacyGamePresets writes a Game's Narrator Mode and preset bundle directly without checking
-// preset existence or compatibility, modeling a pre-existing database row.
+// Writes the Game's Narrator Mode and presets without checking that the presets exist or fit,
+// modeling a pre-existing database row.
 func SetLegacyGamePresets(st ports.Store, id ident.GameID, mode world.NarratorMode, bundle settings.ModePresetBundle) error {
 	ms, ok := st.(*memStore)
 	if !ok {

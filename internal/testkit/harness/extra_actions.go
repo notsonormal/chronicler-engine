@@ -72,7 +72,6 @@ func (a *App) RequestTexts(kind string) []string {
 	return out
 }
 
-// RequestText joins every message of one call, in order.
 func RequestText(req ports.ModelRequest) string {
 	parts := make([]string, len(req.Messages))
 	for i, m := range req.Messages {
@@ -81,14 +80,13 @@ func RequestText(req ports.ModelRequest) string {
 	return strings.Join(parts, "\n\n")
 }
 
-// Last is the newest Message of the Game.
 func (a *App) Last() story.Row {
 	a.T.Helper()
 	rows := a.Rows()
 	return rows[len(rows)-1]
 }
 
-// PutState replaces the state of the opening Message, before the first Action.
+// Replaces the state of the opening Message.
 func (a *App) PutState(edit func(*story.SwipeState)) {
 	a.T.Helper()
 	opening := a.Rows()[0]

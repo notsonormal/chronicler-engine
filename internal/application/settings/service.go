@@ -186,6 +186,7 @@ func (s *Service) UpdateConnection(ctx context.Context, id ident.ConnectionID, i
 	return replacement, nil
 }
 
+// Optional Impersonate and Options slots naming id are cleared atomically by the store.
 func (s *Service) DeleteConnection(ctx context.Context, id ident.ConnectionID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -204,6 +205,7 @@ func (s *Service) DeleteConnection(ctx context.Context, id ident.ConnectionID) e
 	return s.store.DeleteConnection(ctx, id)
 }
 
+// Only an optional slot can be emptied.
 func (s *Service) setSlot(ctx context.Context, id ident.ConnectionID, optional bool, assign func(*settings.ConnectionSlots, ident.ConnectionID)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -230,12 +232,14 @@ func (s *Service) SetQuantifier(ctx context.Context, id ident.ConnectionID) erro
 	})
 }
 
+// An empty id empties the slot, which means the Quantifier Connection.
 func (s *Service) SetObjectiveCheck(ctx context.Context, id ident.ConnectionID) error {
 	return s.setSlot(ctx, id, true, func(slots *settings.ConnectionSlots, cid ident.ConnectionID) {
 		slots.ObjectiveCheck = cid
 	})
 }
 
+// Unrecognized or empty values are refused with ErrInvalidInput rather than defaulting.
 func (s *Service) SetTextCheckMode(ctx context.Context, raw string) error {
 	mode, err := settings.ParseTextCheckMode(raw)
 	if err != nil {
@@ -277,8 +281,8 @@ func (s *Service) PurgeStoredPrompts(ctx context.Context) (int, error) {
 	return s.store.PurgeLLMPrompts(ctx, calls.SafeErrorText)
 }
 
-// Lives here rather than in catalogue so every Settings change takes s.mu; the other setters
-// rewrite the whole record they read.
+// It is here, and not with the presets, because every change of the Settings must take the same
+// lock: the others write back the whole record that they read.
 func (s *Service) SetModeDefault(ctx context.Context, mode world.NarratorMode, presetID ident.PresetID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

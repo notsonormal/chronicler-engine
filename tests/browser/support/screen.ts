@@ -1,13 +1,12 @@
 import { expect, type BrowserContext, type Locator, type Page, type Request, type Route } from "@playwright/test";
 import type { Engine } from "./engine";
 
-/** The parts that the header, the failure banner and the Game tab name in a GET /screen. */
 export const GAME_TAB_PARTS = [
   "header",
   "failure-banner",
   "story-log",
-  "visual-sidebar",
   "options-dock",
+  "visual-sidebar",
   "more-actions-control",
   "autoplay-start-control",
   "send-control",
@@ -146,7 +145,6 @@ export async function pollUntilVisible(page: Page, locator: Locator): Promise<vo
 }
 
 /**
- * Polls askNow until #status-display shows Ready and no send of the page waits.
  * The status reads Ready before a send has its answer too, and the load that follows the
  * answer can show the Job still running, so only a later ask ends the wait.
  */
@@ -161,16 +159,20 @@ export async function pollUntilReady(page: Page): Promise<void> {
     .toBe("Ready, idle");
 }
 
-/** Waits until each send of the page has its answer and no Job runs for it. */
 export async function waitForSendsDone(page: Page): Promise<void> {
   await expect(page.locator("#action-area")).toHaveAttribute("data-state", "idle");
+}
+
+// `textContent` alone waits for a missing element, and then nothing asks for the load that brings it.
+async function textIfPresent(locator: Locator): Promise<string> {
+  return (await locator.count()) === 0 ? "" : ((await locator.textContent()) ?? "");
 }
 
 export async function pollUntilContainText(page: Page, locator: Locator, text: string): Promise<void> {
   await expect
     .poll(async () => {
       await askNow(page);
-      return (await locator.textContent()) ?? "";
+      return textIfPresent(locator);
     }, POLL)
     .toContain(text);
 }
@@ -179,7 +181,7 @@ export async function pollUntilNonEmptyText(page: Page, locator: Locator): Promi
   await expect
     .poll(async () => {
       await askNow(page);
-      return ((await locator.textContent()) ?? "").trim();
+      return (await textIfPresent(locator)).trim();
     }, POLL)
     .not.toBe("");
 }
@@ -192,7 +194,6 @@ export async function bumpRevision(page: Page, engine: Engine): Promise<void> {
   expect(res.ok()).toBe(true);
 }
 
-/** Holds matching requests until released (or fulfilled with a custom outcome). */
 export function holdRoutes(
   page: Page,
   urlPattern: string | RegExp,

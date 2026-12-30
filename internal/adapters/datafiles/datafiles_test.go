@@ -22,7 +22,7 @@ func TestLoadsTheShippedData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(data.Worlds) != 3 || len(data.Presets) != 9 || len(data.Personas) != 4 {
+	if len(data.Worlds) != 3 || len(data.Presets) != 10 || len(data.Personas) != 4 {
 		t.Fatalf("worlds %d, presets %d, personas %d", len(data.Worlds), len(data.Presets), len(data.Personas))
 	}
 	deathFlag := data.Worlds[0]
@@ -73,7 +73,7 @@ func TestLoadShippedLoadsAllSections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(shipped.Worlds) != 3 || len(shipped.Characters) != 25 || len(shipped.Personas) != 4 || len(shipped.Presets) != 9 {
+	if len(shipped.Worlds) != 3 || len(shipped.Characters) != 25 || len(shipped.Personas) != 4 || len(shipped.Presets) != 10 {
 		t.Fatalf("worlds=%d chars=%d personas=%d presets=%d",
 			len(shipped.Worlds), len(shipped.Characters), len(shipped.Personas), len(shipped.Presets))
 	}
@@ -383,7 +383,7 @@ func TestShippedPresetsRenderStoryFrameAndWritingStyle(t *testing.T) {
 		}
 
 		if p.Type == preset.System {
-			tensePos := strings.Index(writingStyle, "tense narrative prose.")
+			tensePos := strings.Index(writingStyle, " tense")
 			plainPos := strings.Index(writingStyle, "The narrator is plain")
 			worldPos := strings.Index(writingStyle, "<WorldWritingStyle>")
 			if tensePos < 0 || plainPos < tensePos || worldPos < plainPos {
@@ -391,8 +391,8 @@ func TestShippedPresetsRenderStoryFrameAndWritingStyle(t *testing.T) {
 			}
 		}
 	}
-	if count != 8 {
-		t.Fatalf("checked %d shipped system, impersonate, options, and Objective check presets, want 8", count)
+	if count != 9 {
+		t.Fatalf("checked %d shipped system, impersonate, options, and Objective check presets, want 9", count)
 	}
 }
 
@@ -528,5 +528,136 @@ func TestLoadShippedDirsRejectsMissingOrNonDirectoryPath(t *testing.T) {
 	}
 	if _, err := datafiles.LoadShippedDirs([]string{filePath}); err == nil || !strings.Contains(err.Error(), filePath) {
 		t.Fatalf("file path error = %v, want path %q", err, filePath)
+	}
+}
+
+func TestLoadsHiddenPlacesAndObjectivePlace(t *testing.T) {
+	t.Parallel()
+	fsys := fstest.MapFS{
+		"worlds/a/world.json": {Data: []byte(`{"id":"a","name":"A","map_file":"map.json"}`)},
+		"worlds/a/map.json": {Data: []byte(`{"overworld":{"id":"m","name":"M","regions":[
+			{"id":"r","name":"R","hidden":true,"travel_room":"a","travel_directions":{"s":"west"},"rooms":[
+				{"id":"a","name":"A","description":"A.","exits":{}},
+				{"id":"b","name":"B","description":"B.","exits":{},"hidden":true}
+			]}
+		]}}`)},
+		"worlds/a/objectives.json": {Data: []byte(`[{"key":"o","direction":"D.","place":"r","shows":["a"]}]`)},
+		"settings.json":            {Data: []byte(`{}`)},
+		"prompt_presets/x/p.json":  {Data: []byte(`{"id":"p","name":"P","preset_type":"System"}`)},
+	}
+	shipped, err := datafiles.LoadShipped(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	region := shipped.Worlds[0].Map.Regions[0]
+	if !region.Hidden || !region.Rooms[1].Hidden || region.Rooms[0].Hidden {
+		t.Fatalf("region = %+v", region)
+	}
+	if region.TravelRoom != "a" || region.TravelDirections["s"] != "west" {
+		t.Fatalf("region = %+v", region)
+	}
+	if got := shipped.Worlds[0].Objectives[0]; got.Place != "r" || !slices.Equal(got.Shows, []ident.RoomID{"a"}) {
+		t.Fatalf("Objective = %+v", got)
+	}
+}
+
+func TestShippedPlacesAndTravelRoomsExistAndRegionsShareNoIdWithRooms(t *testing.T) {
+	t.Parallel()
+	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range shipped.Worlds {
+		regions := map[string]bool{}
+		rooms := map[string]bool{}
+		for _, r := range w.Map.Regions {
+			regions[string(r.ID)] = true
+			for _, rm := range r.Rooms {
+				rooms[string(rm.ID)] = true
+			}
+		}
+		for id := range rooms {
+			if regions[id] {
+				t.Errorf("World %s names both a Region and a Room %q", w.Key, id)
+			}
+		}
+		for _, r := range w.Map.Regions {
+			if r.TravelRoom != "" && !rooms[string(r.TravelRoom)] {
+				t.Errorf("World %s Region %s travel Room %q does not exist", w.Key, r.ID, r.TravelRoom)
+			}
+			for to := range r.TravelDirections {
+				if !regions[string(to)] {
+					t.Errorf("World %s Region %s has a direction to %q, which is not a Region", w.Key, r.ID, to)
+				}
+			}
+		}
+		for _, o := range w.Objectives {
+			if o.Place != "" && !regions[o.Place] && !rooms[o.Place] {
+				t.Errorf("World %s Objective %s place %q is not a Room or Region", w.Key, o.Key, o.Place)
+			}
+			for _, id := range o.Shows {
+				if !rooms[string(id)] {
+					t.Errorf("World %s Objective %s shows %q, which is not a Room", w.Key, o.Key, id)
+				}
+			}
+		}
+	}
+}
+
+func TestThePKGirlHidesPlacesAndNamesThePlacesOfItsObjectives(t *testing.T) {
+	t.Parallel()
+	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pk world.World
+	for _, w := range shipped.Worlds {
+		if w.Key == "the_pk_girl" {
+			pk = w
+		}
+	}
+	for _, r := range pk.Map.Regions {
+		wantRegionHidden := r.ID != "majesty_mall"
+		if r.Hidden != wantRegionHidden {
+			t.Errorf("Region %s hidden = %v, want %v", r.ID, r.Hidden, wantRegionHidden)
+		}
+		for _, rm := range r.Rooms {
+			wantRoomHidden := rm.ID == "womens_clothing" || rm.ID == "game_center" || rm.ID == "front_entrance"
+			if rm.Hidden != wantRoomHidden {
+				t.Errorf("Room %s hidden = %v, want %v", rm.ID, rm.Hidden, wantRoomHidden)
+			}
+		}
+	}
+	wantPlaces := map[ident.ObjectiveKey]string{
+		"the_helicopter": "mall_front", "the_chase": "langston_bridge",
+		"away_from_the_grey_building": "monikas_house", "ethan_and_rosa": "ethans_building",
+		"the_plaza": "plaza_district", "home_for_dinner": "monikas_house",
+		"the_valley_road": "wautomec_valley", "the_roof": "top_of_the_silo",
+	}
+	for _, o := range pk.Objectives {
+		if o.Place != wantPlaces[o.Key] {
+			t.Errorf("Objective %s place = %q, want %q", o.Key, o.Place, wantPlaces[o.Key])
+		}
+		delete(wantPlaces, o.Key)
+	}
+	if len(wantPlaces) != 0 {
+		t.Errorf("missing Objectives: %v", wantPlaces)
+	}
+	for _, key := range []string{"death_flag", "redmist_estate"} {
+		for _, w := range shipped.Worlds {
+			if w.Key != ident.WorldKey(key) {
+				continue
+			}
+			for _, r := range w.Map.Regions {
+				if r.Hidden {
+					t.Errorf("%s Region %s is hidden", key, r.ID)
+				}
+				for _, rm := range r.Rooms {
+					if rm.Hidden {
+						t.Errorf("%s Room %s is hidden", key, rm.ID)
+					}
+				}
+			}
+		}
 	}
 }

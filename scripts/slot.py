@@ -27,7 +27,7 @@ STATUS_EVERY_SECS = 30.0
 
 
 class _Tick(Exception):
-    """The status timer fired while the lock call was blocked."""
+    pass
 
 
 class Slot:

@@ -49,6 +49,7 @@ type GameSettingsForm struct {
 	ModeDescription      string
 	Perspectives, Tenses []ChoiceOption
 	OptionsAlwaysOn      bool
+	AllowRoomChange      bool
 	AuthorsNote          string
 	System, Quantifier   []PresetOption
 	ObjectiveCheck       []PresetOption
@@ -189,6 +190,7 @@ func (r *Reader) GameSettingsForm(ctx context.Context, id ident.GameID) (GameSet
 		Perspectives:    choices(story.Perspectives, world.Perspective(v.Perspective), story.PerspectiveLabel, nil),
 		Tenses:          choices(story.Tenses, world.Tense(v.Tense), story.TenseLabel, nil),
 		OptionsAlwaysOn: v.OptionsAlwaysOn,
+		AllowRoomChange: g.Settings.AllowRoomChange,
 		AuthorsNote:     g.Settings.AuthorsNote,
 		System:          presetOptions(presets, preset.System, mode, v.System),
 		Quantifier:      presetOptions(presets, preset.Quantifier, mode, v.Quantifier),

@@ -37,7 +37,8 @@ type Service struct {
 	log   *slog.Logger
 }
 
-// Pass a non-nil CreateGuard whenever Game creation must serialize against running Jobs; a nil log discards.
+// Pass a non-nil CreateGuard (implemented by *jobs.Engine) whenever Game creation must
+// serialize against running Jobs. A nil log discards.
 func New(store ports.Store, clock ports.Clock, guard CreateGuard, log *slog.Logger) *Service {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
@@ -45,6 +46,7 @@ func New(store ports.Store, clock ports.Clock, guard CreateGuard, log *slog.Logg
 	return &Service{store: store, clock: clock, guard: guard, log: log}
 }
 
+// When text contains no `{{user}}` placeholder, no store read is performed.
 func (s *Service) ExpandUser(ctx context.Context, id ident.GameID, text string) (string, error) {
 	if !strings.Contains(text, "{{user}}") {
 		return text, nil

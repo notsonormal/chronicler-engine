@@ -30,7 +30,6 @@ func (a active) Exists(_ context.Context, id ident.GameID) (bool, error) {
 	return a.ok && id == a.id, nil
 }
 
-// do sends one request to "/".
 func do(h http.Handler, method string, headers map[string]string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, "/", nil)
 	for k, v := range headers {

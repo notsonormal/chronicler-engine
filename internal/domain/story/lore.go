@@ -8,7 +8,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// Keys returns all loaded entry keys in deterministic LoadedEntryKey order.
 func (l LoadedEntries) Keys() []world.LoadedEntryKey {
 	keys := make([]world.LoadedEntryKey, 0, len(l.Characters)+len(l.Lore))
 	for id := range l.Characters {
@@ -21,7 +20,6 @@ func (l LoadedEntries) Keys() []world.LoadedEntryKey {
 	return keys
 }
 
-// Get returns the Message id anchoring key, if present.
 func (l LoadedEntries) Get(key world.LoadedEntryKey) (ident.MessageID, bool) {
 	if key.Kind == world.EntryCharacter {
 		id, ok := l.Characters[key.CharacterID]
@@ -31,7 +29,6 @@ func (l LoadedEntries) Get(key world.LoadedEntryKey) (ident.MessageID, bool) {
 	return id, ok
 }
 
-// RecordIfAbsent anchors key at atMessage only when key has no existing anchor.
 func (l *LoadedEntries) RecordIfAbsent(key world.LoadedEntryKey, atMessage ident.MessageID) {
 	if _, exists := l.Get(key); exists {
 		return
@@ -39,7 +36,6 @@ func (l *LoadedEntries) RecordIfAbsent(key world.LoadedEntryKey, atMessage ident
 	l.SetAnchor(key, atMessage)
 }
 
-// SetAnchor writes or updates the Message id anchoring key.
 func (l *LoadedEntries) SetAnchor(key world.LoadedEntryKey, atMessage ident.MessageID) {
 	if key.Kind == world.EntryCharacter {
 		if l.Characters == nil {
@@ -54,8 +50,6 @@ func (l *LoadedEntries) SetAnchor(key world.LoadedEntryKey, atMessage ident.Mess
 	l.Lore[key.LoreKey] = atMessage
 }
 
-// RecordMatchesAt scans text for keyed entries in lorebook and records any newly matched entry
-// anchored at atMessage without replacing earlier anchors.
 func (l *LoadedEntries) RecordMatchesAt(lorebook world.Lorebook, characters []world.Character, text string, atMessage ident.MessageID) {
 	if strings.TrimSpace(text) == "" {
 		return

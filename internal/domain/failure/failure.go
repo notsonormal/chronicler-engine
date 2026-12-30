@@ -12,8 +12,7 @@ type Failure struct {
 	Raw string `json:"raw"`
 }
 
-// Kind is the cause of a failed Job. Each Kind has its own line, so the player reads what
-// to do and not a stack of text.
+// Each Kind has its own line, so the player reads what to do and not a stack of text.
 type Kind int
 
 const (
