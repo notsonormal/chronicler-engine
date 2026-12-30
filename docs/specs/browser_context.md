@@ -2,7 +2,7 @@
 
 Endpoint: browser DOM.
 
-The **Context** tab sits beside the Game tab and loads the `context` screen part (`docs/specs/context.md`). It displays a read-only forecast of the next narrator prompt for the tab's active Game.
+The **Context** tab sits beside the Game tab and loads the `context` screen part (`docs/specs/context.md`, `docs/specs/context_sent.md`). It provides a read-only segmented mode switch between **Next prompt** (forecast of the next narrator prompt) and **Last prompt sent** (the prompt that wrote the active Swipe of the last Narration Message) for the tab's active Game.
 
 ## Scenarios
 
@@ -63,4 +63,56 @@ Given two saved Games G1 and G2 open in two tabs
 When each tab opens the Context tab
 Then each tab renders only its own Game's Display name and Context items
 And at 1280px, 768px, and 375px viewport widths the Context panel fits without horizontal page overflow
+```
+
+#### Scenario 7: Switching between Next prompt and Last prompt sent displays call metadata and resets slices
+
+```gherkin
+Given a Game with a Narration reply linked to an LLM call carrying provider token counts
+When the player opens the Context tab and switches to Last prompt sent
+Then GET /screen requests context with context_mode=sent
+And the Context panel displays the call's provider, model, timestamp, and provider token counts alongside the seven category segments
+And switching between Next prompt and Last prompt sent resets the selected slice to Characters & Persona and closes open disclosures
+```
+
+#### Scenario 8: Changing a Character card after a call keeps the old text in Last prompt sent and marks Changed since call
+
+```gherkin
+Given a Game with a Narration reply linked to an LLM call
+When the player changes a Character card via a Player change
+And opens Context in Last prompt sent mode
+Then Last prompt sent still shows the old Character card text and marks that item as "Changed since call"
+And Next prompt shows the updated Character card text
+```
+
+#### Scenario 9: Retry and switching back to Swipe 0 shows Swipe 0's sent prompt
+
+```gherkin
+Given a Game with a Narration Message having Swipe 0 and a Retry Swipe 1
+When the player switches back to Swipe 0 and views Context in Last prompt sent mode
+Then Last prompt sent displays the prompt that wrote Swipe 0 rather than Swipe 1
+```
+
+#### Scenario 10: Edited replies show the linked call with an edited notice in Last prompt sent
+
+```gherkin
+Given a Game whose last Narration reply was edited by the player after generation
+When the player views Context in Last prompt sent mode
+Then Last prompt sent still shows the call's prompt and displays a notice that the reply text was edited after the call
+```
+
+#### Scenario 11: Prompt storing off shows part names and sizes in Last prompt sent without prompt text
+
+```gherkin
+Given a Game whose last Narration ran with Stop storing prompts enabled
+When the player views Context in Last prompt sent mode
+Then Last prompt sent shows the seven slices with part names and byte/token sizes, hides all prompt text, and explains why prompt text is absent
+```
+
+#### Scenario 12: Switching Games resets Last prompt sent back to Next prompt
+
+```gherkin
+Given two saved Games and the Context tab open in Last prompt sent mode
+When the player switches to the second Game
+Then context_mode resets back to Next prompt
 ```

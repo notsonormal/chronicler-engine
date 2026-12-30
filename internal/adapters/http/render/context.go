@@ -26,25 +26,34 @@ type contextFieldData struct {
 }
 
 type contextItemData struct {
-	DomID           string
-	Name            string
-	StatusNote      string
-	HasCardChange   bool
-	HasPlayerChange bool
-	TokensFmt       string
-	Fields          []contextFieldData
+	DomID                string
+	Name                 string
+	StatusNote           string
+	HasCardChange        bool
+	HasPlayerChange      bool
+	ChangedSinceCall     bool
+	ChangedSinceCallNote string
+	TokensFmt            string
+	Fields               []contextFieldData
 }
 
 type contextSliceData struct {
-	Kind          string
-	Label         string
-	TokensFmt     string
-	Count         int
-	CountLabel    string
-	TooLarge      bool
-	FlexGrow      int
-	DefaultActive bool
-	Items         []contextItemData
+	Kind             string
+	Label            string
+	TokensFmt        string
+	Count            int
+	CountLabel       string
+	TooLarge         bool
+	ChangedSinceCall bool
+	ChangedCount     int
+	FlexGrow         int
+	DefaultActive    bool
+	Items            []contextItemData
+}
+
+type contextSentRawMessageData struct {
+	RoleLabel string
+	Text      string
 }
 
 type contextExcludedItemData struct {
@@ -64,32 +73,49 @@ type contextExcludedGroupData struct {
 }
 
 type contextData struct {
-	HasGame           bool
-	MissingGame       bool
-	GameDisplayName   string
-	ConnectionName    string
-	IsBusy            bool
-	BusyNotice        string
-	HasMissing        bool
-	MissingLine       string
-	MissingRaw        string
-	ForecastNotice    string
-	Overflow          bool
-	OverflowLine      string
-	MaxContextFmt     string
-	InputLimitFmt     string
-	UsedTokensFmt     string
-	FreeTokensFmt     string
-	OverflowByFmt     string
-	KeptForReplyFmt   string
-	FreeFlexGrow      int
-	ReplyFlexGrow     int
-	HistorySpace      contextMeterData
-	StoryMemory       contextMeterData
-	Slices            []contextSliceData
-	NotInPromptTotal  int
-	NotInPromptLabel  string
-	NotInPromptGroups []contextExcludedGroupData
+	HasGame                 bool
+	MissingGame             bool
+	IsSentMode              bool
+	GameDisplayName         string
+	ConnectionName          string
+	IsBusy                  bool
+	BusyNotice              string
+	HasMissing              bool
+	MissingLine             string
+	MissingRaw              string
+	ForecastNotice          string
+	Overflow                bool
+	OverflowLine            string
+	MaxContextFmt           string
+	InputLimitFmt           string
+	UsedTokensFmt           string
+	FreeTokensFmt           string
+	OverflowByFmt           string
+	KeptForReplyFmt         string
+	FreeFlexGrow            int
+	ReplyFlexGrow           int
+	HistorySpace            contextMeterData
+	StoryMemory             contextMeterData
+	Slices                  []contextSliceData
+	NotInPromptTotal        int
+	NotInPromptLabel        string
+	NotInPromptGroups       []contextExcludedGroupData
+	SentUnavailable         bool
+	SentUnavailableReason   string
+	SentNotice              string
+	SentEdited              bool
+	SentEditedNotice        string
+	SentCallKind            string
+	SentProvider            string
+	SentModel               string
+	SentTimestamp           string
+	HasSentMeta             bool
+	HasProviderInputTokens  bool
+	ProviderInputTokensFmt  string
+	HasProviderOutputTokens bool
+	ProviderOutputTokensFmt string
+	TotalPartTokensFmt      string
+	RawMessages             []contextSentRawMessageData
 }
 
 func (r *Renderer) ContextEmpty(missingGame bool) (string, error) {
@@ -142,32 +168,7 @@ func (r *Renderer) Context(v views.ContextView) (string, error) {
 	}
 
 	seenIDs := make(map[string]int)
-	data.Slices = make([]contextSliceData, 0, len(v.Slices))
-	for i, s := range v.Slices {
-		items := make([]contextItemData, 0, len(s.Items))
-		for _, it := range s.Items {
-			items = append(items, contextItemData{
-				DomID:           uniqueContextDomID(seenIDs, "ctx", it.Kind, it.ID),
-				Name:            it.Name,
-				StatusNote:      it.StatusNote,
-				HasCardChange:   it.HasCardChange,
-				HasPlayerChange: it.HasPlayerChange,
-				TokensFmt:       formatTokenCount(it.Tokens),
-				Fields:          toContextFields(it.Fields),
-			})
-		}
-		data.Slices = append(data.Slices, contextSliceData{
-			Kind:          string(s.Kind),
-			Label:         s.Label,
-			TokensFmt:     formatTokenCount(s.Tokens),
-			Count:         s.Count,
-			CountLabel:    countItemsLabel(s.Count),
-			TooLarge:      s.TooLarge,
-			FlexGrow:      max(s.Tokens, 260),
-			DefaultActive: i == 0,
-			Items:         items,
-		})
-	}
+	data.Slices = buildContextSlices(seenIDs, "ctx", v.Slices)
 
 	data.NotInPromptTotal = v.NotInPrompt.TotalCount
 	data.NotInPromptLabel = countExcludedLabel(v.NotInPrompt.TotalCount)
@@ -194,6 +195,89 @@ func (r *Renderer) Context(v views.ContextView) (string, error) {
 		})
 	}
 	return r.run("context", data)
+}
+
+func (r *Renderer) ContextSent(v views.ContextSentView) (string, error) {
+	data := contextData{
+		HasGame:               true,
+		IsSentMode:            true,
+		GameDisplayName:       v.GameDisplayName,
+		IsBusy:                v.IsBusy,
+		BusyNotice:            v.BusyNotice,
+		SentUnavailable:       v.Unavailable,
+		SentUnavailableReason: v.UnavailableReason,
+		SentNotice:            v.Notice,
+		SentEdited:            v.Edited,
+		SentEditedNotice:      v.EditedNotice,
+		SentCallKind:          v.CallKind,
+		SentProvider:          v.Provider,
+		SentModel:             v.Model,
+		TotalPartTokensFmt:    formatTokenCount(v.TotalPartTokens),
+	}
+	if !v.At.IsZero() {
+		data.SentTimestamp = v.At.UTC().Format("2006-01-02 15:04:05 UTC")
+	}
+	data.HasSentMeta = data.SentProvider != "" || data.SentModel != "" || data.SentTimestamp != ""
+	if v.ProviderInputTokens != nil {
+		data.HasProviderInputTokens = true
+		data.ProviderInputTokensFmt = formatTokenCount(int(*v.ProviderInputTokens))
+	}
+	if v.ProviderOutputTokens != nil {
+		data.HasProviderOutputTokens = true
+		data.ProviderOutputTokensFmt = formatTokenCount(int(*v.ProviderOutputTokens))
+	}
+	if len(v.Slices) > 0 {
+		seenIDs := make(map[string]int)
+		data.Slices = buildContextSlices(seenIDs, "ctx-sent", v.Slices)
+	}
+	if len(v.RawMessages) > 0 {
+		data.RawMessages = make([]contextSentRawMessageData, 0, len(v.RawMessages))
+		for _, m := range v.RawMessages {
+			data.RawMessages = append(data.RawMessages, contextSentRawMessageData{
+				RoleLabel: m.RoleLabel,
+				Text:      m.Text,
+			})
+		}
+	}
+	return r.run("context", data)
+}
+
+func buildContextSlices(seenIDs map[string]int, domPrefix string, slices []views.ContextSlice) []contextSliceData {
+	out := make([]contextSliceData, 0, len(slices))
+	for i, s := range slices {
+		items := make([]contextItemData, 0, len(s.Items))
+		changedCount := 0
+		for _, it := range s.Items {
+			if it.ChangedSinceCall {
+				changedCount++
+			}
+			items = append(items, contextItemData{
+				DomID:                uniqueContextDomID(seenIDs, domPrefix, it.Kind, it.ID),
+				Name:                 it.Name,
+				StatusNote:           it.StatusNote,
+				HasCardChange:        it.HasCardChange,
+				HasPlayerChange:      it.HasPlayerChange,
+				ChangedSinceCall:     it.ChangedSinceCall,
+				ChangedSinceCallNote: it.ChangedSinceCallNote,
+				TokensFmt:            formatTokenCount(it.Tokens),
+				Fields:               toContextFields(it.Fields),
+			})
+		}
+		out = append(out, contextSliceData{
+			Kind:             string(s.Kind),
+			Label:            s.Label,
+			TokensFmt:        formatTokenCount(s.Tokens),
+			Count:            s.Count,
+			CountLabel:       countItemsLabel(s.Count),
+			TooLarge:         s.TooLarge,
+			ChangedSinceCall: s.ChangedSinceCall,
+			ChangedCount:     changedCount,
+			FlexGrow:         max(s.Tokens, 260),
+			DefaultActive:    i == 0,
+			Items:            items,
+		})
+	}
+	return out
 }
 
 func toContextFields(fields []views.ContextField) []contextFieldData {

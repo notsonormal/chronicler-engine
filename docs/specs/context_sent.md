@@ -1,6 +1,7 @@
 # Feature Spec: Context for the Last Prompt Sent
 
 Reads:
+- `GET /screen?parts=context&context_mode=sent`
 - `views.Reader.ContextSent`
 - `calls.SentParts`
 
@@ -82,4 +83,13 @@ Given a Narration Message whose active Swipe has a linked LLM message
 When the player edits that Message's text
 And the client reads Context for the last prompt sent
 Then Sent prompt still shows the linked call's prompt and marks that the reply text was edited after the call
+```
+
+#### Scenario 9: GET /screen?parts=context&context_mode=sent renders per-tab Game sent prompts, metadata, Changed since call, and all five failure modes
+
+```gherkin
+Given two saved Games G1 and G2 where G1 and G2 hold distinct sent prompts, Edited replies, Prompt storing off, SingleUserMessage, Older records, Pruned or unlinked calls, and later Player changes
+When the client requests GET /screen?parts=context&context_mode=sent with X-Chronicler-Game set to G1 or G2
+Then each response renders only that Game's Context sent template with no edit, save, filter, or search controls
+And Sent prompt displays the mode toggle, call metadata (Provider, Model, Timestamp, Provider tokens), the seven clickable slices, Changed since call badges, and clear notices for every failure mode
 ```

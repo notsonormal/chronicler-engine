@@ -51,6 +51,18 @@ function applyContextViewState(panel, forceReset) {
 }
 
 document.addEventListener("click", function (event) {
+  const modeBtn = event.target.closest('[data-part="context"] [data-context-mode]');
+  if (modeBtn) {
+    const targetMode = modeBtn.dataset.contextMode === "sent" ? "sent" : "next";
+    const currentMode = screenRoot.dataset.contextMode === "sent" ? "sent" : "next";
+    if (targetMode === currentMode) return;
+    if (targetMode === "sent") screenRoot.dataset.contextMode = "sent";
+    else delete screenRoot.dataset.contextMode;
+    resetContextViewState();
+    forgetScreenStamp();
+    askNow();
+    return;
+  }
   const btn = event.target.closest('[data-part="context"] [data-context-slice]');
   if (!btn) return;
   const panel = btn.closest('[data-part="context"]');

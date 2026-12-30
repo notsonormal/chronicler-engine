@@ -2,7 +2,7 @@
 
 ## Overview
 
-The dashboard is a single-page HTMX application served at `/`. Play happens on the Game tab. The Context tab inspects the next narrator prompt, the Story history tab provides a read-only paged view of the story, and the other five tabs (`Settings`, `Prompt Presets`, `Worlds`, `Games`, and `LLM Messages`) are management panels.
+The dashboard is a single-page HTMX application served at `/`. Play happens on the Game tab. The Context tab inspects the next narrator prompt or the last prompt sent, the Story history tab provides a read-only paged view of the story, and the other five tabs (`Settings`, `Prompt Presets`, `Worlds`, `Games`, and `LLM Messages`) are management panels.
 
 ## Shell and Fragments
 
@@ -35,7 +35,7 @@ The browser owns only client view state:
 
 - active tab, Settings sub-tab, saved Games page, and Worlds tree open nodes and selection (`sessionStorage`)
 - Story history page (`<html data-history-page>`) and expanded Story memory write `<details>` cards (`data-keep="open"`)
-- selected Context slice and expanded Context row disclosures (reset when switching Games)
+- selected Context mode (`<html data-context-mode>`, omitted for Next prompt or `sent` for Last prompt sent), selected Context slice, and expanded Context row disclosures (slice and disclosures reset when switching modes or Games; mode resets when switching Games)
 - the Room box's Map or Picture tab (`localStorage`, read once into the script)
 - the Room map's dragged position (keyed by Game id and Room id)
 - LLM Messages Game filter (`data-llm-game`)
@@ -99,9 +99,9 @@ The 18 screen parts of `render.KnownParts` are:
 | Games | `games` |
 | LLM Messages | `llm-messages` |
 
-Optional query parameters on `GET /screen`: `game` (Game id open in the requesting tab), `games_page` (1-based integer), `history_page` (1-based integer), `rewrite_message` (required whenever `rewrite-panel` is requested), `llm_game` (`all` or positive Game id), `worlds_selection`, `story_from` (positive Message id), and `story_token` (cached token for skipping unchanged `story-log` renders).
+Optional query parameters on `GET /screen`: `game` (Game id open in the requesting tab), `games_page` (1-based integer), `history_page` (1-based integer), `rewrite_message` (required whenever `rewrite-panel` is requested), `llm_game` (`all` or positive Game id), `worlds_selection`, `story_from` (positive Message id), `context_mode` (`next` or `sent`), and `story_token` (cached token for skipping unchanged `story-log` renders).
 
-The page polls `GET /changes` every `DEFAULT_POLL_MS` (1000 ms) while visible, keeping at most one poll chain in flight. Twelve events clear `data-revision` so the next poll reloads immediately:
+The page polls `GET /changes` every `DEFAULT_POLL_MS` (1000 ms) while visible, keeping at most one poll chain in flight. Fourteen events clear `data-revision` so the next poll reloads immediately:
 
 1. a non-read HTMX request finishes
 2. a tab closes
@@ -115,6 +115,8 @@ The page polls `GET /changes` every `DEFAULT_POLL_MS` (1000 ms) while visible, k
 10. a screen load clears an explicit LLM Messages Game filter after the tab's Game changes
 11. the player clicks Load earlier Messages
 12. a screen load clears `story_from` after the tab's Game changes
+13. the player switches the Context mode (`Next prompt` or `Last prompt sent`)
+14. a screen load clears `context_mode` (or `history_page`) after the tab's Game changes
 
 ## Failures and Health
 

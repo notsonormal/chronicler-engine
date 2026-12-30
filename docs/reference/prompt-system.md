@@ -41,6 +41,8 @@ On a Draft call, `<Rewrite>` (containing `<CurrentText>` and `<Chat>` with `<Req
 
 `prompt.AssembleWithCut` builds every prompt as an ordered list of `prompt.Part` items and joins each message's parts into `Built.Messages`. Because `Built.Messages` comes directly from that list, the parts and the assembled messages cannot drift. `Built.DroppedMemoryEntries` holds any `story.MemoryEntry` items that `renderStoryMemoryFitParts` dropped to fit `MemorySpace`, and `prompt.InspectWithCut` returns the full `Inspection` (including parts, token usage, overlaid card metadata, and overflow details even when the prompt overflows). `views.Reader.Context` turns that inspection into the read-only forecast served by `GET /screen?parts=context` on the dashboard's Context tab.
 
+When a Swipe-writing call runs, `calls.Recorder` removes images (`prompt.RemoveImagesWithParts`) and records structural `story.PromptPartSpan` byte lengths alongside `RawRequest` (omitting `RawRequest` and `RawResponse` when Stop storing prompts is enabled) while linking the resulting Swipe to its `LLMMessageID`. `views.Reader.ContextSent` and `GET /screen?parts=context&context_mode=sent` slice `calls.SentParts(rawRequest)` against those spans to render the last prompt sent on the Context tab, marking persistent parts whose current next-prompt text differs as `Changed since call`.
+
 No prompt text sits outside `Built.Parts`. Headings, XML wrappers, and separators belong to part texts, so summing character counts across parts equals the character count of every message and of the assembled prompt.
 
 ## Prompt Blocks by Call

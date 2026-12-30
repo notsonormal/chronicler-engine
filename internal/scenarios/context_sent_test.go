@@ -552,3 +552,173 @@ func TestContextSentShowsEditedNoticeWhenReplyWasEditedLater(t *testing.T) {
 		t.Fatalf("slices = %d, want 7 (fmt=%s)", len(v.Slices), fmt.Sprint(v.LLMMessageID))
 	}
 }
+
+// [docs/specs/context_sent.md] SCENARIO: 9
+func TestScreenContextSentPartScopesPerTabAndRendersAllModes(t *testing.T) {
+	t.Parallel()
+
+	t.Run("per_tab_scoping_metadata_changed_since_call_and_edited", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t)
+		a.Model.Queue("narration", mock.Reply{Text: "First game reply."})
+		a.Run("Check the gate.")
+
+		narrCalls := a.CallsOf(failure.Narrator)
+		if len(narrCalls) == 0 {
+			t.Fatal("expected narrator call")
+		}
+		last := narrCalls[len(narrCalls)-1]
+		gid := a.Game
+		usageID, err := a.Store.RecordCall(t.Context(), story.LLMMessage{
+			GameID:      &gid,
+			Role:        failure.Narrator,
+			Kind:        story.CallNarration,
+			Provider:    "OpenRouter",
+			Model:       "anthropic/claude-sonnet",
+			RawRequest:  last.RawRequest,
+			RawResponse: []byte(`{"usage":{"prompt_tokens":321,"completion_tokens":45}}`),
+			PromptParts: last.PromptParts,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		storedStory, err := a.Store.Story(t.Context(), gid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lastMsg := storedStory[len(storedStory)-1]
+		curState := lastMsg.Swipes[lastMsg.ActiveSwipeIndex].State
+		if err := a.Store.Update(t.Context(), gid, func(tx ports.GameTx) error {
+			_, e := tx.SaveText(story.NewMessage{
+				Kind:  story.MessageNarration,
+				Swipe: story.NewSwipe{Text: "Usage reply.", LLMMessageID: &usageID, State: curState},
+			})
+			return e
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.Store.Update(t.Context(), gid, func(tx ports.GameTx) error {
+			return tx.SavePlayerChanges(story.NewPlayerChange{
+				TargetKind: story.CardCharacter,
+				TargetID:   "ann",
+				Field:      story.FieldDescription,
+				NewText:    "UPDATED-SENT-SCREEN-ANN",
+				WorldText:  "A guard.",
+			})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		rows := a.Rows()
+		if rep := a.Engine.Edit(t.Context(), jobspec.GameRef{Kind: jobspec.NamesGame, Game: gid}, rows[len(rows)-1].ID, "Edited reply text."); rep.Refusal != nil {
+			t.Fatalf("Edit refused: %+v", rep.Refusal)
+		}
+
+		second, err := a.Games.Create(t.Context(), games.CreateRequest{
+			WorldKey: "tower", PersonaKey: "amy", DisplayName: "Second Sent Game",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		rec1 := a.Get("/screen?parts=context&context_mode=sent", "X-Chronicler-Game", fmt.Sprint(gid))
+		rec2 := a.Get("/screen?parts=context&context_mode=sent", "X-Chronicler-Game", fmt.Sprint(second))
+		recGone := a.Get("/screen?parts=context&context_mode=sent", "X-Chronicler-Game", "999999")
+		if rec1.Code != 200 || rec2.Code != 200 || recGone.Code != 200 {
+			t.Fatalf("codes = %d, %d, %d", rec1.Code, rec2.Code, recGone.Code)
+		}
+		b1, b2, bGone := rec1.Body.String(), rec2.Body.String(), recGone.Body.String()
+
+		for _, want := range []string{
+			"OpenRouter",
+			"anthropic/claude-sonnet",
+			"321 input",
+			"45 output",
+			"Changed since call",
+			`id="context-sent-edited-notice"`,
+			"A guard.",
+		} {
+			if !strings.Contains(b1, want) {
+				t.Errorf("G1 sent HTML missing %q:\n%s", want, b1)
+			}
+		}
+		if strings.Contains(b1, "UPDATED-SENT-SCREEN-ANN") {
+			t.Fatalf("G1 sent HTML leaked updated text:\n%s", b1)
+		}
+		for _, forbidden := range []string{"<input", "<textarea", "<select", ">Edit<", ">Save<", ">Cancel<"} {
+			if strings.Contains(b1, forbidden) {
+				t.Fatalf("found forbidden control %q in sent Context HTML", forbidden)
+			}
+		}
+		if !strings.Contains(b2, "Second Sent Game") || !strings.Contains(b2, `id="context-sent-unavailable"`) {
+			t.Fatalf("expected G2 unavailable sent HTML, got:\n%s", b2)
+		}
+		if !strings.Contains(bGone, "Game not found.") {
+			t.Fatalf("expected Game not found for missing game, got:\n%s", bGone)
+		}
+	})
+
+	t.Run("prompt_storing_off_single_user_message_and_older_record", func(t *testing.T) {
+		t.Parallel()
+
+		// Prompt storing off.
+		off := harness.New(t, harness.WithStorePrompts(false))
+		const secret = "NEVER-RENDERED-SECRET-7711"
+		off.Model.Queue("narration", mock.Reply{Text: "Off reply."})
+		off.Run(secret)
+		offRec := off.Get("/screen?parts=context&context_mode=sent")
+		if offRec.Code != 200 {
+			t.Fatalf("off code = %d", offRec.Code)
+		}
+		offBody := offRec.Body.String()
+		if !strings.Contains(offBody, `id="context-sent-notice"`) || strings.Contains(offBody, secret) || !strings.Contains(offBody, `data-context-slice="characters"`) {
+			t.Fatalf("unexpected prompt-storing-off HTML:\n%s", offBody)
+		}
+
+		// SingleUserMessage.
+		single := harness.New(t, harness.WithConnection(func(c *settings.Connection) {
+			c.SingleUserMessage = true
+		}))
+		single.Model.Queue("narration", mock.Reply{Text: "Single reply."})
+		single.Run("Single user test.")
+		singleRec := single.Get("/screen?parts=context&context_mode=sent")
+		if singleRec.Code != 200 {
+			t.Fatalf("single code = %d", singleRec.Code)
+		}
+		singleBody := singleRec.Body.String()
+		if !strings.Contains(singleBody, `id="context-sent-notice"`) || !strings.Contains(singleBody, `id="context-sent-raw-section"`) || !strings.Contains(singleBody, `data-context-slice="characters"`) {
+			t.Fatalf("unexpected SingleUserMessage HTML:\n%s", singleBody)
+		}
+
+		// Older record (no PromptParts).
+		older := harness.New(t)
+		ogid := older.Game
+		oldID, err := older.Store.RecordCall(t.Context(), story.LLMMessage{
+			GameID:     &ogid,
+			Role:       failure.Narrator,
+			Kind:       story.CallNarration,
+			Provider:   "Mock",
+			Model:      "m1",
+			RawRequest: []byte(`{"messages":[{"role":"system","content":"Legacy sys."},{"role":"user","content":"Legacy user."}]}`),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := older.Store.Update(t.Context(), ogid, func(tx ports.GameTx) error {
+			_, e := tx.SaveText(story.NewMessage{
+				Kind:  story.MessageNarration,
+				Swipe: story.NewSwipe{Text: "Legacy text.", LLMMessageID: &oldID},
+			})
+			return e
+		}); err != nil {
+			t.Fatal(err)
+		}
+		olderRec := older.Get("/screen?parts=context&context_mode=sent")
+		if olderRec.Code != 200 {
+			t.Fatalf("older code = %d", olderRec.Code)
+		}
+		olderBody := olderRec.Body.String()
+		if !strings.Contains(olderBody, `id="context-sent-notice"`) || !strings.Contains(olderBody, `id="context-sent-raw-section"`) || !strings.Contains(olderBody, "Legacy sys.") {
+			t.Fatalf("unexpected older record HTML:\n%s", olderBody)
+		}
+	})
+}

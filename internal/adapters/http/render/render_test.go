@@ -869,3 +869,95 @@ func TestContextMarkup(t *testing.T) {
 		t.Fatalf("unexpected empty markup: %s", empty)
 	}
 }
+
+func TestContextSentMarkup(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+	inTok := int64(412)
+	outTok := int64(73)
+	at := time.Date(2026, 12, 30, 16, 5, 4, 0, time.UTC)
+
+	sliced, err := r.ContextSent(views.ContextSentView{
+		GameID:               1,
+		GameDisplayName:      "Tower Game (1)",
+		Mode:                 views.SentModeSliced,
+		Edited:               true,
+		EditedNotice:         "The reply text was edited after this call ran; the prompt shown here made the original reply.",
+		CallKind:             "Narration",
+		Provider:             "OpenRouter",
+		Model:                "anthropic/claude-sonnet",
+		At:                   at,
+		ProviderInputTokens:  &inTok,
+		ProviderOutputTokens: &outTok,
+		TotalPartTokens:      350,
+		Slices: []views.ContextSlice{
+			{
+				Kind: views.SliceCharactersAndPersona, Label: "Characters & Persona", Tokens: 200, Count: 1, ChangedSinceCall: true,
+				Items: []views.ContextItem{{
+					Kind: "character", ID: "ann", Name: "Ann", StatusNote: "80 B",
+					ChangedSinceCall: true, ChangedSinceCallNote: "Changed since call", Tokens: 200,
+					Fields: []views.ContextField{{Label: "Sent text", Value: "Old Ann card."}},
+				}},
+			},
+			{Kind: views.SliceLore, Label: "Lore", Tokens: 0, Count: 0},
+			{Kind: views.SliceObjectives, Label: "Objectives", Tokens: 0, Count: 0},
+			{Kind: views.SliceStoryMemory, Label: "Story memory", Tokens: 0, Count: 0},
+			{Kind: views.SliceMessages, Label: "Messages", Tokens: 150, Count: 1},
+			{Kind: views.SliceNotes, Label: "Notes", Tokens: 0, Count: 0},
+			{Kind: views.SliceInstructions, Label: "Instructions", Tokens: 0, Count: 0},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(sliced, "ZgotmplZ") {
+		t.Fatalf("unexpected ZgotmplZ:\n%s", sliced)
+	}
+	for _, want := range []string{
+		`id="context-mode-next"`,
+		`id="context-mode-sent" data-context-mode="sent" aria-pressed="true"`,
+		`id="context-sent-edited-notice"`,
+		`OpenRouter`,
+		`anthropic/claude-sonnet`,
+		`2026-12-30 16:05:04 UTC`,
+		`412 input`,
+		`73 output`,
+		`Changed since call`,
+		`Old Ann card.`,
+	} {
+		if !strings.Contains(sliced, want) {
+			t.Errorf("missing %s in sent markup:\n%s", want, sliced)
+		}
+	}
+
+	older, err := r.ContextSent(views.ContextSentView{
+		GameID:          1,
+		GameDisplayName: "Tower Game (1)",
+		Mode:            views.SentModeOlderRecord,
+		Notice:          "Older record notice.",
+		Provider:        "Mock",
+		Model:           "m1",
+		At:              at,
+		RawMessages:     []views.ContextSentRawMessage{{RoleLabel: "System", Text: "Old sys prompt."}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(older, `id="context-sent-raw-section"`) || !strings.Contains(older, "Old sys prompt.") || strings.Contains(older, `id="context-window-bar"`) {
+		t.Fatalf("unexpected older record markup:\n%s", older)
+	}
+
+	unavail, err := r.ContextSent(views.ContextSentView{
+		GameID:            1,
+		GameDisplayName:   "Tower Game (1)",
+		Mode:              views.SentModeUnavailable,
+		Unavailable:       true,
+		UnavailableReason: "Model call #9 was pruned.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(unavail, `id="context-sent-unavailable"`) || !strings.Contains(unavail, "Model call #9 was pruned.") {
+		t.Fatalf("unexpected unavailable markup:\n%s", unavail)
+	}
+}
