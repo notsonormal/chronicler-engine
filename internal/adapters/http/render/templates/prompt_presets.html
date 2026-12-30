@@ -98,9 +98,13 @@
 {{if .HasResponseLength}}
 <div class="form-group">
 <label for="edit-response-length-{{.ID}}">Response Length</label>
+{{if .ResponseLengthOptions}}
 <select id="edit-response-length-{{.ID}}" name="response_length">
 {{range .ResponseLengthOptions}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
 </select>
+{{else}}
+<input type="text" id="edit-response-length-{{.ID}}" value="{{.ResponseLengthNote}}" readonly />
+{{end}}
 </div>
 {{end}}
 <div class="form-group">

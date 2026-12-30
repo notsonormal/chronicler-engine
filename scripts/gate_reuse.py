@@ -31,7 +31,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MAX_AGE_SECS = 7 * 24 * 3600
 
-GO_TEST_STEPS_DO_NOT_READ = r"[.]agents/skills/|docs/|[^/]+\.md$|tests/browser/"
+SHARED_NOT_READ = r"[.]agents/skills/|docs/|[^/]+\.md$|scripts/hooks/|scripts/gate_tree_pass\.py$"
+GO_TEST_STEPS_DO_NOT_READ = SHARED_NOT_READ + r"|tests/browser/"
 # Excluded even though scripts/gate.py runs the browser step, because the browser key hashes the command.
 OTHER_STEPS_ONLY = (
     r"(\.golangci\.yml|scripts/(changed\.py|gate\.py"
@@ -42,7 +43,7 @@ OTHER_STEPS_ONLY = (
 # TestTheImportsFollowTheLayers refuses it outside test files ("only a test file imports testkit"),
 # and it runs in every gate.
 NOT_READ = {
-    "browser": r"[.]agents/skills/|docs/|[^/]+\.md$|models/|internal/guardrails/|internal/testkit/|.*_test\.go$|" + OTHER_STEPS_ONLY,
+    "browser": SHARED_NOT_READ + r"|models/|internal/guardrails/|internal/testkit/|.*_test\.go$|" + OTHER_STEPS_ONLY,
     "rapid": GO_TEST_STEPS_DO_NOT_READ,
     "traces": GO_TEST_STEPS_DO_NOT_READ,
 }
@@ -297,10 +298,27 @@ def run_with_reuse(step: str, command: list, fn) -> None:
             say(f"not used for this step: {str(detail).strip()}")
 
 
+def store_record(folder: Path, name: str, record: dict) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    part = folder / f".{name}.{os.getpid()}"
+    part.write_text(json.dumps(record))
+    part.replace(folder / name)
+
+
+def changed_since(started: float, paths: list) -> bool:
+    for path in paths:
+        try:
+            if os.stat(ROOT / path).st_ctime > started:
+                return True
+        except OSError:
+            return True
+    return False
+
+
 def store(step: str, key: str, started: float, command: list) -> None:
     seconds = int(time.time() - started)
     # A file that changed and changed back has the same content, and a new time of change.
-    if key_of(step, command) != key or any(os.stat(ROOT / path).st_ctime > started for path in checkout_paths(step)):
+    if key_of(step, command) != key or changed_since(started, checkout_paths(step)):
         say("the inputs changed while the step ran: this pass is not stored")
         return
     commit = output("git", "rev-parse", "--short", "HEAD")
@@ -308,10 +326,7 @@ def store(step: str, key: str, started: float, command: list) -> None:
         commit += " with uncommitted changes"
     record = {"commit": commit, "time": time.time(), "checkout": str(ROOT), "seconds": seconds}
     folder = passes_of(step)
-    folder.mkdir(parents=True, exist_ok=True)
-    part = folder / f".{key}.{os.getpid()}"
-    part.write_text(json.dumps(record))
-    part.replace(folder / key)
+    store_record(folder, key, record)
     for path in folder.iterdir():
         if time.time() - path.stat().st_mtime > MAX_AGE_SECS:
             path.unlink(missing_ok=True)
