@@ -282,6 +282,11 @@ func (p *playStore) ResetGame(ctx context.Context, id ident.GameID, newName stri
 				return false, err
 			}
 		}
+		if _, err := q.ExecContext(ctx, `INSERT INTO player_changes(game_id,target_kind,target_id,field,partner_kind,partner_id,use_world,new_text,world_text,created_at)
+SELECT ?,target_kind,target_id,field,partner_kind,partner_id,use_world,new_text,world_text,created_at
+FROM player_changes WHERE game_id=? ORDER BY id`, nid, id); err != nil {
+			return false, err
+		}
 		if _, err := q.ExecContext(ctx, "UPDATE llm_messages SET game_id=? WHERE game_id=?", nid, id); err != nil {
 			return false, err
 		}
@@ -349,4 +354,8 @@ func (p *playStore) MemoryEntries(ctx context.Context, id ident.GameID) ([]story
 
 func (p *playStore) CardChanges(ctx context.Context, id ident.GameID) ([]story.CardChange, error) {
 	return gameView(ctx, p, id, func(q queryer) ([]story.CardChange, error) { return loadCards(ctx, q, id, true) })
+}
+
+func (p *playStore) PlayerChanges(ctx context.Context, id ident.GameID) ([]story.PlayerChange, error) {
+	return gameView(ctx, p, id, func(q queryer) ([]story.PlayerChange, error) { return loadPlayerChanges(ctx, q, id) })
 }

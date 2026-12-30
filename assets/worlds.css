@@ -1074,3 +1074,206 @@ button.world-tile:hover {
         grid-template-columns: 1fr;
     }
 }
+
+.game-char-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+}
+
+.game-char-open {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    padding: 10px 12px;
+    background: var(--color-bg-tertiary);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    color: var(--color-text-primary);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.game-char-open:hover {
+    border-color: var(--color-accent-cyan);
+    background: var(--color-bg-header);
+}
+
+.game-char-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.game-char-name {
+    font-weight: 600;
+    font-size: var(--font-size-base);
+}
+
+.game-char-meta {
+    font-size: var(--font-size-xs);
+}
+
+.game-char-badges,
+.game-card-field-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.game-char-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-primary);
+    color: var(--color-text-muted);
+}
+
+.game-char-badge-player {
+    border-color: var(--color-accent-ok);
+    background: var(--color-tint-ok);
+    color: var(--color-accent-ok);
+}
+
+.game-char-badge-story {
+    border-color: var(--color-accent-cyan);
+    background: var(--color-button-cyan-end);
+    color: var(--color-accent-cyan);
+}
+
+.game-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--spacing-sm);
+}
+
+.game-card-conflict-banner {
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--color-accent-red);
+    background: var(--color-tint-red);
+    color: var(--color-accent-red);
+    font-size: var(--font-size-small);
+}
+
+.game-card-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    background: var(--color-bg-tertiary);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+}
+
+.game-card-field.is-conflicted,
+.game-rel-row.is-conflicted {
+    border-color: var(--color-accent-red);
+}
+
+.game-card-field-head,
+.game-rel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-sm);
+    flex-wrap: wrap;
+}
+
+.game-card-field-label {
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.game-card-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.game-card-conflict {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--spacing-sm);
+}
+
+.game-card-conflict-col {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.game-card-conflict-title {
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.game-card-conflict-current {
+    padding: 8px 12px;
+    min-height: 60px;
+    background: var(--color-bg-primary);
+    border: 1px solid var(--color-accent-orange);
+    border-radius: 4px;
+    font-size: var(--font-size-small);
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.game-card-notice {
+    margin: 0;
+    padding: 6px 8px;
+    border-radius: 4px;
+    font-size: var(--font-size-xs);
+    line-height: 1.4;
+    border: 1px solid var(--color-tint-orange-edge);
+    background: var(--color-tint-orange);
+    color: var(--color-accent-orange);
+}
+
+.game-card-prior {
+    margin: 0;
+    font-size: var(--font-size-xs);
+    line-height: 1.4;
+}
+
+.game-card-quote {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.game-card-field-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-xs);
+}
+
+.game-rel-row {
+    grid-template-columns: 1fr;
+}
+
+.game-rel-body {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--spacing-sm);
+    align-items: start;
+}
+
+@media (max-width: 768px) {
+    .game-card-conflict,
+    .game-rel-body {
+        grid-template-columns: 1fr;
+    }
+}

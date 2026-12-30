@@ -81,6 +81,9 @@ func testOnCommitCounts(t *testing.T, design memstore.Design) {
 			if e != nil {
 				return e
 			}
+			if e := tx.SavePlayerChanges(); e != nil {
+				return e
+			}
 			_, e = tx.Story()
 			return e
 		}))
@@ -178,17 +181,28 @@ func testOnStoryCommitContract(t *testing.T, design memstore.Design) {
 		}))
 		assertBoth("SaveMemoryEntries", 1, 0)
 
+		var cardID ident.CardChangeID
 		memstore.WantOK(t, "SaveCardChanges", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
-			_, e := tx.SaveCardChanges(msgID, 0, []story.NewCardChange{{SourceMessageID: msgID, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "r"}})
-			return e
+			ids, e := tx.SaveCardChanges(msgID, 0, []story.NewCardChange{{SourceMessageID: msgID, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "r"}})
+			if e != nil {
+				return e
+			}
+			cardID = ids[0]
+			return nil
 		}))
 		assertBoth("SaveCardChanges", 1, 0)
 
-		memstore.WantOK(t, "SaveManualCardChange", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
-			_, e := tx.SaveManualCardChange(story.NewCardChange{SourceMessageID: msgID, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "r2"})
-			return e
+		memstore.WantOK(t, "SetCardChangeUndone", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SetCardChangeUndone(cardID, true)
 		}))
-		assertBoth("SaveManualCardChange", 1, 0)
+		assertBoth("SetCardChangeUndone", 1, 0)
+
+		memstore.WantOK(t, "SavePlayerChanges", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SavePlayerChanges(story.NewPlayerChange{
+				TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldSecrets, NewText: "r2",
+			})
+		}))
+		assertBoth("SavePlayerChanges", 1, 0)
 
 		memstore.WantOK(t, "AddChatRequest", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			var e error

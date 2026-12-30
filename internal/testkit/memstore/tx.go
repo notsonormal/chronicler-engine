@@ -33,6 +33,10 @@ func (t *playTx) RewriteChats() (map[ident.MessageID]story.RewriteChat, error) {
 	return t.game.chatsCopy(), nil
 }
 func (t *playTx) MemoryEntries() ([]story.MemoryEntry, error) { return t.game.activeMemories(), nil }
+func (t *playTx) CardChanges() ([]story.CardChange, error)    { return t.game.activeCards(), nil }
+func (t *playTx) PlayerChanges() ([]story.PlayerChange, error) {
+	return t.game.playerChangesCopy(), nil
+}
 
 func (t *playTx) msgIndex(id ident.MessageID) (int, error) {
 	for i := range t.game.Messages {
@@ -530,12 +534,70 @@ func (t *playTx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes 
 	return ids, nil
 }
 
-func (t *playTx) SaveManualCardChange(change story.NewCardChange) (ident.CardChangeID, error) {
-	change, err := change.Checked(story.OriginPlayer)
-	if err != nil {
-		return 0, bad("%v", err)
+func (t *playTx) SetCardChangeUndone(id ident.CardChangeID, undone bool) error {
+	active := t.game.activeSwipeMap()
+	for i := range t.game.Cards {
+		c := &t.game.Cards[i]
+		if c.ID != id {
+			continue
+		}
+		if c.OwningMessageID == nil || c.OwningSwipeIndex == nil {
+			continue
+		}
+		if idx, ok := active[*c.OwningMessageID]; !ok || idx != *c.OwningSwipeIndex {
+			continue
+		}
+		c.Undone = undone
+		t.mutated = true
+		return nil
 	}
-	id := t.appendCard(nil, 0, change, t.engine.Now())
+	return fmt.Errorf("%w: card change %d", errtext.ErrNotFound, id)
+}
+
+func (t *playTx) SavePlayerChanges(changes ...story.NewPlayerChange) error {
+	if len(changes) == 0 {
+		return nil
+	}
+	checked := make([]story.NewPlayerChange, 0, len(changes))
+	for _, c := range changes {
+		v, err := c.Checked()
+		if err != nil {
+			return bad("%v", err)
+		}
+		checked = append(checked, v)
+	}
+	now := t.engine.Now()
+	for _, c := range checked {
+		replaced := false
+		for i := range t.game.PlayerChanges {
+			p := &t.game.PlayerChanges[i]
+			if p.TargetKind == c.TargetKind && p.TargetID == c.TargetID &&
+				p.Field == c.Field && p.PartnerKind == c.PartnerKind && p.PartnerID == c.PartnerID {
+				p.UseWorld = c.UseWorld
+				p.NewText = c.NewText
+				p.WorldText = c.WorldText
+				p.CreatedAt = now
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			t.seqs.PlayerCard++
+			t.game.PlayerChanges = append(t.game.PlayerChanges, story.PlayerChange{
+				ID:          t.seqs.PlayerCard,
+				GameID:      t.id,
+				TargetKind:  c.TargetKind,
+				TargetID:    c.TargetID,
+				Field:       c.Field,
+				PartnerKind: c.PartnerKind,
+				PartnerID:   c.PartnerID,
+				UseWorld:    c.UseWorld,
+				NewText:     c.NewText,
+				WorldText:   c.WorldText,
+				CreatedAt:   now,
+			})
+		}
+	}
 	t.mutated = true
-	return id, nil
+	return nil
 }

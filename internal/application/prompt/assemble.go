@@ -41,6 +41,7 @@ type Narration struct {
 	Impersonate             bool
 	MemoryEntries           []story.MemoryEntry
 	CardChanges             []story.CardChange
+	PlayerChanges           []story.PlayerChange
 	LoadedEntries           story.LoadedEntries
 	HeldByRepeatingTriggers []world.LoadedEntryKey
 	Rewrite                 *Rewrite
@@ -169,11 +170,11 @@ func (r *renderer) buildCards(chars []world.Character, persona world.Persona) re
 
 func (r *renderer) resolveCards(firstKept *ident.MessageID) resolvedCards {
 	shown := story.CardChangesShownBefore(r.n.CardChanges, firstKept)
-	if len(shown) == 0 {
+	if len(shown) == 0 && len(r.n.PlayerChanges) == 0 {
 		return r.base
 	}
-	chars, persona, _ := story.ApplyCardChanges(r.n.World.Characters, r.n.Persona, shown)
-	return r.buildCards(chars, persona)
+	overlaid := story.OverlayCards(r.n.World.Characters, r.n.Persona, r.n.CardChanges, r.n.PlayerChanges, firstKept)
+	return r.buildCards(overlaid.Characters, overlaid.Persona)
 }
 
 func ReserveCut(n Narration, budget Budget) ReservedCut {

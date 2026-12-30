@@ -48,7 +48,6 @@ type CardChangeOrigin string
 
 const (
 	OriginMemoryWriter CardChangeOrigin = "memory_writer"
-	OriginPlayer       CardChangeOrigin = "player"
 )
 
 type CardTargetKind string
@@ -61,11 +60,32 @@ const (
 type CardField string
 
 const (
-	FieldRole         CardField = "role"
-	FieldScenario     CardField = "scenario"
-	FieldSecrets      CardField = "secrets"
-	FieldRelationship CardField = "relationship"
+	FieldRole            CardField = "role"
+	FieldDescription     CardField = "description"
+	FieldPersonality     CardField = "personality"
+	FieldScenario        CardField = "scenario"
+	FieldExampleDialogue CardField = "example_dialogue"
+	FieldSecrets         CardField = "secrets"
+	FieldRelationship    CardField = "relationship"
 )
+
+func CanonicalCardField(f CardField) CardField {
+	if f == FieldRole {
+		return FieldDescription
+	}
+	return f
+}
+
+func IsPlayerEditableField(f CardField) bool {
+	switch f {
+	case FieldDescription, FieldPersonality, FieldScenario, FieldExampleDialogue, FieldSecrets, FieldRelationship:
+		return true
+	case FieldRole:
+		return false
+	default:
+		return false
+	}
+}
 
 type Draft struct {
 	ID        ident.DraftID
@@ -112,7 +132,7 @@ type NewMemoryEntry struct {
 	Position       int
 }
 
-// OwningMessageID and OwningSwipeIndex are nil for unowned player edits.
+// CardChange records one lasting edit written by the story memory writer, owned by a Swipe.
 type CardChange struct {
 	ID               ident.CardChangeID
 	GameID           ident.GameID
@@ -129,6 +149,7 @@ type CardChange struct {
 	PartnerName      string
 	ReplacedText     string
 	NewText          string
+	Undone           bool
 	CreatedAt        time.Time
 }
 
@@ -158,7 +179,7 @@ func (c CardChange) Validate() error {
 }
 
 func checkCardChange(origin CardChangeOrigin, target CardTargetKind, field CardField, partner CardTargetKind) error {
-	if origin != OriginMemoryWriter && origin != OriginPlayer {
+	if origin != OriginMemoryWriter {
 		return fmt.Errorf("invalid card change origin %q", origin)
 	}
 	if target != CardCharacter && target != CardPersona {
@@ -166,11 +187,106 @@ func checkCardChange(origin CardChangeOrigin, target CardTargetKind, field CardF
 	}
 	switch field {
 	case FieldRole, FieldScenario, FieldSecrets, FieldRelationship:
+	case FieldDescription, FieldPersonality, FieldExampleDialogue:
+		return fmt.Errorf("invalid card change field %q", field)
 	default:
 		return fmt.Errorf("invalid card change field %q", field)
 	}
 	if partner != "" && partner != CardCharacter && partner != CardPersona {
 		return fmt.Errorf("invalid card change partner kind %q", partner)
+	}
+	return nil
+}
+
+// PlayerChange stores one player edit replacing a whole field on a Character or Persona card in
+// one Game. UseWorld true means "follow the World from here on", distinct from a blank NewText.
+type PlayerChange struct {
+	ID          ident.PlayerChangeID
+	GameID      ident.GameID
+	TargetKind  CardTargetKind
+	TargetID    string
+	Field       CardField
+	PartnerKind CardTargetKind
+	PartnerID   string
+	UseWorld    bool
+	NewText     string
+	WorldText   string
+	CreatedAt   time.Time
+}
+
+type NewPlayerChange struct {
+	TargetKind  CardTargetKind
+	TargetID    string
+	Field       CardField
+	PartnerKind CardTargetKind
+	PartnerID   string
+	UseWorld    bool
+	NewText     string
+	WorldText   string
+}
+
+func (c NewPlayerChange) Checked() (NewPlayerChange, error) {
+	if c.TargetKind == CardPersona {
+		c.TargetID = ""
+	}
+	if c.PartnerKind == CardPersona {
+		c.PartnerID = ""
+	}
+	if err := checkPlayerChange(c.TargetKind, c.TargetID, c.Field, c.PartnerKind, c.PartnerID, c.UseWorld, c.NewText); err != nil {
+		return NewPlayerChange{}, err
+	}
+	return c, nil
+}
+
+func (c PlayerChange) Validate() error {
+	return checkPlayerChange(c.TargetKind, c.TargetID, c.Field, c.PartnerKind, c.PartnerID, c.UseWorld, c.NewText)
+}
+
+func checkPlayerChange(
+	target CardTargetKind,
+	targetID string,
+	field CardField,
+	partner CardTargetKind,
+	partnerID string,
+	useWorld bool,
+	newText string,
+) error {
+	switch target {
+	case CardCharacter:
+		if targetID == "" {
+			return fmt.Errorf("character player change requires a target id")
+		}
+	case CardPersona:
+		if targetID != "" {
+			return fmt.Errorf("persona player change must have empty target id, got %q", targetID)
+		}
+	default:
+		return fmt.Errorf("invalid player change target kind %q", target)
+	}
+	if !IsPlayerEditableField(field) {
+		return fmt.Errorf("invalid player change field %q", field)
+	}
+	if field == FieldRelationship {
+		switch partner {
+		case CardCharacter:
+			if partnerID == "" {
+				return fmt.Errorf("character relationship player change requires a partner id")
+			}
+		case CardPersona:
+			if partnerID != "" {
+				return fmt.Errorf("persona relationship player change must have empty partner id, got %q", partnerID)
+			}
+		default:
+			return fmt.Errorf("relationship player change requires a valid partner kind, got %q", partner)
+		}
+		if partner == target && partnerID == targetID {
+			return fmt.Errorf("player change cannot target a relationship with itself")
+		}
+	} else if partner != "" || partnerID != "" {
+		return fmt.Errorf("non-relationship player change must have empty partner")
+	}
+	if useWorld && newText != "" {
+		return fmt.Errorf("use-world player change must have empty new text")
 	}
 	return nil
 }

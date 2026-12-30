@@ -37,7 +37,7 @@ var storeRules = []StoreRule{
 			"Presets", "Preset", "SavePreset", "DeletePreset",
 			"Settings", "SaveSettings", "DeleteConnection", "SetModeDefault",
 			"ActiveGame", "Game", "ListSavedGames", "ListAllGameIDs",
-			"Story", "StoryWindow", "ActiveSwipeStates", "Dock", "RewriteChats", "MemoryEntries", "CardChanges",
+			"Story", "StoryWindow", "ActiveSwipeStates", "Dock", "RewriteChats", "MemoryEntries", "CardChanges", "PlayerChanges",
 			"RecordCall", "LLMMessage", "ListLLMMessages", "ListAllLLMMessages", "NewestPerRole", "PruneLLMMessages", "PurgeLLMPrompts",
 			"PutImage", "Image", "DeleteImage", "ListImageHashes",
 			"GameRecords",
@@ -45,7 +45,7 @@ var storeRules = []StoreRule{
 	},
 	{
 		Name: "jobspec.Store", Pkg: "internal/application/jobspec", Type: "Store",
-		Writes: []string{"Update", "SetRoom", "SaveSettings", "SetActive", "Reset", "Delete"},
+		Writes: []string{"Update", "SetRoom", "SaveSettings", "SavePlayerChanges", "ResetPlayerField", "SetCardChangeUndone", "SetActive", "Reset", "Delete"},
 		Other:  []string{"Game", "Settings", "Story", "Dock", "Read", "RecordCall", "Exists", "Initial", "StoryHasText", "CheckStartState", "CheckActiveRoom"},
 	},
 }
@@ -53,12 +53,14 @@ var storeRules = []StoreRule{
 var writePlaces = []WritePlace{
 	{Store: "ports.Store", File: "internal/application/jobsteps/store.go",
 		Methods: []string{"Update", "SetActiveGame", "ResetGame", "DeleteGame"}}, // it is the engine's way to the store
+	{Store: "ports.Store", File: "internal/application/jobsteps/cards.go",
+		Methods: []string{"Update"}}, // card-overlay edits save via Update
 	{Store: "ports.Store", File: "internal/application/games/games.go", Function: "Create",
 		Methods: []string{"CreateGame"}}, // it runs inside HoldGameCreate, under the lock of the engine
 	{Store: "ports.Store", File: "internal/application/games/games.go", Function: "Boot",
 		Methods: []string{"SetActiveGame"}}, // it runs before the server answers requests
 	{Store: "jobspec.Store", File: "internal/application/jobs/",
-		Methods: []string{"Update", "SetRoom", "SaveSettings", "SetActive", "Reset", "Delete"}}, // the Job engine is the only writer of a saved Game
+		Methods: []string{"Update", "SetRoom", "SaveSettings", "SavePlayerChanges", "ResetPlayerField", "SetCardChangeUndone", "SetActive", "Reset", "Delete"}}, // the Job engine is the only writer of a saved Game
 }
 
 type storeSpec struct {

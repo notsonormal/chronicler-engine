@@ -186,6 +186,11 @@ func cloneCardChange(c story.CardChange) story.CardChange {
 	return c
 }
 
+func clonePlayerChange(p story.PlayerChange) story.PlayerChange {
+	p.CreatedAt = normTime(p.CreatedAt)
+	return p
+}
+
 func cloneLLMMessage(m story.LLMMessage) story.LLMMessage {
 	m.GameID = cloneGameIDPtr(m.GameID)
 	m.At = normTime(m.At)

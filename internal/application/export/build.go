@@ -59,8 +59,12 @@ func Build(rec ports.GameRecords, at time.Time) (GameExport, error) {
 		World:         exportWorld(rec.World, rec.Persona, rec.Characters),
 		Story:         make([]Message, 0, len(rec.Story)),
 		CardChanges:   activeCards,
+		PlayerChanges: make([]PlayerChange, 0, len(rec.PlayerChanges)),
 		LLMMessages:   make([]LLMMessage, 0, len(rec.LLMMessages)),
 		Settings:      exportSettings(rec.Settings, chosenPresets(rec)),
+	}
+	for _, p := range rec.PlayerChanges {
+		ex.PlayerChanges = append(ex.PlayerChanges, exportPlayerChange(p))
 	}
 	for _, m := range rec.Story {
 		em := Message{
@@ -221,7 +225,7 @@ func exportCard(c story.CardChange) CardChange {
 	out := CardChange{
 		ID: c.ID, GameID: c.GameID, Origin: c.Origin, SourceMessageID: c.SourceMessageID, TargetKind: c.TargetKind,
 		TargetID: c.TargetID, TargetName: c.TargetName, Field: c.Field, PartnerKind: c.PartnerKind, PartnerID: c.PartnerID,
-		PartnerName: c.PartnerName, ReplacedText: c.ReplacedText, NewText: c.NewText, CreatedAt: ts(c.CreatedAt),
+		PartnerName: c.PartnerName, ReplacedText: c.ReplacedText, NewText: c.NewText, Undone: c.Undone, CreatedAt: ts(c.CreatedAt),
 	}
 	if c.OwningMessageID != nil {
 		m := *c.OwningMessageID
@@ -232,6 +236,14 @@ func exportCard(c story.CardChange) CardChange {
 		out.OwningSwipeIndex = &i
 	}
 	return out
+}
+
+func exportPlayerChange(p story.PlayerChange) PlayerChange {
+	return PlayerChange{
+		ID: p.ID, GameID: p.GameID, TargetKind: p.TargetKind, TargetID: p.TargetID, Field: p.Field,
+		PartnerKind: p.PartnerKind, PartnerID: p.PartnerID, UseWorld: p.UseWorld, NewText: p.NewText,
+		WorldText: p.WorldText, CreatedAt: ts(p.CreatedAt),
+	}
 }
 
 func rawJSON(b []byte) (json.RawMessage, error) {

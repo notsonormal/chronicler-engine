@@ -10,11 +10,11 @@ import (
 func TestACheckedCardChangeTakesTheFallbackOriginOnlyWhenItNamesNone(t *testing.T) {
 	t.Parallel()
 	change := story.NewCardChange{TargetKind: story.CardPersona, Field: story.FieldRole}
-	if got, err := change.Checked(story.OriginPlayer); err != nil || got.Origin != story.OriginPlayer {
+	if got, err := change.Checked(story.OriginMemoryWriter); err != nil || got.Origin != story.OriginMemoryWriter {
 		t.Fatalf("no origin: %q, %v", got.Origin, err)
 	}
 	change.Origin = story.OriginMemoryWriter
-	if got, err := change.Checked(story.OriginPlayer); err != nil || got.Origin != story.OriginMemoryWriter {
+	if got, err := change.Checked(story.OriginMemoryWriter); err != nil || got.Origin != story.OriginMemoryWriter {
 		t.Fatalf("own origin: %q, %v", got.Origin, err)
 	}
 }
@@ -22,7 +22,7 @@ func TestACheckedCardChangeTakesTheFallbackOriginOnlyWhenItNamesNone(t *testing.
 func TestACardChangeWithAnUnknownValueIsRefusedNewAndStored(t *testing.T) {
 	t.Parallel()
 	valid := story.CardChange{
-		Origin: story.OriginPlayer, TargetKind: story.CardCharacter, Field: story.FieldRelationship, PartnerKind: story.CardPersona,
+		Origin: story.OriginMemoryWriter, TargetKind: story.CardCharacter, Field: story.FieldRelationship, PartnerKind: story.CardPersona,
 	}
 	for name, spoil := range map[string]func(*story.CardChange){
 		"origin":  func(c *story.CardChange) { c.Origin = "ghost" },
@@ -37,7 +37,7 @@ func TestACardChangeWithAnUnknownValueIsRefusedNewAndStored(t *testing.T) {
 			t.Errorf("stored, unknown %q: %v", name, err)
 		}
 		added := story.NewCardChange{Origin: stored.Origin, TargetKind: stored.TargetKind, Field: stored.Field, PartnerKind: stored.PartnerKind}
-		if _, err := added.Checked(story.OriginPlayer); (err == nil) != (name == "") {
+		if _, err := added.Checked(story.OriginMemoryWriter); (err == nil) != (name == "") {
 			t.Errorf("new, unknown %q: %v", name, err)
 		}
 	}

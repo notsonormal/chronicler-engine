@@ -36,7 +36,8 @@ Use these words with these meanings (the project glossary).
 | Rewrite chat | At most one per Swipe of a Message: ordered player Rewrite requests and their Drafts. |
 | Draft | A Rewrite text that becomes a Swipe only when the player uses it. |
 | Memory entry | One immutable Story memory record describing a range of Messages, owned by one Swipe. |
-| Card change | One lasting edit to a Character or Persona card in one Game, either owned by a Swipe (written by the memory writer) or unowned (written by the player). |
+| Card change | One lasting edit that the story memory writes to a Character or Persona card in one Game, owned by a Swipe. |
+| Player change | One edit that the player makes to a Character or Persona card in one Game, replacing a whole field or resetting it to follow the World. |
 | Event record | The fired Trigger key, header name and direction attached to an event Narration Swipe. |
 | Options | Pre-written Actions offered in the Game's dock, or an Options failure line shown in their place. |
 | Connection | A named way to reach one model provider with its address, model, limits and optional API key. |
@@ -61,6 +62,7 @@ Use these words with these meanings (the project glossary).
 - Migration 14 moves each Rewrite chat to the Swipe that is active on its Message at the migration. Each request keeps its id, order and shown Draft. Each Draft keeps its id, order, Used mark and timestamp.
 - Migration 15 adds the `allow_room_change` column to `games`, off by default.
 - Migration 16 adds `stop_storing_prompts` (`0` or `1`, default `0`) to `settings`.
+- Migration 17 adds `undone` (`0` or `1`, default `0`) to `card_changes`, restricts `card_changes` to swipe-owned `memory_writer` rows, and adds the `player_changes` table.
 
 **S3. SQLite durability and concurrency settings.** After passing the `PRAGMA user_version` check of S2 and creating the database folder, `OpenSQLite` enables WAL mode (`journal_mode=wal`) and reads the answer. An answer other than `wal` stops the open with an error that names the folder and the answer. Per-connection pragmas (`foreign_keys=ON`, `synchronous=NORMAL`, `busy_timeout=5000`) apply to every connection in both writer and reader pools. Writes execute through a single writer handle using `BEGIN IMMEDIATE` transactions, while reads may use a separate read pool. Both `OpenSQLite` and `OpenMemory` are safe for concurrent callers under `go test -race`. `OpenReadOnly` creates no folder.
 
@@ -91,7 +93,7 @@ It never runs on reads, failed writes, rolled-back transactions, or during initi
 - Otherwise, if a shipped entry exists and no tombstone hides it, return the shipped entry (deep-copied so caller mutations cannot corrupt shipped data).
 - Otherwise, return `*ReadError` wrapping `ErrNotFound` with the matching `Record`: `World` uses `RecordWorld`, `Character` uses `RecordCharacter`, `Persona` uses `RecordPersona`, `Preset` uses `RecordPreset`, and `Settings` uses `RecordSettings`.
 
-For Game-scoped reads (`Game`, `Story`, `StoryWindow`, `ActiveSwipeStates`, `Dock`, `RewriteChats`, `MemoryEntries`, `CardChanges`, `GameRecords`), a missing `gameID` returns `*ReadError{Record: RecordGame, Err: ErrNotFound}`; corrupt Story, Swipe or Swipe state data returns `*ReadError{Record: RecordStory, ...}`, and a corrupt Dock returns `*ReadError{Record: RecordDock, ...}`. `StoryWindow` rejects negative `FromID`, `BeforeID`, or `Limit` in `StoryWindowQuery` with `ErrInvalidInput`, returns the contiguous window oldest-first with exact parity to `Story`, and reports `Total` and `HasEarlier`. `ActiveSwipeStates` returns each Message's active `SwipeState` oldest-first with exact parity to `Story`. `Characters(ctx, worldKey)` returns `*ReadError{Record: RecordWorld, Err: ErrNotFound}` if `worldKey` is missing or tombstoned; otherwise it returns the visible Characters of `worldKey` sorted by `ID` ascending (a non-nil empty slice if none).
+For Game-scoped reads (`Game`, `Story`, `StoryWindow`, `ActiveSwipeStates`, `Dock`, `RewriteChats`, `MemoryEntries`, `CardChanges`, `PlayerChanges`, `GameRecords`), a missing `gameID` returns `*ReadError{Record: RecordGame, Err: ErrNotFound}`; corrupt Story, Swipe or Swipe state data returns `*ReadError{Record: RecordStory, ...}`, and a corrupt Dock returns `*ReadError{Record: RecordDock, ...}`. `StoryWindow` rejects negative `FromID`, `BeforeID`, or `Limit` in `StoryWindowQuery` with `ErrInvalidInput`, returns the contiguous window oldest-first with exact parity to `Story`, and reports `Total` and `HasEarlier`. `ActiveSwipeStates` returns each Message's active `SwipeState` oldest-first with exact parity to `Story`. `Characters(ctx, worldKey)` returns `*ReadError{Record: RecordWorld, Err: ErrNotFound}` if `worldKey` is missing or tombstoned; otherwise it returns the visible Characters of `worldKey` sorted by `ID` ascending (a non-nil empty slice if none).
 
 List methods (`Worlds`, `Characters`, `Personas`, `Presets`) return visible entries in deterministic ascending key/ID order (`Key` or `ID`).
 
@@ -153,11 +155,12 @@ List methods (`Worlds`, `Characters`, `Personas`, `Presets`) return visible entr
 1. Reads the old Game (`*ReadError{Record: RecordGame, Err: ErrNotFound}` if missing) and its visible World and Persona.
 2. Rejects `newName == oldGame.Name` with `ErrDuplicateName`. Creates a replacement Game with `Name: newName` (`ErrDuplicateName` if taken by any Game), fresh `CreatedAt = UpdatedAt = Clock().UTC()`, and the old Game's `WorldKey`, `PersonaKey`, `DisplayName` and `Settings` **even if a referenced preset ID was later deleted** (no preset existence check on reset).
 3. Builds a fresh opening Message (using the rule in S23), an empty dock, and no Rewrite chats.
-4. Re-associates all `LLMMessage` rows whose `GameID` equals `id` to the new Game's ID **before** deleting the old Game.
-5. Deletes the old Game along with all its Messages, Swipes, Rewrite chats, Memory entries, Card changes and dock.
-6. Updates the stored active pointer to the new Game when `id` was the stored active Game (or none was set) and returns its `GameID`.
+4. Copies all `PlayerChange` records of the old Game to the new Game, preserving their fields, timestamps, `UseWorld` marks and `WorldText`.
+5. Re-associates all `LLMMessage` rows whose `GameID` equals `id` to the new Game's ID **before** deleting the old Game.
+6. Deletes the old Game along with all its Messages, Swipes, Rewrite chats, Memory entries, Card changes, Player changes and dock.
+7. Updates the stored active pointer to the new Game when `id` was the stored active Game (or none was set) and returns its `GameID`.
 
-**S25. Deleting a Game.** `DeleteGame(ctx, id)` checks existence first: if no Game has `id`, it succeeds idempotently (returns `nil`, with 0 `OnCommit` calls). Otherwise, in one atomic transaction, it clears the stored active pointer if it pointed to `id`, and deletes the Game, all its Messages, Swipes, Rewrite chats, Memory entries, Card changes, dock, and all `LLMMessage` rows whose `GameID` equals `id`.
+**S25. Deleting a Game.** `DeleteGame(ctx, id)` checks existence first: if no Game has `id`, it succeeds idempotently (returns `nil`, with 0 `OnCommit` calls). Otherwise, in one atomic transaction, it clears the stored active pointer if it pointed to `id`, and deletes the Game, all its Messages, Swipes, Rewrite chats, Memory entries, Card changes, Player changes, dock, and all `LLMMessage` rows whose `GameID` equals `id`.
 
 ## 5. Messages, Swipes and Swipe state
 
@@ -192,21 +195,24 @@ List methods (`Worlds`, `Characters`, `Personas`, `Presets`) return visible entr
   1. Appends a new Swipe at `index = len(Swipes)` with `Text = draft.Text` and deep copies of the prior active Swipe's `StartPremise`, `EventRecord`, `GuideDirection`, `ImpersonateDirection` and `SwipeState`.
   2. Marks the Draft `Used = true`.
   3. Copies onto `(msgID, index)` the `MemoryEntry` records of `(msgID, priorActiveSwipeIndex)` that `story.KeptByDraft` keeps, assigning each copy a new `MemoryEntryID`.
-  4. Copies onto `(msgID, index)` the `CardChange` records of `(msgID, priorActiveSwipeIndex)` that `story.KeptByDraft` keeps, assigning each copy a new `CardChangeID` while preserving its original `CreatedAt`.
+  4. Copies onto `(msgID, index)` the `CardChange` records of `(msgID, priorActiveSwipeIndex)` that `story.KeptByDraft` keeps, assigning each copy a new `CardChangeID` while preserving its original `CreatedAt` and `Undone` mark.
   5. Sets `ActiveSwipeIndex = index`.
   6. Empties the dock if the Message kind is `MessageOpeningNarration`, `MessageNarration` or `MessageEventNarration`.
   7. Bumps `UpdatedAt` and returns `index`.
 - `RemoveChatRequest(msgID, reqID)` verifies `msgID` belongs to the Game (`ErrNotFound`) and `reqID` belongs to the Rewrite chat of `msgID`'s active Swipe (`ErrNotFound`), then deletes `reqID` and every later request of that chat with their Drafts. Earlier requests and their Drafts stay. Does not bump `Game.UpdatedAt`.
 
-**S29. Immutable Memory entries and Card changes.**
+**S29. Immutable Memory entries, Card changes and Player changes.**
 - `MemoryEntry` records are immutable once written; each belongs to one `(OwningMessageID, OwningSwipeIndex)` and covers `FirstMessageID..LastMessageID` with `StoryTime`, `Place`, `TookPart`, `Others`, `WhatHappened` and `Position`.
-- `CardChange` records belong to one Game, with optional `(OwningMessageID, OwningSwipeIndex)` (`nil` for unowned player edits) and `Origin` (`OriginMemoryWriter` or `OriginPlayer`), `SourceMessageID`, target (`TargetKind`, `TargetID`, `TargetName`), `Field`, optional partner (`PartnerKind`, `PartnerID`, `PartnerName` for `FieldRelationship`), `ReplacedText`, `NewText` and UTC `CreatedAt`.
-- Neither `SourceMessageID` nor `FirstMessageID`/`LastMessageID` may use a rejecting SQLite foreign key against Messages (unowned Card changes survive `DeleteLast()` and may have `SourceMessageID == 0`).
+- `CardChange` records belong to one Game and one `(OwningMessageID, OwningSwipeIndex)`, with `Origin` (`OriginMemoryWriter`), `SourceMessageID`, target (`TargetKind`, `TargetID`, `TargetName`), `Field`, optional partner (`PartnerKind`, `PartnerID`, `PartnerName` for `FieldRelationship`), `ReplacedText`, `NewText`, `Undone` (`bool`) and UTC `CreatedAt`.
+- `PlayerChange` records belong to one Game, with target (`TargetKind`, `TargetID`), `Field` (`description`, `personality`, `scenario`, `example_dialogue`, `secrets`, or `relationship`), optional partner (`PartnerKind`, `PartnerID` for `FieldRelationship`), `UseWorld` (`bool`), `NewText`, `WorldText`, and UTC `CreatedAt`. A Game holds at most one `PlayerChange` per `(TargetKind, TargetID, Field, PartnerKind, PartnerID)`; saving a new one for that slot replaces the existing row and updates `CreatedAt = Clock().UTC()`.
+- Neither `SourceMessageID` nor `FirstMessageID`/`LastMessageID` may use a rejecting SQLite foreign key against Messages (`SourceMessageID` may be `0`).
 - `SaveMemoryEntries(msgID, swipeIndex, entries)` and `SaveCardChanges(msgID, swipeIndex, changes)` require `(msgID, swipeIndex)` to exist in the Game (`ErrNotFound`). Passing an empty slice still validates `(msgID, swipeIndex)` existence, returns `nil, nil`, and counts as a mutating `GameTx` call for S5 `OnCommit` (1 callback on commit). Neither method bumps `Game.UpdatedAt`.
-- `SaveCardChanges` sets `CreatedAt = Clock().UTC()` and defaults empty `Origin` to `OriginMemoryWriter`.
-- `SaveManualCardChange(change)` stores an unowned Card change with `nil` owning Message and Swipe, sets `CreatedAt = Clock().UTC()`, defaults empty `Origin` to `OriginPlayer`, and does not bump `Game.UpdatedAt`.
+- `SaveCardChanges` sets `CreatedAt = Clock().UTC()`, defaults empty `Origin` to `OriginMemoryWriter`, and stores `Undone: false`.
+- `SetCardChangeUndone(id, undone)` marks a stored `CardChange` on an active Swipe of the Game as undone or restored without altering its written text (`ErrNotFound` if missing or on an inactive Swipe) and does not bump `Game.UpdatedAt`.
+- `SavePlayerChanges(changes...)` validates each change, upserts by `(GameID, TargetKind, TargetID, Field, PartnerKind, PartnerID)` with `CreatedAt = Clock().UTC()`, and does not bump `Game.UpdatedAt`.
 - `MemoryEntries(ctx, gameID)` returns entries owned by the **active Swipe** of each Message of the Game, ordered by Message position in the story, then `Position` ascending, then `ID` ascending.
-- `CardChanges(ctx, gameID)` returns all unowned Card changes and all Card changes owned by the **active Swipe** of any Message of the Game, ordered by `CreatedAt` ascending, then `ID` ascending.
+- `CardChanges(ctx, gameID)` returns all Card changes owned by the **active Swipe** of any Message of the Game, ordered by `CreatedAt` ascending, then `ID` ascending.
+- `PlayerChanges(ctx, gameID)` returns all Player changes of the Game, ordered by `CreatedAt` ascending, then `ID` ascending.
 
 ## 7. LLM messages and Role health
 
@@ -229,11 +235,12 @@ List methods (`Worlds`, `Characters`, `Personas`, `Presets`) return visible entr
 
 ## 9. Read-only Game export
 
-**S33. `GameExport` JSON format and read consistency.** `GameRecords(ctx, id)` reads everything about one Game in one consistent read view (single read transaction in SQLite). A missing Game, World, Persona or Settings returns the matching `*ReadError`. `export.Build` turns those records into a `GameExport` at `SchemaVersion: 2`, so the format is the same for every store. Every non-`omitempty` slice and map field in `GameExport` must be initialized non-nil (`[]` or `{}` in JSON, never `null`). All timestamp strings (`ExportedAt`, `CreatedAt`, `UpdatedAt`, `Timestamp`, `CardChange.CreatedAt`, `LLMMessage.At`) use UTC `time.RFC3339Nano`:
+**S33. `GameExport` JSON format and read consistency.** `GameRecords(ctx, id)` reads everything about one Game in one consistent read view (single read transaction in SQLite). A missing Game, World, Persona or Settings returns the matching `*ReadError`. `export.Build` turns those records into a `GameExport` at `SchemaVersion: 2`, so the format is the same for every store. Every non-`omitempty` slice and map field in `GameExport` must be initialized non-nil (`[]` or `{}` in JSON, never `null`). All timestamp strings (`ExportedAt`, `CreatedAt`, `UpdatedAt`, `Timestamp`, `CardChange.CreatedAt`, `PlayerChange.CreatedAt`, `LLMMessage.At`) use UTC `time.RFC3339Nano`:
 - `game`: `id`, `world_key`, `persona_key`, `name`, `display_name`, `created_at`, `updated_at`, optional `failure` (`line`, `raw`), and `settings` (`narrator_mode`, `perspective`, `tense`, `presets` with five IDs, `options_always_on`, `allow_room_change`, `authors_note`).
 - `world`: `world_key`, `name`, `story_frame`, `writing_style`, `options_always_on`, `scenarios`, `objectives` (each with optional `place` and `shows`), `persona` card, and `characters` sorted by `ID` ascending (each with static `relationships`).
-- `story`: all Messages oldest-first; each Message carries `id`, `kind`, `timestamp`, `active_swipe_index`, and **all** `swipes` in index order. Each Swipe carries `index`, `active` (`bool`), `text`, optional `start_premise`, `authored` when true, optional `event_record`, optional `guide_direction`, optional `impersonate_direction`, `swipe_state` (including `narration_count` when nonzero, `nudge_first_shown` when nonempty, and `joins` and `direction` of an added Room when nonempty), `memory_entries` owned by that Swipe sorted by `Position` ascending then `ID` ascending, and `card_changes` owned by that Swipe sorted by `CreatedAt` ascending then `ID` ascending.
-- `card_changes`: all active-Swipe and unowned Card changes of the Game ordered by `created_at` ascending then `id` ascending.
+- `story`: all Messages oldest-first; each Message carries `id`, `kind`, `timestamp`, `active_swipe_index`, and **all** `swipes` in index order. Each Swipe carries `index`, `active` (`bool`), `text`, optional `start_premise`, `authored` when true, optional `event_record`, optional `guide_direction`, optional `impersonate_direction`, `swipe_state` (including `narration_count` when nonzero, `nudge_first_shown` when nonempty, and `joins` and `direction` of an added Room when nonempty), `memory_entries` owned by that Swipe sorted by `Position` ascending then `ID` ascending, and `card_changes` owned by that Swipe sorted by `CreatedAt` ascending then `ID` ascending (including `undone` when true).
+- `card_changes`: all active-Swipe Card changes of the Game ordered by `created_at` ascending then `id` ascending.
+- `player_changes`: all Player changes of the Game ordered by `created_at` ascending then `id` ascending.
 - `llm_messages`: all `LLMMessage` rows for the Game ordered by `id` ascending (including `duration_ms`). Empty or whitespace-only `RawRequest`/`RawResponse` (`len(bytes.TrimSpace(raw)) == 0`) serializes as `null`; non-empty invalid JSON bytes serialize as a JSON string rather than failing export.
 - `settings`: all configured `connections` in stored order (**with API keys completely omitted** — `export.Connection` has no `api_key` field), `slots`, `agents` in stored order, and `presets` (`system`, `quantifier`, `objective_check`, `impersonate`, `options`, each resolved through the visible preset overlay — shipped or custom — and omitted when absent/deleted, including `option_count` and `response_length`).
 

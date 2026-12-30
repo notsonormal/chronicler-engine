@@ -93,7 +93,8 @@ func TestApplyCardChangesOverlaysFieldsRelationshipsAndSkipsStale(t *testing.T) 
 		},
 	}
 
-	gotChars, gotPersona, skipped := story.ApplyCardChanges(chars, persona, changes)
+	overlaid := story.OverlayCards(chars, persona, changes, nil, nil)
+	gotChars, gotPersona, skipped := overlaid.Characters, overlaid.Persona, overlaid.Skipped
 	if len(skipped) != 1 {
 		t.Fatalf("skipped = %v, want 1 stale change", skipped)
 	}
@@ -110,7 +111,7 @@ func TestApplyCardChangesOverlaysFieldsRelationshipsAndSkipsStale(t *testing.T) 
 		t.Fatalf("Persona relationships = %+v", gotPersona.Relationships)
 	}
 	if chars[0].Description != "Royal spy. Appearance: Dark coat." || len(persona.Relationships) != 0 {
-		t.Fatal("ApplyCardChanges mutated caller slices")
+		t.Fatal("OverlayCards mutated caller slices")
 	}
 }
 

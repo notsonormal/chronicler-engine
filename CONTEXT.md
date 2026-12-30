@@ -342,8 +342,11 @@ The record of a fired Trigger from which an event Narration is written.
 _Avoid_: Trigger context
 
 **Card change**:
-One lasting edit to a Character or Persona card in one Game.
+One lasting edit that the story memory writes to a Character or Persona card in one Game.
 _Avoid_: Card delta, trait edit
+
+**Player change**:
+One edit that the player makes to a Character or Persona card in one Game, replacing a whole field.
 
 ## Deprecated Terms
 

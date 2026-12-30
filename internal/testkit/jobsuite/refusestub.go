@@ -55,6 +55,15 @@ func (stub) ChangeRoom(context.Context, jobspec.GameRef, jobspec.MessageID, rule
 func (stub) SaveGameSettings(context.Context, jobspec.GameID, string, story.GameSettings) jobspec.Reply {
 	return no()
 }
+func (stub) SavePlayerChanges(context.Context, jobspec.GameRef, jobspec.PlayerCardEdit) jobspec.Reply {
+	return no()
+}
+func (stub) ResetPlayerField(context.Context, jobspec.GameRef, jobspec.PlayerFieldReset) jobspec.Reply {
+	return no()
+}
+func (stub) SetCardChangeUndone(context.Context, jobspec.GameRef, jobspec.CardChangeUndo) jobspec.Reply {
+	return no()
+}
 func (stub) StartAutoplay(context.Context, jobspec.GameRef, *int) jobspec.Reply { return no() }
 func (stub) Stop(context.Context, jobspec.GameRef) jobspec.Reply                { return no() }
 func (stub) Reset(context.Context, jobspec.GameRef) (jobspec.Reply, jobspec.GameID) {

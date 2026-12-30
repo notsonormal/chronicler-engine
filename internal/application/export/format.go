@@ -20,6 +20,7 @@ type GameExport struct {
 	World         WorldSnapshot    `json:"world"`
 	Story         []Message        `json:"story"`
 	CardChanges   []CardChange     `json:"card_changes"`
+	PlayerChanges []PlayerChange   `json:"player_changes"`
 	LLMMessages   []LLMMessage     `json:"llm_messages"`
 	Settings      SettingsSnapshot `json:"settings"`
 }
@@ -235,7 +236,22 @@ type CardChange struct {
 	PartnerName      string                 `json:"partner_name,omitempty"`
 	ReplacedText     string                 `json:"replaced_text"`
 	NewText          string                 `json:"new_text"`
+	Undone           bool                   `json:"undone,omitempty"`
 	CreatedAt        string                 `json:"created_at"`
+}
+
+type PlayerChange struct {
+	ID          ident.PlayerChangeID `json:"id"`
+	GameID      ident.GameID         `json:"game_id"`
+	TargetKind  story.CardTargetKind `json:"target_kind"`
+	TargetID    string               `json:"target_id"`
+	Field       story.CardField      `json:"field"`
+	PartnerKind story.CardTargetKind `json:"partner_kind,omitempty"`
+	PartnerID   string               `json:"partner_id,omitempty"`
+	UseWorld    bool                 `json:"use_world,omitempty"`
+	NewText     string               `json:"new_text"`
+	WorldText   string               `json:"world_text"`
+	CreatedAt   string               `json:"created_at"`
 }
 
 type LLMMessage struct {

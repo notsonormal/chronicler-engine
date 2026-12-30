@@ -85,7 +85,8 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 			return nil
 		}))
 
-		memstore.WantOK(t, "save memories and card changes", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		var ccID ident.CardChangeID
+		memstore.WantOK(t, "save memories, card changes and player changes", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			if _, e := tx.SaveMemoryEntries(msg2, 0, []story.NewMemoryEntry{{FirstMessageID: msg2, LastMessageID: msg2, WhatHappened: "hidden-inactive", Position: 0}}); e != nil {
 				return e
 			}
@@ -101,19 +102,23 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 			if _, e := tx.SaveCardChanges(msg2, 0, []story.NewCardChange{{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "inactive"}}); e != nil {
 				return e
 			}
-			if _, e := tx.SaveCardChanges(msg2, 1, []story.NewCardChange{{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "active-sw"}}); e != nil {
+			ids, e := tx.SaveCardChanges(msg2, 1, []story.NewCardChange{{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "active-sw"}})
+			if e != nil {
 				return e
 			}
-			if _, e := tx.SaveManualCardChange(story.NewCardChange{SourceMessageID: 0, TargetKind: story.CardPersona, TargetID: "hero-alpha", Field: story.FieldSecrets, NewText: "manual-zero"}); e != nil {
+			ccID = ids[0]
+			if e := tx.SetCardChangeUndone(ccID, true); e != nil {
 				return e
 			}
-			_, e := tx.SaveManualCardChange(story.NewCardChange{SourceMessageID: msg2, TargetKind: story.CardPersona, TargetID: "hero-alpha", Field: story.FieldScenario, NewText: "manual-msg2"})
-			return e
+			return tx.SavePlayerChanges(
+				story.NewPlayerChange{TargetKind: story.CardPersona, Field: story.FieldSecrets, NewText: "player-secret", WorldText: "orig-secret"},
+				story.NewPlayerChange{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRelationship, PartnerKind: story.CardPersona, NewText: "trusts hero"},
+			)
 		}))
 
 		gAfter, _ := env.Store.Game(ctx, gid)
 		if !gAfter.UpdatedAt.Equal(gBefore.UpdatedAt) {
-			t.Fatalf("memory/card writes bumped UpdatedAt")
+			t.Fatalf("memory/card/player writes bumped UpdatedAt")
 		}
 		mems, err := env.Store.MemoryEntries(ctx, gid)
 		memstore.WantOK(t, "MemoryEntries", err)
@@ -122,16 +127,58 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 		}
 		ccs, err := env.Store.CardChanges(ctx, gid)
 		memstore.WantOK(t, "CardChanges", err)
-		if len(ccs) != 3 || ccs[0].Origin != story.OriginMemoryWriter || ccs[1].Origin != story.OriginPlayer || ccs[2].Origin != story.OriginPlayer {
+		if len(ccs) != 1 || ccs[0].Origin != story.OriginMemoryWriter || !ccs[0].Undone {
 			t.Fatalf("CardChanges = %+v", ccs)
 		}
+		pcs, err := env.Store.PlayerChanges(ctx, gid)
+		memstore.WantOK(t, "PlayerChanges", err)
+		if len(pcs) != 2 || pcs[0].TargetKind != story.CardPersona || pcs[0].NewText != "player-secret" || pcs[1].Field != story.FieldRelationship {
+			t.Fatalf("PlayerChanges = %+v", pcs)
+		}
+
+		// Upsert replaces existing player change on the same slot, and UseWorld stays distinct from blank.
+		env.Clock.Advance(time.Second)
+		memstore.WantOK(t, "upsert player changes and toggle undone", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			if e := tx.SetCardChangeUndone(ccID, false); e != nil {
+				return e
+			}
+			if e := tx.SavePlayerChanges(
+				story.NewPlayerChange{TargetKind: story.CardPersona, Field: story.FieldSecrets, NewText: ""},
+				story.NewPlayerChange{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRelationship, PartnerKind: story.CardPersona, UseWorld: true},
+			); e != nil {
+				return e
+			}
+			txCards, e := tx.CardChanges()
+			if e != nil {
+				return e
+			}
+			if len(txCards) != 1 || txCards[0].Undone {
+				return fmt.Errorf("tx.CardChanges = %+v", txCards)
+			}
+			txPlayers, e := tx.PlayerChanges()
+			if e != nil {
+				return e
+			}
+			if len(txPlayers) != 2 {
+				return fmt.Errorf("tx.PlayerChanges len = %d", len(txPlayers))
+			}
+			return nil
+		}))
+
+		memstore.WantErr(t, "SetCardChangeUndone missing", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SetCardChangeUndone(9999, true)
+		}), errtext.ErrNotFound)
 
 		memstore.WantOK(t, "DeleteLast", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.DeleteLast()
 		}))
 		ccs, _ = env.Store.CardChanges(ctx, gid)
-		if len(ccs) != 2 || ccs[0].NewText != "manual-zero" || ccs[1].NewText != "manual-msg2" {
-			t.Fatalf("manual card changes did not survive DeleteLast: %+v", ccs)
+		if len(ccs) != 0 {
+			t.Fatalf("owned card changes survived DeleteLast: %+v", ccs)
+		}
+		pcs, _ = env.Store.PlayerChanges(ctx, gid)
+		if len(pcs) != 2 || pcs[0].UseWorld || pcs[0].NewText != "" || !pcs[1].UseWorld {
+			t.Fatalf("player changes after DeleteLast = %+v", pcs)
 		}
 	})
 }

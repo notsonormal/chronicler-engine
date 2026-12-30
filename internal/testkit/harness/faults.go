@@ -240,6 +240,13 @@ func (s faultyStore) CardChanges(ctx context.Context, id ident.GameID) ([]story.
 	return s.Store.CardChanges(ctx, id)
 }
 
+func (s faultyStore) PlayerChanges(ctx context.Context, id ident.GameID) ([]story.PlayerChange, error) {
+	if err := s.f.check("PlayerChanges"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return s.Store.PlayerChanges(ctx, id)
+}
+
 func (s faultyStore) CreateGame(ctx context.Context, g story.NewGame) (ident.GameID, error) {
 	if err := s.f.check("CreateGame"); err != nil {
 		return 0, err
@@ -390,6 +397,34 @@ func (t faultyTx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes
 		return nil, err
 	}
 	return t.GameTx.SaveCardChanges(msgID, swipeIndex, changes)
+}
+
+func (t faultyTx) CardChanges() ([]story.CardChange, error) {
+	if err := t.f.check("TxCardChanges"); err != nil {
+		return nil, err
+	}
+	return t.GameTx.CardChanges()
+}
+
+func (t faultyTx) PlayerChanges() ([]story.PlayerChange, error) {
+	if err := t.f.check("TxPlayerChanges"); err != nil {
+		return nil, err
+	}
+	return t.GameTx.PlayerChanges()
+}
+
+func (t faultyTx) SetCardChangeUndone(id ident.CardChangeID, undone bool) error {
+	if err := t.f.check("SetCardChangeUndone"); err != nil {
+		return err
+	}
+	return t.GameTx.SetCardChangeUndone(id, undone)
+}
+
+func (t faultyTx) SavePlayerChanges(changes ...story.NewPlayerChange) error {
+	if err := t.f.check("SavePlayerChanges"); err != nil {
+		return err
+	}
+	return t.GameTx.SavePlayerChanges(changes...)
 }
 
 func (t faultyTx) UpdateGameSettings(displayName string, s story.GameSettings) error {

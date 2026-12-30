@@ -411,7 +411,7 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	if err != nil {
 		return skipQuantifier(jobspec.RecordWorld, err)
 	}
-	persona, err := m.b.store.Persona(ctx, g.PersonaKey)
+	persona, err := loadPersona(ctx, m.b.store, g.PersonaKey)
 	if err != nil {
 		return skipQuantifier(jobspec.RecordWorld, err)
 	}
@@ -451,6 +451,10 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	if err != nil {
 		return skipQuantifier(jobspec.RecordStory, err)
 	}
+	playerChanges, err := m.b.store.PlayerChanges(ctx, gid)
+	if err != nil {
+		return skipQuantifier(jobspec.RecordStory, err)
+	}
 	if !agentOn(cfg, "quantifier") {
 		return quantifierResult(rules.Keeping(state), w, persona.Name, jobspec.CallLog{Skip: true}), nil
 	}
@@ -467,11 +471,11 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	if idx == 0 || (len(recent) > 0 && recent[0].ID == rows[0].ID) {
 		startPremise = openingStartPremise(msgs)
 	}
-	overlaidChars, overlaidPersona, _ := story.ApplyCardChanges(w.Characters, persona, cardChanges)
+	overlaid := overlayCards(w.Characters, persona, cardChanges, playerChanges, nil)
 	overlaidWorld := w
-	overlaidWorld.Characters = overlaidChars
+	overlaidWorld.Characters = overlaid.Characters
 	in := quantifier.Input{
-		Preset: qPreset, World: overlaidWorld, Persona: overlaidPersona, Room: room,
+		Preset: qPreset, World: overlaidWorld, Persona: overlaid.Persona, Room: room,
 		Present: presentChars(overlaidWorld, state.CharactersPresent), AddedRooms: added,
 		Recent: recent, Latest: latest, StartPremise: startPremise,
 	}

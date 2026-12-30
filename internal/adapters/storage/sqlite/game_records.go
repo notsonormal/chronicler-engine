@@ -36,6 +36,9 @@ func (l *ledgerStore) GameRecords(ctx context.Context, id ident.GameID) (ports.G
 		if rec.CardChanges, err = loadCards(ctx, q, id, false); err != nil {
 			return rec, err
 		}
+		if rec.PlayerChanges, err = loadPlayerChanges(ctx, q, id); err != nil {
+			return rec, err
+		}
 		if rec.LLMMessages, err = loadCalls(ctx, q, "WHERE game_id=?", []any{id}, "ORDER BY id ASC"); err != nil {
 			return rec, err
 		}

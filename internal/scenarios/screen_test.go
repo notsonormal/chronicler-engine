@@ -597,10 +597,14 @@ func TestNonStoryWritesKeepStoryTokenUnchanged(t *testing.T) {
 		if _, e := tx.SaveMemoryEntries(lastID, 0, []story.NewMemoryEntry{{FirstMessageID: lastID, LastMessageID: lastID, WhatHappened: "w"}}); e != nil {
 			return e
 		}
-		if _, e := tx.SaveCardChanges(lastID, 0, []story.NewCardChange{{SourceMessageID: lastID, TargetKind: story.CardCharacter, TargetID: "ann", Field: story.FieldRole, NewText: "ally"}}); e != nil {
+		cardIDs, e := tx.SaveCardChanges(lastID, 0, []story.NewCardChange{{SourceMessageID: lastID, TargetKind: story.CardCharacter, TargetID: "ann", Field: story.FieldRole, NewText: "ally"}})
+		if e != nil {
 			return e
 		}
-		if _, e := tx.SaveManualCardChange(story.NewCardChange{SourceMessageID: lastID, TargetKind: story.CardCharacter, TargetID: "ann", Field: story.FieldSecrets, NewText: "sec"}); e != nil {
+		if e := tx.SetCardChangeUndone(cardIDs[0], true); e != nil {
+			return e
+		}
+		if e := tx.SavePlayerChanges(story.NewPlayerChange{TargetKind: story.CardCharacter, TargetID: "ann", Field: story.FieldSecrets, NewText: "sec"}); e != nil {
 			return e
 		}
 		reqID, e := tx.AddChatRequest(lastID, "shorter")

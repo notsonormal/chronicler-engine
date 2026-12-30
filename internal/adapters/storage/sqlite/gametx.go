@@ -38,6 +38,10 @@ func (t *gtx) RewriteChats() (map[ident.MessageID]story.RewriteChat, error) {
 	return loadChats(t.ctx, t.q, t.id)
 }
 func (t *gtx) MemoryEntries() ([]story.MemoryEntry, error) { return loadMemory(t.ctx, t.q, t.id, true) }
+func (t *gtx) CardChanges() ([]story.CardChange, error)    { return loadCards(t.ctx, t.q, t.id, true) }
+func (t *gtx) PlayerChanges() ([]story.PlayerChange, error) {
+	return loadPlayerChanges(t.ctx, t.q, t.id)
+}
 
 func (t *gtx) msg(id ident.MessageID) (story.MessageKind, int, error) {
 	var kind story.MessageKind
@@ -328,5 +332,46 @@ preset_objective_check=?, preset_impersonate=?, preset_options=?, options_always
 		return err
 	}
 	t.markStory()
+	return nil
+}
+
+func (t *gtx) SetCardChangeUndone(id ident.CardChangeID, undone bool) error {
+	res, err := t.q.ExecContext(t.ctx, `UPDATE card_changes SET undone=?
+WHERE id=? AND game_id=? AND EXISTS (
+    SELECT 1 FROM messages m WHERE m.id = card_changes.owning_message_id AND m.active_swipe_index = card_changes.owning_swipe_index
+)`, boolInt(undone), id, t.id)
+	if err := affected(res, err, fmt.Errorf("%w: card change %d", errtext.ErrNotFound, id)); err != nil {
+		return err
+	}
+	t.mark()
+	return nil
+}
+
+func (t *gtx) SavePlayerChanges(changes ...story.NewPlayerChange) error {
+	if len(changes) == 0 {
+		return nil
+	}
+	checked := make([]story.NewPlayerChange, 0, len(changes))
+	for _, c := range changes {
+		v, err := c.Checked()
+		if err != nil {
+			return bad("%v", err)
+		}
+		checked = append(checked, v)
+	}
+	now := formatTime(t.db.now())
+	for _, c := range checked {
+		if _, err := t.q.ExecContext(t.ctx, `INSERT INTO player_changes(game_id,target_kind,target_id,field,partner_kind,partner_id,use_world,new_text,world_text,created_at)
+VALUES(?,?,?,?,?,?,?,?,?,?)
+ON CONFLICT(game_id,target_kind,target_id,field,partner_kind,partner_id) DO UPDATE SET
+    use_world=excluded.use_world,
+    new_text=excluded.new_text,
+    world_text=excluded.world_text,
+    created_at=excluded.created_at`,
+			t.id, c.TargetKind, c.TargetID, c.Field, c.PartnerKind, c.PartnerID, boolInt(c.UseWorld), c.NewText, c.WorldText, now); err != nil {
+			return err
+		}
+	}
+	t.mark()
 	return nil
 }

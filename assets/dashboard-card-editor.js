@@ -11,10 +11,67 @@
     }
   }
 
+  function syncGamePartnerControls(editor) {
+    const addBtn = editor.querySelector("[data-rel-add]");
+    const selects = Array.from(editor.querySelectorAll("[data-rel-rows] [data-rel-with]"));
+    const chosen = new Set(selects.map((sel) => sel.value).filter(Boolean));
+    for (const sel of selects) {
+      for (const opt of sel.options) {
+        if (!opt.value) continue;
+        opt.disabled = chosen.has(opt.value) && sel.value !== opt.value;
+      }
+    }
+    if (addBtn) {
+      const tpl = editor.querySelector("[data-rel-row-template]");
+      const tplSelect = tpl ? tpl.content.querySelector("[data-rel-with]") : null;
+      const available = tplSelect
+        ? Array.from(tplSelect.options).some((opt) => opt.value && !chosen.has(opt.value))
+        : false;
+      addBtn.disabled = !available;
+    }
+  }
+
   function syncRelationships(editor) {
     const jsonInput = editor.querySelector("[data-rel-json]");
     const emptyHint = editor.querySelector("[data-rel-empty]");
     const rows = Array.from(editor.querySelectorAll("[data-rel-rows] [data-rel-row]"));
+    if (editor.hasAttribute("data-game-rel-editor")) {
+      syncGamePartnerControls(editor);
+      const items = [];
+      for (const row of rows) {
+        const textEl = row.querySelector("[data-rel-text]");
+        const newText = textEl ? textEl.value : "";
+        let partnerKind = row.dataset.partnerKind || "";
+        let partnerID = row.dataset.partnerId || "";
+        if (!partnerKind) {
+          const withEl = row.querySelector("[data-rel-with]");
+          const withVal = withEl ? withEl.value : "";
+          if (withVal === "persona") {
+            partnerKind = "persona";
+            partnerID = "";
+          } else if (withVal.startsWith("character:")) {
+            partnerKind = "character";
+            partnerID = withVal.slice("character:".length);
+          }
+        }
+        if (!row.hasAttribute("data-existing-rel") && !partnerKind && newText.trim() === "") {
+          continue;
+        }
+        const item = {
+          partner_kind: partnerKind,
+          partner_id: partnerID,
+          starting_text: row.dataset.startingText || "",
+          new_text: newText,
+        };
+        if (row.hasAttribute("data-has-starting-world")) {
+          item.starting_world_text = row.dataset.startingWorldText || "";
+        }
+        items.push(item);
+      }
+      if (jsonInput) jsonInput.value = JSON.stringify(items);
+      if (emptyHint) emptyHint.hidden = rows.length > 0;
+      return;
+    }
     const items = rows.map(function (row) {
       const withEl = row.querySelector("[data-rel-with]");
       const textEl = row.querySelector("[data-rel-text]");
@@ -115,6 +172,15 @@
     if (removeRel) {
       const row = removeRel.closest("[data-rel-row]");
       const editor = removeRel.closest("[data-rel-editor]");
+      if (row && editor && editor.hasAttribute("data-game-rel-editor") && row.hasAttribute("data-existing-rel")) {
+        const textEl = row.querySelector("[data-rel-text]");
+        if (textEl) {
+          textEl.value = "";
+          textEl.focus();
+        }
+        syncRelationships(editor);
+        return;
+      }
       if (row) row.remove();
       if (editor) syncRelationships(editor);
       return;
@@ -202,7 +268,7 @@
   document.body.addEventListener("htmx:configRequest", function (evt) {
     const elt = evt.detail && evt.detail.elt;
     if (!elt || typeof elt.closest !== "function") return;
-    const form = elt.closest("form[data-card-editor-form]");
+    const form = elt.closest("form[data-card-editor-form], form[data-game-character-form]");
     if (!form) return;
     for (const editor of form.querySelectorAll("[data-rel-editor]")) {
       syncRelationships(editor);
@@ -211,5 +277,114 @@
         evt.detail.parameters[jsonInput.name] = jsonInput.value;
       }
     }
+  });
+
+  let pendingGameCardRestore = null;
+
+  function captureGameCardDrafts(form, excludeFieldKey) {
+    const activeTabBtn = form.querySelector('[role="tablist"] [data-dialog-tab][aria-selected="true"]');
+    const activeTab = activeTabBtn ? activeTabBtn.getAttribute("data-dialog-tab") : "card";
+    const drafts = new Map();
+    for (const textarea of form.querySelectorAll("textarea[data-field-key]")) {
+      const key = textarea.getAttribute("data-field-key");
+      if (!key || key === excludeFieldKey) continue;
+      let startVal = "";
+      const row = textarea.closest("[data-rel-row]");
+      if (row) {
+        startVal = row.dataset.startingText || "";
+      } else {
+        const startInput = form.querySelector('input[data-starting-text][data-field-key="' + CSS.escape(key) + '"]');
+        startVal = startInput ? startInput.value : "";
+      }
+      if (textarea.value !== startVal) {
+        drafts.set(key, textarea.value);
+      }
+    }
+    const addedRows = [];
+    for (const row of form.querySelectorAll("[data-game-rel-editor] [data-rel-rows] [data-rel-row]:not([data-existing-rel])")) {
+      const withEl = row.querySelector("[data-rel-with]");
+      const textEl = row.querySelector("[data-rel-text]");
+      addedRows.push({
+        withValue: withEl ? withEl.value : "",
+        textValue: textEl ? textEl.value : "",
+      });
+    }
+    return { activeTab: activeTab, drafts: drafts, addedRows: addedRows };
+  }
+
+  function restoreGameCardDrafts(dialogBody, state) {
+    const form = dialogBody.querySelector("form[data-game-character-form]");
+    if (!form || !state) return;
+    if (state.activeTab && state.activeTab !== "card") {
+      const tabBtn = form.querySelector('[role="tablist"] [data-dialog-tab="' + CSS.escape(state.activeTab) + '"]');
+      const tablist = tabBtn ? tabBtn.closest('[role="tablist"]') : null;
+      if (tablist && tabBtn) activateDialogTab(tablist, tabBtn);
+    }
+    for (const [key, val] of state.drafts.entries()) {
+      const textarea = form.querySelector('textarea[data-field-key="' + CSS.escape(key) + '"]');
+      if (textarea) textarea.value = val;
+    }
+    const relEditor = form.querySelector("[data-game-rel-editor]");
+    if (relEditor && state.addedRows.length > 0) {
+      const tpl = relEditor.querySelector("[data-rel-row-template]");
+      const rows = relEditor.querySelector("[data-rel-rows]");
+      if (tpl && rows) {
+        for (const item of state.addedRows) {
+          rows.appendChild(tpl.content.cloneNode(true));
+          const added = rows.lastElementChild;
+          const withEl = added ? added.querySelector("[data-rel-with]") : null;
+          const textEl = added ? added.querySelector("[data-rel-text]") : null;
+          if (withEl) withEl.value = item.withValue;
+          if (textEl) textEl.value = item.textValue;
+        }
+      }
+    }
+    if (relEditor) syncRelationships(relEditor);
+  }
+
+  document.body.addEventListener("htmx:afterRequest", function (evt) {
+    const elt = evt.detail && evt.detail.elt;
+    if (!elt || !elt.hasAttribute || !elt.hasAttribute("data-card-action-reload")) return;
+    if (requestAnswer(evt).outcome !== "done") return;
+    const form = elt.closest("form[data-game-character-form]");
+    if (form) {
+      pendingGameCardRestore = captureGameCardDrafts(form, elt.getAttribute("data-action-field-key") || "");
+    }
+    const reloadBtn = document.getElementById("game-card-reload");
+    if (reloadBtn) reloadBtn.click();
+  });
+
+  document.body.addEventListener("htmx:afterSwap", function (evt) {
+    if (!evt.detail || evt.detail.target !== editDialogBody) return;
+    if (pendingGameCardRestore) {
+      const state = pendingGameCardRestore;
+      pendingGameCardRestore = null;
+      restoreGameCardDrafts(editDialogBody, state);
+    }
+    const relEditor = editDialogBody.querySelector("[data-game-rel-editor]");
+    if (relEditor) syncRelationships(relEditor);
+  });
+
+  document.addEventListener("card-conflict:beforeswap", function (evt) {
+    const elt = evt.detail && evt.detail.elt;
+    const form = editDialogBody ? editDialogBody.querySelector("form[data-game-character-form]") : null;
+    if (!form) return;
+    if (elt && elt.hasAttribute && elt.hasAttribute("data-card-action-reload")) {
+      pendingGameCardRestore = captureGameCardDrafts(form, elt.getAttribute("data-action-field-key") || "");
+      return;
+    }
+    const activeTabBtn = form.querySelector('[role="tablist"] [data-dialog-tab][aria-selected="true"]');
+    const activeTab = activeTabBtn ? activeTabBtn.getAttribute("data-dialog-tab") : "card";
+    pendingGameCardRestore = { activeTab: activeTab, drafts: new Map(), addedRows: [] };
+  });
+
+  document.addEventListener("card-conflict:afterswap", function () {
+    if (pendingGameCardRestore) {
+      const state = pendingGameCardRestore;
+      pendingGameCardRestore = null;
+      restoreGameCardDrafts(editDialogBody, state);
+    }
+    const relEditor = editDialogBody ? editDialogBody.querySelector("[data-game-rel-editor]") : null;
+    if (relEditor) syncRelationships(relEditor);
   });
 })();

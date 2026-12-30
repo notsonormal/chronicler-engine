@@ -171,6 +171,16 @@ func DefaultFormContracts() []FormContract {
 			TemplateFields: cardFields("BuildPersonaForm"),
 		},
 		{
+			File:     tmpl + "game_character_form.html",
+			Marker:   `data-game-character-form`,
+			Handlers: []HandlerContract{{Func: "saveGameCharacterChanges"}},
+			TemplateFields: map[string]TemplateFieldSource{
+				"InputName":         {ViewFunc: "BuildGameCharacterCard", Struct: "GameCardFieldView", Field: "InputName"},
+				"StartingInputName": {ViewFunc: "BuildGameCharacterCard", Struct: "GameCardFieldView", Field: "StartingInputName"},
+				"WorldInputName":    {ViewFunc: "BuildGameCharacterCard", Struct: "GameCardFieldView", Field: "WorldInputName"},
+			},
+		},
+		{
 			File:   tmpl + "card_editor_shared.html",
 			Marker: `data-copy-form`,
 			Handlers: []HandlerContract{

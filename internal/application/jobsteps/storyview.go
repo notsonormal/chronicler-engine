@@ -25,6 +25,7 @@ type storyView struct {
 	rows         []story.Row
 	memory       []story.MemoryEntry
 	cards        []story.CardChange
+	players      []story.PlayerChange
 }
 
 func openingStartPremise(msgs []story.Message) string {
@@ -40,7 +41,7 @@ func openingStartPremise(msgs []story.Message) string {
 
 // readStoryView assumes msgs is non-empty and ends at the Message the call reads.
 func (m *modelAdapter) readStoryView(ctx context.Context, g story.Game, snap jobspec.Settings, w world.World, msgs []story.Message) (storyView, error) {
-	persona, err := m.b.store.Persona(ctx, g.PersonaKey)
+	persona, err := loadPersona(ctx, m.b.store, g.PersonaKey)
 	if err != nil {
 		return storyView{}, &jobspec.ReadError{Record: jobspec.RecordPersona, Err: err}
 	}
@@ -60,11 +61,15 @@ func (m *modelAdapter) readStoryView(ctx context.Context, g story.Game, snap job
 	if err != nil {
 		return storyView{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
 	}
+	players, err := m.b.store.PlayerChanges(ctx, g.ID)
+	if err != nil {
+		return storyView{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
+	}
 	rows := story.Rows(msgs)
 	return storyView{
 		world: w, persona: persona, settings: snap, room: room, state: state,
 		startPremise: openingStartPremise(msgs),
-		history:      historyOf(rows), rows: rows, memory: memory, cards: cards,
+		history:      historyOf(rows), rows: rows, memory: memory, cards: cards, players: players,
 	}, nil
 }
 
@@ -75,16 +80,25 @@ func (v storyView) narration() prompt.Narration {
 		StartPremise: v.startPremise,
 		History:      v.history, AuthorsNote: v.settings.AuthorsNote,
 		ObjectiveProgress: v.state.Objectives, Nudges: dueNudgeTexts(v.state, v.world),
-		MemoryEntries: v.memory, CardChanges: v.cards,
+		MemoryEntries: v.memory, CardChanges: v.cards, PlayerChanges: v.players,
 		LoadedEntries: v.state.LoadedEntries, HeldByRepeatingTriggers: v.state.HeldByRepeatingTriggers,
 	}
 }
 
 func (v storyView) vars() preset.Vars {
-	vars := preset.NewVars(v.persona.Name)
-	vars.PersonaDescription = v.persona.Description
-	vars.PersonaPersonality = v.persona.Personality
-	vars.PersonaBackground = v.persona.Scenario
+	persona := v.persona
+	if len(v.cards) > 0 || len(v.players) > 0 {
+		var cut *ident.MessageID
+		if firstUncovered := story.FirstUncovered(v.memory, v.rows); firstUncovered < len(v.rows) {
+			id := v.rows[firstUncovered].ID
+			cut = &id
+		}
+		persona = overlayCards(v.world.Characters, v.persona, v.cards, v.players, cut).Persona
+	}
+	vars := preset.NewVars(persona.Name)
+	vars.PersonaDescription = persona.Description
+	vars.PersonaPersonality = persona.Personality
+	vars.PersonaBackground = persona.Scenario
 	vars.NarrativePerspective = v.settings.Perspective
 	vars.NarrativeTense = v.settings.Tense
 	return vars
@@ -119,7 +133,7 @@ func (b *Steps) collectPrompt(ctx context.Context, call jobspec.Call) (callPromp
 	if err != nil {
 		return callPrompt{}, err
 	}
-	persona, err := b.store.Persona(ctx, g.PersonaKey)
+	persona, err := loadPersona(ctx, b.store, g.PersonaKey)
 	if err != nil {
 		return callPrompt{}, err
 	}
@@ -154,6 +168,10 @@ func (b *Steps) collectPrompt(ctx context.Context, call jobspec.Call) (callPromp
 	if err != nil {
 		return callPrompt{}, err
 	}
+	players, err := b.store.PlayerChanges(ctx, gid)
+	if err != nil {
+		return callPrompt{}, err
+	}
 	var rewrite *prompt.Rewrite
 	if call.Kind == jobspec.CallDraft {
 		block, err := b.loadRewriteBlock(ctx, gid, spec)
@@ -178,6 +196,7 @@ func (b *Steps) collectPrompt(ctx context.Context, call jobspec.Call) (callPromp
 		history:      spec.history,
 		memory:       appendMemoryEntries(mem, stagedEntries),
 		cards:        appendCardChanges(cards, stagedChanges),
+		players:      players,
 	}.narration()
 	narration.Action, narration.Guide, narration.Impersonate = spec.action, spec.guide, spec.impersonate
 	narration.LoadedEntries = loadedForCall(call.Kind, spec, w, rows)

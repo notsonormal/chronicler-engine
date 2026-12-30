@@ -637,6 +637,8 @@ func testMissingReadRecords(t *testing.T, design memstore.Design) {
 		memstore.WantReadErr(t, "MemoryEntries", err, failure.RecordGame, errtext.ErrNotFound)
 		_, err = env.Store.CardChanges(ctx, 999)
 		memstore.WantReadErr(t, "CardChanges", err, failure.RecordGame, errtext.ErrNotFound)
+		_, err = env.Store.PlayerChanges(ctx, 999)
+		memstore.WantReadErr(t, "PlayerChanges", err, failure.RecordGame, errtext.ErrNotFound)
 		_, err = env.Store.GameRecords(ctx, 999)
 		memstore.WantReadErr(t, "GameRecords", err, failure.RecordGame, errtext.ErrNotFound)
 	})
