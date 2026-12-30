@@ -148,6 +148,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	actionCheckService := apptextcheck.New(store, deps.TextChecker, log)
 	reader := views.NewReader(store, engine).
 		WithEnv(env).
+		WithHistorySpace(steps).
 		WithForceStopStoringPrompts(forceStopStoringPrompts)
 	renderer, err := render.New()
 	if err != nil {

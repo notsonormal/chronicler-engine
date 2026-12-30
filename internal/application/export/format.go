@@ -149,6 +149,7 @@ type Swipe struct {
 	SwipeState           SwipeState    `json:"swipe_state"`
 	MemoryEntries        []MemoryEntry `json:"memory_entries"`
 	CardChanges          []CardChange  `json:"card_changes"`
+	HistoryCuts          []HistoryCut  `json:"history_cuts"`
 }
 
 type EventRecord struct {
@@ -218,6 +219,18 @@ type MemoryEntry struct {
 	Others           []string            `json:"others"`
 	WhatHappened     string              `json:"what_happened"`
 	Position         int                 `json:"position"`
+}
+
+type HistoryCut struct {
+	ID                  ident.HistoryCutID  `json:"id"`
+	GameID              ident.GameID        `json:"game_id"`
+	OwningMessageID     ident.MessageID     `json:"owning_message_id"`
+	OwningSwipeIndex    int                 `json:"owning_swipe_index"`
+	FirstLeftMessageID  ident.MessageID     `json:"first_left_message_id"`
+	LastLeftMessageID   ident.MessageID     `json:"last_left_message_id"`
+	DroppedLoreIDs      []ident.LoreKey     `json:"dropped_lore_ids"`
+	DroppedCharacterIDs []ident.CharacterID `json:"dropped_character_ids"`
+	CreatedAt           string              `json:"created_at"`
 }
 
 type CardChange struct {

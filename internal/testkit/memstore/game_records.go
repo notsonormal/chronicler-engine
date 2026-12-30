@@ -42,6 +42,11 @@ func (s *memStore) GameRecords(_ context.Context, id ident.GameID) (rec ports.Ga
 		rec.CardChanges = append(rec.CardChanges, cloneCardChange(c))
 	}
 	sortCards(rec.CardChanges)
+	rec.HistoryCuts = []story.HistoryCutRecord{}
+	for _, h := range g.HistoryCuts {
+		rec.HistoryCuts = append(rec.HistoryCuts, cloneHistoryCutRecord(h))
+	}
+	sortHistoryCuts(rec.HistoryCuts, false)
 	rec.PlayerChanges = []story.PlayerChange{}
 	for _, p := range g.PlayerChanges {
 		rec.PlayerChanges = append(rec.PlayerChanges, clonePlayerChange(p))
@@ -87,6 +92,19 @@ func sortCards(cards []story.CardChange) {
 		a, b := cards[i], cards[j]
 		if cmp := a.CreatedAt.UTC().Compare(b.CreatedAt.UTC()); cmp != 0 {
 			return cmp < 0
+		}
+		return a.ID < b.ID
+	})
+}
+
+func sortHistoryCuts(cuts []story.HistoryCutRecord, activeOnly bool) {
+	sort.Slice(cuts, func(i, j int) bool {
+		a, b := cuts[i], cuts[j]
+		if a.OwningMessageID != b.OwningMessageID {
+			return a.OwningMessageID < b.OwningMessageID
+		}
+		if !activeOnly && a.OwningSwipeIndex != b.OwningSwipeIndex {
+			return a.OwningSwipeIndex < b.OwningSwipeIndex
 		}
 		return a.ID < b.ID
 	})

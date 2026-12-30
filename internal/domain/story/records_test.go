@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
@@ -55,6 +56,29 @@ func TestARecordedCallNeedsAKnownRoleAndKind(t *testing.T) {
 	} {
 		if err := tc.msg.Validate(); (err == nil) != tc.valid {
 			t.Errorf("role %q, kind %q: %v", tc.msg.Role, tc.msg.Kind, err)
+		}
+	}
+}
+
+func TestHistoryCutRecordValidation(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		first, last ident.MessageID
+		valid       bool
+	}{
+		{1, 1, true},
+		{2, 8, true},
+		{0, 1, false},
+		{-1, 1, false},
+		{5, 4, false},
+	} {
+		rec := story.HistoryCutRecord{FirstLeftMessageID: tc.first, LastLeftMessageID: tc.last}
+		if err := rec.Validate(); (err == nil) != tc.valid {
+			t.Errorf("stored (%d, %d): %v", tc.first, tc.last, err)
+		}
+		added := story.NewHistoryCutRecord{FirstLeftMessageID: tc.first, LastLeftMessageID: tc.last}
+		if err := added.Validate(); (err == nil) != tc.valid {
+			t.Errorf("new (%d, %d): %v", tc.first, tc.last, err)
 		}
 	}
 }

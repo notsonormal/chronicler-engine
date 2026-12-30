@@ -937,3 +937,85 @@ func TestDueNudgeChangesTheReservedCutOfCutAndWriteAhead(t *testing.T) {
 		t.Fatalf("WriteAhead with a due nudge: %+v", after)
 	}
 }
+
+func TestMemoryWritePersistsHistoryCutRecordAndHistoryStartMessageIDMatchesNarrator(t *testing.T) {
+	t.Parallel()
+	r := newMemRig(t, 4096, 450)
+	var m1, m2, m3 ident.MessageID
+	if err := r.store.Update(t.Context(), r.game, func(tx ports.GameTx) error {
+		msgs, err := tx.Story()
+		if err != nil {
+			return err
+		}
+		m1 = msgs[0].ID
+		s2 := story.SwipeState{
+			CurrentRoomID:     "hall",
+			CharactersPresent: []ident.CharacterID{"aria", "sera"},
+			LoadedEntries: story.LoadedEntries{
+				Characters: map[ident.CharacterID]ident.MessageID{"sera": 2},
+				Lore:       map[ident.LoreKey]ident.MessageID{"relic": 2},
+			},
+		}
+		ids, err := tx.SaveText(
+			story.NewMessage{
+				Kind:      story.MessageTypedInput,
+				Timestamp: memstore.Now,
+				Swipe:     story.NewSwipe{Text: "Ask Sera about the sunstone. " + strings.Repeat("walk ", 180), State: s2},
+			},
+			story.NewMessage{
+				Kind:      story.MessageNarration,
+				Timestamp: memstore.Now,
+				Swipe:     story.NewSwipe{Text: "Rain taps the stone keep. " + strings.Repeat("rain ", 220), State: s2},
+			},
+		)
+		if err != nil {
+			return err
+		}
+		m2, m3 = ids[0], ids[1]
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	r.model.Queue("memory", mock.Reply{Text: `{
+		"entries": [{"from": 1, "to": 2, "time": "Evening", "place": "Hall", "took_part": ["Leon"], "others": [], "what_happened": "Entered the hall."}],
+		"card_changes": []
+	}`}, mock.Reply{Text: `{
+		"entries": [{"from": 3, "to": 3, "time": "Night", "place": "Hall", "took_part": ["Leon"], "others": [], "what_happened": "Rain kept falling."}],
+		"card_changes": []
+	}`})
+	r.model.Queue("narration", mock.Reply{Text: "The torch flickers."})
+	r.model.Queue("options", mock.Reply{Text: "<Option>Listen</Option>"})
+
+	r.send(jobspec.Action{Kind: jobspec.Typed, Text: "Listen at the door."})
+
+	cuts, err := r.store.HistoryCuts(t.Context(), r.game)
+	memstore.WantOK(t, "HistoryCuts", err)
+	if len(cuts) == 0 {
+		t.Fatal("expected at least one persisted HistoryCutRecord")
+	}
+	var sawDroppedRelic, sawDroppedSera bool
+	for _, c := range cuts {
+		if c.FirstLeftMessageID <= m1 || c.LastLeftMessageID >= m1 {
+			for _, lk := range c.DroppedLoreIDs {
+				if lk == "relic" {
+					sawDroppedRelic = true
+				}
+			}
+			for _, ch := range c.DroppedCharacterIDs {
+				if ch == "sera" {
+					sawDroppedSera = true
+				}
+			}
+		}
+	}
+	if !sawDroppedRelic || !sawDroppedSera {
+		t.Fatalf("expected relic and sera in dropped items across cuts %+v (m2=%d m3=%d)", cuts, m2, m3)
+	}
+
+	startID, err := r.bridge.HistoryStartMessageID(t.Context(), r.game)
+	memstore.WantOK(t, "HistoryStartMessageID", err)
+	if startID == nil || *startID <= m2 {
+		t.Fatalf("HistoryStartMessageID = %v, want > %d", startID, m2)
+	}
+}

@@ -192,6 +192,17 @@ func testOnStoryCommitContract(t *testing.T, design memstore.Design) {
 		}))
 		assertBoth("SaveCardChanges", 1, 0)
 
+		memstore.WantOK(t, "SaveHistoryCuts", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.SaveHistoryCuts(msgID, 0, []story.NewHistoryCutRecord{{
+				FirstLeftMessageID:  msgID,
+				LastLeftMessageID:   msgID,
+				DroppedLoreIDs:      []ident.LoreKey{"vault"},
+				DroppedCharacterIDs: []ident.CharacterID{"aria"},
+			}})
+			return e
+		}))
+		assertBoth("SaveHistoryCuts", 1, 0)
+
 		memstore.WantOK(t, "SetCardChangeUndone", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.SetCardChangeUndone(cardID, true)
 		}))

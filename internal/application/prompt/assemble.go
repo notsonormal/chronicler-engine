@@ -2,6 +2,7 @@ package prompt
 
 import (
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -195,6 +196,66 @@ func AssembleWithCut(n Narration, budget Budget, reserved ReservedCut) (Built, e
 		return Built{}, err
 	}
 	return Built{Messages: msgs, Parts: parts, MaxTokens: maxTokens, PromptedEntries: prompted}, nil
+}
+
+// DroppedByCut returns the keyed Lore entries and keyed Characters that were prompted when
+// history started at firstLeft and are no longer prompted once history moves past lastLeft
+// (with newEntries appended to MemoryEntries).
+func DroppedByCut(n Narration, budget Budget, firstLeft, lastLeft ident.MessageID, newEntries []story.MemoryEntry) ([]ident.LoreKey, []ident.CharacterID) {
+	fromKept, toKept := -1, -1
+	for i, msg := range n.History {
+		if msg.ID == firstLeft && fromKept < 0 {
+			fromKept = i
+		}
+		if msg.ID == lastLeft {
+			toKept = i + 1
+		}
+	}
+	if fromKept < 0 || toKept <= fromKept {
+		return nil, nil
+	}
+	rBefore := newRenderer(n)
+	entriesBefore := rBefore.historyEntries()
+	_, _, beforePrompted := rBefore.renderPromptInner(entriesBefore, fromKept, rBefore.memorySpaceAt(entriesBefore, budget, fromKept), false)
+
+	nAfter := n
+	nAfter.MemoryEntries = append(slices.Clone(n.MemoryEntries), newEntries...)
+	rAfter := newRenderer(nAfter)
+	entriesAfter := rAfter.historyEntries()
+	_, _, afterPrompted := rAfter.renderPromptInner(entriesAfter, toKept, rAfter.memorySpaceAt(entriesAfter, budget, toKept), false)
+
+	afterSet := keySet(afterPrompted)
+	var lore []ident.LoreKey
+	var chars []ident.CharacterID
+	for _, key := range beforePrompted {
+		if afterSet[key] || !n.World.Lorebook.IsKeyedEntry(key) {
+			continue
+		}
+		if key.Kind == world.EntryCharacter {
+			chars = append(chars, key.CharacterID)
+		} else {
+			lore = append(lore, key.LoreKey)
+		}
+	}
+	return lore, chars
+}
+
+func (r *renderer) memorySpaceAt(entries []ports.Message, budget Budget, keptFrom int) MemorySpace {
+	if keptFrom <= 0 {
+		return MemorySpace{}
+	}
+	var initialKept *ident.MessageID
+	if len(r.n.History) > 0 {
+		id := r.n.History[0].ID
+		initialKept = &id
+	}
+	initial := r.resolveCards(initialKept)
+	systemTokens := MessageTokens(partsText(initial.systemParts))
+	fixedTokens := r.fixedTokens(initial)
+	reserve := NewMemorySpace(budget.HistorySpace(systemTokens, fixedTokens) / 2)
+	roomMsgs, _, _ := r.renderPromptInner(entries, keptFrom, MemorySpace{}, reserve.IsSet())
+	roomTokens := max(budget.InputLimit()-(MessageTokens(roomMsgs[0].Text)+tokensAfterSystem(roomMsgs)), 0)
+	return reserve.AtMost(roomTokens)
 }
 
 func (r *renderer) historyEntries() []ports.Message {

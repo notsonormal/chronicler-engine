@@ -6,7 +6,9 @@ import (
 	"fmt"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -188,7 +190,7 @@ func (b *Steps) collectPrompt(ctx context.Context, call jobspec.Call) (callPromp
 		mem = memoryEntriesBefore(mem, before)
 		cards = cardChangesBefore(cards, before)
 	}
-	stagedEntries, stagedChanges := flattenStagedMemory(call.StagedMemory)
+	stagedEntries, stagedChanges, _ := flattenStagedMemory(call.StagedMemory)
 	rows := story.Rows(msgs)
 	narration := storyView{
 		world: w, persona: persona, settings: call.Settings, room: room, state: spec.state,
@@ -215,4 +217,193 @@ func (p callPrompt) reserve(call jobspec.Call) (prompt.ReservedCut, jobspec.CutF
 		floor = cutFloorOf(reserved.Cut().KeptFrom(), p.spec.history, p.spec.savedCount, hasPendingInput)
 	}
 	return reserved, floor
+}
+
+const historyStartWindowSize = 50
+
+func sumActiveMessageTokens(msgs []story.Message) int {
+	total := 0
+	for _, m := range msgs {
+		if m.ActiveSwipeIndex >= 0 && m.ActiveSwipeIndex < len(m.Swipes) {
+			total += prompt.MessageTokens(m.Swipes[m.ActiveSwipeIndex].Text)
+		}
+	}
+	return total
+}
+
+func combineOpeningAndTail(opening *story.Message, tail []story.Message, hasEarlier bool) []story.Message {
+	if !hasEarlier || opening == nil || len(tail) == 0 || opening.ID >= tail[0].ID {
+		return tail
+	}
+	msgs := make([]story.Message, 0, 1+len(tail))
+	msgs = append(msgs, *opening)
+	return append(msgs, tail...)
+}
+
+// HistoryStartMessageID returns the first Message still in the narrator's current History space,
+// or nil when the whole story fits or the narrator cannot be planned (missing preset,
+// Connection, or Room). It pages backwards with StoryWindow instead of loading the whole story.
+func (b *Steps) HistoryStartMessageID(ctx context.Context, gid ident.GameID) (*ident.MessageID, error) {
+	g, err := b.store.Game(ctx, gid)
+	if errors.Is(err, errtext.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := b.store.Settings(ctx)
+	if errors.Is(err, errtext.ErrNotFound) || errors.Is(err, ports.ErrMissingSettings) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	conn, ok := cfg.SlotConnection(preset.System)
+	if !ok {
+		return nil, nil
+	}
+	chosen, err := b.store.Preset(ctx, g.Settings.Presets.System)
+	if errors.Is(err, errtext.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	w, err := loadWorld(ctx, b.store, g.WorldKey)
+	if errors.Is(err, errtext.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	persona, err := loadPersona(ctx, b.store, g.PersonaKey)
+	if errors.Is(err, errtext.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	budget := prompt.BudgetOf(conn)
+	win, err := b.store.StoryWindow(ctx, gid, ports.StoryWindowQuery{
+		BeforeID: 0,
+		Limit:    historyStartWindowSize,
+	})
+	if errors.Is(err, errtext.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(win.Messages) == 0 {
+		return nil, nil
+	}
+	tail := win.Messages
+	hasEarlier := win.HasEarlier
+	tailTokens := sumActiveMessageTokens(tail)
+
+	state, ok := activeSwipeState(tail[len(tail)-1])
+	if !ok {
+		return nil, nil
+	}
+	room, ok := state.Room(w.Map)
+	if !ok {
+		return nil, nil
+	}
+
+	for hasEarlier && tailTokens <= budget.MaxContext {
+		prev, err := b.store.StoryWindow(ctx, gid, ports.StoryWindowQuery{
+			BeforeID: tail[0].ID,
+			Limit:    historyStartWindowSize,
+		})
+		if errors.Is(err, errtext.ErrNotFound) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if len(prev.Messages) == 0 {
+			hasEarlier = false
+			break
+		}
+		tailTokens += sumActiveMessageTokens(prev.Messages)
+		tail = append(prev.Messages, tail...)
+		hasEarlier = prev.HasEarlier
+	}
+
+	mem, err := b.store.MemoryEntries(ctx, gid)
+	if err != nil {
+		return nil, err
+	}
+	cards, err := b.store.CardChanges(ctx, gid)
+	if err != nil {
+		return nil, err
+	}
+	players, err := b.store.PlayerChanges(ctx, gid)
+	if err != nil {
+		return nil, err
+	}
+
+	var opening *story.Message
+	if hasEarlier {
+		openWin, err := b.store.StoryWindow(ctx, gid, ports.StoryWindowQuery{FromID: 1, Limit: 1})
+		if errors.Is(err, errtext.ErrNotFound) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if len(openWin.Messages) > 0 && openWin.Messages[0].ID < tail[0].ID {
+			m := openWin.Messages[0]
+			opening = &m
+		} else {
+			hasEarlier = false
+		}
+	}
+
+	for {
+		msgs := combineOpeningAndTail(opening, tail, hasEarlier)
+		rows := story.Rows(msgs)
+		narration := storyView{
+			world:        w,
+			persona:      persona,
+			settings:     settingsSnapshotOf(g),
+			room:         room,
+			state:        state,
+			startPremise: openingStartPremise(msgs),
+			history:      historyOf(rows),
+			memory:       mem,
+			cards:        cards,
+			players:      players,
+		}.narration()
+		narration.Preset = chosen
+		reserved := prompt.ReserveCut(narration, budget)
+		keptFrom := reserved.Cut().KeptFrom()
+		if !hasEarlier || keptFrom > 1 {
+			if keptFrom <= 0 || keptFrom >= len(rows) {
+				return nil, nil
+			}
+			id := rows[keptFrom].ID
+			return &id, nil
+		}
+		prev, err := b.store.StoryWindow(ctx, gid, ports.StoryWindowQuery{
+			BeforeID: tail[0].ID,
+			Limit:    historyStartWindowSize,
+		})
+		if errors.Is(err, errtext.ErrNotFound) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if len(prev.Messages) == 0 {
+			hasEarlier = false
+			continue
+		}
+		tail = append(prev.Messages, tail...)
+		hasEarlier = prev.HasEarlier
+		if opening != nil && tail[0].ID <= opening.ID {
+			hasEarlier = false
+		}
+	}
 }

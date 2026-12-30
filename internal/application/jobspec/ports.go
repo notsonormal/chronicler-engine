@@ -155,6 +155,7 @@ type MemoryTarget struct {
 type MemoryChunk struct {
 	Entries     []story.NewMemoryEntry
 	CardChanges []story.NewCardChange
+	HistoryCuts []story.NewHistoryCutRecord
 	LandAt      *MemoryTarget
 }
 

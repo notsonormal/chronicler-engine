@@ -275,6 +275,13 @@ func (t *faultTx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes
 	return t.GameTx.SaveCardChanges(msgID, swipeIndex, changes)
 }
 
+func (t *faultTx) SaveHistoryCuts(msgID ident.MessageID, swipeIndex int, cuts []story.NewHistoryCutRecord) ([]ident.HistoryCutID, error) {
+	if err := t.store.take("SaveHistoryCuts"); err != nil {
+		return nil, err
+	}
+	return t.GameTx.SaveHistoryCuts(msgID, swipeIndex, cuts)
+}
+
 func TestRecordCallFallbackRowCopiesFieldsAndRoleKind(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

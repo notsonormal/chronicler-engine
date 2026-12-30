@@ -247,6 +247,51 @@ WHERE m.game_id=? ORDER BY m.id`, []any{id}, func(r *sql.Rows) error {
 	return states, nil
 }
 
+func loadStoryOutline(ctx context.Context, q queryer, id ident.GameID) ([]story.OutlineRow, error) {
+	fail := func(err error) ([]story.OutlineRow, error) {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	var total int
+	if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM messages WHERE game_id=?", id).Scan(&total); err != nil {
+		return fail(err)
+	}
+	if total == 0 {
+		return []story.OutlineRow{}, nil
+	}
+	rows := make([]story.OutlineRow, 0, total)
+	err := eachRow(ctx, q, `SELECT m.id,m.kind,m.active_swipe_index,s.has_event,s.event_repeat,s.event_trigger_key,s.event_name,s.event_direction,s.state
+FROM messages m
+JOIN swipes s ON s.message_id=m.id AND s.idx=m.active_swipe_index
+WHERE m.game_id=? ORDER BY m.id ASC`, []any{id}, func(r *sql.Rows) error {
+		var row story.OutlineRow
+		var has, repeat bool
+		var key, name, dir, state string
+		if err := r.Scan(&row.ID, &row.Kind, &row.ActiveSwipeIndex, &has, &repeat, &key, &name, &dir, &state); err != nil {
+			return err
+		}
+		if !story.ValidMessageKind(row.Kind) {
+			return fmt.Errorf("message %d: invalid kind %q", row.ID, row.Kind)
+		}
+		if has {
+			row.EventRecord = &story.EventRecord{TriggerKey: ident.TriggerKey(key), Repeat: repeat, Name: name, Direction: dir}
+		}
+		decoded, err := decodeSwipeState(state)
+		if err != nil {
+			return fmt.Errorf("message %d swipe %d: bad state: %w", row.ID, row.ActiveSwipeIndex, err)
+		}
+		row.State = decoded
+		rows = append(rows, row)
+		return nil
+	})
+	if err != nil {
+		return fail(err)
+	}
+	if len(rows) != total {
+		return fail(fmt.Errorf("story outline row count %d != message count %d", len(rows), total))
+	}
+	return rows, nil
+}
+
 func loadDock(ctx context.Context, q queryer, id ident.GameID) (story.Dock, error) {
 	var offered string
 	var fl, fr sql.NullString
@@ -421,6 +466,57 @@ FROM player_changes WHERE game_id=? ORDER BY created_at, id`
 		}
 		p.CreatedAt = t
 		out = append(out, p)
+		return nil
+	})
+	if err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return out, nil
+}
+
+func loadHistoryCuts(ctx context.Context, q queryer, id ident.GameID, activeOnly bool) ([]story.HistoryCutRecord, error) {
+	query := `SELECT h.id,h.game_id,h.owning_message_id,h.owning_swipe_index,h.first_left_message_id,h.last_left_message_id,
+h.dropped_lore_ids,h.dropped_character_ids,h.created_at FROM history_cuts h`
+	if activeOnly {
+		query += " JOIN messages m ON m.id=h.owning_message_id AND m.active_swipe_index=h.owning_swipe_index"
+	}
+	query += " WHERE h.game_id=?"
+	if activeOnly {
+		query += " ORDER BY h.owning_message_id ASC, h.id ASC"
+	} else {
+		query += " ORDER BY h.owning_message_id ASC, h.owning_swipe_index ASC, h.id ASC"
+	}
+	out := []story.HistoryCutRecord{}
+	err := eachRow(ctx, q, query, []any{id}, func(r *sql.Rows) error {
+		var h story.HistoryCutRecord
+		var loreRaw, charsRaw, ts string
+		if err := r.Scan(&h.ID, &h.GameID, &h.OwningMessageID, &h.OwningSwipeIndex, &h.FirstLeftMessageID, &h.LastLeftMessageID,
+			&loreRaw, &charsRaw, &ts); err != nil {
+			return err
+		}
+		if err := h.Validate(); err != nil {
+			return fmt.Errorf("history cut %d: %w", h.ID, err)
+		}
+		var lore []string
+		if err := decodeJSON(loreRaw, &lore); err != nil {
+			return err
+		}
+		if len(lore) > 0 {
+			h.DroppedLoreIDs = fromStrings[ident.LoreKey](lore)
+		}
+		var chars []string
+		if err := decodeJSON(charsRaw, &chars); err != nil {
+			return err
+		}
+		if len(chars) > 0 {
+			h.DroppedCharacterIDs = fromStrings[ident.CharacterID](chars)
+		}
+		t, err := parseTime(ts)
+		if err != nil {
+			return err
+		}
+		h.CreatedAt = t
+		out = append(out, h)
 		return nil
 	})
 	if err != nil {

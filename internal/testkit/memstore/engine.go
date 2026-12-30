@@ -21,6 +21,7 @@ type idSeqs struct {
 	Draft      ident.DraftID
 	Mem        ident.MemoryEntryID
 	Card       ident.CardChangeID
+	HistoryCut ident.HistoryCutID
 	PlayerCard ident.PlayerChangeID
 }
 
@@ -36,6 +37,7 @@ type gameRec struct {
 	Chats         map[chatKey]story.RewriteChat
 	Memories      []story.MemoryEntry
 	Cards         []story.CardChange
+	HistoryCuts   []story.HistoryCutRecord
 	PlayerChanges []story.PlayerChange
 }
 
@@ -56,6 +58,10 @@ func cloneGameRec(g *gameRec) *gameRec {
 	for i, c := range g.Cards {
 		cards[i] = cloneCardChange(c)
 	}
+	cuts := make([]story.HistoryCutRecord, len(g.HistoryCuts))
+	for i, h := range g.HistoryCuts {
+		cuts[i] = cloneHistoryCutRecord(h)
+	}
 	playerChanges := make([]story.PlayerChange, len(g.PlayerChanges))
 	for i, p := range g.PlayerChanges {
 		playerChanges[i] = clonePlayerChange(p)
@@ -67,6 +73,7 @@ func cloneGameRec(g *gameRec) *gameRec {
 		Chats:         chats,
 		Memories:      mems,
 		Cards:         cards,
+		HistoryCuts:   cuts,
 		PlayerChanges: playerChanges,
 	}
 }
@@ -318,6 +325,33 @@ func (g *gameRec) activeCards() []story.CardChange {
 	return out
 }
 
+func (g *gameRec) activeHistoryCuts() []story.HistoryCutRecord {
+	active := g.activeSwipeMap()
+	out := []story.HistoryCutRecord{}
+	for _, h := range g.HistoryCuts {
+		if idx, ok := active[h.OwningMessageID]; ok && idx == h.OwningSwipeIndex {
+			out = append(out, cloneHistoryCutRecord(h))
+		}
+	}
+	sortHistoryCuts(out, true)
+	return out
+}
+
+func (g *gameRec) storyOutlineCopy() []story.OutlineRow {
+	out := make([]story.OutlineRow, len(g.Messages))
+	for i, m := range g.Messages {
+		sw := m.Swipes[m.ActiveSwipeIndex]
+		out[i] = story.OutlineRow{
+			ID:               m.ID,
+			Kind:             m.Kind,
+			ActiveSwipeIndex: m.ActiveSwipeIndex,
+			EventRecord:      story.CloneEventRecord(sw.EventRecord),
+			State:            cloneSwipeState(sw.State),
+		}
+	}
+	return out
+}
+
 func (g *gameRec) StoryWindow(query ports.StoryWindowQuery) (ports.StoryWindow, error) {
 	if query.FromID < 0 || query.BeforeID < 0 || query.Limit < 0 {
 		return ports.StoryWindow{}, bad("invalid story window query")
@@ -401,6 +435,14 @@ func (e *playEngine) StoryWindow(id ident.GameID, query ports.StoryWindowQuery) 
 	return g.StoryWindow(query)
 }
 
+func (e *playEngine) StoryOutline(id ident.GameID) ([]story.OutlineRow, error) {
+	g, err := e.GameRecord(id)
+	if err != nil {
+		return nil, err
+	}
+	return g.storyOutlineCopy(), nil
+}
+
 func (e *playEngine) ActiveSwipeStates(id ident.GameID) ([]story.SwipeState, error) {
 	g, err := e.GameRecord(id)
 	if err != nil {
@@ -439,6 +481,14 @@ func (e *playEngine) CardChanges(id ident.GameID) ([]story.CardChange, error) {
 		return nil, err
 	}
 	return g.activeCards(), nil
+}
+
+func (e *playEngine) HistoryCuts(id ident.GameID) ([]story.HistoryCutRecord, error) {
+	g, err := e.GameRecord(id)
+	if err != nil {
+		return nil, err
+	}
+	return g.activeHistoryCuts(), nil
 }
 
 func (e *playEngine) PlayerChanges(id ident.GameID) ([]story.PlayerChange, error) {

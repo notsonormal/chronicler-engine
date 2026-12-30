@@ -20,6 +20,15 @@ func cloneSlice[T any](in []T) []T {
 	return out
 }
 
+func cloneSliceOrNil[T any](in []T) []T {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]T, len(in))
+	copy(out, in)
+	return out
+}
+
 func optStrings(in []string) []string {
 	if in == nil {
 		return nil
@@ -189,6 +198,13 @@ func cloneCardChange(c story.CardChange) story.CardChange {
 func clonePlayerChange(p story.PlayerChange) story.PlayerChange {
 	p.CreatedAt = normTime(p.CreatedAt)
 	return p
+}
+
+func cloneHistoryCutRecord(h story.HistoryCutRecord) story.HistoryCutRecord {
+	h.DroppedLoreIDs = cloneSliceOrNil(h.DroppedLoreIDs)
+	h.DroppedCharacterIDs = cloneSliceOrNil(h.DroppedCharacterIDs)
+	h.CreatedAt = normTime(h.CreatedAt)
+	return h
 }
 
 func cloneLLMMessage(m story.LLMMessage) story.LLMMessage {

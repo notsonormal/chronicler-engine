@@ -305,6 +305,80 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 	add("game-character-form populated", html, err)
 	html, err = r.GameCharacterCard(views.GameCharacterCard{})
 	add("game-character-form empty", html, err)
+	html, err = r.StoryHistory(views.StoryHistory{
+		GameID:          7,
+		GameDisplayName: "Tower",
+		WorldName:       "Tower World",
+		PersonaName:     "Amy",
+		Page:            1,
+		TotalPages:      2,
+		PageSize:        50,
+		TotalMessages:   55,
+		FirstIndex:      1,
+		LastIndex:       50,
+		HasNext:         true,
+		PreviousPage:    1,
+		NextPage:        2,
+		Timeline: views.StoryHistoryTimeline{
+			TotalMessages: 55,
+			PageFirst:     1,
+			PageLast:      50,
+			RoomBands: []views.StoryHistoryRoomBand{
+				{RoomID: "roof", RoomName: "Roof", RegionName: "Upper", StartIndex: 1, EndIndex: 25},
+				{RoomID: "added_loft", RoomName: "Loft", AddedRoom: true, StartIndex: 26, EndIndex: 55},
+			},
+			EventMarkers: []views.StoryHistoryEventMarker{
+				{Index: 3, MessageID: 3, EventName: "The Bell", RoomName: "Roof"},
+			},
+			MemoryMarkers: []views.StoryHistoryMemoryMarker{
+				{Index: 4, MessageID: 4, EntryCount: 1, FirstIndex: 1, LastIndex: 2, HasCardChanges: true, HasHistoryCut: true},
+			},
+		},
+		Entries: []views.StoryHistoryEntry{
+			{
+				Index: 1, ID: 1, Time: "09:30", Kind: story.MessageOpeningNarration, LogType: "narration",
+				KindLabel: "Opening Narration", Text: "You stand on the roof.\n\n![x](a.png)", ShowsImages: true,
+				SwipeCount: 2, ActiveSwipeIndex: 1,
+				StateHeader: &views.StoryHistoryStateHeader{
+					RoomID: "roof", RoomName: "Roof", RegionName: "Upper", RoomChanged: true,
+					CharactersPresent: []views.StoryHistoryCharacterTag{{ID: "bob", Name: "Bob", Color: "#60a5fa"}},
+					CharactersChanged: true,
+				},
+			},
+			{
+				Index: 2, ID: 2, Time: "09:31", Kind: story.MessageTypedInput, LogType: "input",
+				KindLabel: "Persona Input", SpeakerName: "Amy", Text: "Wave to Bob.",
+				StartsHistorySpace: true,
+			},
+			{
+				Index: 3, ID: 3, Time: "09:32", Kind: story.MessageEventNarration, LogType: "narration",
+				KindLabel: "Event Narration", EventHeader: "The Bell", Text: "A bell rings. <script>alert(1)</script>",
+			},
+			{
+				Index: 4, ID: 4, Time: "09:33", Kind: story.MessageNarration, LogType: "narration",
+				KindLabel: "Narration", Text: "Silence.",
+				MemoryWrite: &views.StoryHistoryMemoryWrite{
+					OwningIndex: 4, OwningMessageID: 4,
+					Entries: []views.StoryHistoryMemoryEntry{{
+						ID: 1, FirstIndex: 1, LastIndex: 1, StoryTime: "Dawn", Place: "Roof",
+						TookPart: []string{"Amy"}, Others: []string{"Bob"}, WhatHappened: "Met on the roof.",
+					}},
+					CardChanges: []views.StoryHistoryCardChange{{
+						ID: 1, SourceIndex: 2, TargetKind: story.CardCharacter, TargetName: "Bob",
+						Field: story.FieldScenario, ReplacedText: "old", NewText: "new",
+					}},
+					HistoryCut: &views.StoryHistoryCutDetails{
+						FirstLeftIndex: 1, LastLeftIndex: 1, LeftCount: 1,
+						DroppedLore:       []views.StoryHistoryDroppedItem{{ID: "sigil", Name: "Tower Sigil"}},
+						DroppedCharacters: []views.StoryHistoryDroppedItem{{ID: "bob", Name: "Bob"}},
+					},
+				},
+			},
+		},
+	})
+	add("story-history populated", html, err)
+	html, err = r.StoryHistory(views.StoryHistory{})
+	add("story-history empty", html, err)
 	return out
 }
 
@@ -361,6 +435,26 @@ func TestEveryTemplateParsesAndRunsOnAPopulatedAndAnEmptyModel(t *testing.T) {
 		if !strings.Contains(outputs["rewrite-panel populated"], want) {
 			t.Errorf("rewrite-panel populated missing %s\nin %s", want, outputs["rewrite-panel populated"])
 		}
+	}
+	if !strings.Contains(outputs["story-history empty"], `No Messages in this Game yet.`) {
+		t.Errorf("story-history empty: %s", outputs["story-history empty"])
+	}
+	sh := outputs["story-history populated"]
+	for _, want := range []string{
+		`class="story-history-scrubber"`,
+		`class="story-history-cutoff"`,
+		`style="background-color:#60a5fa"`,
+		`id="history-mw-4" data-mw-index="4" data-keep="open"`,
+		`&lt;script&gt;alert(1)&lt;/script&gt;`,
+		`<img src="a.png" alt="x" />`,
+		`<span>#1</span><span>#14</span><span>#28</span><span>#41</span><span>#55</span>`,
+	} {
+		if !strings.Contains(sh, want) {
+			t.Errorf("story-history populated missing %s\nin %s", want, sh)
+		}
+	}
+	if strings.Contains(sh, `lore-diff-strip`) {
+		t.Errorf("story-history must not render per-message Lorebook strips: %s", sh)
 	}
 }
 

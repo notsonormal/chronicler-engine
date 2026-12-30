@@ -140,6 +140,7 @@
     </div>
     <div class="tab-bar" role="tablist" aria-label="Dashboard sections">
       <button class="tab active" role="tab" id="tab-game" aria-controls="game-tab" aria-selected="true" data-tab="game">Game</button>
+      <button class="tab" role="tab" id="tab-story-history" aria-controls="story-history-tab" aria-selected="false" data-tab="story-history">Story history</button>
       <button class="tab" role="tab" id="tab-settings" aria-controls="settings-tab" aria-selected="false" data-tab="settings">Settings</button>
       <button class="tab" role="tab" id="tab-prompt-presets" aria-controls="prompt-presets-tab" aria-selected="false" data-tab="prompt-presets">Prompt Presets</button>
       <button class="tab" role="tab" id="tab-worlds" aria-controls="worlds-tab" aria-selected="false" data-tab="worlds">Worlds</button>
@@ -359,6 +360,9 @@
         role="alert"
       ></div>
     </div>
+    <div class="tab-content" id="story-history-tab" role="tabpanel" aria-labelledby="tab-story-history">
+      <div class="story-history-panel" data-part="story-history"></div>
+    </div>
     <div class="tab-content" id="settings-tab" role="tabpanel" aria-labelledby="tab-settings">
       <div class="settings-panel" data-part="settings"></div>
     </div>
@@ -388,6 +392,7 @@
     <script src="/assets/dashboard-saves.js"></script>
     <script src="/assets/dashboard-action-area.js"></script>
     <script src="/assets/dashboard-story-log.js"></script>
+    <script src="/assets/dashboard-story-history.js"></script>
     <script src="/assets/dashboard-slash-menu.js"></script>
     <script src="/assets/dashboard-more-actions.js"></script>
     <script src="/assets/dashboard-panels.js"></script>

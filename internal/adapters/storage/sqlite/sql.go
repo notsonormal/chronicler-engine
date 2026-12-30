@@ -419,3 +419,20 @@ CREATE TABLE player_changes (
 );
 CREATE INDEX player_changes_game ON player_changes(game_id, created_at, id);
 `
+
+const historyCutsSQL = `
+CREATE TABLE history_cuts (
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id               INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    owning_message_id     INTEGER NOT NULL,
+    owning_swipe_index    INTEGER NOT NULL,
+    first_left_message_id INTEGER NOT NULL,
+    last_left_message_id  INTEGER NOT NULL,
+    dropped_lore_ids      TEXT NOT NULL CHECK (json_valid(dropped_lore_ids)),
+    dropped_character_ids TEXT NOT NULL CHECK (json_valid(dropped_character_ids)),
+    created_at            TEXT NOT NULL,
+    FOREIGN KEY (owning_message_id, owning_swipe_index) REFERENCES swipes(message_id, idx) ON DELETE CASCADE
+);
+CREATE INDEX history_cuts_owner ON history_cuts(owning_message_id, owning_swipe_index, id);
+CREATE INDEX history_cuts_game ON history_cuts(game_id, id);
+`

@@ -51,6 +51,16 @@ func Build(rec ports.GameRecords, at time.Time) (GameExport, error) {
 		}
 		activeCards = append(activeCards, ec)
 	}
+	cutBy := map[swipeKey][]HistoryCut{}
+	for _, h := range rec.HistoryCuts {
+		k := swipeKey{h.OwningMessageID, h.OwningSwipeIndex}
+		cutBy[k] = append(cutBy[k], HistoryCut{
+			ID: h.ID, GameID: h.GameID, OwningMessageID: h.OwningMessageID, OwningSwipeIndex: h.OwningSwipeIndex,
+			FirstLeftMessageID: h.FirstLeftMessageID, LastLeftMessageID: h.LastLeftMessageID,
+			DroppedLoreIDs: list(h.DroppedLoreIDs), DroppedCharacterIDs: list(h.DroppedCharacterIDs),
+			CreatedAt: ts(h.CreatedAt),
+		})
+	}
 
 	ex := GameExport{
 		SchemaVersion: SchemaVersion,
@@ -79,6 +89,7 @@ func Build(rec ports.GameRecords, at time.Time) (GameExport, error) {
 				SwipeState:    exportState(s.State),
 				MemoryEntries: list(memBy[k]),
 				CardChanges:   list(cardBy[k]),
+				HistoryCuts:   list(cutBy[k]),
 			}
 			if s.EventRecord != nil {
 				er := EventRecord(*s.EventRecord)

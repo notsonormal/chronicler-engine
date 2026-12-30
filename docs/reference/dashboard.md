@@ -2,7 +2,7 @@
 
 ## Overview
 
-The dashboard is a single-page HTMX application served at `/`. Play happens on the Game tab. The other five tabs (`Settings`, `Prompt Presets`, `Worlds`, `Games`, and `LLM Messages`) are management panels.
+The dashboard is a single-page HTMX application served at `/`. Play happens on the Game tab. The other six tabs (`Story history`, `Settings`, `Prompt Presets`, `Worlds`, `Games`, and `LLM Messages`) provide a read-only Story history view and management panels.
 
 ## Shell and Fragments
 
@@ -34,6 +34,7 @@ Cross-site `POST` requests are rejected with `403` when `Sec-Fetch-Site` is pres
 The browser owns only client view state:
 
 - active tab, Settings sub-tab, saved Games page, and Worlds tree open nodes and selection (`sessionStorage`)
+- Story history page (`<html data-history-page>`) and expanded Story memory write `<details>` cards (`data-keep="open"`)
 - the Room box's Map or Picture tab (`localStorage`, read once into the script)
 - the Room map's dragged position (keyed by Game id and Room id)
 - LLM Messages Game filter (`data-llm-game`)
@@ -83,32 +84,35 @@ While a typed Input Job has not yet saved its text, `story-log` renders a `data-
 
 `GET /screen?parts=<comma-separated-names>` returns one `<template data-part="<name>">…</template>` per requested part in order, with `X-Revision` and `X-Game` headers. When `story-log` is rendered for a Game, its template carries `data-token="<token>"`; when a client passes `story_token=<token>` that matches the current `(server, game, storyRevision, storyFrom, busy, hasPending, pendingAfterID, pendingTextDigest, writesMemory)` state (including when `story_from` names the first Message of the previously omitted default window), the server returns `<template data-part="story-log" data-unchanged></template>` without querying story storage, and the dashboard skips morphing `#story-log`. When the tab names a Game that is gone, `X-Game` is empty and `X-Game-Missing: 1` is sent so the page displays `"This Game no longer exists."`. Each tab carries its chosen Game id in the URL (`?game=<id>`) and sends `X-Chronicler-Game` on HTMX requests and `GET /screen` (which also accepts `?game=<id>`), not on `GET /changes` or static asset, image, or export downloads. Tabs without a named Game fall back to the stored initial Game (or the newest saved Game). `GET /changes` returns `{"server":"<uuid>","revision":<n>}`. The server captures `revision.Ledger.StampScreen()`, the resolved Game, and `jobs.Engine.Snapshot()` before rendering parts (see `docs/diagrams/README.md` for the `ScreenSync.tla` model diagrams).
 
-The 16 screen parts of `render.KnownParts` are:
+The 17 screen parts of `render.KnownParts` are:
 
 | Section | Parts |
 |---|---|
 | Always visible | `header`, `failure-banner` |
 | Game | `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `more-actions-control`, `send-control`, `autoplay-start-control`, `autoplay-controls`, `status-display` |
+| Story history | `story-history` |
 | Settings | `settings` |
 | Prompt Presets | `prompt-presets` |
 | Worlds | `worlds` |
 | Games | `games` |
 | LLM Messages | `llm-messages` |
 
-Optional query parameters on `GET /screen`: `game` (Game id open in the requesting tab), `games_page` (1-based integer), `rewrite_message` (required whenever `rewrite-panel` is requested), `llm_game` (`all` or positive Game id), `worlds_selection`, `story_from` (positive Message id), and `story_token` (cached token for skipping unchanged `story-log` renders).
+Optional query parameters on `GET /screen`: `game` (Game id open in the requesting tab), `games_page` (1-based integer), `history_page` (1-based integer), `rewrite_message` (required whenever `rewrite-panel` is requested), `llm_game` (`all` or positive Game id), `worlds_selection`, `story_from` (positive Message id), and `story_token` (cached token for skipping unchanged `story-log` renders).
 
-The page polls `GET /changes` every `DEFAULT_POLL_MS` (1000 ms) while visible, keeping at most one poll chain in flight. Ten events clear `data-revision` so the next poll reloads immediately:
+The page polls `GET /changes` every `DEFAULT_POLL_MS` (1000 ms) while visible, keeping at most one poll chain in flight. Twelve events clear `data-revision` so the next poll reloads immediately:
 
 1. a non-read HTMX request finishes
 2. a tab closes
 3. the Games pager changes page
-4. the Worlds tree selection changes
-5. an inline story-log edit ends
-6. the Rewrite panel opens on a Message
-7. the LLM Messages Game filter changes
-8. a screen load clears an explicit LLM Messages Game filter after the tab's Game changes
-9. the player clicks Load earlier Messages
-10. a screen load clears `story_from` after the tab's Game changes
+4. the Story history pager changes page
+5. the Story history timeline jumps to a Message or Story memory write
+6. the Worlds tree selection changes
+7. an inline story-log edit ends
+8. the Rewrite panel opens on a Message
+9. the LLM Messages Game filter changes
+10. a screen load clears an explicit LLM Messages Game filter after the tab's Game changes
+11. the player clicks Load earlier Messages
+12. a screen load clears `story_from` after the tab's Game changes
 
 ## Failures and Health
 
@@ -131,7 +135,9 @@ The World description appears inside a collapsible `<details>` block above the o
 
 When a Character or Persona copy `POST` succeeds, the server sends `X-Chronicler-Copy-Selection` and `X-Chronicler-Copy-Edit` headers. The dashboard selects the copy, waits for the refreshed screen, closes the copy dialog, and opens the copy's edit dialog.
 
-## Management Panels
+## Management Panels and Story History
+
+- **Story history**: read-only view beside the Game tab showing the horizontal `#1`–`#N` timeline scrubber (Room/Region bands, Event Narration markers, Story memory write markers, and current-page bracket) above 50-Message pages anchored from Message `#1`. Inline state headers show Room, Region, `Added Room`, and coloured Character tags without portrait thumbnails; one quiet divider line marks the start of the narrator's History space when older Messages left it; and collapsed `<details>` cards inline at Story memory writes expand to show added Memory entries, Card changes, and History-cut drop-offs.
 
 - **Settings**: Connections sub-tab (Narrator, Quantifier and Objective check Role selectors with health cells, Connection list with Add/Edit/Test/Delete), Text Check sub-tab (`Disabled`, `Spell Check Only`, `Grammar Check Only`, `Spell + Grammar`), and Prompt Storage sub-tab (**Stop storing prompts**, off by default, with confirmation to delete already stored prompts).
 - **Prompt Presets**: cards grouped by the five preset types (`System`, `Quantifier`, `ObjectiveCheck`, `Impersonate`, `Options`). Short rows link to read-only View or editable forms in `#edit-dialog`, plus Duplicate, Delete, and Make Mode default.

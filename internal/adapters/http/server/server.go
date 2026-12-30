@@ -285,7 +285,11 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	names, problem := partsNamed(r.URL.Query()["parts"])
 	gamesPage := 1
 	if problem == "" {
-		gamesPage, problem = gamesPageParam(r.URL.Query()["games_page"])
+		gamesPage, problem = pageParam("games_page", r.URL.Query()["games_page"])
+	}
+	historyPage := 1
+	if problem == "" {
+		historyPage, problem = pageParam("history_page", r.URL.Query()["history_page"])
 	}
 	var rewriteMsg *ident.MessageID
 	if problem == "" {
@@ -339,7 +343,7 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	if game != nil {
 		tokenPrefix = storyTokenPrefix(serverID, *game, storyRev, snap)
 	}
-	opts := screenOptions{gamesPage: gamesPage, rewriteMessage: rewriteMsg, llmFilter: llmFilter, worldsSel: worldsSel, storyFrom: storyFrom, missingGame: missing}
+	opts := screenOptions{gamesPage: gamesPage, historyPage: historyPage, rewriteMessage: rewriteMsg, llmFilter: llmFilter, worldsSel: worldsSel, storyFrom: storyFrom, missingGame: missing}
 	var body strings.Builder
 	for _, name := range names {
 		if name == "story-log" && game != nil {
@@ -481,14 +485,14 @@ func partsNamed(values []string) (names []string, problem string) {
 	return names, ""
 }
 
-func gamesPageParam(values []string) (int, string) {
+func pageParam(name string, values []string) (int, string) {
 	if len(values) == 0 {
 		return 1, ""
 	}
 	raw := values[len(values)-1]
 	page, err := strconv.Atoi(raw)
 	if err != nil || page < 1 {
-		return 0, `games_page "` + raw + `" is not a page number: pages count from 1`
+		return 0, name + ` "` + raw + `" is not a page number: pages count from 1`
 	}
 	return page, ""
 }
@@ -532,6 +536,7 @@ func containsString(list []string, s string) bool {
 
 type screenOptions struct {
 	gamesPage      int
+	historyPage    int
 	rewriteMessage *ident.MessageID
 	llmFilter      *calls.GameFilter
 	worldsSel      *views.WorldsSelection
@@ -618,6 +623,16 @@ func (s *server) partRenderers() map[string]partRenderer {
 				return s.Renderer.Status(views.Status{})
 			}
 			return s.Renderer.Status(reader.Status(ctx, *game))
+		},
+		"story-history": func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
+			if game == nil {
+				return "", nil
+			}
+			view, err := reader.StoryHistory(ctx, *game, opts.historyPage)
+			if err != nil {
+				return "", err
+			}
+			return s.Renderer.StoryHistory(view)
 		},
 		"settings": func(ctx context.Context, reader *views.Reader, _ *ident.GameID, _ screenOptions) (string, error) {
 			view, err := reader.Settings(ctx)

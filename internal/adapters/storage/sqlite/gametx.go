@@ -39,6 +39,9 @@ func (t *gtx) RewriteChats() (map[ident.MessageID]story.RewriteChat, error) {
 }
 func (t *gtx) MemoryEntries() ([]story.MemoryEntry, error) { return loadMemory(t.ctx, t.q, t.id, true) }
 func (t *gtx) CardChanges() ([]story.CardChange, error)    { return loadCards(t.ctx, t.q, t.id, true) }
+func (t *gtx) HistoryCuts() ([]story.HistoryCutRecord, error) {
+	return loadHistoryCuts(t.ctx, t.q, t.id, true)
+}
 func (t *gtx) PlayerChanges() ([]story.PlayerChange, error) {
 	return loadPlayerChanges(t.ctx, t.q, t.id)
 }

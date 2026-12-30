@@ -1,0 +1,72 @@
+{{define "story-history-pager-inner"}}
+<button type="button" class="story-history-page-btn story-history-page-prev" data-history-page="{{.PreviousPage}}"{{if not .HasPrevious}} aria-disabled="true"{{end}}>← Previous 50</button>
+<span class="story-history-page-status">Page <strong>{{.Page}}</strong> of <strong>{{.TotalPages}}</strong> (Messages #{{.FirstIndex}}–#{{.LastIndex}})</span>
+<button type="button" class="story-history-page-btn story-history-page-next" data-history-page="{{.NextPage}}"{{if not .HasNext}} aria-disabled="true"{{end}}>Next 50 →</button>
+{{end}}
+{{define "story-history"}}
+{{if not .HasMessages}}
+<div class="story-history-empty">No Messages in this Game yet.</div>
+{{else}}
+<section class="story-history-scrubber" aria-label="Story timeline scrubber">
+<div class="story-history-scrubber-head">
+<div class="story-history-scrubber-head-left">
+<span class="story-history-scrubber-title">Story timeline</span>
+<span class="story-history-scrubber-readout" data-default-readout="{{.ScrubberReadout}}">{{.ScrubberReadout}}</span>
+</div>
+<div class="story-history-scrubber-legend" aria-hidden="true">
+<span class="story-history-legend-item"><span class="story-history-legend-swatch is-event"></span>Event Narration</span>
+<span class="story-history-legend-item"><span class="story-history-legend-swatch is-memory"></span>Story memory write</span>
+<span class="story-history-legend-item"><span class="story-history-legend-swatch is-page"></span>Open page</span>
+</div>
+</div>
+<div class="story-history-scrubber-track" role="slider" tabindex="0" aria-label="Jump to Message on timeline" aria-valuemin="1" aria-valuemax="{{.TotalMessages}}" aria-valuenow="{{.FirstIndex}}" data-total-messages="{{.TotalMessages}}" data-page-size="{{.PageSize}}" data-current-page="{{.Page}}" data-total-pages="{{.TotalPages}}" data-previous-page="{{.PreviousPage}}" data-next-page="{{.NextPage}}">
+<div class="story-history-bands">
+{{range .RoomBands}}<span class="story-history-band {{.Class}}" style="width:{{.WidthPct}}%" data-start="{{.StartIndex}}" data-end="{{.EndIndex}}" data-label="{{.Title}}" title="{{.Title}}"></span>{{end}}
+</div>
+<div class="story-history-bracket" style="left:{{.BracketLeftPct}}%;width:{{.BracketWidthPct}}%"></div>
+<div class="story-history-markers-events">
+{{range .EventMarkers}}<button type="button" class="story-history-marker-event" style="left:{{.LeftPct}}%" data-jump-index="{{.Index}}" data-jump-page="{{.TargetPage}}" data-message-id="{{.MessageID}}" data-tooltip="{{.Label}}" aria-label="{{.Label}}" title="{{.Label}}"></button>{{end}}
+</div>
+<div class="story-history-markers-memory">
+{{range .MemoryMarkers}}<button type="button" class="story-history-marker-memory{{if .HasCardChanges}} has-card-change{{end}}" style="left:{{.LeftPct}}%" data-jump-memory="{{.Index}}" data-jump-page="{{.TargetPage}}" data-message-id="{{.MessageID}}" data-tooltip="{{.Label}}" aria-label="{{.Label}}" title="{{.Label}}"></button>{{end}}
+</div>
+<div class="story-history-scrubber-tooltip" hidden></div>
+</div>
+<div class="story-history-ticks" aria-hidden="true">{{range .Ticks}}<span>#{{.}}</span>{{end}}</div>
+</section>
+<div class="story-history-stream" id="story-history-stream" tabindex="-1">
+<div class="story-history-stream-inner">
+<nav class="story-history-pagination is-top" aria-label="Story pages (top)">{{template "story-history-pager-inner" .}}</nav>
+<div class="story-history-list">
+{{range .Entries}}
+{{if .StartsHistorySpace}}<div class="story-history-cutoff" role="separator" aria-label="Narrator History space begins here"><span class="story-history-cutoff-label">Narrator History space starts here · older Messages held in Story memory</span></div>{{end}}
+<div class="story-history-msg-block">
+{{with .StateHeader}}<div class="story-history-state-header"><div class="story-history-state-location"><span class="story-history-room">{{.RoomName}}</span>{{if .RegionName}}<span class="story-history-region">· {{.RegionName}}</span>{{end}}{{if .AddedRoom}}<span class="story-history-added-tag">Added Room</span>{{end}}{{if .DeltaSummary}}<span class="story-history-delta">· {{.DeltaSummary}}</span>{{end}}</div><div class="story-history-state-characters" aria-label="Characters present">{{if .CharactersPresent}}{{range .CharactersPresent}}<span class="story-history-char-tag"><span class="story-history-char-dot" aria-hidden="true" style="background-color:{{.Color}}"></span><span>{{.Name}}</span></span>{{end}}{{else}}<span class="story-history-char-tag is-alone">Alone</span>{{end}}</div></div>{{end}}
+<article class="story-history-msg {{if eq .LogType "input"}}is-input{{else if .IsEvent}}is-event{{else}}is-narration{{end}}" id="history-msg-{{.ID}}" data-msg-index="{{.Index}}" data-msg-id="{{.ID}}">
+<div class="story-history-msg-head">
+<div class="story-history-msg-head-left"><span class="story-history-msg-seq">#{{.Index}}</span><span class="story-history-msg-kind">{{.KindLabel}}</span>{{if .SpeakerName}}<span class="story-history-msg-speaker">{{.SpeakerName}}</span>{{end}}{{if .EventHeader}}<span class="story-history-event-badge">{{.EventHeader}}</span>{{end}}<span class="story-history-msg-time">{{.Time}}</span></div>
+{{if .HasMultipleSwipes}}<div class="story-history-msg-head-right"><span class="story-history-swipe-badge" title="Active Swipe">Swipe {{.DisplaySwipeNumber}} / {{.SwipeCount}}</span></div>{{end}}
+</div>
+<div class="story-history-msg-text">{{.HTML}}</div>
+</article>
+{{with .MemoryWrite}}
+<details class="story-history-memory-card" id="history-mw-{{.OwningMessageID}}" data-mw-index="{{.OwningIndex}}" data-keep="open">
+<summary class="story-history-memory-summary">
+<span class="story-history-memory-summary-main"><span class="story-history-memory-badge">Story memory updated</span><span class="story-history-memory-meta">· {{.SummaryText}}</span></span>
+{{if .CardChangeBadge}}<span class="story-history-card-pill">{{.CardChangeBadge}}</span>{{end}}
+</summary>
+<div class="story-history-memory-body">
+{{if .Entries}}<div class="story-history-mw-section"><div class="story-history-mw-title">{{.EntriesTitle}}</div><div class="story-history-mw-entries">{{range .Entries}}<div class="story-history-mw-entry"><div class="story-history-mw-entry-head"><span class="story-history-mw-range">#{{.FirstIndex}}–#{{.LastIndex}}</span>{{if .StoryTime}}<span>{{.StoryTime}}</span>{{end}}{{if .Place}}<span class="story-history-mw-place">{{.Place}}</span>{{end}}</div><div class="story-history-mw-text">{{.WhatHappened}}</div>{{if or .TookPartText .OthersText}}<div class="story-history-mw-cast">{{if .TookPartText}}Took part: {{.TookPartText}}{{end}}{{if and .TookPartText .OthersText}} · {{end}}{{if .OthersText}}Others: {{.OthersText}}{{end}}</div>{{end}}</div>{{end}}</div></div>{{end}}
+{{if .CardChanges}}<div class="story-history-mw-section"><div class="story-history-mw-title">Card changes</div>{{range .CardChanges}}<div class="story-history-mw-card"><div class="story-history-mw-card-head"><span>{{.TargetName}}</span><span>· {{.FieldLabel}}</span>{{if .SourceIndex}}<span>· from Message #{{.SourceIndex}}</span>{{end}}{{if .Undone}}<span class="story-history-mw-undone">Undone</span>{{end}}</div><div class="story-history-mw-diff-row"><span class="story-history-mw-diff-label">Replaced</span><span class="story-history-mw-diff-old">{{.ReplacedText}}</span></div><div class="story-history-mw-diff-row"><span class="story-history-mw-diff-label">New</span><span class="story-history-mw-diff-new">{{.NewText}}</span></div></div>{{end}}</div>{{end}}
+{{with .HistoryCut}}<div class="story-history-mw-section"><div class="story-history-mw-title">History space &amp; Lorebook changes</div><div class="story-history-mw-cut-grid"><div class="story-history-mw-cut-row"><span class="story-history-mw-cut-label">Left History space:</span><span>{{.RangeText}}</span></div><div class="story-history-mw-cut-row"><span class="story-history-mw-cut-label">Dropped Lore entries:</span>{{if .DroppedLore}}{{range .DroppedLore}}<span class="story-history-diff-chip is-dropped">− {{.Name}}</span>{{end}}{{else}}<span class="story-history-memory-meta">None</span>{{end}}</div><div class="story-history-mw-cut-row"><span class="story-history-mw-cut-label">Dropped Characters:</span>{{if .DroppedCharacters}}{{range .DroppedCharacters}}<span class="story-history-diff-chip is-dropped">− {{.Name}}</span>{{end}}{{else}}<span class="story-history-memory-meta">None</span>{{end}}</div></div></div>{{end}}
+</div>
+</details>
+{{end}}
+</div>
+{{end}}
+</div>
+<nav class="story-history-pagination is-bottom" aria-label="Story pages (bottom)">{{template "story-history-pager-inner" .}}</nav>
+</div>
+</div>
+{{end}}
+{{end}}
