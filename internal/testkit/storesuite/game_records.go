@@ -14,7 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
-// recordsOfAGameGroup returns the scenario of the read that the export is built from.
 func recordsOfAGameGroup() group {
 	return group{
 		Name: "records_of_a_game",
@@ -56,8 +55,6 @@ func testGameRecords(t *testing.T, design memstore.Design) {
 	})
 }
 
-// assertRecordsAreCopies changes one read of the records everywhere a list, map or pointer could be
-// shared with the store, and reads them again.
 func assertRecordsAreCopies(t *testing.T, env *memstore.Env, want ports.GameRecords) {
 	t.Helper()
 	read := func() ports.GameRecords {
@@ -82,7 +79,6 @@ func assertRecordsAreCopies(t *testing.T, env *memstore.Env, want ports.GameReco
 	}
 }
 
-// fullGame plays a Game that has something in every record, and reads it.
 func fullGame(t *testing.T, env *memstore.Env) ports.GameRecords {
 	t.Helper()
 	ctx := context.Background()

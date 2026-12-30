@@ -10,11 +10,10 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
-// logEntry is one `.log-entry` of the story-log part.
 type logEntry struct {
-	Class    string // "input", "narration", ... without "location"
-	Location string // the text of the room header, empty for none
-	Event    string // the text of the event header, empty for none
+	Class    string
+	Location string
+	Event    string
 	Text     string
 }
 
@@ -24,7 +23,7 @@ var (
 	eventRe      = regexp.MustCompile(`<span class="event-header"><span class="visually-hidden">Event: </span>(.*?)</span>`)
 )
 
-// logEntries reads the entries of a `story-log` answer, oldest first.
+// logEntries returns the entries oldest first.
 func logEntries(body string) []logEntry {
 	var out []logEntry
 	for _, m := range storyEntryRe.FindAllStringSubmatch(body, -1) {
@@ -40,10 +39,8 @@ func logEntries(body string) []logEntry {
 	return out
 }
 
-// storyLogEntries is the entries that the story-log part shows now.
 func storyLogEntries(a *harness.App) []logEntry { return logEntries(a.Screen("story-log")) }
 
-// requireIdle fails the test unless the Game is free and the status display reads Idle.
 func requireIdle(t *testing.T, a *harness.App) {
 	t.Helper()
 	if body := a.Get("/debug/is_busy").Body.String(); body != "false" {
@@ -54,7 +51,6 @@ func requireIdle(t *testing.T, a *harness.App) {
 	}
 }
 
-// requireKinds fails unless the story holds these kinds of Messages, oldest first.
 func requireKinds(t *testing.T, a *harness.App, want ...story.MessageKind) []story.Row {
 	t.Helper()
 	rows := a.Rows()

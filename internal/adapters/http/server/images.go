@@ -52,9 +52,6 @@ func (s *server) pickableImages(r *http.Request) ([]views.PickableImage, error) 
 	return images, nil
 }
 
-// imageFiles serves the files of one folder. It refuses a path that names a parent folder
-// (also percent-encoded), a backslash, a leading or repeated slash, a null byte, and a file
-// that a symlink points out of the folder (visual_sidebar.md scenario 4).
 func imageFiles(root string) http.Handler {
 	return imageRoots([]string{root})
 }

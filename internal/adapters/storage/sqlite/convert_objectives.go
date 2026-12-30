@@ -31,10 +31,7 @@ func convertObjectives(ctx context.Context, tx *sql.Tx, shipped ports.Shipped, l
 
 type jsonObject = map[string]json.RawMessage
 
-// chainStoredWorlds gives the Objectives of each stored World the needs that keep their order,
-// and each of its Scenarios a list of Objectives. It puts the Objectives of each stored World
-// into objectives, where a stored World replaces the shipped one. It takes a World whose
-// Objectives it cannot read out of objectives and returns it in unreadable.
+// A stored World's Objectives replace the shipped ones; a World whose Objectives cannot be read is removed from objectives and returned in unreadable.
 func chainStoredWorlds(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -102,7 +99,6 @@ func chainObjectives(raw string) ([]world.Objective, string, error) {
 	return list, chained, err
 }
 
-// decodeObjectList reads a stored list of JSON objects, none of which may be null.
 func decodeObjectList(raw string) ([]jsonObject, error) {
 	var list []jsonObject
 	if err := decodeJSON(raw, &list); err != nil {
@@ -161,7 +157,6 @@ type oldSwipe struct {
 	narrations  int
 }
 
-// leftGame is a Game with Swipe states that stay in the old form.
 type leftGame struct {
 	game, world, reason string
 	swipes              int
@@ -235,10 +230,7 @@ func convertSwipeStates(
 	return nil
 }
 
-// reachedObjectives returns the progress of a Game that has played its Objectives one at a time,
-// in the order of the list, and stands at current: each one listed before current is done, and so
-// is everything that current needs. The count and the start of current are kept. A current that
-// the World lacks is all that the progress holds, so that nothing is promoted.
+// A current that the World lacks is all that the progress holds, so that nothing is promoted.
 func reachedObjectives(
 	objectives []world.Objective,
 	current ident.ObjectiveKey,
@@ -257,8 +249,6 @@ func reachedObjectives(
 	return progress
 }
 
-// readOldSwipes reads, in the order of the Messages, every Swipe state that is still in the old
-// form, the Games with states that cannot be converted, and the first Message of each Game.
 func readOldSwipes(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -289,7 +279,6 @@ func readOldSwipes(
 		if _, ok := firstMessage[s.game]; !ok {
 			firstMessage[s.game] = s.message
 		}
-		// Unknown is a World that the program lacks or whose Objectives cannot be read.
 		list, known := objectives[s.world]
 		var old struct {
 			Done  bool               `json:"done"`

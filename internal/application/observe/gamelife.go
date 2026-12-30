@@ -1,8 +1,6 @@
 package observe
 
 // Step names matching the actions of models/game_life/GameLife.tla and models/game_life/Trace.tla.
-// ActStart and shared field keys (FieldGames, FieldActive, FieldExists, FieldBusy, FieldGame,
-// FieldInto, FieldRev) live in observe.go.
 const (
 	// ActCreate: game (GameID), rev.
 	ActCreate = "Create"

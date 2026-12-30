@@ -6,8 +6,6 @@ import { expect, gameOf, openDashboard, sendAction, test } from "./support/fixtu
 import { dataDir, repoRoot } from "./support/paths";
 import { keepTheTimer } from "./support/screen";
 
-// What the shared stylesheet must keep true of the page, whatever the engine sends.
-
 const LONG_SENTENCE =
   'The World "Typed Name" was not created: Invalid scenarios JSON: invalid type: map, expected a sequence at ' +
   "line 1 column 0, so the Scenarios field holds text that no World can read and the player must see all of " +
@@ -751,7 +749,6 @@ test("checkboxes keep their checked fill in dialogs and World forms", needsLayou
   await expect.poll(() => look(worldBox)).toEqual({ checked: true, filled: true });
 });
 
-/** The longest sentence that each kind of failure can show in the status display. */
 function longestFailureSentences(): string[] {
   const source = readFileSync(join(repoRoot, "internal/domain/failure/failure.go"), "utf8");
   const fixed = Array.from(source.matchAll(/^\tLine\w+\s*=\s*"(.*[.])"$/gm), (found) => found[1]);
@@ -858,10 +855,6 @@ test("author images fill their column under the height limit", needsLayout, asyn
   }
 });
 
-/**
- * The first row of the action area with its status below, as they stand now: the menu button, the
- * input, and Send or the Stop that replaces it.
- */
 function readActionBar(page: Page) {
   return page.evaluate(() => {
     const byId = (id: string) => document.getElementById(id)!;

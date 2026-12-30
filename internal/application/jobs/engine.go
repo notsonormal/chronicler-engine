@@ -27,7 +27,6 @@ const (
 
 var _ jobspec.Engine = (*Engine)(nil)
 
-// Engine runs Jobs and holds the busy state of each Game.
 type Engine struct {
 	store   jobspec.Store
 	model   jobspec.Model
@@ -49,7 +48,6 @@ type Engine struct {
 	wg     sync.WaitGroup
 }
 
-// New makes an Engine from its ports.
 func New(d jobspec.Deps) *Engine {
 	obs := d.Observer
 	if obs == nil {
@@ -215,7 +213,7 @@ func (j *job) label() string {
 	return ""
 }
 
-// state returns the gameState for id, creating one if absent. Caller holds e.mu.
+// Caller holds e.mu.
 func (e *Engine) state(id jobspec.GameID) *gameState {
 	g := e.games[id]
 	if g == nil {
@@ -225,28 +223,27 @@ func (e *Engine) state(id jobspec.GameID) *gameState {
 	return g
 }
 
-// forget deletes g from e.games when it is still the registered record. Caller holds e.mu.
+// Caller holds e.mu.
 func (e *Engine) forget(g *gameState) {
 	if e.games[g.id] == g {
 		delete(e.games, g.id)
 	}
 }
 
-// bump moves the shared revision ledger. Caller holds e.mu.
+// Caller holds e.mu.
 func (e *Engine) bump() { e.ledger.BumpData() }
 
 func (e *Engine) revision() jobspec.Revision { return jobspec.Revision(e.ledger.Revision()) }
 
 func (e *Engine) report(name string, f observe.Fields) { e.obs.Step(name, f) }
 
-// SetGameLifeObserver attaches an optional Model 3 observer for Game lifecycle traces.
 func (e *Engine) SetGameLifeObserver(obs observe.Observer) {
 	e.mu.Lock()
 	e.lifeObs = obs
 	e.mu.Unlock()
 }
 
-// reportGameLife emits one Model 3 step with the current ledger revision. Caller holds e.mu.
+// Caller holds e.mu.
 func (e *Engine) reportGameLife(step string, fields observe.Fields) {
 	if e.lifeObs == nil {
 		return
@@ -285,7 +282,7 @@ func (e *Engine) makeJob(g *gameState, kind jobKind, step jobspec.Step, settings
 	return &job{id: fmt.Sprintf("job-%d", e.seq), seq: e.seq, g: g, kind: kind, step: step, settings: settings, ctx: ctx, cancel: cancel}
 }
 
-// spawn starts f unless the engine is already closed. Caller holds e.mu.
+// Caller holds e.mu.
 func (e *Engine) spawn(f func()) {
 	if e.closed {
 		return
@@ -314,8 +311,7 @@ func (e *Engine) update(ctx context.Context, g *gameState, fn func(jobspec.Tx) e
 	return nil
 }
 
-// called stores the record of a live model call. Its failure never changes a failure line (R39).
-// Caller holds e.mu.
+// A failure to store the record never changes a failure line (R39). Caller holds e.mu.
 func (e *Engine) called(j *job, role jobspec.Role, log jobspec.CallLog, err error) {
 	rec := jobspec.CallRecord{Game: j.g.id, JobID: j.seq, Role: role, At: e.now(), Log: log}
 	if err != nil {
@@ -324,7 +320,7 @@ func (e *Engine) called(j *job, role jobspec.Role, log jobspec.CallLog, err erro
 	_ = e.store.RecordCall(e.root, rec)
 }
 
-// kill ends every Job and the run of g at once (R27, R29, R30). Caller holds e.mu.
+// Caller holds e.mu.
 func (e *Engine) kill(g *gameState, reason string) {
 	count := len(g.live)
 	for _, j := range g.live {
@@ -339,8 +335,8 @@ func (e *Engine) kill(g *gameState, reason string) {
 	}
 }
 
-// writeAheadDue asks the StoryMemory port whether a write ahead is due. When the port returns
-// an error, it returns true so stepWriteAhead records the failure against RoleStoryMemory.
+// When the port returns an error, it returns true so stepWriteAhead records the failure against
+// RoleStoryMemory.
 func (e *Engine) writeAheadDue(ctx context.Context, game jobspec.GameID, story jobspec.Story, added, firstChanged int, settings jobspec.Settings) bool {
 	if e.memory == nil {
 		return false

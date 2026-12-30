@@ -73,8 +73,6 @@ type objectiveDTO struct {
 	Material []ident.LoreKey      `json:"material"`
 }
 
-// LoadShipped reads the shipped data folder at the root of fsys into ports.Shipped,
-// including optional triggers.json, lorebook.json, and objectives.json.
 func LoadShipped(fsys fs.FS) (ports.Shipped, error) {
 	var shipped ports.Shipped
 	worldKeys, err := subdirs(fsys, "worlds")

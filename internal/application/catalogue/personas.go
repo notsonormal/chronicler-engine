@@ -14,7 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// PersonaFormContext supplies the Persona create/edit dialog.
 // An empty WorldKey denotes a Free Persona.
 type PersonaFormContext struct {
 	WorldKey  ident.WorldKey
@@ -22,17 +21,14 @@ type PersonaFormContext struct {
 	Persona   *world.Persona
 }
 
-// Personas reads and mutates World Personas and Free Personas over ports.Store.
 type Personas struct {
 	store ports.Store
 }
 
-// NewPersonas constructs a Personas catalogue service backed by store.
 func NewPersonas(store ports.Store) *Personas {
 	return &Personas{store: store}
 }
 
-// Get returns a visible Persona by key.
 func (s *Personas) Get(ctx context.Context, key ident.PersonaKey) (world.Persona, error) {
 	p, err := s.store.Persona(ctx, key)
 	if errors.Is(err, errtext.ErrNotFound) {
@@ -41,7 +37,6 @@ func (s *Personas) Get(ctx context.Context, key ident.PersonaKey) (world.Persona
 	return p, err
 }
 
-// NewWorldContext loads the form context for a new World Persona in worldKey.
 func (s *Personas) NewWorldContext(ctx context.Context, worldKey ident.WorldKey) (PersonaFormContext, error) {
 	w, err := s.requireWorld(ctx, worldKey)
 	if err != nil {
@@ -50,12 +45,10 @@ func (s *Personas) NewWorldContext(ctx context.Context, worldKey ident.WorldKey)
 	return PersonaFormContext{WorldKey: w.Key, WorldName: w.Name}, nil
 }
 
-// NewFreeContext returns the form context for a new Free Persona.
 func (s *Personas) NewFreeContext() PersonaFormContext {
 	return PersonaFormContext{}
 }
 
-// EditWorldContext loads the form context for editing a World Persona in worldKey.
 func (s *Personas) EditWorldContext(ctx context.Context, worldKey ident.WorldKey, key ident.PersonaKey) (PersonaFormContext, error) {
 	w, err := s.requireWorld(ctx, worldKey)
 	if err != nil {
@@ -68,7 +61,6 @@ func (s *Personas) EditWorldContext(ctx context.Context, worldKey ident.WorldKey
 	return PersonaFormContext{WorldKey: w.Key, WorldName: w.Name, Persona: &p}, nil
 }
 
-// EditFreeContext loads the form context for editing a Free Persona.
 func (s *Personas) EditFreeContext(ctx context.Context, key ident.PersonaKey) (PersonaFormContext, error) {
 	p, err := s.requirePersonaInPlace(ctx, "", key)
 	if err != nil {
@@ -77,7 +69,6 @@ func (s *Personas) EditFreeContext(ctx context.Context, key ident.PersonaKey) (P
 	return PersonaFormContext{Persona: &p}, nil
 }
 
-// CopyContext lists the destinations that sourceKey may be copied into.
 func (s *Personas) CopyContext(ctx context.Context, sourceWorldKey ident.WorldKey, sourceKey ident.PersonaKey) (CopyContext, error) {
 	var place CopyPlace
 	if sourceWorldKey != "" {
@@ -112,7 +103,6 @@ func (s *Personas) CopyContext(ctx context.Context, sourceWorldKey ident.WorldKe
 	}, nil
 }
 
-// Create validates and saves a new Persona in worldKey (empty for Free Personas) along with any uploaded portrait files.
 func (s *Personas) Create(ctx context.Context, worldKey ident.WorldKey, card world.Persona, uploads PortraitUploads) (world.Persona, error) {
 	var worldName string
 	if worldKey != "" {
@@ -154,8 +144,6 @@ func (s *Personas) Create(ctx context.Context, worldKey ident.WorldKey, card wor
 	return prepared, nil
 }
 
-// Copy clones a Persona into another World or Free Personas, always adding a numeric suffix
-// and skipping keys reserved by deleted shipped Personas.
 func (s *Personas) Copy(ctx context.Context, sourceWorldKey ident.WorldKey, sourceKey ident.PersonaKey, targetWorldKey ident.WorldKey) (world.Persona, error) {
 	if sourceWorldKey != "" {
 		if _, err := s.requireWorld(ctx, sourceWorldKey); err != nil {
@@ -210,8 +198,6 @@ func (s *Personas) Copy(ctx context.Context, sourceWorldKey ident.WorldKey, sour
 	}
 }
 
-// Update validates and replaces an existing Persona in worldKey (empty for Free Personas)
-// along with any uploaded portrait files.
 func (s *Personas) Update(ctx context.Context, worldKey ident.WorldKey, key ident.PersonaKey, card world.Persona, uploads PortraitUploads) (world.Persona, error) {
 	var worldName string
 	if worldKey != "" {
@@ -240,8 +226,8 @@ func (s *Personas) Update(ctx context.Context, worldKey ident.WorldKey, key iden
 	return prepared, nil
 }
 
-// Delete removes Persona key when it belongs to worldKey (empty for Free Personas).
-// When Games still use the Persona, the returned error wraps errtext.ErrInUse and names those Games.
+// When Games still use the Persona, the returned error wraps errtext.ErrInUse and names those
+// Games.
 func (s *Personas) Delete(ctx context.Context, worldKey ident.WorldKey, key ident.PersonaKey) error {
 	if worldKey != "" {
 		if _, err := s.requireWorld(ctx, worldKey); err != nil {

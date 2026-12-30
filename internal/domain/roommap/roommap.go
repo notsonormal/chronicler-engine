@@ -34,7 +34,7 @@ type Room struct {
 	TravelExit bool
 }
 
-// Way joins two Rooms. A Way with Route leads from the current Room toward a highlight, and
+// A Way with Route leads from the current Room toward a highlight, and
 // goes from From to To.
 type Way struct {
 	From, To ident.RoomID

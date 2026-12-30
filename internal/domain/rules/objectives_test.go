@@ -20,7 +20,6 @@ func objectiveWorld(objectives []world.Objective, triggers ...world.Trigger) wor
 	}
 }
 
-// doneBy is a load-only Trigger of objective, or an event Trigger when it narrates.
 func doneBy(key ident.TriggerKey, objective ident.ObjectiveKey, narrates bool) world.Trigger {
 	tr := world.Trigger{Key: key, Objective: objective}
 	if narrates {
@@ -119,7 +118,6 @@ func TestADoneByTriggerWithAnEventEndsItsObjectiveInTheEventNarration(t *testing
 		t.Fatalf("b must stay current until the event Narration is saved: %+v", matching.State.Objectives)
 	}
 
-	// An event Narration of another Trigger ends nothing.
 	other := applyAt(t, rules.KindEvent, matching.State, "t_a", w, 6)
 	if statusOf(other.State, "b") != story.ObjectiveCurrent {
 		t.Errorf("%+v", other.State.Objectives)
@@ -133,8 +131,6 @@ func TestADoneByTriggerWithAnEventEndsItsObjectiveInTheEventNarration(t *testing
 	}
 }
 
-// endedA is a state of storyOfThree in which a has ended and b still waits, so the next apply
-// makes b current before it evaluates the Triggers.
 func endedA(w world.World) story.SwipeState {
 	state := startAt(w)
 	state.Objectives["a"] = story.ObjectiveState{Status: story.ObjectiveDone}
@@ -198,7 +194,6 @@ func TestATriggerOfAnObjectiveThatIsNotCurrentDoesNotMatch(t *testing.T) {
 	state.Objectives["a"] = story.ObjectiveState{Status: story.ObjectiveSkipped, EndedAt: messageAt(1)}
 	state.Objectives["b"] = story.ObjectiveState{Status: story.ObjectiveDone, EndedAt: messageAt(1)}
 
-	// c is promoted by this apply, so its Trigger is the only one that can match.
 	out := applyAt(t, rules.KindNarration, state, "", w, 2)
 
 	if firedKey(out) != "of_c" {
@@ -260,7 +255,6 @@ func TestANewObjectiveLoadsWhatItsDirectionNamesButNotItsMaterial(t *testing.T) 
 	if !reflect.DeepEqual(out.State.LoadedEntries, want) {
 		t.Errorf("loaded = %+v", out.State.LoadedEntries)
 	}
-	// bridge ends on its first Narration: it keeps where it started.
 	next := applyAt(t, rules.KindNarration, out.State, "", w, 6)
 	done := story.ObjectiveState{Status: story.ObjectiveDone, Narrations: 0, StartedAt: messageAt(5), EndedAt: messageAt(6)}
 	if !reflect.DeepEqual(next.State.Objectives["bridge"], done) {

@@ -27,7 +27,7 @@ func TestOpenCloseAndIsolation(t *testing.T) {
 		Shipped: shipped,
 		OnCommit: func() {
 			commits++
-			// Confirm the write lock is already released before OnCommit runs.
+			// OnCommit runs with the write lock released.
 			if _, e := st.Worlds(ctx); e != nil {
 				t.Errorf("read inside OnCommit failed: %v", e)
 			}
@@ -35,14 +35,12 @@ func TestOpenCloseAndIsolation(t *testing.T) {
 	})
 	memstore.WantOK(t, "Open", err)
 
-	// Shipped presets must be normalized to IsDefault=true even when input sets false.
 	pr, err := st.Preset(ctx, shipped.Presets[0].ID)
 	memstore.WantOK(t, "Preset", err)
 	if !pr.IsDefault {
 		t.Fatal("expected shipped preset IsDefault=true")
 	}
 
-	// Mutating shipped input or returned World must not alias store state.
 	shipped.Worlds[0].Name = "MutatedInput"
 	w, err := st.World(ctx, "alpha")
 	memstore.WantOK(t, "World", err)
@@ -53,7 +51,6 @@ func TestOpenCloseAndIsolation(t *testing.T) {
 		t.Fatalf("world aliased caller mutation: %q", w2.Name)
 	}
 
-	// PutImage and Image must deep-copy byte slices.
 	img := memstore.MakeImage(world.ImagePNG, []byte("hello-bytes"))
 	orig := bytes.Clone(img.Data)
 	memstore.WantOK(t, "PutImage", st.PutImage(ctx, img))
@@ -67,7 +64,6 @@ func TestOpenCloseAndIsolation(t *testing.T) {
 		t.Fatalf("image data aliased: got %q, want %q", gotImg2.Data, orig)
 	}
 
-	// Panic inside Update must roll back state and ID counters, unlock store, and skip OnCommit.
 	gid, err := st.CreateGame(ctx, story.NewGame{
 		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-panic", DisplayName: "Panic", Settings: memstore.SampleGameSettings(),
 	})
@@ -96,7 +92,6 @@ func TestOpenCloseAndIsolation(t *testing.T) {
 		t.Fatalf("Story len after panic = %d, want 1", len(msgs))
 	}
 
-	// Error rollback also leaves store untouched and fires zero OnCommit callbacks.
 	sentinel := errors.New("abort")
 	err = st.Update(ctx, gid, func(tx ports.GameTx) error {
 		if _, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "abort"}}); e != nil {
@@ -111,7 +106,6 @@ func TestOpenCloseAndIsolation(t *testing.T) {
 		t.Fatalf("OnCommit fired on rollback: got %d, want %d", commits, beforeCommits)
 	}
 
-	// Close is idempotent.
 	memstore.WantOK(t, "Close 1", st.Close())
 	memstore.WantOK(t, "Close 2", st.Close())
 }

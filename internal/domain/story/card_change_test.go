@@ -109,7 +109,6 @@ func TestApplyCardChangesOverlaysFieldsRelationshipsAndSkipsStale(t *testing.T) 
 	if len(gotPersona.Relationships) != 1 || gotPersona.Relationships[0].With != "Aria" || gotPersona.Relationships[0].Static != "Relies on her forged seal." {
 		t.Fatalf("Persona relationships = %+v", gotPersona.Relationships)
 	}
-	// Originals must remain unchanged.
 	if chars[0].Description != "Royal spy. Appearance: Dark coat." || len(persona.Relationships) != 0 {
 		t.Fatal("ApplyCardChanges mutated caller slices")
 	}

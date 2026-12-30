@@ -187,7 +187,6 @@ func NewStore() *Store {
 	return &Store{games: map[jobspec.GameID]*gameRec{}}
 }
 
-// The first Game added is the active Game.
 func (s *Store) AddGame(name string, optionsAfterNarration bool) jobspec.GameID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -311,8 +310,8 @@ func (g *gameRec) messages() jobspec.Story {
 // copy that its Update works on.
 type reader struct {
 	s  *Store
-	g  *gameRec // set in a Tx
-	mu bool     // true: lock the mutex around each read
+	g  *gameRec
+	mu bool // true: lock the mutex around each read
 }
 
 func (r reader) do(fn func() error) error {
@@ -745,7 +744,6 @@ func (s *Store) SetRoom(ctx context.Context, id jobspec.GameID, choice rules.Roo
 	})
 }
 
-// The settings that a Job reads.
 func (s *Store) SaveSettings(ctx context.Context, id jobspec.GameID, displayName string, chosen story.GameSettings) error {
 	return s.change(ctx, id, OpSaveSettings, func(g *gameRec) {
 		g.settings.Name, g.settings.OptionsAfterNarration = displayName, chosen.OptionsAlwaysOn
@@ -765,7 +763,7 @@ func (s *Store) RecordCall(ctx context.Context, call jobspec.CallRecord) error {
 	return nil
 }
 
-// The health of the Role is read from it (R39).
+// The health of the Role is read from the stored call records (R39).
 func (s *Store) NewestCallFailed(role jobspec.Role) bool {
 	failed := false
 	for _, rec := range s.Calls() {
@@ -844,7 +842,6 @@ func (s *Store) Delete(ctx context.Context, id jobspec.GameID) error {
 
 // The accessors below are for the tests: they read what the Store holds, with no fault.
 
-// Reads without faults.
 func (s *Store) Peek(id jobspec.GameID) *Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()

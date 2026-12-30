@@ -10,8 +10,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 )
 
-// releaseWait is how long a release waits for its held call. It is as long as a browser
-// test waits for a check, so a release of a call that never comes fails with this reason.
+// Equal to the time a browser test waits for a check, so a release of a call that never comes
+// fails with this reason.
 const releaseWait = 5 * time.Second
 
 // mockControl is the test control of an engine that runs a mock script. It listens on a
@@ -37,7 +37,6 @@ func startMockControl(model *mock.Model, log *slog.Logger) (*mockControl, error)
 	return c, nil
 }
 
-// Close stops the listener and ends the requests that wait on it.
 func (c *mockControl) Close() error { return c.server.Close() }
 
 func (c *mockControl) release(w http.ResponseWriter, r *http.Request) {

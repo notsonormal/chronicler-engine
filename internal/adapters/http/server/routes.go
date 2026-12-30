@@ -15,7 +15,6 @@ const (
 	ScopeGlobal    RouteScope = "Global"
 )
 
-// RouteInfo describes one registered HTTP route for inspection and guardrails.
 type RouteInfo struct {
 	Method  string
 	Pattern string

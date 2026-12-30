@@ -9,8 +9,6 @@ import (
 
 var doorOpened = []story.CompletedObjective{{Key: "open_door", Quote: "The door swings open."}}
 
-// DoneIs asserts the Objectives that the saved reading of the Message at index i ended by the
-// Objective check.
 func (c *check) DoneIs(g jobspec.GameID, i int, want []story.CompletedObjective) {
 	c.T.Helper()
 	snap := c.Store.Peek(g)
@@ -22,7 +20,6 @@ func (c *check) DoneIs(g jobspec.GameID, i int, want []story.CompletedObjective)
 	}
 }
 
-// bothHeld sends an Action and leaves the Quantifier and the Objective check waiting.
 func (c *check) bothHeld() (quantifier, objective *Held) {
 	c.T.Helper()
 	c.HoldNext(jobspec.RoleQuantifier)
@@ -32,7 +29,6 @@ func (c *check) bothHeld() (quantifier, objective *Held) {
 	return c.Held(jobspec.RoleQuantifier), c.Held(jobspec.RoleObjectiveCheck)
 }
 
-// stillWaiting asserts that the Job waits for the other call with nothing of the reading saved.
 func (c *check) stillWaiting() {
 	c.T.Helper()
 	c.Settle()
@@ -42,7 +38,6 @@ func (c *check) stillWaiting() {
 	}
 }
 
-// reportedFailed asserts what the step that saved the reading reported about the two calls.
 func (c *check) reportedFailed(quantifier, objective bool) {
 	c.T.Helper()
 	fields, ok := c.LastStep(jobspec.ActQuantifyOk)

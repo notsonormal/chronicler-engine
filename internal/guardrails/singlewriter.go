@@ -9,8 +9,6 @@ import (
 	"strings"
 )
 
-// StoreRule names a port interface whose Game writes only allowed places may call. Every method
-// of the interface is named in Writes (it writes a saved Game) or in Other (it does not).
 type StoreRule struct {
 	Name   string
 	Pkg    string // from the module root, with slashes
@@ -19,9 +17,8 @@ type StoreRule struct {
 	Other  []string
 }
 
-// WritePlace is a place allowed to call the Game writes named in Methods of the store named in
-// Store. File is a repo-relative file, or a directory ending in "/". A non-empty Function limits
-// the place to that function or method name.
+// File is a repo-relative file, or a directory ending in "/". A non-empty Function limits the
+// place to that function or method name.
 type WritePlace struct {
 	Store    string
 	File     string
@@ -75,9 +72,6 @@ type placeMethod struct {
 	method string
 }
 
-// CheckSingleWriter returns the problems of the product code in root with the single writer
-// principle: no call of a Game write of a store outside the allowed places, every method of each
-// store marked as a Game write or as something else, and no stale allowed place.
 func CheckSingleWriter(root string, rules []StoreRule, places []WritePlace) ([]string, error) {
 	p, err := loadProduct(root)
 	if err != nil {
@@ -243,9 +237,7 @@ func (s *writeScan) call(rel, fnName string, sel *ast.SelectorExpr) {
 	s.problems = append(s.problems, fmt.Sprintf("%s:%d: %s calls %s, which writes a saved Game; the single writer principle does not allow this call", rel, line, who, strings.Join(labels, ", ")))
 }
 
-// callsStore says whether method, called on recv, can be the store's method of the same name. A
-// concrete type is one only when it has every method of the store. An interface can hide a store
-// behind any set of methods, so an equal signature is enough.
+// An interface can hide a store behind any set of methods, so an equal signature is enough.
 func callsStore(recv types.Type, method *types.Func, store *types.Interface) bool {
 	if types.Implements(recv, store) || types.Implements(types.NewPointer(recv), store) {
 		return true

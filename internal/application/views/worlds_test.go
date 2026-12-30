@@ -90,7 +90,6 @@ func TestWorldsPanelSortingFlagsAndFallbacks(t *testing.T) {
 		t.Fatalf("world preview = %+v", panel.Preview.World)
 	}
 
-	// Group preview truncates descriptions at a word boundary with ellipsis.
 	groupSel := views.WorldsSelection{Kind: views.SelectWorldGroup, WorldKey: "w_apple", Group: views.GroupCharacters}
 	gp := views.BuildWorldsPanel(details, nil, nil, &groupSel)
 	short := gp.Preview.CardList.Items[0].ShortDescription
@@ -98,14 +97,12 @@ func TestWorldsPanelSortingFlagsAndFallbacks(t *testing.T) {
 		t.Fatalf("short description = %q", short)
 	}
 
-	// Character preview flags missing relationship target.
 	charSel := views.WorldsSelection{Kind: views.SelectCharacter, WorldKey: "w_apple", CharacterID: "anna"}
 	cp := views.BuildWorldsPanel(details, nil, nil, &charSel)
 	if !cp.Preview.Card.Relationships[0].Missing {
 		t.Fatalf("expected missing relationship flag: %+v", cp.Preview.Card.Relationships)
 	}
 
-	// Stale selection falls back safely.
 	stale := views.WorldsSelection{Kind: views.SelectCharacter, WorldKey: "w_apple", CharacterID: "missing"}
 	sp := views.BuildWorldsPanel(details, nil, nil, &stale)
 	if sp.Preview.World == nil || sp.Preview.World.Key != "w_apple" {

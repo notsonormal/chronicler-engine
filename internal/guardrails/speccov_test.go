@@ -85,14 +85,12 @@ func TestTagRules(t *testing.T) {
 			t.Errorf("%s: want %q in:\n%s", name, c.want, got)
 		}
 	}
-	// Two tests may cover the same scenario; it counts once toward Tagged.
 	two := guardrails.CheckCoverage(input(map[string]string{
 		"internal/x/a_test.go": tagged("docs/specs/a.md", "1", "TestX") + tagged("docs/specs/a.md", "1", "TestY"),
 	}, skipAll...))
 	if len(two.Problems) != 0 || two.Tagged != 1 {
 		t.Errorf("two tests, one scenario: want 0 problems and Tagged == 1, got %+v", two)
 	}
-	// An untagged test outside scenarios is fine, and so is an untagged invariant test in scenarios.
 	if got := problemsOf(t, input(map[string]string{"internal/x/a_test.go": "func TestX(t *testing.T) {\n}\n"}, skipAll...)); got != "" {
 		t.Errorf("an untagged unit test: %s", got)
 	}
@@ -105,7 +103,6 @@ func TestTagRules(t *testing.T) {
 	if got := problemsOf(t, input(map[string]string{"tests/browser/a.spec.ts": "test('x', async () => {\n});\n"}, skipAll...)); !strings.Contains(got, "has no SCENARIO tag") {
 		t.Errorf("an untagged browser test passes: %s", got)
 	}
-	// The tag of a TypeScript browser test.
 	ts := map[string]string{"tests/browser/a.spec.ts": "// [docs/specs/browser_b.md] SCENARIO: 1\ntest('x', async () => {\n});\n"}
 	if got := problemsOf(t, input(ts, skipAll[0])); got != "" {
 		t.Errorf("a browser test: %s", got)
@@ -144,7 +141,6 @@ func TestSkipRules(t *testing.T) {
 			t.Errorf("%s: want %q in:\n%s", name, c.want, got)
 		}
 	}
-	// A skip of one scenario covers it.
 	skips := []guardrails.Skip{
 		{Spec: "docs/specs/browser_b.md", Reason: "r"}, {Spec: "docs/specs/a.md", Scenario: "1", Reason: "r"},
 		{Spec: "docs/specs/a.md", Scenario: "2", Reason: "r"}, {Spec: "docs/specs/a.md", Scenario: "3", Reason: "r"},

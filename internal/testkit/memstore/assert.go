@@ -10,14 +10,14 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 )
 
-// Design exports the constructors and migration list of one storage implementation.
+// The constructors and migration list of one storage implementation.
 type Design struct {
 	OpenSQLite func(ctx context.Context, path string, opts ports.Options) (ports.Store, error)
 	OpenMemory func(opts ports.Options) (ports.Store, error)
 	Migrations func() []ports.Migration
 }
 
-// Env bundles a Store with its Clock, Commit counter, and path (empty for Memory).
+// Bundles a Store with its dependencies; Path is empty for Memory.
 type Env struct {
 	Store   ports.Store
 	Clock   *Clock
@@ -27,13 +27,11 @@ type Env struct {
 	Opts    ports.Options
 }
 
-// Backend selects SQLite or Memory for parameterized scenario runs.
 type Backend struct {
 	Name   string
 	SQLite bool
 }
 
-// BothBackends returns Memory and SQLite backends in deterministic order.
 func BothBackends() []Backend {
 	return []Backend{
 		{Name: "memory", SQLite: false},
@@ -41,8 +39,6 @@ func BothBackends() []Backend {
 	}
 }
 
-// OpenEnv opens a fresh Store for backend with DefaultShipped (unless opts is customized) and
-// registers t.Cleanup to close it.
 func OpenEnv(ctx context.Context, t *testing.T, design Design, b Backend, shipped ports.Shipped) *Env {
 	t.Helper()
 	if design.OpenSQLite == nil || design.OpenMemory == nil {
@@ -86,7 +82,6 @@ func OpenEnv(ctx context.Context, t *testing.T, design Design, b Backend, shippe
 	return env
 }
 
-// Reopen closes the SQLite store in env and opens a new handle at the same path using env.Opts.
 func (e *Env) Reopen(ctx context.Context, t *testing.T) {
 	t.Helper()
 	if e.Path == "" {
@@ -105,7 +100,6 @@ func (e *Env) Reopen(ctx context.Context, t *testing.T) {
 	e.Store = store
 }
 
-// WantOK fails the test immediately if err is non-nil.
 func WantOK(t *testing.T, msg string, err error) {
 	t.Helper()
 	if err != nil {
@@ -113,7 +107,6 @@ func WantOK(t *testing.T, msg string, err error) {
 	}
 }
 
-// WantErr fails the test if err does not match target via errors.Is.
 func WantErr(t *testing.T, msg string, err, target error) {
 	t.Helper()
 	if !errors.Is(err, target) {
@@ -121,8 +114,6 @@ func WantErr(t *testing.T, msg string, err, target error) {
 	}
 }
 
-// WantReadErr fails the test unless err is a *ports.ReadError with the expected Record and
-// wraps target via errors.Is.
 func WantReadErr(t *testing.T, msg string, err error, record failure.Record, target error) {
 	t.Helper()
 	var re *ports.ReadError
@@ -137,7 +128,7 @@ func WantReadErr(t *testing.T, msg string, err error, record failure.Record, tar
 	}
 }
 
-// AssertCommits checks that exactly want commits fired since the last Reset and resets the count.
+// Checks that exactly want commits fired since the last Reset, then resets the count.
 func AssertCommits(t *testing.T, msg string, c *Commits, want int) {
 	t.Helper()
 	got := c.Reset()

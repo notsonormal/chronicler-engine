@@ -21,7 +21,6 @@ func TestADelayedModelAnswerDoesNotLeaveTheGameBusy(t *testing.T) {
 			t.Fatalf("%d %s", rec.Code, rec.Body)
 		}
 		synctest.Wait()
-		// The call is still waiting for the model: the Game is busy, with the status that says so.
 		if got := a.Get("/debug/is_busy").Body.String(); got != "true" {
 			t.Fatalf("the Game is not busy during the call: %q", got)
 		}

@@ -13,15 +13,12 @@ import (
 )
 
 const (
-	// NewRoomOptionValue is the select value that creates a new added Room.
 	NewRoomOptionValue      = "__new__"
 	emptyDescriptionPreview = "No description."
 )
 
-// ErrLastMessageChanged reports that the Message named by the Room dialog is no longer the last.
 var ErrLastMessageChanged = errors.New("last message changed")
 
-// RoomOption is one selectable Room inside the Change Room dialog.
 type RoomOption struct {
 	ID          string
 	Name        string
@@ -29,7 +26,6 @@ type RoomOption struct {
 	Selected    bool
 }
 
-// RoomDialog is the read model of the Change Room dialog opened from the story log.
 type RoomDialog struct {
 	MessageID           ident.MessageID
 	MapRooms            []RoomOption
@@ -41,7 +37,6 @@ type RoomDialog struct {
 	DescriptionMaxChars int
 }
 
-// RoomDialog builds the Change Room picker for the active Game's last Message.
 func (r *Reader) RoomDialog(ctx context.Context, gameID ident.GameID, messageID ident.MessageID) (RoomDialog, error) {
 	msgs, err := r.store.Story(ctx, gameID)
 	if errors.Is(err, errtext.ErrNotFound) {

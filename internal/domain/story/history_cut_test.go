@@ -145,7 +145,6 @@ func TestDropUntilFitsAndClampKeptFrom(t *testing.T) {
 
 func TestWriterCallsLoneLongMessageAndHistorySpaceCap(t *testing.T) {
 	t.Parallel()
-	// Single Message exceeding history space still enters its own writer call.
 	singleTokens := []int{150, 10}
 	singleCut := story.CutHistory(singleTokens, 100)
 	singleCalls := callIDs(story.WriterCalls(rowsOf(2), singleTokens, singleCut, nil, 1000))
@@ -153,7 +152,6 @@ func TestWriterCallsLoneLongMessageAndHistorySpaceCap(t *testing.T) {
 		t.Fatalf("single oversized call = %v, want [[1]]", singleCalls)
 	}
 
-	// Message 2 exceeds callLimit (20) so it runs alone; Message 4 exceeds remaining historySpace (100).
 	tokens := []int{5, 50, 5, 200}
 	cut := story.CutHistory(tokens, 100)
 	got := callIDs(story.WriterCalls(rowsOf(4), tokens, cut, nil, 20))
@@ -256,7 +254,6 @@ func TestRapidCutHistoryAndWriterCallsInvariants(t *testing.T) {
 			}
 			return
 		}
-		// Contiguous coverage starting at the first uncovered dropped Message with no gaps or overlaps.
 		nextIdx := covered
 		for _, call := range calls {
 			cRows := call.Rows()
@@ -271,7 +268,6 @@ func TestRapidCutHistoryAndWriterCallsInvariants(t *testing.T) {
 				sum += tokens[nextIdx]
 				nextIdx++
 			}
-			// Bounded by callLimit unless a lone Message itself exceeds callLimit.
 			if len(cRows) > 1 && sum > callLimit {
 				rt.Fatalf("multi-message call sum %d exceeds callLimit %d", sum, callLimit)
 			}

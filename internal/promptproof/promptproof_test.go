@@ -1,7 +1,3 @@
-// Package promptproof verifies that the prompts assembled by the engine match the golden
-// request fixtures byte for byte. Each test builds a Game from shipped or fixture data
-// with a mock model returning the recorded replies, runs the Job, and compares the
-// messages and `max_tokens` of every request against the golden JSON fixtures.
 package promptproof_test
 
 import (

@@ -52,8 +52,6 @@ func Read(answer string, stoppedAtLimit bool, rawResponse string, asked []world.
 	return done, nil
 }
 
-// list tries the answer as it is, then the content of a ```json fence, then the text from the
-// first `[` to the last `]`.
 func list(answer string) ([]any, error) {
 	candidates := []string{strings.TrimSpace(answer)}
 	if fenced, ok := calls.JSONFence(answer); ok {

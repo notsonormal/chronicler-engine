@@ -36,7 +36,6 @@ func TestThePageUsesOnlyDefinedVariables(t *testing.T) {
 	fail(t, guardrails.CheckVariables(files))
 }
 
-// where keeps the place of each problem: the part before the reason.
 func where(problems []string) string {
 	out := make([]string, len(problems))
 	for i, p := range problems {
@@ -69,7 +68,6 @@ func TestThePageRulesFindEachBreak(t *testing.T) {
 	}
 }
 
-// drafts are the problems of the parts alone: the other page rules get input that passes them.
 func drafts(templates string, parts ...string) string {
 	var shell strings.Builder
 	for _, part := range parts {

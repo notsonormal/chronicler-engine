@@ -132,7 +132,6 @@ func newRapidRig(rt *rapid.T, dataDir string, buf *bytes.Buffer, withGame bool) 
 	}
 }
 
-// serverOf is the server id of the stamps of a Ledger.
 func serverOf(ledger *revision.Ledger) string {
 	server, _, _ := strings.Cut(ledger.Stamp(), ":")
 	return server

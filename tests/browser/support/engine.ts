@@ -7,10 +7,7 @@ import { binaryPath, dataDir, engineFolderPrefix, smallImagesDir } from "./paths
 /** One scripted answer of the Mock provider (internal/adapters/llm/mock, FromFile). */
 export interface Reply {
   text?: string;
-  /**
-   * Holds the call until the test calls `release`, so "Generating narration…" stays on screen.
-   * A test releases every reply that it holds.
-   */
+  /** Holds the call until the test calls `release`, so "Generating narration…" stays on screen. */
   hold?: boolean;
   /** Holds the call for a time. Only for a call that the test never waits to see end. */
   delay_ms?: number;
@@ -30,7 +27,7 @@ export interface Script {
 export interface EngineOptions {
   /** Runs on the temporary data folder before the engine boots. */
   prepareData?: (dataDir: string) => void;
-  /** Serves the pictures of data/images/ themselves, not the small copies of the run. */
+  /** Serves data/images/ themselves instead of the small copies of the run. */
   shippedImages?: boolean;
 }
 
@@ -147,7 +144,6 @@ export async function startEngine(script: Script = {}, opts: EngineOptions = {})
   };
 }
 
-/** The number of replies of each kind that the script holds. */
 function countHolds(script: Script): Map<string, number> {
   return new Map(
     Object.entries(script).map(([kind, replies]: [string, Reply[]]) => [kind, replies.filter((r) => r.hold).length]),

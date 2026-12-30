@@ -8,15 +8,12 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 )
 
-// Default story-memory thresholds for the test double.
 const (
 	DefaultHistoryWindow = 24
 	DefaultMemoryChunk   = 8
 	DefaultWriteAheadAt  = 8
 )
 
-// Memory is the test implementation of jobspec.StoryMemory backed by a Store's per-Game covered
-// count. Tests may override its thresholds or inject errors.
 type Memory struct {
 	store         *Store
 	HistoryWindow int
@@ -28,7 +25,6 @@ type Memory struct {
 
 var _ jobspec.StoryMemory = (*Memory)(nil)
 
-// NewMemory returns a Memory double bound to s with the default thresholds.
 func NewMemory(s *Store) *Memory {
 	return &Memory{
 		store:         s,
@@ -38,8 +34,6 @@ func NewMemory(s *Store) *Memory {
 	}
 }
 
-// WriteAheadDue reports whether a write ahead is due after adding added Messages with the first
-// changed Message at index firstChanged.
 func (m *Memory) WriteAheadDue(ctx context.Context, game jobspec.GameID, story jobspec.Story, added, firstChanged int, _ jobspec.Settings) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
@@ -61,7 +55,6 @@ func (m *Memory) WriteAheadDue(ctx context.Context, game jobspec.GameID, story j
 	return true, nil
 }
 
-// WriteAhead reports the next chunk of Messages due for write ahead during StepWriteAhead.
 func (m *Memory) WriteAhead(ctx context.Context, call jobspec.Call, story jobspec.Story) (jobspec.MemoryPlan, error) {
 	if err := ctx.Err(); err != nil {
 		return jobspec.MemoryPlan{}, err

@@ -38,8 +38,6 @@ func nudgeKeys(triggers []world.Trigger) []ident.TriggerKey {
 }
 
 // [docs/specs/triggers.md] SCENARIO: 12
-// A one-shot nudge shows once even on a repeat Trigger, loads its entry when it shows,
-// never fires an event, and reads the room at the start of the Narration.
 func TestOneShotNudgeShowsOnceNeverFiresEventAndRespectsStartingStateRoom(t *testing.T) {
 	t.Parallel()
 	tea := nudgeTrigger("tea", "Offer tea.", nil, "", nil, "kitchen")
@@ -87,8 +85,6 @@ func TestOneShotNudgeShowsOnceNeverFiresEventAndRespectsStartingStateRoom(t *tes
 }
 
 // [docs/specs/triggers.md] SCENARIO: 13
-// An Objective's every interval counts that Objective's Narrations, even after it starts
-// later than the Game, and a Nudge stops when the condition fails.
 func TestRepeatingNudgeFiresEveryThreeObjectiveNarrationsAndStopsWhenConditionFails(t *testing.T) {
 	t.Parallel()
 	every, after := 3, 2
@@ -119,9 +115,7 @@ func TestRepeatingNudgeFiresEveryThreeObjectiveNarrationsAndStopsWhenConditionFa
 		}
 		state = out.State
 	}
-	// Narration 1 ends the prologue and starts first_night with no counted Narration yet.
-	// `after: 2` makes Narration 4 the first matching Narration, while the Game has already
-	// counted 3; `every: 3` then hits 4, 7 (skipped because the state starts in the hall) and 10.
+	// Due on 4, 7 and 10; 7 is skipped because the state starts in the hall.
 	if !slices.Equal(shownOn, []int{4, 10}) {
 		t.Fatalf("shown on narrations %v, want [4 10]", shownOn)
 	}
@@ -131,8 +125,6 @@ func TestRepeatingNudgeFiresEveryThreeObjectiveNarrationsAndStopsWhenConditionFa
 }
 
 // [docs/specs/triggers.md] SCENARIO: 13
-// A Game-level every interval counts the Game's Narrations, and an event Narration does not
-// advance either count.
 func TestGameLevelRepeatingNudgeTracksGameNarrationsAndEventDoesNotAdvance(t *testing.T) {
 	t.Parallel()
 	every := 3
@@ -176,7 +168,6 @@ func TestGameLevelRepeatingNudgeTracksGameNarrationsAndEventDoesNotAdvance(t *te
 }
 
 // [docs/specs/triggers.md] SCENARIO: 14
-// An every-3 Nudge holds its loads only on the Narration where it is due.
 func TestRepeatingNudgeWithLoadsTracksHeldEntriesOnlyWhenDue(t *testing.T) {
 	t.Parallel()
 	every := 3
@@ -207,8 +198,6 @@ func TestRepeatingNudgeWithLoadsTracksHeldEntriesOnlyWhenDue(t *testing.T) {
 }
 
 // [docs/specs/triggers.md] SCENARIO: 12
-// Only a nudge without every is over once its key is in FiredTriggers: a Game can hold such a key
-// from the time when the Trigger had no every.
 func TestANudgeWithEveryStaysDueWhenItsKeyHasFired(t *testing.T) {
 	t.Parallel()
 	every := 2
@@ -217,6 +206,7 @@ func TestANudgeWithEveryStaysDueWhenItsKeyHasFired(t *testing.T) {
 		nudgeTrigger("again", "Again.", &every, "", nil, ""),
 	)
 	state := story.StartingState(&world.Scenario{StartingRoomID: "hall"}, w, "hall")
+	// A Game can hold this key from the time when the Trigger had no every.
 	state.FiredTriggers = []ident.TriggerKey{"again"}
 
 	if got := nudgeKeys(rules.DueNudges(state, w)); !slices.Equal(got, []ident.TriggerKey{"again"}) {

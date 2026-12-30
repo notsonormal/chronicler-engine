@@ -7,15 +7,12 @@ import (
 	"golang.org/x/net/html"
 )
 
-// Token is one token of an HTML text.
 type Token struct {
 	html.Token
-	// Raw is the source of the token.
 	Raw  string
 	Line int
 }
 
-// Attr is the value of an attribute, and whether the token has it.
 func (t Token) Attr(name string) (string, bool) {
 	for _, a := range t.Token.Attr {
 		if a.Key == name {
@@ -27,13 +24,12 @@ func (t Token) Attr(name string) (string, bool) {
 
 var templateComment = regexp.MustCompile(`(?s)\{\{-?\s*/\*.*?\*/\s*-?\}\}`)
 
-// WithoutTemplateComments blanks the comments of a Go template and keeps the line numbers.
+// Blanks the template comments, keeping the line numbers.
 func WithoutTemplateComments(text string) string {
 	return templateComment.ReplaceAllStringFunc(text, blankLines)
 }
 
-// Tokens reads HTML text without its template comments: the markup in them never reaches the
-// page.
+// Tokens reads HTML without its template comments: the markup in them never reaches the page.
 func Tokens(text string) []Token {
 	z := html.NewTokenizer(strings.NewReader(WithoutTemplateComments(text)))
 	var out []Token

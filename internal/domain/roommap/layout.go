@@ -50,7 +50,6 @@ func groups(items int, pairs [][2]int) []int {
 	return group
 }
 
-// members lists the items of each group, in the order of their first item.
 func members(group []int) [][]int {
 	of := map[int][]int{}
 	for i, g := range group {
@@ -63,7 +62,6 @@ func members(group []int) [][]int {
 	return out
 }
 
-// pairs lists each pair of joined Rooms once, in the order of the Rooms.
 func pairs(links []link) [][2]int {
 	var out [][2]int
 	for _, l := range links {

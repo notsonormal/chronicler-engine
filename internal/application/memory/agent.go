@@ -13,13 +13,11 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// Writer runs the Story memory writer Agent over a calls.Recorder.
 type Writer struct {
 	calls *calls.Recorder
 	log   *slog.Logger
 }
 
-// New constructs a Writer using recorder and log.
 func New(recorder *calls.Recorder, log *slog.Logger) *Writer {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)

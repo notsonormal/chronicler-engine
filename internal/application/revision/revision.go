@@ -35,8 +35,6 @@ func New(obs observe.Observer) *Ledger {
 	return &Ledger{obs: obs, server: fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])}
 }
 
-// Commit records a change that a reader can see and advances the revision, in one step. step and
-// fields name the change for the observer.
 func (l *Ledger) Commit(step string, fields observe.Fields) {
 	l.mu.Lock()
 	l.stateVer++
@@ -48,7 +46,6 @@ func (l *Ledger) Commit(step string, fields observe.Fields) {
 	l.mu.Unlock()
 }
 
-// BumpData is Commit for a change that has no name of its own.
 func (l *Ledger) BumpData() {
 	l.Commit(observe.ActCommitData, observe.Fields{observe.FieldGame: "", observe.FieldBumps: 1})
 }
@@ -68,7 +65,6 @@ func (l *Ledger) Stamp() string {
 	return fmt.Sprintf("%s:%d", l.server, n)
 }
 
-// Changes returns the server id and revision for GET /changes and reports ActChanges.
 func (l *Ledger) Changes() (server string, rev uint32) {
 	l.mu.Lock()
 	n := l.n
@@ -79,7 +75,6 @@ func (l *Ledger) Changes() (server string, rev uint32) {
 	return l.server, n
 }
 
-// StampScreen reads the screen revision before active Game or part data and reports ActScreenBegin.
 func (l *Ledger) StampScreen() (req, stamp string, rev uint32) {
 	l.mu.Lock()
 	n := l.n
@@ -95,8 +90,6 @@ func (l *Ledger) StampScreen() (req, stamp string, rev uint32) {
 	return req, fmt.Sprintf("%s:%d", l.server, n), n
 }
 
-// ScreenSnapshot captures the visible state version and live busy/pending flags when GET /screen
-// reads the active Game.
 func (l *Ledger) ScreenSnapshot(req, game string, busy, pending bool) uint32 {
 	l.mu.Lock()
 	v := l.stateVer
@@ -113,7 +106,6 @@ func (l *Ledger) ScreenSnapshot(req, game string, busy, pending bool) uint32 {
 	return v
 }
 
-// ScreenRespond reports a successful GET /screen answer with its headers and snapshot state.
 func (l *Ledger) ScreenRespond(req string, stamp uint32, game string, dataVer uint32, busy, pending bool) {
 	l.mu.Lock()
 	if l.obs != nil {
@@ -129,7 +121,7 @@ func (l *Ledger) ScreenRespond(req string, stamp uint32, game string, dataVer ui
 	l.mu.Unlock()
 }
 
-// ScreenFail reports a failed GET /screen answer (400 with empty req, or 500 with an open req).
+// A failed GET /screen answer: req is empty for a 400 and set for a 500.
 func (l *Ledger) ScreenFail(req string, status int) {
 	l.mu.Lock()
 	if l.obs != nil {
@@ -142,7 +134,6 @@ func (l *Ledger) ScreenFail(req string, status int) {
 	l.mu.Unlock()
 }
 
-// StampPost returns the X-Revision header value for a POST answer and reports ActPostStamp.
 func (l *Ledger) StampPost(dialog bool) string {
 	l.mu.Lock()
 	n := l.n
@@ -156,7 +147,6 @@ func (l *Ledger) StampPost(dialog bool) string {
 	return fmt.Sprintf("%s:%d", l.server, n)
 }
 
-// StaleRefused reports a 409 stale X-Chronicler-Game refusal without mutating revision.
 func (l *Ledger) StaleRefused(named string) {
 	l.mu.Lock()
 	if l.obs != nil {
@@ -168,7 +158,6 @@ func (l *Ledger) StaleRefused(named string) {
 	l.mu.Unlock()
 }
 
-// WriteRejected reports a rejected or failed write that left revision unchanged.
 func (l *Ledger) WriteRejected(status int) {
 	l.mu.Lock()
 	if l.obs != nil {

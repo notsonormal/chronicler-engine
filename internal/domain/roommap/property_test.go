@@ -42,7 +42,6 @@ func randomMap(rt *rapid.T) generatedMap {
 		}
 		regions = append(regions, region)
 	}
-	// Random exits are drawn after every Room id is known.
 	for _, id := range allIDs {
 		deg := rapid.IntRange(0, 3).Draw(rt, fmt.Sprintf("deg_%s", id))
 		exits := map[string]ident.RoomID{}

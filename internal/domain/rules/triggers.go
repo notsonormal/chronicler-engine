@@ -10,8 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// MarkEventFired records a one-shot event Trigger as fired on state when its event Narration is
-// committed. Repeating Triggers and nil records leave FiredTriggers unchanged.
+// Call when the event Narration commits.
 func MarkEventFired(state *story.SwipeState, record *story.EventRecord) {
 	if record == nil || record.Repeat {
 		return
@@ -21,8 +20,6 @@ func MarkEventFired(state *story.SwipeState, record *story.EventRecord) {
 	}
 }
 
-// DueNudges returns the nudge Triggers due for a Narration that starts from state, in World
-// Trigger order. It shares the condition match of evaluateTriggers.
 func DueNudges(state story.SwipeState, w world.World) []world.Trigger {
 	var due []world.Trigger
 	for _, tr := range w.Triggers {
@@ -33,7 +30,6 @@ func DueNudges(state story.SwipeState, w world.World) []world.Trigger {
 	return due
 }
 
-// NudgesNeverDue returns the keys of the nudge Triggers of w whose every is below 1.
 func NudgesNeverDue(w world.World) []ident.TriggerKey {
 	var keys []ident.TriggerKey
 	for _, tr := range w.Triggers {
@@ -44,8 +40,6 @@ func NudgesNeverDue(w world.World) []ident.TriggerKey {
 	return keys
 }
 
-// nudgeCount is the count that a nudge Trigger compares with its interval: the Narrations of its
-// Objective when it names one, else those of the Game.
 func nudgeCount(tr world.Trigger, state story.SwipeState) int {
 	if tr.Objective != "" {
 		return state.Objectives[tr.Objective].Narrations
@@ -68,8 +62,6 @@ func nudgeIsDue(tr world.Trigger, state story.SwipeState, w world.World) bool {
 	return !shown || count >= first && (count-first)%*tr.Every == 0
 }
 
-// markNudgesShown records that due are shown at the counts of state: a nudge with every keeps the
-// count of the first time, another has fired.
 func markNudgesShown(state *story.SwipeState, due []world.Trigger) {
 	for _, tr := range due {
 		if tr.Every == nil {
@@ -85,7 +77,6 @@ func markNudgesShown(state *story.SwipeState, due []world.Trigger) {
 	}
 }
 
-// doneBy lists the current Objectives that the Trigger of an event Narration ends.
 func doneBy(state story.SwipeState, trigger ident.TriggerKey, w world.World) []story.CompletedObjective {
 	var done []story.CompletedObjective
 	for _, objective := range state.Objectives.Current(w.Objectives) {
@@ -96,9 +87,8 @@ func doneBy(state story.SwipeState, trigger ident.TriggerKey, w world.World) []s
 	return done
 }
 
-// doneByMatched lists the current Objectives that a matched Trigger without an event Narration
-// ends now. A Trigger with one ends its Objective in the event Narration, so that a failed event
-// call ends nothing.
+// A Trigger with a Narration ends its Objective in the event Narration, so a failed event call
+// ends nothing.
 func doneByMatched(state story.SwipeState, matching []world.Trigger, w world.World) []story.CompletedObjective {
 	var done []story.CompletedObjective
 	for _, objective := range state.Objectives.Current(w.Objectives) {
@@ -112,8 +102,7 @@ func doneByMatched(state story.SwipeState, matching []world.Trigger, w world.Wor
 	return done
 }
 
-// advanceObjectives ends the Objectives of done and loads what each new current Objective names.
-// It returns the done_by Triggers of those, which wait for the next apply.
+// Returns the done_by Triggers of the new Objectives, which wait for the next apply.
 func advanceObjectives(
 	state *story.SwipeState,
 	done []story.CompletedObjective,

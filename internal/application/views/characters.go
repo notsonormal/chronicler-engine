@@ -15,14 +15,12 @@ const (
 	freeTargetValue   = "free"
 )
 
-// PickableImage is one portrait image offered in a card editor's picker grid.
 type PickableImage struct {
 	Path  string
 	URL   string
 	Label string
 }
 
-// CardPortraitSlot describes one portrait slot (headshot or profile picture) in the editor.
 type CardPortraitSlot struct {
 	FieldName       string
 	UploadFieldName string
@@ -31,7 +29,6 @@ type CardPortraitSlot struct {
 	PreviewURL      string
 }
 
-// CardSheetFields is the shared read model for Character and Persona sheet inputs.
 type CardSheetFields struct {
 	IDPrefix     string
 	KeyFieldName string
@@ -40,20 +37,17 @@ type CardSheetFields struct {
 	Sheet        world.CardSheet
 }
 
-// CardPortraitTab is the shared read model for the Portrait tab of a card editor.
 type CardPortraitTab struct {
 	Slots          [2]CardPortraitSlot
 	PickableImages []PickableImage
 }
 
-// RelationshipRow is one static relationship row in the Character editor dialog.
 type RelationshipRow struct {
 	WithKey    string
 	StaticText string
 	Missing    bool
 }
 
-// CharacterForm is the read model of the New/Edit Character dialog.
 type CharacterForm struct {
 	IsEdit            bool
 	TitleName         string
@@ -70,7 +64,6 @@ type CharacterForm struct {
 	SubmitLabel       string
 }
 
-// CharacterDeleteConfirm is the read model of the Character delete confirmation dialog.
 type CharacterDeleteConfirm struct {
 	WorldName          string
 	CharacterKey       string
@@ -82,13 +75,11 @@ type CharacterDeleteConfirm struct {
 	SubmitLabel        string
 }
 
-// CopyTargetOption is one option in a Character or Persona copy dialog.
 type CopyTargetOption struct {
 	Value string
 	Label string
 }
 
-// CopyDialog is the shared read model for copying a Character or Persona.
 type CopyDialog struct {
 	KindLabel    string
 	SourceName   string
@@ -100,7 +91,6 @@ type CopyDialog struct {
 	ActionLabel  string
 }
 
-// BuildCardPortraitTab prepares the headshot and profile picture slots and picker options.
 func BuildCardPortraitTab(sheet world.CardSheet, pickable []PickableImage) CardPortraitTab {
 	slot := func(fieldName, uploadFieldName, label, stored string) CardPortraitSlot {
 		preview := ""
@@ -124,7 +114,6 @@ func BuildCardPortraitTab(sheet world.CardSheet, pickable []PickableImage) CardP
 	}
 }
 
-// BuildCharacterForm builds the read model for creating or editing a Character.
 func BuildCharacterForm(ctx catalogue.CharacterFormContext, pickable []PickableImage) (CharacterForm, error) {
 	isEdit := ctx.Character != nil
 	submitLabel := "Create Character"
@@ -179,7 +168,6 @@ func BuildCharacterForm(ctx catalogue.CharacterFormContext, pickable []PickableI
 	}, nil
 }
 
-// BuildCharacterDeleteConfirm builds the Character delete confirmation dialog read model.
 func BuildCharacterDeleteConfirm(impact catalogue.CharacterDeleteImpact) CharacterDeleteConfirm {
 	wk, ck := string(impact.WorldKey), string(impact.CharacterKey)
 	return CharacterDeleteConfirm{
@@ -194,7 +182,6 @@ func BuildCharacterDeleteConfirm(impact catalogue.CharacterDeleteImpact) Charact
 	}
 }
 
-// BuildCharacterCopyDialog builds the copy dialog read model for a Character.
 func BuildCharacterCopyDialog(ctx catalogue.CopyContext) CopyDialog {
 	wk := string(ctx.SourcePlace.WorldKey)
 	return buildCopyDialog(
@@ -228,7 +215,6 @@ func buildCopyDialog(ctx catalogue.CopyContext, kindLabel, sourcePlace, formActi
 	}
 }
 
-// ParseCopyTarget decodes the copy dialog's target form field ("world:<key>" or "free").
 func ParseCopyTarget(raw string) (worldKey ident.WorldKey, isFree bool, err error) {
 	if raw == freeTargetValue {
 		return "", true, nil
@@ -239,7 +225,6 @@ func ParseCopyTarget(raw string) (worldKey ident.WorldKey, isFree bool, err erro
 	return "", false, errtext.New("Choose where to copy to")
 }
 
-// ParseCopyTargetWorldKey decodes a copy target that must name a World.
 func ParseCopyTargetWorldKey(raw string) (ident.WorldKey, error) {
 	wk, isFree, err := ParseCopyTarget(raw)
 	if err != nil {

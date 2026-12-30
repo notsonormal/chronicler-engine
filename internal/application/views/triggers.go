@@ -6,7 +6,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// OperatorOption pairs a RequirementOperator with its form wire value and display phrase.
 type OperatorOption struct {
 	Operator  world.RequirementOperator
 	FormValue string
@@ -19,7 +18,6 @@ var operatorWords = []OperatorOption{
 	{Operator: world.OperatorGte, FormValue: "Gte", Phrase: "at least"},
 }
 
-// OperatorFromFormValue resolves a Trigger form operator value ("Eq", "Lt", "Gte").
 func OperatorFromFormValue(value string) (world.RequirementOperator, bool) {
 	for _, opt := range operatorWords {
 		if opt.FormValue == value {
@@ -29,13 +27,11 @@ func OperatorFromFormValue(value string) (world.RequirementOperator, bool) {
 	return "", false
 }
 
-// RoomOptionGroup groups Rooms under one named Region for the Trigger Room select.
 type RoomOptionGroup struct {
 	RegionName string
 	Rooms      []ChoiceOption
 }
 
-// TriggerForm is the read model of the New Trigger / Edit Trigger dialog.
 type TriggerForm struct {
 	IsEdit             bool
 	WorldName          string
@@ -54,7 +50,6 @@ type TriggerForm struct {
 	Flags              []TriggerFlag
 }
 
-// BuildTriggerForm prepares the read model for creating or editing a Trigger.
 func BuildTriggerForm(formCtx catalogue.TriggerFormContext) TriggerForm {
 	w := formCtx.Details.World
 	chars := append([]world.Character(nil), formCtx.Details.Characters...)

@@ -1,8 +1,6 @@
 package observe
 
 // Step names matching the actions of models/screen/ScreenSync.tla and models/screen/Trace.tla.
-// ActStart and shared field keys (FieldGames, FieldActive, FieldExists, FieldBusy, FieldGame,
-// FieldInto, FieldRev) live in observe.go.
 const (
 	// ActCommitData: game (GameID or "" for global/unspecified), bumps (1 or 2).
 	ActCommitData = "CommitData"
@@ -10,7 +8,7 @@ const (
 	ActGameCreate = "GameCreate"
 	// ActGameSwitch: game (GameID), bumps (1 or 2).
 	ActGameSwitch = "GameSwitch"
-	// ActGameSwitchSame: game (GameID). No-op switch to the already-active Game.
+	// ActGameSwitchSame: game (GameID).
 	ActGameSwitchSame = "GameSwitchSame"
 	// ActGameDelete: game (GameID), bumps (1 or 2).
 	ActGameDelete = "GameDelete"

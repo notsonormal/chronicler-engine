@@ -52,7 +52,6 @@ func addedRoomsSection(body string) string {
 
 var optionValueRe = regexp.MustCompile(`<option value="([^"]+)"`)
 
-// The Allow changing the Room setting shows the Room button on the last Message.
 func enableRoomChange(t *testing.T, a *harness.App) {
 	t.Helper()
 	ctx := context.Background()

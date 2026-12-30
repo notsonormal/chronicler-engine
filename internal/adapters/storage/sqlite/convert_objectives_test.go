@@ -20,8 +20,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
-// The rows of the Objective conversion that the database of the old version does not reach: an
-// Objective that the World lost, a World that is gone, and values that cannot be read.
 func TestOpeningAnOlderDatabaseConvertsLostAndUnreadableObjectiveProgress(t *testing.T) {
 	t.Parallel()
 	pkGirl := pkGirlWith("before", "the_plaza", "home_for_dinner")
@@ -95,8 +93,6 @@ func TestOpeningAnOlderDatabaseConvertsLostAndUnreadableObjectiveProgress(t *tes
 	}
 }
 
-// A stored Swipe state of null cannot be read as an object; the migration leaves it alone and
-// the database still opens.
 func TestOpeningAnOlderDatabaseSurvivesANullSwipeState(t *testing.T) {
 	t.Parallel()
 	old := openAged(t, []world.World{pkGirlWith("a")}, []agedGame{
@@ -197,8 +193,6 @@ func TestOpeningAnOlderDatabaseKeepsFinishedObjectivesOfTheShippedWorldDone(t *t
 	}
 }
 
-// pkGirlWith is a World under the key of The PK Girl whose Objectives are played in the order of
-// keys.
 func pkGirlWith(keys ...ident.ObjectiveKey) world.World {
 	w := memstore.ShippedWorldBeta()
 	w.Key = "the_pk_girl"
@@ -213,7 +207,6 @@ func pkGirlWith(keys ...ident.ObjectiveKey) world.World {
 	return w
 }
 
-// agedGame is a Game of one Narration whose Swipe holds the Objective progress of the old form.
 type agedGame struct{ name, world, progress string }
 
 type agedDatabase struct {
@@ -292,7 +285,6 @@ func openAged(t *testing.T, worlds []world.World, games []agedGame, onlyShipped 
 	return old
 }
 
-// want checks the Objective progress of the first Message of each named Game.
 func (d agedDatabase) want(t *testing.T, progress map[string]string) {
 	t.Helper()
 	for name, want := range progress {
@@ -387,8 +379,6 @@ func TestOpeningAnOlderDatabaseDatesTheStartOfACurrentObjective(t *testing.T) {
 	}
 }
 
-// describeObjectives names each Objective of progress with its state and its count, in the order
-// of list, then by key.
 func describeObjectives(progress story.ObjectiveProgress, list []world.Objective) string {
 	keys := make([]ident.ObjectiveKey, 0, len(progress))
 	for _, o := range list {

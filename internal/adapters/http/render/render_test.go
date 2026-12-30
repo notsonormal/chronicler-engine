@@ -571,7 +571,6 @@ func TestFailureBannerNamesTheDegradedRolesAndDetailsAll(t *testing.T) {
 	}
 }
 
-// A change to the Markdown rules shows as a diff of the golden file.
 func TestDeathFlagOpeningMarkdownGolden(t *testing.T) {
 	t.Parallel()
 	data, err := datafiles.LoadShipped(os.DirFS("../../../../data"))
@@ -607,8 +606,6 @@ func TestDeathFlagOpeningMarkdownGolden(t *testing.T) {
 	}
 }
 
-// Renderers share one parsed template set. Under `go test -race`, renderers made at the
-// same time and used from many goroutines must neither race nor give different HTML.
 func TestRenderersRenderConcurrently(t *testing.T) {
 	t.Parallel()
 	const workers = 8

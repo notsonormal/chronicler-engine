@@ -14,10 +14,8 @@ import (
 )
 
 // Faults makes a Store or GameTx method fail or pause. Method names match ports.Store and
-// ports.GameTx: "World", "Persona", "Personas", "Preset", "Settings", "Game", "Story",
-// "SaveText", "SaveSwipeState", "SetFailure", "RecordCall", "NewestPerRole", and so on.
-// GameTx.Story has a name of its own, "TxStory", so a fault on "Story" leaves the reads inside a
-// write transaction alone.
+// ports.GameTx. GameTx.Story has a name of its own, "TxStory", so a fault on "Story" leaves
+// the reads inside a write transaction alone.
 type Faults struct {
 	mu           sync.Mutex
 	errs         map[string]error
@@ -26,26 +24,23 @@ type Faults struct {
 	editSettings func(*settings.Settings)
 }
 
-// EditSettings installs a hook that rewrites Settings returned by Store.Settings.
 func (f *Faults) EditSettings(edit func(*settings.Settings)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.editSettings = edit
 }
 
-// Pause holds one call of a store method at its start, until the test releases it.
 type Pause struct {
 	entered chan struct{}
 	release chan struct{}
 }
 
-// Entered is closed when the call has reached the pause.
+// Closed when the call reaches the pause.
 func (p *Pause) Entered() <-chan struct{} { return p.entered }
 
-// Release lets the paused call go on.
 func (p *Pause) Release() { close(p.release) }
 
-// PauseNext holds the next call of the method until Release. Later calls pass.
+// Holds the next call of the method until Release; later calls pass.
 func (f *Faults) PauseNext(method string) *Pause {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -57,10 +52,9 @@ func (f *Faults) PauseNext(method string) *Pause {
 	return p
 }
 
-// Fail makes every later call of the method answer err.
+// Fail makes every later call answer err.
 func (f *Faults) Fail(method string, err error) { f.FailAfter(method, 0, err) }
 
-// FailAfter lets n calls of the method pass, then fails the rest.
 func (f *Faults) FailAfter(method string, n int, err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -70,7 +64,6 @@ func (f *Faults) FailAfter(method string, n int, err error) {
 	f.errs[method], f.skip[method] = err, n
 }
 
-// Heal ends the fault of the method.
 func (f *Faults) Heal(method string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

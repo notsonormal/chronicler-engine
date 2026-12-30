@@ -199,7 +199,6 @@ func TestRetriggerOnImpersonateInputAppendsEventNarration(t *testing.T) {
 // [docs/specs/retrigger.md] SCENARIO: 5
 func TestRetriggerRunsFromStoredEventRecordAfterTriggerRemoved(t *testing.T) {
 	t.Parallel()
-	// No Trigger exists in the World matching "removed_trigger"; Retrigger reads the stored record.
 	a := harness.New(t)
 	last := putLastEventRecord(t, a, &story.EventRecord{
 		TriggerKey: "removed_trigger",

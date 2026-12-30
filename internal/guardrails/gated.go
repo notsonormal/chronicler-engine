@@ -17,8 +17,8 @@ const (
 	GateRapid Gate = "rapid"
 )
 
-// NoRaceTest is the one gated test that the gate runs without the race detector: the full
-// on-disk SQLite rapid suite takes 32 s with it and 2 s without it (measured).
+// The full on-disk SQLite rapid suite takes 32 s with the race detector and 2 s without it
+// (measured), so NoRaceTest runs without it.
 const NoRaceTest = "TestRapid"
 
 const (

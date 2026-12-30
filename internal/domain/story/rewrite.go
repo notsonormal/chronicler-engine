@@ -88,8 +88,8 @@ func (r RewriteRequest) ShownDraftEntry() (Draft, bool) {
 	return r.Drafts[r.ShownDraft], true
 }
 
-// SoFar returns each earlier request paired with its shown Draft, followed by the last request
-// with no Draft so Another Draft starts from the same point as existing Drafts of that request.
+// The last request is returned without a Draft, so Another Draft starts from the same point as the
+// existing Drafts of that request.
 func (c RewriteChat) SoFar() []ChatLine {
 	if len(c.Requests) == 0 {
 		return nil

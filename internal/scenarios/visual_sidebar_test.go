@@ -11,7 +11,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
-// characterNamed renames Ann, who stands in the opening Room.
 func characterNamed(name string) func(*ports.Shipped) {
 	return func(s *ports.Shipped) {
 		w := &s.Worlds[0]

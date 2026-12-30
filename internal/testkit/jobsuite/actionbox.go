@@ -24,7 +24,7 @@ func newActionBox(next observe.Observer) *actionBox {
 	return &actionBox{next: next, text: map[string]string{}, sent: map[string]sentFromBox{}}
 }
 
-// Step is the observer of the engine. The engine reports each step under its lock.
+// The engine reports each step under its lock.
 func (b *actionBox) Step(name string, f observe.Fields) {
 	b.next.Step(name, f)
 	b.mu.Lock()

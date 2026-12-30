@@ -92,7 +92,6 @@ test("arrow keys move the active suggestion", async ({ page, launch }) => {
 // [docs/specs/browser_slash_menu.md] SCENARIO: 4
 test("Enter populates the input with the highlighted command", async ({ page, launch }) => {
   const engine = await launch();
-  // This test counts requests.
   await keepTheTimer(page);
   await openReadyDashboard(page, engine);
 

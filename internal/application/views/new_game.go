@@ -17,14 +17,13 @@ type ChoiceOption struct {
 	Selected                  bool
 }
 
-// PresetOption is one option of a preset select. Modes lists the Narrator Modes that allow
-// the preset, for the script that hides the presets of the Mode that the player picks.
+// Modes lists the Narrator Modes that allow the preset, for the script that hides the presets
+// of the Mode that the player picks.
 type PresetOption struct {
 	Value, Label, Modes string
 	Selected, Hidden    bool
 }
 
-// GameSettingsValues are the values of the Game settings fields: what a World starts with.
 type GameSettingsValues struct {
 	NarratorMode, Perspective, Tense         string
 	System, Quantifier, Impersonate, Options string
@@ -37,23 +36,19 @@ type WorldChoice struct {
 	Settings               GameSettingsValues
 }
 
-// ModeDefaults are what the form sets when the player changes the Narrator Mode.
 type ModeDefaults struct {
 	Perspective, System, Quantifier, Impersonate, Options string
 	ObjectiveCheck                                        string
 }
 
-// PersonaChoice is one option of the Persona select. FitsWorlds lists the keys of the form's
-// Worlds that the Persona fits, for the script that hides the Personas of other Worlds when
-// the player picks a World. Hidden is the initial state, for the first World of the form.
+// FitsWorlds drives the script that hides the Personas of other Worlds when the player picks
+// a World. Hidden is the initial state, for the first World of the form.
 type PersonaChoice struct {
 	Key, Name, Description string
 	FitsWorlds             []string
 	Hidden, Selected       bool
 }
 
-// PersonaPicker holds the two groups of the Persona select. WorldGroup lists the Personas
-// of the first World, then those of the other Worlds.
 type PersonaPicker struct {
 	WorldGroup, FreeGroup []PersonaChoice
 	WorldGroupHidden      bool
@@ -61,7 +56,7 @@ type PersonaPicker struct {
 	FirstDescription      string
 }
 
-// NewGameForm is the read model of the New Game dialog. With no World it is empty.
+// With no World the form is empty.
 type NewGameForm struct {
 	Worlds                []WorldChoice // the first is the chosen one
 	FirstWorldDescription string
@@ -76,9 +71,8 @@ type NewGameForm struct {
 	Personas              PersonaPicker
 }
 
-// NewGameForm reads the form: the Worlds with the World of the active Game first and the
-// others by name, the Personas by name, and the Game settings of the first World. A read
-// that fails fails the form, so a dialog never offers a list that is only partly there.
+// The active Game's World comes first; the others and the Personas are sorted by name. Any
+// read error fails the whole form, so a dialog never offers a partial list.
 func (r *Reader) NewGameForm(ctx context.Context, active *ident.GameID) (NewGameForm, error) {
 	worlds, err := r.store.Worlds(ctx)
 	if err != nil {
@@ -141,7 +135,6 @@ func (r *Reader) NewGameForm(ctx context.Context, active *ident.GameID) (NewGame
 	return form, nil
 }
 
-// byName sorts by name ignoring letter case, then by key.
 func byName[T any](list []T, nameAndKey func(T) (string, string)) {
 	sort.SliceStable(list, func(i, j int) bool {
 		ni, ki := nameAndKey(list[i])
@@ -173,9 +166,9 @@ func choices[T ~string](values []T, selected T, label func(T) string, descriptio
 	return out
 }
 
-// presetOptions lists the presets of one type. A preset that the Mode does not allow is
-// hidden unless it is the selected one, and a selected id that no preset has shows as a
-// "(missing)" option, so the select never sends another preset than the Game's own.
+// A preset that the Mode does not allow is hidden unless it is the selected one, and a selected
+// id that no preset has shows as a "(missing)" option, so the select never sends another preset
+// than the Game's own.
 func presetOptions(all []preset.Preset, kind preset.Type, mode world.NarratorMode, selected string) []PresetOption {
 	var out []PresetOption
 	found := false

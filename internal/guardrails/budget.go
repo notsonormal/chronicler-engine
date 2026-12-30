@@ -6,20 +6,17 @@ import (
 	"strings"
 )
 
-// MaxFileLines is the readability limit for one Go file, production or test. There is no
-// per-package line cap. Raising the limit is an edit of one constant, with its reason in
-// the commit message.
+// MaxFileLines is the readability limit for one Go file, production or test.
 const MaxFileLines = 2000
 
-// SourceFile is a Go file with its line count, as `wc -l` counts it: blank and comment
-// lines included.
+// SourceFile is a Go file with its `wc -l` line count, blank and comment lines included.
 type SourceFile struct {
 	Path   string
 	Lines  int
 	IsTest bool
 }
 
-// CheckBudget returns one line per file that is over MaxFileLines, sorted by path.
+// CheckBudget returns one line per file over MaxFileLines, sorted by path.
 func CheckBudget(files []SourceFile) []string {
 	var over []SourceFile
 	for _, f := range files {
@@ -40,7 +37,6 @@ func CheckBudget(files []SourceFile) []string {
 	return out
 }
 
-// Sizes is the table of a package's lines, for the report of the run.
 func Sizes(files []SourceFile) string {
 	type count struct{ prod, test int }
 	counts := map[string]*count{}

@@ -1,4 +1,3 @@
-// Command chronicler starts the engine.
 package main
 
 import (
@@ -23,8 +22,7 @@ func run() int {
 	if len(os.Args) > 1 && os.Args[1] == "export" {
 		return runExport(os.Args[2:], os.Stdout, os.Stderr)
 	}
-	// Load `.env` from the working folder or a parent, without overriding a variable that is
-	// already set. Before the flags: one default reads the environment.
+	// Before the flags: one default reads the environment.
 	cwd, _ := os.Getwd()
 	exe, _ := os.Executable()
 	dotenvPath, dotenvErr := bootstrap.LoadDotenv(cwd, exe, os.LookupEnv, os.Setenv)

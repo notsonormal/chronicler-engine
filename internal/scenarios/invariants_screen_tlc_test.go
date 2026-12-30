@@ -273,7 +273,6 @@ func TestLiveScreenSyncTrace(t *testing.T) {
 	var buf bytes.Buffer
 	r := newRig(t, &buf, true)
 
-	// Initial reads leave revision at 0.
 	if rev := changesRev(t, r); rev != 0 {
 		t.Fatalf("initial rev = %d, want 0", rev)
 	}
@@ -284,7 +283,6 @@ func TestLiveScreenSyncTrace(t *testing.T) {
 		t.Fatalf("bad query status = %d, want 400", rec.Code)
 	}
 
-	// Stale X-Chronicler-Game refusals do not advance revision or mutate state.
 	for _, call := range []func() *httptest.ResponseRecorder{
 		func() *httptest.ResponseRecorder { return r.get("/debug/is_busy", httpkit.GameRequestHeader, "2") },
 		func() *httptest.ResponseRecorder {
@@ -305,7 +303,6 @@ func TestLiveScreenSyncTrace(t *testing.T) {
 		t.Fatalf("rev moved after stale refusals: %d", rev)
 	}
 
-	// Rejected dialog save leaves revision unchanged.
 	if rec := r.post("/games", createForm(t, r, "missing")); rec.Code != 400 {
 		t.Fatalf("invalid POST /games status = %d, want 400", rec.Code)
 	}
@@ -313,7 +310,6 @@ func TestLiveScreenSyncTrace(t *testing.T) {
 		t.Fatalf("rev moved after rejected POST /games: %d", rev)
 	}
 
-	// Committed dialog save creates Game 2 and advances revision; GET /screen shows it.
 	createRec := r.post("/games", createForm(t, r, "tower"))
 	if createRec.Code != 200 {
 		t.Fatalf("POST /games failed: %d %s", createRec.Code, createRec.Body)
@@ -326,7 +322,6 @@ func TestLiveScreenSyncTrace(t *testing.T) {
 		t.Fatalf("screen after create: %d game=%q", rec.Code, rec.Header().Get(httpkit.GameAnswerHeader))
 	}
 
-	// Concurrent bump while GET /screen is paused after reading its stamp.
 	paused, releasePause := r.store.armStoryPause()
 	beforePause := r.ledger.Stamp()
 	screenDone := make(chan *httptest.ResponseRecorder, 1)
@@ -342,7 +337,6 @@ func TestLiveScreenSyncTrace(t *testing.T) {
 		t.Fatalf("paused screen stamp = %q, want earlier %q", got, beforePause)
 	}
 
-	// Busy start, busy refusal, and busy end via Job completion.
 	gate1 := make(chan struct{})
 	r.model.Queue("narration", mock.Reply{Text: "First reply.", Gate: gate1})
 	if rec := r.post("/action", url.Values{"command": {"look"}}); rec.Code != 200 {
@@ -362,7 +356,6 @@ func TestLiveScreenSyncTrace(t *testing.T) {
 		t.Fatalf("busy end did not advance rev: %d -> %d", revBusy, rev)
 	}
 
-	// Busy start and Stop via POST /status/reset-busy.
 	gate2, started2 := make(chan struct{}), make(chan struct{})
 	r.model.Queue("narration", mock.Reply{Text: "Stopped reply.", Gate: gate2, Started: started2})
 	if rec := r.post("/action", url.Values{"command": {"wait"}}); rec.Code != 200 {
@@ -375,7 +368,6 @@ func TestLiveScreenSyncTrace(t *testing.T) {
 	close(gate2)
 	r.notify.waitLate(1)
 
-	// Run 2: no active Game, X-Game is empty, failed store write leaves rev at 0.
 	r2 := newRig(t, &buf, false)
 	if rec := r2.get("/screen?parts=header,status-display"); rec.Code != 200 || rec.Header().Get(httpkit.GameAnswerHeader) != "" {
 		t.Fatalf("no-game screen: %d game=%q", rec.Code, rec.Header().Get(httpkit.GameAnswerHeader))

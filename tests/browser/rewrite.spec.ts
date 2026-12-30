@@ -769,7 +769,6 @@ test("a reload closes the panel, and the Rewrite control shows the stored chat",
   await expect(page.locator("#rewrite-panel .rewrite-draft-text")).toHaveText("Draft one.");
 });
 
-/** The story log's box, and how far the end of the log and of its last Message lie below its view. */
 async function readLogView(page: Page) {
   return page.evaluate(
     (entries) =>
