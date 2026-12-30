@@ -21,14 +21,13 @@ type gtx struct {
 	db           *database
 	cat          *catalogStore
 	id           ident.GameID
-	mutated      bool
 	storyMutated bool
 }
 
 var _ ports.GameTx = (*gtx)(nil)
 
-func (t *gtx) mark()      { t.mutated = true }
-func (t *gtx) markStory() { t.mutated = true; t.storyMutated = true }
+// markStory records that this transaction changes what the story log shows.
+func (t *gtx) markStory() { t.storyMutated = true }
 
 func (t *gtx) Game() (story.Game, error)       { return loadGame(t.ctx, t.q, t.id) }
 func (t *gtx) Story() ([]story.Message, error) { return loadStory(t.ctx, t.q, t.id) }
@@ -292,19 +291,12 @@ func (t *gtx) SetFailure(line *failure.Failure) error {
 	if line != nil {
 		fl, fr = line.Line, line.Raw
 	}
-	if _, err := t.q.ExecContext(t.ctx, "UPDATE games SET failure_line=?, failure_raw=? WHERE id=?", fl, fr, t.id); err != nil {
-		return err
-	}
-	t.mark()
-	return nil
+	_, err := t.q.ExecContext(t.ctx, "UPDATE games SET failure_line=?, failure_raw=? WHERE id=?", fl, fr, t.id)
+	return err
 }
 
 func (t *gtx) SetDock(dock story.Dock) error {
-	if err := setDock(t.ctx, t.q, t.id, dock); err != nil {
-		return err
-	}
-	t.mark()
-	return nil
+	return setDock(t.ctx, t.q, t.id, dock)
 }
 
 func (t *gtx) UpdateGameSettings(displayName string, s story.GameSettings) error {
@@ -326,11 +318,12 @@ func (t *gtx) UpdateGameSettings(displayName string, s story.GameSettings) error
 			return err
 		}
 	}
-	if _, err := t.q.ExecContext(t.ctx, `UPDATE games SET display_name=?, narrator_mode=?, perspective=?, tense=?, preset_system=?, preset_quantifier=?,
+	_, err = t.q.ExecContext(t.ctx, `UPDATE games SET display_name=?, narrator_mode=?, perspective=?, tense=?, preset_system=?, preset_quantifier=?,
 preset_objective_check=?, preset_impersonate=?, preset_options=?, options_always_on=?, allow_room_change=?, authors_note=?, updated_at=? WHERE id=?`,
 		name, s.NarratorMode, s.Perspective, s.Tense, s.Presets.System, s.Presets.Quantifier,
 		s.Presets.ObjectiveCheck, s.Presets.Impersonate, s.Presets.Options,
-		boolInt(s.OptionsAlwaysOn), boolInt(s.AllowRoomChange), s.AuthorsNote, formatTime(t.db.now()), t.id); err != nil {
+		boolInt(s.OptionsAlwaysOn), boolInt(s.AllowRoomChange), s.AuthorsNote, formatTime(t.db.now()), t.id)
+	if err != nil {
 		return err
 	}
 	t.markStory()
@@ -342,11 +335,7 @@ func (t *gtx) SetCardChangeUndone(id ident.CardChangeID, undone bool) error {
 WHERE id=? AND game_id=? AND EXISTS (
     SELECT 1 FROM messages m WHERE m.id = card_changes.owning_message_id AND m.active_swipe_index = card_changes.owning_swipe_index
 )`, boolInt(undone), id, t.id)
-	if err := affected(res, err, fmt.Errorf("%w: card change %d", errtext.ErrNotFound, id)); err != nil {
-		return err
-	}
-	t.mark()
-	return nil
+	return affected(res, err, fmt.Errorf("%w: card change %d", errtext.ErrNotFound, id))
 }
 
 func (t *gtx) SavePlayerChanges(changes ...story.NewPlayerChange) error {
@@ -374,6 +363,5 @@ ON CONFLICT(game_id,target_kind,target_id,field,partner_kind,partner_id) DO UPDA
 			return err
 		}
 	}
-	t.mark()
 	return nil
 }

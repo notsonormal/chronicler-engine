@@ -175,6 +175,13 @@ func (s faultyStore) Game(ctx context.Context, id ident.GameID) (story.Game, err
 	return s.Store.Game(ctx, id)
 }
 
+func (s faultyStore) ListSavedGames(ctx context.Context, exclude *ident.GameID, page, pageSize int) (story.GamePage, error) {
+	if err := s.f.check("ListSavedGames"); err != nil {
+		return story.GamePage{}, &ports.ReadError{Record: failure.RecordGame, Err: err}
+	}
+	return s.Store.ListSavedGames(ctx, exclude, page, pageSize)
+}
+
 func (s faultyStore) ListAllGameIDs(ctx context.Context) ([]ident.GameID, error) {
 	if err := s.f.check("ListAllGameIDs"); err != nil {
 		return nil, &ports.ReadError{Record: failure.RecordGame, Err: err}
@@ -311,6 +318,34 @@ func (s faultyStore) DeleteConnection(ctx context.Context, id ident.ConnectionID
 		return err
 	}
 	return s.Store.DeleteConnection(ctx, id)
+}
+
+func (s faultyStore) SavePreset(ctx context.Context, p preset.Preset) error {
+	if err := s.f.check("SavePreset"); err != nil {
+		return err
+	}
+	return s.Store.SavePreset(ctx, p)
+}
+
+func (s faultyStore) SetModeDefault(ctx context.Context, mode world.NarratorMode, id ident.PresetID) error {
+	if err := s.f.check("SetModeDefault"); err != nil {
+		return err
+	}
+	return s.Store.SetModeDefault(ctx, mode, id)
+}
+
+func (s faultyStore) CreateWorld(ctx context.Context, meta world.WorldMeta) error {
+	if err := s.f.check("CreateWorld"); err != nil {
+		return err
+	}
+	return s.Store.CreateWorld(ctx, meta)
+}
+
+func (s faultyStore) DeleteWorld(ctx context.Context, key ident.WorldKey) error {
+	if err := s.f.check("DeleteWorld"); err != nil {
+		return err
+	}
+	return s.Store.DeleteWorld(ctx, key)
 }
 
 func (s faultyStore) LLMMessage(ctx context.Context, id int64) (story.LLMMessage, error) {

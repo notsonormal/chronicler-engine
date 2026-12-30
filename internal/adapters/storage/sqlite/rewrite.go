@@ -28,7 +28,6 @@ VALUES(?, ?, (SELECT COALESCE(MAX(seq),-1)+1 FROM rewrite_requests WHERE message
 	if err != nil {
 		return 0, err
 	}
-	t.mark()
 	return ident.RequestID(n), nil
 }
 
@@ -72,7 +71,6 @@ func (t *gtx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text stri
 	if _, err := t.q.ExecContext(t.ctx, "UPDATE rewrite_requests SET shown_draft=? WHERE id=?", n, reqID); err != nil {
 		return 0, err
 	}
-	t.mark()
 	return ident.DraftID(id), nil
 }
 
@@ -102,11 +100,8 @@ FROM rewrite_requests r WHERE r.id=? AND r.message_id=? AND r.swipe_idx=?`,
 	if draftIndex < 0 || draftIndex >= n {
 		return fmt.Errorf("%w: %d of %d", ports.ErrInvalidDraftIndex, draftIndex, n)
 	}
-	if _, err := t.q.ExecContext(t.ctx, "UPDATE rewrite_requests SET shown_draft=? WHERE id=?", draftIndex, reqID); err != nil {
-		return err
-	}
-	t.mark()
-	return nil
+	_, err = t.q.ExecContext(t.ctx, "UPDATE rewrite_requests SET shown_draft=? WHERE id=?", draftIndex, reqID)
+	return err
 }
 
 func (t *gtx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, error) {
@@ -236,14 +231,11 @@ func (t *gtx) RemoveChatRequest(msgID ident.MessageID, reqID ident.RequestID) er
 	if err := t.requestOf(msgID, active, reqID); err != nil {
 		return err
 	}
-	if _, err := t.q.ExecContext(t.ctx, `DELETE FROM rewrite_requests
+	_, err = t.q.ExecContext(t.ctx, `DELETE FROM rewrite_requests
 WHERE message_id=? AND swipe_idx=? AND seq >=
 (SELECT seq FROM rewrite_requests WHERE id=? AND message_id=? AND swipe_idx=?)`,
-		msgID, active, reqID, msgID, active); err != nil {
-		return err
-	}
-	t.mark()
-	return nil
+		msgID, active, reqID, msgID, active)
+	return err
 }
 
 func (t *gtx) swipeExists(msgID ident.MessageID, idx int) error {
@@ -263,7 +255,6 @@ func (t *gtx) SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries [
 		return nil, err
 	}
 	if len(entries) == 0 {
-		t.mark()
 		return nil, nil
 	}
 	ids := make([]ident.MemoryEntryID, 0, len(entries))
@@ -288,7 +279,6 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?)`, t.id, msgID, swipeIndex, e.FirstMessageID, e.Las
 		}
 		ids = append(ids, ident.MemoryEntryID(n))
 	}
-	t.mark()
 	return ids, nil
 }
 
@@ -308,7 +298,6 @@ func (t *gtx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []s
 		return nil, err
 	}
 	if len(changes) == 0 {
-		t.mark()
 		return nil, nil
 	}
 	checked := make([]story.NewCardChange, 0, len(changes))
@@ -328,7 +317,6 @@ func (t *gtx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []s
 		}
 		ids = append(ids, id)
 	}
-	t.mark()
 	return ids, nil
 }
 
@@ -355,7 +343,6 @@ func (t *gtx) SaveHistoryCuts(msgID ident.MessageID, swipeIndex int, cuts []stor
 		return nil, err
 	}
 	if len(cuts) == 0 {
-		t.mark()
 		return nil, nil
 	}
 	for _, c := range cuts {
@@ -372,6 +359,5 @@ func (t *gtx) SaveHistoryCuts(msgID ident.MessageID, swipeIndex int, cuts []stor
 		}
 		ids = append(ids, id)
 	}
-	t.mark()
 	return ids, nil
 }

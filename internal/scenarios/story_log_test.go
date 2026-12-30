@@ -330,30 +330,31 @@ func attrsOf(tag string) map[string]string {
 }
 
 // [docs/specs/story_log.md] SCENARIO: 6
-// PARTIAL: the Retrigger control is untested.
 func TestEveryIconOnlyControlInStoryLogHasAccessibleName(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	a.Model.Queue("narration", mock.Reply{Text: "You look around."})
 	a.Run("look")
+	appendMessageWithEvent(t, a, story.MessageNarration, "The bell is near.",
+		&story.EventRecord{TriggerKey: "omen", Name: "Omen", Direction: "The bell rings."})
 
 	body := storyLogHTML(a)
-	for _, control := range []string{"edit-btn", "delete-btn", "swipe-btn"} {
+	for _, control := range []string{"edit-btn", "delete-btn", "retrigger-btn", "swipe-btn"} {
 		if !strings.Contains(body, control) {
 			t.Fatalf("story log lacks %s: %s", control, body)
 		}
 	}
 	for _, m := range buttonRe.FindAllStringSubmatch(body, -1) {
-		if strings.TrimSpace(htmlTagRe.ReplaceAllString(m[2], "")) != "" {
-			continue
-		}
 		attrs := attrsOf(m[1])
-		label := attrs["aria-label"]
-		if strings.TrimSpace(label) == "" {
-			t.Errorf("icon button lacks aria-label: %s", m[0])
+		name := attrs["aria-label"]
+		if name == "" {
+			name = strings.TrimSpace(htmlTagRe.ReplaceAllString(m[2], ""))
 		}
-		if title := attrs["title"]; title != "" && label != title {
-			t.Errorf("button title %q != aria-label %q: %s", title, label, m[0])
+		if strings.TrimSpace(name) == "" {
+			t.Errorf("a button has no accessible name: %s", m[0])
+		}
+		if title := attrs["title"]; title != "" && name != title {
+			t.Errorf("button title %q != accessible name %q: %s", title, name, m[0])
 		}
 	}
 	svgs := svgRe.FindAllString(body, -1)
@@ -368,12 +369,13 @@ func TestEveryIconOnlyControlInStoryLogHasAccessibleName(t *testing.T) {
 }
 
 // [docs/specs/story_log.md] SCENARIO: 15
-// PARTIAL: no Impersonate Input ends the story, so .retrigger-btn is untested.
 func TestStoryLogSendsRequestsThroughHtmxAndRendersEditControls(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
-	a.Model.Queue("narration", mock.Reply{Text: "First."}, mock.Reply{Text: "Second."})
+	a.Model.Queue("narration", mock.Reply{Text: "First."})
 	a.Run("look")
+	appendMessageWithEvent(t, a, story.MessageImpersonateInput, "I listen.",
+		&story.EventRecord{TriggerKey: "omen", Name: "Omen", Direction: "The bell rings."})
 
 	body := storyLogHTML(a)
 	all := entries(body)
@@ -399,13 +401,16 @@ func TestStoryLogSendsRequestsThroughHtmxAndRendersEditControls(t *testing.T) {
 	lastID := rows[len(rows)-1].ID
 	last := all[len(all)-1]
 	wantVals := fmt.Sprintf(`hx-vals='{"message": %d}'`, lastID)
-	if !strings.Contains(last, `hx-post="/history/delete"`) ||
-		!strings.Contains(last, `hx-confirm="Delete this message?"`) ||
-		!strings.Contains(last, wantVals) {
-		t.Errorf("delete control: %s", last)
+	for _, uri := range []string{"/history/delete", "/retrigger", "/swipe/new"} {
+		if button := buttonWith(last, `hx-post="`+uri+`"`); !strings.Contains(button, wantVals) {
+			t.Errorf("the control of %s does not name the last Message: %q in %s", uri, button, last)
+		}
 	}
-	if !strings.Contains(last, `hx-post="/swipe/new"`) || !strings.Contains(last, wantVals) {
-		t.Errorf("retry control: %s", last)
+	if del := buttonWith(last, `hx-post="/history/delete"`); !strings.Contains(del, `hx-confirm="Delete this message?"`) || !strings.Contains(del, "delete-btn") {
+		t.Errorf("delete control: %s", del)
+	}
+	if !strings.Contains(buttonWith(last, `hx-post="/retrigger"`), "retrigger-btn") {
+		t.Errorf("retrigger control: %s", last)
 	}
 	checkButtonsHTMX(t, body)
 
@@ -413,6 +418,9 @@ func TestStoryLogSendsRequestsThroughHtmxAndRendersEditControls(t *testing.T) {
 		t.Fatalf("retry = %d %s", rec.Code, rec.Body)
 	}
 	a.Done()
+	if got := a.Last().SwipeCount; got != 2 {
+		t.Fatalf("the last Message has %d Swipes after a retry", got)
+	}
 	second := storyLogHTML(a)
 	if !strings.Contains(second, fmt.Sprintf(`hx-post="/message/%d/swipe/0"`, lastID)) {
 		t.Errorf("previous swipe control missing: %s", second)
@@ -427,6 +435,15 @@ func TestStoryLogSendsRequestsThroughHtmxAndRendersEditControls(t *testing.T) {
 		t.Errorf("next swipe control missing: %s", first)
 	}
 	checkButtonsHTMX(t, first)
+}
+
+func buttonWith(html, attr string) string {
+	for _, m := range buttonRe.FindAllStringSubmatch(html, -1) {
+		if strings.Contains(m[1], attr) {
+			return m[1]
+		}
+	}
+	return ""
 }
 
 func checkButtonsHTMX(t *testing.T, fragment string) {

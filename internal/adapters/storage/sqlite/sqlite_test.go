@@ -100,43 +100,6 @@ func TestSQLiteTargetedFixes(t *testing.T) {
 		}
 	})
 
-	t.Run("empty_slice_saves_fire_on_commit_once", func(t *testing.T) {
-		commits := memstore.NewCommits()
-		st, err := sqlite.OpenSQLite(ctx, filepath.Join(t.TempDir(), "commits.db"), ports.Options{
-			Shipped:  memstore.DefaultShipped(),
-			OnCommit: commits.Inc,
-		})
-		memstore.WantOK(t, "OpenSQLite", err)
-		t.Cleanup(func() { _ = st.Close() })
-
-		gid, err := st.CreateGame(ctx, story.NewGame{
-			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1", Settings: memstore.SampleGameSettings(),
-		})
-		memstore.WantOK(t, "CreateGame", err)
-		msgs, err := st.Story(ctx, gid)
-		memstore.WantOK(t, "Story", err)
-		msgID := msgs[0].ID
-
-		commits.Reset()
-		memstore.WantOK(t, "empty SaveMemoryEntries", st.Update(ctx, gid, func(tx ports.GameTx) error {
-			ids, e := tx.SaveMemoryEntries(msgID, 0, nil)
-			if e != nil || ids != nil {
-				t.Fatalf("SaveMemoryEntries = (%v, %v), want (nil, nil)", ids, e)
-			}
-			return nil
-		}))
-		memstore.AssertCommits(t, "empty SaveMemoryEntries", commits, 1)
-
-		memstore.WantOK(t, "empty SaveCardChanges", st.Update(ctx, gid, func(tx ports.GameTx) error {
-			ids, e := tx.SaveCardChanges(msgID, 0, []story.NewCardChange{})
-			if e != nil || ids != nil {
-				t.Fatalf("SaveCardChanges = (%v, %v), want (nil, nil)", ids, e)
-			}
-			return nil
-		}))
-		memstore.AssertCommits(t, "empty SaveCardChanges", commits, 1)
-	})
-
 	t.Run("first_match_default_scenario_id", func(t *testing.T) {
 		shipped := memstore.DefaultShipped()
 		w := shipped.Worlds[0]

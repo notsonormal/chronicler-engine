@@ -103,15 +103,15 @@ func (l *ledgerStore) RecordCall(ctx context.Context, msg story.LLMMessage) (int
 		parts = enc
 	}
 	var id int64
-	err := l.db.write(ctx, func(q queryer) (bool, error) {
+	err := l.db.write(ctx, func(q queryer) error {
 		var gid any
 		if msg.GameID != nil {
 			ok, err := exists(ctx, q, "SELECT 1 FROM games WHERE id=?", *msg.GameID)
 			if err != nil {
-				return false, err
+				return err
 			}
 			if !ok {
-				return false, fmt.Errorf("%w: game %d", errtext.ErrNotFound, *msg.GameID)
+				return fmt.Errorf("%w: game %d", errtext.ErrNotFound, *msg.GameID)
 			}
 			gid = int64(*msg.GameID)
 		}
@@ -123,10 +123,10 @@ func (l *ledgerStore) RecordCall(ctx context.Context, msg story.LLMMessage) (int
 			gid, msg.Role, msg.Kind, msg.ConnectionName, msg.Provider, msg.Model, formatTime(at),
 			msg.DurationMS, blob(msg.RawRequest), blob(msg.RawResponse), msg.ParsedText, msg.Error, unp, parts, boolInt(msg.SingleUserMessage))
 		if err != nil {
-			return false, err
+			return err
 		}
 		id, err = res.LastInsertId()
-		return err == nil, err
+		return err
 	})
 	if err != nil {
 		return 0, err
@@ -178,16 +178,16 @@ func (l *ledgerStore) PruneLLMMessages(ctx context.Context, keepPerGame int) (in
 		return 0, fmt.Errorf("%w: keepPerGame %d", errtext.ErrInvalidInput, keepPerGame)
 	}
 	var deleted int
-	err := l.db.write(ctx, func(q queryer) (bool, error) {
+	err := l.db.write(ctx, func(q queryer) error {
 		res, err := q.ExecContext(ctx, `DELETE FROM llm_messages
 WHERE id NOT IN (SELECT MAX(id) FROM llm_messages GROUP BY role)
   AND id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY game_id ORDER BY id DESC) AS rn FROM llm_messages) WHERE rn > ?)`, keepPerGame)
 		if err != nil {
-			return false, err
+			return err
 		}
 		n, err := res.RowsAffected()
 		deleted = int(n)
-		return n > 0, err
+		return err
 	})
 	if err != nil {
 		return 0, err

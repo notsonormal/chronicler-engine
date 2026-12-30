@@ -1,0 +1,159 @@
+package scenarios_test
+
+import (
+	"errors"
+	"fmt"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/notsonormal/chronicler-engine/assets"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/games"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+)
+
+// fullApp holds a record of each kind that has a dialog, so the screen shows every control that
+// opens one. Its story ends on an Impersonate Input that offers Retrigger.
+type fullApp struct {
+	*harness.App
+	second ident.GameID   // saved, not active
+	preset ident.PresetID // a custom System Prompt preset
+}
+
+func newFullApp(t *testing.T) fullApp {
+	t.Helper()
+	a := fullApp{App: harness.New(t, harness.WithAssets(assets.Files))}
+	active, err := a.Games.Create(t.Context(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.second, a.Game = a.Game, active
+	for _, seed := range []struct {
+		path string
+		form url.Values
+	}{
+		{"/prompt-presets", url.Values{"name": {"Custom"}, "preset_type": {"system"}}},
+		{"/connections/add", url.Values{"conn_name": {"Second"}, "conn_provider": {"mock"}, "conn_model": {"m2"}}},
+		{"/worlds", worldFormValues("spare", "Spare")},
+	} {
+		if rec := a.Post(seed.path, seed.form); rec.Code != 200 {
+			t.Fatalf("%s = %d %s", seed.path, rec.Code, rec.Body)
+		}
+	}
+	presets, err := a.Store.Presets(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range presets {
+		if p.Name == "Custom" {
+			a.preset = p.ID
+		}
+	}
+	spare := world.CardSheet{Name: "Cara", Description: "A guard."}
+	if err := errors.Join(
+		a.Store.SaveCharacter(t.Context(), world.Character{WorldKey: "spare", ID: "cara", CardSheet: spare}),
+		a.Store.SavePersona(t.Context(), world.Persona{WorldKey: "spare", Key: "dora", CardSheet: spare}),
+		a.Store.SavePersona(t.Context(), world.Persona{Key: "free", CardSheet: spare}),
+		a.Store.SaveTriggers(t.Context(), "spare", []world.Trigger{{
+			Key: "omen", CharacterID: "cara",
+			Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 1},
+			Narration:   &world.TriggerNarration{Name: "Omen", Direction: "The bell rings."},
+		}}),
+	); err != nil {
+		t.Fatal(err)
+	}
+	enableRoomChange(t, a.App)
+	a.Model.Queue("narration", mock.Reply{Text: "You look."})
+	a.Run("look")
+	appendMessageWithEvent(t, a.App, story.MessageImpersonateInput, "I listen.",
+		&story.EventRecord{TriggerKey: "omen", Name: "Omen", Direction: "The bell rings."})
+	return a
+}
+
+// eachPart gives the HTML of every part of the screen, by the name of the part.
+func (a fullApp) eachPart() map[string]string {
+	a.T.Helper()
+	parts := map[string]string{}
+	for _, name := range render.KnownParts {
+		query := name
+		if name == "rewrite-panel" {
+			query = fmt.Sprintf("%s&rewrite_message=%d", name, a.Last().ID)
+		}
+		rec := a.Get("/screen?parts=" + query)
+		if rec.Code != 200 {
+			a.T.Fatalf("part %s = %d %s", name, rec.Code, rec.Body)
+		}
+		parts[name] = rec.Body.String()
+	}
+	return parts
+}
+
+var (
+	dialogOpenerTagRe = regexp.MustCompile(`<[^>]*hx-target="#edit-dialog-body"[^>]*>`)
+	worldsSelectionRe = regexp.MustCompile(`data-worlds-sel="([^"]*)"`)
+	hxRequestRe       = regexp.MustCompile(`hx-(get|post)="([^"]*)"`)
+)
+
+// eachWorldsSelection gives the HTML of the Worlds part for each item that the player can select in it.
+func (a fullApp) eachWorldsSelection() map[string]string {
+	a.T.Helper()
+	views := map[string]string{}
+	var visit func(html string)
+	visit = func(html string) {
+		for _, m := range worldsSelectionRe.FindAllStringSubmatch(html, -1) {
+			if _, seen := views[m[1]]; seen {
+				continue
+			}
+			rec := a.Get("/screen?parts=worlds&worlds_selection=" + url.QueryEscape(m[1]))
+			if rec.Code != 200 {
+				a.T.Fatalf("Worlds selection %s = %d %s", m[1], rec.Code, rec.Body)
+			}
+			views[m[1]] = rec.Body.String()
+			visit(views[m[1]])
+		}
+	}
+	visit(a.Get("/screen?parts=worlds").Body.String())
+	return views
+}
+
+// eachDialog gives the HTML of every dialog that a control on the screen opens, by its URL.
+func (a fullApp) eachDialog() map[string]string {
+	a.T.Helper()
+	dialogs := map[string]string{}
+	open := func(html string) {
+		for _, tag := range dialogOpenerTagRe.FindAllString(html, -1) {
+			request := hxRequestRe.FindStringSubmatch(tag)
+			if request == nil {
+				a.T.Fatalf("the control opens the dialog with no request: %s", tag)
+			}
+			uri := strings.ReplaceAll(request[2], "&amp;", "&")
+			if _, seen := dialogs[uri]; seen {
+				continue
+			}
+			var rec *httptest.ResponseRecorder
+			if request[1] == "post" {
+				rec = a.Post(uri, nil)
+			} else {
+				rec = a.Get(uri)
+			}
+			if rec.Code != 200 {
+				a.T.Fatalf("dialog %s = %d %s", uri, rec.Code, rec.Body)
+			}
+			dialogs[uri] = rec.Body.String()
+		}
+	}
+	for _, html := range a.eachPart() {
+		open(html)
+	}
+	for _, html := range a.eachWorldsSelection() {
+		open(html)
+	}
+	return dialogs
+}

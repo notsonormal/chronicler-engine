@@ -97,6 +97,44 @@ func testOnCommitCounts(t *testing.T, design memstore.Design) {
 		}))
 		memstore.AssertCommits(t, "multi-write Update", env.Commits, 1)
 
+		memstore.WantOK(t, "empty saves", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			msgs, e := tx.Story()
+			if e != nil {
+				return e
+			}
+			first := msgs[0].ID
+			entries, e := tx.SaveMemoryEntries(first, 0, nil)
+			if e != nil || entries != nil {
+				t.Errorf("empty SaveMemoryEntries = (%v, %v), want (nil, nil)", entries, e)
+			}
+			changes, e := tx.SaveCardChanges(first, 0, []story.NewCardChange{})
+			if e != nil || changes != nil {
+				t.Errorf("empty SaveCardChanges = (%v, %v), want (nil, nil)", changes, e)
+			}
+			cuts, e := tx.SaveHistoryCuts(first, 0, nil)
+			if e != nil || cuts != nil {
+				t.Errorf("empty SaveHistoryCuts = (%v, %v), want (nil, nil)", cuts, e)
+			}
+			return nil
+		}))
+		memstore.AssertCommits(t, "empty saves", env.Commits, 0)
+
+		for _, w := range []struct {
+			name  string
+			write func() error
+		}{
+			{"SetActiveGame", func() error { return env.Store.SetActiveGame(ctx, gid) }},
+			{"ResetGame", func() (err error) { gid, err = env.Store.ResetGame(ctx, gid, "g-tx-2"); return err }},
+			{"SetModeDefault", func() error { return env.Store.SetModeDefault(ctx, world.ModeNovel, "sys-default") }},
+			{"SaveTriggers of a shipped World", func() error { return env.Store.SaveTriggers(ctx, "alpha", nil) }},
+			{"SaveTriggers of a stored World", func() error { return env.Store.SaveTriggers(ctx, "alpha", nil) }},
+			{"DeleteCharacter", func() error { return env.Store.DeleteCharacter(ctx, "alpha", "bram") }},
+			{"DeletePersona", func() error { return env.Store.DeletePersona(ctx, "traveler-free") }},
+		} {
+			memstore.WantOK(t, w.name, w.write())
+			memstore.AssertCommits(t, w.name, env.Commits, 1)
+		}
+
 		_, err = env.Store.GameRecords(ctx, gid)
 		memstore.WantOK(t, "GameRecords", err)
 		memstore.AssertCommits(t, "GameRecords", env.Commits, 0)
