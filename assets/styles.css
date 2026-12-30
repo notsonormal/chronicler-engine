@@ -313,7 +313,8 @@ body {
 
 .connection-key-status {
     display: inline-block;
-    margin-bottom: 4px;
+    margin-top: 2px;
+    margin-bottom: 6px;
     font-size: var(--font-size-xs);
     color: var(--color-accent-ok);
 }

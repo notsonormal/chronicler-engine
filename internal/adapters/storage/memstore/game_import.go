@@ -156,22 +156,6 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			return false, err
 		}
 
-		// Validate all card changes before mutating state.
-		for _, m := range imp.Messages {
-			for _, sw := range m.Swipes {
-				for _, cc := range sw.CardChanges {
-					if _, err := cc.Change.Checked(story.OriginMemoryWriter); err != nil {
-						return false, bad("%v", err)
-					}
-				}
-			}
-		}
-		for _, cc := range imp.ManualChanges {
-			if _, err := cc.Change.Checked(story.OriginPlayer); err != nil {
-				return false, bad("%v", err)
-			}
-		}
-
 		// All checks passed; build the gameRec and enforce the storage limit before mutating state.
 		nextSeqs := s.games.Seqs
 		nextSeqs.Game++

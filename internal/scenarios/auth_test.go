@@ -126,6 +126,12 @@ func TestHealthEndpointReturnsMinimalOKWithoutAuth(t *testing.T) {
 	if body != "ok" {
 		t.Fatalf("GET /health body = %q, want ok", body)
 	}
+
+	headRec := httptest.NewRecorder()
+	a.Handler.ServeHTTP(headRec, httptest.NewRequest(http.MethodHead, "/health", nil))
+	if headRec.Code != http.StatusOK {
+		t.Fatalf("HEAD /health = %d: %s", headRec.Code, headRec.Body.String())
+	}
 }
 
 // [docs/specs/auth.md] SCENARIO: 3
@@ -144,6 +150,12 @@ func TestLoginPageIsSelfContainedWithoutExternalAssets(t *testing.T) {
 	}
 	if strings.Contains(body, "/assets/") {
 		t.Errorf("GET /login must not reference /assets/: %s", body)
+	}
+
+	headRec := httptest.NewRecorder()
+	a.Handler.ServeHTTP(headRec, httptest.NewRequest(http.MethodHead, "/login", nil))
+	if headRec.Code != http.StatusOK {
+		t.Fatalf("HEAD /login = %d: %s", headRec.Code, headRec.Body.String())
 	}
 }
 

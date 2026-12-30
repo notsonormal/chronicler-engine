@@ -641,6 +641,20 @@ func TestGameImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
 	validW := `{"id":"x","name":"X","description":"D","narrator_mode":"novel","narrative_perspective":"third","narrative_tense":"past","default_room_image":"data/images/evil.png"}`
 	validG := `{"world_key":"x","persona_key":"p","name":"g","display_name":"G","settings":{"narrator_mode":"novel","perspective":"third","tense":"past","presets":{}},"dock":{"offered":[]},"messages":[{"source_id":1,"kind":"opening_narration","active_swipe_index":0,"swipes":[{"index":0,"text":"Hi","state":{"current_room_id":"start","added_rooms":{},"characters_present":[],"encounters":{},"fired_triggers":[],"loaded_entries":{"characters":{},"lore":{}},"objectives":{}}}]}],"manual_changes":[]}`
 
+	bombEntries := map[string]string{
+		"format.json":         validFmt,
+		"worlds/x/world.json": validW,
+		"game.json":           validG,
+	}
+	bombChunk := strings.Repeat("a", 9*1024*1024)
+	for i := range 15 {
+		bombEntries[fmt.Sprintf("images/b%d.png", i)] = bombChunk
+	}
+	bombZip := makeZip(bombEntries)
+	if len(bombZip) >= games.MaxGameFileBytes {
+		t.Fatalf("zip bomb fixture compressed size = %d, want < %d", len(bombZip), games.MaxGameFileBytes)
+	}
+
 	cases := []struct {
 		name        string
 		req         *http.Request
@@ -658,6 +672,7 @@ func TestGameImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
 		{"settings.json forbidden", buildGameImportRequest(t, "settings.zip", makeZip(map[string]string{"format.json": validFmt, "worlds/x/world.json": validW, "game.json": validG, "settings.json": "{}"}), true), http.StatusBadRequest, "settings"},
 		{"llm_messages.json forbidden", buildGameImportRequest(t, "llm.zip", makeZip(map[string]string{"format.json": validFmt, "worlds/x/world.json": validW, "game.json": validG, "llm_messages.json": "[]"}), true), http.StatusBadRequest, "LLM messages"},
 		{"invalid image bytes", buildGameImportRequest(t, "bad_img.zip", makeZip(map[string]string{"format.json": validFmt, "worlds/x/world.json": validW, "game.json": validG, "images/evil.png": "not-png"}), true), http.StatusBadRequest, "PNG, JPEG or WebP"},
+		{"oversized unpacked zip bomb", buildGameImportRequest(t, "bomb.zip", bombZip, true), http.StatusBadRequest, "unpacked Game file exceeds"},
 		{"oversized upload", buildGameImportRequest(t, "huge.zip", bytes.Repeat([]byte("a"), games.MaxGameFileBytes+128*1024), true), http.StatusRequestEntityTooLarge, "larger than"},
 	}
 

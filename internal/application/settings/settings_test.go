@@ -319,6 +319,15 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 	if rows, _ := store.ListAllLLMMessages(ctx); len(rows) != 0 {
 		t.Fatalf("failing connection test recorded LLM messages: %+v", rows)
 	}
+
+	// TestInput propagates settings.Get errors instead of swallowing them.
+	errSvc := appsettings.New(&failingSettingsStore{Store: store, err: errors.New("settings read failed")}, env)
+	errTester := appsettings.NewTestService(errSvc, factory, env)
+	if _, err := errTester.TestInput(ctx, appsettings.ConnectionInput{
+		ConnectionID: "mock", Name: "Local Mock", Provider: "mock", Model: "mock-model-a",
+	}); err == nil || !strings.Contains(err.Error(), "settings read failed") {
+		t.Fatalf("TestInput settings error = %v, want settings read failed", err)
+	}
 }
 
 func TestConnectionTestTimeoutUsesSynctest(t *testing.T) {
@@ -350,6 +359,15 @@ type modelFunc func(context.Context, ports.ModelRequest) (ports.ModelReply, erro
 
 func (f modelFunc) Complete(ctx context.Context, req ports.ModelRequest) (ports.ModelReply, error) {
 	return f(ctx, req)
+}
+
+type failingSettingsStore struct {
+	ports.Store
+	err error
+}
+
+func (f *failingSettingsStore) Settings(context.Context) (settings.Settings, error) {
+	return settings.Settings{}, f.err
 }
 
 var _ ident.ConnectionID

@@ -21,11 +21,11 @@ Every request ends in one of five outcomes based on HTTP status:
 
 - **Done (`2xx`).** Accepted or completed.
 - **Refused (`409`).** Busy Game, gone Game (`X-Chronicler-Game` or `?game=` naming a Game that no longer exists: `"The Game is gone, so ..."`), or target Message is no longer the last Message.
-- **Invalid (other `4xx`).** Bad input, `401` authentication required, `403` cross-site POST refusal (`httpkit.RefuseCrossSite`), `404` missing dialog/record target, `413` oversized body, `415` wrong `Content-Type`, or `429` login cooldown.
+- **Invalid (other `4xx`).** Bad input, `401` authentication required, `403` cross-site POST refusal (`httpkit.RefuseCrossSite`), `404` missing dialog/record target, `413` oversized body or storage limit (`ErrStorageLimit`), `415` wrong `Content-Type`, or `429` login cooldown.
 - **Failed (`5xx`).** Engine or storage error.
 - **No answer.** Network failure or silence timeout (`DEFAULT_ASK_TIMEOUT_MS`, 10 seconds per chunk) on `GET /changes` or `GET /screen`.
 
-`httpkit.StampPosts` writes `X-Revision` (`<server>:<revision>`) on every `POST` response, except unauthenticated `401` and `/login` responses when instance password auth is active. Confirmations, dialog closes, and Action input clears wait until `GET /screen` displays that stamp (or a newer server id after a restart). On refusal, the engine writes nothing. The first line of an error fragment (`<div class="error-message">`) is the summary; remaining lines appear under Details.
+`httpkit.StampPosts` writes `X-Revision` (`<server>:<revision>`) on every `POST` response. When instance password auth is active, unauthenticated `401` responses and `/login` responses omit `X-Revision`. Confirmations, dialog closes, and Action input clears wait until `GET /screen` displays that stamp (or a newer server id after a restart). On refusal, the engine writes nothing. The first line of an error fragment (`<div class="error-message">`) is the summary; remaining lines appear under Details.
 
 Every `GameBound` route registered in `server.Server.Routes` (including `GET /debug/is_busy`, `GET /debug/state`, and `GET /fragment/message/{id}/room`) checks `X-Chronicler-Game` (or `?game=`) via `httpkit.GameBound`: a named Game that does not exist returns `409` (`"The Game is gone, so ..."`); when no Game is named, it falls back to the stored initial Game, or the newest saved Game when unset (or `400` `"No active game"` if no Game exists). `Delete`, `Retry`, `Retrigger`, swipe switch, Room change, and the `/rewrite` routes also name their target Message id. Drafts (`#command-form` when non-empty, inline Message edits, and `#action-preview`) pin `data-draft-game` to the Game shown when editing started.
 
@@ -53,7 +53,7 @@ The browser owns only client view state:
 
 ## Parts of the Game Tab
 
-The shell displays `#header`, `#failure-banner`, `#notice`, the tab bar, and the active tab panel. The header shows the tab's Game Display name (`Game not found` when the named Game no longer exists, or `No active game` when storage holds no Games).
+The shell displays `#header`, `#failure-banner`, `#notice`, the tab bar, and the active tab panel. The header shows the tab's Game Display name (`Game not found` when the named Game no longer exists, or `No active game` when storage holds no Games), plus a `Log out` control when `CHRONICLER_PASSWORD` is active.
 
 The Game tab contains nine `[data-part]` containers:
 
@@ -133,7 +133,7 @@ When a Character or Persona copy `POST` succeeds, the server sends `X-Chronicler
 - **Settings**: Connections sub-tab (Narrator, Quantifier and Objective check Role selectors with health cells, Connection list with Add/Edit/Test/Delete), Text Check sub-tab (`Disabled`, `Spell Check Only`, `Grammar Check Only`, `Spell + Grammar`), and Prompt Storage sub-tab (**Stop storing prompts**, off by default, with confirmation to delete already stored prompts).
 - **Prompt Presets**: cards grouped by the five preset types (`System`, `Quantifier`, `ObjectiveCheck`, `Impersonate`, `Options`). Short rows link to read-only View or editable forms in `#edit-dialog`, plus Duplicate, Delete, and Make Mode default.
 - **Worlds**: tree of Worlds (Characters, World Personas, Triggers) and Free Personas beside a full preview pane for the selected item. World and Trigger forms edit metadata (including Story frame and Writing style), map/Scenarios, or Trigger conditions while preserving stored `Objectives` and `Lorebook`, and each Trigger's `Loads`, `Objective`, `After`, `Nudge` and `Every`. Worlds can be exported as `.zip` World files and imported without overwriting existing Worlds. Portrait uploads accept PNG, JPEG, or WebP detected from file bytes.
-- **Games**: current tab's active Game row, New Game button, and paginated saved Games across all Worlds. Each Game shows its Display name and carries `data-settings-held` while Send or an Autoplay run holds it.
+- **Games**: current tab's active Game row, New Game and `Import Game` buttons, and paginated saved Games across all Worlds, each with Game file `Export`. Each Game shows its Display name and carries `data-settings-held` while Send or an Autoplay run holds it.
 - **LLM Messages**: newest-first log of stored model calls (up to `ports.DefaultLLMMessagesLimit`), filterable by Game (`all` or a specific Game), plus a notice while **Stop storing prompts** is on stating that prompts and replies are not stored while call metadata and the story itself are still stored. Narration and event Narration rows that matched unprompted keyed Lorebook entries show a non-error `UNPROMPTED: N` badge and list. Clicking Open loads the full record in `#edit-dialog`.
 
 ## Related Documents

@@ -1,8 +1,14 @@
 package scenarios_test
 
 import (
+	"archive/zip"
+	"bytes"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -701,6 +707,11 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 	cfg.Connections[0].Provider = settings.ProviderOpenRouter
 	cfg.Connections[0].APIKey = keySentinel
 	a := appWithSettings(t, cfg)
+	for _, img := range []string{"tower.png", "ann.png", "hall.png"} {
+		if err := os.WriteFile(filepath.Join(a.DataDirs[0], "images", img), testPNGBytes, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	editForm := getHTML(t, a, "/fragment/connections/secret-conn/edit")
 	if !strings.Contains(editForm, "API key stored") {
@@ -725,6 +736,10 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 		"{index}", "0",
 		"{file...}", "app.js",
 	)
+	var deferred []struct {
+		method string
+		target string
+	}
 	for _, route := range a.Handler.Routes {
 		target := replacer.Replace(route.Pattern)
 		switch route.Pattern {
@@ -734,8 +749,14 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 			target = "/data/images/a.png"
 		case "/screen":
 			target = "/screen?parts=header,failure-banner,story-log,visual-sidebar,options-dock,more-actions-control,send-control,autoplay-start-control,autoplay-controls,status-display,settings,prompt-presets,worlds,games,llm-messages"
-		case "/fragment/games/{id}/settings", "/games/{id}/settings", "/games/{id}/switch", "/games/{id}/delete":
-			target = strings.ReplaceAll(route.Pattern, "{id}", a.Game.String())
+		case "/reset", "/games/{id}/delete":
+			deferred = append(deferred, struct {
+				method string
+				target string
+			}{route.Method, strings.ReplaceAll(route.Pattern, "{id}", strconv.FormatInt(int64(a.Game), 10))})
+			continue
+		case "/fragment/games/{id}/settings", "/games/{id}/settings", "/games/{id}/switch", "/games/{id}/export":
+			target = strings.ReplaceAll(route.Pattern, "{id}", strconv.FormatInt(int64(a.Game), 10))
 		case "/fragment/message/{id}/room", "/message/{id}/swipe/{index}", "/message/{id}/room", "/history/{id}":
 			target = strings.ReplaceAll(strings.ReplaceAll(route.Pattern, "{id}", "1"), "{index}", "0")
 		}
@@ -746,8 +767,41 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 			rec = httptest.NewRecorder()
 			a.Handler.ServeHTTP(rec, httptest.NewRequest(route.Method, target, nil))
 		}
+		if route.Pattern == "/games/{id}/export" {
+			if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "application/zip") {
+				t.Fatalf("GET %s = (%d, %q), want 200 application/zip", target, rec.Code, rec.Header().Get("Content-Type"))
+			}
+			if bytes.Contains(rec.Body.Bytes(), []byte(keySentinel)) {
+				t.Fatalf("GET %s leaked stored API key in raw zip bytes", target)
+			}
+			zr, err := zip.NewReader(bytes.NewReader(rec.Body.Bytes()), int64(rec.Body.Len()))
+			if err != nil {
+				t.Fatalf("zip.NewReader(%s): %v", target, err)
+			}
+			for _, f := range zr.File {
+				rc, err := f.Open()
+				if err != nil {
+					t.Fatal(err)
+				}
+				entryBytes, err := io.ReadAll(rc)
+				_ = rc.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if bytes.Contains(entryBytes, []byte(keySentinel)) {
+					t.Fatalf("GET %s leaked stored API key in zip entry %s", target, f.Name)
+				}
+			}
+			continue
+		}
 		if strings.Contains(rec.Body.String(), keySentinel) {
 			t.Fatalf("%s %s leaked stored API key in response body", route.Method, target)
+		}
+	}
+	for _, d := range deferred {
+		rec := a.Post(d.target, nil)
+		if strings.Contains(rec.Body.String(), keySentinel) {
+			t.Fatalf("%s %s leaked stored API key in response body", d.method, d.target)
 		}
 	}
 
@@ -785,6 +839,50 @@ func TestEmptyAPIKeyFieldKeepsStoredKeyOnEditAndFormTest(t *testing.T) {
 	reqs := a.Model.Requests()
 	if len(reqs) != 1 || reqs[0].APIKey != storedKey {
 		t.Fatalf("form test APIKey = %+v, want %q", reqs, storedKey)
+	}
+
+	// Changing BaseURL on POST /connections/test with empty conn_api_key must not reuse the stored key.
+	testURLRec := a.Post("/connections/test", connForm(
+		"Kept", "mock", "mock-model-2",
+		"conn_id", "kept-conn",
+		"conn_base_url", "https://attacker.example/v1",
+	))
+	if testURLRec.Code != http.StatusOK {
+		t.Fatalf("POST /connections/test (changed BaseURL) = %d: %s", testURLRec.Code, testURLRec.Body.String())
+	}
+	reqs = a.Model.Requests()
+	if len(reqs) != 2 || reqs[1].APIKey != "" {
+		t.Fatalf("form test with changed BaseURL sent APIKey = %q, want empty", reqs[len(reqs)-1].APIKey)
+	}
+
+	// Changing Provider on POST /connections/test with empty conn_api_key must not reuse the stored key.
+	testProvRec := a.Post("/connections/test", connForm(
+		"Kept", "openrouter", "openai/gpt-4o-mini",
+		"conn_id", "kept-conn",
+	))
+	if testProvRec.Code != http.StatusOK || !strings.Contains(testProvRec.Body.String(), "no API key") {
+		t.Fatalf("POST /connections/test (changed Provider) = %d: %s, want missing API key refusal", testProvRec.Code, testProvRec.Body.String())
+	}
+	if len(a.Model.Requests()) != 2 {
+		t.Fatalf("changed Provider test unexpectedly called model: %d", len(a.Model.Requests()))
+	}
+
+	// Changing BaseURL on POST /connections/{id}/edit with empty conn_api_key clears stored APIKey.
+	postExpectEmpty200(t, a, "/connections/kept-conn/edit", connForm(
+		"Kept", "mock", "mock-model-2",
+		"conn_base_url", "https://other.example/v1",
+	))
+	if got := storedConnection(t, a, "kept-conn"); got.APIKey != "" {
+		t.Fatalf("after BaseURL change edit APIKey = %q, want empty", got.APIKey)
+	}
+
+	// Changing Provider on POST /connections/{id}/edit with empty conn_api_key clears stored APIKey.
+	cfg2 := singleConnSettings("prov-conn", "Prov", "mock-model")
+	cfg2.Connections[0].APIKey = storedKey
+	b := appWithSettings(t, cfg2, harness.NoGame())
+	postExpectEmpty200(t, b, "/connections/prov-conn/edit", connForm("Prov", "openrouter", "openai/gpt-4o-mini"))
+	if got := storedConnection(t, b, "prov-conn"); got.APIKey != "" {
+		t.Fatalf("after Provider change edit APIKey = %q, want empty", got.APIKey)
 	}
 }
 

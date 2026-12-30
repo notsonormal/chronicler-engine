@@ -69,7 +69,9 @@ func TestGuardBlocksProtectedRoutesUntilAuthenticated(t *testing.T) {
 	// Public routes pass unauthenticated via the public handler.
 	for _, tc := range []struct{ method, path string }{
 		{http.MethodGet, "/health"},
+		{http.MethodHead, "/health"},
 		{http.MethodGet, "/login"},
+		{http.MethodHead, "/login"},
 		{http.MethodPost, "/login"},
 	} {
 		rec := httptest.NewRecorder()

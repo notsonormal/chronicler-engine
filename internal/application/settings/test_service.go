@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
@@ -63,10 +64,13 @@ func (ts *TestService) TestInput(ctx context.Context, input ConnectionInput) (Te
 	}
 	if conn.APIKey == "" && !input.ClearAPIKey && input.ConnectionID != "" {
 		cfg, err := ts.settings.Get(ctx)
-		if err == nil {
-			if saved, ok := cfg.Connection(ident.ConnectionID(input.ConnectionID)); ok {
-				conn.APIKey = saved.APIKey
-			}
+		if err != nil {
+			return TestResult{}, err
+		}
+		if saved, ok := cfg.Connection(ident.ConnectionID(input.ConnectionID)); ok &&
+			conn.Provider == saved.Provider &&
+			strings.TrimSpace(conn.BaseURL) == strings.TrimSpace(saved.BaseURL) {
+			conn.APIKey = saved.APIKey
 		}
 	}
 	return ts.TestConnection(ctx, conn)

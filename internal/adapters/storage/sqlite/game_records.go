@@ -9,7 +9,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
-	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 func (l *ledgerStore) GameRecords(ctx context.Context, id ident.GameID) (ports.GameRecords, error) {
@@ -74,7 +73,6 @@ func (l *ledgerStore) GameFileRecords(ctx context.Context, id ident.GameID) (por
 		if err != nil {
 			return rec, &ports.ReadError{Record: failure.RecordPersona, Err: err}
 		}
-		rec.WorldPersonas = []world.Persona{}
 		for _, p := range allPersonas {
 			if p.WorldKey == rec.Game.WorldKey {
 				rec.WorldPersonas = append(rec.WorldPersonas, p)

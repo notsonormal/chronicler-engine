@@ -1,13 +1,13 @@
 # Feature Spec: Instance Auth
 
 Endpoints:
-- `GET /health`
-- `GET /login`
+- `GET /health` (`HEAD /health`)
+- `GET /login` (`HEAD /login`)
 - `POST /login`
 - `POST /logout`
 
 When `CHRONICLER_PASSWORD` is empty or unset, instance auth is inactive and all routes remain directly accessible.
-When `CHRONICLER_PASSWORD` is non-empty, every route in `server.Routes` (including static assets, `/data/images/`, `/images/`, `/debug/*`, `/screen`, `/changes`, and fragments) requires a valid session cookie, except `GET /health`, `GET /login`, and `POST /login`.
+When `CHRONICLER_PASSWORD` is non-empty, every route in `server.Routes` (including static assets, `/data/images/`, `/images/`, `/debug/*`, `/screen`, `/changes`, and fragments) requires a valid session cookie, except `GET`/`HEAD` `/health`, `GET`/`HEAD` `/login`, and `POST /login`.
 
 ## Scenarios
 
@@ -15,11 +15,11 @@ When `CHRONICLER_PASSWORD` is non-empty, every route in `server.Routes` (includi
 
 ```gherkin
 Given an app configured with CHRONICLER_PASSWORD="secret-pass"
-When an unauthenticated client sends GET / or GET any route with Accept: text/html
+When an unauthenticated client sends GET / or GET any protected route with Accept: text/html
 Then the response is 303 See Other redirecting to /login with an empty body
 When an unauthenticated client sends a request with HX-Request: true to any protected route
 Then the response is 401 Unauthorized with HX-Redirect: /login
-When an unauthenticated client sends any other request to any route in server.Routes other than GET /health, GET /login, POST /login, or GET /
+When an unauthenticated client sends any other request to any route in server.Routes other than GET/HEAD /health, GET/HEAD /login, POST /login, or GET /
 Then the response is 401 Unauthorized with no app, Game, or asset data
 ```
 
@@ -27,16 +27,18 @@ Then the response is 401 Unauthorized with no app, Game, or asset data
 
 ```gherkin
 Given an app configured with CHRONICLER_PASSWORD="secret-pass"
-When an unauthenticated client sends GET /health
-Then the response is 200 OK with body "ok" and no Game, World, or instance information
+When an unauthenticated client sends GET /health or HEAD /health
+Then GET /health responds with 200 OK and body "ok" and HEAD /health responds with 200 OK
+And neither response carries Game, World, or instance information
 ```
 
 #### Scenario 3: Login page renders self-contained HTML with inline CSS
 
 ```gherkin
 Given an app configured with CHRONICLER_PASSWORD="secret-pass"
-When an unauthenticated client sends GET /login
-Then the response is 200 OK with a form posting to /login and an inline <style> block
+When an unauthenticated client sends GET /login or HEAD /login
+Then GET /login responds with 200 OK, a form posting to /login, and an inline <style> block
+And HEAD /login responds with 200 OK
 And the body references no /assets/ stylesheet or script
 ```
 

@@ -2,16 +2,6 @@
 
 When the server starts with `storage_mode: "browser"`, it keeps no SQLite database and creates one isolated in-memory engine per visitor.
 
-## Behaviour
-
-- Each new visitor (a request without a valid visitor cookie) receives a fresh in-memory store and engine seeded with the shared shipped data, and a random `chronicler_visitor` cookie (`HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` when served over TLS or `X-Forwarded-Proto: https`).
-- `GET /health`, `GET /assets/*`, `GET /data/images/*`, and `GET /favicon.ico` are served from shared static resources without creating a visitor engine.
-- Visitors are completely isolated across Games, stories, Worlds, Characters, Personas, uploaded `/images/<hash>`, `/changes`, `/screen`, `/debug/*`, and World/Game exports.
-- Idle visitors are evicted after the idle timeout (default 10 minutes), stopping any running Jobs and Autoplay runs cleanly before closing their store. Active polling (`GET /changes`) keeps a visitor alive. A returning browser whose visitor engine was evicted gets a fresh engine and a new cookie.
-- A server at visitor capacity answers new visitors with `503 Service Unavailable` in plain English without crashing or evicting active visitors.
-- Each visitor's in-memory store enforces a hard byte cap; writes that exceed it fail cleanly with `413 Request Entity Too Large` without crashing or mutating state.
-- Prompt storage is forced off and locked (`Stop storing prompts` on and disabled in Settings), and the server opens no file for writing.
-
 ## Scenarios
 
 #### Scenario 1: New visitors receive isolated engines and hardened cookies
@@ -35,12 +25,14 @@ And Visitor B's /screen, /debug/state, Game export, and World export contain zer
 And Visitor B requesting Visitor A's /images/<hash> receives 404 Not Found
 ```
 
-#### Scenario 3: Health checks and static assets do not spawn visitor engines
+#### Scenario 3: Health checks, static assets, and unknown paths do not spawn visitor engines
 
 ```gherkin
 Given a server in browser storage mode with zero active visitors
-When a client requests GET /health, GET /assets/styles.css, GET /data/images/Redmist%20Estate.png, and GET /favicon.ico without cookies
-Then GET /health returns 200 OK, static assets return 200 OK, and zero visitor engines are created
+When a client requests GET /health, GET /assets/styles.css, GET /data/images/Redmist%20Estate.png, GET /favicon.ico, and GET /robots.txt without cookies
+Then GET /health and the existing static assets return 200 OK
+And GET /favicon.ico returns 404 Not Found and GET /robots.txt returns 404 Not Found
+And zero visitor engines are created
 And none of those responses set a chronicler_visitor cookie
 ```
 
@@ -48,11 +40,11 @@ And none of those responses set a chronicler_visitor cookie
 
 ```gherkin
 Given a server in browser storage mode with an idle timeout and an injectable clock
-And Visitor A has an active Autoplay run or Job and Visitor B is idle
+And Visitor A is active and Visitor B starts a held Job and then stops polling
 When the clock advances by half the idle timeout and Visitor A polls GET /changes
 And the clock advances again past one full idle timeout from Visitor B's last request
 When idle eviction runs
-Then Visitor B's engine is stopped and evicted while Visitor A remains active with its existing state
+Then Visitor B's held Job and engine are stopped and evicted while Visitor A remains active with its existing state
 When Visitor B sends a new request with the old cookie
 Then Visitor B receives a new visitor cookie and a fresh engine
 ```

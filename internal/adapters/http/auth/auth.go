@@ -123,10 +123,11 @@ func (g *Guard) Protect(protected, public http.Handler) http.Handler {
 }
 
 func isPublicRoute(r *http.Request) bool {
-	if r.Method == http.MethodGet && r.URL.Path == "/health" {
+	isGetOrHead := r.Method == http.MethodGet || r.Method == http.MethodHead
+	if isGetOrHead && r.URL.Path == "/health" {
 		return true
 	}
-	if (r.Method == http.MethodGet || r.Method == http.MethodPost) && r.URL.Path == "/login" {
+	if (isGetOrHead || r.Method == http.MethodPost) && r.URL.Path == "/login" {
 		return true
 	}
 	return false

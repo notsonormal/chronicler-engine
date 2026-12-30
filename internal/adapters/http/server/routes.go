@@ -29,6 +29,16 @@ type routeEntry struct {
 	globalHandler http.Handler
 }
 
+// Routes returns metadata for all registered HTTP routes.
+func Routes() []RouteInfo {
+	table := (&server{}).routeTable()
+	routes := make([]RouteInfo, 0, len(table))
+	for _, entry := range table {
+		routes = append(routes, entry.RouteInfo)
+	}
+	return routes
+}
+
 var (
 	actionWords            = httpkit.Words{Noun: "Action", Predicate: "was not sent"}
 	autoplayWords          = httpkit.Words{Noun: "Autoplay run", Predicate: "did not start"}

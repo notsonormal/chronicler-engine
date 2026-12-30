@@ -239,6 +239,12 @@ func buildSQLite(ctx context.Context, cfg Config, shipped ports.Shipped, scripte
 	return app, nil
 }
 
+type unavailableTextChecker struct{}
+
+func (unavailableTextChecker) Check(context.Context, string, settings.TextCheckMode, []string) (ports.TextCheckResult, error) {
+	return ports.TextCheckResult{}, errors.New("text check is unavailable in browser storage mode")
+}
+
 func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *slog.Logger, env calls.Env) (*App, error) {
 	sharedShipped, err := memstore.PrepareShipped(shipped)
 	if err != nil {
@@ -253,11 +259,9 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 	if err != nil {
 		return nil, err
 	}
-	var harperChecker *harper.Checker
 	checker := cfg.TextChecker
 	if checker == nil {
-		harperChecker = harper.New(harper.Config{BinaryPath: cfg.TextCheckerBin, Log: log})
-		checker = harperChecker
+		checker = unavailableTextChecker{}
 	}
 	models := modelFor(llm.New(nil), scripted)
 	guard := auth.New(auth.Config{
@@ -303,6 +307,7 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 				StorePrompts:     &forceStopPrompts,
 				Renderer:         renderer,
 				Auth:             guard,
+				SkipAuthProtect:  true,
 			})
 			if err != nil {
 				_ = store.Close()
@@ -323,9 +328,6 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		},
 	})
 	if err != nil {
-		if harperChecker != nil {
-			_ = harperChecker.Close()
-		}
 		return nil, err
 	}
 	handler := server.NewStaticMiddleware(server.StaticDeps{
@@ -338,7 +340,6 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 	}, mgr)
 	app := &App{
 		Handler:                 handler,
-		textChecker:             harperChecker,
 		visitors:                mgr,
 		defaultTextCheckEnabled: shipped.DefaultSettings.TextCheck.Mode.Enabled(),
 	}

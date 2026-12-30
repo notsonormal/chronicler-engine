@@ -1,7 +1,7 @@
 # Chronicler Engine
 
 Chronicler Engine is a local interactive fiction engine.
-An LLM writes the story of each Game, and the engine keeps the state of each Game in SQLite.
+An LLM writes the story of each Game, and the engine keeps the state of each Game in SQLite by default, or in per-visitor memory in `browser` storage mode.
 
 Unlike card-based chat apps, a Game takes place in an authored World with a map of Rooms, Characters, Triggers, a Lorebook, Scenarios, and Objectives.
 Many Games can share one World.
@@ -57,18 +57,18 @@ go run ./cmd/chronicler
 
 The server opens the last Game you had open. When no saved Game can open, it makes a new Game in `death_flag`.
 It keeps the database in `db/chronicler.sqlite` and creates the folder.
-By default it listens on `127.0.0.1:3000` (connections from this computer only): open `http://127.0.0.1:3000/` in a desktop browser.
+By default, the server listens on `127.0.0.1:3000` for connections from this computer only. Open `http://127.0.0.1:3000/` in a desktop browser.
 
 To protect the instance with a password, set `CHRONICLER_PASSWORD` in the environment or `.env`.
 When `CHRONICLER_PASSWORD` is set, every route except `/login` and `/health` requires signing in.
-The server refuses to start on a non-loopback address (such as `-addr 0.0.0.0:3000`) without `CHRONICLER_PASSWORD`, unless `allow_unauthenticated_network: true` is set in a Server config (or a browser-only storage mode is used).
+Unless you set `CHRONICLER_PASSWORD`, set `allow_unauthenticated_network: true` in a Server config, or pass `-storage-mode browser`, the server refuses to start on a non-loopback address such as `-addr 0.0.0.0:3000`.
 
 ### Server Flags
 
 | Flag | Default | Purpose |
 | --- | --- | --- |
 | `-config` | empty | Path to a JSON Server config file. Explicitly passed CLI flags override values from the file. |
-| `-addr` | `127.0.0.1:3000` | Address and port to listen on. Non-loopback addresses (such as `0.0.0.0:3000`) require `CHRONICLER_PASSWORD` or `allow_unauthenticated_network: true`. |
+| `-addr` | `127.0.0.1:3000` | Address and port to listen on. Non-loopback addresses (such as `0.0.0.0:3000`) require `CHRONICLER_PASSWORD`, `allow_unauthenticated_network: true`, or `-storage-mode browser`. |
 | `-storage-mode` | `sqlite` | Storage backend (`sqlite` or `browser`). |
 | `-data` | `data` | Folder containing authored Worlds, Characters, Personas, presets, `settings.json`, and `images/`. Overrides `data_dirs` from a Server config. |
 | `-db` | `db/chronicler.sqlite` | Path to the SQLite database file. Its folder is created when missing. |

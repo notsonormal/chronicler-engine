@@ -184,8 +184,11 @@ func (s *Service) UpdateConnection(ctx context.Context, id ident.ConnectionID, i
 	if !settings.NameAvailable(cfg.Connections, replacement.Name, id) {
 		return settings.Connection{}, fmt.Errorf("%w: A connection named '%s' already exists", errtext.ErrDuplicateName, replacement.Name)
 	}
-	if replacement.APIKey == "" && !input.ClearAPIKey {
-		replacement.APIKey = cfg.Connections[idx].APIKey
+	existing := cfg.Connections[idx]
+	if replacement.APIKey == "" && !input.ClearAPIKey &&
+		replacement.Provider == existing.Provider &&
+		strings.TrimSpace(replacement.BaseURL) == strings.TrimSpace(existing.BaseURL) {
+		replacement.APIKey = existing.APIKey
 	}
 	cfg.Connections[idx] = replacement
 	if err := s.store.SaveSettings(ctx, cfg); err != nil {

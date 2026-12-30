@@ -207,8 +207,11 @@ func SetLegacyGamePresets(st ports.Store, id ident.GameID, mode world.NarratorMo
 		if !ok {
 			return false, fmt.Errorf("%w: game %d", errtext.ErrNotFound, id)
 		}
+		oldBytes := g.bytes
 		g.Game.Settings.NarratorMode = mode
 		g.Game.Settings.Presets = bundle
+		g.bytes = gameRecBytes(g)
+		ms.gamesBytes += g.bytes - oldBytes
 		return true, nil
 	})
 }

@@ -10,7 +10,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
-	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 func (s *memStore) GameRecords(_ context.Context, id ident.GameID) (rec ports.GameRecords, err error) {
@@ -81,7 +80,6 @@ func (s *memStore) GameFileRecords(_ context.Context, id ident.GameID) (rec port
 	allPersonas := visible(s.shippedPersonas, s.personas, func(k ident.PersonaKey) bool {
 		return s.tombstones[tombKey{"persona", "", string(k)}]
 	})
-	rec.WorldPersonas = []world.Persona{}
 	for _, p := range allPersonas {
 		if p.WorldKey == g.Game.WorldKey {
 			rec.WorldPersonas = append(rec.WorldPersonas, p)
@@ -107,12 +105,10 @@ func (s *memStore) GameFileRecords(_ context.Context, id ident.GameID) (rec port
 		}
 		return rec.RewriteChats[i].SwipeIndex < rec.RewriteChats[j].SwipeIndex
 	})
-	rec.MemoryEntries = []story.MemoryEntry{}
 	for _, e := range g.Memories {
 		rec.MemoryEntries = append(rec.MemoryEntries, cloneMemoryEntry(e))
 	}
 	sortMemories(rec.MemoryEntries)
-	rec.CardChanges = []story.CardChange{}
 	for _, c := range g.Cards {
 		rec.CardChanges = append(rec.CardChanges, cloneCardChange(c))
 	}

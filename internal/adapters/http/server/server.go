@@ -59,6 +59,9 @@ type Deps struct {
 	Log *slog.Logger
 	// Auth enforces an optional instance password across routes. Nil disables auth.
 	Auth *auth.Guard
+	// SkipAuthProtect skips wrapping routes in Auth.Protect when an outer handler
+	// already enforces Auth (for example NewStaticMiddleware).
+	SkipAuthProtect bool
 }
 
 type server struct {
@@ -125,8 +128,12 @@ func New(deps Deps) *Server {
 	}
 	public := httpkit.RefuseCrossSite(mux)
 	protected := httpkit.StampPosts(deps.Ledger, public)
+	handler := protected
+	if !deps.SkipAuthProtect {
+		handler = guard.Protect(protected, public)
+	}
 	return &Server{
-		Handler: s.observeRequests(guard.Protect(protected, public)),
+		Handler: s.observeRequests(handler),
 		Routes:  routes,
 	}
 }

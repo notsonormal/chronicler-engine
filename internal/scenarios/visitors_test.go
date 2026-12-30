@@ -130,15 +130,16 @@ func newVisitorRig(t *testing.T, opts visitorRigOpts) *visitorRig {
 				return visitors.Session{}, err
 			}
 			wired, err := wiring.Wire(store, wiring.Deps{
-				Ledger:       ledger,
-				Clock:        clk,
-				Models:       mockModels(mdl),
-				Observer:     obs,
-				Assets:       assets.Files,
-				DataDirs:     []string{dataDir},
-				StorePrompts: &forceFalse,
-				Renderer:     renderer,
-				Auth:         guard,
+				Ledger:          ledger,
+				Clock:           clk,
+				Models:          mockModels(mdl),
+				Observer:        obs,
+				Assets:          assets.Files,
+				DataDirs:        []string{dataDir},
+				StorePrompts:    &forceFalse,
+				Renderer:        renderer,
+				Auth:            guard,
+				SkipAuthProtect: true,
 			})
 			if err != nil {
 				_ = store.Close()
@@ -435,27 +436,31 @@ func TestStaticRoutesDoNotSpawnVisitorEngines(t *testing.T) {
 	rig := newVisitorRig(t, visitorRigOpts{})
 
 	for _, tc := range []struct {
-		path string
-		want int
+		method string
+		path   string
+		want   int
 	}{
-		{"/health", http.StatusOK},
-		{"/assets/styles.css", http.StatusOK},
-		{"/data/images/Redmist%20Estate.png", http.StatusOK},
-		{"/favicon.ico", http.StatusNotFound},
+		{http.MethodGet, "/health", http.StatusOK},
+		{http.MethodGet, "/assets/styles.css", http.StatusOK},
+		{http.MethodGet, "/data/images/Redmist%20Estate.png", http.StatusOK},
+		{http.MethodGet, "/favicon.ico", http.StatusNotFound},
+		{http.MethodGet, "/robots.txt", http.StatusNotFound},
+		{http.MethodGet, "/wp-admin", http.StatusNotFound},
+		{http.MethodPost, "/wp-admin", http.StatusNotFound},
 	} {
 		rec := httptest.NewRecorder()
-		rig.handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.path, nil))
+		rig.handler.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, nil))
 		if rec.Code != tc.want {
-			t.Fatalf("GET %s = %d, want %d", tc.path, rec.Code, tc.want)
+			t.Fatalf("%s %s = %d, want %d", tc.method, tc.path, rec.Code, tc.want)
 		}
 		for _, c := range rec.Result().Cookies() {
 			if c.Name == visitors.VisitorCookieName {
-				t.Fatalf("GET %s unexpectedly set visitor cookie", tc.path)
+				t.Fatalf("%s %s unexpectedly set visitor cookie", tc.method, tc.path)
 			}
 		}
 	}
 	if got := rig.mgr.ActiveCount(); got != 0 {
-		t.Fatalf("ActiveCount = %d after static requests, want 0", got)
+		t.Fatalf("ActiveCount = %d after static/404 requests, want 0", got)
 	}
 }
 
@@ -729,6 +734,25 @@ func TestBrowserModeWithPasswordProtectsStaticAndVisitorRoutes(t *testing.T) {
 	}
 	if got := rig.mgr.ActiveCount(); got != 1 {
 		t.Fatalf("ActiveCount after authenticated GET / = %d, want 1", got)
+	}
+	var visitorCookie *http.Cookie
+	for _, c := range rootRec.Result().Cookies() {
+		if c.Name == visitors.VisitorCookieName {
+			visitorCookie = c
+		}
+	}
+	if visitorCookie == nil {
+		t.Fatal("missing visitor cookie after authenticated GET /")
+	}
+
+	// Authenticated header renders the Log out button even with SkipAuthProtect enabled.
+	hdrReq := httptest.NewRequest(http.MethodGet, "/screen?parts=header", nil)
+	hdrReq.AddCookie(sessionCookie)
+	hdrReq.AddCookie(visitorCookie)
+	hdrRec := httptest.NewRecorder()
+	rig.handler.ServeHTTP(hdrRec, hdrReq)
+	if hdrRec.Code != http.StatusOK || !strings.Contains(hdrRec.Body.String(), `id="logout-btn"`) {
+		t.Fatalf("authenticated GET /screen?parts=header = (%d, %s), want logout-btn", hdrRec.Code, hdrRec.Body.String())
 	}
 
 	// POST /logout invalidates the auth session without creating an extra visitor.

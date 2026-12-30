@@ -65,6 +65,9 @@ type Deps struct {
 	Renderer *render.Renderer
 	// Optional shared Auth guard; nil creates one from Env("CHRONICLER_PASSWORD").
 	Auth *auth.Guard
+	// SkipAuthProtect skips wrapping routes in Auth.Protect when an outer middleware
+	// already enforces Auth. Header still reads Auth.Enabled().
+	SkipAuthProtect bool
 }
 
 type App struct {
@@ -193,6 +196,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		ResolveStaticImage: datafiles.ResolveStaticImage,
 		Log:                log,
 		Auth:               guard,
+		SkipAuthProtect:    deps.SkipAuthProtect,
 	})
 	return &App{
 		Handler:     handler,

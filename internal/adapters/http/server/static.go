@@ -92,13 +92,20 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 				return
 			}
 			s.serve(w, r, "favicon.ico")
+		default:
+			http.NotFound(w, r)
 		}
 	})
 
+	appRoutes := newAppRouteMatcher(Routes())
 	handleStatic := s.observeRequests(httpkit.RefuseCrossSite(staticHandler))
 	dispatch := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isStaticOrAuthPath(r.URL.Path) {
 			handleStatic.ServeHTTP(w, r)
+			return
+		}
+		if _, pattern := appRoutes.Handler(r); pattern == "" {
+			notFound(w, r)
 			return
 		}
 		if next != nil {
@@ -108,6 +115,25 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 		notFound(w, r)
 	})
 	return guard.Protect(dispatch, handleStatic)
+}
+
+func newAppRouteMatcher(routes []RouteInfo) *http.ServeMux {
+	routeMatcher := http.NewServeMux()
+	nop := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
+	for _, r := range routes {
+		if isStaticOrAuthPath(r.Pattern) || r.Pattern == "/{file...}" {
+			continue
+		}
+		routeMatcher.Handle(r.Method+" "+r.Pattern, nop)
+		if r.Words.Noun != "" {
+			other := http.MethodGet
+			if r.Method == http.MethodGet {
+				other = http.MethodPost
+			}
+			routeMatcher.Handle(other+" "+r.Pattern, nop)
+		}
+	}
+	return routeMatcher
 }
 
 func isStaticOrAuthPath(p string) bool {

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -196,6 +197,85 @@ func TestBrowserModeFailsFastOnUnknownWorld(t *testing.T) {
 	if app, err := bootstrap.Build(context.Background(), cfg); err == nil {
 		_ = app.Close()
 		t.Fatal("expected Build to fail for unknown World in browser mode")
+	}
+}
+
+func TestBrowserModeTextCheckWritesZeroFiles(t *testing.T) {
+	t.Parallel()
+	if os.Getenv("GO_WANT_BROWSER_TEXTCHECK_SUBPROCESS") != "1" {
+		dataDir := mockData(t)
+		roTmp := t.TempDir()
+		if err := os.Chmod(roTmp, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(roTmp, 0o755) })
+
+		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.v", "-test.run=^TestBrowserModeTextCheckWritesZeroFiles$")
+		cmd.Env = append(os.Environ(),
+			"GO_WANT_BROWSER_TEXTCHECK_SUBPROCESS=1",
+			"TMPDIR="+roTmp,
+			"BROWSER_TEST_DATA_DIR="+dataDir,
+		)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("subprocess failed: %v\n%s", err, out)
+		}
+		entries, err := os.ReadDir(roTmp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != 0 {
+			t.Fatalf("expected zero files in TMPDIR %s, got %v", roTmp, entries)
+		}
+		return
+	}
+
+	cfg := bootstrap.Config{
+		Addr:        "127.0.0.1:0",
+		StorageMode: bootstrap.StorageBrowser,
+		DataDirs:    []string{os.Getenv("BROWSER_TEST_DATA_DIR")},
+		Persona:     "leon_blackwood",
+	}
+	app, err := bootstrap.Build(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	defer func() { _ = app.Close() }()
+
+	// Establish a visitor session.
+	initRec := httptest.NewRecorder()
+	app.Handler.ServeHTTP(initRec, httptest.NewRequest(http.MethodGet, "/screen?parts=header", nil))
+	if initRec.Code != http.StatusOK {
+		t.Fatalf("GET /screen = %d: %s", initRec.Code, initRec.Body)
+	}
+	var visitorCookie *http.Cookie
+	for _, c := range initRec.Result().Cookies() {
+		if c.Name == visitors.VisitorCookieName {
+			visitorCookie = c
+		}
+	}
+	if visitorCookie == nil {
+		t.Fatal("missing visitor cookie")
+	}
+
+	// Enable Text Check in Settings.
+	enableReq := httptest.NewRequest(http.MethodPost, "/settings/text-check", strings.NewReader(url.Values{"check_mode": {"spell"}}.Encode()))
+	enableReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	enableReq.AddCookie(visitorCookie)
+	enableRec := httptest.NewRecorder()
+	app.Handler.ServeHTTP(enableRec, enableReq)
+	if enableRec.Code != http.StatusOK {
+		t.Fatalf("POST /settings/text-check = %d: %s", enableRec.Code, enableRec.Body)
+	}
+
+	// Sending /action/check refuses safely without touching TMPDIR.
+	checkReq := httptest.NewRequest(http.MethodPost, "/action/check", strings.NewReader(url.Values{"command": {"look at the casle"}}.Encode()))
+	checkReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	checkReq.AddCookie(visitorCookie)
+	checkRec := httptest.NewRecorder()
+	app.Handler.ServeHTTP(checkRec, checkReq)
+	if checkRec.Code != http.StatusInternalServerError || !strings.Contains(checkRec.Body.String(), "unavailable") {
+		t.Fatalf("POST /action/check = (%d, %q), want 500 unavailable", checkRec.Code, checkRec.Body.String())
 	}
 }
 

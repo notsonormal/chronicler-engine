@@ -977,6 +977,82 @@ test("the compact action bar fits a desktop, a tablet and a phone", needsLayout,
   await menuFits("with Autoplay open");
 });
 
+test("Games tab cards stack cleanly without overflow or overlapping badges at 375 px", needsLayout, async ({
+  page,
+  launch,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const engine = await launch();
+  // Create a second Game so Saved Games is populated.
+  const createRes = await page.request.post(engine.url + "/games", {
+    form: {
+      world_key: "death_flag",
+      persona_key: "leon_blackwood",
+      display_name: "Second Adventure",
+      narrator_mode: "novel",
+      narrative_perspective: "second",
+      narrative_tense: "past",
+      system_preset_id: "system_default",
+      quantifier_preset_id: "quantifier_default",
+      objective_check_preset_id: "objective_check_default",
+      impersonate_preset_id: "impersonate_default",
+      options_preset_id: "options_default",
+    },
+  });
+  expect(createRes.ok()).toBe(true);
+
+  await openDashboard(page, engine);
+  await page.locator('[data-tab="games"]').click();
+  await expect(page.locator("#games-tab .game-item").nth(1)).toBeVisible();
+
+  const report = await page.evaluate(() => {
+    const tab = document.getElementById("games-tab")!;
+    const cards = Array.from(tab.querySelectorAll<HTMLElement>(".game-item"));
+    const items = cards.map((card) => {
+      const cardBox = card.getBoundingClientRect();
+      const name = card.querySelector<HTMLElement>(".game-name")!.getBoundingClientRect();
+      const actions = card.querySelector<HTMLElement>(".game-actions")!.getBoundingClientRect();
+      const badges = Array.from(card.querySelectorAll<HTMLElement>(".world-badge, .persona-badge")).map((el) =>
+        el.getBoundingClientRect(),
+      );
+      const buttons = Array.from(actions ? card.querySelectorAll<HTMLElement>(".game-actions > *") : []).map((el) =>
+        el.getBoundingClientRect(),
+      );
+      const badgesOverlapActions = badges.some(
+        (b) => !(b.right <= actions.left + 0.5 || actions.right <= b.left + 0.5 || b.bottom <= actions.top + 0.5 || actions.bottom <= b.top + 0.5),
+      );
+      const buttonsOutsideCard = buttons.some(
+        (btn) => btn.left < cardBox.left - 0.5 || btn.right > cardBox.right + 0.5 || btn.bottom > cardBox.bottom + 0.5,
+      );
+      return {
+        id: card.id,
+        nameWidth: name.width,
+        nameBelowZero: name.height > 0 && name.width > 40,
+        actionsBelowName: actions.top >= name.bottom - 0.5,
+        badgesOverlapActions,
+        buttonsOutsideCard,
+        cardOverflow: card.scrollWidth - card.clientWidth,
+      };
+    });
+    return {
+      docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      tabOverflow: tab.scrollWidth - tab.clientWidth,
+      items,
+    };
+  });
+
+  expect(report.docOverflow).toBe(0);
+  expect(report.tabOverflow).toBe(0);
+  expect(report.items.length).toBe(2);
+  for (const item of report.items) {
+    expect(item.nameBelowZero, `${item.id} name visible`).toBe(true);
+    expect(item.actionsBelowName, `${item.id} actions below name`).toBe(true);
+    expect(item.badgesOverlapActions, `${item.id} badges must not overlap actions`).toBe(false);
+    expect(item.buttonsOutsideCard, `${item.id} buttons stay inside card`).toBe(false);
+    expect(item.cardOverflow, `${item.id} no card overflow`).toBe(0);
+  }
+});
+
 async function openNewGame(page: Page): Promise<void> {
   await page.locator('[data-tab="games"]').click();
   await page.locator("#game-new-open").click();
