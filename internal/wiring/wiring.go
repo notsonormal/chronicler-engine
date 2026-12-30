@@ -130,7 +130,10 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		Log:         log,
 		HoldRun:     deps.HoldRun,
 	})
-	gameService := games.New(store, clock, engine, log)
+	gameService := games.New(store, clock, engine, log).WithGameFiles(
+		datafiles.GameFileCodec{},
+		datafiles.NewStaticImageReader(deps.DataDirs),
+	)
 	if deps.GameLifeObserver != nil {
 		engine.SetGameLifeObserver(deps.GameLifeObserver)
 	}

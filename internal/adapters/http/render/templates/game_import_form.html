@@ -1,0 +1,14 @@
+{{define "game-import-form"}}
+<div class="world-form-container" id="game-import-form-container" data-dialog-form>
+<h2 id="edit-dialog-title">Import Game</h2>
+<form hx-post="/games/import" hx-encoding="multipart/form-data" hx-swap="none" data-shows-game-tab>
+<label>Game file (.zip): <input type="file" name="game_file" accept=".zip,application/zip" required /></label>
+<p class="form-field-hint">Imports the Game, its story, state, presets, Persona, World, and images as a new Game without overwriting existing records.</p>
+<div class="inline-error-slot" data-error-slot="game-import-form" hidden></div>
+<div class="form-actions">
+<button type="submit" class="btn-primary">Import Game</button>
+<button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>
+</form>
+</div>
+{{end}}

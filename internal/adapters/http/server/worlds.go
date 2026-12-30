@@ -123,51 +123,17 @@ func (s *server) importWorldForm(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *server) importWorld(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, int64(catalogue.MaxWorldFileBytes)+64*1024)
-	mr, err := r.MultipartReader()
-	if err != nil {
-		s.writeWorldImportReadError(w, err)
-		return
-	}
-	var fileData []byte
-	var found bool
-	for {
-		part, err := mr.NextPart()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			s.writeWorldImportReadError(w, err)
-			return
-		}
-		switch part.FormName() {
-		case worldFileUploadField:
-			data, readErr := io.ReadAll(io.LimitReader(part, int64(catalogue.MaxWorldFileBytes)+1))
-			_ = part.Close()
-			if readErr != nil {
-				s.writeWorldImportReadError(w, readErr)
-				return
-			}
-			if !isEmptyUnchosenFile(part, data) {
-				fileData = data
-				found = true
-			}
-		default:
-			_ = part.Close()
-		}
-	}
-	if !found {
-		s.writeSettingsError(w, r.Method, importWorldWords, "", fmt.Errorf("%w: Choose a World file (.zip) to import", errtext.ErrInvalidInput), false)
-		return
-	}
-	if len(fileData) > catalogue.MaxWorldFileBytes {
-		s.writeWorldImportTooLarge(w)
+	fileData, ok := s.readUploadedZip(w, r, worldFileUploadField, catalogue.MaxWorldFileBytes, importWorldWords,
+		"Choose a World file (.zip) to import",
+		"The World file could not be read.",
+		"The World was not imported: The World file is larger than %d MB.")
+	if !ok {
 		return
 	}
 	imported, err := s.Worlds.Import(r.Context(), fileData)
 	if err != nil {
 		if errors.Is(err, catalogue.ErrWorldFileTooLarge) {
-			s.writeWorldImportTooLarge(w)
+			s.writeZipTooLarge(w, "The World was not imported: The World file is larger than %d MB.", catalogue.MaxWorldFileBytes)
 			return
 		}
 		s.writeSettingsError(w, r.Method, importWorldWords, "", err, false)
@@ -178,20 +144,72 @@ func (s *server) importWorld(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-func (s *server) writeWorldImportReadError(w http.ResponseWriter, err error) {
+func (s *server) readUploadedZip(
+	w http.ResponseWriter,
+	r *http.Request,
+	fieldName string,
+	maxBytes int,
+	words httpkit.Words,
+	missingMsg, readErrMsg, tooLargeFmt string,
+) ([]byte, bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, int64(maxBytes)+64*1024)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		s.writeZipUploadReadError(w, err, words, readErrMsg, tooLargeFmt, maxBytes)
+		return nil, false
+	}
+	var fileData []byte
+	var found bool
+	for {
+		part, err := mr.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			s.writeZipUploadReadError(w, err, words, readErrMsg, tooLargeFmt, maxBytes)
+			return nil, false
+		}
+		switch part.FormName() {
+		case fieldName:
+			data, readErr := io.ReadAll(io.LimitReader(part, int64(maxBytes)+1))
+			_ = part.Close()
+			if readErr != nil {
+				s.writeZipUploadReadError(w, readErr, words, readErrMsg, tooLargeFmt, maxBytes)
+				return nil, false
+			}
+			if !isEmptyUnchosenFile(part, data) {
+				fileData = data
+				found = true
+			}
+		default:
+			_ = part.Close()
+		}
+	}
+	if !found {
+		s.writeSettingsError(w, r.Method, words, "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, missingMsg), false)
+		return nil, false
+	}
+	if len(fileData) > maxBytes {
+		s.writeZipTooLarge(w, tooLargeFmt, maxBytes)
+		return nil, false
+	}
+	return fileData, true
+}
+
+func (s *server) writeZipUploadReadError(w http.ResponseWriter, err error, words httpkit.Words, readErrMsg, tooLargeFmt string, maxBytes int) {
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
-		s.writeWorldImportTooLarge(w)
+		s.writeZipTooLarge(w, tooLargeFmt, maxBytes)
 		return
 	}
 	s.Ledger.WriteRejected(http.StatusBadRequest)
-	httpkit.Fragment(w, http.StatusBadRequest, importWorldWords.Sentence(), "The World file could not be read.")
+	httpkit.Fragment(w, http.StatusBadRequest, words.Sentence(), readErrMsg)
 }
 
-func (s *server) writeWorldImportTooLarge(w http.ResponseWriter) {
+func (s *server) writeZipTooLarge(w http.ResponseWriter, tooLargeFmt string, maxBytes int) {
 	s.Ledger.WriteRejected(http.StatusRequestEntityTooLarge)
 	httpkit.Fragment(w, http.StatusRequestEntityTooLarge,
-		fmt.Sprintf("The World was not imported: The World file is larger than %d MB.", catalogue.MaxWorldFileBytes/(1024*1024)),
+		fmt.Sprintf(tooLargeFmt, maxBytes/(1024*1024)),
 	)
 }
 

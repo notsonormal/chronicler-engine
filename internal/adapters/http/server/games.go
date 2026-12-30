@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 
@@ -13,10 +14,14 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
+const gameFileUploadField = "game_file"
+
 type Games interface {
 	httpkit.GameLookup
 	Create(ctx context.Context, req games.CreateRequest) (ident.GameID, error)
 	ExpandUser(ctx context.Context, id ident.GameID, text string) (string, error)
+	Export(ctx context.Context, id ident.GameID) (games.GameExportResult, error)
+	Import(ctx context.Context, raw []byte) (ident.GameID, error)
 }
 
 const (
@@ -196,4 +201,57 @@ func (s *server) newGameForm(w http.ResponseWriter, r *http.Request) {
 		html, err = s.Renderer.NewGameForm(form)
 	}
 	writeDialog(w, html, err)
+}
+
+func (s *server) exportGame(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseGameID(r.PathValue("id"))
+	if !ok {
+		httpkit.Fragment(w, http.StatusBadRequest, exportGameWords.Sentence(), "Invalid Game id.")
+		return
+	}
+	res, err := s.Games.Export(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, games.ErrBusy) {
+			if rl := httpkit.RequestLogFor(w); rl != nil {
+				rl.Game = id.String()
+				rl.Reason = string(jobspec.ReasonBusy)
+			}
+			httpkit.Refused(w, exportGameWords, "The Game is busy", jobspec.BusyWait)
+			return
+		}
+		s.writeSettingsError(w, r.Method, exportGameWords, "", err, true)
+		return
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, res.Filename))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(res.Data)
+}
+
+func (s *server) importGameForm(w http.ResponseWriter, _ *http.Request) {
+	html, err := s.Renderer.GameImportForm()
+	writeDialog(w, html, err)
+}
+
+func (s *server) importGame(w http.ResponseWriter, r *http.Request) {
+	fileData, ok := s.readUploadedZip(w, r, gameFileUploadField, games.MaxGameFileBytes, importGameWords,
+		"Choose a Game file (.zip) to import",
+		"The Game file could not be read.",
+		"The Game was not imported: The Game file is larger than %d MB.")
+	if !ok {
+		return
+	}
+	id, err := s.Games.Import(r.Context(), fileData)
+	if err != nil {
+		if errors.Is(err, games.ErrGameFileTooLarge) {
+			s.writeZipTooLarge(w, "The Game was not imported: The Game file is larger than %d MB.", games.MaxGameFileBytes)
+			return
+		}
+		s.writeSettingsError(w, r.Method, importGameWords, "", err, false)
+		return
+	}
+	w.Header().Set(httpkit.GameAnswerHeader, id.String())
+	w.WriteHeader(http.StatusOK)
 }

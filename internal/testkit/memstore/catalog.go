@@ -196,47 +196,24 @@ func (s *memStore) ImportWorld(_ context.Context, imp ports.WorldImport) error {
 			return false, &ports.ImportCollisionError{Record: failure.RecordWorld, Key: string(wCopy.Key), Err: errtext.ErrDuplicateName}
 		}
 		for _, p := range persCopy {
-			if s.tombstones[tombKey{"persona", "", string(p.Key)}] {
-				return false, &ports.ImportCollisionError{Record: failure.RecordPersona, Key: string(p.Key), Err: errtext.ErrKeyReserved}
-			}
-			_, stored := s.personas[p.Key]
-			_, shipped := s.shippedPersonas[p.Key]
-			if stored || shipped {
-				return false, &ports.ImportCollisionError{Record: failure.RecordPersona, Key: string(p.Key), Err: errtext.ErrDuplicateName}
+			if err := s.checkPersonaFreeLocked(p.Key); err != nil {
+				return false, err
 			}
 		}
-		checkRefs := func(refs []string) error {
-			for _, ref := range refs {
-				hash := strings.TrimPrefix(ref, world.UploadedImagePrefix)
-				if _, ok := s.images[hash]; ok {
-					continue
-				}
-				if newImgHashes[hash] {
-					continue
-				}
-				return fmt.Errorf("%w: %s", ports.ErrUnknownImage, ref)
-			}
-			return nil
-		}
-		if err := checkRefs(world.UploadedImageRefs(wCopy)); err != nil {
+		if err := s.checkImageRefsLocked(newImgHashes, world.UploadedImageRefs(wCopy)); err != nil {
 			return false, err
 		}
 		for _, ch := range charsCopy {
-			if err := checkRefs(cardRefs(ch.CardSheet)); err != nil {
+			if err := s.checkImageRefsLocked(newImgHashes, cardRefs(ch.CardSheet)); err != nil {
 				return false, err
 			}
 		}
 		for _, p := range persCopy {
-			if err := checkRefs(cardRefs(p.CardSheet)); err != nil {
+			if err := s.checkImageRefsLocked(newImgHashes, cardRefs(p.CardSheet)); err != nil {
 				return false, err
 			}
 		}
-		for _, img := range imgsCopy {
-			if _, ok := s.images[img.Hash]; !ok {
-				s.images[img.Hash] = img
-				s.imageOrder = append(s.imageOrder, img.Hash)
-			}
-		}
+		s.putImportedImagesLocked(imgsCopy)
 		s.worlds[wCopy.Key] = wCopy
 		for _, ch := range charsCopy {
 			s.chars[charKey{wCopy.Key, ch.ID}] = ch
@@ -475,8 +452,55 @@ func (s *memStore) Preset(_ context.Context, id ident.PresetID) (preset.Preset, 
 	return s.presetLocked(id)
 }
 
+func (s *memStore) checkPersonaFreeLocked(key ident.PersonaKey) error {
+	if s.tombstones[tombKey{"persona", "", string(key)}] {
+		return &ports.ImportCollisionError{Record: failure.RecordPersona, Key: string(key), Err: errtext.ErrKeyReserved}
+	}
+	_, stored := s.personas[key]
+	_, shipped := s.shippedPersonas[key]
+	if stored || shipped {
+		return &ports.ImportCollisionError{Record: failure.RecordPersona, Key: string(key), Err: errtext.ErrDuplicateName}
+	}
+	return nil
+}
+
+func (s *memStore) checkImageRefsLocked(newImgHashes map[string]bool, refs []string) error {
+	for _, ref := range refs {
+		hash := strings.TrimPrefix(ref, world.UploadedImagePrefix)
+		if _, ok := s.images[hash]; ok {
+			continue
+		}
+		if newImgHashes[hash] {
+			continue
+		}
+		return fmt.Errorf("%w: %s", ports.ErrUnknownImage, ref)
+	}
+	return nil
+}
+
+func (s *memStore) putImportedImagesLocked(imgs []world.Image) {
+	for _, img := range imgs {
+		if _, ok := s.images[img.Hash]; !ok {
+			s.images[img.Hash] = img
+			s.imageOrder = append(s.imageOrder, img.Hash)
+		}
+	}
+}
+
 func (s *memStore) checkPresetSlotLocked(id ident.PresetID, slotType preset.Type, mode world.NarratorMode) error {
-	p, err := s.presetLocked(id)
+	return s.checkPresetSlotWithBatchLocked(id, slotType, mode, nil)
+}
+
+func (s *memStore) checkPresetSlotWithBatchLocked(id ident.PresetID, slotType preset.Type, mode world.NarratorMode, extra map[ident.PresetID]preset.Preset) error {
+	var (
+		p   preset.Preset
+		err error
+	)
+	if pr, ok := extra[id]; ok {
+		p = pr
+	} else {
+		p, err = s.presetLocked(id)
+	}
 	if err != nil {
 		if errors.Is(err, errtext.ErrNotFound) {
 			return fmt.Errorf("%w: preset %q", errtext.ErrNotFound, id)
@@ -493,11 +517,15 @@ func (s *memStore) checkPresetSlotLocked(id ident.PresetID, slotType preset.Type
 }
 
 func (s *memStore) checkBundleLocked(bundle settings.ModePresetBundle, mode world.NarratorMode) error {
+	return s.checkBundleWithBatchLocked(bundle, mode, nil)
+}
+
+func (s *memStore) checkBundleWithBatchLocked(bundle settings.ModePresetBundle, mode world.NarratorMode, extra map[ident.PresetID]preset.Preset) error {
 	for _, slot := range bundle.Slots() {
 		if slot.ID == "" {
 			continue
 		}
-		if err := s.checkPresetSlotLocked(slot.ID, slot.Type, mode); err != nil {
+		if err := s.checkPresetSlotWithBatchLocked(slot.ID, slot.Type, mode, extra); err != nil {
 			return err
 		}
 	}

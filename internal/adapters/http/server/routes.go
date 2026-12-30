@@ -50,6 +50,8 @@ var (
 	deleteGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not deleted"}
 	resetGameWords         = httpkit.Words{Noun: "Game", Predicate: "was not reset"}
 	saveGameSettingsWords  = httpkit.Words{Noun: "Game settings", Predicate: "were not saved"}
+	exportGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not exported"}
+	importGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not imported"}
 	formWords              = httpkit.Words{Noun: "form", Predicate: "was not opened"}
 	addConnWords           = httpkit.Words{Noun: "Connection", Predicate: "was not saved"}
 	editConnWords          = httpkit.Words{Noun: "Connection", Predicate: "was not saved"}
@@ -141,10 +143,13 @@ func (s *server) routeTable() []routeEntry {
 		gameRoute("GET", "/fragment/message/{id}/room", formWords, s.roomForm),
 
 		globalFunc("POST", "/games", "creates a new Game and works with or without an active Game", s.createGame, gameWords),
+		globalFunc("POST", "/games/import", "imports a Game file zip as a new Game with or without an active Game", s.importGame, importGameWords),
 		globalFunc("POST", "/games/{id}/switch", "sets the stored initial Game pointer and responds with X-Game for the requesting tab", s.switchGame, switchGameWords),
 		globalFunc("POST", "/games/{id}/delete", "deletes a Game by id unless it is open in the requesting tab", s.deleteGame, deleteGameWords),
 		globalFunc("POST", "/games/{id}/settings", "saves Game settings for any saved Game including non-active ones", s.saveGameSettings, saveGameSettingsWords),
+		globalFunc("GET", "/games/{id}/export", "exports a Game, its story, state, presets, Persona, World, and images as a zip Game file", s.exportGame, exportGameWords),
 		globalFunc("GET", "/fragment/games/new", "opens the New Game dialog and works with or without an active Game", s.newGameForm, formWords),
+		globalFunc("GET", "/fragment/games/import", "opens the Import Game dialog with or without an active Game", s.importGameForm, formWords),
 		globalFunc("GET", "/fragment/games/{id}/settings", "opens the Game settings dialog for any saved Game", s.gameSettingsForm, formWords),
 		globalFunc("GET", "/fragment/connections/new", "opens the Add Connection dialog without an active Game", s.newConnectionForm, formWords),
 		globalFunc("GET", "/fragment/connections/{id}/edit", "opens the Edit Connection dialog for an engine-wide Connection", s.editConnectionForm, formWords),

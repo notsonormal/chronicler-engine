@@ -535,6 +535,10 @@ func (r *Renderer) WorldImportForm() (string, error) {
 	return r.run("world-import-form", nil)
 }
 
+func (r *Renderer) GameImportForm() (string, error) {
+	return r.run("game-import-form", nil)
+}
+
 func (r *Renderer) CharacterForm(v views.CharacterForm) (string, error) {
 	return r.run("character-form", v)
 }

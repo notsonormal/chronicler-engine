@@ -102,6 +102,7 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/rewrite/remove", "/rewrite/remove", url.Values{"message": {fmt.Sprint(lastID)}, "request": {"999"}}},
 		{"/status/reset-busy", "/status/reset-busy", nil},
 		{"/games", "/games", harness.CreateForm(t, a, "tower", "amy")},
+		{"/games/import", "/games/import", nil},
 		{"/games/{id}/settings", fmt.Sprintf("/games/%d/settings", a.Game), url.Values{"display_name": {"Updated"}}},
 		{"/games/{id}/switch", fmt.Sprintf("/games/%d/switch", a.Game), nil},
 		{"/games/{id}/delete", "/games/999/delete", nil},
@@ -543,8 +544,8 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
 		}
 	}
-	if checked != 85 {
-		t.Fatalf("expected 85 words-table routes, checked %d", checked)
+	if checked != 88 {
+		t.Fatalf("expected 88 words-table routes, checked %d", checked)
 	}
 }
 

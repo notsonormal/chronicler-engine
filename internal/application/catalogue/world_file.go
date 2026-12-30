@@ -67,69 +67,11 @@ func (s *Worlds) Export(ctx context.Context, key ident.WorldKey) (WorldExportRes
 	if err != nil {
 		return WorldExportResult{}, err
 	}
-	chars, err := s.store.Characters(ctx, key)
+	wf, err := BundleWorldForExport(ctx, s.store, s.staticImages, w)
 	if err != nil {
 		return WorldExportResult{}, err
 	}
-	allPersonas, err := s.store.Personas(ctx)
-	if err != nil {
-		return WorldExportResult{}, err
-	}
-	var worldPersonas []world.Persona
-	for _, p := range allPersonas {
-		if p.BelongsToWorld(key) {
-			worldPersonas = append(worldPersonas, p.Clone())
-		}
-	}
-
-	w = w.Clone()
-	w.Characters = nil
-	charsCopy := make([]world.Character, len(chars))
-	for i, c := range chars {
-		charsCopy[i] = c.Clone()
-	}
-
-	images := map[string][]byte{}
-	bundleRef := func(ref string) (string, error) {
-		return s.bundleExportImageRef(ctx, key, ref, images)
-	}
-	if w.DefaultRoomImage, err = bundleRef(w.DefaultRoomImage); err != nil {
-		return WorldExportResult{}, err
-	}
-	if w.Description, err = world.RewriteMarkdownImages(w.Description, bundleRef); err != nil {
-		return WorldExportResult{}, err
-	}
-	for ri := range w.Map.Regions {
-		for rmi := range w.Map.Regions[ri].Rooms {
-			rm := &w.Map.Regions[ri].Rooms[rmi]
-			if rm.ImagePath, err = bundleRef(rm.ImagePath); err != nil {
-				return WorldExportResult{}, err
-			}
-		}
-	}
-	for si := range w.Scenarios {
-		if w.Scenarios[si].Text, err = world.RewriteMarkdownImages(w.Scenarios[si].Text, bundleRef); err != nil {
-			return WorldExportResult{}, err
-		}
-	}
-	for ci := range charsCopy {
-		if err := rewriteCardImages(&charsCopy[ci].CardSheet, bundleRef); err != nil {
-			return WorldExportResult{}, err
-		}
-	}
-	for pi := range worldPersonas {
-		if err := rewriteCardImages(&worldPersonas[pi].CardSheet, bundleRef); err != nil {
-			return WorldExportResult{}, err
-		}
-	}
-
-	raw, err := s.codec.EncodeWorldFile(WorldFile{
-		FormatVersion: WorldFileFormatVersion,
-		World:         w,
-		Characters:    charsCopy,
-		Personas:      worldPersonas,
-		Images:        images,
-	})
+	raw, err := s.codec.EncodeWorldFile(wf)
 	if err != nil {
 		return WorldExportResult{}, err
 	}
@@ -139,12 +81,101 @@ func (s *Worlds) Export(ctx context.Context, key ident.WorldKey) (WorldExportRes
 	}, nil
 }
 
-func (s *Worlds) bundleExportImageRef(ctx context.Context, worldKey ident.WorldKey, ref string, out map[string][]byte) (string, error) {
+func BundleWorldForExport(ctx context.Context, store ports.Store, staticImages StaticImageReader, w world.World) (WorldFile, error) {
+	key := w.Key
+	if !world.IsValidWorldFolderName(string(key)) {
+		return WorldFile{}, invalid(fmt.Sprintf("World key %q is not valid for export", key))
+	}
+	chars, err := store.Characters(ctx, key)
+	if err != nil {
+		return WorldFile{}, err
+	}
+	allPersonas, err := store.Personas(ctx)
+	if err != nil {
+		return WorldFile{}, err
+	}
+	var worldPersonas []world.Persona
+	for _, p := range allPersonas {
+		if p.BelongsToWorld(key) {
+			worldPersonas = append(worldPersonas, p.Clone())
+		}
+	}
+	return BundleWorldSnapshot(ctx, store, staticImages, w, chars, worldPersonas)
+}
+
+func BundleWorldSnapshot(
+	ctx context.Context,
+	store ports.Store,
+	staticImages StaticImageReader,
+	w world.World,
+	chars []world.Character,
+	worldPersonas []world.Persona,
+) (WorldFile, error) {
+	key := w.Key
+	if !world.IsValidWorldFolderName(string(key)) {
+		return WorldFile{}, invalid(fmt.Sprintf("World key %q is not valid for export", key))
+	}
+	w = w.Clone()
+	w.Characters = nil
+	charsCopy := make([]world.Character, len(chars))
+	for i, c := range chars {
+		charsCopy[i] = c.Clone()
+	}
+	personasCopy := make([]world.Persona, len(worldPersonas))
+	for i, p := range worldPersonas {
+		personasCopy[i] = p.Clone()
+	}
+
+	images := map[string][]byte{}
+	bundleRef := func(ref string) (string, error) {
+		return BundleExportImageRef(ctx, store, staticImages, key, ref, images)
+	}
+	var err error
+	if w.DefaultRoomImage, err = bundleRef(w.DefaultRoomImage); err != nil {
+		return WorldFile{}, err
+	}
+	if w.Description, err = world.RewriteMarkdownImages(w.Description, bundleRef); err != nil {
+		return WorldFile{}, err
+	}
+	for ri := range w.Map.Regions {
+		for rmi := range w.Map.Regions[ri].Rooms {
+			rm := &w.Map.Regions[ri].Rooms[rmi]
+			if rm.ImagePath, err = bundleRef(rm.ImagePath); err != nil {
+				return WorldFile{}, err
+			}
+		}
+	}
+	for si := range w.Scenarios {
+		if w.Scenarios[si].Text, err = world.RewriteMarkdownImages(w.Scenarios[si].Text, bundleRef); err != nil {
+			return WorldFile{}, err
+		}
+	}
+	for ci := range charsCopy {
+		if err := RewriteCardImages(&charsCopy[ci].CardSheet, bundleRef); err != nil {
+			return WorldFile{}, err
+		}
+	}
+	for pi := range personasCopy {
+		if err := RewriteCardImages(&personasCopy[pi].CardSheet, bundleRef); err != nil {
+			return WorldFile{}, err
+		}
+	}
+
+	return WorldFile{
+		FormatVersion: WorldFileFormatVersion,
+		World:         w,
+		Characters:    charsCopy,
+		Personas:      personasCopy,
+		Images:        images,
+	}, nil
+}
+
+func BundleExportImageRef(ctx context.Context, store ports.Store, staticImages StaticImageReader, worldKey ident.WorldKey, ref string, out map[string][]byte) (string, error) {
 	if ref == "" {
 		return "", nil
 	}
 	if hash, ok := strings.CutPrefix(ref, world.UploadedImagePrefix); ok {
-		img, err := s.store.Image(ctx, hash)
+		img, err := store.Image(ctx, hash)
 		if err != nil {
 			return "", err
 		}
@@ -154,8 +185,8 @@ func (s *Worlds) bundleExportImageRef(ctx context.Context, worldKey ident.WorldK
 		return "data/" + zipPath, nil
 	}
 	if rel, ok := stripDataImagesRef(ref); ok {
-		if s.staticImages != nil {
-			data, found, err := s.staticImages.ReadStaticImage(worldImageDataPrefix + rel)
+		if staticImages != nil {
+			data, found, err := staticImages.ReadStaticImage(worldImageDataPrefix + rel)
 			if err != nil {
 				return "", err
 			}
@@ -187,7 +218,7 @@ func (s *Worlds) Import(ctx context.Context, raw []byte) (world.World, error) {
 	if err != nil {
 		return world.World{}, err
 	}
-	prepared, err := validateAndPrepareImport(wf)
+	prepared, _, err := PrepareWorldImport(wf)
 	if err != nil {
 		return world.World{}, err
 	}
@@ -227,7 +258,7 @@ func (s *Worlds) Import(ctx context.Context, raw []byte) (world.World, error) {
 		w := prepared.World.Clone()
 		w.Key = ident.WorldKey(newKeyStr)
 		if w.Key != prepared.World.Key {
-			w.Name = chooseCopyWorldName(prepared.World.Name, worldNames)
+			w.Name = ChooseCopyWorldName(prepared.World.Name, worldNames)
 		}
 
 		chars := make([]world.Character, len(prepared.Characters))
@@ -288,88 +319,58 @@ func (s *Worlds) Import(ctx context.Context, raw []byte) (world.World, error) {
 	}
 }
 
-func validateAndPrepareImport(wf WorldFile) (ports.WorldImport, error) {
+func PrepareWorldImport(wf WorldFile) (ports.WorldImport, map[string]world.Image, error) {
 	if wf.FormatVersion != WorldFileFormatVersion {
-		return ports.WorldImport{}, invalid(fmt.Sprintf("Unsupported World file format version %d (this engine supports version %d)", wf.FormatVersion, WorldFileFormatVersion))
+		return ports.WorldImport{}, nil, invalid(fmt.Sprintf("Unsupported World file format version %d (this engine supports version %d)", wf.FormatVersion, WorldFileFormatVersion))
 	}
 	w := wf.World.Clone()
 	w.Characters = nil
 	if !world.IsValidWorldFolderName(string(w.Key)) {
-		return ports.WorldImport{}, invalid(fmt.Sprintf("World key %q is not valid", w.Key))
+		return ports.WorldImport{}, nil, invalid(fmt.Sprintf("World key %q is not valid", w.Key))
 	}
 	if strings.TrimSpace(w.Name) == "" {
-		return ports.WorldImport{}, invalid("World name cannot be empty")
+		return ports.WorldImport{}, nil, invalid("World name cannot be empty")
 	}
 	if _, err := story.ParseNarratorMode(string(w.NarratorMode)); err != nil {
-		return ports.WorldImport{}, invalid(err.Error())
+		return ports.WorldImport{}, nil, invalid(err.Error())
 	}
 	if _, err := story.ParsePerspective(string(w.Perspective)); err != nil {
-		return ports.WorldImport{}, invalid(err.Error())
+		return ports.WorldImport{}, nil, invalid(err.Error())
 	}
 	if _, err := story.ParseTense(string(w.Tense)); err != nil {
-		return ports.WorldImport{}, invalid(err.Error())
+		return ports.WorldImport{}, nil, invalid(err.Error())
 	}
 	for _, tr := range w.Triggers {
 		if err := world.ValidateTriggerFields(tr); err != nil {
-			return ports.WorldImport{}, invalid(fmt.Sprintf("Trigger %q: %s", tr.Key, err.Error()))
+			return ports.WorldImport{}, nil, invalid(fmt.Sprintf("Trigger %q: %s", tr.Key, err.Error()))
 		}
 	}
 
-	decodedImages := make(map[string]world.Image, len(wf.Images))
-	zipPaths := make([]string, 0, len(wf.Images))
-	for zp := range wf.Images {
-		zipPaths = append(zipPaths, zp)
-	}
-	sort.Strings(zipPaths)
-	for _, zp := range zipPaths {
-		img, err := checkPortraitBytes(wf.Images[zp], zp)
-		if err != nil {
-			return ports.WorldImport{}, err
-		}
-		decodedImages[zp] = img
+	decodedImages, err := DecodeZipImages(wf.Images)
+	if err != nil {
+		return ports.WorldImport{}, nil, err
 	}
 
 	usedByHash := map[string]world.Image{}
-	resolveRef := func(ref string) (string, error) {
-		if ref == "" {
-			return "", nil
-		}
-		if hasUnsafePathChars(ref) {
-			return "", invalid(fmt.Sprintf("Unsafe image path %q in World file", ref))
-		}
-		if strings.HasPrefix(ref, "http://") || strings.HasPrefix(ref, "https://") {
-			return ref, nil
-		}
-		zipPath, ok := resolveZipImagePath(ref)
-		if !ok {
-			return "", invalid(fmt.Sprintf("Unsupported image path %q in World file", ref))
-		}
-		img, exists := decodedImages[zipPath]
-		if !exists {
-			return "", invalid(fmt.Sprintf("The World file is missing image %q", zipPath))
-		}
-		usedByHash[img.Hash] = img
-		return PathFor(img.Hash), nil
-	}
+	resolveRef := ImageRefResolver(decodedImages, usedByHash, "World file")
 
-	var err error
 	if w.DefaultRoomImage, err = resolveRef(w.DefaultRoomImage); err != nil {
-		return ports.WorldImport{}, err
+		return ports.WorldImport{}, nil, err
 	}
 	if w.Description, err = world.RewriteMarkdownImages(w.Description, resolveRef); err != nil {
-		return ports.WorldImport{}, err
+		return ports.WorldImport{}, nil, err
 	}
 	for ri := range w.Map.Regions {
 		for rmi := range w.Map.Regions[ri].Rooms {
 			rm := &w.Map.Regions[ri].Rooms[rmi]
 			if rm.ImagePath, err = resolveRef(rm.ImagePath); err != nil {
-				return ports.WorldImport{}, err
+				return ports.WorldImport{}, nil, err
 			}
 		}
 	}
 	for si := range w.Scenarios {
 		if w.Scenarios[si].Text, err = world.RewriteMarkdownImages(w.Scenarios[si].Text, resolveRef); err != nil {
-			return ports.WorldImport{}, err
+			return ports.WorldImport{}, nil, err
 		}
 	}
 
@@ -377,9 +378,9 @@ func validateAndPrepareImport(wf WorldFile) (ports.WorldImport, error) {
 	seenCharIDs := make(map[string]bool, len(wf.Characters))
 	seenCharNames := make(map[string]bool, len(wf.Characters))
 	for _, c := range wf.Characters {
-		sheet, err := prepareImportedCard("Character", string(c.ID), c.CardSheet, seenCharIDs, seenCharNames, resolveRef)
+		sheet, err := PrepareImportedCard("Character", string(c.ID), c.CardSheet, seenCharIDs, seenCharNames, resolveRef)
 		if err != nil {
-			return ports.WorldImport{}, err
+			return ports.WorldImport{}, nil, err
 		}
 		chars = append(chars, world.Character{WorldKey: w.Key, ID: c.ID, CardSheet: sheet})
 	}
@@ -388,13 +389,63 @@ func validateAndPrepareImport(wf WorldFile) (ports.WorldImport, error) {
 	seenPersonaKeys := make(map[string]bool, len(wf.Personas))
 	seenPersonaNames := make(map[string]bool, len(wf.Personas))
 	for _, p := range wf.Personas {
-		sheet, err := prepareImportedCard("Persona", string(p.Key), p.CardSheet, seenPersonaKeys, seenPersonaNames, resolveRef)
+		sheet, err := PrepareImportedCard("Persona", string(p.Key), p.CardSheet, seenPersonaKeys, seenPersonaNames, resolveRef)
 		if err != nil {
-			return ports.WorldImport{}, err
+			return ports.WorldImport{}, nil, err
 		}
 		personas = append(personas, world.Persona{Key: p.Key, WorldKey: w.Key, CardSheet: sheet})
 	}
 
+	return ports.WorldImport{
+		World:      w,
+		Characters: chars,
+		Personas:   personas,
+		Images:     SortedUsedImages(usedByHash),
+	}, decodedImages, nil
+}
+
+func DecodeZipImages(rawImages map[string][]byte) (map[string]world.Image, error) {
+	decodedImages := make(map[string]world.Image, len(rawImages))
+	zipPaths := make([]string, 0, len(rawImages))
+	for zp := range rawImages {
+		zipPaths = append(zipPaths, zp)
+	}
+	sort.Strings(zipPaths)
+	for _, zp := range zipPaths {
+		img, err := checkPortraitBytes(rawImages[zp], zp)
+		if err != nil {
+			return nil, err
+		}
+		decodedImages[zp] = img
+	}
+	return decodedImages, nil
+}
+
+func ImageRefResolver(decodedImages, usedByHash map[string]world.Image, fileLabel string) func(string) (string, error) {
+	return func(ref string) (string, error) {
+		if ref == "" {
+			return "", nil
+		}
+		if hasUnsafePathChars(ref) {
+			return "", invalid(fmt.Sprintf("Unsafe image path %q in %s", ref, fileLabel))
+		}
+		if strings.HasPrefix(ref, "http://") || strings.HasPrefix(ref, "https://") {
+			return ref, nil
+		}
+		zipPath, ok := resolveZipImagePath(ref)
+		if !ok {
+			return "", invalid(fmt.Sprintf("Unsupported image path %q in %s", ref, fileLabel))
+		}
+		img, exists := decodedImages[zipPath]
+		if !exists {
+			return "", invalid(fmt.Sprintf("The %s is missing image %q", fileLabel, zipPath))
+		}
+		usedByHash[img.Hash] = img
+		return PathFor(img.Hash), nil
+	}
+}
+
+func SortedUsedImages(usedByHash map[string]world.Image) []world.Image {
 	usedHashes := make([]string, 0, len(usedByHash))
 	for h := range usedByHash {
 		usedHashes = append(usedHashes, h)
@@ -404,16 +455,10 @@ func validateAndPrepareImport(wf WorldFile) (ports.WorldImport, error) {
 	for _, h := range usedHashes {
 		usedImages = append(usedImages, usedByHash[h])
 	}
-
-	return ports.WorldImport{
-		World:      w,
-		Characters: chars,
-		Personas:   personas,
-		Images:     usedImages,
-	}, nil
+	return usedImages
 }
 
-func prepareImportedCard(
+func PrepareImportedCard(
 	kindLabel, key string,
 	sheet world.CardSheet,
 	seenKeys, seenNames map[string]bool,
@@ -437,13 +482,13 @@ func prepareImportedCard(
 	seenNames[lowerName] = true
 	cp := sheet.Clone()
 	cp.Name = name
-	if err := rewriteCardImages(&cp, resolveRef); err != nil {
+	if err := RewriteCardImages(&cp, resolveRef); err != nil {
 		return world.CardSheet{}, err
 	}
 	return cp, nil
 }
 
-func rewriteCardImages(sheet *world.CardSheet, rewrite func(string) (string, error)) error {
+func RewriteCardImages(sheet *world.CardSheet, rewrite func(string) (string, error)) error {
 	var err error
 	if sheet.ProfileImage, err = rewrite(sheet.ProfileImage); err != nil {
 		return err
@@ -454,7 +499,7 @@ func rewriteCardImages(sheet *world.CardSheet, rewrite func(string) (string, err
 	return nil
 }
 
-func chooseCopyWorldName(base string, existingNames map[string]bool) string {
+func ChooseCopyWorldName(base string, existingNames map[string]bool) string {
 	trimmed := strings.TrimSpace(base)
 	if trimmed == "" {
 		trimmed = "Imported World"
@@ -469,6 +514,24 @@ func chooseCopyWorldName(base string, existingNames map[string]bool) string {
 			return cand
 		}
 	}
+}
+
+func NormalizeStaticRefForCompare(staticImages StaticImageReader, ref string) (string, error) {
+	if staticImages == nil || ref == "" {
+		return ref, nil
+	}
+	rel, ok := stripDataImagesRef(ref)
+	if !ok {
+		return ref, nil
+	}
+	data, found, err := staticImages.ReadStaticImage(worldImageDataPrefix + rel)
+	if err != nil || !found {
+		return ref, err
+	}
+	if img, checkErr := checkPortraitBytes(data, ref); checkErr == nil {
+		return PathFor(img.Hash), nil
+	}
+	return ref, nil
 }
 
 func hasUnsafePathChars(p string) bool {

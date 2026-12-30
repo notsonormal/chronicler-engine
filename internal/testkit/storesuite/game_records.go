@@ -2,12 +2,14 @@ package storesuite
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -19,13 +21,14 @@ func recordsOfAGameGroup() group {
 		Name: "records_of_a_game",
 		Scenarios: []scenario{
 			{Name: "all_records_in_order_and_equal_in_both_stores", Covers: "S7,S33", Run: testGameRecords},
+			{Name: "game_file_records_and_atomic_import", Covers: "S7,S36", Run: testGameFileRecordsAndImport},
 		},
 	}
 }
 
 func testGameRecords(t *testing.T, design memstore.Design) {
 	var first *ports.GameRecords
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, backend memstore.Backend) {
 		rec := fullGame(t, env)
 		if len(rec.Characters) != 2 || rec.Characters[0].ID != "aria" || rec.Characters[1].ID != "bram" {
 			t.Errorf("Characters = %+v, want aria, bram", rec.Characters)
@@ -149,4 +152,579 @@ func fullGame(t *testing.T, env *memstore.Env) ports.GameRecords {
 	rec, err := env.Store.GameRecords(ctx, gid)
 	memstore.WantOK(t, "GameRecords", err)
 	return rec
+}
+
+func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
+	ctx := context.Background()
+	var firstRead *ports.GameFileRecords
+	var firstImported *ports.GameFileRecords
+
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, backend memstore.Backend) {
+		freeImg := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nfree-hero"))
+		memstore.WantOK(t, "PutImage free persona", env.Store.PutImage(ctx, freeImg))
+		freeImgRef := world.UploadedImagePrefix + freeImg.Hash
+		memstore.WantOK(t, "SavePersona free-hero", env.Store.SavePersona(ctx, world.Persona{
+			Key: "free-hero",
+			CardSheet: world.CardSheet{
+				Name:            "Free Rowan",
+				Description:     "Wandering courier.",
+				Personality:     "Sharp-eyed.",
+				Scenario:        "Arriving at dawn.",
+				Secrets:         "Carries a forged seal.",
+				ExampleDialogue: "Let's move.",
+				Inventory:       []string{"satchel"},
+				Relationships:   []world.Relationship{{With: "aria", Static: "Old acquaintance"}},
+				ProfileImage:    freeImgRef,
+				HeadshotImage:   freeImgRef,
+			},
+		}))
+
+		temp := 0.5
+		memstore.WantOK(t, "SavePreset custom-q", env.Store.SavePreset(ctx, preset.Preset{
+			ID: "custom-q", Name: "Custom Q", Type: preset.Quantifier,
+			AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction},
+			Parameters:   preset.GenerationParameters{Temperature: &temp, Custom: map[string]any{"top_k": float64(20)}},
+		}))
+		gs := memstore.SampleGameSettings()
+		gs.Presets.Quantifier = "custom-q"
+		gs.AllowRoomChange = true
+		gs.AuthorsNote = "Keep sentences crisp."
+		gid, err := env.Store.CreateGame(ctx, story.NewGame{
+			WorldKey: "alpha", PersonaKey: "free-hero", Name: "g-file-src", DisplayName: "Source Game", Settings: gs,
+		})
+		memstore.WantOK(t, "CreateGame", err)
+
+		story0, err := env.Store.Story(ctx, gid)
+		memstore.WantOK(t, "Story", err)
+		openMsgID := story0[0].ID
+
+		var msg1ID ident.MessageID
+		memstore.WantOK(t, "populate story and chats", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			st := memstore.SampleSwipeState("yard")
+			st.AddedRooms["alley"] = story.AddedRoom{ID: "alley", Name: "Side Alley", Description: "Narrow brick alley.", RegionID: "outer", Joins: "yard", Direction: "east"}
+			st.PlayerChosenRoom = true
+			st.EventRecord = &story.EventRecord{TriggerKey: "trig-bell", Repeat: true, Name: "Bell", Direction: "Ring twice."}
+			st.HeldByRepeatingTriggers = []world.LoadedEntryKey{world.LoreEntryKey("bell-lore"), world.CharacterEntryKey("aria")}
+			st.LoadedEntries.Characters["aria"] = openMsgID
+			st.LoadedEntries.Lore["bell_lore"] = openMsgID
+			st.Objectives["obj-1"] = story.ObjectiveState{Status: story.ObjectiveDone, Narrations: 1, StartedAt: new(ident.MessageID(0)), EndedAt: new(openMsgID), Quote: "The bell rang twice."}
+			st.Objectives["obj-2"] = story.ObjectiveState{Status: story.ObjectiveCurrent, Narrations: 1, StartedAt: new(openMsgID)}
+			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{
+				Text:                 "turn-a",
+				StartPremise:         "Start at the yard gate.",
+				Authored:             true,
+				EventRecord:          &story.EventRecord{TriggerKey: "trig-bell", Repeat: true, Name: "Bell", Direction: "Ring twice."},
+				GuideDirection:       "Keep tension taut.",
+				ImpersonateDirection: "Speak quietly.",
+				State:                st,
+			}})
+			if e != nil {
+				return e
+			}
+			msg1ID = ids[0]
+			req0, e := tx.AddChatRequest(msg1ID, "rewrite swipe 0")
+			if e != nil {
+				return e
+			}
+			if _, e = tx.StoreDraft(msg1ID, req0, "draft 0 on swipe 0"); e != nil {
+				return e
+			}
+			draft1ID, e := tx.StoreDraft(msg1ID, req0, "draft 1 on swipe 0")
+			if e != nil {
+				return e
+			}
+			if _, e = tx.UseDraft(msg1ID, draft1ID); e != nil {
+				return e
+			}
+			if _, e = tx.AddSwipe(msg1ID, story.NewSwipe{
+				Text:                 "turn-b",
+				StartPremise:         "Second swipe premise.",
+				Authored:             true,
+				EventRecord:          &story.EventRecord{TriggerKey: "trig-bell", Repeat: true, Name: "Bell", Direction: "Ring again."},
+				GuideDirection:       "Hold steady.",
+				ImpersonateDirection: "Stay calm.",
+				State:                st,
+			}); e != nil {
+				return e
+			}
+			req1, e := tx.AddChatRequest(msg1ID, "rewrite swipe 2")
+			if e != nil {
+				return e
+			}
+			if _, e = tx.StoreDraft(msg1ID, req1, "draft 0 on swipe 2"); e != nil {
+				return e
+			}
+			if _, e = tx.StoreDraft(msg1ID, req1, "draft 1 on swipe 2"); e != nil {
+				return e
+			}
+			if _, e = tx.SaveMemoryEntries(msg1ID, 2, []story.NewMemoryEntry{
+				{FirstMessageID: msg1ID, LastMessageID: msg1ID, StoryTime: "Dusk", Place: "Outer Ward", TookPart: []string{"Aria"}, Others: []string{"Bram"}, WhatHappened: "sw2 mem", Position: 1},
+			}); e != nil {
+				return e
+			}
+			if _, e = tx.SaveCardChanges(msg1ID, 2, []story.NewCardChange{
+				{Origin: story.OriginMemoryWriter, SourceMessageID: msg1ID, TargetKind: story.CardCharacter, TargetID: "aria", TargetName: "Aria", Field: story.FieldRole, PartnerKind: story.CardPersona, PartnerID: "free-hero", PartnerName: "Free Rowan", ReplacedText: "Old role", NewText: "sw2-cc"},
+			}); e != nil {
+				return e
+			}
+			if _, e = tx.SaveManualCardChange(story.NewCardChange{
+				Origin: story.OriginPlayer, SourceMessageID: msg1ID, TargetKind: story.CardPersona, TargetID: "free-hero", TargetName: "Free Rowan", Field: story.FieldSecrets, PartnerKind: story.CardCharacter, PartnerID: "aria", PartnerName: "Aria", ReplacedText: "Carries a forged seal.", NewText: "manual-cc",
+			}); e != nil {
+				return e
+			}
+			if e = tx.SetFailure(&failure.Failure{Line: "game warn", Raw: "game raw"}); e != nil {
+				return e
+			}
+			return tx.SetDock(story.Dock{Offered: []string{"look around"}, Failure: &failure.Failure{Line: "dock warn", Raw: "dock raw"}})
+		}))
+
+		srcRec, err := env.Store.GameFileRecords(ctx, gid)
+		memstore.WantOK(t, "GameFileRecords", err)
+		assertGameFileRecordsComplete(t, srcRec)
+		if len(srcRec.RewriteChats) != 2 {
+			t.Fatalf("RewriteChats = %d, want 2 (across active and inactive swipes)", len(srcRec.RewriteChats))
+		}
+		if firstRead == nil {
+			firstRead = &srcRec
+		} else if !reflect.DeepEqual(*firstRead, srcRec) {
+			t.Fatalf("GameFileRecords parity mismatch:\n%+v\n%+v", *firstRead, srcRec)
+		}
+
+		// Import into the same store with ReuseWorld=false colliding on World key -> must fail with ImportCollisionError and 0 commits.
+		env.Commits.Reset()
+		_, colErr := env.Store.ImportGame(ctx, ports.GameImport{
+			ReuseWorld: false,
+			World: ports.WorldImport{
+				World:      srcRec.World,
+				Characters: srcRec.Characters,
+				Personas:   srcRec.WorldPersonas,
+			},
+			Game: story.Game{
+				WorldKey:    srcRec.Game.WorldKey,
+				PersonaKey:  srcRec.Game.PersonaKey,
+				Name:        "g-file-copy-fail",
+				DisplayName: "Copy Fail",
+				Settings:    srcRec.Game.Settings,
+			},
+			Messages: []ports.ImportedMessage{{
+				SourceID: srcRec.Story[0].ID,
+				Kind:     srcRec.Story[0].Kind,
+				Swipes:   []ports.ImportedSwipe{{Swipe: story.NewSwipe{Text: "x", State: srcRec.Story[0].Swipes[0].State}}},
+			}},
+		})
+		var ice *ports.ImportCollisionError
+		if !errors.As(colErr, &ice) || ice.Record != failure.RecordWorld {
+			t.Fatalf("collision err = %v, want ImportCollisionError(world)", colErr)
+		}
+		memstore.AssertCommits(t, "failed ImportGame", env.Commits, 0)
+
+		// Create a prior game in freshEnv so imported GameID and MessageIDs differ from srcRec's.
+		freshShipped := ports.Shipped{
+			Presets:         memstore.DefaultShipped().Presets,
+			DefaultSettings: memstore.DefaultShipped().DefaultSettings,
+		}
+		freshShipped.Worlds = append(freshShipped.Worlds, memstore.ShippedWorldBeta())
+		freshShipped.Personas = append(freshShipped.Personas, world.Persona{Key: "traveler-free", CardSheet: world.CardSheet{Name: "Morgan"}})
+		freshEnv := memstore.OpenEnv(ctx, t, design, backend, freshShipped)
+		_, err = freshEnv.Store.CreateGame(ctx, story.NewGame{
+			WorldKey: "beta", PersonaKey: "traveler-free", Name: "prior-game", DisplayName: "Prior", Settings: memstore.SampleGameSettings(),
+		})
+		memstore.WantOK(t, "CreateGame prior", err)
+
+		impMessages := make([]ports.ImportedMessage, len(srcRec.Story))
+		chatByKey := map[[2]int]ports.SwipeRewriteChat{}
+		for _, ch := range srcRec.RewriteChats {
+			for i, m := range srcRec.Story {
+				if m.ID == ch.MessageID {
+					chatByKey[[2]int{i, ch.SwipeIndex}] = ch
+				}
+			}
+		}
+		for i, m := range srcRec.Story {
+			swipes := make([]ports.ImportedSwipe, len(m.Swipes))
+			for j, sw := range m.Swipes {
+				var mems []story.NewMemoryEntry
+				for _, me := range srcRec.MemoryEntries {
+					if me.OwningMessageID == m.ID && me.OwningSwipeIndex == j {
+						mems = append(mems, story.NewMemoryEntry{
+							FirstMessageID: me.FirstMessageID, LastMessageID: me.LastMessageID,
+							StoryTime: me.StoryTime, Place: me.Place, TookPart: me.TookPart, Others: me.Others,
+							WhatHappened: me.WhatHappened, Position: me.Position,
+						})
+					}
+				}
+				var ccs []ports.ImportedCardChange
+				for _, cc := range srcRec.CardChanges {
+					if cc.OwningMessageID != nil && *cc.OwningMessageID == m.ID && cc.OwningSwipeIndex != nil && *cc.OwningSwipeIndex == j {
+						ccs = append(ccs, ports.ImportedCardChange{
+							CreatedAt: cc.CreatedAt,
+							Change: story.NewCardChange{
+								Origin: cc.Origin, SourceMessageID: cc.SourceMessageID,
+								TargetKind: cc.TargetKind, TargetID: cc.TargetID, TargetName: cc.TargetName,
+								Field: cc.Field, PartnerKind: cc.PartnerKind, PartnerID: cc.PartnerID, PartnerName: cc.PartnerName,
+								ReplacedText: cc.ReplacedText, NewText: cc.NewText,
+							},
+						})
+					}
+				}
+				swipes[j] = ports.ImportedSwipe{
+					Swipe: story.NewSwipe{
+						Text: sw.Text, StartPremise: sw.StartPremise, Authored: sw.Authored,
+						EventRecord: sw.EventRecord, GuideDirection: sw.GuideDirection,
+						ImpersonateDirection: sw.ImpersonateDirection, State: sw.State,
+					},
+					RewriteChat:   chatByKey[[2]int{i, j}].Requests,
+					MemoryEntries: mems,
+					CardChanges:   ccs,
+				}
+			}
+			impMessages[i] = ports.ImportedMessage{
+				SourceID: m.ID, Kind: m.Kind, Timestamp: m.Timestamp,
+				ActiveSwipeIndex: m.ActiveSwipeIndex, Swipes: swipes,
+			}
+		}
+		var manualCCs []ports.ImportedCardChange
+		for _, cc := range srcRec.CardChanges {
+			if cc.OwningMessageID == nil {
+				manualCCs = append(manualCCs, ports.ImportedCardChange{
+					CreatedAt: cc.CreatedAt,
+					Change: story.NewCardChange{
+						Origin: cc.Origin, SourceMessageID: cc.SourceMessageID,
+						TargetKind: cc.TargetKind, TargetID: cc.TargetID, TargetName: cc.TargetName,
+						Field: cc.Field, PartnerKind: cc.PartnerKind, PartnerID: cc.PartnerID, PartnerName: cc.PartnerName,
+						ReplacedText: cc.ReplacedText, NewText: cc.NewText,
+					},
+				})
+			}
+		}
+		var impPresets []preset.Preset
+		for _, pr := range srcRec.Presets {
+			if pr.ID == "custom-q" {
+				pr.IsDefault = false
+				impPresets = append(impPresets, pr)
+			}
+		}
+
+		wImp := srcRec.World.Clone()
+		for i := range wImp.Map.Regions {
+			if wImp.Map.Regions[i].TravelDirections == nil {
+				wImp.Map.Regions[i].TravelDirections = map[ident.RegionID]string{}
+			}
+			for j := range wImp.Map.Regions[i].Rooms {
+				if wImp.Map.Regions[i].Rooms[j].Exits == nil {
+					wImp.Map.Regions[i].Rooms[j].Exits = map[string]ident.RoomID{}
+				}
+			}
+		}
+
+		// Create another dummy game first so newMsgIDs differ from srcRec's MessageIDs.
+		freshEnv.Commits.Reset()
+		newGID, err := freshEnv.Store.ImportGame(ctx, ports.GameImport{
+			ReuseWorld: false,
+			World: ports.WorldImport{
+				World:      wImp,
+				Characters: srcRec.Characters,
+				Personas:   srcRec.WorldPersonas,
+				Images:     []world.Image{freeImg},
+			},
+			FreePersona:   srcRec.FreePersona,
+			Presets:       impPresets,
+			Game:          srcRec.Game,
+			Dock:          srcRec.Dock,
+			Messages:      impMessages,
+			ManualChanges: manualCCs,
+		})
+		memstore.WantOK(t, "ImportGame fresh", err)
+		memstore.AssertCommits(t, "ImportGame fresh", freshEnv.Commits, 1)
+
+		activeID, ok, err := freshEnv.Store.ActiveGame(ctx)
+		memstore.WantOK(t, "ActiveGame after ImportGame", err)
+		if !ok || activeID != newGID {
+			t.Fatalf("ActiveGame = (%d, %v), want (%d, true)", activeID, ok, newGID)
+		}
+
+		dstRec, err := freshEnv.Store.GameFileRecords(ctx, newGID)
+		memstore.WantOK(t, "GameFileRecords imported", err)
+		assertGameFileRecordsParity(t, srcRec, dstRec)
+		if len(dstRec.RewriteChats) != 2 || len(dstRec.MemoryEntries) != 1 || len(dstRec.CardChanges) != 2 {
+			t.Fatalf("imported counts: chats=%d mems=%d cards=%d", len(dstRec.RewriteChats), len(dstRec.MemoryEntries), len(dstRec.CardChanges))
+		}
+		if dstRec.MemoryEntries[0].FirstMessageID != dstRec.Story[1].ID {
+			t.Fatalf("MemoryEntry FirstMessageID = %d, want %d", dstRec.MemoryEntries[0].FirstMessageID, dstRec.Story[1].ID)
+		}
+		if dstRec.Story[1].Swipes[0].State.LoadedEntries.Characters["aria"] != dstRec.Story[0].ID {
+			t.Fatalf("LoadedEntries remapping = %d, want %d", dstRec.Story[1].Swipes[0].State.LoadedEntries.Characters["aria"], dstRec.Story[0].ID)
+		}
+		if *dstRec.Story[1].Swipes[0].State.Objectives["obj-2"].StartedAt != dstRec.Story[0].ID {
+			t.Fatalf("Objective StartedAt remapping = %d, want %d", *dstRec.Story[1].Swipes[0].State.Objectives["obj-2"].StartedAt, dstRec.Story[0].ID)
+		}
+		if firstImported == nil {
+			firstImported = &dstRec
+		} else if !reflect.DeepEqual(*firstImported, dstRec) {
+			switch {
+			case !reflect.DeepEqual(firstImported.Game, dstRec.Game):
+				t.Fatalf("imported Game mismatch:\n%#v\n%#v", firstImported.Game, dstRec.Game)
+			case !reflect.DeepEqual(firstImported.World, dstRec.World):
+				t.Fatalf("imported World mismatch:\n%#v\n%#v", firstImported.World, dstRec.World)
+			case !reflect.DeepEqual(firstImported.Characters, dstRec.Characters):
+				t.Fatalf("imported Characters mismatch:\n%#v\n%#v", firstImported.Characters, dstRec.Characters)
+			case !reflect.DeepEqual(firstImported.WorldPersonas, dstRec.WorldPersonas):
+				t.Fatalf("imported WorldPersonas mismatch:\n%#v\n%#v", firstImported.WorldPersonas, dstRec.WorldPersonas)
+			case !reflect.DeepEqual(firstImported.FreePersona, dstRec.FreePersona):
+				t.Fatalf("imported FreePersona mismatch:\n%#v\n%#v", firstImported.FreePersona, dstRec.FreePersona)
+			case !reflect.DeepEqual(firstImported.Presets, dstRec.Presets):
+				t.Fatalf("imported Presets mismatch:\n%#v\n%#v", firstImported.Presets, dstRec.Presets)
+			case !reflect.DeepEqual(firstImported.Dock, dstRec.Dock):
+				t.Fatalf("imported Dock mismatch:\n%#v\n%#v", firstImported.Dock, dstRec.Dock)
+			case !reflect.DeepEqual(firstImported.Story, dstRec.Story):
+				t.Fatalf("imported Story mismatch:\n%#v\n%#v", firstImported.Story, dstRec.Story)
+			case !reflect.DeepEqual(firstImported.RewriteChats, dstRec.RewriteChats):
+				t.Fatalf("imported RewriteChats mismatch:\n%#v\n%#v", firstImported.RewriteChats, dstRec.RewriteChats)
+			case !reflect.DeepEqual(firstImported.MemoryEntries, dstRec.MemoryEntries):
+				t.Fatalf("imported MemoryEntries mismatch:\n%#v\n%#v", firstImported.MemoryEntries, dstRec.MemoryEntries)
+			case !reflect.DeepEqual(firstImported.CardChanges, dstRec.CardChanges):
+				t.Fatalf("imported CardChanges mismatch:\n%#v\n%#v", firstImported.CardChanges, dstRec.CardChanges)
+			default:
+				t.Fatalf("imported GameFileRecords parity mismatch:\n%#v\n%#v", *firstImported, dstRec)
+			}
+		}
+
+		// Also test rollback on invalid image reference when ReuseWorld=true and FreePersona has missing image.
+		freshEnv.Commits.Reset()
+		_, imgErr := freshEnv.Store.ImportGame(ctx, ports.GameImport{
+			ReuseWorld: true,
+			FreePersona: &world.Persona{
+				Key:       "free_bad_img",
+				CardSheet: world.CardSheet{Name: "Bad", ProfileImage: "/images/" + "0000000000000000000000000000000000000000000000000000000000000000"},
+			},
+			Game: story.Game{
+				WorldKey: srcRec.World.Key, PersonaKey: "free_bad_img", Name: "g-bad-img", DisplayName: "Bad Img", Settings: srcRec.Game.Settings,
+			},
+			Messages: impMessages,
+		})
+		if !errors.Is(imgErr, ports.ErrUnknownImage) {
+			t.Fatalf("missing image err = %v, want ErrUnknownImage", imgErr)
+		}
+		memstore.AssertCommits(t, "failed ImportGame bad image", freshEnv.Commits, 0)
+	})
+}
+
+func assertGameFileRecordsComplete(t *testing.T, rec ports.GameFileRecords) {
+	t.Helper()
+	nonZero := map[string]bool{}
+	var walk func(prefix string, v reflect.Value)
+	walk = func(prefix string, v reflect.Value) {
+		for v.Kind() == reflect.Pointer {
+			if v.IsNil() {
+				return
+			}
+			nonZero[prefix] = true
+			v = v.Elem()
+		}
+		if v.Kind() == reflect.Struct {
+			nonZero[prefix] = true
+			typ := v.Type()
+			for i := 0; i < v.NumField(); i++ {
+				sf := typ.Field(i)
+				if !sf.IsExported() {
+					continue
+				}
+				if sf.Anonymous {
+					walk(prefix, v.Field(i))
+					continue
+				}
+				walk(prefix+"."+sf.Name, v.Field(i))
+			}
+			return
+		}
+		if v.Kind() == reflect.Slice {
+			if v.Len() > 0 {
+				nonZero[prefix] = true
+			}
+			for i := 0; i < v.Len(); i++ {
+				walk(prefix+"[]", v.Index(i))
+			}
+			return
+		}
+		if v.Kind() == reflect.Map {
+			if v.Len() > 0 {
+				nonZero[prefix] = true
+			}
+			for _, k := range v.MapKeys() {
+				walk(prefix+"[key]", k)
+				walk(prefix+"[val]", v.MapIndex(k))
+			}
+			return
+		}
+		if !v.IsZero() {
+			nonZero[prefix] = true
+		}
+	}
+
+	var checkType func(prefix string, typ reflect.Type)
+	checkType = func(prefix string, typ reflect.Type) {
+		for typ.Kind() == reflect.Pointer {
+			typ = typ.Elem()
+		}
+		if typ.Kind() == reflect.Struct {
+			if typ == reflect.TypeOf(time.Time{}) {
+				if !nonZero[prefix] {
+					t.Errorf("%s is zero across GameFileRecords fixture", prefix)
+				}
+				return
+			}
+			for i := 0; i < typ.NumField(); i++ {
+				sf := typ.Field(i)
+				if !sf.IsExported() {
+					continue
+				}
+				if sf.Anonymous {
+					checkType(prefix, sf.Type)
+					continue
+				}
+				fieldPath := prefix + "." + sf.Name
+				if fieldPath == "FreePersona.WorldKey" {
+					continue
+				}
+				if !nonZero[fieldPath] {
+					t.Errorf("%s is zero across GameFileRecords fixture", fieldPath)
+				}
+				checkType(fieldPath, sf.Type)
+			}
+			return
+		}
+		if typ.Kind() == reflect.Slice {
+			if !nonZero[prefix] {
+				t.Errorf("%s is empty across GameFileRecords fixture", prefix)
+			}
+			checkType(prefix+"[]", typ.Elem())
+			return
+		}
+		if typ.Kind() == reflect.Map {
+			if !nonZero[prefix] {
+				t.Errorf("%s is empty across GameFileRecords fixture", prefix)
+			}
+			checkType(prefix+"[key]", typ.Key())
+			checkType(prefix+"[val]", typ.Elem())
+		}
+	}
+
+	walk("Game", reflect.ValueOf(rec.Game))
+	checkType("Game", reflect.TypeOf(rec.Game))
+	if rec.FreePersona == nil {
+		t.Fatal("FreePersona is nil across GameFileRecords fixture")
+	}
+	walk("FreePersona", reflect.ValueOf(*rec.FreePersona))
+	checkType("FreePersona", reflect.TypeOf(*rec.FreePersona))
+	walk("Dock", reflect.ValueOf(rec.Dock))
+	checkType("Dock", reflect.TypeOf(rec.Dock))
+	walk("Story", reflect.ValueOf(rec.Story))
+	checkType("Story", reflect.TypeOf(rec.Story))
+	walk("RewriteChats", reflect.ValueOf(rec.RewriteChats))
+	checkType("RewriteChats", reflect.TypeOf(rec.RewriteChats))
+	walk("MemoryEntries", reflect.ValueOf(rec.MemoryEntries))
+	checkType("MemoryEntries", reflect.TypeOf(rec.MemoryEntries))
+	walk("CardChanges", reflect.ValueOf(rec.CardChanges))
+	checkType("CardChanges", reflect.TypeOf(rec.CardChanges))
+}
+
+func assertGameFileRecordsParity(t *testing.T, src, dst ports.GameFileRecords) {
+	t.Helper()
+	norm := func(r ports.GameFileRecords) ports.GameFileRecords {
+		idMap := make(map[ident.MessageID]ident.MessageID, len(r.Story))
+		for i, m := range r.Story {
+			idMap[m.ID] = ident.MessageID(i + 1)
+		}
+		r.Game.ID = 0
+		r.World = r.World.Clone()
+		for i := range r.World.Map.Regions {
+			if r.World.Map.Regions[i].TravelDirections == nil {
+				r.World.Map.Regions[i].TravelDirections = map[ident.RegionID]string{}
+			}
+			for j := range r.World.Map.Regions[i].Rooms {
+				if r.World.Map.Regions[i].Rooms[j].Exits == nil {
+					r.World.Map.Regions[i].Rooms[j].Exits = map[string]ident.RoomID{}
+				}
+			}
+		}
+		presetsOut := make([]preset.Preset, len(r.Presets))
+		for i, pr := range r.Presets {
+			cp := pr.Clone()
+			cp.IsDefault = false
+			presetsOut[i] = cp
+		}
+		r.Presets = presetsOut
+		storyOut := make([]story.Message, len(r.Story))
+		for i, m := range r.Story {
+			cp := m
+			cp.ID = idMap[m.ID]
+			cp.GameID = 0
+			swipes := make([]story.Swipe, len(m.Swipes))
+			for j, sw := range m.Swipes {
+				cpSw := sw
+				cpSw.EventRecord = story.CloneEventRecord(sw.EventRecord)
+				cpSw.State = ports.RemapSwipeState(sw.State, idMap)
+				swipes[j] = cpSw
+			}
+			cp.Swipes = swipes
+			storyOut[i] = cp
+		}
+		r.Story = storyOut
+		chatsOut := make([]ports.SwipeRewriteChat, len(r.RewriteChats))
+		for i, ch := range r.RewriteChats {
+			cp := ch
+			cp.MessageID = idMap[ch.MessageID]
+			reqs := make([]story.RewriteRequest, len(ch.Requests))
+			for j, rq := range ch.Requests {
+				cpRq := rq
+				cpRq.ID = 0
+				drafts := make([]story.Draft, len(rq.Drafts))
+				for k, d := range rq.Drafts {
+					cpD := d
+					cpD.ID = 0
+					drafts[k] = cpD
+				}
+				cpRq.Drafts = drafts
+				reqs[j] = cpRq
+			}
+			cp.Requests = reqs
+			chatsOut[i] = cp
+		}
+		r.RewriteChats = chatsOut
+		memOut := make([]story.MemoryEntry, len(r.MemoryEntries))
+		for i, me := range r.MemoryEntries {
+			cp := me
+			cp.ID = 0
+			cp.OwningMessageID = idMap[me.OwningMessageID]
+			if nid, ok := idMap[me.FirstMessageID]; ok {
+				cp.FirstMessageID = nid
+			}
+			if nid, ok := idMap[me.LastMessageID]; ok {
+				cp.LastMessageID = nid
+			}
+			memOut[i] = cp
+		}
+		r.MemoryEntries = memOut
+		ccOut := make([]story.CardChange, len(r.CardChanges))
+		for i, cc := range r.CardChanges {
+			cp := cc
+			cp.ID = 0
+			cp.GameID = 0
+			if cc.OwningMessageID != nil {
+				nid := idMap[*cc.OwningMessageID]
+				cp.OwningMessageID = &nid
+			}
+			if nid, ok := idMap[cc.SourceMessageID]; ok {
+				cp.SourceMessageID = nid
+			}
+			ccOut[i] = cp
+		}
+		r.CardChanges = ccOut
+		return r
+	}
+	ns := norm(src)
+	nd := norm(dst)
+	if !reflect.DeepEqual(ns, nd) {
+		t.Fatalf("GameFileRecords parity mismatch after import:\nsrc: %#v\ndst: %#v", ns, nd)
+	}
 }
