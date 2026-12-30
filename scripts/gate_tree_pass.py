@@ -29,24 +29,15 @@ def _git(checkout: str, *args: str) -> str:
 
 
 def _status(checkout: str) -> str:
-    # --no-optional-locks stops status from rewriting the index, whose change time is watched.
-    return _git(checkout, "--no-optional-locks", "status", "--porcelain")
+    return _git(checkout, "status", "--porcelain")
 
 
 def tree_of_commit(checkout: str, commit: str) -> str:
     return _git(checkout, "rev-parse", f"{commit}^{{tree}}")
 
 
-def _watched_paths(checkout: Path, git_dir: Path) -> list:
-    listed = subprocess.run(
-        ["git", "-C", str(checkout), "ls-files", "-z"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    paths = [checkout / rel for rel in listed.split("\0") if rel]
-    paths.extend([git_dir / "HEAD", git_dir / "index"])
-    return paths
+def _tracked_files(checkout: Path) -> list[Path]:
+    return [checkout / rel for rel in _git(str(checkout), "ls-files", "-z").split("\0") if rel]
 
 
 class GateRun:
@@ -58,8 +49,7 @@ class GateRun:
         text = str(self.checkout)
         self.head = _git(text, "rev-parse", "HEAD")
         self.clean = not _status(text)
-        git_dir = Path(_git(text, "rev-parse", "--absolute-git-dir"))
-        self.paths = _watched_paths(self.checkout, git_dir)
+        self.paths = _tracked_files(self.checkout)
 
     def starting_note(self) -> str | None:
         if not self.clean:

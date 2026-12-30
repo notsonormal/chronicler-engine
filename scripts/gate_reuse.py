@@ -305,11 +305,10 @@ def store_record(folder: Path, name: str, record: dict) -> None:
     part.replace(folder / name)
 
 
-def changed_since(started: float, paths, root: Path = ROOT) -> bool:
-    base = Path(root)
+def changed_since(started: float, paths: list) -> bool:
     for path in paths:
         try:
-            if (base / path).stat().st_ctime > started:
+            if os.stat(ROOT / path).st_ctime > started:
                 return True
         except OSError:
             return True
