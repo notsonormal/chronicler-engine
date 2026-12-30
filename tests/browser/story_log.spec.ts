@@ -600,8 +600,7 @@ test("a load that appends an entry follows the log's bottom", needsLayout, async
   expect((await readScroll(page)).newestInView, "the appended entry is in view").toBe(true);
 });
 
-// The label of an event header is hidden text that lies outside the flow. It must lie inside
-// the log, or the page grows by the log's length and scrolls.
+// Event header labels use off-flow hidden text that grows the page if not contained inside the log.
 // [docs/specs/browser_story_log.md] SCENARIO: 15
 test("a load that appends an event Narration follows the log's bottom and does not make the page scroll", needsLayout, async ({ page, launch }) => {
   const road = Array.from({ length: 40 }, (_, i) => `Turn ${i + 1} of the road.`).join("\n\n");
@@ -774,10 +773,7 @@ test("a successful delete keeps keyboard focus in the log without leaving the bo
 // [docs/specs/browser_story_log.md] SCENARIO: 18
 test("the first load swap leaves the log at its bottom", needsLayout, async ({ page, launch }) => {
   const engine = await launch();
-  // The scenario is about the swap, so no image arrives to grow the log after it. A log whose
-  // images arrive in one burst can end short of its bottom (a defect of the dashboard, filed
-  // apart from this scenario): that is not what this scenario claims. A held request leaves
-  // the image at zero height, matching a text-only log.
+  // Hold image requests at zero height to isolate the swap itself from post-swap image growth.
   await page.route("**/data/images/**", () => {});
   await openDashboard(page, engine);
 
@@ -1264,8 +1260,6 @@ test("a scrolled-up log keeps the text the player reads still while pictures loa
     "the opening pins the log to its bottom",
   ).toBe(true);
 
-  // The wheel makes the player's own scroll, which unpins the log and hands the position to the
-  // browser's anchoring.
   const box = (await page.locator("#story-log").boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, -1200);
@@ -1598,7 +1592,6 @@ test("a scrolled-up log keeps its reading position across resize, edits, swipes,
   expect((await readScroll(page)).scrollTop).toBe(120);
   await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
 
-  // Also verify saving an edit on a tall last entry while scrolled above its end stays put.
   await page.evaluate(() => {
     const log = document.getElementById("story-log")!;
     const entries = log.querySelectorAll(".log-entry[data-id]");

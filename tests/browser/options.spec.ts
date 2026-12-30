@@ -145,7 +145,6 @@ test("clicking Options in More actions prefixes /options and submitting populate
   await expect(page.locator("#story-log .log-entry[data-id]")).toHaveCount(entriesBefore);
 });
 
-/** How far the end of the story log lies below its view, after a box change has had two frames. */
 async function storyLogBottomGap(page: Page): Promise<number> {
   return page.evaluate(
     () =>
@@ -197,8 +196,7 @@ test("a dock that opens or grows keeps a story log at its bottom", needsLayout, 
   await expect(page.locator("#options-dock .option-item")).toHaveCount(0);
   await expect(page.locator("#story-log > #options-dock")).toHaveCount(1);
 
-  // Chromium keeps a log that sits exactly at its end there when the box shrinks, so the log
-  // rests a few pixels short, within the slack that the client counts as the bottom.
+  // Chromium natively anchors a log at its exact end when the box shrinks; start within the client's bottom slack instead.
   const overflows = await page.evaluate(() => {
     const log = document.getElementById("story-log")!;
     log.scrollTop = log.scrollHeight - log.clientHeight - 4;

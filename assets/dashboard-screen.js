@@ -15,10 +15,7 @@ function askTimeoutMs() {
   return value > 0 ? value : DEFAULT_ASK_TIMEOUT_MS;
 }
 
-// An ask that never ends keeps the next ask from starting, so silence for the
-// limit is "No answer", the Unreachable banner. The limit counts only silence: an
-// answer that is still arriving shows that the engine is reachable, and on a slow
-// connection a large screen takes longer than the limit to arrive.
+// A hung ask stalls the queue, while a large screen on a slow connection outlasts the limit, so each arriving chunk resets it.
 async function readGoodAnswer(label, send) {
   let answer;
   try {
@@ -67,7 +64,6 @@ function rememberGamesPage(page) {
   try {
     sessionStorage.setItem(GAMES_PAGE_KEY, page);
   } catch (e) {
-    // Without storage the page lasts until the page reloads.
   }
 }
 
@@ -76,7 +72,6 @@ function restoreGamesPage() {
     const saved = sessionStorage.getItem(GAMES_PAGE_KEY);
     if (saved) screenRoot.dataset.gamesPage = saved;
   } catch (e) {
-    // Without storage the Games tab opens on page 1.
   }
 }
 
@@ -84,7 +79,6 @@ function rememberWorldsSelection(selection) {
   try {
     sessionStorage.setItem(WORLDS_SELECTION_KEY, selection);
   } catch (e) {
-    // Without storage the selection lasts until the page reloads.
   }
 }
 
@@ -93,7 +87,6 @@ function restoreWorldsSelection() {
     const saved = sessionStorage.getItem(WORLDS_SELECTION_KEY);
     if (saved) screenRoot.dataset.worldsSelection = saved;
   } catch (e) {
-    // Without storage the Worlds tab opens on the first World.
   }
 }
 
@@ -124,8 +117,7 @@ function partQuery(parts) {
     : "";
 }
 
-// The server renders a view-state attribute at most as the first value of a new
-// element, so a morph would overwrite the player's value unless `data-keep` lists it.
+// Server templates emit initial view-state attributes for new elements; data-keep preserves player changes across morphs.
 Idiomorph.defaults.callbacks.beforeAttributeUpdated = function (
   attributeName,
   node,
@@ -134,8 +126,7 @@ Idiomorph.defaults.callbacks.beforeAttributeUpdated = function (
   if (keep && keep.split(/\s+/).includes(attributeName)) return false;
 };
 
-// The settle of a swap that lands during a request writes the old `class` back onto the
-// element after the request ended, so the page counts the requests itself.
+// A swap that settles during a request restores the element's old class after the request ends.
 const requestsInFlight = new Map();
 
 function holdInFlight(node) {
@@ -154,7 +145,7 @@ function endRequest(element, config) {
   askNow();
 }
 
-// A detached control never bubbles htmx:afterRequest, so XHR loadend releases its hold and refreshes the screen.
+// A detached control never bubbles htmx:afterRequest to document.body.
 document.body.addEventListener("htmx:beforeSend", function (evt) {
   const detail = evt.detail;
   const element = detail && detail.elt;
@@ -222,8 +213,7 @@ function focusFirstControlIn(row, preventScroll) {
 
 function applyFocusPlan(part, plan) {
   if (!plan || plan.focused.isConnected) return;
-  // Keep story-log from jumping to the top of a tall surviving entry when a focused
-  // entry is removed; other parts keep default scroll-into-view focus.
+  // A tall surviving story-log entry would jump the scroll to its top on focus.
   const preventScroll = part.dataset.part === "story-log";
   for (let distance = 0; distance < plan.rows.length; distance += 1) {
     for (const index of [plan.index + distance, plan.index - distance]) {
@@ -254,9 +244,8 @@ function screenShows(stamp) {
   return have.server === want.server && have.revision >= want.revision;
 }
 
-// The server id differs after a restart, and the revision of the old server means
-// nothing to the new one, so such a stamp is shown only by a load that started
-// after the wait began: an earlier load may still carry the old server.
+// Server IDs change on restart and old revisions mean nothing to the new server;
+// a load started before the wait may still carry the pre-restart server.
 let loadsStarted = 0;
 const screenWaiters = [];
 
@@ -374,8 +363,7 @@ function morphParts(parts, body, response, loadNumber) {
   fireScreenEvent("screen:beforemorph", { parts: names });
   const plans = written.map((part) => planFocusAfterLoad(part));
   written.forEach((part) => {
-    // After the morph, htmx.process(part) no longer finds a control that lost its route, and that
-    // control would keep posting the old one.
+    // A control whose route attribute was removed by the morph is missed by htmx.process(part) and would keep its old route.
     const routed = part.querySelectorAll("[hx-get], [hx-post]");
     Idiomorph.morph(part, templates.get(part.dataset.part).innerHTML, { morphStyle: "innerHTML" });
     routed.forEach((control) => {
@@ -420,8 +408,6 @@ async function runAsk() {
   await loadScreen();
 }
 
-// An ask that has not started yet serves every caller that comes before it starts,
-// because it starts after each of their requests has ended.
 let askChain = Promise.resolve();
 let asksPending = 0;
 let queuedAsk = null;
@@ -469,8 +455,7 @@ document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "visible") askNow();
 });
 
-// A control that cannot move is `aria-disabled`, not `disabled`: it keeps keyboard
-// focus through the morph.
+// Pagination controls use aria-disabled so they keep keyboard focus across morphs.
 document.addEventListener("click", function (event) {
   const control = event.target.closest('[data-part="games"] [data-page]');
   if (!control || control.getAttribute("aria-disabled") === "true") return;
@@ -523,9 +508,7 @@ function leaveSection(section) {
   fireScreenEvent("screen:cleared", { parts: cleared });
 }
 
-// The engine refuses a request from a page that shows a Game that is no longer
-// active, so every request that is not a read names its Game, and a draft names the
-// Game of the screen when the draft began.
+// The engine rejects mutations whose Game is not active; drafts carry the Game from when editing began.
 function draftOfRequest(element) {
   return element.closest("[data-draft-game]");
 }

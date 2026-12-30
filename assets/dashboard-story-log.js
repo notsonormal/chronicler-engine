@@ -17,11 +17,9 @@ let editState = null;
 function autoResizeTextarea(textarea) {
   const log = storyLogRoot();
   const beforeScrollTop = log ? log.scrollTop : 0;
-  // Setting height to "auto" transiently shrinks the textarea and can clamp #story-log's
-  // scrollTop downward before the full height is restored; keep the scroll position intact.
+  // Setting height to "auto" transiently shrinks the textarea, clamping #story-log.scrollTop downward before height is restored.
   textarea.style.height = "auto";
-  // `box-sizing: border-box` excludes the border from `height`, so add it
-  // back or the textarea overflows and grows its own scrollbar.
+  // scrollHeight excludes borders while border-box height includes them, so add border to prevent an inner scrollbar.
   const border = textarea.offsetHeight - textarea.clientHeight;
   textarea.style.height = textarea.scrollHeight + border + "px";
   if (log) {
@@ -30,11 +28,11 @@ function autoResizeTextarea(textarea) {
   }
 }
 
-// The edit lock sits on the root because a load morphs only its children.
 function storyLogRoot() {
   return document.getElementById("story-log");
 }
 
+// The edit lock sits on the root because a load morphs only its children.
 function lockEditing() {
   const root = storyLogRoot();
   if (root) root.setAttribute("data-editing-entry", "");
@@ -73,7 +71,6 @@ function showEditForm(id) {
   };
   const textSpan = entry.querySelector(".text");
 
-  // The save round-trips the original markdown.
   const rawText = entry.getAttribute("data-raw-text") || "";
   editState.text = textSpan.innerHTML;
 
@@ -153,8 +150,7 @@ function cancelEdit() {
   if (editBtn) editBtn.focus({ preventScroll: true });
 }
 
-// The lock of a done Save is released only once the screen shows the saved entry, so a
-// second editor cannot open on a stale textarea.
+// Wait for the morph before unlocking so a new editor cannot open while the old textarea is still in the DOM.
 function onEditSaved(event) {
   if (editState === null) return;
   const answer = requestAnswer(event);
@@ -169,7 +165,6 @@ function onEditSaved(event) {
   afterScreenShows(answer.stamp).then(unlockEditing);
 }
 
-// A restored swipe leaves no state signal.
 function announceSwipeRestore() {
   const notice = document.getElementById("restore-notice");
   if (!notice) return;
@@ -186,8 +181,6 @@ function onSwipeSwitched(event) {
   if (answer.outcome === "done") afterScreenShows(answer.stamp).then(announceSwipeRestore);
 }
 
-// The Delete control lives on the last entry, so the swap replaces the node that had
-// focus. The entry that becomes the last one carries the equivalent controls.
 function focusAfterLogDelete() {
   const entries = document.querySelectorAll("#story-log .log-entry[data-id]");
   const lastEntry = entries.length ? entries[entries.length - 1] : null;
@@ -206,15 +199,13 @@ function onMessageDeleted(event) {
   if (answer.outcome === "done") afterScreenShows(answer.stamp).then(focusAfterLogDelete);
 }
 
-// A load morphs the log in place, so a new entry would land below the fold.
 const STORY_LOG_BOTTOM_SLACK_PX = 8;
 let storyLogSwapStart = null;
 let storyLogPinnedToBottom = false;
 let storyLogLastFollowPosition = null;
 let storyLogLastScrollTop = null;
 
-// The attribute tells the stylesheet when the follow owns the log's position. It sits on
-// the root because a load morphs only its children.
+// CSS reads data-pinned-to-bottom on the root (the unmorphed scroll container) to toggle overflow-anchor.
 function setStoryLogPinnedToBottom(pinned) {
   storyLogPinnedToBottom = pinned;
   const root = storyLogRoot();
@@ -236,9 +227,7 @@ function storyLogCanScroll(log) {
   return log.scrollHeight > log.clientHeight;
 }
 
-// The log's box settles only once the layout around it has loaded, so a scroll
-// assignment in the swap or the next frame can clamp to the top of a log that does
-// not overflow yet.
+// Surrounding layout settles after the swap, so an immediate scroll assignment can clamp to 0 before the log overflows.
 const STORY_LOG_FOLLOW_TIMEOUT_MS = 1000;
 
 function storyLogWriteBottom(log) {
@@ -264,25 +253,19 @@ function followStoryLogBottom(log) {
   requestAnimationFrame(retry);
 }
 
-// The pin holds the answer of "at its end" from before the growth that follows it. A
-// check made when an image's event runs measures the log that the image already grew.
+// Pin state must be recorded on scroll before DOM growth, because image load and resize callbacks see the already-grown scrollHeight.
 function pinStoryLogToItsScrollPosition(evt) {
   const log = storyLogRoot();
   if (!log || evt.target !== log) return;
-  // A write of a follow reports itself as a scroll event, and an image can grow the log
-  // before that event runs: the equality keeps the pin that the follow set. It holds for
-  // that one event, so a player who later lands on the position of an old follow scrolls
-  // the log and does not pin it. A player who comes back to the end pins it again, even
-  // when the log has not grown.
+  // Programmatic scrollTop writes queue an async scroll event during which an image can grow
+  // scrollHeight; consume the saved offset once so returning to it later does not falsely pin.
   const writesTheFollow =
     storyLogLastFollowPosition !== null &&
     log.scrollTop === storyLogLastFollowPosition;
   storyLogLastFollowPosition = null;
   const atBottom = storyLogIsAtBottom(log);
   if (editState !== null) {
-    // Focusing #edit-textarea can synchronously scroll it into view and queue an async
-    // scroll event; ignore that one event when not at bottom so opening edit does not
-    // falsely unpin.
+    // Focusing #edit-textarea can synchronously scroll it into view and queue an async scroll event that would falsely unpin.
     const matchesFocusScroll =
       editState.focusScrollTop !== null &&
       log.scrollTop === editState.focusScrollTop;
@@ -294,8 +277,7 @@ function pinStoryLogToItsScrollPosition(evt) {
   }
   const wasPinned =
     editState !== null ? editState.pinnedToBottom : storyLogPinnedToBottom;
-  // Layout growth (such as narrowing the viewport) can fire a scroll event before
-  // ResizeObserver runs; keep pinned unless scrollTop actually moved upward past slack.
+  // Layout growth (e.g., narrowing the viewport) fires scroll before ResizeObserver runs; non-decreasing scrollTop is not a scroll-up.
   const keptByLayout =
     wasPinned &&
     storyLogLastScrollTop !== null &&
@@ -307,15 +289,12 @@ function pinStoryLogToItsScrollPosition(evt) {
   if (editState === null && pinned && !atBottom) returnStoryLogToItsBottom(log);
 }
 
-// A write that moves nothing raises no scroll event, so it would leave the follow position
-// armed for a later scroll of the player.
+// Skip subpixel writes that may raise no scroll event and leave storyLogLastFollowPosition armed.
 function returnStoryLogToItsBottom(log) {
   if (log.scrollHeight - log.scrollTop - log.clientHeight > 0.5) storyLogWriteBottom(log);
   else storyLogLastScrollTop = log.scrollTop;
 }
 
-// A picture of the World's author has no size until it loads or fails, so the log grows
-// after the follow of the swap has given up.
 function followStoryLogBottomWhenAnImageSettles(evt) {
   if (!storyLogPinnedToBottom || editState !== null) return;
   const image = evt.target;
@@ -364,9 +343,7 @@ document.addEventListener("screen:cleared", function () {
   unlockEditing();
 });
 
-// The ResizeObserver watches the log's box, which the Rewrite panel narrows without a
-// swap, and the Options dock, which changes the content height. It comes last so a
-// throw here cannot drop the listeners above.
+// Observe #options-dock separately because ResizeObserver on #story-log ignores child height changes.
 const storyLogRootElement = storyLogRoot();
 if (storyLogRootElement) {
   const keepBottom = function () {
