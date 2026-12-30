@@ -57,7 +57,7 @@ go run ./cmd/chronicler
 
 The server opens the last Game you had open. When no saved Game can open, it makes a new Game in `death_flag`.
 It keeps the database in `db/chronicler.sqlite` and creates the folder.
-Open `http://localhost:3000/` in a desktop browser, or `http://<host name>:3000/` from another computer on your network.
+Open `http://127.0.0.1:3000/` in a desktop browser, or `http://<host name>:3000/` from another computer on your network.
 
 The server has no login: anyone who can reach the port can play, change settings, and use your API keys to make calls.
 To accept connections from this computer only, start it with `-addr 127.0.0.1:3000`.
@@ -67,7 +67,7 @@ To accept connections from this computer only, start it with `-addr 127.0.0.1:30
 | Flag | Default | Purpose |
 | --- | --- | --- |
 | `-config` | empty | Path to a JSON Server config file. Explicitly passed CLI flags override values from the file. |
-| `-addr` | `:3000` | Address and port to listen on. `:3000` accepts connections from other computers. |
+| `-addr` | `0.0.0.0:3000` | Address and port to listen on. `0.0.0.0` accepts connections from other computers. |
 | `-storage-mode` | `sqlite` | Storage backend (`sqlite` or `browser`). |
 | `-data` | `data` | Folder containing authored Worlds, Characters, Personas, presets, `settings.json`, and `images/`. Overrides `data_dirs` from a Server config. |
 | `-db` | `db/chronicler.sqlite` | Path to the SQLite database file. Its folder is created when missing. |

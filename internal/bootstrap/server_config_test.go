@@ -24,7 +24,7 @@ func TestExampleServerConfigLoadsAndValidates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadServerConfig(%s): %v", examplePath, err)
 	}
-	if cfg.Addr != ":3000" {
+	if cfg.Addr != "0.0.0.0:3000" {
 		t.Errorf("Addr = %q, want :3000", cfg.Addr)
 	}
 	if cfg.StorageMode != bootstrap.StorageSQLite {
@@ -102,7 +102,7 @@ func TestLoadServerConfigResolvesRelativePathsFromCWD(t *testing.T) {
 func TestStartWithoutServerConfigBehavesAsBefore(t *testing.T) {
 	t.Parallel()
 	defaults := bootstrap.DefaultConfig()
-	if defaults.Addr != ":3000" || defaults.StorageMode != bootstrap.StorageSQLite ||
+	if defaults.Addr != "0.0.0.0:3000" || defaults.StorageMode != bootstrap.StorageSQLite ||
 		!slices.Equal(defaults.DataDirs, []string{"data"}) || defaults.DBPath != "db/chronicler.sqlite" ||
 		defaults.World != "" || defaults.Persona != "leon_blackwood" ||
 		defaults.StorePrompts == nil || !*defaults.StorePrompts {

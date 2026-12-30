@@ -1,5 +1,5 @@
 {
-  "address": ":3000",
+  "address": "127.0.0.1:3000",
   "storage_mode": "sqlite",
   "database": "db/chronicler.sqlite",
   "data_dirs": [

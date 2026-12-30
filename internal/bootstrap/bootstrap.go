@@ -59,7 +59,7 @@ type Config struct {
 func DefaultConfig() Config {
 	storePrompts := true
 	return Config{
-		Addr: ":3000", StorageMode: StorageSQLite,
+		Addr: "0.0.0.0:3000", StorageMode: StorageSQLite,
 		DataDirs: []string{"data"}, DBPath: "db/chronicler.sqlite",
 		World: "", Persona: "leon_blackwood", StorePrompts: &storePrompts,
 	}
