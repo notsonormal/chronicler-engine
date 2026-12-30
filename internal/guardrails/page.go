@@ -146,8 +146,9 @@ func draftsIn(part, markup string) []string {
 			_, formKeeps = tag.Attr("data-keeps-typing")
 		}
 		// Typing is sent only when the field loses focus, so a change trigger saves a choice alone.
-		// Text also needs a form that a load leaves alone until the server has the typing.
-		saved := formSaves && formKeeps || isChoice(tag) && (formSaves || savesOnChange(tag))
+		// Text also needs a form that a load leaves alone until the server has the typing. In such a
+		// form a choice may wait for a button.
+		saved := formSaves && formKeeps || isChoice(tag) && (formSaves || formKeeps || savesOnChange(tag))
 		if isControl(tag) && !holdsNoDraft(tag) && !saved {
 			out = append(out, fmt.Sprintf("part %s: %s holds typing that a load of the part would erase: move it outside every [data-part]", part, describe(tag)))
 		}

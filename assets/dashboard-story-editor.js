@@ -2,6 +2,17 @@ document.addEventListener("input", function (evt) {
   if (evt.target.id === "story-find") findObjectives();
 });
 
+// What the head says is about the last edit, so it goes when the person moves on.
+document.addEventListener("click", function (evt) {
+  const link = evt.target.closest(".story-editor [data-worlds-sel]");
+  if (!link) return;
+  const editor = link.closest(".story-editor");
+  writeStoryNote(editor, "");
+  editor.querySelector(".story-saved").removeAttribute("data-saved");
+});
+
+let storyDeleted = false;
+
 document.body.addEventListener("htmx:beforeRequest", function (evt) {
   const element = evt.detail.elt;
   const editor = element.closest(".story-editor");
@@ -17,6 +28,7 @@ document.body.addEventListener("htmx:afterRequest", function (evt) {
   if (element.matches("[data-story-undo]")) {
     editor.querySelectorAll("[data-editing]").forEach((form) => form.removeAttribute("data-editing"));
   }
+  if (element.id === "story-delete") storyDeleted = true;
   if (editor.contains(element) || request.path.endsWith("/objectives")) {
     writeStoryNote(editor, plainResponseText(xhr.responseText));
   }
@@ -44,7 +56,7 @@ function findObjectives() {
   document.getElementById("story-find-none").hidden = found > 0 || goals.length === 0;
 }
 
-const SMALLEST_STORY_ZOOM = 0.72;
+const SMALLEST_STORY_ZOOM = 0.85;
 
 function fitStoryPicture() {
   const canvas = document.querySelector(".story-canvas");
@@ -72,6 +84,9 @@ document.addEventListener("screen:loaded", function (evt) {
   findObjectives();
   fitStoryPicture();
   showSelectedObjective();
+  // The pressed button went with the Objective, so the keyboard goes to the button that brings it back.
+  if (storyDeleted && !document.activeElement.closest(".story-editor")) document.getElementById("story-undo")?.focus();
+  storyDeleted = false;
 });
 
 window.addEventListener("resize", fitStoryPicture);

@@ -72,6 +72,10 @@ And the list has no "The run" and the pane shows where each Scenario starts
 Given the story editor is open on The PK Girl with "The run" selected and the cursor inside its text
 When the screen loads
 Then the cursor is where it was
+When the client picks an Objective to wait for, and the screen loads
+Then the pick is still there and nothing is saved
+When the client presses Add
+Then "The run" also waits for that Objective
 When the client loads the page again
 Then "The run" is still selected
 ```

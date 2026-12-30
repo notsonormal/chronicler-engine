@@ -197,7 +197,7 @@ func TestAFieldOfAnObjectiveSavesAlone(t *testing.T) {
 		{url.Values{"direction": {"Rain."}}, func() { want.Direction = "Rain." }},
 		{url.Values{"done_when": {"It is dry."}}, func() { want.DoneWhen, want.DoneBy = "It is dry.", "" }},
 		{url.Values{"list": {"needs"}}, func() { want.Needs = nil }},
-		{url.Values{"list": {"material"}, "material": {"", "old_song"}}, func() { want.Material = []ident.LoreKey{"old_song"} }},
+		{url.Values{"list": {"material"}, "add": {"old_song"}}, func() { want.Material = []ident.LoreKey{"old_song"} }},
 		{url.Values{"place": {""}}, func() { want.Place = "" }},
 	} {
 		mustPost(t, a, uri, step.form)
@@ -205,6 +205,10 @@ func TestAFieldOfAnObjectiveSavesAlone(t *testing.T) {
 		if got := keepObjective(t, a, "park"); fmt.Sprint(got) != fmt.Sprint(want) {
 			t.Errorf("after %v: %+v, want %+v", step.form, got, want)
 		}
+	}
+	note, _ := mustPost(t, a, uri, url.Values{"done_by": {"the_song"}})
+	if want := "The text of the old ending is gone. Undo brings it back."; note != want {
+		t.Errorf("note %q, want %q", note, want)
 	}
 	for _, form := range []url.Values{
 		{"name": {""}}, {"list": {"needs"}, "needs": {"dinner"}}, {"place": {"moon"}}, {"done_by": {"gone"}},
@@ -241,8 +245,10 @@ func TestUndoTakesBackTheLastEditOfTheWorld(t *testing.T) {
 	before := keepWorld(t, a)
 	mustPost(t, a, "/worlds/keep/objectives/park", url.Values{"name": {"The lake"}})
 	mustPost(t, a, "/worlds/keep/objectives/mall/delete", nil)
-	for range 2 {
-		mustPost(t, a, "/worlds/keep/undo", nil)
+	for _, want := range []string{"Undone: “The mall” is back.", "Undone: “The park” is as it was."} {
+		if note, _ := mustPost(t, a, "/worlds/keep/undo", nil); note != want {
+			t.Errorf("note %q, want %q", note, want)
+		}
 	}
 	if got := keepWorld(t, a); !reflect.DeepEqual(got, before) {
 		t.Errorf("after two undos: %+v, want %+v", got, before)

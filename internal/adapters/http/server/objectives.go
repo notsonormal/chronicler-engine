@@ -73,11 +73,12 @@ func (s *server) deleteObjective(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) undoWorld(w http.ResponseWriter, r *http.Request) {
 	worldKey := ident.WorldKey(r.PathValue("world_key"))
-	if err := s.Worlds.Undo(r.Context(), worldKey); err != nil {
+	edited, restored, err := s.Worlds.Undo(r.Context(), worldKey)
+	if err != nil {
 		s.writeSettingsError(w, r.Method, undoWorldWords, "", err, true)
 		return
 	}
-	s.writeStoryNote(w, r, worldKey, func(world.World) string { return "The last change is undone." })
+	s.writeStoryNote(w, r, worldKey, func(world.World) string { return views.UndoneNote(edited, restored) })
 }
 
 // writeStoryNote answers a saved edit with one line for the person, or with nothing.
@@ -120,7 +121,8 @@ func parseObjectiveSpot(form url.Values) (world.ObjectiveSpot, error) {
 }
 
 // Each field of the editor saves on its own, so a form without a field leaves it as it is. The
-// two lists name themselves in "list", because an empty list posts no value.
+// two lists name themselves in "list", because an empty list posts no value. The value in "add" goes
+// to the end of the list.
 func parseObjectiveEdit(form url.Values) world.ObjectiveEdit {
 	var edit world.ObjectiveEdit
 	if form.Has("name") {
@@ -140,9 +142,9 @@ func parseObjectiveEdit(form url.Values) world.ObjectiveEdit {
 	}
 	switch form.Get("list") {
 	case "needs":
-		edit.Needs = new(keysIn[ident.ObjectiveKey](form["needs"]))
+		edit.Needs = new(keysIn[ident.ObjectiveKey](append(form["needs"], form.Get("add"))))
 	case "material":
-		edit.Material = new(keysIn[ident.LoreKey](form["material"]))
+		edit.Material = new(keysIn[ident.LoreKey](append(form["material"], form.Get("add"))))
 	}
 	return edit
 }

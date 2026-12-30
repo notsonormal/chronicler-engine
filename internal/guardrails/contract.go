@@ -73,7 +73,7 @@ func DefaultFormContracts() []FormContract {
 	}
 	// Each field of the story editor is a form of its own, so it posts a part of what updateObjective reads.
 	objectiveField := func(form string, posts ...string) FormContract {
-		others := slices.DeleteFunc([]string{"name", "direction", "done_by", "done_when", "place", "list", "needs", "material"},
+		others := slices.DeleteFunc([]string{"name", "direction", "done_by", "done_when", "place", "list", "needs", "material", "add"},
 			func(field string) bool { return slices.Contains(posts, field) })
 		return FormContract{
 			File:     tmpl + "story_editor.html",
@@ -219,6 +219,9 @@ func DefaultFormContracts() []FormContract {
 		objectiveField("place", "place"),
 		objectiveField("needs", "list", "needs"),
 		objectiveField("material", "list", "material"),
+		// These two include the form of the list that they add to.
+		objectiveField("add-needs", "add"),
+		objectiveField("add-material", "add"),
 		{
 			File:     tmpl + "story_editor.html",
 			Marker:   `hx-post="{{.FormAction}}"`,

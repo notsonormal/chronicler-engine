@@ -35,6 +35,8 @@ type StoryChanges struct {
 	Scenarios []ident.ScenarioID
 	// Triggers are the deleted ones.
 	Triggers []Trigger
+	// EndingText is the DoneWhen that an ending by a Trigger replaced.
+	EndingText string
 }
 
 // AddObjective puts a new Objective into the story. Its key is made of name and tag, and never
@@ -89,6 +91,7 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (Story
 		return StoryChanges{}, objectiveMissing(key)
 	}
 	o := w.Objectives[i]
+	var changes StoryChanges
 	if edit.Name != nil {
 		if o.Name = strings.TrimSpace(*edit.Name); o.Name == "" {
 			return StoryChanges{}, errtext.New("Objective name cannot be empty.")
@@ -104,6 +107,7 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (Story
 		if err := w.checkEndsObjective(o, *edit.DoneBy); err != nil {
 			return StoryChanges{}, err
 		}
+		changes.EndingText = o.DoneWhen
 		o.DoneWhen, o.DoneBy = "", *edit.DoneBy
 	}
 	if edit.Place != nil {
@@ -120,7 +124,6 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (Story
 		}
 		o.Material = unique(*edit.Material)
 	}
-	var changes StoryChanges
 	if edit.Needs != nil {
 		needs, err := w.checkNeeds(o, *edit.Needs)
 		if err != nil {

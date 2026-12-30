@@ -26,6 +26,12 @@ func objectiveNames(t *testing.T, store ports.Store) string {
 	return strings.Join(names, ", ")
 }
 
+func undo(t *testing.T, worlds *catalogue.Worlds, key ident.WorldKey) error {
+	t.Helper()
+	_, _, err := worlds.Undo(t.Context(), key)
+	return err
+}
+
 func TestUndoTakesBackTheEditsOfEveryFormOneByOne(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -34,7 +40,7 @@ func TestUndoTakesBackTheEditsOfEveryFormOneByOne(t *testing.T) {
 	triggers, objectives := catalogue.NewTriggers(worlds), catalogue.NewObjectives(worlds)
 	first, err := store.World(ctx, "alpha")
 	memstore.WantOK(t, "World", err)
-	if worlds.CanUndo("alpha") || !errors.Is(worlds.Undo(ctx, "alpha"), errtext.ErrInvalidInput) {
+	if worlds.CanUndo("alpha") || !errors.Is(undo(t, worlds, "alpha"), errtext.ErrInvalidInput) {
 		t.Error("a World without edits must have nothing to undo")
 	}
 
@@ -54,7 +60,7 @@ func TestUndoTakesBackTheEditsOfEveryFormOneByOne(t *testing.T) {
 		t.Errorf("Update of a missing Objective: %v", err)
 	}
 
-	memstore.WantOK(t, "Undo the delete", worlds.Undo(ctx, "alpha"))
+	memstore.WantOK(t, "Undo the delete", undo(t, worlds, "alpha"))
 	if got := objectiveNames(t, store); !strings.HasSuffix(got, "The gallery") {
 		t.Errorf("after the first Undo: %q", got)
 	}
@@ -62,7 +68,7 @@ func TestUndoTakesBackTheEditsOfEveryFormOneByOne(t *testing.T) {
 	_, err = objectives.Update(ctx, "alpha", key, world.ObjectiveEdit{Name: &gallery})
 	memstore.WantOK(t, "Update without a change", err)
 	for range 3 {
-		memstore.WantOK(t, "Undo", worlds.Undo(ctx, "alpha"))
+		memstore.WantOK(t, "Undo", undo(t, worlds, "alpha"))
 	}
 	if worlds.CanUndo("alpha") {
 		t.Error("every edit is taken back, and there is still something to undo")
@@ -90,7 +96,7 @@ func TestUndoKeepsTheLastFiftyVersionsAndForgetsADeletedWorld(t *testing.T) {
 	}
 	undone := 0
 	for ; worlds.CanUndo("mine"); undone++ {
-		memstore.WantOK(t, "Undo", worlds.Undo(ctx, "mine"))
+		memstore.WantOK(t, "Undo", undo(t, worlds, "mine"))
 	}
 	if undone != 50 || name() != "Mine 9" {
 		t.Errorf("%d versions, the oldest is %q", undone, name())
@@ -101,5 +107,32 @@ func TestUndoKeepsTheLastFiftyVersionsAndForgetsADeletedWorld(t *testing.T) {
 	memstore.WantOK(t, "Create", worlds.Create(ctx, world.WorldMeta{Key: "mine", Name: "Other"}))
 	if worlds.CanUndo(ident.WorldKey("mine")) {
 		t.Error("Undo would bring a deleted World back over a new one")
+	}
+}
+
+func TestUndoBringsBackTheImagesThatTheEditDropped(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := openTestStore(t, memstore.DefaultShipped())
+	worlds := catalogue.NewWorlds(store)
+	img := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nhall"))
+	memstore.WantOK(t, "PutImage", store.PutImage(ctx, img))
+	withImage := func(path string) world.WorldMeta {
+		return world.WorldMeta{Name: "Mine", Map: world.Map{Regions: []world.Region{{
+			ID: "house", Name: "House", Rooms: []world.Room{{ID: "hall", Name: "Hall", ImagePath: path}},
+		}}}}
+	}
+	first := withImage(catalogue.PathFor(img.Hash))
+	first.Key = "mine"
+	memstore.WantOK(t, "Create", worlds.Create(ctx, first))
+	memstore.WantOK(t, "Update", worlds.Update(ctx, "mine", withImage("")))
+	if _, err := store.Image(ctx, img.Hash); !errors.Is(err, errtext.ErrNotFound) {
+		t.Fatalf("an image that nothing shows must be gone: %v", err)
+	}
+	memstore.WantOK(t, "Undo", undo(t, worlds, "mine"))
+	got, err := store.Image(ctx, img.Hash)
+	memstore.WantOK(t, "Image", err)
+	if !reflect.DeepEqual(got, img) {
+		t.Errorf("Undo brought back %+v", got)
 	}
 }

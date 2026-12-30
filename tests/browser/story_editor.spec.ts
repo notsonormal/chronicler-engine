@@ -50,6 +50,7 @@ test("a person adds an Objective from the picture, fills it in, and undoes a del
   await page.locator("#story-delete").click();
   await expect(inList(page, "hide_in_the_lab")).toHaveCount(0);
   await expect(note(page)).toHaveAttribute("data-note", /“The rescue” now waits for “The run”/);
+  await expect(undo(page)).toBeFocused();
   await undo(page).click();
   await inList(page, "hide_in_the_lab").click();
   await expect(field(page, "direction", "hide_in_the_lab")).toHaveValue("They hide.");
@@ -144,6 +145,15 @@ test("the selected Objective and the cursor stay through a load", async ({ page,
   await askNow(page);
   await expect(text).toBeFocused();
   expect(await text.evaluate((area: HTMLTextAreaElement) => area.selectionStart)).toBe(5);
+  const pick = page.locator("#story-add-needs-the_run select");
+  await pick.selectOption("the_helicopter");
+  await askNow(page);
+  await expect(pick).toHaveValue("the_helicopter");
+  await expect(undo(page)).toBeDisabled();
+  await page.locator("#story-add-needs-the_run button").press("Enter");
+  await expect(page.locator('#story-needs-the_run input[value="the_helicopter"]')).toBeChecked();
+  await expect(page.locator('#story-needs-the_run input[value="the_small_window"]')).toBeChecked();
+  await expect(pick).toHaveValue("");
   await page.reload();
   await expect(field(page, "name", "the_run")).toHaveValue("The run");
 });

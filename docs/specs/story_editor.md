@@ -71,6 +71,8 @@ When the client POST only its direction
 Then only its direction changes
 When the client POST what has happened by its end
 Then its Event no longer ends it
+When the client POST that Event as its ending again
+Then the response says that the text of the old ending is gone
 When the client POST an empty list of needs
 Then it needs nothing, and its other fields stay
 When the client POST an empty name, a need that already waits for it, or an unknown place
@@ -94,7 +96,8 @@ Then the response is a 400 that names both Objectives, and the World does not ch
 ```gherkin
 Given a World with one edited and one deleted Objective
 When the client POST /worlds/{key}/undo twice
-Then the World is as it was before the two edits
+Then each response names the Objective that is back or changed
+And the World is as it was before the two edits
 When the client POST /worlds/{key}/undo again
 Then the response is a 400 that says "The last change was not undone: There is nothing to undo."
 ```

@@ -264,6 +264,18 @@ func TestAnObjectiveAddedBesideOneThatEndedNeverStarts(t *testing.T) {
 	}
 }
 
+func TestAnObjectiveAddedBesideACurrentOneStartsWhenAnotherBranchHasEnded(t *testing.T) {
+	t.Parallel()
+	branches := append(storyOfThree(), world.Objective{Key: "side", DoneWhen: "Seen.", Needs: []ident.ObjectiveKey{"a"}})
+	state := startAt(objectiveWorld(branches), "b")
+	state.Objectives["side"] = story.ObjectiveState{Status: story.ObjectiveDone}
+	after := objectiveWorld(append(branches, world.Objective{Key: "detour", DoneWhen: "Seen.", Needs: []ident.ObjectiveKey{"a"}}))
+	out := applyAt(t, rules.KindNarration, state, "", after, 2)
+	if got := statusOf(out.State, "detour"); got != story.ObjectiveCurrent {
+		t.Errorf("%q", got)
+	}
+}
+
 func TestAnUndoneDeleteThatTheGameHasPassedStaysOver(t *testing.T) {
 	t.Parallel()
 	whole := objectiveWorld(storyOfThree())

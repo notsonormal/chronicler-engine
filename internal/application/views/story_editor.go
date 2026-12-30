@@ -2,6 +2,7 @@ package views
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -108,6 +109,8 @@ type ObjectiveForm struct {
 	Material        []ChoiceOption
 	MaterialOptions []ChoiceOption
 	Triggers        []StoryTrigger
+	// TriggersSelection opens the World's Triggers in the tree.
+	TriggersSelection string
 }
 
 type PlaceOptionGroup struct {
@@ -358,6 +361,7 @@ func objectiveForm(entry preparedWorld, o world.Objective) *ObjectiveForm {
 		Key: string(o.Key), Name: o.DisplayName(), SaveURL: base, DeleteURL: base + "/delete", NewURL: newObjectiveURL(w.Key, o.Key),
 		Direction: o.Direction, EndsByStory: doneBy == "", DoneWhen: o.DoneWhen,
 		HasMap: len(w.Map.Rooms()) > 0, NoPlace: o.Place == "",
+		TriggersSelection: groupSelectionsFor(w.Key).Triggers,
 	}
 	form.Endings = []ChoiceOption{{Label: "When something has happened", Selected: doneBy == ""}}
 	for _, tr := range w.Triggers {
@@ -500,7 +504,39 @@ func AddedNote(w world.World, key ident.ObjectiveKey, changes world.StoryChanges
 }
 
 func EditedNote(w world.World, changes world.StoryChanges) string {
-	return strings.TrimSpace(startsNote(w, changes))
+	note := startsNote(w, changes)
+	if changes.EndingText != "" {
+		note = "The text of the old ending is gone. Undo brings it back." + note
+	}
+	return strings.TrimSpace(note)
+}
+
+// UndoneNote says which Objectives an Undo changed.
+func UndoneNote(edited, restored world.World) string {
+	var back, gone, changed []string
+	for _, o := range restored.Objectives {
+		name := "“" + o.DisplayName() + "”"
+		if was, ok := edited.Objective(o.Key); !ok {
+			back = append(back, name)
+		} else if !reflect.DeepEqual(was, o) {
+			changed = append(changed, name)
+		}
+	}
+	for _, o := range edited.Objectives {
+		if _, ok := restored.Objective(o.Key); !ok {
+			gone = append(gone, "“"+o.DisplayName()+"”")
+		}
+	}
+	switch {
+	case len(back) > 0:
+		return "Undone: " + andList(back) + verb(len(back), " is back.", " are back.")
+	case len(gone) > 0:
+		return "Undone: " + andList(gone) + verb(len(gone), " is gone again.", " are gone again.")
+	case len(changed) > 0:
+		return "Undone: " + andList(changed) + verb(len(changed), " is as it was.", " are as they were.")
+	default:
+		return "Undone: the last change outside the Objectives."
+	}
 }
 
 func DeletedNote(w world.World, gone world.Objective, changes world.StoryChanges) string {
