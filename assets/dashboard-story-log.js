@@ -355,5 +355,6 @@ if (storyLogRootElement) {
   };
   const observer = new ResizeObserver(keepBottom);
   observer.observe(storyLogRootElement);
-  observer.observe(storyLogRootElement.querySelector("#options-dock"));
+  const optionsDock = storyLogRootElement.querySelector("#options-dock");
+  if (optionsDock) observer.observe(optionsDock);
 }
