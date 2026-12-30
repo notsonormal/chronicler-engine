@@ -21,10 +21,10 @@ func migrationsGroup() group {
 	return group{
 		Name: "migrations",
 		Scenarios: []scenario{
-			{Name: "contiguous_immutable_ddl_only", Covers: "S1", Run: testMigrationsContract},
-			{Name: "step_by_step_and_incremental_resume", Covers: "S2", Run: testMigrationsStepAndResume},
-			{Name: "schema_too_new_no_mutation_or_sidecars", Covers: "S2", Run: testSchemaTooNew},
-			{Name: "wal_foreign_keys_and_bad_paths", Covers: "S3,S4", Run: testWALAndBadPaths},
+			{Name: "contiguous_immutable_ddl_only", Run: testMigrationsContract},
+			{Name: "step_by_step_and_incremental_resume", Run: testMigrationsStepAndResume},
+			{Name: "schema_too_new_no_mutation_or_sidecars", Run: testSchemaTooNew},
+			{Name: "wal_foreign_keys_and_bad_paths", Run: testWALAndBadPaths},
 		},
 	}
 }
