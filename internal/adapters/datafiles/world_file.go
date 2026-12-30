@@ -148,57 +148,17 @@ func (WorldFileCodec) DecodeWorldFile(raw []byte) (catalogue.WorldFile, error) {
 		return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("the zip has too many files (maximum %d)", catalogue.MaxWorldZipEntries))
 	}
 
+	entries, err := checkWorldZipEntries(zr.File)
+	if err != nil {
+		return catalogue.WorldFile{}, err
+	}
 	memFS := fstest.MapFS{}
-	seen := make(map[string]bool, len(zr.File))
-	totalUnpacked := 0
-
-	for _, f := range zr.File {
-		if f.Mode()&fs.ModeSymlink != 0 {
-			return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("unsafe link entry %q in World file", f.Name))
-		}
-		isDir := f.FileInfo().IsDir() || strings.HasSuffix(f.Name, "/")
-		cleanName, ok := safeZipEntryPath(f.Name, isDir)
-		if !ok {
-			return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("unsafe path %q in World file", f.Name))
-		}
-		if isDir {
-			continue
-		}
-		if seen[cleanName] {
-			return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("duplicate file %q in World file", cleanName))
-		}
-		seen[cleanName] = true
-
-		entryMax := catalogue.MaxWorldJSONEntryBytes
-		if strings.HasPrefix(cleanName, "images/") {
-			entryMax = catalogue.MaxPortraitBytes
-		}
-		remaining := catalogue.MaxWorldUnpackedBytes - totalUnpacked
-		if f.UncompressedSize64 > uint64(entryMax) {
-			return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("file %q exceeds the %d MB entry limit", cleanName, entryMax/(1024*1024)))
-		}
-		if f.UncompressedSize64 > uint64(remaining) {
-			return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("unpacked World file exceeds the %d MB size limit", catalogue.MaxWorldUnpackedBytes/(1024*1024)))
-		}
-
-		limit := min(entryMax, remaining)
-		rc, err := f.Open()
+	for _, f := range entries {
+		data, err := unpackZipEntry(f)
 		if err != nil {
 			return catalogue.WorldFile{}, invalidWorldFile("the zip is damaged")
 		}
-		data, readErr := io.ReadAll(io.LimitReader(rc, int64(limit)+1))
-		closeErr := rc.Close()
-		if readErr != nil || closeErr != nil {
-			return catalogue.WorldFile{}, invalidWorldFile("the zip is damaged")
-		}
-		if len(data) > limit {
-			if len(data) > entryMax {
-				return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("file %q exceeds the %d MB entry limit", cleanName, entryMax/(1024*1024)))
-			}
-			return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("unpacked World file exceeds the %d MB size limit", catalogue.MaxWorldUnpackedBytes/(1024*1024)))
-		}
-		totalUnpacked += len(data)
-		memFS[cleanName] = &fstest.MapFile{Data: data}
+		memFS[f.Name] = &fstest.MapFile{Data: data}
 	}
 
 	fmtRaw, err := fs.ReadFile(memFS, "format.json")
@@ -257,6 +217,55 @@ func (WorldFileCodec) DecodeWorldFile(raw []byte) (catalogue.WorldFile, error) {
 	}, nil
 }
 
+// checkWorldZipEntries returns the file entries, and refuses an unsafe or oversized zip before any
+// entry is unpacked into memory.
+func checkWorldZipEntries(files []*zip.File) ([]*zip.File, error) {
+	entries := make([]*zip.File, 0, len(files))
+	seen := make(map[string]bool, len(files))
+	var totalUnpacked uint64
+	for _, f := range files {
+		if f.Mode()&fs.ModeSymlink != 0 {
+			return nil, invalidWorldFile(fmt.Sprintf("unsafe link entry %q in World file", f.Name))
+		}
+		isDir := f.FileInfo().IsDir() || strings.HasSuffix(f.Name, "/")
+		if !isSafeZipEntryPath(f.Name, isDir) {
+			return nil, invalidWorldFile(fmt.Sprintf("unsafe path %q in World file", f.Name))
+		}
+		if isDir {
+			continue
+		}
+		if seen[f.Name] {
+			return nil, invalidWorldFile(fmt.Sprintf("duplicate file %q in World file", f.Name))
+		}
+		seen[f.Name] = true
+
+		entryMax := catalogue.MaxWorldJSONEntryBytes
+		if strings.HasPrefix(f.Name, "images/") {
+			entryMax = catalogue.MaxPortraitBytes
+		}
+		if f.UncompressedSize64 > uint64(entryMax) {
+			return nil, invalidWorldFile(fmt.Sprintf("file %q exceeds the %d MB entry limit", f.Name, entryMax/(1024*1024)))
+		}
+		totalUnpacked += f.UncompressedSize64
+		if totalUnpacked > catalogue.MaxWorldUnpackedBytes {
+			return nil, invalidWorldFile(fmt.Sprintf("unpacked World file exceeds the %d MB size limit", catalogue.MaxWorldUnpackedBytes/(1024*1024)))
+		}
+		entries = append(entries, f)
+	}
+	return entries, nil
+}
+
+// unpackZipEntry needs no size limit of its own: archive/zip fails an entry that unpacks to more
+// than its listed size.
+func unpackZipEntry(f *zip.File) ([]byte, error) {
+	rc, err := f.Open()
+	if err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(rc)
+	return data, errors.Join(err, rc.Close())
+}
+
 func validateWorldFileLayout(memFS fstest.MapFS, worldKey string) error {
 	var m manifest
 	if err := readJSON(memFS, path.Join("worlds", worldKey, "world.json"), &m); err != nil {
@@ -289,27 +298,24 @@ func validateWorldFileLayout(memFS fstest.MapFS, worldKey string) error {
 	return nil
 }
 
-func safeZipEntryPath(name string, isDir bool) (string, bool) {
+func isSafeZipEntryPath(name string, isDir bool) bool {
 	if name == "" || strings.HasPrefix(name, "/") || strings.ContainsRune(name, '\\') ||
 		strings.ContainsRune(name, '\x00') || strings.Contains(name, "//") {
-		return "", false
+		return false
 	}
 	trimmed := name
 	if isDir {
 		trimmed = strings.TrimSuffix(trimmed, "/")
 		if trimmed == "" {
-			return "", false
+			return false
 		}
 	}
 	for _, seg := range strings.Split(trimmed, "/") {
 		if seg == "" || seg == "." || seg == ".." {
-			return "", false
+			return false
 		}
 	}
-	if !fs.ValidPath(trimmed) {
-		return "", false
-	}
-	return trimmed, true
+	return fs.ValidPath(trimmed)
 }
 
 func invalidWorldFile(msg string) error {

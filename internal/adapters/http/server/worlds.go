@@ -123,7 +123,14 @@ func (s *server) importWorldForm(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *server) importWorld(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, int64(catalogue.MaxWorldFileBytes)+64*1024)
+	const maxBody = int64(catalogue.MaxWorldFileBytes) + 64*1024
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+	if r.ContentLength > maxBody {
+		// Read the body without keeping it: a browser that is still sending may not show the answer.
+		_, _ = io.Copy(io.Discard, r.Body)
+		s.writeWorldImportTooLarge(w)
+		return
+	}
 	mr, err := r.MultipartReader()
 	if err != nil {
 		s.writeWorldImportReadError(w, err)
