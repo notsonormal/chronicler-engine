@@ -24,7 +24,6 @@ func (e *Engine) Stop(ctx context.Context, ref jobspec.GameRef) jobspec.Reply {
 		if err := tx.SetFailure(ctx, g.id, nil); err != nil {
 			return err
 		}
-		// R19: the dock shows the previous set again, with no Options failure.
 		return tx.SetDock(ctx, g.id, jobspec.Dock{Offered: dock.Offered})
 	})
 	if err != nil {
@@ -64,7 +63,6 @@ func (e *Engine) Reset(ctx context.Context, ref jobspec.GameRef) (jobspec.Reply,
 	return e.answer(), into
 }
 
-// SwitchGame sets the stored initial Game pointer to an existing Game. Running Jobs go on (R23c, R30).
 func (e *Engine) SwitchGame(ctx context.Context, game jobspec.GameID) jobspec.Reply {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -80,7 +78,6 @@ func (e *Engine) SwitchGame(ctx context.Context, game jobspec.GameID) jobspec.Re
 	return e.answer()
 }
 
-// RemoveGame deletes a stored Game unless it is open in requester; its Jobs and run end (R26, R30).
 func (e *Engine) RemoveGame(ctx context.Context, requester jobspec.GameRef, game jobspec.GameID) jobspec.Reply {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -109,8 +106,6 @@ func (e *Engine) RemoveGame(ctx context.Context, requester jobspec.GameRef, game
 	return e.answer()
 }
 
-// Runs fn under e.mu and emits Create while holding e.mu, serializing creation with every other
-// request (reset.md I.1).
 func (e *Engine) HoldGameCreate(fn func() (jobspec.GameID, error)) (jobspec.GameID, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -122,8 +117,6 @@ func (e *Engine) HoldGameCreate(fn func() (jobspec.GameID, error)) (jobspec.Game
 	return id, nil
 }
 
-// HoldGameExport runs fn under e.mu when id is not busy; if a Job or Autoplay run holds id, it
-// returns busy=true without invoking fn.
 func (e *Engine) HoldGameExport(id jobspec.GameID, fn func() error) (busy bool, err error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()

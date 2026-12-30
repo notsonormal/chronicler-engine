@@ -1,6 +1,3 @@
-// Package httpkit holds the rules that every route of the server shares: the two-line body
-// of a refused request, the revision stamp on each POST answer, the refusal of a request
-// from another site, and the guard of a route that acts on a named or initial Game.
 package httpkit
 
 import (
@@ -32,7 +29,6 @@ type requestLogCarrier interface {
 	RequestLog() *RequestLog
 }
 
-// Returns nil when no RequestLog carrier wraps w.
 func RequestLogFor(w http.ResponseWriter) *RequestLog {
 	for w != nil {
 		if c, ok := w.(requestLogCarrier); ok {

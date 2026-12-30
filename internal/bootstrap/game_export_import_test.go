@@ -28,7 +28,6 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 	t.Parallel()
 	ctx := context.Background()
 
-	// Prepare source data dir with Mock connections + a secret API key to verify byte-scan exclusion.
 	srcDataDir := t.TempDir()
 	for _, sub := range []string{"worlds", "characters", "personas", "prompt_presets", "images"} {
 		abs, err := filepath.Abs(filepath.Join("../../data", sub))
@@ -79,7 +78,6 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 		}
 	}()
 
-	// Upload a custom character portrait in the_pk_girl so an uploaded image is bundled.
 	pngBytes := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde")
 	var charBody bytes.Buffer
 	mw := multipart.NewWriter(&charBody)
@@ -104,7 +102,6 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 		t.Fatal("failed to add character with uploaded image")
 	}
 
-	// Play multiple Actions, Retry, Edit, Rewrite chat, and Game settings update.
 	for _, cmd := range []string{"look around the mall", "check the shop window"} {
 		req := httptest.NewRequest("POST", "/action", strings.NewReader(url.Values{"command": {cmd}}.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -123,7 +120,6 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 	lastMsgID := preRec.Story[len(preRec.Story)-1].ID
 	editMsgID := preRec.Story[1].ID
 
-	// Retry (creates a second Swipe on the last Message).
 	retryReq := httptest.NewRequest("POST", "/swipe/new", strings.NewReader(url.Values{"message": {fmt.Sprint(lastMsgID)}}.Encode()))
 	retryReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if rec := httptest.NewRecorder(); func() int { srcApp.Handler.ServeHTTP(rec, retryReq); return rec.Code }() != http.StatusOK {
@@ -131,14 +127,12 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 	}
 	waitIdle(ctx, t, srcApp, srcSig, srcApp.Game)
 
-	// Edit an earlier Message.
 	editReq := httptest.NewRequest("POST", "/history/"+fmt.Sprint(editMsgID), strings.NewReader(url.Values{"text": {"look slowly around the mall"}}.Encode()))
 	editReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if rec := httptest.NewRecorder(); func() int { srcApp.Handler.ServeHTTP(rec, editReq); return rec.Code }() != http.StatusOK {
 		t.Fatalf("POST /history/%d failed: %s", editMsgID, rec.Body)
 	}
 
-	// Add a Rewrite chat request and generated Draft.
 	rwReq := httptest.NewRequest("POST", "/rewrite", strings.NewReader(url.Values{"message": {fmt.Sprint(lastMsgID)}, "request": {"make it sharper"}}.Encode()))
 	rwReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if rec := httptest.NewRecorder(); func() int { srcApp.Handler.ServeHTTP(rec, rwReq); return rec.Code }() != http.StatusOK {
@@ -146,7 +140,6 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 	}
 	waitIdle(ctx, t, srcApp, srcSig, srcApp.Game)
 
-	// Update Game settings (Display name, Author's Note, Allow Room change).
 	setForm := url.Values{
 		"display_name":              {"Mall Investigation"},
 		"narrator_mode":             {string(preRec.Game.Settings.NarratorMode)},
@@ -169,7 +162,6 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 		t.Fatalf("POST /games/%d/settings failed: %s", srcApp.Game, rec.Body)
 	}
 
-	// Ensure fired Triggers, Memory entries, and Card changes are also populated in SQLite before export.
 	_ = srcApp.Close()
 	srcClosed = true
 	seedRichSQLiteSubRecords(ctx, t, srcDataDir, srcDB, srcApp.Game)
@@ -181,7 +173,6 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 	}
 	srcClosed = false
 
-	// Export the Game from SQLite.
 	expRec := httptest.NewRecorder()
 	srcApp.Handler.ServeHTTP(expRec, httptest.NewRequest("GET", fmt.Sprintf("/games/%d/export", srcApp.Game), nil))
 	if expRec.Code != http.StatusOK {
@@ -189,7 +180,6 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 	}
 	rawZip := expRec.Body.Bytes()
 
-	// Byte-scan raw zip and every unpacked entry for the secret API key and Mock prompts.
 	if bytes.Contains(rawZip, []byte(secretAPIKey)) || bytes.Contains(rawZip, []byte("MockNarration")) {
 		t.Fatal("exported zip raw bytes leaked API key or LLM messages")
 	}
@@ -213,7 +203,6 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 		}
 	}
 
-	// Import onto a fresh SQLite install with no shipped the_pk_girl World.
 	dstDB := filepath.Join(t.TempDir(), "fresh.sqlite")
 	dstDataDir := minimalEmptyDataDir(t)
 	dstSig := newStepSignal()
@@ -260,7 +249,6 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 		t.Fatalf("unexpected X-Game header %q", impRec.Header().Get("X-Game"))
 	}
 
-	// Send the exact same next Action in both apps and compare the recorded RawRequest bytes!
 	const nextAction = "open the glass door"
 	sendNext := func(app *bootstrap.App, sig *stepSignal, gid ident.GameID) {
 		req := httptest.NewRequest("POST", "/action", strings.NewReader(url.Values{"command": {nextAction}}.Encode()))

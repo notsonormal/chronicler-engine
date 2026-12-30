@@ -1,6 +1,3 @@
-// Package harness is the application wired on memory, for the server scenario tests: the
-// real handlers, Job engine and views on memstore and the scripted model. A scenario test
-// calls ServeHTTP and reads the answers, with no socket and no SQLite.
 package harness
 
 import (
@@ -39,8 +36,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
 )
 
-// A fixed moment that moves on with the time of the process, from NewClock. The zero Clock
-// does not move. Under synctest that time is fake.
 type Clock struct{ start time.Time }
 
 func NewClock() Clock { return Clock{start: time.Now()} }
@@ -52,7 +47,6 @@ func (c Clock) Now() time.Time {
 	return Now.Add(time.Since(c.start))
 }
 
-// observer notifies Done and WaitLate without blocking or calling back into the engine.
 type observer struct {
 	mu      sync.Mutex
 	changed chan struct{}
@@ -78,24 +72,23 @@ func (o *observer) snapshot() (ch <-chan struct{}, late int) {
 }
 
 type App struct {
-	T          *testing.T
-	Handler    *server.Server
-	Ledger     *revision.Ledger
-	Games      *games.Service
-	Settings   *appsettings.Service
-	ConnTest   *appsettings.TestService
-	Presets    *presets.Service
-	Worlds     *catalogue.Worlds
-	Characters *catalogue.Characters
-	Personas   *catalogue.Personas
-	Triggers   *catalogue.Triggers
-	Images     *catalogue.Images
-	Engine     jobspec.Engine
-	Model      *mock.Model
-	Store      ports.Store
-	Faults     *Faults
-	Game       ident.GameID // the Game that New made; 0 with NoGame
-	// DataDirs holds ordered data folders; DataDirs[0] starts with images/a.png, served at /data/images/a.png.
+	T             *testing.T
+	Handler       *server.Server
+	Ledger        *revision.Ledger
+	Games         *games.Service
+	Settings      *appsettings.Service
+	ConnTest      *appsettings.TestService
+	Presets       *presets.Service
+	Worlds        *catalogue.Worlds
+	Characters    *catalogue.Characters
+	Personas      *catalogue.Personas
+	Triggers      *catalogue.Triggers
+	Images        *catalogue.Images
+	Engine        jobspec.Engine
+	Model         *mock.Model
+	Store         ports.Store
+	Faults        *Faults
+	Game          ident.GameID
 	DataDirs      []string
 	Env           map[string]string
 	obs           *observer
@@ -147,7 +140,6 @@ func WithGame(world ident.WorldKey, persona ident.PersonaKey) Option {
 	return func(o *options) { o.world, o.persona = world, persona }
 }
 
-// By default POST /action/check is disabled so tests do not spawn a harper-ls child process.
 func WithTextChecker(checker ports.TextChecker) Option {
 	return func(o *options) { o.textChecker = checker }
 }
@@ -185,7 +177,7 @@ func WithEnv(key, value string) Option {
 	}
 }
 
-// Call it inside a synctest bubble when the test runs a model call past a timeout.
+// Call inside synctest.Test when testing timeouts so Clock uses the bubble's fake clock.
 func New(t *testing.T, opts ...Option) *App {
 	t.Helper()
 	o := options{world: "tower", persona: "amy"}
@@ -310,7 +302,6 @@ func (a *App) Restart() {
 	a.wire()
 }
 
-// headers are name, value pairs.
 func (a *App) Get(path string, headers ...string) *httptest.ResponseRecorder {
 	a.T.Helper()
 	return a.do(httptest.NewRequest("GET", path, nil), headers)

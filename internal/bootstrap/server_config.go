@@ -12,18 +12,13 @@ import (
 	"strings"
 )
 
-// StorageMode names where an instance stores its runtime state.
 type StorageMode string
 
 const (
-	// StorageSQLite stores state on disk in SQLite.
-	StorageSQLite StorageMode = "sqlite"
-	// StorageBrowser keeps each visitor's state in memory and stores nothing on disk.
+	StorageSQLite  StorageMode = "sqlite"
 	StorageBrowser StorageMode = "browser"
 )
 
-// RequiresNetworkPassword reports whether this storage mode keeps server-side
-// state that requires a password when listening beyond loopback.
 func (m StorageMode) RequiresNetworkPassword() bool {
 	return m != StorageBrowser
 }
@@ -48,8 +43,7 @@ type serverConfigDTO struct {
 	StorePrompts                *bool     `json:"store_prompts"`
 }
 
-// LoadServerConfig reads and validates a JSON Server config at path. Relative
-// database and data_dirs paths stay relative to the current working directory.
+// Relative database and data_dirs paths stay relative to the current working directory.
 func LoadServerConfig(path string) (Config, error) {
 	if strings.TrimSpace(path) == "" {
 		return Config{}, fmt.Errorf("read server config %q: path must not be empty", path)
@@ -167,8 +161,6 @@ func LoadServerConfig(path string) (Config, error) {
 	return cfg, nil
 }
 
-// AppendDataDirs splits extraRaw using the OS path-list separator, cleans each non-empty
-// entry, and appends paths not already present in base (comparing normalized paths).
 func AppendDataDirs(base []string, extraRaw string) []string {
 	out := slices.Clone(base)
 	if strings.TrimSpace(extraRaw) == "" {

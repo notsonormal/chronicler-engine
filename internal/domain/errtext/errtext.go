@@ -1,5 +1,3 @@
-// Package errtext holds the errors that several layers share, and the helpers for the error text
-// that a player reads.
 package errtext
 
 import (
@@ -18,7 +16,6 @@ var (
 	ErrStorageLimit         = errors.New("in-memory storage limit reached")
 )
 
-// Error holds player-facing UI text formatted as capitalized sentences.
 type Error struct {
 	msg     string
 	wrapped error

@@ -200,8 +200,6 @@ func TestTwoServersRunFromTwoServerConfigsWithSeparateWorldsAndImages(t *testing
 	t.Parallel()
 	shippedMockDir := mockData(t)
 
-	// Extra private folder holding only a private World, Character, World Persona, and image
-	// (no settings.json, no prompt_presets/).
 	privatePNG := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0}
 	privateDir := writePrivateObsidianKeepDir(t, privatePNG)
 
@@ -716,7 +714,6 @@ func TestNonLoopbackStartupGuard(t *testing.T) {
 		}
 	}
 
-	// Password via Env allows non-loopback startup.
 	withPW := config(t)
 	withPW.Addr = "0.0.0.0:0"
 	withPW.DataDirs = []string{mockData(t)}
@@ -731,7 +728,6 @@ func TestNonLoopbackStartupGuard(t *testing.T) {
 		t.Fatalf("expected non-loopback server with password to start: %s", logOut)
 	}
 
-	// Browser storage mode exception passes the guard cleanly.
 	browserCfg := config(t)
 	browserCfg.Addr = "0.0.0.0:3000"
 	browserCfg.StorageMode = "browser"
@@ -740,7 +736,6 @@ func TestNonLoopbackStartupGuard(t *testing.T) {
 		t.Fatalf("ValidateNetworkGuard(browser mode) = %v, want nil", err)
 	}
 
-	// Explicit allow_unauthenticated_network: true in Server config loads and allows non-loopback startup.
 	cfgPath := filepath.Join(t.TempDir(), "allow-net.json")
 	writeJSONFile(t, cfgPath, map[string]any{
 		"address":                       "0.0.0.0:0",

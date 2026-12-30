@@ -1,5 +1,3 @@
-// Package visitors routes HTTP requests to isolated per-visitor engine instances
-// keyed by a hardened random cookie, enforcing capacity and idle eviction.
 package visitors
 
 import (
@@ -18,7 +16,6 @@ import (
 )
 
 const (
-	// VisitorCookieName holds the random per-visitor session identifier.
 	VisitorCookieName = "chronicler_visitor"
 
 	DefaultMaxVisitors = 64
@@ -26,16 +23,13 @@ const (
 	defaultReapEvery   = time.Minute
 )
 
-// Session is one isolated visitor engine instance.
 type Session struct {
 	Handler http.Handler
 	Close   func() error
 }
 
-// Factory constructs a fresh isolated visitor Session.
 type Factory func(ctx context.Context) (Session, error)
 
-// Config configures a visitor Manager.
 type Config struct {
 	Factory     Factory
 	MaxVisitors int
@@ -51,7 +45,6 @@ type visitorEntry struct {
 	inFlight int
 }
 
-// Manager maintains per-visitor sessions, capacity caps, and idle eviction.
 type Manager struct {
 	factory     Factory
 	maxVisitors int
@@ -68,7 +61,6 @@ type Manager struct {
 	wg       sync.WaitGroup
 }
 
-// New creates a Manager. Factory must be non-nil.
 func New(cfg Config) (*Manager, error) {
 	if cfg.Factory == nil {
 		return nil, errors.New("visitors: factory must not be nil")
@@ -100,7 +92,6 @@ func New(cfg Config) (*Manager, error) {
 	}, nil
 }
 
-// ActiveCount returns the number of live visitor sessions.
 func (m *Manager) ActiveCount() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -174,7 +165,6 @@ func (m *Manager) acquireVisitor(r *http.Request) (*visitorEntry, bool, error) {
 		}
 	}
 
-	// Reclaim any already-idle entries before enforcing the visitor cap.
 	toClose = append(toClose, m.drainExpiredLocked(now)...)
 	if len(m.visitors)+m.creating >= m.maxVisitors {
 		m.mu.Unlock()
@@ -238,8 +228,6 @@ func (m *Manager) releaseVisitor(entry *visitorEntry) {
 	m.wg.Done()
 }
 
-// EvictIdle removes and closes all visitor sessions that have no in-flight HTTP
-// requests and have been idle for at least IdleTTL. Returns the number evicted.
 func (m *Manager) EvictIdle() int {
 	now := m.now()
 	m.mu.Lock()
@@ -252,7 +240,6 @@ func (m *Manager) EvictIdle() int {
 	return len(expired)
 }
 
-// StartReaper periodically calls EvictIdle until ctx is cancelled or Close is called.
 func (m *Manager) StartReaper(ctx context.Context, interval time.Duration) {
 	if interval <= 0 {
 		interval = defaultReapEvery
@@ -275,8 +262,6 @@ func (m *Manager) StartReaper(ctx context.Context, interval time.Duration) {
 	}()
 }
 
-// Close stops accepting new visitors, stops the reaper, waits for in-flight HTTP
-// requests and factory calls to finish, and closes every active visitor session cleanly.
 func (m *Manager) Close() error {
 	m.stopOnce.Do(func() { close(m.stopCh) })
 	m.mu.Lock()

@@ -1,5 +1,3 @@
-// Package views builds the read models of the screen parts from the store and the job
-// engine. A read model holds data and no HTML, so a renderer is a pure function of it.
 package views
 
 import (
@@ -45,7 +43,6 @@ func NewReader(store ports.Store, engine jobspec.Engine) *Reader {
 	return &Reader{store: store, engine: engine}
 }
 
-// The environment reader supplies the API key availability warnings in Settings.
 func (r *Reader) WithEnv(env calls.Env) *Reader {
 	r.env = env
 	return r
@@ -106,8 +103,6 @@ type Header struct {
 	ShowLogout bool
 }
 
-// Falls back to a short line when there is no Game or it cannot be read, so the rest of the
-// screen still loads.
 func (r *Reader) Header(ctx context.Context, game *ident.GameID, missing bool) Header {
 	if game == nil {
 		if missing {
@@ -137,7 +132,7 @@ type Entry struct {
 	ID               ident.MessageID
 	Time             string
 	LogType          string
-	Text             string // Markdown source
+	Text             string
 	ShowsImages      bool
 	RoomHeader       string
 	EventHeader      string
@@ -153,8 +148,8 @@ type PendingInput struct {
 
 type StoryLog struct {
 	GameID           ident.GameID
-	WorldDescription string // Markdown source, empty for none
-	CurrentRoomName  string // empty when the last Message's Room is unknown
+	WorldDescription string
+	CurrentRoomName  string
 	AllowRoomChange  bool
 	Entries          []Entry
 	IsBusy           bool
@@ -374,10 +369,10 @@ func (r *Reader) Status(ctx context.Context, id ident.GameID) Status {
 type SendMode int
 
 const (
-	SendIdle     SendMode = iota
-	SendStop              // a Job holds Send: the Stop button alone
-	SendBoth              // a tail runs after Send freed: Send + Stop
-	SendAutoplay          // an Autoplay run holds the Game: disabled Send
+	SendIdle SendMode = iota
+	SendStop
+	SendBoth
+	SendAutoplay
 )
 
 func (r *Reader) SendMode(ctx context.Context, id ident.GameID) SendMode {
@@ -406,7 +401,6 @@ func (r *Reader) AutoplayStopShown(ctx context.Context, id ident.GameID) bool {
 	return r.status(ctx, id).State == jobspec.StatusAutoplay
 }
 
-// The newest call of a Role, as the failure banner and Settings panel read it.
 type RoleHealth struct {
 	Role         failure.Role
 	HasCalls     bool
@@ -430,7 +424,6 @@ func (h RoleHealth) Summary() string {
 	return b.String()
 }
 
-// Returns the health of every Role in failure.AllRoles order.
 func (r *Reader) RoleHealthAll(ctx context.Context) ([]RoleHealth, error) {
 	newest, err := r.store.NewestPerRole(ctx)
 	if err != nil {
@@ -449,8 +442,7 @@ func (r *Reader) RoleHealthAll(ctx context.Context) ([]RoleHealth, error) {
 	return all, nil
 }
 
-// Empty while no Role's newest call failed. When one failed, it lists every Role, so the
-// Details show the healthy ones too.
+// Lists every Role when any failed so Details show healthy Roles too.
 func (r *Reader) FailureBanner(ctx context.Context) ([]RoleHealth, error) {
 	all, err := r.RoleHealthAll(ctx)
 	if err != nil {

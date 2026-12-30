@@ -106,7 +106,6 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			}
 		}
 
-		// Verify Persona exists (after applying World/FreePersona in-batch) and fits World.
 		var resolvedPersona world.Persona
 		foundPersona := false
 		if freePersonaCopy != nil && freePersonaCopy.Key == imp.Game.PersonaKey {
@@ -133,7 +132,6 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			return false, fmt.Errorf("%w: persona %q, world %q", ports.ErrPersonaMismatch, imp.Game.PersonaKey, imp.Game.WorldKey)
 		}
 
-		// Check preset IDs, names, and Game settings preset bundle before any mutation.
 		batchPresetNames := make(map[preset.Type][]preset.Preset)
 		batchPresetsByID := make(map[ident.PresetID]preset.Preset, len(presetsCopy))
 		for _, pr := range presetsCopy {
@@ -156,7 +154,6 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			return false, err
 		}
 
-		// All checks passed; build the gameRec and enforce the storage limit before mutating state.
 		nextSeqs := s.games.Seqs
 		nextSeqs.Game++
 		gid = nextSeqs.Game

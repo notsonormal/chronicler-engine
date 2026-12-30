@@ -202,11 +202,9 @@ func TestMemoryCapEnforcementAndSharedShipped(t *testing.T) {
 		t.Fatalf("Story len = %d, want 1 after rollback", len(msgs))
 	}
 
-	// Deleting frees bytes so a later write fits.
 	testmem.WantOK(t, "DeleteImage", st.DeleteImage(ctx, smallImg.Hash))
 	testmem.WantOK(t, "PutImage after delete", st.PutImage(ctx, smallImg))
 
-	// ImportWorld, ImportGame, RecordCall, and ResetGame reject ErrStorageLimit atomically.
 	commits.Reset()
 	bigWorldImg := testmem.MakeImage(world.ImagePNG, bytes.Repeat([]byte{0x55}, 20*1024))
 	err = st.ImportWorld(ctx, ports.WorldImport{
@@ -260,7 +258,6 @@ func TestMemoryCapEnforcementAndSharedShipped(t *testing.T) {
 	testmem.WantErr(t, "RecordCall over cap", err, errtext.ErrStorageLimit)
 	testmem.AssertCommits(t, "RecordCall over cap", commits, 0)
 
-	// Tight cap where ResetGame would increase size.
 	tightSt, err := memstore.OpenWithConfig(memstore.Config{
 		Shipped:  cache,
 		MaxBytes: 10 * 1024,

@@ -25,8 +25,7 @@ type charKey struct {
 	id    ident.CharacterID
 }
 
-// ShippedCache holds immutable deep-copied shipped resources so multiple visitor stores
-// share one read-only copy without duplicating shipped data per visitor.
+// Shared read-only copy of shipped data so per-visitor stores do not duplicate it.
 type ShippedCache struct {
 	worlds          map[ident.WorldKey]world.World
 	chars           map[ident.WorldKey]map[ident.CharacterID]world.Character
@@ -36,8 +35,6 @@ type ShippedCache struct {
 	defaultSettings settings.Settings
 }
 
-// PrepareShipped validates DefaultSettings when present and deep-copies shipped data once
-// for read-only sharing across in-memory stores.
 func PrepareShipped(in ports.Shipped) (*ShippedCache, error) {
 	if def := in.DefaultSettings; !def.IsZero() {
 		if err := def.Check(); err != nil {
@@ -87,7 +84,7 @@ type memStore struct {
 	onCommit func()
 	maxBytes int64
 
-	// Shipped resources are immutable and never mutated after PrepareShipped.
+	// Shared read-only from ShippedCache; never mutated.
 	shippedWorlds   map[ident.WorldKey]world.World
 	shippedChars    map[ident.WorldKey]map[ident.CharacterID]world.Character
 	shippedPersonas map[ident.PersonaKey]world.Persona

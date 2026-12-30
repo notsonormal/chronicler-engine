@@ -841,7 +841,6 @@ func TestEmptyAPIKeyFieldKeepsStoredKeyOnEditAndFormTest(t *testing.T) {
 		t.Fatalf("form test APIKey = %+v, want %q", reqs, storedKey)
 	}
 
-	// Changing BaseURL on POST /connections/test with empty conn_api_key must not reuse the stored key.
 	testURLRec := a.Post("/connections/test", connForm(
 		"Kept", "mock", "mock-model-2",
 		"conn_id", "kept-conn",
@@ -855,7 +854,6 @@ func TestEmptyAPIKeyFieldKeepsStoredKeyOnEditAndFormTest(t *testing.T) {
 		t.Fatalf("form test with changed BaseURL sent APIKey = %q, want empty", reqs[len(reqs)-1].APIKey)
 	}
 
-	// Changing Provider on POST /connections/test with empty conn_api_key must not reuse the stored key.
 	testProvRec := a.Post("/connections/test", connForm(
 		"Kept", "openrouter", "openai/gpt-4o-mini",
 		"conn_id", "kept-conn",
@@ -867,7 +865,6 @@ func TestEmptyAPIKeyFieldKeepsStoredKeyOnEditAndFormTest(t *testing.T) {
 		t.Fatalf("changed Provider test unexpectedly called model: %d", len(a.Model.Requests()))
 	}
 
-	// Changing BaseURL on POST /connections/{id}/edit with empty conn_api_key clears stored APIKey.
 	postExpectEmpty200(t, a, "/connections/kept-conn/edit", connForm(
 		"Kept", "mock", "mock-model-2",
 		"conn_base_url", "https://other.example/v1",
@@ -876,7 +873,6 @@ func TestEmptyAPIKeyFieldKeepsStoredKeyOnEditAndFormTest(t *testing.T) {
 		t.Fatalf("after BaseURL change edit APIKey = %q, want empty", got.APIKey)
 	}
 
-	// Changing Provider on POST /connections/{id}/edit with empty conn_api_key clears stored APIKey.
 	cfg2 := singleConnSettings("prov-conn", "Prov", "mock-model")
 	cfg2.Connections[0].APIKey = storedKey
 	b := appWithSettings(t, cfg2, harness.NoGame())

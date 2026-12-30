@@ -7,7 +7,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// RouteScope declares whether a registered route checks X-Chronicler-Game and requires an active Game.
 type RouteScope string
 
 const (
@@ -29,7 +28,6 @@ type routeEntry struct {
 	globalHandler http.Handler
 }
 
-// Routes returns metadata for all registered HTTP routes.
 func Routes() []RouteInfo {
 	table := (&server{}).routeTable()
 	routes := make([]RouteInfo, 0, len(table))

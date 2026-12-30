@@ -161,7 +161,6 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 	}, nil
 }
 
-// A nil id builds the Add form; otherwise the Edit form for that Connection.
 func (r *Reader) ConnectionForm(ctx context.Context, id *ident.ConnectionID) (ConnectionForm, error) {
 	if id == nil {
 		return buildConnectionForm(nil), nil

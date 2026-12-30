@@ -61,7 +61,7 @@ func settingsFieldsFromForm(form url.Values) games.SettingsFields {
 	}
 }
 
-// Sets X-Game to the new Game id so the requesting tab navigates to it.
+// Returning X-Game switches the requesting tab to the new Game.
 func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 	if !s.parseForm(w, r, gameWords) {
 		return
@@ -136,7 +136,6 @@ func (s *server) deleteGame(w http.ResponseWriter, r *http.Request) {
 	s.writeReply(w, jobspec.GameRef{Kind: jobspec.NamesNothing}, deleteGameWords, rep)
 }
 
-// The fresh Game keeps the Display name and Game settings.
 func (s *server) resetGame(w http.ResponseWriter, r *http.Request, game ident.GameID) {
 	ref := gameRefOf(game)
 	rep, into := s.Engine.Reset(r.Context(), ref)

@@ -92,7 +92,6 @@ test("the Character portraits are at most 150 px, two in a row, and at most 96 p
   expect(Math.abs(phone.width - phone.height)).toBeLessThan(0.5);
 });
 
-/** Four present Characters make the portrait grid two rows. */
 function prepareFourCharacters(dir: string): void {
   const path = join(dir, "worlds/death_flag/world.json");
   const world = JSON.parse(readFileSync(path, "utf8"));
@@ -626,8 +625,6 @@ test("a Save of Game settings that a run holds looks disabled", needsLayout, asy
   await expect(save).toBeEnabled();
 });
 
-// Each form opens in the dialog at the width it fails at: the New Game form with its Advanced
-// section open, and the Connection form at a desktop and a phone width.
 for (const { form, open, width, height } of [
   { form: "New Game", open: openNewGame, width: 1280, height: 800 },
   { form: "Connection", open: openConnectionForm, width: 1280, height: 800 },
@@ -817,7 +814,6 @@ test("the longest sentence of each failure kind reads in full in the status", ne
   }
 });
 
-/** A portrait picture in the World description and in the opening, to reach the height limit. */
 function preparePortraitPictures(dir: string): void {
   const path = join(dir, "worlds/death_flag/world.json");
   const world = JSON.parse(readFileSync(path, "utf8"));
@@ -959,7 +955,6 @@ test("the compact action bar fits a desktop, a tablet and a phone", needsLayout,
   await engine.release("narration");
   await expect(page.locator("#status-display")).toHaveText("Ready");
 
-  // The window is still as narrow as a phone: the menu fits it, closed and with Autoplay open.
   const menuFits = async (state: string) => {
     const menu = await page.locator("#more-actions-menu").evaluate((menu) => {
       const box = menu.getBoundingClientRect();
@@ -983,7 +978,6 @@ test("Games tab cards stack cleanly without overflow or overlapping badges at 37
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const engine = await launch();
-  // Create a second Game so Saved Games is populated.
   const createRes = await page.request.post(engine.url + "/games", {
     form: {
       world_key: "death_flag",

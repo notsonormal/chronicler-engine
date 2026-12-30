@@ -11,14 +11,12 @@ import (
 
 type StoreRule struct {
 	Name   string
-	Pkg    string // from the module root, with slashes
+	Pkg    string
 	Type   string
 	Writes []string
 	Other  []string
 }
 
-// File is a repo-relative file, or a directory ending in "/". A non-empty Function limits the
-// place to that function or method name.
 type WritePlace struct {
 	Store    string
 	File     string

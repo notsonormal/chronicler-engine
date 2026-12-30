@@ -13,9 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// Faults makes a Store or GameTx method fail or pause. Method names match ports.Store and
-// ports.GameTx. GameTx.Story has a name of its own, "TxStory", so a fault on "Story" leaves
-// the reads inside a write transaction alone.
+// Method names match ports.Store and ports.GameTx, except GameTx.Story uses "TxStory".
 type Faults struct {
 	mu           sync.Mutex
 	errs         map[string]error
@@ -35,12 +33,10 @@ type Pause struct {
 	release chan struct{}
 }
 
-// Closed when the call reaches the pause.
 func (p *Pause) Entered() <-chan struct{} { return p.entered }
 
 func (p *Pause) Release() { close(p.release) }
 
-// Holds the next call of the method until Release; later calls pass.
 func (f *Faults) PauseNext(method string) *Pause {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -52,7 +48,6 @@ func (f *Faults) PauseNext(method string) *Pause {
 	return p
 }
 
-// Fail makes every later call answer err.
 func (f *Faults) Fail(method string, err error) { f.FailAfter(method, 0, err) }
 
 func (f *Faults) FailAfter(method string, n int, err error) {

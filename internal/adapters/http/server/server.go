@@ -55,12 +55,9 @@ type Deps struct {
 	// DataDirs holds ordered data folders whose `images/` directories are served at `/data/images/` and pickable.
 	DataDirs           []string
 	ResolveStaticImage StaticImageResolver
-	// Log receives HTTP panic, internal error, and refusal diagnostics. Nil discards.
-	Log *slog.Logger
-	// Auth enforces an optional instance password across routes. Nil disables auth.
-	Auth *auth.Guard
-	// SkipAuthProtect skips wrapping routes in Auth.Protect when an outer handler
-	// already enforces Auth (for example NewStaticMiddleware).
+	Log                *slog.Logger
+	Auth               *auth.Guard
+	// Avoids wrapping routes a second time when an outer handler (such as NewStaticMiddleware) already enforces Auth.
 	SkipAuthProtect bool
 }
 
@@ -68,7 +65,7 @@ type server struct {
 	Deps
 	auth  *auth.Guard
 	log   *slog.Logger
-	etags sync.Map // asset name -> ETag
+	etags sync.Map
 	// Embedded files have no time of their own, so every file shares this Last-Modified.
 	modified time.Time
 	parts    map[string]partRenderer

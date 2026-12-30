@@ -12,8 +12,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 )
 
-// StaticDeps configures shared liveness, static asset, static image, and auth handlers
-// that do not require a per-visitor engine.
 type StaticDeps struct {
 	Renderer           *render.Renderer
 	Assets             fs.FS
@@ -23,8 +21,6 @@ type StaticDeps struct {
 	Log                *slog.Logger
 }
 
-// NewStaticMiddleware handles shared static, health, and auth routes before delegating
-// all visitor-scoped routes to next.
 func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 	log := deps.Log
 	if log == nil {

@@ -24,7 +24,6 @@ func TestCloseStopsReaperWithoutCancellingContext(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// Background context is never cancelled; Close must still stop StartReaper cleanly.
 		mgr.StartReaper(context.Background(), 10*time.Millisecond)
 		synctest.Wait()
 		if err := mgr.Close(); err != nil {

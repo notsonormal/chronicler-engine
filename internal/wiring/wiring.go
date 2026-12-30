@@ -1,5 +1,3 @@
-// Package wiring builds the engine object graph over any ports.Store. It imports no SQLite,
-// so production bootstrap and in-memory test rigs share one wiring path.
 package wiring
 
 import (
@@ -33,40 +31,23 @@ type systemClock struct{}
 func (systemClock) Now() time.Time { return time.Now().UTC() }
 
 type Deps struct {
-	// Reused when non-nil; nil allocates a fresh ledger.
-	Ledger *revision.Ledger
-	// Supplies UTC timestamps; nil uses the wall clock.
-	Clock ports.Clock
-	// Required.
-	Models calls.Models
-	// Nil returns empty strings.
-	Env calls.Env
-	// Nil discards.
-	Log *slog.Logger
-	// Nil uses observe.Nop.
-	Observer observe.Observer
-	// Nil emits nothing.
+	Ledger           *revision.Ledger
+	Clock            ports.Clock
+	Models           calls.Models
+	Env              calls.Env
+	Log              *slog.Logger
+	Observer         observe.Observer
 	GameLifeObserver observe.Observer
-	// Passed to jobspec.Deps.HoldRun: tests hold an Autoplay run before its next Job with it.
-	HoldRun func(jobspec.GameID) func(context.Context)
-	// StoryMemory overrides jobsteps.Steps.StoryMemory when non-nil.
-	StoryMemory jobspec.StoryMemory
-	// Wraps jobsteps.Steps.Model when non-nil, for scripted test rigs.
-	WrapJobModel func(jobspec.Model) jobspec.Model
-	// TextChecker enables POST /action/check when non-nil.
-	TextChecker ports.TextChecker
-	// Static files, with index.html at its root.
-	Assets fs.FS
-	// DataDirs holds ordered data folders whose images/ directories are served at /data/images/.
-	DataDirs []string
-	// StorePrompts controls whether prompt and reply bodies may be stored. Nil defaults to true.
-	StorePrompts *bool
-	// Optional shared Renderer; nil creates one from the cached template set.
-	Renderer *render.Renderer
-	// Optional shared Auth guard; nil creates one from Env("CHRONICLER_PASSWORD").
-	Auth *auth.Guard
-	// SkipAuthProtect skips wrapping routes in Auth.Protect when an outer middleware
-	// already enforces Auth. Header still reads Auth.Enabled().
+	HoldRun          func(jobspec.GameID) func(context.Context)
+	StoryMemory      jobspec.StoryMemory
+	WrapJobModel     func(jobspec.Model) jobspec.Model
+	TextChecker      ports.TextChecker
+	Assets           fs.FS
+	DataDirs         []string
+	StorePrompts     *bool
+	Renderer         *render.Renderer
+	Auth             *auth.Guard
+	// Skips Auth.Protect route wrapping when outer middleware enforces Auth; Header still reads Auth.Enabled().
 	SkipAuthProtect bool
 }
 

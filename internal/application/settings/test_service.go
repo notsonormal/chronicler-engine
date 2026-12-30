@@ -17,8 +17,7 @@ import (
 const (
 	TestSystemPrompt = "You are a connectivity probe. Answer with one short word."
 	TestUserPrompt   = "Reply with one short word to confirm you are reachable."
-	// The cap still allows reachability checks on reasoning models.
-	TestMaxTokens = 8
+	TestMaxTokens    = 8
 )
 
 type TestResult struct {
@@ -27,7 +26,6 @@ type TestResult struct {
 	ModelName   string
 }
 
-// Connection tests never record LLM messages or change Game state and Role health.
 type TestService struct {
 	settings *Service
 	models   calls.Models

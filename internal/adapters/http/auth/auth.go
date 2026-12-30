@@ -21,7 +21,6 @@ import (
 )
 
 const (
-	// SessionCookieName holds the random session token when instance auth is active.
 	SessionCookieName = "chronicler_session"
 
 	defaultSessionTTL = 24 * time.Hour
@@ -34,13 +33,10 @@ const (
 	maxBackoff         = 60 * time.Second
 )
 
-// Config configures an instance password Guard.
 type Config struct {
-	// Password enables instance auth when non-empty after trimming whitespace check.
-	Password string
-	// Clock supplies UTC timestamps; nil uses time.Now().UTC().
-	Clock func() time.Time
-	// SessionTTL overrides the session lifetime; non-positive uses 24 hours.
+	// Whitespace-only disables auth; any other value is matched verbatim.
+	Password   string
+	Clock      func() time.Time
 	SessionTTL time.Duration
 }
 
@@ -57,7 +53,6 @@ type failureBucket struct {
 	lastSeen     time.Time
 }
 
-// Guard enforces instance-wide password authentication for HTTP requests.
 type Guard struct {
 	enabled      bool
 	passwordHash [32]byte
@@ -70,7 +65,6 @@ type Guard struct {
 	global   failureBucket
 }
 
-// New creates a Guard. When cfg.Password is empty or whitespace-only, auth is inactive.
 func New(cfg Config) *Guard {
 	clock := cfg.Clock
 	if clock == nil {
@@ -93,15 +87,10 @@ func New(cfg Config) *Guard {
 	return g
 }
 
-// Enabled reports whether an instance password is configured.
 func (g *Guard) Enabled() bool {
 	return g != nil && g.enabled
 }
 
-// Protect enforces instance authentication when enabled. Public routes (/health
-// and /login) bypass session checks via public; authenticated requests run
-// protected; unauthenticated requests to any other route are rejected before
-// protected (and before revision stamping) runs. When disabled, protected runs directly.
 func (g *Guard) Protect(protected, public http.Handler) http.Handler {
 	if !g.Enabled() {
 		return protected
@@ -164,7 +153,6 @@ func isDocumentNavigation(r *http.Request) bool {
 	return strings.Contains(strings.ToLower(r.Header.Get("Accept")), "text/html")
 }
 
-// Authenticated reports whether r carries a valid, unexpired session cookie.
 func (g *Guard) Authenticated(r *http.Request) bool {
 	if !g.Enabled() {
 		return true
@@ -187,8 +175,6 @@ func (g *Guard) Authenticated(r *http.Request) bool {
 	return true
 }
 
-// Authenticate verifies password in constant time, enforces per-client and global
-// wrong-attempt backoff, and issues a session token on success.
 func (g *Guard) Authenticate(r *http.Request, password string) AttemptOutcome {
 	if !g.Enabled() {
 		return AttemptOutcome{OK: true}
@@ -227,7 +213,6 @@ func (g *Guard) Authenticate(r *http.Request, password string) AttemptOutcome {
 	return AttemptOutcome{OK: true, Token: token}
 }
 
-// Logout invalidates the session cookie on r, if present.
 func (g *Guard) Logout(r *http.Request) {
 	if !g.Enabled() {
 		return
@@ -241,8 +226,6 @@ func (g *Guard) Logout(r *http.Request) {
 	g.mu.Unlock()
 }
 
-// SetSessionCookie writes the session cookie with HttpOnly, SameSite=Lax, and
-// Secure when served over HTTPS.
 func SetSessionCookie(w http.ResponseWriter, r *http.Request, token string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     SessionCookieName,
@@ -255,7 +238,6 @@ func SetSessionCookie(w http.ResponseWriter, r *http.Request, token string, maxA
 	})
 }
 
-// ClearSessionCookie expires the session cookie immediately.
 func ClearSessionCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     SessionCookieName,
@@ -269,7 +251,6 @@ func ClearSessionCookie(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// SessionMaxAge returns the cookie Max-Age in seconds.
 func (g *Guard) SessionMaxAge() int {
 	if g == nil {
 		return 0
@@ -277,7 +258,6 @@ func (g *Guard) SessionMaxAge() int {
 	return int(g.sessionTTL.Seconds())
 }
 
-// IsHTTPS reports whether the request arrived over TLS or an HTTPS proxy hop.
 func IsHTTPS(r *http.Request) bool {
 	if r.TLS != nil {
 		return true
@@ -289,7 +269,6 @@ func IsHTTPS(r *http.Request) bool {
 	return strings.EqualFold(strings.TrimSpace(proto), "https")
 }
 
-// RetryAfterHeader formats a duration as whole ceiling seconds for Retry-After.
 func RetryAfterHeader(d time.Duration) string {
 	secs := int((d + time.Second - 1) / time.Second)
 	if secs < 1 {

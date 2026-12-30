@@ -54,7 +54,6 @@ func seedRichGameForExport(t *testing.T, a *harness.App, worldKey ident.WorldKey
 	t.Helper()
 	ctx := context.Background()
 
-	// Upload a portrait image and attach it to a Character in the World.
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	for k, v := range map[string]string{
@@ -82,7 +81,6 @@ func seedRichGameForExport(t *testing.T, a *harness.App, worldKey ident.WorldKey
 		t.Fatalf("create character with upload: %d %s", rec.Code, rec.Body)
 	}
 
-	// Create a custom System preset.
 	if err := a.Store.SavePreset(ctx, preset.Preset{
 		ID:           "custom_sys_export",
 		Name:         "Custom Export System",
@@ -94,7 +92,6 @@ func seedRichGameForExport(t *testing.T, a *harness.App, worldKey ident.WorldKey
 		t.Fatal(err)
 	}
 
-	// Create a new Game using the custom preset and rich Game settings.
 	gid, err := a.Games.Create(ctx, games.CreateRequest{
 		WorldKey:    worldKey,
 		PersonaKey:  personaKey,
@@ -120,7 +117,6 @@ func seedRichGameForExport(t *testing.T, a *harness.App, worldKey ident.WorldKey
 	}
 	a.Game = gid
 
-	// Play several turns so Triggers fire, Swipes/edits/Rewrite chat/Memory entries/Card changes/Dock populate.
 	a.Model.Queue("narration", mock.Reply{Text: "First scene by the gate."})
 	a.Run("walk to gate")
 
@@ -130,7 +126,6 @@ func seedRichGameForExport(t *testing.T, a *harness.App, worldKey ident.WorldKey
 	rows := a.Rows()
 	lastID := rows[len(rows)-1].ID
 
-	// Add a Retry Swipe, edit an earlier Message, add a Rewrite chat + Draft, Memory entries, Card changes, and Dock.
 	if rec := a.Post("/swipe/new", url.Values{"message": {fmt.Sprint(lastID)}}); rec.Code != http.StatusOK {
 		t.Fatalf("retry: %d %s", rec.Code, rec.Body)
 	}
@@ -227,7 +222,6 @@ func TestGameExportReturnsZipWithNoSecretsOrLLMMessages(t *testing.T) {
 		s.DefaultSettings.ModeDefaults[world.ModeInteractiveFiction] = s.DefaultSettings.ModeDefaults[world.ModeNovel]
 	})
 
-	// Store an API key on a Connection and LLM messages with prompt/reply secrets.
 	const secretAPIKey = "test-credential-sentinel-value"
 	const secretPrompt = "SECRET_LLM_PROMPT_SENTINEL"
 	const secretReply = "SECRET_LLM_REPLY_SENTINEL"
@@ -372,8 +366,6 @@ func TestGameImportOnFreshInstallPreservesAllStateAndSendsIdenticalPrompt(t *tes
 		t.Fatalf("export = %d: %s", expRec.Code, expRec.Body)
 	}
 
-	// Fresh install with no Worlds (except a throwaway placeholder so dstGID != srcGID),
-	// no shared Personas, and only default Mock Connection.
 	placeholderWorld := seedWorld("placeholder_dst", "Placeholder", world.ModeNovel, world.PerspectiveThird)
 	dst := harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) {
 		s.Worlds = []world.World{placeholderWorld}
@@ -397,7 +389,6 @@ func TestGameImportOnFreshInstallPreservesAllStateAndSendsIdenticalPrompt(t *tes
 	}
 	dst.Game = dstGID
 
-	// Verify all state round-tripped cleanly.
 	srcFileRec, err := src.Store.GameFileRecords(ctx, srcGID)
 	if err != nil {
 		t.Fatal(err)
@@ -422,8 +413,6 @@ func TestGameImportOnFreshInstallPreservesAllStateAndSendsIdenticalPrompt(t *tes
 		t.Fatalf("game settings mismatch: got %+v, want %+v", dstFileRec.Game.Settings, srcFileRec.Game.Settings)
 	}
 
-	// Outside check: submitting the next Action in the original Game and in the imported Game
-	// must send the exact same prompts, byte for byte (with distinct GameIDs).
 	if dstGID == srcGID {
 		t.Fatalf("expected dstGID (%d) != srcGID (%d)", dstGID, srcGID)
 	}
@@ -536,7 +525,6 @@ func TestGameImportDeduplicatesIdenticalAndCopiesDifferingWithoutOverwrite(t *te
 		t.Fatalf("before ListImageHashes = (%v, %v), want empty", beforeImgs, err)
 	}
 
-	// Case 1: Import onto the same install where World, Persona, and Preset have identical content.
 	impSame := a.Do(buildGameImportRequest(t, "same.zip", expRec.Body.Bytes(), true))
 	if impSame.Code != http.StatusOK {
 		t.Fatalf("import same = %d: %s", impSame.Code, impSame.Body)
@@ -557,7 +545,6 @@ func TestGameImportDeduplicatesIdenticalAndCopiesDifferingWithoutOverwrite(t *te
 		t.Fatalf("expected 1 World after identical import, got %d", len(ws))
 	}
 
-	// Case 2: Modify World, Persona, and Preset on the install, then import the older Game file again.
 	editedW := w.WorldMeta
 	editedW.Description = "Modified in target"
 	if err := a.Store.SaveWorld(ctx, editedW); err != nil {
@@ -586,7 +573,6 @@ func TestGameImportDeduplicatesIdenticalAndCopiesDifferingWithoutOverwrite(t *te
 		t.Fatalf("differing records were overwritten/reused instead of copied: %+v", diffGame)
 	}
 
-	// Verify existing records were NOT modified.
 	gotExistingW, _ := a.Store.World(ctx, "dedup_world")
 	if gotExistingW.Description != "Modified in target" {
 		t.Fatalf("existing World modified: %+v", gotExistingW)

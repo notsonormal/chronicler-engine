@@ -66,7 +66,6 @@ func TestGuardBlocksProtectedRoutesUntilAuthenticated(t *testing.T) {
 		}),
 	)
 
-	// Public routes pass unauthenticated via the public handler.
 	for _, tc := range []struct{ method, path string }{
 		{http.MethodGet, "/health"},
 		{http.MethodHead, "/health"},
@@ -81,7 +80,6 @@ func TestGuardBlocksProtectedRoutesUntilAuthenticated(t *testing.T) {
 		}
 	}
 
-	// Browser navigation redirects 303 to /login.
 	nav := httptest.NewRequest(http.MethodGet, "/", nil)
 	nav.Header.Set("Accept", "text/html")
 	navRec := httptest.NewRecorder()
@@ -90,7 +88,6 @@ func TestGuardBlocksProtectedRoutesUntilAuthenticated(t *testing.T) {
 		t.Fatalf("browser nav = %d loc=%q", navRec.Code, navRec.Header().Get("Location"))
 	}
 
-	// HTMX request receives 401 with HX-Redirect: /login.
 	htmxReq := httptest.NewRequest(http.MethodGet, "/fragment/connections/new", nil)
 	htmxReq.Header.Set("HX-Request", "true")
 	htmxRec := httptest.NewRecorder()
@@ -99,7 +96,6 @@ func TestGuardBlocksProtectedRoutesUntilAuthenticated(t *testing.T) {
 		t.Fatalf("htmx req = %d hx-redirect=%q", htmxRec.Code, htmxRec.Header().Get("HX-Redirect"))
 	}
 
-	// API / asset / POST requests receive 401 with no app data.
 	for _, req := range []*http.Request{
 		httptest.NewRequest(http.MethodGet, "/screen?parts=header", nil),
 		httptest.NewRequest(http.MethodGet, "/assets/styles.css", nil),
@@ -113,7 +109,6 @@ func TestGuardBlocksProtectedRoutesUntilAuthenticated(t *testing.T) {
 		}
 	}
 
-	// Authenticate and verify cookie grants access until logout or expiry.
 	loginReq := httptest.NewRequest(http.MethodPost, "/login", nil)
 	res := g.Authenticate(loginReq, "correct-horse")
 	if !res.OK || res.Token == "" {
@@ -128,7 +123,6 @@ func TestGuardBlocksProtectedRoutesUntilAuthenticated(t *testing.T) {
 		t.Fatalf("authed /screen = %d %q", authedRec.Code, authedRec.Body.String())
 	}
 
-	// Logout invalidates the session token.
 	g.Logout(authedReq)
 	afterLogout := httptest.NewRecorder()
 	h.ServeHTTP(afterLogout, authedReq)
@@ -144,7 +138,6 @@ func TestAuthenticateBackoffWithClock(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/login", nil)
 	req.RemoteAddr = "203.0.113.10:4242"
 
-	// First 2 wrong attempts fail without arming a cooldown; 3rd wrong attempt arms 1s.
 	for i := 1; i <= 3; i++ {
 		out := g.Authenticate(req, "wrong")
 		if out.OK || out.Blocked {
@@ -152,20 +145,17 @@ func TestAuthenticateBackoffWithClock(t *testing.T) {
 		}
 	}
 
-	// During the 1s cooldown, even the correct password is blocked.
 	blocked := g.Authenticate(req, "secret")
 	if !blocked.Blocked || blocked.OK || blocked.RetryAfter != time.Second {
 		t.Fatalf("blocked attempt = %+v, want Blocked with RetryAfter=1s", blocked)
 	}
 
-	// Another client IP is not blocked by the first client's per-client bucket.
 	otherReq := httptest.NewRequest(http.MethodPost, "/login", nil)
 	otherReq.RemoteAddr = "203.0.113.11:1234"
 	if out := g.Authenticate(otherReq, "secret"); !out.OK {
 		t.Fatalf("other client = %+v, want OK", out)
 	}
 
-	// Advance clock by 1s; wrong attempt arms 2s cooldown.
 	clk.Advance(time.Second)
 	fourthWrong := g.Authenticate(req, "still-wrong")
 	if fourthWrong.OK || fourthWrong.Blocked {
@@ -176,7 +166,6 @@ func TestAuthenticateBackoffWithClock(t *testing.T) {
 		t.Fatalf("2s blocked attempt = %+v", blockedTwo)
 	}
 
-	// Advance past 2s; correct password succeeds and resets backoff.
 	clk.Advance(2 * time.Second)
 	ok := g.Authenticate(req, "secret")
 	if !ok.OK || ok.Token == "" {

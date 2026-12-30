@@ -19,7 +19,6 @@ import (
 
 const (
 	WorldFileFormatVersion = 1
-	// Compressed size limit for an imported World zip; MaxWorldUnpackedBytes caps unpacked bytes.
 	MaxWorldFileBytes      = 100 * 1024 * 1024
 	MaxWorldUnpackedBytes  = 128 * 1024 * 1024
 	MaxWorldZipEntries     = 1000
@@ -31,7 +30,6 @@ const (
 
 var ErrWorldFileTooLarge = errors.New("world file too large")
 
-// WorldFile is the in-memory representation of a World file zip.
 // Image keys are clean zip-relative paths under "images/".
 type WorldFile struct {
 	FormatVersion int
@@ -55,7 +53,6 @@ type WorldExportResult struct {
 	Data     []byte
 }
 
-// Export builds a self-contained World file zip reflecting what the player currently sees for key.
 func (s *Worlds) Export(ctx context.Context, key ident.WorldKey) (WorldExportResult, error) {
 	if s.codec == nil {
 		return WorldExportResult{}, errors.New("world file codec is not configured")
@@ -203,7 +200,6 @@ func BundleExportImageRef(ctx context.Context, store ports.Store, staticImages S
 	return ref, nil
 }
 
-// When the World key is already in use or reserved, Import stores a copy with a new key and copy name.
 func (s *Worlds) Import(ctx context.Context, raw []byte) (world.World, error) {
 	if s.codec == nil {
 		return world.World{}, errors.New("world file codec is not configured")
@@ -298,7 +294,6 @@ func (s *Worlds) Import(ctx context.Context, raw []byte) (world.World, error) {
 		if !errors.As(err, &col) {
 			return world.World{}, err
 		}
-		// Only mark the exact key that collided so a reserved Persona key never renames a free World key or vice versa.
 		if col.Record == failure.RecordWorld {
 			if errors.Is(col.Err, errtext.ErrDuplicateName) {
 				worldTaken[col.Key] = true

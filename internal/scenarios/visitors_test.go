@@ -315,13 +315,11 @@ func TestTwoConcurrentVisitorsAreCompletelyIsolated(t *testing.T) {
 		secretCharA    = "Visitor A Secret Ally"
 	)
 
-	// Visitor A plays an Action.
 	if rec := clientA.postForm("/action", url.Values{"command": {secretStoryA}}); rec.Code != http.StatusOK {
 		t.Fatalf("A POST /action = %d: %s", rec.Code, rec.Body)
 	}
 	clientA.waitIdle(rig.obs)
 
-	// Visitor A creates a custom World.
 	worldForm := url.Values{
 		"key":                   {secretWorldA},
 		"name":                  {secretWorldNmA},
@@ -336,7 +334,6 @@ func TestTwoConcurrentVisitorsAreCompletelyIsolated(t *testing.T) {
 		t.Fatalf("A POST /worlds = %d: %s", rec.Code, rec.Body)
 	}
 
-	// Visitor A uploads a portrait on a Character in that custom World.
 	pngBytes := makePNGBytes("visitor-a-only-portrait")
 	imgHash := sha256Hex(pngBytes)
 	var body bytes.Buffer
@@ -366,7 +363,6 @@ func TestTwoConcurrentVisitorsAreCompletelyIsolated(t *testing.T) {
 		t.Fatalf("A POST character = %d: %s", rec.Code, rec.Body)
 	}
 
-	// Visitor A sees its own uploaded image, screen, debug state, and exports.
 	imgRecA := clientA.get("/images/" + imgHash)
 	if imgRecA.Code != http.StatusOK || !bytes.Equal(imgRecA.Body.Bytes(), pngBytes) {
 		t.Fatalf("A GET /images/%s = (%d, len=%d)", imgHash, imgRecA.Code, imgRecA.Body.Len())
@@ -379,7 +375,6 @@ func TestTwoConcurrentVisitorsAreCompletelyIsolated(t *testing.T) {
 		t.Fatalf("A export World = %d", rec.Code)
 	}
 
-	// Visitor B plays its own Action and checks every read and export surface.
 	if rec := clientB.postForm("/action", url.Values{"command": {"VISITOR_B_OWN_ACTION"}}); rec.Code != http.StatusOK {
 		t.Fatalf("B POST /action = %d: %s", rec.Code, rec.Body)
 	}
@@ -481,7 +476,6 @@ func TestIdleEvictionStopsJobsAndKeepsActiveVisitorsAlive(t *testing.T) {
 			t.Fatalf("ActiveCount = %d, want 2", got)
 		}
 
-		// Visitor B starts a held Job and then disconnects (stops polling).
 		gate := make(chan struct{})
 		started := make(chan struct{})
 		rig.model.Queue("narration", mock.Reply{Text: "held", Gate: gate, Started: started})
@@ -490,7 +484,6 @@ func TestIdleEvictionStopsJobsAndKeepsActiveVisitorsAlive(t *testing.T) {
 		}
 		<-started
 
-		// 5 minutes pass: Visitor A polls /changes; Visitor B does not.
 		rig.clock.Advance(5 * time.Minute)
 		if rec := clientA.get("/changes"); rec.Code != http.StatusOK {
 			t.Fatalf("A poll /changes = %d", rec.Code)
@@ -499,7 +492,6 @@ func TestIdleEvictionStopsJobsAndKeepsActiveVisitorsAlive(t *testing.T) {
 			t.Fatalf("EvictIdle at 5m = %d, want 0", evicted)
 		}
 
-		// 6 more minutes pass: 11m since B's last request, 6m since A's last request.
 		rig.clock.Advance(6 * time.Minute)
 		if evicted := rig.mgr.EvictIdle(); evicted != 1 {
 			t.Fatalf("EvictIdle at 11m = %d, want 1", evicted)
@@ -507,7 +499,6 @@ func TestIdleEvictionStopsJobsAndKeepsActiveVisitorsAlive(t *testing.T) {
 		if got := rig.mgr.ActiveCount(); got != 1 {
 			t.Fatalf("ActiveCount = %d after evicting B, want 1", got)
 		}
-		// Ensure A still has its existing session (no new cookie issued).
 		oldCookieA := clientA.cookie.Value
 		if rec := clientA.get("/screen?parts=header"); rec.Code != http.StatusOK {
 			t.Fatalf("A GET /screen = %d", rec.Code)
@@ -516,7 +507,6 @@ func TestIdleEvictionStopsJobsAndKeepsActiveVisitorsAlive(t *testing.T) {
 			t.Fatalf("Visitor A cookie rotated unexpectedly")
 		}
 
-		// Returning Visitor B with the evicted cookie gets a new cookie and fresh engine.
 		oldCookieB := clientB.cookie.Value
 		if rec := clientB.get("/changes"); rec.Code != http.StatusOK {
 			t.Fatalf("B reconnect /changes = %d", rec.Code)
@@ -551,7 +541,6 @@ func TestVisitorCapacityCapReturns503WithoutEvictingActive(t *testing.T) {
 		t.Fatalf("503 body = %q, want plain-English capacity message", recC.Body.String())
 	}
 
-	// Active visitors continue unaffected.
 	if rec := clientA.get("/changes"); rec.Code != http.StatusOK {
 		t.Fatalf("A GET /changes = %d after cap", rec.Code)
 	}
@@ -602,7 +591,6 @@ func TestPerVisitorMemoryCapRefusesOversizedWritesCleanly(t *testing.T) {
 		t.Fatalf("413 body = %q, want plain-English storage limit message", rec.Body.String())
 	}
 
-	// Synchronous jobs.Engine write (message edit) exceeding MaxBytes also returns 413 cleanly.
 	editRec := client.postForm("/history/1", url.Values{"text": {strings.Repeat("e", 200*1024)}})
 	if editRec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversized message edit = %d: %s, want 413", editRec.Code, editRec.Body)
@@ -611,7 +599,6 @@ func TestPerVisitorMemoryCapRefusesOversizedWritesCleanly(t *testing.T) {
 		t.Fatalf("oversized edit 413 body = %q, want plain-English storage limit message", editRec.Body.String())
 	}
 
-	// Visitor's existing Game continues working cleanly.
 	if act := client.postForm("/action", url.Values{"command": {"look around"}}); act.Code != http.StatusOK {
 		t.Fatalf("POST /action after 413 = %d: %s", act.Code, act.Body)
 	}
@@ -672,7 +659,6 @@ func TestBrowserModeWithPasswordProtectsStaticAndVisitorRoutes(t *testing.T) {
 	t.Parallel()
 	rig := newVisitorRig(t, visitorRigOpts{password: "secret-pass"})
 
-	// Unauthenticated /assets/* and /data/images/* return 401 and spawn 0 visitors.
 	for _, p := range []string{"/assets/styles.css", "/data/images/Redmist%20Estate.png"} {
 		rec := httptest.NewRecorder()
 		rig.handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
@@ -684,7 +670,6 @@ func TestBrowserModeWithPasswordProtectsStaticAndVisitorRoutes(t *testing.T) {
 		t.Fatalf("ActiveCount after unauthenticated static = %d, want 0", got)
 	}
 
-	// Unauthenticated /health returns 200 and spawns 0 visitors.
 	healthRec := httptest.NewRecorder()
 	rig.handler.ServeHTTP(healthRec, httptest.NewRequest(http.MethodGet, "/health", nil))
 	if healthRec.Code != http.StatusOK {
@@ -694,7 +679,6 @@ func TestBrowserModeWithPasswordProtectsStaticAndVisitorRoutes(t *testing.T) {
 		t.Fatalf("ActiveCount after /health = %d, want 0", got)
 	}
 
-	// Login via POST /login.
 	loginReq := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(url.Values{"password": {"secret-pass"}}.Encode()))
 	loginReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	loginRec := httptest.NewRecorder()
@@ -712,7 +696,6 @@ func TestBrowserModeWithPasswordProtectsStaticAndVisitorRoutes(t *testing.T) {
 		t.Fatal("missing session cookie after login")
 	}
 
-	// Authenticated static asset returns 200 and still spawns 0 visitors.
 	assetReq := httptest.NewRequest(http.MethodGet, "/assets/styles.css", nil)
 	assetReq.AddCookie(sessionCookie)
 	assetRec := httptest.NewRecorder()
@@ -724,7 +707,6 @@ func TestBrowserModeWithPasswordProtectsStaticAndVisitorRoutes(t *testing.T) {
 		t.Fatalf("ActiveCount after authenticated static = %d, want 0", got)
 	}
 
-	// Authenticated GET / creates 1 visitor.
 	rootReq := httptest.NewRequest(http.MethodGet, "/", nil)
 	rootReq.AddCookie(sessionCookie)
 	rootRec := httptest.NewRecorder()
@@ -745,7 +727,6 @@ func TestBrowserModeWithPasswordProtectsStaticAndVisitorRoutes(t *testing.T) {
 		t.Fatal("missing visitor cookie after authenticated GET /")
 	}
 
-	// Authenticated header renders the Log out button even with SkipAuthProtect enabled.
 	hdrReq := httptest.NewRequest(http.MethodGet, "/screen?parts=header", nil)
 	hdrReq.AddCookie(sessionCookie)
 	hdrReq.AddCookie(visitorCookie)
@@ -755,7 +736,6 @@ func TestBrowserModeWithPasswordProtectsStaticAndVisitorRoutes(t *testing.T) {
 		t.Fatalf("authenticated GET /screen?parts=header = (%d, %s), want logout-btn", hdrRec.Code, hdrRec.Body.String())
 	}
 
-	// POST /logout invalidates the auth session without creating an extra visitor.
 	logoutReq := httptest.NewRequest(http.MethodPost, "/logout", nil)
 	logoutReq.AddCookie(sessionCookie)
 	logoutRec := httptest.NewRecorder()

@@ -25,7 +25,6 @@ import (
 func TestBrowserModeCreatesNoDatabaseAndIsolatesVisitors(t *testing.T) {
 	t.Parallel()
 	roParent := t.TempDir()
-	// Make the DB parent directory read-only so any accidental SQLite/db mkdir fails.
 	if err := os.Chmod(roParent, 0o555); err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +44,7 @@ func TestBrowserModeCreatesNoDatabaseAndIsolatesVisitors(t *testing.T) {
 		DataDirs:     []string{mockDir},
 		DBPath:       filepath.Join(roParent, "db", "never.sqlite"),
 		Persona:      "leon_blackwood",
-		StorePrompts: &trueVal, // Browser mode must force this to false.
+		StorePrompts: &trueVal,
 		MockScript:   scriptPath,
 		Observer:     sig,
 	}
@@ -71,7 +70,6 @@ func TestBrowserModeCreatesNoDatabaseAndIsolatesVisitors(t *testing.T) {
 	clientA := &http.Client{Jar: jarA}
 	clientB := &http.Client{Jar: jarB}
 
-	// Health and static assets work without spawning a visitor.
 	if body := httpGetWithClient(t, clientA, base+"/health"); !strings.Contains(body, "ok") {
 		t.Fatalf("GET /health = %q", body)
 	}
@@ -79,26 +77,22 @@ func TestBrowserModeCreatesNoDatabaseAndIsolatesVisitors(t *testing.T) {
 		t.Fatalf("GET /health set visitor cookies: %v", jarA.Cookies(u))
 	}
 
-	// Opening dashboard creates Visitor A and sets chronicler_visitor cookie.
 	_ = httpGetWithClient(t, clientA, base+"/")
 	u, _ := url.Parse(base)
 	if len(jarA.Cookies(u)) == 0 {
 		t.Fatal("GET / did not set visitor cookie")
 	}
 
-	// First action consumes the scripted 500 failure cleanly.
 	if status, body := httpPostFormWithClient(t, clientA, base+"/action", url.Values{"command": {"trigger failure"}}); status != http.StatusOK {
 		t.Fatalf("POST /action (failure) = (%d, %s)", status, body)
 	}
 	waitHTTPIdleWithClient(t, clientA, base, sig)
 
-	// Second action succeeds with default mock reply.
 	if status, body := httpPostFormWithClient(t, clientA, base+"/action", url.Values{"command": {"step into hall"}}); status != http.StatusOK {
 		t.Fatalf("POST /action (ok) = (%d, %s)", status, body)
 	}
 	waitHTTPIdleWithClient(t, clientA, base, sig)
 
-	// Upload portrait image to Visitor A.
 	pngBytes := []byte("\x89PNG\r\n\x1a\nvisitor-a-boot-test")
 	var mp bytes.Buffer
 	mw := multipart.NewWriter(&mp)
@@ -131,7 +125,6 @@ func TestBrowserModeCreatesNoDatabaseAndIsolatesVisitors(t *testing.T) {
 		t.Fatalf("POST character upload = %d", upRes.StatusCode)
 	}
 
-	// Export Visitor A's Game and verify Visitor B can import it without colliding or seeing A's live story until imported.
 	expRes, err := clientA.Get(base + "/games/1/export")
 	if err != nil {
 		t.Fatal(err)
@@ -142,7 +135,6 @@ func TestBrowserModeCreatesNoDatabaseAndIsolatesVisitors(t *testing.T) {
 		t.Fatalf("GET /games/1/export = %d, err=%v", expRes.StatusCode, err)
 	}
 
-	// Visitor B does NOT see Visitor A's story before importing.
 	screenB := httpGetWithClient(t, clientB, base+"/screen?parts=story-log,settings")
 	if strings.Contains(screenB, "step into hall") || strings.Contains(screenB, "Boot Ally") {
 		t.Fatalf("Visitor B saw Visitor A state before import")
@@ -151,7 +143,6 @@ func TestBrowserModeCreatesNoDatabaseAndIsolatesVisitors(t *testing.T) {
 		t.Fatalf("browser mode did not force prompt storage locked off")
 	}
 
-	// Visitor B imports the exported Game file.
 	var impBuf bytes.Buffer
 	impMW := multipart.NewWriter(&impBuf)
 	impFW, err := impMW.CreateFormFile("game_file", "save.zip")
@@ -178,7 +169,6 @@ func TestBrowserModeCreatesNoDatabaseAndIsolatesVisitors(t *testing.T) {
 		t.Fatalf("POST /games/import = %d", impRes.StatusCode)
 	}
 
-	// Still zero files created in roParent.
 	entriesAfter, err := os.ReadDir(roParent)
 	if err != nil {
 		t.Fatal(err)
@@ -242,7 +232,6 @@ func TestBrowserModeTextCheckWritesZeroFiles(t *testing.T) {
 	}
 	defer func() { _ = app.Close() }()
 
-	// Establish a visitor session.
 	initRec := httptest.NewRecorder()
 	app.Handler.ServeHTTP(initRec, httptest.NewRequest(http.MethodGet, "/screen?parts=header", nil))
 	if initRec.Code != http.StatusOK {
@@ -258,7 +247,6 @@ func TestBrowserModeTextCheckWritesZeroFiles(t *testing.T) {
 		t.Fatal("missing visitor cookie")
 	}
 
-	// Enable Text Check in Settings.
 	enableReq := httptest.NewRequest(http.MethodPost, "/settings/text-check", strings.NewReader(url.Values{"check_mode": {"spell"}}.Encode()))
 	enableReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	enableReq.AddCookie(visitorCookie)
@@ -268,7 +256,6 @@ func TestBrowserModeTextCheckWritesZeroFiles(t *testing.T) {
 		t.Fatalf("POST /settings/text-check = %d: %s", enableRec.Code, enableRec.Body)
 	}
 
-	// Sending /action/check refuses safely without touching TMPDIR.
 	checkReq := httptest.NewRequest(http.MethodPost, "/action/check", strings.NewReader(url.Values{"command": {"look at the casle"}}.Encode()))
 	checkReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	checkReq.AddCookie(visitorCookie)

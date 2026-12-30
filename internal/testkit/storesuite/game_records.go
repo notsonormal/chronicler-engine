@@ -290,7 +290,6 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 			t.Fatalf("GameFileRecords parity mismatch:\n%+v\n%+v", *firstRead, srcRec)
 		}
 
-		// Import into the same store with ReuseWorld=false colliding on World key -> must fail with ImportCollisionError and 0 commits.
 		env.Commits.Reset()
 		_, colErr := env.Store.ImportGame(ctx, ports.GameImport{
 			ReuseWorld: false,
@@ -417,7 +416,6 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 			}
 		}
 
-		// Create another dummy game first so newMsgIDs differ from srcRec's MessageIDs.
 		freshEnv.Commits.Reset()
 		newGID, err := freshEnv.Store.ImportGame(ctx, ports.GameImport{
 			ReuseWorld: false,
@@ -489,7 +487,6 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 			}
 		}
 
-		// Also test rollback on invalid image reference when ReuseWorld=true and FreePersona has missing image.
 		freshEnv.Commits.Reset()
 		_, imgErr := freshEnv.Store.ImportGame(ctx, ports.GameImport{
 			ReuseWorld: true,

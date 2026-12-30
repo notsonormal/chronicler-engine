@@ -358,9 +358,6 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 		}},
 	}
 
-	// Guardrail: every field on GameFile (except Game.ID / RewriteRequest.ID / Draft.ID, which are
-	// reassigned on import, FreePersona.WorldKey which is empty for Free Personas, raw PNG image
-	// bytes, LoreEntryKey.CharacterID, and World.Characters which are stored separately) must be non-zero.
 	ignore := map[string]bool{
 		"GameFile.World.World.Characters": true,
 		"GameFile.World.Images[val][]":    true,
@@ -531,7 +528,6 @@ func TestDecodeGameFileRejectsHostileAndInvalidInputs(t *testing.T) {
 		})
 	}
 
-	// Too many entries (> MaxGameZipEntries).
 	many := map[string][]byte{
 		"format.json":         validFormat,
 		"worlds/a/world.json": validWorld,
@@ -544,7 +540,6 @@ func TestDecodeGameFileRejectsHostileAndInvalidInputs(t *testing.T) {
 		t.Fatalf("too-many-entries err = %v", err)
 	}
 
-	// Zip bomb exceeding MaxGameUnpackedBytes.
 	bomb := map[string][]byte{
 		"format.json":         validFormat,
 		"worlds/a/world.json": validWorld,
@@ -558,7 +553,6 @@ func TestDecodeGameFileRejectsHostileAndInvalidInputs(t *testing.T) {
 		t.Fatalf("zip-bomb err = %v", err)
 	}
 
-	// Also verify WorldFileCodec rejects a Game file zip.
 	var validGameBuf bytes.Buffer
 	zw := zip.NewWriter(&validGameBuf)
 	for name, content := range map[string][]byte{
@@ -709,8 +703,6 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 	srcRec, err := srcStore.GameFileRecords(ctx, gid)
 	memstore.WantOK(t, "GameFileRecords src", err)
 
-	// Assert non-zero across GameFileRecords sub-records using the reflection helper, plus
-	// across-collection completeness for Story (Message, Swipe, SwipeState) and RewriteChats.
 	assertAllFieldsNonZero(t, "Game", reflect.ValueOf(srcRec.Game), nil)
 	assertAllFieldsNonZero(t, "FreePersona", reflect.ValueOf(srcRec.FreePersona), map[string]bool{"FreePersona.WorldKey": true})
 	assertAllFieldsNonZero(t, "Dock", reflect.ValueOf(srcRec.Dock), nil)

@@ -13,7 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// Monotonic ID counters, rolled back atomically on failed Update calls.
+// Rolled back atomically on failed Update calls.
 type idSeqs struct {
 	Game  ident.GameID
 	Msg   ident.MessageID

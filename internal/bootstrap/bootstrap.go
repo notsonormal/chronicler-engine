@@ -1,5 +1,3 @@
-// Package bootstrap wires the engine. It is the only package that names every
-// other, so no other package has to.
 package bootstrap
 
 import (
@@ -35,47 +33,30 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
 )
 
-// DefaultVisitorMaxBytes caps one visitor's in-memory store in browser storage mode.
 const DefaultVisitorMaxBytes int64 = 32 * 1024 * 1024
 
 type Config struct {
-	// `host:port`.
-	Addr string
-	// AllowUnauthenticatedNetwork permits non-loopback listening without CHRONICLER_PASSWORD.
+	Addr                        string
 	AllowUnauthenticatedNetwork bool
-	// Empty defaults to SQLite.
-	StorageMode StorageMode
-	// Ordered folders holding `worlds/`, `personas/`, … and `images/`.
-	DataDirs []string
-	DBPath   string
-	World    string
-	Persona  string
-	// Controls whether prompt and reply bodies may be stored. Nil defaults to true.
-	StorePrompts *bool
-	// Nil reads the process environment.
-	Env calls.Env
-	// MockScript is the script file of the Mock provider. Empty gives the mock its default
-	// answers. When set, Run also opens the test control listener (see mockControl).
-	MockScript string
-	// Nil discards.
-	Log *slog.Logger
-	// Nil uses observe.Nop.
-	Observer observe.Observer
-	// Nil emits nothing.
+	StorageMode                 StorageMode
+	DataDirs                    []string
+	DBPath                      string
+	World                       string
+	Persona                     string
+	StorePrompts                *bool
+	Env                         calls.Env
+	// When non-empty, Run also opens the test control listener.
+	MockScript       string
+	Log              *slog.Logger
+	Observer         observe.Observer
 	GameLifeObserver observe.Observer
-	// Overrides the harper-ls lookup when non-empty.
-	TextCheckerBin string
-	// Overrides the supervised harper-ls adapter when non-nil.
-	TextChecker ports.TextChecker
+	TextCheckerBin   string
+	TextChecker      ports.TextChecker
 
-	// VisitorMaxVisitors caps concurrent visitors in browser mode (<= 0 uses DefaultMaxVisitors).
 	VisitorMaxVisitors int
-	// VisitorIdleTTL sets idle eviction duration in browser mode (<= 0 uses DefaultIdleTTL).
-	VisitorIdleTTL time.Duration
-	// VisitorMaxBytes caps one visitor's in-memory store in browser mode (<= 0 uses DefaultVisitorMaxBytes).
-	VisitorMaxBytes int64
-	// VisitorClock overrides the visitor idle-eviction clock when non-nil.
-	VisitorClock func() time.Time
+	VisitorIdleTTL     time.Duration
+	VisitorMaxBytes    int64
+	VisitorClock       func() time.Time
 }
 
 func DefaultConfig() Config {
@@ -123,7 +104,6 @@ func (a *App) Close() error {
 	return firstErr
 }
 
-// Starts the harper-ls helper early, so the first check does not wait for its dictionary.
 func (a *App) warmUpTextCheck(ctx context.Context, log *slog.Logger) {
 	if a.textChecker == nil {
 		return
@@ -364,8 +344,6 @@ func requireShippedWorld(shipped ports.Shipped, key ident.WorldKey) error {
 	return fmt.Errorf("boot the Game: the World %q does not exist; the Worlds that exist are: %s; pass -world with the key of one of them", key, available)
 }
 
-// ValidateNetworkGuard refuses non-loopback listening without CHRONICLER_PASSWORD
-// unless the storage mode is browser-only or allow_unauthenticated_network is enabled.
 func ValidateNetworkGuard(cfg Config) error {
 	host, _, err := net.SplitHostPort(strings.TrimSpace(cfg.Addr))
 	if err != nil {

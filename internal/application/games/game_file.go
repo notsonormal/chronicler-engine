@@ -296,7 +296,6 @@ func prepareGameFileImport(gf GameFile) (preparedGameImport, error) {
 		worldImp.Images = catalogue.SortedUsedImages(usedByHash)
 	}
 
-	// Verify the Game's Persona is present in either the World Personas or the Free Persona.
 	personaFound := freePersona != nil && freePersona.Key == gf.Game.PersonaKey
 	if !personaFound {
 		for _, p := range worldImp.Personas {
@@ -667,7 +666,7 @@ func (s *Service) commitPreparedGameImport(ctx context.Context, prep preparedGam
 		}
 		worldImp := worldPlan.worldImp
 		if worldPlan.reuseWorld {
-			// Pass only images referenced by a newly inserted Free Persona so static World images are not orphaned.
+			// Static World images would be stored as orphans if passed when reusing a World.
 			worldImp = ports.WorldImport{Images: filterImagesForPersona(prep.worldImp.Images, freePersonaToInsert)}
 		}
 		presetsToInsert, presetIDMap := resolveImportPresets(prep.presets, idx, presetTaken)

@@ -19,8 +19,7 @@ func main() { os.Exit(run()) }
 
 // run is main without the exit, so that its deferred calls run.
 func run() int {
-	// Load `.env` from the working folder or a parent, without overriding a variable that is
-	// already set. Before flags and export: defaults and CHRONICLER_EXTRA_DATA_DIRS read the environment.
+	// Load .env before export and flag parsing because defaults and CHRONICLER_EXTRA_DATA_DIRS read the environment.
 	cwd, _ := os.Getwd()
 	exe, _ := os.Executable()
 	dotenvPath, dotenvErr := bootstrap.LoadDotenv(cwd, exe, os.LookupEnv, os.Setenv)

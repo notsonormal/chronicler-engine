@@ -435,7 +435,6 @@ body {
     color: var(--color-accent-yellow);
 }
 
-/* Matches the World card's own page. */
 .log-entry .text img,
 .world-description-text img {
     display: block;

@@ -298,7 +298,6 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 		t.Fatalf("TestInput mutated saved connections: %+v", cfg.Connections)
 	}
 
-	// A spent token budget still proves that the model is reachable.
 	budgetTester := appsettings.NewTestService(svc, func(settings.Connection) (ports.Model, error) {
 		return modelFunc(func(context.Context, ports.ModelRequest) (ports.ModelReply, error) {
 			return ports.ModelReply{}, &ports.ModelError{Kind: ports.ErrBudgetSpent}
@@ -320,7 +319,6 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 		t.Fatalf("failing connection test recorded LLM messages: %+v", rows)
 	}
 
-	// TestInput propagates settings.Get errors instead of swallowing them.
 	errSvc := appsettings.New(&failingSettingsStore{Store: store, err: errors.New("settings read failed")}, env)
 	errTester := appsettings.NewTestService(errSvc, factory, env)
 	if _, err := errTester.TestInput(ctx, appsettings.ConnectionInput{
@@ -372,8 +370,6 @@ func (f *failingSettingsStore) Settings(context.Context) (settings.Settings, err
 
 var _ ident.ConnectionID
 
-// interruptedStore runs interrupt once, right after the Settings are read and before they are
-// written back.
 type interruptedStore struct {
 	ports.Store
 	once      sync.Once

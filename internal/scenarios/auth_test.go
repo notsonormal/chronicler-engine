@@ -53,7 +53,6 @@ func TestEveryRouteBlockedWithoutLoginWhenPasswordSet(t *testing.T) {
 		}
 		target := fillRoutePattern(route.Pattern, a.Game.String())
 
-		// Direct request (no Accept: text/html, no HX-Request).
 		req := httptest.NewRequest(route.Method, target, nil)
 		rec := httptest.NewRecorder()
 		a.Handler.ServeHTTP(rec, req)
@@ -76,7 +75,6 @@ func TestEveryRouteBlockedWithoutLoginWhenPasswordSet(t *testing.T) {
 			}
 		}
 
-		// HTMX request gets 401 with HX-Redirect: /login.
 		htmxReq := httptest.NewRequest(route.Method, target, nil)
 		htmxReq.Header.Set("HX-Request", "true")
 		htmxRec := httptest.NewRecorder()
@@ -88,7 +86,6 @@ func TestEveryRouteBlockedWithoutLoginWhenPasswordSet(t *testing.T) {
 			t.Errorf("%s %s htmx = %d hx-redirect=%q", route.Method, target, htmxRec.Code, htmxRec.Header().Get("HX-Redirect"))
 		}
 
-		// Browser GET navigation redirects 303 to /login.
 		if route.Method == http.MethodGet {
 			navReq := httptest.NewRequest(http.MethodGet, target, nil)
 			navReq.Header.Set("Accept", "text/html")
@@ -103,7 +100,6 @@ func TestEveryRouteBlockedWithoutLoginWhenPasswordSet(t *testing.T) {
 		}
 	}
 
-	// POST /login carries no X-Revision when auth is enabled (invalid or valid).
 	badLogin, _ := loginSessionCookie(t, a, "wrong-pass")
 	if got := badLogin.Header().Get("X-Revision"); got != "" {
 		t.Errorf("failed POST /login leaked X-Revision %q", got)
@@ -220,7 +216,6 @@ func TestRepeatedWrongPasswordsTriggerDeterministicBackoff(t *testing.T) {
 			}
 		}
 
-		// Cooldown is active: even the right password returns 429.
 		blockedRec, blockedCookie := loginSessionCookie(t, a, "secret-pass")
 		if blockedRec.Code != http.StatusTooManyRequests || blockedRec.Header().Get("Retry-After") == "" || blockedCookie != nil {
 			t.Fatalf("during cooldown: code=%d retry-after=%q cookie=%v", blockedRec.Code, blockedRec.Header().Get("Retry-After"), blockedCookie)
@@ -311,7 +306,6 @@ func TestCrossSiteLoginAndLogoutRejected(t *testing.T) {
 		t.Fatalf("cross-site POST /logout = %d, want 403", logoutRec.Code)
 	}
 
-	// Session cookie must still work after the blocked cross-site logout.
 	stillReq := httptest.NewRequest(http.MethodGet, "/screen?parts=header", nil)
 	stillReq.AddCookie(cookie)
 	stillRec := httptest.NewRecorder()
