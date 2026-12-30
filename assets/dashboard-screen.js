@@ -4,6 +4,29 @@ const GAMES_PAGE_KEY = "chronicle.gamesPage";
 const WORLDS_SELECTION_KEY = "chronicle.worldsSelection";
 const GAME_HEADER = "X-Chronicler-Game";
 const screenRoot = document.documentElement;
+let tabGame = readUrlGame();
+
+function readUrlGame() {
+  try {
+    return (new URLSearchParams(window.location.search).get("game") || "").trim();
+  } catch (e) {
+    return "";
+  }
+}
+
+function writeUrlGame(id) {
+  try {
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("game", id);
+    else url.searchParams.delete("game");
+    const next = url.pathname + url.search + url.hash;
+    if (next !== window.location.pathname + window.location.search + window.location.hash) {
+      window.history.replaceState(window.history.state, "", next);
+    }
+  } catch (e) {
+    // Ignore history restrictions in synthetic environments.
+  }
+}
 
 function pollIntervalMs() {
   const value = Number(screenRoot.dataset.pollMs);
@@ -163,6 +186,13 @@ document.body.addEventListener("htmx:beforeSend", function (evt) {
   if (element) holdInFlight(element);
   if (xhr) {
     xhr.addEventListener("loadend", function () {
+      if (config && config.verb !== "get" && xhr.status >= 200 && xhr.status < 400) {
+        const answerGame = (xhr.getResponseHeader("X-Game") || "").trim();
+        if (answerGame && answerGame !== tabGame) {
+          tabGame = answerGame;
+          writeUrlGame(tabGame);
+        }
+      }
       endRequest(element, config);
     });
   } else {
@@ -310,6 +340,7 @@ function partKey(part) {
 function visibleScreen() {
   const parts = visibleParts();
   return {
+    tabGame: tabGame,
     section: visibleSection(),
     gamesPage: screenRoot.dataset.gamesPage,
     llmGame: screenRoot.dataset.llmGame,
@@ -321,6 +352,7 @@ function visibleScreen() {
 
 function sameScreenLook(asked, now) {
   return (
+    asked.tabGame === now.tabGame &&
     asked.section === now.section &&
     asked.gamesPage === now.gamesPage &&
     asked.llmGame === now.llmGame &&
@@ -335,14 +367,16 @@ async function loadScreen() {
   const query =
     "parts=" +
     asked.parts.map((part) => part.dataset.part).join(",") +
+    (asked.tabGame ? "&game=" + encodeURIComponent(asked.tabGame) : "") +
     (asked.gamesPage ? "&games_page=" + asked.gamesPage : "") +
     (asked.llmGame ? "&llm_game=" + encodeURIComponent(asked.llmGame) : "") +
     (asked.worldsSelection
       ? "&worlds_selection=" + encodeURIComponent(asked.worldsSelection)
       : "") +
     partQuery(asked.parts);
+  const headers = asked.tabGame ? { [GAME_HEADER]: asked.tabGame } : undefined;
   const answer = await readGoodAnswer("GET /screen", (signal) =>
-    fetch("/screen?" + query, { cache: "no-store", signal: signal }),
+    fetch("/screen?" + query, { cache: "no-store", signal: signal, headers: headers }),
   );
   if (!answer) return;
   const { response, body } = answer;
@@ -359,6 +393,20 @@ async function loadScreen() {
 }
 
 function morphParts(parts, body, response, loadNumber) {
+  const previousGame = screenRoot.dataset.game;
+  const nextGame = response.headers.get("X-Game") || "";
+  const activeGameChanged = previousGame !== undefined && previousGame !== nextGame;
+  if (activeGameChanged && nextGame !== "") {
+    if (typeof revertEdit === "function") revertEdit();
+    document.querySelectorAll("#story-log [data-editing]").forEach((entry) => {
+      entry.removeAttribute("data-editing");
+      entry.removeAttribute("data-draft-game");
+    });
+    if (typeof unlockEditing === "function") unlockEditing();
+    if (typeof closeActionPreview === "function") closeActionPreview();
+    const commandForm = document.getElementById("command-form");
+    if (commandForm) commandForm.removeAttribute("data-draft-game");
+  }
   const answer = document.createElement("template");
   answer.innerHTML = body;
   const templates = new Map(
@@ -381,15 +429,32 @@ function morphParts(parts, body, response, loadNumber) {
     htmx.process(part);
   });
   written.forEach((part, index) => applyFocusPlan(part, plans[index]));
-  const previousGame = screenRoot.dataset.game;
-  const nextGame = response.headers.get("X-Game") || "";
-  const activeGameChanged = previousGame !== undefined && previousGame !== nextGame;
   const hadLlmFilter = activeGameChanged && screenRoot.dataset.llmGame !== undefined;
   if (activeGameChanged) delete screenRoot.dataset.llmGame;
   screenRoot.dataset.game = nextGame;
+  if (activeGameChanged && nextGame !== "" && typeof syncCommandDraft === "function") {
+    syncCommandDraft();
+  }
+  if (!tabGame && nextGame) {
+    tabGame = nextGame;
+    writeUrlGame(tabGame);
+  }
   const stamp = response.headers.get("X-Revision");
   if (stamp) screenRoot.dataset.revision = stamp;
   clearScreenError();
+  const gameMissing = response.headers.get("X-Game-Missing") === "1";
+  const notice = noticeElement();
+  if (gameMissing) {
+    if (!notice || notice.hidden || notice.dataset.source !== "request") {
+      showNotice(
+        "This Game no longer exists.",
+        "Open another Game or create a new one in the Games tab.",
+        "game-gone",
+      );
+    }
+  } else if (nextGame && notice && notice.dataset.source === "game-gone") {
+    clearNotice();
+  }
   fireScreenEvent("screen:loaded", { parts: names });
   resolveScreenWaiters(loadNumber);
   if (hadLlmFilter && names.includes("llm-messages")) {
@@ -520,19 +585,17 @@ function leaveSection(section) {
   fireScreenEvent("screen:cleared", { parts: cleared });
 }
 
-// The engine refuses a request from a page that shows a Game that is no longer
-// active, so every request that is not a read names its Game, and a draft names the
-// Game of the screen when the draft began.
+// Every tab names its Game via X-Chronicler-Game so the server acts on that tab's
+// Game, and a draft names the Game shown when editing began.
 function draftOfRequest(element) {
   return element.closest("[data-draft-game]");
 }
 
 document.body.addEventListener("htmx:configRequest", function (evt) {
-  if (evt.detail.verb === "get") return;
   const draft = draftOfRequest(evt.detail.elt);
   const game =
     draft && draft.hasAttribute("data-draft-game")
       ? draft.dataset.draftGame
-      : screenRoot.dataset.game;
+      : screenRoot.dataset.game || tabGame;
   if (game) evt.detail.headers[GAME_HEADER] = game;
 });

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/server"
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
@@ -55,12 +56,10 @@ type Deps struct {
 	TextChecker ports.TextChecker
 	// Static files, with index.html at its root.
 	Assets fs.FS
-	// Holds images/ served at /data/images/.
-	DataDir string
-	// SeedDirs lists optional extra seed directories whose images/ folders are served.
-	SeedDirs []string
-	// Anchors relative entries in SeedDirs instead of the process working directory.
-	SeedDirBase string
+	// DataDirs holds ordered data folders whose images/ directories are served at /data/images/.
+	DataDirs []string
+	// StorePrompts controls whether prompt and reply bodies may be stored. Nil defaults to true.
+	StorePrompts *bool
 }
 
 type App struct {
@@ -109,7 +108,9 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	if obs == nil {
 		obs = observe.Nop{}
 	}
-	steps := jobsteps.New(store, deps.Models, clock, env, log)
+	forceStopStoringPrompts := deps.StorePrompts != nil && !*deps.StorePrompts
+	steps := jobsteps.New(store, deps.Models, clock, env, log).
+		WithForceStopStoringPrompts(forceStopStoringPrompts)
 	jobModel := steps.Model()
 	if deps.WrapJobModel != nil {
 		jobModel = deps.WrapJobModel(jobModel)
@@ -132,41 +133,46 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	if deps.GameLifeObserver != nil {
 		engine.SetGameLifeObserver(deps.GameLifeObserver)
 	}
-	settingsService := appsettings.New(store, env)
+	settingsService := appsettings.New(store, env).
+		WithForceStopStoringPrompts(forceStopStoringPrompts)
 	connTestService := appsettings.NewTestService(settingsService, deps.Models, env)
 	presetService := presets.New(store)
-	worldCatalogue := catalogue.NewWorlds(store)
+	worldCatalogue := catalogue.NewWorlds(store).WithWorldFiles(
+		datafiles.WorldFileCodec{},
+		datafiles.NewStaticImageReader(deps.DataDirs),
+	)
 	characterCatalogue := catalogue.NewCharacters(store)
 	personaCatalogue := catalogue.NewPersonas(store)
 	triggerCatalogue := catalogue.NewTriggers(store)
 	imageCatalogue := catalogue.NewImages(store)
 	actionCheckService := apptextcheck.New(store, deps.TextChecker, log)
-	reader := views.NewReader(store, engine).WithEnv(env)
+	reader := views.NewReader(store, engine).
+		WithEnv(env).
+		WithForceStopStoringPrompts(forceStopStoringPrompts)
 	renderer, err := render.New()
 	if err != nil {
 		engine.Close()
 		return nil, err
 	}
 	handler := server.New(server.Deps{
-		Ledger:      ledger,
-		Games:       gameService,
-		Settings:    settingsService,
-		ConnTest:    connTestService,
-		Presets:     presetService,
-		Worlds:      worldCatalogue,
-		Characters:  characterCatalogue,
-		Personas:    personaCatalogue,
-		Triggers:    triggerCatalogue,
-		Images:      imageCatalogue,
-		ActionCheck: actionCheckService,
-		Engine:      engine,
-		Reader:      reader,
-		Renderer:    renderer,
-		Assets:      deps.Assets,
-		DataDir:     deps.DataDir,
-		SeedDirs:    deps.SeedDirs,
-		SeedDirBase: deps.SeedDirBase,
-		Log:         log,
+		Ledger:             ledger,
+		Games:              gameService,
+		Settings:           settingsService,
+		ConnTest:           connTestService,
+		Presets:            presetService,
+		Worlds:             worldCatalogue,
+		Characters:         characterCatalogue,
+		Personas:           personaCatalogue,
+		Triggers:           triggerCatalogue,
+		Images:             imageCatalogue,
+		ActionCheck:        actionCheckService,
+		Engine:             engine,
+		Reader:             reader,
+		Renderer:           renderer,
+		Assets:             deps.Assets,
+		DataDirs:           deps.DataDirs,
+		ResolveStaticImage: datafiles.ResolveStaticImage,
+		Log:                log,
 	})
 	return &App{
 		Handler:     handler,

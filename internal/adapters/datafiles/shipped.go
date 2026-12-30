@@ -5,7 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path"
+	"path/filepath"
+	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -64,48 +67,145 @@ type lorebookDTO struct {
 type objectiveDTO struct {
 	Key       ident.ObjectiveKey `json:"key"`
 	Direction string             `json:"direction"`
-	DoneWhen  string             `json:"done_when"`
-	DoneBy    ident.TriggerKey   `json:"done_by"`
-	Place     string             `json:"place"`
+	DoneWhen  string             `json:"done_when,omitempty"`
+	DoneBy    ident.TriggerKey   `json:"done_by,omitempty"`
+	Place     string             `json:"place,omitempty"`
 	// Shows, Needs and Material are optional.
-	Shows    []ident.RoomID       `json:"shows"`
+	Shows    []ident.RoomID       `json:"shows,omitempty"`
 	Needs    []ident.ObjectiveKey `json:"needs"`
 	Material []ident.LoreKey      `json:"material"`
 }
 
+type ShippedSource struct {
+	Path string
+	FS   fs.FS
+}
+
 func LoadShipped(fsys fs.FS) (ports.Shipped, error) {
-	var shipped ports.Shipped
-	worldKeys, err := subdirs(fsys, "worlds")
-	if err != nil {
-		return ports.Shipped{}, err
+	return LoadShippedSources([]ShippedSource{{FS: fsys}})
+}
+
+// Duplicate World keys, Persona keys, Preset IDs, or settings.json files across folders fail naming both paths.
+func LoadShippedDirs(dirs []string) (ports.Shipped, error) {
+	if len(dirs) == 0 {
+		return ports.Shipped{}, errors.New("at least one data folder is required")
 	}
-	for _, key := range worldKeys {
-		w, chars, err := loadWorld(fsys, key)
+	sources := make([]ShippedSource, 0, len(dirs))
+	for _, dir := range dirs {
+		if strings.TrimSpace(dir) == "" {
+			return ports.Shipped{}, errors.New("data folder path must not be empty")
+		}
+		info, err := os.Stat(dir)
 		if err != nil {
-			return ports.Shipped{}, err
+			return ports.Shipped{}, fmt.Errorf("data folder %q: %w", dir, err)
 		}
-		if w.Triggers, err = loadTriggers(fsys, key); err != nil {
-			return ports.Shipped{}, err
+		if !info.IsDir() {
+			return ports.Shipped{}, fmt.Errorf("data folder %q: not a directory", dir)
 		}
-		if w.Lorebook, err = loadLorebook(fsys, key); err != nil {
-			return ports.Shipped{}, err
+		sources = append(sources, ShippedSource{Path: dir, FS: os.DirFS(dir)})
+	}
+	return LoadShippedSources(sources)
+}
+
+func LoadShippedSources(sources []ShippedSource) (ports.Shipped, error) {
+	var shipped ports.Shipped
+	worldPaths := map[ident.WorldKey]string{}
+	var allWorldKeys []string
+
+	for _, src := range sources {
+		worldKeys, err := optionalSubdirs(src.FS, "worlds")
+		if err != nil {
+			return ports.Shipped{}, wrapSourceErr(src.Path, err)
 		}
-		if w.Objectives, err = loadObjectives(fsys, key); err != nil {
-			return ports.Shipped{}, err
+		for _, key := range worldKeys {
+			loc := sourceLocation(src.Path, path.Join("worlds", key))
+			if prev, dup := worldPaths[ident.WorldKey(key)]; dup {
+				return ports.Shipped{}, fmt.Errorf("duplicate World %q in %s and %s", key, prev, loc)
+			}
+			w, chars, err := loadWorld(src.FS, key)
+			if err != nil {
+				return ports.Shipped{}, wrapSourceErr(src.Path, err)
+			}
+			if w.Triggers, err = loadTriggers(src.FS, key); err != nil {
+				return ports.Shipped{}, wrapSourceErr(src.Path, err)
+			}
+			if w.Lorebook, err = loadLorebook(src.FS, key); err != nil {
+				return ports.Shipped{}, wrapSourceErr(src.Path, err)
+			}
+			if w.Objectives, err = loadObjectives(src.FS, key); err != nil {
+				return ports.Shipped{}, wrapSourceErr(src.Path, err)
+			}
+			worldPaths[w.Key] = loc
+			allWorldKeys = append(allWorldKeys, key)
+			shipped.Worlds = append(shipped.Worlds, w)
+			shipped.Characters = append(shipped.Characters, chars...)
 		}
-		shipped.Worlds = append(shipped.Worlds, w)
-		shipped.Characters = append(shipped.Characters, chars...)
 	}
-	if shipped.Personas, err = loadPersonas(fsys, worldKeys); err != nil {
-		return ports.Shipped{}, err
+
+	personaPaths := map[ident.PersonaKey]string{}
+	for _, src := range sources {
+		personas, relFiles, err := loadPersonasWithPaths(src.FS, allWorldKeys)
+		if err != nil {
+			return ports.Shipped{}, wrapSourceErr(src.Path, err)
+		}
+		for i, p := range personas {
+			loc := sourceLocation(src.Path, relFiles[i])
+			if prev, dup := personaPaths[p.Key]; dup {
+				return ports.Shipped{}, fmt.Errorf("duplicate Persona %q in %s and %s", p.Key, prev, loc)
+			}
+			personaPaths[p.Key] = loc
+			shipped.Personas = append(shipped.Personas, p)
+		}
 	}
-	if shipped.Presets, err = loadPresets(fsys); err != nil {
-		return ports.Shipped{}, err
+
+	presetPaths := map[ident.PresetID]string{}
+	for _, src := range sources {
+		presets, relFiles, err := loadPresetsWithPaths(src.FS)
+		if err != nil {
+			return ports.Shipped{}, wrapSourceErr(src.Path, err)
+		}
+		for i, p := range presets {
+			loc := sourceLocation(src.Path, relFiles[i])
+			if prev, dup := presetPaths[p.ID]; dup {
+				return ports.Shipped{}, fmt.Errorf("duplicate Preset %q in %s and %s", p.ID, prev, loc)
+			}
+			presetPaths[p.ID] = loc
+			shipped.Presets = append(shipped.Presets, p)
+		}
 	}
-	if shipped.DefaultSettings, err = loadSettings(fsys); err != nil {
-		return ports.Shipped{}, err
+
+	settingsPath := ""
+	for _, src := range sources {
+		cfg, ok, err := loadSettingsPresence(src.FS)
+		if err != nil {
+			return ports.Shipped{}, wrapSourceErr(src.Path, err)
+		}
+		if !ok {
+			continue
+		}
+		loc := sourceLocation(src.Path, "settings.json")
+		if settingsPath != "" {
+			return ports.Shipped{}, fmt.Errorf("duplicate settings.json in %s and %s", settingsPath, loc)
+		}
+		settingsPath = loc
+		shipped.DefaultSettings = cfg
 	}
+
 	return shipped, nil
+}
+
+func sourceLocation(root, rel string) string {
+	if root == "" {
+		return rel
+	}
+	return filepath.Join(root, filepath.FromSlash(rel))
+}
+
+func wrapSourceErr(root string, err error) error {
+	if root == "" {
+		return err
+	}
+	return fmt.Errorf("read %s: %w", root, err)
 }
 
 func readOptionalJSON(fsys fs.FS, name string, into any) (bool, error) {

@@ -1,7 +1,7 @@
 export const title = "The life of one Game";
 export const state = (v) => {
   if (!v.exists.g1) return "No Game";
-  const who = v.active === "g1" ? "Active Game" : "Another Game is active";
+  const who = v.active === "g1" ? "Initial Game" : "Tab Game";
   const job = !v.busy.g1
     ? "idle"
     : v.sendHeld.g1

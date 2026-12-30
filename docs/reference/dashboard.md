@@ -20,14 +20,14 @@ Six invariants govern every part and request:
 Every request ends in one of five outcomes based on HTTP status:
 
 - **Done (`2xx`).** Accepted or completed.
-- **Refused (`409`).** Busy Game, stale active Game (`X-Chronicler-Game` mismatch), or target Message is no longer the last Message.
+- **Refused (`409`).** Busy Game, gone Game (`X-Chronicler-Game` or `?game=` naming a Game that no longer exists: `"The Game is gone, so ..."`), or target Message is no longer the last Message.
 - **Invalid (other `4xx`).** Bad input, `403` cross-site POST refusal (`httpkit.RefuseCrossSite`), `404` missing dialog/record target, `413` oversized body, or `415` wrong `Content-Type`.
 - **Failed (`5xx`).** Engine or storage error.
 - **No answer.** Network failure or silence timeout (`DEFAULT_ASK_TIMEOUT_MS`, 10 seconds per chunk) on `GET /changes` or `GET /screen`.
 
 `httpkit.StampPosts` writes `X-Revision` (`<server>:<revision>`) on every `POST` response. Confirmations, dialog closes, and Action input clears wait until `GET /screen` displays that stamp (or a newer server id after a restart). On refusal, the engine writes nothing. The first line of an error fragment (`<div class="error-message">`) is the summary; remaining lines appear under Details.
 
-Every `GameBound` route registered in `server.Server.Routes` checks `X-Chronicler-Game` via `httpkit.GameBound`: a mismatch or a header sent while no Game is active returns `409`; an absent header with no active Game returns `400`. `Delete`, `Retry`, `Retrigger`, swipe switch, Room change, and the `/rewrite` routes also name their target Message id. Drafts (`#command-form` when non-empty, inline Message edits, and `#action-preview`) pin `data-draft-game` to the Game shown when editing started.
+Every `GameBound` route registered in `server.Server.Routes` (including `GET /debug/is_busy`, `GET /debug/state`, and `GET /fragment/message/{id}/room`) checks `X-Chronicler-Game` (or `?game=`) via `httpkit.GameBound`: a named Game that does not exist returns `409` (`"The Game is gone, so ..."`); when no Game is named, it falls back to the stored initial Game, or the newest saved Game when unset (or `400` `"No active game"` if no Game exists). `Delete`, `Retry`, `Retrigger`, swipe switch, Room change, and the `/rewrite` routes also name their target Message id. Drafts (`#command-form` when non-empty, inline Message edits, and `#action-preview`) pin `data-draft-game` to the Game shown when editing started.
 
 Cross-site `POST` requests are rejected with `403` when `Sec-Fetch-Site` is present and not `same-origin` or `none`, or when `Origin` does not match `r.Host` (including `same-site` on another port).
 
@@ -53,7 +53,7 @@ The browser owns only client view state:
 
 ## Parts of the Game Tab
 
-The shell displays `#header`, `#failure-banner`, `#notice`, the tab bar, and the active tab panel. The header shows the active Game's Display name (or `No active game`).
+The shell displays `#header`, `#failure-banner`, `#notice`, the tab bar, and the active tab panel. The header shows the tab's Game Display name (`Game not found` when the named Game no longer exists, or `No active game` when storage holds no Games).
 
 The Game tab contains nine `[data-part]` containers:
 
@@ -80,7 +80,7 @@ While a typed Input Job has not yet saved its text, `story-log` renders a `data-
 
 ## The Screen Protocol
 
-`GET /screen?parts=<comma-separated-names>` returns one `<template data-part="<name>">…</template>` per requested part in order, with `X-Revision` and `X-Game` headers. `GET /changes` returns `{"server":"<uuid>","revision":<n>}`. The server captures `revision.Ledger.StampScreen()`, active Game, and `jobs.Engine.Snapshot()` before rendering parts (see `docs/diagrams/README.md` for the `ScreenSync.tla` model diagrams).
+`GET /screen?parts=<comma-separated-names>` returns one `<template data-part="<name>">…</template>` per requested part in order, with `X-Revision` and `X-Game` headers. When the tab names a Game that is gone, `X-Game` is empty and `X-Game-Missing: 1` is sent so the page displays `"This Game no longer exists."`. Each tab carries its chosen Game id in the URL (`?game=<id>`) and sends `X-Chronicler-Game` on HTMX requests and `GET /screen` (which also accepts `?game=<id>`), not on `GET /changes` or static asset, image, or export downloads. Tabs without a named Game fall back to the stored initial Game (or the newest saved Game). `GET /changes` returns `{"server":"<uuid>","revision":<n>}`. The server captures `revision.Ledger.StampScreen()`, the resolved Game, and `jobs.Engine.Snapshot()` before rendering parts (see `docs/diagrams/README.md` for the `ScreenSync.tla` model diagrams).
 
 The 16 screen parts of `render.KnownParts` are:
 
@@ -94,7 +94,7 @@ The 16 screen parts of `render.KnownParts` are:
 | Games | `games` |
 | LLM Messages | `llm-messages` |
 
-Optional query parameters on `GET /screen`: `games_page` (1-based integer), `rewrite_message` (required whenever `rewrite-panel` is requested), `llm_game` (`all` or positive Game id), and `worlds_selection`.
+Optional query parameters on `GET /screen`: `game` (Game id open in the requesting tab), `games_page` (1-based integer), `rewrite_message` (required whenever `rewrite-panel` is requested), `llm_game` (`all` or positive Game id), and `worlds_selection`.
 
 The page polls `GET /changes` every `DEFAULT_POLL_MS` (1000 ms) while visible, keeping at most one poll chain in flight. Eight events clear `data-revision` so the next poll reloads immediately:
 
@@ -105,7 +105,7 @@ The page polls `GET /changes` every `DEFAULT_POLL_MS` (1000 ms) while visible, k
 5. an inline story-log edit ends
 6. the Rewrite panel opens on a Message
 7. the LLM Messages Game filter changes
-8. a screen load clears an explicit LLM Messages Game filter after the active Game changes
+8. a screen load clears an explicit LLM Messages Game filter after the tab's Game changes
 
 ## Failures and Health
 
@@ -130,14 +130,14 @@ When a Character or Persona copy `POST` succeeds, the server sends `X-Chronicler
 
 ## Management Panels
 
-- **Settings**: Connections sub-tab (Narrator, Quantifier and Objective check Role selectors with health cells, Connection list with Add/Edit/Test/Delete) and Text Check sub-tab (`Disabled`, `Spell Check Only`, `Grammar Check Only`, `Spell + Grammar`).
+- **Settings**: Connections sub-tab (Narrator, Quantifier and Objective check Role selectors with health cells, Connection list with Add/Edit/Test/Delete), Text Check sub-tab (`Disabled`, `Spell Check Only`, `Grammar Check Only`, `Spell + Grammar`), and Prompt Storage sub-tab (**Stop storing prompts**, off by default, with confirmation to delete already stored prompts).
 - **Prompt Presets**: cards grouped by the five preset types (`System`, `Quantifier`, `ObjectiveCheck`, `Impersonate`, `Options`). Short rows link to read-only View or editable forms in `#edit-dialog`, plus Duplicate, Delete, and Make Mode default.
-- **Worlds**: tree of Worlds (Characters, World Personas, Triggers) and Free Personas beside a full preview pane for the selected item. World and Trigger forms edit metadata (including Story frame and Writing style), map/Scenarios, or Trigger conditions while preserving stored `Objectives` and `Lorebook`, and each Trigger's `Loads`, `Objective`, `After`, `Nudge` and `Every`. Portrait uploads accept PNG, JPEG, or WebP detected from file bytes.
-- **Games**: active Game row, New Game button, and paginated saved Games across all Worlds. Each Game shows its Display name and carries `data-settings-held` while Send or an Autoplay run holds it.
-- **LLM Messages**: newest-first log of stored model calls (up to `ports.DefaultLLMMessagesLimit`), filterable by Game (`all` or a specific Game). Narration and event Narration rows that matched unprompted keyed Lorebook entries show a non-error `UNPROMPTED: N` badge and list. Clicking Open loads the full record in `#edit-dialog`.
+- **Worlds**: tree of Worlds (Characters, World Personas, Triggers) and Free Personas beside a full preview pane for the selected item. World and Trigger forms edit metadata (including Story frame and Writing style), map/Scenarios, or Trigger conditions while preserving stored `Objectives` and `Lorebook`, and each Trigger's `Loads`, `Objective`, `After`, `Nudge` and `Every`. Worlds can be exported as `.zip` World files and imported without overwriting existing Worlds. Portrait uploads accept PNG, JPEG, or WebP detected from file bytes.
+- **Games**: current tab's active Game row, New Game button, and paginated saved Games across all Worlds. Each Game shows its Display name and carries `data-settings-held` while Send or an Autoplay run holds it.
+- **LLM Messages**: newest-first log of stored model calls (up to `ports.DefaultLLMMessagesLimit`), filterable by Game (`all` or a specific Game), plus a notice while **Stop storing prompts** is on stating that prompts and replies are not stored while call metadata and the story itself are still stored. Narration and event Narration rows that matched unprompted keyed Lorebook entries show a non-error `UNPROMPTED: N` badge and list. Clicking Open loads the full record in `#edit-dialog`.
 
 ## Related Documents
 
 - [Dashboard Design](../explanation/dashboard.md) — Why the screen model, outcomes, drafts, and polling work this way.
-- [Game Flow Reference](game-flow.md) — Busy state, Send release, Rewrite, and active Game lifecycle.
+- [Game Flow Reference](game-flow.md) — Busy state, Send release, Rewrite, and per-tab Game lifecycle.
 - [Model Diagrams](../diagrams/README.md) — Generated diagrams for `models/screen/ScreenSync.tla` and `models/game_life/GameLife.tla`.

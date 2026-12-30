@@ -219,7 +219,7 @@ func newLifeRig(dataDir string, buf *bytes.Buffer, initialGames int) (*lifeRig, 
 		Models:      func(settings.Connection) (ports.Model, error) { return gm, nil },
 		StoryMemory: harness.NoMemory{},
 		Assets:      fstest.MapFS{"index.html": {Data: []byte("<html></html>")}},
-		DataDir:     dataDir,
+		DataDirs:    []string{dataDir},
 	})
 	if err != nil {
 		return nil, err
@@ -386,7 +386,7 @@ func TestLiveGameLifeTrace(t *testing.T) {
 	if rec := lr.post("/games/99999/delete", nil); rec.Code != 200 {
 		t.Fatalf("delete unknown = %d %s", rec.Code, rec.Body)
 	}
-	if rec := lr.post("/games/2/delete", nil); rec.Code != 400 || !strings.Contains(rec.Body.String(), "Cannot delete the active game") {
+	if rec := lr.post("/games/2/delete", nil, httpkit.GameRequestHeader, "2"); rec.Code != 400 || !strings.Contains(rec.Body.String(), "Cannot delete the active game") {
 		t.Fatalf("delete active = %d %s", rec.Code, rec.Body)
 	}
 
@@ -563,7 +563,7 @@ func TestGameLifeRapid(t *testing.T) {
 					target := rapid.SampledFrom(others).Draw(rt, "deleteTarget")
 					hj := held[target]
 					wantDrop := lr.rec.count(observe.ActDropLate)
-					rec := lr.post("/games/"+target+"/delete", nil)
+					rec := lr.post("/games/"+target+"/delete", nil, httpkit.GameRequestHeader, active)
 					if rec.Code != 200 {
 						rt.Fatalf("delete %s = %d: %s", target, rec.Code, rec.Body)
 					}
@@ -580,7 +580,7 @@ func TestGameLifeRapid(t *testing.T) {
 					ops.Add(1)
 
 				case "delete_active":
-					rec := lr.post("/games/"+active+"/delete", nil)
+					rec := lr.post("/games/"+active+"/delete", nil, httpkit.GameRequestHeader, active)
 					if rec.Code != 400 || !strings.Contains(rec.Body.String(), "Cannot delete the active game") {
 						rt.Fatalf("delete active %s = %d: %s", active, rec.Code, rec.Body)
 					}

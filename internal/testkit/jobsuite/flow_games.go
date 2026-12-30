@@ -29,7 +29,7 @@ func gameScenarios() []scenario {
 				old := c.A()
 				c.Accepted("Reset", c.Reset())
 				c.Settle()
-				now, ok, _ := c.Store.Active(c.T.Context())
+				now, ok, _ := c.Store.Initial(c.T.Context())
 				if !ok || now == old {
 					c.T.Fatalf("a reset must make a new Game: active %q (was %q)", now, old)
 				}
@@ -72,6 +72,7 @@ func gameOther() []scenario {
 			c.Settle()
 			held := c.Held(jobspec.RoleNarrator)
 			c.Accepted("switch", c.SwitchGame(a))
+			c.Load()
 			c.Accepted("delete B", c.RemoveGame(b))
 			held.Default()
 			c.Settle()
@@ -80,7 +81,7 @@ func gameOther() []scenario {
 			}
 			c.Idle(a)
 			ctx := c.T.Context()
-			r := c.Eng.RemoveGame(ctx, a)
+			r := c.Eng.RemoveGame(ctx, jobspec.GameRef{Kind: jobspec.NamesGame, Game: a}, a)
 			c.Refused("delete of the active Game", r, 400, jobspec.ReasonInvalid, jobspec.DeleteActiveLead+"First"+jobspec.DeleteActiveTail)
 			if c.Store.Peek(a) == nil {
 				c.T.Errorf("the active Game was deleted")
@@ -112,7 +113,7 @@ func gameOther() []scenario {
 			if _, err := c.Eng.HoldGameCreate(create); err != nil {
 				c.T.Fatalf("create: %v", err)
 			}
-			now, ok, _ := c.Store.Active(c.T.Context())
+			now, ok, _ := c.Store.Initial(c.T.Context())
 			if !ok || now == a || c.Store.Peek(now) == nil {
 				c.T.Errorf("active Game after a create: %d %v", now, ok)
 			}

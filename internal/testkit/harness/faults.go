@@ -178,11 +178,11 @@ func (s faultyStore) Game(ctx context.Context, id ident.GameID) (story.Game, err
 	return s.Store.Game(ctx, id)
 }
 
-func (s faultyStore) ListSavedGames(ctx context.Context, page, pageSize int) (story.GamePage, error) {
+func (s faultyStore) ListSavedGames(ctx context.Context, exclude *ident.GameID, page, pageSize int) (story.GamePage, error) {
 	if err := s.f.check("ListSavedGames"); err != nil {
 		return story.GamePage{}, &ports.ReadError{Record: failure.RecordGame, Err: err}
 	}
-	return s.Store.ListSavedGames(ctx, page, pageSize)
+	return s.Store.ListSavedGames(ctx, exclude, page, pageSize)
 }
 
 func (s faultyStore) ListAllGameIDs(ctx context.Context) ([]ident.GameID, error) {
@@ -232,6 +232,13 @@ func (s faultyStore) CreateGame(ctx context.Context, g story.NewGame) (ident.Gam
 		return 0, err
 	}
 	return s.Store.CreateGame(ctx, g)
+}
+
+func (s faultyStore) ImportWorld(ctx context.Context, imp ports.WorldImport) error {
+	if err := s.f.check("ImportWorld"); err != nil {
+		return err
+	}
+	return s.Store.ImportWorld(ctx, imp)
 }
 
 func (s faultyStore) ResetGame(ctx context.Context, id ident.GameID, newName string) (ident.GameID, error) {

@@ -84,21 +84,17 @@ func (p *playStore) Game(ctx context.Context, id ident.GameID) (story.Game, erro
 	return view(ctx, p.db, func(q queryer) (story.Game, error) { return loadGame(ctx, q, id) })
 }
 
-func (p *playStore) ListSavedGames(ctx context.Context, page, pageSize int) (story.GamePage, error) {
+func (p *playStore) ListSavedGames(ctx context.Context, exclude *ident.GameID, page, pageSize int) (story.GamePage, error) {
 	return view(ctx, p.db, func(q queryer) (story.GamePage, error) {
-		active, hasActive, err := activeID(ctx, q)
-		if err != nil {
-			return story.GamePage{}, err
-		}
 		countQuery := "SELECT COUNT(*) FROM games"
 		listQuery := "SELECT " + gameCols + " FROM games"
 		var countArgs []any
 		var listArgs []any
-		if hasActive {
+		if exclude != nil {
 			countQuery += " WHERE id <> ?"
 			listQuery += " WHERE id <> ?"
-			countArgs = []any{active}
-			listArgs = []any{active}
+			countArgs = []any{*exclude}
+			listArgs = []any{*exclude}
 		}
 		var total int
 		if err := q.QueryRowContext(ctx, countQuery, countArgs...).Scan(&total); err != nil {
@@ -106,7 +102,7 @@ func (p *playStore) ListSavedGames(ctx context.Context, page, pageSize int) (sto
 		}
 		out := story.NewGamePage(page, total, pageSize)
 		listArgs = append(listArgs, out.PageSize, out.Offset())
-		err = eachRow(ctx, q, listQuery+" ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
+		err := eachRow(ctx, q, listQuery+" ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
 			listArgs, func(r *sql.Rows) error {
 				g, err := scanGame(r)
 				if err != nil {
@@ -138,6 +134,17 @@ func (p *playStore) ListAllGameIDs(ctx context.Context) ([]ident.GameID, error) 
 }
 
 func (p *playStore) start(ctx context.Context, q queryer, g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
+	gid, err := p.insertGame(ctx, q, g, w, per)
+	if err != nil {
+		return 0, err
+	}
+	if err := setActive(ctx, q, gid); err != nil {
+		return 0, err
+	}
+	return gid, nil
+}
+
+func (p *playStore) insertGame(ctx context.Context, q queryer, g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
 	dupErr := func() error { return fmt.Errorf("%w: game name %q", errtext.ErrDuplicateName, g.Name) }
 	if dup, err := exists(ctx, q, "SELECT 1 FROM games WHERE name=?", g.Name); err != nil {
 		return 0, err
@@ -185,9 +192,6 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)`,
 		}
 	}
 	if err := setDock(ctx, q, gid, story.Dock{}); err != nil {
-		return 0, err
-	}
-	if err := setActive(ctx, q, gid); err != nil {
 		return 0, err
 	}
 	return gid, nil
@@ -245,11 +249,24 @@ func (p *playStore) ResetGame(ctx context.Context, id ident.GameID, newName stri
 		if newName == old.Name {
 			return fmt.Errorf("%w: game name %q", errtext.ErrDuplicateName, newName)
 		}
-		g := story.Game{WorldKey: old.WorldKey, PersonaKey: old.PersonaKey, Name: newName,
-			DisplayName: old.DisplayName, Settings: old.Settings}
-		nid, err = p.start(ctx, q, g, w, per)
+		wasActive, err := exists(ctx, q, "SELECT 1 FROM active_game WHERE id=1 AND game_id=?", id)
 		if err != nil {
 			return err
+		}
+		hasAnyActive, err := exists(ctx, q, "SELECT 1 FROM active_game WHERE id=1")
+		if err != nil {
+			return err
+		}
+		g := story.Game{WorldKey: old.WorldKey, PersonaKey: old.PersonaKey, Name: newName,
+			DisplayName: old.DisplayName, Settings: old.Settings}
+		nid, err = p.insertGame(ctx, q, g, w, per)
+		if err != nil {
+			return err
+		}
+		if wasActive || !hasAnyActive {
+			if err := setActive(ctx, q, nid); err != nil {
+				return err
+			}
 		}
 		if _, err := q.ExecContext(ctx, "UPDATE llm_messages SET game_id=? WHERE game_id=?", nid, id); err != nil {
 			return err
@@ -269,10 +286,8 @@ func (p *playStore) DeleteGame(ctx context.Context, id ident.GameID) error {
 		if err != nil || !ok {
 			return err
 		}
-		if isActive, err := exists(ctx, q, "SELECT 1 FROM active_game WHERE id=1 AND game_id=?", id); err != nil {
+		if _, err := q.ExecContext(ctx, "DELETE FROM active_game WHERE id=1 AND game_id=?", id); err != nil {
 			return err
-		} else if isActive {
-			return fmt.Errorf("%w: game %d", ports.ErrActiveGame, id)
 		}
 		if _, err := q.ExecContext(ctx, "DELETE FROM llm_messages WHERE game_id=?", id); err != nil {
 			return err
@@ -304,12 +319,10 @@ func (p *playStore) RewriteChats(ctx context.Context, id ident.GameID) (map[iden
 	return gameView(ctx, p, id, func(q queryer) (map[ident.MessageID]story.RewriteChat, error) { return loadChats(ctx, q, id) })
 }
 
-// MemoryEntries reads the Memory entries of the active Swipes.
 func (p *playStore) MemoryEntries(ctx context.Context, id ident.GameID) ([]story.MemoryEntry, error) {
 	return gameView(ctx, p, id, func(q queryer) ([]story.MemoryEntry, error) { return loadMemory(ctx, q, id, true) })
 }
 
-// CardChanges reads unowned Card changes and those owned by active Swipes.
 func (p *playStore) CardChanges(ctx context.Context, id ident.GameID) ([]story.CardChange, error) {
 	return gameView(ctx, p, id, func(q queryer) ([]story.CardChange, error) { return loadCards(ctx, q, id, true) })
 }

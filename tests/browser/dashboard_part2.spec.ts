@@ -659,8 +659,6 @@ test("an opener keeps its id through a load, and an opener that is gone takes no
 
   await createSecondGame(page, engine, "Game Two");
   await createSecondGame(page, engine, "Game Three");
-  const switchBack = await page.request.post(engine.url + `/games/${game1}/switch`);
-  expect(switchBack.ok()).toBe(true);
   await askNow(page);
   expect(await gameOf(page)).toBe(game1);
 
@@ -712,12 +710,8 @@ test("a command names the game that it was typed for", async ({ page, launch }) 
   await openDashboard(page, engine);
   const game1 = await gameOf(page);
 
-  await createSecondGame(page, engine, "Game Two");
-  await askNow(page);
-  const game2 = await gameOf(page);
+  const game2 = await createSecondGame(page, engine, "Game Two");
   expect(game2).not.toBe(game1);
-
-  expect((await page.request.post(engine.url + `/games/${game1}/switch`)).ok()).toBe(true);
   await askNow(page);
   expect(await gameOf(page)).toBe(game1);
 
@@ -731,19 +725,23 @@ test("a command names the game that it was typed for", async ({ page, launch }) 
   const input = page.locator("#command-input");
   await input.fill("look around");
 
-  expect((await page.request.post(engine.url + `/games/${game2}/switch`)).ok()).toBe(true);
-  await askNow(page);
-  await expect.poll(() => gameOf(page)).toBe(game2);
+  const held = holdScreenLoads(page);
+  await held.start();
+  expect(
+    (await page.request.post(engine.url + "/reset", { headers: { "X-Chronicler-Game": game1 } })).ok(),
+  ).toBe(true);
 
   const entriesBefore = await page.locator("#story-log .log-entry[data-id]").count();
   await input.press("Enter");
   await expect(page.locator("#notice .error-disclosure-text")).toHaveText(
-    "The active Game changed, so the Action was not sent.",
+    "The Game is gone, so the Action was not sent.",
   );
   expect(sentHeaders).toEqual([game1]);
   await expect(page.locator("#story-log .log-entry[data-id]")).toHaveCount(entriesBefore);
   await expect(input).toHaveValue("look around");
 
+  await held.release();
+  await switchTabGame(page, game2);
   await expect.poll(() => page.locator("#command-form").getAttribute("data-draft-game")).toBe(game2);
   await input.press("Enter");
   await expect.poll(() => sentHeaders.length).toBe(2);
@@ -759,26 +757,25 @@ test("a message edit names the game that it was opened for", async ({ page, laun
   await openDashboard(page, engine);
   const game1 = await gameOf(page);
 
-  await createSecondGame(page, engine, "Game Two");
-  await askNow(page);
-  const game2 = await gameOf(page);
-  expect((await page.request.post(engine.url + `/games/${game1}/switch`)).ok()).toBe(true);
+  const game2 = await createSecondGame(page, engine, "Game Two");
   await askNow(page);
   expect(await gameOf(page)).toBe(game1);
 
   await page.locator(".log-entry.narration .edit-btn").first().click();
   await expect(page.locator("#edit-textarea")).toBeVisible();
-  await page.locator("#edit-textarea").fill("Text typed before the switch");
+  await page.locator("#edit-textarea").fill("Text typed before the delete");
 
-  expect((await page.request.post(engine.url + `/games/${game2}/switch`)).ok()).toBe(true);
+  expect(
+    (await page.request.post(engine.url + `/games/${game1}/delete`, { headers: { "X-Chronicler-Game": game2 } })).ok(),
+  ).toBe(true);
   await askNow(page);
-  await expect.poll(() => gameOf(page)).toBe(game2);
+  await expect(page.locator("#header .game-name")).toHaveText("Game not found");
 
   await page.locator("[data-editing] .save-btn").click();
   await expect(page.locator("#notice .error-disclosure-text")).toHaveText(
-    "The active Game changed, so the edit was not saved.",
+    "The Game is gone, so the edit was not saved.",
   );
-  await expect(page.locator("#edit-textarea")).toHaveValue("Text typed before the switch");
+  await expect(page.locator("#edit-textarea")).toHaveValue("Text typed before the delete");
 
   await page.locator("[data-editing] .cancel-btn").click();
   await expect(page.locator("#story-log [data-editing]")).toHaveCount(0);
@@ -828,21 +825,15 @@ test("an option clicked after a game change names the new game", async ({ page, 
   await pollUntilCount(page, page.locator("#options-dock .option-btn"), 2);
   await pollUntilReady(page);
 
-  await createSecondGame(page, engine, "Game Two");
-  await askNow(page);
-  const game2 = await gameOf(page);
+  const game2 = await createSecondGame(page, engine, "Game Two");
+  await switchTabGame(page, game2);
   await sendAction(page, "/options");
   await pollUntilCount(page, page.locator("#options-dock .option-btn"), 2);
   await pollUntilReady(page);
 
-  expect((await page.request.post(engine.url + `/games/${game1}/switch`)).ok()).toBe(true);
-  await askNow(page);
-  expect(await gameOf(page)).toBe(game1);
-
+  await switchTabGame(page, game1);
   await page.locator("#command-input").fill("typed for the first Game");
-  expect((await page.request.post(engine.url + `/games/${game2}/switch`)).ok()).toBe(true);
-  await askNow(page);
-  await expect.poll(() => gameOf(page)).toBe(game2);
+  await switchTabGame(page, game2);
 
   const sentHeaders: string[] = [];
   page.on("request", (req) => {
@@ -872,21 +863,15 @@ test("an option edited after a game change names the new game", async ({ page, l
   await pollUntilCount(page, page.locator("#options-dock .option-btn"), 2);
   await pollUntilReady(page);
 
-  await createSecondGame(page, engine, "Game Two");
-  await askNow(page);
-  const game2 = await gameOf(page);
+  const game2 = await createSecondGame(page, engine, "Game Two");
+  await switchTabGame(page, game2);
   await sendAction(page, "/options");
   await pollUntilCount(page, page.locator("#options-dock .option-btn"), 2);
   await pollUntilReady(page);
 
-  expect((await page.request.post(engine.url + `/games/${game1}/switch`)).ok()).toBe(true);
-  await askNow(page);
-  expect(await gameOf(page)).toBe(game1);
-
+  await switchTabGame(page, game1);
   await page.locator("#command-input").fill("typed for the first Game");
-  expect((await page.request.post(engine.url + `/games/${game2}/switch`)).ok()).toBe(true);
-  await askNow(page);
-  await expect.poll(() => gameOf(page)).toBe(game2);
+  await switchTabGame(page, game2);
 
   const sentHeaders: string[] = [];
   page.on("request", (req) => {
@@ -1036,10 +1021,7 @@ test("a switch to another game keeps the unsaved action of its own game", async 
   await openDashboard(page, engine);
   const game1 = await gameOf(page);
 
-  await createSecondGame(page, engine, "Game Two");
-  await askNow(page);
-  const game2 = await gameOf(page);
-  expect((await page.request.post(engine.url + `/games/${game1}/switch`)).ok()).toBe(true);
+  const game2 = await createSecondGame(page, engine, "Game Two");
   await askNow(page);
   expect(await gameOf(page)).toBe(game1);
 
@@ -1050,11 +1032,10 @@ test("a switch to another game keeps the unsaved action of its own game", async 
   await held.start();
   await engine.release("narration");
   await expect.poll(async () => {
-    const res = await page.request.get(engine.url + "/debug/is_busy");
+    const res = await page.request.get(engine.url + `/debug/is_busy?game=${game1}`);
     return (await res.text()).trim();
   }).toBe("false");
 
-  expect((await page.request.post(engine.url + `/games/${game2}/switch`)).ok()).toBe(true);
   expect(
     (await page.request.post(engine.url + "/action", {
       form: { command: "wait" },
@@ -1062,19 +1043,16 @@ test("a switch to another game keeps the unsaved action of its own game", async 
     })).ok(),
   ).toBe(true);
   await expect.poll(async () => {
-    const res = await page.request.get(engine.url + "/debug/is_busy");
+    const res = await page.request.get(engine.url + `/debug/is_busy?game=${game2}`);
     return (await res.text()).trim();
   }).toBe("false");
 
   await held.release();
-  await askNow(page);
-  await expect.poll(() => gameOf(page)).toBe(game2);
+  await switchTabGame(page, game2);
   await expect(page.locator('#status-display [data-status="failed"]')).toBeVisible();
   await expect(page.locator("#command-input")).toHaveValue("");
 
-  expect((await page.request.post(engine.url + `/games/${game1}/switch`)).ok()).toBe(true);
-  await askNow(page);
-  await expect.poll(() => gameOf(page)).toBe(game1);
+  await switchTabGame(page, game1);
   await expect(page.locator("#command-input")).toHaveValue("look at the door");
 });
 
@@ -1140,10 +1118,7 @@ test("a preview send keeps its draft game when the action input was emptied", as
   await openDashboard(page, engine);
   const game1 = await gameOf(page);
 
-  await createSecondGame(page, engine, "Game Two");
-  await askNow(page);
-  const game2 = await gameOf(page);
-  expect((await page.request.post(engine.url + `/games/${game1}/switch`)).ok()).toBe(true);
+  const game2 = await createSecondGame(page, engine, "Game Two");
   await askNow(page);
   expect(await gameOf(page)).toBe(game1);
 
@@ -1152,9 +1127,11 @@ test("a preview send keeps its draft game when the action input was emptied", as
   await expect(page.locator(".text-check-preview")).toBeVisible();
 
   await page.locator("#command-input").fill("");
-  expect((await page.request.post(engine.url + `/games/${game2}/switch`)).ok()).toBe(true);
+  expect(
+    (await page.request.post(engine.url + `/games/${game1}/delete`, { headers: { "X-Chronicler-Game": game2 } })).ok(),
+  ).toBe(true);
   await askNow(page);
-  await expect.poll(() => gameOf(page)).toBe(game2);
+  await expect(page.locator("#header .game-name")).toHaveText("Game not found");
 
   const actionHeaders: string[] = [];
   page.on("request", (req) => {
@@ -1166,7 +1143,7 @@ test("a preview send keeps its draft game when the action input was emptied", as
   const entriesBefore = await page.locator("#story-log .log-entry[data-id]").count();
   await page.locator(".text-check-preview .btn-original").click();
   await expect(page.locator("#notice .error-disclosure-text")).toHaveText(
-    "The active Game changed, so the Action was not sent.",
+    "The Game is gone, so the Action was not sent.",
   );
   expect(actionHeaders).toEqual([game1]);
   await expect(page.locator("#story-log .log-entry[data-id]")).toHaveCount(entriesBefore);
@@ -1198,9 +1175,8 @@ test("a game switch resets the announcement memories, and a cleared failure line
   await pollUntilCount(page, page.locator("#options-dock .option-btn"), 2);
   await pollUntilReady(page);
 
-  await createSecondGame(page, engine, "Game Two");
-  await askNow(page);
-  const game2 = await gameOf(page);
+  const game2 = await createSecondGame(page, engine, "Game Two");
+  await switchTabGame(page, game2);
   await sendAction(page, "/options");
   await pollUntilCount(page, page.locator("#options-dock .option-btn"), 2);
   await pollUntilReady(page);
@@ -1208,16 +1184,14 @@ test("a game switch resets the announcement memories, and a cleared failure line
   await pollUntilContainText(page, page.locator("#story-log"), "Game two earlier turn.");
   await pollUntilReady(page);
 
-  expect((await page.request.post(engine.url + `/games/${game1}/switch`)).ok()).toBe(true);
+  await switchTabGame(page, game1);
   await page.reload();
   await waitForScreen(page);
   expect(await gameOf(page)).toBe(game1);
   await expect(page.locator("#narration-announcer")).toHaveText("");
   await expect(page.locator("#options-announcer")).toHaveText("");
 
-  expect((await page.request.post(engine.url + `/games/${game2}/switch`)).ok()).toBe(true);
-  await askNow(page);
-  await expect.poll(() => gameOf(page)).toBe(game2);
+  await switchTabGame(page, game2);
   await expect(page.locator("#story-log")).toContainText("Game two earlier turn.");
   await expect(page.locator("#narration-announcer")).toHaveText("");
   await expect(page.locator("#options-announcer")).toHaveText("");
@@ -1738,7 +1712,7 @@ async function installTextCheckPreview(page: Page, opts: { times?: number; corre
   );
 }
 
-async function createSecondGame(page: Page, engine: Engine, displayName = "Second Game"): Promise<void> {
+async function createSecondGame(page: Page, engine: Engine, displayName = "Second Game"): Promise<string> {
   const res = await page.request.post(engine.url + "/games", {
     form: {
       world_key: "death_flag",
@@ -1754,4 +1728,12 @@ async function createSecondGame(page: Page, engine: Engine, displayName = "Secon
     },
   });
   expect(res.ok()).toBe(true);
+  return res.headers()["x-game"] ?? "";
+}
+
+async function switchTabGame(page: Page, gameId: string): Promise<void> {
+  await page.locator('[data-tab="games"]').click();
+  await page.locator(`.games-list button[hx-post="/games/${gameId}/switch"]`).click();
+  await expect.poll(() => gameOf(page)).toBe(gameId);
+  await page.locator('[data-tab="game"]').click();
 }

@@ -345,14 +345,14 @@ func TestEditAndCreateFormsShowPlainTextTriggersAndListSeedImagesRecursively(t *
 	if err := os.WriteFile(filepath.Join(seedDir, "images", "test_room.jpg"), makeJPEGBytes("room"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a := harness.New(t, harness.NoGame(), harness.WithSeedDir(seedDir), harness.WithSeed(func(s *ports.Shipped) {
+	a := harness.New(t, harness.NoGame(), harness.WithDataDir(seedDir), harness.WithSeed(func(s *ports.Shipped) {
 		s.Worlds = []world.World{w}
 		s.Characters = []world.Character{
 			makeChar(w.Key, "gabriella", "Gabriella", world.Relationship{With: "ghost_char", Static: "Missing friend."}),
 		}
 		s.Personas = nil
 	}))
-	subDir := filepath.Join(a.DataDir, "images", "death_flag")
+	subDir := filepath.Join(a.DataDirs[0], "images", "death_flag")
 	if err := os.MkdirAll(subDir, 0o755); err != nil {
 		t.Fatal(err)
 	}

@@ -72,7 +72,7 @@ export async function keepTheTimer(page: Page): Promise<void> {
  * served as it is.
  */
 export async function slowTheTimer(page: Page): Promise<void> {
-  await page.route(/\/$/, async (route) => {
+  await page.route((url) => url.pathname === "/", async (route) => {
     const response = await route.fetch();
     const html = (await response.text()).replace('data-poll-ms="1000"', 'data-poll-ms="600000"');
     await route.fulfill({ response, body: html });
@@ -107,7 +107,6 @@ export function recordScreenLoads(page: Page): ScreenLoad[] {
   return loads;
 }
 
-/** Asks the page to look for a change now, as the timer does. */
 export async function askNow(page: Page): Promise<void> {
   await page.evaluate(() => (window as unknown as { askNow(): Promise<void> }).askNow());
 }

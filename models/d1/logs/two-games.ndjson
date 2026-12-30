@@ -14,8 +14,6 @@
 {"step":"Stop","fields":{"game":"g1"}}
 {"step":"LateAnswer","fields":{"job":"j3"}}
 {"step":"SwitchGame","fields":{"game":"g2"}}
-{"step":"StaleRefused","fields":{"game":"g1"}}
-{"step":"PageLoad","fields":{}}
 {"step":"ResetGame","fields":{"game":"g2","into":"g2b"}}
 {"step":"StaleRefused","fields":{"game":""}}
 {"step":"PageLoad","fields":{}}

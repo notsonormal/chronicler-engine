@@ -158,6 +158,11 @@ func gcImages(ctx context.Context, store ports.Store, hashes []string) {
 		return
 	}
 	for _, w := range worlds {
+		for _, ref := range world.UploadedImageRefs(w) {
+			if h, ok := strings.CutPrefix(ref, world.UploadedImagePrefix); ok {
+				referenced[h] = true
+			}
+		}
 		chars, err := store.Characters(ctx, w.Key)
 		if err != nil {
 			return

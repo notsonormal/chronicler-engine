@@ -12,31 +12,51 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
+func (e *Engine) initialGame(ctx context.Context) (jobspec.GameID, bool, *jobspec.Reply) {
+	id, ok, err := e.store.Initial(ctx)
+	if err != nil {
+		rep := e.refuse(500, jobspec.ReasonFailed, missingLine(jobspec.RecordGame, errText(err)).Line)
+		return 0, false, &rep
+	}
+	return id, ok, nil
+}
+
 func (e *Engine) begin(ctx context.Context, ref jobspec.GameRef, r jobspec.Request) (*gameState, *jobspec.Reply) {
 	if e.closed {
 		rep := e.closedRefusal(r)
 		return nil, &rep
 	}
-	active, ok, rep := e.activeGame(ctx)
-	if rep != nil {
-		return nil, rep
-	}
-	if !ok {
-		r := e.refuse(400, jobspec.ReasonNoGame, jobspec.NoActiveGame)
-		return nil, &r
-	}
+	var target jobspec.GameID
 	switch ref.Kind {
 	case jobspec.NamesNothing:
+		id, ok, rep := e.initialGame(ctx)
+		if rep != nil {
+			return nil, rep
+		}
+		if !ok {
+			no := e.refuse(400, jobspec.ReasonNoGame, jobspec.NoActiveGame)
+			return nil, &no
+		}
+		target = id
 	case jobspec.NamesGame:
-		if ref.Game != active {
+		ok, err := e.store.Exists(ctx, ref.Game)
+		if err != nil {
+			rep := e.refuse(500, jobspec.ReasonFailed, missingLine(jobspec.RecordGame, errText(err)).Line)
+			return nil, &rep
+		}
+		if !ok {
 			rep := e.staleRefusal(ref.Game.String(), r)
 			return nil, &rep
 		}
+		target = ref.Game
 	case jobspec.NamesNoGame:
 		rep := e.staleRefusal("", r)
 		return nil, &rep
+	default:
+		rep := e.staleRefusal("", r)
+		return nil, &rep
 	}
-	return e.state(active), nil
+	return e.state(target), nil
 }
 
 func (e *Engine) idleLast(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, draft jobspec.DraftID, needDraft bool, r jobspec.Request) (*gameState, *jobspec.Reply) {
@@ -657,8 +677,6 @@ func (e *Engine) invalid(r jobspec.Request, why string) jobspec.Reply {
 	return e.refuse(400, jobspec.ReasonInvalid, capital(words(r))+": "+why)
 }
 
-// notSaved answers a write that failed: 400 for a value that cannot be saved, else 500 with the
-// cause on the second line.
 func (e *Engine) notSaved(r jobspec.Request, err error) jobspec.Reply {
 	var invalid *jobspec.InvalidError
 	if errors.As(err, &invalid) {

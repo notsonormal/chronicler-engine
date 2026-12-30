@@ -64,27 +64,10 @@ func (e *Engine) Reset(ctx context.Context, ref jobspec.GameRef) (jobspec.Reply,
 	return e.answer(), into
 }
 
-func (e *Engine) activeGame(ctx context.Context) (jobspec.GameID, bool, *jobspec.Reply) {
-	active, ok, err := e.store.Active(ctx)
-	if err != nil {
-		rep := e.refuse(500, jobspec.ReasonFailed, missingLine(jobspec.RecordGame, errText(err)).Line)
-		return 0, false, &rep
-	}
-	return active, ok, nil
-}
-
-// Jobs go on (R23c, R30).
+// SwitchGame sets the stored initial Game pointer to an existing Game. Running Jobs go on (R23c, R30).
 func (e *Engine) SwitchGame(ctx context.Context, game jobspec.GameID) jobspec.Reply {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	active, ok, rep := e.activeGame(ctx)
-	if rep != nil {
-		return *rep
-	}
-	if ok && game == active {
-		e.reportGameLife(observe.ActSwitchSame, observe.Fields{observe.FieldGame: game.String()})
-		return e.answer()
-	}
 	if err := e.store.SetActive(ctx, game); err != nil {
 		if errors.Is(err, jobspec.ErrNotFound) {
 			return e.refuse(400, jobspec.ReasonInvalid, "The Game was not switched: Game not found")
@@ -97,14 +80,11 @@ func (e *Engine) SwitchGame(ctx context.Context, game jobspec.GameID) jobspec.Re
 	return e.answer()
 }
 
-func (e *Engine) RemoveGame(ctx context.Context, game jobspec.GameID) jobspec.Reply {
+// RemoveGame deletes a stored Game unless it is open in requester; its Jobs and run end (R26, R30).
+func (e *Engine) RemoveGame(ctx context.Context, requester jobspec.GameRef, game jobspec.GameID) jobspec.Reply {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	active, ok, rep := e.activeGame(ctx)
-	if rep != nil {
-		return *rep
-	}
-	if ok && game == active {
+	if requester.Kind == jobspec.NamesGame && requester.Game == game {
 		name := game.String()
 		if s, err := e.store.Settings(ctx, game); err == nil && s.Name != "" {
 			name = s.Name

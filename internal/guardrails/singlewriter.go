@@ -31,14 +31,14 @@ var storeRules = []StoreRule{
 		Name: "ports.Store", Pkg: "internal/application/ports", Type: "Store",
 		Writes: []string{"Update", "SetActiveGame", "CreateGame", "ResetGame", "DeleteGame"},
 		Other: []string{
-			"Close", "Worlds", "World", "CreateWorld", "SaveWorld", "SaveTriggers", "DeleteWorld",
+			"Close", "Worlds", "World", "CreateWorld", "SaveWorld", "SaveTriggers", "ImportWorld", "DeleteWorld",
 			"Characters", "Character", "SaveCharacter", "DeleteCharacter",
 			"Personas", "Persona", "SavePersona", "DeletePersona",
 			"Presets", "Preset", "SavePreset", "DeletePreset",
 			"Settings", "SaveSettings", "DeleteConnection", "SetModeDefault",
 			"ActiveGame", "Game", "ListSavedGames", "ListAllGameIDs",
 			"Story", "Dock", "RewriteChats", "MemoryEntries", "CardChanges",
-			"RecordCall", "LLMMessage", "ListLLMMessages", "ListAllLLMMessages", "NewestPerRole", "PruneLLMMessages",
+			"RecordCall", "LLMMessage", "ListLLMMessages", "ListAllLLMMessages", "NewestPerRole", "PruneLLMMessages", "PurgeLLMPrompts",
 			"PutImage", "Image", "DeleteImage", "ListImageHashes",
 			"GameRecords",
 		},
@@ -46,7 +46,7 @@ var storeRules = []StoreRule{
 	{
 		Name: "jobspec.Store", Pkg: "internal/application/jobspec", Type: "Store",
 		Writes: []string{"Update", "SetRoom", "SaveSettings", "SetActive", "Reset", "Delete"},
-		Other:  []string{"Game", "Settings", "Story", "Dock", "Read", "RecordCall", "Active", "StoryHasText", "CheckStartState", "CheckActiveRoom"},
+		Other:  []string{"Game", "Settings", "Story", "Dock", "Read", "RecordCall", "Exists", "Initial", "StoryHasText", "CheckStartState", "CheckActiveRoom"},
 	},
 }
 

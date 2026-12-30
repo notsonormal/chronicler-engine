@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -25,7 +26,11 @@ func cardRefs(cs world.CardSheet) []string {
 }
 
 func checkImages(ctx context.Context, q queryer, cs world.CardSheet) error {
-	for _, ref := range cardRefs(cs) {
+	return checkImageRefs(ctx, q, cardRefs(cs))
+}
+
+func checkImageRefs(ctx context.Context, q queryer, refs []string) error {
+	for _, ref := range refs {
 		ok, err := exists(ctx, q, "SELECT 1 FROM images WHERE hash=?", strings.TrimPrefix(ref, world.UploadedImagePrefix))
 		if err != nil {
 			return err
@@ -37,23 +42,90 @@ func checkImages(ctx context.Context, q queryer, cs world.CardSheet) error {
 	return nil
 }
 
+func cardImageUsed(ctx context.Context, q queryer, ref string) (bool, error) {
+	return exists(ctx, q,
+		"SELECT 1 FROM characters WHERE profile_image=? OR headshot_image=? UNION ALL SELECT 1 FROM personas WHERE profile_image=? OR headshot_image=? LIMIT 1",
+		ref, ref, ref, ref)
+}
+
+func allWorldImageRefs(ctx context.Context, q queryer) (map[string]bool, error) {
+	refs := map[string]bool{}
+	err := eachRow(ctx, q, "SELECT "+worldCols+" FROM worlds", nil, func(rows *sql.Rows) error {
+		var r worldRow
+		if err := rows.Scan(r.dests()...); err != nil {
+			return err
+		}
+		w, err := r.world()
+		if err != nil {
+			return err
+		}
+		for _, ref := range world.UploadedImageRefs(w) {
+			refs[ref] = true
+		}
+		return nil
+	})
+	return refs, err
+}
+
+func imageUsed(ctx context.Context, q queryer, ref string) (bool, error) {
+	used, err := cardImageUsed(ctx, q, ref)
+	if err != nil || used {
+		return used, err
+	}
+	foundInWorld := false
+	err = eachRow(ctx, q, "SELECT "+worldCols+" FROM worlds", nil, func(rows *sql.Rows) error {
+		if foundInWorld {
+			return nil
+		}
+		var r worldRow
+		if err := rows.Scan(r.dests()...); err != nil {
+			return err
+		}
+		w, err := r.world()
+		if err != nil {
+			return err
+		}
+		if slices.Contains(world.UploadedImageRefs(w), ref) {
+			foundInWorld = true
+		}
+		return nil
+	})
+	return foundInWorld, err
+}
+
 func gcImages(ctx context.Context, q queryer, refs []string) error {
 	seen := map[string]bool{}
+	var candidates []string
 	for _, ref := range refs {
 		if !uploaded(ref) || seen[ref] {
 			continue
 		}
 		seen[ref] = true
-		used, err := exists(ctx, q,
-			"SELECT 1 FROM characters WHERE profile_image=? OR headshot_image=? UNION ALL SELECT 1 FROM personas WHERE profile_image=? OR headshot_image=? LIMIT 1",
-			ref, ref, ref, ref)
+		candidates = append(candidates, ref)
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+	var worldRefs map[string]bool
+	for _, ref := range candidates {
+		used, err := cardImageUsed(ctx, q, ref)
 		if err != nil {
 			return err
 		}
-		if !used {
-			if _, err := q.ExecContext(ctx, "DELETE FROM images WHERE hash=?", strings.TrimPrefix(ref, world.UploadedImagePrefix)); err != nil {
+		if used {
+			continue
+		}
+		if worldRefs == nil {
+			worldRefs, err = allWorldImageRefs(ctx, q)
+			if err != nil {
 				return err
 			}
+		}
+		if worldRefs[ref] {
+			continue
+		}
+		if _, err := q.ExecContext(ctx, "DELETE FROM images WHERE hash=?", strings.TrimPrefix(ref, world.UploadedImagePrefix)); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -83,9 +155,7 @@ func (c *catalogStore) Image(ctx context.Context, hash string) (world.Image, err
 func (c *catalogStore) DeleteImage(ctx context.Context, hash string) error {
 	return c.db.write(ctx, func(q queryer) error {
 		ref := world.UploadedImagePrefix + hash
-		used, err := exists(ctx, q,
-			"SELECT 1 FROM characters WHERE profile_image=? OR headshot_image=? UNION ALL SELECT 1 FROM personas WHERE profile_image=? OR headshot_image=? LIMIT 1",
-			ref, ref, ref, ref)
+		used, err := imageUsed(ctx, q, ref)
 		if err != nil {
 			return err
 		}

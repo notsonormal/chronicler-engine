@@ -118,8 +118,10 @@ func (s *memStore) SaveWorld(_ context.Context, meta world.WorldMeta) error {
 			return false, fmt.Errorf("%w: world %q", errtext.ErrKeyReserved, cp.Key)
 		}
 		if cur, ok := s.worlds[cp.Key]; ok {
+			oldRefs := world.UploadedImageRefs(cur)
 			cur.WorldMeta = cp
 			s.worlds[cp.Key] = cur
+			s.gcImagesLocked(oldRefs)
 			return true, nil
 		}
 		var base world.World
@@ -161,6 +163,91 @@ func (s *memStore) SaveTriggers(_ context.Context, key ident.WorldKey, triggers 
 	})
 }
 
+func (s *memStore) ImportWorld(_ context.Context, imp ports.WorldImport) error {
+	if err := imp.Validate(); err != nil {
+		return err
+	}
+	wCopy := imp.World.Clone()
+	wCopy.Characters = nil
+	charsCopy := make([]world.Character, 0, len(imp.Characters))
+	for _, ch := range imp.Characters {
+		charsCopy = append(charsCopy, ch.Clone())
+	}
+	persCopy := make([]world.Persona, 0, len(imp.Personas))
+	for _, p := range imp.Personas {
+		persCopy = append(persCopy, p.Clone())
+	}
+	imgsCopy := make([]world.Image, 0, len(imp.Images))
+	newImgHashes := make(map[string]bool, len(imp.Images))
+	for _, img := range imp.Images {
+		cp := world.Image{
+			Hash:     img.Hash,
+			MIMEType: img.MIMEType,
+			Data:     slices.Clone(img.Data),
+		}
+		imgsCopy = append(imgsCopy, cp)
+		newImgHashes[cp.Hash] = true
+	}
+	return s.write(func() (bool, error) {
+		if s.tombstones[tombKey{"world", "", string(wCopy.Key)}] {
+			return false, &ports.ImportCollisionError{Record: failure.RecordWorld, Key: string(wCopy.Key), Err: errtext.ErrKeyReserved}
+		}
+		if s.worldVisibleLocked(wCopy.Key) {
+			return false, &ports.ImportCollisionError{Record: failure.RecordWorld, Key: string(wCopy.Key), Err: errtext.ErrDuplicateName}
+		}
+		for _, p := range persCopy {
+			if s.tombstones[tombKey{"persona", "", string(p.Key)}] {
+				return false, &ports.ImportCollisionError{Record: failure.RecordPersona, Key: string(p.Key), Err: errtext.ErrKeyReserved}
+			}
+			_, stored := s.personas[p.Key]
+			_, shipped := s.shippedPersonas[p.Key]
+			if stored || shipped {
+				return false, &ports.ImportCollisionError{Record: failure.RecordPersona, Key: string(p.Key), Err: errtext.ErrDuplicateName}
+			}
+		}
+		checkRefs := func(refs []string) error {
+			for _, ref := range refs {
+				hash := strings.TrimPrefix(ref, world.UploadedImagePrefix)
+				if _, ok := s.images[hash]; ok {
+					continue
+				}
+				if newImgHashes[hash] {
+					continue
+				}
+				return fmt.Errorf("%w: %s", ports.ErrUnknownImage, ref)
+			}
+			return nil
+		}
+		if err := checkRefs(world.UploadedImageRefs(wCopy)); err != nil {
+			return false, err
+		}
+		for _, ch := range charsCopy {
+			if err := checkRefs(cardRefs(ch.CardSheet)); err != nil {
+				return false, err
+			}
+		}
+		for _, p := range persCopy {
+			if err := checkRefs(cardRefs(p.CardSheet)); err != nil {
+				return false, err
+			}
+		}
+		for _, img := range imgsCopy {
+			if _, ok := s.images[img.Hash]; !ok {
+				s.images[img.Hash] = img
+				s.imageOrder = append(s.imageOrder, img.Hash)
+			}
+		}
+		s.worlds[wCopy.Key] = wCopy
+		for _, ch := range charsCopy {
+			s.chars[charKey{wCopy.Key, ch.ID}] = ch
+		}
+		for _, p := range persCopy {
+			s.personas[p.Key] = p
+		}
+		return true, nil
+	})
+}
+
 func (s *memStore) DeleteWorld(_ context.Context, key ident.WorldKey) error {
 	return s.write(func() (bool, error) {
 		if s.games.UsesWorld(key) {
@@ -170,6 +257,9 @@ func (s *memStore) DeleteWorld(_ context.Context, key ident.WorldKey) error {
 			return false, fmt.Errorf("%w: world %q", errtext.ErrNotFound, key)
 		}
 		var refs []string
+		if w, ok := s.worlds[key]; ok {
+			refs = append(refs, world.UploadedImageRefs(w)...)
+		}
 		for ck, ch := range s.chars {
 			if ck.world == key {
 				refs = append(refs, cardRefs(ch.CardSheet)...)
@@ -633,6 +723,11 @@ func (s *memStore) gcImagesLocked(refs []string) {
 }
 
 func (s *memStore) imageReferencedLocked(ref string) bool {
+	for _, w := range s.worlds {
+		if slices.Contains(world.UploadedImageRefs(w), ref) {
+			return true
+		}
+	}
 	for _, ch := range s.chars {
 		if ch.ProfileImage == ref || ch.HeadshotImage == ref {
 			return true

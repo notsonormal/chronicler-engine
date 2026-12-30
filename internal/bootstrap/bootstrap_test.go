@@ -49,7 +49,7 @@ func waitIdle(ctx context.Context, t *testing.T, app *bootstrap.App, sig *stepSi
 
 func config(t *testing.T) bootstrap.Config {
 	cfg := bootstrap.DefaultConfig()
-	cfg.DataDir = "../../data"
+	cfg.DataDirs = []string{"../../data"}
 	cfg.DBPath = filepath.Join(t.TempDir(), "db.sqlite")
 	return cfg
 }
@@ -167,7 +167,7 @@ func mockData(t *testing.T) string {
 func TestAnActionSurvivesARestartOnTheRealStore(t *testing.T) {
 	t.Parallel()
 	cfg := config(t)
-	cfg.DataDir = mockData(t)
+	cfg.DataDirs = []string{mockData(t)}
 	sig := newStepSignal()
 	cfg.Observer = sig
 	ctx := context.Background()

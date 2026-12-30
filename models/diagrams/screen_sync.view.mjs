@@ -14,7 +14,7 @@ export const state = (v) => {
   }
   if (v.pendingBumps > 0) return "Committed, bump pending";
   if (v.dialogWait > 0) return "Dialog saved, waiting for screen";
-  if (v.rev > 0 && !v.lastWriteOK) return "Stale or rejected (no bump)";
+  if (v.rev > 0 && !v.lastWriteOK) return "Refused (no bump)";
   return "Synced";
 };
 const writes = new Set([
@@ -33,7 +33,7 @@ export const step = (a, from, to) => {
   if (a === "ScreenBegin") return "GET /screen stamps X-Revision";
   if (a === "ScreenSnapshot") return "GET /screen takes snapshot";
   if (a === "ScreenRespond") return "GET /screen replies 200";
-  if (a === "StaleRefused") return "stale X-Chronicler-Game (409)";
+  if (a === "StaleRefused") return "gone X-Chronicler-Game (409)";
   if (a === "WriteRejected") return "write refused";
   if (a === "PostStamp" && to.dialogWait > from.dialogWait) return "dialog save waits";
   return null;

@@ -66,12 +66,36 @@ To accept connections from this computer only, start it with `-addr 127.0.0.1:30
 
 | Flag | Default | Purpose |
 | --- | --- | --- |
+| `-config` | empty | Path to a JSON Server config file. Explicitly passed CLI flags override values from the file. |
 | `-addr` | `0.0.0.0:3000` | Address and port to listen on. `0.0.0.0` accepts connections from other computers. |
-| `-data` | `data` | Folder containing authored Worlds, Characters, Personas, presets, `settings.json`, and `images/`. |
+| `-data` | `data` | Folder containing authored Worlds, Characters, Personas, presets, `settings.json`, and `images/`. Overrides `data_dirs` from a Server config. |
 | `-db` | `db/chronicler.sqlite` | Path to the SQLite database file. Its folder is created when missing. |
 | `-world` | empty | World key that limits the boot Game to that World. Empty allows any World. The start stops when a new Game needs a World that does not exist. |
 | `-persona` | `leon_blackwood` | Persona key tried first when creating the boot Game. |
 | `-log-level` | `info` | Minimum log level (`debug`, `info`, `warn`, `error`). Overrides `CHRONICLER_LOG_LEVEL`. |
+
+### Server config
+
+Pass `-config <path>` to start a server from a JSON Server config (see [server.example.json](server.example.json)).
+A start without `-config` behaves identically to using the default flags.
+
+Supported fields (all optional; unknown fields stop startup):
+
+- `address`: Listen address (`host:port`).
+- `storage_mode`: Storage backend (`"sqlite"` is supported).
+- `database`: Path to the SQLite database file. Relative paths resolve against the current working directory.
+- `data_dirs`: Ordered list of data folders loaded together as shipped data. Images under `images/` in every folder are served at `/data/images/` in order. Relative paths resolve against the current working directory. Extra folders may hold only Worlds (with Characters, World Personas, and `images/`) without `settings.json` or `prompt_presets/`. Duplicate World keys, Persona keys, Preset IDs, or `settings.json` across folders stop startup and name both paths.
+- `starting_world`: World key filter for the boot Game, following the same rules as `-world`.
+- `starting_persona`: Persona key tried first when creating a boot Game, following the same rules as `-persona`.
+- `store_prompts`: Boolean controlling whether prompt and reply bodies may be stored (defaults to `true` when omitted).
+
+API keys and passwords come from environment variables or `.env` only. Any secret-bearing field (such as `api_key`, `password`, `token`, or `secret`) stops startup.
+
+### Extra Data Folders
+
+Set `CHRONICLER_EXTRA_DATA_DIRS` in the process environment or in `.env` to append extra data folders in order after the defaults, `-config`, and `-data` (and for `chronicler export`).
+Separate multiple folders with the OS path-list separator (`:` on Linux/macOS, `;` on Windows).
+Blank entries are skipped, and paths that already match an earlier entry are not duplicated.
 
 ### Export a Game
 

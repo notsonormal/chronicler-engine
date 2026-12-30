@@ -105,8 +105,11 @@ func testDanglingActivePointer(t *testing.T, design memstore.Design) {
 
 	_, _, err = reopened.ActiveGame(ctx)
 	memstore.WantReadErr(t, "ActiveGame dangling", err, failure.RecordGame, errtext.ErrNotFound)
-	_, err = reopened.ListSavedGames(ctx, 1, 50)
-	memstore.WantReadErr(t, "ListSavedGames dangling", err, failure.RecordGame, errtext.ErrNotFound)
+	page, err := reopened.ListSavedGames(ctx, nil, 1, 50)
+	memstore.WantOK(t, "ListSavedGames after dangling probe", err)
+	if page.Total != 0 {
+		t.Fatalf("ListSavedGames Total = %d, want 0", page.Total)
+	}
 	// The pointer must not be silently cleared or repaired.
 	_, _, err = reopened.ActiveGame(ctx)
 	memstore.WantReadErr(t, "ActiveGame dangling repeated", err, failure.RecordGame, errtext.ErrNotFound)

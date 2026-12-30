@@ -45,6 +45,7 @@ func ProductProblems(root string, kept map[string]string) ([]string, error) {
 	}
 	problems := CheckUnused(p.unusedCode(), kept)
 	problems = append(problems, p.singleWriterProblems(storeRules, writePlaces)...)
+	problems = append(problems, p.activeGameProblems(activeGameRules, activeGamePlaces)...)
 	slices.Sort(problems)
 	return problems, nil
 }
@@ -392,7 +393,6 @@ func importedTransitively(packages ...*types.Package) map[*types.Package]bool {
 	return seen
 }
 
-// namedType is the type that o declares, nil when o is no type or an alias.
 func namedType(o types.Object) *types.Named {
 	if t, ok := o.(*types.TypeName); ok && !t.IsAlias() {
 		if named, ok := t.Type().(*types.Named); ok {
