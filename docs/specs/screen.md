@@ -447,7 +447,7 @@ And each body holds "No active game"
 ```gherkin
 Given an engine with an active Game, story entries, saved Connections, built-in and custom presets, Worlds, saved Games and an LLM message
 When the client requests GET /, every part of GET /screen?parts=<name>, and each dialog opener
-Then every form of the edit dialog, #command-form and #autoplay-form holds one error slot as a direct child
+Then every form of the edit dialog and of the story editor, #command-form and #autoplay-form holds one error slot as a direct child
 And every panel with data-report-slot holds, as a direct child, the one error slot that it names
 And every error slot is a direct child of such a form or panel, #notice (with data-report), or an .edit-actions group of a story-log entry
 And every .edit-actions group of a story-log entry holds one error slot as a direct child

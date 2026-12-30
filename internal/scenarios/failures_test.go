@@ -75,6 +75,12 @@ func saveCardChange(a fullApp) {
 	}
 }
 
+func renameTheLake(a fullApp) {
+	if rec := a.Post("/worlds/spare/objectives/lake", url.Values{"name": {"Sea"}}); rec.Code != 200 {
+		a.T.Fatalf("edit of an Objective = %d %s", rec.Code, rec.Body)
+	}
+}
+
 // postRequests has one request for each POST route that succeeds on a fullApp.
 var postRequests = map[string]struct {
 	prepare func(a fullApp)
@@ -142,11 +148,15 @@ var postRequests = map[string]struct {
 		exported := newFullApp(a.T).Get("/worlds/spare/export")
 		return a.Do(buildWorldImportRequest(a.T, "spare.zip", exported.Body.Bytes(), true))
 	}},
-	"/worlds/{key}":                                     {send: post("/worlds/spare", worldFormValues("spare", "Renamed"))},
-	"/worlds/{key}/delete":                              {send: post("/worlds/spare/delete", nil)},
-	"/worlds/{world_key}/triggers":                      {send: post("/worlds/spare/triggers", triggerFormValues("second", "Second", "cara", string(world.OperatorGte), "2", "", false, "Again."))},
-	"/worlds/{world_key}/triggers/{trigger_key}":        {send: post("/worlds/spare/triggers/omen", triggerFormValues("omen", "Omen", "cara", string(world.OperatorGte), "3", "", false, "Again."))},
-	"/worlds/{world_key}/triggers/{trigger_key}/delete": {send: post("/worlds/spare/triggers/omen/delete", nil)},
+	"/worlds/{key}":                                         {send: post("/worlds/spare", worldFormValues("spare", "Renamed"))},
+	"/worlds/{key}/delete":                                  {send: post("/worlds/spare/delete", nil)},
+	"/worlds/{world_key}/undo":                              {prepare: renameTheLake, send: post("/worlds/spare/undo", nil)},
+	"/worlds/{world_key}/objectives":                        {send: post("/worlds/spare/objectives", url.Values{"name": {"Sea"}, "where": {"start"}})},
+	"/worlds/{world_key}/objectives/{objective_key}":        {send: post("/worlds/spare/objectives/lake", url.Values{"name": {"Sea"}})},
+	"/worlds/{world_key}/objectives/{objective_key}/delete": {send: post("/worlds/spare/objectives/lake/delete", nil)},
+	"/worlds/{world_key}/triggers":                          {send: post("/worlds/spare/triggers", triggerFormValues("second", "Second", "cara", string(world.OperatorGte), "2", "", false, "Again."))},
+	"/worlds/{world_key}/triggers/{trigger_key}":            {send: post("/worlds/spare/triggers/omen", triggerFormValues("omen", "Omen", "cara", string(world.OperatorGte), "3", "", false, "Again."))},
+	"/worlds/{world_key}/triggers/{trigger_key}/delete":     {send: post("/worlds/spare/triggers/omen/delete", nil)},
 	"/worlds/{world_key}/triggers/{trigger_key}/move": {func(a fullApp) {
 		if rec := a.Post("/worlds/spare/triggers", triggerFormValues("second", "Second", "cara", string(world.OperatorGte), "2", "", false, "Again.")); rec.Code != 200 {
 			a.T.Fatal(rec.Body)
@@ -223,6 +233,7 @@ var jobRequests = map[string]sender{
 // quietFailures are the failures that only the log names. The Job goes on without the part that failed.
 var quietFailures = regexp.MustCompile(`msg="the call could not be recorded"|` +
 	`msg="the Game could not be read"|` +
+	`msg="the World could not be read for the answer"|` +
 	`msg="the old LLM messages could not be deleted"|` +
 	`msg="job step failed" role=(objective_check|memory) `)
 

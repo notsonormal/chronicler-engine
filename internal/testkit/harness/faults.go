@@ -237,12 +237,8 @@ func (s faultyStore) CreateWorld(ctx context.Context, w world.WorldMeta) error {
 	return errOrFault(ctx, s.f, fault{name: "CreateWorld", write: true}, func() error { return s.Store.CreateWorld(ctx, w) })
 }
 
-func (s faultyStore) SaveWorld(ctx context.Context, w world.WorldMeta) error {
-	return errOrFault(ctx, s.f, fault{name: "SaveWorld", write: true}, func() error { return s.Store.SaveWorld(ctx, w) })
-}
-
-func (s faultyStore) SaveTriggers(ctx context.Context, worldKey ident.WorldKey, triggers []world.Trigger) error {
-	return errOrFault(ctx, s.f, fault{name: "SaveTriggers", write: true}, func() error { return s.Store.SaveTriggers(ctx, worldKey, triggers) })
+func (s faultyStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.World) error) error {
+	return errOrFault(ctx, s.f, fault{name: "UpdateWorld", write: true}, func() error { return s.Store.UpdateWorld(ctx, key, edit) })
 }
 
 func (s faultyStore) ImportWorld(ctx context.Context, imp ports.WorldImport) error {

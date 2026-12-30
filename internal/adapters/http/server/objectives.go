@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"html"
 	"io"
 	"net/http"
@@ -85,7 +86,7 @@ func (s *server) undoWorld(w http.ResponseWriter, r *http.Request) {
 func (s *server) writeStoryNote(w http.ResponseWriter, r *http.Request, worldKey ident.WorldKey, note func(world.World) string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	if now, err := s.Worlds.Get(r.Context(), worldKey); err == nil {
+	if now, ok := s.worldForNote(r, worldKey); ok {
 		_, _ = io.WriteString(w, html.EscapeString(note(now)))
 	}
 }
@@ -99,11 +100,21 @@ func (s *server) writeObjectiveError(w http.ResponseWriter, r *http.Request, wor
 }
 
 func (s *server) storedObjective(r *http.Request, worldKey ident.WorldKey, key ident.ObjectiveKey) (world.Objective, bool) {
-	stored, err := s.Worlds.Get(r.Context(), worldKey)
-	if err != nil {
+	stored, ok := s.worldForNote(r, worldKey)
+	if !ok {
 		return world.Objective{}, false
 	}
 	return stored.Objective(key)
+}
+
+// worldForNote reads a World only to name things in an answer, so a failed read stops nothing and
+// only the log tells it.
+func (s *server) worldForNote(r *http.Request, key ident.WorldKey) (world.World, bool) {
+	stored, err := s.Worlds.Get(r.Context(), key)
+	if err != nil && !errors.Is(err, errtext.ErrNotFound) {
+		s.log.Warn("the World could not be read for the answer", "world", string(key), "error", err)
+	}
+	return stored, err == nil
 }
 
 func parseObjectiveSpot(form url.Values) (world.ObjectiveSpot, error) {

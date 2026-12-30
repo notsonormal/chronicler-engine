@@ -284,7 +284,7 @@ func TestEachFormAndReportSlotPanelRendersOneErrorSlot(t *testing.T) {
 		}
 	}
 	for selection, html := range a.eachWorldsSelection() {
-		checkErrorSlots(t, "the Worlds selection "+selection, html, noForm)
+		checkErrorSlots(t, "the Worlds selection "+selection, html, func(string) bool { return true })
 	}
 
 	dialogSlots := 0

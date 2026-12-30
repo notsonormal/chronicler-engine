@@ -76,6 +76,7 @@ func newFullApp(t *testing.T, opts ...harness.Option) fullApp {
 		a.Store.SavePersona(t.Context(), world.Persona{WorldKey: "spare", Key: "dora", CardSheet: spare}),
 		a.Store.SavePersona(t.Context(), world.Persona{Key: "free", CardSheet: spare}),
 		a.Store.UpdateWorld(t.Context(), "spare", func(w *world.World) error {
+			w.Objectives = []world.Objective{{Key: "lake", Name: "Lake", DoneWhen: "The player swims."}}
 			w.Triggers = []world.Trigger{{
 				Key: "omen", CharacterID: "cara",
 				Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 1},
