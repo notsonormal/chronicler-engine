@@ -342,12 +342,12 @@ def main() -> int:
         if merge:
             with contextlib.suppress(Exception):
                 started = gate_tree_pass.checkout_state(str(ROOT))
+        total_start = time.monotonic()
         _ensure_hooks_path()
         _pre_slot_checks(merge)
 
         # go test's vet pass is off because golangci-lint already ran those analyzers.
         test_flags = ["-vet=off", *fresh]
-        total_start = time.monotonic()
         if merge:
             _run_merge_gate(label, test_flags, release)
         else:
