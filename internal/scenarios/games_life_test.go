@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -600,7 +601,7 @@ func TestSaveGameSettingsStorageFailureAnswers500AndKeepsSettings(t *testing.T) 
 	form.Set("display_name", "Should Not Save")
 	form.Set("narrative_tense", "present")
 	rec := a.Post("/games/"+a.Game.String()+"/settings", form)
-	if rec.Code != 500 || !strings.Contains(rec.Body.String(), "settings storage rejected") {
+	if lines := errorLines(t, rec.Body.String()); rec.Code != 500 || !slices.Equal(lines, []string{"The Game settings were not saved.", "settings storage rejected"}) {
 		t.Fatalf("POST settings = %d %s", rec.Code, rec.Body)
 	}
 

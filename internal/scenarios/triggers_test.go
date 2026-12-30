@@ -208,6 +208,9 @@ func TestCreateEditAndDeleteTriggerUpdatesWorldAndPreview(t *testing.T) {
 		}
 	}
 
+	if rec := a.Post("/worlds/keep/triggers", triggerFormValues("last_trigger", "Last", "bram", "Gte", "1", "hall", true, "Bram waves.")); rec.Code != http.StatusOK {
+		t.Fatalf("POST create trigger = %d %q", rec.Code, rec.Body)
+	}
 	editForm := triggerFormValues(
 		"ignored_new_key", "Updated Welcome", "aria", "Eq", "2", "gate", false, "Aria nods from the gate.",
 	)
@@ -217,12 +220,12 @@ func TestCreateEditAndDeleteTriggerUpdatesWorldAndPreview(t *testing.T) {
 	}
 
 	w := storedWorld(t, a, "keep")
-	if len(w.Triggers) != 2 || w.Triggers[0].Key != "other_trigger" || w.Triggers[1].Key != "hall_welcome" {
+	if len(w.Triggers) != 3 || w.Triggers[0].Key != "other_trigger" || w.Triggers[1].Key != "hall_welcome" || w.Triggers[2].Key != "last_trigger" {
 		t.Fatalf("trigger key or order changed unexpectedly: %+v", w.Triggers)
 	}
 
 	updatedScreen := a.Get("/screen?parts=worlds&worlds_selection=world:keep:trigger:hall_welcome").Body.String()
-	for _, want := range []string{"Updated Welcome", "Keep Gate", "Aria", "2 times", "once", "Aria nods from the gate.", "<code>hall_welcome</code>"} {
+	for _, want := range []string{"in <b>Keep Gate</b> and has met <b>Aria</b> 2 times → <b>Updated Welcome</b>, once", "Aria nods from the gate.", "<code>hall_welcome</code>"} {
 		if !strings.Contains(updatedScreen, want) {
 			t.Errorf("updated trigger preview missing %q: %s", want, updatedScreen)
 		}

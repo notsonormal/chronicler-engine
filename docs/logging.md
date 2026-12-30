@@ -17,7 +17,7 @@ chronicler -log-level warn
 
 Log messages are stable lowercase phrases. Dynamic values go in key-value attributes.
 
-Logs never include API keys, raw HTTP headers or bodies, prompt text, player Action text, or story text. Provider failures log the safe player-facing `error_line` and canonical `failure` kind instead of raw error bodies. Storage failures log their raw text as `error`.
+Logs never include API keys, raw HTTP headers or bodies, prompt text, player Action text, or story text. Provider failures log the safe player-facing `error_line` and canonical `failure` kind instead of raw error bodies. A failed read or save logs its raw text as `error`. A write that contradicts the World logs its `failure` kind only.
 
 To inspect full prompts, raw model answers, or engine state, use the LLM Messages panel or `GET /debug/state` (accepting optional `?game=<id>` or `X-Chronicler-Game`). Prompts and raw answers are omitted from LLM Messages when Stop storing prompts or `store_prompts=false` is active.
 
@@ -30,12 +30,14 @@ To inspect full prompts, raw model answers, or engine state, use the LLM Message
 | `WARN` | `model call failed, trying again` | `role`, `try`, `failure` (from `calls`), `error_line` |
 | `INFO` | `calling story memory writer` | `model`, `from`, `to` |
 | `WARN` | `dropping refused card changes after retry while keeping scene entries` | `error_line` |
-| `WARN` | `the call could not be recorded` / `the call history could not be pruned` | `role`, `error` |
-| `ERROR` | `job failed` | `game`, `job`, `step`, `failure`, `error_line`, `error` (a storage failure) |
+| `WARN` | `the call could not be recorded` | `role`, `error`, `game` and `job` (from a Job) |
+| `WARN` | `the old LLM messages could not be deleted` | `error` |
+| `WARN` | `the World could not be read for the answer` | `world`, `error` |
+| `ERROR` | `job failed` | `game`, `job`, `step`, `failure`, `error_line`, `error` (a failed read or save) |
 | `WARN` | `the failure line could not be saved` | `game`, `job`, `error` |
-| `ERROR` | `the Game could not be read` | `error` |
-| `ERROR` | `job panicked` | `game`, `job`, `step`, `panic` |
-| `WARN` | `job step failed` | `role`, `game`, `job`, `step`, `failure`, `error_line`, `error` (a storage failure) |
+| `ERROR` | `the Game could not be read` | `game` (when known), `error` |
+| `ERROR` | `job panicked` | `game`, `job`, `step`, `panic`, `stack` |
+| `WARN` | `job step failed` | `role`, `game`, `job`, `step`, `failure`, `error_line`, `error` (a failed read or save) |
 | `INFO` | `job stopped` | `game`, `count`, `reason` |
 | `DEBUG` | `job started` | `game`, `job`, `kind` |
 | `DEBUG` | `job finished` | `game`, `job`, `kind` |

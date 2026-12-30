@@ -21,20 +21,18 @@ import (
 // transaction, and "FullStory" only Store.Story.
 type Faults struct {
 	mu           sync.Mutex
-	errs         map[string]error
-	skip         map[string]int
-	once         map[string]bool
-	fired        map[string]int
+	planted      map[string]*plantedFault
 	pauses       map[string]*Pause
 	recording    bool
-	calls        []StoreCall
+	calls        []string
 	editSettings func(*settings.Settings)
 }
 
-// StoreCall is one call of a store method, under the name of its fault.
-type StoreCall struct {
-	Name  string
-	Write bool
+type plantedFault struct {
+	err   error // nil after Heal, and after a single failure
+	skip  int
+	once  bool
+	fired int
 }
 
 func (f *Faults) EditSettings(edit func(*settings.Settings)) {
@@ -43,8 +41,8 @@ func (f *Faults) EditSettings(edit func(*settings.Settings)) {
 	f.editSettings = edit
 }
 
-// Record gives the store calls that run makes, in order.
-func (f *Faults) Record(run func()) []StoreCall {
+// Record gives the store calls that run makes, in order, by the names of their faults.
+func (f *Faults) Record(run func()) []string {
 	f.mu.Lock()
 	f.recording, f.calls = true, nil
 	f.mu.Unlock()
@@ -89,24 +87,29 @@ func (f *Faults) plant(method string, n int, once bool, err error) {
 	mustKnow(method)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.errs == nil {
-		f.errs, f.skip, f.once, f.fired = map[string]error{}, map[string]int{}, map[string]bool{}, map[string]int{}
+	if f.planted == nil {
+		f.planted = map[string]*plantedFault{}
 	}
-	f.errs[method], f.skip[method], f.once[method], f.fired[method] = err, n, once, 0
+	f.planted[method] = &plantedFault{err: err, skip: n, once: once}
 }
 
 // Fired counts the calls that failed since the method was last told to fail.
 func (f *Faults) Fired(method string) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.fired[method]
+	if p := f.planted[method]; p != nil {
+		return p.fired
+	}
+	return 0
 }
 
 func (f *Faults) Heal(method string) {
 	mustKnow(method)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	delete(f.errs, method)
+	if p := f.planted[method]; p != nil {
+		p.err = nil
+	}
 }
 
 var faultNames = sync.OnceValue(func() []string {
@@ -137,7 +140,6 @@ type fault struct {
 	name string
 	// Wraps the error of a read, as the store does. Empty for a write and for a read that the store does not wrap.
 	record failure.Record
-	write  bool
 	story  bool // "Story" fails it too
 }
 
@@ -153,7 +155,7 @@ func (f *Faults) check(ctx context.Context, at fault) error {
 	}
 	f.mu.Lock()
 	if f.recording {
-		f.calls = append(f.calls, StoreCall{Name: at.name, Write: at.write})
+		f.calls = append(f.calls, at.name)
 	}
 	f.mu.Unlock()
 	names := []string{at.name}
@@ -182,17 +184,18 @@ func (f *Faults) strike(method string) error {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	err := f.errs[method]
-	if err == nil {
+	p := f.planted[method]
+	if p == nil || p.err == nil {
 		return nil
 	}
-	if f.skip[method] > 0 {
-		f.skip[method]--
+	if p.skip > 0 {
+		p.skip--
 		return nil
 	}
-	f.fired[method]++
-	if f.once[method] {
-		delete(f.errs, method)
+	p.fired++
+	err := p.err
+	if p.once {
+		p.err = nil
 	}
 	return err
 }
@@ -234,15 +237,15 @@ func (s faultyStore) World(ctx context.Context, key ident.WorldKey) (world.World
 }
 
 func (s faultyStore) CreateWorld(ctx context.Context, w world.WorldMeta) error {
-	return errOrFault(ctx, s.f, fault{name: "CreateWorld", write: true}, func() error { return s.Store.CreateWorld(ctx, w) })
+	return errOrFault(ctx, s.f, fault{name: "CreateWorld"}, func() error { return s.Store.CreateWorld(ctx, w) })
 }
 
 func (s faultyStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.World) error) error {
-	return errOrFault(ctx, s.f, fault{name: "UpdateWorld", write: true}, func() error { return s.Store.UpdateWorld(ctx, key, edit) })
+	return errOrFault(ctx, s.f, fault{name: "UpdateWorld"}, func() error { return s.Store.UpdateWorld(ctx, key, edit) })
 }
 
 func (s faultyStore) ImportWorld(ctx context.Context, imp ports.WorldImport) error {
-	return errOrFault(ctx, s.f, fault{name: "ImportWorld", write: true}, func() error { return s.Store.ImportWorld(ctx, imp) })
+	return errOrFault(ctx, s.f, fault{name: "ImportWorld"}, func() error { return s.Store.ImportWorld(ctx, imp) })
 }
 
 func (s faultyStore) GameFileRecords(ctx context.Context, id ident.GameID) (ports.GameFileRecords, error) {
@@ -250,11 +253,11 @@ func (s faultyStore) GameFileRecords(ctx context.Context, id ident.GameID) (port
 }
 
 func (s faultyStore) ImportGame(ctx context.Context, imp ports.GameImport) (ident.GameID, error) {
-	return orFault(ctx, s.f, fault{name: "ImportGame", write: true}, func() (ident.GameID, error) { return s.Store.ImportGame(ctx, imp) })
+	return orFault(ctx, s.f, fault{name: "ImportGame"}, func() (ident.GameID, error) { return s.Store.ImportGame(ctx, imp) })
 }
 
 func (s faultyStore) DeleteWorld(ctx context.Context, key ident.WorldKey) error {
-	return errOrFault(ctx, s.f, fault{name: "DeleteWorld", write: true}, func() error { return s.Store.DeleteWorld(ctx, key) })
+	return errOrFault(ctx, s.f, fault{name: "DeleteWorld"}, func() error { return s.Store.DeleteWorld(ctx, key) })
 }
 
 func (s faultyStore) Characters(ctx context.Context, worldKey ident.WorldKey) ([]world.Character, error) {
@@ -266,11 +269,11 @@ func (s faultyStore) Character(ctx context.Context, worldKey ident.WorldKey, id 
 }
 
 func (s faultyStore) SaveCharacter(ctx context.Context, c world.Character) error {
-	return errOrFault(ctx, s.f, fault{name: "SaveCharacter", write: true}, func() error { return s.Store.SaveCharacter(ctx, c) })
+	return errOrFault(ctx, s.f, fault{name: "SaveCharacter"}, func() error { return s.Store.SaveCharacter(ctx, c) })
 }
 
 func (s faultyStore) DeleteCharacter(ctx context.Context, worldKey ident.WorldKey, id ident.CharacterID) error {
-	return errOrFault(ctx, s.f, fault{name: "DeleteCharacter", write: true}, func() error { return s.Store.DeleteCharacter(ctx, worldKey, id) })
+	return errOrFault(ctx, s.f, fault{name: "DeleteCharacter"}, func() error { return s.Store.DeleteCharacter(ctx, worldKey, id) })
 }
 
 func (s faultyStore) Personas(ctx context.Context) ([]world.Persona, error) {
@@ -282,11 +285,11 @@ func (s faultyStore) Persona(ctx context.Context, key ident.PersonaKey) (world.P
 }
 
 func (s faultyStore) SavePersona(ctx context.Context, p world.Persona) error {
-	return errOrFault(ctx, s.f, fault{name: "SavePersona", write: true}, func() error { return s.Store.SavePersona(ctx, p) })
+	return errOrFault(ctx, s.f, fault{name: "SavePersona"}, func() error { return s.Store.SavePersona(ctx, p) })
 }
 
 func (s faultyStore) DeletePersona(ctx context.Context, key ident.PersonaKey) error {
-	return errOrFault(ctx, s.f, fault{name: "DeletePersona", write: true}, func() error { return s.Store.DeletePersona(ctx, key) })
+	return errOrFault(ctx, s.f, fault{name: "DeletePersona"}, func() error { return s.Store.DeletePersona(ctx, key) })
 }
 
 func (s faultyStore) Presets(ctx context.Context) ([]preset.Preset, error) {
@@ -298,11 +301,11 @@ func (s faultyStore) Preset(ctx context.Context, id ident.PresetID) (preset.Pres
 }
 
 func (s faultyStore) SavePreset(ctx context.Context, p preset.Preset) error {
-	return errOrFault(ctx, s.f, fault{name: "SavePreset", write: true}, func() error { return s.Store.SavePreset(ctx, p) })
+	return errOrFault(ctx, s.f, fault{name: "SavePreset"}, func() error { return s.Store.SavePreset(ctx, p) })
 }
 
 func (s faultyStore) DeletePreset(ctx context.Context, id ident.PresetID) error {
-	return errOrFault(ctx, s.f, fault{name: "DeletePreset", write: true}, func() error { return s.Store.DeletePreset(ctx, id) })
+	return errOrFault(ctx, s.f, fault{name: "DeletePreset"}, func() error { return s.Store.DeletePreset(ctx, id) })
 }
 
 func (s faultyStore) Settings(ctx context.Context) (settings.Settings, error) {
@@ -320,15 +323,15 @@ func (s faultyStore) Settings(ctx context.Context) (settings.Settings, error) {
 }
 
 func (s faultyStore) SaveSettings(ctx context.Context, cfg settings.Settings) error {
-	return errOrFault(ctx, s.f, fault{name: "SaveSettings", write: true}, func() error { return s.Store.SaveSettings(ctx, cfg) })
+	return errOrFault(ctx, s.f, fault{name: "SaveSettings"}, func() error { return s.Store.SaveSettings(ctx, cfg) })
 }
 
 func (s faultyStore) DeleteConnection(ctx context.Context, id ident.ConnectionID) error {
-	return errOrFault(ctx, s.f, fault{name: "DeleteConnection", write: true}, func() error { return s.Store.DeleteConnection(ctx, id) })
+	return errOrFault(ctx, s.f, fault{name: "DeleteConnection"}, func() error { return s.Store.DeleteConnection(ctx, id) })
 }
 
 func (s faultyStore) SetModeDefault(ctx context.Context, mode world.NarratorMode, presetID ident.PresetID) error {
-	return errOrFault(ctx, s.f, fault{name: "SetModeDefault", write: true}, func() error { return s.Store.SetModeDefault(ctx, mode, presetID) })
+	return errOrFault(ctx, s.f, fault{name: "SetModeDefault"}, func() error { return s.Store.SetModeDefault(ctx, mode, presetID) })
 }
 
 func (s faultyStore) ActiveGame(ctx context.Context) (ident.GameID, bool, error) {
@@ -339,7 +342,7 @@ func (s faultyStore) ActiveGame(ctx context.Context) (ident.GameID, bool, error)
 }
 
 func (s faultyStore) SetActiveGame(ctx context.Context, id ident.GameID) error {
-	return errOrFault(ctx, s.f, fault{name: "SetActiveGame", write: true}, func() error { return s.Store.SetActiveGame(ctx, id) })
+	return errOrFault(ctx, s.f, fault{name: "SetActiveGame"}, func() error { return s.Store.SetActiveGame(ctx, id) })
 }
 
 func (s faultyStore) Game(ctx context.Context, id ident.GameID) (story.Game, error) {
@@ -355,15 +358,15 @@ func (s faultyStore) ListAllGameIDs(ctx context.Context) ([]ident.GameID, error)
 }
 
 func (s faultyStore) CreateGame(ctx context.Context, g story.NewGame) (ident.GameID, error) {
-	return orFault(ctx, s.f, fault{name: "CreateGame", write: true}, func() (ident.GameID, error) { return s.Store.CreateGame(ctx, g) })
+	return orFault(ctx, s.f, fault{name: "CreateGame"}, func() (ident.GameID, error) { return s.Store.CreateGame(ctx, g) })
 }
 
 func (s faultyStore) ResetGame(ctx context.Context, id ident.GameID, newName string) (ident.GameID, error) {
-	return orFault(ctx, s.f, fault{name: "ResetGame", write: true}, func() (ident.GameID, error) { return s.Store.ResetGame(ctx, id, newName) })
+	return orFault(ctx, s.f, fault{name: "ResetGame"}, func() (ident.GameID, error) { return s.Store.ResetGame(ctx, id, newName) })
 }
 
 func (s faultyStore) DeleteGame(ctx context.Context, id ident.GameID) error {
-	return errOrFault(ctx, s.f, fault{name: "DeleteGame", write: true}, func() error { return s.Store.DeleteGame(ctx, id) })
+	return errOrFault(ctx, s.f, fault{name: "DeleteGame"}, func() error { return s.Store.DeleteGame(ctx, id) })
 }
 
 func (s faultyStore) Story(ctx context.Context, id ident.GameID) ([]story.Message, error) {
@@ -407,7 +410,7 @@ func (s faultyStore) PlayerChanges(ctx context.Context, id ident.GameID) ([]stor
 }
 
 func (s faultyStore) RecordCall(ctx context.Context, msg story.LLMMessage) (int64, error) {
-	return orFault(ctx, s.f, fault{name: "RecordCall", write: true}, func() (int64, error) { return s.Store.RecordCall(ctx, msg) })
+	return orFault(ctx, s.f, fault{name: "RecordCall"}, func() (int64, error) { return s.Store.RecordCall(ctx, msg) })
 }
 
 func (s faultyStore) LLMMessage(ctx context.Context, id int64) (story.LLMMessage, error) {
@@ -427,15 +430,15 @@ func (s faultyStore) NewestPerRole(ctx context.Context) (map[failure.Role]story.
 }
 
 func (s faultyStore) PruneLLMMessages(ctx context.Context, keepPerGame int) (int, error) {
-	return orFault(ctx, s.f, fault{name: "PruneLLMMessages", write: true}, func() (int, error) { return s.Store.PruneLLMMessages(ctx, keepPerGame) })
+	return orFault(ctx, s.f, fault{name: "PruneLLMMessages"}, func() (int, error) { return s.Store.PruneLLMMessages(ctx, keepPerGame) })
 }
 
 func (s faultyStore) PurgeLLMPrompts(ctx context.Context, sanitizeError func(string) string) (int, error) {
-	return orFault(ctx, s.f, fault{name: "PurgeLLMPrompts", write: true}, func() (int, error) { return s.Store.PurgeLLMPrompts(ctx, sanitizeError) })
+	return orFault(ctx, s.f, fault{name: "PurgeLLMPrompts"}, func() (int, error) { return s.Store.PurgeLLMPrompts(ctx, sanitizeError) })
 }
 
 func (s faultyStore) PutImage(ctx context.Context, img world.Image) error {
-	return errOrFault(ctx, s.f, fault{name: "PutImage", write: true}, func() error { return s.Store.PutImage(ctx, img) })
+	return errOrFault(ctx, s.f, fault{name: "PutImage"}, func() error { return s.Store.PutImage(ctx, img) })
 }
 
 func (s faultyStore) Image(ctx context.Context, hash string) (world.Image, error) {
@@ -443,7 +446,7 @@ func (s faultyStore) Image(ctx context.Context, hash string) (world.Image, error
 }
 
 func (s faultyStore) DeleteImage(ctx context.Context, hash string) error {
-	return errOrFault(ctx, s.f, fault{name: "DeleteImage", write: true}, func() error { return s.Store.DeleteImage(ctx, hash) })
+	return errOrFault(ctx, s.f, fault{name: "DeleteImage"}, func() error { return s.Store.DeleteImage(ctx, hash) })
 }
 
 func (s faultyStore) ListImageHashes(ctx context.Context) ([]string, error) {
@@ -492,81 +495,81 @@ func (t faultyTx) PlayerChanges() ([]story.PlayerChange, error) {
 }
 
 func (t faultyTx) SaveText(entries ...story.NewMessage) ([]ident.MessageID, error) {
-	return orFault(context.Background(), t.f, fault{name: "SaveText", write: true}, func() ([]ident.MessageID, error) { return t.GameTx.SaveText(entries...) })
+	return orFault(context.Background(), t.f, fault{name: "SaveText"}, func() ([]ident.MessageID, error) { return t.GameTx.SaveText(entries...) })
 }
 
 func (t faultyTx) AddSwipe(msgID ident.MessageID, swipe story.NewSwipe) (int, error) {
-	return orFault(context.Background(), t.f, fault{name: "AddSwipe", write: true}, func() (int, error) { return t.GameTx.AddSwipe(msgID, swipe) })
+	return orFault(context.Background(), t.f, fault{name: "AddSwipe"}, func() (int, error) { return t.GameTx.AddSwipe(msgID, swipe) })
 }
 
 func (t faultyTx) AddEvent(msg story.NewMessage) (ident.MessageID, error) {
-	return orFault(context.Background(), t.f, fault{name: "AddEvent", write: true}, func() (ident.MessageID, error) { return t.GameTx.AddEvent(msg) })
+	return orFault(context.Background(), t.f, fault{name: "AddEvent"}, func() (ident.MessageID, error) { return t.GameTx.AddEvent(msg) })
 }
 
 func (t faultyTx) SaveSwipeState(msgID ident.MessageID, state story.SwipeState) error {
-	return errOrFault(context.Background(), t.f, fault{name: "SaveSwipeState", write: true}, func() error { return t.GameTx.SaveSwipeState(msgID, state) })
+	return errOrFault(context.Background(), t.f, fault{name: "SaveSwipeState"}, func() error { return t.GameTx.SaveSwipeState(msgID, state) })
 }
 
 func (t faultyTx) EditMessage(msgID ident.MessageID, text string) error {
-	return errOrFault(context.Background(), t.f, fault{name: "EditMessage", write: true}, func() error { return t.GameTx.EditMessage(msgID, text) })
+	return errOrFault(context.Background(), t.f, fault{name: "EditMessage"}, func() error { return t.GameTx.EditMessage(msgID, text) })
 }
 
 func (t faultyTx) SwitchSwipe(msgID ident.MessageID, swipeIndex int) error {
-	return errOrFault(context.Background(), t.f, fault{name: "SwitchSwipe", write: true}, func() error { return t.GameTx.SwitchSwipe(msgID, swipeIndex) })
+	return errOrFault(context.Background(), t.f, fault{name: "SwitchSwipe"}, func() error { return t.GameTx.SwitchSwipe(msgID, swipeIndex) })
 }
 
 func (t faultyTx) DeleteLast() error {
-	return errOrFault(context.Background(), t.f, fault{name: "DeleteLast", write: true}, func() error { return t.GameTx.DeleteLast() })
+	return errOrFault(context.Background(), t.f, fault{name: "DeleteLast"}, func() error { return t.GameTx.DeleteLast() })
 }
 
 func (t faultyTx) SetFailure(line *failure.Failure) error {
-	return errOrFault(context.Background(), t.f, fault{name: "SetFailure", write: true}, func() error { return t.GameTx.SetFailure(line) })
+	return errOrFault(context.Background(), t.f, fault{name: "SetFailure"}, func() error { return t.GameTx.SetFailure(line) })
 }
 
 func (t faultyTx) SetDock(dock story.Dock) error {
-	return errOrFault(context.Background(), t.f, fault{name: "SetDock", write: true}, func() error { return t.GameTx.SetDock(dock) })
+	return errOrFault(context.Background(), t.f, fault{name: "SetDock"}, func() error { return t.GameTx.SetDock(dock) })
 }
 
 func (t faultyTx) UpdateGameSettings(displayName string, settings story.GameSettings) error {
-	return errOrFault(context.Background(), t.f, fault{name: "UpdateGameSettings", write: true}, func() error { return t.GameTx.UpdateGameSettings(displayName, settings) })
+	return errOrFault(context.Background(), t.f, fault{name: "UpdateGameSettings"}, func() error { return t.GameTx.UpdateGameSettings(displayName, settings) })
 }
 
 func (t faultyTx) AddChatRequest(msgID ident.MessageID, text string) (ident.RequestID, error) {
-	return orFault(context.Background(), t.f, fault{name: "AddChatRequest", write: true}, func() (ident.RequestID, error) { return t.GameTx.AddChatRequest(msgID, text) })
+	return orFault(context.Background(), t.f, fault{name: "AddChatRequest"}, func() (ident.RequestID, error) { return t.GameTx.AddChatRequest(msgID, text) })
 }
 
 func (t faultyTx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string, llmMessageID *int64) (ident.DraftID, error) {
-	return orFault(context.Background(), t.f, fault{name: "StoreDraft", write: true}, func() (ident.DraftID, error) { return t.GameTx.StoreDraft(msgID, reqID, text, llmMessageID) })
+	return orFault(context.Background(), t.f, fault{name: "StoreDraft"}, func() (ident.DraftID, error) { return t.GameTx.StoreDraft(msgID, reqID, text, llmMessageID) })
 }
 
 func (t faultyTx) ShowDraft(msgID ident.MessageID, reqID ident.RequestID, draftIndex int) error {
-	return errOrFault(context.Background(), t.f, fault{name: "ShowDraft", write: true}, func() error { return t.GameTx.ShowDraft(msgID, reqID, draftIndex) })
+	return errOrFault(context.Background(), t.f, fault{name: "ShowDraft"}, func() error { return t.GameTx.ShowDraft(msgID, reqID, draftIndex) })
 }
 
 func (t faultyTx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, error) {
-	return orFault(context.Background(), t.f, fault{name: "UseDraft", write: true}, func() (int, error) { return t.GameTx.UseDraft(msgID, draftID) })
+	return orFault(context.Background(), t.f, fault{name: "UseDraft"}, func() (int, error) { return t.GameTx.UseDraft(msgID, draftID) })
 }
 
 func (t faultyTx) RemoveChatRequest(msgID ident.MessageID, reqID ident.RequestID) error {
-	return errOrFault(context.Background(), t.f, fault{name: "RemoveChatRequest", write: true}, func() error { return t.GameTx.RemoveChatRequest(msgID, reqID) })
+	return errOrFault(context.Background(), t.f, fault{name: "RemoveChatRequest"}, func() error { return t.GameTx.RemoveChatRequest(msgID, reqID) })
 }
 
 func (t faultyTx) SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries []story.NewMemoryEntry) ([]ident.MemoryEntryID, error) {
-	return orFault(context.Background(), t.f, fault{name: "SaveMemoryEntries", write: true}, func() ([]ident.MemoryEntryID, error) { return t.GameTx.SaveMemoryEntries(msgID, swipeIndex, entries) })
+	return orFault(context.Background(), t.f, fault{name: "SaveMemoryEntries"}, func() ([]ident.MemoryEntryID, error) { return t.GameTx.SaveMemoryEntries(msgID, swipeIndex, entries) })
 }
 
 func (t faultyTx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []story.NewCardChange) ([]ident.CardChangeID, error) {
-	return orFault(context.Background(), t.f, fault{name: "SaveCardChanges", write: true}, func() ([]ident.CardChangeID, error) { return t.GameTx.SaveCardChanges(msgID, swipeIndex, changes) })
+	return orFault(context.Background(), t.f, fault{name: "SaveCardChanges"}, func() ([]ident.CardChangeID, error) { return t.GameTx.SaveCardChanges(msgID, swipeIndex, changes) })
 }
 
 func (t faultyTx) SaveHistoryCuts(msgID ident.MessageID, swipeIndex int, cuts []story.NewHistoryCutRecord) ([]ident.HistoryCutID, error) {
-	return orFault(context.Background(), t.f, fault{name: "SaveHistoryCuts", write: true}, func() ([]ident.HistoryCutID, error) { return t.GameTx.SaveHistoryCuts(msgID, swipeIndex, cuts) })
+	return orFault(context.Background(), t.f, fault{name: "SaveHistoryCuts"}, func() ([]ident.HistoryCutID, error) { return t.GameTx.SaveHistoryCuts(msgID, swipeIndex, cuts) })
 }
 
 func (t faultyTx) SetCardChangeUndone(id ident.CardChangeID, undone bool) error {
-	return errOrFault(context.Background(), t.f, fault{name: "SetCardChangeUndone", write: true}, func() error { return t.GameTx.SetCardChangeUndone(id, undone) })
+	return errOrFault(context.Background(), t.f, fault{name: "SetCardChangeUndone"}, func() error { return t.GameTx.SetCardChangeUndone(id, undone) })
 }
 
 func (t faultyTx) SavePlayerChanges(changes ...story.NewPlayerChange) error {
-	return errOrFault(context.Background(), t.f, fault{name: "SavePlayerChanges", write: true}, func() error { return t.GameTx.SavePlayerChanges(changes...) })
+	return errOrFault(context.Background(), t.f, fault{name: "SavePlayerChanges"}, func() error { return t.GameTx.SavePlayerChanges(changes...) })
 }

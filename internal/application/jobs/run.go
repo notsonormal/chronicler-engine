@@ -128,8 +128,8 @@ func (e *Engine) readRunPlan(g *gameState) (plan runPlan, failLine *jobspec.Fail
 
 // Caller holds e.mu.
 func (e *Engine) runFails(g *gameState, line *jobspec.FailureLine) {
-	e.log.Error("job failed", "game", g.id.String(), "job", "", "step", "accept", "failure", string(line.Kind), "error_line", line.Line)
-	_ = e.update(e.root, g, func(tx jobspec.Tx) error { return tx.SetFailure(e.root, g.id, line) })
+	e.log.Error("job failed", failureFields(g, "", "accept", line, line)...)
+	e.saveFailure(e.root, g, "", line)
 	g.run = nil
 	e.bump()
 	e.report(jobspec.ActRunAcceptFails, gameF(g))

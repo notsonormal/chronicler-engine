@@ -730,6 +730,7 @@ func TestUseDraftOnImpersonateInputRunsQuantifierAndKeepsDirection(t *testing.T)
 
 	msg := storedMessage(t, a, imp.ID)
 	if len(msg.Swipes) != 2 || msg.Kind != story.MessageImpersonateInput ||
+		msg.Swipes[msg.ActiveSwipeIndex].Text != "I slip past the guard." ||
 		msg.Swipes[msg.ActiveSwipeIndex].ImpersonateDirection != "Sneak past the guard." {
 		t.Fatalf("impersonate message = %+v", msg)
 	}

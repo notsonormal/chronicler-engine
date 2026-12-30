@@ -138,7 +138,7 @@ func (e *Engine) Failure(ctx context.Context, game jobspec.GameID) (jobspec.Fail
 func (e *Engine) failureOf(ctx context.Context, game jobspec.GameID) (line *jobspec.FailureLine, unread bool) {
 	rec, err := e.store.Game(ctx, game)
 	if err != nil {
-		return e.unreadLine(err), true
+		return e.unreadLine(err, "game", game.String()), true
 	}
 	return rec.Failure, false
 }

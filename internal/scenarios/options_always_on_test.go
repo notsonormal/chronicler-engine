@@ -324,6 +324,7 @@ func TestSaveSwitchingNarratorModeLeavesOfferedSetAlone(t *testing.T) {
 		t.Fatalf("POST settings = %d %s", rec.Code, rec.Body)
 	}
 
+	a.Done()
 	if got := currentDock(t, a).Offered; !slices.Equal(got, setAItems) {
 		t.Fatalf("offered = %v, want %v", got, setAItems)
 	}

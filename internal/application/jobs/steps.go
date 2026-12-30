@@ -180,7 +180,7 @@ func (e *Engine) memoryBefore(j *job) bool {
 			fl := stepLine(err)
 			return !e.locked(j, func() {
 				e.called(j, jobspec.RoleStoryMemory, jobspec.CallLog{}, err)
-				e.warnStep(j, j.step, jobspec.RoleStoryMemory, fl)
+				e.warnStep(j, jobspec.RoleStoryMemory, fl)
 				if j.memory {
 					j.memory = false
 					e.bump()
@@ -202,22 +202,11 @@ func (e *Engine) memoryBefore(j *job) bool {
 		}
 		writeRes, ok, callErr := e.writeMemory(j, plan)
 		if !e.locked(j, func() {
-			e.called(j, jobspec.RoleStoryMemory, writeRes.Log, callErr)
-			var saveErr error
-			if ok {
-				if saveErr = e.update(e.root, g, func(tx jobspec.Tx) error { return tx.SaveMemory(e.root, g.id, plan.Text, writeRes.Chunk) }); saveErr != nil {
-					ok = false
-				}
-			}
+			ok = e.saveChunk(j, plan, writeRes, ok, callErr)
 			if ok && writeRes.Chunk.LandAt == nil && (len(writeRes.Chunk.Entries) > 0 || len(writeRes.Chunk.CardChanges) > 0 || len(writeRes.Chunk.HistoryCuts) > 0) {
 				j.stagedMem = append(j.stagedMem, writeRes.Chunk)
 			}
 			if !ok {
-				fl := stepLine(callErr)
-				if saveErr != nil {
-					fl = saveLine(saveErr)
-				}
-				e.warnStep(j, j.step, jobspec.RoleStoryMemory, fl)
 				j.memory = false
 				e.bump()
 			}
@@ -228,6 +217,21 @@ func (e *Engine) memoryBefore(j *job) bool {
 			return false
 		}
 	}
+}
+
+// saveChunk records a Story memory call, saves what it wrote, and reports whether both worked.
+// Caller holds e.mu.
+func (e *Engine) saveChunk(j *job, plan jobspec.MemoryPlan, res jobspec.MemoryWriteResult, ok bool, callErr error) bool {
+	e.called(j, jobspec.RoleStoryMemory, res.Log, callErr)
+	if !ok {
+		e.warnStep(j, jobspec.RoleStoryMemory, stepLine(callErr))
+		return false
+	}
+	if err := e.update(e.root, j.g, func(tx jobspec.Tx) error { return tx.SaveMemory(e.root, j.g.id, plan.Text, res.Chunk) }); err != nil {
+		e.warnStep(j, jobspec.RoleStoryMemory, saveLine(err))
+		return false
+	}
+	return true
 }
 
 func textOrEmpty(text string, err error) error {
@@ -360,16 +364,20 @@ func (e *Engine) stepDraft(j *job) bool {
 	return over
 }
 
-func (e *Engine) warnStep(j *job, step jobspec.Step, role jobspec.Role, line *jobspec.FailureLine) {
-	e.log.Warn("job step failed", append([]any{"role", string(role)}, stepFields(j, step, line)...)...)
+func (e *Engine) warnStep(j *job, role jobspec.Role, line *jobspec.FailureLine) {
+	e.log.Warn("job step failed", append([]any{"role", string(role)}, stepFields(j, line, line)...)...)
 }
 
-// stepFields gives the raw text of a storage failure only: the raw text of a model failure can
+func stepFields(j *job, line, cause *jobspec.FailureLine) []any {
+	return failureFields(j.g, j.id, j.step, line, cause)
+}
+
+// failureFields gives the raw text of a storage failure only: the raw text of a model failure can
 // hold story text.
-func stepFields(j *job, step jobspec.Step, line *jobspec.FailureLine) []any {
-	fields := []any{"game", j.g.id.String(), "job", j.id, "step", string(step), "failure", string(line.Kind), "error_line", line.Line}
-	if line.Kind == jobspec.FailMissing || line.Kind == jobspec.FailSave {
-		fields = append(fields, "error", line.Raw)
+func failureFields(g *gameState, job string, step jobspec.Step, line, cause *jobspec.FailureLine) []any {
+	fields := []any{"game", g.id.String(), "job", job, "step", string(step), "failure", string(line.Kind), "error_line", line.Line}
+	if cause.Kind == jobspec.FailMissing || cause.Kind == jobspec.FailSave {
+		fields = append(fields, "error", cause.Raw)
 	}
 	return fields
 }
@@ -380,7 +388,7 @@ func (e *Engine) writeFails(j *job, line *jobspec.FailureLine) bool {
 }
 
 func (e *Engine) failWrite(j *job, line *jobspec.FailureLine) bool {
-	e.log.Error("job failed", stepFields(j, j.step, line)...)
+	e.log.Error("job failed", stepFields(j, line, line)...)
 	j.memory = false
 	j.fail = line
 	saved := e.endJob(j)
@@ -434,7 +442,7 @@ func (e *Engine) stepQuantify(j *job) bool {
 		if asked {
 			e.called(j, jobspec.RoleTrigger, tRes.Log, tErr)
 			if tErr != nil {
-				e.warnQuantifyStep(j, jobspec.RoleTrigger, tErr)
+				e.warnStep(j, jobspec.RoleTrigger, stepLine(tErr))
 			}
 		}
 		if uerr := e.update(e.root, g, func(tx jobspec.Tx) error {
@@ -518,16 +526,12 @@ func (e *Engine) analysedLocked(j *job, got analysis) {
 	e.called(j, jobspec.RoleQuantifier, got.reading.Log, got.readingErr)
 	var unread *jobspec.ReadError
 	if got.readingErr != nil && !errors.As(got.readingErr, &unread) {
-		e.warnQuantifyStep(j, jobspec.RoleQuantifier, got.readingErr)
+		e.warnStep(j, jobspec.RoleQuantifier, stepLine(got.readingErr))
 	}
 	e.called(j, jobspec.RoleObjectiveCheck, got.check.Log, got.checkErr)
 	if got.checkErr != nil {
-		e.warnQuantifyStep(j, jobspec.RoleObjectiveCheck, got.checkErr)
+		e.warnStep(j, jobspec.RoleObjectiveCheck, stepLine(got.checkErr))
 	}
-}
-
-func (e *Engine) warnQuantifyStep(j *job, role jobspec.Role, err error) {
-	e.warnStep(j, jobspec.StepQuantify, role, stepLine(err))
 }
 
 func (e *Engine) quantifyFails(j *job, line *jobspec.FailureLine) bool {
@@ -537,7 +541,7 @@ func (e *Engine) quantifyFails(j *job, line *jobspec.FailureLine) bool {
 }
 
 func (e *Engine) quantifyFailsLocked(j *job, line *jobspec.FailureLine) bool {
-	e.log.Error("job failed", stepFields(j, jobspec.StepQuantify, line)...)
+	e.log.Error("job failed", stepFields(j, line, line)...)
 	j.fail = line
 	ended, saved := e.afterFront(j)
 	e.reportEnd(jobspec.ActQuantifyFails, j, line.Kind, saved)
@@ -582,7 +586,7 @@ func (e *Engine) stepEvent(j *job) bool {
 			detail = saveLine(err)
 		}
 		j.fail = lineFor(jobspec.FailEvent, jobspec.LineEventFailed, detail.Line+" "+detail.Raw)
-		e.log.Error("job failed", stepFields(j, jobspec.StepEvent, j.fail)...)
+		e.log.Error("job failed", stepFields(j, j.fail, detail)...)
 		ended, saved := e.afterFront(j)
 		e.reportEnd(jobspec.ActEventFails, j, "", saved)
 		over = ended
@@ -602,7 +606,7 @@ func (e *Engine) stepOptions(j *job) bool {
 		var re *jobspec.ReadError
 		if j.kind == kindOpts && errors.As(err, &re) {
 			j.fail = missingFrom(err, jobspec.RecordSettings)
-			e.log.Error("job failed", stepFields(j, jobspec.StepOptions, j.fail)...)
+			e.log.Error("job failed", stepFields(j, j.fail, j.fail)...)
 			saved := e.endJob(j)
 			e.reportEnd(jobspec.ActOptionsMissing, j, "", saved)
 			return
@@ -613,18 +617,18 @@ func (e *Engine) stepOptions(j *job) bool {
 		if !ok {
 			line := stepLine(err)
 			line.Line = failure.Line
-			e.warnStep(j, jobspec.StepOptions, jobspec.RoleOptions, line)
+			e.warnStep(j, jobspec.RoleOptions, line)
 		}
 		stale := j.kind != kindOpts && (g.narrSeq > j.seq || g.dockSeq > j.seq)
 		if ok && !stale {
 			if err := e.saveOptions(j, res.Items); err != nil {
-				e.warnStep(j, jobspec.StepOptions, jobspec.RoleOptions, saveLine(err))
+				e.warnStep(j, jobspec.RoleOptions, saveLine(err))
 				ok, failure = false, optionsFailureLine(err)
 			}
 		}
 		if !ok && !stale {
 			if err := e.saveOptionsFailure(j, failure); err != nil {
-				e.warnStep(j, jobspec.StepOptions, jobspec.RoleOptions, saveLine(err))
+				e.warnStep(j, jobspec.RoleOptions, saveLine(err))
 			}
 		}
 		saved := true
@@ -680,7 +684,7 @@ func (e *Engine) stepWriteAhead(j *job) bool {
 				ok = false
 				fl := missingFrom(err, jobspec.RecordStory)
 				if !e.locked(j, func() {
-					e.warnStep(j, jobspec.StepWriteAhead, jobspec.RoleStoryMemory, fl)
+					e.warnStep(j, jobspec.RoleStoryMemory, fl)
 				}) {
 					return true
 				}
@@ -696,7 +700,7 @@ func (e *Engine) stepWriteAhead(j *job) bool {
 				fl := stepLine(err)
 				if !e.locked(j, func() {
 					e.called(j, jobspec.RoleStoryMemory, jobspec.CallLog{}, err)
-					e.warnStep(j, jobspec.StepWriteAhead, jobspec.RoleStoryMemory, fl)
+					e.warnStep(j, jobspec.RoleStoryMemory, fl)
 				}) {
 					return true
 				}
@@ -707,22 +711,7 @@ func (e *Engine) stepWriteAhead(j *job) bool {
 				break
 			}
 			writeRes, chunkOK, callErr := e.writeMemory(j, plan)
-			if !e.locked(j, func() {
-				e.called(j, jobspec.RoleStoryMemory, writeRes.Log, callErr)
-				var saveErr error
-				if chunkOK {
-					if saveErr = e.update(e.root, g, func(tx jobspec.Tx) error { return tx.SaveMemory(e.root, g.id, plan.Text, writeRes.Chunk) }); saveErr != nil {
-						chunkOK = false
-					}
-				}
-				if !chunkOK {
-					fl := stepLine(callErr)
-					if saveErr != nil {
-						fl = saveLine(saveErr)
-					}
-					e.warnStep(j, jobspec.StepWriteAhead, jobspec.RoleStoryMemory, fl)
-				}
-			}) {
+			if !e.locked(j, func() { chunkOK = e.saveChunk(j, plan, writeRes, chunkOK, callErr) }) {
 				return true
 			}
 			if !chunkOK {
@@ -760,13 +749,19 @@ func (e *Engine) endJob(j *job) bool {
 	saved := true
 	if j.fail != nil {
 		line := *j.fail
-		if err := e.update(e.root, j.g, func(tx jobspec.Tx) error { return tx.SetFailure(e.root, j.g.id, &line) }); err != nil {
-			e.log.Warn("the failure line could not be saved", "game", j.g.id.String(), "job", j.id, "error", err)
-			saved = false
-		}
+		saved = e.saveFailure(e.root, j.g, j.id, &line)
 	}
 	e.finish(j)
 	return saved
+}
+
+// saveFailure reports whether the line could be saved. Caller holds e.mu.
+func (e *Engine) saveFailure(ctx context.Context, g *gameState, job string, line *jobspec.FailureLine) bool {
+	err := e.update(ctx, g, func(tx jobspec.Tx) error { return tx.SetFailure(ctx, g.id, line) })
+	if err != nil {
+		e.log.Warn("the failure line could not be saved", "game", g.id.String(), "job", job, "error", err)
+	}
+	return err == nil
 }
 
 func (e *Engine) finish(j *job) {

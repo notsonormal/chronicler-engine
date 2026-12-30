@@ -27,9 +27,9 @@ func (e *Engine) unreadGame(err error) jobspec.Reply {
 }
 
 // unreadLine logs the cause, because not every answer that needs the Game shows its failure line.
-func (e *Engine) unreadLine(err error) *jobspec.FailureLine {
+func (e *Engine) unreadLine(err error, fields ...any) *jobspec.FailureLine {
 	line := missingFrom(err, jobspec.RecordGame)
-	e.log.Error("the Game could not be read", "error", line.Raw)
+	e.log.Error("the Game could not be read", append(fields, "error", line.Raw)...)
 	return line
 }
 
@@ -764,14 +764,14 @@ func (e *Engine) closedRefusal(r jobspec.Request) jobspec.Reply {
 }
 
 func (e *Engine) accept500(ctx context.Context, g *gameState, line *jobspec.FailureLine) jobspec.Reply {
-	if err := e.update(ctx, g, func(tx jobspec.Tx) error { return tx.SetFailure(ctx, g.id, line) }); err == nil {
+	if e.saveFailure(ctx, g, "", line) {
 		e.report(jobspec.ActAccept500, gameF(g))
 	}
 	return e.refuse(500, jobspec.ReasonFailed, line.Line)
 }
 
 func (e *Engine) useFails(ctx context.Context, g *gameState, line *jobspec.FailureLine) jobspec.Reply {
-	_ = e.update(ctx, g, func(tx jobspec.Tx) error { return tx.SetFailure(ctx, g.id, line) })
+	e.saveFailure(ctx, g, "", line)
 	e.report(jobspec.ActUseAcceptFails, observe.Fields{jobspec.FieldGame: g.id.String(), jobspec.FieldKind: string(line.Kind)})
 	return e.refuse(500, jobspec.ReasonFailed, line.Line)
 }

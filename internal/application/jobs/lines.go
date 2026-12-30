@@ -157,16 +157,12 @@ func optionsFailureLine(err error) *failure.Failure {
 }
 
 // stepLine is the line of a failed Step that calls a model but can also fail to read a record first.
+// Raw text goes only into Raw (R37).
 func stepLine(err error) *jobspec.FailureLine {
 	var unread *jobspec.ReadError
 	if errors.As(err, &unread) {
 		return missingFrom(err, unread.Record)
 	}
-	return callLine(err)
-}
-
-// Raw text goes only into Raw (R37).
-func callLine(err error) *jobspec.FailureLine {
 	var ce *jobspec.CallError
 	if !errors.As(err, &ce) {
 		return lineFor(jobspec.FailCall, failure.LineUnreachable, errText(err))

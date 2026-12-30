@@ -494,5 +494,9 @@ Given any request that writes, or any kind of Job
 And one store call that it makes, or one model call after all its tries, fails
 When the request is answered and its Job has ended
 Then the answer or the screen gives the cause of the failure
-Or, for a call record, a Story memory write or an Objective check, which the Job goes on without, the log names it
+Or the log names it, when the request or the Job goes on without the part that failed:
+  | a call record, or the deletion of old LLM messages |
+  | a Story memory write, or an Objective check |
+  | the names that the text check ignores, or its settings |
+  | the names in the note of a story edit |
 ```

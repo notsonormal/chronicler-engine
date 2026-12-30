@@ -1,9 +1,11 @@
 package scenarios_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"html"
+	"iter"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +21,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
@@ -81,13 +84,26 @@ func renameTheLake(a fullApp) {
 	}
 }
 
+func turnTextCheckOn(a fullApp) {
+	if rec := a.Post("/settings/text-check", url.Values{"check_mode": {"spell"}}); rec.Code != 200 {
+		a.T.Fatalf("text check = %d %s", rec.Code, rec.Body)
+	}
+}
+
+// noIssues is a text checker that finds every text correct.
+type noIssues struct{}
+
+func (noIssues) Check(context.Context, string, settings.TextCheckMode, []string) (ports.TextCheckResult, error) {
+	return ports.TextCheckResult{}, nil
+}
+
 // postRequests has one request for each POST route that succeeds on a fullApp.
 var postRequests = map[string]struct {
 	prepare func(a fullApp)
 	send    sender
 }{
 	"/action":                      {send: post("/action", harness.Command("wait"))},
-	"/action/check":                {send: post("/action/check", harness.Command("wait"))},
+	"/action/check":                {turnTextCheckOn, post("/action/check", harness.Command("wait"))},
 	"/autoplay":                    {send: post("/autoplay", url.Values{"cycles": {"1"}})},
 	"/swipe/new":                   {send: postLast("/swipe/new")},
 	"/retrigger":                   {send: postLast("/retrigger")},
@@ -222,17 +238,55 @@ func newJobApp(t *testing.T, opts ...harness.Option) fullApp {
 	return fullApp{App: newStoryMemoryApp(t, memShapeCutAndWriteAhead, append([]harness.Option{harness.WithSeed(allCallKindsPromptSeed)}, opts...)...)}
 }
 
-var jobRequests = map[string]sender{
-	"typed Action": post("/action", harness.Command("look")),
-	"Impersonate":  post("/action", harness.Command("/impersonate")),
-	"Options":      post("/action", harness.Command("/options")),
-	"Retry":        postLast("/swipe/new"),
-	"Draft":        postLast("/rewrite", "request", "Make it shorter."),
+// jobRequests has one request for each kind of Job, and the model calls that its Job makes.
+var jobRequests = map[string]struct {
+	prepare func(a fullApp)
+	send    sender
+	calls   string
+}{
+	"typed Action":   {nil, post("/action", harness.Command("look")), "memory memory narration narration objective_check objective_check options quantifier quantifier"},
+	"Impersonate":    {nil, post("/action", harness.Command("/impersonate")), "memory memory narration narration objective_check options quantifier quantifier"},
+	"Options":        {nil, post("/action", harness.Command("/options")), "options"},
+	"Retry":          {nil, postLast("/swipe/new"), "memory memory narration narration objective_check objective_check options quantifier quantifier"},
+	"Retrigger":      {offerRetrigger, postLast("/retrigger"), "memory narration objective_check options quantifier"},
+	"Draft":          {nil, postLast("/rewrite", "request", "Make it shorter."), "memory narration"},
+	"use of a Draft": {askForAnAnsweredDraft, postDraft("/rewrite/use"), "memory narration objective_check objective_check options quantifier quantifier"},
 }
 
-// quietFailures are the failures that only the log names. The Job goes on without the part that failed.
+func offerRetrigger(a fullApp) {
+	appendMessageWithEvent(a.T, a.App, story.MessageNarration, "Ann waits.", &story.EventRecord{TriggerKey: "ann_bell", Name: "Bell", Direction: "Ann rings the bell."})
+}
+
+func askForAnAnsweredDraft(a fullApp) {
+	a.Model.Queue("narration", mock.Reply{Text: "You look again."})
+	askForADraft(a)
+	a.Done()
+}
+
+func queueAll(a fullApp, replies map[string][]mock.Reply) {
+	for kind, queue := range replies {
+		a.Model.Queue(kind, queue...)
+	}
+}
+
+// numbered gives each name with the count of the same name before it.
+func numbered(names []string) iter.Seq2[string, int] {
+	return func(yield func(string, int) bool) {
+		earlier := map[string]int{}
+		for _, name := range names {
+			n := earlier[name]
+			earlier[name]++
+			if !yield(name, n) {
+				return
+			}
+		}
+	}
+}
+
+// quietFailures are the failures that only the log names. The request or the Job goes on without the
+// part that failed.
 var quietFailures = regexp.MustCompile(`msg="the call could not be recorded"|` +
-	`msg="the Game could not be read"|` +
+	`msg="failed to read \w+ for text check|` +
 	`msg="the World could not be read for the answer"|` +
 	`msg="the old LLM messages could not be deleted"|` +
 	`msg="job step failed" role=(objective_check|memory) `)
@@ -242,14 +296,24 @@ type failingApp struct {
 	log *strings.Builder // read it after Done, when the Job writes no more
 }
 
-func (a failingApp) logTellsAFailure() bool {
+// logTells reports whether the log has the cause of a failure that needs no more than that. An
+// answer with the status must also say there that the Game could not be read.
+func (a failingApp) logTells(answer string) bool {
 	for line := range strings.Lines(a.log.String()) {
-		if quietFailures.MatchString(line) && strings.Contains(line, plantedFailure) {
+		if !strings.Contains(line, plantedFailure) {
+			continue
+		}
+		if quietFailures.MatchString(line) || strings.Contains(line, `msg="the Game could not be read"`) &&
+			(!strings.Contains(answer, `data-part="status-display"`) || strings.Contains(answer, "The data for this request is missing: the game.")) {
 			return true
 		}
 	}
 	return false
 }
+
+// engineText matches a second line that holds the error of the store or a line of the engine, and
+// nothing more.
+var engineText = regexp.MustCompile(`^((cannot read the [\w ]+: )*` + plantedFailure + `|The data for this request is missing: the [\w ]+\.|The new text could not be saved\.)$`)
 
 // checkAFailureIsTold checks that a request with one failure in it, or the screen after its Job,
 // gives the cause.
@@ -259,17 +323,29 @@ func checkAFailureIsTold(t *testing.T, a failingApp, words httpkit.Words, rec *h
 	screen := html.UnescapeString(a.Screen("status-display", "options-dock", "failure-banner"))
 	if rec.Code != http.StatusOK {
 		if lines := errorLines(t, rec.Body.String()); rec.Code != 500 || rec.Header().Get("HX-Reswap") != "" ||
-			len(lines) != 2 || !strings.HasPrefix(lines[0], "The "+words.Noun) || !strings.HasSuffix(lines[0], words.Predicate+".") {
+			len(lines) != 2 || !strings.HasPrefix(lines[0], "The "+words.Noun) || !strings.HasSuffix(lines[0], words.Predicate+".") || !engineText.MatchString(lines[1]) {
 			t.Errorf("%d %q, want 500 with the sentence of the route and the cause", rec.Code, body)
 		}
 	}
 	if strings.Contains(body, plantedFailure) || strings.Contains(screen, plantedFailure) {
 		return
 	}
-	if a.logTellsAFailure() {
+	if a.logTells(body) {
 		return
 	}
 	t.Errorf("nothing gives the cause of the failure: %d %q\n%s\n%s", rec.Code, body, screen, a.log)
+}
+
+// checkTheActionIsSavedWithItsNarration checks that the story holds the typed Action of
+// jobRequests exactly when its Narration was saved too.
+func checkTheActionIsSavedWithItsNarration(t *testing.T, a failingApp) {
+	t.Helper()
+	rows := a.Rows()
+	for i, row := range rows {
+		if row.Kind == story.MessageTypedInput && row.Text == "look" && (i+1 == len(rows) || rows[i+1].Kind != story.MessageNarration) {
+			t.Errorf("the story holds the Action with no Narration after it: %v", row)
+		}
+	}
 }
 
 // failEachCall sends the request once for each store call that it makes, with that call failing.
@@ -284,15 +360,12 @@ func failEachCall(t *testing.T, words httpkit.Words, open func(t *testing.T) fai
 	if status := clean.Status(); rec.Code != 200 || strings.Contains(status, `data-status="failed"`) {
 		t.Fatalf("the request fails with no fault: %d %s %s", rec.Code, rec.Body, status)
 	}
-	earlier := map[string]int{}
-	for _, call := range calls {
-		n := earlier[call.Name]
-		earlier[call.Name]++
-		t.Run(fmt.Sprintf("%s %d", call.Name, n+1), func(t *testing.T) {
+	for call, n := range numbered(calls) {
+		t.Run(fmt.Sprintf("%s %d", call, n+1), func(t *testing.T) {
 			t.Parallel()
 			a := open(t)
 			commits := a.Commits.Load()
-			a.Faults.FailOnceAfter(call.Name, n, errors.New(plantedFailure))
+			a.Faults.FailOnceAfter(call, n, errors.New(plantedFailure))
 			rec := send(a.fullApp)
 			a.Done()
 			allowed := int64(0)
@@ -302,10 +375,11 @@ func failEachCall(t *testing.T, words httpkit.Words, open func(t *testing.T) fai
 			if stored := a.Commits.Load() - commits; rec.Code != 200 && stored > allowed {
 				t.Errorf("the refused request stored %d changes, want %d", stored, allowed)
 			}
-			if a.Faults.Fired(call.Name) != 1 {
-				t.Fatalf("the request made no call %d of %s", n+1, call.Name)
+			if a.Faults.Fired(call) != 1 {
+				t.Fatalf("the request made no call %d of %s", n+1, call)
 			}
 			checkAFailureIsTold(t, a, words, rec)
+			checkTheActionIsSavedWithItsNarration(t, a)
 		})
 	}
 }
@@ -314,7 +388,7 @@ func openWithLog(open func(*testing.T, ...harness.Option) fullApp, prepare func(
 	return func(t *testing.T) failingApp {
 		t.Helper()
 		log := &strings.Builder{}
-		a := failingApp{open(t, harness.WithLog(slog.New(slog.NewTextHandler(log, nil)))), log}
+		a := failingApp{open(t, harness.WithTextChecker(noIssues{}), harness.WithLog(slog.New(slog.NewTextHandler(log, nil)))), log}
 		if prepare != nil {
 			prepare(a.fullApp)
 		}
@@ -344,14 +418,15 @@ func TestEveryFailedStoreCallOfAPostRouteIsTold(t *testing.T) {
 // [docs/specs/failure_display.md] SCENARIO: 33
 func TestEveryFailedStoreCallOfAJobIsTold(t *testing.T) {
 	t.Parallel()
-	for name, send := range jobRequests {
+	for name, job := range jobRequests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			failEachCall(t, httpkit.Words{}, openWithLog(newJobApp, func(a fullApp) {
-				for kind, replies := range jobReplies() {
-					a.Model.Queue(kind, replies...)
+				if job.prepare != nil {
+					job.prepare(a)
 				}
-			}), send)
+				queueAll(a, jobReplies())
+			}), job.send)
 		})
 	}
 }
@@ -359,38 +434,49 @@ func TestEveryFailedStoreCallOfAJobIsTold(t *testing.T) {
 // [docs/specs/failure_display.md] SCENARIO: 33
 func TestEveryFailedModelCallOfAJobIsTold(t *testing.T) {
 	t.Parallel()
-	for name, send := range jobRequests {
+	for name, job := range jobRequests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			run := func(t *testing.T, replies map[string][]mock.Reply) failingApp {
-				a := openWithLog(newJobApp, nil)(t)
-				for kind, queue := range replies {
-					a.Model.Queue(kind, queue...)
-				}
-				if rec := send(a.fullApp); rec.Code != 200 {
+			run := func(t *testing.T, replies map[string][]mock.Reply) (a failingApp, kinds []string) {
+				a = openWithLog(newJobApp, job.prepare)(t)
+				earlier := len(a.Model.Requests())
+				queueAll(a.fullApp, replies)
+				if rec := job.send(a.fullApp); rec.Code != 200 {
 					t.Fatalf("%d %s", rec.Code, rec.Body)
 				}
 				a.Done()
-				return a
+				return a, kindsOf(a.Model.Requests()[earlier:])
 			}
-			earlier := map[string]int{}
-			for _, kind := range kindsOf(run(t, jobReplies()).Model.Requests()) {
-				n := earlier[kind]
-				earlier[kind]++
+			_, kinds := run(t, jobReplies())
+			// The Quantifier call and the Objective check start together.
+			slices.Sort(kinds)
+			if got := strings.Join(kinds, " "); got != job.calls {
+				t.Errorf("the Job makes the calls %q, want %q", got, job.calls)
+			}
+			for kind, n := range numbered(kinds) {
 				t.Run(fmt.Sprintf("%s %d", kind, n+1), func(t *testing.T) {
 					t.Parallel()
 					replies := jobReplies()
-					replies[kind] = replies[kind][:n]
 					refused := httpFailure(401, plantedFailure)
 					refused.MayStay = true
-					replies[kind] = append(replies[kind], slices.Repeat([]mock.Reply{refused}, calls.Tries)...)
-					a := run(t, replies)
+					replies[kind] = append(replies[kind][:n], slices.Repeat([]mock.Reply{refused}, calls.Tries)...)
+					a, _ := run(t, replies)
 					log := a.log.String()
-					screen := a.Screen("status-display", "options-dock", "failure-banner")
+					screen := a.Screen("status-display", "options-dock")
 					logged := regexp.MustCompile(`msg="job step failed" role=` + kind + ` .*` + regexp.QuoteMeta(failure.LineAuthRefused))
 					if !strings.Contains(screen, failure.LineAuthRefused) && !strings.Contains(screen, plantedFailure) && !logged.MatchString(log) {
 						t.Errorf("nothing names the failed call: %s\n%s", screen, log)
 					}
+					records, err := a.Store.ListLLMMessages(t.Context(), &a.Game, 100)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if !slices.ContainsFunc(records, func(m story.LLMMessage) bool {
+						return strings.Contains(m.Error, plantedFailure) && len(m.RawRequest) > 0
+					}) {
+						t.Error("no record holds the failed call with its request")
+					}
+					checkTheActionIsSavedWithItsNarration(t, a)
 				})
 			}
 		})
@@ -411,24 +497,34 @@ func TestEveryFailedReadOfAPartOrADialogIsTold(t *testing.T) {
 	for dialog := range a.eachDialog() {
 		requests = append(requests, dialog)
 	}
-	unknownGame := `<span class="game-name">Unknown</span>`
 	for _, request := range requests {
-		reads := a.Faults.Record(func() { a.send(request) })
-		earlier := map[string]int{}
-		for _, read := range reads {
-			n := earlier[read.Name]
-			earlier[read.Name]++
-			a.Faults.FailOnceAfter(read.Name, n, errors.New(plantedFailure))
+		var clean *httptest.ResponseRecorder
+		reads := a.Faults.Record(func() { clean = a.send(request) })
+		if clean.Code != 200 || (len(reads) == 0) != needsNoRead.MatchString(request.uri) {
+			t.Errorf("%v = %d after the reads %v", request, clean.Code, reads)
+		}
+		for read, n := range numbered(reads) {
+			a.Faults.FailOnceAfter(read, n, errors.New(plantedFailure))
 			a.log.Reset()
 			rec := a.send(request)
-			if a.Faults.Fired(read.Name) != 1 {
-				t.Fatalf("%v made no call %d of %s", request, n+1, read.Name)
+			if a.Faults.Fired(read) != 1 {
+				t.Fatalf("%v made no call %d of %s", request, n+1, read)
 			}
-			if body := rec.Body.String(); rec.Code != 200 && (strings.Contains(body, "<template") || rec.Header().Get("HX-Reswap") != "") {
-				t.Errorf("%v with failed %s %d renders a part beside the failure: %.300s", request, read.Name, n+1, body)
-			} else if !strings.Contains(body, plantedFailure) && !a.logTellsAFailure() && !strings.Contains(body, unknownGame) {
-				t.Errorf("%v with failed %s %d = %d %.300s", request, read.Name, n+1, rec.Code, body)
+			body := rec.Body.String()
+			if rec.Code != 200 && (rec.Code != 500 || strings.Contains(body, "<template") || rec.Header().Get("HX-Reswap") != "") {
+				t.Errorf("%v with failed %s %d answers %d, or renders a part beside the failure: %.300s", request, read, n+1, rec.Code, body)
+			}
+			told := strings.Contains(body, plantedFailure) && (rec.Code != 200 || tellsInside.MatchString(request.uri))
+			if !told && !a.logTells(body) {
+				t.Errorf("%v with failed %s %d = %d %.300s", request, read, n+1, rec.Code, body)
 			}
 		}
 	}
 }
+
+// needsNoRead matches the requests that show no record of the store.
+var needsNoRead = regexp.MustCompile(`^/$|^/fragment/(worlds/new|worlds/import|games/import|connections/new|settings/prompt-storage/enable|prompt-presets/new\?type=\w+)$`)
+
+// tellsInside matches the answers that show a failed read inside a 200: the forecast of
+// docs/specs/context.md and the Connection test of docs/specs/settings.md.
+var tellsInside = regexp.MustCompile(`parts=context$|^/connections/[^/]+/test$`)

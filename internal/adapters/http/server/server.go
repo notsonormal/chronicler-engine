@@ -582,7 +582,11 @@ func (s *server) partRenderers() map[string]partRenderer {
 	}
 	return map[string]partRenderer{
 		"header": func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
-			return s.Renderer.Header(reader.Header(ctx, game, opts.missingGame))
+			header, err := reader.Header(ctx, game, opts.missingGame)
+			if err != nil {
+				s.log.Error("the Game could not be read", "game", game.String(), "error", err)
+			}
+			return s.Renderer.Header(header)
 		},
 		"failure-banner": func(ctx context.Context, reader *views.Reader, _ *ident.GameID, _ screenOptions) (string, error) {
 			roles, err := reader.FailureBanner(ctx)
