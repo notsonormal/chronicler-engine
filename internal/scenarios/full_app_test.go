@@ -3,6 +3,7 @@ package scenarios_test
 import (
 	"errors"
 	"fmt"
+	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"strings"
@@ -18,8 +19,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
-// fullApp holds at least one record of each kind that a screen part or a dialog shows. Its story
-// ends on an Impersonate Input that offers Retrigger.
+// fullApp holds a record of each kind that has a dialog, so the screen shows every control that
+// opens one. Its story ends on an Impersonate Input that offers Retrigger.
 type fullApp struct {
 	*harness.App
 	second ident.GameID   // saved, not active
@@ -97,7 +98,7 @@ func (a fullApp) eachPart() map[string]string {
 var (
 	dialogOpenerTagRe = regexp.MustCompile(`<[^>]*hx-target="#edit-dialog-body"[^>]*>`)
 	worldsSelectionRe = regexp.MustCompile(`data-worlds-sel="([^"]*)"`)
-	hxGetRe           = regexp.MustCompile(`hx-get="([^"]*)"`)
+	hxRequestRe       = regexp.MustCompile(`hx-(get|post)="([^"]*)"`)
 )
 
 // eachWorldsSelection gives the HTML of the Worlds part for each item that the player can select in it.
@@ -122,27 +123,30 @@ func (a fullApp) eachWorldsSelection() map[string]string {
 	return views
 }
 
-// eachDialog gives the HTML of every dialog that a part opens, or that such a dialog opens, by URL.
+// eachDialog gives the HTML of every dialog that a control on the screen opens, by its URL.
 func (a fullApp) eachDialog() map[string]string {
 	a.T.Helper()
 	dialogs := map[string]string{}
-	var open func(html string)
-	open = func(html string) {
+	open := func(html string) {
 		for _, tag := range dialogOpenerTagRe.FindAllString(html, -1) {
-			get := hxGetRe.FindStringSubmatch(tag)
-			if get == nil {
-				continue
+			request := hxRequestRe.FindStringSubmatch(tag)
+			if request == nil {
+				a.T.Fatalf("the control opens the dialog with no request: %s", tag)
 			}
-			uri := strings.ReplaceAll(get[1], "&amp;", "&")
+			uri := strings.ReplaceAll(request[2], "&amp;", "&")
 			if _, seen := dialogs[uri]; seen {
 				continue
 			}
-			rec := a.Get(uri)
+			var rec *httptest.ResponseRecorder
+			if request[1] == "post" {
+				rec = a.Post(uri, nil)
+			} else {
+				rec = a.Get(uri)
+			}
 			if rec.Code != 200 {
 				a.T.Fatalf("dialog %s = %d %s", uri, rec.Code, rec.Body)
 			}
 			dialogs[uri] = rec.Body.String()
-			open(dialogs[uri])
 		}
 	}
 	for _, html := range a.eachPart() {

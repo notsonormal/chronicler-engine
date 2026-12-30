@@ -10,6 +10,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/pages"
 )
 
 var (
@@ -88,6 +89,9 @@ func TestAPartThatFailsToRenderFailsTheWholeScreenWithItsFailure(t *testing.T) {
 		strings.Contains(settingsErr.Body.String(), "<template") {
 		t.Errorf("settings fault: %d %s", settingsErr.Code, settingsErr.Body)
 	}
+	if header := a.Get("/screen?parts=header"); header.Code != 200 || !slices.Equal(partsOf(header.Body.String()), []string{"header"}) {
+		t.Errorf("the header while the Settings read fails: %d %s", header.Code, header.Body)
+	}
 	a.Faults.Heal("Settings")
 	a.Faults.Fail("NewestPerRole", errors.New("the llm_messages table is unreadable"))
 	banner := a.Get("/screen?parts=failure-banner")
@@ -95,14 +99,22 @@ func TestAPartThatFailsToRenderFailsTheWholeScreenWithItsFailure(t *testing.T) {
 		t.Errorf("failure-banner fault: %d %s", banner.Code, banner.Body)
 	}
 	a.Faults.Heal("NewestPerRole")
-	for part, method := range map[string]string{"prompt-presets": "Presets", "worlds": "Worlds", "games": "ListSavedGames"} {
-		a.Faults.Fail(method, errors.New("planted read failure"))
-		rec := a.Get("/screen?parts=" + part)
-		a.Faults.Heal(method)
-		if body := rec.Body.String(); rec.Code != 500 || rec.Header().Get("HX-Reswap") != "" ||
-			!strings.HasPrefix(body, `<div class="error-message">`) || !strings.Contains(body, "planted read failure") ||
-			strings.Contains(body, "<template") {
-			t.Errorf("%s with a failed %s: %d %s", part, method, rec.Code, body)
+	for part, reads := range map[string][]string{
+		"visual-sidebar": {"Game", "Story", "World"},
+		"settings":       {"Settings", "NewestPerRole"},
+		"prompt-presets": {"Settings", "Game", "Presets"},
+		"worlds":         {"Worlds", "Personas", "ListAllGameIDs"},
+		"games":          {"Worlds", "Personas", "Game", "ListSavedGames"},
+	} {
+		for _, method := range reads {
+			a.Faults.Fail(method, errors.New("planted read failure"))
+			rec := a.Get("/screen?parts=" + part)
+			a.Faults.Heal(method)
+			if body := rec.Body.String(); rec.Code != 500 || rec.Header().Get("HX-Reswap") != "" ||
+				!strings.HasPrefix(body, `<div class="error-message">`) || !strings.Contains(body, "planted read failure") ||
+				strings.Contains(body, "<template") {
+				t.Errorf("%s with a failed %s: %d %s", part, method, rec.Code, body)
+			}
 		}
 	}
 	a.PutState(func(s *story.SwipeState) { s.CurrentRoomID = "non_existent_room" })
@@ -112,11 +124,6 @@ func TestAPartThatFailsToRenderFailsTheWholeScreenWithItsFailure(t *testing.T) {
 		strings.Contains(brokenSidebar.Body.String(), "<template") ||
 		strings.Contains(brokenSidebar.Body.String(), `id="visual-sidebar"`) {
 		t.Errorf("broken sidebar room: %d %s", brokenSidebar.Code, brokenSidebar.Body)
-	}
-	a.StartGame("tower", "amy", nil)
-	rec := a.Get("/screen?parts=header")
-	if rec.Code != 200 || !slices.Equal(partsOf(rec.Body.String()), []string{"header"}) {
-		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 }
 
@@ -240,61 +247,76 @@ func TestPartWhoseReadFailsAnswersFailureNotConfigurationError(t *testing.T) {
 func TestEachFormAndReportSlotPanelRendersOneErrorSlot(t *testing.T) {
 	t.Parallel()
 	a := newFullApp(t)
-	shell := a.Get("/")
-	if shell.Code != 200 {
-		t.Fatalf("GET / = %d", shell.Code)
-	}
-	shellBody := shell.Body.String()
-	for _, want := range []string{
-		`<div class="notice-report" data-error-slot="notice" data-report></div>`,
-		`<div class="rewrite-refusal" data-error-slot="rewrite" role="alert" hidden></div>`,
-		`<div class="inline-error-slot" data-error-slot="autoplay" hidden></div>`,
-		`<div class="inline-error-slot" data-error-slot="action" hidden></div>`,
-	} {
-		if !strings.Contains(shellBody, want) {
-			t.Errorf("shell missing slot %s", want)
-		}
-	}
-	if got := strings.Count(shellBody, "data-error-slot="); got != 4 {
-		t.Errorf("expected 4 error slots in shell, got %d", got)
+	shell := checkErrorSlots(t, "the shell", a.Get("/").Body.String(), func(form string) bool {
+		return form == "command-form" || form == "autoplay-form"
+	})
+	slices.Sort(shell)
+	if !slices.Equal(shell, []string{"action", "autoplay", "notice", "rewrite"}) {
+		t.Errorf("the shell holds the error slots %v", shell)
 	}
 
-	forms := 0
-	for uri, html := range a.eachDialog() {
-		inForms := 0
-		for _, form := range formRe.FindAllString(html, -1) {
-			forms++
-			slots := strings.Count(form, "data-error-slot=")
-			inForms += slots
-			if slots != 1 {
-				t.Errorf("a form of the dialog %s holds %d error slots: %s", uri, slots, form)
-			}
-		}
-		if all := strings.Count(html, "data-error-slot="); all != inForms {
-			t.Errorf("the dialog %s holds %d error slots, %d of them in a form", uri, all, inForms)
-		}
-	}
-	if forms == 0 {
-		t.Error("no dialog holds a form")
-	}
-
+	noForm := func(string) bool { return false }
 	for part, html := range a.eachPart() {
-		editActions := strings.Count(html, `<div class="edit-actions">`)
-		editSlots := strings.Count(html, `<div class="inline-error-slot" data-error-slot="edit-`)
-		if (part == "story-log") != (editActions > 0) {
-			t.Errorf("the part %s holds %d .edit-actions", part, editActions)
+		slots := checkErrorSlots(t, "the part "+part, html, noForm)
+		if (part == "story-log") != (len(slots) > 0) {
+			t.Errorf("the part %s holds the error slots %v", part, slots)
 		}
-		if editActions != editSlots || strings.Count(html, "data-error-slot=") != editSlots {
-			t.Errorf("the part %s holds %d .edit-actions, %d slots of an edit and %d slots: %s",
-				part, editActions, editSlots, strings.Count(html, "data-error-slot="), html)
-		}
+	}
+	for selection, html := range a.eachWorldsSelection() {
+		checkErrorSlots(t, "the Worlds selection "+selection, html, noForm)
+	}
+
+	dialogSlots := 0
+	for uri, html := range a.eachDialog() {
+		dialogSlots += len(checkErrorSlots(t, "the dialog "+uri, html, func(string) bool { return true }))
+	}
+	if dialogSlots == 0 {
+		t.Error("no dialog holds an error slot")
 	}
 }
 
-var (
-	htmlAttrIDRe = regexp.MustCompile(`\bid="([^"]*)"`)
-	formRe       = regexp.MustCompile(`(?s)<form.*?</form>`)
-)
+// checkErrorSlots checks that each holder of a slot has exactly one as a direct child, and that no
+// other element holds one. ownsSlot tells by the id of a form whether that form is a holder. It
+// gives the names of the slots.
+func checkErrorSlots(t *testing.T, where, html string, ownsSlot func(formID string) bool) []string {
+	t.Helper()
+	elements, err := pages.Elements(html)
+	if err != nil {
+		t.Fatal(err)
+	}
+	isHolder := func(e *pages.Element) bool {
+		_, reports := e.Attrs["data-report-slot"]
+		return reports || e.HasClass("edit-actions") || e.Tag == "form" && ownsSlot(e.Attrs["id"])
+	}
+	var names []string
+	held := map[*pages.Element]int{}
+	for _, e := range elements {
+		name, isSlot := e.Attrs["data-error-slot"]
+		if !isSlot {
+			continue
+		}
+		names = append(names, name)
+		if _, reports := e.Attrs["data-report"]; reports && e.Parent != nil && e.Parent.Attrs["id"] == "notice" {
+			continue
+		}
+		if e.Parent == nil || !isHolder(e.Parent) {
+			t.Errorf("%s: no form or panel holds the error slot %q as a direct child", where, name)
+			continue
+		}
+		held[e.Parent]++
+		if want, reports := e.Parent.Attrs["data-report-slot"]; reports && want != name {
+			t.Errorf("%s: a panel names the error slot %q and holds %q", where, want, name)
+		}
+	}
+	for _, e := range elements {
+		if isHolder(e) && held[e] != 1 {
+			t.Errorf("%s: <%s id=%q class=%q> holds %d error slots, want 1", where, e.Tag, e.Attrs["id"], e.Attrs["class"], held[e])
+		}
+	}
+	return names
+}
+
+var htmlAttrIDRe = regexp.MustCompile(`\bid="([^"]*)"`)
 
 // [docs/specs/screen.md] SCENARIO: 29
 func TestEachControlThatOpensDialogRendersUniqueID(t *testing.T) {

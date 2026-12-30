@@ -204,13 +204,11 @@ func (t *gtx) RemoveChatRequest(msgID ident.MessageID, reqID ident.RequestID) er
 	if err := t.requestOf(msgID, active, reqID); err != nil {
 		return err
 	}
-	if _, err := t.q.ExecContext(t.ctx, `DELETE FROM rewrite_requests
+	_, err = t.q.ExecContext(t.ctx, `DELETE FROM rewrite_requests
 WHERE message_id=? AND swipe_idx=? AND seq >=
 (SELECT seq FROM rewrite_requests WHERE id=? AND message_id=? AND swipe_idx=?)`,
-		msgID, active, reqID, msgID, active); err != nil {
-		return err
-	}
-	return nil
+		msgID, active, reqID, msgID, active)
+	return err
 }
 
 func (t *gtx) swipeExists(msgID ident.MessageID, idx int) error {
@@ -304,9 +302,5 @@ func (t *gtx) SaveManualCardChange(change story.NewCardChange) (ident.CardChange
 	if err != nil {
 		return 0, bad("%v", err)
 	}
-	id, err := insertCard(t, nil, 0, change, t.db.now())
-	if err != nil {
-		return 0, err
-	}
-	return id, nil
+	return insertCard(t, nil, 0, change, t.db.now())
 }

@@ -325,16 +325,16 @@ func TestEveryIconOnlyControlInStoryLogHasAccessibleName(t *testing.T) {
 		}
 	}
 	for _, m := range buttonRe.FindAllStringSubmatch(body, -1) {
-		if strings.TrimSpace(htmlTagRe.ReplaceAllString(m[2], "")) != "" {
-			continue
-		}
 		attrs := attrsOf(m[1])
-		label := attrs["aria-label"]
-		if strings.TrimSpace(label) == "" {
-			t.Errorf("icon button lacks aria-label: %s", m[0])
+		name := attrs["aria-label"]
+		if name == "" {
+			name = strings.TrimSpace(htmlTagRe.ReplaceAllString(m[2], ""))
 		}
-		if title := attrs["title"]; title != "" && label != title {
-			t.Errorf("button title %q != aria-label %q: %s", title, label, m[0])
+		if strings.TrimSpace(name) == "" {
+			t.Errorf("a button has no accessible name: %s", m[0])
+		}
+		if title := attrs["title"]; title != "" && name != title {
+			t.Errorf("button title %q != accessible name %q: %s", title, name, m[0])
 		}
 	}
 	svgs := svgRe.FindAllString(body, -1)
@@ -381,16 +381,16 @@ func TestStoryLogSendsRequestsThroughHtmxAndRendersEditControls(t *testing.T) {
 	lastID := rows[len(rows)-1].ID
 	last := all[len(all)-1]
 	wantVals := fmt.Sprintf(`hx-vals='{"message": %d}'`, lastID)
-	if !strings.Contains(last, `hx-post="/history/delete"`) ||
-		!strings.Contains(last, `hx-confirm="Delete this message?"`) ||
-		!strings.Contains(last, wantVals) {
-		t.Errorf("delete control: %s", last)
+	for _, uri := range []string{"/history/delete", "/retrigger", "/swipe/new"} {
+		if button := buttonWith(last, `hx-post="`+uri+`"`); !strings.Contains(button, wantVals) {
+			t.Errorf("the control of %s does not name the last Message: %q in %s", uri, button, last)
+		}
 	}
-	if !strings.Contains(last, `hx-post="/swipe/new"`) || !strings.Contains(last, wantVals) {
-		t.Errorf("retry control: %s", last)
+	if del := buttonWith(last, `hx-post="/history/delete"`); !strings.Contains(del, `hx-confirm="Delete this message?"`) || !strings.Contains(del, "delete-btn") {
+		t.Errorf("delete control: %s", del)
 	}
-	if retrigger := buttonWith(last, "retrigger-btn"); !strings.Contains(retrigger, `hx-post="/retrigger"`) || !strings.Contains(retrigger, wantVals) {
-		t.Errorf("retrigger control: %q in %s", retrigger, last)
+	if !strings.Contains(buttonWith(last, `hx-post="/retrigger"`), "retrigger-btn") {
+		t.Errorf("retrigger control: %s", last)
 	}
 	checkButtonsHTMX(t, body)
 
@@ -417,9 +417,9 @@ func TestStoryLogSendsRequestsThroughHtmxAndRendersEditControls(t *testing.T) {
 	checkButtonsHTMX(t, first)
 }
 
-func buttonWith(html, class string) string {
+func buttonWith(html, attr string) string {
 	for _, m := range buttonRe.FindAllStringSubmatch(html, -1) {
-		if strings.Contains(m[1], class) {
+		if strings.Contains(m[1], attr) {
 			return m[1]
 		}
 	}
