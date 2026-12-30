@@ -203,6 +203,7 @@ Examples:
 | the Swipe state of the start, after the Narration call | the start state | the opening only |
 | the Swipe state of the saved text, after the analysis call | the saved state | the opening and the Narration of the Action |
 | the World, at the first step | the world | the opening only |
+| the Story memory entries, before the Narration call | the story | the opening only |
 ```
 
 #### Scenario 15: A start state that cannot be read fails the request with the missing-data line
@@ -484,4 +485,14 @@ When the client POST /status/reset-busy
 Then the Game becomes idle with no failure line
 And no further retry attempt reaches the model
 And the Narrator role row stays Healthy with no failure banner raised
+```
+
+#### Scenario 33: Every failed store call and every failed model call is told
+
+```gherkin
+Given any request that writes, or any kind of Job
+And one store call that it makes, or one model call after all its tries, fails
+When the request is answered and its Job has ended
+Then the answer or the screen gives the cause of the failure
+Or, for a call record, a Story memory write or an Objective check, which the Job goes on without, the log names it
 ```

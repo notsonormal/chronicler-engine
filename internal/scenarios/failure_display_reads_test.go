@@ -49,6 +49,7 @@ func TestAReadThatFailsInAJobShowsTheMissingDataLineWithTheNameOfItsRecord(t *te
 		{"the Swipe state of the start, after the Narration call", "narration", "Story", 0, "the start state", 1, 0},
 		{"the Swipe state of the saved text, after the analysis call", "quantifier", "TxStory", 0, "the saved state", 2, 1},
 		{"the World, at the first step", "", "World", 0, "the world", 1, 0},
+		{"the Story memory entries, before the Narration call", "", "MemoryEntries", 0, "the story", 1, 0},
 	}
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {

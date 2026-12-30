@@ -350,7 +350,7 @@ func (a *App) Act(text string) {
 }
 
 func (a *App) Done() {
-	ctx := context.Background()
+	ctx := polling()
 	for {
 		ch, _ := a.obs.snapshot()
 		if !a.Engine.Status(ctx, a.Game).Busy {

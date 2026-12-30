@@ -28,7 +28,7 @@ func TestAlwaysOnToggleGeneratesOptionsAfterNarration(t *testing.T) {
 	if rec := a.Post("/games", harness.CreateForm(t, a, "tower", "amy")); rec.Code != 200 {
 		t.Fatalf("POST /games = %d %s", rec.Code, rec.Body)
 	}
-	id, ok := a.Games.Initial(context.Background())
+	id, ok, _ := a.Games.Initial(context.Background())
 	if !ok {
 		t.Fatal("no active game after create")
 	}
@@ -326,5 +326,41 @@ func TestSaveSwitchingNarratorModeLeavesOfferedSetAlone(t *testing.T) {
 
 	if got := currentDock(t, a).Offered; !slices.Equal(got, setAItems) {
 		t.Fatalf("offered = %v, want %v", got, setAItems)
+	}
+}
+
+// [docs/specs/options.md] SCENARIO: 34
+func TestAnOptionsSetThatCannotBeSavedShowsTheOptionsFailure(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		command string
+		offered []string
+	}{
+		"after a Narration":   {"look", nil},
+		"an /options request": {"/options", setAItems},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := harness.New(t, harness.WithSeed(alwaysOnSeed))
+			a.Model.Queue("options", mock.Reply{Text: setA})
+			a.Run("look")
+			gate, started := make(chan struct{}), make(chan struct{})
+			a.Model.Queue("options", mock.Reply{Text: setB, Gate: gate, Started: started})
+			a.Act(tc.command)
+			<-started
+			a.Faults.FailOnceAfter("SetDock", 0, errors.New("the disk is full"))
+			close(gate)
+			a.Done()
+			if got := currentDock(t, a).Offered; !slices.Equal(got, tc.offered) {
+				t.Errorf("offered = %v, want %v", got, tc.offered)
+			}
+			dock := a.Screen("options-dock")
+			if notice := dockNotice(dock); notice != "Options generation failed." || !strings.Contains(dock, "the disk is full") {
+				t.Errorf("dock = %s", dock)
+			}
+			if status := a.Status(); !strings.Contains(status, `data-status="idle"`) {
+				t.Errorf("status = %s", status)
+			}
+		})
 	}
 }

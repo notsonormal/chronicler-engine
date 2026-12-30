@@ -267,7 +267,7 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 	}
 	tester := appsettings.NewTestService(svc, factory, env)
 
-	res, err := tester.TestSaved(ctx, "mock")
+	_, res, err := tester.TestSaved(ctx, "mock")
 	if err != nil || res.ModelName != "mock-model-a" || res.BackendName != "Mock" {
 		t.Fatalf("TestSaved = (%+v, %v)", res, err)
 	}
@@ -304,7 +304,7 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 			return ports.ModelReply{}, &ports.ModelError{Kind: ports.ErrBudgetSpent}
 		}), nil
 	}, env)
-	if res, err := budgetTester.TestSaved(ctx, "mock"); err != nil || res.ModelName != "mock-model-a" {
+	if _, res, err := budgetTester.TestSaved(ctx, "mock"); err != nil || res.ModelName != "mock-model-a" {
 		t.Fatalf("budget spent test = (%+v, %v)", res, err)
 	}
 
@@ -313,7 +313,7 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 			return ports.ModelReply{}, &ports.ModelError{Kind: ports.ErrHTTP, Status: 502, Detail: "bad gateway"}
 		}), nil
 	}, env)
-	if _, err := failTester.TestSaved(ctx, "mock"); err == nil || !strings.Contains(err.Error(), "bad gateway") {
+	if _, _, err := failTester.TestSaved(ctx, "mock"); err == nil || !strings.Contains(err.Error(), "bad gateway") {
 		t.Fatalf("failing test = %v", err)
 	}
 	if rows, _ := store.ListAllLLMMessages(ctx); len(rows) != 0 {

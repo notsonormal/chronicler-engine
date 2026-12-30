@@ -290,18 +290,11 @@ func skipNarrator(err error) (jobspec.NarratorResult, error) {
 	return jobspec.NarratorResult{Log: jobspec.CallLog{Skip: true}}, err
 }
 
-func skipUnread(err error) (jobspec.NarratorResult, error) {
-	if !errors.Is(err, jobspec.ErrNoRoom) {
-		err = &jobspec.CallError{Failure: jobspec.CallOther, Detail: err.Error()}
-	}
-	return skipNarrator(err)
-}
-
 func (m *modelAdapter) Narrator(ctx context.Context, call jobspec.Call) (jobspec.NarratorResult, error) {
 	gid := call.Game
 	collected, err := m.b.collectPrompt(ctx, call)
 	if err != nil {
-		return skipUnread(err)
+		return skipNarrator(err)
 	}
 	spec, conn, narration := collected.spec, collected.conn, collected.narration
 	w, chosenPreset := narration.World, narration.Preset
@@ -494,7 +487,7 @@ func (m *modelAdapter) Draft(ctx context.Context, call jobspec.Call) (jobspec.Na
 	gid := call.Game
 	collected, err := m.b.collectPrompt(ctx, call)
 	if err != nil {
-		return skipUnread(err)
+		return skipNarrator(err)
 	}
 	conn, chosenPreset := collected.conn, collected.narration.Preset
 	reserved, _ := collected.reserve(call)
@@ -595,7 +588,7 @@ func (m *modelAdapter) Trigger(ctx context.Context, call jobspec.Call) (jobspec.
 	gid, mid := call.Game, call.Message
 	msgs, err := m.b.store.Story(ctx, gid)
 	if err != nil {
-		return skip, nil //nolint:nilerr // SaveQuantifierResult reports the error without moving RoleTrigger health
+		return skip, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
 	}
 	var current story.SwipeState
 	var msgKind story.MessageKind

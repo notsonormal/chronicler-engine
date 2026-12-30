@@ -13,8 +13,6 @@ const (
 	optionsFailed       = "Options generation failed."
 	optionsLimitReached = "Options generation failed: answer limit reached."
 	optionsUnavailable  = "Options agent is not available."
-	dockUnread          = "The dock could not be read."
-	notSavedLine        = "The change could not be saved."
 	guideBlank          = "Enter a direction after /guide"
 	unknownKind         = "The Action has an unknown kind."
 	storyEmpty          = "The story has no text yet."
@@ -156,6 +154,15 @@ func optionsFailureLine(err error) *failure.Failure {
 		return &failure.Failure{Line: optionsLimitReached, Raw: errText(err)}
 	}
 	return &failure.Failure{Line: optionsFailed, Raw: errText(err)}
+}
+
+// stepLine is the line of a failed Step that calls a model but can also fail to read a record first.
+func stepLine(err error) *jobspec.FailureLine {
+	var unread *jobspec.ReadError
+	if errors.As(err, &unread) {
+		return missingFrom(err, unread.Record)
+	}
+	return callLine(err)
 }
 
 // Raw text goes only into Raw (R37).

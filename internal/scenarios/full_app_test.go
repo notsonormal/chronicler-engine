@@ -25,11 +25,13 @@ type fullApp struct {
 	*harness.App
 	second ident.GameID   // saved, not active
 	preset ident.PresetID // a custom System Prompt preset
+
+	connection ident.ConnectionID // no Agent uses it
 }
 
-func newFullApp(t *testing.T) fullApp {
+func newFullApp(t *testing.T, opts ...harness.Option) fullApp {
 	t.Helper()
-	a := fullApp{App: harness.New(t, harness.WithAssets(assets.Files))}
+	a := fullApp{App: harness.New(t, append([]harness.Option{harness.WithAssets(assets.Files)}, opts...)...)}
 	active, err := a.Games.Create(t.Context(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
 	if err != nil {
 		t.Fatal(err)
@@ -54,6 +56,15 @@ func newFullApp(t *testing.T) fullApp {
 	for _, p := range presets {
 		if p.Name == "Custom" {
 			a.preset = p.ID
+		}
+	}
+	cfg, err := a.Settings.Get(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cfg.Connections {
+		if c.Name == "Second" {
+			a.connection = c.ID
 		}
 	}
 	spare := world.CardSheet{Name: "Cara", Description: "A guard."}

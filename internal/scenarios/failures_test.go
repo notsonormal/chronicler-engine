@@ -1,0 +1,358 @@
+package scenarios_test
+
+import (
+	"errors"
+	"fmt"
+	"html"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/calls"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+)
+
+const plantedFailure = "planted failure"
+
+type sender = func(a fullApp) *httptest.ResponseRecorder
+
+func post(path string, form url.Values) sender {
+	return func(a fullApp) *httptest.ResponseRecorder { return a.Post(path, form) }
+}
+
+func postLast(path string, extra ...string) sender {
+	return func(a fullApp) *httptest.ResponseRecorder {
+		id := fmt.Sprint(a.Last().ID)
+		form := url.Values{"message": {id}}
+		for i := 0; i+1 < len(extra); i += 2 {
+			form.Set(extra[i], extra[i+1])
+		}
+		return a.Post(strings.ReplaceAll(path, "{id}", id), form)
+	}
+}
+
+func postCard(path string, fields map[string]string) sender {
+	return func(a fullApp) *httptest.ResponseRecorder { return postMultipart(a.T, a.App, path, fields) }
+}
+
+// postDraft names the first Draft of the last Message and its request.
+func postDraft(path string) sender {
+	return func(a fullApp) *httptest.ResponseRecorder {
+		last := a.Last().ID
+		chat := rewriteChatOf(a.T, a.App, last)
+		return a.Post(path, url.Values{"message": {fmt.Sprint(last)}, "draft": {fmt.Sprint(chat.Requests[0].Drafts[0].ID)}, "request": {fmt.Sprint(chat.Requests[0].ID)}})
+	}
+}
+
+func askForADraft(a fullApp) { postRewriteOK(a.T, a.App, a.Last().ID, "Make it shorter.") }
+
+func retryOnce(a fullApp) {
+	if rec := a.Post("/swipe/new", msgForm(a.Last().ID)); rec.Code != 200 {
+		a.T.Fatalf("Retry = %d %s", rec.Code, rec.Body)
+	}
+	a.Done()
+}
+
+func saveCardChange(a fullApp) {
+	last := a.Last().ID
+	if err := a.Store.Update(a.T.Context(), a.Game, func(tx ports.GameTx) error {
+		_, err := tx.SaveCardChanges(last, 0, []story.NewCardChange{{TargetKind: story.CardPersona, Field: story.FieldScenario, SourceMessageID: last, NewText: "Amy left the inn."}})
+		return err
+	}); err != nil {
+		a.T.Fatal(err)
+	}
+}
+
+// postRequests has one request for each POST route that succeeds on a fullApp.
+var postRequests = map[string]struct {
+	prepare func(a fullApp)
+	send    sender
+}{
+	"/action":                      {send: post("/action", harness.Command("wait"))},
+	"/action/check":                {send: post("/action/check", harness.Command("wait"))},
+	"/autoplay":                    {send: post("/autoplay", url.Values{"cycles": {"1"}})},
+	"/swipe/new":                   {send: postLast("/swipe/new")},
+	"/retrigger":                   {send: postLast("/retrigger")},
+	"/message/{id}/swipe/{index}":  {retryOnce, postLast("/message/{id}/swipe/0")},
+	"/message/{id}/room":           {send: postLast("/message/{id}/room", "room_id", "roof")},
+	"/history/delete":              {send: postLast("/history/delete")},
+	"/history/{id}":                {send: postLast("/history/{id}", "text", "changed")},
+	"/rewrite":                     {send: postLast("/rewrite", "request", "Make it shorter.")},
+	"/rewrite/new-draft":           {askForADraft, postLast("/rewrite/new-draft")},
+	"/rewrite/show":                {askForADraft, postDraft("/rewrite/show")},
+	"/rewrite/use":                 {askForADraft, postDraft("/rewrite/use")},
+	"/rewrite/remove":              {askForADraft, postDraft("/rewrite/remove")},
+	"/reset":                       {send: post("/reset", nil)},
+	"/status/reset-busy":           {send: post("/status/reset-busy", nil)},
+	"/game/characters/save":        {send: post("/game/characters/save", url.Values{"target_kind": {"persona"}, "scenario": {"New."}, "starting_scenario": {""}, "starting_world_scenario": {""}})},
+	"/game/characters/reset":       {send: post("/game/characters/reset", url.Values{"target_kind": {"persona"}, "field": {"scenario"}})},
+	"/game/characters/card-change": {saveCardChange, post("/game/characters/card-change", url.Values{"card_change_id": {"1"}, "undone": {"true"}})},
+	"/games": {send: func(a fullApp) *httptest.ResponseRecorder {
+		return a.Post("/games", harness.CreateForm(a.T, a.App, "tower", "amy"))
+	}},
+	"/games/{id}/switch": {send: func(a fullApp) *httptest.ResponseRecorder {
+		return a.Post(fmt.Sprintf("/games/%d/switch", a.second), nil)
+	}},
+	"/games/{id}/delete": {send: func(a fullApp) *httptest.ResponseRecorder {
+		return a.Post(fmt.Sprintf("/games/%d/delete", a.second), nil)
+	}},
+	"/games/{id}/settings": {send: func(a fullApp) *httptest.ResponseRecorder {
+		g, err := a.Store.Game(a.T.Context(), a.Game)
+		if err != nil {
+			a.T.Fatal(err)
+		}
+		g.DisplayName = "Renamed"
+		return a.Post(fmt.Sprintf("/games/%d/settings", a.Game), settingsFormValues(g))
+	}},
+	"/connections/add":                  {send: post("/connections/add", connForm("Third", "mock", "m3"))},
+	"/connections/{id}/edit":            {send: postConn("/connections/%s/edit", connForm("Renamed", "mock", "m3"))},
+	"/connections/test":                 {send: post("/connections/test", connForm("Third", "mock", "m3"))},
+	"/connections/{id}/test":            {send: postConn("/connections/%s/test", nil)},
+	"/connections/{id}/delete":          {send: postConn("/connections/%s/delete", nil)},
+	"/connections/set-narrator":         {send: postSlot("/connections/set-narrator")},
+	"/connections/set-quantifier":       {send: postSlot("/connections/set-quantifier")},
+	"/connections/set-objective-check":  {send: postSlot("/connections/set-objective-check")},
+	"/settings/text-check":              {send: post("/settings/text-check", url.Values{"check_mode": {"spell"}})},
+	"/settings/prompt-storage":          {send: post("/settings/prompt-storage", url.Values{"stop_storing_prompts": {"true"}})},
+	"/settings/prompt-storage/purge":    {send: post("/settings/prompt-storage/purge", nil)},
+	"/prompt-presets":                   {send: post("/prompt-presets", url.Values{"name": {"Third"}, "preset_type": {"system"}})},
+	"/prompt-presets/{id}":              {send: postPreset("", url.Values{"name": {"Renamed"}})},
+	"/prompt-presets/{id}/mode-default": {send: postPreset("/mode-default?mode=novel", nil)},
+	"/prompt-presets/{id}/delete":       {send: postPreset("/delete", nil)},
+	"/prompt-presets/{id}/duplicate":    {send: postPreset("/duplicate", nil)},
+	"/worlds":                           {send: post("/worlds", worldFormValues("third", "Third"))},
+	"/worlds/import": {send: func(a fullApp) *httptest.ResponseRecorder {
+		exported := newFullApp(a.T).Get("/worlds/spare/export")
+		return a.Do(buildWorldImportRequest(a.T, "spare.zip", exported.Body.Bytes(), true))
+	}},
+	"/worlds/{key}":                                     {send: post("/worlds/spare", worldFormValues("spare", "Renamed"))},
+	"/worlds/{key}/delete":                              {send: post("/worlds/spare/delete", nil)},
+	"/worlds/{world_key}/triggers":                      {send: post("/worlds/spare/triggers", triggerFormValues("second", "Second", "cara", string(world.OperatorGte), "2", "", false, "Again."))},
+	"/worlds/{world_key}/triggers/{trigger_key}":        {send: post("/worlds/spare/triggers/omen", triggerFormValues("omen", "Omen", "cara", string(world.OperatorGte), "3", "", false, "Again."))},
+	"/worlds/{world_key}/triggers/{trigger_key}/delete": {send: post("/worlds/spare/triggers/omen/delete", nil)},
+	"/worlds/{world_key}/triggers/{trigger_key}/move": {func(a fullApp) {
+		if rec := a.Post("/worlds/spare/triggers", triggerFormValues("second", "Second", "cara", string(world.OperatorGte), "2", "", false, "Again.")); rec.Code != 200 {
+			a.T.Fatal(rec.Body)
+		}
+	}, post("/worlds/spare/triggers/omen/move", url.Values{"direction": {"down"}})},
+	"/worlds/{world_key}/characters":       {send: postCard("/worlds/spare/characters", map[string]string{"id": "dina", "name": "Dina"})},
+	"/worlds/{world_key}/characters/{key}": {send: postCard("/worlds/spare/characters/cara", map[string]string{"key": "cara", "name": "Renamed"})},
+	"/worlds/{world_key}/characters/{key}/delete": {func(a fullApp) {
+		if rec := a.Post("/worlds/spare/triggers/omen/delete", nil); rec.Code != 200 {
+			a.T.Fatal(rec.Body)
+		}
+	}, post("/worlds/spare/characters/cara/delete", nil)},
+	"/worlds/{world_key}/characters/{key}/copy": {send: post("/worlds/spare/characters/cara/copy", url.Values{"target": {"world:tower"}})},
+	"/worlds/{world_key}/personas":              {send: postCard("/worlds/spare/personas", map[string]string{"key": "dina", "name": "Dina"})},
+	"/worlds/{world_key}/personas/{key}":        {send: postCard("/worlds/spare/personas/dora", map[string]string{"key": "dora", "name": "Renamed"})},
+	"/worlds/{world_key}/personas/{key}/delete": {send: post("/worlds/spare/personas/dora/delete", nil)},
+	"/worlds/{world_key}/personas/{key}/copy":   {send: post("/worlds/tower/personas/amy/copy", url.Values{"target": {"world:spare"}})},
+	"/personas":              {send: postCard("/personas", map[string]string{"key": "dina", "name": "Dina"})},
+	"/personas/{key}":        {send: postCard("/personas/free", map[string]string{"key": "free", "name": "Renamed"})},
+	"/personas/{key}/delete": {send: post("/personas/free/delete", nil)},
+	"/personas/{key}/copy":   {send: post("/personas/free/copy", url.Values{"target": {"world:tower"}})},
+}
+
+func postConn(path string, form url.Values) sender {
+	return func(a fullApp) *httptest.ResponseRecorder { return a.Post(fmt.Sprintf(path, a.connection), form) }
+}
+
+func postSlot(path string) sender {
+	return func(a fullApp) *httptest.ResponseRecorder {
+		return a.Post(path, url.Values{"connection_id": {string(a.connection)}})
+	}
+}
+
+func postPreset(action string, form url.Values) sender {
+	return func(a fullApp) *httptest.ResponseRecorder {
+		return a.Post("/prompt-presets/"+string(a.preset)+action, form)
+	}
+}
+
+// jobReplies are the answers of a Job that makes every kind of model call: it writes Story memory
+// before the Narration, fires a Trigger, checks the Objectives and offers Options.
+func jobReplies() map[string][]mock.Reply {
+	reading := mock.Reply{Text: `{"characters_present":["ann"],"movement":{"destination":null}}`}
+	check := mock.Reply{Text: `[{"key":"obj_watch","done":false,"quote":""}]`}
+	return map[string][]mock.Reply{
+		"memory":          {sceneReply(memFirstEntry), sceneReply(memSecondEntry)},
+		"narration":       {{Text: "You look."}, {Text: "Ann rings the bell."}},
+		"quantifier":      {reading, reading},
+		"objective_check": {check, check},
+		"options":         {{Text: "<Option>Ask Ann</Option>\n<Option>Wait</Option>\n<Option>Leave</Option>"}},
+	}
+}
+
+func newJobApp(t *testing.T, opts ...harness.Option) fullApp {
+	t.Helper()
+	return fullApp{App: newStoryMemoryApp(t, memShapeOneCut, append([]harness.Option{harness.WithSeed(allCallKindsPromptSeed)}, opts...)...)}
+}
+
+var jobRequests = map[string]sender{
+	"typed Action": post("/action", harness.Command("look")),
+	"Impersonate":  post("/action", harness.Command("/impersonate")),
+	"Options":      post("/action", harness.Command("/options")),
+	"Retry":        postLast("/swipe/new"),
+	"Draft":        postLast("/rewrite", "request", "Make it shorter."),
+}
+
+// quietFailures are the failures that only the log names. The Job goes on without the part that failed.
+var quietFailures = regexp.MustCompile(`msg="the call could not be recorded"|` +
+	`msg="the Game could not be read"|` +
+	`msg="the old LLM messages could not be deleted"|` +
+	`msg="job step failed" role=(objective_check|memory) `)
+
+type failingApp struct {
+	fullApp
+	log *strings.Builder // read it after Done, when the Job writes no more
+}
+
+// checkAFailureIsTold checks that a request with one failure in it, or the screen after its Job,
+// gives the cause.
+func checkAFailureIsTold(t *testing.T, a failingApp, words httpkit.Words, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	body := html.UnescapeString(rec.Body.String())
+	screen := html.UnescapeString(a.Screen("status-display", "options-dock", "failure-banner"))
+	if rec.Code != http.StatusOK {
+		if lines := errorLines(t, rec.Body.String()); rec.Code != 500 || rec.Header().Get("HX-Reswap") != "" ||
+			len(lines) != 2 || !strings.HasPrefix(lines[0], "The "+words.Noun) || !strings.HasSuffix(lines[0], words.Predicate+".") {
+			t.Errorf("%d %q, want 500 with the sentence of the route and the cause", rec.Code, body)
+		}
+	}
+	if strings.Contains(body, plantedFailure) || strings.Contains(screen, plantedFailure) {
+		return
+	}
+	for line := range strings.Lines(a.log.String()) {
+		if quietFailures.MatchString(line) && strings.Contains(line, plantedFailure) {
+			return
+		}
+	}
+	t.Errorf("nothing gives the cause of the failure: %d %q\n%s\n%s", rec.Code, body, screen, a.log)
+}
+
+// failEachCall sends the request once for each store call that it makes, with that call failing.
+func failEachCall(t *testing.T, words httpkit.Words, open func(t *testing.T) failingApp, send sender) {
+	t.Helper()
+	clean := open(t)
+	var rec *httptest.ResponseRecorder
+	calls := clean.Faults.Record(func() {
+		rec = send(clean.fullApp)
+		clean.Done()
+	})
+	if status := clean.Status(); rec.Code != 200 || strings.Contains(status, `data-status="failed"`) {
+		t.Fatalf("the request fails with no fault: %d %s %s", rec.Code, rec.Body, status)
+	}
+	earlier := map[string]int{}
+	for _, call := range calls {
+		n := earlier[call.Name]
+		earlier[call.Name]++
+		t.Run(fmt.Sprintf("%s %d", call.Name, n+1), func(t *testing.T) {
+			t.Parallel()
+			a := open(t)
+			a.Faults.FailOnceAfter(call.Name, n, errors.New(plantedFailure))
+			rec := send(a.fullApp)
+			a.Done()
+			if a.Faults.Fired(call.Name) != 1 {
+				t.Fatalf("the request made no call %d of %s", n+1, call.Name)
+			}
+			checkAFailureIsTold(t, a, words, rec)
+		})
+	}
+}
+
+func openWithLog(open func(*testing.T, ...harness.Option) fullApp, prepare func(fullApp)) func(*testing.T) failingApp {
+	return func(t *testing.T) failingApp {
+		t.Helper()
+		log := &strings.Builder{}
+		a := failingApp{open(t, harness.WithLog(slog.New(slog.NewTextHandler(log, nil)))), log}
+		if prepare != nil {
+			prepare(a.fullApp)
+		}
+		return a
+	}
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 33
+func TestEveryFailedStoreCallOfAPostRouteIsTold(t *testing.T) {
+	t.Parallel()
+	for _, r := range harness.New(t).Handler.Routes {
+		if r.Method != http.MethodPost {
+			continue
+		}
+		request, ok := postRequests[r.Pattern]
+		if !ok {
+			t.Errorf("postRequests has no request for %s", r.Pattern)
+			continue
+		}
+		t.Run(r.Pattern, func(t *testing.T) {
+			t.Parallel()
+			failEachCall(t, r.Words, openWithLog(newFullApp, request.prepare), request.send)
+		})
+	}
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 33
+func TestEveryFailedStoreCallOfAJobIsTold(t *testing.T) {
+	t.Parallel()
+	for name, send := range jobRequests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			failEachCall(t, httpkit.Words{}, openWithLog(newJobApp, func(a fullApp) {
+				for kind, replies := range jobReplies() {
+					a.Model.Queue(kind, replies...)
+				}
+			}), send)
+		})
+	}
+}
+
+// [docs/specs/failure_display.md] SCENARIO: 33
+func TestEveryFailedModelCallOfAJobIsTold(t *testing.T) {
+	t.Parallel()
+	for name, send := range jobRequests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run := func(t *testing.T, replies map[string][]mock.Reply) failingApp {
+				a := openWithLog(newJobApp, nil)(t)
+				for kind, queue := range replies {
+					a.Model.Queue(kind, queue...)
+				}
+				if rec := send(a.fullApp); rec.Code != 200 {
+					t.Fatalf("%d %s", rec.Code, rec.Body)
+				}
+				a.Done()
+				return a
+			}
+			earlier := map[string]int{}
+			for _, kind := range kindsOf(run(t, jobReplies()).Model.Requests()) {
+				n := earlier[kind]
+				earlier[kind]++
+				t.Run(fmt.Sprintf("%s %d", kind, n+1), func(t *testing.T) {
+					t.Parallel()
+					replies := jobReplies()
+					replies[kind] = replies[kind][:n]
+					for range calls.Tries {
+						replies[kind] = append(replies[kind], httpFailure(401, plantedFailure))
+					}
+					a := run(t, replies)
+					log := a.log.String()
+					screen := a.Screen("status-display", "options-dock", "failure-banner")
+					logged := regexp.MustCompile(`msg="job step failed" role=` + kind + ` .*` + regexp.QuoteMeta(failure.LineAuthRefused))
+					if !strings.Contains(screen, failure.LineAuthRefused) && !strings.Contains(screen, plantedFailure) && !logged.MatchString(log) {
+						t.Errorf("nothing names the failed call: %s\n%s", screen, log)
+					}
+				})
+			}
+		})
+	}
+}

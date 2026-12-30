@@ -15,10 +15,17 @@ import (
 func (e *Engine) initialGame(ctx context.Context) (jobspec.GameID, bool, *jobspec.Reply) {
 	id, ok, err := e.store.Initial(ctx)
 	if err != nil {
-		rep := e.refuse(500, jobspec.ReasonFailed, missingLine(jobspec.RecordGame, errText(err)).Line)
+		rep := e.unreadGame(err)
 		return 0, false, &rep
 	}
 	return id, ok, nil
+}
+
+// unreadGame logs the cause: with no Game, there is no failure line to hold it.
+func (e *Engine) unreadGame(err error) jobspec.Reply {
+	line := missingFrom(err, jobspec.RecordGame)
+	e.log.Error("the Game could not be read", "error", line.Raw)
+	return e.refuse(500, jobspec.ReasonFailed, line.Line)
 }
 
 func (e *Engine) begin(ctx context.Context, ref jobspec.GameRef, r jobspec.Request) (*gameState, *jobspec.Reply) {
@@ -41,7 +48,7 @@ func (e *Engine) begin(ctx context.Context, ref jobspec.GameRef, r jobspec.Reque
 	case jobspec.NamesGame:
 		ok, err := e.store.Exists(ctx, ref.Game)
 		if err != nil {
-			rep := e.refuse(500, jobspec.ReasonFailed, missingLine(jobspec.RecordGame, errText(err)).Line)
+			rep := e.unreadGame(err)
 			return nil, &rep
 		}
 		if !ok {
@@ -756,7 +763,7 @@ func (e *Engine) useFails(ctx context.Context, g *gameState, line *jobspec.Failu
 	return e.refuse(500, jobspec.ReasonFailed, line.Line)
 }
 
-func (e *Engine) stopFails(g *gameState, why string) jobspec.Reply {
+func (e *Engine) stopFails(g *gameState, err error) jobspec.Reply {
 	e.report(jobspec.ActStopFails, gameF(g))
-	return e.refuse(500, jobspec.ReasonFailed, jobspec.StopNotDone, why)
+	return e.refuse(500, jobspec.ReasonFailed, jobspec.StopNotDone, errText(err))
 }

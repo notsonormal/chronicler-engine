@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"testing"
@@ -40,6 +41,10 @@ func TestEveryStoreMethodCanFail(t *testing.T) {
 				call := reflect.ValueOf(port.wrap(f)).MethodByName(m.Name)
 				var args []reflect.Value
 				for in := range call.Type().Ins() {
+					if in == reflect.TypeFor[context.Context]() {
+						args = append(args, reflect.ValueOf(t.Context()))
+						continue
+					}
 					args = append(args, reflect.Zero(in))
 				}
 				var out []reflect.Value

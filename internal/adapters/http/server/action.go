@@ -153,14 +153,7 @@ func (s *server) reset(w http.ResponseWriter, r *http.Request, game ident.GameID
 	ref := gameRefOf(game)
 	rep := s.Engine.Stop(r.Context(), ref)
 	if rep.Refusal != nil {
-		s.noteRefusal(ref, rep.Refusal)
-		if rl := httpkit.RequestLogFor(w); rl != nil {
-			rl.Reason = string(rep.Refusal.Reason)
-			if rep.Refusal.Status >= http.StatusInternalServerError {
-				rl.Err = strings.Join(rep.Refusal.Lines, "; ")
-			}
-		}
-		httpkit.Fragment(w, rep.Refusal.Status, rep.Refusal.Lines...)
+		s.writeReply(w, ref, stopWords, rep)
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")

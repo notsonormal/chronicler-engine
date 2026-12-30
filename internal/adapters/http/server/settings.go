@@ -1,7 +1,7 @@
 package server
 
 import (
-	"context"
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -79,10 +79,9 @@ func (s *server) testFormConnection(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) testSavedConnection(w http.ResponseWriter, r *http.Request) {
 	id := ident.ConnectionID(strings.TrimSpace(r.PathValue("id")))
-	title := s.connectionTitle(r.Context(), id)
-	res, err := s.ConnTest.TestSaved(r.Context(), id)
+	name, res, err := s.ConnTest.TestSaved(r.Context(), id)
 	dlg := render.ConnectionTestDialog{
-		ConnectionName: title,
+		ConnectionName: cmp.Or(name, string(id)),
 		Result:         connectionTestResult(res, err, "connection-test-"+string(id)+"-popover"),
 	}
 	html, rerr := s.Renderer.ConnectionTestDialog(dlg)
@@ -225,16 +224,6 @@ func parseStrictBool(raw string) (bool, error) {
 	default:
 		return false, fmt.Errorf("%w: %q must be true or false", errtext.ErrInvalidInput, raw)
 	}
-}
-
-func (s *server) connectionTitle(ctx context.Context, id ident.ConnectionID) string {
-	cfg, err := s.Settings.Get(ctx)
-	if err == nil {
-		if conn, ok := cfg.Connection(id); ok {
-			return conn.Name
-		}
-	}
-	return string(id)
 }
 
 func connectionTestResult(res appsettings.TestResult, err error, popoverID string) render.ConnectionTestResult {

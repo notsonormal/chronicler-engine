@@ -164,7 +164,7 @@ func NamedGame(r *http.Request) (raw string, id ident.GameID, present bool, vali
 }
 
 type GameLookup interface {
-	Initial(ctx context.Context) (ident.GameID, bool)
+	Initial(ctx context.Context) (ident.GameID, bool, error)
 	Exists(ctx context.Context, id ident.GameID) (bool, error)
 }
 
@@ -191,10 +191,11 @@ func ResolveGame(ctx context.Context, r *http.Request, lookup GameLookup) (Resol
 		}
 		return ResolvedGame{Game: &id}, nil
 	}
-	if id, ok := lookup.Initial(ctx); ok {
-		return ResolvedGame{Game: &id}, nil
+	id, ok, err := lookup.Initial(ctx)
+	if err != nil || !ok {
+		return ResolvedGame{}, err
 	}
-	return ResolvedGame{}, nil
+	return ResolvedGame{Game: &id}, nil
 }
 
 func GameBound(lookup GameLookup, words Words, stamper Stamper, onStale func(named string), handle func(w http.ResponseWriter, r *http.Request, game ident.GameID)) http.Handler {
