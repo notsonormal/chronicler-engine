@@ -30,6 +30,8 @@ export interface ScreenLoad {
   written: string[];
   /** The parts whose `<template data-part>` carried `data-unchanged`. */
   unchanged: string[];
+  /** The `story_from` query parameter sent on this request, if any. */
+  storyFrom: string;
   /** The `story_token` query parameter sent on this request, if any. */
   storyToken: string;
 }
@@ -98,6 +100,7 @@ export function recordScreenLoads(page: Page): ScreenLoad[] {
       asked: (url.searchParams.get("parts") ?? "").split(","),
       written: [],
       unchanged: [],
+      storyFrom: url.searchParams.get("story_from") ?? "",
       storyToken: url.searchParams.get("story_token") ?? "",
     };
     loads.push(load);

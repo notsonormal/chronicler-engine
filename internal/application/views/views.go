@@ -153,6 +153,8 @@ type StoryLog struct {
 	WorldDescription string // Markdown source, empty for none
 	CurrentRoomName  string // empty when the last Message's Room is unknown
 	AllowRoomChange  bool
+	HasEarlier       bool
+	EarlierFrom      ident.MessageID
 	Entries          []Entry
 	IsBusy           bool
 	WritesMemory     bool
@@ -163,17 +165,28 @@ func WritesMemory(st jobspec.Status) bool {
 	return st.Busy && (st.Step == jobspec.StepWrite || st.Step == jobspec.StepWriteAhead) && strings.HasSuffix(st.Label, jobspec.LabelMemory)
 }
 
-func (r *Reader) StoryLog(ctx context.Context, id ident.GameID) (StoryLog, error) {
+func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.MessageID) (StoryLog, error) {
 	view := StoryLog{GameID: id, IsBusy: r.IsBusy(ctx, id)}
 	// Read persisted Messages before checking Pending: live reads rely on Story-before-Pending
 	// ordering, while snapshot reads (captured before Story) suppress Pending once a Message
 	// newer than snap.PendingAfterID has committed so the typed Input is never shown twice.
-	win, err := r.store.StoryWindow(ctx, id, ports.StoryWindowQuery{Limit: StoryWindowSize})
+	query := ports.StoryWindowQuery{Limit: StoryWindowSize}
+	if fromID > 0 {
+		query = ports.StoryWindowQuery{FromID: fromID}
+	}
+	win, err := r.store.StoryWindow(ctx, id, query)
 	if errors.Is(err, errtext.ErrNotFound) {
 		return view, nil
 	}
 	if err != nil {
 		return StoryLog{}, err
+	}
+	// If fromID was past the last Message (for example after Delete-last), fall back to the newest window.
+	if fromID > 0 && win.Total > 0 && len(win.Messages) == 0 {
+		win, err = r.store.StoryWindow(ctx, id, ports.StoryWindowQuery{Limit: StoryWindowSize})
+		if err != nil {
+			return StoryLog{}, err
+		}
 	}
 	msgs := win.Messages
 	if text, ok := r.pending(ctx, id, msgs); ok {
@@ -185,8 +198,18 @@ func (r *Reader) StoryLog(ctx context.Context, id ident.GameID) (StoryLog, error
 	if len(msgs) == 0 {
 		return view, nil
 	}
+	if win.HasEarlier {
+		prevWin, err := r.store.StoryWindow(ctx, id, ports.StoryWindowQuery{BeforeID: msgs[0].ID, Limit: StoryWindowSize})
+		if err != nil {
+			return StoryLog{}, err
+		}
+		if len(prevWin.Messages) > 0 {
+			view.HasEarlier = true
+			view.EarlierFrom = prevWin.Messages[0].ID
+		}
+	}
 	totalMsgs := win.Total
-	holdsFirst := !win.HasEarlier
+	holdsFirst := !view.HasEarlier
 	game, err := r.store.Game(ctx, id)
 	if err != nil {
 		return StoryLog{}, err

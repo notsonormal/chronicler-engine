@@ -157,7 +157,7 @@ And the load that follows the save re-renders the log and removes data-editing-e
 
 #### Scenario 15: A load that appends an entry follows the log's bottom
 
-The log follows the bottom even when it already shows its 50-Message window and appending drops oldest entries.
+The log follows the bottom even when it already shows its 50-Message window without dropping shown entries from the top.
 
 ```gherkin
 Given a story log whose content overflows its container
@@ -169,7 +169,7 @@ And the appended entry is in view
 
 #### Scenario 16: A load that appends an entry leaves a scrolled-up log alone
 
-When the 50-Message window drops oldest entries above the viewport, the text the player is reading stays in place.
+When the 50-Message window appends entries while scrolled up, the text the player is reading stays in place.
 
 ```gherkin
 Given a story log whose content overflows its container
@@ -320,4 +320,43 @@ Given a story log whose content overflows its container
 And #story-log is scrolled away from its bottom
 When the viewport narrows from 768 px to 375 px wide, or the player saves or cancels an edit, retries the last Message, switches to another Swipe, runs Retrigger, or deletes the last Message while the log still overflows
 Then #story-log keeps its reading position and does not carry data-pinned-to-bottom
+```
+
+#### Scenario 29: Clicking Load earlier Messages prepends 50 earlier Messages without moving the reading position
+
+```gherkin
+Given a 120-Message Game open in the dashboard, showing the newest 50 Messages and .load-earlier-btn
+When the player clicks .load-earlier-btn
+Then GET /screen carries story_from from the button's data-earlier-from
+And the log renders 100 Messages while the top visible .log-entry keeps its viewport offset
+And #story-log does not jump to its bottom
+When the player clicks .load-earlier-btn again
+Then all 120 Messages render in order
+And .load-earlier-btn is gone and .world-description renders above the opening Narration
+```
+
+#### Scenario 30: A live session keeps the loaded top Message in view across new Actions
+
+```gherkin
+Given a 120-Message Game open in the dashboard
+When the player clicks .load-earlier-btn back to Message 1 and sends a new Action
+Then the new Input and Narration appear at the bottom while Message 1 stays at the top of the log
+```
+
+#### Scenario 31: Editing a loaded older Message saves and renders in place
+
+```gherkin
+Given a 120-Message Game open in the dashboard with Message 1 loaded
+When the player edits Message 1 and saves
+Then the edited text saves and renders in Message 1 without losing the loaded 120-Message slice
+```
+
+#### Scenario 32: Tab switches keep the loaded slice while reloading or switching Games resets to the newest 50
+
+```gherkin
+Given a 120-Message Game open in the dashboard with earlier Messages loaded
+When the player opens another tab and returns to the Game tab
+Then the loaded earlier Messages remain in the story log
+When the player reloads the page, or switches to a second Game
+Then the story log resets to the newest 50 Messages
 ```

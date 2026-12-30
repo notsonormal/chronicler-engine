@@ -299,6 +299,10 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	if problem == "" {
 		worldsSel, problem = views.ParseWorldsSelection(r.URL.Query()["worlds_selection"])
 	}
+	var storyFrom ident.MessageID
+	if problem == "" {
+		storyFrom, problem = storyFromParam(r.URL.Query()["story_from"])
+	}
 	if problem != "" {
 		if rl := httpkit.RequestLogFor(w); rl != nil {
 			rl.Reason = "invalid-query"
@@ -331,15 +335,30 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	}
 	dataVer := s.Ledger.ScreenSnapshot(req, gameHeader, snap.Status.Busy, snap.HasPending)
 	storyToken := queryLast(r.URL.Query()["story_token"])
-	currentStoryToken := ""
+	tokenPrefix := ""
 	if game != nil {
-		currentStoryToken = formatStoryToken(serverID, *game, storyRev, snap)
+		tokenPrefix = storyTokenPrefix(serverID, *game, storyRev, snap)
 	}
-	opts := screenOptions{gamesPage: gamesPage, rewriteMessage: rewriteMsg, llmFilter: llmFilter, worldsSel: worldsSel, missingGame: missing}
+	opts := screenOptions{gamesPage: gamesPage, rewriteMessage: rewriteMsg, llmFilter: llmFilter, worldsSel: worldsSel, storyFrom: storyFrom, missingGame: missing}
 	var body strings.Builder
 	for _, name := range names {
-		if name == "story-log" && game != nil && storyToken != "" && storyToken == currentStoryToken {
-			body.WriteString(`<template data-part="story-log" data-unchanged></template>`)
+		if name == "story-log" && game != nil {
+			if storyToken != "" && storyTokenMatches(storyToken, tokenPrefix, storyFrom) {
+				body.WriteString(`<template data-part="story-log" data-unchanged></template>`)
+				continue
+			}
+			html, firstID, err := s.renderStoryLog(r.Context(), reader, *game, storyFrom)
+			if err != nil {
+				if rl := httpkit.RequestLogFor(w); rl != nil {
+					rl.Game = game.String()
+					rl.Err = err.Error()
+				}
+				s.Ledger.ScreenFail(req, http.StatusInternalServerError)
+				httpkit.Fragment(w, http.StatusInternalServerError, "Failed to render "+name+": "+err.Error())
+				return
+			}
+			tok := formatStoryToken(tokenPrefix, storyFrom, firstID)
+			body.WriteString(`<template data-part="story-log" data-token="` + tok + `">` + html + `</template>`)
 			continue
 		}
 		html, err := s.renderPart(r.Context(), reader, name, game, opts)
@@ -353,10 +372,6 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 			s.Ledger.ScreenFail(req, http.StatusInternalServerError)
 			httpkit.Fragment(w, http.StatusInternalServerError, "Failed to render "+name+": "+err.Error())
 			return
-		}
-		if name == "story-log" && game != nil {
-			body.WriteString(`<template data-part="story-log" data-token="` + currentStoryToken + `">` + html + `</template>`)
-			continue
 		}
 		body.WriteString(`<template data-part="` + name + `">` + html + `</template>`)
 	}
@@ -377,7 +392,7 @@ func queryLast(values []string) string {
 	return values[len(values)-1]
 }
 
-func formatStoryToken(serverID string, game ident.GameID, storyRev uint32, snap jobspec.GameSnapshot) string {
+func storyTokenPrefix(serverID string, game ident.GameID, storyRev uint32, snap jobspec.GameSnapshot) string {
 	pendingDigest := "0"
 	if snap.HasPending {
 		h := fnv.New64a()
@@ -386,6 +401,48 @@ func formatStoryToken(serverID string, game ident.GameID, storyRev uint32, snap 
 	}
 	return fmt.Sprintf("%s:%d:%d:%t:%t:%d:%s:%t",
 		serverID, game, storyRev, snap.Status.Busy, snap.HasPending, snap.PendingAfterID, pendingDigest, views.WritesMemory(snap.Status))
+}
+
+func formatStoryToken(prefix string, storyFrom, firstID ident.MessageID) string {
+	return fmt.Sprintf("%s:%d:%d", prefix, storyFrom, firstID)
+}
+
+func storyTokenMatches(token, prefix string, storyFrom ident.MessageID) bool {
+	rest, ok := strings.CutPrefix(token, prefix+":")
+	if !ok {
+		return false
+	}
+	rawFrom, rawFirst, ok := strings.Cut(rest, ":")
+	if !ok {
+		return false
+	}
+	tokFrom, err1 := strconv.ParseInt(rawFrom, 10, 64)
+	tokFirst, err2 := strconv.ParseInt(rawFirst, 10, 64)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	if ident.MessageID(tokFrom) == storyFrom {
+		return true
+	}
+	// The first load of a Game omits story_from (0) and then records the first shown Message ID;
+	// at the same storyRev and snapshot, passing that ID renders the identical slice.
+	return tokFrom == 0 && storyFrom > 0 && ident.MessageID(tokFirst) == storyFrom
+}
+
+func (s *server) renderStoryLog(ctx context.Context, reader *views.Reader, game ident.GameID, storyFrom ident.MessageID) (string, ident.MessageID, error) {
+	view, err := reader.StoryLog(ctx, game, storyFrom)
+	if err != nil {
+		return "", 0, err
+	}
+	html, err := s.Renderer.StoryLog(view)
+	if err != nil {
+		return "", 0, err
+	}
+	var firstID ident.MessageID
+	if len(view.Entries) > 0 {
+		firstID = view.Entries[0].ID
+	}
+	return html, firstID, nil
 }
 
 func llmGameFilter(values []string) (*calls.GameFilter, error) {
@@ -452,6 +509,18 @@ func rewriteMessageParam(values []string, panelNamed bool) (*ident.MessageID, st
 	return &mid, ""
 }
 
+func storyFromParam(values []string) (ident.MessageID, string) {
+	if len(values) == 0 {
+		return 0, ""
+	}
+	raw := values[len(values)-1]
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || id < 1 {
+		return 0, `story_from "` + raw + `" is not a valid Message id`
+	}
+	return ident.MessageID(id), ""
+}
+
 func containsString(list []string, s string) bool {
 	for _, item := range list {
 		if item == s {
@@ -466,6 +535,7 @@ type screenOptions struct {
 	rewriteMessage *ident.MessageID
 	llmFilter      *calls.GameFilter
 	worldsSel      *views.WorldsSelection
+	storyFrom      ident.MessageID
 	missingGame    bool
 }
 
@@ -512,13 +582,13 @@ func (s *server) partRenderers() map[string]partRenderer {
 			showsStop := game != nil && reader.AutoplayStopShown(ctx, *game)
 			return s.Renderer.AutoplayControls(showsStop)
 		},
-		"story-log": onGame(func(ctx context.Context, reader *views.Reader, game ident.GameID) (string, error) {
-			view, err := reader.StoryLog(ctx, game)
-			if err != nil {
-				return "", err
+		"story-log": func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
+			if game == nil {
+				return "", nil
 			}
-			return s.Renderer.StoryLog(view)
-		}),
+			html, _, err := s.renderStoryLog(ctx, reader, *game, opts.storyFrom)
+			return html, err
+		},
 		"visual-sidebar": onGame(func(ctx context.Context, reader *views.Reader, game ident.GameID) (string, error) {
 			view, err := reader.Sidebar(ctx, game)
 			if err != nil {

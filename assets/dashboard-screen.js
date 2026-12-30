@@ -188,6 +188,7 @@ document.body.addEventListener("htmx:beforeSend", function (evt) {
           tabGame = answerGame;
           writeUrlGame(tabGame);
           clearStoryToken();
+          delete screenRoot.dataset.storyFrom;
         }
       }
       endRequest(element, config);
@@ -343,6 +344,7 @@ function visibleScreen() {
     gamesPage: screenRoot.dataset.gamesPage,
     llmGame: screenRoot.dataset.llmGame,
     worldsSelection: screenRoot.dataset.worldsSelection,
+    storyFrom: screenRoot.dataset.storyFrom,
     parts: parts,
     keys: parts.map(partKey),
   };
@@ -354,7 +356,8 @@ function sameScreenLook(asked, now) {
     asked.section === now.section &&
     asked.gamesPage === now.gamesPage &&
     asked.llmGame === now.llmGame &&
-    asked.worldsSelection === now.worldsSelection
+    asked.worldsSelection === now.worldsSelection &&
+    asked.storyFrom === now.storyFrom
   );
 }
 
@@ -372,6 +375,9 @@ async function loadScreen() {
     (asked.llmGame ? "&llm_game=" + encodeURIComponent(asked.llmGame) : "") +
     (asked.worldsSelection
       ? "&worlds_selection=" + encodeURIComponent(asked.worldsSelection)
+      : "") +
+    (hasStoryLog && asked.storyFrom
+      ? "&story_from=" + encodeURIComponent(asked.storyFrom)
       : "") +
     (sentStoryToken ? "&story_token=" + encodeURIComponent(sentStoryToken) : "") +
     partQuery(asked.parts);
@@ -397,7 +403,11 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   const previousGame = screenRoot.dataset.game;
   const nextGame = response.headers.get("X-Game") || "";
   const activeGameChanged = previousGame !== undefined && previousGame !== nextGame;
-  if (activeGameChanged) clearStoryToken();
+  const hadStoryFrom = activeGameChanged && screenRoot.dataset.storyFrom !== undefined;
+  if (activeGameChanged) {
+    clearStoryToken();
+    delete screenRoot.dataset.storyFrom;
+  }
   if (activeGameChanged && nextGame !== "") {
     if (typeof revertEdit === "function") revertEdit();
     document.querySelectorAll("#story-log [data-editing]").forEach((entry) => {
@@ -424,7 +434,8 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
     return tpl && !tpl.hasAttribute("data-unchanged");
   });
   const names = written.map((part) => part.dataset.part);
-  fireScreenEvent("screen:beforemorph", { parts: names });
+  const staleCrossGameStory = hadStoryFrom && nextGame !== "" && names.includes("story-log");
+  fireScreenEvent("screen:beforemorph", { parts: names, activeGameChanged: activeGameChanged });
   const plans = written.map((part) => planFocusAfterLoad(part));
   written.forEach((part) => {
     // A control whose route attribute was removed by the morph is missed by htmx.process(part) and would keep its old route.
@@ -435,8 +446,22 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
     });
     htmx.process(part);
   });
-  if (storyTpl && !storyUnchanged) {
-    storyToken = storyTpl.dataset.token || "";
+  if (!staleCrossGameStory) {
+    if (storyTpl && !storyUnchanged) {
+      storyToken = storyTpl.dataset.token || "";
+    }
+    if (names.includes("story-log")) {
+      const firstEntry = document.querySelector("#story-log .log-entry[data-id]");
+      if (firstEntry) {
+        const firstId = firstEntry.dataset.id;
+        if (!screenRoot.dataset.storyFrom || Number(firstId) < Number(screenRoot.dataset.storyFrom)) {
+          if (screenRoot.dataset.storyFrom) clearStoryToken();
+          screenRoot.dataset.storyFrom = firstId;
+        }
+      } else if (nextGame === "") {
+        delete screenRoot.dataset.storyFrom;
+      }
+    }
   }
   written.forEach((part, index) => applyFocusPlan(part, plans[index]));
   const hadLlmFilter = activeGameChanged && screenRoot.dataset.llmGame !== undefined;
@@ -467,7 +492,11 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   }
   fireScreenEvent("screen:loaded", { parts: names });
   resolveScreenWaiters(loadNumber);
-  if ((hadLlmFilter && names.includes("llm-messages")) || needFreshStoryLog) {
+  if (
+    (hadLlmFilter && names.includes("llm-messages")) ||
+    staleCrossGameStory ||
+    needFreshStoryLog
+  ) {
     forgetScreenStamp();
     askNow();
   }

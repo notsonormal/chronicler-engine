@@ -100,7 +100,7 @@ func TestHeaderNamesTheGameOrWhyItCannot(t *testing.T) {
 func TestStoryLogOfTheOpening(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	log, err := f.reader.StoryLog(context.Background(), f.game)
+	log, err := f.reader.StoryLog(context.Background(), f.game, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestStoryLogOpeningRetryHidesImagesAndControlsFollowLastMessage(t *testing.
 	}); err != nil {
 		t.Fatal(err)
 	}
-	log, err := reader.StoryLog(ctx, id)
+	log, err := reader.StoryLog(ctx, id, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestStoryLogShowsThePendingRowWhileAJobHoldsTheGame(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	f.engine.pending, f.engine.hasPend = "open the door", true
-	log, err := f.reader.StoryLog(context.Background(), f.game)
+	log, err := f.reader.StoryLog(context.Background(), f.game, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestStoryLogShowsThePendingRowWhileAJobHoldsTheGame(t *testing.T) {
 		t.Fatalf("%+v", log)
 	}
 	f.engine.pending, f.engine.hasPend = "", false
-	log, err = f.reader.StoryLog(context.Background(), f.game)
+	log, err = f.reader.StoryLog(context.Background(), f.game, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestStoryLogShowsThePendingRowWhileAJobHoldsTheGame(t *testing.T) {
 func TestStoryLogOfAnUnknownGameIsEmpty(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	log, err := f.reader.StoryLog(context.Background(), 99)
+	log, err := f.reader.StoryLog(context.Background(), 99, 0)
 	if err != nil || len(log.Entries) != 0 {
 		t.Fatalf("%+v %v", log, err)
 	}
@@ -248,7 +248,7 @@ func TestControlsAndStatusReflectBusyAndAutoplayStates(t *testing.T) {
 	if !f.reader.MoreActionsDisabled(ctx, f.game) || !f.reader.AutoplayStartDisabled(ctx, f.game) || f.reader.AutoplayStopShown(ctx, f.game) {
 		t.Fatal("before-narrator memory step should disable more-actions and autoplay-start")
 	}
-	log, err := f.reader.StoryLog(ctx, f.game)
+	log, err := f.reader.StoryLog(ctx, f.game, 0)
 	if err != nil || !log.WritesMemory {
 		t.Fatalf("expected WritesMemory=true during memory step: %+v err=%v", log, err)
 	}
@@ -256,7 +256,7 @@ func TestControlsAndStatusReflectBusyAndAutoplayStates(t *testing.T) {
 	f.engine.status[jid] = jobspec.Status{
 		State: jobspec.StatusThinking, Step: jobspec.StepWriteAhead, Label: jobspec.LabelMemory, Busy: true, SendHeld: false,
 	}
-	log, err = f.reader.StoryLog(ctx, f.game)
+	log, err = f.reader.StoryLog(ctx, f.game, 0)
 	if err != nil || !log.WritesMemory {
 		t.Fatalf("expected WritesMemory=true during write-ahead step: %+v err=%v", log, err)
 	}
@@ -492,5 +492,83 @@ func TestDebugStateShowsAnObjectiveThatTheStateLacksAsWaiting(t *testing.T) {
 
 	if want := []views.DebugObjective{{Key: "climb", State: "waiting"}}; !reflect.DeepEqual(dbg.Objectives, want) {
 		t.Errorf("objectives = %+v", dbg.Objectives)
+	}
+}
+
+func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	store, err := memstore.Open(ports.Options{Shipped: memstore.SampleShipped(), Clock: clock{}.Now})
+	memstore.WantOK(t, "open", err)
+	svc := games.New(store, clock{}, nil, nil)
+	g1, err := svc.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
+	memstore.WantOK(t, "create g1", err)
+	g2, err := svc.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
+	memstore.WantOK(t, "create g2", err)
+
+	opening, err := store.Story(ctx, g1)
+	memstore.WantOK(t, "opening", err)
+	state := opening[0].Swipes[0].State
+	// Interleave Messages in g2 so g1's Message IDs are non-contiguous.
+	for i := 2; i <= 120; i++ {
+		memstore.WantOK(t, "append g2", store.Update(ctx, g2, func(tx ports.GameTx) error {
+			_, err := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "other", State: state}})
+			return err
+		}))
+		memstore.WantOK(t, "append g1", store.Update(ctx, g1, func(tx ports.GameTx) error {
+			_, err := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "m", State: state}})
+			return err
+		}))
+	}
+	all, err := store.Story(ctx, g1)
+	memstore.WantOK(t, "all", err)
+	if len(all) != 120 {
+		t.Fatalf("len(all) = %d, want 120", len(all))
+	}
+
+	reader := views.NewReader(store, &stubEngine{})
+
+	// Default load: newest 50 (indices 70..119), EarlierFrom = all[20].ID, no WorldDescription.
+	v1, err := reader.StoryLog(ctx, g1, 0)
+	memstore.WantOK(t, "default", err)
+	if len(v1.Entries) != 50 || v1.Entries[0].ID != all[70].ID || v1.Entries[49].ID != all[119].ID {
+		t.Fatalf("default slice = len %d [%d..%d]", len(v1.Entries), v1.Entries[0].ID, v1.Entries[len(v1.Entries)-1].ID)
+	}
+	if !v1.HasEarlier || v1.EarlierFrom != all[20].ID || v1.WorldDescription != "" {
+		t.Fatalf("default earlier/desc = HasEarlier:%v EarlierFrom:%d (want %d) Desc:%q", v1.HasEarlier, v1.EarlierFrom, all[20].ID, v1.WorldDescription)
+	}
+
+	// Step back 50: indices 20..119 (100 entries), EarlierFrom = all[0].ID (only 20 remain).
+	v2, err := reader.StoryLog(ctx, g1, v1.EarlierFrom)
+	memstore.WantOK(t, "step1", err)
+	if len(v2.Entries) != 100 || v2.Entries[0].ID != all[20].ID {
+		t.Fatalf("step1 slice = len %d start %d", len(v2.Entries), v2.Entries[0].ID)
+	}
+	if !v2.HasEarlier || v2.EarlierFrom != all[0].ID || v2.WorldDescription != "" {
+		t.Fatalf("step1 earlier/desc = HasEarlier:%v EarlierFrom:%d (want %d) Desc:%q", v2.HasEarlier, v2.EarlierFrom, all[0].ID, v2.WorldDescription)
+	}
+
+	// Step back to opening: all 120 entries, HasEarlier=false, WorldDescription shown.
+	v3, err := reader.StoryLog(ctx, g1, v2.EarlierFrom)
+	memstore.WantOK(t, "step2", err)
+	if len(v3.Entries) != 120 || v3.Entries[0].ID != all[0].ID {
+		t.Fatalf("step2 slice = len %d start %d", len(v3.Entries), v3.Entries[0].ID)
+	}
+	if v3.HasEarlier || v3.EarlierFrom != 0 || v3.WorldDescription == "" {
+		t.Fatalf("step2 earlier/desc = HasEarlier:%v EarlierFrom:%d Desc:%q", v3.HasEarlier, v3.EarlierFrom, v3.WorldDescription)
+	}
+
+	// Past-end fromID clamps back to the newest 50.
+	vPast, err := reader.StoryLog(ctx, g1, all[119].ID+500)
+	memstore.WantOK(t, "past end", err)
+	if len(vPast.Entries) != 50 || vPast.Entries[0].ID != all[70].ID || !vPast.HasEarlier || vPast.EarlierFrom != all[20].ID {
+		t.Fatalf("past end = len %d start %d HasEarlier:%v EarlierFrom:%d", len(vPast.Entries), vPast.Entries[0].ID, vPast.HasEarlier, vPast.EarlierFrom)
+	}
+
+	// Gap fromID clamps forward to the first existing Message >= fromID.
+	vGap, err := reader.StoryLog(ctx, g1, all[20].ID-1)
+	memstore.WantOK(t, "gap", err)
+	if len(vGap.Entries) != 100 || vGap.Entries[0].ID != all[20].ID {
+		t.Fatalf("gap = len %d start %d (want %d)", len(vGap.Entries), vGap.Entries[0].ID, all[20].ID)
 	}
 }

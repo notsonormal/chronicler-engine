@@ -2,6 +2,7 @@
 {{$busy := .IsBusy}}
 {{$roomName := .CurrentRoomName}}
 {{$allowRoomChange := .AllowRoomChange}}
+{{if .HasEarlier}}<button type="button" class="load-earlier-btn" data-earlier-from="{{.EarlierFrom}}">Load earlier Messages</button>{{end}}
 {{if .WorldDescription}}<details class="world-description" id="world-description-{{.GameID}}" open data-keep="open"><summary>About this World</summary><div class="world-description-text">{{.WorldDescription}}</div></details>{{end}}
 {{range .Entries}}
 <div class="log-entry {{.LogType}}{{if .RoomHeader}} location{{end}}" id="entry-{{.ID}}" data-id="{{.ID}}" data-raw-text="{{.RawText}}">
