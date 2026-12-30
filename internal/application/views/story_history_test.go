@@ -3,6 +3,7 @@ package views_test
 import (
 	"context"
 	"fmt"
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"slices"
 	"strings"
 	"testing"
@@ -47,7 +48,7 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 		id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
 	steps := jobsteps.New(store, nil, clock{}, nil, nil)
-	reader := views.NewReader(store, eng).WithHistorySpace(steps)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithHistorySpace(steps)
 
 	var msgAdded, msgDeletedRoom, msgQuantFail ident.MessageID
 	memstore.WantOK(t, "seed messages", store.Update(ctx, id, func(tx ports.GameTx) error {
@@ -81,7 +82,10 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 		Name:    w.Map.Name,
 		Regions: []world.Region{{ID: "r_cellar", Name: "Cellar", Rooms: []world.Room{{ID: "cellar", Name: "Cellar"}}}},
 	}
-	memstore.WantOK(t, "SaveWorld", store.SaveWorld(ctx, w.WorldMeta))
+	memstore.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
+		stored.WorldMeta = w.WorldMeta
+		return nil
+	}))
 	memstore.WantOK(t, "DeleteCharacter", store.DeleteCharacter(ctx, "tower", "ghost_char"))
 
 	h, err := reader.StoryHistory(ctx, id, 1)
@@ -304,7 +308,7 @@ func TestStoryHistoryHandlesConcurrentAppendAndDeleteBetweenOutlineAndWindow(t *
 			})
 		},
 	}
-	hTrim, err := views.NewReader(appendStore, eng).StoryHistory(ctx, f.game, 2)
+	hTrim, err := views.NewReader(appendStore, catalogue.NewWorlds(appendStore), eng).StoryHistory(ctx, f.game, 2)
 	memstore.WantOK(t, "StoryHistory trim on append", err)
 	if hTrim.TotalMessages != 51 || hTrim.FirstIndex != 51 || hTrim.LastIndex != 51 || len(hTrim.Entries) != 1 {
 		t.Fatalf("trimmed page 2 = Total:%d First:%d Last:%d Entries:%d", hTrim.TotalMessages, hTrim.FirstIndex, hTrim.LastIndex, len(hTrim.Entries))
@@ -321,7 +325,7 @@ func TestStoryHistoryHandlesConcurrentAppendAndDeleteBetweenOutlineAndWindow(t *
 			})
 		},
 	}
-	hEmpty, err := views.NewReader(deleteStore, eng).StoryHistory(ctx, f.game, 2)
+	hEmpty, err := views.NewReader(deleteStore, catalogue.NewWorlds(deleteStore), eng).StoryHistory(ctx, f.game, 2)
 	memstore.WantOK(t, "StoryHistory empty page on delete", err)
 	if hEmpty.FirstIndex != 0 || hEmpty.LastIndex != 0 || len(hEmpty.Entries) != 0 {
 		t.Fatalf("deleted page 2 = First:%d Last:%d Entries:%d, want 0/0/0", hEmpty.FirstIndex, hEmpty.LastIndex, len(hEmpty.Entries))

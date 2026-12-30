@@ -198,7 +198,6 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 	store := openTestStore(t, sh)
 	chars := catalogue.NewCharacters(store)
 	personas := catalogue.NewPersonas(store)
-	triggers := catalogue.NewTriggers(store)
 	images := catalogue.NewImages(store)
 
 	if err := chars.Delete(ctx, "harbor", "aria"); err != nil {
@@ -236,14 +235,6 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 	}
 	if err := personas.Delete(ctx, "", "drifter"); !errors.Is(err, errtext.ErrInUse) || !strings.Contains(err.Error(), "Drifter Quest") {
 		t.Fatalf("personas.Delete in use err = %v", err)
-	}
-
-	nextTriggers := []world.Trigger{{Key: "t2", RoomID: "gate"}}
-	if err := triggers.Save(ctx, "keep", nextTriggers); err != nil {
-		t.Fatal(err)
-	}
-	if w, err := store.World(ctx, "keep"); err != nil || len(w.Triggers) != 1 || w.Triggers[0].Key != "t2" {
-		t.Fatalf("Triggers = (%+v, %v)", w.Triggers, err)
 	}
 
 	payload := []byte("png-bytes")

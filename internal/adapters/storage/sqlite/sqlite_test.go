@@ -62,44 +62,6 @@ func TestSQLiteTargetedFixes(t *testing.T) {
 		}
 	})
 
-	t.Run("surgical_world_updates_preserve_unrelated_columns", func(t *testing.T) {
-		dir := t.TempDir()
-		dbPath := filepath.Join(dir, "world.db")
-		st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-		memstore.WantOK(t, "OpenSQLite", err)
-		t.Cleanup(func() { _ = st.Close() })
-
-		meta := memstore.ShippedWorldAlpha().WorldMeta
-		meta.Name = "Initial"
-		memstore.WantOK(t, "SaveWorld initial", st.SaveWorld(ctx, meta))
-
-		raw, err := sql.Open("sqlite", dbPath)
-		memstore.WantOK(t, "open raw sqlite", err)
-		t.Cleanup(func() { _ = raw.Close() })
-
-		const trigSentinel = `[{"key":"raw-keep","character_id":"aria","repeat":false,"room_id":"","region_id":"","loads":{"characters":[],"lore":[]},"objective":""}]`
-		_, err = raw.ExecContext(ctx, "UPDATE worlds SET triggers=? WHERE world_key='alpha'", trigSentinel)
-		memstore.WantOK(t, "inject triggers sentinel", err)
-
-		meta.Name = "Renamed"
-		memstore.WantOK(t, "SaveWorld rename", st.SaveWorld(ctx, meta))
-		var gotTrig, gotName string
-		memstore.WantOK(t, "read triggers after SaveWorld", raw.QueryRowContext(ctx, "SELECT triggers, name FROM worlds WHERE world_key='alpha'").Scan(&gotTrig, &gotName))
-		if gotTrig != trigSentinel || gotName != "Renamed" {
-			t.Fatalf("SaveWorld overwrote triggers: name=%q triggers=%s", gotName, gotTrig)
-		}
-
-		const mapSentinel = `{"id":"raw-map","name":"Keep","regions":[]}`
-		_, err = raw.ExecContext(ctx, "UPDATE worlds SET map_json=? WHERE world_key='alpha'", mapSentinel)
-		memstore.WantOK(t, "inject map sentinel", err)
-		memstore.WantOK(t, "SaveTriggers", st.SaveTriggers(ctx, "alpha", nil))
-		var gotMap string
-		memstore.WantOK(t, "read map after SaveTriggers", raw.QueryRowContext(ctx, "SELECT map_json FROM worlds WHERE world_key='alpha'").Scan(&gotMap))
-		if gotMap != mapSentinel {
-			t.Fatalf("SaveTriggers overwrote map_json: %s", gotMap)
-		}
-	})
-
 	t.Run("first_match_default_scenario_id", func(t *testing.T) {
 		shipped := memstore.DefaultShipped()
 		w := shipped.Worlds[0]
@@ -188,7 +150,7 @@ VALUES(?, 'character', 'a', 'role', '', '', 0, '', '', '2026-01-01T00:00:00.0000
 		memstore.WantOK(t, "OpenSQLite", err)
 		t.Cleanup(func() { _ = st.Close() })
 
-		memstore.WantOK(t, "SaveWorld empty", st.SaveWorld(ctx, world.WorldMeta{Key: "empty", Name: "Empty"}))
+		memstore.WantOK(t, "CreateWorld empty", st.CreateWorld(ctx, world.WorldMeta{Key: "empty", Name: "Empty"}))
 		w, err := st.World(ctx, "empty")
 		memstore.WantOK(t, "World empty", err)
 		if w.Scenarios == nil || w.Map.Regions == nil ||
@@ -420,7 +382,7 @@ func TestMigration12AddsSwipeStartPremiseAndPersistsWorldAndSwipe(t *testing.T) 
 			StartPremise: "{{user}} arrived alone.", Characters: []ident.CharacterID{},
 		}},
 	}
-	memstore.WantOK(t, "SaveWorld", st.SaveWorld(ctx, wMeta))
+	memstore.WantOK(t, "CreateWorld", st.CreateWorld(ctx, wMeta))
 	memstore.WantOK(t, "SavePersona", st.SavePersona(ctx, world.Persona{Key: "p_prem", WorldKey: "prem_world", CardSheet: world.CardSheet{Name: "Julian"}}))
 
 	gid, err := st.CreateGame(ctx, story.NewGame{

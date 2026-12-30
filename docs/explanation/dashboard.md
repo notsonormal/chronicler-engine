@@ -21,7 +21,7 @@ The costs:
 
 A `POST` request answers a status code and the `X-Revision` header after its commit. Only `GET /screen` writes into a screen part, so every part has one writer and one shape. The page closes a dialog, shows a confirmation, or clears the Action input only after `GET /screen` shows that revision stamp (or a newer server id after a restart). Confirmation and screen then always agree. The cost is one extra `GET /changes` and `GET /screen` round-trip after each mutation.
 
-Three kinds of `POST` return content instead of an empty outcome because the engine stores no record of them or must re-render an in-progress form: `POST /action/check` (the text-check preview), the Connection test routes (`POST /connections/test` and `POST /connections/{id}/test`), and `409` conflict answers (`X-Chronicler-Card-Conflict: 1`) on the Game Character routes (`POST /game/characters/save`, `POST /game/characters/reset`, `POST /game/characters/card-change`). The first two write into targets outside every `[data-part]`, and card-conflict answers re-render `#edit-dialog-body` with the current text beside the player's draft.
+Four kinds of `POST` return content instead of an empty outcome because the engine stores no record of them or must re-render an in-progress form: `POST /action/check` (the text-check preview), the Connection test routes (`POST /connections/test` and `POST /connections/{id}/test`), `409` conflict answers (`X-Chronicler-Card-Conflict: 1`) on the Game Character routes (`POST /game/characters/save`, `POST /game/characters/reset`, `POST /game/characters/card-change`), and the edits of a story, which say what else they changed. The checks, the tests and the story edits write into targets outside every `[data-part]`, and card-conflict answers re-render `#edit-dialog-body` with the current text beside the player's draft.
 
 ### Five outcomes
 
@@ -66,7 +66,7 @@ Most scripts never write `disabled`, so every screen load restores the true serv
 - The New Game dialog disables Persona selection and submit when the chosen World has no compatible Persona.
 - The per-Game Character/Persona card dialog updates Relationship controls via `syncGamePartnerControls` in `assets/dashboard-card-editor.js`, disabling already-chosen partner options and the Add relationship button when no unused partner remains.
 
-The cost is that CSS-only busy indication on ordinary in-flight controls sends no separate signal to assistive technology; duplicate submits on the same form are dropped by HTMX (`hx-sync="this:drop"`), and the engine refuses concurrent conflicting sends.
+The cost is that CSS-only busy indication on ordinary in-flight controls sends no separate signal to assistive technology; duplicate submits on the same form are dropped by HTMX (`hx-sync="this:drop"`), the saves of the story editor wait for each other in a queue so that none is lost, and the engine refuses concurrent conflicting sends.
 
 ### The write of Story memory shows beside the story
 
@@ -74,9 +74,11 @@ Write ahead runs after new Narration text is already visible, keeping the Game b
 
 ### A draft lives outside the screen
 
-Forms awaiting Save open in one modal `<dialog>` (`#edit-dialog`) outside every screen part. Screen loads never collide with typed form fields, and the page needs no field-dirty tracking. The Action input, Autoplay form, and Rewrite request form sit in the shell for the same reason. The cost is that a modal dialog shows a snapshot from when it opened, and the last Save wins.
+Forms awaiting Save open in one modal `<dialog>` (`#edit-dialog`) outside every screen part. Screen loads never collide with typed form fields, and the page needs no field-dirty tracking for them. The Action input, Autoplay form, and Rewrite request form sit in the shell for the same reason. The cost is that a modal dialog shows a snapshot from when it opened, and the last Save wins.
 
-The inline Message edit is the single draft inside a screen part, kept beside the story text it modifies. Its trade-off is a small set of dedicated rules:
+The story editor has no Save button: a text saves when the person leaves its field. Until the engine has it, the form (`data-keeps-typing`) carries `data-editing`, so a screen load leaves it alone.
+
+The inline Message edit is the other draft inside a screen part, kept beside the story text it modifies. Its trade-off is a small set of dedicated rules:
 
 - Idiomorph skips any node carrying `data-editing`.
 - The edit lock and click guard block controls that could mutate the story under the draft.

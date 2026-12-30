@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -16,14 +17,16 @@ type WorldDetails struct {
 	Characters []world.Character
 }
 
+// Worlds makes every edit of a stored World, so that Undo can take each of them back.
 type Worlds struct {
 	store        ports.Store
+	past         *pastVersions
 	codec        WorldFileCodec
 	staticImages StaticImageReader
 }
 
 func NewWorlds(store ports.Store) *Worlds {
-	return &Worlds{store: store}
+	return &Worlds{store: store, past: newPastVersions()}
 }
 
 func (s *Worlds) WithWorldFiles(codec WorldFileCodec, staticImages StaticImageReader) *Worlds {
@@ -90,27 +93,26 @@ func (s *Worlds) Create(ctx context.Context, meta world.WorldMeta) error {
 
 // Preserves Triggers, Lorebook, Objectives, and any still-present DefaultScenarioID.
 func (s *Worlds) Update(ctx context.Context, key ident.WorldKey, meta world.WorldMeta) error {
-	existing, err := s.Get(ctx, key)
-	if err != nil {
-		return err
-	}
-	meta.Key = key
-	meta.DefaultScenarioID = ""
-	if existing.DefaultScenarioID != "" {
-		for _, sc := range meta.Scenarios {
-			if sc.ID == existing.DefaultScenarioID {
-				meta.DefaultScenarioID = existing.DefaultScenarioID
-				break
-			}
+	return s.edit(ctx, key, func(w *world.World) error {
+		meta.Key = key
+		meta.DefaultScenarioID = ""
+		if slices.ContainsFunc(meta.Scenarios, func(sc world.Scenario) bool { return sc.ID == w.DefaultScenarioID }) {
+			meta.DefaultScenarioID = w.DefaultScenarioID
 		}
-	}
-	return s.store.SaveWorld(ctx, meta)
+		w.WorldMeta = meta
+		return nil
+	})
 }
 
 // An unknown key is a no-op. When Games still use the World, the returned error wraps
 // errtext.ErrInUse.
 func (s *Worlds) Delete(ctx context.Context, key ident.WorldKey) error {
+	s.past.editing.Lock()
+	defer s.past.editing.Unlock()
 	err := s.store.DeleteWorld(ctx, key)
+	if err == nil {
+		s.past.forget(key)
+	}
 	if err == nil || errors.Is(err, errtext.ErrNotFound) {
 		return nil
 	}

@@ -1168,7 +1168,7 @@ func TestDraftUseClearsStateAndRecordsLoreAndTrigger(t *testing.T) {
 			StartPremise: "The bell hangs above.",
 		}}
 		w.Key = "alpha-prem"
-		memstore.WantOK(t, "SaveWorld", env.store.SaveWorld(ctx, w.WorldMeta))
+		memstore.WantOK(t, "CreateWorld", env.store.CreateWorld(ctx, w.WorldMeta))
 		memstore.WantOK(t, "SavePersona", env.store.SavePersona(ctx, world.Persona{Key: "p-prem", WorldKey: "alpha-prem", CardSheet: world.CardSheet{Name: "Hero"}}))
 		gid, err := env.store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha-prem", PersonaKey: "p-prem", Name: "g-prem", DisplayName: "Prem", Settings: memstore.SampleGameSettings(),

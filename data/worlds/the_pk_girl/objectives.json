@@ -1,6 +1,7 @@
 [
     {
         "key": "an_evening_at_the_mall",
+        "name": "An evening at the mall",
         "direction": "It is an ordinary summer evening, and Majesty Mall is busy and warm. Laurie, Monika, and Cassie have a table in the ice cream parlor at Heavenly 21. They giggle among themselves and sometimes glance at {{user}}, but keep to their own table; if he speaks to them, they answer briefly. For now the evening stays peaceful: wherever {{user}} goes, the three are safe and cheerful over their ice cream.",
         "done_by": "cassie_taken",
         "needs": [],
@@ -8,6 +9,7 @@
     },
     {
         "key": "the_helicopter",
+        "name": "The helicopter",
         "direction": "A white helicopter has landed at the far end of the mall's parking lot, and its rotors are turning. The two men have Cassie there. It is still on the ground, and it stays there until {{user}} comes out to the lot. When he comes out, he sees the helicopter and the men with the whole lot between him and them: stop there. Laurie pulls him that way, and her friend comes along. If {{user}} was away from the mall when the men took Cassie, the helicopter has landed on open ground near him instead. There he comes too late: it lifts off with Cassie and both men before he can reach it, and flies west toward Langston Bridge. Laurie begs him to follow it on his motorcycle, which seats two, and her friend stays behind and calls: \"Be careful, Laurie!\" The friend is Monika, but {{user}} does not learn her name until someone says it.",
         "done_when": "The white helicopter has left with Cassie on board, or {{user}} is already on the way to Langston Bridge or past it.",
         "needs": [
@@ -18,6 +20,7 @@
     },
     {
         "key": "the_chase",
+        "name": "The chase",
         "direction": "The white helicopter is flying west toward Langston Bridge with Cassie and both men on board, and Laurie is frantic to follow it on {{user}}'s motorcycle. It seats two: Laurie rides behind him, and her friend has stayed behind and goes home. On the way they keep the helicopter in sight, too far ahead to catch. Near the bridge, {{user}} sees it come down behind a large grey office building. When he stops in the street in front of the building, the men have already taken Cassie inside: he does not see them go in. The friend is Monika, but {{user}} does not learn her name until someone says it.",
         "done_when": "Since the helicopter left with Cassie, {{user}} has reached Langston Bridge or the grey office building near it, or has already gone past them.",
         "needs": [
@@ -30,6 +33,7 @@
     },
     {
         "key": "the_small_window",
+        "name": "The small window",
         "direction": "The white helicopter came down behind the grey office building across from the bar, and the men have taken Cassie inside. The building is locked up and watched from inside, and walls and a fence close off the yard behind it: from the street, only the tail of the helicopter shows. Laurie refuses to let {{user}} go in alone for her sister and insists on coming right behind {{user}}. In the alley on the east side, a small, unguarded window sits just above a dumpster.",
         "done_when": "{{user}} has got into the grey building.",
         "needs": [
@@ -42,6 +46,7 @@
     },
     {
         "key": "the_run",
+        "name": "The run",
         "direction": "The grey building is on alert, and armed guards are after them. Cassie is somewhere below. Laurie fights panic as she looks for a way down to her sister.",
         "done_when": "{{user}} has reached the cellar where Cassie is held, whether by escaping down to it or by being hauled down by guards.",
         "needs": [
@@ -53,6 +58,7 @@
     },
     {
         "key": "the_rescue",
+        "name": "The rescue",
         "direction": "Three hired men in dark raincoats hold Cassie captive in the cellar, growing rough and impatient. Laurie's fear for her sister is near the breaking point, and keeping their PK power hidden may no longer save Cassie.",
         "done_when": "Cassie is free from the kidnappers in the grey building.",
         "needs": [
@@ -64,6 +70,7 @@
     },
     {
         "key": "away_from_the_grey_building",
+        "name": "Away from the grey building",
         "direction": "Cassie is shaking and desperate to leave, and Laurie, bruised from the cellar, fears more men are already on their way. Monika's house is the only place Laurie trusts. If PK broke into the open during the rescue, the shock of being seen hangs heavily between the sisters and {{user}}; if it did not, PK stays unmentioned.",
         "done_when": "Laurie and Cassie are with {{user}} at Monika's house.",
         "needs": [
@@ -77,6 +84,7 @@
     },
     {
         "key": "monikas_house",
+        "name": "Monika's house",
         "direction": "Monika is worried sick over her friends and guilty about bringing Cassie to the parlor, eager to shelter everyone and ask nothing that can wait. The night is late and everyone is worn out. If {{user}} clearly witnessed PK earlier and has not heard an explanation yet, the unspoken secret hangs in the quiet room; if he did not, PK stays unmentioned.",
         "done_when": "The night has passed and the second day has begun.",
         "needs": [
@@ -89,6 +97,7 @@
     },
     {
         "key": "ethan_and_rosa",
+        "name": "Ask Ethan for help",
         "direction": "Laurie wants her old friend Ethan, a hacker, to look into the men who took Cassie. He finds a way into R.O.S.A.'s network, but the password can take him all day, so he sends visitors off until later.",
         "done_when": "Ethan has started to search for the people who took Cassie.",
         "needs": [
@@ -102,6 +111,7 @@
     },
     {
         "key": "the_plaza",
+        "name": "The plaza",
         "direction": "The plaza district is the busiest part of the city, and somebody there may know something about the men who took Cassie. Waiting at Monika's house brings no answers. Cassie would love to come along, and knows that she should not.",
         "done_when": "{{user}} has been to the plaza district on the second day and has left it again.",
         "needs": [
@@ -117,6 +127,7 @@
     },
     {
         "key": "home_for_dinner",
+        "name": "Home for dinner",
         "direction": "The afternoon is running out. Monika is cooking dinner at her house and wants nobody missing at her table. Laurie wants to hear how the day went. Cassie is bored of staying in.",
         "done_when": "Night has fallen on the second day, and dinner at Monika's house is over for {{user}}, eaten or missed.",
         "needs": [
@@ -130,6 +141,7 @@
     },
     {
         "key": "the_night_meeting",
+        "name": "The night meeting",
         "direction": "It is the night after the second day, and Monika's house goes to bed. If Katryn asked {{user}} to meet her, she expects him inside the front gate of Gammex Industrial after dark. Ethan is still at his computer on the search for the men who took Cassie, and keeps calling Laurie about some \"breakthrough\". She means to go over to him alone, before dawn, while everyone else still sleeps. R.O.S.A. has noticed his search, and comes to his den for her at dawn. If {{user}} is at her side there, she is taken in front of him.",
         "done_when": "The third day has dawned, and Laurie is no longer with {{user}}: she is at Ethan's den without {{user}}, or she has been taken.",
         "needs": [
@@ -141,6 +153,7 @@
     },
     {
         "key": "the_empty_chair",
+        "name": "The empty chair",
         "direction": "The third day is dawning. Laurie was taken from Ethan's den, and Ethan was hurt. If {{user}} was not there, he does not know it yet: Ethan called her in the night about some \"breakthrough\", and she left for his den alone before anyone was awake. She is not at Monika's house, and nobody at Ethan's answers the phone. Something is badly wrong there, while Monika and Cassie remain worn out and uneasy back at the house.",
         "done_when": "{{user}} has learned that Laurie was taken.",
         "needs": [
@@ -153,6 +166,7 @@
     },
     {
         "key": "where_is_the_base",
+        "name": "Where is the base",
         "direction": "Laurie is in R.O.S.A.'s hands, Ethan is hurt and desperate for {{user}} to find her, and nobody around them knows where the hidden base lies. Only the umbrella seller walking the plaza district knows the way, and he answers nothing for free.",
         "done_when": "{{user}} has learned how to reach R.O.S.A.'s base.",
         "needs": [
@@ -165,6 +179,7 @@
     },
     {
         "key": "the_valley_road",
+        "name": "The valley road",
         "direction": "Time is running against Laurie while Cassie and Monika wait frightened at the house. R.O.S.A.'s hidden base waits past the valley road, east through a narrow pass between the mountains.",
         "done_when": "{{user}} has got inside R.O.S.A.'s base.",
         "needs": [
@@ -178,6 +193,7 @@
     },
     {
         "key": "the_empty_complex",
+        "name": "The empty complex",
         "direction": "The complex is unnaturally empty, the staff fleeing in haste, and the entrance feels far too open. Katryn is watching from inside and holds her own agenda, while Laurie is held captive somewhere deeper in the building.",
         "done_when": "{{user}} has found Laurie held captive in the base.",
         "needs": [
@@ -189,6 +205,7 @@
     },
     {
         "key": "the_switch",
+        "name": "The switch",
         "direction": "Laurie is trapped behind the forcefield, urging {{user}} to hurry and get her out. Only the switch in the control room drops the barrier, and Chadwick, left in charge while his leader is away, is determined to stop {{user}} from reaching it.",
         "done_when": "The forcefield is down and Laurie is free.",
         "needs": [
@@ -201,6 +218,7 @@
     },
     {
         "key": "the_roof",
+        "name": "The roof",
         "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good.",
         "done_when": "Octal is beaten or gone.",
         "needs": [
@@ -213,6 +231,7 @@
     },
     {
         "key": "the_sunset",
+        "name": "The sunset",
         "direction": "Octal is beaten or gone, and the danger over the silo has finally lifted. If Octal is still present rather than gone or locked below, he is bloody, beaten, and humiliated, the penalty for his crimes paid in part; if Dustin lies on the roof, blood and bruises cover much of his face and body, his eyes and lips closed, his chest moving up and down in tune with his breathing. The low sun stains the valley crimson, leaving Laurie and {{user}} a quiet moment to watch it go down before they head home together: Laurie stays at {{user}}'s side after the roof, and Cassie and Monika wait for them both.",
         "done_when": "{{user}} and Laurie have watched the sun set from the silo.",
         "needs": [

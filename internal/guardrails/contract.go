@@ -65,6 +65,16 @@ func DefaultFormContracts() []FormContract {
 			"UploadFieldName": {ViewFunc: "BuildCardPortraitTab", Struct: "CardPortraitSlot", Field: "UploadFieldName"},
 		}
 	}
+	// Each field of the story editor is a form of its own, so it posts a part of what updateObjective reads.
+	objectiveField := func(form string, posts ...string) FormContract {
+		others := slices.DeleteFunc([]string{"name", "direction", "done_by", "done_when", "place", "add_need", "remove_need", "add_material", "remove_material"},
+			func(field string) bool { return slices.Contains(posts, field) })
+		return FormContract{
+			File:     tmpl + "story_editor.html",
+			Marker:   `id="story-` + form + `-{{.Key}}"`,
+			Handlers: []HandlerContract{{Func: "updateObjective", OptionalHandlerFields: others}},
+		}
+	}
 	return []FormContract{
 		{
 			File:     "assets/index.html",
@@ -210,6 +220,20 @@ func DefaultFormContracts() []FormContract {
 				{Func: "createTrigger"},
 				{Func: "updateTrigger", IgnoredFormFields: []string{"key"}},
 			},
+		},
+		objectiveField("name", "name"),
+		objectiveField("direction", "direction"),
+		objectiveField("ending", "done_by"),
+		objectiveField("done", "done_when"),
+		objectiveField("place", "place"),
+		objectiveField("needs", "remove_need"),
+		objectiveField("material", "remove_material"),
+		objectiveField("add-needs", "add_need"),
+		objectiveField("add-material", "add_material"),
+		{
+			File:     tmpl + "story_editor.html",
+			Marker:   `hx-post="{{.FormAction}}"`,
+			Handlers: []HandlerContract{{Func: "createObjective"}},
 		},
 		{
 			File:   tmpl + "prompt_presets.html",

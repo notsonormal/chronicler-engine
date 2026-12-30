@@ -104,7 +104,7 @@ func (s *memStore) CreateWorld(_ context.Context, meta world.WorldMeta) error {
 			Lorebook:   world.Lorebook{CharacterModes: []world.CharacterLoadRule{}, Entries: []world.LoreEntry{}},
 			Objectives: []world.Objective{},
 		}
-		add := worldBytes(newW)
+		add := newW.Bytes()
 		if err := s.checkLimitLocked(add); err != nil {
 			return false, err
 		}
@@ -114,76 +114,33 @@ func (s *memStore) CreateWorld(_ context.Context, meta world.WorldMeta) error {
 	})
 }
 
-func (s *memStore) SaveWorld(_ context.Context, meta world.WorldMeta) error {
-	if meta.Key == "" {
-		return bad("world key is empty")
-	}
-	cp := meta.Clone()
+func (s *memStore) UpdateWorld(_ context.Context, key ident.WorldKey, edit func(*world.World) error) error {
 	return s.writeStory(func() (bool, error) {
-		if s.tombstones[tombKey{"world", "", string(cp.Key)}] {
-			return false, fmt.Errorf("%w: world %q", errtext.ErrKeyReserved, cp.Key)
-		}
-		if cur, ok := s.worlds[cp.Key]; ok {
-			oldBytes := worldBytes(cur)
-			oldRefs := world.UploadedImageRefs(cur)
-			cur.WorldMeta = cp
-			newBytes := worldBytes(cur)
-			if err := s.checkLimitLocked(newBytes - oldBytes); err != nil {
-				return false, err
-			}
-			s.worlds[cp.Key] = cur
-			s.worldsBytes += newBytes - oldBytes
-			s.gcImagesLocked(oldRefs)
-			return true, nil
-		}
-		var base world.World
-		if sw, shipped := s.shippedWorlds[cp.Key]; shipped {
-			base = sw.Clone()
-		} else {
-			base = world.World{
-				Triggers:   []world.Trigger{},
-				Lorebook:   world.Lorebook{CharacterModes: []world.CharacterLoadRule{}, Entries: []world.LoreEntry{}},
-				Objectives: []world.Objective{},
-			}
-		}
-		base.WorldMeta = cp
-		add := worldBytes(base)
-		if err := s.checkLimitLocked(add); err != nil {
-			return false, err
-		}
-		s.worlds[cp.Key] = base
-		s.worldsBytes += add
-		return true, nil
-	})
-}
-
-func (s *memStore) SaveTriggers(_ context.Context, key ident.WorldKey, triggers []world.Trigger) error {
-	cp := make([]world.Trigger, len(triggers))
-	for i, tr := range triggers {
-		cp[i] = tr.Clone()
-	}
-	return s.write(func() (bool, error) {
 		if s.tombstones[tombKey{"world", "", string(key)}] {
 			return false, fmt.Errorf("%w: world %q", errtext.ErrKeyReserved, key)
 		}
-		cur, ok := s.worlds[key]
-		var oldBytes int64
-		if ok {
-			oldBytes = worldBytes(cur)
-		} else {
-			shipped, has := s.shippedWorlds[key]
-			if !has {
-				return false, &ports.ReadError{Record: failure.RecordWorld, Err: errtext.ErrNotFound}
-			}
-			cur = shipped.Clone()
-		}
-		cur.Triggers = cp
-		newBytes := worldBytes(cur)
-		if err := s.checkLimitLocked(newBytes - oldBytes); err != nil {
+		w, err := s.worldLocked(key)
+		if err != nil {
 			return false, err
 		}
-		s.worlds[key] = cur
-		s.worldsBytes += newBytes - oldBytes
+		images := world.UploadedImageRefs(w)
+		if err := edit(&w); err != nil {
+			return false, err
+		}
+		if w.Key != key {
+			return false, bad("an edit cannot change the world key")
+		}
+		w.Characters = nil
+		add := w.Bytes()
+		if stored, ok := s.worlds[key]; ok {
+			add -= stored.Bytes()
+		}
+		if err := s.checkLimitLocked(add); err != nil {
+			return false, err
+		}
+		s.worlds[key] = w.Clone()
+		s.worldsBytes += add
+		s.gcImagesLocked(images)
 		return true, nil
 	})
 }
@@ -238,7 +195,7 @@ func (s *memStore) ImportWorld(_ context.Context, imp ports.WorldImport) error {
 				return false, err
 			}
 		}
-		addBytes := worldBytes(wCopy)
+		addBytes := wCopy.Bytes()
 		for _, ch := range charsCopy {
 			addBytes += charBytes(ch)
 		}
@@ -255,7 +212,7 @@ func (s *memStore) ImportWorld(_ context.Context, imp ports.WorldImport) error {
 		}
 		s.putImportedImagesLocked(imgsCopy)
 		s.worlds[wCopy.Key] = wCopy
-		s.worldsBytes += worldBytes(wCopy)
+		s.worldsBytes += wCopy.Bytes()
 		for _, ch := range charsCopy {
 			s.chars[charKey{wCopy.Key, ch.ID}] = ch
 			s.charsBytes += charBytes(ch)
@@ -279,7 +236,7 @@ func (s *memStore) DeleteWorld(_ context.Context, key ident.WorldKey) error {
 		var refs []string
 		if w, ok := s.worlds[key]; ok {
 			refs = append(refs, world.UploadedImageRefs(w)...)
-			s.worldsBytes -= worldBytes(w)
+			s.worldsBytes -= w.Bytes()
 		}
 		for ck, ch := range s.chars {
 			if ck.world == key {

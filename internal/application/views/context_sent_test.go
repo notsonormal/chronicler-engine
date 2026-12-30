@@ -3,6 +3,7 @@ package views_test
 import (
 	"context"
 	"encoding/json"
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"strconv"
 	"strings"
 	"testing"
@@ -86,7 +87,7 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 			}}
-			reader := views.NewReader(store, eng).WithNextPrompt(steps)
+			reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps)
 
 			nextBefore, err := steps.NextNarratorPrompt(ctx, id, "")
 			if err != nil {
@@ -275,7 +276,7 @@ func TestContextSentObjectiveLoreWithAndWithoutClosingTagDoesNotFalselyFlagChang
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 			}}
-			reader := views.NewReader(store, eng).WithNextPrompt(steps)
+			reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps)
 
 			nextBefore, err := steps.NextNarratorPrompt(ctx, id, "")
 			if err != nil {
@@ -348,7 +349,10 @@ func TestContextSentObjectiveLoreWithAndWithoutClosingTagDoesNotFalselyFlagChang
 			w, err := store.World(ctx, "tower")
 			memstore.WantOK(t, "World", err)
 			w.Objectives[0].Material = []ident.LoreKey{"iron_key", "brass_lamp"}
-			memstore.WantOK(t, "SaveWorld", store.SaveWorld(ctx, w.WorldMeta))
+			memstore.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
+				stored.WorldMeta = w.WorldMeta
+				return nil
+			}))
 
 			sent, err := reader.ContextSent(ctx, id, false)
 			memstore.WantOK(t, "ContextSent", err)
@@ -460,7 +464,7 @@ func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		g2: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	reader := views.NewReader(store, eng).WithNextPrompt(steps)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps)
 
 	next, err := steps.NextNarratorPrompt(ctx, g2, "")
 	memstore.WantOK(t, "NextNarratorPrompt", err)
