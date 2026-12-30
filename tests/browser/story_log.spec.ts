@@ -1768,7 +1768,8 @@ test("scrolling to the bottom while editing re-pins the log across Cancel and Sa
   await expect.poll(async () => (await readScroll(page)).bottomGap).toBeLessThanOrEqual(8);
   await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
 
-  await page.locator("[data-editing] .cancel-btn").click();
+  // A click scrolls up to the Cancel button first, which can release the log from its end.
+  await page.locator("#edit-textarea").press("Escape");
   await expect(page.locator("#edit-textarea")).toHaveCount(0);
   await expect.poll(async () => (await readScroll(page)).bottomGap, "Cancel keeps pinned bottom").toBeLessThanOrEqual(8);
   await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
