@@ -36,8 +36,13 @@
 </div>
 {{end}}
 </section>
+<div class="sidebar-characters">
+<div class="sidebar-characters-bar">
+<button type="button" class="btn-cyan sidebar-characters-btn" id="sidebar-characters-btn" hx-get="/fragment/game/characters" hx-target="#edit-dialog-body">Characters</button>
+</div>
 <div class="character-portraits" style="--people:{{.PortraitCount}};--rows:{{.PortraitRows}}">
-{{range .Characters}}<div class="image-container character-portrait"><img src="{{.Image}}" alt="{{.Name}}" /><div class="image-label" aria-hidden="true" title="{{.Name}}">{{.Name}}</div></div>{{end}}
+{{range .Characters}}<button type="button" class="image-container character-portrait" id="sidebar-portrait-{{.ID}}" hx-get="/fragment/game/characters/{{.ID}}" hx-target="#edit-dialog-body"><img src="{{.Image}}" alt="{{.Name}}" /><div class="image-label" aria-hidden="true" title="{{.Name}}">{{.Name}}</div></button>{{end}}
+</div>
 </div>
 </div>
 {{end}}

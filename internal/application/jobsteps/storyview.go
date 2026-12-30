@@ -87,8 +87,13 @@ func (v storyView) narration() prompt.Narration {
 
 func (v storyView) vars() preset.Vars {
 	persona := v.persona
-	if len(v.players) > 0 {
-		persona = overlayCards(v.world.Characters, v.persona, nil, v.players, nil).Persona
+	if len(v.cards) > 0 || len(v.players) > 0 {
+		var cut *ident.MessageID
+		if firstUncovered := story.FirstUncovered(v.memory, v.rows); firstUncovered < len(v.rows) {
+			id := v.rows[firstUncovered].ID
+			cut = &id
+		}
+		persona = overlayCards(v.world.Characters, v.persona, v.cards, v.players, cut).Persona
 	}
 	vars := preset.NewVars(persona.Name)
 	vars.PersonaDescription = persona.Description

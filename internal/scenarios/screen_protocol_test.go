@@ -141,6 +141,9 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/personas/{key}", "/personas/missing", nil},
 		{"/personas/{key}/delete", "/personas/missing/delete", nil},
 		{"/personas/{key}/copy", "/personas/missing/copy", nil},
+		{"/game/characters/save", "/game/characters/save", url.Values{"target_kind": {"character"}, "target_id": {"ann"}}},
+		{"/game/characters/reset", "/game/characters/reset", url.Values{"target_kind": {"character"}, "target_id": {"ann"}, "field": {"scenario"}}},
+		{"/game/characters/card-change", "/game/characters/card-change", nil},
 	} {
 		rec := a.Post(tc.uri, tc.form)
 		if got := rec.Header().Get("X-Revision"); !stampRe.MatchString(got) {
@@ -181,6 +184,9 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/rewrite/show", "/rewrite/show", url.Values{"message": {fmt.Sprint(bLast)}, "draft": {"999"}}},
 		{"/rewrite/use", "/rewrite/use", url.Values{"message": {fmt.Sprint(bLast)}, "draft": {"999"}}},
 		{"/rewrite/remove", "/rewrite/remove", url.Values{"message": {fmt.Sprint(bLast)}, "request": {"999"}}},
+		{"/game/characters/save", "/game/characters/save", nil},
+		{"/game/characters/reset", "/game/characters/reset", nil},
+		{"/game/characters/card-change", "/game/characters/card-change", nil},
 	} {
 		rec := b.Post(tc.uri, tc.form)
 		if rec.Code != 409 {
@@ -541,8 +547,8 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
 		}
 	}
-	if checked != 85 {
-		t.Fatalf("expected 85 words-table routes, checked %d", checked)
+	if checked != 91 {
+		t.Fatalf("expected 91 words-table routes, checked %d", checked)
 	}
 }
 

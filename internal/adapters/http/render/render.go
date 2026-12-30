@@ -554,3 +554,11 @@ func (r *Renderer) TriggerForm(v views.TriggerForm) (string, error) {
 func (r *Renderer) TextCheckPreview(v views.TextCheckPreview) (string, error) {
 	return r.run("text-check-preview", v)
 }
+
+func (r *Renderer) GameCharactersDialog(v views.GameCharactersDialog) (string, error) {
+	return r.run("game-characters-list", v)
+}
+
+func (r *Renderer) GameCharacterCard(v views.GameCharacterCard) (string, error) {
+	return r.run("game-character-form", v)
+}

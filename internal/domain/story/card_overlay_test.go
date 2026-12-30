@@ -200,6 +200,42 @@ func TestOverlayCardsSkipsDeletedCharacterAndTracksSkippedStoryChange(t *testing
 	}
 }
 
+func TestOverlayCardsOmitsUseWorldRelationshipWithNoWorldLineAndNoStoryChanges(t *testing.T) {
+	t.Parallel()
+	chars, persona := cardFixture()
+	t0 := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+
+	// Bram has no World relationship with Aria; a UseWorld reset with no post-reset story changes is omitted.
+	// Persona also has no World relationship with Aria, but a post-reset story change keeps the row.
+	playerChanges := []story.PlayerChange{
+		{
+			ID: 1, TargetKind: story.CardCharacter, TargetID: "bram", Field: story.FieldRelationship,
+			PartnerKind: story.CardCharacter, PartnerID: "aria", UseWorld: true, CreatedAt: t0,
+		},
+		{
+			ID: 2, TargetKind: story.CardCharacter, TargetID: "bram", Field: story.FieldRelationship,
+			PartnerKind: story.CardPersona, UseWorld: true, CreatedAt: t0,
+		},
+	}
+	cardChanges := []story.CardChange{
+		{
+			ID: 1, Origin: story.OriginMemoryWriter, SourceMessageID: 2,
+			TargetKind: story.CardCharacter, TargetID: "bram", Field: story.FieldRelationship,
+			PartnerKind: story.CardPersona, PartnerName: "Rowan",
+			ReplacedText: "", NewText: "Wary of Rowan.", CreatedAt: t0.Add(time.Minute),
+		},
+	}
+
+	got := story.OverlayCards(chars, persona, cardChanges, playerChanges, nil)
+	bramMeta, ok := got.Card(story.CardCharacter, "bram")
+	if !ok {
+		t.Fatal("missing bram metadata")
+	}
+	if len(bramMeta.Relationships) != 1 || bramMeta.Relationships[0].PartnerKind != story.CardPersona {
+		t.Fatalf("Bram relationships = %+v, want only Persona post-reset story row", bramMeta.Relationships)
+	}
+}
+
 func TestPlayerChangeValidation(t *testing.T) {
 	t.Parallel()
 	valid := []story.NewPlayerChange{

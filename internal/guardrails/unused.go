@@ -21,30 +21,9 @@ import (
 var testOnlyPackages = []string{"internal/guardrails", "internal/promptproof", "internal/scenarios", "internal/testkit"}
 
 var KeptForTests = map[string]string{
-	"internal/adapters/llm/mock.Model.Queued":                        "the mock model is a double, and only the browser tests run it inside the product",
-	"internal/adapters/llm/mock.Model.Requests":                      "the mock model is a double, and only the browser tests run it inside the product",
-	"internal/adapters/llm/mock.Model.Started":                       "the mock model is a double, and only the browser tests run it inside the product",
-	"internal/adapters/storage/sqlite.gtx.CardChanges":               "wired when the Character-in-Game dialog routes call Engine card-change methods",
-	"internal/adapters/storage/sqlite.gtx.PlayerChanges":             "wired when the Character-in-Game dialog routes call Engine card-change methods",
-	"internal/adapters/storage/sqlite.gtx.SavePlayerChanges":         "wired when the Character-in-Game dialog routes call Engine card-change methods",
-	"internal/adapters/storage/sqlite.gtx.SetCardChangeUndone":       "wired when the Character-in-Game dialog routes call Engine card-change methods",
-	"internal/application/jobs.Engine.ResetPlayerField":              "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/application/jobs.Engine.SavePlayerChanges":             "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/application/jobs.Engine.SetCardChangeUndone":           "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/application/jobs.Engine.runIdleCardEdit":               "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/application/jobsteps.fieldConflict":                    "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/application/jobsteps.fieldSlotKey":                     "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/application/jobsteps.loadWorldCardsForEdit":            "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/application/jobsteps.normalizeCardTarget":              "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/application/jobsteps.normalizeFieldSlot":               "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/application/jobsteps.resetPlayerField":                 "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/application/jobsteps.savePlayerChanges":                "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/application/jobsteps.setCardChangeUndone":              "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/application/jobsteps.storeAdapter.ResetPlayerField":    "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/application/jobsteps.storeAdapter.SavePlayerChanges":   "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/application/jobsteps.storeAdapter.SetCardChangeUndone": "wired when the Character-in-Game dialog HTTP routes are added",
-	"internal/domain/story.CardOverlayMetadata.Field":                "wired when the Character-in-Game dialog views and HTTP routes are added",
-	"internal/domain/story.NewPlayerChange.Checked":                  "wired when the Character-in-Game dialog HTTP routes are added",
+	"internal/adapters/llm/mock.Model.Queued":   "the mock model is a double, and only the browser tests run it inside the product",
+	"internal/adapters/llm/mock.Model.Requests": "the mock model is a double, and only the browser tests run it inside the product",
+	"internal/adapters/llm/mock.Model.Started":  "the mock model is a double, and only the browser tests run it inside the product",
 }
 
 // A method of a reached type also counts as reached when it answers a reached method of an interface

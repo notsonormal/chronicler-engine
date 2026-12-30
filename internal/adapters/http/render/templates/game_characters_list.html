@@ -1,0 +1,26 @@
+{{define "game-characters-list"}}
+<div class="editor-form-container world-form-container game-characters-dialog" data-dialog-form>
+<h2 id="edit-dialog-title">Characters</h2>
+<p class="editor-dialog-sub muted">{{.GameDisplayName}} · World: {{.WorldName}}</p>
+<ul class="game-char-list">
+{{range .Items}}
+<li class="game-char-row">
+<button type="button" class="game-char-open" id="{{.ControlID}}" hx-get="{{.OpenURL}}" hx-target="#edit-dialog-body">
+{{if .ImageURL}}<span class="world-thumb world-thumb-s"><img src="{{.ImageURL}}" alt="" /></span>{{end}}
+<span class="game-char-info">
+<span class="game-char-name">{{.Name}}</span>
+<span class="game-char-meta muted">{{if .IsPersona}}Persona{{else if .Present}}Character · Present{{else}}Character{{end}}</span>
+</span>
+<span class="game-char-badges">
+{{if .HasPlayerChanges}}<span class="game-char-badge game-char-badge-player">Changed by you</span>{{end}}
+{{if .HasStoryChanges}}<span class="game-char-badge game-char-badge-story">Changed by the story</span>{{end}}
+</span>
+</button>
+</li>
+{{end}}
+</ul>
+<div class="form-actions">
+<button type="button" class="btn-cyan" data-close-dialog>Close</button>
+</div>
+</div>
+{{end}}

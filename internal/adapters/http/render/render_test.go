@@ -84,7 +84,7 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 	add("story-log populated", html, err)
 	html, err = r.StoryLog(views.StoryLog{})
 	add("story-log empty", html, err)
-	html, err = r.Sidebar(views.Sidebar{RoomImage: "data/x.png", RoomName: "Roof", Characters: []views.Portrait{{Image: "data/a.png", Name: "Ann"}}})
+	html, err = r.Sidebar(views.Sidebar{RoomImage: "data/x.png", RoomName: "Roof", Characters: []views.Portrait{{ID: "ann", Image: "data/a.png", Name: "Ann"}}})
 	add("visual-sidebar populated", html, err)
 	html, err = r.Sidebar(views.Sidebar{})
 	add("visual-sidebar empty", html, err)
@@ -275,6 +275,36 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 	add("prompt-preset-view-form populated", html, err)
 	html, err = r.PromptPresetViewForm(views.PromptPresetViewForm{})
 	add("prompt-preset-view-form empty", html, err)
+	html, err = r.GameCharactersDialog(views.GameCharactersDialog{
+		GameID: 1, GameDisplayName: "Tower", WorldName: "W",
+		Items: []views.GameCharacterListItem{
+			{TargetKind: story.CardPersona, Name: "Amy", IsPersona: true, HasPlayerChanges: true, OpenURL: "/fragment/game/persona", ControlID: "game-character-open-persona"},
+			{TargetKind: story.CardCharacter, TargetID: "ann", Name: "Ann", Present: true, HasStoryChanges: true, OpenURL: "/fragment/game/characters/ann", ControlID: "game-character-open-ann"},
+		},
+	})
+	add("game-characters-list populated", html, err)
+	html, err = r.GameCharactersDialog(views.GameCharactersDialog{})
+	add("game-characters-list empty", html, err)
+	html, err = r.GameCharacterCard(views.GameCharacterCard{
+		GameID: 1, GameDisplayName: "Tower", WorldName: "W", TargetKind: story.CardCharacter, TargetID: "ann", Name: "Ann",
+		ReloadURL: "/fragment/game/characters/ann", SaveAction: "/game/characters/save", ResetAction: "/game/characters/reset",
+		CardChangeAction: "/game/characters/card-change", BackAction: "/fragment/game/characters",
+		Fields: []views.GameCardFieldView{{
+			Field: story.FieldScenario, FieldKey: "scenario", Label: "Scenario", InputID: "game-card-scenario",
+			InputName: "scenario", StartingInputName: "starting_scenario", WorldInputName: "starting_world_scenario",
+			Rows: 3, DraftText: "Draft", StartingText: "Start", WorldText: "World", LastEditor: story.EditorPlayer,
+			LastEditorLabel: "Changed by you", PriorText: "World", ShowPrior: true, WorldChanged: true, CanResetToWorld: true,
+			ResetVals: `{}`, HasConflict: true, ConflictCurrentText: "Current", ConflictEditorLabel: "World",
+		}},
+		Relationships: []views.GameCardFieldView{{
+			Field: story.FieldRelationship, FieldKey: "relationship:persona:", PartnerKind: story.CardPersona,
+			PartnerName: "Amy", PartnerLabel: "Persona", DraftText: "Friends", StartingText: "Friends",
+		}},
+		RelationshipsJSON: "[]",
+	})
+	add("game-character-form populated", html, err)
+	html, err = r.GameCharacterCard(views.GameCharacterCard{})
+	add("game-character-form empty", html, err)
 	return out
 }
 

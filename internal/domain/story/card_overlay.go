@@ -249,6 +249,10 @@ func OverlayCards(
 			}
 			st, skippedStrs := resolveRelationshipSlot(card.displayName, partner, partnerLabel, worldText, worldHasLine, pcPtr, storyBySlot[key])
 			out.Skipped = append(out.Skipped, skippedStrs...)
+			if !worldHasLine && pcPtr != nil && pcPtr.UseWorld &&
+				len(st.AppliedStoryChanges) == 0 && len(st.UndoneStoryChanges) == 0 && len(st.SkippedStoryChanges) == 0 {
+				continue
+			}
 			meta.Relationships = append(meta.Relationships, st)
 			if st.EffectiveHasLine {
 				var with string

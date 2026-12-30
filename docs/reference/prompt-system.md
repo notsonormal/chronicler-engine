@@ -24,8 +24,8 @@ Prompt messages are emitted in this order:
 | Layer | Name | Message | XML / Content |
 |---|---|---|---|
 | 0 | System | `system` | `<Role>` and `<Instructions>` (with built-in fallback role for empty `Options` presets) |
-| 1 | Character Cards | first `user` | `<CharacterCards>` for every always-on Character (after active Card changes), with Secrets, relationships to always-on Characters (and non-World partners such as the Persona), and example dialogue |
-| 2 | Player | first `user` | `<Persona>` card (after active Card changes). On Impersonate and Draft of an Input, `<Persona>` includes **only** non-empty `Secrets`, `Relationships`, and `ExampleDialogue` (omitted if all three are empty) |
+| 1 | Character Cards | first `user` | `<CharacterCards>` for every always-on Character (after active Card changes and Player changes), with Secrets, relationships to always-on Characters (and non-World partners such as the Persona), and example dialogue |
+| 2 | Player | first `user` | `<Persona>` card (after active Card changes and Player changes). On Impersonate and Draft of an Input, `<Persona>` includes **only** non-empty `Secrets`, `Relationships`, and `ExampleDialogue` (omitted if all three are empty) |
 | 3 | World Info | first `user` | `<WorldLore>` with World name, description, and every always-on Lore entry |
 | 4 | History | one message per entry | Wrapped history entries plus per-entry `<LoadedLore>` blocks |
 | 5 | Game State | last `user` | `<GameState>` current Room name and description |
@@ -45,17 +45,17 @@ No prompt text sits outside `Built.Parts`. Headings, XML wrappers, and separator
 
 ## Prompt Blocks by Call
 
-| Call | `<Objective>` | `<Nudge>` | Objective blocks in history | Start premise | Author's Note | Story frame and Writing style | Card changes | History |
+| Call | `<Objective>` | `<Nudge>` | Objective blocks in history | Start premise | Author's Note | Story frame and Writing style | Card & Player changes | History |
 |---|---|---|---|---|---|---|---|---|
-| Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| event Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Impersonate | No | No | No | Yes | Yes | Writing style only | Applied, cut-gated | Whole, cut to fit |
-| Draft of a Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Draft of an Input | No | No | No | Yes | Yes | Writing style only | Applied, cut-gated | Whole, cut to fit |
-| Options | No | No | No | Yes | Yes | Writing style only | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
+| Narration | Yes | Yes | Yes | Yes | Yes | Yes | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
+| event Narration | Yes | Yes | Yes | Yes | Yes | Yes | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
+| Impersonate | No | No | No | Yes | Yes | Writing style only | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
+| Draft of a Narration | Yes | Yes | Yes | Yes | Yes | Yes | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
+| Draft of an Input | No | No | No | Yes | Yes | Writing style only | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
+| Options | No | No | No | Yes | Yes | Writing style only | Card changes cut-gated; Player changes un-gated | Capped at stored Memory (`FirstUncovered`) |
 | Quantifier | No | No | No | When Message 1 is in `Recent` or is `Latest` | No | No | Applied, no cut gate | Up to 4 recent Messages and latest |
-| Objective check | No | No | Yes | Yes | Yes | Story frame only | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
-| Story memory writer | No | No | No | When `Leaving` holds Message 1 | No | Yes | Applied, cut-gated; asks for changes | Leaving Messages only |
+| Objective check | No | No | Yes | Yes | Yes | Story frame only | Card changes cut-gated; Player changes un-gated | Capped at stored Memory (`FirstUncovered`) |
+| Story memory writer | No | No | No | When `Leaving` holds Message 1 | No | Yes | Card changes cut-gated, asks for changes; Player changes un-gated | Leaving Messages only |
 
 The Story frame and Writing style column describes the built-in presets. In a call that renders a preset, a field appears only where the preset holds `{{story_frame}}` or `{{writing_style}}`. The built-in Options and Impersonate presets may use from `<StartPremise>` only what that note says the Persona knows.
 

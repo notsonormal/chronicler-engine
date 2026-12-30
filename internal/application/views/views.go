@@ -261,7 +261,11 @@ func logType(k story.MessageKind) string {
 	return "input"
 }
 
-type Portrait struct{ Image, Name string }
+type Portrait struct {
+	ID    string
+	Image string
+	Name  string
+}
 
 type Sidebar struct {
 	RoomImage  string
@@ -309,7 +313,7 @@ func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) 
 		if !slices.Contains(state.CharactersPresent, c.ID) || c.PreferredImage() == "" {
 			continue
 		}
-		out.Characters = append(out.Characters, Portrait{Image: c.PreferredImage(), Name: c.Name})
+		out.Characters = append(out.Characters, Portrait{ID: string(c.ID), Image: c.PreferredImage(), Name: c.Name})
 	}
 	return out, nil
 }

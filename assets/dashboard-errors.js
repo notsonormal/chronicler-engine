@@ -247,6 +247,7 @@ function reportAnswer(element, xhr) {
   }
   clearUnreachable();
   if (outcome === "done") return;
+  if (xhr && xhr.status === REFUSED_STATUS && xhr.getResponseHeader("X-Chronicler-Card-Conflict") === "1") return;
   const text = plainResponseText(xhr.responseText);
   const [sentence, ...engineLines] = text.split("\n");
   const summary = sentence.trim() || "The server answered " + status + ".";
