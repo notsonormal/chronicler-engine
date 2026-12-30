@@ -22,6 +22,7 @@ test("duplicating, editing and saving a preset through its buttons", needsRealCl
       name: "Novel Only Preset",
       preset_type: "system",
       instructions: "Seed instructions for the preset test.",
+      output_format: "Length: {{response_length}}",
       allowed_mode_novel: "true",
     },
   });

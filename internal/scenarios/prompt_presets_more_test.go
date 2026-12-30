@@ -404,7 +404,7 @@ func TestPromptPresetsDialogsShowResponseLengthForSystemOnly(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	sys := createCustomPreset(t, a, presets.CreateInput{
-		Name: "Sys Mod", Type: "system", ResponseLength: "moderate",
+		Name: "Sys Mod", Type: "system", OutputFormat: "Length: {{response_length}}", ResponseLength: "moderate",
 	})
 	quant := createCustomPreset(t, a, presets.CreateInput{
 		Name: "Quant Plain", Type: "quantifier",
@@ -431,13 +431,29 @@ func TestPromptPresetsDialogsShowResponseLengthForSystemOnly(t *testing.T) {
 		t.Errorf("quantifier edit form must omit response_length: %s", quantEdit)
 	}
 
-	sysView := getHTML(t, a, "/fragment/prompt-presets/system_default/view")
-	if !strings.Contains(sysView, "Response Length") || !strings.Contains(sysView, `value="Flexible"`) {
-		t.Errorf("system view form missing Response Length: %s", sysView)
+	sysView := getHTML(t, a, fmt.Sprintf("/fragment/prompt-presets/%s/view", sys.ID))
+	if !strings.Contains(sysView, "Response Length") || !strings.Contains(sysView, `value="Moderate (150–300 words)"`) {
+		t.Errorf("system view form missing Response Length value: %s", sysView)
 	}
 	quantView := getHTML(t, a, "/fragment/prompt-presets/quantifier_default/view")
 	if strings.Contains(quantView, "Response Length") {
 		t.Errorf("quantifier view form must omit Response Length: %s", quantView)
+	}
+
+	plain := createCustomPreset(t, a, presets.CreateInput{
+		Name: "Plain Text Length", Type: "system", OutputFormat: "Write plain prose.", ResponseLength: "long",
+	})
+	for name, path := range map[string]string{
+		"view": fmt.Sprintf("/fragment/prompt-presets/%s/view", plain.ID),
+		"edit": fmt.Sprintf("/fragment/prompt-presets/%s/edit", plain.ID),
+	} {
+		body := getHTML(t, a, path)
+		if !strings.Contains(body, "Set by the preset text") || strings.Contains(body, `name="response_length"`) {
+			t.Errorf("%s form for preset without placeholder must say the length is set by the preset text: %s", name, body)
+		}
+		if strings.Contains(body, "Long (above 300 words)") {
+			t.Errorf("%s form for preset without placeholder shows its stored length: %s", name, body)
+		}
 	}
 }
 
@@ -448,6 +464,7 @@ func TestPromptPresetsCreateDuplicateUpdateResponseLengthLifecycle(t *testing.T)
 	postExpectEmpty200(t, a, "/prompt-presets", url.Values{
 		"name":            {"Short Story"},
 		"preset_type":     {"system"},
+		"output_format":   {"Length: {{response_length}}"},
 		"response_length": {"short"},
 	})
 	src := findPresetByName(t, a, preset.System, "Short Story")
@@ -464,6 +481,7 @@ func TestPromptPresetsCreateDuplicateUpdateResponseLengthLifecycle(t *testing.T)
 	postExpectEmpty200(t, a, "/prompt-presets/"+string(cp.ID), url.Values{
 		"name":            {"Long Story"},
 		"preset_type":     {"system"},
+		"output_format":   {"Length: {{response_length}}"},
 		"response_length": {"long"},
 	})
 	if edit := getHTML(t, a, fmt.Sprintf("/fragment/prompt-presets/%s/edit", cp.ID)); !strings.Contains(edit, `<option value="long" selected>`) {
@@ -471,8 +489,9 @@ func TestPromptPresetsCreateDuplicateUpdateResponseLengthLifecycle(t *testing.T)
 	}
 
 	postExpectEmpty200(t, a, "/prompt-presets/"+string(cp.ID), url.Values{
-		"name":        {"Long Story Kept"},
-		"preset_type": {"system"},
+		"name":          {"Long Story Kept"},
+		"preset_type":   {"system"},
+		"output_format": {"Length: {{response_length}}"},
 	})
 	if edit := getHTML(t, a, fmt.Sprintf("/fragment/prompt-presets/%s/edit", cp.ID)); !strings.Contains(edit, `<option value="long" selected>`) {
 		t.Fatalf("edit form after omitting response_length lost long: %s", edit)

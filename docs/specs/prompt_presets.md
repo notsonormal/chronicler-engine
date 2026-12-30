@@ -519,7 +519,7 @@ Then no card carries a "Used by this Game" badge
 
 ### System preset response length
 
-A System preset carries an optional Response Length setting (`flexible`, `short`, `moderate`, or `long`). When unset, it defaults to `flexible`. Only System presets show or accept it. When a System preset's text includes `{{response_length}}`, Narrator calls substitute that choice's instruction.
+A System preset carries an optional Response Length setting (`flexible`, `short`, `moderate`, or `long`). When unset, it defaults to `flexible`. Only System presets show or accept it. When a System preset's text includes `{{response_length}}`, Narrator calls substitute that choice's instruction. When that text lacks `{{response_length}}`, the Edit and View forms show "Set by the preset text" in place of the Response Length control.
 
 #### Scenario 39: Prompt preset dialogs show Response Length for System presets only
 
@@ -527,24 +527,27 @@ A System preset carries an optional Response Length setting (`flexible`, `short`
 Given a fresh app state with editable and default presets of each type
 When the client GET /fragment/prompt-presets/new?type={type} for system, quantifier, impersonate and options
 Then only the System Add form includes a response_length select with flexible selected by default
-When the client GET /fragment/prompt-presets/{id}/edit for a System preset with response_length "moderate" and for a Quantifier preset
+When the client GET /fragment/prompt-presets/{id}/edit for a System preset whose text includes "{{response_length}}" and response_length is "moderate", and for a Quantifier preset
 Then the System edit form selects "moderate" in response_length and the Quantifier edit form omits response_length
-When the client GET /fragment/prompt-presets/{id}/view for a System preset and for a Quantifier preset
+When the client GET /fragment/prompt-presets/{id}/view for that System preset and for a Quantifier preset
 Then the System view form displays Response Length and its value, and the Quantifier view form omits it
+Given a System preset whose text lacks "{{response_length}}"
+When the client GET /fragment/prompt-presets/{id}/edit and /fragment/prompt-presets/{id}/view for that preset
+Then both forms show "Set by the preset text" in place of the Response Length control and value
 ```
 
 #### Scenario 40: Create, duplicate, and update preserve or change a System preset's response length
 
 ```gherkin
 Given a fresh app state
-When the client POST /prompt-presets with name="Short Story", preset_type="system", and response_length="short"
+When the client POST /prompt-presets with name="Short Story", preset_type="system", output_format="Length: {{response_length}}", and response_length="short"
 Then the response is 200 with an empty body
 And the edit form for "Short Story" selects "short" in response_length
 When the client POST /prompt-presets/{id}/duplicate for "Short Story"
 Then the copy's edit form still selects "short" in response_length
-When the client POST /prompt-presets/{copy_id} with name="Long Story", preset_type="system", and response_length="long"
+When the client POST /prompt-presets/{copy_id} with name="Long Story", preset_type="system", output_format="Length: {{response_length}}", and response_length="long"
 Then the copy's edit form selects "long" in response_length
-When the client POST /prompt-presets/{copy_id} with name="Long Story Kept", preset_type="system", and no response_length field
+When the client POST /prompt-presets/{copy_id} with name="Long Story Kept", preset_type="system", output_format="Length: {{response_length}}", and no response_length field
 Then the copy's edit form still selects "long" in response_length
 ```
 

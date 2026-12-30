@@ -192,6 +192,21 @@ func (p Preset) Clone() Preset {
 
 func (p Preset) Allows(mode world.NarratorMode) bool { return slices.Contains(p.AllowedModes, mode) }
 
+const responseLengthPlaceholder = "{{response_length}}"
+
+// UsesResponseLength reports whether the preset text renders the Response Length choice.
+func (p Preset) UsesResponseLength() bool {
+	if p.Type != System {
+		return false
+	}
+	for _, text := range []string{p.Role, p.Instructions, p.WritingStyle, p.OutputFormat} {
+		if strings.Contains(text, responseLengthPlaceholder) {
+			return true
+		}
+	}
+	return false
+}
+
 func NameAvailable(siblings []Preset, kind Type, candidate string, exceptID ident.PresetID) bool {
 	normalized := strings.ToLower(strings.TrimSpace(candidate))
 	for _, s := range siblings {
@@ -351,7 +366,7 @@ func (v Vars) renderBase(text string) string {
 		"{{narrative_perspective}}", v.NarrativePerspective,
 		"{{narrative_tense}}", v.NarrativeTense,
 		"{{option_count}}", v.OptionCount,
-		"{{response_length}}", v.ResponseLength,
+		responseLengthPlaceholder, v.ResponseLength,
 	).Replace(text)
 }
 

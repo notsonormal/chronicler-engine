@@ -62,6 +62,7 @@ type PromptPresetEditForm struct {
 	OutputFormat              string
 	HasResponseLength         bool
 	ResponseLengthOptions     []ChoiceOption
+	ResponseLengthNote        string
 	NovelChecked              bool
 	InteractiveFictionChecked bool
 	NovelLabel                string
@@ -190,6 +191,16 @@ func BuildPromptPresetEditForm(p preset.Preset) PromptPresetEditForm {
 	if selected == "" {
 		selected = preset.LengthFlexible
 	}
+	system := p.Type == preset.System
+	var options []ChoiceOption
+	var note string
+	if system {
+		if p.UsesResponseLength() {
+			options = responseLengthOptions(selected)
+		} else {
+			note = responseLengthSetByText
+		}
+	}
 	return PromptPresetEditForm{
 		ID:                        p.ID,
 		Name:                      p.Name,
@@ -198,8 +209,9 @@ func BuildPromptPresetEditForm(p preset.Preset) PromptPresetEditForm {
 		Instructions:              p.Instructions,
 		WritingStyle:              p.WritingStyle,
 		OutputFormat:              p.OutputFormat,
-		HasResponseLength:         p.Type == preset.System,
-		ResponseLengthOptions:     responseLengthOptions(selected),
+		HasResponseLength:         system,
+		ResponseLengthOptions:     options,
+		ResponseLengthNote:        note,
 		NovelChecked:              p.Allows(world.ModeNovel),
 		InteractiveFictionChecked: p.Allows(world.ModeInteractiveFiction),
 		NovelLabel:                story.NarratorModeLabel(world.ModeNovel),
@@ -215,6 +227,9 @@ func BuildPromptPresetViewForm(p preset.Preset) PromptPresetViewForm {
 	var lengthLabel string
 	if p.Type == preset.System {
 		lengthLabel = selected.Label()
+		if !p.UsesResponseLength() {
+			lengthLabel = responseLengthSetByText
+		}
 	}
 	return PromptPresetViewForm{
 		Name:                p.Name,
@@ -235,6 +250,8 @@ func presetTitle(kind preset.Type) string {
 	}
 	return "System Prompt"
 }
+
+const responseLengthSetByText = "Set by the preset text"
 
 func responseLengthOptions(selected preset.ResponseLength) []ChoiceOption {
 	return choices(preset.AllResponseLengths, selected, preset.ResponseLength.Label, nil)
