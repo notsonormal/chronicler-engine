@@ -166,18 +166,21 @@ func TestPropertyUnconnectedRoomsAreNeverBesideEachOther(t *testing.T) {
 				g.world.Map.Regions[i].Rooms[j].Hidden = rapid.Bool().Draw(rt, "hidden")
 			}
 		}
-		// Ways of hidden Rooms count, so the groups come from the map with every Room.
+		some := roommap.Build(g.world, g.states)
+		rooms := some.Rooms
+		// Ways of hidden Rooms count, so the groups need the map with every Room. A travel exit has
+		// the ID of the first visible Room of its area, so they need the map with hidden Rooms too.
 		group := map[ident.RoomID]int{}
-		for i, r := range everyone.Rooms {
+		for i, r := range slices.Concat(everyone.Rooms, rooms) {
 			group[r.ID] = i
 		}
-		for range everyone.Rooms {
-			for _, w := range everyone.Ways {
+		ways := slices.Concat(everyone.Ways, some.Ways)
+		for range group {
+			for _, w := range ways {
 				group[w.From] = min(group[w.From], group[w.To])
 				group[w.To] = group[w.From]
 			}
 		}
-		rooms := roommap.Build(g.world, g.states).Rooms
 		for _, p := range rooms {
 			for _, q := range rooms {
 				if group[p.ID] != group[q.ID] && max(p.Column-q.Column, q.Column-p.Column)+max(p.Row-q.Row, q.Row-p.Row) == 1 {
