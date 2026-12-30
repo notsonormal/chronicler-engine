@@ -1,3 +1,4 @@
+// Package action parses player Action strings into free Actions or engine slash commands.
 package action
 
 import (

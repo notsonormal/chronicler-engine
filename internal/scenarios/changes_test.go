@@ -123,6 +123,8 @@ func TestAJobOfAGameThatIsNotActiveStillRaisesTheRevision(t *testing.T) {
 }
 
 // [docs/specs/changes.md] SCENARIO: 4
+// PARTIAL: Game settings, switch, delete, reset, mode-default, World save and delete, and history edit
+// are untested.
 func TestACommittedSaveRaisesTheRevision(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -154,6 +156,7 @@ func TestACommittedSaveRaisesTheRevision(t *testing.T) {
 }
 
 // [docs/specs/changes.md] SCENARIO: 5
+// PARTIAL: only POST /settings/text-check is tested.
 func TestAFailedSaveLeavesTheRevision(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)

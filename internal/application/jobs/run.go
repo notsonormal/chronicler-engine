@@ -15,7 +15,7 @@ type runPlan struct {
 	settings jobspec.Settings
 }
 
-// Caller holds e.mu.
+// Also ends a run whose budget is spent. Caller holds e.mu.
 func (e *Engine) runGoesOn(g *gameState, rn *run) bool {
 	if e.closed || g.gone || g.run != rn || len(g.live) > 0 {
 		return false

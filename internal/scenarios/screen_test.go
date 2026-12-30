@@ -64,6 +64,7 @@ func TestAMissingUnknownOrRepeatedPartAnswers400AndRendersNothing(t *testing.T) 
 }
 
 // [docs/specs/screen.md] SCENARIO: 10
+// PARTIAL: failing prompt-presets, worlds and games parts are untested.
 func TestAPartThatFailsToRenderFailsTheWholeScreenWithItsFailure(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -172,6 +173,8 @@ func TestWithNoActiveGameTheGamePartsRenderEmptyAndTheHeaderSaysSo(t *testing.T)
 }
 
 // [docs/specs/screen.md] SCENARIO: 11
+// PARTIAL: the write is POST /games, not POST /games/:id/settings, and the revision is only checked
+// to differ.
 func TestScreenCarriesRevisionOfChangesAndWriteMovesIt(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -225,6 +228,7 @@ func TestPartWhoseReadFailsAnswersFailureNotConfigurationError(t *testing.T) {
 }
 
 // [docs/specs/screen.md] SCENARIO: 28
+// PARTIAL: the prompt-presets, worlds and games parts and most dialog openers are untested.
 func TestEachFormAndReportSlotPanelRendersOneErrorSlot(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithAssets(assets.Files))
@@ -297,6 +301,7 @@ var (
 )
 
 // [docs/specs/screen.md] SCENARIO: 29
+// PARTIAL: the prompt-presets, worlds and games parts are untested.
 func TestEachControlThatOpensDialogRendersUniqueID(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)

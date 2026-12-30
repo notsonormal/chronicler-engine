@@ -1,3 +1,5 @@
+// Package story holds a Game and its story: Messages, Swipes, the state that
+// each Swipe carries, Rewrite chats, Memory entries, Card changes and LLM call records.
 package story
 
 import (
@@ -62,7 +64,6 @@ func NewGamePage(requested, total, size int) GamePage {
 
 func (p GamePage) Offset() int { return (p.Page - 1) * p.PageSize }
 
-// At least 1.
 func (p GamePage) PageCount() int {
 	return max(1, (p.Total+p.PageSize-1)/p.PageSize)
 }

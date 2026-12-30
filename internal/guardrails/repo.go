@@ -1,3 +1,5 @@
+// Package guardrails holds the rules of the repo that a machine can check in the source, such as
+// the imports of each layer.
 package guardrails
 
 import (

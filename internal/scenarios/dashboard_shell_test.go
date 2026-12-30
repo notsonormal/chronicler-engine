@@ -24,6 +24,7 @@ func ids(re *regexp.Regexp, body string) []string {
 }
 
 // [docs/specs/dashboard.md] SCENARIO: 2
+// PARTIAL: the games part, the Retrigger icon, and that each fragment shows an icon are untested.
 func TestTheShellDefinesEachReferencedIconOnce(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithAssets(assets.Files))

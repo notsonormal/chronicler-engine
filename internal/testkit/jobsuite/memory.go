@@ -14,7 +14,6 @@ const (
 	DefaultWriteAheadAt  = 8
 )
 
-// Memory is the test double of jobspec.StoryMemory, backed by the Store's per-Game covered count.
 type Memory struct {
 	store         *Store
 	HistoryWindow int
@@ -56,7 +55,6 @@ func (m *Memory) WriteAheadDue(ctx context.Context, game jobspec.GameID, story j
 	return true, nil
 }
 
-// WriteAhead reports the next chunk of Messages due for write ahead during StepWriteAhead.
 func (m *Memory) WriteAhead(ctx context.Context, call jobspec.Call, story jobspec.Story) (jobspec.MemoryPlan, error) {
 	if err := ctx.Err(); err != nil {
 		return jobspec.MemoryPlan{}, err

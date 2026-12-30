@@ -1,3 +1,5 @@
+// Package failure holds the failure line of a Game: what the status display shows when a
+// Job ends badly, and the Roles whose calls the failure banner tracks.
 package failure
 
 import "strings"

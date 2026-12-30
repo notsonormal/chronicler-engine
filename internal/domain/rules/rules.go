@@ -1,3 +1,6 @@
+// Package rules holds the Game rules: what a Quantifier reading does to the state of a
+// Game, including movement, added Rooms, Characters present, Trigger evaluation,
+// encounter tracking and player Room choices.
 package rules
 
 import (

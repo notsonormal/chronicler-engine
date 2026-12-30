@@ -35,7 +35,7 @@ const grace = time.Second
 // inBubble runs body in a new `testing/synctest` bubble and waits for it on the clock of the
 // machine. It answers "" when the body ended, else the report of a hang: the bubble can be ended
 // by no one, so it is killed (the doubles park every later call of the design, see
-// World.Kill) and left behind, and the caller goes on. The body sets world as soon as it
+// gate) and left behind, and the caller goes on. The body sets world as soon as it
 // has a World.
 //
 // A hung bubble that is left behind must not touch t again: it is blocked in the Engine or in

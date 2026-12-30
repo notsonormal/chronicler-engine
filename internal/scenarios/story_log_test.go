@@ -309,6 +309,7 @@ func attrsOf(tag string) map[string]string {
 }
 
 // [docs/specs/story_log.md] SCENARIO: 6
+// PARTIAL: the Retrigger control is untested.
 func TestEveryIconOnlyControlInStoryLogHasAccessibleName(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -346,6 +347,7 @@ func TestEveryIconOnlyControlInStoryLogHasAccessibleName(t *testing.T) {
 }
 
 // [docs/specs/story_log.md] SCENARIO: 15
+// PARTIAL: no Impersonate Input ends the story, so .retrigger-btn is untested.
 func TestStoryLogSendsRequestsThroughHtmxAndRendersEditControls(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)

@@ -1,3 +1,5 @@
+// Package settings holds the engine settings: the model Connections and which
+// Connection each slot uses.
 package settings
 
 import (
@@ -171,7 +173,6 @@ func (b ModePresetBundle) Preset(kind preset.Type) ident.PresetID {
 	return ""
 }
 
-// In the order of preset.AllTypes.
 func (b ModePresetBundle) Slots() []PresetSlot {
 	return []PresetSlot{
 		{preset.System, b.System},

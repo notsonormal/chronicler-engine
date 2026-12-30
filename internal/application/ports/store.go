@@ -15,7 +15,8 @@ import (
 
 const DefaultLLMMessagesLimit = 50
 
-// Versions are numbered 1..N with no gaps.
+// Versions are numbered 1..N with no gaps. Never edit a shipped step: a database that already
+// ran it does not run it again.
 type Migration struct {
 	Version int
 	Name    string

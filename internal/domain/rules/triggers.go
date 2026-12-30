@@ -20,7 +20,6 @@ func MarkEventFired(state *story.SwipeState, record *story.EventRecord) {
 	}
 }
 
-// Shares the condition match of evaluateTriggers.
 func DueNudges(state story.SwipeState, w world.World) []world.Trigger {
 	var due []world.Trigger
 	for _, tr := range w.Triggers {

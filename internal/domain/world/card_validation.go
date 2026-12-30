@@ -121,7 +121,6 @@ func CleanInventory(raw string) []string {
 	return out
 }
 
-// Blank input yields an empty slice.
 func ParseRelationshipsJSON(raw string) ([]Relationship, error) {
 	if strings.TrimSpace(raw) == "" {
 		return []Relationship{}, nil
