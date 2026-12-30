@@ -6,11 +6,7 @@ Write docs in Simplified Technical English: short sentences, active voice, and o
 
 The code is the documentation. The code, its tests, and the specs are the complete record. A fact that a reader can find in one place there needs no doc. Most changes need no edit in `docs/reference/` or `docs/explanation/`.
 
-For anything beyond a spec scenario, try these in order:
-
-1. Make the code say it, with a better name, a type, or a test.
-2. Put a reason that belongs to one place in a comment at that place.
-3. Write a doc only for the bigger picture: an invariant or the reason behind a design that a reader cannot see in any one place in the code.
+For anything beyond a spec scenario, first make the code say it, with a better name, a type, or a test. Write a doc only for the bigger picture: an invariant or the reason behind a design that a reader cannot see in any one place in the code.
 
 Keep these out of `docs/reference/` and `docs/explanation/`:
 
@@ -31,9 +27,8 @@ Put each fact that needs a home in one layer: the first row that matches.
 | The order of steps between concurrent parts that a model in `models/` covers | `models/*/spec.md`, with its generated diagrams in `docs/diagrams/` |
 | An invariant that no one place in the code shows: an always-true relation between named parts, such as what owns what, what makes what current, or which part is a singleton | `docs/reference/` |
 | Any other behaviour that a client observes: an event rule ("when X, then Y"), a response, or a state of the page | `docs/specs/` |
-| What one package owns, or the reason for one value or line | A package comment, or a comment beside the code |
-| Why the system is that way, and the tradeoff | `docs/explanation/` |
-| Everything finer: a rule inside one part, edge cases, values, copy text, markup, and implementation steps | Code and tests |
+| Why a design that spans several parts is that way, and the tradeoff | `docs/explanation/` |
+| Everything finer: a rule or a choice inside one part, edge cases, values, copy text, markup, and implementation steps | Code and tests |
 
 A scenario or a test can pin one consequence of an invariant or of a model's order. The invariant or the order still lives in its own layer.
 A doc on another subject may restate a fact in one sentence when its reader needs it.
