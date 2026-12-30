@@ -4,14 +4,14 @@ Write docs in Simplified Technical English: short sentences, active voice, and o
 
 ## Where a fact lives
 
-Put each fact in one layer.
+Put each fact in one layer: the first row that matches.
 
 | A fact that is… | Lives in |
 | --- | --- |
-| An event rule that a client observes ("when X, then Y"), or a response that every route of a kind gives | `docs/specs/` |
-| An invariant: an always-true relation between named parts, such as what owns what, what makes what current, or which part is a singleton | `docs/reference/` |
-| Why the system is that way, and the tradeoff | `docs/explanation/` |
 | The order of steps between concurrent parts that a model in `models/` covers | `models/*/spec.md`, with its generated diagrams in `docs/diagrams/` |
+| An invariant: an always-true relation between named parts, such as what owns what, what makes what current, or which part is a singleton | `docs/reference/` |
+| Any other behaviour that a client observes: an event rule ("when X, then Y"), a response, or a property of the page | `docs/specs/` |
+| Why the system is that way, and the tradeoff | `docs/explanation/` |
 | What one package owns, or the reason for one value or line | A package comment, or a comment beside the code |
 | Everything finer: a rule inside one part, edge cases, values, copy text, markup, and implementation steps | Code and tests |
 
