@@ -1,11 +1,14 @@
 package prompt
 
 import (
+	"errors"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -52,10 +55,41 @@ type Narration struct {
 }
 
 type Built struct {
-	Messages        []ports.Message
-	Parts           []Part
-	MaxTokens       int
-	PromptedEntries []world.LoadedEntryKey
+	Messages             []ports.Message
+	Parts                []Part
+	MaxTokens            int
+	PromptedEntries      []world.LoadedEntryKey
+	DroppedMemoryEntries []story.MemoryEntry
+}
+
+type Inspection struct {
+	Built          Built
+	Budget         Budget
+	InputLimit     int
+	SystemTokens   int
+	PromptTokens   int
+	KeptFrom       int
+	HistorySpace   int
+	HistoryUsed    int
+	MemorySpace    int
+	MemoryUsed     int
+	SystemOverflow bool
+	Overflow       *OverflowError
+	Overlaid       story.OverlaidCards
+	Vars           preset.Vars
+	CardPartners   map[ident.CharacterID]map[ident.CharacterID]bool
+}
+
+type NextNarrator struct {
+	GameID           ident.GameID
+	GameDisplayName  string
+	ConnectionName   string
+	Narration        Narration
+	Inspection       Inspection
+	SavedRows        []story.Row
+	UsedStandIn      bool
+	StandInMessageID ident.MessageID
+	Missing          *failure.Failure
 }
 
 // Pass ReservedCut to AssembleWithCut with the same inputs (except MemoryEntries).
@@ -99,6 +133,7 @@ func hasSystemText(p preset.Preset) bool {
 type resolvedCards struct {
 	characters       []world.Character
 	persona          world.Persona
+	overlaid         story.OverlaidCards
 	vars             preset.Vars
 	systemParts      []Part
 	postHistoryParts []Part
@@ -168,13 +203,15 @@ func (r *renderer) buildCards(chars []world.Character, persona world.Persona) re
 	}
 }
 
-func (r *renderer) resolveCards(firstKept *ident.MessageID) resolvedCards {
+func (r *renderer) resolveCards(firstKept *ident.MessageID, needMeta bool) resolvedCards {
 	shown := story.CardChangesShownBefore(r.n.CardChanges, firstKept)
-	if len(shown) == 0 && len(r.n.PlayerChanges) == 0 {
+	if len(shown) == 0 && len(r.n.PlayerChanges) == 0 && !needMeta {
 		return r.base
 	}
 	overlaid := story.OverlayCards(r.n.World.Characters, r.n.Persona, r.n.CardChanges, r.n.PlayerChanges, firstKept)
-	return r.buildCards(overlaid.Characters, overlaid.Persona)
+	cards := r.buildCards(overlaid.Characters, overlaid.Persona)
+	cards.overlaid = overlaid
+	return cards
 }
 
 func ReserveCut(n Narration, budget Budget) ReservedCut {
@@ -189,12 +226,63 @@ func ReserveCutWithin(n Narration, budget Budget, maxKeptFrom int) ReservedCut {
 func AssembleWithCut(n Narration, budget Budget, reserved ReservedCut) (Built, error) {
 	r := newRenderer(n)
 	entries := r.historyEntries()
-	msgs, parts, prompted := r.renderPromptInner(entries, reserved.cut.KeptFrom(), reserved.memorySpace, false)
-	maxTokens, err := budget.ResponseTokens(MessageTokens(msgs[0].Text), tokensAfterSystem(msgs))
+	out := r.renderPromptInner(entries, reserved.cut.KeptFrom(), reserved.memorySpace, false, false)
+	maxTokens, err := budget.ResponseTokens(MessageTokens(out.msgs[0].Text), tokensAfterSystem(out.msgs))
 	if err != nil {
 		return Built{}, err
 	}
-	return Built{Messages: msgs, Parts: parts, MaxTokens: maxTokens, PromptedEntries: prompted}, nil
+	return Built{
+		Messages:             out.msgs,
+		Parts:                out.parts,
+		MaxTokens:            maxTokens,
+		PromptedEntries:      out.prompted,
+		DroppedMemoryEntries: out.droppedMemory,
+	}, nil
+}
+
+func InspectWithCut(n Narration, budget Budget, reserved ReservedCut) Inspection {
+	r := newRenderer(n)
+	entries := r.historyEntries()
+	keptFrom := reserved.cut.KeptFrom()
+	out := r.renderPromptInner(entries, keptFrom, reserved.memorySpace, false, true)
+	systemTokens := MessageTokens(out.msgs[0].Text)
+	afterTokens := tokensAfterSystem(out.msgs)
+	promptTokens := systemTokens + afterTokens
+	maxTokens, err := budget.ResponseTokens(systemTokens, afterTokens)
+	var overflow *OverflowError
+	if err != nil {
+		errors.As(err, &overflow)
+		maxTokens = 0
+	}
+	historyUsed := 0
+	if keptFrom < len(reserved.entryTokens) {
+		for _, tok := range reserved.entryTokens[keptFrom:] {
+			historyUsed += tok
+		}
+	}
+	return Inspection{
+		Built: Built{
+			Messages:             out.msgs,
+			Parts:                out.parts,
+			MaxTokens:            maxTokens,
+			PromptedEntries:      out.prompted,
+			DroppedMemoryEntries: out.droppedMemory,
+		},
+		Budget:         budget,
+		InputLimit:     budget.InputLimit(),
+		SystemTokens:   systemTokens,
+		PromptTokens:   promptTokens,
+		KeptFrom:       keptFrom,
+		HistorySpace:   reserved.cut.HistorySpace(),
+		HistoryUsed:    historyUsed,
+		MemorySpace:    reserved.memorySpace.Tokens(),
+		MemoryUsed:     out.memoryUsed,
+		SystemOverflow: systemTokens+safetyMarginTokens+minInputBudgetTokens > budget.MaxContext,
+		Overflow:       overflow,
+		Overlaid:       out.overlaid,
+		Vars:           out.vars,
+		CardPartners:   out.cardPartners,
+	}
 }
 
 func (r *renderer) historyEntries() []ports.Message {
@@ -211,7 +299,7 @@ func (r *renderer) reserveCut(budget Budget, maxKeptFrom *int) ReservedCut {
 		id := r.n.History[0].ID
 		initialKept = &id
 	}
-	initial := r.resolveCards(initialKept)
+	initial := r.resolveCards(initialKept, false)
 	entries := r.historyEntries()
 	systemTokens := MessageTokens(partsText(initial.systemParts))
 	fixedTokens := r.fixedTokens(initial)
@@ -244,15 +332,15 @@ func (r *renderer) cutWithReserve(
 		guardSpace = NewMemorySpace(1)
 	}
 	cut.DropUntilFits(func(keptFrom int) bool {
-		msgs, _, _ := r.renderPromptInner(entries, keptFrom, guardSpace, false)
-		allowed := max(budget.InputLimit()-MessageTokens(msgs[0].Text), 0)
-		return tokensAfterSystem(msgs) <= allowed
+		out := r.renderPromptInner(entries, keptFrom, guardSpace, false, false)
+		allowed := max(budget.InputLimit()-MessageTokens(out.msgs[0].Text), 0)
+		return tokensAfterSystem(out.msgs) <= allowed
 	})
 	if maxKeptFrom != nil {
 		cut.ClampKeptFrom(*maxKeptFrom)
 	}
-	roomMsgs, _, _ := r.renderPromptInner(entries, cut.KeptFrom(), MemorySpace{}, reserve.IsSet())
-	roomTokens := max(budget.InputLimit()-(MessageTokens(roomMsgs[0].Text)+tokensAfterSystem(roomMsgs)), 0)
+	roomOut := r.renderPromptInner(entries, cut.KeptFrom(), MemorySpace{}, reserve.IsSet(), false)
+	roomTokens := max(budget.InputLimit()-(MessageTokens(roomOut.msgs[0].Text)+tokensAfterSystem(roomOut.msgs)), 0)
 	return ReservedCut{
 		cut:         cut,
 		entryTokens: entryTokens,
@@ -347,12 +435,24 @@ func (r *renderer) placer(cards resolvedCards) lorePlacer {
 	}
 }
 
+type renderOutcome struct {
+	msgs          []ports.Message
+	parts         []Part
+	prompted      []world.LoadedEntryKey
+	droppedMemory []story.MemoryEntry
+	memoryUsed    int
+	overlaid      story.OverlaidCards
+	vars          preset.Vars
+	cardPartners  map[ident.CharacterID]map[ident.CharacterID]bool
+}
+
 func (r *renderer) renderPromptInner(
 	entries []ports.Message,
 	keptFrom int,
 	memorySpace MemorySpace,
 	excludePersistentPostCutFromKept bool,
-) ([]ports.Message, []Part, []world.LoadedEntryKey) {
+	needMeta bool,
+) renderOutcome {
 	keptStart := min(keptFrom, len(entries))
 	kept := entries[keptStart:]
 	keptHist := r.n.History[min(keptFrom, len(r.n.History)):]
@@ -361,13 +461,36 @@ func (r *renderer) renderPromptInner(
 		id := r.n.History[keptFrom].ID
 		firstKept = &id
 	}
-	cards := r.resolveCards(firstKept)
+	cards := r.resolveCards(firstKept, needMeta)
 	placer := r.placer(cards)
-	storyMemory, postCutLore, handledBeforeKept := r.buildStoryMemoryAndPostCut(
+	storyMemory, postCutLore, handledBeforeKept, droppedMemory, memoryUsed := r.buildStoryMemoryAndPostCut(
 		cards, placer, keptFrom, firstKept, memorySpace, excludePersistentPostCutFromKept,
 	)
 	placements := placer.resolveLorePlacements(keptFrom, firstKept, handledBeforeKept)
 	objectives := r.placeObjectives(cards.vars, keptFrom)
+
+	var cardPartners map[ident.CharacterID]map[ident.CharacterID]bool
+	recordPartners := func(charIDs []world.LoadedEntryKey, partners map[ident.CharacterID]bool) {
+		if !needMeta {
+			return
+		}
+		if cardPartners == nil {
+			cardPartners = make(map[ident.CharacterID]map[ident.CharacterID]bool)
+		}
+		snap := maps.Clone(partners)
+		for _, k := range charIDs {
+			if k.Kind == world.EntryCharacter {
+				cardPartners[k.CharacterID] = snap
+			}
+		}
+	}
+	if needMeta {
+		cardPartners = make(map[ident.CharacterID]map[ident.CharacterID]bool)
+		baseSnap := maps.Clone(r.alwaysOnIDs)
+		for id := range r.alwaysOnIDs {
+			cardPartners[id] = baseSnap
+		}
+	}
 
 	visiblePartners := maps.Clone(r.alwaysOnIDs)
 	beforeGroups := [][]Part{
@@ -377,6 +500,7 @@ func (r *renderer) renderPromptInner(
 	}
 	if len(placements.atOpening) > 0 {
 		extendVisiblePartners(visiblePartners, placements.atOpening)
+		recordPartners(placements.atOpening, visiblePartners)
 		beforeGroups = append(beforeGroups, renderLoadedLoreParts(
 			r.n.World,
 			cards.characters,
@@ -390,6 +514,11 @@ func (r *renderer) renderPromptInner(
 	beforeGroups = append(beforeGroups, startPremiseParts(r.n.StartPremise), storyMemory)
 	if len(handledBeforeKept) > 0 {
 		extendVisiblePartnersMap(visiblePartners, handledBeforeKept)
+		if needMeta {
+			postCutPartners := maps.Clone(r.alwaysOnIDs)
+			extendVisiblePartnersMap(postCutPartners, handledBeforeKept)
+			recordPartners(mapKeys(handledBeforeKept), postCutPartners)
+		}
 	}
 	if len(postCutLore) > 0 {
 		beforeGroups = append(beforeGroups, postCutLore)
@@ -400,6 +529,18 @@ func (r *renderer) renderPromptInner(
 	}
 
 	perKeptBlocks := placer.renderPerKeptParts(placements.perKept, visiblePartners)
+	if needMeta {
+		trackPartners := maps.Clone(r.alwaysOnIDs)
+		extendVisiblePartners(trackPartners, placements.atOpening)
+		extendVisiblePartnersMap(trackPartners, handledBeforeKept)
+		for _, keys := range placements.perKept {
+			if len(keys) == 0 {
+				continue
+			}
+			extendVisiblePartners(trackPartners, keys)
+			recordPartners(keys, trackPartners)
+		}
+	}
 	for i, objParts := range objectives.perKept {
 		switch {
 		case len(objParts) == 0:
@@ -455,7 +596,16 @@ func (r *renderer) renderPromptInner(
 		}
 		parts = appendPartsAt(parts, msgIdx, afterParts)
 	}
-	return buildMessages(roles, parts), parts, prompted
+	return renderOutcome{
+		msgs:          buildMessages(roles, parts),
+		parts:         parts,
+		prompted:      prompted,
+		droppedMemory: droppedMemory,
+		memoryUsed:    memoryUsed,
+		overlaid:      cards.overlaid,
+		vars:          cards.vars,
+		cardPartners:  cardPartners,
+	}
 }
 
 func (r *renderer) buildStoryMemoryAndPostCut(
@@ -465,13 +615,13 @@ func (r *renderer) buildStoryMemoryAndPostCut(
 	firstKept *ident.MessageID,
 	memorySpace MemorySpace,
 	excludePersistentPostCutFromKept bool,
-) (storyMemory, postCut []Part, handled map[world.LoadedEntryKey]bool) {
+) (storyMemory, postCut []Part, handled map[world.LoadedEntryKey]bool, dropped []story.MemoryEntry, memoryUsed int) {
 	shown := story.MemoryEntriesShownBefore(r.n.MemoryEntries, firstKept)
 	if keptFrom == 0 {
-		mem, _, _ := renderStoryMemoryFitParts(r.n.History, shown, memorySpace, func(int) ([]Part, int) {
+		mem, _, _, used := renderStoryMemoryFitParts(r.n.History, shown, memorySpace, func(int) ([]Part, int) {
 			return nil, 0
 		})
-		return mem, nil, nil
+		return mem, nil, nil, nil, used
 	}
 	var shownIndices []int
 	for idx, entry := range r.n.MemoryEntries {
@@ -481,9 +631,13 @@ func (r *renderer) buildStoryMemoryAndPostCut(
 	}
 	if !memorySpace.IsSet() {
 		if excludePersistentPostCutFromKept {
-			return nil, nil, placer.postCutKeys(firstKept, nil)
+			return nil, nil, placer.postCutKeys(firstKept, nil), nil, 0
 		}
-		return nil, nil, nil
+		var allDropped []story.MemoryEntry
+		if len(shown) > 0 {
+			allDropped = slices.Clone(shown)
+		}
+		return nil, nil, nil, allDropped, 0
 	}
 	persistentKeys := placer.postCutKeys(firstKept, nil)
 	basePlacements := placer.resolveLorePlacements(keptFrom, firstKept, persistentKeys)
@@ -491,7 +645,7 @@ func (r *renderer) buildStoryMemoryAndPostCut(
 	extendVisiblePartners(basePartnersBeforeKept, basePlacements.atOpening)
 	extendVisiblePartnersMap(basePartnersBeforeKept, persistentKeys)
 
-	mem, postCutParts, chosenDropped := renderStoryMemoryFitParts(r.n.History, shown, memorySpace, func(dropped int) ([]Part, int) {
+	mem, postCutParts, chosenDropped, used := renderStoryMemoryFitParts(r.n.History, shown, memorySpace, func(dropped int) ([]Part, int) {
 		keys := placer.postCutKeys(firstKept, shownIndices[dropped:])
 		partners := maps.Clone(r.alwaysOnIDs)
 		extendVisiblePartnersMap(partners, keys)
@@ -506,7 +660,11 @@ func (r *renderer) buildStoryMemoryAndPostCut(
 		extraTokens := placer.extraPartnerDeltaTokens(basePlacements, basePartnersBeforeKept, persistentKeys, keys)
 		return block, extraTokens
 	})
-	return mem, postCutParts, placer.postCutKeys(firstKept, shownIndices[chosenDropped:])
+	var droppedEntries []story.MemoryEntry
+	if chosenDropped > 0 {
+		droppedEntries = slices.Clone(shown[:chosenDropped])
+	}
+	return mem, postCutParts, placer.postCutKeys(firstKept, shownIndices[chosenDropped:]), droppedEntries, used
 }
 
 func mapKeys(set map[world.LoadedEntryKey]bool) []world.LoadedEntryKey {

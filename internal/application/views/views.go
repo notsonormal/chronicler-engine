@@ -12,6 +12,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -33,9 +34,15 @@ type boundSnapshot struct {
 	data jobspec.GameSnapshot
 }
 
+// NextPromptReader reads the prompt that the next narrator call will build from stored state.
+type NextPromptReader interface {
+	NextNarratorPrompt(ctx context.Context, gameID ident.GameID, action string) (prompt.NextNarrator, error)
+}
+
 type Reader struct {
 	store                   ports.Store
 	engine                  jobspec.Engine
+	nextPrompt              NextPromptReader
 	env                     calls.Env
 	forceStopStoringPrompts bool
 	snap                    *boundSnapshot
@@ -43,6 +50,11 @@ type Reader struct {
 
 func NewReader(store ports.Store, engine jobspec.Engine) *Reader {
 	return &Reader{store: store, engine: engine}
+}
+
+func (r *Reader) WithNextPrompt(nextPrompt NextPromptReader) *Reader {
+	r.nextPrompt = nextPrompt
+	return r
 }
 
 // The environment reader supplies the API key availability warnings in Settings.
@@ -61,6 +73,7 @@ func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Rea
 	return &Reader{
 		store:                   r.store,
 		engine:                  r.engine,
+		nextPrompt:              r.nextPrompt,
 		env:                     r.env,
 		forceStopStoringPrompts: r.forceStopStoringPrompts,
 		snap:                    &boundSnapshot{game: game, data: snap},

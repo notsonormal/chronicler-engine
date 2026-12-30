@@ -76,6 +76,7 @@ type App struct {
 	Images      *catalogue.Images
 	ActionCheck *apptextcheck.Service
 	Engine      *jobs.Engine
+	Steps       *jobsteps.Steps
 	Reader      *views.Reader
 	Renderer    *render.Renderer
 }
@@ -147,6 +148,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	imageCatalogue := catalogue.NewImages(store)
 	actionCheckService := apptextcheck.New(store, deps.TextChecker, log)
 	reader := views.NewReader(store, engine).
+		WithNextPrompt(steps).
 		WithEnv(env).
 		WithForceStopStoringPrompts(forceStopStoringPrompts)
 	renderer, err := render.New()
@@ -188,6 +190,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		Images:      imageCatalogue,
 		ActionCheck: actionCheckService,
 		Engine:      engine,
+		Steps:       steps,
 		Reader:      reader,
 		Renderer:    renderer,
 	}, nil

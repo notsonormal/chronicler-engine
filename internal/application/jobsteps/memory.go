@@ -213,6 +213,26 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 	}, nil
 }
 
+type nextStepPlan struct {
+	needsStandIn bool
+	kinds        []preset.Type
+}
+
+func nextStepForLastMessage(last story.Message) nextStepPlan {
+	// After an Input, only the Narration can come next. Otherwise the next one answers a new
+	// Player Input, which the Stand-in Input stands for, or an Impersonate writes it.
+	standIn := last.Kind != story.MessageTypedInput && last.Kind != story.MessageImpersonateInput
+	kinds := []preset.Type{preset.System}
+	if standIn {
+		kinds = append(kinds, preset.Impersonate)
+	}
+	return nextStepPlan{needsStandIn: standIn, kinds: kinds}
+}
+
+func standInActionText() string {
+	return strings.Repeat("x", prompt.StandInInputTokens*4)
+}
+
 func planWriteAheadCut(
 	ctx context.Context,
 	store ports.Store,
@@ -220,17 +240,12 @@ func planWriteAheadCut(
 	view storyView,
 	last story.Message,
 ) (prompt.ReservedCut, *ident.MessageID, bool, error) {
-	// After an Input, only the Narration can come next. Otherwise the next one answers a new
-	// Player Input, which the Stand-in Input stands for, or an Impersonate writes it.
-	kinds := []preset.Type{preset.System}
-	standIn := last.Kind != story.MessageTypedInput && last.Kind != story.MessageImpersonateInput
-	if standIn {
-		kinds = append(kinds, preset.Impersonate)
-	}
+	plan := nextStepForLastMessage(last)
+	standIn := plan.needsStandIn
 	var best prompt.ReservedCut
 	var bestFirstKept *ident.MessageID
 	found := false
-	for _, kind := range kinds {
+	for _, kind := range plan.kinds {
 		p, err := store.Preset(ctx, view.settings.Presets.Preset(kind))
 		if err != nil {
 			return prompt.ReservedCut{}, nil, false, err
@@ -242,7 +257,7 @@ func planWriteAheadCut(
 		narration := view.narration()
 		narration.Impersonate, narration.Preset = kind == preset.Impersonate, p
 		if standIn && kind == preset.System {
-			narration.Action = strings.Repeat("x", prompt.StandInInputTokens*4)
+			narration.Action = standInActionText()
 			narration.History = append(slices.Clip(view.history), prompt.HistoryMessage{
 				ID: last.ID + 1, Role: ports.RoleUser, Text: narration.Action,
 			})

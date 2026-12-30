@@ -25,11 +25,13 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/presets"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -91,6 +93,8 @@ type App struct {
 	Triggers   *catalogue.Triggers
 	Images     *catalogue.Images
 	Engine     jobspec.Engine
+	Steps      *jobsteps.Steps
+	Reader     *views.Reader
 	Model      *mock.Model
 	Store      ports.Store
 	Faults     *Faults
@@ -290,8 +294,8 @@ func (a *App) wire() {
 	if err != nil {
 		a.T.Fatal(err)
 	}
-	a.Ledger, a.Games, a.Settings, a.ConnTest, a.Presets, a.Worlds, a.Characters, a.Personas, a.Triggers, a.Images, a.Engine, a.obs, a.Handler =
-		wired.Ledger, wired.Games, wired.Settings, wired.ConnTest, wired.Presets, wired.Worlds, wired.Characters, wired.Personas, wired.Triggers, wired.Images, wired.Engine, obs, wired.Handler
+	a.Ledger, a.Games, a.Settings, a.ConnTest, a.Presets, a.Worlds, a.Characters, a.Personas, a.Triggers, a.Images, a.Engine, a.Steps, a.Reader, a.obs, a.Handler =
+		wired.Ledger, wired.Games, wired.Settings, wired.ConnTest, wired.Presets, wired.Worlds, wired.Characters, wired.Personas, wired.Triggers, wired.Images, wired.Engine, wired.Steps, wired.Reader, obs, wired.Handler
 	a.addresses = pageaddr.New(wired.Handler.Routes)
 }
 
