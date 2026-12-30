@@ -246,6 +246,47 @@ func TestPromptPartSpansSliceAllFiveSwipeWritingCallsWithImage(t *testing.T) {
 			t.Fatalf("missing recorded call kind %s in %+v", want, seenKinds)
 		}
 	}
+
+	callByID := make(map[int64]story.LLMMessage, len(allCalls))
+	for _, m := range allCalls {
+		callByID[m.ID] = m
+	}
+	stored, err := a.Store.Story(t.Context(), a.Game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var checkedEvent, checkedImpersonate bool
+	for _, m := range stored {
+		if m.ID == last.ID {
+			if m.Swipes[0].LLMMessageID == nil {
+				t.Fatalf("Event Narration Swipe 0 missing LLMMessageID")
+			}
+			if got := callByID[*m.Swipes[0].LLMMessageID].Kind; got != story.CallEvent {
+				t.Fatalf("Event Narration Swipe 0 call kind = %s, want %s", got, story.CallEvent)
+			}
+			active := m.Swipes[m.ActiveSwipeIndex]
+			if active.LLMMessageID == nil {
+				t.Fatalf("Event Narration active Swipe missing LLMMessageID")
+			}
+			if _, ok := callByID[*active.LLMMessageID]; !ok {
+				t.Fatalf("Event Narration active Swipe LLMMessageID %d not found", *active.LLMMessageID)
+			}
+			checkedEvent = true
+		}
+		if m.Kind == story.MessageImpersonateInput {
+			active := m.Swipes[m.ActiveSwipeIndex]
+			if active.LLMMessageID == nil {
+				t.Fatalf("Impersonate Input active Swipe missing LLMMessageID")
+			}
+			if got := callByID[*active.LLMMessageID].Kind; got != story.CallImpersonate {
+				t.Fatalf("Impersonate Input active Swipe call kind = %s, want %s", got, story.CallImpersonate)
+			}
+			checkedImpersonate = true
+		}
+	}
+	if !checkedEvent || !checkedImpersonate {
+		t.Fatalf("checkedEvent=%t checkedImpersonate=%t", checkedEvent, checkedImpersonate)
+	}
 }
 
 // [docs/specs/context_sent.md] SCENARIO: 3
@@ -422,6 +463,15 @@ func TestContextSentPromptStoringOffShowsNamesAndSizesWithoutPromptText(t *testi
 	}
 	if totalItems == 0 {
 		t.Fatal("expected part items listed when prompt storing is off")
+	}
+	msgSlice := sliceByKind(v.Slices, views.SliceMessages)
+	if msgSlice.Count == 0 || msgSlice.ChangedSinceCall {
+		t.Fatalf("expected unchanged Messages slice not marked ChangedSinceCall with prompt storing off: %+v", msgSlice)
+	}
+	for _, it := range msgSlice.Items {
+		if it.ChangedSinceCall {
+			t.Fatalf("unchanged message %+v falsely marked ChangedSinceCall when StopStoringPrompts is on", it)
+		}
 	}
 }
 

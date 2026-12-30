@@ -747,21 +747,18 @@ func buildMessageContextItem(next prompt.NextNarrator, part prompt.Part, tokens 
 	if hm, ok := idx.history[msgID]; ok {
 		text = hm.Text
 	}
-	name := fmt.Sprintf("Message #%d", msgID)
+	name := messageDisplayName("", msgID)
 	status := "Message"
 	if row, ok := idx.savedRows[msgID]; ok {
+		name = messageDisplayName(row.Kind, msgID)
 		switch row.Kind {
 		case story.MessageOpeningNarration:
-			name = fmt.Sprintf("Opening Narration (#%d)", msgID)
 			status = "Opening"
 		case story.MessageTypedInput, story.MessageImpersonateInput:
-			name = fmt.Sprintf("Input (#%d)", msgID)
 			status = "Input"
 		case story.MessageEventNarration:
-			name = fmt.Sprintf("Event Narration (#%d)", msgID)
 			status = "Event"
 		case story.MessageNarration:
-			name = fmt.Sprintf("Narration (#%d)", msgID)
 			status = "Narration"
 		}
 	}
@@ -772,6 +769,21 @@ func buildMessageContextItem(next prompt.NextNarrator, part prompt.Part, tokens 
 		StatusNote: status,
 		Tokens:     tokens,
 		Fields:     []ContextField{{Label: "Text", Value: text}},
+	}
+}
+
+func messageDisplayName(kind story.MessageKind, id ident.MessageID) string {
+	switch kind {
+	case story.MessageOpeningNarration:
+		return fmt.Sprintf("Opening Narration (#%d)", id)
+	case story.MessageTypedInput, story.MessageImpersonateInput:
+		return fmt.Sprintf("Input (#%d)", id)
+	case story.MessageEventNarration:
+		return fmt.Sprintf("Event Narration (#%d)", id)
+	case story.MessageNarration:
+		return fmt.Sprintf("Narration (#%d)", id)
+	default:
+		return fmt.Sprintf("Message #%d", id)
 	}
 }
 

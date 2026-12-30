@@ -239,17 +239,7 @@ func (r *Reader) buildSentSlices(
 	}
 	msgNames := make(map[string]string, len(msgs))
 	for _, m := range msgs {
-		idStr := strconv.FormatInt(int64(m.ID), 10)
-		switch m.Kind {
-		case story.MessageOpeningNarration:
-			msgNames[idStr] = fmt.Sprintf("Opening Narration (#%d)", m.ID)
-		case story.MessageTypedInput, story.MessageImpersonateInput:
-			msgNames[idStr] = fmt.Sprintf("Input (#%d)", m.ID)
-		case story.MessageEventNarration:
-			msgNames[idStr] = fmt.Sprintf("Event Narration (#%d)", m.ID)
-		case story.MessageNarration:
-			msgNames[idStr] = fmt.Sprintf("Narration (#%d)", m.ID)
-		}
+		msgNames[strconv.FormatInt(int64(m.ID), 10)] = messageDisplayName(m.Kind, m.ID)
 	}
 
 	nextParts, hasNext := r.nextPartsForComparison(ctx, gameID)
@@ -354,6 +344,11 @@ func partChangedSinceCall(
 	}
 	if hasSentText {
 		return normalizePartTextForComparison(kind, sentText) != snaps[occ].normText
+	}
+	// When prompt text is not stored, wrapper tags on these parts shift between calls
+	// even when the underlying item is unchanged.
+	if kind == prompt.PartMessage || kind == prompt.PartLoadedCharacter || kind == prompt.PartLoadedLore {
+		return false
 	}
 	return sp.Tokens != snaps[occ].tokens
 }

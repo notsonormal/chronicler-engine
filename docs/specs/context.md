@@ -105,5 +105,5 @@ When the client requests GET /screen?parts=context with X-Chronicler-Game set to
 Then each response renders only that Game's Context template
 And Stand-in appears as "your next Action" with no raw placeholder text
 And busy Games show the busy notice, missing items show their clamped failure line, and overflowing prompts still open and name the oversized slice
-And the rendered markup contains no edit, save, filter, search, or toggle controls
+And the rendered markup contains no edit, save, filter, search, or item turn-off/spoiler toggle controls (keeping only the read-only Next prompt / Last prompt sent mode switch)
 ```

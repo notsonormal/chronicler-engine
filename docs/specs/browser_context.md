@@ -15,7 +15,7 @@ Then the Context panel shows the forecast notice noting that sizes are estimates
 And the Context window bar displays Characters & Persona, Lore, Objectives, Story memory, Messages, Notes, and Instructions in order alongside Free and Kept for reply
 And the Not in prompt button appears beside the bar with its count
 And the History space and Story memory companion meters show used, budget, and left estimated token counts
-And the Context panel holds no edit, save, filter, search, or toggle controls
+And the Context panel holds no edit, save, filter, search, or item turn-off/spoiler toggle controls (keeping only the read-only Next prompt / Last prompt sent mode switch)
 ```
 
 #### Scenario 2: Clicking window segments switches the slice list and expanding a row shows read-only structured fields

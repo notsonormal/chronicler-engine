@@ -217,7 +217,6 @@ func (r *Renderer) ContextSent(v views.ContextSentView) (string, error) {
 	if !v.At.IsZero() {
 		data.SentTimestamp = v.At.UTC().Format("2006-01-02 15:04:05 UTC")
 	}
-	data.HasSentMeta = data.SentProvider != "" || data.SentModel != "" || data.SentTimestamp != ""
 	if v.ProviderInputTokens != nil {
 		data.HasProviderInputTokens = true
 		data.ProviderInputTokensFmt = formatTokenCount(int(*v.ProviderInputTokens))
@@ -226,6 +225,8 @@ func (r *Renderer) ContextSent(v views.ContextSentView) (string, error) {
 		data.HasProviderOutputTokens = true
 		data.ProviderOutputTokensFmt = formatTokenCount(int(*v.ProviderOutputTokens))
 	}
+	data.HasSentMeta = data.SentProvider != "" || data.SentModel != "" || data.SentTimestamp != "" ||
+		data.HasProviderInputTokens || data.HasProviderOutputTokens || data.SentCallKind != ""
 	if len(v.Slices) > 0 {
 		seenIDs := make(map[string]int)
 		data.Slices = buildContextSlices(seenIDs, "ctx-sent", v.Slices)

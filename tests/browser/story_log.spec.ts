@@ -1996,9 +1996,11 @@ test("tab switches keep the loaded slice while reloading or switching games rese
   const secondGame = created.headers()["x-game"] ?? "";
   expect(secondGame).not.toBe("");
 
-  const loads = recordScreenLoads(page);
   await page.locator('[data-tab="games"]').click();
-  await page.locator(`.games-list button[hx-post="/games/${secondGame}/switch"]`).click();
+  const switchBtn = page.locator(`.games-list button[hx-post="/games/${secondGame}/switch"]`);
+  await expect(switchBtn).toBeVisible();
+  const loads = recordScreenLoads(page);
+  await switchBtn.click();
   await expect.poll(() => gameOf(page)).toBe(secondGame);
   await expect(page.locator(ENTRIES)).toHaveCount(1);
   const switchLoad = loads.find((l) => l.asked.includes("story-log"))!;

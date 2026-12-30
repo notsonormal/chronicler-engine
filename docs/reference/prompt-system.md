@@ -6,7 +6,7 @@
 
 The Quantifier (`quantifier.Input.Prompt`) and Story memory writer (`prompt.BuildStoryMemoryWriterPrompt`) construct their own two-message prompts outside `prompt.AssembleWithCut`.
 
-No outgoing model call contains a Markdown image. `calls.Recorder.Complete` runs `prompt.RemoveImages` on every Role's messages before calling the provider.
+No outgoing model call contains a Markdown image. `calls.Recorder.Complete` runs `prompt.RemoveImages` (and `prompt.RemoveImagesWithParts` when prompt part spans are tracked) on every Role's messages before calling the provider.
 
 ## Layered Prompt Architecture
 
