@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -20,6 +22,77 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
+
+type countingSettingsStore struct {
+	ports.Store
+	settingsReads int
+}
+
+func (s *countingSettingsStore) Settings(ctx context.Context) (settings.Settings, error) {
+	s.settingsReads++
+	return s.Store.Settings(ctx)
+}
+
+func TestRecorderAndRecordCallReadSettingsOncePerCallAndRedactFallbackErrors(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	shipped := memstore.SampleShipped()
+	shipped.DefaultSettings.StopStoringPrompts = true
+	base, err := memstore.Open(ports.Options{Shipped: shipped, Clock: memstore.BaseTime})
+	memstore.WantOK(t, "Open", err)
+	counting := &countingSettingsStore{Store: base}
+	gid, err := base.CreateGame(ctx, story.NewGame{
+		WorldKey: "tower", PersonaKey: "amy", Name: "Tower_1", DisplayName: "Tower",
+		Settings: story.GameSettings{NarratorMode: world.ModeNovel, Perspective: world.PerspectiveSecond, Tense: world.TensePast},
+	})
+	memstore.WantOK(t, "CreateGame", err)
+
+	m := mock.New().Queue("narration", mock.Reply{Text: "REPLY-SECRET"})
+	steps := New(counting, func(settings.Connection) (ports.Model, error) { return m, nil }, memstore.NewClock(memstore.BaseTime()), nil, nil)
+
+	ma := &modelAdapter{b: steps}
+	rec, sink := ma.newRecorder()
+	_, err = rec.Complete(ctx, calls.Call{
+		Role: failure.Narrator, Kind: string(story.CallNarration), Game: gid, Job: 1,
+		Connection: shipped.DefaultSettings.Connections[0],
+		Messages:   []ports.Message{{Role: ports.RoleUser, Text: "PROMPT-SECRET"}},
+		MaxTokens:  128,
+	}, nil)
+	memstore.WantOK(t, "Complete", err)
+	if counting.settingsReads != 1 {
+		t.Fatalf("settings reads after Complete = %d, want 1", counting.settingsReads)
+	}
+
+	err = steps.Store().RecordCall(ctx, jobspec.CallRecord{
+		Game: gid, JobID: 1, Role: jobspec.RoleNarrator, Log: sink.log(),
+	})
+	memstore.WantOK(t, "RecordCall prepared", err)
+	if counting.settingsReads != 1 {
+		t.Fatalf("settings reads after RecordCall = %d, want 1 (no double calls.Record)", counting.settingsReads)
+	}
+
+	err = steps.Store().RecordCall(ctx, jobspec.CallRecord{
+		Game: gid, JobID: 2, Role: jobspec.RoleQuantifier,
+		Connection: "Mock", Model: "mock-1",
+		Error: "LLM Error: LLM API returned HTTP 400: bad PROMPT-SECRET",
+	})
+	memstore.WantOK(t, "RecordCall fallback", err)
+	if counting.settingsReads != 2 {
+		t.Fatalf("settings reads after fallback RecordCall = %d, want 2", counting.settingsReads)
+	}
+
+	all, err := base.ListAllLLMMessages(ctx)
+	memstore.WantOK(t, "ListAllLLMMessages", err)
+	if len(all) != 2 {
+		t.Fatalf("len(all) = %d, want 2", len(all))
+	}
+	if all[0].ParsedText != "" || len(all[0].RawRequest) != 0 || len(all[0].RawResponse) != 0 {
+		t.Fatalf("normal call was not redacted: %+v", all[0])
+	}
+	if all[1].Error != "LLM API returned HTTP 400" || strings.Contains(all[1].Error, "PROMPT-SECRET") {
+		t.Fatalf("fallback error was not redacted: %q", all[1].Error)
+	}
+}
 
 func alphaWorld(t *testing.T, env *bridgeEnv) world.World {
 	t.Helper()

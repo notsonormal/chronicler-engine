@@ -17,11 +17,18 @@ func (s *stamp) Stamp() string         { s.n++; return "srv:" + string(rune('0'+
 func (s *stamp) StampPost(bool) string { return s.Stamp() }
 
 type active struct {
-	id ident.GameID
-	ok bool
+	id     ident.GameID
+	ok     bool
+	exists map[ident.GameID]bool
 }
 
-func (a active) Active(context.Context) (ident.GameID, bool) { return a.id, a.ok }
+func (a active) Initial(context.Context) (ident.GameID, bool) { return a.id, a.ok }
+func (a active) Exists(_ context.Context, id ident.GameID) (bool, error) {
+	if a.exists != nil {
+		return a.exists[id], nil
+	}
+	return a.ok && id == a.id, nil
+}
 
 func do(h http.Handler, method string, headers map[string]string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, "/", nil)
@@ -45,7 +52,7 @@ func guarded(a active, ran *int) http.Handler {
 func TestGameBoundRunsForNoNameOrTheActiveGame(t *testing.T) {
 	t.Parallel()
 	ran := 0
-	h := guarded(active{3, true}, &ran)
+	h := guarded(active{id: 3, ok: true}, &ran)
 	for _, headers := range []map[string]string{nil, {httpkit.GameRequestHeader: "3"}} {
 		if rec := do(h, "GET", headers); rec.Code != 200 || rec.Body.String() != "game 3" {
 			t.Fatalf("%d %q", rec.Code, rec.Body)
@@ -59,7 +66,7 @@ func TestGameBoundRunsForNoNameOrTheActiveGame(t *testing.T) {
 func TestGameBoundRefusesAStaleNameBeforeTheHandlerRuns(t *testing.T) {
 	t.Parallel()
 	ran := 0
-	for name, a := range map[string]active{"other game": {3, true}, "no game": {}} {
+	for name, a := range map[string]active{"other game": {id: 3, ok: true}, "no game": {}} {
 		for _, named := range []string{"4", "not-a-game", "", " "} {
 			var stale string
 			h := httpkit.GameBound(a, words, &stamp{}, func(n string) { stale = n }, func(w http.ResponseWriter, _ *http.Request, game ident.GameID) {
@@ -67,8 +74,8 @@ func TestGameBoundRefusesAStaleNameBeforeTheHandlerRuns(t *testing.T) {
 				_, _ = w.Write([]byte("game " + game.String()))
 			})
 			rec := do(h, "GET", map[string]string{httpkit.GameRequestHeader: named})
-			want := `<div class="error-message">The active Game changed, so the busy state was not read.` + "\n" +
-				`The request named a Game that is no longer active.</div>`
+			want := `<div class="error-message">The Game is gone, so the busy state was not read.` + "\n" +
+				`The request named a Game that does not exist.</div>`
 			if rec.Code != 409 || rec.Body.String() != want || rec.Header().Get(httpkit.RevisionHeader) != "srv:1" {
 				t.Errorf("%s %q: %d %q rev=%q", name, named, rec.Code, rec.Body, rec.Header().Get(httpkit.RevisionHeader))
 			}

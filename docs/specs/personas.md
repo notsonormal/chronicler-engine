@@ -74,10 +74,10 @@ Then the response is 200 with an empty body and the stored Free Persona "copy" h
 #### Scenario 4: Edit and create Persona forms show Card, Inventory, and Portrait tabs without Relationships or Triggers, and list seed images recursively
 
 ```gherkin
-Given an app configured with seed directory "tests/data" and a World "redmist_estate" with World Persona "julian" and Free Persona "test_player"
+Given an app configured with an extra data folder and a World "redmist_estate" with World Persona "julian" and Free Persona "test_player"
 When the client GET /fragment/worlds/redmist_estate/personas/julian/edit and GET /fragment/personas/test_player/edit
 Then both responses are 200
-And each form includes the Card, Inventory, and Portrait tabs, no Relationships or Triggers tabs, a readonly key input, and seed images from both "data/images/" subfolders and "tests/data/images/"
+And each form includes the Card, Inventory, and Portrait tabs, no Relationships or Triggers tabs, a readonly key input, and seed images from "images/" (including subfolders) across all configured data folders
 When the client GET /fragment/worlds/redmist_estate/personas/new and GET /fragment/personas/new
 Then both responses are 200 and include an editable autokey input
 ```

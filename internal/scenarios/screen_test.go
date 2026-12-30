@@ -1,6 +1,7 @@
 package scenarios_test
 
 import (
+	"context"
 	"errors"
 	"regexp"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/assets"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
@@ -332,5 +334,58 @@ func TestEachControlThatOpensDialogRendersUniqueID(t *testing.T) {
 	}
 	if openerCount < 6 {
 		t.Fatalf("expected at least 6 dialog openers across settings and llm-messages, got %d", openerCount)
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 31
+func TestTwoTabsPlayIndependentlyThroughNamedRequests(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	g1 := a.Game
+	form2 := harness.CreateForm(t, a, "tower", "amy")
+	form2.Set("display_name", "Tab Two Tale")
+	if rec := a.Post("/games", form2); rec.Code != 200 {
+		t.Fatalf("create g2 = %d %s", rec.Code, rec.Body)
+	}
+	g2 := activeGame(t, a)
+
+	s1 := a.Get("/screen?parts=header,story-log,games&game=" + g1.String())
+	s2 := a.Get("/screen?parts=header,story-log,games&game=" + g2.String())
+	if s1.Header().Get("X-Game") != g1.String() || !strings.Contains(s1.Body.String(), "The Tower") || !strings.Contains(s1.Body.String(), "id=\"game-row-"+g2.String()+"\"") {
+		t.Fatalf("tab 1 screen: X-Game=%q body=%s", s1.Header().Get("X-Game"), s1.Body.String())
+	}
+	if s2.Header().Get("X-Game") != g2.String() || !strings.Contains(s2.Body.String(), "Tab Two Tale") || !strings.Contains(s2.Body.String(), "id=\"game-row-"+g1.String()+"\"") {
+		t.Fatalf("tab 2 screen: X-Game=%q body=%s", s2.Header().Get("X-Game"), s2.Body.String())
+	}
+
+	a.Model.Queue("narration", mock.Reply{Text: "Story one moves."})
+	a.Model.Queue("narration", mock.Reply{Text: "Story two moves."})
+	if rec := a.Post("/action", harness.Command("first"), "X-Chronicler-Game", g1.String()); rec.Code != 200 {
+		t.Fatalf("tab 1 action = %d %s", rec.Code, rec.Body)
+	}
+	if rec := a.Post("/action", harness.Command("second"), "X-Chronicler-Game", g2.String()); rec.Code != 200 {
+		t.Fatalf("tab 2 action = %d %s", rec.Code, rec.Body)
+	}
+	a.WaitFor(func() bool {
+		ctx := context.Background()
+		return !a.Engine.Status(ctx, g1).Busy && !a.Engine.Status(ctx, g2).Busy
+	})
+
+	msgs1, err := a.Store.Story(context.Background(), g1)
+	if err != nil || len(msgs1) != 3 {
+		t.Fatalf("g1 story = %+v err=%v", msgs1, err)
+	}
+	msgs2, err := a.Store.Story(context.Background(), g2)
+	if err != nil || len(msgs2) != 3 {
+		t.Fatalf("g2 story = %+v err=%v", msgs2, err)
+	}
+	d1 := a.Get("/debug/state?game=" + g1.String())
+	d2 := a.Get("/debug/state?game=" + g2.String())
+	if d1.Code != 200 || d2.Code != 200 || d1.Body.String() == d2.Body.String() {
+		t.Fatalf("debug state: %d %s / %d %s", d1.Code, d1.Body, d2.Code, d2.Body)
+	}
+	room2 := a.Get("/fragment/message/"+strconv.FormatInt(int64(msgs2[len(msgs2)-1].ID), 10)+"/room", "X-Chronicler-Game", g2.String())
+	if room2.Code != 200 {
+		t.Fatalf("room dialog for g2 = %d %s", room2.Code, room2.Body)
 	}
 }

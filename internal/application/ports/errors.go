@@ -9,7 +9,6 @@ import (
 )
 
 var (
-	ErrActiveGame          = errors.New("cannot delete the active game")
 	ErrNotLastMessage      = errors.New("message is not the last message")
 	ErrCannotDeleteOpening = errors.New("cannot delete the opening message")
 	ErrDraftUsed           = errors.New("draft is already used")
@@ -48,3 +47,15 @@ func (e *PresetInUseError) Error() string {
 }
 
 func (e *PresetInUseError) Unwrap() error { return errtext.ErrInUse }
+
+type ImportCollisionError struct {
+	Record failure.Record
+	Key    string
+	Err    error
+}
+
+func (e *ImportCollisionError) Error() string {
+	return fmt.Sprintf("%s: %s %q", e.Err.Error(), e.Record, e.Key)
+}
+
+func (e *ImportCollisionError) Unwrap() error { return e.Err }

@@ -87,8 +87,9 @@ func cloneSettings(s settings.Settings) settings.Settings {
 			Mode:         s.TextCheck.Mode,
 			IgnoredWords: cloneSlice(s.TextCheck.IgnoredWords),
 		},
-		Agents:       cloneSlice(s.Agents),
-		ModeDefaults: modes,
+		Agents:             cloneSlice(s.Agents),
+		ModeDefaults:       modes,
+		StopStoringPrompts: s.StopStoringPrompts,
 	}
 }
 

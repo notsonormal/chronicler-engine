@@ -59,12 +59,19 @@ type LLMMessageRecord struct {
 }
 
 type LLMMessagesPanel struct {
-	GameOptions []ChoiceOption
-	Messages    []LLMMessageRow
+	GameOptions        []ChoiceOption
+	Messages           []LLMMessageRow
+	StopStoringPrompts bool
 }
 
 func (r *Reader) LLMMessages(ctx context.Context, activeGame *ident.GameID, filter *calls.GameFilter) (LLMMessagesPanel, error) {
-	page, err := r.store.ListSavedGames(ctx, 1, 1_000_000)
+	cfg, err := r.store.Settings(ctx)
+	if err != nil && !errors.Is(err, ports.ErrMissingSettings) {
+		return LLMMessagesPanel{}, err
+	}
+	stopStoringPrompts := r.forceStopStoringPrompts || (err == nil && cfg.StopStoringPrompts)
+
+	page, err := r.store.ListSavedGames(ctx, activeGame, 1, 1_000_000)
 	if err != nil {
 		return LLMMessagesPanel{}, err
 	}
@@ -125,7 +132,11 @@ func (r *Reader) LLMMessages(ctx context.Context, activeGame *ident.GameID, filt
 		})
 	}
 	slices.Reverse(rows)
-	return LLMMessagesPanel{GameOptions: opts, Messages: rows}, nil
+	return LLMMessagesPanel{
+		GameOptions:        opts,
+		Messages:           rows,
+		StopStoringPrompts: stopStoringPrompts,
+	}, nil
 }
 
 func (r *Reader) LLMMessageRecord(ctx context.Context, id int64) (LLMMessageRecord, error) {

@@ -34,10 +34,10 @@ func (s *memStore) Game(_ context.Context, id ident.GameID) (story.Game, error) 
 	return s.games.Game(id)
 }
 
-func (s *memStore) ListSavedGames(_ context.Context, page, pageSize int) (story.GamePage, error) {
+func (s *memStore) ListSavedGames(_ context.Context, exclude *ident.GameID, page, pageSize int) (story.GamePage, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.games.ListSavedGames(page, pageSize)
+	return s.games.ListSavedGames(exclude, page, pageSize)
 }
 
 func (s *memStore) ListAllGameIDs(context.Context) ([]ident.GameID, error) {
@@ -106,9 +106,15 @@ func (s *memStore) ResetGame(_ context.Context, id ident.GameID, newName string)
 			DisplayName: old.Game.DisplayName, Settings: old.Game.Settings,
 		}
 		w.Characters = s.charactersLocked(old.Game.WorldKey)
-		nid, err = s.games.StartGame(g, w, per)
+		wasActive := s.games.HasActive && s.games.ActiveID == id
+		hasAnyActive := s.games.HasActive
+		nid, err = s.games.InsertGame(g, w, per)
 		if err != nil {
 			return false, err
+		}
+		if wasActive || !hasAnyActive {
+			s.games.ActiveID = nid
+			s.games.HasActive = true
 		}
 		for i := range s.llmMessages {
 			if s.llmMessages[i].GameID != nil && *s.llmMessages[i].GameID == id {

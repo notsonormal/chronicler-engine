@@ -188,7 +188,7 @@ func newRig(t *testing.T, buf *bytes.Buffer, withGame bool) *rig {
 		StoryMemory: harness.NoMemory{},
 		Observer:    notify,
 		Assets:      fstest.MapFS{"index.html": {Data: []byte("<html></html>")}},
-		DataDir:     t.TempDir(),
+		DataDirs:    []string{t.TempDir()},
 	})
 	if err != nil {
 		t.Fatal(err)

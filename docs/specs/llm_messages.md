@@ -8,7 +8,7 @@ Endpoints:
 - `POST /games/:id/delete` (it removes the attempts of the Game)
 - `POST /reset` (it keeps the attempts of the Game)
 
-`GET /screen?parts=llm-messages` answers the Game filter dropdown and a header for each of the 50 newest attempts of the selected Game. When `llm_game` is absent or names no existing Game, the filter selects the active Game, or `All Games` when no Game is active. `llm_game=all` selects every retained attempt across all Games, including rows whose Game was deleted.
+`GET /screen?parts=llm-messages` answers the Game filter dropdown and a header for each of the 50 newest attempts of the selected Game. When `llm_game` is absent or names no existing Game, the filter selects the tab's named Game (or the initial Game when none is named), or `All Games` when no Game is selected or the named Game is gone. `llm_game=all` selects every retained attempt across all Games, including rows whose Game was deleted.
 A header holds the Role, the call kind when known, the backend and model, and the time. A header of a failed
 attempt also holds the error mark with a short line of its failure text. A Narration or event Narration header shows a non-error unprompted badge when its text names unprompted keyed entries. The badge holds the count, and a list under the header names the keyed entries absent from the prompt. A header
 holds no prompt, no response and no Raw JSON.
@@ -16,6 +16,17 @@ holds no prompt, no response and no Raw JSON.
 The Open control of a header loads the record of the attempt into the edit
 dialog (`#edit-dialog-body`) through `GET /fragment/llm-messages/:id`. The record is
 read-only. Its root (`data-dialog-form`) carries the dialog title (which includes the call kind when known) and any recorded unprompted badge and entry list.
+
+When **Stop storing prompts** is on in Settings, new LLM message records keep the
+timestamp, Role, call kind, Connection, provider, model, duration, and unprompted
+entry keys, and omit the raw request, raw response, and parsed text. On a failed call
+while Stop storing prompts is on, the stored `error_text` may hold only a safe summary
+naming the failure kind (and HTTP status code, timeout seconds, or expected format
+name when known) and must omit raw provider response bodies, transport error details,
+and parsed-answer excerpts that could echo prompt or reply text. While Stop storing
+prompts is on (and only then), `GET /screen?parts=llm-messages` displays a notice
+stating that prompts and replies are not stored while call metadata and the story
+itself are still stored.
 
 ## Scenarios
 
@@ -126,14 +137,14 @@ Then each recorded attempt carries its call kind: Narration, Impersonate, Event,
 And GET /screen?parts=llm-messages shows the call kind on each attempt's row
 ```
 
-#### Scenario 10: The LLM Messages list defaults to the active Game and filters by Game or "All Games"
+#### Scenario 10: The LLM Messages list defaults to the tab's or initial Game and filters by Game or "All Games"
 
 ```gherkin
-Given an active Game, a second saved Game, and an attempt whose Game was deleted
-And a recorded attempt of the active Game and of the second Game
+Given an initial Game, a second saved Game, and an attempt whose Game was deleted
+And a recorded attempt of the initial Game and of the second Game
 When the client GET /screen?parts=llm-messages
-Then the Game filter selects the active Game
-And the list shows only the attempt of the active Game
+Then the Game filter selects the initial Game
+And the list shows only the attempt of the initial Game
 When the client GET /screen?parts=llm-messages&llm_game={second}
 Then the Game filter selects the second Game
 And the list shows only the attempt of the second Game
@@ -141,10 +152,10 @@ When the client GET /screen?parts=llm-messages&llm_game=all
 Then the Game filter selects "All Games"
 And the list shows the attempts of both saved Games and the attempt whose Game was deleted
 When the client GET /screen?parts=llm-messages&llm_game=999999
-Then the Game filter selects the active Game
-And the list shows only the attempt of the active Game
+Then the Game filter selects the initial Game
+And the list shows only the attempt of the initial Game
 
-Given an engine with no active Game and an attempt whose Game was deleted
+Given an engine with no Games and an attempt whose Game was deleted
 When the client GET /screen?parts=llm-messages
 Then the Game filter selects "All Games"
 And the list shows the attempt whose Game was deleted
@@ -181,4 +192,56 @@ Given an active Game whose World holds an unloaded keyed Character and an unload
 When the client runs an Impersonate Input, a Rewrite, a Quantifier call, an Options call and a story memory call whose answers name the unloaded keyed entries
 Then none of the Impersonate, Rewrite, Quantifier, Options or Story memory LLM messages record unprompted entries
 And GET /screen?parts=llm-messages and GET /fragment/llm-messages/{id} show no unprompted badge or entry list on those rows
+```
+
+### Stop storing prompts
+
+#### Scenario 14: When Stop storing prompts is on, every kind of model call omits request, response, and parsed text while keeping metadata
+
+```gherkin
+Given an active Game with Stop storing prompts on, a World holding a Trigger that fires after a Narration, Options enabled, and a short history window that triggers a story memory write
+When the client runs an Action, an Impersonate Input, an event Narration, a Rewrite, a Quantifier call, an Objective check call, an Options call, and a story memory call
+Then every recorded LLM message keeps its timestamp, Role, call kind, Connection, provider, and model
+And every recorded LLM message has no raw request, no raw response, and no parsed text
+And no text from any prompt or reply appears in any stored LLM message
+And GET /fragment/llm-messages/{id} for those rows shows no sent messages, no response, no Raw Request JSON, and no Raw Response JSON
+```
+
+#### Scenario 15: When Stop storing prompts is on, a failed call stores only a safe error summary and keeps the failure banner working
+
+```gherkin
+Given an active Game with Stop storing prompts on
+And a narrator or agent call that fails with an HTTP error whose provider body echoes a sentinel string from the prompt, a parse error whose raw answer echoes a sentinel string, or a network error whose detail echoes a sentinel string
+When the call runs and settles
+Then the recorded LLM message has no raw request, no raw response, and no parsed text
+And its error text holds only the safe summary naming the failure kind (with HTTP status code or expected format name when known) and does not contain the echoed sentinel string
+And GET /screen?parts=failure-banner and GET /screen?parts=settings report the failed Role as degraded with that safe summary
+When a later call for that Role succeeds
+Then the failure banner clears
+```
+
+#### Scenario 16: The LLM Messages panel shows the non-storage notice when and only when Stop storing prompts is on
+
+```gherkin
+Given an active Game with Stop storing prompts off
+When the client GET /screen?parts=llm-messages
+Then the body holds no non-storage notice
+When Stop storing prompts is turned on
+And the client GET /screen?parts=llm-messages
+Then the body holds a notice stating that prompts and replies are not stored and that call metadata and the story itself are still stored
+And the notice does not claim that nothing is stored
+When Stop storing prompts is turned off again
+And the client GET /screen?parts=llm-messages
+Then the body holds no non-storage notice
+```
+
+#### Scenario 17: When the Server config sets store_prompts to false, calls omit prompts and replies, redact errors, and show the non-storage notice
+
+```gherkin
+Given an active Game started from a Server config with store_prompts set to false while the stored Stop storing prompts setting is off
+When the client GET /screen?parts=llm-messages
+Then the body holds the non-storage notice
+When a narration succeeds and another narration fails with an HTTP error whose provider body echoes a sentinel string from the prompt
+Then every new recorded LLM message keeps its metadata and has no raw request, no raw response, and no parsed text
+And the failed LLM message holds only the safe error summary without the echoed sentinel string
 ```

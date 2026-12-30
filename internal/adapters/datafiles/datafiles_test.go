@@ -2,6 +2,7 @@ package datafiles_test
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -407,6 +408,127 @@ func TestTheShippedQuantifierPresetNamesTheRoadAsTheRulesDo(t *testing.T) {
 		}
 	}
 	t.Errorf("no shipped Quantifier preset holds %q", story.OnTheRoad().Name)
+}
+
+func writeTestDataFile(t *testing.T, root, rel, content string) {
+	t.Helper()
+	full := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLoadShippedDirsMergesWorldsWithoutExtraSettingsOrPresets(t *testing.T) {
+	t.Parallel()
+	dirA := t.TempDir()
+	dirB := t.TempDir()
+
+	writeTestDataFile(t, dirA, "worlds/alpha/world.json", `{"id":"alpha","name":"Alpha"}`)
+	writeTestDataFile(t, dirA, "personas/traveler.json", `{"name":"Traveler"}`)
+	writeTestDataFile(t, dirA, "prompt_presets/system/sys.json", `{"id":"sys_default","name":"Default","preset_type":"System","allowed_modes":["novel"]}`)
+	writeTestDataFile(t, dirA, "settings.json", `{"connections":[{"id":"c","name":"C","provider":"mock","model":"m"}],"narration_connection_id":"c","quantifier_connection_id":"c"}`)
+
+	// Folder B holds only a World, a Character, and a World Persona (no settings.json, no prompt_presets).
+	writeTestDataFile(t, dirB, "worlds/beta/world.json", `{"id":"beta","name":"Beta","characters_dir":"beta"}`)
+	writeTestDataFile(t, dirB, "characters/beta/warden.json", `{"id":"warden","name":"Warden"}`)
+	writeTestDataFile(t, dirB, "personas/beta/scout.json", `{"name":"Scout"}`)
+
+	shipped, err := datafiles.LoadShippedDirs([]string{dirA, dirB})
+	if err != nil {
+		t.Fatalf("LoadShippedDirs: %v", err)
+	}
+	if len(shipped.Worlds) != 2 || shipped.Worlds[0].Key != "alpha" || shipped.Worlds[1].Key != "beta" {
+		t.Fatalf("worlds = %+v", shipped.Worlds)
+	}
+	if len(shipped.Characters) != 1 || shipped.Characters[0].ID != "warden" || shipped.Characters[0].WorldKey != "beta" {
+		t.Fatalf("characters = %+v", shipped.Characters)
+	}
+	if len(shipped.Personas) != 2 {
+		t.Fatalf("personas = %+v", shipped.Personas)
+	}
+	if len(shipped.Presets) != 1 || shipped.Presets[0].ID != "sys_default" {
+		t.Fatalf("presets = %+v", shipped.Presets)
+	}
+	if len(shipped.DefaultSettings.Connections) != 1 {
+		t.Fatalf("settings = %+v", shipped.DefaultSettings)
+	}
+}
+
+func TestLoadShippedDirsRejectsDuplicatesNamingBothPaths(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		prep func(t *testing.T, dirA, dirB string) (wantA, wantB string)
+	}{
+		{
+			name: "duplicate_world",
+			prep: func(t *testing.T, dirA, dirB string) (string, string) {
+				writeTestDataFile(t, dirA, "worlds/shared/world.json", `{"id":"shared","name":"A"}`)
+				writeTestDataFile(t, dirB, "worlds/shared/world.json", `{"id":"shared","name":"B"}`)
+				return filepath.Join(dirA, "worlds", "shared"), filepath.Join(dirB, "worlds", "shared")
+			},
+		},
+		{
+			name: "duplicate_persona",
+			prep: func(t *testing.T, dirA, dirB string) (string, string) {
+				writeTestDataFile(t, dirA, "worlds/alpha/world.json", `{"id":"alpha","name":"Alpha"}`)
+				writeTestDataFile(t, dirB, "worlds/beta/world.json", `{"id":"beta","name":"Beta"}`)
+				writeTestDataFile(t, dirA, "personas/hero.json", `{"name":"Hero A"}`)
+				writeTestDataFile(t, dirB, "personas/beta/hero.json", `{"name":"Hero B"}`)
+				return filepath.Join(dirA, "personas", "hero.json"), filepath.Join(dirB, "personas", "beta", "hero.json")
+			},
+		},
+		{
+			name: "duplicate_preset",
+			prep: func(t *testing.T, dirA, dirB string) (string, string) {
+				writeTestDataFile(t, dirA, "prompt_presets/system/a.json", `{"id":"dup_preset","name":"A","preset_type":"System"}`)
+				writeTestDataFile(t, dirB, "prompt_presets/system/b.json", `{"id":"dup_preset","name":"B","preset_type":"System"}`)
+				return filepath.Join(dirA, "prompt_presets", "system", "a.json"), filepath.Join(dirB, "prompt_presets", "system", "b.json")
+			},
+		},
+		{
+			name: "duplicate_settings",
+			prep: func(t *testing.T, dirA, dirB string) (string, string) {
+				writeTestDataFile(t, dirA, "settings.json", `{}`)
+				writeTestDataFile(t, dirB, "settings.json", `{}`)
+				return filepath.Join(dirA, "settings.json"), filepath.Join(dirB, "settings.json")
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dirA := t.TempDir()
+			dirB := t.TempDir()
+			wantA, wantB := tc.prep(t, dirA, dirB)
+			_, err := datafiles.LoadShippedDirs([]string{dirA, dirB})
+			if err == nil {
+				t.Fatal("expected duplicate error, got nil")
+			}
+			msg := err.Error()
+			if !strings.Contains(msg, wantA) || !strings.Contains(msg, wantB) {
+				t.Fatalf("error %q must name both %q and %q", msg, wantA, wantB)
+			}
+		})
+	}
+}
+
+func TestLoadShippedDirsRejectsMissingOrNonDirectoryPath(t *testing.T) {
+	t.Parallel()
+	missing := filepath.Join(t.TempDir(), "does-not-exist")
+	if _, err := datafiles.LoadShippedDirs([]string{missing}); err == nil || !strings.Contains(err.Error(), missing) {
+		t.Fatalf("missing folder error = %v, want path %q", err, missing)
+	}
+	filePath := filepath.Join(t.TempDir(), "not-a-dir.txt")
+	if err := os.WriteFile(filePath, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := datafiles.LoadShippedDirs([]string{filePath}); err == nil || !strings.Contains(err.Error(), filePath) {
+		t.Fatalf("file path error = %v, want path %q", err, filePath)
+	}
 }
 
 func TestLoadsHiddenPlacesAndObjectivePlace(t *testing.T) {

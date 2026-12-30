@@ -29,17 +29,6 @@ conn.close()
   execFileSync("python3", ["-c", script, dbPath, game1, game2]);
 }
 
-function switchActiveGameInDB(dbPath: string, gameId: string): void {
-  const script = `
-import sqlite3, sys
-conn = sqlite3.connect(sys.argv[1], timeout=10.0)
-conn.execute("UPDATE active_game SET game_id = ? WHERE id = 1", (int(sys.argv[2]),))
-conn.commit()
-conn.close()
-`;
-  execFileSync("python3", ["-c", script, dbPath, gameId]);
-}
-
 // [docs/specs/browser_llm_messages.md] SCENARIO: 1
 test("a new LLM message appears after any number of opens and closes", async ({ page, launch }) => {
   const engine = await launch();
@@ -142,15 +131,47 @@ test("the Game filter switches between Games and All Games, and rows show their 
   await expect(list).toContainText("deleted-model");
   await expect(list).toContainText("Quantifier");
 
-  // Switch active Game to game2 and bump the engine revision so the page reloads the screen.
-  switchActiveGameInDB(engine.dbPath, game2);
-  const bump = await page.request.post(engine.url + "/settings/text-check", {
-    form: { check_mode: "disabled" },
-  });
-  expect(bump.ok()).toBe(true);
+  await page.locator('[data-tab="games"]').click();
+  await page.locator(`.games-list button[hx-post="/games/${game2}/switch"]`).click();
+  await expect.poll(() => gameOf(page)).toBe(game2);
+  await openLLMMessages(page);
 
   await expect(page.locator("#llm-messages-game-filter")).toHaveValue(game2);
   await expect(list).toContainText("second-model");
   await expect(list).not.toContainText("active-model");
   await expect(list).not.toContainText("deleted-model");
+});
+
+// [docs/specs/browser_llm_messages.md] SCENARIO: 3
+test("the LLM Messages tab shows the non-storage notice when and only when Stop storing prompts is on", async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+
+  await openLLMMessages(page);
+  await expect(page.locator("#llm-messages-notice")).toHaveCount(0);
+
+  await page.locator('[data-tab="settings"]').click();
+  await expect(page.locator("#subtab-prompt-storage")).toBeVisible();
+  await page.locator("#subtab-prompt-storage").click();
+  await page.locator("#stop-storing-prompts-switch").click();
+  await page.locator("#prompt-storage-confirm-keep").click();
+  await expect(page.locator("#edit-dialog")).toBeHidden();
+  await expect(page.locator("#stop-storing-prompts-switch")).toHaveAttribute("aria-checked", "true");
+
+  await openLLMMessages(page);
+  const notice = page.locator("#llm-messages-notice");
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText("Prompts and replies are not stored.");
+  await expect(notice).toContainText("story itself");
+
+  await page.locator('[data-tab="settings"]').click();
+  await page.locator("#subtab-prompt-storage").click();
+  await page.locator("#stop-storing-prompts-switch").click();
+  await expect(page.locator("#stop-storing-prompts-switch")).toHaveAttribute("aria-checked", "false");
+
+  await openLLMMessages(page);
+  await expect(page.locator("#llm-messages-notice")).toHaveCount(0);
 });

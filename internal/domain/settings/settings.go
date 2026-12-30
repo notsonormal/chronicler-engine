@@ -184,11 +184,12 @@ func (b ModePresetBundle) Slots() []PresetSlot {
 }
 
 type Settings struct {
-	Connections  []Connection                            `json:"connections"`
-	Slots        ConnectionSlots                         `json:"slots"`
-	TextCheck    TextCheck                               `json:"text_check"`
-	Agents       []Agent                                 `json:"agents"`
-	ModeDefaults map[world.NarratorMode]ModePresetBundle `json:"mode_defaults"`
+	Connections        []Connection                            `json:"connections"`
+	Slots              ConnectionSlots                         `json:"slots"`
+	TextCheck          TextCheck                               `json:"text_check"`
+	Agents             []Agent                                 `json:"agents"`
+	ModeDefaults       map[world.NarratorMode]ModePresetBundle `json:"mode_defaults"`
+	StopStoringPrompts bool                                    `json:"stop_storing_prompts,omitempty"`
 }
 
 func (s Settings) Connection(id ident.ConnectionID) (Connection, bool) {

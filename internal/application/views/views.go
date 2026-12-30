@@ -23,6 +23,7 @@ const StoryWindowSize = 50
 
 const (
 	noActiveGame    = "No active game"
+	missingGameLine = "Game not found"
 	unreadableGame  = "Unknown"
 	timeOfDayLayout = "15:04"
 )
@@ -33,10 +34,11 @@ type boundSnapshot struct {
 }
 
 type Reader struct {
-	store  ports.Store
-	engine jobspec.Engine
-	env    calls.Env
-	snap   *boundSnapshot
+	store                   ports.Store
+	engine                  jobspec.Engine
+	env                     calls.Env
+	forceStopStoringPrompts bool
+	snap                    *boundSnapshot
 }
 
 func NewReader(store ports.Store, engine jobspec.Engine) *Reader {
@@ -49,14 +51,19 @@ func (r *Reader) WithEnv(env calls.Env) *Reader {
 	return r
 }
 
-// WithSnapshot returns a shallow copy of Reader bound to one immutable Engine snapshot for game.
-// Concurrent requests keep separate Reader copies.
+func (r *Reader) WithForceStopStoringPrompts(forced bool) *Reader {
+	r.forceStopStoringPrompts = forced
+	return r
+}
+
+// Returns a new Reader copy so concurrent requests do not share snap.
 func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Reader {
 	return &Reader{
-		store:  r.store,
-		engine: r.engine,
-		env:    r.env,
-		snap:   &boundSnapshot{game: game, data: snap},
+		store:                   r.store,
+		engine:                  r.engine,
+		env:                     r.env,
+		forceStopStoringPrompts: r.forceStopStoringPrompts,
+		snap:                    &boundSnapshot{game: game, data: snap},
 	}
 }
 
@@ -98,8 +105,11 @@ type Header struct{ Line string }
 
 // Falls back to a short line when there is no Game or it cannot be read, so the rest of the
 // screen still loads.
-func (r *Reader) Header(ctx context.Context, game *ident.GameID) Header {
+func (r *Reader) Header(ctx context.Context, game *ident.GameID, missing bool) Header {
 	if game == nil {
+		if missing {
+			return Header{Line: missingGameLine}
+		}
 		return Header{Line: noActiveGame}
 	}
 	g, err := r.store.Game(ctx, *game)
@@ -254,7 +264,7 @@ func logType(k story.MessageKind) string {
 type Portrait struct{ Image, Name string }
 
 type Sidebar struct {
-	RoomImage  string // empty for none
+	RoomImage  string
 	RoomName   string
 	Characters []Portrait
 	RoomMap    roommap.Map
@@ -335,7 +345,7 @@ const (
 
 type Status struct {
 	Kind    StatusKind
-	Label   string // for Thinking or Autoplay
+	Label   string
 	Failure failure.Failure
 }
 

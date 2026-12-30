@@ -5,8 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"strconv"
-	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
@@ -16,7 +14,7 @@ import (
 )
 
 type Games interface {
-	httpkit.ActiveGame
+	httpkit.GameLookup
 	Create(ctx context.Context, req games.CreateRequest) (ident.GameID, error)
 	ExpandUser(ctx context.Context, id ident.GameID, text string) (string, error)
 }
@@ -37,11 +35,7 @@ func writeDialog(w http.ResponseWriter, html string, err error) {
 }
 
 func parseGameID(raw string) (ident.GameID, bool) {
-	id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
-	if err != nil || id < 1 {
-		return 0, false
-	}
-	return ident.GameID(id), true
+	return httpkit.ParseGameID(raw)
 }
 
 func settingsFieldsFromForm(form url.Values) games.SettingsFields {
@@ -61,16 +55,16 @@ func settingsFieldsFromForm(form url.Values) games.SettingsFields {
 	}
 }
 
-// The answer is empty: the new Game is the active Game, and the page learns it from the
-// revision.
+// Sets X-Game to the new Game id so the requesting tab navigates to it.
 func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 	if !s.parseForm(w, r, gameWords) {
 		return
 	}
 	form := r.PostForm
 	chosen, err := settingsFieldsFromForm(form).Read()
+	var id ident.GameID
 	if err == nil {
-		_, err = s.Games.Create(r.Context(), games.CreateRequest{
+		id, err = s.Games.Create(r.Context(), games.CreateRequest{
 			WorldKey: ident.WorldKey(form.Get("world_key")), PersonaKey: ident.PersonaKey(form.Get("persona_key")),
 			DisplayName: form.Get("display_name"), Settings: &chosen,
 		})
@@ -78,6 +72,7 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 	var invalid *games.InvalidError
 	switch {
 	case err == nil:
+		w.Header().Set(httpkit.GameAnswerHeader, id.String())
 		w.WriteHeader(http.StatusOK)
 	case errors.As(err, &invalid):
 		if rl := httpkit.RequestLogFor(w); rl != nil {
@@ -102,6 +97,11 @@ func (s *server) switchGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rep := s.Engine.SwitchGame(r.Context(), id)
+	if rep.Refusal == nil {
+		w.Header().Set(httpkit.GameAnswerHeader, id.String())
+		w.WriteHeader(http.StatusOK)
+		return
+	}
 	s.writeReply(w, jobspec.GameRef{Kind: jobspec.NamesNothing}, switchGameWords, rep)
 }
 
@@ -112,7 +112,15 @@ func (s *server) deleteGame(w http.ResponseWriter, r *http.Request) {
 		httpkit.Fragment(w, http.StatusBadRequest, deleteGameWords.Sentence(), "Invalid Game id.")
 		return
 	}
-	rep := s.Engine.RemoveGame(r.Context(), id)
+	var ref jobspec.GameRef
+	if _, namedID, present, valid := httpkit.NamedGame(r); present {
+		if valid {
+			ref = gameRefOf(namedID)
+		} else {
+			ref = jobspec.GameRef{Kind: jobspec.NamesNoGame}
+		}
+	}
+	rep := s.Engine.RemoveGame(r.Context(), ref, id)
 	s.writeReply(w, jobspec.GameRef{Kind: jobspec.NamesNothing}, deleteGameWords, rep)
 }
 
@@ -177,11 +185,12 @@ func (s *server) gameSettingsForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) newGameForm(w http.ResponseWriter, r *http.Request) {
-	var active *ident.GameID
-	if id, ok := s.Games.Active(r.Context()); ok {
-		active = &id
+	resolved, err := httpkit.ResolveGame(r.Context(), r, s.Games)
+	if err != nil {
+		httpkit.Fragment(w, http.StatusInternalServerError, formNotOpened, err.Error())
+		return
 	}
-	form, err := s.Reader.NewGameForm(r.Context(), active)
+	form, err := s.Reader.NewGameForm(r.Context(), resolved.Game)
 	var html string
 	if err == nil {
 		html, err = s.Renderer.NewGameForm(form)

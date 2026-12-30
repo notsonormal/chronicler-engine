@@ -251,7 +251,7 @@ VALUES(?, 'bad', 0, 'character', 'a', '', 'role', '', '', '', '', '', '2026-01-0
 		t.Cleanup(func() { _ = raw.Close() })
 		_, err = raw.ExecContext(ctx, "DELETE FROM active_game")
 		memstore.WantOK(t, "delete active_game", err)
-		page, err := st.ListSavedGames(ctx, 1, 10)
+		page, err := st.ListSavedGames(ctx, nil, 1, 10)
 		memstore.WantOK(t, "ListSavedGames no active game", err)
 		if page.Total != 1 || len(page.Items) != 1 || page.Items[0].ID != gid {
 			t.Fatalf("ListSavedGames without active game = %+v, want [%d]", page, gid)

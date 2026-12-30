@@ -40,8 +40,10 @@ func TestSettingsPanelRendersConnectionsAndTextCheckSubTabs(t *testing.T) {
 		`role="tablist"`,
 		`id="subtab-connections" aria-controls="settings-connections" aria-selected="true" data-keep="aria-selected"`,
 		`id="subtab-text-check" aria-controls="settings-text-check" aria-selected="false" data-keep="aria-selected"`,
+		`id="subtab-prompt-storage" aria-controls="settings-prompt-storage" aria-selected="false" data-keep="aria-selected"`,
 		`id="settings-connections" role="tabpanel" aria-labelledby="subtab-connections" data-keep="hidden"`,
 		`id="settings-text-check" role="tabpanel" aria-labelledby="subtab-text-check" hidden data-keep="hidden"`,
+		`id="settings-prompt-storage" role="tabpanel" aria-labelledby="subtab-prompt-storage" hidden data-keep="hidden"`,
 		`id="role-row-narrator"`, `id="role-row-quantifier"`,
 		`id="role-select-narrator"`, `id="role-select-quantifier"`,
 		`<div class="connection-row" id="connection-openrouter-gpt-4o-mini"`,
@@ -51,6 +53,7 @@ func TestSettingsPanelRendersConnectionsAndTextCheckSubTabs(t *testing.T) {
 		`id="connection-add-open"`, `>Add Connection</button>`,
 		`id="text-check-card"`, `id="check_mode"`,
 		`class="text-check-status saved-flag" id="text-check-status" data-keep="data-saved"`,
+		`id="prompt-storage-card"`, `id="stop-storing-prompts-switch"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("panel missing %q: %s", want, body)
@@ -393,7 +396,7 @@ func TestOptionsSlotDecidesModelOfOptionsCall(t *testing.T) {
 	if rec := a.Post("/games", harness.CreateForm(t, a, "tower", "amy")); rec.Code != 200 {
 		t.Fatalf("POST /games = %d: %s", rec.Code, rec.Body)
 	}
-	active, ok := a.Games.Active(context.Background())
+	active, ok := a.Games.Initial(context.Background())
 	if !ok {
 		t.Fatal("expected active Game")
 	}
@@ -428,7 +431,7 @@ func TestImpersonateSlotDecidesModelOfImpersonateCall(t *testing.T) {
 	if rec := a.Post("/games", harness.CreateForm(t, a, "tower", "amy")); rec.Code != 200 {
 		t.Fatalf("POST /games = %d: %s", rec.Code, rec.Body)
 	}
-	active, ok := a.Games.Active(context.Background())
+	active, ok := a.Games.Initial(context.Background())
 	if !ok {
 		t.Fatal("expected active Game")
 	}

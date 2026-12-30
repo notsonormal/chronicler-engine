@@ -3,8 +3,11 @@
 Endpoints:
 - `GET /screen?parts=worlds` and `GET /screen?parts=worlds&worlds_selection=<selection>`
 - `GET /fragment/worlds/new`
+- `GET /fragment/worlds/import`
 - `GET /worlds/:key/edit`
+- `GET /worlds/:key/export`
 - `POST /worlds`
+- `POST /worlds/import`
 - `POST /worlds/:key`
 - `POST /worlds/:key/delete`
 
@@ -366,4 +369,56 @@ When the client POST /worlds/{key} with the full World form carrying that Scenar
 Then the response is a 200 with an empty body
 And the stored World keeps that Scenario's start_premise
 And GET /worlds/{key}/edit renders that start_premise inside scenarios_json
+```
+
+### World export and import
+
+#### Scenario 29: Exporting a World returns a zip World file with its edits, Characters, World Personas, and images
+
+```gherkin
+Given a seeded World with Characters, a World Persona, a Free Persona, static images, an uploaded portrait, and user edits to the World
+When the client GET /worlds/{key}/export
+Then the response status is "200 OK" with Content-Type "application/zip" and a Content-Disposition attachment filename ending in ".zip"
+And the zip holds format.json, worlds/{key}/world.json, map.json, triggers.json, lorebook.json, objectives.json, characters/{key}/*.json, personas/{key}/*.json, and the images used by the World, its Characters, and its World Personas
+And the zip reflects the player's current edits, names uploaded images by their data/images path in the zip, and holds no Free Personas, no settings.json, and no prompt_presets
+And unpacking the zip into an empty directory loads cleanly as a data folder
+```
+
+#### Scenario 30: Exporting an unknown World answers 404
+
+```gherkin
+Given no World with key "missing_world"
+When the client GET /worlds/missing_world/export
+Then the response status is "404 Not Found"
+And the body is an error fragment naming "missing_world"
+```
+
+#### Scenario 31: Importing a World file stores the World, Characters, World Personas, and images atomically
+
+```gherkin
+Given a valid World file exported from a World with Map, Scenarios, Story frame, Writing style, Triggers, Lorebook, Objectives, Characters, World Personas, and images
+When the client POST /worlds/import with multipart field "world_file" carrying the zip
+Then the response status is "200 OK"
+And the response carries the X-Chronicler-World-Selection header naming the imported World
+And the imported World, its Characters, its World Personas, and its images are stored and readable
+```
+
+#### Scenario 32: Importing a World file whose key already exists or is reserved creates a copy
+
+```gherkin
+Given an existing World with key "the_pk_girl" and name "The PK Girl"
+When the client POST /worlds/import with a World file for "the_pk_girl"
+Then the response status is "200 OK"
+And the imported World has a new key and a clear copy name
+And its Characters and World Personas belong to the new World key and do not overwrite the existing World or Personas
+And the existing World stays unchanged
+```
+
+#### Scenario 33: Hostile or invalid World files answer 400 or 413 and change nothing
+
+```gherkin
+Given a seeded engine state
+When the client POST /worlds/import with a missing file, non-zip bytes, a damaged zip, a missing format.json, a newer format version, a missing world.json, a path traversal entry, an oversized unpacked archive, or an image that fails portrait magic-byte checks
+Then each response answers 400 (or 413 when the upload exceeds the compressed limit) with an error fragment
+And no World, Character, Persona, or uploaded image is created or modified
 ```

@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
@@ -25,6 +27,7 @@ func recordsGroup() group {
 			{Name: "memory_and_card_changes_filtering_and_order", Covers: "S29", Run: testMemoryAndCardChanges},
 			{Name: "llm_messages_and_role_health", Covers: "S30", Run: testLLMMessages},
 			{Name: "prune_preserves_newest_per_role", Covers: "S31", Run: testPruneLLMMessages},
+			{Name: "purge_llm_prompts_and_raw_bytes", Covers: "S35", Run: testPurgeLLMPrompts},
 			{Name: "images_validation_dedup_and_gc", Covers: "S32", Run: testImagesAndGC},
 		},
 	}
@@ -250,6 +253,137 @@ func testPruneLLMMessages(t *testing.T, design memstore.Design) {
 		memstore.WantOK(t, "ListAllLLMMessages", err)
 		if len(rem) != 2 || rem[0].ID != id2 || rem[1].ID != id3 {
 			t.Fatalf("remaining after prune(0) = %+v, want [%d, %d]", rem, id2, id3)
+		}
+	})
+}
+
+func testPurgeLLMPrompts(t *testing.T, design memstore.Design) {
+	ctx := context.Background()
+	const (
+		reqSentinel   = "RAW_DISK_PROMPT_SENTINEL_94817"
+		respSentinel  = "RAW_DISK_REPLY_SENTINEL_58392"
+		parseSentinel = "RAW_DISK_PARSED_SENTINEL_71625"
+		errSentinel   = "RAW_DISK_ERR_ECHO_SENTINEL_30491"
+	)
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+		gid, err := env.Store.CreateGame(ctx, story.NewGame{
+			WorldKey: "beta", PersonaKey: "traveler-free", Name: "g-purge", DisplayName: "Purge", Settings: memstore.SampleGameSettings(),
+		})
+		memstore.WantOK(t, "CreateGame", err)
+
+		ts := time.Date(2026, 6, 1, 10, 0, 0, 0, time.UTC)
+		id1, err := env.Store.RecordCall(ctx, story.LLMMessage{
+			GameID:            memstore.GameIDPtr(gid),
+			Role:              failure.Narrator,
+			Kind:              story.CallNarration,
+			ConnectionName:    "Main",
+			Provider:          "OpenRouter",
+			Model:             "deepseek",
+			At:                ts,
+			DurationMS:        420,
+			RawRequest:        []byte(`{"messages":[{"role":"user","content":"` + reqSentinel + `"}]}`),
+			RawResponse:       []byte(`{"choices":[{"message":{"content":"` + respSentinel + `"}}]}`),
+			ParsedText:        parseSentinel,
+			UnpromptedEntries: []string{`{"kind":"lore","key":"k1","name":"K1"}`},
+		})
+		memstore.WantOK(t, "RecordCall ok", err)
+		id2, err := env.Store.RecordCall(ctx, story.LLMMessage{
+			GameID:         nil,
+			Role:           failure.Quantifier,
+			Kind:           story.CallQuantifier,
+			ConnectionName: "Aux",
+			Provider:       "Ollama",
+			Model:          "llama",
+			At:             ts.Add(time.Second),
+			DurationMS:     115,
+			RawRequest:     []byte(reqSentinel + "_two"),
+			Error:          "LLM Error: LLM API returned HTTP 400: provider echoed " + errSentinel,
+		})
+		memstore.WantOK(t, "RecordCall fail", err)
+
+		sentinels := [][]byte{
+			[]byte(reqSentinel),
+			[]byte(respSentinel),
+			[]byte(parseSentinel),
+			[]byte(errSentinel),
+		}
+		if b.SQLite {
+			// Positive baseline: confirm sentinels actually exist on disk (.db or -wal) before purge.
+			var beforeBytes []byte
+			for _, suffix := range []string{"", "-wal"} {
+				data, readErr := os.ReadFile(env.Path + suffix)
+				if readErr != nil && !os.IsNotExist(readErr) {
+					t.Fatalf("read before purge %s: %v", env.Path+suffix, readErr)
+				}
+				beforeBytes = append(beforeBytes, data...)
+			}
+			for _, needle := range sentinels {
+				if !bytes.Contains(beforeBytes, needle) {
+					t.Fatalf("pre-purge baseline missing sentinel %q in .db/-wal", needle)
+				}
+			}
+		}
+
+		env.Commits.Reset()
+		purged, err := env.Store.PurgeLLMPrompts(ctx, calls.SafeErrorText)
+		memstore.WantOK(t, "PurgeLLMPrompts", err)
+		if purged != 2 {
+			t.Fatalf("purged = %d, want 2", purged)
+		}
+		memstore.AssertCommits(t, "PurgeLLMPrompts dirty", env.Commits, 1)
+
+		purged2, err := env.Store.PurgeLLMPrompts(ctx, calls.SafeErrorText)
+		memstore.WantOK(t, "PurgeLLMPrompts noop", err)
+		if purged2 != 0 {
+			t.Fatalf("second purge = %d, want 0", purged2)
+		}
+		memstore.AssertCommits(t, "PurgeLLMPrompts clean", env.Commits, 0)
+
+		all, err := env.Store.ListAllLLMMessages(ctx)
+		memstore.WantOK(t, "ListAllLLMMessages", err)
+		if len(all) != 2 {
+			t.Fatalf("len = %d, want 2", len(all))
+		}
+		if all[0].ID != id1 || all[0].RawRequest != nil || all[0].RawResponse != nil || all[0].ParsedText != "" ||
+			all[0].ConnectionName != "Main" || all[0].Provider != "OpenRouter" || all[0].Model != "deepseek" ||
+			all[0].DurationMS != 420 || len(all[0].UnpromptedEntries) != 1 {
+			t.Fatalf("purged row 0 = %+v", all[0])
+		}
+		if all[1].ID != id2 || all[1].RawRequest != nil || all[1].RawResponse != nil || all[1].ParsedText != "" ||
+			all[1].Error != "LLM API returned HTTP 400" {
+			t.Fatalf("purged row 1 = %+v", all[1])
+		}
+		newest, err := env.Store.NewestPerRole(ctx)
+		memstore.WantOK(t, "NewestPerRole", err)
+		if newest[failure.Quantifier].Error != "LLM API returned HTTP 400" {
+			t.Fatalf("NewestPerRole Quantifier = %+v", newest[failure.Quantifier])
+		}
+
+		if b.SQLite {
+			// Scan raw bytes of the .db file and its -wal/-shm sidecars BEFORE closing (and after).
+			for _, suffix := range []string{"", "-wal", "-shm"} {
+				data, readErr := os.ReadFile(env.Path + suffix)
+				if readErr != nil {
+					if os.IsNotExist(readErr) {
+						continue
+					}
+					t.Fatalf("read %s: %v", env.Path+suffix, readErr)
+				}
+				if suffix == "-wal" && len(data) != 0 {
+					t.Fatalf("expected %s to be truncated to 0 bytes, got %d", env.Path+suffix, len(data))
+				}
+				for _, needle := range sentinels {
+					if bytes.Contains(data, needle) {
+						t.Fatalf("%s still contains raw sentinel bytes %q after purge", env.Path+suffix, needle)
+					}
+				}
+			}
+			env.Reopen(ctx, t)
+			afterReopen, err := env.Store.ListAllLLMMessages(ctx)
+			memstore.WantOK(t, "ListAllLLMMessages after reopen", err)
+			if len(afterReopen) != 2 || afterReopen[1].Error != "LLM API returned HTTP 400" {
+				t.Fatalf("after reopen = %+v", afterReopen)
+			}
 		}
 	})
 }

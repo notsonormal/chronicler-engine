@@ -774,7 +774,20 @@ func (s *Store) NewestCallFailed(role jobspec.Role) bool {
 	return failed
 }
 
-func (s *Store) Active(ctx context.Context) (jobspec.GameID, bool, error) {
+func (s *Store) Exists(ctx context.Context, id jobspec.GameID) (bool, error) {
+	s.lock()
+	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if err := s.check(OpActive, 0); err != nil {
+		return false, err
+	}
+	_, ok := s.games[id]
+	return ok, nil
+}
+
+func (s *Store) Initial(ctx context.Context) (jobspec.GameID, bool, error) {
 	s.lock()
 	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -783,7 +796,21 @@ func (s *Store) Active(ctx context.Context) (jobspec.GameID, bool, error) {
 	if err := s.check(OpActive, 0); err != nil {
 		return 0, false, err
 	}
-	return s.active, s.hasActive, nil
+	if s.hasActive {
+		if _, ok := s.games[s.active]; ok {
+			return s.active, true, nil
+		}
+	}
+	var best jobspec.GameID
+	for id := range s.games {
+		if id > best {
+			best = id
+		}
+	}
+	if best != 0 {
+		return best, true, nil
+	}
+	return 0, false, nil
 }
 
 func (s *Store) SetActive(ctx context.Context, id jobspec.GameID) error {

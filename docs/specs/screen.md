@@ -2,11 +2,11 @@
 
 Endpoints:
 - `GET /` (the dashboard shell)
-- `GET /screen?parts=<names>`, `GET /screen?parts=<names>&games_page=<n>`, `GET /screen?parts=<names>&llm_game=<id|all>`, `GET /screen?parts=<names>&worlds_selection=<selection>`, and `GET /screen?parts=rewrite-panel&rewrite_message=<id>`
+- `GET /screen?parts=<names>`, `GET /screen?parts=<names>&game=<id>`, `GET /screen?parts=<names>&games_page=<n>`, `GET /screen?parts=<names>&llm_game=<id|all>`, `GET /screen?parts=<names>&worlds_selection=<selection>`, and `GET /screen?parts=rewrite-panel&rewrite_message=<id>`
 - every `POST` route
 - the `GET` routes that open a dialog: `GET /fragment/games/new`, `GET /fragment/games/:id/settings`, `GET /fragment/worlds/new`, `GET /worlds/:key/edit`, `GET /fragment/worlds/:key/triggers/new`, `GET /fragment/worlds/:key/triggers/:trigger_key/edit`, `GET /fragment/worlds/:world_key/characters/new`, `GET /fragment/worlds/:world_key/characters/:key/edit`, `GET /fragment/worlds/:world_key/characters/:key/delete`, `GET /fragment/worlds/:world_key/characters/:key/copy`, `GET /fragment/worlds/:world_key/personas/new`, `GET /fragment/worlds/:world_key/personas/:key/edit`, `GET /fragment/worlds/:world_key/personas/:key/copy`, `GET /fragment/personas/new`, `GET /fragment/personas/:key/edit`, `GET /fragment/personas/:key/copy`, `GET /fragment/connections/new`, `GET /fragment/connections/:id/edit`, `GET /fragment/prompt-presets/new`, `GET /fragment/prompt-presets/:id/edit`, `GET /fragment/prompt-presets/:id/view`, `GET /fragment/llm-messages/:id` and `GET /fragment/message/:id/room`
 - the Game-bound `POST` routes: `POST /action`, `POST /action/check`, `POST /autoplay`, `POST /swipe/new`, `POST /retrigger`, `POST /reset`, `POST /message/:id/swipe/:index`, `POST /message/:id/room`, `POST /history/:id`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, `POST /rewrite/use`, `POST /rewrite/remove` and `POST /status/reset-busy`
-- the Game-bound `GET` route: `GET /debug/is_busy`
+- the Game-bound `GET` routes: `GET /debug/is_busy`, `GET /debug/state` and `GET /fragment/message/:id/room`
 
 The screen is the header, the failure banner and the parts of the visible tab. The `rewrite-panel` part renders the Rewrite chat of the active Swipe of the Message that `rewrite_message` names (`docs/specs/rewrite.md`). `GET /screen` renders the parts that the page names, in one answer. The part names are `header`, `failure-banner`, `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `more-actions-control`, `send-control`, `autoplay-start-control`, `autoplay-controls`, `status-display`, `settings`, `prompt-presets`, `worlds`, `games` and `llm-messages`.
 
@@ -35,7 +35,7 @@ Given an active Game and a second saved Game
 When the client POST /games/:id/settings for the active Game with a new Display name
 Then the X-Revision of the answer equals the `server:revision` that GET /changes answers right after
 
-When the client POST /games/:id/switch for the active Game
+When the client POST /games/99999999/delete (an idempotent delete of an unknown Game)
 Then the response status is 200
 And the X-Revision of the answer equals the `server:revision` that GET /changes answered before the request
 
@@ -68,54 +68,57 @@ And the second line of each body is "Still thinking..."
 And each writes nothing and holds no status markup
 ```
 
-#### Scenario 4: A stale Game header is refused on each Game-bound route
+#### Scenario 4: A Game header naming a gone Game is refused on each Game-bound route, while another existing Game is accepted
 
 ```gherkin
-Given an active Game and a second saved Game
-When the client sends each Game-bound POST route and GET /debug/is_busy with the header X-Chronicler-Game set to the id of the second Game
+Given an initial Game and a second saved Game that is later deleted
+When the client sends each Game-bound POST route, GET /debug/is_busy, GET /debug/state and GET /fragment/message/:id/room with the header X-Chronicler-Game set to the id of the deleted Game
 Then each response status is 409
-And the first line of each response body begins "The active Game changed, so "
-And the second line of each response body is "The request named a Game that is no longer active."
+And the first line of each response body begins "The Game is gone, so "
+And the second line of each response body is "The request named a Game that does not exist."
 And each answer carries X-Revision
 And the `server:revision` of GET /changes is the same before and after each request
-And the story log holds the Messages it held before
+And the story log of the initial Game holds the Messages it held before
 ```
 
-#### Scenario 5: A stale Stop does not stop the Job of the active Game
+#### Scenario 5: A Stop naming a gone Game does not stop the Job of another Game
 
 ```gherkin
 Given a Game whose Job is running, held inside its narrator call
-When the client POST /status/reset-busy with the header X-Chronicler-Game set to the id of another Game
+When the client POST /status/reset-busy with the header X-Chronicler-Game set to an id that no Game has
 Then the response status is 409
 When the model answer arrives
 Then the Job ends with its Narration
 And the story log holds the opening Narration and the Narration of the Action
 ```
 
-#### Scenario 6: A request without the header, or with the active Game, acts on the active Game
+#### Scenario 6: A request without the header acts on the initial Game, and a request naming another existing Game acts on that Game
 
 ```gherkin
-Given an active Game and a second saved Game
+Given an initial Game and a second saved Game
 When the client POST /history/:id with a new text and no X-Chronicler-Game header
 Then the response status is 200
-And the Message holds the new text
-When the client POST /history/:id with another new text and the header X-Chronicler-Game set to the id of the active Game
+And the initial Game's Message holds the new text
+When the client POST /history/:id with another new text and the header X-Chronicler-Game set to the id of the second Game
 Then the response status is 200
-And the Message holds the other new text
+And the second Game's Message holds the other new text
 ```
 
-#### Scenario 7: A header that names no Game is refused, and a read ignores the header
+#### Scenario 7: A header that names no Game is refused on Game-bound routes, and a screen read naming a gone Game renders empty with Game not found
 
 ```gherkin
-Given an active Game
+Given an initial Game
 When the client POST /history/:id with the header X-Chronicler-Game set to "not-a-game"
 Then the response status is 409
 And the `server:revision` of GET /changes did not move
 
-When the client GET /screen?parts=story-log with the header X-Chronicler-Game set to an id that is no Game
+When the client GET /screen?parts=header,story-log,games with the header X-Chronicler-Game or query game set to an id that is no Game
 Then the response status is 200
+And the header X-Game is empty
+And the template of header holds "Game not found"
+And the template of story-log is empty
 
-Given no active Game
+Given no saved Game in storage
 When the client POST /history/delete with the header X-Chronicler-Game set to "1"
 Then the response status is 409
 ```
@@ -227,11 +230,11 @@ Drift indicates a regression even if all scenarios pass.
 
 These properties hold across every Game-bound route (the endpoints above) and are observable through HTTP.
 
-- **I.3** A request without the `X-Chronicler-Game` header acts on the active Game.
-- **I.4** A request whose `X-Chronicler-Game` header does not name the active Game is refused with `409`. The first line of the body is "The active Game changed, so <the words of the route>." and the second line is "The request named a Game that is no longer active.". The refusal writes nothing, and it comes before the handler runs.
-- **I.5** A `GET` route does not read the `X-Chronicler-Game` header, except `GET /debug/is_busy`, which is Game-bound.
-- **I.6** A request acts on the Game that was active when it arrived. This also holds when a switch or a create on another request changes the active Game before its handler runs. So a request that passes the check of I.4 acts on the Game that its header names.
-- **I.8** When no Game is active, every Game-bound route answers `400` naming `No active game` before its handler runs. I.7 and I.4 refuse first when they apply.
+- **I.3** A request without the `X-Chronicler-Game` header or `game` query acts on the stored initial Game, or the newest saved Game when unset (the choice of the first Game when a tab names none).
+- **I.4** A request naming a Game (via `X-Chronicler-Game` or `game` query) that does not exist (deleted, reset, or unknown) is refused with `409`. The first line of the body is "The Game is gone, so <the words of the route>." and the second line is "The request named a Game that does not exist.". The refusal writes nothing, and it comes before the handler runs. A request naming any existing Game acts on that Game, even when another Game is the stored initial Game.
+- **I.5** `GET /screen`, `GET /fragment/games/new`, `GET /debug/state`, `GET /debug/is_busy` and `GET /fragment/message/:id/room` read the Game named by `X-Chronicler-Game` or `game` query. `GET /screen` answers `200` with an empty `X-Game` and `"Game not found"` in `header` when the named Game is gone.
+- **I.6** A request acts on the Game it named (or the initial Game resolved when it arrived). This holds even when another request creates, switches, or deletes another Game.
+- **I.8** When no Game is named and storage holds no Game, every Game-bound route answers `400` naming `No active game` before its handler runs. I.7 and I.4 refuse first when they apply.
 
 These properties hold across every route that acts on the last Message (`/history/delete`, `/swipe/new`, `/retrigger`, `/message/:id/swipe/:index`, `/message/:id/room`, `/rewrite`, `/rewrite/new-draft`, `/rewrite/show`, `/rewrite/use`, `/rewrite/remove`) and are observable through HTTP.
 
@@ -274,7 +277,7 @@ When the client GET /fragment/games/:id/settings, GET /fragment/prompt-presets/:
 Then each response is a 404
 And no body holds a form
 
-When the client POST /reset with the header X-Chronicler-Game set to the id of the second Game
+When the client POST /reset with the header X-Chronicler-Game set to an id that no Game has
 Then the response is a 409
 
 When the client POST /worlds/:key/delete for a World that still has Games
@@ -291,11 +294,11 @@ And no body starts with "Error: "
 #### Scenario 17: A refusal names what was not done
 
 ```gherkin
-Given an engine with an active Game and a second saved Game
-When the client sends each Game-bound POST route and GET /debug/is_busy with the header X-Chronicler-Game set to the id of the second Game
+Given an initial Game and a second saved Game that was deleted
+When the client sends each Game-bound POST route, GET /debug/is_busy, GET /debug/state and GET /fragment/message/:id/room with the header X-Chronicler-Game set to the id of the deleted Game
 Then each response status is 409
-And the first line of each body is "The active Game changed, so <the words of the route>."
-And the second line of each body is "The request named a Game that is no longer active."
+And the first line of each body is "The Game is gone, so <the words of the route>."
+And the second line of each body is "The request named a Game that does not exist."
 
 Given a Job holds the Game, inside its narrator call
 When the client POST /action, /action/check, /autoplay, /swipe/new, /retrigger, /history/:id, /history/delete, /message/:id/swipe/:index, /message/:id/room, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove
@@ -318,7 +321,7 @@ When the client POST /games/:id/settings with an empty Display name
 Then the response is a 400
 And the body is one line, "The Game settings were not saved: The Display name cannot be empty."
 
-When the client POST /games/:id/delete for the active Game
+When the client POST /games/:id/delete with the header X-Chronicler-Game set to that Game's id
 Then the response is a 400
 And the first line of the body is "The Game "<its Display name>" was not deleted: Cannot delete the active game."
 
@@ -434,7 +437,7 @@ And no story Message, Swipe or Rewrite request changes
 
 ```gherkin
 Given an engine whose storage holds no active Game
-When the client sends each Game-bound POST route and GET /debug/is_busy
+When the client sends each Game-bound POST route, GET /debug/is_busy, GET /debug/state and GET /fragment/message/:id/room
 Then each response status is 400
 And each body holds "No active game"
 ```
@@ -458,4 +461,17 @@ Given an engine with saved Connections, built-in and custom presets, Worlds, sav
 When the client requests each part of GET /screen?parts=<name>
 Then each control that targets #edit-dialog-body in a tab part has a non-empty id
 And no two such controls share an id
+```
+
+#### Scenario 31: Two tabs play two Games independently through named requests and screen loads
+
+```gherkin
+Given two saved Games G1 and G2 with distinct stories and Display names
+When Tab 1 sends GET /screen?parts=header,story-log,games&game={G1} and Tab 2 sends GET /screen?parts=header,story-log,games&game={G2}
+Then Tab 1 receives X-Game {G1}, G1's Display name in header, and G2 in Saved Games
+And Tab 2 receives X-Game {G2}, G2's Display name in header, and G1 in Saved Games
+When Tab 1 sends POST /action and Tab 2 sends POST /action concurrently, each carrying its own X-Chronicler-Game
+Then each Game saves only its own Narration
+And GET /debug/state?game={G1} and GET /debug/state?game={G2} each return their own Game's state
+And GET /fragment/message/{id}/room with X-Chronicler-Game {G2} opens the Room dialog for G2
 ```

@@ -186,3 +186,25 @@ const (
 	RecordPreset     Record = "preset"
 	RecordDock       Record = "dock"
 )
+
+var AllRecords = []Record{
+	RecordGame,
+	RecordCharacter,
+	RecordPersona,
+	RecordStory,
+	RecordStartState,
+	RecordSavedState,
+	RecordWorld,
+	RecordSettings,
+	RecordPreset,
+	RecordDock,
+}
+
+func IsKnownRecordName(name string) bool {
+	for _, r := range AllRecords {
+		if string(r) == name {
+			return true
+		}
+	}
+	return false
+}

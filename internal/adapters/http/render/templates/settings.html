@@ -2,6 +2,7 @@
 <div class="settings-subtabs" role="tablist" aria-label="Settings sections">
 <button class="settings-subtab" role="tab" id="subtab-connections" aria-controls="settings-connections" aria-selected="true" data-keep="aria-selected">Connections<span class="subtab-marker-slot" id="subtab-connections-marker">{{if .Degraded}}<span class="subtab-degraded-marker" aria-hidden="true" title="A role is degraded (engine-wide role health)"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg></span>{{end}}</span></button>
 <button class="settings-subtab" role="tab" id="subtab-text-check" aria-controls="settings-text-check" aria-selected="false" data-keep="aria-selected">Text Check</button>
+<button class="settings-subtab" role="tab" id="subtab-prompt-storage" aria-controls="settings-prompt-storage" aria-selected="false" data-keep="aria-selected">Prompt Storage</button>
 </div>
 <div class="settings-subtab-panel" id="settings-connections" role="tabpanel" aria-labelledby="subtab-connections" data-keep="hidden">
 {{range .MissingAPIKeyWarnings}}<p class="settings-key-warning">{{.Message}}</p>{{end}}
@@ -54,6 +55,32 @@
 </select>
 </div>
 </form>
+</div>
+</div>
+<div class="settings-subtab-panel" id="settings-prompt-storage" role="tabpanel" aria-labelledby="subtab-prompt-storage" hidden data-keep="hidden">
+<div class="connection-card" id="prompt-storage-card">
+<div class="card-header">
+<span class="card-title">Stop storing prompts</span>
+<span class="prompt-storage-status saved-flag" id="prompt-storage-status" data-keep="data-saved"></span>
+</div>
+<div class="card-details">When on, new model calls keep only the time, role, model, connection, and a safe result summary. Your story itself is still stored.</div>
+<div class="prompt-storage-row">
+{{if .StopStoringPromptsForced}}
+<button type="button" id="stop-storing-prompts-switch" class="prompt-storage-switch is-on" role="switch" aria-checked="true" disabled>On</button>
+<button type="button" id="purge-stored-prompts-open" class="btn-danger" hx-get="/fragment/settings/prompt-storage/purge" hx-target="#edit-dialog-body" hx-swap="innerHTML">Delete stored prompts</button>
+{{else if .StopStoringPrompts}}
+<form class="prompt-storage-form" hx-post="/settings/prompt-storage" hx-swap="none" data-saved-flag="prompt-storage-status">
+<input type="hidden" name="stop_storing_prompts" value="false" />
+<button type="submit" id="stop-storing-prompts-switch" class="prompt-storage-switch is-on" role="switch" aria-checked="true">On</button>
+</form>
+<button type="button" id="purge-stored-prompts-open" class="btn-danger" hx-get="/fragment/settings/prompt-storage/purge" hx-target="#edit-dialog-body" hx-swap="innerHTML">Delete stored prompts</button>
+{{else}}
+<button type="button" id="stop-storing-prompts-switch" class="prompt-storage-switch" role="switch" aria-checked="false" hx-get="/fragment/settings/prompt-storage/enable" hx-target="#edit-dialog-body" hx-swap="innerHTML">Off</button>
+{{end}}
+</div>
+{{if .StopStoringPromptsForced}}
+<p class="prompt-storage-note" id="prompt-storage-forced-note">Prompt storage is forced off by the server config.</p>
+{{end}}
 </div>
 </div>
 {{end}}
@@ -138,5 +165,42 @@
 <div class="form-actions">
 <button type="button" class="btn-cyan" data-close-dialog>Close</button>
 </div>
+</div>
+{{end}}
+
+{{define "prompt-storage-enable-dialog"}}
+<div class="prompt-storage-dialog" data-dialog-form>
+<h2 id="edit-dialog-title">Stop storing prompts?</h2>
+<p class="card-details">New model calls will not store prompts, replies, or raw provider errors. Your story itself is still stored.</p>
+<p class="card-details">Do you also want to delete prompts and replies that are already stored?</p>
+<div class="form-actions">
+<form class="prompt-storage-enable-form" hx-post="/settings/prompt-storage" hx-swap="none">
+<input type="hidden" name="stop_storing_prompts" value="true" />
+<input type="hidden" name="purge" value="false" />
+<div class="inline-error-slot" data-error-slot="prompt-storage-keep" hidden></div>
+<button type="submit" id="prompt-storage-confirm-keep" class="btn-primary" autofocus>Turn on and keep existing</button>
+</form>
+<form class="prompt-storage-enable-form" hx-post="/settings/prompt-storage" hx-swap="none">
+<input type="hidden" name="stop_storing_prompts" value="true" />
+<input type="hidden" name="purge" value="true" />
+<div class="inline-error-slot" data-error-slot="prompt-storage-purge" hidden></div>
+<button type="submit" id="prompt-storage-confirm-purge" class="btn-danger">Turn on and delete stored prompts</button>
+</form>
+<button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>
+</div>
+{{end}}
+
+{{define "prompt-storage-purge-dialog"}}
+<div class="prompt-storage-dialog" data-dialog-form>
+<h2 id="edit-dialog-title">Delete stored prompts?</h2>
+<p class="card-details">This deletes stored prompts, replies, parsed text, and raw provider errors from existing LLM message records and compacts the database file. Your story itself is kept.</p>
+<form hx-post="/settings/prompt-storage/purge" hx-swap="none">
+<div class="inline-error-slot" data-error-slot="prompt-storage-purge-form" hidden></div>
+<div class="form-actions">
+<button type="submit" id="prompt-storage-purge-confirm" class="btn-danger">Delete stored prompts</button>
+<button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>
+</form>
 </div>
 {{end}}

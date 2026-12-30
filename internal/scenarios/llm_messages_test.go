@@ -3,6 +3,7 @@ package scenarios_test
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
@@ -558,5 +560,289 @@ func TestNonNarrationCallsRecordNoUnpromptedEntries(t *testing.T) {
 	panel := a.Screen("llm-messages")
 	if strings.Contains(panel, "UNPROMPTED:") || strings.Contains(panel, "llm-message-unprompted") {
 		t.Errorf("panel shows unprompted badge on non-narration calls: %s", panel)
+	}
+}
+
+// [docs/specs/llm_messages.md] SCENARIO: 14
+func TestStopStoringPromptsOmitsRequestAndReplyOnEveryCallKind(t *testing.T) {
+	t.Parallel()
+	tr := firstMeetingTrigger("bell_event", "character_1", "Bell Event", "PROMPT-EVENT-SENTINEL")
+	a := newStoryMemoryApp(t, memShapeOneCut,
+		objectiveSeed(
+			[]world.Objective{{Key: "arrive", Direction: "PROMPT-OBJ-SENTINEL", DoneWhen: "The bell rings."}},
+			[]world.Trigger{tr},
+		),
+		harness.WithSeed(func(s *ports.Shipped) {
+			s.Worlds[0].Characters = append(s.Worlds[0].Characters, world.Character{
+				ID:        "character_1",
+				WorldKey:  s.Worlds[0].Key,
+				CardSheet: world.CardSheet{Name: "Bell Keeper"},
+			})
+			s.Worlds[0].Scenarios[0].Characters = nil
+		}),
+	)
+	postExpectEmpty200(t, a, "/settings/prompt-storage", url.Values{
+		"stop_storing_prompts": {"true"},
+		"purge":                {"true"},
+	})
+
+	const (
+		actionPrompt    = "PROMPT-ACTION-SENTINEL-1"
+		impersonateHint = "PROMPT-IMPERSONATE-SENTINEL-2"
+		rewriteHint     = "PROMPT-REWRITE-SENTINEL-3"
+		optionsHint     = "PROMPT-OPTIONS-SENTINEL-4"
+		narrReply       = "REPLY-NARRATION-SENTINEL-1"
+		eventReply      = "REPLY-EVENT-SENTINEL-2"
+		impersonateRep  = "REPLY-IMPERSONATE-SENTINEL-3"
+		rewriteRep      = "REPLY-REWRITE-SENTINEL-4"
+		memoryRep       = "REPLY-MEMORY-SENTINEL-5"
+	)
+
+	a.Model.Queue("narration",
+		mock.Reply{Text: narrReply},
+		mock.Reply{Text: eventReply},
+		mock.Reply{Text: impersonateRep},
+		mock.Reply{Text: rewriteRep},
+	)
+	a.Model.Queue("quantifier",
+		harness.QuantifierResult("", "", "character_1"),
+		harness.QuantifierResult("", "", "character_1"),
+		objReport(),
+	)
+	a.Model.Queue("objective_check",
+		mock.Reply{Text: `[{"key":"arrive","done":false}]`},
+		mock.Reply{Text: `[{"key":"arrive","done":false}]`},
+		mock.Reply{Text: `[{"key":"arrive","done":false}]`},
+	)
+	a.Model.Queue("memory", sceneReply(memoryRep), sceneReply(memoryRep), sceneReply(memoryRep))
+	a.Model.Queue("options", mock.Reply{Text: "<Option>REPLY-OPTIONS-SENTINEL-6</Option>"})
+
+	a.Run(actionPrompt)
+	a.Run("/impersonate " + impersonateHint)
+	a.Run("/options " + optionsHint)
+	lastID := a.Last().ID
+	if rec := a.Post("/rewrite", url.Values{"message": {fmt.Sprint(lastID)}, "request": {rewriteHint}}); rec.Code != 200 {
+		t.Fatalf("POST /rewrite = %d %s", rec.Code, rec.Body)
+	}
+	a.Done()
+
+	calls := a.Calls()
+	seenKinds := map[story.CallKind]bool{}
+	sentinels := []string{
+		actionPrompt, impersonateHint, rewriteHint, optionsHint,
+		"PROMPT-OBJ-SENTINEL", "PROMPT-EVENT-SENTINEL",
+		narrReply, eventReply, impersonateRep, rewriteRep, memoryRep,
+		"REPLY-OPTIONS-SENTINEL-6",
+	}
+	for _, c := range calls {
+		seenKinds[c.Kind] = true
+		if c.At.IsZero() || c.Role == "" || c.Kind == "" || c.ConnectionName == "" || c.Provider == "" || c.Model == "" {
+			t.Fatalf("call %d missing metadata: %+v", c.ID, c)
+		}
+		if len(c.RawRequest) != 0 || len(c.RawResponse) != 0 || c.ParsedText != "" {
+			t.Fatalf("call %d (%s) stored prompt or reply: req=%q resp=%q parsed=%q", c.ID, c.Kind, c.RawRequest, c.RawResponse, c.ParsedText)
+		}
+		detail := getHTML(t, a, fmt.Sprintf("/fragment/llm-messages/%d", c.ID))
+		for _, forbidden := range []string{"Raw Request JSON", "Raw Response JSON", "<summary>System</summary>", "<summary>User</summary>", "<summary>Response</summary>"} {
+			if strings.Contains(detail, forbidden) {
+				t.Errorf("record dialog %d (%s) shows %q: %s", c.ID, c.Kind, forbidden, detail)
+			}
+		}
+		if !strings.Contains(detail, "No prompt or reply is stored for this call.") {
+			t.Errorf("record dialog %d (%s) missing omitted notice: %s", c.ID, c.Kind, detail)
+		}
+		for _, s := range sentinels {
+			if strings.Contains(detail, s) || strings.Contains(c.Error, s) {
+				t.Fatalf("call %d (%s) leaked sentinel %q", c.ID, c.Kind, s)
+			}
+		}
+	}
+	for _, want := range []story.CallKind{
+		story.CallNarration, story.CallImpersonate, story.CallEvent, story.CallRewrite,
+		story.CallQuantifier, story.CallObjectiveCheck, story.CallOptions, story.CallStoryMemory,
+	} {
+		if !seenKinds[want] {
+			t.Fatalf("missing call kind %q in %+v", want, seenKinds)
+		}
+	}
+}
+
+// [docs/specs/llm_messages.md] SCENARIO: 15
+func TestStopStoringPromptsRedactsProviderErrorsAndKeepsFailureBannerWorking(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	postExpectEmpty200(t, a, "/settings/prompt-storage", url.Values{
+		"stop_storing_prompts": {"true"},
+		"purge":                {"true"},
+	})
+
+	const (
+		promptEcho = "PROMPT-ECHO-IN-ERROR-777"
+		replyEcho  = "UNPARSEABLE-REPLY-ECHO-888"
+		netEcho    = "NET-DETAIL-ECHO-999"
+	)
+
+	a.Model.Queue("narration", mock.Reply{Err: &ports.ModelError{
+		Kind:       ports.ErrHTTP,
+		Status:     400,
+		Detail:     "invalid content near " + promptEcho,
+		RawRequest: `{"messages":[{"role":"user","content":"` + promptEcho + `"}]}`,
+	}})
+	a.Run("send " + promptEcho)
+
+	narrators := a.CallsOf(failure.Narrator)
+	if len(narrators) != 1 {
+		t.Fatalf("narrator calls = %d, want 1", len(narrators))
+	}
+	if narrators[0].Error != "LLM API returned HTTP 400" {
+		t.Fatalf("narrator Error = %q, want LLM API returned HTTP 400", narrators[0].Error)
+	}
+	if len(narrators[0].RawRequest) != 0 || len(narrators[0].RawResponse) != 0 || narrators[0].ParsedText != "" {
+		t.Fatalf("failed call retained prompt/reply: %+v", narrators[0])
+	}
+	banner := a.Screen("failure-banner")
+	if !strings.Contains(banner, "Narrator failed") || !strings.Contains(banner, "LLM API returned HTTP 400") {
+		t.Fatalf("failure banner missing safe summary: %s", banner)
+	}
+	if strings.Contains(banner, promptEcho) {
+		t.Fatalf("failure banner leaked echoed prompt: %s", banner)
+	}
+	settingsHTML := a.Screen("settings")
+	if !strings.Contains(settingsHTML, "Degraded") || !strings.Contains(settingsHTML, "LLM API returned HTTP 400") || strings.Contains(settingsHTML, promptEcho) {
+		t.Fatalf("settings role health unexpected: %s", settingsHTML)
+	}
+
+	a.Model.Queue("narration", mock.Reply{Text: "You step forward."})
+	a.Model.Queue("quantifier",
+		mock.Reply{Text: "bad json " + replyEcho},
+		mock.Reply{Text: "still bad " + replyEcho},
+	)
+	a.Run("recover narrator")
+
+	quants := a.CallsOf(failure.Quantifier)
+	if len(quants) == 0 {
+		t.Fatal("expected quantifier calls")
+	}
+	for _, q := range quants {
+		if strings.Contains(q.Error, replyEcho) || len(q.RawRequest) != 0 || len(q.RawResponse) != 0 || q.ParsedText != "" {
+			t.Fatalf("quantifier leaked or retained data: %+v", q)
+		}
+		if q.Error != "Failed to parse LLM response as a room report" {
+			t.Fatalf("quantifier Error = %q, want Failed to parse LLM response as a room report", q.Error)
+		}
+	}
+	banner = a.Screen("failure-banner")
+	if strings.Contains(banner, "Narrator failed") || !strings.Contains(banner, "Quantifier failed") || strings.Contains(banner, replyEcho) {
+		t.Fatalf("banner after recovery = %s", banner)
+	}
+
+	a.Model.Queue("narration", mock.Reply{Err: &ports.ModelError{
+		Kind:   ports.ErrNetwork,
+		URL:    "https://provider.example/v1/chat/completions",
+		Detail: "proxy echoed " + netEcho,
+	}})
+	a.Run("net fail")
+	narrators = a.CallsOf(failure.Narrator)
+	lastNarr := narrators[len(narrators)-1]
+	if lastNarr.Error != "LLM network error" || strings.Contains(lastNarr.Error, netEcho) {
+		t.Fatalf("network error = %q, want LLM network error", lastNarr.Error)
+	}
+
+	a.Model.Queue("narration", mock.Reply{Text: "All clear."})
+	a.Model.Queue("quantifier", objReport())
+	a.Run("all clear")
+	if harness.BannerLines(a.Screen("failure-banner")) != 0 {
+		t.Fatalf("expected failure banner to clear after recovery: %s", a.Screen("failure-banner"))
+	}
+}
+
+// [docs/specs/llm_messages.md] SCENARIO: 16
+func TestLLMMessagesPanelShowsNoticeOnlyWhenStopStoringPromptsIsOn(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+
+	offPanel := a.Screen("llm-messages")
+	if strings.Contains(offPanel, "llm-messages-notice") {
+		t.Fatalf("notice shown while StopStoringPrompts is off: %s", offPanel)
+	}
+
+	postExpectEmpty200(t, a, "/settings/prompt-storage", url.Values{
+		"stop_storing_prompts": {"true"},
+		"purge":                {"false"},
+	})
+	onPanel := a.Screen("llm-messages")
+	if !strings.Contains(onPanel, `id="llm-messages-notice"`) {
+		t.Fatalf("notice missing while StopStoringPrompts is on: %s", onPanel)
+	}
+	if !strings.Contains(onPanel, "Prompts and replies are not stored.") || !strings.Contains(onPanel, "story itself") {
+		t.Fatalf("notice copy does not explain prompt omission and story storage: %s", onPanel)
+	}
+	if strings.Contains(strings.ToLower(onPanel), "nothing is stored") {
+		t.Fatalf("notice falsely claims nothing is stored: %s", onPanel)
+	}
+
+	postExpectEmpty200(t, a, "/settings/prompt-storage", url.Values{
+		"stop_storing_prompts": {"false"},
+	})
+	afterOff := a.Screen("llm-messages")
+	if strings.Contains(afterOff, "llm-messages-notice") {
+		t.Fatalf("notice remained after turning StopStoringPrompts off: %s", afterOff)
+	}
+}
+
+// [docs/specs/llm_messages.md] SCENARIO: 17
+func TestForcedStorePromptsFalseOmitsPromptsRedactsErrorsAndShowsNotice(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.WithStorePrompts(false))
+	if storedSettings(t, a).StopStoringPrompts {
+		t.Fatal("expected DB StopStoringPrompts to remain false")
+	}
+
+	panel := a.Screen("llm-messages")
+	if !strings.Contains(panel, `id="llm-messages-notice"`) {
+		t.Fatalf("notice missing when store_prompts is forced off: %s", panel)
+	}
+
+	const (
+		promptSentinel = "FORCED-ACTION-PROMPT-101"
+		replySentinel  = "FORCED-NARRATION-REPLY-102"
+		errEcho        = "FORCED-ERROR-ECHO-103"
+	)
+
+	a.Model.Queue("narration", mock.Reply{Text: replySentinel})
+	a.Run(promptSentinel)
+
+	a.Model.Queue("narration", mock.Reply{Err: &ports.ModelError{
+		Kind:       ports.ErrHTTP,
+		Status:     400,
+		Detail:     "bad request near " + errEcho,
+		RawRequest: `{"messages":[{"role":"user","content":"` + errEcho + `"}]}`,
+	}})
+	a.Run("fail " + errEcho)
+
+	calls := a.Calls()
+	if len(calls) < 2 {
+		t.Fatalf("expected at least 2 calls, got %d", len(calls))
+	}
+	for _, c := range calls {
+		if len(c.RawRequest) != 0 || len(c.RawResponse) != 0 || c.ParsedText != "" {
+			t.Fatalf("call %d (%s) retained prompt or reply: %+v", c.ID, c.Kind, c)
+		}
+		for _, secret := range []string{promptSentinel, replySentinel, errEcho} {
+			if strings.Contains(c.Error, secret) {
+				t.Fatalf("call %d Error leaked %q: %q", c.ID, secret, c.Error)
+			}
+		}
+		if c.At.IsZero() || c.Role == "" || c.Kind == "" || c.ConnectionName == "" || c.Provider == "" || c.Model == "" {
+			t.Fatalf("call %d missing metadata: %+v", c.ID, c)
+		}
+	}
+
+	narrators := a.CallsOf(failure.Narrator)
+	if len(narrators) != 2 {
+		t.Fatalf("narrator calls = %d, want 2", len(narrators))
+	}
+	if narrators[1].Error != "LLM API returned HTTP 400" {
+		t.Fatalf("failed narrator Error = %q, want LLM API returned HTTP 400", narrators[1].Error)
 	}
 }

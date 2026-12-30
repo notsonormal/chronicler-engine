@@ -65,7 +65,11 @@ type panickingActiveGames struct {
 	server.Games
 }
 
-func (panickingActiveGames) Active(context.Context) (ident.GameID, bool) {
+func (panickingActiveGames) Initial(context.Context) (ident.GameID, bool) {
+	panic("boom in http handler")
+}
+
+func (panickingActiveGames) Exists(context.Context, ident.GameID) (bool, error) {
 	panic("boom in http handler")
 }
 
