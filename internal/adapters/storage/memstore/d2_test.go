@@ -189,6 +189,13 @@ func TestMemoryCapEnforcementAndSharedShipped(t *testing.T) {
 	testmem.AssertCommits(t, "PutImage under cap", commits, 1)
 
 	hugeText := string(bytes.Repeat([]byte("a"), 20*1024))
+	err = st.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		w.Description = hugeText
+		return nil
+	})
+	testmem.WantErr(t, "UpdateWorld over cap", err, errtext.ErrStorageLimit)
+	testmem.AssertCommits(t, "UpdateWorld over cap", commits, 0)
+
 	err = st.Update(ctx, gid, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: hugeText}})
 		return err

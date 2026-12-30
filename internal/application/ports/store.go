@@ -127,8 +127,11 @@ type Store interface {
 	World(ctx context.Context, key ident.WorldKey) (world.World, error)
 	// Returns ErrKeyReserved if tombstoned, or ErrDuplicateName if already visible.
 	CreateWorld(ctx context.Context, w world.WorldMeta) error
-	SaveWorld(ctx context.Context, w world.WorldMeta) error
-	SaveTriggers(ctx context.Context, worldKey ident.WorldKey, triggers []world.Trigger) error
+	// UpdateWorld runs edit on the World, without its Characters, and saves the result, in one
+	// atomic transaction. The first edit of a shipped World stores a user copy of the whole World.
+	// An error of edit comes back unchanged and leaves the World as it was. edit must not call the
+	// Store and must not change the key. A deleted shipped World fails with ErrKeyReserved.
+	UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.World) error) error
 	ImportWorld(ctx context.Context, imp WorldImport) error
 	DeleteWorld(ctx context.Context, key ident.WorldKey) error
 

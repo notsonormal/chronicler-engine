@@ -15,6 +15,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/pages"
 )
@@ -528,10 +529,13 @@ func TestStoryTokenMissesOnStoryChangesStateTransitionsSwitchesAndRestarts(t *te
 		t.Fatal(err)
 	}
 	w.Description = "Updated world description."
-	if err := a.Store.SaveWorld(context.Background(), w.WorldMeta); err != nil {
+	if err := a.Store.UpdateWorld(context.Background(), "tower", func(stored *world.World) error {
+		stored.WorldMeta = w.WorldMeta
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
-	tok = assertMiss("SaveWorld", tok)
+	tok = assertMiss("UpdateWorld", tok)
 
 	p, err := a.Store.Persona(context.Background(), "amy")
 	if err != nil {

@@ -75,11 +75,14 @@ func newFullApp(t *testing.T, opts ...harness.Option) fullApp {
 		a.Store.SaveCharacter(t.Context(), world.Character{WorldKey: "spare", ID: "cara", CardSheet: spare}),
 		a.Store.SavePersona(t.Context(), world.Persona{WorldKey: "spare", Key: "dora", CardSheet: spare}),
 		a.Store.SavePersona(t.Context(), world.Persona{Key: "free", CardSheet: spare}),
-		a.Store.SaveTriggers(t.Context(), "spare", []world.Trigger{{
-			Key: "omen", CharacterID: "cara",
-			Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 1},
-			Narration:   &world.TriggerNarration{Name: "Omen", Direction: "The bell rings."},
-		}}),
+		a.Store.UpdateWorld(t.Context(), "spare", func(w *world.World) error {
+			w.Triggers = []world.Trigger{{
+				Key: "omen", CharacterID: "cara",
+				Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 1},
+				Narration:   &world.TriggerNarration{Name: "Omen", Direction: "The bell rings."},
+			}}
+			return nil
+		}),
 	); err != nil {
 		t.Fatal(err)
 	}

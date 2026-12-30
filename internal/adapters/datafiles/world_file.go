@@ -482,6 +482,7 @@ func encodeObjectiveDTOs(in []world.Objective) []objectiveDTO {
 		}
 		out[i] = objectiveDTO{
 			Key:       o.Key,
+			Name:      o.Name,
 			Direction: o.Direction,
 			DoneWhen:  o.DoneWhen,
 			DoneBy:    o.DoneBy,

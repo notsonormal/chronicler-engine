@@ -57,7 +57,9 @@ func (m Map) Clone() Map {
 
 func (r Region) Clone() Region {
 	r.Rooms = cloneEach(r.Rooms)
-	r.TravelDirections = maps.Clone(r.TravelDirections)
+	directions := make(map[ident.RegionID]string, len(r.TravelDirections))
+	maps.Copy(directions, r.TravelDirections)
+	r.TravelDirections = directions
 	return r
 }
 

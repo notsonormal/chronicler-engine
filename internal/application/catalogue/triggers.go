@@ -2,11 +2,9 @@ package catalogue
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"strings"
 
-	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -35,23 +33,15 @@ type TriggerFormContext struct {
 }
 
 type Triggers struct {
-	store ports.Store
+	worlds *Worlds
 }
 
-func NewTriggers(store ports.Store) *Triggers {
-	return &Triggers{store: store}
-}
-
-func (s *Triggers) Save(ctx context.Context, worldKey ident.WorldKey, triggers []world.Trigger) error {
-	err := s.store.SaveTriggers(ctx, worldKey, triggers)
-	if errors.Is(err, errtext.ErrNotFound) {
-		return worldNotFound(worldKey)
-	}
-	return err
+func NewTriggers(worlds *Worlds) *Triggers {
+	return &Triggers{worlds: worlds}
 }
 
 func (s *Triggers) NewContext(ctx context.Context, worldKey ident.WorldKey) (TriggerFormContext, error) {
-	details, err := NewWorlds(s.store).Details(ctx, worldKey)
+	details, err := s.worlds.Details(ctx, worldKey)
 	if err != nil {
 		return TriggerFormContext{}, err
 	}
@@ -59,7 +49,7 @@ func (s *Triggers) NewContext(ctx context.Context, worldKey ident.WorldKey) (Tri
 }
 
 func (s *Triggers) EditContext(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey) (TriggerFormContext, error) {
-	details, err := NewWorlds(s.store).Details(ctx, worldKey)
+	details, err := s.worlds.Details(ctx, worldKey)
 	if err != nil {
 		return TriggerFormContext{}, err
 	}
@@ -82,7 +72,7 @@ func validateFormTrigger(tr world.Trigger) error {
 }
 
 func (s *Triggers) StoredName(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey) string {
-	w, err := s.store.World(ctx, worldKey)
+	w, err := s.worlds.Get(ctx, worldKey)
 	if err != nil {
 		return ""
 	}
@@ -101,26 +91,21 @@ func (s *Triggers) Create(ctx context.Context, worldKey ident.WorldKey, tr world
 	if err := validateFormTrigger(tr); err != nil {
 		return invalid(err.Error())
 	}
-	w, err := s.store.World(ctx, worldKey)
-	if errors.Is(err, errtext.ErrNotFound) {
-		return worldNotFound(worldKey)
-	}
-	if err != nil {
-		return err
-	}
-	for _, existing := range w.Triggers {
-		if existing.Key == tr.Key {
-			return errtext.Wrapf(errtext.ErrDuplicateName, "A Trigger with key '%s' already exists in %s.", tr.Key, w.Name)
+	return s.worlds.edit(ctx, worldKey, func(w *world.World) error {
+		for _, existing := range w.Triggers {
+			if existing.Key == tr.Key {
+				return errtext.Wrapf(errtext.ErrDuplicateName, "A Trigger with key '%s' already exists in %s.", tr.Key, w.Name)
+			}
 		}
-	}
-	next := append(slices.Clone(w.Triggers), tr)
-	return s.Save(ctx, worldKey, next)
+		w.Triggers = append(w.Triggers, tr)
+		return nil
+	})
 }
 
 // Fields that edit lacks keep their stored values; naming a Room clears the Region.
 func (s *Triggers) Update(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey, edit TriggerEdit) error {
-	return s.mutate(ctx, worldKey, triggerKey, func(triggers []world.Trigger, idx int) error {
-		stored := triggers[idx]
+	return s.mutate(ctx, worldKey, triggerKey, func(w *world.World, idx int) error {
+		stored := w.Triggers[idx]
 		regionID := stored.RegionID
 		if edit.RoomID != "" {
 			regionID = ""
@@ -152,35 +137,22 @@ func (s *Triggers) Update(ctx context.Context, worldKey ident.WorldKey, triggerK
 		if err := validateFormTrigger(updated); err != nil {
 			return invalid(err.Error())
 		}
-		triggers[idx] = updated
+		w.Triggers[idx] = updated
 		return nil
 	})
 }
 
 func (s *Triggers) Delete(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey) error {
-	w, err := s.store.World(ctx, worldKey)
-	if errors.Is(err, errtext.ErrNotFound) {
-		return worldNotFound(worldKey)
-	}
-	if err != nil {
-		return err
-	}
-	idx := -1
-	for i := range w.Triggers {
-		if w.Triggers[i].Key == triggerKey {
-			idx = i
-			break
+	return s.mutate(ctx, worldKey, triggerKey, func(w *world.World, idx int) error {
+		if err := w.DeleteTrigger(w.Triggers[idx].Key); err != nil {
+			return invalid(err.Error())
 		}
-	}
-	if idx < 0 {
-		return triggerNotFound(triggerKey)
-	}
-	next := slices.Delete(slices.Clone(w.Triggers), idx, idx+1)
-	return s.Save(ctx, worldKey, next)
+		return nil
+	})
 }
 
 func (s *Triggers) Move(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey, dir TriggerMoveDirection) error {
-	return s.mutate(ctx, worldKey, triggerKey, func(triggers []world.Trigger, idx int) error {
+	return s.mutate(ctx, worldKey, triggerKey, func(w *world.World, idx int) error {
 		var target int
 		switch dir {
 		case MoveUp:
@@ -189,14 +161,14 @@ func (s *Triggers) Move(ctx context.Context, worldKey ident.WorldKey, triggerKey
 			}
 			target = idx - 1
 		case MoveDown:
-			if idx+1 >= len(triggers) {
+			if idx+1 >= len(w.Triggers) {
 				return invalid("Trigger is already last.")
 			}
 			target = idx + 1
 		default:
 			return invalid("Move direction must be 'up' or 'down'.")
 		}
-		triggers[idx], triggers[target] = triggers[target], triggers[idx]
+		w.Triggers[idx], w.Triggers[target] = w.Triggers[target], w.Triggers[idx]
 		return nil
 	})
 }
@@ -205,28 +177,13 @@ func (s *Triggers) mutate(
 	ctx context.Context,
 	worldKey ident.WorldKey,
 	triggerKey ident.TriggerKey,
-	fn func(triggers []world.Trigger, idx int) error,
+	fn func(w *world.World, idx int) error,
 ) error {
-	w, err := s.store.World(ctx, worldKey)
-	if errors.Is(err, errtext.ErrNotFound) {
-		return worldNotFound(worldKey)
-	}
-	if err != nil {
-		return err
-	}
-	idx := -1
-	for i := range w.Triggers {
-		if w.Triggers[i].Key == triggerKey {
-			idx = i
-			break
+	return s.worlds.edit(ctx, worldKey, func(w *world.World) error {
+		idx := slices.IndexFunc(w.Triggers, func(tr world.Trigger) bool { return tr.Key == triggerKey })
+		if idx < 0 {
+			return triggerNotFound(triggerKey)
 		}
-	}
-	if idx < 0 {
-		return triggerNotFound(triggerKey)
-	}
-	triggers := slices.Clone(w.Triggers)
-	if err := fn(triggers, idx); err != nil {
-		return err
-	}
-	return s.Save(ctx, worldKey, triggers)
+		return fn(w, idx)
+	})
 }

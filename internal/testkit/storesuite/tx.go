@@ -126,8 +126,8 @@ func testOnCommitCounts(t *testing.T, design memstore.Design) {
 			{"SetActiveGame", func() error { return env.Store.SetActiveGame(ctx, gid) }},
 			{"ResetGame", func() (err error) { gid, err = env.Store.ResetGame(ctx, gid, "g-tx-2"); return err }},
 			{"SetModeDefault", func() error { return env.Store.SetModeDefault(ctx, world.ModeNovel, "sys-default") }},
-			{"SaveTriggers of a shipped World", func() error { return env.Store.SaveTriggers(ctx, "alpha", nil) }},
-			{"SaveTriggers of a stored World", func() error { return env.Store.SaveTriggers(ctx, "alpha", nil) }},
+			{"UpdateWorld of a shipped World", func() error { return env.Store.UpdateWorld(ctx, "alpha", dropTriggers) }},
+			{"UpdateWorld of a stored World", func() error { return env.Store.UpdateWorld(ctx, "alpha", dropTriggers) }},
 			{"DeleteCharacter", func() error { return env.Store.DeleteCharacter(ctx, "alpha", "bram") }},
 			{"DeletePersona", func() error { return env.Store.DeletePersona(ctx, "traveler-free") }},
 		} {
@@ -329,14 +329,8 @@ func testOnStoryCommitContract(t *testing.T, design memstore.Design) {
 		}))
 		assertBoth("DeleteLast", 1, 1)
 
-		w, err := env.Store.World(ctx, "alpha")
-		memstore.WantOK(t, "World", err)
-		w.Description = "Updated desc."
-		memstore.WantOK(t, "SaveWorld", env.Store.SaveWorld(ctx, w.WorldMeta))
-		assertBoth("SaveWorld", 1, 1)
-
-		memstore.WantOK(t, "SaveTriggers", env.Store.SaveTriggers(ctx, "alpha", nil))
-		assertBoth("SaveTriggers", 1, 0)
+		memstore.WantOK(t, "UpdateWorld", env.Store.UpdateWorld(ctx, "alpha", dropTriggers))
+		assertBoth("UpdateWorld", 1, 1)
 
 		memstore.WantOK(t, "CreateWorld", env.Store.CreateWorld(ctx, world.WorldMeta{
 			Key: "beta-created", Name: "Beta Created",
@@ -429,4 +423,9 @@ func testRollbackAndMissingGame(t *testing.T, design memstore.Design) {
 			t.Fatalf("panic rollback leaked message: len=%d", len(msgs))
 		}
 	})
+}
+
+func dropTriggers(w *world.World) error {
+	w.Triggers = nil
+	return nil
 }
