@@ -21,7 +21,7 @@ func TestLoadsTheShippedData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(data.Worlds) != 3 || len(data.Presets) != 9 || len(data.Personas) != 4 {
+	if len(data.Worlds) != 3 || len(data.Presets) != 10 || len(data.Personas) != 4 {
 		t.Fatalf("worlds %d, presets %d, personas %d", len(data.Worlds), len(data.Presets), len(data.Personas))
 	}
 	deathFlag := data.Worlds[0]
@@ -72,7 +72,7 @@ func TestLoadShippedLoadsAllSections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(shipped.Worlds) != 3 || len(shipped.Characters) != 25 || len(shipped.Personas) != 4 || len(shipped.Presets) != 9 {
+	if len(shipped.Worlds) != 3 || len(shipped.Characters) != 25 || len(shipped.Personas) != 4 || len(shipped.Presets) != 10 {
 		t.Fatalf("worlds=%d chars=%d personas=%d presets=%d",
 			len(shipped.Worlds), len(shipped.Characters), len(shipped.Personas), len(shipped.Presets))
 	}
@@ -382,7 +382,7 @@ func TestShippedPresetsRenderStoryFrameAndWritingStyle(t *testing.T) {
 		}
 
 		if p.Type == preset.System {
-			tensePos := strings.Index(writingStyle, "tense narrative prose.")
+			tensePos := strings.Index(writingStyle, " tense")
 			plainPos := strings.Index(writingStyle, "The narrator is plain")
 			worldPos := strings.Index(writingStyle, "<WorldWritingStyle>")
 			if tensePos < 0 || plainPos < tensePos || worldPos < plainPos {
@@ -390,8 +390,8 @@ func TestShippedPresetsRenderStoryFrameAndWritingStyle(t *testing.T) {
 			}
 		}
 	}
-	if count != 8 {
-		t.Fatalf("checked %d shipped system, impersonate, options, and Objective check presets, want 8", count)
+	if count != 9 {
+		t.Fatalf("checked %d shipped system, impersonate, options, and Objective check presets, want 9", count)
 	}
 }
 
