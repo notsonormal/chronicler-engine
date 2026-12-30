@@ -14,9 +14,8 @@ import (
 
 func bootSettingsScenario() scenario {
 	return scenario{
-		Name:   "boot_settings_only_on_brand_new_and_invalid_defaults",
-		Covers: "S16",
-		Run:    testBootSettings,
+		Name: "boot_settings_only_on_brand_new_and_invalid_defaults",
+		Run:  testBootSettings,
 	}
 }
 
@@ -68,9 +67,8 @@ func testBootSettings(t *testing.T, design memstore.Design) {
 
 func danglingActiveScenario() scenario {
 	return scenario{
-		Name:   "dangling_active_pointer_fails_loudly",
-		Covers: "S21,S22",
-		Run:    testDanglingActivePointer,
+		Name: "dangling_active_pointer_fails_loudly",
+		Run:  testDanglingActivePointer,
 	}
 }
 

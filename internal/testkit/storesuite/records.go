@@ -24,11 +24,11 @@ func recordsGroup() group {
 	return group{
 		Name: "records",
 		Scenarios: []scenario{
-			{Name: "memory_and_card_changes_filtering_and_order", Covers: "S29", Run: testMemoryAndCardChanges},
-			{Name: "llm_messages_and_role_health", Covers: "S30", Run: testLLMMessages},
-			{Name: "prune_preserves_newest_per_role", Covers: "S31", Run: testPruneLLMMessages},
-			{Name: "purge_llm_prompts_and_raw_bytes", Covers: "S35", Run: testPurgeLLMPrompts},
-			{Name: "images_validation_dedup_and_gc", Covers: "S32", Run: testImagesAndGC},
+			{Name: "memory_and_card_changes_filtering_and_order", Run: testMemoryAndCardChanges},
+			{Name: "llm_messages_and_role_health", Run: testLLMMessages},
+			{Name: "prune_preserves_newest_per_role", Run: testPruneLLMMessages},
+			{Name: "purge_llm_prompts_and_raw_bytes", Run: testPurgeLLMPrompts},
+			{Name: "images_validation_dedup_and_gc", Run: testImagesAndGC},
 		},
 	}
 }

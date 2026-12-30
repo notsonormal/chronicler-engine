@@ -20,8 +20,8 @@ func recordsOfAGameGroup() group {
 	return group{
 		Name: "records_of_a_game",
 		Scenarios: []scenario{
-			{Name: "all_records_in_order_and_equal_in_both_stores", Covers: "S7,S33", Run: testGameRecords},
-			{Name: "game_file_records_and_atomic_import", Covers: "S7,S36", Run: testGameFileRecordsAndImport},
+			{Name: "all_records_in_order_and_equal_in_both_stores", Run: testGameRecords},
+			{Name: "game_file_records_and_atomic_import", Run: testGameFileRecordsAndImport},
 		},
 	}
 }

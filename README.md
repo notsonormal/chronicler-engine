@@ -73,7 +73,7 @@ To accept connections from this computer only, start it with `-addr 127.0.0.1:30
 | `-db` | `db/chronicler.sqlite` | Path to the SQLite database file. Its folder is created when missing. |
 | `-world` | empty | World key that limits the boot Game to that World. Empty allows any World. The start stops when a new Game needs a World that does not exist. |
 | `-persona` | `leon_blackwood` | Persona key tried first when creating the boot Game. |
-| `-log-level` | `info` | Minimum log level (`debug`, `info`, `warn`, `error`). Overrides `CHRONICLER_LOG_LEVEL`. |
+| `-log-level` | `info` | Minimum log level (`debug`, `info`, `warn`, `error`). Without the flag, `CHRONICLER_LOG_LEVEL` sets it. |
 
 ### Server config
 
@@ -135,17 +135,16 @@ Bundles are written under `tmp/release` by default.
 | --- | --- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The principles that the structure of the code follows. |
 | [CONTEXT.md](CONTEXT.md) | Domain glossary used across code, UI, specs, and docs. |
-| [docs/storage-spec.md](docs/storage-spec.md) | Storage, migrations, shipped overlay, tombstones, and export specification. |
-| [docs/logging.md](docs/logging.md) | Structured log levels, privacy rules, and key events. |
 | [docs/diagrams/README.md](docs/diagrams/README.md) | Mermaid statecharts and scenario sequence diagrams generated from TLC and TLA+ models. |
 | [docs/explanation/agent-system.md](docs/explanation/agent-system.md) | How Agents, Hooks, State writers, and Role health fit together. |
 | [docs/explanation/dashboard.md](docs/explanation/dashboard.md) | How the HTMX dashboard, static shell, and screen sync work. |
 | [docs/explanation/prompt-system.md](docs/explanation/prompt-system.md) | How prompts, token budgets, and Story memory cuts work. |
-| [docs/reference/game-flow.md](docs/reference/game-flow.md) | Step-by-step Job execution flow and Game rules. |
-| [docs/reference/dashboard.md](docs/reference/dashboard.md) | Screen parts, DOM structure, routes, and dashboard controls. |
+| [docs/reference/game-flow.md](docs/reference/game-flow.md) | Reference for Jobs, the single-lock engine, Swipe state, and Game rules. |
+| [docs/reference/dashboard.md](docs/reference/dashboard.md) | Reference for the dashboard shell, the screen wire contract, failures, and Role health states. |
 | [docs/reference/agent-system.md](docs/reference/agent-system.md) | Reference for Quantifier, Objective check, Options Agent, and Story memory writer. |
-| [docs/reference/narration-system.md](docs/reference/narration-system.md) | Reference for Narration, Retry, Rewrite, Impersonate, and Guided Generation. |
-| [docs/reference/prompt-system.md](docs/reference/prompt-system.md) | Reference for prompt blocks by call, template variables, and presets. |
+| [docs/reference/narration-system.md](docs/reference/narration-system.md) | Reference for Connection slots, Narrator Mode, and the Role and Objective matrices. |
+| [docs/reference/prompt-system.md](docs/reference/prompt-system.md) | Reference for prompt blocks by call, prompt order, and presets. |
+| [docs/reference/storage.md](docs/reference/storage.md) | Invariants of the two stores: opening, shipped data, LLM messages, images, and in-memory storage. |
 | [AGENTS.md](AGENTS.md) | Repository workflow rules for agents. |
 | [DOCUMENTATION_STANDARDS.md](DOCUMENTATION_STANDARDS.md) | Documentation layers, writing rules, and the spec contract. |
 | [CODING_STANDARDS.md](CODING_STANDARDS.md) | Coding, comment, review, and test standards. |
