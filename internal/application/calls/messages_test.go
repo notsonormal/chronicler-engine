@@ -147,3 +147,55 @@ func TestAnnotateChangesTheRowBeforeItIsWritten(t *testing.T) {
 		t.Fatalf("rows = %+v", all)
 	}
 }
+
+func TestExtractTokenUsageAcrossProviders(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name    string
+		raw     string
+		wantIn  *int64
+		wantOut *int64
+	}{
+		{
+			name:    "openai",
+			raw:     `{"usage":{"prompt_tokens":320,"completion_tokens":45}}`,
+			wantIn:  int64Ptr(320),
+			wantOut: int64Ptr(45),
+		},
+		{
+			name:    "anthropic",
+			raw:     `{"usage":{"input_tokens":512,"output_tokens":88}}`,
+			wantIn:  int64Ptr(512),
+			wantOut: int64Ptr(88),
+		},
+		{
+			name:    "gemini",
+			raw:     `{"usageMetadata":{"promptTokenCount":777,"candidatesTokenCount":99}}`,
+			wantIn:  int64Ptr(777),
+			wantOut: int64Ptr(99),
+		},
+		{
+			name:    "missing_and_invalid",
+			raw:     `not-json`,
+			wantIn:  nil,
+			wantOut: nil,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := calls.ExtractTokenUsage([]byte(tc.raw))
+			if !equalInt64Ptr(got.InputTokens, tc.wantIn) || !equalInt64Ptr(got.OutputTokens, tc.wantOut) {
+				t.Fatalf("ExtractTokenUsage = (%v, %v), want (%v, %v)", got.InputTokens, got.OutputTokens, tc.wantIn, tc.wantOut)
+			}
+		})
+	}
+}
+
+func int64Ptr(v int64) *int64 { return &v }
+
+func equalInt64Ptr(a, b *int64) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}

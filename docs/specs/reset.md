@@ -118,3 +118,12 @@ Then the response is 200 with X-Game set to the new Game 3
 And Game 2 stays intact for Tab 2
 And a stale request naming Game 1 is refused with 409
 ```
+
+#### Scenario 10: A reset keeps Player changes
+
+```gherkin
+Given a Game with a Player change on a Character field
+When the client POST /reset
+Then the replacement Game keeps that Player change
+And the new Game's card form and next Narration prompt still show the Player's text
+```

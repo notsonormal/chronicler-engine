@@ -204,9 +204,10 @@ func newLifeRig(dataDir string, buf *bytes.Buffer, initialGames int) (*lifeRig, 
 	clock := harness.NewClock()
 	ledger := revision.New(nil)
 	store, err := memstore.Open(ports.Options{
-		Shipped:  shipped,
-		OnCommit: ledger.BumpData,
-		Clock:    clock.Now,
+		Shipped:       shipped,
+		OnCommit:      ledger.BumpData,
+		OnStoryCommit: ledger.BumpStory,
+		Clock:         clock.Now,
 	})
 	if err != nil {
 		return nil, err

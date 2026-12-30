@@ -7,6 +7,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -59,15 +60,7 @@ func (e *Engine) begin(ctx context.Context, ref jobspec.GameRef, r jobspec.Reque
 	return e.state(target), nil
 }
 
-func (e *Engine) idleLast(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, draft jobspec.DraftID, needDraft bool, r jobspec.Request) (*gameState, *jobspec.Reply) {
-	if last == 0 {
-		rep := e.noMessage(r)
-		return nil, &rep
-	}
-	if needDraft && draft == 0 {
-		rep := e.invalid(r, noDraft)
-		return nil, &rep
-	}
+func (e *Engine) idleGame(ctx context.Context, ref jobspec.GameRef, r jobspec.Request) (*gameState, *jobspec.Reply) {
 	e.mu.Lock()
 	g, rep := e.begin(ctx, ref, r)
 	if rep != nil {
@@ -80,6 +73,18 @@ func (e *Engine) idleLast(ctx context.Context, ref jobspec.GameRef, last jobspec
 		return nil, &rep
 	}
 	return g, nil
+}
+
+func (e *Engine) idleLast(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, draft jobspec.DraftID, needDraft bool, r jobspec.Request) (*gameState, *jobspec.Reply) {
+	if last == 0 {
+		rep := e.noMessage(r)
+		return nil, &rep
+	}
+	if needDraft && draft == 0 {
+		rep := e.invalid(r, noDraft)
+		return nil, &rep
+	}
+	return e.idleGame(ctx, ref, r)
 }
 
 func (e *Engine) idleLastMsg(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, draft jobspec.DraftID, needDraft bool, r jobspec.Request) (*gameState, jobspec.Story, jobspec.Message, *jobspec.Reply) {
@@ -422,6 +427,9 @@ func (e *Engine) DraftUse(ctx context.Context, ref jobspec.GameRef, last jobspec
 		}
 		return tx.SetFailure(ctx, g.id, nil)
 	}); err != nil {
+		if errors.Is(err, errtext.ErrStorageLimit) {
+			return e.storageLimitRefusal(r)
+		}
 		return fail(lineFor(jobspec.FailInternal, failure.LineSaveFailed, errText(err)))
 	}
 	accepted = true
@@ -478,8 +486,7 @@ func (e *Engine) RemoveChatRequest(ctx context.Context, ref jobspec.GameRef, las
 	return e.answer()
 }
 
-// Editing the last Narration clears the dock so offered Options do not reflect superseded story
-// text (reporting ActEditClearDock).
+// Editing the last Narration clears offered Options so they do not reflect superseded text.
 func (e *Engine) Edit(ctx context.Context, ref jobspec.GameRef, message jobspec.MessageID, text string) jobspec.Reply {
 	const r = jobspec.RequestEdit
 	g, rep := e.idleLast(ctx, ref, message, 0, false, r)
@@ -576,7 +583,6 @@ func (e *Engine) SwitchSwipe(ctx context.Context, ref jobspec.GameRef, last jobs
 		func(tx jobspec.Tx) error { return tx.SwitchSwipe(ctx, g.id, msg.ID, swipe) })
 }
 
-// Makes no model call and fires no Trigger, and keeps the dock and the failure line.
 func (e *Engine) ChangeRoom(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, choice rules.RoomChoice) jobspec.Reply {
 	const r = jobspec.RequestChangeRoom
 	g, _, _, rep := e.idleLastMsg(ctx, ref, last, 0, false, r)
@@ -591,7 +597,6 @@ func (e *Engine) ChangeRoom(ctx context.Context, ref jobspec.GameRef, last jobsp
 	return e.answer()
 }
 
-// A Job or a run that holds Send refuses it before any other check; a tail does not.
 func (e *Engine) SaveGameSettings(ctx context.Context, game jobspec.GameID, displayName string, chosen story.GameSettings) jobspec.Reply {
 	const r = jobspec.RequestSaveGameSettings
 	e.mu.Lock()
@@ -613,6 +618,45 @@ func (e *Engine) SaveGameSettings(ctx context.Context, game jobspec.GameID, disp
 	e.bump()
 	e.report(jobspec.ActSaveGameSettings, observe.Fields{jobspec.FieldGame: game.String(), jobspec.FieldToggle: chosen.OptionsAlwaysOn})
 	e.reportGameLife(observe.ActSaveSettings, observe.Fields{observe.FieldGame: game.String()})
+	return e.answer()
+}
+
+func (e *Engine) SavePlayerChanges(ctx context.Context, ref jobspec.GameRef, edit jobspec.PlayerCardEdit) jobspec.Reply {
+	return e.runIdleCardEdit(ctx, ref, jobspec.RequestSavePlayerChanges, func(id jobspec.GameID) (bool, error) {
+		return e.store.SavePlayerChanges(ctx, id, edit)
+	})
+}
+
+func (e *Engine) ResetPlayerField(ctx context.Context, ref jobspec.GameRef, reset jobspec.PlayerFieldReset) jobspec.Reply {
+	return e.runIdleCardEdit(ctx, ref, jobspec.RequestResetPlayerField, func(id jobspec.GameID) (bool, error) {
+		return e.store.ResetPlayerField(ctx, id, reset)
+	})
+}
+
+func (e *Engine) SetCardChangeUndone(ctx context.Context, ref jobspec.GameRef, undo jobspec.CardChangeUndo) jobspec.Reply {
+	return e.runIdleCardEdit(ctx, ref, jobspec.RequestUndoCardChange, func(id jobspec.GameID) (bool, error) {
+		return true, e.store.SetCardChangeUndone(ctx, id, undo)
+	})
+}
+
+func (e *Engine) runIdleCardEdit(
+	ctx context.Context,
+	ref jobspec.GameRef,
+	r jobspec.Request,
+	fn func(jobspec.GameID) (bool, error),
+) jobspec.Reply {
+	g, rep := e.idleGame(ctx, ref, r)
+	if rep != nil {
+		return *rep
+	}
+	defer e.mu.Unlock()
+	changed, err := fn(g.id)
+	if err != nil {
+		return e.notSaved(r, err)
+	}
+	if changed {
+		e.bump()
+	}
 	return e.answer()
 }
 
@@ -678,11 +722,30 @@ func (e *Engine) invalid(r jobspec.Request, why string) jobspec.Reply {
 }
 
 func (e *Engine) notSaved(r jobspec.Request, err error) jobspec.Reply {
+	if errors.Is(err, errtext.ErrStorageLimit) {
+		return e.storageLimitRefusal(r)
+	}
+	var conflict *jobspec.ConflictError
+	if errors.As(err, &conflict) {
+		return jobspec.Reply{
+			Revision: e.revision(),
+			Refusal: &jobspec.Refusal{
+				Status:        409,
+				Reason:        jobspec.ReasonConflict,
+				Lines:         []string{capital(words(r)) + ": " + conflict.Why},
+				CardConflicts: conflict.Conflicts,
+			},
+		}
+	}
 	var invalid *jobspec.InvalidError
 	if errors.As(err, &invalid) {
 		return e.invalid(r, invalid.Why)
 	}
 	return e.refuse(500, jobspec.ReasonFailed, capital(words(r))+".", errText(err))
+}
+
+func (e *Engine) storageLimitRefusal(r jobspec.Request) jobspec.Reply {
+	return e.refuse(413, jobspec.ReasonStorageLimit, capital(words(r))+": Visitor storage limit reached.")
 }
 
 func (e *Engine) closedRefusal(r jobspec.Request) jobspec.Reply {

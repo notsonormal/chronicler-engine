@@ -254,10 +254,12 @@ func connectionTestResult(res appsettings.TestResult, err error, popoverID strin
 
 func connectionInputFromForm(form url.Values) appsettings.ConnectionInput {
 	return appsettings.ConnectionInput{
+		ConnectionID:      strings.TrimSpace(form.Get("conn_id")),
 		Name:              form.Get("conn_name"),
 		Provider:          form.Get("conn_provider"),
 		Model:             form.Get("conn_model"),
 		APIKey:            form.Get("conn_api_key"),
+		ClearAPIKey:       formBool(form.Get("clear_api_key")),
 		BaseURL:           form.Get("conn_base_url"),
 		MaxContextTokens:  form.Get("conn_max_context_tokens"),
 		MaxHistoryTokens:  form.Get("conn_max_history_tokens"),
@@ -289,6 +291,13 @@ func (s *server) writeSettingsError(w http.ResponseWriter, method string, words 
 	prefix := strings.ToUpper(what[:1]) + what[1:]
 
 	switch {
+	case errors.Is(err, errtext.ErrStorageLimit):
+		status = http.StatusRequestEntityTooLarge
+		if rl := httpkit.RequestLogFor(w); rl != nil {
+			rl.Reason = "storage-limit"
+		}
+		msg := stripSentinel(err)
+		line1 = prefix + ": " + ensurePeriod(msg)
 	case errors.Is(err, errtext.ErrNotFound) && notFoundAs404:
 		status = http.StatusNotFound
 		msg := stripSentinel(err)
@@ -348,7 +357,7 @@ func settingsErrorReason(err error) string {
 
 func stripSentinel(err error) string {
 	msg := err.Error()
-	for _, sentinel := range []error{errtext.ErrInvalidInput, errtext.ErrDuplicateName, errtext.ErrKeyReserved, errtext.ErrInUse, errtext.ErrNotFound, errtext.ErrReadOnly, errtext.ErrPresetModeNotAllowed} {
+	for _, sentinel := range []error{errtext.ErrInvalidInput, errtext.ErrDuplicateName, errtext.ErrKeyReserved, errtext.ErrInUse, errtext.ErrNotFound, errtext.ErrReadOnly, errtext.ErrPresetModeNotAllowed, errtext.ErrStorageLimit} {
 		prefix := sentinel.Error() + ": "
 		if trimmed, ok := strings.CutPrefix(msg, prefix); ok {
 			return trimmed

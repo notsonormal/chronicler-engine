@@ -156,6 +156,10 @@ func TestDeleteLastInLongStoryRemovesRenderedEntry(t *testing.T) {
 		t.Fatalf("entries = %d", len(before))
 	}
 	rows := a.Rows()
+	fourthID := rows[3].ID
+	if fromBefore := entries(a.Get(fmt.Sprintf("/screen?parts=story-log&story_from=%d", fourthID)).Body.String()); len(fromBefore) != 50 {
+		t.Fatalf("fromBefore = %d", len(fromBefore))
+	}
 	deletedID := rows[len(rows)-1].ID
 	rec := a.Post("/history/delete", msgForm(deletedID))
 	if rec.Code != 200 {
@@ -175,6 +179,14 @@ func TestDeleteLastInLongStoryRemovesRenderedEntry(t *testing.T) {
 		if strings.Contains(e, "Message 53") {
 			t.Errorf("deleted message still shown: %s", e)
 		}
+	}
+
+	fromAfter := entries(a.Get(fmt.Sprintf("/screen?parts=story-log&story_from=%d", fourthID)).Body.String())
+	if len(fromAfter) != 49 {
+		t.Fatalf("fromAfter = %d, want 49", len(fromAfter))
+	}
+	if !strings.Contains(fromAfter[0], "Message 4<") || !strings.Contains(fromAfter[48], "Message 52") {
+		t.Errorf("fromAfter slice = first:%s last:%s", fromAfter[0], fromAfter[48])
 	}
 }
 
@@ -233,6 +245,18 @@ func TestWorldDescriptionLeavesStoryLogWithOpeningNarration(t *testing.T) {
 	if strings.Contains(body, "world-description") {
 		t.Errorf("world description still shown: %s", body)
 	}
+
+	openingID := a.Rows()[0].ID
+	full := a.Get(fmt.Sprintf("/screen?parts=story-log&story_from=%d", openingID)).Body.String()
+	if len(entries(full)) != 53 {
+		t.Fatalf("full entries = %d, want 53", len(entries(full)))
+	}
+	if strings.Contains(full, "load-earlier-btn") {
+		t.Errorf("load-earlier-btn still shown at opening: %s", full)
+	}
+	if !strings.Contains(full, "world-description") || !strings.Contains(full, "A tall tower.") {
+		t.Errorf("world description missing at opening: %s", full)
+	}
 }
 
 // [docs/specs/story_log.md] SCENARIO: 21
@@ -261,7 +285,6 @@ func TestNarrationInputAndOpeningRetryShowNoImage(t *testing.T) {
 }
 
 // [docs/specs/story_log.md] SCENARIO: 21
-// A Scenario that the World gains later must not turn a Retry into the author's text.
 func TestAnOpeningRetryShowsNoImageAfterTheWorldGainsAScenario(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

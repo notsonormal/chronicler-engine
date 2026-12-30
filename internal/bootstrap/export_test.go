@@ -122,15 +122,18 @@ func seedExportDB(t *testing.T, dbPath, dataDir string) (ident.GameID, ident.Gam
 		}}); e != nil {
 			return e
 		}
-		if _, e = tx.SaveCardChanges(ids[1], 1, []story.NewCardChange{{
+		ccIDs, e := tx.SaveCardChanges(ids[1], 1, []story.NewCardChange{{
 			TargetKind: story.CardPersona, TargetID: string(personaKey), Field: story.FieldSecrets, NewText: "saw the key",
-		}}); e != nil {
+		}})
+		if e != nil {
 			return e
 		}
-		_, e = tx.SaveManualCardChange(story.NewCardChange{
-			TargetKind: story.CardPersona, TargetID: string(personaKey), Field: story.FieldRole, NewText: "door opener",
+		if e = tx.SetCardChangeUndone(ccIDs[0], true); e != nil {
+			return e
+		}
+		return tx.SavePlayerChanges(story.NewPlayerChange{
+			TargetKind: story.CardPersona, Field: story.FieldDescription, NewText: "door opener", WorldText: "orig",
 		})
-		return e
 	}); err != nil {
 		t.Fatalf("Update g1: %v", err)
 	}
@@ -217,8 +220,8 @@ func TestExportAndListGames(t *testing.T) {
 	if len(exp.Story[2].Swipes[1].MemoryEntries) != 1 || len(exp.Story[2].Swipes[1].CardChanges) != 1 {
 		t.Fatalf("missing swipe memory/cards: %+v", exp.Story[2].Swipes[1])
 	}
-	if len(exp.CardChanges) != 2 || len(exp.LLMMessages) != 1 {
-		t.Fatalf("card_changes=%d llm_messages=%d, want 2 and 1", len(exp.CardChanges), len(exp.LLMMessages))
+	if len(exp.CardChanges) != 1 || !exp.CardChanges[0].Undone || len(exp.PlayerChanges) != 1 || len(exp.LLMMessages) != 1 {
+		t.Fatalf("card_changes=%+v player_changes=%+v llm_messages=%d, want 1 undone, 1 player, and 1 llm", exp.CardChanges, exp.PlayerChanges, len(exp.LLMMessages))
 	}
 
 	activeRaw, err := bootstrap.Export(ctx, bootstrap.ExportConfig{DataDirs: []string{dataDir}, DBPath: dbPath, Game: "active"})

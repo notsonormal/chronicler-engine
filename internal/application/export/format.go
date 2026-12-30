@@ -20,6 +20,7 @@ type GameExport struct {
 	World         WorldSnapshot    `json:"world"`
 	Story         []Message        `json:"story"`
 	CardChanges   []CardChange     `json:"card_changes"`
+	PlayerChanges []PlayerChange   `json:"player_changes"`
 	LLMMessages   []LLMMessage     `json:"llm_messages"`
 	Settings      SettingsSnapshot `json:"settings"`
 }
@@ -149,6 +150,7 @@ type Swipe struct {
 	SwipeState           SwipeState    `json:"swipe_state"`
 	MemoryEntries        []MemoryEntry `json:"memory_entries"`
 	CardChanges          []CardChange  `json:"card_changes"`
+	HistoryCuts          []HistoryCut  `json:"history_cuts"`
 }
 
 type EventRecord struct {
@@ -220,6 +222,18 @@ type MemoryEntry struct {
 	Position         int                 `json:"position"`
 }
 
+type HistoryCut struct {
+	ID                  ident.HistoryCutID  `json:"id"`
+	GameID              ident.GameID        `json:"game_id"`
+	OwningMessageID     ident.MessageID     `json:"owning_message_id"`
+	OwningSwipeIndex    int                 `json:"owning_swipe_index"`
+	FirstLeftMessageID  ident.MessageID     `json:"first_left_message_id"`
+	LastLeftMessageID   ident.MessageID     `json:"last_left_message_id"`
+	DroppedLoreIDs      []ident.LoreKey     `json:"dropped_lore_ids"`
+	DroppedCharacterIDs []ident.CharacterID `json:"dropped_character_ids"`
+	CreatedAt           string              `json:"created_at"`
+}
+
 type CardChange struct {
 	ID               ident.CardChangeID     `json:"id"`
 	GameID           ident.GameID           `json:"game_id"`
@@ -236,7 +250,22 @@ type CardChange struct {
 	PartnerName      string                 `json:"partner_name,omitempty"`
 	ReplacedText     string                 `json:"replaced_text"`
 	NewText          string                 `json:"new_text"`
+	Undone           bool                   `json:"undone,omitempty"`
 	CreatedAt        string                 `json:"created_at"`
+}
+
+type PlayerChange struct {
+	ID          ident.PlayerChangeID `json:"id"`
+	GameID      ident.GameID         `json:"game_id"`
+	TargetKind  story.CardTargetKind `json:"target_kind"`
+	TargetID    string               `json:"target_id"`
+	Field       story.CardField      `json:"field"`
+	PartnerKind story.CardTargetKind `json:"partner_kind,omitempty"`
+	PartnerID   string               `json:"partner_id,omitempty"`
+	UseWorld    bool                 `json:"use_world,omitempty"`
+	NewText     string               `json:"new_text"`
+	WorldText   string               `json:"world_text"`
+	CreatedAt   string               `json:"created_at"`
 }
 
 type LLMMessage struct {

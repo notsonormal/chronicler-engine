@@ -80,14 +80,21 @@ type rapidRig struct {
 func newRapidRig(rt *rapid.T, dataDir string, buf *bytes.Buffer, withGame bool) *rapidRig {
 	log := tlc.NewLog(buf)
 	ledger := revision.New(nil)
+	store := &observedStore{ledger: ledger}
+	store.ledgerPtr.Store(ledger)
 	raw, err := memstore.Open(ports.Options{
 		Shipped: harness.SampleShipped(),
-		Clock:   func() time.Time { return harness.Now },
+		OnStoryCommit: func() {
+			if l := store.ledgerPtr.Load(); l != nil {
+				l.BumpStory()
+			}
+		},
+		Clock: func() time.Time { return harness.Now },
 	})
 	if err != nil {
 		rt.Fatal(err)
 	}
-	store := &observedStore{Store: raw, ledger: ledger}
+	store.Store = raw
 	svc := games.New(store, harness.NewClock(), nil, nil)
 	if withGame {
 		if _, err := svc.Create(context.Background(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"}); err != nil {
@@ -110,6 +117,7 @@ func newRapidRig(rt *rapid.T, dataDir string, buf *bytes.Buffer, withGame bool) 
 	// The log starts at revision 0, after the first Game.
 	ledger = revision.New(log)
 	store.ledger = ledger
+	store.ledgerPtr.Store(ledger)
 	mdl := mock.New()
 	gm := &gatedModel{base: mdl}
 	notify := newJobNotify()

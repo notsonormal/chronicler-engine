@@ -110,6 +110,37 @@ func TestUndoKeepsTheLastFiftyVersionsAndForgetsADeletedWorld(t *testing.T) {
 	}
 }
 
+func TestTheUndoHistoryOfAllWorldsHasOneSizeLimit(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	worlds := catalogue.NewWorlds(openTestStore(t, memstore.DefaultShipped()))
+	for _, key := range []ident.WorldKey{"small", "large"} {
+		memstore.WantOK(t, "Create", worlds.Create(ctx, world.WorldMeta{Key: key, Name: string(key)}))
+	}
+	memstore.WantOK(t, "Update", worlds.Update(ctx, "small", world.WorldMeta{Name: "Small"}))
+	for i := range 20 {
+		text := strings.Repeat("a", 1<<20)
+		memstore.WantOK(t, "Update", worlds.Update(ctx, "large", world.WorldMeta{Name: fmt.Sprintf("Large %d", i), Description: text}))
+	}
+	if worlds.CanUndo("small") {
+		t.Error("the oldest version is still there")
+	}
+	undone := 0
+	for ; worlds.CanUndo("large"); undone++ {
+		memstore.WantOK(t, "Undo", undo(t, worlds, "large"))
+	}
+	if undone == 0 || undone > 8 {
+		t.Errorf("%d versions of 1 MB are kept", undone)
+	}
+
+	huge := strings.Repeat("a", 20<<20)
+	memstore.WantOK(t, "Update", worlds.Update(ctx, "large", world.WorldMeta{Name: "Huge", Description: huge}))
+	memstore.WantOK(t, "Update", worlds.Update(ctx, "large", world.WorldMeta{Name: "Large"}))
+	if !worlds.CanUndo("large") {
+		t.Error("the last edit cannot be undone, because the World is large")
+	}
+}
+
 func TestUndoBringsBackTheImagesThatTheEditDropped(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

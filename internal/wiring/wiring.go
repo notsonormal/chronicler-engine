@@ -1,5 +1,4 @@
-// Package wiring builds the engine object graph over any ports.Store. It imports no SQLite,
-// so production bootstrap and in-memory test rigs share one wiring path.
+// Imports no SQLite so production bootstrap and in-memory test rigs share one wiring path.
 package wiring
 
 import (
@@ -32,34 +31,25 @@ type systemClock struct{}
 func (systemClock) Now() time.Time { return time.Now().UTC() }
 
 type Deps struct {
-	// Reused when non-nil; nil allocates a fresh ledger.
 	Ledger *revision.Ledger
-	// Supplies UTC timestamps; nil uses the wall clock.
-	Clock ports.Clock
+	Clock  ports.Clock
 	// Required.
 	Models calls.Models
 	// Nil returns empty strings.
-	Env calls.Env
-	// Nil discards.
-	Log *slog.Logger
-	// Nil uses observe.Nop.
-	Observer observe.Observer
-	// Nil emits nothing.
+	Env              calls.Env
+	Log              *slog.Logger
+	Observer         observe.Observer
 	GameLifeObserver observe.Observer
-	// Passed to jobspec.Deps.HoldRun: tests hold an Autoplay run before its next Job with it.
-	HoldRun func(jobspec.GameID) func(context.Context)
-	// StoryMemory overrides jobsteps.Steps.StoryMemory when non-nil.
-	StoryMemory jobspec.StoryMemory
-	// Wraps jobsteps.Steps.Model when non-nil, for scripted test rigs.
-	WrapJobModel func(jobspec.Model) jobspec.Model
-	// TextChecker enables POST /action/check when non-nil.
+	HoldRun          func(jobspec.GameID) func(context.Context)
+	StoryMemory      jobspec.StoryMemory
+	WrapJobModel     func(jobspec.Model) jobspec.Model
+	// Enables POST /action/check when non-nil.
 	TextChecker ports.TextChecker
-	// Static files, with index.html at its root.
-	Assets fs.FS
-	// DataDirs holds ordered data folders whose images/ directories are served at /data/images/.
-	DataDirs []string
-	// StorePrompts controls whether prompt and reply bodies may be stored. Nil defaults to true.
+	Assets      fs.FS
+	DataDirs    []string
+	// Nil defaults to true.
 	StorePrompts *bool
+	Renderer     *render.Renderer
 }
 
 type App struct {
@@ -77,6 +67,7 @@ type App struct {
 	Images      *catalogue.Images
 	ActionCheck *apptextcheck.Service
 	Engine      *jobs.Engine
+	Steps       *jobsteps.Steps
 	Reader      *views.Reader
 	Renderer    *render.Renderer
 }
@@ -130,7 +121,10 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		Log:         log,
 		HoldRun:     deps.HoldRun,
 	})
-	gameService := games.New(store, clock, engine, log)
+	gameService := games.New(store, clock, engine, log).WithGameFiles(
+		datafiles.GameFileCodec{},
+		datafiles.NewStaticImageReader(deps.DataDirs),
+	)
 	if deps.GameLifeObserver != nil {
 		engine.SetGameLifeObserver(deps.GameLifeObserver)
 	}
@@ -149,12 +143,18 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	imageCatalogue := catalogue.NewImages(store)
 	actionCheckService := apptextcheck.New(store, deps.TextChecker, log)
 	reader := views.NewReader(store, worldCatalogue, engine).
+		WithNextPrompt(steps).
 		WithEnv(env).
+		WithHistorySpace(steps).
 		WithForceStopStoringPrompts(forceStopStoringPrompts)
-	renderer, err := render.New()
-	if err != nil {
-		engine.Close()
-		return nil, err
+	renderer := deps.Renderer
+	if renderer == nil {
+		var err error
+		renderer, err = render.New()
+		if err != nil {
+			engine.Close()
+			return nil, err
+		}
 	}
 	handler := server.New(server.Deps{
 		Ledger:             ledger,
@@ -192,6 +192,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		Images:      imageCatalogue,
 		ActionCheck: actionCheckService,
 		Engine:      engine,
+		Steps:       steps,
 		Reader:      reader,
 		Renderer:    renderer,
 	}, nil

@@ -37,7 +37,7 @@ var at = time.Date(2026, 5, 17, 9, 30, 0, 0, time.UTC)
 
 func populatedLog() views.StoryLog {
 	return views.StoryLog{
-		GameID: 7, WorldDescription: "A **tall** tower.", WritesMemory: true,
+		GameID: 7, WorldDescription: "A **tall** tower.",
 		Pending: &views.PendingInput{Time: "09:31", Text: "open <the> door"},
 		Entries: []views.Entry{
 			{ID: 1, Time: "09:30", LogType: "narration", Text: "You stand \"here\".\n\n![x](a.png)", ShowsImages: true, RoomHeader: "Roof"},
@@ -84,7 +84,7 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 	add("story-log populated", html, err)
 	html, err = r.StoryLog(views.StoryLog{})
 	add("story-log empty", html, err)
-	html, err = r.Sidebar(views.Sidebar{RoomImage: "data/x.png", RoomName: "Roof", Characters: []views.Portrait{{Image: "data/a.png", Name: "Ann"}}})
+	html, err = r.Sidebar(views.Sidebar{RoomImage: "data/x.png", RoomName: "Roof", Characters: []views.Portrait{{ID: "ann", Image: "data/a.png", Name: "Ann"}}})
 	add("visual-sidebar populated", html, err)
 	html, err = r.Sidebar(views.Sidebar{})
 	add("visual-sidebar empty", html, err)
@@ -275,6 +275,113 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 	add("prompt-preset-view-form populated", html, err)
 	html, err = r.PromptPresetViewForm(views.PromptPresetViewForm{})
 	add("prompt-preset-view-form empty", html, err)
+	html, err = r.GameCharacterPreview(views.GameCharacterPreview{
+		Name:        "Ann",
+		ImageURL:    "/data/images/ann_profile.png",
+		Description: "Tower guard.",
+		Personality: "Steady.",
+		Inventory:   "Lantern\nKey",
+	})
+	add("game-character-preview populated", html, err)
+	html, err = r.GameCharacterPreview(views.GameCharacterPreview{})
+	add("game-character-preview empty", html, err)
+	html, err = r.GameCharacterCard(views.GameCharacterCard{
+		GameID: 1, GameDisplayName: "Tower", WorldName: "W", TargetKind: story.CardCharacter, TargetID: "ann", Name: "Ann",
+		ReloadURL: "/fragment/game/characters/ann", SaveAction: "/game/characters/save", ResetAction: "/game/characters/reset",
+		CardChangeAction: "/game/characters/card-change",
+		Fields: []views.GameCardFieldView{{
+			Field: story.FieldScenario, FieldKey: "scenario", Label: "Scenario", InputID: "game-card-scenario",
+			InputName: "scenario", StartingInputName: "starting_scenario", WorldInputName: "starting_world_scenario",
+			Rows: 3, DraftText: "Draft", StartingText: "Start", WorldText: "World", LastEditor: story.EditorPlayer,
+			LastEditorLabel: "Changed by you", PriorText: "World", ShowPrior: true, WorldChanged: true, CanResetToWorld: true,
+			ResetVals: `{}`, HasConflict: true, ConflictCurrentText: "Current", ConflictEditorLabel: "World",
+		}},
+		Relationships: []views.GameCardFieldView{{
+			Field: story.FieldRelationship, FieldKey: "relationship:persona:", PartnerKind: story.CardPersona,
+			PartnerName: "Amy", PartnerLabel: "Persona", DraftText: "Friends", StartingText: "Friends",
+		}},
+		RelationshipsJSON: "[]",
+	})
+	add("game-character-form populated", html, err)
+	html, err = r.GameCharacterCard(views.GameCharacterCard{})
+	add("game-character-form empty", html, err)
+	html, err = r.StoryHistory(views.StoryHistory{
+		GameID:          7,
+		GameDisplayName: "Tower",
+		WorldName:       "Tower World",
+		PersonaName:     "Amy",
+		Page:            1,
+		TotalPages:      2,
+		PageSize:        50,
+		TotalMessages:   55,
+		FirstIndex:      1,
+		LastIndex:       50,
+		HasNext:         true,
+		PreviousPage:    1,
+		NextPage:        2,
+		Timeline: views.StoryHistoryTimeline{
+			TotalMessages: 55,
+			PageFirst:     1,
+			PageLast:      50,
+			RoomBands: []views.StoryHistoryRoomBand{
+				{RoomID: "roof", RoomName: "Roof", RegionName: "Upper", StartIndex: 1, EndIndex: 25},
+				{RoomID: "added_loft", RoomName: "Loft", AddedRoom: true, StartIndex: 26, EndIndex: 55},
+			},
+			EventMarkers: []views.StoryHistoryEventMarker{
+				{Index: 3, MessageID: 3, EventName: "The Bell", RoomName: "Roof"},
+			},
+			MemoryMarkers: []views.StoryHistoryMemoryMarker{
+				{Index: 4, MessageID: 4, EntryCount: 1, FirstIndex: 1, LastIndex: 2, HasCardChanges: true, HasHistoryCut: true},
+			},
+		},
+		Entries: []views.StoryHistoryEntry{
+			{
+				Index: 1, ID: 1, Time: "09:30", Kind: story.MessageOpeningNarration, LogType: "narration",
+				KindLabel: "Opening Narration", Text: "You stand on the roof.\n\n![x](a.png)", ShowsImages: true,
+				SwipeCount: 2, ActiveSwipeIndex: 1,
+				StateHeader: &views.StoryHistoryStateHeader{
+					RoomID: "roof", RoomName: "Roof", RegionName: "Upper",
+					CharactersPresent: []views.StoryHistoryCharacterTag{{ID: "bob", Name: "Bob", Color: "#60a5fa"}},
+				},
+			},
+			{
+				Index: 2, ID: 2, Time: "09:31", Kind: story.MessageTypedInput, LogType: "input",
+				KindLabel: "Player Input", SpeakerName: "Amy", Text: "Wave to Bob.",
+				StartsHistorySpace: true,
+				StateHeader: &views.StoryHistoryStateHeader{
+					RoomID: "hall", RoomName: "Main Hall", RegionName: "Upper", AddedRoom: true,
+					CharactersPresent: []views.StoryHistoryCharacterTag{{ID: "bob", Name: "Bob", Color: "#60a5fa"}},
+				},
+			},
+			{
+				Index: 3, ID: 3, Time: "09:32", Kind: story.MessageEventNarration, LogType: "narration",
+				KindLabel: "Event Narration", EventHeader: "The Bell", Text: "A bell rings. <script>alert(1)</script>",
+			},
+			{
+				Index: 4, ID: 4, Time: "09:33", Kind: story.MessageNarration, LogType: "narration",
+				KindLabel: "Narration", Text: "Silence.",
+				MemoryWrite: &views.StoryHistoryMemoryWrite{
+					OwningIndex: 4, OwningMessageID: 4,
+					Entries: []views.StoryHistoryMemoryEntry{{
+						ID: 1, FirstIndex: 1, LastIndex: 1, StoryTime: "Dawn", Place: "Roof",
+						TookPart: []string{"Amy"}, Others: []string{"Bob"}, WhatHappened: "Met on the roof.",
+					}},
+					CardChanges: []views.StoryHistoryCardChange{{
+						ID: 1, SourceIndex: 2, TargetKind: story.CardCharacter, TargetName: "Bob",
+						Field: story.FieldScenario, ReplacedText: "old", NewText: "new",
+					}},
+					HistoryCut: &views.StoryHistoryCutDetails{
+						FirstLeftIndex: 1, LastLeftIndex: 1, LeftCount: 1,
+						DroppedLore:       []views.StoryHistoryDroppedItem{{ID: "sigil", Name: "Tower Sigil"}},
+						DroppedCharacters: []views.StoryHistoryDroppedItem{{ID: "bob", Name: "Bob"}},
+					},
+				},
+			},
+		},
+	})
+	add("story-history populated", html, err)
+	html, err = r.StoryHistory(views.StoryHistory{})
+	add("story-history empty", html, err)
 	return out
 }
 
@@ -330,6 +437,33 @@ func TestEveryTemplateParsesAndRunsOnAPopulatedAndAnEmptyModel(t *testing.T) {
 	} {
 		if !strings.Contains(outputs["rewrite-panel populated"], want) {
 			t.Errorf("rewrite-panel populated missing %s\nin %s", want, outputs["rewrite-panel populated"])
+		}
+	}
+	if !strings.Contains(outputs["story-history empty"], `No Messages in this Game yet.`) {
+		t.Errorf("story-history empty: %s", outputs["story-history empty"])
+	}
+	sh := outputs["story-history populated"]
+	for _, want := range []string{
+		`class="story-history-scrubber"`,
+		`class="story-history-cutoff"`,
+		`style="background-color:#60a5fa"`,
+		`id="history-mw-4" data-mw-index="4" data-keep="open"`,
+		`&lt;script&gt;alert(1)&lt;/script&gt;`,
+		`<img src="a.png" alt="x" />`,
+		`<span>#1</span><span>#14</span><span>#28</span><span>#41</span><span>#55</span>`,
+		`← Previous 50`,
+		`Next 50 →`,
+		`Player Input`,
+		`· Story start`,
+		`Added Room`,
+	} {
+		if !strings.Contains(sh, want) {
+			t.Errorf("story-history populated missing %s\nin %s", want, sh)
+		}
+	}
+	for _, forbid := range []string{`lore-diff-strip`, `Persona Input`, `Room changed`} {
+		if strings.Contains(sh, forbid) {
+			t.Errorf("story-history must not render %q: %s", forbid, sh)
 		}
 	}
 }
@@ -408,7 +542,6 @@ func TestStoryLogMarkup(t *testing.T) {
 		`<img src="a.png" alt="x" />`,
 		`<div class="log-entry input" data-pending="input">`,
 		`<span class="text">open &lt;the&gt; door</span>`,
-		`<div class="story-memory-line">`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("missing %s\nin %s", want, html)
@@ -416,6 +549,20 @@ func TestStoryLogMarkup(t *testing.T) {
 	}
 	if strings.Contains(html, "</div>\n<") {
 		t.Error("the templates leave no line breaks between tags")
+	}
+	if strings.Contains(html, "load-earlier-btn") {
+		t.Error("load-earlier-btn rendered when HasEarlier is false")
+	}
+	earlier := populatedLog()
+	earlier.HasEarlier = true
+	earlier.EarlierFrom = 12
+	earlierHTML, err := newRenderer(t).StoryLog(earlier)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantBtn := `<button type="button" class="load-earlier-btn" data-earlier-from="12">Load earlier Messages</button>`
+	if !strings.Contains(earlierHTML, wantBtn) {
+		t.Errorf("missing %s\nin %s", wantBtn, earlierHTML)
 	}
 }
 
@@ -630,6 +777,237 @@ func TestRenderersRenderConcurrently(t *testing.T) {
 	for i, got := range results {
 		if strings.HasPrefix(got, "error: ") || got == "" || got != results[0] {
 			t.Errorf("renderer %d gave %q, the first gave %q", i, got, results[0])
+		}
+	}
+}
+
+func TestContextMarkup(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+	full, err := r.Context(views.ContextView{
+		GameID:          1,
+		GameDisplayName: "Tower Game (1)",
+		IsBusy:          true,
+		BusyNotice:      "A Job is running.",
+		ForecastNotice:  "Forecast notice: sizes are estimates.",
+		Window: views.ContextWindow{
+			ConnectionName:         "Mock",
+			MaxContextTokens:       8192,
+			InputLimitTokens:       6000,
+			UsedTokens:             1432,
+			FreeTokens:             4568,
+			ReservedForReplyTokens: 2192,
+			Overflow:               true,
+			OverflowByTokens:       120,
+			OverflowLine:           "Prompt too long. Too large: Messages.",
+		},
+		HistorySpace: views.ContextMeter{UsedTokens: 700, BudgetTokens: 1500, LeftTokens: 800, Active: true},
+		StoryMemory:  views.ContextMeter{UsedTokens: 250, BudgetTokens: 750, LeftTokens: 500, Active: true},
+		Slices: []views.ContextSlice{
+			{
+				Kind: views.SliceCharactersAndPersona, Label: "Characters & Persona", Tokens: 400, Count: 1,
+				Items: []views.ContextItem{{
+					Kind: "character", ID: "ann", Name: "Ann", StatusNote: "Always on · Engine Card change · Edited",
+					EditTargetKind: story.CardCharacter, EditTargetID: "ann",
+					HasCardChange: true, HasPlayerChange: true, Tokens: 400,
+					Fields: []views.ContextField{{
+						Label: "Scenario / Background", Value: "Ann guards the gate.",
+						CardChange: true, CardChangeNote: "Engine Card change (from Message #1)",
+						PlayerChange: true,
+					}},
+				}},
+			},
+			{Kind: views.SliceLore, Label: "Lore", Tokens: 100, Count: 0},
+			{Kind: views.SliceObjectives, Label: "Objectives", Tokens: 0, Count: 0},
+			{Kind: views.SliceStoryMemory, Label: "Story memory", Tokens: 250, Count: 1},
+			{Kind: views.SliceMessages, Label: "Messages", Tokens: 500, Count: 1, TooLarge: true},
+			{Kind: views.SliceNotes, Label: "World & State", Tokens: 82, Count: 1},
+			{Kind: views.SliceInstructions, Label: "Instructions", Tokens: 100, Count: 1},
+		},
+		NotInPrompt: views.ContextNotInPrompt{
+			TotalCount: 1,
+			Groups: []views.ContextExcludedGroup{{
+				Kind: "lore", Label: "Lore entries that have not loaded", Count: 1,
+				Items: []views.ContextExcludedItem{{
+					ID: "vault", Name: "Secret Vault", Reason: "Key word did not match",
+					Fields: []views.ContextField{{Label: "Key words", Value: "vault"}},
+				}},
+			}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(full, "ZgotmplZ") {
+		t.Fatalf("unexpected ZgotmplZ in rendered HTML:\n%s", full)
+	}
+	for _, want := range []string{
+		`id="context-busy-notice"`,
+		`id="context-forecast-notice"`,
+		`id="context-overflow-notice"`,
+		`data-context-slice="characters"`,
+		`data-context-slice="not-in-prompt"`,
+		`id="context-history-meter"`,
+		`id="context-memory-meter"`,
+		`1,432`,
+		`2,192`,
+		`reserved for reply`,
+		`Reserved for reply`,
+		`World &amp; State`,
+		`Recent Messages sent verbatim`,
+		`Summaries of older Messages`,
+		`Engine Card change (from Message #1)`,
+		`Too large`,
+		`Key word did not match`,
+		`id="context-edit-character-ann"`,
+		`hx-get="/fragment/game/characters/ann"`,
+	} {
+		if !strings.Contains(full, want) {
+			t.Errorf("missing %s\nin %s", want, full)
+		}
+	}
+
+	missing, err := r.Context(views.ContextView{
+		GameID:          1,
+		GameDisplayName: "Tower Game (1)",
+		Missing:         &failure.Failure{Line: "Room not found.", Raw: "missing room"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(missing, `id="context-missing-failure"`) || !strings.Contains(missing, "Room not found.") {
+		t.Fatalf("unexpected missing markup: %s", missing)
+	}
+
+	empty, err := r.ContextEmpty(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(empty, "Game not found.") {
+		t.Fatalf("unexpected empty markup: %s", empty)
+	}
+}
+
+func TestContextSentMarkup(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+	inTok := int64(412)
+	outTok := int64(73)
+	at := time.Date(2026, 12, 30, 16, 5, 4, 0, time.UTC)
+
+	sliced, err := r.ContextSent(views.ContextSentView{
+		GameID:               1,
+		GameDisplayName:      "Tower Game (1)",
+		Mode:                 views.SentModeSliced,
+		Edited:               true,
+		EditedNotice:         "The reply text was edited after this call ran; the prompt shown here made the original reply.",
+		CallKind:             "Narration",
+		Provider:             "OpenRouter",
+		Model:                "anthropic/claude-sonnet",
+		At:                   at,
+		ProviderInputTokens:  &inTok,
+		ProviderOutputTokens: &outTok,
+		TotalPartTokens:      350,
+		Slices: []views.ContextSlice{
+			{
+				Kind: views.SliceCharactersAndPersona, Label: "Characters & Persona", Tokens: 200, Count: 1, ChangedSinceCall: true,
+				Items: []views.ContextItem{{
+					Kind: "character", ID: "ann", Name: "Ann", StatusNote: "80 B",
+					ChangedSinceCall: true, ChangedSinceCallNote: "Changed since call", Tokens: 200,
+					Fields: []views.ContextField{{Label: "Sent text", Value: "Old Ann card."}},
+				}},
+			},
+			{Kind: views.SliceLore, Label: "Lore", Tokens: 0, Count: 0},
+			{Kind: views.SliceObjectives, Label: "Objectives", Tokens: 0, Count: 0},
+			{Kind: views.SliceStoryMemory, Label: "Story memory", Tokens: 0, Count: 0},
+			{Kind: views.SliceMessages, Label: "Messages", Tokens: 150, Count: 1},
+			{Kind: views.SliceNotes, Label: "World & State", Tokens: 0, Count: 0},
+			{Kind: views.SliceInstructions, Label: "Instructions", Tokens: 0, Count: 0},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(sliced, "ZgotmplZ") {
+		t.Fatalf("unexpected ZgotmplZ:\n%s", sliced)
+	}
+	if strings.Contains(sliced, "context-item-edit-btn") {
+		t.Fatalf("Last prompt sent must not render Edit buttons:\n%s", sliced)
+	}
+	for _, want := range []string{
+		`id="context-mode-next"`,
+		`id="context-mode-sent" data-context-mode="sent" aria-pressed="true"`,
+		`id="context-sent-edited-notice"`,
+		`OpenRouter`,
+		`anthropic/claude-sonnet`,
+		`2026-12-30 16:05:04 UTC`,
+		`412 input`,
+		`73 output`,
+		`Changed since call`,
+		`Old Ann card.`,
+	} {
+		if !strings.Contains(sliced, want) {
+			t.Errorf("missing %s in sent markup:\n%s", want, sliced)
+		}
+	}
+
+	older, err := r.ContextSent(views.ContextSentView{
+		GameID:          1,
+		GameDisplayName: "Tower Game (1)",
+		Mode:            views.SentModeOlderRecord,
+		Notice:          "Older record notice.",
+		Provider:        "Mock",
+		Model:           "m1",
+		At:              at,
+		RawMessages:     []views.ContextSentRawMessage{{RoleLabel: "System", Text: "Old sys prompt."}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(older, `id="context-sent-raw-section"`) || !strings.Contains(older, "Old sys prompt.") || strings.Contains(older, `id="context-window-bar"`) {
+		t.Fatalf("unexpected older record markup:\n%s", older)
+	}
+
+	unavail, err := r.ContextSent(views.ContextSentView{
+		GameID:            1,
+		GameDisplayName:   "Tower Game (1)",
+		Mode:              views.SentModeUnavailable,
+		Unavailable:       true,
+		UnavailableReason: "Model call #9 was pruned.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(unavail, `id="context-sent-unavailable"`) || !strings.Contains(unavail, "Model call #9 was pruned.") {
+		t.Fatalf("unexpected unavailable markup:\n%s", unavail)
+	}
+}
+
+func TestStoryHistoryPagerUsesConfiguredPageSize(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+	out, err := r.StoryHistory(views.StoryHistory{
+		GameID:        1,
+		Page:          2,
+		TotalPages:    3,
+		PageSize:      25,
+		TotalMessages: 60,
+		FirstIndex:    26,
+		LastIndex:     50,
+		HasPrevious:   true,
+		HasNext:       true,
+		PreviousPage:  1,
+		NextPage:      3,
+		Entries: []views.StoryHistoryEntry{{
+			Index: 26, ID: 26, KindLabel: "Narration", LogType: "narration", Text: `"Hello," she said.`,
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`← Previous 25`, `Next 25 →`, `<q>Hello,</q>`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in story-history output:\n%s", want, out)
 		}
 	}
 }

@@ -1,5 +1,3 @@
-// Package games holds the active Game and the lifecycle operations of a Game: create, boot,
-// Save of Game settings, Room change, and saved-Game paging.
 package games
 
 import (
@@ -9,6 +7,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/presets"
@@ -19,26 +18,24 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// InvalidError is a request that the engine cannot use: the cause is the text for the
-// client, and the HTTP adapter answers it with 400.
 type InvalidError struct{ Reason string }
 
 func (e *InvalidError) Error() string { return e.Reason }
 
-// CreateGuard runs the create of a Game with no request of the Job engine between its steps.
 type CreateGuard interface {
 	HoldGameCreate(create func() (jobspec.GameID, error)) (jobspec.GameID, error)
+	HoldGameExport(id jobspec.GameID, fn func() error) (busy bool, err error)
 }
 
 type Service struct {
-	store ports.Store
-	clock ports.Clock
-	guard CreateGuard
-	log   *slog.Logger
+	store        ports.Store
+	clock        ports.Clock
+	guard        CreateGuard
+	log          *slog.Logger
+	codec        GameFileCodec
+	staticImages catalogue.StaticImageReader
 }
 
-// Pass a non-nil CreateGuard (implemented by *jobs.Engine) whenever Game creation must
-// serialize against running Jobs. A nil log discards.
 func New(store ports.Store, clock ports.Clock, guard CreateGuard, log *slog.Logger) *Service {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
@@ -46,7 +43,12 @@ func New(store ports.Store, clock ports.Clock, guard CreateGuard, log *slog.Logg
 	return &Service{store: store, clock: clock, guard: guard, log: log}
 }
 
-// When text contains no `{{user}}` placeholder, no store read is performed.
+func (s *Service) WithGameFiles(codec GameFileCodec, staticImages catalogue.StaticImageReader) *Service {
+	s.codec = codec
+	s.staticImages = staticImages
+	return s
+}
+
 func (s *Service) ExpandUser(ctx context.Context, id ident.GameID, text string) (string, error) {
 	if !strings.Contains(text, "{{user}}") {
 		return text, nil
@@ -78,8 +80,7 @@ type CreateRequest struct {
 	WorldKey    ident.WorldKey
 	PersonaKey  ident.PersonaKey
 	DisplayName string
-	// Settings are the Game settings that the player chose; nil starts from the World's.
-	Settings *story.GameSettings
+	Settings    *story.GameSettings
 }
 
 func (s *Service) Create(ctx context.Context, req CreateRequest) (ident.GameID, error) {
@@ -179,8 +180,7 @@ func (s *Service) gameNames(ctx context.Context) ([]string, error) {
 const defaultWorldKey ident.WorldKey = "death_flag"
 
 func (s *Service) Boot(ctx context.Context, worldKey ident.WorldKey, personaKey ident.PersonaKey) (ident.GameID, error) {
-	// The saved Games are read only when the active one does not open, so a damaged saved Game
-	// cannot stop the start of a healthy active one.
+	// Saved Games are read lazily so a damaged save cannot block a healthy active Game.
 	seen := map[ident.GameID]bool{}
 	for _, candidates := range []func(context.Context) ([]story.Game, error){s.activeGame, s.savedGames} {
 		list, err := candidates(ctx)

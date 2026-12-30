@@ -13,14 +13,16 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// Monotonic ID counters, rolled back atomically on failed Update calls.
+// Rolled back atomically on failed Update calls.
 type idSeqs struct {
-	Game  ident.GameID
-	Msg   ident.MessageID
-	Req   ident.RequestID
-	Draft ident.DraftID
-	Mem   ident.MemoryEntryID
-	Card  ident.CardChangeID
+	Game       ident.GameID
+	Msg        ident.MessageID
+	Req        ident.RequestID
+	Draft      ident.DraftID
+	Mem        ident.MemoryEntryID
+	Card       ident.CardChangeID
+	HistoryCut ident.HistoryCutID
+	PlayerCard ident.PlayerChangeID
 }
 
 type chatKey struct {
@@ -29,12 +31,15 @@ type chatKey struct {
 }
 
 type gameRec struct {
-	Game     story.Game
-	Dock     story.Dock
-	Messages []story.Message
-	Chats    map[chatKey]story.RewriteChat
-	Memories []story.MemoryEntry
-	Cards    []story.CardChange
+	Game          story.Game
+	Dock          story.Dock
+	Messages      []story.Message
+	Chats         map[chatKey]story.RewriteChat
+	Memories      []story.MemoryEntry
+	Cards         []story.CardChange
+	HistoryCuts   []story.HistoryCutRecord
+	PlayerChanges []story.PlayerChange
+	bytes         int64
 }
 
 func cloneGameRec(g *gameRec) *gameRec {
@@ -54,13 +59,24 @@ func cloneGameRec(g *gameRec) *gameRec {
 	for i, c := range g.Cards {
 		cards[i] = cloneCardChange(c)
 	}
+	cuts := make([]story.HistoryCutRecord, len(g.HistoryCuts))
+	for i, h := range g.HistoryCuts {
+		cuts[i] = cloneHistoryCutRecord(h)
+	}
+	playerChanges := make([]story.PlayerChange, len(g.PlayerChanges))
+	for i, p := range g.PlayerChanges {
+		playerChanges[i] = clonePlayerChange(p)
+	}
 	return &gameRec{
-		Game:     cloneGame(g.Game),
-		Dock:     cloneDock(g.Dock),
-		Messages: msgs,
-		Chats:    chats,
-		Memories: mems,
-		Cards:    cards,
+		Game:          cloneGame(g.Game),
+		Dock:          cloneDock(g.Dock),
+		Messages:      msgs,
+		Chats:         chats,
+		Memories:      mems,
+		Cards:         cards,
+		HistoryCuts:   cuts,
+		PlayerChanges: playerChanges,
+		bytes:         g.bytes,
 	}
 }
 
@@ -173,32 +189,30 @@ func (e *playEngine) ListAllGameIDs() []ident.GameID {
 }
 
 // The World must carry its Characters.
-func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
-	gid, err := e.InsertGame(g, w, per)
+func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona, checkLimit func(int64) error) (ident.GameID, int64, error) {
+	gid, sz, err := e.InsertGame(g, w, per, checkLimit)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	e.ActiveID = gid
 	e.HasActive = true
-	return gid, nil
+	return gid, sz, nil
 }
 
-func (e *playEngine) InsertGame(g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
+func (e *playEngine) InsertGame(g story.Game, w world.World, per world.Persona, checkLimit func(int64) error) (ident.GameID, int64, error) {
 	for _, existing := range e.Games {
 		if existing.Game.Name == g.Name {
-			return 0, fmt.Errorf("%w: game name %q", errtext.ErrDuplicateName, g.Name)
+			return 0, 0, fmt.Errorf("%w: game name %q", errtext.ErrDuplicateName, g.Name)
 		}
 	}
 	now := e.Now()
-	e.Seqs.Game++
-	gid := e.Seqs.Game
+	gid := e.Seqs.Game + 1
 	g.ID = gid
 	g.CreatedAt = now
 	g.UpdatedAt = now
 	g.Failure = nil
 
-	e.Seqs.Msg++
-	mid := e.Seqs.Msg
+	mid := e.Seqs.Msg + 1
 	opening, active := story.NewOpening(w, per.Name)
 	swipes := make([]story.Swipe, len(opening))
 	for i, sw := range opening {
@@ -212,13 +226,22 @@ func (e *playEngine) InsertGame(g story.Game, w world.World, per world.Persona) 
 		ActiveSwipeIndex: active,
 		Swipes:           swipes,
 	}
-	e.Games[gid] = &gameRec{
+	rec := &gameRec{
 		Game:     cloneGame(g),
 		Dock:     story.Dock{},
 		Messages: []story.Message{msg},
 		Chats:    map[chatKey]story.RewriteChat{},
 	}
-	return gid, nil
+	rec.bytes = gameRecBytes(rec)
+	if checkLimit != nil {
+		if err := checkLimit(rec.bytes); err != nil {
+			return 0, 0, err
+		}
+	}
+	e.Seqs.Game = gid
+	e.Seqs.Msg = mid
+	e.Games[gid] = rec
+	return gid, rec.bytes, nil
 }
 
 func (e *playEngine) DeleteGame(id ident.GameID) (bool, error) {
@@ -301,7 +324,6 @@ func (g *gameRec) activeCards() []story.CardChange {
 	out := []story.CardChange{}
 	for _, c := range g.Cards {
 		if c.OwningMessageID == nil {
-			out = append(out, cloneCardChange(c))
 			continue
 		}
 		if idx, ok := active[*c.OwningMessageID]; ok && c.OwningSwipeIndex != nil && idx == *c.OwningSwipeIndex {
@@ -312,12 +334,130 @@ func (g *gameRec) activeCards() []story.CardChange {
 	return out
 }
 
+func (g *gameRec) activeHistoryCuts() []story.HistoryCutRecord {
+	active := g.activeSwipeMap()
+	out := []story.HistoryCutRecord{}
+	for _, h := range g.HistoryCuts {
+		if idx, ok := active[h.OwningMessageID]; ok && idx == h.OwningSwipeIndex {
+			out = append(out, cloneHistoryCutRecord(h))
+		}
+	}
+	sortHistoryCuts(out, true)
+	return out
+}
+
+func (g *gameRec) storyOutlineCopy() []story.OutlineRow {
+	out := make([]story.OutlineRow, len(g.Messages))
+	for i, m := range g.Messages {
+		sw := m.Swipes[m.ActiveSwipeIndex]
+		out[i] = story.OutlineRow{
+			ID:               m.ID,
+			Kind:             m.Kind,
+			ActiveSwipeIndex: m.ActiveSwipeIndex,
+			EventRecord:      story.CloneEventRecord(sw.EventRecord),
+			State:            cloneSwipeState(sw.State),
+		}
+	}
+	return out
+}
+
+func (g *gameRec) StoryWindow(query ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	if query.FromID < 0 || query.BeforeID < 0 || query.Limit < 0 {
+		return ports.StoryWindow{}, bad("invalid story window query")
+	}
+	total := len(g.Messages)
+	if total == 0 {
+		return ports.StoryWindow{Messages: []story.Message{}}, nil
+	}
+	start := 0
+	if query.FromID > 0 {
+		for start < total && g.Messages[start].ID < query.FromID {
+			start++
+		}
+	}
+	end := total
+	if query.BeforeID > 0 {
+		end = 0
+		for end < total && g.Messages[end].ID < query.BeforeID {
+			end++
+		}
+	}
+	if start >= end {
+		hasEarlier := false
+		if query.FromID > 0 || query.BeforeID > 0 {
+			boundary := query.FromID
+			if query.BeforeID > 0 && (boundary == 0 || query.BeforeID < boundary) {
+				boundary = query.BeforeID
+			}
+			hasEarlier = g.Messages[0].ID < boundary
+		}
+		return ports.StoryWindow{Messages: []story.Message{}, Total: total, HasEarlier: hasEarlier}, nil
+	}
+	if query.Limit > 0 && end-start > query.Limit {
+		if query.FromID == 0 {
+			start = end - query.Limit
+		} else {
+			end = start + query.Limit
+		}
+	}
+	msgs := make([]story.Message, end-start)
+	for i := start; i < end; i++ {
+		msgs[i-start] = cloneMessage(g.Messages[i])
+	}
+	return ports.StoryWindow{
+		Messages:   msgs,
+		Total:      total,
+		HasEarlier: start > 0,
+	}, nil
+}
+
+func (g *gameRec) activeStatesCopy() []story.SwipeState {
+	out := make([]story.SwipeState, len(g.Messages))
+	for i, m := range g.Messages {
+		out[i] = cloneSwipeState(m.Swipes[m.ActiveSwipeIndex].State)
+	}
+	return out
+}
+
+func (g *gameRec) playerChangesCopy() []story.PlayerChange {
+	out := make([]story.PlayerChange, 0, len(g.PlayerChanges))
+	for _, p := range g.PlayerChanges {
+		out = append(out, clonePlayerChange(p))
+	}
+	sortPlayerChanges(out)
+	return out
+}
+
 func (e *playEngine) Story(id ident.GameID) ([]story.Message, error) {
 	g, err := e.GameRecord(id)
 	if err != nil {
 		return nil, err
 	}
 	return g.StoryCopy(), nil
+}
+
+func (e *playEngine) StoryWindow(id ident.GameID, query ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	g, err := e.GameRecord(id)
+	if err != nil {
+		return ports.StoryWindow{}, err
+	}
+	return g.StoryWindow(query)
+}
+
+func (e *playEngine) StoryOutline(id ident.GameID) ([]story.OutlineRow, error) {
+	g, err := e.GameRecord(id)
+	if err != nil {
+		return nil, err
+	}
+	return g.storyOutlineCopy(), nil
+}
+
+func (e *playEngine) ActiveSwipeStates(id ident.GameID) ([]story.SwipeState, error) {
+	g, err := e.GameRecord(id)
+	if err != nil {
+		return nil, err
+	}
+	return g.activeStatesCopy(), nil
 }
 
 func (e *playEngine) Dock(id ident.GameID) (story.Dock, error) {
@@ -350,4 +490,20 @@ func (e *playEngine) CardChanges(id ident.GameID) ([]story.CardChange, error) {
 		return nil, err
 	}
 	return g.activeCards(), nil
+}
+
+func (e *playEngine) HistoryCuts(id ident.GameID) ([]story.HistoryCutRecord, error) {
+	g, err := e.GameRecord(id)
+	if err != nil {
+		return nil, err
+	}
+	return g.activeHistoryCuts(), nil
+}
+
+func (e *playEngine) PlayerChanges(id ident.GameID) ([]story.PlayerChange, error) {
+	g, err := e.GameRecord(id)
+	if err != nil {
+		return nil, err
+	}
+	return g.playerChangesCopy(), nil
 }

@@ -12,20 +12,19 @@ import (
 	"strings"
 )
 
-// StorageMode names where an instance stores its runtime state.
 type StorageMode string
 
 const (
-	// StorageSQLite stores state on disk in SQLite.
-	StorageSQLite StorageMode = "sqlite"
+	StorageSQLite  StorageMode = "sqlite"
+	StorageBrowser StorageMode = "browser"
 )
 
 func validateStorageMode(mode StorageMode) error {
 	switch mode {
-	case "", StorageSQLite:
+	case "", StorageSQLite, StorageBrowser:
 		return nil
 	default:
-		return fmt.Errorf("unsupported storage_mode %q (supported: %q)", mode, StorageSQLite)
+		return fmt.Errorf("unsupported storage_mode %q (supported: %q, %q)", mode, StorageSQLite, StorageBrowser)
 	}
 }
 
@@ -39,8 +38,7 @@ type serverConfigDTO struct {
 	StorePrompts    *bool     `json:"store_prompts"`
 }
 
-// LoadServerConfig reads and validates a JSON Server config at path. Relative
-// database and data_dirs paths stay relative to the current working directory.
+// Relative database and data_dirs paths stay relative to the current working directory.
 func LoadServerConfig(path string) (Config, error) {
 	if strings.TrimSpace(path) == "" {
 		return Config{}, fmt.Errorf("read server config %q: path must not be empty", path)
@@ -106,7 +104,7 @@ func LoadServerConfig(path string) (Config, error) {
 	if dto.StorageMode != nil {
 		modeRaw := strings.TrimSpace(*dto.StorageMode)
 		if modeRaw == "" {
-			return Config{}, fmt.Errorf("read server config %s: storage_mode must not be empty (supported: %q)", path, StorageSQLite)
+			return Config{}, fmt.Errorf("read server config %s: storage_mode must not be empty (supported: %q, %q)", path, StorageSQLite, StorageBrowser)
 		}
 		mode := StorageMode(modeRaw)
 		if err := validateStorageMode(mode); err != nil {
@@ -148,11 +146,13 @@ func LoadServerConfig(path string) (Config, error) {
 		v := *dto.StorePrompts
 		cfg.StorePrompts = &v
 	}
+	if cfg.StorageMode == StorageBrowser {
+		v := false
+		cfg.StorePrompts = &v
+	}
 	return cfg, nil
 }
 
-// AppendDataDirs splits extraRaw using the OS path-list separator, cleans each non-empty
-// entry, and appends paths not already present in base (comparing normalized paths).
 func AppendDataDirs(base []string, extraRaw string) []string {
 	out := slices.Clone(base)
 	if strings.TrimSpace(extraRaw) == "" {

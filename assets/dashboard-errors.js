@@ -208,7 +208,6 @@ function noticeElement() {
   return document.getElementById("notice");
 }
 
-// A request's notice survives a screen load.
 function noticeShows(place, summary, detail, source) {
   if (place.hidden || place.dataset.source !== source) return false;
   const shownSummary = place.querySelector(".error-disclosure-text");
@@ -251,6 +250,7 @@ function reportAnswer(element, xhr) {
   }
   clearUnreachable();
   if (outcome === "done") return;
+  if (xhr && xhr.status === REFUSED_STATUS && xhr.getResponseHeader("X-Chronicler-Card-Conflict") === "1") return;
   const text = plainResponseText(xhr.responseText);
   const [sentence, ...engineLines] = text.split("\n");
   const summary = sentence.trim() || "The server answered " + status + ".";

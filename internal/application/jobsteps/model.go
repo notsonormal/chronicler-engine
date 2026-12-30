@@ -322,7 +322,7 @@ func (m *modelAdapter) Narrator(ctx context.Context, call jobspec.Call) (jobspec
 	rec, sink := m.newRecorder()
 	answer, err := rec.Complete(ctx, calls.Call{
 		Role: spec.recRole, Kind: string(spec.callKind), Game: gid, Job: call.JobID,
-		Connection: conn, Messages: assembled.Messages, MaxTokens: assembled.MaxTokens,
+		Connection: conn, Messages: assembled.Messages, Parts: assembled.Parts, MaxTokens: assembled.MaxTokens,
 		Temperature: params.Temperature, TopP: params.TopP, Custom: params.Custom,
 		Annotate: func(a calls.Answer, row *story.LLMMessage) {
 			if trackUnprompted {
@@ -411,7 +411,7 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	if err != nil {
 		return skipQuantifier(jobspec.RecordWorld, err)
 	}
-	persona, err := m.b.store.Persona(ctx, g.PersonaKey)
+	persona, err := loadPersona(ctx, m.b.store, g.PersonaKey)
 	if err != nil {
 		return skipQuantifier(jobspec.RecordWorld, err)
 	}
@@ -451,6 +451,10 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	if err != nil {
 		return skipQuantifier(jobspec.RecordStory, err)
 	}
+	playerChanges, err := m.b.store.PlayerChanges(ctx, gid)
+	if err != nil {
+		return skipQuantifier(jobspec.RecordStory, err)
+	}
 	if !agentOn(cfg, "quantifier") {
 		return quantifierResult(rules.Keeping(state), w, persona.Name, jobspec.CallLog{Skip: true}), nil
 	}
@@ -467,11 +471,11 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	if idx == 0 || (len(recent) > 0 && recent[0].ID == rows[0].ID) {
 		startPremise = openingStartPremise(msgs)
 	}
-	overlaidChars, overlaidPersona, _ := story.ApplyCardChanges(w.Characters, persona, cardChanges)
+	overlaid := overlayCards(w.Characters, persona, cardChanges, playerChanges, nil)
 	overlaidWorld := w
-	overlaidWorld.Characters = overlaidChars
+	overlaidWorld.Characters = overlaid.Characters
 	in := quantifier.Input{
-		Preset: qPreset, World: overlaidWorld, Persona: overlaidPersona, Room: room,
+		Preset: qPreset, World: overlaidWorld, Persona: overlaid.Persona, Room: room,
 		Present: presentChars(overlaidWorld, state.CharactersPresent), AddedRooms: added,
 		Recent: recent, Latest: latest, StartPremise: startPremise,
 	}
@@ -502,7 +506,7 @@ func (m *modelAdapter) Draft(ctx context.Context, call jobspec.Call) (jobspec.Na
 	rec, sink := m.newRecorder()
 	answer, err := rec.Complete(ctx, calls.Call{
 		Role: failure.Narrator, Kind: string(story.CallRewrite), Game: gid, Job: call.JobID,
-		Connection: conn, Messages: assembled.Messages, MaxTokens: assembled.MaxTokens,
+		Connection: conn, Messages: assembled.Messages, Parts: assembled.Parts, MaxTokens: assembled.MaxTokens,
 		Temperature: params.Temperature, TopP: params.TopP, Custom: params.Custom,
 	}, nil)
 	if err != nil {
@@ -571,7 +575,7 @@ func (m *modelAdapter) Options(ctx context.Context, call jobspec.Call) (jobspec.
 	rec, sink := m.newRecorder()
 	items, err := calls.CompleteAndRead(ctx, rec, calls.Call{
 		Role: failure.Options, Kind: string(story.CallOptions), Game: gid, Job: call.JobID,
-		Connection: conn, Messages: assembled.Messages, MaxTokens: assembled.MaxTokens,
+		Connection: conn, Messages: assembled.Messages, Parts: assembled.Parts, MaxTokens: assembled.MaxTokens,
 		Temperature: optParams.Temperature, TopP: optParams.TopP, Custom: optParams.Custom,
 	}, func(a calls.Answer) ([]string, error) {
 		return options.Read(a.Text, a.StoppedAtLimit, a.RawResponse, count)

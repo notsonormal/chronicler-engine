@@ -4,19 +4,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { binaryPath, dataDir, engineFolderPrefix, smallImagesDir } from "./paths";
 
-/** One scripted answer of the Mock provider (internal/adapters/llm/mock, FromFile). */
+/** Matches a scripted answer in internal/adapters/llm/mock (FromFile). */
 export interface Reply {
   text?: string;
-  /** Holds the call until the test calls `release`, so "Generating narration…" stays on screen. */
   hold?: boolean;
-  /** Holds the call for a time. Only for a call that the test never waits to see end. */
+  /** Only for calls the test never waits to see end; otherwise use hold. */
   delay_ms?: number;
-  /** Makes the call an HTTP failure with this status. */
   status?: number;
   body?: string;
 }
 
-/** Replies by kind of call; a call with nothing left gets the default answer. */
+/** Calls beyond a list's entries receive the mock's default answer. */
 export interface Script {
   narration?: Reply[];
   quantifier?: Reply[];
@@ -25,7 +23,6 @@ export interface Script {
 }
 
 export interface EngineOptions {
-  /** Runs on the temporary data folder before the engine boots. */
   prepareData?: (dataDir: string) => void;
   /** Serves data/images/ themselves instead of the small copies of the run. */
   shippedImages?: boolean;
@@ -48,12 +45,8 @@ const START_LIMIT_MS = 15_000;
 const noProviderKeys = { OPENROUTER_API_KEY: "", OPENCODE_GO_API_KEY: "" };
 
 /**
- * Starts the real binary on a free port with the Mock provider. It runs on a temporary
- * copy of data/ whose settings.json names a Mock Connection for both Roles, and on its
- * own SQLite file, so a test never sees another's Game. images/ is a link, not a copy: to
- * the small copies of data/images/, or to data/images/ with `shippedImages`. So `prepareData`
- * must not write under images/: that would change what other tests are served, or the
- * checkout. Uploaded pictures go to the SQLite file.
+ * `images/` is symlinked to `smallImagesDir` (or `data/images/` with `shippedImages`), so
+ * `prepareData` must not write under `images/` (uploaded pictures go to the SQLite file).
  */
 export async function startEngine(script: Script = {}, opts: EngineOptions = {}): Promise<Engine> {
   const dir = mkdtempSync(join(tmpdir(), engineFolderPrefix));
@@ -82,14 +75,21 @@ export async function startEngine(script: Script = {}, opts: EngineOptions = {})
   writeFileSync(scriptPath, JSON.stringify(script));
 
   const dbPath = join(dir, "chronicler.sqlite");
-  // Port 0 lets the system pick, and the engine logs the address it got.
   const args = ["-addr", "127.0.0.1:0", "-data", data, "-db", dbPath];
   // setpriv makes the kernel kill the engine when its worker dies. A killed worker runs no
   // teardown, and the engine would stay.
   const child = spawn(
     "setpriv",
     ["--pdeathsig", "KILL", "--", binaryPath, ...args],
-    { cwd: dir, env: { ...process.env, ...noProviderKeys, CHRONICLER_EXTRA_DATA_DIRS: "", CHRONICLER_MOCK_SCRIPT: scriptPath } },
+    {
+      cwd: dir,
+      env: {
+        ...process.env,
+        ...noProviderKeys,
+        CHRONICLER_EXTRA_DATA_DIRS: "",
+        CHRONICLER_MOCK_SCRIPT: scriptPath,
+      },
+    },
   );
   let log = "";
   const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));

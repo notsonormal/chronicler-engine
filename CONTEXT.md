@@ -32,6 +32,10 @@ _Avoid_: Setting, environment
 A zip file holding one World, its Characters, its World Personas, and the images they use, in the layout of a data folder. Exporting saves a World to a World file, and importing adds it to an install without overwriting existing Worlds.
 _Avoid_: World archive, World bundle, World package
 
+**Game file**:
+A zip file holding one Game with its story, state, presets, Persona, World, and images, and no LLM messages, Connections, or API keys. Exporting saves a Game to a Game file, and importing creates a new Game without overwriting existing records.
+_Avoid_: Game archive, Game bundle, save file
+
 **Story frame**:
 A World field that names the World's kind of story, its source of conflict, and the limits on what the narrator adds.
 
@@ -132,6 +136,10 @@ _Avoid_: NPC, actor, avatar
 
 **Secrets**:
 Information on a Character or Persona card that the owner hides from other people at the start.
+
+**Card change**:
+One lasting edit that the story memory writes to a Character or Persona card in one Game.
+_Avoid_: Card delta, trait edit
 
 ### The story
 
@@ -333,6 +341,12 @@ _Avoid_: Response length
 The tokens of story history that one call may hold.
 _Avoid_: History cap, history limit, history budget
 
+**History cut**:
+The boundary where the oldest Messages leave History space to keep the prompt within its limit, replaced by Story memory.
+
+**Prompt part**:
+One tagged piece of an assembled prompt whose category and byte span are stored with a model call so Context can inspect the prompt by section.
+
 ### State
 
 **Swipe state**:
@@ -347,9 +361,8 @@ _Avoid_: Live state
 The record of a fired Trigger from which an event Narration is written.
 _Avoid_: Trigger context
 
-**Card change**:
-One lasting edit to a Character or Persona card in one Game.
-_Avoid_: Card delta, trait edit
+**Player change**:
+One edit that the player makes to a Character or Persona card in one Game, replacing a whole field.
 
 ## Deprecated Terms
 

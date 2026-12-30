@@ -28,7 +28,10 @@ let dialogOpenerId = "";
 document.body.addEventListener("htmx:afterSwap", function (evt) {
   if (!evt.detail || evt.detail.target !== editDialogBody) return;
   const request = evt.detail.requestConfig;
-  dialogOpenerId = request && request.elt ? request.elt.id : "";
+  const fromOutside = !(request && request.elt && editDialog.contains(request.elt));
+  if (!editDialog.open || fromOutside) {
+    dialogOpenerId = request && request.elt ? request.elt.id : "";
+  }
   if (!editDialog.open) {
     editDialog.showModal();
     // A closed dialog keeps its scroll position, so the last form's scroll would hide this form's title.
@@ -47,8 +50,22 @@ document.body.addEventListener("htmx:afterSwap", function (evt) {
 // before the dialog opened. It must not replace the form that the player is
 // working in.
 document.body.addEventListener("htmx:beforeSwap", function (evt) {
-  if (!evt.detail || evt.detail.target !== editDialogBody || !editDialog.open) return;
+  if (!evt.detail) return;
+  const xhr = evt.detail.xhr;
   const request = evt.detail.requestConfig;
+  if (xhr && xhr.status === 409 && xhr.getResponseHeader("X-Chronicler-Card-Conflict") === "1"
+      && request && request.elt && editDialog.contains(request.elt)) {
+    evt.detail.shouldSwap = false;
+    document.dispatchEvent(new CustomEvent("card-conflict:beforeswap", { detail: { elt: request.elt } }));
+    editDialogBody.innerHTML = xhr.responseText;
+    htmx.process(editDialogBody);
+    document.dispatchEvent(new CustomEvent("card-conflict:afterswap"));
+    editDialog.scrollTop = 0;
+    renderDialogStatus();
+    focusInto(editDialogBody);
+    return;
+  }
+  if (evt.detail.target !== editDialogBody || !editDialog.open) return;
   if (request && request.elt && editDialog.contains(request.elt)) return;
   evt.detail.shouldSwap = false;
 });
@@ -90,10 +107,8 @@ document.addEventListener("banner:changed", function (evt) {
   renderDialogStatus();
 });
 
-// A copy answers the selection and edit URL of the copy. The dashboard selects it,
-// waits for the screen to show it, and opens its editor after the copy dialog closes.
-// The pending copy is cleared by the first screen load, even when no editor control
-// matches, and a Worlds selection change drops an unopened editor.
+// Copy returns the new selection and edit URL; the dashboard opens it on the first screen
+// load after the copy dialog closes (or drops it if Worlds selection changes first).
 let pendingCopiedEditor = null;
 let readyCopiedEditor = null;
 

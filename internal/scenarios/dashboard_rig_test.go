@@ -345,9 +345,10 @@ func newDashRig(t *testing.T, opts ...func(*ports.Shipped)) *dashRig {
 	clock := harness.NewClock()
 	ledger := revision.New(nil)
 	store, err := memstore.Open(ports.Options{
-		Shipped:  shipped,
-		OnCommit: ledger.BumpData,
-		Clock:    clock.Now,
+		Shipped:       shipped,
+		OnCommit:      ledger.BumpData,
+		OnStoryCommit: ledger.BumpStory,
+		Clock:         clock.Now,
 	})
 	if err != nil {
 		t.Fatal(err)

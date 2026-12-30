@@ -24,12 +24,9 @@ func ids(re *regexp.Regexp, body string) []string {
 }
 
 // [docs/specs/dashboard.md] SCENARIO: 2
-// PARTIAL: the games part, the Retrigger icon, and that each fragment shows an icon are untested.
 func TestTheShellDefinesEachReferencedIconOnce(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t, harness.WithAssets(assets.Files))
-	a.Act("look around")
-	a.Done()
+	a := newFullApp(t)
 	shell := a.Get("/").Body.String()
 	defined := ids(definedRe, shell)
 	if len(defined) == 0 || !slices.Contains(defined, "i-pencil") {
@@ -45,11 +42,17 @@ func TestTheShellDefinesEachReferencedIconOnce(t *testing.T) {
 			t.Errorf("the shell references %s and does not define it", icon)
 		}
 	}
-	log := a.Screen("story-log")
-	used := ids(referencedRe, log)
-	for _, icon := range used {
-		if !slices.Contains(defined, icon) {
-			t.Errorf("the story log references %s and the shell does not define it", icon)
+	parts := a.eachPart()
+	for _, part := range []string{"story-log", "games"} {
+		if len(ids(referencedRe, parts[part])) == 0 {
+			t.Errorf("the part %s shows no icon", part)
+		}
+	}
+	for part, html := range parts {
+		for _, icon := range ids(referencedRe, html) {
+			if !slices.Contains(defined, icon) {
+				t.Errorf("the part %s references %s and the shell does not define it", part, icon)
+			}
 		}
 	}
 }

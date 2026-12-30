@@ -7,7 +7,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// RouteScope declares whether a registered route checks X-Chronicler-Game and requires an active Game.
 type RouteScope string
 
 const (
@@ -27,6 +26,15 @@ type routeEntry struct {
 	RouteInfo
 	gameHandler   func(w http.ResponseWriter, r *http.Request, game ident.GameID)
 	globalHandler http.Handler
+}
+
+func Routes() []RouteInfo {
+	table := (&server{}).routeTable()
+	routes := make([]RouteInfo, 0, len(table))
+	for _, entry := range table {
+		routes = append(routes, entry.RouteInfo)
+	}
+	return routes
 }
 
 var (
@@ -50,6 +58,11 @@ var (
 	deleteGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not deleted"}
 	resetGameWords         = httpkit.Words{Noun: "Game", Predicate: "was not reset"}
 	saveGameSettingsWords  = httpkit.Words{Noun: "Game settings", Predicate: "were not saved"}
+	exportGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not exported"}
+	importGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not imported"}
+	savePlayerChangesWords = httpkit.Words{Noun: "card changes", Predicate: "were not saved"}
+	resetPlayerFieldWords  = httpkit.Words{Noun: "field", Predicate: "was not reset to the World's text"}
+	undoCardChangeWords    = httpkit.Words{Noun: "story card change", Predicate: "was not updated"}
 	formWords              = httpkit.Words{Noun: "form", Predicate: "was not opened"}
 	addConnWords           = httpkit.Words{Noun: "Connection", Predicate: "was not saved"}
 	editConnWords          = httpkit.Words{Noun: "Connection", Predicate: "was not saved"}
@@ -113,6 +126,7 @@ func (s *server) routeTable() []routeEntry {
 	}
 
 	return []routeEntry{
+		globalFunc("GET", "/health", "reports server liveness without game or instance data", s.health),
 		globalFunc("GET", "/{$}", "serves the dashboard shell HTML", s.index),
 		globalFunc("GET", "/assets/{file...}", "serves static dashboard JS and CSS assets", s.asset),
 		globalFunc("GET", "/{file...}", "serves root-level static shell files and 404s per dashboard.md", s.asset),
@@ -139,12 +153,21 @@ func (s *server) routeTable() []routeEntry {
 		gameRoute("GET", "/debug/is_busy", busyWords, s.isBusy),
 		gameRoute("GET", "/debug/state", debugStateWords, s.debugState),
 		gameRoute("GET", "/fragment/message/{id}/room", formWords, s.roomForm),
+		gameRoute("GET", "/fragment/game/characters/{id}/view", formWords, s.gameCharacterPreview),
+		gameRoute("GET", "/fragment/game/persona", formWords, s.gamePersonaForm),
+		gameRoute("GET", "/fragment/game/characters/{id}", formWords, s.gameCharacterForm),
+		gameRoute("POST", "/game/characters/save", savePlayerChangesWords, s.saveGameCharacterChanges),
+		gameRoute("POST", "/game/characters/reset", resetPlayerFieldWords, s.resetGameCharacterField),
+		gameRoute("POST", "/game/characters/card-change", undoCardChangeWords, s.setGameCardChangeUndone),
 
 		globalFunc("POST", "/games", "creates a new Game and works with or without an active Game", s.createGame, gameWords),
+		globalFunc("POST", "/games/import", "imports a Game file zip as a new Game with or without an active Game", s.importGame, importGameWords),
 		globalFunc("POST", "/games/{id}/switch", "sets the stored initial Game pointer and responds with X-Game for the requesting tab", s.switchGame, switchGameWords),
 		globalFunc("POST", "/games/{id}/delete", "deletes a Game by id unless it is open in the requesting tab", s.deleteGame, deleteGameWords),
 		globalFunc("POST", "/games/{id}/settings", "saves Game settings for any saved Game including non-active ones", s.saveGameSettings, saveGameSettingsWords),
+		globalFunc("GET", "/games/{id}/export", "exports a Game, its story, state, presets, Persona, World, and images as a zip Game file", s.exportGame, exportGameWords),
 		globalFunc("GET", "/fragment/games/new", "opens the New Game dialog and works with or without an active Game", s.newGameForm, formWords),
+		globalFunc("GET", "/fragment/games/import", "opens the Import Game dialog with or without an active Game", s.importGameForm, formWords),
 		globalFunc("GET", "/fragment/games/{id}/settings", "opens the Game settings dialog for any saved Game", s.gameSettingsForm, formWords),
 		globalFunc("GET", "/fragment/connections/new", "opens the Add Connection dialog without an active Game", s.newConnectionForm, formWords),
 		globalFunc("GET", "/fragment/connections/{id}/edit", "opens the Edit Connection dialog for an engine-wide Connection", s.editConnectionForm, formWords),

@@ -175,7 +175,6 @@ func TestWorldFileRoundTripsEveryField(t *testing.T) {
 		t.Fatalf("EncodeWorldFile: %v", err)
 	}
 
-	// Unpack into a directory, load with datafiles.LoadShipped directly, and open in memstore.
 	unpackedDir := t.TempDir()
 	unpackZip(t, zipBytes, unpackedDir)
 	shipped, err := datafiles.LoadShipped(os.DirFS(unpackedDir))
@@ -421,7 +420,6 @@ func TestDecodeWorldFileRejectsHostileInputs(t *testing.T) {
 		})
 	}
 
-	// Too many entries (> MaxWorldZipEntries).
 	many := map[string][]byte{
 		"format.json":         validFormatJSON,
 		"worlds/a/world.json": validWorldJSON,
@@ -433,17 +431,43 @@ func TestDecodeWorldFileRejectsHostileInputs(t *testing.T) {
 		t.Fatalf("too-many-entries err = %v", err)
 	}
 
-	// Zip bomb exceeding MaxWorldUnpackedBytes across multiple 9 MB image entries.
-	bomb := map[string][]byte{
-		"format.json":         validFormatJSON,
-		"worlds/a/world.json": validWorldJSON,
+	// The entries hold no data, so any other error means that one was unpacked before the refusal.
+	var bomb bytes.Buffer
+	zw := zip.NewWriter(&bomb)
+	for i := range 15 {
+		addZipEntryWithListedSize(t, zw, "images/b"+fmtNum(i)+".png", nil, 9*1024*1024)
 	}
-	chunk := append(append([]byte{}, minimalValidPNG...), bytes.Repeat([]byte{0}, 9*1024*1024)...)
-	for i := 0; i < 15; i++ {
-		bomb["images/b"+fmtNum(i)+".png"] = chunk
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := codec.DecodeWorldFile(makeZip(bomb)); err == nil || !strings.Contains(err.Error(), "unpacked World file exceeds") {
+	if _, err := codec.DecodeWorldFile(bomb.Bytes()); err == nil || !strings.Contains(err.Error(), "unpacked World file exceeds") {
 		t.Fatalf("zip-bomb err = %v", err)
+	}
+
+	var liar bytes.Buffer
+	zw = zip.NewWriter(&liar)
+	addZipEntryWithListedSize(t, zw, "format.json", validFormatJSON, 1)
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := codec.DecodeWorldFile(liar.Bytes()); err == nil || !strings.Contains(err.Error(), "the zip is damaged") {
+		t.Fatalf("entry larger than its listed size: err = %v", err)
+	}
+}
+
+func addZipEntryWithListedSize(t *testing.T, zw *zip.Writer, name string, data []byte, listed uint64) {
+	t.Helper()
+	w, err := zw.CreateRaw(&zip.FileHeader{
+		Name:               name,
+		Method:             zip.Store,
+		CompressedSize64:   uint64(len(data)),
+		UncompressedSize64: listed,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(data); err != nil {
+		t.Fatal(err)
 	}
 }
 

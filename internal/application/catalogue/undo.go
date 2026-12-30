@@ -13,7 +13,11 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-const pastVersionsKept = 50
+const (
+	pastVersionsKept = 50
+	// A public demo keeps one history for each visitor, so the whole history has a limit of its own.
+	pastBytesKept = 8 << 20
+)
 
 // errImagesToKeep stops an edit that drops uploaded images which its version does not hold yet.
 var errImagesToKeep = errors.New("the edit drops images that Undo must keep")
@@ -21,54 +25,92 @@ var errImagesToKeep = errors.New("the edit drops images that Undo must keep")
 // pastVersion is a World before an edit. The store deletes an uploaded image that nothing shows
 // any more, so the version holds the images that the edit took out of the World.
 type pastVersion struct {
+	key    ident.WorldKey
 	world  world.World
 	images []world.Image
 }
 
-// pastVersions holds what each World was before its last edits, oldest first. It lives in memory,
+func (v pastVersion) bytes() int64 {
+	n := v.world.Bytes()
+	for _, img := range v.images {
+		n += int64(len(img.Data))
+	}
+	return n
+}
+
+// pastVersions holds what the Worlds were before their last edits, oldest first. It lives in memory,
 // so a restart empties it.
 type pastVersions struct {
 	// editing is held for a whole edit, so that the versions are in the order of the writes.
 	editing sync.Mutex
 	mu      sync.Mutex
-	of      map[ident.WorldKey][]pastVersion
+	all     []pastVersion
+	bytes   int64
 }
 
 func newPastVersions() *pastVersions {
-	return &pastVersions{of: map[ident.WorldKey][]pastVersion{}}
+	return &pastVersions{}
 }
 
-func (p *pastVersions) add(key ident.WorldKey, before pastVersion) {
+// add keeps the version. The oldest ones go when a World has too many of them, or when all of them
+// together are too large. The newest one always stays.
+func (p *pastVersions) add(version pastVersion) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.of[key] = append(p.of[key], before)
-	if extra := len(p.of[key]) - pastVersionsKept; extra > 0 {
-		p.of[key] = slices.Delete(p.of[key], 0, extra)
+	p.all = append(p.all, version)
+	p.bytes += version.bytes()
+	if p.countOf(version.key) > pastVersionsKept {
+		p.remove(slices.IndexFunc(p.all, isOf(version.key)))
 	}
+	for p.bytes > pastBytesKept && len(p.all) > 1 {
+		p.remove(0)
+	}
+}
+
+func (p *pastVersions) countOf(key ident.WorldKey) int {
+	n := 0
+	for _, v := range p.all {
+		if v.key == key {
+			n++
+		}
+	}
+	return n
+}
+
+func isOf(key ident.WorldKey) func(pastVersion) bool {
+	return func(v pastVersion) bool { return v.key == key }
+}
+
+func (p *pastVersions) remove(i int) pastVersion {
+	version := p.all[i]
+	p.bytes -= version.bytes()
+	p.all = slices.Delete(p.all, i, i+1)
+	return version
 }
 
 func (p *pastVersions) has(key ident.WorldKey) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return len(p.of[key]) > 0
+	return slices.ContainsFunc(p.all, isOf(key))
 }
 
 func (p *pastVersions) take(key ident.WorldKey) (pastVersion, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	versions := p.of[key]
-	if len(versions) == 0 {
-		return pastVersion{}, false
+	for i := len(p.all) - 1; i >= 0; i-- {
+		if p.all[i].key == key {
+			return p.remove(i), true
+		}
 	}
-	last := len(versions) - 1
-	p.of[key] = versions[:last]
-	return versions[last], true
+	return pastVersion{}, false
 }
 
 func (p *pastVersions) forget(key ident.WorldKey) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	delete(p.of, key)
+	for i := slices.IndexFunc(p.all, isOf(key)); i >= 0; i = slices.IndexFunc(p.all, isOf(key)) {
+		p.remove(i)
+	}
 }
 
 // edit runs change on the stored World and saves the result as one write. A World that is not
@@ -92,7 +134,7 @@ func (s *Worlds) edit(ctx context.Context, key ident.WorldKey, change func(*worl
 			}
 			// The version is there before the write is, so a screen that shows the write can undo it.
 			if !reflect.DeepEqual(before, w.Clone()) {
-				s.past.add(key, pastVersion{world: before, images: images})
+				s.past.add(pastVersion{key: key, world: before, images: images})
 				kept = true
 			}
 			return nil
@@ -154,7 +196,7 @@ func (s *Worlds) Undo(ctx context.Context, key ident.WorldKey) (edited, restored
 	}
 	defer func() {
 		if err != nil {
-			s.past.add(key, before)
+			s.past.add(before)
 			gcImages(context.WithoutCancel(ctx), s.store, hashesOf(before.images))
 		}
 	}()

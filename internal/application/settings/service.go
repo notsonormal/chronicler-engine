@@ -25,10 +25,12 @@ const (
 )
 
 type ConnectionInput struct {
+	ConnectionID      string
 	Name              string
 	Provider          string
 	Model             string
 	APIKey            string
+	ClearAPIKey       bool
 	BaseURL           string
 	MaxContextTokens  string
 	MaxHistoryTokens  string
@@ -41,6 +43,9 @@ type ConnectionInput struct {
 }
 
 func (in ConnectionInput) ToConnection(id ident.ConnectionID) (settings.Connection, error) {
+	if in.ClearAPIKey && strings.TrimSpace(in.APIKey) != "" {
+		return settings.Connection{}, fmt.Errorf("%w: Enter a new API key or clear the stored one, not both", errtext.ErrInvalidInput)
+	}
 	provider, err := settings.ParseProvider(in.Provider)
 	if err != nil {
 		return settings.Connection{}, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
@@ -179,6 +184,12 @@ func (s *Service) UpdateConnection(ctx context.Context, id ident.ConnectionID, i
 	if !settings.NameAvailable(cfg.Connections, replacement.Name, id) {
 		return settings.Connection{}, fmt.Errorf("%w: A connection named '%s' already exists", errtext.ErrDuplicateName, replacement.Name)
 	}
+	existing := cfg.Connections[idx]
+	if replacement.APIKey == "" && !input.ClearAPIKey &&
+		replacement.Provider == existing.Provider &&
+		strings.TrimSpace(replacement.BaseURL) == strings.TrimSpace(existing.BaseURL) {
+		replacement.APIKey = existing.APIKey
+	}
 	cfg.Connections[idx] = replacement
 	if err := s.store.SaveSettings(ctx, cfg); err != nil {
 		return settings.Connection{}, err
@@ -186,7 +197,6 @@ func (s *Service) UpdateConnection(ctx context.Context, id ident.ConnectionID, i
 	return replacement, nil
 }
 
-// Optional Impersonate and Options slots naming id are cleared atomically by the store.
 func (s *Service) DeleteConnection(ctx context.Context, id ident.ConnectionID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -205,7 +215,6 @@ func (s *Service) DeleteConnection(ctx context.Context, id ident.ConnectionID) e
 	return s.store.DeleteConnection(ctx, id)
 }
 
-// Only an optional slot can be emptied.
 func (s *Service) setSlot(ctx context.Context, id ident.ConnectionID, optional bool, assign func(*settings.ConnectionSlots, ident.ConnectionID)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -232,14 +241,12 @@ func (s *Service) SetQuantifier(ctx context.Context, id ident.ConnectionID) erro
 	})
 }
 
-// An empty id empties the slot, which means the Quantifier Connection.
 func (s *Service) SetObjectiveCheck(ctx context.Context, id ident.ConnectionID) error {
 	return s.setSlot(ctx, id, true, func(slots *settings.ConnectionSlots, cid ident.ConnectionID) {
 		slots.ObjectiveCheck = cid
 	})
 }
 
-// Unrecognized or empty values are refused with ErrInvalidInput rather than defaulting.
 func (s *Service) SetTextCheckMode(ctx context.Context, raw string) error {
 	mode, err := settings.ParseTextCheckMode(raw)
 	if err != nil {

@@ -1,7 +1,7 @@
 # Chronicler Engine
 
 Chronicler Engine is a local interactive fiction engine.
-An LLM writes the story of each Game, and the engine keeps the state of each Game in SQLite.
+An LLM writes the story of each Game, and the engine keeps the state of each Game in SQLite by default, or in per-visitor memory in `browser` storage mode.
 
 Unlike card-based chat apps, a Game takes place in an authored World with a map of Rooms, Characters, Triggers, a Lorebook, Scenarios, and Objectives.
 Many Games can share one World.
@@ -9,7 +9,7 @@ After each generation, the Quantifier reads the new text and updates the Charact
 After a Narration, the Objective check runs beside the Quantifier and says which Objectives are done.
 Two Narrator Modes are available: Novel mode and Interactive Fiction mode.
 Autoplay lets the model play the Persona for a set number of Cycles.
-You play and tune in one browser dashboard with six tabs: Game, Settings, Prompt Presets, Worlds, Games, and LLM Messages.
+You play and tune in one browser dashboard with eight tabs: Game, Context, Story history, Settings, Prompt Presets, Worlds, Games, and LLM Messages.
 
 ## Prerequisites
 
@@ -68,6 +68,7 @@ To accept connections from this computer only, start it with `-addr 127.0.0.1:30
 | --- | --- | --- |
 | `-config` | empty | Path to a JSON Server config file. Explicitly passed CLI flags override values from the file. |
 | `-addr` | `0.0.0.0:3000` | Address and port to listen on. `0.0.0.0` accepts connections from other computers. |
+| `-storage-mode` | `sqlite` | Storage backend (`sqlite` or `browser`). |
 | `-data` | `data` | Folder containing authored Worlds, Characters, Personas, presets, `settings.json`, and `images/`. Overrides `data_dirs` from a Server config. |
 | `-db` | `db/chronicler.sqlite` | Path to the SQLite database file. Its folder is created when missing. |
 | `-world` | empty | World key that limits the boot Game to that World. Empty allows any World. The start stops when a new Game needs a World that does not exist. |
@@ -82,7 +83,7 @@ A start without `-config` behaves identically to using the default flags.
 Supported fields (all optional; unknown fields stop startup):
 
 - `address`: Listen address (`host:port`).
-- `storage_mode`: Storage backend (`"sqlite"` is supported).
+- `storage_mode`: Storage backend (`"sqlite"` or `"browser"`; defaults to `"sqlite"`).
 - `database`: Path to the SQLite database file. Relative paths resolve against the current working directory.
 - `data_dirs`: Ordered list of data folders loaded together as shipped data. Images under `images/` in every folder are served at `/data/images/` in order. Relative paths resolve against the current working directory. Extra folders may hold only Worlds (with Characters, World Personas, and `images/`) without `settings.json` or `prompt_presets/`. Duplicate World keys, Persona keys, Preset IDs, or `settings.json` across folders stop startup and name both paths.
 - `starting_world`: World key filter for the boot Game, following the same rules as `-world`.

@@ -54,8 +54,10 @@ func aGame() ports.GameRecords {
 		},
 		CardChanges: []story.CardChange{
 			{ID: 1, OwningMessageID: ptr(ident.MessageID(20)), OwningSwipeIndex: ptr(0), CreatedAt: at},
-			{ID: 2, OwningMessageID: ptr(ident.MessageID(20)), OwningSwipeIndex: ptr(1), CreatedAt: at},
-			{ID: 3, CreatedAt: at},
+			{ID: 2, OwningMessageID: ptr(ident.MessageID(20)), OwningSwipeIndex: ptr(1), Undone: true, CreatedAt: at},
+		},
+		PlayerChanges: []story.PlayerChange{
+			{ID: 3, TargetKind: story.CardPersona, Field: story.FieldSecrets, NewText: "edited", WorldText: "orig", CreatedAt: at},
 		},
 		LLMMessages: []story.LLMMessage{
 			{ID: 1, At: at, RawRequest: []byte(" \n\t "), RawResponse: []byte("not-json{!")},
@@ -92,8 +94,11 @@ func TestEachSwipeCarriesWhatItOwnsAndTheTopListOnlyWhatIsInForce(t *testing.T) 
 			t.Errorf("Swipe %d: CardChanges = %+v", i, swipe.CardChanges)
 		}
 	}
-	if len(exp.CardChanges) != 2 || exp.CardChanges[0].ID != 2 || exp.CardChanges[1].ID != 3 {
-		t.Errorf("CardChanges = %+v, want those of the active Swipe and of no Swipe", exp.CardChanges)
+	if len(exp.CardChanges) != 1 || exp.CardChanges[0].ID != 2 || !exp.CardChanges[0].Undone {
+		t.Errorf("CardChanges = %+v, want only active Swipe undone change", exp.CardChanges)
+	}
+	if len(exp.PlayerChanges) != 1 || exp.PlayerChanges[0].ID != 3 || exp.PlayerChanges[0].NewText != "edited" {
+		t.Errorf("PlayerChanges = %+v, want 1 player change", exp.PlayerChanges)
 	}
 }
 
@@ -165,7 +170,7 @@ func TestAnEmptyListOrMapIsWrittenAsEmpty(t *testing.T) {
 		t.Errorf("null in %s", raw)
 	}
 	for _, want := range []string{
-		`"story":[]`, `"card_changes":[]`, `"llm_messages":[]`, `"scenarios":[]`, `"objectives":[]`, `"characters":[]`,
+		`"story":[]`, `"card_changes":[]`, `"player_changes":[]`, `"llm_messages":[]`, `"scenarios":[]`, `"objectives":[]`, `"characters":[]`,
 		`"inventory":[]`, `"connections":[]`, `"agents":[]`, `"memory_entries":[]`, `"characters_present":[]`,
 		`"fired_triggers":[]`, `"added_rooms":{}`, `"encounters":{}`, `"characters":{}`, `"lore":{}`,
 	} {

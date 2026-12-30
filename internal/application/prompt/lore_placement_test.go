@@ -59,7 +59,6 @@ func loreSample() prompt.Narration {
 func TestLorebookFiltersAlwaysOnAndPlacesLoadedEntriesAcrossIDGaps(t *testing.T) {
 	t.Parallel()
 	n := loreSample()
-	// Gap between message ID 1 and 5 simulates deleted Messages; entries anchor at real IDs 5 and 8.
 	n.History = []prompt.HistoryMessage{
 		{ID: 1, Role: ports.RoleAssistant, Text: "Opening rain."},
 		{ID: 5, Role: ports.RoleUser, Text: "I ask about Katryn."},
@@ -87,7 +86,6 @@ func TestLorebookFiltersAlwaysOnAndPlacesLoadedEntriesAcrossIDGaps(t *testing.T)
 	if strings.Contains(cards, "Hidden Order") || strings.Contains(cards, "Secret society.") {
 		t.Fatalf("unloaded keyed entry leaked:\n%s", cards)
 	}
-	// Message 5 is a User message carrying Katryn's <LoadedLore>; message 8 is Assistant so Vault queues after it.
 	var joined strings.Builder
 	for _, msg := range built.Messages {
 		joined.WriteString(msg.Text)
@@ -188,5 +186,43 @@ func TestOptionsPromptRendersLoadedLoreInlineWithRelationshipFiltering(t *testin
 	}
 	if strings.Contains(all, "Still active from earlier in the story:") || strings.Contains(all, "Hidden Order") {
 		t.Fatalf("unexpected post-cut or unloaded entry in Options prompt:\n%s", all)
+	}
+}
+
+func TestDroppedByCutTracksKeyedLoreAndCharactersAcrossCut(t *testing.T) {
+	t.Parallel()
+	n := loreSample()
+	n.World.Lorebook.Entries = append(n.World.Lorebook.Entries, world.LoreEntry{
+		Key: "cipher", Name: "Cipher", Text: "Old cipher notes.", Mode: world.LoadKeyed, Keys: []string{"cipher"},
+	})
+	n.History = []prompt.HistoryMessage{
+		{ID: 1, Role: ports.RoleAssistant, Text: "Rain falls outside."},
+		{ID: 2, Role: ports.RoleUser, Text: "Meet Katryn about the vault and cipher."},
+		{ID: 3, Role: ports.RoleAssistant, Text: "Walk along the river."},
+		{ID: 4, Role: ports.RoleUser, Text: "Remember the cipher."},
+	}
+	n.LoadedEntries = story.LoadedEntries{
+		Characters: map[ident.CharacterID]ident.MessageID{"katryn": 2},
+		Lore:       map[ident.LoreKey]ident.MessageID{"vault": 2, "cipher": 2},
+	}
+	budget := prompt.Budget{MaxContext: 4096, MaxHistory: 2000, MaxOutput: 512}
+	newMem := []story.MemoryEntry{
+		{FirstMessageID: 1, LastMessageID: 3, StoryTime: "Evening", Place: "River", TookPart: []string{"Katryn"}, WhatHappened: "Katryn walked by the river."},
+	}
+	// Katryn stays via MemoryEntry match; Cipher stays via kept Message 4; Vault drops out.
+	lore, chars := prompt.DroppedByCut(n, budget, 1, 3, newMem)
+	if !slices.Equal(lore, []ident.LoreKey{"vault"}) {
+		t.Fatalf("dropped lore = %v, want [vault]", lore)
+	}
+	if len(chars) != 0 {
+		t.Fatalf("dropped chars = %v, want empty", chars)
+	}
+
+	newMemNoKatryn := []story.MemoryEntry{
+		{FirstMessageID: 1, LastMessageID: 3, StoryTime: "Evening", Place: "River", WhatHappened: "Walked by the river."},
+	}
+	lore, chars = prompt.DroppedByCut(n, budget, 1, 3, newMemNoKatryn)
+	if !slices.Equal(lore, []ident.LoreKey{"vault"}) || !slices.Equal(chars, []ident.CharacterID{"katryn"}) {
+		t.Fatalf("dropped = (%v, %v), want ([vault], [katryn])", lore, chars)
 	}
 }

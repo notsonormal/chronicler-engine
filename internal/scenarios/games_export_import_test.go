@@ -1,0 +1,766 @@
+package scenarios_test
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/games"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+)
+
+func buildGameImportRequest(t *testing.T, filename string, content []byte, includeFile bool) *http.Request {
+	t.Helper()
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	if includeFile {
+		part, err := mw.CreateFormFile("game_file", filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write(content); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("POST", "/games/import", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	return req
+}
+
+func seedRichGameForExport(t *testing.T, a *harness.App, worldKey ident.WorldKey, personaKey ident.PersonaKey) ident.GameID {
+	t.Helper()
+	ctx := context.Background()
+
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	for k, v := range map[string]string{
+		"id":          "hero_ally",
+		"name":        "Hero Ally",
+		"description": "Role: Loyal companion. Appearance: Tall.",
+	} {
+		if err := mw.WriteField(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fw, err := mw.CreateFormFile("headshot_upload", "ally.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fw.Write(testPNGBytes); err != nil {
+		t.Fatal(err)
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	charReq := httptest.NewRequest("POST", "/worlds/"+string(worldKey)+"/characters", &body)
+	charReq.Header.Set("Content-Type", mw.FormDataContentType())
+	if rec := a.Do(charReq); rec.Code != http.StatusOK {
+		t.Fatalf("create character with upload: %d %s", rec.Code, rec.Body)
+	}
+
+	if err := a.Store.SavePreset(ctx, preset.Preset{
+		ID:           "custom_sys_export",
+		Name:         "Custom Export System",
+		Type:         preset.System,
+		Role:         "Custom narrator role for {{user}}.",
+		Instructions: "Follow {{story_frame}} carefully.",
+		AllowedModes: []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	gid, err := a.Games.Create(ctx, games.CreateRequest{
+		WorldKey:    worldKey,
+		PersonaKey:  personaKey,
+		DisplayName: "Long Rich Game",
+		Settings: &story.GameSettings{
+			NarratorMode: world.ModeInteractiveFiction,
+			Perspective:  world.PerspectiveSecond,
+			Tense:        world.TensePresent,
+			Presets: settings.ModePresetBundle{
+				System:         "custom_sys_export",
+				Quantifier:     "quantifier_default",
+				ObjectiveCheck: "objective_check_default",
+				Impersonate:    "impersonate_default",
+				Options:        "options_default",
+			},
+			OptionsAlwaysOn: true,
+			AllowRoomChange: true,
+			AuthorsNote:     "Remember the brass lantern for {{user}}.",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Game = gid
+
+	a.Model.Queue("narration", mock.Reply{Text: "First scene by the gate."})
+	a.Run("walk to gate")
+
+	a.Model.Queue("narration", mock.Reply{Text: "Second scene in the courtyard."})
+	a.Run("enter courtyard")
+
+	rows := a.Rows()
+	lastID := rows[len(rows)-1].ID
+
+	if rec := a.Post("/swipe/new", url.Values{"message": {fmt.Sprint(lastID)}}); rec.Code != http.StatusOK {
+		t.Fatalf("retry: %d %s", rec.Code, rec.Body)
+	}
+	a.Done()
+
+	if rec := a.Post("/history/"+fmt.Sprint(rows[1].ID), url.Values{"text": {"walk slowly to the gate"}}); rec.Code != http.StatusOK {
+		t.Fatalf("edit: %d %s", rec.Code, rec.Body)
+	}
+
+	if err := a.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		curMsgs, err := tx.Story()
+		if err != nil {
+			return err
+		}
+		last := curMsgs[len(curMsgs)-1]
+		st := last.Swipes[last.ActiveSwipeIndex].State
+		if len(st.FiredTriggers) == 0 {
+			st.FiredTriggers = append(st.FiredTriggers, "t_gate")
+		}
+		if err := tx.SaveSwipeState(last.ID, st); err != nil {
+			return err
+		}
+		reqID, err := tx.AddChatRequest(last.ID, "make it tense")
+		if err != nil {
+			return err
+		}
+		if _, err := tx.StoreDraft(last.ID, reqID, "A tense draft.", nil); err != nil {
+			return err
+		}
+		if _, err := tx.SaveMemoryEntries(last.ID, last.ActiveSwipeIndex, []story.NewMemoryEntry{{
+			FirstMessageID: curMsgs[0].ID,
+			LastMessageID:  curMsgs[1].ID,
+			StoryTime:      "Dusk",
+			Place:          "Start",
+			TookPart:       []string{"Hero Ally"},
+			Others:         []string{},
+			WhatHappened:   "Arrived at the gate at dusk.",
+			Position:       0,
+		}}); err != nil {
+			return err
+		}
+		ccIDs, err := tx.SaveCardChanges(last.ID, last.ActiveSwipeIndex, []story.NewCardChange{
+			{
+				Origin:          story.OriginMemoryWriter,
+				SourceMessageID: curMsgs[1].ID,
+				TargetKind:      story.CardCharacter,
+				TargetID:        "hero_ally",
+				TargetName:      "Hero Ally",
+				Field:           story.FieldRole,
+				ReplacedText:    "Loyal companion.",
+				NewText:         "Sworn shield.",
+			},
+			{
+				Origin:          story.OriginMemoryWriter,
+				SourceMessageID: curMsgs[1].ID,
+				TargetKind:      story.CardCharacter,
+				TargetID:        "hero_ally",
+				TargetName:      "Hero Ally",
+				Field:           story.FieldSecrets,
+				ReplacedText:    "",
+				NewText:         "Undone secret.",
+			},
+		})
+		if err != nil {
+			return err
+		}
+		if err := tx.SetCardChangeUndone(ccIDs[1], true); err != nil {
+			return err
+		}
+		if _, err := tx.SaveHistoryCuts(last.ID, last.ActiveSwipeIndex, []story.NewHistoryCutRecord{{
+			FirstLeftMessageID:  curMsgs[0].ID,
+			LastLeftMessageID:   curMsgs[1].ID,
+			DroppedLoreIDs:      []ident.LoreKey{"l1"},
+			DroppedCharacterIDs: []ident.CharacterID{"hero_ally"},
+		}}); err != nil {
+			return err
+		}
+		if err := tx.SavePlayerChanges(story.NewPlayerChange{
+			TargetKind: story.CardPersona,
+			Field:      story.FieldSecrets,
+			NewText:    "Carries a hidden silver key.",
+		}); err != nil {
+			return err
+		}
+		return tx.SetDock(story.Dock{Offered: []string{"Inspect the lock", "Call out"}})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return gid
+}
+
+// [docs/specs/games.md] SCENARIO: 61
+func TestGameExportReturnsZipWithNoSecretsOrLLMMessages(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	w := seedWorld("export_world", "Export World", world.ModeInteractiveFiction, world.PerspectiveSecond)
+	w.Triggers = []world.Trigger{{
+		Key:       "t_gate",
+		RoomID:    "start",
+		Narration: &world.TriggerNarration{Name: "Bell", Direction: "Bell rings."},
+	}}
+	w.Lorebook = world.Lorebook{
+		Entries: []world.LoreEntry{{Key: "l1", Name: "Gate", Text: "Iron gate.", Mode: world.LoadAlwaysOn}},
+	}
+	w.Objectives = []world.Objective{{Key: "o1", Direction: "Open gate.", DoneWhen: "Gate opened."}}
+
+	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
+		s.Personas = []world.Persona{
+			{Key: "free_hero", WorldKey: "", CardSheet: world.CardSheet{Name: "Free Hero"}},
+		}
+		s.Presets[0].AllowedModes = append(s.Presets[0].AllowedModes, world.ModeInteractiveFiction)
+		s.DefaultSettings.ModeDefaults[world.ModeInteractiveFiction] = s.DefaultSettings.ModeDefaults[world.ModeNovel]
+	})
+
+	const secretAPIKey = "test-credential-sentinel-value"
+	const secretPrompt = "SECRET_LLM_PROMPT_SENTINEL"
+	const secretReply = "SECRET_LLM_REPLY_SENTINEL"
+
+	cfg, err := a.Store.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Connections[0].APIKey = secretAPIKey
+	if err := a.Store.SaveSettings(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	gid := seedRichGameForExport(t, a, "export_world", "free_hero")
+	if _, err := a.Store.RecordCall(ctx, story.LLMMessage{
+		GameID:         &gid,
+		Role:           failure.Narrator,
+		Kind:           story.CallNarration,
+		ConnectionName: "c1",
+		Provider:       "Mock",
+		Model:          "m",
+		RawRequest:     []byte(`{"secret":"` + secretPrompt + `"}`),
+		RawResponse:    []byte(`{"reply":"` + secretReply + `"}`),
+		ParsedText:     secretReply,
+		Error:          secretPrompt,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := a.Get(fmt.Sprintf("/games/%d/export", gid))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /games/%d/export = %d: %s", gid, rec.Code, rec.Body)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/zip" {
+		t.Fatalf("Content-Type = %q, want application/zip", ct)
+	}
+	if cd := rec.Header().Get("Content-Disposition"); !strings.Contains(cd, ".zip") {
+		t.Fatalf("Content-Disposition = %q", cd)
+	}
+
+	rawZip := rec.Body.Bytes()
+	for _, needle := range []string{secretAPIKey, secretPrompt, secretReply} {
+		if bytes.Contains(rawZip, []byte(needle)) {
+			t.Fatalf("raw exported zip bytes contain secret %q", needle)
+		}
+	}
+
+	entries := zipEntriesMap(t, rawZip)
+	for _, required := range []string{
+		"format.json",
+		"game.json",
+		"presets.json",
+		"worlds/export_world/world.json",
+		"worlds/export_world/map.json",
+		"worlds/export_world/triggers.json",
+		"worlds/export_world/lorebook.json",
+		"worlds/export_world/objectives.json",
+		"characters/export_world/hero_ally.json",
+		"personas/free_hero.json",
+	} {
+		if _, ok := entries[required]; !ok {
+			t.Errorf("exported zip missing %q", required)
+		}
+	}
+	for name, content := range entries {
+		if name == "settings.json" || name == "llm_messages.json" {
+			t.Errorf("exported zip must not contain %q", name)
+		}
+		for _, needle := range []string{secretAPIKey, secretPrompt, secretReply} {
+			if bytes.Contains(content, []byte(needle)) {
+				t.Errorf("unpacked zip entry %q contains secret %q", name, needle)
+			}
+		}
+	}
+}
+
+// [docs/specs/games.md] SCENARIO: 62
+func TestGameExportRefusesWith409WhileJobHoldsGame(t *testing.T) {
+	t.Parallel()
+	w := seedWorld("busy_world", "Busy World", world.ModeNovel, world.PerspectiveThird)
+	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
+		s.Personas = []world.Persona{{Key: "wp", WorldKey: "busy_world", CardSheet: world.CardSheet{Name: "Hero"}}}
+	})
+	gid, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "busy_world", PersonaKey: "wp"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Game = gid
+
+	release := a.Held("look around", mock.Reply{Text: "Still writing."})
+	defer release()
+
+	rec := a.Get(fmt.Sprintf("/games/%d/export", gid))
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("GET /games/%d/export while busy = %d, want 409: %s", gid, rec.Code, rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), "The Game is busy, so the Game was not exported.") ||
+		!strings.Contains(rec.Body.String(), "Still thinking...") {
+		t.Fatalf("409 body = %q", rec.Body.String())
+	}
+}
+
+// [docs/specs/games.md] SCENARIO: 63
+func TestGameExportUnknownGameAnswers404(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.NoGame())
+	rec := a.Get("/games/999999/export")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("GET /games/999999/export = %d, want 404: %s", rec.Code, rec.Body)
+	}
+}
+
+// [docs/specs/games.md] SCENARIO: 64
+func TestGameImportOnFreshInstallPreservesAllStateAndSendsIdenticalPrompt(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	w := seedWorld("rich_world", "Rich World", world.ModeInteractiveFiction, world.PerspectiveSecond)
+	w.StoryFrame = "Mystery frame"
+	w.WritingStyle = "Crisp prose"
+	w.Triggers = []world.Trigger{{
+		Key:       "t_gate",
+		RoomID:    "start",
+		Narration: &world.TriggerNarration{Name: "Bell", Direction: "Bell rings."},
+	}}
+	w.Lorebook = world.Lorebook{
+		Entries: []world.LoreEntry{{Key: "l1", Name: "Bell", Text: "Old bronze bell.", Mode: world.LoadAlwaysOn}},
+	}
+	w.Objectives = []world.Objective{{Key: "o1", Direction: "Inspect the bell.", DoneWhen: "Bell inspected."}}
+
+	src := appWithSingleWorld(t, w, func(s *ports.Shipped) {
+		s.Personas = []world.Persona{
+			{Key: "free_hero", WorldKey: "", CardSheet: world.CardSheet{Name: "Free Hero"}},
+		}
+		s.Presets[0].AllowedModes = append(s.Presets[0].AllowedModes, world.ModeInteractiveFiction)
+		s.DefaultSettings.ModeDefaults[world.ModeInteractiveFiction] = s.DefaultSettings.ModeDefaults[world.ModeNovel]
+	})
+	srcGID := seedRichGameForExport(t, src, "rich_world", "free_hero")
+
+	expRec := src.Get(fmt.Sprintf("/games/%d/export", srcGID))
+	if expRec.Code != http.StatusOK {
+		t.Fatalf("export = %d: %s", expRec.Code, expRec.Body)
+	}
+
+	placeholderWorld := seedWorld("placeholder_dst", "Placeholder", world.ModeNovel, world.PerspectiveThird)
+	dst := harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds = []world.World{placeholderWorld}
+		s.Characters = nil
+		s.Personas = []world.Persona{{Key: "placeholder_hero", CardSheet: world.CardSheet{Name: "Placeholder"}}}
+	}))
+	if _, err := dst.Games.Create(ctx, games.CreateRequest{WorldKey: "placeholder_dst", PersonaKey: "placeholder_hero"}); err != nil {
+		t.Fatal(err)
+	}
+	impRec := dst.Do(buildGameImportRequest(t, "rich_game.zip", expRec.Body.Bytes(), true))
+	if impRec.Code != http.StatusOK {
+		t.Fatalf("POST /games/import = %d: %s", impRec.Code, impRec.Body)
+	}
+	xGame := impRec.Header().Get("X-Game")
+	if xGame == "" {
+		t.Fatal("missing X-Game header on POST /games/import")
+	}
+	dstGID := activeGame(t, dst)
+	if fmt.Sprint(dstGID) != xGame {
+		t.Fatalf("active game = %d, want X-Game %s", dstGID, xGame)
+	}
+	dst.Game = dstGID
+
+	srcFileRec, err := src.Store.GameFileRecords(ctx, srcGID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dstFileRec, err := dst.Store.GameFileRecords(ctx, dstGID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dstFileRec.Story) != len(srcFileRec.Story) {
+		t.Fatalf("story length = %d, want %d", len(dstFileRec.Story), len(srcFileRec.Story))
+	}
+	if len(dstFileRec.RewriteChats) != len(srcFileRec.RewriteChats) ||
+		len(dstFileRec.MemoryEntries) != len(srcFileRec.MemoryEntries) ||
+		len(dstFileRec.CardChanges) != len(srcFileRec.CardChanges) ||
+		len(dstFileRec.HistoryCuts) != len(srcFileRec.HistoryCuts) ||
+		len(dstFileRec.PlayerChanges) != len(srcFileRec.PlayerChanges) {
+		t.Fatalf("counts differ: chats=%d/%d mem=%d/%d cc=%d/%d cuts=%d/%d pc=%d/%d",
+			len(dstFileRec.RewriteChats), len(srcFileRec.RewriteChats),
+			len(dstFileRec.MemoryEntries), len(srcFileRec.MemoryEntries),
+			len(dstFileRec.CardChanges), len(srcFileRec.CardChanges),
+			len(dstFileRec.HistoryCuts), len(srcFileRec.HistoryCuts),
+			len(dstFileRec.PlayerChanges), len(srcFileRec.PlayerChanges))
+	}
+	if !dstFileRec.Story[1].Swipes[0].Edited {
+		t.Fatalf("expected edited swipe flag to survive import")
+	}
+	if !dstFileRec.CardChanges[1].Undone || dstFileRec.CardChanges[0].Undone {
+		t.Fatalf("card change undone flags = [%v, %v], want [false, true]", dstFileRec.CardChanges[0].Undone, dstFileRec.CardChanges[1].Undone)
+	}
+	if !reflect.DeepEqual(dstFileRec.Dock, srcFileRec.Dock) {
+		t.Fatalf("dock = %+v, want %+v", dstFileRec.Dock, srcFileRec.Dock)
+	}
+	if dstFileRec.Game.DisplayName != srcFileRec.Game.DisplayName || !reflect.DeepEqual(dstFileRec.Game.Settings, srcFileRec.Game.Settings) {
+		t.Fatalf("game settings mismatch: got %+v, want %+v", dstFileRec.Game.Settings, srcFileRec.Game.Settings)
+	}
+
+	if dstGID == srcGID {
+		t.Fatalf("expected dstGID (%d) != srcGID (%d)", dstGID, srcGID)
+	}
+	srcBefore := len(src.Model.Requests())
+	srcBeforeRec, _ := src.Store.GameRecords(ctx, srcGID)
+	src.Model.Queue("narration", mock.Reply{Text: "Next step."})
+	src.Run("examine the brass lock")
+	srcAfter := src.Model.Requests()[srcBefore:]
+	srcAfterRec, _ := src.Store.GameRecords(ctx, srcGID)
+	srcAfterCalls := srcAfterRec.LLMMessages[len(srcBeforeRec.LLMMessages):]
+
+	dstBefore := len(dst.Model.Requests())
+	dstBeforeRec, _ := dst.Store.GameRecords(ctx, dstGID)
+	dst.Model.Queue("narration", mock.Reply{Text: "Next step."})
+	dst.Run("examine the brass lock")
+	dstAfter := dst.Model.Requests()[dstBefore:]
+	dstAfterRec, _ := dst.Store.GameRecords(ctx, dstGID)
+	dstAfterCalls := dstAfterRec.LLMMessages[len(dstBeforeRec.LLMMessages):]
+
+	if len(srcAfter) == 0 || len(srcAfter) != len(dstAfter) {
+		t.Fatalf("model call count mismatch: src=%d dst=%d", len(srcAfter), len(dstAfter))
+	}
+	sortReqs := func(reqs []ports.ModelRequest) []ports.ModelRequest {
+		out := slices.Clone(reqs)
+		slices.SortStableFunc(out, func(a, b ports.ModelRequest) int { return strings.Compare(a.Purpose, b.Purpose) })
+		return out
+	}
+	srcAfter = sortReqs(srcAfter)
+	dstAfter = sortReqs(dstAfter)
+	for i := range srcAfter {
+		reqSrc := srcAfter[i]
+		reqDst := dstAfter[i]
+		reqSrc.GameID = 0
+		reqDst.GameID = 0
+		bSrc, _ := json.Marshal(reqSrc)
+		bDst, _ := json.Marshal(reqDst)
+		if !bytes.Equal(bSrc, bDst) {
+			t.Fatalf("prompt %d (%s) differs between original and imported Game:\nsrc: %s\ndst: %s", i, reqSrc.Purpose, bSrc, bDst)
+		}
+	}
+	if len(srcAfterCalls) == 0 || len(srcAfterCalls) != len(dstAfterCalls) {
+		t.Fatalf("LLM call count mismatch: src=%d dst=%d", len(srcAfterCalls), len(dstAfterCalls))
+	}
+	sortCalls := func(calls []story.LLMMessage) []story.LLMMessage {
+		out := slices.Clone(calls)
+		slices.SortStableFunc(out, func(a, b story.LLMMessage) int { return strings.Compare(string(a.Kind), string(b.Kind)) })
+		return out
+	}
+	srcAfterCalls = sortCalls(srcAfterCalls)
+	dstAfterCalls = sortCalls(dstAfterCalls)
+	for i := range srcAfterCalls {
+		if !bytes.Equal(srcAfterCalls[i].RawRequest, dstAfterCalls[i].RawRequest) {
+			t.Fatalf("LLMMessage %d (%s) RawRequest differs:\nsrc: %s\ndst: %s",
+				i, srcAfterCalls[i].Kind, srcAfterCalls[i].RawRequest, dstAfterCalls[i].RawRequest)
+		}
+	}
+}
+
+// [docs/specs/games.md] SCENARIO: 65
+func TestGameImportDeduplicatesIdenticalAndCopiesDifferingWithoutOverwrite(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	w := seedWorld("dedup_world", "Dedup World", world.ModeNovel, world.PerspectiveThird)
+	w.DefaultRoomImage = "data/images/room_banner.png"
+	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
+		s.Personas = []world.Persona{
+			{Key: "wp_dedup", WorldKey: "dedup_world", CardSheet: world.CardSheet{Name: "World Hero", Description: "Original"}},
+		}
+	})
+	if err := os.WriteFile(filepath.Join(a.DataDirs[0], "images", "room_banner.png"), testPNGBytes, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Store.SavePreset(ctx, preset.Preset{
+		ID:           "custom_dedup",
+		Name:         "Custom Dedup",
+		Type:         preset.System,
+		Role:         "Original role.",
+		AllowedModes: []world.NarratorMode{world.ModeNovel},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	srcGID, err := a.Games.Create(ctx, games.CreateRequest{
+		WorldKey:   "dedup_world",
+		PersonaKey: "wp_dedup",
+		Settings: &story.GameSettings{
+			NarratorMode: world.ModeNovel,
+			Perspective:  world.PerspectiveThird,
+			Tense:        world.TensePast,
+			Presets: settings.ModePresetBundle{
+				System:         "custom_dedup",
+				Quantifier:     "quantifier_default",
+				ObjectiveCheck: "objective_check_default",
+				Impersonate:    "impersonate_default",
+				Options:        "options_default",
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	expRec := a.Get(fmt.Sprintf("/games/%d/export", srcGID))
+	if expRec.Code != http.StatusOK {
+		t.Fatalf("export = %d: %s", expRec.Code, expRec.Body)
+	}
+
+	beforeImgs, err := a.Store.ListImageHashes(ctx)
+	if err != nil || len(beforeImgs) != 0 {
+		t.Fatalf("before ListImageHashes = (%v, %v), want empty", beforeImgs, err)
+	}
+
+	impSame := a.Do(buildGameImportRequest(t, "same.zip", expRec.Body.Bytes(), true))
+	if impSame.Code != http.StatusOK {
+		t.Fatalf("import same = %d: %s", impSame.Code, impSame.Body)
+	}
+	afterImgs, err := a.Store.ListImageHashes(ctx)
+	if err != nil || len(afterImgs) != 0 {
+		t.Fatalf("reusing shipped World inserted orphaned images: %v (err=%v)", afterImgs, err)
+	}
+	sameID := activeGame(t, a)
+	sameGame, err := a.Store.Game(ctx, sameID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sameGame.WorldKey != "dedup_world" || sameGame.PersonaKey != "wp_dedup" || sameGame.Settings.Presets.System != "custom_dedup" {
+		t.Fatalf("identical records were not reused: %+v", sameGame)
+	}
+	if ws, _ := a.Store.Worlds(ctx); len(ws) != 1 {
+		t.Fatalf("expected 1 World after identical import, got %d", len(ws))
+	}
+
+	editedW := w.WorldMeta
+	editedW.Description = "Modified in target"
+	if err := a.Store.UpdateWorld(ctx, "dedup_world", func(stored *world.World) error {
+		stored.WorldMeta = editedW
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Store.SavePreset(ctx, preset.Preset{
+		ID:           "custom_dedup",
+		Name:         "Custom Dedup",
+		Type:         preset.System,
+		Role:         "Modified role in target.",
+		AllowedModes: []world.NarratorMode{world.ModeNovel},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	impDiff := a.Do(buildGameImportRequest(t, "diff.zip", expRec.Body.Bytes(), true))
+	if impDiff.Code != http.StatusOK {
+		t.Fatalf("import diff = %d: %s", impDiff.Code, impDiff.Body)
+	}
+	diffID := activeGame(t, a)
+	diffGame, err := a.Store.Game(ctx, diffID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diffGame.WorldKey == "dedup_world" || diffGame.PersonaKey == "wp_dedup" || diffGame.Settings.Presets.System == "custom_dedup" {
+		t.Fatalf("differing records were overwritten/reused instead of copied: %+v", diffGame)
+	}
+
+	gotExistingW, _ := a.Store.World(ctx, "dedup_world")
+	if gotExistingW.Description != "Modified in target" {
+		t.Fatalf("existing World modified: %+v", gotExistingW)
+	}
+	gotExistingPreset, _ := a.Store.Preset(ctx, "custom_dedup")
+	if gotExistingPreset.Role != "Modified role in target." {
+		t.Fatalf("existing Preset modified: %+v", gotExistingPreset)
+	}
+	gotCopiedW, err := a.Store.World(ctx, diffGame.WorldKey)
+	if err != nil || gotCopiedW.Description != "Seeded description of Dedup World" {
+		t.Fatalf("copied World = (%+v, %v), want original description", gotCopiedW, err)
+	}
+	gotCopiedPreset, err := a.Store.Preset(ctx, diffGame.Settings.Presets.System)
+	if err != nil || gotCopiedPreset.Role != "Original role." {
+		t.Fatalf("copied Preset = (%+v, %v), want Original role.", gotCopiedPreset, err)
+	}
+}
+
+// [docs/specs/games.md] SCENARIO: 66
+func TestGameImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w := seedWorld("safe_world", "Safe World", world.ModeNovel, world.PerspectiveThird)
+	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
+		s.Personas = []world.Persona{{Key: "wp", WorldKey: "safe_world", CardSheet: world.CardSheet{Name: "Hero"}}}
+	})
+
+	worldZipRec := a.Get("/worlds/safe_world/export")
+	if worldZipRec.Code != http.StatusOK {
+		t.Fatalf("world export = %d", worldZipRec.Code)
+	}
+
+	makeZip := func(entries map[string]string) []byte {
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		for name, content := range entries {
+			f, err := zw.Create(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.Write([]byte(content)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+
+	validFmt := `{"format_version":1,"format_kind":"game"}`
+	validW := `{"id":"x","name":"X","description":"D","narrator_mode":"novel","narrative_perspective":"third","narrative_tense":"past","default_room_image":"data/images/evil.png"}`
+	validG := `{"world_key":"x","persona_key":"p","name":"g","display_name":"G","settings":{"narrator_mode":"novel","perspective":"third","tense":"past","presets":{}},"dock":{"offered":[]},"messages":[{"source_id":1,"kind":"opening_narration","active_swipe_index":0,"swipes":[{"index":0,"text":"Hi","state":{"current_room_id":"start","added_rooms":{},"characters_present":[],"encounters":{},"fired_triggers":[],"loaded_entries":{"characters":{},"lore":{}},"objectives":{}}}]}],"player_changes":[]}`
+
+	var bombBuf bytes.Buffer
+	zwBomb := zip.NewWriter(&bombBuf)
+	for i := range 15 {
+		if _, err := zwBomb.CreateRaw(&zip.FileHeader{
+			Name:               fmt.Sprintf("images/b%d.png", i),
+			UncompressedSize64: 9 * 1024 * 1024,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zwBomb.Close(); err != nil {
+		t.Fatal(err)
+	}
+	bombZip := bombBuf.Bytes()
+
+	buildOversizedUnknownLen := func() *http.Request {
+		var head bytes.Buffer
+		mw := multipart.NewWriter(&head)
+		if _, err := mw.CreateFormField("other"); err != nil {
+			t.Fatal(err)
+		}
+		chunk := make([]byte, 1024*1024)
+		body := []io.Reader{&head}
+		for range games.MaxGameFileBytes/len(chunk) + 1 {
+			body = append(body, bytes.NewReader(chunk))
+		}
+		req := httptest.NewRequest("POST", "/games/import", io.MultiReader(body...))
+		req.ContentLength = -1
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		return req
+	}
+
+	cases := []struct {
+		name        string
+		req         *http.Request
+		wantStatus  int
+		wantMessage string
+	}{
+		{"missing file", buildGameImportRequest(t, "", nil, false), http.StatusBadRequest, "Choose a Game file"},
+		{"non-zip", buildGameImportRequest(t, "bad.zip", []byte("not a zip"), true), http.StatusBadRequest, "not a valid zip"},
+		{"damaged zip", buildGameImportRequest(t, "bad.zip", append([]byte("PK\x03\x04"), bytes.Repeat([]byte{0xff}, 32)...), true), http.StatusBadRequest, "not a valid zip"},
+		{"world file zip", buildGameImportRequest(t, "world.zip", worldZipRec.Body.Bytes(), true), http.StatusBadRequest, "not a Game file"},
+		{"missing format.json", buildGameImportRequest(t, "no_fmt.zip", makeZip(map[string]string{"worlds/x/world.json": validW, "game.json": validG}), true), http.StatusBadRequest, "missing format.json"},
+		{"newer format version", buildGameImportRequest(t, "v99.zip", makeZip(map[string]string{"format.json": `{"format_version":99,"format_kind":"game"}`, "worlds/x/world.json": validW, "game.json": validG}), true), http.StatusBadRequest, "format version 99"},
+		{"missing game.json", buildGameImportRequest(t, "no_game.zip", makeZip(map[string]string{"format.json": validFmt, "worlds/x/world.json": validW}), true), http.StatusBadRequest, "missing game.json"},
+		{"path traversal", buildGameImportRequest(t, "trav.zip", makeZip(map[string]string{"format.json": validFmt, "worlds/x/world.json": validW, "game.json": validG, "../escape.txt": "bad"}), true), http.StatusBadRequest, "unsafe path"},
+		{"settings.json forbidden", buildGameImportRequest(t, "settings.zip", makeZip(map[string]string{"format.json": validFmt, "worlds/x/world.json": validW, "game.json": validG, "settings.json": "{}"}), true), http.StatusBadRequest, "settings"},
+		{"llm_messages.json forbidden", buildGameImportRequest(t, "llm.zip", makeZip(map[string]string{"format.json": validFmt, "worlds/x/world.json": validW, "game.json": validG, "llm_messages.json": "[]"}), true), http.StatusBadRequest, "LLM messages"},
+		{"invalid image bytes", buildGameImportRequest(t, "bad_img.zip", makeZip(map[string]string{"format.json": validFmt, "worlds/x/world.json": validW, "game.json": validG, "images/evil.png": "not-png"}), true), http.StatusBadRequest, "PNG, JPEG or WebP"},
+		{"oversized unpacked zip bomb", buildGameImportRequest(t, "bomb.zip", bombZip, true), http.StatusBadRequest, "unpacked Game file exceeds"},
+		{
+			name: "upload that states an oversized length",
+			req: func() *http.Request {
+				req := buildGameImportRequest(t, "huge.zip", []byte("a"), true)
+				req.ContentLength = games.MaxGameFileBytes + 128*1024
+				return req
+			}(),
+			wantStatus:  http.StatusRequestEntityTooLarge,
+			wantMessage: "larger than",
+		},
+		{"oversized upload of unknown length", buildOversizedUnknownLen(), http.StatusRequestEntityTooLarge, "larger than"},
+	}
+
+	beforeGames, _ := a.Store.ListAllGameIDs(ctx)
+	beforeWorlds, _ := a.Store.Worlds(ctx)
+	beforePersonas, _ := a.Store.Personas(ctx)
+	beforePresets, _ := a.Store.Presets(ctx)
+	beforeImages, _ := a.Store.ListImageHashes(ctx)
+
+	for _, tc := range cases {
+		rec := a.Do(tc.req)
+		if rec.Code != tc.wantStatus {
+			t.Errorf("%s: status = %d, want %d; body=%s", tc.name, rec.Code, tc.wantStatus, rec.Body)
+		}
+		if !strings.Contains(rec.Body.String(), tc.wantMessage) {
+			t.Errorf("%s: body %q missing %q", tc.name, rec.Body.String(), tc.wantMessage)
+		}
+	}
+
+	afterGames, _ := a.Store.ListAllGameIDs(ctx)
+	afterWorlds, _ := a.Store.Worlds(ctx)
+	afterPersonas, _ := a.Store.Personas(ctx)
+	afterPresets, _ := a.Store.Presets(ctx)
+	afterImages, _ := a.Store.ListImageHashes(ctx)
+	if !reflect.DeepEqual(afterGames, beforeGames) || !reflect.DeepEqual(afterWorlds, beforeWorlds) ||
+		!reflect.DeepEqual(afterPersonas, beforePersonas) || !reflect.DeepEqual(afterPresets, beforePresets) ||
+		!reflect.DeepEqual(afterImages, beforeImages) {
+		t.Fatalf("hostile game imports mutated store state")
+	}
+}
+
+// [docs/specs/games.md] SCENARIO: 67
+func TestGameImportDialogFormRenders(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.NoGame())
+	rec := a.Get("/fragment/games/import")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /fragment/games/import = %d: %s", rec.Code, rec.Body)
+	}
+	body := rec.Body.String()
+	contains(t, body, `data-dialog-form`, `Import Game`, `hx-post="/games/import"`, `name="game_file"`)
+}

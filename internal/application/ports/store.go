@@ -36,99 +36,96 @@ type Shipped struct {
 
 type Options struct {
 	Shipped Shipped
-	// OnCommit runs once after each committed Store write returned after Open succeeds. Nil is a no-op.
+	// Runs once after each committed Store write after Open succeeds; nil is a no-op.
 	OnCommit func()
-	// Clock supplies UTC timestamps. Nil defaults to a clock returning time.Now().UTC().
+	// Runs before OnCommit after committed writes that can change rendered story-log output; nil is a no-op.
+	OnStoryCommit func()
+	// Supplies UTC timestamps; nil defaults to time.Now().UTC().
 	Clock func() time.Time
-	// Log receives database lifecycle events. Nil discards.
-	Log *slog.Logger
+	Log   *slog.Logger
 }
 
-// GameTx performs reads and atomic writes scoped to the single Game named by Store.Update.
-// Returning a non-nil error rolls back every write in the transaction. A callback must not call
-// back into Store.
+// StoryWindowQuery selects a contiguous slice of a Game's Messages ordered oldest-first.
+// When FromID > 0, it selects Messages with ID >= FromID (and ID < BeforeID when BeforeID > 0),
+// taking up to Limit oldest Messages when Limit > 0. When FromID == 0, it selects up to Limit
+// newest Messages (with ID < BeforeID when BeforeID > 0), or all matching Messages when Limit <= 0.
+type StoryWindowQuery struct {
+	FromID   ident.MessageID
+	BeforeID ident.MessageID
+	Limit    int
+}
+
+type StoryWindow struct {
+	Messages   []story.Message
+	Total      int
+	HasEarlier bool
+}
+
+// A callback must not call back into Store (deadlocks SQLite); non-nil error rolls back.
 type GameTx interface {
 	Game() (story.Game, error)
-	// Story reads all Messages of the Game oldest-first, each with its Swipes in index order.
+	// Oldest-first, each Message with its Swipes in index order.
 	Story() ([]story.Message, error)
 	Dock() (story.Dock, error)
-	// RewriteChats reads the Rewrite chat of each Message's active Swipe. A Message whose
-	// active Swipe has no requests is absent.
+	// Active Swipe's Rewrite chat per Message; Messages with no requests are absent.
 	RewriteChats() (map[ident.MessageID]story.RewriteChat, error)
-	// MemoryEntries reads all Memory entries owned by the active Swipes of the Game's Messages.
+	// Active Swipes' Memory entries only.
 	MemoryEntries() ([]story.MemoryEntry, error)
+	// Active Swipes' Card changes only.
+	CardChanges() ([]story.CardChange, error)
+	// Active Swipes' History-cut records only.
+	HistoryCuts() ([]story.HistoryCutRecord, error)
+	PlayerChanges() ([]story.PlayerChange, error)
 
-	// SaveText appends one or more Messages (each with one Swipe indexed 0) atomically and bumps
-	// UpdatedAt. If any entry is a Narration, event Narration or opening Narration, it empties
-	// the dock.
+	// Bumps UpdatedAt, and empties the dock if any entry is a Narration, event, or opening.
 	SaveText(entries ...story.NewMessage) ([]ident.MessageID, error)
-	// AddSwipe appends the next contiguous Swipe to msgID (which must be the last Message),
-	// makes it active, bumps UpdatedAt, and empties the dock for Narration, event Narration or
-	// opening Narration Messages. Returns the new Swipe index.
+	// msgID must be the last Message; makes the new Swipe active, bumps UpdatedAt, and empties the dock for Narration kinds.
 	AddSwipe(msgID ident.MessageID, swipe story.NewSwipe) (int, error)
-	// AddEvent appends an event Narration Message with one Swipe, empties the dock and bumps
-	// UpdatedAt.
+	// Empties the dock and bumps UpdatedAt.
 	AddEvent(msg story.NewMessage) (ident.MessageID, error)
-	// SaveSwipeState replaces the active Swipe's SwipeState on msgID and bumps UpdatedAt. Returns
-	// ErrNotFound if msgID does not belong to this Game.
+	// Targets the active Swipe on msgID, bumps UpdatedAt, and returns ErrNotFound if foreign.
 	SaveSwipeState(msgID ident.MessageID, state story.SwipeState) error
-	// EditMessage updates the active Swipe's text on any Message of this Game and bumps UpdatedAt.
+	// Updates the active Swipe's text on any Message of this Game and bumps UpdatedAt.
 	EditMessage(msgID ident.MessageID, text string) error
-	// SwitchSwipe sets the active Swipe on the last Message, empties the dock, clears the Game's
-	// failure line and bumps UpdatedAt.
+	// Last Message only; empties the dock, clears the failure line, and bumps UpdatedAt.
 	SwitchSwipe(msgID ident.MessageID, swipeIndex int) error
-	// DeleteLast deletes the last Message, the Rewrite chats of all its Swipes, and its cascaded
-	// Swipes, Memory entries and Card changes, empties the dock, clears the failure line and
-	// bumps UpdatedAt. Refuses with ErrCannotDeleteOpening if only one Message exists.
+	// Cascades Swipes, all Swipes' Rewrite chats, Memory entries, and Card changes; empties dock, clears failure, bumps UpdatedAt.
+	// Returns ErrCannotDeleteOpening if only one Message exists.
 	DeleteLast() error
-	// SetFailure writes or clears (when nil) the Game's failure line.
 	SetFailure(line *failure.Failure) error
 	SetDock(dock story.Dock) error
-	// UpdateGameSettings trims displayName, updates Display name and Game settings, and bumps
-	// UpdatedAt.
+	// Trims displayName and bumps UpdatedAt.
 	UpdateGameSettings(displayName string, settings story.GameSettings) error
 
-	// AddChatRequest appends a player Rewrite request (creating the Rewrite chat if needed) with
-	// ShownDraft set to -1.
+	// Creates the Rewrite chat if needed with ShownDraft = -1.
 	AddChatRequest(msgID ident.MessageID, text string) (ident.RequestID, error)
-	// StoreDraft appends an unused Draft to reqID of the active Swipe's Rewrite chat on msgID,
-	// makes it the request's shown Draft, and does not bump UpdatedAt.
-	StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string) (ident.DraftID, error)
-	// ShowDraft selects draftIndex on the last Rewrite request of the active Swipe's chat on
-	// msgID.
+	// Makes the new Draft the request's shown Draft without bumping UpdatedAt.
+	StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string, llmMessageID *int64) (ident.DraftID, error)
 	ShowDraft(msgID ident.MessageID, reqID ident.RequestID, draftIndex int) error
-	// UseDraft promotes an unused Draft of the active Swipe's chat on the last Message into a new
-	// active Swipe with an empty chat (copying the prior active Swipe's EventRecord, directions,
-	// SwipeState, and the Memory entries and Card changes that story.KeptByDraft keeps), marks
-	// the Draft used on the old Swipe, empties the dock for Narration kinds, and bumps
-	// UpdatedAt. Returns the new Swipe index.
+	// Promotes Draft to a new active Swipe (copying EventRecord, directions, SwipeState, and story.KeptByDraft records),
+	// marks it used, empties the dock for Narration kinds, and bumps UpdatedAt.
 	UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, error)
-	// RemoveChatRequest removes reqID and every later request of the active Swipe's chat on
-	// msgID, with their Drafts. Returns ErrNotFound if reqID is not in that chat. Clear chat is
-	// this method with the first request. Does not bump UpdatedAt.
+	// Removes reqID and all later requests (Clear chat passes the first); returns ErrNotFound if absent; does not bump UpdatedAt.
 	RemoveChatRequest(msgID ident.MessageID, reqID ident.RequestID) error
 
-	// Memory entries are immutable.
 	SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries []story.NewMemoryEntry) ([]ident.MemoryEntryID, error)
 	SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []story.NewCardChange) ([]ident.CardChangeID, error)
-	// The Card change has no owning Swipe.
-	SaveManualCardChange(change story.NewCardChange) (ident.CardChangeID, error)
+	SaveHistoryCuts(msgID ident.MessageID, swipeIndex int, cuts []story.NewHistoryCutRecord) ([]ident.HistoryCutID, error)
+	// Applies only to Card changes on an active Swipe.
+	SetCardChangeUndone(id ident.CardChangeID, undone bool) error
+	// Upserts per (card, field[, partner]) with CreatedAt = Clock().UTC().
+	SavePlayerChanges(changes ...story.NewPlayerChange) error
 }
 
 // All methods are safe for concurrent use.
 type Store interface {
-	// Close releases the database handles and, for file-backed SQLite, the exclusive OS file lock.
 	Close() error
 
-	// Update runs fn inside one atomic transaction scoped to gameID.
 	Update(ctx context.Context, gameID ident.GameID, fn func(GameTx) error) error
 
-	// Worlds, Characters, Personas and Presets resolve user copies over shipped resources while
-	// hiding tombstoned shipped entries.
 	Worlds(ctx context.Context) ([]world.World, error)
 	World(ctx context.Context, key ident.WorldKey) (world.World, error)
-	// CreateWorld atomically inserts a new World when key is neither tombstoned (ErrKeyReserved)
-	// nor already visible as a shipped or user World (ErrDuplicateName).
+	// Returns ErrKeyReserved if tombstoned, or ErrDuplicateName if already visible.
 	CreateWorld(ctx context.Context, w world.WorldMeta) error
 	// UpdateWorld runs edit on the World, without its Characters, and saves the result, in one
 	// atomic transaction. The first edit of a shipped World stores a user copy of the whole World.
@@ -168,12 +165,16 @@ type Store interface {
 	DeleteGame(ctx context.Context, id ident.GameID) error
 
 	Story(ctx context.Context, id ident.GameID) ([]story.Message, error)
+	StoryWindow(ctx context.Context, id ident.GameID, query StoryWindowQuery) (StoryWindow, error)
+	StoryOutline(ctx context.Context, id ident.GameID) ([]story.OutlineRow, error)
+	ActiveSwipeStates(ctx context.Context, id ident.GameID) ([]story.SwipeState, error)
 	Dock(ctx context.Context, id ident.GameID) (story.Dock, error)
-	// RewriteChats reads the Rewrite chat of each Message's active Swipe. A Message whose active
-	// Swipe has no requests is absent.
+	// Active Swipe's Rewrite chat per Message; Messages with no requests are absent.
 	RewriteChats(ctx context.Context, id ident.GameID) (map[ident.MessageID]story.RewriteChat, error)
 	MemoryEntries(ctx context.Context, id ident.GameID) ([]story.MemoryEntry, error)
 	CardChanges(ctx context.Context, id ident.GameID) ([]story.CardChange, error)
+	HistoryCuts(ctx context.Context, id ident.GameID) ([]story.HistoryCutRecord, error)
+	PlayerChanges(ctx context.Context, id ident.GameID) ([]story.PlayerChange, error)
 
 	RecordCall(ctx context.Context, msg story.LLMMessage) (int64, error)
 	LLMMessage(ctx context.Context, id int64) (story.LLMMessage, error)
@@ -188,8 +189,10 @@ type Store interface {
 	DeleteImage(ctx context.Context, hash string) error
 	ListImageHashes(ctx context.Context) ([]string, error)
 
-	// GameRecords reads everything about one Game in one consistent snapshot, for the export.
 	GameRecords(ctx context.Context, id ident.GameID) (GameRecords, error)
+	GameFileRecords(ctx context.Context, id ident.GameID) (GameFileRecords, error)
+	// Sets the imported Game as the active Game.
+	ImportGame(ctx context.Context, imp GameImport) (ident.GameID, error)
 }
 
 func SanitizePurgedError(errText string, fn func(string) string) string {
@@ -210,17 +213,21 @@ type GameRecords struct {
 	Game    story.Game
 	World   world.World
 	Persona world.Persona
-	// Characters are those of the World, by ID ascending.
+	// World characters, ordered by ID ascending.
 	Characters []world.Character
 	Settings   settings.Settings
-	// Presets are those that the Game names and that still exist.
+	// Named by the Game and still existing.
 	Presets []preset.Preset
 	Story   []story.Message
-	// MemoryEntries are those of every Swipe, by owning Message, Swipe, Position, then ID.
+	// All Swipes, ordered by owning Message, Swipe, Position, then ID.
 	MemoryEntries []story.MemoryEntry
-	// CardChanges are those of every Swipe and those that no Swipe owns, by CreatedAt, then ID.
+	// All Swipes, ordered by CreatedAt, then ID.
 	CardChanges []story.CardChange
-	// LLMMessages are by ID ascending.
+	// All Swipes, ordered by owning Message, Swipe, then ID.
+	HistoryCuts []story.HistoryCutRecord
+	// Ordered by CreatedAt, then ID.
+	PlayerChanges []story.PlayerChange
+	// Ordered by ID ascending.
 	LLMMessages []story.LLMMessage
 }
 
@@ -263,8 +270,7 @@ func (imp WorldImport) Validate() error {
 	return nil
 }
 
-// InitialGame chooses the initial Game when a tab names none, falling back to the newest saved
-// Game when no stored active pointer is set.
+// Falls back to the newest saved Game when no stored active pointer is set.
 func InitialGame(ctx context.Context, s Store) (ident.GameID, bool, error) {
 	id, ok, err := s.ActiveGame(ctx)
 	if err == nil && ok {

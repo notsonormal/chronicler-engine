@@ -1,0 +1,120 @@
+{{define "game-character-form"}}
+<div class="editor-form-container world-form-container game-character-dialog" data-dialog-form>
+<div class="game-card-header">
+<div>
+<h2 id="edit-dialog-title">{{.Name}}</h2>
+<p class="editor-dialog-sub muted">{{if .IsPersona}}Persona{{else}}Character{{end}} · World: {{.WorldName}} · Game: {{.GameDisplayName}}</p>
+</div>
+</div>
+<button type="button" id="game-card-reload" hx-get="{{.ReloadURL}}" hx-target="#edit-dialog-body" hidden></button>
+<form hx-post="{{.SaveAction}}" hx-swap="none" enctype="application/x-www-form-urlencoded" novalidate data-game-character-form data-report-slot="game-character-form">
+<input type="hidden" name="target_kind" value="{{.TargetKind}}" />
+<input type="hidden" name="target_id" value="{{.TargetID}}" />
+{{if .ErrorBanner}}<div class="game-card-conflict-banner" role="alert">{{.ErrorBanner}}</div>{{end}}
+<div class="editor-tabs" role="tablist" aria-label="Card sections">
+<button type="button" class="editor-subtab" id="game-card-tab-btn-card" role="tab" aria-selected="true" aria-controls="game-card-tab-card" data-dialog-tab="card">Card</button>
+<button type="button" class="editor-subtab" id="game-card-tab-btn-rel" role="tab" aria-selected="false" aria-controls="game-card-tab-rel" data-dialog-tab="rel">Relationships</button>
+</div>
+<div class="editor-tabpanel" id="game-card-tab-card" role="tabpanel" aria-labelledby="game-card-tab-btn-card" data-dialog-tabpanel="card">
+{{range .Fields}}
+<div class="game-card-field{{if .HasConflict}} is-conflicted{{end}}" data-game-field="{{.FieldKey}}">
+<div class="game-card-field-head">
+<label class="game-card-field-label" for="{{.InputID}}">{{.Label}}</label>
+{{if .LastEditorLabel}}<span class="game-char-badge game-char-badge-{{.LastEditor}}">{{.LastEditorLabel}}</span>{{end}}
+</div>
+<input type="hidden" name="{{.StartingInputName}}" value="{{.StartingText}}" data-starting-text data-field-key="{{.FieldKey}}" />
+<input type="hidden" name="{{.WorldInputName}}" value="{{.WorldText}}" />
+{{if .HasConflict}}
+<div class="game-card-conflict">
+<div class="game-card-conflict-col">
+<span class="game-card-conflict-title">Current text ({{.ConflictEditorLabel}})</span>
+<div class="game-card-conflict-current">{{if .ConflictCurrentText}}{{.ConflictCurrentText}}{{else}}(empty){{end}}</div>
+</div>
+<div class="game-card-conflict-col">
+<span class="game-card-conflict-title">Your draft</span>
+<textarea id="{{.InputID}}" name="{{.InputName}}" rows="{{.Rows}}" data-field-key="{{.FieldKey}}">{{.DraftText}}</textarea>
+</div>
+</div>
+{{else}}
+<textarea id="{{.InputID}}" name="{{.InputName}}" rows="{{.Rows}}" data-field-key="{{.FieldKey}}">{{.DraftText}}</textarea>
+{{end}}
+{{if .WorldChanged}}<p class="game-card-notice game-card-notice-world">The World's text changed since you edited this. World text: <span class="game-card-quote">{{if .WorldText}}{{.WorldText}}{{else}}(empty){{end}}</span></p>{{end}}
+{{range .SkippedStoryChanges}}<p class="game-card-notice game-card-notice-skipped">A story Card change was skipped because the passage changed: {{.Reason}}</p>{{end}}
+{{if .ShowPrior}}<p class="game-card-prior muted">Before: <span class="game-card-quote">{{if .PriorText}}{{.PriorText}}{{else}}(empty){{end}}</span></p>{{end}}
+{{if or .CanResetToWorld .LatestAppliedID .UndoneStoryChanges}}
+<div class="game-card-field-actions">
+{{if .LatestAppliedID}}<button type="button" class="btn-cyan" hx-post="{{$.CardChangeAction}}" hx-vals="{{.UndoVals}}" hx-swap="none" data-card-action-reload data-action-field-key="{{.FieldKey}}">Undo</button>{{end}}
+{{$fieldKey := .FieldKey}}{{if .UndoneStoryChanges}}{{with index .UndoneStoryChanges 0}}<button type="button" class="btn-cyan" hx-post="{{$.CardChangeAction}}" hx-vals="{{.RedoVals}}" hx-swap="none" data-card-action-reload data-action-field-key="{{$fieldKey}}">Redo</button>{{end}}{{end}}
+{{if .CanResetToWorld}}<button type="button" class="btn-cyan" hx-post="{{$.ResetAction}}" hx-vals="{{.ResetVals}}" hx-swap="none" data-card-action-reload data-action-field-key="{{.FieldKey}}">Use the World's text</button>{{end}}
+</div>
+{{end}}
+</div>
+{{end}}
+</div>
+<div class="editor-tabpanel" id="game-card-tab-rel" role="tabpanel" aria-labelledby="game-card-tab-btn-rel" data-dialog-tabpanel="rel" hidden>
+<div class="rel-section" data-rel-editor data-game-rel-editor>
+<div class="rel-section-head">
+<h3>Relationships</h3>
+<button type="button" class="btn-cyan" data-rel-add{{if not .PartnerOptions}} disabled{{end}}>Add relationship</button>
+</div>
+<input type="hidden" name="relationships_json" value="{{.RelationshipsJSON}}" data-rel-json />
+<template data-rel-row-template>
+<div class="rel-row" data-rel-row>
+<select data-rel-with aria-label="Related Character or Persona">
+<option value="">Choose Character or Persona…</option>
+{{range .PartnerOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
+</select>
+<textarea rows="2" data-rel-text aria-label="Relationship description" placeholder="How they treat or know this person"></textarea>
+<button type="button" class="btn-danger" data-rel-remove>Remove</button>
+</div>
+</template>
+<div class="rel-rows" data-rel-rows>
+{{range .Relationships}}
+<div class="rel-row game-rel-row{{if .HasConflict}} is-conflicted{{end}}" data-rel-row{{if not .IsNewRelationship}} data-existing-rel data-has-starting-world{{end}} data-partner-kind="{{.PartnerKind}}" data-partner-id="{{.PartnerID}}" data-starting-text="{{.StartingText}}" data-starting-world-text="{{.WorldText}}" data-game-field="{{.FieldKey}}">
+<div class="game-rel-head">
+<span class="game-rel-partner"><strong>{{.PartnerName}}</strong> <span class="muted">({{.PartnerLabel}})</span></span>
+<span class="game-card-field-badges">
+{{if .LastEditorLabel}}<span class="game-char-badge game-char-badge-{{.LastEditor}}">{{.LastEditorLabel}}</span>{{end}}
+</span>
+</div>
+<div class="game-rel-body">
+{{if .HasConflict}}
+<div class="game-card-conflict">
+<div class="game-card-conflict-col">
+<span class="game-card-conflict-title">Current text ({{.ConflictEditorLabel}})</span>
+<div class="game-card-conflict-current">{{if .ConflictCurrentText}}{{.ConflictCurrentText}}{{else}}(empty){{end}}</div>
+</div>
+<div class="game-card-conflict-col">
+<span class="game-card-conflict-title">Your draft</span>
+<textarea rows="2" data-rel-text data-field-key="{{.FieldKey}}" aria-label="Relationship with {{.PartnerName}}" placeholder="Leave blank to remove this relationship in this Game">{{.DraftText}}</textarea>
+</div>
+</div>
+{{else}}
+<textarea rows="2" data-rel-text data-field-key="{{.FieldKey}}" aria-label="Relationship with {{.PartnerName}}" placeholder="Leave blank to remove this relationship in this Game">{{.DraftText}}</textarea>
+{{end}}
+<button type="button" class="btn-danger" data-rel-remove>Remove</button>
+</div>
+{{if .WorldChanged}}<p class="game-card-notice game-card-notice-world">The World's text changed since you edited this. World text: <span class="game-card-quote">{{if .WorldText}}{{.WorldText}}{{else}}(empty){{end}}</span></p>{{end}}
+{{range .SkippedStoryChanges}}<p class="game-card-notice game-card-notice-skipped">A story Card change was skipped because the passage changed: {{.Reason}}</p>{{end}}
+{{if .ShowPrior}}<p class="game-card-prior muted">Before: <span class="game-card-quote">{{if .PriorText}}{{.PriorText}}{{else}}(empty){{end}}</span></p>{{end}}
+{{if or .CanResetToWorld .LatestAppliedID .UndoneStoryChanges}}
+<div class="game-card-field-actions">
+{{if .LatestAppliedID}}<button type="button" class="btn-cyan" hx-post="{{$.CardChangeAction}}" hx-vals="{{.UndoVals}}" hx-swap="none" data-card-action-reload data-action-field-key="{{.FieldKey}}">Undo</button>{{end}}
+{{$fieldKey := .FieldKey}}{{if .UndoneStoryChanges}}{{with index .UndoneStoryChanges 0}}<button type="button" class="btn-cyan" hx-post="{{$.CardChangeAction}}" hx-vals="{{.RedoVals}}" hx-swap="none" data-card-action-reload data-action-field-key="{{$fieldKey}}">Redo</button>{{end}}{{end}}
+{{if .CanResetToWorld}}<button type="button" class="btn-cyan" hx-post="{{$.ResetAction}}" hx-vals="{{.ResetVals}}" hx-swap="none" data-card-action-reload data-action-field-key="{{.FieldKey}}">Use the World's text</button>{{end}}
+</div>
+{{end}}
+</div>
+{{end}}
+</div>
+<p class="muted rel-empty-hint" data-rel-empty{{if .Relationships}} hidden{{end}}>No relationships yet. Click Add relationship to add one.</p>
+</div>
+</div>
+<div class="inline-error-slot" data-error-slot="game-character-form" hidden></div>
+<div class="form-actions">
+<button type="submit" class="btn-primary">Save</button>
+<button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>
+</form>
+</div>
+{{end}}

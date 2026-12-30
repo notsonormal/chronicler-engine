@@ -521,3 +521,65 @@ func TestFullPromptNamesEveryPartAndSumsCharacters(t *testing.T) {
 		}
 	})
 }
+
+func TestStripPartFraming(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		kind prompt.PartKind
+		in   string
+		want string
+	}{
+		{
+			name: "objective_lore_with_trailing_close",
+			kind: prompt.PartObjectiveLore,
+			in:   "\n\n--- Iron Key ---\nThe iron key opens the cellar.\n</ObjectiveStarted>\n",
+			want: "--- Iron Key ---\nThe iron key opens the cellar.",
+		},
+		{
+			name: "objective_lore_without_trailing_close",
+			kind: prompt.PartObjectiveLore,
+			in:   "--- Iron Key ---\nThe iron key opens the cellar.",
+			want: "--- Iron Key ---\nThe iron key opens the cellar.",
+		},
+		{
+			name: "nudge_with_lead_in",
+			kind: prompt.PartNudge,
+			in:   "<Nudge>\nThe narrator may let the Characters or the world bring this up, and the player may decline it.\nAsk about the lantern.\n</Nudge>\n",
+			want: "Ask about the lantern.",
+		},
+		{
+			name: "objective_with_lead_in",
+			kind: prompt.PartObjective,
+			in:   "<Objective>\nWhere the author wants the story to go next. It has not happened unless the story above shows it.\nFind the cellar.\n</Objective>\n",
+			want: "Find the cellar.",
+		},
+		{
+			name: "loaded_lore_with_header",
+			kind: prompt.PartLoadedLore,
+			in:   "<LoadedLore>\nAdded to the story here:\n--- Relic ---\nOld relic.\n</LoadedLore>\n",
+			want: "--- Relic ---\nOld relic.",
+		},
+		{
+			name: "memory_entry_with_wrappers",
+			kind: prompt.PartMemoryEntry,
+			in:   "<StoryMemory>\n<MemoryEntries>\nPast scenes, oldest first. Each entry records what happened then. A state that an entry describes (a place, a mood, an object, a plan) may have changed since.\n\n[#1-#2] Dawn. Hall. Took part: Amy.\nEntry body.\n</MemoryEntries>\n</StoryMemory>\n",
+			want: "[#1-#2] Dawn. Hall. Took part: Amy.\nEntry body.",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := prompt.StripPartFraming(tc.kind, tc.in); got != tc.want {
+				t.Fatalf("StripPartFraming(%q) = %q, want %q", tc.kind, got, tc.want)
+			}
+		})
+	}
+	withClose := prompt.StripPartFraming(prompt.PartObjectiveLore, "--- Iron Key ---\nThe iron key opens the cellar.\n</ObjectiveStarted>\n")
+	withoutClose := prompt.StripPartFraming(prompt.PartObjectiveLore, "--- Iron Key ---\nThe iron key opens the cellar.")
+	if withClose != withoutClose {
+		t.Fatalf("PartObjectiveLore with/without close mismatch: %q != %q", withClose, withoutClose)
+	}
+}

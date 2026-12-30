@@ -51,6 +51,16 @@ func Build(rec ports.GameRecords, at time.Time) (GameExport, error) {
 		}
 		activeCards = append(activeCards, ec)
 	}
+	cutBy := map[swipeKey][]HistoryCut{}
+	for _, h := range rec.HistoryCuts {
+		k := swipeKey{h.OwningMessageID, h.OwningSwipeIndex}
+		cutBy[k] = append(cutBy[k], HistoryCut{
+			ID: h.ID, GameID: h.GameID, OwningMessageID: h.OwningMessageID, OwningSwipeIndex: h.OwningSwipeIndex,
+			FirstLeftMessageID: h.FirstLeftMessageID, LastLeftMessageID: h.LastLeftMessageID,
+			DroppedLoreIDs: list(h.DroppedLoreIDs), DroppedCharacterIDs: list(h.DroppedCharacterIDs),
+			CreatedAt: ts(h.CreatedAt),
+		})
+	}
 
 	ex := GameExport{
 		SchemaVersion: SchemaVersion,
@@ -59,8 +69,12 @@ func Build(rec ports.GameRecords, at time.Time) (GameExport, error) {
 		World:         exportWorld(rec.World, rec.Persona, rec.Characters),
 		Story:         make([]Message, 0, len(rec.Story)),
 		CardChanges:   activeCards,
+		PlayerChanges: make([]PlayerChange, 0, len(rec.PlayerChanges)),
 		LLMMessages:   make([]LLMMessage, 0, len(rec.LLMMessages)),
 		Settings:      exportSettings(rec.Settings, chosenPresets(rec)),
+	}
+	for _, p := range rec.PlayerChanges {
+		ex.PlayerChanges = append(ex.PlayerChanges, exportPlayerChange(p))
 	}
 	for _, m := range rec.Story {
 		em := Message{
@@ -75,6 +89,7 @@ func Build(rec ports.GameRecords, at time.Time) (GameExport, error) {
 				SwipeState:    exportState(s.State),
 				MemoryEntries: list(memBy[k]),
 				CardChanges:   list(cardBy[k]),
+				HistoryCuts:   list(cutBy[k]),
 			}
 			if s.EventRecord != nil {
 				er := EventRecord(*s.EventRecord)
@@ -221,7 +236,7 @@ func exportCard(c story.CardChange) CardChange {
 	out := CardChange{
 		ID: c.ID, GameID: c.GameID, Origin: c.Origin, SourceMessageID: c.SourceMessageID, TargetKind: c.TargetKind,
 		TargetID: c.TargetID, TargetName: c.TargetName, Field: c.Field, PartnerKind: c.PartnerKind, PartnerID: c.PartnerID,
-		PartnerName: c.PartnerName, ReplacedText: c.ReplacedText, NewText: c.NewText, CreatedAt: ts(c.CreatedAt),
+		PartnerName: c.PartnerName, ReplacedText: c.ReplacedText, NewText: c.NewText, Undone: c.Undone, CreatedAt: ts(c.CreatedAt),
 	}
 	if c.OwningMessageID != nil {
 		m := *c.OwningMessageID
@@ -232,6 +247,14 @@ func exportCard(c story.CardChange) CardChange {
 		out.OwningSwipeIndex = &i
 	}
 	return out
+}
+
+func exportPlayerChange(p story.PlayerChange) PlayerChange {
+	return PlayerChange{
+		ID: p.ID, GameID: p.GameID, TargetKind: p.TargetKind, TargetID: p.TargetID, Field: p.Field,
+		PartnerKind: p.PartnerKind, PartnerID: p.PartnerID, UseWorld: p.UseWorld, NewText: p.NewText,
+		WorldText: p.WorldText, CreatedAt: ts(p.CreatedAt),
+	}
 }
 
 func rawJSON(b []byte) (json.RawMessage, error) {

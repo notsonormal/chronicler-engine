@@ -106,6 +106,8 @@ type Swipe struct {
 	Text                 string
 	StartPremise         string
 	Authored             bool
+	Edited               bool
+	LLMMessageID         *int64
 	EventRecord          *EventRecord
 	GuideDirection       string
 	ImpersonateDirection string
@@ -116,6 +118,7 @@ type NewSwipe struct {
 	Text                 string
 	StartPremise         string
 	Authored             bool
+	LLMMessageID         *int64
 	EventRecord          *EventRecord
 	GuideDirection       string
 	ImpersonateDirection string
@@ -147,6 +150,14 @@ type Row struct {
 	State            SwipeState
 	SwipeCount       int
 	ActiveSwipeIndex int
+}
+
+type OutlineRow struct {
+	ID               ident.MessageID
+	Kind             MessageKind
+	ActiveSwipeIndex int
+	EventRecord      *EventRecord
+	State            SwipeState
 }
 
 func Rows(msgs []Message) []Row {

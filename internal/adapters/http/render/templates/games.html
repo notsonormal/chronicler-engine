@@ -1,6 +1,6 @@
 {{define "games-run-badge"}}{{if .}}<span class="run-badge" title="An Autoplay run holds this game"><svg class="icon icon-spin" aria-hidden="true"><use href="#i-loader-circle"/></svg> Autoplay</span>{{end}}{{end}}
 {{define "games-saved-flag"}}<span class="saved-flag game-saved-flag" id="game-row-saved-{{.}}" data-keep="data-saved"></span>{{end}}
-{{define "games-settings-buttons"}}<button type="button" class="btn-cyan" id="game-rename-open-{{.}}" data-select-text hx-get="/fragment/games/{{.}}/settings" hx-target="#edit-dialog-body" hx-swap="innerHTML">Rename</button><button type="button" class="btn-cyan" id="game-settings-open-{{.}}" hx-get="/fragment/games/{{.}}/settings" hx-target="#edit-dialog-body" hx-swap="innerHTML">Settings</button>{{end}}
+{{define "games-settings-buttons"}}<a class="btn-cyan" id="game-export-{{.}}" href="/games/{{.}}/export" download>Export</a><button type="button" class="btn-cyan" id="game-rename-open-{{.}}" data-select-text hx-get="/fragment/games/{{.}}/settings" hx-target="#edit-dialog-body" hx-swap="innerHTML">Rename</button><button type="button" class="btn-cyan" id="game-settings-open-{{.}}" hx-get="/fragment/games/{{.}}/settings" hx-target="#edit-dialog-body" hx-swap="innerHTML">Settings</button>{{end}}
 {{define "games"}}
 <div class="games-section">
 <h2>Active Game</h2>
@@ -21,7 +21,8 @@
 {{end}}</div>
 <div class="games-section new-game-section">
 {{if not .HasWorlds}}<h2>New Game</h2><div class="games-empty">No worlds available. Create a world first.</div>
-{{else}}<button type="button" class="btn-cyan" id="game-new-open" hx-get="/fragment/games/new" hx-target="#edit-dialog-body" hx-swap="innerHTML">New Game</button>
+<div class="games-new-actions"><button type="button" class="btn-cyan" id="game-import-open" hx-get="/fragment/games/import" hx-target="#edit-dialog-body" hx-swap="innerHTML">Import Game</button></div>
+{{else}}<div class="games-new-actions"><button type="button" class="btn-cyan" id="game-new-open" hx-get="/fragment/games/new" hx-target="#edit-dialog-body" hx-swap="innerHTML">New Game</button><button type="button" class="btn-cyan" id="game-import-open" hx-get="/fragment/games/import" hx-target="#edit-dialog-body" hx-swap="innerHTML">Import Game</button></div>
 {{end}}</div>
 <div class="games-section">
 <h2>Saved Games</h2>

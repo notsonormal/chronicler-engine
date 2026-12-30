@@ -76,9 +76,9 @@ func renderStoryMemoryFitParts(
 	entries []story.MemoryEntry,
 	space MemorySpace,
 	postCutFor func(dropped int) ([]Part, int),
-) (storyMemory, postCut []Part, chosenDropped int) {
+) (storyMemory, postCut []Part, chosenDropped, usedTokens int) {
 	if !space.IsSet() {
-		return nil, nil, len(entries)
+		return nil, nil, len(entries), 0
 	}
 	opening := openingText(history)
 	var openingID ident.MessageID
@@ -92,12 +92,15 @@ func renderStoryMemoryFitParts(
 	for dropped := 0; dropped <= len(rendered); dropped++ {
 		postCutParts, extraTokens := postCutFor(dropped)
 		memParts := storyMemoryParts(opening, openingID, entries[dropped:], rendered[dropped:])
-		if combinedLayerTokens(partsText(memParts), partsText(postCutParts))+extraTokens <= space.Tokens() {
-			return memParts, postCutParts, dropped
+		used := combinedLayerTokens(partsText(memParts), partsText(postCutParts)) + extraTokens
+		if used <= space.Tokens() {
+			return memParts, postCutParts, dropped, used
 		}
 	}
-	postCutParts, _ := postCutFor(len(rendered))
-	return storyMemoryParts(opening, openingID, nil, nil), postCutParts, len(rendered)
+	postCutParts, extraTokens := postCutFor(len(rendered))
+	memParts := storyMemoryParts(opening, openingID, nil, nil)
+	used := combinedLayerTokens(partsText(memParts), partsText(postCutParts)) + extraTokens
+	return memParts, postCutParts, len(rendered), used
 }
 
 func openingText(history []HistoryMessage) string {
@@ -127,6 +130,7 @@ func storyMemoryParts(opening string, openingID ident.MessageID, entries []story
 		parts = append(parts, Part{
 			Kind: PartOpening,
 			Item: strconv.FormatInt(int64(openingID), 10),
+			Name: fmt.Sprintf("Opening Narration (#%d)", openingID),
 			Text: text,
 		})
 	}
@@ -149,6 +153,7 @@ func storyMemoryParts(opening string, openingID ident.MessageID, entries []story
 		parts = append(parts, Part{
 			Kind: PartMemoryEntry,
 			Item: memoryEntryItem(entries[i]),
+			Name: fmt.Sprintf("Messages #%d–#%d", entries[i].FirstMessageID, entries[i].LastMessageID),
 			Text: text,
 		})
 	}

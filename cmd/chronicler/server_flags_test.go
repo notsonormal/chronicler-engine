@@ -51,7 +51,6 @@ func TestParseServerFlagsConfigFileAndFlagOverrides(t *testing.T) {
 	noEnv := func(string) (string, bool) { return "", false }
 	var errBuf bytes.Buffer
 
-	// Server config alone provides all values and resolves relative paths against CWD.
 	fromFile, _, err := parseServerFlags([]string{"-config", cfgPath}, noEnv, &errBuf)
 	if err != nil {
 		t.Fatalf("parseServerFlags(-config): %v", err)
@@ -72,10 +71,10 @@ func TestParseServerFlagsConfigFileAndFlagOverrides(t *testing.T) {
 		t.Errorf("StorePrompts = %v, want false", fromFile.StorePrompts)
 	}
 
-	// Explicit flags win over the server config (including empty -world="").
 	overridden, _, err := parseServerFlags([]string{
 		"-config", cfgPath,
 		"-addr", "127.0.0.1:5000",
+		"-storage-mode", "browser",
 		"-data", "/override/data",
 		"-db", "/override/db.sqlite",
 		"-world", "",
@@ -86,6 +85,9 @@ func TestParseServerFlagsConfigFileAndFlagOverrides(t *testing.T) {
 	}
 	if overridden.Addr != "127.0.0.1:5000" {
 		t.Errorf("overridden Addr = %q", overridden.Addr)
+	}
+	if overridden.StorageMode != bootstrap.StorageBrowser {
+		t.Errorf("overridden StorageMode = %q, want %q", overridden.StorageMode, bootstrap.StorageBrowser)
 	}
 	if !slices.Equal(overridden.DataDirs, []string{"/override/data"}) {
 		t.Errorf("overridden DataDirs = %v", overridden.DataDirs)
@@ -148,7 +150,6 @@ func TestParseServerFlagsExtraDataDirs(t *testing.T) {
 
 	var errBuf bytes.Buffer
 
-	// Single extra path appends after default "data".
 	single, _, err := parseServerFlags(nil, envWith(extraA), &errBuf)
 	if err != nil {
 		t.Fatalf("single extra dir: %v", err)
@@ -157,7 +158,6 @@ func TestParseServerFlagsExtraDataDirs(t *testing.T) {
 		t.Errorf("single DataDirs = %v, want [data %s]", single.DataDirs, extraA)
 	}
 
-	// Multiple separator-delimited paths, blank/whitespace entries, and duplicates against defaults/earlier items.
 	multiRaw := strings.Join([]string{
 		"  ",
 		absDefaultData,
@@ -174,7 +174,6 @@ func TestParseServerFlagsExtraDataDirs(t *testing.T) {
 		t.Errorf("multi DataDirs = %v, want [data %s %s]", multi.DataDirs, extraA, extraB)
 	}
 
-	// With -config: deduplicates against config's data_dirs and appends new entries.
 	fromCfg, _, err := parseServerFlags([]string{"-config", cfgPath}, envWith(extraA+sep+extraB), &errBuf)
 	if err != nil {
 		t.Fatalf("config + extra dirs: %v", err)
@@ -183,7 +182,6 @@ func TestParseServerFlagsExtraDataDirs(t *testing.T) {
 		t.Errorf("config + extra DataDirs = %v, want [data %s %s]", fromCfg.DataDirs, extraA, extraB)
 	}
 
-	// With -data overriding -config: deduplicates against -data and appends new entries.
 	overrideBase := filepath.Join(dir, "custom-data")
 	fromData, _, err := parseServerFlags(
 		[]string{"-config", cfgPath, "-data", overrideBase},

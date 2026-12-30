@@ -67,6 +67,14 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 			_, e := tx.SaveCardChanges(msg2, 9, nil)
 			return e
 		}), errtext.ErrNotFound)
+		memstore.WantErr(t, "SaveHistoryCuts bad swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.SaveHistoryCuts(msg2, 9, nil)
+			return e
+		}), errtext.ErrNotFound)
+		memstore.WantErr(t, "SaveHistoryCuts invalid range", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.SaveHistoryCuts(msg2, 1, []story.NewHistoryCutRecord{{FirstLeftMessageID: msg2, LastLeftMessageID: msg1}})
+			return e
+		}), errtext.ErrInvalidInput)
 		memstore.WantOK(t, "empty slices valid target", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			m, e := tx.SaveMemoryEntries(msg2, 1, nil)
 			if e != nil {
@@ -82,10 +90,18 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 			if c != nil {
 				return fmt.Errorf("empty card changes = %v, want nil", c)
 			}
+			h, e := tx.SaveHistoryCuts(msg2, 1, nil)
+			if e != nil {
+				return e
+			}
+			if h != nil {
+				return fmt.Errorf("empty history cuts = %v, want nil", h)
+			}
 			return nil
 		}))
 
-		memstore.WantOK(t, "save memories and card changes", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		var ccID ident.CardChangeID
+		memstore.WantOK(t, "save memories, card changes and player changes", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			if _, e := tx.SaveMemoryEntries(msg2, 0, []story.NewMemoryEntry{{FirstMessageID: msg2, LastMessageID: msg2, WhatHappened: "hidden-inactive", Position: 0}}); e != nil {
 				return e
 			}
@@ -101,19 +117,35 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 			if _, e := tx.SaveCardChanges(msg2, 0, []story.NewCardChange{{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "inactive"}}); e != nil {
 				return e
 			}
-			if _, e := tx.SaveCardChanges(msg2, 1, []story.NewCardChange{{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "active-sw"}}); e != nil {
+			if _, e := tx.SaveHistoryCuts(msg2, 0, []story.NewHistoryCutRecord{{FirstLeftMessageID: msg1, LastLeftMessageID: msg1, DroppedLoreIDs: []ident.LoreKey{"hidden"}}}); e != nil {
 				return e
 			}
-			if _, e := tx.SaveManualCardChange(story.NewCardChange{SourceMessageID: 0, TargetKind: story.CardPersona, TargetID: "hero-alpha", Field: story.FieldSecrets, NewText: "manual-zero"}); e != nil {
+			if _, e := tx.SaveHistoryCuts(msg2, 1, []story.NewHistoryCutRecord{{
+				FirstLeftMessageID: msg1, LastLeftMessageID: msg2,
+				DroppedLoreIDs: []ident.LoreKey{"vault"}, DroppedCharacterIDs: []ident.CharacterID{"aria"},
+			}}); e != nil {
 				return e
 			}
-			_, e := tx.SaveManualCardChange(story.NewCardChange{SourceMessageID: msg2, TargetKind: story.CardPersona, TargetID: "hero-alpha", Field: story.FieldScenario, NewText: "manual-msg2"})
-			return e
+			if _, e := tx.SaveHistoryCuts(msg1, 1, []story.NewHistoryCutRecord{{FirstLeftMessageID: msg1, LastLeftMessageID: msg1}}); e != nil {
+				return e
+			}
+			ids, e := tx.SaveCardChanges(msg2, 1, []story.NewCardChange{{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "active-sw"}})
+			if e != nil {
+				return e
+			}
+			ccID = ids[0]
+			if e := tx.SetCardChangeUndone(ccID, true); e != nil {
+				return e
+			}
+			return tx.SavePlayerChanges(
+				story.NewPlayerChange{TargetKind: story.CardPersona, Field: story.FieldSecrets, NewText: "player-secret", WorldText: "orig-secret"},
+				story.NewPlayerChange{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRelationship, PartnerKind: story.CardPersona, NewText: "trusts hero"},
+			)
 		}))
 
 		gAfter, _ := env.Store.Game(ctx, gid)
 		if !gAfter.UpdatedAt.Equal(gBefore.UpdatedAt) {
-			t.Fatalf("memory/card writes bumped UpdatedAt")
+			t.Fatalf("memory/card/player writes bumped UpdatedAt")
 		}
 		mems, err := env.Store.MemoryEntries(ctx, gid)
 		memstore.WantOK(t, "MemoryEntries", err)
@@ -122,16 +154,64 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 		}
 		ccs, err := env.Store.CardChanges(ctx, gid)
 		memstore.WantOK(t, "CardChanges", err)
-		if len(ccs) != 3 || ccs[0].Origin != story.OriginMemoryWriter || ccs[1].Origin != story.OriginPlayer || ccs[2].Origin != story.OriginPlayer {
+		if len(ccs) != 1 || ccs[0].Origin != story.OriginMemoryWriter || !ccs[0].Undone {
 			t.Fatalf("CardChanges = %+v", ccs)
 		}
+		cuts, err := env.Store.HistoryCuts(ctx, gid)
+		memstore.WantOK(t, "HistoryCuts", err)
+		if len(cuts) != 2 || cuts[0].OwningMessageID != msg1 || cuts[0].DroppedLoreIDs != nil ||
+			cuts[1].OwningMessageID != msg2 || !slices.Equal(cuts[1].DroppedLoreIDs, []ident.LoreKey{"vault"}) ||
+			!slices.Equal(cuts[1].DroppedCharacterIDs, []ident.CharacterID{"aria"}) {
+			t.Fatalf("HistoryCuts order/filter = %+v", cuts)
+		}
+		pcs, err := env.Store.PlayerChanges(ctx, gid)
+		memstore.WantOK(t, "PlayerChanges", err)
+		if len(pcs) != 2 || pcs[0].TargetKind != story.CardPersona || pcs[0].NewText != "player-secret" || pcs[1].Field != story.FieldRelationship {
+			t.Fatalf("PlayerChanges = %+v", pcs)
+		}
+
+		env.Clock.Advance(time.Second)
+		memstore.WantOK(t, "upsert player changes and toggle undone", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			if e := tx.SetCardChangeUndone(ccID, false); e != nil {
+				return e
+			}
+			if e := tx.SavePlayerChanges(
+				story.NewPlayerChange{TargetKind: story.CardPersona, Field: story.FieldSecrets, NewText: ""},
+				story.NewPlayerChange{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRelationship, PartnerKind: story.CardPersona, UseWorld: true},
+			); e != nil {
+				return e
+			}
+			txCards, e := tx.CardChanges()
+			if e != nil {
+				return e
+			}
+			if len(txCards) != 1 || txCards[0].Undone {
+				return fmt.Errorf("tx.CardChanges = %+v", txCards)
+			}
+			txPlayers, e := tx.PlayerChanges()
+			if e != nil {
+				return e
+			}
+			if len(txPlayers) != 2 {
+				return fmt.Errorf("tx.PlayerChanges len = %d", len(txPlayers))
+			}
+			return nil
+		}))
+
+		memstore.WantErr(t, "SetCardChangeUndone missing", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SetCardChangeUndone(9999, true)
+		}), errtext.ErrNotFound)
 
 		memstore.WantOK(t, "DeleteLast", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.DeleteLast()
 		}))
 		ccs, _ = env.Store.CardChanges(ctx, gid)
-		if len(ccs) != 2 || ccs[0].NewText != "manual-zero" || ccs[1].NewText != "manual-msg2" {
-			t.Fatalf("manual card changes did not survive DeleteLast: %+v", ccs)
+		if len(ccs) != 0 {
+			t.Fatalf("owned card changes survived DeleteLast: %+v", ccs)
+		}
+		pcs, _ = env.Store.PlayerChanges(ctx, gid)
+		if len(pcs) != 2 || pcs[0].UseWorld || pcs[0].NewText != "" || !pcs[1].UseWorld {
+			t.Fatalf("player changes after DeleteLast = %+v", pcs)
 		}
 	})
 }
@@ -255,6 +335,57 @@ func testPruneLLMMessages(t *testing.T, design memstore.Design) {
 			t.Fatalf("remaining after prune(0) = %+v, want [%d, %d]", rem, id2, id3)
 		}
 	})
+
+	t.Run("swipe_llm_message_id_survives_prune_and_edit_sets_edited", func(t *testing.T) {
+		forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+			ctx := t.Context()
+			gid, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g-link-prune", DisplayName: "LP", Settings: memstore.SampleGameSettings()})
+			memstore.WantOK(t, "CreateGame", err)
+			callID, err := env.Store.RecordCall(ctx, story.LLMMessage{GameID: memstore.GameIDPtr(gid), Role: failure.Narrator, Kind: story.CallNarration})
+			memstore.WantOK(t, "RecordCall narrator", err)
+			draftCallID, err := env.Store.RecordCall(ctx, story.LLMMessage{GameID: memstore.GameIDPtr(gid), Role: failure.Narrator, Kind: story.CallRewrite})
+			memstore.WantOK(t, "RecordCall rewrite", err)
+			var msgID ident.MessageID
+			var draftID ident.DraftID
+			memstore.WantOK(t, "SaveText + Edit + StoreDraft + UseDraft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+				ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "first", LLMMessageID: &callID}})
+				if e != nil {
+					return e
+				}
+				msgID = ids[0]
+				if e := tx.EditMessage(msgID, "edited"); e != nil {
+					return e
+				}
+				reqID, e := tx.AddChatRequest(msgID, "revise")
+				if e != nil {
+					return e
+				}
+				draftID, e = tx.StoreDraft(msgID, reqID, "draft", &draftCallID)
+				if e != nil {
+					return e
+				}
+				_, e = tx.UseDraft(msgID, draftID)
+				return e
+			}))
+			gOther, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g-link-other", DisplayName: "LO", Settings: memstore.SampleGameSettings()})
+			memstore.WantOK(t, "CreateGame other", err)
+			_, err = env.Store.RecordCall(ctx, story.LLMMessage{GameID: memstore.GameIDPtr(gOther), Role: failure.Narrator, Kind: story.CallNarration})
+			memstore.WantOK(t, "RecordCall newer narrator", err)
+			_, err = env.Store.PruneLLMMessages(ctx, 0)
+			memstore.WantOK(t, "PruneLLMMessages(0)", err)
+			if b.SQLite {
+				env.Reopen(ctx, t)
+			}
+			msgs, err := env.Store.Story(ctx, gid)
+			memstore.WantOK(t, "Story", err)
+			if sw0 := msgs[1].Swipes[0]; sw0.LLMMessageID == nil || *sw0.LLMMessageID != callID || !sw0.Edited {
+				t.Fatalf("swipe 0 = %+v, want LLMMessageID=%d Edited=true", sw0, callID)
+			}
+			if sw1 := msgs[1].Swipes[1]; sw1.LLMMessageID == nil || *sw1.LLMMessageID != draftCallID || sw1.Edited {
+				t.Fatalf("swipe 1 = %+v, want LLMMessageID=%d Edited=false", sw1, draftCallID)
+			}
+		})
+	})
 }
 
 func testPurgeLLMPrompts(t *testing.T, design memstore.Design) {
@@ -285,6 +416,10 @@ func testPurgeLLMPrompts(t *testing.T, design memstore.Design) {
 			RawResponse:       []byte(`{"choices":[{"message":{"content":"` + respSentinel + `"}}]}`),
 			ParsedText:        parseSentinel,
 			UnpromptedEntries: []string{`{"kind":"lore","key":"k1","name":"K1"}`},
+			PromptParts: []story.PromptPartSpan{
+				{Kind: "player_input", Item: "", Name: "Player Input", MessageIndex: 0, Length: 12, Tokens: 3},
+			},
+			SingleUserMessage: true,
 		})
 		memstore.WantOK(t, "RecordCall ok", err)
 		id2, err := env.Store.RecordCall(ctx, story.LLMMessage{
@@ -308,7 +443,6 @@ func testPurgeLLMPrompts(t *testing.T, design memstore.Design) {
 			[]byte(errSentinel),
 		}
 		if b.SQLite {
-			// Positive baseline: confirm sentinels actually exist on disk (.db or -wal) before purge.
 			var beforeBytes []byte
 			for _, suffix := range []string{"", "-wal"} {
 				data, readErr := os.ReadFile(env.Path + suffix)
@@ -346,7 +480,8 @@ func testPurgeLLMPrompts(t *testing.T, design memstore.Design) {
 		}
 		if all[0].ID != id1 || all[0].RawRequest != nil || all[0].RawResponse != nil || all[0].ParsedText != "" ||
 			all[0].ConnectionName != "Main" || all[0].Provider != "OpenRouter" || all[0].Model != "deepseek" ||
-			all[0].DurationMS != 420 || len(all[0].UnpromptedEntries) != 1 {
+			all[0].DurationMS != 420 || len(all[0].UnpromptedEntries) != 1 ||
+			len(all[0].PromptParts) != 1 || all[0].PromptParts[0].Name != "Player Input" || !all[0].SingleUserMessage {
 			t.Fatalf("purged row 0 = %+v", all[0])
 		}
 		if all[1].ID != id2 || all[1].RawRequest != nil || all[1].RawResponse != nil || all[1].ParsedText != "" ||
@@ -360,7 +495,6 @@ func testPurgeLLMPrompts(t *testing.T, design memstore.Design) {
 		}
 
 		if b.SQLite {
-			// Scan raw bytes of the .db file and its -wal/-shm sidecars BEFORE closing (and after).
 			for _, suffix := range []string{"", "-wal", "-shm"} {
 				data, readErr := os.ReadFile(env.Path + suffix)
 				if readErr != nil {

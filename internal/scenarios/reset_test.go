@@ -292,3 +292,34 @@ func TestResettingOneTabLeavesAnotherTabIntactAndOldGameGone(t *testing.T) {
 		t.Fatalf("stale action on reset g1 = %d, want 409: %s", stale.Code, stale.Body.String())
 	}
 }
+
+// [docs/specs/reset.md] SCENARIO: 10
+func TestResetKeepsPlayerChanges(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.WithSeed(twoCharactersSeed))
+
+	if rec := a.Post("/game/characters/save", url.Values{
+		"target_kind":             {"character"},
+		"target_id":               {"ann"},
+		"scenario":                {"Player Ann scenario kept across reset."},
+		"starting_scenario":       {"World Ann scenario."},
+		"starting_world_scenario": {"World Ann scenario."},
+	}); rec.Code != 200 {
+		t.Fatalf("save player change = %d %s", rec.Code, rec.Body)
+	}
+	if rec := a.Post("/reset", nil); rec.Code != 200 {
+		t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
+	}
+	a.Game = activeGame(t, a)
+
+	card := a.Get("/fragment/game/characters/ann").Body.String()
+	contains(t, card, "Player Ann scenario kept across reset.", "Changed by you")
+
+	seen := len(a.Model.Requests())
+	a.Model.Queue("narration", mock.Reply{Text: "Reset narration."})
+	a.Run("look")
+	txt := promptText(ofKind(t, a.Model.Requests()[seen:], "narration"))
+	if !strings.Contains(txt, "Player Ann scenario kept across reset.") {
+		t.Fatalf("prompt after reset missing kept player change:\n%s", txt)
+	}
+}

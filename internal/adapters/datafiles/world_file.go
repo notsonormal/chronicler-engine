@@ -22,16 +22,13 @@ import (
 )
 
 type formatFile struct {
-	FormatVersion int `json:"format_version"`
+	FormatVersion int    `json:"format_version"`
+	FormatKind    string `json:"format_kind,omitempty"`
 }
 
 type WorldFileCodec struct{}
 
 func (WorldFileCodec) EncodeWorldFile(wf catalogue.WorldFile) ([]byte, error) {
-	key := string(wf.World.Key)
-	if !world.IsValidWorldFolderName(key) {
-		return nil, fmt.Errorf("%w: invalid world key %q for export", errtext.ErrInvalidInput, key)
-	}
 	version := wf.FormatVersion
 	if version == 0 {
 		version = catalogue.WorldFileFormatVersion
@@ -42,6 +39,20 @@ func (WorldFileCodec) EncodeWorldFile(wf catalogue.WorldFile) ([]byte, error) {
 
 	if err := writeZipJSON(zw, "format.json", formatFile{FormatVersion: version}); err != nil {
 		return nil, err
+	}
+	if err := encodeWorldZipEntries(zw, wf); err != nil {
+		return nil, err
+	}
+	if err := zw.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func encodeWorldZipEntries(zw *zip.Writer, wf catalogue.WorldFile) error {
+	key := string(wf.World.Key)
+	if !world.IsValidWorldFolderName(key) {
+		return fmt.Errorf("%w: invalid world key %q for export", errtext.ErrInvalidInput, key)
 	}
 
 	w := wf.World.Clone()
@@ -60,7 +71,7 @@ func (WorldFileCodec) EncodeWorldFile(wf catalogue.WorldFile) ([]byte, error) {
 		CharactersDir: key,
 	}
 	if err := writeZipJSON(zw, path.Join("worlds", key, "world.json"), m); err != nil {
-		return nil, err
+		return err
 	}
 
 	worldMap := w.Map.Clone()
@@ -78,17 +89,17 @@ func (WorldFileCodec) EncodeWorldFile(wf catalogue.WorldFile) ([]byte, error) {
 		}
 	}
 	if err := writeZipJSON(zw, path.Join("worlds", key, "map.json"), mapFile{Overworld: worldMap}); err != nil {
-		return nil, err
+		return err
 	}
 
 	if err := writeZipJSON(zw, path.Join("worlds", key, "triggers.json"), encodeTriggerDTOs(w.Triggers)); err != nil {
-		return nil, err
+		return err
 	}
 	if err := writeZipJSON(zw, path.Join("worlds", key, "lorebook.json"), encodeLorebookDTO(w.Lorebook)); err != nil {
-		return nil, err
+		return err
 	}
 	if err := writeZipJSON(zw, path.Join("worlds", key, "objectives.json"), encodeObjectiveDTOs(w.Objectives)); err != nil {
-		return nil, err
+		return err
 	}
 
 	chars := make([]world.Character, len(wf.Characters))
@@ -101,7 +112,7 @@ func (WorldFileCodec) EncodeWorldFile(wf catalogue.WorldFile) ([]byte, error) {
 	sort.Slice(chars, func(i, j int) bool { return chars[i].ID < chars[j].ID })
 	for _, c := range chars {
 		if err := writeZipJSON(zw, path.Join("characters", key, string(c.ID)+".json"), c); err != nil {
-			return nil, err
+			return err
 		}
 	}
 
@@ -115,7 +126,7 @@ func (WorldFileCodec) EncodeWorldFile(wf catalogue.WorldFile) ([]byte, error) {
 	sort.Slice(personas, func(i, j int) bool { return personas[i].Key < personas[j].Key })
 	for _, p := range personas {
 		if err := writeZipJSON(zw, path.Join("personas", key, string(p.Key)+".json"), p.CardSheet); err != nil {
-			return nil, err
+			return err
 		}
 	}
 
@@ -126,91 +137,29 @@ func (WorldFileCodec) EncodeWorldFile(wf catalogue.WorldFile) ([]byte, error) {
 	sort.Strings(imagePaths)
 	for _, p := range imagePaths {
 		if err := writeZipBytes(zw, p, wf.Images[p]); err != nil {
-			return nil, err
+			return err
 		}
 	}
-
-	if err := zw.Close(); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
+	return nil
 }
 
 func (WorldFileCodec) DecodeWorldFile(raw []byte) (catalogue.WorldFile, error) {
-	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	memFS, err := readZipToMapFS(raw, catalogue.MaxWorldZipEntries, catalogue.MaxWorldUnpackedBytes, func(name string) int {
+		if strings.HasPrefix(name, "images/") {
+			return catalogue.MaxPortraitBytes
+		}
+		return catalogue.MaxWorldJSONEntryBytes
+	}, "World file")
 	if err != nil {
-		return catalogue.WorldFile{}, invalidWorldFile("not a valid zip")
-	}
-	if len(zr.File) == 0 {
-		return catalogue.WorldFile{}, invalidWorldFile("the zip is empty")
-	}
-	if len(zr.File) > catalogue.MaxWorldZipEntries {
-		return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("the zip has too many files (maximum %d)", catalogue.MaxWorldZipEntries))
+		return catalogue.WorldFile{}, err
 	}
 
-	memFS := fstest.MapFS{}
-	seen := make(map[string]bool, len(zr.File))
-	totalUnpacked := 0
-
-	for _, f := range zr.File {
-		if f.Mode()&fs.ModeSymlink != 0 {
-			return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("unsafe link entry %q in World file", f.Name))
-		}
-		isDir := f.FileInfo().IsDir() || strings.HasSuffix(f.Name, "/")
-		cleanName, ok := safeZipEntryPath(f.Name, isDir)
-		if !ok {
-			return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("unsafe path %q in World file", f.Name))
-		}
-		if isDir {
-			continue
-		}
-		if seen[cleanName] {
-			return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("duplicate file %q in World file", cleanName))
-		}
-		seen[cleanName] = true
-
-		entryMax := catalogue.MaxWorldJSONEntryBytes
-		if strings.HasPrefix(cleanName, "images/") {
-			entryMax = catalogue.MaxPortraitBytes
-		}
-		remaining := catalogue.MaxWorldUnpackedBytes - totalUnpacked
-		if f.UncompressedSize64 > uint64(entryMax) {
-			return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("file %q exceeds the %d MB entry limit", cleanName, entryMax/(1024*1024)))
-		}
-		if f.UncompressedSize64 > uint64(remaining) {
-			return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("unpacked World file exceeds the %d MB size limit", catalogue.MaxWorldUnpackedBytes/(1024*1024)))
-		}
-
-		limit := min(entryMax, remaining)
-		rc, err := f.Open()
-		if err != nil {
-			return catalogue.WorldFile{}, invalidWorldFile("the zip is damaged")
-		}
-		data, readErr := io.ReadAll(io.LimitReader(rc, int64(limit)+1))
-		closeErr := rc.Close()
-		if readErr != nil || closeErr != nil {
-			return catalogue.WorldFile{}, invalidWorldFile("the zip is damaged")
-		}
-		if len(data) > limit {
-			if len(data) > entryMax {
-				return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("file %q exceeds the %d MB entry limit", cleanName, entryMax/(1024*1024)))
-			}
-			return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("unpacked World file exceeds the %d MB size limit", catalogue.MaxWorldUnpackedBytes/(1024*1024)))
-		}
-		totalUnpacked += len(data)
-		memFS[cleanName] = &fstest.MapFile{Data: data}
-	}
-
-	fmtRaw, err := fs.ReadFile(memFS, "format.json")
+	fmtInfo, err := readFormatInfo(memFS)
 	if err != nil {
-		return catalogue.WorldFile{}, invalidWorldFile("missing format.json")
+		return catalogue.WorldFile{}, err
 	}
-	var fmtInfo formatFile
-	if err := json.Unmarshal(fmtRaw, &fmtInfo); err != nil {
-		return catalogue.WorldFile{}, invalidWorldFile("invalid format.json")
-	}
-	if fmtInfo.FormatVersion <= 0 {
-		return catalogue.WorldFile{}, invalidWorldFile("invalid format version in format.json")
+	if fmtInfo.FormatKind != "" && fmtInfo.FormatKind != "world" {
+		return catalogue.WorldFile{}, invalidWorldFile("this file is not a World file")
 	}
 	if fmtInfo.FormatVersion != catalogue.WorldFileFormatVersion {
 		return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf(
@@ -219,16 +168,9 @@ func (WorldFileCodec) DecodeWorldFile(raw []byte) (catalogue.WorldFile, error) {
 		))
 	}
 
-	worldKeys, err := subdirs(memFS, "worlds")
-	if err != nil || len(worldKeys) == 0 {
-		return catalogue.WorldFile{}, invalidWorldFile("missing worlds/ folder")
-	}
-	if len(worldKeys) != 1 {
-		return catalogue.WorldFile{}, invalidWorldFile("the World file must contain exactly one World")
-	}
-	worldKey := worldKeys[0]
-	if !world.IsValidWorldFolderName(worldKey) {
-		return catalogue.WorldFile{}, invalidWorldFile(fmt.Sprintf("World key %q is not valid", worldKey))
+	worldKey, err := extractSingleWorldKey(memFS, "World file")
+	if err != nil {
+		return catalogue.WorldFile{}, err
 	}
 	if err := validateWorldFileLayout(memFS, worldKey); err != nil {
 		return catalogue.WorldFile{}, err
@@ -242,22 +184,134 @@ func (WorldFileCodec) DecodeWorldFile(raw []byte) (catalogue.WorldFile, error) {
 		return catalogue.WorldFile{}, invalidWorldFile("the World file must contain exactly one World")
 	}
 
+	return catalogue.WorldFile{
+		FormatVersion: fmtInfo.FormatVersion,
+		World:         shipped.Worlds[0],
+		Characters:    shipped.Characters,
+		Personas:      shipped.Personas,
+		Images:        collectZipImages(memFS),
+	}, nil
+}
+
+func readZipToMapFS(
+	raw []byte,
+	maxEntries int,
+	maxUnpacked int,
+	entryLimit func(string) int,
+	fileLabel string,
+) (fstest.MapFS, error) {
+	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		return nil, invalidWorldFile("not a valid zip")
+	}
+	if len(zr.File) == 0 {
+		return nil, invalidWorldFile("the zip is empty")
+	}
+	if len(zr.File) > maxEntries {
+		return nil, invalidWorldFile(fmt.Sprintf("the zip has too many files (maximum %d)", maxEntries))
+	}
+
+	entries, err := checkZipEntries(zr.File, maxUnpacked, entryLimit, fileLabel)
+	if err != nil {
+		return nil, err
+	}
+	memFS := fstest.MapFS{}
+	for _, f := range entries {
+		data, err := unpackZipEntry(f)
+		if err != nil {
+			return nil, invalidWorldFile("the zip is damaged")
+		}
+		memFS[f.Name] = &fstest.MapFile{Data: data}
+	}
+	return memFS, nil
+}
+
+// checkZipEntries runs before any entry is unpacked, so refusing a hostile zip costs no memory.
+func checkZipEntries(files []*zip.File, maxUnpacked int, entryLimit func(string) int, fileLabel string) ([]*zip.File, error) {
+	entries := make([]*zip.File, 0, len(files))
+	seen := make(map[string]bool, len(files))
+	var totalUnpacked uint64
+	for _, f := range files {
+		if f.Mode()&fs.ModeSymlink != 0 {
+			return nil, invalidWorldFile(fmt.Sprintf("unsafe link entry %q in %s", f.Name, fileLabel))
+		}
+		isDir := f.FileInfo().IsDir() || strings.HasSuffix(f.Name, "/")
+		if !isSafeZipEntryPath(f.Name, isDir) {
+			return nil, invalidWorldFile(fmt.Sprintf("unsafe path %q in %s", f.Name, fileLabel))
+		}
+		if isDir {
+			continue
+		}
+		if seen[f.Name] {
+			return nil, invalidWorldFile(fmt.Sprintf("duplicate file %q in %s", f.Name, fileLabel))
+		}
+		seen[f.Name] = true
+
+		entryMax := entryLimit(f.Name)
+		if f.UncompressedSize64 > uint64(entryMax) {
+			return nil, invalidWorldFile(fmt.Sprintf("file %q exceeds the %d MB entry limit", f.Name, entryMax/(1024*1024)))
+		}
+		totalUnpacked += f.UncompressedSize64
+		if totalUnpacked > uint64(maxUnpacked) {
+			return nil, invalidWorldFile(fmt.Sprintf("unpacked %s exceeds the %d MB size limit", fileLabel, maxUnpacked/(1024*1024)))
+		}
+		entries = append(entries, f)
+	}
+	return entries, nil
+}
+
+// unpackZipEntry needs no size limit of its own: archive/zip fails an entry that unpacks to more
+// than its listed size.
+func unpackZipEntry(f *zip.File) ([]byte, error) {
+	rc, err := f.Open()
+	if err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(rc)
+	return data, errors.Join(err, rc.Close())
+}
+
+func readFormatInfo(memFS fstest.MapFS) (formatFile, error) {
+	fmtRaw, err := fs.ReadFile(memFS, "format.json")
+	if err != nil {
+		return formatFile{}, invalidWorldFile("missing format.json")
+	}
+	var fmtInfo formatFile
+	if err := json.Unmarshal(fmtRaw, &fmtInfo); err != nil {
+		return formatFile{}, invalidWorldFile("invalid format.json")
+	}
+	if fmtInfo.FormatVersion <= 0 {
+		return formatFile{}, invalidWorldFile("invalid format version in format.json")
+	}
+	return fmtInfo, nil
+}
+
+func extractSingleWorldKey(memFS fstest.MapFS, fileLabel string) (string, error) {
+	worldKeys, err := subdirs(memFS, "worlds")
+	if err != nil || len(worldKeys) == 0 {
+		return "", invalidWorldFile("missing worlds/ folder")
+	}
+	if len(worldKeys) != 1 {
+		return "", invalidWorldFile(fmt.Sprintf("the %s must contain exactly one World", fileLabel))
+	}
+	worldKey := worldKeys[0]
+	if !world.IsValidWorldFolderName(worldKey) {
+		return "", invalidWorldFile(fmt.Sprintf("World key %q is not valid", worldKey))
+	}
+	return worldKey, nil
+}
+
+func collectZipImages(memFS fstest.MapFS) map[string][]byte {
 	images := map[string][]byte{}
 	for name, mf := range memFS {
 		if strings.HasPrefix(name, "images/") {
 			images[name] = mf.Data
 		}
 	}
-	return catalogue.WorldFile{
-		FormatVersion: fmtInfo.FormatVersion,
-		World:         shipped.Worlds[0],
-		Characters:    shipped.Characters,
-		Personas:      shipped.Personas,
-		Images:        images,
-	}, nil
+	return images
 }
 
-func validateWorldFileLayout(memFS fstest.MapFS, worldKey string) error {
+func validateWorldManifest(memFS fstest.MapFS, worldKey string) error {
 	var m manifest
 	if err := readJSON(memFS, path.Join("worlds", worldKey, "world.json"), &m); err != nil {
 		return invalidWorldFile(fmt.Sprintf("missing or invalid worlds/%s/world.json", worldKey))
@@ -270,6 +324,13 @@ func validateWorldFileLayout(memFS fstest.MapFS, worldKey string) error {
 	}
 	if m.CharactersDir != "" && m.CharactersDir != worldKey {
 		return invalidWorldFile(fmt.Sprintf("characters_dir %q does not match World key %q", m.CharactersDir, worldKey))
+	}
+	return nil
+}
+
+func validateWorldFileLayout(memFS fstest.MapFS, worldKey string) error {
+	if err := validateWorldManifest(memFS, worldKey); err != nil {
+		return err
 	}
 	for name := range memFS {
 		switch {
@@ -284,32 +345,31 @@ func validateWorldFileLayout(memFS fstest.MapFS, worldKey string) error {
 			return invalidWorldFile("a World file cannot include Characters of another World")
 		case name == "settings.json" || strings.HasPrefix(name, "prompt_presets/"):
 			return invalidWorldFile("a World file cannot include settings or prompt presets")
+		case name == "game.json" || name == "presets.json":
+			return invalidWorldFile("this file is not a World file")
 		}
 	}
 	return nil
 }
 
-func safeZipEntryPath(name string, isDir bool) (string, bool) {
+func isSafeZipEntryPath(name string, isDir bool) bool {
 	if name == "" || strings.HasPrefix(name, "/") || strings.ContainsRune(name, '\\') ||
 		strings.ContainsRune(name, '\x00') || strings.Contains(name, "//") {
-		return "", false
+		return false
 	}
 	trimmed := name
 	if isDir {
 		trimmed = strings.TrimSuffix(trimmed, "/")
 		if trimmed == "" {
-			return "", false
+			return false
 		}
 	}
 	for _, seg := range strings.Split(trimmed, "/") {
 		if seg == "" || seg == "." || seg == ".." {
-			return "", false
+			return false
 		}
 	}
-	if !fs.ValidPath(trimmed) {
-		return "", false
-	}
-	return trimmed, true
+	return fs.ValidPath(trimmed)
 }
 
 func invalidWorldFile(msg string) error {

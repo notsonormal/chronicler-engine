@@ -27,6 +27,10 @@ func (g *stubGuard) HoldGameCreate(fn func() (jobspec.GameID, error)) (jobspec.G
 	return fn()
 }
 
+func (g *stubGuard) HoldGameExport(_ jobspec.GameID, fn func() error) (bool, error) {
+	return false, fn()
+}
+
 func setupLife(t *testing.T) (*games.Service, ports.Store, *stubGuard) {
 	t.Helper()
 	shipped := memstore.SampleShipped()

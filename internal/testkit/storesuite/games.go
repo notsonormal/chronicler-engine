@@ -265,7 +265,6 @@ func testNewGameLoadsNamedEntries(t *testing.T, design memstore.Design) {
 func testListSavedGames(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		// Empty result returns Page 1 with non-nil Items.
 		empty, err := env.Store.ListSavedGames(ctx, nil, 5, 0)
 		memstore.WantOK(t, "ListSavedGames empty", err)
 		if empty.Total != 0 || empty.Page != 1 || empty.PageSize != story.SavedGamesPageSize || empty.Items == nil || len(empty.Items) != 0 {
@@ -276,7 +275,6 @@ func testListSavedGames(t *testing.T, design memstore.Design) {
 		t1 := env.Clock.Now()
 		g1, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g1", DisplayName: "G1", Settings: gs})
 		memstore.WantOK(t, "g1", err)
-		// g2 and g3 share UpdatedAt, to test the ID descending tie-break.
 		env.Clock.Set(t1.Add(time.Minute))
 		g2, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g2", DisplayName: "G2", Settings: gs})
 		memstore.WantOK(t, "g2", err)
@@ -286,26 +284,22 @@ func testListSavedGames(t *testing.T, design memstore.Design) {
 		g4, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g4", DisplayName: "G4", Settings: gs})
 		memstore.WantOK(t, "g4", err)
 
-		// Excluding g4 leaves order [g3, g2, g1].
 		page1, err := env.Store.ListSavedGames(ctx, &g4, 0, 2)
 		memstore.WantOK(t, "page1", err)
 		if page1.Total != 3 || page1.Page != 1 || page1.PageSize != 2 || len(page1.Items) != 2 ||
 			page1.Items[0].ID != g3 || page1.Items[1].ID != g2 {
 			t.Fatalf("page1 = %+v (want [%d,%d])", page1, g3, g2)
 		}
-		// Past-end page clamps to last page.
 		pageLast, err := env.Store.ListSavedGames(ctx, &g4, 99, 2)
 		memstore.WantOK(t, "pageLast", err)
 		if pageLast.Page != 2 || len(pageLast.Items) != 1 || pageLast.Items[0].ID != g1 {
 			t.Fatalf("pageLast = %+v (want [%d])", pageLast, g1)
 		}
-		// nil exclude lists all 4 games starting with g4.
 		allPage, err := env.Store.ListSavedGames(ctx, nil, 1, 10)
 		memstore.WantOK(t, "allPage", err)
 		if allPage.Total != 4 || len(allPage.Items) != 4 || allPage.Items[0].ID != g4 {
 			t.Fatalf("allPage = %+v (want first %d)", allPage, g4)
 		}
-		// Story mutation bumps g1 UpdatedAt so g1 moves to front of page 1.
 		env.Clock.Set(t1.Add(5 * time.Minute))
 		memstore.WantOK(t, "bump g1", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
 			_, e := tx.SaveText(story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "hi"}})
@@ -344,13 +338,19 @@ func testResetGame(t *testing.T, design memstore.Design) {
 			if e != nil {
 				return e
 			}
-			if _, e = tx.StoreDraft(ids[0], reqID, "draft"); e != nil {
+			if _, e = tx.StoreDraft(ids[0], reqID, "draft", nil); e != nil {
 				return e
 			}
 			if _, e = tx.SaveMemoryEntries(ids[0], 0, []story.NewMemoryEntry{{FirstMessageID: ids[0], LastMessageID: ids[0], WhatHappened: "m"}}); e != nil {
 				return e
 			}
-			if _, e = tx.SaveManualCardChange(story.NewCardChange{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "x"}); e != nil {
+			if _, e = tx.SaveCardChanges(ids[0], 0, []story.NewCardChange{{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "x"}}); e != nil {
+				return e
+			}
+			if e = tx.SavePlayerChanges(story.NewPlayerChange{
+				TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldDescription,
+				NewText: "player role", WorldText: "Archivist of the keep",
+			}); e != nil {
 				return e
 			}
 			return tx.SetDock(story.Dock{Offered: []string{"go"}})
@@ -384,7 +384,6 @@ func testResetGame(t *testing.T, design memstore.Design) {
 		if !ok || active != otherID {
 			t.Fatalf("active after non-active reset = (%d,%v), want (%d,true)", active, ok, otherID)
 		}
-		// Resetting the active Game updates ActiveGame to the reset copy.
 		resetActiveID, err := env.Store.ResetGame(ctx, otherID, "active-reset")
 		memstore.WantOK(t, "ResetGame active", err)
 		active, ok, err = env.Store.ActiveGame(ctx)
@@ -417,6 +416,11 @@ func testResetGame(t *testing.T, design memstore.Design) {
 		if len(ccs) != 0 {
 			t.Fatalf("expected empty card changes: %+v", ccs)
 		}
+		pcs, err := env.Store.PlayerChanges(ctx, newID)
+		memstore.WantOK(t, "PlayerChanges new", err)
+		if len(pcs) != 1 || pcs[0].NewText != "player role" || pcs[0].GameID != newID {
+			t.Fatalf("expected copied player changes on reset: %+v", pcs)
+		}
 		msgs, err := env.Store.ListLLMMessages(ctx, memstore.GameIDPtr(newID), 10)
 		memstore.WantOK(t, "ListLLMMessages new", err)
 		if len(msgs) != 1 || msgs[0].ID != llmID || msgs[0].GameID == nil || *msgs[0].GameID != newID {
@@ -444,7 +448,6 @@ func testDeleteGame(t *testing.T, design memstore.Design) {
 		memstore.WantOK(t, "DeleteGame g1", env.Store.DeleteGame(ctx, g1))
 		memstore.AssertCommits(t, "DeleteGame g1", env.Commits, 1)
 
-		// Deleting the Game that held active_game clears active_game and leaves g2 intact.
 		memstore.WantOK(t, "DeleteGame active g2", env.Store.DeleteGame(ctx, g2))
 		if _, ok, err := env.Store.ActiveGame(ctx); err != nil || ok {
 			t.Fatalf("ActiveGame after deleting active = (%v, %v)", ok, err)

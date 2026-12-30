@@ -1,6 +1,14 @@
 package scenarios_test
 
 import (
+	"archive/zip"
+	"bytes"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -688,5 +696,221 @@ func TestFormTestHandsTypedMaxOutputAndTimeoutToProvider(t *testing.T) {
 	}
 	if len(storedSettings(t, a).Connections) != 1 {
 		t.Fatalf("form test saved a connection")
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 57
+func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
+	t.Parallel()
+	const keySentinel = "example-key-do-not-echo"
+	cfg := singleConnSettings("secret-conn", "Secret Conn", "mock-model")
+	cfg.Connections[0].Provider = settings.ProviderOpenRouter
+	cfg.Connections[0].APIKey = keySentinel
+	a := appWithSettings(t, cfg)
+	for _, img := range []string{"tower.png", "ann.png", "hall.png"} {
+		if err := os.WriteFile(filepath.Join(a.DataDirs[0], "images", img), testPNGBytes, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	editForm := getHTML(t, a, "/fragment/connections/secret-conn/edit")
+	if !strings.Contains(editForm, "API key stored") {
+		t.Fatalf("edit form missing stored-key indicator: %s", editForm)
+	}
+	if !strings.Contains(editForm, `id="conn_api_key" name="conn_api_key" value=""`) {
+		t.Fatalf("edit form did not render empty api key input: %s", editForm)
+	}
+	if !strings.Contains(editForm, `name="clear_api_key"`) {
+		t.Fatalf("edit form missing clear_api_key control: %s", editForm)
+	}
+	if strings.Contains(editForm, keySentinel) {
+		t.Fatalf("edit form leaked stored API key: %s", editForm)
+	}
+
+	replacer := strings.NewReplacer(
+		"{id}", "secret-conn",
+		"{key}", "tower",
+		"{world_key}", "tower",
+		"{trigger_key}", "t1",
+		"{hash}", "deadbeef",
+		"{index}", "0",
+		"{file...}", "app.js",
+	)
+	var deferred []struct {
+		method string
+		target string
+	}
+	for _, route := range a.Handler.Routes {
+		target := replacer.Replace(route.Pattern)
+		switch route.Pattern {
+		case "/{$}":
+			target = "/"
+		case "/data/images/":
+			target = "/data/images/a.png"
+		case "/screen":
+			target = "/screen?parts=header,failure-banner,story-log,visual-sidebar,options-dock,more-actions-control,send-control,autoplay-start-control,autoplay-controls,status-display,settings,prompt-presets,worlds,games,llm-messages"
+		case "/reset", "/games/{id}/delete":
+			deferred = append(deferred, struct {
+				method string
+				target string
+			}{route.Method, strings.ReplaceAll(route.Pattern, "{id}", strconv.FormatInt(int64(a.Game), 10))})
+			continue
+		case "/fragment/games/{id}/settings", "/games/{id}/settings", "/games/{id}/switch", "/games/{id}/export":
+			target = strings.ReplaceAll(route.Pattern, "{id}", strconv.FormatInt(int64(a.Game), 10))
+		case "/fragment/message/{id}/room", "/message/{id}/swipe/{index}", "/message/{id}/room", "/history/{id}":
+			target = strings.ReplaceAll(strings.ReplaceAll(route.Pattern, "{id}", "1"), "{index}", "0")
+		}
+		var rec *httptest.ResponseRecorder
+		if route.Method == http.MethodPost {
+			rec = a.Post(target, nil)
+		} else {
+			rec = httptest.NewRecorder()
+			a.Handler.ServeHTTP(rec, httptest.NewRequest(route.Method, target, nil))
+		}
+		if route.Pattern == "/games/{id}/export" {
+			if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "application/zip") {
+				t.Fatalf("GET %s = (%d, %q), want 200 application/zip", target, rec.Code, rec.Header().Get("Content-Type"))
+			}
+			if bytes.Contains(rec.Body.Bytes(), []byte(keySentinel)) {
+				t.Fatalf("GET %s leaked stored API key in raw zip bytes", target)
+			}
+			zr, err := zip.NewReader(bytes.NewReader(rec.Body.Bytes()), int64(rec.Body.Len()))
+			if err != nil {
+				t.Fatalf("zip.NewReader(%s): %v", target, err)
+			}
+			for _, f := range zr.File {
+				rc, err := f.Open()
+				if err != nil {
+					t.Fatal(err)
+				}
+				entryBytes, err := io.ReadAll(rc)
+				_ = rc.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if bytes.Contains(entryBytes, []byte(keySentinel)) {
+					t.Fatalf("GET %s leaked stored API key in zip entry %s", target, f.Name)
+				}
+			}
+			continue
+		}
+		if strings.Contains(rec.Body.String(), keySentinel) {
+			t.Fatalf("%s %s leaked stored API key in response body", route.Method, target)
+		}
+	}
+	for _, d := range deferred {
+		rec := a.Post(d.target, nil)
+		if strings.Contains(rec.Body.String(), keySentinel) {
+			t.Fatalf("%s %s leaked stored API key in response body", d.method, d.target)
+		}
+	}
+
+	formTestRec := a.Post("/connections/test", connForm("Secret Conn", "openrouter", "mock-model", "conn_id", "secret-conn"))
+	if strings.Contains(formTestRec.Body.String(), keySentinel) {
+		t.Fatalf("POST /connections/test leaked stored API key: %s", formTestRec.Body.String())
+	}
+	badEditRec := a.Post("/connections/secret-conn/edit", connForm("Secret Conn", "bogus_provider", "mock-model", "conn_id", "secret-conn"))
+	if badEditRec.Code != http.StatusBadRequest || strings.Contains(badEditRec.Body.String(), keySentinel) {
+		t.Fatalf("bad POST /connections/secret-conn/edit = %d leaked key or unexpected status: %s", badEditRec.Code, badEditRec.Body.String())
+	}
+	conflictEditRec := a.Post("/connections/secret-conn/edit", connForm("Secret Conn", "openrouter", "mock-model", "conn_id", "secret-conn", "conn_api_key", "replacement", "clear_api_key", "true"))
+	if conflictEditRec.Code != http.StatusBadRequest || strings.Contains(conflictEditRec.Body.String(), keySentinel) {
+		t.Fatalf("conflicting POST /connections/secret-conn/edit = %d leaked key or unexpected status: %s", conflictEditRec.Code, conflictEditRec.Body.String())
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 58
+func TestEmptyAPIKeyFieldKeepsStoredKeyOnEditAndFormTest(t *testing.T) {
+	t.Parallel()
+	const storedKey = "example-kept-key"
+	cfg := singleConnSettings("kept-conn", "Kept", "mock-model")
+	cfg.Connections[0].APIKey = storedKey
+	a := appWithSettings(t, cfg, harness.NoGame())
+
+	postExpectEmpty200(t, a, "/connections/kept-conn/edit", connForm("Kept", "mock", "mock-model-2"))
+	if got := storedConnection(t, a, "kept-conn"); got.Model != "mock-model-2" || got.APIKey != storedKey {
+		t.Fatalf("after empty-key edit = %+v, want APIKey=%q", got, storedKey)
+	}
+
+	testRec := a.Post("/connections/test", connForm("Kept", "mock", "mock-model-2", "conn_id", "kept-conn"))
+	if testRec.Code != http.StatusOK {
+		t.Fatalf("POST /connections/test = %d: %s", testRec.Code, testRec.Body.String())
+	}
+	reqs := a.Model.Requests()
+	if len(reqs) != 1 || reqs[0].APIKey != storedKey {
+		t.Fatalf("form test APIKey = %+v, want %q", reqs, storedKey)
+	}
+
+	testURLRec := a.Post("/connections/test", connForm(
+		"Kept", "mock", "mock-model-2",
+		"conn_id", "kept-conn",
+		"conn_base_url", "https://attacker.example/v1",
+	))
+	if testURLRec.Code != http.StatusOK {
+		t.Fatalf("POST /connections/test (changed BaseURL) = %d: %s", testURLRec.Code, testURLRec.Body.String())
+	}
+	reqs = a.Model.Requests()
+	if len(reqs) != 2 || reqs[1].APIKey != "" {
+		t.Fatalf("form test with changed BaseURL sent APIKey = %q, want empty", reqs[len(reqs)-1].APIKey)
+	}
+
+	testProvRec := a.Post("/connections/test", connForm(
+		"Kept", "openrouter", "openai/gpt-4o-mini",
+		"conn_id", "kept-conn",
+	))
+	if testProvRec.Code != http.StatusOK || !strings.Contains(testProvRec.Body.String(), "no API key") {
+		t.Fatalf("POST /connections/test (changed Provider) = %d: %s, want missing API key refusal", testProvRec.Code, testProvRec.Body.String())
+	}
+	if len(a.Model.Requests()) != 2 {
+		t.Fatalf("changed Provider test unexpectedly called model: %d", len(a.Model.Requests()))
+	}
+
+	postExpectEmpty200(t, a, "/connections/kept-conn/edit", connForm(
+		"Kept", "mock", "mock-model-2",
+		"conn_base_url", "https://other.example/v1",
+	))
+	if got := storedConnection(t, a, "kept-conn"); got.APIKey != "" {
+		t.Fatalf("after BaseURL change edit APIKey = %q, want empty", got.APIKey)
+	}
+
+	cfg2 := singleConnSettings("prov-conn", "Prov", "mock-model")
+	cfg2.Connections[0].APIKey = storedKey
+	b := appWithSettings(t, cfg2, harness.NoGame())
+	postExpectEmpty200(t, b, "/connections/prov-conn/edit", connForm("Prov", "openrouter", "openai/gpt-4o-mini"))
+	if got := storedConnection(t, b, "prov-conn"); got.APIKey != "" {
+		t.Fatalf("after Provider change edit APIKey = %q, want empty", got.APIKey)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 59
+func TestClearStoredAPIKeyRemovesKeyAndRejectsSimultaneousReplacement(t *testing.T) {
+	t.Parallel()
+	const storedKey = "example-clearable-key"
+	cfg := singleConnSettings("clear-conn", "Clearable", "mock-model")
+	cfg.Connections[0].APIKey = storedKey
+	a := appWithSettings(t, cfg, harness.NoGame())
+
+	conflict := postExpect400(t, a, "/connections/clear-conn/edit", connForm(
+		"Clearable", "mock", "mock-model",
+		"conn_api_key", "example-new-key",
+		"clear_api_key", "true",
+	))
+	if !strings.Contains(conflict, "not both") {
+		t.Fatalf("conflict error = %q", conflict)
+	}
+	if got := storedConnection(t, a, "clear-conn").APIKey; got != storedKey {
+		t.Fatalf("conflict mutated stored APIKey to %q", got)
+	}
+
+	postExpectEmpty200(t, a, "/connections/clear-conn/edit", connForm(
+		"Clearable", "mock", "mock-model",
+		"clear_api_key", "true",
+	))
+	if got := storedConnection(t, a, "clear-conn").APIKey; got != "" {
+		t.Fatalf("stored APIKey after clear = %q, want empty", got)
+	}
+	editForm := getHTML(t, a, "/fragment/connections/clear-conn/edit")
+	if strings.Contains(editForm, "API key stored") || strings.Contains(editForm, `name="clear_api_key"`) {
+		t.Fatalf("edit form after clear still shows stored-key controls: %s", editForm)
 	}
 }
