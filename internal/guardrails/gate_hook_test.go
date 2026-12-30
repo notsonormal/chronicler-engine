@@ -83,13 +83,13 @@ func newHookRepo(t *testing.T) *hookRepo {
 	return r
 }
 
-func (r *hookRepo) recordAfterGate(head string) string {
+func (r *hookRepo) recordAfterGateAt(dir, head string) string {
 	r.t.Helper()
 	code := `import sys; sys.path.insert(0, sys.argv[1]); import gate_tree_pass; ` +
 		`tree, message = gate_tree_pass.record_after_gate(sys.argv[2], sys.argv[3], False, 1); ` +
 		`print(tree if tree else message)`
-	cmd := exec.Command("python3", "-c", code, filepath.Join(r.dir, "scripts"), r.dir, head)
-	cmd.Dir = r.dir
+	cmd := exec.Command("python3", "-c", code, filepath.Join(dir, "scripts"), dir, head)
+	cmd.Dir = dir
 	cmd.Env = repoEnv(r.cache)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -98,13 +98,23 @@ func (r *hookRepo) recordAfterGate(head string) string {
 	return strings.TrimSpace(string(out))
 }
 
-func (r *hookRepo) push(args ...string) (bool, string) {
+func (r *hookRepo) recordAfterGate(head string) string {
+	r.t.Helper()
+	return r.recordAfterGateAt(r.dir, head)
+}
+
+func (r *hookRepo) pushAt(dir string, args ...string) (bool, string) {
 	r.t.Helper()
 	cmd := exec.Command("git", append([]string{"push", "origin"}, args...)...)
-	cmd.Dir = r.dir
+	cmd.Dir = dir
 	cmd.Env = repoEnv(r.cache)
 	out, err := cmd.CombinedOutput()
 	return err == nil, string(out)
+}
+
+func (r *hookRepo) push(args ...string) (bool, string) {
+	r.t.Helper()
+	return r.pushAt(r.dir, args...)
 }
 
 func (r *hookRepo) tree() string {
@@ -214,6 +224,32 @@ func TestThePrePushHookChecksThePushedTree(t *testing.T) {
 		}
 		if !strings.Contains(string(out), "push refused") {
 			t.Fatalf("hook failure does not refuse the push: %s", out)
+		}
+	})
+
+	t.Run("a push of main from a linked worktree", func(t *testing.T) {
+		t.Parallel()
+		r := newHookRepo(t)
+		linked := filepath.Join(filepath.Dir(r.dir), "linked")
+		gitOutput(t, r.dir, "worktree", "add", "-q", "-b", "linked", linked)
+		if err := os.WriteFile(filepath.Join(linked, "base.txt"), []byte("linked\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		gitOutput(t, linked, "commit", "-q", "-am", "linked")
+		head := gitOutput(t, linked, "rev-parse", "HEAD")
+		tree := gitOutput(t, linked, "rev-parse", "HEAD^{tree}")
+		ok, out := r.pushAt(linked, "HEAD:main")
+		if ok {
+			t.Fatalf("push from a linked worktree succeeded without a pass: %s", out)
+		}
+		if !strings.Contains(out, tree) || !strings.Contains(out, "scripts/gate.py --merge") {
+			t.Fatalf("refusal does not name the tree and the merge gate: %s", out)
+		}
+		if got := r.recordAfterGateAt(linked, head); got != tree {
+			t.Fatalf("recorded %q, want tree %q", got, tree)
+		}
+		if ok, out := r.pushAt(linked, "HEAD:main"); !ok {
+			t.Fatalf("push from a linked worktree failed with a pass: %s", out)
 		}
 	})
 
