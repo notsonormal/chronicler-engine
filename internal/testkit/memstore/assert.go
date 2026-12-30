@@ -19,12 +19,13 @@ type Design struct {
 
 // Bundles a Store with its dependencies; Path is empty for Memory.
 type Env struct {
-	Store   ports.Store
-	Clock   *Clock
-	Commits *Commits
-	Path    string
-	Design  Design
-	Opts    ports.Options
+	Store        ports.Store
+	Clock        *Clock
+	Commits      *Commits
+	StoryCommits *Commits
+	Path         string
+	Design       Design
+	Opts         ports.Options
 }
 
 type Backend struct {
@@ -46,10 +47,12 @@ func OpenEnv(ctx context.Context, t *testing.T, design Design, b Backend, shippe
 	}
 	clock := NewClock(BaseTime())
 	commits := NewCommits()
+	storyCommits := NewCommits()
 	opts := ports.Options{
-		Shipped:  shipped,
-		OnCommit: commits.Inc,
-		Clock:    clock.Now,
+		Shipped:       shipped,
+		OnCommit:      commits.Inc,
+		OnStoryCommit: storyCommits.Inc,
+		Clock:         clock.Now,
 	}
 	var (
 		store ports.Store
@@ -69,12 +72,13 @@ func OpenEnv(ctx context.Context, t *testing.T, design Design, b Backend, shippe
 		t.Fatalf("open %s store returned nil Store and nil error", b.Name)
 	}
 	env := &Env{
-		Store:   store,
-		Clock:   clock,
-		Commits: commits,
-		Path:    path,
-		Design:  design,
-		Opts:    opts,
+		Store:        store,
+		Clock:        clock,
+		Commits:      commits,
+		StoryCommits: storyCommits,
+		Path:         path,
+		Design:       design,
+		Opts:         opts,
 	}
 	t.Cleanup(func() {
 		_ = env.Store.Close()

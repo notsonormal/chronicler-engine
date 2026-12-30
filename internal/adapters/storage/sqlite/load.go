@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -84,36 +86,101 @@ ON CONFLICT(game_id) DO UPDATE SET offered=excluded.offered, failure_line=exclud
 }
 
 func loadStory(ctx context.Context, q queryer, id ident.GameID) ([]story.Message, error) {
-	fail := func(err error) ([]story.Message, error) {
-		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	w, err := loadStoryWindow(ctx, q, id, ports.StoryWindowQuery{})
+	if err != nil {
+		return nil, err
 	}
+	return w.Messages, nil
+}
+
+func loadStoryWindow(ctx context.Context, q queryer, id ident.GameID, query ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	fail := func(err error) (ports.StoryWindow, error) {
+		return ports.StoryWindow{}, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	if query.FromID < 0 || query.BeforeID < 0 || query.Limit < 0 {
+		return ports.StoryWindow{}, bad("invalid story window query")
+	}
+	var total int
+	if err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM messages WHERE game_id=?", id).Scan(&total); err != nil {
+		return fail(err)
+	}
+	if total == 0 {
+		return ports.StoryWindow{Messages: []story.Message{}}, nil
+	}
+
+	var cond strings.Builder
+	cond.WriteString("WHERE game_id=?")
+	args := []any{id}
+	if query.FromID > 0 {
+		cond.WriteString(" AND id >= ?")
+		args = append(args, query.FromID)
+	}
+	if query.BeforeID > 0 {
+		cond.WriteString(" AND id < ?")
+		args = append(args, query.BeforeID)
+	}
+	reverse := false
+	sqlStr := "SELECT id,kind,timestamp,active_swipe_index FROM messages " + cond.String()
+	if query.FromID == 0 && query.Limit > 0 {
+		sqlStr += " ORDER BY id DESC LIMIT ?"
+		args = append(args, query.Limit)
+		reverse = true
+	} else {
+		sqlStr += " ORDER BY id ASC"
+		if query.Limit > 0 {
+			sqlStr += " LIMIT ?"
+			args = append(args, query.Limit)
+		}
+	}
+
 	msgs := []story.Message{}
-	pos := map[ident.MessageID]int{}
-	err := eachRow(ctx, q, "SELECT id,kind,timestamp,active_swipe_index FROM messages WHERE game_id=? ORDER BY id", []any{id},
-		func(r *sql.Rows) error {
-			m := story.Message{GameID: id}
-			var ts string
-			if err := r.Scan(&m.ID, &m.Kind, &ts, &m.ActiveSwipeIndex); err != nil {
-				return err
-			}
-			if !story.ValidMessageKind(m.Kind) {
-				return fmt.Errorf("message %d: invalid kind %q", m.ID, m.Kind)
-			}
-			t, err := parseTime(ts)
-			if err != nil {
-				return err
-			}
-			m.Timestamp = t
-			pos[m.ID] = len(msgs)
-			msgs = append(msgs, m)
-			return nil
-		})
+	err := eachRow(ctx, q, sqlStr, args, func(r *sql.Rows) error {
+		m := story.Message{GameID: id}
+		var ts string
+		if err := r.Scan(&m.ID, &m.Kind, &ts, &m.ActiveSwipeIndex); err != nil {
+			return err
+		}
+		if !story.ValidMessageKind(m.Kind) {
+			return fmt.Errorf("message %d: invalid kind %q", m.ID, m.Kind)
+		}
+		t, err := parseTime(ts)
+		if err != nil {
+			return err
+		}
+		m.Timestamp = t
+		msgs = append(msgs, m)
+		return nil
+	})
 	if err != nil {
 		return fail(err)
 	}
+	if reverse {
+		slices.Reverse(msgs)
+	}
+	if len(msgs) == 0 {
+		hasEarlier := false
+		if query.FromID > 0 || query.BeforeID > 0 {
+			boundary := query.FromID
+			if query.BeforeID > 0 && (boundary == 0 || query.BeforeID < boundary) {
+				boundary = query.BeforeID
+			}
+			var err error
+			hasEarlier, err = exists(ctx, q, "SELECT 1 FROM messages WHERE game_id=? AND id < ? LIMIT 1", id, boundary)
+			if err != nil {
+				return fail(err)
+			}
+		}
+		return ports.StoryWindow{Messages: msgs, Total: total, HasEarlier: hasEarlier}, nil
+	}
+
+	pos := make(map[ident.MessageID]int, len(msgs))
+	for i := range msgs {
+		pos[msgs[i].ID] = i
+	}
+	minID, maxID := msgs[0].ID, msgs[len(msgs)-1].ID
 	err = eachRow(ctx, q, `SELECT s.message_id,s.idx,s.text,s.start_premise,s.authored,s.has_event,s.event_repeat,s.event_trigger_key,s.event_name,s.event_direction,
 s.guide_direction,s.impersonate_direction,s.state FROM swipes s JOIN messages m ON m.id=s.message_id
-WHERE m.game_id=? ORDER BY s.message_id, s.idx`, []any{id}, func(r *sql.Rows) error {
+WHERE m.game_id=? AND m.id >= ? AND m.id <= ? ORDER BY s.message_id, s.idx`, []any{id, minID, maxID}, func(r *sql.Rows) error {
 		var mid ident.MessageID
 		var sw story.Swipe
 		var has, repeat bool
@@ -151,7 +218,33 @@ WHERE m.game_id=? ORDER BY s.message_id, s.idx`, []any{id}, func(r *sql.Rows) er
 			return fail(fmt.Errorf("message %d: active swipe %d out of range", m.ID, m.ActiveSwipeIndex))
 		}
 	}
-	return msgs, nil
+	hasEarlier, err := exists(ctx, q, "SELECT 1 FROM messages WHERE game_id=? AND id < ? LIMIT 1", id, minID)
+	if err != nil {
+		return fail(err)
+	}
+	return ports.StoryWindow{Messages: msgs, Total: total, HasEarlier: hasEarlier}, nil
+}
+
+func loadActiveSwipeStates(ctx context.Context, q queryer, id ident.GameID) ([]story.SwipeState, error) {
+	states := []story.SwipeState{}
+	err := eachRow(ctx, q, `SELECT s.state FROM swipes s
+JOIN messages m ON m.id=s.message_id AND s.idx=m.active_swipe_index
+WHERE m.game_id=? ORDER BY m.id`, []any{id}, func(r *sql.Rows) error {
+		var raw string
+		if err := r.Scan(&raw); err != nil {
+			return err
+		}
+		st, err := decodeSwipeState(raw)
+		if err != nil {
+			return err
+		}
+		states = append(states, st)
+		return nil
+	})
+	if err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return states, nil
 }
 
 func loadDock(ctx context.Context, q queryer, id ident.GameID) (story.Dock, error) {

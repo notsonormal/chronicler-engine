@@ -119,6 +119,7 @@ function clearEditState() {
       entry.removeAttribute("data-draft-game");
     });
   editState = null;
+  if (typeof clearStoryToken === "function") clearStoryToken();
   forgetScreenStamp();
   askNow();
 }

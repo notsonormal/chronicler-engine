@@ -17,17 +17,19 @@ import (
 
 // gtx is the GameTx handed to Update callbacks. It only ever uses the write transaction q.
 type gtx struct {
-	ctx     context.Context
-	q       queryer
-	db      *database
-	cat     *catalogStore
-	id      ident.GameID
-	mutated bool
+	ctx          context.Context
+	q            queryer
+	db           *database
+	cat          *catalogStore
+	id           ident.GameID
+	mutated      bool
+	storyMutated bool
 }
 
 var _ ports.GameTx = (*gtx)(nil)
 
-func (t *gtx) mark() { t.mutated = true }
+func (t *gtx) mark()      { t.mutated = true }
+func (t *gtx) markStory() { t.mutated = true; t.storyMutated = true }
 
 func (t *gtx) Game() (story.Game, error)       { return loadGame(t.ctx, t.q, t.id) }
 func (t *gtx) Story() ([]story.Message, error) { return loadStory(t.ctx, t.q, t.id) }
@@ -135,7 +137,7 @@ func (t *gtx) SaveText(entries ...story.NewMessage) ([]ident.MessageID, error) {
 	if err := t.bump(now); err != nil {
 		return nil, err
 	}
-	t.mark()
+	t.markStory()
 	return ids, nil
 }
 
@@ -163,7 +165,7 @@ func (t *gtx) AddSwipe(msgID ident.MessageID, swipe story.NewSwipe) (int, error)
 	if err := t.bump(t.db.now()); err != nil {
 		return 0, err
 	}
-	t.mark()
+	t.markStory()
 	return n, nil
 }
 
@@ -189,7 +191,7 @@ func (t *gtx) AddEvent(msg story.NewMessage) (ident.MessageID, error) {
 	if err := t.bump(now); err != nil {
 		return 0, err
 	}
-	t.mark()
+	t.markStory()
 	return id, nil
 }
 
@@ -209,7 +211,7 @@ func (t *gtx) SaveSwipeState(msgID ident.MessageID, state story.SwipeState) erro
 	if err := t.bump(t.db.now()); err != nil {
 		return err
 	}
-	t.mark()
+	t.markStory()
 	return nil
 }
 
@@ -225,7 +227,7 @@ func (t *gtx) EditMessage(msgID ident.MessageID, text string) error {
 	if err := t.bump(t.db.now()); err != nil {
 		return err
 	}
-	t.mark()
+	t.markStory()
 	return nil
 }
 
@@ -250,7 +252,7 @@ func (t *gtx) SwitchSwipe(msgID ident.MessageID, swipeIndex int) error {
 	if err := t.clearFailureAndBump(t.db.now()); err != nil {
 		return err
 	}
-	t.mark()
+	t.markStory()
 	return nil
 }
 
@@ -275,7 +277,7 @@ func (t *gtx) DeleteLast() error {
 	if err := t.clearFailureAndBump(t.db.now()); err != nil {
 		return err
 	}
-	t.mark()
+	t.markStory()
 	return nil
 }
 
@@ -325,6 +327,6 @@ preset_objective_check=?, preset_impersonate=?, preset_options=?, options_always
 		boolInt(s.OptionsAlwaysOn), boolInt(s.AllowRoomChange), s.AuthorsNote, formatTime(t.db.now()), t.id); err != nil {
 		return err
 	}
-	t.mark()
+	t.markStory()
 	return nil
 }

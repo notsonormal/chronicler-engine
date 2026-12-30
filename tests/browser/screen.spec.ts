@@ -7,6 +7,7 @@ import { expect, gameOf, openDashboard, sendAction, test, waitForScreen } from "
 import {
   askNow,
   bumpRevision,
+  bumpStoryRevision,
   GAME_TAB_PARTS,
   holdRoutes,
   holdScreenLoads,
@@ -113,7 +114,9 @@ test("a new server id loads the screen", async ({ page, launch }) => {
     });
   });
   await page.route("**/screen?*", async (route) => {
-    const response = await route.fetch();
+    const url = new URL(route.request().url());
+    url.searchParams.delete("story_token");
+    const response = await route.fetch({ url: url.toString() });
     const stamp = response.headers()["x-revision"] ?? ":1";
     const rev = stamp.slice(stamp.lastIndexOf(":") + 1);
     await route.fulfill({
@@ -244,7 +247,7 @@ test("a page that becomes visible asks at once", async ({ page, launch }) => {
     });
   });
 
-  await bumpRevision(page, engine);
+  await bumpStoryRevision(page, engine);
   const loads = recordScreenLoads(page);
   let asks = 0;
   page.on("request", (req) => {
@@ -398,10 +401,14 @@ test("a load keeps the engaged state of each part", async ({ page, launch }) => 
   await openDashboard(page, engine);
 
   const loads = recordScreenLoads(page);
-  async function assertSurvivesTwoMoves(partName: string, check: () => Promise<string>): Promise<void> {
+  async function assertSurvivesTwoMoves(
+    partName: string,
+    check: () => Promise<string>,
+    bump: (p: Page, e: Engine) => Promise<void> = bumpRevision,
+  ): Promise<void> {
     const start = loads.length;
     for (let move = 1; move <= 2; move += 1) {
-      await bumpRevision(page, engine);
+      await bump(page, engine);
       await askNow(page);
       expect(await check(), `${partName} after move ${move}`).toBe("");
     }
@@ -425,13 +432,16 @@ test("a load keeps the engaged state of each part", async ({ page, launch }) => 
   await page.evaluate(() => {
     (window as unknown as { __editTa: HTMLElement }).__editTa = document.getElementById("edit-textarea")!;
   });
-  await assertSurvivesTwoMoves("story-log", () =>
-    page.evaluate(() => {
-      const ta = document.getElementById("edit-textarea") as HTMLTextAreaElement | null;
-      if (!ta || ta !== (window as unknown as { __editTa: HTMLElement }).__editTa) return "textarea replaced";
-      if (ta.value !== "typed into the edit") return "text lost";
-      return document.activeElement === ta ? "" : "focus lost";
-    }),
+  await assertSurvivesTwoMoves(
+    "story-log",
+    () =>
+      page.evaluate(() => {
+        const ta = document.getElementById("edit-textarea") as HTMLTextAreaElement | null;
+        if (!ta || ta !== (window as unknown as { __editTa: HTMLElement }).__editTa) return "textarea replaced";
+        if (ta.value !== "typed into the edit") return "text lost";
+        return document.activeElement === ta ? "" : "focus lost";
+      }),
+    bumpStoryRevision,
   );
   await page.evaluate(() => (window as unknown as { cancelEdit(): void }).cancelEdit());
   // The cancel asks for a load of every part, which the count below must not take in.
@@ -1199,4 +1209,96 @@ test("Settings and Worlds stay shared across tabs", async ({ page, context, laun
 
   await tab2.locator('[data-tab="worlds"]').click();
   await pollUntilContainText(tab2, tab2.locator("#worlds-tab"), "Shared Renamed World");
+});
+
+// [docs/specs/browser_screen.md] SCENARIO: 49
+test("status-only updates skip morphing story-log when story_token matches", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  const loads = recordScreenLoads(page);
+
+  await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    (window as unknown as { __storyEvents: string[]; __firstEntry: Element | null }).__storyEvents = [];
+    (window as unknown as { __firstEntry: Element | null }).__firstEntry = log.querySelector(".log-entry[data-id]");
+    document.addEventListener("screen:loaded", (evt) => {
+      const detail = (evt as CustomEvent<{ parts: string[] }>).detail;
+      if (detail.parts.includes("story-log")) {
+        (window as unknown as { __storyEvents: string[] }).__storyEvents.push("loaded");
+      }
+    });
+  });
+
+  await bumpRevision(page, engine);
+  await askNow(page);
+
+  await expect.poll(() => loads.length).toBe(1);
+  expect(loads[0].storyToken).not.toBe("");
+  await expect.poll(() => loads[0].unchanged).toEqual(["story-log"]);
+  expect(loads[0].written).not.toContain("story-log");
+  expect(loads[0].written).toContain("status-display");
+
+  const result = await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    const w = window as unknown as { __storyEvents: string[]; __firstEntry: Element | null };
+    return {
+      events: w.__storyEvents.length,
+      sameEntry: log.querySelector(".log-entry[data-id]") === w.__firstEntry,
+    };
+  });
+  expect(result).toEqual({ events: 0, sameEntry: true });
+});
+
+// [docs/specs/browser_screen.md] SCENARIO: 50
+test("ending an inline edit clears the cached story_token so the entry restores from server HTML", async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+
+  const original = await page.locator("#entry-1 .text").innerText();
+  await page.locator("#entry-1 .edit-btn").click();
+  await page.locator("#edit-textarea").fill("Temporary draft");
+
+  const loads = recordScreenLoads(page);
+  await bumpRevision(page, engine);
+  await askNow(page);
+  await expect.poll(() => loads.length).toBe(1);
+  await expect.poll(() => loads[0].unchanged).toEqual(["story-log"]);
+
+  await page.locator("[data-editing] .cancel-btn").click();
+  await expect.poll(() => loads.length).toBe(2);
+  expect(loads[1].storyToken).toBe("");
+  await expect.poll(() => loads[1].written).toContain("story-log");
+  expect(await page.locator("#entry-1 .text").innerText()).toBe(original);
+});
+
+// [docs/specs/browser_screen.md] SCENARIO: 51
+test("leaving the Game tab or switching Games clears the cached story_token", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  const secondGame = await createExtraGame(page, engine, "Second Token Game");
+
+  const loads = recordScreenLoads(page);
+  await page.locator('[data-tab="games"]').click();
+  await expect(page.locator("#games-tab .games-section").first()).toBeVisible();
+
+  await page.locator('[data-tab="game"]').click();
+  await expect(page.locator("#story-log .log-entry[data-id]").first()).toBeVisible();
+  const returnLoad = loads.find((l) => l.asked.includes("story-log"))!;
+  expect(returnLoad.storyToken).toBe("");
+  await expect.poll(() => returnLoad.written).toContain("story-log");
+
+  await page.locator('[data-tab="games"]').click();
+  await expect(page.locator(`.games-list button[hx-post="/games/${secondGame}/switch"]`)).toBeVisible();
+  const beforeSwitch = loads.length;
+  await page.locator(`.games-list button[hx-post="/games/${secondGame}/switch"]`).click();
+  await expect.poll(() => loads.slice(beforeSwitch).some((l) => l.written.includes("story-log"))).toBe(true);
+  const switchLoad = loads.slice(beforeSwitch).find((l) => l.asked.includes("story-log"))!;
+  expect(switchLoad.storyToken).toBe("");
+  await expect.poll(() => gameOf(page)).toBe(secondGame);
 });

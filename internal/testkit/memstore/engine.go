@@ -312,12 +312,86 @@ func (g *gameRec) activeCards() []story.CardChange {
 	return out
 }
 
+func (g *gameRec) StoryWindow(query ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	if query.FromID < 0 || query.BeforeID < 0 || query.Limit < 0 {
+		return ports.StoryWindow{}, bad("invalid story window query")
+	}
+	total := len(g.Messages)
+	if total == 0 {
+		return ports.StoryWindow{Messages: []story.Message{}}, nil
+	}
+	start := 0
+	if query.FromID > 0 {
+		for start < total && g.Messages[start].ID < query.FromID {
+			start++
+		}
+	}
+	end := total
+	if query.BeforeID > 0 {
+		end = 0
+		for end < total && g.Messages[end].ID < query.BeforeID {
+			end++
+		}
+	}
+	if start >= end {
+		hasEarlier := false
+		if query.FromID > 0 || query.BeforeID > 0 {
+			boundary := query.FromID
+			if query.BeforeID > 0 && (boundary == 0 || query.BeforeID < boundary) {
+				boundary = query.BeforeID
+			}
+			hasEarlier = g.Messages[0].ID < boundary
+		}
+		return ports.StoryWindow{Messages: []story.Message{}, Total: total, HasEarlier: hasEarlier}, nil
+	}
+	if query.Limit > 0 && end-start > query.Limit {
+		if query.FromID == 0 {
+			start = end - query.Limit
+		} else {
+			end = start + query.Limit
+		}
+	}
+	msgs := make([]story.Message, end-start)
+	for i := start; i < end; i++ {
+		msgs[i-start] = cloneMessage(g.Messages[i])
+	}
+	return ports.StoryWindow{
+		Messages:   msgs,
+		Total:      total,
+		HasEarlier: start > 0,
+	}, nil
+}
+
+func (g *gameRec) activeStatesCopy() []story.SwipeState {
+	out := make([]story.SwipeState, len(g.Messages))
+	for i, m := range g.Messages {
+		out[i] = cloneSwipeState(m.Swipes[m.ActiveSwipeIndex].State)
+	}
+	return out
+}
+
 func (e *playEngine) Story(id ident.GameID) ([]story.Message, error) {
 	g, err := e.GameRecord(id)
 	if err != nil {
 		return nil, err
 	}
 	return g.StoryCopy(), nil
+}
+
+func (e *playEngine) StoryWindow(id ident.GameID, query ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	g, err := e.GameRecord(id)
+	if err != nil {
+		return ports.StoryWindow{}, err
+	}
+	return g.StoryWindow(query)
+}
+
+func (e *playEngine) ActiveSwipeStates(id ident.GameID) ([]story.SwipeState, error) {
+	g, err := e.GameRecord(id)
+	if err != nil {
+		return nil, err
+	}
+	return g.activeStatesCopy(), nil
 }
 
 func (e *playEngine) Dock(id ident.GameID) (story.Dock, error) {

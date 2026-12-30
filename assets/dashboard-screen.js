@@ -5,6 +5,11 @@ const WORLDS_SELECTION_KEY = "chronicle.worldsSelection";
 const GAME_HEADER = "X-Chronicler-Game";
 const screenRoot = document.documentElement;
 let tabGame = readUrlGame();
+let storyToken = "";
+
+function clearStoryToken() {
+  storyToken = "";
+}
 
 function readUrlGame() {
   try {
@@ -182,6 +187,7 @@ document.body.addEventListener("htmx:beforeSend", function (evt) {
         if (answerGame && answerGame !== tabGame) {
           tabGame = answerGame;
           writeUrlGame(tabGame);
+          clearStoryToken();
         }
       }
       endRequest(element, config);
@@ -356,6 +362,8 @@ function sameScreenLook(asked, now) {
 async function loadScreen() {
   const asked = visibleScreen();
   const number = (loadsStarted += 1);
+  const hasStoryLog = asked.parts.some((part) => part.dataset.part === "story-log");
+  const sentStoryToken = hasStoryLog ? storyToken : "";
   const query =
     "parts=" +
     asked.parts.map((part) => part.dataset.part).join(",") +
@@ -365,6 +373,7 @@ async function loadScreen() {
     (asked.worldsSelection
       ? "&worlds_selection=" + encodeURIComponent(asked.worldsSelection)
       : "") +
+    (sentStoryToken ? "&story_token=" + encodeURIComponent(sentStoryToken) : "") +
     partQuery(asked.parts);
   const headers = asked.tabGame ? { [GAME_HEADER]: asked.tabGame } : undefined;
   const answer = await readGoodAnswer("GET /screen", (signal) =>
@@ -378,16 +387,17 @@ async function loadScreen() {
     return;
   }
   try {
-    morphParts(now.parts, body, response, number);
+    morphParts(now.parts, body, response, number, sentStoryToken);
   } catch (error) {
     showScreenException("GET /screen", "could not be shown", error);
   }
 }
 
-function morphParts(parts, body, response, loadNumber) {
+function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   const previousGame = screenRoot.dataset.game;
   const nextGame = response.headers.get("X-Game") || "";
   const activeGameChanged = previousGame !== undefined && previousGame !== nextGame;
+  if (activeGameChanged) clearStoryToken();
   if (activeGameChanged && nextGame !== "") {
     if (typeof revertEdit === "function") revertEdit();
     document.querySelectorAll("#story-log [data-editing]").forEach((entry) => {
@@ -406,7 +416,13 @@ function morphParts(parts, body, response, loadNumber) {
       .filter((child) => child.matches("template[data-part]"))
       .map((child) => [child.dataset.part, child]),
   );
-  const written = parts.filter((part) => templates.has(part.dataset.part));
+  const storyTpl = templates.get("story-log");
+  const storyUnchanged = !!storyTpl && storyTpl.hasAttribute("data-unchanged");
+  const needFreshStoryLog = storyUnchanged && (!sentStoryToken || storyToken !== sentStoryToken);
+  const written = parts.filter((part) => {
+    const tpl = templates.get(part.dataset.part);
+    return tpl && !tpl.hasAttribute("data-unchanged");
+  });
   const names = written.map((part) => part.dataset.part);
   fireScreenEvent("screen:beforemorph", { parts: names });
   const plans = written.map((part) => planFocusAfterLoad(part));
@@ -419,6 +435,9 @@ function morphParts(parts, body, response, loadNumber) {
     });
     htmx.process(part);
   });
+  if (storyTpl && !storyUnchanged) {
+    storyToken = storyTpl.dataset.token || "";
+  }
   written.forEach((part, index) => applyFocusPlan(part, plans[index]));
   const hadLlmFilter = activeGameChanged && screenRoot.dataset.llmGame !== undefined;
   if (activeGameChanged) delete screenRoot.dataset.llmGame;
@@ -448,7 +467,7 @@ function morphParts(parts, body, response, loadNumber) {
   }
   fireScreenEvent("screen:loaded", { parts: names });
   resolveScreenWaiters(loadNumber);
-  if (hadLlmFilter && names.includes("llm-messages")) {
+  if ((hadLlmFilter && names.includes("llm-messages")) || needFreshStoryLog) {
     forgetScreenStamp();
     askNow();
   }
@@ -569,6 +588,7 @@ function leaveSection(section) {
     part.replaceChildren();
     cleared.push(part.dataset.part);
   });
+  clearStoryToken();
   forgetScreenStamp();
   fireScreenEvent("screen:cleared", { parts: cleared });
 }

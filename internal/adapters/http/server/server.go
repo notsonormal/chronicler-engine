@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -307,6 +308,7 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req, stamp, stampRev := s.Ledger.StampScreen()
+	serverID, storyRev := s.Ledger.StoryVersion()
 	resolved, err := httpkit.ResolveGame(r.Context(), r, s.Games)
 	if err != nil {
 		if rl := httpkit.RequestLogFor(w); rl != nil {
@@ -328,9 +330,18 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 		reader = s.Reader.WithSnapshot(id, snap)
 	}
 	dataVer := s.Ledger.ScreenSnapshot(req, gameHeader, snap.Status.Busy, snap.HasPending)
+	storyToken := queryLast(r.URL.Query()["story_token"])
+	currentStoryToken := ""
+	if game != nil {
+		currentStoryToken = formatStoryToken(serverID, *game, storyRev, snap)
+	}
 	opts := screenOptions{gamesPage: gamesPage, rewriteMessage: rewriteMsg, llmFilter: llmFilter, worldsSel: worldsSel, missingGame: missing}
 	var body strings.Builder
 	for _, name := range names {
+		if name == "story-log" && game != nil && storyToken != "" && storyToken == currentStoryToken {
+			body.WriteString(`<template data-part="story-log" data-unchanged></template>`)
+			continue
+		}
 		html, err := s.renderPart(r.Context(), reader, name, game, opts)
 		if err != nil {
 			if rl := httpkit.RequestLogFor(w); rl != nil {
@@ -343,6 +354,10 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 			httpkit.Fragment(w, http.StatusInternalServerError, "Failed to render "+name+": "+err.Error())
 			return
 		}
+		if name == "story-log" && game != nil {
+			body.WriteString(`<template data-part="story-log" data-token="` + currentStoryToken + `">` + html + `</template>`)
+			continue
+		}
 		body.WriteString(`<template data-part="` + name + `">` + html + `</template>`)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -353,6 +368,24 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Ledger.ScreenRespond(req, stampRev, gameHeader, dataVer, snap.Status.Busy, snap.HasPending)
 	_, _ = w.Write([]byte(body.String()))
+}
+
+func queryLast(values []string) string {
+	if len(values) == 0 {
+		return ""
+	}
+	return values[len(values)-1]
+}
+
+func formatStoryToken(serverID string, game ident.GameID, storyRev uint32, snap jobspec.GameSnapshot) string {
+	pendingDigest := "0"
+	if snap.HasPending {
+		h := fnv.New64a()
+		_, _ = h.Write([]byte(snap.Pending))
+		pendingDigest = fmt.Sprintf("%x-%d", h.Sum64(), len(snap.Pending))
+	}
+	return fmt.Sprintf("%s:%d:%d:%t:%t:%d:%s:%t",
+		serverID, game, storyRev, snap.Status.Busy, snap.HasPending, snap.PendingAfterID, pendingDigest, views.WritesMemory(snap.Status))
 }
 
 func llmGameFilter(values []string) (*calls.GameFilter, error) {

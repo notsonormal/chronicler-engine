@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
@@ -18,6 +20,7 @@ func txGroup() group {
 		Name: "tx",
 		Scenarios: []scenario{
 			{Name: "on_commit_counts_and_reentrant_read", Covers: "S5", Run: testOnCommitCounts},
+			{Name: "on_story_commit_contract", Covers: "S5", Run: testOnStoryCommitContract},
 			{Name: "rollback_on_error_panic_and_missing_game", Covers: "S6", Run: testRollbackAndMissingGame},
 		},
 	}
@@ -94,6 +97,220 @@ func testOnCommitCounts(t *testing.T, design memstore.Design) {
 		_, err = env.Store.GameRecords(ctx, gid)
 		memstore.WantOK(t, "GameRecords", err)
 		memstore.AssertCommits(t, "GameRecords", env.Commits, 0)
+	})
+}
+
+func testOnStoryCommitContract(t *testing.T, design memstore.Design) {
+	ctx := context.Background()
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
+		memstore.AssertCommits(t, "initial story commits", env.StoryCommits, 0)
+
+		// Helper to reset both commit counters and assert exact increments.
+		assertBoth := func(label string, wantCommit, wantStory int) {
+			t.Helper()
+			memstore.AssertCommits(t, label+" (OnCommit)", env.Commits, wantCommit)
+			memstore.AssertCommits(t, label+" (OnStoryCommit)", env.StoryCommits, wantStory)
+		}
+
+		// CreateGame fires both.
+		gid, err := env.Store.CreateGame(ctx, story.NewGame{
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-sc", DisplayName: "SC", Settings: memstore.SampleGameSettings(),
+		})
+		memstore.WantOK(t, "CreateGame", err)
+		assertBoth("CreateGame", 1, 1)
+
+		// Non-story Store writes fire OnCommit only.
+		memstore.WantOK(t, "SetActiveGame", env.Store.SetActiveGame(ctx, gid))
+		assertBoth("SetActiveGame", 1, 0)
+
+		_, err = env.Store.RecordCall(ctx, story.LLMMessage{
+			GameID: &gid, Role: failure.Narrator, Kind: story.CallNarration, Provider: "Mock", Model: "m", ParsedText: "ok", At: time.Unix(1, 0).UTC(),
+		})
+		memstore.WantOK(t, "RecordCall", err)
+		assertBoth("RecordCall", 1, 0)
+
+		_, err = env.Store.RecordCall(ctx, story.LLMMessage{
+			GameID: &gid, Role: failure.Narrator, Kind: story.CallNarration, Provider: "Mock", Model: "m", ParsedText: "ok2", At: time.Unix(2, 0).UTC(),
+		})
+		memstore.WantOK(t, "RecordCall 2", err)
+		assertBoth("RecordCall 2", 1, 0)
+
+		n, err := env.Store.PruneLLMMessages(ctx, 1)
+		memstore.WantOK(t, "PruneLLMMessages", err)
+		if n != 1 {
+			t.Fatalf("pruned = %d, want 1", n)
+		}
+		assertBoth("PruneLLMMessages", 1, 0)
+
+		cfg, err := env.Store.Settings(ctx)
+		memstore.WantOK(t, "Settings", err)
+		cfg.TextCheck.Mode = "spell"
+		memstore.WantOK(t, "SaveSettings", env.Store.SaveSettings(ctx, cfg))
+		assertBoth("SaveSettings", 1, 0)
+
+		// Non-story GameTx writes fire OnCommit only.
+		var msgID ident.MessageID
+		var reqID ident.RequestID
+		var draftID ident.DraftID
+		memstore.WantOK(t, "SaveText", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "n1", State: memstore.SampleSwipeState("yard")}})
+			if e != nil {
+				return e
+			}
+			msgID = ids[0]
+			return nil
+		}))
+		assertBoth("SaveText", 1, 1)
+
+		memstore.WantOK(t, "SetDock", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SetDock(story.Dock{Offered: []string{"opt"}})
+		}))
+		assertBoth("SetDock", 1, 0)
+
+		memstore.WantOK(t, "SetFailure", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SetFailure(&failure.Failure{Line: "err"})
+		}))
+		assertBoth("SetFailure", 1, 0)
+
+		memstore.WantOK(t, "SaveMemoryEntries", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.SaveMemoryEntries(msgID, 0, []story.NewMemoryEntry{{FirstMessageID: msgID, LastMessageID: msgID, WhatHappened: "m"}})
+			return e
+		}))
+		assertBoth("SaveMemoryEntries", 1, 0)
+
+		memstore.WantOK(t, "SaveCardChanges", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.SaveCardChanges(msgID, 0, []story.NewCardChange{{SourceMessageID: msgID, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "r"}})
+			return e
+		}))
+		assertBoth("SaveCardChanges", 1, 0)
+
+		memstore.WantOK(t, "SaveManualCardChange", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.SaveManualCardChange(story.NewCardChange{SourceMessageID: msgID, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "r2"})
+			return e
+		}))
+		assertBoth("SaveManualCardChange", 1, 0)
+
+		memstore.WantOK(t, "AddChatRequest", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			var e error
+			reqID, e = tx.AddChatRequest(msgID, "shorter")
+			return e
+		}))
+		assertBoth("AddChatRequest", 1, 0)
+
+		memstore.WantOK(t, "StoreDraft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			var e error
+			draftID, e = tx.StoreDraft(msgID, reqID, "draft1")
+			return e
+		}))
+		assertBoth("StoreDraft", 1, 0)
+
+		memstore.WantOK(t, "ShowDraft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.ShowDraft(msgID, reqID, 0)
+		}))
+		assertBoth("ShowDraft", 1, 0)
+
+		memstore.WantOK(t, "RemoveChatRequest", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.RemoveChatRequest(msgID, reqID)
+		}))
+		assertBoth("RemoveChatRequest", 1, 0)
+
+		// Re-add chat request & draft so UseDraft can run later.
+		memstore.WantOK(t, "Re-add draft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			var e error
+			reqID, e = tx.AddChatRequest(msgID, "shorter")
+			if e != nil {
+				return e
+			}
+			draftID, e = tx.StoreDraft(msgID, reqID, "draft2")
+			return e
+		}))
+		assertBoth("Re-add draft", 1, 0)
+
+		// Story-changing GameTx writes fire both.
+		memstore.WantOK(t, "UseDraft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.UseDraft(msgID, draftID)
+			return e
+		}))
+		assertBoth("UseDraft", 1, 1)
+
+		memstore.WantOK(t, "AddSwipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.AddSwipe(msgID, story.NewSwipe{Text: "sw2", State: memstore.SampleSwipeState("yard")})
+			return e
+		}))
+		assertBoth("AddSwipe", 1, 1)
+
+		memstore.WantOK(t, "SwitchSwipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SwitchSwipe(msgID, 0)
+		}))
+		assertBoth("SwitchSwipe", 1, 1)
+
+		memstore.WantOK(t, "EditMessage", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.EditMessage(msgID, "edited")
+		}))
+		assertBoth("EditMessage", 1, 1)
+
+		memstore.WantOK(t, "SaveSwipeState", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.SaveSwipeState(msgID, memstore.SampleSwipeState("yard"))
+		}))
+		assertBoth("SaveSwipeState", 1, 1)
+
+		memstore.WantOK(t, "UpdateGameSettings", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			s := memstore.SampleGameSettings()
+			s.AllowRoomChange = true
+			return tx.UpdateGameSettings("Renamed", s)
+		}))
+		assertBoth("UpdateGameSettings", 1, 1)
+
+		memstore.WantOK(t, "AddEvent", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.AddEvent(story.NewMessage{Swipe: story.NewSwipe{Text: "ev", State: memstore.SampleSwipeState("yard")}})
+			return e
+		}))
+		assertBoth("AddEvent", 1, 1)
+
+		memstore.WantOK(t, "DeleteLast", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.DeleteLast()
+		}))
+		assertBoth("DeleteLast", 1, 1)
+
+		// SaveWorld and SavePersona fire both; SaveCharacter and SaveTriggers do not.
+		w, err := env.Store.World(ctx, "alpha")
+		memstore.WantOK(t, "World", err)
+		w.Description = "Updated desc."
+		memstore.WantOK(t, "SaveWorld", env.Store.SaveWorld(ctx, w.WorldMeta))
+		assertBoth("SaveWorld", 1, 1)
+
+		memstore.WantOK(t, "SaveTriggers", env.Store.SaveTriggers(ctx, "alpha", nil))
+		assertBoth("SaveTriggers", 1, 0)
+
+		memstore.WantOK(t, "CreateWorld", env.Store.CreateWorld(ctx, world.WorldMeta{
+			Key: "beta-created", Name: "Beta Created",
+			NarratorMode: world.ModeNovel, Perspective: world.PerspectiveSecond, Tense: world.TensePast,
+		}))
+		assertBoth("CreateWorld", 1, 0)
+
+		p, err := env.Store.Persona(ctx, "hero-alpha")
+		memstore.WantOK(t, "Persona", err)
+		p.Name = "Heroine"
+		memstore.WantOK(t, "SavePersona", env.Store.SavePersona(ctx, p))
+		assertBoth("SavePersona", 1, 1)
+
+		// Rolled-back Update does not fire OnStoryCommit.
+		sentinel := errors.New("rollback")
+		_ = env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			if _, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "ghost"}}); e != nil {
+				return e
+			}
+			return sentinel
+		})
+		assertBoth("Rollback", 0, 0)
+
+		// ResetGame and DeleteGame fire both.
+		gid2, err := env.Store.ResetGame(ctx, gid, "g-sc-reset")
+		memstore.WantOK(t, "ResetGame", err)
+		assertBoth("ResetGame", 1, 1)
+
+		memstore.WantOK(t, "DeleteGame", env.Store.DeleteGame(ctx, gid2))
+		assertBoth("DeleteGame", 1, 1)
 	})
 }
 

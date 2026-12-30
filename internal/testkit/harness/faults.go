@@ -192,6 +192,26 @@ func (s faultyStore) Story(ctx context.Context, id ident.GameID) ([]story.Messag
 	return s.Store.Story(ctx, id)
 }
 
+func (s faultyStore) StoryWindow(ctx context.Context, id ident.GameID, query ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	if err := s.f.check("Story"); err != nil {
+		return ports.StoryWindow{}, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	if err := s.f.check("StoryWindow"); err != nil {
+		return ports.StoryWindow{}, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return s.Store.StoryWindow(ctx, id, query)
+}
+
+func (s faultyStore) ActiveSwipeStates(ctx context.Context, id ident.GameID) ([]story.SwipeState, error) {
+	if err := s.f.check("Story"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	if err := s.f.check("ActiveSwipeStates"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return s.Store.ActiveSwipeStates(ctx, id)
+}
+
 func (s faultyStore) Dock(ctx context.Context, id ident.GameID) (story.Dock, error) {
 	if err := s.f.check("Dock"); err != nil {
 		return story.Dock{}, &ports.ReadError{Record: failure.RecordDock, Err: err}

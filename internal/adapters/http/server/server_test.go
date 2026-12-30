@@ -16,7 +16,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
-var templateRe = regexp.MustCompile(`<template data-part="([^"]+)">`)
+var templateRe = regexp.MustCompile(`<template data-part="([^"]+)"[^>]*>`)
 
 func partsOf(body string) []string {
 	var names []string

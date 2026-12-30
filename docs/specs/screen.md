@@ -475,3 +475,31 @@ Then each Game saves only its own Narration
 And GET /debug/state?game={G1} and GET /debug/state?game={G2} each return their own Game's state
 And GET /fragment/message/{id}/room with X-Chronicler-Game {G2} opens the Room dialog for G2
 ```
+
+#### Scenario 32: A matching story_token skips rendering story-log and returns data-unchanged
+
+```gherkin
+Given an engine with an active Game
+When the client requests GET /screen?parts=story-log,status-display without story_token
+Then the story-log template carries a non-empty data-token attribute and the rendered log entries
+When the client requests GET /screen?parts=story-log,status-display&story_token=<token> while no story content, busy state, pending row, memory-write state, or server id changed
+Then the story-log template is <template data-part="story-log" data-unchanged></template>
+And GET /screen performs zero story reads
+And status-display still renders and the answer carries X-Revision and X-Game
+```
+
+#### Scenario 33: story_token misses on story changes, state transitions, Game switches, restarts, or unknown tokens
+
+```gherkin
+Given an engine with an active Game and its current story_token
+When a story-changing write commits (SaveText, AddSwipe, AddEvent, SaveSwipeState, EditMessage, SwitchSwipe, DeleteLast, UseDraft, UpdateGameSettings, SaveWorld, SavePersona), or the busy state, pending Input row, Story memory indicator, active Game, or server id changes, or the client passes an unknown or omitted story_token
+Then GET /screen?parts=story-log&story_token=<token> returns status 200 with full story-log markup and an updated data-token
+```
+
+#### Scenario 34: Status steps and non-story writes keep story_token unchanged
+
+```gherkin
+Given an engine with an active Game and its current story_token
+When status-only transitions, LLM call log writes, Options dock updates, failure line updates, Memory entry writes, Card change writes, Rewrite chat writes, or Settings, Preset, and Connection writes commit
+Then GET /screen?parts=story-log&story_token=<old> returns <template data-part="story-log" data-unchanged></template> when busy, pending, and memory-write flags did not change
+```

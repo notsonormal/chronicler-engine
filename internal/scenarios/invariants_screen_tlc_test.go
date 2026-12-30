@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -39,6 +40,7 @@ type observedStore struct {
 	storyPaused chan struct{}
 	storyGo     chan struct{}
 	ledger      *revision.Ledger
+	ledgerPtr   atomic.Pointer[revision.Ledger]
 }
 
 func (s *observedStore) armStoryPause() (paused <-chan struct{}, release func()) {
@@ -80,6 +82,16 @@ func (s *observedStore) Update(ctx context.Context, id ident.GameID, fn func(por
 }
 
 func (s *observedStore) Story(ctx context.Context, id ident.GameID) ([]story.Message, error) {
+	s.waitStoryPause()
+	return s.Store.Story(ctx, id)
+}
+
+func (s *observedStore) StoryWindow(ctx context.Context, id ident.GameID, query ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	s.waitStoryPause()
+	return s.Store.StoryWindow(ctx, id, query)
+}
+
+func (s *observedStore) waitStoryPause() {
 	s.pauseMu.Lock()
 	paused, goCh := s.storyPaused, s.storyGo
 	s.storyPaused, s.storyGo = nil, nil
@@ -88,7 +100,6 @@ func (s *observedStore) Story(ctx context.Context, id ident.GameID) ([]story.Mes
 		close(paused)
 		<-goCh
 	}
-	return s.Store.Story(ctx, id)
 }
 
 type jobNotify struct {
@@ -149,14 +160,21 @@ func newRig(t *testing.T, buf *bytes.Buffer, withGame bool) *rig {
 	t.Helper()
 	log := tlc.NewLog(buf)
 	ledger := revision.New(nil)
+	store := &observedStore{ledger: ledger}
+	store.ledgerPtr.Store(ledger)
 	raw, err := memstore.Open(ports.Options{
 		Shipped: harness.SampleShipped(),
-		Clock:   func() time.Time { return harness.Now },
+		OnStoryCommit: func() {
+			if l := store.ledgerPtr.Load(); l != nil {
+				l.BumpStory()
+			}
+		},
+		Clock: func() time.Time { return harness.Now },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := &observedStore{Store: raw, ledger: ledger}
+	store.Store = raw
 	svc := games.New(store, harness.NewClock(), nil, nil)
 	if withGame {
 		if _, err := svc.Create(context.Background(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"}); err != nil {
@@ -179,6 +197,7 @@ func newRig(t *testing.T, buf *bytes.Buffer, withGame bool) *rig {
 	// The log starts at revision 0, after the first Game.
 	ledger = revision.New(log)
 	store.ledger = ledger
+	store.ledgerPtr.Store(ledger)
 	mdl := mock.New()
 	notify := newJobNotify()
 	wired, err := wiring.Wire(store, wiring.Deps{

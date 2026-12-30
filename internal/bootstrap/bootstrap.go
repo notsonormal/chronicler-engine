@@ -142,10 +142,11 @@ func Build(ctx context.Context, cfg Config) (*App, error) {
 	}
 	ledger := revision.New(nil)
 	store, err := sqlite.OpenSQLite(ctx, cfg.DBPath, ports.Options{
-		Shipped:  shipped,
-		OnCommit: ledger.BumpData,
-		Clock:    systemClock{}.Now,
-		Log:      log,
+		Shipped:       shipped,
+		OnCommit:      ledger.BumpData,
+		OnStoryCommit: ledger.BumpStory,
+		Clock:         systemClock{}.Now,
+		Log:           log,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("open the database: %w", err)

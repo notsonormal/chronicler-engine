@@ -7,7 +7,7 @@ import { acceptDialogs } from "./support/dialogs";
 import { expect, gameOf, openDashboard, sendAction, test, waitForScreen } from "./support/fixtures";
 import {
   askNow,
-  bumpRevision,
+  bumpStoryRevision,
   holdRoutes,
   holdScreenLoads,
   pollUntilCount,
@@ -354,7 +354,7 @@ test("a text selection in the log survives a load", async ({ page, launch }) => 
 
   for (let i = 0; i < 2; i++) {
     const before = loads.length;
-    await bumpRevision(page, engine);
+    await bumpStoryRevision(page, engine);
     await askNow(page);
     await expect.poll(() => loads.slice(before).some((l) => l.written.includes("story-log"))).toBe(true);
   }
@@ -391,7 +391,7 @@ test("focus inside a log entry survives a load", async ({ page, launch }) => {
 
   for (let i = 0; i < 2; i++) {
     const before = loads.length;
-    await bumpRevision(page, engine);
+    await bumpStoryRevision(page, engine);
     await askNow(page);
     await expect.poll(() => loads.slice(before).some((l) => l.written.includes("story-log"))).toBe(true);
   }
@@ -470,7 +470,7 @@ test("a load that drops the oldest entry keeps the rest", async ({ page, launch 
     { times: 1 },
   );
 
-  await bumpRevision(page, engine);
+  await bumpStoryRevision(page, engine);
   await askNow(page);
 
   await expect(page.locator(ENTRIES)).toHaveCount(2);

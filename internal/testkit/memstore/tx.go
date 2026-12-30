@@ -15,12 +15,13 @@ import (
 )
 
 type playTx struct {
-	engine    *playEngine
-	id        ident.GameID
-	game      *gameRec
-	seqs      idSeqs
-	mutated   bool
-	checkSlot func(ident.PresetID, preset.Type, world.NarratorMode) error
+	engine       *playEngine
+	id           ident.GameID
+	game         *gameRec
+	seqs         idSeqs
+	mutated      bool
+	storyMutated bool
+	checkSlot    func(ident.PresetID, preset.Type, world.NarratorMode) error
 }
 
 var _ ports.GameTx = (*playTx)(nil)
@@ -105,6 +106,7 @@ func (t *playTx) SaveText(entries ...story.NewMessage) ([]ident.MessageID, error
 	}
 	t.game.Game.UpdatedAt = now
 	t.mutated = true
+	t.storyMutated = true
 	return ids, nil
 }
 
@@ -122,6 +124,7 @@ func (t *playTx) AddSwipe(msgID ident.MessageID, swipe story.NewSwipe) (int, err
 	}
 	t.game.Game.UpdatedAt = t.engine.Now()
 	t.mutated = true
+	t.storyMutated = true
 	return next, nil
 }
 
@@ -141,6 +144,7 @@ func (t *playTx) AddEvent(msg story.NewMessage) (ident.MessageID, error) {
 	t.game.Dock = story.Dock{}
 	t.game.Game.UpdatedAt = now
 	t.mutated = true
+	t.storyMutated = true
 	return id, nil
 }
 
@@ -153,6 +157,7 @@ func (t *playTx) SaveSwipeState(msgID ident.MessageID, state story.SwipeState) e
 	m.Swipes[m.ActiveSwipeIndex].State = cloneSwipeState(state)
 	t.game.Game.UpdatedAt = t.engine.Now()
 	t.mutated = true
+	t.storyMutated = true
 	return nil
 }
 
@@ -165,6 +170,7 @@ func (t *playTx) EditMessage(msgID ident.MessageID, text string) error {
 	m.Swipes[m.ActiveSwipeIndex].Text = text
 	t.game.Game.UpdatedAt = t.engine.Now()
 	t.mutated = true
+	t.storyMutated = true
 	return nil
 }
 
@@ -182,6 +188,7 @@ func (t *playTx) SwitchSwipe(msgID ident.MessageID, swipeIndex int) error {
 	t.game.Game.Failure = nil
 	t.game.Game.UpdatedAt = t.engine.Now()
 	t.mutated = true
+	t.storyMutated = true
 	return nil
 }
 
@@ -220,6 +227,7 @@ func (t *playTx) DeleteLast() error {
 	t.game.Game.Failure = nil
 	t.game.Game.UpdatedAt = t.engine.Now()
 	t.mutated = true
+	t.storyMutated = true
 	return nil
 }
 
@@ -257,6 +265,7 @@ func (t *playTx) UpdateGameSettings(displayName string, settings story.GameSetti
 	t.game.Game.Settings = settings
 	t.game.Game.UpdatedAt = t.engine.Now()
 	t.mutated = true
+	t.storyMutated = true
 	return nil
 }
 
@@ -416,6 +425,7 @@ func (t *playTx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, er
 	}
 	t.game.Game.UpdatedAt = t.engine.Now()
 	t.mutated = true
+	t.storyMutated = true
 	return next, nil
 }
 

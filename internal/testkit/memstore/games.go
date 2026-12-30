@@ -51,7 +51,7 @@ func (s *memStore) CreateGame(_ context.Context, ng story.NewGame) (ident.GameID
 		return 0, bad("game name and display name must not be empty")
 	}
 	var id ident.GameID
-	err := s.write(func() (bool, error) {
+	err := s.writeStory(func() (bool, error) {
 		w, err := s.worldLocked(ng.WorldKey)
 		if err != nil {
 			return false, err
@@ -85,7 +85,7 @@ func (s *memStore) ResetGame(_ context.Context, id ident.GameID, newName string)
 		return 0, bad("new game name must not be empty")
 	}
 	var nid ident.GameID
-	err := s.write(func() (bool, error) {
+	err := s.writeStory(func() (bool, error) {
 		old, err := s.games.GameRecord(id)
 		if err != nil {
 			return false, err
@@ -132,7 +132,7 @@ func (s *memStore) ResetGame(_ context.Context, id ident.GameID, newName string)
 }
 
 func (s *memStore) DeleteGame(_ context.Context, id ident.GameID) error {
-	return s.write(func() (bool, error) {
+	return s.writeStory(func() (bool, error) {
 		deleted, err := s.games.DeleteGame(id)
 		if err != nil || !deleted {
 			return false, err
@@ -154,6 +154,18 @@ func (s *memStore) Story(_ context.Context, id ident.GameID) ([]story.Message, e
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.games.Story(id)
+}
+
+func (s *memStore) StoryWindow(_ context.Context, id ident.GameID, query ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.games.StoryWindow(id, query)
+}
+
+func (s *memStore) ActiveSwipeStates(_ context.Context, id ident.GameID) ([]story.SwipeState, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.games.ActiveSwipeStates(id)
 }
 
 func (s *memStore) Dock(_ context.Context, id ident.GameID) (story.Dock, error) {
