@@ -95,6 +95,8 @@ type App struct {
 	Store      ports.Store
 	Faults     *Faults
 	Game       ident.GameID
+	// Commits counts the committed writes of the store.
+	Commits atomic.Int64
 	// DataDirs[0] is pre-seeded with images/a.png at /data/images/a.png.
 	DataDirs      []string
 	Env           map[string]string
@@ -208,6 +210,7 @@ func New(t *testing.T, opts ...Option) *App {
 	store, err := memstore.Open(ports.Options{
 		Shipped: shipped,
 		OnCommit: func() {
+			a.Commits.Add(1)
 			if l := a.currentLedger.Load(); l != nil {
 				l.BumpData()
 			}

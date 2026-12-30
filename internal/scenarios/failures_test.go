@@ -275,9 +275,17 @@ func failEachCall(t *testing.T, words httpkit.Words, open func(t *testing.T) fai
 		t.Run(fmt.Sprintf("%s %d", call.Name, n+1), func(t *testing.T) {
 			t.Parallel()
 			a := open(t)
+			commits := a.Commits.Load()
 			a.Faults.FailOnceAfter(call.Name, n, errors.New(plantedFailure))
 			rec := send(a.fullApp)
 			a.Done()
+			allowed := int64(0)
+			if strings.Contains(a.Status(), plantedFailure) {
+				allowed = 1 // the failure line of the Game
+			}
+			if stored := a.Commits.Load() - commits; rec.Code != 200 && stored > allowed {
+				t.Errorf("the refused request stored %d changes, want %d", stored, allowed)
+			}
 			if a.Faults.Fired(call.Name) != 1 {
 				t.Fatalf("the request made no call %d of %s", n+1, call.Name)
 			}
