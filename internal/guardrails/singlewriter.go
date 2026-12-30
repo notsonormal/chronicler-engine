@@ -30,7 +30,7 @@ var storeRules = []StoreRule{
 		Name: "ports.Store", Pkg: "internal/application/ports", Type: "Store",
 		Writes: []string{"Update", "SetActiveGame", "CreateGame", "ResetGame", "DeleteGame", "ImportGame"},
 		Other: []string{
-			"Close", "Worlds", "World", "CreateWorld", "SaveWorld", "SaveTriggers", "ImportWorld", "DeleteWorld",
+			"Close", "Worlds", "World", "CreateWorld", "UpdateWorld", "ImportWorld", "DeleteWorld",
 			"Characters", "Character", "SaveCharacter", "DeleteCharacter",
 			"Personas", "Persona", "SavePersona", "DeletePersona",
 			"Presets", "Preset", "SavePreset", "DeletePreset",

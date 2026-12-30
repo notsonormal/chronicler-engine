@@ -57,6 +57,7 @@
     "objectives": [
       {
         "key": "World.Objectives[0].Key",
+        "name": "World.Objectives[0].Name",
         "direction": "World.Objectives[0].Direction",
         "done_when": "World.Objectives[0].DoneWhen",
         "done_by": "World.Objectives[0].DoneBy",

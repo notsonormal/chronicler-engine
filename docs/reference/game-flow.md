@@ -111,7 +111,7 @@ The player's Room form (`rules.ApplyRoomChoice`) either picks an existing Room i
 
 ### Order of `rules.Apply`
 
-For each analyzed Message (`KindNarration`, `KindImpersonate`, or `KindEvent`), `rules.Apply` runs in this exact order:
+For each analyzed Message (`KindNarration`, `KindImpersonate`, or `KindEvent`), `rules.Apply` first brings the Objective states in line with the World, which the author can edit while the Game runs (`story.ObjectiveProgress.Join`). An unended Objective that the World no longer has loses its state. An Objective without a state gets `skipped` when an Objective that needs it has started, or when an Objective that waits for at least the same Objectives has ended and no current Objective waits for exactly the same ones. Otherwise it gets `waiting`. Then `rules.Apply` runs in this exact order:
 
 1. **Movement**: resolves `Destination` or creates an added Room, clearing `PlayerChosenRoom` if the Room changed.
 2. **Consistency check**: verifies the Room, Characters present, and Encounters reference valid entries.

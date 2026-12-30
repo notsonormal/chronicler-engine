@@ -64,6 +64,7 @@ type App struct {
 	Characters  *catalogue.Characters
 	Personas    *catalogue.Personas
 	Triggers    *catalogue.Triggers
+	Objectives  *catalogue.Objectives
 	Images      *catalogue.Images
 	ActionCheck *apptextcheck.Service
 	Engine      *jobs.Engine
@@ -138,10 +139,11 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	)
 	characterCatalogue := catalogue.NewCharacters(store)
 	personaCatalogue := catalogue.NewPersonas(store)
-	triggerCatalogue := catalogue.NewTriggers(store)
+	triggerCatalogue := catalogue.NewTriggers(worldCatalogue)
+	objectiveCatalogue := catalogue.NewObjectives(worldCatalogue)
 	imageCatalogue := catalogue.NewImages(store)
 	actionCheckService := apptextcheck.New(store, deps.TextChecker, log)
-	reader := views.NewReader(store, engine).
+	reader := views.NewReader(store, worldCatalogue, engine).
 		WithNextPrompt(steps).
 		WithEnv(env).
 		WithHistorySpace(steps).
@@ -166,6 +168,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		Characters:         characterCatalogue,
 		Personas:           personaCatalogue,
 		Triggers:           triggerCatalogue,
+		Objectives:         objectiveCatalogue,
 		Images:             imageCatalogue,
 		ActionCheck:        actionCheckService,
 		Engine:             engine,
@@ -188,6 +191,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		Characters:  characterCatalogue,
 		Personas:    personaCatalogue,
 		Triggers:    triggerCatalogue,
+		Objectives:  objectiveCatalogue,
 		Images:      imageCatalogue,
 		ActionCheck: actionCheckService,
 		Engine:      engine,

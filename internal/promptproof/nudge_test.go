@@ -113,16 +113,14 @@ func TestRewriteOfNarrationAndEventNarrationShowDueNudge(t *testing.T) {
 	}
 
 	b := newNudgesProofApp(t)
-	w, err := b.store.World(t.Context(), "proof_nudges")
-	if err != nil {
-		t.Fatal(err)
-	}
 	everyTurn := 1
-	w.Triggers = append(w.Triggers,
-		world.Trigger{Key: "knock", Repeat: true, Narration: &world.TriggerNarration{Name: "Knock", Direction: "A knock sounds."}},
-		world.Trigger{Key: "every_turn_nudge", Repeat: true, Every: &everyTurn, Nudge: "Mention the rain at the door."},
-	)
-	if err := b.store.SaveTriggers(t.Context(), "proof_nudges", w.Triggers); err != nil {
+	if err := b.store.UpdateWorld(t.Context(), "proof_nudges", func(w *world.World) error {
+		w.Triggers = append(w.Triggers,
+			world.Trigger{Key: "knock", Repeat: true, Narration: &world.TriggerNarration{Name: "Knock", Direction: "A knock sounds."}},
+			world.Trigger{Key: "every_turn_nudge", Repeat: true, Every: &everyTurn, Nudge: "Mention the rain at the door."},
+		)
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 	b.model.Queue("narration",

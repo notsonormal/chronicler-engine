@@ -118,6 +118,7 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 		},
 		Objectives: []world.Objective{{
 			Key:       "obj_1",
+			Name:      "The key",
 			Direction: "Find the key.",
 			DoneWhen:  "The Persona found the key.",
 			DoneBy:    "trig_1",

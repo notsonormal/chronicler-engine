@@ -11,6 +11,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
@@ -298,14 +299,12 @@ func TestAnOpeningRetryShowsNoImageAfterTheWorldGainsAScenario(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := a.Store.World(ctx, game.WorldKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	added := w.Scenarios[0]
-	added.ID = "added_later"
-	w.Scenarios = append(w.Scenarios, added)
-	if err := a.Store.SaveWorld(ctx, w.WorldMeta); err != nil {
+	if err := a.Store.UpdateWorld(ctx, game.WorldKey, func(w *world.World) error {
+		added := w.Scenarios[0]
+		added.ID = "added_later"
+		w.Scenarios = append(w.Scenarios, added)
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if opening := entries(storyLogHTML(a))[0]; strings.Contains(opening, "<img") {

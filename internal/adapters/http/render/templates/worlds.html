@@ -1,7 +1,7 @@
 {{define "worlds-thumb"}}{{if .Src}}<span class="world-thumb world-thumb-s"><img src="{{.Src}}" alt="" loading="lazy" /></span>{{else}}<span class="world-thumb world-thumb-s world-thumb-none" aria-hidden="true">{{.Initials}}</span>{{end}}{{end}}
 {{define "worlds-trigger-sentence"}}When {{if and (not .RoomLabel) (not .Condition)}}the Trigger matches{{else}}the player {{if .RoomLabel}}is in {{if .RoomMissing}}<code>{{.RoomLabel}}</code>{{else}}<b>{{.RoomLabel}}</b>{{end}}{{if .Condition}} and {{end}}{{end}}{{if .Condition}}has met {{if .Condition.CharacterMissing}}<code>{{.Condition.CharacterLabel}}</code>{{else}}<b>{{.Condition.CharacterLabel}}</b>{{end}} {{.Condition.ComparisonText}}{{end}}{{end}} → <b>{{.TriggerName}}</b>, {{if .Repeat}}every time{{else}}once{{end}}{{end}}
 {{define "worlds"}}
-<div class="worlds-layout">
+{{if .Story}}{{template "story-editor" .Story}}{{else}}<div class="worlds-layout">
 <nav class="worlds-rail" aria-label="Worlds, Characters, Personas and Triggers">
 <div class="worlds-rail-top">
 <button type="button" class="btn-primary btn-new-world" id="world-new-open" hx-get="/fragment/worlds/new" hx-target="#edit-dialog-body" hx-swap="innerHTML">Create New World</button>
@@ -62,6 +62,7 @@
 <div class="world-pane-sub">World · {{.GameCount}} {{if eq .GameCount 1}}Game{{else}}Games{{end}}</div>
 </div>
 <div class="world-pane-actions">
+<button type="button" class="btn-primary" id="world-story-open-{{.Key}}" data-worlds-sel="{{.StorySelection}}">Edit story</button>
 <a class="btn-cyan" id="world-export-{{.Key}}" href="/worlds/{{.Key}}/export" download="{{.Key}}.zip">Export</a>
 <button type="button" class="btn-cyan" id="world-edit-open-{{.Key}}" hx-get="/worlds/{{.Key}}/edit" hx-target="#edit-dialog-body" hx-swap="innerHTML">Edit World</button>
 <button type="button" class="btn-danger" id="world-delete-{{.Key}}" hx-post="/worlds/{{.Key}}/delete" hx-confirm="Delete this world? This cannot be undone." hx-swap="none">Delete</button>
@@ -73,6 +74,7 @@
 <button type="button" class="world-tile" data-worlds-sel="{{.GroupSelections.Characters}}"><strong>{{.CharacterCount}}</strong><span>Characters</span></button>
 <button type="button" class="world-tile" data-worlds-sel="{{.GroupSelections.Personas}}"><strong>{{.PersonaCount}}</strong><span>World Personas</span></button>
 <button type="button" class="world-tile" data-worlds-sel="{{.GroupSelections.Triggers}}"><strong>{{.TriggerCount}}</strong><span>Triggers</span></button>
+<button type="button" class="world-tile" data-worlds-sel="{{.StorySelection}}"><strong>{{.ObjectiveCount}}</strong><span>Objectives</span></button>
 <div class="world-tile world-tile-static"><strong>{{.RoomCount}}</strong><span>Rooms</span></div>
 </div>
 </div>{{end}}
@@ -202,6 +204,7 @@
 <h4>Condition</h4>
 <p>{{template "worlds-trigger-sentence" .Sentence}}</p>
 </section>
+{{with .Objective}}<section class="world-block"><h4>Belongs to</h4><p>Objective <button type="button" class="link-btn" data-worlds-sel="{{.Selection}}">{{.Name}}</button></p></section>{{end}}
 <section class="world-block"><h4>Direction</h4>{{if .Direction}}<p>{{.Direction}}</p>{{else}}<p class="muted">Empty.</p>{{end}}</section>
 <section class="world-block">
 <h4>Key</h4>
@@ -210,5 +213,5 @@
 </div>{{end}}
 {{end}}
 </section>
-</div>
+</div>{{end}}
 {{end}}

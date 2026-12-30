@@ -3,6 +3,7 @@ package views_test
 import (
 	"context"
 	"fmt"
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"strconv"
 	"strings"
 	"testing"
@@ -41,7 +42,7 @@ func TestContextWindowReservedForReplyMatchesInputLimitAndSumsToMaxContext(t *te
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 			}}
-			reader := views.NewReader(store, eng).WithNextPrompt(steps)
+			reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps)
 
 			v, err := reader.Context(ctx, id, false)
 			memstore.WantOK(t, "Context", err)
@@ -169,7 +170,7 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		g2: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	reader := views.NewReader(store, eng).WithNextPrompt(steps).WithHistorySpace(steps)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps).WithHistorySpace(steps)
 
 	hist, err := reader.StoryHistory(ctx, g2, 1)
 	memstore.WantOK(t, "StoryHistory", err)

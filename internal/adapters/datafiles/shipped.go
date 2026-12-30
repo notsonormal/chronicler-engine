@@ -66,6 +66,7 @@ type lorebookDTO struct {
 
 type objectiveDTO struct {
 	Key       ident.ObjectiveKey `json:"key"`
+	Name      string             `json:"name"`
 	Direction string             `json:"direction"`
 	DoneWhen  string             `json:"done_when,omitempty"`
 	DoneBy    ident.TriggerKey   `json:"done_by,omitempty"`
@@ -323,6 +324,7 @@ func objectivesFromDTOs(dtos []objectiveDTO) []world.Objective {
 	for i, d := range dtos {
 		out[i] = world.Objective{
 			Key:       d.Key,
+			Name:      d.Name,
 			Direction: d.Direction,
 			DoneWhen:  d.DoneWhen,
 			DoneBy:    d.DoneBy,

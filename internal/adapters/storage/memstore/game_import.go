@@ -344,7 +344,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			}
 		}
 		if !imp.ReuseWorld {
-			addBytes += worldBytes(wCopy)
+			addBytes += wCopy.Bytes()
 			for _, ch := range charsCopy {
 				addBytes += charBytes(ch)
 			}
@@ -366,7 +366,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 		s.putImportedImagesLocked(imgsCopy)
 		if !imp.ReuseWorld {
 			s.worlds[wCopy.Key] = wCopy
-			s.worldsBytes += worldBytes(wCopy)
+			s.worldsBytes += wCopy.Bytes()
 			for _, ch := range charsCopy {
 				s.chars[charKey{wCopy.Key, ch.ID}] = ch
 				s.charsBytes += charBytes(ch)

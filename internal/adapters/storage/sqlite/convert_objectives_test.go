@@ -230,7 +230,7 @@ func openAged(t *testing.T, worlds []world.World, games []agedGame, onlyShipped 
 	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: shipped})
 	memstore.WantOK(t, "open", err)
 	for _, w := range append([]world.World{memstore.ShippedWorldBeta()}, worlds...) {
-		memstore.WantOK(t, "store a World", st.SaveWorld(ctx, w.WorldMeta))
+		memstore.WantOK(t, "store a World", st.UpdateWorld(ctx, w.Key, func(*world.World) error { return nil }))
 	}
 
 	old := agedDatabase{games: map[string]ident.GameID{}, objectives: slices.Concat(worlds, onlyShipped)[0].Objectives}
