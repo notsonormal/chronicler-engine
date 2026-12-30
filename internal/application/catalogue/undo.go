@@ -155,7 +155,7 @@ func (s *Worlds) Undo(ctx context.Context, key ident.WorldKey) (edited, restored
 	defer func() {
 		if err != nil {
 			s.past.add(key, before)
-			gcImages(ctx, s.store, hashesOf(before.images))
+			gcImages(context.WithoutCancel(ctx), s.store, hashesOf(before.images))
 		}
 	}()
 	for _, img := range before.images {

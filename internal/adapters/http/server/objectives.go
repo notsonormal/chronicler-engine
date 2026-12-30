@@ -20,7 +20,7 @@ func (s *server) newObjectiveForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reference := ident.ObjectiveKey(r.URL.Query().Get("objective"))
-	html, err := s.Renderer.ObjectiveForm(views.BuildNewObjectiveForm(stored, reference))
+	html, err := s.Renderer.ObjectiveForm(views.BuildNewObjectiveForm(stored, reference, r.URL.Query().Get("where")))
 	writeDialog(w, html, err)
 }
 
@@ -120,9 +120,7 @@ func parseObjectiveSpot(form url.Values) (world.ObjectiveSpot, error) {
 	}
 }
 
-// Each field of the editor saves on its own, so a form without a field leaves it as it is. The
-// two lists name themselves in "list", because an empty list posts no value. The value in "add" goes
-// to the end of the list.
+// Each field of the editor saves on its own, so a form without a field leaves it as it is.
 func parseObjectiveEdit(form url.Values) world.ObjectiveEdit {
 	var edit world.ObjectiveEdit
 	if form.Has("name") {
@@ -140,21 +138,9 @@ func parseObjectiveEdit(form url.Values) world.ObjectiveEdit {
 	if form.Has("place") {
 		edit.Place = new(form.Get("place"))
 	}
-	switch form.Get("list") {
-	case "needs":
-		edit.Needs = new(keysIn[ident.ObjectiveKey](append(form["needs"], form.Get("add"))))
-	case "material":
-		edit.Material = new(keysIn[ident.LoreKey](append(form["material"], form.Get("add"))))
-	}
+	edit.AddNeed = ident.ObjectiveKey(form.Get("add_need"))
+	edit.RemoveNeed = ident.ObjectiveKey(form.Get("remove_need"))
+	edit.AddMaterial = ident.LoreKey(form.Get("add_material"))
+	edit.RemoveMaterial = ident.LoreKey(form.Get("remove_material"))
 	return edit
-}
-
-func keysIn[K ~string](values []string) []K {
-	keys := []K{}
-	for _, value := range values {
-		if value != "" {
-			keys = append(keys, K(value))
-		}
-	}
-	return keys
 }

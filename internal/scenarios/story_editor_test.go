@@ -138,8 +138,8 @@ func TestTheFormOfAnObjectiveShowsItsFields(t *testing.T) {
 	_, pane, _ := strings.Cut(getHTML(t, a, storyScreen+"objective:park"), `class="story-pane"`)
 	contains(t, pane, `value="The park"`, "The park goes on.</textarea>", "The park has happened.</textarea>",
 		`<option value="hall" selected>Great Hall</option>`, "Anywhere in Inner Keep",
-		`name="needs" value="mall" checked`, `<option value="storm">The storm</option>`,
-		`name="material" value="old_song" checked /> The old song`,
+		`name="remove_need" value="mall"`, `<option value="storm">The storm</option>`,
+		`name="remove_material" value="old_song"`,
 		`<option value="the_song">With the Event “The song”</option>`,
 		"Event · In Inner Keep", "It happens.", "Nudge · After 3 turns, then every 3 turns", "<p>Aria hums.</p>")
 	for _, wrong := range []string{`<option value="aria_hums">`, `<option value="dinner">`, `<option value="park">`} {
@@ -186,7 +186,7 @@ func TestANewObjectiveGoesWhereThePersonPutsIt(t *testing.T) {
 func TestAFieldOfAnObjectiveSavesAlone(t *testing.T) {
 	t.Parallel()
 	park := world.Objective{Key: "park", Name: "The park", Direction: "Birds.", DoneBy: "the_song", Place: "hall", Needs: needs("mall")}
-	a := appWithStory(t, []world.Objective{written("mall", "The mall"), park, written("dinner", "Dinner", "park")}, storyEvent("the_song", "The song", "park"))
+	a := appWithStory(t, []world.Objective{written("mall", "The mall"), written("attic", "The attic"), park, written("dinner", "Dinner", "park")}, storyEvent("the_song", "The song", "park"))
 	const uri = "/worlds/keep/objectives/park"
 
 	want := keepObjective(t, a, "park")
@@ -196,8 +196,9 @@ func TestAFieldOfAnObjectiveSavesAlone(t *testing.T) {
 	}{
 		{url.Values{"direction": {"Rain."}}, func() { want.Direction = "Rain." }},
 		{url.Values{"done_when": {"It is dry."}}, func() { want.DoneWhen, want.DoneBy = "It is dry.", "" }},
-		{url.Values{"list": {"needs"}}, func() { want.Needs = nil }},
-		{url.Values{"list": {"material"}, "add": {"old_song"}}, func() { want.Material = []ident.LoreKey{"old_song"} }},
+		{url.Values{"add_need": {"attic"}}, func() { want.Needs = needs("mall", "attic") }},
+		{url.Values{"remove_need": {"mall"}}, func() { want.Needs = needs("attic") }},
+		{url.Values{"add_material": {"old_song"}}, func() { want.Material = []ident.LoreKey{"old_song"} }},
 		{url.Values{"place": {""}}, func() { want.Place = "" }},
 	} {
 		mustPost(t, a, uri, step.form)
@@ -206,12 +207,15 @@ func TestAFieldOfAnObjectiveSavesAlone(t *testing.T) {
 			t.Errorf("after %v: %+v, want %+v", step.form, got, want)
 		}
 	}
-	note, _ := mustPost(t, a, uri, url.Values{"done_by": {"the_song"}})
-	if want := "The text of the old ending is gone. Undo brings it back."; note != want {
+	note, _ := mustPost(t, a, uri, url.Values{"done_by": {"the_song"}, "add_need": {"mall"}})
+	if want := "“The park” now waits for “The attic” and “The mall”."; note != want {
 		t.Errorf("note %q, want %q", note, want)
 	}
+	if got := keepObjective(t, a, "park"); got.DoneBy != "the_song" || got.DoneWhen != "It is dry." {
+		t.Errorf("the text of the old ending must stay: %+v", got)
+	}
 	for _, form := range []url.Values{
-		{"name": {""}}, {"list": {"needs"}, "needs": {"dinner"}}, {"place": {"moon"}}, {"done_by": {"gone"}},
+		{"name": {""}}, {"add_need": {"dinner"}}, {"place": {"moon"}}, {"done_by": {"gone"}},
 	} {
 		assertRefused(t, a, uri, form, `The Objective "The park" was not saved: `)
 	}

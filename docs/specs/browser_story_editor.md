@@ -46,7 +46,7 @@ Given the story editor is open on The PK Girl
 When the client types "dinner" into the find box
 Then the list shows only the Objectives where the name, text, ending, place, material, an Event or a Nudge holds it
 When the client selects one of them
-Then the find box still narrows the list
+Then the find box still narrows the list, and each found Objective shows the text around the word
 ```
 
 #### Scenario 5: A save that does not reach the engine keeps the text

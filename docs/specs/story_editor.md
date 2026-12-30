@@ -14,8 +14,8 @@ waits for what, and a form edits the selected Objective.
 
 Each field saves on its own, so a save changes only the fields that it posts. A saved edit answers
 200 with at most one line that says what else the edit changed: which Objectives now wait for
-another one, and what a Scenario now starts with. An Objective has one ending, so saving one kind
-takes away the other. Games that already run play the
+another one, and what a Scenario now starts with. An Objective has one ending, so saving a
+new text takes away its Event. Saving an Event keeps the text for the author, and no prompt shows it. Games that already run play the
 edited story.
 
 ## Scenarios
@@ -72,9 +72,9 @@ Then only its direction changes
 When the client POST what has happened by its end
 Then its Event no longer ends it
 When the client POST that Event as its ending again
-Then the response says that the text of the old ending is gone
-When the client POST an empty list of needs
-Then it needs nothing, and its other fields stay
+Then the Event ends it, and the text of the old ending stays for the author
+When the client POST one more need, and then the removal of its first need
+Then it needs only the new one, its other fields stay, and each response says what it now waits for
 When the client POST an empty name, a need that already waits for it, or an unknown place
 Then each response is a 400 whose first line starts with "The Objective" and its name and "was not saved:"
 And the World does not change

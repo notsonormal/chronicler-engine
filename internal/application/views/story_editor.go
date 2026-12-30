@@ -95,7 +95,6 @@ type ObjectiveForm struct {
 	Name            string
 	SaveURL         string
 	DeleteURL       string
-	NewURL          string
 	Direction       string
 	Endings         []ChoiceOption
 	EndsByStory     bool
@@ -335,7 +334,7 @@ func storyPicture(w world.World, selected ident.ObjectiveKey) StoryPicture {
 			Selection: objectiveSelection(w.Key, o.Key), Selected: o.Key == selected,
 		}
 		if out.Selected {
-			out.NewURL = newObjectiveURL(w.Key, o.Key)
+			out.NewURL = newObjectiveURL(w.Key, o.Key) + "&where=" + SpotAfter
 		}
 		spots[o.Key] = out
 		p.Boxes = append(p.Boxes, out)
@@ -358,7 +357,7 @@ func objectiveForm(entry preparedWorld, o world.Objective) *ObjectiveForm {
 	base := "/worlds/" + encodeSelSegment(string(w.Key)) + "/objectives/" + encodeSelSegment(string(o.Key))
 	doneBy := endingTrigger(w, o)
 	form := &ObjectiveForm{
-		Key: string(o.Key), Name: o.DisplayName(), SaveURL: base, DeleteURL: base + "/delete", NewURL: newObjectiveURL(w.Key, o.Key),
+		Key: string(o.Key), Name: o.DisplayName(), SaveURL: base, DeleteURL: base + "/delete",
 		Direction: o.Direction, EndsByStory: doneBy == "", DoneWhen: o.DoneWhen,
 		HasMap: len(w.Map.Rooms()) > 0, NoPlace: o.Place == "",
 		TriggersSelection: groupSelectionsFor(w.Key).Triggers,
@@ -457,8 +456,8 @@ func triggerWhen(entry preparedWorld, tr world.Trigger) string {
 }
 
 // BuildNewObjectiveForm offers the places next to reference, or next to the end of the story when
-// reference is no Objective of the World. It selects none, because each one changes what waits.
-func BuildNewObjectiveForm(w world.World, reference ident.ObjectiveKey) NewObjectiveForm {
+// reference is no Objective of the World. It selects only spot, because each place changes what waits.
+func BuildNewObjectiveForm(w world.World, reference ident.ObjectiveKey, spot string) NewObjectiveForm {
 	form := NewObjectiveForm{
 		FormAction: "/worlds/" + encodeSelSegment(string(w.Key)) + "/objectives",
 		WorldName:  w.Name,
@@ -486,7 +485,7 @@ func BuildNewObjectiveForm(w world.World, reference ident.ObjectiveKey) NewObjec
 		after += " " + quotedNames(w, next) + verb(len(next), " then waits for it.", " then wait for it.")
 	}
 	form.Spots = []ChoiceOption{
-		{Value: SpotAfter, Label: "After “" + o.DisplayName() + "”", Description: after},
+		{Value: SpotAfter, Label: "After “" + o.DisplayName() + "”", Description: after, Selected: spot == SpotAfter},
 		{Value: SpotBeside, Label: "Alongside “" + o.DisplayName() + "”", Description: "Both open at the same time. Nothing waits for the new one."},
 		start,
 	}
@@ -504,11 +503,7 @@ func AddedNote(w world.World, key ident.ObjectiveKey, changes world.StoryChanges
 }
 
 func EditedNote(w world.World, changes world.StoryChanges) string {
-	note := startsNote(w, changes)
-	if changes.EndingText != "" {
-		note = "The text of the old ending is gone. Undo brings it back." + note
-	}
-	return strings.TrimSpace(note)
+	return strings.TrimSpace(needsNote(w, changes) + startsNote(w, changes))
 }
 
 // UndoneNote says which Objectives an Undo changed.
@@ -548,6 +543,11 @@ func DeletedNote(w world.World, gone world.Objective, changes world.StoryChanges
 		}
 		note = "“" + gone.DisplayName() + "” is deleted, and so " + verb(n, "is ", "are ") + andList(names) + "."
 	}
+	return note + needsNote(w, changes) + startsNote(w, changes)
+}
+
+func needsNote(w world.World, changes world.StoryChanges) string {
+	note := ""
 	for _, key := range changes.Needs {
 		o, _ := w.Objective(key)
 		if len(o.Needs) == 0 {
@@ -556,7 +556,7 @@ func DeletedNote(w world.World, gone world.Objective, changes world.StoryChanges
 			note += " “" + o.DisplayName() + "” now waits for " + quotedNames(w, o.Needs) + "."
 		}
 	}
-	return note + startsNote(w, changes)
+	return note
 }
 
 func startsNote(w world.World, changes world.StoryChanges) string {

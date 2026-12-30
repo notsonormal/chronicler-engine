@@ -52,8 +52,9 @@ type Objective struct {
 	// Name is for the author of the World. No prompt shows it.
 	Name      string
 	Direction string
-	DoneWhen  string
-	DoneBy    ident.TriggerKey
+	// DoneWhen ends the Objective only while DoneBy is empty.
+	DoneWhen string
+	DoneBy   ident.TriggerKey
 	// Place optionally names a Room or Region id that the Room map reveals and highlights.
 	Place string
 	// Shows are more Rooms that the Room map shows from the start of the Objective, without a highlight.

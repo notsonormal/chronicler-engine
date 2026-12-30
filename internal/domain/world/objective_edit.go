@@ -17,16 +17,21 @@ type ObjectiveSpot struct {
 	Beside ident.ObjectiveKey
 }
 
-// ObjectiveEdit holds the fields to change. A nil field keeps its value. An Objective ends by
-// DoneWhen or by DoneBy, so a value for one empties the other.
+// ObjectiveEdit holds the fields to change. A nil or empty field changes nothing. DoneWhen
+// empties DoneBy, because an Objective has one ending. DoneBy keeps DoneWhen, so that the author can
+// go back to the text. An edit of a list names only what
+// comes or goes, so that two edits made on the same view of the World keep both changes.
 type ObjectiveEdit struct {
 	Name      *string
 	Direction *string
 	DoneWhen  *string
 	DoneBy    *ident.TriggerKey
 	Place     *string
-	Needs     *[]ident.ObjectiveKey
-	Material  *[]ident.LoreKey
+
+	AddNeed        ident.ObjectiveKey
+	RemoveNeed     ident.ObjectiveKey
+	AddMaterial    ident.LoreKey
+	RemoveMaterial ident.LoreKey
 }
 
 // StoryChanges are the parts of a World that an edit of one Objective also changed.
@@ -35,8 +40,6 @@ type StoryChanges struct {
 	Scenarios []ident.ScenarioID
 	// Triggers are the deleted ones.
 	Triggers []Trigger
-	// EndingText is the DoneWhen that an ending by a Trigger replaced.
-	EndingText string
 }
 
 // AddObjective puts a new Objective into the story. Its key is made of name and tag, and never
@@ -107,8 +110,7 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (Story
 		if err := w.checkEndsObjective(o, *edit.DoneBy); err != nil {
 			return StoryChanges{}, err
 		}
-		changes.EndingText = o.DoneWhen
-		o.DoneWhen, o.DoneBy = "", *edit.DoneBy
+		o.DoneBy = *edit.DoneBy
 	}
 	if edit.Place != nil {
 		if *edit.Place != "" && w.PlaceName(*edit.Place) == "" {
@@ -116,18 +118,23 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (Story
 		}
 		o.Place = *edit.Place
 	}
-	if edit.Material != nil {
-		for _, lore := range *edit.Material {
-			if _, ok := w.Lorebook.Entry(lore); !ok {
-				return StoryChanges{}, errtext.Errorf("The Lorebook has no entry '%s'.", lore)
-			}
+	if lore := edit.AddMaterial; lore != "" {
+		if _, ok := w.Lorebook.Entry(lore); !ok {
+			return StoryChanges{}, errtext.Errorf("The Lorebook has no entry '%s'.", lore)
 		}
-		o.Material = unique(*edit.Material)
+		o.Material = with(o.Material, lore)
 	}
-	if edit.Needs != nil {
-		needs, err := w.checkNeeds(o, *edit.Needs)
-		if err != nil {
-			return StoryChanges{}, err
+	o.Material = without(o.Material, edit.RemoveMaterial)
+	if edit.AddNeed != "" || edit.RemoveNeed != "" {
+		needs := without(o.Needs, edit.RemoveNeed)
+		if edit.AddNeed != "" {
+			if err := w.checkNeed(o, edit.AddNeed); err != nil {
+				return StoryChanges{}, err
+			}
+			needs = with(needs, edit.AddNeed)
+		}
+		if !slices.Equal(needs, o.Needs) {
+			changes.Needs = []ident.ObjectiveKey{key}
 		}
 		before := w.startsTooEarly()
 		w.Objectives[i].Needs = needs
@@ -275,20 +282,18 @@ func (w *World) replaceNeed(old ident.ObjectiveKey, by []ident.ObjectiveKey) (ch
 	return changedNeeds
 }
 
-func (w *World) checkNeeds(o Objective, needs []ident.ObjectiveKey) ([]ident.ObjectiveKey, error) {
-	for _, need := range needs {
-		needed, ok := w.Objective(need)
-		switch {
-		case !ok:
-			return nil, objectiveMissing(need)
-		case need == o.Key:
-			return nil, errtext.Errorf("“%s” cannot wait for itself.", o.DisplayName())
-		case ObjectiveNeeds(w.Objectives, need)[o.Key]:
-			return nil, errtext.Errorf("“%s” cannot wait for “%s”, because “%s” already waits for “%s”.",
-				o.DisplayName(), needed.DisplayName(), needed.DisplayName(), o.DisplayName())
-		}
+func (w *World) checkNeed(o Objective, need ident.ObjectiveKey) error {
+	needed, ok := w.Objective(need)
+	switch {
+	case !ok:
+		return objectiveMissing(need)
+	case need == o.Key:
+		return errtext.Errorf("“%s” cannot wait for itself.", o.DisplayName())
+	case ObjectiveNeeds(w.Objectives, need)[o.Key]:
+		return errtext.Errorf("“%s” cannot wait for “%s”, because “%s” already waits for “%s”.",
+			o.DisplayName(), needed.DisplayName(), needed.DisplayName(), o.DisplayName())
 	}
-	return unique(needs), nil
+	return nil
 }
 
 // endedBy returns an Objective that the Trigger key ends, other than except.
@@ -377,6 +382,18 @@ func newObjectiveKey(name, tag string) ident.ObjectiveKey {
 
 func objectiveMissing(key ident.ObjectiveKey) error {
 	return errtext.Wrapf(errtext.ErrNotFound, "The Objective '%s' no longer exists.", key)
+}
+
+// with and without return a new list, because a version for Undo may share the old one.
+func with[T comparable](in []T, v T) []T {
+	if slices.Contains(in, v) {
+		return in
+	}
+	return append(slices.Clone(in), v)
+}
+
+func without[T comparable](in []T, v T) []T {
+	return slices.DeleteFunc(slices.Clone(in), func(x T) bool { return x == v })
 }
 
 func unique[T comparable](in []T) []T {

@@ -9,9 +9,12 @@ document.addEventListener("click", function (evt) {
   const editor = link.closest(".story-editor");
   writeStoryNote(editor, "");
   editor.querySelector(".story-saved").removeAttribute("data-saved");
+  // A click without a pointer comes from the keyboard, which goes on to the form.
+  openedByKeyboard = evt.detail === 0;
 });
 
-let storyDeleted = false;
+let openedByKeyboard = false;
+let storyHadFocus = false;
 
 document.body.addEventListener("htmx:beforeRequest", function (evt) {
   const element = evt.detail.elt;
@@ -28,7 +31,7 @@ document.body.addEventListener("htmx:afterRequest", function (evt) {
   if (element.matches("[data-story-undo]")) {
     editor.querySelectorAll("[data-editing]").forEach((form) => form.removeAttribute("data-editing"));
   }
-  if (element.id === "story-delete") storyDeleted = true;
+  storyHadFocus = editor.contains(document.activeElement);
   if (editor.contains(element) || request.path.endsWith("/objectives")) {
     writeStoryNote(editor, plainResponseText(xhr.responseText));
   }
@@ -50,10 +53,23 @@ function findObjectives() {
   let found = 0;
   const goals = list.querySelectorAll("[data-find]");
   goals.forEach((goal) => {
-    goal.hidden = !goal.dataset.find.includes(words);
+    const lines = goal.dataset.find.split("\n");
+    const line = lines.findIndex((text) => text.includes(words));
+    goal.hidden = line < 0;
     if (!goal.hidden) found += 1;
+    if (words && line > 0) goal.setAttribute("data-match", aroundWords(lines[line], words));
+    else goal.removeAttribute("data-match");
+    const box = document.getElementById(goal.id.replace("story-goal-", "story-box-"));
+    if (box) box.classList.toggle("is-dimmed", goal.hidden);
   });
   document.getElementById("story-find-none").hidden = found > 0 || goals.length === 0;
+}
+
+function aroundWords(text, words) {
+  const at = text.indexOf(words);
+  const from = Math.max(0, at - 24);
+  const to = at + words.length + 36;
+  return `${from > 0 ? "…" : ""}${text.slice(from, to)}${to < text.length ? "…" : ""}`;
 }
 
 const SMALLEST_STORY_ZOOM = 0.85;
@@ -66,17 +82,25 @@ function fitStoryPicture() {
 }
 
 let shownObjective = "";
+let shownSpot = "";
 
 function showSelectedObjective() {
   const selected = document.querySelector(".story-box.is-selected");
   const id = selected ? selected.id : "";
-  if (id === shownObjective) return;
+  const spot = selected ? selected.getAttribute("style") : "";
+  const isNew = id !== shownObjective;
+  const moved = spot !== shownSpot;
   shownObjective = id;
+  shownSpot = spot;
   if (!selected) return;
-  document.querySelector(".story-pane").scrollTop = 0;
-  for (const element of [selected, document.querySelector(".story-goal.is-selected")]) {
-    element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (isNew || moved) {
+    selected.scrollIntoView({ block: "center", inline: "center" });
+    document.querySelector(".story-goal.is-selected").scrollIntoView({ block: "nearest" });
   }
+  if (!isNew) return;
+  document.querySelector(".story-pane").scrollTop = 0;
+  if (openedByKeyboard) document.querySelector('.story-form input[name="name"]').focus();
+  openedByKeyboard = false;
 }
 
 document.addEventListener("screen:loaded", function (evt) {
@@ -84,9 +108,9 @@ document.addEventListener("screen:loaded", function (evt) {
   findObjectives();
   fitStoryPicture();
   showSelectedObjective();
-  // The pressed button went with the Objective, so the keyboard goes to the button that brings it back.
-  if (storyDeleted && !document.activeElement.closest(".story-editor")) document.getElementById("story-undo")?.focus();
-  storyDeleted = false;
+  // A pressed button may go with what it removed, so the keyboard goes to the button that brings it back.
+  if (storyHadFocus && !document.activeElement.closest(".story-editor")) document.getElementById("story-undo")?.focus();
+  storyHadFocus = false;
 });
 
 window.addEventListener("resize", fitStoryPicture);

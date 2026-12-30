@@ -15,6 +15,7 @@
 <input type="search" id="story-find" placeholder="Find a word in the story" aria-label="Find a word in the story" data-keep="value" data-screen-filter autocomplete="off" />
 <button type="button" class="btn-primary" id="story-new" hx-get="{{.NewURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">New Objective</button>
 </div>
+{{if .Lines}}<button type="button" class="story-goal" id="story-overview" data-worlds-sel="{{.StorySelection}}"{{if not .Form}} aria-current="true"{{end}}><b>Where a Game starts</b></button>{{end}}
 {{range .Lines}}<section class="story-line">{{if .Title}}<h3>{{.Title}}</h3>{{end}}{{template "story-steps" .Steps}}</section>
 {{end}}<p class="muted" id="story-find-none" hidden>No part of the story has this.</p>
 </nav>
@@ -29,7 +30,7 @@
 </section>
 <section class="story-pane" aria-label="Edit">
 {{if .Form}}{{template "objective-form" .Form}}{{else}}<div class="story-form" id="story-start">
-{{if .Picture.Boxes}}<p class="muted">Choose an Objective to edit it. Objectives open from top to bottom: each one waits until those above it are over.</p>
+{{if .Picture.Boxes}}<p class="muted">Choose an Objective to edit it. An Objective opens when every Objective with an arrow into it is over.</p>
 <h3>Where a Game starts</h3>
 {{range .Starts}}<div class="story-start"><b>{{.Scenario}}</b><p>{{range $i, $o := .Objectives}}{{if $i}}, {{end}}<button type="button" class="link-btn" data-worlds-sel="{{$o.Selection}}">{{$o.Name}}</button>{{else}}No Objective{{end}}</p></div>{{end}}{{end}}
 </div>{{end}}
@@ -66,28 +67,26 @@
 <select id="story-field-place-{{.Key}}" name="place"><option value=""{{if .NoPlace}} selected{{end}}>Nowhere in particular</option>{{range .Places}}<optgroup label="{{.Label}}">{{range .Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}</select>
 <div class="inline-error-slot" data-error-slot="story-place" hidden></div>
 </form>{{end}}
-<form class="form-group" id="story-needs-{{.Key}}" hx-post="{{.SaveURL}}" hx-trigger="change" {{template "story-sync"}} data-saved-flag="story-saved" data-autosave>
-<input type="hidden" name="list" value="needs" />
+<form class="form-group" id="story-needs-{{.Key}}" hx-post="{{.SaveURL}}" {{template "story-sync"}} data-saved-flag="story-saved">
 <fieldset><legend>It opens when these are over</legend>
-{{range .Needs}}<label class="checkbox-label"><input type="checkbox" name="needs" value="{{.Value}}" checked /> {{.Label}}</label>{{else}}<p class="muted">It is open from the start.</p>{{end}}
+{{range .Needs}}<p class="story-item">{{.Label}} <button type="submit" class="icon-btn" name="remove_need" value="{{.Value}}" title="Remove" aria-label="Remove {{.Label}}"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></p>{{else}}<p class="muted">It is open from the start.</p>{{end}}
 </fieldset>
 <div class="inline-error-slot" data-error-slot="story-needs" hidden></div>
 </form>
-{{if .NeedOptions}}<form class="story-add" id="story-add-needs-{{.Key}}" hx-post="{{.SaveURL}}" hx-include="#story-needs-{{.Key}}" {{template "story-sync"}} data-saved-flag="story-saved" data-keeps-typing>
-<select name="add" aria-label="Wait for another Objective" required><option value="" selected>Wait for another Objective…</option>{{range .NeedOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+{{if .NeedOptions}}<form class="story-add" id="story-add-needs-{{.Key}}" hx-post="{{.SaveURL}}" {{template "story-sync"}} data-saved-flag="story-saved" data-keeps-typing>
+<select name="add_need" aria-label="Wait for another Objective" required><option value="" selected>Wait for another Objective…</option>{{range .NeedOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
 <button type="submit" class="btn-cyan">Add</button>
 <div class="inline-error-slot" data-error-slot="story-add-needs" hidden></div>
 </form>{{end}}
 {{if .WaitedForBy}}<div class="form-group"><h3>After it</h3><p>{{range $i, $o := .WaitedForBy}}{{if $i}}, {{end}}<button type="button" class="link-btn" data-worlds-sel="{{$o.Selection}}">{{$o.Name}}</button>{{end}}</p></div>{{end}}
-{{if or .Material .MaterialOptions}}<form class="form-group" id="story-material-{{.Key}}" hx-post="{{.SaveURL}}" hx-trigger="change" {{template "story-sync"}} data-saved-flag="story-saved" data-autosave>
-<input type="hidden" name="list" value="material" />
+{{if or .Material .MaterialOptions}}<form class="form-group" id="story-material-{{.Key}}" hx-post="{{.SaveURL}}" {{template "story-sync"}} data-saved-flag="story-saved">
 <fieldset><legend>Lore that the narrator reads with it</legend>
-{{range .Material}}<label class="checkbox-label"><input type="checkbox" name="material" value="{{.Value}}" checked /> {{.Label}}</label>{{end}}
+{{range .Material}}<p class="story-item">{{.Label}} <button type="submit" class="icon-btn" name="remove_material" value="{{.Value}}" title="Remove" aria-label="Remove {{.Label}}"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></p>{{end}}
 </fieldset>
 <div class="inline-error-slot" data-error-slot="story-material" hidden></div>
 </form>
-{{if .MaterialOptions}}<form class="story-add" id="story-add-material-{{.Key}}" hx-post="{{.SaveURL}}" hx-include="#story-material-{{.Key}}" {{template "story-sync"}} data-saved-flag="story-saved" data-keeps-typing>
-<select name="add" aria-label="Add a Lore entry" required><option value="" selected>Add a Lore entry…</option>{{range .MaterialOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+{{if .MaterialOptions}}<form class="story-add" id="story-add-material-{{.Key}}" hx-post="{{.SaveURL}}" {{template "story-sync"}} data-saved-flag="story-saved" data-keeps-typing>
+<select name="add_material" aria-label="Add a Lore entry" required><option value="" selected>Add a Lore entry…</option>{{range .MaterialOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
 <button type="submit" class="btn-cyan">Add</button>
 <div class="inline-error-slot" data-error-slot="story-add-material" hidden></div>
 </form>{{end}}{{end}}
@@ -100,7 +99,6 @@
 <p><button type="button" class="link-btn" data-worlds-sel="{{.TriggersSelection}}">Add or change them under Triggers</button></p>
 </div>
 <div class="story-form-actions">
-<button type="button" class="btn-cyan" id="story-next" hx-get="{{.NewURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">New Objective next to this</button>
 <button type="button" class="btn-danger" id="story-delete" hx-post="{{.DeleteURL}}" {{template "story-sync"}}>Delete Objective</button>
 </div>
 </div>

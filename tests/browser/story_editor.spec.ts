@@ -32,7 +32,7 @@ test("a person adds an Objective from the picture, fills it in, and undoes a del
   await page.locator(".story-box-new").click();
   const dialog = page.locator("#edit-dialog");
   await dialog.locator('input[name="name"]').fill("Hide in the lab");
-  await dialog.locator('input[name="where"][value="after"]').check();
+  await expect(dialog.locator('input[name="where"][value="after"]')).toBeChecked();
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
   await expect(field(page, "name", "hide_in_the_lab")).toHaveValue("Hide in the lab");
@@ -105,6 +105,7 @@ test("the find box narrows the list and survives a selection", async ({ page, la
   await expect(shown).toHaveCount(found);
   await page.locator("#story-find").fill("hatchway");
   await expect(inList(page, "the_run")).toBeVisible();
+  await expect(inList(page, "the_run")).toHaveAttribute("data-match", /hatchway/);
 });
 
 // [docs/specs/browser_story_editor.md] SCENARIO: 5
@@ -151,9 +152,10 @@ test("the selected Objective and the cursor stay through a load", async ({ page,
   await expect(pick).toHaveValue("the_helicopter");
   await expect(undo(page)).toBeDisabled();
   await page.locator("#story-add-needs-the_run button").press("Enter");
-  await expect(page.locator('#story-needs-the_run input[value="the_helicopter"]')).toBeChecked();
-  await expect(page.locator('#story-needs-the_run input[value="the_small_window"]')).toBeChecked();
+  await expect(page.locator("#story-needs-the_run .story-item")).toHaveText([/The helicopter/, /The small window/]);
   await expect(pick).toHaveValue("");
+  await page.locator('#story-needs-the_run button[value="the_helicopter"]').press("Enter");
+  await expect(page.locator("#story-needs-the_run .story-item")).toHaveText([/The small window/]);
   await page.reload();
   await expect(field(page, "name", "the_run")).toHaveValue("The run");
 });

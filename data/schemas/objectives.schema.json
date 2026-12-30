@@ -22,12 +22,12 @@
         "minLength": 1
       },
       "done_when": {
-        "description": "A sentence in the past tense that the Objective call confirms or denies after a Narration. Exclusive with done_by.",
+        "description": "A sentence in the past tense that the Objective call confirms or denies after a Narration. Nothing reads it while done_by is there.",
         "type": "string",
         "minLength": 1
       },
       "done_by": {
-        "description": "The key of a Trigger whose firing ends the Objective. Exclusive with done_when.",
+        "description": "The key of a Trigger whose firing ends the Objective, instead of done_when.",
         "type": "string",
         "minLength": 1
       },

@@ -2,7 +2,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template: auto 1fr / 300px minmax(0, 1fr) 380px;
+    grid-template: auto 1fr / 280px minmax(0, 1fr) minmax(380px, 34vw);
 }
 
 .story-head {
@@ -35,7 +35,7 @@
 }
 
 .story-editor.is-empty {
-    grid-template-columns: 300px minmax(0, 1fr) 0;
+    grid-template-columns: 280px minmax(0, 1fr) 0;
 }
 
 .story-editor.is-empty :is(.story-pane, #story-find) {
@@ -154,6 +154,12 @@
 
 .story-form .inline-error-slot:not([hidden]) {
     color: var(--color-accent-red);
+}
+
+.story-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
 }
 
 .story-add {
@@ -283,10 +289,10 @@
 .story-box-new {
     position: absolute;
     z-index: 1;
-    top: calc(100% + 5px);
-    left: calc(50% - 12px);
-    width: 24px;
-    height: 24px;
+    top: calc(100% + 2px);
+    left: calc(50% - 14px);
+    width: 28px;
+    height: 28px;
     padding: 0;
     border: 1px solid var(--color-accent-ok);
     border-radius: 50%;
@@ -347,6 +353,8 @@
 .story-form textarea {
     resize: vertical;
     line-height: 1.5;
+    field-sizing: content;
+    min-height: 5lh;
 }
 
 .story-form :is(input, textarea, select):focus-visible,
@@ -412,7 +420,27 @@
     align-items: flex-start;
 }
 
+.story-editor .link-btn {
+    min-height: 24px;
+}
+
+.story-goal[data-match]::after {
+    content: attr(data-match);
+    font-size: var(--font-size-small);
+    color: var(--color-accent-orange);
+}
+
+.story-box.is-dimmed {
+    opacity: 0.35;
+}
+
+.story-item .icon-btn {
+    width: 28px;
+    height: 28px;
+}
+
 .story-spots small {
+    font-size: var(--font-size-small);
     display: block;
     color: var(--color-text-muted);
     line-height: 1.4;

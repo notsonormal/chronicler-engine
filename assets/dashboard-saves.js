@@ -104,7 +104,13 @@ function typingOf(form) {
 
 document.addEventListener("input", function (evt) {
   const form = evt.target.closest("form[data-keeps-typing]");
-  if (form) form.setAttribute("data-editing", "");
+  if (!form) return;
+  form.setAttribute("data-editing", "");
+  flagSaved(form, false);
+});
+
+window.addEventListener("beforeunload", function (evt) {
+  if (document.querySelector("form[data-keeps-typing][data-editing]")) evt.preventDefault();
 });
 
 document.body.addEventListener("htmx:afterRequest", function (evt) {

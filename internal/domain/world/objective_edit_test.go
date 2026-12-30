@@ -230,7 +230,7 @@ func TestEditingAnObjectiveChangesOnlyTheNamedFields(t *testing.T) {
 	w := storyWorld()
 
 	_, err := w.EditObjective("mall", world.ObjectiveEdit{
-		Name: ptr(" The mall "), Place: ptr("hall"), Material: ptr([]ident.LoreKey{"map", "map"}),
+		Name: ptr(" The mall "), Place: ptr("hall"), AddMaterial: "map",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -246,6 +246,12 @@ func TestEditingAnObjectiveChangesOnlyTheNamedFields(t *testing.T) {
 	if o := w.Objectives[0]; o.DoneBy != "" || o.DoneWhen != "The player left." {
 		t.Errorf("an Objective must have one ending, got %+v", o)
 	}
+	if _, err := w.EditObjective("mall", world.ObjectiveEdit{DoneBy: ptr(ident.TriggerKey("alarm"))}); err != nil {
+		t.Fatal(err)
+	}
+	if o := w.Objectives[0]; o.DoneBy != "alarm" || o.DoneWhen != "The player left." {
+		t.Errorf("the text of the old ending must stay for the author, got %+v", o)
+	}
 }
 
 func TestAnObjectiveThatNowWaitsLeavesTheScenariosThatAlsoStartWithWhatItWaitsFor(t *testing.T) {
@@ -256,7 +262,7 @@ func TestAnObjectiveThatNowWaitsLeavesTheScenariosThatAlsoStartWithWhatItWaitsFo
 		t.Fatal(err)
 	}
 
-	changes, err := w.EditObjective(key, world.ObjectiveEdit{Needs: &keys{"mall"}})
+	changes, err := w.EditObjective(key, world.ObjectiveEdit{AddNeed: "mall"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,11 +282,11 @@ func TestARefusedEditOfAnObjectiveSaysWhyAndChangesNothing(t *testing.T) {
 		says string
 	}{
 		{"empty name", "mall", world.ObjectiveEdit{Name: ptr("  ")}, "cannot be empty"},
-		{"itself", "mall", world.ObjectiveEdit{Needs: &keys{"mall"}}, "“Mall” cannot wait for itself"},
-		{"circle", "mall", world.ObjectiveEdit{Needs: &keys{"dinner"}}, "“Mall” cannot wait for “Dinner”, because “Dinner” already waits for “Mall”"},
-		{"unknown need", "mall", world.ObjectiveEdit{Needs: &keys{"gone"}}, "'gone'"},
+		{"itself", "mall", world.ObjectiveEdit{AddNeed: "mall"}, "“Mall” cannot wait for itself"},
+		{"circle", "mall", world.ObjectiveEdit{AddNeed: "dinner"}, "“Mall” cannot wait for “Dinner”, because “Dinner” already waits for “Mall”"},
+		{"unknown need", "mall", world.ObjectiveEdit{AddNeed: "gone"}, "'gone'"},
 		{"unknown place", "mall", world.ObjectiveEdit{Place: ptr("gone")}, "'gone'"},
-		{"unknown lore", "mall", world.ObjectiveEdit{Material: &[]ident.LoreKey{"gone"}}, "'gone'"},
+		{"unknown lore", "mall", world.ObjectiveEdit{AddMaterial: "gone"}, "'gone'"},
 		{"unknown Trigger", "mall", world.ObjectiveEdit{DoneBy: ptr(ident.TriggerKey("gone"))}, "'gone'"},
 		{"nudge as ending", "mall", world.ObjectiveEdit{DoneBy: ptr(ident.TriggerKey("hint"))}, "nudge"},
 		{"ending of another", "park", world.ObjectiveEdit{DoneBy: ptr(ident.TriggerKey("alarm"))}, "belongs to another Objective"},
@@ -370,7 +376,7 @@ func TestPropertyEditsOfTheStoryLeaveNoBrokenLinkAndKeepTheOrder(t *testing.T) {
 				_, _, err = w.AddObjective("Step", strconv.Itoa(step), world.ObjectiveSpot{})
 			case 3:
 				reordered = true
-				_, err = w.EditObjective(pick("waits"), world.ObjectiveEdit{Needs: &keys{pick("need"), pick("other need")}})
+				_, err = w.EditObjective(pick("waits"), world.ObjectiveEdit{AddNeed: pick("need"), RemoveNeed: pick("other need")})
 			case 4:
 				gone = pick("gone")
 				_, err = w.DeleteObjective(gone)
