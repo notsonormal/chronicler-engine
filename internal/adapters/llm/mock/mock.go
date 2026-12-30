@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -24,6 +25,8 @@ type Reply struct {
 	Started chan<- struct{}
 	Panic   any
 	Cut     bool
+	// The test passes when no call takes the reply.
+	MayStay bool
 }
 
 type Model struct {
@@ -62,6 +65,22 @@ func (m *Model) Queued() int {
 		n += len(q)
 	}
 	return n
+}
+
+// Unused gives the kind of each queued reply that no call has taken.
+func (m *Model) Unused() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var kinds []string
+	for kind, queue := range m.queues {
+		for _, reply := range queue {
+			if !reply.MayStay {
+				kinds = append(kinds, kind)
+			}
+		}
+	}
+	slices.Sort(kinds)
+	return kinds
 }
 
 func (m *Model) Requests() []ports.ModelRequest {

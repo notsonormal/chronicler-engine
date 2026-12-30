@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -185,13 +186,20 @@ func postPreset(action string, form url.Values) sender {
 func jobReplies() map[string][]mock.Reply {
 	reading := mock.Reply{Text: `{"characters_present":["ann"],"movement":{"destination":null}}`}
 	check := mock.Reply{Text: `[{"key":"obj_watch","done":false,"quote":""}]`}
-	return map[string][]mock.Reply{
+	replies := map[string][]mock.Reply{
 		"memory":          {sceneReply(memFirstEntry), sceneReply(memSecondEntry)},
 		"narration":       {{Text: "You look."}, {Text: "Ann rings the bell."}},
 		"quantifier":      {reading, reading},
 		"objective_check": {check, check},
 		"options":         {{Text: "<Option>Ask Ann</Option>\n<Option>Wait</Option>\n<Option>Leave</Option>"}},
 	}
+	// Not every Job makes every call, and a Job that fails stops early.
+	for _, queue := range replies {
+		for i := range queue {
+			queue[i].MayStay = true
+		}
+	}
+	return replies
 }
 
 func newJobApp(t *testing.T, opts ...harness.Option) fullApp {
@@ -349,9 +357,9 @@ func TestEveryFailedModelCallOfAJobIsTold(t *testing.T) {
 					t.Parallel()
 					replies := jobReplies()
 					replies[kind] = replies[kind][:n]
-					for range calls.Tries {
-						replies[kind] = append(replies[kind], httpFailure(401, plantedFailure))
-					}
+					refused := httpFailure(401, plantedFailure)
+					refused.MayStay = true
+					replies[kind] = append(replies[kind], slices.Repeat([]mock.Reply{refused}, calls.Tries)...)
 					a := run(t, replies)
 					log := a.log.String()
 					screen := a.Screen("status-display", "options-dock", "failure-banner")
@@ -392,7 +400,9 @@ func TestEveryFailedReadOfAPartOrADialogIsTold(t *testing.T) {
 			if a.Faults.Fired(read.Name) != 1 {
 				t.Fatalf("%v made no call %d of %s", request, n+1, read.Name)
 			}
-			if body := rec.Body.String(); !strings.Contains(body, plantedFailure) && !a.logTellsAFailure() && !strings.Contains(body, unknownGame) {
+			if body := rec.Body.String(); rec.Code != 200 && (strings.Contains(body, "<template") || rec.Header().Get("HX-Reswap") != "") {
+				t.Errorf("%v with failed %s %d renders a part beside the failure: %.300s", request, read.Name, n+1, body)
+			} else if !strings.Contains(body, plantedFailure) && !a.logTellsAFailure() && !strings.Contains(body, unknownGame) {
 				t.Errorf("%v with failed %s %d = %d %.300s", request, read.Name, n+1, rec.Code, body)
 			}
 		}

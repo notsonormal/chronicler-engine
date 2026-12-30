@@ -304,7 +304,7 @@ func TestSaveSwitchingNarratorModeLeavesOfferedSetAlone(t *testing.T) {
 		}
 	}))
 	seedOffered(t, a, setAItems)
-	a.Model.Queue("options", mock.Reply{Text: setB})
+	a.Model.Queue("options", mock.Reply{Text: setB, MayStay: true})
 
 	g, err := a.Store.Game(context.Background(), a.Game)
 	if err != nil {

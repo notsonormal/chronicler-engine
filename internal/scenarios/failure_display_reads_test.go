@@ -126,7 +126,7 @@ func TestAMissingPresetOfTheNarratorOrOfAHookShowsTheMissingDataLineThatNamesIt(
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			a := harness.New(t, tc.opt)
-			a.Model.Queue("narration", mock.Reply{Text: "You look around."})
+			a.Model.Queue("narration", mock.Reply{Text: "You look around.", MayStay: tc.narrations == 1})
 			a.Run("look")
 			d := harness.ReadDisclosure(a.Status())
 			if d.Line != "The data for this request is missing: the preset preset_that_is_gone." {

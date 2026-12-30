@@ -243,6 +243,9 @@ func New(t *testing.T, opts ...Option) *App {
 	a.wire()
 	t.Cleanup(func() {
 		a.Engine.Close()
+		if unused := a.Model.Unused(); len(unused) != 0 && !t.Failed() {
+			t.Errorf("no model call took the queued reply of %v; set MayStay on a reply that no call needs to take", unused)
+		}
 		// The testing package can keep this function, and so the app, until the whole package ends.
 		a = nil
 	})

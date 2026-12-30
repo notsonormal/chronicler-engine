@@ -23,6 +23,7 @@ var testOnlyPackages = []string{"internal/guardrails", "internal/promptproof", "
 var KeptForTests = map[string]string{
 	"internal/adapters/llm/mock.Model.Queued":   "the mock model is a double, and only the browser tests run it inside the product",
 	"internal/adapters/llm/mock.Model.Requests": "the mock model is a double, and only the browser tests run it inside the product",
+	"internal/adapters/llm/mock.Model.Unused":   "the mock model is a double, and only the browser tests run it inside the product",
 	"internal/adapters/llm/mock.Model.Started":  "the mock model is a double, and only the browser tests run it inside the product",
 }
 

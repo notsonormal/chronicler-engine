@@ -691,7 +691,9 @@ func TestUseDraftOnTypedInputSkipsQuantifierAndKeepsDock(t *testing.T) {
 	postRewriteOK(t, a, inp.ID, "Faster")
 	draftID := firstDraftID(t, a, inp.ID)
 
-	a.Model.Queue("quantifier", harness.QuantifierResult("room2", "", "ann"))
+	untaken := harness.QuantifierResult("room2", "", "ann")
+	untaken.MayStay = true
+	a.Model.Queue("quantifier", untaken)
 	seen := len(a.Model.Requests())
 	postUseDraftOK(t, a, inp.ID, draftID)
 

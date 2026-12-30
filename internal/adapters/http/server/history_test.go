@@ -14,7 +14,7 @@ import (
 func TestHistoryAndSwipeRoutesValidateInputAndGameBinding(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
-	a.Model.Queue("narration", mock.Reply{Text: "First."}, mock.Reply{Text: "Second."})
+	a.Model.Queue("narration", mock.Reply{Text: "First."}, mock.Reply{Text: "Second.", MayStay: true})
 	a.Run("look")
 	last := a.Last()
 

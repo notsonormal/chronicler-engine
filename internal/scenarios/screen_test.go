@@ -105,24 +105,6 @@ func TestAPartThatFailsToRenderFailsTheWholeScreenWithItsFailure(t *testing.T) {
 		t.Errorf("failure-banner fault: %d %s", banner.Code, banner.Body)
 	}
 	a.Faults.Heal("NewestPerRole")
-	for part, reads := range map[string][]string{
-		"visual-sidebar": {"Game", "Story", "World"},
-		"settings":       {"Settings", "NewestPerRole"},
-		"prompt-presets": {"Settings", "Game", "Presets"},
-		"worlds":         {"Worlds", "Personas", "ListAllGameIDs"},
-		"games":          {"Worlds", "Personas", "Game", "ListSavedGames"},
-	} {
-		for _, method := range reads {
-			a.Faults.Fail(method, errors.New("planted read failure"))
-			rec := a.Get("/screen?parts=" + part)
-			a.Faults.Heal(method)
-			if body := rec.Body.String(); rec.Code != 500 || rec.Header().Get("HX-Reswap") != "" ||
-				!strings.HasPrefix(body, `<div class="error-message">`) || !strings.Contains(body, "planted read failure") ||
-				strings.Contains(body, "<template") {
-				t.Errorf("%s with a failed %s: %d %s", part, method, rec.Code, body)
-			}
-		}
-	}
 	a.PutState(func(s *story.SwipeState) { s.CurrentRoomID = "non_existent_room" })
 	brokenSidebar := a.Get("/screen?parts=visual-sidebar")
 	if brokenSidebar.Code != 500 || brokenSidebar.Header().Get("HX-Reswap") != "" ||
