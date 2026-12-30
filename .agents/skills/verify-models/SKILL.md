@@ -9,7 +9,7 @@ Three TLA+ models check the rules that unit tests rarely reach: interleavings ac
 
 ## Which check to run
 
-- **Go-only edits (modelled rules unchanged):** run `scripts/gate.py` (or `scripts/gate.py --no-browser`), which runs the Go TLC trace tests automatically against committed logs and engine-written traces (cached by inputs; set `CHRONICLER_FORCE_TRACES=1` to force a rerun).
+- **Go-only edits (modelled rules unchanged):** need no extra check. The merge gate (`scripts/gate.py --merge`) runs the Go TLC trace tests automatically against committed logs and engine-written traces before a push to `main` (cached by inputs; set `CHRONICLER_FORCE_TRACES=1` to force a rerun).
 - **Model edits, or Go changes that alter modelled rules:**
   1. Update the affected model and its `spec.md` (`models/d1/spec.md`, `models/screen/spec.md`, or `models/game_life/spec.md`).
   2. Run `scripts/tla_verify.py` (fast default, ~2 minutes: checks `GameLife.cfg`, `ScreenSync.cfg`, and `models/d1/fast/*.cfg`, then runs the Go TLC trace tests; pass `d1`, `screen`, or `game_life` to check one model without trace tests).

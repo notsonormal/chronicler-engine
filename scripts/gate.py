@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Run the full gate, stopping at the first failure.
+"""Run the gate, stopping at the first failure.
 
-    scripts/gate.py               all steps
-    scripts/gate.py --no-browser  skip browser typecheck and browser tests
-    scripts/gate.py --release     fresh runs (-count=1, no reuse, forced traces, Chromium only, Windows build)
+    scripts/gate.py            check a change while you work: tools, public check, format, lint,
+                               diagram check and the Go tests without the race detector
+    scripts/gate.py --merge    the full gate: adds the race detector, rapid suites, trace
+                               validation and all browser tests; records the passed tree
+    scripts/gate.py --release  merge gate with fresh runs (-count=1, no reuse, forced traces,
+                               Chromium only, Windows build)
 
-Rapid suites, trace validation, and browser tests reuse cached passes unless
-`CHRONICLER_GATE_REUSE=0` (`CHRONICLER_FORCE_TRACES=1` forces traces). Holds `gate_slot.SLOT`
-(`CHRONICLER_GATE_SLOT=0` disables it); browser tests take `browser_slot` inside it.
+The merge gate holds `gate_slot.SLOT` (`CHRONICLER_GATE_SLOT=0` disables it); the everyday gate
+takes no slot. Rapid suites, trace validation, and browser tests reuse cached passes unless
+`CHRONICLER_GATE_REUSE=0` (`CHRONICLER_FORCE_TRACES=1` forces traces).
 """
 
 import contextlib
@@ -23,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gate_reuse  # noqa: E402
 import gate_slot  # noqa: E402
+import gate_tree_pass  # noqa: E402
 import trim_go_cache  # noqa: E402
 from lib import ROOT, die, setup_env  # noqa: E402
 
@@ -167,6 +171,10 @@ def _lint_env() -> dict[str, str]:
     return {"GOGC": "400", "GOMEMLIMIT": "1200MiB", **os.environ}
 
 
+def _lint() -> None:
+    _run_cmd(["golangci-lint", "run", "--allow-parallel-runners", "./..."], env=_lint_env())
+
+
 def gated(kind: str) -> tuple[str, list[str]]:
     out = _run_cmd(["go", "run", "scripts/gated_tests.go", kind], capture=True)
     lines = [line for line in out.splitlines() if line]
@@ -203,23 +211,110 @@ def _browser_types() -> None:
     _run_cmd(["npm", "--prefix", "tests/browser", "run", "--silent", "typecheck"])
 
 
+def _ensure_hooks_path() -> None:
+    try:
+        current = subprocess.run(
+            ["git", "config", "--get", "core.hooksPath"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        value = current.stdout.strip()
+        if current.returncode == 0 and value:
+            if value != "scripts/hooks":
+                print(f"gate: core.hooksPath is already {value!r}; left unchanged", flush=True)
+            return
+        if current.returncode not in (0, 1):
+            print(f"gate: could not read core.hooksPath: {current.stderr.strip()}", flush=True)
+            return
+        subprocess.run(["git", "config", "core.hooksPath", "scripts/hooks"], cwd=ROOT, check=True)
+        print("gate: core.hooksPath set to scripts/hooks", flush=True)
+    except Exception as error:
+        print(f"gate: could not set core.hooksPath: {error}", flush=True)
+
+
+def _quick_checks(merge: bool) -> None:
+    for tool in ("go", "gofmt", "golangci-lint", "gitleaks", "java", "python3"):
+        if not shutil.which(tool):
+            die(f"{tool} is missing: run 'mise install'")
+    if merge:
+        missing = _browser_runner().missing_lightpanda()
+        if missing:
+            die(missing)
+    _step("public check (tracked files)", lambda: _run_cmd([sys.executable, "scripts/public_check.py"]))
+    _step("gofmt", _format_check)
+
+
+def _steps(test_flags: list[str], merge: bool, release: bool) -> None:
+    steps = []
+    if merge:
+        steps.append(("trim the Go build cache", trim_go_cache.main))
+    steps.append(("golangci-lint", _lint))
+    if release:
+        steps.append(
+            (
+                "build for Windows",
+                lambda: _run_cmd(
+                    ["go", "build", "./..."],
+                    env={**os.environ, "GOOS": "windows", "CGO_ENABLED": "0"},
+                ),
+            )
+        )
+    jobs = str(2 * (os.cpu_count() or 1))
+    if merge:
+        steps.append(
+            (
+                "go test -race",
+                lambda: _run_cmd(["go", "test", *test_flags, "-p", jobs, "-race", *RACE_BUILD_FLAGS, "./..."]),
+            )
+        )
+        steps.append(
+            (
+                "rapid property suites",
+                lambda: gate_reuse.run_with_reuse("rapid", ["rapid_suites"], lambda: rapid_suites(test_flags)),
+            )
+        )
+    else:
+        steps.append(("go test", lambda: _run_cmd(["go", "test", *test_flags, "-p", jobs, "./..."])))
+    steps.append(("diagram staleness check", lambda: _run_cmd([sys.executable, "scripts/gen_diagrams.py", "--check"])))
+    if merge:
+        steps.append(
+            (
+                "trace validation",
+                lambda: gate_reuse.run_with_reuse("traces", ["traces"], lambda: traces(test_flags)),
+            )
+        )
+        steps.append(("browser test types", _browser_types))
+        browser_cmd = ["python3", "tests/browser/run.py", "--forbid-only"]
+        steps.append(
+            (
+                "browser tests",
+                lambda: gate_reuse.run_with_reuse("browser", browser_cmd, lambda: _run_cmd(browser_cmd)),
+            )
+        )
+    for name, fn in steps:
+        _step(name, fn)
+
+
 def main() -> int:
     setup_env()
     os.chdir(ROOT)
 
-    usage = "usage: scripts/gate.py [--no-browser | --release]"
+    usage = "usage: scripts/gate.py [--merge | --release]"
     if len(sys.argv) > 2:
         die(usage)
-    browser = True
+    merge = False
     release = False
-    label = "full gate"
+    label = "merge gate"
     fresh: list[str] = []
     arg = sys.argv[1] if len(sys.argv) == 2 else ""
     if arg == "":
         pass
-    elif arg == "--no-browser":
-        browser = False
+    elif arg == "--merge":
+        merge = True
     elif arg == "--release":
+        merge = True
         release = True
         label = "release gate"
         fresh = ["-count=1"]
@@ -249,58 +344,40 @@ def main() -> int:
         prev_handlers[s] = signal.signal(s, _on_signal)
 
     try:
-        with gate_slot.SLOT.hold(label):
-            for tool in ("go", "gofmt", "golangci-lint", "gitleaks", "java", "python3"):
-                if not shutil.which(tool):
-                    die(f"{tool} is missing: run 'mise install'")
-            if browser:
-                missing = _browser_runner().missing_lightpanda()
-                if missing:
-                    die(missing)
+        total_start = time.monotonic()
+        run = None
+        if merge:
+            try:
+                run = gate_tree_pass.GateRun(str(ROOT))
+                note = run.starting_note()
+                if note:
+                    print(f"gate: {note}", flush=True)
+            except Exception as error:
+                print(f"gate: this run will record nothing: {error}", flush=True)
+        _ensure_hooks_path()
+        _quick_checks(merge)
 
-            # go test's vet pass is off because golangci-lint already ran those analyzers.
-            test_flags = ["-vet=off", *fresh]
-            total_start = time.monotonic()
-
-            _step("trim the Go build cache", trim_go_cache.main)
-            _step("public check (tracked files)", lambda: _run_cmd([sys.executable, "scripts/public_check.py"]))
-            _step("gofmt", _format_check)
-            _step("golangci-lint", lambda: _run_cmd(["golangci-lint", "run", "./..."], env=_lint_env()))
-            if release:
-                _step(
-                    "build for Windows",
-                    lambda: _run_cmd(
-                        ["go", "build", "./..."],
-                        env={**os.environ, "GOOS": "windows", "CGO_ENABLED": "0"},
-                    ),
-                )
-            jobs = str(2 * (os.cpu_count() or 1))
-            _step(
-                "go test -race",
-                lambda: _run_cmd(["go", "test", *test_flags, "-p", jobs, "-race", *RACE_BUILD_FLAGS, "./..."]),
+        # go test's vet pass is off because golangci-lint already ran those analyzers.
+        test_flags = ["-vet=off", *fresh]
+        slot = gate_slot.SLOT.hold(label) if merge else contextlib.nullcontext()
+        with slot:
+            _steps(test_flags, merge, release)
+        elapsed = int(time.monotonic() - total_start)
+        print(f"gate passed in {elapsed} s", flush=True)
+        if merge:
+            if run is not None:
+                try:
+                    _, message = run.finish(elapsed)
+                    print(f"gate: {message}", flush=True)
+                except Exception as error:
+                    print(f"gate: could not record the pass: {error}", flush=True)
+        else:
+            print(
+                "left out the race detector, rapid property suites, trace validation and browser tests: "
+                "scripts/gate.py --merge runs them",
+                flush=True,
             )
-            _step(
-                "rapid property suites",
-                lambda: gate_reuse.run_with_reuse("rapid", ["rapid_suites"], lambda: rapid_suites(test_flags)),
-            )
-            _step("diagram staleness check", lambda: _run_cmd([sys.executable, "scripts/gen_diagrams.py", "--check"]))
-            _step(
-                "trace validation",
-                lambda: gate_reuse.run_with_reuse("traces", ["traces"], lambda: traces(test_flags)),
-            )
-
-            if browser:
-                _step("browser test types", _browser_types)
-                browser_cmd = ["python3", "tests/browser/run.py", "--forbid-only"]
-                _step(
-                    "browser tests",
-                    lambda: gate_reuse.run_with_reuse("browser", browser_cmd, lambda: _run_cmd(browser_cmd)),
-                )
-            else:
-                print("(browser tests left out: --no-browser)")
-
-            print(f"gate passed in {int(time.monotonic() - total_start)} s")
-            return 0
+        return 0
     except _StepFailed:
         return 1
     except _GateInterrupted as interrupted:
