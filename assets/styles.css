@@ -3987,6 +3987,10 @@ input[type="checkbox"]:focus {
     color: var(--color-text-primary);
 }
 
+.context-submeter-values strong.is-over {
+    color: var(--color-accent-red);
+}
+
 .context-submeter-track {
     height: 6px;
     background: var(--color-bg-primary);

@@ -52,21 +52,10 @@ function applyContextViewState(panel, forceReset) {
 
 document.addEventListener("click", function (event) {
   const btn = event.target.closest('[data-part="context"] [data-context-slice]');
-  if (btn) {
-    const panel = btn.closest('[data-part="context"]');
-    if (!panel) return;
-    selectContextSlice(panel, btn.dataset.contextSlice);
-    return;
-  }
-  const summary = event.target.closest('[data-part="context"] .context-item-summary');
-  if (summary) {
-    const details = summary.closest(".context-item-details");
-    if (!details || !details.id) return;
-    setTimeout(function () {
-      if (details.open) openContextItems.add(details.id);
-      else openContextItems.delete(details.id);
-    }, 0);
-  }
+  if (!btn) return;
+  const panel = btn.closest('[data-part="context"]');
+  if (!panel) return;
+  selectContextSlice(panel, btn.dataset.contextSlice);
 });
 
 document.addEventListener(

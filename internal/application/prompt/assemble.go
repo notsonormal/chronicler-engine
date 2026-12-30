@@ -224,35 +224,20 @@ func ReserveCutWithin(n Narration, budget Budget, maxKeptFrom int) ReservedCut {
 }
 
 func AssembleWithCut(n Narration, budget Budget, reserved ReservedCut) (Built, error) {
-	r := newRenderer(n)
-	entries := r.historyEntries()
-	out := r.renderPromptInner(entries, reserved.cut.KeptFrom(), reserved.memorySpace, false, false)
-	maxTokens, err := budget.ResponseTokens(MessageTokens(out.msgs[0].Text), tokensAfterSystem(out.msgs))
+	built, _, _, _, err := newRenderer(n).buildWithCut(budget, reserved, false)
 	if err != nil {
 		return Built{}, err
 	}
-	return Built{
-		Messages:             out.msgs,
-		Parts:                out.parts,
-		MaxTokens:            maxTokens,
-		PromptedEntries:      out.prompted,
-		DroppedMemoryEntries: out.droppedMemory,
-	}, nil
+	return built, nil
 }
 
 func InspectWithCut(n Narration, budget Budget, reserved ReservedCut) Inspection {
-	r := newRenderer(n)
-	entries := r.historyEntries()
 	keptFrom := reserved.cut.KeptFrom()
-	out := r.renderPromptInner(entries, keptFrom, reserved.memorySpace, false, true)
-	systemTokens := MessageTokens(out.msgs[0].Text)
-	afterTokens := tokensAfterSystem(out.msgs)
-	promptTokens := systemTokens + afterTokens
-	maxTokens, err := budget.ResponseTokens(systemTokens, afterTokens)
+	built, out, systemTokens, promptTokens, err := newRenderer(n).buildWithCut(budget, reserved, true)
 	var overflow *OverflowError
 	if err != nil {
 		errors.As(err, &overflow)
-		maxTokens = 0
+		built.MaxTokens = 0
 	}
 	historyUsed := 0
 	if keptFrom < len(reserved.entryTokens) {
@@ -261,13 +246,7 @@ func InspectWithCut(n Narration, budget Budget, reserved ReservedCut) Inspection
 		}
 	}
 	return Inspection{
-		Built: Built{
-			Messages:             out.msgs,
-			Parts:                out.parts,
-			MaxTokens:            maxTokens,
-			PromptedEntries:      out.prompted,
-			DroppedMemoryEntries: out.droppedMemory,
-		},
+		Built:          built,
 		Budget:         budget,
 		InputLimit:     budget.InputLimit(),
 		SystemTokens:   systemTokens,
@@ -283,6 +262,22 @@ func InspectWithCut(n Narration, budget Budget, reserved ReservedCut) Inspection
 		Vars:           out.vars,
 		CardPartners:   out.cardPartners,
 	}
+}
+
+func (r *renderer) buildWithCut(budget Budget, reserved ReservedCut, keepOnOverflow bool) (Built, renderOutcome, int, int, error) {
+	entries := r.historyEntries()
+	out := r.renderPromptInner(entries, reserved.cut.KeptFrom(), reserved.memorySpace, false, keepOnOverflow)
+	systemTokens := MessageTokens(out.msgs[0].Text)
+	afterTokens := tokensAfterSystem(out.msgs)
+	maxTokens, err := budget.ResponseTokens(systemTokens, afterTokens)
+	built := Built{
+		Messages:             out.msgs,
+		Parts:                out.parts,
+		MaxTokens:            maxTokens,
+		PromptedEntries:      out.prompted,
+		DroppedMemoryEntries: out.droppedMemory,
+	}
+	return built, out, systemTokens, systemTokens + afterTokens, err
 }
 
 func (r *renderer) historyEntries() []ports.Message {

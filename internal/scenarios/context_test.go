@@ -158,8 +158,11 @@ func TestContextShowsStandInAsYourNextActionAfterNarrationAndOmitsItAfterInput(t
 	if lastItem.Tokens < prompt.StandInInputTokens-5 {
 		t.Fatalf("stand-in tokens = %d, want ~%d", lastItem.Tokens, prompt.StandInInputTokens)
 	}
-	if strings.Contains(lastItem.Preview, "xxxx") || strings.Contains(lastItem.Name, "xxxx") {
+	if strings.Contains(lastItem.Name, "xxxx") || strings.Contains(lastItem.StatusNote, "xxxx") {
 		t.Fatalf("raw stand-in placeholder leaked: %+v", lastItem)
+	}
+	if len(lastItem.Fields) == 0 {
+		t.Fatalf("expected structured fields on Stand-in item: %+v", lastItem)
 	}
 	for _, f := range lastItem.Fields {
 		if strings.Contains(f.Value, "xxxx") {
