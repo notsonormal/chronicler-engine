@@ -83,7 +83,7 @@ func TestGameBoundDebugRoute(t *testing.T) {
 	a := harness.New(t)
 	rec := a.Get("/debug/is_busy", "X-Chronicler-Game", "999")
 	if rec.Code != 409 ||
-		!strings.Contains(rec.Body.String(), "The active Game changed, so the busy state was not read.") ||
+		!strings.Contains(rec.Body.String(), "The Game is gone, so the busy state was not read.") ||
 		rec.Header().Get("X-Revision") == "" {
 		t.Fatalf("%d %s rev=%q", rec.Code, rec.Body, rec.Header().Get("X-Revision"))
 	}
@@ -108,7 +108,7 @@ func TestEveryGameBoundRouteEnforcesHeaderAndActiveGame(t *testing.T) {
 			stale = a.Get(route.Pattern, "X-Chronicler-Game", "999")
 			missing = noGame.Get(route.Pattern)
 		}
-		if stale.Code != 409 || !strings.Contains(stale.Body.String(), "The active Game changed, so ") || stale.Header().Get("X-Revision") == "" {
+		if stale.Code != 409 || !strings.Contains(stale.Body.String(), "The Game is gone, so ") || stale.Header().Get("X-Revision") == "" {
 			t.Errorf("%s %s stale: %d %q rev=%q", route.Method, route.Pattern, stale.Code, stale.Body, stale.Header().Get("X-Revision"))
 		}
 		if missing.Code != 400 || !strings.Contains(missing.Body.String(), "No active game") {

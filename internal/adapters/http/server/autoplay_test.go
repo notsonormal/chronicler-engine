@@ -70,14 +70,20 @@ func TestAutoplayHTTPValidationAndRefusals(t *testing.T) {
 	release()
 	a.Done()
 
+	// Gone X-Chronicler-Game refusal, while naming another existing Game acts on that Game.
 	first := a.Game
 	if _, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"}); err != nil {
 		t.Fatal(err)
 	}
-	stale := a.Post("/autoplay", url.Values{"cycles": {"2"}}, "X-Chronicler-Game", first.String())
-	if stale.Code != http.StatusConflict || !strings.Contains(stale.Body.String(), "The active Game changed, so the Autoplay run did not start.") {
+	stale := a.Post("/autoplay", url.Values{"cycles": {"2"}}, "X-Chronicler-Game", "999")
+	if stale.Code != http.StatusConflict || !strings.Contains(stale.Body.String(), "The Game is gone, so the Autoplay run did not start.") {
 		t.Errorf("stale POST /autoplay = %d %q", stale.Code, stale.Body.String())
 	}
+	onFirst := a.Post("/autoplay", url.Values{"cycles": {"2"}}, "X-Chronicler-Game", first.String())
+	if onFirst.Code != http.StatusOK {
+		t.Errorf("POST /autoplay naming first Game = %d %q", onFirst.Code, onFirst.Body.String())
+	}
+	a.Done()
 
 	noGame := harness.New(t, harness.NoGame())
 	if rec := noGame.Post("/autoplay", url.Values{"cycles": {"2"}}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "No active game") {

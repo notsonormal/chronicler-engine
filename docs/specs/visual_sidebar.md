@@ -3,7 +3,6 @@
 Endpoints:
 - `GET /screen?parts=visual-sidebar`
 - `GET /data/*`
-- `GET /<seed-dir>/images/*`
 
 ## Scenarios
 
@@ -25,23 +24,19 @@ Then the response body renders the name as escaped text, not markup
 And the response body contains no raw "<Script>" tag
 ```
 
-#### Scenario 3: Configured seed-dir image folders serve image bytes
+#### Scenario 3: Configured data folders serve image bytes in order
 
 ```gherkin
-Given an app state configured with a --seed-dir containing an image under images/
-When the client requests GET /data/images/<image>
-Then the response is 200 with the image bytes
-
-Given an app state configured with the relative --seed-dir tests/data
-When the client requests GET /tests/data/images/test_room.jpg
+Given an app state configured with ordered data folders containing images under images/
+When the client requests GET /data/images/<image> from the first folder or an extra folder
 Then the response is 200 with the image bytes
 ```
 
-#### Scenario 4: The data and seed-dir image routes reject path traversal and symlink escapes
+#### Scenario 4: The data image route rejects path traversal and symlink escapes across all data folders
 
 ```gherkin
-Given an app state configured with a relative --seed-dir and a --seed-dir containing a symlink pointing outside its images folder
-When the client requests paths under /data/ or /<seed-dir>/images/ containing "..", percent-encoded "%2e%2e", leading or repeated slashes, a backslash, or the escaping symlink
+Given an app state configured with ordered data folders containing symlinks pointing outside their images folders
+When the client requests paths under /data/ containing "..", percent-encoded "%2e%2e", leading or repeated slashes, a backslash, or an escaping symlink
 Then every response is a 4xx client error
 ```
 

@@ -31,11 +31,15 @@ import (
 type Config struct {
 	// `host:port`.
 	Addr string
-	// Holds `worlds/`, `personas/`, … and `images/`.
-	DataDir string
-	DBPath  string
-	World   string
-	Persona string
+	// Empty defaults to SQLite.
+	StorageMode StorageMode
+	// Ordered folders holding `worlds/`, `personas/`, … and `images/`.
+	DataDirs []string
+	DBPath   string
+	World    string
+	Persona  string
+	// Controls whether prompt and reply bodies may be stored. Nil defaults to true.
+	StorePrompts *bool
 	// Nil reads the process environment.
 	Env calls.Env
 	// MockScript is the script file of the Mock provider. Empty gives the mock its default
@@ -54,9 +58,11 @@ type Config struct {
 }
 
 func DefaultConfig() Config {
+	storePrompts := true
 	return Config{
-		Addr: "0.0.0.0:3000", DataDir: "data", DBPath: "db/chronicler.sqlite",
-		World: "", Persona: "leon_blackwood",
+		Addr: "0.0.0.0:3000", StorageMode: StorageSQLite,
+		DataDirs: []string{"data"}, DBPath: "db/chronicler.sqlite",
+		World: "", Persona: "leon_blackwood", StorePrompts: &storePrompts,
 	}
 }
 
@@ -113,9 +119,12 @@ func modelFor(client *llm.Client, scripted ports.Model) calls.Models {
 }
 
 func Build(ctx context.Context, cfg Config) (*App, error) {
-	shipped, err := datafiles.LoadShipped(os.DirFS(cfg.DataDir))
+	if err := validateStorageMode(cfg.StorageMode); err != nil {
+		return nil, err
+	}
+	shipped, err := datafiles.LoadShippedDirs(cfg.DataDirs)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", cfg.DataDir, err)
+		return nil, err
 	}
 	log := cfg.Log
 	if log == nil {
@@ -157,7 +166,8 @@ func Build(ctx context.Context, cfg Config) (*App, error) {
 		GameLifeObserver: cfg.GameLifeObserver,
 		TextChecker:      checker,
 		Assets:           assets.Files,
-		DataDir:          cfg.DataDir,
+		DataDirs:         cfg.DataDirs,
+		StorePrompts:     cfg.StorePrompts,
 	})
 	if err != nil {
 		_ = store.Close()

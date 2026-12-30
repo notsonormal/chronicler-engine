@@ -48,6 +48,13 @@ func testOnCommitCounts(t *testing.T, design memstore.Design) {
 		}
 		memstore.AssertCommits(t, "Prune 0 rows", env.Commits, 0)
 
+		p, err := env.Store.PurgeLLMPrompts(ctx, nil)
+		memstore.WantOK(t, "Purge empty", err)
+		if p != 0 {
+			t.Fatalf("Purge empty modified %d", p)
+		}
+		memstore.AssertCommits(t, "Purge 0 rows", env.Commits, 0)
+
 		img := memstore.MakeImage(world.ImagePNG, []byte("commit-img"))
 		memstore.WantOK(t, "PutImage new", env.Store.PutImage(ctx, img))
 		memstore.AssertCommits(t, "PutImage new", env.Commits, 1)

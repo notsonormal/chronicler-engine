@@ -6,7 +6,7 @@ import type { Engine } from "./support/engine";
 import { expect, gameOf, openDashboard, sendAction, test, waitForScreen } from "./support/fixtures";
 import { askNow, bumpRevision, slowTheTimer } from "./support/screen";
 
-async function createGame(page: Page, engine: Engine, worldKey: string, personaKey: string): Promise<void> {
+async function createGame(page: Page, engine: Engine, worldKey: string, personaKey: string): Promise<string> {
   const fiction = worldKey === "the_pk_girl";
   const res = await page.request.post(engine.url + "/games", {
     form: {
@@ -23,6 +23,7 @@ async function createGame(page: Page, engine: Engine, worldKey: string, personaK
     },
   });
   expect(res.ok(), `POST /games failed: ${res.status()} ${await res.text()}`).toBe(true);
+  return res.headers()["x-game"] ?? "";
 }
 
 /** A wide chain so the map overflows its box and the middle Rooms can centre. */
@@ -664,23 +665,26 @@ test("the map position belongs to the Game and the Room, and a Reset centres aga
   };
 
   const firstGame = await gameOf(page);
-  const dragged = await dragAway();
-  expect((await mapCentreOffset(page)).dx).toBeGreaterThan(1);
-
-  await createGame(page, engine, "redmist_estate", "julian");
-  await askNow(page);
-  await expect.poll(() => gameOf(page)).not.toBe(firstGame);
-  await expect.poll(async () => (await mapCentreOffset(page)).dx).toBeLessThan(1.5);
-
-  const secondGame = await gameOf(page);
   await dragAway();
   expect((await mapCentreOffset(page)).dx).toBeGreaterThan(1);
-  const reset = await page.request.post(engine.url + "/reset", {
-    headers: { "X-Chronicler-Game": secondGame },
-  });
-  expect(reset.ok()).toBe(true);
+
+  const secondGame = await createGame(page, engine, "redmist_estate", "julian");
+  expect(secondGame).not.toBe("");
+  expect(secondGame).not.toBe(firstGame);
   await askNow(page);
+  await page.locator('[data-tab="games"]').click();
+  await page.locator(`.games-list button[hx-post="/games/${secondGame}/switch"]`).click();
+  await expect.poll(() => gameOf(page)).toBe(secondGame);
+  await page.locator('[data-tab="game"]').click();
+  await expect.poll(async () => (await mapCentreOffset(page)).dx).toBeLessThan(1.5);
+
+  await dragAway();
+  expect((await mapCentreOffset(page)).dx).toBeGreaterThan(1);
+  await page.locator('[data-tab="games"]').click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator(".game-item.active .btn-reset-small").click();
   await expect.poll(() => gameOf(page)).not.toBe(secondGame);
+  await page.locator('[data-tab="game"]').click();
   await expect.poll(async () => (await mapCentreOffset(page)).dx).toBeLessThan(1.5);
 });
 

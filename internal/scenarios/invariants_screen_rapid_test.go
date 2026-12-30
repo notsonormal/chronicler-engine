@@ -120,7 +120,7 @@ func newRapidRig(rt *rapid.T, dataDir string, buf *bytes.Buffer, withGame bool) 
 		StoryMemory: harness.NoMemory{},
 		Observer:    notify,
 		Assets:      fstest.MapFS{"index.html": {Data: []byte("<html></html>")}},
-		DataDir:     dataDir,
+		DataDirs:    []string{dataDir},
 	})
 	if err != nil {
 		rt.Fatal(err)
@@ -225,12 +225,8 @@ func TestScreenSyncRapid(t *testing.T) {
 					return []string{httpkit.GameRequestHeader, active}
 				case "blank":
 					return []string{httpkit.GameRequestHeader, " "}
-				case "other":
-					other := "2"
-					if active == "2" {
-						other = "1"
-					}
-					return []string{httpkit.GameRequestHeader, other}
+				case "gone":
+					return []string{httpkit.GameRequestHeader, "999"}
 				default:
 					return []string{httpkit.GameRequestHeader, "not-a-game"}
 				}
@@ -377,14 +373,14 @@ func TestScreenSyncRapid(t *testing.T) {
 					ops.Add(1)
 
 				case "action":
-					mode := rapid.SampledFrom([]string{"none", "current", "blank", "other", "bad"}).Draw(rt, "actionHeader")
+					mode := rapid.SampledFrom([]string{"none", "current", "blank", "gone", "bad"}).Draw(rt, "actionHeader")
 					hdrs := pickHeader(mode)
 					before := changesRev(rt, rr.rig)
 					rowsBefore := storyCount(active)
-					isStale := mode == "blank" || mode == "other" || mode == "bad"
+					isStale := mode == "blank" || mode == "gone" || mode == "bad"
 					if isStale {
 						rec := rr.post("/action", url.Values{"command": {"look"}}, hdrs...)
-						if rec.Code != 409 || !strings.Contains(rec.Body.String(), "The active Game changed") {
+						if rec.Code != 409 || !strings.Contains(rec.Body.String(), "The Game is gone") {
 							rt.Fatalf("stale action (%s) = %d: %s", mode, rec.Code, rec.Body)
 						}
 						stampRev := parseRevisionHeader(rt, serverOf(rr.ledger), rec.Header().Get(httpkit.RevisionHeader))
@@ -450,12 +446,12 @@ func TestScreenSyncRapid(t *testing.T) {
 					ops.Add(1)
 
 				case "stop":
-					mode := rapid.SampledFrom([]string{"none", "current", "other", "blank"}).Draw(rt, "stopHeader")
+					mode := rapid.SampledFrom([]string{"none", "current", "gone", "blank"}).Draw(rt, "stopHeader")
 					hdrs := pickHeader(mode)
 					before := changesRev(rt, rr.rig)
-					if mode == "other" || mode == "blank" {
+					if mode == "gone" || mode == "blank" {
 						rec := rr.post("/status/reset-busy", nil, hdrs...)
-						if rec.Code != 409 || !strings.Contains(rec.Body.String(), "The active Game changed") {
+						if rec.Code != 409 || !strings.Contains(rec.Body.String(), "The Game is gone") {
 							rt.Fatalf("stale stop (%s) = %d: %s", mode, rec.Code, rec.Body)
 						}
 						stampRev := parseRevisionHeader(rt, serverOf(rr.ledger), rec.Header().Get(httpkit.RevisionHeader))
@@ -495,12 +491,12 @@ func TestScreenSyncRapid(t *testing.T) {
 					ops.Add(1)
 
 				case "is_busy":
-					mode := rapid.SampledFrom([]string{"none", "current", "other", "blank"}).Draw(rt, "busyHeader")
+					mode := rapid.SampledFrom([]string{"none", "current", "gone", "blank"}).Draw(rt, "busyHeader")
 					hdrs := pickHeader(mode)
 					before := changesRev(rt, rr.rig)
-					if mode == "other" || mode == "blank" {
+					if mode == "gone" || mode == "blank" {
 						rec := rr.get("/debug/is_busy", hdrs...)
-						if rec.Code != 409 || !strings.Contains(rec.Body.String(), "The active Game changed") {
+						if rec.Code != 409 || !strings.Contains(rec.Body.String(), "The Game is gone") {
 							rt.Fatalf("stale is_busy (%s) = %d: %s", mode, rec.Code, rec.Body)
 						}
 						stampRev := parseRevisionHeader(rt, serverOf(rr.ledger), rec.Header().Get(httpkit.RevisionHeader))

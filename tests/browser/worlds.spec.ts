@@ -1,4 +1,4 @@
-import { rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { needsLayout, needsRealClicks } from "./support/chromium";
@@ -237,4 +237,73 @@ test("creating, editing and deleting a World from the tree updates the tree and 
   await page.locator("#world-delete-browser_world").click();
   await expect(createdNode).toHaveCount(0);
   await expect(page.locator(".world-pane-head h2")).toHaveText("Death Flag: Your Family's Full of Villains");
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 5
+test("exporting a World downloads a World file and importing adds it and imports a copy on collision", needsRealClicks, async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldsTab(page);
+
+  await page.locator('[data-worlds-sel="world:the_pk_girl"]').click();
+  await expect(page.locator(".world-pane-head h2")).toHaveText("The PK Girl");
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#world-export-the_pk_girl").click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("the_pk_girl.zip");
+  const downloadedPath = await download.path();
+  expect(downloadedPath).toBeTruthy();
+  const zipBuffer = readFileSync(downloadedPath!);
+  expect(zipBuffer.subarray(0, 2).toString()).toBe("PK");
+
+  await page.locator("#world-import-open").click();
+  const dialog = page.locator("#edit-dialog");
+  const form = dialog.locator("#world-import-form-container form");
+  await expect(form).toBeVisible();
+
+  await form.locator('input[name="world_file"]').setInputFiles({
+    name: "the_pk_girl.zip",
+    mimeType: "application/zip",
+    buffer: zipBuffer,
+  });
+  await form.locator('button[type="submit"]').click();
+  await expect(dialog).toBeHidden();
+
+  const copiedNode = page.locator("#world-the_pk_girl_2");
+  await expect(copiedNode).toBeVisible();
+  await expect(page.locator(".world-pane-head h2")).toHaveText("The PK Girl (Copy)");
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 6
+test("importing an invalid World file shows an inline error and leaves the tree unchanged", needsRealClicks, async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldsTab(page);
+
+  const initialWorldCount = await page.locator(".world-tree-world").count();
+  await page.locator("#world-import-open").click();
+  const dialog = page.locator("#edit-dialog");
+  const form = dialog.locator("#world-import-form-container form");
+  await expect(form).toBeVisible();
+
+  await form.locator('input[name="world_file"]').setInputFiles({
+    name: "broken.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from("not a valid zip file"),
+  });
+  await form.locator('button[type="submit"]').click();
+
+  await expect(dialog).toBeVisible();
+  await expect(form.locator('[data-error-slot="world-import-form"]')).toBeVisible();
+  await expect(form.locator('[data-error-slot="world-import-form"]')).toContainText("not a valid zip");
+  await expect(page.locator(".world-tree-world")).toHaveCount(initialWorldCount);
 });

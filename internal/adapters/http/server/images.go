@@ -2,11 +2,9 @@ package server
 
 import (
 	"errors"
-	"io/fs"
 	"mime"
 	"net/http"
 	"os"
-	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -15,6 +13,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 )
+
+type StaticImageResolver func(roots []string, rel string) (resolved string, found bool, err error)
 
 // immutableImageCache lets browsers keep content-addressed uploads permanently.
 const immutableImageCache = "public, max-age=31536000, immutable"
@@ -41,7 +41,7 @@ func (s *server) image(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) pickableImages(r *http.Request) ([]views.PickableImage, error) {
-	images := listSeedImages(s.DataDir, s.SeedDirs, s.SeedDirBase)
+	images := listStaticImages(s.DataDirs)
 	uploads, err := s.Images.ListUploadPaths(r.Context())
 	if err != nil {
 		return nil, err
@@ -52,47 +52,35 @@ func (s *server) pickableImages(r *http.Request) ([]views.PickableImage, error) 
 	return images, nil
 }
 
-func imageFiles(root string) http.Handler {
-	return imageRoots([]string{root})
-}
-
-func dataImagesHandler(dataDir string, seedDirs []string, seedDirBase string) http.Handler {
-	roots := make([]string, 0, 1+len(seedDirs))
-	if dataDir != "" {
-		roots = append(roots, filepath.Join(dataDir, "images"))
-	}
-	for _, dir := range seedDirs {
+func dataImagesHandler(dataDirs []string, resolve StaticImageResolver) http.Handler {
+	roots := make([]string, 0, len(dataDirs))
+	for _, dir := range dataDirs {
 		if dir != "" {
-			roots = append(roots, filepath.Join(resolveSeedDir(seedDirBase, dir), "images"))
+			roots = append(roots, filepath.Join(dir, "images"))
 		}
 	}
-	return imageRoots(roots)
+	return imageRoots(roots, resolve)
 }
 
-func resolveSeedDir(base, dir string) string {
-	if base == "" || filepath.IsAbs(dir) {
-		return dir
-	}
-	return filepath.Join(base, dir)
-}
-
-func imageRoots(roots []string) http.Handler {
+func imageRoots(roots []string, resolve StaticImageResolver) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := r.URL.Path
 		if !validImageSubpath(name, r.URL.RawPath) {
 			http.Error(w, "400 bad image path", http.StatusBadRequest)
 			return
 		}
-		for _, root := range roots {
-			resolved, ok, safe := resolveSafeImage(root, name)
-			if !safe {
-				http.Error(w, "400 bad image path", http.StatusBadRequest)
-				return
-			}
-			if ok {
-				serveImageFile(w, r, resolved)
-				return
-			}
+		if resolve == nil {
+			http.NotFound(w, r)
+			return
+		}
+		resolved, found, err := resolve(roots, name)
+		if err != nil {
+			http.Error(w, "400 bad image path", http.StatusBadRequest)
+			return
+		}
+		if found {
+			serveImageFile(w, r, resolved)
+			return
 		}
 		http.NotFound(w, r)
 	})
@@ -114,33 +102,6 @@ func validImageSubpath(name, rawPath string) bool {
 		}
 	}
 	return true
-}
-
-func resolveSafeImage(root, name string) (resolved string, found, safe bool) {
-	realRoot, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return "", false, true
-		}
-		return "", false, false
-	}
-	candidate := filepath.Join(root, filepath.FromSlash(name))
-	realFile, err := filepath.EvalSymlinks(candidate)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return "", false, true
-		}
-		return "", false, false
-	}
-	rel, err := filepath.Rel(realRoot, realFile)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", false, false
-	}
-	info, err := os.Stat(realFile)
-	if err != nil || !info.Mode().IsRegular() {
-		return "", false, true
-	}
-	return realFile, true, true
 }
 
 func serveImageFile(w http.ResponseWriter, r *http.Request, filePath string) {
@@ -182,52 +143,17 @@ func imageContentType(filePath string) string {
 	}
 }
 
-func listSeedImages(dataDir string, seedDirs []string, seedDirBase string) []views.PickableImage {
+func listStaticImages(dataDirs []string) []views.PickableImage {
 	seen := map[string]bool{}
 	var results []views.PickableImage
-	if dataDir != "" {
-		collectImagesUnder(filepath.Join(dataDir, "images"), "data/images", seen, &results)
-	}
-	for _, seedDir := range seedDirs {
-		if seedDir == "" {
+	for _, dir := range dataDirs {
+		if dir == "" {
 			continue
 		}
-		prefix := "data/images"
-		if mount, ok := relativeImagesMountPath(seedDir); ok {
-			prefix = strings.TrimPrefix(mount, "/")
-		} else if isDefaultDataDir(seedDir) {
-			continue
-		}
-		collectImagesUnder(filepath.Join(resolveSeedDir(seedDirBase, seedDir), "images"), prefix, seen, &results)
+		collectImagesUnder(filepath.Join(dir, "images"), "data/images", seen, &results)
 	}
 	sort.Slice(results, func(i, j int) bool { return results[i].Path < results[j].Path })
 	return results
-}
-
-func isDefaultDataDir(dir string) bool {
-	cleaned := path.Clean(filepath.ToSlash(dir))
-	return cleaned == "data"
-}
-
-func relativeImagesMountPath(seedDir string) (string, bool) {
-	if filepath.IsAbs(seedDir) || strings.HasPrefix(seedDir, "/") || strings.HasPrefix(seedDir, `\`) {
-		return "", false
-	}
-	raw := strings.ReplaceAll(seedDir, `\`, "/")
-	var segments []string
-	for _, part := range strings.Split(raw, "/") {
-		if part == "" || part == "." {
-			continue
-		}
-		if part == ".." {
-			return "", false
-		}
-		segments = append(segments, part)
-	}
-	if len(segments) == 0 || (len(segments) == 1 && segments[0] == "data") {
-		return "", false
-	}
-	return "/" + strings.Join(segments, "/") + "/images", true
 }
 
 func collectImagesUnder(imagesRoot, storedPrefix string, seen map[string]bool, results *[]views.PickableImage) {

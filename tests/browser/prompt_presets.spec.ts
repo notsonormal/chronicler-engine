@@ -126,8 +126,9 @@ test("the panel marks the presets the active Game uses, and reloads when Game se
   await expect(copyCard).toContainText("Used by this Game");
   await expect(defaultCard).not.toContainText("Used by this Game");
 
-  const sw = await page.request.post(`${engine.url}/games/${firstGameId}/switch`);
-  expect(sw.ok()).toBe(true);
+  await page.locator('[data-tab="games"]').click();
+  await page.locator(`.games-list button[hx-post="/games/${firstGameId}/switch"]`).click();
+  await openPromptPresets(page);
   await expect(defaultCard).toContainText("Used by this Game");
   await expect(copyCard).not.toContainText("Used by this Game");
 });

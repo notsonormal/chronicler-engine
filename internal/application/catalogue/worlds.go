@@ -17,11 +17,19 @@ type WorldDetails struct {
 }
 
 type Worlds struct {
-	store ports.Store
+	store        ports.Store
+	codec        WorldFileCodec
+	staticImages StaticImageReader
 }
 
 func NewWorlds(store ports.Store) *Worlds {
 	return &Worlds{store: store}
+}
+
+func (s *Worlds) WithWorldFiles(codec WorldFileCodec, staticImages StaticImageReader) *Worlds {
+	s.codec = codec
+	s.staticImages = staticImages
+	return s
 }
 
 func (s *Worlds) ListDetails(ctx context.Context) ([]WorldDetails, error) {
@@ -63,9 +71,6 @@ func (s *Worlds) Details(ctx context.Context, key ident.WorldKey) (WorldDetails,
 	return WorldDetails{World: w, Characters: chars}, nil
 }
 
-// Create atomically stores a new World when its key is non-empty, not tombstoned, and not already
-// visible. A key already in use fails with errtext.ErrDuplicateName; a key reserved by deleting a
-// shipped World fails with errtext.ErrKeyReserved.
 func (s *Worlds) Create(ctx context.Context, meta world.WorldMeta) error {
 	if meta.Key == "" {
 		return invalid("World key cannot be empty")
@@ -83,8 +88,7 @@ func (s *Worlds) Create(ctx context.Context, meta world.WorldMeta) error {
 	return nil
 }
 
-// Update saves a World's metadata, Map and Scenarios while preserving its stored Triggers,
-// Lorebook, Objectives and (when still present in meta.Scenarios) DefaultScenarioID.
+// Preserves Triggers, Lorebook, Objectives, and any still-present DefaultScenarioID.
 func (s *Worlds) Update(ctx context.Context, key ident.WorldKey, meta world.WorldMeta) error {
 	existing, err := s.Get(ctx, key)
 	if err != nil {

@@ -89,7 +89,7 @@ func TestResetWhileJobRunsLeavesNewGameWithOpeningNarrationOnly(t *testing.T) {
 	h.closeRelease()
 	r.obs.waitOne(jobspec.ActLateAnswer)
 
-	newID, ok := r.games.Active(context.Background())
+	newID, ok := r.games.Initial(context.Background())
 	if !ok || newID == r.game {
 		t.Fatalf("active after reset = (%d, %v), old = %d", newID, ok, r.game)
 	}
@@ -233,7 +233,7 @@ func TestResetWhileQuantifierOrOptionsCallHeldLeavesNewGameUntouched(t *testing.
 		h.closeRelease()
 		r.obs.waitOne(jobspec.ActLateAnswer)
 
-		newID, ok := r.games.Active(context.Background())
+		newID, ok := r.games.Initial(context.Background())
 		if !ok || newID == r.game {
 			t.Fatalf("active after reset = (%d, %v)", newID, ok)
 		}
@@ -271,4 +271,24 @@ func TestResetWhileQuantifierOrOptionsCallHeldLeavesNewGameUntouched(t *testing.
 			t.Fatalf("dock after reset + late Options = %s", dock)
 		}
 	})
+}
+
+// [docs/specs/reset.md] SCENARIO: 9
+func TestResettingOneTabLeavesAnotherTabIntactAndOldGameGone(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	g1 := a.Game
+	g2 := a.StartGame("tower", "amy", nil)
+
+	res := a.Post("/reset", nil, "X-Chronicler-Game", g1.String())
+	if res.Code != 200 || res.Header().Get("X-Game") == "" || res.Header().Get("X-Game") == g1.String() || res.Header().Get("X-Game") == g2.String() {
+		t.Fatalf("reset g1 = %d X-Game=%q body=%s", res.Code, res.Header().Get("X-Game"), res.Body.String())
+	}
+	if _, err := a.Store.Game(context.Background(), g2); err != nil {
+		t.Fatalf("g2 missing after resetting g1: %v", err)
+	}
+	stale := a.Post("/action", harness.Command("look"), "X-Chronicler-Game", g1.String())
+	if stale.Code != 409 {
+		t.Fatalf("stale action on reset g1 = %d, want 409: %s", stale.Code, stale.Body.String())
+	}
 }

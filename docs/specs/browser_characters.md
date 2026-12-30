@@ -45,7 +45,7 @@ Then POST /worlds/{world_key}/characters or POST /worlds/{world_key}/characters/
 #### Scenario 4: Portrait slot picks an existing seed image, shows preview and path, and Remove clears it
 
 ```gherkin
-Given the Character editor is open with seed images from "data/images/" and "tests/data/images/"
+Given the Character editor is open with seed images from "data/images/"
 When the user switches to the Portrait tab
 Then the image picker grid of Headshot is not visible
 When the user clicks Pick existing… in Headshot

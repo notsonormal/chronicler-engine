@@ -84,26 +84,24 @@ Create(g) ==
     /\ UNCHANGED late
     /\ Mark("Create", g)
 
-\* L3: Switch active Game to a different existing Game; running Jobs continue.
+\* L3: Switch stored initial Game to any existing Game; running Jobs continue.
 Switch(g) ==
     /\ exists[g]
-    /\ active # g
     /\ rev < MaxRev
     /\ active' = g
     /\ rev' = rev + 1
     /\ UNCHANGED <<exists, busy, sendHeld, gen, jobGen, late>>
     /\ Mark("Switch", g)
 
-\* L3: Switch to the already-active Game is a no-op with no revision bump.
+\* L3: Legacy no-op switch retained only for historical trace steps.
 SwitchSame(g) ==
     /\ exists[g]
     /\ active = g
     /\ NoChange("SwitchSame", g)
 
-\* L4: Delete any existing non-active Game, killing its Job if busy.
+\* L4: Delete any existing Game (when not open in the requesting tab), killing its Job if busy.
 Delete(g) ==
     /\ exists[g]
-    /\ active # g
     /\ rev < MaxRev
     /\ (~busy[g] \/ late[g] < MaxLate)
     /\ exists' = [exists EXCEPT ![g] = FALSE]
@@ -111,14 +109,14 @@ Delete(g) ==
     /\ busy' = [busy EXCEPT ![g] = FALSE]
     /\ sendHeld' = [sendHeld EXCEPT ![g] = FALSE]
     /\ jobGen' = [jobGen EXCEPT ![g] = 0]
+    /\ active' = IF active = g THEN NoGame ELSE active
     /\ rev' = rev + 1
-    /\ UNCHANGED <<active, gen>>
+    /\ UNCHANGED gen
     /\ Mark("Delete", g)
 
-\* L4: Deleting the active Game is refused (even when it is the last Game).
+\* L4: Deleting the Game open in the requesting tab is refused.
 DeleteActiveRefused(g) ==
     /\ exists[g]
-    /\ active = g
     /\ NoChange("DeleteActiveRefused", g)
 
 \* L4: Deleting an unknown Game is an idempotent no-op.
@@ -126,10 +124,9 @@ DeleteUnknown(g) ==
     /\ ~exists[g]
     /\ NoChange("DeleteUnknown", g)
 
-\* L5: Reset the active Game, killing any running Job and starting a fresh incarnation.
+\* L5: Reset any existing Game, killing any running Job and starting a fresh incarnation.
 Reset(g) ==
     /\ exists[g]
-    /\ active = g
     /\ gen[g] < MaxGen
     /\ rev < MaxRev
     /\ (~busy[g] \/ late[g] < MaxLate)
@@ -139,7 +136,8 @@ Reset(g) ==
     /\ gen' = [gen EXCEPT ![g] = gen[g] + 1]
     /\ jobGen' = [jobGen EXCEPT ![g] = 0]
     /\ rev' = rev + 1
-    /\ UNCHANGED <<exists, active>>
+    /\ active' = IF active = NoGame THEN g ELSE active
+    /\ UNCHANGED exists
     /\ Mark("Reset", g)
 
 \* L6: Start a Job on an existing idle Game; Send and Game settings are held.
@@ -200,10 +198,9 @@ SaveSettingsRefused(g) ==
     /\ sendHeld[g]
     /\ NoChange("SaveSettingsRefused", g)
 
-\* L8: Stop acts on the active Game only, killing its Job if busy.
+\* L8: Stop acts on its target Game g, killing its Job if busy.
 Stop(g) ==
     /\ exists[g]
-    /\ active = g
     /\ busy[g]
     /\ rev < MaxRev
     /\ late[g] < MaxLate
@@ -266,7 +263,9 @@ RevNeverDecreases == [][rev' >= rev]_vars
 GenNeverDecreases == [][\A g \in Games : gen'[g] >= gen[g]]_vars
 
 DeleteNeverRemovesActive ==
-    [][(lastOp' = "Delete" /\ active # NoGame) => exists'[active]]_vars
+    [][lastOp' = "Delete" =>
+        (\A g \in Games : g # lastTarget' => exists'[g] = exists[g]) /\
+        (active' # NoGame => exists'[active'])]_vars
 
 SwitchKeepsJobs ==
     [][lastOp' = "Switch" =>
@@ -274,7 +273,7 @@ SwitchKeepsJobs ==
 
 StopOnlyActive ==
     [][lastOp' = "Stop" =>
-        (\A g \in Games : g # active => (busy'[g] = busy[g] /\ sendHeld'[g] = sendHeld[g]))]_vars
+        (\A g \in Games : g # lastTarget' => (busy'[g] = busy[g] /\ sendHeld'[g] = sendHeld[g]))]_vars
 
 SaveRespectsSendHeld ==
     [][lastOp' = "SaveSettings" => ~sendHeld[lastTarget']]_vars

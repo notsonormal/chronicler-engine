@@ -79,6 +79,37 @@ const (
 	ErrTooLong
 )
 
+const (
+	ParseFormatValidJSON       = "valid JSON"
+	ParseFormatChoiceContent   = "choices[0].message.content"
+	ParseFormatRoomReport      = "a room report"
+	ParseFormatObjectiveChecks = "a JSON list of objective checks"
+	ParseFormatOptions         = "options as `<Option>` tags, a numbered list or `Option N:` lines"
+)
+
+var knownParseFormats = []string{
+	ParseFormatValidJSON,
+	ParseFormatChoiceContent,
+	ParseFormatRoomReport,
+	ParseFormatObjectiveChecks,
+	ParseFormatOptions,
+}
+
+func KnownParseFormats() []string {
+	out := make([]string, len(knownParseFormats))
+	copy(out, knownParseFormats)
+	return out
+}
+
+func IsKnownParseFormat(format string) bool {
+	for _, known := range knownParseFormats {
+		if known == format {
+			return true
+		}
+	}
+	return false
+}
+
 // Error() is displayed directly in the player-facing failure disclosure.
 type ModelError struct {
 	Kind                     ModelErrorKind

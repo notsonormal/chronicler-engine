@@ -237,3 +237,12 @@ Then the Persona select hides, the empty Persona message shows, and Start New Ga
 When the client chooses World A again
 Then the Persona select shows with World A's Persona selected, the empty Persona message hides, and Start New Game is enabled
 ```
+
+#### Scenario 19: Reloading a tab keeps that tab's chosen Game independent of other tabs
+
+```gherkin
+Given Game 1 and Game 2
+When Tab 1 stays on Game 1 and Tab 2 switches to Game 2
+And Tab 2 reloads the page
+Then Tab 2 still shows Game 2 and Tab 1 still shows Game 1
+```

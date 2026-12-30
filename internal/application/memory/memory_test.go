@@ -23,6 +23,10 @@ func (fixedClock) Now() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, tim
 
 type captureStore struct{ rows []story.LLMMessage }
 
+func (s *captureStore) Settings(context.Context) (settings.Settings, error) {
+	return settings.Settings{}, ports.ErrMissingSettings
+}
+
 func (s *captureStore) RecordCall(_ context.Context, msg story.LLMMessage) (int64, error) {
 	s.rows = append(s.rows, msg)
 	return int64(len(s.rows)), nil

@@ -83,7 +83,7 @@ func TestAnOlderDatabaseOpensWithItsGamesAndPlays(t *testing.T) {
 
 	sig := newStepSignal()
 	app, err := bootstrap.Build(ctx, bootstrap.Config{
-		DataDir: "../../data", DBPath: dbPath, World: "redmist_estate", Persona: "rider", Observer: sig,
+		DataDirs: []string{"../../data"}, DBPath: dbPath, World: "redmist_estate", Persona: "rider", Observer: sig,
 	})
 	if err != nil {
 		t.Fatal(err)

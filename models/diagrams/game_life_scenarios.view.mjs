@@ -9,7 +9,7 @@ export const message = (a, from, to) => {
   if (a === "Create") {
     return [
       { call: `create ${g}`, from: "Player", to: "Engine" },
-      { answer: `${g} is active`, from: "Engine", to: "Player" },
+      { answer: `${g} is initial`, from: "Engine", to: "Player" },
     ];
   }
   if (a === "JobStart") {
@@ -20,14 +20,14 @@ export const message = (a, from, to) => {
   }
   if (a === "Delete") {
     return [
-      { call: `delete non-active ${g}`, from: "Player", to: "Engine" },
-      { note: `kill ${g} Job, keep active Game intact`, over: "Engine" },
+      { call: `delete other ${g}`, from: "Player", to: "Engine" },
+      { note: `kill ${g} Job, keep other Game intact`, over: "Engine" },
       { answer: `${g} deleted`, from: "Engine", to: "Player" },
     ];
   }
   if (a === "Reset") {
     return [
-      { call: `reset active ${g}`, from: "Player", to: "Engine" },
+      { call: `reset ${g}`, from: "Player", to: "Engine" },
       { note: `kill ${g} Job, bump incarnation`, over: "Engine" },
       { answer: `${g} reset and idle`, from: "Engine", to: "Player" },
     ];

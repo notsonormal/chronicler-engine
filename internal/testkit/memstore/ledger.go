@@ -133,3 +133,25 @@ func (s *memStore) PruneLLMMessages(_ context.Context, keepPerGame int) (int, er
 	}
 	return deleted, nil
 }
+
+func (s *memStore) PurgeLLMPrompts(_ context.Context, sanitizeError func(string) string) (int, error) {
+	var updated int
+	err := s.write(func() (bool, error) {
+		for i := range s.llmMessages {
+			m := &s.llmMessages[i]
+			nextErr := ports.SanitizePurgedError(m.Error, sanitizeError)
+			if m.RawRequest != nil || m.RawResponse != nil || m.ParsedText != "" || nextErr != m.Error {
+				m.RawRequest = nil
+				m.RawResponse = nil
+				m.ParsedText = ""
+				m.Error = nextErr
+				updated++
+			}
+		}
+		return updated > 0, nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return updated, nil
+}

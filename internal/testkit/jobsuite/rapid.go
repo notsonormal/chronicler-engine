@@ -390,7 +390,7 @@ func (s *sequence) pair() {
 
 func (s *sequence) liveGames() []jobspec.GameID {
 	games := append([]jobspec.GameID(nil), s.w.Games[:]...)
-	if active, ok, _ := s.w.Store.Active(s.bt.Context()); ok && active != games[0] && active != games[1] {
+	if active, ok, _ := s.w.Store.Initial(s.bt.Context()); ok && active != games[0] && active != games[1] {
 		games = append(games, active)
 	}
 	return games

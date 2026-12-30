@@ -19,13 +19,15 @@ func main() { os.Exit(run()) }
 
 // run is main without the exit, so that its deferred calls run.
 func run() int {
-	if len(os.Args) > 1 && os.Args[1] == "export" {
-		return runExport(os.Args[2:], os.Stdout, os.Stderr)
-	}
-	// Before the flags: one default reads the environment.
+	// Load `.env` from the working folder or a parent, without overriding a variable that is
+	// already set. Before flags and export: defaults and CHRONICLER_EXTRA_DATA_DIRS read the environment.
 	cwd, _ := os.Getwd()
 	exe, _ := os.Executable()
 	dotenvPath, dotenvErr := bootstrap.LoadDotenv(cwd, exe, os.LookupEnv, os.Setenv)
+
+	if len(os.Args) > 1 && os.Args[1] == "export" {
+		return runExport(os.Args[2:], os.Stdout, os.Stderr)
+	}
 
 	cfg, logLevel, err := parseServerFlags(os.Args[1:], os.LookupEnv, os.Stderr)
 	if err != nil {
@@ -70,41 +72,94 @@ func parseLogLevel(raw string) (slog.Level, error) {
 }
 
 func parseServerFlags(args []string, lookupEnv func(string) (string, bool), stderr io.Writer) (bootstrap.Config, slog.Level, error) {
-	cfg := bootstrap.DefaultConfig()
+	defaults := bootstrap.DefaultConfig()
 	mockScript, _ := lookupEnv("CHRONICLER_MOCK_SCRIPT")
 	defaultLevel := "info"
 	if v, ok := lookupEnv("CHRONICLER_LOG_LEVEL"); ok && v != "" {
 		defaultLevel = v
 	}
-	var logLevelRaw string
+
+	var (
+		configPath  string
+		addrFlag    = defaults.Addr
+		dataFlag    = defaults.DataDirs[0]
+		dbFlag      = defaults.DBPath
+		worldFlag   = defaults.World
+		personaFlag = defaults.Persona
+		mockFlag    = mockScript
+		logLevelRaw string
+	)
 
 	fs := flag.NewFlagSet("chronicler", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.StringVar(&cfg.Addr, "addr", cfg.Addr, "address to listen on")
-	fs.StringVar(&cfg.DataDir, "data", cfg.DataDir, "folder of the authored data and the images")
-	fs.StringVar(&cfg.DBPath, "db", cfg.DBPath, "SQLite file")
-	fs.StringVar(&cfg.World, "world", cfg.World, "key of the World to start on; empty opens the last Game, or a new Game in death_flag")
-	fs.StringVar(&cfg.Persona, "persona", cfg.Persona, "key of the Persona to start with")
-	fs.StringVar(&cfg.MockScript, "mock-script", mockScript, "scripted replies of the Mock provider (browser tests)")
+	fs.StringVar(&configPath, "config", "", "JSON Server config file")
+	fs.StringVar(&addrFlag, "addr", addrFlag, "address to listen on")
+	fs.StringVar(&dataFlag, "data", dataFlag, "folder of the authored data and the images")
+	fs.StringVar(&dbFlag, "db", dbFlag, "SQLite file")
+	fs.StringVar(&worldFlag, "world", worldFlag, "key of the World to start on; empty opens the last Game, or a new Game in death_flag")
+	fs.StringVar(&personaFlag, "persona", personaFlag, "key of the Persona to start with")
+	fs.StringVar(&mockFlag, "mock-script", mockFlag, "scripted replies of the Mock provider (browser tests)")
 	fs.StringVar(&logLevelRaw, "log-level", defaultLevel, "log level (debug, info, warn, error)")
 	if err := fs.Parse(args); err != nil {
-		return cfg, 0, err
+		return defaults, 0, err
 	}
 	level, err := parseLogLevel(logLevelRaw)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
-		return cfg, 0, err
+		return defaults, 0, err
+	}
+
+	visited := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) {
+		visited[f.Name] = true
+	})
+
+	cfg := defaults
+	cfg.MockScript = mockScript
+	if visited["config"] {
+		loaded, err := bootstrap.LoadServerConfig(configPath)
+		if err != nil {
+			_, _ = fmt.Fprintln(stderr, err)
+			return defaults, 0, err
+		}
+		cfg = loaded
+		cfg.MockScript = mockScript
+	}
+	if visited["addr"] {
+		cfg.Addr = addrFlag
+	}
+	if visited["data"] {
+		cfg.DataDirs = []string{dataFlag}
+	}
+	extraDataRaw, _ := lookupEnv("CHRONICLER_EXTRA_DATA_DIRS")
+	cfg.DataDirs = bootstrap.AppendDataDirs(cfg.DataDirs, extraDataRaw)
+	if visited["db"] {
+		cfg.DBPath = dbFlag
+	}
+	if visited["world"] {
+		cfg.World = worldFlag
+	}
+	if visited["persona"] {
+		cfg.Persona = personaFlag
+	}
+	if visited["mock-script"] {
+		cfg.MockScript = mockFlag
 	}
 	return cfg, level, nil
 }
 
 func runExport(args []string, stdout, stderr io.Writer) int {
+	return runExportWithEnv(args, os.LookupEnv, stdout, stderr)
+}
+
+func runExportWithEnv(args []string, lookupEnv func(string) (string, bool), stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("export", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var cfg bootstrap.ExportConfig
+	var dataDir string
 	var outPath string
 	fs.StringVar(&cfg.DBPath, "db", "", "SQLite file to export (required, opened read-only)")
-	fs.StringVar(&cfg.DataDir, "data", bootstrap.DefaultConfig().DataDir, "folder of the authored data")
+	fs.StringVar(&dataDir, "data", bootstrap.DefaultConfig().DataDirs[0], "folder of the authored data")
 	fs.StringVar(&cfg.Game, "game", "", "Game ID to export, or \"active\"")
 	fs.BoolVar(&cfg.List, "list-games", false, "list all Game IDs and the active Game ID")
 	fs.StringVar(&outPath, "out", "", "write JSON to this file instead of stdout")
@@ -118,6 +173,8 @@ func runExport(args []string, stdout, stderr io.Writer) int {
 		}
 		return 2
 	}
+	extraDataRaw, _ := lookupEnv("CHRONICLER_EXTRA_DATA_DIRS")
+	cfg.DataDirs = bootstrap.AppendDataDirs([]string{dataDir}, extraDataRaw)
 	if fs.NArg() > 0 {
 		_, _ = fmt.Fprintf(stderr, "export: unexpected arguments: %v\n", fs.Args())
 		fs.Usage()

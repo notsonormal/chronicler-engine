@@ -28,7 +28,7 @@ func runEngine(t *testing.T, mockScript string) string {
 	t.Helper()
 	cfg := config(t)
 	cfg.Addr = "0.0.0.0:0"
-	cfg.DataDir = mockData(t)
+	cfg.DataDirs = []string{mockData(t)}
 	if mockScript != "" {
 		cfg.MockScript = filepath.Join(t.TempDir(), "script.json")
 		if err := os.WriteFile(cfg.MockScript, []byte(mockScript), 0o600); err != nil {
@@ -113,7 +113,6 @@ func TestAMockScriptOpensALoopbackControlThatTheEngineServerDoesNotServe(t *test
 		t.Fatal(err)
 	}
 	engine := "http://127.0.0.1:" + port
-	// The engine's mux answers 405 for a POST that no route takes.
 	const path = "/release?kind=narration"
 	if status, _ := request(t, "POST", engine+path, nil); status != http.StatusNotFound && status != http.StatusMethodNotAllowed {
 		t.Errorf("the engine's server answers %s with %d", path, status)

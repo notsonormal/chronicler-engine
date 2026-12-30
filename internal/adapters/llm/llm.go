@@ -358,7 +358,7 @@ func Parse(raw string) (ParsedAnswer, error) {
 	trimmed := strings.TrimLeftFunc(raw, unicode.IsSpace)
 	var r response
 	if err := json.Unmarshal([]byte(trimmed), &r); err != nil {
-		return ParsedAnswer{}, &ports.ModelError{Kind: ports.ErrParse, ExpectedFormat: "valid JSON", Detail: err.Error()}
+		return ParsedAnswer{}, &ports.ModelError{Kind: ports.ErrParse, ExpectedFormat: ports.ParseFormatValidJSON, Detail: err.Error()}
 	}
 	if len(r.Error) > 0 && string(bytes.TrimSpace(r.Error)) != "null" {
 		var e struct {
@@ -401,7 +401,7 @@ func Parse(raw string) (ParsedAnswer, error) {
 func missingMessageError() *ports.ModelError {
 	return &ports.ModelError{
 		Kind:           ports.ErrParse,
-		ExpectedFormat: "choices[0].message.content",
+		ExpectedFormat: ports.ParseFormatChoiceContent,
 		Detail:         "the response has no choices[0].message",
 	}
 }

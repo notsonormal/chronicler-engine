@@ -1,0 +1,14 @@
+{{define "world-import-form"}}
+<div class="world-form-container" id="world-import-form-container" data-dialog-form>
+<h2 id="edit-dialog-title">Import World</h2>
+<form hx-post="/worlds/import" hx-encoding="multipart/form-data" hx-swap="none">
+<label>World file (.zip): <input type="file" name="world_file" accept=".zip,application/zip" required /></label>
+<p class="form-field-hint">Imports the World, its Characters, its World Personas, and its images without overwriting existing Worlds.</p>
+<div class="inline-error-slot" data-error-slot="world-import-form" hidden></div>
+<div class="form-actions">
+<button type="submit" class="btn-primary">Import World</button>
+<button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>
+</form>
+</div>
+{{end}}

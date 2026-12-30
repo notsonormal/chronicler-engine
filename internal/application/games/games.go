@@ -62,12 +62,16 @@ func (s *Service) ExpandUser(ctx context.Context, id ident.GameID, text string) 
 	return preset.ReplaceUserPlaceholder(text, p.Name), nil
 }
 
-func (s *Service) Active(ctx context.Context) (ident.GameID, bool) {
-	id, ok, err := s.store.ActiveGame(ctx)
-	if err != nil || !ok {
+func (s *Service) Initial(ctx context.Context) (ident.GameID, bool) {
+	id, ok, err := ports.InitialGame(ctx, s.store)
+	if err != nil {
 		return 0, false
 	}
-	return id, true
+	return id, ok
+}
+
+func (s *Service) Exists(ctx context.Context, id ident.GameID) (bool, error) {
+	return ports.GameExists(ctx, s.store, id)
 }
 
 type CreateRequest struct {
@@ -131,7 +135,6 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (ident.GameID, 
 		if !hasDisplay {
 			display = story.DefaultDisplayName(name)
 		}
-		// CreateGame persists the opening Message, dock, and active Game pointer atomically.
 		created, err := s.store.CreateGame(ctx, story.NewGame{
 			WorldKey: w.Key, PersonaKey: persona.Key,
 			Name: name, DisplayName: display,
@@ -175,19 +178,20 @@ func (s *Service) gameNames(ctx context.Context) ([]string, error) {
 
 const defaultWorldKey ident.WorldKey = "death_flag"
 
-// Boot makes a Game active and returns it. It tries the active Game, then the saved Games newest
-// first, and takes the first whose World and Persona exist; a named worldKey leaves out the Games
-// of other Worlds. When none opens, it makes a new Game in worldKey, else in defaultWorldKey, with
-// the requested Persona, else the first Persona of the World by key, else the first free Persona.
 func (s *Service) Boot(ctx context.Context, worldKey ident.WorldKey, personaKey ident.PersonaKey) (ident.GameID, error) {
 	// The saved Games are read only when the active one does not open, so a damaged saved Game
 	// cannot stop the start of a healthy active one.
+	seen := map[ident.GameID]bool{}
 	for _, candidates := range []func(context.Context) ([]story.Game, error){s.activeGame, s.savedGames} {
 		list, err := candidates(ctx)
 		if err != nil {
 			return 0, err
 		}
 		for _, g := range list {
+			if seen[g.ID] {
+				continue
+			}
+			seen[g.ID] = true
 			if worldKey != "" && g.WorldKey != worldKey {
 				continue
 			}
@@ -216,12 +220,10 @@ func (s *Service) activeGame(ctx context.Context) ([]story.Game, error) {
 }
 
 func (s *Service) savedGames(ctx context.Context) ([]story.Game, error) {
-	page, err := s.store.ListSavedGames(ctx, 1, 1_000_000)
+	page, err := s.store.ListSavedGames(ctx, nil, 1, 1_000_000)
 	return page.Items, err
 }
 
-// openable reports whether the World and the Persona of g exist: without one of them the page
-// cannot show the Game. Only a missing record skips g; any other read error stops the start.
 func (s *Service) openable(ctx context.Context, g story.Game) (bool, error) {
 	if _, err := s.store.World(ctx, g.WorldKey); errors.Is(err, errtext.ErrNotFound) {
 		s.log.Warn("skipping a Game whose World is missing", "game", g.ID, "game_name", g.Name, "world_key", g.WorldKey)

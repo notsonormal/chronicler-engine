@@ -250,13 +250,25 @@ func (c *catalogStore) SaveWorld(ctx context.Context, meta world.WorldMeta) erro
 			return false, err
 		}
 		if exists {
+			oldWorld, hadOld, err := userWorld(ctx, q, meta.Key)
+			if err != nil {
+				return false, err
+			}
 			_, err = q.ExecContext(ctx, `UPDATE worlds SET name=?, description=?, default_room_image=?,
 default_scenario_id=?, narrator_mode=?, perspective=?, tense=?, options_always_on=?, map_json=?, scenarios=?,
 story_frame=?, writing_style=? WHERE world_key=?`,
 				meta.Name, meta.Description, meta.DefaultRoomImage, meta.DefaultScenarioID,
 				meta.NarratorMode, meta.Perspective, meta.Tense, boolInt(meta.OptionsAlwaysOn), mapJSON, scn,
 				meta.StoryFrame, meta.WritingStyle, meta.Key)
-			return err == nil, err
+			if err != nil {
+				return false, err
+			}
+			if hadOld {
+				if err := gcImages(ctx, q, world.UploadedImageRefs(oldWorld)); err != nil {
+					return false, err
+				}
+			}
+			return true, nil
 		}
 		var seed world.World
 		if sw, has := c.worlds[meta.Key]; has {
@@ -315,6 +327,96 @@ func (c *catalogStore) SaveTriggers(ctx context.Context, key ident.WorldKey, tri
 	})
 }
 
+func (c *catalogStore) ImportWorld(ctx context.Context, imp ports.WorldImport) error {
+	if err := imp.Validate(); err != nil {
+		return err
+	}
+	charRows := make([]cardRow, 0, len(imp.Characters))
+	for _, ch := range imp.Characters {
+		row, err := newCardRow(string(ch.WorldKey), string(ch.ID), ch.CardSheet)
+		if err != nil {
+			return err
+		}
+		charRows = append(charRows, row)
+	}
+	persRows := make([]cardRow, 0, len(imp.Personas))
+	for _, p := range imp.Personas {
+		row, err := newCardRow(string(p.WorldKey), string(p.Key), p.CardSheet)
+		if err != nil {
+			return err
+		}
+		persRows = append(persRows, row)
+	}
+	mapJSON, scn, err := encodeWorldMetaCols(imp.World.WorldMeta)
+	if err != nil {
+		return err
+	}
+	trig, lore, obj, err := encodeWorldSections(imp.World)
+	if err != nil {
+		return err
+	}
+	return c.db.write(ctx, func(q queryer) (bool, error) {
+		if err := c.notTombed(ctx, q, imp.World.Key); err != nil {
+			return false, &ports.ImportCollisionError{Record: failure.RecordWorld, Key: string(imp.World.Key), Err: errtext.ErrKeyReserved}
+		}
+		if vis, err := c.worldVisible(ctx, q, imp.World.Key); err != nil {
+			return false, err
+		} else if vis {
+			return false, &ports.ImportCollisionError{Record: failure.RecordWorld, Key: string(imp.World.Key), Err: errtext.ErrDuplicateName}
+		}
+		for _, p := range imp.Personas {
+			if t, err := tombed(ctx, q, "persona", "", string(p.Key)); err != nil {
+				return false, err
+			} else if t {
+				return false, &ports.ImportCollisionError{Record: failure.RecordPersona, Key: string(p.Key), Err: errtext.ErrKeyReserved}
+			}
+			_, had, err := storedPersona(ctx, q, p.Key)
+			if err != nil {
+				return false, err
+			}
+			if _, shipped := c.personas[p.Key]; had || shipped {
+				return false, &ports.ImportCollisionError{Record: failure.RecordPersona, Key: string(p.Key), Err: errtext.ErrDuplicateName}
+			}
+		}
+		for _, img := range imp.Images {
+			if _, err := q.ExecContext(ctx, "INSERT OR IGNORE INTO images(hash,mime_type,data) VALUES(?,?,?)", img.Hash, img.MIMEType, img.Data); err != nil {
+				return false, err
+			}
+		}
+		if err := checkImageRefs(ctx, q, world.UploadedImageRefs(imp.World)); err != nil {
+			return false, err
+		}
+		for _, ch := range imp.Characters {
+			if err := checkImages(ctx, q, ch.CardSheet); err != nil {
+				return false, err
+			}
+		}
+		for _, p := range imp.Personas {
+			if err := checkImages(ctx, q, p.CardSheet); err != nil {
+				return false, err
+			}
+		}
+		w := imp.World
+		if _, err := q.ExecContext(ctx, `INSERT INTO worlds(`+worldCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			w.Key, w.Name, w.Description, w.DefaultRoomImage, w.DefaultScenarioID,
+			w.NarratorMode, w.Perspective, w.Tense, boolInt(w.OptionsAlwaysOn), mapJSON, scn, trig, lore, obj,
+			w.StoryFrame, w.WritingStyle); err != nil {
+			return false, err
+		}
+		for _, row := range charRows {
+			if _, err := q.ExecContext(ctx, "INSERT INTO characters(world_key,id,"+cardCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", row.args()...); err != nil {
+				return false, err
+			}
+		}
+		for _, row := range persRows {
+			if _, err := q.ExecContext(ctx, "INSERT INTO personas(world_key,persona_key,"+cardCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", row.args()...); err != nil {
+				return false, err
+			}
+		}
+		return true, nil
+	})
+}
+
 func (c *catalogStore) DeleteWorld(ctx context.Context, key ident.WorldKey) error {
 	return c.db.write(ctx, func(q queryer) (bool, error) {
 		if used, err := exists(ctx, q, "SELECT 1 FROM games WHERE world_key=?", key); err != nil {
@@ -330,6 +432,11 @@ func (c *catalogStore) DeleteWorld(ctx context.Context, key ident.WorldKey) erro
 			return false, fmt.Errorf("%w: world %q", errtext.ErrNotFound, key)
 		}
 		var refs []string
+		if oldWorld, hadWorld, err := userWorld(ctx, q, key); err != nil {
+			return false, err
+		} else if hadWorld {
+			refs = append(refs, world.UploadedImageRefs(oldWorld)...)
+		}
 		err = eachRow(ctx, q,
 			"SELECT profile_image, headshot_image FROM characters WHERE world_key=? UNION ALL SELECT profile_image, headshot_image FROM personas WHERE world_key=?",
 			[]any{key, key}, func(r *sql.Rows) error {
