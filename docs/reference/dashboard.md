@@ -2,7 +2,7 @@
 
 ## Overview
 
-The dashboard is a single-page HTMX application served at `/`. Play happens on the Game tab. The other six tabs (`Story history`, `Settings`, `Prompt Presets`, `Worlds`, `Games`, and `LLM Messages`) provide a read-only Story history view and management panels.
+The dashboard is a single-page HTMX application served at `/`. Play happens on the Game tab. The Context tab inspects the next narrator prompt, the Story history tab provides a read-only paged view of the story, and the other five tabs (`Settings`, `Prompt Presets`, `Worlds`, `Games`, and `LLM Messages`) are management panels.
 
 ## Shell and Fragments
 
@@ -35,6 +35,7 @@ The browser owns only client view state:
 
 - active tab, Settings sub-tab, saved Games page, and Worlds tree open nodes and selection (`sessionStorage`)
 - Story history page (`<html data-history-page>`) and expanded Story memory write `<details>` cards (`data-keep="open"`)
+- selected Context slice and expanded Context row disclosures (reset when switching Games)
 - the Room box's Map or Picture tab (`localStorage`, read once into the script)
 - the Room map's dragged position (keyed by Game id and Room id)
 - LLM Messages Game filter (`data-llm-game`)
@@ -84,12 +85,13 @@ While a typed Input Job has not yet saved its text, `story-log` renders a `data-
 
 `GET /screen?parts=<comma-separated-names>` returns one `<template data-part="<name>">…</template>` per requested part in order, with `X-Revision` and `X-Game` headers. When `story-log` is rendered for a Game, its template carries `data-token="<token>"`; when a client passes `story_token=<token>` that matches the current `(server, game, storyRevision, storyFrom, busy, hasPending, pendingAfterID, pendingTextDigest, writesMemory)` state (including when `story_from` names the first Message of the previously omitted default window), the server returns `<template data-part="story-log" data-unchanged></template>` without querying story storage, and the dashboard skips morphing `#story-log`. When the tab names a Game that is gone, `X-Game` is empty and `X-Game-Missing: 1` is sent so the page displays `"This Game no longer exists."`. Each tab carries its chosen Game id in the URL (`?game=<id>`) and sends `X-Chronicler-Game` on HTMX requests and `GET /screen` (which also accepts `?game=<id>`), not on `GET /changes` or static asset, image, or export downloads. Tabs without a named Game fall back to the stored initial Game (or the newest saved Game). `GET /changes` returns `{"server":"<uuid>","revision":<n>}`. The server captures `revision.Ledger.StampScreen()`, the resolved Game, and `jobs.Engine.Snapshot()` before rendering parts (see `docs/diagrams/README.md` for the `ScreenSync.tla` model diagrams).
 
-The 17 screen parts of `render.KnownParts` are:
+The 18 screen parts of `render.KnownParts` are:
 
 | Section | Parts |
 |---|---|
 | Always visible | `header`, `failure-banner` |
 | Game | `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `more-actions-control`, `send-control`, `autoplay-start-control`, `autoplay-controls`, `status-display` |
+| Context | `context` |
 | Story history | `story-history` |
 | Settings | `settings` |
 | Prompt Presets | `prompt-presets` |

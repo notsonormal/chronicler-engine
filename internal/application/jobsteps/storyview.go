@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -125,38 +127,44 @@ func (b *Steps) collectPrompt(ctx context.Context, call jobspec.Call) (callPromp
 	gid := call.Game
 	g, err := b.store.Game(ctx, gid)
 	if err != nil {
-		return callPrompt{}, err
-	}
-	cfg, err := b.store.Settings(ctx)
-	if err != nil {
-		return callPrompt{}, err
-	}
-	w, err := loadWorld(ctx, b.store, g.WorldKey)
-	if err != nil {
-		return callPrompt{}, err
-	}
-	persona, err := loadPersona(ctx, b.store, g.PersonaKey)
-	if err != nil {
-		return callPrompt{}, err
+		return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordGame, Err: err}
 	}
 	msgs, err := b.store.Story(ctx, gid)
 	if err == nil && len(msgs) == 0 {
 		err = errors.New("the Game has no Message")
 	}
 	if err != nil {
-		return callPrompt{}, err
+		return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordStartState, Err: err}
+	}
+	return b.collectPromptWithLoaded(ctx, call, g, msgs)
+}
+
+func (b *Steps) collectPromptWithLoaded(ctx context.Context, call jobspec.Call, g story.Game, msgs []story.Message) (callPrompt, error) {
+	gid := call.Game
+	cfg, err := b.store.Settings(ctx)
+	if err != nil {
+		return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordSettings, Err: err}
+	}
+	w, err := loadWorld(ctx, b.store, g.WorldKey)
+	if err != nil {
+		return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordWorld, Err: err}
+	}
+	persona, err := loadPersona(ctx, b.store, g.PersonaKey)
+	if err != nil {
+		return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordPersona, Err: err}
 	}
 	spec, err := planNarrator(call, msgs)
 	if err != nil {
-		return callPrompt{}, err
+		return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordStartState, Err: err}
 	}
-	chosen, err := b.store.Preset(ctx, call.Settings.Presets.Preset(spec.presetType))
+	presetID := call.Settings.Presets.Preset(spec.presetType)
+	chosen, err := b.store.Preset(ctx, presetID)
 	if err != nil {
-		return callPrompt{}, err
+		return callPrompt{}, presetReadError(presetID, err)
 	}
 	conn, ok := cfg.SlotConnection(spec.presetType)
 	if !ok {
-		return callPrompt{}, errNoConnection
+		return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordSettings, Err: errNoConnection}
 	}
 	room, ok := spec.state.Room(w.Map)
 	if !ok {
@@ -164,21 +172,21 @@ func (b *Steps) collectPrompt(ctx context.Context, call jobspec.Call) (callPromp
 	}
 	mem, err := b.store.MemoryEntries(ctx, gid)
 	if err != nil {
-		return callPrompt{}, err
+		return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
 	}
 	cards, err := b.store.CardChanges(ctx, gid)
 	if err != nil {
-		return callPrompt{}, err
+		return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
 	}
 	players, err := b.store.PlayerChanges(ctx, gid)
 	if err != nil {
-		return callPrompt{}, err
+		return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
 	}
 	var rewrite *prompt.Rewrite
 	if call.Kind == jobspec.CallDraft {
 		block, err := b.loadRewriteBlock(ctx, gid, spec)
 		if err != nil {
-			return callPrompt{}, err
+			return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
 		}
 		rewrite = &block
 		mem, cards = story.KeptByDraft(mem, cards, spec.lastMsgID)
@@ -204,6 +212,77 @@ func (b *Steps) collectPrompt(ctx context.Context, call jobspec.Call) (callPromp
 	narration.LoadedEntries = loadedForCall(call.Kind, spec, w, rows)
 	narration.Rewrite, narration.Preset = rewrite, chosen
 	return callPrompt{spec: spec, cfg: cfg, conn: conn, rows: rows, narration: narration}, nil
+}
+
+// NextNarratorPrompt inspects the prompt that the next narrator call will build from stored
+// state without making a model call or writing anything.
+func (b *Steps) NextNarratorPrompt(ctx context.Context, gid ident.GameID, action string) (prompt.NextNarrator, error) {
+	failureOfReadError := func(err error) failure.Failure {
+		if errors.Is(err, jobspec.ErrNoRoom) {
+			if room, _, ok := strings.Cut(err.Error(), ": "); ok && room != "" {
+				return failure.Failure{Line: failure.InvalidRoom.Line(room), Raw: err.Error()}
+			}
+			return failure.Failure{Line: failure.LineStartStateRoom, Raw: err.Error()}
+		}
+		var re *jobspec.ReadError
+		if errors.As(err, &re) && re.Record != "" {
+			return failure.Failure{Line: failure.LineMissingLead + "the " + string(re.Record) + ".", Raw: err.Error()}
+		}
+		var pre *ports.ReadError
+		if errors.As(err, &pre) && pre.Record != "" {
+			return failure.Failure{Line: failure.LineMissingLead + "the " + string(pre.Record) + ".", Raw: err.Error()}
+		}
+		return failure.Failure{Line: failure.LineMissingLead + "the " + string(jobspec.RecordWorld) + ".", Raw: err.Error()}
+	}
+	g, err := b.store.Game(ctx, gid)
+	if err != nil {
+		return prompt.NextNarrator{}, err
+	}
+	msgs, err := b.store.Story(ctx, gid)
+	if err == nil && len(msgs) == 0 {
+		err = errors.New("the Game has no Message")
+	}
+	if err != nil {
+		fl := failureOfReadError(&jobspec.ReadError{Record: jobspec.RecordStartState, Err: err})
+		return prompt.NextNarrator{GameID: gid, GameDisplayName: g.DisplayName, Missing: &fl}, nil //nolint:nilerr // missing stored state is surfaced on Missing so Context still opens
+	}
+	plan := nextStepForLastMessage(msgs[len(msgs)-1])
+	var callAction jobspec.Action
+	var usedStandIn bool
+	var standInMsgID ident.MessageID
+	switch {
+	case action != "":
+		callAction = jobspec.Action{Kind: jobspec.Typed, Text: action}
+	case plan.needsStandIn:
+		callAction = jobspec.Action{Kind: jobspec.Typed, Text: standInActionText()}
+		usedStandIn = true
+		standInMsgID = msgs[len(msgs)-1].ID + 1
+	default:
+		callAction = jobspec.Action{Kind: jobspec.Continue}
+	}
+	call := jobspec.Call{
+		Game:     gid,
+		Kind:     jobspec.CallNarration,
+		Action:   callAction,
+		Settings: settingsSnapshotOf(g),
+	}
+	collected, err := b.collectPromptWithLoaded(ctx, call, g, msgs)
+	if err != nil {
+		fl := failureOfReadError(err)
+		return prompt.NextNarrator{GameID: gid, GameDisplayName: g.DisplayName, Missing: &fl}, nil
+	}
+	reserved, _ := collected.reserve(call)
+	insp := prompt.InspectWithCut(collected.narration, prompt.BudgetOf(collected.conn), reserved)
+	return prompt.NextNarrator{
+		GameID:           gid,
+		GameDisplayName:  g.DisplayName,
+		ConnectionName:   collected.conn.Name,
+		Narration:        collected.narration,
+		Inspection:       insp,
+		SavedRows:        collected.rows,
+		UsedStandIn:      usedStandIn,
+		StandInMessageID: standInMsgID,
+	}, nil
 }
 
 func (p callPrompt) reserve(call jobspec.Call) (prompt.ReservedCut, jobspec.CutFloor) {

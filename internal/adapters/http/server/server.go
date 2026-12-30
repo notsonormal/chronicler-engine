@@ -343,7 +343,7 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	if game != nil {
 		tokenPrefix = storyTokenPrefix(serverID, *game, storyRev, snap)
 	}
-	opts := screenOptions{gamesPage: gamesPage, historyPage: historyPage, rewriteMessage: rewriteMsg, llmFilter: llmFilter, worldsSel: worldsSel, storyFrom: storyFrom, missingGame: missing}
+	opts := screenOptions{gamesPage: gamesPage, historyPage: historyPage, rewriteMessage: rewriteMsg, llmFilter: llmFilter, worldsSel: worldsSel, storyFrom: storyFrom, missingGame: missing, busy: snap.Status.Busy}
 	var body strings.Builder
 	for _, name := range names {
 		if name == "story-log" && game != nil {
@@ -542,6 +542,7 @@ type screenOptions struct {
 	worldsSel      *views.WorldsSelection
 	storyFrom      ident.MessageID
 	missingGame    bool
+	busy           bool
 }
 
 // The Game is nil when none exists or the named Game is gone.
@@ -623,6 +624,16 @@ func (s *server) partRenderers() map[string]partRenderer {
 				return s.Renderer.Status(views.Status{})
 			}
 			return s.Renderer.Status(reader.Status(ctx, *game))
+		},
+		"context": func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
+			if game == nil {
+				return s.Renderer.ContextEmpty(opts.missingGame)
+			}
+			view, err := reader.Context(ctx, *game, opts.busy)
+			if err != nil {
+				return "", err
+			}
+			return s.Renderer.Context(view)
 		},
 		"story-history": func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
 			if game == nil {

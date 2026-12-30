@@ -286,7 +286,7 @@ func TestEachFormAndReportSlotPanelRendersOneErrorSlot(t *testing.T) {
 			editActions, editSlots, strings.Count(logBody, "data-error-slot="), logBody)
 	}
 
-	for _, part := range []string{"header", "failure-banner", "visual-sidebar", "options-dock", "more-actions-control", "send-control", "autoplay-start-control", "autoplay-controls", "status-display", "settings", "llm-messages"} {
+	for _, part := range []string{"header", "failure-banner", "visual-sidebar", "options-dock", "more-actions-control", "send-control", "autoplay-start-control", "autoplay-controls", "status-display", "context", "settings", "llm-messages"} {
 		body := a.Screen(part)
 		if strings.Contains(body, "data-error-slot=") {
 			t.Errorf("part %s unexpectedly holds an error slot: %s", part, body)

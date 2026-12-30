@@ -411,6 +411,7 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   if (activeGameChanged) {
     clearStoryToken();
     delete screenRoot.dataset.storyFrom;
+    if (typeof resetContextViewState === "function") resetContextViewState();
   }
   if (activeGameChanged && nextGame !== "") {
     if (typeof revertEdit === "function") revertEdit();

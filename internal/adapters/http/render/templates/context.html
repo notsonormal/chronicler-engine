@@ -1,0 +1,174 @@
+{{define "context"}}
+{{if not .HasGame}}
+<div class="context-empty" id="context-empty">{{if .MissingGame}}Game not found.{{else}}No active game.{{end}}</div>
+{{else}}
+<div class="context-view">
+<header class="context-header">
+<div class="context-header-title">
+<h2 class="context-title">Context</h2>
+<span class="context-game-name">{{.GameDisplayName}}</span>
+</div>
+{{if .ConnectionName}}
+<div class="context-header-meta">
+<span>Connection: <strong>{{.ConnectionName}}</strong></span>
+</div>
+{{end}}
+</header>
+{{if .IsBusy}}
+<div class="context-notice context-notice-busy" id="context-busy-notice" role="status">{{.BusyNotice}}</div>
+{{end}}
+{{if .HasMissing}}
+<div class="context-failure" id="context-missing-failure" role="alert">
+<span class="context-failure-line">{{.MissingLine}}</span>
+{{if .MissingRaw}}<details class="context-failure-details" data-keep="open"><summary>Details</summary><pre>{{.MissingRaw}}</pre></details>{{end}}
+</div>
+{{else}}
+{{if .ForecastNotice}}
+<div class="context-notice context-notice-forecast" id="context-forecast-notice">{{.ForecastNotice}}</div>
+{{end}}
+{{if .Overflow}}
+<div class="context-notice context-notice-overflow" id="context-overflow-notice" role="alert">{{.OverflowLine}}</div>
+{{end}}
+<section class="context-meter-card" aria-label="Prompt token limits">
+<div class="context-meter-head">
+<span class="context-meter-label">Context window</span>
+<span class="context-meter-summary" id="context-window-summary"><strong class="context-tok">{{.UsedTokensFmt}}</strong> / <span class="context-tok">{{.InputLimitFmt}}</span> est. tokens{{if .Overflow}} &middot; <span class="context-tok context-over">{{.OverflowByFmt}}</span> over limit{{else}} &middot; <span class="context-tok">{{.FreeTokensFmt}}</span> free{{end}} &middot; <span class="context-tok">{{.KeptForReplyFmt}}</span> kept for reply (<span class="context-tok">{{.MaxContextFmt}}</span> window)</span>
+</div>
+<nav class="context-nav-row" aria-label="Prompt sections">
+<div class="context-bar" id="context-window-bar">
+{{range .Slices}}
+<button type="button" class="context-seg context-seg--{{.Kind}}{{if .TooLarge}} is-too-large{{end}}" data-context-slice="{{.Kind}}" aria-pressed="{{if .DefaultActive}}true{{else}}false{{end}}" data-keep="aria-pressed" style="flex: {{.FlexGrow}} 1 auto;" title="{{.Label}}: ~{{.TokensFmt}} estimated tokens">
+<span class="context-seg-top">
+<span class="context-seg-name">{{.Label}}</span>
+<span class="context-seg-count">{{.Count}}</span>
+</span>
+<span class="context-seg-tok context-tok">~{{.TokensFmt}} est. tok</span>
+</button>
+{{end}}
+<div class="context-seg-static context-seg-free" style="flex: {{.FreeFlexGrow}} 1 auto;" title="Free input space: ~{{.FreeTokensFmt}} estimated tokens">
+<span class="context-seg-name">Free</span>
+<span class="context-seg-tok context-tok">~{{.FreeTokensFmt}} est. tok</span>
+</div>
+<div class="context-seg-static context-seg-reply" style="flex: {{.ReplyFlexGrow}} 1 auto;" title="Kept for reply: ~{{.KeptForReplyFmt}} estimated tokens">
+<span class="context-seg-name">Kept for reply</span>
+<span class="context-seg-tok context-tok">~{{.KeptForReplyFmt}} est. tok</span>
+</div>
+</div>
+<button type="button" class="context-not-in-prompt-btn" id="context-not-in-prompt-btn" data-context-slice="not-in-prompt" aria-pressed="false" data-keep="aria-pressed">
+<span class="context-seg-top">
+<span class="context-seg-name">Not in prompt</span>
+<span class="context-seg-count" id="context-not-in-prompt-count">{{.NotInPromptTotal}}</span>
+</span>
+<span class="context-seg-tok">{{.NotInPromptLabel}}</span>
+</button>
+</nav>
+<div class="context-companion-meters">
+<div class="context-submeter" id="context-history-meter">
+<div class="context-submeter-head">
+<span class="context-submeter-title">History space</span>
+<span class="context-submeter-values"><strong class="context-tok">{{.HistorySpace.UsedFmt}} / {{.HistorySpace.BudgetFmt}}</strong> est. tokens &middot; <span class="context-tok">{{.HistorySpace.LeftFmt}}</span> left</span>
+</div>
+<div class="context-submeter-track">
+<div class="context-submeter-fill is-history" style="width: {{.HistorySpace.Pct}}%;"></div>
+</div>
+</div>
+<div class="context-submeter" id="context-memory-meter">
+<div class="context-submeter-head">
+<span class="context-submeter-title">Story memory</span>
+<span class="context-submeter-values"><strong class="context-tok{{if .StoryMemory.Over}} is-over{{end}}">{{.StoryMemory.UsedFmt}} / {{.StoryMemory.BudgetFmt}}</strong> est. tokens &middot; <span class="context-tok">{{.StoryMemory.LeftFmt}}</span> left</span>
+</div>
+<div class="context-submeter-track">
+<div class="context-submeter-fill is-memory{{if .StoryMemory.Over}} is-over{{end}}" style="width: {{.StoryMemory.Pct}}%;"></div>
+</div>
+{{if not .StoryMemory.Active}}<div class="context-submeter-note">Opens when Messages leave History space</div>{{end}}
+</div>
+</div>
+</section>
+<div class="context-slices" id="context-slices">
+{{range .Slices}}
+<section class="context-slice-panel" data-context-panel="{{.Kind}}" aria-label="{{.Label}}"{{if not .DefaultActive}} hidden{{end}} data-keep="hidden">
+<div class="context-slice-head">
+<div class="context-slice-title-wrap">
+<h3 class="context-slice-title">{{.Label}}</h3>
+<span class="context-slice-count">{{.CountLabel}}</span>
+{{if .TooLarge}}<span class="context-badge context-badge-too-large">Too large</span>{{end}}
+</div>
+<span class="context-slice-total context-tok">~{{.TokensFmt}} est. tokens</span>
+</div>
+{{if .Items}}
+<div class="context-item-list">
+{{range .Items}}
+<details class="context-item-details{{if .HasCardChange}} has-card-change{{end}}{{if .HasPlayerChange}} has-player-change{{end}}" id="{{.DomID}}" data-keep="open">
+<summary class="context-item-summary">
+<span class="context-item-main">
+<span class="context-item-name">{{.Name}}</span>
+{{if .StatusNote}}<span class="context-item-status">{{.StatusNote}}</span>{{end}}
+</span>
+<span class="context-item-tok context-tok">~{{.TokensFmt}} est. tok</span>
+</summary>
+<div class="context-item-body">
+{{range .Fields}}
+<div class="context-field{{if .CardChange}} is-card-change{{end}}{{if .PlayerChange}} is-player-change{{end}}">
+<div class="context-field-head">
+<span class="context-field-label">{{.Label}}</span>
+{{if .CardChange}}<span class="context-badge context-badge-card-change">{{.CardChangeNote}}</span>{{end}}
+{{if .PlayerChange}}<span class="context-badge context-badge-edited">Edited</span>{{end}}
+</div>
+<div class="context-field-value">{{if .Value}}{{.Value}}{{else}}<span class="context-field-empty">(empty)</span>{{end}}</div>
+</div>
+{{end}}
+</div>
+</details>
+{{end}}
+</div>
+{{else}}
+<div class="context-empty-slice">No items in this section for the next prompt.</div>
+{{end}}
+</section>
+{{end}}
+<section class="context-slice-panel" data-context-panel="not-in-prompt" aria-label="Not in prompt" hidden data-keep="hidden">
+<div class="context-slice-head">
+<div class="context-slice-title-wrap">
+<h3 class="context-slice-title">Not in prompt</h3>
+<span class="context-slice-count">{{.NotInPromptLabel}}</span>
+</div>
+<span class="context-slice-total">Items excluded from the next narrator call</span>
+</div>
+{{if .NotInPromptGroups}}
+{{range .NotInPromptGroups}}
+<div class="context-out-group" data-out-group="{{.Kind}}">
+<h4 class="context-out-group-head">{{.Label}} ({{.Count}})</h4>
+<div class="context-item-list">
+{{range .Items}}
+<details class="context-item-details" id="{{.DomID}}" data-keep="open">
+<summary class="context-item-summary">
+<span class="context-item-main">
+<span class="context-item-name">{{.Name}}</span>
+<span class="context-excluded-reason">{{.Reason}}</span>
+</span>
+{{if gt .Tokens 0}}<span class="context-item-tok context-tok">~{{.TokensFmt}} est. tok</span>{{end}}
+</summary>
+{{if .Fields}}
+<div class="context-item-body">
+{{range .Fields}}
+<div class="context-field">
+<div class="context-field-head"><span class="context-field-label">{{.Label}}</span></div>
+<div class="context-field-value">{{if .Value}}{{.Value}}{{else}}<span class="context-field-empty">(empty)</span>{{end}}</div>
+</div>
+{{end}}
+</div>
+{{end}}
+</details>
+{{end}}
+</div>
+</div>
+{{end}}
+{{else}}
+<div class="context-empty-slice">Nothing is excluded from the prompt.</div>
+{{end}}
+</section>
+</div>
+{{end}}
+</div>
+{{end}}
+{{end}}

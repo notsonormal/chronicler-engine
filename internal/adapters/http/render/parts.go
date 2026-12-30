@@ -7,7 +7,7 @@ import "slices"
 var KnownParts = []string{
 	"header", "failure-banner", "story-log", "visual-sidebar", "rewrite-panel", "options-dock",
 	"more-actions-control", "send-control", "autoplay-start-control", "autoplay-controls",
-	"status-display", "story-history", "settings", "prompt-presets", "worlds", "games", "llm-messages",
+	"status-display", "context", "story-history", "settings", "prompt-presets", "worlds", "games", "llm-messages",
 }
 
 func IsKnownPart(name string) bool { return slices.Contains(KnownParts, name) }

@@ -771,3 +771,101 @@ func TestRenderersRenderConcurrently(t *testing.T) {
 		}
 	}
 }
+
+func TestContextMarkup(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+	full, err := r.Context(views.ContextView{
+		GameID:          1,
+		GameDisplayName: "Tower Game (1)",
+		IsBusy:          true,
+		BusyNotice:      "A Job is running.",
+		ForecastNotice:  "Forecast notice: sizes are estimates.",
+		Window: views.ContextWindow{
+			ConnectionName:     "Mock",
+			MaxContextTokens:   8192,
+			InputLimitTokens:   6000,
+			UsedTokens:         1432,
+			FreeTokens:         4568,
+			KeptForReplyTokens: 2048,
+			Overflow:           true,
+			OverflowByTokens:   120,
+			OverflowLine:       "Prompt too long. Too large: Messages.",
+		},
+		HistorySpace: views.ContextMeter{UsedTokens: 700, BudgetTokens: 1500, LeftTokens: 800, Active: true},
+		StoryMemory:  views.ContextMeter{UsedTokens: 250, BudgetTokens: 750, LeftTokens: 500, Active: true},
+		Slices: []views.ContextSlice{
+			{
+				Kind: views.SliceCharactersAndPersona, Label: "Characters & Persona", Tokens: 400, Count: 1,
+				Items: []views.ContextItem{{
+					Kind: "character", ID: "ann", Name: "Ann", StatusNote: "Always on · Engine Card change · Edited",
+					HasCardChange: true, HasPlayerChange: true, Tokens: 400,
+					Fields: []views.ContextField{{
+						Label: "Scenario / Background", Value: "Ann guards the gate.",
+						CardChange: true, CardChangeNote: "Engine Card change (from Message #1)",
+						PlayerChange: true,
+					}},
+				}},
+			},
+			{Kind: views.SliceLore, Label: "Lore", Tokens: 100, Count: 0},
+			{Kind: views.SliceObjectives, Label: "Objectives", Tokens: 0, Count: 0},
+			{Kind: views.SliceStoryMemory, Label: "Story memory", Tokens: 250, Count: 1},
+			{Kind: views.SliceMessages, Label: "Messages", Tokens: 500, Count: 1, TooLarge: true},
+			{Kind: views.SliceNotes, Label: "Notes", Tokens: 82, Count: 1},
+			{Kind: views.SliceInstructions, Label: "Instructions", Tokens: 100, Count: 1},
+		},
+		NotInPrompt: views.ContextNotInPrompt{
+			TotalCount: 1,
+			Groups: []views.ContextExcludedGroup{{
+				Kind: "lore", Label: "Lore entries that have not loaded", Count: 1,
+				Items: []views.ContextExcludedItem{{
+					ID: "vault", Name: "Secret Vault", Reason: "Key word did not match",
+					Fields: []views.ContextField{{Label: "Key words", Value: "vault"}},
+				}},
+			}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(full, "ZgotmplZ") {
+		t.Fatalf("unexpected ZgotmplZ in rendered HTML:\n%s", full)
+	}
+	for _, want := range []string{
+		`id="context-busy-notice"`,
+		`id="context-forecast-notice"`,
+		`id="context-overflow-notice"`,
+		`data-context-slice="characters"`,
+		`data-context-slice="not-in-prompt"`,
+		`id="context-history-meter"`,
+		`id="context-memory-meter"`,
+		`1,432`,
+		`Engine Card change (from Message #1)`,
+		`Too large`,
+		`Key word did not match`,
+	} {
+		if !strings.Contains(full, want) {
+			t.Errorf("missing %s\nin %s", want, full)
+		}
+	}
+
+	missing, err := r.Context(views.ContextView{
+		GameID:          1,
+		GameDisplayName: "Tower Game (1)",
+		Missing:         &failure.Failure{Line: "Room not found.", Raw: "missing room"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(missing, `id="context-missing-failure"`) || !strings.Contains(missing, "Room not found.") {
+		t.Fatalf("unexpected missing markup: %s", missing)
+	}
+
+	empty, err := r.ContextEmpty(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(empty, "Game not found.") {
+		t.Fatalf("unexpected empty markup: %s", empty)
+	}
+}

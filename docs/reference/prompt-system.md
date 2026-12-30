@@ -39,7 +39,7 @@ On a Draft call, `<Rewrite>` (containing `<CurrentText>` and `<Chat>` with `<Req
 
 ## Prompt Parts
 
-`prompt.AssembleWithCut` builds every prompt as an ordered list of `prompt.Part` items and joins each message's parts into `Built.Messages`. Because `Built.Messages` comes directly from that list, the parts and the assembled messages cannot drift.
+`prompt.AssembleWithCut` builds every prompt as an ordered list of `prompt.Part` items and joins each message's parts into `Built.Messages`. Because `Built.Messages` comes directly from that list, the parts and the assembled messages cannot drift. `Built.DroppedMemoryEntries` holds any `story.MemoryEntry` items that `renderStoryMemoryFitParts` dropped to fit `MemorySpace`, and `prompt.InspectWithCut` returns the full `Inspection` (including parts, token usage, overlaid card metadata, and overflow details even when the prompt overflows). `views.Reader.Context` turns that inspection into the read-only forecast served by `GET /screen?parts=context` on the dashboard's Context tab.
 
 No prompt text sits outside `Built.Parts`. Headings, XML wrappers, and separators belong to part texts, so summing character counts across parts equals the character count of every message and of the assembled prompt.
 
