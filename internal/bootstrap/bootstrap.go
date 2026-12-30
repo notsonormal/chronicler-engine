@@ -13,6 +13,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/assets"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/browsersave"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/server"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/visitors"
@@ -26,6 +27,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
@@ -250,6 +252,34 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		maxBytes = DefaultVisitorMaxBytes
 	}
 	forceStopPrompts := false
+	wireVisitor := func(store *memstore.Store, ledger *revision.Ledger) (*wiring.App, visitors.Session, error) {
+		wired, err := wiring.Wire(store, wiring.Deps{
+			Ledger:             ledger,
+			Clock:              systemClock{},
+			Models:             models,
+			Env:                env,
+			Log:                log,
+			Observer:           cfg.Observer,
+			GameLifeObserver:   cfg.GameLifeObserver,
+			TextChecker:        checker,
+			Assets:             assets.Files,
+			DataDirs:           cfg.DataDirs,
+			StorePrompts:       &forceStopPrompts,
+			BrowserStorageMode: true,
+			Renderer:           renderer,
+		})
+		if err != nil {
+			return nil, visitors.Session{}, err
+		}
+		return wired, visitors.Session{
+			Handler: wired.Handler,
+			Save:    &visitorSaveSession{store: store, ledger: ledger},
+			Close: func() error {
+				wired.Engine.Close()
+				return store.Close()
+			},
+		}, nil
+	}
 
 	mgr, err := visitors.New(visitors.Config{
 		MaxVisitors: cfg.VisitorMaxVisitors,
@@ -258,59 +288,83 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		Log:         log,
 		Factory: func(ctx context.Context) (visitors.Session, error) {
 			ledger := revision.New(nil)
-			store, err := memstore.OpenWithConfig(memstore.Config{
+			store, err := memstore.OpenSnapshotStore(memstore.Config{
 				Options: ports.Options{
 					OnCommit:      ledger.BumpData,
 					OnStoryCommit: ledger.BumpStory,
 					Clock:         systemClock{}.Now,
 					Log:           log,
 				},
-				Shipped:  sharedShipped,
-				MaxBytes: maxBytes,
+				Shipped:                 sharedShipped,
+				MaxBytes:                maxBytes,
+				ForceStopStoringPrompts: true,
 			})
 			if err != nil {
 				return visitors.Session{}, err
 			}
-			wired, err := wiring.Wire(store, wiring.Deps{
-				Ledger:           ledger,
-				Clock:            systemClock{},
-				Models:           models,
-				Env:              env,
-				Log:              log,
-				Observer:         cfg.Observer,
-				GameLifeObserver: cfg.GameLifeObserver,
-				TextChecker:      checker,
-				Assets:           assets.Files,
-				DataDirs:         cfg.DataDirs,
-				StorePrompts:     &forceStopPrompts,
-				Renderer:         renderer,
-			})
+			wired, sess, err := wireVisitor(store, ledger)
 			if err != nil {
 				_ = store.Close()
 				return visitors.Session{}, err
 			}
 			if _, err := wired.Games.Boot(ctx, ident.WorldKey(cfg.World), ident.PersonaKey(cfg.Persona)); err != nil {
-				wired.Engine.Close()
-				_ = store.Close()
+				_ = sess.Close()
 				return visitors.Session{}, fmt.Errorf("boot the Game: %w", err)
 			}
-			return visitors.Session{
-				Handler: wired.Handler,
-				Close: func() error {
-					wired.Engine.Close()
-					return store.Close()
-				},
-			}, nil
+			return sess, nil
 		},
 	})
 	if err != nil {
 		return nil, err
 	}
+
+	browserSaveHandler, err := browsersave.New(browsersave.Deps{
+		SchemaVersion: datafiles.BrowserSaveSchemaVersion,
+		Visitors:      mgr,
+		MaxBytes:      maxBytes,
+		Log:           log,
+		Restore: func(_ context.Context, stateRaw []byte, gameRaws map[ident.GameID][]byte, imageRaws map[string][]byte) (visitors.Session, error) {
+			snap, err := decodeBrowserSaveSnapshot(stateRaw, gameRaws, imageRaws, len(shipped.DefaultSettings.Connections) > 0)
+			if err != nil {
+				return visitors.Session{}, err
+			}
+			ledger := revision.New(nil)
+			store, err := memstore.OpenFromSnapshot(memstore.Config{
+				Options: ports.Options{
+					OnCommit:      ledger.BumpData,
+					OnStoryCommit: ledger.BumpStory,
+					Clock:         systemClock{}.Now,
+					Log:           log,
+				},
+				Shipped:                 sharedShipped,
+				MaxBytes:                maxBytes,
+				ForceStopStoringPrompts: true,
+			}, snap)
+			if err != nil {
+				if errors.Is(err, ports.ErrUnknownImage) || errors.Is(err, ports.ErrPersonaMismatch) {
+					return visitors.Session{}, fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
+				}
+				return visitors.Session{}, err
+			}
+			_, sess, err := wireVisitor(store, ledger)
+			if err != nil {
+				_ = store.Close()
+				return visitors.Session{}, err
+			}
+			return sess, nil
+		},
+	})
+	if err != nil {
+		_ = mgr.Close()
+		return nil, err
+	}
+
 	handler := server.NewStaticMiddleware(server.StaticDeps{
 		Renderer:           renderer,
 		Assets:             assets.Files,
 		DataDirs:           cfg.DataDirs,
 		ResolveStaticImage: datafiles.ResolveStaticImage,
+		BrowserSave:        browserSaveHandler,
 		Log:                log,
 	}, mgr)
 	app := &App{

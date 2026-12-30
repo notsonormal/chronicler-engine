@@ -228,6 +228,13 @@ func loadTriggers(fsys fs.FS, worldKey string) ([]world.Trigger, error) {
 	if err != nil || !ok {
 		return nil, err
 	}
+	return triggersFromDTOs(dtos), nil
+}
+
+func triggersFromDTOs(dtos []triggerDTO) []world.Trigger {
+	if dtos == nil {
+		return nil
+	}
 	out := make([]world.Trigger, len(dtos))
 	for i, d := range dtos {
 		tr := world.Trigger{
@@ -259,7 +266,7 @@ func loadTriggers(fsys fs.FS, worldKey string) ([]world.Trigger, error) {
 		}
 		out[i] = tr
 	}
-	return out, nil
+	return out
 }
 
 func loadLorebook(fsys fs.FS, worldKey string) (world.Lorebook, error) {
@@ -268,25 +275,35 @@ func loadLorebook(fsys fs.FS, worldKey string) (world.Lorebook, error) {
 	if err != nil || !ok {
 		return world.Lorebook{}, err
 	}
-	modes := make([]world.CharacterLoadRule, len(dto.CharacterModes))
-	for i, m := range dto.CharacterModes {
-		modes[i] = world.CharacterLoadRule{
-			CharacterID: m.CharacterID,
-			Mode:        m.Mode,
-			Keys:        m.Keys,
+	return lorebookFromDTO(dto), nil
+}
+
+func lorebookFromDTO(dto lorebookDTO) world.Lorebook {
+	var modes []world.CharacterLoadRule
+	if dto.CharacterModes != nil {
+		modes = make([]world.CharacterLoadRule, len(dto.CharacterModes))
+		for i, m := range dto.CharacterModes {
+			modes[i] = world.CharacterLoadRule{
+				CharacterID: m.CharacterID,
+				Mode:        m.Mode,
+				Keys:        m.Keys,
+			}
 		}
 	}
-	entries := make([]world.LoreEntry, len(dto.Entries))
-	for i, e := range dto.Entries {
-		entries[i] = world.LoreEntry{
-			Key:  e.Key,
-			Name: e.Name,
-			Text: e.Text,
-			Mode: e.Mode,
-			Keys: e.Keys,
+	var entries []world.LoreEntry
+	if dto.Entries != nil {
+		entries = make([]world.LoreEntry, len(dto.Entries))
+		for i, e := range dto.Entries {
+			entries[i] = world.LoreEntry{
+				Key:  e.Key,
+				Name: e.Name,
+				Text: e.Text,
+				Mode: e.Mode,
+				Keys: e.Keys,
+			}
 		}
 	}
-	return world.Lorebook{CharacterModes: modes, Entries: entries}, nil
+	return world.Lorebook{CharacterModes: modes, Entries: entries}
 }
 
 func loadObjectives(fsys fs.FS, worldKey string) ([]world.Objective, error) {
@@ -294,6 +311,13 @@ func loadObjectives(fsys fs.FS, worldKey string) ([]world.Objective, error) {
 	ok, err := readOptionalJSON(fsys, path.Join("worlds", worldKey, "objectives.json"), &dtos)
 	if err != nil || !ok {
 		return nil, err
+	}
+	return objectivesFromDTOs(dtos), nil
+}
+
+func objectivesFromDTOs(dtos []objectiveDTO) []world.Objective {
+	if dtos == nil {
+		return nil
 	}
 	out := make([]world.Objective, len(dtos))
 	for i, d := range dtos {
@@ -308,5 +332,5 @@ func loadObjectives(fsys fs.FS, worldKey string) ([]world.Objective, error) {
 			Material:  d.Material,
 		}
 	}
-	return out, nil
+	return out
 }

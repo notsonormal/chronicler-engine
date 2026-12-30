@@ -1,0 +1,509 @@
+package datafiles_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+)
+
+func TestBrowserSaveStateAndGameRoundTripEveryField(t *testing.T) {
+	t.Parallel()
+
+	afterVal := 2
+	everyVal := 3
+	tempVal := 0.7
+	topPVal := 0.9
+	optCount := 4
+	startedID := ident.MessageID(1)
+	endedID := ident.MessageID(2)
+	createdAt := time.Date(2026, 12, 1, 10, 0, 0, 123456789, time.UTC)
+	updatedAt := time.Date(2026, 12, 1, 11, 0, 0, 987654321, time.UTC)
+
+	img := memstore.MakeImage(world.ImagePNG, minimalValidPNG)
+	imgRef := world.UploadedImagePrefix + img.Hash
+
+	inWorld := world.World{
+		WorldMeta: world.WorldMeta{
+			Key:              "field_world",
+			Name:             "Field World",
+			Description:      "World description",
+			StoryFrame:       "Story frame text",
+			WritingStyle:     "Writing style text",
+			DefaultRoomImage: imgRef,
+			Scenarios: []world.Scenario{{
+				ID:             "s1",
+				Name:           "Opening Scene",
+				Description:    "Scenario description",
+				StartingRoomID: "room_1",
+				Text:           "Opening text",
+				StartPremise:   "Start premise text",
+				Characters:     []ident.CharacterID{"char_a"},
+				FiredTriggers:  []ident.TriggerKey{"trig_1"},
+				Objectives:     []ident.ObjectiveKey{"obj_1"},
+			}},
+			DefaultScenarioID: "s1",
+			NarratorMode:      world.ModeInteractiveFiction,
+			Perspective:       world.PerspectiveSecond,
+			Tense:             world.TensePresent,
+			OptionsAlwaysOn:   true,
+			Map: world.Map{
+				ID:   "overworld",
+				Name: "Overworld",
+				Regions: []world.Region{{
+					ID:               "reg_1",
+					Name:             "Region 1",
+					Hidden:           true,
+					TravelRoom:       "room_1",
+					TravelDirections: map[ident.RegionID]string{"reg_2": "east"},
+					Rooms: []world.Room{{
+						ID:                    "room_1",
+						Name:                  "Room 1",
+						Description:           "Room description",
+						Exits:                 map[string]ident.RoomID{"north": "room_2"},
+						NavigationDescription: "Through the arch",
+						Items:                 []string{"lantern"},
+						ImagePath:             imgRef,
+						RegionID:              "reg_1",
+						Hidden:                true,
+					}},
+				}},
+			},
+		},
+		Triggers: []world.Trigger{{
+			Key:         "trig_1",
+			CharacterID: "char_a",
+			Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 2},
+			Narration:   &world.TriggerNarration{Name: "Bell", Direction: "Ring the bell."},
+			Repeat:      true,
+			RoomID:      "room_1",
+			RegionID:    "reg_1",
+			Loads: world.TriggerLoads{
+				Characters: []ident.CharacterID{"char_a"},
+				Lore:       []ident.LoreKey{"lore_1"},
+			},
+			Objective: "obj_1",
+			After:     &afterVal,
+			Nudge:     "Mention the bell.",
+			Every:     &everyVal,
+		}},
+		Lorebook: world.Lorebook{
+			CharacterModes: []world.CharacterLoadRule{{
+				CharacterID: "char_a",
+				Mode:        world.LoadKeyed,
+				Keys:        []string{"warden"},
+			}},
+			Entries: []world.LoreEntry{{
+				Key:  "lore_1",
+				Name: "Bell Lore",
+				Text: "Bronze bell.",
+				Mode: world.LoadAlwaysOn,
+				Keys: []string{"bell"},
+			}},
+		},
+		Objectives: []world.Objective{{
+			Key:       "obj_1",
+			Direction: "Find the key.",
+			DoneWhen:  "The Persona found the key.",
+			DoneBy:    "trig_1",
+			Place:     "reg_1",
+			Shows:     []ident.RoomID{"room_1"},
+			Needs:     []ident.ObjectiveKey{"obj_0"},
+			Material:  []ident.LoreKey{"lore_1"},
+		}},
+	}
+	inChar := world.Character{
+		WorldKey: "field_world",
+		ID:       "char_a",
+		CardSheet: world.CardSheet{
+			Name:            "Char A",
+			Description:     "Char desc",
+			Personality:     "Char pers",
+			Scenario:        "Char scen",
+			Secrets:         "Char sec",
+			ExampleDialogue: "Hello!",
+			Inventory:       []string{"key"},
+			Relationships:   []world.Relationship{{With: "char_b", Static: "Rival"}},
+			ProfileImage:    imgRef,
+			HeadshotImage:   imgRef,
+		},
+	}
+	inPersona := world.Persona{
+		Key:      "pers_a",
+		WorldKey: "field_world",
+		CardSheet: world.CardSheet{
+			Name:            "Persona A",
+			Description:     "Pers desc",
+			Personality:     "Pers pers",
+			Scenario:        "Pers scen",
+			Secrets:         "Pers sec",
+			ExampleDialogue: "Hi!",
+			Inventory:       []string{"map"},
+			Relationships:   []world.Relationship{{With: "char_a", Static: "Ally"}},
+			ProfileImage:    imgRef,
+			HeadshotImage:   imgRef,
+		},
+	}
+	inPreset := preset.Preset{
+		ID:             "preset_custom_sys",
+		Name:           "Custom System",
+		Type:           preset.System,
+		Role:           "System role",
+		Instructions:   "System instructions",
+		WritingStyle:   "System style",
+		OutputFormat:   "System output",
+		AllowedModes:   []world.NarratorMode{world.ModeInteractiveFiction, world.ModeNovel},
+		IsDefault:      false,
+		Parameters:     preset.GenerationParameters{Temperature: &tempVal, TopP: &topPVal, Custom: map[string]any{"top_k": float64(20)}},
+		ResponseLength: preset.LengthModerate,
+	}
+	inOptionsPreset := preset.Preset{
+		ID:           "preset_custom_opt",
+		Name:         "Custom Options",
+		Type:         preset.Options,
+		Role:         "Options role",
+		Instructions: "Options instructions",
+		WritingStyle: "Options style",
+		OutputFormat: "Options output",
+		AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction, world.ModeNovel},
+		IsDefault:    false,
+		Parameters:   preset.GenerationParameters{Temperature: &tempVal, TopP: &topPVal, Custom: map[string]any{"top_k": float64(20)}},
+		OptionCount:  &optCount,
+	}
+	inSettings := settings.Settings{
+		Connections: []settings.Connection{{
+			ID:                "conn_1",
+			Name:              "Visitor Key Conn",
+			Provider:          settings.ProviderOpenRouter,
+			Model:             "openai/gpt-4o-mini",
+			APIKey:            "sk-visitor-secret-123",
+			BaseURL:           "https://openrouter.example.com/v1",
+			SingleUserMessage: true,
+			MaxContextTokens:  32768,
+			MaxHistoryTokens:  16384,
+			MaxOutputTokens:   2048,
+			CallTimeoutSecs:   90,
+			ReasoningEffort:   settings.EffortLow,
+			ProviderOrder:     []string{"deepinfra"},
+			PinProviderOrder:  true,
+		}},
+		Slots: settings.ConnectionSlots{
+			Narration:      "conn_1",
+			Quantifier:     "conn_1",
+			ObjectiveCheck: "conn_1",
+			Impersonate:    "conn_1",
+			Options:        "conn_1",
+		},
+		TextCheck: settings.TextCheck{
+			Mode:         settings.TextCheckSpell,
+			IgnoredWords: []string{"eldritch"},
+		},
+		Agents: []settings.Agent{{Name: "quantifier", AgentType: "quantifier", Enabled: true}},
+		ModeDefaults: map[world.NarratorMode]settings.ModePresetBundle{
+			world.ModeNovel: {
+				System: "preset_custom_sys", Quantifier: "q1", ObjectiveCheck: "o1", Impersonate: "i1", Options: "op1",
+			},
+		},
+		StopStoringPrompts: true,
+	}
+	inState := datafiles.BrowserSaveState{
+		HasActive: true,
+		ActiveID:  7,
+		Seqs: datafiles.BrowserSaveSeqs{
+			Game: 7, Msg: 12, Req: 3, Draft: 4, Mem: 5, Card: 6, HistoryCut: 8, PlayerCard: 9,
+		},
+		HasSettings: true,
+		Settings:    inSettings,
+		Worlds:      []world.World{inWorld},
+		Characters:  []world.Character{inChar},
+		Personas:    []world.Persona{inPersona},
+		Presets:     []preset.Preset{inOptionsPreset, inPreset},
+		Tombstones:  []datafiles.BrowserSaveTombstone{{Kind: "character", Scope: "alpha", ID: "aria"}},
+		ImageHashes: []string{img.Hash},
+	}
+
+	assertAllFieldsNonZero(t, "BrowserSaveState", reflect.ValueOf(inState), map[string]bool{
+		"BrowserSaveState.Worlds[].Characters":      true,
+		"BrowserSaveState.Presets[].IsDefault":      true,
+		"BrowserSaveState.Presets[].OptionCount":    true,
+		"BrowserSaveState.Presets[].ResponseLength": true,
+	})
+
+	encState1, err := datafiles.EncodeBrowserSaveState(inState)
+	if err != nil {
+		t.Fatalf("EncodeBrowserSaveState: %v", err)
+	}
+	encState2, err := datafiles.EncodeBrowserSaveState(inState)
+	if err != nil {
+		t.Fatalf("EncodeBrowserSaveState 2: %v", err)
+	}
+	if !bytes.Equal(encState1.Data, encState2.Data) || encState1.Hash != encState2.Hash {
+		t.Fatal("EncodeBrowserSaveState is not deterministic")
+	}
+	decState, err := datafiles.DecodeBrowserSaveState(encState1.Data)
+	if err != nil {
+		t.Fatalf("DecodeBrowserSaveState: %v", err)
+	}
+	if !reflect.DeepEqual(decState, inState) {
+		t.Fatalf("BrowserSaveState round-trip mismatch:\ngot:  %#v\nwant: %#v", decState, inState)
+	}
+
+	swipeState := story.SwipeState{
+		CurrentRoomID: "added_1",
+		AddedRooms: map[ident.RoomID]story.AddedRoom{
+			"added_1": {ID: "added_1", Name: "Alley", Description: "Dark", RegionID: "reg_1", Joins: "room_1", Direction: "east"},
+		},
+		PlayerChosenRoom:  true,
+		CharactersPresent: []ident.CharacterID{"char_a"},
+		Encounters:        map[ident.CharacterID]story.Encounter{"char_a": {TimesMet: 2, CurrentlyMeeting: true}},
+		FiredTriggers:     []ident.TriggerKey{"trig_1"},
+		EventRecord:       &story.EventRecord{TriggerKey: "trig_1", Repeat: true, Name: "Bell", Direction: "Ring."},
+		LoadedEntries: story.LoadedEntries{
+			Characters: map[ident.CharacterID]ident.MessageID{"char_a": 1},
+			Lore:       map[ident.LoreKey]ident.MessageID{"lore_1": 2},
+		},
+		HeldByRepeatingTriggers: []world.LoadedEntryKey{world.LoreEntryKey("lore_1"), world.CharacterEntryKey("char_a")},
+		Objectives: story.ObjectiveProgress{
+			"obj_1": {Status: story.ObjectiveDone, Narrations: 2, StartedAt: &startedID, EndedAt: &endedID, Quote: "Found it."},
+		},
+		NarrationCount:  4,
+		NudgeFirstShown: map[ident.TriggerKey]int{"trig_1": 2},
+	}
+	ownMsg := ident.MessageID(12)
+	ownSwipe := 1
+	inGame := datafiles.BrowserSaveGame{
+		Game: story.Game{
+			ID:          7,
+			WorldKey:    "field_world",
+			PersonaKey:  "pers_a",
+			Name:        "game_seven",
+			DisplayName: "Game Seven",
+			CreatedAt:   createdAt,
+			UpdatedAt:   updatedAt,
+			Failure:     &failure.Failure{Line: "Game err", Raw: "Raw game err"},
+			Settings: story.GameSettings{
+				NarratorMode:    world.ModeInteractiveFiction,
+				Perspective:     world.PerspectiveSecond,
+				Tense:           world.TensePresent,
+				Presets:         inSettings.ModeDefaults[world.ModeNovel],
+				OptionsAlwaysOn: true,
+				AllowRoomChange: true,
+				AuthorsNote:     "Keep it crisp.",
+			},
+		},
+		Dock: story.Dock{Offered: []string{"Look around"}, Failure: &failure.Failure{Line: "Dock err", Raw: "Raw dock err"}},
+		Messages: []story.Message{{
+			ID:               ownMsg,
+			GameID:           7,
+			Kind:             story.MessageNarration,
+			Timestamp:        createdAt,
+			ActiveSwipeIndex: 1,
+			Swipes: []story.Swipe{
+				{
+					Index: 0, Text: "First", StartPremise: "Prem 0", Authored: true, Edited: true,
+					EventRecord:    &story.EventRecord{TriggerKey: "trig_1", Repeat: true, Name: "Bell", Direction: "Ring."},
+					GuideDirection: "Guide 0", ImpersonateDirection: "Imp 0", State: swipeState,
+				},
+				{
+					Index: 1, Text: "Second", StartPremise: "Prem 1", Authored: true, Edited: true,
+					EventRecord:    &story.EventRecord{TriggerKey: "trig_1", Repeat: true, Name: "Bell", Direction: "Ring."},
+					GuideDirection: "Guide 1", ImpersonateDirection: "Imp 1", State: swipeState,
+				},
+			},
+		}},
+		Chats: map[datafiles.BrowserSaveChatKey]story.RewriteChat{
+			{MessageID: ownMsg, SwipeIndex: ownSwipe}: {
+				MessageID: ownMsg,
+				Requests: []story.RewriteRequest{{
+					ID: 3, Text: "Shorter", ShownDraft: 1,
+					Drafts: []story.Draft{
+						{ID: 4, Text: "Short draft.", Used: true, CreatedAt: updatedAt},
+						{ID: 10, Text: "Shorter draft.", Used: true, CreatedAt: updatedAt},
+					},
+				}},
+			},
+		},
+		Memories: []story.MemoryEntry{{
+			ID: 5, OwningMessageID: ownMsg, OwningSwipeIndex: ownSwipe,
+			FirstMessageID: ownMsg, LastMessageID: ownMsg,
+			StoryTime: "Noon", Place: "Hall", TookPart: []string{"Persona A"}, Others: []string{"Char A"},
+			WhatHappened: "Met.", Position: 1,
+		}},
+		Cards: []story.CardChange{{
+			ID: 6, GameID: 7, OwningMessageID: &ownMsg, OwningSwipeIndex: &ownSwipe,
+			Origin: story.OriginMemoryWriter, SourceMessageID: ownMsg,
+			TargetKind: story.CardCharacter, TargetID: "char_a", TargetName: "Char A",
+			Field: story.FieldRelationship, PartnerKind: story.CardPersona, PartnerID: "pers_a", PartnerName: "Persona A",
+			ReplacedText: "Stranger", NewText: "Friend", Undone: true, CreatedAt: updatedAt,
+		}},
+		HistoryCuts: []story.HistoryCutRecord{{
+			ID: 8, GameID: 7, OwningMessageID: ownMsg, OwningSwipeIndex: ownSwipe,
+			FirstLeftMessageID: ownMsg, LastLeftMessageID: ownMsg,
+			DroppedLoreIDs: []ident.LoreKey{"lore_1"}, DroppedCharacterIDs: []ident.CharacterID{"char_a"},
+			CreatedAt: updatedAt,
+		}},
+		PlayerChanges: []story.PlayerChange{{
+			ID: 9, GameID: 7, TargetKind: story.CardCharacter, TargetID: "char_a",
+			Field: story.FieldRelationship, PartnerKind: story.CardPersona,
+			UseWorld: true, WorldText: "World rel", CreatedAt: updatedAt,
+		}},
+	}
+
+	assertAllFieldsNonZero(t, "BrowserSaveGame", reflect.ValueOf(inGame), map[string]bool{
+		"BrowserSaveGame.Messages[].Swipes[].Index":                                       true,
+		"BrowserSaveGame.Messages[].Swipes[].LLMMessageID":                                true,
+		"BrowserSaveGame.Messages[].Swipes[].State.HeldByRepeatingTriggers[].CharacterID": true,
+		"BrowserSaveGame.Messages[].Swipes[].State.HeldByRepeatingTriggers[].LoreKey":     true,
+		"BrowserSaveGame.Chats[val].Requests[].Drafts[].LLMMessageID":                     true,
+		"BrowserSaveGame.PlayerChanges[].PartnerID":                                       true,
+		"BrowserSaveGame.PlayerChanges[].NewText":                                         true,
+	})
+
+	encGame1, err := datafiles.EncodeBrowserSaveGame(inGame)
+	if err != nil {
+		t.Fatalf("EncodeBrowserSaveGame: %v", err)
+	}
+	encGame2, err := datafiles.EncodeBrowserSaveGame(inGame)
+	if err != nil {
+		t.Fatalf("EncodeBrowserSaveGame 2: %v", err)
+	}
+	if !bytes.Equal(encGame1.Data, encGame2.Data) || encGame1.Hash != encGame2.Hash {
+		t.Fatal("EncodeBrowserSaveGame is not deterministic")
+	}
+	decGame, err := datafiles.DecodeBrowserSaveGame(encGame1.Data)
+	if err != nil {
+		t.Fatalf("DecodeBrowserSaveGame: %v", err)
+	}
+	if !reflect.DeepEqual(decGame, inGame) {
+		t.Fatalf("BrowserSaveGame round-trip mismatch:\ngot:  %#v\nwant: %#v", decGame, inGame)
+	}
+}
+
+func TestBrowserSaveImageCodecAndValidation(t *testing.T) {
+	t.Parallel()
+
+	img := memstore.MakeImage(world.ImagePNG, minimalValidPNG)
+	encoded, err := datafiles.EncodeBrowserSaveImage(img)
+	if err != nil {
+		t.Fatalf("EncodeBrowserSaveImage: %v", err)
+	}
+	if !bytes.HasPrefix(encoded, []byte(datafiles.BrowserSaveImageMagic)) {
+		t.Fatalf("missing image magic header")
+	}
+	decoded, err := datafiles.DecodeBrowserSaveImage(img.Hash, encoded)
+	if err != nil {
+		t.Fatalf("DecodeBrowserSaveImage: %v", err)
+	}
+	if !reflect.DeepEqual(decoded, img) {
+		t.Fatalf("image round-trip mismatch: got %+v, want %+v", decoded, img)
+	}
+
+	// Tampered payload fails hash check.
+	tampered := bytes.Clone(encoded)
+	tampered[len(tampered)-1] ^= 0xff
+	if _, err := datafiles.DecodeBrowserSaveImage(img.Hash, tampered); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("tampered image err = %v, want ErrInvalidInput", err)
+	}
+
+	// Bad header fails.
+	badMagic := bytes.Clone(encoded)
+	badMagic[0] = 'X'
+	if _, err := datafiles.DecodeBrowserSaveImage(img.Hash, badMagic); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("bad magic err = %v, want ErrInvalidInput", err)
+	}
+
+	// Wrong expected hash fails.
+	if _, err := datafiles.DecodeBrowserSaveImage(strings.Repeat("0", 64), encoded); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("wrong hash err = %v, want ErrInvalidInput", err)
+	}
+}
+
+func TestBrowserSaveRejectsUnsupportedVersionsUnknownFieldsAndBrokenRefs(t *testing.T) {
+	t.Parallel()
+
+	validState, err := datafiles.EncodeBrowserSaveState(datafiles.BrowserSaveState{
+		Seqs: datafiles.BrowserSaveSeqs{Game: 1, Msg: 1},
+	})
+	if err != nil {
+		t.Fatalf("EncodeBrowserSaveState: %v", err)
+	}
+
+	for _, badVer := range []int{0, -1, datafiles.BrowserSaveSchemaVersion + 1} {
+		var m map[string]any
+		_ = json.Unmarshal(validState.Data, &m)
+		m["schema_version"] = badVer
+		raw, _ := json.Marshal(m)
+		if _, err := datafiles.DecodeBrowserSaveState(raw); !errors.Is(err, errtext.ErrInvalidInput) {
+			t.Fatalf("state schema_version=%d: got %v, want ErrInvalidInput", badVer, err)
+		}
+	}
+
+	var withExtra map[string]any
+	_ = json.Unmarshal(validState.Data, &withExtra)
+	withExtra["unknown_extra_field"] = true
+	extraRaw, _ := json.Marshal(withExtra)
+	if _, err := datafiles.DecodeBrowserSaveState(extraRaw); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("unknown field state: got %v, want ErrInvalidInput", err)
+	}
+
+	validGame, err := datafiles.EncodeBrowserSaveGame(datafiles.BrowserSaveGame{
+		Game: story.Game{
+			ID: 1, WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1",
+			CreatedAt: memstore.BaseTime(), UpdatedAt: memstore.BaseTime(),
+			Settings: memstore.SampleGameSettings(),
+		},
+		Messages: []story.Message{{
+			ID: 1, GameID: 1, Kind: story.MessageOpeningNarration, Timestamp: memstore.BaseTime(),
+			ActiveSwipeIndex: 0,
+			Swipes:           []story.Swipe{{Index: 0, Text: "Open", State: memstore.SampleSwipeState("hall")}},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("EncodeBrowserSaveGame: %v", err)
+	}
+
+	var futureGame map[string]any
+	_ = json.Unmarshal(validGame.Data, &futureGame)
+	futureGame["schema_version"] = datafiles.BrowserSaveSchemaVersion + 1
+	futureGameRaw, _ := json.Marshal(futureGame)
+	if _, err := datafiles.DecodeBrowserSaveGame(futureGameRaw); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("future game schema: got %v, want ErrInvalidInput", err)
+	}
+
+	// Broken rewrite chat reference to nonexistent swipe.
+	badChatGame := datafiles.BrowserSaveGame{
+		Game: story.Game{
+			ID: 1, WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1",
+			CreatedAt: memstore.BaseTime(), UpdatedAt: memstore.BaseTime(),
+			Settings: memstore.SampleGameSettings(),
+		},
+		Messages: []story.Message{{
+			ID: 1, GameID: 1, Kind: story.MessageOpeningNarration, Timestamp: memstore.BaseTime(),
+			ActiveSwipeIndex: 0,
+			Swipes:           []story.Swipe{{Index: 0, Text: "Open", State: memstore.SampleSwipeState("hall")}},
+		}},
+		Chats: map[datafiles.BrowserSaveChatKey]story.RewriteChat{
+			{MessageID: 1, SwipeIndex: 9}: {MessageID: 1, Requests: []story.RewriteRequest{{ID: 1, Text: "x", ShownDraft: -1}}},
+		},
+	}
+	badChatEnc, err := datafiles.EncodeBrowserSaveGame(badChatGame)
+	if err != nil {
+		t.Fatalf("EncodeBrowserSaveGame badChat: %v", err)
+	}
+	if _, err := datafiles.DecodeBrowserSaveGame(badChatEnc.Data); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("broken swipe ref: got %v, want ErrInvalidInput", err)
+	}
+}

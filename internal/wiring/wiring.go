@@ -48,8 +48,9 @@ type Deps struct {
 	Assets      fs.FS
 	DataDirs    []string
 	// Nil defaults to true.
-	StorePrompts *bool
-	Renderer     *render.Renderer
+	StorePrompts       *bool
+	BrowserStorageMode bool
+	Renderer           *render.Renderer
 }
 
 type App struct {
@@ -144,7 +145,8 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		WithNextPrompt(steps).
 		WithEnv(env).
 		WithHistorySpace(steps).
-		WithForceStopStoringPrompts(forceStopStoringPrompts)
+		WithForceStopStoringPrompts(forceStopStoringPrompts).
+		WithBrowserStorageMode(deps.BrowserStorageMode)
 	renderer := deps.Renderer
 	if renderer == nil {
 		var err error
@@ -172,6 +174,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		Assets:             deps.Assets,
 		DataDirs:           deps.DataDirs,
 		ResolveStaticImage: datafiles.ResolveStaticImage,
+		BrowserStorageMode: deps.BrowserStorageMode,
 		Log:                log,
 	})
 	return &App{

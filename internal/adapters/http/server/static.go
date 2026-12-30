@@ -16,6 +16,7 @@ type StaticDeps struct {
 	Assets             fs.FS
 	DataDirs           []string
 	ResolveStaticImage StaticImageResolver
+	BrowserSave        http.Handler
 	Log                *slog.Logger
 }
 
@@ -72,9 +73,17 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 
 	appRoutes := newAppRouteMatcher(Routes())
 	handleStatic := s.observeRequests(httpkit.RefuseCrossSite(staticHandler))
+	var handleBrowserSave http.Handler
+	if deps.BrowserSave != nil {
+		handleBrowserSave = s.observeRequests(httpkit.RefuseCrossSite(deps.BrowserSave))
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isStaticOrHealthPath(r.URL.Path) {
 			handleStatic.ServeHTTP(w, r)
+			return
+		}
+		if handleBrowserSave != nil && strings.HasPrefix(r.URL.Path, "/browser-save/") {
+			handleBrowserSave.ServeHTTP(w, r)
 			return
 		}
 		if _, pattern := appRoutes.Handler(r); pattern == "" {

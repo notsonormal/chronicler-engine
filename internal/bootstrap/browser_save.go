@@ -1,0 +1,235 @@
+package bootstrap
+
+import (
+	"fmt"
+	"sync"
+
+	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/visitors"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/application/revision"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+type visitorSaveSession struct {
+	store  *memstore.Store
+	ledger *revision.Ledger
+
+	mu        sync.Mutex
+	hasCached bool
+	cachedRev uint32
+	cached    visitors.SaveSnapshot
+	imgCache  map[string][]byte
+}
+
+func (v *visitorSaveSession) Revision() uint32 {
+	return v.ledger.Revision()
+}
+
+func (v *visitorSaveSession) ServerID() string {
+	srv, _ := v.ledger.StoryVersion()
+	return srv
+}
+
+func (v *visitorSaveSession) SaveSnapshot() (visitors.SaveSnapshot, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+
+	revNow := v.ledger.Revision()
+	if v.hasCached && v.cachedRev == revNow {
+		return v.cached, nil
+	}
+
+	var snap memstore.Snapshot
+	var rev uint32
+	srv, _ := v.ledger.StoryVersion()
+	for {
+		r1 := v.ledger.Revision()
+		snap = v.store.Snapshot()
+		r2 := v.ledger.Revision()
+		if r1 == r2 {
+			rev = r1
+			break
+		}
+	}
+
+	stateEnc, err := datafiles.EncodeBrowserSaveState(toDatafilesState(snap))
+	if err != nil {
+		return visitors.SaveSnapshot{}, err
+	}
+
+	games := make(map[ident.GameID]visitors.SaveBlob, len(snap.Games))
+	for gid, gs := range snap.Games {
+		gEnc, err := datafiles.EncodeBrowserSaveGame(toDatafilesGame(gs))
+		if err != nil {
+			return visitors.SaveSnapshot{}, err
+		}
+		games[gid] = visitors.SaveBlob{Data: gEnc.Data, Hash: gEnc.Hash}
+	}
+
+	images := make(map[string][]byte, len(snap.Images))
+	for hash, img := range snap.Images {
+		if raw, ok := v.imgCache[hash]; ok {
+			images[hash] = raw
+			continue
+		}
+		raw, err := datafiles.EncodeBrowserSaveImage(img)
+		if err != nil {
+			return visitors.SaveSnapshot{}, err
+		}
+		images[hash] = raw
+	}
+
+	v.imgCache = images
+	v.cachedRev = rev
+	v.hasCached = true
+	v.cached = visitors.SaveSnapshot{
+		ServerID:    srv,
+		Revision:    rev,
+		State:       stateEnc.Data,
+		StateHash:   stateEnc.Hash,
+		Games:       games,
+		ImageHashes: snap.ImageHashes,
+		Images:      images,
+	}
+	return v.cached, nil
+}
+
+func toDatafilesState(snap memstore.Snapshot) datafiles.BrowserSaveState {
+	tombs := make([]datafiles.BrowserSaveTombstone, len(snap.Tombstones))
+	for i, t := range snap.Tombstones {
+		tombs[i] = datafiles.BrowserSaveTombstone{Kind: t.Kind, Scope: t.Scope, ID: t.ID}
+	}
+	return datafiles.BrowserSaveState{
+		HasActive: snap.HasActive,
+		ActiveID:  snap.ActiveID,
+		Seqs: datafiles.BrowserSaveSeqs{
+			Game:       snap.Seqs.Game,
+			Msg:        snap.Seqs.Msg,
+			Req:        snap.Seqs.Req,
+			Draft:      snap.Seqs.Draft,
+			Mem:        snap.Seqs.Mem,
+			Card:       snap.Seqs.Card,
+			HistoryCut: snap.Seqs.HistoryCut,
+			PlayerCard: snap.Seqs.PlayerCard,
+		},
+		HasSettings: snap.HasSettings,
+		Settings:    snap.Settings,
+		Worlds:      snap.Worlds,
+		Characters:  snap.Characters,
+		Personas:    snap.Personas,
+		Presets:     snap.Presets,
+		Tombstones:  tombs,
+		ImageHashes: snap.ImageHashes,
+	}
+}
+
+func toDatafilesGame(gs memstore.GameSnapshot) datafiles.BrowserSaveGame {
+	chats := make(map[datafiles.BrowserSaveChatKey]story.RewriteChat, len(gs.Chats))
+	for k, c := range gs.Chats {
+		chats[datafiles.BrowserSaveChatKey{MessageID: k.MessageID, SwipeIndex: k.SwipeIndex}] = c
+	}
+	return datafiles.BrowserSaveGame{
+		Game:          gs.Game,
+		Dock:          gs.Dock,
+		Messages:      gs.Messages,
+		Chats:         chats,
+		Memories:      gs.Memories,
+		Cards:         gs.Cards,
+		HistoryCuts:   gs.HistoryCuts,
+		PlayerChanges: gs.PlayerChanges,
+	}
+}
+
+func decodeBrowserSaveSnapshot(
+	stateRaw []byte,
+	gameRaws map[ident.GameID][]byte,
+	imageRaws map[string][]byte,
+	requireSettings bool,
+) (memstore.Snapshot, error) {
+	state, err := datafiles.DecodeBrowserSaveState(stateRaw)
+	if err != nil {
+		return memstore.Snapshot{}, err
+	}
+	if requireSettings && !state.HasSettings {
+		return memstore.Snapshot{}, fmt.Errorf("%w: browser save is missing settings", errtext.ErrInvalidInput)
+	}
+
+	expectedImages := make(map[string]bool, len(state.ImageHashes))
+	for _, hash := range state.ImageHashes {
+		expectedImages[hash] = true
+	}
+	if len(imageRaws) != len(expectedImages) {
+		return memstore.Snapshot{}, fmt.Errorf("%w: browser save image count %d does not match state image_hashes count %d",
+			errtext.ErrInvalidInput, len(imageRaws), len(expectedImages))
+	}
+	images := make(map[string]world.Image, len(imageRaws))
+	for hash, raw := range imageRaws {
+		if !expectedImages[hash] {
+			return memstore.Snapshot{}, fmt.Errorf("%w: unexpected image %q not listed in state", errtext.ErrInvalidInput, hash)
+		}
+		img, err := datafiles.DecodeBrowserSaveImage(hash, raw)
+		if err != nil {
+			return memstore.Snapshot{}, err
+		}
+		images[hash] = img
+	}
+
+	games := make(map[ident.GameID]memstore.GameSnapshot, len(gameRaws))
+	for gid, raw := range gameRaws {
+		g, err := datafiles.DecodeBrowserSaveGame(raw)
+		if err != nil {
+			return memstore.Snapshot{}, err
+		}
+		if g.Game.ID != gid {
+			return memstore.Snapshot{}, fmt.Errorf("%w: game part %d holds game id %d", errtext.ErrInvalidInput, gid, g.Game.ID)
+		}
+		chats := make(map[memstore.RewriteChatKey]story.RewriteChat, len(g.Chats))
+		for k, c := range g.Chats {
+			chats[memstore.RewriteChatKey{MessageID: k.MessageID, SwipeIndex: k.SwipeIndex}] = c
+		}
+		games[gid] = memstore.GameSnapshot{
+			Game:          g.Game,
+			Dock:          g.Dock,
+			Messages:      g.Messages,
+			Chats:         chats,
+			Memories:      g.Memories,
+			Cards:         g.Cards,
+			HistoryCuts:   g.HistoryCuts,
+			PlayerChanges: g.PlayerChanges,
+		}
+	}
+
+	tombs := make([]memstore.Tombstone, len(state.Tombstones))
+	for i, t := range state.Tombstones {
+		tombs[i] = memstore.Tombstone{Kind: t.Kind, Scope: t.Scope, ID: t.ID}
+	}
+
+	return memstore.Snapshot{
+		HasActive: state.HasActive,
+		ActiveID:  state.ActiveID,
+		Seqs: memstore.SnapshotSeqs{
+			Game:       state.Seqs.Game,
+			Msg:        state.Seqs.Msg,
+			Req:        state.Seqs.Req,
+			Draft:      state.Seqs.Draft,
+			Mem:        state.Seqs.Mem,
+			Card:       state.Seqs.Card,
+			HistoryCut: state.Seqs.HistoryCut,
+			PlayerCard: state.Seqs.PlayerCard,
+		},
+		HasSettings: state.HasSettings,
+		Settings:    state.Settings,
+		Worlds:      state.Worlds,
+		Characters:  state.Characters,
+		Personas:    state.Personas,
+		Presets:     state.Presets,
+		Tombstones:  tombs,
+		ImageHashes: state.ImageHashes,
+		Games:       games,
+		Images:      images,
+	}, nil
+}

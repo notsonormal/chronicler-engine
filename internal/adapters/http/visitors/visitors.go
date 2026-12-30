@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
 const (
@@ -23,9 +24,44 @@ const (
 	defaultReapEvery   = time.Minute
 )
 
+var (
+	ErrStaleSave     = errors.New("visitors: stale browser save generation")
+	ErrAtCapacity    = errors.New("visitor capacity reached")
+	ErrManagerClosed = errors.New("visitor manager closed")
+)
+
+type SaveBlob struct {
+	Data []byte
+	Hash string
+}
+
+type SaveSnapshot struct {
+	ServerID    string
+	Revision    uint32
+	State       []byte
+	StateHash   string
+	Games       map[ident.GameID]SaveBlob
+	ImageHashes []string
+	Images      map[string][]byte
+}
+
+type SaveSession interface {
+	Revision() uint32
+	ServerID() string
+	SaveSnapshot() (SaveSnapshot, error)
+}
+
+type SessionMeta struct {
+	ServerID   string
+	Revision   uint32
+	Generation uint64
+	Fresh      bool
+}
+
 type Session struct {
 	Handler http.Handler
 	Close   func() error
+	Save    SaveSession
 }
 
 type Factory func(ctx context.Context) (Session, error)
@@ -38,11 +74,20 @@ type Config struct {
 	Log         *slog.Logger
 }
 
+type sessionHandle struct {
+	session  Session
+	inFlight int
+	retired  bool
+}
+
 type visitorEntry struct {
 	token    string
-	session  Session
+	handle   *sessionHandle
 	lastSeen time.Time
 	inFlight int
+	baseGen  uint64
+	baseRev  uint32
+	restored bool
 }
 
 type Manager struct {
@@ -99,9 +144,9 @@ func (m *Manager) ActiveCount() int {
 }
 
 func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	entry, isNew, err := m.acquireVisitor(r)
+	entry, h, isNew, err := m.acquireVisitor(r)
 	if err != nil {
-		if errors.Is(err, errAtCapacity) {
+		if errors.Is(err, ErrAtCapacity) {
 			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("Retry-After", "60")
 			httpkit.Fragment(w, http.StatusServiceUnavailable,
@@ -109,7 +154,7 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				"Too many visitors are playing at once. Please try again in a few minutes.")
 			return
 		}
-		if errors.Is(err, errManagerClosed) {
+		if errors.Is(err, ErrManagerClosed) {
 			w.Header().Set("Cache-Control", "no-store")
 			httpkit.Fragment(w, http.StatusServiceUnavailable,
 				"The server is shutting down.",
@@ -122,45 +167,235 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"Please refresh the page and try again.")
 		return
 	}
-	defer m.releaseVisitor(entry)
+	defer m.releaseVisitor(entry, h)
 
 	if isNew {
 		setVisitorCookie(w, r, entry.token)
 	}
-	entry.session.Handler.ServeHTTP(w, r)
+	h.session.Handler.ServeHTTP(w, r)
 }
 
-var (
-	errAtCapacity    = errors.New("visitor capacity reached")
-	errManagerClosed = errors.New("visitor manager closed")
-)
+func (m *Manager) AcquireSaveSession(w http.ResponseWriter, r *http.Request) (SaveSession, SessionMeta, func(), error) {
+	entry, h, isNew, err := m.acquireVisitor(r)
+	if err != nil {
+		return nil, SessionMeta{}, nil, err
+	}
+	if isNew {
+		setVisitorCookie(w, r, entry.token)
+	}
+	m.mu.Lock()
+	meta := sessionMetaLocked(entry, h)
+	m.mu.Unlock()
+	return h.session.Save, meta, func() { m.releaseVisitor(entry, h) }, nil
+}
 
-func (m *Manager) acquireVisitor(r *http.Request) (*visitorEntry, bool, error) {
+func (m *Manager) ReplaceSession(
+	w http.ResponseWriter,
+	r *http.Request,
+	incomingGen uint64,
+	build func(context.Context) (Session, error),
+) (replaced bool, meta SessionMeta, err error) {
+	if build == nil {
+		return false, SessionMeta{}, errors.New("visitors: build function must not be nil")
+	}
+	now := m.now()
+	var token string
+	if c, cerr := r.Cookie(VisitorCookieName); cerr == nil {
+		token = c.Value
+	}
+
+	var toClose []*sessionHandle
+	defer func() { closeHandles(toClose) }()
+
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return false, SessionMeta{}, ErrManagerClosed
+	}
+	var existing *visitorEntry
+	if token != "" {
+		if e, ok := m.visitors[token]; ok {
+			if e.inFlight == 0 && m.expiredLocked(e, now) {
+				delete(m.visitors, token)
+				e.handle.retired = true
+				toClose = append(toClose, e.handle)
+			} else {
+				existing = e
+			}
+		}
+	}
+	if existing != nil {
+		curGen, _ := existing.generationStateLocked(existing.handle)
+		if incomingGen <= curGen {
+			meta = sessionMetaLocked(existing, existing.handle)
+			m.mu.Unlock()
+			return false, meta, ErrStaleSave
+		}
+	} else {
+		if incomingGen == 0 {
+			m.mu.Unlock()
+			return false, SessionMeta{}, ErrStaleSave
+		}
+		toClose = append(toClose, m.drainExpiredLocked(now)...)
+		if len(m.visitors)+m.creating >= m.maxVisitors {
+			m.mu.Unlock()
+			m.log.Warn("visitor capacity reached", "active_visitors", m.maxVisitors)
+			return false, SessionMeta{}, ErrAtCapacity
+		}
+	}
+	m.creating++
+	m.wg.Add(1)
+	m.mu.Unlock()
+
+	closeHandles(toClose)
+	toClose = nil
+
+	newSess, buildErr := build(r.Context())
+	if buildErr != nil {
+		if newSess.Close != nil {
+			_ = newSess.Close()
+		}
+		m.mu.Lock()
+		m.creating--
+		m.mu.Unlock()
+		m.wg.Done()
+		return false, SessionMeta{}, buildErr
+	}
+	if newSess.Handler == nil {
+		if newSess.Close != nil {
+			_ = newSess.Close()
+		}
+		m.mu.Lock()
+		m.creating--
+		m.mu.Unlock()
+		m.wg.Done()
+		return false, SessionMeta{}, errors.New("visitors: restore builder returned nil handler")
+	}
+
+	m.mu.Lock()
+	m.creating--
+	if m.closed {
+		m.mu.Unlock()
+		if newSess.Close != nil {
+			_ = newSess.Close()
+		}
+		m.wg.Done()
+		return false, SessionMeta{}, ErrManagerClosed
+	}
+
+	var curEntry *visitorEntry
+	if token != "" {
+		curEntry = m.visitors[token]
+	}
+	if curEntry != nil {
+		curGen, _ := curEntry.generationStateLocked(curEntry.handle)
+		if incomingGen <= curGen {
+			meta = sessionMetaLocked(curEntry, curEntry.handle)
+			m.mu.Unlock()
+			if newSess.Close != nil {
+				_ = newSess.Close()
+			}
+			m.wg.Done()
+			return false, meta, ErrStaleSave
+		}
+		oldHandle := curEntry.handle
+		oldHandle.retired = true
+		closeOldNow := oldHandle.inFlight == 0
+		newHandle := &sessionHandle{session: newSess}
+		curEntry.handle = newHandle
+		curEntry.baseGen = incomingGen
+		curEntry.baseRev = saveRevision(newSess)
+		curEntry.restored = true
+		curEntry.lastSeen = m.now()
+		meta = sessionMetaLocked(curEntry, newHandle)
+		m.mu.Unlock()
+		m.wg.Done()
+		if closeOldNow && oldHandle.session.Close != nil {
+			_ = oldHandle.session.Close()
+		}
+		return true, meta, nil
+	}
+
+	if len(m.visitors) >= m.maxVisitors {
+		m.mu.Unlock()
+		if newSess.Close != nil {
+			_ = newSess.Close()
+		}
+		m.wg.Done()
+		m.log.Warn("visitor capacity reached", "active_visitors", m.maxVisitors)
+		return false, SessionMeta{}, ErrAtCapacity
+	}
+
+	newToken := m.uniqueTokenLocked()
+	newHandle := &sessionHandle{session: newSess}
+	newEntry := &visitorEntry{
+		token:    newToken,
+		handle:   newHandle,
+		lastSeen: m.now(),
+		baseGen:  incomingGen,
+		baseRev:  saveRevision(newSess),
+		restored: true,
+	}
+	m.visitors[newToken] = newEntry
+	meta = sessionMetaLocked(newEntry, newHandle)
+	m.mu.Unlock()
+	m.wg.Done()
+	setVisitorCookie(w, r, newToken)
+	return true, meta, nil
+}
+
+func (m *Manager) ForgetSession(w http.ResponseWriter, r *http.Request) {
+	var token string
+	if c, err := r.Cookie(VisitorCookieName); err == nil {
+		token = c.Value
+	}
+	var toClose *sessionHandle
+	if token != "" {
+		m.mu.Lock()
+		if entry, ok := m.visitors[token]; ok {
+			delete(m.visitors, token)
+			entry.handle.retired = true
+			if entry.handle.inFlight == 0 {
+				toClose = entry.handle
+			}
+		}
+		m.mu.Unlock()
+	}
+	if toClose != nil && toClose.session.Close != nil {
+		_ = toClose.session.Close()
+	}
+	clearVisitorCookie(w, r)
+}
+
+func (m *Manager) acquireVisitor(r *http.Request) (*visitorEntry, *sessionHandle, bool, error) {
 	now := m.now()
 	var token string
 	if c, err := r.Cookie(VisitorCookieName); err == nil {
 		token = c.Value
 	}
 
-	var toClose []*visitorEntry
-	defer func() { closeEntries(toClose) }()
+	var toClose []*sessionHandle
+	defer func() { closeHandles(toClose) }()
 
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
-		return nil, false, errManagerClosed
+		return nil, nil, false, ErrManagerClosed
 	}
 	if token != "" {
 		if existing, ok := m.visitors[token]; ok {
 			if existing.inFlight == 0 && m.expiredLocked(existing, now) {
 				delete(m.visitors, token)
-				toClose = append(toClose, existing)
+				existing.handle.retired = true
+				toClose = append(toClose, existing.handle)
 			} else {
+				h := existing.handle
 				existing.lastSeen = now
 				existing.inFlight++
+				h.inFlight++
 				m.wg.Add(1)
 				m.mu.Unlock()
-				return existing, false, nil
+				return existing, h, false, nil
 			}
 		}
 	}
@@ -169,13 +404,13 @@ func (m *Manager) acquireVisitor(r *http.Request) (*visitorEntry, bool, error) {
 	if len(m.visitors)+m.creating >= m.maxVisitors {
 		m.mu.Unlock()
 		m.log.Warn("visitor capacity reached", "active_visitors", m.maxVisitors)
-		return nil, false, errAtCapacity
+		return nil, nil, false, ErrAtCapacity
 	}
 	m.creating++
 	m.wg.Add(1)
 	m.mu.Unlock()
 
-	closeEntries(toClose)
+	closeHandles(toClose)
 	toClose = nil
 
 	sess, err := m.factory(r.Context())
@@ -184,7 +419,7 @@ func (m *Manager) acquireVisitor(r *http.Request) (*visitorEntry, bool, error) {
 		m.creating--
 		m.mu.Unlock()
 		m.wg.Done()
-		return nil, false, err
+		return nil, nil, false, err
 	}
 	if sess.Handler == nil {
 		if sess.Close != nil {
@@ -194,7 +429,7 @@ func (m *Manager) acquireVisitor(r *http.Request) (*visitorEntry, bool, error) {
 		m.creating--
 		m.mu.Unlock()
 		m.wg.Done()
-		return nil, false, errors.New("visitors: factory returned nil handler")
+		return nil, nil, false, errors.New("visitors: factory returned nil handler")
 	}
 
 	m.mu.Lock()
@@ -205,27 +440,37 @@ func (m *Manager) acquireVisitor(r *http.Request) (*visitorEntry, bool, error) {
 			_ = sess.Close()
 		}
 		m.wg.Done()
-		return nil, false, errManagerClosed
+		return nil, nil, false, ErrManagerClosed
 	}
 	newToken := m.uniqueTokenLocked()
+	h := &sessionHandle{
+		session:  sess,
+		inFlight: 1,
+	}
 	entry := &visitorEntry{
 		token:    newToken,
-		session:  sess,
+		handle:   h,
 		lastSeen: m.now(),
 		inFlight: 1,
+		baseRev:  saveRevision(sess),
 	}
 	m.visitors[newToken] = entry
 	m.mu.Unlock()
-	return entry, true, nil
+	return entry, h, true, nil
 }
 
-func (m *Manager) releaseVisitor(entry *visitorEntry) {
+func (m *Manager) releaseVisitor(entry *visitorEntry, h *sessionHandle) {
 	now := m.now()
 	m.mu.Lock()
 	entry.inFlight--
 	entry.lastSeen = now
+	h.inFlight--
+	closeNow := h.retired && h.inFlight == 0
 	m.mu.Unlock()
 	m.wg.Done()
+	if closeNow && h.session.Close != nil {
+		_ = h.session.Close()
+	}
 }
 
 func (m *Manager) EvictIdle() int {
@@ -234,7 +479,7 @@ func (m *Manager) EvictIdle() int {
 	expired := m.drainExpiredLocked(now)
 	m.mu.Unlock()
 	if len(expired) > 0 {
-		closeEntries(expired)
+		closeHandles(expired)
 		m.log.Info("evicted idle visitors", "count", len(expired), "active_visitors", m.ActiveCount())
 	}
 	return len(expired)
@@ -271,18 +516,19 @@ func (m *Manager) Close() error {
 		return nil
 	}
 	m.closed = true
-	entries := make([]*visitorEntry, 0, len(m.visitors))
+	handles := make([]*sessionHandle, 0, len(m.visitors))
 	for k, e := range m.visitors {
-		entries = append(entries, e)
+		e.handle.retired = true
+		handles = append(handles, e.handle)
 		delete(m.visitors, k)
 	}
 	m.mu.Unlock()
 
 	m.wg.Wait()
 	var firstErr error
-	for _, e := range entries {
-		if e.session.Close != nil {
-			if err := e.session.Close(); err != nil && firstErr == nil {
+	for _, h := range handles {
+		if h.session.Close != nil {
+			if err := h.session.Close(); err != nil && firstErr == nil {
 				firstErr = err
 			}
 		}
@@ -296,11 +542,12 @@ func (m *Manager) expiredLocked(e *visitorEntry, now time.Time) bool {
 	return !now.Before(e.lastSeen.Add(m.idleTTL))
 }
 
-func (m *Manager) drainExpiredLocked(now time.Time) []*visitorEntry {
-	var expired []*visitorEntry
+func (m *Manager) drainExpiredLocked(now time.Time) []*sessionHandle {
+	var expired []*sessionHandle
 	for k, e := range m.visitors {
 		if e.inFlight == 0 && m.expiredLocked(e, now) {
-			expired = append(expired, e)
+			e.handle.retired = true
+			expired = append(expired, e.handle)
 			delete(m.visitors, k)
 		}
 	}
@@ -313,6 +560,44 @@ func (m *Manager) uniqueTokenLocked() string {
 		if _, exists := m.visitors[tok]; !exists {
 			return tok
 		}
+	}
+}
+
+func saveRevision(s Session) uint32 {
+	if s.Save == nil {
+		return 0
+	}
+	return s.Save.Revision()
+}
+
+func (e *visitorEntry) generationStateLocked(h *sessionHandle) (gen uint64, fresh bool) {
+	var rev uint32
+	if h != nil && h.session.Save != nil {
+		rev = h.session.Save.Revision()
+	}
+	if !e.restored && rev <= e.baseRev {
+		return 0, true
+	}
+	var delta uint64
+	if rev > e.baseRev {
+		delta = uint64(rev - e.baseRev)
+	}
+	return e.baseGen + delta, false
+}
+
+func sessionMetaLocked(e *visitorEntry, h *sessionHandle) SessionMeta {
+	gen, fresh := e.generationStateLocked(h)
+	var rev uint32
+	var srv string
+	if h != nil && h.session.Save != nil {
+		rev = h.session.Save.Revision()
+		srv = h.session.Save.ServerID()
+	}
+	return SessionMeta{
+		ServerID:   srv,
+		Revision:   rev,
+		Generation: gen,
+		Fresh:      fresh,
 	}
 }
 
@@ -335,14 +620,26 @@ func setVisitorCookie(w http.ResponseWriter, r *http.Request, token string) {
 	})
 }
 
+func clearVisitorCookie(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     VisitorCookieName,
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   isHTTPS(r),
+	})
+}
+
 func isHTTPS(r *http.Request) bool {
 	return r.TLS != nil || strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https")
 }
 
-func closeEntries(entries []*visitorEntry) {
-	for _, e := range entries {
-		if e.session.Close != nil {
-			_ = e.session.Close()
+func closeHandles(handles []*sessionHandle) {
+	for _, h := range handles {
+		if h.session.Close != nil {
+			_ = h.session.Close()
 		}
 	}
 }

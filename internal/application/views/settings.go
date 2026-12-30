@@ -42,26 +42,28 @@ type SettingsPanel struct {
 	TextCheckOptions         []ChoiceOption
 	StopStoringPrompts       bool
 	StopStoringPromptsForced bool
+	BrowserStorageMode       bool
 	MissingAPIKeyWarnings    []appsettings.MissingAPIKeyWarning
 }
 
 type ConnectionForm struct {
-	Editing           bool
-	ID                string
-	Name              string
-	Providers         []ChoiceOption
-	Model             string
-	MaxContextTokens  string
-	MaxHistoryTokens  string
-	MaxOutputTokens   string
-	CallTimeoutSecs   string
-	ReasoningEfforts  []ChoiceOption
-	HasAPIKey         bool
-	BaseURL           string
-	SingleUserMessage bool
-	ProviderOrder     string
-	PinProviderOrder  bool
-	FormAction        string
+	Editing            bool
+	ID                 string
+	Name               string
+	Providers          []ChoiceOption
+	Model              string
+	MaxContextTokens   string
+	MaxHistoryTokens   string
+	MaxOutputTokens    string
+	CallTimeoutSecs    string
+	ReasoningEfforts   []ChoiceOption
+	HasAPIKey          bool
+	BrowserStorageMode bool
+	BaseURL            string
+	SingleUserMessage  bool
+	ProviderOrder      string
+	PinProviderOrder   bool
+	FormAction         string
 }
 
 func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
@@ -157,13 +159,16 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 		TextCheckOptions:         checkOpts,
 		StopStoringPrompts:       r.forceStopStoringPrompts || cfg.StopStoringPrompts,
 		StopStoringPromptsForced: r.forceStopStoringPrompts,
+		BrowserStorageMode:       r.browserStorageMode,
 		MissingAPIKeyWarnings:    warnings,
 	}, nil
 }
 
 func (r *Reader) ConnectionForm(ctx context.Context, id *ident.ConnectionID) (ConnectionForm, error) {
 	if id == nil {
-		return buildConnectionForm(nil), nil
+		form := buildConnectionForm(nil)
+		form.BrowserStorageMode = r.browserStorageMode
+		return form, nil
 	}
 	cfg, err := r.store.Settings(ctx)
 	if err != nil {
@@ -173,7 +178,9 @@ func (r *Reader) ConnectionForm(ctx context.Context, id *ident.ConnectionID) (Co
 	if !ok {
 		return ConnectionForm{}, fmt.Errorf("%w: Connection not found", errtext.ErrNotFound)
 	}
-	return buildConnectionForm(&conn), nil
+	form := buildConnectionForm(&conn)
+	form.BrowserStorageMode = r.browserStorageMode
+	return form, nil
 }
 
 func buildConnectionForm(conn *settings.Connection) ConnectionForm {

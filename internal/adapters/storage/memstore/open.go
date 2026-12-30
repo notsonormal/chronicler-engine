@@ -74,10 +74,17 @@ func PrepareShipped(in ports.Shipped) (*ShippedCache, error) {
 }
 
 type Config struct {
-	Options  ports.Options
-	Shipped  *ShippedCache
-	MaxBytes int64
+	Options                 ports.Options
+	Shipped                 *ShippedCache
+	MaxBytes                int64
+	ForceStopStoringPrompts bool
 }
+
+type Store struct {
+	*memStore
+}
+
+var _ ports.Store = (*Store)(nil)
 
 type memStore struct {
 	clock         func() time.Time
@@ -118,6 +125,10 @@ type memStore struct {
 var _ ports.Store = (*memStore)(nil)
 
 func OpenWithConfig(cfg Config) (ports.Store, error) {
+	return OpenSnapshotStore(cfg)
+}
+
+func OpenSnapshotStore(cfg Config) (*Store, error) {
 	shipped := cfg.Shipped
 	if shipped == nil {
 		var err error
@@ -149,10 +160,13 @@ func OpenWithConfig(cfg Config) (ports.Store, error) {
 	s.games = newPlayEngine(s.now)
 	if shipped.hasSettings {
 		s.settings = cloneSettings(shipped.defaultSettings)
+		if cfg.ForceStopStoringPrompts {
+			s.settings.StopStoringPrompts = true
+		}
 		s.hasSettings = true
 		s.settingsBytes = settingsBytes(s.settings)
 	}
-	return s, nil
+	return &Store{memStore: s}, nil
 }
 
 func (s *memStore) Close() error { return nil }
