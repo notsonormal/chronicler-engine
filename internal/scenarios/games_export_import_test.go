@@ -228,7 +228,7 @@ func TestGameExportReturnsZipWithNoSecretsOrLLMMessages(t *testing.T) {
 	})
 
 	// Store an API key on a Connection and LLM messages with prompt/reply secrets.
-	const secretAPIKey = "sk-secret-api-key-987654321"
+	const secretAPIKey = "test-credential-sentinel-value"
 	const secretPrompt = "SECRET_LLM_PROMPT_SENTINEL"
 	const secretReply = "SECRET_LLM_REPLY_SENTINEL"
 
