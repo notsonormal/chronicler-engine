@@ -31,7 +31,7 @@ When the reader loads Story history for page 1
 Then the response returns page 1 of 1 with FirstIndex 1 and LastIndex 4
 And the timeline holds the Room bands and the Event Narration marker in story order
 And entry 1 carries the initial Room and Characters-present state header
-And each entry carries its active Swipe text with no portrait URLs
+And each entry carries its kind label (such as Player Input) and active Swipe text with no portrait URLs
 ```
 
 #### Scenario 2: Multi-page stories paginate from Message 1, stay stable on append, and check state headers across page boundaries

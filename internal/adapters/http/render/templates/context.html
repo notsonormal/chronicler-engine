@@ -97,7 +97,7 @@
 <section class="context-meter-card" aria-label="Prompt token limits">
 <div class="context-meter-head">
 <span class="context-meter-label">Context window</span>
-<span class="context-meter-summary" id="context-window-summary"><strong class="context-tok">{{.UsedTokensFmt}}</strong> / <span class="context-tok">{{.InputLimitFmt}}</span> est. tokens{{if .Overflow}} &middot; <span class="context-tok context-over">{{.OverflowByFmt}}</span> over limit{{else}} &middot; <span class="context-tok">{{.FreeTokensFmt}}</span> free{{end}} &middot; <span class="context-tok">{{.KeptForReplyFmt}}</span> kept for reply (<span class="context-tok">{{.MaxContextFmt}}</span> window)</span>
+<span class="context-meter-summary" id="context-window-summary"><strong class="context-tok">{{.UsedTokensFmt}}</strong> / <span class="context-tok">{{.InputLimitFmt}}</span> est. tokens{{if .Overflow}} &middot; <span class="context-tok context-over">{{.OverflowByFmt}}</span> over limit{{else}} &middot; <span class="context-tok">{{.FreeTokensFmt}}</span> free{{end}} &middot; <span class="context-tok">{{.ReservedForReplyFmt}}</span> reserved for reply (<span class="context-tok">{{.MaxContextFmt}}</span> window)</span>
 </div>
 <nav class="context-nav-row" aria-label="Prompt sections">
 <div class="context-bar" id="context-window-bar">
@@ -114,9 +114,9 @@
 <span class="context-seg-name">Free</span>
 <span class="context-seg-tok context-tok">~{{.FreeTokensFmt}} est. tok</span>
 </div>
-<div class="context-seg-static context-seg-reply" style="flex: {{.ReplyFlexGrow}} 1 auto;" title="Kept for reply: ~{{.KeptForReplyFmt}} estimated tokens">
-<span class="context-seg-name">Kept for reply</span>
-<span class="context-seg-tok context-tok">~{{.KeptForReplyFmt}} est. tok</span>
+<div class="context-seg-static context-seg-reply" style="flex: {{.ReplyFlexGrow}} 1 auto;" title="Reserved for reply: ~{{.ReservedForReplyFmt}} estimated tokens">
+<span class="context-seg-name">Reserved for reply</span>
+<span class="context-seg-tok context-tok">~{{.ReservedForReplyFmt}} est. tok</span>
 </div>
 </div>
 <button type="button" class="context-not-in-prompt-btn" id="context-not-in-prompt-btn" data-context-slice="not-in-prompt" aria-pressed="false" data-keep="aria-pressed">
@@ -136,6 +136,7 @@
 <div class="context-submeter-track">
 <div class="context-submeter-fill is-history" style="width: {{.HistorySpace.Pct}}%;"></div>
 </div>
+<div class="context-submeter-note">Recent Messages sent verbatim</div>
 </div>
 <div class="context-submeter" id="context-memory-meter">
 <div class="context-submeter-head">
@@ -145,7 +146,7 @@
 <div class="context-submeter-track">
 <div class="context-submeter-fill is-memory{{if .StoryMemory.Over}} is-over{{end}}" style="width: {{.StoryMemory.Pct}}%;"></div>
 </div>
-{{if not .StoryMemory.Active}}<div class="context-submeter-note">Opens when Messages leave History space</div>{{end}}
+<div class="context-submeter-note">Summaries of older Messages{{if not .StoryMemory.Active}} &middot; Opens when Messages leave History space{{end}}</div>
 </div>
 </div>
 </section>

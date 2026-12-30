@@ -417,7 +417,8 @@ body {
     overflow-x: auto;
 }
 
-.log-entry .text q {
+.log-entry .text q,
+.story-history-msg-text q {
     color: var(--color-accent-orange);
     font-style: italic;
 }

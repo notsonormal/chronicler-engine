@@ -239,7 +239,7 @@ func TestContextShowsOrderedSlicesCapacityAndCompanionMeters(t *testing.T) {
 		"Objectives",
 		"Story memory",
 		"Messages",
-		"Notes",
+		"World & State",
 		"Instructions",
 	}
 	if len(v.Slices) != len(wantLabels) {
@@ -253,8 +253,14 @@ func TestContextShowsOrderedSlicesCapacityAndCompanionMeters(t *testing.T) {
 			t.Fatalf("expected non-empty slice %q, got count=%d tokens=%d", want, v.Slices[i].Count, v.Slices[i].Tokens)
 		}
 	}
-	if v.Window.MaxContextTokens <= 0 || v.Window.UsedTokens <= 0 || v.Window.KeptForReplyTokens <= 0 || v.Window.FreeTokens <= 0 {
+	if v.Window.MaxContextTokens <= 0 || v.Window.UsedTokens <= 0 || v.Window.ReservedForReplyTokens <= 0 || v.Window.FreeTokens <= 0 {
 		t.Fatalf("unexpected window capacities: %+v", v.Window)
+	}
+	if !v.Window.Overflow && v.Window.InputLimitTokens <= v.Window.MaxContextTokens {
+		if got := v.Window.UsedTokens + v.Window.FreeTokens + v.Window.ReservedForReplyTokens; got != v.Window.MaxContextTokens {
+			t.Fatalf("Used (%d) + Free (%d) + ReservedForReply (%d) = %d, want MaxContext (%d)",
+				v.Window.UsedTokens, v.Window.FreeTokens, v.Window.ReservedForReplyTokens, got, v.Window.MaxContextTokens)
+		}
 	}
 	if !v.HistorySpace.Active || v.HistorySpace.BudgetTokens <= 0 ||
 		v.HistorySpace.UsedTokens+v.HistorySpace.LeftTokens != v.HistorySpace.BudgetTokens {

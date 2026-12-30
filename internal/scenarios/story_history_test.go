@@ -112,6 +112,9 @@ func TestStoryHistoryPage1ShowsTimelineStateHeaderAndActiveSwipes(t *testing.T) 
 	if h.Entries[2].StateHeader.CharactersPresent[0].Color == "" {
 		t.Fatalf("expected coloured character tag on entry 3: %+v", h.Entries[2].StateHeader.CharactersPresent)
 	}
+	if h.Entries[1].KindLabel != "Player Input" {
+		t.Fatalf("entry 2 kind label = %q, want %q", h.Entries[1].KindLabel, "Player Input")
+	}
 	if h.Entries[3].Text != "Bob nods from the doorway." {
 		t.Fatalf("entry 4 text = %q", h.Entries[3].Text)
 	}
@@ -178,7 +181,7 @@ func TestStoryHistoryMultiPageStabilityAndCrossPageBoundaryHeader(t *testing.T) 
 	if p2.FirstIndex != 51 || p2.LastIndex != 56 || len(p2.Entries) != 6 {
 		t.Fatalf("p2 = %+v", p2)
 	}
-	if p2.Entries[0].StateHeader == nil || !p2.Entries[0].StateHeader.RoomChanged || !p2.Entries[0].StateHeader.CharactersChanged {
+	if p2.Entries[0].StateHeader == nil || p2.Entries[0].StateHeader.RoomID != "hall" || len(p2.Entries[0].StateHeader.CharactersPresent) != 1 {
 		t.Fatalf("entry 51 cross-page state header = %+v", p2.Entries[0].StateHeader)
 	}
 }

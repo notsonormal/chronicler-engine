@@ -340,15 +340,18 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 				KindLabel: "Opening Narration", Text: "You stand on the roof.\n\n![x](a.png)", ShowsImages: true,
 				SwipeCount: 2, ActiveSwipeIndex: 1,
 				StateHeader: &views.StoryHistoryStateHeader{
-					RoomID: "roof", RoomName: "Roof", RegionName: "Upper", RoomChanged: true,
+					RoomID: "roof", RoomName: "Roof", RegionName: "Upper",
 					CharactersPresent: []views.StoryHistoryCharacterTag{{ID: "bob", Name: "Bob", Color: "#60a5fa"}},
-					CharactersChanged: true,
 				},
 			},
 			{
 				Index: 2, ID: 2, Time: "09:31", Kind: story.MessageTypedInput, LogType: "input",
-				KindLabel: "Persona Input", SpeakerName: "Amy", Text: "Wave to Bob.",
+				KindLabel: "Player Input", SpeakerName: "Amy", Text: "Wave to Bob.",
 				StartsHistorySpace: true,
+				StateHeader: &views.StoryHistoryStateHeader{
+					RoomID: "hall", RoomName: "Main Hall", RegionName: "Upper", AddedRoom: true,
+					CharactersPresent: []views.StoryHistoryCharacterTag{{ID: "bob", Name: "Bob", Color: "#60a5fa"}},
+				},
 			},
 			{
 				Index: 3, ID: 3, Time: "09:32", Kind: story.MessageEventNarration, LogType: "narration",
@@ -448,13 +451,20 @@ func TestEveryTemplateParsesAndRunsOnAPopulatedAndAnEmptyModel(t *testing.T) {
 		`&lt;script&gt;alert(1)&lt;/script&gt;`,
 		`<img src="a.png" alt="x" />`,
 		`<span>#1</span><span>#14</span><span>#28</span><span>#41</span><span>#55</span>`,
+		`← Previous 50`,
+		`Next 50 →`,
+		`Player Input`,
+		`· Story start`,
+		`Added Room`,
 	} {
 		if !strings.Contains(sh, want) {
 			t.Errorf("story-history populated missing %s\nin %s", want, sh)
 		}
 	}
-	if strings.Contains(sh, `lore-diff-strip`) {
-		t.Errorf("story-history must not render per-message Lorebook strips: %s", sh)
+	for _, forbid := range []string{`lore-diff-strip`, `Persona Input`, `Room changed`} {
+		if strings.Contains(sh, forbid) {
+			t.Errorf("story-history must not render %q: %s", forbid, sh)
+		}
 	}
 }
 
@@ -781,15 +791,15 @@ func TestContextMarkup(t *testing.T) {
 		BusyNotice:      "A Job is running.",
 		ForecastNotice:  "Forecast notice: sizes are estimates.",
 		Window: views.ContextWindow{
-			ConnectionName:     "Mock",
-			MaxContextTokens:   8192,
-			InputLimitTokens:   6000,
-			UsedTokens:         1432,
-			FreeTokens:         4568,
-			KeptForReplyTokens: 2048,
-			Overflow:           true,
-			OverflowByTokens:   120,
-			OverflowLine:       "Prompt too long. Too large: Messages.",
+			ConnectionName:         "Mock",
+			MaxContextTokens:       8192,
+			InputLimitTokens:       6000,
+			UsedTokens:             1432,
+			FreeTokens:             4568,
+			ReservedForReplyTokens: 2192,
+			Overflow:               true,
+			OverflowByTokens:       120,
+			OverflowLine:           "Prompt too long. Too large: Messages.",
 		},
 		HistorySpace: views.ContextMeter{UsedTokens: 700, BudgetTokens: 1500, LeftTokens: 800, Active: true},
 		StoryMemory:  views.ContextMeter{UsedTokens: 250, BudgetTokens: 750, LeftTokens: 500, Active: true},
@@ -810,7 +820,7 @@ func TestContextMarkup(t *testing.T) {
 			{Kind: views.SliceObjectives, Label: "Objectives", Tokens: 0, Count: 0},
 			{Kind: views.SliceStoryMemory, Label: "Story memory", Tokens: 250, Count: 1},
 			{Kind: views.SliceMessages, Label: "Messages", Tokens: 500, Count: 1, TooLarge: true},
-			{Kind: views.SliceNotes, Label: "Notes", Tokens: 82, Count: 1},
+			{Kind: views.SliceNotes, Label: "World & State", Tokens: 82, Count: 1},
 			{Kind: views.SliceInstructions, Label: "Instructions", Tokens: 100, Count: 1},
 		},
 		NotInPrompt: views.ContextNotInPrompt{
@@ -839,6 +849,12 @@ func TestContextMarkup(t *testing.T) {
 		`id="context-history-meter"`,
 		`id="context-memory-meter"`,
 		`1,432`,
+		`2,192`,
+		`reserved for reply`,
+		`Reserved for reply`,
+		`World &amp; State`,
+		`Recent Messages sent verbatim`,
+		`Summaries of older Messages`,
 		`Engine Card change (from Message #1)`,
 		`Too large`,
 		`Key word did not match`,
@@ -902,7 +918,7 @@ func TestContextSentMarkup(t *testing.T) {
 			{Kind: views.SliceObjectives, Label: "Objectives", Tokens: 0, Count: 0},
 			{Kind: views.SliceStoryMemory, Label: "Story memory", Tokens: 0, Count: 0},
 			{Kind: views.SliceMessages, Label: "Messages", Tokens: 150, Count: 1},
-			{Kind: views.SliceNotes, Label: "Notes", Tokens: 0, Count: 0},
+			{Kind: views.SliceNotes, Label: "World & State", Tokens: 0, Count: 0},
 			{Kind: views.SliceInstructions, Label: "Instructions", Tokens: 0, Count: 0},
 		},
 	})
@@ -958,5 +974,34 @@ func TestContextSentMarkup(t *testing.T) {
 	}
 	if !strings.Contains(unavail, `id="context-sent-unavailable"`) || !strings.Contains(unavail, "Model call #9 was pruned.") {
 		t.Fatalf("unexpected unavailable markup:\n%s", unavail)
+	}
+}
+
+func TestStoryHistoryPagerUsesConfiguredPageSize(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+	out, err := r.StoryHistory(views.StoryHistory{
+		GameID:        1,
+		Page:          2,
+		TotalPages:    3,
+		PageSize:      25,
+		TotalMessages: 60,
+		FirstIndex:    26,
+		LastIndex:     50,
+		HasPrevious:   true,
+		HasNext:       true,
+		PreviousPage:  1,
+		NextPage:      3,
+		Entries: []views.StoryHistoryEntry{{
+			Index: 26, ID: 26, KindLabel: "Narration", LogType: "narration", Text: `"Hello," she said.`,
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`← Previous 25`, `Next 25 →`, `<q>Hello,</q>`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in story-history output:\n%s", want, out)
+		}
 	}
 }

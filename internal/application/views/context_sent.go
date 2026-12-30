@@ -148,6 +148,14 @@ func (r *Reader) ContextSent(ctx context.Context, gameID ident.GameID, busy bool
 	hasRaw := len(rawMsgs) > 0
 	hasParts := len(llmMsg.PromptParts) > 0
 
+	var memEntries []story.MemoryEntry
+	if hasParts {
+		memEntries, err = r.store.MemoryEntries(ctx, gameID)
+		if err != nil {
+			return ContextSentView{}, err
+		}
+	}
+
 	switch {
 	case !hasParts && hasRaw:
 		view.Mode = SentModeOlderRecord
@@ -157,7 +165,7 @@ func (r *Reader) ContextSent(ctx context.Context, gameID ident.GameID, busy bool
 	case !hasRaw && hasParts:
 		view.Mode = SentModeNoPromptText
 		view.Notice = "Prompt storing was off when this call ran (or stored prompts were purged). Showing part names and sizes without prompt text."
-		view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, nil, msgs)
+		view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, nil, msgs, memEntries)
 		return view, nil
 	case !hasRaw && !hasParts:
 		view.Mode = SentModeUnavailable
@@ -168,7 +176,7 @@ func (r *Reader) ContextSent(ctx context.Context, gameID ident.GameID, busy bool
 		view.Mode = SentModeSingleUserMessage
 		view.Notice = "This Connection merges all messages into one user message (SingleUserMessage), so stored part spans do not slice the raw request. Showing the raw text undivided beside the list of parts."
 		view.RawMessages = toContextSentRawMessages(rawMsgs)
-		view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, nil, msgs)
+		view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, nil, msgs, memEntries)
 		return view, nil
 	}
 
@@ -177,12 +185,12 @@ func (r *Reader) ContextSent(ctx context.Context, gameID ident.GameID, busy bool
 		view.Mode = SentModeSingleUserMessage
 		view.Notice = "Stored part spans do not align with the raw request bytes. Showing the raw text undivided beside the list of parts."
 		view.RawMessages = toContextSentRawMessages(rawMsgs)
-		view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, nil, msgs)
+		view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, nil, msgs, memEntries)
 		return view, nil
 	}
 
 	view.Mode = SentModeSliced
-	view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, slicedTexts, msgs)
+	view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, slicedTexts, msgs, memEntries)
 	return view, nil
 }
 
@@ -229,15 +237,26 @@ func (r *Reader) buildSentSlices(
 	spans []story.PromptPartSpan,
 	slicedTexts []string,
 	msgs []story.Message,
+	memEntries []story.MemoryEntry,
 ) ([]ContextSlice, int) {
 	slicesOut := orderedContextSlices()
 	sliceIdx := make(map[ContextSliceKind]int, len(slicesOut))
 	for i, s := range slicesOut {
 		sliceIdx[s.Kind] = i
 	}
+	msgOrdinal := make(map[ident.MessageID]int, len(msgs))
 	msgNames := make(map[string]string, len(msgs))
-	for _, m := range msgs {
-		msgNames[strconv.FormatInt(int64(m.ID), 10)] = messageDisplayName(m.Kind, m.ID)
+	for i, m := range msgs {
+		ord := i + 1
+		msgOrdinal[m.ID] = ord
+		msgNames[strconv.FormatInt(int64(m.ID), 10)] = messageDisplayName(m.Kind, ord)
+	}
+	memByItem := make(map[string]story.MemoryEntry, len(memEntries)*2)
+	for _, entry := range memEntries {
+		if entry.ID != 0 {
+			memByItem[strconv.FormatInt(int64(entry.ID), 10)] = entry
+		}
+		memByItem[fmt.Sprintf("%d-%d", entry.FirstMessageID, entry.LastMessageID)] = entry
 	}
 
 	nextParts, hasNext := r.nextPartsForComparison(ctx, gameID)
@@ -250,9 +269,26 @@ func (r *Reader) buildSentSlices(
 		si := sliceIdx[sk]
 
 		name := sp.Name
-		if kind == prompt.PartMessage {
+		switch kind { //nolint:exhaustive // only message-numbered part kinds need ordinal labels
+		case prompt.PartMessage:
 			if better, ok := msgNames[sp.Item]; ok {
 				name = better
+			} else if id, err := strconv.ParseInt(sp.Item, 10, 64); err == nil {
+				name = fmt.Sprintf("Message #%d", formatMessageOrdinal(msgOrdinal, ident.MessageID(id)))
+			}
+		case prompt.PartOpening:
+			if id, err := strconv.ParseInt(sp.Item, 10, 64); err == nil {
+				name = fmt.Sprintf("Opening Narration (#%d)", formatMessageOrdinal(msgOrdinal, ident.MessageID(id)))
+			}
+		case prompt.PartMemoryEntry:
+			if entry, ok := memByItem[sp.Item]; ok {
+				firstOrd := formatMessageOrdinal(msgOrdinal, entry.FirstMessageID)
+				lastOrd := formatMessageOrdinal(msgOrdinal, entry.LastMessageID)
+				name = "Messages " + formatMessageRange(firstOrd, lastOrd)
+			} else if firstID, lastID, ok := parseMemorySpanIDs(sp.Item, sp.Name); ok {
+				firstOrd := formatMessageOrdinal(msgOrdinal, firstID)
+				lastOrd := formatMessageOrdinal(msgOrdinal, lastID)
+				name = "Messages " + formatMessageRange(firstOrd, lastOrd)
 			}
 		}
 		if name == "" {
@@ -418,4 +454,30 @@ func defaultSentPartName(kind prompt.PartKind, item string) string {
 		}
 		return string(kind)
 	}
+}
+
+func parseMemorySpanIDs(item, name string) (ident.MessageID, ident.MessageID, bool) {
+	if a, b, ok := strings.Cut(item, "-"); ok {
+		first, err1 := strconv.ParseInt(a, 10, 64)
+		last, err2 := strconv.ParseInt(b, 10, 64)
+		if err1 == nil && err2 == nil {
+			return ident.MessageID(first), ident.MessageID(last), true
+		}
+	}
+	if raw, ok := strings.CutPrefix(name, "Messages #"); ok {
+		for _, sep := range []string{"–#", "-#"} {
+			if a, b, found := strings.Cut(raw, sep); found {
+				first, err1 := strconv.ParseInt(a, 10, 64)
+				last, err2 := strconv.ParseInt(b, 10, 64)
+				if err1 == nil && err2 == nil {
+					return ident.MessageID(first), ident.MessageID(last), true
+				}
+			}
+		}
+		if single, err := strconv.ParseInt(raw, 10, 64); err == nil {
+			id := ident.MessageID(single)
+			return id, id, true
+		}
+	}
+	return 0, 0, false
 }

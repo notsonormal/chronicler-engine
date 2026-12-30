@@ -49,11 +49,7 @@ type StoryHistoryStateHeader struct {
 	RegionID          ident.RegionID
 	RegionName        string
 	AddedRoom         bool
-	RoomChanged       bool
 	CharactersPresent []StoryHistoryCharacterTag
-	CharactersChanged bool
-	Joined            []StoryHistoryCharacterTag
-	Left              []StoryHistoryCharacterTag
 }
 
 type StoryHistoryMemoryEntry struct {
@@ -422,8 +418,7 @@ func buildStateHeader(prev *story.SwipeState, curr story.SwipeState, w world.Wor
 	if prev != nil {
 		prevChars = prev.CharactersPresent
 	}
-	joined, left := diffCharactersPresent(prevChars, curr.CharactersPresent, lookups.charNames)
-	charsChanged := len(joined) > 0 || len(left) > 0
+	charsChanged := charactersPresentChanged(prevChars, curr.CharactersPresent)
 	if !roomChanged && !charsChanged {
 		return nil
 	}
@@ -442,40 +437,28 @@ func buildStateHeader(prev *story.SwipeState, curr story.SwipeState, w world.Wor
 		RegionID:          room.RegionID,
 		RegionName:        room.RegionName,
 		AddedRoom:         room.AddedRoom,
-		RoomChanged:       roomChanged,
 		CharactersPresent: present,
-		CharactersChanged: charsChanged,
-		Joined:            joined,
-		Left:              left,
 	}
 }
 
-func diffCharactersPresent(prev, curr []ident.CharacterID, charNames map[ident.CharacterID]string) (joined, left []StoryHistoryCharacterTag) {
+func charactersPresentChanged(prev, curr []ident.CharacterID) bool {
 	prevSet := make(map[ident.CharacterID]bool, len(prev))
 	for _, id := range prev {
 		prevSet[id] = true
 	}
 	currSet := make(map[ident.CharacterID]bool, len(curr))
 	for _, id := range curr {
-		if currSet[id] {
-			continue
-		}
 		currSet[id] = true
 		if !prevSet[id] {
-			joined = append(joined, resolveCharacterTag(id, charNames))
+			return true
 		}
 	}
-	seenLeft := make(map[ident.CharacterID]bool, len(prev))
-	for _, id := range prev {
-		if seenLeft[id] {
-			continue
-		}
-		seenLeft[id] = true
+	for id := range prevSet {
 		if !currSet[id] {
-			left = append(left, resolveCharacterTag(id, charNames))
+			return true
 		}
 	}
-	return joined, left
+	return false
 }
 
 func buildMemoryWritesByMessage(
@@ -673,7 +656,7 @@ func storyHistoryKindLabel(k story.MessageKind) string {
 	case story.MessageOpeningNarration:
 		return "Opening Narration"
 	case story.MessageTypedInput:
-		return "Persona Input"
+		return "Player Input"
 	case story.MessageImpersonateInput:
 		return "Impersonate Input"
 	case story.MessageEventNarration:

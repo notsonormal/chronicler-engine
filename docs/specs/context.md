@@ -36,11 +36,11 @@ Then no Stand-in Input appears and the existing Input stands at the end of Messa
 #### Scenario 3: Context window slices appear in order alongside History space and Story memory meters
 
 ```gherkin
-Given an active Game with Characters, Lore, Objectives, Story memory, Messages, Notes, and Instructions
+Given an active Game with Characters, Lore, Objectives, Story memory, Messages, World & State, and Instructions
 When the client reads Context
 Then Context includes the forecast notice noting that sizes are estimates and what the next Action can change
-And the Context window bar holds the seven slices in order: Characters & Persona, Lore, Objectives, Story memory, Messages, Notes, and Instructions
-And it holds Free and Kept for reply capacity counts alongside them
+And the Context window bar holds the seven slices in order: Characters & Persona, Lore, Objectives, Story memory, Messages, World & State, and Instructions
+And it holds Free and Reserved for reply capacity counts alongside them
 And Context holds the History space and Story memory companion meters with used, budget, and remaining token counts
 ```
 
@@ -52,7 +52,7 @@ When the client reads Context
 Then the Character row marks "Engine Card change" on both the row and the changed field
 And the Persona row marks "Edited" on both the row and the changed field
 And the Objective's keyed Material appears in Lore marked "Loaded by Objective"
-And expandable fields stay structured and read-only for Characters, Persona, Lore, Objectives, Memory entries, Messages, Notes, and Instructions
+And expandable fields stay structured and read-only for Characters, Persona, Lore, Objectives, Memory entries, Messages, World & State, and Instructions
 ```
 
 #### Scenario 5: "Not in the prompt" lists all five excluded kinds with a reason on every line

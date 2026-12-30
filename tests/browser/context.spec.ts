@@ -93,16 +93,19 @@ test("Context shows ordered window segments, companion meters, forecast notice, 
     "Objectives",
     "Story memory",
     "Messages",
-    "Notes",
+    "World & State",
     "Instructions",
   ]);
   await expect(page.locator("#context-window-bar .context-seg-free")).toContainText("Free");
-  await expect(page.locator("#context-window-bar .context-seg-reply")).toContainText("Kept for reply");
+  await expect(page.locator("#context-window-bar .context-seg-reply")).toContainText("Reserved for reply");
+  await expect(page.locator("#context-window-summary")).toContainText("reserved for reply");
   await expect(page.locator("#context-not-in-prompt-btn")).toContainText("Not in prompt");
   await expect(page.locator("#context-history-meter")).toContainText("History space");
   await expect(page.locator("#context-history-meter")).toContainText("est. tokens");
+  await expect(page.locator("#context-history-meter")).toContainText("Recent Messages sent verbatim");
   await expect(page.locator("#context-memory-meter")).toContainText("Story memory");
   await expect(page.locator("#context-memory-meter")).toContainText("est. tokens");
+  await expect(page.locator("#context-memory-meter")).toContainText("Summaries of older Messages");
 
   const forbidden = await page.locator('#context-tab [data-part="context"]').evaluate((panel) => {
     const inputs = panel.querySelectorAll("input, textarea, select").length;

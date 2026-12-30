@@ -1,7 +1,7 @@
 {{define "story-history-pager-inner"}}
-<button type="button" class="story-history-page-btn story-history-page-prev" data-history-page="{{.PreviousPage}}"{{if not .HasPrevious}} aria-disabled="true"{{end}}>← Previous 50</button>
+<button type="button" class="story-history-page-btn story-history-page-prev" data-history-page="{{.PreviousPage}}"{{if not .HasPrevious}} aria-disabled="true"{{end}}>← Previous {{.PageSize}}</button>
 <span class="story-history-page-status">Page <strong>{{.Page}}</strong> of <strong>{{.TotalPages}}</strong> (Messages #{{.FirstIndex}}–#{{.LastIndex}})</span>
-<button type="button" class="story-history-page-btn story-history-page-next" data-history-page="{{.NextPage}}"{{if not .HasNext}} aria-disabled="true"{{end}}>Next 50 →</button>
+<button type="button" class="story-history-page-btn story-history-page-next" data-history-page="{{.NextPage}}"{{if not .HasNext}} aria-disabled="true"{{end}}>Next {{.PageSize}} →</button>
 {{end}}
 {{define "story-history"}}
 {{if not .HasMessages}}
@@ -41,7 +41,7 @@
 {{range .Entries}}
 {{if .StartsHistorySpace}}<div class="story-history-cutoff" role="separator" aria-label="Narrator History space begins here"><span class="story-history-cutoff-label">Narrator History space starts here · older Messages held in Story memory</span></div>{{end}}
 <div class="story-history-msg-block">
-{{with .StateHeader}}<div class="story-history-state-header"><div class="story-history-state-location"><span class="story-history-room">{{.RoomName}}</span>{{if .RegionName}}<span class="story-history-region">· {{.RegionName}}</span>{{end}}{{if .AddedRoom}}<span class="story-history-added-tag">Added Room</span>{{end}}{{if .DeltaSummary}}<span class="story-history-delta">· {{.DeltaSummary}}</span>{{end}}</div><div class="story-history-state-characters" aria-label="Characters present">{{if .CharactersPresent}}{{range .CharactersPresent}}<span class="story-history-char-tag"><span class="story-history-char-dot" aria-hidden="true" style="background-color:{{.Color}}"></span><span>{{.Name}}</span></span>{{end}}{{else}}<span class="story-history-char-tag is-alone">Alone</span>{{end}}</div></div>{{end}}
+{{with .StateHeader}}<div class="story-history-state-header"><div class="story-history-state-location"><span class="story-history-room">{{.RoomName}}</span>{{if .RegionName}}<span class="story-history-region">· {{.RegionName}}</span>{{end}}{{if .AddedRoom}}<span class="story-history-added-tag">Added Room</span>{{end}}{{if .StoryStart}}<span class="story-history-delta">· Story start</span>{{end}}</div><div class="story-history-state-characters" aria-label="Characters present">{{if .CharactersPresent}}{{range .CharactersPresent}}<span class="story-history-char-tag"><span class="story-history-char-dot" aria-hidden="true" style="background-color:{{.Color}}"></span><span>{{.Name}}</span></span>{{end}}{{else}}<span class="story-history-char-tag is-alone">Alone</span>{{end}}</div></div>{{end}}
 <article class="story-history-msg {{if eq .LogType "input"}}is-input{{else if .IsEvent}}is-event{{else}}is-narration{{end}}" id="history-msg-{{.ID}}" data-msg-index="{{.Index}}" data-msg-id="{{.ID}}">
 <div class="story-history-msg-head">
 <div class="story-history-msg-head-left"><span class="story-history-msg-seq">#{{.Index}}</span><span class="story-history-msg-kind">{{.KindLabel}}</span>{{if .SpeakerName}}<span class="story-history-msg-speaker">{{.SpeakerName}}</span>{{end}}{{if .EventHeader}}<span class="story-history-event-badge">{{.EventHeader}}</span>{{end}}<span class="story-history-msg-time">{{.Time}}</span></div>

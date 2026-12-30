@@ -597,7 +597,7 @@ type storyHistoryStateHeaderData struct {
 	RoomName          string
 	RegionName        string
 	AddedRoom         bool
-	DeltaSummary      string
+	StoryStart        bool
 	CharactersPresent []storyHistoryCharTagData
 }
 
@@ -832,20 +832,6 @@ func renderStoryHistoryStateHeader(index int, h *views.StoryHistoryStateHeader) 
 	if h == nil {
 		return nil
 	}
-	var deltas []string
-	if index == 1 {
-		deltas = append(deltas, "Story start")
-	} else {
-		if h.RoomChanged {
-			deltas = append(deltas, "Room changed")
-		}
-		if len(h.Joined) > 0 {
-			deltas = append(deltas, "+ "+joinCharTagNames(h.Joined))
-		}
-		if len(h.Left) > 0 {
-			deltas = append(deltas, "− "+joinCharTagNames(h.Left))
-		}
-	}
 	chars := make([]storyHistoryCharTagData, 0, len(h.CharactersPresent))
 	for _, ch := range h.CharactersPresent {
 		color := ch.Color
@@ -858,17 +844,9 @@ func renderStoryHistoryStateHeader(index int, h *views.StoryHistoryStateHeader) 
 		RoomName:          h.RoomName,
 		RegionName:        h.RegionName,
 		AddedRoom:         h.AddedRoom,
-		DeltaSummary:      strings.Join(deltas, " · "),
+		StoryStart:        index == 1,
 		CharactersPresent: chars,
 	}
-}
-
-func joinCharTagNames(tags []views.StoryHistoryCharacterTag) string {
-	names := make([]string, len(tags))
-	for i, t := range tags {
-		names[i] = t.Name
-	}
-	return strings.Join(names, ", ")
 }
 
 func renderStoryHistoryMemoryWrite(mw *views.StoryHistoryMemoryWrite) *storyHistoryMemoryWriteData {

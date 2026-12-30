@@ -36,16 +36,16 @@ type ContextMeter struct {
 }
 
 type ContextWindow struct {
-	ConnectionName     string
-	MaxContextTokens   int
-	InputLimitTokens   int
-	UsedTokens         int
-	FreeTokens         int
-	KeptForReplyTokens int
-	Overflow           bool
-	OverflowByTokens   int
-	OverflowParts      []string
-	OverflowLine       string
+	ConnectionName         string
+	MaxContextTokens       int
+	InputLimitTokens       int
+	UsedTokens             int
+	FreeTokens             int
+	ReservedForReplyTokens int
+	Overflow               bool
+	OverflowByTokens       int
+	OverflowParts          []string
+	OverflowLine           string
 }
 
 type ContextField struct {
@@ -197,7 +197,7 @@ func orderedContextSlices() []ContextSlice {
 		{Kind: SliceObjectives, Label: "Objectives"},
 		{Kind: SliceStoryMemory, Label: "Story memory"},
 		{Kind: SliceMessages, Label: "Messages"},
-		{Kind: SliceNotes, Label: "Notes"},
+		{Kind: SliceNotes, Label: "World & State"},
 		{Kind: SliceInstructions, Label: "Instructions"},
 	}
 }
@@ -210,6 +210,7 @@ type contextLookup struct {
 	memory     map[string]story.MemoryEntry
 	history    map[ident.MessageID]prompt.HistoryMessage
 	savedRows  map[ident.MessageID]story.Row
+	msgOrdinal map[ident.MessageID]int
 }
 
 func newContextLookup(next prompt.NextNarrator) contextLookup {
@@ -223,6 +224,7 @@ func newContextLookup(next prompt.NextNarrator) contextLookup {
 		memory:     make(map[string]story.MemoryEntry, len(n.MemoryEntries)*2),
 		history:    make(map[ident.MessageID]prompt.HistoryMessage, len(n.History)),
 		savedRows:  make(map[ident.MessageID]story.Row, len(next.SavedRows)),
+		msgOrdinal: make(map[ident.MessageID]int, len(next.SavedRows)),
 	}
 	for _, ch := range n.World.Characters {
 		l.worldChars[ch.ID] = true
@@ -245,22 +247,37 @@ func newContextLookup(next prompt.NextNarrator) contextLookup {
 	for _, msg := range n.History {
 		l.history[msg.ID] = msg
 	}
-	for _, row := range next.SavedRows {
+	for i, row := range next.SavedRows {
 		l.savedRows[row.ID] = row
+		l.msgOrdinal[row.ID] = i + 1
 	}
 	return l
+}
+
+func formatMessageOrdinal(msgOrdinal map[ident.MessageID]int, id ident.MessageID) int {
+	if ord, ok := msgOrdinal[id]; ok {
+		return ord
+	}
+	return int(id)
+}
+
+func formatMessageRange(first, last int) string {
+	if first == last {
+		return fmt.Sprintf("#%d", first)
+	}
+	return fmt.Sprintf("#%d–#%d", first, last)
 }
 
 func buildContextWindow(next prompt.NextNarrator, slicesOut []ContextSlice) ContextWindow {
 	insp := next.Inspection
 	freeTokens := max(insp.InputLimit-insp.PromptTokens, 0)
 	win := ContextWindow{
-		ConnectionName:     next.ConnectionName,
-		MaxContextTokens:   insp.Budget.MaxContext,
-		InputLimitTokens:   insp.InputLimit,
-		UsedTokens:         insp.PromptTokens,
-		FreeTokens:         freeTokens,
-		KeptForReplyTokens: insp.Built.MaxTokens,
+		ConnectionName:         next.ConnectionName,
+		MaxContextTokens:       insp.Budget.MaxContext,
+		InputLimitTokens:       insp.InputLimit,
+		UsedTokens:             insp.PromptTokens,
+		FreeTokens:             freeTokens,
+		ReservedForReplyTokens: max(insp.Budget.MaxContext-insp.InputLimit, 0),
 	}
 	if insp.Overflow == nil {
 		return win
@@ -357,15 +374,15 @@ func contextItemForPart(next prompt.NextNarrator, idx contextLookup, part prompt
 	vars := next.Inspection.Vars
 	switch part.Kind {
 	case prompt.PartPersona:
-		return buildCardContextItem(string(part.Kind), part.Item, "Always on", tokens, next.Inspection.Overlaid.PersonaMeta, vars, nil, nil)
+		return buildCardContextItem(string(part.Kind), part.Item, "Always on", tokens, next.Inspection.Overlaid.PersonaMeta, vars, nil, nil, idx.msgOrdinal)
 	case prompt.PartCharacter:
 		meta := idx.charMeta[part.Item]
 		visible := next.Inspection.CardPartners[ident.CharacterID(part.Item)]
-		return buildCardContextItem(string(part.Kind), part.Item, "Always on", tokens, meta, vars, visible, idx.worldChars)
+		return buildCardContextItem(string(part.Kind), part.Item, "Always on", tokens, meta, vars, visible, idx.worldChars, idx.msgOrdinal)
 	case prompt.PartLoadedCharacter:
 		meta := idx.charMeta[part.Item]
 		visible := next.Inspection.CardPartners[ident.CharacterID(part.Item)]
-		return buildCardContextItem(string(part.Kind), part.Item, "Keyed", tokens, meta, vars, visible, idx.worldChars)
+		return buildCardContextItem(string(part.Kind), part.Item, "Keyed", tokens, meta, vars, visible, idx.worldChars, idx.msgOrdinal)
 	case prompt.PartCharacterEmpty:
 		return ContextItem{
 			Kind:   string(part.Kind),
@@ -386,19 +403,23 @@ func contextItemForPart(next prompt.NextNarrator, idx contextLookup, part prompt
 		if len(next.Narration.History) > 0 {
 			text = strings.TrimSpace(next.Narration.History[0].Text)
 		}
+		displayNum := "#" + part.Item
+		if msgIDVal, err := strconv.ParseInt(part.Item, 10, 64); err == nil {
+			displayNum = fmt.Sprintf("#%d", formatMessageOrdinal(idx.msgOrdinal, ident.MessageID(msgIDVal)))
+		}
 		return ContextItem{
 			Kind:       string(part.Kind),
 			ID:         part.Item,
-			Name:       fmt.Sprintf("Opening Narration (#%s)", part.Item),
+			Name:       fmt.Sprintf("Opening Narration (%s)", displayNum),
 			StatusNote: "Story memory",
 			Tokens:     tokens,
 			Fields: []ContextField{
-				{Label: "Message", Value: "#" + part.Item},
+				{Label: "Message", Value: displayNum},
 				{Label: "Text", Value: text},
 			},
 		}
 	case prompt.PartMemoryEntry:
-		return buildMemoryContextItem(part, tokens, idx.memory)
+		return buildMemoryContextItem(part, tokens, idx.memory, idx.msgOrdinal)
 	case prompt.PartMessage, prompt.PartHistoryEmpty, prompt.PartPlayerInput:
 		return buildMessageContextItem(next, part, tokens, idx)
 	case prompt.PartWorld:
@@ -486,6 +507,7 @@ func buildCardContextItem(
 	vars preset.Vars,
 	visible map[ident.CharacterID]bool,
 	worldChars map[ident.CharacterID]bool,
+	msgOrdinal map[ident.MessageID]int,
 ) ContextItem {
 	type cardFieldSpec struct {
 		field story.CardField
@@ -511,7 +533,7 @@ func buildCardContextItem(
 			cf.CardChange = true
 			src := st.AppliedStoryChanges[len(st.AppliedStoryChanges)-1].SourceMessageID
 			if src != 0 {
-				cf.CardChangeNote = fmt.Sprintf("Engine Card change (from Message #%d)", src)
+				cf.CardChangeNote = fmt.Sprintf("Engine Card change (from Message #%d)", formatMessageOrdinal(msgOrdinal, src))
 			} else {
 				cf.CardChangeNote = "Engine Card change"
 			}
@@ -663,7 +685,7 @@ func buildObjectiveContextItem(
 	}
 }
 
-func buildMemoryContextItem(part prompt.Part, tokens int, entries map[string]story.MemoryEntry) ContextItem {
+func buildMemoryContextItem(part prompt.Part, tokens int, entries map[string]story.MemoryEntry, msgOrdinal map[ident.MessageID]int) ContextItem {
 	entry, ok := entries[part.Item]
 	if !ok {
 		return ContextItem{
@@ -678,8 +700,11 @@ func buildMemoryContextItem(part prompt.Part, tokens int, entries map[string]sto
 	if len(entry.TookPart) > 0 {
 		tookPart = strings.Join(entry.TookPart, ", ")
 	}
+	firstOrd := formatMessageOrdinal(msgOrdinal, entry.FirstMessageID)
+	lastOrd := formatMessageOrdinal(msgOrdinal, entry.LastMessageID)
+	rangeLabel := formatMessageRange(firstOrd, lastOrd)
 	fields := []ContextField{
-		{Label: "Message range", Value: fmt.Sprintf("#%d–#%d", entry.FirstMessageID, entry.LastMessageID)},
+		{Label: "Message range", Value: rangeLabel},
 		{Label: "Story time", Value: entry.StoryTime},
 		{Label: "Place", Value: entry.Place},
 		{Label: "Took part", Value: tookPart},
@@ -692,7 +717,7 @@ func buildMemoryContextItem(part prompt.Part, tokens int, entries map[string]sto
 	return ContextItem{
 		Kind:       string(part.Kind),
 		ID:         part.Item,
-		Name:       fmt.Sprintf("Messages #%d–#%d", entry.FirstMessageID, entry.LastMessageID),
+		Name:       "Messages " + rangeLabel,
 		StatusNote: entry.StoryTime,
 		Tokens:     tokens,
 		Fields:     fields,
@@ -743,10 +768,11 @@ func buildMessageContextItem(next prompt.NextNarrator, part prompt.Part, tokens 
 	if hm, ok := idx.history[msgID]; ok {
 		text = hm.Text
 	}
-	name := messageDisplayName("", msgID)
+	ord := formatMessageOrdinal(idx.msgOrdinal, msgID)
+	name := messageDisplayName("", ord)
 	status := "Message"
 	if row, ok := idx.savedRows[msgID]; ok {
-		name = messageDisplayName(row.Kind, msgID)
+		name = messageDisplayName(row.Kind, ord)
 		switch row.Kind {
 		case story.MessageOpeningNarration:
 			status = "Opening"
@@ -768,24 +794,28 @@ func buildMessageContextItem(next prompt.NextNarrator, part prompt.Part, tokens 
 	}
 }
 
-func messageDisplayName(kind story.MessageKind, id ident.MessageID) string {
+func messageDisplayName(kind story.MessageKind, num int) string {
 	switch kind {
 	case story.MessageOpeningNarration:
-		return fmt.Sprintf("Opening Narration (#%d)", id)
+		return fmt.Sprintf("Opening Narration (#%d)", num)
 	case story.MessageTypedInput, story.MessageImpersonateInput:
-		return fmt.Sprintf("Input (#%d)", id)
+		return fmt.Sprintf("Input (#%d)", num)
 	case story.MessageEventNarration:
-		return fmt.Sprintf("Event Narration (#%d)", id)
+		return fmt.Sprintf("Event Narration (#%d)", num)
 	case story.MessageNarration:
-		return fmt.Sprintf("Narration (#%d)", id)
+		return fmt.Sprintf("Narration (#%d)", num)
 	default:
-		return fmt.Sprintf("Message #%d", id)
+		return fmt.Sprintf("Message #%d", num)
 	}
 }
 
 func buildNotInPrompt(next prompt.NextNarrator) ContextNotInPrompt {
 	n := next.Narration
 	insp := next.Inspection
+	msgOrdinal := make(map[ident.MessageID]int, len(next.SavedRows))
+	for i, row := range next.SavedRows {
+		msgOrdinal[row.ID] = i + 1
+	}
 	inPromptLore := make(map[ident.LoreKey]bool)
 	inPromptChars := make(map[ident.CharacterID]bool)
 	for _, p := range insp.Built.Parts {
@@ -886,7 +916,7 @@ func buildNotInPrompt(next prompt.NextNarrator) ContextNotInPrompt {
 		}
 		uncoveredExcluded = append(uncoveredExcluded, ContextExcludedItem{
 			ID:     strconv.FormatInt(int64(row.ID), 10),
-			Name:   fmt.Sprintf("Message #%d (%s)", row.ID, label),
+			Name:   fmt.Sprintf("Message #%d (%s)", formatMessageOrdinal(msgOrdinal, row.ID), label),
 			Reason: "Left History space and no Memory entry covers it yet",
 			Tokens: prompt.MessageTokens(row.Text),
 			Fields: []ContextField{{Label: "Text", Value: row.Text}},
@@ -899,14 +929,17 @@ func buildNotInPrompt(next prompt.NextNarrator) ContextNotInPrompt {
 		if entry.ID != 0 {
 			id = strconv.FormatInt(int64(entry.ID), 10)
 		}
+		firstOrd := formatMessageOrdinal(msgOrdinal, entry.FirstMessageID)
+		lastOrd := formatMessageOrdinal(msgOrdinal, entry.LastMessageID)
+		rangeLabel := formatMessageRange(firstOrd, lastOrd)
 		what := strings.TrimSpace(entry.WhatHappened)
 		droppedMemExcluded = append(droppedMemExcluded, ContextExcludedItem{
 			ID:     id,
-			Name:   fmt.Sprintf("Memory entry #%d–#%d", entry.FirstMessageID, entry.LastMessageID),
+			Name:   "Memory entry " + rangeLabel,
 			Reason: "Dropped from Story memory because older entries no longer fit in Memory space",
 			Tokens: prompt.EstimateTokens(what),
 			Fields: []ContextField{
-				{Label: "Message range", Value: fmt.Sprintf("#%d–#%d", entry.FirstMessageID, entry.LastMessageID)},
+				{Label: "Message range", Value: rangeLabel},
 				{Label: "Story time", Value: entry.StoryTime},
 				{Label: "Place", Value: entry.Place},
 				{Label: "What happened", Value: what},

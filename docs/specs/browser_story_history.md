@@ -12,8 +12,8 @@ The Story history tab (`story-history`) is a read-only view beside the Game tab.
 Given a Game with Messages across Rooms, a Character present, and an Event Narration
 When the player opens the Story history tab
 Then the timeline scrubber displays Room bands and Event Narration markers
-And inline state headers show the Room name and coloured Character tags without portrait images
-And Message cards render read-only active Swipes with no per-Message Lorebook strips
+And inline state headers show the Room name, Story start on the first Message, Added Room badges, and coloured Character tags without portrait images or redundant room or cast delta text
+And Message cards render Player Input labels and read-only active Swipes with no per-Message Lorebook strips
 ```
 
 #### Scenario 2: Paging forward and backward across more than 50 Messages updates the page status and scrubber bracket

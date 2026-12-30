@@ -3,6 +3,7 @@ package views_test
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -372,5 +373,187 @@ func TestContextSentObjectiveLoreWithAndWithoutClosingTagDoesNotFalselyFlagChang
 				t.Fatalf("unchanged PartObjectiveLore iron_key falsely marked ChangedSinceCall: %+v", keyItem)
 			}
 		})
+	}
+}
+
+func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	store, err := memstore.Open(ports.Options{Shipped: memstore.SampleShipped(), Clock: clock{}.Now})
+	memstore.WantOK(t, "Open", err)
+	svc := games.New(store, clock{}, nil, nil)
+
+	g1, err := svc.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy", DisplayName: "Filler"})
+	memstore.WantOK(t, "Create g1", err)
+	addFiller := func(n int) {
+		memstore.WantOK(t, "filler", store.Update(ctx, g1, func(tx ports.GameTx) error {
+			var msgs []story.NewMessage
+			for range n {
+				msgs = append(msgs, story.NewMessage{
+					Kind:  story.MessageNarration,
+					Swipe: story.NewSwipe{Text: "filler", State: story.SwipeState{CurrentRoomID: "roof"}},
+				})
+			}
+			_, e := tx.SaveText(msgs...)
+			return e
+		}))
+	}
+	addFiller(9)
+
+	g2, err := svc.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy", DisplayName: "Target"})
+	memstore.WantOK(t, "Create g2", err)
+
+	addFiller(14)
+	var id2, id3 ident.MessageID
+	memstore.WantOK(t, "append g2 msg 2", store.Update(ctx, g2, func(tx ports.GameTx) error {
+		ids, e := tx.SaveText(story.NewMessage{
+			Kind:  story.MessageTypedInput,
+			Swipe: story.NewSwipe{Text: "Step 2: " + strings.Repeat("stone ", 160), State: story.SwipeState{CurrentRoomID: "roof"}},
+		})
+		if e != nil {
+			return e
+		}
+		id2 = ids[0]
+		return nil
+	}))
+	addFiller(14)
+	memstore.WantOK(t, "append g2 msg 3", store.Update(ctx, g2, func(tx ports.GameTx) error {
+		ids, e := tx.SaveText(story.NewMessage{
+			Kind:  story.MessageNarration,
+			Swipe: story.NewSwipe{Text: "Step 3: recent line.", State: story.SwipeState{CurrentRoomID: "roof"}},
+		})
+		if e != nil {
+			return e
+		}
+		id3 = ids[0]
+		return nil
+	}))
+
+	storyMsgs, err := store.Story(ctx, g2)
+	memstore.WantOK(t, "Story g2", err)
+	id1 := storyMsgs[0].ID
+	if id1 < 10 || id2-id1 < 10 || id3-id2 < 10 {
+		t.Fatalf("expected gapped IDs, got [%d, %d, %d]", id1, id2, id3)
+	}
+
+	cfg, err := store.Settings(ctx)
+	memstore.WantOK(t, "Settings", err)
+	cfg.Connections[0].MaxContextTokens = 4096
+	cfg.Connections[0].MaxHistoryTokens = 550
+	cfg.Connections[0].MaxOutputTokens = 200
+	memstore.WantOK(t, "SaveSettings", store.SaveSettings(ctx, cfg))
+
+	memstore.WantOK(t, "save memory entry", store.Update(ctx, g2, func(tx ports.GameTx) error {
+		_, e := tx.SaveMemoryEntries(id3, 0, []story.NewMemoryEntry{{
+			FirstMessageID: id1,
+			LastMessageID:  id2,
+			StoryTime:      "Dawn",
+			Place:          "Roof",
+			TookPart:       []string{"Amy"},
+			WhatHappened:   "Covered messages 1 and 2.",
+		}})
+		return e
+	}))
+
+	steps := jobsteps.New(store, nil, clock{}, nil, nil)
+	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
+		g2: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
+	}}
+	reader := views.NewReader(store, eng).WithNextPrompt(steps)
+
+	next, err := steps.NextNarratorPrompt(ctx, g2, "")
+	memstore.WantOK(t, "NextNarratorPrompt", err)
+
+	cleanMsgs, cleanParts := prompt.RemoveImagesWithParts(next.Inspection.Built.Messages, next.Inspection.Built.Parts)
+	spans := make([]story.PromptPartSpan, 0, len(cleanParts))
+	for _, p := range cleanParts {
+		spans = append(spans, story.PromptPartSpan{
+			Kind:         string(p.Kind),
+			Item:         p.Item,
+			Name:         p.Name,
+			MessageIndex: p.Message,
+			Length:       len(p.Text),
+			Tokens:       prompt.EstimateTokens(p.Text),
+		})
+	}
+	type wireMsg struct {
+		Role    string `json:"role"`
+		Content string `json:"content"`
+	}
+	wireMsgs := make([]wireMsg, len(cleanMsgs))
+	for i, m := range cleanMsgs {
+		wireMsgs[i] = wireMsg{Role: string(m.Role), Content: m.Text}
+	}
+	rawReq, err := json.Marshal(struct {
+		Messages []wireMsg `json:"messages"`
+	}{Messages: wireMsgs})
+	memstore.WantOK(t, "marshal rawReq", err)
+
+	llmID, err := store.RecordCall(ctx, story.LLMMessage{
+		GameID:      &g2,
+		Role:        failure.Narrator,
+		Kind:        story.CallNarration,
+		Provider:    "Mock",
+		Model:       "m1",
+		RawRequest:  rawReq,
+		PromptParts: spans,
+	})
+	memstore.WantOK(t, "RecordCall", err)
+	memstore.WantOK(t, "link swipe", store.Update(ctx, g2, func(tx ports.GameTx) error {
+		_, e := tx.SaveText(story.NewMessage{
+			Kind: story.MessageNarration,
+			Swipe: story.NewSwipe{
+				Text:         "Step 4: linked reply.",
+				State:        story.SwipeState{CurrentRoomID: "roof"},
+				LLMMessageID: &llmID,
+			},
+		})
+		return e
+	}))
+
+	sent, err := reader.ContextSent(ctx, g2, false)
+	memstore.WantOK(t, "ContextSent", err)
+
+	byKind := make(map[views.ContextSliceKind]views.ContextSlice, len(sent.Slices))
+	for _, s := range sent.Slices {
+		byKind[s.Kind] = s
+	}
+
+	var sawOpening, sawMem bool
+	for _, it := range byKind[views.SliceStoryMemory].Items {
+		if it.Kind == string(prompt.PartOpening) {
+			sawOpening = true
+			wantID := strconv.FormatInt(int64(id1), 10)
+			if it.ID != wantID {
+				t.Fatalf("Opening ID = %q, want raw ID %s", it.ID, wantID)
+			}
+			if it.Name != "Opening Narration (#1)" {
+				t.Fatalf("Sent Opening Name = %q, want %q", it.Name, "Opening Narration (#1)")
+			}
+		}
+		if it.Kind == string(prompt.PartMemoryEntry) {
+			sawMem = true
+			if it.Name != "Messages #1–#2" {
+				t.Fatalf("Sent Memory Name = %q, want %q", it.Name, "Messages #1–#2")
+			}
+		}
+	}
+	if !sawOpening || !sawMem {
+		t.Fatalf("missing Sent Story memory items: opening=%t mem=%t", sawOpening, sawMem)
+	}
+
+	var sawMsg3 bool
+	wantID3 := strconv.FormatInt(int64(id3), 10)
+	for _, it := range byKind[views.SliceMessages].Items {
+		if it.ID == wantID3 {
+			sawMsg3 = true
+			if it.Name != "Narration (#3)" {
+				t.Fatalf("Sent Message 3 Name = %q, want %q", it.Name, "Narration (#3)")
+			}
+		}
+	}
+	if !sawMsg3 {
+		t.Fatalf("expected Message %d in Sent Messages slice: %+v", id3, byKind[views.SliceMessages].Items)
 	}
 }

@@ -161,10 +161,13 @@ test("opening Story history renders scrubber, state headers with coloured tags, 
   await expect(panel.locator(".story-history-band").first()).toBeVisible();
   await expect(panel.locator(".story-history-marker-event")).toHaveCount(1);
   await expect(panel.locator(".story-history-state-header").first()).toContainText("Estate Dungeon");
+  await expect(panel.locator(".story-history-state-header").first()).toContainText("Story start");
   await expect(panel.locator(".story-history-char-tag .story-history-char-dot").first()).toBeVisible();
   await expect(panel.locator(".story-history-state-characters img")).toHaveCount(0);
   await expect(panel.locator(".lore-diff-strip")).toHaveCount(0);
   await expect(panel.locator(".story-history-msg")).toHaveCount(4);
+  await expect(panel.locator(".story-history-msg.is-input").first()).toContainText("Player Input");
+  await expect(panel).not.toContainText("Persona Input");
   await expect(panel.locator(".story-history-msg.is-event")).toContainText("The Bell");
 });
 
@@ -196,6 +199,7 @@ test("paging forward and backward across more than 50 Messages updates page stat
   await expect(panel.locator(".story-history-msg")).toHaveCount(5);
   await expect(panel.locator('.story-history-msg[data-msg-index="51"]')).toBeVisible();
   await expect(panel.locator(".story-history-state-header").first()).toContainText("Blackwood Estate");
+  await expect(panel.locator(".story-history-state-header").first()).not.toContainText("Room changed");
 
   await panel.locator(".story-history-page-prev").last().click();
 

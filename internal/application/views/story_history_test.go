@@ -232,8 +232,9 @@ func TestStoryHistoryPreRecordGameOmitsDropOffsAndCrossPageStateHeaderWorks(t *t
 		t.Fatalf("page 2 meta = %+v", p2)
 	}
 	e51 := p2.Entries[0]
-	if e51.ID != msg51 || e51.StateHeader == nil || !e51.StateHeader.RoomChanged || !e51.StateHeader.CharactersChanged ||
-		e51.StateHeader.RoomName != "Hall" || len(e51.StateHeader.Joined) != 1 || e51.StateHeader.Joined[0].ID != "bob" {
+	if e51.ID != msg51 || e51.StateHeader == nil ||
+		e51.StateHeader.RoomID != "hall" || e51.StateHeader.RoomName != "Hall" ||
+		len(e51.StateHeader.CharactersPresent) != 1 || e51.StateHeader.CharactersPresent[0].ID != "bob" {
 		t.Fatalf("entry 51 cross-page header = %+v", e51.StateHeader)
 	}
 

@@ -91,7 +91,7 @@ type contextData struct {
 	UsedTokensFmt           string
 	FreeTokensFmt           string
 	OverflowByFmt           string
-	KeptForReplyFmt         string
+	ReservedForReplyFmt     string
 	FreeFlexGrow            int
 	ReplyFlexGrow           int
 	HistorySpace            contextMeterData
@@ -147,9 +147,9 @@ func (r *Renderer) Context(v views.ContextView) (string, error) {
 	data.UsedTokensFmt = formatTokenCount(v.Window.UsedTokens)
 	data.FreeTokensFmt = formatTokenCount(v.Window.FreeTokens)
 	data.OverflowByFmt = formatTokenCount(v.Window.OverflowByTokens)
-	data.KeptForReplyFmt = formatTokenCount(v.Window.KeptForReplyTokens)
+	data.ReservedForReplyFmt = formatTokenCount(v.Window.ReservedForReplyTokens)
 	data.FreeFlexGrow = min(max(v.Window.FreeTokens, 240), 1600)
-	data.ReplyFlexGrow = min(max(v.Window.KeptForReplyTokens, 240), 950)
+	data.ReplyFlexGrow = min(max(v.Window.ReservedForReplyTokens, 240), 950)
 	data.HistorySpace = contextMeterData{
 		UsedFmt:   formatTokenCount(v.HistorySpace.UsedTokens),
 		BudgetFmt: formatTokenCount(v.HistorySpace.BudgetTokens),
