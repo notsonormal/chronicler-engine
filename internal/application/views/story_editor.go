@@ -116,6 +116,7 @@ type PlaceOptionGroup struct {
 }
 
 type StoryTrigger struct {
+	Key  ident.TriggerKey
 	Name string
 	Kind string
 	When string
@@ -409,7 +410,7 @@ func objectiveForm(entry preparedWorld, o world.Objective) *ObjectiveForm {
 			kind = "Nudge"
 		}
 		form.Triggers = append(form.Triggers, StoryTrigger{
-			Name: triggerName(tr), Kind: kind, When: triggerWhen(entry, tr), Ends: tr.Key == o.DoneBy, Text: triggerText(tr),
+			Key: tr.Key, Name: triggerName(tr), Kind: kind, When: triggerWhen(entry, tr), Ends: tr.Key == o.DoneBy, Text: triggerText(tr),
 		})
 	}
 	return form

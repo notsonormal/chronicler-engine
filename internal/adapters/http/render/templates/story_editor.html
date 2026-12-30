@@ -85,7 +85,10 @@
 </form>{{end}}
 <div class="form-group"><h3>Events and Nudges</h3>
 {{if .Triggers}}<span class="form-field-hint">An Event is a scene that the narrator writes. A Nudge is a hint to the narrator.</span>{{end}}
-{{range .Triggers}}<div class="story-trigger"><b><i class="story-mark story-mark-{{.Kind}}" aria-hidden="true"></i>{{.Name}}</b><span>{{.Kind}} · {{.When}}{{if .Ends}} · ends this Objective{{end}}</span>{{if .Text}}<p>{{.Text}}</p>{{end}}</div>{{else}}<p class="muted">None.</p>{{end}}
+{{range .Triggers}}<details class="story-trigger" id="story-trigger-{{.Key}}" data-keep="open">
+<summary><b><i class="story-mark story-mark-{{.Kind}}" aria-hidden="true"></i>{{.Name}}</b><span>{{.Kind}} · {{.When}}{{if .Ends}} · ends this Objective{{end}}</span></summary>
+<p>{{.Text}}</p>
+</details>{{else}}<p class="muted">None.</p>{{end}}
 </div>
 <div class="story-form-actions">
 <button type="button" class="btn-cyan" id="story-next" hx-get="{{.NewURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">New Objective next to this</button>
