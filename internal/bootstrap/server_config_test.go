@@ -197,8 +197,6 @@ func TestTwoServersRunFromTwoServerConfigsWithSeparateWorldsAndImages(t *testing
 	t.Parallel()
 	shippedMockDir := mockData(t)
 
-	// Extra private folder holding only a private World, Character, World Persona, and image
-	// (no settings.json, no prompt_presets/).
 	privatePNG := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0}
 	privateDir := writePrivateObsidianKeepDir(t, privatePNG)
 
@@ -392,7 +390,7 @@ func TestLoadServerConfigValidationErrors(t *testing.T) {
 		{"unknown_field", `{"unknown_field": 1}`, []string{"unknown_field"}},
 		{"null_field", `{"address": null}`, []string{"address", "null"}},
 		{"empty_address", `{"address": "   "}`, []string{"address"}},
-		{"unsupported_storage_mode", `{"storage_mode": "browser"}`, []string{"storage_mode", "browser"}},
+		{"unsupported_storage_mode", `{"storage_mode": "redis"}`, []string{"storage_mode", "redis"}},
 		{"empty_storage_mode", `{"storage_mode": ""}`, []string{"storage_mode"}},
 		{"empty_database", `{"database": ""}`, []string{"database"}},
 		{"memory_database", `{"database": ":memory:"}`, []string{"database", ":memory:"}},
@@ -402,6 +400,8 @@ func TestLoadServerConfigValidationErrors(t *testing.T) {
 		{"secret_password", `{"password": "hunter2"}`, []string{"password", "environment"}},
 		{"secret_token", `{"token": "tok"}`, []string{"token", "environment"}},
 		{"secret_field", `{"secret": "shh"}`, []string{"secret", "environment"}},
+		{"secret_auth", `{"auth": "yes"}`, []string{"auth", "environment"}},
+		{"secret_auth_token", `{"auth_token": "tok"}`, []string{"auth_token", "environment"}},
 		{"nested_secret", `{"provider": {"openrouter_api_key": "sk-test"}}`, []string{"openrouter_api_key", "environment"}},
 	}
 	for _, tc := range cases {
@@ -446,6 +446,19 @@ func TestLoadServerConfigStorePromptsDefaultAndOverride(t *testing.T) {
 	if cfgDisabled.StorePrompts == nil || *cfgDisabled.StorePrompts {
 		t.Fatalf("disabled StorePrompts = %v, want false", cfgDisabled.StorePrompts)
 	}
+
+	browser := filepath.Join(dir, "browser.json")
+	writeJSONFile(t, browser, map[string]any{"storage_mode": "browser", "store_prompts": true})
+	cfgBrowser, err := bootstrap.LoadServerConfig(browser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfgBrowser.StorageMode != bootstrap.StorageBrowser {
+		t.Fatalf("browser StorageMode = %q, want %q", cfgBrowser.StorageMode, bootstrap.StorageBrowser)
+	}
+	if cfgBrowser.StorePrompts == nil || *cfgBrowser.StorePrompts {
+		t.Fatalf("browser StorePrompts = %v, want false (forced)", cfgBrowser.StorePrompts)
+	}
 }
 
 func TestBuildRejectsUnsupportedStorageModeAndBadDataDirs(t *testing.T) {
@@ -453,11 +466,11 @@ func TestBuildRejectsUnsupportedStorageModeAndBadDataDirs(t *testing.T) {
 	ctx := context.Background()
 
 	badMode := config(t)
-	badMode.StorageMode = "browser"
+	badMode.StorageMode = "redis"
 	if app, err := bootstrap.Build(ctx, badMode); err == nil {
 		_ = app.Close()
 		t.Fatal("want error for unsupported StorageMode")
-	} else if !strings.Contains(err.Error(), "browser") {
+	} else if !strings.Contains(err.Error(), "redis") {
 		t.Errorf("error %q lacks mode name", err)
 	}
 

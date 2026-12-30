@@ -11,7 +11,7 @@ import (
 
 type StoreRule struct {
 	Name   string
-	Pkg    string // from the module root, with slashes
+	Pkg    string
 	Type   string
 	Writes []string
 	Other  []string
@@ -28,7 +28,7 @@ type WritePlace struct {
 var storeRules = []StoreRule{
 	{
 		Name: "ports.Store", Pkg: "internal/application/ports", Type: "Store",
-		Writes: []string{"Update", "SetActiveGame", "CreateGame", "ResetGame", "DeleteGame"},
+		Writes: []string{"Update", "SetActiveGame", "CreateGame", "ResetGame", "DeleteGame", "ImportGame"},
 		Other: []string{
 			"Close", "Worlds", "World", "CreateWorld", "SaveWorld", "SaveTriggers", "ImportWorld", "DeleteWorld",
 			"Characters", "Character", "SaveCharacter", "DeleteCharacter",
@@ -39,7 +39,7 @@ var storeRules = []StoreRule{
 			"Story", "StoryWindow", "StoryOutline", "ActiveSwipeStates", "Dock", "RewriteChats", "MemoryEntries", "CardChanges", "HistoryCuts", "PlayerChanges",
 			"RecordCall", "LLMMessage", "ListLLMMessages", "ListAllLLMMessages", "NewestPerRole", "PruneLLMMessages", "PurgeLLMPrompts",
 			"PutImage", "Image", "DeleteImage", "ListImageHashes",
-			"GameRecords",
+			"GameRecords", "GameFileRecords",
 		},
 	},
 	{
@@ -56,6 +56,8 @@ var writePlaces = []WritePlace{
 		Methods: []string{"Update"}}, // card-overlay edits save via Update
 	{Store: "ports.Store", File: "internal/application/games/games.go", Function: "Create",
 		Methods: []string{"CreateGame"}}, // it runs inside HoldGameCreate, under the lock of the engine
+	{Store: "ports.Store", File: "internal/application/games/game_file.go", Function: "commitPreparedGameImport",
+		Methods: []string{"ImportGame"}}, // it runs inside HoldGameCreate, under the lock of the engine
 	{Store: "ports.Store", File: "internal/application/games/games.go", Function: "Boot",
 		Methods: []string{"SetActiveGame"}}, // it runs before the server answers requests
 	{Store: "jobspec.Store", File: "internal/application/jobs/",

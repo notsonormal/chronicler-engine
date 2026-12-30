@@ -117,7 +117,9 @@ func (r *Reader) pending(ctx context.Context, id ident.GameID, msgs []story.Mess
 	return r.engine.Pending(ctx, id)
 }
 
-type Header struct{ Line string }
+type Header struct {
+	Line string
+}
 
 // Returns a fallback line instead of failing so the rest of the screen still loads.
 func (r *Reader) Header(ctx context.Context, game *ident.GameID, missing bool) Header {
@@ -149,7 +151,7 @@ type Entry struct {
 	ID               ident.MessageID
 	Time             string
 	LogType          string
-	Text             string // Markdown source
+	Text             string
 	ShowsImages      bool
 	RoomHeader       string
 	EventHeader      string
@@ -401,10 +403,10 @@ func (r *Reader) Status(ctx context.Context, id ident.GameID) Status {
 type SendMode int
 
 const (
-	SendIdle     SendMode = iota
-	SendStop              // a Job holds Send: the Stop button alone
-	SendBoth              // a tail runs after Send freed: Send + Stop
-	SendAutoplay          // an Autoplay run holds the Game: disabled Send
+	SendIdle SendMode = iota
+	SendStop
+	SendBoth
+	SendAutoplay
 )
 
 func (r *Reader) SendMode(ctx context.Context, id ident.GameID) SendMode {
@@ -474,8 +476,7 @@ func (r *Reader) RoleHealthAll(ctx context.Context) ([]RoleHealth, error) {
 	return all, nil
 }
 
-// Empty while no Role's newest call failed. When one failed, it lists every Role, so the
-// Details show the healthy ones too.
+// Lists every Role when any failed so Details show healthy Roles too.
 func (r *Reader) FailureBanner(ctx context.Context) ([]RoleHealth, error) {
 	all, err := r.RoleHealthAll(ctx)
 	if err != nil {

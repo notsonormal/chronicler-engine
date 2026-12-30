@@ -18,6 +18,7 @@ var (
 	ErrSchemaTooNew        = errors.New("database schema version is newer than this binary")
 	ErrDatabaseLocked      = errors.New("database file is already locked")
 	ErrPersonaMismatch     = errors.New("persona cannot play in the selected world")
+	ErrStorageLimit        = errtext.ErrStorageLimit
 )
 
 type ReadError struct {

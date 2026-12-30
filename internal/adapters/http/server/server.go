@@ -110,8 +110,9 @@ func New(deps Deps) *Server {
 			mux.HandleFunc(other+" "+entry.Pattern, s.methodNotAllowed(entry.Words))
 		}
 	}
+	handler := httpkit.StampPosts(deps.Ledger, httpkit.RefuseCrossSite(mux))
 	return &Server{
-		Handler: s.observeRequests(httpkit.StampPosts(deps.Ledger, httpkit.RefuseCrossSite(mux))),
+		Handler: s.observeRequests(handler),
 		Routes:  routes,
 	}
 }
@@ -231,6 +232,13 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request, name string) {
 	tag, _ := etag.(string)
 	w.Header().Set("ETag", tag)
 	http.ServeContent(w, r, name, s.modified, bytes.NewReader(content))
+}
+
+func (s *server) health(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte("ok\n"))
 }
 
 func (s *server) changes(w http.ResponseWriter, _ *http.Request) {

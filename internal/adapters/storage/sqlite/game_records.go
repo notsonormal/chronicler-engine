@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"errors"
+	"sort"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -55,6 +56,74 @@ func (l *ledgerStore) GameRecords(ctx context.Context, id ident.GameID) (ports.G
 			}
 			rec.Presets = append(rec.Presets, p)
 		}
+		return rec, nil
+	})
+}
+
+func (l *ledgerStore) GameFileRecords(ctx context.Context, id ident.GameID) (ports.GameFileRecords, error) {
+	return view(ctx, l.db, func(q queryer) (rec ports.GameFileRecords, err error) {
+		if rec.Game, err = loadGame(ctx, q, id); err != nil {
+			return rec, err
+		}
+		if rec.World, err = l.cat.worldQ(ctx, q, rec.Game.WorldKey); err != nil {
+			return rec, err
+		}
+		persona, err := l.cat.personaQ(ctx, q, rec.Game.PersonaKey)
+		if err != nil {
+			return rec, err
+		}
+		if rec.Characters, err = l.cat.charactersQ(ctx, q, rec.Game.WorldKey); err != nil {
+			return rec, &ports.ReadError{Record: failure.RecordCharacter, Err: err}
+		}
+		allPersonas, err := l.cat.personasQ(ctx, q)
+		if err != nil {
+			return rec, &ports.ReadError{Record: failure.RecordPersona, Err: err}
+		}
+		for _, p := range allPersonas {
+			if p.WorldKey == rec.Game.WorldKey {
+				rec.WorldPersonas = append(rec.WorldPersonas, p)
+			}
+		}
+		if persona.WorldKey == "" || persona.WorldKey != rec.Game.WorldKey {
+			rec.FreePersona = &persona
+		}
+		if rec.Dock, err = loadDock(ctx, q, id); err != nil {
+			return rec, err
+		}
+		if rec.Story, err = loadStory(ctx, q, id); err != nil {
+			return rec, err
+		}
+		if rec.RewriteChats, err = loadAllChats(ctx, q, id); err != nil {
+			return rec, err
+		}
+		if rec.MemoryEntries, err = loadMemory(ctx, q, id, false); err != nil {
+			return rec, err
+		}
+		if rec.CardChanges, err = loadCards(ctx, q, id, false); err != nil {
+			return rec, err
+		}
+		if rec.HistoryCuts, err = loadHistoryCuts(ctx, q, id, false); err != nil {
+			return rec, err
+		}
+		if rec.PlayerChanges, err = loadPlayerChanges(ctx, q, id); err != nil {
+			return rec, err
+		}
+		seenPresets := map[ident.PresetID]bool{}
+		for _, slot := range rec.Game.Settings.Presets.Slots() {
+			if slot.ID == "" || seenPresets[slot.ID] {
+				continue
+			}
+			seenPresets[slot.ID] = true
+			p, err := l.cat.presetQ(ctx, q, slot.ID)
+			if errors.Is(err, errtext.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return rec, err
+			}
+			rec.Presets = append(rec.Presets, p)
+		}
+		sort.Slice(rec.Presets, func(i, j int) bool { return rec.Presets[i].ID < rec.Presets[j].ID })
 		return rec, nil
 	})
 }

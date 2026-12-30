@@ -116,16 +116,45 @@
 
 .game-actions {
     display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
     gap: var(--spacing-sm);
     flex-shrink: 0;
+}
+
+.games-new-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-sm);
 }
 
 .active-game-info {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: var(--spacing-sm);
     flex: 1;
     min-width: 0;
+}
+
+@media (max-width: 600px) {
+    .active-game-info {
+        flex: 1 1 100%;
+    }
+
+    .game-item .game-name {
+        flex: 1 1 100%;
+    }
+
+    .world-badge,
+    .persona-badge,
+    .run-badge {
+        margin-left: 0;
+    }
+
+    .game-actions {
+        flex: 1 1 100%;
+    }
 }
 
 .active-game-info .game-name {

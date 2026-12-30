@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -80,6 +82,12 @@ func newFullApp(t *testing.T, opts ...harness.Option) fullApp {
 		}}),
 	); err != nil {
 		t.Fatal(err)
+	}
+	// The export of a Game reads the images of its World.
+	for _, image := range []string{"tower.png", "ann.png", "hall.png"} {
+		if err := os.WriteFile(filepath.Join(a.DataDirs[0], "images", image), testPNGBytes, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	enableRoomChange(t, a.App)
 	a.Model.Queue("narration", mock.Reply{Text: "You look."})

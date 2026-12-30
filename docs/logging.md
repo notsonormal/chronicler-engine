@@ -53,7 +53,10 @@ To inspect full prompts, raw model answers, or engine state, use the LLM Message
 | `ERROR` | `harper-ls check failed` | `restarts`, `err` |
 | `INFO` | `loaded .env` | `path` |
 | `WARN` | `could not load .env` | `path`, `error` |
-| `INFO` | `serving` | `addr`, `game` |
+| `INFO` | `serving` | `addr`, `game` (SQLite mode) or `storage_mode` (browser mode) |
 | `ERROR` | `the engine stopped` | `error` |
+| `WARN` | `visitor capacity reached` | `active_visitors` |
+| `INFO` | `evicted idle visitors` | `count`, `active_visitors` |
+| `ERROR` | `failed to start visitor engine` | `error` |
 
 Normal `200` and `404` HTTP responses are not logged. Text-check store read errors are also logged at `ERROR`.

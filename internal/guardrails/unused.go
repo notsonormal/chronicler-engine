@@ -21,15 +21,13 @@ import (
 var testOnlyPackages = []string{"internal/guardrails", "internal/promptproof", "internal/scenarios", "internal/testkit"}
 
 var KeptForTests = map[string]string{
-	"internal/adapters/llm/mock.Model.Queued":   "the mock model is a double, and only the browser tests run it inside the product",
-	"internal/adapters/llm/mock.Model.Requests": "the mock model is a double, and only the browser tests run it inside the product",
-	"internal/adapters/llm/mock.Model.Unused":   "the mock model is a double, and only the browser tests run it inside the product",
-	"internal/adapters/llm/mock.Model.Started":  "the mock model is a double, and only the browser tests run it inside the product",
+	"internal/adapters/llm/mock.Model.Queued":                 "the mock model is a double, and only the browser tests run it inside the product",
+	"internal/adapters/llm/mock.Model.Requests":               "the mock model is a double, and only the browser tests run it inside the product",
+	"internal/adapters/llm/mock.Model.Started":                "the mock model is a double, and only the browser tests run it inside the product",
+	"internal/adapters/storage/memstore.SetLegacyGamePresets": "models a pre-existing Game referencing deleted presets in in-memory store tests",
+	"internal/adapters/llm/mock.Model.Unused":                 "the mock model is a double, and only the browser tests run it inside the product",
 }
 
-// A method of a reached type also counts as reached when it answers a reached method of an interface
-// of this module, when it answers any interface of another module, when a generic function asks for
-// it, or when a template that can hold its type names it.
 func UnusedCode(root string) (map[string]string, error) {
 	p, err := loadProduct(root)
 	if err != nil {
@@ -59,7 +57,6 @@ func (p *product) unusedCode() map[string]string {
 	for _, pkg := range p.packages {
 		path := strings.TrimPrefix(pkg.Path(), p.module+"/")
 		report := func(o types.Object, name string) {
-			// A constant holds no behaviour.
 			if _, isConst := o.(*types.Const); isConst || reached[o] {
 				return
 			}
@@ -167,7 +164,6 @@ func loadProduct(root string) (*product, error) {
 	return p, nil
 }
 
-// A nil through is a call that no product code shows.
 type call struct {
 	of      types.Object
 	through types.Object
@@ -212,8 +208,6 @@ func (p *product) reach(calls []call) map[types.Object]bool {
 	return reached
 }
 
-// The objects of the main and init functions and of a blank variable are under nil: they run
-// without a caller.
 func (p *product) names() map[types.Object][]types.Object {
 	names := map[types.Object][]types.Object{}
 	note := func(n ast.Node, by ...types.Object) {
@@ -332,7 +326,7 @@ func (p *product) interfaces() []*types.Interface {
 	for pkg := range importedTransitively(p.packages...) {
 		declares(pkg.Scope())
 	}
-	for _, tv := range p.info.Types { // the ones without a name
+	for _, tv := range p.info.Types {
 		if i, ok := tv.Type.(*types.Interface); ok && tv.IsType() {
 			out = append(out, i)
 		}
@@ -342,7 +336,6 @@ func (p *product) interfaces() []*types.Interface {
 
 var templateName = regexp.MustCompile(`\.([A-Z]\w*)`)
 
-// A template can hold the types of the package its file lies in and of the packages it imports.
 func (p *product) templateCalls() []call {
 	var calls []call
 	for _, pkg := range p.packages {

@@ -38,7 +38,6 @@ function writeUrlGame(id) {
       window.history.replaceState(window.history.state, "", next);
     }
   } catch (e) {
-    // Ignore history restrictions in synthetic environments.
   }
 }
 
@@ -645,8 +644,7 @@ function leaveSection(section) {
   fireScreenEvent("screen:cleared", { parts: cleared });
 }
 
-// Every tab names its Game via X-Chronicler-Game so the server acts on that tab's
-// Game, and a draft names the Game shown when editing began.
+// Acts on this tab's Game across tabs, and pins a draft to the Game shown when editing began.
 function draftOfRequest(element) {
   return element.closest("[data-draft-game]");
 }

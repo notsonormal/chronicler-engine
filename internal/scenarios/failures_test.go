@@ -133,6 +133,11 @@ var postRequests = map[string]struct {
 	"/prompt-presets/{id}/delete":       {send: postPreset("/delete", nil)},
 	"/prompt-presets/{id}/duplicate":    {send: postPreset("/duplicate", nil)},
 	"/worlds":                           {send: post("/worlds", worldFormValues("third", "Third"))},
+	"/games/import": {send: func(a fullApp) *httptest.ResponseRecorder {
+		other := newFullApp(a.T)
+		exported := other.Get("/games/" + other.Game.String() + "/export")
+		return a.Do(buildGameImportRequest(a.T, "game.zip", exported.Body.Bytes(), true))
+	}},
 	"/worlds/import": {send: func(a fullApp) *httptest.ResponseRecorder {
 		exported := newFullApp(a.T).Get("/worlds/spare/export")
 		return a.Do(buildWorldImportRequest(a.T, "spare.zip", exported.Body.Bytes(), true))
@@ -385,7 +390,7 @@ func TestEveryFailedModelCallOfAJobIsTold(t *testing.T) {
 func TestEveryFailedReadOfAPartOrADialogIsTold(t *testing.T) {
 	t.Parallel()
 	a := openWithLog(newFullApp, nil)(t)
-	requests := []screenRequest{{http.MethodGet, "/"}, {http.MethodGet, "/worlds/spare/export"}}
+	requests := []screenRequest{{http.MethodGet, "/"}, {http.MethodGet, "/worlds/spare/export"}, {http.MethodGet, "/games/" + a.Game.String() + "/export"}}
 	for _, name := range render.KnownParts {
 		requests = append(requests, screenRequest{http.MethodGet, a.partURI(name)})
 	}

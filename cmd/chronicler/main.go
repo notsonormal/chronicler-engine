@@ -19,8 +19,7 @@ func main() { os.Exit(run()) }
 
 // run is main without the exit, so that its deferred calls run.
 func run() int {
-	// Load `.env` from the working folder or a parent, without overriding a variable that is
-	// already set. Before flags and export: defaults and CHRONICLER_EXTRA_DATA_DIRS read the environment.
+	// Load .env before export and flag parsing because defaults and CHRONICLER_EXTRA_DATA_DIRS read the environment.
 	cwd, _ := os.Getwd()
 	exe, _ := os.Executable()
 	dotenvPath, dotenvErr := bootstrap.LoadDotenv(cwd, exe, os.LookupEnv, os.Setenv)
@@ -80,20 +79,22 @@ func parseServerFlags(args []string, lookupEnv func(string) (string, bool), stde
 	}
 
 	var (
-		configPath  string
-		addrFlag    = defaults.Addr
-		dataFlag    = defaults.DataDirs[0]
-		dbFlag      = defaults.DBPath
-		worldFlag   = defaults.World
-		personaFlag = defaults.Persona
-		mockFlag    = mockScript
-		logLevelRaw string
+		configPath      string
+		addrFlag        = defaults.Addr
+		storageModeFlag = string(defaults.StorageMode)
+		dataFlag        = defaults.DataDirs[0]
+		dbFlag          = defaults.DBPath
+		worldFlag       = defaults.World
+		personaFlag     = defaults.Persona
+		mockFlag        = mockScript
+		logLevelRaw     string
 	)
 
 	fs := flag.NewFlagSet("chronicler", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&configPath, "config", "", "JSON Server config file")
 	fs.StringVar(&addrFlag, "addr", addrFlag, "address to listen on")
+	fs.StringVar(&storageModeFlag, "storage-mode", storageModeFlag, "storage backend (sqlite or browser)")
 	fs.StringVar(&dataFlag, "data", dataFlag, "folder of the authored data and the images")
 	fs.StringVar(&dbFlag, "db", dbFlag, "SQLite file")
 	fs.StringVar(&worldFlag, "world", worldFlag, "key of the World to start on; empty opens the last Game, or a new Game in death_flag")
@@ -127,6 +128,9 @@ func parseServerFlags(args []string, lookupEnv func(string) (string, bool), stde
 	}
 	if visited["addr"] {
 		cfg.Addr = addrFlag
+	}
+	if visited["storage-mode"] {
+		cfg.StorageMode = bootstrap.StorageMode(strings.TrimSpace(storageModeFlag))
 	}
 	if visited["data"] {
 		cfg.DataDirs = []string{dataFlag}

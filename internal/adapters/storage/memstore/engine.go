@@ -13,7 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// Monotonic ID counters, rolled back atomically on failed Update calls.
+// Rolled back atomically on failed Update calls.
 type idSeqs struct {
 	Game       ident.GameID
 	Msg        ident.MessageID
@@ -39,6 +39,7 @@ type gameRec struct {
 	Cards         []story.CardChange
 	HistoryCuts   []story.HistoryCutRecord
 	PlayerChanges []story.PlayerChange
+	bytes         int64
 }
 
 func cloneGameRec(g *gameRec) *gameRec {
@@ -75,6 +76,7 @@ func cloneGameRec(g *gameRec) *gameRec {
 		Cards:         cards,
 		HistoryCuts:   cuts,
 		PlayerChanges: playerChanges,
+		bytes:         g.bytes,
 	}
 }
 
@@ -187,32 +189,30 @@ func (e *playEngine) ListAllGameIDs() []ident.GameID {
 }
 
 // The World must carry its Characters.
-func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
-	gid, err := e.InsertGame(g, w, per)
+func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona, checkLimit func(int64) error) (ident.GameID, int64, error) {
+	gid, sz, err := e.InsertGame(g, w, per, checkLimit)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	e.ActiveID = gid
 	e.HasActive = true
-	return gid, nil
+	return gid, sz, nil
 }
 
-func (e *playEngine) InsertGame(g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
+func (e *playEngine) InsertGame(g story.Game, w world.World, per world.Persona, checkLimit func(int64) error) (ident.GameID, int64, error) {
 	for _, existing := range e.Games {
 		if existing.Game.Name == g.Name {
-			return 0, fmt.Errorf("%w: game name %q", errtext.ErrDuplicateName, g.Name)
+			return 0, 0, fmt.Errorf("%w: game name %q", errtext.ErrDuplicateName, g.Name)
 		}
 	}
 	now := e.Now()
-	e.Seqs.Game++
-	gid := e.Seqs.Game
+	gid := e.Seqs.Game + 1
 	g.ID = gid
 	g.CreatedAt = now
 	g.UpdatedAt = now
 	g.Failure = nil
 
-	e.Seqs.Msg++
-	mid := e.Seqs.Msg
+	mid := e.Seqs.Msg + 1
 	opening, active := story.NewOpening(w, per.Name)
 	swipes := make([]story.Swipe, len(opening))
 	for i, sw := range opening {
@@ -226,13 +226,22 @@ func (e *playEngine) InsertGame(g story.Game, w world.World, per world.Persona) 
 		ActiveSwipeIndex: active,
 		Swipes:           swipes,
 	}
-	e.Games[gid] = &gameRec{
+	rec := &gameRec{
 		Game:     cloneGame(g),
 		Dock:     story.Dock{},
 		Messages: []story.Message{msg},
 		Chats:    map[chatKey]story.RewriteChat{},
 	}
-	return gid, nil
+	rec.bytes = gameRecBytes(rec)
+	if checkLimit != nil {
+		if err := checkLimit(rec.bytes); err != nil {
+			return 0, 0, err
+		}
+	}
+	e.Seqs.Game = gid
+	e.Seqs.Msg = mid
+	e.Games[gid] = rec
+	return gid, rec.bytes, nil
 }
 
 func (e *playEngine) DeleteGame(id ident.GameID) (bool, error) {

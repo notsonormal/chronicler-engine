@@ -49,6 +49,7 @@ type Deps struct {
 	DataDirs    []string
 	// Nil defaults to true.
 	StorePrompts *bool
+	Renderer     *render.Renderer
 }
 
 type App struct {
@@ -119,7 +120,10 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		Log:         log,
 		HoldRun:     deps.HoldRun,
 	})
-	gameService := games.New(store, clock, engine, log)
+	gameService := games.New(store, clock, engine, log).WithGameFiles(
+		datafiles.GameFileCodec{},
+		datafiles.NewStaticImageReader(deps.DataDirs),
+	)
 	if deps.GameLifeObserver != nil {
 		engine.SetGameLifeObserver(deps.GameLifeObserver)
 	}
@@ -141,10 +145,14 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		WithEnv(env).
 		WithHistorySpace(steps).
 		WithForceStopStoringPrompts(forceStopStoringPrompts)
-	renderer, err := render.New()
-	if err != nil {
-		engine.Close()
-		return nil, err
+	renderer := deps.Renderer
+	if renderer == nil {
+		var err error
+		renderer, err = render.New()
+		if err != nil {
+			engine.Close()
+			return nil, err
+		}
 	}
 	handler := server.New(server.Deps{
 		Ledger:             ledger,
