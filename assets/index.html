@@ -138,6 +138,12 @@
         <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
       </button>
     </div>
+    <div id="browser-save-notice" class="notice browser-save-notice" role="alert" hidden>
+      <div class="notice-report" data-error-slot="browser-save-notice" data-browser-save-report></div>
+      <button type="button" class="notice-close" data-close-browser-save-notice aria-label="Close the browser storage notice">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+    </div>
     <div class="tab-bar" role="tablist" aria-label="Dashboard sections">
       <button class="tab active" role="tab" id="tab-game" aria-controls="game-tab" aria-selected="true" data-tab="game">Game</button>
       <button class="tab" role="tab" id="tab-context" aria-controls="context-tab" aria-selected="false" data-tab="context">Context</button>
@@ -392,6 +398,7 @@
     <!-- The markup of the server's `error_disclosure`, which `dashboard-errors.js` clones. A guardrail compares the two, and no whitespace may sit between the tags. -->
     <template id="error-disclosure"><div class="error-disclosure"><span class="error-disclosure-message"><span class="error-disclosure-text"></span></span><button type="button" class="error-details-toggle" aria-expanded="false" data-keep="aria-expanded">Details</button><div class="error-detail-popover" hidden data-keep="hidden style"><pre class="error-detail-raw"></pre></div></div></template>
     <script src="/assets/dashboard-errors.js"></script>
+    <script src="/assets/dashboard-browser-save.js"></script>
     <script src="/assets/dashboard-screen.js"></script>
     <script src="/assets/dashboard-saves.js"></script>
     <script src="/assets/dashboard-action-area.js"></script>

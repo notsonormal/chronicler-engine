@@ -524,6 +524,10 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   }
 }
 
+function browserSaveRequest(url, options) {
+  return fetch(url, { cache: "no-store", ...(options || {}) });
+}
+
 async function runAsk() {
   const answer = await readGoodAnswer("GET /changes", (signal) =>
     fetch("/changes", { cache: "no-store", signal: signal }),
@@ -536,11 +540,27 @@ async function runAsk() {
     showScreenException("GET /changes", "could not be read", error);
     return;
   }
+  if (stamp.browser_storage && typeof beforeBrowserScreenLoad === "function") {
+    const pre = await beforeBrowserScreenLoad(stamp, browserSaveRequest);
+    if (pre && pre.server) {
+      stamp.server = pre.server;
+      if (typeof pre.revision === "number") stamp.revision = pre.revision;
+    }
+    if (pre && pre.restored) {
+      forgetScreenStamp();
+    }
+  }
   if (stamp.server + ":" + stamp.revision === screenRoot.dataset.revision) {
     clearScreenError();
+    if (stamp.browser_storage && typeof afterBrowserScreenChange === "function") {
+      await afterBrowserScreenChange(stamp, browserSaveRequest);
+    }
     return;
   }
   await loadScreen();
+  if (stamp.browser_storage && typeof afterBrowserScreenChange === "function") {
+    await afterBrowserScreenChange(stamp, browserSaveRequest);
+  }
 }
 
 let askChain = Promise.resolve();

@@ -21,6 +21,19 @@ function focusInto(root) {
   return focusFirstIn(root, FOCUSABLE_FIELD) || focusFirstIn(root, FOCUSABLE);
 }
 
+function openEditDialogWithTemplate(template, opener) {
+  if (!editDialog || !editDialogBody || !template || !template.content) return false;
+  dialogOpenerId = opener && opener.id ? opener.id : "";
+  editDialogBody.replaceChildren(template.content.cloneNode(true));
+  if (!editDialog.open) {
+    editDialog.showModal();
+    editDialog.scrollTop = 0;
+  }
+  renderDialogStatus();
+  focusInto(editDialogBody);
+  return true;
+}
+
 // A load can replace the opener node, but the server renders the same id on the
 // control that replaces it.
 let dialogOpenerId = "";

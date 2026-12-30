@@ -298,6 +298,40 @@ body {
     color: var(--color-accent-ok);
 }
 
+.connection-key-note,
+.connection-browser-key-note {
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+    margin: 4px 0 0;
+    line-height: 1.5;
+}
+
+.browser-save-status {
+    color: var(--color-accent-ok);
+    font-size: var(--font-size-small);
+}
+
+.browser-save-status[data-state="unavailable"] {
+    color: var(--color-accent-orange);
+}
+
+.browser-save-status[data-state="error"] {
+    color: var(--color-accent-red);
+}
+
+.browser-storage-dialog .card-details {
+    font-size: var(--font-size-small);
+    color: var(--color-text-muted);
+    margin-bottom: var(--spacing-sm);
+    line-height: 1.5;
+}
+
+.browser-storage-dialog .form-actions {
+    display: flex;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-sm);
+}
+
 .location {
     color: var(--color-accent-ok);
 }
@@ -2062,6 +2096,28 @@ button.image-container.character-portrait:hover img {
 .notice-close:hover {
     border-color: var(--color-accent-cyan);
     color: var(--color-accent-cyan);
+}
+
+.browser-save-notice {
+    border-bottom: 1px solid var(--color-border);
+}
+
+.browser-save-notice--info {
+    background: var(--color-tint-ok);
+    border-bottom-color: var(--color-tint-ok-edge);
+    color: var(--color-accent-ok);
+}
+
+.browser-save-notice--warn {
+    background: var(--color-tint-orange);
+    border-bottom-color: var(--color-tint-orange-edge);
+    color: var(--color-accent-orange);
+}
+
+.browser-save-notice--error {
+    background: var(--color-tint-red);
+    border-bottom-color: var(--color-accent-red);
+    color: var(--color-accent-red);
 }
 
 .edit-dialog-status:empty {
