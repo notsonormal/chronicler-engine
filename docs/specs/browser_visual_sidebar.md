@@ -281,3 +281,13 @@ Then the map draws the Region as one box to the west of the Travel Room
 And an arrow points from the current Room to the Travel Room
 And a dashed arrow points from there to the Region
 ```
+
+#### Scenario 25: An empty column between Room columns is narrower than a Room
+
+```gherkin
+Given a World whose current Region has Rooms with multi-word names in two adjacent Room columns and another Room column beyond one empty column
+When the dashboard is loaded at a desktop window
+Then the map draws one empty column between occupied columns
+And the empty column is wider than the gap between columns
+And the empty column is narrower than every Room column
+```

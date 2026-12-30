@@ -140,6 +140,35 @@ function prepareGridMap(dir: string): void {
   writeFileSync(worldPath, JSON.stringify(world));
 }
 
+/** Conflicting exits and a hidden Room make the layout keep one empty column. */
+function prepareEmptyColumnMap(dir: string): void {
+  const mapPath = join(dir, "worlds/redmist_estate/map.json");
+  const map = JSON.parse(readFileSync(mapPath, "utf8"));
+  const room = (id: string, name: string, exits: Record<string, string>, hidden = false) => ({
+    id,
+    name,
+    description: name,
+    exits,
+    navigation_description: "",
+    items: [],
+    image_path: "",
+    ...(hidden ? { hidden: true } : {}),
+  });
+  const rooms = [
+    room("gap_0", "The Glass Atrium", {}),
+    room("gap_1", "The Marble Hall", { west: "gap_0" }),
+    room("gap_2", "The Hidden Stair", { east: "gap_4", west: "gap_1" }, true),
+    room("gap_3", "The Old Library", { up: "gap_1" }),
+    room("gap_4", "The Quiet Study", { east: "gap_1" }),
+  ];
+  map.overworld.regions = [{ id: "reg_gap", name: "Gap Hall", rooms }];
+  writeFileSync(mapPath, JSON.stringify(map));
+  const worldPath = join(dir, "worlds/redmist_estate/world.json");
+  const world = JSON.parse(readFileSync(worldPath, "utf8"));
+  world.scenarios[0].starting_room_id = "gap_0";
+  writeFileSync(worldPath, JSON.stringify(world));
+}
+
 /** Without a Room to travel from, a highlighted place stays in the line below the map. */
 function removeTravelRooms(dir: string): void {
   const path = join(dir, "worlds/the_pk_girl/map.json");
@@ -997,4 +1026,57 @@ test("arrows lead from the current Room to the next area, which is an exit of th
   expect(down.top).toBeGreaterThanOrEqual(drawn.center.bottom - 1);
   expect(Math.abs(west.left - drawn.bridge.right)).toBeLessThan(2);
   expect(west.right).toBeLessThanOrEqual(drawn.lot.left + 1);
+});
+
+// [docs/specs/browser_visual_sidebar.md] SCENARIO: 25
+test("an empty column between Room columns is narrower than a Room", needsLayout, async ({ page, launch }) => {
+  const engine = await launch({}, { prepareData: prepareEmptyColumnMap });
+  await openWithGame(page, engine, "redmist_estate", "julian");
+
+  const geometry = await page.evaluate(() => {
+    const rooms = Array.from(document.querySelectorAll<HTMLElement>(".room-map-room"));
+    const marks = Array.from(document.querySelectorAll<SVGGraphicsElement>(".room-map-svg .room-box-mark"));
+    const columns = new Map<number, { x: number; width: number }>();
+    rooms.forEach((room, index) => {
+      const mark = marks[index];
+      columns.set(Number(room.dataset.column), {
+        x: Number(mark.getAttribute("x")),
+        width: Number(mark.getAttribute("width")),
+      });
+    });
+    const minCol = Math.min(...columns.keys());
+    const maxCol = Math.max(...columns.keys());
+    const empty: number[] = [];
+    for (let col = minCol; col <= maxCol; col += 1) {
+      if (!columns.has(col)) empty.push(col);
+    }
+    const emptyCount = empty.length;
+    if (emptyCount !== 1) return { emptyCount, gap: 0, emptyWidth: 0, roomWidths: [] };
+    const emptyCol = empty[0];
+    const left = columns.get(emptyCol - 1);
+    const right = columns.get(emptyCol + 1);
+    if (!left || !right) return { emptyCount, gap: 0, emptyWidth: 0, roomWidths: [] };
+    let adjacent: [number, number] | null = null;
+    for (let col = minCol; col < maxCol; col += 1) {
+      if (columns.has(col) && columns.has(col + 1)) {
+        adjacent = [col, col + 1];
+        break;
+      }
+    }
+    if (!adjacent) return { emptyCount, gap: 0, emptyWidth: 0, roomWidths: [] };
+    const a = columns.get(adjacent[0])!;
+    const b = columns.get(adjacent[1])!;
+    const gap = b.x - (a.x + a.width);
+    return {
+      emptyCount,
+      gap,
+      emptyWidth: right.x - (left.x + left.width) - 2 * gap,
+      roomWidths: Array.from(columns.values()).map((column) => column.width),
+    };
+  });
+
+  expect(geometry.emptyCount).toBe(1);
+  expect(geometry.gap).toBeGreaterThan(0);
+  expect(geometry.emptyWidth).toBeGreaterThan(geometry.gap);
+  expect(geometry.emptyWidth).toBeLessThan(Math.min(...geometry.roomWidths) - 1);
 });
