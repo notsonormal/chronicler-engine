@@ -600,8 +600,7 @@ test("a load that appends an entry follows the log's bottom", needsLayout, async
   expect((await readScroll(page)).newestInView, "the appended entry is in view").toBe(true);
 });
 
-// The label of an event header is hidden text that lies outside the flow. It must lie inside
-// the log, or the page grows by the log's length and scrolls.
+// Event header labels use off-flow hidden text that grows the page if not contained inside the log.
 // [docs/specs/browser_story_log.md] SCENARIO: 15
 test("a load that appends an event Narration follows the log's bottom and does not make the page scroll", needsLayout, async ({ page, launch }) => {
   const road = Array.from({ length: 40 }, (_, i) => `Turn ${i + 1} of the road.`).join("\n\n");
@@ -738,13 +737,43 @@ test("a successful delete keeps keyboard focus in the log", async ({ page, launc
   await expect(page.locator(`${ENTRIES} .edit-btn`).last()).toBeFocused();
 });
 
+// [docs/specs/browser_story_log.md] SCENARIO: 17
+test("a successful delete keeps keyboard focus in the log without leaving the bottom", needsLayout, async ({ page, launch }) => {
+  const tallInput = Array.from({ length: 45 }, (_, i) => `Surviving paragraph ${i + 1} of the player input.`).join("\n\n");
+  const engine = await launch({
+    narration: [{ text: "Short entry to remove." }, { text: "Follow-up narration." }],
+  });
+  await openDashboard(page, engine);
+
+  await postExternalAction(page, engine.url, tallInput);
+  await expect(page.locator(ENTRIES)).toHaveCount(3);
+  await expect(page.locator("#story-log")).toContainText("Short entry to remove.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  await waitForLoadedImages(page);
+  await scrollStoryLogAndSettle(page, "bottom");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "the test starts at the bottom").toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await acceptDialogs(page);
+  const deleteBtn = page.locator(`${ENTRIES} .delete-btn`).last();
+  await deleteBtn.focus();
+  await deleteBtn.click();
+
+  await expect(page.locator(ENTRIES)).toHaveCount(2);
+  await expect(page.locator(`${ENTRIES} .edit-btn`).last()).toBeFocused();
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "the log stays at its bottom").toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await postExternalAction(page, engine.url, "next move");
+  await expect(page.locator("#story-log")).toContainText("Follow-up narration.");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "the log still follows new narration").toBeLessThanOrEqual(8);
+});
+
 // [docs/specs/browser_story_log.md] SCENARIO: 18
 test("the first load swap leaves the log at its bottom", needsLayout, async ({ page, launch }) => {
   const engine = await launch();
-  // The scenario is about the swap, so no image arrives to grow the log after it. A log whose
-  // images arrive in one burst can end short of its bottom (a defect of the dashboard, filed
-  // apart from this scenario): that is not what this scenario claims. A held request leaves
-  // the image at zero height, matching a text-only log.
+  // Hold image requests at zero height to isolate the swap itself from post-swap image growth.
   await page.route("**/data/images/**", () => {});
   await openDashboard(page, engine);
 
@@ -1012,15 +1041,6 @@ test("a picture that arrives after the swap keeps a bottom-pinned log at its bot
   expect((await readScroll(page)).newestInView).toBe(true);
 });
 
-const LONGER_LAST_ENTRY_TEXT =
-  "The tavern door swings shut behind you, and the cold of the pass comes with it. " +
-  "The innkeeper looks up from the same clean spot on the bar and says nothing, and the " +
-  "card player folds his hand as though he had lost on purpose. Above the village the bell " +
-  "rings once more, and this time every lamp in the room leans with it.\n\n" +
-  "The floorboards creak beneath your boots as you cross to the shuttered window and peer " +
-  "out at the empty street. Frost has settled along every sill, and a lantern swings from " +
-  "its iron hook at the corner of the square without anyone standing beneath it.";
-
 // [docs/specs/browser_story_log.md] SCENARIO: 22
 test("a picture that arrives after the swap leaves an unpinned log alone", needsLayout, async ({ page, launch }) => {
   const engine = await launch({}, { prepareData: prepareSingleOpeningPicture });
@@ -1042,22 +1062,11 @@ test("a picture that arrives after the swap leaves an unpinned log alone", needs
     expect(after.bottomGap).toBeGreaterThan(8);
   };
 
-  const editOpeningText = async (text: string) => {
-    const game = await gameOf(page);
-    const saved = await page.request.post(engine.url + "/history/1", {
-      form: { text },
-      headers: { "X-Chronicler-Game": game },
-    });
-    expect(saved.ok()).toBe(true);
-  };
-
   await heldImage.start();
   heldImage.setHeaderOverride({ "Cache-Control": "no-store" });
   await openDashboard(page, engine);
   await waitForPendingSlowImage(page);
   await waitForLogBottom(page);
-  const shortOpening = (await page.locator("#entry-1").getAttribute("data-raw-text")) ?? "";
-  expect(shortOpening).toContain("data/images/death_flag/game.png");
 
   await scrollStoryLogAndSettle(page, 0);
   const scrolledUp = await readScroll(page);
@@ -1071,42 +1080,18 @@ test("a picture that arrives after the swap leaves an unpinned log alone", needs
   await waitForLogBottom(page);
   const followed = await readScroll(page);
 
-  const longOpening = shortOpening.replace(
-    "![Game](data/images/death_flag/game.png)",
-    `${LONGER_LAST_ENTRY_TEXT}\n\n![Game](data/images/death_flag/game.png)`,
-  );
-  await editOpeningText(longOpening);
-  await expect(page.locator("#entry-1 .text")).toContainText("The floorboards creak beneath your boots");
-
-  const grown = await readScroll(page);
-  expect(grown.entries).toBe(followed.entries);
-  expect(grown.bottomGap).toBeGreaterThan(8);
-  expect(grown.scrollTop).toBe(followed.scrollTop);
-  await assertUnpinnedAfterImage(grown.scrollTop, true);
-
-  await editOpeningText(shortOpening);
-  await expect(page.locator("#entry-1 .text")).not.toContainText("The floorboards creak beneath your boots");
-  await heldImage.start();
-  heldImage.setHeaderOverride({ "Cache-Control": "no-store" });
-  await loadFirstScreenOfGame(page);
-  await waitForPendingSlowImage(page);
-  await waitForLogBottom(page);
-  const followed2 = await readScroll(page);
-
-  await editOpeningText(longOpening);
-  await expect(page.locator("#entry-1 .text")).toContainText("The floorboards creak beneath your boots");
-
   await scrollStoryLogAndSettle(page, 0);
   expect((await readScroll(page)).scrollTop).toBe(0);
-  await scrollStoryLogAndSettle(page, followed2.scrollTop);
-  const returned = await readScroll(page);
-  expect(returned.scrollTop).toBe(followed2.scrollTop);
-  expect(returned.bottomGap).toBeGreaterThan(8);
-  await assertUnpinnedAfterImage(returned.scrollTop, true);
-
-  await sendAction(page, "look around");
+  await postExternalAction(page, engine.url, "look around");
   await expect(page.locator(ENTRIES)).toHaveCount(3);
   await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  await scrollStoryLogAndSettle(page, followed.scrollTop);
+  const returned = await readScroll(page);
+  expect(returned.scrollTop).toBe(followed.scrollTop);
+  expect(returned.bottomGap).toBeGreaterThan(8);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+  await assertUnpinnedAfterImage(returned.scrollTop, false);
 
   await heldImage.start();
   heldImage.setHeaderOverride({ "Cache-Control": "no-store" });
@@ -1275,8 +1260,6 @@ test("a scrolled-up log keeps the text the player reads still while pictures loa
     "the opening pins the log to its bottom",
   ).toBe(true);
 
-  // The wheel makes the player's own scroll, which unpins the log and hands the position to the
-  // browser's anchoring.
   const box = (await page.locator("#story-log").boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, -1200);
@@ -1306,4 +1289,502 @@ test("a scrolled-up log keeps the text the player reads still while pictures loa
     Math.abs(linesAfter[0].top - linesBefore[0].top),
     `the text the player reads stays where it was: ${linesBefore[0].text}`,
   ).toBeLessThanOrEqual(2);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 26
+test("a pinned log follows a longer Retry, Swipe switch, and saved edit, and follows the next Narration", needsLayout, async ({ page, launch }) => {
+  const road = Array.from({ length: 30 }, (_, i) => `Step ${i + 1} of the road.`).join("\n\n");
+  const longSwipe = Array.from({ length: 40 }, (_, i) => `Longer swipe paragraph ${i + 1}.`).join("\n\n");
+  const engine = await launch({
+    narration: [
+      { text: road },
+      { text: "Short first narration." },
+      { text: longSwipe },
+      { text: "Short third swipe." },
+      { text: "Follow-up after in-place growth." },
+    ],
+  });
+  await openDashboard(page, engine);
+  await sendAction(page, "walk the road");
+  await expect(page.locator("#story-log")).toContainText("Step 30 of the road.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  await sendAction(page, "listen");
+  await expect(page.locator("#story-log")).toContainText("Short first narration.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await waitForLoadedImages(page);
+  await scrollStoryLogAndSettle(page, "bottom");
+  await expect.poll(async () => (await readScroll(page)).bottomGap).toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.locator('#story-log .swipe-btn[title="Retry"]').click();
+  await expect(page.locator("#story-log .swipe-counter")).toHaveText("2 / 2");
+  await expect(page.locator("#story-log")).toContainText("Longer swipe paragraph 40.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "longer Retry follows bottom").toBeLessThanOrEqual(8);
+  expect((await readScroll(page)).newestInView).toBe(true);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.locator('#story-log .swipe-btn[title="Retry"]').click();
+  await expect(page.locator("#story-log .swipe-counter")).toHaveText("3 / 3");
+  await expect(page.locator("#story-log")).toContainText("Short third swipe.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await expect.poll(async () => (await readScroll(page)).bottomGap).toBeLessThanOrEqual(8);
+
+  await page.locator('#story-log .swipe-btn[title="Previous swipe"]').click();
+  await expect(page.locator("#story-log .swipe-counter")).toHaveText("2 / 3");
+  await expect(page.locator("#story-log")).toContainText("Longer swipe paragraph 40.");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "longer Swipe switch follows bottom").toBeLessThanOrEqual(8);
+  expect((await readScroll(page)).newestInView).toBe(true);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.locator(`${ENTRIES} .edit-btn`).last().evaluate((btn: HTMLElement) => btn.click());
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  const longEdit = Array.from({ length: 50 }, (_, i) => `Edited paragraph ${i + 1} of the message.`).join("\n\n");
+  await page.locator("#edit-textarea").fill(longEdit);
+  await page.locator("#edit-textarea").press("Control+Enter");
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  await expect(page.locator("#story-log")).toContainText("Edited paragraph 50 of the message.");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "saved longer edit follows bottom").toBeLessThanOrEqual(8);
+  expect((await readScroll(page)).newestInView).toBe(true);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await postExternalAction(page, engine.url, "continue onward");
+  await expect(page.locator("#story-log")).toContainText("Follow-up after in-place growth.");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "next Narration follows bottom").toBeLessThanOrEqual(8);
+  expect((await readScroll(page)).newestInView).toBe(true);
+});
+
+function prepareRepeatingEventTrigger(dataDir: string): void {
+  writeFileSync(
+    join(dataDir, "worlds/death_flag/triggers.json"),
+    JSON.stringify([{ key: "gate", repeat: true, narration: { name: "The gate opens", narration_prompt: "The gate opens." } }]),
+  );
+}
+
+// [docs/specs/browser_story_log.md] SCENARIO: 26
+test("a pinned log follows a Retrigger event Narration and stays pinned for the next Narration", needsLayout, async ({ page, launch }) => {
+  const road = Array.from({ length: 30 }, (_, i) => `Step ${i + 1} of the road.`).join("\n\n");
+  const longEvent = Array.from({ length: 40 }, (_, i) => `Retriggered paragraph ${i + 1} of the event.`).join("\n\n");
+  const engine = await launch(
+    {
+      narration: [
+        { text: road },
+        { text: "First gate event." },
+        { text: "Short narration before failed event." },
+        { status: 500, body: "event narration failed" },
+        { text: longEvent },
+        { text: "After Retrigger." },
+      ],
+    },
+    { prepareData: prepareRepeatingEventTrigger },
+  );
+  await openDashboard(page, engine);
+  await sendAction(page, "walk the road");
+  await expect(page.locator("#story-log")).toContainText("First gate event.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  await sendAction(page, "open the gate");
+  await expect(page.locator("#story-log")).toContainText("Short narration before failed event.");
+  await expect(page.locator("#status-display")).toContainText("The language model could not be reached.");
+  await expect(page.locator(`${ENTRIES} .retrigger-btn`).last()).toBeVisible();
+  await waitForLoadedImages(page);
+  await scrollStoryLogAndSettle(page, "bottom");
+  await expect.poll(async () => (await readScroll(page)).bottomGap).toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.locator(`${ENTRIES} .retrigger-btn`).last().click();
+  await expect(page.locator("#story-log")).toContainText("Retriggered paragraph 40 of the event.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "Retrigger event Narration follows bottom").toBeLessThanOrEqual(8);
+  expect((await readScroll(page)).newestInView).toBe(true);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await postExternalAction(page, engine.url, "step through");
+  await expect(page.locator("#story-log")).toContainText("After Retrigger.");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "next Narration follows bottom").toBeLessThanOrEqual(8);
+  expect((await readScroll(page)).newestInView).toBe(true);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 27
+test("a pinned log keeps its bottom when the viewport narrows and follows the next Narration", needsLayout, async ({ page, launch }) => {
+  const longLine = "Long line of story text that wraps across many more lines when the viewport narrows to mobile width.";
+  const road = Array.from({ length: 24 }, (_, i) => `Step ${i + 1}: ${longLine}`).join("\n\n");
+  const engine = await launch({
+    narration: [{ text: road }, { text: "Narration after narrowing." }],
+  });
+  await page.setViewportSize({ width: 768, height: 720 });
+  await openDashboard(page, engine);
+  await sendAction(page, "walk");
+  await expect(page.locator("#story-log")).toContainText("Step 24:");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await waitForLoadedImages(page);
+  await scrollStoryLogAndSettle(page, "bottom");
+  await expect.poll(async () => (await readScroll(page)).bottomGap).toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  const before = await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    return { clientWidth: log.clientWidth, scrollHeight: log.scrollHeight };
+  });
+
+  await page.setViewportSize({ width: 375, height: 720 });
+  await waitTwoFrames(page);
+
+  const after = await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    return { clientWidth: log.clientWidth, scrollHeight: log.scrollHeight };
+  });
+  expect(after.clientWidth).toBeLessThan(before.clientWidth);
+  expect(after.scrollHeight).toBeGreaterThan(before.scrollHeight);
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "narrowed log stays at bottom").toBeLessThanOrEqual(8);
+  expect((await readScroll(page)).newestInView).toBe(true);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await postExternalAction(page, engine.url, "keep going");
+  await expect(page.locator("#story-log")).toContainText("Narration after narrowing.");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "next Narration follows bottom").toBeLessThanOrEqual(8);
+  expect((await readScroll(page)).newestInView).toBe(true);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 27
+test("cancelling an edit on a long last Message keeps a pinned log at its bottom and focuses Edit", needsLayout, async ({ page, launch }) => {
+  const longLast = Array.from({ length: 50 }, (_, i) => `Long paragraph ${i + 1} of the last message.`).join("\n\n");
+  const engine = await launch({
+    narration: [{ text: longLast }, { text: "Narration after cancel." }],
+  });
+  await openDashboard(page, engine);
+  await sendAction(page, "look");
+  await expect(page.locator("#story-log")).toContainText("Long paragraph 50 of the last message.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await waitForLoadedImages(page);
+  await scrollStoryLogAndSettle(page, "bottom");
+  await expect.poll(async () => (await readScroll(page)).bottomGap).toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  const original = await page.locator(`${ENTRIES} .text`).last().innerText();
+  await page.locator(`${ENTRIES} .edit-btn`).last().evaluate((btn: HTMLElement) => btn.click());
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  await page.locator("#edit-textarea").fill("Abandoned draft.");
+  await page.locator("#edit-textarea").press("Escape");
+
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  expect(await page.locator(`${ENTRIES} .text`).last().innerText()).toBe(original);
+  await expect(page.locator(`${ENTRIES} .edit-btn`).last()).toBeFocused();
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "Escape stays at bottom").toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.locator(`${ENTRIES} .edit-btn`).last().click();
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  await scrollStoryLogAndSettle(page, "bottom");
+  await page.locator("[data-editing] .cancel-btn").click();
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  await expect(page.locator(`${ENTRIES} .edit-btn`).last()).toBeFocused();
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "Cancel stays at bottom").toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await postExternalAction(page, engine.url, "step forward");
+  await expect(page.locator("#story-log")).toContainText("Narration after cancel.");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "next Narration follows bottom").toBeLessThanOrEqual(8);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 28
+test("a scrolled-up log keeps its reading position across resize, edits, swipes, and deletes", needsLayout, async ({ page, launch }) => {
+  const longLine = "Long line of story text that wraps across many lines when the viewport narrows.";
+  const road = Array.from({ length: 24 }, (_, i) => `Step ${i + 1}: ${longLine}`).join("\n\n");
+  const longRetry = Array.from({ length: 40 }, (_, i) => `Long retry paragraph ${i + 1}.`).join("\n\n");
+  const engine = await launch({
+    narration: [
+      { text: road },
+      { text: "Initial short reply." },
+      { text: longRetry },
+      { text: "Shorter second retry." },
+      { text: "Entry to delete." },
+    ],
+  });
+  await page.setViewportSize({ width: 768, height: 720 });
+  await openDashboard(page, engine);
+  await sendAction(page, "walk");
+  await expect(page.locator("#story-log")).toContainText("Step 24:");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  await sendAction(page, "listen");
+  await expect(page.locator("#story-log")).toContainText("Initial short reply.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await waitForLoadedImages(page);
+
+  await scrollStoryLogAndSettle(page, "bottom");
+  const box = (await page.locator("#story-log").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -1400);
+  await waitTwoFrames(page);
+  await expect.poll(async () => (await readScroll(page)).bottomGap).toBeGreaterThan(100);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+
+  const linesBefore = await markVisibleText(page);
+  expect(linesBefore.length).toBeGreaterThan(0);
+
+  await page.setViewportSize({ width: 375, height: 720 });
+  await waitTwoFrames(page);
+  const linesAfter = await readMarkedText(page);
+  expect(Math.abs(linesAfter[0].top - linesBefore[0].top)).toBeLessThanOrEqual(2);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.setViewportSize({ width: 768, height: 720 });
+  await waitTwoFrames(page);
+  const editVisibleTop = await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    const entry = log.querySelectorAll(".log-entry[data-id]")[1] as HTMLElement;
+    log.scrollTop = Math.max(0, entry.offsetTop - 20);
+    return log.scrollTop;
+  });
+  await waitTwoFrames(page);
+  expect((await readScroll(page)).bottomGap).toBeGreaterThan(100);
+
+  await page.locator(`${ENTRIES} .edit-btn`).nth(1).click();
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  await page.locator("#edit-textarea").fill("Abandoned with Escape while scrolled up.");
+  await page.locator("#edit-textarea").press("Escape");
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  await waitTwoFrames(page);
+  expect((await readScroll(page)).scrollTop).toBe(editVisibleTop);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.locator(`${ENTRIES} .edit-btn`).nth(1).click();
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  await page.locator("#edit-textarea").fill("Abandoned with Cancel while scrolled up.");
+  await page.locator("[data-editing] .cancel-btn").click();
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  await waitTwoFrames(page);
+  expect((await readScroll(page)).scrollTop).toBe(editVisibleTop);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.locator(`${ENTRIES} .edit-btn`).nth(1).click();
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  const longEdit = Array.from({ length: 40 }, (_, i) => `Saved long edit ${i + 1}.`).join("\n\n");
+  await page.locator("#edit-textarea").fill(longEdit);
+  await page.locator("#edit-textarea").press("Control+Enter");
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  await expect(page.locator("#story-log")).toContainText("Saved long edit 40.");
+  await waitTwoFrames(page);
+  expect((await readScroll(page)).scrollTop).toBe(editVisibleTop);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+
+  await scrollStoryLogAndSettle(page, 120);
+  expect((await readScroll(page)).scrollTop).toBe(120);
+
+  await page.locator('#story-log .swipe-btn[title="Retry"]').evaluate((btn: HTMLElement) => btn.click());
+  await expect(page.locator("#story-log .swipe-counter")).toHaveText("2 / 2");
+  await expect(page.locator("#story-log")).toContainText("Long retry paragraph 40.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await waitTwoFrames(page);
+  expect((await readScroll(page)).scrollTop).toBe(120);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.locator('#story-log .swipe-btn[title="Retry"]').evaluate((btn: HTMLElement) => btn.click());
+  await expect(page.locator("#story-log .swipe-counter")).toHaveText("3 / 3");
+  await expect(page.locator("#story-log")).toContainText("Shorter second retry.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await page.locator('#story-log .swipe-btn[title="Previous swipe"]').evaluate((btn: HTMLElement) => btn.click());
+  await expect(page.locator("#story-log .swipe-counter")).toHaveText("2 / 3");
+  await expect(page.locator("#story-log")).toContainText("Long retry paragraph 40.");
+  await waitTwoFrames(page);
+  expect((await readScroll(page)).scrollTop).toBe(120);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    const entries = log.querySelectorAll(".log-entry[data-id]");
+    const last = entries[entries.length - 1] as HTMLElement;
+    log.scrollTop = Math.max(0, last.offsetTop - 120);
+  });
+  await waitTwoFrames(page);
+  expect((await readScroll(page)).bottomGap).toBeGreaterThan(100);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.locator(`${ENTRIES} .edit-btn`).last().click();
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  const longerLastEdit = Array.from({ length: 50 }, (_, i) => `Saved last edit ${i + 1}.`).join("\n\n");
+  await page.locator("#edit-textarea").fill(longerLastEdit);
+  const beforeSaveTop = (await readScroll(page)).scrollTop;
+  expect((await readScroll(page)).bottomGap).toBeGreaterThan(8);
+  await page.locator("#edit-textarea").press("Control+Enter");
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  await expect(page.locator("#story-log")).toContainText("Saved last edit 50.");
+  await waitTwoFrames(page);
+  expect((await readScroll(page)).scrollTop).toBe(beforeSaveTop);
+  expect((await readScroll(page)).bottomGap).toBeGreaterThan(100);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+
+  await scrollStoryLogAndSettle(page, 120);
+  expect((await readScroll(page)).scrollTop).toBe(120);
+
+  await postExternalAction(page, engine.url, "extra step");
+  await expect(page.locator("#story-log")).toContainText("Entry to delete.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  const countBeforeDelete = await page.locator(ENTRIES).count();
+
+  await acceptDialogs(page);
+  await page.locator(`${ENTRIES} .delete-btn`).last().evaluate((btn: HTMLElement) => btn.click());
+  await expect(page.locator(ENTRIES)).toHaveCount(countBeforeDelete - 1);
+  await waitTwoFrames(page);
+  const afterDelete = await readScroll(page);
+  expect(afterDelete.overflows).toBe(true);
+  expect(afterDelete.scrollTop).toBe(120);
+  expect(afterDelete.bottomGap).toBeGreaterThan(100);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 28
+test("a scrolled-up log keeps its reading position across a Retrigger event Narration", needsLayout, async ({ page, launch }) => {
+  const road = Array.from({ length: 30 }, (_, i) => `Step ${i + 1} of the road.`).join("\n\n");
+  const longEvent = Array.from({ length: 40 }, (_, i) => `Retriggered paragraph ${i + 1}.`).join("\n\n");
+  const engine = await launch(
+    {
+      narration: [
+        { text: road },
+        { status: 500, body: "event narration failed" },
+        { text: longEvent },
+      ],
+    },
+    { prepareData: prepareEventTrigger },
+  );
+  await openDashboard(page, engine);
+  await sendAction(page, "open the gate");
+  await expect(page.locator("#story-log")).toContainText("Step 30 of the road.");
+  await expect(page.locator("#status-display")).toContainText("The language model could not be reached.");
+  await expect(page.locator(`${ENTRIES} .retrigger-btn`).last()).toBeVisible();
+  await waitForLoadedImages(page);
+
+  await scrollStoryLogAndSettle(page, 120);
+  expect((await readScroll(page)).bottomGap).toBeGreaterThan(100);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.locator(`${ENTRIES} .retrigger-btn`).last().evaluate((btn: HTMLElement) => btn.click());
+  await expect(page.locator("#story-log")).toContainText("Retriggered paragraph 40.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await waitTwoFrames(page);
+  const after = await readScroll(page);
+  expect(after.scrollTop).toBe(120);
+  expect(after.bottomGap).toBeGreaterThan(100);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 28
+test("scrolling up while editing unpins the log across Cancel and Save", needsLayout, async ({ page, launch }) => {
+  const longLast = Array.from({ length: 30 }, (_, i) => `Step ${i + 1} of the last narration.`).join("\n\n");
+  const engine = await launch({
+    narration: [{ text: longLast }],
+  });
+  await openDashboard(page, engine);
+  await sendAction(page, "walk");
+  await expect(page.locator("#story-log")).toContainText("Step 30 of the last narration.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await waitForLoadedImages(page);
+
+  const wheelUp = async (deltaY: number) => {
+    const box = (await page.locator("#story-log").boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, deltaY);
+    await waitTwoFrames(page);
+  };
+
+  await page.locator(`${ENTRIES} .edit-btn`).last().evaluate((btn: HTMLElement) => btn.click());
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  await scrollStoryLogAndSettle(page, "bottom");
+  await expect.poll(async () => (await readScroll(page)).bottomGap).toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await wheelUp(-180);
+  const scrolledDuringCancel = await readScroll(page);
+  expect(scrolledDuringCancel.bottomGap).toBeGreaterThan(100);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.locator("[data-editing] .cancel-btn").click();
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  await waitTwoFrames(page);
+  expect((await readScroll(page)).scrollTop).toBe(scrolledDuringCancel.scrollTop);
+  expect((await readScroll(page)).bottomGap).toBeGreaterThan(100);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.locator(`${ENTRIES} .edit-btn`).last().evaluate((btn: HTMLElement) => btn.click());
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  await scrollStoryLogAndSettle(page, "bottom");
+  await expect.poll(async () => (await readScroll(page)).bottomGap).toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await wheelUp(-180);
+  const scrolledDuringSave = await readScroll(page);
+  expect(scrolledDuringSave.bottomGap).toBeGreaterThan(100);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+
+  const longEdit = Array.from({ length: 40 }, (_, i) => `Saved paragraph ${i + 1}.`).join("\n\n");
+  await page.locator("#edit-textarea").evaluate((ta: HTMLTextAreaElement, value: string) => {
+    ta.value = value;
+  }, longEdit);
+  await page.locator("[data-editing] .save-btn").click();
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  await expect(page.locator("#story-log")).toContainText("Saved paragraph 40.");
+  await waitTwoFrames(page);
+  expect((await readScroll(page)).scrollTop).toBe(scrolledDuringSave.scrollTop);
+  expect((await readScroll(page)).bottomGap).toBeGreaterThan(100);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 27
+test("scrolling to the bottom while editing re-pins the log across Cancel and Save", needsLayout, async ({ page, launch }) => {
+  const road = Array.from({ length: 30 }, (_, i) => `Step ${i + 1} of the road.`).join("\n\n");
+  const engine = await launch({
+    narration: [{ text: road }, { text: "Short last narration." }],
+  });
+  await openDashboard(page, engine);
+  await sendAction(page, "walk");
+  await expect(page.locator("#story-log")).toContainText("Step 30 of the road.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+
+  await sendAction(page, "listen");
+  await expect(page.locator("#story-log")).toContainText("Short last narration.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await waitForLoadedImages(page);
+
+  const scrollToEntryTwo = async () => {
+    await page.evaluate(() => {
+      const log = document.getElementById("story-log")!;
+      const entry = log.querySelectorAll(".log-entry[data-id]")[1] as HTMLElement;
+      log.scrollTop = Math.max(0, entry.offsetTop - 20);
+    });
+    await waitTwoFrames(page);
+    expect((await readScroll(page)).bottomGap).toBeGreaterThan(100);
+    await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+  };
+
+  await scrollToEntryTwo();
+  await page.locator(`${ENTRIES} .edit-btn`).nth(1).click();
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  expect((await readScroll(page)).bottomGap).toBeGreaterThan(100);
+  await expect(page.locator("#story-log")).not.toHaveAttribute("data-pinned-to-bottom", "");
+
+  await scrollStoryLogAndSettle(page, "bottom");
+  await expect.poll(async () => (await readScroll(page)).bottomGap).toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.locator("[data-editing] .cancel-btn").click();
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "Cancel keeps pinned bottom").toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await scrollToEntryTwo();
+  await page.locator(`${ENTRIES} .edit-btn`).nth(1).click();
+  await expect(page.locator("#edit-textarea")).toBeVisible();
+  const longEdit = Array.from({ length: 40 }, (_, i) => `Re-pinned edit ${i + 1}.`).join("\n\n");
+  await page.locator("#edit-textarea").fill(longEdit);
+  await scrollStoryLogAndSettle(page, "bottom");
+  await expect.poll(async () => (await readScroll(page)).bottomGap).toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+
+  await page.locator("#edit-textarea").press("Control+Enter");
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  await expect(page.locator("#story-log")).toContainText("Re-pinned edit 40.");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "Save follows re-pinned bottom").toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
 });

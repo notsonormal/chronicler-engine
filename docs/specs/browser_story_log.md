@@ -179,14 +179,16 @@ Then #story-log keeps the scroll position it had
 And the bottom of the appended entry stays below the fold
 ```
 
-#### Scenario 17: A successful delete keeps keyboard focus in the log
+#### Scenario 17: A successful delete keeps keyboard focus in the log without leaving the bottom
 
 ```gherkin
-Given a story log with more than one .log-entry rendered
+Given a story log whose content overflows its container, with more than one .log-entry rendered
+And #story-log is scrolled to its bottom
 And the last entry's Delete control has keyboard focus
 When the client confirms the delete and the delete succeeds
 Then the deleted entry is gone from the log
 And the entry that is now last holds keyboard focus on its Edit control
+And #story-log stays scrolled to its bottom and carries data-pinned-to-bottom
 ```
 
 #### Scenario 18: The first load swap leaves the log at its bottom
@@ -240,7 +242,7 @@ And the Message that holds the picture is in view
 ```gherkin
 Given a story log whose content overflows its container
 And the first load of a Game shows its opening Narration, which holds a picture that the browser is still fetching
-When #story-log is scrolled away from its bottom, holds an entry in edit, grew the last entry without adding one, or returned to where an earlier follow stopped before the picture arrives
+When the player scrolls #story-log away from its bottom, opens an entry in edit, or scrolls back to where an earlier follow stopped before the picture arrives
 Then #story-log keeps the scroll position it had
 And the picture stays below the fold, and any entry in edit stays in edit
 ```
@@ -280,4 +282,42 @@ When the player scrolls the log up with the wheel, so its bottom is below the fo
 And the pictures above the viewport load
 Then #story-log no longer carries data-pinned-to-bottom
 And the text line the player reads at the top of the viewport stays where it was
+```
+
+#### Scenario 26: A pinned log follows a longer last Message and stays pinned for the next Narration
+
+```gherkin
+Given a story log whose content overflows its container
+And #story-log is scrolled to its bottom
+When the last Message grows in place through a longer Retry, a Swipe switch, or a saved edit, or a Retrigger appends a longer event Narration
+Then #story-log is scrolled to its bottom and carries data-pinned-to-bottom
+And the end of the last Message is in view
+When a new Narration arrives next
+Then #story-log follows to its bottom
+```
+
+#### Scenario 27: A pinned log keeps its bottom when the viewport narrows or an edit is cancelled
+
+```gherkin
+Given a story log whose content overflows its container
+And #story-log is scrolled to its bottom
+When the viewport narrows from 768 px to 375 px wide
+Then #story-log stays scrolled to its bottom and carries data-pinned-to-bottom
+When a new Narration arrives next
+Then #story-log follows to its bottom
+
+Given a story log whose content overflows its container and whose last Message is taller than the viewport
+And #story-log is scrolled to its bottom with edit mode open on the last Message
+When the player cancels the edit with Escape or Cancel
+Then #story-log stays scrolled to its bottom and carries data-pinned-to-bottom
+And the last entry's Edit control has focus without scrolling away from the bottom
+```
+
+#### Scenario 28: A scrolled-up log keeps its reading position across resize, edits, swipes, retriggers, and deletes
+
+```gherkin
+Given a story log whose content overflows its container
+And #story-log is scrolled away from its bottom
+When the viewport narrows from 768 px to 375 px wide, or the player saves or cancels an edit, retries the last Message, switches to another Swipe, runs Retrigger, or deletes the last Message while the log still overflows
+Then #story-log keeps its reading position and does not carry data-pinned-to-bottom
 ```
