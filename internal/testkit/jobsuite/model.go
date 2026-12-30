@@ -37,8 +37,8 @@ func Boom() Answer { return Answer{Panic: "boom in the model call"} }
 type Plan struct {
 	Game jobspec.GameID
 	Hold bool
-	// A held call goes on waiting when its context ends; its answer is the late answer of a
-	// stopped Job (R29).
+	// When set, a held call goes on waiting after its context ends; its answer is then the late
+	// answer of a stopped Job (R29).
 	IgnoreCancel bool
 	Answer       *Answer
 }

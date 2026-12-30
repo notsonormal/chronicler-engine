@@ -2,7 +2,8 @@
 // only wiring names the package that implements it.
 //
 // A design is a package with `func New(Deps) Engine`. It meets the requirements R1 to R43 of
-// the spec of the Job, the busy state and the failure line (models/d1/spec.md).
+// the spec of the Job, the busy state and the failure line (models/d1/spec.md). This package holds
+// interfaces, plain data and constants; keep logic out of it.
 //
 // # What a design decides
 //

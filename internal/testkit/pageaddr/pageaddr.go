@@ -109,7 +109,7 @@ var (
 )
 
 // A template value that is one action comes whole from Go code: only an answer shows it, and
-// CheckAnswer reads that. It reports a problem when it finds no address to read.
+// CheckAnswer reads that. CheckFiles reports a problem when it finds no address to read.
 func (r Routes) CheckFiles(files pages.Files) []string {
 	var out []string
 	inMarkup, inScripts := 0, 0
@@ -146,7 +146,7 @@ func (r Routes) CheckFiles(files pages.Files) []string {
 }
 
 // An action that starts a segment fills a wildcard of the route: no route has a `0` segment.
-// Other text is left out, since it may add a query that an answer shows.
+// An action after other text is left out, since it may add a query: an answer shows what it adds.
 func fill(value string) string {
 	return templateAction.ReplaceAllString(segmentAction.ReplaceAllString(value, "/0"), "")
 }

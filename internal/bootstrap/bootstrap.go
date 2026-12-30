@@ -36,7 +36,7 @@ type Config struct {
 	DBPath  string
 	World   string
 	Persona string
-	// Nil reads the process's.
+	// Nil reads the process environment.
 	Env calls.Env
 	// MockScript is the script file of the Mock provider. Empty gives the mock its default
 	// answers. When set, Run also opens the test control listener (see mockControl).

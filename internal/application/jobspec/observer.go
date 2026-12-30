@@ -110,7 +110,7 @@ const (
 	// ActOptionsDone: job, ok, lineSaved. ok is false for a failure or a missing Options Agent.
 	// It is reported when the call ends, also when the dock drops the answer as late (R19a).
 	ActOptionsDone = "OptionsDone"
-	// ActOptionsMissing: job, lineSaved. Settings read failed (R18).
+	// ActOptionsMissing: job, lineSaved. An `/options` Job could not read the settings (R18).
 	ActOptionsMissing = "OptionsMissing"
 	// ActWriteAheadDone: job, ok, lineSaved. ok is false when the story memory writer failed on
 	// both tries (R39). It writes no failure line.

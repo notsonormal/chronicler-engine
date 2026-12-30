@@ -26,7 +26,7 @@ type TestResult struct {
 	ModelName   string
 }
 
-// Tests never record LLM messages or mutate Game state and Role health.
+// Connection tests never record LLM messages or change Game state and Role health.
 type TestService struct {
 	settings *Service
 	models   calls.Models

@@ -29,13 +29,13 @@ var (
 )
 
 type FormContractInput struct {
-	// HTMLFiles maps repo-relative paths under assets/ and internal/adapters/http/render/templates/.
+	// HTMLFiles maps repo-relative paths under assets/ and internal/adapters/http/render/templates/ to file text.
 	HTMLFiles map[string]string
-	// JSFiles maps repo-relative paths under assets/.
+	// JSFiles maps repo-relative paths under assets/ to file text.
 	JSFiles map[string]string
-	// ServerGo maps repo-relative paths under internal/adapters/http/server/.
+	// ServerGo maps repo-relative paths under internal/adapters/http/server/ to Go source.
 	ServerGo map[string][]byte
-	// ViewsGo maps repo-relative paths under internal/application/views/.
+	// ViewsGo maps repo-relative paths under internal/application/views/ to Go source.
 	ViewsGo map[string][]byte
 	// RenderGo holds internal/adapters/http/render/render.go.
 	RenderGo []byte

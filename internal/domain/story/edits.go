@@ -25,7 +25,7 @@ func HasRetry(k MessageKind) bool {
 	return k == MessageOpeningNarration || k == MessageNarration || k == MessageEventNarration || k == MessageImpersonateInput
 }
 
-// May offer Retrigger when the active Swipe holds an event record.
+// The kinds that may offer Retrigger, when the active Swipe also holds an event record.
 func HasRetrigger(k MessageKind) bool {
 	return k == MessageOpeningNarration || k == MessageNarration || k == MessageImpersonateInput
 }
@@ -84,7 +84,7 @@ func CloneSwipeState(s SwipeState) SwipeState {
 }
 
 // StartStateOf returns the SwipeState that the last Message of msgs was written from, preserving
-// any player-chosen Room set on the last Message so Retries stay in that Room.
+// any player-chosen Room set on the last Message's active Swipe so Retries stay in that Room.
 func StartStateOf(msgs []Message) (SwipeState, bool) {
 	if len(msgs) == 0 {
 		return SwipeState{}, false

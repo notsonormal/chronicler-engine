@@ -30,7 +30,7 @@ type requestLogCarrier interface {
 	RequestLog() *RequestLog
 }
 
-// It returns nil when no RequestLog carrier wraps w.
+// Returns nil when no RequestLog carrier wraps w.
 func RequestLogFor(w http.ResponseWriter) *RequestLog {
 	for w != nil {
 		if c, ok := w.(requestLogCarrier); ok {

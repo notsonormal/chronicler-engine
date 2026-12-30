@@ -23,7 +23,7 @@ PRODUCT_TEXT = ["data", "docs/specs", "CONTEXT.md", "VISION.md", "PRODUCT.md", "
 
 PATTERN_FILES = ["scripts/public_check.py"]
 
-# These files state the rule forbidding those words.
+# These files state the rule that forbids the words of WORD_PATTERN, so they may match it.
 WORD_ALLOW = [
     "AGENTS.md",
 ]

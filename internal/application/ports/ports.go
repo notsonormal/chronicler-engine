@@ -4,5 +4,5 @@ package ports
 
 import "time"
 
-// Timers use the real `time` package, which `testing/synctest` makes fake, not Clock.
+// Timers do not use Clock: they use the real `time` package, which `testing/synctest` makes fake.
 type Clock interface{ Now() time.Time }

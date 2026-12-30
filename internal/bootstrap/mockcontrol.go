@@ -10,7 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 )
 
-// As long as a browser test waits for a check, so a release of a call that never comes
+// Equal to the time a browser test waits for a check, so a release of a call that never comes
 // fails with this reason.
 const releaseWait = 5 * time.Second
 

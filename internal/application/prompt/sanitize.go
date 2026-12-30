@@ -7,8 +7,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 )
 
-// imageLine matches trailing blank lines so removing an image between two paragraphs
-// leaves one blank line between them.
+// imageLine matches a Markdown image with its trailing blank lines, so removing an image between
+// two paragraphs leaves one blank line between them.
 var imageLine = regexp.MustCompile(`!\[[^\]\n]*\]\([^\s()]+\)[ \t]*(\r?\n[ \t]*)*`)
 
 func RemoveImages(parts []ports.Message) []ports.Message {

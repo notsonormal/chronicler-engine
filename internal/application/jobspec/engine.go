@@ -186,8 +186,8 @@ type Engine interface {
 	RemoveChatRequest(ctx context.Context, game GameRef, last MessageID, request RequestID) Reply
 	// Not a model action: it reports nothing when accepted.
 	Edit(ctx context.Context, game GameRef, message MessageID, text string) Reply
-	// Deletes the Rewrite chats of all its Swipes too (R5a, R19, R21a, R35). It reports
-	// RemoveLastMessage.
+	// Deletes the last Message, with the Rewrite chats of all its Swipes (R5a, R19, R21a, R35).
+	// It reports RemoveLastMessage.
 	Delete(ctx context.Context, game GameRef, last MessageID) Reply
 	// Reports SwipeSwitch (R19, R35).
 	SwitchSwipe(ctx context.Context, game GameRef, last MessageID, swipe int) Reply
@@ -208,8 +208,8 @@ type Engine interface {
 	HoldGameCreate(create func() (GameID, error)) (GameID, error)
 	// A Job goes on (R23c, R30). It reports SwitchGame.
 	SwitchGame(ctx context.Context, game GameID) Reply
-	// Refused for the active Game; a Job or run of it ends (R23c, R26, R30). It reports
-	// RemoveGame.
+	// Deletes a stored Game that is not active; a Job or run of that Game ends (R23c, R26, R30).
+	// It reports RemoveGame.
 	RemoveGame(ctx context.Context, game GameID) Reply
 
 	// With no active Game it is Ready.

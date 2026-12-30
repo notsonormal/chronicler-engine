@@ -17,8 +17,8 @@ var (
 	cssComment  = regexp.MustCompile(`(?s)/\*.*?\*/`)
 )
 
-// A var(--name) that no stylesheet and no script of the page defines is dropped by the
-// browser without a word.
+// The browser silently drops a declaration that uses a var(--name) which no stylesheet and no
+// script of the page defines.
 func CheckVariables(files pages.Files) []string {
 	defined := map[string]bool{}
 	users := map[string]string{}

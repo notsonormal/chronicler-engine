@@ -26,15 +26,15 @@ func FirstUncovered(entries []MemoryEntry, dropped []Row) int {
 	})
 }
 
-// Hides entries written ahead of kept history so they do not repeat kept Messages or shift
-// the cached prompt prefix.
+// Hides entries whose first Message is still in the kept history, so an entry written ahead does
+// not repeat kept Messages or shift the cached prompt prefix.
 func MemoryEntriesShownBefore(entries []MemoryEntry, firstKept *ident.MessageID) []MemoryEntry {
 	return ItemsBefore(entries, firstKept, func(entry MemoryEntry, cut ident.MessageID) bool {
 		return entry.FirstMessageID < cut
 	})
 }
 
-// firstKept nil returns a copy of items.
+// A nil firstKept returns a copy of all items.
 func ItemsBefore[T any](items []T, firstKept *ident.MessageID, isBefore func(T, ident.MessageID) bool) []T {
 	if firstKept == nil {
 		return append([]T(nil), items...)
