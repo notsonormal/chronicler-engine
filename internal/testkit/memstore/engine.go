@@ -15,12 +15,13 @@ import (
 
 // Monotonic ID counters, rolled back atomically on failed Update calls.
 type idSeqs struct {
-	Game  ident.GameID
-	Msg   ident.MessageID
-	Req   ident.RequestID
-	Draft ident.DraftID
-	Mem   ident.MemoryEntryID
-	Card  ident.CardChangeID
+	Game       ident.GameID
+	Msg        ident.MessageID
+	Req        ident.RequestID
+	Draft      ident.DraftID
+	Mem        ident.MemoryEntryID
+	Card       ident.CardChangeID
+	PlayerCard ident.PlayerChangeID
 }
 
 type chatKey struct {
@@ -29,12 +30,13 @@ type chatKey struct {
 }
 
 type gameRec struct {
-	Game     story.Game
-	Dock     story.Dock
-	Messages []story.Message
-	Chats    map[chatKey]story.RewriteChat
-	Memories []story.MemoryEntry
-	Cards    []story.CardChange
+	Game          story.Game
+	Dock          story.Dock
+	Messages      []story.Message
+	Chats         map[chatKey]story.RewriteChat
+	Memories      []story.MemoryEntry
+	Cards         []story.CardChange
+	PlayerChanges []story.PlayerChange
 }
 
 func cloneGameRec(g *gameRec) *gameRec {
@@ -54,13 +56,18 @@ func cloneGameRec(g *gameRec) *gameRec {
 	for i, c := range g.Cards {
 		cards[i] = cloneCardChange(c)
 	}
+	playerChanges := make([]story.PlayerChange, len(g.PlayerChanges))
+	for i, p := range g.PlayerChanges {
+		playerChanges[i] = clonePlayerChange(p)
+	}
 	return &gameRec{
-		Game:     cloneGame(g.Game),
-		Dock:     cloneDock(g.Dock),
-		Messages: msgs,
-		Chats:    chats,
-		Memories: mems,
-		Cards:    cards,
+		Game:          cloneGame(g.Game),
+		Dock:          cloneDock(g.Dock),
+		Messages:      msgs,
+		Chats:         chats,
+		Memories:      mems,
+		Cards:         cards,
+		PlayerChanges: playerChanges,
 	}
 }
 
@@ -301,7 +308,6 @@ func (g *gameRec) activeCards() []story.CardChange {
 	out := []story.CardChange{}
 	for _, c := range g.Cards {
 		if c.OwningMessageID == nil {
-			out = append(out, cloneCardChange(c))
 			continue
 		}
 		if idx, ok := active[*c.OwningMessageID]; ok && c.OwningSwipeIndex != nil && idx == *c.OwningSwipeIndex {
@@ -309,6 +315,15 @@ func (g *gameRec) activeCards() []story.CardChange {
 		}
 	}
 	sortCards(out)
+	return out
+}
+
+func (g *gameRec) playerChangesCopy() []story.PlayerChange {
+	out := make([]story.PlayerChange, 0, len(g.PlayerChanges))
+	for _, p := range g.PlayerChanges {
+		out = append(out, clonePlayerChange(p))
+	}
+	sortPlayerChanges(out)
 	return out
 }
 
@@ -350,4 +365,12 @@ func (e *playEngine) CardChanges(id ident.GameID) ([]story.CardChange, error) {
 		return nil, err
 	}
 	return g.activeCards(), nil
+}
+
+func (e *playEngine) PlayerChanges(id ident.GameID) ([]story.PlayerChange, error) {
+	g, err := e.GameRecord(id)
+	if err != nil {
+		return nil, err
+	}
+	return g.playerChangesCopy(), nil
 }

@@ -300,8 +300,7 @@ func (d *diffRunner) step(idx int) {
 			if _, e := tx.SaveCardChanges(msgID, 0, []story.NewCardChange{{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "r"}}); e != nil {
 				return e
 			}
-			_, e := tx.SaveManualCardChange(story.NewCardChange{TargetKind: story.CardPersona, TargetID: "hero-alpha", Field: story.FieldSecrets, NewText: "s"})
-			return e
+			return tx.SavePlayerChanges(story.NewPlayerChange{TargetKind: story.CardPersona, Field: story.FieldSecrets, NewText: "s"})
 		})
 	case 15:
 		n := d.nextSeq()

@@ -177,12 +177,12 @@ FROM swipes WHERE message_id=? AND idx=?`, n, text, msgID, prior)
 		}
 	}
 	for _, c := range keptChanges {
-		if _, err := insertCard(t, &msgID, n, story.NewCardChange{
+		if _, err := insertCard(t, msgID, n, story.NewCardChange{
 			Origin: c.Origin, SourceMessageID: c.SourceMessageID,
 			TargetKind: c.TargetKind, TargetID: c.TargetID, TargetName: c.TargetName,
 			Field: c.Field, PartnerKind: c.PartnerKind, PartnerID: c.PartnerID, PartnerName: c.PartnerName,
 			ReplacedText: c.ReplacedText, NewText: c.NewText,
-		}, c.CreatedAt); err != nil {
+		}, c.Undone, c.CreatedAt); err != nil {
 			return 0, err
 		}
 	}
@@ -266,14 +266,10 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?)`, t.id, msgID, swipeIndex, e.FirstMessageID, e.Las
 	return ids, nil
 }
 
-func insertCard(t *gtx, owner *ident.MessageID, swipe int, c story.NewCardChange, now time.Time) (ident.CardChangeID, error) {
-	var om, oi any
-	if owner != nil {
-		om, oi = int64(*owner), swipe
-	}
-	res, err := t.q.ExecContext(t.ctx, `INSERT INTO card_changes(game_id,owning_message_id,owning_swipe_index,origin,source_message_id,target_kind,target_id,target_name,field,partner_kind,partner_id,partner_name,replaced_text,new_text,created_at)
-VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, t.id, om, oi, c.Origin, c.SourceMessageID, c.TargetKind, c.TargetID, c.TargetName, c.Field,
-		c.PartnerKind, c.PartnerID, c.PartnerName, c.ReplacedText, c.NewText, formatTime(now))
+func insertCard(t *gtx, owner ident.MessageID, swipe int, c story.NewCardChange, undone bool, now time.Time) (ident.CardChangeID, error) {
+	res, err := t.q.ExecContext(t.ctx, `INSERT INTO card_changes(game_id,owning_message_id,owning_swipe_index,origin,source_message_id,target_kind,target_id,target_name,field,partner_kind,partner_id,partner_name,replaced_text,new_text,undone,created_at)
+VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, t.id, int64(owner), swipe, c.Origin, c.SourceMessageID, c.TargetKind, c.TargetID, c.TargetName, c.Field,
+		c.PartnerKind, c.PartnerID, c.PartnerName, c.ReplacedText, c.NewText, boolInt(undone), formatTime(now))
 	if err != nil {
 		return 0, err
 	}
@@ -300,7 +296,7 @@ func (t *gtx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []s
 	now := t.db.now()
 	ids := make([]ident.CardChangeID, 0, len(changes))
 	for _, c := range checked {
-		id, err := insertCard(t, &msgID, swipeIndex, c, now)
+		id, err := insertCard(t, msgID, swipeIndex, c, false, now)
 		if err != nil {
 			return nil, err
 		}
@@ -308,17 +304,4 @@ func (t *gtx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []s
 	}
 	t.mark()
 	return ids, nil
-}
-
-func (t *gtx) SaveManualCardChange(change story.NewCardChange) (ident.CardChangeID, error) {
-	change, err := change.Checked(story.OriginPlayer)
-	if err != nil {
-		return 0, bad("%v", err)
-	}
-	id, err := insertCard(t, nil, 0, change, t.db.now())
-	if err != nil {
-		return 0, err
-	}
-	t.mark()
-	return id, nil
 }

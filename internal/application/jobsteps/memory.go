@@ -70,7 +70,7 @@ func (s *storyMemoryAdapter) Cut(ctx context.Context, call jobspec.Call, _ jobsp
 		return jobspec.MemoryPlan{}, err
 	}
 	spec, cfg, narration := collected.spec, collected.cfg, collected.narration
-	w, persona, allMem, allChanges := narration.World, narration.Persona, narration.MemoryEntries, narration.CardChanges
+	w, persona, allMem, allChanges, allPlayers := narration.World, narration.Persona, narration.MemoryEntries, narration.CardChanges, narration.PlayerChanges
 	var landAt *jobspec.MemoryTarget
 	if call.Kind == jobspec.CallDraft {
 		landAt = &jobspec.MemoryTarget{Message: spec.lastMsgID, SwipeIndex: spec.lastSwipeIdx}
@@ -95,8 +95,8 @@ func (s *storyMemoryAdapter) Cut(ctx context.Context, call jobspec.Call, _ jobsp
 		id := spec.history[k].ID
 		firstKept = &id
 	}
-	initialChanges := story.CardChangesShownBefore(allChanges, firstKept)
-	chars, per, _ := story.ApplyCardChanges(w.Characters, persona, initialChanges)
+	overlaid := overlayCards(w.Characters, persona, allChanges, allPlayers, firstKept)
+	chars, per := overlaid.Characters, overlaid.Persona
 	var prev *story.MemoryEntry
 	if len(allMem) > 0 {
 		last := allMem[len(allMem)-1]
@@ -130,7 +130,7 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 	if err != nil {
 		return jobspec.MemoryPlan{}, err
 	}
-	persona, err := s.b.store.Persona(ctx, g.PersonaKey)
+	persona, err := loadPersona(ctx, s.b.store, g.PersonaKey)
 	if err != nil {
 		return jobspec.MemoryPlan{}, err
 	}
@@ -159,6 +159,10 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 	if err != nil {
 		return jobspec.MemoryPlan{}, err
 	}
+	playerChanges, err := s.b.store.PlayerChanges(ctx, gid)
+	if err != nil {
+		return jobspec.MemoryPlan{}, err
+	}
 	var firstKept *ident.MessageID
 	var leavingCalls []story.LeavingMessages
 	startPremise := openingStartPremise(msgs)
@@ -169,7 +173,7 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 		view := storyView{
 			world: w, persona: persona, settings: call.Settings, room: room, state: state,
 			startPremise: startPremise,
-			history:      historyOf(rows), memory: memEntries, cards: cardChanges,
+			history:      historyOf(rows), memory: memEntries, cards: cardChanges, players: playerChanges,
 		}
 		reserved, fk, found, err := planWriteAheadCut(ctx, s.b.store, cfg, view, last)
 		if err != nil {
@@ -188,8 +192,8 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 	if !ok {
 		return jobspec.MemoryPlan{}, nil
 	}
-	initialChanges := story.CardChangesShownBefore(cardChanges, firstKept)
-	chars, per, _ := story.ApplyCardChanges(w.Characters, persona, initialChanges)
+	overlaid := overlayCards(w.Characters, persona, cardChanges, playerChanges, firstKept)
+	chars, per := overlaid.Characters, overlaid.Persona
 	var prev *story.MemoryEntry
 	if len(memEntries) > 0 {
 		entry := memEntries[len(memEntries)-1]

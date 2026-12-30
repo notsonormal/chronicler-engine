@@ -57,6 +57,10 @@ type GameTx interface {
 	RewriteChats() (map[ident.MessageID]story.RewriteChat, error)
 	// MemoryEntries reads all Memory entries owned by the active Swipes of the Game's Messages.
 	MemoryEntries() ([]story.MemoryEntry, error)
+	// CardChanges reads all Card changes owned by the active Swipes of the Game's Messages.
+	CardChanges() ([]story.CardChange, error)
+	// PlayerChanges reads all Player changes of the Game.
+	PlayerChanges() ([]story.PlayerChange, error)
 
 	// SaveText appends one or more Messages (each with one Swipe indexed 0) atomically and bumps
 	// UpdatedAt. If any entry is a Narration, event Narration or opening Narration, it empties
@@ -111,8 +115,10 @@ type GameTx interface {
 	// Memory entries are immutable.
 	SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries []story.NewMemoryEntry) ([]ident.MemoryEntryID, error)
 	SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []story.NewCardChange) ([]ident.CardChangeID, error)
-	// The Card change has no owning Swipe.
-	SaveManualCardChange(change story.NewCardChange) (ident.CardChangeID, error)
+	// SetCardChangeUndone marks a Card change on an active Swipe as undone or restored.
+	SetCardChangeUndone(id ident.CardChangeID, undone bool) error
+	// SavePlayerChanges upserts one Player change per (card, field[, partner]) with CreatedAt = Clock().UTC().
+	SavePlayerChanges(changes ...story.NewPlayerChange) error
 }
 
 // All methods are safe for concurrent use.
@@ -171,6 +177,7 @@ type Store interface {
 	RewriteChats(ctx context.Context, id ident.GameID) (map[ident.MessageID]story.RewriteChat, error)
 	MemoryEntries(ctx context.Context, id ident.GameID) ([]story.MemoryEntry, error)
 	CardChanges(ctx context.Context, id ident.GameID) ([]story.CardChange, error)
+	PlayerChanges(ctx context.Context, id ident.GameID) ([]story.PlayerChange, error)
 
 	RecordCall(ctx context.Context, msg story.LLMMessage) (int64, error)
 	LLMMessage(ctx context.Context, id int64) (story.LLMMessage, error)
@@ -215,8 +222,10 @@ type GameRecords struct {
 	Story   []story.Message
 	// MemoryEntries are those of every Swipe, by owning Message, Swipe, Position, then ID.
 	MemoryEntries []story.MemoryEntry
-	// CardChanges are those of every Swipe and those that no Swipe owns, by CreatedAt, then ID.
+	// CardChanges are those of every Swipe, by CreatedAt, then ID.
 	CardChanges []story.CardChange
+	// PlayerChanges are those of the Game, by CreatedAt, then ID.
+	PlayerChanges []story.PlayerChange
 	// LLMMessages are by ID ascending.
 	LLMMessages []story.LLMMessage
 }

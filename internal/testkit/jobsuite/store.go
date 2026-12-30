@@ -719,6 +719,18 @@ func (t *tx) Edit(ctx context.Context, id jobspec.GameID, message jobspec.Messag
 	return nil
 }
 
+func (s *Store) SavePlayerChanges(ctx context.Context, id jobspec.GameID, _ jobspec.PlayerCardEdit) (bool, error) {
+	return false, s.change(ctx, id, OpSaveSettings, func(*gameRec) {})
+}
+
+func (s *Store) ResetPlayerField(ctx context.Context, id jobspec.GameID, _ jobspec.PlayerFieldReset) (bool, error) {
+	return false, s.change(ctx, id, OpSaveSettings, func(*gameRec) {})
+}
+
+func (s *Store) SetCardChangeUndone(ctx context.Context, id jobspec.GameID, _ jobspec.CardChangeUndo) error {
+	return s.change(ctx, id, OpSaveSettings, func(*gameRec) {})
+}
+
 // change is one write of the Store outside an Update.
 func (s *Store) change(ctx context.Context, id jobspec.GameID, op Op, write func(*gameRec)) error {
 	s.lock()

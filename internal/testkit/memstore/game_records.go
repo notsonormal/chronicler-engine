@@ -42,6 +42,11 @@ func (s *memStore) GameRecords(_ context.Context, id ident.GameID) (rec ports.Ga
 		rec.CardChanges = append(rec.CardChanges, cloneCardChange(c))
 	}
 	sortCards(rec.CardChanges)
+	rec.PlayerChanges = []story.PlayerChange{}
+	for _, p := range g.PlayerChanges {
+		rec.PlayerChanges = append(rec.PlayerChanges, clonePlayerChange(p))
+	}
+	sortPlayerChanges(rec.PlayerChanges)
 	rec.LLMMessages = []story.LLMMessage{}
 	for _, m := range s.llmMessages {
 		if m.GameID != nil && *m.GameID == id {
@@ -80,6 +85,16 @@ func sortMemories(entries []story.MemoryEntry) {
 func sortCards(cards []story.CardChange) {
 	sort.Slice(cards, func(i, j int) bool {
 		a, b := cards[i], cards[j]
+		if cmp := a.CreatedAt.UTC().Compare(b.CreatedAt.UTC()); cmp != 0 {
+			return cmp < 0
+		}
+		return a.ID < b.ID
+	})
+}
+
+func sortPlayerChanges(changes []story.PlayerChange) {
+	sort.Slice(changes, func(i, j int) bool {
+		a, b := changes[i], changes[j]
 		if cmp := a.CreatedAt.UTC().Compare(b.CreatedAt.UTC()); cmp != 0 {
 			return cmp < 0
 		}

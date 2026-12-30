@@ -27,6 +27,7 @@ func Migrations() []ports.Migration {
 		{Version: 14, Name: "rewrite_chat_per_swipe", SQL: rewriteChatPerSwipeSQL},
 		{Version: 15, Name: "game_allow_room_change", SQL: "ALTER TABLE games ADD COLUMN allow_room_change INTEGER NOT NULL DEFAULT 0 CHECK (allow_room_change IN (0,1));"},
 		{Version: 16, Name: "stop_storing_prompts", SQL: "ALTER TABLE settings ADD COLUMN stop_storing_prompts INTEGER NOT NULL DEFAULT 0 CHECK (stop_storing_prompts IN (0,1));"},
+		{Version: 17, Name: "player_changes_and_card_change_undone", SQL: playerChangesAndUndoneSQL},
 	}
 }
 

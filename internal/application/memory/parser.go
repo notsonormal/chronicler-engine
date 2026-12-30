@@ -347,6 +347,8 @@ func parseChangeItem(index int, raw json.RawMessage) (parsedCardChange, error) {
 	}
 	switch story.CardField(field) {
 	case story.FieldRole, story.FieldScenario, story.FieldSecrets, story.FieldRelationship:
+	case story.FieldDescription, story.FieldPersonality, story.FieldExampleDialogue:
+		return parsedCardChange{}, fmt.Errorf("change %d names the field `%s`, which cannot change", index, field)
 	default:
 		return parsedCardChange{}, fmt.Errorf("change %d names the field `%s`, which cannot change", index, field)
 	}

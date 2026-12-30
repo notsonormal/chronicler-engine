@@ -510,10 +510,14 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 				return e
 			}
 			earlyCCAt = env.Clock.Now()
-			if _, e = tx.SaveCardChanges(msg2, 0, []story.NewCardChange{
+			ccIDs, e := tx.SaveCardChanges(msg2, 0, []story.NewCardChange{
 				{SourceMessageID: msg1, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "ally"},
 				{SourceMessageID: msg2, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldSecrets, NewText: "drop"},
-			}); e != nil {
+			})
+			if e != nil {
+				return e
+			}
+			if e = tx.SetCardChangeUndone(ccIDs[0], true); e != nil {
 				return e
 			}
 			return tx.SetDock(story.Dock{Offered: []string{"opt"}})
@@ -625,8 +629,8 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 			t.Fatalf("UseDraft memory entries = %+v", mems)
 		}
 		ccs, _ := env.Store.CardChanges(ctx, gid)
-		if len(ccs) != 1 || ccs[0].NewText != "ally" || ccs[0].OwningSwipeIndex == nil || *ccs[0].OwningSwipeIndex != 1 || !ccs[0].CreatedAt.Equal(earlyCCAt) {
-			t.Fatalf("UseDraft card changes = %+v (want CreatedAt %v)", ccs, earlyCCAt)
+		if len(ccs) != 1 || ccs[0].NewText != "ally" || !ccs[0].Undone || ccs[0].OwningSwipeIndex == nil || *ccs[0].OwningSwipeIndex != 1 || !ccs[0].CreatedAt.Equal(earlyCCAt) {
+			t.Fatalf("UseDraft card changes = %+v (want Undone=true, CreatedAt %v)", ccs, earlyCCAt)
 		}
 		dock, _ := env.Store.Dock(ctx, gid)
 		if len(dock.Offered) != 0 {

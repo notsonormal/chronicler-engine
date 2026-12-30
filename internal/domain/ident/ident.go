@@ -18,6 +18,8 @@ type MemoryEntryID int64
 
 type CardChangeID int64
 
+type PlayerChangeID int64
+
 type WorldKey string
 
 type PersonaKey string

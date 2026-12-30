@@ -116,6 +116,16 @@ func (s *memStore) ResetGame(_ context.Context, id ident.GameID, newName string)
 			s.games.ActiveID = nid
 			s.games.HasActive = true
 		}
+		newRec := s.games.Games[nid]
+		copied := make([]story.PlayerChange, 0, len(old.PlayerChanges))
+		for _, p := range old.PlayerChanges {
+			s.games.Seqs.PlayerCard++
+			cp := clonePlayerChange(p)
+			cp.ID = s.games.Seqs.PlayerCard
+			cp.GameID = nid
+			copied = append(copied, cp)
+		}
+		newRec.PlayerChanges = copied
 		for i := range s.llmMessages {
 			if s.llmMessages[i].GameID != nil && *s.llmMessages[i].GameID == id {
 				cp := nid
@@ -178,6 +188,12 @@ func (s *memStore) CardChanges(_ context.Context, id ident.GameID) ([]story.Card
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.games.CardChanges(id)
+}
+
+func (s *memStore) PlayerChanges(_ context.Context, id ident.GameID) ([]story.PlayerChange, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.games.PlayerChanges(id)
 }
 
 // Writes the Game's Narrator Mode and presets without checking that the presets exist or fit,

@@ -60,19 +60,6 @@ func (b *Steps) WithForceStopStoringPrompts(forced bool) *Steps {
 	return b
 }
 
-func loadWorld(ctx context.Context, st ports.Store, key ident.WorldKey) (world.World, error) {
-	w, err := st.World(ctx, key)
-	if err != nil {
-		return world.World{}, err
-	}
-	chars, err := st.Characters(ctx, key)
-	if err != nil {
-		return world.World{}, err
-	}
-	w.Characters = chars
-	return w, nil
-}
-
 func (b *Steps) Store() jobspec.Store { return &storeAdapter{b: b} }
 
 func (b *Steps) Model() jobspec.Model { return &modelAdapter{b: b} }
@@ -163,7 +150,7 @@ func (s *storeAdapter) Story(ctx context.Context, id jobspec.GameID) (jobspec.St
 	if err != nil {
 		return nil, &jobspec.ReadError{Record: jobspec.RecordGame, Err: err}
 	}
-	if _, err := s.b.store.Persona(ctx, g.PersonaKey); err != nil {
+	if _, err := loadPersona(ctx, s.b.store, g.PersonaKey); err != nil {
 		return nil, &jobspec.ReadError{Record: jobspec.RecordPersona, Err: err}
 	}
 	msgs, err := s.b.store.Story(ctx, gid)
@@ -260,7 +247,7 @@ func (s *storeAdapter) Read(ctx context.Context, id jobspec.GameID, record jobsp
 		if err != nil {
 			return &jobspec.ReadError{Record: jobspec.RecordGame, Err: err}
 		}
-		if _, err := s.b.store.Persona(ctx, g.PersonaKey); err != nil {
+		if _, err := loadPersona(ctx, s.b.store, g.PersonaKey); err != nil {
 			return &jobspec.ReadError{Record: jobspec.RecordPersona, Err: err}
 		}
 		return nil
@@ -295,7 +282,7 @@ func (s *storeAdapter) readWorldCheck(ctx context.Context, gid ident.GameID) err
 	if err != nil {
 		return &jobspec.ReadError{Record: jobspec.RecordWorld, Err: err}
 	}
-	if _, err := s.b.store.Persona(ctx, g.PersonaKey); err != nil {
+	if _, err := loadPersona(ctx, s.b.store, g.PersonaKey); err != nil {
 		return &jobspec.ReadError{Record: jobspec.RecordPersona, Err: err}
 	}
 	msgs, err := s.b.store.Story(ctx, gid)
@@ -454,6 +441,18 @@ func (s *storeAdapter) SaveSettings(ctx context.Context, id jobspec.GameID, disp
 		return &jobspec.InvalidError{Why: err.Error()}
 	}
 	return err
+}
+
+func (s *storeAdapter) SavePlayerChanges(ctx context.Context, id jobspec.GameID, edit jobspec.PlayerCardEdit) (bool, error) {
+	return savePlayerChanges(ctx, s.b.store, id, edit)
+}
+
+func (s *storeAdapter) ResetPlayerField(ctx context.Context, id jobspec.GameID, reset jobspec.PlayerFieldReset) (bool, error) {
+	return resetPlayerField(ctx, s.b.store, id, reset)
+}
+
+func (s *storeAdapter) SetCardChangeUndone(ctx context.Context, id jobspec.GameID, undo jobspec.CardChangeUndo) error {
+	return setCardChangeUndone(ctx, s.b.store, id, undo)
 }
 
 func (s *storeAdapter) RecordCall(ctx context.Context, rec jobspec.CallRecord) error {

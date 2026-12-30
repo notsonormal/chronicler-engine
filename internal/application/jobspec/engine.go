@@ -66,22 +66,25 @@ type Settings struct {
 type Request string
 
 const (
-	RequestAction           Request = "Action"
-	RequestRetry            Request = "Retry"
-	RequestRetrigger        Request = "Retrigger"
-	RequestRewrite          Request = "Rewrite"
-	RequestAnotherDraft     Request = "AnotherDraft"
-	RequestDraftShow        Request = "DraftShow"
-	RequestDraftUse         Request = "DraftUse"
-	RequestRewriteRemove    Request = "RewriteRemove"
-	RequestEdit             Request = "Edit"
-	RequestDelete           Request = "Delete"
-	RequestSwipeSwitch      Request = "SwipeSwitch"
-	RequestChangeRoom       Request = "ChangeRoom"
-	RequestSaveGameSettings Request = "SaveGameSettings"
-	RequestStartAutoplay    Request = "StartAutoplay"
-	RequestStop             Request = "Stop"
-	RequestReset            Request = "Reset"
+	RequestAction            Request = "Action"
+	RequestRetry             Request = "Retry"
+	RequestRetrigger         Request = "Retrigger"
+	RequestRewrite           Request = "Rewrite"
+	RequestAnotherDraft      Request = "AnotherDraft"
+	RequestDraftShow         Request = "DraftShow"
+	RequestDraftUse          Request = "DraftUse"
+	RequestRewriteRemove     Request = "RewriteRemove"
+	RequestEdit              Request = "Edit"
+	RequestDelete            Request = "Delete"
+	RequestSwipeSwitch       Request = "SwipeSwitch"
+	RequestChangeRoom        Request = "ChangeRoom"
+	RequestSaveGameSettings  Request = "SaveGameSettings"
+	RequestSavePlayerChanges Request = "SavePlayerChanges"
+	RequestResetPlayerField  Request = "ResetPlayerField"
+	RequestUndoCardChange    Request = "UndoCardChange"
+	RequestStartAutoplay     Request = "StartAutoplay"
+	RequestStop              Request = "Stop"
+	RequestReset             Request = "Reset"
 )
 
 type Reason string
@@ -92,6 +95,8 @@ const (
 	ReasonBusy Reason = "busy"
 	// ReasonLastChanged: 409, the request names a Message that is not the last (R25a).
 	ReasonLastChanged Reason = "last-changed"
+	// ReasonConflict: 409, a card edit conflicted with concurrent World or story edits.
+	ReasonConflict Reason = "conflict"
 	// ReasonStaleGame: 409, the request names a Game that is not the active Game (R31).
 	ReasonStaleGame Reason = "stale-game"
 	// ReasonNoGame: 400 with the body NoActiveGame (R31b).
@@ -106,9 +111,50 @@ const (
 
 // Writes nothing of the story. Lines is the body, first line first (R25: two lines for a 409).
 type Refusal struct {
-	Status int
-	Reason Reason
-	Lines  []string
+	Status        int
+	Reason        Reason
+	Lines         []string
+	CardConflicts []CardFieldConflict
+}
+
+type PlayerFieldEdit struct {
+	Field             story.CardField
+	PartnerKind       story.CardTargetKind
+	PartnerID         string
+	StartingText      string
+	StartingWorldText *string
+	NewText           string
+}
+
+type PlayerCardEdit struct {
+	TargetKind story.CardTargetKind
+	TargetID   string
+	Fields     []PlayerFieldEdit
+}
+
+type PlayerFieldReset struct {
+	TargetKind        story.CardTargetKind
+	TargetID          string
+	Field             story.CardField
+	PartnerKind       story.CardTargetKind
+	PartnerID         string
+	StartingText      string
+	StartingWorldText *string
+}
+
+type CardChangeUndo struct {
+	CardChangeID ident.CardChangeID
+	Undone       bool
+	StartingText *string
+}
+
+type CardFieldConflict struct {
+	Field       story.CardField
+	PartnerKind story.CardTargetKind
+	PartnerID   string
+	CurrentText string
+	WorldText   string
+	LastEditor  story.CardFieldEditor
 }
 
 // Refusal is nil when the request is accepted. The revision is that of the engine after the write
@@ -122,35 +168,38 @@ type Reply struct {
 // that the table of R25 does not list (Retrigger, StartAutoplay, Delete, SwipeSwitch) the words
 // are the design's: one sentence "the <thing> was not <done>".
 const (
-	WordsAction        = "the Action was not sent"
-	WordsRetry         = "the Retry was not started"
-	WordsDraftStart    = "the Draft was not started" // a Rewrite request, Another Draft
-	WordsDraftShow     = "the Draft was not shown"
-	WordsDraftUse      = "the Draft was not used"
-	WordsChatRemove    = "the request was not removed"
-	WordsEdit          = "the edit was not saved"
-	WordsSaveSettings  = "the Game settings were not saved"
-	WordsChangeRoom    = "the Room was not changed"
-	WordsReset         = "the Game was not reset"
-	StopNotDone        = "The Generation was not stopped."
-	BusyLead           = "The Game is busy, so "         // then the words, then "."
-	BusyWait           = "Still thinking..."             // second line of a busy refusal
-	LastChangedLead    = "The last Message changed, so " // then the words, then "."
-	LastChangedWhy     = "The page showed a Message that is no longer the last one."
-	NoMessageTail      = ": The request names no Message." // after the words of the request
-	StaleLead          = "The Game is gone, so "           // then the words, then "."
-	StaleWhy           = "The request named a Game that does not exist."
-	NoActiveGame       = "No active game"
-	DraftRequestEmpty  = "The Draft was not started: The request is empty."
-	DraftNoRequest     = "The Draft was not started: The chat has no request yet."
-	DraftNotShown      = "The Draft was not shown: Draft not found."
-	DraftNotUsed       = "The Draft was not used: Draft not found."
-	DraftOldRequest    = "The Draft was not shown: Only a Draft of the last request can be shown."
-	DraftAlreadySwipe  = "The Draft was not used: The Draft is already a Swipe of the Message."
-	ChatRemoveNotFound = "The request was not removed: Request not found."
-	DeleteActiveLead   = `The Game "` // then the Display name, then DeleteActiveTail
-	DeleteActiveTail   = `" was not deleted: Cannot delete the active game.`
-	DefaultAutoplayRun = 10
+	WordsAction            = "the Action was not sent"
+	WordsRetry             = "the Retry was not started"
+	WordsDraftStart        = "the Draft was not started" // a Rewrite request, Another Draft
+	WordsDraftShow         = "the Draft was not shown"
+	WordsDraftUse          = "the Draft was not used"
+	WordsChatRemove        = "the request was not removed"
+	WordsEdit              = "the edit was not saved"
+	WordsSaveSettings      = "the Game settings were not saved"
+	WordsSavePlayerChanges = "the card changes were not saved"
+	WordsResetPlayerField  = "the field was not reset to the World's text"
+	WordsUndoCardChange    = "the story card change was not updated"
+	WordsChangeRoom        = "the Room was not changed"
+	WordsReset             = "the Game was not reset"
+	StopNotDone            = "The Generation was not stopped."
+	BusyLead               = "The Game is busy, so "         // then the words, then "."
+	BusyWait               = "Still thinking..."             // second line of a busy refusal
+	LastChangedLead        = "The last Message changed, so " // then the words, then "."
+	LastChangedWhy         = "The page showed a Message that is no longer the last one."
+	NoMessageTail          = ": The request names no Message." // after the words of the request
+	StaleLead              = "The Game is gone, so "           // then the words, then "."
+	StaleWhy               = "The request named a Game that does not exist."
+	NoActiveGame           = "No active game"
+	DraftRequestEmpty      = "The Draft was not started: The request is empty."
+	DraftNoRequest         = "The Draft was not started: The chat has no request yet."
+	DraftNotShown          = "The Draft was not shown: Draft not found."
+	DraftNotUsed           = "The Draft was not used: Draft not found."
+	DraftOldRequest        = "The Draft was not shown: Only a Draft of the last request can be shown."
+	DraftAlreadySwipe      = "The Draft was not used: The Draft is already a Swipe of the Message."
+	ChatRemoveNotFound     = "The request was not removed: Request not found."
+	DeleteActiveLead       = `The Game "` // then the Display name, then DeleteActiveTail
+	DeleteActiveTail       = `" was not deleted: Cannot delete the active game.`
+	DefaultAutoplayRun     = 10
 )
 
 // Each method that returns a Reply is one request. Where a method says "reports", the Observer
@@ -195,6 +244,12 @@ type Engine interface {
 	ChangeRoom(ctx context.Context, game GameRef, last MessageID, choice rules.RoomChoice) Reply
 	// Accepted while a tail runs (R26). It reports SaveGameSettings.
 	SaveGameSettings(ctx context.Context, game GameID, displayName string, chosen story.GameSettings) Reply
+	// Not a model action: accepted while idle, refused while busy or on conflict.
+	SavePlayerChanges(ctx context.Context, game GameRef, edit PlayerCardEdit) Reply
+	// Resets one card field (or relationship) to follow the World's text.
+	ResetPlayerField(ctx context.Context, game GameRef, reset PlayerFieldReset) Reply
+	// Marks or unmarks a story Card change as undone.
+	SetCardChangeUndone(ctx context.Context, game GameRef, undo CardChangeUndo) Reply
 	// nil cycles means DefaultAutoplayRun. A Budget outside 1 to 100 answers 400 before the busy
 	// check (R23). It reports StartRun.
 	StartAutoplay(ctx context.Context, game GameRef, cycles *int) Reply

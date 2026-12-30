@@ -272,9 +272,9 @@ e.took_part,e.others,e.what_happened,e.position FROM memory_entries e`
 
 func loadCards(ctx context.Context, q queryer, id ident.GameID, activeOnly bool) ([]story.CardChange, error) {
 	query := `SELECT id,game_id,owning_message_id,owning_swipe_index,origin,source_message_id,target_kind,target_id,target_name,field,
-partner_kind,partner_id,partner_name,replaced_text,new_text,created_at FROM card_changes c WHERE game_id=?`
+partner_kind,partner_id,partner_name,replaced_text,new_text,undone,created_at FROM card_changes c WHERE game_id=?`
 	if activeOnly {
-		query += " AND (owning_message_id IS NULL OR EXISTS (SELECT 1 FROM messages m WHERE m.id=c.owning_message_id AND m.active_swipe_index=c.owning_swipe_index))"
+		query += " AND EXISTS (SELECT 1 FROM messages m WHERE m.id=c.owning_message_id AND m.active_swipe_index=c.owning_swipe_index)"
 	}
 	query += " ORDER BY created_at, id"
 	out := []story.CardChange{}
@@ -283,7 +283,7 @@ partner_kind,partner_id,partner_name,replaced_text,new_text,created_at FROM card
 		var om, oi sql.NullInt64
 		var ts string
 		if err := r.Scan(&c.ID, &c.GameID, &om, &oi, &c.Origin, &c.SourceMessageID, &c.TargetKind, &c.TargetID, &c.TargetName,
-			&c.Field, &c.PartnerKind, &c.PartnerID, &c.PartnerName, &c.ReplacedText, &c.NewText, &ts); err != nil {
+			&c.Field, &c.PartnerKind, &c.PartnerID, &c.PartnerName, &c.ReplacedText, &c.NewText, &c.Undone, &ts); err != nil {
 			return err
 		}
 		if err := c.Validate(); err != nil {
@@ -300,6 +300,34 @@ partner_kind,partner_id,partner_name,replaced_text,new_text,created_at FROM card
 		}
 		c.CreatedAt = t
 		out = append(out, c)
+		return nil
+	})
+	if err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return out, nil
+}
+
+func loadPlayerChanges(ctx context.Context, q queryer, id ident.GameID) ([]story.PlayerChange, error) {
+	query := `SELECT id,game_id,target_kind,target_id,field,partner_kind,partner_id,use_world,new_text,world_text,created_at
+FROM player_changes WHERE game_id=? ORDER BY created_at, id`
+	out := []story.PlayerChange{}
+	err := eachRow(ctx, q, query, []any{id}, func(r *sql.Rows) error {
+		var p story.PlayerChange
+		var ts string
+		if err := r.Scan(&p.ID, &p.GameID, &p.TargetKind, &p.TargetID, &p.Field, &p.PartnerKind, &p.PartnerID,
+			&p.UseWorld, &p.NewText, &p.WorldText, &ts); err != nil {
+			return err
+		}
+		if err := p.Validate(); err != nil {
+			return fmt.Errorf("player change %d: %w", p.ID, err)
+		}
+		t, err := parseTime(ts)
+		if err != nil {
+			return err
+		}
+		p.CreatedAt = t
+		out = append(out, p)
 		return nil
 	})
 	if err != nil {

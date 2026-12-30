@@ -78,6 +78,9 @@ func testOnCommitCounts(t *testing.T, design memstore.Design) {
 			if e != nil {
 				return e
 			}
+			if e := tx.SavePlayerChanges(); e != nil {
+				return e
+			}
 			_, e = tx.Story()
 			return e
 		}))

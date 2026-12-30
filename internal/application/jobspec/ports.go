@@ -220,6 +220,13 @@ type InvalidError struct{ Why string }
 
 func (e *InvalidError) Error() string { return e.Why }
 
+type ConflictError struct {
+	Why       string
+	Conflicts []CardFieldConflict
+}
+
+func (e *ConflictError) Error() string { return e.Why }
+
 type CallRecord struct {
 	Game       GameID
 	JobID      uint64
@@ -273,6 +280,12 @@ type Store interface {
 	SetRoom(ctx context.Context, id GameID, choice rules.RoomChoice) error
 	// Returns *InvalidError if the Game is missing or a preset is disallowed.
 	SaveSettings(ctx context.Context, id GameID, displayName string, chosen story.GameSettings) error
+	// Returns *InvalidError or *ConflictError on validation/concurrent-edit conflict.
+	SavePlayerChanges(ctx context.Context, id GameID, edit PlayerCardEdit) (bool, error)
+	// Returns *InvalidError or *ConflictError on validation/concurrent-edit conflict.
+	ResetPlayerField(ctx context.Context, id GameID, reset PlayerFieldReset) (bool, error)
+	// Returns *InvalidError or *ConflictError on validation/concurrent-edit conflict.
+	SetCardChangeUndone(ctx context.Context, id GameID, undo CardChangeUndo) error
 	RecordCall(ctx context.Context, call CallRecord) error
 
 	Exists(ctx context.Context, id GameID) (bool, error)

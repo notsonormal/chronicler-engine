@@ -347,7 +347,13 @@ func testResetGame(t *testing.T, design memstore.Design) {
 			if _, e = tx.SaveMemoryEntries(ids[0], 0, []story.NewMemoryEntry{{FirstMessageID: ids[0], LastMessageID: ids[0], WhatHappened: "m"}}); e != nil {
 				return e
 			}
-			if _, e = tx.SaveManualCardChange(story.NewCardChange{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "x"}); e != nil {
+			if _, e = tx.SaveCardChanges(ids[0], 0, []story.NewCardChange{{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "x"}}); e != nil {
+				return e
+			}
+			if e = tx.SavePlayerChanges(story.NewPlayerChange{
+				TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldDescription,
+				NewText: "player role", WorldText: "Archivist of the keep",
+			}); e != nil {
 				return e
 			}
 			return tx.SetDock(story.Dock{Offered: []string{"go"}})
@@ -413,6 +419,11 @@ func testResetGame(t *testing.T, design memstore.Design) {
 		memstore.WantOK(t, "CardChanges new", err)
 		if len(ccs) != 0 {
 			t.Fatalf("expected empty card changes: %+v", ccs)
+		}
+		pcs, err := env.Store.PlayerChanges(ctx, newID)
+		memstore.WantOK(t, "PlayerChanges new", err)
+		if len(pcs) != 1 || pcs[0].NewText != "player role" || pcs[0].GameID != newID {
+			t.Fatalf("expected copied player changes on reset: %+v", pcs)
 		}
 		msgs, err := env.Store.ListLLMMessages(ctx, memstore.GameIDPtr(newID), 10)
 		memstore.WantOK(t, "ListLLMMessages new", err)

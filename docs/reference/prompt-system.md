@@ -113,7 +113,7 @@ A single kept entry gets only `<LatestMessage>` tags. When history is empty, the
 
 When a cut drops Messages (`len(unreserved.cut.Blocks()) > 0`), `ReserveCut` allocates half of the unreserved `HistorySpace` as `MemorySpace` (clamped to remaining room inside `InputLimit()`). `<StoryMemory>` contains `<Opening>` (first Message text) and `<MemoryEntries>` (oldest first). Oldest Memory entries drop until `<StoryMemory>`, post-cut `<LoadedLore>`, and any extra relationship-line tokens unlocked on later kept cards (`extraPartnerDeltaTokens`) fit within `MemorySpace`.
 
-Only entries whose `FirstMessageID` is strictly less than the first kept Message id render (`story.MemoryEntriesShownBefore`). Writer Card changes follow the same gate (`story.CardChangesShownBefore` checks `SourceMessageID < cut`; unowned player edits with `SourceMessageID == 0` always apply). Options and Objective check calls use `ReserveCutWithin` capped at `story.FirstUncovered` so they never drop uncovered Messages or invoke the Story memory writer.
+Only entries whose `FirstMessageID` is strictly less than the first kept Message id render (`story.MemoryEntriesShownBefore`). Writer Card changes follow the same gate (`story.CardChangesShownBefore` checks `SourceMessageID < cut`), and undone Card changes are skipped. Player changes have no cut gate and apply immediately alongside active Card changes in chronological order via `story.OverlayCards` (where each Player change covers earlier Card changes on that field, and later Card changes apply on top). Options and Objective check calls use `ReserveCutWithin` capped at `story.FirstUncovered` so they never drop uncovered Messages or invoke the Story memory writer.
 
 ## Section Definitions
 
