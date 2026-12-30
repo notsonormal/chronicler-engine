@@ -12,11 +12,11 @@
 </header>
 <nav class="story-list" aria-label="Objectives">
 <div class="story-list-top">
-<input type="search" id="story-find" placeholder="Find an Objective" aria-label="Find an Objective" data-keep="value" data-screen-filter autocomplete="off" />
+<input type="search" id="story-find" placeholder="Find a word in the story" aria-label="Find a word in the story" data-keep="value" data-screen-filter autocomplete="off" />
 <button type="button" class="btn-primary" id="story-new" hx-get="{{.NewURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">New Objective</button>
 </div>
 {{range .Lines}}<section class="story-line">{{if .Title}}<h3>{{.Title}}</h3>{{end}}{{template "story-steps" .Steps}}</section>
-{{end}}<p class="muted" id="story-find-none" hidden>No Objective matches.</p>
+{{end}}<p class="muted" id="story-find-none" hidden>No part of the story has this.</p>
 </nav>
 <section class="story-picture" aria-label="Story lines" tabindex="0">
 {{with .Picture}}{{if .Boxes}}<div class="story-canvas" data-width="{{.Width}}" style="width:{{.Width}}px;height:{{.Height}}px">
@@ -84,7 +84,8 @@
 <div class="inline-error-slot" data-error-slot="story-material" hidden></div>
 </form>{{end}}
 <div class="form-group"><h3>Events and Nudges</h3>
-{{range .Triggers}}<button type="button" class="story-trigger" data-worlds-sel="{{.Selection}}"><b><i class="story-mark story-mark-{{.Kind}}" aria-hidden="true"></i>{{.Name}}</b><span>{{.Kind}} · {{.When}}{{if .Ends}} · ends this Objective{{end}}</span></button>{{else}}<p class="muted">None.</p>{{end}}
+{{if .Triggers}}<span class="form-field-hint">An Event is a scene that the narrator writes. A Nudge is a hint to the narrator.</span>{{end}}
+{{range .Triggers}}<div class="story-trigger"><b><i class="story-mark story-mark-{{.Kind}}" aria-hidden="true"></i>{{.Name}}</b><span>{{.Kind}} · {{.When}}{{if .Ends}} · ends this Objective{{end}}</span>{{if .Text}}<p>{{.Text}}</p>{{end}}</div>{{else}}<p class="muted">None.</p>{{end}}
 </div>
 <div class="story-form-actions">
 <button type="button" class="btn-cyan" id="story-next" hx-get="{{.NewURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">New Objective next to this</button>
@@ -101,7 +102,7 @@
 <label>Name <input type="text" name="name" placeholder="For example: Find a way into the cellar" autocomplete="off" required />
 <span class="form-field-hint">Only you see the name.</span></label>
 <fieldset class="story-spots"><legend>When it opens</legend>
-{{range .Spots}}<label class="checkbox-label"><input type="radio" name="where" value="{{.Value}}"{{if .Selected}} checked{{end}} /> <span>{{.Label}}<small>{{.Description}}</small></span></label>{{end}}
+{{range .Spots}}<label class="checkbox-label"><input type="radio" name="where" value="{{.Value}}"{{if .Selected}} checked{{end}} required /> <span>{{.Label}}<small>{{.Description}}</small></span></label>{{end}}
 </fieldset>
 <div class="inline-error-slot" data-error-slot="new-objective" hidden></div>
 <div class="form-actions"><button type="submit" class="btn-primary">Create Objective</button><button type="button" class="btn-cyan" data-close-dialog>Cancel</button></div>

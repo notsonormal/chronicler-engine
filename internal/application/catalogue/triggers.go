@@ -144,7 +144,9 @@ func (s *Triggers) Update(ctx context.Context, worldKey ident.WorldKey, triggerK
 
 func (s *Triggers) Delete(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey) error {
 	return s.mutate(ctx, worldKey, triggerKey, func(w *world.World, idx int) error {
-		w.Triggers = slices.Delete(w.Triggers, idx, idx+1)
+		if err := w.DeleteTrigger(w.Triggers[idx].Key); err != nil {
+			return invalid(err.Error())
+		}
 		return nil
 	})
 }

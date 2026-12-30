@@ -2,7 +2,9 @@ package catalogue
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
+	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -14,14 +16,17 @@ type Objectives struct {
 	worlds *Worlds
 }
 
+const objectiveTagLen = 6
+
 func NewObjectives(worlds *Worlds) *Objectives {
 	return &Objectives{worlds: worlds}
 }
 
 func (s *Objectives) Add(ctx context.Context, worldKey ident.WorldKey, name string, spot world.ObjectiveSpot) (ident.ObjectiveKey, world.StoryChanges, error) {
+	tag := strings.ToLower(rand.Text()[:objectiveTagLen])
 	var key ident.ObjectiveKey
 	changes, err := s.edit(ctx, worldKey, func(w *world.World) (changes world.StoryChanges, err error) {
-		key, changes, err = w.AddObjective(name, spot)
+		key, changes, err = w.AddObjective(name, tag, spot)
 		return changes, err
 	})
 	return key, changes, err

@@ -134,8 +134,7 @@
     color: var(--color-text-muted);
 }
 
-.story-goal:hover,
-.story-trigger:hover {
+.story-goal:hover {
     background: var(--color-bg-header);
 }
 
@@ -332,10 +331,6 @@
     outline: none;
     border-color: var(--color-accent-ok);
     box-shadow: var(--shadow-focus-ring);
-}
-
-.story-trigger {
-    margin-left: -10px;
 }
 
 .story-mark {

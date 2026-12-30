@@ -8,7 +8,7 @@ Endpoint: browser DOM.
 
 ```gherkin
 Given the story editor is open on The PK Girl with "The run" selected
-When the client presses the plus sign below "The run" and creates "Hide in the lab"
+When the client presses the plus sign below "The run" and creates "Hide in the lab" after it
 Then the dialog closes, the form shows "Hide in the lab", and the note says that "The rescue" now waits for it
 And the list and the picture say that it needs its text and its ending
 When the client types its text and its ending
@@ -44,7 +44,7 @@ Then the reason is gone and the list shows the new name
 ```gherkin
 Given the story editor is open on The PK Girl
 When the client types "dinner" into the find box
-Then the list shows only the Objectives whose name, text, ending or place holds it
+Then the list shows only the Objectives where the name, text, ending, place, material, an Event or a Nudge holds it
 When the client selects one of them
 Then the find box still narrows the list
 ```
@@ -64,4 +64,14 @@ Given the story editor is open on The PK Girl with "The run" selected, and anoth
 When the client types a new text and leaves the field
 Then the notice says that the Objective no longer exists
 And the list has no "The run" and the pane shows where each Scenario starts
+```
+
+#### Scenario 7: The selected Objective and the cursor stay through a load
+
+```gherkin
+Given the story editor is open on The PK Girl with "The run" selected and the cursor inside its text
+When the screen loads
+Then the cursor is where it was
+When the client loads the page again
+Then "The run" is still selected
 ```

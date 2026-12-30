@@ -1,7 +1,6 @@
 package world
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -38,13 +37,18 @@ type StoryChanges struct {
 	Triggers []Trigger
 }
 
-// AddObjective puts a new Objective into the story. Its key comes from name and never changes.
-func (w *World) AddObjective(name string, spot ObjectiveSpot) (ident.ObjectiveKey, StoryChanges, error) {
+// AddObjective puts a new Objective into the story. Its key is made of name and tag, and never
+// changes. A caller gives a new tag each time, because a running Game keeps what it knows of a
+// deleted Objective under the old key.
+func (w *World) AddObjective(name, tag string, spot ObjectiveSpot) (ident.ObjectiveKey, StoryChanges, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return "", StoryChanges{}, errtext.New("Objective name cannot be empty.")
 	}
-	added := Objective{Key: w.freeObjectiveKey(name), Name: name}
+	added := Objective{Key: newObjectiveKey(name, tag), Name: name}
+	if w.objectiveIndex(added.Key) >= 0 {
+		return "", StoryChanges{}, errtext.Errorf("The World already has an Objective '%s'.", added.Key)
+	}
 	var changes StoryChanges
 	at := len(w.Objectives)
 	switch {
@@ -97,7 +101,7 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (Story
 		o.DoneWhen, o.DoneBy = strings.TrimSpace(*edit.DoneWhen), ""
 	}
 	if edit.DoneBy != nil {
-		if err := w.checkEndsObjective(*edit.DoneBy); err != nil {
+		if err := w.checkEndsObjective(o, *edit.DoneBy); err != nil {
 			return StoryChanges{}, err
 		}
 		o.DoneWhen, o.DoneBy = "", *edit.DoneBy
@@ -154,16 +158,17 @@ func (w *World) DeleteObjective(key ident.ObjectiveKey) (StoryChanges, error) {
 		if !belongs(t) {
 			continue
 		}
-		for _, o := range w.Objectives {
-			if o.Key != key && o.DoneBy == t.Key {
-				return StoryChanges{}, errtext.Errorf("“%s” cannot be deleted: its Trigger “%s” ends “%s”. Give “%s” another ending first.",
-					gone.DisplayName(), t.DisplayName(), o.DisplayName(), o.DisplayName())
-			}
+		if o, ok := w.endedBy(t.Key, key); ok {
+			return StoryChanges{}, errtext.Errorf("“%s” cannot be deleted: its Trigger “%s” ends “%s”. Give “%s” another ending first.",
+				gone.DisplayName(), t.DisplayName(), o.DisplayName(), o.DisplayName())
 		}
 		changes.Triggers = append(changes.Triggers, t)
 	}
 
-	next := w.startsInPlaceOf(gone)
+	before := slices.Clone(w.Objectives)
+	w.Triggers = slices.DeleteFunc(w.Triggers, belongs)
+	w.Objectives = slices.Delete(w.Objectives, i, i+1)
+	changes.Needs = w.replaceNeed(key, gone.Needs)
 	for s := range w.Scenarios {
 		sc := &w.Scenarios[s]
 		sc.FiredTriggers = slices.DeleteFunc(sc.FiredTriggers, func(k ident.TriggerKey) bool {
@@ -172,16 +177,21 @@ func (w *World) DeleteObjective(key ident.ObjectiveKey) (StoryChanges, error) {
 		if !slices.Contains(sc.Objectives, key) {
 			continue
 		}
-		sc.Objectives = slices.DeleteFunc(sc.Objectives, func(k ident.ObjectiveKey) bool { return k == key })
-		if len(sc.Objectives) == 0 {
-			sc.Objectives = slices.Clone(next)
-		}
+		over := ObjectiveNeeds(before, sc.Objectives...)
+		sc.Objectives = w.startsWithout(gone, sc.Objectives, over, changes.Needs)
 		changes.Scenarios = append(changes.Scenarios, sc.ID)
 	}
-	w.Triggers = slices.DeleteFunc(w.Triggers, belongs)
-	w.Objectives = slices.Delete(w.Objectives, i, i+1)
-	changes.Needs = w.replaceNeed(key, gone.Needs)
 	return changes, nil
+}
+
+// DeleteTrigger takes a Trigger out of the World. An Objective that it ends could never end
+// without it.
+func (w *World) DeleteTrigger(key ident.TriggerKey) error {
+	if o, ok := w.endedBy(key, ""); ok {
+		return errtext.Errorf("It ends the Objective “%s”. Give “%s” another ending first.", o.DisplayName(), o.DisplayName())
+	}
+	w.Triggers = slices.DeleteFunc(w.Triggers, func(t Trigger) bool { return t.Key == key })
+	return nil
 }
 
 // PlaceName is the name of the Room or the Region with this id, or "" when the map has none.
@@ -219,22 +229,31 @@ func ObjectiveNeeds(objectives []Objective, from ...ident.ObjectiveKey) map[iden
 	return needed
 }
 
-// startsInPlaceOf is where a Scenario starts that started with gone alone: with what waits only
-// for gone, or else with what gone needed.
-func (w *World) startsInPlaceOf(gone Objective) []ident.ObjectiveKey {
-	over := ObjectiveNeeds(w.Objectives, gone.Key)
-	over[gone.Key] = true
-	var next []ident.ObjectiveKey
+// startsWithout is what a Scenario starts with after gone left the story. It started with listed,
+// and over had ended by then. In place of gone comes what waited for it, or else whatever else can
+// open at that point, or else what gone needed. w no longer holds gone.
+func (w *World) startsWithout(gone Objective, listed []ident.ObjectiveKey, over map[ident.ObjectiveKey]bool, waited []ident.ObjectiveKey) []ident.ObjectiveKey {
+	starts := slices.DeleteFunc(slices.Clone(listed), func(k ident.ObjectiveKey) bool { return k == gone.Key })
+	var next, others []ident.ObjectiveKey
 	for _, o := range w.Objectives {
 		waits := slices.ContainsFunc(o.Needs, func(k ident.ObjectiveKey) bool { return !over[k] })
-		if slices.Contains(o.Needs, gone.Key) && !waits {
+		switch {
+		case waits || over[o.Key] || slices.Contains(starts, o.Key):
+		case slices.Contains(waited, o.Key):
 			next = append(next, o.Key)
+		case len(o.Needs) > 0 || len(starts) == 0:
+			others = append(others, o.Key)
 		}
 	}
 	if len(next) == 0 {
-		return gone.Needs
+		next = others
 	}
-	return next
+	if len(next) == 0 {
+		next = gone.Needs
+	}
+	starts = unique(slices.Concat(starts, next))
+	needed := ObjectiveNeeds(w.Objectives, starts...)
+	return slices.DeleteFunc(starts, func(k ident.ObjectiveKey) bool { return needed[k] })
 }
 
 // replaceNeed puts by in place of old, without what another need already waits for.
@@ -269,7 +288,16 @@ func (w *World) checkNeeds(o Objective, needs []ident.ObjectiveKey) ([]ident.Obj
 	return unique(needs), nil
 }
 
-func (w *World) checkEndsObjective(key ident.TriggerKey) error {
+// endedBy returns an Objective that the Trigger key ends, other than except.
+func (w *World) endedBy(key ident.TriggerKey, except ident.ObjectiveKey) (Objective, bool) {
+	i := slices.IndexFunc(w.Objectives, func(o Objective) bool { return o.DoneBy == key && o.Key != except })
+	if key == "" || i < 0 {
+		return Objective{}, false
+	}
+	return w.Objectives[i], true
+}
+
+func (w *World) checkEndsObjective(o Objective, key ident.TriggerKey) error {
 	if key == "" {
 		return nil
 	}
@@ -279,6 +307,9 @@ func (w *World) checkEndsObjective(key ident.TriggerKey) error {
 	}
 	if w.Triggers[i].Nudge != "" {
 		return errtext.Errorf("“%s” is a nudge, and a nudge cannot end an Objective.", key)
+	}
+	if of := w.Triggers[i].Objective; of != "" && of != o.Key {
+		return errtext.Errorf("“%s” belongs to another Objective, so it cannot end “%s”.", w.Triggers[i].DisplayName(), o.DisplayName())
 	}
 	return nil
 }
@@ -315,7 +346,7 @@ func (w *World) objectiveIndex(key ident.ObjectiveKey) int {
 
 const objectiveKeyMaxLen = 48
 
-func (w *World) freeObjectiveKey(name string) ident.ObjectiveKey {
+func newObjectiveKey(name, tag string) ident.ObjectiveKey {
 	var b strings.Builder
 	gap := false
 	for _, r := range strings.ToLower(name) {
@@ -334,15 +365,11 @@ func (w *World) freeObjectiveKey(name string) ident.ObjectiveKey {
 			break
 		}
 	}
-	base := b.String()
-	if base == "" || base[0] < 'a' {
-		base = strings.TrimSuffix("objective_"+base, "_")
+	words := b.String()
+	if words == "" || words[0] < 'a' {
+		words = strings.TrimSuffix("objective_"+words, "_")
 	}
-	key := ident.ObjectiveKey(base)
-	for n := 2; w.objectiveIndex(key) >= 0; n++ {
-		key = ident.ObjectiveKey(fmt.Sprintf("%s_%d", base, n))
-	}
-	return key
+	return ident.ObjectiveKey(words + "_" + tag)
 }
 
 func objectiveMissing(key ident.ObjectiveKey) error {

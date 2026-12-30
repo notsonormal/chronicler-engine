@@ -3,6 +3,7 @@ package views_test
 import (
 	"context"
 	"fmt"
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
@@ -34,7 +35,7 @@ func TestGamesPanelPaginationAndActiveExclusion(t *testing.T) {
 		}
 		lastID = id
 	}
-	reader := views.NewReader(store, nil)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), nil)
 	panel, err := reader.GamesPanel(ctx, &lastID, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +85,7 @@ func TestGameSettingsFormShowsMissingPresetAndStatus(t *testing.T) {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {SendHeld: true},
 	}}
-	reader := views.NewReader(store, eng)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 	form, found, err := reader.GameSettingsForm(ctx, id)
 	if err != nil || !found {
 		t.Fatalf("found=%v err=%v", found, err)

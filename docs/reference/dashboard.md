@@ -111,7 +111,7 @@ The page polls `GET /changes` every `DEFAULT_POLL_MS` (1000 ms) while visible, k
 
 Error placement follows scope:
 
-- Invalid answers on forms with typed input render inside that form's `[data-error-slot]`.
+- Invalid answers on forms with typed input render inside that form's `[data-error-slot]`. In a part, an answer that the thing no longer exists renders inside `#notice`, because the next load removes the form.
 - Failed answers from the Rewrite panel render inside `.rewrite-refusal`.
 - All other request errors render inside `#notice` below the header; `#edit-dialog` mirrors the summary text while open.
 - Generation failures render in `status-display`.
@@ -126,13 +126,13 @@ Each entry in `story-log` is one Message showing its active Swipe. Its header na
 
 The World description appears inside a collapsible `<details>` block above the opening Narration and is not a Message. Only World-authored text may render images: the World description and the Swipes that `story.NewOpening` marks as `Authored`. A Retry of the opening is written by the model, so it shows none.
 
-When a Character or Persona copy `POST` succeeds, the server sends `X-Chronicler-Worlds-Selection` and `X-Chronicler-Copy-Edit` headers. The dashboard selects the copy, waits for the refreshed screen, closes the copy dialog, and opens the copy's edit dialog.
+When a Character or Persona copy `POST` succeeds, the server sends `X-Chronicler-Worlds-Selection` and `X-Chronicler-Copy-Edit` headers. The dashboard selects the copy, waits for the refreshed screen, closes the copy dialog, and opens the copy's edit dialog. A new Objective uses the first header too, and nothing opens after it.
 
 ## Management Panels
 
 - **Settings**: Connections sub-tab (Narrator, Quantifier and Objective check Role selectors with health cells, Connection list with Add/Edit/Test/Delete) and Text Check sub-tab (`Disabled`, `Spell Check Only`, `Grammar Check Only`, `Spell + Grammar`).
 - **Prompt Presets**: cards grouped by the five preset types (`System`, `Quantifier`, `ObjectiveCheck`, `Impersonate`, `Options`). Short rows link to read-only View or editable forms in `#edit-dialog`, plus Duplicate, Delete, and Make Mode default.
-- **Worlds**: tree of Worlds (Characters, World Personas, Triggers) and Free Personas beside a full preview pane for the selected item. World and Trigger forms edit metadata (including Story frame and Writing style), map/Scenarios, or Trigger conditions while preserving stored `Objectives` and `Lorebook`, and each Trigger's `Loads`, `Objective`, `After`, `Nudge` and `Every`. The story editor (`story_editor.html`, `assets/dashboard-story-editor.js`) replaces the tree and the pane when the selection is a World's story or one of its Objectives; `internal/domain/storylines` works out its list and its picture. Undo takes back the last of up to 50 edits of a World, from any of these forms, until the engine restarts. Portrait uploads accept PNG, JPEG, or WebP detected from file bytes.
+- **Worlds**: tree of Worlds (Characters, World Personas, Triggers) and Free Personas beside a full preview pane for the selected item. World and Trigger forms edit metadata (including Story frame and Writing style), map/Scenarios, or Trigger conditions while preserving stored `Objectives` and `Lorebook`, and each Trigger's `Loads`, `Objective`, `After`, `Nudge` and `Every`. The story editor replaces the tree and the pane when the selection is a World's story or one of its Objectives; `internal/domain/storylines` works out its list and its picture. Undo takes back the last of up to 50 edits of a World, from any of these forms, until the engine restarts. Portrait uploads accept PNG, JPEG, or WebP detected from file bytes.
 - **Games**: active Game row, New Game button, and paginated saved Games across all Worlds. Each Game shows its Display name and carries `data-settings-held` while Send or an Autoplay run holds it.
 - **LLM Messages**: newest-first log of stored model calls (up to `ports.DefaultLLMMessagesLimit`), filterable by Game (`all` or a specific Game). Narration and event Narration rows that matched unprompted keyed Lorebook entries show a non-error `UNPROMPTED: N` badge and list. Clicking Open loads the full record in `#edit-dialog`.
 

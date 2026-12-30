@@ -41,19 +41,15 @@ type Reader struct {
 	snap   *boundSnapshot
 }
 
-func NewReader(store ports.Store, engine jobspec.Engine) *Reader {
-	return &Reader{store: store, engine: engine}
+// NewReader takes the Worlds service that the edits go through, because that one knows what Undo can
+// take back.
+func NewReader(store ports.Store, worlds *catalogue.Worlds, engine jobspec.Engine) *Reader {
+	return &Reader{store: store, worlds: worlds, engine: engine}
 }
 
 // The environment reader supplies the API key availability warnings in Settings.
 func (r *Reader) WithEnv(env calls.Env) *Reader {
 	r.env = env
-	return r
-}
-
-// WithWorlds supplies the edits of the Worlds that the Undo of the story editor can take back.
-func (r *Reader) WithWorlds(worlds *catalogue.Worlds) *Reader {
-	r.worlds = worlds
 	return r
 }
 

@@ -54,8 +54,11 @@ The Objectives that must end before an Objective can become current.
 **Material**:
 The Lore entries that belong to an Objective.
 
+**Story line**:
+The Objectives of a World that Needs tie together. A World can hold several.
+
 **Objective states**:
-Where an Objective stands in a Game: waiting, current, done or skipped. A skipped Objective was passed over, because a later Objective that needed it is done.
+Where an Objective stands in a Game: waiting, current, done or skipped. A skipped Objective was passed over: a later Objective that needed it is done, or the author added it to a part of the story that the Game had passed.
 
 **Region**:
 A named area of a World's map that groups Rooms.
@@ -210,10 +213,13 @@ _Avoid_: Busy flag, lock, generating state
 
 **Trigger**:
 A condition in a World that has an effect on the story when a Game's state meets it, such as an event Narration or a Nudge.
-_Avoid_: Trigger event, hook, callback
+_Avoid_: hook, callback
 
 **Nudge**:
 A short note from a Trigger to the narrator saying where the story may go now. The player may decline it.
+
+**Event**:
+A Trigger that makes the narrator write a scene. That scene is its event Narration.
 
 **Retrigger**:
 The player's redo of an event Narration, as a new Message.

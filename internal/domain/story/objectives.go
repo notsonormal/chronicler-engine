@@ -16,8 +16,8 @@ const (
 	ObjectiveWaiting ObjectiveStatus = "waiting"
 	ObjectiveCurrent ObjectiveStatus = "current"
 	ObjectiveDone    ObjectiveStatus = "done"
-	// ObjectiveSkipped is an Objective that a done Objective needed before it ended, or one that
-	// the World got when the Game was already past it.
+	// ObjectiveSkipped is an Objective that the story went past: a done Objective needed it, or
+	// the World got it too late for this Game.
 	ObjectiveSkipped ObjectiveStatus = "skipped"
 )
 
@@ -88,22 +88,38 @@ func AllObjectives(objectives []world.Objective, status ObjectiveStatus) Objecti
 	return progress
 }
 
-// Join gives a status to each Objective that p lacks, because the World got it after the Game
-// began. It is skipped when an Objective that needs it has already started: the story is past it.
+// Join brings p in line with a World that was edited after the Game began. It gives a status to
+// each Objective that p lacks: skipped when the story is past it, and waiting otherwise. The story
+// is past it when an Objective that needs it has started, or when one that could not open before
+// it has ended. An Objective without needs is never too late in that second way. p forgets an
+// unended Objective that the World no longer has, so that it joins anew if an Undo brings it back.
 func (p ObjectiveProgress) Join(objectives []world.Objective) {
+	maps.DeleteFunc(p, func(key ident.ObjectiveKey, s ObjectiveState) bool {
+		return !s.Ended() && !slices.ContainsFunc(objectives, func(o world.Objective) bool { return o.Key == key })
+	})
 	var reached []ident.ObjectiveKey
+	var ended []world.Objective
 	for _, o := range objectives {
-		if s := p[o.Key]; s.Status == ObjectiveCurrent || s.Ended() {
+		s := p[o.Key]
+		if s.Status == ObjectiveCurrent || s.Ended() {
 			reached = append(reached, o.Key)
 		}
+		if s.Ended() {
+			ended = append(ended, o)
+		}
 	}
-	passed := world.ObjectiveNeeds(objectives, reached...)
+	needed := world.ObjectiveNeeds(objectives, reached...)
+	openedBy := func(o world.Objective) bool {
+		return len(o.Needs) > 0 && slices.ContainsFunc(ended, func(e world.Objective) bool {
+			return !slices.ContainsFunc(o.Needs, func(k ident.ObjectiveKey) bool { return !slices.Contains(e.Needs, k) })
+		})
+	}
 	for _, o := range objectives {
 		if p[o.Key].Status != "" {
 			continue
 		}
 		p[o.Key] = ObjectiveState{Status: ObjectiveWaiting}
-		if passed[o.Key] {
+		if needed[o.Key] || openedBy(o) {
 			p[o.Key] = ObjectiveState{Status: ObjectiveSkipped}
 		}
 	}

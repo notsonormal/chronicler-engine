@@ -13,7 +13,9 @@ Objectives of one World. A list shows the Objectives in the order of play, a pic
 waits for what, and a form edits the selected Objective.
 
 Each field saves on its own, so a save changes only the fields that it posts. A saved edit answers
-200 with at most one line that says what else the edit changed. Games that already run play the
+200 with at most one line that says what else the edit changed: which Objectives now wait for
+another one, and what a Scenario now starts with. An Objective has one ending, so saving one kind
+takes away the other. Games that already run play the
 edited story.
 
 ## Scenarios
@@ -35,7 +37,7 @@ And there is nothing to undo
 ```gherkin
 Given a World with a map, a Lore entry, and an Objective with a place, a need, material, an Event and a Nudge
 When the client requests GET /screen?parts=worlds with that Objective selected
-Then the form shows its text, its place, what it needs, its material, and its Event and Nudge with when each comes
+Then the form shows its text, its place, what it needs, its material, and its Event and Nudge with when each comes and what it says
 And its ending offers the Event and not the Nudge
 And the form does not offer to wait for an Objective that already waits for this one
 When the client requests GET /screen?parts=worlds with an unknown Objective selected
@@ -47,7 +49,7 @@ Then the pane shows where each Scenario starts
 ```gherkin
 Given a World where "Dinner" needs "The mall"
 When the client opens the New Objective dialog for "The mall"
-Then the dialog says that "Dinner" then waits for the new Objective
+Then the dialog says that "Dinner" then waits for the new Objective, and no place is chosen yet
 When the client POST a new Objective "The arcade" after "The mall"
 Then the response selects the new Objective and says that "Dinner" now waits for it
 And "The arcade" needs "The mall", and "Dinner" needs "The arcade"

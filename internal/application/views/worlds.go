@@ -462,8 +462,7 @@ type preparedWorld struct {
 }
 
 func (r *Reader) WorldsPanel(ctx context.Context, requested *WorldsSelection) (WorldsPanel, error) {
-	cat := catalogue.NewWorlds(r.store)
-	details, err := cat.ListDetails(ctx)
+	details, err := r.worlds.ListDetails(ctx)
 	if err != nil {
 		return WorldsPanel{}, err
 	}
@@ -471,12 +470,12 @@ func (r *Reader) WorldsPanel(ctx context.Context, requested *WorldsSelection) (W
 	if err != nil {
 		return WorldsPanel{}, err
 	}
-	gamesPerWorld, err := cat.GamesPerWorld(ctx)
+	gamesPerWorld, err := r.worlds.GamesPerWorld(ctx)
 	if err != nil {
 		return WorldsPanel{}, err
 	}
 	panel := BuildWorldsPanel(details, personas, gamesPerWorld, requested)
-	if panel.Story != nil && r.worlds != nil {
+	if panel.Story != nil {
 		panel.Story.CanUndo = r.worlds.CanUndo(ident.WorldKey(panel.Story.WorldKey))
 	}
 	return panel, nil

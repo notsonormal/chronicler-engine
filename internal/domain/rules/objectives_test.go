@@ -253,6 +253,31 @@ func TestAnObjectiveAddedToAPartThatTheGameHasPassedNeverStarts(t *testing.T) {
 	}
 }
 
+func TestAnObjectiveAddedBesideOneThatEndedNeverStarts(t *testing.T) {
+	t.Parallel()
+	after := objectiveWorld(append(storyOfThree(), world.Objective{Key: "detour", DoneWhen: "Seen.", Needs: []ident.ObjectiveKey{"a"}}))
+	for at, want := range map[ident.ObjectiveKey]story.ObjectiveStatus{"b": story.ObjectiveCurrent, "c": story.ObjectiveSkipped} {
+		out := applyAt(t, rules.KindNarration, startAt(objectiveWorld(storyOfThree()), at), "", after, 2)
+		if got := statusOf(out.State, "detour"); got != want {
+			t.Errorf("with %s current: %q, want %q", at, got, want)
+		}
+	}
+}
+
+func TestAnUndoneDeleteThatTheGameHasPassedStaysOver(t *testing.T) {
+	t.Parallel()
+	whole := objectiveWorld(storyOfThree())
+	cut := objectiveWorld(storyOfThree())
+	if _, err := cut.DeleteObjective("b"); err != nil {
+		t.Fatal(err)
+	}
+	state := applyAt(t, rules.KindNarration, startAt(whole, "b"), "", cut, 2).State
+	state = applyAt(t, rules.KindNarration, state, "", whole, 3).State
+	if statusOf(state, "b") != story.ObjectiveSkipped || statusOf(state, "c") != story.ObjectiveCurrent {
+		t.Errorf("%+v", state.Objectives)
+	}
+}
+
 func TestDeletingTheCurrentObjectiveOfARunningGameStartsWhatCameNext(t *testing.T) {
 	t.Parallel()
 	w := objectiveWorld(storyOfThree())

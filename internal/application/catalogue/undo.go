@@ -36,22 +36,22 @@ func (p *pastVersions) add(key ident.WorldKey, before world.World) {
 	}
 }
 
-func (p *pastVersions) last(key ident.WorldKey) (world.World, bool) {
+func (p *pastVersions) has(key ident.WorldKey) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return len(p.of[key]) > 0
+}
+
+func (p *pastVersions) take(key ident.WorldKey) (world.World, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	versions := p.of[key]
 	if len(versions) == 0 {
 		return world.World{}, false
 	}
-	return versions[len(versions)-1].Clone(), true
-}
-
-func (p *pastVersions) dropLast(key ident.WorldKey) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if versions := p.of[key]; len(versions) > 0 {
-		p.of[key] = versions[:len(versions)-1]
-	}
+	last := len(versions) - 1
+	p.of[key] = versions[:last]
+	return versions[last], true
 }
 
 func (p *pastVersions) forget(key ident.WorldKey) {
@@ -72,38 +72,38 @@ func (s *Worlds) edit(ctx context.Context, key ident.WorldKey, change func(*worl
 			return err
 		}
 		// The version is there before the write is, so a screen that shows the write can undo it.
-		if !kept && !reflect.DeepEqual(before, w.Clone()) {
+		if !reflect.DeepEqual(before, w.Clone()) {
 			s.past.add(key, before)
 			kept = true
 		}
 		return nil
 	})
 	if err != nil && kept {
-		s.past.dropLast(key)
+		s.past.take(key)
 	}
 	return err
 }
 
 // CanUndo reports whether Undo has an edit to take back.
 func (s *Worlds) CanUndo(key ident.WorldKey) bool {
-	_, ok := s.past.last(key)
-	return ok
+	return s.past.has(key)
 }
 
 // Undo takes back the last edit of the World, from whichever form it came.
 func (s *Worlds) Undo(ctx context.Context, key ident.WorldKey) error {
 	s.past.editing.Lock()
 	defer s.past.editing.Unlock()
-	before, ok := s.past.last(key)
+	// The version is gone before the write is there, so a screen that shows the write cannot undo it again.
+	before, ok := s.past.take(key)
 	if !ok {
 		return errtext.Wrap(errtext.ErrInvalidInput, "There is nothing to undo.")
 	}
 	err := s.write(ctx, key, func(w *world.World) error {
-		*w = before
+		*w = before.Clone()
 		return nil
 	})
-	if err == nil {
-		s.past.dropLast(key)
+	if err != nil {
+		s.past.add(key, before)
 	}
 	return err
 }

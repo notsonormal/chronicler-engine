@@ -143,7 +143,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	objectiveCatalogue := catalogue.NewObjectives(worldCatalogue)
 	imageCatalogue := catalogue.NewImages(store)
 	actionCheckService := apptextcheck.New(store, deps.TextChecker, log)
-	reader := views.NewReader(store, engine).WithEnv(env).WithWorlds(worldCatalogue)
+	reader := views.NewReader(store, worldCatalogue, engine).WithEnv(env)
 	renderer, err := render.New()
 	if err != nil {
 		engine.Close()

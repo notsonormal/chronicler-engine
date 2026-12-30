@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -71,13 +72,13 @@ func TestAnObjectiveAfterAnotherTakesOverWhatWaitedForIt(t *testing.T) {
 	t.Parallel()
 	w := storyWorld()
 
-	key, changes, err := w.AddObjective(" The gallery ", world.ObjectiveSpot{After: "plaza"})
+	key, changes, err := w.AddObjective(" The gallery ", "t1", world.ObjectiveSpot{After: "plaza"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	added, _ := w.Objective(key)
-	if key != "the_gallery" || added.Name != "The gallery" || w.Objectives[3].Key != key {
+	if key != "the_gallery_t1" || added.Name != "The gallery" || w.Objectives[3].Key != key {
 		t.Errorf("key %q, name %q, order %+v", key, added.Name, w.Objectives)
 	}
 	wantKeys(t, "the new one needs", added.Needs, keys{"plaza"})
@@ -89,7 +90,7 @@ func TestAnObjectiveBesideAnotherStartsWithItAndHoldsNothingUp(t *testing.T) {
 	t.Parallel()
 	w := storyWorld()
 
-	key, changes, err := w.AddObjective("The harbour", world.ObjectiveSpot{Beside: "plaza"})
+	key, changes, err := w.AddObjective("The harbour", "t1", world.ObjectiveSpot{Beside: "plaza"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +109,7 @@ func TestAnObjectiveOpenFromTheStartJoinsTheScenariosThatStartThere(t *testing.T
 	t.Parallel()
 	w := storyWorld()
 
-	key, changes, err := w.AddObjective("Find a job", world.ObjectiveSpot{})
+	key, changes, err := w.AddObjective("Find a job", "t1", world.ObjectiveSpot{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,21 +122,22 @@ func TestAnObjectiveOpenFromTheStartJoinsTheScenariosThatStartThere(t *testing.T
 	}
 }
 
-func TestTheKeyOfAnObjectiveComesFromItsName(t *testing.T) {
+func TestTheKeyOfAnObjectiveComesFromItsNameAndItsTag(t *testing.T) {
 	t.Parallel()
 	w := storyWorld()
 	for _, c := range []struct{ name, key string }{
-		{"Monika's house!", "monikas_house"},
-		{"Monikas house", "monikas_house_2"},
-		{"3rd day, 2nd try", "objective_3rd_day_2nd_try"},
-		{"夜", "objective"},
-		{"夜", "objective_2"},
-		{strings.Repeat("ab", 40), strings.Repeat("ab", 24)},
+		{"Monika's house!", "monikas_house_t1"},
+		{"3rd day, 2nd try", "objective_3rd_day_2nd_try_t1"},
+		{"夜", "objective_t1"},
+		{strings.Repeat("ab", 40), strings.Repeat("ab", 24) + "_t1"},
 	} {
-		key, _, err := w.AddObjective(c.name, world.ObjectiveSpot{})
+		key, _, err := w.AddObjective(c.name, "t1", world.ObjectiveSpot{})
 		if err != nil || string(key) != c.key || !world.IsValidCardKey(string(key)) {
 			t.Errorf("%q: got %q, %v; want %q", c.name, key, err, c.key)
 		}
+	}
+	if _, _, err := w.AddObjective("Monikas house", "t1", world.ObjectiveSpot{}); err == nil {
+		t.Error("two Objectives have one key")
 	}
 }
 
@@ -174,6 +176,35 @@ func TestAScenarioWhoseOnlyObjectiveIsDeletedStartsWithWhatCameNext(t *testing.T
 		t.Fatal(err)
 	}
 	wantKeys(t, "with nothing after it, a Scenario starts with", startsWith(w, "second_day"), keys{"park", "plaza"})
+
+	w = storyWorld()
+	w.Scenarios[1].Objectives = keys{"park"}
+	if _, err := w.DeleteObjective("park"); err != nil {
+		t.Fatal(err)
+	}
+	wantKeys(t, "when what came next also waits for another, a Scenario starts with", startsWith(w, "second_day"), keys{"plaza"})
+}
+
+func TestAScenarioThatLosesOneOfItsObjectivesGoesOnWithWhatThatOneLedTo(t *testing.T) {
+	t.Parallel()
+	w := storyWorld()
+	w.Objectives = append(w.Objectives, world.Objective{Key: "picnic", Needs: keys{"park"}})
+
+	if _, err := w.DeleteObjective("park"); err != nil {
+		t.Fatal(err)
+	}
+	wantKeys(t, "the second day starts with", startsWith(w, "second_day"), keys{"plaza", "picnic"})
+}
+
+func TestATriggerThatEndsAnObjectiveIsNotDeleted(t *testing.T) {
+	t.Parallel()
+	w := storyWorld()
+	if err := w.DeleteTrigger("alarm"); err == nil || !strings.Contains(err.Error(), "“Mall”") || len(w.Triggers) != 3 {
+		t.Errorf("got %v, left %+v", err, w.Triggers)
+	}
+	if err := w.DeleteTrigger("bell"); err != nil || len(w.Triggers) != 2 {
+		t.Errorf("got %v, left %+v", err, w.Triggers)
+	}
 }
 
 func TestAnObjectiveWhoseTriggerEndsAnotherIsNotDeleted(t *testing.T) {
@@ -220,7 +251,7 @@ func TestEditingAnObjectiveChangesOnlyTheNamedFields(t *testing.T) {
 func TestAnObjectiveThatNowWaitsLeavesTheScenariosThatAlsoStartWithWhatItWaitsFor(t *testing.T) {
 	t.Parallel()
 	w := storyWorld()
-	key, _, err := w.AddObjective("Find a job", world.ObjectiveSpot{})
+	key, _, err := w.AddObjective("Find a job", "t1", world.ObjectiveSpot{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,6 +283,7 @@ func TestARefusedEditOfAnObjectiveSaysWhyAndChangesNothing(t *testing.T) {
 		{"unknown lore", "mall", world.ObjectiveEdit{Material: &[]ident.LoreKey{"gone"}}, "'gone'"},
 		{"unknown Trigger", "mall", world.ObjectiveEdit{DoneBy: ptr(ident.TriggerKey("gone"))}, "'gone'"},
 		{"nudge as ending", "mall", world.ObjectiveEdit{DoneBy: ptr(ident.TriggerKey("hint"))}, "nudge"},
+		{"ending of another", "park", world.ObjectiveEdit{DoneBy: ptr(ident.TriggerKey("alarm"))}, "belongs to another Objective"},
 		{"unknown Objective", "gone", world.ObjectiveEdit{Name: ptr("x")}, "no longer exists"},
 	} {
 		w := storyWorld()
@@ -265,11 +297,11 @@ func TestARefusedEditOfAnObjectiveSaysWhyAndChangesNothing(t *testing.T) {
 		}
 	}
 	for _, spot := range []world.ObjectiveSpot{{After: "gone"}, {Beside: "gone"}} {
-		if _, _, err := storyWorld().AddObjective("New", spot); !errors.Is(err, errtext.ErrNotFound) {
+		if _, _, err := storyWorld().AddObjective("New", "t1", spot); !errors.Is(err, errtext.ErrNotFound) {
 			t.Errorf("%+v: got %v", spot, err)
 		}
 	}
-	if _, _, err := storyWorld().AddObjective(" ", world.ObjectiveSpot{}); err == nil {
+	if _, _, err := storyWorld().AddObjective(" ", "t1", world.ObjectiveSpot{}); err == nil {
 		t.Error("an Objective without a name was added")
 	}
 	if _, err := storyWorld().DeleteObjective("gone"); !errors.Is(err, errtext.ErrNotFound) {
@@ -318,7 +350,7 @@ func TestPropertyEditsOfTheStoryLeaveNoBrokenLinkAndKeepTheOrder(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(rt *rapid.T) {
 		w := storyWorld()
-		for range rapid.IntRange(1, 12).Draw(rt, "steps") {
+		for step := range rapid.IntRange(1, 12).Draw(rt, "steps") {
 			pick := func(label string) ident.ObjectiveKey {
 				if len(w.Objectives) == 0 {
 					return ""
@@ -331,11 +363,11 @@ func TestPropertyEditsOfTheStoryLeaveNoBrokenLinkAndKeepTheOrder(t *testing.T) {
 			reordered := false
 			switch rapid.IntRange(0, 4).Draw(rt, "edit") {
 			case 0:
-				_, _, err = w.AddObjective("Step", world.ObjectiveSpot{After: pick("after")})
+				_, _, err = w.AddObjective("Step", strconv.Itoa(step), world.ObjectiveSpot{After: pick("after")})
 			case 1:
-				_, _, err = w.AddObjective("Step", world.ObjectiveSpot{Beside: pick("beside")})
+				_, _, err = w.AddObjective("Step", strconv.Itoa(step), world.ObjectiveSpot{Beside: pick("beside")})
 			case 2:
-				_, _, err = w.AddObjective("Step", world.ObjectiveSpot{})
+				_, _, err = w.AddObjective("Step", strconv.Itoa(step), world.ObjectiveSpot{})
 			case 3:
 				reordered = true
 				_, err = w.EditObjective(pick("waits"), world.ObjectiveEdit{Needs: &keys{pick("need"), pick("other need")}})

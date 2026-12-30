@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/storylines"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
@@ -115,11 +116,12 @@ type PlaceOptionGroup struct {
 }
 
 type StoryTrigger struct {
-	Name      string
-	Kind      string
-	When      string
-	Ends      bool
-	Selection string
+	Name string
+	Kind string
+	When string
+	Ends bool
+	// Text is what the narrator reads.
+	Text string
 }
 
 // NewObjectiveForm is the dialog that names a new Objective and puts it into the story.
@@ -184,19 +186,7 @@ func buildStoryEditor(entry preparedWorld, selected ident.ObjectiveKey) *StoryEd
 }
 
 func startingObjectives(w world.World, sc world.Scenario) []world.Objective {
-	var named, first []world.Objective
-	for _, o := range w.Objectives {
-		if slices.Contains(sc.Objectives, o.Key) {
-			named = append(named, o)
-		}
-		if len(o.Needs) == 0 {
-			first = append(first, o)
-		}
-	}
-	if len(named) > 0 {
-		return named
-	}
-	return first
+	return story.StartingObjectives(w.Objectives, sc.Objectives).Current(w.Objectives)
 }
 
 func storyLines(w world.World, selected ident.ObjectiveKey) []StoryLine {
@@ -270,16 +260,26 @@ func storyGoal(w world.World, o world.Objective, selected, unneeded bool) *Story
 		facts = append(facts, "nothing waits for it")
 	}
 	find := []string{o.DisplayName(), o.Direction, o.DoneWhen, w.PlaceName(o.Place)}
+	for _, tr := range w.Triggers {
+		if tr.Objective == o.Key {
+			find = append(find, triggerName(tr), triggerText(tr), w.PlaceName(string(tr.RoomID)), w.PlaceName(string(tr.RegionID)))
+		}
+	}
+	for _, key := range o.Material {
+		if lore, ok := w.Lorebook.Entry(key); ok {
+			find = append(find, lore.Name, lore.Text)
+		}
+	}
 	return &StoryGoal{
-		Key: string(o.Key), Name: o.DisplayName(), Facts: strings.Join(facts, " · "), Unfinished: unfinished(o),
+		Key: string(o.Key), Name: o.DisplayName(), Facts: strings.Join(facts, " · "), Unfinished: unfinished(w, o),
 		Selection: objectiveSelection(w.Key, o.Key), Selected: selected,
 		FindText: strings.ToLower(strings.Join(find, "\n")),
 	}
 }
 
 // unfinished says what an Objective still lacks before a Game can play it.
-func unfinished(o world.Objective) string {
-	noEnding := o.DoneWhen == "" && o.DoneBy == ""
+func unfinished(w world.World, o world.Objective) string {
+	noEnding := o.DoneWhen == "" && endingTrigger(w, o) == ""
 	switch {
 	case o.Direction == "" && noEnding:
 		return "needs its text and its ending"
@@ -290,6 +290,14 @@ func unfinished(o world.Objective) string {
 	default:
 		return ""
 	}
+}
+
+// endingTrigger is the Trigger that ends o, or "" when the World does not have it.
+func endingTrigger(w world.World, o world.Objective) ident.TriggerKey {
+	if slices.ContainsFunc(w.Triggers, func(tr world.Trigger) bool { return tr.Key == o.DoneBy }) {
+		return o.DoneBy
+	}
+	return ""
 }
 
 func countTriggers(w world.World, key ident.ObjectiveKey) (events, nudges int) {
@@ -319,7 +327,7 @@ func storyPicture(w world.World, selected ident.ObjectiveKey) StoryPicture {
 		events, nudges := countTriggers(w, o.Key)
 		out := StoryBox{
 			Key: string(o.Key), Left: x(box.Column), Top: y(box.Row),
-			Name: o.DisplayName(), Place: w.PlaceName(o.Place), Events: events, Nudges: nudges, Unfinished: unfinished(o),
+			Name: o.DisplayName(), Place: w.PlaceName(o.Place), Events: events, Nudges: nudges, Unfinished: unfinished(w, o),
 			Selection: objectiveSelection(w.Key, o.Key), Selected: o.Key == selected,
 		}
 		if out.Selected {
@@ -344,12 +352,13 @@ func storyPicture(w world.World, selected ident.ObjectiveKey) StoryPicture {
 func objectiveForm(entry preparedWorld, o world.Objective) *ObjectiveForm {
 	w := entry.world
 	base := "/worlds/" + encodeSelSegment(string(w.Key)) + "/objectives/" + encodeSelSegment(string(o.Key))
+	doneBy := endingTrigger(w, o)
 	form := &ObjectiveForm{
 		Key: string(o.Key), Name: o.DisplayName(), SaveURL: base, DeleteURL: base + "/delete", NewURL: newObjectiveURL(w.Key, o.Key),
-		Direction: o.Direction, EndsByStory: o.DoneBy == "", DoneWhen: o.DoneWhen,
+		Direction: o.Direction, EndsByStory: doneBy == "", DoneWhen: o.DoneWhen,
 		HasMap: len(w.Map.Rooms()) > 0, NoPlace: o.Place == "",
 	}
-	form.Endings = []ChoiceOption{{Label: "When something has happened", Selected: o.DoneBy == ""}}
+	form.Endings = []ChoiceOption{{Label: "When something has happened", Selected: doneBy == ""}}
 	for _, tr := range w.Triggers {
 		if tr.Nudge != "" || (tr.Objective != o.Key && tr.Key != o.DoneBy) {
 			continue
@@ -400,8 +409,7 @@ func objectiveForm(entry preparedWorld, o world.Objective) *ObjectiveForm {
 			kind = "Nudge"
 		}
 		form.Triggers = append(form.Triggers, StoryTrigger{
-			Name: triggerName(tr), Kind: kind, When: triggerWhen(entry, tr), Ends: tr.Key == o.DoneBy,
-			Selection: (WorldsSelection{Kind: SelectTrigger, WorldKey: w.Key, TriggerKey: tr.Key}).Encode(),
+			Name: triggerName(tr), Kind: kind, When: triggerWhen(entry, tr), Ends: tr.Key == o.DoneBy, Text: triggerText(tr),
 		})
 	}
 	return form
@@ -412,6 +420,13 @@ func triggerName(tr world.Trigger) string {
 		return tr.Narration.Name
 	}
 	return world.KeyWords(string(tr.Key))
+}
+
+func triggerText(tr world.Trigger) string {
+	if tr.Nudge != "" || tr.Narration == nil {
+		return tr.Nudge
+	}
+	return tr.Narration.Direction
 }
 
 // triggerWhen says when a Trigger of a current Objective comes.
@@ -437,7 +452,7 @@ func triggerWhen(entry preparedWorld, tr world.Trigger) string {
 }
 
 // BuildNewObjectiveForm offers the places next to reference, or next to the end of the story when
-// reference is no Objective of the World.
+// reference is no Objective of the World. It selects none, because each one changes what waits.
 func BuildNewObjectiveForm(w world.World, reference ident.ObjectiveKey) NewObjectiveForm {
 	form := NewObjectiveForm{
 		FormAction: "/worlds/" + encodeSelSegment(string(w.Key)) + "/objectives",
@@ -466,7 +481,7 @@ func BuildNewObjectiveForm(w world.World, reference ident.ObjectiveKey) NewObjec
 		after += " " + quotedNames(w, next) + verb(len(next), " then waits for it.", " then wait for it.")
 	}
 	form.Spots = []ChoiceOption{
-		{Value: SpotAfter, Label: "After “" + o.DisplayName() + "”", Description: after, Selected: true},
+		{Value: SpotAfter, Label: "After “" + o.DisplayName() + "”", Description: after},
 		{Value: SpotBeside, Label: "Alongside “" + o.DisplayName() + "”", Description: "Both open at the same time. Nothing waits for the new one."},
 		start,
 	}
@@ -480,14 +495,11 @@ func AddedNote(w world.World, key ident.ObjectiveKey, changes world.StoryChanges
 	if len(changes.Needs) > 0 {
 		note += " " + quotedNames(w, changes.Needs) + verb(len(changes.Needs), " now waits for it.", " now wait for it.")
 	}
-	return note
+	return note + startsNote(w, changes)
 }
 
-func EditedNote(w world.World, key ident.ObjectiveKey, changes world.StoryChanges) string {
-	if len(changes.Scenarios) == 0 {
-		return ""
-	}
-	return "The Scenario " + scenarioNames(w, changes.Scenarios) + " no longer starts with " + quotedNames(w, []ident.ObjectiveKey{key}) + ", because it waits for something now."
+func EditedNote(w world.World, changes world.StoryChanges) string {
+	return strings.TrimSpace(startsNote(w, changes))
 }
 
 func DeletedNote(w world.World, gone world.Objective, changes world.StoryChanges) string {
@@ -507,7 +519,24 @@ func DeletedNote(w world.World, gone world.Objective, changes world.StoryChanges
 			note += " “" + o.DisplayName() + "” now waits for " + quotedNames(w, o.Needs) + "."
 		}
 	}
-	return note
+	return note + startsNote(w, changes)
+}
+
+func startsNote(w world.World, changes world.StoryChanges) string {
+	var note strings.Builder
+	for _, sc := range w.Scenarios {
+		if !slices.Contains(changes.Scenarios, sc.ID) {
+			continue
+		}
+		var starts []ident.ObjectiveKey
+		for _, o := range startingObjectives(w, sc) {
+			starts = append(starts, o.Key)
+		}
+		if len(starts) > 0 {
+			note.WriteString(" The Scenario “" + sc.Name + "” now starts with " + quotedNames(w, starts) + ".")
+		}
+	}
+	return note.String()
 }
 
 func verb(n int, one, many string) string {
@@ -522,16 +551,6 @@ func quotedNames(w world.World, keys []ident.ObjectiveKey) string {
 	for i, key := range keys {
 		o, _ := w.Objective(key)
 		names[i] = "“" + o.DisplayName() + "”"
-	}
-	return andList(names)
-}
-
-func scenarioNames(w world.World, ids []ident.ScenarioID) string {
-	var names []string
-	for _, sc := range w.Scenarios {
-		if slices.Contains(ids, sc.ID) {
-			names = append(names, "“"+sc.Name+"”")
-		}
 	}
 	return andList(names)
 }

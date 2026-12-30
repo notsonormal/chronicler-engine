@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"sync"
+	"strings"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -172,6 +173,25 @@ func testWorldSections(t *testing.T, design memstore.Design) {
 		memstore.WantOK(t, "World alpha after refused edits", err)
 		if !reflect.DeepEqual(after, w) {
 			t.Fatalf("a refused edit changed the World:\n%+v\nwant\n%+v", after, w)
+		}
+
+		const editors = 8
+		errs := make([]error, editors)
+		var wg sync.WaitGroup
+		for i := range editors {
+			wg.Go(func() {
+				errs[i] = env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+					w.Description += "+"
+					return nil
+				})
+			})
+		}
+		wg.Wait()
+		memstore.WantOK(t, "UpdateWorld at the same time", errors.Join(errs...))
+		edited, err := env.Store.World(ctx, "alpha")
+		memstore.WantOK(t, "World alpha after edits at the same time", err)
+		if want := w.Description + strings.Repeat("+", editors); edited.Description != want {
+			t.Fatalf("edits at the same time left %q, want %q", edited.Description, want)
 		}
 
 		shippedBeta := memstore.ShippedWorldBeta()

@@ -3,6 +3,7 @@ package views_test
 import (
 	"context"
 	"encoding/json"
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"reflect"
 	"slices"
 	"testing"
@@ -75,7 +76,7 @@ func newFixture(t *testing.T) fixture {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	return fixture{views.NewReader(store, eng), eng, store, id}
+	return fixture{views.NewReader(store, catalogue.NewWorlds(store), eng), eng, store, id}
 }
 
 func TestHeaderNamesTheGameOrWhyItCannot(t *testing.T) {
@@ -132,7 +133,7 @@ func TestStoryLogOpeningRetryHidesImagesAndControlsFollowLastMessage(t *testing.
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {State: jobspec.StatusThinking, Busy: true, SendHeld: true},
 	}}
-	reader := views.NewReader(store, eng)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 	msgs, err := store.Story(ctx, id)
 	if err != nil {
 		t.Fatal(err)
@@ -290,7 +291,7 @@ func TestOptionsDockShowsOptionsOnlyWhenSendIsFreeAndKeepsFailure(t *testing.T) 
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {State: jobspec.StatusIdle, SendHeld: false},
 	}}
-	reader := views.NewReader(store, eng)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 
 	if err := store.Update(ctx, id, func(tx ports.GameTx) error {
 		return tx.SetDock(story.Dock{
@@ -484,7 +485,7 @@ func TestDebugStateShowsAnObjectiveThatTheStateLacksAsWaiting(t *testing.T) {
 		return err
 	}))
 
-	dbg, err := views.NewReader(store, &stubEngine{}).DebugState(ctx, id)
+	dbg, err := views.NewReader(store, catalogue.NewWorlds(store), &stubEngine{}).DebugState(ctx, id)
 	memstore.WantOK(t, "debug state", err)
 
 	if want := []views.DebugObjective{{Key: "climb", State: "waiting"}}; !reflect.DeepEqual(dbg.Objectives, want) {

@@ -15,6 +15,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/server"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
@@ -185,7 +186,7 @@ func TestScreenRendersOneConsistentEngineSnapshotAcrossTransition(t *testing.T) 
 				Ledger:   ledger,
 				Games:    wired.Games,
 				Engine:   counting,
-				Reader:   views.NewReader(hookStore, counting),
+				Reader:   views.NewReader(hookStore, catalogue.NewWorlds(hookStore), counting),
 				Renderer: renderer,
 				Assets:   fstest.MapFS{"index.html": {Data: []byte("<html></html>")}},
 				DataDir:  t.TempDir(),
@@ -297,7 +298,7 @@ func TestScreenRendersOneConsistentEngineSnapshotAcrossTransition(t *testing.T) 
 			Ledger:   ledger,
 			Games:    wired.Games,
 			Engine:   counting,
-			Reader:   views.NewReader(raw, counting),
+			Reader:   views.NewReader(raw, catalogue.NewWorlds(raw), counting),
 			Renderer: renderer,
 			Assets:   fstest.MapFS{"index.html": {Data: []byte("<html></html>")}},
 			DataDir:  t.TempDir(),

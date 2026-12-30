@@ -57,6 +57,17 @@ func keepObjective(t *testing.T, a *harness.App, key ident.ObjectiveKey) world.O
 	return o
 }
 
+// added is the key of an Objective that a test made with this name.
+func added(t *testing.T, a *harness.App, name string) ident.ObjectiveKey {
+	t.Helper()
+	objectives := keepWorld(t, a).Objectives
+	i := slices.IndexFunc(objectives, func(o world.Objective) bool { return o.Name == name })
+	if i < 0 {
+		t.Fatalf("the World has no Objective %q", name)
+	}
+	return objectives[i].Key
+}
+
 // inOrder fails unless body holds each text after the one before it.
 func inOrder(t *testing.T, body string, texts ...string) {
 	t.Helper()
@@ -130,7 +141,7 @@ func TestTheFormOfAnObjectiveShowsItsFields(t *testing.T) {
 		`name="needs" value="mall" checked`, `<option value="storm">The storm</option>`,
 		`name="material" value="old_song" checked /> The old song`,
 		`<option value="the_song">With the Event “The song”</option>`,
-		"Event · In Inner Keep", "Aria hums", "Nudge · After 3 turns, then every 3 turns")
+		"Event · In Inner Keep", "It happens.", "Nudge · After 3 turns, then every 3 turns", "<p>Aria hums.</p>")
 	for _, wrong := range []string{`<option value="aria_hums">`, `<option value="dinner">`, `<option value="park">`} {
 		if strings.Contains(pane, wrong) {
 			t.Errorf("the form offers %s", wrong)
@@ -144,16 +155,17 @@ func TestANewObjectiveGoesWhereThePersonPutsIt(t *testing.T) {
 	t.Parallel()
 	a := appWithStory(t, []world.Objective{written("mall", "The mall"), written("dinner", "Dinner", "mall")})
 	contains(t, getHTML(t, a, "/fragment/worlds/keep/objectives/new?objective=mall"),
-		"After “The mall”", "“Dinner” then waits for it.", "Alongside “The mall”", "Open from the start")
+		"After “The mall”", "“Dinner” then waits for it.", "Alongside “The mall”", "Open from the start", "required")
 
 	note, header := mustPost(t, a, "/worlds/keep/objectives", url.Values{"name": {"The arcade"}, "where": {"after"}, "objective": {"mall"}})
-	if note != "“The arcade” is added. “Dinner” now waits for it." || header.Get("X-Chronicler-Worlds-Selection") != "world:keep:objective:the_arcade" {
+	arcade := added(t, a, "The arcade")
+	if note != "“The arcade” is added. “Dinner” now waits for it." || header.Get("X-Chronicler-Worlds-Selection") != "world:keep:objective:"+string(arcade) {
 		t.Errorf("note %q, header %v", note, header)
 	}
-	mustPost(t, a, "/worlds/keep/objectives", url.Values{"name": {"The rooftop"}, "where": {"beside"}, "objective": {"the_arcade"}})
+	mustPost(t, a, "/worlds/keep/objectives", url.Values{"name": {"The rooftop"}, "where": {"beside"}, "objective": {string(arcade)}})
 	mustPost(t, a, "/worlds/keep/objectives", url.Values{"name": {"The storm"}, "where": {"start"}, "objective": {"mall"}})
 	for key, want := range map[ident.ObjectiveKey][]ident.ObjectiveKey{
-		"the_arcade": needs("mall"), "dinner": needs("the_arcade"), "the_rooftop": needs("mall"), "the_storm": {},
+		arcade: needs("mall"), "dinner": needs(arcade), added(t, a, "The rooftop"): needs("mall"), added(t, a, "The storm"): {},
 	} {
 		if got := keepObjective(t, a, key).Needs; !slices.Equal(got, want) {
 			t.Errorf("%s needs %v, want %v", key, got, want)
@@ -244,7 +256,8 @@ func TestARunningGamePlaysTheEditedStory(t *testing.T) {
 	a := harness.New(t, objectiveSeed(storyObjectives(), nil))
 	const newDirection = "Hail breaks the first window."
 	mustPost(t, a, "/worlds/tower/objectives/arrive", url.Values{"direction": {newDirection}})
-	mustPost(t, a, "/worlds/tower/objectives", url.Values{"name": {"The cellar"}, "where": {"after"}, "objective": {"arrive"}})
+	_, header := mustPost(t, a, "/worlds/tower/objectives", url.Values{"name": {"The cellar"}, "where": {"after"}, "objective": {"arrive"}})
+	cellar := strings.TrimPrefix(header.Get("X-Chronicler-Worlds-Selection"), "world:tower:objective:")
 
 	a.Model.Queue("quantifier", objReport()).Queue("narration", mock.Reply{Text: "You look around."})
 	a.Run("look")
@@ -253,5 +266,5 @@ func TestARunningGamePlaysTheEditedStory(t *testing.T) {
 		t.Fatalf("got %d Narration calls, want 1", len(calls))
 	}
 	contains(t, reqUserPrompt(calls[0]), objBlockOf(newDirection))
-	assertObjectives(t, readObjDebug(t, a), "arrive current 1", "the_cellar waiting", "leave waiting", "end waiting")
+	assertObjectives(t, readObjDebug(t, a), "arrive current 1", cellar+" waiting", "leave waiting", "end waiting")
 }

@@ -16,28 +16,29 @@ async function openStory(page: Page, engine: Engine, objective?: string): Promis
 }
 
 function inList(page: Page, objective: string): Locator {
-  return page.locator(`.story-list [data-worlds-sel="world:the_pk_girl:objective:${objective}"]`);
+  return page.locator(`.story-list [data-worlds-sel^="world:the_pk_girl:objective:${objective}"]`);
 }
 
 function field(page: Page, form: string, objective: string): Locator {
-  return page.locator(`#story-${form}-${objective}`).locator("input[type=text], textarea");
+  return page.locator(`[id^="story-${form}-${objective}"]`).locator("input[type=text], textarea");
 }
 
 const note = (page: Page) => page.locator(".story-note");
 const undo = (page: Page) => page.locator("[data-story-undo]");
 
 // [docs/specs/browser_story_editor.md] SCENARIO: 1
-test("a person adds an Objective from the picture, fills it in, and undoes a delete", async ({ page, launch }) => {
+test("a person adds an Objective from the picture, fills it in, and undoes a delete @chromium", async ({ page, launch }) => {
   await openStory(page, await launch(), "the_run");
   await page.locator(".story-box-new").click();
   const dialog = page.locator("#edit-dialog");
   await dialog.locator('input[name="name"]').fill("Hide in the lab");
+  await dialog.locator('input[name="where"][value="after"]').check();
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
   await expect(field(page, "name", "hide_in_the_lab")).toHaveValue("Hide in the lab");
   await expect(note(page)).toHaveAttribute("data-note", "“Hide in the lab” is added. “The rescue” now waits for it.");
   await expect(inList(page, "hide_in_the_lab")).toContainText("needs its text and its ending");
-  await expect(page.locator("#story-box-hide_in_the_lab")).toContainText("needs its text and its ending");
+  await expect(page.locator('[id^="story-box-hide_in_the_lab"]')).toContainText("needs its text and its ending");
 
   await field(page, "direction", "hide_in_the_lab").fill("They hide.");
   await field(page, "direction", "hide_in_the_lab").blur();
@@ -66,11 +67,10 @@ test("a screen load keeps text that is not saved yet, and Undo drops it", async 
   await expect(undo(page)).toBeEnabled();
   await text.fill("They run right.");
   await undo(page).click();
-  while (await undo(page).isEnabled()) {
-    await undo(page).click();
-    await askNow(page);
-  }
+  await expect(text).toHaveValue("They run left.");
+  await undo(page).click();
   await expect(text).toHaveValue(first);
+  await expect(undo(page)).toBeDisabled();
 });
 
 // [docs/specs/browser_story_editor.md] SCENARIO: 3
@@ -102,6 +102,8 @@ test("the find box narrows the list and survives a selection", async ({ page, la
   await inList(page, "home_for_dinner").click();
   await expect(field(page, "name", "home_for_dinner")).toBeVisible();
   await expect(shown).toHaveCount(found);
+  await page.locator("#story-find").fill("hatchway");
+  await expect(inList(page, "the_run")).toBeVisible();
 });
 
 // [docs/specs/browser_story_editor.md] SCENARIO: 5
@@ -129,4 +131,19 @@ test("an edit of an Objective that another tab deleted says that it is gone", as
   await expect(inList(page, "the_run")).toHaveCount(0);
   await expect(text).toHaveCount(0);
   await expect(page.locator(".story-pane")).toContainText("Where a Game starts");
+});
+
+// [docs/specs/browser_story_editor.md] SCENARIO: 7
+test("the selected Objective and the cursor stay through a load", async ({ page, launch }) => {
+  await openStory(page, await launch(), "the_run");
+  const text = field(page, "direction", "the_run");
+  await text.evaluate((area: HTMLTextAreaElement) => {
+    area.focus();
+    area.setSelectionRange(5, 5);
+  });
+  await askNow(page);
+  await expect(text).toBeFocused();
+  expect(await text.evaluate((area: HTMLTextAreaElement) => area.selectionStart)).toBe(5);
+  await page.reload();
+  await expect(field(page, "name", "the_run")).toHaveValue("The run");
 });

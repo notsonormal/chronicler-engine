@@ -230,6 +230,10 @@ func (g graph) lines() []Line {
 			}
 		}
 		line.Single = members == 1
+		line.First = line.Last
+		for len(g.needs[line.First]) > 0 {
+			line.First = slices.MaxFunc(g.needs[line.First], func(a, b ident.ObjectiveKey) int { return g.longest[a] - g.longest[b] })
+		}
 		line.Steps = g.steps(follows, starts, "")
 		lines = append(lines, line)
 	}

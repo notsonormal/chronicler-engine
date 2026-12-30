@@ -56,7 +56,7 @@ func (s *server) updateObjective(w http.ResponseWriter, r *http.Request) {
 		s.writeObjectiveError(w, r, saveObjectiveWords, worldKey, key, err)
 		return
 	}
-	s.writeStoryNote(w, r, worldKey, func(now world.World) string { return views.EditedNote(now, key, changes) })
+	s.writeStoryNote(w, r, worldKey, func(now world.World) string { return views.EditedNote(now, changes) })
 }
 
 func (s *server) deleteObjective(w http.ResponseWriter, r *http.Request) {
