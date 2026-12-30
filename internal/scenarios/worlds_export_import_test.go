@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"io/fs"
 	"mime/multipart"
 	"net/http"
@@ -42,6 +43,26 @@ func buildWorldImportRequest(t *testing.T, filename string, content []byte, incl
 		t.Fatal(err)
 	}
 	req := httptest.NewRequest("POST", "/worlds/import", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	return req
+}
+
+// buildOversizedWorldImportRequestOfUnknownSize puts the data in a field that the import skips: a
+// whole upload kept in memory costs hundreds of MB under the race detector.
+func buildOversizedWorldImportRequestOfUnknownSize(t *testing.T) *http.Request {
+	t.Helper()
+	var head bytes.Buffer
+	mw := multipart.NewWriter(&head)
+	if _, err := mw.CreateFormField("other"); err != nil {
+		t.Fatal(err)
+	}
+	chunk := make([]byte, 1024*1024)
+	body := []io.Reader{&head}
+	for range catalogue.MaxWorldFileBytes/len(chunk) + 1 {
+		body = append(body, bytes.NewReader(chunk))
+	}
+	req := httptest.NewRequest("POST", "/worlds/import", io.MultiReader(body...))
+	req.ContentLength = -1
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	return req
 }
@@ -425,22 +446,38 @@ func TestWorldImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
 		{
 			name: "oversized unpacked archive",
 			req: func() *http.Request {
-				entries := map[string]string{
-					"format.json":         `{"format_version":1}`,
-					"worlds/x/world.json": `{"id":"x","name":"X","description":"D"}`,
+				var buf bytes.Buffer
+				zw := zip.NewWriter(&buf)
+				for i := range 15 {
+					// The entry lists 9 MB and holds nothing: the listed sizes alone refuse the file.
+					if _, err := zw.CreateRaw(&zip.FileHeader{
+						Name:               fmt.Sprintf("images/bomb_%d.png", i),
+						UncompressedSize64: 9 * 1024 * 1024,
+					}); err != nil {
+						t.Fatal(err)
+					}
 				}
-				chunk := string(testPNGBytes) + strings.Repeat("0", 9*1024*1024)
-				for i := 0; i < 15; i++ {
-					entries[fmt.Sprintf("images/bomb_%d.png", i)] = chunk
+				if err := zw.Close(); err != nil {
+					t.Fatal(err)
 				}
-				return buildWorldImportRequest(t, "bomb.zip", makeZip(entries), true)
+				return buildWorldImportRequest(t, "bomb.zip", buf.Bytes(), true)
 			}(),
 			wantStatus:  http.StatusBadRequest,
 			wantMessage: "unpacked",
 		},
 		{
-			name:        "oversized upload",
-			req:         buildWorldImportRequest(t, "huge.zip", bytes.Repeat([]byte("a"), catalogue.MaxWorldFileBytes+128*1024), true),
+			name: "upload that states an oversized length",
+			req: func() *http.Request {
+				req := buildWorldImportRequest(t, "huge.zip", []byte("a"), true)
+				req.ContentLength = catalogue.MaxWorldFileBytes + 128*1024
+				return req
+			}(),
+			wantStatus:  http.StatusRequestEntityTooLarge,
+			wantMessage: "larger than",
+		},
+		{
+			name:        "oversized upload of unknown length",
+			req:         buildOversizedWorldImportRequestOfUnknownSize(t),
 			wantStatus:  http.StatusRequestEntityTooLarge,
 			wantMessage: "larger than",
 		},
