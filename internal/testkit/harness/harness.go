@@ -50,7 +50,6 @@ func (c Clock) Now() time.Time {
 	return Now.Add(time.Since(c.start))
 }
 
-// observer notifies Done and WaitLate without blocking or calling back into the engine.
 type observer struct {
 	mu      sync.Mutex
 	changed chan struct{}
@@ -146,7 +145,6 @@ func WithGame(world ident.WorldKey, persona ident.PersonaKey) Option {
 	return func(o *options) { o.world, o.persona = world, persona }
 }
 
-// By default POST /action/check is disabled so tests do not spawn a harper-ls child process.
 func WithTextChecker(checker ports.TextChecker) Option {
 	return func(o *options) { o.textChecker = checker }
 }
@@ -175,7 +173,7 @@ func WithStorePrompts(store bool) Option {
 	return func(o *options) { o.storePrompts = &store }
 }
 
-// Call it inside a synctest bubble when the test runs a model call past a timeout.
+// Call inside synctest.Test when testing timeouts so Clock uses the bubble's fake clock.
 func New(t *testing.T, opts ...Option) *App {
 	t.Helper()
 	o := options{world: "tower", persona: "amy"}
@@ -301,7 +299,6 @@ func (a *App) Restart() {
 	a.wire()
 }
 
-// headers are name, value pairs.
 func (a *App) Get(path string, headers ...string) *httptest.ResponseRecorder {
 	a.T.Helper()
 	return a.do(httptest.NewRequest("GET", path, nil), headers)

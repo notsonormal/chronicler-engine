@@ -246,3 +246,22 @@ When Tab 1 stays on Game 1 and Tab 2 switches to Game 2
 And Tab 2 reloads the page
 Then Tab 2 still shows Game 2 and Tab 1 still shows Game 1
 ```
+
+#### Scenario 20: Exporting a Game downloads a Game file and importing it creates a new Game and opens the Game tab
+
+```gherkin
+Given the Games tab is open with a Game
+When the client activates Export on a Game row
+Then the browser downloads a ".zip" Game file
+When the client activates Import Game, chooses the downloaded Game file, and submits
+Then the edit dialog closes, the Game tab opens with the imported Game, and the story matches the exported Game
+```
+
+#### Scenario 21: Importing an invalid Game file shows an inline error and leaves the Games list unchanged
+
+```gherkin
+Given the Games tab is open
+When the client activates Import Game, chooses a non-zip file, and submits
+Then the edit dialog stays open and shows an inline error message
+And the Games list stays unchanged
+```

@@ -254,39 +254,43 @@ func (c *catalogStore) Persona(ctx context.Context, key ident.PersonaKey) (world
 	return view(ctx, c.db, func(q queryer) (world.Persona, error) { return c.personaQ(ctx, q, key) })
 }
 
+func (c *catalogStore) personasQ(ctx context.Context, q queryer) ([]world.Persona, error) {
+	tomb, err := tombSet(ctx, q, "persona", "")
+	if err != nil {
+		return nil, err
+	}
+	byKey := map[ident.PersonaKey]world.Persona{}
+	for k, p := range c.personas {
+		if !tomb[string(k)] {
+			byKey[k] = p.Clone()
+		}
+	}
+	err = eachRow(ctx, q, persSelect, nil, func(rows *sql.Rows) error {
+		var r cardRow
+		if err := rows.Scan(r.dests()...); err != nil {
+			return err
+		}
+		p, err := r.persona()
+		if err != nil {
+			return err
+		}
+		byKey[p.Key] = p
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	list := make([]world.Persona, 0, len(byKey))
+	for _, p := range byKey {
+		list = append(list, p)
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].Key < list[j].Key })
+	return list, nil
+}
+
 func (c *catalogStore) Personas(ctx context.Context) ([]world.Persona, error) {
 	out, err := view(ctx, c.db, func(q queryer) ([]world.Persona, error) {
-		tomb, err := tombSet(ctx, q, "persona", "")
-		if err != nil {
-			return nil, err
-		}
-		byKey := map[ident.PersonaKey]world.Persona{}
-		for k, p := range c.personas {
-			if !tomb[string(k)] {
-				byKey[k] = p.Clone()
-			}
-		}
-		err = eachRow(ctx, q, persSelect, nil, func(rows *sql.Rows) error {
-			var r cardRow
-			if err := rows.Scan(r.dests()...); err != nil {
-				return err
-			}
-			p, err := r.persona()
-			if err != nil {
-				return err
-			}
-			byKey[p.Key] = p
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-		list := make([]world.Persona, 0, len(byKey))
-		for _, p := range byKey {
-			list = append(list, p)
-		}
-		sort.Slice(list, func(i, j int) bool { return list[i].Key < list[j].Key })
-		return list, nil
+		return c.personasQ(ctx, q)
 	})
 	return out, wrapRead(failure.RecordPersona, err)
 }

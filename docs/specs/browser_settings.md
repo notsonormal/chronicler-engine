@@ -89,3 +89,16 @@ When the client activates the Stop storing prompts switch again
 Then the Stop storing prompts switch becomes off (aria-checked="false")
 And #prompt-storage-status shows the text "Saved"
 ```
+
+#### Scenario 7: Edit Connection never echoes a stored API key, keeps it on empty save, and clears it with the clear control
+
+```gherkin
+Given the dashboard is loaded on the Connections sub-tab with a Connection that has a stored API key
+When the client opens Edit on that Connection
+Then the dialog shows "API key stored", an empty #conn_api_key input, and the #clear_api_key checkbox
+And the dialog HTML does not contain the stored API key
+When the client saves without typing a new API key or checking Clear
+Then the stored API key is kept and opening Edit again still shows "API key stored"
+When the client checks #clear_api_key and saves
+Then opening Edit again no longer shows "API key stored" or #clear_api_key
+```

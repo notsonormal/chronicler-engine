@@ -32,6 +32,10 @@ _Avoid_: Setting, environment
 A zip file holding one World, its Characters, its World Personas, and the images they use, in the layout of a data folder. Exporting saves a World to a World file, and importing adds it to an install without overwriting existing Worlds.
 _Avoid_: World archive, World bundle, World package
 
+**Game file**:
+A zip file holding one Game with its story, state, presets, Persona, World, and images, and no LLM messages, Connections, or API keys. Exporting saves a Game to a Game file, and importing creates a new Game without overwriting existing records.
+_Avoid_: Game archive, Game bundle, save file
+
 **Story frame**:
 A World field that names the World's kind of story, its source of conflict, and the limits on what the narrator adds.
 

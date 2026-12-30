@@ -198,6 +198,11 @@ func DefaultFormContracts() []FormContract {
 			Handlers: []HandlerContract{{Func: "importWorld"}},
 		},
 		{
+			File:     tmpl + "game_import_form.html",
+			Marker:   `hx-post="/games/import"`,
+			Handlers: []HandlerContract{{Func: "importGame"}},
+		},
+		{
 			File:   tmpl + "trigger_form.html",
 			Marker: `data-trigger-form`,
 			// Shared create/edit form keeps key readonly (still submitted); updateTrigger reads key from the URL path.
@@ -217,7 +222,6 @@ func DefaultFormContracts() []FormContract {
 		{
 			File:   tmpl + "prompt_presets.html",
 			Marker: `hx-post="/prompt-presets/{{.ID}}"`,
-			// Edit form includes a hidden preset_type input that updatePreset does not read.
 			Handlers: []HandlerContract{
 				{Func: "updatePreset", IgnoredFormFields: []string{"preset_type"}},
 			},

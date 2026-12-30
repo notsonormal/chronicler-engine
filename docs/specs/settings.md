@@ -726,3 +726,46 @@ When the client POST /settings/prompt-storage/purge
 Then the response is 200 with an empty body
 And the existing recorded LLM call has no raw request, no raw response, and no parsed text
 ```
+
+### API key handling
+
+#### Scenario 57: Stored API keys are never echoed in the Edit Connection form or any route response
+
+```gherkin
+Given a saved Connection holding a sentinel API key
+When a client requests GET /fragment/connections/{id}/edit
+Then the response is 200 and contains an "API key stored" indicator
+And the conn_api_key input value is empty
+And the response body does not contain the sentinel API key
+When the client requests every route in server.Routes
+Then zero responses contain the sentinel API key
+```
+
+#### Scenario 58: Editing a Connection with an empty API key field keeps the stored key only when provider and base URL are unchanged
+
+```gherkin
+Given a saved Connection holding a stored API key
+When the client POST /connections/{id}/edit with a changed model and an empty conn_api_key field
+Then the response is 200 with an empty body
+And the stored Connection keeps its existing API key
+When the client POST /connections/test with conn_id={id} and an empty conn_api_key field with the same provider and base URL
+Then the test call runs with the stored API key
+When the client POST /connections/test with conn_id={id}, an empty conn_api_key field, and a changed provider or base URL
+Then the test call does not reuse the stored API key
+When the client POST /connections/{id}/edit with an empty conn_api_key field and a changed provider or base URL
+Then the response is 200 with an empty body
+And the stored Connection no longer holds the previous API key
+```
+
+#### Scenario 59: Clear stored API key removes the stored key and conflicts with a typed replacement
+
+```gherkin
+Given a saved Connection holding a stored API key
+When the client POST /connections/{id}/edit with an empty conn_api_key field and clear_api_key="true"
+Then the response is 200 with an empty body
+And the stored Connection holds an empty API key
+And GET /fragment/connections/{id}/edit no longer shows "API key stored"
+When the client POST /connections/{id}/edit with both a non-empty conn_api_key and clear_api_key="true"
+Then the response is 400
+And the stored Connection is unchanged
+```

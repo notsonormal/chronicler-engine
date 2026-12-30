@@ -123,8 +123,6 @@ type Store interface {
 
 	Update(ctx context.Context, gameID ident.GameID, fn func(GameTx) error) error
 
-	// Worlds, Characters, Personas and Presets resolve user copies over shipped resources while
-	// hiding tombstoned shipped entries.
 	Worlds(ctx context.Context) ([]world.World, error)
 	World(ctx context.Context, key ident.WorldKey) (world.World, error)
 	// Returns ErrKeyReserved if tombstoned, or ErrDuplicateName if already visible.
@@ -189,6 +187,9 @@ type Store interface {
 	ListImageHashes(ctx context.Context) ([]string, error)
 
 	GameRecords(ctx context.Context, id ident.GameID) (GameRecords, error)
+	GameFileRecords(ctx context.Context, id ident.GameID) (GameFileRecords, error)
+	// Sets the imported Game as the active Game.
+	ImportGame(ctx context.Context, imp GameImport) (ident.GameID, error)
 }
 
 func SanitizePurgedError(errText string, fn func(string) string) string {

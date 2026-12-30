@@ -33,7 +33,6 @@ type Pause struct {
 	release chan struct{}
 }
 
-// Closed when the call reaches the pause.
 func (p *Pause) Entered() <-chan struct{} { return p.entered }
 
 func (p *Pause) Release() { close(p.release) }
@@ -283,6 +282,20 @@ func (s faultyStore) ImportWorld(ctx context.Context, imp ports.WorldImport) err
 		return err
 	}
 	return s.Store.ImportWorld(ctx, imp)
+}
+
+func (s faultyStore) GameFileRecords(ctx context.Context, id ident.GameID) (ports.GameFileRecords, error) {
+	if err := s.f.check("GameFileRecords"); err != nil {
+		return ports.GameFileRecords{}, err
+	}
+	return s.Store.GameFileRecords(ctx, id)
+}
+
+func (s faultyStore) ImportGame(ctx context.Context, imp ports.GameImport) (ident.GameID, error) {
+	if err := s.f.check("ImportGame"); err != nil {
+		return 0, err
+	}
+	return s.Store.ImportGame(ctx, imp)
 }
 
 func (s faultyStore) ResetGame(ctx context.Context, id ident.GameID, newName string) (ident.GameID, error) {

@@ -20,7 +20,6 @@ type RequestID = ident.RequestID
 
 type RoomID = ident.RoomID
 
-// Revision is the one number that rises on each change that the screen can show (R41).
 type Revision uint64
 
 type RefKind int
@@ -40,9 +39,8 @@ type GameRef struct {
 }
 
 const (
-	Typed    = action.Typed
-	Continue = action.Continue
-	// A blank Guide is refused with 400 (R6).
+	Typed       = action.Typed
+	Continue    = action.Continue
 	Guide       = action.Guide
 	Impersonate = action.Impersonate
 	Options     = action.Options
@@ -50,7 +48,6 @@ const (
 
 type Action = action.Action
 
-// A Job snapshots the settings at accept (R26).
 type Settings struct {
 	Name                  string
 	OptionsAfterNarration bool
@@ -87,14 +84,15 @@ const (
 type Reason string
 
 const (
-	ReasonBusy        Reason = "busy"
-	ReasonLastChanged Reason = "last-changed"
-	ReasonConflict    Reason = "conflict"
-	ReasonStaleGame   Reason = "stale-game"
-	ReasonNoGame      Reason = "no-game"
-	ReasonNoMessage   Reason = "no-message"
-	ReasonInvalid     Reason = "invalid"
-	ReasonFailed      Reason = "failed"
+	ReasonBusy         Reason = "busy"
+	ReasonLastChanged  Reason = "last-changed"
+	ReasonConflict     Reason = "conflict"
+	ReasonStaleGame    Reason = "stale-game"
+	ReasonNoGame       Reason = "no-game"
+	ReasonNoMessage    Reason = "no-message"
+	ReasonInvalid      Reason = "invalid"
+	ReasonStorageLimit Reason = "storage-limit"
+	ReasonFailed       Reason = "failed"
 )
 
 type Refusal struct {
@@ -223,12 +221,9 @@ type Engine interface {
 
 	// With no Game it is Ready.
 	Status(ctx context.Context, game GameID) Status
-	// Stored even while the status display still shows a Step (R36).
 	Failure(ctx context.Context, game GameID) (FailureLine, bool)
 	Pending(ctx context.Context, game GameID) (string, bool)
-	// One consistent read under the engine lock, so live state and stored failure match one instant.
 	Snapshot(ctx context.Context, game GameID) GameSnapshot
-	// Ends the background work of the engine without reporting or writing anything.
 	Close()
 }
 
@@ -241,7 +236,6 @@ const (
 	StatusFailed   StatusState = "failed"
 )
 
-// An Autoplay label is AutoplayLeadFormat, then the Step label when a Job runs (R7).
 const (
 	LabelReady         = "Ready"
 	LabelNarration     = "Generating narration…"
@@ -268,7 +262,6 @@ type Status struct {
 
 type Dock = story.Dock
 
-// HasPending is true only when Status.Busy is true and Status.State is Thinking or Autoplay.
 // PendingAfterID is the highest MessageID in the story when the pending Job was accepted.
 type GameSnapshot struct {
 	Status         Status

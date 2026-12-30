@@ -21,7 +21,7 @@ Every request ends in one of five outcomes based on HTTP status:
 
 - **Done (`2xx`).** Accepted or completed.
 - **Refused (`409`).** Busy Game, gone Game (`X-Chronicler-Game` or `?game=` naming a Game that no longer exists: `"The Game is gone, so ..."`), or target Message is no longer the last Message.
-- **Invalid (other `4xx`).** Bad input, `403` cross-site POST refusal (`httpkit.RefuseCrossSite`), `404` missing dialog/record target, `413` oversized body, or `415` wrong `Content-Type`.
+- **Invalid (other `4xx`).** Bad input, `403` cross-site POST refusal (`httpkit.RefuseCrossSite`), `404` missing dialog/record target, `413` oversized body or storage limit (`ErrStorageLimit`), or `415` wrong `Content-Type`.
 - **Failed (`5xx`).** Engine or storage error.
 - **No answer.** Network failure or silence timeout (`DEFAULT_ASK_TIMEOUT_MS`, 10 seconds per chunk) on `GET /changes` or `GET /screen`.
 
@@ -144,7 +144,7 @@ When a Character or Persona copy `POST` succeeds, the server sends `X-Chronicler
 - **Settings**: Connections sub-tab (Narrator, Quantifier and Objective check Role selectors with health cells, Connection list with Add/Edit/Test/Delete), Text Check sub-tab (`Disabled`, `Spell Check Only`, `Grammar Check Only`, `Spell + Grammar`), and Prompt Storage sub-tab (**Stop storing prompts**, off by default, with confirmation to delete already stored prompts).
 - **Prompt Presets**: cards grouped by the five preset types (`System`, `Quantifier`, `ObjectiveCheck`, `Impersonate`, `Options`). Short rows link to read-only View or editable forms in `#edit-dialog`, plus Duplicate, Delete, and Make Mode default.
 - **Worlds**: tree of Worlds (Characters, World Personas, Triggers) and Free Personas beside a full preview pane for the selected item. World and Trigger forms edit metadata (including Story frame and Writing style), map/Scenarios, or Trigger conditions while preserving stored `Objectives` and `Lorebook`, and each Trigger's `Loads`, `Objective`, `After`, `Nudge` and `Every`. Worlds can be exported as `.zip` World files and imported without overwriting existing Worlds. Portrait uploads accept PNG, JPEG, or WebP detected from file bytes.
-- **Games**: current tab's active Game row, New Game button, and paginated saved Games across all Worlds. Each Game shows its Display name and carries `data-settings-held` while Send or an Autoplay run holds it.
+- **Games**: current tab's active Game row, New Game and `Import Game` buttons, and paginated saved Games across all Worlds, each with Game file `Export`. Each Game shows its Display name and carries `data-settings-held` while Send or an Autoplay run holds it.
 - **LLM Messages**: newest-first log of stored model calls (up to `ports.DefaultLLMMessagesLimit`), filterable by Game (`all` or a specific Game), plus a notice while **Stop storing prompts** is on stating that prompts and replies are not stored while call metadata and the story itself are still stored. Narration and event Narration rows that matched unprompted keyed Lorebook entries show a non-error `UNPROMPTED: N` badge and list. Clicking Open loads the full record in `#edit-dialog`.
 
 ## Related Documents

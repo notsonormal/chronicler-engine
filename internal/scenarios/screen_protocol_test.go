@@ -102,6 +102,7 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/rewrite/remove", "/rewrite/remove", url.Values{"message": {fmt.Sprint(lastID)}, "request": {"999"}}},
 		{"/status/reset-busy", "/status/reset-busy", nil},
 		{"/games", "/games", harness.CreateForm(t, a, "tower", "amy")},
+		{"/games/import", "/games/import", nil},
 		{"/games/{id}/settings", fmt.Sprintf("/games/%d/settings", a.Game), url.Values{"display_name": {"Updated"}}},
 		{"/games/{id}/switch", fmt.Sprintf("/games/%d/switch", a.Game), nil},
 		{"/games/{id}/delete", "/games/999/delete", nil},
@@ -255,7 +256,7 @@ func TestBusyRefusalAnswers409WithWaitLineAndWritesNothing(t *testing.T) {
 	idle := harness.New(t)
 	for _, tc := range busyCases {
 		if tc.uri == "/autoplay" {
-			// Skip idle POST /autoplay with a valid budget so it does not launch a background run.
+			// Valid cycles succeed on idle and would launch a background run.
 			continue
 		}
 		rec := idle.Post(tc.uri, tc.form)
@@ -547,8 +548,8 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
 		}
 	}
-	if checked != 91 {
-		t.Fatalf("expected 91 words-table routes, checked %d", checked)
+	if checked != 94 {
+		t.Fatalf("expected 94 words-table routes, checked %d", checked)
 	}
 }
 

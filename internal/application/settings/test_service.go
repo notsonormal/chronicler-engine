@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
@@ -16,8 +17,7 @@ import (
 const (
 	TestSystemPrompt = "You are a connectivity probe. Answer with one short word."
 	TestUserPrompt   = "Reply with one short word to confirm you are reachable."
-	// The cap still allows reachability checks on reasoning models.
-	TestMaxTokens = 8
+	TestMaxTokens    = 8
 )
 
 type TestResult struct {
@@ -26,7 +26,6 @@ type TestResult struct {
 	ModelName   string
 }
 
-// Connection tests never record LLM messages or change Game state and Role health.
 type TestService struct {
 	settings *Service
 	models   calls.Models
@@ -60,6 +59,17 @@ func (ts *TestService) TestInput(ctx context.Context, input ConnectionInput) (Te
 	conn, err := input.ToConnection("")
 	if err != nil {
 		return TestResult{}, err
+	}
+	if conn.APIKey == "" && !input.ClearAPIKey && input.ConnectionID != "" {
+		cfg, err := ts.settings.Get(ctx)
+		if err != nil {
+			return TestResult{}, err
+		}
+		if saved, ok := cfg.Connection(ident.ConnectionID(input.ConnectionID)); ok &&
+			conn.Provider == saved.Provider &&
+			strings.TrimSpace(conn.BaseURL) == strings.TrimSpace(saved.BaseURL) {
+			conn.APIKey = saved.APIKey
+		}
 	}
 	return ts.TestConnection(ctx, conn)
 }

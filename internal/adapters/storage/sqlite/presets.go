@@ -207,6 +207,44 @@ func (c *catalogStore) SavePreset(ctx context.Context, p preset.Preset) error {
 	})
 }
 
+func (c *catalogStore) insertImportedPreset(ctx context.Context, q queryer, p preset.Preset) error {
+	if _, shipped := c.presets[p.ID]; shipped || p.IsDefault {
+		return &ports.ImportCollisionError{Record: failure.RecordPreset, Key: string(p.ID), Err: errtext.ErrDuplicateName}
+	}
+	if p.ID == "" {
+		return bad("preset id is empty")
+	}
+	if err := p.Validate(); err != nil {
+		return bad("%s", err.Error())
+	}
+	if dup, err := exists(ctx, q, "SELECT 1 FROM presets WHERE id=?", p.ID); err != nil {
+		return err
+	} else if dup {
+		return &ports.ImportCollisionError{Record: failure.RecordPreset, Key: string(p.ID), Err: errtext.ErrDuplicateName}
+	}
+	if err := c.ensurePresetNameAvailable(ctx, q, p); err != nil {
+		if errors.Is(err, errtext.ErrDuplicateName) {
+			return &ports.ImportCollisionError{Record: failure.RecordPreset, Key: string(p.ID), Err: errtext.ErrDuplicateName}
+		}
+		return err
+	}
+	modes, err := encodeJSON(toStrings(p.AllowedModes))
+	if err != nil {
+		return err
+	}
+	var oc any
+	if p.OptionCount != nil {
+		oc = *p.OptionCount
+	}
+	paramsRaw, err := encodeJSON(p.Parameters)
+	if err != nil {
+		return err
+	}
+	_, err = q.ExecContext(ctx, "INSERT INTO presets("+presetCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+		p.ID, p.Name, p.Type, p.Role, p.Instructions, p.WritingStyle, p.OutputFormat, modes, oc, p.ResponseLength, paramsRaw)
+	return err
+}
+
 func (c *catalogStore) DeletePreset(ctx context.Context, id ident.PresetID) error {
 	if _, shipped := c.presets[id]; shipped {
 		return fmt.Errorf("%w: Cannot delete default presets", errtext.ErrReadOnly)

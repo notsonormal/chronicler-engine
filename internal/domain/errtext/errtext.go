@@ -1,5 +1,3 @@
-// Package errtext holds the errors that several layers share, and the helpers for the error text
-// that a player reads.
 package errtext
 
 import (
@@ -15,9 +13,9 @@ var (
 	ErrDuplicateName        = errors.New("name already exists")
 	ErrPresetModeNotAllowed = errors.New("preset does not allow this narrator mode")
 	ErrInvalidInput         = errors.New("invalid input")
+	ErrStorageLimit         = errors.New("in-memory storage limit reached")
 )
 
-// Error holds player-facing UI text formatted as capitalized sentences.
 type Error struct {
 	msg     string
 	wrapped error

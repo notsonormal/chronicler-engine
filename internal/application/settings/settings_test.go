@@ -298,7 +298,6 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 		t.Fatalf("TestInput mutated saved connections: %+v", cfg.Connections)
 	}
 
-	// A spent token budget still proves that the model is reachable.
 	budgetTester := appsettings.NewTestService(svc, func(settings.Connection) (ports.Model, error) {
 		return modelFunc(func(context.Context, ports.ModelRequest) (ports.ModelReply, error) {
 			return ports.ModelReply{}, &ports.ModelError{Kind: ports.ErrBudgetSpent}
@@ -318,6 +317,14 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 	}
 	if rows, _ := store.ListAllLLMMessages(ctx); len(rows) != 0 {
 		t.Fatalf("failing connection test recorded LLM messages: %+v", rows)
+	}
+
+	errSvc := appsettings.New(&failingSettingsStore{Store: store, err: errors.New("settings read failed")}, env)
+	errTester := appsettings.NewTestService(errSvc, factory, env)
+	if _, err := errTester.TestInput(ctx, appsettings.ConnectionInput{
+		ConnectionID: "mock", Name: "Local Mock", Provider: "mock", Model: "mock-model-a",
+	}); err == nil || !strings.Contains(err.Error(), "settings read failed") {
+		t.Fatalf("TestInput settings error = %v, want settings read failed", err)
 	}
 }
 
@@ -352,10 +359,17 @@ func (f modelFunc) Complete(ctx context.Context, req ports.ModelRequest) (ports.
 	return f(ctx, req)
 }
 
+type failingSettingsStore struct {
+	ports.Store
+	err error
+}
+
+func (f *failingSettingsStore) Settings(context.Context) (settings.Settings, error) {
+	return settings.Settings{}, f.err
+}
+
 var _ ident.ConnectionID
 
-// interruptedStore runs interrupt once, right after the Settings are read and before they are
-// written back.
 type interruptedStore struct {
 	ports.Store
 	once      sync.Once

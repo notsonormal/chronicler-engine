@@ -53,6 +53,10 @@ func loadGame(ctx context.Context, q queryer, id ident.GameID) (story.Game, erro
 }
 
 func insertSwipe(ctx context.Context, q queryer, msgID ident.MessageID, idx int, sw story.NewSwipe) error {
+	return insertSwipeRow(ctx, q, msgID, idx, sw, false)
+}
+
+func insertSwipeRow(ctx context.Context, q queryer, msgID ident.MessageID, idx int, sw story.NewSwipe, edited bool) error {
 	stateJSON, err := encodeSwipeState(sw.State)
 	if err != nil {
 		return err
@@ -69,8 +73,8 @@ func insertSwipe(ctx context.Context, q queryer, msgID ident.MessageID, idx int,
 		llmMsgID = *sw.LLMMessageID
 	}
 	_, err = q.ExecContext(ctx, `INSERT INTO swipes(message_id,idx,text,start_premise,authored,llm_message_id,edited,has_event,event_repeat,event_trigger_key,event_name,event_direction,guide_direction,impersonate_direction,state)
-VALUES(?,?,?,?,?,?,0,?,?,?,?,?,?,?,?)`,
-		msgID, idx, sw.Text, sw.StartPremise, boolInt(sw.Authored), llmMsgID, boolInt(has), boolInt(repeat), key, name, dir, sw.GuideDirection, sw.ImpersonateDirection, stateJSON)
+VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		msgID, idx, sw.Text, sw.StartPremise, boolInt(sw.Authored), llmMsgID, boolInt(edited), boolInt(has), boolInt(repeat), key, name, dir, sw.GuideDirection, sw.ImpersonateDirection, stateJSON)
 	return err
 }
 
@@ -322,28 +326,56 @@ func loadDock(ctx context.Context, q queryer, id ident.GameID) (story.Dock, erro
 }
 
 func loadChats(ctx context.Context, q queryer, id ident.GameID) (map[ident.MessageID]story.RewriteChat, error) {
-	fail := func(err error) (map[ident.MessageID]story.RewriteChat, error) {
+	list, err := loadRewriteChats(ctx, q, id, true)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[ident.MessageID]story.RewriteChat, len(list))
+	for _, c := range list {
+		out[c.MessageID] = story.RewriteChat{MessageID: c.MessageID, Requests: c.Requests}
+	}
+	return out, nil
+}
+
+func loadAllChats(ctx context.Context, q queryer, id ident.GameID) ([]ports.SwipeRewriteChat, error) {
+	return loadRewriteChats(ctx, q, id, false)
+}
+
+func loadRewriteChats(ctx context.Context, q queryer, id ident.GameID, activeOnly bool) ([]ports.SwipeRewriteChat, error) {
+	fail := func(err error) ([]ports.SwipeRewriteChat, error) {
 		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
 	}
+	filter := ""
+	if activeOnly {
+		filter = " AND r.swipe_idx=m.active_swipe_index"
+	}
+	type chatKey struct {
+		msg   ident.MessageID
+		swipe int
+	}
 	type loc struct {
-		chat *story.RewriteChat
+		chat *ports.SwipeRewriteChat
 		i    int
 	}
-	chats := map[ident.MessageID]*story.RewriteChat{}
+	var order []chatKey
+	chats := map[chatKey]*ports.SwipeRewriteChat{}
 	reqs := map[ident.RequestID]loc{}
-	err := eachRow(ctx, q, `SELECT r.message_id,r.id,r.text,r.shown_draft
+	err := eachRow(ctx, q, `SELECT r.message_id,r.swipe_idx,r.id,r.text,r.shown_draft
 FROM rewrite_requests r JOIN messages m ON m.id=r.message_id
-WHERE m.game_id=? AND r.swipe_idx=m.active_swipe_index
-ORDER BY r.message_id, r.seq`, []any{id}, func(rows *sql.Rows) error {
+WHERE m.game_id=?`+filter+`
+ORDER BY r.message_id, r.swipe_idx, r.seq`, []any{id}, func(rows *sql.Rows) error {
 		var mid ident.MessageID
+		var swipeIdx int
 		rq := story.RewriteRequest{Drafts: []story.Draft{}}
-		if err := rows.Scan(&mid, &rq.ID, &rq.Text, &rq.ShownDraft); err != nil {
+		if err := rows.Scan(&mid, &swipeIdx, &rq.ID, &rq.Text, &rq.ShownDraft); err != nil {
 			return err
 		}
-		c := chats[mid]
+		k := chatKey{mid, swipeIdx}
+		c := chats[k]
 		if c == nil {
-			c = &story.RewriteChat{MessageID: mid}
-			chats[mid] = c
+			c = &ports.SwipeRewriteChat{MessageID: mid, SwipeIndex: swipeIdx}
+			chats[k] = c
+			order = append(order, k)
 		}
 		c.Requests = append(c.Requests, rq)
 		reqs[rq.ID] = loc{c, len(c.Requests) - 1}
@@ -354,7 +386,7 @@ ORDER BY r.message_id, r.seq`, []any{id}, func(rows *sql.Rows) error {
 	}
 	err = eachRow(ctx, q, `SELECT d.request_id,d.id,d.text,d.used,d.llm_message_id,d.created_at FROM rewrite_drafts d
 JOIN rewrite_requests r ON r.id=d.request_id JOIN messages m ON m.id=r.message_id
-WHERE m.game_id=? AND r.swipe_idx=m.active_swipe_index
+WHERE m.game_id=?`+filter+`
 ORDER BY d.request_id, d.seq`, []any{id}, func(rows *sql.Rows) error {
 		var rid ident.RequestID
 		var d story.Draft
@@ -382,9 +414,9 @@ ORDER BY d.request_id, d.seq`, []any{id}, func(rows *sql.Rows) error {
 	if err != nil {
 		return fail(err)
 	}
-	out := make(map[ident.MessageID]story.RewriteChat, len(chats))
-	for mid, c := range chats {
-		out[mid] = *c
+	out := make([]ports.SwipeRewriteChat, 0, len(order))
+	for _, k := range order {
+		out = append(out, *chats[k])
 	}
 	return out, nil
 }
