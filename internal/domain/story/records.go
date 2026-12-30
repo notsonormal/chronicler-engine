@@ -133,8 +133,6 @@ type NewMemoryEntry struct {
 	Position       int
 }
 
-// HistoryCutRecord stores the Message range that left History space and the keyed Lore entries
-// and Characters that dropped out during one Story memory write, owned by a Swipe.
 type HistoryCutRecord struct {
 	ID                  ident.HistoryCutID
 	GameID              ident.GameID
@@ -172,7 +170,6 @@ func checkHistoryCut(first, last ident.MessageID) error {
 	return nil
 }
 
-// CardChange records one lasting edit written by the story memory writer, owned by a Swipe.
 type CardChange struct {
 	ID               ident.CardChangeID
 	GameID           ident.GameID
@@ -238,8 +235,7 @@ func checkCardChange(origin CardChangeOrigin, target CardTargetKind, field CardF
 	return nil
 }
 
-// PlayerChange stores one player edit replacing a whole field on a Character or Persona card in
-// one Game. UseWorld true means "follow the World from here on", distinct from a blank NewText.
+// UseWorld true means "follow the World from here on", distinct from a blank NewText.
 type PlayerChange struct {
 	ID          ident.PlayerChangeID
 	GameID      ident.GameID

@@ -16,7 +16,6 @@ func TestNextNarratorPromptUsesStandInAfterNarrationAndOmitsItAfterInput(t *test
 	ctx := context.Background()
 	e := newBridgeEnv(t, nil)
 
-	// Opening narration is not an Input: empty action uses the 300-token Stand-in.
 	beforeMsgs, err := e.store.Story(ctx, e.gid)
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +41,6 @@ func TestNextNarratorPromptUsesStandInAfterNarrationAndOmitsItAfterInput(t *test
 		t.Fatalf("story modified: len=%d, err=%v", len(afterMsgs), err)
 	}
 
-	// Explicit action uses that exact text without Stand-in.
 	explicit, err := e.b.NextNarratorPrompt(ctx, e.gid, "I open the iron door.")
 	if err != nil {
 		t.Fatalf("NextNarratorPrompt(action): %v", err)
@@ -55,7 +53,6 @@ func TestNextNarratorPromptUsesStandInAfterNarrationAndOmitsItAfterInput(t *test
 		t.Fatalf("last history text = %q, want explicit action", lastHist.Text)
 	}
 
-	// After a TypedInput is saved, empty action does NOT add a Stand-in.
 	if err := e.store.Update(ctx, e.gid, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{
 			Kind: story.MessageTypedInput,

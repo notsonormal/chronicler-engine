@@ -271,7 +271,6 @@ func TestAnObjectiveCheckThatCannotAskMarksNothingDoneAndTheJobGoesOn(t *testing
 			if state.CurrentRoomID != "estate" {
 				t.Fatalf("room = %q, want the Quantifier's estate", state.CurrentRoomID)
 			}
-			// Neither one reached a model, so the health of the Role does not move.
 			if _, called := rig.degraded(failure.ObjectiveCheck); called {
 				t.Fatal("the Objective check has a call record")
 			}
@@ -366,10 +365,8 @@ func TestObjectiveCheckInterpolatesPersonaAtFirstKeptCutNotFirstUncovered(t *tes
 	)
 	ctx := t.Context()
 
-	// Seed Messages 2 and 3, a MemoryEntry covering 1..3 (so FirstUncovered is after Message 3),
-	// and a CardChange at SourceMessageID = 2 (so FirstUncovered would apply it, whereas
-	// ReserveCutWithin keeps Messages 1..3 in History space so firstKept is Message 1 and
-	// must NOT apply the CardChange).
+	// MemoryEntry 1..3 puts FirstUncovered after 3, while ReserveCutWithin keeps firstKept at 1;
+	// CardChange at SourceMessageID=2 thus applies only if FirstUncovered were used.
 	if err := rig.store.Update(ctx, rig.game, func(tx ports.GameTx) error {
 		msgs, err := tx.Story()
 		if err != nil {

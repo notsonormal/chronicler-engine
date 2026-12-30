@@ -1,5 +1,4 @@
-// Package ident holds the typed ids and keys that most packages share. Keep logic out of it: an
-// edit here recompiles every dependent.
+// Keep logic out of ident: an edit here recompiles almost every package.
 package ident
 
 import "strconv"

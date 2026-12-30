@@ -1,7 +1,3 @@
-// Package server is the HTTP face of the engine: the routes, and for each route the
-// reading of the request and the writing of the answer. A route holds no rule: the
-// read models are in `views`, the markup is in `render`, the shared answer rules are in
-// `httpkit`.
 package server
 
 import (
@@ -50,19 +46,17 @@ type Deps struct {
 	Engine      jobspec.Engine
 	Reader      *views.Reader
 	Renderer    *render.Renderer
-	// Assets holds the dashboard files, with `index.html` at its root.
-	Assets fs.FS
-	// DataDirs holds ordered data folders whose `images/` directories are served at `/data/images/` and pickable.
+	Assets      fs.FS
+	// Ordered folders whose `images/` directories are served at `/data/images/` and pickable.
 	DataDirs           []string
 	ResolveStaticImage StaticImageResolver
-	// Log receives HTTP panic, internal error, and refusal diagnostics. Nil discards.
-	Log *slog.Logger
+	Log                *slog.Logger
 }
 
 type server struct {
 	Deps
 	log   *slog.Logger
-	etags sync.Map // asset name -> ETag
+	etags sync.Map
 	// Embedded files have no time of their own, so every file shares this Last-Modified.
 	modified time.Time
 	parts    map[string]partRenderer
@@ -565,7 +559,6 @@ type screenOptions struct {
 	busy           bool
 }
 
-// The Game is nil when none exists or the named Game is gone.
 type partRenderer func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error)
 
 // partRenderers has one entry for each of `render.KnownParts`; a test keeps the two in step.

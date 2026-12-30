@@ -170,7 +170,6 @@ func TestContextShowsStandInAsYourNextActionAfterNarrationAndOmitsItAfterInput(t
 		}
 	}
 
-	// Save a TypedInput as the last Message: no Stand-in should appear.
 	msgs, err := a.Store.Story(t.Context(), a.Game)
 	if err != nil {
 		t.Fatal(err)
@@ -372,12 +371,6 @@ func TestContextMarksEngineCardChangesPlayerChangesAndObjectiveMaterial(t *testi
 // [docs/specs/context.md] SCENARIO: 5
 func TestContextNotInPromptListsAllFiveKindsWithReasons(t *testing.T) {
 	t.Parallel()
-	// Seed:
-	// 1. Keyed Lore entry not matched ("secret_vault")
-	// 2. Absent keyed Character ("bob")
-	// 3. Waiting Objective ("after_start" needing "first_step")
-	// 4. Messages dropped with no Memory entry covering them (newest dropped Message before a cut)
-	// 5. Older Memory entry dropped because Story memory space cannot hold all entries
 	a := harness.New(t,
 		harness.WithConnection(func(c *settings.Connection) {
 			c.MaxContextTokens = 2100
@@ -405,9 +398,6 @@ func TestContextNotInPromptListsAllFiveKindsWithReasons(t *testing.T) {
 		}),
 	)
 
-	// Append enough Messages so multiple Messages leave History space, then cover only the oldest
-	// two with two Memory entries (an oversized first entry that drops out, and a small second entry)
-	// while leaving later dropped Messages uncovered.
 	msgs, err := a.Store.Story(t.Context(), a.Game)
 	if err != nil {
 		t.Fatal(err)

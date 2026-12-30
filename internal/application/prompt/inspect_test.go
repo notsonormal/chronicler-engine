@@ -69,7 +69,6 @@ func TestInspectWithCutReportsDroppedMemoryEntriesAndOverflow(t *testing.T) {
 		t.Fatalf("memory meter = %d/%d", insp.MemoryUsed, insp.MemorySpace)
 	}
 
-	// Overflow still produces assembled parts and reports the overflow error.
 	n.World.Characters[0].Description = strings.Repeat("A towering figure of stone and shadow. ", 250)
 	tiny := prompt.Budget{MaxContext: 2000, MaxHistory: 1000, MaxOutput: 400}
 	tinyReserved := prompt.ReserveCut(n, tiny)

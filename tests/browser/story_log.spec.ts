@@ -2040,7 +2040,6 @@ test("cross-game screen load with active story_from triggers clean newest-50 rel
   expect(secondGame).not.toBe("");
   await seedActionsBeforeOpen(page, engine, 30);
 
-  // Simulate GET /screen answering with secondGame while story_from is still set from Game 1.
   const loads = recordScreenLoads(page);
   await page.route("**/screen?*", async (route) => {
     const url = new URL(route.request().url());

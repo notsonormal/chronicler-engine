@@ -570,7 +570,6 @@ func TestRecordOmitsPromptsAndRedactsErrorsWhenSettingIsOn(t *testing.T) {
 		t.Fatal("expected second call to fail")
 	}
 
-	// Direct calls.Record path with already-populated fields must also redact.
 	if _, err := calls.Record(ctx, store, story.LLMMessage{
 		Role:           failure.Options,
 		Kind:           story.CallOptions,

@@ -61,8 +61,6 @@ type ContextSentView struct {
 	RawMessages          []ContextSentRawMessage
 }
 
-// ContextSent reads the last Narration Message's active Swipe and its linked LLM call without
-// making a model call or writing to storage.
 func (r *Reader) ContextSent(ctx context.Context, gameID ident.GameID, busy bool) (ContextSentView, error) {
 	isBusy := busy
 	if !isBusy && r.engine != nil {

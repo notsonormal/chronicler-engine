@@ -119,8 +119,6 @@ const (
 	standInLabel          = "your next Action"
 )
 
-// Context reads the forecast of the next narrator prompt for a Game without making a model call
-// or writing to storage.
 func (r *Reader) Context(ctx context.Context, gameID ident.GameID, busy bool) (ContextView, error) {
 	if r.nextPrompt == nil {
 		return ContextView{}, errors.New("views: next prompt reader is not configured")

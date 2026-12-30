@@ -39,7 +39,6 @@ func TestOverlayCardsPlayerChangesCoverEarlierStoryAndAllowLaterStory(t *testing
 		},
 	}
 
-	// Cut at message 5 holds back card change 3 (already undone anyway) and applies change 2.
 	cut := ident.MessageID(5)
 	got := story.OverlayCards(chars, persona, cardChanges, playerChanges, &cut)
 	if len(got.Skipped) != 0 {
@@ -60,7 +59,6 @@ func TestOverlayCardsPlayerChangesCoverEarlierStoryAndAllowLaterStory(t *testing
 		t.Fatalf("CoveredStoryChanges = %+v, want [ID=1]", desc.CoveredStoryChanges)
 	}
 
-	// Without cut, change 3 is marked undone and tracked in UndoneStoryChanges.
 	full := story.OverlayCards(chars, persona, cardChanges, playerChanges, nil)
 	fullAria, _ := full.Card(story.CardCharacter, "aria")
 	fullDesc, _ := fullAria.Field(story.FieldDescription, "", "")
@@ -71,7 +69,6 @@ func TestOverlayCardsPlayerChangesCoverEarlierStoryAndAllowLaterStory(t *testing
 		t.Fatalf("undone change leaked into description: %q", full.Characters[0].Description)
 	}
 
-	// Cut before change 2 means only player's change applies (PlayerChanges ignore cut).
 	earlyCut := ident.MessageID(4)
 	early := story.OverlayCards(chars, persona, cardChanges, playerChanges, &earlyCut)
 	if early.Characters[0].Description != "Exiled diplomat. Appearance: Velvet cloak." {
@@ -89,7 +86,6 @@ func TestOverlayCardsUseWorldDistinguishedFromBlankAndWorldEditDetection(t *test
 	chars, persona := cardFixture()
 	t0 := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 
-	// Story change before UseWorld is covered; World's new text wins and WorldChanged stays false.
 	cardChanges := []story.CardChange{
 		{
 			ID: 1, Origin: story.OriginMemoryWriter, SourceMessageID: 2,
@@ -205,8 +201,6 @@ func TestOverlayCardsOmitsUseWorldRelationshipWithNoWorldLineAndNoStoryChanges(t
 	chars, persona := cardFixture()
 	t0 := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 
-	// Bram has no World relationship with Aria; a UseWorld reset with no post-reset story changes is omitted.
-	// Persona also has no World relationship with Aria, but a post-reset story change keeps the row.
 	playerChanges := []story.PlayerChange{
 		{
 			ID: 1, TargetKind: story.CardCharacter, TargetID: "bram", Field: story.FieldRelationship,

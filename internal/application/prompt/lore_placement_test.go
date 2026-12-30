@@ -59,7 +59,6 @@ func loreSample() prompt.Narration {
 func TestLorebookFiltersAlwaysOnAndPlacesLoadedEntriesAcrossIDGaps(t *testing.T) {
 	t.Parallel()
 	n := loreSample()
-	// Gap between message ID 1 and 5 simulates deleted Messages; entries anchor at real IDs 5 and 8.
 	n.History = []prompt.HistoryMessage{
 		{ID: 1, Role: ports.RoleAssistant, Text: "Opening rain."},
 		{ID: 5, Role: ports.RoleUser, Text: "I ask about Katryn."},
@@ -87,7 +86,6 @@ func TestLorebookFiltersAlwaysOnAndPlacesLoadedEntriesAcrossIDGaps(t *testing.T)
 	if strings.Contains(cards, "Hidden Order") || strings.Contains(cards, "Secret society.") {
 		t.Fatalf("unloaded keyed entry leaked:\n%s", cards)
 	}
-	// Message 5 is a User message carrying Katryn's <LoadedLore>; message 8 is Assistant so Vault queues after it.
 	var joined strings.Builder
 	for _, msg := range built.Messages {
 		joined.WriteString(msg.Text)
@@ -220,7 +218,6 @@ func TestDroppedByCutTracksKeyedLoreAndCharactersAcrossCut(t *testing.T) {
 		t.Fatalf("dropped chars = %v, want empty", chars)
 	}
 
-	// Without Katryn in the MemoryEntry, Katryn also drops out.
 	newMemNoKatryn := []story.MemoryEntry{
 		{FirstMessageID: 1, LastMessageID: 3, StoryTime: "Evening", Place: "River", WhatHappened: "Walked by the river."},
 	}

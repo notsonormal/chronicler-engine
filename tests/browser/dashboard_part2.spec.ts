@@ -1206,7 +1206,6 @@ test("a game switch resets the announcement memories, and a cleared failure line
   // The narration shows before its Job ends, and the engine refuses a send until then.
   await pollUntilReady(page);
 
-  // A cleared failure line announces Ready even after Ready was shown earlier.
   await sendAction(page, "slow step");
   await expect(page.locator("#status-announcer")).toContainText("Generating narration");
   await page.locator("#stop-btn").click();

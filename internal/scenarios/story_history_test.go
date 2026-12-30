@@ -189,7 +189,6 @@ func TestStoryHistoryPersistsHistoryCutOnStoryMemoryWrite(t *testing.T) {
 	ctx := context.Background()
 	a := harness.New(t, storyHistoryWorldSeed())
 
-	// Shrink history space so early Messages leave History space during a Job.
 	editHistorySpace(t, a, 700)
 
 	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
@@ -356,7 +355,6 @@ func TestStoryHistoryDividerMatchesNarratorCutAndHandlesUnconfigured(t *testing.
 		t.Fatalf("marked entries = %d, want 1", marked)
 	}
 
-	// Verify it matches prompt.ReserveCut with the next-step Stand-in directly.
 	g, _ := a.Store.Game(ctx, a.Game)
 	cfg, _ := a.Store.Settings(ctx)
 	w, _ := a.Store.World(ctx, g.WorldKey)
@@ -384,7 +382,6 @@ func TestStoryHistoryDividerMatchesNarratorCutAndHandlesUnconfigured(t *testing.
 		t.Fatalf("HistoryStartMessageID = %d, ReserveCut gave %d", *hCut.HistoryStartMessageID, wantID)
 	}
 
-	// Missing Room degrades gracefully to nil divider without error.
 	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
 		msgs, _ := tx.Story()
 		return tx.SaveSwipeState(msgs[len(msgs)-1].ID, story.SwipeState{CurrentRoomID: "missing_room"})

@@ -68,14 +68,11 @@ func TestContextSentShowsOldTextProviderUsageAndChangedSinceCallMarkers(t *testi
 	a.Model.Queue("narration", mock.Reply{Text: "Ann watches the lantern."})
 	a.Run("I check the lantern.")
 
-	// Attach realistic provider token usage to the recorded Narration RawResponse.
 	narrCalls := a.CallsOf(failure.Narrator)
 	if len(narrCalls) == 0 {
 		t.Fatal("expected narrator call")
 	}
 	lastCall := narrCalls[len(narrCalls)-1]
-	// Record a linked call carrying OpenAI usage alongside a Swipe link, or verify via ContextSent
-	// after updating Ann's card with a Player change.
 	if err := a.Store.Update(t.Context(), a.Game, func(tx ports.GameTx) error {
 		return tx.SavePlayerChanges(story.NewPlayerChange{
 			TargetKind: story.CardCharacter,
@@ -141,7 +138,6 @@ func TestContextSentShowsOldTextProviderUsageAndChangedSinceCallMarkers(t *testi
 		t.Fatalf("nextHasNew=%t sentHasOld=%t sentAnnMarked=%t", nextHasNew, sentHasOld, sentAnnMarked)
 	}
 
-	// Verify provider token counts are surfaced when RawResponse holds OpenAI/Anthropic/Gemini usage.
 	gid := a.Game
 	withUsageID, err := a.Store.RecordCall(t.Context(), story.LLMMessage{
 		GameID:      &gid,
@@ -188,7 +184,6 @@ func TestPromptPartSpansSliceAllFiveSwipeWritingCallsWithImage(t *testing.T) {
 	}))
 	ref := jobspec.GameRef{Kind: jobspec.NamesGame, Game: a.Game}
 
-	// 1. Narration (also fires Trigger event -> 2. Event).
 	a.Model.Queue("narration",
 		mock.Reply{Text: "Ann steps onto the roof."},
 		mock.Reply{Text: "The bronze bell rings out."},
@@ -198,7 +193,6 @@ func TestPromptPartSpansSliceAllFiveSwipeWritingCallsWithImage(t *testing.T) {
 	)
 	a.Run("I walk to the edge.")
 
-	// 3. Retry on the Event Narration.
 	msgs := a.Rows()
 	last := msgs[len(msgs)-1]
 	if last.Kind != story.MessageEventNarration {
@@ -211,14 +205,12 @@ func TestPromptPartSpansSliceAllFiveSwipeWritingCallsWithImage(t *testing.T) {
 	}
 	a.Done()
 
-	// 4. Draft of Rewrite.
 	a.Model.Queue("narration", mock.Reply{Text: "The bronze bell chimes softly."})
 	if rep := a.Engine.Rewrite(t.Context(), ref, last.ID, "Make it softer."); rep.Refusal != nil {
 		t.Fatalf("Rewrite refused: %+v", rep.Refusal)
 	}
 	a.Done()
 
-	// 5. Impersonate.
 	a.Model.Queue("narration", mock.Reply{Text: "I brace against the wind."}).
 		Queue("quantifier", harness.QuantifierResult("", "", "ann"))
 	a.Run("/impersonate Brace against the wind.")
@@ -355,7 +347,6 @@ func TestRetrySwitchSwipeAndUseDraftLinkEachSwipeToItsOwnCall(t *testing.T) {
 		t.Fatalf("after DraftUse, ContextSent LLMMessageID = %v, want %d", sentDraft.LLMMessageID, *draft.LLMMessageID)
 	}
 
-	// Verify Retry of Opening Narration on a fresh game links Swipe 1 to its call.
 	openGame := harness.New(t)
 	openRef := jobspec.GameRef{Kind: jobspec.NamesGame, Game: openGame.Game}
 	openID := openGame.Rows()[0].ID
@@ -514,7 +505,6 @@ func TestContextSentReportsPrunedAndUnlinkedOrImportedReplies(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 
-	// Unlinked / authored opening before any generated narration.
 	unlinked, err := a.Reader.ContextSent(t.Context(), a.Game, false)
 	if err != nil {
 		t.Fatalf("ContextSent unlinked: %v", err)
@@ -523,8 +513,6 @@ func TestContextSentReportsPrunedAndUnlinkedOrImportedReplies(t *testing.T) {
 		t.Fatalf("unlinked view = %+v, want Unavailable with reason", unlinked)
 	}
 
-	// Pruned call: generate a Narration, create another Game with a newer Narrator call so
-	// PruneLLMMessages(0) deletes the first Game's call while preserving swipes.llm_message_id.
 	a.Model.Queue("narration", mock.Reply{Text: "Soon pruned."})
 	a.Run("Trigger call.")
 
@@ -555,7 +543,6 @@ func TestContextSentReportsPrunedAndUnlinkedOrImportedReplies(t *testing.T) {
 		t.Fatalf("pruned view = %+v, want Unavailable mentioning pruned", pruned)
 	}
 
-	// Imported / unlinked non-authored narration swipe with nil LLMMessageID.
 	if err := a.Store.Update(t.Context(), otherGame, func(tx ports.GameTx) error {
 		_, e := tx.SaveText(story.NewMessage{
 			Kind:  story.MessageNarration,
@@ -710,7 +697,6 @@ func TestScreenContextSentPartScopesPerTabAndRendersAllModes(t *testing.T) {
 	t.Run("prompt_storing_off_single_user_message_and_older_record", func(t *testing.T) {
 		t.Parallel()
 
-		// Prompt storing off.
 		off := harness.New(t, harness.WithStorePrompts(false))
 		const secret = "NEVER-RENDERED-SECRET-7711"
 		off.Model.Queue("narration", mock.Reply{Text: "Off reply."})
@@ -724,7 +710,6 @@ func TestScreenContextSentPartScopesPerTabAndRendersAllModes(t *testing.T) {
 			t.Fatalf("unexpected prompt-storing-off HTML:\n%s", offBody)
 		}
 
-		// SingleUserMessage.
 		single := harness.New(t, harness.WithConnection(func(c *settings.Connection) {
 			c.SingleUserMessage = true
 		}))
@@ -739,7 +724,6 @@ func TestScreenContextSentPartScopesPerTabAndRendersAllModes(t *testing.T) {
 			t.Fatalf("unexpected SingleUserMessage HTML:\n%s", singleBody)
 		}
 
-		// Older record (no PromptParts).
 		older := harness.New(t)
 		ogid := older.Game
 		oldID, err := older.Store.RecordCall(t.Context(), story.LLMMessage{

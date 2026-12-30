@@ -107,9 +107,6 @@ type slotKey struct {
 	partner cardTarget
 }
 
-// OverlayCards builds the Characters and Persona cards as a Game sees them by laying active,
-// non-undone story CardChanges (filtered by cut when non-nil) and PlayerChanges over the
-// World's cards in chronological order, and returns per-field resolution metadata.
 func OverlayCards(
 	characters []world.Character,
 	persona world.Persona,
@@ -194,7 +191,6 @@ func OverlayCards(
 			setScalarSheetField(card.sheet, field, st.EffectiveText)
 		}
 
-		// Collect relationship partners in World order, then player/story additions.
 		worldIdx := make(map[cardTarget]int, len(card.relTargets))
 		orderedPartners := make([]cardTarget, 0, len(card.relTargets)+len(playerRelPartners)+len(storyRelPartners))
 		seenPartner := make(map[cardTarget]bool, len(card.relTargets)+4)

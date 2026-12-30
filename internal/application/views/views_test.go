@@ -528,7 +528,6 @@ func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 
 	reader := views.NewReader(store, &stubEngine{})
 
-	// Default load: newest 50 (indices 70..119), EarlierFrom = all[20].ID, no WorldDescription.
 	v1, err := reader.StoryLog(ctx, g1, 0)
 	memstore.WantOK(t, "default", err)
 	if len(v1.Entries) != 50 || v1.Entries[0].ID != all[70].ID || v1.Entries[49].ID != all[119].ID {
@@ -538,7 +537,6 @@ func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 		t.Fatalf("default earlier/desc = HasEarlier:%v EarlierFrom:%d (want %d) Desc:%q", v1.HasEarlier, v1.EarlierFrom, all[20].ID, v1.WorldDescription)
 	}
 
-	// Step back 50: indices 20..119 (100 entries), EarlierFrom = all[0].ID (only 20 remain).
 	v2, err := reader.StoryLog(ctx, g1, v1.EarlierFrom)
 	memstore.WantOK(t, "step1", err)
 	if len(v2.Entries) != 100 || v2.Entries[0].ID != all[20].ID {
@@ -548,7 +546,6 @@ func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 		t.Fatalf("step1 earlier/desc = HasEarlier:%v EarlierFrom:%d (want %d) Desc:%q", v2.HasEarlier, v2.EarlierFrom, all[0].ID, v2.WorldDescription)
 	}
 
-	// Step back to opening: all 120 entries, HasEarlier=false, WorldDescription shown.
 	v3, err := reader.StoryLog(ctx, g1, v2.EarlierFrom)
 	memstore.WantOK(t, "step2", err)
 	if len(v3.Entries) != 120 || v3.Entries[0].ID != all[0].ID {
@@ -558,14 +555,12 @@ func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 		t.Fatalf("step2 earlier/desc = HasEarlier:%v EarlierFrom:%d Desc:%q", v3.HasEarlier, v3.EarlierFrom, v3.WorldDescription)
 	}
 
-	// Past-end fromID clamps back to the newest 50.
 	vPast, err := reader.StoryLog(ctx, g1, all[119].ID+500)
 	memstore.WantOK(t, "past end", err)
 	if len(vPast.Entries) != 50 || vPast.Entries[0].ID != all[70].ID || !vPast.HasEarlier || vPast.EarlierFrom != all[20].ID {
 		t.Fatalf("past end = len %d start %d HasEarlier:%v EarlierFrom:%d", len(vPast.Entries), vPast.Entries[0].ID, vPast.HasEarlier, vPast.EarlierFrom)
 	}
 
-	// Gap fromID clamps forward to the first existing Message >= fromID.
 	vGap, err := reader.StoryLog(ctx, g1, all[20].ID-1)
 	memstore.WantOK(t, "gap", err)
 	if len(vGap.Entries) != 100 || vGap.Entries[0].ID != all[20].ID {

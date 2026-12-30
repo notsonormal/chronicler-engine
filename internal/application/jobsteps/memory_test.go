@@ -877,7 +877,6 @@ func TestMemoryWriterMissingKeySkipsCallRecordAndPreservesHealth(t *testing.T) {
 	}
 }
 
-// A due nudge takes prompt space, so Cut and WriteAhead reserve less history when one is due.
 func TestDueNudgeChangesTheReservedCutOfCutAndWriteAhead(t *testing.T) {
 	t.Parallel()
 	r := newMemRig(t, 1800, 1000)

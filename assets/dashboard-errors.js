@@ -204,7 +204,6 @@ function noticeElement() {
   return document.getElementById("notice");
 }
 
-// A request's notice survives a screen load.
 function noticeShows(place, summary, detail, source) {
   if (place.hidden || place.dataset.source !== source) return false;
   const shownSummary = place.querySelector(".error-disclosure-text");

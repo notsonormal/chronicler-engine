@@ -448,7 +448,6 @@ func TestMatchingStoryTokenSkipsReadingAndRenderingStoryLog(t *testing.T) {
 		t.Fatalf("first screen missing entry-1:\n%s", first.Body.String())
 	}
 
-	// Any story read on hit would fail the screen with 500.
 	a.Faults.Fail("Story", errors.New("story-log must not read storage on token hit"))
 	hit := a.Get("/screen?parts=story-log,status-display&story_token=" + url.QueryEscape(token))
 	if hit.Code != 200 {
@@ -493,20 +492,16 @@ func TestStoryTokenMissesOnStoryChangesStateTransitionsSwitchesAndRestarts(t *te
 
 	_, tok := getFull("/screen?parts=story-log")
 
-	// Unknown or omitted token never 400s and renders full story-log.
 	body, _ := getFull("/screen?parts=story-log&story_token=bogus-token")
 	if !strings.Contains(body, `id="entry-1"`) {
 		t.Fatalf("unknown token did not render full story-log:\n%s", body)
 	}
 
-	// Story writes miss.
 	if rec := a.Post("/history/1", url.Values{"text": {"Edited opening."}}); rec.Code != 200 {
 		t.Fatalf("edit = %d %s", rec.Code, rec.Body)
 	}
 	tok = assertMiss("EditMessage", tok)
 
-	// Held Job flips busy + pending row, replacing pending text with another held Job misses,
-	// then completion flips back.
 	release := a.Held("look around", mock.Reply{Text: "You see stone walls."})
 	tok = assertMiss("busy + pending", tok)
 	if rec := a.Post("/status/reset-busy", nil); rec.Code != 200 {
@@ -525,7 +520,6 @@ func TestStoryTokenMissesOnStoryChangesStateTransitionsSwitchesAndRestarts(t *te
 	a.Done()
 	tok = assertMiss("idle after job", tok)
 
-	// SaveWorld and SavePersona miss.
 	w, err := a.Store.World(context.Background(), "tower")
 	if err != nil {
 		t.Fatal(err)
@@ -546,7 +540,6 @@ func TestStoryTokenMissesOnStoryChangesStateTransitionsSwitchesAndRestarts(t *te
 	}
 	tok = assertMiss("SavePersona", tok)
 
-	// UpdateGameSettings misses.
 	if err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
 		g, e := tx.Game()
 		if e != nil {
@@ -559,7 +552,6 @@ func TestStoryTokenMissesOnStoryChangesStateTransitionsSwitchesAndRestarts(t *te
 	}
 	tok = assertMiss("UpdateGameSettings", tok)
 
-	// Game switch misses.
 	g2Form := harness.CreateForm(t, a, "tower", "amy")
 	g2Form.Set("display_name", "Second Game")
 	if rec := a.Post("/games", g2Form); rec.Code != 200 {
@@ -572,11 +564,9 @@ func TestStoryTokenMissesOnStoryChangesStateTransitionsSwitchesAndRestarts(t *te
 		t.Fatalf("switch game kept token %q", tok)
 	}
 
-	// Server restart misses.
 	a.Restart()
 	assertMiss("server restart", tokG2)
 
-	// Story memory write indicator flip misses.
 	memApp := newStoryMemoryApp(t, memShapeOneCut)
 	_, memTok := func() (string, string) {
 		rec := memApp.Get("/screen?parts=story-log")
@@ -609,7 +599,6 @@ func TestNonStoryWritesKeepStoryTokenUnchanged(t *testing.T) {
 	first := a.Get("/screen?parts=story-log")
 	tok := extractStoryToken(t, first.Body.String())
 
-	// Non-story writes: Settings, Dock, Failure, Memory, Cards, Rewrite chat, LLM call.
 	if rec := a.Post("/settings/text-check", url.Values{"check_mode": {"spell"}}); rec.Code != 200 {
 		t.Fatalf("text-check = %d %s", rec.Code, rec.Body)
 	}

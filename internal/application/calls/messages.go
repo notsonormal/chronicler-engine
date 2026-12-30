@@ -105,7 +105,6 @@ func ListMessages(ctx context.Context, store ports.Store, q MessageQuery) (GameF
 	return resolved, out, nil
 }
 
-// Returns ErrNotFound when the message is absent.
 func MessageDetail(ctx context.Context, store ports.Store, id int64) (story.LLMMessage, error) {
 	return store.LLMMessage(ctx, id)
 }
@@ -151,7 +150,6 @@ type PromptTokenUsage struct {
 	OutputTokens *int64
 }
 
-// ExtractTokenUsage reads provider prompt and output token counts from a recorded RawResponse.
 func ExtractTokenUsage(rawResponse []byte) PromptTokenUsage {
 	if len(rawResponse) == 0 {
 		return PromptTokenUsage{}

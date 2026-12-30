@@ -214,8 +214,6 @@ func TestScreenRendersOneConsistentEngineSnapshotAcrossTransition(t *testing.T) 
 			}
 			<-mdl.Started()
 
-			// Between story-log's store read and rendering status-display/send-control, let the
-			// engine transition completely out of busy+pending into idle or failed.
 			hookStore.setHook(func() {
 				close(gate)
 				notify.waitIdle(ctx, wired.Engine, gameID)
@@ -324,7 +322,6 @@ func TestScreenRendersOneConsistentEngineSnapshotAcrossTransition(t *testing.T) 
 		}
 		<-mdl.Started()
 
-		// Commit SaveText right after Engine.Snapshot returns and before StoryLog reads Store.Story.
 		counting.setAfterSnapshot(func() {
 			close(gate)
 			notify.waitIdle(ctx, wired.Engine, gameID)

@@ -67,7 +67,6 @@ test("clicking a Character portrait in the sidebar opens that Character card dir
   await expect(dialog.locator("#game-card-scenario")).toContainText("Royal Academy");
 });
 
-// Real clicks: save Character dialog and switch to LLM Messages tab to verify prompt text.
 // [docs/specs/browser_game_characters.md] SCENARIO: 3
 test("editing an absent Character persists across reload and reaches the next Narration", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch({
@@ -193,7 +192,6 @@ test("a conflict on Save shows the new current text beside the typed draft witho
   const dialog = page.locator("#edit-dialog");
   await expect(dialog.locator("#game-card-secrets")).toBeVisible();
 
-  // Simulate the World's author updating Alec while the dialog is open.
   const worldEditResp = await page.request.post(engine.url + "/worlds/death_flag/characters/alec", {
     multipart: {
       id: "alec",

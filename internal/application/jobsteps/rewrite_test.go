@@ -279,7 +279,6 @@ func TestDraftJobPersistsMemoryEntryAtOnceAndNextActionSkipsWriter(t *testing.T)
 	msgs, _ := r.store.Story(t.Context(), r.game)
 	lastID := msgs[len(msgs)-1].ID
 	memJSON := `{"entries":[{"from":1,"to":99,"time":"Day 1, dawn","place":"Hall","took_part":["Leon","Aria"],"others":[],"what_happened":"Written during draft job."}],"card_changes":[]}`
-	// Fail the Draft call itself so we prove the memory entry already landed on the active Swipe.
 	r.model.Queue("memory", mock.Reply{Text: memJSON}).
 		Queue("narration", mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 500, Detail: "boom"}})
 	longRequest := strings.Repeat("revise ", 140)

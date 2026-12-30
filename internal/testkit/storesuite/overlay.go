@@ -774,7 +774,6 @@ func testImportWorldAtomic(t *testing.T, design memstore.Design) {
 			},
 		}
 
-		// Guardrail: verify every exported field on World (across the two triggers/objectives union), Character, and Persona is non-zero.
 		assertFieldUnionPopulated(t, w, ch, per)
 
 		badChar := ch

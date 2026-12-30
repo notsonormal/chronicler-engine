@@ -198,8 +198,6 @@ func TestANewGameShowsTheWorldDescriptionAboveTheOpeningAndThePromptDoesNotChang
 	if lore == nil || strings.Count(prompt, "A tall tower for Amy.") != 1 || !strings.Contains(lore[1], "A tall tower for Amy.") {
 		t.Errorf("the description is not once in <WorldLore>: %s", prompt)
 	}
-	// The history is the opening Narration and the Action: the Action is the last Message,
-	// so it shows as <LatestMessage> and no <PlayerInput> block repeats it.
 	history := regexp.MustCompile(`(?s)<ConversationHistory>\n(.*?)\n</ConversationHistory>`).FindStringSubmatch(prompt)
 	last := regexp.MustCompile(`(?s)<LatestMessage>\n(.*?)\n</LatestMessage>`).FindStringSubmatch(prompt)
 	if history == nil || strings.TrimSpace(history[1]) != "You stand on the roof." || last == nil || last[1] != "look" ||
@@ -586,7 +584,6 @@ func TestInvalidStoryFromAnswers400AndDeletedOrPastEndClampsCleanly(t *testing.T
 		}
 	}
 
-	// Gap before rows[10].ID clamps forward to rows[10].ID.
 	gapID := rows[10].ID - 1
 	if gapID <= rows[9].ID {
 		t.Fatalf("expected non-contiguous ID gap between %d and %d", rows[9].ID, rows[10].ID)
@@ -611,7 +608,6 @@ func TestStoryTokenTracksStoryFromAndMatchesDefaultWindowFirstID(t *testing.T) {
 	first := a.Get("/screen?parts=story-log")
 	tok := extractStoryToken(t, first.Body.String())
 
-	// Passing the default window's first ID with the initial token matches with zero story reads.
 	a.Faults.Fail("Story", fmt.Errorf("matching token must skip story reads"))
 	hitDefault := a.Get(fmt.Sprintf("/screen?parts=story-log&story_from=%d&story_token=%s", rows[70].ID, url.QueryEscape(tok)))
 	if hitDefault.Code != 200 || !strings.Contains(hitDefault.Body.String(), `<template data-part="story-log" data-unchanged></template>`) {
@@ -619,7 +615,6 @@ func TestStoryTokenTracksStoryFromAndMatchesDefaultWindowFirstID(t *testing.T) {
 	}
 	a.Faults.Fail("Story", nil)
 
-	// Changing story_from to an earlier Message misses and renders the wider slice with a new token.
 	earlier := a.Get(fmt.Sprintf("/screen?parts=story-log&story_from=%d&story_token=%s", rows[20].ID, url.QueryEscape(tok)))
 	if earlier.Code != 200 || strings.Contains(earlier.Body.String(), "data-unchanged") {
 		t.Fatalf("earlier miss = %d %s", earlier.Code, earlier.Body.String())

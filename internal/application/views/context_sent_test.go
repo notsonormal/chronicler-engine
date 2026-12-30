@@ -137,9 +137,7 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 				return err
 			}))
 
-			// Case 1: Add a sibling always-on Character ("able" sorts before "ann" and shifts
-			// <CharacterCards> off "ann"), add a sibling MemoryEntry (shifting <StoryMemory> and
-			// <MemoryEntries> tags), and expand unwrapped Author's Note (should still be flagged).
+			// "able" sorts before "ann", shifting <CharacterCards> off "ann"; adding a memory entry shifts <StoryMemory>.
 			memstore.WantOK(t, "add sibling character", store.SaveCharacter(ctx, world.Character{
 				WorldKey:  "tower",
 				ID:        "able",
@@ -218,7 +216,6 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 				t.Fatalf("expected unwrapped AuthorsNote marked ChangedSinceCall by token diff, got ok=%t item=%+v", ok, noteItem)
 			}
 
-			// Case 2: Removing a Character still flags the removed part as ChangedSinceCall.
 			memstore.WantOK(t, "delete zara", store.DeleteCharacter(ctx, "tower", "zara"))
 			sentAfterDelete, err := reader.ContextSent(ctx, id, false)
 			memstore.WantOK(t, "ContextSent after delete", err)

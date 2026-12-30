@@ -115,7 +115,6 @@ func TestMigration19AddsPromptPartsSwipeLinksAndEditedFlag(t *testing.T) {
 		return e
 	}))
 
-	// Pruning call1ID must NOT cascade-delete or null swipes.llm_message_id.
 	_, err = st.RecordCall(ctx, story.LLMMessage{GameID: &gid, Role: failure.Quantifier, Kind: story.CallQuantifier})
 	memstore.WantOK(t, "RecordCall extra", err)
 	pruned, err := st.PruneLLMMessages(ctx, 0)

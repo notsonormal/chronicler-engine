@@ -327,7 +327,7 @@ func (p *product) interfaces() []*types.Interface {
 			}
 		}
 	}
-	declares(types.Universe) // error
+	declares(types.Universe)
 	for pkg := range importedTransitively(p.packages...) {
 		declares(pkg.Scope())
 	}

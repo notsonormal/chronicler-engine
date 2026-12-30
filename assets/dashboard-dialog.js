@@ -107,10 +107,8 @@ document.addEventListener("banner:changed", function (evt) {
   renderDialogStatus();
 });
 
-// A copy answers the selection and edit URL of the copy. The dashboard selects it,
-// waits for the screen to show it, and opens its editor after the copy dialog closes.
-// The pending copy is cleared by the first screen load, even when no editor control
-// matches, and a Worlds selection change drops an unopened editor.
+// Copy returns the new selection and edit URL; the dashboard opens it on the first screen
+// load after the copy dialog closes (or drops it if Worlds selection changes first).
 let pendingCopiedEditor = null;
 let readyCopiedEditor = null;
 

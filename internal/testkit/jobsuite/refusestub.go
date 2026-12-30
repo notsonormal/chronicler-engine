@@ -8,8 +8,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// newRefuseStub is the smallest Engine that the suite can run: it refuses every request
-// and shows an idle Game, proving the suite reports failures instead of crashing.
+// Meta-test double: refuses every request so the suite proves it reports failures without crashing.
 func newRefuseStub(jobspec.Deps) jobspec.Engine { return stub{} }
 
 type stub struct{}

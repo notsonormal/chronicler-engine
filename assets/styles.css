@@ -3632,7 +3632,6 @@ input[type="checkbox"]:focus {
     font-size: var(--font-size-small);
 }
 
-/* Story history tab */
 #story-history-tab {
     overflow: hidden;
 }
@@ -3967,7 +3966,6 @@ input[type="checkbox"]:focus {
     color: var(--color-text-primary);
 }
 
-/* Quiet History-space cutoff divider */
 .story-history-cutoff {
     display: flex;
     align-items: center;
@@ -3989,7 +3987,6 @@ input[type="checkbox"]:focus {
     white-space: nowrap;
 }
 
-/* Lightweight inline state headers */
 .story-history-state-header {
     display: flex;
     flex-wrap: wrap;
@@ -4071,7 +4068,6 @@ input[type="checkbox"]:focus {
     flex-shrink: 0;
 }
 
-/* Read-only Message cards */
 .story-history-msg-block {
     margin-bottom: 10px;
 }
@@ -4190,7 +4186,6 @@ input[type="checkbox"]:focus {
     margin: 6px 0;
 }
 
-/* Expandable Story memory write / History-cut cards */
 .story-history-memory-card {
     margin: 8px 0 14px;
     border: 1px solid rgba(156, 201, 214, 0.34);
@@ -4441,7 +4436,6 @@ input[type="checkbox"]:focus {
     }
 }
 
-/* Context tab */
 #context-tab {
     overflow-y: auto;
 }

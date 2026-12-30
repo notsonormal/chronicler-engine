@@ -8,8 +8,6 @@ import (
 	"strings"
 )
 
-// CardOverlayRule names either a function (Type empty) or an interface/type method whose calls
-// are restricted, optionally scoped to files under DirPrefix.
 type CardOverlayRule struct {
 	Name      string
 	Pkg       string

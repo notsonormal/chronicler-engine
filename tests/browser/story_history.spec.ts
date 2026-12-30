@@ -225,20 +225,17 @@ test("clicking timeline track, Event marker, and Memory marker jumps pages and s
   const panel = page.locator('[data-part="story-history"]');
   await expect(panel.locator(".story-history-page-status").first()).toContainText("Page 1 of 2");
 
-  // Click Event Narration marker at #62 -> jumps to page 2 and highlights #62.
   await panel.locator('.story-history-marker-event[data-jump-index="62"]').click();
   await expect(panel.locator(".story-history-page-status").first()).toContainText("Page 2 of 2");
   const evCard = panel.locator('.story-history-msg[data-msg-index="62"]');
   await expect(evCard).toBeInViewport();
   await expect(evCard).toHaveClass(/is-highlighted/);
 
-  // Click Story memory write marker at #74 -> stays on page 2 and highlights memory card #74.
   await panel.locator('.story-history-marker-memory[data-jump-memory="74"]').click();
   const mwCard = panel.locator('.story-history-memory-card[data-mw-index="74"]');
   await expect(mwCard).toBeInViewport();
   await expect(mwCard).toHaveClass(/is-highlighted/);
 
-  // Click near the beginning of the track -> jumps back to page 1.
   const track = panel.locator(".story-history-scrubber-track");
   const box = await track.boundingBox();
   expect(box).not.toBeNull();
@@ -368,7 +365,6 @@ test("switching the active Game resets history_page back to page 1", async ({ pa
   expect(game2).toBeTruthy();
   expect(game2).not.toBe(game1);
 
-  // Switch back to Game 1 so we can browse page 2 of Game 1.
   const switch1 = await page.request.post(engine.url + `/games/${game1}/switch`);
   expect(switch1.ok()).toBe(true);
   await page.goto(engine.url + `/?game=${game1}`);
@@ -380,7 +376,6 @@ test("switching the active Game resets history_page back to page 1", async ({ pa
   await expect(panel.locator(".story-history-page-status").first()).toContainText("Page 2 of 2");
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.historyPage)).toBe("2");
 
-  // Switch to Game 2 via the Games tab, then reopen Story history -> must start at page 1.
   await page.locator('[data-tab="games"]').click();
   await page.locator(`.games-list button[hx-post="/games/${game2}/switch"]`).click();
   await expect.poll(() => gameOf(page)).toBe(game2);

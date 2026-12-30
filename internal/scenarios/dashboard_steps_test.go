@@ -416,7 +416,6 @@ func TestStopAtEachModelCallLeavesTheRecordsOfTheStepReached(t *testing.T) {
 		t.Parallel()
 		r := newDashRig(t, oneShotTriggerSeed)
 		h := r.model.hold(jobspec.RoleNarrator)
-		// First narrator call is the Action's Narration; hold the second narrator call (the event).
 		r.model.mu.Lock()
 		r.model.holds[jobspec.RoleNarrator] = []*callHold{newHold(), h}
 		r.model.mu.Unlock()

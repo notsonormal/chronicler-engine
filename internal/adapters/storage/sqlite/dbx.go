@@ -35,13 +35,13 @@ func (d *database) run(ctx context.Context, fn func(queryer) (bool, error)) (boo
 	if d.w == nil {
 		return false, errors.New("database is opened read-only")
 	}
-	tx, err := d.w.BeginTx(ctx, nil) // BEGIN IMMEDIATE via _txlock=immediate
+	tx, err := d.w.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
 	}
 	done := false
 	defer func() {
-		if !done { // error or panic: roll back; a panic keeps propagating
+		if !done {
 			_ = tx.Rollback()
 		}
 	}()
@@ -65,7 +65,6 @@ func (d *database) notify(changed, storyChanged bool) {
 	}
 }
 
-// onCommit runs after commit only when fn reports a change.
 func (d *database) write(ctx context.Context, fn func(queryer) (bool, error)) error {
 	changed, err := d.run(ctx, fn)
 	if err != nil {

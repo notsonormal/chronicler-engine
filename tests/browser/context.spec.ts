@@ -271,7 +271,6 @@ test("GET /screen refreshes preserve the selected slice and open disclosures whi
   await expect(page.locator('[data-context-slice="notes"]')).toHaveAttribute("aria-pressed", "true");
   await expect(firstDetail).toHaveAttribute("open", "");
 
-  // Switch to the first/other Game via the Games tab.
   await page.locator('[data-tab="games"]').click();
   const switchBtn = page.locator('.games-list button[hx-post*="/switch"]').first();
   await expect(switchBtn).toBeVisible();
@@ -369,7 +368,6 @@ conn.close()
   execFileSync("python3", ["-c", script, dbPath, String(inputTokens), String(outputTokens)]);
 }
 
-// Real clicks: clicks the Next prompt / Last prompt sent segmented toggle controls.
 // [docs/specs/browser_context.md] SCENARIO: 7
 test("switching between Next prompt and Last prompt sent displays call metadata and resets slices", needsRealClicks, async ({
   page,
@@ -481,7 +479,6 @@ test("Retry and SwitchSwipe back to Swipe 0 shows Swipe 0's call in Last prompt 
   await sendAction(page, "Observe the courtyard.");
   await pollUntilReady(page);
 
-  // Edit Alec via Player change before Retry so Swipe 1's call differs from Swipe 0's call.
   await page.locator("#sidebar-characters-btn").click();
   const dialog = page.locator("#edit-dialog");
   await expect(dialog).toBeVisible();
@@ -502,7 +499,6 @@ test("Retry and SwitchSwipe back to Swipe 0 shows Swipe 0's call in Last prompt 
   await expect(sentAlecOnSwipe1).toContainText("Alec holds a brass key on retry.");
   await expect(sentAlecOnSwipe1).not.toContainText("Changed since call");
 
-  // Switch back to Swipe 0 and verify Last prompt sent shows Swipe 0's call.
   await page.locator('[data-tab="game"]').click();
   await lastNarration.locator('.swipe-btn[aria-label="Previous swipe"]').click();
   await expect(lastNarration.locator(".swipe-counter")).toHaveText("1 / 2");

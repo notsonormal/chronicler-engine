@@ -177,7 +177,6 @@ func TestSavingGameCharacterChangesStoresChangedFieldsOnlyAndIsolatesGames(t *te
 		t.Fatalf("PlayerChanges = %+v, err=%v", pcs, err)
 	}
 
-	// Next narration on G1 sees the edited text; G2 sees the World text.
 	seen := len(a.Model.Requests())
 	a.Model.Queue("narration", mock.Reply{Text: "G1 reply."}, mock.Reply{Text: "G2 reply."})
 	a.Act("Look around.")
@@ -197,7 +196,6 @@ func TestSavingGameCharacterChangesStoresChangedFieldsOnlyAndIsolatesGames(t *te
 		t.Fatalf("G2 prompt leaked or lost world scenario:\n%s", g2Prompt)
 	}
 
-	// No-op save writes nothing and does not move the revision.
 	beforeStamp, beforeRev := changesStamp(t, a)
 	noopForm := url.Values{
 		"target_kind":             {"character"},
@@ -443,7 +441,6 @@ func TestConcurrentEditConflictRerendersCurrentTextBesideDraft(t *testing.T) {
 		`name="starting_scenario" value="Author updated scenario."`,
 	)
 
-	// Re-submitting with the updated starting text resolves the conflict and saves the draft.
 	retryRec := a.Post("/game/characters/save", url.Values{
 		"target_kind":             {"character"},
 		"target_id":               {"ann"},

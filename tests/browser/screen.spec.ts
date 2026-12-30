@@ -963,7 +963,6 @@ test("after the save, the next load sets the select to the server value", async 
     return Array.from(sel.options).find((o) => o.value !== sel.value)!.value;
   });
 
-  // Intercept save so it returns 200 while the engine keeps its stored value.
   const held = holdRoutes(page, "**/connections/set-quantifier", { times: 1 });
   await held.start();
   await page.locator("#role-select-quantifier").selectOption(other);

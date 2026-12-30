@@ -284,7 +284,6 @@ func TestNarrationInputAndOpeningRetryShowNoImage(t *testing.T) {
 }
 
 // [docs/specs/story_log.md] SCENARIO: 21
-// A Scenario that the World gains later must not turn a Retry into the author's text.
 func TestAnOpeningRetryShowsNoImageAfterTheWorldGainsAScenario(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

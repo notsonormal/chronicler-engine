@@ -44,8 +44,6 @@ func TestHistoryStartMessageIDMatchesNextNarratorPromptAfterNarrationAndInputWit
 	}
 	baseState := msgs[0].Swipes[msgs[0].ActiveSwipeIndex].State
 
-	// Seed 65 Messages ending with a Narration so HistoryStartMessageID must page via StoryWindow
-	// and apply the next-step Stand-in.
 	if err := e.store.Update(ctx, e.gid, func(tx ports.GameTx) error {
 		var batch []story.NewMessage
 		for i := 2; i <= 65; i++ {
@@ -64,7 +62,6 @@ func TestHistoryStartMessageIDMatchesNextNarratorPromptAfterNarrationAndInputWit
 		t.Fatal(err)
 	}
 
-	// Verify after Narration (Stand-in applied).
 	nextAfterNarr, err := e.b.NextNarratorPrompt(ctx, e.gid, "")
 	if err != nil {
 		t.Fatalf("NextNarratorPrompt after narration: %v", err)
@@ -90,7 +87,6 @@ func TestHistoryStartMessageIDMatchesNextNarratorPromptAfterNarrationAndInputWit
 		t.Fatalf("after Narration: HistoryStartMessageID = %v, want %d (KeptFrom=%d)", gotAfterNarr, wantAfterNarr, nextAfterNarr.Inspection.KeptFrom)
 	}
 
-	// Append a TypedInput -> next step has no Stand-in.
 	if err := e.store.Update(ctx, e.gid, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{
 			Kind:  story.MessageTypedInput,

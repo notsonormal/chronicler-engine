@@ -5,11 +5,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 )
 
-// KeptByDraft returns, in input order, the Memory entries and Card changes that a Rewrite Draft of
-// lastID keeps. The Draft prompt shows them, and the Swipe made from the Draft copies those that
-// lastID owns. Records of an earlier Message and unowned player edits stay. An entry of lastID
-// stays only when it ends before lastID. A Card change of lastID stays only when it names a source
-// Message before lastID and, when the Swipe holds Memory entries, one inside an entry that stays.
+// Returned in input order; the Draft prompt shows them and UseDraft copies lastID-owned records onto the new Swipe.
 func KeptByDraft(entries []MemoryEntry, changes []CardChange, lastID ident.MessageID) ([]MemoryEntry, []CardChange) {
 	var keptEntries []MemoryEntry
 	for _, e := range entries {
@@ -47,9 +43,6 @@ func KeptByDraft(entries []MemoryEntry, changes []CardChange, lastID ident.Messa
 	return keptEntries, keptChanges
 }
 
-// KeptHistoryCutsByDraft returns, in input order, the History-cut records that a Rewrite Draft of
-// lastID keeps: records owned by earlier Messages, and records owned by lastID whose left range
-// ends before lastID.
 func KeptHistoryCutsByDraft(cuts []HistoryCutRecord, lastID ident.MessageID) []HistoryCutRecord {
 	var kept []HistoryCutRecord
 	for _, h := range cuts {

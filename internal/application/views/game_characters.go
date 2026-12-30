@@ -537,9 +537,6 @@ func BuildGameCharacterCard(ctx GameCharacterCardContext) (GameCharacterCard, er
 	}, nil
 }
 
-// ApplyConflictAndDraft overlays the player's submitted drafts and any concurrent edit
-// conflicts onto a freshly read GameCharacterCard so the dialog keeps typed text and shows
-// the new current text beside it.
 func (c *GameCharacterCard) ApplyConflictAndDraft(
 	errorBanner string,
 	conflicts []jobspec.CardFieldConflict,

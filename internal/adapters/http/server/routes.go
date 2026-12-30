@@ -7,7 +7,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// RouteScope declares whether a registered route checks X-Chronicler-Game and requires an active Game.
 type RouteScope string
 
 const (

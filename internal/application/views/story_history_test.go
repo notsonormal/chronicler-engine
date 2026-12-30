@@ -49,8 +49,6 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 	steps := jobsteps.New(store, nil, clock{}, nil, nil)
 	reader := views.NewReader(store, eng).WithHistorySpace(steps)
 
-	// Add Messages in an AddedRoom, a World room that will be deleted, and a repeated state
-	// simulating a failed Quantifier fallback.
 	var msgAdded, msgDeletedRoom, msgQuantFail ident.MessageID
 	memstore.WantOK(t, "seed messages", store.Update(ctx, id, func(tx ports.GameTx) error {
 		addedState := story.SwipeState{
@@ -76,7 +74,6 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 		return nil
 	}))
 
-	// Delete the World Room "roof" (keep only "cellar") and delete Character "ghost_char".
 	w, err := store.World(ctx, "tower")
 	memstore.WantOK(t, "World", err)
 	w.Map = world.Map{
@@ -96,7 +93,6 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 		t.Fatalf("HistoryStartMessageID = %v, want nil when current Room is deleted", h.HistoryStartMessageID)
 	}
 
-	// Entry 2: Added Room keeps its name; deleted Character shows stored ID with coloured tag.
 	e2 := h.Entries[1]
 	if e2.ID != msgAdded || e2.StateHeader == nil || e2.StateHeader.RoomName != "Stone Balcony" || !e2.StateHeader.AddedRoom {
 		t.Fatalf("added room entry = %+v", e2.StateHeader)
@@ -108,13 +104,11 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 		t.Fatalf("deleted char tag = %+v", e2.StateHeader.CharactersPresent)
 	}
 
-	// Entry 3: Deleted World Room shows its stored key "roof".
 	e3 := h.Entries[2]
 	if e3.ID != msgDeletedRoom || e3.StateHeader == nil || e3.StateHeader.RoomName != "roof" || e3.StateHeader.AddedRoom {
 		t.Fatalf("deleted room entry = %+v", e3.StateHeader)
 	}
 
-	// Entry 4: Failed Quantifier kept same state -> no spurious state header, message preserved.
 	e4 := h.Entries[3]
 	if e4.ID != msgQuantFail || e4.StateHeader != nil {
 		t.Fatalf("failed quantifier entry = %+v", e4)
@@ -126,7 +120,6 @@ func TestStoryHistoryMissingPresetOrConnectionReturnsNilDivider(t *testing.T) {
 	ctx := context.Background()
 	f := newHistoryFixture(t)
 
-	// Grow the story beyond History space so HistoryStartMessageID is initially non-nil.
 	if err := f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
 		st := story.SwipeState{CurrentRoomID: "roof"}
 		var msgs []story.NewMessage
@@ -155,9 +148,8 @@ func TestStoryHistoryMissingPresetOrConnectionReturnsNilDivider(t *testing.T) {
 		t.Fatal("expected non-nil HistoryStartMessageID when story exceeds History space")
 	}
 
-	// Clear the Narration slot connection -> StoryHistory must still succeed with nil divider.
+	// SaveSettings rejects an empty slot, so SetLegacyGamePresets injects a missing preset.
 	cfg.Slots.Narration = ""
-	// SaveSettings rejects empty Narration slot, so simulate missing Connection via a deleted custom preset on the Game.
 	memstore.WantOK(t, "UpdateGameSettings missing preset", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
 		g, e := tx.Game()
 		if e != nil {
@@ -166,7 +158,6 @@ func TestStoryHistoryMissingPresetOrConnectionReturnsNilDivider(t *testing.T) {
 		g.Settings.Presets.System = "deleted-preset-id"
 		return nil
 	}))
-	// Test directly via SavePreset + DeletePreset or Game with unknown preset via SetLegacyGamePresets.
 	g, err := f.store.Game(ctx, f.game)
 	memstore.WantOK(t, "Game", err)
 	b := g.Settings.Presets
@@ -222,7 +213,6 @@ func TestStoryHistoryPreRecordGameOmitsDropOffsAndCrossPageStateHeaderWorks(t *t
 		return e
 	}))
 
-	// Page 1: Message 30 has MemoryEntry + CardChange, and nil HistoryCut (pre-record Game).
 	p1, err := f.reader.StoryHistory(ctx, f.game, 1)
 	memstore.WantOK(t, "page 1", err)
 	if p1.TotalPages != 2 || p1.FirstIndex != 1 || p1.LastIndex != 50 || len(p1.Entries) != 50 {
@@ -236,7 +226,6 @@ func TestStoryHistoryPreRecordGameOmitsDropOffsAndCrossPageStateHeaderWorks(t *t
 		t.Fatalf("expected nil HistoryCut for pre-record Game, got %+v", e30.MemoryWrite.HistoryCut)
 	}
 
-	// Page 2: Message 51 entered Hall with Bob across the page boundary from Message 50 (Roof, alone).
 	p2, err := f.reader.StoryHistory(ctx, f.game, 2)
 	memstore.WantOK(t, "page 2", err)
 	if p2.FirstIndex != 51 || p2.LastIndex != 55 || len(p2.Entries) != 5 {
@@ -248,7 +237,6 @@ func TestStoryHistoryPreRecordGameOmitsDropOffsAndCrossPageStateHeaderWorks(t *t
 		t.Fatalf("entry 51 cross-page header = %+v", e51.StateHeader)
 	}
 
-	// Appending Message 56 must not shift Page 1.
 	memstore.WantOK(t, "append msg 56", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
 		_, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Msg 56", State: story.SwipeState{CurrentRoomID: "hall"}}})
 		return e
@@ -286,7 +274,6 @@ func TestStoryHistoryHandlesConcurrentAppendAndDeleteBetweenOutlineAndWindow(t *
 	ctx := context.Background()
 	f := newHistoryFixture(t)
 
-	// Seed 51 Messages so page 2 has 1 Message (#51).
 	memstore.WantOK(t, "seed 51 messages", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
 		st := story.SwipeState{CurrentRoomID: "roof"}
 		for i := 2; i <= 51; i++ {
@@ -304,7 +291,6 @@ func TestStoryHistoryHandlesConcurrentAppendAndDeleteBetweenOutlineAndWindow(t *
 		f.game: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
 
-	// Case 1: Concurrent append between StoryOutline (51) and StoryWindow (52) trims to outline length.
 	appendStore := &toctouStore{
 		Store: f.store,
 		onWindow: func() {
@@ -323,7 +309,6 @@ func TestStoryHistoryHandlesConcurrentAppendAndDeleteBetweenOutlineAndWindow(t *
 		t.Fatalf("trimmed page 2 = Total:%d First:%d Last:%d Entries:%d", hTrim.TotalMessages, hTrim.FirstIndex, hTrim.LastIndex, len(hTrim.Entries))
 	}
 
-	// Case 2: Concurrent DeleteLast removes #52 and #51 after StoryOutline (52) -> empty page 2 gives FirstIndex=0, LastIndex=0.
 	deleteStore := &toctouStore{
 		Store: f.store,
 		onWindow: func() {

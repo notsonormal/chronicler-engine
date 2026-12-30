@@ -1,4 +1,3 @@
-// Package sqlite implements the file-backed SQLite storage adapter for ports.Store.
 package sqlite
 
 import (
@@ -71,10 +70,8 @@ func fileDSN(abs string, writer bool) string {
 	return "file:" + u.EscapedPath() + "?" + strings.Join(params, "&")
 }
 
-// peekUserVersion reads PRAGMA user_version straight from the database header so that a
-// too-new database is rejected without SQLite creating -wal/-shm sidecars, and a brand-new
-// database can validate DefaultSettings before locking or touching disk. ok=false means
-// the caller must query SQLite directly.
+// Reads user_version from the file header so a too-new or invalid brand-new DB is rejected
+// before SQLite creates -wal/-shm sidecars or takes the lock. ok=false means query SQLite.
 func peekUserVersion(path string) (version int, ok bool) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -152,7 +149,6 @@ func OpenSQLite(ctx context.Context, path string, opts ports.Options) (ports.Sto
 		return nil, err
 	}
 	known := len(Migrations())
-	// Reject newer schemas and invalid brand-new DefaultSettings before locking or touching disk.
 	ver, ok := peekUserVersion(abs)
 	if ok {
 		if err := checkVersion(ver, known, opts.Shipped.DefaultSettings); err != nil {
@@ -253,11 +249,8 @@ func hasSidecar(path string) bool {
 	return err == nil
 }
 
-// OpenReadOnly opens an existing SQLite store strictly read-only without taking the file lock,
-// creating sidecar files, or applying migrations. When no WAL/journal sidecars exist at open time,
-// SQLite opens with immutable=1 so read-only files never gain -wal/-shm sidecars; callers reading
-// alongside a live writer should open after the writer has opened the database. It fails if the
-// file is missing or if its schema version does not match the migrations known to this binary.
+// Uses immutable=1 when no WAL/journal sidecars exist so read-only files never gain -wal/-shm.
+// Callers reading alongside a live writer must open after the writer has opened the DB.
 func OpenReadOnly(ctx context.Context, path string, opts ports.Options) (ports.Store, error) {
 	if path == "" || path == ":memory:" {
 		return nil, fmt.Errorf("%w: database path %q", errtext.ErrInvalidInput, path)

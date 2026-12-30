@@ -15,7 +15,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// gtx is the GameTx handed to Update callbacks. It only ever uses the write transaction q.
 type gtx struct {
 	ctx          context.Context
 	q            queryer

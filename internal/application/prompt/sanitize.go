@@ -27,9 +27,7 @@ func RemoveImages(parts []ports.Message) []ports.Message {
 	return clean
 }
 
-// RemoveImagesWithParts removes Markdown image lines from msgs while updating each part's Text in
-// parts so the cleaned parts of each message still concatenate to that message's cleaned text with
-// zero gaps and zero overlaps.
+// Strips Markdown images from msgs and parts while keeping each message's parts concatenating to its cleaned text.
 func RemoveImagesWithParts(msgs []ports.Message, parts []Part) ([]ports.Message, []Part) {
 	cleanMsgs := RemoveImages(msgs)
 	if len(parts) == 0 {

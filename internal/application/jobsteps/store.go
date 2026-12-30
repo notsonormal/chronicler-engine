@@ -19,7 +19,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// stashedReading carries the quantifier result and World snapshot loaded before Store.Update locks.
 type stashedReading struct {
 	result      rules.QuantifierResult
 	world       world.World
@@ -567,7 +566,7 @@ type txAdapter struct {
 	b   *Steps
 	gid ident.GameID
 	gtx ports.GameTx
-	// afterCommit holds the warnings of a save, which are true only once it is stored.
+	// Deferred until commit so warnings only fire for persisted writes.
 	afterCommit []func()
 }
 
@@ -836,7 +835,6 @@ func (t *txAdapter) SaveQuantifierResult(_ context.Context, _ jobspec.GameID, me
 	}
 	t.afterCommit = append(t.afterCommit, func() {
 		if outcome.UnknownRegion != "" {
-			// The model writes a name of any length, so the log keeps only 64 characters.
 			t.b.log.Warn("the Quantifier named a Region that the map lacks; the added Room takes the Region of the Room before it",
 				"game", t.gid.String(), "region", fmt.Sprintf("%.64s", outcome.UnknownRegion))
 		}

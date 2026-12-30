@@ -209,8 +209,6 @@ func (b *Steps) collectPromptWithLoaded(ctx context.Context, call jobspec.Call, 
 	return callPrompt{spec: spec, cfg: cfg, conn: conn, rows: rows, narration: narration}, nil
 }
 
-// NextNarratorPrompt inspects the prompt that the next narrator call will build from stored
-// state without making a model call or writing anything.
 func (b *Steps) NextNarratorPrompt(ctx context.Context, gid ident.GameID, action string) (prompt.NextNarrator, error) {
 	failureOfReadError := func(err error) failure.Failure {
 		if errors.Is(err, jobspec.ErrNoRoom) {
@@ -314,9 +312,7 @@ func combineOpeningAndTail(opening *story.Message, tail []story.Message, hasEarl
 	return append(msgs, tail...)
 }
 
-// HistoryStartMessageID returns the first Message still in the narrator's current History space,
-// or nil when the whole story fits or the narrator cannot be planned (missing preset,
-// Connection, or Room). It pages backwards with StoryWindow instead of loading the whole story.
+// Returns nil (no error) when the whole story fits or planning fails (missing preset, Connection, or Room).
 func (b *Steps) HistoryStartMessageID(ctx context.Context, gid ident.GameID) (*ident.MessageID, error) {
 	g, err := b.store.Game(ctx, gid)
 	if errors.Is(err, errtext.ErrNotFound) {

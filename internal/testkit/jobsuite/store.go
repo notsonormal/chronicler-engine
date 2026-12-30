@@ -16,11 +16,9 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// Op names a read or a write of the Store, for fault injection. A read is ReadOp(record). A
-// write has the name of its method.
 type Op string
 
-// The writes that a fault can name. Update is the commit of a whole Update.
+// OpUpdate faults the commit of a whole Update.
 const (
 	// OpSetFailure is the write of a failure line (R38). The clear of a line, SetFailure(nil), is
 	// OpClearFailure: R38 says only that a line cannot be saved, and the spec has no failed clear.
@@ -56,7 +54,6 @@ var ErrInjected = errors.New("injected store failure")
 
 var ErrNotStored = errors.New("the Game is not stored")
 
-// A fault stays until Clear.
 type Fault struct {
 	op    Op
 	game  jobspec.GameID
@@ -161,8 +158,7 @@ func (g *gameRec) clone() *gameRec {
 	return &c
 }
 
-// Store is the Store in memory. One mutex orders everything, an Update included, so a design that
-// holds a Tx across a wait blocks every other Game; a design does not.
+// One mutex serializes everything including Update, so holding a Tx across a wait blocks all Games.
 type Store struct {
 	gate
 	mu        sync.Mutex
@@ -306,12 +302,10 @@ func (g *gameRec) messages() jobspec.Story {
 	return out
 }
 
-// reader is the read side of the Store and of a Tx. A Store reads under its mutex, a Tx reads the
-// copy that its Update works on.
 type reader struct {
 	s  *Store
 	g  *gameRec
-	mu bool // true: lock the mutex around each read
+	mu bool
 }
 
 func (r reader) do(fn func() error) error {
@@ -731,7 +725,6 @@ func (s *Store) SetCardChangeUndone(ctx context.Context, id jobspec.GameID, _ jo
 	return s.change(ctx, id, OpSaveSettings, func(*gameRec) {})
 }
 
-// change is one write of the Store outside an Update.
 func (s *Store) change(ctx context.Context, id jobspec.GameID, op Op, write func(*gameRec)) error {
 	s.lock()
 	defer s.mu.Unlock()
@@ -775,7 +768,6 @@ func (s *Store) RecordCall(ctx context.Context, call jobspec.CallRecord) (int64,
 	return int64(len(s.calls)), nil
 }
 
-// The health of the Role is read from the stored call records (R39).
 func (s *Store) NewestCallFailed(role jobspec.Role) bool {
 	failed := false
 	for _, rec := range s.Calls() {
@@ -879,8 +871,6 @@ func (s *Store) Delete(ctx context.Context, id jobspec.GameID) error {
 	return nil
 }
 
-// The accessors below are for the tests: they read what the Store holds, with no fault.
-
 func (s *Store) Peek(id jobspec.GameID) *Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -898,9 +888,7 @@ func (s *Store) Calls() []jobspec.CallRecord {
 	return slices.Clone(s.calls)
 }
 
-// Snapshot is a copy of a Game for a test to read. Every method is safe on a nil Snapshot (a
-// Game that is not stored) and on an index that is out of range: it answers the zero value, so a
-// design that stored too little fails the assert of the test and does not crash it.
+// Safe on nil receivers and out-of-range indices (returns zero values so assertions fail cleanly).
 type Snapshot struct{ g *gameRec }
 
 func (n *Snapshot) Failure() *jobspec.FailureLine {
@@ -931,7 +919,6 @@ func (n *Snapshot) Story() jobspec.Story {
 	return n.g.messages()
 }
 
-// Kinds is the kinds of the Messages, oldest first, joined by spaces: "Narr Input Narr".
 func (n *Snapshot) Kinds() string {
 	if n == nil {
 		return ""
@@ -969,8 +956,6 @@ func (n *Snapshot) Last() jobspec.Message {
 	return st[len(st)-1]
 }
 
-// Done are the Objectives that the last saved reading of the active Swipe of the Message at
-// index i ended by the Objective check.
 func (n *Snapshot) Done(i int) []story.CompletedObjective {
 	if sw := n.swipe(i); sw != nil {
 		return sw.done
@@ -1034,8 +1019,6 @@ func (n *Snapshot) ChatAt(i, swipe int) []jobspec.RewriteRequest {
 	return out
 }
 
-// Digest is one string of everything that a Game holds, so a test can say that a request
-// changed nothing.
 func (s *Store) Digest() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1093,8 +1076,7 @@ func (s *Store) memCovered(id jobspec.GameID) int {
 	return g.memCovered
 }
 
-// ClearStory removes every Message of the Game, so that no Message holds text. A run that uses it
-// leaves the model: the log of its Observer is not for TLC.
+// Breaks model correspondence: the resulting Observer log is not valid for TLC.
 func (s *Store) ClearStory(id jobspec.GameID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1103,8 +1085,7 @@ func (s *Store) ClearStory(id jobspec.GameID) {
 	g.memCovered = 0
 }
 
-// Seed adds Messages to the story of a Game without a fault and without a Job. A run that uses
-// it leaves the model: the log of its Observer is not for TLC.
+// Breaks model correspondence: the resulting Observer log is not valid for TLC.
 func (s *Store) Seed(id jobspec.GameID, entries ...jobspec.StoryEntry) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -1,6 +1,3 @@
-// Package harness is the application wired on memory, for the server scenario tests: the
-// real handlers, Job engine and views on memstore and the scripted model. A scenario test
-// calls ServeHTTP and reads the answers, with no socket and no SQLite.
 package harness
 
 import (
@@ -41,8 +38,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
 )
 
-// A fixed moment that moves on with the time of the process, from NewClock. The zero Clock
-// does not move. Under synctest that time is fake.
+// Zero Clock stays at Now; NewClock advances with process time (fake under synctest).
 type Clock struct{ start time.Time }
 
 func NewClock() Clock { return Clock{start: time.Now()} }
@@ -98,8 +94,8 @@ type App struct {
 	Model      *mock.Model
 	Store      ports.Store
 	Faults     *Faults
-	Game       ident.GameID // the Game that New made; 0 with NoGame
-	// DataDirs holds ordered data folders; DataDirs[0] starts with images/a.png, served at /data/images/a.png.
+	Game       ident.GameID
+	// DataDirs[0] is pre-seeded with images/a.png at /data/images/a.png.
 	DataDirs      []string
 	Env           map[string]string
 	obs           *observer

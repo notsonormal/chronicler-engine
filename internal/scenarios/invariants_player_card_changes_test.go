@@ -94,7 +94,6 @@ func TestPlayerCardChangePromptCoverageAcrossAllCallKindsAndIsolatedGames(t *tes
 		}),
 	)
 
-	// Create a second Game in the same World with no Player changes.
 	game2, err := a.Games.Create(t.Context(), games.CreateRequest{
 		WorldKey:    "tower",
 		PersonaKey:  "amy",
@@ -154,7 +153,6 @@ func TestPlayerCardChangePromptCoverageAcrossAllCallKindsAndIsolatedGames(t *tes
 		t.Fatalf("SavePlayerChanges Amy refused: %+v", rep.Refusal)
 	}
 
-	// 1. Action triggers Narrator, Quantifier (firing trig_ann), Event narration, ObjectiveCheck, Options.
 	seen := len(a.Model.Requests())
 	a.Model.Queue("narration",
 		mock.Reply{Text: "First narration in the hall."},
@@ -219,7 +217,6 @@ func TestPlayerCardChangePromptCoverageAcrossAllCallKindsAndIsolatedGames(t *tes
 		t.Fatalf("missing expected calls: narr=%v event=%v quant=%v obj=%v opts=%v", sawNarr, sawEvent, sawQuant, sawObjCheck, sawOpts)
 	}
 
-	// 2. Impersonate sees the new text.
 	seen = len(a.Model.Requests())
 	a.Model.Queue("narration", mock.Reply{Text: "Amy steps forward."})
 	a.Act("/impersonate")
@@ -231,7 +228,6 @@ func TestPlayerCardChangePromptCoverageAcrossAllCallKindsAndIsolatedGames(t *tes
 		}
 	}
 
-	// 3. Rewrite (Draft) sees the new text.
 	lastID := a.Last().ID
 	seen = len(a.Model.Requests())
 	a.Model.Queue("narration", mock.Reply{Text: "Amy steps forward quietly."})
@@ -246,7 +242,6 @@ func TestPlayerCardChangePromptCoverageAcrossAllCallKindsAndIsolatedGames(t *tes
 		}
 	}
 
-	// 4. Story memory writer sees the new text on a cut.
 	padStory(a, 10, 200)
 	seen = len(a.Model.Requests())
 	a.Model.Queue("memory", sceneReply(memFirstEntry)).
@@ -260,7 +255,6 @@ func TestPlayerCardChangePromptCoverageAcrossAllCallKindsAndIsolatedGames(t *tes
 		}
 	}
 
-	// 5. Game 2 of the same World still sees the original World text.
 	if rep := a.Engine.SwitchGame(t.Context(), game2); rep.Refusal != nil {
 		t.Fatalf("SwitchGame game2: %+v", rep.Refusal)
 	}
@@ -283,7 +277,6 @@ func TestPlayerCardChangeConflictBusyNoopAndDeletedCharacter(t *testing.T) {
 	a := harness.New(t, harness.WithSeed(allCallKindsPromptSeed))
 	ref := jobspec.GameRef{Kind: jobspec.NamesGame, Game: a.Game}
 
-	// 1. No-op save stores nothing and keeps revision unchanged.
 	revBefore := a.Engine.SavePlayerChanges(t.Context(), ref, jobspec.PlayerCardEdit{
 		TargetKind: story.CardCharacter,
 		TargetID:   "ann",
@@ -300,7 +293,6 @@ func TestPlayerCardChangeConflictBusyNoopAndDeletedCharacter(t *testing.T) {
 		t.Fatalf("no-op save stored %+v", pcs)
 	}
 
-	// 2. Concurrent World edit causes 409 conflict with current text returned.
 	ann, err := a.Store.Character(t.Context(), "tower", "ann")
 	if err != nil {
 		t.Fatal(err)
@@ -328,7 +320,6 @@ func TestPlayerCardChangeConflictBusyNoopAndDeletedCharacter(t *testing.T) {
 		t.Fatalf("conflicted save stored %+v", pcs)
 	}
 
-	// 3. Save a player edit, then edit World again -> ResetPlayerField with stale StartingWorldText conflicts.
 	saveRep := a.Engine.SavePlayerChanges(t.Context(), ref, jobspec.PlayerCardEdit{
 		TargetKind: story.CardCharacter,
 		TargetID:   "ann",
@@ -358,7 +349,6 @@ func TestPlayerCardChangeConflictBusyNoopAndDeletedCharacter(t *testing.T) {
 		t.Fatalf("expected ResetPlayerField conflict with new WorldText, got %+v", resetConflict.Refusal)
 	}
 
-	// 4. Concurrent story edit conflict on SavePlayerChanges and SetCardChangeUndone.
 	msgs, _ := a.Store.Story(t.Context(), a.Game)
 	var ccID ident.CardChangeID
 	if err := a.Store.Update(t.Context(), a.Game, func(tx ports.GameTx) error {
@@ -402,7 +392,6 @@ func TestPlayerCardChangeConflictBusyNoopAndDeletedCharacter(t *testing.T) {
 		t.Fatalf("expected SetCardChangeUndone conflict, got %+v", undoConflict.Refusal)
 	}
 
-	// 5. Busy refusal while Game is busy (during narration).
 	gate := make(chan struct{})
 	a.Model.Queue("narration", mock.Reply{Text: "Slow reply.", Gate: gate})
 	a.Act("Wait.")
@@ -423,7 +412,6 @@ func TestPlayerCardChangeConflictBusyNoopAndDeletedCharacter(t *testing.T) {
 	close(gate)
 	a.Done()
 
-	// 6. Deleted Character cannot be edited, and its existing PlayerChange/CardChange are skipped gracefully.
 	if err := a.Store.DeleteCharacter(t.Context(), "tower", "ann"); err != nil {
 		t.Fatal(err)
 	}
@@ -455,7 +443,6 @@ func TestPlayerCardChangeUndoRewriteRetrySkippedAndReset(t *testing.T) {
 	)
 	ref := jobspec.GameRef{Kind: jobspec.NamesGame, Game: a.Game}
 
-	// Save player change on Ann's scenario and blank Amy's relationship with Ann.
 	if rep := a.Engine.SavePlayerChanges(t.Context(), ref, jobspec.PlayerCardEdit{
 		TargetKind: story.CardCharacter,
 		TargetID:   "ann",
@@ -475,7 +462,6 @@ func TestPlayerCardChangeUndoRewriteRetrySkippedAndReset(t *testing.T) {
 		t.Fatalf("SavePlayerChanges Amy blank rel: %+v", rep.Refusal)
 	}
 
-	// Pad past cut so story memory writes a CardChange after PlayerChange, then undo it.
 	padStory(a, 10, 205)
 	a.Model.Queue("memory", sceneWithChanges(
 		[]string{"Ann", "Amy"},
@@ -491,7 +477,6 @@ func TestPlayerCardChangeUndoRewriteRetrySkippedAndReset(t *testing.T) {
 	}
 	ccID := ccs[0].ID
 
-	// Undo the story change -> effective text reverts to Player Ann scenario.
 	curText := "Story Ann after player."
 	if rep := a.Engine.SetCardChangeUndone(t.Context(), ref, jobspec.CardChangeUndo{
 		CardChangeID: ccID, Undone: true, StartingText: &curText,
@@ -499,7 +484,6 @@ func TestPlayerCardChangeUndoRewriteRetrySkippedAndReset(t *testing.T) {
 		t.Fatalf("SetCardChangeUndone: %+v", rep.Refusal)
 	}
 
-	// Rewrite + DraftUse on the last Message preserves Undone=true so the undone change never returns.
 	lastID := a.Last().ID
 	a.Model.Queue("narration", mock.Reply{Text: "Rewritten cut narration."})
 	if rec := a.Post("/rewrite", url.Values{"message": {fmt.Sprint(lastID)}, "request": {"Tighter."}}); rec.Code != 200 {
@@ -528,13 +512,11 @@ func TestPlayerCardChangeUndoRewriteRetrySkippedAndReset(t *testing.T) {
 		t.Fatalf("blank relationship line was not removed:\n%s", afterDraftPrompt)
 	}
 
-	// ResetPlayerField ("Use the World's text") restores World text and ignores earlier story changes.
 	if rep := a.Engine.ResetPlayerField(t.Context(), ref, jobspec.PlayerFieldReset{
 		TargetKind: story.CardCharacter, TargetID: "ann", Field: story.FieldScenario, StartingText: "Player Ann scenario.",
 	}); rep.Refusal != nil {
 		t.Fatalf("ResetPlayerField: %+v", rep.Refusal)
 	}
-	// World author updates scenario -> because ResetPlayerField set UseWorld, Game follows the new World text.
 	ann, _ := a.Store.Character(t.Context(), "tower", "ann")
 	ann.Scenario = "World Ann updated after reset."
 	if err := a.Store.SaveCharacter(t.Context(), ann); err != nil {
@@ -549,7 +531,6 @@ func TestPlayerCardChangeUndoRewriteRetrySkippedAndReset(t *testing.T) {
 		t.Fatalf("UseWorld did not follow updated World text:\n%s", afterWorldPrompt)
 	}
 
-	// ResetGame keeps PlayerChanges and removes story CardChanges.
 	if rep := a.Engine.SavePlayerChanges(t.Context(), ref, jobspec.PlayerCardEdit{
 		TargetKind: story.CardCharacter, TargetID: "ann",
 		Fields: []jobspec.PlayerFieldEdit{{
@@ -585,7 +566,6 @@ func TestPlayerCardChangeRetryCreatesNewStoryChangeAfterCut(t *testing.T) {
 	longFirst := textOfTokens("FIRST-SCENE-NEEDLE ")
 	longRetry := textOfTokens("RETRY-SCENE-NEEDLE ")
 
-	// Action 1 triggers write-ahead memory writer on Swipe 0, producing a CardChange owned by lastID.
 	a.Model.Queue("narration",
 		mock.Reply{Text: longFirst},
 		mock.Reply{Text: longRetry},
@@ -608,8 +588,6 @@ func TestPlayerCardChangeRetryCreatesNewStoryChangeAfterCut(t *testing.T) {
 		t.Fatalf("SetCardChangeUndone: %+v", rep.Refusal)
 	}
 
-	// Retry creates Swipe 1 and runs write-ahead cleanly, producing a fresh non-undone CardChange on Swipe 1
-	// while preserving Swipe 0's undone mark.
 	lastID := a.Last().ID
 	a.Model.Queue("memory", sceneWithChanges(
 		[]string{"Ann", "Amy"},
@@ -625,7 +603,6 @@ func TestPlayerCardChangeRetryCreatesNewStoryChangeAfterCut(t *testing.T) {
 	if err != nil || len(afterRetry) != 1 || afterRetry[0].Undone || afterRetry[0].NewText != "Retried writer scenario." {
 		t.Fatalf("after Retry active CardChanges = %+v, err=%v", afterRetry, err)
 	}
-	// Swipe 0 keeps its undone mark; switching back to Swipe 1 restores the fresh retried change.
 	if rec := a.Post(fmt.Sprintf("/message/%d/swipe/0", lastID), nil); rec.Code != 200 {
 		t.Fatalf("switch swipe 0 = %d %s", rec.Code, rec.Body)
 	}
@@ -644,7 +621,6 @@ func TestPlayerCardChangeRetryCreatesNewStoryChangeAfterCut(t *testing.T) {
 	if !strings.Contains(nextPrompt, "Retried writer scenario.") {
 		t.Fatalf("next prompt after Retry missing retried CardChange:\n%s", nextPrompt)
 	}
-	// Verify JSON marshal/unmarshal of CardFieldConflict works cleanly for Part 2 diagnostics.
 	b, err := json.Marshal(jobspec.CardFieldConflict{Field: story.FieldScenario, CurrentText: afterRetry[0].NewText, LastEditor: story.EditorStory})
 	if err != nil || !strings.Contains(string(b), "Retried writer scenario.") {
 		t.Fatalf("marshal conflict: %v %s", err, b)

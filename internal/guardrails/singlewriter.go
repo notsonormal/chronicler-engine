@@ -17,8 +17,7 @@ type StoreRule struct {
 	Other  []string
 }
 
-// File is a repo-relative file, or a directory ending in "/". A non-empty Function limits the
-// place to that function or method name.
+// File is repo-relative or a directory ending in "/"; Function narrows it to one func/method.
 type WritePlace struct {
 	Store    string
 	File     string

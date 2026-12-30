@@ -280,9 +280,7 @@ func (r *renderer) buildWithCut(budget Budget, reserved ReservedCut, keepOnOverf
 	return built, out, systemTokens, systemTokens + afterTokens, err
 }
 
-// DroppedByCut returns the keyed Lore entries and keyed Characters that were prompted when
-// history started at firstLeft and are no longer prompted once history moves past lastLeft
-// (with newEntries appended to MemoryEntries).
+// Returns keyed Lore and Characters prompted at firstLeft that stop being prompted past lastLeft (with newEntries).
 func DroppedByCut(n Narration, budget Budget, firstLeft, lastLeft ident.MessageID, newEntries []story.MemoryEntry) ([]ident.LoreKey, []ident.CharacterID) {
 	fromKept, toKept := -1, -1
 	for i, msg := range n.History {

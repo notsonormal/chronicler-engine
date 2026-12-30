@@ -9,7 +9,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 )
 
-// Failure wording lives in domain/failure (R37).
 const (
 	optionsFailed       = "Options generation failed."
 	optionsLimitReached = "Options generation failed: answer limit reached."

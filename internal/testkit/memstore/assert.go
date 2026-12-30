@@ -10,14 +10,12 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 )
 
-// The constructors and migration list of one storage implementation.
 type Design struct {
 	OpenSQLite func(ctx context.Context, path string, opts ports.Options) (ports.Store, error)
 	OpenMemory func(opts ports.Options) (ports.Store, error)
 	Migrations func() []ports.Migration
 }
 
-// Bundles a Store with its dependencies; Path is empty for Memory.
 type Env struct {
 	Store        ports.Store
 	Clock        *Clock
@@ -132,7 +130,6 @@ func WantReadErr(t *testing.T, msg string, err error, record failure.Record, tar
 	}
 }
 
-// Checks that exactly want commits fired since the last Reset, then resets the count.
 func AssertCommits(t *testing.T, msg string, c *Commits, want int) {
 	t.Helper()
 	got := c.Reset()

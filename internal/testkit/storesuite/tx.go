@@ -108,21 +108,18 @@ func testOnStoryCommitContract(t *testing.T, design memstore.Design) {
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
 		memstore.AssertCommits(t, "initial story commits", env.StoryCommits, 0)
 
-		// Helper to reset both commit counters and assert exact increments.
 		assertBoth := func(label string, wantCommit, wantStory int) {
 			t.Helper()
 			memstore.AssertCommits(t, label+" (OnCommit)", env.Commits, wantCommit)
 			memstore.AssertCommits(t, label+" (OnStoryCommit)", env.StoryCommits, wantStory)
 		}
 
-		// CreateGame fires both.
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-sc", DisplayName: "SC", Settings: memstore.SampleGameSettings(),
 		})
 		memstore.WantOK(t, "CreateGame", err)
 		assertBoth("CreateGame", 1, 1)
 
-		// Non-story Store writes fire OnCommit only.
 		memstore.WantOK(t, "SetActiveGame", env.Store.SetActiveGame(ctx, gid))
 		assertBoth("SetActiveGame", 1, 0)
 
@@ -151,7 +148,6 @@ func testOnStoryCommitContract(t *testing.T, design memstore.Design) {
 		memstore.WantOK(t, "SaveSettings", env.Store.SaveSettings(ctx, cfg))
 		assertBoth("SaveSettings", 1, 0)
 
-		// Non-story GameTx writes fire OnCommit only.
 		var msgID ident.MessageID
 		var reqID ident.RequestID
 		var draftID ident.DraftID
@@ -239,7 +235,6 @@ func testOnStoryCommitContract(t *testing.T, design memstore.Design) {
 		}))
 		assertBoth("RemoveChatRequest", 1, 0)
 
-		// Re-add chat request & draft so UseDraft can run later.
 		memstore.WantOK(t, "Re-add draft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			var e error
 			reqID, e = tx.AddChatRequest(msgID, "shorter")
@@ -251,7 +246,6 @@ func testOnStoryCommitContract(t *testing.T, design memstore.Design) {
 		}))
 		assertBoth("Re-add draft", 1, 0)
 
-		// Story-changing GameTx writes fire both.
 		memstore.WantOK(t, "UseDraft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.UseDraft(msgID, draftID)
 			return e
@@ -297,7 +291,6 @@ func testOnStoryCommitContract(t *testing.T, design memstore.Design) {
 		}))
 		assertBoth("DeleteLast", 1, 1)
 
-		// SaveWorld and SavePersona fire both; SaveCharacter and SaveTriggers do not.
 		w, err := env.Store.World(ctx, "alpha")
 		memstore.WantOK(t, "World", err)
 		w.Description = "Updated desc."
@@ -319,7 +312,6 @@ func testOnStoryCommitContract(t *testing.T, design memstore.Design) {
 		memstore.WantOK(t, "SavePersona", env.Store.SavePersona(ctx, p))
 		assertBoth("SavePersona", 1, 1)
 
-		// Rolled-back Update does not fire OnStoryCommit.
 		sentinel := errors.New("rollback")
 		_ = env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			if _, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "ghost"}}); e != nil {
@@ -329,7 +321,6 @@ func testOnStoryCommitContract(t *testing.T, design memstore.Design) {
 		})
 		assertBoth("Rollback", 0, 0)
 
-		// ResetGame and DeleteGame fire both.
 		gid2, err := env.Store.ResetGame(ctx, gid, "g-sc-reset")
 		memstore.WantOK(t, "ResetGame", err)
 		assertBoth("ResetGame", 1, 1)

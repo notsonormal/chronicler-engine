@@ -152,8 +152,6 @@ type Row struct {
 	ActiveSwipeIndex int
 }
 
-// OutlineRow carries one Message's story position, active Swipe state, and event metadata without
-// loading Swipe text.
 type OutlineRow struct {
 	ID               ident.MessageID
 	Kind             MessageKind

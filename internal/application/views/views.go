@@ -1,5 +1,3 @@
-// Package views builds the read models of the screen parts from the store and the job
-// engine. A read model holds data and no HTML, so a renderer is a pure function of it.
 package views
 
 import (
@@ -34,7 +32,6 @@ type boundSnapshot struct {
 	data jobspec.GameSnapshot
 }
 
-// NextPromptReader reads the prompt that the next narrator call will build from stored state.
 type NextPromptReader interface {
 	NextNarratorPrompt(ctx context.Context, gameID ident.GameID, action string) (prompt.NextNarrator, error)
 }
@@ -58,7 +55,6 @@ func (r *Reader) WithNextPrompt(nextPrompt NextPromptReader) *Reader {
 	return r
 }
 
-// The environment reader supplies the API key availability warnings in Settings.
 func (r *Reader) WithEnv(env calls.Env) *Reader {
 	r.env = env
 	return r
@@ -123,8 +119,7 @@ func (r *Reader) pending(ctx context.Context, id ident.GameID, msgs []story.Mess
 
 type Header struct{ Line string }
 
-// Falls back to a short line when there is no Game or it cannot be read, so the rest of the
-// screen still loads.
+// Returns a fallback line instead of failing so the rest of the screen still loads.
 func (r *Reader) Header(ctx context.Context, game *ident.GameID, missing bool) Header {
 	if game == nil {
 		if missing {
@@ -170,8 +165,8 @@ type PendingInput struct {
 
 type StoryLog struct {
 	GameID           ident.GameID
-	WorldDescription string // Markdown source, empty for none
-	CurrentRoomName  string // empty when the last Message's Room is unknown
+	WorldDescription string // Markdown source
+	CurrentRoomName  string
 	AllowRoomChange  bool
 	HasEarlier       bool
 	EarlierFrom      ident.MessageID
@@ -201,7 +196,6 @@ func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.Mes
 	if err != nil {
 		return StoryLog{}, err
 	}
-	// If fromID was past the last Message (for example after Delete-last), fall back to the newest window.
 	if fromID > 0 && win.Total > 0 && len(win.Messages) == 0 {
 		win, err = r.store.StoryWindow(ctx, id, ports.StoryWindowQuery{Limit: StoryWindowSize})
 		if err != nil {
@@ -447,7 +441,6 @@ func (r *Reader) AutoplayStopShown(ctx context.Context, id ident.GameID) bool {
 	return r.status(ctx, id).State == jobspec.StatusAutoplay
 }
 
-// The newest call of a Role, as the failure banner and Settings panel read it.
 type RoleHealth struct {
 	Role         failure.Role
 	HasCalls     bool
@@ -471,7 +464,6 @@ func (h RoleHealth) Summary() string {
 	return b.String()
 }
 
-// Returns the health of every Role in failure.AllRoles order.
 func (r *Reader) RoleHealthAll(ctx context.Context) ([]RoleHealth, error) {
 	newest, err := r.store.NewestPerRole(ctx)
 	if err != nil {

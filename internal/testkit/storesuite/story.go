@@ -587,7 +587,6 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 		if newIdx != 1 {
 			t.Fatalf("UseDraft index = %d, want 1", newIdx)
 		}
-		// The use made another Swipe active, whose chat is empty; the used Draft is on Swipe 0.
 		memstore.WantErr(t, "UseDraft of a Draft of another Swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.UseDraft(msg2, draft2)
 			return e
@@ -898,7 +897,6 @@ func testStoryWindowAndActiveSwipeStates(t *testing.T, design memstore.Design) {
 					}
 				}
 			}
-			// Leave a gap at the end via DeleteLast, then append one more message.
 			if e := tx.DeleteLast(); e != nil {
 				return e
 			}

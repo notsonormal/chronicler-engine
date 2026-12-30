@@ -170,7 +170,6 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 			t.Fatalf("PlayerChanges = %+v", pcs)
 		}
 
-		// Upsert replaces existing player change on the same slot, and UseWorld stays distinct from blank.
 		env.Clock.Advance(time.Second)
 		memstore.WantOK(t, "upsert player changes and toggle undone", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			if e := tx.SetCardChangeUndone(ccID, false); e != nil {
@@ -368,7 +367,6 @@ func testPruneLLMMessages(t *testing.T, design memstore.Design) {
 				_, e = tx.UseDraft(msgID, draftID)
 				return e
 			}))
-			// Record a newer narrator call on another game so callID can be pruned.
 			gOther, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g-link-other", DisplayName: "LO", Settings: memstore.SampleGameSettings()})
 			memstore.WantOK(t, "CreateGame other", err)
 			_, err = env.Store.RecordCall(ctx, story.LLMMessage{GameID: memstore.GameIDPtr(gOther), Role: failure.Narrator, Kind: story.CallNarration})
@@ -445,7 +443,6 @@ func testPurgeLLMPrompts(t *testing.T, design memstore.Design) {
 			[]byte(errSentinel),
 		}
 		if b.SQLite {
-			// Positive baseline: confirm sentinels actually exist on disk (.db or -wal) before purge.
 			var beforeBytes []byte
 			for _, suffix := range []string{"", "-wal"} {
 				data, readErr := os.ReadFile(env.Path + suffix)
@@ -498,7 +495,6 @@ func testPurgeLLMPrompts(t *testing.T, design memstore.Design) {
 		}
 
 		if b.SQLite {
-			// Scan raw bytes of the .db file and its -wal/-shm sidecars BEFORE closing (and after).
 			for _, suffix := range []string{"", "-wal", "-shm"} {
 				data, readErr := os.ReadFile(env.Path + suffix)
 				if readErr != nil {
