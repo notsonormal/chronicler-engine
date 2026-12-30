@@ -189,6 +189,9 @@ func (s faultyStore) Story(ctx context.Context, id ident.GameID) ([]story.Messag
 	if err := s.f.check("Story"); err != nil {
 		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
 	}
+	if err := s.f.check("FullStory"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
 	return s.Store.Story(ctx, id)
 }
 

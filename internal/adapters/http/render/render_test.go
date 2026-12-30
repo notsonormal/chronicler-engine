@@ -436,7 +436,7 @@ func TestEveryTemplateParsesAndRunsOnAPopulatedAndAnEmptyModel(t *testing.T) {
 			t.Errorf("rewrite-panel populated missing %s\nin %s", want, outputs["rewrite-panel populated"])
 		}
 	}
-	if !strings.Contains(outputs["story-history empty"], `No messages in this Game yet.`) {
+	if !strings.Contains(outputs["story-history empty"], `No Messages in this Game yet.`) {
 		t.Errorf("story-history empty: %s", outputs["story-history empty"])
 	}
 	sh := outputs["story-history populated"]
@@ -447,6 +447,7 @@ func TestEveryTemplateParsesAndRunsOnAPopulatedAndAnEmptyModel(t *testing.T) {
 		`id="history-mw-4" data-mw-index="4" data-keep="open"`,
 		`&lt;script&gt;alert(1)&lt;/script&gt;`,
 		`<img src="a.png" alt="x" />`,
+		`<span>#1</span><span>#14</span><span>#28</span><span>#41</span><span>#55</span>`,
 	} {
 		if !strings.Contains(sh, want) {
 			t.Errorf("story-history populated missing %s\nin %s", want, sh)

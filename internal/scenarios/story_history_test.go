@@ -2,6 +2,7 @@ package scenarios_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -634,5 +635,66 @@ func TestStoryHistoryHTTPScreenPartPagingGameScopingDividerAndTags(t *testing.T)
 	}
 	if strings.Contains(g2Body, `class="story-history-cutoff"`) {
 		t.Errorf("G2 fits in History space so must show no cutoff divider: %s", g2Body)
+	}
+}
+
+// [docs/specs/story_history.md] SCENARIO: 9
+func TestStoryHistoryDoesNotCallFullStoryRead(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	a := harness.New(t, storyHistoryWorldSeed())
+
+	editHistorySpace(t, a, 700)
+	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
+		st := story.SwipeState{CurrentRoomID: "roof", CharactersPresent: []ident.CharacterID{"bob"}}
+		for i := 2; i <= 115; i++ {
+			if _, err := tx.SaveText(story.NewMessage{
+				Kind:  story.MessageNarration,
+				Swipe: story.NewSwipe{Text: fmt.Sprintf("Turn %d %s", i, strings.Repeat("alpha ", 60)), State: st},
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Compute the reference cut from the full story before arming the fault.
+	g, _ := a.Store.Game(ctx, a.Game)
+	cfg, _ := a.Store.Settings(ctx)
+	w, _ := a.Store.World(ctx, g.WorldKey)
+	per, _ := a.Store.Persona(ctx, g.PersonaKey)
+	msgs, _ := a.Store.Story(ctx, a.Game)
+	p, _ := a.Store.Preset(ctx, g.Settings.Presets.System)
+	conn, _ := cfg.SlotConnection("System")
+	rows := story.Rows(msgs)
+	hist := make([]prompt.HistoryMessage, len(rows))
+	for i, r := range rows {
+		role := ports.RoleAssistant
+		if !story.IsNarrationKind(r.Kind) {
+			role = ports.RoleUser
+		}
+		hist[i] = prompt.HistoryMessage{ID: r.ID, Role: role, Text: r.Text}
+	}
+	room, _ := rows[len(rows)-1].State.Room(w.Map)
+	res := prompt.ReserveCut(prompt.Narration{
+		World: w, Persona: per, Perspective: string(g.Settings.Perspective), Tense: string(g.Settings.Tense),
+		Room: room, History: hist, Preset: p,
+	}, prompt.BudgetOf(conn))
+	wantID := rows[res.Cut().KeptFrom()].ID
+
+	a.Faults.Fail("FullStory", errors.New("StoryHistory must not call Story"))
+
+	rec := a.Get("/screen?parts=story-history&history_page=1")
+	if rec.Code != 200 {
+		t.Fatalf("GET /screen?parts=story-history = %d: %s", rec.Code, rec.Body)
+	}
+	h, err := a.Reader.StoryHistory(ctx, a.Game, 1)
+	if err != nil {
+		t.Fatalf("Reader.StoryHistory failed with Story fault armed: %v", err)
+	}
+	if h.HistoryStartMessageID == nil || *h.HistoryStartMessageID != wantID {
+		t.Fatalf("HistoryStartMessageID = %v, want %d", h.HistoryStartMessageID, wantID)
 	}
 }

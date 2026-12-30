@@ -266,3 +266,78 @@ func TestStoryHistoryPreRecordGameOmitsDropOffsAndCrossPageStateHeaderWorks(t *t
 		t.Fatalf("page 1 shifted after append: %v != %v", idsBefore, idsAfter)
 	}
 }
+
+type toctouStore struct {
+	ports.Store
+	onWindow func()
+}
+
+func (s *toctouStore) StoryWindow(ctx context.Context, id ident.GameID, query ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	if s.onWindow != nil {
+		fn := s.onWindow
+		s.onWindow = nil
+		fn()
+	}
+	return s.Store.StoryWindow(ctx, id, query)
+}
+
+func TestStoryHistoryHandlesConcurrentAppendAndDeleteBetweenOutlineAndWindow(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := newHistoryFixture(t)
+
+	// Seed 51 Messages so page 2 has 1 Message (#51).
+	memstore.WantOK(t, "seed 51 messages", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
+		st := story.SwipeState{CurrentRoomID: "roof"}
+		for i := 2; i <= 51; i++ {
+			if _, e := tx.SaveText(story.NewMessage{
+				Kind:  story.MessageNarration,
+				Swipe: story.NewSwipe{Text: fmt.Sprintf("Msg %d", i), State: st},
+			}); e != nil {
+				return e
+			}
+		}
+		return nil
+	}))
+
+	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
+		f.game: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
+	}}
+
+	// Case 1: Concurrent append between StoryOutline (51) and StoryWindow (52) trims to outline length.
+	appendStore := &toctouStore{
+		Store: f.store,
+		onWindow: func() {
+			_ = f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
+				_, e := tx.SaveText(story.NewMessage{
+					Kind:  story.MessageNarration,
+					Swipe: story.NewSwipe{Text: "Concurrent 52", State: story.SwipeState{CurrentRoomID: "roof"}},
+				})
+				return e
+			})
+		},
+	}
+	hTrim, err := views.NewReader(appendStore, eng).StoryHistory(ctx, f.game, 2)
+	memstore.WantOK(t, "StoryHistory trim on append", err)
+	if hTrim.TotalMessages != 51 || hTrim.FirstIndex != 51 || hTrim.LastIndex != 51 || len(hTrim.Entries) != 1 {
+		t.Fatalf("trimmed page 2 = Total:%d First:%d Last:%d Entries:%d", hTrim.TotalMessages, hTrim.FirstIndex, hTrim.LastIndex, len(hTrim.Entries))
+	}
+
+	// Case 2: Concurrent DeleteLast removes #52 and #51 after StoryOutline (52) -> empty page 2 gives FirstIndex=0, LastIndex=0.
+	deleteStore := &toctouStore{
+		Store: f.store,
+		onWindow: func() {
+			_ = f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
+				if e := tx.DeleteLast(); e != nil {
+					return e
+				}
+				return tx.DeleteLast()
+			})
+		},
+	}
+	hEmpty, err := views.NewReader(deleteStore, eng).StoryHistory(ctx, f.game, 2)
+	memstore.WantOK(t, "StoryHistory empty page on delete", err)
+	if hEmpty.FirstIndex != 0 || hEmpty.LastIndex != 0 || len(hEmpty.Entries) != 0 {
+		t.Fatalf("deleted page 2 = First:%d Last:%d Entries:%d, want 0/0/0", hEmpty.FirstIndex, hEmpty.LastIndex, len(hEmpty.Entries))
+	}
+}

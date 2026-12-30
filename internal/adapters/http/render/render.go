@@ -805,7 +805,7 @@ func pluralWord(n int, singular, plural string) string {
 
 func storyHistoryTicks(total int) []int {
 	var raw []int
-	if total > 100 {
+	if total > 10 {
 		raw = []int{
 			1,
 			int(math.Round(float64(total) * 0.25)),
@@ -814,7 +814,7 @@ func storyHistoryTicks(total int) []int {
 			total,
 		}
 	} else {
-		raw = []int{1, 15, 30, 45, total}
+		raw = []int{1, total}
 	}
 	var out []int
 	for _, n := range raw {

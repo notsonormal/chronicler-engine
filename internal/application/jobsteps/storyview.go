@@ -219,9 +219,30 @@ func (p callPrompt) reserve(call jobspec.Call) (prompt.ReservedCut, jobspec.CutF
 	return reserved, floor
 }
 
+const historyStartWindowSize = 50
+
+func sumActiveMessageTokens(msgs []story.Message) int {
+	total := 0
+	for _, m := range msgs {
+		if m.ActiveSwipeIndex >= 0 && m.ActiveSwipeIndex < len(m.Swipes) {
+			total += prompt.MessageTokens(m.Swipes[m.ActiveSwipeIndex].Text)
+		}
+	}
+	return total
+}
+
+func combineOpeningAndTail(opening *story.Message, tail []story.Message, hasEarlier bool) []story.Message {
+	if !hasEarlier || opening == nil || len(tail) == 0 || opening.ID >= tail[0].ID {
+		return tail
+	}
+	msgs := make([]story.Message, 0, 1+len(tail))
+	msgs = append(msgs, *opening)
+	return append(msgs, tail...)
+}
+
 // HistoryStartMessageID returns the first Message still in the narrator's current History space,
 // or nil when the whole story fits or the narrator cannot be planned (missing preset,
-// Connection, or Room).
+// Connection, or Room). It pages backwards with StoryWindow instead of loading the whole story.
 func (b *Steps) HistoryStartMessageID(ctx context.Context, gid ident.GameID) (*ident.MessageID, error) {
 	g, err := b.store.Game(ctx, gid)
 	if errors.Is(err, errtext.ErrNotFound) {
@@ -262,17 +283,26 @@ func (b *Steps) HistoryStartMessageID(ctx context.Context, gid ident.GameID) (*i
 	if err != nil {
 		return nil, err
 	}
-	msgs, err := b.store.Story(ctx, gid)
+
+	budget := prompt.BudgetOf(conn)
+	win, err := b.store.StoryWindow(ctx, gid, ports.StoryWindowQuery{
+		BeforeID: 0,
+		Limit:    historyStartWindowSize,
+	})
 	if errors.Is(err, errtext.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if len(msgs) == 0 {
+	if len(win.Messages) == 0 {
 		return nil, nil
 	}
-	state, ok := activeSwipeState(msgs[len(msgs)-1])
+	tail := win.Messages
+	hasEarlier := win.HasEarlier
+	tailTokens := sumActiveMessageTokens(tail)
+
+	state, ok := activeSwipeState(tail[len(tail)-1])
 	if !ok {
 		return nil, nil
 	}
@@ -280,6 +310,27 @@ func (b *Steps) HistoryStartMessageID(ctx context.Context, gid ident.GameID) (*i
 	if !ok {
 		return nil, nil
 	}
+
+	for hasEarlier && tailTokens <= budget.MaxContext {
+		prev, err := b.store.StoryWindow(ctx, gid, ports.StoryWindowQuery{
+			BeforeID: tail[0].ID,
+			Limit:    historyStartWindowSize,
+		})
+		if errors.Is(err, errtext.ErrNotFound) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if len(prev.Messages) == 0 {
+			hasEarlier = false
+			break
+		}
+		tailTokens += sumActiveMessageTokens(prev.Messages)
+		tail = append(prev.Messages, tail...)
+		hasEarlier = prev.HasEarlier
+	}
+
 	mem, err := b.store.MemoryEntries(ctx, gid)
 	if err != nil {
 		return nil, err
@@ -292,25 +343,67 @@ func (b *Steps) HistoryStartMessageID(ctx context.Context, gid ident.GameID) (*i
 	if err != nil {
 		return nil, err
 	}
-	rows := story.Rows(msgs)
-	narration := storyView{
-		world:        w,
-		persona:      persona,
-		settings:     settingsSnapshotOf(g),
-		room:         room,
-		state:        state,
-		startPremise: openingStartPremise(msgs),
-		history:      historyOf(rows),
-		memory:       mem,
-		cards:        cards,
-		players:      players,
-	}.narration()
-	narration.Preset = chosen
-	reserved := prompt.ReserveCut(narration, prompt.BudgetOf(conn))
-	keptFrom := reserved.Cut().KeptFrom()
-	if keptFrom <= 0 || keptFrom >= len(rows) {
-		return nil, nil
+
+	var opening *story.Message
+	if hasEarlier {
+		openWin, err := b.store.StoryWindow(ctx, gid, ports.StoryWindowQuery{FromID: 1, Limit: 1})
+		if errors.Is(err, errtext.ErrNotFound) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if len(openWin.Messages) > 0 && openWin.Messages[0].ID < tail[0].ID {
+			m := openWin.Messages[0]
+			opening = &m
+		} else {
+			hasEarlier = false
+		}
 	}
-	id := rows[keptFrom].ID
-	return &id, nil
+
+	for {
+		msgs := combineOpeningAndTail(opening, tail, hasEarlier)
+		rows := story.Rows(msgs)
+		narration := storyView{
+			world:        w,
+			persona:      persona,
+			settings:     settingsSnapshotOf(g),
+			room:         room,
+			state:        state,
+			startPremise: openingStartPremise(msgs),
+			history:      historyOf(rows),
+			memory:       mem,
+			cards:        cards,
+			players:      players,
+		}.narration()
+		narration.Preset = chosen
+		reserved := prompt.ReserveCut(narration, budget)
+		keptFrom := reserved.Cut().KeptFrom()
+		if !hasEarlier || keptFrom > 1 {
+			if keptFrom <= 0 || keptFrom >= len(rows) {
+				return nil, nil
+			}
+			id := rows[keptFrom].ID
+			return &id, nil
+		}
+		prev, err := b.store.StoryWindow(ctx, gid, ports.StoryWindowQuery{
+			BeforeID: tail[0].ID,
+			Limit:    historyStartWindowSize,
+		})
+		if errors.Is(err, errtext.ErrNotFound) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if len(prev.Messages) == 0 {
+			hasEarlier = false
+			continue
+		}
+		tail = append(prev.Messages, tail...)
+		hasEarlier = prev.HasEarlier
+		if opening != nil && tail[0].ID <= opening.ID {
+			hasEarlier = false
+		}
+	}
 }

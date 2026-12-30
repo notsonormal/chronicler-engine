@@ -268,15 +268,25 @@ func (r *Reader) StoryHistory(ctx context.Context, gameID ident.GameID, page int
 		return StoryHistory{}, err
 	}
 
-	out.FirstIndex = startIdx + 1
-	out.LastIndex = startIdx + len(win.Messages)
+	messages := win.Messages
+	if remaining := len(outline) - startIdx; len(messages) > remaining {
+		messages = messages[:remaining]
+	}
+
+	if len(messages) == 0 {
+		out.FirstIndex = 0
+		out.LastIndex = 0
+	} else {
+		out.FirstIndex = startIdx + 1
+		out.LastIndex = startIdx + len(messages)
+	}
 
 	lookups := newStoryHistoryLookups(outline, w, chars)
 	memWriteByMsg := buildMemoryWritesByMessage(outline, lookups, memEntries, cardChanges, historyCuts)
 	out.Timeline = buildStoryHistoryTimeline(outline, w, lookups, memWriteByMsg, out.FirstIndex, out.LastIndex)
 
-	out.Entries = make([]StoryHistoryEntry, 0, len(win.Messages))
-	for i, msg := range win.Messages {
+	out.Entries = make([]StoryHistoryEntry, 0, len(messages))
+	for i, msg := range messages {
 		globalIdx := startIdx + i
 		sw := activeSwipe(msg)
 		var prevState *story.SwipeState
@@ -284,7 +294,7 @@ func (r *Reader) StoryHistory(ctx context.Context, gameID ident.GameID, page int
 		case globalIdx == 0:
 			prevState = nil
 		case i > 0:
-			ps := activeSwipe(win.Messages[i-1]).State
+			ps := activeSwipe(messages[i-1]).State
 			prevState = &ps
 		default:
 			ps := outline[globalIdx-1].State

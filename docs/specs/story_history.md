@@ -4,10 +4,11 @@ Story history is a read-only view of a Game's entire story from its opening Narr
 
 ## Overview
 
-The view model builds from two store reads, without loading every Swipe text of a long story:
+The view model builds from `StoryOutline`, windowed `StoryWindow` reads, and stored Memory and Cut records without loading every Swipe text of a long story:
 
 - An **outline read** (`StoryOutline`) returns every Message's `ID`, `Kind`, `ActiveSwipeIndex`, active `EventRecord`, and active `SwipeState` in story order, without reading `Swipe.Text`.
-- A **paged range read** (`StoryWindow` with `FromID` at the page's first Message and `Limit: 50`) loads the 50 Messages for the requested 1-indexed page.
+- A **paged range read** (`StoryWindow` with `FromID` at the page's first Message and `Limit: 50`) loads the 50 Messages for the requested 1-indexed page, and `HistoryStartMessageID` pages backward from the tail (plus the opening Message when earlier Messages exist) using `StoryWindow` instead of calling `Story`.
+- **Stored Memory and Cut records** (`MemoryEntries`, `CardChanges`, `HistoryCuts`) supply inline Story memory write and History-cut details.
 
 A single quiet divider marks the first Message that still sits in the narrator's current **History space**, computed using the narrator's own cut rule (`prompt.ReserveCut`). When the entire story fits in History space, or when the narrator's preset, Connection, or Room is missing, no divider is shown.
 
@@ -109,4 +110,14 @@ When the client requests GET /screen?parts=story-history&history_page=1 with X-C
 Then the response status is 200 and the markup renders the timeline scrubber, coloured Character tags without portrait images, no per-Message Lorebook strips, the History-space divider, and a collapsed Story memory write card
 When the client requests GET /screen?parts=story-history&history_page=1 with X-Chronicler-Game G2 where G2 fits inside History space
 Then the response renders G2's Messages with no History-space divider
+```
+
+#### Scenario 9: Loading Story history on a long story never calls Store.Story and computes the exact History-space divider
+
+```gherkin
+Given a Game with more than 100 Messages exceeding History space
+When Store.Story is configured to fail if called
+And the client requests GET /screen?parts=story-history&history_page=1
+Then the response status is 200 without calling Store.Story
+And HistoryStartMessageID matches prompt.ReserveCut on the full story
 ```
