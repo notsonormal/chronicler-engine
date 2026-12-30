@@ -16,7 +16,8 @@ const (
 	ObjectiveWaiting ObjectiveStatus = "waiting"
 	ObjectiveCurrent ObjectiveStatus = "current"
 	ObjectiveDone    ObjectiveStatus = "done"
-	// ObjectiveSkipped is an Objective that a done Objective needed before it ended.
+	// ObjectiveSkipped is an Objective that a done Objective needed before it ended, or one that
+	// the World got when the Game was already past it.
 	ObjectiveSkipped ObjectiveStatus = "skipped"
 )
 
@@ -66,7 +67,7 @@ func StartingObjectives(objectives []world.Objective, named []ident.ObjectiveKey
 			}
 		}
 	}
-	needed := neededBy(objectives, current)
+	needed := world.ObjectiveNeeds(objectives, current...)
 	progress := AllObjectives(objectives, ObjectiveWaiting)
 	for _, o := range objectives {
 		switch {
@@ -85,6 +86,27 @@ func AllObjectives(objectives []world.Objective, status ObjectiveStatus) Objecti
 		progress[o.Key] = ObjectiveState{Status: status}
 	}
 	return progress
+}
+
+// Join gives a status to each Objective that p lacks, because the World got it after the Game
+// began. It is skipped when an Objective that needs it has already started: the story is past it.
+func (p ObjectiveProgress) Join(objectives []world.Objective) {
+	var reached []ident.ObjectiveKey
+	for _, o := range objectives {
+		if s := p[o.Key]; s.Status == ObjectiveCurrent || s.Ended() {
+			reached = append(reached, o.Key)
+		}
+	}
+	passed := world.ObjectiveNeeds(objectives, reached...)
+	for _, o := range objectives {
+		if p[o.Key].Status != "" {
+			continue
+		}
+		p[o.Key] = ObjectiveState{Status: ObjectiveWaiting}
+		if passed[o.Key] {
+			p[o.Key] = ObjectiveState{Status: ObjectiveSkipped}
+		}
+	}
 }
 
 func (p ObjectiveProgress) Current(objectives []world.Objective) []world.Objective {
@@ -131,7 +153,7 @@ func (p ObjectiveProgress) MarkDoneAndPromote(
 		s.Quote = quotes[key]
 		p[key] = s
 	}
-	for key := range neededBy(objectives, newlyDone) {
+	for key := range world.ObjectiveNeeds(objectives, newlyDone...) {
 		if !p[key].Ended() {
 			p.end(key, ObjectiveSkipped, at)
 		}
@@ -163,27 +185,6 @@ func (p ObjectiveProgress) Clone() ObjectiveProgress {
 	out := make(ObjectiveProgress, len(p))
 	maps.Copy(out, p)
 	return out
-}
-
-// Needs that go in a circle end the walk.
-func neededBy(objectives []world.Objective, from []ident.ObjectiveKey) map[ident.ObjectiveKey]bool {
-	needs := make(map[ident.ObjectiveKey][]ident.ObjectiveKey, len(objectives))
-	for _, o := range objectives {
-		needs[o.Key] = o.Needs
-	}
-	needed := map[ident.ObjectiveKey]bool{}
-	open := slices.Clone(from)
-	for len(open) > 0 {
-		key := open[len(open)-1]
-		open = open[:len(open)-1]
-		for _, next := range needs[key] {
-			if _, known := needs[next]; known && !needed[next] {
-				needed[next] = true
-				open = append(open, next)
-			}
-		}
-	}
-	return needed
 }
 
 // ObjectiveStartLoads are the keyed entries that an Objective loads when it becomes current:

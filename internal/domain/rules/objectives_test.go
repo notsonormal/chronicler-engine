@@ -201,17 +201,68 @@ func TestATriggerOfAnObjectiveThatIsNotCurrentDoesNotMatch(t *testing.T) {
 	}
 }
 
-func TestAStateThatNamesAnObjectiveThatTheWorldLacksMovesNothing(t *testing.T) {
+func TestAnObjectiveThatTheWorldLacksFiresNoTrigger(t *testing.T) {
 	t.Parallel()
 	w := objectiveWorld(storyOfThree(), doneBy("t", "gone", true))
 	state := startAt(w)
-	state.Objectives = story.ObjectiveProgress{"gone": {Status: story.ObjectiveCurrent, Narrations: 1, StartedAt: messageAt(0)}}
+	state.Objectives["gone"] = story.ObjectiveState{Status: story.ObjectiveCurrent, Narrations: 1, StartedAt: messageAt(0)}
 
 	out := applyAt(t, rules.KindNarration, state, "t", w, 2)
 
-	want := story.ObjectiveProgress{"gone": {Status: story.ObjectiveCurrent, Narrations: 2, StartedAt: messageAt(0)}}
-	if out.Fired != nil || !reflect.DeepEqual(out.State.Objectives, want) {
+	if out.Fired != nil || statusOf(out.State, "a") != story.ObjectiveCurrent || statusOf(out.State, "b") != story.ObjectiveWaiting {
 		t.Errorf("fired %+v, objectives %+v", out.Fired, out.State.Objectives)
+	}
+}
+
+// The Game started before the author added gallery between b and c.
+func gameBeforeTheGallery(at ident.ObjectiveKey) (story.SwipeState, world.World) {
+	state := startAt(objectiveWorld(storyOfThree()), at)
+	w := objectiveWorld([]world.Objective{
+		{Key: "a", DoneBy: "t_a"},
+		{Key: "b", DoneBy: "t_b", Needs: []ident.ObjectiveKey{"a"}},
+		{Key: "gallery", DoneWhen: "Seen.", Needs: []ident.ObjectiveKey{"b"}},
+		{Key: "c", Needs: []ident.ObjectiveKey{"gallery"}},
+	}, doneBy("t_b", "b", true))
+	return state, w
+}
+
+func TestAnObjectiveAddedToARunningGameStartsInItsTurn(t *testing.T) {
+	t.Parallel()
+	state, w := gameBeforeTheGallery("a")
+	out := applyAt(t, rules.KindNarration, state, "", w, 2)
+	if got := statusOf(out.State, "gallery"); got != story.ObjectiveWaiting {
+		t.Errorf("with a current: %q", got)
+	}
+
+	state, w = gameBeforeTheGallery("b")
+	out = applyAt(t, rules.KindEvent, state, "t_b", w, 2)
+	if statusOf(out.State, "gallery") != story.ObjectiveCurrent || statusOf(out.State, "c") != story.ObjectiveWaiting {
+		t.Errorf("after b: %+v", out.State.Objectives)
+	}
+}
+
+func TestAnObjectiveAddedToAPartThatTheGameHasPassedNeverStarts(t *testing.T) {
+	t.Parallel()
+	state, w := gameBeforeTheGallery("c")
+	for at := ident.MessageID(2); at < 5; at++ {
+		out := applyAt(t, rules.KindNarration, state, "", w, at)
+		state = out.State
+		if statusOf(state, "gallery") != story.ObjectiveSkipped || statusOf(state, "c") != story.ObjectiveCurrent {
+			t.Fatalf("at %d: %+v", at, state.Objectives)
+		}
+	}
+}
+
+func TestDeletingTheCurrentObjectiveOfARunningGameStartsWhatCameNext(t *testing.T) {
+	t.Parallel()
+	w := objectiveWorld(storyOfThree())
+	state := startAt(w, "b")
+	if _, err := w.DeleteObjective("b"); err != nil {
+		t.Fatal(err)
+	}
+	out := applyAt(t, rules.KindNarration, state, "", w, 2)
+	if len(out.State.Objectives.Current(w.Objectives)) != 1 || statusOf(out.State, "c") != story.ObjectiveCurrent {
+		t.Errorf("%+v", out.State.Objectives)
 	}
 }
 

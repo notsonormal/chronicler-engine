@@ -30,6 +30,8 @@ const (
 	SelectCharacter
 	SelectWorldPersona
 	SelectTrigger
+	SelectStory
+	SelectObjective
 	SelectFreePersonas
 	SelectFreePersona
 )
@@ -41,13 +43,17 @@ type WorldsSelection struct {
 	CharacterID ident.CharacterID
 	PersonaKey  ident.PersonaKey
 	TriggerKey  ident.TriggerKey
+	Objective   ident.ObjectiveKey
 }
 
-const freeNodeKey = "free"
+const (
+	freeNodeKey    = "free"
+	storySelection = "story"
+)
 
 func (s WorldsSelection) WorldKeyOrEmpty() ident.WorldKey {
 	switch s.Kind {
-	case SelectWorld, SelectWorldGroup, SelectCharacter, SelectWorldPersona, SelectTrigger:
+	case SelectWorld, SelectWorldGroup, SelectCharacter, SelectWorldPersona, SelectTrigger, SelectStory, SelectObjective:
 		return s.WorldKey
 	case SelectFreePersonas, SelectFreePersona:
 		return ""
@@ -72,6 +78,10 @@ func (s WorldsSelection) Encode() string {
 		return worldNodeKey(s.WorldKey) + ":persona:" + encodeSelSegment(string(s.PersonaKey))
 	case SelectTrigger:
 		return worldNodeKey(s.WorldKey) + ":trigger:" + encodeSelSegment(string(s.TriggerKey))
+	case SelectStory:
+		return worldNodeKey(s.WorldKey) + ":" + storySelection
+	case SelectObjective:
+		return worldNodeKey(s.WorldKey) + ":objective:" + encodeSelSegment(string(s.Objective))
 	case SelectFreePersonas:
 		return freeNodeKey
 	case SelectFreePersona:
@@ -129,6 +139,8 @@ func ParseWorldsSelection(values []string) (*WorldsSelection, string) {
 		switch parts[2] {
 		case string(GroupCharacters), string(GroupPersonas), string(GroupTriggers):
 			sel = WorldsSelection{Kind: SelectWorldGroup, WorldKey: ident.WorldKey(wk), Group: WorldGroupKind(parts[2])}
+		case storySelection:
+			sel = WorldsSelection{Kind: SelectStory, WorldKey: ident.WorldKey(wk)}
 		default:
 			return malformed()
 		}
@@ -151,6 +163,8 @@ func ParseWorldsSelection(values []string) (*WorldsSelection, string) {
 			sel = WorldsSelection{Kind: SelectWorldPersona, WorldKey: ident.WorldKey(wk), PersonaKey: ident.PersonaKey(itemKey)}
 		case "trigger":
 			sel = WorldsSelection{Kind: SelectTrigger, WorldKey: ident.WorldKey(wk), TriggerKey: ident.TriggerKey(itemKey)}
+		case "objective":
+			sel = WorldsSelection{Kind: SelectObjective, WorldKey: ident.WorldKey(wk), Objective: ident.ObjectiveKey(itemKey)}
 		default:
 			return malformed()
 		}
@@ -287,6 +301,8 @@ type WorldPreview struct {
 	PersonaCount    int
 	TriggerCount    int
 	RoomCount       int
+	ObjectiveCount  int
+	StorySelection  string
 }
 
 type CardListItem struct {
@@ -388,6 +404,8 @@ type CardPreview struct {
 }
 
 type TriggerPreview struct {
+	// Objective is the one that the Trigger belongs to, if any.
+	Objective *StoryLink
 	WorldKey  string
 	Name      string
 	WorldName string
@@ -409,6 +427,8 @@ type WorldsPreview struct {
 }
 
 type WorldsPanel struct {
+	// Story replaces the rest while the person edits the story of a World.
+	Story    *StoryEditor
 	Worlds   []WorldTreeNode
 	FreeNode FreePersonasNode
 	Preview  WorldsPreview
@@ -455,7 +475,11 @@ func (r *Reader) WorldsPanel(ctx context.Context, requested *WorldsSelection) (W
 	if err != nil {
 		return WorldsPanel{}, err
 	}
-	return BuildWorldsPanel(details, personas, gamesPerWorld, requested), nil
+	panel := BuildWorldsPanel(details, personas, gamesPerWorld, requested)
+	if panel.Story != nil && r.worlds != nil {
+		panel.Story.CanUndo = r.worlds.CanUndo(ident.WorldKey(panel.Story.WorldKey))
+	}
+	return panel, nil
 }
 
 func BuildWorldsPanel(details []catalogue.WorldDetails, personas []world.Persona, gamesPerWorld map[ident.WorldKey]int, requested *WorldsSelection) WorldsPanel {
@@ -474,6 +498,13 @@ func BuildWorldsPanel(details []catalogue.WorldDetails, personas []world.Persona
 	world.SortByNameThenKey(freePersonas, func(p world.Persona) (string, string) { return p.Name, string(p.Key) })
 
 	resolved := resolveWorldsSelection(prepared, freePersonas, requested)
+	if resolved != nil && (resolved.Kind == SelectStory || resolved.Kind == SelectObjective) {
+		for _, entry := range prepared {
+			if entry.world.Key == resolved.WorldKey {
+				return WorldsPanel{Story: buildStoryEditor(entry, resolved.Objective)}
+			}
+		}
+	}
 	nodes := make([]WorldTreeNode, len(prepared))
 	for i, entry := range prepared {
 		nodes[i] = buildWorldTreeNode(entry, resolved)
@@ -563,7 +594,7 @@ func resolveWorldsSelection(worlds []preparedWorld, freePersonas []world.Persona
 			}
 		}
 		return &WorldsSelection{Kind: SelectFreePersonas}
-	case SelectWorld, SelectWorldGroup, SelectCharacter, SelectWorldPersona, SelectTrigger:
+	case SelectWorld, SelectWorldGroup, SelectCharacter, SelectWorldPersona, SelectTrigger, SelectStory, SelectObjective:
 		if res := resolveWorldSelection(worlds, *requested); res != nil {
 			return res
 		}
@@ -590,9 +621,15 @@ func resolveWorldSelection(worlds []preparedWorld, sel WorldsSelection) *WorldsS
 	}
 	fallback := &WorldsSelection{Kind: SelectWorld, WorldKey: entry.world.Key}
 	switch sel.Kind {
-	case SelectWorld, SelectWorldGroup:
+	case SelectWorld, SelectWorldGroup, SelectStory:
 		cp := sel
 		return &cp
+	case SelectObjective:
+		if _, ok := entry.world.Objective(sel.Objective); ok {
+			cp := sel
+			return &cp
+		}
+		return &WorldsSelection{Kind: SelectStory, WorldKey: entry.world.Key}
 	case SelectCharacter:
 		for _, c := range entry.characters {
 			if c.ID == sel.CharacterID {
@@ -708,7 +745,7 @@ func buildWorldsPreview(worlds []preparedWorld, freePersonas []world.Persona, ga
 			}
 		}
 		return WorldsPreview{CardList: freePersonasPreview(freePersonas)}
-	case SelectWorld, SelectWorldGroup, SelectCharacter, SelectWorldPersona, SelectTrigger:
+	case SelectWorld, SelectWorldGroup, SelectCharacter, SelectWorldPersona, SelectTrigger, SelectStory, SelectObjective:
 		wk := resolved.WorldKeyOrEmpty()
 		for _, entry := range worlds {
 			if entry.world.Key != wk {
@@ -749,7 +786,7 @@ func buildWorldItemPreview(entry preparedWorld, gamesPerWorld map[ident.WorldKey
 			}
 		}
 		return WorldsPreview{World: worldPreview(entry, gamesPerWorld)}
-	case SelectFreePersonas, SelectFreePersona:
+	case SelectStory, SelectObjective, SelectFreePersonas, SelectFreePersona:
 		return WorldsPreview{Empty: true}
 	default:
 		return WorldsPreview{Empty: true}
@@ -768,6 +805,8 @@ func worldPreview(entry preparedWorld, gamesPerWorld map[ident.WorldKey]int) *Wo
 		PersonaCount:    len(entry.personas),
 		TriggerCount:    len(entry.world.Triggers),
 		RoomCount:       len(entry.world.Map.Rooms()),
+		ObjectiveCount:  len(entry.world.Objectives),
+		StorySelection:  (WorldsSelection{Kind: SelectStory, WorldKey: wk}).Encode(),
 	}
 }
 
@@ -950,7 +989,12 @@ func triggerPreview(entry preparedWorld, index int, tr world.Trigger) *TriggerPr
 	if tr.Narration != nil {
 		direction = tr.Narration.Direction
 	}
+	var objective *StoryLink
+	if o, ok := entry.world.Objective(tr.Objective); ok {
+		objective = &StoryLink{Name: o.DisplayName(), Selection: objectiveSelection(entry.world.Key, o.Key)}
+	}
 	return &TriggerPreview{
+		Objective: objective,
 		WorldKey:  string(entry.world.Key),
 		Name:      tr.DisplayName(),
 		WorldName: entry.world.Name,

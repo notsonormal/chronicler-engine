@@ -11,6 +11,11 @@
         "type": "string",
         "pattern": "^[a-z][a-z0-9_]*$"
       },
+      "name": {
+        "description": "Optional name for the author of the World. No prompt shows it. Without it, the dashboard shows the words of the key.",
+        "type": "string",
+        "minLength": 1
+      },
       "direction": {
         "description": "What the narrator sees while the Objective is current: pressure from the world and the Characters, never a task for the Persona.",
         "type": "string",

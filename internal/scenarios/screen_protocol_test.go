@@ -122,6 +122,10 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/worlds", "/worlds", url.Values{"key": {"probe_world"}, "name": {"Probe"}, "map_json": {`{"overworld":{"id":"ow","name":"OW","regions":[]}}`}, "scenarios_json": {`[]`}, "narrator_mode": {"novel"}, "narrative_perspective": {"third"}, "narrative_tense": {"past"}}},
 		{"/worlds/{key}", "/worlds/probe_world", url.Values{"key": {"probe_world"}, "name": {"Probe2"}, "map_json": {`{"overworld":{"id":"ow","name":"OW","regions":[]}}`}, "scenarios_json": {`[]`}, "narrator_mode": {"novel"}, "narrative_perspective": {"third"}, "narrative_tense": {"past"}}},
 		{"/worlds/{key}/delete", "/worlds/probe_world/delete", nil},
+		{"/worlds/{world_key}/undo", "/worlds/tower/undo", nil},
+		{"/worlds/{world_key}/objectives", "/worlds/tower/objectives", nil},
+		{"/worlds/{world_key}/objectives/{objective_key}", "/worlds/tower/objectives/missing", nil},
+		{"/worlds/{world_key}/objectives/{objective_key}/delete", "/worlds/tower/objectives/missing/delete", nil},
 		{"/worlds/{world_key}/triggers", "/worlds/tower/triggers", nil},
 		{"/worlds/{world_key}/triggers/{trigger_key}", "/worlds/tower/triggers/missing", nil},
 		{"/worlds/{world_key}/triggers/{trigger_key}/delete", "/worlds/tower/triggers/missing/delete", nil},
@@ -513,8 +517,8 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
 		}
 	}
-	if checked != 77 {
-		t.Fatalf("expected 77 words-table routes, checked %d", checked)
+	if checked != 82 {
+		t.Fatalf("expected 82 words-table routes, checked %d", checked)
 	}
 }
 

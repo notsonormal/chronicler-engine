@@ -123,6 +123,14 @@ func TestAChangeTriggerSavesAChoiceAndNoTyping(t *testing.T) {
 		`part p: <textarea name="area">`, `part p: <select name="after">`)
 }
 
+func TestAFormThatKeepsItsTypingMayHoldTextWhenItSavesOnChange(t *testing.T) {
+	t.Parallel()
+	got := drafts(`{{define "p"}}<form hx-trigger="change, submit" data-keeps-typing><textarea name="kept"></textarea></form>
+<form data-keeps-typing><textarea name="unsaved"></textarea></form>
+<form hx-trigger="change" {{if .Live}}data-keeps-typing{{end}}><textarea name="sometimes"></textarea></form>{{end}}`, "p")
+	same(t, got, `part p: <textarea name="unsaved">`, `part p: <textarea name="sometimes">`)
+}
+
 func TestMarkupInATemplateCommentIsNotRead(t *testing.T) {
 	t.Parallel()
 	got := drafts(`{{define "p"}}{{/* <input name="a">

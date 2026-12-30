@@ -356,7 +356,7 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 		worldsSvc := catalogue.NewWorlds(store)
 		charsSvc := catalogue.NewCharacters(store)
 		personasSvc := catalogue.NewPersonas(store)
-		triggersSvc := catalogue.NewTriggers(store)
+		triggersSvc := catalogue.NewTriggers(catalogue.NewWorlds(store))
 		m := newRapidModel(shipped)
 
 		steps := rapid.IntRange(20, 35).Draw(rt, "steps")

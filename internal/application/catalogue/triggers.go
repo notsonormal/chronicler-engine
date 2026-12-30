@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -34,15 +33,15 @@ type TriggerFormContext struct {
 }
 
 type Triggers struct {
-	store ports.Store
+	worlds *Worlds
 }
 
-func NewTriggers(store ports.Store) *Triggers {
-	return &Triggers{store: store}
+func NewTriggers(worlds *Worlds) *Triggers {
+	return &Triggers{worlds: worlds}
 }
 
 func (s *Triggers) NewContext(ctx context.Context, worldKey ident.WorldKey) (TriggerFormContext, error) {
-	details, err := NewWorlds(s.store).Details(ctx, worldKey)
+	details, err := s.worlds.Details(ctx, worldKey)
 	if err != nil {
 		return TriggerFormContext{}, err
 	}
@@ -50,7 +49,7 @@ func (s *Triggers) NewContext(ctx context.Context, worldKey ident.WorldKey) (Tri
 }
 
 func (s *Triggers) EditContext(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey) (TriggerFormContext, error) {
-	details, err := NewWorlds(s.store).Details(ctx, worldKey)
+	details, err := s.worlds.Details(ctx, worldKey)
 	if err != nil {
 		return TriggerFormContext{}, err
 	}
@@ -73,7 +72,7 @@ func validateFormTrigger(tr world.Trigger) error {
 }
 
 func (s *Triggers) StoredName(ctx context.Context, worldKey ident.WorldKey, triggerKey ident.TriggerKey) string {
-	w, err := s.store.World(ctx, worldKey)
+	w, err := s.worlds.Get(ctx, worldKey)
 	if err != nil {
 		return ""
 	}
@@ -92,7 +91,7 @@ func (s *Triggers) Create(ctx context.Context, worldKey ident.WorldKey, tr world
 	if err := validateFormTrigger(tr); err != nil {
 		return invalid(err.Error())
 	}
-	return editWorld(ctx, s.store, worldKey, func(w *world.World) error {
+	return s.worlds.edit(ctx, worldKey, func(w *world.World) error {
 		for _, existing := range w.Triggers {
 			if existing.Key == tr.Key {
 				return errtext.Wrapf(errtext.ErrDuplicateName, "A Trigger with key '%s' already exists in %s.", tr.Key, w.Name)
@@ -178,7 +177,7 @@ func (s *Triggers) mutate(
 	triggerKey ident.TriggerKey,
 	fn func(w *world.World, idx int) error,
 ) error {
-	return editWorld(ctx, s.store, worldKey, func(w *world.World) error {
+	return s.worlds.edit(ctx, worldKey, func(w *world.World) error {
 		idx := slices.IndexFunc(w.Triggers, func(tr world.Trigger) bool { return tr.Key == triggerKey })
 		if idx < 0 {
 			return triggerNotFound(triggerKey)

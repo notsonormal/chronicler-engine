@@ -45,6 +45,7 @@ type Deps struct {
 	Characters  *catalogue.Characters
 	Personas    *catalogue.Personas
 	Triggers    *catalogue.Triggers
+	Objectives  *catalogue.Objectives
 	Images      *catalogue.Images
 	ActionCheck *apptextcheck.Service
 	Engine      jobspec.Engine

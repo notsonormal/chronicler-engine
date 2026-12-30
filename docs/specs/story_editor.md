@@ -1,0 +1,108 @@
+# Feature Spec: Story editor
+
+Endpoints:
+- `GET /screen?parts=worlds&worlds_selection=world:<key>:story` and `...=world:<key>:objective:<objective>`
+- `GET /fragment/worlds/:world_key/objectives/new`
+- `POST /worlds/:world_key/objectives`
+- `POST /worlds/:world_key/objectives/:objective_key`
+- `POST /worlds/:world_key/objectives/:objective_key/delete`
+- `POST /worlds/:world_key/undo`
+
+The story editor replaces the World tree and the preview pane while the person edits the
+Objectives of one World. A list shows the Objectives in the order of play, a picture shows what
+waits for what, and a form edits the selected Objective.
+
+Each field saves on its own, so a save changes only the fields that it posts. A saved edit answers
+200 with at most one line that says what else the edit changed. Games that already run play the
+edited story.
+
+## Scenarios
+
+#### Scenario 1: The story editor lists the Objectives in the order of play and draws what waits for what
+
+```gherkin
+Given a World whose Objective "Dinner" needs "The park" and "The plaza", which both need "The mall"
+When the client requests GET /screen?parts=worlds with the World's story selected
+Then the list shows "The mall", then "Then, in any order" with "The park" and "The plaza", then "Once “The park” and “The plaza” are over" with "Dinner"
+And the picture holds one box for each Objective and one line for each need
+And the pane shows where each Scenario starts
+And an Objective without a text or an ending says what it needs
+And there is nothing to undo
+```
+
+#### Scenario 2: The form of an Objective shows its fields, and an unknown Objective shows the story
+
+```gherkin
+Given a World with a map, a Lore entry, and an Objective with a place, a need, material, an Event and a Nudge
+When the client requests GET /screen?parts=worlds with that Objective selected
+Then the form shows its text, its place, what it needs, its material, and its Event and Nudge with when each comes
+And its ending offers the Event and not the Nudge
+And the form does not offer to wait for an Objective that already waits for this one
+When the client requests GET /screen?parts=worlds with an unknown Objective selected
+Then the pane shows where each Scenario starts
+```
+
+#### Scenario 3: A new Objective goes after, beside or in front of the others
+
+```gherkin
+Given a World where "Dinner" needs "The mall"
+When the client opens the New Objective dialog for "The mall"
+Then the dialog says that "Dinner" then waits for the new Objective
+When the client POST a new Objective "The arcade" after "The mall"
+Then the response selects the new Objective and says that "Dinner" now waits for it
+And "The arcade" needs "The mall", and "Dinner" needs "The arcade"
+When the client POST a new Objective "The rooftop" beside "The arcade"
+Then "The rooftop" needs "The mall", and "Dinner" does not need "The rooftop"
+When the client POST a new Objective "The storm" that is open from the start
+Then "The storm" needs nothing
+When the client POST a new Objective without a name or without a place in the story
+Then each response is a 400 and the World does not change
+When the client POST a new Objective after one that no longer exists
+Then the response is a 404 and the World does not change
+```
+
+#### Scenario 4: A field saves alone, and a refused value says why
+
+```gherkin
+Given a World with an Objective that ends with an Event
+When the client POST only its direction
+Then only its direction changes
+When the client POST what has happened by its end
+Then its Event no longer ends it
+When the client POST an empty list of needs
+Then it needs nothing, and its other fields stay
+When the client POST an empty name, a need that already waits for it, or an unknown place
+Then each response is a 400 whose first line starts with "The Objective" and its name and "was not saved:"
+And the World does not change
+```
+
+#### Scenario 5: Deleting an Objective closes the gap and takes its Events and Nudges along
+
+```gherkin
+Given a World where "Dinner" needs "The park", which needs "The mall" and has an Event
+When the client POST the delete of "The park"
+Then the response names the deleted Event and says that "Dinner" now waits for "The mall"
+And the World holds neither "The park" nor its Event
+When one of the Events of "The mall" ends "Dinner" and the client POST the delete of "The mall"
+Then the response is a 400 that names both Objectives, and the World does not change
+```
+
+#### Scenario 6: Undo takes back the last edit of the World
+
+```gherkin
+Given a World with one edited and one deleted Objective
+When the client POST /worlds/{key}/undo twice
+Then the World is as it was before the two edits
+When the client POST /worlds/{key}/undo again
+Then the response is a 400 that says "The last change was not undone: There is nothing to undo."
+```
+
+#### Scenario 7: A running Game plays the edited story
+
+```gherkin
+Given a Game whose current Objective "arrive" is followed by "leave"
+When the client changes the direction of "arrive" and adds an Objective after it
+And the client POST /action and the Game is no longer busy
+Then the Narration call holds the new direction
+And the debug state shows the new Objective waiting
+```

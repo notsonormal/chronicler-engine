@@ -94,9 +94,29 @@ function settleSave(evt) {
   else if (element.hasAttribute("data-autosave")) editFieldsOf(element).forEach(restoreRenderedValue);
 }
 
+// A form with `data-keeps-typing` holds its typing until the server has it: `data-editing` keeps a
+// screen load from overwriting the form.
+const typingSent = new WeakMap();
+
+function typingOf(form) {
+  return editFieldsOf(form).map((field) => field.value).join("\n");
+}
+
+document.addEventListener("input", function (evt) {
+  const form = evt.target.closest("form[data-keeps-typing]");
+  if (form) form.setAttribute("data-editing", "");
+});
+
+document.body.addEventListener("htmx:afterRequest", function (evt) {
+  const { elt: element, xhr } = evt.detail;
+  if (!element.matches("[data-keeps-typing]") || requestAnswer(evt).outcome !== "done") return;
+  if (typingOf(element) === typingSent.get(xhr)) element.removeAttribute("data-editing");
+});
+
 document.body.addEventListener("htmx:beforeRequest", function (evt) {
   const element = savingControlOf(evt);
   if (!element) return;
+  if (element.matches("[data-keeps-typing]")) typingSent.set(evt.detail.xhr, typingOf(element));
   const version = flagSaved(element, false);
   if (version !== null && evt.detail && evt.detail.xhr) {
     saveRequestVersions.set(evt.detail.xhr, version);

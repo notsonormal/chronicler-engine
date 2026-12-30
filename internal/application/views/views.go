@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -36,6 +37,7 @@ type Reader struct {
 	store  ports.Store
 	engine jobspec.Engine
 	env    calls.Env
+	worlds *catalogue.Worlds
 	snap   *boundSnapshot
 }
 
@@ -49,6 +51,12 @@ func (r *Reader) WithEnv(env calls.Env) *Reader {
 	return r
 }
 
+// WithWorlds supplies the edits of the Worlds that the Undo of the story editor can take back.
+func (r *Reader) WithWorlds(worlds *catalogue.Worlds) *Reader {
+	r.worlds = worlds
+	return r
+}
+
 // WithSnapshot returns a shallow copy of Reader bound to one immutable Engine snapshot for game.
 // Concurrent requests keep separate Reader copies.
 func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Reader {
@@ -56,6 +64,7 @@ func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Rea
 		store:  r.store,
 		engine: r.engine,
 		env:    r.env,
+		worlds: r.worlds,
 		snap:   &boundSnapshot{game: game, data: snap},
 	}
 }

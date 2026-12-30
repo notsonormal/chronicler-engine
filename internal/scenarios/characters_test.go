@@ -1053,9 +1053,9 @@ func TestCopyingACharacterToOtherWorldsKeepsOrSuffixesKeyAndLeavesRunningGameUnc
 		}
 		wantSel := fmt.Sprintf("world:%s:character:%s", tc.target, tc.wantKey)
 		wantEdit := fmt.Sprintf("/fragment/worlds/%s/characters/%s/edit", tc.target, tc.wantKey)
-		if rec.Header().Get("X-Chronicler-Copy-Selection") != wantSel || rec.Header().Get("X-Chronicler-Copy-Edit") != wantEdit {
+		if rec.Header().Get("X-Chronicler-Worlds-Selection") != wantSel || rec.Header().Get("X-Chronicler-Copy-Edit") != wantEdit {
 			t.Fatalf("copy headers = (%q, %q), want (%q, %q)",
-				rec.Header().Get("X-Chronicler-Copy-Selection"),
+				rec.Header().Get("X-Chronicler-Worlds-Selection"),
 				rec.Header().Get("X-Chronicler-Copy-Edit"),
 				wantSel, wantEdit)
 		}
@@ -1174,7 +1174,7 @@ func TestCharacterCopyRespects64CharLimitAndSkipsRelationshipTargets(t *testing.
 			t.Fatalf("copy %s = %d %q", tc.srcKey, rec.Code, rec.Body)
 		}
 		wantSel := "world:target_world:character:" + string(tc.wantKey)
-		if got := rec.Header().Get("X-Chronicler-Copy-Selection"); got != wantSel {
+		if got := rec.Header().Get("X-Chronicler-Worlds-Selection"); got != wantSel {
 			t.Fatalf("copy %s selection = %q, want %q", tc.srcKey, got, wantSel)
 		}
 		if !world.IsValidCardKey(string(tc.wantKey)) {

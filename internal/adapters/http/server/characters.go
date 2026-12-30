@@ -15,8 +15,8 @@ import (
 )
 
 const (
-	copySelectionHeader = "X-Chronicler-Copy-Selection"
-	copyEditHeader      = "X-Chronicler-Copy-Edit"
+	worldsSelectionHeader = "X-Chronicler-Worlds-Selection"
+	copyEditHeader        = "X-Chronicler-Copy-Edit"
 )
 
 func (s *server) newCharacterForm(w http.ResponseWriter, r *http.Request) {
@@ -156,7 +156,7 @@ func (s *server) copyCharacter(w http.ResponseWriter, r *http.Request) {
 		CharacterID: card.ID,
 	}).Encode()
 	editURL := "/fragment/worlds/" + url.PathEscape(string(targetWorldKey)) + "/characters/" + url.PathEscape(string(card.ID)) + "/edit"
-	w.Header().Set(copySelectionHeader, selection)
+	w.Header().Set(worldsSelectionHeader, selection)
 	w.Header().Set(copyEditHeader, editURL)
 	w.WriteHeader(http.StatusOK)
 }

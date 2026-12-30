@@ -85,6 +85,7 @@ type Scenario struct {
 
 type Objective struct {
 	Key       ident.ObjectiveKey   `json:"key"`
+	Name      string               `json:"name,omitempty"`
 	Direction string               `json:"direction"`
 	DoneWhen  string               `json:"done_when,omitempty"`
 	DoneBy    ident.TriggerKey     `json:"done_by,omitempty"`

@@ -15,7 +15,8 @@ func TestEditsOfOneWorldAtTheSameTimeAreAllStored(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	store := openTestStore(t, memstore.DefaultShipped())
-	worlds, triggers := catalogue.NewWorlds(store), catalogue.NewTriggers(store)
+	worlds := catalogue.NewWorlds(store)
+	triggers := catalogue.NewTriggers(worlds)
 
 	const editors = 8
 	for i := range editors {
