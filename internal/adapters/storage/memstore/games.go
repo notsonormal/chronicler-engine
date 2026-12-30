@@ -71,8 +71,13 @@ func (s *memStore) CreateGame(_ context.Context, ng story.NewGame) (ident.GameID
 			DisplayName: strings.TrimSpace(ng.DisplayName), Settings: ng.Settings,
 		}
 		w.Characters = s.charactersLocked(ng.WorldKey)
-		id, err = s.games.StartGame(g, w, per)
-		return err == nil, err
+		var addedBytes int64
+		id, addedBytes, err = s.games.StartGame(g, w, per, s.checkLimitLocked)
+		if err != nil {
+			return false, err
+		}
+		s.gamesBytes += addedBytes
+		return true, nil
 	})
 	if err != nil {
 		return 0, err
@@ -106,12 +111,17 @@ func (s *memStore) ResetGame(_ context.Context, id ident.GameID, newName string)
 			DisplayName: old.Game.DisplayName, Settings: old.Game.Settings,
 		}
 		w.Characters = s.charactersLocked(old.Game.WorldKey)
+		oldBytes := old.bytes
 		wasActive := s.games.HasActive && s.games.ActiveID == id
 		hasAnyActive := s.games.HasActive
-		nid, err = s.games.InsertGame(g, w, per)
+		var addedBytes int64
+		nid, addedBytes, err = s.games.InsertGame(g, w, per, func(newBytes int64) error {
+			return s.checkLimitLocked(newBytes - oldBytes)
+		})
 		if err != nil {
 			return false, err
 		}
+		s.gamesBytes += addedBytes - oldBytes
 		if wasActive || !hasAnyActive {
 			s.games.ActiveID = nid
 			s.games.HasActive = true
@@ -133,9 +143,13 @@ func (s *memStore) ResetGame(_ context.Context, id ident.GameID, newName string)
 
 func (s *memStore) DeleteGame(_ context.Context, id ident.GameID) error {
 	return s.write(func() (bool, error) {
+		old := s.games.Games[id]
 		deleted, err := s.games.DeleteGame(id)
 		if err != nil || !deleted {
 			return false, err
+		}
+		if old != nil {
+			s.gamesBytes -= old.bytes
 		}
 		kept := s.llmMessages[:0]
 		for _, m := range s.llmMessages {
@@ -146,6 +160,7 @@ func (s *memStore) DeleteGame(_ context.Context, id ident.GameID) error {
 		}
 		clear(s.llmMessages[len(kept):])
 		s.llmMessages = kept
+		s.llmBytes = allLLMBytes(s.llmMessages)
 		return true, nil
 	})
 }

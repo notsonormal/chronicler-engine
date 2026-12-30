@@ -395,7 +395,7 @@ func TestLoadServerConfigValidationErrors(t *testing.T) {
 		{"unknown_field", `{"unknown_field": 1}`, []string{"unknown_field"}},
 		{"null_field", `{"address": null}`, []string{"address", "null"}},
 		{"empty_address", `{"address": "   "}`, []string{"address"}},
-		{"unsupported_storage_mode", `{"storage_mode": "browser"}`, []string{"storage_mode", "browser"}},
+		{"unsupported_storage_mode", `{"storage_mode": "redis"}`, []string{"storage_mode", "redis"}},
 		{"empty_storage_mode", `{"storage_mode": ""}`, []string{"storage_mode"}},
 		{"empty_database", `{"database": ""}`, []string{"database"}},
 		{"memory_database", `{"database": ":memory:"}`, []string{"database", ":memory:"}},
@@ -452,6 +452,19 @@ func TestLoadServerConfigStorePromptsDefaultAndOverride(t *testing.T) {
 	if cfgDisabled.StorePrompts == nil || *cfgDisabled.StorePrompts {
 		t.Fatalf("disabled StorePrompts = %v, want false", cfgDisabled.StorePrompts)
 	}
+
+	browser := filepath.Join(dir, "browser.json")
+	writeJSONFile(t, browser, map[string]any{"storage_mode": "browser", "store_prompts": true})
+	cfgBrowser, err := bootstrap.LoadServerConfig(browser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfgBrowser.StorageMode != bootstrap.StorageBrowser {
+		t.Fatalf("browser StorageMode = %q, want %q", cfgBrowser.StorageMode, bootstrap.StorageBrowser)
+	}
+	if cfgBrowser.StorePrompts == nil || *cfgBrowser.StorePrompts {
+		t.Fatalf("browser StorePrompts = %v, want false (forced)", cfgBrowser.StorePrompts)
+	}
 }
 
 func TestBuildRejectsUnsupportedStorageModeAndBadDataDirs(t *testing.T) {
@@ -459,11 +472,11 @@ func TestBuildRejectsUnsupportedStorageModeAndBadDataDirs(t *testing.T) {
 	ctx := context.Background()
 
 	badMode := config(t)
-	badMode.StorageMode = "browser"
+	badMode.StorageMode = "redis"
 	if app, err := bootstrap.Build(ctx, badMode); err == nil {
 		_ = app.Close()
 		t.Fatal("want error for unsupported StorageMode")
-	} else if !strings.Contains(err.Error(), "browser") {
+	} else if !strings.Contains(err.Error(), "redis") {
 		t.Errorf("error %q lacks mode name", err)
 	}
 

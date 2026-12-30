@@ -18,20 +18,22 @@ type StorageMode string
 const (
 	// StorageSQLite stores state on disk in SQLite.
 	StorageSQLite StorageMode = "sqlite"
+	// StorageBrowser keeps each visitor's state in memory and stores nothing on disk.
+	StorageBrowser StorageMode = "browser"
 )
 
 // RequiresNetworkPassword reports whether this storage mode keeps server-side
 // state that requires a password when listening beyond loopback.
 func (m StorageMode) RequiresNetworkPassword() bool {
-	return m != "browser"
+	return m != StorageBrowser
 }
 
 func validateStorageMode(mode StorageMode) error {
 	switch mode {
-	case "", StorageSQLite:
+	case "", StorageSQLite, StorageBrowser:
 		return nil
 	default:
-		return fmt.Errorf("unsupported storage_mode %q (supported: %q)", mode, StorageSQLite)
+		return fmt.Errorf("unsupported storage_mode %q (supported: %q, %q)", mode, StorageSQLite, StorageBrowser)
 	}
 }
 
@@ -116,7 +118,7 @@ func LoadServerConfig(path string) (Config, error) {
 	if dto.StorageMode != nil {
 		modeRaw := strings.TrimSpace(*dto.StorageMode)
 		if modeRaw == "" {
-			return Config{}, fmt.Errorf("read server config %s: storage_mode must not be empty (supported: %q)", path, StorageSQLite)
+			return Config{}, fmt.Errorf("read server config %s: storage_mode must not be empty (supported: %q, %q)", path, StorageSQLite, StorageBrowser)
 		}
 		mode := StorageMode(modeRaw)
 		if err := validateStorageMode(mode); err != nil {
@@ -156,6 +158,10 @@ func LoadServerConfig(path string) (Config, error) {
 	}
 	if dto.StorePrompts != nil {
 		v := *dto.StorePrompts
+		cfg.StorePrompts = &v
+	}
+	if cfg.StorageMode == StorageBrowser {
+		v := false
 		cfg.StorePrompts = &v
 	}
 	return cfg, nil

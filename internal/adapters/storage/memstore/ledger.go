@@ -23,6 +23,10 @@ func (s *memStore) RecordCall(_ context.Context, msg story.LLMMessage) (int64, e
 				return false, fmt.Errorf("%w: game %d", errtext.ErrNotFound, *cp.GameID)
 			}
 		}
+		addBytes := llmMessageBytes(cp)
+		if err := s.checkLimitLocked(addBytes); err != nil {
+			return false, err
+		}
 		if msg.At.IsZero() {
 			cp.At = s.now()
 		}
@@ -30,6 +34,7 @@ func (s *memStore) RecordCall(_ context.Context, msg story.LLMMessage) (int64, e
 		cp.ID = s.nextLLMID
 		id = cp.ID
 		s.llmMessages = append(s.llmMessages, cp)
+		s.llmBytes += addBytes
 		return true, nil
 	})
 	if err != nil {
@@ -126,6 +131,7 @@ func (s *memStore) PruneLLMMessages(_ context.Context, keepPerGame int) (int, er
 		}
 		clear(s.llmMessages[len(kept):])
 		s.llmMessages = kept
+		s.llmBytes = allLLMBytes(s.llmMessages)
 		return true, nil
 	})
 	if err != nil {
@@ -147,6 +153,9 @@ func (s *memStore) PurgeLLMPrompts(_ context.Context, sanitizeError func(string)
 				m.Error = nextErr
 				updated++
 			}
+		}
+		if updated > 0 {
+			s.llmBytes = allLLMBytes(s.llmMessages)
 		}
 		return updated > 0, nil
 	})

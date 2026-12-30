@@ -69,6 +69,7 @@ The server refuses to start on a non-loopback address (such as `-addr 0.0.0.0:30
 | --- | --- | --- |
 | `-config` | empty | Path to a JSON Server config file. Explicitly passed CLI flags override values from the file. |
 | `-addr` | `127.0.0.1:3000` | Address and port to listen on. Non-loopback addresses (such as `0.0.0.0:3000`) require `CHRONICLER_PASSWORD` or `allow_unauthenticated_network: true`. |
+| `-storage-mode` | `sqlite` | Storage backend (`sqlite` or `browser`). |
 | `-data` | `data` | Folder containing authored Worlds, Characters, Personas, presets, `settings.json`, and `images/`. Overrides `data_dirs` from a Server config. |
 | `-db` | `db/chronicler.sqlite` | Path to the SQLite database file. Its folder is created when missing. |
 | `-world` | empty | World key that limits the boot Game to that World. Empty allows any World. The start stops when a new Game needs a World that does not exist. |
@@ -84,7 +85,7 @@ Supported fields (all optional; unknown fields stop startup):
 
 - `address`: Listen address (`host:port`).
 - `allow_unauthenticated_network`: Boolean allowing non-loopback listening without `CHRONICLER_PASSWORD` (defaults to `false`).
-- `storage_mode`: Storage backend (`"sqlite"` is supported).
+- `storage_mode`: Storage backend (`"sqlite"` or `"browser"`; defaults to `"sqlite"`).
 - `database`: Path to the SQLite database file. Relative paths resolve against the current working directory.
 - `data_dirs`: Ordered list of data folders loaded together as shipped data. Images under `images/` in every folder are served at `/data/images/` in order. Relative paths resolve against the current working directory. Extra folders may hold only Worlds (with Characters, World Personas, and `images/`) without `settings.json` or `prompt_presets/`. Duplicate World keys, Persona keys, Preset IDs, or `settings.json` across folders stop startup and name both paths.
 - `starting_world`: World key filter for the boot Game, following the same rules as `-world`.

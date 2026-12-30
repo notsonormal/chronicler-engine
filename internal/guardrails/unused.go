@@ -21,10 +21,12 @@ import (
 var testOnlyPackages = []string{"internal/guardrails", "internal/promptproof", "internal/scenarios", "internal/testkit"}
 
 var KeptForTests = map[string]string{
-	"internal/adapters/llm/mock.Model.Queued":                   "the mock model is a double, and only the browser tests run it inside the product",
-	"internal/adapters/llm/mock.Model.Requests":                 "the mock model is a double, and only the browser tests run it inside the product",
-	"internal/adapters/llm/mock.Model.Started":                  "the mock model is a double, and only the browser tests run it inside the product",
-	"internal/adapters/storage/sqlite.gtx.SaveManualCardChange": "a Card change that the player writes is part of the stored Game, and no dialog writes one yet",
+	"internal/adapters/llm/mock.Model.Queued":                        "the mock model is a double, and only the browser tests run it inside the product",
+	"internal/adapters/llm/mock.Model.Requests":                      "the mock model is a double, and only the browser tests run it inside the product",
+	"internal/adapters/llm/mock.Model.Started":                       "the mock model is a double, and only the browser tests run it inside the product",
+	"internal/adapters/storage/memstore.SetLegacyGamePresets":        "models a pre-existing Game referencing deleted presets in in-memory store tests",
+	"internal/adapters/storage/memstore.playTx.SaveManualCardChange": "a Card change that the player writes is part of the stored Game, and no dialog writes one yet",
+	"internal/adapters/storage/sqlite.gtx.SaveManualCardChange":      "a Card change that the player writes is part of the stored Game, and no dialog writes one yet",
 }
 
 // A method of a reached type also counts as reached when it answers a reached method of an interface

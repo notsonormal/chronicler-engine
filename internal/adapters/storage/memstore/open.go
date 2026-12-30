@@ -1,0 +1,224 @@
+package memstore
+
+import (
+	"context"
+	"fmt"
+	"sync"
+	"time"
+
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+type tombKey struct {
+	kind  string
+	scope string
+	id    string
+}
+
+type charKey struct {
+	world ident.WorldKey
+	id    ident.CharacterID
+}
+
+// ShippedCache holds immutable deep-copied shipped resources so multiple visitor stores
+// share one read-only copy without duplicating shipped data per visitor.
+type ShippedCache struct {
+	worlds          map[ident.WorldKey]world.World
+	chars           map[ident.WorldKey]map[ident.CharacterID]world.Character
+	personas        map[ident.PersonaKey]world.Persona
+	presets         map[ident.PresetID]preset.Preset
+	hasSettings     bool
+	defaultSettings settings.Settings
+}
+
+// PrepareShipped validates DefaultSettings when present and deep-copies shipped data once
+// for read-only sharing across in-memory stores.
+func PrepareShipped(in ports.Shipped) (*ShippedCache, error) {
+	if def := in.DefaultSettings; !def.IsZero() {
+		if err := def.Check(); err != nil {
+			return nil, bad("the default Settings: %v", err)
+		}
+	}
+	c := &ShippedCache{
+		worlds:   make(map[ident.WorldKey]world.World, len(in.Worlds)),
+		chars:    map[ident.WorldKey]map[ident.CharacterID]world.Character{},
+		personas: make(map[ident.PersonaKey]world.Persona, len(in.Personas)),
+		presets:  make(map[ident.PresetID]preset.Preset, len(in.Presets)),
+	}
+	for _, w := range in.Worlds {
+		c.worlds[w.Key] = w.Clone()
+	}
+	for _, ch := range in.Characters {
+		m := c.chars[ch.WorldKey]
+		if m == nil {
+			m = map[ident.CharacterID]world.Character{}
+			c.chars[ch.WorldKey] = m
+		}
+		m[ch.ID] = ch.Clone()
+	}
+	for _, p := range in.Personas {
+		c.personas[p.Key] = p.Clone()
+	}
+	for _, p := range in.Presets {
+		cp := p.Clone()
+		cp.IsDefault = true
+		c.presets[cp.ID] = cp
+	}
+	if len(in.DefaultSettings.Connections) > 0 {
+		c.defaultSettings = normalizedSettings(in.DefaultSettings)
+		c.hasSettings = true
+	}
+	return c, nil
+}
+
+type Config struct {
+	Options  ports.Options
+	Shipped  *ShippedCache
+	MaxBytes int64
+}
+
+type memStore struct {
+	clock    func() time.Time
+	onCommit func()
+	maxBytes int64
+
+	// Shipped resources are immutable and never mutated after PrepareShipped.
+	shippedWorlds   map[ident.WorldKey]world.World
+	shippedChars    map[ident.WorldKey]map[ident.CharacterID]world.Character
+	shippedPersonas map[ident.PersonaKey]world.Persona
+	shippedPresets  map[ident.PresetID]preset.Preset
+
+	mu          sync.RWMutex
+	worlds      map[ident.WorldKey]world.World
+	chars       map[charKey]world.Character
+	personas    map[ident.PersonaKey]world.Persona
+	presets     map[ident.PresetID]preset.Preset
+	tombstones  map[tombKey]bool
+	images      map[string]world.Image
+	imageOrder  []string
+	hasSettings bool
+	settings    settings.Settings
+	games       *playEngine
+	llmMessages []story.LLMMessage
+	nextLLMID   int64
+
+	imagesBytes   int64
+	worldsBytes   int64
+	charsBytes    int64
+	personasBytes int64
+	presetsBytes  int64
+	settingsBytes int64
+	gamesBytes    int64
+	llmBytes      int64
+}
+
+var _ ports.Store = (*memStore)(nil)
+
+func OpenWithConfig(cfg Config) (ports.Store, error) {
+	shipped := cfg.Shipped
+	if shipped == nil {
+		var err error
+		shipped, err = PrepareShipped(cfg.Options.Shipped)
+		if err != nil {
+			return nil, err
+		}
+	}
+	clock := cfg.Options.Clock
+	if clock == nil {
+		clock = func() time.Time { return time.Now().UTC() }
+	}
+	s := &memStore{
+		clock:           clock,
+		onCommit:        cfg.Options.OnCommit,
+		maxBytes:        cfg.MaxBytes,
+		shippedWorlds:   shipped.worlds,
+		shippedChars:    shipped.chars,
+		shippedPersonas: shipped.personas,
+		shippedPresets:  shipped.presets,
+		worlds:          map[ident.WorldKey]world.World{},
+		chars:           map[charKey]world.Character{},
+		personas:        map[ident.PersonaKey]world.Persona{},
+		presets:         map[ident.PresetID]preset.Preset{},
+		tombstones:      map[tombKey]bool{},
+		images:          map[string]world.Image{},
+	}
+	s.games = newPlayEngine(s.now)
+	if shipped.hasSettings {
+		s.settings = cloneSettings(shipped.defaultSettings)
+		s.hasSettings = true
+		s.settingsBytes = settingsBytes(s.settings)
+	}
+	return s, nil
+}
+
+func (s *memStore) Close() error { return nil }
+
+func (s *memStore) now() time.Time { return normTime(s.clock()) }
+
+func (s *memStore) usedBytesLocked() int64 {
+	return s.imagesBytes + s.worldsBytes + s.charsBytes + s.personasBytes +
+		s.presetsBytes + s.settingsBytes + s.gamesBytes + s.llmBytes
+}
+
+func (s *memStore) checkLimitLocked(delta int64) error {
+	if s.maxBytes <= 0 || delta <= 0 {
+		return nil
+	}
+	if s.usedBytesLocked()+delta > s.maxBytes {
+		return fmt.Errorf("%w: visitor storage limit reached", ports.ErrStorageLimit)
+	}
+	return nil
+}
+
+func (s *memStore) write(fn func() (bool, error)) error {
+	s.mu.Lock()
+	changed, err := fn()
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	if changed && s.onCommit != nil {
+		s.onCommit()
+	}
+	return nil
+}
+
+func (s *memStore) Update(_ context.Context, gameID ident.GameID, fn func(ports.GameTx) error) error {
+	s.mu.Lock()
+	tx, err := s.games.BeginTx(gameID)
+	if err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	tx.checkSlot = s.checkPresetSlotLocked
+	committed := false
+	defer func() {
+		if !committed {
+			s.mu.Unlock()
+		}
+	}()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	if tx.mutated {
+		oldBytes := s.games.Games[gameID].bytes
+		newBytes := gameRecBytes(tx.game)
+		if err := s.checkLimitLocked(newBytes - oldBytes); err != nil {
+			return err
+		}
+		tx.game.bytes = newBytes
+		s.gamesBytes += newBytes - oldBytes
+	}
+	mutated := tx.Commit()
+	committed = true
+	s.mu.Unlock()
+	if mutated && s.onCommit != nil {
+		s.onCommit()
+	}
+	return nil
+}

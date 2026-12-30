@@ -7,6 +7,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -422,6 +423,9 @@ func (e *Engine) DraftUse(ctx context.Context, ref jobspec.GameRef, last jobspec
 		}
 		return tx.SetFailure(ctx, g.id, nil)
 	}); err != nil {
+		if errors.Is(err, errtext.ErrStorageLimit) {
+			return e.storageLimitRefusal(r)
+		}
 		return fail(lineFor(jobspec.FailInternal, failure.LineSaveFailed, errText(err)))
 	}
 	accepted = true
@@ -678,11 +682,18 @@ func (e *Engine) invalid(r jobspec.Request, why string) jobspec.Reply {
 }
 
 func (e *Engine) notSaved(r jobspec.Request, err error) jobspec.Reply {
+	if errors.Is(err, errtext.ErrStorageLimit) {
+		return e.storageLimitRefusal(r)
+	}
 	var invalid *jobspec.InvalidError
 	if errors.As(err, &invalid) {
 		return e.invalid(r, invalid.Why)
 	}
 	return e.refuse(500, jobspec.ReasonFailed, capital(words(r))+".", errText(err))
+}
+
+func (e *Engine) storageLimitRefusal(r jobspec.Request) jobspec.Reply {
+	return e.refuse(413, jobspec.ReasonStorageLimit, capital(words(r))+": Visitor storage limit reached.")
 }
 
 func (e *Engine) closedRefusal(r jobspec.Request) jobspec.Reply {

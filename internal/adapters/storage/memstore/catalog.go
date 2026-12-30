@@ -98,12 +98,18 @@ func (s *memStore) CreateWorld(_ context.Context, meta world.WorldMeta) error {
 		if s.worldVisibleLocked(cp.Key) {
 			return false, fmt.Errorf("%w: world %q already exists", errtext.ErrDuplicateName, cp.Key)
 		}
-		s.worlds[cp.Key] = world.World{
+		newW := world.World{
 			WorldMeta:  cp,
 			Triggers:   []world.Trigger{},
 			Lorebook:   world.Lorebook{CharacterModes: []world.CharacterLoadRule{}, Entries: []world.LoreEntry{}},
 			Objectives: []world.Objective{},
 		}
+		add := worldBytes(newW)
+		if err := s.checkLimitLocked(add); err != nil {
+			return false, err
+		}
+		s.worlds[cp.Key] = newW
+		s.worldsBytes += add
 		return true, nil
 	})
 }
@@ -118,9 +124,15 @@ func (s *memStore) SaveWorld(_ context.Context, meta world.WorldMeta) error {
 			return false, fmt.Errorf("%w: world %q", errtext.ErrKeyReserved, cp.Key)
 		}
 		if cur, ok := s.worlds[cp.Key]; ok {
+			oldBytes := worldBytes(cur)
 			oldRefs := world.UploadedImageRefs(cur)
 			cur.WorldMeta = cp
+			newBytes := worldBytes(cur)
+			if err := s.checkLimitLocked(newBytes - oldBytes); err != nil {
+				return false, err
+			}
 			s.worlds[cp.Key] = cur
+			s.worldsBytes += newBytes - oldBytes
 			s.gcImagesLocked(oldRefs)
 			return true, nil
 		}
@@ -135,7 +147,12 @@ func (s *memStore) SaveWorld(_ context.Context, meta world.WorldMeta) error {
 			}
 		}
 		base.WorldMeta = cp
+		add := worldBytes(base)
+		if err := s.checkLimitLocked(add); err != nil {
+			return false, err
+		}
 		s.worlds[cp.Key] = base
+		s.worldsBytes += add
 		return true, nil
 	})
 }
@@ -150,7 +167,10 @@ func (s *memStore) SaveTriggers(_ context.Context, key ident.WorldKey, triggers 
 			return false, fmt.Errorf("%w: world %q", errtext.ErrKeyReserved, key)
 		}
 		cur, ok := s.worlds[key]
-		if !ok {
+		var oldBytes int64
+		if ok {
+			oldBytes = worldBytes(cur)
+		} else {
 			shipped, has := s.shippedWorlds[key]
 			if !has {
 				return false, &ports.ReadError{Record: failure.RecordWorld, Err: errtext.ErrNotFound}
@@ -158,7 +178,12 @@ func (s *memStore) SaveTriggers(_ context.Context, key ident.WorldKey, triggers 
 			cur = shipped.Clone()
 		}
 		cur.Triggers = cp
+		newBytes := worldBytes(cur)
+		if err := s.checkLimitLocked(newBytes - oldBytes); err != nil {
+			return false, err
+		}
 		s.worlds[key] = cur
+		s.worldsBytes += newBytes - oldBytes
 		return true, nil
 	})
 }
@@ -213,13 +238,31 @@ func (s *memStore) ImportWorld(_ context.Context, imp ports.WorldImport) error {
 				return false, err
 			}
 		}
+		addBytes := worldBytes(wCopy)
+		for _, ch := range charsCopy {
+			addBytes += charBytes(ch)
+		}
+		for _, p := range persCopy {
+			addBytes += personaBytes(p)
+		}
+		for _, img := range imgsCopy {
+			if _, exists := s.images[img.Hash]; !exists {
+				addBytes += imageBytes(img)
+			}
+		}
+		if err := s.checkLimitLocked(addBytes); err != nil {
+			return false, err
+		}
 		s.putImportedImagesLocked(imgsCopy)
 		s.worlds[wCopy.Key] = wCopy
+		s.worldsBytes += worldBytes(wCopy)
 		for _, ch := range charsCopy {
 			s.chars[charKey{wCopy.Key, ch.ID}] = ch
+			s.charsBytes += charBytes(ch)
 		}
 		for _, p := range persCopy {
 			s.personas[p.Key] = p
+			s.personasBytes += personaBytes(p)
 		}
 		return true, nil
 	})
@@ -236,16 +279,19 @@ func (s *memStore) DeleteWorld(_ context.Context, key ident.WorldKey) error {
 		var refs []string
 		if w, ok := s.worlds[key]; ok {
 			refs = append(refs, world.UploadedImageRefs(w)...)
+			s.worldsBytes -= worldBytes(w)
 		}
 		for ck, ch := range s.chars {
 			if ck.world == key {
 				refs = append(refs, cardRefs(ch.CardSheet)...)
+				s.charsBytes -= charBytes(ch)
 				delete(s.chars, ck)
 			}
 		}
 		for pk, p := range s.personas {
 			if p.WorldKey == key {
 				refs = append(refs, cardRefs(p.CardSheet)...)
+				s.personasBytes -= personaBytes(p)
 				delete(s.personas, pk)
 			}
 		}
@@ -324,7 +370,16 @@ func (s *memStore) SaveCharacter(_ context.Context, ch world.Character) error {
 		}
 		ck := charKey{cp.WorldKey, cp.ID}
 		old, had := s.chars[ck]
+		var oldBytes int64
+		if had {
+			oldBytes = charBytes(old)
+		}
+		newBytes := charBytes(cp)
+		if err := s.checkLimitLocked(newBytes - oldBytes); err != nil {
+			return false, err
+		}
 		s.chars[ck] = cp
+		s.charsBytes += newBytes - oldBytes
 		if had {
 			s.gcImagesLocked(cardRefs(old.CardSheet))
 		}
@@ -346,6 +401,7 @@ func (s *memStore) DeleteCharacter(_ context.Context, wk ident.WorldKey, id iden
 			s.tombstones[tombKey{"character", string(wk), string(id)}] = true
 		}
 		if had {
+			s.charsBytes -= charBytes(old)
 			s.gcImagesLocked(cardRefs(old.CardSheet))
 		}
 		return true, nil
@@ -392,7 +448,16 @@ func (s *memStore) SavePersona(_ context.Context, p world.Persona) error {
 			return false, err
 		}
 		old, had := s.personas[cp.Key]
+		var oldBytes int64
+		if had {
+			oldBytes = personaBytes(old)
+		}
+		newBytes := personaBytes(cp)
+		if err := s.checkLimitLocked(newBytes - oldBytes); err != nil {
+			return false, err
+		}
 		s.personas[cp.Key] = cp
+		s.personasBytes += newBytes - oldBytes
 		if had {
 			s.gcImagesLocked(cardRefs(old.CardSheet))
 		}
@@ -416,6 +481,7 @@ func (s *memStore) DeletePersona(_ context.Context, key ident.PersonaKey) error 
 			s.tombstones[tombKey{"persona", "", string(key)}] = true
 		}
 		if had {
+			s.personasBytes -= personaBytes(old)
 			s.gcImagesLocked(cardRefs(old.CardSheet))
 		}
 		return true, nil
@@ -483,6 +549,7 @@ func (s *memStore) putImportedImagesLocked(imgs []world.Image) {
 		if _, ok := s.images[img.Hash]; !ok {
 			s.images[img.Hash] = img
 			s.imageOrder = append(s.imageOrder, img.Hash)
+			s.imagesBytes += imageBytes(img)
 		}
 	}
 }
@@ -577,6 +644,7 @@ func (s *memStore) SavePreset(_ context.Context, p preset.Preset) error {
 	cp := p.Clone()
 	cp.IsDefault = false
 	return s.write(func() (bool, error) {
+		var oldBytes int64
 		if existing, ok := s.presets[cp.ID]; ok {
 			if existing.Type != cp.Type {
 				return false, bad("cannot change preset type of %q from %s to %s", cp.ID, existing.Type, cp.Type)
@@ -584,11 +652,17 @@ func (s *memStore) SavePreset(_ context.Context, p preset.Preset) error {
 			if err := s.ensurePresetModesInUseAllowedLocked(cp); err != nil {
 				return false, err
 			}
+			oldBytes = presetBytes(existing)
 		}
 		if err := s.ensurePresetNameAvailableLocked(cp); err != nil {
 			return false, err
 		}
+		newBytes := presetBytes(cp)
+		if err := s.checkLimitLocked(newBytes - oldBytes); err != nil {
+			return false, err
+		}
 		s.presets[cp.ID] = cp
+		s.presetsBytes += newBytes - oldBytes
 		return true, nil
 	})
 }
@@ -602,7 +676,8 @@ func (s *memStore) DeletePreset(_ context.Context, id ident.PresetID) error {
 		return fmt.Errorf("%w: Cannot delete default presets", errtext.ErrReadOnly)
 	}
 	return s.write(func() (bool, error) {
-		if _, ok := s.presets[id]; !ok {
+		existing, ok := s.presets[id]
+		if !ok {
 			return false, fmt.Errorf("%w: preset %q", errtext.ErrNotFound, id)
 		}
 		for _, b := range s.settings.ModeDefaults {
@@ -613,6 +688,7 @@ func (s *memStore) DeletePreset(_ context.Context, id ident.PresetID) error {
 		if count := s.games.CountGamesUsingPreset(id); count > 0 {
 			return false, &ports.PresetInUseError{GameCount: count}
 		}
+		s.presetsBytes -= presetBytes(existing)
 		delete(s.presets, id)
 		return true, nil
 	})
@@ -638,8 +714,13 @@ func (s *memStore) SaveSettings(_ context.Context, in settings.Settings) error {
 				return false, err
 			}
 		}
+		newBytes := settingsBytes(cp)
+		if err := s.checkLimitLocked(newBytes - s.settingsBytes); err != nil {
+			return false, err
+		}
 		s.settings = cp
 		s.hasSettings = true
+		s.settingsBytes = newBytes
 		return true, nil
 	})
 }
@@ -675,6 +756,7 @@ func (s *memStore) DeleteConnection(_ context.Context, id ident.ConnectionID) er
 			s.settings.Slots.Options = ""
 		}
 		s.settings.Connections = append(s.settings.Connections[:idx], s.settings.Connections[idx+1:]...)
+		s.settingsBytes = settingsBytes(s.settings)
 		return true, nil
 	})
 }
@@ -709,7 +791,21 @@ func (s *memStore) SetModeDefault(_ context.Context, mode world.NarratorMode, pr
 		default:
 			return false, bad("preset %q has unknown kind %q", presetID, p.Type)
 		}
+		prevBundle, hadPrev := s.settings.ModeDefaults[mode]
+		if s.settings.ModeDefaults == nil {
+			s.settings.ModeDefaults = map[world.NarratorMode]settings.ModePresetBundle{}
+		}
 		s.settings.ModeDefaults[mode] = b
+		newBytes := settingsBytes(s.settings)
+		if err := s.checkLimitLocked(newBytes - s.settingsBytes); err != nil {
+			if hadPrev {
+				s.settings.ModeDefaults[mode] = prevBundle
+			} else {
+				delete(s.settings.ModeDefaults, mode)
+			}
+			return false, err
+		}
+		s.settingsBytes = newBytes
 		return true, nil
 	})
 }
@@ -742,6 +838,9 @@ func (s *memStore) gcImagesLocked(refs []string) {
 		seen[ref] = true
 		if !s.imageReferencedLocked(ref) {
 			hash := strings.TrimPrefix(ref, world.UploadedImagePrefix)
+			if old, ok := s.images[hash]; ok {
+				s.imagesBytes -= imageBytes(old)
+			}
 			delete(s.images, hash)
 			if i := slices.Index(s.imageOrder, hash); i >= 0 {
 				s.imageOrder = slices.Delete(s.imageOrder, i, i+1)
@@ -778,8 +877,13 @@ func (s *memStore) PutImage(_ context.Context, img world.Image) error {
 		if _, exists := s.images[cp.Hash]; exists {
 			return false, nil
 		}
+		add := imageBytes(cp)
+		if err := s.checkLimitLocked(add); err != nil {
+			return false, err
+		}
 		s.images[cp.Hash] = cp
 		s.imageOrder = append(s.imageOrder, cp.Hash)
+		s.imagesBytes += add
 		return true, nil
 	})
 }
@@ -799,9 +903,11 @@ func (s *memStore) DeleteImage(_ context.Context, hash string) error {
 		if s.imageReferencedLocked(world.UploadedImagePrefix + hash) {
 			return false, nil
 		}
-		if _, exists := s.images[hash]; !exists {
+		old, exists := s.images[hash]
+		if !exists {
 			return false, nil
 		}
+		s.imagesBytes -= imageBytes(old)
 		delete(s.images, hash)
 		if i := slices.Index(s.imageOrder, hash); i >= 0 {
 			s.imageOrder = slices.Delete(s.imageOrder, i, i+1)

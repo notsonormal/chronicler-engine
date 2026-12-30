@@ -291,6 +291,13 @@ func (s *server) writeSettingsError(w http.ResponseWriter, method string, words 
 	prefix := strings.ToUpper(what[:1]) + what[1:]
 
 	switch {
+	case errors.Is(err, errtext.ErrStorageLimit):
+		status = http.StatusRequestEntityTooLarge
+		if rl := httpkit.RequestLogFor(w); rl != nil {
+			rl.Reason = "storage-limit"
+		}
+		msg := stripSentinel(err)
+		line1 = prefix + ": " + ensurePeriod(msg)
 	case errors.Is(err, errtext.ErrNotFound) && notFoundAs404:
 		status = http.StatusNotFound
 		msg := stripSentinel(err)
@@ -350,7 +357,7 @@ func settingsErrorReason(err error) string {
 
 func stripSentinel(err error) string {
 	msg := err.Error()
-	for _, sentinel := range []error{errtext.ErrInvalidInput, errtext.ErrDuplicateName, errtext.ErrKeyReserved, errtext.ErrInUse, errtext.ErrNotFound, errtext.ErrReadOnly, errtext.ErrPresetModeNotAllowed} {
+	for _, sentinel := range []error{errtext.ErrInvalidInput, errtext.ErrDuplicateName, errtext.ErrKeyReserved, errtext.ErrInUse, errtext.ErrNotFound, errtext.ErrReadOnly, errtext.ErrPresetModeNotAllowed, errtext.ErrStorageLimit} {
 		prefix := sentinel.Error() + ": "
 		if trimmed, ok := strings.CutPrefix(msg, prefix); ok {
 			return trimmed

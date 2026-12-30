@@ -100,6 +100,8 @@ const (
 	ReasonNoMessage Reason = "no-message"
 	// ReasonInvalid: 400, any other check that fails (R5a, R6, R17, R18, R20b, R23, R26).
 	ReasonInvalid Reason = "invalid"
+	// ReasonStorageLimit: 413, an in-memory visitor store hit its byte cap.
+	ReasonStorageLimit Reason = "storage-limit"
 	// ReasonFailed: 500, the request failed with its failure line (R27a, R37).
 	ReasonFailed Reason = "failed"
 )

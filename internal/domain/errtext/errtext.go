@@ -15,6 +15,7 @@ var (
 	ErrDuplicateName        = errors.New("name already exists")
 	ErrPresetModeNotAllowed = errors.New("preset does not allow this narrator mode")
 	ErrInvalidInput         = errors.New("invalid input")
+	ErrStorageLimit         = errors.New("in-memory storage limit reached")
 )
 
 // Error holds player-facing UI text formatted as capitalized sentences.

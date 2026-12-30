@@ -76,6 +76,7 @@ func TestParseServerFlagsConfigFileAndFlagOverrides(t *testing.T) {
 	overridden, _, err := parseServerFlags([]string{
 		"-config", cfgPath,
 		"-addr", "127.0.0.1:5000",
+		"-storage-mode", "browser",
 		"-data", "/override/data",
 		"-db", "/override/db.sqlite",
 		"-world", "",
@@ -86,6 +87,9 @@ func TestParseServerFlagsConfigFileAndFlagOverrides(t *testing.T) {
 	}
 	if overridden.Addr != "127.0.0.1:5000" {
 		t.Errorf("overridden Addr = %q", overridden.Addr)
+	}
+	if overridden.StorageMode != bootstrap.StorageBrowser {
+		t.Errorf("overridden StorageMode = %q, want %q", overridden.StorageMode, bootstrap.StorageBrowser)
 	}
 	if !slices.Equal(overridden.DataDirs, []string{"/override/data"}) {
 		t.Errorf("overridden DataDirs = %v", overridden.DataDirs)

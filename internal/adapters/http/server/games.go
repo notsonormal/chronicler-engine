@@ -10,6 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
@@ -79,6 +80,12 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		w.Header().Set(httpkit.GameAnswerHeader, id.String())
 		w.WriteHeader(http.StatusOK)
+	case errors.Is(err, errtext.ErrStorageLimit):
+		if rl := httpkit.RequestLogFor(w); rl != nil {
+			rl.Reason = "storage-limit"
+		}
+		s.Ledger.WriteRejected(http.StatusRequestEntityTooLarge)
+		httpkit.Fragment(w, http.StatusRequestEntityTooLarge, gameNotStarted, ensurePeriod(stripSentinel(err)))
 	case errors.As(err, &invalid):
 		if rl := httpkit.RequestLogFor(w); rl != nil {
 			rl.Reason = "invalid"

@@ -172,26 +172,10 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			}
 		}
 
-		// All checks passed; commit mutations to memory.
-		s.putImportedImagesLocked(imgsCopy)
-		if !imp.ReuseWorld {
-			s.worlds[wCopy.Key] = wCopy
-			for _, ch := range charsCopy {
-				s.chars[charKey{wCopy.Key, ch.ID}] = ch
-			}
-			for _, p := range persCopy {
-				s.personas[p.Key] = p
-			}
-		}
-		if freePersonaCopy != nil {
-			s.personas[freePersonaCopy.Key] = *freePersonaCopy
-		}
-		for _, pr := range presetsCopy {
-			s.presets[pr.ID] = pr
-		}
-
-		s.games.Seqs.Game++
-		gid = s.games.Seqs.Game
+		// All checks passed; build the gameRec and enforce the storage limit before mutating state.
+		nextSeqs := s.games.Seqs
+		nextSeqs.Game++
+		gid = nextSeqs.Game
 		g := cloneGame(imp.Game)
 		g.ID = gid
 		g.DisplayName = strings.TrimSpace(imp.Game.DisplayName)
@@ -209,8 +193,8 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 		msgIDMap := make(map[ident.MessageID]ident.MessageID, len(imp.Messages))
 		newMsgIDs := make([]ident.MessageID, len(imp.Messages))
 		for i, m := range imp.Messages {
-			s.games.Seqs.Msg++
-			newMsgIDs[i] = s.games.Seqs.Msg
+			nextSeqs.Msg++
+			newMsgIDs[i] = nextSeqs.Msg
 			msgIDMap[m.SourceID] = newMsgIDs[i]
 		}
 
@@ -234,17 +218,17 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 				if len(sw.RewriteChat) > 0 {
 					reqs := make([]story.RewriteRequest, len(sw.RewriteChat))
 					for ri, req := range sw.RewriteChat {
-						s.games.Seqs.Req++
-						reqID := s.games.Seqs.Req
+						nextSeqs.Req++
+						reqID := nextSeqs.Req
 						drafts := make([]story.Draft, len(req.Drafts))
 						for di, d := range req.Drafts {
-							s.games.Seqs.Draft++
+							nextSeqs.Draft++
 							dt := now
 							if !d.CreatedAt.IsZero() {
 								dt = normTime(d.CreatedAt)
 							}
 							drafts[di] = story.Draft{
-								ID:        s.games.Seqs.Draft,
+								ID:        nextSeqs.Draft,
 								Text:      d.Text,
 								Used:      d.Used,
 								CreatedAt: dt,
@@ -265,9 +249,9 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 
 				for _, rawMem := range sw.MemoryEntries {
 					me := ports.RemapMemoryEntry(rawMem, msgIDMap)
-					s.games.Seqs.Mem++
+					nextSeqs.Mem++
 					mems = append(mems, cloneMemoryEntry(story.MemoryEntry{
-						ID:               s.games.Seqs.Mem,
+						ID:               nextSeqs.Mem,
 						OwningMessageID:  newMsgID,
 						OwningSwipeIndex: swIdx,
 						FirstMessageID:   me.FirstMessageID,
@@ -283,7 +267,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 
 				for _, cc := range sw.CardChanges {
 					checked, _ := ports.RemapCardChange(cc.Change, msgIDMap).Checked(story.OriginMemoryWriter)
-					s.games.Seqs.Card++
+					nextSeqs.Card++
 					ct := now
 					if !cc.CreatedAt.IsZero() {
 						ct = normTime(cc.CreatedAt)
@@ -291,7 +275,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 					mid := newMsgID
 					si := swIdx
 					cards = append(cards, cloneCardChange(story.CardChange{
-						ID:               s.games.Seqs.Card,
+						ID:               nextSeqs.Card,
 						GameID:           gid,
 						OwningMessageID:  &mid,
 						OwningSwipeIndex: &si,
@@ -322,13 +306,13 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 
 		for _, cc := range imp.ManualChanges {
 			checked, _ := ports.RemapCardChange(cc.Change, msgIDMap).Checked(story.OriginPlayer)
-			s.games.Seqs.Card++
+			nextSeqs.Card++
 			ct := now
 			if !cc.CreatedAt.IsZero() {
 				ct = normTime(cc.CreatedAt)
 			}
 			cards = append(cards, cloneCardChange(story.CardChange{
-				ID:              s.games.Seqs.Card,
+				ID:              nextSeqs.Card,
 				GameID:          gid,
 				Origin:          checked.Origin,
 				SourceMessageID: checked.SourceMessageID,
@@ -345,7 +329,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			}))
 		}
 
-		s.games.Games[gid] = &gameRec{
+		rec := &gameRec{
 			Game:     g,
 			Dock:     cloneDock(imp.Dock),
 			Messages: msgs,
@@ -353,6 +337,56 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			Memories: mems,
 			Cards:    cards,
 		}
+		rec.bytes = gameRecBytes(rec)
+		addBytes := rec.bytes
+		for _, img := range imgsCopy {
+			if _, exists := s.images[img.Hash]; !exists {
+				addBytes += imageBytes(img)
+			}
+		}
+		if !imp.ReuseWorld {
+			addBytes += worldBytes(wCopy)
+			for _, ch := range charsCopy {
+				addBytes += charBytes(ch)
+			}
+			for _, p := range persCopy {
+				addBytes += personaBytes(p)
+			}
+		}
+		if freePersonaCopy != nil {
+			addBytes += personaBytes(*freePersonaCopy)
+		}
+		for _, pr := range presetsCopy {
+			addBytes += presetBytes(pr)
+		}
+		if err := s.checkLimitLocked(addBytes); err != nil {
+			return false, err
+		}
+
+		s.games.Seqs = nextSeqs
+		s.putImportedImagesLocked(imgsCopy)
+		if !imp.ReuseWorld {
+			s.worlds[wCopy.Key] = wCopy
+			s.worldsBytes += worldBytes(wCopy)
+			for _, ch := range charsCopy {
+				s.chars[charKey{wCopy.Key, ch.ID}] = ch
+				s.charsBytes += charBytes(ch)
+			}
+			for _, p := range persCopy {
+				s.personas[p.Key] = p
+				s.personasBytes += personaBytes(p)
+			}
+		}
+		if freePersonaCopy != nil {
+			s.personas[freePersonaCopy.Key] = *freePersonaCopy
+			s.personasBytes += personaBytes(*freePersonaCopy)
+		}
+		for _, pr := range presetsCopy {
+			s.presets[pr.ID] = pr
+			s.presetsBytes += presetBytes(pr)
+		}
+		s.games.Games[gid] = rec
+		s.gamesBytes += rec.bytes
 		s.games.ActiveID = gid
 		s.games.HasActive = true
 		return true, nil

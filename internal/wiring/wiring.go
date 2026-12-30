@@ -61,6 +61,10 @@ type Deps struct {
 	DataDirs []string
 	// StorePrompts controls whether prompt and reply bodies may be stored. Nil defaults to true.
 	StorePrompts *bool
+	// Optional shared Renderer; nil creates one from the cached template set.
+	Renderer *render.Renderer
+	// Optional shared Auth guard; nil creates one from Env("CHRONICLER_PASSWORD").
+	Auth *auth.Guard
 }
 
 type App struct {
@@ -153,15 +157,22 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	reader := views.NewReader(store, engine).
 		WithEnv(env).
 		WithForceStopStoringPrompts(forceStopStoringPrompts)
-	renderer, err := render.New()
-	if err != nil {
-		engine.Close()
-		return nil, err
+	renderer := deps.Renderer
+	if renderer == nil {
+		var err error
+		renderer, err = render.New()
+		if err != nil {
+			engine.Close()
+			return nil, err
+		}
 	}
-	guard := auth.New(auth.Config{
-		Password: env("CHRONICLER_PASSWORD"),
-		Clock:    clock.Now,
-	})
+	guard := deps.Auth
+	if guard == nil {
+		guard = auth.New(auth.Config{
+			Password: env("CHRONICLER_PASSWORD"),
+			Clock:    clock.Now,
+		})
+	}
 	handler := server.New(server.Deps{
 		Ledger:             ledger,
 		Games:              gameService,
