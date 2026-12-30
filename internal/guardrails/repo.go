@@ -6,8 +6,10 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -110,6 +112,67 @@ func (r Repo) Specs() (map[string]string, error) {
 		out[filepath.ToSlash(rel)] = string(text)
 	}
 	return out, nil
+}
+
+// localDirs hold what git does not track: tools and runs fill them.
+var localDirs = []string{".git", "node_modules", "tmp", "logs", "db", "test-results", "playwright-report", "__pycache__"}
+
+// Markdown reads every markdown file of the repo, without the private data whose name starts with
+// an underscore.
+func (r Repo) Markdown() (map[string]string, error) {
+	out := map[string]string{}
+	err := filepath.WalkDir(r.Root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(r.Root, path)
+		rel = filepath.ToSlash(rel)
+		private := strings.HasPrefix(rel, "data/") && strings.HasPrefix(d.Name(), "_")
+		if d.IsDir() {
+			if private || slices.Contains(localDirs, d.Name()) {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if private || !d.Type().IsRegular() || !strings.HasSuffix(path, ".md") {
+			return nil
+		}
+		text, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		out[rel] = string(text)
+		return nil
+	})
+	return out, err
+}
+
+// RouteDocs are the files whose HTTP routes must be real: the docs and the views of the diagrams.
+func (r Repo) RouteDocs() (map[string]string, error) {
+	out, err := r.Markdown()
+	if err != nil {
+		return nil, err
+	}
+	maps.DeleteFunc(out, func(path, _ string) bool { return !strings.HasPrefix(path, "docs/") })
+	views, err := filepath.Glob(filepath.Join(r.Root, "models", "diagrams", "*.view.mjs"))
+	if err != nil {
+		return nil, err
+	}
+	for _, view := range views {
+		text, err := os.ReadFile(view)
+		if err != nil {
+			return nil, err
+		}
+		rel, _ := filepath.Rel(r.Root, view)
+		out[filepath.ToSlash(rel)] = string(text)
+	}
+	return out, nil
+}
+
+// Exists answers for a path from the root, with slashes.
+func (r Repo) Exists(path string) bool {
+	_, err := os.Stat(filepath.Join(r.Root, filepath.FromSlash(path)))
+	return err == nil
 }
 
 func (r Repo) TestSources(goFiles []GoFile) (map[string]string, error) {

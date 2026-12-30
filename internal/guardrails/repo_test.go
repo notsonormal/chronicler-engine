@@ -128,6 +128,80 @@ func TestEverySpecScenarioIsCoveredOrSkippedWithAReason(t *testing.T) {
 	fail(t, slices.Concat(coverage.Problems, guardrails.CheckReferences(references, names)))
 }
 
+func TestTheDocsFollowTheRules(t *testing.T) {
+	t.Parallel()
+	repo, _ := repoFiles(t)
+	docs, err := repo.Markdown()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(docs) == 0 {
+		t.Fatal("no markdown files: the rules would check nothing")
+	}
+	fail(t, guardrails.CheckDocs(docs, repo.Exists))
+}
+
+// uncleanSpecs are the specs that do not hold to the grammar yet. The list only shrinks: a file
+// that becomes clean leaves it, and no file joins it. Delete it when it is empty.
+var uncleanSpecs = []string{
+	"docs/specs/actions.md",
+	"docs/specs/autoplay.md",
+	"docs/specs/browser_autoplay.md",
+	"docs/specs/browser_context.md",
+	"docs/specs/browser_dashboard.md",
+	"docs/specs/browser_game_characters.md",
+	"docs/specs/browser_llm_messages.md",
+	"docs/specs/browser_rewrite.md",
+	"docs/specs/browser_room.md",
+	"docs/specs/browser_screen.md",
+	"docs/specs/browser_storage.md",
+	"docs/specs/browser_story_history.md",
+	"docs/specs/browser_story_log.md",
+	"docs/specs/browser_visual_sidebar.md",
+	"docs/specs/changes.md",
+	"docs/specs/characters.md",
+	"docs/specs/context.md",
+	"docs/specs/context_sent.md",
+	"docs/specs/dashboard.md",
+	"docs/specs/failure_display.md",
+	"docs/specs/game_characters.md",
+	"docs/specs/games.md",
+	"docs/specs/llm_messages.md",
+	"docs/specs/objectives.md",
+	"docs/specs/options.md",
+	"docs/specs/personas.md",
+	"docs/specs/prompt_presets.md",
+	"docs/specs/reset.md",
+	"docs/specs/retrigger.md",
+	"docs/specs/rewrite.md",
+	"docs/specs/room.md",
+	"docs/specs/screen.md",
+	"docs/specs/settings.md",
+	"docs/specs/story_editor.md",
+	"docs/specs/story_history.md",
+	"docs/specs/story_log.md",
+	"docs/specs/story_memory.md",
+	"docs/specs/swipe_new.md",
+	"docs/specs/swipe_switch.md",
+	"docs/specs/triggers.md",
+	"docs/specs/visitor_storage.md",
+	"docs/specs/visitors.md",
+	"docs/specs/worlds.md",
+}
+
+func TestTheSpecsHoldScenariosAlone(t *testing.T) {
+	t.Parallel()
+	repo, _ := repoFiles(t)
+	specs, err := repo.Specs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(specs) == 0 {
+		t.Fatal("no spec files: docs/specs is empty or missing")
+	}
+	fail(t, guardrails.CheckSpecs(specs, uncleanSpecs))
+}
+
 func TestABrowserTestThatReadsLayoutRunsOnChromium(t *testing.T) {
 	t.Parallel()
 	repo, files := repoFiles(t)
