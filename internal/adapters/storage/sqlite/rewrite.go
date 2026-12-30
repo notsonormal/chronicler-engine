@@ -149,6 +149,10 @@ FROM swipes WHERE message_id=? AND idx=?`, n, text, msgID, prior)
 	if err != nil {
 		return 0, err
 	}
+	cuts, err := loadHistoryCuts(t.ctx, t.q, t.id, true)
+	if err != nil {
+		return 0, err
+	}
 	var priorEntries []story.MemoryEntry
 	for _, e := range entries {
 		if e.OwningMessageID == msgID && e.OwningSwipeIndex == prior {
@@ -162,7 +166,14 @@ FROM swipes WHERE message_id=? AND idx=?`, n, text, msgID, prior)
 			priorChanges = append(priorChanges, c)
 		}
 	}
+	var priorCuts []story.HistoryCutRecord
+	for _, h := range cuts {
+		if h.OwningMessageID == msgID && h.OwningSwipeIndex == prior {
+			priorCuts = append(priorCuts, h)
+		}
+	}
 	keptEntries, keptChanges := story.KeptByDraft(priorEntries, priorChanges, msgID)
+	keptCuts := story.KeptHistoryCutsByDraft(priorCuts, msgID)
 	if len(keptEntries) > 0 {
 		copies := make([]story.NewMemoryEntry, len(keptEntries))
 		for i, e := range keptEntries {
@@ -183,6 +194,16 @@ FROM swipes WHERE message_id=? AND idx=?`, n, text, msgID, prior)
 			Field: c.Field, PartnerKind: c.PartnerKind, PartnerID: c.PartnerID, PartnerName: c.PartnerName,
 			ReplacedText: c.ReplacedText, NewText: c.NewText,
 		}, c.Undone, c.CreatedAt); err != nil {
+			return 0, err
+		}
+	}
+	for _, h := range keptCuts {
+		if _, err := insertHistoryCut(t, msgID, n, story.NewHistoryCutRecord{
+			FirstLeftMessageID:  h.FirstLeftMessageID,
+			LastLeftMessageID:   h.LastLeftMessageID,
+			DroppedLoreIDs:      h.DroppedLoreIDs,
+			DroppedCharacterIDs: h.DroppedCharacterIDs,
+		}, h.CreatedAt); err != nil {
 			return 0, err
 		}
 	}
@@ -297,6 +318,50 @@ func (t *gtx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []s
 	ids := make([]ident.CardChangeID, 0, len(changes))
 	for _, c := range checked {
 		id, err := insertCard(t, msgID, swipeIndex, c, false, now)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	t.mark()
+	return ids, nil
+}
+
+func insertHistoryCut(t *gtx, owner ident.MessageID, swipe int, h story.NewHistoryCutRecord, now time.Time) (ident.HistoryCutID, error) {
+	lore, err := encodeJSON(toStrings(h.DroppedLoreIDs))
+	if err != nil {
+		return 0, err
+	}
+	chars, err := encodeJSON(toStrings(h.DroppedCharacterIDs))
+	if err != nil {
+		return 0, err
+	}
+	res, err := t.q.ExecContext(t.ctx, `INSERT INTO history_cuts(game_id,owning_message_id,owning_swipe_index,first_left_message_id,last_left_message_id,dropped_lore_ids,dropped_character_ids,created_at)
+VALUES(?,?,?,?,?,?,?,?)`, t.id, int64(owner), swipe, h.FirstLeftMessageID, h.LastLeftMessageID, lore, chars, formatTime(now))
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.LastInsertId()
+	return ident.HistoryCutID(n), err
+}
+
+func (t *gtx) SaveHistoryCuts(msgID ident.MessageID, swipeIndex int, cuts []story.NewHistoryCutRecord) ([]ident.HistoryCutID, error) {
+	if err := t.swipeExists(msgID, swipeIndex); err != nil {
+		return nil, err
+	}
+	if len(cuts) == 0 {
+		t.mark()
+		return nil, nil
+	}
+	for _, c := range cuts {
+		if err := c.Validate(); err != nil {
+			return nil, bad("%v", err)
+		}
+	}
+	now := t.db.now()
+	ids := make([]ident.HistoryCutID, 0, len(cuts))
+	for _, c := range cuts {
+		id, err := insertHistoryCut(t, msgID, swipeIndex, c, now)
 		if err != nil {
 			return nil, err
 		}

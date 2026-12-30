@@ -336,6 +336,10 @@ func (p *playStore) StoryWindow(ctx context.Context, id ident.GameID, query port
 	return gameView(ctx, p, id, func(q queryer) (ports.StoryWindow, error) { return loadStoryWindow(ctx, q, id, query) })
 }
 
+func (p *playStore) StoryOutline(ctx context.Context, id ident.GameID) ([]story.OutlineRow, error) {
+	return gameView(ctx, p, id, func(q queryer) ([]story.OutlineRow, error) { return loadStoryOutline(ctx, q, id) })
+}
+
 func (p *playStore) ActiveSwipeStates(ctx context.Context, id ident.GameID) ([]story.SwipeState, error) {
 	return gameView(ctx, p, id, func(q queryer) ([]story.SwipeState, error) { return loadActiveSwipeStates(ctx, q, id) })
 }
@@ -354,6 +358,10 @@ func (p *playStore) MemoryEntries(ctx context.Context, id ident.GameID) ([]story
 
 func (p *playStore) CardChanges(ctx context.Context, id ident.GameID) ([]story.CardChange, error) {
 	return gameView(ctx, p, id, func(q queryer) ([]story.CardChange, error) { return loadCards(ctx, q, id, true) })
+}
+
+func (p *playStore) HistoryCuts(ctx context.Context, id ident.GameID) ([]story.HistoryCutRecord, error) {
+	return gameView(ctx, p, id, func(q queryer) ([]story.HistoryCutRecord, error) { return loadHistoryCuts(ctx, q, id, true) })
 }
 
 func (p *playStore) PlayerChanges(ctx context.Context, id ident.GameID) ([]story.PlayerChange, error) {

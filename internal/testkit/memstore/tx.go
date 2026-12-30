@@ -34,6 +34,9 @@ func (t *playTx) RewriteChats() (map[ident.MessageID]story.RewriteChat, error) {
 }
 func (t *playTx) MemoryEntries() ([]story.MemoryEntry, error) { return t.game.activeMemories(), nil }
 func (t *playTx) CardChanges() ([]story.CardChange, error)    { return t.game.activeCards(), nil }
+func (t *playTx) HistoryCuts() ([]story.HistoryCutRecord, error) {
+	return t.game.activeHistoryCuts(), nil
+}
 func (t *playTx) PlayerChanges() ([]story.PlayerChange, error) {
 	return t.game.playerChangesCopy(), nil
 }
@@ -227,6 +230,14 @@ func (t *playTx) DeleteLast() error {
 	}
 	clear(t.game.Cards[len(keptCards):])
 	t.game.Cards = keptCards
+	keptCuts := t.game.HistoryCuts[:0]
+	for _, h := range t.game.HistoryCuts {
+		if h.OwningMessageID != lastID {
+			keptCuts = append(keptCuts, h)
+		}
+	}
+	clear(t.game.HistoryCuts[len(keptCuts):])
+	t.game.HistoryCuts = keptCuts
 	t.game.Dock = story.Dock{}
 	t.game.Game.Failure = nil
 	t.game.Game.UpdatedAt = t.engine.Now()
@@ -407,7 +418,14 @@ func (t *playTx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, er
 			priorChanges = append(priorChanges, c)
 		}
 	}
+	var priorCuts []story.HistoryCutRecord
+	for _, h := range t.game.HistoryCuts {
+		if h.OwningMessageID == msgID && h.OwningSwipeIndex == prior {
+			priorCuts = append(priorCuts, h)
+		}
+	}
 	keptEntries, keptChanges := story.KeptByDraft(priorEntries, priorChanges, msgID)
+	keptCuts := story.KeptHistoryCutsByDraft(priorCuts, msgID)
 	for _, e := range keptEntries {
 		t.seqs.Mem++
 		cp := cloneMemoryEntry(e)
@@ -422,6 +440,13 @@ func (t *playTx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, er
 		swIdx := next
 		cp.OwningSwipeIndex = &swIdx
 		t.game.Cards = append(t.game.Cards, cp)
+	}
+	for _, h := range keptCuts {
+		t.seqs.HistoryCut++
+		cp := cloneHistoryCutRecord(h)
+		cp.ID = t.seqs.HistoryCut
+		cp.OwningSwipeIndex = next
+		t.game.HistoryCuts = append(t.game.HistoryCuts, cp)
 	}
 	m.ActiveSwipeIndex = next
 	if story.IsNarrationKind(m.Kind) {
@@ -529,6 +554,41 @@ func (t *playTx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes 
 	ids := make([]ident.CardChangeID, 0, len(changes))
 	for _, c := range checked {
 		ids = append(ids, t.appendCard(&msgID, swipeIndex, c, now))
+	}
+	t.mutated = true
+	return ids, nil
+}
+
+func (t *playTx) SaveHistoryCuts(msgID ident.MessageID, swipeIndex int, cuts []story.NewHistoryCutRecord) ([]ident.HistoryCutID, error) {
+	if err := t.swipeExists(msgID, swipeIndex); err != nil {
+		return nil, err
+	}
+	if len(cuts) == 0 {
+		t.mutated = true
+		return nil, nil
+	}
+	for _, c := range cuts {
+		if err := c.Validate(); err != nil {
+			return nil, bad("%v", err)
+		}
+	}
+	now := t.engine.Now()
+	ids := make([]ident.HistoryCutID, 0, len(cuts))
+	for _, c := range cuts {
+		t.seqs.HistoryCut++
+		id := t.seqs.HistoryCut
+		t.game.HistoryCuts = append(t.game.HistoryCuts, story.HistoryCutRecord{
+			ID:                  id,
+			GameID:              t.id,
+			OwningMessageID:     msgID,
+			OwningSwipeIndex:    swipeIndex,
+			FirstLeftMessageID:  c.FirstLeftMessageID,
+			LastLeftMessageID:   c.LastLeftMessageID,
+			DroppedLoreIDs:      cloneSliceOrNil(c.DroppedLoreIDs),
+			DroppedCharacterIDs: cloneSliceOrNil(c.DroppedCharacterIDs),
+			CreatedAt:           now,
+		})
+		ids = append(ids, id)
 	}
 	t.mutated = true
 	return ids, nil

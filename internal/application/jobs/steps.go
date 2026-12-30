@@ -209,7 +209,7 @@ func (e *Engine) memoryBefore(j *job) bool {
 					ok = false
 				}
 			}
-			if ok && writeRes.Chunk.LandAt == nil && (len(writeRes.Chunk.Entries) > 0 || len(writeRes.Chunk.CardChanges) > 0) {
+			if ok && writeRes.Chunk.LandAt == nil && (len(writeRes.Chunk.Entries) > 0 || len(writeRes.Chunk.CardChanges) > 0 || len(writeRes.Chunk.HistoryCuts) > 0) {
 				j.stagedMem = append(j.stagedMem, writeRes.Chunk)
 			}
 			if !ok {

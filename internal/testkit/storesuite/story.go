@@ -27,7 +27,7 @@ func storyGroup() group {
 			{Name: "rewrite_chat_per_swipe_and_remove", Covers: "S28", Run: testRewriteChatPerSwipeAndRemove},
 			{Name: "only_the_start_of_a_game_is_authored", Covers: "S26", Run: testAuthoredSwipes},
 			{Name: "start_premise_edit_switch_and_draft", Covers: "S26,S27,S28", Run: testStartPremiseStorage},
-			{Name: "story_window_and_active_swipe_states_parity", Covers: "S26,S27", Run: testStoryWindowAndActiveSwipeStates},
+			{Name: "story_window_outline_and_active_swipe_states_parity", Covers: "S26,S27", Run: testStoryWindowAndActiveSwipeStates},
 		},
 	}
 }
@@ -510,6 +510,12 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 			}); e != nil {
 				return e
 			}
+			if _, e = tx.SaveHistoryCuts(msg2, 0, []story.NewHistoryCutRecord{
+				{FirstLeftMessageID: msg1, LastLeftMessageID: msg1, DroppedLoreIDs: []ident.LoreKey{"kept-lore"}},
+				{FirstLeftMessageID: msg1, LastLeftMessageID: msg2, DroppedLoreIDs: []ident.LoreKey{"dropped-lore"}},
+			}); e != nil {
+				return e
+			}
 			earlyCCAt = env.Clock.Now()
 			ccIDs, e := tx.SaveCardChanges(msg2, 0, []story.NewCardChange{
 				{SourceMessageID: msg1, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "ally"},
@@ -632,6 +638,10 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 		ccs, _ := env.Store.CardChanges(ctx, gid)
 		if len(ccs) != 1 || ccs[0].NewText != "ally" || !ccs[0].Undone || ccs[0].OwningSwipeIndex == nil || *ccs[0].OwningSwipeIndex != 1 || !ccs[0].CreatedAt.Equal(earlyCCAt) {
 			t.Fatalf("UseDraft card changes = %+v (want Undone=true, CreatedAt %v)", ccs, earlyCCAt)
+		}
+		cuts, _ := env.Store.HistoryCuts(ctx, gid)
+		if len(cuts) != 1 || cuts[0].OwningSwipeIndex != 1 || !slices.Equal(cuts[0].DroppedLoreIDs, []ident.LoreKey{"kept-lore"}) || !cuts[0].CreatedAt.Equal(earlyCCAt) {
+			t.Fatalf("UseDraft history cuts = %+v (want kept-lore on swipe 1, CreatedAt %v)", cuts, earlyCCAt)
 		}
 		dock, _ := env.Store.Dock(ctx, gid)
 		if len(dock.Offered) != 0 {
@@ -827,6 +837,8 @@ func testStoryWindowAndActiveSwipeStates(t *testing.T, design memstore.Design) {
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
 		_, err := env.Store.StoryWindow(ctx, 99999, ports.StoryWindowQuery{Limit: 10})
 		memstore.WantReadErr(t, "StoryWindow missing game", err, failure.RecordGame, errtext.ErrNotFound)
+		_, err = env.Store.StoryOutline(ctx, 99999)
+		memstore.WantReadErr(t, "StoryOutline missing game", err, failure.RecordGame, errtext.ErrNotFound)
 		_, err = env.Store.ActiveSwipeStates(ctx, 99999)
 		memstore.WantReadErr(t, "ActiveSwipeStates missing game", err, failure.RecordGame, errtext.ErrNotFound)
 
@@ -926,11 +938,25 @@ func testStoryWindowAndActiveSwipeStates(t *testing.T, design memstore.Design) {
 		states, err := env.Store.ActiveSwipeStates(ctx, gid)
 		memstore.WantOK(t, "ActiveSwipeStates", err)
 		wantStates := make([]story.SwipeState, len(full))
+		wantOutline := make([]story.OutlineRow, len(full))
 		for i, m := range full {
-			wantStates[i] = m.Swipes[m.ActiveSwipeIndex].State
+			sw := m.Swipes[m.ActiveSwipeIndex]
+			wantStates[i] = sw.State
+			wantOutline[i] = story.OutlineRow{
+				ID:               m.ID,
+				Kind:             m.Kind,
+				ActiveSwipeIndex: m.ActiveSwipeIndex,
+				EventRecord:      sw.EventRecord,
+				State:            sw.State,
+			}
 		}
 		if !reflect.DeepEqual(states, wantStates) {
 			t.Fatalf("ActiveSwipeStates mismatch with Story()")
+		}
+		outline, err := env.Store.StoryOutline(ctx, gid)
+		memstore.WantOK(t, "StoryOutline", err)
+		if !reflect.DeepEqual(outline, wantOutline) {
+			t.Fatalf("StoryOutline mismatch with Story()")
 		}
 	})
 }

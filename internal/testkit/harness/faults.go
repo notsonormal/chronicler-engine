@@ -202,6 +202,16 @@ func (s faultyStore) StoryWindow(ctx context.Context, id ident.GameID, query por
 	return s.Store.StoryWindow(ctx, id, query)
 }
 
+func (s faultyStore) StoryOutline(ctx context.Context, id ident.GameID) ([]story.OutlineRow, error) {
+	if err := s.f.check("Story"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	if err := s.f.check("StoryOutline"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return s.Store.StoryOutline(ctx, id)
+}
+
 func (s faultyStore) ActiveSwipeStates(ctx context.Context, id ident.GameID) ([]story.SwipeState, error) {
 	if err := s.f.check("Story"); err != nil {
 		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
@@ -238,6 +248,13 @@ func (s faultyStore) CardChanges(ctx context.Context, id ident.GameID) ([]story.
 		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
 	}
 	return s.Store.CardChanges(ctx, id)
+}
+
+func (s faultyStore) HistoryCuts(ctx context.Context, id ident.GameID) ([]story.HistoryCutRecord, error) {
+	if err := s.f.check("HistoryCuts"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return s.Store.HistoryCuts(ctx, id)
 }
 
 func (s faultyStore) PlayerChanges(ctx context.Context, id ident.GameID) ([]story.PlayerChange, error) {
@@ -397,6 +414,20 @@ func (t faultyTx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes
 		return nil, err
 	}
 	return t.GameTx.SaveCardChanges(msgID, swipeIndex, changes)
+}
+
+func (t faultyTx) SaveHistoryCuts(msgID ident.MessageID, swipeIndex int, cuts []story.NewHistoryCutRecord) ([]ident.HistoryCutID, error) {
+	if err := t.f.check("SaveHistoryCuts"); err != nil {
+		return nil, err
+	}
+	return t.GameTx.SaveHistoryCuts(msgID, swipeIndex, cuts)
+}
+
+func (t faultyTx) HistoryCuts() ([]story.HistoryCutRecord, error) {
+	if err := t.f.check("TxHistoryCuts"); err != nil {
+		return nil, err
+	}
+	return t.GameTx.HistoryCuts()
 }
 
 func (t faultyTx) CardChanges() ([]story.CardChange, error) {

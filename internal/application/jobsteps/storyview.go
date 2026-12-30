@@ -6,7 +6,9 @@ import (
 	"fmt"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -188,7 +190,7 @@ func (b *Steps) collectPrompt(ctx context.Context, call jobspec.Call) (callPromp
 		mem = memoryEntriesBefore(mem, before)
 		cards = cardChangesBefore(cards, before)
 	}
-	stagedEntries, stagedChanges := flattenStagedMemory(call.StagedMemory)
+	stagedEntries, stagedChanges, _ := flattenStagedMemory(call.StagedMemory)
 	rows := story.Rows(msgs)
 	narration := storyView{
 		world: w, persona: persona, settings: call.Settings, room: room, state: spec.state,
@@ -215,4 +217,100 @@ func (p callPrompt) reserve(call jobspec.Call) (prompt.ReservedCut, jobspec.CutF
 		floor = cutFloorOf(reserved.Cut().KeptFrom(), p.spec.history, p.spec.savedCount, hasPendingInput)
 	}
 	return reserved, floor
+}
+
+// HistoryStartMessageID returns the first Message still in the narrator's current History space,
+// or nil when the whole story fits or the narrator cannot be planned (missing preset,
+// Connection, or Room).
+func (b *Steps) HistoryStartMessageID(ctx context.Context, gid ident.GameID) (*ident.MessageID, error) {
+	g, err := b.store.Game(ctx, gid)
+	if errors.Is(err, errtext.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := b.store.Settings(ctx)
+	if errors.Is(err, errtext.ErrNotFound) || errors.Is(err, ports.ErrMissingSettings) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	conn, ok := cfg.SlotConnection(preset.System)
+	if !ok {
+		return nil, nil
+	}
+	chosen, err := b.store.Preset(ctx, g.Settings.Presets.System)
+	if errors.Is(err, errtext.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	w, err := loadWorld(ctx, b.store, g.WorldKey)
+	if errors.Is(err, errtext.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	persona, err := loadPersona(ctx, b.store, g.PersonaKey)
+	if errors.Is(err, errtext.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	msgs, err := b.store.Story(ctx, gid)
+	if errors.Is(err, errtext.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(msgs) == 0 {
+		return nil, nil
+	}
+	state, ok := activeSwipeState(msgs[len(msgs)-1])
+	if !ok {
+		return nil, nil
+	}
+	room, ok := state.Room(w.Map)
+	if !ok {
+		return nil, nil
+	}
+	mem, err := b.store.MemoryEntries(ctx, gid)
+	if err != nil {
+		return nil, err
+	}
+	cards, err := b.store.CardChanges(ctx, gid)
+	if err != nil {
+		return nil, err
+	}
+	players, err := b.store.PlayerChanges(ctx, gid)
+	if err != nil {
+		return nil, err
+	}
+	rows := story.Rows(msgs)
+	narration := storyView{
+		world:        w,
+		persona:      persona,
+		settings:     settingsSnapshotOf(g),
+		room:         room,
+		state:        state,
+		startPremise: openingStartPremise(msgs),
+		history:      historyOf(rows),
+		memory:       mem,
+		cards:        cards,
+		players:      players,
+	}.narration()
+	narration.Preset = chosen
+	reserved := prompt.ReserveCut(narration, prompt.BudgetOf(conn))
+	keptFrom := reserved.Cut().KeptFrom()
+	if keptFrom <= 0 || keptFrom >= len(rows) {
+		return nil, nil
+	}
+	id := rows[keptFrom].ID
+	return &id, nil
 }

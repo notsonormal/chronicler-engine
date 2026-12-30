@@ -132,6 +132,45 @@ type NewMemoryEntry struct {
 	Position       int
 }
 
+// HistoryCutRecord stores the Message range that left History space and the keyed Lore entries
+// and Characters that dropped out during one Story memory write, owned by a Swipe.
+type HistoryCutRecord struct {
+	ID                  ident.HistoryCutID
+	GameID              ident.GameID
+	OwningMessageID     ident.MessageID
+	OwningSwipeIndex    int
+	FirstLeftMessageID  ident.MessageID
+	LastLeftMessageID   ident.MessageID
+	DroppedLoreIDs      []ident.LoreKey
+	DroppedCharacterIDs []ident.CharacterID
+	CreatedAt           time.Time
+}
+
+type NewHistoryCutRecord struct {
+	FirstLeftMessageID  ident.MessageID
+	LastLeftMessageID   ident.MessageID
+	DroppedLoreIDs      []ident.LoreKey
+	DroppedCharacterIDs []ident.CharacterID
+}
+
+func (c NewHistoryCutRecord) Validate() error {
+	return checkHistoryCut(c.FirstLeftMessageID, c.LastLeftMessageID)
+}
+
+func (c HistoryCutRecord) Validate() error {
+	return checkHistoryCut(c.FirstLeftMessageID, c.LastLeftMessageID)
+}
+
+func checkHistoryCut(first, last ident.MessageID) error {
+	if first <= 0 {
+		return fmt.Errorf("history cut requires positive first_left_message_id, got %d", first)
+	}
+	if last < first {
+		return fmt.Errorf("history cut last_left_message_id %d precedes first_left_message_id %d", last, first)
+	}
+	return nil
+}
+
 // CardChange records one lasting edit written by the story memory writer, owned by a Swipe.
 type CardChange struct {
 	ID               ident.CardChangeID

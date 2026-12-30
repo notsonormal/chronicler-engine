@@ -78,6 +78,8 @@ type GameTx interface {
 	MemoryEntries() ([]story.MemoryEntry, error)
 	// CardChanges reads all Card changes owned by the active Swipes of the Game's Messages.
 	CardChanges() ([]story.CardChange, error)
+	// HistoryCuts reads all History-cut records owned by the active Swipes of the Game's Messages.
+	HistoryCuts() ([]story.HistoryCutRecord, error)
 	// PlayerChanges reads all Player changes of the Game.
 	PlayerChanges() ([]story.PlayerChange, error)
 
@@ -134,6 +136,7 @@ type GameTx interface {
 	// Memory entries are immutable.
 	SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries []story.NewMemoryEntry) ([]ident.MemoryEntryID, error)
 	SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []story.NewCardChange) ([]ident.CardChangeID, error)
+	SaveHistoryCuts(msgID ident.MessageID, swipeIndex int, cuts []story.NewHistoryCutRecord) ([]ident.HistoryCutID, error)
 	// SetCardChangeUndone marks a Card change on an active Swipe as undone or restored.
 	SetCardChangeUndone(id ident.CardChangeID, undone bool) error
 	// SavePlayerChanges upserts one Player change per (card, field[, partner]) with CreatedAt = Clock().UTC().
@@ -191,6 +194,7 @@ type Store interface {
 
 	Story(ctx context.Context, id ident.GameID) ([]story.Message, error)
 	StoryWindow(ctx context.Context, id ident.GameID, query StoryWindowQuery) (StoryWindow, error)
+	StoryOutline(ctx context.Context, id ident.GameID) ([]story.OutlineRow, error)
 	ActiveSwipeStates(ctx context.Context, id ident.GameID) ([]story.SwipeState, error)
 	Dock(ctx context.Context, id ident.GameID) (story.Dock, error)
 	// RewriteChats reads the Rewrite chat of each Message's active Swipe. A Message whose active
@@ -198,6 +202,7 @@ type Store interface {
 	RewriteChats(ctx context.Context, id ident.GameID) (map[ident.MessageID]story.RewriteChat, error)
 	MemoryEntries(ctx context.Context, id ident.GameID) ([]story.MemoryEntry, error)
 	CardChanges(ctx context.Context, id ident.GameID) ([]story.CardChange, error)
+	HistoryCuts(ctx context.Context, id ident.GameID) ([]story.HistoryCutRecord, error)
 	PlayerChanges(ctx context.Context, id ident.GameID) ([]story.PlayerChange, error)
 
 	RecordCall(ctx context.Context, msg story.LLMMessage) (int64, error)
@@ -245,6 +250,8 @@ type GameRecords struct {
 	MemoryEntries []story.MemoryEntry
 	// CardChanges are those of every Swipe, by CreatedAt, then ID.
 	CardChanges []story.CardChange
+	// HistoryCuts are those of every Swipe, by owning Message, Swipe, then ID.
+	HistoryCuts []story.HistoryCutRecord
 	// PlayerChanges are those of the Game, by CreatedAt, then ID.
 	PlayerChanges []story.PlayerChange
 	// LLMMessages are by ID ascending.

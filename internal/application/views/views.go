@@ -37,6 +37,7 @@ type Reader struct {
 	store                   ports.Store
 	engine                  jobspec.Engine
 	env                     calls.Env
+	historySpace            HistorySpaceReader
 	forceStopStoringPrompts bool
 	snap                    *boundSnapshot
 }
@@ -51,6 +52,11 @@ func (r *Reader) WithEnv(env calls.Env) *Reader {
 	return r
 }
 
+func (r *Reader) WithHistorySpace(hs HistorySpaceReader) *Reader {
+	r.historySpace = hs
+	return r
+}
+
 func (r *Reader) WithForceStopStoringPrompts(forced bool) *Reader {
 	r.forceStopStoringPrompts = forced
 	return r
@@ -62,6 +68,7 @@ func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Rea
 		store:                   r.store,
 		engine:                  r.engine,
 		env:                     r.env,
+		historySpace:            r.historySpace,
 		forceStopStoringPrompts: r.forceStopStoringPrompts,
 		snap:                    &boundSnapshot{game: game, data: snap},
 	}

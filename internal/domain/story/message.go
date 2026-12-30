@@ -149,6 +149,16 @@ type Row struct {
 	ActiveSwipeIndex int
 }
 
+// OutlineRow carries one Message's story position, active Swipe state, and event metadata without
+// loading Swipe text.
+type OutlineRow struct {
+	ID               ident.MessageID
+	Kind             MessageKind
+	ActiveSwipeIndex int
+	EventRecord      *EventRecord
+	State            SwipeState
+}
+
 func Rows(msgs []Message) []Row {
 	rows := make([]Row, len(msgs))
 	for i, m := range msgs {

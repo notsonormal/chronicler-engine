@@ -300,6 +300,9 @@ func (d *diffRunner) step(idx int) {
 			if _, e := tx.SaveCardChanges(msgID, 0, []story.NewCardChange{{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "r"}}); e != nil {
 				return e
 			}
+			if _, e := tx.SaveHistoryCuts(msgID, 0, []story.NewHistoryCutRecord{{FirstLeftMessageID: msgID, LastLeftMessageID: msgID, DroppedLoreIDs: []ident.LoreKey{"l"}}}); e != nil {
+				return e
+			}
 			return tx.SavePlayerChanges(story.NewPlayerChange{TargetKind: story.CardPersona, Field: story.FieldSecrets, NewText: "s"})
 		})
 	case 15:
@@ -481,6 +484,14 @@ func (d *diffRunner) assertFullParity(label string) {
 			recS, errS := d.sq.GameRecords(d.ctx, id)
 			recM, errM := d.mem.GameRecords(d.ctx, id)
 			d.assertEqualRead(fmt.Sprintf("%s.GameRecords(%d)", label, id), recS, errS, recM, errM)
+
+			outS, errOS := d.sq.StoryOutline(d.ctx, id)
+			outM, errOM := d.mem.StoryOutline(d.ctx, id)
+			d.assertEqualRead(fmt.Sprintf("%s.StoryOutline(%d)", label, id), outS, errOS, outM, errOM)
+
+			hcS, errHS := d.sq.HistoryCuts(d.ctx, id)
+			hcM, errHM := d.mem.HistoryCuts(d.ctx, id)
+			d.assertEqualRead(fmt.Sprintf("%s.HistoryCuts(%d)", label, id), hcS, errHS, hcM, errHM)
 		}
 	}
 }

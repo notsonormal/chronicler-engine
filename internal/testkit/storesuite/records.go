@@ -67,6 +67,14 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 			_, e := tx.SaveCardChanges(msg2, 9, nil)
 			return e
 		}), errtext.ErrNotFound)
+		memstore.WantErr(t, "SaveHistoryCuts bad swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.SaveHistoryCuts(msg2, 9, nil)
+			return e
+		}), errtext.ErrNotFound)
+		memstore.WantErr(t, "SaveHistoryCuts invalid range", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.SaveHistoryCuts(msg2, 1, []story.NewHistoryCutRecord{{FirstLeftMessageID: msg2, LastLeftMessageID: msg1}})
+			return e
+		}), errtext.ErrInvalidInput)
 		memstore.WantOK(t, "empty slices valid target", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			m, e := tx.SaveMemoryEntries(msg2, 1, nil)
 			if e != nil {
@@ -81,6 +89,13 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 			}
 			if c != nil {
 				return fmt.Errorf("empty card changes = %v, want nil", c)
+			}
+			h, e := tx.SaveHistoryCuts(msg2, 1, nil)
+			if e != nil {
+				return e
+			}
+			if h != nil {
+				return fmt.Errorf("empty history cuts = %v, want nil", h)
 			}
 			return nil
 		}))
@@ -100,6 +115,18 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 				return e
 			}
 			if _, e := tx.SaveCardChanges(msg2, 0, []story.NewCardChange{{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "inactive"}}); e != nil {
+				return e
+			}
+			if _, e := tx.SaveHistoryCuts(msg2, 0, []story.NewHistoryCutRecord{{FirstLeftMessageID: msg1, LastLeftMessageID: msg1, DroppedLoreIDs: []ident.LoreKey{"hidden"}}}); e != nil {
+				return e
+			}
+			if _, e := tx.SaveHistoryCuts(msg2, 1, []story.NewHistoryCutRecord{{
+				FirstLeftMessageID: msg1, LastLeftMessageID: msg2,
+				DroppedLoreIDs: []ident.LoreKey{"vault"}, DroppedCharacterIDs: []ident.CharacterID{"aria"},
+			}}); e != nil {
+				return e
+			}
+			if _, e := tx.SaveHistoryCuts(msg1, 1, []story.NewHistoryCutRecord{{FirstLeftMessageID: msg1, LastLeftMessageID: msg1}}); e != nil {
 				return e
 			}
 			ids, e := tx.SaveCardChanges(msg2, 1, []story.NewCardChange{{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "active-sw"}})
@@ -129,6 +156,13 @@ func testMemoryAndCardChanges(t *testing.T, design memstore.Design) {
 		memstore.WantOK(t, "CardChanges", err)
 		if len(ccs) != 1 || ccs[0].Origin != story.OriginMemoryWriter || !ccs[0].Undone {
 			t.Fatalf("CardChanges = %+v", ccs)
+		}
+		cuts, err := env.Store.HistoryCuts(ctx, gid)
+		memstore.WantOK(t, "HistoryCuts", err)
+		if len(cuts) != 2 || cuts[0].OwningMessageID != msg1 || cuts[0].DroppedLoreIDs != nil ||
+			cuts[1].OwningMessageID != msg2 || !slices.Equal(cuts[1].DroppedLoreIDs, []ident.LoreKey{"vault"}) ||
+			!slices.Equal(cuts[1].DroppedCharacterIDs, []ident.CharacterID{"aria"}) {
+			t.Fatalf("HistoryCuts order/filter = %+v", cuts)
 		}
 		pcs, err := env.Store.PlayerChanges(ctx, gid)
 		memstore.WantOK(t, "PlayerChanges", err)

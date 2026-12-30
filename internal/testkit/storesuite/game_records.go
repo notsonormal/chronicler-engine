@@ -8,6 +8,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -43,6 +44,9 @@ func testGameRecords(t *testing.T, design memstore.Design) {
 		if len(rec.CardChanges) != 1 || rec.CardChanges[0].OwningMessageID == nil || !rec.CardChanges[0].Undone {
 			t.Errorf("CardChanges = %+v, want 1 undone swipe card change", rec.CardChanges)
 		}
+		if len(rec.HistoryCuts) != 1 || rec.HistoryCuts[0].OwningSwipeIndex != 1 {
+			t.Errorf("HistoryCuts = %+v, want 1 swipe 1 history cut", rec.HistoryCuts)
+		}
 		if len(rec.PlayerChanges) != 1 || rec.PlayerChanges[0].NewText != "player-cc" {
 			t.Errorf("PlayerChanges = %+v, want 1 player change", rec.PlayerChanges)
 		}
@@ -76,6 +80,7 @@ func assertRecordsAreCopies(t *testing.T, env *memstore.Env, want ports.GameReco
 	changed.Story[1].Swipes[0].State.CharactersPresent[0] = "changed"
 	changed.MemoryEntries[2].TookPart[0] = "changed"
 	*changed.CardChanges[0].OwningMessageID = 999
+	changed.HistoryCuts[0].DroppedLoreIDs[0] = "changed"
 	changed.PlayerChanges[0].NewText = "changed"
 	changed.LLMMessages[0].RawRequest[0] = 'x'
 	if got := read(); !reflect.DeepEqual(got, want) {
@@ -136,6 +141,11 @@ func fullGame(t *testing.T, env *memstore.Env) ports.GameRecords {
 		}
 		if _, e = tx.SaveMemoryEntries(ids[0], 0, []story.NewMemoryEntry{
 			{FirstMessageID: ids[0], LastMessageID: ids[0], WhatHappened: "saved last, first Swipe", Position: 1},
+		}); e != nil {
+			return e
+		}
+		if _, e = tx.SaveHistoryCuts(ids[0], 1, []story.NewHistoryCutRecord{
+			{FirstLeftMessageID: ids[0], LastLeftMessageID: ids[0], DroppedLoreIDs: []ident.LoreKey{"bell_lore"}, DroppedCharacterIDs: []ident.CharacterID{"aria"}},
 		}); e != nil {
 			return e
 		}

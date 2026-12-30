@@ -172,6 +172,12 @@ func (s *memStore) StoryWindow(_ context.Context, id ident.GameID, query ports.S
 	return s.games.StoryWindow(id, query)
 }
 
+func (s *memStore) StoryOutline(_ context.Context, id ident.GameID) ([]story.OutlineRow, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.games.StoryOutline(id)
+}
+
 func (s *memStore) ActiveSwipeStates(_ context.Context, id ident.GameID) ([]story.SwipeState, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -200,6 +206,12 @@ func (s *memStore) CardChanges(_ context.Context, id ident.GameID) ([]story.Card
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.games.CardChanges(id)
+}
+
+func (s *memStore) HistoryCuts(_ context.Context, id ident.GameID) ([]story.HistoryCutRecord, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.games.HistoryCuts(id)
 }
 
 func (s *memStore) PlayerChanges(_ context.Context, id ident.GameID) ([]story.PlayerChange, error) {

@@ -626,7 +626,7 @@ func (t *txAdapter) lastState() (story.SwipeState, error) {
 }
 
 func (t *txAdapter) SaveText(_ context.Context, _ jobspec.GameID, meta jobspec.WriteMeta, staged []jobspec.MemoryChunk, worldSnap any, entries ...jobspec.StoryEntry) ([]jobspec.MessageID, error) {
-	stagedEntries, stagedChanges := flattenStagedMemory(staged)
+	stagedEntries, stagedChanges, stagedCuts := flattenStagedMemory(staged)
 	priorMsgs, err := t.gtx.Story()
 	if err != nil {
 		return nil, err
@@ -690,13 +690,18 @@ func (t *txAdapter) SaveText(_ context.Context, _ jobspec.GameID, meta jobspec.W
 				return nil, err
 			}
 		}
+		if len(stagedCuts) > 0 {
+			if _, err := t.gtx.SaveHistoryCuts(lastID, 0, stagedCuts); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return ids, nil
 }
 
 func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, staged []jobspec.MemoryChunk, worldSnap any, text string) error {
 	mid := message
-	stagedEntries, stagedChanges := flattenStagedMemory(staged)
+	stagedEntries, stagedChanges, stagedCuts := flattenStagedMemory(staged)
 	msgs, err := t.gtx.Story()
 	if err != nil {
 		return err
@@ -748,6 +753,11 @@ func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspe
 	}
 	if len(stagedChanges) > 0 {
 		if _, err := t.gtx.SaveCardChanges(mid, newIdx, stagedChanges); err != nil {
+			return err
+		}
+	}
+	if len(stagedCuts) > 0 {
+		if _, err := t.gtx.SaveHistoryCuts(mid, newIdx, stagedCuts); err != nil {
 			return err
 		}
 	}
@@ -969,6 +979,30 @@ func (t *txAdapter) SaveMemory(_ context.Context, _ jobspec.GameID, _ string, ch
 	if len(uncoveredChanges) > 0 {
 		if _, err := t.gtx.SaveCardChanges(chunk.LandAt.Message, chunk.LandAt.SwipeIndex, uncoveredChanges); err != nil {
 			return err
+		}
+	}
+	if len(chunk.HistoryCuts) > 0 {
+		existingCuts, err := t.gtx.HistoryCuts()
+		if err != nil {
+			return err
+		}
+		var newCuts []story.NewHistoryCutRecord
+		for _, cut := range chunk.HistoryCuts {
+			overlaps := false
+			for _, ex := range existingCuts {
+				if ex.FirstLeftMessageID <= cut.LastLeftMessageID && ex.LastLeftMessageID >= cut.FirstLeftMessageID {
+					overlaps = true
+					break
+				}
+			}
+			if !overlaps {
+				newCuts = append(newCuts, cut)
+			}
+		}
+		if len(newCuts) > 0 {
+			if _, err := t.gtx.SaveHistoryCuts(chunk.LandAt.Message, chunk.LandAt.SwipeIndex, newCuts); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

@@ -30,6 +30,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/presets"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -90,6 +91,7 @@ type App struct {
 	Personas   *catalogue.Personas
 	Triggers   *catalogue.Triggers
 	Images     *catalogue.Images
+	Reader     *views.Reader
 	Engine     jobspec.Engine
 	Model      *mock.Model
 	Store      ports.Store
@@ -290,8 +292,8 @@ func (a *App) wire() {
 	if err != nil {
 		a.T.Fatal(err)
 	}
-	a.Ledger, a.Games, a.Settings, a.ConnTest, a.Presets, a.Worlds, a.Characters, a.Personas, a.Triggers, a.Images, a.Engine, a.obs, a.Handler =
-		wired.Ledger, wired.Games, wired.Settings, wired.ConnTest, wired.Presets, wired.Worlds, wired.Characters, wired.Personas, wired.Triggers, wired.Images, wired.Engine, obs, wired.Handler
+	a.Ledger, a.Games, a.Settings, a.ConnTest, a.Presets, a.Worlds, a.Characters, a.Personas, a.Triggers, a.Images, a.Reader, a.Engine, a.obs, a.Handler =
+		wired.Ledger, wired.Games, wired.Settings, wired.ConnTest, wired.Presets, wired.Worlds, wired.Characters, wired.Personas, wired.Triggers, wired.Images, wired.Reader, wired.Engine, obs, wired.Handler
 	a.addresses = pageaddr.New(wired.Handler.Routes)
 }
 
