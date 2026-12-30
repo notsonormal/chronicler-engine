@@ -147,4 +147,5 @@ Bundles are written under `tmp/release` by default.
 | [docs/reference/narration-system.md](docs/reference/narration-system.md) | Reference for Narration, Retry, Rewrite, Impersonate, and Guided Generation. |
 | [docs/reference/prompt-system.md](docs/reference/prompt-system.md) | Reference for prompt blocks by call, template variables, and presets. |
 | [AGENTS.md](AGENTS.md) | Repository workflow rules for agents. |
-| [CODING_STANDARDS.md](CODING_STANDARDS.md) | Coding, comment, review, test, and documentation standards. |
+| [DOCUMENTATION_STANDARDS.md](DOCUMENTATION_STANDARDS.md) | Documentation layers, writing rules, and the spec contract. |
+| [CODING_STANDARDS.md](CODING_STANDARDS.md) | Coding, comment, review, and test standards. |
