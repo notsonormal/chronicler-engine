@@ -45,6 +45,7 @@ type Reader struct {
 	worlds                  *catalogue.Worlds
 	historySpace            HistorySpaceReader
 	forceStopStoringPrompts bool
+	browserStorageMode      bool
 	snap                    *boundSnapshot
 }
 
@@ -74,6 +75,11 @@ func (r *Reader) WithForceStopStoringPrompts(forced bool) *Reader {
 	return r
 }
 
+func (r *Reader) WithBrowserStorageMode(enabled bool) *Reader {
+	r.browserStorageMode = enabled
+	return r
+}
+
 // Returns a new Reader copy so concurrent requests do not share snap.
 func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Reader {
 	return &Reader{
@@ -84,6 +90,7 @@ func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Rea
 		worlds:                  r.worlds,
 		historySpace:            r.historySpace,
 		forceStopStoringPrompts: r.forceStopStoringPrompts,
+		browserStorageMode:      r.browserStorageMode,
 		snap:                    &boundSnapshot{game: game, data: snap},
 	}
 }
@@ -172,7 +179,7 @@ type PendingInput struct {
 
 type StoryLog struct {
 	GameID           ident.GameID
-	WorldDescription string // Markdown source
+	WorldDescription string
 	CurrentRoomName  string
 	AllowRoomChange  bool
 	HasEarlier       bool

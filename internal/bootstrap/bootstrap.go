@@ -13,6 +13,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/assets"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/browserstorage"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/server"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/visitors"
@@ -26,6 +27,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
@@ -34,18 +36,15 @@ import (
 const DefaultVisitorMaxBytes int64 = 32 * 1024 * 1024
 
 type Config struct {
-	Addr string
-	// Empty defaults to SQLite.
-	StorageMode StorageMode
-	DataDirs    []string
-	DBPath      string
-	World       string
-	Persona     string
-	// Nil defaults to true.
+	Addr         string
+	StorageMode  StorageMode
+	DataDirs     []string
+	DBPath       string
+	World        string
+	Persona      string
 	StorePrompts *bool
-	// Nil reads the process environment.
-	Env calls.Env
-	// Empty uses default mock answers; non-empty also opens Run's test control listener.
+	Env          calls.Env
+	// Non-empty also opens Run's test control listener.
 	MockScript       string
 	Log              *slog.Logger
 	Observer         observe.Observer
@@ -250,6 +249,40 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		maxBytes = DefaultVisitorMaxBytes
 	}
 	forceStopPrompts := false
+	wireVisitor := func(store *memstore.Store, ledger *revision.Ledger, baseGen uint64, restored bool) (*wiring.App, *visitorSaveSession, visitors.Session, error) {
+		wired, err := wiring.Wire(store, wiring.Deps{
+			Ledger:             ledger,
+			Clock:              systemClock{},
+			Models:             models,
+			Env:                env,
+			Log:                log,
+			Observer:           cfg.Observer,
+			GameLifeObserver:   cfg.GameLifeObserver,
+			TextChecker:        checker,
+			Assets:             assets.Files,
+			DataDirs:           cfg.DataDirs,
+			StorePrompts:       &forceStopPrompts,
+			BrowserStorageMode: true,
+			Renderer:           renderer,
+		})
+		if err != nil {
+			return nil, nil, visitors.Session{}, err
+		}
+		saveSess := &visitorSaveSession{
+			store:    store,
+			ledger:   ledger,
+			baseGen:  baseGen,
+			restored: restored,
+		}
+		return wired, saveSess, visitors.Session{
+			Handler: wired.Handler,
+			Save:    saveSess,
+			Close: func() error {
+				wired.Engine.Close()
+				return store.Close()
+			},
+		}, nil
+	}
 
 	mgr, err := visitors.New(visitors.Config{
 		MaxVisitors: cfg.VisitorMaxVisitors,
@@ -258,59 +291,85 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		Log:         log,
 		Factory: func(ctx context.Context) (visitors.Session, error) {
 			ledger := revision.New(nil)
-			store, err := memstore.OpenWithConfig(memstore.Config{
+			store, err := memstore.OpenSnapshotStore(memstore.Config{
 				Options: ports.Options{
 					OnCommit:      ledger.BumpData,
 					OnStoryCommit: ledger.BumpStory,
 					Clock:         systemClock{}.Now,
 					Log:           log,
 				},
-				Shipped:  sharedShipped,
-				MaxBytes: maxBytes,
+				Shipped:                 sharedShipped,
+				MaxBytes:                maxBytes,
+				ForceStopStoringPrompts: true,
 			})
 			if err != nil {
 				return visitors.Session{}, err
 			}
-			wired, err := wiring.Wire(store, wiring.Deps{
-				Ledger:           ledger,
-				Clock:            systemClock{},
-				Models:           models,
-				Env:              env,
-				Log:              log,
-				Observer:         cfg.Observer,
-				GameLifeObserver: cfg.GameLifeObserver,
-				TextChecker:      checker,
-				Assets:           assets.Files,
-				DataDirs:         cfg.DataDirs,
-				StorePrompts:     &forceStopPrompts,
-				Renderer:         renderer,
-			})
+			wired, saveSess, sess, err := wireVisitor(store, ledger, 0, false)
 			if err != nil {
 				_ = store.Close()
 				return visitors.Session{}, err
 			}
 			if _, err := wired.Games.Boot(ctx, ident.WorldKey(cfg.World), ident.PersonaKey(cfg.Persona)); err != nil {
-				wired.Engine.Close()
-				_ = store.Close()
+				_ = sess.Close()
 				return visitors.Session{}, fmt.Errorf("boot the Game: %w", err)
 			}
-			return visitors.Session{
-				Handler: wired.Handler,
-				Close: func() error {
-					wired.Engine.Close()
-					return store.Close()
-				},
-			}, nil
+			saveSess.setBootVersion(store.DataVersion())
+			return sess, nil
 		},
 	})
 	if err != nil {
 		return nil, err
 	}
+
+	browserStorageHandler, err := browserstorage.New(browserstorage.Deps{
+		SchemaVersion: datafiles.BrowserStorageSchemaVersion,
+		Visitors:      mgr,
+		MaxBytes:      maxBytes,
+		Log:           log,
+		Restore: func(_ context.Context, generation uint64, req browserstorage.RestoreRequest) (visitors.Session, error) {
+			snap, err := decodeBrowserStorageSnapshot(req.State, req.Games, req.Images, len(shipped.DefaultSettings.Connections) > 0)
+			if err != nil {
+				return visitors.Session{}, err
+			}
+			ledger := revision.New(nil)
+			store, err := memstore.OpenFromSnapshot(memstore.Config{
+				Options: ports.Options{
+					OnCommit:      ledger.BumpData,
+					OnStoryCommit: ledger.BumpStory,
+					Clock:         systemClock{}.Now,
+					Log:           log,
+				},
+				Shipped:                 sharedShipped,
+				MaxBytes:                maxBytes,
+				ForceStopStoringPrompts: true,
+			}, snap)
+			if err != nil {
+				if errors.Is(err, ports.ErrUnknownImage) || errors.Is(err, ports.ErrPersonaMismatch) {
+					return visitors.Session{}, fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
+				}
+				return visitors.Session{}, err
+			}
+			_, saveSess, sess, err := wireVisitor(store, ledger, generation, true)
+			if err != nil {
+				_ = store.Close()
+				return visitors.Session{}, err
+			}
+			saveSess.setBootVersion(store.DataVersion())
+			return sess, nil
+		},
+	})
+	if err != nil {
+		_ = mgr.Close()
+		return nil, err
+	}
+
 	handler := server.NewStaticMiddleware(server.StaticDeps{
 		Renderer:           renderer,
 		Assets:             assets.Files,
 		DataDirs:           cfg.DataDirs,
 		ResolveStaticImage: datafiles.ResolveStaticImage,
+		BrowserStorage:     browserStorageHandler,
 		Log:                log,
 	}, mgr)
 	app := &App{

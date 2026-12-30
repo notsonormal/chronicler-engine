@@ -26,6 +26,8 @@ export interface EngineOptions {
   prepareData?: (dataDir: string) => void;
   /** Serves data/images/ themselves instead of the small copies of the run. */
   shippedImages?: boolean;
+  storageMode?: "sqlite" | "browser";
+  addr?: string;
 }
 
 export interface Engine {
@@ -74,8 +76,12 @@ export async function startEngine(script: Script = {}, opts: EngineOptions = {})
   const scriptPath = join(dir, "mock-script.json");
   writeFileSync(scriptPath, JSON.stringify(script));
 
+  const storageMode = opts.storageMode ?? "sqlite";
   const dbPath = join(dir, "chronicler.sqlite");
-  const args = ["-addr", "127.0.0.1:0", "-data", data, "-db", dbPath];
+  const args = ["-addr", opts.addr ?? "127.0.0.1:0", "-storage-mode", storageMode, "-data", data];
+  if (storageMode === "sqlite") {
+    args.push("-db", dbPath);
+  }
   // setpriv makes the kernel kill the engine when its worker dies. A killed worker runs no
   // teardown, and the engine would stay.
   const child = spawn(
@@ -124,6 +130,7 @@ export async function startEngine(script: Script = {}, opts: EngineOptions = {})
     throw error;
   }
   const holds = countHolds(script);
+  let stopped = false;
   return {
     url: `http://${addr}`,
     dbPath,
@@ -134,6 +141,8 @@ export async function startEngine(script: Script = {}, opts: EngineOptions = {})
       holds.set(kind, holds.get(kind)! - 1);
     },
     async stop() {
+      if (stopped) return;
+      stopped = true;
       await terminate(child, exited);
       rmSync(dir, { recursive: true, force: true });
       const left = [...holds].filter(([, count]) => count > 0).map(([kind, count]) => `${count} ${kind}`);

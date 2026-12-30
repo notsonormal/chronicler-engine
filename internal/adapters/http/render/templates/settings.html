@@ -3,6 +3,9 @@
 <button class="settings-subtab" role="tab" id="subtab-connections" aria-controls="settings-connections" aria-selected="true" data-keep="aria-selected">Connections<span class="subtab-marker-slot" id="subtab-connections-marker">{{if .Degraded}}<span class="subtab-degraded-marker" aria-hidden="true" title="A role is degraded (engine-wide role health)"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg></span>{{end}}</span></button>
 <button class="settings-subtab" role="tab" id="subtab-text-check" aria-controls="settings-text-check" aria-selected="false" data-keep="aria-selected">Text Check</button>
 <button class="settings-subtab" role="tab" id="subtab-prompt-storage" aria-controls="settings-prompt-storage" aria-selected="false" data-keep="aria-selected">Prompt Storage</button>
+{{if .BrowserStorageMode}}
+<button class="settings-subtab" role="tab" id="subtab-browser-storage" aria-controls="settings-browser-storage" aria-selected="false" data-keep="aria-selected">Browser Storage</button>
+{{end}}
 </div>
 <div class="settings-subtab-panel" id="settings-connections" role="tabpanel" aria-labelledby="subtab-connections" data-keep="hidden">
 {{range .MissingAPIKeyWarnings}}<p class="settings-key-warning">{{.Message}}</p>{{end}}
@@ -83,6 +86,30 @@
 {{end}}
 </div>
 </div>
+{{if .BrowserStorageMode}}
+<div class="settings-subtab-panel" id="settings-browser-storage" role="tabpanel" aria-labelledby="subtab-browser-storage" hidden data-keep="hidden">
+<div class="connection-card" id="browser-storage-card">
+<div class="card-header">
+<span class="card-title">Browser Storage</span>
+<span class="browser-storage-status saved-flag" id="browser-storage-status"></span>
+</div>
+<div class="card-details">Your Games, custom Worlds, Personas, presets, Connections, and uploaded images stay in this browser's storage. To keep a portable backup, use <strong><span class="nowrap">Games &rarr; Export</span></strong> (Game file).</div>
+<div class="form-actions">
+<button type="button" id="forget-everything-open" class="btn-danger">Forget everything</button>
+</div>
+<template id="forget-everything-dialog-template">
+<div class="browser-storage-dialog" data-dialog-form>
+<h2 id="edit-dialog-title">Forget everything?</h2>
+<p class="card-details">This clears your saved Games, custom Worlds, Personas, presets, Connections, and uploaded images from this browser and ends your current server session. Export a Game file first if you want a portable backup.</p>
+<div class="form-actions">
+<button type="button" id="forget-everything-confirm" class="btn-danger">Forget everything</button>
+<button type="button" class="btn-cyan" data-close-dialog autofocus>Cancel</button>
+</div>
+</div>
+</template>
+</div>
+</div>
+{{end}}
 {{end}}
 
 {{define "connection-form"}}
@@ -134,6 +161,9 @@
 <label class="checkbox-label"><input type="checkbox" id="clear_api_key" name="clear_api_key" value="true" />Clear stored API key</label>
 {{else}}
 <input type="password" id="conn_api_key" name="conn_api_key" value="" placeholder="(optional)" autocomplete="new-password" />
+{{end}}
+{{if .BrowserStorageMode}}
+<p class="connection-key-note" id="conn_browser_key_note">API keys you enter are saved in this browser; do not save keys on a shared computer.</p>
 {{end}}
 </div>
 <div class="form-group">

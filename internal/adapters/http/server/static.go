@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/browserstorage"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 )
@@ -16,6 +17,7 @@ type StaticDeps struct {
 	Assets             fs.FS
 	DataDirs           []string
 	ResolveStaticImage StaticImageResolver
+	BrowserStorage     http.Handler
 	Log                *slog.Logger
 }
 
@@ -71,11 +73,22 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 	})
 
 	appRoutes := newAppRouteMatcher(Routes())
+	browserStorageRoutes := newBrowserStorageRouteMatcher(browserstorage.Routes())
 	handleStatic := s.observeRequests(httpkit.RefuseCrossSite(staticHandler))
+	var handleBrowserStorage http.Handler
+	if deps.BrowserStorage != nil {
+		handleBrowserStorage = s.observeRequests(httpkit.RefuseCrossSite(deps.BrowserStorage))
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isStaticOrHealthPath(r.URL.Path) {
 			handleStatic.ServeHTTP(w, r)
 			return
+		}
+		if handleBrowserStorage != nil {
+			if _, pattern := browserStorageRoutes.Handler(r); pattern != "" {
+				handleBrowserStorage.ServeHTTP(w, r)
+				return
+			}
 		}
 		if _, pattern := appRoutes.Handler(r); pattern == "" {
 			notFound(w, r)
@@ -87,6 +100,15 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 		}
 		notFound(w, r)
 	})
+}
+
+func newBrowserStorageRouteMatcher(routes []browserstorage.Route) *http.ServeMux {
+	routeMatcher := http.NewServeMux()
+	nop := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
+	for _, r := range routes {
+		routeMatcher.Handle(r.Pattern, nop)
+	}
+	return routeMatcher
 }
 
 func newAppRouteMatcher(routes []RouteInfo) *http.ServeMux {

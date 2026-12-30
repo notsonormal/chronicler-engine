@@ -1,7 +1,4 @@
-/**
- * A test with one of these runs on Chromium also when the other tests run on Lightpanda.
- * Each constant says what the test reads or does that Lightpanda cannot give.
- */
+/** A test with one of these runs on Chromium also when the other tests run on Lightpanda. */
 const chromium = { tag: "@chromium" };
 
 /**
@@ -36,3 +33,9 @@ export const needsRealClicks = chromium;
  * story log has scrolled to its new end, and then that scroll closes the detail.
  */
 export const needsScrollBeforeClick = chromium;
+
+/**
+ * The test exercises browser-side persistence (`indexedDB`, `BroadcastChannel`, `navigator.locks`,
+ * and `FormData` `Blob` parts) that Lightpanda does not provide.
+ */
+export const needsBrowserStorage = chromium;

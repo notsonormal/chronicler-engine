@@ -1,7 +1,7 @@
 # Chronicler Engine
 
 Chronicler Engine is a local interactive fiction engine.
-An LLM writes the story of each Game, and the engine keeps the state of each Game in SQLite by default, or in per-visitor memory in `browser` storage mode.
+An LLM writes the story of each Game, and the engine keeps the state of each Game in SQLite by default, or in per-visitor memory backed by the browser's IndexedDB across restarts in `browser` storage mode.
 
 Unlike card-based chat apps, a Game takes place in an authored World with a map of Rooms, Characters, Triggers, a Lorebook, Scenarios, and Objectives.
 Many Games can share one World.
