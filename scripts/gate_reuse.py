@@ -31,11 +31,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MAX_AGE_SECS = 7 * 24 * 3600
 
-GO_TEST_STEPS_DO_NOT_READ = r"[.]agents/skills/|docs/|[^/]+\.md$|tests/browser/"
+GO_TEST_STEPS_DO_NOT_READ = r"[.]agents/skills/|docs/|[^/]+\.md$|tests/browser/|scripts/hooks/"
 # Excluded even though scripts/gate.py runs the browser step, because the browser key hashes the command.
 OTHER_STEPS_ONLY = (
     r"(\.golangci\.yml|scripts/(changed\.py|gate\.py"
-    r"|gate_slot\.py|gated_tests\.go|gen_diagrams\.py|public_check\.py|release\.py"
+    r"|gate_slot\.py|gate_tree_pass\.py|gated_tests\.go|gen_diagrams\.py|public_check\.py|release\.py"
     r"|tla_verify\.py|tlc_check\.py|trace_to_tla\.py))$"
 )
 # internal/testkit/ is not in the engine that the browser tests start: the guardrail
@@ -297,6 +297,13 @@ def run_with_reuse(step: str, command: list, fn) -> None:
             say(f"not used for this step: {str(detail).strip()}")
 
 
+def store_record(folder: Path, name: str, record: dict) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    part = folder / f".{name}.{os.getpid()}"
+    part.write_text(json.dumps(record))
+    part.replace(folder / name)
+
+
 def store(step: str, key: str, started: float, command: list) -> None:
     seconds = int(time.time() - started)
     # A file that changed and changed back has the same content, and a new time of change.
@@ -308,10 +315,7 @@ def store(step: str, key: str, started: float, command: list) -> None:
         commit += " with uncommitted changes"
     record = {"commit": commit, "time": time.time(), "checkout": str(ROOT), "seconds": seconds}
     folder = passes_of(step)
-    folder.mkdir(parents=True, exist_ok=True)
-    part = folder / f".{key}.{os.getpid()}"
-    part.write_text(json.dumps(record))
-    part.replace(folder / key)
+    store_record(folder, key, record)
     for path in folder.iterdir():
         if time.time() - path.stat().st_mtime > MAX_AGE_SECS:
             path.unlink(missing_ok=True)
