@@ -1,5 +1,3 @@
-// Package memory implements the Story memory writer Agent: building its prompt,
-// reading and validating its scene entries and card changes, and retrying once on failure.
 package memory
 
 import (
@@ -30,7 +28,6 @@ type Write struct {
 	CardChanges []story.NewCardChange
 }
 
-// ReadResult carries the parsed Write plus metadata needed for try-2 card-change recovery.
 type ReadResult struct {
 	Write         Write
 	ValidEntries  []story.NewMemoryEntry
@@ -55,9 +52,8 @@ type parsedCardChange struct {
 	message  uint64
 }
 
-// Read parses and validates one Story memory writer answer. A cut-off answer is refused whole.
-// When scenes are valid but card changes fail validation, ValidEntries and IsCardRefusal are
-// populated so try-2 recovery can keep the valid scene entries.
+// Cut-off answers are refused whole. When scenes succeed but card changes fail, ValidEntries
+// and IsCardRefusal are populated for try-2 recovery.
 func Read(answer calls.Answer, in Input) (ReadResult, error) {
 	if answer.StoppedAtLimit {
 		return ReadResult{}, &ports.ModelError{Kind: ports.ErrTooLong, RawResponse: answer.RawResponse}
@@ -347,6 +343,8 @@ func parseChangeItem(index int, raw json.RawMessage) (parsedCardChange, error) {
 	}
 	switch story.CardField(field) {
 	case story.FieldRole, story.FieldScenario, story.FieldSecrets, story.FieldRelationship:
+	case story.FieldDescription, story.FieldPersonality, story.FieldExampleDialogue:
+		return parsedCardChange{}, fmt.Errorf("change %d names the field `%s`, which cannot change", index, field)
 	default:
 		return parsedCardChange{}, fmt.Errorf("change %d names the field `%s`, which cannot change", index, field)
 	}

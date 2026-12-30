@@ -9,7 +9,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 )
 
-// Failure wording lives in domain/failure (R37).
 const (
 	optionsFailed       = "Options generation failed."
 	optionsLimitReached = "Options generation failed: answer limit reached."
@@ -34,22 +33,25 @@ const (
 )
 
 var requestWords = map[jobspec.Request]string{
-	jobspec.RequestAction:           jobspec.WordsAction,
-	jobspec.RequestRetry:            jobspec.WordsRetry,
-	jobspec.RequestRetrigger:        "the Retrigger was not started",
-	jobspec.RequestRewrite:          jobspec.WordsDraftStart,
-	jobspec.RequestAnotherDraft:     jobspec.WordsDraftStart,
-	jobspec.RequestDraftShow:        jobspec.WordsDraftShow,
-	jobspec.RequestDraftUse:         jobspec.WordsDraftUse,
-	jobspec.RequestRewriteRemove:    jobspec.WordsChatRemove,
-	jobspec.RequestEdit:             jobspec.WordsEdit,
-	jobspec.RequestDelete:           "the Message was not deleted",
-	jobspec.RequestSwipeSwitch:      "the swipe was not switched",
-	jobspec.RequestChangeRoom:       jobspec.WordsChangeRoom,
-	jobspec.RequestSaveGameSettings: jobspec.WordsSaveSettings,
-	jobspec.RequestStartAutoplay:    "the Autoplay run did not start",
-	jobspec.RequestStop:             "the Generation was not stopped",
-	jobspec.RequestReset:            jobspec.WordsReset,
+	jobspec.RequestAction:            jobspec.WordsAction,
+	jobspec.RequestRetry:             jobspec.WordsRetry,
+	jobspec.RequestRetrigger:         "the Retrigger was not started",
+	jobspec.RequestRewrite:           jobspec.WordsDraftStart,
+	jobspec.RequestAnotherDraft:      jobspec.WordsDraftStart,
+	jobspec.RequestDraftShow:         jobspec.WordsDraftShow,
+	jobspec.RequestDraftUse:          jobspec.WordsDraftUse,
+	jobspec.RequestRewriteRemove:     jobspec.WordsChatRemove,
+	jobspec.RequestEdit:              jobspec.WordsEdit,
+	jobspec.RequestDelete:            "the Message was not deleted",
+	jobspec.RequestSwipeSwitch:       "the swipe was not switched",
+	jobspec.RequestChangeRoom:        jobspec.WordsChangeRoom,
+	jobspec.RequestSaveGameSettings:  jobspec.WordsSaveSettings,
+	jobspec.RequestSavePlayerChanges: jobspec.WordsSavePlayerChanges,
+	jobspec.RequestResetPlayerField:  jobspec.WordsResetPlayerField,
+	jobspec.RequestUndoCardChange:    jobspec.WordsUndoCardChange,
+	jobspec.RequestStartAutoplay:     "the Autoplay run did not start",
+	jobspec.RequestStop:              "the Generation was not stopped",
+	jobspec.RequestReset:             jobspec.WordsReset,
 }
 
 func words(r jobspec.Request) string {

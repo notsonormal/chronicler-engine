@@ -209,7 +209,7 @@ func (e *Engine) memoryBefore(j *job) bool {
 					ok = false
 				}
 			}
-			if ok && writeRes.Chunk.LandAt == nil && (len(writeRes.Chunk.Entries) > 0 || len(writeRes.Chunk.CardChanges) > 0) {
+			if ok && writeRes.Chunk.LandAt == nil && (len(writeRes.Chunk.Entries) > 0 || len(writeRes.Chunk.CardChanges) > 0 || len(writeRes.Chunk.HistoryCuts) > 0) {
 				j.stagedMem = append(j.stagedMem, writeRes.Chunk)
 			}
 			if !ok {
@@ -279,7 +279,7 @@ func (e *Engine) stepWrite(j *job) bool {
 	}
 	over := true
 	e.locked(j, func() {
-		e.called(j, jobspec.RoleNarrator, res.Log, nil)
+		res.Meta.LLMMessageID = e.called(j, jobspec.RoleNarrator, res.Log, nil)
 		cutFloor := res.CutFloor
 		if uerr := e.update(e.root, g, func(tx jobspec.Tx) error {
 			ids, serr := saveWrite(e.root, tx, j, res)
@@ -325,7 +325,7 @@ func saveWrite(ctx context.Context, tx jobspec.Tx, j *job, res jobspec.NarratorR
 	case kindImp:
 		return tx.SaveText(ctx, id, res.Meta, j.stagedMem, res.World, jobspec.StoryEntry{Kind: jobspec.KindImpersonate, Text: res.Text})
 	case kindOpts, kindRetry, kindRetrigger, kindDraft, kindUse:
-		return nil, tx.AddSwipe(ctx, id, j.target, j.stagedMem, res.World, res.Text)
+		return nil, tx.AddSwipe(ctx, id, j.target, j.stagedMem, res.World, res.Text, res.Meta.LLMMessageID)
 	}
 	return nil, nil
 }
@@ -342,12 +342,15 @@ func (e *Engine) stepDraft(j *job) bool {
 	err = textOrEmpty(res.Text, err)
 	over := true
 	e.locked(j, func() {
-		e.called(j, jobspec.RoleNarrator, res.Log, err)
+		llmMsgID := e.called(j, jobspec.RoleNarrator, res.Log, err)
 		if err != nil {
 			over = e.failWrite(j, callLine(err))
 			return
 		}
-		if uerr := e.update(e.root, g, func(tx jobspec.Tx) error { _, serr := tx.StoreDraft(e.root, g.id, j.target, res.Text); return serr }); uerr != nil {
+		if uerr := e.update(e.root, g, func(tx jobspec.Tx) error {
+			_, serr := tx.StoreDraft(e.root, g.id, j.target, res.Text, llmMsgID)
+			return serr
+		}); uerr != nil {
 			over = e.failWrite(j, saveLine(uerr))
 			return
 		}
@@ -537,7 +540,7 @@ func (e *Engine) stepEvent(j *job) bool {
 	over := true
 	e.locked(j, func() {
 		// Event calls from Model.Narrator count toward RoleTrigger health, not RoleNarrator.
-		e.called(j, jobspec.RoleTrigger, res.Log, callErr)
+		llmMsgID := e.called(j, jobspec.RoleTrigger, res.Log, callErr)
 		var detail string
 		swipe := j.kind == kindRetry && j.tgtKind == jobspec.KindEvent
 		if callErr != nil {
@@ -545,9 +548,9 @@ func (e *Engine) stepEvent(j *job) bool {
 		} else {
 			err := e.update(e.root, g, func(tx jobspec.Tx) error {
 				if swipe {
-					return tx.AddSwipe(e.root, g.id, j.target, nil, res.World, res.Text)
+					return tx.AddSwipe(e.root, g.id, j.target, nil, res.World, res.Text, llmMsgID)
 				}
-				return tx.AddEvent(e.root, g.id, res.World, res.Text)
+				return tx.AddEvent(e.root, g.id, res.World, res.Text, llmMsgID)
 			})
 			if err == nil {
 				j.cutFloor = res.CutFloor

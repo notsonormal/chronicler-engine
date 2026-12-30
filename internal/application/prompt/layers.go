@@ -12,8 +12,18 @@ import (
 const (
 	layerSeparator          = "\n\n"
 	closingLine             = "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them."
+	worldLoreOpen           = "<WorldLore>"
+	worldLoreClose          = "</WorldLore>"
+	characterCardsOpen      = "<CharacterCards>"
+	characterCardsClose     = "</CharacterCards>"
+	loadedLoreOpen          = "<LoadedLore>"
+	loadedLoreClose         = "</LoadedLore>"
 	loadedLoreAddedHeader   = "Added to the story here:"
 	loadedLorePostCutHeader = "Still active from earlier in the story:"
+	objectiveOpen           = "<Objective>"
+	objectiveClose          = "</Objective>"
+	nudgeOpen               = "<Nudge>"
+	nudgeClose              = "</Nudge>"
 )
 
 // Omit empty tagged blocks because the model reads them as empty instructions.
@@ -37,7 +47,7 @@ func startPremiseParts(premise string) []Part {
 	if block == "" {
 		return nil
 	}
-	return []Part{{Kind: PartStartPremise, Text: block + "\n"}}
+	return []Part{{Kind: PartStartPremise, Name: "Start premise", Text: block + "\n"}}
 }
 
 func namedDescriptionLayer(tag, label, name, description string, v preset.Vars) string {
@@ -60,6 +70,7 @@ func worldLoreParts(w world.World, v preset.Vars) []Part {
 		return []Part{{
 			Kind: PartWorld,
 			Item: string(w.Key),
+			Name: "World description",
 			Text: namedDescriptionLayer("WorldLore", "World", w.Name, w.Description, v),
 		}}
 	}
@@ -67,14 +78,15 @@ func worldLoreParts(w world.World, v preset.Vars) []Part {
 	parts = append(parts, Part{
 		Kind: PartWorld,
 		Item: string(w.Key),
-		Text: "<WorldLore>\nWorld: " + w.Name + "\n\n" + v.Render(w.Description),
+		Name: "World description",
+		Text: worldLoreOpen + "\nWorld: " + w.Name + "\n\n" + v.Render(w.Description),
 	})
 	for i, entry := range alwaysOn {
 		text := layerSeparator + renderLoreEntry(entry, v)
 		if i == len(alwaysOn)-1 {
-			text += "\n\n</WorldLore>\n"
+			text += "\n\n" + worldLoreClose + "\n"
 		}
-		parts = append(parts, Part{Kind: PartWorldLore, Item: string(entry.Key), Text: text})
+		parts = append(parts, Part{Kind: PartWorldLore, Item: string(entry.Key), Name: entry.Name, Text: text})
 	}
 	return parts
 }
@@ -91,7 +103,8 @@ func characterCardsPartsWithPartners(all []world.Character, visibleIDs map[ident
 	if len(all) == 0 {
 		return []Part{{
 			Kind: PartCharacterEmpty,
-			Text: "<CharacterCards>\nNo Characters in this World.\n</CharacterCards>\n",
+			Name: "No Characters in this World",
+			Text: characterCardsOpen + "\nNo Characters in this World.\n" + characterCardsClose + "\n",
 		}}
 	}
 	var parts []Part
@@ -101,16 +114,16 @@ func characterCardsPartsWithPartners(all []world.Character, visibleIDs map[ident
 		}
 		card := characterCardWithPartners(c, all, visibleIDs, v)
 		if len(parts) == 0 {
-			card = "<CharacterCards>\n" + card
+			card = characterCardsOpen + "\n" + card
 		} else {
 			card = layerSeparator + card
 		}
-		parts = append(parts, Part{Kind: PartCharacter, Item: string(c.ID), Text: card})
+		parts = append(parts, Part{Kind: PartCharacter, Item: string(c.ID), Name: c.Name, Text: card})
 	}
 	if len(parts) == 0 {
 		return nil
 	}
-	parts[len(parts)-1].Text += "\n</CharacterCards>\n"
+	parts[len(parts)-1].Text += "\n" + characterCardsClose + "\n"
 	return parts
 }
 
@@ -184,7 +197,7 @@ func renderLoadedLoreParts(
 			continue
 		}
 		if len(parts) == 0 {
-			part.Text = "<LoadedLore>\n" + header + "\n" + part.Text
+			part.Text = loadedLoreOpen + "\n" + header + "\n" + part.Text
 		} else {
 			part.Text = layerSeparator + part.Text
 		}
@@ -193,7 +206,7 @@ func renderLoadedLoreParts(
 	if len(parts) == 0 {
 		return nil
 	}
-	parts[len(parts)-1].Text += "\n</LoadedLore>\n"
+	parts[len(parts)-1].Text += "\n" + loadedLoreClose + "\n"
 	return parts
 }
 
@@ -215,6 +228,7 @@ func renderSingleLoadedEntry(
 		return Part{
 			Kind: PartLoadedCharacter,
 			Item: string(ch.ID),
+			Name: ch.Name,
 			Text: characterCardWithPartners(ch, all, visiblePartnerIDs, v),
 		}, true
 	}
@@ -225,6 +239,7 @@ func renderSingleLoadedEntry(
 	return Part{
 		Kind: PartLoadedLore,
 		Item: string(entry.Key),
+		Name: entry.Name,
 		Text: renderLoreEntry(entry, v),
 	}, true
 }
@@ -267,6 +282,7 @@ func personaParts(p world.Persona, v preset.Vars) []Part {
 	return []Part{{
 		Kind: PartPersona,
 		Item: string(p.Key),
+		Name: p.Name,
 		Text: "<Persona>\n" + strings.Join(sections, layerSeparator) + "\n</Persona>\n",
 	}}
 }
@@ -279,6 +295,7 @@ func personaExtrasParts(p world.Persona, v preset.Vars) []Part {
 	return []Part{{
 		Kind: PartPersona,
 		Item: string(p.Key),
+		Name: p.Name,
 		Text: "<Persona>\n" + strings.Join(extras, layerSeparator) + "\n</Persona>\n",
 	}}
 }
@@ -290,7 +307,7 @@ func gameStateParts(room world.Room, v preset.Vars) []Part {
 	} else {
 		text = namedDescriptionLayer("GameState", "Current Room", room.Name, room.Description, v)
 	}
-	return []Part{{Kind: PartGameState, Item: string(room.ID), Text: text}}
+	return []Part{{Kind: PartGameState, Item: string(room.ID), Name: "Room: " + room.Name, Text: text}}
 }
 
 func charactersPresentParts(present []world.Character) []Part {
@@ -302,7 +319,7 @@ func charactersPresentParts(present []world.Character) []Part {
 	if len(names) > 0 {
 		body = strings.Join(names, ", ")
 	}
-	return []Part{{Kind: PartCharactersPresent, Text: "<CharactersPresent>" + body + "</CharactersPresent>\n"}}
+	return []Part{{Kind: PartCharactersPresent, Name: "Characters present", Text: "<CharactersPresent>" + body + "</CharactersPresent>\n"}}
 }
 
 func authorsNoteParts(note string, v preset.Vars) []Part {
@@ -310,7 +327,7 @@ func authorsNoteParts(note string, v preset.Vars) []Part {
 	if text == "" {
 		return nil
 	}
-	return []Part{{Kind: PartAuthorsNote, Text: text}}
+	return []Part{{Kind: PartAuthorsNote, Name: "Author's Note", Text: text}}
 }
 
 const objectiveLeadIn = "Where the author wants the story to go next. It has not happened unless the story above shows it.\n"
@@ -323,16 +340,16 @@ func objectiveParts(objectives []world.Objective, v preset.Vars) []Part {
 			continue
 		}
 		if len(parts) == 0 {
-			direction = "<Objective>\n" + objectiveLeadIn + direction
+			direction = objectiveOpen + "\n" + objectiveLeadIn + direction
 		} else {
 			direction = layerSeparator + direction
 		}
-		parts = append(parts, Part{Kind: PartObjective, Item: string(o.Key), Text: direction})
+		parts = append(parts, Part{Kind: PartObjective, Item: string(o.Key), Name: string(o.Key), Text: direction})
 	}
 	if len(parts) == 0 {
 		return nil
 	}
-	parts[len(parts)-1].Text += "\n</Objective>\n"
+	parts[len(parts)-1].Text += "\n" + objectiveClose + "\n"
 	return parts
 }
 
@@ -346,16 +363,16 @@ func nudgeParts(nudges []string, v preset.Vars) []Part {
 			continue
 		}
 		if len(parts) == 0 {
-			body = "<Nudge>\n" + nudgeLeadIn + body
+			body = nudgeOpen + "\n" + nudgeLeadIn + body
 		} else {
 			body = layerSeparator + body
 		}
-		parts = append(parts, Part{Kind: PartNudge, Text: body})
+		parts = append(parts, Part{Kind: PartNudge, Name: "Trigger nudge", Text: body})
 	}
 	if len(parts) == 0 {
 		return nil
 	}
-	parts[len(parts)-1].Text += "\n</Nudge>\n"
+	parts[len(parts)-1].Text += "\n" + nudgeClose + "\n"
 	return parts
 }
 
@@ -364,7 +381,7 @@ func playerInputParts(text string) []Part {
 	if s == "" {
 		return nil
 	}
-	return []Part{{Kind: PartPlayerInput, Text: s}}
+	return []Part{{Kind: PartPlayerInput, Name: "Player Input", Text: s}}
 }
 
 func guideParts(guide string) []Part {
@@ -374,6 +391,7 @@ func guideParts(guide string) []Part {
 	}
 	return []Part{{
 		Kind: PartGuide,
+		Name: "Guided Generation",
 		Text: "<Guide>\nTake the following into special consideration for your next message: " + body + "\n</Guide>\n",
 	}}
 }
@@ -385,6 +403,7 @@ func optionsDirectionParts(direction string) []Part {
 	}
 	return []Part{{
 		Kind: PartOptionsDirection,
+		Name: "Options direction",
 		Text: "<Direction>\nTake the following into special consideration for these options: " + body + "\n</Direction>\n",
 	}}
 }

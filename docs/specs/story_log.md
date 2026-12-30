@@ -3,7 +3,7 @@
 Endpoints:
 - `POST /history/delete`, with the form field `message`: the id of the Message that the page rendered the control on
 - `POST /history/:id`
-- `GET /screen?parts=story-log`
+- `GET /screen?parts=story-log` and `GET /screen?parts=story-log&story_from=<messageID>`
 
 ## Scenarios
 
@@ -121,6 +121,7 @@ When the client GET /screen?parts=story-log
 Then the response renders exactly 50 .log-entry
 And the last .log-entry is the last stored Message
 And the first .log-entry is the fourth stored Message
+And the response renders .load-earlier-btn above the first .log-entry with data-earlier-from equal to the opening Message's id
 And the Delete and Retry controls sit on the last .log-entry
 ```
 
@@ -135,6 +136,8 @@ And the client GET /screen?parts=story-log renders exactly 50 .log-entry
 And the last .log-entry is the stored Message before the deleted one
 And no .log-entry holds the deleted Message
 And the first .log-entry is the third stored Message
+When the client passes story_from equal to the fourth stored Message's id before and after POST /history/delete
+Then the response renders 49 .log-entry starting at the fourth stored Message and ending at the fifty-second stored Message
 ```
 
 #### Scenario 12: In a long story the oldest entry of the story log shows its room
@@ -146,6 +149,9 @@ When the client GET /screen?parts=story-log
 Then the response renders exactly 50 .log-entry
 And the first .log-entry shows the room "Test Room"
 And no other .log-entry shows a room
+When the client GET /screen?parts=story-log&story_from=<opening> with the opening Message's id
+Then the response renders all 53 .log-entry
+And only the first .log-entry shows the room "Test Room", with no duplicate room header at the fourth Message
 ```
 
 #### Scenario 13: The story log offers Retrigger on an Impersonate Input
@@ -223,10 +229,13 @@ And the response holds no .world-description block
 #### Scenario 19: The World description leaves the story log with the opening Narration
 
 ```gherkin
-Given a Game whose story holds 53 Messages
+Given a Game whose story holds 53 Messages and a non-empty World description
 When the client GET /screen?parts=story-log
 Then the response renders exactly 50 .log-entry
 And the response holds no .world-description block
+When the client GET /screen?parts=story-log&story_from=<opening> with the opening Message's id
+Then the response renders all 53 .log-entry with no .load-earlier-btn
+And the response holds the .world-description block
 ```
 
 #### Scenario 20: The opening Narration and the World description show every image, local or remote
@@ -325,4 +334,44 @@ And the Game is no longer busy
 And the client GET /screen?parts=story-log
 Then the event Narration entry renders a .location-header with the room "Room room2"
 And that entry renders an .event-header
+```
+
+#### Scenario 29: Loading earlier Messages via story_from steps back 50 Messages at a time using stored Message IDs
+
+```gherkin
+Given a Game whose story holds 120 Messages with non-contiguous Message IDs
+When the client GET /screen?parts=story-log
+Then the response renders the newest 50 .log-entry
+And .load-earlier-btn carries data-earlier-from equal to the stored id 50 Messages before the first shown entry
+When the client GET /screen?parts=story-log&story_from=<earlier> using that id
+Then the response renders the newest 100 .log-entry
+And .load-earlier-btn carries data-earlier-from equal to the opening Message's id
+When the client GET /screen?parts=story-log&story_from=<opening> using the opening Message's id
+Then the response renders all 120 .log-entry with no .load-earlier-btn
+```
+
+#### Scenario 30: Invalid story_from answers 400 and deleted or past-end story_from clamps cleanly
+
+```gherkin
+Given a Game whose story holds 53 Messages
+When the client GET /screen?parts=story-log&story_from=<value> for each of "0", "-1", "abc" and ""
+Then each response status is 400 naming story_from
+When the client deletes the last Message after requesting story_from equal to that Message's id, or requests story_from newer than the last Message
+Then GET /screen?parts=story-log&story_from=<id> falls back to the newest 50 .log-entry
+When story_from names an id inside a gap between existing Message IDs
+Then GET /screen?parts=story-log&story_from=<id> starts at the first existing Message with id >= story_from
+```
+
+#### Scenario 31: story_token tracks story_from and matches when story_from names the default window's first Message
+
+```gherkin
+Given a Game whose story holds 120 Messages
+When the client GET /screen?parts=story-log
+Then the story-log template carries a non-empty data-token
+When the client GET /screen?parts=story-log&story_from=<first>&story_token=<token> where <first> is the first shown entry's id
+Then the story-log template is <template data-part="story-log" data-unchanged></template>
+When the client GET /screen?parts=story-log&story_from=<earlier>&story_token=<token> where <earlier> differs from the current slice
+Then the response renders the wider slice with a new data-token
+When the client GET /screen?parts=story-log&story_from=<earlier>&story_token=<new_token>
+Then the story-log template is <template data-part="story-log" data-unchanged></template>
 ```

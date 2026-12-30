@@ -208,7 +208,7 @@ func TestUseDraftFailingBeforeSaveLeavesSwipesAndDraftUnused(t *testing.T) {
 			return err
 		}
 		reqID := chats[narrID].Requests[0].ID
-		draftID, err = tx.StoreDraft(narrID, reqID, "Draft one.")
+		draftID, err = tx.StoreDraft(narrID, reqID, "Draft one.", nil)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -312,7 +312,7 @@ func TestRetrySwipeSwitchAndEditKeepChatAndUpdateCurrentText(t *testing.T) {
 		name      string
 		apply     func(t *testing.T, a *harness.App, narr ident.MessageID)
 		wantText  string
-		oldSwipe  int // -1 when the original chat stays on the active Swipe
+		oldSwipe  int // -1 when the original chat remains on the active Swipe
 		keepsChat bool
 	}{
 		{

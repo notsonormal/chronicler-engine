@@ -299,7 +299,7 @@ func (c *catalogStore) SavePersona(ctx context.Context, p world.Persona) error {
 	if err != nil {
 		return err
 	}
-	return c.db.write(ctx, func(q queryer) error {
+	return c.db.writeStory(ctx, func(q queryer) error {
 		if p.WorldKey != "" {
 			if err := c.requireWorld(ctx, q, p.WorldKey); err != nil {
 				return err

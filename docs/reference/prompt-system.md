@@ -6,7 +6,7 @@
 
 The Quantifier (`quantifier.Input.Prompt`) and Story memory writer (`prompt.BuildStoryMemoryWriterPrompt`) construct their own two-message prompts outside `prompt.AssembleWithCut`.
 
-No outgoing model call contains a Markdown image. `calls.Recorder.Complete` runs `prompt.RemoveImages` on every Role's messages before calling the provider.
+No outgoing model call contains a Markdown image. `calls.Recorder.Complete` runs `prompt.RemoveImages` (and `prompt.RemoveImagesWithParts` when prompt part spans are tracked) on every Role's messages before calling the provider.
 
 ## Layered Prompt Architecture
 
@@ -24,8 +24,8 @@ Prompt messages are emitted in this order:
 | Layer | Name | Message | XML / Content |
 |---|---|---|---|
 | 0 | System | `system` | `<Role>` and `<Instructions>` (with built-in fallback role for empty `Options` presets) |
-| 1 | Character Cards | first `user` | `<CharacterCards>` for every always-on Character (after active Card changes), with Secrets, relationships to always-on Characters (and non-World partners such as the Persona), and example dialogue |
-| 2 | Player | first `user` | `<Persona>` card (after active Card changes). On Impersonate and Draft of an Input, `<Persona>` includes **only** non-empty `Secrets`, `Relationships`, and `ExampleDialogue` (omitted if all three are empty) |
+| 1 | Character Cards | first `user` | `<CharacterCards>` for every always-on Character (after active Card changes and Player changes), with Secrets, relationships to always-on Characters (and non-World partners such as the Persona), and example dialogue |
+| 2 | Player | first `user` | `<Persona>` card (after active Card changes and Player changes). On Impersonate and Draft of an Input, `<Persona>` includes **only** non-empty `Secrets`, `Relationships`, and `ExampleDialogue` (omitted if all three are empty) |
 | 3 | World Info | first `user` | `<WorldLore>` with World name, description, and every always-on Lore entry |
 | 4 | History | one message per entry | Wrapped history entries plus per-entry `<LoadedLore>` blocks |
 | 5 | Game State | last `user` | `<GameState>` current Room name and description |
@@ -39,23 +39,25 @@ On a Draft call, `<Rewrite>` (containing `<CurrentText>` and `<Chat>` with `<Req
 
 ## Prompt Parts
 
-`prompt.AssembleWithCut` builds every prompt as an ordered list of `prompt.Part` items and joins each message's parts into `Built.Messages`. Because `Built.Messages` comes directly from that list, the parts and the assembled messages cannot drift.
+`prompt.AssembleWithCut` builds every prompt as an ordered list of `prompt.Part` items and joins each message's parts into `Built.Messages`. Because `Built.Messages` comes directly from that list, the parts and the assembled messages cannot drift. `Built.DroppedMemoryEntries` holds any `story.MemoryEntry` items that `renderStoryMemoryFitParts` dropped to fit `MemorySpace`, and `prompt.InspectWithCut` returns the full `Inspection` (including parts, token usage, overlaid card metadata, and overflow details even when the prompt overflows).
+
+When a Swipe-writing call runs, `calls.Recorder` removes images (`prompt.RemoveImagesWithParts`) and records structural `story.PromptPartSpan` byte lengths alongside `RawRequest` (omitting `RawRequest` and `RawResponse` when Stop storing prompts is enabled) while linking the resulting Swipe to its `LLMMessageID`.
 
 No prompt text sits outside `Built.Parts`. Headings, XML wrappers, and separators belong to part texts, so summing character counts across parts equals the character count of every message and of the assembled prompt.
 
 ## Prompt Blocks by Call
 
-| Call | `<Objective>` | `<Nudge>` | Objective blocks in history | Start premise | Author's Note | Story frame and Writing style | Card changes | History |
+| Call | `<Objective>` | `<Nudge>` | Objective blocks in history | Start premise | Author's Note | Story frame and Writing style | Card & Player changes | History |
 |---|---|---|---|---|---|---|---|---|
-| Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| event Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Impersonate | No | No | No | Yes | Yes | Writing style only | Applied, cut-gated | Whole, cut to fit |
-| Draft of a Narration | Yes | Yes | Yes | Yes | Yes | Yes | Applied, cut-gated | Whole, cut to fit |
-| Draft of an Input | No | No | No | Yes | Yes | Writing style only | Applied, cut-gated | Whole, cut to fit |
-| Options | No | No | No | Yes | Yes | Writing style only | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
+| Narration | Yes | Yes | Yes | Yes | Yes | Yes | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
+| event Narration | Yes | Yes | Yes | Yes | Yes | Yes | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
+| Impersonate | No | No | No | Yes | Yes | Writing style only | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
+| Draft of a Narration | Yes | Yes | Yes | Yes | Yes | Yes | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
+| Draft of an Input | No | No | No | Yes | Yes | Writing style only | Card changes cut-gated; Player changes un-gated | Whole, cut to fit |
+| Options | No | No | No | Yes | Yes | Writing style only | Card changes cut-gated; Player changes un-gated | Capped at stored Memory (`FirstUncovered`) |
 | Quantifier | No | No | No | When Message 1 is in `Recent` or is `Latest` | No | No | Applied, no cut gate | Up to 4 recent Messages and latest |
-| Objective check | No | No | Yes | Yes | Yes | Story frame only | Applied, cut-gated | Capped at stored Memory (`FirstUncovered`) |
-| Story memory writer | No | No | No | When `Leaving` holds Message 1 | No | Yes | Applied, cut-gated; asks for changes | Leaving Messages only |
+| Objective check | No | No | Yes | Yes | Yes | Story frame only | Card changes cut-gated; Player changes un-gated | Capped at stored Memory (`FirstUncovered`) |
+| Story memory writer | No | No | No | When `Leaving` holds Message 1 | No | Yes | Card changes cut-gated, asks for changes; Player changes un-gated | Leaving Messages only |
 
 The Story frame and Writing style column describes the built-in presets. In a call that renders a preset, a field appears only where the preset holds `{{story_frame}}` or `{{writing_style}}`. The built-in Options and Impersonate presets may use from `<StartPremise>` only what that note says the Persona knows.
 
@@ -113,7 +115,7 @@ A single kept entry gets only `<LatestMessage>` tags. When history is empty, the
 
 When a cut drops Messages (`len(unreserved.cut.Blocks()) > 0`), `ReserveCut` allocates half of the unreserved `HistorySpace` as `MemorySpace` (clamped to remaining room inside `InputLimit()`). `<StoryMemory>` contains `<Opening>` (first Message text) and `<MemoryEntries>` (oldest first). Oldest Memory entries drop until `<StoryMemory>`, post-cut `<LoadedLore>`, and any extra relationship-line tokens unlocked on later kept cards (`extraPartnerDeltaTokens`) fit within `MemorySpace`.
 
-Only entries whose `FirstMessageID` is strictly less than the first kept Message id render (`story.MemoryEntriesShownBefore`). Writer Card changes follow the same gate (`story.CardChangesShownBefore` checks `SourceMessageID < cut`; unowned player edits with `SourceMessageID == 0` always apply). Options and Objective check calls use `ReserveCutWithin` capped at `story.FirstUncovered` so they never drop uncovered Messages or invoke the Story memory writer.
+Only entries whose `FirstMessageID` is strictly less than the first kept Message id render (`story.MemoryEntriesShownBefore`). Writer Card changes follow the same gate (`story.CardChangesShownBefore` checks `SourceMessageID < cut`), and undone Card changes are skipped. Player changes have no cut gate and apply immediately alongside active Card changes in chronological order via `story.OverlayCards` (where each Player change covers earlier Card changes on that field, and later Card changes apply on top). Options and Objective check calls use `ReserveCutWithin` capped at `story.FirstUncovered` so they never drop uncovered Messages or invoke the Story memory writer.
 
 ## Section Definitions
 

@@ -103,3 +103,18 @@ func TestKeptByDraftAppliesCardChangeSourceAndMemoryRules(t *testing.T) {
 		}
 	})
 }
+
+func TestKeptHistoryCutsByDraft(t *testing.T) {
+	t.Parallel()
+	const last = ident.MessageID(5)
+	cuts := []story.HistoryCutRecord{
+		{ID: 1, OwningMessageID: 2, FirstLeftMessageID: 1, LastLeftMessageID: 2},
+		{ID: 2, OwningMessageID: last, FirstLeftMessageID: 1, LastLeftMessageID: 4},
+		{ID: 3, OwningMessageID: last, FirstLeftMessageID: 1, LastLeftMessageID: last},
+		{ID: 4, OwningMessageID: last + 1, FirstLeftMessageID: 1, LastLeftMessageID: 2},
+	}
+	kept := story.KeptHistoryCutsByDraft(cuts, last)
+	if len(kept) != 2 || kept[0].ID != 1 || kept[1].ID != 2 {
+		t.Fatalf("KeptHistoryCutsByDraft = %+v, want IDs [1 2]", kept)
+	}
+}

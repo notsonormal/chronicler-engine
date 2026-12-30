@@ -1,5 +1,4 @@
-// Package ident holds the typed ids and keys that most packages share. Keep logic out of it: an
-// edit here recompiles every dependent.
+// Keep logic out of ident: an edit here recompiles almost every package.
 package ident
 
 import "strconv"
@@ -17,6 +16,10 @@ type DraftID int64
 type MemoryEntryID int64
 
 type CardChangeID int64
+
+type PlayerChangeID int64
+
+type HistoryCutID int64
 
 type WorldKey string
 

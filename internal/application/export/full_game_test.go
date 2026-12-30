@@ -27,6 +27,7 @@ func TestTheExportOfAFullGame(t *testing.T) {
 	message.ActiveSwipeIndex, message.Swipes[0].Index = 0, 0
 	rec.MemoryEntries[0].OwningMessageID, rec.MemoryEntries[0].OwningSwipeIndex = message.ID, 0
 	*rec.CardChanges[0].OwningMessageID, *rec.CardChanges[0].OwningSwipeIndex = message.ID, 0
+	rec.HistoryCuts[0].OwningMessageID, rec.HistoryCuts[0].OwningSwipeIndex = message.ID, 0
 	chosen := rec.Game.Settings.Presets
 	rec.Presets = make([]preset.Preset, 5)
 	for i := range rec.Presets {

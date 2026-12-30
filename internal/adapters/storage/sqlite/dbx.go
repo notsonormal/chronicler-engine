@@ -23,9 +23,10 @@ type rowScanner interface {
 }
 
 type database struct {
-	w, r     *sql.DB
-	clock    func() time.Time
-	onCommit func()
+	w, r          *sql.DB
+	clock         func() time.Time
+	onCommit      func()
+	onStoryCommit func()
 }
 
 func (d *database) now() time.Time { return d.clock().UTC() }
@@ -35,13 +36,13 @@ func (d *database) run(ctx context.Context, fn func(queryer) error) (bool, error
 	if d.w == nil {
 		return false, errors.New("database is opened read-only")
 	}
-	tx, err := d.w.BeginTx(ctx, nil) // BEGIN IMMEDIATE via _txlock=immediate
+	tx, err := d.w.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
 	}
 	done := false
 	defer func() {
-		if !done { // error or panic: roll back; a panic keeps propagating
+		if !done {
 			_ = tx.Rollback()
 		}
 	}()
@@ -70,15 +71,31 @@ func totalChanges(ctx context.Context, q queryer) (int64, error) {
 	return n, err
 }
 
+func (d *database) notify(changed, storyChanged bool) {
+	if storyChanged && d.onStoryCommit != nil {
+		d.onStoryCommit()
+	}
+	if changed && d.onCommit != nil {
+		d.onCommit()
+	}
+}
+
 // onCommit runs after a commit that changed a row.
 func (d *database) write(ctx context.Context, fn func(queryer) error) error {
 	changed, err := d.run(ctx, fn)
 	if err != nil {
 		return err
 	}
-	if changed && d.onCommit != nil {
-		d.onCommit()
+	d.notify(changed, false)
+	return nil
+}
+
+func (d *database) writeStory(ctx context.Context, fn func(queryer) error) error {
+	changed, err := d.run(ctx, fn)
+	if err != nil {
+		return err
 	}
+	d.notify(changed, changed)
 	return nil
 }
 

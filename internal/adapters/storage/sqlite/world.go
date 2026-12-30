@@ -241,7 +241,7 @@ func (c *catalogStore) SaveWorld(ctx context.Context, meta world.WorldMeta) erro
 	if err != nil {
 		return err
 	}
-	return c.db.write(ctx, func(q queryer) error {
+	return c.db.writeStory(ctx, func(q queryer) error {
 		if err := c.notTombed(ctx, q, meta.Key); err != nil {
 			return err
 		}

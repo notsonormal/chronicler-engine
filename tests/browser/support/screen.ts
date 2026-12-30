@@ -15,31 +15,23 @@ export const GAME_TAB_PARTS = [
 ];
 
 /** The parts of the other sections: empty while their tab is closed. */
-export const OTHER_SECTION_PARTS = ["settings", "prompt-presets", "worlds", "games", "llm-messages"];
+export const OTHER_SECTION_PARTS = ["context", "story-history", "settings", "prompt-presets", "worlds", "games", "llm-messages"];
 
-/**
- * How soon a helper looks again. Most of what a test waits for is there within some tens of
- * milliseconds, and Playwright's own steps start at 100 ms. The last step repeats.
- */
+/** Fast poll intervals; Playwright's own steps start at 100 ms. */
 export const POLL = { intervals: [15, 30, 60, 120] };
 
 export interface ScreenLoad {
-  /** The parts that the request names, in order. */
   asked: string[];
-  /** The parts that the answer writes: one `<template data-part>` each. Empty until it arrived. */
+  /** Parts written (without data-unchanged); empty until the response arrives. */
   written: string[];
+  unchanged: string[];
+  storyFrom: string;
+  storyToken: string;
 }
 
-/**
- * How often the page of a test asks for changes, in place of the second that the page is
- * served with. A test then does not wait up to a second for what the engine has done.
- */
 const SHORT_POLL_MS = 50;
 
-/**
- * An init script of every page: it shortens the timer that the page is served with. An
- * interval that a test chose with `slowTheTimer` or `keepTheTimer` stays.
- */
+/** Init script shortening the default 1000 ms poll timer unless slowTheTimer or keepTheTimer is active. */
 export async function shortenTheTimer(context: BrowserContext): Promise<void> {
   await context.addInitScript((short) => {
     const shorten = () => {
@@ -56,21 +48,14 @@ export async function shortenTheTimer(context: BrowserContext): Promise<void> {
   }, String(SHORT_POLL_MS));
 }
 
-/**
- * Keeps the page's own timer at the interval that the page is served with, for a test that
- * checks how long the page takes or counts its requests. Call it before the page opens.
- */
+/** Preserves the page's 1000 ms poll timer for timing/request-count tests; call before opening. */
 export async function keepTheTimer(page: Page): Promise<void> {
   await page.addInitScript(() => {
     (window as unknown as { keepsTheTimer?: boolean }).keepsTheTimer = true;
   });
 }
 
-/**
- * Makes the page's own timer wait ten minutes, so a screen load in the test is one that
- * the page started at its start or that the test asked for. The shell is otherwise
- * served as it is.
- */
+/** Sets the page poll timer to 10 minutes so only initial or explicit askNow() loads run. */
 export async function slowTheTimer(page: Page): Promise<void> {
   await page.route((url) => url.pathname === "/", async (route) => {
     const response = await route.fetch();
@@ -79,18 +64,20 @@ export async function slowTheTimer(page: Page): Promise<void> {
   });
 }
 
-/**
- * Records every GET /screen of the page. A load is listed with its asked parts as soon as
- * the page sends it, so the count and `asked` are complete once the screen shows the
- * answer. `written` fills when the body has reached the test, so a test polls it.
- */
+/** Records GET /screen loads: `asked` populates on send; `written` populates asynchronously on response completion (poll it). */
 export function recordScreenLoads(page: Page): ScreenLoad[] {
   const loads: ScreenLoad[] = [];
   const sent = new WeakMap<Request, ScreenLoad>();
   page.on("request", (request: Request) => {
     const url = new URL(request.url());
     if (url.pathname !== "/screen") return;
-    const load: ScreenLoad = { asked: (url.searchParams.get("parts") ?? "").split(","), written: [] };
+    const load: ScreenLoad = {
+      asked: (url.searchParams.get("parts") ?? "").split(","),
+      written: [],
+      unchanged: [],
+      storyFrom: url.searchParams.get("story_from") ?? "",
+      storyToken: url.searchParams.get("story_token") ?? "",
+    };
     loads.push(load);
     sent.set(request, load);
   });
@@ -102,7 +89,13 @@ export function recordScreenLoads(page: Page): ScreenLoad[] {
       .response()
       .then((response) => response?.text() ?? "")
       .catch(() => "");
-    load.written = [...body.matchAll(/<template data-part="([^"]+)"/g)].map((m) => m[1]);
+    for (const m of body.matchAll(/<template data-part="([^"]+)"([^>]*)>/g)) {
+      if (/\bdata-unchanged\b/.test(m[2])) {
+        load.unchanged.push(m[1]);
+      } else {
+        load.written.push(m[1]);
+      }
+    }
   });
   return loads;
 }
@@ -117,10 +110,7 @@ export async function waitUntilEngineIdle(page: Page, engine: Engine): Promise<v
     .toBe(true);
 }
 
-/**
- * Stops the installed page clock, so the silence limit of an ask runs out only when the
- * test moves the clock. A running clock counts a slow answer of the engine against it.
- */
+/** Pauses the installed clock so ask silence timeouts advance only when the test moves the clock. */
 export async function stopClock(page: Page): Promise<void> {
   // The target must still be ahead when the call reaches the page.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
@@ -144,10 +134,7 @@ export async function pollUntilVisible(page: Page, locator: Locator): Promise<vo
     .toBe(true);
 }
 
-/**
- * The status reads Ready before a send has its answer too, and the load that follows the
- * answer can show the Job still running, so only a later ask ends the wait.
- */
+/** Waits for both Ready status and idle action-area state (Ready can briefly coincide with a pending send). */
 export async function pollUntilReady(page: Page): Promise<void> {
   await expect
     .poll(async () => {
@@ -191,11 +178,29 @@ export async function pollUntilNonEmptyText(page: Page, locator: Locator): Promi
     .not.toBe("");
 }
 
-/** Triggers a server-side revision bump without modifying Game state. */
+/** Bumps server revision via a no-op settings write without changing Game state. */
 export async function bumpRevision(page: Page, engine: Engine): Promise<void> {
   const res = await page.request.post(engine.url + "/settings/text-check", {
     form: { check_mode: "disabled" },
   });
+  expect(res.ok()).toBe(true);
+}
+
+/** Bumps server story revision via a no-op Game settings write without changing story entries. */
+export async function bumpStoryRevision(page: Page, engine: Engine): Promise<void> {
+  const game = await page.evaluate(
+    () => document.documentElement.dataset.game || new URLSearchParams(window.location.search).get("game") || "",
+  );
+  const dlgRes = await page.request.get(engine.url + `/fragment/games/${game}/settings`);
+  expect(dlgRes.ok()).toBe(true);
+  const html = await dlgRes.text();
+  const form = await page.evaluate((markup) => {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = markup;
+    const f = tmp.querySelector("form")!;
+    return Object.fromEntries(new FormData(f).entries()) as Record<string, string>;
+  }, html);
+  const res = await page.request.post(engine.url + `/games/${game}/settings`, { form });
   expect(res.ok()).toBe(true);
 }
 

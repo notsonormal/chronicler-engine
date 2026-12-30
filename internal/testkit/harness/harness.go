@@ -1,6 +1,3 @@
-// Package harness is the application wired on memory, for the server scenario tests: the
-// real handlers, Job engine and views on memstore and the scripted model. A scenario test
-// calls ServeHTTP and reads the answers, with no socket and no SQLite.
 package harness
 
 import (
@@ -25,11 +22,13 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/presets"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -39,8 +38,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
 )
 
-// A fixed moment that moves on with the time of the process, from NewClock. The zero Clock
-// does not move. Under synctest that time is fake.
+// Zero Clock stays at Now; NewClock advances with process time (fake under synctest).
 type Clock struct{ start time.Time }
 
 func NewClock() Clock { return Clock{start: time.Now()} }
@@ -91,11 +89,13 @@ type App struct {
 	Triggers   *catalogue.Triggers
 	Images     *catalogue.Images
 	Engine     jobspec.Engine
+	Steps      *jobsteps.Steps
+	Reader     *views.Reader
 	Model      *mock.Model
 	Store      ports.Store
 	Faults     *Faults
-	Game       ident.GameID // the Game that New made; 0 with NoGame
-	// DataDirs holds ordered data folders; DataDirs[0] starts with images/a.png, served at /data/images/a.png.
+	Game       ident.GameID
+	// DataDirs[0] is pre-seeded with images/a.png at /data/images/a.png.
 	DataDirs      []string
 	Env           map[string]string
 	obs           *observer
@@ -212,6 +212,11 @@ func New(t *testing.T, opts ...Option) *App {
 				l.BumpData()
 			}
 		},
+		OnStoryCommit: func() {
+			if l := a.currentLedger.Load(); l != nil {
+				l.BumpStory()
+			}
+		},
 		Clock: clock.Now,
 	})
 	if err != nil {
@@ -285,8 +290,8 @@ func (a *App) wire() {
 	if err != nil {
 		a.T.Fatal(err)
 	}
-	a.Ledger, a.Games, a.Settings, a.ConnTest, a.Presets, a.Worlds, a.Characters, a.Personas, a.Triggers, a.Images, a.Engine, a.obs, a.Handler =
-		wired.Ledger, wired.Games, wired.Settings, wired.ConnTest, wired.Presets, wired.Worlds, wired.Characters, wired.Personas, wired.Triggers, wired.Images, wired.Engine, obs, wired.Handler
+	a.Ledger, a.Games, a.Settings, a.ConnTest, a.Presets, a.Worlds, a.Characters, a.Personas, a.Triggers, a.Images, a.Engine, a.Steps, a.Reader, a.obs, a.Handler =
+		wired.Ledger, wired.Games, wired.Settings, wired.ConnTest, wired.Presets, wired.Worlds, wired.Characters, wired.Personas, wired.Triggers, wired.Images, wired.Engine, wired.Steps, wired.Reader, obs, wired.Handler
 	a.addresses = pageaddr.New(wired.Handler.Routes)
 }
 

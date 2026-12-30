@@ -27,6 +27,86 @@ func RemoveImages(parts []ports.Message) []ports.Message {
 	return clean
 }
 
+// Strips Markdown images from msgs and parts while keeping each message's parts concatenating to its cleaned text.
+func RemoveImagesWithParts(msgs []ports.Message, parts []Part) ([]ports.Message, []Part) {
+	cleanMsgs := RemoveImages(msgs)
+	if len(parts) == 0 {
+		return cleanMsgs, nil
+	}
+	byMsg := make([][]int, len(msgs))
+	for i, p := range parts {
+		if p.Message >= 0 && p.Message < len(msgs) {
+			byMsg[p.Message] = append(byMsg[p.Message], i)
+		}
+	}
+	cleanParts := make([]Part, len(parts))
+	copy(cleanParts, parts)
+	for msgIdx, partIndices := range byMsg {
+		if len(partIndices) == 0 || !strings.Contains(msgs[msgIdx].Text, "![") {
+			continue
+		}
+		joinedLen := 0
+		for _, pi := range partIndices {
+			joinedLen += len(parts[pi].Text)
+		}
+		if joinedLen != len(msgs[msgIdx].Text) {
+			continue
+		}
+		var joined strings.Builder
+		joined.Grow(joinedLen)
+		owners := make([]int, 0, joinedLen)
+		for localIdx, pi := range partIndices {
+			t := parts[pi].Text
+			joined.WriteString(t)
+			for range len(t) {
+				owners = append(owners, localIdx)
+			}
+		}
+		text := joined.String()
+		if text != msgs[msgIdx].Text {
+			continue
+		}
+		cleanedText, cleanOwners := removeImagesWithOwners(text, owners)
+		pos := 0
+		for localIdx, pi := range partIndices {
+			start := pos
+			for pos < len(cleanOwners) && cleanOwners[pos] == localIdx {
+				pos++
+			}
+			cleanParts[pi].Text = cleanedText[start:pos]
+		}
+	}
+	return cleanMsgs, cleanParts
+}
+
+func removeImagesWithOwners(text string, owners []int) (string, []int) {
+	for {
+		locs := imageLine.FindAllStringIndex(text, -1)
+		if len(locs) == 0 {
+			return text, owners
+		}
+		var nextText strings.Builder
+		nextOwners := make([]int, 0, len(owners))
+		prev := 0
+		for _, loc := range locs {
+			if loc[0] > prev {
+				nextText.WriteString(text[prev:loc[0]])
+				nextOwners = append(nextOwners, owners[prev:loc[0]]...)
+			}
+			prev = loc[1]
+		}
+		if prev < len(text) {
+			nextText.WriteString(text[prev:])
+			nextOwners = append(nextOwners, owners[prev:]...)
+		}
+		text = nextText.String()
+		owners = nextOwners
+		if !strings.Contains(text, "![") {
+			return text, owners
+		}
+	}
+}
+
 // Player input must not inject template variables into the outgoing prompt.
 func SanitizeForPrompt(s string) string {
 	runes := []rune(s)

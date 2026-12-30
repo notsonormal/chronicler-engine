@@ -24,17 +24,17 @@ func newLedgerStore(db *database, cat *catalogStore) *ledgerStore {
 }
 
 const (
-	llmCols       = "id,game_id,role,kind,connection_name,provider,model,called_at,duration_ms,raw_request,raw_response,parsed_text,error_text,unprompted_entries"
-	llmInsertCols = "game_id,role,kind,connection_name,provider,model,called_at,duration_ms,raw_request,raw_response,parsed_text,error_text,unprompted_entries"
+	llmCols       = "id,game_id,role,kind,connection_name,provider,model,called_at,duration_ms,raw_request,raw_response,parsed_text,error_text,unprompted_entries,prompt_parts,single_user_message"
+	llmInsertCols = "game_id,role,kind,connection_name,provider,model,called_at,duration_ms,raw_request,raw_response,parsed_text,error_text,unprompted_entries,prompt_parts,single_user_message"
 )
 
 func scanLLM(sc rowScanner) (story.LLMMessage, error) {
 	var m story.LLMMessage
 	var gid sql.NullInt64
 	var at string
-	var unp sql.NullString
+	var unp, parts sql.NullString
 	if err := sc.Scan(&m.ID, &gid, &m.Role, &m.Kind, &m.ConnectionName, &m.Provider, &m.Model, &at,
-		&m.DurationMS, &m.RawRequest, &m.RawResponse, &m.ParsedText, &m.Error, &unp); err != nil {
+		&m.DurationMS, &m.RawRequest, &m.RawResponse, &m.ParsedText, &m.Error, &unp, &parts, &m.SingleUserMessage); err != nil {
 		return m, err
 	}
 	if err := m.Validate(); err != nil {
@@ -51,6 +51,11 @@ func scanLLM(sc rowScanner) (story.LLMMessage, error) {
 	}
 	if unp.Valid {
 		if err := decodeJSON(unp.String, &m.UnpromptedEntries); err != nil {
+			return m, err
+		}
+	}
+	if parts.Valid {
+		if err := decodeJSON(parts.String, &m.PromptParts); err != nil {
 			return m, err
 		}
 	}
@@ -89,6 +94,14 @@ func (l *ledgerStore) RecordCall(ctx context.Context, msg story.LLMMessage) (int
 		}
 		unp = enc
 	}
+	var parts any
+	if msg.PromptParts != nil {
+		enc, err := encodeJSON(msg.PromptParts)
+		if err != nil {
+			return 0, err
+		}
+		parts = enc
+	}
 	var id int64
 	err := l.db.write(ctx, func(q queryer) error {
 		var gid any
@@ -106,9 +119,9 @@ func (l *ledgerStore) RecordCall(ctx context.Context, msg story.LLMMessage) (int
 		if msg.At.IsZero() {
 			at = l.db.now()
 		}
-		res, err := q.ExecContext(ctx, "INSERT INTO llm_messages("+llmInsertCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+		res, err := q.ExecContext(ctx, "INSERT INTO llm_messages("+llmInsertCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
 			gid, msg.Role, msg.Kind, msg.ConnectionName, msg.Provider, msg.Model, formatTime(at),
-			msg.DurationMS, blob(msg.RawRequest), blob(msg.RawResponse), msg.ParsedText, msg.Error, unp)
+			msg.DurationMS, blob(msg.RawRequest), blob(msg.RawResponse), msg.ParsedText, msg.Error, unp, parts, boolInt(msg.SingleUserMessage))
 		if err != nil {
 			return err
 		}

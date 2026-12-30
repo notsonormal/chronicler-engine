@@ -8,6 +8,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -40,8 +41,14 @@ func testGameRecords(t *testing.T, design memstore.Design) {
 			rec.MemoryEntries[1].Position != 0 || rec.MemoryEntries[2].Position != 2 {
 			t.Errorf("MemoryEntries = %+v, want those of every Swipe, by Swipe and Position", rec.MemoryEntries)
 		}
-		if len(rec.CardChanges) != 2 || rec.CardChanges[0].OwningMessageID == nil || rec.CardChanges[1].OwningMessageID != nil {
-			t.Errorf("CardChanges = %+v, want the one of a Swipe that is not active, then the one with no owner", rec.CardChanges)
+		if len(rec.CardChanges) != 1 || rec.CardChanges[0].OwningMessageID == nil || !rec.CardChanges[0].Undone {
+			t.Errorf("CardChanges = %+v, want 1 undone swipe card change", rec.CardChanges)
+		}
+		if len(rec.HistoryCuts) != 1 || rec.HistoryCuts[0].OwningSwipeIndex != 1 {
+			t.Errorf("HistoryCuts = %+v, want 1 swipe 1 history cut", rec.HistoryCuts)
+		}
+		if len(rec.PlayerChanges) != 1 || rec.PlayerChanges[0].NewText != "player-cc" {
+			t.Errorf("PlayerChanges = %+v, want 1 player change", rec.PlayerChanges)
 		}
 		if len(rec.LLMMessages) != 2 || rec.LLMMessages[0].ID >= rec.LLMMessages[1].ID {
 			t.Errorf("LLMMessages = %+v, want 2 by ID", rec.LLMMessages)
@@ -73,6 +80,8 @@ func assertRecordsAreCopies(t *testing.T, env *memstore.Env, want ports.GameReco
 	changed.Story[1].Swipes[0].State.CharactersPresent[0] = "changed"
 	changed.MemoryEntries[2].TookPart[0] = "changed"
 	*changed.CardChanges[0].OwningMessageID = 999
+	changed.HistoryCuts[0].DroppedLoreIDs[0] = "changed"
+	changed.PlayerChanges[0].NewText = "changed"
 	changed.LLMMessages[0].RawRequest[0] = 'x'
 	if got := read(); !reflect.DeepEqual(got, want) {
 		t.Errorf("a change of the records that were read changed the store:\n%+v\n%+v", got, want)
@@ -102,14 +111,27 @@ func fullGame(t *testing.T, env *memstore.Env) ports.GameRecords {
 		st.EventRecord = &story.EventRecord{TriggerKey: "held-ev", Repeat: true, Name: "State Ev", Direction: "Hold."}
 		st.HeldByRepeatingTriggers = []world.LoadedEntryKey{world.LoreEntryKey("bell_lore"), world.CharacterEntryKey("aria")}
 		ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{
-			Text:        "turn-a",
-			EventRecord: &story.EventRecord{TriggerKey: "swipe-ev", Repeat: true, Name: "Swipe Ev", Direction: "Ring."},
-			State:       st,
+			Text:         "turn-a",
+			LLMMessageID: memstore.Int64Ptr(1),
+			EventRecord:  &story.EventRecord{TriggerKey: "swipe-ev", Repeat: true, Name: "Swipe Ev", Direction: "Ring."},
+			State:        st,
 		}})
 		if e != nil {
 			return e
 		}
+		if e = tx.EditMessage(ids[0], "turn-a-edited"); e != nil {
+			return e
+		}
 		if _, e = tx.AddSwipe(ids[0], story.NewSwipe{Text: "turn-b"}); e != nil {
+			return e
+		}
+		ccIDs, e := tx.SaveCardChanges(ids[0], 1, []story.NewCardChange{
+			{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "sw-cc"},
+		})
+		if e != nil {
+			return e
+		}
+		if e = tx.SetCardChangeUndone(ccIDs[0], true); e != nil {
 			return e
 		}
 		if _, e = tx.AddSwipe(ids[0], story.NewSwipe{Text: "turn-c"}); e != nil {
@@ -126,13 +148,13 @@ func fullGame(t *testing.T, env *memstore.Env) ports.GameRecords {
 		}); e != nil {
 			return e
 		}
-		if _, e = tx.SaveCardChanges(ids[0], 1, []story.NewCardChange{
-			{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "sw-cc"},
+		if _, e = tx.SaveHistoryCuts(ids[0], 1, []story.NewHistoryCutRecord{
+			{FirstLeftMessageID: ids[0], LastLeftMessageID: ids[0], DroppedLoreIDs: []ident.LoreKey{"bell_lore"}, DroppedCharacterIDs: []ident.CharacterID{"aria"}},
 		}); e != nil {
 			return e
 		}
-		if _, e = tx.SaveManualCardChange(story.NewCardChange{
-			TargetKind: story.CardPersona, TargetID: "hero-alpha", Field: story.FieldSecrets, NewText: "manual-cc",
+		if e = tx.SavePlayerChanges(story.NewPlayerChange{
+			TargetKind: story.CardPersona, Field: story.FieldSecrets, NewText: "player-cc",
 		}); e != nil {
 			return e
 		}

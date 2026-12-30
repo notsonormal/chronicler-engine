@@ -29,17 +29,11 @@ var (
 )
 
 type FormContractInput struct {
-	// HTMLFiles maps repo-relative paths under assets/ and internal/adapters/http/render/templates/ to file text.
 	HTMLFiles map[string]string
-	// JSFiles maps repo-relative paths under assets/ to file text.
-	JSFiles map[string]string
-	// ServerGo maps repo-relative paths under internal/adapters/http/server/ to Go source.
-	ServerGo map[string][]byte
-	// ViewsGo maps repo-relative paths under internal/application/views/ to Go source.
-	ViewsGo map[string][]byte
-	// RenderGo holds internal/adapters/http/render/render.go.
-	RenderGo []byte
-	// Contracts replaces DefaultFormContracts when non-nil.
+	JSFiles   map[string]string
+	ServerGo  map[string][]byte
+	ViewsGo   map[string][]byte
+	RenderGo  []byte
 	Contracts []FormContract
 }
 
@@ -169,6 +163,16 @@ func DefaultFormContracts() []FormContract {
 				{Func: "updateFreePersona"},
 			},
 			TemplateFields: cardFields("BuildPersonaForm"),
+		},
+		{
+			File:     tmpl + "game_character_form.html",
+			Marker:   `data-game-character-form`,
+			Handlers: []HandlerContract{{Func: "saveGameCharacterChanges"}},
+			TemplateFields: map[string]TemplateFieldSource{
+				"InputName":         {ViewFunc: "BuildGameCharacterCard", Struct: "GameCardFieldView", Field: "InputName"},
+				"StartingInputName": {ViewFunc: "BuildGameCharacterCard", Struct: "GameCardFieldView", Field: "StartingInputName"},
+				"WorldInputName":    {ViewFunc: "BuildGameCharacterCard", Struct: "GameCardFieldView", Field: "WorldInputName"},
+			},
 		},
 		{
 			File:   tmpl + "card_editor_shared.html",
@@ -1005,7 +1009,7 @@ func evalStringExpr(expr ast.Expr, consts map[string]string, locals map[string]b
 
 type funcScope struct {
 	pkg          *serverPackage
-	varTypes     map[string]string // identifier -> struct type name (e.g. s -> server, sub -> cardSubmission)
+	varTypes     map[string]string
 	urlValues    map[string]bool
 	formNameVars map[string]bool
 	locals       map[string]bool
