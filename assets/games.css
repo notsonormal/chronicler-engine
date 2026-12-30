@@ -120,6 +120,11 @@
     flex-shrink: 0;
 }
 
+.games-new-actions {
+    display: flex;
+    gap: var(--spacing-sm);
+}
+
 .active-game-info {
     display: flex;
     align-items: center;

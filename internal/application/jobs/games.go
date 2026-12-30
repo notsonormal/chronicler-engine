@@ -121,3 +121,14 @@ func (e *Engine) HoldGameCreate(fn func() (jobspec.GameID, error)) (jobspec.Game
 	e.reportGameLife(observe.ActCreate, observe.Fields{observe.FieldGame: id.String()})
 	return id, nil
 }
+
+// HoldGameExport runs fn under e.mu when id is not busy; if a Job or Autoplay run holds id, it
+// returns busy=true without invoking fn.
+func (e *Engine) HoldGameExport(id jobspec.GameID, fn func() error) (busy bool, err error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if g := e.games[id]; g != nil && g.busy() {
+		return true, nil
+	}
+	return false, fn()
+}

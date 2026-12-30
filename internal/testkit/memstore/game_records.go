@@ -10,6 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 func (s *memStore) GameRecords(_ context.Context, id ident.GameID) (rec ports.GameRecords, err error) {
@@ -58,6 +59,80 @@ func (s *memStore) GameRecords(_ context.Context, id ident.GameID) (rec ports.Ga
 		}
 		rec.Presets = append(rec.Presets, p)
 	}
+	return rec, nil
+}
+
+func (s *memStore) GameFileRecords(_ context.Context, id ident.GameID) (rec ports.GameFileRecords, err error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	g, err := s.games.GameRecord(id)
+	if err != nil {
+		return rec, err
+	}
+	rec.Game = cloneGame(g.Game)
+	if rec.World, err = s.worldLocked(g.Game.WorldKey); err != nil {
+		return rec, err
+	}
+	persona, err := s.personaLocked(g.Game.PersonaKey)
+	if err != nil {
+		return rec, err
+	}
+	rec.Characters = s.charactersLocked(g.Game.WorldKey)
+	allPersonas := visible(s.shippedPersonas, s.personas, func(k ident.PersonaKey) bool {
+		return s.tombstones[tombKey{"persona", "", string(k)}]
+	})
+	rec.WorldPersonas = []world.Persona{}
+	for _, p := range allPersonas {
+		if p.WorldKey == g.Game.WorldKey {
+			rec.WorldPersonas = append(rec.WorldPersonas, p)
+		}
+	}
+	if persona.WorldKey == "" || persona.WorldKey != g.Game.WorldKey {
+		rec.FreePersona = &persona
+	}
+	rec.Dock = cloneDock(g.Dock)
+	rec.Story = g.StoryCopy()
+	rec.RewriteChats = make([]ports.SwipeRewriteChat, 0, len(g.Chats))
+	for k, c := range g.Chats {
+		cloned := cloneRewriteChat(c)
+		rec.RewriteChats = append(rec.RewriteChats, ports.SwipeRewriteChat{
+			MessageID:  k.message,
+			SwipeIndex: k.swipe,
+			Requests:   cloned.Requests,
+		})
+	}
+	sort.Slice(rec.RewriteChats, func(i, j int) bool {
+		if rec.RewriteChats[i].MessageID != rec.RewriteChats[j].MessageID {
+			return rec.RewriteChats[i].MessageID < rec.RewriteChats[j].MessageID
+		}
+		return rec.RewriteChats[i].SwipeIndex < rec.RewriteChats[j].SwipeIndex
+	})
+	rec.MemoryEntries = []story.MemoryEntry{}
+	for _, e := range g.Memories {
+		rec.MemoryEntries = append(rec.MemoryEntries, cloneMemoryEntry(e))
+	}
+	sortMemories(rec.MemoryEntries)
+	rec.CardChanges = []story.CardChange{}
+	for _, c := range g.Cards {
+		rec.CardChanges = append(rec.CardChanges, cloneCardChange(c))
+	}
+	sortCards(rec.CardChanges)
+	seenPresets := map[ident.PresetID]bool{}
+	for _, slot := range rec.Game.Settings.Presets.Slots() {
+		if slot.ID == "" || seenPresets[slot.ID] {
+			continue
+		}
+		seenPresets[slot.ID] = true
+		p, err := s.presetLocked(slot.ID)
+		if errors.Is(err, errtext.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return rec, err
+		}
+		rec.Presets = append(rec.Presets, p)
+	}
+	sort.Slice(rec.Presets, func(i, j int) bool { return rec.Presets[i].ID < rec.Presets[j].ID })
 	return rec, nil
 }
 

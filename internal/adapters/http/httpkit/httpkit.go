@@ -80,7 +80,7 @@ type Stamper interface {
 func StampPosts(ledger Stamper, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
-			w = &stampingWriter{ResponseWriter: w, ledger: ledger, dialog: r.URL.Path == "/games"}
+			w = &stampingWriter{ResponseWriter: w, ledger: ledger, dialog: r.URL.Path == "/games" || r.URL.Path == "/games/import"}
 		}
 		next.ServeHTTP(w, r)
 	})

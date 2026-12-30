@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/presets"
@@ -28,13 +29,16 @@ func (e *InvalidError) Error() string { return e.Reason }
 // CreateGuard runs the create of a Game with no request of the Job engine between its steps.
 type CreateGuard interface {
 	HoldGameCreate(create func() (jobspec.GameID, error)) (jobspec.GameID, error)
+	HoldGameExport(id jobspec.GameID, fn func() error) (busy bool, err error)
 }
 
 type Service struct {
-	store ports.Store
-	clock ports.Clock
-	guard CreateGuard
-	log   *slog.Logger
+	store        ports.Store
+	clock        ports.Clock
+	guard        CreateGuard
+	log          *slog.Logger
+	codec        GameFileCodec
+	staticImages catalogue.StaticImageReader
 }
 
 // Pass a non-nil CreateGuard (implemented by *jobs.Engine) whenever Game creation must
@@ -44,6 +48,12 @@ func New(store ports.Store, clock ports.Clock, guard CreateGuard, log *slog.Logg
 		log = slog.New(slog.DiscardHandler)
 	}
 	return &Service{store: store, clock: clock, guard: guard, log: log}
+}
+
+func (s *Service) WithGameFiles(codec GameFileCodec, staticImages catalogue.StaticImageReader) *Service {
+	s.codec = codec
+	s.staticImages = staticImages
+	return s
 }
 
 // When text contains no `{{user}}` placeholder, no store read is performed.

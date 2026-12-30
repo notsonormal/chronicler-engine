@@ -2,8 +2,11 @@
 
 Endpoints:
 - `GET /fragment/games/new`
+- `GET /fragment/games/import`
 - `GET /fragment/games/:id/settings`
+- `GET /games/:id/export`
 - `POST /games`
+- `POST /games/import`
 - `POST /games/:id/switch`
 - `POST /games/:id/settings`
 - `POST /games/:id/delete`
@@ -764,4 +767,75 @@ Then the response status is "200 OK"
 And Game 1 is removed from storage
 And GET /screen?parts=header,story-log,games&game={Game 1} answers "200 OK" with X-Game empty, header "Game not found", empty story-log, and Game 2 listed in games
 And GET /screen?parts=header without a named Game falls back to Game 2 as the initial Game
+```
+
+### Game export and import
+
+#### Scenario 61: Exporting a Game returns a zip Game file with full Game state and no secrets or LLM messages
+
+```gherkin
+Given a Game with Swipes, edits, fired Triggers, memory entries, card changes, a Rewrite chat, an options dock, custom presets, a Persona, a World, and an uploaded image
+And stored Connections with API keys and stored LLM messages with prompts and replies
+When the client GET /games/{game_id}/export
+Then the response status is "200 OK" with Content-Type "application/zip" and a Content-Disposition attachment filename ending in ".zip"
+And the zip holds format.json, game.json, presets.json, the World's files, Characters, Personas, and images
+And the zip and every unpacked entry contain no stored LLM messages, no Connections, and no API keys
+```
+
+#### Scenario 62: Exporting a Game while a Job or Autoplay run holds it refuses with 409
+
+```gherkin
+Given an active Game whose Job or Autoplay run is in progress
+When the client GET /games/{game_id}/export
+Then the response status is "409 Conflict"
+And the response body holds "The Game is busy, so the Game was not exported." and "Still thinking..."
+```
+
+#### Scenario 63: Exporting an unknown Game answers 404
+
+```gherkin
+Given no Game with id 999999
+When the client GET /games/999999/export
+Then the response status is "404 Not Found"
+And the response body is an error fragment
+```
+
+#### Scenario 64: Importing a valid Game file creates a new Game with new IDs and preserves all state
+
+```gherkin
+Given a valid Game file exported from a long Game with Swipes, edits, fired Triggers, memory entries, card changes, a Rewrite chat, an options dock, custom presets, a Persona, a World, and an uploaded image
+When the client POST /games/import with multipart field "game_file" carrying the zip on a fresh install
+Then the response status is "200 OK"
+And the response header X-Game is the id of the new Game
+And the new Game becomes the stored initial Game
+And its story Messages, Swipes, active swipe indices, memory entries, card changes, options dock, Rewrite chats, Game settings, Trigger/Objective/Room state, presets, Persona, World, and images are stored with remapped IDs
+```
+
+#### Scenario 65: Importing a Game file reuses identical Worlds, Personas, and presets and copies differing ones
+
+```gherkin
+Given an existing install with a World, a Persona, and a Prompt Preset
+When the client POST /games/import with a Game file whose World, Persona, or Prompt Preset has identical content
+Then the imported Game reuses the existing record without modifying it
+When the client POST /games/import with a Game file whose World, Persona, or Prompt Preset differs in content or has a reserved key
+Then the existing records stay unchanged
+And the import creates a copy with a new key or ID and links the new Game to that copy
+```
+
+#### Scenario 66: Hostile or invalid Game files answer 400 or 413 and change nothing
+
+```gherkin
+Given a seeded engine state
+When the client POST /games/import with a missing file, non-zip bytes, a damaged zip, a World file zip, a missing format.json, a newer format version, a missing game.json, a path traversal entry, a zip holding settings.json or llm_messages.json, an oversized unpacked archive, or an image that fails portrait magic-byte checks
+Then each response answers 400 (or 413 when the upload exceeds the compressed limit) with an error fragment
+And no Game, World, Character, Persona, Prompt Preset, or uploaded image is created or modified
+```
+
+#### Scenario 67: Opening the Import Game dialog renders the upload form
+
+```gherkin
+When the client GET /fragment/games/import
+Then the response status is "200 OK"
+And the body is a dialog form (`data-dialog-form`) titled "Import Game"
+And the form posts multipart data to /games/import with file field "game_file"
 ```

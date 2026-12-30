@@ -4,7 +4,7 @@ import type { Locator, Page, Route } from "@playwright/test";
 import { needsPseudoElementStyle, needsRealClicks } from "./support/chromium";
 import { acceptDialogs } from "./support/dialogs";
 import type { Engine } from "./support/engine";
-import { expect, gameOf, openDashboard, test, waitForScreen } from "./support/fixtures";
+import { expect, gameOf, openDashboard, sendAction, test, waitForScreen } from "./support/fixtures";
 import { askNow, recordScreenLoads, slowTheTimer } from "./support/screen";
 
 const PAGE_SIZE = 50;
@@ -1215,4 +1215,76 @@ test("reloading a tab keeps that tab's chosen Game independent of other tabs", a
   expect(await gameOf(tab2)).toBe(g2);
   expect(await gameOf(page)).toBe(g1);
   await expect(tab2.locator("#header .game-name")).toHaveText("Second Tab Game");
+});
+
+// [docs/specs/browser_games.md] SCENARIO: 20
+test("exporting a Game downloads a Game file and importing it creates a new Game and opens the Game tab", needsRealClicks, async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  const originalId = await gameOf(page);
+
+  await sendAction(page, "inspect the grand hall");
+  await expect(page.locator("#story-log")).toContainText("inspect the grand hall");
+
+  await openGamesTab(page);
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator(`#game-export-${originalId}`).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.zip$/);
+  const downloadedPath = await download.path();
+  expect(downloadedPath).toBeTruthy();
+  const zipBuffer = readFileSync(downloadedPath!);
+  expect(zipBuffer.subarray(0, 2).toString()).toBe("PK");
+
+  await page.locator("#game-import-open").click();
+  const dialog = page.locator("#edit-dialog");
+  const form = dialog.locator("#game-import-form-container form");
+  await expect(form).toBeVisible();
+
+  await form.locator('input[name="game_file"]').setInputFiles({
+    name: download.suggestedFilename(),
+    mimeType: "application/zip",
+    buffer: zipBuffer,
+  });
+  await form.locator('button[type="submit"]').click();
+
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#game-tab")).toHaveClass(/active/);
+  const importedId = await gameOf(page);
+  expect(importedId).not.toBe("");
+  expect(importedId).not.toBe(originalId);
+  await expect(page.locator("#story-log")).toContainText("inspect the grand hall");
+});
+
+// [docs/specs/browser_games.md] SCENARIO: 21
+test("importing an invalid Game file shows an inline error and leaves the Games list unchanged", needsRealClicks, async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openGamesTab(page);
+
+  const initialRowCount = await page.locator("#games-tab .game-item").count();
+  await page.locator("#game-import-open").click();
+  const dialog = page.locator("#edit-dialog");
+  const form = dialog.locator("#game-import-form-container form");
+  await expect(form).toBeVisible();
+
+  await form.locator('input[name="game_file"]').setInputFiles({
+    name: "broken.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from("not a valid zip file"),
+  });
+  await form.locator('button[type="submit"]').click();
+
+  await expect(dialog).toBeVisible();
+  await expect(form.locator('[data-error-slot="game-import-form"]')).toBeVisible();
+  await expect(form.locator('[data-error-slot="game-import-form"]')).toContainText("not a valid zip");
+  await expect(page.locator("#games-tab .game-item")).toHaveCount(initialRowCount);
 });

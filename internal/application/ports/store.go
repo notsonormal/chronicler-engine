@@ -187,6 +187,13 @@ type Store interface {
 
 	// GameRecords reads everything about one Game in one consistent snapshot, for the export.
 	GameRecords(ctx context.Context, id ident.GameID) (GameRecords, error)
+	// GameFileRecords reads one Game's full state, World, Persona, and used Presets in a single
+	// consistent snapshot without reading Settings, Connections, API keys, or LLM messages.
+	GameFileRecords(ctx context.Context, id ident.GameID) (GameFileRecords, error)
+	// ImportGame atomically inserts any new images, World/Characters/World Personas, Free Persona,
+	// custom Presets, and the new Game with its story, state, Dock, Rewrite chats, Memory entries,
+	// and Card changes, and sets it as the active Game.
+	ImportGame(ctx context.Context, imp GameImport) (ident.GameID, error)
 }
 
 func SanitizePurgedError(errText string, fn func(string) string) string {
