@@ -8,10 +8,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// ErrEmptyMessageText reports an attempt to save empty or whitespace-only Message text on Edit.
 var ErrEmptyMessageText = errors.New("message text cannot be empty")
 
-// ValidateEditText rejects empty or whitespace-only text for a Message edit.
 func ValidateEditText(text string) error {
 	if strings.TrimSpace(text) == "" {
 		return ErrEmptyMessageText
@@ -19,23 +17,19 @@ func ValidateEditText(text string) error {
 	return nil
 }
 
-// IsNarrationKind reports whether k is an opening, main or event Narration.
 func IsNarrationKind(k MessageKind) bool {
 	return k == MessageOpeningNarration || k == MessageNarration || k == MessageEventNarration
 }
 
-// HasRetry reports whether a Message of kind k may be retried (only model-written Messages).
 func HasRetry(k MessageKind) bool {
 	return k == MessageOpeningNarration || k == MessageNarration || k == MessageEventNarration || k == MessageImpersonateInput
 }
 
-// HasRetrigger reports whether a Message of kind k may offer Retrigger when its active Swipe
-// state holds an event record.
+// May offer Retrigger when the active Swipe holds an event record.
 func HasRetrigger(k MessageKind) bool {
 	return k == MessageOpeningNarration || k == MessageNarration || k == MessageImpersonateInput
 }
 
-// CanDeleteLast reports whether deleting the last Message leaves at least one Message.
 func CanDeleteLast(count int) bool { return count > 1 }
 
 // openingStart is the Scenario Swipe that a Retry of the opening starts from: the authored one at
@@ -49,7 +43,6 @@ func openingStart(m Message) Swipe {
 	return m.Swipes[0]
 }
 
-// CloneEventRecord returns a copy of r, or nil when r is nil.
 func CloneEventRecord(r *EventRecord) *EventRecord {
 	if r == nil {
 		return nil
@@ -58,7 +51,6 @@ func CloneEventRecord(r *EventRecord) *EventRecord {
 	return &cp
 }
 
-// CloneSwipeState returns a deep copy of s.
 func CloneSwipeState(s SwipeState) SwipeState {
 	out := s
 	out.AddedRooms = make(map[ident.RoomID]AddedRoom, len(s.AddedRooms))
@@ -92,7 +84,7 @@ func CloneSwipeState(s SwipeState) SwipeState {
 }
 
 // StartStateOf returns the SwipeState that the last Message of msgs was written from, preserving
-// any player-chosen Room set on the last Message's active Swipe so Retries stay in that Room.
+// any player-chosen Room set on the last Message so Retries stay in that Room.
 func StartStateOf(msgs []Message) (SwipeState, bool) {
 	if len(msgs) == 0 {
 		return SwipeState{}, false

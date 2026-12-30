@@ -27,7 +27,6 @@ func TestChainedObjectivesArePlayedInListOrder(t *testing.T) {
 	}
 }
 
-// objectivesNeeding builds Objectives from "key" and the keys that each needs.
 func objectivesNeeding(needs ...[]ident.ObjectiveKey) []world.Objective {
 	out := make([]world.Objective, len(needs))
 	for i, entry := range needs {

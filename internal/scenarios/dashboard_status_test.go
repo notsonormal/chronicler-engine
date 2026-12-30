@@ -49,7 +49,7 @@ func TestAStatusReadAcrossTheFailedToBusyTransitionNeverAnswersIdle(t *testing.T
 		t.Fatalf("the status display does not begin failed: %s", body)
 	}
 
-	<-a.Model.Started() // the call of the failed Job
+	<-a.Model.Started()
 	gate := make(chan struct{})
 	a.Model.Queue("narration", mock.Reply{Text: "You look around.", Gate: gate})
 	pause := a.Faults.PauseNext("Game")
@@ -123,7 +123,6 @@ func TestTheNarratorPromptOfAnActionIsThePromptOfTheSameActionAlreadySaved(t *te
 
 type prompts struct{ system, user string }
 
-// narratorRequest is the system and the user messages of the only Narrator call of the app.
 func narratorRequest(t *testing.T, a *harness.App) prompts {
 	t.Helper()
 	var out prompts

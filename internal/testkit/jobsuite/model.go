@@ -10,10 +10,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// Answer is what a model call returns. A call returns the field that fits its Role: Text for the
-// Narrator and the Draft call, QuantifierResult for the Quantifier, Done for the Objective check,
-// Options for the Options Role, Fired for the Trigger. Err fails the call, and Panic makes the
-// call panic in the goroutine of the design (R40).
+// A call returns the field that fits its Role; Panic makes the call panic in the goroutine of
+// the design (R40).
 type Answer struct {
 	Text             string
 	QuantifierResult jobspec.QuantifierResult
@@ -24,7 +22,6 @@ type Answer struct {
 	Panic            any
 }
 
-// Fail is the Answer of a call that failed in the way of kind.
 func Fail(kind jobspec.CallFailure) Answer {
 	status := map[jobspec.CallFailure]int{
 		jobspec.CallKeyRefused: 401, jobspec.CallNoCredit: 402, jobspec.CallRateLimited: 429,
@@ -32,26 +29,20 @@ func Fail(kind jobspec.CallFailure) Answer {
 	return Answer{Err: &jobspec.CallError{Failure: kind, Status: status, Detail: "raw failure text: " + string(kind)}}
 }
 
-// Boom is the Answer of a call that panics.
 func Boom() Answer { return Answer{Panic: "boom in the model call"} }
 
 // Plan says what happens to the next call of a Role. A call takes the first Plan of its Role that
 // names its Game (or no Game); the Plan is then used up. With no Plan, the call gets the default
 // Answer of its Role, unless HoldAll is set.
 type Plan struct {
-	// Game limits the Plan to the calls of one Game. Empty matches every Game.
 	Game jobspec.GameID
-	// Hold makes the call wait until a test answers it (Held).
 	Hold bool
-	// IgnoreCancel makes a held call go on waiting when its context ends. The late answer of a
-	// stopped Job is then a call that returns after the Stop (R29).
+	// A held call goes on waiting when its context ends; its answer is the late answer of a
+	// stopped Job (R29).
 	IgnoreCancel bool
-	// Answer is the answer, or nil for the default one. A held call takes the answer that its
-	// release gives.
-	Answer *Answer
+	Answer       *Answer
 }
 
-// Called is the record of one call.
 type Called struct {
 	Seq  int
 	Role jobspec.Role
@@ -61,7 +52,6 @@ type Called struct {
 	Outcome string
 }
 
-// Held is a call that waits for the test.
 type Held struct {
 	Called
 	m      *Model
@@ -70,8 +60,6 @@ type Held struct {
 	done   bool
 }
 
-// Model is the scripted Model: it answers by Plan, holds calls on request and records every call.
-// The calls of a held Role wait until the test answers them, fails them, or panics them.
 type Model struct {
 	gate
 	mu        sync.Mutex
@@ -95,9 +83,6 @@ var Roles = []jobspec.Role{
 // RoleDraft names the Draft call in a Plan or a Held. It is not a Role of R39.
 const RoleDraft jobspec.Role = "Draft"
 
-// NewModel is a Model whose calls answer at once: the Narrator with a numbered text, the
-// Quantifier with the Room "hall", the Objective check with none done, the Options Role with two
-// Options, the Trigger with no event record, the story memory writer with success.
 func NewModel() *Model {
 	return &Model{
 		plans: map[jobspec.Role][]Plan{},
@@ -111,33 +96,27 @@ func NewModel() *Model {
 	}
 }
 
-// Default sets the answer of a Role when no Plan applies. For the Narrator and the Draft call an
-// empty Text means a numbered text.
+// For the Narrator and the Draft call an empty Text means a numbered text.
 func (m *Model) Default(role jobspec.Role, a Answer) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.defaults[role] = a
 }
 
-// Next queues a Plan for the next call of the Role that it matches.
 func (m *Model) Next(role jobspec.Role, p Plan) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.plans[role] = append(m.plans[role], p)
 }
 
-// HoldNext queues a Plan that holds the next call of the Role.
 func (m *Model) HoldNext(role jobspec.Role) { m.Next(role, Plan{Hold: true}) }
 
-// DropPlans forgets the Plans of the Role that no call has used.
 func (m *Model) DropPlans(role jobspec.Role) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.plans, role)
 }
 
-// HoldAll holds every call that no Plan names. With ignoreCancel, a held call goes on waiting
-// when its context ends.
 func (m *Model) HoldAll(ignoreCancel bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -145,7 +124,7 @@ func (m *Model) HoldAll(ignoreCancel bool) {
 	m.ignoreAll = ignoreCancel
 }
 
-// ReleaseAll stops holding calls that no Plan names. A call that is held stays held.
+// A call that is already held stays held.
 func (m *Model) ReleaseAll() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -166,7 +145,6 @@ func (m *Model) Pending(role jobspec.Role) []*Held {
 	return out
 }
 
-// Calls is every call so far, in the order that they began.
 func (m *Model) Calls() []Called {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -177,7 +155,6 @@ func (m *Model) Calls() []Called {
 	return out
 }
 
-// CallsOf is the calls of one Role.
 func (m *Model) CallsOf(role jobspec.Role) []Called {
 	var out []Called
 	for _, c := range m.Calls() {
@@ -188,16 +165,12 @@ func (m *Model) CallsOf(role jobspec.Role) []Called {
 	return out
 }
 
-// Answer answers the held call.
 func (h *Held) Answer(a Answer) { h.release(a) }
 
-// Text answers a Narrator or Draft call with a text.
 func (h *Held) Text(s string) { h.release(Answer{Text: s}) }
 
-// Fail fails the held call.
 func (h *Held) Fail(kind jobspec.CallFailure) { h.release(Fail(kind)) }
 
-// Panic makes the held call panic.
 func (h *Held) Panic() { h.release(Boom()) }
 
 func (h *Held) release(a Answer) {
@@ -211,7 +184,6 @@ func (h *Held) release(a Answer) {
 	h.ch <- a
 }
 
-// Default answers the held call with the default answer of its Role.
 func (h *Held) Default() {
 	h.m.mu.Lock()
 	a := h.m.defaultAnswer(h.Role, h.Seq)
@@ -219,7 +191,6 @@ func (h *Held) Default() {
 	h.release(a)
 }
 
-// Cancelled is true when the context of the call ended and the call returned because of it.
 func (h *Held) Cancelled() bool {
 	h.m.mu.Lock()
 	defer h.m.mu.Unlock()
@@ -261,7 +232,6 @@ func (m *Model) MemoryWriter(ctx context.Context, call jobspec.Call) (jobspec.Me
 	return jobspec.MemoryWriteResult{}, err
 }
 
-// run begins a call, waits when the call is held, and ends it.
 func (m *Model) run(ctx context.Context, role jobspec.Role, call jobspec.Call) (Answer, error) {
 	m.Pass()
 	m.mu.Lock()

@@ -24,8 +24,6 @@ func ids(re *regexp.Regexp, body string) []string {
 }
 
 // [docs/specs/dashboard.md] SCENARIO: 2
-// PARTIAL: the slice has no `games` part and no Event Narration, so the icons of the Games
-// panel and the Retrigger icon of a stored trigger are not read; the shell and the story log are.
 func TestTheShellDefinesEachReferencedIconOnce(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithAssets(assets.Files))

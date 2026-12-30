@@ -23,8 +23,6 @@ const (
 	stayInYard = `{"characters_present":["alec"],"movement":{"destination":null}}`
 )
 
-// checkable is a World with the Objective open_door, which the check asks about, and search,
-// which waits for it.
 func checkable(edits ...triggerRigOpt) []triggerRigOpt {
 	base := func(data *ports.Shipped) {
 		data.Worlds[0].Objectives = []world.Objective{
@@ -38,7 +36,6 @@ func checkable(edits ...triggerRigOpt) []triggerRigOpt {
 	return append([]triggerRigOpt{base}, edits...)
 }
 
-// act sends a typed Action, waits for the Job and gives the state of the last Message.
 func (r *triggerRig) act() story.SwipeState {
 	r.t.Helper()
 	if rep := r.engine.Send(r.t.Context(), r.ref(), jobspec.Action{Kind: jobspec.Typed, Text: "Try the door."}); rep.Refusal != nil {
@@ -61,7 +58,6 @@ func (r *triggerRig) requestsOf(kind string) int {
 	return n
 }
 
-// degraded reports whether the newest call of the Role failed, and whether it has any call.
 func (r *triggerRig) degraded(role failure.Role) (failed, called bool) {
 	r.t.Helper()
 	newest, err := r.store.NewestPerRole(r.t.Context())
@@ -189,7 +185,6 @@ func TestAFailedObjectiveCheckIsRetriedOnceAndKeepsTheAnswerOfTheQuantifier(t *t
 	}
 }
 
-// withCheckConnection gives the Objective check its own Connection.
 func withCheckConnection(edit func(*settings.Connection)) triggerRigOpt {
 	return func(data *ports.Shipped) {
 		conn := data.DefaultSettings.Connections[0]
@@ -201,17 +196,14 @@ func withCheckConnection(edit func(*settings.Connection)) triggerRigOpt {
 }
 
 var (
-	// keyless needs an API key that no one set, at an address of its own.
 	keyless = withCheckConnection(func(c *settings.Connection) {
 		c.Provider, c.APIKey, c.BaseURL = settings.ProviderOpenRouter, "", "http://check.invalid"
 	})
-	// noRoom leaves no room for an answer.
 	noRoom = withCheckConnection(func(c *settings.Connection) { c.MaxContextTokens, c.MaxOutputTokens = 64, 32 })
 )
 
 var gone = jobspec.Settings{Presets: settings.ModePresetBundle{ObjectiveCheck: "preset-gone"}}
 
-// check calls the Objective check of the adapter for the opening Narration.
 func (r *triggerRig) check(snapshot jobspec.Settings) (jobspec.ObjectiveCheckResult, error) {
 	r.t.Helper()
 	msgs, err := r.store.Story(r.t.Context(), r.game)

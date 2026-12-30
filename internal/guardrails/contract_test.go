@@ -209,7 +209,6 @@ func (s *server) save(w http.ResponseWriter, r *http.Request) {
 		"FieldName":       {ViewFunc: "BuildCard", Struct: "CardPortraitSlot", Field: "FieldName"},
 		"UploadFieldName": {ViewFunc: "BuildCard", Struct: "CardPortraitSlot", Field: "UploadFieldName"},
 	}
-	// Mismatch: portrait_upload resolved via TemplateFieldSource is not read by handler.
 	in := guardrails.FormContractInput{
 		HTMLFiles: map[string]string{"templates/card.html": formHTML},
 		ServerGo:  map[string][]byte{"internal/adapters/http/server/card.go": serverSrc},
@@ -231,7 +230,6 @@ func (s *server) save(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("expected matching TemplateFieldSource fields to pass, got:\n%s", got)
 	}
 
-	// Missing TemplateFieldSource mapping and empty resolution.
 	inMissing := guardrails.FormContractInput{
 		HTMLFiles: map[string]string{
 			"templates/card.html": `<form hx-post="/card"><input name="{{.Unmapped}}"><input name="{{.Empty}}"></form>`,
@@ -431,7 +429,6 @@ type settingsFields struct {
 		t.Errorf("expected matching json tag with ,omitempty to pass, got:\n%s", got)
 	}
 
-	// Missing/empty required JSFiles and RenderGo when Contracts == nil (isDefault).
 	inMissing := guardrails.FormContractInput{
 		HTMLFiles: map[string]string{},
 		JSFiles: map[string]string{
@@ -494,8 +491,6 @@ func (s *server) save(w http.ResponseWriter, r *http.Request) {
 	_ = r.PostForm.Get("included")
 }
 `)
-	// GET forms with action="/search" are not posting; inert <template> inside <form> is skipped;
-	// hx-include expands {{template}} to locate #inc.
 	inValid := guardrails.FormContractInput{
 		HTMLFiles: map[string]string{
 			"templates/part.html": `{{define "extra-input"}}<input id="inc" name="included">{{end}}`,
@@ -518,7 +513,6 @@ func (s *server) save(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("expected GET form, inert <template>, and templated hx-include to pass, got:\n%s", strings.Join(probs, "\n"))
 	}
 
-	// Unclosed <form>, unterminated <form> start tag, unterminated inner tag, and unsupported non-#id hx-include selector.
 	inBroken := guardrails.FormContractInput{
 		HTMLFiles: map[string]string{
 			"templates/unclosed.html":     `<form hx-post="/u"><input name="a">`,

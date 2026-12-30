@@ -50,7 +50,6 @@ func testMigrationsContract(t *testing.T, design memstore.Design) {
 			t.Fatalf("migration %d (%s) contains BEGIN or COMMIT in DDL: %s", m.Version, m.Name, stripped)
 		}
 	}
-	// Fresh copy check: mutating returned slice must not affect subsequent calls.
 	origName := m1[0].Name
 	origSQL := m1[0].SQL
 	m1[0].Name = "MUTATED"
@@ -71,7 +70,6 @@ func testMigrationsStepAndResume(t *testing.T, design memstore.Design) {
 	}
 	ctx := context.Background()
 
-	// Step-by-step build from empty DB checking user_version, integrity and FK check after each step.
 	stepPath := filepath.Join(t.TempDir(), "step.db")
 	db := openRawSQLite(t, stepPath)
 	if _, err := db.ExecContext(ctx, "PRAGMA foreign_keys = ON"); err != nil {
@@ -95,7 +93,6 @@ func testMigrationsStepAndResume(t *testing.T, design memstore.Design) {
 		assertIntegrityAndFK(t, db, fmt.Sprintf("after migration %d", m.Version))
 	}
 
-	// Incremental resume from partial k < N when len(migs) > 1 (or 0 when len(migs) == 1).
 	resumePath := filepath.Join(t.TempDir(), "resume.db")
 	k := len(migs) / 2
 	rdb := openRawSQLite(t, resumePath)
@@ -162,7 +159,6 @@ func testWALAndBadPaths(t *testing.T, design memstore.Design) {
 		}
 		memstore.WantErr(t, fmt.Sprintf("OpenSQLite(%q)", bad), err, errtext.ErrInvalidInput)
 	}
-	// Nil Clock and nil OnCommit must work cleanly.
 	path := filepath.Join(t.TempDir(), "wal.db")
 	store, err := design.OpenSQLite(ctx, path, ports.Options{Shipped: memstore.DefaultShipped()})
 	memstore.WantOK(t, "OpenSQLite nil clock/callback", err)

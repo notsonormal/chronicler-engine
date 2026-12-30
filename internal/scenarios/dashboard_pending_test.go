@@ -14,7 +14,6 @@ var (
 	entryClassRe = regexp.MustCompile(`<div class="log-entry ([a-z]+)[ "]`)
 )
 
-// classes are the classes of the entries of a story-log answer, oldest first.
 func classes(log string) []string {
 	var out []string
 	for _, m := range entryClassRe.FindAllStringSubmatch(log, -1) {
@@ -50,7 +49,6 @@ func pendingRowUntilTheSave(t *testing.T) {
 		t.Fatalf("the story holds a saved Input: %+v", a.Rows())
 	}
 
-	// The narrator answers; the Job is at its analysis call, and the saved Messages stand in.
 	gate := make(chan struct{})
 	quantifying := make(chan struct{})
 	a.Model.Queue("quantifier", mock.Reply{Text: "{}", Gate: gate, Started: quantifying})

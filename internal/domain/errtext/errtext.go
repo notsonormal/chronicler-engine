@@ -1,5 +1,3 @@
-// Package errtext holds the errors that several layers share, and the helpers for the error text
-// that a player reads.
 package errtext
 
 import (

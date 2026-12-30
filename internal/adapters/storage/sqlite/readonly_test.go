@@ -156,7 +156,6 @@ func TestOpenReadOnly(t *testing.T) {
 		memstore.WantOK(t, "OpenReadOnly alongside writer", err)
 		t.Cleanup(func() { _ = ro.Close() })
 
-		// Commit a new message while both handles are open, then verify the read-only handle sees it.
 		memstore.WantOK(t, "SaveText", rw.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{
 				Text: "live wal turn", State: memstore.SampleSwipeState("yard"),

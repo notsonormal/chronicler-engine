@@ -10,7 +10,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// GameRecords reads everything about one Game inside one read snapshot.
 func (l *ledgerStore) GameRecords(ctx context.Context, id ident.GameID) (ports.GameRecords, error) {
 	return view(ctx, l.db, func(q queryer) (rec ports.GameRecords, err error) {
 		if rec.Game, err = loadGame(ctx, q, id); err != nil {

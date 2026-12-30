@@ -10,8 +10,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 )
 
-// convertObjectiveCheck moves the preset and call records into the tables that migration 10
-// makes, and lists the Objective check among the stored Agents.
 func convertObjectiveCheck(ctx context.Context, tx *sql.Tx, _ ports.Shipped, log *slog.Logger) error {
 	if err := movePresets(ctx, tx); err != nil {
 		return fmt.Errorf("move the presets: %w", err)
@@ -77,8 +75,7 @@ func moveCalls(ctx context.Context, tx *sql.Tx) error {
 	return err
 }
 
-// listObjectiveCheckAgent adds the Objective check, switched on, to the stored list of Agents:
-// an Agent that is not in the list counts as switched off. An empty list stays empty.
+// An Agent that is not in the list counts as switched off; an empty list stays empty.
 func listObjectiveCheckAgent(ctx context.Context, tx *sql.Tx, log *slog.Logger) error {
 	var raw string
 	err := tx.QueryRowContext(ctx, "SELECT agents FROM settings WHERE id=1").Scan(&raw)

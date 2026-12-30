@@ -28,23 +28,21 @@ var (
 	jsonTagRe           = regexp.MustCompile(`json:"([a-z0-9_]+)(?:,[^"]*)?"`)
 )
 
-// FormContractInput holds the HTML, template, JS, server, view, and render sources checked for form-field parity.
 type FormContractInput struct {
-	// HTMLFiles maps repo-relative paths under assets/ and internal/adapters/http/render/templates/ to file text.
+	// HTMLFiles maps repo-relative paths under assets/ and internal/adapters/http/render/templates/.
 	HTMLFiles map[string]string
-	// JSFiles maps repo-relative paths under assets/ to file text.
+	// JSFiles maps repo-relative paths under assets/.
 	JSFiles map[string]string
-	// ServerGo maps repo-relative paths under internal/adapters/http/server/ to Go source bytes.
+	// ServerGo maps repo-relative paths under internal/adapters/http/server/.
 	ServerGo map[string][]byte
-	// ViewsGo maps repo-relative paths under internal/application/views/ to Go source bytes.
+	// ViewsGo maps repo-relative paths under internal/application/views/.
 	ViewsGo map[string][]byte
-	// RenderGo holds internal/adapters/http/render/render.go bytes.
+	// RenderGo holds internal/adapters/http/render/render.go.
 	RenderGo []byte
-	// Contracts overrides DefaultFormContracts when non-nil (for unit tests).
+	// Contracts replaces DefaultFormContracts when non-nil.
 	Contracts []FormContract
 }
 
-// FormContract binds one posting <form> element in HTML to its server handler(s).
 type FormContract struct {
 	File           string
 	Marker         string
@@ -52,23 +50,18 @@ type FormContract struct {
 	TemplateFields map[string]TemplateFieldSource
 }
 
-// HandlerContract names one server handler function and any explicit parity exceptions.
 type HandlerContract struct {
-	Func string
-	// IgnoredFormFields are fields the form submits that this handler intentionally ignores.
-	IgnoredFormFields []string
-	// OptionalHandlerFields are fields this handler reads that the form intentionally omits.
+	Func                  string
+	IgnoredFormFields     []string
 	OptionalHandlerFields []string
 }
 
-// TemplateFieldSource locates the string values a view populates into a dynamic name="{{.Field}}" attribute.
 type TemplateFieldSource struct {
 	ViewFunc string
 	Struct   string
 	Field    string
 }
 
-// DefaultFormContracts lists every posting <form> in assets/ and internal/adapters/http/render/templates/.
 func DefaultFormContracts() []FormContract {
 	const tmpl = "internal/adapters/http/render/templates/"
 	cardFields := func(viewFunc string) map[string]TemplateFieldSource {
@@ -207,7 +200,6 @@ func DefaultFormContracts() []FormContract {
 	}
 }
 
-// CheckSlashCommandParity verifies that the slash-command palette in assets/ matches action.Parse.
 func CheckSlashCommandParity(slashMenuJS, indexHTML string) []string {
 	var problems []string
 	palette := uniqueMatches(slashCmdRe, slashMenuJS)
@@ -241,8 +233,6 @@ func CheckSlashCommandParity(slashMenuJS, indexHTML string) []string {
 	return problems
 }
 
-// CheckFormFieldContracts verifies every posting <form> in HTMLFiles matches its server handler(s),
-// plus the JS requestConfig/form.elements and render.go settingsFields JSON-tag contracts.
 func CheckFormFieldContracts(in FormContractInput) []string {
 	var problems []string
 	isDefault := in.Contracts == nil
@@ -716,7 +706,6 @@ func namesByElementIDInTags(tags []string, id string) ([]string, bool) {
 	return names, found
 }
 
-// parseTemplateDefs extracts top-level {{define "name"}}...{{end}} bodies with block-depth tracking.
 func parseTemplateDefs(text string) map[string]string {
 	defs := map[string]string{}
 	pos := 0
@@ -1364,7 +1353,6 @@ func (v *viewsPackage) resolveFieldValues(src TemplateFieldSource) []string {
 	if fn == nil || fn.Body == nil {
 		return nil
 	}
-	// Map local closure helper names to the parameter index that initializes src.Struct.Field.
 	helperParam := map[string]int{}
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		as, ok := n.(*ast.AssignStmt)

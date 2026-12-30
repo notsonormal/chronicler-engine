@@ -615,7 +615,6 @@ func TestEditingTriggerPreservesObjectiveAfterRegionAndLoads(t *testing.T) {
 		t.Fatalf("RegionID/Loads not preserved when no Room given: %+v", got)
 	}
 
-	// Naming a Room clears RegionID while still preserving Loads, Objective, and After.
 	recRoom := a.Post("/worlds/keep/triggers/arrive_notice", triggerFormValues(
 		"arrive_notice", "Updated Arrive", "aria", "Gte", "0", "hall", false, "Room direction.",
 	))

@@ -69,7 +69,6 @@ func inBubble(t *testing.T, timeout time.Duration, world *atomic.Pointer[World],
 	return report
 }
 
-// lastStep names the last step that the Engine reported to the Observer.
 func lastStep(w *World) string {
 	steps := w.Rec.Steps()
 	if len(steps) == 0 {

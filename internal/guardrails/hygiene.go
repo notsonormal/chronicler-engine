@@ -13,18 +13,9 @@ var timers = []string{"Sleep", "After", "AfterFunc", "NewTimer", "NewTicker", "T
 
 const synctestPackage = "testing/synctest"
 
-// CheckHygiene reads one Go file and returns what it breaks of the test rules:
-//   - a test and a helper of `testkit` do not wait on a timer: they wait on a channel or run
-//     under `synctest.Test`, and only code inside the call of `synctest.Test` may use
-//     `time.Sleep`, `After`, `AfterFunc`, `NewTimer`, `NewTicker` or `Tick`;
-//   - each top-level test calls `t.Parallel()` first, so the tests of a package run together;
-//     a test function that calls `synctest.Test` is exempt, because a bubble cannot be
-//     parallel (the rule reads the function, not the file);
-//   - `domain` and `application` read no environment variable;
-//   - production files under `domain` do not read the clock (`time.Now`).
+// Each top-level test calls `t.Parallel()` first so the tests of a package run together; a
+// test that calls `synctest.Test` is exempt, because a bubble cannot be parallel.
 //
-// An import under another name (`import clock "time"`) is resolved. A dot import of `time`,
-// `os` or `testing/synctest` is a violation, because it hides the package name from the rules.
 // `path` is the path from the repo root.
 func CheckHygiene(path string, source []byte) ([]string, error) {
 	fset, file, err := parseSource(path, source)
@@ -95,10 +86,9 @@ func isEnvironment(target string) bool {
 	return target == "os.Getenv" || target == "os.LookupEnv" || target == "os.Environ"
 }
 
-// importedNames maps the name that a file gives each import to its path.
 type importedNames struct {
 	byName map[string]string
-	dots   []string // paths imported with a dot
+	dots   []string
 }
 
 func importNames(file *ast.File) importedNames {
@@ -120,8 +110,6 @@ func importNames(file *ast.File) importedNames {
 	return n
 }
 
-// defaultName is the name of a package that is imported without one: the last element, or the
-// one before it for a major version (`math/rand/v2`).
 func defaultName(path string) string {
 	elems := strings.Split(path, "/")
 	last := elems[len(elems)-1]
@@ -131,8 +119,6 @@ func defaultName(path string) string {
 	return last
 }
 
-// resolve gives `<import path>.<name>` for `pkg.Name` of an imported package, whatever name
-// the file gives the import, and "" for anything else.
 func (n importedNames) resolve(expr ast.Expr) string {
 	if e, ok := expr.(*ast.SelectorExpr); ok {
 		if pkg, ok := e.X.(*ast.Ident); ok {

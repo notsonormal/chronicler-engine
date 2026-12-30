@@ -53,7 +53,6 @@ type Objective struct {
 	Material []ident.LoreKey
 }
 
-// TriggerRequirement checks a Character's encounter count.
 type TriggerRequirement struct {
 	Operator  RequirementOperator
 	Threshold int

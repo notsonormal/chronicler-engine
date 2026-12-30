@@ -5,7 +5,6 @@ const START_LIMIT_MS = 15_000;
 
 const connected = new WeakSet<Browser>();
 
-/** Whether this browser is a Lightpanda server and not Chromium. */
 export function isLightpanda(browser: Browser): boolean {
   return connected.has(browser);
 }
@@ -15,7 +14,6 @@ export interface Lightpanda {
   stop(): Promise<void>;
 }
 
-/** Starts one Lightpanda server on a free port and connects to it over CDP. */
 export async function startLightpanda(): Promise<Lightpanda> {
   // run.py looks the binary up. There is no fallback to one on PATH.
   const binary = process.env.CHRONICLER_LIGHTPANDA;

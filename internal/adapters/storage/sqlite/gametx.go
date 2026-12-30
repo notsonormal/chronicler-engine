@@ -37,7 +37,6 @@ func (t *gtx) RewriteChats() (map[ident.MessageID]story.RewriteChat, error) {
 }
 func (t *gtx) MemoryEntries() ([]story.MemoryEntry, error) { return loadMemory(t.ctx, t.q, t.id, true) }
 
-// msg checks that msgID belongs to this Game and returns its kind and active Swipe index.
 func (t *gtx) msg(id ident.MessageID) (story.MessageKind, int, error) {
 	var kind story.MessageKind
 	var active int

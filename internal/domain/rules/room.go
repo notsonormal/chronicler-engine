@@ -15,7 +15,6 @@ const (
 	RoomDescriptionMaxChars = 2000
 )
 
-// RoomChoiceError carries the exact player-facing refusal text for an invalid Room choice.
 type RoomChoiceError struct {
 	Message string
 }

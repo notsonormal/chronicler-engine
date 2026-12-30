@@ -13,21 +13,19 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// CopyTarget describes one destination offered by a Character or Persona copy dialog.
 // An empty WorldKey denotes Free Personas.
 type CopyTarget struct {
 	WorldKey ident.WorldKey
 	Label    string
 }
 
-// CopyPlace names the World (or Free Personas, when IsWorld is false) that owns a card.
+// With IsWorld false, the card belongs to Free Personas.
 type CopyPlace struct {
 	IsWorld   bool
 	WorldKey  ident.WorldKey
 	WorldName string
 }
 
-// CopyContext supplies the copy dialog for a Character or Persona.
 type CopyContext struct {
 	SourcePlace CopyPlace
 	SourceKey   string
@@ -35,17 +33,14 @@ type CopyContext struct {
 	Targets     []CopyTarget
 }
 
-// CopyKeyRule chooses whether a copy reuses the base key when available or always takes a suffix.
 type CopyKeyRule int
 
 const (
-	// KeepBaseIfFree keeps the source key when free in the target World (used for Characters).
 	KeepBaseIfFree CopyKeyRule = iota
-	// AlwaysSuffix always appends _2, _3, ... because Persona keys are globally unique.
+	// Persona keys are globally unique across Worlds.
 	AlwaysSuffix
 )
 
-// PersonaPlaceLabel returns the display line describing where a Persona belongs.
 func PersonaPlaceLabel(worldName string) string {
 	if worldName != "" {
 		return "World Persona of " + worldName
@@ -53,8 +48,6 @@ func PersonaPlaceLabel(worldName string) string {
 	return "Free Persona (no World)"
 }
 
-// ChooseCopyKey picks the first candidate key accepted by isTaken, truncating the prefix to fit
-// world.MaxCardKeyLen and stripping trailing underscores before the numeric suffix.
 func ChooseCopyKey(base string, rule CopyKeyRule, isTaken func(string) (bool, error)) (string, error) {
 	if rule == KeepBaseIfFree {
 		taken, err := isTaken(base)

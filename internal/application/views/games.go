@@ -12,7 +12,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// GameRow is one Game row in the Games panel (active or saved).
 type GameRow struct {
 	ID           ident.GameID
 	DisplayName  string
@@ -22,7 +21,6 @@ type GameRow struct {
 	RunHeld      bool
 }
 
-// GamesPager describes pagination controls for the Saved Games list.
 type GamesPager struct {
 	Page         int
 	PageCount    int
@@ -33,7 +31,6 @@ type GamesPager struct {
 	NextPage     int
 }
 
-// GamesPanel is the read model of the `games` screen part.
 type GamesPanel struct {
 	ActiveGame *GameRow
 	SavedGames []GameRow
@@ -41,7 +38,6 @@ type GamesPanel struct {
 	HasWorlds  bool
 }
 
-// GameSettingsForm is the read model of the Game settings dialog for one existing Game.
 type GameSettingsForm struct {
 	GameID               ident.GameID
 	DisplayName          string
@@ -59,7 +55,6 @@ type GameSettingsForm struct {
 	ModeDefaults         map[string]ModeDefaults
 }
 
-// GamesPanel builds the active Game card, one clamped page of saved Games, and pager metadata.
 func (r *Reader) GamesPanel(ctx context.Context, active *ident.GameID, requestedPage int) (GamesPanel, error) {
 	worlds, err := r.store.Worlds(ctx)
 	if err != nil {
@@ -134,7 +129,6 @@ func (r *Reader) GamesPanel(ctx context.Context, active *ident.GameID, requested
 	return panel, nil
 }
 
-// GameSettingsForm reads the Game settings dialog data for id. Returns found=false when id is missing.
 func (r *Reader) GameSettingsForm(ctx context.Context, id ident.GameID) (GameSettingsForm, bool, error) {
 	g, err := r.store.Game(ctx, id)
 	if errors.Is(err, errtext.ErrNotFound) {

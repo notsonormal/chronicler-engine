@@ -1,5 +1,3 @@
-// Package guardrails holds the rules of the repo that a machine can check in the source, such as
-// the imports of each layer.
 package guardrails
 
 import (
@@ -12,10 +10,8 @@ import (
 	"strings"
 )
 
-// Repo is the checkout that the checks read.
 type Repo struct{ Root string }
 
-// FindRepo is the repo that holds the working directory of a test.
 func FindRepo() (Repo, error) {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -33,7 +29,6 @@ func FindRepo() (Repo, error) {
 	}
 }
 
-// GoFile is a Go file of the repo.
 type GoFile struct {
 	Path   string // from the root, with slashes
 	Source []byte
@@ -44,7 +39,6 @@ func (f GoFile) IsTest() bool { return strings.HasSuffix(f.Path, "_test.go") }
 // Lines counts as `wc -l`: the line feeds.
 func (f GoFile) Lines() int { return strings.Count(string(f.Source), "\n") }
 
-// GoFiles lists the Go files under `internal/`, `cmd/` and `assets/`.
 func (r Repo) GoFiles() ([]GoFile, error) {
 	var out []GoFile
 	for _, top := range []string{"internal", "cmd", "assets"} {
@@ -70,7 +64,6 @@ func (r Repo) GoFiles() ([]GoFile, error) {
 	return out, nil
 }
 
-// Imports reads the import paths of the files, without reading their bodies.
 func Imports(files []GoFile) ([]ImportFile, error) {
 	fset := token.NewFileSet()
 	out := make([]ImportFile, 0, len(files))
@@ -92,7 +85,6 @@ func Imports(files []GoFile) ([]ImportFile, error) {
 	return out, nil
 }
 
-// Sources lists the files with their line counts.
 func Sources(files []GoFile) []SourceFile {
 	out := make([]SourceFile, len(files))
 	for i, f := range files {
@@ -101,7 +93,6 @@ func Sources(files []GoFile) []SourceFile {
 	return out
 }
 
-// Specs reads `docs/specs/*.md` and returns path -> text, with the paths from the root.
 func (r Repo) Specs() (map[string]string, error) {
 	files, err := filepath.Glob(filepath.Join(r.Root, "docs", "specs", "*.md"))
 	if err != nil {
@@ -119,8 +110,6 @@ func (r Repo) Specs() (map[string]string, error) {
 	return out, nil
 }
 
-// TestSources reads the files that may carry a SCENARIO tag: Go tests under `internal/` and
-// `cmd/`, and the TypeScript tests of `tests/browser/`.
 func (r Repo) TestSources(goFiles []GoFile) (map[string]string, error) {
 	out := map[string]string{}
 	for _, f := range goFiles {

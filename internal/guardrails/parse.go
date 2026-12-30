@@ -15,15 +15,13 @@ type parsedSource struct {
 	err  error
 }
 
-// parsedSources holds one parse of each file. Several checks read the syntax tree of every file
-// of the repo, and parsing is the largest part of their time under the race detector. A check
-// only reads a tree, so the parallel tests share it.
+// Parsing is the largest part of the checks' time under the race detector, and a check only
+// reads a tree, so the parallel tests share one parse of each file.
 var (
 	parsedMutex   sync.Mutex
 	parsedSources = map[sourceKey]func() parsedSource{}
 )
 
-// parseSource is the whole syntax tree of a file, without comments and object resolution.
 func parseSource(path string, source []byte) (*token.FileSet, *ast.File, error) {
 	key := sourceKey{path, string(source)}
 	parsedMutex.Lock()

@@ -92,8 +92,6 @@ func TestNoCommentHidesAVetFinding(t *testing.T) {
 	fail(t, problems)
 }
 
-// The spec-coverage check: every scenario of `docs/specs/` has a tagged test or a skip with a
-// reason, and every tag and skip is valid.
 func TestEverySpecScenarioIsCoveredOrSkippedWithAReason(t *testing.T) {
 	t.Parallel()
 	repo, files := repoFiles(t)

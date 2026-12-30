@@ -15,7 +15,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/pages"
 )
 
-// requests are the htmx attributes that send a request, with the method of each.
 var requests = map[string]string{
 	"hx-get":    http.MethodGet,
 	"hx-post":   http.MethodPost,
@@ -24,11 +23,10 @@ var requests = map[string]string{
 	"hx-delete": http.MethodDelete,
 }
 
-// Routes are the addresses that a page may ask.
 type Routes struct{ mux *http.ServeMux }
 
-// New takes the route table of the server. It leaves out the routes that serve a tree of
-// files: a page asks them for no fragment, and `GET /{file...}` would accept every address.
+// New leaves out the routes that serve a tree of files: a page asks them for no fragment, and
+// `GET /{file...}` would accept every address.
 func New(table []server.RouteInfo) Routes {
 	mux := http.NewServeMux()
 	for _, r := range table {
@@ -40,7 +38,7 @@ func New(table []server.RouteInfo) Routes {
 	return Routes{mux: mux}
 }
 
-// route is the method and pattern of the route that takes the address, or "".
+// The method and pattern of the route that takes the address, or "".
 func (r Routes) route(method, address string) string {
 	u, err := url.Parse(address)
 	// The mux cleans a path before it matches, so `/a//b` would pass as the route of `/a/b`.
@@ -51,8 +49,8 @@ func (r Routes) route(method, address string) string {
 	return pattern
 }
 
-// checkWritten says what is wrong with an address that a page file holds. `asked` is what the
-// server would get, and `written` is the text of the file, where `\x00` stands for a value.
+// Says what is wrong with an address that a page file holds. `asked` is what the server would
+// get, and `written` is the text of the file, where `\x00` stands for a value.
 func (r Routes) checkWritten(method, asked, written string) string {
 	pattern := r.route(method, asked)
 	if pattern == "" {
@@ -90,7 +88,6 @@ func addressesOf(markup string) []address {
 	return out
 }
 
-// CheckAnswer returns one line per request attribute of an HTML answer that names no route.
 func (r Routes) CheckAnswer(body string) []string {
 	var out []string
 	for _, a := range addressesOf(body) {
@@ -102,19 +99,17 @@ func (r Routes) CheckAnswer(body string) []string {
 }
 
 var (
-	// templateAction is one `{{...}}` of a Go template.
 	templateAction = regexp.MustCompile(`\{\{.*?\}\}`)
 	segmentAction  = regexp.MustCompile(`/\{\{.*?\}\}`)
 	scriptCall     = regexp.MustCompile(`\b(fetch|htmx\.ajax)\s*\(`)
 	callMethod     = regexp.MustCompile("\\bmethod:\\s*[\"'`](\\w+)")
-	// firstLiteral is a string literal at the start of the arguments, and what follows it.
+	// The fourth group is the delimiter that follows the literal.
 	firstLiteral = regexp.MustCompile("^\\s*(?:\"([^\"\\n]*)\"|'([^'\\n]*)'|`([^`]*)`)\\s*([,)+])")
 	verbArgument = regexp.MustCompile("^\\s*[\"'`](\\w+)[\"'`]\\s*,")
 )
 
-// CheckFiles returns one line per address in the page files that names no route. A template
-// value that is one action comes whole from Go code: only an answer shows it, and CheckAnswer
-// reads that. It reports a problem when it finds no address to read.
+// A template value that is one action comes whole from Go code: only an answer shows it, and
+// CheckAnswer reads that. It reports a problem when it finds no address to read.
 func (r Routes) CheckFiles(files pages.Files) []string {
 	var out []string
 	inMarkup, inScripts := 0, 0
@@ -150,14 +145,12 @@ func (r Routes) CheckFiles(files pages.Files) []string {
 	return out
 }
 
-// fill makes an address of a template value. An action that starts a segment fills a
-// wildcard of the route: no route has a `0` segment. One after other text is left out, since it
-// may add a query: an answer shows what it adds.
+// An action that starts a segment fills a wildcard of the route: no route has a `0` segment.
+// Other text is left out, since it may add a query that an answer shows.
 func fill(value string) string {
 	return templateAction.ReplaceAllString(segmentAction.ReplaceAllString(value, "/0"), "")
 }
 
-// arguments cuts the text after the `(` of a call at its `)`.
 func arguments(rest string) string {
 	depth := 1
 	for i, c := range rest {

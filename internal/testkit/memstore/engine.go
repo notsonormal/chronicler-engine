@@ -13,7 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// idSeqs tracks monotonic ID counters rolled back atomically on failed Update calls.
+// Monotonic ID counters, rolled back atomically on failed Update calls.
 type idSeqs struct {
 	Game  ident.GameID
 	Msg   ident.MessageID
@@ -136,7 +136,6 @@ func (e *playEngine) GameRecord(id ident.GameID) (*gameRec, error) {
 	return g, nil
 }
 
-// Game reads a deep copy of one Game.
 func (e *playEngine) Game(id ident.GameID) (story.Game, error) {
 	g, err := e.GameRecord(id)
 	if err != nil {
@@ -145,7 +144,6 @@ func (e *playEngine) Game(id ident.GameID) (story.Game, error) {
 	return cloneGame(g.Game), nil
 }
 
-// ListSavedGames pages all Games except the active one, ordered by UpdatedAt desc then ID desc.
 func (e *playEngine) ListSavedGames(page, pageSize int) (story.GamePage, error) {
 	active, hasActive, err := e.ActiveGame()
 	if err != nil {
@@ -169,7 +167,6 @@ func (e *playEngine) ListSavedGames(page, pageSize int) (story.GamePage, error) 
 	return out, nil
 }
 
-// ListAllGameIDs returns every stored Game ID ordered ascending.
 func (e *playEngine) ListAllGameIDs() []ident.GameID {
 	ids := make([]ident.GameID, 0, len(e.Games))
 	for id := range e.Games {
@@ -179,8 +176,7 @@ func (e *playEngine) ListAllGameIDs() []ident.GameID {
 	return ids
 }
 
-// StartGame inserts a Game with its opening Message and empty dock and marks it active. The World
-// must carry its Characters.
+// The World must carry its Characters.
 func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
 	for _, existing := range e.Games {
 		if existing.Game.Name == g.Name {
@@ -221,7 +217,6 @@ func (e *playEngine) StartGame(g story.Game, w world.World, per world.Persona) (
 	return gid, nil
 }
 
-// DeleteGame deletes an inactive Game and returns deleted=true, or deleted=false if missing.
 func (e *playEngine) DeleteGame(id ident.GameID) (bool, error) {
 	if _, ok := e.Games[id]; !ok {
 		return false, nil
@@ -233,7 +228,6 @@ func (e *playEngine) DeleteGame(id ident.GameID) (bool, error) {
 	return true, nil
 }
 
-// BeginTx clones gameID for an isolated GameTx; Commit applies changes only when mutated.
 func (e *playEngine) BeginTx(gameID ident.GameID) (*playTx, error) {
 	g, err := e.GameRecord(gameID)
 	if err != nil {
@@ -256,7 +250,6 @@ func (t *playTx) Commit() bool {
 	return true
 }
 
-// StoryCopy returns a deep copy of g's Messages oldest-first.
 func (g *gameRec) StoryCopy() []story.Message {
 	out := make([]story.Message, len(g.Messages))
 	for i, m := range g.Messages {
@@ -346,7 +339,6 @@ func (e *playEngine) MemoryEntries(id ident.GameID) ([]story.MemoryEntry, error)
 	return g.activeMemories(), nil
 }
 
-// CardChanges reads unowned and active-Swipe Card changes of gameID.
 func (e *playEngine) CardChanges(id ident.GameID) ([]story.CardChange, error) {
 	g, err := e.GameRecord(id)
 	if err != nil {

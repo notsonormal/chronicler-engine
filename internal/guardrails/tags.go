@@ -7,8 +7,8 @@ import (
 	"strconv"
 )
 
-// CheckStructTags rejects `db:` and `sql:` struct tags in `internal/domain/**` and
-// `internal/application/**`, keeping stored row tags strictly inside storage adapters.
+// Stored row tags belong strictly inside storage adapters, so domain and application reject
+// `db:` and `sql:` struct tags.
 func CheckStructTags(path string, source []byte) ([]string, error) {
 	dir := dirOf(path)
 	if !isSubpkg(dir, "internal/domain") && !isSubpkg(dir, "internal/application") {

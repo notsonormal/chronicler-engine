@@ -7,7 +7,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// PersonaForm is the read model of the New/Edit World or Free Persona dialog.
 type PersonaForm struct {
 	IsEdit        bool
 	TitleName     string
@@ -20,7 +19,6 @@ type PersonaForm struct {
 	SubmitLabel   string
 }
 
-// BuildPersonaForm builds the read model for creating or editing a World or Free Persona.
 func BuildPersonaForm(ctx catalogue.PersonaFormContext, pickable []PickableImage) PersonaForm {
 	isEdit := ctx.Persona != nil
 	var card world.Persona
@@ -59,7 +57,6 @@ func BuildPersonaForm(ctx catalogue.PersonaFormContext, pickable []PickableImage
 	}
 }
 
-// BuildPersonaCopyDialog builds the copy dialog read model for a World or Free Persona.
 func BuildPersonaCopyDialog(ctx catalogue.CopyContext) CopyDialog {
 	formAction := "/personas/" + ctx.SourceKey + "/copy"
 	if ctx.SourcePlace.IsWorld {

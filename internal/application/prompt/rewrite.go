@@ -7,7 +7,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// Rewrite configures prompt assembly for a Rewrite Draft call.
 type Rewrite struct {
 	Of          story.DraftOf
 	CurrentText string

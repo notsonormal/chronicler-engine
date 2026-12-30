@@ -76,7 +76,6 @@ func TestReadsLeaveTheRevision(t *testing.T) {
 	}
 }
 
-// revisionOf is the `revision` of GET /changes.
 func revisionOf(t *testing.T, a *harness.App) uint32 {
 	t.Helper()
 	var answer struct{ Revision uint32 }
@@ -124,9 +123,6 @@ func TestAJobOfAGameThatIsNotActiveStillRaisesTheRevision(t *testing.T) {
 }
 
 // [docs/specs/changes.md] SCENARIO: 4
-// PARTIAL: covers POST /games, POST /connections/add, POST /settings/text-check, and
-// POST /prompt-presets; Game settings/switch/delete, reset, worlds, and history edit come in
-// later slices or other tests.
 func TestACommittedSaveRaisesTheRevision(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -158,8 +154,6 @@ func TestACommittedSaveRaisesTheRevision(t *testing.T) {
 }
 
 // [docs/specs/changes.md] SCENARIO: 5
-// PARTIAL: covers POST /settings/text-check (and Settings saves in the slice); Game settings,
-// prompt-presets, and worlds saves come in later slices.
 func TestAFailedSaveLeavesTheRevision(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)

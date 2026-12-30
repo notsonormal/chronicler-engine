@@ -66,7 +66,6 @@ func TestFailedQuantifierStillFiresRegionTriggerAndCountsObjectiveNarrations(t *
 	a := harness.New(t, quantifierFallbackSeed(true))
 	httpFailure := &ports.ModelError{Kind: ports.ErrHTTP, Status: 500, Detail: "overloaded"}
 	a.Model.Queue("narration", mock.Reply{Text: "You keep watch."}, mock.Reply{Text: "A bell sounds over the roof."})
-	// Both the Narration and its event Narration Quantifier calls fail on both tries.
 	fail := mock.Reply{Err: httpFailure}
 	a.Model.Queue("quantifier", fail, fail, fail, fail)
 	a.Run("keep watch")

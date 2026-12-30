@@ -20,8 +20,6 @@ import (
 
 var testOnlyPackages = []string{"internal/guardrails", "internal/promptproof", "internal/scenarios", "internal/testkit"}
 
-// KeptForTests maps product code that only tests use on purpose to the reason. CheckUnused fails
-// on an entry whose code is used by the product or gone.
 var KeptForTests = map[string]string{
 	"internal/adapters/llm/mock.Model.Queued":                   "the mock model is a double, and only the browser tests run it inside the product",
 	"internal/adapters/llm/mock.Model.Requests":                 "the mock model is a double, and only the browser tests run it inside the product",
@@ -29,14 +27,9 @@ var KeptForTests = map[string]string{
 	"internal/adapters/storage/sqlite.gtx.SaveManualCardChange": "a Card change that the player writes is part of the stored Game, and no dialog writes one yet",
 }
 
-// UnusedCode names the functions, methods, types and variables that the product cannot reach from
-// its `main` functions, as "<package>.<name>" with the place. Code that only a test calls hides a
-// fault: the test passes, while the product runs other code or none.
-//
 // A method of a reached type also counts as reached when it answers a reached method of an interface
 // of this module, when it answers any interface of another module, when a generic function asks for
-// it, or when a template that can hold its type names it. A constant is not named: it holds no
-// behaviour.
+// it, or when a template that can hold its type names it.
 func UnusedCode(root string) (map[string]string, error) {
 	p, err := loadProduct(root)
 	if err != nil {
@@ -45,9 +38,6 @@ func UnusedCode(root string) (map[string]string, error) {
 	return p.unusedCode(), nil
 }
 
-// ProductProblems type-checks the product code once and returns the problems of every check that
-// reads its types: unused code that is not kept, and a call that writes a saved Game outside the
-// places the single writer principle allows.
 func ProductProblems(root string, kept map[string]string) ([]string, error) {
 	p, err := loadProduct(root)
 	if err != nil {
@@ -67,6 +57,7 @@ func (p *product) unusedCode() map[string]string {
 	for _, pkg := range p.packages {
 		path := strings.TrimPrefix(pkg.Path(), p.module+"/")
 		report := func(o types.Object, name string) {
+			// A constant holds no behaviour.
 			if _, isConst := o.(*types.Const); isConst || reached[o] {
 				return
 			}
@@ -105,7 +96,6 @@ func CheckUnused(unused, kept map[string]string) []string {
 	return problems
 }
 
-// product is the type-checked code of the module without its tests.
 type product struct {
 	root     string
 	module   string
@@ -116,7 +106,7 @@ type product struct {
 	dirs     map[*types.Package]string
 }
 
-// sourceFirst imports the packages that loadProduct checked itself, so that each object exists once.
+// sourceFirst imports the packages loadProduct checked itself, so each object exists once.
 type sourceFirst struct {
 	checked map[string]*types.Package
 	other   types.Importer
@@ -175,15 +165,13 @@ func loadProduct(root string) (*product, error) {
 	return p, nil
 }
 
-// call says that the method is reached with its type, and with the method of the interface that the
-// product must call for it. A nil through is a call that no product code shows.
+// A nil through is a call that no product code shows.
 type call struct {
 	of      types.Object
 	through types.Object
 	method  types.Object
 }
 
-// reach is every object that the product reaches from its main and init functions.
 func (p *product) reach(calls []call) map[types.Object]bool {
 	names := p.names()
 	reached := map[types.Object]bool{}
@@ -222,8 +210,8 @@ func (p *product) reach(calls []call) map[types.Object]bool {
 	return reached
 }
 
-// names are the objects that each declaration names. Those of the main and init functions and of a
-// blank variable are under nil: they run without a caller.
+// The objects of the main and init functions and of a blank variable are under nil: they run
+// without a caller.
 func (p *product) names() map[types.Object][]types.Object {
 	names := map[types.Object][]types.Object{}
 	note := func(n ast.Node, by ...types.Object) {
@@ -271,8 +259,6 @@ func (p *product) names() map[types.Object][]types.Object {
 	return names
 }
 
-// constraintMethods are the methods that a generic function or type asks of the type arguments that
-// it gets at id.
 func (p *product) constraintMethods(id *ast.Ident) []types.Object {
 	instance, ok := p.info.Instances[id]
 	if !ok {
@@ -329,7 +315,6 @@ func (p *product) interfaceCalls() []call {
 	return calls
 }
 
-// interfaces are the ones that the product or a package that it imports declares.
 func (p *product) interfaces() []*types.Interface {
 	var out []*types.Interface
 	declares := func(scope *types.Scope) {
@@ -355,8 +340,7 @@ func (p *product) interfaces() []*types.Interface {
 
 var templateName = regexp.MustCompile(`\.([A-Z]\w*)`)
 
-// templateCalls are the methods that a template names. A template can hold the types of the package
-// that its file lies in and of the packages that this one imports.
+// A template can hold the types of the package its file lies in and of the packages it imports.
 func (p *product) templateCalls() []call {
 	var calls []call
 	for _, pkg := range p.packages {
@@ -425,7 +409,6 @@ func interfaceMethodOn(t types.Type, m *types.Func) types.Object {
 	return nil
 }
 
-// origin is the declared object of an instance of a generic one.
 func origin(o types.Object) types.Object {
 	switch o := o.(type) {
 	case *types.Func:

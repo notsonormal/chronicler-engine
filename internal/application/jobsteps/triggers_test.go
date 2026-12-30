@@ -156,7 +156,6 @@ func TestTriggerFiresInActionJobLoadsLoreAndFailedEventKeepsTriggerUnfired(t *te
 		},
 	})
 
-	// Fail the event Narration call: main Narration stays, Trigger stays unfired, EventRecord stays.
 	rig.model.Queue("narration",
 		mock.Reply{Text: "Main scene text."},
 		mock.Reply{Err: errors.New("backend down")},
@@ -188,7 +187,6 @@ func TestTriggerFiresInActionJobLoadsLoreAndFailedEventKeepsTriggerUnfired(t *te
 		t.Fatalf("HeldByRepeatingTriggers JSON = %s, want [{\"lore\":\"bell_lore\"}]", rawHeld)
 	}
 
-	// Retrigger recovers with NO state rollback, holds Trigger-loaded lore, and applies the movement.
 	rig.model.Queue("narration", mock.Reply{Text: "Event recovered."}).
 		Queue("quantifier", mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":"estate"}}`})
 	if rep := rig.engine.Retrigger(ctx, rig.ref(), msgs[2].ID); rep.Refusal != nil {
@@ -252,14 +250,12 @@ func TestChangeRoomRunsNoModelCallAndCarriesIntoRetryQuantifier(t *testing.T) {
 	memstore.WantOK(t, "Story", err)
 	openID := msgs[0].ID
 
-	// Add a player-chosen Room via ChangeRoom and ensure zero model calls run.
 	if rep := rig.engine.ChangeRoom(ctx, rig.ref(), openID, rules.RoomChoice{ExistingRoomID: "estate"}); rep.Refusal != nil {
 		t.Fatalf("ChangeRoom refused: %+v", rep.Refusal)
 	}
 	if len(rig.model.Requests()) != 0 {
 		t.Fatalf("ChangeRoom triggered %d model calls", len(rig.model.Requests()))
 	}
-	// Retry opening: Quantifier prompt must see "estate" as the current Room.
 	rig.model.Queue("narration", mock.Reply{Text: "New opening."}).
 		Queue("quantifier", mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`})
 	if rep := rig.engine.Retry(ctx, rig.ref(), openID); rep.Refusal != nil {

@@ -26,10 +26,8 @@ func txGroup() group {
 func testOnCommitCounts(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		// Open, migrations, and boot Settings seeding must fire 0 commits.
 		memstore.AssertCommits(t, "after open/migrations/seed", env.Commits, 0)
 
-		// Reads fire 0 commits.
 		_, _ = env.Store.Worlds(ctx)
 		_, _ = env.Store.Personas(ctx)
 		_, _ = env.Store.Presets(ctx)
@@ -40,11 +38,9 @@ func testOnCommitCounts(t *testing.T, design memstore.Design) {
 		_, _ = env.Store.NewestPerRole(ctx)
 		memstore.AssertCommits(t, "reads", env.Commits, 0)
 
-		// DeleteGame on missing ID: 0 commits.
 		memstore.WantOK(t, "DeleteGame missing", env.Store.DeleteGame(ctx, 999))
 		memstore.AssertCommits(t, "DeleteGame missing", env.Commits, 0)
 
-		// PruneLLMMessages deleting 0 rows: 0 commits.
 		n, err := env.Store.PruneLLMMessages(ctx, 0)
 		memstore.WantOK(t, "Prune empty", err)
 		if n != 0 {
@@ -52,14 +48,12 @@ func testOnCommitCounts(t *testing.T, design memstore.Design) {
 		}
 		memstore.AssertCommits(t, "Prune 0 rows", env.Commits, 0)
 
-		// PutImage new = 1 commit, duplicate = 0 commits.
 		img := memstore.MakeImage(world.ImagePNG, []byte("commit-img"))
 		memstore.WantOK(t, "PutImage new", env.Store.PutImage(ctx, img))
 		memstore.AssertCommits(t, "PutImage new", env.Commits, 1)
 		memstore.WantOK(t, "PutImage dup", env.Store.PutImage(ctx, img))
 		memstore.AssertCommits(t, "PutImage dup", env.Commits, 0)
 
-		// CreateGame = 1 commit, and reading inside OnCommit must not deadlock.
 		var readErr error
 		env.Commits.SetHook(func() {
 			_, readErr = env.Store.Worlds(ctx)
@@ -72,7 +66,6 @@ func testOnCommitCounts(t *testing.T, design memstore.Design) {
 		memstore.WantOK(t, "read inside OnCommit", readErr)
 		memstore.AssertCommits(t, "CreateGame", env.Commits, 1)
 
-		// Read-only Update fires 0 commits.
 		memstore.WantOK(t, "read-only Update", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.Game()
 			if e != nil {
@@ -83,7 +76,6 @@ func testOnCommitCounts(t *testing.T, design memstore.Design) {
 		}))
 		memstore.AssertCommits(t, "read-only Update", env.Commits, 0)
 
-		// Multi-write Update fires exactly 1 commit.
 		memstore.WantOK(t, "multi-write Update", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			if _, e := tx.SaveText(story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "hi"}}); e != nil {
 				return e
@@ -92,7 +84,6 @@ func testOnCommitCounts(t *testing.T, design memstore.Design) {
 		}))
 		memstore.AssertCommits(t, "multi-write Update", env.Commits, 1)
 
-		// GameRecords read fires 0 commits.
 		_, err = env.Store.GameRecords(ctx, gid)
 		memstore.WantOK(t, "GameRecords", err)
 		memstore.AssertCommits(t, "GameRecords", env.Commits, 0)
@@ -102,7 +93,6 @@ func testOnCommitCounts(t *testing.T, design memstore.Design) {
 func testRollbackAndMissingGame(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		// Missing Game returns *ReadError{Record: RecordGame, Err: ErrNotFound} without invoking fn.
 		called := false
 		err := env.Store.Update(ctx, 9999, func(ports.GameTx) error {
 			called = true
@@ -119,7 +109,6 @@ func testRollbackAndMissingGame(t *testing.T, design memstore.Design) {
 		memstore.WantOK(t, "CreateGame", err)
 		env.Commits.Reset()
 
-		// Returned error rolls back every write in the transaction and fires 0 commits.
 		sentinel := errors.New("abort tx")
 		err = env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			if _, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "ghost"}}); e != nil {
@@ -141,7 +130,6 @@ func testRollbackAndMissingGame(t *testing.T, design memstore.Design) {
 			t.Fatalf("error rollback leaked state: story=%d failure=%+v", len(msgs), g.Failure)
 		}
 
-		// Panic rolls back every write, fires 0 commits, and re-panics the exact value.
 		const boom = "boom-panic"
 		var recovered any
 		func() {

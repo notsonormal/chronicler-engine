@@ -54,7 +54,6 @@ func TestAutoplayHTTPValidationAndRefusals(t *testing.T) {
 		t.Errorf("missing Content-Type = %d, want 415: %s", noCTRec.Code, noCTRec.Body.String())
 	}
 
-	// Default budget (omitted cycles) starts with 10 and is refused while busy.
 	release := a.Held("look", mock.Reply{Text: "You look."})
 	if rec := a.Post("/autoplay", url.Values{"cycles": {"many"}}); rec.Code != http.StatusBadRequest {
 		t.Errorf("busy cycles=many = %d, want 400: %s", rec.Code, rec.Body.String())
@@ -71,7 +70,6 @@ func TestAutoplayHTTPValidationAndRefusals(t *testing.T) {
 	release()
 	a.Done()
 
-	// Stale X-Chronicler-Game refusal and empty-body 200 on valid start.
 	first := a.Game
 	if _, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"}); err != nil {
 		t.Fatal(err)
@@ -107,7 +105,6 @@ func TestAutoplayPausedBetweenJobsWiresStatusDebugGamesSettingsAndChanges(t *tes
 		t.Fatalf("revision did not rise on Autoplay start: %d -> %d", revBeforeStart, revStarted)
 	}
 
-	// Hold between Job 1 and Job 2.
 	h2 := pause.Hold(gid)
 	defer h2.Release()
 	a.Model.Queue("narration", mock.Reply{Text: "I inspect the door."})
@@ -146,7 +143,6 @@ func TestAutoplayPausedBetweenJobsWiresStatusDebugGamesSettingsAndChanges(t *tes
 		t.Errorf("settings form did not disable Save with visible reason: %s", settingsForm)
 	}
 
-	// Blank Display name and invalid mode/preset Save both return 409 "Still thinking..." while held.
 	blankSave := a.Post("/games/"+a.Game.String()+"/settings", url.Values{"display_name": {""}})
 	if blankSave.Code != http.StatusConflict || !strings.Contains(blankSave.Body.String(), "Still thinking...") {
 		t.Errorf("blank Save while held = %d %q, want 409", blankSave.Code, blankSave.Body.String())
@@ -165,7 +161,6 @@ func TestAutoplayPausedBetweenJobsWiresStatusDebugGamesSettingsAndChanges(t *tes
 		t.Errorf("bad preset Save while held = %d %q, want 409", badPresetSave.Code, badPresetSave.Body.String())
 	}
 
-	// Stop between Jobs frees the Game and raises revision.
 	stopRec := a.Post("/status/reset-busy", url.Values{})
 	if stopRec.Code != http.StatusOK || stopRec.Body.String() != "reset" {
 		t.Fatalf("POST /status/reset-busy = %d %q, want 200 reset", stopRec.Code, stopRec.Body.String())

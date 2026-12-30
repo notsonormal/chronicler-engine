@@ -152,7 +152,6 @@ func TestANarrationThatNamesTheRoomThePlayerIsInShowsNoRoom(t *testing.T) {
 	if len(entries) != 3 {
 		t.Fatalf("%+v", entries)
 	}
-	// Only the opening Narration, the first Message of the story, shows its room.
 	if entries[0].Location != "Room room_1" || entries[1].Location != "" || entries[2].Location != "" {
 		t.Errorf("%+v", entries)
 	}

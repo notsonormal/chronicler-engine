@@ -23,7 +23,6 @@ func TestWorldEditBetweenJobsIsSeenBySecondJob(t *testing.T) {
 	}
 	rig.done()
 
-	// Edit a Character and a Trigger between two Jobs of the same Game.
 	const updatedCharDesc = "Retired captain carrying an iron compass."
 	alec, err := rig.store.Character(ctx, "alpha", "alec")
 	memstore.WantOK(t, "Character", err)

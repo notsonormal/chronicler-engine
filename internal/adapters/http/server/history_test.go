@@ -18,7 +18,6 @@ func TestHistoryAndSwipeRoutesValidateInputAndGameBinding(t *testing.T) {
 	a.Run("look")
 	last := a.Last()
 
-	// Missing message field on retry / delete -> 400.
 	for _, route := range []string{"/swipe/new", "/history/delete"} {
 		rec := a.Post(route, url.Values{})
 		if rec.Code != 400 || !strings.Contains(rec.Body.String(), "The request names no Message.") {
@@ -26,7 +25,6 @@ func TestHistoryAndSwipeRoutesValidateInputAndGameBinding(t *testing.T) {
 		}
 	}
 
-	// Non-numeric / negative swipe index -> 400.
 	for _, idx := range []string{"abc", "-1", "99"} {
 		rec := a.Post(fmt.Sprintf("/message/%d/swipe/%s", last.ID, idx), url.Values{})
 		if rec.Code != 400 || !strings.Contains(rec.Body.String(), "Swipe index out of bounds") {
@@ -34,7 +32,6 @@ func TestHistoryAndSwipeRoutesValidateInputAndGameBinding(t *testing.T) {
 		}
 	}
 
-	// Empty / whitespace edit -> 400.
 	for _, txt := range []string{"", "   \t\n"} {
 		rec := a.Post(fmt.Sprintf("/history/%d", last.ID), url.Values{"text": {txt}})
 		if rec.Code != 400 || !strings.Contains(rec.Body.String(), "Message text cannot be empty") {
@@ -42,7 +39,6 @@ func TestHistoryAndSwipeRoutesValidateInputAndGameBinding(t *testing.T) {
 		}
 	}
 
-	// Stale X-Chronicler-Game -> 409 across all S3 POST routes.
 	stale := []string{"X-Chronicler-Game", "999"}
 	for _, tc := range []struct {
 		path string
@@ -62,7 +58,6 @@ func TestHistoryAndSwipeRoutesValidateInputAndGameBinding(t *testing.T) {
 		}
 	}
 
-	// Cross-site POST refused -> 403.
 	rec := a.Post("/swipe/new", url.Values{"message": {fmt.Sprint(last.ID)}}, "Origin", "http://evil.example")
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("cross-site status = %d", rec.Code)

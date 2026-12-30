@@ -14,10 +14,9 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// PresetID is the id of the preset that ModePresets makes for a type and a Narrator Mode.
+// The preset ID that ModePresets makes for a type and a Narrator Mode.
 func PresetID(kind preset.Type, mode string) string { return string(kind) + "_" + mode }
 
-// ModePresets gives the shipped dataset one preset of each type for each Narrator Mode.
 func ModePresets(s *ports.Shipped) {
 	s.Presets = nil
 	s.DefaultSettings.ModeDefaults = map[world.NarratorMode]settings.ModePresetBundle{}
@@ -43,7 +42,6 @@ func ModePresets(s *ports.Shipped) {
 	}
 }
 
-// NewWorld is a small World: one Room, one Scenario, no Characters.
 func NewWorld(key, name, mode string) world.World {
 	w := world.World{
 		WorldMeta: world.WorldMeta{
@@ -56,7 +54,7 @@ func NewWorld(key, name, mode string) world.World {
 	return w
 }
 
-// NewPersona is a Persona of a World, or a free one when worldKey is empty.
+// A Persona of a World, or a free one when worldKey is empty.
 func NewPersona(key, name, worldKey string) world.Persona {
 	return world.Persona{
 		Key: ident.PersonaKey(key), WorldKey: ident.WorldKey(worldKey),
@@ -64,7 +62,6 @@ func NewPersona(key, name, worldKey string) world.Persona {
 	}
 }
 
-// WithCatalogue replaces the Worlds and the Personas of the shipped data.
 func WithCatalogue(worlds []world.World, personas []world.Persona) Option {
 	return WithSeed(func(s *ports.Shipped) {
 		s.Worlds, s.Personas, s.Characters = worlds, personas, nil
@@ -72,8 +69,8 @@ func WithCatalogue(worlds []world.World, personas []world.Persona) Option {
 	})
 }
 
-// StartGame makes a Game through the service, as POST /games does, and makes it the
-// Game of the app. A nil settings starts from the World's.
+// Makes the Game through the service, as POST /games does, and adopts it as the App's Game.
+// A nil settings starts from the World's.
 func (a *App) StartGame(worldKey, personaKey string, chosen *story.GameSettings) ident.GameID {
 	a.T.Helper()
 	id, err := a.Games.Create(context.Background(), games.CreateRequest{
@@ -86,8 +83,6 @@ func (a *App) StartGame(worldKey, personaKey string, chosen *story.GameSettings)
 	return id
 }
 
-// CreateForm is the form of POST /games: the World, the Persona and the Game settings
-// that the World starts from, as the dialog sends them.
 func CreateForm(t *testing.T, a *App, worldKey, personaKey string) url.Values {
 	t.Helper()
 	ctx := context.Background()
@@ -115,7 +110,6 @@ func CreateForm(t *testing.T, a *App, worldKey, personaKey string) url.Values {
 	return form
 }
 
-// GameNames lists the names of every Game that the store holds.
 func (a *App) GameNames() []string {
 	a.T.Helper()
 	ctx := context.Background()

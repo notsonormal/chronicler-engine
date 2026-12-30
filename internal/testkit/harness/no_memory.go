@@ -6,7 +6,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 )
 
-// NoMemory is a jobspec.StoryMemory that cuts no history and writes nothing ahead.
 type NoMemory struct{}
 
 func (NoMemory) WriteAheadDue(context.Context, jobspec.GameID, jobspec.Story, int, int, jobspec.Settings) (bool, error) {

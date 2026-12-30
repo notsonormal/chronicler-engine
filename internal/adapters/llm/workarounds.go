@@ -10,23 +10,18 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 )
 
-// Workarounds holds the active per-Connection prompt shaping and answer cleaning
-// so the application layer never learns which model needed a workaround.
+// Workarounds keeps which model needed a workaround out of the application layer.
 type Workarounds struct {
 	mergeIntoOneUserMessage bool
 }
 
-// WorkaroundsFor returns the active workarounds for conn.
 func WorkaroundsFor(conn settings.Connection) Workarounds {
 	return Workarounds{
 		mergeIntoOneUserMessage: conn.SingleUserMessage,
 	}
 }
 
-// ShapePrompt prepares prompt messages before sending them to the provider.
-//
-// Opt-in per Connection (single_user_message) for models and templates that accept
-// only one user message instead of separate system, assistant, and user roles.
+// single_user_message merges prompts for models that accept only one user message.
 func (w Workarounds) ShapePrompt(parts []ports.Message) []ports.Message {
 	if !w.mergeIntoOneUserMessage {
 		out := make([]ports.Message, len(parts))
@@ -59,8 +54,6 @@ func mergeIntoOneUserMessage(parts []ports.Message) ports.Message {
 // with a space keeps the result safe in both prose and JSON strings.
 var lineBreakTag = regexp.MustCompile(`(?i)<\s*/?\s*br\s*/?\s*>`)
 
-// CleanAnswer replaces HTML line-break tags with spaces, trims leading Unicode
-// whitespace from each line, and trims leading and trailing whitespace of the answer.
 func CleanAnswer(text string) string {
 	replaced := lineBreakTag.ReplaceAllString(text, " ")
 	lines := strings.Split(replaced, "\n")
@@ -72,8 +65,6 @@ func CleanAnswer(text string) string {
 	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
-// WithWorkarounds wraps a ports.Model so every call applies ShapePrompt before
-// sending and CleanAnswer to reply.Text while leaving reply.RawResponse untouched.
 func WithWorkarounds(model ports.Model) ports.Model {
 	return workaroundModel{model: model}
 }

@@ -22,7 +22,6 @@ type playStore struct {
 
 func newPlayStore(db *database, cat *catalogStore) *playStore { return &playStore{db: db, cat: cat} }
 
-// Update runs fn inside one atomic transaction scoped to gameID.
 func (p *playStore) Update(ctx context.Context, gameID ident.GameID, fn func(ports.GameTx) error) error {
 	return p.db.write(ctx, func(q queryer) (bool, error) {
 		if _, err := loadGame(ctx, q, gameID); err != nil {
@@ -72,7 +71,6 @@ func (p *playStore) ActiveGame(ctx context.Context) (ident.GameID, bool, error) 
 	return r.id, r.ok, err
 }
 
-// SetActiveGame points the active pointer at an existing Game.
 func (p *playStore) SetActiveGame(ctx context.Context, id ident.GameID) error {
 	return p.db.write(ctx, func(q queryer) (bool, error) {
 		ok, err := exists(ctx, q, "SELECT 1 FROM games WHERE id=?", id)
@@ -93,7 +91,6 @@ func (p *playStore) Game(ctx context.Context, id ident.GameID) (story.Game, erro
 	return view(ctx, p.db, func(q queryer) (story.Game, error) { return loadGame(ctx, q, id) })
 }
 
-// ListSavedGames pages all Games except the active one, newest update first.
 func (p *playStore) ListSavedGames(ctx context.Context, page, pageSize int) (story.GamePage, error) {
 	return view(ctx, p.db, func(q queryer) (story.GamePage, error) {
 		active, hasActive, err := activeID(ctx, q)
@@ -132,7 +129,6 @@ func (p *playStore) ListSavedGames(ctx context.Context, page, pageSize int) (sto
 	})
 }
 
-// ListAllGameIDs returns every stored Game ID ascending.
 func (p *playStore) ListAllGameIDs(ctx context.Context) ([]ident.GameID, error) {
 	return view(ctx, p.db, func(q queryer) ([]ident.GameID, error) {
 		ids := []ident.GameID{}
@@ -148,7 +144,6 @@ func (p *playStore) ListAllGameIDs(ctx context.Context) ([]ident.GameID, error) 
 	})
 }
 
-// start inserts a Game with its opening Message and empty dock and makes it active.
 func (p *playStore) start(ctx context.Context, q queryer, g story.Game, w world.World, per world.Persona) (ident.GameID, error) {
 	dupErr := func() error { return fmt.Errorf("%w: game name %q", errtext.ErrDuplicateName, g.Name) }
 	if dup, err := exists(ctx, q, "SELECT 1 FROM games WHERE name=?", g.Name); err != nil {
@@ -205,7 +200,6 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)`,
 	return gid, nil
 }
 
-// CreateGame creates a Game with its opening Message in one transaction.
 func (p *playStore) CreateGame(ctx context.Context, g story.NewGame) (ident.GameID, error) {
 	if strings.TrimSpace(g.Name) == "" || strings.TrimSpace(g.DisplayName) == "" {
 		return 0, bad("game name and display name must not be empty")
@@ -237,7 +231,6 @@ func (p *playStore) CreateGame(ctx context.Context, g story.NewGame) (ident.Game
 	return id, nil
 }
 
-// ResetGame replaces a Game by a fresh one, moving its LLM messages to the replacement.
 func (p *playStore) ResetGame(ctx context.Context, id ident.GameID, newName string) (ident.GameID, error) {
 	if strings.TrimSpace(newName) == "" {
 		return 0, bad("new game name must not be empty")
@@ -279,7 +272,6 @@ func (p *playStore) ResetGame(ctx context.Context, id ident.GameID, newName stri
 	return nid, nil
 }
 
-// DeleteGame deletes an inactive Game; a missing Game is a silent no-op.
 func (p *playStore) DeleteGame(ctx context.Context, id ident.GameID) error {
 	return p.db.write(ctx, func(q queryer) (bool, error) {
 		ok, err := exists(ctx, q, "SELECT 1 FROM games WHERE id=?", id)
@@ -309,7 +301,6 @@ func gameView[T any](ctx context.Context, p *playStore, id ident.GameID, load fu
 	})
 }
 
-// Story reads the Game's Messages with all Swipes.
 func (p *playStore) Story(ctx context.Context, id ident.GameID) ([]story.Message, error) {
 	return gameView(ctx, p, id, func(q queryer) ([]story.Message, error) { return loadStory(ctx, q, id) })
 }

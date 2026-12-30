@@ -14,27 +14,21 @@ const (
 )
 
 var (
-	// layoutRead is what reads the size, place or scroll of an element.
-	layoutRead = regexp.MustCompile(`\b(boundingBox|getBoundingClientRect|(?:client|offset|scroll)(?:Width|Height|Top|Left)|inner(?:Width|Height)|elementFromPoint|toBeInViewport)\b`)
-	// tsStart is the first line of a top-level declaration or test.
-	tsStart = regexp.MustCompile(`^(?:export )?(?:(?:async )?function|const|let|interface|type|class) +(\w+)|^test(?:\.\w+)*\(`)
-	// tsTag captures the constant of a test: the argument between its title and its body.
-	tsTag = regexp.MustCompile("^test(?:\\.\\w+)*\\(\\s*(?:\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|`(?:[^`\\\\]|\\\\.)*`),\\s*(\\w+),")
-	// chromiumConstant is one constant of support/chromium.ts.
+	layoutRead       = regexp.MustCompile(`\b(boundingBox|getBoundingClientRect|(?:client|offset|scroll)(?:Width|Height|Top|Left)|inner(?:Width|Height)|elementFromPoint|toBeInViewport)\b`)
+	tsStart          = regexp.MustCompile(`^(?:export )?(?:(?:async )?function|const|let|interface|type|class) +(\w+)|^test(?:\.\w+)*\(`)
+	tsTag            = regexp.MustCompile("^test(?:\\.\\w+)*\\(\\s*(?:\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|`(?:[^`\\\\]|\\\\.)*`),\\s*(\\w+),")
 	chromiumConstant = regexp.MustCompile(`(?m)^export const (\w+) = chromium;`)
 )
 
-// tsBlock is a top-level declaration of a TypeScript file, or a test. A test has no name.
+// A test block has no name.
 type tsBlock struct {
 	name string
 	line int
-	code string // without the lines that are only comment
+	code string
 }
 
 // CheckLayoutTags returns each browser test that reads layout and has no constant of
 // support/chromium.ts, so that it would run on Lightpanda, whose layout is a rough model.
-// sources maps a path from the repo root to the text of a TypeScript file.
-//
 // A test also reads layout when it uses a helper that does: a top-level function or constant of
 // its own file or of support/, at any depth. The files are read as text, so the rule rests on
 // their format: each declaration and each test starts at the first column.
@@ -92,7 +86,6 @@ func tsBlocks(text string) []tsBlock {
 	return out
 }
 
-// layoutHelpers gives the names of the declarations that read layout, also through each other.
 func layoutHelpers(blocks []tsBlock) map[string]*regexp.Regexp {
 	helpers := map[string]*regexp.Regexp{}
 	for grew := true; grew; {
@@ -108,7 +101,6 @@ func layoutHelpers(blocks []tsBlock) map[string]*regexp.Regexp {
 	return helpers
 }
 
-// readsLayout names what in the code reads layout, or gives "".
 func readsLayout(code string, helpers map[string]*regexp.Regexp) string {
 	if found := layoutRead.FindString(code); found != "" {
 		return found

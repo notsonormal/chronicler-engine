@@ -40,39 +40,32 @@ const (
 	// ActPageLoad (harness): none. The page loads the active Game.
 	ActPageLoad = "PageLoad"
 
-	// ActStaleRefused: game, the Game that the request named, empty for a header with no Game.
-	// A request was refused with 409 "The active Game changed" (R31).
+	// ActStaleRefused: game, the Game that the request named, empty for a header with no Game (R31).
 	ActStaleRefused = "StaleRefused"
-	// ActRefused: game, request (a Request). A request was refused as busy with 409 (R25). A
-	// RequestAction or RequestSaveGameSettings is refused only while Send is held (R26), any other
-	// request while the Game is busy. A refusal of another kind (400, R25a) writes nothing and is
-	// not a model action: it reports nothing.
+	// ActRefused: game, request (a Request). The busy refusal (R25): RequestAction or
+	// RequestSaveGameSettings only while Send is held (R26), any other request while the Game is
+	// busy. A refusal of another kind (400, R25a) reports nothing.
 	ActRefused = "Refused"
-	// ActSendAccept: game, kind (the kind of the Action), job, writeAhead. An Action started a Job (R1,
-	// R3). writeAhead says that the Job runs a write ahead after its Steps when it ends with no
-	// failure line (R4, R12). A Continue is a Job with no Input (R5).
+	// ActSendAccept: game, kind (the kind of the Action), job, writeAhead (R1, R3). writeAhead says
+	// that the Job runs a write ahead after its Steps when it ends with no failure line (R4, R12).
 	ActSendAccept = "SendAccept"
-	// ActAccept500: game. An accept failed because a record could not be read: no Job, the
-	// failure line is the missing-data line, the box keeps its text (R37, last paragraph).
+	// ActAccept500: game. An accept failed because a record could not be read (R37, last paragraph).
 	ActAccept500 = "Accept500"
-	// ActRetryAccept: game, job, writeAhead (R14). A Retry of the last Message started a Job.
+	// ActRetryAccept: game, job, writeAhead (R14).
 	ActRetryAccept = "RetryAccept"
 	// ActRetriggerAccept: game, job, writeAhead (R17).
 	ActRetriggerAccept = "RetriggerAccept"
-	// ActDraftAccept: game, job, again. A Rewrite request (again false) or Another Draft (again
-	// true) started a Draft Job (R20). Its Steps are Write only.
+	// ActDraftAccept: game, job, again: false for a Rewrite request, true for Another Draft (R20).
+	// Its Steps are Write only.
 	ActDraftAccept = "DraftAccept"
 	// ActUseAccept: game, and when the last Message is not a typed Input or a write ahead may run:
-	// job, writeAhead. The use of a Draft made a Swipe at once (R21, G35). On a typed Input it
-	// starts no generation, keeps the failure line, and has a Job only when its write ahead may
-	// run.
+	// job, writeAhead (R21, G35).
 	ActUseAccept = "UseAccept"
-	// ActUseAcceptFails: game, kind, one of FailRoom, FailMissing or FailInternal. The use of a
-	// Draft failed before its save: no Swipe, the Draft unused, a failure line (R21).
+	// ActUseAcceptFails: game, kind, one of FailRoom, FailMissing or FailInternal (R21).
 	ActUseAcceptFails = "UseAcceptFails"
-	// ActSwipeSwitch: game, swipe, offersRetrigger. A swipe switch (R19, R35). swipe is the
-	// 1-based number of the Swipe that became active. offersRetrigger is true when the story log
-	// offers Retrigger on the Message after the switch (HasEvent).
+	// ActSwipeSwitch: game, swipe, offersRetrigger (R19, R35). swipe is the 1-based number of the
+	// Swipe that became active. offersRetrigger is true when the story log offers Retrigger on the
+	// Message after the switch (HasEvent).
 	ActSwipeSwitch = "SwipeSwitch"
 	// ActRemoveLastMessage: game, offersRetrigger, as for ActSwipeSwitch, for the Message that
 	// is last after the delete (R5a, R21a, R35).
@@ -84,10 +77,10 @@ const (
 	ActSaveGameSettings = "SaveGameSettings"
 	// ActStartRun: game, budget (R23). The Game is held by a run from now.
 	ActStartRun = "StartRun"
-	// ActStop: game, the active Game (R27). Every Job and the run of the Game end at once.
-	// A Job that a Stop ended reports ActLateAnswer once when its model call returns.
+	// ActStop: game, the active Game (R27). A Job that a Stop ended reports ActLateAnswer once
+	// when its model call returns.
 	ActStop = "Stop"
-	// ActStopFails: game. A Stop that could not read the dock answered 500 (R27a).
+	// ActStopFails: game (R27a).
 	ActStopFails = "StopFails"
 	// ActSwitchGame: game, the Game that became the active Game (R23c).
 	ActSwitchGame = "SwitchGame"
@@ -101,49 +94,39 @@ const (
 	// Narration of a typed Action, the Narration of a Continue, the Input of an Impersonate
 	// Job, the new Swipe of a Retry, or the Draft of a Draft Job (the Job then ends) (R4, R5).
 	ActWriteOk = "WriteOk"
-	// ActWriteFails: job, kind, lineSaved. The Write Step failed, or the engine panicked in it,
-	// with kind one of FailCall, FailEmpty, FailRoom, FailSave, FailMissing or FailInternal
-	// (R8, R40). Nothing of the Job is stored. The Job ends.
+	// ActWriteFails: job, kind, lineSaved. kind is one of FailCall, FailEmpty, FailRoom, FailSave,
+	// FailMissing or FailInternal (R8, R40).
 	ActWriteFails = "WriteFails"
-	// ActQuantifyOk: job, fires, degraded, checkFailed. The Quantifier Step saved its reading.
-	// fires: a Trigger fired and the Step Event follows. degraded: the Quantifier failed or was
-	// unusable and the prior set stays (R10). checkFailed: the Objective check of the Step
-	// failed, so it marked no Objective done.
+	// ActQuantifyOk: job, fires, degraded, checkFailed. fires: a Trigger fired and the Step Event
+	// follows. degraded: the Quantifier failed or was unusable and the prior set stays (R10).
+	// checkFailed: the Objective check of the Step failed, so it marked no Objective done.
 	ActQuantifyOk = "QuantifyOk"
-	// ActQuantifyFails: job, kind, lineSaved. The state update contradicts the World
-	// (FailContradiction) or a read fails (FailMissing) after the text save (R9). The text stays.
-	// The tail still runs.
+	// ActQuantifyFails: job, kind (FailContradiction or FailMissing), lineSaved (R9).
 	ActQuantifyFails = "QuantifyFails"
-	// ActEventOk: job. The event Narration is saved as a new Message, or as a new Swipe when a
-	// Retry redoes an event Narration (R4, R14, R17).
+	// ActEventOk: job (R4, R14, R17).
 	ActEventOk = "EventOk"
-	// ActEventFails: job, lineSaved. The event call or its save failed: the Narration stays, no
-	// Message is added (R11).
+	// ActEventFails: job, lineSaved (R11).
 	ActEventFails = "EventFails"
-	// ActOptionsDone: job, ok, lineSaved. The Options Step ended. ok is false for a failure or
-	// a missing Options Agent. It is reported when the call ends, also when the dock drops the
-	// answer as late (R19a).
+	// ActOptionsDone: job, ok, lineSaved. ok is false for a failure or a missing Options Agent.
+	// It is reported when the call ends, also when the dock drops the answer as late (R19a).
 	ActOptionsDone = "OptionsDone"
-	// ActOptionsMissing: job, lineSaved. An `/options` Job could not read the settings (R18).
+	// ActOptionsMissing: job, lineSaved. Settings read failed (R18).
 	ActOptionsMissing = "OptionsMissing"
-	// ActWriteAheadDone: job, ok, lineSaved. The write ahead ended; ok is false when the story
-	// memory writer failed on both tries (R39). It writes no failure line.
+	// ActWriteAheadDone: job, ok, lineSaved. ok is false when the story memory writer failed on
+	// both tries (R39). It writes no failure line.
 	ActWriteAheadDone = "WriteAheadDone"
 	// ActPanic: job, lineSaved. The engine panicked in the Step Quantify, Event, Options or
 	// WriteAhead (R40). A panic in the Step Write is ActWriteFails with FailInternal.
 	ActPanic = "Panic"
 	// ActLateAnswer: job. A Job that a Stop, a reset or a delete ended is done with the model:
-	// its answer came late, or its call was cancelled. It changed nothing (R29). Reported once
-	// for each ended Job.
+	// its answer came late, or its call was cancelled (R29). Reported once for each ended Job.
 	ActLateAnswer = "LateAnswer"
 
-	// ActRunNext: game, job, writeAhead. The run accepted its next Job: a Continue, the first
-	// offered Option as an Action, or an Impersonate (R23).
+	// ActRunNext: game, job, writeAhead (R23).
 	ActRunNext = "RunNext"
-	// ActRunAcceptFails: game. The accept of the run could not read a record: the run ends with
-	// the missing-data line (R23a).
+	// ActRunAcceptFails: game (R23a).
 	ActRunAcceptFails = "RunAcceptFails"
-	// ActRunRelease: game. The Budget is spent and the run let go of the Game (R23).
+	// ActRunRelease: game (R23).
 	ActRunRelease = "RunRelease"
 )
 

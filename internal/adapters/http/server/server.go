@@ -35,7 +35,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// Deps are what the routes use.
 type Deps struct {
 	Ledger      *revision.Ledger
 	Games       Games
@@ -67,19 +66,17 @@ type server struct {
 	Deps
 	log   *slog.Logger
 	etags sync.Map // asset name -> ETag
-	// modified is the Last-Modified of every file: embedded files have no time of their own.
+	// Embedded files have no time of their own, so every file shares this Last-Modified.
 	modified time.Time
 	parts    map[string]partRenderer
 }
 
-// Server is the HTTP handler of the engine. Routes are the ones of its route table: they leave out the
-// image folders and the answers to a wrong method.
+// Routes leaves out the image folders and the answers to a wrong method.
 type Server struct {
 	http.Handler
 	Routes []RouteInfo
 }
 
-// New returns the handler of the engine.
 func New(deps Deps) *Server {
 	log := deps.Log
 	if log == nil {
@@ -225,15 +222,15 @@ func (s *server) index(w http.ResponseWriter, r *http.Request) { s.serve(w, r, "
 
 func (s *server) asset(w http.ResponseWriter, r *http.Request) { s.serve(w, r, r.PathValue("file")) }
 
-// notFound answers 404 with the same revalidation line as a file, so a file that appears
-// later is not hidden behind a cached miss.
+// The 404 shares a file's revalidation line so a file that appears later is not hidden behind a
+// cached miss.
 func notFound(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	http.NotFound(w, r)
 }
 
-// serve sends one embedded file. The browser asks again on each load and gets a 304 while
-// the file is the same, so `index.html` needs no version in its script URLs.
+// The browser asks again on each load and gets a 304 while the file is the same, so
+// `index.html` needs no version in its script URLs.
 func (s *server) serve(w http.ResponseWriter, r *http.Request, name string) {
 	name = path.Clean(name)
 	if !fs.ValidPath(name) {
@@ -305,9 +302,7 @@ func (s *server) debugBackend(w http.ResponseWriter, r *http.Request) {
 	}{backend, model})
 }
 
-// screen answers one `<template data-part="…">` for each part that the page names, in the
-// order named. It reads the stamp before the data, so the answer never carries a stamp
-// newer than its data.
+// The stamp is read before the data, so the answer never carries a stamp newer than its data.
 func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	names, problem := partsNamed(r.URL.Query()["parts"])
 	gamesPage := 1
@@ -384,7 +379,6 @@ func (s *server) renderPart(ctx context.Context, reader *views.Reader, name stri
 	return "", nil
 }
 
-// partsNamed reads the `parts` query: a comma-separated list of known names, each once.
 func partsNamed(values []string) (names []string, problem string) {
 	if len(values) != 1 {
 		return nil, "The parts query names no part"
@@ -451,12 +445,11 @@ type screenOptions struct {
 	worldsSel      *views.WorldsSelection
 }
 
-// partRenderer renders one part. The Game is nil while none is active.
+// The Game is nil while no Game is active.
 type partRenderer func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error)
 
 // partRenderers has one entry for each of `render.KnownParts`; a test keeps the two in step.
 func (s *server) partRenderers() map[string]partRenderer {
-	// onGame is a part of the active Game: empty while no Game is active.
 	onGame := func(build func(ctx context.Context, reader *views.Reader, game ident.GameID) (string, error)) partRenderer {
 		return func(ctx context.Context, reader *views.Reader, game *ident.GameID, _ screenOptions) (string, error) {
 			if game == nil {

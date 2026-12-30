@@ -124,8 +124,8 @@ func TestTheStoryLogShowsTheTextWhileTheAnalysisHoldsTheJob(t *testing.T) {
 	a.Model.Queue("narration", mock.Reply{Text: "The door creaks open."})
 	a.Model.Queue("quantifier", mock.Reply{Text: `{"characters_present":["ann"],"movement":{"destination":null}}`, Gate: gate})
 	a.Act("open the door")
-	<-a.Model.Started() // the Narrator call
-	<-a.Model.Started() // the analysis call, held on the gate
+	<-a.Model.Started()
+	<-a.Model.Started()
 	defer func() { close(gate); a.Done() }()
 	got := entries(storyLogHTML(a))
 	if len(got) != 3 || !strings.Contains(got[2], "The door creaks open.") {
@@ -308,7 +308,6 @@ func attrsOf(tag string) map[string]string {
 }
 
 // [docs/specs/story_log.md] SCENARIO: 6
-// PARTIAL: the slice has no Retrigger control; Edit, Delete and Swipe controls are tested whole.
 func TestEveryIconOnlyControlInStoryLogHasAccessibleName(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -346,7 +345,6 @@ func TestEveryIconOnlyControlInStoryLogHasAccessibleName(t *testing.T) {
 }
 
 // [docs/specs/story_log.md] SCENARIO: 15
-// PARTIAL: the slice has no Retrigger control; edit controls, Delete, Retry and Swipe controls are tested whole.
 func TestStoryLogSendsRequestsThroughHtmxAndRendersEditControls(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)

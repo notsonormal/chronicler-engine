@@ -1,5 +1,3 @@
-// Package objectivecheck holds the Objective check Agent: which Objectives it asks about, the
-// question, and the reader of the answer.
 package objectivecheck
 
 import (

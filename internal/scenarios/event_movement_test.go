@@ -17,8 +17,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
-// eventAfterAction is a Game in room_1 of two Rooms whose first Action fires an event Narration
-// that reports the move to room2.
 func eventAfterAction(t *testing.T) *harness.App {
 	t.Helper()
 	a := harness.New(t,
@@ -229,7 +227,6 @@ func TestUnknownRegionIsWarnedOnce(t *testing.T) {
 	}
 }
 
-// twoRegionsSeed is a map of the Regions mall and valley, with the Game starting in the mall.
 func twoRegionsSeed(s *ports.Shipped) {
 	w := &s.Worlds[0]
 	w.Map.Regions = []world.Region{
@@ -239,8 +236,6 @@ func twoRegionsSeed(s *ports.Shipped) {
 	w.Scenarios[0].StartingRoomID = "fountain"
 }
 
-// moveWithRegion is a Quantifier answer that moves to destination; region is the rest of the
-// movement object.
 func moveWithRegion(destination, region string) mock.Reply {
 	return mock.Reply{Text: `{"characters_present":[],"movement":{"destination":"` + destination + `"` + region + `}}`}
 }
@@ -342,7 +337,6 @@ func TestStoryMemoryWriterTurnsReasoningOff(t *testing.T) {
 	t.Parallel()
 	a := newStoryMemoryApp(t, memShape{window: 6000, history: 300, padding: 30},
 		harness.WithConnection(func(c *settings.Connection) { c.ReasoningEffort, c.MaxOutputTokens = "low", 700 }))
-	// The first answer cannot be used, so the writer calls a second time.
 	a.Model.Queue("memory", mock.Reply{Text: "not JSON"}, sceneReply("Mara asked about the inn.")).
 		Queue("narration", mock.Reply{Text: "Mara nods."})
 

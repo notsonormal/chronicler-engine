@@ -30,7 +30,6 @@ type CreateGuard interface {
 	HoldGameCreate(create func() (jobspec.GameID, error)) (jobspec.GameID, error)
 }
 
-// Service manages Game lifecycle operations and reading the persisted active Game.
 type Service struct {
 	store ports.Store
 	clock ports.Clock
@@ -38,8 +37,8 @@ type Service struct {
 	log   *slog.Logger
 }
 
-// New constructs a Service. Pass a non-nil CreateGuard (implemented by *jobs.Engine) whenever
-// Game creation must serialize against running Jobs. A nil log discards.
+// Pass a non-nil CreateGuard (implemented by *jobs.Engine) whenever Game creation must
+// serialize against running Jobs. A nil log discards.
 func New(store ports.Store, clock ports.Clock, guard CreateGuard, log *slog.Logger) *Service {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
@@ -47,7 +46,6 @@ func New(store ports.Store, clock ports.Clock, guard CreateGuard, log *slog.Logg
 	return &Service{store: store, clock: clock, guard: guard, log: log}
 }
 
-// ExpandUser replaces `{{user}}` placeholders in text with the Game's Persona name.
 // When text contains no `{{user}}` placeholder, no store read is performed.
 func (s *Service) ExpandUser(ctx context.Context, id ident.GameID, text string) (string, error) {
 	if !strings.Contains(text, "{{user}}") {
@@ -64,7 +62,6 @@ func (s *Service) ExpandUser(ctx context.Context, id ident.GameID, text string) 
 	return preset.ReplaceUserPlaceholder(text, p.Name), nil
 }
 
-// Active is false when no Game is active.
 func (s *Service) Active(ctx context.Context) (ident.GameID, bool) {
 	id, ok, err := s.store.ActiveGame(ctx)
 	if err != nil || !ok {
@@ -73,7 +70,6 @@ func (s *Service) Active(ctx context.Context) (ident.GameID, bool) {
 	return id, true
 }
 
-// CreateRequest is the Games tab's form, reduced to what the slice reads.
 type CreateRequest struct {
 	WorldKey    ident.WorldKey
 	PersonaKey  ident.PersonaKey
@@ -82,8 +78,6 @@ type CreateRequest struct {
 	Settings *story.GameSettings
 }
 
-// Create makes a Game with the opening Message of the World's default Scenario and makes
-// it the active Game.
 func (s *Service) Create(ctx context.Context, req CreateRequest) (ident.GameID, error) {
 	w, err := s.store.World(ctx, req.WorldKey)
 	if errors.Is(err, errtext.ErrNotFound) {
@@ -179,7 +173,6 @@ func (s *Service) gameNames(ctx context.Context) ([]string, error) {
 	return names, nil
 }
 
-// defaultWorldKey is the World of a new Game when the start names no World.
 const defaultWorldKey ident.WorldKey = "death_flag"
 
 // Boot makes a Game active and returns it. It tries the active Game, then the saved Games newest

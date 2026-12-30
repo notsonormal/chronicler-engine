@@ -7,7 +7,6 @@ import (
 )
 
 // A nil slice or map becomes an empty one, as when a store reads it back.
-
 func cloneList[T any](in []T) []T { return append(make([]T, 0, len(in)), in...) }
 
 func cloneEach[T interface{ Clone() T }](in []T) []T {

@@ -835,7 +835,6 @@ test("closing the dialog focuses the opener by its id", async ({ page, launch })
 // [docs/specs/browser_dashboard.md] SCENARIO: 29
 test("each request carries the Game that the page shows", async ({ page, launch }) => {
   const engine = await launch();
-  // This test counts requests.
   await keepTheTimer(page);
   await openDashboard(page, engine);
   const id = await gameOf(page);

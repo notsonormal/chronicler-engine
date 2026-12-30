@@ -15,14 +15,13 @@ import (
 
 const DefaultLLMMessagesLimit = 50
 
-// Migration is one ordered, immutable SQLite schema step. Versions are numbered 1..N with no gaps.
+// Versions are numbered 1..N with no gaps.
 type Migration struct {
 	Version int
 	Name    string
 	SQL     string
 }
 
-// Shipped holds the read-only shipped resources supplied when a Store opens.
 type Shipped struct {
 	Worlds          []world.World
 	Characters      []world.Character

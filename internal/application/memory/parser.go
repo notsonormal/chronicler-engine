@@ -23,10 +23,8 @@ const (
 	cardChangesFormat   = "card changes"
 )
 
-// Input holds the state supplied to one Story memory writer call.
 type Input = prompt.StoryMemoryWriterInput
 
-// Write holds the validated Memory entries and Card changes produced by one writer call.
 type Write struct {
 	Entries     []story.NewMemoryEntry
 	CardChanges []story.NewCardChange
