@@ -15,7 +15,7 @@ export const GAME_TAB_PARTS = [
 ];
 
 /** The parts of the other sections: empty while their tab is closed. */
-export const OTHER_SECTION_PARTS = ["settings", "prompt-presets", "worlds", "games", "llm-messages"];
+export const OTHER_SECTION_PARTS = ["context", "settings", "prompt-presets", "worlds", "games", "llm-messages"];
 
 /**
  * How soon a helper looks again. Most of what a test waits for is there within some tens of

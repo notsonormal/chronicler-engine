@@ -397,7 +397,10 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   const previousGame = screenRoot.dataset.game;
   const nextGame = response.headers.get("X-Game") || "";
   const activeGameChanged = previousGame !== undefined && previousGame !== nextGame;
-  if (activeGameChanged) clearStoryToken();
+  if (activeGameChanged) {
+    clearStoryToken();
+    if (typeof resetContextViewState === "function") resetContextViewState();
+  }
   if (activeGameChanged && nextGame !== "") {
     if (typeof revertEdit === "function") revertEdit();
     document.querySelectorAll("#story-log [data-editing]").forEach((entry) => {

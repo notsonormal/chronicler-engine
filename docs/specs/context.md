@@ -94,3 +94,14 @@ Or whose Narrator Connection is missing from settings
 When the client reads Context
 Then Context returns the same clamped failure line that a real Narration call fails with
 ```
+
+#### Scenario 9: GET /screen?parts=context renders the per-tab Game forecast without edit or filter controls
+
+```gherkin
+Given two saved Games G1 and G2 with distinct stories, where G1 has a held Job or missing requirement and G2 has an overflowing prompt
+When the client requests GET /screen?parts=context with X-Chronicler-Game set to G1 or G2
+Then each response renders only that Game's Context template
+And Stand-in appears as "your next Action" with no raw placeholder text
+And busy Games show the busy notice, missing items show their clamped failure line, and overflowing prompts still open and name the oversized slice
+And the rendered markup contains no edit, save, filter, search, or toggle controls
+```

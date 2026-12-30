@@ -1,11 +1,14 @@
 package scenarios_test
 
 import (
+	"context"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
@@ -617,6 +620,102 @@ func TestContextMissingRoomPresetOrConnectionMatchesRealCallFailureLine(t *testi
 		want := harness.ReadDisclosure(a.Status()).Line
 		if v.Missing.Line != want {
 			t.Fatalf("Context missing connection line = %q, real call = %q", v.Missing.Line, want)
+		}
+	})
+}
+
+// [docs/specs/context.md] SCENARIO: 9
+func TestScreenContextPartScopesPerTabAndHandlesBusyMissingOverflowAndReadOnlyChrome(t *testing.T) {
+	t.Parallel()
+
+	t.Run("per_tab_scoping_standin_busy_and_readonly", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t)
+		second, err := a.Games.Create(context.Background(), games.CreateRequest{
+			WorldKey: "tower", PersonaKey: "amy", DisplayName: "Tab Two Game",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sw := a.Post("/games/"+fmt.Sprint(a.Game)+"/switch", nil); sw.Code != 200 {
+			t.Fatalf("switch back to G1: %d %s", sw.Code, sw.Body)
+		}
+
+		release := a.Held("look", mock.Reply{Text: "Held reply."})
+		rec1 := a.Get("/screen?parts=context", "X-Chronicler-Game", fmt.Sprint(a.Game))
+		rec2 := a.Get("/screen?parts=context", "X-Chronicler-Game", fmt.Sprint(second))
+		if rec1.Code != 200 || rec2.Code != 200 {
+			t.Fatalf("screen context codes = %d, %d", rec1.Code, rec2.Code)
+		}
+		b1, b2 := rec1.Body.String(), rec2.Body.String()
+
+		if !strings.Contains(b1, "A Job is running.") || !strings.Contains(b1, "The Tower — 17 May 2026 (1)") {
+			t.Fatalf("expected busy notice and G1 name in G1 context: %s", b1)
+		}
+		if strings.Contains(b2, "A Job is running.") || !strings.Contains(b2, "Tab Two Game") {
+			t.Fatalf("expected idle G2 context without G1 busy notice: %s", b2)
+		}
+		if !strings.Contains(b2, "your next Action") || strings.Contains(b2, "xxxx") {
+			t.Fatalf("expected Stand-in as 'your next Action' without raw placeholder: %s", b2)
+		}
+		for _, forbidden := range []string{"<input", "<textarea", "<select", ">Edit<", ">Save<", ">Cancel<", "Undo Card change"} {
+			if strings.Contains(b1, forbidden) || strings.Contains(b2, forbidden) {
+				t.Fatalf("found forbidden edit/filter control %q in Context markup", forbidden)
+			}
+		}
+
+		release()
+		a.Done()
+	})
+
+	t.Run("missing_room_preset_connection_lines", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t)
+		a.SaveState(func(s *story.SwipeState) { s.CurrentRoomID = "lost_room" })
+		rec := a.Get("/screen?parts=context")
+		a.Run("look")
+		want := harness.ReadDisclosure(a.Status()).Line
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("missing room screen = %d %s, want %q", rec.Code, rec.Body, want)
+		}
+
+		p := harness.New(t, harness.WithPresetsOfNovel("gone_preset", "quantifier_default"))
+		pRec := p.Get("/screen?parts=context")
+		p.Run("look")
+		pWant := harness.ReadDisclosure(p.Status()).Line
+		if pRec.Code != 200 || !strings.Contains(pRec.Body.String(), pWant) {
+			t.Fatalf("missing preset screen = %d %s, want %q", pRec.Code, pRec.Body, pWant)
+		}
+
+		c := harness.New(t)
+		c.Faults.Fail("Settings", ports.ErrMissingSettings)
+		cRec := c.Get("/screen?parts=context")
+		c.Run("look")
+		cWant := harness.ReadDisclosure(c.Status()).Line
+		if cRec.Code != 200 || !strings.Contains(cRec.Body.String(), cWant) {
+			t.Fatalf("missing connection screen = %d %s, want %q", cRec.Code, cRec.Body, cWant)
+		}
+	})
+
+	t.Run("overflow_still_opens_and_names_oversized_slice", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t,
+			harness.WithConnection(func(c *settings.Connection) {
+				c.MaxContextTokens = 2000
+				c.MaxHistoryTokens = 800
+				c.MaxOutputTokens = 400
+			}),
+			harness.WithSeed(func(s *ports.Shipped) {
+				s.Worlds[0].Characters[0].Description = strings.Repeat("Stone sentinel watching the tower. ", 250)
+			}),
+		)
+		rec := a.Get("/screen?parts=context")
+		if rec.Code != 200 {
+			t.Fatalf("overflow screen code = %d", rec.Code)
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, `id="context-overflow-notice"`) || !strings.Contains(body, "Characters &amp; Persona") {
+			t.Fatalf("expected overflow notice naming Characters & Persona, got:\n%s", body)
 		}
 	})
 }

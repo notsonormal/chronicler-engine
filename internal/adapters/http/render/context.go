@@ -1,0 +1,290 @@
+package render
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
+)
+
+type contextMeterData struct {
+	UsedFmt   string
+	BudgetFmt string
+	LeftFmt   string
+	Pct       int
+	Active    bool
+	Over      bool
+}
+
+type contextFieldData struct {
+	Label          string
+	Value          string
+	CardChange     bool
+	CardChangeNote string
+	PlayerChange   bool
+}
+
+type contextItemData struct {
+	DomID           string
+	Name            string
+	StatusNote      string
+	HasCardChange   bool
+	HasPlayerChange bool
+	TokensFmt       string
+	Fields          []contextFieldData
+}
+
+type contextSliceData struct {
+	Kind          string
+	Label         string
+	TokensFmt     string
+	Count         int
+	CountLabel    string
+	TooLarge      bool
+	FlexGrow      int
+	DefaultActive bool
+	Items         []contextItemData
+}
+
+type contextExcludedItemData struct {
+	DomID     string
+	Name      string
+	Reason    string
+	Tokens    int
+	TokensFmt string
+	Fields    []contextFieldData
+}
+
+type contextExcludedGroupData struct {
+	Kind  string
+	Label string
+	Count int
+	Items []contextExcludedItemData
+}
+
+type contextData struct {
+	HasGame           bool
+	MissingGame       bool
+	GameDisplayName   string
+	ConnectionName    string
+	IsBusy            bool
+	BusyNotice        string
+	HasMissing        bool
+	MissingLine       string
+	MissingRaw        string
+	ForecastNotice    string
+	Overflow          bool
+	OverflowLine      string
+	MaxContextFmt     string
+	InputLimitFmt     string
+	UsedTokensFmt     string
+	FreeTokensFmt     string
+	OverflowByFmt     string
+	KeptForReplyFmt   string
+	FreeFlexGrow      int
+	ReplyFlexGrow     int
+	HistorySpace      contextMeterData
+	StoryMemory       contextMeterData
+	Slices            []contextSliceData
+	NotInPromptTotal  int
+	NotInPromptLabel  string
+	NotInPromptGroups []contextExcludedGroupData
+}
+
+func (r *Renderer) ContextEmpty(missingGame bool) (string, error) {
+	return r.run("context", contextData{
+		HasGame:     false,
+		MissingGame: missingGame,
+	})
+}
+
+func (r *Renderer) Context(v views.ContextView) (string, error) {
+	data := contextData{
+		HasGame:         true,
+		GameDisplayName: v.GameDisplayName,
+		ConnectionName:  v.Window.ConnectionName,
+		IsBusy:          v.IsBusy,
+		BusyNotice:      v.BusyNotice,
+		ForecastNotice:  v.ForecastNotice,
+	}
+	if v.Missing != nil {
+		data.HasMissing = true
+		data.MissingLine = v.Missing.Line
+		data.MissingRaw = v.Missing.Raw
+		return r.run("context", data)
+	}
+	data.Overflow = v.Window.Overflow
+	data.OverflowLine = v.Window.OverflowLine
+	data.MaxContextFmt = formatTokenCount(v.Window.MaxContextTokens)
+	data.InputLimitFmt = formatTokenCount(v.Window.InputLimitTokens)
+	data.UsedTokensFmt = formatTokenCount(v.Window.UsedTokens)
+	data.FreeTokensFmt = formatTokenCount(v.Window.FreeTokens)
+	data.OverflowByFmt = formatTokenCount(v.Window.OverflowByTokens)
+	data.KeptForReplyFmt = formatTokenCount(v.Window.KeptForReplyTokens)
+	data.FreeFlexGrow = min(max(v.Window.FreeTokens, 240), 1600)
+	data.ReplyFlexGrow = min(max(v.Window.KeptForReplyTokens, 240), 950)
+	data.HistorySpace = contextMeterData{
+		UsedFmt:   formatTokenCount(v.HistorySpace.UsedTokens),
+		BudgetFmt: formatTokenCount(v.HistorySpace.BudgetTokens),
+		LeftFmt:   formatTokenCount(v.HistorySpace.LeftTokens),
+		Pct:       meterPct(v.HistorySpace.UsedTokens, v.HistorySpace.BudgetTokens),
+		Active:    v.HistorySpace.Active,
+		Over:      v.HistorySpace.BudgetTokens > 0 && v.HistorySpace.UsedTokens > v.HistorySpace.BudgetTokens,
+	}
+	data.StoryMemory = contextMeterData{
+		UsedFmt:   formatTokenCount(v.StoryMemory.UsedTokens),
+		BudgetFmt: formatTokenCount(v.StoryMemory.BudgetTokens),
+		LeftFmt:   formatTokenCount(v.StoryMemory.LeftTokens),
+		Pct:       meterPct(v.StoryMemory.UsedTokens, v.StoryMemory.BudgetTokens),
+		Active:    v.StoryMemory.Active,
+		Over:      v.StoryMemory.BudgetTokens > 0 && v.StoryMemory.UsedTokens > v.StoryMemory.BudgetTokens,
+	}
+
+	seenIDs := make(map[string]int)
+	data.Slices = make([]contextSliceData, 0, len(v.Slices))
+	for i, s := range v.Slices {
+		items := make([]contextItemData, 0, len(s.Items))
+		for _, it := range s.Items {
+			items = append(items, contextItemData{
+				DomID:           uniqueContextDomID(seenIDs, "ctx", it.Kind, it.ID),
+				Name:            it.Name,
+				StatusNote:      it.StatusNote,
+				HasCardChange:   it.HasCardChange,
+				HasPlayerChange: it.HasPlayerChange,
+				TokensFmt:       formatTokenCount(it.Tokens),
+				Fields:          toContextFields(it.Fields),
+			})
+		}
+		data.Slices = append(data.Slices, contextSliceData{
+			Kind:          string(s.Kind),
+			Label:         s.Label,
+			TokensFmt:     formatTokenCount(s.Tokens),
+			Count:         s.Count,
+			CountLabel:    countItemsLabel(s.Count),
+			TooLarge:      s.TooLarge,
+			FlexGrow:      max(s.Tokens, 260),
+			DefaultActive: i == 0,
+			Items:         items,
+		})
+	}
+
+	data.NotInPromptTotal = v.NotInPrompt.TotalCount
+	data.NotInPromptLabel = countExcludedLabel(v.NotInPrompt.TotalCount)
+	for _, g := range v.NotInPrompt.Groups {
+		if g.Count == 0 {
+			continue
+		}
+		items := make([]contextExcludedItemData, 0, len(g.Items))
+		for _, it := range g.Items {
+			items = append(items, contextExcludedItemData{
+				DomID:     uniqueContextDomID(seenIDs, "ctx-out", g.Kind, it.ID),
+				Name:      it.Name,
+				Reason:    it.Reason,
+				Tokens:    it.Tokens,
+				TokensFmt: formatTokenCount(it.Tokens),
+				Fields:    toContextFields(it.Fields),
+			})
+		}
+		data.NotInPromptGroups = append(data.NotInPromptGroups, contextExcludedGroupData{
+			Kind:  g.Kind,
+			Label: g.Label,
+			Count: g.Count,
+			Items: items,
+		})
+	}
+	return r.run("context", data)
+}
+
+func toContextFields(fields []views.ContextField) []contextFieldData {
+	if len(fields) == 0 {
+		return nil
+	}
+	out := make([]contextFieldData, 0, len(fields))
+	for _, f := range fields {
+		out = append(out, contextFieldData{
+			Label:          f.Label,
+			Value:          f.Value,
+			CardChange:     f.CardChange,
+			CardChangeNote: f.CardChangeNote,
+			PlayerChange:   f.PlayerChange,
+		})
+	}
+	return out
+}
+
+func countItemsLabel(n int) string {
+	if n == 1 {
+		return "1 item"
+	}
+	return fmt.Sprintf("%d items", n)
+}
+
+func countExcludedLabel(n int) string {
+	if n == 1 {
+		return "1 excluded item"
+	}
+	return fmt.Sprintf("%d excluded items", n)
+}
+
+func meterPct(used, budget int) int {
+	if budget <= 0 || used <= 0 {
+		return 0
+	}
+	pct := (used * 100) / budget
+	if pct == 0 {
+		return 1
+	}
+	return min(pct, 100)
+}
+
+func formatTokenCount(n int) string {
+	if n < 0 {
+		return "-" + formatTokenCount(-n)
+	}
+	s := strconv.Itoa(n)
+	if len(s) <= 3 {
+		return s
+	}
+	var out strings.Builder
+	rem := len(s) % 3
+	if rem > 0 {
+		out.WriteString(s[:rem])
+	}
+	for i := rem; i < len(s); i += 3 {
+		if out.Len() > 0 {
+			out.WriteByte(',')
+		}
+		out.WriteString(s[i : i+3])
+	}
+	return out.String()
+}
+
+func uniqueContextDomID(seen map[string]int, prefix, kind, id string) string {
+	base := prefix + "-" + slugContextID(kind)
+	if s := slugContextID(id); s != "" {
+		base += "-" + s
+	}
+	n := seen[base] + 1
+	seen[base] = n
+	if n == 1 {
+		return base
+	}
+	return fmt.Sprintf("%s-%d", base, n)
+}
+
+func slugContextID(raw string) string {
+	var out strings.Builder
+	prevDash := false
+	for _, r := range raw {
+		isAlnum := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_'
+		if isAlnum {
+			out.WriteRune(r)
+			prevDash = false
+		} else if !prevDash && out.Len() > 0 {
+			out.WriteByte('-')
+			prevDash = true
+		}
+	}
+	return strings.TrimRight(out.String(), "-")
+}
