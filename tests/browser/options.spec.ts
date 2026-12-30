@@ -145,7 +145,6 @@ test("clicking Options in More actions prefixes /options and submitting populate
   await expect(page.locator("#story-log .log-entry[data-id]")).toHaveCount(entriesBefore);
 });
 
-/** How far the end of the story log lies below its view, after a box change has had two frames. */
 async function storyLogBottomGap(page: Page): Promise<number> {
   return page.evaluate(
     () =>
@@ -197,8 +196,7 @@ test("a dock that opens or grows keeps a story log at its bottom", needsLayout, 
   await expect(page.locator("#options-dock .option-item")).toHaveCount(0);
   await expect(page.locator("#story-log > #options-dock")).toHaveCount(1);
 
-  // Chromium keeps a log that sits exactly at its end there when the box shrinks, so the log
-  // rests a few pixels short, within the slack that the client counts as the bottom.
+  // Chromium natively anchors a log at its exact end when the box shrinks; start within the client's bottom slack instead.
   const overflows = await page.evaluate(() => {
     const log = document.getElementById("story-log")!;
     log.scrollTop = log.scrollHeight - log.clientHeight - 4;
@@ -436,7 +434,7 @@ async function askForOptions(page: Page, engineUrl: string, count: number): Prom
 }
 
 // [docs/specs/browser_options.md] SCENARIO: 11
-test("a Previous swipe to a longer Swipe keeps a story at its end in place", needsLayout, async ({ page, launch }) => {
+test("a Previous swipe to a longer Swipe keeps a story at its end at its bottom", needsLayout, async ({ page, launch }) => {
   const earlier = Array.from({ length: 30 }, (_, i) => `Turn ${i + 1} of the road.`).join("\n\n");
   const longer = `The longer swipe begins. ${Array.from({ length: 60 }, (_, i) => `Longer paragraph ${i + 1}.`).join(" ")}`;
   const shorter = "The shorter swipe ends.";
@@ -470,13 +468,12 @@ test("a Previous swipe to a longer Swipe keeps a story at its end in place", nee
   await page.locator("#story-log .swipe-btn[title='Previous swipe']").click();
   await expect(page.locator("#story-log .swipe-counter")).toHaveText("1 / 2");
   await expect(page.locator("#story-log")).toContainText(longer);
-  const after = await storyLogScroll(page);
-  expect(after.bottomGap, "the story does not follow to its end").toBeGreaterThan(8);
-  expect(after.scrollTop, "the story stays where the player left it").toBeLessThanOrEqual(before.scrollTop);
+  await expect.poll(() => storyLogBottomGap(page), "the story follows to its end").toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
 });
 
 // [docs/specs/browser_options.md] SCENARIO: 11
-test("a saved edit that makes the last Narration longer keeps a story at its end in place", needsLayout, async ({ page, launch }) => {
+test("a saved edit that makes the last Narration longer keeps a story at its end at its bottom", needsLayout, async ({ page, launch }) => {
   const road = Array.from({ length: 30 }, (_, i) => `Turn ${i + 1} of the road.`).join("\n\n");
   const engine = await launch({
     narration: [{ text: road }, { text: "A short last narration." }],
@@ -509,7 +506,6 @@ test("a saved edit that makes the last Narration longer keeps a story at its end
   await expect(page.locator("#edit-textarea")).toHaveCount(0);
   await expect(page.locator("#options-dock .option-item")).toHaveCount(0);
   await expect(page.locator("#story-log")).toContainText("Edited paragraph 80 of the last narration.");
-  const after = await storyLogScroll(page);
-  expect(after.bottomGap, "the story does not follow to its end").toBeGreaterThan(8);
-  expect(after.scrollTop, "the story stays where the player left it").toBeLessThanOrEqual(before.scrollTop);
+  await expect.poll(() => storyLogBottomGap(page), "the story follows to its end").toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
 });
