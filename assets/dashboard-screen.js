@@ -211,10 +211,10 @@ function planFocusAfterLoad(part) {
   return { focused: focused, rows: rows, index: rows.indexOf(row) };
 }
 
-function focusFirstControlIn(row) {
+function focusFirstControlIn(row, preventScroll) {
   for (const control of row.querySelectorAll(SCREEN_FOCUSABLE)) {
     if (control.disabled) continue;
-    control.focus({ preventScroll: true });
+    control.focus({ preventScroll: preventScroll });
     if (document.activeElement === control) return true;
   }
   return false;
@@ -222,16 +222,19 @@ function focusFirstControlIn(row) {
 
 function applyFocusPlan(part, plan) {
   if (!plan || plan.focused.isConnected) return;
+  // Keep story-log from jumping to the top of a tall surviving entry when a focused
+  // entry is removed; other parts keep default scroll-into-view focus.
+  const preventScroll = part.dataset.part === "story-log";
   for (let distance = 0; distance < plan.rows.length; distance += 1) {
     for (const index of [plan.index + distance, plan.index - distance]) {
       const row = plan.rows[index];
       if (row && row.isConnected && part.contains(row)) {
-        if (focusFirstControlIn(row)) return;
+        if (focusFirstControlIn(row, preventScroll)) return;
       }
     }
   }
   if (!part.hasAttribute("tabindex")) part.setAttribute("tabindex", "-1");
-  part.focus({ preventScroll: true });
+  part.focus({ preventScroll: preventScroll });
 }
 
 function forgetScreenStamp() {

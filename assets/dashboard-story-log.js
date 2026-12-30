@@ -17,6 +17,8 @@ let editState = null;
 function autoResizeTextarea(textarea) {
   const log = storyLogRoot();
   const beforeScrollTop = log ? log.scrollTop : 0;
+  // Setting height to "auto" transiently shrinks the textarea and can clamp #story-log's
+  // scrollTop downward before the full height is restored; keep the scroll position intact.
   textarea.style.height = "auto";
   // `box-sizing: border-box` excludes the border from `height`, so add it
   // back or the textarea overflows and grows its own scrollbar.
@@ -24,7 +26,7 @@ function autoResizeTextarea(textarea) {
   textarea.style.height = textarea.scrollHeight + border + "px";
   if (log) {
     log.scrollTop = beforeScrollTop;
-    recordStoryLogGeometry(log);
+    storyLogLastScrollTop = log.scrollTop;
   }
 }
 
@@ -60,57 +62,55 @@ document.addEventListener(
 
 function showEditForm(id) {
   if (editState !== null) return;
+  const entry = document.querySelector(`[data-id="${id}"]`);
+  if (!entry) return;
   const log = storyLogRoot();
-  const wasPinned = !!log && (storyLogPinnedToBottom || storyLogIsAtBottom(log));
   editState = {
     id: id,
     text: null,
-    pinnedToBottom: wasPinned,
+    pinnedToBottom: !!log && storyLogPinned(log),
     focusScrollTop: null,
   };
-  const entry = document.querySelector(`[data-id="${id}"]`);
-  if (entry) {
-    const textSpan = entry.querySelector(".text");
+  const textSpan = entry.querySelector(".text");
 
-    // The save round-trips the original markdown.
-    const rawText = entry.getAttribute("data-raw-text") || "";
-    editState.text = textSpan.innerHTML;
+  // The save round-trips the original markdown.
+  const rawText = entry.getAttribute("data-raw-text") || "";
+  editState.text = textSpan.innerHTML;
 
-    textSpan.innerHTML = "";
-    const textarea = document.createElement("textarea");
-    textarea.id = "edit-textarea";
-    textarea.name = "text";
-    textarea.className = "edit-textarea";
-    textarea.textContent = rawText;
-    textSpan.appendChild(textarea);
-    autoResizeTextarea(textarea);
+  textSpan.innerHTML = "";
+  const textarea = document.createElement("textarea");
+  textarea.id = "edit-textarea";
+  textarea.name = "text";
+  textarea.className = "edit-textarea";
+  textarea.textContent = rawText;
+  textSpan.appendChild(textarea);
+  autoResizeTextarea(textarea);
 
-    textarea.addEventListener("input", function () {
-      autoResizeTextarea(this);
-    });
-    textarea.addEventListener("keydown", function (evt) {
-      if (evt.key === "Escape") {
-        evt.preventDefault();
-        cancelEdit();
-      } else if (evt.key === "Enter" && (evt.ctrlKey || evt.metaKey)) {
-        evt.preventDefault();
-        if (editState === null) return;
-        entry.querySelector(".save-btn").click();
-      }
-    });
-
-    // A load skips the entry in edit, so new narration shows around the draft.
-    entry.setAttribute("data-editing", "");
-    entry.setAttribute("data-draft-game", screenRoot.dataset.game || "");
-    lockEditing();
-    const beforeFocusScrollTop = log ? log.scrollTop : null;
-    textarea.focus();
-    if (log) {
-      if (beforeFocusScrollTop !== null && log.scrollTop !== beforeFocusScrollTop) {
-        editState.focusScrollTop = log.scrollTop;
-      }
-      recordStoryLogGeometry(log);
+  textarea.addEventListener("input", function () {
+    autoResizeTextarea(this);
+  });
+  textarea.addEventListener("keydown", function (evt) {
+    if (evt.key === "Escape") {
+      evt.preventDefault();
+      cancelEdit();
+    } else if (evt.key === "Enter" && (evt.ctrlKey || evt.metaKey)) {
+      evt.preventDefault();
+      if (editState === null) return;
+      entry.querySelector(".save-btn").click();
     }
+  });
+
+  // A load skips the entry in edit, so new narration shows around the draft.
+  entry.setAttribute("data-editing", "");
+  entry.setAttribute("data-draft-game", screenRoot.dataset.game || "");
+  lockEditing();
+  const beforeFocusScrollTop = log ? log.scrollTop : null;
+  textarea.focus();
+  if (log) {
+    if (beforeFocusScrollTop !== null && log.scrollTop !== beforeFocusScrollTop) {
+      editState.focusScrollTop = log.scrollTop;
+    }
+    storyLogLastScrollTop = log.scrollTop;
   }
 }
 
@@ -140,7 +140,7 @@ function revertEdit() {
   const log = storyLogRoot();
   if (log) {
     if (wasPinned) returnStoryLogToItsBottom(log);
-    recordStoryLogGeometry(log);
+    else storyLogLastScrollTop = log.scrollTop;
   }
 }
 
@@ -211,7 +211,7 @@ const STORY_LOG_BOTTOM_SLACK_PX = 8;
 let storyLogSwapStart = null;
 let storyLogPinnedToBottom = false;
 let storyLogLastFollowPosition = null;
-let storyLogGeometry = null;
+let storyLogLastScrollTop = null;
 
 // The attribute tells the stylesheet when the follow owns the log's position. It sits on
 // the root because a load morphs only its children.
@@ -228,13 +228,8 @@ function storyLogIsAtBottom(log) {
   );
 }
 
-function recordStoryLogGeometry(log) {
-  storyLogGeometry = {
-    clientWidth: log.clientWidth,
-    clientHeight: log.clientHeight,
-    scrollHeight: log.scrollHeight,
-    scrollTop: log.scrollTop,
-  };
+function storyLogPinned(log) {
+  return storyLogPinnedToBottom || storyLogIsAtBottom(log);
 }
 
 function storyLogCanScroll(log) {
@@ -250,7 +245,7 @@ function storyLogWriteBottom(log) {
   const before = log.scrollTop;
   log.scrollTop = log.scrollHeight;
   if (log.scrollTop !== before) storyLogLastFollowPosition = log.scrollTop;
-  recordStoryLogGeometry(log);
+  storyLogLastScrollTop = log.scrollTop;
 }
 
 function followStoryLogBottom(log) {
@@ -283,34 +278,32 @@ function pinStoryLogToItsScrollPosition(evt) {
     storyLogLastFollowPosition !== null &&
     log.scrollTop === storyLogLastFollowPosition;
   storyLogLastFollowPosition = null;
+  const atBottom = storyLogIsAtBottom(log);
   if (editState !== null) {
+    // Focusing #edit-textarea can synchronously scroll it into view and queue an async
+    // scroll event; ignore that one event when not at bottom so opening edit does not
+    // falsely unpin.
     const matchesFocusScroll =
       editState.focusScrollTop !== null &&
       log.scrollTop === editState.focusScrollTop;
     editState.focusScrollTop = null;
-    if (matchesFocusScroll) {
-      recordStoryLogGeometry(log);
+    if (matchesFocusScroll && !atBottom) {
+      storyLogLastScrollTop = log.scrollTop;
       return;
     }
   }
   const wasPinned =
     editState !== null ? editState.pinnedToBottom : storyLogPinnedToBottom;
-  const atBottom = storyLogIsAtBottom(log);
-  const last = storyLogGeometry;
-  const layoutChanged =
-    !!last &&
-    (log.clientWidth !== last.clientWidth ||
-      log.clientHeight !== last.clientHeight ||
-      log.scrollHeight > last.scrollHeight);
+  // Layout growth (such as narrowing the viewport) can fire a scroll event before
+  // ResizeObserver runs; keep pinned unless scrollTop actually moved upward past slack.
   const keptByLayout =
     wasPinned &&
-    last !== null &&
-    log.scrollTop >= last.scrollTop &&
-    (layoutChanged || log.scrollTop === last.scrollTop);
+    storyLogLastScrollTop !== null &&
+    log.scrollTop >= storyLogLastScrollTop;
   const pinned = atBottom || writesTheFollow || keptByLayout;
   if (editState !== null) editState.pinnedToBottom = pinned;
   setStoryLogPinnedToBottom(pinned);
-  recordStoryLogGeometry(log);
+  storyLogLastScrollTop = log.scrollTop;
   if (editState === null && pinned && !atBottom) returnStoryLogToItsBottom(log);
 }
 
@@ -318,6 +311,7 @@ function pinStoryLogToItsScrollPosition(evt) {
 // armed for a later scroll of the player.
 function returnStoryLogToItsBottom(log) {
   if (log.scrollHeight - log.scrollTop - log.clientHeight > 0.5) storyLogWriteBottom(log);
+  else storyLogLastScrollTop = log.scrollTop;
 }
 
 // A picture of the World's author has no size until it loads or fails, so the log grows
@@ -339,9 +333,9 @@ document.addEventListener("screen:beforemorph", function (evt) {
   const log = storyLogRoot();
   if (!log || !evt.detail.parts.includes("story-log")) return;
   storyLogSwapStart = {
-    wasPinned: storyLogPinnedToBottom || storyLogIsAtBottom(log),
+    wasPinned: storyLogPinned(log),
   };
-  recordStoryLogGeometry(log);
+  storyLogLastScrollTop = log.scrollTop;
 });
 
 document.addEventListener("screen:loaded", function (evt) {
@@ -350,7 +344,7 @@ document.addEventListener("screen:loaded", function (evt) {
   const log = storyLogRoot();
   if (!start || !log || !evt.detail.parts.includes("story-log")) return;
   if (editState !== null) {
-    recordStoryLogGeometry(log);
+    storyLogLastScrollTop = log.scrollTop;
     return;
   }
   if (start.wasPinned) {
@@ -358,7 +352,7 @@ document.addEventListener("screen:loaded", function (evt) {
     return;
   }
   setStoryLogPinnedToBottom(storyLogIsAtBottom(log));
-  recordStoryLogGeometry(log);
+  storyLogLastScrollTop = log.scrollTop;
 });
 
 document.addEventListener("screen:cleared", function () {
@@ -366,7 +360,7 @@ document.addEventListener("screen:cleared", function () {
   setStoryLogPinnedToBottom(false);
   storyLogLastFollowPosition = null;
   storyLogSwapStart = null;
-  storyLogGeometry = null;
+  storyLogLastScrollTop = null;
   unlockEditing();
 });
 
@@ -378,8 +372,9 @@ if (storyLogRootElement) {
   const keepBottom = function () {
     if (storyLogPinnedToBottom && editState === null) {
       returnStoryLogToItsBottom(storyLogRootElement);
+    } else {
+      storyLogLastScrollTop = storyLogRootElement.scrollTop;
     }
-    recordStoryLogGeometry(storyLogRootElement);
   };
   const observer = new ResizeObserver(keepBottom);
   observer.observe(storyLogRootElement);
