@@ -57,6 +57,7 @@ func testCreateGame(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
 		gs := memstore.SampleGameSettings()
+		gs.AllowRoomChange = true
 		memstore.WantErr(t, "blank Name", mustGameErr(env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "  ", DisplayName: "Ok", Settings: gs,
 		})), errtext.ErrInvalidInput)
@@ -91,9 +92,9 @@ func testCreateGame(t *testing.T, design memstore.Design) {
 
 		g, err := env.Store.Game(ctx, gid)
 		memstore.WantOK(t, "Game", err)
-		if g.DisplayName != "My Alpha" || !g.CreatedAt.Equal(wantNow) || g.CreatedAt.Location() != time.UTC ||
+		if g.DisplayName != "My Alpha" || !g.Settings.AllowRoomChange || !g.CreatedAt.Equal(wantNow) || g.CreatedAt.Location() != time.UTC ||
 			!g.UpdatedAt.Equal(wantNow) || g.UpdatedAt.Location() != time.UTC || g.Failure != nil {
-			t.Fatalf("Game = %+v, want DisplayName='My Alpha', UTC %v", g, wantNow.UTC())
+			t.Fatalf("Game = %+v, want DisplayName='My Alpha', AllowRoomChange=true, UTC %v", g, wantNow.UTC())
 		}
 
 		msgs, err := env.Store.Story(ctx, gid)
@@ -310,6 +311,7 @@ func testResetGame(t *testing.T, design memstore.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
 		gs := memstore.SampleGameSettings()
+		gs.AllowRoomChange = true
 		oldID, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "old-name", DisplayName: "Keep Me", Settings: gs,
 		})
@@ -361,7 +363,7 @@ func testResetGame(t *testing.T, design memstore.Design) {
 
 		ng, err := env.Store.Game(ctx, newID)
 		memstore.WantOK(t, "new game", err)
-		if ng.Name != "new-name" || ng.DisplayName != "Keep Me" || ng.Settings.Presets.System != "sys-default" {
+		if ng.Name != "new-name" || ng.DisplayName != "Keep Me" || !ng.Settings.AllowRoomChange || ng.Settings.Presets.System != "sys-default" {
 			t.Fatalf("new game = %+v", ng)
 		}
 		active, ok, err := env.Store.ActiveGame(ctx)

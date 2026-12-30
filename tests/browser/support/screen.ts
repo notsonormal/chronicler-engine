@@ -164,11 +164,16 @@ export async function waitForSendsDone(page: Page): Promise<void> {
   await expect(page.locator("#action-area")).toHaveAttribute("data-state", "idle");
 }
 
+// `textContent` alone waits for a missing element, and then nothing asks for the load that brings it.
+async function textIfPresent(locator: Locator): Promise<string> {
+  return (await locator.count()) === 0 ? "" : ((await locator.textContent()) ?? "");
+}
+
 export async function pollUntilContainText(page: Page, locator: Locator, text: string): Promise<void> {
   await expect
     .poll(async () => {
       await askNow(page);
-      return (await locator.textContent()) ?? "";
+      return textIfPresent(locator);
     }, POLL)
     .toContain(text);
 }
@@ -177,7 +182,7 @@ export async function pollUntilNonEmptyText(page: Page, locator: Locator): Promi
   await expect
     .poll(async () => {
       await askNow(page);
-      return ((await locator.textContent()) ?? "").trim();
+      return (await textIfPresent(locator)).trim();
     }, POLL)
     .not.toBe("");
 }

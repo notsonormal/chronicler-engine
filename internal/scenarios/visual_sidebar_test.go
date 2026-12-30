@@ -117,24 +117,3 @@ func TestTheDataImageRouteRejectsPathTraversal(t *testing.T) {
 		}
 	}
 }
-
-// [docs/specs/visual_sidebar.md] SCENARIO: 5
-func TestTheSidebarShowsTheRoomImageOrThePlaceholder(t *testing.T) {
-	t.Parallel()
-	withImage := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
-		s.Worlds[0].Map.Regions[0].Rooms[0].ImagePath = "data/images/roof.png"
-	}))
-	body := withImage.Screen("visual-sidebar")
-	if !strings.Contains(body, `location-image"><img src="data/images/roof.png" alt="Roof"`) || strings.Contains(body, `class="placeholder"`) {
-		t.Fatal(body)
-	}
-	without := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
-		w := &s.Worlds[0]
-		w.DefaultRoomImage = ""
-		w.Map.Regions[0].Rooms[0].ImagePath = ""
-	}))
-	body = without.Screen("visual-sidebar")
-	if !strings.Contains(body, `class="placeholder"`) || strings.Contains(body, "location-image") {
-		t.Fatal(body)
-	}
-}

@@ -123,9 +123,10 @@ func DefaultFormContracts() []FormContract {
 			Handlers: []HandlerContract{{Func: "setRoom"}},
 		},
 		{
-			File:     tmpl + "new_game_form.html",
-			Marker:   `hx-post="/games"`,
-			Handlers: []HandlerContract{{Func: "createGame"}},
+			File:   tmpl + "new_game_form.html",
+			Marker: `hx-post="/games"`,
+			// The New Game form omits the Debug Allow changing Room setting; createGame defaults it to off while accepting it via form POST.
+			Handlers: []HandlerContract{{Func: "createGame", OptionalHandlerFields: []string{"allow_room_change"}}},
 		},
 		{
 			File:     tmpl + "game_settings_form.html",

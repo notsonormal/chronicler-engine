@@ -43,7 +43,7 @@ The Narrator writes all story prose: Narration, event Narration, Impersonate Inp
 | `novel` (Novel) | The player writes the protagonist in prose; the Narrator builds the world around it | Rich prose |
 | `interactive_fiction` (Interactive Fiction) | The player sends terse commands; the Narrator elaborates them | Short commands ("take vase", "go north") |
 
-Each Game owns its `NarratorMode`, `Perspective`, `Tense`, `OptionsAlwaysOn`, `AuthorsNote`, and five preset ids. Game creation copies defaults from the World and `settings.ModeDefaults` (or validates explicit form selections). Reset preserves the replaced Game's Display name and Game settings.
+Each Game owns its `NarratorMode`, `Perspective`, `Tense`, `OptionsAlwaysOn`, `AllowRoomChange`, `AuthorsNote`, and five preset ids. `AllowRoomChange` starts off and is not a World setting. Game creation copies defaults from the World and `settings.ModeDefaults` (or validates explicit form selections). Reset preserves the replaced Game's Display name and Game settings.
 
 Each preset has a type and `AllowedModes`; Game creation and Game settings Saves reject a preset of another type than its place, and one not allowed for the chosen `NarratorMode` (`presets.Unusable`). A form that names no Objective check preset gives a new Game `objective_check_default`, and leaves a saved Game its own.
 

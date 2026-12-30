@@ -423,7 +423,7 @@ func TestStoryLogEntryControlsMarkup(t *testing.T) {
 	t.Parallel()
 	r := newRenderer(t)
 	log := views.StoryLog{
-		GameID: 7, CurrentRoomName: "Room room_1",
+		GameID: 7, CurrentRoomName: "Room room_1", AllowRoomChange: true,
 		Entries: []views.Entry{
 			{ID: 1, Time: "09:30", LogType: "narration", Text: "Opening"},
 			{
@@ -456,6 +456,26 @@ func TestStoryLogEntryControlsMarkup(t *testing.T) {
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("missing %s\nin %s", want, html)
+		}
+	}
+
+	log.AllowRoomChange = false
+	plainHTML, err := r.StoryLog(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`<span class="room-name"`,
+		`<svg class="icon" aria-hidden="true"><use href="#i-map-pin"/></svg>`,
+		`<span class="room-name-label">Room room_1</span>`,
+	} {
+		if !strings.Contains(plainHTML, want) {
+			t.Errorf("plain Room name missing %s\nin %s", want, plainHTML)
+		}
+	}
+	for _, forbidden := range []string{`room-btn`, `Change Room`, `hx-get="/fragment/message/2/room`} {
+		if strings.Contains(plainHTML, forbidden) {
+			t.Errorf("plain Room name unexpectedly contains %s\nin %s", forbidden, plainHTML)
 		}
 	}
 

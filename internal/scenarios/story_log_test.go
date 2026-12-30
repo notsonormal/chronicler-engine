@@ -60,6 +60,7 @@ func TestTheStoryLogFragmentDeclaresNoLogContainer(t *testing.T) {
 func TestTheStoryLogOfALongStoryEndsAtTheLastMessage(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
+	enableRoomChange(t, a)
 	a.StoryOf(53)
 	got := entries(storyLogHTML(a))
 	if len(got) != 50 {

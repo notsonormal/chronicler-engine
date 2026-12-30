@@ -1,0 +1,88 @@
+# 2026/12/29 14:29:21.083996 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw roomCounts: []int{2, 1}
+# 2026/12/29 14:29:21.084012 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw deg_room0_0: 0
+# 2026/12/29 14:29:21.084015 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw deg_room0_1: 1
+# 2026/12/29 14:29:21.084025 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw dir_room0_1_0: 0
+# 2026/12/29 14:29:21.084027 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw to_room0_1_0: 1
+# 2026/12/29 14:29:21.084029 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw deg_room1_0: 1
+# 2026/12/29 14:29:21.084031 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw dir_room1_0_0: 0
+# 2026/12/29 14:29:21.084033 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw to_room1_0_0: 2
+# 2026/12/29 14:29:21.084036 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw travelRoom0: "room0_0"
+# 2026/12/29 14:29:21.084038 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw travelSide0: ""
+# 2026/12/29 14:29:21.084041 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw travelRoom1: "room0_0"
+# 2026/12/29 14:29:21.084043 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw travelSide1: ""
+# 2026/12/29 14:29:21.084045 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw Region as place: world.Region{ID:"reg0", Name:"Region 0", Rooms:[]world.Room{world.Room{ID:"room0_0", Name:"Room 0 0", Description:"", Exits:map[string]ident.RoomID{}, NavigationDescription:"", Items:[]string(nil), ImagePath:"", RegionID:"", Hidden:false}, world.Room{ID:"room0_1", Name:"Room 0 1", Description:"", Exits:map[string]ident.RoomID{"north":"room0_1"}, NavigationDescription:"", Items:[]string(nil), ImagePath:"", RegionID:"", Hidden:false}}, Hidden:false, TravelRoom:"room0_0", TravelDirections:map[ident.RegionID]string(nil)}
+# 2026/12/29 14:29:21.084069 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw Room as place: "room0_0"
+# 2026/12/29 14:29:21.084073 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw place one: ""
+# 2026/12/29 14:29:21.084074 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw place two: ""
+# 2026/12/29 14:29:21.084075 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw current: 0
+# 2026/12/29 14:29:21.084077 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw added: 0
+# 2026/12/29 14:29:21.084078 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw a travel exit: true
+# 2026/12/29 14:29:21.084079 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw the story adds it: false
+# 2026/12/29 14:29:21.084081 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw appears: world.Room{ID:"room1_0", Name:"Room 1 0", Description:"", Exits:map[string]ident.RoomID{"north":"room1_0"}, NavigationDescription:"", Items:[]string(nil), ImagePath:"", RegionID:"reg1", Hidden:false}
+# 2026/12/29 14:29:21.084087 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw hidden: false
+# 2026/12/29 14:29:21.084088 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw hidden: false
+# 2026/12/29 14:29:21.084089 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] [rapid] draw hidden: true
+# 2026/12/29 14:29:21.084151 [TestPropertyARoomThatAppearsKeepsTheOrderOfTheOthers] room0_0 and room0_1 changed their order:
+# [{ID:room0_0 Name:Room 0 0 Column:0 Row:1 Here:true Highlight:false TravelExit:false} {ID:room0_1 Name:Room 0 1 Column:1 Row:0 Here:false Highlight:false TravelExit:false}]
+# map[room0_0:{ID:room0_0 Name:Room 0 0 Column:0 Row:2 Here:true Highlight:false TravelExit:false} room0_1:{ID:room0_1 Name:Room 0 1 Column:0 Row:0 Here:false Highlight:false TravelExit:false} room1_0:{ID:room1_0 Name:Region 1 Column:0 Row:2 Here:false Highlight:true TravelExit:true}]
+# 
+v0.4.8#5921952348254495919
+0x0
+0x0
+0x0
+0x1
+0x10000000000000
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x1
+0x0
+0x0
+0x0
+0x0
+0x0
+0x1
+0x0
+0x0
+0x1
+0x0
+0x0
+0x0
+0x0
+0x38e38e38e38e4
+0x2
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x1
+0x0
+0x38e38e38e38e4
+0x2
+0x0
+0x0
+0x1

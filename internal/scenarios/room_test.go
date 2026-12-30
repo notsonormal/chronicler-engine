@@ -52,6 +52,21 @@ func addedRoomsSection(body string) string {
 
 var optionValueRe = regexp.MustCompile(`<option value="([^"]+)"`)
 
+func enableRoomChange(t *testing.T, a *harness.App) {
+	t.Helper()
+	ctx := context.Background()
+	g, err := a.Store.Game(ctx, a.Game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.Settings.AllowRoomChange = true
+	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
+		return tx.UpdateGameSettings(g.DisplayName, g.Settings)
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // [docs/specs/room.md] SCENARIO: 1
 func TestSelectWorldMapRoomUpdatesLastMessageWithoutTriggersOrClearingState(t *testing.T) {
 	t.Parallel()
@@ -65,6 +80,7 @@ func TestSelectWorldMapRoomUpdatesLastMessageWithoutTriggersOrClearingState(t *t
 		harness.WithSeed(harness.TwoRoomsSeed(false)),
 		harness.WithSeed(triggerSeed(tr)),
 	)
+	enableRoomChange(t, a)
 	if err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
 		return tx.SetDock(story.Dock{Offered: []string{"Check the window", "Stay put"}})
 	}); err != nil {
@@ -118,6 +134,7 @@ func TestSelectWorldMapRoomUpdatesLastMessageWithoutTriggersOrClearingState(t *t
 func TestCreateNewAddedRoomStoresDescriptionAndSelectsIt(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
+	enableRoomChange(t, a)
 	open := a.Last()
 	rec := a.Post(fmt.Sprintf("/message/%d/room", open.ID), url.Values{
 		"room_id":     {"__new__"},
@@ -150,6 +167,7 @@ func TestCreateNewAddedRoomStoresDescriptionAndSelectsIt(t *testing.T) {
 func TestPlayerChosenRoomOnOpeningCarriesIntoRetry(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
+	enableRoomChange(t, a)
 	open := a.Last()
 	if rec := a.Post(fmt.Sprintf("/message/%d/room", open.ID), url.Values{
 		"room_id":     {"__new__"},
@@ -213,6 +231,7 @@ func TestPlayerChosenRoomOnOpeningCarriesIntoRetry(t *testing.T) {
 func TestSwitchingSwipesRestoresEarlierSwipesRoom(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
+	enableRoomChange(t, a)
 	a.Run("look")
 	last := a.Last()
 	a.Model.Queue("narration", mock.Reply{Text: "Second swipe."}).
@@ -240,6 +259,7 @@ func TestSwitchingSwipesRestoresEarlierSwipesRoom(t *testing.T) {
 func TestInvalidRoomChoicesAndStaleMessageIDsRefused(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
+	enableRoomChange(t, a)
 	open := a.Last()
 	a.Run("look")
 	second := a.Last()
@@ -272,6 +292,7 @@ func TestInvalidRoomChoicesAndStaleMessageIDsRefused(t *testing.T) {
 func TestQuickWalksToUnknownPlacesKeepEveryAddedRoomDistinct(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
+	enableRoomChange(t, a)
 	places := []string{"Foggy Dock", "Salt Lane", "Old Lighthouse", "Sea Cave"}
 	for _, place := range places {
 		a.Model.Queue("narration", mock.Reply{Text: "You enter " + place + "."}).
@@ -305,6 +326,7 @@ func TestQuickWalksToUnknownPlacesKeepEveryAddedRoomDistinct(t *testing.T) {
 func TestCreateAddedRoomWithBlankDescriptionPreviewsAndOmitsFiller(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
+	enableRoomChange(t, a)
 	open := a.Last()
 	rec := a.Post(fmt.Sprintf("/message/%d/room", open.ID), url.Values{
 		"room_id": {"__new__"}, "name": {"Side Alley"}, "description": {""},
@@ -327,6 +349,7 @@ func TestCreateAddedRoomWithBlankDescriptionPreviewsAndOmitsFiller(t *testing.T)
 func TestPlayerChosenRoomOnLaterMessageCarriesIntoRetryWithoutDoubleCounting(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
+	enableRoomChange(t, a)
 	a.Model.Queue("narration", mock.Reply{Text: "Ann stands near the stairs."}).
 		Queue("quantifier", harness.QuantifierResult("", "", "ann"))
 	a.Run("look")
@@ -360,6 +383,7 @@ func TestPlayerChosenRoomOnLaterMessageCarriesIntoRetryWithoutDoubleCounting(t *
 func TestDeleteLastMessageRestoresPreviousMessageRoom(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
+	enableRoomChange(t, a)
 	a.Run("look")
 	second := a.Last()
 	if rec := a.Post(fmt.Sprintf("/message/%d/room", second.ID), url.Values{"room_id": {"room2"}}); rec.Code != 200 {
@@ -380,6 +404,7 @@ func TestDeleteLastMessageRestoresPreviousMessageRoom(t *testing.T) {
 func TestLegacyAddedRoomIDSurvivesNewAddedRoomAndRemainsWalkable(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
+	enableRoomChange(t, a)
 	a.PutState(func(s *story.SwipeState) {
 		s.AddedRooms = map[ident.RoomID]story.AddedRoom{
 			"dynamic_1700000000": {ID: "dynamic_1700000000", Name: "Old Pier", Description: "Creaking planks."},
@@ -442,5 +467,101 @@ func TestNonNumericMessageFieldAnswers422(t *testing.T) {
 	}
 	if len(a.Rows()) != before {
 		t.Fatalf("story log changed: %d -> %d", before, len(a.Rows()))
+	}
+}
+
+// [docs/specs/room.md] SCENARIO: 11
+func TestAllowChangingRoomDecidesLastMessageRoomButton(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
+	ctx := context.Background()
+	open := a.Last()
+
+	offRec := a.Get("/screen?parts=story-log")
+	if offRec.Code != 200 {
+		t.Fatalf("story-log = %d %s", offRec.Code, offRec.Body)
+	}
+	off := offRec.Body.String()
+	contains(t, off,
+		`<span class="location-header">Room room_1</span>`,
+		`<span class="room-name"`,
+		`<use href="#i-map-pin"/>`,
+		`<span class="room-name-label">Room room_1</span>`,
+	)
+	for _, forbidden := range []string{`room-btn`, `Change Room`, `hx-get="/fragment/message/`} {
+		if strings.Contains(off, forbidden) {
+			t.Errorf("off story-log unexpectedly contains %q: %s", forbidden, off)
+		}
+	}
+	dlg := a.Get(fmt.Sprintf("/fragment/message/%d/room", open.ID))
+	if dlg.Code != 200 || !strings.Contains(dlg.Body.String(), `<option value="room2"`) {
+		t.Fatalf("Room route while setting off = %d %s", dlg.Code, dlg.Body)
+	}
+
+	g, err := a.Store.Game(ctx, a.Game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	onForm := settingsFormValues(g)
+	onForm.Set("allow_room_change", "true")
+	onRec := a.Post("/games/"+a.Game.String()+"/settings", onForm)
+	if onRec.Code != 200 {
+		t.Fatalf("POST settings on = %d %s", onRec.Code, onRec.Body)
+	}
+	beforeOnRev := offRec.Header().Get("X-Revision")
+	if onRec.Header().Get("X-Revision") == "" || onRec.Header().Get("X-Revision") == beforeOnRev {
+		t.Fatalf("save revision = %q, previous screen revision = %q", onRec.Header().Get("X-Revision"), beforeOnRev)
+	}
+	onRec2 := a.Get("/screen?parts=story-log")
+	if onRec2.Code != 200 || onRec2.Header().Get("X-Revision") != onRec.Header().Get("X-Revision") {
+		t.Fatalf("story-log after on = %d rev=%q, want %q", onRec2.Code, onRec2.Header().Get("X-Revision"), onRec.Header().Get("X-Revision"))
+	}
+	on := onRec2.Body.String()
+	contains(t, on,
+		`<button type="button" class="action-btn room-btn" id="room-btn-`+fmt.Sprint(open.ID)+`"`,
+		`hx-get="/fragment/message/`+fmt.Sprint(open.ID)+`/room"`,
+		`title="Change Room: Room room_1"`,
+		`aria-label="Change Room: Room room_1"`,
+		`<span class="room-btn-label">Room room_1</span>`,
+	)
+	if strings.Contains(on, `class="room-name"`) {
+		t.Errorf("on story-log still shows the plain Room name: %s", on)
+	}
+
+	g, err = a.Store.Game(ctx, a.Game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offForm := settingsFormValues(g)
+	offForm.Del("allow_room_change")
+	offRec2 := a.Post("/games/"+a.Game.String()+"/settings", offForm)
+	if offRec2.Code != 200 {
+		t.Fatalf("POST settings off = %d %s", offRec2.Code, offRec2.Body)
+	}
+	if offRec2.Header().Get("X-Revision") == "" || offRec2.Header().Get("X-Revision") == onRec2.Header().Get("X-Revision") {
+		t.Fatalf("off save revision %q did not move past %q", offRec2.Header().Get("X-Revision"), onRec2.Header().Get("X-Revision"))
+	}
+	offRec3 := a.Get("/screen?parts=story-log")
+	if offRec3.Code != 200 || offRec3.Header().Get("X-Revision") != offRec2.Header().Get("X-Revision") {
+		t.Fatalf("story-log after off = %d rev=%q, want %q", offRec3.Code, offRec3.Header().Get("X-Revision"), offRec2.Header().Get("X-Revision"))
+	}
+	offAgain := offRec3.Body.String()
+	contains(t, offAgain,
+		`<span class="room-name-label">Room room_1</span>`,
+		`<use href="#i-map-pin"/>`,
+	)
+	for _, forbidden := range []string{`room-btn`, `Change Room`, `hx-get="/fragment/message/`} {
+		if strings.Contains(offAgain, forbidden) {
+			t.Errorf("off-again story-log unexpectedly contains %q: %s", forbidden, offAgain)
+		}
+	}
+
+	if rec := a.Post(fmt.Sprintf("/message/%d/room", open.ID), url.Values{"room_id": {"room2"}}); rec.Code != 200 {
+		t.Fatalf("POST Room while setting off = %d %s", rec.Code, rec.Body)
+	}
+	finalLog := a.Screen("story-log")
+	contains(t, finalLog, `<span class="room-name-label">Room room2</span>`)
+	if strings.Contains(finalLog, `room-btn`) || strings.Contains(finalLog, "Change Room") {
+		t.Errorf("off story-log after Room change shows a Room button: %s", finalLog)
 	}
 }

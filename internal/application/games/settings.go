@@ -1,7 +1,6 @@
 package games
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -17,11 +16,12 @@ type SettingsFields struct {
 	// takes the built-in one, not the Mode default.
 	ObjectiveCheck  *string
 	OptionsAlwaysOn *string
+	AllowRoomChange *string
 	AuthorsNote     *string
 }
 
 // Read turns the fields into Game settings. Every field but the Objective check preset, the
-// Options flag and the Author's Note must be there; a value that the engine does not know is
+// checkboxes and the Author's Note must be there; a value that the engine does not know is
 // refused. An Objective check preset that was not sent, or is blank, reads as empty.
 func (f SettingsFields) Read() (story.GameSettings, error) {
 	incomplete := &InvalidError{"The Game settings are incomplete"}
@@ -52,15 +52,24 @@ func (f SettingsFields) Read() (story.GameSettings, error) {
 	if f.ObjectiveCheck != nil && strings.TrimSpace(*f.ObjectiveCheck) != "" {
 		out.Presets.ObjectiveCheck = ident.PresetID(*f.ObjectiveCheck)
 	}
-	if f.OptionsAlwaysOn != nil {
-		on, err := strconv.ParseBool(*f.OptionsAlwaysOn)
-		if err != nil || (*f.OptionsAlwaysOn != "true" && *f.OptionsAlwaysOn != "false") {
-			return story.GameSettings{}, &InvalidError{"Invalid value for Generate options after each narration: " + *f.OptionsAlwaysOn}
-		}
-		out.OptionsAlwaysOn = on
+	if out.OptionsAlwaysOn, err = readCheckboxDefaultOff(f.OptionsAlwaysOn, "Generate options after each narration"); err != nil {
+		return story.GameSettings{}, err
+	}
+	if out.AllowRoomChange, err = readCheckboxDefaultOff(f.AllowRoomChange, "Allow changing the Room"); err != nil {
+		return story.GameSettings{}, err
 	}
 	if f.AuthorsNote != nil {
 		out.AuthorsNote = *f.AuthorsNote
 	}
 	return out, nil
+}
+
+func readCheckboxDefaultOff(field *string, label string) (bool, error) {
+	if field == nil {
+		return false, nil
+	}
+	if *field != "true" && *field != "false" {
+		return false, &InvalidError{"Invalid value for " + label + ": " + *field}
+	}
+	return *field == "true", nil
 }

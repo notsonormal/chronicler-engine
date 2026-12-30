@@ -6,6 +6,8 @@
             {
                 "id": "majesty_mall",
                 "name": "Majesty Mall",
+                "travel_room": "mall_front",
+                "travel_directions": { "langston_bridge": "west" },
                 "rooms": [
                     {
                         "id": "mall_front",
@@ -52,7 +54,8 @@
                         },
                         "navigation_description": "You can go west to the mall center.",
                         "items": [],
-                        "image_path": null
+                        "image_path": null,
+                        "hidden": true
                     },
                     {
                         "id": "game_center",
@@ -63,13 +66,15 @@
                         },
                         "navigation_description": "You can go south to the mall center.",
                         "items": [],
-                        "image_path": null
+                        "image_path": null,
+                        "hidden": true
                     }
                 ]
             },
             {
                 "id": "langston_bridge",
                 "name": "Langston Bridge",
+                "travel_room": "roadside",
                 "rooms": [
                     {
                         "id": "roadside",
@@ -78,9 +83,10 @@
                         "exits": {
                             "north": "bar",
                             "east": "alley_east",
-                            "down": "cellar_main"
+                            "south": "front_entrance",
+                            "down": "passage_to_the_street"
                         },
-                        "navigation_description": "You can go north to the bar, east into the dark alley beside the grey building, or down the manhole into the cellar of the grey building.",
+                        "navigation_description": "You can go north to the bar, south to the front door of the grey building, east into the dark alley beside the grey building, or down the manhole into the passage under the grey building.",
                         "items": [],
                         "image_path": null
                     },
@@ -96,9 +102,21 @@
                         "image_path": null
                     },
                     {
+                        "id": "front_entrance",
+                        "name": "Grey Building: Outside the Front Door",
+                        "description": "The glass front door of the large grey office building. It is locked. Through the glass, a lit foyer can be seen, with a low metal barrier and a desk where a security officer keeps watch.",
+                        "exits": {
+                            "north": "roadside"
+                        },
+                        "navigation_description": "You can go back north to the street. The front door is locked.",
+                        "items": [],
+                        "image_path": null,
+                        "hidden": true
+                    },
+                    {
                         "id": "alley_east",
                         "name": "Grey Building: Alley East",
-                        "description": "The east side of the large grey building. It is especially dark here, in the shadows provided by the building's wall. The alley continues into an urban wilderness to the south, but is not worthy of exploration beyond this point. There is a large dumpster here, enclosed on three sides by a brick wall. Just above the dumpster sits a small, unguarded window that can easily be reached by climbing onto the dumpster.",
+                        "description": "The east side of the large grey building. It is especially dark here, in the shadows provided by the building's wall. The alley continues into an urban wilderness to the south, but is not worthy of exploration beyond this point. There is a large dumpster here, enclosed on three sides by a brick wall. Just above the dumpster sits a small, unguarded window into the foyer that can easily be reached by climbing onto the dumpster.",
                         "exits": {
                             "west": "roadside",
                             "up": "security_check"
@@ -107,45 +125,71 @@
                         "items": [],
                         "image_path": null
                     }
-                ]
+                ],
+                "hidden": true
             },
             {
                 "id": "grey_building",
-                "name": "The Grey Building and its Cellar",
+                "name": "The Grey Building",
+                "travel_room": "roadside",
                 "rooms": [
                     {
                         "id": "security_check",
-                        "name": "Grey Building: Security Check",
+                        "name": "Grey Building: Foyer",
                         "description": "The foyer of the large building, now plain to be just a large office building. A long hallway is to the south, but access to it is blocked by a low metal barrier, with a gap of about three feet for personnel to pass through. There is a desk beside the barrier, where a security officer with big ears and a Hitler moustache keeps watch. On the other side of the barrier, a small window can be seen high up on the east wall.",
                         "exits": {
-                            "south": "copy_room",
+                            "south": "long_hall",
                             "down": "alley_east"
                         },
-                        "navigation_description": "You can go south through the barrier to the long hall and the copy room, or back out through the window.",
+                        "navigation_description": "You can go south through the barrier into the long hall, or back out through the window.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "long_hall",
+                        "name": "Grey Building: Long Hall",
+                        "description": "The long hallway of an office building, running south from the foyer. The doors along it open into the offices.",
+                        "exits": {
+                            "north": "security_check",
+                            "south": "copy_room"
+                        },
+                        "navigation_description": "You can go south into the offices, or north to the foyer.",
                         "items": [],
                         "image_path": null
                     },
                     {
                         "id": "copy_room",
-                        "name": "Grey Building: Copy Room",
-                        "description": "There are no furnishings here other than a copy machine in one corner and stacks of papers all around. To the north is the main hallway, with offices to the east and west. To the south is a window. In one of the offices a hatchway leads down into the cellar.",
+                        "name": "Grey Building: Offices",
+                        "description": "A row of dark offices off the long hall, joined to each other by connecting doors: rooms with a desk and a chair, one with a copy machine and stacks of paper, and at the end a one-person office with a nice carpet. In the floor of that last office, beside a large cardboard box, an open, square hatchway leads down into the cellar.",
                         "exits": {
-                            "north": "security_check",
+                            "north": "long_hall",
                             "down": "cellar_main"
                         },
-                        "navigation_description": "You can go north to the security check or down the hatchway into the cellar.",
+                        "navigation_description": "You can drop down the hatchway in the last office into the cellar, or go north to the long hall.",
                         "items": [],
                         "image_path": null
                     },
                     {
                         "id": "cellar_main",
                         "name": "Grey Building: Cellar",
-                        "description": "The main body of the cellar is a very large room that contains a good deal of spare office furniture lying about in a less than organized fashion. Pipes hang from the ceiling with light bulbs between them at regular intervals. To the east is the opening of a passage partially blocked by some furniture, and to the north is another passage. A damp passage ends in a ladder up to the underside of a manhole, which leads out to the street in front of the building.",
+                        "description": "The main body of the cellar is a very large room that contains a good deal of spare office furniture lying about in a less than organized fashion. Pipes hang from the ceiling with light bulbs between them at regular intervals. The hatchway to the office above is out of reach from here. The only way out is a low passage to the north, half hidden behind the furniture, that leads out to the street.",
                         "exits": {
-                            "up": "roadside",
-                            "east": "side_room"
+                            "north": "passage_to_the_street"
                         },
-                        "navigation_description": "You can go east to the side room, or up the ladder and the manhole to the street in front of the building.",
+                        "navigation_description": "You can go north into the passage to the street, the only way out.",
+                        "items": [],
+                        "image_path": null
+                    },
+                    {
+                        "id": "passage_to_the_street",
+                        "name": "Grey Building: Passage to the Street",
+                        "description": "A dark, damp passage that leads out of the cellar to the street, with pipes along the ceiling and the feel of a forgotten sewer. On its east side is a closed door. At its far end a ladder built into the wall goes up to a manhole cover, and the street in front of the building lies above it.",
+                        "exits": {
+                            "south": "cellar_main",
+                            "east": "side_room",
+                            "up": "roadside"
+                        },
+                        "navigation_description": "You can climb the ladder and go out through the manhole to the street, go east through the door into the side room, or go south to the cellar.",
                         "items": [],
                         "image_path": null
                     },
@@ -154,17 +198,19 @@
                         "name": "Grey Building: Side Room",
                         "description": "From the look of the moldering walls it is clear that this room was recently added on. The only feature to speak of is a chair situated so that its back is facing the doorway. The exit is west.",
                         "exits": {
-                            "west": "cellar_main"
+                            "west": "passage_to_the_street"
                         },
-                        "navigation_description": "You can go west to the cellar.",
+                        "navigation_description": "You can go west to the passage to the street.",
                         "items": [],
                         "image_path": null
                     }
-                ]
+                ],
+                "hidden": true
             },
             {
                 "id": "monikas_house",
                 "name": "Monika's House",
+                "travel_room": "monikas_front",
                 "rooms": [
                     {
                         "id": "monikas_front",
@@ -226,11 +272,13 @@
                         "items": [],
                         "image_path": null
                     }
-                ]
+                ],
+                "hidden": true
             },
             {
                 "id": "ethans_building",
                 "name": "Ethan's Building",
+                "travel_room": "front_of_ethans",
                 "rooms": [
                     {
                         "id": "front_of_ethans",
@@ -254,11 +302,13 @@
                         "items": [],
                         "image_path": null
                     }
-                ]
+                ],
+                "hidden": true
             },
             {
                 "id": "plaza_district",
                 "name": "Plaza District",
+                "travel_room": "intersection",
                 "rooms": [
                     {
                         "id": "intersection",
@@ -318,11 +368,13 @@
                         "items": [],
                         "image_path": null
                     }
-                ]
+                ],
+                "hidden": true
             },
             {
                 "id": "stein_estate",
                 "name": "The Stein Estate",
+                "travel_room": "gate_entrance",
                 "rooms": [
                     {
                         "id": "gate_entrance",
@@ -358,11 +410,13 @@
                         "items": [],
                         "image_path": null
                     }
-                ]
+                ],
+                "hidden": true
             },
             {
                 "id": "industrial_site",
                 "name": "Gammex Industrial Site",
+                "travel_room": "outside_the_site",
                 "rooms": [
                     {
                         "id": "outside_the_site",
@@ -395,11 +449,13 @@
                         "items": [],
                         "image_path": null
                     }
-                ]
+                ],
+                "hidden": true
             },
             {
                 "id": "wautomec_valley",
                 "name": "Wautomec Valley",
+                "travel_room": "valley_road",
                 "rooms": [
                     {
                         "id": "valley_road",
@@ -424,11 +480,13 @@
                         "items": [],
                         "image_path": null
                     }
-                ]
+                ],
+                "hidden": true
             },
             {
                 "id": "research_complex",
                 "name": "R.O.S.A. Research Complex",
+                "travel_room": "valley_road",
                 "rooms": [
                     {
                         "id": "facility_entrance",
@@ -477,7 +535,8 @@
                         "items": [],
                         "image_path": null
                     }
-                ]
+                ],
+                "hidden": true
             }
         ]
     }

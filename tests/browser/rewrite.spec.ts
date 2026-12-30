@@ -83,7 +83,7 @@ test("the Rewrite control opens the panel in the place of the visual sidebar", n
 
   const sidebar = page.locator(".visual-sidebar");
   await expect(sidebar).toBeVisible();
-  await expect(sidebar.locator("img").first()).toBeVisible();
+  await expect(sidebar.locator(".character-portrait img").first()).toBeVisible();
   await expect(page.locator("#rewrite-panel")).toBeHidden();
 
   const lastEntry = page.locator(ENTRIES).last();
@@ -123,7 +123,7 @@ test("the close control brings the visual sidebar back", needsRealClicks, async 
   await page.locator("#rewrite-panel .rewrite-close").click();
   await expect(page.locator("#rewrite-panel")).toBeHidden();
   await expect(page.locator(".visual-sidebar")).toBeVisible();
-  await expect(page.locator(".visual-sidebar img").first()).toBeVisible();
+  await expect(page.locator(".visual-sidebar .character-portrait img").first()).toBeVisible();
 
   await page.locator(ENTRIES).last().locator(".rewrite-btn").click();
   await expect(page.locator("#rewrite-panel .rewrite-body")).toBeVisible();

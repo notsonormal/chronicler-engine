@@ -15,12 +15,21 @@ type Room struct {
 	Items                 []string                `json:"items,omitempty"`
 	ImagePath             string                  `json:"image_path,omitempty"`
 	RegionID              ident.RegionID          `json:"region_id,omitempty"`
+	// Hidden keeps the Room off the Room map until the player visits it or an Objective names it.
+	Hidden bool `json:"hidden,omitempty"`
 }
 
 type Region struct {
 	ID    ident.RegionID `json:"id"`
 	Name  string         `json:"name"`
 	Rooms []Room         `json:"rooms"`
+	// Hidden hides every Room of the Region until the player visits one or an Objective names it.
+	Hidden bool `json:"hidden,omitempty"`
+	// TravelRoom is the Room from which the Persona leaves for places off the local Room map.
+	// It can be a Room of another Region that shares the map.
+	TravelRoom ident.RoomID `json:"travel_room,omitempty"`
+	// TravelDirections optionally says on which compass side another Region lies.
+	TravelDirections map[ident.RegionID]string `json:"travel_directions,omitempty"`
 }
 
 type Map struct {

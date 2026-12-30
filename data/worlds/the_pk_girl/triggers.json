@@ -13,7 +13,7 @@
         "key": "helicopter_leaves",
         "narration": {
             "name": "The Helicopter",
-            "narration_prompt": "{{user}} comes too late. In this order:\n1. The two men push Cassie into the white helicopter and climb in after her.\n2. It lifts off before anyone can reach it, and flies west toward Langston Bridge.\n3. Laurie begs {{user}} to follow it on his motorcycle. It seats two, so the shorter girl with lavender hair stays behind.\n4. The last words are hers: \"Be careful, Laurie!\"\n\nStop there, before he starts the engine. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} comes too late. In this order:\n1. The two men push Cassie into the white helicopter and climb in after her.\n2. It lifts off before anyone can reach it, and flies west toward Langston Bridge.\n3. Laurie says aloud where it is heading, Langston Bridge, and begs {{user}} to follow it on his motorcycle. It seats two, so the shorter girl with lavender hair stays behind.\n4. The last words are hers: \"Be careful, Laurie!\"\n\nStop there, before he starts the engine. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "room_id": "mall_front",
@@ -28,6 +28,14 @@
         "every": 2
     },
     {
+        "key": "follow_it_to_the_bridge",
+        "nudge": "If {{user}} has not set off after the white helicopter yet, Laurie will not wait any longer, not for the police either. She tells him that it was heading for Langston Bridge and that they can still catch up with it there on his motorcycle, and she pulls him toward it. If he is already on the way, leave this out.",
+        "repeat": false,
+        "objective": "the_chase",
+        "after": 1,
+        "every": 2
+    },
+    {
         "key": "dumpster_below_window",
         "nudge": "If {{user}} is still outside the grey building, Laurie points out what she has seen in the alley on its east side: a large dumpster right beneath a low window, easy enough to climb up and reach it.",
         "repeat": false,
@@ -38,7 +46,7 @@
         "key": "alarm_and_the_shots",
         "narration": {
             "name": "The Alarm",
-            "narration_prompt": "Do not move {{user}} awkwardly: fit the alarm to where he just got inside the grey building and whether Laurie entered with him or stayed outside. If {{user}} climbed through the small east window into the foyer, the security officer whirls around from his desk: \"You weasels, how did you get in here!\" He rushes forward, hears a banging sound behind him (was that the front door slamming shut?), turns his neck, and trips over his own chair. If Laurie entered with {{user}}, she is already running for the hall and shouts for him to follow; if {{user}} entered alone, Laurie drops through the window right behind him and runs for the hall. If {{user}} came in through a different entrance (the manhole in the street, the cellar, or a side room), a motion sensor or watcher spots him at once and shouts down the corridor, with Laurie bursting in right behind him if she was still outside. Wherever they are, a loud alarm begins ringing through the whole building and gunshots follow soon after from pursuing armed guards behind them. Bullets ricochet off the ground near their feet; whether they are warning shots is a hypothesis that cannot afford to be tested. Far behind them an officer shouts for them to halt. The two run toward the cellar where Cassie is held."
+            "narration_prompt": "Do not move {{user}} awkwardly: fit the alarm to where he just got inside the grey building and whether Laurie entered with him or stayed outside. If {{user}} climbed through the small east window into the foyer, the security officer whirls around from his desk: \"You weasels, how did you get in here!\" He rushes forward, hears a banging sound behind him (was that the front door slamming shut?), turns his neck, and trips over his own chair. If Laurie entered with {{user}}, she is already running for the hall and shouts for him to follow; if {{user}} entered alone, Laurie drops through the window right behind him and runs for the hall. If {{user}} came in through a different entrance (the manhole in the street, the cellar, or a side room), a motion sensor or watcher spots him at once and shouts down the corridor, with Laurie bursting in right behind him if she was still outside. Wherever they are, a loud alarm begins ringing through the whole building and gunshots follow soon after from pursuing armed guards behind them. Bullets ricochet off the ground near their feet; whether they are warning shots is a hypothesis that cannot afford to be tested. Far behind them an officer shouts for them to halt. Then a girl screams, and Laurie knows the voice: \"Cassie!\" If they are upstairs, the scream comes from under the floor: she is below them, and they need a way down. If they are already below, it comes from the cellar close by."
         },
         "repeat": false,
         "region_id": "grey_building",
@@ -71,7 +79,7 @@
         },
         "narration": {
             "name": "Saffy in the Side Room",
-            "narration_prompt": "In the damp side room added on to the cellar, someone sits in a chair with its back to the doorway, tied to it: a young woman with fiery red eyes, her elbows and knees dirty and slightly bruised, a sword missing from her side. She has been here for hours. She is Saffy Lee. She is curt with anyone who frees her and does not thank them warmly; she says only that she will not forget the favor, and that she has no friends. She asks nothing and answers little. She leaves by herself the moment she is free, and tells {{user}} and Laurie that they should leave the place as well, as more kidnappers will come. End this turn while she is still tied to the chair and looking at {{user}}: whether to free her is his choice, so do not free her here. If {{user}} walks away later, someone else finds her, or she frees herself: she does not stay long. This can also be played in another way; what matters is that {{user}} meets her here, angry, proud, and an enemy of the same people."
+            "narration_prompt": "In the side room off the passage to the street, someone sits in a chair with its back to the doorway, tied to it: a young woman with fiery red eyes, her elbows and knees dirty and slightly bruised, a sword missing from her side. She has been here for hours. She is Saffy Lee. She is curt with anyone who frees her and does not thank them warmly; she says only that she will not forget the favor, and that she has no friends. She asks nothing and answers little. She leaves by herself the moment she is free, and tells {{user}} and Laurie that they should leave the place as well, as more kidnappers will come. End this turn while she is still tied to the chair and looking at {{user}}: whether to free her is his choice, so do not free her here. If {{user}} walks away later, someone else finds her, or she frees herself: she does not stay long. This can also be played in another way; what matters is that {{user}} meets her here, angry, proud, and an enemy of the same people."
         },
         "repeat": false,
         "room_id": "side_room",
@@ -85,7 +93,7 @@
     },
     {
         "key": "side_room_sound",
-        "nudge": "If {{user}} is still at the grey building and has not yet checked the side room off the cellar, the scrape of a chair and a faint muffled thump come from behind its door: a bound young woman (Saffy Lee, a stranger to {{user}}) trying to make herself heard.",
+        "nudge": "If {{user}} is in the cellar or the passage to the street and has not yet looked into the side room, the scrape of a chair and a faint muffled thump come from behind its closed door in the passage: a bound young woman (Saffy Lee, a stranger to {{user}}) trying to make herself heard.",
         "repeat": false,
         "region_id": "grey_building",
         "objective": "away_from_the_grey_building",

@@ -57,6 +57,7 @@ func (m Map) Clone() Map {
 
 func (r Region) Clone() Region {
 	r.Rooms = cloneEach(r.Rooms)
+	r.TravelDirections = maps.Clone(r.TravelDirections)
 	return r
 }
 
@@ -79,6 +80,7 @@ func (t Trigger) Clone() Trigger {
 }
 
 func (o Objective) Clone() Objective {
+	o.Shows = cloneList(o.Shows)
 	o.Needs = cloneList(o.Needs)
 	o.Material = cloneList(o.Material)
 	return o
