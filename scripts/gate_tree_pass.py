@@ -41,8 +41,6 @@ def _tracked_files(checkout: Path) -> list[Path]:
 
 
 class GateRun:
-    """The checkout as it was when the gate started, to decide whether the pass can be stored."""
-
     def __init__(self, checkout: str):
         self.checkout = Path(checkout).resolve()
         self.started = time.time()

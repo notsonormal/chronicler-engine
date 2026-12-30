@@ -22,8 +22,7 @@ type generatedMap struct {
 	states []story.SwipeState
 }
 
-// randomMap draws a small World with independent random exits, so cycles and exits
-// that contradict each other occur, and a state that may add Rooms.
+// Independent exits let cycles and contradictory exits occur; the state may add Rooms.
 func randomMap(rt *rapid.T) generatedMap {
 	regionCounts := rapid.SliceOfN(rapid.IntRange(1, 4), 1, 3).Draw(rt, "roomCounts")
 	var regions []world.Region
