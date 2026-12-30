@@ -96,6 +96,7 @@ type storedLoreEntry struct {
 
 type storedObjective struct {
 	Key       string   `json:"key"`
+	Name      string   `json:"name,omitempty"`
 	Direction string   `json:"direction"`
 	DoneWhen  string   `json:"done_when"`
 	DoneBy    string   `json:"done_by"`
@@ -324,7 +325,7 @@ func encodeObjectives(in []world.Objective) (string, error) {
 	out := make([]storedObjective, len(in))
 	for i, o := range in {
 		out[i] = storedObjective{
-			Key: string(o.Key), Direction: o.Direction, DoneWhen: o.DoneWhen, DoneBy: string(o.DoneBy), Place: o.Place,
+			Key: string(o.Key), Name: o.Name, Direction: o.Direction, DoneWhen: o.DoneWhen, DoneBy: string(o.DoneBy), Place: o.Place,
 			Shows: toStrings(o.Shows), Needs: toStrings(o.Needs), Material: toStrings(o.Material),
 		}
 	}
@@ -339,7 +340,7 @@ func decodeObjectives(raw string) ([]world.Objective, error) {
 	out := make([]world.Objective, len(st))
 	for i, o := range st {
 		out[i] = world.Objective{
-			Key: ident.ObjectiveKey(o.Key), Direction: o.Direction, DoneWhen: o.DoneWhen, DoneBy: ident.TriggerKey(o.DoneBy), Place: o.Place,
+			Key: ident.ObjectiveKey(o.Key), Name: o.Name, Direction: o.Direction, DoneWhen: o.DoneWhen, DoneBy: ident.TriggerKey(o.DoneBy), Place: o.Place,
 			Shows: fromStrings[ident.RoomID](o.Shows), Needs: fromStrings[ident.ObjectiveKey](o.Needs), Material: fromStrings[ident.LoreKey](o.Material),
 		}
 	}

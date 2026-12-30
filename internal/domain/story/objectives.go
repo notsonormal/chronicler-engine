@@ -16,7 +16,8 @@ const (
 	ObjectiveWaiting ObjectiveStatus = "waiting"
 	ObjectiveCurrent ObjectiveStatus = "current"
 	ObjectiveDone    ObjectiveStatus = "done"
-	// ObjectiveSkipped is an Objective that a done Objective needed before it ended.
+	// ObjectiveSkipped is an Objective that the story went past: a done Objective needed it, or
+	// the World got it too late for this Game.
 	ObjectiveSkipped ObjectiveStatus = "skipped"
 )
 
@@ -66,7 +67,7 @@ func StartingObjectives(objectives []world.Objective, named []ident.ObjectiveKey
 			}
 		}
 	}
-	needed := neededBy(objectives, current)
+	needed := world.ObjectiveNeeds(objectives, current...)
 	progress := AllObjectives(objectives, ObjectiveWaiting)
 	for _, o := range objectives {
 		switch {
@@ -85,6 +86,51 @@ func AllObjectives(objectives []world.Objective, status ObjectiveStatus) Objecti
 		progress[o.Key] = ObjectiveState{Status: status}
 	}
 	return progress
+}
+
+// Join brings p in line with a World that was edited after the Game began. It gives a status to
+// each Objective that p lacks: skipped when the story is past it, and waiting otherwise. The story
+// is past it when an Objective that needs it has started, or when one that could not open before
+// it has ended and none that opened together with it is still current. An Objective without needs
+// is never too late in that second way. p forgets an unended Objective that the World no longer
+// has, so that it joins anew if an Undo brings it back.
+func (p ObjectiveProgress) Join(objectives []world.Objective) {
+	maps.DeleteFunc(p, func(key ident.ObjectiveKey, s ObjectiveState) bool {
+		return !s.Ended() && !slices.ContainsFunc(objectives, func(o world.Objective) bool { return o.Key == key })
+	})
+	var reached []ident.ObjectiveKey
+	var ended, current []world.Objective
+	for _, o := range objectives {
+		s := p[o.Key]
+		if s.Status == ObjectiveCurrent || s.Ended() {
+			reached = append(reached, o.Key)
+		}
+		if s.Ended() {
+			ended = append(ended, o)
+		}
+		if s.Status == ObjectiveCurrent {
+			current = append(current, o)
+		}
+	}
+	needed := world.ObjectiveNeeds(objectives, reached...)
+	// waitsForAll reports whether a waits for everything that b waits for.
+	waitsForAll := func(a, b world.Objective) bool {
+		return !slices.ContainsFunc(b.Needs, func(k ident.ObjectiveKey) bool { return !slices.Contains(a.Needs, k) })
+	}
+	tooLate := func(o world.Objective) bool {
+		return len(o.Needs) > 0 &&
+			slices.ContainsFunc(ended, func(e world.Objective) bool { return waitsForAll(e, o) }) &&
+			!slices.ContainsFunc(current, func(c world.Objective) bool { return waitsForAll(c, o) && waitsForAll(o, c) })
+	}
+	for _, o := range objectives {
+		if p[o.Key].Status != "" {
+			continue
+		}
+		p[o.Key] = ObjectiveState{Status: ObjectiveWaiting}
+		if needed[o.Key] || tooLate(o) {
+			p[o.Key] = ObjectiveState{Status: ObjectiveSkipped}
+		}
+	}
 }
 
 func (p ObjectiveProgress) Current(objectives []world.Objective) []world.Objective {
@@ -131,7 +177,7 @@ func (p ObjectiveProgress) MarkDoneAndPromote(
 		s.Quote = quotes[key]
 		p[key] = s
 	}
-	for key := range neededBy(objectives, newlyDone) {
+	for key := range world.ObjectiveNeeds(objectives, newlyDone...) {
 		if !p[key].Ended() {
 			p.end(key, ObjectiveSkipped, at)
 		}
@@ -163,27 +209,6 @@ func (p ObjectiveProgress) Clone() ObjectiveProgress {
 	out := make(ObjectiveProgress, len(p))
 	maps.Copy(out, p)
 	return out
-}
-
-// Needs that go in a circle end the walk.
-func neededBy(objectives []world.Objective, from []ident.ObjectiveKey) map[ident.ObjectiveKey]bool {
-	needs := make(map[ident.ObjectiveKey][]ident.ObjectiveKey, len(objectives))
-	for _, o := range objectives {
-		needs[o.Key] = o.Needs
-	}
-	needed := map[ident.ObjectiveKey]bool{}
-	open := slices.Clone(from)
-	for len(open) > 0 {
-		key := open[len(open)-1]
-		open = open[:len(open)-1]
-		for _, next := range needs[key] {
-			if _, known := needs[next]; known && !needed[next] {
-				needed[next] = true
-				open = append(open, next)
-			}
-		}
-	}
-	return needed
 }
 
 // ObjectiveStartLoads are the keyed entries that an Objective loads when it becomes current:

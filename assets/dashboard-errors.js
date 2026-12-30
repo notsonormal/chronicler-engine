@@ -51,8 +51,12 @@ function anySlotOf(elt) {
   return panelSlotOf(elt) || formSlotOf(elt);
 }
 
-function reportSlotOf(elt, outcome) {
-  return panelSlotOf(elt) || (outcome === "invalid" ? formSlotOf(elt) : null);
+const NOT_FOUND_STATUS = 404;
+
+// A form in a part goes away with the thing it edits, so "not found" needs a place that stays.
+function reportSlotOf(elt, status) {
+  if (status === NOT_FOUND_STATUS && elt.closest("[data-part]")) return null;
+  return panelSlotOf(elt) || (outcomeOfStatus(status) === "invalid" ? formSlotOf(elt) : null);
 }
 
 const DISMISSED_ROLE_FAILURES_KEY = "chronicle.dismissedRoleFailures";
@@ -251,7 +255,7 @@ function reportAnswer(element, xhr) {
   const [sentence, ...engineLines] = text.split("\n");
   const summary = sentence.trim() || "The server answered " + status + ".";
   const detail = engineLines.join("\n").trim();
-  const slot = element && element.isConnected ? reportSlotOf(element, outcome) : null;
+  const slot = element && element.isConnected ? reportSlotOf(element, status) : null;
   if (slot) {
     renderInlineError(slot, summary, detail);
     // A long form scrolls, and its slot can sit below the visible part of a dialog.

@@ -579,7 +579,10 @@ func TestGameImportDeduplicatesIdenticalAndCopiesDifferingWithoutOverwrite(t *te
 
 	editedW := w.WorldMeta
 	editedW.Description = "Modified in target"
-	if err := a.Store.SaveWorld(ctx, editedW); err != nil {
+	if err := a.Store.UpdateWorld(ctx, "dedup_world", func(stored *world.World) error {
+		stored.WorldMeta = editedW
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.Store.SavePreset(ctx, preset.Preset{

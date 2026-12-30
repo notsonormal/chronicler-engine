@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobs"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
@@ -115,7 +116,7 @@ func newTriggerRig(t *testing.T, triggers []world.Trigger, opts ...triggerRigOpt
 	}
 	return &triggerRig{
 		t: t, store: store, bridge: bridge, engine: engine, model: model,
-		reader: views.NewReader(store, engine), game: gid, obs: obs,
+		reader: views.NewReader(store, catalogue.NewWorlds(store), engine), game: gid, obs: obs,
 	}
 }
 

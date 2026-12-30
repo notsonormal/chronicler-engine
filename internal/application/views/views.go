@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
@@ -41,13 +42,16 @@ type Reader struct {
 	engine                  jobspec.Engine
 	nextPrompt              NextPromptReader
 	env                     calls.Env
+	worlds                  *catalogue.Worlds
 	historySpace            HistorySpaceReader
 	forceStopStoringPrompts bool
 	snap                    *boundSnapshot
 }
 
-func NewReader(store ports.Store, engine jobspec.Engine) *Reader {
-	return &Reader{store: store, engine: engine}
+// NewReader takes the Worlds service that the edits go through, because that one knows what Undo can
+// take back.
+func NewReader(store ports.Store, worlds *catalogue.Worlds, engine jobspec.Engine) *Reader {
+	return &Reader{store: store, worlds: worlds, engine: engine}
 }
 
 func (r *Reader) WithNextPrompt(nextPrompt NextPromptReader) *Reader {
@@ -77,6 +81,7 @@ func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Rea
 		engine:                  r.engine,
 		nextPrompt:              r.nextPrompt,
 		env:                     r.env,
+		worlds:                  r.worlds,
 		historySpace:            r.historySpace,
 		forceStopStoringPrompts: r.forceStopStoringPrompts,
 		snap:                    &boundSnapshot{game: game, data: snap},

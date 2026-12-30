@@ -71,6 +71,7 @@ func Apply(
 	isEvent := kind == KindEvent
 	state = story.CloneSwipeState(state)
 	previous := slices.Clone(state.CharactersPresent)
+	state.Objectives.Join(w.Objectives)
 	var dueOnStart []world.Trigger
 	if kind == KindNarration {
 		dueOnStart = DueNudges(state, w)

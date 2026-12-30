@@ -1,6 +1,10 @@
 package world
 
-import "github.com/notsonormal/chronicler-engine/internal/domain/ident"
+import (
+	"strings"
+
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+)
 
 type NarratorMode string
 
@@ -44,10 +48,13 @@ const (
 
 // Objective becomes current when every Objective in Needs is done or skipped.
 type Objective struct {
-	Key       ident.ObjectiveKey
+	Key ident.ObjectiveKey
+	// Name is for the author of the World. No prompt shows it.
+	Name      string
 	Direction string
-	DoneWhen  string
-	DoneBy    ident.TriggerKey
+	// DoneWhen ends the Objective only while DoneBy is empty.
+	DoneWhen string
+	DoneBy   ident.TriggerKey
 	// Place optionally names a Room or Region id that the Room map reveals and highlights.
 	Place string
 	// Shows are more Rooms that the Room map shows from the start of the Objective, without a highlight.
@@ -55,6 +62,23 @@ type Objective struct {
 	Needs []ident.ObjectiveKey
 	// Material are the Lore entries shown with the Objective while it is current.
 	Material []ident.LoreKey
+}
+
+// DisplayName is the name, or the words of the key when there is none.
+func (o Objective) DisplayName() string {
+	if o.Name != "" {
+		return o.Name
+	}
+	return KeyWords(string(o.Key))
+}
+
+// KeyWords shows a key as words, for an item that has no name.
+func KeyWords(key string) string {
+	words := strings.ReplaceAll(key, "_", " ")
+	if words == "" {
+		return ""
+	}
+	return strings.ToUpper(words[:1]) + words[1:]
 }
 
 type TriggerRequirement struct {

@@ -528,6 +528,10 @@ func (r *Renderer) Worlds(v views.WorldsPanel) (string, error) {
 	return r.run("worlds", v)
 }
 
+func (r *Renderer) ObjectiveForm(v views.NewObjectiveForm) (string, error) {
+	return r.run("new-objective-form", v)
+}
+
 func (r *Renderer) WorldForm(v views.WorldForm) (string, error) {
 	return r.run("world-form", v)
 }
