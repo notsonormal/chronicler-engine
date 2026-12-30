@@ -47,24 +47,22 @@ func buildWorldImportRequest(t *testing.T, filename string, content []byte, incl
 	return req
 }
 
-// buildOversizedWorldImportRequest repeats one small chunk: a whole upload in memory costs hundreds
-// of MB under the race detector.
-func buildOversizedWorldImportRequest(t *testing.T) *http.Request {
+// buildOversizedWorldImportRequestOfUnknownSize puts the data in a field that the import skips: a
+// whole upload kept in memory costs hundreds of MB under the race detector.
+func buildOversizedWorldImportRequestOfUnknownSize(t *testing.T) *http.Request {
 	t.Helper()
 	var head bytes.Buffer
 	mw := multipart.NewWriter(&head)
-	if _, err := mw.CreateFormFile("world_file", "huge.zip"); err != nil {
+	if _, err := mw.CreateFormField("other"); err != nil {
 		t.Fatal(err)
 	}
 	chunk := make([]byte, 1024*1024)
-	chunks := catalogue.MaxWorldFileBytes/len(chunk) + 1
-	size := int64(head.Len() + chunks*len(chunk))
 	body := []io.Reader{&head}
-	for range chunks {
+	for range catalogue.MaxWorldFileBytes/len(chunk) + 1 {
 		body = append(body, bytes.NewReader(chunk))
 	}
 	req := httptest.NewRequest("POST", "/worlds/import", io.MultiReader(body...))
-	req.ContentLength = size
+	req.ContentLength = -1
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	return req
 }
@@ -468,8 +466,18 @@ func TestWorldImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
 			wantMessage: "unpacked",
 		},
 		{
-			name:        "oversized upload",
-			req:         buildOversizedWorldImportRequest(t),
+			name: "upload that states an oversized length",
+			req: func() *http.Request {
+				req := buildWorldImportRequest(t, "huge.zip", []byte("a"), true)
+				req.ContentLength = catalogue.MaxWorldFileBytes + 128*1024
+				return req
+			}(),
+			wantStatus:  http.StatusRequestEntityTooLarge,
+			wantMessage: "larger than",
+		},
+		{
+			name:        "oversized upload of unknown length",
+			req:         buildOversizedWorldImportRequestOfUnknownSize(t),
 			wantStatus:  http.StatusRequestEntityTooLarge,
 			wantMessage: "larger than",
 		},

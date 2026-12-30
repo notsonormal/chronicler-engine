@@ -217,8 +217,7 @@ func (WorldFileCodec) DecodeWorldFile(raw []byte) (catalogue.WorldFile, error) {
 	}, nil
 }
 
-// checkWorldZipEntries returns the file entries, and refuses an unsafe or oversized zip before any
-// entry is unpacked into memory.
+// checkWorldZipEntries runs before any entry is unpacked, so refusing a hostile zip costs no memory.
 func checkWorldZipEntries(files []*zip.File) ([]*zip.File, error) {
 	entries := make([]*zip.File, 0, len(files))
 	seen := make(map[string]bool, len(files))

@@ -174,7 +174,6 @@ func TestWorldFileRoundTripsEveryField(t *testing.T) {
 		t.Fatalf("EncodeWorldFile: %v", err)
 	}
 
-	// Unpack into a directory, load with datafiles.LoadShipped directly, and open in memstore.
 	unpackedDir := t.TempDir()
 	unpackZip(t, zipBytes, unpackedDir)
 	shipped, err := datafiles.LoadShipped(os.DirFS(unpackedDir))
@@ -420,7 +419,6 @@ func TestDecodeWorldFileRejectsHostileInputs(t *testing.T) {
 		})
 	}
 
-	// Too many entries (> MaxWorldZipEntries).
 	many := map[string][]byte{
 		"format.json":         validFormatJSON,
 		"worlds/a/world.json": validWorldJSON,
