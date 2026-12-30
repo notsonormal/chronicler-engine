@@ -111,11 +111,15 @@ func fullGame(t *testing.T, env *memstore.Env) ports.GameRecords {
 		st.EventRecord = &story.EventRecord{TriggerKey: "held-ev", Repeat: true, Name: "State Ev", Direction: "Hold."}
 		st.HeldByRepeatingTriggers = []world.LoadedEntryKey{world.LoreEntryKey("bell_lore"), world.CharacterEntryKey("aria")}
 		ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{
-			Text:        "turn-a",
-			EventRecord: &story.EventRecord{TriggerKey: "swipe-ev", Repeat: true, Name: "Swipe Ev", Direction: "Ring."},
-			State:       st,
+			Text:         "turn-a",
+			LLMMessageID: memstore.Int64Ptr(1),
+			EventRecord:  &story.EventRecord{TriggerKey: "swipe-ev", Repeat: true, Name: "Swipe Ev", Direction: "Ring."},
+			State:        st,
 		}})
 		if e != nil {
+			return e
+		}
+		if e = tx.EditMessage(ids[0], "turn-a-edited"); e != nil {
 			return e
 		}
 		if _, e = tx.AddSwipe(ids[0], story.NewSwipe{Text: "turn-b"}); e != nil {

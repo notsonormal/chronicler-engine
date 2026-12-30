@@ -63,7 +63,7 @@ func TestRecorderAndRecordCallReadSettingsOncePerCallAndRedactFallbackErrors(t *
 		t.Fatalf("settings reads after Complete = %d, want 1", counting.settingsReads)
 	}
 
-	err = steps.Store().RecordCall(ctx, jobspec.CallRecord{
+	_, err = steps.Store().RecordCall(ctx, jobspec.CallRecord{
 		Game: gid, JobID: 1, Role: jobspec.RoleNarrator, Log: sink.log(),
 	})
 	memstore.WantOK(t, "RecordCall prepared", err)
@@ -71,7 +71,7 @@ func TestRecorderAndRecordCallReadSettingsOncePerCallAndRedactFallbackErrors(t *
 		t.Fatalf("settings reads after RecordCall = %d, want 1 (no double calls.Record)", counting.settingsReads)
 	}
 
-	err = steps.Store().RecordCall(ctx, jobspec.CallRecord{
+	_, err = steps.Store().RecordCall(ctx, jobspec.CallRecord{
 		Game: gid, JobID: 2, Role: jobspec.RoleQuantifier,
 		Connection: "Mock", Model: "mock-1",
 		Error: "LLM Error: LLM API returned HTTP 400: bad PROMPT-SECRET",
@@ -254,11 +254,11 @@ func (t *faultTx) AddChatRequest(msgID ident.MessageID, text string) (ident.Requ
 	return t.GameTx.AddChatRequest(msgID, text)
 }
 
-func (t *faultTx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string) (ident.DraftID, error) {
+func (t *faultTx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string, llmMessageID *int64) (ident.DraftID, error) {
 	if err := t.store.take("StoreDraft"); err != nil {
 		return 0, err
 	}
-	return t.GameTx.StoreDraft(msgID, reqID, text)
+	return t.GameTx.StoreDraft(msgID, reqID, text, llmMessageID)
 }
 
 func (t *faultTx) SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries []story.NewMemoryEntry) ([]ident.MemoryEntryID, error) {
@@ -299,7 +299,7 @@ func TestRecordCallFallbackRowCopiesFieldsAndRoleKind(t *testing.T) {
 		{jobspec.RoleNarrator, story.CallNarration},
 	}
 	for _, tc := range cases {
-		err := env.jstore.RecordCall(ctx, jobspec.CallRecord{
+		_, err := env.jstore.RecordCall(ctx, jobspec.CallRecord{
 			Game: env.gameID, JobID: 1, Role: tc.role,
 			Connection: "Mock", Model: "mock-1", Error: "the call was refused", At: at,
 		})
@@ -326,7 +326,7 @@ func TestRecordCallFallbackRowCopiesFieldsAndRoleKind(t *testing.T) {
 		}
 	}
 
-	err = env.jstore.RecordCall(ctx, jobspec.CallRecord{
+	_, err = env.jstore.RecordCall(ctx, jobspec.CallRecord{
 		Role: jobspec.RoleNarrator, Connection: "Mock", Model: "mock-1", Error: "no game", At: at,
 	})
 	memstore.WantOK(t, "RecordCall global", err)
@@ -656,7 +656,7 @@ func TestAddSwipeClearsEventRecordAndMarksOneShotTriggerFired(t *testing.T) {
 	}
 
 	err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.AddSwipe(ctx, env.gameID, eventID, nil, nil, "Retried event.")
+		return tx.AddSwipe(ctx, env.gameID, eventID, nil, nil, "Retried event.", nil)
 	})
 	memstore.WantOK(t, "AddSwipe event retry", err)
 	msgs, err := env.store.Story(ctx, env.gid)
@@ -716,7 +716,7 @@ func TestAddSwipeAnchorsDirectionAndTextLore(t *testing.T) {
 				t.Fatal(err)
 			}
 			err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-				return tx.AddSwipe(ctx, env.gameID, guidedID, nil, w, "Quiet retry.")
+				return tx.AddSwipe(ctx, env.gameID, guidedID, nil, w, "Quiet retry.", nil)
 			})
 			memstore.WantOK(t, "AddSwipe direction retry", err)
 			st := activeState(t, env)
@@ -735,7 +735,7 @@ func TestAddSwipeAnchorsDirectionAndTextLore(t *testing.T) {
 			Swipe: story.NewSwipe{Text: "Earlier scene.", State: activeState(t, env)},
 		})
 		err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-			return tx.AddSwipe(ctx, env.gameID, mid, nil, w, "A faint bell rings.")
+			return tx.AddSwipe(ctx, env.gameID, mid, nil, w, "A faint bell rings.", nil)
 		})
 		memstore.WantOK(t, "AddSwipe text lore", err)
 		st := activeState(t, env)
@@ -757,7 +757,7 @@ func TestAddSwipeSavesStagedCardChanges(t *testing.T) {
 		}},
 	}}
 	err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.AddSwipe(ctx, env.gameID, env.msgID, staged, nil, "Retry with staged changes.")
+		return tx.AddSwipe(ctx, env.gameID, env.msgID, staged, nil, "Retry with staged changes.", nil)
 	})
 	memstore.WantOK(t, "AddSwipe staged card changes", err)
 	changes, err := env.store.CardChanges(ctx, env.gid)
@@ -783,7 +783,7 @@ func TestAddEventClearsStateAndRecordsItsLore(t *testing.T) {
 	later := memstore.BaseTime().Add(2 * time.Hour)
 	lateSteps := newSteps(env, env.store, memstore.NewClock(later), nil)
 	err := lateSteps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.AddEvent(ctx, env.gameID, w, "A faint bell rings.")
+		return tx.AddEvent(ctx, env.gameID, w, "A faint bell rings.", nil)
 	})
 	memstore.WantOK(t, "AddEvent", err)
 	msgs, err := env.store.Story(ctx, env.gid)
@@ -867,7 +867,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
 				ctx := t.Context()
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-					return tx.AddSwipe(ctx, env.gameID, env.msgID, nil, nil, "Retry.")
+					return tx.AddSwipe(ctx, env.gameID, env.msgID, nil, nil, "Retry.", nil)
 				})
 			},
 		},
@@ -877,7 +877,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 				ctx := t.Context()
 				staged := []jobspec.MemoryChunk{{Entries: []story.NewMemoryEntry{entry(env.msgID)}}}
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-					return tx.AddSwipe(ctx, env.gameID, env.msgID, staged, nil, "Retry.")
+					return tx.AddSwipe(ctx, env.gameID, env.msgID, staged, nil, "Retry.", nil)
 				})
 			},
 		},
@@ -887,7 +887,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 				ctx := t.Context()
 				staged := []jobspec.MemoryChunk{{CardChanges: []story.NewCardChange{cardChange(env.msgID)}}}
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-					return tx.AddSwipe(ctx, env.gameID, env.msgID, staged, nil, "Retry.")
+					return tx.AddSwipe(ctx, env.gameID, env.msgID, staged, nil, "Retry.", nil)
 				})
 			},
 		},
@@ -897,7 +897,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 				ctx := t.Context()
 				w := alphaWorld(t, env)
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-					return tx.AddEvent(ctx, env.gameID, w, "A faint bell rings.")
+					return tx.AddEvent(ctx, env.gameID, w, "A faint bell rings.", nil)
 				})
 			},
 		},
@@ -991,7 +991,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 					t.Fatal(err)
 				}
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-					_, err := tx.StoreDraft(ctx, env.gameID, env.msgID, "Draft.")
+					_, err := tx.StoreDraft(ctx, env.gameID, env.msgID, "Draft.", nil)
 					return err
 				})
 			},
@@ -1000,10 +1000,11 @@ func TestWriteErrorsComeBack(t *testing.T) {
 			name: "RecordCall", method: "RecordCall",
 			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
 				ctx := t.Context()
-				return steps.Store().RecordCall(ctx, jobspec.CallRecord{
+				_, err := steps.Store().RecordCall(ctx, jobspec.CallRecord{
 					Game: env.gameID, JobID: 1, Role: jobspec.RoleNarrator,
 					Connection: "Mock", Model: "mock-1", Error: "refused", At: memstore.BaseTime(),
 				})
+				return err
 			},
 		},
 		{
@@ -1042,7 +1043,7 @@ func seedLastWithDraft(t *testing.T, env *bridgeEnv, msg story.NewMessage, draft
 		if err != nil {
 			return err
 		}
-		draftID, err = tx.StoreDraft(msgID, reqID, draftText)
+		draftID, err = tx.StoreDraft(msgID, reqID, draftText, nil)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -1178,7 +1179,7 @@ func TestDraftUseClearsStateAndRecordsLoreAndTrigger(t *testing.T) {
 		openID := msgs[0].ID
 
 		memstore.WantOK(t, "AddSwipe opening", env.jstore.Update(ctx, gid, func(tx jobspec.Tx) error {
-			return tx.AddSwipe(ctx, gid, openID, nil, w, "Retried opening.")
+			return tx.AddSwipe(ctx, gid, openID, nil, w, "Retried opening.", nil)
 		}))
 		msgs, err = env.store.Story(ctx, gid)
 		memstore.WantOK(t, "Story after AddSwipe", err)
@@ -1193,7 +1194,7 @@ func TestDraftUseClearsStateAndRecordsLoreAndTrigger(t *testing.T) {
 			if e != nil {
 				return e
 			}
-			draftID, e = tx.StoreDraft(openID, reqID, "Drafted opening.")
+			draftID, e = tx.StoreDraft(openID, reqID, "Drafted opening.", nil)
 			return e
 		}))
 		memstore.WantOK(t, "DraftUse opening", env.jstore.Update(ctx, gid, func(tx jobspec.Tx) error {
@@ -1252,7 +1253,7 @@ func TestShowDraftTargetsTheChosenDraftAndRefusesUnknownOrOld(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			oldDraft, err = tx.StoreDraft(env.msgID, req1, "Old draft.")
+			oldDraft, err = tx.StoreDraft(env.msgID, req1, "Old draft.", nil)
 			if err != nil {
 				return err
 			}
@@ -1260,10 +1261,10 @@ func TestShowDraftTargetsTheChosenDraftAndRefusesUnknownOrOld(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if _, err = tx.StoreDraft(env.msgID, req2, "Last first."); err != nil {
+			if _, err = tx.StoreDraft(env.msgID, req2, "Last first.", nil); err != nil {
 				return err
 			}
-			lastSecond, err = tx.StoreDraft(env.msgID, req2, "Last second.")
+			lastSecond, err = tx.StoreDraft(env.msgID, req2, "Last second.", nil)
 			if err != nil {
 				return err
 			}
@@ -1297,10 +1298,10 @@ func TestShowDraftTargetsTheChosenDraftAndRefusesUnknownOrOld(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if _, err = tx.StoreDraft(env.msgID, req, "First."); err != nil {
+			if _, err = tx.StoreDraft(env.msgID, req, "First.", nil); err != nil {
 				return err
 			}
-			_, err = tx.StoreDraft(env.msgID, req, "Second.")
+			_, err = tx.StoreDraft(env.msgID, req, "Second.", nil)
 			return err
 		}); err != nil {
 			t.Fatal(err)

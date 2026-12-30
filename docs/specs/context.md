@@ -4,6 +4,8 @@ Reads:
 - `views.Reader.Context`
 - `jobsteps.Steps.NextNarratorPrompt`
 
+See also [Context for the Last Prompt Sent](context_sent.md).
+
 Context shows a read-only forecast of what the next narrator call will see, how large each part is, and what was left out. It reads stored state, makes no model call, and writes nothing.
 
 Because token counts are estimated from character length and the player's next Action can name keyed Lore entries or push a Message out of History space, Context notes that sizes are estimates and that the next prompt is a forecast.

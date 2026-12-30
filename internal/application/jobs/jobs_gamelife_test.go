@@ -72,7 +72,7 @@ func TestDraftUseEmitsGameLifeJobStartWhenStartingJob(t *testing.T) {
 				return err
 			}
 			var serr error
-			draftID, serr = tx.StoreDraft(t.Context(), g, st[len(st)-1].ID, "A shorter opening.")
+			draftID, serr = tx.StoreDraft(t.Context(), g, st[len(st)-1].ID, "A shorter opening.", nil)
 			return serr
 		}); err != nil {
 			t.Fatal(err)

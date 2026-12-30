@@ -175,6 +175,7 @@ func (t *playTx) EditMessage(msgID ident.MessageID, text string) error {
 	}
 	m := &t.game.Messages[idx]
 	m.Swipes[m.ActiveSwipeIndex].Text = text
+	m.Swipes[m.ActiveSwipeIndex].Edited = true
 	t.game.Game.UpdatedAt = t.engine.Now()
 	t.mutated = true
 	t.storyMutated = true
@@ -313,7 +314,7 @@ func (t *playTx) AddChatRequest(msgID ident.MessageID, text string) (ident.Reque
 	return rid, nil
 }
 
-func (t *playTx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string) (ident.DraftID, error) {
+func (t *playTx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string, llmMessageID *int64) (ident.DraftID, error) {
 	k, chat, err := t.activeChat(msgID)
 	if err != nil {
 		return 0, err
@@ -325,7 +326,7 @@ func (t *playTx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text s
 		t.seqs.Draft++
 		did := t.seqs.Draft
 		chat.Requests[i].Drafts = append(chat.Requests[i].Drafts, story.Draft{
-			ID: did, Text: text, Used: false, CreatedAt: t.engine.Now(),
+			ID: did, Text: text, Used: false, LLMMessageID: cloneInt64Ptr(llmMessageID), CreatedAt: t.engine.Now(),
 		})
 		chat.Requests[i].ShownDraft = len(chat.Requests[i].Drafts) - 1
 		t.game.Chats[k] = chat
@@ -397,6 +398,7 @@ func (t *playTx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, er
 	m.Swipes = append(m.Swipes, storedSwipe(next, story.NewSwipe{
 		Text:                 draft.Text,
 		StartPremise:         base.StartPremise,
+		LLMMessageID:         cloneInt64Ptr(draft.LLMMessageID),
 		EventRecord:          base.EventRecord,
 		GuideDirection:       base.GuideDirection,
 		ImpersonateDirection: base.ImpersonateDirection,

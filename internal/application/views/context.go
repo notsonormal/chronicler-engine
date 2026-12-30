@@ -57,23 +57,26 @@ type ContextField struct {
 }
 
 type ContextItem struct {
-	Kind            string
-	ID              string
-	Name            string
-	StatusNote      string
-	HasCardChange   bool
-	HasPlayerChange bool
-	Tokens          int
-	Fields          []ContextField
+	Kind                 string
+	ID                   string
+	Name                 string
+	StatusNote           string
+	HasCardChange        bool
+	HasPlayerChange      bool
+	ChangedSinceCall     bool
+	ChangedSinceCallNote string
+	Tokens               int
+	Fields               []ContextField
 }
 
 type ContextSlice struct {
-	Kind     ContextSliceKind
-	Label    string
-	Tokens   int
-	Count    int
-	TooLarge bool
-	Items    []ContextItem
+	Kind             ContextSliceKind
+	Label            string
+	Tokens           int
+	Count            int
+	TooLarge         bool
+	ChangedSinceCall bool
+	Items            []ContextItem
 }
 
 type ContextExcludedItem struct {
@@ -155,7 +158,8 @@ func buildContextView(next prompt.NextNarrator, isBusy bool) ContextView {
 	}
 	idx := newContextLookup(next)
 	for _, part := range insp.Built.Parts {
-		kind, item := contextItemForPart(next, idx, part)
+		kind := sliceKindForPartKind(part.Kind)
+		item := contextItemForPart(next, idx, part)
 		si := sliceIdx[kind]
 		slicesOut[si].Items = append(slicesOut[si].Items, item)
 		slicesOut[si].Count++
@@ -325,44 +329,66 @@ func markOversizedSlices(slicesOut []ContextSlice, insp prompt.Inspection) []str
 	return names
 }
 
-func contextItemForPart(next prompt.NextNarrator, idx contextLookup, part prompt.Part) (ContextSliceKind, ContextItem) {
+func sliceKindForPartKind(kind prompt.PartKind) ContextSliceKind {
+	switch kind {
+	case prompt.PartPersona, prompt.PartCharacter, prompt.PartLoadedCharacter, prompt.PartCharacterEmpty:
+		return SliceCharactersAndPersona
+	case prompt.PartWorldLore, prompt.PartLoadedLore, prompt.PartObjectiveLore:
+		return SliceLore
+	case prompt.PartObjective, prompt.PartObjectiveStarted, prompt.PartObjectiveEnded:
+		return SliceObjectives
+	case prompt.PartOpening, prompt.PartMemoryEntry:
+		return SliceStoryMemory
+	case prompt.PartMessage, prompt.PartHistoryEmpty, prompt.PartPlayerInput:
+		return SliceMessages
+	case prompt.PartWorld, prompt.PartStartPremise, prompt.PartAuthorsNote,
+		prompt.PartGameState, prompt.PartCharactersPresent, prompt.PartNudge, prompt.PartGuide:
+		return SliceNotes
+	case prompt.PartPresetRole, prompt.PartPresetInstructions, prompt.PartStoryFrame,
+		prompt.PartPresetWritingStyle, prompt.PartWorldWritingStyle, prompt.PartPresetOutputFormat,
+		prompt.PartClosing, prompt.PartRewrite, prompt.PartOptionsDirection,
+		prompt.PartOptionsClosing, prompt.PartObjectiveCheck:
+		return SliceInstructions
+	default:
+		return SliceInstructions
+	}
+}
+
+func contextItemForPart(next prompt.NextNarrator, idx contextLookup, part prompt.Part) ContextItem {
 	tokens := prompt.EstimateTokens(part.Text)
 	vars := next.Inspection.Vars
 	switch part.Kind {
 	case prompt.PartPersona:
-		item := buildCardContextItem(string(part.Kind), part.Item, "Always on", tokens, next.Inspection.Overlaid.PersonaMeta, vars, nil, nil)
-		return SliceCharactersAndPersona, item
+		return buildCardContextItem(string(part.Kind), part.Item, "Always on", tokens, next.Inspection.Overlaid.PersonaMeta, vars, nil, nil)
 	case prompt.PartCharacter:
 		meta := idx.charMeta[part.Item]
 		visible := next.Inspection.CardPartners[ident.CharacterID(part.Item)]
-		item := buildCardContextItem(string(part.Kind), part.Item, "Always on", tokens, meta, vars, visible, idx.worldChars)
-		return SliceCharactersAndPersona, item
+		return buildCardContextItem(string(part.Kind), part.Item, "Always on", tokens, meta, vars, visible, idx.worldChars)
 	case prompt.PartLoadedCharacter:
 		meta := idx.charMeta[part.Item]
 		visible := next.Inspection.CardPartners[ident.CharacterID(part.Item)]
-		item := buildCardContextItem(string(part.Kind), part.Item, "Keyed", tokens, meta, vars, visible, idx.worldChars)
-		return SliceCharactersAndPersona, item
+		return buildCardContextItem(string(part.Kind), part.Item, "Keyed", tokens, meta, vars, visible, idx.worldChars)
 	case prompt.PartCharacterEmpty:
-		return SliceCharactersAndPersona, ContextItem{
+		return ContextItem{
 			Kind:   string(part.Kind),
 			Name:   "No Characters in this World",
 			Tokens: tokens,
 			Fields: []ContextField{{Label: "Note", Value: "No Characters in this World."}},
 		}
 	case prompt.PartWorldLore:
-		return SliceLore, buildLoreContextItem(part, tokens, idx.lore, vars, "Always on")
+		return buildLoreContextItem(part, tokens, idx.lore, vars, "Always on")
 	case prompt.PartLoadedLore:
-		return SliceLore, buildLoreContextItem(part, tokens, idx.lore, vars, "Keyed")
+		return buildLoreContextItem(part, tokens, idx.lore, vars, "Keyed")
 	case prompt.PartObjectiveLore:
-		return SliceLore, buildLoreContextItem(part, tokens, idx.lore, vars, "Loaded by Objective")
+		return buildLoreContextItem(part, tokens, idx.lore, vars, "Loaded by Objective")
 	case prompt.PartObjective, prompt.PartObjectiveStarted, prompt.PartObjectiveEnded:
-		return SliceObjectives, buildObjectiveContextItem(next, part, tokens, idx.objectives, vars)
+		return buildObjectiveContextItem(next, part, tokens, idx.objectives, vars)
 	case prompt.PartOpening:
 		var text string
 		if len(next.Narration.History) > 0 {
 			text = strings.TrimSpace(next.Narration.History[0].Text)
 		}
-		return SliceStoryMemory, ContextItem{
+		return ContextItem{
 			Kind:       string(part.Kind),
 			ID:         part.Item,
 			Name:       fmt.Sprintf("Opening Narration (#%s)", part.Item),
@@ -374,75 +400,75 @@ func contextItemForPart(next prompt.NextNarrator, idx contextLookup, part prompt
 			},
 		}
 	case prompt.PartMemoryEntry:
-		return SliceStoryMemory, buildMemoryContextItem(part, tokens, idx.memory)
+		return buildMemoryContextItem(part, tokens, idx.memory)
 	case prompt.PartMessage, prompt.PartHistoryEmpty, prompt.PartPlayerInput:
-		return SliceMessages, buildMessageContextItem(next, part, tokens, idx)
+		return buildMessageContextItem(next, part, tokens, idx)
 	case prompt.PartWorld:
 		desc := strings.TrimSpace(vars.Render(next.Narration.World.Description))
-		return SliceNotes, simpleContextItem(part, "World description", next.Narration.World.Name, tokens,
+		return simpleContextItem(part, "World description", next.Narration.World.Name, tokens,
 			ContextField{Label: "World", Value: next.Narration.World.Name},
 			ContextField{Label: "Description", Value: desc},
 		)
 	case prompt.PartStartPremise:
 		text := strings.TrimSpace(next.Narration.StartPremise)
-		return SliceNotes, simpleContextItem(part, "Start premise", "", tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, "Start premise", "", tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartAuthorsNote:
 		text := strings.TrimSpace(vars.Render(next.Narration.AuthorsNote))
-		return SliceNotes, simpleContextItem(part, "Author's Note", "", tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, "Author's Note", "", tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartGameState:
 		desc := strings.TrimSpace(vars.Render(next.Narration.Room.Description))
 		fields := []ContextField{{Label: "Room", Value: next.Narration.Room.Name}}
 		if desc != "" {
 			fields = append(fields, ContextField{Label: "Description", Value: desc})
 		}
-		return SliceNotes, simpleContextItem(part, "Room: "+next.Narration.Room.Name, "Current Room", tokens, fields...)
+		return simpleContextItem(part, "Room: "+next.Narration.Room.Name, "Current Room", tokens, fields...)
 	case prompt.PartCharactersPresent:
 		body := strings.TrimSpace(stripOuterTags(part.Text, "CharactersPresent"))
-		return SliceNotes, simpleContextItem(part, "Characters present", "", tokens, ContextField{Label: "Present", Value: body})
+		return simpleContextItem(part, "Characters present", "", tokens, ContextField{Label: "Present", Value: body})
 	case prompt.PartNudge:
 		body := strings.TrimSpace(stripOuterTags(part.Text, "Nudge"))
 		body = strings.TrimPrefix(body, "The narrator may let the Characters or the world bring this up, and the player may decline it.")
 		body = strings.TrimSpace(body)
-		return SliceNotes, simpleContextItem(part, "Trigger nudge", "Active Trigger", tokens, ContextField{Label: "Nudge", Value: body})
+		return simpleContextItem(part, "Trigger nudge", "Active Trigger", tokens, ContextField{Label: "Nudge", Value: body})
 	case prompt.PartGuide:
 		text := strings.TrimSpace(next.Narration.Guide)
-		return SliceNotes, simpleContextItem(part, "Guided Generation", "", tokens, ContextField{Label: "Direction", Value: text})
+		return simpleContextItem(part, "Guided Generation", "", tokens, ContextField{Label: "Direction", Value: text})
 	case prompt.PartPresetRole:
 		text := stripOuterTags(part.Text, "Role")
-		return SliceInstructions, simpleContextItem(part, "Role", next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, "Role", next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartPresetInstructions:
 		text := stripOuterTags(part.Text, "Instructions")
-		return SliceInstructions, simpleContextItem(part, "Instructions", next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, "Instructions", next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartStoryFrame:
 		text := strings.TrimSpace(vars.Render(next.Narration.World.StoryFrame))
-		return SliceInstructions, simpleContextItem(part, "Story frame", next.Narration.World.Name, tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, "Story frame", next.Narration.World.Name, tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartPresetWritingStyle:
 		text := stripOuterTags(part.Text, "WritingStyle")
-		return SliceInstructions, simpleContextItem(part, "Writing style", next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, "Writing style", next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartWorldWritingStyle:
 		text := strings.TrimSpace(vars.Render(next.Narration.World.WritingStyle))
-		return SliceInstructions, simpleContextItem(part, "World writing style", next.Narration.World.Name, tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, "World writing style", next.Narration.World.Name, tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartPresetOutputFormat:
 		text := stripOuterTags(part.Text, "OutputFormat")
-		return SliceInstructions, simpleContextItem(part, "Output format", next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, "Output format", next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartClosing:
 		text := strings.TrimSpace(part.Text)
-		return SliceInstructions, simpleContextItem(part, "Dramatic irony closing", "Always on", tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, "Dramatic irony closing", "Always on", tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartRewrite:
 		text := stripOuterTags(part.Text, "Rewrite")
-		return SliceInstructions, simpleContextItem(part, "Rewrite request", "", tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, "Rewrite request", "", tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartOptionsDirection:
 		text := stripOuterTags(part.Text, "Direction")
-		return SliceInstructions, simpleContextItem(part, "Options direction", "", tokens, ContextField{Label: "Direction", Value: text})
+		return simpleContextItem(part, "Options direction", "", tokens, ContextField{Label: "Direction", Value: text})
 	case prompt.PartOptionsClosing:
 		text := strings.TrimSpace(part.Text)
-		return SliceInstructions, simpleContextItem(part, "Options closing", "Always on", tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, "Options closing", "Always on", tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartObjectiveCheck:
 		text := strings.TrimSpace(part.Text)
-		return SliceInstructions, simpleContextItem(part, "Objective check", "", tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, "Objective check", "", tokens, ContextField{Label: "Text", Value: text})
 	default:
 		text := strings.TrimSpace(part.Text)
-		return SliceInstructions, simpleContextItem(part, "Instructions", "", tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, "Instructions", "", tokens, ContextField{Label: "Text", Value: text})
 	}
 }
 

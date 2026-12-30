@@ -624,7 +624,7 @@ func TestNonStoryWritesKeepStoryTokenUnchanged(t *testing.T) {
 		if e != nil {
 			return e
 		}
-		if _, e := tx.StoreDraft(lastID, reqID, "draft"); e != nil {
+		if _, e := tx.StoreDraft(lastID, reqID, "draft", nil); e != nil {
 			return e
 		}
 		return tx.ShowDraft(lastID, reqID, 0)

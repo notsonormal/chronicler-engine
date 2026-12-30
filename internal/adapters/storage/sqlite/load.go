@@ -64,9 +64,13 @@ func insertSwipe(ctx context.Context, q queryer, msgID ident.MessageID, idx int,
 		repeat = sw.EventRecord.Repeat
 		key, name, dir = string(sw.EventRecord.TriggerKey), sw.EventRecord.Name, sw.EventRecord.Direction
 	}
-	_, err = q.ExecContext(ctx, `INSERT INTO swipes(message_id,idx,text,start_premise,authored,has_event,event_repeat,event_trigger_key,event_name,event_direction,guide_direction,impersonate_direction,state)
-VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		msgID, idx, sw.Text, sw.StartPremise, boolInt(sw.Authored), boolInt(has), boolInt(repeat), key, name, dir, sw.GuideDirection, sw.ImpersonateDirection, stateJSON)
+	var llmMsgID any
+	if sw.LLMMessageID != nil {
+		llmMsgID = *sw.LLMMessageID
+	}
+	_, err = q.ExecContext(ctx, `INSERT INTO swipes(message_id,idx,text,start_premise,authored,llm_message_id,edited,has_event,event_repeat,event_trigger_key,event_name,event_direction,guide_direction,impersonate_direction,state)
+VALUES(?,?,?,?,?,?,0,?,?,?,?,?,?,?,?)`,
+		msgID, idx, sw.Text, sw.StartPremise, boolInt(sw.Authored), llmMsgID, boolInt(has), boolInt(repeat), key, name, dir, sw.GuideDirection, sw.ImpersonateDirection, stateJSON)
 	return err
 }
 
@@ -178,15 +182,20 @@ func loadStoryWindow(ctx context.Context, q queryer, id ident.GameID, query port
 		pos[msgs[i].ID] = i
 	}
 	minID, maxID := msgs[0].ID, msgs[len(msgs)-1].ID
-	err = eachRow(ctx, q, `SELECT s.message_id,s.idx,s.text,s.start_premise,s.authored,s.has_event,s.event_repeat,s.event_trigger_key,s.event_name,s.event_direction,
+	err = eachRow(ctx, q, `SELECT s.message_id,s.idx,s.text,s.start_premise,s.authored,s.edited,s.llm_message_id,s.has_event,s.event_repeat,s.event_trigger_key,s.event_name,s.event_direction,
 s.guide_direction,s.impersonate_direction,s.state FROM swipes s JOIN messages m ON m.id=s.message_id
 WHERE m.game_id=? AND m.id >= ? AND m.id <= ? ORDER BY s.message_id, s.idx`, []any{id, minID, maxID}, func(r *sql.Rows) error {
 		var mid ident.MessageID
 		var sw story.Swipe
+		var llmMsgID sql.NullInt64
 		var has, repeat bool
 		var key, name, dir, state string
-		if err := r.Scan(&mid, &sw.Index, &sw.Text, &sw.StartPremise, &sw.Authored, &has, &repeat, &key, &name, &dir, &sw.GuideDirection, &sw.ImpersonateDirection, &state); err != nil {
+		if err := r.Scan(&mid, &sw.Index, &sw.Text, &sw.StartPremise, &sw.Authored, &sw.Edited, &llmMsgID, &has, &repeat, &key, &name, &dir, &sw.GuideDirection, &sw.ImpersonateDirection, &state); err != nil {
 			return err
+		}
+		if llmMsgID.Valid {
+			v := llmMsgID.Int64
+			sw.LLMMessageID = &v
 		}
 		i, ok := pos[mid]
 		if !ok {
@@ -343,15 +352,20 @@ ORDER BY r.message_id, r.seq`, []any{id}, func(rows *sql.Rows) error {
 	if err != nil {
 		return fail(err)
 	}
-	err = eachRow(ctx, q, `SELECT d.request_id,d.id,d.text,d.used,d.created_at FROM rewrite_drafts d
+	err = eachRow(ctx, q, `SELECT d.request_id,d.id,d.text,d.used,d.llm_message_id,d.created_at FROM rewrite_drafts d
 JOIN rewrite_requests r ON r.id=d.request_id JOIN messages m ON m.id=r.message_id
 WHERE m.game_id=? AND r.swipe_idx=m.active_swipe_index
 ORDER BY d.request_id, d.seq`, []any{id}, func(rows *sql.Rows) error {
 		var rid ident.RequestID
 		var d story.Draft
+		var llmMsgID sql.NullInt64
 		var ts string
-		if err := rows.Scan(&rid, &d.ID, &d.Text, &d.Used, &ts); err != nil {
+		if err := rows.Scan(&rid, &d.ID, &d.Text, &d.Used, &llmMsgID, &ts); err != nil {
 			return err
+		}
+		if llmMsgID.Valid {
+			v := llmMsgID.Int64
+			d.LLMMessageID = &v
 		}
 		t, err := parseTime(ts)
 		if err != nil {

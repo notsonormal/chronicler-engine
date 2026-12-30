@@ -168,6 +168,95 @@ func TestImagesNeverReachTheModel(t *testing.T) {
 	}
 }
 
+func TestPromptPartSpansSliceMessageWithImageAcrossBoundary(t *testing.T) {
+	t.Parallel()
+	m := mock.New()
+	r, store := recorderWith(m, noEnv)
+	c := call(conn())
+	c.Messages = []ports.Message{
+		{Role: ports.RoleSystem, Text: "System rules."},
+		{Role: ports.RoleUser, Text: "Before\n![scene](data/images/pic.png)\n\nAfter"},
+	}
+	c.Parts = []prompt.Part{
+		{Kind: prompt.PartPresetRole, Item: "sys", Name: "Role", Message: 0, Text: "System rules."},
+		{Kind: prompt.PartWorld, Item: "w", Name: "World description", Message: 1, Text: "Before\n![scene](data/images/pic.png)"},
+		{Kind: prompt.PartWorldLore, Item: "l", Name: "Lore", Message: 1, Text: "\n\nAfter"},
+	}
+	if _, err := r.Complete(context.Background(), c, nil); err != nil {
+		t.Fatal(err)
+	}
+	all, err := store.ListAllLLMMessages(context.Background())
+	if err != nil || len(all) != 1 {
+		t.Fatalf("ListAllLLMMessages = (%+v, %v)", all, err)
+	}
+	row := all[0]
+	sent := calls.SentParts(row.RawRequest)
+	if len(sent) != 2 || strings.Contains(sent[1].Text, "![") {
+		t.Fatalf("sent = %+v", sent)
+	}
+	offsets := make([]int, len(sent))
+	var sliced []string
+	for _, sp := range row.PromptParts {
+		start := offsets[sp.MessageIndex]
+		end := start + sp.Length
+		if end > len(sent[sp.MessageIndex].Text) {
+			t.Fatalf("span %+v overflows sent[%d] len=%d", sp, sp.MessageIndex, len(sent[sp.MessageIndex].Text))
+		}
+		sliced = append(sliced, sent[sp.MessageIndex].Text[start:end])
+		offsets[sp.MessageIndex] = end
+	}
+	for i, msg := range sent {
+		if offsets[i] != len(msg.Text) {
+			t.Fatalf("sent[%d] offset=%d != len=%d", i, offsets[i], len(msg.Text))
+		}
+	}
+	if sliced[0] != "System rules." || sliced[1]+sliced[2] != "Before\nAfter" {
+		t.Fatalf("sliced = %q", sliced)
+	}
+}
+
+func TestRedactPreservesPromptPartsWithoutPromptText(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	shipped := memstore.DefaultShipped()
+	shipped.DefaultSettings.StopStoringPrompts = true
+	store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const secret = "TOP-SECRET-PROMPT-991"
+	m := mock.New().Queue("narration", mock.Reply{Text: "Reply."})
+	rec := calls.New(func(settings.Connection) (ports.Model, error) { return m, nil }, store, clock{}, noEnv, nil)
+	c := call(conn())
+	c.Messages = []ports.Message{
+		{Role: ports.RoleSystem, Text: "System " + secret},
+		{Role: ports.RoleUser, Text: "User " + secret},
+	}
+	c.Parts = []prompt.Part{
+		{Kind: prompt.PartPresetRole, Item: "sys", Name: "Role", Message: 0, Text: "System " + secret},
+		{Kind: prompt.PartPlayerInput, Name: "Player Input", Message: 1, Text: "User " + secret},
+	}
+	if _, err := rec.Complete(ctx, c, nil); err != nil {
+		t.Fatal(err)
+	}
+	all, err := store.ListAllLLMMessages(ctx)
+	if err != nil || len(all) != 1 {
+		t.Fatalf("ListAllLLMMessages = (%+v, %v)", all, err)
+	}
+	row := all[0]
+	if len(row.RawRequest) != 0 || len(row.RawResponse) != 0 || row.ParsedText != "" {
+		t.Fatalf("raw prompt/reply not redacted: %+v", row)
+	}
+	if len(row.PromptParts) != 2 {
+		t.Fatalf("PromptParts = %+v, want 2 preserved spans", row.PromptParts)
+	}
+	for _, sp := range row.PromptParts {
+		if strings.Contains(sp.Kind, secret) || strings.Contains(sp.Item, secret) || strings.Contains(sp.Name, secret) {
+			t.Fatalf("PromptParts leaked prompt text: %+v", sp)
+		}
+	}
+}
+
 func TestACallThatRunsPastItsTimeoutFailsAsATimeoutWithoutWaiting(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -24,6 +24,24 @@ var KeptForTests = map[string]string{
 	"internal/adapters/llm/mock.Model.Queued":   "the mock model is a double, and only the browser tests run it inside the product",
 	"internal/adapters/llm/mock.Model.Requests": "the mock model is a double, and only the browser tests run it inside the product",
 	"internal/adapters/llm/mock.Model.Started":  "the mock model is a double, and only the browser tests run it inside the product",
+
+	// Temporary entries for the backend sent-prompt view; removed once HTTP renders ContextSent.
+	"internal/application/calls.ExtractTokenUsage":              "used by views.Reader.ContextSent before HTTP renders it",
+	"internal/application/calls.PromptTokenUsage":               "used by views.Reader.ContextSent before HTTP renders it",
+	"internal/application/views.ContextSentMode":                "used by views.Reader.ContextSent before HTTP renders it",
+	"internal/application/views.ContextSentRawMessage":          "used by views.Reader.ContextSent before HTTP renders it",
+	"internal/application/views.ContextSentView":                "used by views.Reader.ContextSent before HTTP renders it",
+	"internal/application/views.Reader.ContextSent":             "backend sent-prompt view wired into HTTP in the follow-up UI change",
+	"internal/application/views.Reader.buildSentSlices":         "used by views.Reader.ContextSent before HTTP renders it",
+	"internal/application/views.Reader.nextPartsForComparison":  "used by views.Reader.ContextSent before HTTP renders it",
+	"internal/application/views.defaultSentPartName":            "used by views.Reader.ContextSent before HTTP renders it",
+	"internal/application/views.isPersistentPartKind":           "used by views.Reader.ContextSent before HTTP renders it",
+	"internal/application/views.nextPartSnap":                   "used by views.Reader.ContextSent before HTTP renders it",
+	"internal/application/views.normalizePartTextForComparison": "used by views.Reader.ContextSent before HTTP renders it",
+	"internal/application/views.partChangedSinceCall":           "used by views.Reader.ContextSent before HTTP renders it",
+	"internal/application/views.sentPartKey":                    "used by views.Reader.ContextSent before HTTP renders it",
+	"internal/application/views.sliceSentMessages":              "used by views.Reader.ContextSent before HTTP renders it",
+	"internal/application/views.toContextSentRawMessages":       "used by views.Reader.ContextSent before HTTP renders it",
 }
 
 // A method of a reached type also counts as reached when it answers a reached method of an interface

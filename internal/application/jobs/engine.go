@@ -310,12 +310,16 @@ func (e *Engine) update(ctx context.Context, g *gameState, fn func(jobspec.Tx) e
 }
 
 // A failure to store the record never changes a failure line (R39). Caller holds e.mu.
-func (e *Engine) called(j *job, role jobspec.Role, log jobspec.CallLog, err error) {
+func (e *Engine) called(j *job, role jobspec.Role, log jobspec.CallLog, err error) *int64 {
 	rec := jobspec.CallRecord{Game: j.g.id, JobID: j.seq, Role: role, At: e.now(), Log: log, Err: err}
 	if err != nil {
 		rec.Error = err.Error()
 	}
-	_ = e.store.RecordCall(e.root, rec)
+	id, rerr := e.store.RecordCall(e.root, rec)
+	if rerr != nil || id <= 0 {
+		return nil
+	}
+	return &id
 }
 
 // Caller holds e.mu.

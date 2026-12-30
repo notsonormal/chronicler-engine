@@ -227,7 +227,7 @@ func (t *gtx) EditMessage(msgID ident.MessageID, text string) error {
 	if err != nil {
 		return err
 	}
-	res, err := t.q.ExecContext(t.ctx, "UPDATE swipes SET text=? WHERE message_id=? AND idx=?", text, msgID, active)
+	res, err := t.q.ExecContext(t.ctx, "UPDATE swipes SET text=?, edited=1 WHERE message_id=? AND idx=?", text, msgID, active)
 	if err := affected(res, err, errtext.ErrNotFound); err != nil {
 		return err
 	}

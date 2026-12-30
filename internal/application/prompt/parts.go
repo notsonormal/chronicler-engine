@@ -49,6 +49,7 @@ const (
 type Part struct {
 	Kind    PartKind
 	Item    string
+	Name    string
 	Message int
 	Text    string
 }
@@ -60,26 +61,33 @@ func mapPresetParts(src []preset.Part, presetID ident.PresetID, worldKey ident.W
 	out := make([]Part, len(src))
 	for i, s := range src {
 		var kind PartKind
+		var name string
 		item := string(presetID)
 		switch s.Kind {
 		case preset.SectionRole:
 			kind = PartPresetRole
+			name = "Role"
 		case preset.SectionInstructions:
 			kind = PartPresetInstructions
+			name = "Instructions"
 		case preset.SectionWritingStyle:
 			kind = PartPresetWritingStyle
+			name = "Writing style"
 		case preset.SectionOutputFormat:
 			kind = PartPresetOutputFormat
+			name = "Output format"
 		case preset.SectionStoryFrame:
 			kind = PartStoryFrame
 			item = string(worldKey)
+			name = "Story frame"
 		case preset.SectionWorldWritingStyle:
 			kind = PartWorldWritingStyle
 			item = string(worldKey)
+			name = "World writing style"
 		default:
 			panic("prompt: unknown preset section kind: " + string(s.Kind))
 		}
-		out[i] = Part{Kind: kind, Item: item, Text: s.Text}
+		out[i] = Part{Kind: kind, Item: item, Name: name, Text: s.Text}
 	}
 	return out
 }

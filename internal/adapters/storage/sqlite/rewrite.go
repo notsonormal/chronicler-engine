@@ -44,7 +44,7 @@ func (t *gtx) requestOf(msgID ident.MessageID, swipeIdx int, reqID ident.Request
 	return nil
 }
 
-func (t *gtx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string) (ident.DraftID, error) {
+func (t *gtx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string, llmMessageID *int64) (ident.DraftID, error) {
 	_, active, err := t.msg(msgID)
 	if err != nil {
 		return 0, err
@@ -56,8 +56,12 @@ func (t *gtx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text stri
 	if err := t.q.QueryRowContext(t.ctx, "SELECT COUNT(*) FROM rewrite_drafts WHERE request_id=?", reqID).Scan(&n); err != nil {
 		return 0, err
 	}
-	res, err := t.q.ExecContext(t.ctx, "INSERT INTO rewrite_drafts(request_id,seq,text,used,created_at) VALUES(?,?,?,0,?)",
-		reqID, n, text, formatTime(t.db.now()))
+	var llmID any
+	if llmMessageID != nil {
+		llmID = *llmMessageID
+	}
+	res, err := t.q.ExecContext(t.ctx, "INSERT INTO rewrite_drafts(request_id,seq,text,used,llm_message_id,created_at) VALUES(?,?,?,0,?,?)",
+		reqID, n, text, llmID, formatTime(t.db.now()))
 	if err != nil {
 		return 0, err
 	}
@@ -112,9 +116,10 @@ func (t *gtx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, error
 	}
 	var text string
 	var used bool
+	var llmMsgID sql.NullInt64
 	err = t.q.QueryRowContext(t.ctx,
-		"SELECT d.text, d.used FROM rewrite_drafts d JOIN rewrite_requests r ON r.id=d.request_id WHERE d.id=? AND r.message_id=? AND r.swipe_idx=?",
-		draftID, msgID, prior).Scan(&text, &used)
+		"SELECT d.text, d.used, d.llm_message_id FROM rewrite_drafts d JOIN rewrite_requests r ON r.id=d.request_id WHERE d.id=? AND r.message_id=? AND r.swipe_idx=?",
+		draftID, msgID, prior).Scan(&text, &used, &llmMsgID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, fmt.Errorf("%w: draft %d", errtext.ErrNotFound, draftID)
 	}
@@ -129,9 +134,9 @@ func (t *gtx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, error
 	if err != nil {
 		return 0, err
 	}
-	res, err := t.q.ExecContext(t.ctx, `INSERT INTO swipes(message_id,idx,text,start_premise,has_event,event_repeat,event_trigger_key,event_name,event_direction,guide_direction,impersonate_direction,state)
-SELECT message_id, ?, ?, start_premise, has_event, event_repeat, event_trigger_key, event_name, event_direction, guide_direction, impersonate_direction, state
-FROM swipes WHERE message_id=? AND idx=?`, n, text, msgID, prior)
+	res, err := t.q.ExecContext(t.ctx, `INSERT INTO swipes(message_id,idx,text,start_premise,authored,llm_message_id,edited,has_event,event_repeat,event_trigger_key,event_name,event_direction,guide_direction,impersonate_direction,state)
+SELECT message_id, ?, ?, start_premise, 0, ?, 0, has_event, event_repeat, event_trigger_key, event_name, event_direction, guide_direction, impersonate_direction, state
+FROM swipes WHERE message_id=? AND idx=?`, n, text, llmMsgID, msgID, prior)
 	if err != nil {
 		return 0, err
 	}

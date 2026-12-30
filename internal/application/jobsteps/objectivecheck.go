@@ -76,7 +76,7 @@ func (m *modelAdapter) ObjectiveCheck(ctx context.Context, call jobspec.Call) (j
 	rec, sink := m.newRecorder()
 	done, err := calls.CompleteAndRead(ctx, rec, calls.Call{
 		Role: failure.ObjectiveCheck, Kind: string(story.CallObjectiveCheck), Game: call.Game, Job: call.JobID,
-		Connection: conn, Messages: assembled.Messages, MaxTokens: assembled.MaxTokens,
+		Connection: conn, Messages: assembled.Messages, Parts: assembled.Parts, MaxTokens: assembled.MaxTokens,
 		Temperature: params.Temperature, TopP: params.TopP, Custom: params.Custom,
 	}, func(a calls.Answer) ([]story.CompletedObjective, error) {
 		return objectivecheck.Read(a.Text, a.StoppedAtLimit, a.RawResponse, asked)

@@ -455,10 +455,11 @@ func (s *storeAdapter) SetCardChangeUndone(ctx context.Context, id jobspec.GameI
 	return setCardChangeUndone(ctx, s.b.store, id, undo)
 }
 
-func (s *storeAdapter) RecordCall(ctx context.Context, rec jobspec.CallRecord) error {
+func (s *storeAdapter) RecordCall(ctx context.Context, rec jobspec.CallRecord) (int64, error) {
 	if rec.Log.Skip {
-		return nil
+		return 0, nil
 	}
+	var id int64
 	if len(rec.Log.Messages) == 0 {
 		msg := story.LLMMessage{
 			Role: rec.Role, Kind: callKindOf(rec.Role),
@@ -468,26 +469,28 @@ func (s *storeAdapter) RecordCall(ctx context.Context, rec jobspec.CallRecord) e
 		if rec.Game != 0 {
 			msg.GameID = &rec.Game
 		}
-		if _, err := calls.Record(ctx, s.b.store, msg, rec.Err, s.b.forceStopStoringPrompts); err != nil {
-			return err
+		var err error
+		id, err = calls.Record(ctx, s.b.store, msg, rec.Err, s.b.forceStopStoringPrompts)
+		if err != nil {
+			return 0, err
 		}
 	} else {
 		for _, msg := range rec.Log.Messages {
 			var err error
 			if rec.Log.Prepared {
-				_, err = s.b.store.RecordCall(ctx, msg)
+				id, err = s.b.store.RecordCall(ctx, msg)
 			} else {
-				_, err = calls.Record(ctx, s.b.store, msg, rec.Err, s.b.forceStopStoringPrompts)
+				id, err = calls.Record(ctx, s.b.store, msg, rec.Err, s.b.forceStopStoringPrompts)
 			}
 			if err != nil {
-				return err
+				return 0, err
 			}
 		}
 	}
 	if _, err := s.b.store.PruneLLMMessages(ctx, callRecordsKept); err != nil {
 		s.b.log.Warn("the old LLM messages could not be deleted", "error", err)
 	}
-	return nil
+	return id, nil
 }
 
 func (s *storeAdapter) Exists(ctx context.Context, id jobspec.GameID) (bool, error) {
@@ -649,9 +652,13 @@ func (t *txAdapter) SaveText(_ context.Context, _ jobspec.GameID, meta jobspec.W
 		switch e.Kind {
 		case jobspec.KindNarration:
 			sw.GuideDirection = meta.Guide
+			sw.LLMMessageID = meta.LLMMessageID
 		case jobspec.KindImpersonate:
 			sw.ImpersonateDirection = meta.Impersonate
-		case jobspec.KindInput, jobspec.KindEvent, story.MessageOpeningNarration:
+			sw.LLMMessageID = meta.LLMMessageID
+		case jobspec.KindEvent, story.MessageOpeningNarration:
+			sw.LLMMessageID = meta.LLMMessageID
+		case jobspec.KindInput:
 		}
 		msgs[i] = story.NewMessage{Kind: e.Kind, Timestamp: now, Swipe: sw}
 	}
@@ -699,7 +706,7 @@ func (t *txAdapter) SaveText(_ context.Context, _ jobspec.GameID, meta jobspec.W
 	return ids, nil
 }
 
-func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, staged []jobspec.MemoryChunk, worldSnap any, text string) error {
+func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, staged []jobspec.MemoryChunk, worldSnap any, text string, llmMessageID *int64) error {
 	mid := message
 	stagedEntries, stagedChanges, stagedCuts := flattenStagedMemory(staged)
 	msgs, err := t.gtx.Story()
@@ -715,7 +722,7 @@ func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspe
 	active := last.Swipes[last.ActiveSwipeIndex]
 	swState := story.CloneSwipeState(start)
 	swState.EventRecord = nil
-	sw := story.NewSwipe{Text: text, State: swState}
+	sw := story.NewSwipe{Text: text, LLMMessageID: llmMessageID, State: swState}
 	var dir string
 	switch last.Kind {
 	case story.MessageNarration:
@@ -764,7 +771,7 @@ func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspe
 	return nil
 }
 
-func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap any, text string) error {
+func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap any, text string, llmMessageID *int64) error {
 	state, err := t.lastState()
 	if err != nil {
 		return err
@@ -776,7 +783,7 @@ func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap any,
 	rules.MarkEventFired(&swState, evRecord)
 	eid, err := t.gtx.AddEvent(story.NewMessage{
 		Kind: story.MessageEventNarration, Timestamp: t.b.clock.Now(),
-		Swipe: story.NewSwipe{Text: text, EventRecord: evRecord, State: swState},
+		Swipe: story.NewSwipe{Text: text, LLMMessageID: llmMessageID, EventRecord: evRecord, State: swState},
 	})
 	if err != nil {
 		return err
@@ -938,7 +945,7 @@ func (t *txAdapter) AddChatRequest(_ context.Context, _ jobspec.GameID, message 
 	return err
 }
 
-func (t *txAdapter) StoreDraft(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, text string) (jobspec.DraftID, error) {
+func (t *txAdapter) StoreDraft(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, text string, llmMessageID *int64) (jobspec.DraftID, error) {
 	mid := message
 	msgs, err := t.gtx.Story()
 	if err != nil {
@@ -954,7 +961,7 @@ func (t *txAdapter) StoreDraft(_ context.Context, _ jobspec.GameID, message jobs
 	} else if len(msgs) > 0 {
 		return 0, errors.New("no rewrite request")
 	}
-	did, err := t.gtx.StoreDraft(mid, reqID, text)
+	did, err := t.gtx.StoreDraft(mid, reqID, text, llmMessageID)
 	if err != nil {
 		return 0, err
 	}

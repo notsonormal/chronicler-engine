@@ -341,7 +341,7 @@ func testResetGame(t *testing.T, design memstore.Design) {
 			if e != nil {
 				return e
 			}
-			if _, e = tx.StoreDraft(ids[0], reqID, "draft"); e != nil {
+			if _, e = tx.StoreDraft(ids[0], reqID, "draft", nil); e != nil {
 				return e
 			}
 			if _, e = tx.SaveMemoryEntries(ids[0], 0, []story.NewMemoryEntry{{FirstMessageID: ids[0], LastMessageID: ids[0], WhatHappened: "m"}}); e != nil {

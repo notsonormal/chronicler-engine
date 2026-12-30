@@ -88,10 +88,11 @@ func IsPlayerEditableField(f CardField) bool {
 }
 
 type Draft struct {
-	ID        ident.DraftID
-	Text      string
-	Used      bool
-	CreatedAt time.Time
+	ID           ident.DraftID
+	Text         string
+	Used         bool
+	LLMMessageID *int64
+	CreatedAt    time.Time
 }
 
 // ShownDraft is a 0-based index into Drafts, or -1 when Drafts is empty.
@@ -330,6 +331,15 @@ func checkPlayerChange(
 	return nil
 }
 
+type PromptPartSpan struct {
+	Kind         string `json:"kind"`
+	Item         string `json:"item,omitempty"`
+	Name         string `json:"name,omitempty"`
+	MessageIndex int    `json:"message_index"`
+	Length       int    `json:"length"`
+	Tokens       int    `json:"tokens"`
+}
+
 type LLMMessage struct {
 	ID                int64
 	GameID            *ident.GameID
@@ -345,6 +355,8 @@ type LLMMessage struct {
 	ParsedText        string
 	Error             string
 	UnpromptedEntries []string
+	PromptParts       []PromptPartSpan
+	SingleUserMessage bool
 }
 
 func (m LLMMessage) Validate() error {

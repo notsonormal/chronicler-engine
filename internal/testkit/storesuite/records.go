@@ -336,6 +336,58 @@ func testPruneLLMMessages(t *testing.T, design memstore.Design) {
 			t.Fatalf("remaining after prune(0) = %+v, want [%d, %d]", rem, id2, id3)
 		}
 	})
+
+	t.Run("swipe_llm_message_id_survives_prune_and_edit_sets_edited", func(t *testing.T) {
+		forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+			ctx := t.Context()
+			gid, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g-link-prune", DisplayName: "LP", Settings: memstore.SampleGameSettings()})
+			memstore.WantOK(t, "CreateGame", err)
+			callID, err := env.Store.RecordCall(ctx, story.LLMMessage{GameID: memstore.GameIDPtr(gid), Role: failure.Narrator, Kind: story.CallNarration})
+			memstore.WantOK(t, "RecordCall narrator", err)
+			draftCallID, err := env.Store.RecordCall(ctx, story.LLMMessage{GameID: memstore.GameIDPtr(gid), Role: failure.Narrator, Kind: story.CallRewrite})
+			memstore.WantOK(t, "RecordCall rewrite", err)
+			var msgID ident.MessageID
+			var draftID ident.DraftID
+			memstore.WantOK(t, "SaveText + Edit + StoreDraft + UseDraft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+				ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "first", LLMMessageID: &callID}})
+				if e != nil {
+					return e
+				}
+				msgID = ids[0]
+				if e := tx.EditMessage(msgID, "edited"); e != nil {
+					return e
+				}
+				reqID, e := tx.AddChatRequest(msgID, "revise")
+				if e != nil {
+					return e
+				}
+				draftID, e = tx.StoreDraft(msgID, reqID, "draft", &draftCallID)
+				if e != nil {
+					return e
+				}
+				_, e = tx.UseDraft(msgID, draftID)
+				return e
+			}))
+			// Record a newer narrator call on another game so callID can be pruned.
+			gOther, err := env.Store.CreateGame(ctx, story.NewGame{WorldKey: "beta", PersonaKey: "traveler-free", Name: "g-link-other", DisplayName: "LO", Settings: memstore.SampleGameSettings()})
+			memstore.WantOK(t, "CreateGame other", err)
+			_, err = env.Store.RecordCall(ctx, story.LLMMessage{GameID: memstore.GameIDPtr(gOther), Role: failure.Narrator, Kind: story.CallNarration})
+			memstore.WantOK(t, "RecordCall newer narrator", err)
+			_, err = env.Store.PruneLLMMessages(ctx, 0)
+			memstore.WantOK(t, "PruneLLMMessages(0)", err)
+			if b.SQLite {
+				env.Reopen(ctx, t)
+			}
+			msgs, err := env.Store.Story(ctx, gid)
+			memstore.WantOK(t, "Story", err)
+			if sw0 := msgs[1].Swipes[0]; sw0.LLMMessageID == nil || *sw0.LLMMessageID != callID || !sw0.Edited {
+				t.Fatalf("swipe 0 = %+v, want LLMMessageID=%d Edited=true", sw0, callID)
+			}
+			if sw1 := msgs[1].Swipes[1]; sw1.LLMMessageID == nil || *sw1.LLMMessageID != draftCallID || sw1.Edited {
+				t.Fatalf("swipe 1 = %+v, want LLMMessageID=%d Edited=false", sw1, draftCallID)
+			}
+		})
+	})
 }
 
 func testPurgeLLMPrompts(t *testing.T, design memstore.Design) {
@@ -366,6 +418,10 @@ func testPurgeLLMPrompts(t *testing.T, design memstore.Design) {
 			RawResponse:       []byte(`{"choices":[{"message":{"content":"` + respSentinel + `"}}]}`),
 			ParsedText:        parseSentinel,
 			UnpromptedEntries: []string{`{"kind":"lore","key":"k1","name":"K1"}`},
+			PromptParts: []story.PromptPartSpan{
+				{Kind: "player_input", Item: "", Name: "Player Input", MessageIndex: 0, Length: 12, Tokens: 3},
+			},
+			SingleUserMessage: true,
 		})
 		memstore.WantOK(t, "RecordCall ok", err)
 		id2, err := env.Store.RecordCall(ctx, story.LLMMessage{
@@ -427,7 +483,8 @@ func testPurgeLLMPrompts(t *testing.T, design memstore.Design) {
 		}
 		if all[0].ID != id1 || all[0].RawRequest != nil || all[0].RawResponse != nil || all[0].ParsedText != "" ||
 			all[0].ConnectionName != "Main" || all[0].Provider != "OpenRouter" || all[0].Model != "deepseek" ||
-			all[0].DurationMS != 420 || len(all[0].UnpromptedEntries) != 1 {
+			all[0].DurationMS != 420 || len(all[0].UnpromptedEntries) != 1 ||
+			len(all[0].PromptParts) != 1 || all[0].PromptParts[0].Name != "Player Input" || !all[0].SingleUserMessage {
 			t.Fatalf("purged row 0 = %+v", all[0])
 		}
 		if all[1].ID != id2 || all[1].RawRequest != nil || all[1].RawResponse != nil || all[1].ParsedText != "" ||

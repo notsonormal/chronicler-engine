@@ -497,7 +497,7 @@ func (t *tx) SaveText(ctx context.Context, id jobspec.GameID, _ jobspec.WriteMet
 	return ids, nil
 }
 
-func (t *tx) AddSwipe(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, _ []jobspec.MemoryChunk, _ any, text string) error {
+func (t *tx) AddSwipe(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, _ []jobspec.MemoryChunk, _ any, text string, _ *int64) error {
 	g, err := t.write(ctx, id, OpAddSwipe)
 	if err != nil {
 		return err
@@ -515,7 +515,7 @@ func (t *tx) AddSwipe(ctx context.Context, id jobspec.GameID, message jobspec.Me
 	return nil
 }
 
-func (t *tx) AddEvent(ctx context.Context, id jobspec.GameID, _ any, text string) error {
+func (t *tx) AddEvent(ctx context.Context, id jobspec.GameID, _ any, text string, _ *int64) error {
 	g, err := t.write(ctx, id, OpAddEvent)
 	if err != nil {
 		return err
@@ -668,7 +668,7 @@ func (t *tx) RemoveChatRequest(ctx context.Context, id jobspec.GameID, message j
 	return fmt.Errorf("no request %d", request)
 }
 
-func (t *tx) StoreDraft(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, text string) (jobspec.DraftID, error) {
+func (t *tx) StoreDraft(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, text string, _ *int64) (jobspec.DraftID, error) {
 	g, err := t.write(ctx, id, OpStoreDraft)
 	if err != nil {
 		return 0, err
@@ -762,17 +762,17 @@ func (s *Store) SaveSettings(ctx context.Context, id jobspec.GameID, displayName
 	})
 }
 
-func (s *Store) RecordCall(ctx context.Context, call jobspec.CallRecord) error {
+func (s *Store) RecordCall(ctx context.Context, call jobspec.CallRecord) (int64, error) {
 	s.lock()
 	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {
-		return err
+		return 0, err
 	}
 	if err := s.check(OpRecordCall, call.Game); err != nil {
-		return err
+		return 0, err
 	}
 	s.calls = append(s.calls, call)
-	return nil
+	return int64(len(s.calls)), nil
 }
 
 // The health of the Role is read from the stored call records (R39).
