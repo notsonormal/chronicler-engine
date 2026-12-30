@@ -37,8 +37,8 @@ Given a fresh app state seeded with at least one built-in system preset and one 
 When the client GET /screen?parts=prompt-presets
 Then the response is 200
 And the response body repeats no `prompt-presets-panel` root of its own
-And the body contains an "System Prompts" heading
-And the body contains an "Quantifier Prompts" heading
+And the body contains a "System Prompts" heading
+And the body contains a "Quantifier Prompts" heading
 And the body contains one preset-card per seeded system preset (with a stable id, name and "Built-in" badge)
 And the body contains one preset-card per seeded quantifier preset (with name and "Built-in" badge)
 And the body contains an "Add System Prompt Preset" control
@@ -282,8 +282,7 @@ And that preset's card does not contain a "Make Novel default" button (it is now
 ```
 
 Setting a quantifier preset as a Mode default follows the same shape, writing to the
-quantifier slot instead of the system slot. Not enumerated as a
-separate scenario. This one covers the shape.
+quantifier slot instead of the system slot.
 
 A Mode default is per Narrator Mode: the `mode` query parameter selects the
 bundle the preset becomes the default of (absent or invalid falls back to
@@ -419,7 +418,7 @@ Given a fresh app state with a seeded Options preset named "Custom Options"
 When the client GET /screen?parts=prompt-presets
 Then the response is 200
 And the body contains an "Options Prompts" heading
-And the body contains an "Add Options Prompt Preset" toggle whose form posts preset_type "options"
+And the body contains an "Add Options Prompt Preset" control that loads a form with preset_type "options"
 And the body contains one card per seeded Options preset
 And that card offers a "Make Novel default" and a "Make Interactive Fiction default" button (one for each Narrator Mode that the preset allows)
 ```
@@ -527,7 +526,7 @@ A System preset carries an optional Response Length setting (`flexible`, `short`
 Given a fresh app state with editable and default presets of each type
 When the client GET /fragment/prompt-presets/new?type={type} for system, quantifier, impersonate and options
 Then only the System Add form includes a response_length select with flexible selected by default
-When the client GET /fragment/prompt-presets/{id}/edit for a System preset whose text includes "{{response_length}}" and response_length is "moderate", and for a Quantifier preset
+When the client GET /fragment/prompt-presets/{id}/edit for a System preset whose text includes "{{response_length}}" and whose response_length is "moderate", and for a Quantifier preset
 Then the System edit form selects "moderate" in response_length and the Quantifier edit form omits response_length
 When the client GET /fragment/prompt-presets/{id}/view for that System preset and for a Quantifier preset
 Then the System view form displays Response Length and its value, and the Quantifier view form omits it

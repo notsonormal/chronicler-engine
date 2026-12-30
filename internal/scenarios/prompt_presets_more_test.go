@@ -440,6 +440,18 @@ func TestPromptPresetsDialogsShowResponseLengthForSystemOnly(t *testing.T) {
 		t.Errorf("quantifier view form must omit Response Length: %s", quantView)
 	}
 
+	flex := createCustomPreset(t, a, presets.CreateInput{
+		Name: "Sys Flex", Type: "system", OutputFormat: "Length: {{response_length}}",
+	})
+	flexEdit := getHTML(t, a, fmt.Sprintf("/fragment/prompt-presets/%s/edit", flex.ID))
+	if !strings.Contains(flexEdit, `<option value="flexible" selected>`) {
+		t.Errorf("unset system edit form must select flexible: %s", flexEdit)
+	}
+	flexView := getHTML(t, a, fmt.Sprintf("/fragment/prompt-presets/%s/view", flex.ID))
+	if !strings.Contains(flexView, `value="Flexible"`) {
+		t.Errorf("unset system view form must show Flexible: %s", flexView)
+	}
+
 	plain := createCustomPreset(t, a, presets.CreateInput{
 		Name: "Plain Text Length", Type: "system", OutputFormat: "Write plain prose.", ResponseLength: "long",
 	})

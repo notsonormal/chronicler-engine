@@ -26,7 +26,7 @@ async function createGame(page: Page, engine: Engine, worldKey: string, personaK
   return res.headers()["x-game"] ?? "";
 }
 
-/** A wide chain so the map overflows its box and the middle Rooms can centre. */
+/** The map overflows its box so the middle Rooms can centre. */
 function prepareWideChain(dir: string): void {
   const mapPath = join(dir, "worlds/redmist_estate/map.json");
   const map = JSON.parse(readFileSync(mapPath, "utf8"));
@@ -169,7 +169,7 @@ function prepareEmptyColumnMap(dir: string): void {
   writeFileSync(worldPath, JSON.stringify(world));
 }
 
-/** Without a Room to travel from, a highlighted place stays in the line below the map. */
+/** Removing travel_room keeps a highlighted place in the line below the map. */
 function removeTravelRooms(dir: string): void {
   const path = join(dir, "worlds/the_pk_girl/map.json");
   const map = JSON.parse(readFileSync(path, "utf8"));
@@ -1051,11 +1051,11 @@ test("an empty column between Room columns is narrower than a Room", needsLayout
       if (!columns.has(col)) empty.push(col);
     }
     const emptyCount = empty.length;
-    if (emptyCount !== 1) return { emptyCount, gap: 0, emptyWidth: 0, roomWidths: [] };
+    if (emptyCount !== 1) throw new Error(`expected one empty column, got ${emptyCount}`);
     const emptyCol = empty[0];
     const left = columns.get(emptyCol - 1);
     const right = columns.get(emptyCol + 1);
-    if (!left || !right) return { emptyCount, gap: 0, emptyWidth: 0, roomWidths: [] };
+    if (!left || !right) throw new Error(`empty column ${emptyCol} has no occupied neighbours`);
     let adjacent: [number, number] | null = null;
     for (let col = minCol; col < maxCol; col += 1) {
       if (columns.has(col) && columns.has(col + 1)) {
@@ -1063,7 +1063,7 @@ test("an empty column between Room columns is narrower than a Room", needsLayout
         break;
       }
     }
-    if (!adjacent) return { emptyCount, gap: 0, emptyWidth: 0, roomWidths: [] };
+    if (!adjacent) throw new Error("no adjacent occupied columns to measure the gap");
     const a = columns.get(adjacent[0])!;
     const b = columns.get(adjacent[1])!;
     const gap = b.x - (a.x + a.width);

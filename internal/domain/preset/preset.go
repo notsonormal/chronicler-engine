@@ -194,7 +194,6 @@ func (p Preset) Allows(mode world.NarratorMode) bool { return slices.Contains(p.
 
 const responseLengthPlaceholder = "{{response_length}}"
 
-// UsesResponseLength reports whether the preset text renders the Response Length choice.
 func (p Preset) UsesResponseLength() bool {
 	if p.Type != System {
 		return false

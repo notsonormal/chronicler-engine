@@ -187,19 +187,11 @@ func BuildPromptPresetAddForm(kind preset.Type) PromptPresetAddForm {
 }
 
 func BuildPromptPresetEditForm(p preset.Preset) PromptPresetEditForm {
-	selected := p.ResponseLength
-	if selected == "" {
-		selected = preset.LengthFlexible
-	}
+	selected, note := responseLengthState(p)
 	system := p.Type == preset.System
 	var options []ChoiceOption
-	var note string
-	if system {
-		if p.UsesResponseLength() {
-			options = responseLengthOptions(selected)
-		} else {
-			note = responseLengthSetByText
-		}
+	if system && note == "" {
+		options = responseLengthOptions(selected)
 	}
 	return PromptPresetEditForm{
 		ID:                        p.ID,
@@ -220,15 +212,12 @@ func BuildPromptPresetEditForm(p preset.Preset) PromptPresetEditForm {
 }
 
 func BuildPromptPresetViewForm(p preset.Preset) PromptPresetViewForm {
-	selected := p.ResponseLength
-	if selected == "" {
-		selected = preset.LengthFlexible
-	}
+	selected, note := responseLengthState(p)
 	var lengthLabel string
 	if p.Type == preset.System {
 		lengthLabel = selected.Label()
-		if !p.UsesResponseLength() {
-			lengthLabel = responseLengthSetByText
+		if note != "" {
+			lengthLabel = note
 		}
 	}
 	return PromptPresetViewForm{
@@ -252,6 +241,17 @@ func presetTitle(kind preset.Type) string {
 }
 
 const responseLengthSetByText = "Set by the preset text"
+
+func responseLengthState(p preset.Preset) (preset.ResponseLength, string) {
+	selected := p.ResponseLength
+	if selected == "" {
+		selected = preset.LengthFlexible
+	}
+	if p.Type == preset.System && !p.UsesResponseLength() {
+		return selected, responseLengthSetByText
+	}
+	return selected, ""
+}
 
 func responseLengthOptions(selected preset.ResponseLength) []ChoiceOption {
 	return choices(preset.AllResponseLengths, selected, preset.ResponseLength.Label, nil)
@@ -287,7 +287,7 @@ func previewText(p preset.Preset) string {
 	return ""
 }
 
-// truncatedPreview trims trailing punctuation before the ellipsis so the cut does not look complete.
+// Trailing punctuation before the ellipsis would make a cut preview look complete.
 func truncatedPreview(text string) string {
 	const maxPreviewChars = 120
 	text = strings.TrimSpace(strings.ReplaceAll(text, "\n", " "))
