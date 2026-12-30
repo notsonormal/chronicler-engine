@@ -19,9 +19,9 @@ func txGroup() group {
 	return group{
 		Name: "tx",
 		Scenarios: []scenario{
-			{Name: "on_commit_counts_and_reentrant_read", Covers: "S5", Run: testOnCommitCounts},
-			{Name: "on_story_commit_contract", Covers: "S5", Run: testOnStoryCommitContract},
-			{Name: "rollback_on_error_panic_and_missing_game", Covers: "S6", Run: testRollbackAndMissingGame},
+			{Name: "on_commit_counts_and_reentrant_read", Run: testOnCommitCounts},
+			{Name: "on_story_commit_contract", Run: testOnStoryCommitContract},
+			{Name: "rollback_on_error_panic_and_missing_game", Run: testRollbackAndMissingGame},
 		},
 	}
 }

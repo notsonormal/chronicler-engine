@@ -19,8 +19,8 @@ func lockGroup() group {
 	return group{
 		Name: "lock",
 		Scenarios: []scenario{
-			{Name: "flock_exclusive_and_idempotent_close", Covers: "S4", Run: testFlockAndClose},
-			{Name: "concurrent_reads_and_writes", Covers: "S3,S7", Run: testConcurrentReadsWrites},
+			{Name: "flock_exclusive_and_idempotent_close", Run: testFlockAndClose},
+			{Name: "concurrent_reads_and_writes", Run: testConcurrentReadsWrites},
 		},
 	}
 }
