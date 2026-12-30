@@ -139,7 +139,6 @@ func TestGenerationProgressionAndReplaceSessionWaitsForInFlight(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = mgr.Close() })
 
-	// Create visitor session via normal request; fresh engine has generation 0.
 	initRec := httptest.NewRecorder()
 	mgr.ServeHTTP(initRec, httptest.NewRequest(http.MethodGet, "/init", nil))
 	var cookie *http.Cookie
@@ -163,7 +162,6 @@ func TestGenerationProgressionAndReplaceSessionWaitsForInFlight(t *testing.T) {
 		t.Fatalf("initial meta = %+v, want Fresh=true Generation=0", meta)
 	}
 
-	// Commit bumps data version 2 -> 3, so generation becomes 1 and Fresh=false.
 	oldSave.rev.Store(3)
 	oldSave.ver.Store(3)
 	_, meta, release, err = mgr.AcquireSaveSession(httptest.NewRecorder(), saveReq)
@@ -175,7 +173,6 @@ func TestGenerationProgressionAndReplaceSessionWaitsForInFlight(t *testing.T) {
 		t.Fatalf("post-commit meta = %+v, want Fresh=false Generation=1", meta)
 	}
 
-	// Start an in-flight request on the old session.
 	slowDone := make(chan int, 1)
 	go func() {
 		req := httptest.NewRequest(http.MethodGet, "/slow", nil)
@@ -186,8 +183,6 @@ func TestGenerationProgressionAndReplaceSessionWaitsForInFlight(t *testing.T) {
 	}()
 	<-inFlightStarted
 
-	// ReplaceSession with incomingGen=5 succeeds while /slow is still running,
-	// and does not close the old session until /slow finishes.
 	newSave := &fakeSaveSession{serverID: "srv-2"}
 	newSave.rev.Store(0)
 	repReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", nil)
@@ -210,7 +205,6 @@ func TestGenerationProgressionAndReplaceSessionWaitsForInFlight(t *testing.T) {
 		t.Fatal("old session closed before in-flight request finished")
 	}
 
-	// Stale generation (<= 5) is refused with ErrStaleSave.
 	replaced, staleMeta, err := mgr.ReplaceSession(httptest.NewRecorder(), repReq, 5, func(context.Context) (visitors.Session, error) {
 		t.Fatal("builder should not run for stale generation")
 		return visitors.Session{}, nil
@@ -219,7 +213,6 @@ func TestGenerationProgressionAndReplaceSessionWaitsForInFlight(t *testing.T) {
 		t.Fatalf("stale ReplaceSession = (%v, %+v, %v), want ErrStaleSave with gen=5", replaced, staleMeta, err)
 	}
 
-	// Next commit on restored session bumps generation 5 -> 6.
 	newSave.rev.Store(1)
 	newSave.ver.Store(1)
 	_, meta, release, err = mgr.AcquireSaveSession(httptest.NewRecorder(), saveReq)
@@ -404,7 +397,6 @@ func TestForgetSessionClosesEngineClearsCookieAndSkipsUnknown(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = mgr.Close() })
 
-	// Forget without cookie does not spawn an engine, but clears cookie.
 	noCookieRec := httptest.NewRecorder()
 	noCookieReq := httptest.NewRequest(http.MethodPost, "/browser-save/forget", nil)
 	noCookieReq.Header.Set("X-Forwarded-Proto", "https")
@@ -422,7 +414,6 @@ func TestForgetSessionClosesEngineClearsCookieAndSkipsUnknown(t *testing.T) {
 		t.Fatalf("unexpected cleared cookie: %+v", cleared)
 	}
 
-	// Create visitor, then forget it.
 	initRec := httptest.NewRecorder()
 	mgr.ServeHTTP(initRec, httptest.NewRequest(http.MethodGet, "/", nil))
 	cookie := initRec.Result().Cookies()[0]
@@ -468,7 +459,6 @@ func TestReplaceSessionExistingVisitorSucceedsAtCapacity(t *testing.T) {
 	}
 	cookie := initRec.Result().Cookies()[0]
 
-	// New visitor without cookie is rejected with ErrAtCapacity.
 	newReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", nil)
 	if _, _, err := mgr.ReplaceSession(httptest.NewRecorder(), newReq, 3, func(context.Context) (visitors.Session, error) {
 		t.Fatal("builder should not run when at capacity for new visitor")
@@ -477,7 +467,6 @@ func TestReplaceSessionExistingVisitorSucceedsAtCapacity(t *testing.T) {
 		t.Fatalf("new visitor ReplaceSession = %v, want ErrAtCapacity", err)
 	}
 
-	// Existing visitor replaces its own slot even when ActiveCount() == MaxVisitors.
 	repReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", nil)
 	repReq.AddCookie(cookie)
 	replaced, meta, err := mgr.ReplaceSession(httptest.NewRecorder(), repReq, 3, func(context.Context) (visitors.Session, error) {

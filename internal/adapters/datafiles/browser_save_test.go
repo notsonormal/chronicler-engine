@@ -431,21 +431,18 @@ func TestBrowserSaveImageCodecAndValidation(t *testing.T) {
 		t.Fatalf("image round-trip mismatch: got %+v, want %+v", decoded, img)
 	}
 
-	// Tampered payload fails hash check.
 	tampered := bytes.Clone(encoded)
 	tampered[len(tampered)-1] ^= 0xff
 	if _, err := datafiles.DecodeBrowserSaveImage(img.Hash, tampered); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("tampered image err = %v, want ErrInvalidInput", err)
 	}
 
-	// Bad header fails.
 	badMagic := bytes.Clone(encoded)
 	badMagic[0] = 'X'
 	if _, err := datafiles.DecodeBrowserSaveImage(img.Hash, badMagic); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("bad magic err = %v, want ErrInvalidInput", err)
 	}
 
-	// Wrong expected hash fails.
 	if _, err := datafiles.DecodeBrowserSaveImage(strings.Repeat("0", 64), encoded); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("wrong hash err = %v, want ErrInvalidInput", err)
 	}
@@ -503,7 +500,6 @@ func TestBrowserSaveRejectsUnsupportedVersionsUnknownFieldsAndBrokenRefs(t *test
 		t.Fatalf("future game schema: got %v, want ErrInvalidInput", err)
 	}
 
-	// Broken rewrite chat reference to nonexistent swipe.
 	badChatGame := datafiles.BrowserSaveGame{
 		Game: story.Game{
 			ID: 1, WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1",
@@ -531,7 +527,6 @@ func TestBrowserSaveRejectsUnsupportedVersionsUnknownFieldsAndBrokenRefs(t *test
 func TestBrowserSaveDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 	t.Parallel()
 
-	// Empty TookPart / Others in JSON decode as nil slices (not []string{}).
 	gameWithEmptyMem, err := datafiles.EncodeBrowserSaveGame(datafiles.BrowserSaveGame{
 		Game: story.Game{
 			ID: 1, WorldKey: "alpha", PersonaKey: "pers_a", Name: "g1", DisplayName: "G1",
@@ -561,7 +556,6 @@ func TestBrowserSaveDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 			decMemGame.Memories[0].TookPart, decMemGame.Memories[0].Others)
 	}
 
-	// Invalid World key, empty World name, invalid World mode, invalid Trigger, invalid Character/Persona.
 	for name, st := range map[string]datafiles.BrowserSaveState{
 		"bad_world_key": {
 			Worlds: []world.World{{WorldMeta: world.WorldMeta{Key: "../bad", Name: "Bad"}}},
@@ -600,7 +594,6 @@ func TestBrowserSaveDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 		}
 	}
 
-	// Invalid Game settings enums and dangling MessageID references.
 	baseGame := func() datafiles.BrowserSaveGame {
 		return datafiles.BrowserSaveGame{
 			Game: story.Game{

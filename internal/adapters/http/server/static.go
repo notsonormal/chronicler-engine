@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/browsersave"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 )
@@ -72,6 +73,7 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 	})
 
 	appRoutes := newAppRouteMatcher(Routes())
+	browserSaveRoutes := newBrowserSaveRouteMatcher(browsersave.Routes())
 	handleStatic := s.observeRequests(httpkit.RefuseCrossSite(staticHandler))
 	var handleBrowserSave http.Handler
 	if deps.BrowserSave != nil {
@@ -82,9 +84,11 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 			handleStatic.ServeHTTP(w, r)
 			return
 		}
-		if handleBrowserSave != nil && strings.HasPrefix(r.URL.Path, "/browser-save/") {
-			handleBrowserSave.ServeHTTP(w, r)
-			return
+		if handleBrowserSave != nil {
+			if _, pattern := browserSaveRoutes.Handler(r); pattern != "" {
+				handleBrowserSave.ServeHTTP(w, r)
+				return
+			}
 		}
 		if _, pattern := appRoutes.Handler(r); pattern == "" {
 			notFound(w, r)
@@ -96,6 +100,15 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 		}
 		notFound(w, r)
 	})
+}
+
+func newBrowserSaveRouteMatcher(routes []browsersave.Route) *http.ServeMux {
+	routeMatcher := http.NewServeMux()
+	nop := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
+	for _, r := range routes {
+		routeMatcher.Handle(r.Pattern, nop)
+	}
+	return routeMatcher
 }
 
 func newAppRouteMatcher(routes []RouteInfo) *http.ServeMux {

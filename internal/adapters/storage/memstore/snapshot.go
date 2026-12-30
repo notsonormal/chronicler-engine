@@ -48,7 +48,6 @@ type GameSnapshot struct {
 	PlayerChanges []story.PlayerChange
 }
 
-// Snapshot captures a visitor store's delta over ShippedCache without LLM messages.
 type Snapshot struct {
 	HasActive   bool
 	ActiveID    ident.GameID

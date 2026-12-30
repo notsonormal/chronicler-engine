@@ -51,7 +51,7 @@ function askTimeoutMs() {
   return value > 0 ? value : DEFAULT_ASK_TIMEOUT_MS;
 }
 
-// A hung ask stalls the queue, while a large screen on a slow connection outlasts the limit, so each arriving chunk resets it.
+// A hung ask stalls askChain; a large screen on a slow connection outlasts a single total timeout.
 async function readGoodAnswer(label, send) {
   let answer;
   try {
@@ -153,7 +153,6 @@ function partQuery(parts) {
     : "";
 }
 
-// Server templates emit initial view-state attributes for new elements; data-keep preserves player changes across morphs.
 Idiomorph.defaults.callbacks.beforeAttributeUpdated = function (
   attributeName,
   node,
@@ -228,7 +227,6 @@ Idiomorph.defaults.callbacks.beforeNodeRemoved = function (node) {
 const SCREEN_FOCUSABLE =
   "input:not([type=hidden]), select, textarea, button, a[href], [tabindex]";
 
-// Morph keeps a row with an id or a `data-id` by identity.
 function rowOfFocused(focused, part) {
   let node = focused.parentElement;
   while (node && node !== part) {
@@ -288,8 +286,7 @@ function screenShows(stamp) {
   return have.server === want.server && have.revision >= want.revision;
 }
 
-// Server IDs change on restart and old revisions mean nothing to the new server;
-// a load started before the wait may still carry the pre-restart server.
+// An in-flight load started before the wait can still carry the pre-restart server ID.
 let loadsStarted = 0;
 const screenWaiters = [];
 
@@ -524,12 +521,34 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   }
 }
 
-function browserSaveRequest(url, options) {
-  return fetch(url, { cache: "no-store", ...(options || {}) });
-}
+const browserSaveClient = {
+  manifest() {
+    return fetch("/browser-save/manifest", { cache: "no-store" });
+  },
+  state() {
+    return fetch("/browser-save/state", { cache: "no-store" });
+  },
+  game(id) {
+    return fetch("/browser-save/game?id=" + encodeURIComponent(id), { cache: "no-store" });
+  },
+  image(hash) {
+    return fetch("/browser-save/image?hash=" + encodeURIComponent(hash), { cache: "no-store" });
+  },
+  restore(body, headers) {
+    return fetch("/browser-save/restore", {
+      method: "POST",
+      cache: "no-store",
+      headers: headers,
+      body: body,
+    });
+  },
+  forget() {
+    return fetch("/browser-save/forget", { method: "POST", cache: "no-store" });
+  },
+};
 
 if (typeof setBrowserSaveTransport === "function") {
-  setBrowserSaveTransport(browserSaveRequest);
+  setBrowserSaveTransport(browserSaveClient);
 }
 
 async function runAsk() {
@@ -545,7 +564,7 @@ async function runAsk() {
     return;
   }
   if (stamp.browser_storage && typeof beforeBrowserScreenLoad === "function") {
-    const pre = await beforeBrowserScreenLoad(stamp, browserSaveRequest);
+    const pre = await beforeBrowserScreenLoad(stamp, browserSaveClient);
     if (pre && pre.server) {
       stamp.server = pre.server;
       if (typeof pre.revision === "number") stamp.revision = pre.revision;
@@ -557,13 +576,13 @@ async function runAsk() {
   if (stamp.server + ":" + stamp.revision === screenRoot.dataset.revision) {
     clearScreenError();
     if (stamp.browser_storage && typeof afterBrowserScreenChange === "function") {
-      await afterBrowserScreenChange(stamp, browserSaveRequest);
+      await afterBrowserScreenChange(stamp, browserSaveClient);
     }
     return;
   }
   await loadScreen();
   if (stamp.browser_storage && typeof afterBrowserScreenChange === "function") {
-    await afterBrowserScreenChange(stamp, browserSaveRequest);
+    await afterBrowserScreenChange(stamp, browserSaveClient);
   }
 }
 
@@ -668,7 +687,6 @@ function leaveSection(section) {
   fireScreenEvent("screen:cleared", { parts: cleared });
 }
 
-// Acts on this tab's Game across tabs, and pins a draft to the Game shown when editing began.
 function draftOfRequest(element) {
   return element.closest("[data-draft-game]");
 }

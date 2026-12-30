@@ -114,9 +114,9 @@ func fetchFullBrowserSave(t *testing.T, c *http.Client, base string) fetchedBrow
 
 	games := make(map[string][]byte, len(m.Games))
 	for id, wantHash := range m.Games {
-		gs, ghdr, gBytes := getBytesWithClient(t, c, base+"/browser-save/games/"+id)
+		gs, ghdr, gBytes := getBytesWithClient(t, c, base+"/browser-save/game?id="+id)
 		if gs != http.StatusOK {
-			t.Fatalf("GET /browser-save/games/%s = %d", id, gs)
+			t.Fatalf("GET /browser-save/game?id=%s = %d", id, gs)
 		}
 		if got := ghdr.Get("X-Browser-Save-Hash"); got != wantHash {
 			t.Fatalf("game %s X-Browser-Save-Hash = %q, want %q", id, got, wantHash)
@@ -129,9 +129,9 @@ func fetchFullBrowserSave(t *testing.T, c *http.Client, base string) fetchedBrow
 
 	images := make(map[string][]byte, len(m.Images))
 	for _, hash := range m.Images {
-		is, ihdr, iBytes := getBytesWithClient(t, c, base+"/browser-save/images/"+hash)
+		is, ihdr, iBytes := getBytesWithClient(t, c, base+"/browser-save/image?hash="+hash)
 		if is != http.StatusOK {
-			t.Fatalf("GET /browser-save/images/%s = %d", hash, is)
+			t.Fatalf("GET /browser-save/image?hash=%s = %d", hash, is)
 		}
 		if got := ihdr.Get("X-Browser-Save-Hash"); got != hash {
 			t.Fatalf("image %s X-Browser-Save-Hash = %q, want %q", hash, got, hash)
@@ -208,7 +208,6 @@ func TestBrowserSaveManifestAndDeltaFetching(t *testing.T) {
 	base := "http://" + servingAddr.FindStringSubmatch(startEngine(t, cfg))[1]
 	c := newBrowserTestClient(t)
 
-	// Fresh manifest before any visitor action reports fresh=true, generation=0.
 	freshManifest, hdr := getManifestWithClient(t, c, base)
 	if hdr.Get("Cache-Control") != "no-store" {
 		t.Fatalf("manifest Cache-Control = %q, want no-store", hdr.Get("Cache-Control"))
@@ -217,7 +216,6 @@ func TestBrowserSaveManifestAndDeltaFetching(t *testing.T) {
 		t.Fatalf("unexpected fresh manifest: %+v", freshManifest)
 	}
 
-	// Play an Action, create a custom World, and upload a PNG portrait.
 	if status, body := httpPostFormWithClient(t, c, base+"/action", url.Values{"command": {"step inside"}}); status != http.StatusOK {
 		t.Fatalf("POST /action = (%d, %s)", status, body)
 	}
@@ -261,21 +259,19 @@ func TestBrowserSaveManifestAndDeltaFetching(t *testing.T) {
 		t.Fatalf("image hash = %q, want %q", save.manifest.Images[0], imgHash)
 	}
 
-	// Verify state and game response headers.
 	stStatus, stHdr, _ := getBytesWithClient(t, c, base+"/browser-save/state")
 	if stStatus != http.StatusOK || stHdr.Get("Cache-Control") != "no-store" || stHdr.Get("X-Browser-Save-Generation") != strconv.FormatUint(save.manifest.Generation, 10) {
 		t.Fatalf("state headers = %v (status %d)", stHdr, stStatus)
 	}
-	gStatus, gHdr, _ := getBytesWithClient(t, c, base+"/browser-save/games/1")
+	gStatus, gHdr, _ := getBytesWithClient(t, c, base+"/browser-save/game?id=1")
 	if gStatus != http.StatusOK || gHdr.Get("Cache-Control") != "no-store" || gHdr.Get("X-Browser-Save-Generation") != strconv.FormatUint(save.manifest.Generation, 10) {
 		t.Fatalf("game headers = %v (status %d)", gHdr, gStatus)
 	}
 
-	// Missing game and missing image return 404.
-	if code, _, _ := getBytesWithClient(t, c, base+"/browser-save/games/99999"); code != http.StatusNotFound {
+	if code, _, _ := getBytesWithClient(t, c, base+"/browser-save/game?id=99999"); code != http.StatusNotFound {
 		t.Fatalf("missing game = %d, want 404", code)
 	}
-	if code, _, _ := getBytesWithClient(t, c, base+"/browser-save/images/missing"); code != http.StatusNotFound {
+	if code, _, _ := getBytesWithClient(t, c, base+"/browser-save/image?hash=missing"); code != http.StatusNotFound {
 		t.Fatalf("missing image = %d, want 404", code)
 	}
 }
@@ -319,7 +315,6 @@ func TestBrowserSaveRestorePreservesIDsPromptParityAndConnectionAPIKey(t *testin
 	baseA := "http://" + servingAddr.FindStringSubmatch(startEngine(t, cfgA))[1]
 	clientA := newBrowserTestClient(t)
 
-	// Add visitor Connection with an API key and assign it to Narrator.
 	const secretKey = "sk-visitor-restore-secret"
 	if status, body := httpPostFormWithClient(t, clientA, baseA+"/connections/add", url.Values{
 		"conn_name":     {"Visitor LLM"},
@@ -334,7 +329,6 @@ func TestBrowserSaveRestorePreservesIDsPromptParityAndConnectionAPIKey(t *testin
 	if strings.Contains(settingsHTML, secretKey) {
 		t.Fatal("settings HTML leaked visitor API key")
 	}
-	// Extract the newly created connection ID from the edit button id="connection-edit-open-<id>".
 	const prefix = `id="connection-edit-open-`
 	idx := strings.LastIndex(settingsHTML, prefix)
 	if idx < 0 {
@@ -349,7 +343,6 @@ func TestBrowserSaveRestorePreservesIDsPromptParityAndConnectionAPIKey(t *testin
 		t.Fatalf("set-narrator = (%d, %s)", status, body)
 	}
 
-	// Play first Action, create a second Game, and upload a portrait on server A.
 	if status, body := httpPostFormWithClient(t, clientA, baseA+"/action", url.Values{"command": {"step into the foyer"}}); status != http.StatusOK {
 		t.Fatalf("POST /action 1 = (%d, %s)", status, body)
 	}
@@ -365,18 +358,15 @@ func TestBrowserSaveRestorePreservesIDsPromptParityAndConnectionAPIKey(t *testin
 		t.Fatalf("POST /games = (%d, %s)", status, body)
 	}
 
-	// Switch back to Game 1 so both active Game pointer and multiple Games are tested.
 	if status, body := httpPostFormWithClient(t, clientA, baseA+"/games/1/switch", url.Values{}); status != http.StatusOK {
 		t.Fatalf("POST /games/1/switch = (%d, %s)", status, body)
 	}
 
-	// Capture browser save BEFORE the comparison Action.
 	save := fetchFullBrowserSave(t, clientA, baseA)
 	if len(save.games) != 2 {
 		t.Fatalf("expected 2 saved games in snapshot, got %d", len(save.games))
 	}
 
-	// Send the comparison Action on non-restarted server A.
 	if status, body := httpPostFormWithClient(t, clientA, baseA+"/action", url.Values{"command": {"inspect the chandelier"}}); status != http.StatusOK {
 		t.Fatalf("POST /action compare A = (%d, %s)", status, body)
 	}
@@ -387,7 +377,6 @@ func TestBrowserSaveRestorePreservesIDsPromptParityAndConnectionAPIKey(t *testin
 	wantReq := (*llmCalls)[wantCallCount-1]
 	llmMu.Unlock()
 
-	// Start a brand-new server B and restore the snapshot into it.
 	sigB := newStepSignal()
 	cfgB := bootstrap.Config{
 		Addr:        "127.0.0.1:0",
@@ -415,13 +404,11 @@ func TestBrowserSaveRestorePreservesIDsPromptParityAndConnectionAPIKey(t *testin
 		t.Fatalf("restored generation = %d, want %d", restoreResp.Generation, save.manifest.Generation)
 	}
 
-	// Manifest after restore reports fresh=false and same generation.
 	mB, _ := getManifestWithClient(t, clientB, baseB)
 	if mB.Fresh || mB.Generation != save.manifest.Generation {
 		t.Fatalf("post-restore manifest = %+v, want fresh=false gen=%d", mB, save.manifest.Generation)
 	}
 
-	// Send the identical comparison Action on restored server B and compare assembled LLM prompt bytes!
 	if status, body := httpPostFormWithClient(t, clientB, baseB+"/action", url.Values{"command": {"inspect the chandelier"}}); status != http.StatusOK {
 		t.Fatalf("POST /action compare B = (%d, %s)", status, body)
 	}
@@ -442,7 +429,6 @@ func TestBrowserSaveRestorePreservesIDsPromptParityAndConnectionAPIKey(t *testin
 		t.Fatalf("next-Action prompt mismatch after restore:\ngot:  %s\nwant: %s", gotReq.body, wantReq.body)
 	}
 
-	// Verify API key is never echoed on Settings HTML, Connection form, /screen, or Game export.
 	screenB := httpGetWithClient(t, clientB, baseB+"/screen?parts=settings,games,story-log")
 	editFormB := httpGetWithClient(t, clientB, baseB+"/fragment/connections/"+connID+"/edit")
 	_, _, exportZipB := getBytesWithClient(t, clientB, baseB+"/games/1/export")
@@ -474,7 +460,6 @@ func TestBrowserSaveStaleGenerationReturns409AndKeepsEngineIntact(t *testing.T) 
 	base := "http://" + servingAddr.FindStringSubmatch(startEngine(t, cfg))[1]
 	c := newBrowserTestClient(t)
 
-	// Advance to generation 1, take snapshot, then advance further.
 	if status, _ := httpPostFormWithClient(t, c, base+"/action", url.Values{"command": {"step one"}}); status != http.StatusOK {
 		t.Fatalf("action 1 = %d", status)
 	}
@@ -490,7 +475,6 @@ func TestBrowserSaveStaleGenerationReturns409AndKeepsEngineIntact(t *testing.T) 
 		t.Fatalf("newer gen %d <= older gen %d", newerManifest.Generation, olderSave.manifest.Generation)
 	}
 
-	// Sending olderSave.Generation must return 409 Conflict with newer server/revision/generation.
 	code, body := postRestoreMultipart(t, c, base, strconv.FormatUint(olderSave.manifest.Generation, 10), olderSave.state, olderSave.games, olderSave.images)
 	if code != http.StatusConflict {
 		t.Fatalf("stale restore status = %d, want 409: %s", code, body)
@@ -507,14 +491,12 @@ func TestBrowserSaveStaleGenerationReturns409AndKeepsEngineIntact(t *testing.T) 
 		t.Fatalf("409 response = %+v, want server=%s gen=%d", conflict, newerManifest.Server, newerManifest.Generation)
 	}
 
-	// Also equal generation must return 409.
 	curSave := fetchFullBrowserSave(t, c, base)
 	codeEq, _ := postRestoreMultipart(t, c, base, strconv.FormatUint(curSave.manifest.Generation, 10), curSave.state, curSave.games, curSave.images)
 	if codeEq != http.StatusConflict {
 		t.Fatalf("equal generation restore status = %d, want 409", codeEq)
 	}
 
-	// Existing story remains intact.
 	storyHTML := httpGetWithClient(t, c, base+"/screen?parts=story-log")
 	if !strings.Contains(storyHTML, "step two") {
 		t.Fatalf("newer story lost after refused stale restore")
@@ -540,7 +522,6 @@ func TestBrowserSaveRejectsUnsupportedVersionsAndTamperedParts(t *testing.T) {
 	}
 	waitHTTPIdleWithClient(t, c, base, sig)
 
-	// Upload an image so we can also test tampered image bytes on restore.
 	pngBytes := []byte("\x89PNG\r\n\x1a\nbrowser-save-tamper-portrait")
 	var mp bytes.Buffer
 	mw := multipart.NewWriter(&mp)
@@ -561,7 +542,6 @@ func TestBrowserSaveRejectsUnsupportedVersionsAndTamperedParts(t *testing.T) {
 	save := fetchFullBrowserSave(t, c, base)
 	nextGen := strconv.FormatUint(save.manifest.Generation+1, 10)
 
-	// Unsupported future schema_version in state.
 	var stateMap map[string]any
 	_ = json.Unmarshal(save.state, &stateMap)
 	stateMap["schema_version"] = 99
@@ -570,7 +550,6 @@ func TestBrowserSaveRejectsUnsupportedVersionsAndTamperedParts(t *testing.T) {
 		t.Fatalf("future state schema = %d (%s), want 400", code, body)
 	}
 
-	// Tampered state JSON (unknown field).
 	_ = json.Unmarshal(save.state, &stateMap)
 	stateMap["tampered"] = true
 	tamperedState, _ := json.Marshal(stateMap)
@@ -578,13 +557,11 @@ func TestBrowserSaveRejectsUnsupportedVersionsAndTamperedParts(t *testing.T) {
 		t.Fatalf("tampered state = %d (%s), want 400", code, body)
 	}
 
-	// Tampered game JSON.
 	badGames := map[string][]byte{"1": []byte("{corrupt")}
 	if code, body := postRestoreMultipart(t, c, base, nextGen, save.state, badGames, save.images); code != http.StatusBadRequest {
 		t.Fatalf("tampered game = %d (%s), want 400", code, body)
 	}
 
-	// Tampered image bytes.
 	imgHash := sha256Hex(pngBytes)
 	badImages := map[string][]byte{imgHash: append([]byte(nil), save.images[imgHash]...)}
 	badImages[imgHash][len(badImages[imgHash])-1] ^= 0xff
@@ -592,7 +569,6 @@ func TestBrowserSaveRejectsUnsupportedVersionsAndTamperedParts(t *testing.T) {
 		t.Fatalf("tampered image = %d (%s), want 400", code, body)
 	}
 
-	// Hand-edited save with invalid World key/name.
 	_ = json.Unmarshal(save.state, &stateMap)
 	stateMap["worlds"] = []map[string]any{{
 		"meta": map[string]any{"key": "../bad", "name": ""},
@@ -607,7 +583,6 @@ func TestBrowserSaveRejectsUnsupportedVersionsAndTamperedParts(t *testing.T) {
 		t.Fatalf("invalid world = %d (%s), want 400", code, body)
 	}
 
-	// Hand-edited save with invalid Game preset.
 	var gameMap map[string]any
 	_ = json.Unmarshal(save.games["1"], &gameMap)
 	settingsMap, ok := gameMap["settings"].(map[string]any)
@@ -624,7 +599,6 @@ func TestBrowserSaveRejectsUnsupportedVersionsAndTamperedParts(t *testing.T) {
 		t.Fatalf("invalid preset = %d (%s), want 400", code, body)
 	}
 
-	// Hand-edited save with dangling MemoryEntry.FirstMessageID.
 	_ = json.Unmarshal(save.games["1"], &gameMap)
 	gameMap["memories"] = []map[string]any{{
 		"id":                 1,
@@ -644,7 +618,6 @@ func TestBrowserSaveRejectsUnsupportedVersionsAndTamperedParts(t *testing.T) {
 		t.Fatalf("dangling memory first_message_id = %d (%s), want 400", code, body)
 	}
 
-	// Hand-edited save with dangling HistoryCutRecord.FirstLeftMessageID.
 	_ = json.Unmarshal(save.games["1"], &gameMap)
 	gameMap["history_cuts"] = []map[string]any{{
 		"id":                    1,
@@ -659,7 +632,6 @@ func TestBrowserSaveRejectsUnsupportedVersionsAndTamperedParts(t *testing.T) {
 		t.Fatalf("dangling history cut first_left_message_id = %d (%s), want 400", code, body)
 	}
 
-	// Existing engine untouched.
 	storyHTML := httpGetWithClient(t, c, base+"/screen?parts=story-log")
 	if !strings.Contains(storyHTML, "unique marker line") {
 		t.Fatalf("existing story damaged after invalid restore")
@@ -688,13 +660,11 @@ func TestBrowserSaveOversizedRestoreReturns413(t *testing.T) {
 	save := fetchFullBrowserSave(t, c, base)
 	nextGen := strconv.FormatUint(save.manifest.Generation+1, 10)
 
-	// Multipart body exceeding maxBytes + overhead returns 413.
 	oversizedState := bytes.Repeat([]byte("a"), 512*1024)
 	if code, body := postRestoreMultipart(t, c, base, nextGen, oversizedState, save.games, save.images); code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversized multipart = %d (%s), want 413", code, body)
 	}
 
-	// Valid multipart restore within multipart bodyCap whose decoded store exceeds MaxBytes returns 413.
 	bigPNG := append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte("p"), 160*1024)...)
 	bigImgHash := sha256Hex(bigPNG)
 	bigImgEnc, err := datafiles.EncodeBrowserSaveImage(world.Image{
@@ -722,7 +692,6 @@ func TestBrowserSaveOversizedRestoreReturns413(t *testing.T) {
 		t.Fatalf("valid restore over MaxBytes = %d (%s), want 413", code, body)
 	}
 
-	// Existing engine continues working.
 	storyHTML := httpGetWithClient(t, c, base+"/screen?parts=story-log")
 	if !strings.Contains(storyHTML, "keep safe") {
 		t.Fatalf("existing story damaged after 413 restore")
@@ -744,7 +713,6 @@ func TestBrowserSaveForgetWipesServerEngineAndClearsCookie(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = app.Close() })
 
-	// Forget with no cookie returns 200 {"ok":true}, clears cookie, and leaves ActiveVisitors == 0.
 	noCookieRec := httptest.NewRecorder()
 	app.Handler.ServeHTTP(noCookieRec, httptest.NewRequest(http.MethodPost, "/browser-save/forget", nil))
 	if noCookieRec.Code != http.StatusOK || !strings.Contains(noCookieRec.Body.String(), `"ok":true`) {
@@ -763,7 +731,6 @@ func TestBrowserSaveForgetWipesServerEngineAndClearsCookie(t *testing.T) {
 		t.Fatalf("expected cleared cookie for no-cookie forget, got %+v", noCookieCleared)
 	}
 
-	// Forget with unknown cookie returns 200 {"ok":true}, clears cookie, and leaves ActiveVisitors == 0.
 	unknownReq := httptest.NewRequest(http.MethodPost, "/browser-save/forget", nil)
 	unknownReq.AddCookie(&http.Cookie{Name: visitors.VisitorCookieName, Value: "unknown-visitor-token"})
 	unknownRec := httptest.NewRecorder()
@@ -784,7 +751,6 @@ func TestBrowserSaveForgetWipesServerEngineAndClearsCookie(t *testing.T) {
 		t.Fatalf("expected cleared cookie for unknown-cookie forget, got %+v", unknownCleared)
 	}
 
-	// Create visitor session via GET /.
 	initRec := httptest.NewRecorder()
 	app.Handler.ServeHTTP(initRec, httptest.NewRequest(http.MethodGet, "/", nil))
 	if initRec.Code != http.StatusOK {
@@ -801,7 +767,6 @@ func TestBrowserSaveForgetWipesServerEngineAndClearsCookie(t *testing.T) {
 	}
 	srvBefore := jsonChangesServer(t, app.Handler, visitorCookie)
 
-	// Forget wipes server session and sets Max-Age=-1 cookie.
 	forgetReq := httptest.NewRequest(http.MethodPost, "/browser-save/forget", nil)
 	forgetReq.AddCookie(visitorCookie)
 	forgetRec := httptest.NewRecorder()
@@ -819,7 +784,6 @@ func TestBrowserSaveForgetWipesServerEngineAndClearsCookie(t *testing.T) {
 		t.Fatalf("expected cleared visitor cookie with MaxAge=-1, got %+v", cleared)
 	}
 
-	// Old cookie now starts a brand-new server session with a different server ID.
 	srvAfter := jsonChangesServer(t, app.Handler, visitorCookie)
 	if srvAfter == srvBefore {
 		t.Fatalf("server ID did not change after forget: %q", srvAfter)
@@ -851,7 +815,6 @@ func TestSQLiteHidesBrowserSaveRoutesAndBrowserModeExposesFlagsAndUI(t *testing.
 	t.Parallel()
 	dataDir := mockData(t)
 
-	// SQLite mode.
 	sqlCfg := config(t)
 	sqlCfg.DataDirs = []string{dataDir}
 	sqlApp, err := bootstrap.Build(context.Background(), sqlCfg)
@@ -890,7 +853,6 @@ func TestSQLiteHidesBrowserSaveRoutesAndBrowserModeExposesFlagsAndUI(t *testing.
 		t.Fatalf("SQLite connection form unexpectedly included browser key note")
 	}
 
-	// Browser storage mode.
 	brCfg := bootstrap.Config{
 		Addr:        "127.0.0.1:0",
 		StorageMode: bootstrap.StorageBrowser,

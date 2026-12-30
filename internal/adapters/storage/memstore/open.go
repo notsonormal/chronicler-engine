@@ -92,7 +92,6 @@ type memStore struct {
 	onStoryCommit func()
 	maxBytes      int64
 
-	// Shared read-only from ShippedCache; never mutated.
 	shippedWorlds   map[ident.WorldKey]world.World
 	shippedChars    map[ident.WorldKey]map[ident.CharacterID]world.Character
 	shippedPersonas map[ident.PersonaKey]world.Persona

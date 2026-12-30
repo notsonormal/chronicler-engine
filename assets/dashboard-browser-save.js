@@ -543,10 +543,10 @@ async function existingImageSet(db, hashes) {
   return present;
 }
 
-async function fetchBinaryPart(send, url, expectedGeneration) {
-  const res = await send(url, { method: "GET", cache: "no-store" });
+async function fetchBinaryPart(requestFn, label, expectedGeneration) {
+  const res = await requestFn();
   if (!res.ok) {
-    const err = new Error("GET " + url + " answered " + res.status);
+    const err = new Error("GET " + label + " answered " + res.status);
     err.status = res.status;
     throw err;
   }
@@ -593,20 +593,34 @@ async function syncFromManifest(send, db, manifest, currentMeta, options) {
 
   let statePart = null;
   if (needState) {
-    statePart = await fetchBinaryPart(send, "/browser-save/state", manifest.generation);
+    statePart = await fetchBinaryPart(
+      function () {
+        return send.state();
+      },
+      "/browser-save/state",
+      manifest.generation,
+    );
   }
   const fetchedGames = [];
   for (const [id, hash] of changedGames) {
     const part = await fetchBinaryPart(
-      send,
-      "/browser-save/games/" + encodeURIComponent(id),
+      function () {
+        return send.game(id);
+      },
+      "/browser-save/game?id=" + encodeURIComponent(id),
       manifest.generation,
     );
     fetchedGames.push({ id: id, hash: hash, payload: part.bytes });
   }
   const fetchedImages = [];
   for (const hash of missingImages) {
-    const part = await fetchBinaryPart(send, "/browser-save/images/" + encodeURIComponent(hash), null);
+    const part = await fetchBinaryPart(
+      function () {
+        return send.image(hash);
+      },
+      "/browser-save/image?hash=" + encodeURIComponent(hash),
+      null,
+    );
     fetchedImages.push({ hash: hash, payload: part.bytes });
   }
 
@@ -761,7 +775,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
 
     let manifestRes;
     try {
-      manifestRes = await send("/browser-save/manifest", { method: "GET", cache: "no-store" });
+      manifestRes = await send.manifest();
     } catch (e) {
       return { restored: false };
     }
@@ -803,13 +817,8 @@ async function beforeBrowserScreenLoad(stamp, send) {
       const form = buildRestoreFormData(meta, payload);
       let restoreRes;
       try {
-        restoreRes = await send("/browser-save/restore", {
-          method: "POST",
-          headers: {
-            "X-Browser-Save-Generation": String(meta.generation),
-          },
-          body: form,
-          cache: "no-store",
+        restoreRes = await send.restore(form, {
+          "X-Browser-Save-Generation": String(meta.generation),
         });
       } catch (e) {
         return { restored: false };
@@ -850,7 +859,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
         });
         let latestManifest = manifest;
         try {
-          const freshRes = await send("/browser-save/manifest", { method: "GET", cache: "no-store" });
+          const freshRes = await send.manifest();
           if (freshRes.ok) latestManifest = await freshRes.json();
           await syncFromManifest(send, db, latestManifest, meta, { force: true });
         } catch (error) {
@@ -946,7 +955,7 @@ async function afterBrowserScreenChange(stamp, send) {
 
     let manifestRes;
     try {
-      manifestRes = await send("/browser-save/manifest", { method: "GET", cache: "no-store" });
+      manifestRes = await send.manifest();
     } catch (e) {
       return;
     }
@@ -994,10 +1003,7 @@ async function forgetEverythingNow(confirmBtn) {
   await withBrowserSaveLock(async function () {
     if (browserSaveTransport) {
       try {
-        await browserSaveTransport("/browser-save/forget", {
-          method: "POST",
-          cache: "no-store",
-        });
+        await browserSaveTransport.forget();
       } catch (e) {
       }
     }

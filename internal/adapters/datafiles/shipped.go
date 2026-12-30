@@ -65,16 +65,15 @@ type lorebookDTO struct {
 }
 
 type objectiveDTO struct {
-	Key       ident.ObjectiveKey `json:"key"`
-	Name      string             `json:"name"`
-	Direction string             `json:"direction"`
-	DoneWhen  string             `json:"done_when,omitempty"`
-	DoneBy    ident.TriggerKey   `json:"done_by,omitempty"`
-	Place     string             `json:"place,omitempty"`
-	// Shows, Needs and Material are optional.
-	Shows    []ident.RoomID       `json:"shows,omitempty"`
-	Needs    []ident.ObjectiveKey `json:"needs"`
-	Material []ident.LoreKey      `json:"material"`
+	Key       ident.ObjectiveKey   `json:"key"`
+	Name      string               `json:"name"`
+	Direction string               `json:"direction"`
+	DoneWhen  string               `json:"done_when,omitempty"`
+	DoneBy    ident.TriggerKey     `json:"done_by,omitempty"`
+	Place     string               `json:"place,omitempty"`
+	Shows     []ident.RoomID       `json:"shows,omitempty"`
+	Needs     []ident.ObjectiveKey `json:"needs"`
+	Material  []ident.LoreKey      `json:"material"`
 }
 
 type ShippedSource struct {
@@ -86,7 +85,6 @@ func LoadShipped(fsys fs.FS) (ports.Shipped, error) {
 	return LoadShippedSources([]ShippedSource{{FS: fsys}})
 }
 
-// Duplicate World keys, Persona keys, Preset IDs, or settings.json files across folders fail naming both paths.
 func LoadShippedDirs(dirs []string) (ports.Shipped, error) {
 	if len(dirs) == 0 {
 		return ports.Shipped{}, errors.New("at least one data folder is required")

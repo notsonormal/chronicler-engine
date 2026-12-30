@@ -38,7 +38,6 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 	})
 	testmem.WantOK(t, "OpenSnapshotStore", err)
 
-	// Upload two images and attach to custom World, Character, and Persona.
 	img1 := testmem.MakeImage(world.ImagePNG, []byte("png-1"))
 	img2 := testmem.MakeImage(world.ImageJPEG, []byte("jpg-2"))
 	testmem.WantOK(t, "PutImage 1", orig.PutImage(ctx, img1))
@@ -81,7 +80,6 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 	}
 	testmem.WantOK(t, "SavePreset", orig.SavePreset(ctx, customPreset))
 
-	// Update settings with visitor Connection + APIKey and custom ModeDefault.
 	cfg, err := orig.Settings(ctx)
 	testmem.WantOK(t, "Settings", err)
 	cfg.Connections = append(cfg.Connections, settings.Connection{
@@ -92,10 +90,8 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 	testmem.WantOK(t, "SaveSettings", orig.SaveSettings(ctx, cfg))
 	testmem.WantOK(t, "SetModeDefault", orig.SetModeDefault(ctx, world.ModeNovel, customPreset.ID))
 
-	// Delete shipped beta world to create world/character/persona tombstones.
 	testmem.WantOK(t, "DeleteWorld beta", orig.DeleteWorld(ctx, "beta"))
 
-	// Create two Games with rich story, chats, memories, cards, cuts, player changes.
 	clock.Advance(time.Minute)
 	gs := testmem.SampleGameSettings()
 	gs.Presets.System = customPreset.ID
@@ -174,7 +170,6 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 		return tx.SetDock(story.Dock{Offered: []string{"Inspect dust"}})
 	}))
 
-	// Record an LLM message on orig: Snapshot must omit it and not fail restore.
 	_, err = orig.RecordCall(ctx, story.LLMMessage{
 		GameID: &gid1, Role: failure.Narrator, Kind: story.CallNarration,
 		ConnectionName: "Visitor OpenRouter", Provider: settings.ProviderOpenRouter, Model: "gpt-4o-mini",
@@ -186,7 +181,6 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 	if ver == 0 || ver != orig.DataVersion() {
 		t.Fatalf("Snapshot version = %d, DataVersion = %d, want matching > 0", ver, orig.DataVersion())
 	}
-	// Mutate caller snapshot to prove isolation.
 	snapCopy, _ := orig.Snapshot()
 	snapCopy.Worlds[0].Name = "Mutated Caller"
 	snapCopy.Images[img1.Hash].Data[0] ^= 0xff
@@ -208,7 +202,6 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 		t.Fatalf("OpenFromSnapshot DataVersion = %d, want 0", restored.DataVersion())
 	}
 
-	// ForceStopStoringPrompts forced StopStoringPrompts = true.
 	restoredCfg, err := restored.Settings(ctx)
 	testmem.WantOK(t, "restored.Settings", err)
 	if !restoredCfg.StopStoringPrompts {
@@ -218,7 +211,6 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 		t.Fatalf("restored Connection APIKey lost: %+v, ok=%v", c, ok)
 	}
 
-	// Snapshots match (after matching StopStoringPrompts).
 	snap.Settings.StopStoringPrompts = true
 	gotSnap, gotVer := restored.Snapshot()
 	if gotVer != 0 {
@@ -228,7 +220,6 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 		t.Fatalf("restored snapshot mismatch:\ngot:  %+v\nwant: %+v", gotSnap, snap)
 	}
 
-	// Tombstones keep shipped beta hidden.
 	if _, err := restored.World(ctx, "beta"); !errors.Is(err, errtext.ErrNotFound) {
 		t.Fatalf("deleted shipped world beta visible after restore: %v", err)
 	}
@@ -236,12 +227,10 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 		t.Fatalf("expected ErrKeyReserved for tombstoned world beta, got %v", err)
 	}
 
-	// LLM messages are omitted.
 	if llmMsgs, err := restored.ListAllLLMMessages(ctx); err != nil || len(llmMsgs) != 0 {
 		t.Fatalf("expected 0 LLM messages after restore, got %d, err=%v", len(llmMsgs), err)
 	}
 
-	// Seqs stay monotonic on subsequent writes after restore.
 	gid3, err := restored.CreateGame(ctx, story.NewGame{
 		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "game_three", DisplayName: "Game Three",
 		Settings: testmem.SampleGameSettings(),

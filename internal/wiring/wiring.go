@@ -31,23 +31,19 @@ type systemClock struct{}
 func (systemClock) Now() time.Time { return time.Now().UTC() }
 
 type Deps struct {
-	Ledger *revision.Ledger
-	Clock  ports.Clock
-	// Required.
-	Models calls.Models
-	// Nil returns empty strings.
-	Env              calls.Env
-	Log              *slog.Logger
-	Observer         observe.Observer
-	GameLifeObserver observe.Observer
-	HoldRun          func(jobspec.GameID) func(context.Context)
-	StoryMemory      jobspec.StoryMemory
-	WrapJobModel     func(jobspec.Model) jobspec.Model
-	// Enables POST /action/check when non-nil.
-	TextChecker ports.TextChecker
-	Assets      fs.FS
-	DataDirs    []string
-	// Nil defaults to true.
+	Ledger             *revision.Ledger
+	Clock              ports.Clock
+	Models             calls.Models
+	Env                calls.Env
+	Log                *slog.Logger
+	Observer           observe.Observer
+	GameLifeObserver   observe.Observer
+	HoldRun            func(jobspec.GameID) func(context.Context)
+	StoryMemory        jobspec.StoryMemory
+	WrapJobModel       func(jobspec.Model) jobspec.Model
+	TextChecker        ports.TextChecker
+	Assets             fs.FS
+	DataDirs           []string
 	StorePrompts       *bool
 	BrowserStorageMode bool
 	Renderer           *render.Renderer

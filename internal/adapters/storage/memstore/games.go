@@ -237,8 +237,7 @@ func (s *memStore) PlayerChanges(_ context.Context, id ident.GameID) ([]story.Pl
 	return s.games.PlayerChanges(id)
 }
 
-// Writes the Game's Narrator Mode and presets without checking that the presets exist or fit,
-// modeling a pre-existing database row.
+// Models a pre-existing database row.
 func SetLegacyGamePresets(st ports.Store, id ident.GameID, mode world.NarratorMode, bundle settings.ModePresetBundle) error {
 	var ms *memStore
 	switch x := st.(type) {

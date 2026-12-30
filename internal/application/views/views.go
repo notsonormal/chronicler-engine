@@ -179,7 +179,7 @@ type PendingInput struct {
 
 type StoryLog struct {
 	GameID           ident.GameID
-	WorldDescription string // Markdown source
+	WorldDescription string
 	CurrentRoomName  string
 	AllowRoomChange  bool
 	HasEarlier       bool

@@ -32,23 +32,22 @@ import (
 )
 
 type Deps struct {
-	Ledger      *revision.Ledger
-	Games       Games
-	Settings    *appsettings.Service
-	ConnTest    *appsettings.TestService
-	Presets     *presets.Service
-	Worlds      *catalogue.Worlds
-	Characters  *catalogue.Characters
-	Personas    *catalogue.Personas
-	Triggers    *catalogue.Triggers
-	Objectives  *catalogue.Objectives
-	Images      *catalogue.Images
-	ActionCheck *apptextcheck.Service
-	Engine      jobspec.Engine
-	Reader      *views.Reader
-	Renderer    *render.Renderer
-	Assets      fs.FS
-	// Ordered folders whose `images/` directories are served at `/data/images/` and pickable.
+	Ledger             *revision.Ledger
+	Games              Games
+	Settings           *appsettings.Service
+	ConnTest           *appsettings.TestService
+	Presets            *presets.Service
+	Worlds             *catalogue.Worlds
+	Characters         *catalogue.Characters
+	Personas           *catalogue.Personas
+	Triggers           *catalogue.Triggers
+	Objectives         *catalogue.Objectives
+	Images             *catalogue.Images
+	ActionCheck        *apptextcheck.Service
+	Engine             jobspec.Engine
+	Reader             *views.Reader
+	Renderer           *render.Renderer
+	Assets             fs.FS
 	DataDirs           []string
 	ResolveStaticImage StaticImageResolver
 	BrowserStorageMode bool
@@ -64,7 +63,6 @@ type server struct {
 	parts    map[string]partRenderer
 }
 
-// Routes leaves out the image folders and the answers to a wrong method.
 type Server struct {
 	http.Handler
 	Routes []RouteInfo

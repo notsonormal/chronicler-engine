@@ -1,7 +1,4 @@
-/**
- * A test with one of these runs on Chromium also when the other tests run on Lightpanda.
- * Each constant says what the test reads or does that Lightpanda cannot give.
- */
+/** A test with one of these runs on Chromium also when the other tests run on Lightpanda. */
 const chromium = { tag: "@chromium" };
 
 /**

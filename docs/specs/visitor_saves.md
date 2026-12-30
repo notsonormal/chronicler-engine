@@ -10,10 +10,10 @@ In browser storage mode, the server exposes `/browser-save/*` endpoints so the b
 Given a server in browser storage mode with a visitor who played an Action, created a custom World, and uploaded an image
 When the visitor requests GET /browser-save/manifest
 Then the response is 200 OK with Cache-Control: no-store and JSON containing schema_version 1, server, revision, generation >= 1, fresh false, state_hash, games keyed by Game ID with SHA-256 digests, and images listing uploaded image hashes
-When the visitor requests GET /browser-save/state, GET /browser-save/games/<id>, and GET /browser-save/images/<hash>
+When the visitor requests GET /browser-save/state, GET /browser-save/game?id=<id>, and GET /browser-save/image?hash=<hash>
 Then each response returns 200 OK with Cache-Control: no-store and application/octet-stream bytes
 And state and game responses include X-Browser-Save-Hash matching the manifest digest and X-Browser-Save-Generation
-And GET /browser-save/games/99999 and GET /browser-save/images/missing return 404 Not Found
+And GET /browser-save/game?id=99999 and GET /browser-save/image?hash=missing return 404 Not Found
 ```
 
 #### Scenario 2: Atomic restore preserves exact IDs, prompt parity, and Connection keys

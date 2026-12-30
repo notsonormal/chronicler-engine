@@ -215,7 +215,6 @@ test("server restart recovers the story and produces a byte-for-byte identical n
 }) => {
   const llm = await startFakeLLMServer();
   try {
-    // Run A: baseline without restart.
     const engineA = await launch({}, { storageMode: "browser" });
     const ctxA = await browser.newContext();
     try {
@@ -238,7 +237,6 @@ test("server restart recovers the story and produces a byte-for-byte identical n
       const baselineNarration = llm.calls.slice(callsBeforeA).find((c) => c.isNarration);
       expect(baselineNarration).toBeDefined();
 
-      // Run B: restart server after Action 1, reload, then play Action 2.
       llm.resetCounter();
       const engineB1 = await launch({}, { storageMode: "browser" });
       const hostB = new URL(engineB1.url).host;
@@ -403,7 +401,6 @@ test("incremental sync fetches state and only the changed Game without re-fetchi
   const game2 = await createNewGameViaUI(page, "Unchanged Game");
   expect(game2).not.toBe(game1);
 
-  // Upload a portrait to a Character in Worlds so an image exists in the Browser save.
   await page.locator('[data-tab="worlds"]').click();
   await expect(page.locator("#world-redmist_estate")).toBeVisible();
   await page.locator("#world-redmist_estate summary.world-tree-chev").click();
@@ -420,7 +417,6 @@ test("incremental sync fetches state and only the changed Game without re-fetchi
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
 
-  // Switch back to Game 1 on the Games tab and wait until both Games and the image are synced.
   await page.locator('[data-tab="games"]').click();
   await page.locator(`#game-row-${game1} button:has-text("Switch")`).click();
   await expect(page.locator("#story-log")).toBeVisible();
@@ -431,11 +427,11 @@ test("incremental sync fetches state and only the changed Game without re-fetchi
   expect(Object.keys(syncedBefore.games).sort()).toEqual([game1, game2].sort());
   expect(syncedBefore.images.length).toBe(1);
 
-  const fetchedPaths: string[] = [];
+  const fetchedUrls: string[] = [];
   page.on("request", (req) => {
-    const pathname = new URL(req.url()).pathname;
-    if (pathname.startsWith("/browser-save/")) {
-      fetchedPaths.push(pathname);
+    const parsed = new URL(req.url());
+    if (parsed.pathname.startsWith("/browser-save/")) {
+      fetchedUrls.push(parsed.pathname + parsed.search);
     }
   });
 
@@ -445,10 +441,10 @@ test("incremental sync fetches state and only the changed Game without re-fetchi
 
   await waitForSyncedGeneration(page, syncedBefore.generation + 1);
 
-  expect(fetchedPaths).toContain("/browser-save/state");
-  expect(fetchedPaths).toContain(`/browser-save/games/${game1}`);
-  expect(fetchedPaths).not.toContain(`/browser-save/games/${game2}`);
-  expect(fetchedPaths.some((p) => p.startsWith("/browser-save/images/"))).toBe(false);
+  expect(fetchedUrls).toContain("/browser-save/state");
+  expect(fetchedUrls).toContain(`/browser-save/game?id=${game1}`);
+  expect(fetchedUrls).not.toContain(`/browser-save/game?id=${game2}`);
+  expect(fetchedUrls.some((p) => p.startsWith("/browser-save/image"))).toBe(false);
 });
 
 // [docs/specs/browser_saves.md] SCENARIO: 5
@@ -488,7 +484,6 @@ test("stale tab restore receives 409 Conflict and shows a notice instead of over
   const reloadB = pageB.reload();
   await heldRestore.waitForHeld(1);
 
-  // Advance the server session to at least the generation Tab B is about to restore (equal generation triggers 409).
   let actionCount = 0;
   let serverManifest: {
     server: string;
@@ -597,7 +592,6 @@ test("tampered IndexedDB save triggers a 400 refusal and shows a clear error not
   await pollUntilReady(page);
   const metaBefore = await waitForSyncedGeneration(page, 1);
 
-  // Corrupt the saved state payload directly inside IndexedDB.
   await page.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
       const req = indexedDB.open("chronicler_browser_save_v1", 1);
@@ -645,7 +639,6 @@ test("tampered IndexedDB save triggers a 400 refusal and shows a clear error not
   await expect(page.locator("#browser-save-notice")).toContainText("Saved browser data could not be loaded");
   await expect(page.locator("#browser-save-notice")).toContainText("Forget everything");
 
-  // IndexedDB must still hold the untouched metadata generation rather than silently wiping it.
   const metaAfter = await readBrowserSaveMeta(page);
   expect(metaAfter?.generation).toBe(metaBefore.generation);
 });

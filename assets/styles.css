@@ -68,7 +68,6 @@
     --transition-fast: 0.2s;
 }
 
-/* `!important`: a class's own `display` must never show an element a script hid. */
 [hidden] {
     display: none !important;
 }

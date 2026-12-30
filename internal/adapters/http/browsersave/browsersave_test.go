@@ -99,7 +99,6 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Acquire cookie via manifest.
 	mRec := httptest.NewRecorder()
 	h.ServeHTTP(mRec, httptest.NewRequest(http.MethodGet, "/browser-save/manifest", nil))
 	if mRec.Code != http.StatusOK {
@@ -110,8 +109,7 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 	}
 	cookie := mRec.Result().Cookies()[0]
 
-	// Missing game/image return 404.
-	for _, path := range []string{"/browser-save/games/99", "/browser-save/games/abc", "/browser-save/images/badhash", "/browser-save/images/" + strings.Repeat("d", 64)} {
+	for _, path := range []string{"/browser-save/game?id=99", "/browser-save/game?id=abc", "/browser-save/image?hash=badhash", "/browser-save/image?hash=" + strings.Repeat("d", 64)} {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.AddCookie(cookie)
@@ -121,23 +119,21 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 		}
 	}
 
-	// Valid game, state, & image headers.
 	gRec := httptest.NewRecorder()
-	gReq := httptest.NewRequest(http.MethodGet, "/browser-save/games/1", nil)
+	gReq := httptest.NewRequest(http.MethodGet, "/browser-save/game?id=1", nil)
 	gReq.AddCookie(cookie)
 	h.ServeHTTP(gRec, gReq)
 	if gRec.Code != http.StatusOK || gRec.Header().Get("X-Browser-Save-Hash") != strings.Repeat("c", 64) {
 		t.Fatalf("GET game = (%d, hash=%q)", gRec.Code, gRec.Header().Get("X-Browser-Save-Hash"))
 	}
 	imgRec := httptest.NewRecorder()
-	imgReq := httptest.NewRequest(http.MethodGet, "/browser-save/images/"+imgHash, nil)
+	imgReq := httptest.NewRequest(http.MethodGet, "/browser-save/image?hash="+imgHash, nil)
 	imgReq.AddCookie(cookie)
 	h.ServeHTTP(imgRec, imgReq)
 	if imgRec.Code != http.StatusOK || imgRec.Header().Get("X-Browser-Save-Hash") != imgHash {
 		t.Fatalf("GET image = (%d, hash=%q)", imgRec.Code, imgRec.Header().Get("X-Browser-Save-Hash"))
 	}
 
-	// Malformed multipart parts return 400.
 	buildMP := func(fields map[string][]byte) (string, *bytes.Buffer) {
 		var buf bytes.Buffer
 		mw := multipart.NewWriter(&buf)
@@ -166,7 +162,6 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 		}
 	}
 
-	// Oversized multipart body returns 413.
 	ctBig, bigBody := buildMP(map[string][]byte{
 		"generation": []byte("2"),
 		"state":      bytes.Repeat([]byte("x"), 300*1024),
@@ -180,7 +175,6 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 		t.Fatalf("oversized restore = %d, want 413: %s", bigRec.Code, bigRec.Body)
 	}
 
-	// ErrStorageLimit from Restore returns 413.
 	ctLim, limBody := buildMP(map[string][]byte{"generation": []byte("2"), "state": []byte("limit")})
 	limReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", limBody)
 	limReq.Header.Set("Content-Type", ctLim)
@@ -191,7 +185,6 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 		t.Fatalf("storage limit restore = %d, want 413", limRec.Code)
 	}
 
-	// Valid restore advances generation to 5.
 	ctOK, okBody := buildMP(map[string][]byte{
 		"generation":       []byte("5"),
 		"state":            []byte(`{"ok":true}`),
@@ -218,7 +211,6 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 		t.Fatalf("unexpected restore response: %+v", okResp)
 	}
 
-	// Forget clears active visitor.
 	fReq := httptest.NewRequest(http.MethodPost, "/browser-save/forget", nil)
 	fReq.AddCookie(cookie)
 	fRec := httptest.NewRecorder()
@@ -269,13 +261,11 @@ func TestEarlyRestorePrecheckRejectsStaleAndCapacityBeforeBuffering(t *testing.T
 		t.Fatal(err)
 	}
 
-	// Fill the single visitor slot (fresh at ver=2, so current generation is 0; bump ver to 3 -> gen=1).
 	mRec := httptest.NewRecorder()
 	h.ServeHTTP(mRec, httptest.NewRequest(http.MethodGet, "/browser-save/manifest", nil))
 	cookie := mRec.Result().Cookies()[0]
 	saveSess.ver.Store(3)
 
-	// 1. Stale generation in X-Browser-Save-Generation rejects with 409 before reading body.
 	hdrStaleReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", failingReader{err: fmt.Errorf("body should not be read")})
 	hdrStaleReq.Header.Set("Content-Type", "multipart/form-data; boundary=abc")
 	hdrStaleReq.Header.Set("X-Browser-Save-Generation", "1")
@@ -286,7 +276,6 @@ func TestEarlyRestorePrecheckRejectsStaleAndCapacityBeforeBuffering(t *testing.T
 		t.Fatalf("header stale status = %d, want 409: %s", hdrStaleRec.Code, hdrStaleRec.Body)
 	}
 
-	// 2. Stale first multipart part "generation" rejects with 409 before reading oversized state part.
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	gw, _ := mw.CreateFormField("generation")
@@ -304,7 +293,6 @@ func TestEarlyRestorePrecheckRejectsStaleAndCapacityBeforeBuffering(t *testing.T
 		t.Fatalf("first-part stale status = %d, want 409 (not 413): %s", partStaleRec.Code, partStaleRec.Body)
 	}
 
-	// 3. New visitor at capacity rejects with 503 before buffering body.
 	capReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", failingReader{err: fmt.Errorf("body should not be read")})
 	capReq.Header.Set("Content-Type", "multipart/form-data; boundary=abc")
 	capRec := httptest.NewRecorder()

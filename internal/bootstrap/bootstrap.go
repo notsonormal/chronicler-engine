@@ -36,18 +36,15 @@ import (
 const DefaultVisitorMaxBytes int64 = 32 * 1024 * 1024
 
 type Config struct {
-	Addr string
-	// Empty defaults to SQLite.
-	StorageMode StorageMode
-	DataDirs    []string
-	DBPath      string
-	World       string
-	Persona     string
-	// Nil defaults to true.
+	Addr         string
+	StorageMode  StorageMode
+	DataDirs     []string
+	DBPath       string
+	World        string
+	Persona      string
 	StorePrompts *bool
-	// Nil reads the process environment.
-	Env calls.Env
-	// Empty uses default mock answers; non-empty also opens Run's test control listener.
+	Env          calls.Env
+	// Non-empty also opens Run's test control listener.
 	MockScript       string
 	Log              *slog.Logger
 	Observer         observe.Observer

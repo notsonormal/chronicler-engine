@@ -1,4 +1,3 @@
-// Package browsersave serves the HTTP endpoints for browser-side visitor saves.
 package browsersave
 
 import (
@@ -48,6 +47,36 @@ type handler struct {
 	log           *slog.Logger
 }
 
+type Route struct {
+	Method  string
+	Pattern string
+}
+
+type routeEntry struct {
+	Route
+	handle http.HandlerFunc
+}
+
+func (h *handler) routeTable() []routeEntry {
+	return []routeEntry{
+		{Route: Route{Method: http.MethodGet, Pattern: "/browser-save/manifest"}, handle: h.manifest},
+		{Route: Route{Method: http.MethodGet, Pattern: "/browser-save/state"}, handle: h.state},
+		{Route: Route{Method: http.MethodGet, Pattern: "/browser-save/game"}, handle: h.game},
+		{Route: Route{Method: http.MethodGet, Pattern: "/browser-save/image"}, handle: h.image},
+		{Route: Route{Method: http.MethodPost, Pattern: "/browser-save/restore"}, handle: h.handleRestore},
+		{Route: Route{Method: http.MethodPost, Pattern: "/browser-save/forget"}, handle: h.forget},
+	}
+}
+
+func Routes() []Route {
+	table := (&handler{}).routeTable()
+	out := make([]Route, len(table))
+	for i, entry := range table {
+		out[i] = entry.Route
+	}
+	return out
+}
+
 func New(deps Deps) (http.Handler, error) {
 	if deps.Visitors == nil {
 		return nil, errors.New("browsersave: visitors manager must not be nil")
@@ -75,12 +104,9 @@ func New(deps Deps) (http.Handler, error) {
 		log:           log,
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /browser-save/manifest", h.manifest)
-	mux.HandleFunc("GET /browser-save/state", h.state)
-	mux.HandleFunc("GET /browser-save/games/{id}", h.game)
-	mux.HandleFunc("GET /browser-save/images/{hash}", h.image)
-	mux.HandleFunc("POST /browser-save/restore", h.handleRestore)
-	mux.HandleFunc("POST /browser-save/forget", h.forget)
+	for _, entry := range h.routeTable() {
+		mux.HandleFunc(entry.Method+" "+entry.Pattern, entry.handle)
+	}
 	return mux, nil
 }
 
@@ -154,7 +180,7 @@ func (h *handler) state(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) game(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	gid, ok := httpkit.ParseGameID(r.PathValue("id"))
+	gid, ok := httpkit.ParseGameID(r.URL.Query().Get("id"))
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -177,7 +203,7 @@ func (h *handler) game(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) image(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	hash := r.PathValue("hash")
+	hash := r.URL.Query().Get("hash")
 	if !world.IsValidImageHash(hash) {
 		http.NotFound(w, r)
 		return

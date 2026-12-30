@@ -17,7 +17,6 @@ const (
 	ImageWebP = "image/webp"
 )
 
-// Hash is the lowercase hex SHA-256 of Data.
 type Image struct {
 	Hash     string
 	MIMEType string
@@ -39,7 +38,6 @@ func (img Image) Validate() error {
 	return nil
 }
 
-// IsValidImageHash reports whether s is a 64-character lowercase hex SHA-256 digest.
 func IsValidImageHash(s string) bool {
 	if len(s) != 64 {
 		return false
