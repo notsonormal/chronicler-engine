@@ -1,0 +1,113 @@
+package scenarios_test
+
+import (
+	"fmt"
+	"net/url"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/notsonormal/chronicler-engine/assets"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/games"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+)
+
+// fullApp holds at least one record of each kind that a screen part or a dialog shows. Its story
+// ends on an Impersonate Input that offers Retrigger.
+type fullApp struct {
+	*harness.App
+	second ident.GameID   // saved, not active
+	preset ident.PresetID // a custom System Prompt preset
+}
+
+func newFullApp(t *testing.T) fullApp {
+	t.Helper()
+	a := fullApp{App: harness.New(t, harness.WithAssets(assets.Files))}
+	active, err := a.Games.Create(t.Context(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.second, a.Game = a.Game, active
+	for _, seed := range []struct {
+		path string
+		form url.Values
+	}{
+		{"/prompt-presets", url.Values{"name": {"Custom"}, "preset_type": {"system"}}},
+		{"/connections/add", url.Values{"conn_name": {"Second"}, "conn_provider": {"mock"}, "conn_model": {"m2"}}},
+		{"/worlds", worldFormValues("spare", "Spare")},
+	} {
+		if rec := a.Post(seed.path, seed.form); rec.Code != 200 {
+			t.Fatalf("%s = %d %s", seed.path, rec.Code, rec.Body)
+		}
+	}
+	presets, err := a.Store.Presets(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range presets {
+		if p.Name == "Custom" {
+			a.preset = p.ID
+		}
+	}
+	a.Model.Queue("narration", mock.Reply{Text: "You look."})
+	a.Run("look")
+	appendMessageWithEvent(t, a.App, story.MessageImpersonateInput, "I listen.",
+		&story.EventRecord{TriggerKey: "omen", Name: "Omen", Direction: "The bell rings."})
+	return a
+}
+
+// eachPart gives the HTML of every part of the screen, by the name of the part.
+func (a fullApp) eachPart() map[string]string {
+	a.T.Helper()
+	parts := map[string]string{}
+	for _, name := range render.KnownParts {
+		query := name
+		if name == "rewrite-panel" {
+			query = fmt.Sprintf("%s&rewrite_message=%d", name, a.Last().ID)
+		}
+		rec := a.Get("/screen?parts=" + query)
+		if rec.Code != 200 {
+			a.T.Fatalf("part %s = %d %s", name, rec.Code, rec.Body)
+		}
+		parts[name] = rec.Body.String()
+	}
+	return parts
+}
+
+var (
+	dialogOpenerTagRe = regexp.MustCompile(`<[^>]*hx-target="#edit-dialog-body"[^>]*>`)
+	hxGetRe           = regexp.MustCompile(`hx-get="([^"]*)"`)
+)
+
+// eachDialog gives the HTML of every dialog that a part opens, or that such a dialog opens, by URL.
+func (a fullApp) eachDialog() map[string]string {
+	a.T.Helper()
+	dialogs := map[string]string{}
+	var open func(html string)
+	open = func(html string) {
+		for _, tag := range dialogOpenerTagRe.FindAllString(html, -1) {
+			get := hxGetRe.FindStringSubmatch(tag)
+			if get == nil {
+				continue
+			}
+			uri := strings.ReplaceAll(get[1], "&amp;", "&")
+			if _, seen := dialogs[uri]; seen {
+				continue
+			}
+			rec := a.Get(uri)
+			if rec.Code != 200 {
+				a.T.Fatalf("dialog %s = %d %s", uri, rec.Code, rec.Body)
+			}
+			dialogs[uri] = rec.Body.String()
+			open(dialogs[uri])
+		}
+	}
+	for _, html := range a.eachPart() {
+		open(html)
+	}
+	return dialogs
+}

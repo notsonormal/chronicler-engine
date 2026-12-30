@@ -9,6 +9,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
@@ -309,15 +310,16 @@ func attrsOf(tag string) map[string]string {
 }
 
 // [docs/specs/story_log.md] SCENARIO: 6
-// PARTIAL: the Retrigger control is untested.
 func TestEveryIconOnlyControlInStoryLogHasAccessibleName(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	a.Model.Queue("narration", mock.Reply{Text: "You look around."})
 	a.Run("look")
+	appendMessageWithEvent(t, a, story.MessageNarration, "The bell is near.",
+		&story.EventRecord{TriggerKey: "omen", Name: "Omen", Direction: "The bell rings."})
 
 	body := storyLogHTML(a)
-	for _, control := range []string{"edit-btn", "delete-btn", "swipe-btn"} {
+	for _, control := range []string{"edit-btn", "delete-btn", "retrigger-btn", "swipe-btn"} {
 		if !strings.Contains(body, control) {
 			t.Fatalf("story log lacks %s: %s", control, body)
 		}
@@ -347,12 +349,13 @@ func TestEveryIconOnlyControlInStoryLogHasAccessibleName(t *testing.T) {
 }
 
 // [docs/specs/story_log.md] SCENARIO: 15
-// PARTIAL: no Impersonate Input ends the story, so .retrigger-btn is untested.
 func TestStoryLogSendsRequestsThroughHtmxAndRendersEditControls(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
-	a.Model.Queue("narration", mock.Reply{Text: "First."}, mock.Reply{Text: "Second."})
+	a.Model.Queue("narration", mock.Reply{Text: "First."})
 	a.Run("look")
+	appendMessageWithEvent(t, a, story.MessageImpersonateInput, "I listen.",
+		&story.EventRecord{TriggerKey: "omen", Name: "Omen", Direction: "The bell rings."})
 
 	body := storyLogHTML(a)
 	all := entries(body)
@@ -386,12 +389,18 @@ func TestStoryLogSendsRequestsThroughHtmxAndRendersEditControls(t *testing.T) {
 	if !strings.Contains(last, `hx-post="/swipe/new"`) || !strings.Contains(last, wantVals) {
 		t.Errorf("retry control: %s", last)
 	}
+	if retrigger := buttonWith(last, "retrigger-btn"); !strings.Contains(retrigger, `hx-post="/retrigger"`) || !strings.Contains(retrigger, wantVals) {
+		t.Errorf("retrigger control: %q in %s", retrigger, last)
+	}
 	checkButtonsHTMX(t, body)
 
 	if rec := a.Post("/swipe/new", msgForm(lastID)); rec.Code != 200 {
 		t.Fatalf("retry = %d %s", rec.Code, rec.Body)
 	}
 	a.Done()
+	if got := a.Last().SwipeCount; got != 2 {
+		t.Fatalf("the last Message has %d Swipes after a retry", got)
+	}
 	second := storyLogHTML(a)
 	if !strings.Contains(second, fmt.Sprintf(`hx-post="/message/%d/swipe/0"`, lastID)) {
 		t.Errorf("previous swipe control missing: %s", second)
@@ -406,6 +415,15 @@ func TestStoryLogSendsRequestsThroughHtmxAndRendersEditControls(t *testing.T) {
 		t.Errorf("next swipe control missing: %s", first)
 	}
 	checkButtonsHTMX(t, first)
+}
+
+func buttonWith(html, class string) string {
+	for _, m := range buttonRe.FindAllStringSubmatch(html, -1) {
+		if strings.Contains(m[1], class) {
+			return m[1]
+		}
+	}
+	return ""
 }
 
 func checkButtonsHTMX(t *testing.T, fragment string) {

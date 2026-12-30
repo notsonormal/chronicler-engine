@@ -2,14 +2,12 @@ package scenarios_test
 
 import (
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
-	"github.com/notsonormal/chronicler-engine/assets"
-	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
@@ -64,7 +62,6 @@ func TestAMissingUnknownOrRepeatedPartAnswers400AndRendersNothing(t *testing.T) 
 }
 
 // [docs/specs/screen.md] SCENARIO: 10
-// PARTIAL: failing prompt-presets, worlds and games parts are untested.
 func TestAPartThatFailsToRenderFailsTheWholeScreenWithItsFailure(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -98,6 +95,16 @@ func TestAPartThatFailsToRenderFailsTheWholeScreenWithItsFailure(t *testing.T) {
 		t.Errorf("failure-banner fault: %d %s", banner.Code, banner.Body)
 	}
 	a.Faults.Heal("NewestPerRole")
+	for part, method := range map[string]string{"prompt-presets": "Presets", "worlds": "Worlds", "games": "ListSavedGames"} {
+		a.Faults.Fail(method, errors.New("planted read failure"))
+		rec := a.Get("/screen?parts=" + part)
+		a.Faults.Heal(method)
+		if body := rec.Body.String(); rec.Code != 500 || rec.Header().Get("HX-Reswap") != "" ||
+			!strings.HasPrefix(body, `<div class="error-message">`) || !strings.Contains(body, "planted read failure") ||
+			strings.Contains(body, "<template") {
+			t.Errorf("%s with a failed %s: %d %s", part, method, rec.Code, body)
+		}
+	}
 	a.PutState(func(s *story.SwipeState) { s.CurrentRoomID = "non_existent_room" })
 	brokenSidebar := a.Get("/screen?parts=visual-sidebar")
 	if brokenSidebar.Code != 500 || brokenSidebar.Header().Get("HX-Reswap") != "" ||
@@ -173,8 +180,6 @@ func TestWithNoActiveGameTheGamePartsRenderEmptyAndTheHeaderSaysSo(t *testing.T)
 }
 
 // [docs/specs/screen.md] SCENARIO: 11
-// PARTIAL: the write is POST /games, not POST /games/:id/settings, and the revision is only checked
-// to differ.
 func TestScreenCarriesRevisionOfChangesAndWriteMovesIt(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -184,16 +189,20 @@ func TestScreenCarriesRevisionOfChangesAndWriteMovesIt(t *testing.T) {
 		t.Fatalf("first X-Revision %q != changes %q", firstRev, a.Ledger.Stamp())
 	}
 
-	form := harness.CreateForm(t, a, "tower", "amy")
-	form.Set("display_name", "Renamed Realm")
-	created := a.Post("/games", form)
-	if created.Code != 200 {
-		t.Fatalf("POST /games = %d %s", created.Code, created.Body)
+	before := revisionOf(t, a)
+	g, err := a.Store.Game(t.Context(), a.Game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.DisplayName = "Renamed Realm"
+	saved := a.Post(fmt.Sprintf("/games/%d/settings", a.Game), settingsFormValues(g))
+	if saved.Code != 200 {
+		t.Fatalf("POST /games/:id/settings = %d %s", saved.Code, saved.Body)
 	}
 	second := a.Get("/screen?parts=header")
 	secondRev := second.Header().Get("X-Revision")
-	if secondRev == firstRev || secondRev != a.Ledger.Stamp() {
-		t.Fatalf("revision did not advance cleanly: %q -> %q (changes %q)", firstRev, secondRev, a.Ledger.Stamp())
+	if after := revisionOf(t, a); after <= before || secondRev != a.Ledger.Stamp() {
+		t.Fatalf("the revision went from %d to %d, X-Revision %q (changes %q)", before, after, secondRev, a.Ledger.Stamp())
 	}
 	body := second.Body.String()
 	if !strings.Contains(body, `<span class="game-name">Renamed Realm</span>`) {
@@ -228,10 +237,9 @@ func TestPartWhoseReadFailsAnswersFailureNotConfigurationError(t *testing.T) {
 }
 
 // [docs/specs/screen.md] SCENARIO: 28
-// PARTIAL: the prompt-presets, worlds and games parts and most dialog openers are untested.
 func TestEachFormAndReportSlotPanelRendersOneErrorSlot(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t, harness.WithAssets(assets.Files))
+	a := newFullApp(t)
 	shell := a.Get("/")
 	if shell.Code != 200 {
 		t.Fatalf("GET / = %d", shell.Code)
@@ -251,86 +259,65 @@ func TestEachFormAndReportSlotPanelRendersOneErrorSlot(t *testing.T) {
 		t.Errorf("expected 4 error slots in shell, got %d", got)
 	}
 
-	dlg := a.Get("/fragment/games/new")
-	if dlg.Code != 200 {
-		t.Fatalf("GET /fragment/games/new = %d", dlg.Code)
-	}
-	dlgBody := dlg.Body.String()
-	if !strings.Contains(dlgBody, `<div class="inline-error-slot" data-error-slot="game-settings" hidden></div>`) ||
-		strings.Count(dlgBody, "data-error-slot=") != 1 {
-		t.Errorf("new game dialog error slots: %s", dlgBody)
-	}
-
-	logBody := a.Screen("story-log")
-	editActions := strings.Count(logBody, `<div class="edit-actions">`)
-	editSlots := strings.Count(logBody, `<div class="inline-error-slot" data-error-slot="edit-`)
-	if editActions == 0 || editActions != editSlots || strings.Count(logBody, "data-error-slot=") != editActions {
-		t.Errorf("story-log edit-actions (%d) vs error slots (%d / %d): %s",
-			editActions, editSlots, strings.Count(logBody, "data-error-slot="), logBody)
-	}
-
-	for _, part := range []string{"header", "failure-banner", "visual-sidebar", "options-dock", "more-actions-control", "send-control", "autoplay-start-control", "autoplay-controls", "status-display", "settings", "llm-messages"} {
-		body := a.Screen(part)
-		if strings.Contains(body, "data-error-slot=") {
-			t.Errorf("part %s unexpectedly holds an error slot: %s", part, body)
+	forms := 0
+	for uri, html := range a.eachDialog() {
+		inForms := 0
+		for _, form := range formRe.FindAllString(html, -1) {
+			forms++
+			slots := strings.Count(form, "data-error-slot=")
+			inForms += slots
+			if slots != 1 {
+				t.Errorf("a form of the dialog %s holds %d error slots: %s", uri, slots, form)
+			}
+		}
+		if all := strings.Count(html, "data-error-slot="); all != inForms {
+			t.Errorf("the dialog %s holds %d error slots, %d of them in a form", uri, all, inForms)
 		}
 	}
-	connDlg := a.Get("/fragment/connections/new")
-	if connDlg.Code != 200 || !strings.Contains(connDlg.Body.String(), `<div class="inline-error-slot" data-error-slot="connection-form" hidden></div>`) {
-		t.Errorf("new connection dialog error slot: %d %s", connDlg.Code, connDlg.Body)
+	if forms == 0 {
+		t.Error("no dialog holds a form")
 	}
-	editConnDlg := a.Get("/fragment/connections/c1/edit")
-	if editConnDlg.Code != 200 || strings.Count(editConnDlg.Body.String(), `data-error-slot="connection-form"`) != 1 {
-		t.Errorf("edit connection dialog error slot: %d %s", editConnDlg.Code, editConnDlg.Body)
-	}
-	msgID, err := a.Store.RecordCall(a.T.Context(), story.LLMMessage{
-		Role: failure.Narrator, Kind: story.CallNarration, Provider: "Mock", Model: "m", ParsedText: "ok", At: harness.Now,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	llmDlg := a.Get("/fragment/llm-messages/" + strconv.FormatInt(msgID, 10))
-	if llmDlg.Code != 200 || strings.Contains(llmDlg.Body.String(), "data-error-slot=") {
-		t.Errorf("llm message dialog unexpectedly holds an error slot: %d %s", llmDlg.Code, llmDlg.Body)
+
+	for part, html := range a.eachPart() {
+		editActions := strings.Count(html, `<div class="edit-actions">`)
+		editSlots := strings.Count(html, `<div class="inline-error-slot" data-error-slot="edit-`)
+		if (part == "story-log") != (editActions > 0) {
+			t.Errorf("the part %s holds %d .edit-actions", part, editActions)
+		}
+		if editActions != editSlots || strings.Count(html, "data-error-slot=") != editSlots {
+			t.Errorf("the part %s holds %d .edit-actions, %d slots of an edit and %d slots: %s",
+				part, editActions, editSlots, strings.Count(html, "data-error-slot="), html)
+		}
 	}
 }
 
 var (
-	dialogOpenerTagRe = regexp.MustCompile(`<[^>]*hx-target="#edit-dialog-body"[^>]*>`)
-	htmlAttrIDRe      = regexp.MustCompile(`\bid="([^"]*)"`)
+	htmlAttrIDRe = regexp.MustCompile(`\bid="([^"]*)"`)
+	formRe       = regexp.MustCompile(`(?s)<form.*?</form>`)
 )
 
 // [docs/specs/screen.md] SCENARIO: 29
-// PARTIAL: the prompt-presets, worlds and games parts are untested.
 func TestEachControlThatOpensDialogRendersUniqueID(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t)
-	if _, err := a.Store.RecordCall(a.T.Context(), story.LLMMessage{
-		GameID: &a.Game, Role: failure.Narrator, Kind: story.CallNarration, Provider: "Mock", Model: "m", ParsedText: "ok", At: harness.Now,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if rec := a.Post("/connections/add", map[string][]string{"conn_name": {"Second"}, "conn_provider": {"mock"}, "conn_model": {"m2"}}); rec.Code != 200 {
-		t.Fatalf("seed second conn: %d %s", rec.Code, rec.Body)
-	}
-
 	seen := map[string]string{}
-	openerCount := 0
-	for _, part := range []string{"header", "failure-banner", "story-log", "visual-sidebar", "options-dock", "status-display", "settings", "llm-messages", "more-actions-control", "send-control", "autoplay-start-control", "autoplay-controls"} {
-		body := a.Screen(part)
-		for _, tag := range dialogOpenerTagRe.FindAllString(body, -1) {
-			openerCount++
+	openers := map[string]int{}
+	for part, html := range newFullApp(t).eachPart() {
+		for _, tag := range dialogOpenerTagRe.FindAllString(html, -1) {
+			openers[part]++
 			m := htmlAttrIDRe.FindStringSubmatch(tag)
 			if m == nil || m[1] == "" {
-				t.Fatalf("part %s opener lacks id: %s", part, tag)
+				t.Errorf("part %s opener lacks id: %s", part, tag)
+				continue
 			}
 			if prev, dup := seen[m[1]]; dup {
-				t.Fatalf("duplicate opener id %q in %s and %s", m[1], prev, part)
+				t.Errorf("duplicate opener id %q in %s and %s", m[1], prev, part)
 			}
 			seen[m[1]] = part
 		}
 	}
-	if openerCount < 6 {
-		t.Fatalf("expected at least 6 dialog openers across settings and llm-messages, got %d", openerCount)
+	for _, part := range []string{"settings", "prompt-presets", "worlds", "games", "llm-messages"} {
+		if openers[part] == 0 {
+			t.Errorf("the part %s opens no dialog", part)
+		}
 	}
 }

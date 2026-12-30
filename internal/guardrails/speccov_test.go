@@ -68,6 +68,9 @@ func TestTagRules(t *testing.T) {
 		"a plain spec from a browser test": {map[string]string{
 			"tests/browser/a.spec.ts": "// [docs/specs/a.md] SCENARIO: 1\ntest('x', async () => {\n});\n",
 		}, "from tests/browser/"},
+		"a test that covers a part": {map[string]string{
+			"internal/x/a_test.go": "// [docs/specs/a.md] SCENARIO: 1\n// PARTIAL: the rest is untested.\nfunc TestX(t *testing.T) {\n}\n",
+		}, "only in part"},
 		"an untagged scenario test":          {map[string]string{"internal/scenarios/actions_test.go": "func TestX(t *testing.T) {\n}\n"}, "has no SCENARIO tag"},
 		"an untagged nested invariants file": {map[string]string{"internal/scenarios/sub/invariants_x_test.go": "func TestX(t *testing.T) {\n}\n"}, "has no SCENARIO tag"},
 		"an untagged non-prefix invariants":  {map[string]string{"internal/scenarios/foo_invariants_test.go": "func TestX(t *testing.T) {\n}\n"}, "has no SCENARIO tag"},
