@@ -99,6 +99,7 @@ type memStore struct {
 	shippedPresets  map[ident.PresetID]preset.Preset
 
 	mu          sync.RWMutex
+	dataVer     uint64
 	worlds      map[ident.WorldKey]world.World
 	chars       map[charKey]world.Character
 	personas    map[ident.PersonaKey]world.Persona
@@ -200,6 +201,9 @@ func (s *memStore) notify(changed, storyChanged bool) {
 func (s *memStore) write(fn func() (bool, error)) error {
 	s.mu.Lock()
 	changed, err := fn()
+	if err == nil && changed {
+		s.dataVer++
+	}
 	s.mu.Unlock()
 	if err != nil {
 		return err
@@ -211,6 +215,9 @@ func (s *memStore) write(fn func() (bool, error)) error {
 func (s *memStore) writeStory(fn func() (bool, error)) error {
 	s.mu.Lock()
 	changed, err := fn()
+	if err == nil && changed {
+		s.dataVer++
+	}
 	s.mu.Unlock()
 	if err != nil {
 		return err
@@ -247,6 +254,9 @@ func (s *memStore) Update(_ context.Context, gameID ident.GameID, fn func(ports.
 	}
 	storyMutated := tx.storyMutated
 	mutated := tx.Commit()
+	if mutated {
+		s.dataVer++
+	}
 	committed = true
 	s.mu.Unlock()
 	s.notify(mutated, storyMutated)

@@ -25,9 +25,10 @@ const (
 )
 
 var (
-	ErrStaleSave     = errors.New("visitors: stale browser save generation")
-	ErrAtCapacity    = errors.New("visitor capacity reached")
-	ErrManagerClosed = errors.New("visitor manager closed")
+	ErrStaleSave        = errors.New("visitors: stale browser save generation")
+	ErrSessionForgotten = errors.New("visitors: session forgotten")
+	ErrAtCapacity       = errors.New("visitor capacity reached")
+	ErrManagerClosed    = errors.New("visitor manager closed")
 )
 
 type SaveBlob struct {
@@ -38,6 +39,8 @@ type SaveBlob struct {
 type SaveSnapshot struct {
 	ServerID    string
 	Revision    uint32
+	Generation  uint64
+	Fresh       bool
 	State       []byte
 	StateHash   string
 	Games       map[ident.GameID]SaveBlob
@@ -47,6 +50,7 @@ type SaveSnapshot struct {
 
 type SaveSession interface {
 	Revision() uint32
+	DataVersion() uint64
 	ServerID() string
 	SaveSnapshot() (SaveSnapshot, error)
 }
@@ -86,7 +90,7 @@ type visitorEntry struct {
 	lastSeen time.Time
 	inFlight int
 	baseGen  uint64
-	baseRev  uint32
+	baseVer  uint64
 	restored bool
 }
 
@@ -189,6 +193,74 @@ func (m *Manager) AcquireSaveSession(w http.ResponseWriter, r *http.Request) (Sa
 	return h.session.Save, meta, func() { m.releaseVisitor(entry, h) }, nil
 }
 
+func (m *Manager) CheckRestoreCapacity(r *http.Request) error {
+	now := m.now()
+	token := visitorToken(r)
+	var toClose []*sessionHandle
+	defer func() { closeHandles(toClose) }()
+
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return ErrManagerClosed
+	}
+	existing, retired := m.lookupActiveEntryLocked(token, now)
+	if retired != nil {
+		toClose = append(toClose, retired)
+	}
+	if existing != nil {
+		m.mu.Unlock()
+		return nil
+	}
+	toClose = append(toClose, m.drainExpiredLocked(now)...)
+	atCap := len(m.visitors)+m.creating >= m.maxVisitors
+	m.mu.Unlock()
+	if atCap {
+		m.log.Warn("visitor capacity reached", "active_visitors", m.maxVisitors)
+		return ErrAtCapacity
+	}
+	return nil
+}
+
+func (m *Manager) CheckRestore(r *http.Request, incomingGen uint64) (SessionMeta, error) {
+	now := m.now()
+	token := visitorToken(r)
+	var toClose []*sessionHandle
+	defer func() { closeHandles(toClose) }()
+
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return SessionMeta{}, ErrManagerClosed
+	}
+	existing, retired := m.lookupActiveEntryLocked(token, now)
+	if retired != nil {
+		toClose = append(toClose, retired)
+	}
+	if existing != nil {
+		curGen, _ := existing.generationStateLocked(existing.handle)
+		if incomingGen <= curGen {
+			meta := sessionMetaLocked(existing, existing.handle)
+			m.mu.Unlock()
+			return meta, ErrStaleSave
+		}
+		m.mu.Unlock()
+		return SessionMeta{}, nil
+	}
+	if incomingGen == 0 {
+		m.mu.Unlock()
+		return SessionMeta{}, ErrStaleSave
+	}
+	toClose = append(toClose, m.drainExpiredLocked(now)...)
+	atCap := len(m.visitors)+m.creating >= m.maxVisitors
+	m.mu.Unlock()
+	if atCap {
+		m.log.Warn("visitor capacity reached", "active_visitors", m.maxVisitors)
+		return SessionMeta{}, ErrAtCapacity
+	}
+	return SessionMeta{}, nil
+}
+
 func (m *Manager) ReplaceSession(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -199,10 +271,7 @@ func (m *Manager) ReplaceSession(
 		return false, SessionMeta{}, errors.New("visitors: build function must not be nil")
 	}
 	now := m.now()
-	var token string
-	if c, cerr := r.Cookie(VisitorCookieName); cerr == nil {
-		token = c.Value
-	}
+	token := visitorToken(r)
 
 	var toClose []*sessionHandle
 	defer func() { closeHandles(toClose) }()
@@ -212,25 +281,20 @@ func (m *Manager) ReplaceSession(
 		m.mu.Unlock()
 		return false, SessionMeta{}, ErrManagerClosed
 	}
-	var existing *visitorEntry
-	if token != "" {
-		if e, ok := m.visitors[token]; ok {
-			if e.inFlight == 0 && m.expiredLocked(e, now) {
-				delete(m.visitors, token)
-				e.handle.retired = true
-				toClose = append(toClose, e.handle)
-			} else {
-				existing = e
-			}
-		}
+	existing, retired := m.lookupActiveEntryLocked(token, now)
+	if retired != nil {
+		toClose = append(toClose, retired)
 	}
-	if existing != nil {
+	hadExisting := existing != nil
+	if hadExisting {
 		curGen, _ := existing.generationStateLocked(existing.handle)
 		if incomingGen <= curGen {
 			meta = sessionMetaLocked(existing, existing.handle)
 			m.mu.Unlock()
 			return false, meta, ErrStaleSave
 		}
+		// Keep idle reaper from evicting existing while build runs; ForgetSession can still remove it.
+		existing.inFlight++
 	} else {
 		if incomingGen == 0 {
 			m.mu.Unlock()
@@ -242,13 +306,21 @@ func (m *Manager) ReplaceSession(
 			m.log.Warn("visitor capacity reached", "active_visitors", m.maxVisitors)
 			return false, SessionMeta{}, ErrAtCapacity
 		}
+		m.creating++
 	}
-	m.creating++
 	m.wg.Add(1)
 	m.mu.Unlock()
 
 	closeHandles(toClose)
 	toClose = nil
+
+	releaseReservationLocked := func() {
+		if hadExisting {
+			existing.inFlight--
+		} else {
+			m.creating--
+		}
+	}
 
 	newSess, buildErr := build(r.Context())
 	if buildErr != nil {
@@ -256,7 +328,7 @@ func (m *Manager) ReplaceSession(
 			_ = newSess.Close()
 		}
 		m.mu.Lock()
-		m.creating--
+		releaseReservationLocked()
 		m.mu.Unlock()
 		m.wg.Done()
 		return false, SessionMeta{}, buildErr
@@ -266,14 +338,14 @@ func (m *Manager) ReplaceSession(
 			_ = newSess.Close()
 		}
 		m.mu.Lock()
-		m.creating--
+		releaseReservationLocked()
 		m.mu.Unlock()
 		m.wg.Done()
 		return false, SessionMeta{}, errors.New("visitors: restore builder returned nil handler")
 	}
 
 	m.mu.Lock()
-	m.creating--
+	releaseReservationLocked()
 	if m.closed {
 		m.mu.Unlock()
 		if newSess.Close != nil {
@@ -283,11 +355,16 @@ func (m *Manager) ReplaceSession(
 		return false, SessionMeta{}, ErrManagerClosed
 	}
 
-	var curEntry *visitorEntry
-	if token != "" {
-		curEntry = m.visitors[token]
-	}
-	if curEntry != nil {
+	if hadExisting {
+		curEntry := m.visitors[token]
+		if curEntry != existing {
+			m.mu.Unlock()
+			if newSess.Close != nil {
+				_ = newSess.Close()
+			}
+			m.wg.Done()
+			return false, SessionMeta{}, ErrSessionForgotten
+		}
 		curGen, _ := curEntry.generationStateLocked(curEntry.handle)
 		if incomingGen <= curGen {
 			meta = sessionMetaLocked(curEntry, curEntry.handle)
@@ -304,7 +381,7 @@ func (m *Manager) ReplaceSession(
 		newHandle := &sessionHandle{session: newSess}
 		curEntry.handle = newHandle
 		curEntry.baseGen = incomingGen
-		curEntry.baseRev = saveRevision(newSess)
+		curEntry.baseVer = saveDataVersion(newSess)
 		curEntry.restored = true
 		curEntry.lastSeen = m.now()
 		meta = sessionMetaLocked(curEntry, newHandle)
@@ -333,7 +410,7 @@ func (m *Manager) ReplaceSession(
 		handle:   newHandle,
 		lastSeen: m.now(),
 		baseGen:  incomingGen,
-		baseRev:  saveRevision(newSess),
+		baseVer:  saveDataVersion(newSess),
 		restored: true,
 	}
 	m.visitors[newToken] = newEntry
@@ -452,7 +529,7 @@ func (m *Manager) acquireVisitor(r *http.Request) (*visitorEntry, *sessionHandle
 		handle:   h,
 		lastSeen: m.now(),
 		inFlight: 1,
-		baseRev:  saveRevision(sess),
+		baseVer:  saveDataVersion(sess),
 	}
 	m.visitors[newToken] = entry
 	m.mu.Unlock()
@@ -563,24 +640,47 @@ func (m *Manager) uniqueTokenLocked() string {
 	}
 }
 
-func saveRevision(s Session) uint32 {
+func visitorToken(r *http.Request) string {
+	if c, err := r.Cookie(VisitorCookieName); err == nil {
+		return c.Value
+	}
+	return ""
+}
+
+func (m *Manager) lookupActiveEntryLocked(token string, now time.Time) (existing *visitorEntry, retired *sessionHandle) {
+	if token == "" {
+		return nil, nil
+	}
+	e, ok := m.visitors[token]
+	if !ok {
+		return nil, nil
+	}
+	if e.inFlight == 0 && m.expiredLocked(e, now) {
+		delete(m.visitors, token)
+		e.handle.retired = true
+		return nil, e.handle
+	}
+	return e, nil
+}
+
+func saveDataVersion(s Session) uint64 {
 	if s.Save == nil {
 		return 0
 	}
-	return s.Save.Revision()
+	return s.Save.DataVersion()
 }
 
 func (e *visitorEntry) generationStateLocked(h *sessionHandle) (gen uint64, fresh bool) {
-	var rev uint32
+	var ver uint64
 	if h != nil && h.session.Save != nil {
-		rev = h.session.Save.Revision()
+		ver = h.session.Save.DataVersion()
 	}
-	if !e.restored && rev <= e.baseRev {
+	if !e.restored && ver <= e.baseVer {
 		return 0, true
 	}
 	var delta uint64
-	if rev > e.baseRev {
-		delta = uint64(rev - e.baseRev)
+	if ver > e.baseVer {
+		delta = ver - e.baseVer
 	}
 	return e.baseGen + delta, false
 }

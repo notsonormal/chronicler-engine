@@ -95,10 +95,12 @@ func TestCloseWaitsForInFlightFactory(t *testing.T) {
 type fakeSaveSession struct {
 	serverID string
 	rev      atomic.Uint32
+	ver      atomic.Uint64
 }
 
-func (f *fakeSaveSession) Revision() uint32 { return f.rev.Load() }
-func (f *fakeSaveSession) ServerID() string { return f.serverID }
+func (f *fakeSaveSession) Revision() uint32    { return f.rev.Load() }
+func (f *fakeSaveSession) DataVersion() uint64 { return f.ver.Load() }
+func (f *fakeSaveSession) ServerID() string    { return f.serverID }
 func (f *fakeSaveSession) SaveSnapshot() (visitors.SaveSnapshot, error) {
 	return visitors.SaveSnapshot{ServerID: f.serverID, Revision: f.rev.Load()}, nil
 }
@@ -112,6 +114,7 @@ func TestGenerationProgressionAndReplaceSessionWaitsForInFlight(t *testing.T) {
 
 	oldSave := &fakeSaveSession{serverID: "srv-1"}
 	oldSave.rev.Store(2)
+	oldSave.ver.Store(2)
 
 	mgr, err := visitors.New(visitors.Config{
 		Factory: func(context.Context) (visitors.Session, error) {
@@ -160,8 +163,9 @@ func TestGenerationProgressionAndReplaceSessionWaitsForInFlight(t *testing.T) {
 		t.Fatalf("initial meta = %+v, want Fresh=true Generation=0", meta)
 	}
 
-	// Commit bumps revision 2 -> 3, so generation becomes 1 and Fresh=false.
+	// Commit bumps data version 2 -> 3, so generation becomes 1 and Fresh=false.
 	oldSave.rev.Store(3)
+	oldSave.ver.Store(3)
 	_, meta, release, err = mgr.AcquireSaveSession(httptest.NewRecorder(), saveReq)
 	if err != nil {
 		t.Fatalf("AcquireSaveSession after commit: %v", err)
@@ -217,6 +221,7 @@ func TestGenerationProgressionAndReplaceSessionWaitsForInFlight(t *testing.T) {
 
 	// Next commit on restored session bumps generation 5 -> 6.
 	newSave.rev.Store(1)
+	newSave.ver.Store(1)
 	_, meta, release, err = mgr.AcquireSaveSession(httptest.NewRecorder(), saveReq)
 	if err != nil {
 		t.Fatalf("AcquireSaveSession after restored commit: %v", err)
@@ -434,5 +439,131 @@ func TestForgetSessionClosesEngineClearsCookieAndSkipsUnknown(t *testing.T) {
 	}
 	if !sessionClosed.Load() {
 		t.Fatal("forgotten session was not closed")
+	}
+}
+
+func TestReplaceSessionExistingVisitorSucceedsAtCapacity(t *testing.T) {
+	t.Parallel()
+
+	mgr, err := visitors.New(visitors.Config{
+		MaxVisitors: 1,
+		Factory: func(context.Context) (visitors.Session, error) {
+			return visitors.Session{
+				Save: &fakeSaveSession{serverID: "init"},
+				Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.WriteHeader(http.StatusOK)
+				}),
+			}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = mgr.Close() })
+
+	initRec := httptest.NewRecorder()
+	mgr.ServeHTTP(initRec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if initRec.Code != http.StatusOK || mgr.ActiveCount() != 1 {
+		t.Fatalf("init = (%d, active=%d)", initRec.Code, mgr.ActiveCount())
+	}
+	cookie := initRec.Result().Cookies()[0]
+
+	// New visitor without cookie is rejected with ErrAtCapacity.
+	newReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", nil)
+	if _, _, err := mgr.ReplaceSession(httptest.NewRecorder(), newReq, 3, func(context.Context) (visitors.Session, error) {
+		t.Fatal("builder should not run when at capacity for new visitor")
+		return visitors.Session{}, nil
+	}); !errors.Is(err, visitors.ErrAtCapacity) {
+		t.Fatalf("new visitor ReplaceSession = %v, want ErrAtCapacity", err)
+	}
+
+	// Existing visitor replaces its own slot even when ActiveCount() == MaxVisitors.
+	repReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", nil)
+	repReq.AddCookie(cookie)
+	replaced, meta, err := mgr.ReplaceSession(httptest.NewRecorder(), repReq, 3, func(context.Context) (visitors.Session, error) {
+		return visitors.Session{
+			Save: &fakeSaveSession{serverID: "restored"},
+			Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusOK)
+			}),
+		}, nil
+	})
+	if err != nil || !replaced || meta.Generation != 3 || meta.ServerID != "restored" {
+		t.Fatalf("existing ReplaceSession at capacity = (%v, %+v, %v)", replaced, meta, err)
+	}
+	if mgr.ActiveCount() != 1 {
+		t.Fatalf("ActiveCount = %d, want 1", mgr.ActiveCount())
+	}
+}
+
+func TestForgetDuringInFlightReplaceSessionDoesNotResurrect(t *testing.T) {
+	t.Parallel()
+
+	mgr, err := visitors.New(visitors.Config{
+		Factory: func(context.Context) (visitors.Session, error) {
+			return visitors.Session{
+				Save: &fakeSaveSession{serverID: "init"},
+				Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.WriteHeader(http.StatusOK)
+				}),
+			}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = mgr.Close() })
+
+	initRec := httptest.NewRecorder()
+	mgr.ServeHTTP(initRec, httptest.NewRequest(http.MethodGet, "/", nil))
+	cookie := initRec.Result().Cookies()[0]
+
+	buildStarted := make(chan struct{})
+	releaseBuild := make(chan struct{})
+	var builtClosed atomic.Bool
+	type res struct {
+		replaced bool
+		err      error
+	}
+	done := make(chan res, 1)
+
+	go func() {
+		req := httptest.NewRequest(http.MethodPost, "/browser-save/restore", nil)
+		req.AddCookie(cookie)
+		replaced, _, err := mgr.ReplaceSession(httptest.NewRecorder(), req, 4, func(context.Context) (visitors.Session, error) {
+			close(buildStarted)
+			<-releaseBuild
+			return visitors.Session{
+				Save: &fakeSaveSession{serverID: "resurrected"},
+				Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.WriteHeader(http.StatusOK)
+				}),
+				Close: func() error {
+					builtClosed.Store(true)
+					return nil
+				},
+			}, nil
+		})
+		done <- res{replaced, err}
+	}()
+
+	<-buildStarted
+	forgetReq := httptest.NewRequest(http.MethodPost, "/browser-save/forget", nil)
+	forgetReq.AddCookie(cookie)
+	mgr.ForgetSession(httptest.NewRecorder(), forgetReq)
+	if mgr.ActiveCount() != 0 {
+		t.Fatalf("ActiveCount after ForgetSession = %d, want 0", mgr.ActiveCount())
+	}
+
+	close(releaseBuild)
+	got := <-done
+	if got.replaced || !errors.Is(got.err, visitors.ErrSessionForgotten) {
+		t.Fatalf("ReplaceSession after ForgetSession = (%v, %v), want (false, ErrSessionForgotten)", got.replaced, got.err)
+	}
+	if !builtClosed.Load() {
+		t.Fatal("discarded restored session was not closed")
+	}
+	if mgr.ActiveCount() != 0 {
+		t.Fatalf("ActiveCount resurrected to %d, want 0", mgr.ActiveCount())
 	}
 }

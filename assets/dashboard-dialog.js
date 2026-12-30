@@ -18,7 +18,11 @@ function focusFirstIn(root, selector) {
 }
 
 function focusInto(root) {
-  return focusFirstIn(root, FOCUSABLE_FIELD) || focusFirstIn(root, FOCUSABLE);
+  return (
+    focusFirstIn(root, "[autofocus]") ||
+    focusFirstIn(root, FOCUSABLE_FIELD) ||
+    focusFirstIn(root, FOCUSABLE)
+  );
 }
 
 function openEditDialogWithTemplate(template, opener) {

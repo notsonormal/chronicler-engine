@@ -146,8 +146,7 @@ func CheckCoverage(in CoverageInput) Coverage {
 				problem("%s:%d tags scenario %s of %s, which no spec declares", t.file, t.line, t.id, t.spec)
 				continue
 			}
-			// browser_saves.md is the HTTP/protocol spec for browser saves; its Playwright spec is browser_browser_saves.md.
-			isBrowserSpec := strings.HasPrefix(baseName(t.spec), "browser_") && baseName(t.spec) != "browser_saves.md"
+			isBrowserSpec := strings.HasPrefix(baseName(t.spec), "browser_")
 			switch {
 			case isBrowserSpec && !inBrowser:
 				problem("%s:%d tags a browser_* spec from outside %s", t.file, t.line, browserDir)

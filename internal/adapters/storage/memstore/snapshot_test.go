@@ -182,9 +182,12 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 	})
 	testmem.WantOK(t, "RecordCall", err)
 
-	snap := orig.Snapshot()
+	snap, ver := orig.Snapshot()
+	if ver == 0 || ver != orig.DataVersion() {
+		t.Fatalf("Snapshot version = %d, DataVersion = %d, want matching > 0", ver, orig.DataVersion())
+	}
 	// Mutate caller snapshot to prove isolation.
-	snapCopy := orig.Snapshot()
+	snapCopy, _ := orig.Snapshot()
 	snapCopy.Worlds[0].Name = "Mutated Caller"
 	snapCopy.Images[img1.Hash].Data[0] ^= 0xff
 
@@ -201,6 +204,9 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 	if restoreCommits != 0 {
 		t.Fatalf("OpenFromSnapshot fired OnCommit %d times, want 0", restoreCommits)
 	}
+	if restored.DataVersion() != 0 {
+		t.Fatalf("OpenFromSnapshot DataVersion = %d, want 0", restored.DataVersion())
+	}
 
 	// ForceStopStoringPrompts forced StopStoringPrompts = true.
 	restoredCfg, err := restored.Settings(ctx)
@@ -214,7 +220,10 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 
 	// Snapshots match (after matching StopStoringPrompts).
 	snap.Settings.StopStoringPrompts = true
-	gotSnap := restored.Snapshot()
+	gotSnap, gotVer := restored.Snapshot()
+	if gotVer != 0 {
+		t.Fatalf("restored Snapshot version = %d, want 0", gotVer)
+	}
 	if !reflect.DeepEqual(gotSnap, snap) {
 		t.Fatalf("restored snapshot mismatch:\ngot:  %+v\nwant: %+v", gotSnap, snap)
 	}
@@ -278,7 +287,7 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 
 	t.Run("over_max_bytes_returns_storage_limit", func(t *testing.T) {
 		t.Parallel()
-		snap := base.Snapshot()
+		snap, _ := base.Snapshot()
 		_, err := memstore.OpenFromSnapshot(memstore.Config{Shipped: cache, MaxBytes: 128}, snap)
 		if !errors.Is(err, ports.ErrStorageLimit) {
 			t.Fatalf("got %v, want ErrStorageLimit", err)
@@ -287,7 +296,7 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 
 	t.Run("missing_uploaded_image_rejected", func(t *testing.T) {
 		t.Parallel()
-		snap := base.Snapshot()
+		snap, _ := base.Snapshot()
 		delete(snap.Images, img.Hash)
 		snap.ImageHashes = nil
 		if _, err := memstore.OpenFromSnapshot(memstore.Config{Shipped: cache}, snap); !errors.Is(err, ports.ErrUnknownImage) {
@@ -297,7 +306,7 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 
 	t.Run("missing_world_rejected", func(t *testing.T) {
 		t.Parallel()
-		snap := base.Snapshot()
+		snap, _ := base.Snapshot()
 		g := snap.Games[gid]
 		g.Game.WorldKey = "no_such_world"
 		snap.Games[gid] = g
@@ -308,7 +317,7 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 
 	t.Run("mismatched_persona_rejected", func(t *testing.T) {
 		t.Parallel()
-		snap := base.Snapshot()
+		snap, _ := base.Snapshot()
 		g := snap.Games[gid]
 		g.Game.WorldKey = "beta"
 		g.Game.PersonaKey = "hero-alpha"
@@ -320,7 +329,7 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 
 	t.Run("missing_active_id_rejected", func(t *testing.T) {
 		t.Parallel()
-		snap := base.Snapshot()
+		snap, _ := base.Snapshot()
 		snap.HasActive = true
 		snap.ActiveID = 999
 		if _, err := memstore.OpenFromSnapshot(memstore.Config{Shipped: cache}, snap); !errors.Is(err, errtext.ErrInvalidInput) {
@@ -330,7 +339,7 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 
 	t.Run("seqs_below_existing_id_rejected", func(t *testing.T) {
 		t.Parallel()
-		snap := base.Snapshot()
+		snap, _ := base.Snapshot()
 		snap.Seqs.Msg = 0
 		if _, err := memstore.OpenFromSnapshot(memstore.Config{Shipped: cache}, snap); !errors.Is(err, errtext.ErrInvalidInput) {
 			t.Fatalf("got %v, want ErrInvalidInput", err)
@@ -339,10 +348,21 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 
 	t.Run("bad_mode_default_preset_rejected", func(t *testing.T) {
 		t.Parallel()
-		snap := base.Snapshot()
+		snap, _ := base.Snapshot()
 		b := snap.Settings.ModeDefaults[world.ModeNovel]
 		b.System = "missing_preset"
 		snap.Settings.ModeDefaults[world.ModeNovel] = b
+		if _, err := memstore.OpenFromSnapshot(memstore.Config{Shipped: cache}, snap); !errors.Is(err, errtext.ErrNotFound) {
+			t.Fatalf("got %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("bad_game_preset_rejected", func(t *testing.T) {
+		t.Parallel()
+		snap, _ := base.Snapshot()
+		g := snap.Games[gid]
+		g.Game.Settings.Presets.System = "missing_game_preset"
+		snap.Games[gid] = g
 		if _, err := memstore.OpenFromSnapshot(memstore.Config{Shipped: cache}, snap); !errors.Is(err, errtext.ErrNotFound) {
 			t.Fatalf("got %v, want ErrNotFound", err)
 		}

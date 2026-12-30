@@ -186,24 +186,31 @@ func (imp GameImport) Validate() error {
 	return nil
 }
 
-func validateSwipeRefs(msgID ident.MessageID, swipeIdx int, sw ImportedSwipe, msgIDs map[ident.MessageID]bool) error {
-	for id, ref := range sw.Swipe.State.LoadedEntries.Characters {
+func ValidateSwipeStateMessageRefs(msgID ident.MessageID, swipeIdx int, st story.SwipeState, msgIDs map[ident.MessageID]bool) error {
+	for id, ref := range st.LoadedEntries.Characters {
 		if ref != 0 && !msgIDs[ref] {
 			return fmt.Errorf("%w: message %d swipe %d loaded character %q references unknown message %d", errtext.ErrInvalidInput, msgID, swipeIdx, id, ref)
 		}
 	}
-	for k, ref := range sw.Swipe.State.LoadedEntries.Lore {
+	for k, ref := range st.LoadedEntries.Lore {
 		if ref != 0 && !msgIDs[ref] {
 			return fmt.Errorf("%w: message %d swipe %d loaded lore %q references unknown message %d", errtext.ErrInvalidInput, msgID, swipeIdx, k, ref)
 		}
 	}
-	for k, obj := range sw.Swipe.State.Objectives {
+	for k, obj := range st.Objectives {
 		if obj.StartedAt != nil && *obj.StartedAt != 0 && !msgIDs[*obj.StartedAt] {
 			return fmt.Errorf("%w: message %d swipe %d objective %q started_at references unknown message %d", errtext.ErrInvalidInput, msgID, swipeIdx, k, *obj.StartedAt)
 		}
 		if obj.EndedAt != nil && *obj.EndedAt != 0 && !msgIDs[*obj.EndedAt] {
 			return fmt.Errorf("%w: message %d swipe %d objective %q ended_at references unknown message %d", errtext.ErrInvalidInput, msgID, swipeIdx, k, *obj.EndedAt)
 		}
+	}
+	return nil
+}
+
+func validateSwipeRefs(msgID ident.MessageID, swipeIdx int, sw ImportedSwipe, msgIDs map[ident.MessageID]bool) error {
+	if err := ValidateSwipeStateMessageRefs(msgID, swipeIdx, sw.Swipe.State, msgIDs); err != nil {
+		return err
 	}
 	for ri, req := range sw.RewriteChat {
 		if req.ShownDraft < -1 || req.ShownDraft >= len(req.Drafts) {

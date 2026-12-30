@@ -15,18 +15,31 @@ import (
 )
 
 type visitorSaveSession struct {
-	store  *memstore.Store
-	ledger *revision.Ledger
+	store    *memstore.Store
+	ledger   *revision.Ledger
+	baseGen  uint64
+	restored bool
 
 	mu        sync.Mutex
+	bootVer   uint64
 	hasCached bool
-	cachedRev uint32
+	cachedVer uint64
 	cached    visitors.SaveSnapshot
 	imgCache  map[string][]byte
 }
 
+func (v *visitorSaveSession) setBootVersion(ver uint64) {
+	v.mu.Lock()
+	v.bootVer = ver
+	v.mu.Unlock()
+}
+
 func (v *visitorSaveSession) Revision() uint32 {
 	return v.ledger.Revision()
+}
+
+func (v *visitorSaveSession) DataVersion() uint64 {
+	return v.store.DataVersion()
 }
 
 func (v *visitorSaveSession) ServerID() string {
@@ -38,22 +51,29 @@ func (v *visitorSaveSession) SaveSnapshot() (visitors.SaveSnapshot, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 
-	revNow := v.ledger.Revision()
-	if v.hasCached && v.cachedRev == revNow {
-		return v.cached, nil
+	verNow := v.store.DataVersion()
+	if v.hasCached && v.cachedVer == verNow {
+		out := v.cached
+		out.Revision = v.ledger.Revision()
+		return out, nil
 	}
 
-	var snap memstore.Snapshot
-	var rev uint32
+	snap, ver := v.store.Snapshot()
 	srv, _ := v.ledger.StoryVersion()
-	for {
-		r1 := v.ledger.Revision()
-		snap = v.store.Snapshot()
-		r2 := v.ledger.Revision()
-		if r1 == r2 {
-			rev = r1
-			break
+	rev := v.ledger.Revision()
+
+	var gen uint64
+	var fresh bool
+	if !v.restored && ver <= v.bootVer {
+		fresh = true
+		gen = 0
+	} else {
+		fresh = false
+		var delta uint64
+		if ver > v.bootVer {
+			delta = ver - v.bootVer
 		}
+		gen = v.baseGen + delta
 	}
 
 	stateEnc, err := datafiles.EncodeBrowserSaveState(toDatafilesState(snap))
@@ -84,11 +104,13 @@ func (v *visitorSaveSession) SaveSnapshot() (visitors.SaveSnapshot, error) {
 	}
 
 	v.imgCache = images
-	v.cachedRev = rev
+	v.cachedVer = ver
 	v.hasCached = true
 	v.cached = visitors.SaveSnapshot{
 		ServerID:    srv,
 		Revision:    rev,
+		Generation:  gen,
+		Fresh:       fresh,
 		State:       stateEnc.Data,
 		StateHash:   stateEnc.Hash,
 		Games:       games,

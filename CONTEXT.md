@@ -36,9 +36,6 @@ _Avoid_: World archive, World bundle, World package
 A zip file holding one Game with its story, state, presets, Persona, World, and images, and no LLM messages, Connections, or API keys. Exporting saves a Game to a Game file, and importing creates a new Game without overwriting existing records.
 _Avoid_: Game archive, Game bundle, save file
 
-**Browser save**:
-The copy of a visitor's Games, custom Worlds, Personas, presets, Connections, and uploaded images kept in their browser in browser storage mode, preserving exact IDs across restarts.
-
 **Story frame**:
 A World field that names the World's kind of story, its source of conflict, and the limits on what the narrator adds.
 
@@ -366,6 +363,9 @@ _Avoid_: Trigger context
 
 **Player change**:
 One edit that the player makes to a Character or Persona card in one Game, replacing a whole field.
+
+**Browser save**:
+The copy of a visitor's Games, custom Worlds, Personas, presets, Connections, and uploaded images kept in their browser in browser storage mode.
 
 ## Deprecated Terms
 

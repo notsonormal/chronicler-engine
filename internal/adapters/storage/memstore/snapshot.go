@@ -65,7 +65,13 @@ type Snapshot struct {
 	Images      map[string]world.Image
 }
 
-func (s *Store) Snapshot() Snapshot {
+func (s *Store) DataVersion() uint64 {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.dataVer
+}
+
+func (s *Store) Snapshot() (Snapshot, uint64) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -135,7 +141,7 @@ func (s *Store) Snapshot() Snapshot {
 	for id, g := range s.games.Games {
 		snap.Games[id] = cloneGameSnapshot(g)
 	}
-	return snap
+	return snap, s.dataVer
 }
 
 func cloneGameSnapshot(g *gameRec) GameSnapshot {
@@ -465,6 +471,9 @@ func (s *memStore) restoreGames(snap Snapshot) error {
 		}
 		if !per.FitsWorld(gs.Game.WorldKey) {
 			return fmt.Errorf("%w: persona %q, world %q", ports.ErrPersonaMismatch, gs.Game.PersonaKey, gs.Game.WorldKey)
+		}
+		if err := s.checkBundleLocked(gs.Game.Settings.Presets, gs.Game.Settings.NarratorMode); err != nil {
+			return err
 		}
 		if len(gs.Messages) == 0 {
 			return bad("snapshot game %d has no messages", gid)

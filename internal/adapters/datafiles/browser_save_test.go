@@ -28,8 +28,8 @@ func TestBrowserSaveStateAndGameRoundTripEveryField(t *testing.T) {
 	tempVal := 0.7
 	topPVal := 0.9
 	optCount := 4
-	startedID := ident.MessageID(1)
-	endedID := ident.MessageID(2)
+	startedID := ident.MessageID(12)
+	endedID := ident.MessageID(12)
 	createdAt := time.Date(2026, 12, 1, 10, 0, 0, 123456789, time.UTC)
 	updatedAt := time.Date(2026, 12, 1, 11, 0, 0, 987654321, time.UTC)
 
@@ -83,23 +83,38 @@ func TestBrowserSaveStateAndGameRoundTripEveryField(t *testing.T) {
 				}},
 			},
 		},
-		Triggers: []world.Trigger{{
-			Key:         "trig_1",
-			CharacterID: "char_a",
-			Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 2},
-			Narration:   &world.TriggerNarration{Name: "Bell", Direction: "Ring the bell."},
-			Repeat:      true,
-			RoomID:      "room_1",
-			RegionID:    "reg_1",
-			Loads: world.TriggerLoads{
-				Characters: []ident.CharacterID{"char_a"},
-				Lore:       []ident.LoreKey{"lore_1"},
+		Triggers: []world.Trigger{
+			{
+				Key:         "trig_1",
+				CharacterID: "char_a",
+				Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 2},
+				Narration:   &world.TriggerNarration{Name: "Bell", Direction: "Ring the bell."},
+				Repeat:      true,
+				RoomID:      "room_1",
+				RegionID:    "reg_1",
+				Loads: world.TriggerLoads{
+					Characters: []ident.CharacterID{"char_a"},
+					Lore:       []ident.LoreKey{"lore_1"},
+				},
+				Objective: "obj_1",
 			},
-			Objective: "obj_1",
-			After:     &afterVal,
-			Nudge:     "Mention the bell.",
-			Every:     &everyVal,
-		}},
+			{
+				Key:         "trig_2",
+				CharacterID: "char_a",
+				Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 3},
+				Repeat:      true,
+				RoomID:      "room_1",
+				RegionID:    "reg_1",
+				Loads: world.TriggerLoads{
+					Characters: []ident.CharacterID{"char_a"},
+					Lore:       []ident.LoreKey{"lore_1"},
+				},
+				Objective: "obj_1",
+				After:     &afterVal,
+				Nudge:     "Mention the bell.",
+				Every:     &everyVal,
+			},
+		},
 		Lorebook: world.Lorebook{
 			CharacterModes: []world.CharacterLoadRule{{
 				CharacterID: "char_a",
@@ -237,10 +252,14 @@ func TestBrowserSaveStateAndGameRoundTripEveryField(t *testing.T) {
 	}
 
 	assertAllFieldsNonZero(t, "BrowserSaveState", reflect.ValueOf(inState), map[string]bool{
-		"BrowserSaveState.Worlds[].Characters":      true,
-		"BrowserSaveState.Presets[].IsDefault":      true,
-		"BrowserSaveState.Presets[].OptionCount":    true,
-		"BrowserSaveState.Presets[].ResponseLength": true,
+		"BrowserSaveState.Worlds[].Characters":           true,
+		"BrowserSaveState.Worlds[].Triggers[].After":     true,
+		"BrowserSaveState.Worlds[].Triggers[].Nudge":     true,
+		"BrowserSaveState.Worlds[].Triggers[].Every":     true,
+		"BrowserSaveState.Worlds[].Triggers[].Narration": true,
+		"BrowserSaveState.Presets[].IsDefault":           true,
+		"BrowserSaveState.Presets[].OptionCount":         true,
+		"BrowserSaveState.Presets[].ResponseLength":      true,
 	})
 
 	encState1, err := datafiles.EncodeBrowserSaveState(inState)
@@ -273,8 +292,8 @@ func TestBrowserSaveStateAndGameRoundTripEveryField(t *testing.T) {
 		FiredTriggers:     []ident.TriggerKey{"trig_1"},
 		EventRecord:       &story.EventRecord{TriggerKey: "trig_1", Repeat: true, Name: "Bell", Direction: "Ring."},
 		LoadedEntries: story.LoadedEntries{
-			Characters: map[ident.CharacterID]ident.MessageID{"char_a": 1},
-			Lore:       map[ident.LoreKey]ident.MessageID{"lore_1": 2},
+			Characters: map[ident.CharacterID]ident.MessageID{"char_a": 12},
+			Lore:       map[ident.LoreKey]ident.MessageID{"lore_1": 12},
 		},
 		HeldByRepeatingTriggers: []world.LoadedEntryKey{world.LoreEntryKey("lore_1"), world.CharacterEntryKey("char_a")},
 		Objectives: story.ObjectiveProgress{
@@ -506,5 +525,166 @@ func TestBrowserSaveRejectsUnsupportedVersionsUnknownFieldsAndBrokenRefs(t *test
 	}
 	if _, err := datafiles.DecodeBrowserSaveGame(badChatEnc.Data); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("broken swipe ref: got %v, want ErrInvalidInput", err)
+	}
+}
+
+func TestBrowserSaveDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
+	t.Parallel()
+
+	// Empty TookPart / Others in JSON decode as nil slices (not []string{}).
+	gameWithEmptyMem, err := datafiles.EncodeBrowserSaveGame(datafiles.BrowserSaveGame{
+		Game: story.Game{
+			ID: 1, WorldKey: "alpha", PersonaKey: "pers_a", Name: "g1", DisplayName: "G1",
+			CreatedAt: memstore.BaseTime(), UpdatedAt: memstore.BaseTime(),
+			Settings: memstore.SampleGameSettings(),
+		},
+		Messages: []story.Message{{
+			ID: 1, GameID: 1, Kind: story.MessageOpeningNarration, Timestamp: memstore.BaseTime(),
+			ActiveSwipeIndex: 0,
+			Swipes:           []story.Swipe{{Index: 0, Text: "Open", State: story.SwipeState{CurrentRoomID: "hall"}}},
+		}},
+		Memories: []story.MemoryEntry{{
+			ID: 1, OwningMessageID: 1, OwningSwipeIndex: 0,
+			FirstMessageID: 1, LastMessageID: 1,
+			StoryTime: "Noon", Place: "Hall", WhatHappened: "Arrived.", Position: 0,
+		}},
+	})
+	if err != nil {
+		t.Fatalf("EncodeBrowserSaveGame: %v", err)
+	}
+	decMemGame, err := datafiles.DecodeBrowserSaveGame(gameWithEmptyMem.Data)
+	if err != nil {
+		t.Fatalf("DecodeBrowserSaveGame: %v", err)
+	}
+	if decMemGame.Memories[0].TookPart != nil || decMemGame.Memories[0].Others != nil {
+		t.Fatalf("expected nil TookPart and Others when empty, got %#v / %#v",
+			decMemGame.Memories[0].TookPart, decMemGame.Memories[0].Others)
+	}
+
+	// Invalid World key, empty World name, invalid World mode, invalid Trigger, invalid Character/Persona.
+	for name, st := range map[string]datafiles.BrowserSaveState{
+		"bad_world_key": {
+			Worlds: []world.World{{WorldMeta: world.WorldMeta{Key: "../bad", Name: "Bad"}}},
+		},
+		"empty_world_name": {
+			Worlds: []world.World{{WorldMeta: world.WorldMeta{Key: "ok_world", Name: "   "}}},
+		},
+		"bad_world_mode": {
+			Worlds: []world.World{{WorldMeta: world.WorldMeta{Key: "ok_world", Name: "OK", NarratorMode: "bogus"}}},
+		},
+		"bad_trigger": {
+			Worlds: []world.World{{
+				WorldMeta: world.WorldMeta{Key: "ok_world", Name: "OK"},
+				Triggers:  []world.Trigger{{Key: "t1", Nudge: "nudge", Narration: &world.TriggerNarration{Name: "N", Direction: "D"}}},
+			}},
+		},
+		"bad_char_key": {
+			Characters: []world.Character{{WorldKey: "ok_world", ID: "Bad-Key", CardSheet: world.CardSheet{Name: "Alice"}}},
+		},
+		"empty_char_name": {
+			Characters: []world.Character{{WorldKey: "ok_world", ID: "alice", CardSheet: world.CardSheet{Name: "  "}}},
+		},
+		"bad_persona_key": {
+			Personas: []world.Persona{{Key: "Bad-Key", CardSheet: world.CardSheet{Name: "Hero"}}},
+		},
+		"empty_persona_name": {
+			Personas: []world.Persona{{Key: "hero", CardSheet: world.CardSheet{Name: ""}}},
+		},
+	} {
+		enc, err := datafiles.EncodeBrowserSaveState(st)
+		if err != nil {
+			t.Fatalf("%s EncodeBrowserSaveState: %v", name, err)
+		}
+		if _, err := datafiles.DecodeBrowserSaveState(enc.Data); !errors.Is(err, errtext.ErrInvalidInput) {
+			t.Fatalf("%s: got %v, want ErrInvalidInput", name, err)
+		}
+	}
+
+	// Invalid Game settings enums and dangling MessageID references.
+	baseGame := func() datafiles.BrowserSaveGame {
+		return datafiles.BrowserSaveGame{
+			Game: story.Game{
+				ID: 1, WorldKey: "alpha", PersonaKey: "pers_a", Name: "g1", DisplayName: "G1",
+				CreatedAt: memstore.BaseTime(), UpdatedAt: memstore.BaseTime(),
+				Settings: memstore.SampleGameSettings(),
+			},
+			Messages: []story.Message{{
+				ID: 1, GameID: 1, Kind: story.MessageOpeningNarration, Timestamp: memstore.BaseTime(),
+				ActiveSwipeIndex: 0,
+				Swipes: []story.Swipe{{
+					Index: 0,
+					Text:  "Open",
+					State: story.SwipeState{
+						CurrentRoomID: "hall",
+						LoadedEntries: story.LoadedEntries{
+							Characters: map[ident.CharacterID]ident.MessageID{},
+							Lore:       map[ident.LoreKey]ident.MessageID{},
+						},
+						Objectives: story.ObjectiveProgress{},
+					},
+				}},
+			}},
+		}
+	}
+
+	badMode := baseGame()
+	badMode.Game.Settings.NarratorMode = "bogus"
+
+	badPersp := baseGame()
+	badPersp.Game.Settings.Perspective = "bogus"
+
+	badTense := baseGame()
+	badTense.Game.Settings.Tense = "bogus"
+
+	danglingLoadedChar := baseGame()
+	danglingLoadedChar.Messages[0].Swipes[0].State.LoadedEntries.Characters["aria"] = 99
+
+	danglingObj := baseGame()
+	missingMsg := ident.MessageID(99)
+	danglingObj.Messages[0].Swipes[0].State.Objectives["obj-1"] = story.ObjectiveState{
+		Status:    story.ObjectiveCurrent,
+		StartedAt: &missingMsg,
+	}
+
+	danglingMem := baseGame()
+	danglingMem.Memories = []story.MemoryEntry{{
+		ID: 1, OwningMessageID: 1, OwningSwipeIndex: 0,
+		FirstMessageID: 99, LastMessageID: 1,
+		StoryTime: "Noon", Place: "Hall", WhatHappened: "Met.", Position: 0,
+	}}
+
+	danglingCard := baseGame()
+	ownMsg := ident.MessageID(1)
+	ownSwipe := 0
+	danglingCard.Cards = []story.CardChange{{
+		ID: 1, GameID: 1, OwningMessageID: &ownMsg, OwningSwipeIndex: &ownSwipe,
+		Origin: story.OriginMemoryWriter, SourceMessageID: 99,
+		TargetKind: story.CardCharacter, TargetID: "aria", TargetName: "Aria",
+		Field: story.FieldSecrets, NewText: "Secret", CreatedAt: memstore.BaseTime(),
+	}}
+
+	danglingCut := baseGame()
+	danglingCut.HistoryCuts = []story.HistoryCutRecord{{
+		ID: 1, GameID: 1, OwningMessageID: 1, OwningSwipeIndex: 0,
+		FirstLeftMessageID: 99, LastLeftMessageID: 99, CreatedAt: memstore.BaseTime(),
+	}}
+
+	for name, g := range map[string]datafiles.BrowserSaveGame{
+		"bad_narrator_mode":    badMode,
+		"bad_perspective":      badPersp,
+		"bad_tense":            badTense,
+		"dangling_loaded_char": danglingLoadedChar,
+		"dangling_objective":   danglingObj,
+		"dangling_memory":      danglingMem,
+		"dangling_card":        danglingCard,
+		"dangling_history_cut": danglingCut,
+	} {
+		enc, err := datafiles.EncodeBrowserSaveGame(g)
+		if err != nil {
+			t.Fatalf("%s EncodeBrowserSaveGame: %v", name, err)
+		}
+		if _, err := datafiles.DecodeBrowserSaveGame(enc.Data); !errors.Is(err, errtext.ErrInvalidInput) {
+			t.Fatalf("%s: got %v, want ErrInvalidInput", name, err)
+		}
 	}
 }

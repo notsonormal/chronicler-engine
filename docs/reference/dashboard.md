@@ -31,7 +31,7 @@ Every `GameBound` route registered in `server.Server.Routes` (including `GET /de
 
 Cross-site `POST` requests are rejected with `403` when `Sec-Fetch-Site` is present and not `same-origin` or `none`, or when `Origin` does not match `r.Host` (including `same-site` on another port).
 
-The browser owns only client view state:
+In SQLite mode, the browser owns only client view state:
 
 - active tab, Settings sub-tab, saved Games page, and Worlds tree open nodes and selection (`sessionStorage`)
 - Story history page (`<html data-history-page>`) and expanded Story memory write `<details>` cards (`data-keep="open"`)
@@ -53,6 +53,8 @@ The browser owns only client view state:
 - dismissed Role failure watermarks per Role (`localStorage`)
 - slash menu and More actions menu open state
 - active Rewrite panel Message id
+
+In browser storage mode, the browser also keeps a Browser save in IndexedDB, tracks active Actions in `sessionStorage`, and shows `#browser-save-notice`.
 
 ## Parts of the Game Tab
 
@@ -83,7 +85,7 @@ While a typed Input Job has not yet saved its text, `story-log` renders a `data-
 
 ## The Screen Protocol
 
-`GET /screen?parts=<comma-separated-names>` returns one `<template data-part="<name>">…</template>` per requested part in order, with `X-Revision` and `X-Game` headers. When `story-log` renders for a Game, its template carries `data-token="<token>"`. When a client passes `story_token=<token>` that matches the current `(server, game, storyRevision, storyFrom, busy, hasPending, pendingAfterID, pendingTextDigest)` state (including when `story_from` names the first Message of the previously omitted default window), the server returns `<template data-part="story-log" data-unchanged></template>` without querying story storage. The dashboard then skips morphing `#story-log`. When the tab names a Game that is gone, `X-Game` is empty and `X-Game-Missing: 1` is sent so the page displays `"This Game no longer exists."`. Each tab carries its chosen Game id in the URL (`?game=<id>`) and sends `X-Chronicler-Game` on HTMX requests and `GET /screen` (which also accepts `?game=<id>`), not on `GET /changes` or static asset, image, or export downloads. Tabs without a named Game fall back to the stored initial Game (or the newest saved Game). `GET /changes` returns `{"server":"<uuid>","revision":<n>}`. The server captures `revision.Ledger.StampScreen()`, the resolved Game, and `jobs.Engine.Snapshot()` before rendering parts (see `docs/diagrams/README.md` for the `ScreenSync.tla` model diagrams).
+`GET /screen?parts=<comma-separated-names>` returns one `<template data-part="<name>">…</template>` per requested part in order, with `X-Revision` and `X-Game` headers. When `story-log` renders for a Game, its template carries `data-token="<token>"`. When a client passes `story_token=<token>` that matches the current `(server, game, storyRevision, storyFrom, busy, hasPending, pendingAfterID, pendingTextDigest)` state (including when `story_from` names the first Message of the previously omitted default window), the server returns `<template data-part="story-log" data-unchanged></template>` without querying story storage. The dashboard then skips morphing `#story-log`. When the tab names a Game that is gone, `X-Game` is empty and `X-Game-Missing: 1` is sent so the page displays `"This Game no longer exists."`. Each tab carries its chosen Game id in the URL (`?game=<id>`) and sends `X-Chronicler-Game` on HTMX requests and `GET /screen` (which also accepts `?game=<id>`), not on `GET /changes` or static asset, image, or export downloads. Tabs without a named Game fall back to the stored initial Game (or the newest saved Game). `GET /changes` returns `{"server":"<uuid>","revision":<n>}` (and includes `"browser_storage":true` in browser storage mode). The server captures `revision.Ledger.StampScreen()`, the resolved Game, and `jobs.Engine.Snapshot()` before rendering parts (see `docs/diagrams/README.md` for the `ScreenSync.tla` model diagrams).
 
 The 18 screen parts of `render.KnownParts` are:
 
@@ -141,7 +143,7 @@ When a Character or Persona copy `POST` succeeds, the server sends `X-Chronicler
 
 ## Management Panels
 
-- **Settings**: Connections sub-tab (Narrator, Quantifier and Objective check Role selectors with health cells, Connection list with Add/Edit/Test/Delete), Text Check sub-tab (`Disabled`, `Spell Check Only`, `Grammar Check Only`, `Spell + Grammar`), and Prompt Storage sub-tab (**Stop storing prompts**, off by default, with confirmation to delete already stored prompts).
+- **Settings**: Connections sub-tab (Narrator, Quantifier and Objective check Role selectors with health cells, Connection list with Add/Edit/Test/Delete), Text Check sub-tab (`Disabled`, `Spell Check Only`, `Grammar Check Only`, `Spell + Grammar`), and Prompt Storage sub-tab (**Stop storing prompts**, off by default, with confirmation to delete already stored prompts). In browser storage mode, Settings adds a **Browser Storage** sub-tab (with `Forget everything`), and the Connection form includes a browser API key note.
 - **Prompt Presets**: cards grouped by the five preset types (`System`, `Quantifier`, `ObjectiveCheck`, `Impersonate`, `Options`). Short rows link to read-only View or editable forms in `#edit-dialog`, plus Duplicate, Delete, and Make Mode default.
 - **Worlds**: tree of Worlds (Characters, World Personas, Triggers) and Free Personas beside a full preview pane for the selected item. World and Trigger forms edit metadata (including Story frame and Writing style), map/Scenarios, or Trigger conditions while preserving stored `Objectives` and `Lorebook`, and each Trigger's `Loads`, `Objective`, `After`, `Nudge` and `Every`. The story editor replaces the tree and the pane when the selection is a World's story or one of its Objectives; `internal/domain/storylines` works out its list and its picture. Undo takes back the last of up to 50 edits of a World, from any of these forms, until the engine restarts. The history of all Worlds together holds at most 8 MB, and the oldest edits go first. Worlds can be exported as `.zip` World files and imported without overwriting existing Worlds. Portrait uploads accept PNG, JPEG, or WebP detected from file bytes.
 - **Games**: current tab's active Game row, New Game and `Import Game` buttons, and paginated saved Games across all Worlds, each with Game file `Export`. Each Game shows its Display name and carries `data-settings-held` while Send or an Autoplay run holds it.

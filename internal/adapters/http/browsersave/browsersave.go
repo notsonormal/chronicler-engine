@@ -16,11 +16,21 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/visitors"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-const defaultMaxRestoreBytes int64 = 32 * 1024 * 1024
+const (
+	defaultMaxRestoreBytes int64 = 32 * 1024 * 1024
+	maxGenerationPartBytes int64 = 64
+)
 
-type RestoreFunc func(ctx context.Context, state []byte, games map[ident.GameID][]byte, images map[string][]byte) (visitors.Session, error)
+type RestoreRequest struct {
+	State  []byte
+	Games  map[ident.GameID][]byte
+	Images map[string][]byte
+}
+
+type RestoreFunc func(ctx context.Context, generation uint64, req RestoreRequest) (visitors.Session, error)
 
 type Deps struct {
 	SchemaVersion int
@@ -74,29 +84,29 @@ func New(deps Deps) (http.Handler, error) {
 	return mux, nil
 }
 
-func (h *handler) acquireSnapshot(w http.ResponseWriter, r *http.Request) (visitors.SaveSnapshot, visitors.SessionMeta, bool) {
-	sess, meta, release, err := h.visitors.AcquireSaveSession(w, r)
+func (h *handler) acquireSnapshot(w http.ResponseWriter, r *http.Request) (visitors.SaveSnapshot, bool) {
+	sess, _, release, err := h.visitors.AcquireSaveSession(w, r)
 	if err != nil {
 		h.writeAcquireError(w, err)
-		return visitors.SaveSnapshot{}, visitors.SessionMeta{}, false
+		return visitors.SaveSnapshot{}, false
 	}
 	defer release()
 	if sess == nil {
 		writeJSONError(w, http.StatusInternalServerError, "browser save snapshot is unavailable")
-		return visitors.SaveSnapshot{}, visitors.SessionMeta{}, false
+		return visitors.SaveSnapshot{}, false
 	}
 	snap, err := sess.SaveSnapshot()
 	if err != nil {
 		h.log.Error("failed to encode browser save snapshot", "error", err)
 		writeJSONError(w, http.StatusInternalServerError, "could not prepare browser save")
-		return visitors.SaveSnapshot{}, visitors.SessionMeta{}, false
+		return visitors.SaveSnapshot{}, false
 	}
-	return snap, meta, true
+	return snap, true
 }
 
 func (h *handler) manifest(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	snap, meta, ok := h.acquireSnapshot(w, r)
+	snap, ok := h.acquireSnapshot(w, r)
 	if !ok {
 		return
 	}
@@ -119,10 +129,10 @@ func (h *handler) manifest(w http.ResponseWriter, r *http.Request) {
 		Images        []string          `json:"images"`
 	}{
 		SchemaVersion: h.schemaVersion,
-		Server:        meta.ServerID,
-		Revision:      meta.Revision,
-		Generation:    meta.Generation,
-		Fresh:         meta.Fresh,
+		Server:        snap.ServerID,
+		Revision:      snap.Revision,
+		Generation:    snap.Generation,
+		Fresh:         snap.Fresh,
 		StateHash:     snap.StateHash,
 		Games:         games,
 		Images:        images,
@@ -131,13 +141,13 @@ func (h *handler) manifest(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) state(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	snap, meta, ok := h.acquireSnapshot(w, r)
+	snap, ok := h.acquireSnapshot(w, r)
 	if !ok {
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("X-Browser-Save-Hash", snap.StateHash)
-	w.Header().Set("X-Browser-Save-Generation", strconv.FormatUint(meta.Generation, 10))
+	w.Header().Set("X-Browser-Save-Generation", strconv.FormatUint(snap.Generation, 10))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(snap.State)
 }
@@ -149,7 +159,7 @@ func (h *handler) game(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	snap, meta, ok := h.acquireSnapshot(w, r)
+	snap, ok := h.acquireSnapshot(w, r)
 	if !ok {
 		return
 	}
@@ -160,7 +170,7 @@ func (h *handler) game(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("X-Browser-Save-Hash", blob.Hash)
-	w.Header().Set("X-Browser-Save-Generation", strconv.FormatUint(meta.Generation, 10))
+	w.Header().Set("X-Browser-Save-Generation", strconv.FormatUint(snap.Generation, 10))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(blob.Data)
 }
@@ -168,11 +178,11 @@ func (h *handler) game(w http.ResponseWriter, r *http.Request) {
 func (h *handler) image(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	hash := r.PathValue("hash")
-	if !isLowerHexSHA256(hash) {
+	if !world.IsValidImageHash(hash) {
 		http.NotFound(w, r)
 		return
 	}
-	snap, _, ok := h.acquireSnapshot(w, r)
+	snap, ok := h.acquireSnapshot(w, r)
 	if !ok {
 		return
 	}
@@ -182,12 +192,35 @@ func (h *handler) image(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("X-Browser-Save-Hash", hash)
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(raw)
 }
 
 func (h *handler) handleRestore(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+
+	var (
+		hasHeaderGen bool
+		headerGen    uint64
+	)
+	if rawGen := r.Header.Get("X-Browser-Save-Generation"); rawGen != "" {
+		parsed, err := strconv.ParseUint(strings.TrimSpace(rawGen), 10, 64)
+		if err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid generation header")
+			return
+		}
+		hasHeaderGen = true
+		headerGen = parsed
+		if meta, err := h.visitors.CheckRestore(r, headerGen); err != nil {
+			h.writeRestoreError(w, meta, err)
+			return
+		}
+	} else if err := h.visitors.CheckRestoreCapacity(r); err != nil {
+		h.writeRestoreError(w, visitors.SessionMeta{}, err)
+		return
+	}
+
 	overhead := max(h.maxBytes/4, 256*1024)
 	bodyCap := h.maxBytes + overhead
 	r.Body = http.MaxBytesReader(w, r.Body, bodyCap)
@@ -226,10 +259,22 @@ func (h *handler) handleRestore(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		name := part.FormName()
-		data, readErr := readPartBounded(part, bodyCap-totalRead)
+		partLimit := bodyCap - totalRead
+		if name == "generation" && partLimit > maxGenerationPartBytes {
+			partLimit = maxGenerationPartBytes
+		}
+		data, readErr := readPartBounded(part, partLimit)
 		_ = part.Close()
 		if readErr != nil {
-			if isMaxBytesError(readErr) || errors.Is(readErr, errPartTooLarge) {
+			if isMaxBytesError(readErr) {
+				writeJSONError(w, http.StatusRequestEntityTooLarge, "browser save exceeds size limit")
+				return
+			}
+			if errors.Is(readErr, errPartTooLarge) {
+				if name == "generation" {
+					writeJSONError(w, http.StatusBadRequest, "invalid generation value")
+					return
+				}
 				writeJSONError(w, http.StatusRequestEntityTooLarge, "browser save exceeds size limit")
 				return
 			}
@@ -249,8 +294,18 @@ func (h *handler) handleRestore(w http.ResponseWriter, r *http.Request) {
 				writeJSONError(w, http.StatusBadRequest, "invalid generation value")
 				return
 			}
+			if hasHeaderGen && parsed != headerGen {
+				writeJSONError(w, http.StatusBadRequest, "generation header does not match generation part")
+				return
+			}
 			hasGen = true
 			gen = parsed
+			if !hasHeaderGen {
+				if meta, err := h.visitors.CheckRestore(r, gen); err != nil {
+					h.writeRestoreError(w, meta, err)
+					return
+				}
+			}
 		case name == "state":
 			if hasState || len(data) == 0 {
 				writeJSONError(w, http.StatusBadRequest, "missing or duplicate state part")
@@ -272,7 +327,7 @@ func (h *handler) handleRestore(w http.ResponseWriter, r *http.Request) {
 			games[gid] = data
 		case strings.HasPrefix(name, "image:"):
 			hash := strings.TrimPrefix(name, "image:")
-			if !isLowerHexSHA256(hash) || len(data) == 0 {
+			if !world.IsValidImageHash(hash) || len(data) == 0 {
 				writeJSONError(w, http.StatusBadRequest, "invalid image part")
 				return
 			}
@@ -293,39 +348,14 @@ func (h *handler) handleRestore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	replaced, meta, err := h.visitors.ReplaceSession(w, r, gen, func(ctx context.Context) (visitors.Session, error) {
-		return h.restore(ctx, stateBytes, games, images)
+		return h.restore(ctx, gen, RestoreRequest{
+			State:  stateBytes,
+			Games:  games,
+			Images: images,
+		})
 	})
 	if err != nil {
-		switch {
-		case errors.Is(err, visitors.ErrStaleSave):
-			writeJSON(w, http.StatusConflict, struct {
-				Server     string `json:"server"`
-				Revision   uint32 `json:"revision"`
-				Generation uint64 `json:"generation"`
-			}{
-				Server:     meta.ServerID,
-				Revision:   meta.Revision,
-				Generation: meta.Generation,
-			})
-		case errors.Is(err, errtext.ErrStorageLimit):
-			writeJSONError(w, http.StatusRequestEntityTooLarge, "visitor storage limit reached")
-		case errors.Is(err, visitors.ErrAtCapacity):
-			w.Header().Set("Retry-After", "60")
-			writeJSONError(w, http.StatusServiceUnavailable, "server capacity reached")
-		case errors.Is(err, visitors.ErrManagerClosed):
-			writeJSONError(w, http.StatusServiceUnavailable, "server is shutting down")
-		case errors.Is(err, errtext.ErrInvalidInput),
-			errors.Is(err, errtext.ErrNotFound),
-			errors.Is(err, errtext.ErrKeyReserved),
-			errors.Is(err, errtext.ErrDuplicateName),
-			errors.Is(err, errtext.ErrInUse),
-			errors.Is(err, errtext.ErrReadOnly),
-			errors.Is(err, errtext.ErrPresetModeNotAllowed):
-			writeJSONError(w, http.StatusBadRequest, err.Error())
-		default:
-			h.log.Error("browser save restore failed", "error", err)
-			writeJSONError(w, http.StatusInternalServerError, "could not restore browser save")
-		}
+		h.writeRestoreError(w, meta, err)
 		return
 	}
 	if !replaced {
@@ -341,6 +371,41 @@ func (h *handler) handleRestore(w http.ResponseWriter, r *http.Request) {
 		Revision:   meta.Revision,
 		Generation: meta.Generation,
 	})
+}
+
+func (h *handler) writeRestoreError(w http.ResponseWriter, meta visitors.SessionMeta, err error) {
+	switch {
+	case errors.Is(err, visitors.ErrStaleSave):
+		writeJSON(w, http.StatusConflict, struct {
+			Server     string `json:"server"`
+			Revision   uint32 `json:"revision"`
+			Generation uint64 `json:"generation"`
+		}{
+			Server:     meta.ServerID,
+			Revision:   meta.Revision,
+			Generation: meta.Generation,
+		})
+	case errors.Is(err, visitors.ErrSessionForgotten):
+		writeJSONError(w, http.StatusConflict, "visitor session was forgotten")
+	case errors.Is(err, errtext.ErrStorageLimit):
+		writeJSONError(w, http.StatusRequestEntityTooLarge, "visitor storage limit reached")
+	case errors.Is(err, visitors.ErrAtCapacity):
+		w.Header().Set("Retry-After", "60")
+		writeJSONError(w, http.StatusServiceUnavailable, "server capacity reached")
+	case errors.Is(err, visitors.ErrManagerClosed):
+		writeJSONError(w, http.StatusServiceUnavailable, "server is shutting down")
+	case errors.Is(err, errtext.ErrInvalidInput),
+		errors.Is(err, errtext.ErrNotFound),
+		errors.Is(err, errtext.ErrKeyReserved),
+		errors.Is(err, errtext.ErrDuplicateName),
+		errors.Is(err, errtext.ErrInUse),
+		errors.Is(err, errtext.ErrReadOnly),
+		errors.Is(err, errtext.ErrPresetModeNotAllowed):
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+	default:
+		h.log.Error("browser save restore failed", "error", err)
+		writeJSONError(w, http.StatusInternalServerError, "could not restore browser save")
+	}
 }
 
 func (h *handler) forget(w http.ResponseWriter, r *http.Request) {
@@ -384,19 +449,6 @@ func readPartBounded(r io.Reader, remaining int64) ([]byte, error) {
 func isMaxBytesError(err error) bool {
 	var maxErr *http.MaxBytesError
 	return errors.As(err, &maxErr)
-}
-
-func isLowerHexSHA256(s string) bool {
-	if len(s) != 64 {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
-			return false
-		}
-	}
-	return true
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

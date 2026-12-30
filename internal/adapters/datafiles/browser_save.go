@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -355,8 +356,26 @@ func DecodeBrowserSaveState(raw []byte) (BrowserSaveState, error) {
 		out.Worlds = make([]world.World, len(dto.Worlds))
 		seen := make(map[ident.WorldKey]bool, len(dto.Worlds))
 		for i, wd := range dto.Worlds {
-			if wd.Meta.Key == "" || seen[wd.Meta.Key] {
+			if !world.IsValidWorldFolderName(string(wd.Meta.Key)) || seen[wd.Meta.Key] {
 				return BrowserSaveState{}, invalidSave("invalid or duplicate world key %q", wd.Meta.Key)
+			}
+			if strings.TrimSpace(wd.Meta.Name) == "" {
+				return BrowserSaveState{}, invalidSave("world %q name cannot be empty", wd.Meta.Key)
+			}
+			if wd.Meta.NarratorMode != "" {
+				if _, err := story.ParseNarratorMode(string(wd.Meta.NarratorMode)); err != nil {
+					return BrowserSaveState{}, invalidSave("world %q: %v", wd.Meta.Key, err)
+				}
+			}
+			if wd.Meta.Perspective != "" {
+				if _, err := story.ParsePerspective(string(wd.Meta.Perspective)); err != nil {
+					return BrowserSaveState{}, invalidSave("world %q: %v", wd.Meta.Key, err)
+				}
+			}
+			if wd.Meta.Tense != "" {
+				if _, err := story.ParseTense(string(wd.Meta.Tense)); err != nil {
+					return BrowserSaveState{}, invalidSave("world %q: %v", wd.Meta.Key, err)
+				}
 			}
 			seen[wd.Meta.Key] = true
 			meta := wd.Meta
@@ -367,6 +386,11 @@ func DecodeBrowserSaveState(raw []byte) (BrowserSaveState, error) {
 				Lorebook:   lorebookFromDTO(wd.Lorebook),
 				Objectives: objectivesFromDTOs(wd.Objectives),
 			}.Clone()
+			for _, tr := range w.Triggers {
+				if err := world.ValidateTriggerFields(tr); err != nil {
+					return BrowserSaveState{}, invalidSave("world %q trigger %q: %v", w.Key, tr.Key, err)
+				}
+			}
 			w.Characters = nil
 			out.Worlds[i] = w
 		}
@@ -381,8 +405,14 @@ func DecodeBrowserSaveState(raw []byte) (BrowserSaveState, error) {
 		seen := make(map[charKey]bool, len(dto.Characters))
 		for i, cd := range dto.Characters {
 			ck := charKey{cd.WorldKey, cd.ID}
-			if cd.WorldKey == "" || cd.ID == "" || seen[ck] {
+			if !world.IsValidWorldFolderName(string(cd.WorldKey)) || seen[ck] {
 				return BrowserSaveState{}, invalidSave("invalid or duplicate character %q/%q", cd.WorldKey, cd.ID)
+			}
+			if _, err := world.ValidateCardKey(string(cd.ID), "Character"); err != nil {
+				return BrowserSaveState{}, invalidSave("%v", err)
+			}
+			if _, err := world.ValidateCardName(cd.CardSheet.Name); err != nil {
+				return BrowserSaveState{}, invalidSave("character %q/%q: %v", cd.WorldKey, cd.ID, err)
 			}
 			seen[ck] = true
 			out.Characters[i] = world.Character{
@@ -397,8 +427,17 @@ func DecodeBrowserSaveState(raw []byte) (BrowserSaveState, error) {
 		out.Personas = make([]world.Persona, len(dto.Personas))
 		seen := make(map[ident.PersonaKey]bool, len(dto.Personas))
 		for i, pd := range dto.Personas {
-			if pd.Key == "" || seen[pd.Key] {
-				return BrowserSaveState{}, invalidSave("invalid or duplicate persona key %q", pd.Key)
+			if seen[pd.Key] {
+				return BrowserSaveState{}, invalidSave("duplicate persona key %q", pd.Key)
+			}
+			if _, err := world.ValidateCardKey(string(pd.Key), "Persona"); err != nil {
+				return BrowserSaveState{}, invalidSave("%v", err)
+			}
+			if pd.WorldKey != "" && !world.IsValidWorldFolderName(string(pd.WorldKey)) {
+				return BrowserSaveState{}, invalidSave("persona %q has invalid world key %q", pd.Key, pd.WorldKey)
+			}
+			if _, err := world.ValidateCardName(pd.CardSheet.Name); err != nil {
+				return BrowserSaveState{}, invalidSave("persona %q: %v", pd.Key, err)
 			}
 			seen[pd.Key] = true
 			out.Personas[i] = world.Persona{
@@ -450,7 +489,7 @@ func DecodeBrowserSaveState(raw []byte) (BrowserSaveState, error) {
 	if len(dto.ImageHashes) > 0 {
 		seen := make(map[string]bool, len(dto.ImageHashes))
 		for _, h := range dto.ImageHashes {
-			if !isLowerHexSHA256(h) || seen[h] {
+			if !IsValidImageHash(h) || seen[h] {
 				return BrowserSaveState{}, invalidSave("invalid or duplicate image hash %q", h)
 			}
 			seen[h] = true
@@ -687,6 +726,15 @@ func DecodeBrowserSaveGame(raw []byte) (BrowserSaveGame, error) {
 	if dto.WorldKey == "" || dto.PersonaKey == "" || strings.TrimSpace(dto.Name) == "" || strings.TrimSpace(dto.DisplayName) == "" {
 		return BrowserSaveGame{}, invalidSave("game requires world_key, persona_key, name, and display_name")
 	}
+	if _, err := story.ParseNarratorMode(string(dto.Settings.NarratorMode)); err != nil {
+		return BrowserSaveGame{}, invalidSave("%v", err)
+	}
+	if _, err := story.ParsePerspective(string(dto.Settings.Perspective)); err != nil {
+		return BrowserSaveGame{}, invalidSave("%v", err)
+	}
+	if _, err := story.ParseTense(string(dto.Settings.Tense)); err != nil {
+		return BrowserSaveGame{}, invalidSave("%v", err)
+	}
 	createdAt, err := parseGameTime(dto.CreatedAt, "created_at")
 	if err != nil {
 		return BrowserSaveGame{}, invalidSave("%v", err)
@@ -704,6 +752,7 @@ func DecodeBrowserSaveGame(raw []byte) (BrowserSaveGame, error) {
 		swipe int
 	}
 	validSwipes := make(map[swipeRef]bool, len(dto.Messages))
+	msgIDs := make(map[ident.MessageID]bool, len(dto.Messages))
 	msgs := make([]story.Message, len(dto.Messages))
 	var lastMsgID ident.MessageID
 	for i, m := range dto.Messages {
@@ -711,6 +760,7 @@ func DecodeBrowserSaveGame(raw []byte) (BrowserSaveGame, error) {
 			return BrowserSaveGame{}, invalidSave("message id %d is out of order", m.ID)
 		}
 		lastMsgID = m.ID
+		msgIDs[m.ID] = true
 		if !story.ValidMessageKind(m.Kind) {
 			return BrowserSaveGame{}, invalidSave("invalid message kind %q", m.Kind)
 		}
@@ -746,6 +796,13 @@ func DecodeBrowserSaveGame(raw []byte) (BrowserSaveGame, error) {
 			Timestamp:        ts,
 			ActiveSwipeIndex: m.ActiveSwipeIndex,
 			Swipes:           swipes,
+		}
+	}
+	for _, m := range msgs {
+		for j, sw := range m.Swipes {
+			if err := ports.ValidateSwipeStateMessageRefs(m.ID, j, sw.State, msgIDs); err != nil {
+				return BrowserSaveGame{}, invalidSave("%v", err)
+			}
 		}
 	}
 
@@ -814,11 +871,21 @@ func DecodeBrowserSaveGame(raw []byte) (BrowserSaveGame, error) {
 			if !validSwipes[swipeRef{msgID: me.OwningMessageID, swipe: me.OwningSwipeIndex}] {
 				return BrowserSaveGame{}, invalidSave("memory entry %d references missing swipe (%d, %d)", me.ID, me.OwningMessageID, me.OwningSwipeIndex)
 			}
+			if me.FirstMessageID != 0 && !msgIDs[me.FirstMessageID] {
+				return BrowserSaveGame{}, invalidSave("memory entry %d references unknown first_message_id %d", me.ID, me.FirstMessageID)
+			}
+			if me.LastMessageID != 0 && !msgIDs[me.LastMessageID] {
+				return BrowserSaveGame{}, invalidSave("memory entry %d references unknown last_message_id %d", me.ID, me.LastMessageID)
+			}
 			seenMem[me.ID] = true
-			took := make([]string, len(me.TookPart))
-			copy(took, me.TookPart)
-			others := make([]string, len(me.Others))
-			copy(others, me.Others)
+			var took []string
+			if len(me.TookPart) > 0 {
+				took = slices.Clone(me.TookPart)
+			}
+			var others []string
+			if len(me.Others) > 0 {
+				others = slices.Clone(me.Others)
+			}
 			mems[i] = story.MemoryEntry{
 				ID:               me.ID,
 				OwningMessageID:  me.OwningMessageID,
@@ -875,6 +942,9 @@ func DecodeBrowserSaveGame(raw []byte) (BrowserSaveGame, error) {
 			if err := rec.Validate(); err != nil {
 				return BrowserSaveGame{}, invalidSave("card change %d: %v", cc.ID, err)
 			}
+			if rec.SourceMessageID != 0 && !msgIDs[rec.SourceMessageID] {
+				return BrowserSaveGame{}, invalidSave("card change %d references unknown source_message_id %d", cc.ID, rec.SourceMessageID)
+			}
 			cards[i] = rec
 		}
 	}
@@ -908,6 +978,12 @@ func DecodeBrowserSaveGame(raw []byte) (BrowserSaveGame, error) {
 			}
 			if err := rec.Validate(); err != nil {
 				return BrowserSaveGame{}, invalidSave("history cut %d: %v", hc.ID, err)
+			}
+			if !msgIDs[rec.FirstLeftMessageID] {
+				return BrowserSaveGame{}, invalidSave("history cut %d references unknown first_left_message_id %d", hc.ID, rec.FirstLeftMessageID)
+			}
+			if !msgIDs[rec.LastLeftMessageID] {
+				return BrowserSaveGame{}, invalidSave("history cut %d references unknown last_left_message_id %d", hc.ID, rec.LastLeftMessageID)
 			}
 			cuts[i] = rec
 		}
@@ -999,7 +1075,7 @@ func EncodeBrowserSaveImage(img world.Image) ([]byte, error) {
 }
 
 func DecodeBrowserSaveImage(expectedHash string, raw []byte) (world.Image, error) {
-	if !isLowerHexSHA256(expectedHash) {
+	if !IsValidImageHash(expectedHash) {
 		return world.Image{}, invalidSave("invalid expected image hash %q", expectedHash)
 	}
 	headerLen := len(BrowserSaveImageMagic) + 2
@@ -1105,17 +1181,8 @@ func cloneSaveSettings(s settings.Settings) settings.Settings {
 	}
 }
 
-func isLowerHexSHA256(s string) bool {
-	if len(s) != 64 {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
-			return false
-		}
-	}
-	return true
+func IsValidImageHash(s string) bool {
+	return world.IsValidImageHash(s)
 }
 
 func invalidSave(format string, a ...any) error {

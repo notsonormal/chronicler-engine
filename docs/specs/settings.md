@@ -23,8 +23,9 @@ Endpoints:
 
 ### Settings panel
 
-The panel splits into three client-side sub-tabs: **Connections** (default),
-**Text Check**, and **Prompt Storage**. The selected sub-tab is view state. It lives in `aria-selected`
+In SQLite mode, the panel splits into three client-side sub-tabs: **Connections** (default),
+**Text Check**, and **Prompt Storage**; browser storage mode adds a fourth **Browser Storage** sub-tab
+and a browser API key note in the Connection form. The selected sub-tab is view state. It lives in `aria-selected`
 on the sub-tab buttons and in `hidden` on the sub-tab panels. Each lists
 its attribute in `data-keep`, so a load of the panel keeps the selected
 sub-tab.

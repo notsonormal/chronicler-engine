@@ -252,7 +252,7 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		maxBytes = DefaultVisitorMaxBytes
 	}
 	forceStopPrompts := false
-	wireVisitor := func(store *memstore.Store, ledger *revision.Ledger) (*wiring.App, visitors.Session, error) {
+	wireVisitor := func(store *memstore.Store, ledger *revision.Ledger, baseGen uint64, restored bool) (*wiring.App, *visitorSaveSession, visitors.Session, error) {
 		wired, err := wiring.Wire(store, wiring.Deps{
 			Ledger:             ledger,
 			Clock:              systemClock{},
@@ -269,11 +269,17 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 			Renderer:           renderer,
 		})
 		if err != nil {
-			return nil, visitors.Session{}, err
+			return nil, nil, visitors.Session{}, err
 		}
-		return wired, visitors.Session{
+		saveSess := &visitorSaveSession{
+			store:    store,
+			ledger:   ledger,
+			baseGen:  baseGen,
+			restored: restored,
+		}
+		return wired, saveSess, visitors.Session{
 			Handler: wired.Handler,
-			Save:    &visitorSaveSession{store: store, ledger: ledger},
+			Save:    saveSess,
 			Close: func() error {
 				wired.Engine.Close()
 				return store.Close()
@@ -302,7 +308,7 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 			if err != nil {
 				return visitors.Session{}, err
 			}
-			wired, sess, err := wireVisitor(store, ledger)
+			wired, saveSess, sess, err := wireVisitor(store, ledger, 0, false)
 			if err != nil {
 				_ = store.Close()
 				return visitors.Session{}, err
@@ -311,6 +317,7 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 				_ = sess.Close()
 				return visitors.Session{}, fmt.Errorf("boot the Game: %w", err)
 			}
+			saveSess.setBootVersion(store.DataVersion())
 			return sess, nil
 		},
 	})
@@ -323,8 +330,8 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		Visitors:      mgr,
 		MaxBytes:      maxBytes,
 		Log:           log,
-		Restore: func(_ context.Context, stateRaw []byte, gameRaws map[ident.GameID][]byte, imageRaws map[string][]byte) (visitors.Session, error) {
-			snap, err := decodeBrowserSaveSnapshot(stateRaw, gameRaws, imageRaws, len(shipped.DefaultSettings.Connections) > 0)
+		Restore: func(_ context.Context, generation uint64, req browsersave.RestoreRequest) (visitors.Session, error) {
+			snap, err := decodeBrowserSaveSnapshot(req.State, req.Games, req.Images, len(shipped.DefaultSettings.Connections) > 0)
 			if err != nil {
 				return visitors.Session{}, err
 			}
@@ -346,11 +353,12 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 				}
 				return visitors.Session{}, err
 			}
-			_, sess, err := wireVisitor(store, ledger)
+			_, saveSess, sess, err := wireVisitor(store, ledger, generation, true)
 			if err != nil {
 				_ = store.Close()
 				return visitors.Session{}, err
 			}
+			saveSess.setBootVersion(store.DataVersion())
 			return sess, nil
 		},
 	})

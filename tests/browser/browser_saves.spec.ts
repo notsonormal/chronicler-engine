@@ -34,7 +34,7 @@ async function startFakeLLMServer(): Promise<FakeLLMServer> {
   const calls: RecordedLLMCall[] = [];
   let holdNextFlag = false;
   let heldResolvers: Array<() => void> = [];
-  let turnCounter = 0;
+  let actionCounter = 0;
 
   const srv = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const chunks: Buffer[] = [];
@@ -60,8 +60,8 @@ async function startFakeLLMServer(): Promise<FakeLLMServer> {
         });
         if (res.writableEnded || req.destroyed) return;
       }
-      turnCounter += 1;
-      content = `A lantern flickers in response ${turnCounter}.`;
+      actionCounter += 1;
+      content = `A lantern flickers in response ${actionCounter}.`;
     } else if (isQuantifier) {
       content = JSON.stringify({ characters_present: [], movement: { destination: null } });
     } else if (isObjectiveCheck) {
@@ -93,7 +93,7 @@ async function startFakeLLMServer(): Promise<FakeLLMServer> {
       for (const resolve of pending) resolve();
     },
     resetCounter() {
-      turnCounter = 0;
+      actionCounter = 0;
     },
     async waitForCalls(count: number) {
       await expect.poll(() => calls.length, POLL).toBeGreaterThanOrEqual(count);
@@ -208,7 +208,7 @@ async function createNewGameViaUI(page: Page, displayName: string): Promise<stri
   return gameOf(page);
 }
 
-// [docs/specs/browser_browser_saves.md] SCENARIO: 1
+// [docs/specs/browser_saves.md] SCENARIO: 1
 test("server restart recovers the story and produces a byte-for-byte identical next-Action prompt", needsBrowserStorage, async ({
   browser,
   launch,
@@ -238,7 +238,7 @@ test("server restart recovers the story and produces a byte-for-byte identical n
       const baselineNarration = llm.calls.slice(callsBeforeA).find((c) => c.isNarration);
       expect(baselineNarration).toBeDefined();
 
-      // Run B: restart server after turn 1, reload, then play turn 2.
+      // Run B: restart server after Action 1, reload, then play Action 2.
       llm.resetCounter();
       const engineB1 = await launch({}, { storageMode: "browser" });
       const hostB = new URL(engineB1.url).host;
@@ -284,7 +284,7 @@ test("server restart recovers the story and produces a byte-for-byte identical n
   }
 });
 
-// [docs/specs/browser_browser_saves.md] SCENARIO: 2
+// [docs/specs/browser_saves.md] SCENARIO: 2
 test("two tabs with two Games survive server restart and stay playable in their tabs", needsBrowserStorage, async ({
   context,
   launch,
@@ -337,7 +337,7 @@ test("two tabs with two Games survive server restart and stay playable in their 
   expect(await gameOf(page2)).toBe(game2);
 });
 
-// [docs/specs/browser_browser_saves.md] SCENARIO: 3
+// [docs/specs/browser_saves.md] SCENARIO: 3
 test("visitor Connection and API key survive server restart without echoing the key in HTML", needsBrowserStorage, async ({
   page,
   launch,
@@ -356,7 +356,7 @@ test("visitor Connection and API key survive server restart without echoing the 
       baseUrl: llm.url,
     });
 
-    const settingsHtmlBefore = await page.locator('[data-part="settings"]').innerHTML().catch(() => "");
+    const settingsHtmlBefore = await page.locator('[data-part="settings"]').innerHTML();
     expect(settingsHtmlBefore).not.toContain(secretKey);
 
     await waitForSyncedGeneration(page, 1);
@@ -392,7 +392,7 @@ test("visitor Connection and API key survive server restart without echoing the 
   }
 });
 
-// [docs/specs/browser_browser_saves.md] SCENARIO: 4
+// [docs/specs/browser_saves.md] SCENARIO: 4
 test("incremental sync fetches state and only the changed Game without re-fetching unchanged Games or images", needsBrowserStorage, async ({
   page,
   launch,
@@ -451,7 +451,7 @@ test("incremental sync fetches state and only the changed Game without re-fetchi
   expect(fetchedPaths.some((p) => p.startsWith("/browser-save/images/"))).toBe(false);
 });
 
-// [docs/specs/browser_browser_saves.md] SCENARIO: 5
+// [docs/specs/browser_saves.md] SCENARIO: 5
 test("stale tab restore receives 409 Conflict and shows a notice instead of overwriting newer state", needsBrowserStorage, async ({
   context,
   launch,
@@ -461,14 +461,14 @@ test("stale tab restore receives 409 Conflict and shows a notice instead of over
 
   const pageA = await context.newPage();
   await openDashboard(pageA, engine1);
-  await sendAction(pageA, "turn one before restart");
-  await expect(pageA.locator("#story-log")).toContainText("[MockNarration] turn one before restart");
+  await sendAction(pageA, "action one before restart");
+  await expect(pageA.locator("#story-log")).toContainText("[MockNarration] action one before restart");
   await pollUntilReady(pageA);
   const meta = await waitForSyncedGeneration(pageA, 1);
 
   const pageB = await context.newPage();
   await openDashboard(pageB, engine1);
-  await expect(pageB.locator("#story-log")).toContainText("turn one before restart");
+  await expect(pageB.locator("#story-log")).toContainText("action one before restart");
 
   const heldChangesA = holdRoutes(pageA, "**/changes");
   await heldChangesA.start();
@@ -488,19 +488,31 @@ test("stale tab restore receives 409 Conflict and shows a notice instead of over
   const reloadB = pageB.reload();
   await heldRestore.waitForHeld(1);
 
-  // Advance the server session beyond the generation that Tab B is about to restore.
-  for (let i = 0; i < meta.generation + 1; i += 1) {
+  // Advance the server session to at least the generation Tab B is about to restore (equal generation triggers 409).
+  let actionCount = 0;
+  let serverManifest: {
+    server: string;
+    generation: number;
+    state_hash: string;
+    games: Record<string, string>;
+  } | null = null;
+  while (!serverManifest || serverManifest.generation < meta.generation) {
+    actionCount += 1;
     const res = await pageA.request.post(`${engine2.url}/action`, {
-      form: { command: `newer tab action ${i + 1}` },
+      form: { command: `newer tab action ${actionCount}` },
     });
     expect(res.ok()).toBe(true);
     await expect
       .poll(async () => {
         const html = await (await pageA.request.get(`${engine2.url}/screen?parts=status-display,story-log`)).text();
-        return html.includes('data-status="idle"') && html.includes(`newer tab action ${i + 1}`);
+        return html.includes('data-status="idle"') && html.includes(`newer tab action ${actionCount}`);
       }, POLL)
       .toBe(true);
+    const mRes = await pageA.request.get(`${engine2.url}/browser-save/manifest`);
+    expect(mRes.ok()).toBe(true);
+    serverManifest = await mRes.json();
   }
+  expect(serverManifest!.generation).toBe(meta.generation);
 
   await heldRestore.release();
   await reloadB;
@@ -509,12 +521,32 @@ test("stale tab restore receives 409 Conflict and shows a notice instead of over
   await expect.poll(() => restoreStatuses, POLL).toContain(409);
   await expect(pageB.locator("#browser-save-notice")).toBeVisible();
   await expect(pageB.locator("#browser-save-notice")).toContainText("Another tab already updated your saved progress");
-  await expect(pageB.locator("#story-log")).toContainText(`newer tab action ${meta.generation + 1}`);
-  await expect(pageB.locator("#story-log")).not.toContainText("turn one before restart");
+  await expect(pageB.locator("#story-log")).toContainText(`newer tab action ${actionCount}`);
+  await expect(pageB.locator("#story-log")).not.toContainText("action one before restart");
+
+  await expect
+    .poll(async () => {
+      const metaB = await readBrowserSaveMeta(pageB);
+      return metaB
+        ? {
+            serverId: metaB.serverId,
+            generation: metaB.generation,
+            stateHash: metaB.stateHash,
+            games: metaB.games,
+          }
+        : null;
+    }, POLL)
+    .toEqual({
+      serverId: serverManifest!.server,
+      generation: serverManifest!.generation,
+      stateHash: serverManifest!.state_hash,
+      games: serverManifest!.games,
+    });
+  expect(serverManifest!.games).not.toEqual(meta.games);
 });
 
-// [docs/specs/browser_browser_saves.md] SCENARIO: 6
-test("blocked IndexedDB warns that browser storage is unavailable and points to Games -> Export", needsBrowserStorage, async ({
+// [docs/specs/browser_saves.md] SCENARIO: 6
+test("blocked IndexedDB warns that browser storage is unavailable and points to Games → Export", needsBrowserStorage, async ({
   page,
   launch,
 }) => {
@@ -536,7 +568,7 @@ test("blocked IndexedDB warns that browser storage is unavailable and points to 
   await openDashboard(page, engine);
   await expect(page.locator("#browser-save-notice")).toBeVisible();
   await expect(page.locator("#browser-save-notice")).toContainText("Browser storage is unavailable");
-  await expect(page.locator("#browser-save-notice")).toContainText("Games -> Export");
+  await expect(page.locator("#browser-save-notice")).toContainText("Games → Export");
   await expect(page.locator("#browser-save-notice")).toContainText("Game file");
 
   await sendAction(page, "play while storage is blocked");
@@ -547,11 +579,11 @@ test("blocked IndexedDB warns that browser storage is unavailable and points to 
   await openSettings(page);
   await page.locator("#subtab-browser-storage").click();
   await expect(page.locator("#browser-save-status")).toContainText("Browser storage unavailable");
-  await expect(page.locator("#browser-save-status")).toContainText("Games -> Export");
+  await expect(page.locator("#browser-save-status")).toContainText("Games → Export");
   await expect(page.locator("#browser-save-status")).toContainText("Game file");
 });
 
-// [docs/specs/browser_browser_saves.md] SCENARIO: 7
+// [docs/specs/browser_saves.md] SCENARIO: 7
 test("tampered IndexedDB save triggers a 400 refusal and shows a clear error notice without wiping storage", needsBrowserStorage, async ({
   page,
   launch,
@@ -560,8 +592,8 @@ test("tampered IndexedDB save triggers a 400 refusal and shows a clear error not
   const host = new URL(engine1.url).host;
   await openDashboard(page, engine1);
 
-  await sendAction(page, "turn saved cleanly before tamper");
-  await expect(page.locator("#story-log")).toContainText("[MockNarration] turn saved cleanly before tamper");
+  await sendAction(page, "action saved cleanly before tamper");
+  await expect(page.locator("#story-log")).toContainText("[MockNarration] action saved cleanly before tamper");
   await pollUntilReady(page);
   const metaBefore = await waitForSyncedGeneration(page, 1);
 
@@ -618,8 +650,8 @@ test("tampered IndexedDB save triggers a 400 refusal and shows a clear error not
   expect(metaAfter?.generation).toBe(metaBefore.generation);
 });
 
-// [docs/specs/browser_browser_saves.md] SCENARIO: 8
-test("server restart during an active Job restores earlier state and shows an interrupted-turn notice", needsBrowserStorage, async ({
+// [docs/specs/browser_saves.md] SCENARIO: 8
+test("server restart during an active Job restores earlier state and shows an interrupted-Action notice", needsBrowserStorage, async ({
   page,
   launch,
 }) => {
@@ -630,20 +662,20 @@ test("server restart during an active Job restores earlier state and shows an in
     await openDashboard(page, engine1);
 
     await addOpenRouterConnection(page, {
-      name: "Held Turn LLM",
+      name: "Held Action LLM",
       model: "openai/gpt-4o-mini",
-      apiKey: "sk-restart-turn",
+      apiKey: "sk-restart-action",
       baseUrl: llm.url,
     });
 
-    await sendAction(page, "saved turn before crash");
+    await sendAction(page, "saved action before crash");
     await expect(page.locator("#story-log")).toContainText("A lantern flickers in response 1.");
     await pollUntilReady(page);
     await waitForSyncedGeneration(page, 1);
 
     const callsBeforeHold = llm.calls.length;
     llm.holdNext();
-    await sendAction(page, "interrupted turn in flight");
+    await sendAction(page, "interrupted action in flight");
     await llm.waitForCalls(callsBeforeHold + 1);
     await expect(page.locator("#status-display [data-status='thinking']")).toBeVisible();
 
@@ -651,9 +683,9 @@ test("server restart during an active Job restores earlier state and shows an in
     await launch({}, { storageMode: "browser", addr: host });
 
     await expect(page.locator("#browser-save-notice")).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator("#browser-save-notice")).toContainText("The server restarted during your turn");
-    await expect(page.locator("#browser-save-notice")).toContainText("not finished");
-    await expect(page.locator("#story-log")).toContainText("saved turn before crash");
+    await expect(page.locator("#browser-save-notice")).toContainText("The server restarted during your Action");
+    await expect(page.locator("#browser-save-notice")).toContainText("did not finish");
+    await expect(page.locator("#story-log")).toContainText("saved action before crash");
     await expect(page.locator("#story-log")).not.toContainText("A lantern flickers in response 2.");
     await pollUntilReady(page);
 
@@ -665,7 +697,7 @@ test("server restart during an active Job restores earlier state and shows an in
   }
 });
 
-// [docs/specs/browser_browser_saves.md] SCENARIO: 9
+// [docs/specs/browser_saves.md] SCENARIO: 9
 test("Forget everything wipes IndexedDB, sessionStorage, and server session", needsBrowserStorage, async ({
   page,
   launch,
@@ -700,6 +732,8 @@ test("Forget everything wipes IndexedDB, sessionStorage, and server session", ne
   await page.locator("#forget-everything-open").click();
   await expect(page.locator("#edit-dialog")).toBeVisible();
   await expect(page.locator("#edit-dialog h2")).toHaveText("Forget everything?");
+  await expect(page.locator("#edit-dialog [data-close-dialog]")).toBeFocused();
+  await expect(page.locator("#forget-everything-confirm")).not.toBeFocused();
 
   await Promise.all([
     page.waitForNavigation({ url: `${engine.url}/` }),

@@ -528,6 +528,10 @@ function browserSaveRequest(url, options) {
   return fetch(url, { cache: "no-store", ...(options || {}) });
 }
 
+if (typeof setBrowserSaveTransport === "function") {
+  setBrowserSaveTransport(browserSaveRequest);
+}
+
 async function runAsk() {
   const answer = await readGoodAnswer("GET /changes", (signal) =>
     fetch("/changes", { cache: "no-store", signal: signal }),

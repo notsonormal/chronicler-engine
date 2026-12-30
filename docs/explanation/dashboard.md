@@ -6,7 +6,7 @@ The dashboard takes its interaction model from SillyTavern, a chat front end for
 
 ## How the dashboard keeps the screen current
 
-The browser keeps no copy of engine data. The server renders all domain content, and the page displays what the server rendered. Each section below gives one rule of this design, its reason, and its cost. The [Dashboard Reference](../reference/dashboard.md) names the screen parts and states the exact contracts.
+In SQLite mode and in the rendered DOM, the browser keeps no copy of engine data (in browser storage mode, the browser keeps a Browser save in IndexedDB so sessions survive restarts). The server renders all domain content, and the page displays what the server rendered. Each section below gives one rule of this design, its reason, and its cost. The [Dashboard Reference](../reference/dashboard.md) names the screen parts and states the exact contracts.
 
 ### One revision, one screen load
 

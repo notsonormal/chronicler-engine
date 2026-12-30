@@ -1,76 +1,78 @@
-# Feature Spec: Browser Saves Protocol
+# Feature Spec: Browser-Side Browser Saves
 
-In browser storage mode, the server exposes `/browser-save/*` endpoints so the browser can fetch changed save blobs incrementally and restore a visitor's engine across server restarts.
+In browser storage mode, the dashboard script keeps the visitor's Browser save in IndexedDB, restores it automatically after server restarts, and lets the visitor wipe it with Forget everything.
 
 ## Scenarios
 
-#### Scenario 1: Manifest and delta fetching of state, Games, and images
+#### Scenario 1: Server restart recovery preserves story and next-Action prompt parity
 
 ```gherkin
-Given a server in browser storage mode with a visitor who played an Action, created a custom World, and uploaded an image
-When the visitor requests GET /browser-save/manifest
-Then the response is 200 OK with Cache-Control: no-store and JSON containing schema_version 1, server, revision, generation >= 1, fresh false, state_hash, games keyed by Game ID with SHA-256 digests, and images listing uploaded image hashes
-When the visitor requests GET /browser-save/state, GET /browser-save/games/<id>, and GET /browser-save/images/<hash>
-Then each response returns 200 OK with Cache-Control: no-store and application/octet-stream bytes
-And state and game responses include X-Browser-Save-Hash matching the manifest digest and X-Browser-Save-Generation
-And GET /browser-save/games/99999 and GET /browser-save/images/missing return 404 Not Found
+Given a visitor playing a Game in browser storage mode
+When the server restarts fresh and the visitor reloads the page
+Then the browser restores the Game automatically from IndexedDB
+And the next Action builds the exact same prompt as without a restart
 ```
 
-#### Scenario 2: Atomic restore preserves exact IDs, prompt parity, and Connection keys
+#### Scenario 2: Two tabs with two Games survive server restart
 
 ```gherkin
-Given a visitor in browser storage mode with a played Game, a custom Connection with an API key, and a recorded next-Action prompt
-When the server restarts fresh and the visitor sends POST /browser-save/restore with the saved generation, state, game, and image parts
-Then the response is 200 OK JSON with server, revision, and the restored generation
-And a fresh GET /browser-save/manifest reports fresh false and the restored generation
-And the restored Game keeps every original ID and builds a byte-for-byte identical next-Action prompt
-And the restored Connection's API key is used on the next model call while Settings HTML, /screen, and /games/<id>/export still omit the API key
+Given a visitor with two Games open in two browser tabs in browser storage mode
+When the server restarts fresh and both tabs reload
+Then both Games and their stories are restored and remain playable in their tabs
 ```
 
-#### Scenario 3: Stale generation restore is refused with 409 Conflict
+#### Scenario 3: Visitor Connection and API key survive server restart
 
 ```gherkin
-Given a visitor session in browser storage mode at generation 2
-When a client sends POST /browser-save/restore with generation 1 or generation 2
-Then the response is 409 Conflict JSON with the newer server, revision, and generation
-And the existing server engine state remains unchanged
+Given a visitor who added a Connection with an API key in Settings in browser storage mode
+When the server restarts fresh and the visitor sends an Action
+Then the restored Connection and API key remain available for model calls without re-entering them
 ```
 
-#### Scenario 4: Unsupported versions and tampered save parts are refused with 400
+#### Scenario 4: Incremental sync fetches only changed Games and fetches each image once
 
 ```gherkin
-Given a visitor session in browser storage mode
-When a client sends POST /browser-save/restore with an unsupported future schema_version or tampered state, game, or image bytes
-Then the response is 400 Bad Request
-And the existing server engine state remains unchanged
+Given a visitor with two Games and an uploaded portrait synced to IndexedDB
+When the visitor plays an Action in one Game
+Then the next browser sync fetches state and only the changed Game without re-fetching unchanged Games or existing images
 ```
 
-#### Scenario 5: Oversized restore is refused with 413 Request Entity Too Large
+#### Scenario 5: Stale tab refuses to overwrite newer server state
 
 ```gherkin
-Given a server in browser storage mode with a visitor byte cap
-When a client sends POST /browser-save/restore whose multipart body or restored store exceeds the byte cap
-Then the response is 413 Request Entity Too Large
-And the existing server engine state remains unchanged
+Given two tabs in browser storage mode where Tab A advances the Game to a newer generation
+When stale Tab B attempts to restore an older generation
+Then the server refuses with 409 Conflict and Tab B shows a notice instead of overwriting Tab A's progress
 ```
 
-#### Scenario 6: Forget wipes the server engine and clears the visitor cookie
+#### Scenario 6: Blocked IndexedDB shows a clear notice pointing to Game file backup
 
 ```gherkin
-Given a server in browser storage mode with an active visitor session
-When the visitor sends POST /browser-save/forget
-Then the response is 200 OK JSON {"ok":true} with Cache-Control: no-store
-And Set-Cookie clears chronicler_visitor with Max-Age=-1
-And the active visitor count drops to 0
-When a client with no cookie or an unknown cookie sends POST /browser-save/forget
-Then the response is 200 OK JSON {"ok":true} and zero new visitor engines are created
+Given a browser session where IndexedDB is unavailable or refuses writes
+When the visitor opens the page or plays an Action in browser storage mode
+Then Settings and the status notice warn that browser storage is unavailable and point to Games → Export for a Game file backup
 ```
 
-#### Scenario 7: SQLite mode hides browser-save endpoints and browser storage UI
+#### Scenario 7: Tampered IndexedDB save shows an error notice
 
 ```gherkin
-Given a server in SQLite storage mode and a server in browser storage mode
-When clients request GET /browser-save/manifest, GET /changes, Settings, and Connection form on both servers
-Then the SQLite server returns 404 Not Found on /browser-save/manifest, omits browser_storage from /changes, and omits the Browser Storage subtab and browser API key note
-And the browser-storage server includes "browser_storage": true in /changes, renders the Browser Storage subtab with Forget everything, and renders the browser API key note in the Connection form
+Given a tampered or corrupted Browser save in IndexedDB
+When the page attempts to restore it on a fresh server
+Then the server refuses the restore and the dashboard shows a clear error notice
+```
+
+#### Scenario 8: Server restart during an active Job shows a recovery notice
+
+```gherkin
+Given a visitor in browser storage mode whose server restarts while a Job is running
+When the page detects the new server and restores the saved state
+Then the dashboard shows a notice explaining that the interrupted generation did not finish
+```
+
+#### Scenario 9: Forget everything wipes IndexedDB, sessionStorage, and server session
+
+```gherkin
+Given a visitor in browser storage mode with saved Games and Connections
+When the visitor opens Settings → Browser Storage, clicks Forget everything, and confirms
+Then POST /browser-save/forget runs, IndexedDB and sessionStorage are cleared, and reloading starts a fresh visitor session
 ```

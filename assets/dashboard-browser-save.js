@@ -2,8 +2,8 @@ const BROWSER_SAVE_DB_NAME = "chronicler_browser_save_v1";
 const BROWSER_SAVE_DB_VERSION = 1;
 const BROWSER_SAVE_LOCK_NAME = "chronicler-browser-save";
 const BROWSER_SAVE_CHANNEL_NAME = "chronicler-browser-save";
-const ACTIVE_TURN_STORAGE_KEY = "chronicle.browserSaveActiveTurn";
-const TURN_ROUTES = new Set([
+const ACTIVE_ACTION_STORAGE_KEY = "chronicle.browserSaveActiveAction";
+const ACTION_ROUTES = new Set([
   "/action",
   "/action/check",
   "/retry",
@@ -27,33 +27,39 @@ let restoreFailed = false;
 let forgetting = false;
 const failedRestoreServers = new Set();
 
-let activeTurnInFlight = 0;
-let activeTurnObserved = false;
-let turnInterruptedByRestart = false;
+let activeActionInFlight = 0;
+let activeActionObserved = false;
+let actionInterruptedByRestart = false;
 
-function readStoredActiveTurnServer() {
+function setBrowserSaveTransport(fn) {
+  if (typeof fn === "function") {
+    browserSaveTransport = fn;
+  }
+}
+
+function readStoredActiveActionServer() {
   try {
-    return sessionStorage.getItem(ACTIVE_TURN_STORAGE_KEY) || "";
+    return sessionStorage.getItem(ACTIVE_ACTION_STORAGE_KEY) || "";
   } catch (e) {
     return "";
   }
 }
 
-function writeStoredActiveTurnServer(serverId) {
+function writeStoredActiveActionServer(serverId) {
   try {
-    if (serverId) sessionStorage.setItem(ACTIVE_TURN_STORAGE_KEY, serverId);
-    else sessionStorage.removeItem(ACTIVE_TURN_STORAGE_KEY);
+    if (serverId) sessionStorage.setItem(ACTIVE_ACTION_STORAGE_KEY, serverId);
+    else sessionStorage.removeItem(ACTIVE_ACTION_STORAGE_KEY);
   } catch (e) {
   }
 }
 
-function setActiveTurnState(active, serverId) {
-  activeTurnObserved = active;
+function setActiveActionState(active, serverId) {
+  activeActionObserved = active;
   if (active) {
     const target = serverId || syncedServerId;
-    if (target) writeStoredActiveTurnServer(target);
-  } else if (activeTurnInFlight === 0) {
-    writeStoredActiveTurnServer("");
+    if (target) writeStoredActiveActionServer(target);
+  } else if (activeActionInFlight === 0) {
+    writeStoredActiveActionServer("");
   }
 }
 
@@ -63,8 +69,8 @@ function routePathOf(config) {
   return queryAt >= 0 ? path.slice(0, queryAt) : path;
 }
 
-function isTurnRequest(config) {
-  return !!config && config.verb === "post" && TURN_ROUTES.has(routePathOf(config));
+function isActionRequest(config) {
+  return !!config && config.verb === "post" && ACTION_ROUTES.has(routePathOf(config));
 }
 
 function isBusyInDom() {
@@ -94,11 +100,11 @@ function ensureChannel() {
       return;
     }
     if (msg.type === "restored" && msg.serverId) {
-      if (activeTurnObserved && syncedServerId && msg.serverId !== syncedServerId) {
-        setActiveTurnState(false, "");
+      if (activeActionObserved && syncedServerId && msg.serverId !== syncedServerId) {
+        setActiveActionState(false, "");
         showBrowserSaveNotice(
           "info",
-          "The server restarted during your turn. Your earlier progress was restored, but that turn was not finished. Try sending your action again.",
+          "The server restarted during your Action. Your earlier progress was restored, but that Action did not finish. Try sending your Action again.",
           null,
           "interrupted",
         );
@@ -224,38 +230,141 @@ function idbTransactionDone(tx) {
   });
 }
 
-function deleteBrowserSaveDb() {
+function attemptDeleteBrowserSaveDb(timeoutMs) {
   closeBrowserSaveDb();
-  if (typeof indexedDB === "undefined" || !indexedDB || typeof indexedDB.deleteDatabase !== "function") {
-    return Promise.resolve();
-  }
   return new Promise(function (resolve) {
     let settled = false;
-    const finish = function () {
+    let sawBlocked = false;
+    const finish = function (result) {
       if (settled) return;
       settled = true;
-      resolve();
+      clearTimeout(timer);
+      resolve(result);
     };
-    const timer = setTimeout(finish, 1500);
+    const timer = setTimeout(function () {
+      finish({ deleted: false, blocked: sawBlocked, timedOut: true });
+    }, timeoutMs);
     try {
       const req = indexedDB.deleteDatabase(BROWSER_SAVE_DB_NAME);
       req.onsuccess = function () {
-        clearTimeout(timer);
-        finish();
+        finish({ deleted: true, blocked: sawBlocked });
       };
       req.onerror = function () {
-        clearTimeout(timer);
-        finish();
+        finish({
+          deleted: false,
+          blocked: sawBlocked,
+          error: req.error || new Error("Could not delete browser storage"),
+        });
       };
       req.onblocked = function () {
-        clearTimeout(timer);
-        finish();
+        sawBlocked = true;
+        closeBrowserSaveDb();
+        broadcastBrowserSave({ type: "forget" });
       };
     } catch (e) {
-      clearTimeout(timer);
-      finish();
+      finish({ deleted: false, blocked: sawBlocked, error: e });
     }
   });
+}
+
+async function browserSaveDbHasRecords() {
+  if (typeof indexedDB !== "undefined" && indexedDB && typeof indexedDB.databases === "function") {
+    try {
+      const dbs = await indexedDB.databases();
+      if (!dbs.some(function (d) { return d && d.name === BROWSER_SAVE_DB_NAME; })) {
+        return false;
+      }
+    } catch (e) {
+    }
+  }
+  return new Promise(function (resolve) {
+    let settled = false;
+    const finish = function (val) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(val);
+    };
+    const timer = setTimeout(function () {
+      finish(true);
+    }, 1000);
+    try {
+      const req = indexedDB.open(BROWSER_SAVE_DB_NAME);
+      req.onupgradeneeded = function () {
+        if (req.transaction) {
+          try {
+            req.transaction.abort();
+          } catch (e) {
+          }
+        }
+        finish(false);
+      };
+      req.onsuccess = function () {
+        const db = req.result;
+        const stores = ["meta", "records", "images"].filter(function (name) {
+          return db.objectStoreNames.contains(name);
+        });
+        if (stores.length === 0) {
+          db.close();
+          finish(false);
+          return;
+        }
+        try {
+          const tx = db.transaction(stores, "readonly");
+          Promise.all(
+            stores.map(function (name) {
+              return idbRequest(tx.objectStore(name).count());
+            }),
+          )
+            .then(function (counts) {
+              db.close();
+              finish(counts.some(function (n) { return n > 0; }));
+            })
+            .catch(function () {
+              db.close();
+              finish(true);
+            });
+        } catch (e) {
+          db.close();
+          finish(true);
+        }
+      };
+      req.onerror = function () {
+        finish(true);
+      };
+      req.onblocked = function () {
+        finish(true);
+      };
+    } catch (e) {
+      finish(true);
+    }
+  });
+}
+
+async function deleteBrowserSaveDb() {
+  closeBrowserSaveDb();
+  if (
+    storageUnavailable ||
+    typeof indexedDB === "undefined" ||
+    !indexedDB ||
+    typeof indexedDB.deleteDatabase !== "function"
+  ) {
+    return;
+  }
+  let res = await attemptDeleteBrowserSaveDb(1200);
+  if (!res.deleted) {
+    if (res.blocked) {
+      broadcastBrowserSave({ type: "forget" });
+      await new Promise(function (r) {
+        setTimeout(r, 150);
+      });
+    }
+    res = await attemptDeleteBrowserSaveDb(1500);
+  }
+  if (res.deleted) return;
+  const stillHasRecords = await browserSaveDbHasRecords();
+  if (!stillHasRecords) return;
+  throw res.error || new Error("Browser blocked deleting saved data; close other tabs and try again.");
 }
 
 function browserSaveNoticeElement() {
@@ -302,7 +411,7 @@ function markStorageUnavailable(error) {
   const detail = error && error.message ? String(error.message) : null;
   showBrowserSaveNotice(
     "warn",
-    "Browser storage is unavailable in this browser, so your progress cannot be saved here. Use Games -> Export for a Game file backup.",
+    "Browser storage is unavailable in this browser, so your progress cannot be saved here. Use Games → Export for a Game file backup.",
     detail,
     "unavailable",
   );
@@ -314,7 +423,7 @@ function refreshBrowserSaveStatus() {
   el.removeAttribute("data-saved");
   if (storageUnavailable) {
     el.dataset.state = "unavailable";
-    el.textContent = "Browser storage unavailable — use Games -> Export for a Game file backup";
+    el.textContent = "Browser storage unavailable — use Games → Export for a Game file backup";
     return;
   }
   if (restoreFailed) {
@@ -456,7 +565,8 @@ async function fetchBinaryPart(send, url, expectedGeneration) {
   };
 }
 
-async function syncFromManifest(send, db, manifest, currentMeta) {
+async function syncFromManifest(send, db, manifest, currentMeta, options) {
+  const force = !!(options && options.force);
   if (!manifest || manifest.fresh || !manifest.generation || manifest.generation <= 0) {
     lastSyncedServerId = (manifest && manifest.server) || lastSyncedServerId;
     if (manifest && typeof manifest.revision === "number") {
@@ -464,7 +574,7 @@ async function syncFromManifest(send, db, manifest, currentMeta) {
     }
     return false;
   }
-  if (currentMeta && manifest.generation <= currentMeta.generation) {
+  if (currentMeta && (force ? manifest.generation < currentMeta.generation : manifest.generation <= currentMeta.generation)) {
     lastSyncedServerId = manifest.server;
     lastSyncedRevision = manifest.revision;
     return false;
@@ -472,9 +582,9 @@ async function syncFromManifest(send, db, manifest, currentMeta) {
 
   const wantedGames = manifest.games || {};
   const wantedImages = Array.isArray(manifest.images) ? manifest.images : [];
-  const needState = !currentMeta || currentMeta.stateHash !== manifest.state_hash;
+  const needState = force || !currentMeta || currentMeta.stateHash !== manifest.state_hash;
   const changedGames = Object.entries(wantedGames).filter(function ([id, hash]) {
-    return !currentMeta || !currentMeta.games || currentMeta.games[id] !== hash;
+    return force || !currentMeta || !currentMeta.games || currentMeta.games[id] !== hash;
   });
   const haveImages = await existingImageSet(db, wantedImages);
   const missingImages = wantedImages.filter(function (hash) {
@@ -507,7 +617,7 @@ async function syncFromManifest(send, db, manifest, currentMeta) {
   const imagesStore = tx.objectStore("images");
 
   const existing = await idbRequest(metaStore.get("head"));
-  if (!existing || manifest.generation > existing.generation) {
+  if (!existing || (force ? manifest.generation >= existing.generation : manifest.generation > existing.generation)) {
     if (statePart) {
       recordsStore.put({
         key: "state",
@@ -594,7 +704,7 @@ function noteCorruptedBrowserSave(serverId, detail) {
   refreshBrowserSaveStatus();
   showBrowserSaveNotice(
     "error",
-    "Saved browser data could not be loaded. Use Settings -> Browser Storage -> Forget everything to reset, or restore from a Game file backup.",
+    "Saved browser data could not be loaded. Use Settings → Browser Storage → Forget everything to reset, or restore from a Game file backup.",
     detail || null,
     "corrupt",
   );
@@ -620,13 +730,13 @@ async function beforeBrowserScreenLoad(stamp, send) {
   if (send) browserSaveTransport = send;
   ensureChannel();
 
-  const storedTurnServer = readStoredActiveTurnServer();
+  const storedActionServer = readStoredActiveActionServer();
   if (
-    (activeTurnObserved && syncedServerId && stamp.server !== syncedServerId) ||
-    (!syncedServerId && storedTurnServer && stamp.server !== storedTurnServer)
+    (activeActionObserved && syncedServerId && stamp.server !== syncedServerId) ||
+    (!syncedServerId && storedActionServer && stamp.server !== storedActionServer)
   ) {
-    turnInterruptedByRestart = true;
-    setActiveTurnState(false, "");
+    actionInterruptedByRestart = true;
+    setActiveActionState(false, "");
   }
 
   if (stamp.server === syncedServerId) {
@@ -695,6 +805,9 @@ async function beforeBrowserScreenLoad(stamp, send) {
       try {
         restoreRes = await send("/browser-save/restore", {
           method: "POST",
+          headers: {
+            "X-Browser-Save-Generation": String(meta.generation),
+          },
           body: form,
           cache: "no-store",
         });
@@ -719,11 +832,11 @@ async function beforeBrowserScreenLoad(stamp, send) {
           revision: body.revision,
           generation: body.generation,
         });
-        if (turnInterruptedByRestart) {
-          turnInterruptedByRestart = false;
+        if (actionInterruptedByRestart) {
+          actionInterruptedByRestart = false;
           showBrowserSaveNotice(
             "info",
-            "The server restarted during your turn. Your earlier progress was restored, but that turn was not finished. Try sending your action again.",
+            "The server restarted during your Action. Your earlier progress was restored, but that Action did not finish. Try sending your Action again.",
             null,
             "interrupted",
           );
@@ -739,7 +852,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
         try {
           const freshRes = await send("/browser-save/manifest", { method: "GET", cache: "no-store" });
           if (freshRes.ok) latestManifest = await freshRes.json();
-          await syncFromManifest(send, db, latestManifest, meta);
+          await syncFromManifest(send, db, latestManifest, meta, { force: true });
         } catch (error) {
           if (!error || (!error.generationChanged && !error.status)) {
             markStorageUnavailable(error);
@@ -754,7 +867,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
         syncedServerId = targetServer;
         lastSyncedServerId = targetServer;
         lastSyncedRevision = targetRev;
-        turnInterruptedByRestart = false;
+        actionInterruptedByRestart = false;
         showBrowserSaveNotice(
           "warn",
           "Another tab already updated your saved progress. Loaded the newer version from the server instead.",
@@ -768,7 +881,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
         const errBody = await restoreRes.json().catch(function () {
           return null;
         });
-        turnInterruptedByRestart = false;
+        actionInterruptedByRestart = false;
         noteCorruptedBrowserSave(manifest.server, errBody && errBody.error ? errBody.error : null);
         return { restored: false };
       }
@@ -785,7 +898,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
         }
       }
       syncedServerId = manifest.server;
-      turnInterruptedByRestart = false;
+      actionInterruptedByRestart = false;
       return {
         restored: manifest.server !== stamp.server,
         server: manifest.server,
@@ -794,7 +907,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
     }
 
     if (manifest.fresh) {
-      turnInterruptedByRestart = false;
+      actionInterruptedByRestart = false;
     }
     syncedServerId = manifest.server;
     lastSyncedServerId = manifest.server;
@@ -889,7 +1002,23 @@ async function forgetEverythingNow(confirmBtn) {
       }
     }
     broadcastBrowserSave({ type: "forget" });
-    await deleteBrowserSaveDb();
+    try {
+      await deleteBrowserSaveDb();
+    } catch (error) {
+      forgetting = false;
+      if (confirmBtn) confirmBtn.disabled = false;
+      const dlg = document.getElementById("edit-dialog");
+      if (dlg && dlg.open && typeof dlg.close === "function") {
+        dlg.close();
+      }
+      showBrowserSaveNotice(
+        "error",
+        "Could not clear saved browser data because the browser blocked deletion. Close any other tabs using this site and try Forget everything again.",
+        error && error.message ? String(error.message) : null,
+        "forget-blocked",
+      );
+      return;
+    }
     try {
       sessionStorage.clear();
     } catch (e) {
@@ -905,9 +1034,9 @@ document.addEventListener("screen:loaded", function (evt) {
   }
   if (parts.includes("status-display") || parts.includes("story-log")) {
     if (isBusyInDom()) {
-      setActiveTurnState(true, syncedServerId);
-    } else if (activeTurnInFlight === 0 && typeof actionAreaState === "object" && actionAreaState.pending === 0) {
-      setActiveTurnState(false, "");
+      setActiveActionState(true, syncedServerId);
+    } else if (activeActionInFlight === 0 && typeof actionAreaState === "object" && actionAreaState.pending === 0) {
+      setActiveActionState(false, "");
     }
   }
 });
@@ -916,30 +1045,30 @@ document.body.addEventListener("htmx:beforeSend", function (evt) {
   const detail = evt && evt.detail;
   const config = detail && detail.requestConfig;
   const xhr = detail && detail.xhr;
-  if (!isTurnRequest(config)) return;
+  if (!isActionRequest(config)) return;
 
   clearBrowserSaveNotice("interrupted");
-  activeTurnInFlight += 1;
-  setActiveTurnState(true, syncedServerId);
+  activeActionInFlight += 1;
+  setActiveActionState(true, syncedServerId);
   if (!xhr) return;
 
   const path = routePathOf(config);
   xhr.addEventListener("loadend", function () {
-    activeTurnInFlight = Math.max(0, activeTurnInFlight - 1);
+    activeActionInFlight = Math.max(0, activeActionInFlight - 1);
     if (xhr.status >= 400) {
-      if (!isBusyInDom() && activeTurnInFlight === 0) {
-        setActiveTurnState(false, "");
+      if (!isBusyInDom() && activeActionInFlight === 0) {
+        setActiveActionState(false, "");
       }
       return;
     }
     if (xhr.status === 0) {
-      // Server dropped the connection mid-request; keep the active turn flag until /changes settles.
+      // Server dropped the connection mid-request; keep the active Action flag until /changes settles.
       return;
     }
     if (path === "/action/check") {
       const preview = document.getElementById("action-preview");
-      if (preview && preview.firstElementChild !== null && !isBusyInDom() && activeTurnInFlight === 0) {
-        setActiveTurnState(false, "");
+      if (preview && preview.firstElementChild !== null && !isBusyInDom() && activeActionInFlight === 0) {
+        setActiveActionState(false, "");
       }
     }
   });
