@@ -56,6 +56,7 @@ type Config struct {
 	VisitorIdleTTL     time.Duration
 	VisitorMaxBytes    int64
 	VisitorClock       func() time.Time
+	Demo               DemoConfig
 }
 
 func DefaultConfig() Config {
@@ -126,11 +127,11 @@ func (a *App) warmUpTextCheck(ctx context.Context, log *slog.Logger) {
 	}
 }
 
-func modelFor(client *llm.Client, scripted ports.Model) calls.Models {
+func modelFor(client *llm.Client, scripted ports.Model, demoEnabled bool) calls.Models {
 	remote := llm.WithWorkarounds(client)
 	mocked := llm.WithWorkarounds(scripted)
 	return func(c settings.Connection) (ports.Model, error) {
-		if c.Provider == settings.ProviderMock {
+		if !demoEnabled && c.Provider == settings.ProviderMock {
 			return mocked, nil
 		}
 		return remote, nil
@@ -138,6 +139,15 @@ func modelFor(client *llm.Client, scripted ports.Model) calls.Models {
 }
 
 func Build(ctx context.Context, cfg Config) (*App, error) {
+	demoPolicy, err := validateDemoConfig(cfg.Demo)
+	if err != nil {
+		return nil, err
+	}
+	if demoPolicy.Enabled {
+		cfg.StorageMode = StorageBrowser
+		forceFalse := false
+		cfg.StorePrompts = &forceFalse
+	}
 	if err := validateStorageMode(cfg.StorageMode); err != nil {
 		return nil, err
 	}
@@ -153,14 +163,25 @@ func Build(ctx context.Context, cfg Config) (*App, error) {
 	if env == nil {
 		env = os.Getenv
 	}
+	demoAPIKey := ""
+	if demoPolicy.Enabled {
+		demoAPIKey = strings.TrimSpace(env("CHRONICLER_DEMO_API_KEY"))
+		if demoAPIKey == "" {
+			demoAPIKey = strings.TrimSpace(env("OPENROUTER_API_KEY"))
+		}
+		if demoAPIKey == "" && !cfg.Demo.AllowEmptyKey {
+			return nil, errors.New("demo mode requires CHRONICLER_DEMO_API_KEY (or OPENROUTER_API_KEY)")
+		}
+		shipped.DefaultSettings = demoPolicy.SeedSettings(shipped.DefaultSettings)
+	}
 	scripted := mock.New()
-	if cfg.MockScript != "" {
+	if cfg.MockScript != "" && !demoPolicy.Enabled {
 		if scripted, err = mock.FromFile(cfg.MockScript); err != nil {
 			return nil, err
 		}
 	}
 	if cfg.StorageMode == StorageBrowser {
-		return buildBrowser(cfg, shipped, scripted, log, env)
+		return buildBrowser(cfg, shipped, scripted, log, env, demoPolicy, demoAPIKey)
 	}
 	return buildSQLite(ctx, cfg, shipped, scripted, log, env)
 }
@@ -186,7 +207,7 @@ func buildSQLite(ctx context.Context, cfg Config, shipped ports.Shipped, scripte
 	wired, err := wiring.Wire(store, wiring.Deps{
 		Ledger:           ledger,
 		Clock:            systemClock{},
-		Models:           modelFor(llm.New(nil), scripted),
+		Models:           modelFor(llm.New(nil), scripted, false),
 		Env:              env,
 		Log:              log,
 		Observer:         cfg.Observer,
@@ -225,7 +246,7 @@ func (unavailableTextChecker) Check(context.Context, string, settings.TextCheckM
 	return ports.TextCheckResult{}, errors.New("text check is unavailable in browser storage mode")
 }
 
-func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *slog.Logger, env calls.Env) (*App, error) {
+func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *slog.Logger, env calls.Env, demoPolicy settings.DemoPolicy, demoAPIKey string) (*App, error) {
 	sharedShipped, err := memstore.PrepareShipped(shipped)
 	if err != nil {
 		return nil, err
@@ -240,10 +261,27 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		return nil, err
 	}
 	checker := cfg.TextChecker
-	if checker == nil {
+	if demoPolicy.Enabled {
+		checker = nil
+	} else if checker == nil {
 		checker = unavailableTextChecker{}
 	}
-	models := modelFor(llm.New(nil), scripted)
+	var llmClient *llm.Client
+	if demoPolicy.Enabled {
+		llmClient = llm.NewWithOptions(
+			cfg.Demo.HTTPClient,
+			llm.WithBlockRedirects(),
+			llm.WithDemoPolicy(demoPolicy),
+			llm.WithLockedBaseURLOverride(cfg.Demo.BaseURLOverride),
+		)
+	} else {
+		llmClient = llm.New(nil)
+	}
+	models := modelFor(llmClient, scripted, demoPolicy.Enabled)
+	visitorEnv := env
+	if demoPolicy.Enabled {
+		visitorEnv = func(string) string { return "" }
+	}
 	maxBytes := cfg.VisitorMaxBytes
 	if maxBytes <= 0 {
 		maxBytes = DefaultVisitorMaxBytes
@@ -254,7 +292,7 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 			Ledger:             ledger,
 			Clock:              systemClock{},
 			Models:             models,
-			Env:                env,
+			Env:                visitorEnv,
 			Log:                log,
 			Observer:           cfg.Observer,
 			GameLifeObserver:   cfg.GameLifeObserver,
@@ -263,6 +301,8 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 			DataDirs:           cfg.DataDirs,
 			StorePrompts:       &forceStopPrompts,
 			BrowserStorageMode: true,
+			Demo:               demoPolicy,
+			DemoAPIKey:         demoAPIKey,
 			Renderer:           renderer,
 		})
 		if err != nil {
@@ -332,6 +372,13 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 			if err != nil {
 				return visitors.Session{}, err
 			}
+			if demoPolicy.Enabled {
+				normalized, err := demoPolicy.NormalizeRestoredSettings(snap.Settings)
+				if err != nil {
+					return visitors.Session{}, err
+				}
+				snap.Settings = normalized
+			}
 			ledger := revision.New(nil)
 			store, err := memstore.OpenFromSnapshot(memstore.Config{
 				Options: ports.Options{
@@ -370,14 +417,15 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		DataDirs:           cfg.DataDirs,
 		ResolveStaticImage: datafiles.ResolveStaticImage,
 		BrowserStorage:     browserStorageHandler,
+		DemoMode:           demoPolicy.Enabled,
 		Log:                log,
 	}, mgr)
 	app := &App{
 		Handler:                 handler,
 		visitors:                mgr,
-		defaultTextCheckEnabled: shipped.DefaultSettings.TextCheck.Mode.Enabled(),
+		defaultTextCheckEnabled: !demoPolicy.Enabled && shipped.DefaultSettings.TextCheck.Mode.Enabled(),
 	}
-	if cfg.MockScript != "" {
+	if cfg.MockScript != "" && !demoPolicy.Enabled {
 		app.scripted = scripted
 	}
 	return app, nil

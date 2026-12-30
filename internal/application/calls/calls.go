@@ -33,6 +33,7 @@ type Recorder struct {
 	store                   Store
 	clock                   ports.Clock
 	env                     Env
+	demo                    DemoKey
 	log                     *slog.Logger
 	forceStopStoringPrompts bool
 }
@@ -43,6 +44,11 @@ func New(models Models, store Store, clock ports.Clock, env Env, log *slog.Logge
 
 func (r *Recorder) WithForceStopStoringPrompts(forced bool) *Recorder {
 	r.forceStopStoringPrompts = forced
+	return r
+}
+
+func (r *Recorder) WithDemo(demo DemoKey) *Recorder {
+	r.demo = demo
 	return r
 }
 
@@ -135,8 +141,14 @@ func (r *Recorder) logRetry(c Call, try int, err error) {
 }
 
 func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) error) (Answer, error) {
-	if err := CheckKey(c.Connection, r.env); err != nil {
-		r.logMissingKey(c, err)
+	apiKey, err := ResolveKey(c.Connection, r.env, r.demo)
+	if err != nil {
+		var missing *ports.MissingKeyError
+		if errors.As(err, &missing) {
+			r.logMissingKey(c, err)
+		} else {
+			r.logCallFailure(c, c.Connection.ProviderLabel(), c.Connection.Model, err, 0)
+		}
 		return Answer{}, err
 	}
 	model, err := r.models(c.Connection)
@@ -155,7 +167,7 @@ func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) erro
 		cancelledWait bool
 	)
 	for attempt := 1; attempt <= 1+transientRetries; attempt++ {
-		reply, answer, attemptErr = r.completeAttempt(ctx, model, c, messages, timeout, judge)
+		reply, answer, attemptErr = r.completeAttempt(ctx, model, c, apiKey, messages, timeout, judge)
 		if attemptErr == nil || !IsTransientFailure(attemptErr) || attempt > transientRetries || ctx.Err() != nil {
 			break
 		}
@@ -196,6 +208,14 @@ func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) erro
 	} else {
 		row.ParsedText = answer.Text
 	}
+	if attemptErr != nil && r.demo.Policy.IsLockedConnection(c.Connection.ID) && IsDemoLimitError(attemptErr) {
+		var me *ports.ModelError
+		if errors.As(attemptErr, &me) && !me.DemoLimit {
+			cp := *me
+			cp.DemoLimit = true
+			attemptErr = &cp
+		}
+	}
 	var modelErr *ports.ModelError
 	if errors.As(attemptErr, &modelErr) {
 		if modelErr.RawRequest != "" {
@@ -218,6 +238,7 @@ func (r *Recorder) completeAttempt(
 	ctx context.Context,
 	model ports.Model,
 	c Call,
+	apiKey string,
 	messages []ports.Message,
 	timeout time.Duration,
 	judge func(Answer) error,
@@ -226,7 +247,7 @@ func (r *Recorder) completeAttempt(
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	reply, err := model.Complete(callCtx, ports.ModelRequest{
-		Connection: c.Connection, APIKey: APIKey(c.Connection, r.env), Messages: messages,
+		Connection: c.Connection, APIKey: apiKey, Messages: messages,
 		MaxTokens: c.MaxTokens, Temperature: c.Temperature, TopP: c.TopP, Custom: c.Custom,
 		GameID: c.Game, Purpose: string(c.Role),
 	})

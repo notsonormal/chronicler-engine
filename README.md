@@ -89,8 +89,9 @@ Supported fields (all optional; unknown fields stop startup):
 - `starting_world`: World key filter for the boot Game, following the same rules as `-world`.
 - `starting_persona`: Persona key tried first when creating a boot Game, following the same rules as `-persona`.
 - `store_prompts`: Boolean controlling whether prompt and reply bodies may be stored (defaults to `true` when omitted).
+- `demo`: Optional public demo object (`enabled`, `connection`, `provider_label`, `terms_url`, `privacy_url`). When `enabled` is `true`, `storage_mode` is forced to `"browser"`, `store_prompts` is forced to `false`, Text Check and debug routes are disabled, and visitors get only the locked `openrouter` Connection (`id`, `name`, `provider`, `model`, optional token limits and `base_url` matching OpenRouter's standard URL) plus their own OpenRouter or OpenCode Go Connections with their own keys. The demo API key comes from `CHRONICLER_DEMO_API_KEY` (falling back to `OPENROUTER_API_KEY` for the locked Connection only).
 
-API keys and passwords come from environment variables or `.env` only. Any secret-bearing field (such as `api_key`, `password`, `token`, or `secret`) stops startup.
+API keys and passwords come from environment variables or `.env` only. Any secret-bearing field (such as `api_key`, `password`, `token`, or `secret`) stops startup, except the numeric `demo.connection.max_context_tokens`, `demo.connection.max_history_tokens`, and `demo.connection.max_output_tokens` limits.
 
 ### Extra Data Folders
 

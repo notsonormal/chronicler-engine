@@ -1,13 +1,20 @@
 package calls
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 )
 
 type Env func(name string) string
+
+type DemoKey struct {
+	Policy settings.DemoPolicy
+	APIKey func() string
+}
 
 func nonBlank(s string) string {
 	if strings.TrimSpace(s) == "" {
@@ -19,6 +26,9 @@ func nonBlank(s string) string {
 func APIKey(c settings.Connection, env Env) string {
 	if key := nonBlank(c.APIKey); key != "" {
 		return key
+	}
+	if env == nil {
+		return ""
 	}
 	if name := c.APIKeyEnvVarAtDefaultAddress(); name != "" {
 		return nonBlank(env(name))
@@ -38,4 +48,32 @@ func CheckKey(c settings.Connection, env Env) error {
 		detail = missing + ", or export " + envVar
 	}
 	return &ports.MissingKeyError{Connection: c.Label(), EnvVar: atDefault, Detail: detail}
+}
+
+// ResolveKey enforces DemoPolicy and returns the effective API key without letting visitor
+// Connections fall back to server environment variables.
+func ResolveKey(c settings.Connection, env Env, demo DemoKey) (string, error) {
+	if !demo.Policy.Enabled {
+		if err := CheckKey(c, env); err != nil {
+			return "", err
+		}
+		return APIKey(c, env), nil
+	}
+	if err := demo.Policy.ValidateCallConnection(c); err != nil {
+		return "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
+	}
+	if demo.Policy.IsLockedConnection(c.ID) {
+		var key string
+		if demo.APIKey != nil {
+			key = nonBlank(demo.APIKey())
+		}
+		if key == "" {
+			return "", &ports.MissingKeyError{
+				Connection: c.Label(),
+				Detail:     "Demo API key is not configured on the server",
+			}
+		}
+		return key, nil
+	}
+	return nonBlank(c.APIKey), nil
 }

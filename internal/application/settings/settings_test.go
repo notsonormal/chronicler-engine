@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -248,7 +249,7 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 	}
 	svc := appsettings.New(store, env)
 
-	warnings := appsettings.MissingAPIKeys(initial, env)
+	warnings := appsettings.MissingAPIKeys(initial, env, calls.DemoKey{})
 	if len(warnings) != 1 || warnings[0].ConnectionID != "go" || !strings.Contains(warnings[0].Message, "Keyless Go") {
 		t.Fatalf("warnings = %+v", warnings)
 	}

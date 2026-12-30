@@ -30,26 +30,28 @@ const (
 	MissingData
 	Contradiction
 	MissingAPIKey
+	DemoLimitReached
 	Other
 )
 
 const (
-	LineUnreachable    = "The language model could not be reached."
-	LineTimedOut       = "The language model took too long to answer."
-	LineAuthRefused    = "The API key was refused. Check it in Settings."
-	LineNoCredit       = "The provider reports no credit left."
-	LineRateLimited    = "Too many requests. Wait a moment and try again."
-	LinePromptTooLong  = "The story was too long for the language model."
-	LineUnreadable     = "The language model's answer could not be read."
-	LineTokenBudget    = "The model spent its whole token budget on reasoning and wrote no answer."
-	LineEmptyText      = "The language model gave an empty answer."
-	LineSaveFailed     = "The new text could not be saved."
-	LineContradiction  = "The text was saved, but the game state could not be updated."
-	LineEventFailed    = "The event narration failed."
-	LineInternal       = "The engine failed with an internal error."
-	LineMissingLead    = "The data for this request is missing: "
-	LineMissingKey     = "The Narrator connection has no API key. Add the key to that connection in Settings."
-	LineStartStateRoom = "The start state names a Room that is not in the World."
+	LineUnreachable      = "The language model could not be reached."
+	LineTimedOut         = "The language model took too long to answer."
+	LineAuthRefused      = "The API key was refused. Check it in Settings."
+	LineNoCredit         = "The provider reports no credit left."
+	LineRateLimited      = "Too many requests. Wait a moment and try again."
+	LinePromptTooLong    = "The story was too long for the language model."
+	LineUnreadable       = "The language model's answer could not be read."
+	LineTokenBudget      = "The model spent its whole token budget on reasoning and wrote no answer."
+	LineEmptyText        = "The language model gave an empty answer."
+	LineSaveFailed       = "The new text could not be saved."
+	LineContradiction    = "The text was saved, but the game state could not be updated."
+	LineEventFailed      = "The event narration failed."
+	LineInternal         = "The engine failed with an internal error."
+	LineMissingLead      = "The data for this request is missing: "
+	LineMissingKey       = "The Narrator connection has no API key. Add the key to that connection in Settings."
+	LineStartStateRoom   = "The start state names a Room that is not in the World."
+	LineDemoLimitReached = "Today's demo budget has been used up. Add your own API key in Settings to keep playing, or come back tomorrow."
 )
 
 func (k Kind) Line(named string) string {
@@ -83,6 +85,8 @@ func (k Kind) Line(named string) string {
 		return LineContradiction
 	case MissingAPIKey:
 		return "No key: " + named + "."
+	case DemoLimitReached:
+		return LineDemoLimitReached
 	case Other:
 	}
 	return LineInternal
@@ -118,6 +122,8 @@ func (k Kind) String() string {
 		return "Contradiction"
 	case MissingAPIKey:
 		return "MissingApiKey"
+	case DemoLimitReached:
+		return "DemoLimitReached"
 	case Other:
 		return "Other"
 	default:
@@ -138,7 +144,7 @@ func ClassifyLine(line string) (kindName, named string) {
 	for _, k := range []Kind{
 		Unreachable, TimedOut, AuthRefused, NoCredit, RateLimited,
 		PromptTooLong, UnreadableAnswer, TokenBudgetSpent, EmptyText,
-		SaveFailed, Contradiction, Other,
+		SaveFailed, Contradiction, DemoLimitReached, Other,
 	} {
 		if line == k.Line("") {
 			return k.String(), ""
