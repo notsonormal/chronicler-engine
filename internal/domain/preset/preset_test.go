@@ -370,3 +370,26 @@ func TestSystemAndPostHistoryPartsMatchAssembledText(t *testing.T) {
 		t.Fatalf("unexpected nested system parts: %+v", nestedSys)
 	}
 }
+
+func TestUsesResponseLengthChecksEveryTextOfASystemPreset(t *testing.T) {
+	t.Parallel()
+	modes := []world.NarratorMode{world.ModeNovel}
+	for name, p := range map[string]preset.Preset{
+		"role":          {Type: preset.System, Role: "{{response_length}}", AllowedModes: modes},
+		"instructions":  {Type: preset.System, Instructions: "{{response_length}}", AllowedModes: modes},
+		"writing_style": {Type: preset.System, WritingStyle: "{{response_length}}", AllowedModes: modes},
+		"output_format": {Type: preset.System, OutputFormat: "{{response_length}}", AllowedModes: modes},
+	} {
+		if !p.UsesResponseLength() {
+			t.Errorf("%s placeholder not found", name)
+		}
+	}
+	without := preset.Preset{Type: preset.System, Role: "Plain.", AllowedModes: modes}
+	if without.UsesResponseLength() {
+		t.Error("preset without placeholder uses response length")
+	}
+	quantifier := preset.Preset{Type: preset.Quantifier, OutputFormat: "{{response_length}}", AllowedModes: modes}
+	if quantifier.UsesResponseLength() {
+		t.Error("quantifier preset reported response length")
+	}
+}
