@@ -164,9 +164,14 @@ export async function waitForSendsDone(page: Page): Promise<void> {
   await expect(page.locator("#action-area")).toHaveAttribute("data-state", "idle");
 }
 
-// `textContent` alone waits for a missing element, and then nothing asks for the load that brings it.
-async function textIfPresent(locator: Locator): Promise<string> {
-  return (await locator.count()) === 0 ? "" : ((await locator.textContent()) ?? "");
+// `textContent` alone waits for a missing element, starving `askNow`; `allTextContents` reads atomically.
+async function textIfPresent(locator: Locator): Promise<string | null> {
+  const texts = await locator.allTextContents();
+  if (texts.length === 0) return null;
+  if (texts.length > 1) {
+    throw new Error(`strict mode violation: locator resolved to ${texts.length} elements`);
+  }
+  return texts[0];
 }
 
 export async function pollUntilContainText(page: Page, locator: Locator, text: string): Promise<void> {
@@ -182,7 +187,7 @@ export async function pollUntilNonEmptyText(page: Page, locator: Locator): Promi
   await expect
     .poll(async () => {
       await askNow(page);
-      return (await textIfPresent(locator)).trim();
+      return (await textIfPresent(locator))?.trim() ?? "";
     }, POLL)
     .not.toBe("");
 }
