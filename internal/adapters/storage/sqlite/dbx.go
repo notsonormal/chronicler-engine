@@ -23,28 +23,37 @@ type rowScanner interface {
 }
 
 type database struct {
-	w, r     *sql.DB
-	clock    func() time.Time
-	onCommit func()
+	w, r          *sql.DB
+	clock         func() time.Time
+	onCommit      func()
+	onStoryCommit func()
 }
 
 func (d *database) now() time.Time { return d.clock().UTC() }
 
-func (d *database) run(ctx context.Context, fn func(queryer) (bool, error)) (bool, error) {
+// run reports whether the committed transaction changed a row, by SQLite's own count.
+func (d *database) run(ctx context.Context, fn func(queryer) error) (bool, error) {
 	if d.w == nil {
 		return false, errors.New("database is opened read-only")
 	}
-	tx, err := d.w.BeginTx(ctx, nil) // BEGIN IMMEDIATE via _txlock=immediate
+	tx, err := d.w.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
 	}
 	done := false
 	defer func() {
-		if !done { // error or panic: roll back; a panic keeps propagating
+		if !done {
 			_ = tx.Rollback()
 		}
 	}()
-	changed, err := fn(tx)
+	before, err := totalChanges(ctx, tx)
+	if err != nil {
+		return false, err
+	}
+	if err := fn(tx); err != nil {
+		return false, err
+	}
+	after, err := totalChanges(ctx, tx)
 	if err != nil {
 		return false, err
 	}
@@ -52,23 +61,46 @@ func (d *database) run(ctx context.Context, fn func(queryer) (bool, error)) (boo
 		return false, err
 	}
 	done = true
-	return changed, nil
+	return after != before, nil
 }
 
-// onCommit runs after commit only when fn reports a change.
-func (d *database) write(ctx context.Context, fn func(queryer) (bool, error)) error {
-	changed, err := d.run(ctx, fn)
-	if err != nil {
-		return err
+// totalChanges counts the rows that the connection changed since it opened, cascades included.
+func totalChanges(ctx context.Context, q queryer) (int64, error) {
+	var n int64
+	err := q.QueryRowContext(ctx, "SELECT total_changes()").Scan(&n)
+	return n, err
+}
+
+func (d *database) notify(changed, storyChanged bool) {
+	if storyChanged && d.onStoryCommit != nil {
+		d.onStoryCommit()
 	}
 	if changed && d.onCommit != nil {
 		d.onCommit()
 	}
+}
+
+// onCommit runs after a commit that changed a row.
+func (d *database) write(ctx context.Context, fn func(queryer) error) error {
+	changed, err := d.run(ctx, fn)
+	if err != nil {
+		return err
+	}
+	d.notify(changed, false)
+	return nil
+}
+
+func (d *database) writeStory(ctx context.Context, fn func(queryer) error) error {
+	changed, err := d.run(ctx, fn)
+	if err != nil {
+		return err
+	}
+	d.notify(changed, changed)
 	return nil
 }
 
 func (d *database) writeSilent(ctx context.Context, fn func(queryer) error) error {
-	_, err := d.run(ctx, func(q queryer) (bool, error) { return false, fn(q) })
+	_, err := d.run(ctx, fn)
 	return err
 }
 

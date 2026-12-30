@@ -14,14 +14,14 @@ The engine keeps one monotonic revision counter in `revision.Ledger`, paired wit
 
 The costs:
 
-- A revision change reloads the whole visible tab, even when no visible part changed. Idiomorph keeps unchanged nodes intact so the player sees no flicker.
+- A revision change reloads the whole visible tab, even when no visible part changed. Idiomorph keeps unchanged nodes intact so the player sees no flicker, and when `story-log` matches the client's `story_token`, `GET /screen` answers an empty unchanged marker without reading story storage.
 - The server reads the revision stamp, the tab's resolved Game (or stored initial Game), and the live Engine snapshot once before rendering the requested parts in sequence. Every part in one answer shares at least that revision, one resolved Game, and one busy/pending snapshot. Under concurrent commits, a story log from before a Narration can briefly appear beside a sidebar or dock from after it until the next poll.
 
 ### A request answers only its outcome
 
 A `POST` request answers a status code and the `X-Revision` header after its commit. Only `GET /screen` writes into a screen part, so every part has one writer and one shape. The page closes a dialog, shows a confirmation, or clears the Action input only after `GET /screen` shows that revision stamp (or a newer server id after a restart). Confirmation and screen then always agree. The cost is one extra `GET /changes` and `GET /screen` round-trip after each mutation.
 
-Two kinds of `POST` return content instead of an empty outcome because the engine stores no record of them: `POST /action/check` (the text-check preview) and the Connection test routes (`POST /connections/test` and `POST /connections/{id}/test`). Each writes into a target outside every `[data-part]`.
+Three kinds of `POST` return content instead of an empty outcome because the engine stores no record of them or must re-render an in-progress form: `POST /action/check` (the text-check preview), the Connection test routes (`POST /connections/test` and `POST /connections/{id}/test`), and `409` conflict answers (`X-Chronicler-Card-Conflict: 1`) on the Game Character routes (`POST /game/characters/save`, `POST /game/characters/reset`, `POST /game/characters/card-change`). The first two write into targets outside every `[data-part]`, and card-conflict answers re-render `#edit-dialog-body` with the current text beside the player's draft.
 
 ### Five outcomes
 
@@ -59,17 +59,18 @@ The server renders all request-sending controls and report slots inside screen p
 
 The server renders `disabled` for conditions the engine knows: a busy Game, a view-only Game during Autoplay, or a boundary swipe arrow. The Games pager uses `aria-disabled` so keyboard focus survives morphs. CSS marks controls with in-flight requests as busy. The story-log edit lock and its capture-phase click guard block Edit and the last Message's control row while an inline edit is open, because only the browser knows that local draft exists.
 
-Most scripts never write `disabled`, so every screen load restores the true server state and no failed request strands a button disabled. The Action input and Autoplay cycle budget stay enabled during requests so focus stays put. Three shell/dialog exceptions update controls client-side because no screen load reaches them:
+Most scripts never write `disabled`, so every screen load restores the true server state and no failed request strands a button disabled. The Action input and Autoplay cycle budget stay enabled during requests so focus stays put. Four shell/dialog exceptions update controls client-side because no screen load reaches them:
 
 - The Rewrite request form sits outside its `[data-part]`; script sets `aria-disabled` and `readOnly` while the panel reports busy or a submit is in flight.
 - An open Game settings dialog sits outside every part; script mirrors the `data-settings-held` marker from the `games` part onto the Save button.
 - The New Game dialog disables Persona selection and submit when the chosen World has no compatible Persona.
+- The per-Game Character/Persona card dialog updates Relationship controls via `syncGamePartnerControls` in `assets/dashboard-card-editor.js`, disabling already-chosen partner options and the Add relationship button when no unused partner remains.
 
 The cost is that CSS-only busy indication on ordinary in-flight controls sends no separate signal to assistive technology; duplicate submits on the same form are dropped by HTMX (`hx-sync="this:drop"`), and the engine refuses concurrent conflicting sends.
 
 ### The write of Story memory shows beside the story
 
-Write ahead runs after new Narration text is already visible, keeping the Game busy until it finishes. Because the player is not waiting for prose, the write should stay visible without interrupting reading. A muted status line appears beneath the newest story-log entry whenever `WritesMemory` is true, and the status display shows the same Step label. Once a Narration Job frees Send for Options or write ahead, Send stays enabled beside Stop so the player can type and send immediately, while story-changing controls in the story log remain disabled until all tail work finishes so clicks do not meet predictable busy refusals.
+Write ahead runs after new Narration text is already visible, keeping the Game busy until it finishes. Because the player is not waiting for prose, the status display shows `Writing the story memory…` beneath the Action box without interrupting reading. Once a Narration Job frees Send for Options or write ahead, Send stays enabled beside Stop so the player can type and send immediately, while story-changing controls in the story log remain disabled until all tail work finishes so clicks do not meet predictable busy refusals.
 
 ### A draft lives outside the screen
 

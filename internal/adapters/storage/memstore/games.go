@@ -51,7 +51,7 @@ func (s *memStore) CreateGame(_ context.Context, ng story.NewGame) (ident.GameID
 		return 0, bad("game name and display name must not be empty")
 	}
 	var id ident.GameID
-	err := s.write(func() (bool, error) {
+	err := s.writeStory(func() (bool, error) {
 		w, err := s.worldLocked(ng.WorldKey)
 		if err != nil {
 			return false, err
@@ -90,7 +90,7 @@ func (s *memStore) ResetGame(_ context.Context, id ident.GameID, newName string)
 		return 0, bad("new game name must not be empty")
 	}
 	var nid ident.GameID
-	err := s.write(func() (bool, error) {
+	err := s.writeStory(func() (bool, error) {
 		old, err := s.games.GameRecord(id)
 		if err != nil {
 			return false, err
@@ -114,18 +114,30 @@ func (s *memStore) ResetGame(_ context.Context, id ident.GameID, newName string)
 		oldBytes := old.bytes
 		wasActive := s.games.HasActive && s.games.ActiveID == id
 		hasAnyActive := s.games.HasActive
-		var addedBytes int64
-		nid, addedBytes, err = s.games.InsertGame(g, w, per, func(newBytes int64) error {
-			return s.checkLimitLocked(newBytes - oldBytes)
+		copied := make([]story.PlayerChange, 0, len(old.PlayerChanges))
+		for _, p := range old.PlayerChanges {
+			copied = append(copied, clonePlayerChange(p))
+		}
+		copiedBytes := playerChangesBytes(copied)
+		nid, _, err = s.games.InsertGame(g, w, per, func(newBytes int64) error {
+			return s.checkLimitLocked(newBytes + copiedBytes - oldBytes)
 		})
 		if err != nil {
 			return false, err
 		}
-		s.gamesBytes += addedBytes - oldBytes
 		if wasActive || !hasAnyActive {
 			s.games.ActiveID = nid
 			s.games.HasActive = true
 		}
+		newRec := s.games.Games[nid]
+		for i := range copied {
+			s.games.Seqs.PlayerCard++
+			copied[i].ID = s.games.Seqs.PlayerCard
+			copied[i].GameID = nid
+		}
+		newRec.PlayerChanges = copied
+		newRec.bytes = gameRecBytes(newRec)
+		s.gamesBytes += newRec.bytes - oldBytes
 		for i := range s.llmMessages {
 			if s.llmMessages[i].GameID != nil && *s.llmMessages[i].GameID == id {
 				cp := nid
@@ -142,7 +154,7 @@ func (s *memStore) ResetGame(_ context.Context, id ident.GameID, newName string)
 }
 
 func (s *memStore) DeleteGame(_ context.Context, id ident.GameID) error {
-	return s.write(func() (bool, error) {
+	return s.writeStory(func() (bool, error) {
 		old := s.games.Games[id]
 		deleted, err := s.games.DeleteGame(id)
 		if err != nil || !deleted {
@@ -171,6 +183,24 @@ func (s *memStore) Story(_ context.Context, id ident.GameID) ([]story.Message, e
 	return s.games.Story(id)
 }
 
+func (s *memStore) StoryWindow(_ context.Context, id ident.GameID, query ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.games.StoryWindow(id, query)
+}
+
+func (s *memStore) StoryOutline(_ context.Context, id ident.GameID) ([]story.OutlineRow, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.games.StoryOutline(id)
+}
+
+func (s *memStore) ActiveSwipeStates(_ context.Context, id ident.GameID) ([]story.SwipeState, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.games.ActiveSwipeStates(id)
+}
+
 func (s *memStore) Dock(_ context.Context, id ident.GameID) (story.Dock, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -195,7 +225,20 @@ func (s *memStore) CardChanges(_ context.Context, id ident.GameID) ([]story.Card
 	return s.games.CardChanges(id)
 }
 
-// Bypasses preset validation to model a pre-existing database row.
+func (s *memStore) HistoryCuts(_ context.Context, id ident.GameID) ([]story.HistoryCutRecord, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.games.HistoryCuts(id)
+}
+
+func (s *memStore) PlayerChanges(_ context.Context, id ident.GameID) ([]story.PlayerChange, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.games.PlayerChanges(id)
+}
+
+// Writes the Game's Narrator Mode and presets without checking that the presets exist or fit,
+// modeling a pre-existing database row.
 func SetLegacyGamePresets(st ports.Store, id ident.GameID, mode world.NarratorMode, bundle settings.ModePresetBundle) error {
 	ms, ok := st.(*memStore)
 	if !ok {

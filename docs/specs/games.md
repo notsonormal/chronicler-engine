@@ -803,12 +803,12 @@ And the response body is an error fragment
 #### Scenario 64: Importing a valid Game file creates a new Game with new IDs and preserves all state
 
 ```gherkin
-Given a valid Game file exported from a long Game with Swipes, edits, fired Triggers, memory entries, card changes, a Rewrite chat, an options dock, custom presets, a Persona, a World, and an uploaded image
+Given a valid Game file exported from a long Game with Swipes, edits, fired Triggers, memory entries, card changes, history cuts, player changes, a Rewrite chat, an options dock, custom presets, a Persona, a World, and an uploaded image
 When the client POST /games/import with multipart field "game_file" carrying the zip on a fresh install
 Then the response status is "200 OK"
 And the response header X-Game is the id of the new Game
 And the new Game becomes the stored initial Game
-And its story Messages, Swipes, active swipe indices, memory entries, card changes, options dock, Rewrite chats, Game settings, Trigger/Objective/Room state, presets, Persona, World, and images are stored with remapped IDs
+And its story Messages, Swipes, active swipe indices, memory entries, card changes, history cuts, player changes, options dock, Rewrite chats, Game settings, Trigger/Objective/Room state, presets, Persona, World, and images are stored with remapped IDs
 ```
 
 #### Scenario 65: Importing a Game file reuses identical Worlds, Personas, and presets and copies differing ones

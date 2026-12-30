@@ -22,11 +22,13 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/presets"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -36,6 +38,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
 )
 
+// Zero Clock stays at Now; NewClock advances with process time (fake under synctest).
 type Clock struct{ start time.Time }
 
 func NewClock() Clock { return Clock{start: time.Now()} }
@@ -72,23 +75,26 @@ func (o *observer) snapshot() (ch <-chan struct{}, late int) {
 }
 
 type App struct {
-	T             *testing.T
-	Handler       *server.Server
-	Ledger        *revision.Ledger
-	Games         *games.Service
-	Settings      *appsettings.Service
-	ConnTest      *appsettings.TestService
-	Presets       *presets.Service
-	Worlds        *catalogue.Worlds
-	Characters    *catalogue.Characters
-	Personas      *catalogue.Personas
-	Triggers      *catalogue.Triggers
-	Images        *catalogue.Images
-	Engine        jobspec.Engine
-	Model         *mock.Model
-	Store         ports.Store
-	Faults        *Faults
-	Game          ident.GameID
+	T          *testing.T
+	Handler    *server.Server
+	Ledger     *revision.Ledger
+	Games      *games.Service
+	Settings   *appsettings.Service
+	ConnTest   *appsettings.TestService
+	Presets    *presets.Service
+	Worlds     *catalogue.Worlds
+	Characters *catalogue.Characters
+	Personas   *catalogue.Personas
+	Triggers   *catalogue.Triggers
+	Images     *catalogue.Images
+	Engine     jobspec.Engine
+	Steps      *jobsteps.Steps
+	Reader     *views.Reader
+	Model      *mock.Model
+	Store      ports.Store
+	Faults     *Faults
+	Game       ident.GameID
+	// DataDirs[0] is pre-seeded with images/a.png at /data/images/a.png.
 	DataDirs      []string
 	Env           map[string]string
 	obs           *observer
@@ -204,6 +210,11 @@ func New(t *testing.T, opts ...Option) *App {
 				l.BumpData()
 			}
 		},
+		OnStoryCommit: func() {
+			if l := a.currentLedger.Load(); l != nil {
+				l.BumpStory()
+			}
+		},
 		Clock: clock.Now,
 	})
 	if err != nil {
@@ -277,8 +288,8 @@ func (a *App) wire() {
 	if err != nil {
 		a.T.Fatal(err)
 	}
-	a.Ledger, a.Games, a.Settings, a.ConnTest, a.Presets, a.Worlds, a.Characters, a.Personas, a.Triggers, a.Images, a.Engine, a.obs, a.Handler =
-		wired.Ledger, wired.Games, wired.Settings, wired.ConnTest, wired.Presets, wired.Worlds, wired.Characters, wired.Personas, wired.Triggers, wired.Images, wired.Engine, obs, wired.Handler
+	a.Ledger, a.Games, a.Settings, a.ConnTest, a.Presets, a.Worlds, a.Characters, a.Personas, a.Triggers, a.Images, a.Engine, a.Steps, a.Reader, a.obs, a.Handler =
+		wired.Ledger, wired.Games, wired.Settings, wired.ConnTest, wired.Presets, wired.Worlds, wired.Characters, wired.Personas, wired.Triggers, wired.Images, wired.Engine, wired.Steps, wired.Reader, obs, wired.Handler
 	a.addresses = pageaddr.New(wired.Handler.Routes)
 }
 

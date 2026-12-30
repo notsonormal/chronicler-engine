@@ -34,15 +34,18 @@ import (
 const DefaultVisitorMaxBytes int64 = 32 * 1024 * 1024
 
 type Config struct {
-	Addr         string
-	StorageMode  StorageMode
-	DataDirs     []string
-	DBPath       string
-	World        string
-	Persona      string
+	Addr string
+	// Empty defaults to SQLite.
+	StorageMode StorageMode
+	DataDirs    []string
+	DBPath      string
+	World       string
+	Persona     string
+	// Nil defaults to true.
 	StorePrompts *bool
-	Env          calls.Env
-	// When non-empty, Run also opens the test control listener.
+	// Nil reads the process environment.
+	Env calls.Env
+	// Empty uses default mock answers; non-empty also opens Run's test control listener.
 	MockScript       string
 	Log              *slog.Logger
 	Observer         observe.Observer
@@ -166,10 +169,11 @@ func Build(ctx context.Context, cfg Config) (*App, error) {
 func buildSQLite(ctx context.Context, cfg Config, shipped ports.Shipped, scripted *mock.Model, log *slog.Logger, env calls.Env) (*App, error) {
 	ledger := revision.New(nil)
 	store, err := sqlite.OpenSQLite(ctx, cfg.DBPath, ports.Options{
-		Shipped:  shipped,
-		OnCommit: ledger.BumpData,
-		Clock:    systemClock{}.Now,
-		Log:      log,
+		Shipped:       shipped,
+		OnCommit:      ledger.BumpData,
+		OnStoryCommit: ledger.BumpStory,
+		Clock:         systemClock{}.Now,
+		Log:           log,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("open the database: %w", err)
@@ -256,9 +260,10 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 			ledger := revision.New(nil)
 			store, err := memstore.OpenWithConfig(memstore.Config{
 				Options: ports.Options{
-					OnCommit: ledger.BumpData,
-					Clock:    systemClock{}.Now,
-					Log:      log,
+					OnCommit:      ledger.BumpData,
+					OnStoryCommit: ledger.BumpStory,
+					Clock:         systemClock{}.Now,
+					Log:           log,
 				},
 				Shipped:  sharedShipped,
 				MaxBytes: maxBytes,

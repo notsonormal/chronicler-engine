@@ -60,7 +60,7 @@ func (s *trackingStore) Update(ctx context.Context, id jobspec.GameID, fn func(j
 	return s.Store.Update(ctx, id, fn)
 }
 
-func (s *trackingStore) RecordCall(ctx context.Context, call jobspec.CallRecord) error {
+func (s *trackingStore) RecordCall(ctx context.Context, call jobspec.CallRecord) (int64, error) {
 	s.note(ctx)
 	return s.Store.RecordCall(ctx, call)
 }

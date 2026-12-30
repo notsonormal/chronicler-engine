@@ -5,6 +5,20 @@ const WORLDS_SELECTION_KEY = "chronicle.worldsSelection";
 const GAME_HEADER = "X-Chronicler-Game";
 const screenRoot = document.documentElement;
 let tabGame = readUrlGame();
+let storyToken = "";
+
+function clearStoryToken() {
+  storyToken = "";
+}
+
+function clearGameViewState() {
+  clearStoryToken();
+  delete screenRoot.dataset.storyFrom;
+  delete screenRoot.dataset.llmGame;
+  delete screenRoot.dataset.historyPage;
+  delete screenRoot.dataset.contextMode;
+  if (typeof resetContextViewState === "function") resetContextViewState();
+}
 
 function readUrlGame() {
   try {
@@ -181,6 +195,7 @@ document.body.addEventListener("htmx:beforeSend", function (evt) {
         if (answerGame && answerGame !== tabGame) {
           tabGame = answerGame;
           writeUrlGame(tabGame);
+          clearGameViewState();
         }
       }
       endRequest(element, config);
@@ -334,8 +349,11 @@ function visibleScreen() {
     tabGame: tabGame,
     section: visibleSection(),
     gamesPage: screenRoot.dataset.gamesPage,
+    historyPage: screenRoot.dataset.historyPage,
     llmGame: screenRoot.dataset.llmGame,
     worldsSelection: screenRoot.dataset.worldsSelection,
+    storyFrom: screenRoot.dataset.storyFrom,
+    contextMode: screenRoot.dataset.contextMode,
     parts: parts,
     keys: parts.map(partKey),
   };
@@ -346,8 +364,11 @@ function sameScreenLook(asked, now) {
     asked.tabGame === now.tabGame &&
     asked.section === now.section &&
     asked.gamesPage === now.gamesPage &&
+    asked.historyPage === now.historyPage &&
     asked.llmGame === now.llmGame &&
-    asked.worldsSelection === now.worldsSelection
+    asked.worldsSelection === now.worldsSelection &&
+    asked.storyFrom === now.storyFrom &&
+    asked.contextMode === now.contextMode
   );
 }
 
@@ -355,15 +376,27 @@ function sameScreenLook(asked, now) {
 async function loadScreen() {
   const asked = visibleScreen();
   const number = (loadsStarted += 1);
+  const hasStoryLog = asked.parts.some((part) => part.dataset.part === "story-log");
+  const hasStoryHistory = asked.parts.some((part) => part.dataset.part === "story-history");
+  const hasContext = asked.parts.some((part) => part.dataset.part === "context");
+  const sentStoryToken = hasStoryLog ? storyToken : "";
   const query =
     "parts=" +
     asked.parts.map((part) => part.dataset.part).join(",") +
     (asked.tabGame ? "&game=" + encodeURIComponent(asked.tabGame) : "") +
     (asked.gamesPage ? "&games_page=" + asked.gamesPage : "") +
+    (hasStoryHistory && asked.historyPage
+      ? "&history_page=" + encodeURIComponent(asked.historyPage)
+      : "") +
     (asked.llmGame ? "&llm_game=" + encodeURIComponent(asked.llmGame) : "") +
     (asked.worldsSelection
       ? "&worlds_selection=" + encodeURIComponent(asked.worldsSelection)
       : "") +
+    (hasStoryLog && asked.storyFrom
+      ? "&story_from=" + encodeURIComponent(asked.storyFrom)
+      : "") +
+    (hasContext && asked.contextMode === "sent" ? "&context_mode=sent" : "") +
+    (sentStoryToken ? "&story_token=" + encodeURIComponent(sentStoryToken) : "") +
     partQuery(asked.parts);
   const headers = asked.tabGame ? { [GAME_HEADER]: asked.tabGame } : undefined;
   const answer = await readGoodAnswer("GET /screen", (signal) =>
@@ -377,16 +410,23 @@ async function loadScreen() {
     return;
   }
   try {
-    morphParts(now.parts, body, response, number);
+    morphParts(now.parts, body, response, number, sentStoryToken);
   } catch (error) {
     showScreenException("GET /screen", "could not be shown", error);
   }
 }
 
-function morphParts(parts, body, response, loadNumber) {
+function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   const previousGame = screenRoot.dataset.game;
   const nextGame = response.headers.get("X-Game") || "";
   const activeGameChanged = previousGame !== undefined && previousGame !== nextGame;
+  const hadStoryFrom = activeGameChanged && screenRoot.dataset.storyFrom !== undefined;
+  const hadLlmFilter = activeGameChanged && screenRoot.dataset.llmGame !== undefined;
+  const hadHistoryPage = activeGameChanged && screenRoot.dataset.historyPage !== undefined;
+  const hadContextMode = activeGameChanged && screenRoot.dataset.contextMode !== undefined;
+  if (activeGameChanged) {
+    clearGameViewState();
+  }
   if (activeGameChanged && nextGame !== "") {
     if (typeof revertEdit === "function") revertEdit();
     document.querySelectorAll("#story-log [data-editing]").forEach((entry) => {
@@ -405,9 +445,16 @@ function morphParts(parts, body, response, loadNumber) {
       .filter((child) => child.matches("template[data-part]"))
       .map((child) => [child.dataset.part, child]),
   );
-  const written = parts.filter((part) => templates.has(part.dataset.part));
+  const storyTpl = templates.get("story-log");
+  const storyUnchanged = !!storyTpl && storyTpl.hasAttribute("data-unchanged");
+  const needFreshStoryLog = storyUnchanged && (!sentStoryToken || storyToken !== sentStoryToken);
+  const written = parts.filter((part) => {
+    const tpl = templates.get(part.dataset.part);
+    return tpl && !tpl.hasAttribute("data-unchanged");
+  });
   const names = written.map((part) => part.dataset.part);
-  fireScreenEvent("screen:beforemorph", { parts: names });
+  const staleCrossGameStory = hadStoryFrom && nextGame !== "" && names.includes("story-log");
+  fireScreenEvent("screen:beforemorph", { parts: names, activeGameChanged: activeGameChanged });
   const plans = written.map((part) => planFocusAfterLoad(part));
   written.forEach((part) => {
     // A control whose route attribute was removed by the morph is missed by htmx.process(part) and would keep its old route.
@@ -418,9 +465,24 @@ function morphParts(parts, body, response, loadNumber) {
     });
     htmx.process(part);
   });
+  if (!staleCrossGameStory) {
+    if (storyTpl && !storyUnchanged) {
+      storyToken = storyTpl.dataset.token || "";
+    }
+    if (names.includes("story-log")) {
+      const firstEntry = document.querySelector("#story-log .log-entry[data-id]");
+      if (firstEntry) {
+        const firstId = firstEntry.dataset.id;
+        if (!screenRoot.dataset.storyFrom || Number(firstId) < Number(screenRoot.dataset.storyFrom)) {
+          if (screenRoot.dataset.storyFrom) clearStoryToken();
+          screenRoot.dataset.storyFrom = firstId;
+        }
+      } else if (nextGame === "") {
+        delete screenRoot.dataset.storyFrom;
+      }
+    }
+  }
   written.forEach((part, index) => applyFocusPlan(part, plans[index]));
-  const hadLlmFilter = activeGameChanged && screenRoot.dataset.llmGame !== undefined;
-  if (activeGameChanged) delete screenRoot.dataset.llmGame;
   screenRoot.dataset.game = nextGame;
   if (activeGameChanged && nextGame !== "" && typeof syncCommandDraft === "function") {
     syncCommandDraft();
@@ -447,7 +509,16 @@ function morphParts(parts, body, response, loadNumber) {
   }
   fireScreenEvent("screen:loaded", { parts: names });
   resolveScreenWaiters(loadNumber);
-  if (hadLlmFilter && names.includes("llm-messages")) {
+  if (
+    (hadLlmFilter && names.includes("llm-messages")) ||
+    staleCrossGameStory ||
+    (hadHistoryPage && names.includes("story-history")) ||
+    (hadContextMode && names.includes("context")) ||
+    needFreshStoryLog
+  ) {
+    if (hadContextMode && names.includes("context") && typeof resetContextViewState === "function") {
+      resetContextViewState();
+    }
     forgetScreenStamp();
     askNow();
   }
@@ -568,6 +639,7 @@ function leaveSection(section) {
     part.replaceChildren();
     cleared.push(part.dataset.part);
   });
+  clearStoryToken();
   forgetScreenStamp();
   fireScreenEvent("screen:cleared", { parts: cleared });
 }

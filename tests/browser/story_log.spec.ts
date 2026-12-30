@@ -8,8 +8,10 @@ import { expect, gameOf, openDashboard, sendAction, test, waitForScreen } from "
 import {
   askNow,
   bumpRevision,
+  bumpStoryRevision,
   holdRoutes,
   holdScreenLoads,
+  POLL,
   pollUntilCount,
   pollUntilReady,
   recordScreenLoads,
@@ -354,7 +356,7 @@ test("a text selection in the log survives a load", async ({ page, launch }) => 
 
   for (let i = 0; i < 2; i++) {
     const before = loads.length;
-    await bumpRevision(page, engine);
+    await bumpStoryRevision(page, engine);
     await askNow(page);
     await expect.poll(() => loads.slice(before).some((l) => l.written.includes("story-log"))).toBe(true);
   }
@@ -391,7 +393,7 @@ test("focus inside a log entry survives a load", async ({ page, launch }) => {
 
   for (let i = 0; i < 2; i++) {
     const before = loads.length;
-    await bumpRevision(page, engine);
+    await bumpStoryRevision(page, engine);
     await askNow(page);
     await expect.poll(() => loads.slice(before).some((l) => l.written.includes("story-log"))).toBe(true);
   }
@@ -470,7 +472,7 @@ test("a load that drops the oldest entry keeps the rest", async ({ page, launch 
     { times: 1 },
   );
 
-  await bumpRevision(page, engine);
+  await bumpStoryRevision(page, engine);
   await askNow(page);
 
   await expect(page.locator(ENTRIES)).toHaveCount(2);
@@ -646,12 +648,34 @@ test("a load that appends an entry leaves a scrolled-up log alone", needsLayout,
   expect(after.newestTailBelowView, "the bottom of the appended entry stays below the fold").toBe(true);
 });
 
-async function openFullStoryWindow(page: Page, engine: Engine): Promise<void> {
-  await openDashboard(page, engine);
-  for (let i = 1; i <= 25; i++) {
-    await postExternalAction(page, engine.url, `step ${i}`);
-    await waitUntilEngineIdle(page, engine);
+async function waitUntilEngineIdleByAPI(page: Page, engine: Engine): Promise<void> {
+  await expect
+    .poll(async () => (await (await page.request.get(engine.url + "/debug/is_busy")).text()).trim(), POLL)
+    .toBe("false");
+}
+
+async function seedActionsBeforeOpen(page: Page, engine: Engine, steps: number): Promise<void> {
+  for (let i = 1; i <= steps; i++) {
+    const sent = await page.request.post(engine.url + "/action", {
+      form: { command: `step ${i}` },
+    });
+    expect(sent.ok()).toBe(true);
+    await waitUntilEngineIdleByAPI(page, engine);
   }
+}
+
+async function seed120MessageGame(page: Page, engine: Engine): Promise<void> {
+  await seedActionsBeforeOpen(page, engine, 60);
+  // 1 opening + 60 * 2 = 121 Messages; deleting the 121st leaves exactly 120.
+  const del = await page.request.post(engine.url + "/history/delete", {
+    form: { message: "121" },
+  });
+  expect(del.ok()).toBe(true);
+}
+
+async function openFullStoryWindow(page: Page, engine: Engine): Promise<void> {
+  await seedActionsBeforeOpen(page, engine, 25);
+  await openDashboard(page, engine);
   await expect(page.locator(ENTRIES)).toHaveCount(50);
   await expect(page.locator("#story-log")).toContainText("Short step 25.");
   await expect(page.locator("#status-display")).toHaveText("Ready");
@@ -676,7 +700,7 @@ test("a load in a full 50-Message log follows at the bottom", needsLayout, async
 
   await postExternalAction(page, engine.url, "arrive at the end");
   await expect(page.locator("#story-log")).toContainText("Paragraph 12 of the new arrival.");
-  await expect.poll(async () => (await readScroll(page)).entries).toBe(50);
+  await expect.poll(async () => (await readScroll(page)).entries).toBe(52);
   await expect.poll(async () => (await readScroll(page)).bottomGap, "the log follows its bottom").toBeLessThanOrEqual(8);
   expect((await readScroll(page)).newestInView, "the appended entry is in view").toBe(true);
 });
@@ -708,7 +732,7 @@ test("a load in a full 50-Message log leaves a scrolled-up log alone", needsLayo
   await waitTwoFrames(page);
 
   const after = await readScroll(page);
-  expect(after.entries).toBe(50);
+  expect(after.entries).toBe(52);
   expect(after.bottomGap).toBeGreaterThan(8);
   expect(after.newestTailBelowView, "the bottom of the appended entry stays below the fold").toBe(true);
   const linesAfter = await readMarkedText(page);
@@ -849,7 +873,7 @@ async function readEndRow(page: Page, selector: string) {
 }
 
 // [docs/specs/browser_story_log.md] SCENARIO: 20
-test("a load that adds the story memory line follows the log's bottom", needsLayout, async ({ page, launch }) => {
+test("a story memory write keeps the log at its bottom without a duplicate status line", needsLayout, async ({ page, launch }) => {
   const engine = await launch(
     {
       narration: [{ text: "The hall falls quiet as the clock strikes." }],
@@ -890,14 +914,11 @@ test("a load that adds the story memory line follows the log's bottom", needsLay
 
   await engine.release("quantifier");
   await expect(page.locator("#status-display")).toContainText("Writing the story memory", { timeout: 10_000 });
-  await expect(page.locator("#story-log .story-memory-line")).toBeVisible();
-  await expect.poll(async () => (await readEndRow(page, ".story-memory-line")).bottomGap).toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log .story-memory-line")).toHaveCount(0);
+  await expect.poll(async () => (await readScroll(page)).bottomGap).toBeLessThanOrEqual(8);
 
-  const during = await readEndRow(page, ".story-memory-line");
-  expect(during.present).toBe(true);
-  expect(during.last).toBe(true);
-  expect(during.belowNewest).toBe(true);
-  expect(during.inView).toBe(true);
+  const during = await readScroll(page);
+  expect(during.newestInView).toBe(true);
   expect(during.entries).toBe(3);
 
   await engine.release("memory");
@@ -1788,4 +1809,257 @@ test("scrolling to the bottom while editing re-pins the log across Cancel and Sa
   await expect(page.locator("#story-log")).toContainText("Re-pinned edit 40.");
   await expect.poll(async () => (await readScroll(page)).bottomGap, "Save follows re-pinned bottom").toBeLessThanOrEqual(8);
   await expect(page.locator("#story-log")).toHaveAttribute("data-pinned-to-bottom", "");
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 29
+test("clicking load earlier messages prepends 50 earlier messages with zero reading-position jump", needsLayout, async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch({
+    narration: Array.from({ length: 60 }, (_, i) => ({ text: `Story step ${i + 1}.` })),
+  });
+  await seed120MessageGame(page, engine);
+  await openDashboard(page, engine);
+  await waitForLoadedImages(page);
+
+  await expect(page.locator(ENTRIES)).toHaveCount(50);
+  await expect(page.locator("#entry-71")).toBeVisible();
+  await expect(page.locator("#entry-1")).toHaveCount(0);
+  await expect(page.locator("#story-log .world-description")).toHaveCount(0);
+  const loadBtn = page.locator("#story-log .load-earlier-btn");
+  await expect(loadBtn).toBeVisible();
+  await expect(loadBtn).toHaveAttribute("data-earlier-from", "21");
+
+  await scrollStoryLogAndSettle(page, 0);
+  const loads = recordScreenLoads(page);
+  const anchorBefore = await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    const logRect = log.getBoundingClientRect();
+    const entries = Array.from(log.querySelectorAll(".log-entry[data-id]")) as HTMLElement[];
+    const visible = entries.find((el) => {
+      const r = el.getBoundingClientRect();
+      return r.bottom > logRect.top && r.top < logRect.bottom;
+    })!;
+    return {
+      id: visible.dataset.id!,
+      offset: visible.getBoundingClientRect().top - logRect.top,
+    };
+  });
+
+  await loadBtn.click();
+  await expect(page.locator(ENTRIES)).toHaveCount(100);
+  await waitTwoFrames(page);
+
+  const firstPrependLoad = loads.find((l) => l.storyFrom === "21");
+  expect(firstPrependLoad).toBeDefined();
+  expect(firstPrependLoad!.written).toContain("story-log");
+
+  const anchorAfter1 = await page.evaluate((id) => {
+    const log = document.getElementById("story-log")!;
+    const el = log.querySelector(`.log-entry[data-id="${id}"]`)!;
+    return {
+      offset: el.getBoundingClientRect().top - log.getBoundingClientRect().top,
+      scrollTop: log.scrollTop,
+      bottomGap: log.scrollHeight - log.scrollTop - log.clientHeight,
+      pinned: log.hasAttribute("data-pinned-to-bottom"),
+    };
+  }, anchorBefore.id);
+  expect(Math.abs(anchorAfter1.offset - anchorBefore.offset)).toBeLessThanOrEqual(2);
+  expect(anchorAfter1.scrollTop).toBeGreaterThan(0);
+  expect(anchorAfter1.bottomGap).toBeGreaterThan(100);
+  expect(anchorAfter1.pinned).toBe(false);
+
+  await expect(loadBtn).toHaveAttribute("data-earlier-from", "1");
+  await scrollStoryLogAndSettle(page, 0);
+  const anchorBefore2 = await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    const logRect = log.getBoundingClientRect();
+    const entry = log.querySelector("#entry-21")!;
+    return entry.getBoundingClientRect().top - logRect.top;
+  });
+
+  await loadBtn.click();
+  await expect(page.locator(ENTRIES)).toHaveCount(120);
+  await waitTwoFrames(page);
+
+  await expect(loadBtn).toHaveCount(0);
+  await expect(page.locator("#story-log .world-description")).toBeVisible();
+  const anchorAfter2 = await page.evaluate(() => {
+    const log = document.getElementById("story-log")!;
+    const entry = log.querySelector("#entry-21")!;
+    return {
+      offset: entry.getBoundingClientRect().top - log.getBoundingClientRect().top,
+      pinned: log.hasAttribute("data-pinned-to-bottom"),
+    };
+  });
+  expect(Math.abs(anchorAfter2.offset - anchorBefore2)).toBeLessThanOrEqual(2);
+  expect(anchorAfter2.pinned).toBe(false);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 30
+test("a live session keeps the loaded top message in view across new actions", needsLayout, async ({ page, launch }) => {
+  const engine = await launch({
+    narration: [
+      ...Array.from({ length: 60 }, (_, i) => ({ text: `Story step ${i + 1}.` })),
+      { text: "Fresh narration after loading back to opening." },
+    ],
+  });
+  await seed120MessageGame(page, engine);
+  await openDashboard(page, engine);
+  await expect(page.locator(ENTRIES)).toHaveCount(50);
+
+  await page.locator("#story-log .load-earlier-btn").click();
+  await expect(page.locator(ENTRIES)).toHaveCount(100);
+  await page.locator("#story-log .load-earlier-btn").click();
+  await expect(page.locator(ENTRIES)).toHaveCount(120);
+
+  await scrollStoryLogAndSettle(page, "bottom");
+  await sendAction(page, "keep message 1 in view");
+  await expect(page.locator("#story-log")).toContainText("Fresh narration after loading back to opening.");
+  await expect(page.locator(ENTRIES)).toHaveCount(122);
+  await expect(page.locator("#entry-1")).toBeVisible();
+  await expect(page.locator("#story-log .load-earlier-btn")).toHaveCount(0);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 31
+test("editing a loaded older message saves and renders in place", async ({ page, launch }) => {
+  const engine = await launch({
+    narration: Array.from({ length: 60 }, (_, i) => ({ text: `Story step ${i + 1}.` })),
+  });
+  await seed120MessageGame(page, engine);
+  await openDashboard(page, engine);
+  await expect(page.locator(ENTRIES)).toHaveCount(50);
+
+  await page.locator("#story-log .load-earlier-btn").click();
+  await expect(page.locator(ENTRIES)).toHaveCount(100);
+  await page.locator("#story-log .load-earlier-btn").click();
+  await expect(page.locator(ENTRIES)).toHaveCount(120);
+
+  await enterEdit(page, "#entry-1");
+  await page.locator("#edit-textarea").fill("Edited opening narration in full log.");
+  await page.locator("[data-editing] .save-btn").click();
+
+  await expect(page.locator("#edit-textarea")).toHaveCount(0);
+  await expect(page.locator("#entry-1 .text")).toContainText("Edited opening narration in full log.");
+  await expect(page.locator(ENTRIES)).toHaveCount(120);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 32
+test("tab switches keep the loaded slice while reloading or switching games resets to newest 50", async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch({
+    narration: Array.from({ length: 60 }, (_, i) => ({ text: `Story step ${i + 1}.` })),
+  });
+  await seed120MessageGame(page, engine);
+  await openDashboard(page, engine);
+  await expect(page.locator(ENTRIES)).toHaveCount(50);
+
+  await page.locator("#story-log .load-earlier-btn").click();
+  await expect(page.locator(ENTRIES)).toHaveCount(100);
+
+  await page.locator('[data-tab="games"]').click();
+  await expect(page.locator("#games-tab .games-section").first()).toBeVisible();
+  await page.locator('[data-tab="game"]').click();
+  await expect(page.locator(ENTRIES)).toHaveCount(100);
+  await expect(page.locator("#entry-21")).toBeVisible();
+
+  await page.reload();
+  await waitForScreen(page);
+  await expect(page.locator(ENTRIES)).toHaveCount(50);
+  await expect(page.locator("#entry-71")).toBeVisible();
+  await expect(page.locator("#entry-21")).toHaveCount(0);
+  await expect(page.locator("#story-log .load-earlier-btn")).toHaveAttribute("data-earlier-from", "21");
+
+  await page.locator("#story-log .load-earlier-btn").click();
+  await expect(page.locator(ENTRIES)).toHaveCount(100);
+
+  const created = await page.request.post(engine.url + "/games", {
+    form: {
+      world_key: "death_flag",
+      persona_key: "leon_blackwood",
+      display_name: "Fresh Short Game",
+      narrator_mode: "novel",
+      narrative_perspective: "second",
+      narrative_tense: "past",
+      system_preset_id: "system_default",
+      quantifier_preset_id: "quantifier_default",
+      impersonate_preset_id: "impersonate_default",
+      options_preset_id: "options_default",
+    },
+  });
+  expect(created.ok()).toBe(true);
+  const secondGame = created.headers()["x-game"] ?? "";
+  expect(secondGame).not.toBe("");
+
+  await page.locator('[data-tab="games"]').click();
+  const switchBtn = page.locator(`.games-list button[hx-post="/games/${secondGame}/switch"]`);
+  await expect(switchBtn).toBeVisible();
+  const loads = recordScreenLoads(page);
+  await switchBtn.click();
+  await expect.poll(() => gameOf(page)).toBe(secondGame);
+  await expect(page.locator(ENTRIES)).toHaveCount(1);
+  const switchLoad = loads.find((l) => l.asked.includes("story-log"))!;
+  expect(switchLoad.storyFrom).toBe("");
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 32
+test("cross-game screen load with active story_from triggers clean newest-50 reload", async ({ page, launch }) => {
+  const engine = await launch({
+    narration: Array.from({ length: 90 }, (_, i) => ({ text: `Step ${i + 1}.` })),
+  });
+  await slowTheTimer(page);
+  await seedActionsBeforeOpen(page, engine, 60);
+  await openDashboard(page, engine);
+  await expect(page.locator(ENTRIES)).toHaveCount(50);
+
+  await page.locator("#story-log .load-earlier-btn").click();
+  await expect(page.locator(ENTRIES)).toHaveCount(100);
+
+  // Create a second Game with 61 Messages so Game 1's old story_from would return all 61 instead of newest 50.
+  const created = await page.request.post(engine.url + "/games", {
+    form: {
+      world_key: "death_flag",
+      persona_key: "leon_blackwood",
+      display_name: "Second Long Game",
+      narrator_mode: "novel",
+      narrative_perspective: "second",
+      narrative_tense: "past",
+      system_preset_id: "system_default",
+      quantifier_preset_id: "quantifier_default",
+      impersonate_preset_id: "impersonate_default",
+      options_preset_id: "options_default",
+    },
+  });
+  expect(created.ok()).toBe(true);
+  const secondGame = created.headers()["x-game"] ?? "";
+  expect(secondGame).not.toBe("");
+  await seedActionsBeforeOpen(page, engine, 30);
+
+  const loads = recordScreenLoads(page);
+  await page.route("**/screen?*", async (route) => {
+    const url = new URL(route.request().url());
+    url.searchParams.set("game", secondGame);
+    const response = await page.request.get(url.toString(), {
+      headers: { "X-Chronicler-Game": secondGame },
+    });
+    await route.fulfill({
+      status: response.status(),
+      headers: response.headers(),
+      body: await response.body(),
+    });
+  });
+
+  await bumpRevision(page, engine);
+  await askNow(page);
+
+  await expect.poll(() => loads.length).toBeGreaterThanOrEqual(2);
+  expect(loads[0].storyFrom).not.toBe("");
+  const followUp = loads[loads.length - 1];
+  expect(followUp.storyFrom).toBe("");
+  expect(followUp.storyToken).toBe("");
+  await expect(page.locator(ENTRIES)).toHaveCount(50);
+  await expect.poll(() => gameOf(page)).toBe(secondGame);
 });

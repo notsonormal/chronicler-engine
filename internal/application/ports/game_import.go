@@ -30,18 +30,28 @@ type GameFileRecords struct {
 	RewriteChats  []SwipeRewriteChat
 	MemoryEntries []story.MemoryEntry
 	CardChanges   []story.CardChange
+	HistoryCuts   []story.HistoryCutRecord
+	PlayerChanges []story.PlayerChange
 }
 
 type ImportedCardChange struct {
 	Change    story.NewCardChange
+	Undone    bool
+	CreatedAt time.Time
+}
+
+type ImportedHistoryCut struct {
+	Cut       story.NewHistoryCutRecord
 	CreatedAt time.Time
 }
 
 type ImportedSwipe struct {
 	Swipe         story.NewSwipe
+	Edited        bool
 	RewriteChat   []story.RewriteRequest
 	MemoryEntries []story.NewMemoryEntry
 	CardChanges   []ImportedCardChange
+	HistoryCuts   []ImportedHistoryCut
 }
 
 type ImportedMessage struct {
@@ -60,7 +70,7 @@ type GameImport struct {
 	Game          story.Game
 	Dock          story.Dock
 	Messages      []ImportedMessage
-	ManualChanges []ImportedCardChange
+	PlayerChanges []story.PlayerChange
 }
 
 func (imp GameImport) Validate() error {
@@ -149,10 +159,29 @@ func (imp GameImport) Validate() error {
 			}
 		}
 	}
-	for _, mc := range imp.ManualChanges {
-		if _, err := mc.Change.Checked(story.OriginPlayer); err != nil {
+	type playerSlot struct {
+		targetKind  story.CardTargetKind
+		targetID    string
+		field       story.CardField
+		partnerKind story.CardTargetKind
+		partnerID   string
+	}
+	seenPlayerSlots := make(map[playerSlot]bool, len(imp.PlayerChanges))
+	for _, pc := range imp.PlayerChanges {
+		if err := pc.Validate(); err != nil {
 			return fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
 		}
+		slot := playerSlot{
+			targetKind:  pc.TargetKind,
+			targetID:    pc.TargetID,
+			field:       pc.Field,
+			partnerKind: pc.PartnerKind,
+			partnerID:   pc.PartnerID,
+		}
+		if seenPlayerSlots[slot] {
+			return fmt.Errorf("%w: duplicate player change for %s/%q/%s", errtext.ErrInvalidInput, pc.TargetKind, pc.TargetID, pc.Field)
+		}
+		seenPlayerSlots[slot] = true
 	}
 	return nil
 }
@@ -195,6 +224,17 @@ func validateSwipeRefs(msgID ident.MessageID, swipeIdx int, sw ImportedSwipe, ms
 		}
 		if cc.Change.SourceMessageID != 0 && !msgIDs[cc.Change.SourceMessageID] {
 			return fmt.Errorf("%w: message %d swipe %d card change references unknown source_message_id %d", errtext.ErrInvalidInput, msgID, swipeIdx, cc.Change.SourceMessageID)
+		}
+	}
+	for _, hc := range sw.HistoryCuts {
+		if err := hc.Cut.Validate(); err != nil {
+			return fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
+		}
+		if !msgIDs[hc.Cut.FirstLeftMessageID] {
+			return fmt.Errorf("%w: message %d swipe %d history cut references unknown first_left_message_id %d", errtext.ErrInvalidInput, msgID, swipeIdx, hc.Cut.FirstLeftMessageID)
+		}
+		if !msgIDs[hc.Cut.LastLeftMessageID] {
+			return fmt.Errorf("%w: message %d swipe %d history cut references unknown last_left_message_id %d", errtext.ErrInvalidInput, msgID, swipeIdx, hc.Cut.LastLeftMessageID)
 		}
 	}
 	return nil
@@ -253,6 +293,27 @@ func RemapCardChange(c story.NewCardChange, idMap map[ident.MessageID]ident.Mess
 		} else {
 			out.SourceMessageID = 0
 		}
+	}
+	return out
+}
+
+func RemapHistoryCut(c story.NewHistoryCutRecord, idMap map[ident.MessageID]ident.MessageID) story.NewHistoryCutRecord {
+	out := c
+	if len(c.DroppedLoreIDs) > 0 {
+		out.DroppedLoreIDs = append([]ident.LoreKey(nil), c.DroppedLoreIDs...)
+	} else {
+		out.DroppedLoreIDs = nil
+	}
+	if len(c.DroppedCharacterIDs) > 0 {
+		out.DroppedCharacterIDs = append([]ident.CharacterID(nil), c.DroppedCharacterIDs...)
+	} else {
+		out.DroppedCharacterIDs = nil
+	}
+	if mapped, ok := idMap[out.FirstLeftMessageID]; ok {
+		out.FirstLeftMessageID = mapped
+	}
+	if mapped, ok := idMap[out.LastLeftMessageID]; ok {
+		out.LastLeftMessageID = mapped
 	}
 	return out
 }

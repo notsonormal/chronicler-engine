@@ -153,7 +153,7 @@ func seedRichGameForExport(t *testing.T, a *harness.App, worldKey ident.WorldKey
 		if err != nil {
 			return err
 		}
-		if _, err := tx.StoreDraft(last.ID, reqID, "A tense draft."); err != nil {
+		if _, err := tx.StoreDraft(last.ID, reqID, "A tense draft.", nil); err != nil {
 			return err
 		}
 		if _, err := tx.SaveMemoryEntries(last.ID, last.ActiveSwipeIndex, []story.NewMemoryEntry{{
@@ -168,27 +168,46 @@ func seedRichGameForExport(t *testing.T, a *harness.App, worldKey ident.WorldKey
 		}}); err != nil {
 			return err
 		}
-		if _, err := tx.SaveCardChanges(last.ID, last.ActiveSwipeIndex, []story.NewCardChange{{
-			Origin:          story.OriginMemoryWriter,
-			SourceMessageID: curMsgs[1].ID,
-			TargetKind:      story.CardCharacter,
-			TargetID:        "hero_ally",
-			TargetName:      "Hero Ally",
-			Field:           story.FieldRole,
-			ReplacedText:    "Loyal companion.",
-			NewText:         "Sworn shield.",
+		ccIDs, err := tx.SaveCardChanges(last.ID, last.ActiveSwipeIndex, []story.NewCardChange{
+			{
+				Origin:          story.OriginMemoryWriter,
+				SourceMessageID: curMsgs[1].ID,
+				TargetKind:      story.CardCharacter,
+				TargetID:        "hero_ally",
+				TargetName:      "Hero Ally",
+				Field:           story.FieldRole,
+				ReplacedText:    "Loyal companion.",
+				NewText:         "Sworn shield.",
+			},
+			{
+				Origin:          story.OriginMemoryWriter,
+				SourceMessageID: curMsgs[1].ID,
+				TargetKind:      story.CardCharacter,
+				TargetID:        "hero_ally",
+				TargetName:      "Hero Ally",
+				Field:           story.FieldSecrets,
+				ReplacedText:    "",
+				NewText:         "Undone secret.",
+			},
+		})
+		if err != nil {
+			return err
+		}
+		if err := tx.SetCardChangeUndone(ccIDs[1], true); err != nil {
+			return err
+		}
+		if _, err := tx.SaveHistoryCuts(last.ID, last.ActiveSwipeIndex, []story.NewHistoryCutRecord{{
+			FirstLeftMessageID:  curMsgs[0].ID,
+			LastLeftMessageID:   curMsgs[1].ID,
+			DroppedLoreIDs:      []ident.LoreKey{"l1"},
+			DroppedCharacterIDs: []ident.CharacterID{"hero_ally"},
 		}}); err != nil {
 			return err
 		}
-		if _, err := tx.SaveManualCardChange(story.NewCardChange{
-			Origin:          story.OriginPlayer,
-			SourceMessageID: 0,
-			TargetKind:      story.CardPersona,
-			TargetID:        string(personaKey),
-			TargetName:      "Free Hero",
-			Field:           story.FieldSecrets,
-			ReplacedText:    "",
-			NewText:         "Carries a hidden silver key.",
+		if err := tx.SavePlayerChanges(story.NewPlayerChange{
+			TargetKind: story.CardPersona,
+			Field:      story.FieldSecrets,
+			NewText:    "Carries a hidden silver key.",
 		}); err != nil {
 			return err
 		}
@@ -401,11 +420,23 @@ func TestGameImportOnFreshInstallPreservesAllStateAndSendsIdenticalPrompt(t *tes
 	if len(dstFileRec.Story) != len(srcFileRec.Story) {
 		t.Fatalf("story length = %d, want %d", len(dstFileRec.Story), len(srcFileRec.Story))
 	}
-	if len(dstFileRec.RewriteChats) != len(srcFileRec.RewriteChats) || len(dstFileRec.MemoryEntries) != len(srcFileRec.MemoryEntries) || len(dstFileRec.CardChanges) != len(srcFileRec.CardChanges) {
-		t.Fatalf("counts differ: chats=%d/%d mem=%d/%d cc=%d/%d",
+	if len(dstFileRec.RewriteChats) != len(srcFileRec.RewriteChats) ||
+		len(dstFileRec.MemoryEntries) != len(srcFileRec.MemoryEntries) ||
+		len(dstFileRec.CardChanges) != len(srcFileRec.CardChanges) ||
+		len(dstFileRec.HistoryCuts) != len(srcFileRec.HistoryCuts) ||
+		len(dstFileRec.PlayerChanges) != len(srcFileRec.PlayerChanges) {
+		t.Fatalf("counts differ: chats=%d/%d mem=%d/%d cc=%d/%d cuts=%d/%d pc=%d/%d",
 			len(dstFileRec.RewriteChats), len(srcFileRec.RewriteChats),
 			len(dstFileRec.MemoryEntries), len(srcFileRec.MemoryEntries),
-			len(dstFileRec.CardChanges), len(srcFileRec.CardChanges))
+			len(dstFileRec.CardChanges), len(srcFileRec.CardChanges),
+			len(dstFileRec.HistoryCuts), len(srcFileRec.HistoryCuts),
+			len(dstFileRec.PlayerChanges), len(srcFileRec.PlayerChanges))
+	}
+	if !dstFileRec.Story[1].Swipes[0].Edited {
+		t.Fatalf("expected edited swipe flag to survive import")
+	}
+	if !dstFileRec.CardChanges[1].Undone || dstFileRec.CardChanges[0].Undone {
+		t.Fatalf("card change undone flags = [%v, %v], want [false, true]", dstFileRec.CardChanges[0].Undone, dstFileRec.CardChanges[1].Undone)
 	}
 	if !reflect.DeepEqual(dstFileRec.Dock, srcFileRec.Dock) {
 		t.Fatalf("dock = %+v, want %+v", dstFileRec.Dock, srcFileRec.Dock)
@@ -626,7 +657,7 @@ func TestGameImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
 
 	validFmt := `{"format_version":1,"format_kind":"game"}`
 	validW := `{"id":"x","name":"X","description":"D","narrator_mode":"novel","narrative_perspective":"third","narrative_tense":"past","default_room_image":"data/images/evil.png"}`
-	validG := `{"world_key":"x","persona_key":"p","name":"g","display_name":"G","settings":{"narrator_mode":"novel","perspective":"third","tense":"past","presets":{}},"dock":{"offered":[]},"messages":[{"source_id":1,"kind":"opening_narration","active_swipe_index":0,"swipes":[{"index":0,"text":"Hi","state":{"current_room_id":"start","added_rooms":{},"characters_present":[],"encounters":{},"fired_triggers":[],"loaded_entries":{"characters":{},"lore":{}},"objectives":{}}}]}],"manual_changes":[]}`
+	validG := `{"world_key":"x","persona_key":"p","name":"g","display_name":"G","settings":{"narrator_mode":"novel","perspective":"third","tense":"past","presets":{}},"dock":{"offered":[]},"messages":[{"source_id":1,"kind":"opening_narration","active_swipe_index":0,"swipes":[{"index":0,"text":"Hi","state":{"current_room_id":"start","added_rooms":{},"characters_present":[],"encounters":{},"fired_triggers":[],"loaded_entries":{"characters":{},"lore":{}},"objectives":{}}}]}],"player_changes":[]}`
 
 	var bombBuf bytes.Buffer
 	zwBomb := zip.NewWriter(&bombBuf)

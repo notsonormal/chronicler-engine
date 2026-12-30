@@ -10,6 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -31,10 +32,16 @@ type boundSnapshot struct {
 	data jobspec.GameSnapshot
 }
 
+type NextPromptReader interface {
+	NextNarratorPrompt(ctx context.Context, gameID ident.GameID, action string) (prompt.NextNarrator, error)
+}
+
 type Reader struct {
 	store                   ports.Store
 	engine                  jobspec.Engine
+	nextPrompt              NextPromptReader
 	env                     calls.Env
+	historySpace            HistorySpaceReader
 	forceStopStoringPrompts bool
 	snap                    *boundSnapshot
 }
@@ -43,8 +50,18 @@ func NewReader(store ports.Store, engine jobspec.Engine) *Reader {
 	return &Reader{store: store, engine: engine}
 }
 
+func (r *Reader) WithNextPrompt(nextPrompt NextPromptReader) *Reader {
+	r.nextPrompt = nextPrompt
+	return r
+}
+
 func (r *Reader) WithEnv(env calls.Env) *Reader {
 	r.env = env
+	return r
+}
+
+func (r *Reader) WithHistorySpace(hs HistorySpaceReader) *Reader {
+	r.historySpace = hs
 	return r
 }
 
@@ -58,7 +75,9 @@ func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Rea
 	return &Reader{
 		store:                   r.store,
 		engine:                  r.engine,
+		nextPrompt:              r.nextPrompt,
 		env:                     r.env,
+		historySpace:            r.historySpace,
 		forceStopStoringPrompts: r.forceStopStoringPrompts,
 		snap:                    &boundSnapshot{game: game, data: snap},
 	}
@@ -102,6 +121,7 @@ type Header struct {
 	Line string
 }
 
+// Returns a fallback line instead of failing so the rest of the screen still loads.
 func (r *Reader) Header(ctx context.Context, game *ident.GameID, missing bool) Header {
 	if game == nil {
 		if missing {
@@ -147,42 +167,57 @@ type PendingInput struct {
 
 type StoryLog struct {
 	GameID           ident.GameID
-	WorldDescription string
+	WorldDescription string // Markdown source
 	CurrentRoomName  string
 	AllowRoomChange  bool
+	HasEarlier       bool
+	EarlierFrom      ident.MessageID
 	Entries          []Entry
 	IsBusy           bool
-	WritesMemory     bool
 	Pending          *PendingInput
 }
 
-func (r *Reader) StoryLog(ctx context.Context, id ident.GameID) (StoryLog, error) {
+func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.MessageID) (StoryLog, error) {
 	view := StoryLog{GameID: id, IsBusy: r.IsBusy(ctx, id)}
 	// Read persisted Messages before checking Pending: live reads rely on Story-before-Pending
 	// ordering, while snapshot reads (captured before Story) suppress Pending once a Message
 	// newer than snap.PendingAfterID has committed so the typed Input is never shown twice.
-	msgs, err := r.store.Story(ctx, id)
+	query := ports.StoryWindowQuery{Limit: StoryWindowSize}
+	if fromID > 0 {
+		query = ports.StoryWindowQuery{FromID: fromID}
+	}
+	win, err := r.store.StoryWindow(ctx, id, query)
 	if errors.Is(err, errtext.ErrNotFound) {
 		return view, nil
 	}
 	if err != nil {
 		return StoryLog{}, err
 	}
+	if fromID > 0 && win.Total > 0 && len(win.Messages) == 0 {
+		win, err = r.store.StoryWindow(ctx, id, ports.StoryWindowQuery{Limit: StoryWindowSize})
+		if err != nil {
+			return StoryLog{}, err
+		}
+	}
+	msgs := win.Messages
 	if text, ok := r.pending(ctx, id, msgs); ok {
 		view.Pending = &PendingInput{Text: text}
-	}
-	st := r.status(ctx, id)
-	if st.Busy && (st.Step == jobspec.StepWrite || st.Step == jobspec.StepWriteAhead) && strings.HasSuffix(st.Label, jobspec.LabelMemory) {
-		view.WritesMemory = true
 	}
 	if len(msgs) == 0 {
 		return view, nil
 	}
-	totalMsgs := len(msgs)
-	holdsFirst := totalMsgs <= StoryWindowSize
-	if !holdsFirst {
-		msgs = msgs[totalMsgs-StoryWindowSize:]
+	if win.HasEarlier {
+		prevWin, err := r.store.StoryWindow(ctx, id, ports.StoryWindowQuery{BeforeID: msgs[0].ID, Limit: StoryWindowSize})
+		if err != nil {
+			return StoryLog{}, err
+		}
+		if len(prevWin.Messages) > 0 {
+			view.HasEarlier = true
+			view.EarlierFrom = prevWin.Messages[0].ID
+		}
 	}
+	totalMsgs := win.Total
+	holdsFirst := !view.HasEarlier
 	game, err := r.store.Game(ctx, id)
 	if err != nil {
 		return StoryLog{}, err
@@ -258,7 +293,11 @@ func logType(k story.MessageKind) string {
 	return "input"
 }
 
-type Portrait struct{ Image, Name string }
+type Portrait struct {
+	ID    string
+	Image string
+	Name  string
+}
 
 type Sidebar struct {
 	RoomImage  string
@@ -268,11 +307,11 @@ type Sidebar struct {
 }
 
 func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) {
-	msgs, err := r.store.Story(ctx, id)
+	states, err := r.store.ActiveSwipeStates(ctx, id)
 	if err != nil {
 		return Sidebar{}, err
 	}
-	if len(msgs) == 0 {
+	if len(states) == 0 {
 		return Sidebar{}, errors.New("stories_tail: the current state is missing")
 	}
 	game, err := r.store.Game(ctx, id)
@@ -288,14 +327,10 @@ func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) 
 		return Sidebar{}, err
 	}
 	w.Characters = chars
-	state := activeSwipe(msgs[len(msgs)-1]).State
+	state := states[len(states)-1]
 	room, ok := state.Room(w.Map)
 	if !ok {
 		return Sidebar{}, errors.New("the current Room is not in the map: " + string(state.CurrentRoomID))
-	}
-	states := make([]story.SwipeState, 0, len(msgs))
-	for _, msg := range msgs {
-		states = append(states, activeSwipe(msg).State)
 	}
 	out := Sidebar{RoomImage: room.ImagePath, RoomName: room.Name, RoomMap: roommap.Build(w, states)}
 	if out.RoomImage == "" {
@@ -306,7 +341,7 @@ func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) 
 		if !slices.Contains(state.CharactersPresent, c.ID) || c.PreferredImage() == "" {
 			continue
 		}
-		out.Characters = append(out.Characters, Portrait{Image: c.PreferredImage(), Name: c.Name})
+		out.Characters = append(out.Characters, Portrait{ID: string(c.ID), Image: c.PreferredImage(), Name: c.Name})
 	}
 	return out, nil
 }

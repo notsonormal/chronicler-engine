@@ -243,6 +243,7 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 				ImpersonateDirection: "Imp text",
 				State:                inState,
 			},
+			Edited: true,
 			RewriteChat: []story.RewriteRequest{{
 				ID:         9,
 				Text:       "Make it darker.",
@@ -263,6 +264,7 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 				Position:       1,
 			}},
 			CardChanges: []ports.ImportedCardChange{{
+				Undone:    true,
 				CreatedAt: createdAt,
 				Change: story.NewCardChange{
 					Origin:          story.OriginMemoryWriter,
@@ -276,6 +278,15 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 					PartnerName:     "Free Hero",
 					ReplacedText:    "Old rel",
 					NewText:         "New rel",
+				},
+			}},
+			HistoryCuts: []ports.ImportedHistoryCut{{
+				CreatedAt: createdAt,
+				Cut: story.NewHistoryCutRecord{
+					FirstLeftMessageID:  1,
+					LastLeftMessageID:   2,
+					DroppedLoreIDs:      []ident.LoreKey{"lore_1"},
+					DroppedCharacterIDs: []ident.CharacterID{"char_a"},
 				},
 			}},
 		}
@@ -340,34 +351,45 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 				Swipes:           []ports.ImportedSwipe{inMsgSwipe("Second swipe 0."), inMsgSwipe("Second message.")},
 			},
 		},
-		ManualChanges: []ports.ImportedCardChange{{
-			CreatedAt: updatedAt,
-			Change: story.NewCardChange{
-				Origin:          story.OriginPlayer,
-				SourceMessageID: 2,
-				TargetKind:      story.CardPersona,
-				TargetID:        "free_hero",
-				TargetName:      "Free Hero",
-				Field:           story.FieldSecrets,
-				PartnerKind:     story.CardCharacter,
-				PartnerID:       "char_a",
-				PartnerName:     "Char A",
-				ReplacedText:    "Free sec",
-				NewText:         "Updated secret",
+		PlayerChanges: []story.PlayerChange{
+			{
+				ID:          5,
+				GameID:      7,
+				TargetKind:  story.CardCharacter,
+				TargetID:    "char_a",
+				Field:       story.FieldRelationship,
+				PartnerKind: story.CardCharacter,
+				PartnerID:   "char_b",
+				NewText:     "Updated rel",
+				WorldText:   "Old rel",
+				CreatedAt:   updatedAt,
 			},
-		}},
+			{
+				ID:         6,
+				GameID:     7,
+				TargetKind: story.CardPersona,
+				Field:      story.FieldSecrets,
+				UseWorld:   true,
+				WorldText:  "Free sec",
+				CreatedAt:  updatedAt,
+			},
+		},
 	}
 
 	ignore := map[string]bool{
-		"GameFile.World.World.Characters": true,
-		"GameFile.World.Images[val][]":    true,
-		"GameFile.FreePersona.WorldKey":   true,
-		"GameFile.Game.ID":                true,
+		"GameFile.World.World.Characters":                 true,
+		"GameFile.World.Images[val][]":                    true,
+		"GameFile.FreePersona.WorldKey":                   true,
+		"GameFile.Game.ID":                                true,
+		"GameFile.PlayerChanges":                          true,
+		"GameFile.Messages[].Swipes[].Swipe.LLMMessageID": true,
 		"GameFile.Messages[].Swipes[].Swipe.State.HeldByRepeatingTriggers[].CharacterID": true,
 		"GameFile.Messages[].Swipes[].RewriteChat[].ID":                                  true,
 		"GameFile.Messages[].Swipes[].RewriteChat[].Drafts[].ID":                         true,
+		"GameFile.Messages[].Swipes[].RewriteChat[].Drafts[].LLMMessageID":               true,
 	}
 	assertAllFieldsNonZero(t, "GameFile", reflect.ValueOf(inGameFile), ignore)
+	assertCollectionFieldsNonZero(t, "PlayerChanges", reflect.ValueOf(inGameFile.PlayerChanges))
 
 	codec := datafiles.GameFileCodec{}
 	zipBytes, err := codec.EncodeGameFile(inGameFile)
@@ -382,6 +404,11 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 
 	want := inGameFile
 	want.Game.ID = 0
+	want.PlayerChanges = append([]story.PlayerChange(nil), inGameFile.PlayerChanges...)
+	for i := range want.PlayerChanges {
+		want.PlayerChanges[i].ID = 0
+		want.PlayerChanges[i].GameID = 0
+	}
 	for mi := range want.Messages {
 		for si := range want.Messages[mi].Swipes {
 			for ri := range want.Messages[mi].Swipes[si].RewriteChat {
@@ -443,7 +470,7 @@ func TestDecodeGameFileRejectsHostileAndInvalidInputs(t *testing.T) {
 		for name, data := range map[string]string{
 			"format.json":         `{"format_version":1,"format_kind":"game"}`,
 			"worlds/a/world.json": `{"id":"a","name":"A","description":"D"}`,
-			"game.json":           `{"world_key":"a","persona_key":"p","name":"g","display_name":"G","settings":{"narrator_mode":"novel","perspective":"third","tense":"past","presets":{}},"dock":{"offered":[]},"messages":[],"manual_changes":[]}`,
+			"game.json":           `{"world_key":"a","persona_key":"p","name":"g","display_name":"G","settings":{"narrator_mode":"novel","perspective":"third","tense":"past","presets":{}},"dock":{"offered":[]},"messages":[],"player_changes":[]}`,
 		} {
 			w, err := zw.Create(name)
 			if err != nil {
@@ -470,7 +497,7 @@ func TestDecodeGameFileRejectsHostileAndInvalidInputs(t *testing.T) {
 
 	validFormat := []byte(`{"format_version":1,"format_kind":"game"}`)
 	validWorld := []byte(`{"id":"a","name":"A","description":"D"}`)
-	validGame := []byte(`{"world_key":"a","persona_key":"p","name":"g","display_name":"G","settings":{"narrator_mode":"novel","perspective":"third","tense":"past","presets":{}},"dock":{"offered":[]},"messages":[],"manual_changes":[]}`)
+	validGame := []byte(`{"world_key":"a","persona_key":"p","name":"g","display_name":"G","settings":{"narrator_mode":"novel","perspective":"third","tense":"past","presets":{}},"dock":{"offered":[]},"messages":[],"player_changes":[]}`)
 
 	cases := []struct {
 		name string
@@ -641,6 +668,7 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 
 		ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{
 			Text: "Sw 0.", StartPremise: "Prem 0.", Authored: true,
+			LLMMessageID:         memstore.Int64Ptr(1),
 			EventRecord:          &story.EventRecord{TriggerKey: "trig-bell", Repeat: true, Name: "Bell", Direction: "Ring."},
 			GuideDirection:       "Guide 0",
 			ImpersonateDirection: "Imp 0",
@@ -654,10 +682,10 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 		if e != nil {
 			return e
 		}
-		if _, e = tx.StoreDraft(mid, rq0, "draft 0"); e != nil {
+		if _, e = tx.StoreDraft(mid, rq0, "draft 0", memstore.Int64Ptr(1)); e != nil {
 			return e
 		}
-		d1, e := tx.StoreDraft(mid, rq0, "draft 1")
+		d1, e := tx.StoreDraft(mid, rq0, "draft 1", memstore.Int64Ptr(2))
 		if e != nil {
 			return e
 		}
@@ -666,6 +694,7 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 		}
 		if _, e = tx.AddSwipe(mid, story.NewSwipe{
 			Text: "Sw 2.", StartPremise: "Prem 2.", Authored: true,
+			LLMMessageID:         memstore.Int64Ptr(3),
 			EventRecord:          &story.EventRecord{TriggerKey: "trig-bell", Repeat: true, Name: "Bell", Direction: "Ring."},
 			GuideDirection:       "Guide 2",
 			ImpersonateDirection: "Imp 2",
@@ -673,14 +702,17 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 		}); e != nil {
 			return e
 		}
+		if e = tx.EditMessage(mid, "Sw 2 edited."); e != nil {
+			return e
+		}
 		rq2, e := tx.AddChatRequest(mid, "req 2")
 		if e != nil {
 			return e
 		}
-		if _, e = tx.StoreDraft(mid, rq2, "draft 2a"); e != nil {
+		if _, e = tx.StoreDraft(mid, rq2, "draft 2a", memstore.Int64Ptr(4)); e != nil {
 			return e
 		}
-		if _, e = tx.StoreDraft(mid, rq2, "draft 2b"); e != nil {
+		if _, e = tx.StoreDraft(mid, rq2, "draft 2b", memstore.Int64Ptr(5)); e != nil {
 			return e
 		}
 		if _, e = tx.SaveMemoryEntries(mid, 2, []story.NewMemoryEntry{{
@@ -689,18 +721,36 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 		}}); e != nil {
 			return e
 		}
-		if _, e = tx.SaveCardChanges(mid, 2, []story.NewCardChange{{
+		ccIDs, e := tx.SaveCardChanges(mid, 2, []story.NewCardChange{{
 			Origin: story.OriginMemoryWriter, SourceMessageID: mid, TargetKind: story.CardCharacter, TargetID: "aria", TargetName: "Aria",
 			Field: story.FieldRole, PartnerKind: story.CardPersona, PartnerID: "free_full", PartnerName: "Free Hero",
 			ReplacedText: "Old", NewText: "New",
+		}})
+		if e != nil {
+			return e
+		}
+		if e = tx.SetCardChangeUndone(ccIDs[0], true); e != nil {
+			return e
+		}
+		if _, e = tx.SaveHistoryCuts(mid, 2, []story.NewHistoryCutRecord{{
+			FirstLeftMessageID:  openID,
+			LastLeftMessageID:   mid,
+			DroppedLoreIDs:      []ident.LoreKey{"bell-lore"},
+			DroppedCharacterIDs: []ident.CharacterID{"aria"},
 		}}); e != nil {
 			return e
 		}
-		if _, e = tx.SaveManualCardChange(story.NewCardChange{
-			Origin: story.OriginPlayer, SourceMessageID: mid, TargetKind: story.CardPersona, TargetID: "free_full", TargetName: "Free Hero",
-			Field: story.FieldSecrets, PartnerKind: story.CardCharacter, PartnerID: "aria", PartnerName: "Aria",
-			ReplacedText: "Sec", NewText: "New sec",
-		}); e != nil {
+		if e = tx.SavePlayerChanges(
+			story.NewPlayerChange{
+				TargetKind: story.CardCharacter, TargetID: "aria",
+				Field: story.FieldRelationship, PartnerKind: story.CardCharacter, PartnerID: "bram",
+				NewText: "New rel", WorldText: "Old rel",
+			},
+			story.NewPlayerChange{
+				TargetKind: story.CardPersona, Field: story.FieldSecrets,
+				UseWorld: true, WorldText: "Sec",
+			},
+		); e != nil {
 			return e
 		}
 		if e = tx.SetFailure(&failure.Failure{Line: "Game fail", Raw: "Raw game fail"}); e != nil {
@@ -716,10 +766,9 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 	assertAllFieldsNonZero(t, "FreePersona", reflect.ValueOf(srcRec.FreePersona), map[string]bool{"FreePersona.WorldKey": true})
 	assertAllFieldsNonZero(t, "Dock", reflect.ValueOf(srcRec.Dock), nil)
 	assertAllFieldsNonZero(t, "MemoryEntries", reflect.ValueOf(srcRec.MemoryEntries), nil)
-	assertAllFieldsNonZero(t, "CardChanges", reflect.ValueOf(srcRec.CardChanges), map[string]bool{
-		"CardChanges[].OwningMessageID":  true,
-		"CardChanges[].OwningSwipeIndex": true,
-	})
+	assertAllFieldsNonZero(t, "CardChanges", reflect.ValueOf(srcRec.CardChanges), nil)
+	assertAllFieldsNonZero(t, "HistoryCuts", reflect.ValueOf(srcRec.HistoryCuts), nil)
+	assertCollectionFieldsNonZero(t, "PlayerChanges", reflect.ValueOf(srcRec.PlayerChanges))
 	assertCollectionFieldsNonZero(t, "Story", reflect.ValueOf(srcRec.Story))
 	assertCollectionFieldsNonZero(t, "RewriteChats", reflect.ValueOf(srcRec.RewriteChats))
 
@@ -756,6 +805,7 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 			r.Story[i].ID = idMap[r.Story[i].ID]
 			r.Story[i].GameID = 0
 			for j := range r.Story[i].Swipes {
+				r.Story[i].Swipes[j].LLMMessageID = nil
 				r.Story[i].Swipes[j].State = ports.RemapSwipeState(r.Story[i].Swipes[j].State, idMap)
 			}
 		}
@@ -765,6 +815,7 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 				r.RewriteChats[i].Requests[j].ID = 0
 				for k := range r.RewriteChats[i].Requests[j].Drafts {
 					r.RewriteChats[i].Requests[j].Drafts[k].ID = 0
+					r.RewriteChats[i].Requests[j].Drafts[k].LLMMessageID = nil
 				}
 			}
 		}
@@ -784,6 +835,17 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 			if nid, ok := idMap[r.CardChanges[i].SourceMessageID]; ok {
 				r.CardChanges[i].SourceMessageID = nid
 			}
+		}
+		for i := range r.HistoryCuts {
+			r.HistoryCuts[i].ID = 0
+			r.HistoryCuts[i].GameID = 0
+			r.HistoryCuts[i].OwningMessageID = idMap[r.HistoryCuts[i].OwningMessageID]
+			r.HistoryCuts[i].FirstLeftMessageID = idMap[r.HistoryCuts[i].FirstLeftMessageID]
+			r.HistoryCuts[i].LastLeftMessageID = idMap[r.HistoryCuts[i].LastLeftMessageID]
+		}
+		for i := range r.PlayerChanges {
+			r.PlayerChanges[i].ID = 0
+			r.PlayerChanges[i].GameID = 0
 		}
 		return r
 	}

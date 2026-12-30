@@ -157,14 +157,8 @@ func TestStoryMemoryWriteAheadShowsLineEnablesSendAndDisablesEdits(t *testing.T)
 	if last.Text != memNearACutNarration {
 		t.Fatalf("saved narration = %q, want %q", last.Text, memNearACutNarration)
 	}
-	entryMarker := fmt.Sprintf(`id="entry-%d"`, last.ID)
-	entryIdx := strings.LastIndex(log, entryMarker)
-	lineIdx := strings.LastIndex(log, `class="story-memory-line"`)
-	if entryIdx < 0 || lineIdx < entryIdx {
-		t.Fatalf("expected .story-memory-line after %s:\n%s", entryMarker, log)
-	}
-	if !strings.Contains(log[lineIdx:], "Writing the story memory…") || strings.Contains(log[lineIdx:], `class="log-entry`) {
-		t.Fatalf("story-log must end with .story-memory-line under narration:\n%s", log[lineIdx:])
+	if strings.Contains(log, "story-memory-line") || strings.Contains(log, "Writing the story memory…") {
+		t.Fatalf("story-log must not show duplicate story-memory-line:\n%s", log)
 	}
 	assertStoryMemoryControls(t, log, true, "during write-ahead")
 

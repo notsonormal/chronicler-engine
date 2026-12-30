@@ -80,9 +80,10 @@ type Config struct {
 }
 
 type memStore struct {
-	clock    func() time.Time
-	onCommit func()
-	maxBytes int64
+	clock         func() time.Time
+	onCommit      func()
+	onStoryCommit func()
+	maxBytes      int64
 
 	// Shared read-only from ShippedCache; never mutated.
 	shippedWorlds   map[ident.WorldKey]world.World
@@ -132,6 +133,7 @@ func OpenWithConfig(cfg Config) (ports.Store, error) {
 	s := &memStore{
 		clock:           clock,
 		onCommit:        cfg.Options.OnCommit,
+		onStoryCommit:   cfg.Options.OnStoryCommit,
 		maxBytes:        cfg.MaxBytes,
 		shippedWorlds:   shipped.worlds,
 		shippedChars:    shipped.chars,
@@ -172,6 +174,15 @@ func (s *memStore) checkLimitLocked(delta int64) error {
 	return nil
 }
 
+func (s *memStore) notify(changed, storyChanged bool) {
+	if storyChanged && s.onStoryCommit != nil {
+		s.onStoryCommit()
+	}
+	if changed && s.onCommit != nil {
+		s.onCommit()
+	}
+}
+
 func (s *memStore) write(fn func() (bool, error)) error {
 	s.mu.Lock()
 	changed, err := fn()
@@ -179,9 +190,18 @@ func (s *memStore) write(fn func() (bool, error)) error {
 	if err != nil {
 		return err
 	}
-	if changed && s.onCommit != nil {
-		s.onCommit()
+	s.notify(changed, false)
+	return nil
+}
+
+func (s *memStore) writeStory(fn func() (bool, error)) error {
+	s.mu.Lock()
+	changed, err := fn()
+	s.mu.Unlock()
+	if err != nil {
+		return err
 	}
+	s.notify(changed, changed)
 	return nil
 }
 
@@ -211,11 +231,10 @@ func (s *memStore) Update(_ context.Context, gameID ident.GameID, fn func(ports.
 		tx.game.bytes = newBytes
 		s.gamesBytes += newBytes - oldBytes
 	}
+	storyMutated := tx.storyMutated
 	mutated := tx.Commit()
 	committed = true
 	s.mu.Unlock()
-	if mutated && s.onCommit != nil {
-		s.onCommit()
-	}
+	s.notify(mutated, storyMutated)
 	return nil
 }

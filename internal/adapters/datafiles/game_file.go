@@ -25,17 +25,17 @@ import (
 type GameFileCodec struct{}
 
 type gameFileDTO struct {
-	WorldKey      ident.WorldKey      `json:"world_key"`
-	PersonaKey    ident.PersonaKey    `json:"persona_key"`
-	Name          string              `json:"name"`
-	DisplayName   string              `json:"display_name"`
-	CreatedAt     string              `json:"created_at"`
-	UpdatedAt     string              `json:"updated_at"`
-	Failure       *failure.Failure    `json:"failure,omitempty"`
-	Settings      gameSettingsDTO     `json:"settings"`
-	Dock          gameDockDTO         `json:"dock"`
-	Messages      []gameMessageDTO    `json:"messages"`
-	ManualChanges []gameCardChangeDTO `json:"manual_changes"`
+	WorldKey      ident.WorldKey        `json:"world_key"`
+	PersonaKey    ident.PersonaKey      `json:"persona_key"`
+	Name          string                `json:"name"`
+	DisplayName   string                `json:"display_name"`
+	CreatedAt     string                `json:"created_at"`
+	UpdatedAt     string                `json:"updated_at"`
+	Failure       *failure.Failure      `json:"failure,omitempty"`
+	Settings      gameSettingsDTO       `json:"settings"`
+	Dock          gameDockDTO           `json:"dock"`
+	Messages      []gameMessageDTO      `json:"messages"`
+	PlayerChanges []gamePlayerChangeDTO `json:"player_changes"`
 }
 
 type gameSettingsDTO struct {
@@ -66,6 +66,7 @@ type gameSwipeDTO struct {
 	Text                 string                  `json:"text"`
 	StartPremise         string                  `json:"start_premise,omitempty"`
 	Authored             bool                    `json:"authored,omitempty"`
+	Edited               bool                    `json:"edited,omitempty"`
 	EventRecord          *story.EventRecord      `json:"event_record,omitempty"`
 	GuideDirection       string                  `json:"guide_direction,omitempty"`
 	ImpersonateDirection string                  `json:"impersonate_direction,omitempty"`
@@ -73,6 +74,7 @@ type gameSwipeDTO struct {
 	RewriteChat          []gameRewriteRequestDTO `json:"rewrite_chat,omitempty"`
 	MemoryEntries        []gameMemoryEntryDTO    `json:"memory_entries"`
 	CardChanges          []gameCardChangeDTO     `json:"card_changes"`
+	HistoryCuts          []gameHistoryCutDTO     `json:"history_cuts"`
 }
 
 type gameSwipeStateDTO struct {
@@ -130,7 +132,28 @@ type gameCardChangeDTO struct {
 	PartnerName     string                 `json:"partner_name,omitempty"`
 	ReplacedText    string                 `json:"replaced_text"`
 	NewText         string                 `json:"new_text"`
+	Undone          bool                   `json:"undone,omitempty"`
 	CreatedAt       string                 `json:"created_at"`
+}
+
+type gameHistoryCutDTO struct {
+	FirstLeftMessageID  ident.MessageID     `json:"first_left_message_id"`
+	LastLeftMessageID   ident.MessageID     `json:"last_left_message_id"`
+	DroppedLoreIDs      []ident.LoreKey     `json:"dropped_lore_ids"`
+	DroppedCharacterIDs []ident.CharacterID `json:"dropped_character_ids"`
+	CreatedAt           string              `json:"created_at"`
+}
+
+type gamePlayerChangeDTO struct {
+	TargetKind  story.CardTargetKind `json:"target_kind"`
+	TargetID    string               `json:"target_id"`
+	Field       story.CardField      `json:"field"`
+	PartnerKind story.CardTargetKind `json:"partner_kind,omitempty"`
+	PartnerID   string               `json:"partner_id,omitempty"`
+	UseWorld    bool                 `json:"use_world,omitempty"`
+	NewText     string               `json:"new_text"`
+	WorldText   string               `json:"world_text"`
+	CreatedAt   string               `json:"created_at"`
 }
 
 func (GameFileCodec) EncodeGameFile(gf games.GameFile) ([]byte, error) {
@@ -229,11 +252,30 @@ func encodeGameFileDTO(gf games.GameFile) gameFileDTO {
 			for k, cc := range sw.CardChanges {
 				cards[k] = encodeGameCardChangeDTO(cc)
 			}
+			cuts := make([]gameHistoryCutDTO, len(sw.HistoryCuts))
+			for k, hc := range sw.HistoryCuts {
+				lore := hc.Cut.DroppedLoreIDs
+				if lore == nil {
+					lore = []ident.LoreKey{}
+				}
+				chars := hc.Cut.DroppedCharacterIDs
+				if chars == nil {
+					chars = []ident.CharacterID{}
+				}
+				cuts[k] = gameHistoryCutDTO{
+					FirstLeftMessageID:  hc.Cut.FirstLeftMessageID,
+					LastLeftMessageID:   hc.Cut.LastLeftMessageID,
+					DroppedLoreIDs:      lore,
+					DroppedCharacterIDs: chars,
+					CreatedAt:           formatGameTime(hc.CreatedAt),
+				}
+			}
 			swipes[j] = gameSwipeDTO{
 				Index:                j,
 				Text:                 sw.Swipe.Text,
 				StartPremise:         sw.Swipe.StartPremise,
 				Authored:             sw.Swipe.Authored,
+				Edited:               sw.Edited,
 				EventRecord:          story.CloneEventRecord(sw.Swipe.EventRecord),
 				GuideDirection:       sw.Swipe.GuideDirection,
 				ImpersonateDirection: sw.Swipe.ImpersonateDirection,
@@ -241,6 +283,7 @@ func encodeGameFileDTO(gf games.GameFile) gameFileDTO {
 				RewriteChat:          reqs,
 				MemoryEntries:        mems,
 				CardChanges:          cards,
+				HistoryCuts:          cuts,
 			}
 		}
 		msgs[i] = gameMessageDTO{
@@ -252,9 +295,9 @@ func encodeGameFileDTO(gf games.GameFile) gameFileDTO {
 		}
 	}
 
-	manual := make([]gameCardChangeDTO, len(gf.ManualChanges))
-	for i, cc := range gf.ManualChanges {
-		manual[i] = encodeGameCardChangeDTO(cc)
+	playerChanges := make([]gamePlayerChangeDTO, len(gf.PlayerChanges))
+	for i, pc := range gf.PlayerChanges {
+		playerChanges[i] = encodeGamePlayerChangeDTO(pc)
 	}
 
 	var failureCopy *failure.Failure
@@ -294,7 +337,7 @@ func encodeGameFileDTO(gf games.GameFile) gameFileDTO {
 			Failure: dockFailure,
 		},
 		Messages:      msgs,
-		ManualChanges: manual,
+		PlayerChanges: playerChanges,
 	}
 }
 
@@ -338,7 +381,22 @@ func encodeGameCardChangeDTO(cc ports.ImportedCardChange) gameCardChangeDTO {
 		PartnerName:     cc.Change.PartnerName,
 		ReplacedText:    cc.Change.ReplacedText,
 		NewText:         cc.Change.NewText,
+		Undone:          cc.Undone,
 		CreatedAt:       formatGameTime(cc.CreatedAt),
+	}
+}
+
+func encodeGamePlayerChangeDTO(pc story.PlayerChange) gamePlayerChangeDTO {
+	return gamePlayerChangeDTO{
+		TargetKind:  pc.TargetKind,
+		TargetID:    pc.TargetID,
+		Field:       pc.Field,
+		PartnerKind: pc.PartnerKind,
+		PartnerID:   pc.PartnerID,
+		UseWorld:    pc.UseWorld,
+		NewText:     pc.NewText,
+		WorldText:   pc.WorldText,
+		CreatedAt:   formatGameTime(pc.CreatedAt),
 	}
 }
 
@@ -559,6 +617,34 @@ func decodeGameFileDTO(dto gameFileDTO) (games.GameFile, error) {
 				}
 			}
 
+			var cuts []ports.ImportedHistoryCut
+			if len(sw.HistoryCuts) > 0 {
+				cuts = make([]ports.ImportedHistoryCut, len(sw.HistoryCuts))
+				for hi, hc := range sw.HistoryCuts {
+					ct, err := parseGameTime(hc.CreatedAt, "history_cut.created_at")
+					if err != nil {
+						return games.GameFile{}, err
+					}
+					var lore []ident.LoreKey
+					if len(hc.DroppedLoreIDs) > 0 {
+						lore = append([]ident.LoreKey(nil), hc.DroppedLoreIDs...)
+					}
+					var chars []ident.CharacterID
+					if len(hc.DroppedCharacterIDs) > 0 {
+						chars = append([]ident.CharacterID(nil), hc.DroppedCharacterIDs...)
+					}
+					cuts[hi] = ports.ImportedHistoryCut{
+						CreatedAt: ct,
+						Cut: story.NewHistoryCutRecord{
+							FirstLeftMessageID:  hc.FirstLeftMessageID,
+							LastLeftMessageID:   hc.LastLeftMessageID,
+							DroppedLoreIDs:      lore,
+							DroppedCharacterIDs: chars,
+						},
+					}
+				}
+			}
+
 			swipes[j] = ports.ImportedSwipe{
 				Swipe: story.NewSwipe{
 					Text:                 sw.Text,
@@ -569,9 +655,11 @@ func decodeGameFileDTO(dto gameFileDTO) (games.GameFile, error) {
 					ImpersonateDirection: sw.ImpersonateDirection,
 					State:                decodeGameSwipeStateDTO(sw.State),
 				},
+				Edited:        sw.Edited,
 				RewriteChat:   reqs,
 				MemoryEntries: mems,
 				CardChanges:   ccs,
+				HistoryCuts:   cuts,
 			}
 		}
 		msgs[i] = ports.ImportedMessage{
@@ -583,15 +671,15 @@ func decodeGameFileDTO(dto gameFileDTO) (games.GameFile, error) {
 		}
 	}
 
-	var manual []ports.ImportedCardChange
-	if len(dto.ManualChanges) > 0 {
-		manual = make([]ports.ImportedCardChange, len(dto.ManualChanges))
-		for i, cc := range dto.ManualChanges {
-			decoded, err := decodeGameCardChangeDTO(cc)
+	var playerChanges []story.PlayerChange
+	if len(dto.PlayerChanges) > 0 {
+		playerChanges = make([]story.PlayerChange, len(dto.PlayerChanges))
+		for i, pc := range dto.PlayerChanges {
+			decoded, err := decodeGamePlayerChangeDTO(pc)
 			if err != nil {
 				return games.GameFile{}, err
 			}
-			manual[i] = decoded
+			playerChanges[i] = decoded
 		}
 	}
 
@@ -624,7 +712,7 @@ func decodeGameFileDTO(dto gameFileDTO) (games.GameFile, error) {
 			Failure: dto.Dock.Failure,
 		},
 		Messages:      msgs,
-		ManualChanges: manual,
+		PlayerChanges: playerChanges,
 	}, nil
 }
 
@@ -679,6 +767,7 @@ func decodeGameCardChangeDTO(cc gameCardChangeDTO) (ports.ImportedCardChange, er
 		return ports.ImportedCardChange{}, err
 	}
 	return ports.ImportedCardChange{
+		Undone:    cc.Undone,
 		CreatedAt: ct,
 		Change: story.NewCardChange{
 			Origin:          cc.Origin,
@@ -693,5 +782,23 @@ func decodeGameCardChangeDTO(cc gameCardChangeDTO) (ports.ImportedCardChange, er
 			ReplacedText:    cc.ReplacedText,
 			NewText:         cc.NewText,
 		},
+	}, nil
+}
+
+func decodeGamePlayerChangeDTO(pc gamePlayerChangeDTO) (story.PlayerChange, error) {
+	ct, err := parseGameTime(pc.CreatedAt, "player_change.created_at")
+	if err != nil {
+		return story.PlayerChange{}, err
+	}
+	return story.PlayerChange{
+		TargetKind:  pc.TargetKind,
+		TargetID:    pc.TargetID,
+		Field:       pc.Field,
+		PartnerKind: pc.PartnerKind,
+		PartnerID:   pc.PartnerID,
+		UseWorld:    pc.UseWorld,
+		NewText:     pc.NewText,
+		WorldText:   pc.WorldText,
+		CreatedAt:   ct,
 	}, nil
 }

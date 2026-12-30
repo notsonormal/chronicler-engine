@@ -32,6 +32,7 @@ func renderRewriteParts(rw Rewrite, vars preset.Vars) []Part {
 	return []Part{{
 		Kind: PartRewrite,
 		Item: string(rw.Of),
+		Name: "Rewrite request",
 		Text: "<Rewrite>\n" + task +
 			"\n<CurrentText>\n" + rw.CurrentText + "\n</CurrentText>\n<Chat>\n" +
 			strings.Join(lines, "\n") +

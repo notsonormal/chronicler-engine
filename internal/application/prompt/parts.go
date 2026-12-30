@@ -49,6 +49,7 @@ const (
 type Part struct {
 	Kind    PartKind
 	Item    string
+	Name    string
 	Message int
 	Text    string
 }
@@ -60,26 +61,33 @@ func mapPresetParts(src []preset.Part, presetID ident.PresetID, worldKey ident.W
 	out := make([]Part, len(src))
 	for i, s := range src {
 		var kind PartKind
+		var name string
 		item := string(presetID)
 		switch s.Kind {
 		case preset.SectionRole:
 			kind = PartPresetRole
+			name = "Role"
 		case preset.SectionInstructions:
 			kind = PartPresetInstructions
+			name = "Instructions"
 		case preset.SectionWritingStyle:
 			kind = PartPresetWritingStyle
+			name = "Writing style"
 		case preset.SectionOutputFormat:
 			kind = PartPresetOutputFormat
+			name = "Output format"
 		case preset.SectionStoryFrame:
 			kind = PartStoryFrame
 			item = string(worldKey)
+			name = "Story frame"
 		case preset.SectionWorldWritingStyle:
 			kind = PartWorldWritingStyle
 			item = string(worldKey)
+			name = "World writing style"
 		default:
 			panic("prompt: unknown preset section kind: " + string(s.Kind))
 		}
-		out[i] = Part{Kind: kind, Item: item, Text: s.Text}
+		out[i] = Part{Kind: kind, Item: item, Name: name, Text: s.Text}
 	}
 	return out
 }
@@ -156,4 +164,67 @@ func buildMessages(roles []ports.ChatRole, parts []Part) []ports.Message {
 		msgs[i] = ports.Message{Role: role, Text: builders[i].String()}
 	}
 	return msgs
+}
+
+// StripPartFraming removes outer XML wrapper tags and shared section lead-ins added during
+// prompt assembly so callers can display or compare the underlying item content.
+func StripPartFraming(kind PartKind, text string) string {
+	s := strings.TrimSpace(text)
+	switch kind { //nolint:exhaustive // unframed standalone parts return TrimSpace directly
+	case PartMessage, PartHistoryEmpty:
+		s = strings.TrimPrefix(s, strings.TrimSpace(historyOpen))
+		s = strings.TrimPrefix(s, strings.TrimSpace(lastMessageOpen))
+		s = strings.TrimSuffix(s, strings.TrimSpace(historyClose))
+		s = strings.TrimSuffix(s, strings.TrimSpace(lastMessageClose))
+	case PartCharacter, PartCharacterEmpty:
+		s = strings.TrimPrefix(s, characterCardsOpen)
+		s = strings.TrimSuffix(s, characterCardsClose)
+	case PartLoadedCharacter, PartLoadedLore:
+		s = strings.TrimPrefix(s, loadedLoreOpen)
+		s = strings.TrimSpace(s)
+		s = strings.TrimPrefix(s, loadedLoreAddedHeader)
+		s = strings.TrimPrefix(s, loadedLorePostCutHeader)
+		s = strings.TrimSuffix(s, loadedLoreClose)
+	case PartWorld:
+		s = strings.TrimPrefix(s, worldLoreOpen)
+		s = strings.TrimSuffix(s, worldLoreClose)
+	case PartWorldLore:
+		s = strings.TrimSuffix(s, worldLoreClose)
+	case PartObjectiveStarted:
+		s = strings.TrimPrefix(s, objectiveStartedOpen)
+		s = strings.TrimSuffix(s, objectiveStartedClose)
+		s = strings.TrimSpace(s)
+		s = strings.TrimSuffix(s, objectiveStartedHeader)
+		s = strings.TrimSuffix(s, objectivePostCutHeader)
+	case PartObjectiveLore:
+		s = strings.TrimSuffix(s, objectiveStartedClose)
+	case PartObjectiveEnded:
+		s = strings.TrimPrefix(s, objectiveEndedOpen)
+		s = strings.TrimSuffix(s, objectiveEndedClose)
+	case PartOpening:
+		s = strings.TrimPrefix(s, strings.TrimSpace(storyMemoryOpen))
+		s = strings.TrimSuffix(s, strings.TrimSpace(storyMemoryClose))
+		s = strings.TrimSpace(s)
+		s = strings.TrimPrefix(s, strings.TrimSpace(openingOpen))
+		s = strings.TrimSuffix(s, strings.TrimSpace(openingClose))
+	case PartMemoryEntry:
+		s = strings.TrimPrefix(s, strings.TrimSpace(storyMemoryOpen))
+		s = strings.TrimSuffix(s, strings.TrimSpace(storyMemoryClose))
+		s = strings.TrimSpace(s)
+		s = strings.TrimPrefix(s, strings.TrimSpace(memoryEntriesOpen))
+		s = strings.TrimSuffix(s, strings.TrimSpace(memoryEntriesClose))
+		s = strings.TrimSpace(s)
+		s = strings.TrimPrefix(s, memoryEntriesHead)
+	case PartObjective:
+		s = strings.TrimPrefix(s, objectiveOpen)
+		s = strings.TrimSuffix(s, objectiveClose)
+		s = strings.TrimSpace(s)
+		s = strings.TrimPrefix(s, strings.TrimSpace(objectiveLeadIn))
+	case PartNudge:
+		s = strings.TrimPrefix(s, nudgeOpen)
+		s = strings.TrimSuffix(s, nudgeClose)
+		s = strings.TrimSpace(s)
+		s = strings.TrimPrefix(s, strings.TrimSpace(nudgeLeadIn))
+	}
+	return strings.TrimSpace(s)
 }

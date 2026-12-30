@@ -1,5 +1,3 @@
-// Package revision holds the revision of what the screen shows. The browser polls the
-// stamp and asks for the screen again when it moves.
 package revision
 
 import (
@@ -10,27 +8,26 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
 )
 
-// Ledger counts the changes of one server run. The server id tells a restarted server
-// from a long-running one, so a counter that starts again at zero is not taken for old.
-// One mutex orders counter updates with optional Model 2 observer reports so traces
-// match the linearizable order of bumps and reads.
+// The server id distinguishes a restarted server from a long-running one so a reset counter
+// is not mistaken for old. One mutex orders counter updates with optional Model 2 observer
+// reports so traces match the linearizable order of bumps and reads.
 type Ledger struct {
 	server   string
 	mu       sync.Mutex
 	n        uint32
+	storyN   uint32
 	stateVer uint32
 	reqSeq   uint64
 	obs      observe.Observer
 }
 
-// New starts a Ledger at revision 0. obs receives the Model 2 steps for trace validation, nil for
-// none; it must not block and must not call back into the Ledger.
+// obs must not block or call back into the Ledger (called under mu).
 func New(obs observe.Observer) *Ledger {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		panic("revision: no random bytes: " + err.Error())
 	}
-	b[6] = b[6]&0x0f | 0x40 // version 4
+	b[6] = b[6]&0x0f | 0x40
 	b[8] = b[8]&0x3f | 0x80
 	return &Ledger{obs: obs, server: fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])}
 }
@@ -50,6 +47,19 @@ func (l *Ledger) BumpData() {
 	l.Commit(observe.ActCommitData, observe.Fields{observe.FieldGame: "", observe.FieldBumps: 1})
 }
 
+func (l *Ledger) BumpStory() {
+	l.mu.Lock()
+	l.storyN++
+	l.mu.Unlock()
+}
+
+func (l *Ledger) StoryVersion() (server string, storyRev uint32) {
+	l.mu.Lock()
+	n := l.storyN
+	l.mu.Unlock()
+	return l.server, n
+}
+
 func (l *Ledger) Revision() uint32 {
 	l.mu.Lock()
 	n := l.n
@@ -57,7 +67,6 @@ func (l *Ledger) Revision() uint32 {
 	return n
 }
 
-// Stamp is `<server>:<revision>`, the value of the X-Revision header.
 func (l *Ledger) Stamp() string {
 	l.mu.Lock()
 	n := l.n

@@ -9,7 +9,7 @@ After each generation, the Quantifier reads the new text and updates the Charact
 After a Narration, the Objective check runs beside the Quantifier and says which Objectives are done.
 Two Narrator Modes are available: Novel mode and Interactive Fiction mode.
 Autoplay lets the model play the Persona for a set number of Cycles.
-You play and tune in one browser dashboard with six tabs: Game, Settings, Prompt Presets, Worlds, Games, and LLM Messages.
+You play and tune in one browser dashboard with eight tabs: Game, Context, Story history, Settings, Prompt Presets, Worlds, Games, and LLM Messages.
 
 ## Prerequisites
 

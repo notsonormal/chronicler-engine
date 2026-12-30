@@ -124,12 +124,14 @@ func TestLateStoppedJobCannotCorruptNewerJobCallsOrReadings(t *testing.T) {
 	e.mock.Queue("quantifier", mock.Reply{Text: `{"movement":{"destination":"yard"},"characters_present":[]}`})
 	_, _ = e.jmodel.Quantifier(ctx1Q, jobspec.Call{Game: e.gameID, Settings: snapshot, JobID: 1, Kind: jobspec.CallQuantifier, Message: e.msgID})
 
-	memstore.WantOK(t, "Job 2 RecordCall Narrator", e.jstore.RecordCall(ctx, jobspec.CallRecord{
+	_, err = e.jstore.RecordCall(ctx, jobspec.CallRecord{
 		Game: e.gameID, JobID: 2, Role: jobspec.RoleNarrator, At: memstore.BaseTime(), Log: narr2.Log,
-	}))
-	memstore.WantOK(t, "Job 2 RecordCall Quantifier", e.jstore.RecordCall(ctx, jobspec.CallRecord{
+	})
+	memstore.WantOK(t, "Job 2 RecordCall Narrator", err)
+	_, err = e.jstore.RecordCall(ctx, jobspec.CallRecord{
 		Game: e.gameID, JobID: 2, Role: jobspec.RoleQuantifier, At: memstore.BaseTime(), Log: qRes.Log,
-	}))
+	})
+	memstore.WantOK(t, "Job 2 RecordCall Quantifier", err)
 	memstore.WantOK(t, "Job 2 SaveQuantifierResult", e.jstore.Update(ctx, e.gameID, func(tx jobspec.Tx) error {
 		return tx.SaveQuantifierResult(ctx, e.gameID, e.msgID, qRes, nil, jobspec.CutFloor{NoCut: true})
 	}))
@@ -169,9 +171,10 @@ func TestMissingQuantifierAPIKeyRecordsNoBogusRow(t *testing.T) {
 	if !errors.As(err, &ce) || ce.Failure != jobspec.CallMissingKey {
 		t.Fatalf("Quantifier err = %v, want CallMissingKey", err)
 	}
-	memstore.WantOK(t, "RecordCall", e.jstore.RecordCall(ctx, jobspec.CallRecord{
+	_, err = e.jstore.RecordCall(ctx, jobspec.CallRecord{
 		Game: e.gameID, JobID: 7, Role: jobspec.RoleQuantifier, At: time.Time{}, Log: qRes.Log,
-	}))
+	})
+	memstore.WantOK(t, "RecordCall", err)
 	newest, err := e.store.NewestPerRole(ctx)
 	memstore.WantOK(t, "NewestPerRole", err)
 	if len(newest) != 0 {

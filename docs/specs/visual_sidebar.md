@@ -6,13 +6,15 @@ Endpoints:
 
 ## Scenarios
 
-#### Scenario 1: Each Character portrait shows the Character's name
+#### Scenario 1: Each Character portrait shows the Character's name and opens the read-only preview
 
 ```gherkin
 Given a Game whose current Room contains a Character with a name
 When the client GET /screen?parts=visual-sidebar
 Then the response body contains one portrait per Character in the Room
 And each portrait renders that Character's name as visible label text
+And each portrait button (#sidebar-portrait-<id>) targets GET /fragment/game/characters/:id/view into #edit-dialog-body
+And the response body contains no #sidebar-characters-btn button
 ```
 
 #### Scenario 2: A Character name with HTML-significant characters is escaped

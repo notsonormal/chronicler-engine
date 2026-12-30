@@ -43,8 +43,14 @@ func testGameRecords(t *testing.T, design memstore.Design) {
 			rec.MemoryEntries[1].Position != 0 || rec.MemoryEntries[2].Position != 2 {
 			t.Errorf("MemoryEntries = %+v, want those of every Swipe, by Swipe and Position", rec.MemoryEntries)
 		}
-		if len(rec.CardChanges) != 2 || rec.CardChanges[0].OwningMessageID == nil || rec.CardChanges[1].OwningMessageID != nil {
-			t.Errorf("CardChanges = %+v, want the one of a Swipe that is not active, then the one with no owner", rec.CardChanges)
+		if len(rec.CardChanges) != 1 || rec.CardChanges[0].OwningMessageID == nil || !rec.CardChanges[0].Undone {
+			t.Errorf("CardChanges = %+v, want 1 undone swipe card change", rec.CardChanges)
+		}
+		if len(rec.HistoryCuts) != 1 || rec.HistoryCuts[0].OwningSwipeIndex != 1 {
+			t.Errorf("HistoryCuts = %+v, want 1 swipe 1 history cut", rec.HistoryCuts)
+		}
+		if len(rec.PlayerChanges) != 1 || rec.PlayerChanges[0].NewText != "player-cc" {
+			t.Errorf("PlayerChanges = %+v, want 1 player change", rec.PlayerChanges)
 		}
 		if len(rec.LLMMessages) != 2 || rec.LLMMessages[0].ID >= rec.LLMMessages[1].ID {
 			t.Errorf("LLMMessages = %+v, want 2 by ID", rec.LLMMessages)
@@ -76,6 +82,8 @@ func assertRecordsAreCopies(t *testing.T, env *memstore.Env, want ports.GameReco
 	changed.Story[1].Swipes[0].State.CharactersPresent[0] = "changed"
 	changed.MemoryEntries[2].TookPart[0] = "changed"
 	*changed.CardChanges[0].OwningMessageID = 999
+	changed.HistoryCuts[0].DroppedLoreIDs[0] = "changed"
+	changed.PlayerChanges[0].NewText = "changed"
 	changed.LLMMessages[0].RawRequest[0] = 'x'
 	if got := read(); !reflect.DeepEqual(got, want) {
 		t.Errorf("a change of the records that were read changed the store:\n%+v\n%+v", got, want)
@@ -105,14 +113,27 @@ func fullGame(t *testing.T, env *memstore.Env) ports.GameRecords {
 		st.EventRecord = &story.EventRecord{TriggerKey: "held-ev", Repeat: true, Name: "State Ev", Direction: "Hold."}
 		st.HeldByRepeatingTriggers = []world.LoadedEntryKey{world.LoreEntryKey("bell_lore"), world.CharacterEntryKey("aria")}
 		ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{
-			Text:        "turn-a",
-			EventRecord: &story.EventRecord{TriggerKey: "swipe-ev", Repeat: true, Name: "Swipe Ev", Direction: "Ring."},
-			State:       st,
+			Text:         "turn-a",
+			LLMMessageID: memstore.Int64Ptr(1),
+			EventRecord:  &story.EventRecord{TriggerKey: "swipe-ev", Repeat: true, Name: "Swipe Ev", Direction: "Ring."},
+			State:        st,
 		}})
 		if e != nil {
 			return e
 		}
+		if e = tx.EditMessage(ids[0], "turn-a-edited"); e != nil {
+			return e
+		}
 		if _, e = tx.AddSwipe(ids[0], story.NewSwipe{Text: "turn-b"}); e != nil {
+			return e
+		}
+		ccIDs, e := tx.SaveCardChanges(ids[0], 1, []story.NewCardChange{
+			{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "sw-cc"},
+		})
+		if e != nil {
+			return e
+		}
+		if e = tx.SetCardChangeUndone(ccIDs[0], true); e != nil {
 			return e
 		}
 		if _, e = tx.AddSwipe(ids[0], story.NewSwipe{Text: "turn-c"}); e != nil {
@@ -129,13 +150,13 @@ func fullGame(t *testing.T, env *memstore.Env) ports.GameRecords {
 		}); e != nil {
 			return e
 		}
-		if _, e = tx.SaveCardChanges(ids[0], 1, []story.NewCardChange{
-			{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, NewText: "sw-cc"},
+		if _, e = tx.SaveHistoryCuts(ids[0], 1, []story.NewHistoryCutRecord{
+			{FirstLeftMessageID: ids[0], LastLeftMessageID: ids[0], DroppedLoreIDs: []ident.LoreKey{"bell_lore"}, DroppedCharacterIDs: []ident.CharacterID{"aria"}},
 		}); e != nil {
 			return e
 		}
-		if _, e = tx.SaveManualCardChange(story.NewCardChange{
-			TargetKind: story.CardPersona, TargetID: "hero-alpha", Field: story.FieldSecrets, NewText: "manual-cc",
+		if e = tx.SavePlayerChanges(story.NewPlayerChange{
+			TargetKind: story.CardPersona, Field: story.FieldSecrets, NewText: "player-cc",
 		}); e != nil {
 			return e
 		}
@@ -213,6 +234,7 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 				Text:                 "turn-a",
 				StartPremise:         "Start at the yard gate.",
 				Authored:             true,
+				LLMMessageID:         memstore.Int64Ptr(1),
 				EventRecord:          &story.EventRecord{TriggerKey: "trig-bell", Repeat: true, Name: "Bell", Direction: "Ring twice."},
 				GuideDirection:       "Keep tension taut.",
 				ImpersonateDirection: "Speak quietly.",
@@ -226,10 +248,10 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 			if e != nil {
 				return e
 			}
-			if _, e = tx.StoreDraft(msg1ID, req0, "draft 0 on swipe 0"); e != nil {
+			if _, e = tx.StoreDraft(msg1ID, req0, "draft 0 on swipe 0", memstore.Int64Ptr(1)); e != nil {
 				return e
 			}
-			draft1ID, e := tx.StoreDraft(msg1ID, req0, "draft 1 on swipe 0")
+			draft1ID, e := tx.StoreDraft(msg1ID, req0, "draft 1 on swipe 0", memstore.Int64Ptr(2))
 			if e != nil {
 				return e
 			}
@@ -240,6 +262,7 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 				Text:                 "turn-b",
 				StartPremise:         "Second swipe premise.",
 				Authored:             true,
+				LLMMessageID:         memstore.Int64Ptr(3),
 				EventRecord:          &story.EventRecord{TriggerKey: "trig-bell", Repeat: true, Name: "Bell", Direction: "Ring again."},
 				GuideDirection:       "Hold steady.",
 				ImpersonateDirection: "Stay calm.",
@@ -247,14 +270,17 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 			}); e != nil {
 				return e
 			}
+			if e = tx.EditMessage(msg1ID, "turn-b-edited"); e != nil {
+				return e
+			}
 			req1, e := tx.AddChatRequest(msg1ID, "rewrite swipe 2")
 			if e != nil {
 				return e
 			}
-			if _, e = tx.StoreDraft(msg1ID, req1, "draft 0 on swipe 2"); e != nil {
+			if _, e = tx.StoreDraft(msg1ID, req1, "draft 0 on swipe 2", memstore.Int64Ptr(4)); e != nil {
 				return e
 			}
-			if _, e = tx.StoreDraft(msg1ID, req1, "draft 1 on swipe 2"); e != nil {
+			if _, e = tx.StoreDraft(msg1ID, req1, "draft 1 on swipe 2", memstore.Int64Ptr(5)); e != nil {
 				return e
 			}
 			if _, e = tx.SaveMemoryEntries(msg1ID, 2, []story.NewMemoryEntry{
@@ -262,14 +288,31 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 			}); e != nil {
 				return e
 			}
-			if _, e = tx.SaveCardChanges(msg1ID, 2, []story.NewCardChange{
+			ccIDs, e := tx.SaveCardChanges(msg1ID, 2, []story.NewCardChange{
 				{Origin: story.OriginMemoryWriter, SourceMessageID: msg1ID, TargetKind: story.CardCharacter, TargetID: "aria", TargetName: "Aria", Field: story.FieldRole, PartnerKind: story.CardPersona, PartnerID: "free-hero", PartnerName: "Free Rowan", ReplacedText: "Old role", NewText: "sw2-cc"},
+			})
+			if e != nil {
+				return e
+			}
+			if e = tx.SetCardChangeUndone(ccIDs[0], true); e != nil {
+				return e
+			}
+			if _, e = tx.SaveHistoryCuts(msg1ID, 2, []story.NewHistoryCutRecord{
+				{FirstLeftMessageID: openMsgID, LastLeftMessageID: msg1ID, DroppedLoreIDs: []ident.LoreKey{"bell_lore"}, DroppedCharacterIDs: []ident.CharacterID{"aria"}},
 			}); e != nil {
 				return e
 			}
-			if _, e = tx.SaveManualCardChange(story.NewCardChange{
-				Origin: story.OriginPlayer, SourceMessageID: msg1ID, TargetKind: story.CardPersona, TargetID: "free-hero", TargetName: "Free Rowan", Field: story.FieldSecrets, PartnerKind: story.CardCharacter, PartnerID: "aria", PartnerName: "Aria", ReplacedText: "Carries a forged seal.", NewText: "manual-cc",
-			}); e != nil {
+			if e = tx.SavePlayerChanges(
+				story.NewPlayerChange{
+					TargetKind: story.CardCharacter, TargetID: "aria",
+					Field: story.FieldRelationship, PartnerKind: story.CardCharacter, PartnerID: "bram",
+					NewText: "player-cc", WorldText: "Old relationship",
+				},
+				story.NewPlayerChange{
+					TargetKind: story.CardPersona, Field: story.FieldSecrets,
+					UseWorld: true, WorldText: "Carries a forged seal.",
+				},
+			); e != nil {
 				return e
 			}
 			if e = tx.SetFailure(&failure.Failure{Line: "game warn", Raw: "game raw"}); e != nil {
@@ -356,6 +399,7 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 				for _, cc := range srcRec.CardChanges {
 					if cc.OwningMessageID != nil && *cc.OwningMessageID == m.ID && cc.OwningSwipeIndex != nil && *cc.OwningSwipeIndex == j {
 						ccs = append(ccs, ports.ImportedCardChange{
+							Undone:    cc.Undone,
 							CreatedAt: cc.CreatedAt,
 							Change: story.NewCardChange{
 								Origin: cc.Origin, SourceMessageID: cc.SourceMessageID,
@@ -366,15 +410,31 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 						})
 					}
 				}
+				var cuts []ports.ImportedHistoryCut
+				for _, hc := range srcRec.HistoryCuts {
+					if hc.OwningMessageID == m.ID && hc.OwningSwipeIndex == j {
+						cuts = append(cuts, ports.ImportedHistoryCut{
+							CreatedAt: hc.CreatedAt,
+							Cut: story.NewHistoryCutRecord{
+								FirstLeftMessageID:  hc.FirstLeftMessageID,
+								LastLeftMessageID:   hc.LastLeftMessageID,
+								DroppedLoreIDs:      hc.DroppedLoreIDs,
+								DroppedCharacterIDs: hc.DroppedCharacterIDs,
+							},
+						})
+					}
+				}
 				swipes[j] = ports.ImportedSwipe{
 					Swipe: story.NewSwipe{
 						Text: sw.Text, StartPremise: sw.StartPremise, Authored: sw.Authored,
 						EventRecord: sw.EventRecord, GuideDirection: sw.GuideDirection,
 						ImpersonateDirection: sw.ImpersonateDirection, State: sw.State,
 					},
+					Edited:        sw.Edited,
 					RewriteChat:   chatByKey[[2]int{i, j}].Requests,
 					MemoryEntries: mems,
 					CardChanges:   ccs,
+					HistoryCuts:   cuts,
 				}
 			}
 			impMessages[i] = ports.ImportedMessage{
@@ -382,20 +442,7 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 				ActiveSwipeIndex: m.ActiveSwipeIndex, Swipes: swipes,
 			}
 		}
-		var manualCCs []ports.ImportedCardChange
-		for _, cc := range srcRec.CardChanges {
-			if cc.OwningMessageID == nil {
-				manualCCs = append(manualCCs, ports.ImportedCardChange{
-					CreatedAt: cc.CreatedAt,
-					Change: story.NewCardChange{
-						Origin: cc.Origin, SourceMessageID: cc.SourceMessageID,
-						TargetKind: cc.TargetKind, TargetID: cc.TargetID, TargetName: cc.TargetName,
-						Field: cc.Field, PartnerKind: cc.PartnerKind, PartnerID: cc.PartnerID, PartnerName: cc.PartnerName,
-						ReplacedText: cc.ReplacedText, NewText: cc.NewText,
-					},
-				})
-			}
-		}
+		impPlayerChanges := append([]story.PlayerChange(nil), srcRec.PlayerChanges...)
 		var impPresets []preset.Preset
 		for _, pr := range srcRec.Presets {
 			if pr.ID == "custom-q" {
@@ -430,7 +477,7 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 			Game:          srcRec.Game,
 			Dock:          srcRec.Dock,
 			Messages:      impMessages,
-			ManualChanges: manualCCs,
+			PlayerChanges: impPlayerChanges,
 		})
 		memstore.WantOK(t, "ImportGame fresh", err)
 		memstore.AssertCommits(t, "ImportGame fresh", freshEnv.Commits, 1)
@@ -444,8 +491,11 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 		dstRec, err := freshEnv.Store.GameFileRecords(ctx, newGID)
 		memstore.WantOK(t, "GameFileRecords imported", err)
 		assertGameFileRecordsParity(t, srcRec, dstRec)
-		if len(dstRec.RewriteChats) != 2 || len(dstRec.MemoryEntries) != 1 || len(dstRec.CardChanges) != 2 {
-			t.Fatalf("imported counts: chats=%d mems=%d cards=%d", len(dstRec.RewriteChats), len(dstRec.MemoryEntries), len(dstRec.CardChanges))
+		if len(dstRec.RewriteChats) != 2 || len(dstRec.MemoryEntries) != 1 || len(dstRec.CardChanges) != 1 || len(dstRec.HistoryCuts) != 1 || len(dstRec.PlayerChanges) != 2 {
+			t.Fatalf("imported counts: chats=%d mems=%d cards=%d cuts=%d players=%d", len(dstRec.RewriteChats), len(dstRec.MemoryEntries), len(dstRec.CardChanges), len(dstRec.HistoryCuts), len(dstRec.PlayerChanges))
+		}
+		if dstRec.HistoryCuts[0].FirstLeftMessageID != dstRec.Story[0].ID || dstRec.HistoryCuts[0].LastLeftMessageID != dstRec.Story[1].ID {
+			t.Fatalf("HistoryCut remapping = (%d, %d), want (%d, %d)", dstRec.HistoryCuts[0].FirstLeftMessageID, dstRec.HistoryCuts[0].LastLeftMessageID, dstRec.Story[0].ID, dstRec.Story[1].ID)
 		}
 		if dstRec.MemoryEntries[0].FirstMessageID != dstRec.Story[1].ID {
 			t.Fatalf("MemoryEntry FirstMessageID = %d, want %d", dstRec.MemoryEntries[0].FirstMessageID, dstRec.Story[1].ID)
@@ -482,6 +532,10 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 				t.Fatalf("imported MemoryEntries mismatch:\n%#v\n%#v", firstImported.MemoryEntries, dstRec.MemoryEntries)
 			case !reflect.DeepEqual(firstImported.CardChanges, dstRec.CardChanges):
 				t.Fatalf("imported CardChanges mismatch:\n%#v\n%#v", firstImported.CardChanges, dstRec.CardChanges)
+			case !reflect.DeepEqual(firstImported.HistoryCuts, dstRec.HistoryCuts):
+				t.Fatalf("imported HistoryCuts mismatch:\n%#v\n%#v", firstImported.HistoryCuts, dstRec.HistoryCuts)
+			case !reflect.DeepEqual(firstImported.PlayerChanges, dstRec.PlayerChanges):
+				t.Fatalf("imported PlayerChanges mismatch:\n%#v\n%#v", firstImported.PlayerChanges, dstRec.PlayerChanges)
 			default:
 				t.Fatalf("imported GameFileRecords parity mismatch:\n%#v\n%#v", *firstImported, dstRec)
 			}
@@ -623,6 +677,10 @@ func assertGameFileRecordsComplete(t *testing.T, rec ports.GameFileRecords) {
 	checkType("MemoryEntries", reflect.TypeOf(rec.MemoryEntries))
 	walk("CardChanges", reflect.ValueOf(rec.CardChanges))
 	checkType("CardChanges", reflect.TypeOf(rec.CardChanges))
+	walk("HistoryCuts", reflect.ValueOf(rec.HistoryCuts))
+	checkType("HistoryCuts", reflect.TypeOf(rec.HistoryCuts))
+	walk("PlayerChanges", reflect.ValueOf(rec.PlayerChanges))
+	checkType("PlayerChanges", reflect.TypeOf(rec.PlayerChanges))
 }
 
 func assertGameFileRecordsParity(t *testing.T, src, dst ports.GameFileRecords) {
@@ -659,6 +717,7 @@ func assertGameFileRecordsParity(t *testing.T, src, dst ports.GameFileRecords) {
 			swipes := make([]story.Swipe, len(m.Swipes))
 			for j, sw := range m.Swipes {
 				cpSw := sw
+				cpSw.LLMMessageID = nil
 				cpSw.EventRecord = story.CloneEventRecord(sw.EventRecord)
 				cpSw.State = ports.RemapSwipeState(sw.State, idMap)
 				swipes[j] = cpSw
@@ -679,6 +738,7 @@ func assertGameFileRecordsParity(t *testing.T, src, dst ports.GameFileRecords) {
 				for k, d := range rq.Drafts {
 					cpD := d
 					cpD.ID = 0
+					cpD.LLMMessageID = nil
 					drafts[k] = cpD
 				}
 				cpRq.Drafts = drafts
@@ -717,6 +777,29 @@ func assertGameFileRecordsParity(t *testing.T, src, dst ports.GameFileRecords) {
 			ccOut[i] = cp
 		}
 		r.CardChanges = ccOut
+		cutsOut := make([]story.HistoryCutRecord, len(r.HistoryCuts))
+		for i, hc := range r.HistoryCuts {
+			cp := hc
+			cp.ID = 0
+			cp.GameID = 0
+			cp.OwningMessageID = idMap[hc.OwningMessageID]
+			if nid, ok := idMap[hc.FirstLeftMessageID]; ok {
+				cp.FirstLeftMessageID = nid
+			}
+			if nid, ok := idMap[hc.LastLeftMessageID]; ok {
+				cp.LastLeftMessageID = nid
+			}
+			cutsOut[i] = cp
+		}
+		r.HistoryCuts = cutsOut
+		pcOut := make([]story.PlayerChange, len(r.PlayerChanges))
+		for i, pc := range r.PlayerChanges {
+			cp := pc
+			cp.ID = 0
+			cp.GameID = 0
+			pcOut[i] = cp
+		}
+		r.PlayerChanges = pcOut
 		return r
 	}
 	ns := norm(src)

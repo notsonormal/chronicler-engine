@@ -119,7 +119,7 @@ func (s *memStore) SaveWorld(_ context.Context, meta world.WorldMeta) error {
 		return bad("world key is empty")
 	}
 	cp := meta.Clone()
-	return s.write(func() (bool, error) {
+	return s.writeStory(func() (bool, error) {
 		if s.tombstones[tombKey{"world", "", string(cp.Key)}] {
 			return false, fmt.Errorf("%w: world %q", errtext.ErrKeyReserved, cp.Key)
 		}
@@ -435,7 +435,7 @@ func (s *memStore) SavePersona(_ context.Context, p world.Persona) error {
 		return bad("persona key is empty")
 	}
 	cp := p.Clone()
-	return s.write(func() (bool, error) {
+	return s.writeStory(func() (bool, error) {
 		if cp.WorldKey != "" {
 			if err := s.requireWorldLocked(cp.WorldKey); err != nil {
 				return false, err

@@ -150,6 +150,15 @@ func swipeStateBytes(st story.SwipeState) int64 {
 	return n
 }
 
+func playerChangesBytes(changes []story.PlayerChange) int64 {
+	var n int64
+	for _, pc := range changes {
+		n += int64(len(pc.TargetKind)+len(pc.TargetID)+len(pc.Field)+
+			len(pc.PartnerKind)+len(pc.PartnerID)+len(pc.NewText)+len(pc.WorldText)) + 64
+	}
+	return n
+}
+
 func gameRecBytes(g *gameRec) int64 {
 	n := int64(len(g.Game.WorldKey)+len(g.Game.PersonaKey)+len(g.Game.Name)+
 		len(g.Game.DisplayName)+len(g.Game.Settings.AuthorsNote)) +
@@ -160,6 +169,9 @@ func gameRecBytes(g *gameRec) int64 {
 		for _, sw := range m.Swipes {
 			n += int64(len(sw.Text)+len(sw.StartPremise)+len(sw.GuideDirection)+len(sw.ImpersonateDirection)) +
 				swipeStateBytes(sw.State) + 96
+			if sw.LLMMessageID != nil {
+				n += 8
+			}
 			if sw.EventRecord != nil {
 				n += int64(len(sw.EventRecord.TriggerKey)+len(sw.EventRecord.Name)+len(sw.EventRecord.Direction)) + 48
 			}
@@ -171,6 +183,9 @@ func gameRecBytes(g *gameRec) int64 {
 			n += int64(len(req.Text)) + 48
 			for _, d := range req.Drafts {
 				n += int64(len(d.Text)) + 48
+				if d.LLMMessageID != nil {
+					n += 8
+				}
 			}
 		}
 	}
@@ -183,13 +198,21 @@ func gameRecBytes(g *gameRec) int64 {
 			len(cc.Field)+len(cc.PartnerKind)+len(cc.PartnerID)+len(cc.PartnerName)+
 			len(cc.ReplacedText)+len(cc.NewText)) + 96
 	}
+	for _, hc := range g.HistoryCuts {
+		n += identSliceBytes(hc.DroppedLoreIDs) + identSliceBytes(hc.DroppedCharacterIDs) + 64
+	}
+	n += playerChangesBytes(g.PlayerChanges)
 	return n
 }
 
 func llmMessageBytes(m story.LLMMessage) int64 {
-	return int64(len(m.Role)+len(m.Kind)+len(m.ConnectionName)+len(m.Provider)+len(m.Model)+
+	n := int64(len(m.Role)+len(m.Kind)+len(m.ConnectionName)+len(m.Provider)+len(m.Model)+
 		len(m.RawRequest)+len(m.RawResponse)+len(m.ParsedText)+len(m.Error)) +
 		strSliceBytes(m.UnpromptedEntries) + 128
+	for _, p := range m.PromptParts {
+		n += int64(len(p.Kind)+len(p.Item)+len(p.Name)) + 48
+	}
+	return n
 }
 
 func allLLMBytes(msgs []story.LLMMessage) int64 {

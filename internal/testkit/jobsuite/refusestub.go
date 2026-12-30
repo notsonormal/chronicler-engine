@@ -8,8 +8,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// newRefuseStub is the smallest Engine that the suite can run: it refuses every request
-// and shows an idle Game, proving the suite reports failures instead of crashing.
+// Meta-test double: refuses every request so the suite proves it reports failures without crashing.
 func newRefuseStub(jobspec.Deps) jobspec.Engine { return stub{} }
 
 type stub struct{}
@@ -53,6 +52,15 @@ func (stub) ChangeRoom(context.Context, jobspec.GameRef, jobspec.MessageID, rule
 	return no()
 }
 func (stub) SaveGameSettings(context.Context, jobspec.GameID, string, story.GameSettings) jobspec.Reply {
+	return no()
+}
+func (stub) SavePlayerChanges(context.Context, jobspec.GameRef, jobspec.PlayerCardEdit) jobspec.Reply {
+	return no()
+}
+func (stub) ResetPlayerField(context.Context, jobspec.GameRef, jobspec.PlayerFieldReset) jobspec.Reply {
+	return no()
+}
+func (stub) SetCardChangeUndone(context.Context, jobspec.GameRef, jobspec.CardChangeUndo) jobspec.Reply {
 	return no()
 }
 func (stub) StartAutoplay(context.Context, jobspec.GameRef, *int) jobspec.Reply { return no() }

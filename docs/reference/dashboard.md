@@ -2,7 +2,7 @@
 
 ## Overview
 
-The dashboard is a single-page HTMX application served at `/`. Play happens on the Game tab. The other five tabs (`Settings`, `Prompt Presets`, `Worlds`, `Games`, and `LLM Messages`) are management panels.
+The dashboard is a single-page HTMX application served at `/`. Play happens on the Game tab. The Context tab inspects the next narrator prompt or the last prompt sent, the Story history tab provides a read-only paged view of the story, and the other five tabs (`Settings`, `Prompt Presets`, `Worlds`, `Games`, and `LLM Messages`) are management panels.
 
 ## Shell and Fragments
 
@@ -10,11 +10,11 @@ A static HTML shell (`assets/index.html`) holds the page frame. The server (`int
 
 Six invariants govern every part and request:
 
-1. **Data flows one way.** Every mutating `POST` returns only its outcome: an HTTP status and `X-Revision`. Three `POST` routes also return non-stored HTML into targets outside every `[data-part]`: `POST /action/check` (text-check preview), `POST /connections/test`, and `POST /connections/{id}/test` (Connection test result). Screen parts update only via `GET /screen`.
+1. **Data flows one way.** Every mutating `POST` returns only its outcome: an HTTP status and `X-Revision`. Four `POST` exceptions return non-stored HTML into targets outside every `[data-part]`: `POST /action/check` (text-check preview), `POST /connections/test` and `POST /connections/{id}/test` (Connection test result), and `409` conflict answers (`X-Chronicler-Card-Conflict: 1`) on the Game Character routes (which re-render `#edit-dialog-body` with current text beside the player's draft). Screen parts update only via `GET /screen`.
 2. **One screen load per revision.** When `GET /changes` reports a new `<server>:<revision>`, one `GET /screen` loads every visible `[data-part]` on the active tab. No request targets a part element directly, and no response swaps out of band.
 3. **Morphing preserves unchanged state.** Idiomorph morphs each part's `innerHTML`. Unchanged nodes keep focus, selection, scroll position, and attributes listed in `data-keep`. A control that changes or loses its htmx route is bound again after the morph, because htmx keeps the listener of a lost route. Morphing skips any story-log entry marked `data-editing` and any element whose request is currently in flight (`requestsInFlight`).
 4. **Screen loads never overwrite drafts.** Forms awaiting Save live inside the modal `<dialog id="edit-dialog">` outside every part. The single in-part draft is an inline story-log Message edit, which morphing skips.
-5. **The server owns control states; the browser owns view state.** Most scripts never write `disabled`. Three shell/dialog exceptions exist because screen loads do not reach them: `#rewrite-form` (script sets `aria-disabled` and `readOnly` while busy), the Game settings dialog Save button (mirrors `data-settings-held` from the `games` part), and the New Game dialog (disables Persona selection and submit when a World has no fitting Persona).
+5. **The server owns control states; the browser owns view state.** Most scripts never write `disabled`. Four shell/dialog exceptions exist because screen loads do not reach them: `#rewrite-form` (script sets `aria-disabled` and `readOnly` while busy), the Game settings dialog Save button (mirrors `data-settings-held` from the `games` part), the New Game dialog (disables Persona selection and submit when a World has no fitting Persona), and the per-Game Character/Persona card dialog (`syncGamePartnerControls` in `assets/dashboard-card-editor.js` disables already-chosen Relationship partners and the Add relationship button when no unused partner remains).
 6. **Lists send short rows.** Summary rows load in panels; full records open on demand in `#edit-dialog`. Saved Games are paginated (`story.SavedGamesPageSize`).
 
 Every request ends in one of five outcomes based on HTTP status:
@@ -27,16 +27,19 @@ Every request ends in one of five outcomes based on HTTP status:
 
 `httpkit.StampPosts` writes `X-Revision` (`<server>:<revision>`) on every `POST` response. Confirmations, dialog closes, and Action input clears wait until `GET /screen` displays that stamp (or a newer server id after a restart). On refusal, the engine writes nothing. The first line of an error fragment (`<div class="error-message">`) is the summary; remaining lines appear under Details.
 
-Every `GameBound` route registered in `server.Server.Routes` (including `GET /debug/is_busy`, `GET /debug/state`, and `GET /fragment/message/{id}/room`) checks `X-Chronicler-Game` (or `?game=`) via `httpkit.GameBound`: a named Game that does not exist returns `409` (`"The Game is gone, so ..."`); when no Game is named, it falls back to the stored initial Game, or the newest saved Game when unset (or `400` `"No active game"` if no Game exists). `Delete`, `Retry`, `Retrigger`, swipe switch, Room change, and the `/rewrite` routes also name their target Message id. Drafts (`#command-form` when non-empty, inline Message edits, and `#action-preview`) pin `data-draft-game` to the Game shown when editing started.
+Every `GameBound` route registered in `server.Server.Routes` (including `GET /debug/is_busy`, `GET /debug/state`, `GET /fragment/message/{id}/room`, `GET /fragment/game/characters/{id}/view`, `GET /fragment/game/persona`, and `GET /fragment/game/characters/{id}`) checks `X-Chronicler-Game` (or `?game=`) via `httpkit.GameBound`: a named Game that does not exist returns `409` (`"The Game is gone, so ..."`), when no Game is named, it falls back to the stored initial Game, or the newest saved Game when unset (or `400` `"No active game"` if no Game exists). `Delete`, `Retry`, `Retrigger`, swipe switch, Room change, and the `/rewrite` routes also name their target Message id. Drafts (`#command-form` when non-empty, inline Message edits, and `#action-preview`) pin `data-draft-game` to the Game shown when editing started.
 
 Cross-site `POST` requests are rejected with `403` when `Sec-Fetch-Site` is present and not `same-origin` or `none`, or when `Origin` does not match `r.Host` (including `same-site` on another port).
 
 The browser owns only client view state:
 
 - active tab, Settings sub-tab, saved Games page, and Worlds tree open nodes and selection (`sessionStorage`)
+- Story history page (`<html data-history-page>`) and expanded Story memory write `<details>` cards (`data-keep="open"`)
+- selected Context mode (`<html data-context-mode>`, omitted for Next prompt or `sent` for Last prompt sent), selected Context slice, and expanded Context row disclosures (slice and disclosures reset when switching modes or Games; mode resets when switching Games)
 - the Room box's Map or Picture tab (`localStorage`, read once into the script)
 - the Room map's dragged position (keyed by Game id and Room id)
 - LLM Messages Game filter (`data-llm-game`)
+- first shown story-log Message id (`data-story-from`, in memory only)
 - open state of error popovers, Details disclosures, and Draft Show changes toggles
 - displayed `data-revision` and `data-game`
 - elements with requests in flight (`requestsInFlight`)
@@ -57,8 +60,8 @@ The shell displays `#header`, `#failure-banner`, `#notice`, the tab bar, and the
 
 The Game tab contains nine `[data-part]` containers:
 
-- **`story-log`**: the newest `views.StoryWindowSize` (50) Messages in order, optional World description above the opening Narration, any pending typed Input row, and the Story memory write indicator line (`WritesMemory`).
-- **`visual-sidebar`**: the Room box (the Room map, and the Room picture when there is one) and the portraits of Characters present that have an image. `roommap.Build` works out the map from the World and the active Swipe states on each read, and a Game stores nothing for it. The server renders the map as markup. `assets/dashboard-room-map.js` draws it into `.room-map-view` and keeps that element across screen loads. It sets the chosen tab after each load, so the tabs and panels carry no `data-keep`.
+- **`story-log`**: the newest `views.StoryWindowSize` (50) Messages in order (or from `story_from` when the player loads earlier Messages or receives new Messages during the session), a "Load earlier Messages" button at the top when older Messages exist, optional World description above the opening Narration, and any pending typed Input row.
+- **`visual-sidebar`**: the Room box (the Room map, and the Room picture when there is one) and the clickable portraits of Characters present that have an image (each opening a read-only preview of that Character's non-spoiler fields in `#edit-dialog`). `roommap.Build` works out the map from the World and the active Swipe states on each read, and a Game stores nothing for it. The server renders the map as markup. `assets/dashboard-room-map.js` draws it into `.room-map-view` and keeps that element across screen loads. It sets the chosen tab after each load, so the tabs and panels carry no `data-keep`.
 - **`rewrite-panel`**: the header, the current text and the Rewrite chat of the active Swipe of one Message, while open. The shell holds the panel frame (`.rewrite-close`, `.rewrite-refusal`, and `#rewrite-form`).
 - **`options-dock`**: inside `#story-log` after the entries. It shows the offered Options buttons (each with send and edit-before-send controls) only while Send is free, and the Options failure disclosure also while `SendHeld` is true.
 - **`more-actions-control`**: the More actions button beside the Action input. Disabled while `SendHeld` is true.
@@ -76,36 +79,44 @@ The action area (`#action-area`) derives one of five states in priority order: *
 - **`SendBoth`** (tail work running after Send freed): Send and Stop appear together; More actions open and the options dock offers its Options; story-changing controls in `story-log` remain disabled until tail work ends.
 - **`SendAutoplay`** (Autoplay run holds the Game): Autoplay Stop replaces play controls, and the Game is view-only in the Games list.
 
-While a typed Input Job has not yet saved its text, `story-log` renders a `data-pending="input"` row at the end of the log from the Engine snapshot. Once saved, the persisted Messages replace it. When `Status.Busy` is true and the Step is writing Story memory (`StepWrite` or `StepWriteAhead` with `LabelMemory`), `story-log` renders the muted `Writing the story memory…` line after the story entries (after any pending row) and above the Options.
+While a typed Input Job has not yet saved its text, `story-log` renders a `data-pending="input"` row at the end of the log from the Engine snapshot. Once saved, the persisted Messages replace it.
 
 ## The Screen Protocol
 
-`GET /screen?parts=<comma-separated-names>` returns one `<template data-part="<name>">…</template>` per requested part in order, with `X-Revision` and `X-Game` headers. When the tab names a Game that is gone, `X-Game` is empty and `X-Game-Missing: 1` is sent so the page displays `"This Game no longer exists."`. Each tab carries its chosen Game id in the URL (`?game=<id>`) and sends `X-Chronicler-Game` on HTMX requests and `GET /screen` (which also accepts `?game=<id>`), not on `GET /changes` or static asset, image, or export downloads. Tabs without a named Game fall back to the stored initial Game (or the newest saved Game). `GET /changes` returns `{"server":"<uuid>","revision":<n>}`. The server captures `revision.Ledger.StampScreen()`, the resolved Game, and `jobs.Engine.Snapshot()` before rendering parts (see `docs/diagrams/README.md` for the `ScreenSync.tla` model diagrams).
+`GET /screen?parts=<comma-separated-names>` returns one `<template data-part="<name>">…</template>` per requested part in order, with `X-Revision` and `X-Game` headers. When `story-log` renders for a Game, its template carries `data-token="<token>"`. When a client passes `story_token=<token>` that matches the current `(server, game, storyRevision, storyFrom, busy, hasPending, pendingAfterID, pendingTextDigest)` state (including when `story_from` names the first Message of the previously omitted default window), the server returns `<template data-part="story-log" data-unchanged></template>` without querying story storage. The dashboard then skips morphing `#story-log`. When the tab names a Game that is gone, `X-Game` is empty and `X-Game-Missing: 1` is sent so the page displays `"This Game no longer exists."`. Each tab carries its chosen Game id in the URL (`?game=<id>`) and sends `X-Chronicler-Game` on HTMX requests and `GET /screen` (which also accepts `?game=<id>`), not on `GET /changes` or static asset, image, or export downloads. Tabs without a named Game fall back to the stored initial Game (or the newest saved Game). `GET /changes` returns `{"server":"<uuid>","revision":<n>}`. The server captures `revision.Ledger.StampScreen()`, the resolved Game, and `jobs.Engine.Snapshot()` before rendering parts (see `docs/diagrams/README.md` for the `ScreenSync.tla` model diagrams).
 
-The 16 screen parts of `render.KnownParts` are:
+The 18 screen parts of `render.KnownParts` are:
 
 | Section | Parts |
 |---|---|
 | Always visible | `header`, `failure-banner` |
 | Game | `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `more-actions-control`, `send-control`, `autoplay-start-control`, `autoplay-controls`, `status-display` |
+| Context | `context` |
+| Story history | `story-history` |
 | Settings | `settings` |
 | Prompt Presets | `prompt-presets` |
 | Worlds | `worlds` |
 | Games | `games` |
 | LLM Messages | `llm-messages` |
 
-Optional query parameters on `GET /screen`: `game` (Game id open in the requesting tab), `games_page` (1-based integer), `rewrite_message` (required whenever `rewrite-panel` is requested), `llm_game` (`all` or positive Game id), and `worlds_selection`.
+Optional query parameters on `GET /screen`: `game` (Game id open in the requesting tab), `games_page` (1-based integer), `history_page` (1-based integer), `rewrite_message` (required whenever `rewrite-panel` is requested), `llm_game` (`all` or positive Game id), `worlds_selection`, `story_from` (positive Message id), `context_mode` (`next` or `sent`), and `story_token` (cached token for skipping unchanged `story-log` renders).
 
-The page polls `GET /changes` every `DEFAULT_POLL_MS` (1000 ms) while visible, keeping at most one poll chain in flight. Eight events clear `data-revision` so the next poll reloads immediately:
+The page polls `GET /changes` every `DEFAULT_POLL_MS` (1000 ms) while visible, keeping at most one poll chain in flight. Fourteen events clear `data-revision` so the next poll reloads immediately:
 
 1. a non-read HTMX request finishes
 2. a tab closes
 3. the Games pager changes page
-4. the Worlds tree selection changes
-5. an inline story-log edit ends
-6. the Rewrite panel opens on a Message
-7. the LLM Messages Game filter changes
-8. a screen load clears an explicit LLM Messages Game filter after the tab's Game changes
+4. the Story history pager changes page
+5. the Story history timeline jumps to a Message or Story memory write
+6. the Worlds tree selection changes
+7. an inline story-log edit ends
+8. the Rewrite panel opens on a Message
+9. the LLM Messages Game filter changes
+10. a screen load clears an explicit LLM Messages Game filter after the tab's Game changes
+11. the player clicks Load earlier Messages
+12. a screen load clears `story_from` after the tab's Game changes
+13. the player switches the Context mode (`Next prompt` or `Last prompt sent`)
+14. a screen load clears `context_mode` (or `history_page`) after the tab's Game changes
 
 ## Failures and Health
 

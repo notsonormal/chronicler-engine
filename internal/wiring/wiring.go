@@ -1,3 +1,4 @@
+// Imports no SQLite so production bootstrap and in-memory test rigs share one wiring path.
 package wiring
 
 import (
@@ -30,9 +31,11 @@ type systemClock struct{}
 func (systemClock) Now() time.Time { return time.Now().UTC() }
 
 type Deps struct {
-	Ledger           *revision.Ledger
-	Clock            ports.Clock
-	Models           calls.Models
+	Ledger *revision.Ledger
+	Clock  ports.Clock
+	// Required.
+	Models calls.Models
+	// Nil returns empty strings.
 	Env              calls.Env
 	Log              *slog.Logger
 	Observer         observe.Observer
@@ -40,11 +43,13 @@ type Deps struct {
 	HoldRun          func(jobspec.GameID) func(context.Context)
 	StoryMemory      jobspec.StoryMemory
 	WrapJobModel     func(jobspec.Model) jobspec.Model
-	TextChecker      ports.TextChecker
-	Assets           fs.FS
-	DataDirs         []string
-	StorePrompts     *bool
-	Renderer         *render.Renderer
+	// Enables POST /action/check when non-nil.
+	TextChecker ports.TextChecker
+	Assets      fs.FS
+	DataDirs    []string
+	// Nil defaults to true.
+	StorePrompts *bool
+	Renderer     *render.Renderer
 }
 
 type App struct {
@@ -61,6 +66,7 @@ type App struct {
 	Images      *catalogue.Images
 	ActionCheck *apptextcheck.Service
 	Engine      *jobs.Engine
+	Steps       *jobsteps.Steps
 	Reader      *views.Reader
 	Renderer    *render.Renderer
 }
@@ -135,7 +141,9 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	imageCatalogue := catalogue.NewImages(store)
 	actionCheckService := apptextcheck.New(store, deps.TextChecker, log)
 	reader := views.NewReader(store, engine).
+		WithNextPrompt(steps).
 		WithEnv(env).
+		WithHistorySpace(steps).
 		WithForceStopStoringPrompts(forceStopStoringPrompts)
 	renderer := deps.Renderer
 	if renderer == nil {
@@ -180,6 +188,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		Images:      imageCatalogue,
 		ActionCheck: actionCheckService,
 		Engine:      engine,
+		Steps:       steps,
 		Reader:      reader,
 		Renderer:    renderer,
 	}, nil

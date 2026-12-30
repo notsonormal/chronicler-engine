@@ -46,7 +46,7 @@ type GameFile struct {
 	Game          story.Game
 	Dock          story.Dock
 	Messages      []ports.ImportedMessage
-	ManualChanges []ports.ImportedCardChange
+	PlayerChanges []story.PlayerChange
 }
 
 type GameFileCodec interface {
@@ -118,7 +118,8 @@ func (s *Service) Export(ctx context.Context, id ident.GameID) (GameExportResult
 	for i, p := range snap.rec.Presets {
 		presets[i] = p.Clone()
 	}
-	messages, manualChanges := buildExportMessages(snap.rec)
+	messages := buildExportMessages(snap.rec)
+	playerChanges := append([]story.PlayerChange(nil), snap.rec.PlayerChanges...)
 	raw, err := s.codec.EncodeGameFile(GameFile{
 		FormatVersion: GameFileFormatVersion,
 		World:         snap.worldFile,
@@ -127,7 +128,7 @@ func (s *Service) Export(ctx context.Context, id ident.GameID) (GameExportResult
 		Game:          snap.rec.Game,
 		Dock:          snap.rec.Dock,
 		Messages:      messages,
-		ManualChanges: manualChanges,
+		PlayerChanges: playerChanges,
 	})
 	if err != nil {
 		return GameExportResult{}, err
@@ -138,7 +139,7 @@ func (s *Service) Export(ctx context.Context, id ident.GameID) (GameExportResult
 	}, nil
 }
 
-func buildExportMessages(rec ports.GameFileRecords) ([]ports.ImportedMessage, []ports.ImportedCardChange) {
+func buildExportMessages(rec ports.GameFileRecords) []ports.ImportedMessage {
 	type swipeKey struct {
 		msg   ident.MessageID
 		swipe int
@@ -162,9 +163,12 @@ func buildExportMessages(rec ports.GameFileRecords) ([]ports.ImportedMessage, []
 		})
 	}
 	swipeCards := map[swipeKey][]ports.ImportedCardChange{}
-	var manual []ports.ImportedCardChange
 	for _, cc := range rec.CardChanges {
+		if cc.OwningMessageID == nil || cc.OwningSwipeIndex == nil {
+			continue
+		}
 		entry := ports.ImportedCardChange{
+			Undone:    cc.Undone,
 			CreatedAt: cc.CreatedAt,
 			Change: story.NewCardChange{
 				Origin:          cc.Origin,
@@ -180,12 +184,21 @@ func buildExportMessages(rec ports.GameFileRecords) ([]ports.ImportedMessage, []
 				NewText:         cc.NewText,
 			},
 		}
-		if cc.OwningMessageID != nil && cc.OwningSwipeIndex != nil {
-			k := swipeKey{*cc.OwningMessageID, *cc.OwningSwipeIndex}
-			swipeCards[k] = append(swipeCards[k], entry)
-			continue
-		}
-		manual = append(manual, entry)
+		k := swipeKey{*cc.OwningMessageID, *cc.OwningSwipeIndex}
+		swipeCards[k] = append(swipeCards[k], entry)
+	}
+	cuts := map[swipeKey][]ports.ImportedHistoryCut{}
+	for _, hc := range rec.HistoryCuts {
+		k := swipeKey{hc.OwningMessageID, hc.OwningSwipeIndex}
+		cuts[k] = append(cuts[k], ports.ImportedHistoryCut{
+			CreatedAt: hc.CreatedAt,
+			Cut: story.NewHistoryCutRecord{
+				FirstLeftMessageID:  hc.FirstLeftMessageID,
+				LastLeftMessageID:   hc.LastLeftMessageID,
+				DroppedLoreIDs:      append([]ident.LoreKey(nil), hc.DroppedLoreIDs...),
+				DroppedCharacterIDs: append([]ident.CharacterID(nil), hc.DroppedCharacterIDs...),
+			},
+		})
 	}
 
 	messages := make([]ports.ImportedMessage, len(rec.Story))
@@ -203,9 +216,11 @@ func buildExportMessages(rec ports.GameFileRecords) ([]ports.ImportedMessage, []
 					ImpersonateDirection: sw.ImpersonateDirection,
 					State:                story.CloneSwipeState(sw.State),
 				},
+				Edited:        sw.Edited,
 				RewriteChat:   chats[k],
 				MemoryEntries: mems[k],
 				CardChanges:   swipeCards[k],
+				HistoryCuts:   cuts[k],
 			}
 		}
 		messages[i] = ports.ImportedMessage{
@@ -216,7 +231,7 @@ func buildExportMessages(rec ports.GameFileRecords) ([]ports.ImportedMessage, []
 			Swipes:           swipes,
 		}
 	}
-	return messages, manual
+	return messages
 }
 
 func (s *Service) Import(ctx context.Context, raw []byte) (ident.GameID, error) {
@@ -260,13 +275,13 @@ func (s *Service) Import(ctx context.Context, raw []byte) (ident.GameID, error) 
 }
 
 type preparedGameImport struct {
-	worldImp    ports.WorldImport
-	freePersona *world.Persona
-	presets     []preset.Preset
-	game        story.Game
-	dock        story.Dock
-	messages    []ports.ImportedMessage
-	manual      []ports.ImportedCardChange
+	worldImp      ports.WorldImport
+	freePersona   *world.Persona
+	presets       []preset.Preset
+	game          story.Game
+	dock          story.Dock
+	messages      []ports.ImportedMessage
+	playerChanges []story.PlayerChange
 }
 
 func prepareGameFileImport(gf GameFile) (preparedGameImport, error) {
@@ -350,20 +365,20 @@ func prepareGameFileImport(gf GameFile) (preparedGameImport, error) {
 		Game:          gameCopy,
 		Dock:          gf.Dock,
 		Messages:      gf.Messages,
-		ManualChanges: gf.ManualChanges,
+		PlayerChanges: gf.PlayerChanges,
 	}
 	if err := checkImp.Validate(); err != nil {
 		return preparedGameImport{}, err
 	}
 
 	return preparedGameImport{
-		worldImp:    worldImp,
-		freePersona: freePersona,
-		presets:     presets,
-		game:        gameCopy,
-		dock:        gf.Dock,
-		messages:    gf.Messages,
-		manual:      gf.ManualChanges,
+		worldImp:      worldImp,
+		freePersona:   freePersona,
+		presets:       presets,
+		game:          gameCopy,
+		dock:          gf.Dock,
+		messages:      gf.Messages,
+		playerChanges: gf.PlayerChanges,
 	}, nil
 }
 
@@ -678,7 +693,6 @@ func (s *Service) commitPreparedGameImport(ctx context.Context, prep preparedGam
 		game.Name = chooseUniqueGameName(game.Name, idx.gameNamesTaken)
 
 		msgs := remapCardChangePersonaIDsInMsgs(prep.messages, prep.game.PersonaKey, finalPersonaKey)
-		manual := remapCardChangePersonaIDs(prep.manual, prep.game.PersonaKey, finalPersonaKey)
 
 		imp := ports.GameImport{
 			ReuseWorld:    worldPlan.reuseWorld,
@@ -688,7 +702,7 @@ func (s *Service) commitPreparedGameImport(ctx context.Context, prep preparedGam
 			Game:          game,
 			Dock:          prep.dock,
 			Messages:      msgs,
-			ManualChanges: manual,
+			PlayerChanges: prep.playerChanges,
 		}
 		gid, err := s.store.ImportGame(ctx, imp)
 		if err == nil {

@@ -60,6 +60,9 @@ var (
 	saveGameSettingsWords  = httpkit.Words{Noun: "Game settings", Predicate: "were not saved"}
 	exportGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not exported"}
 	importGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not imported"}
+	savePlayerChangesWords = httpkit.Words{Noun: "card changes", Predicate: "were not saved"}
+	resetPlayerFieldWords  = httpkit.Words{Noun: "field", Predicate: "was not reset to the World's text"}
+	undoCardChangeWords    = httpkit.Words{Noun: "story card change", Predicate: "was not updated"}
 	formWords              = httpkit.Words{Noun: "form", Predicate: "was not opened"}
 	addConnWords           = httpkit.Words{Noun: "Connection", Predicate: "was not saved"}
 	editConnWords          = httpkit.Words{Noun: "Connection", Predicate: "was not saved"}
@@ -146,6 +149,12 @@ func (s *server) routeTable() []routeEntry {
 		gameRoute("GET", "/debug/is_busy", busyWords, s.isBusy),
 		gameRoute("GET", "/debug/state", debugStateWords, s.debugState),
 		gameRoute("GET", "/fragment/message/{id}/room", formWords, s.roomForm),
+		gameRoute("GET", "/fragment/game/characters/{id}/view", formWords, s.gameCharacterPreview),
+		gameRoute("GET", "/fragment/game/persona", formWords, s.gamePersonaForm),
+		gameRoute("GET", "/fragment/game/characters/{id}", formWords, s.gameCharacterForm),
+		gameRoute("POST", "/game/characters/save", savePlayerChangesWords, s.saveGameCharacterChanges),
+		gameRoute("POST", "/game/characters/reset", resetPlayerFieldWords, s.resetGameCharacterField),
+		gameRoute("POST", "/game/characters/card-change", undoCardChangeWords, s.setGameCardChangeUndone),
 
 		globalFunc("POST", "/games", "creates a new Game and works with or without an active Game", s.createGame, gameWords),
 		globalFunc("POST", "/games/import", "imports a Game file zip as a new Game with or without an active Game", s.importGame, importGameWords),

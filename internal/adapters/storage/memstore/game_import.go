@@ -183,6 +183,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 		chats := map[chatKey]story.RewriteChat{}
 		var mems []story.MemoryEntry
 		var cards []story.CardChange
+		var cuts []story.HistoryCutRecord
 
 		for i, m := range imp.Messages {
 			newMsgID := newMsgIDs[i]
@@ -194,7 +195,9 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			for swIdx, sw := range m.Swipes {
 				ns := sw.Swipe
 				ns.State = ports.RemapSwipeState(sw.Swipe.State, msgIDMap)
-				swipes[swIdx] = storedSwipe(swIdx, ns)
+				stored := storedSwipe(swIdx, ns)
+				stored.Edited = sw.Edited
+				swipes[swIdx] = stored
 
 				if len(sw.RewriteChat) > 0 {
 					reqs := make([]story.RewriteRequest, len(sw.RewriteChat))
@@ -271,7 +274,28 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 						PartnerName:      checked.PartnerName,
 						ReplacedText:     checked.ReplacedText,
 						NewText:          checked.NewText,
+						Undone:           cc.Undone,
 						CreatedAt:        ct,
+					}))
+				}
+
+				for _, rawCut := range sw.HistoryCuts {
+					c := ports.RemapHistoryCut(rawCut.Cut, msgIDMap)
+					nextSeqs.HistoryCut++
+					ct := now
+					if !rawCut.CreatedAt.IsZero() {
+						ct = normTime(rawCut.CreatedAt)
+					}
+					cuts = append(cuts, cloneHistoryCutRecord(story.HistoryCutRecord{
+						ID:                  nextSeqs.HistoryCut,
+						GameID:              gid,
+						OwningMessageID:     newMsgID,
+						OwningSwipeIndex:    swIdx,
+						FirstLeftMessageID:  c.FirstLeftMessageID,
+						LastLeftMessageID:   c.LastLeftMessageID,
+						DroppedLoreIDs:      c.DroppedLoreIDs,
+						DroppedCharacterIDs: c.DroppedCharacterIDs,
+						CreatedAt:           ct,
 					}))
 				}
 			}
@@ -285,38 +309,32 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			}
 		}
 
-		for _, cc := range imp.ManualChanges {
-			checked, _ := ports.RemapCardChange(cc.Change, msgIDMap).Checked(story.OriginPlayer)
-			nextSeqs.Card++
-			ct := now
-			if !cc.CreatedAt.IsZero() {
-				ct = normTime(cc.CreatedAt)
+		var playerChanges []story.PlayerChange
+		if len(imp.PlayerChanges) > 0 {
+			playerChanges = make([]story.PlayerChange, 0, len(imp.PlayerChanges))
+			for _, pc := range imp.PlayerChanges {
+				nextSeqs.PlayerCard++
+				ct := now
+				if !pc.CreatedAt.IsZero() {
+					ct = normTime(pc.CreatedAt)
+				}
+				cp := clonePlayerChange(pc)
+				cp.ID = nextSeqs.PlayerCard
+				cp.GameID = gid
+				cp.CreatedAt = ct
+				playerChanges = append(playerChanges, cp)
 			}
-			cards = append(cards, cloneCardChange(story.CardChange{
-				ID:              nextSeqs.Card,
-				GameID:          gid,
-				Origin:          checked.Origin,
-				SourceMessageID: checked.SourceMessageID,
-				TargetKind:      checked.TargetKind,
-				TargetID:        checked.TargetID,
-				TargetName:      checked.TargetName,
-				Field:           checked.Field,
-				PartnerKind:     checked.PartnerKind,
-				PartnerID:       checked.PartnerID,
-				PartnerName:     checked.PartnerName,
-				ReplacedText:    checked.ReplacedText,
-				NewText:         checked.NewText,
-				CreatedAt:       ct,
-			}))
 		}
 
 		rec := &gameRec{
-			Game:     g,
-			Dock:     cloneDock(imp.Dock),
-			Messages: msgs,
-			Chats:    chats,
-			Memories: mems,
-			Cards:    cards,
+			Game:          g,
+			Dock:          cloneDock(imp.Dock),
+			Messages:      msgs,
+			Chats:         chats,
+			Memories:      mems,
+			Cards:         cards,
+			HistoryCuts:   cuts,
+			PlayerChanges: playerChanges,
 		}
 		rec.bytes = gameRecBytes(rec)
 		addBytes := rec.bytes

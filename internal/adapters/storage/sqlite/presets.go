@@ -184,26 +184,26 @@ func (c *catalogStore) SavePreset(ctx context.Context, p preset.Preset) error {
 	if err != nil {
 		return err
 	}
-	return c.db.write(ctx, func(q queryer) (bool, error) {
+	return c.db.write(ctx, func(q queryer) error {
 		var existingType preset.Type
 		err := q.QueryRowContext(ctx, "SELECT kind FROM presets WHERE id=?", p.ID).Scan(&existingType)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return false, err
+			return err
 		}
 		if err == nil {
 			if existingType != p.Type {
-				return false, bad("cannot change preset type of %q from %s to %s", p.ID, existingType, p.Type)
+				return bad("cannot change preset type of %q from %s to %s", p.ID, existingType, p.Type)
 			}
 			if err := c.ensurePresetModesInUseAllowed(ctx, q, p); err != nil {
-				return false, err
+				return err
 			}
 		}
 		if err := c.ensurePresetNameAvailable(ctx, q, p); err != nil {
-			return false, err
+			return err
 		}
 		_, err = q.ExecContext(ctx, "INSERT OR REPLACE INTO presets("+presetCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?)",
 			p.ID, p.Name, p.Type, p.Role, p.Instructions, p.WritingStyle, p.OutputFormat, modes, oc, p.ResponseLength, paramsRaw)
-		return err == nil, err
+		return err
 	})
 }
 
@@ -249,31 +249,31 @@ func (c *catalogStore) DeletePreset(ctx context.Context, id ident.PresetID) erro
 	if _, shipped := c.presets[id]; shipped {
 		return fmt.Errorf("%w: Cannot delete default presets", errtext.ErrReadOnly)
 	}
-	return c.db.write(ctx, func(q queryer) (bool, error) {
+	return c.db.write(ctx, func(q queryer) error {
 		has, err := exists(ctx, q, "SELECT 1 FROM presets WHERE id=?", id)
 		if err != nil {
-			return false, err
+			return err
 		}
 		if !has {
-			return false, fmt.Errorf("%w: preset %q", errtext.ErrNotFound, id)
+			return fmt.Errorf("%w: preset %q", errtext.ErrNotFound, id)
 		}
 		inMode, err := exists(ctx, q,
 			"SELECT 1 FROM mode_defaults WHERE ? IN (system_preset,quantifier_preset,objective_check_preset,impersonate_preset,options_preset) LIMIT 1", id)
 		if err != nil {
-			return false, err
+			return err
 		}
 		if inMode {
-			return false, &ports.PresetInUseError{ModeDefault: true}
+			return &ports.PresetInUseError{ModeDefault: true}
 		}
 		var gameCount int
 		if err := q.QueryRowContext(ctx,
 			"SELECT COUNT(*) FROM games WHERE ? IN (preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options)", id).Scan(&gameCount); err != nil {
-			return false, err
+			return err
 		}
 		if gameCount > 0 {
-			return false, &ports.PresetInUseError{GameCount: gameCount}
+			return &ports.PresetInUseError{GameCount: gameCount}
 		}
 		_, err = q.ExecContext(ctx, "DELETE FROM presets WHERE id=?", id)
-		return err == nil, err
+		return err
 	})
 }

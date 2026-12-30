@@ -8,6 +8,8 @@ The dashboard shows one **screen**: the header, the failure banner and the visib
 |---|---|
 | none | `header`, `failure-banner` |
 | Game | `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `more-actions-control`, `send-control`, `autoplay-start-control`, `autoplay-controls`, `status-display` |
+| Context | `context` |
+| Story history | `story-history` |
 | Settings | `settings` |
 | Prompt Presets | `prompt-presets` |
 | Worlds | `worlds` |
@@ -20,9 +22,9 @@ When the stamp of the answer differs from the stamp of the page, the page sends 
 
 A tab's parts exist only while the tab is open. A tab change empties each part of the tab that closes and loads the tab that opens. No part holds a dialog form. A form that waits for a Save is in the edit dialog, outside every part. The story-log entry in edit is the one draft inside a part.
 
-A load keeps what it does not change. It skips two kinds of element: the story-log entry in edit (`data-editing`), and a control whose request is in flight. After a load, a control sends only the request that it names now. When a load starts, it carries the tab's Game (`tabGame`), the tab that was visible, and the requested Games page (`<html data-games-page>`, `docs/specs/browser_games.md`). It also carries the Game filter of the LLM Messages panel (`<html data-llm-game>`, `docs/specs/browser_llm_messages.md`) and the Worlds tree selection (`<html data-worlds-selection>`, `docs/specs/browser_worlds.md`). The load drops an answer that does not match what is visible now. The answer does not match after a change of the tab's Game, the tab, the Games page, the Game filter or the Worlds selection. It also does not match when a visible part was not in the load, such as a Rewrite panel that opened or moved to another Message.
+A load keeps what it does not change. It skips two kinds of element: the story-log entry in edit (`data-editing`), and a control whose request is in flight. After a load, a control sends only the request that it names now. When a load starts, it carries the tab's Game (`tabGame`), the tab that was visible, the requested Games page (`<html data-games-page>`, `docs/specs/browser_games.md`), and the requested Story history page (`<html data-history-page>`, `docs/specs/browser_story_history.md`). It also carries the Game filter of the LLM Messages panel (`<html data-llm-game>`, `docs/specs/browser_llm_messages.md`), the Worlds tree selection (`<html data-worlds-selection>`, `docs/specs/browser_worlds.md`), the first shown story-log Message id (`<html data-story-from>`, `docs/specs/browser_story_log.md`), and the Context mode (`<html data-context-mode>` when `sent`, `docs/specs/browser_context.md`). On the Context tab (`docs/specs/browser_context.md`), the chosen Context slice and open item disclosures stay preserved across screen loads within the same mode and Game, and reset when switching modes or Games. The load drops an answer that does not match what is visible now. The answer does not match after a change of the tab's Game, the tab, the Games page, the Story history page, the Game filter, the Worlds selection, the first shown story-log Message id, or the Context mode. It also does not match when a visible part was not in the load, such as a Rewrite panel that opened or moved to another Message.
 
-A load that morphs an answer records the stamp of what it rendered. Eight events clear that stamp until the next load. Five are a completed non-read request, a tab close, a Games pager click, a Worlds tree selection click, and an LLM Messages Game filter change. The others are the end of a story-log edit and opening the Rewrite panel on a Message. A load clearing an explicit LLM Messages Game filter after the tab's Game changed also clears it.
+A load that morphs an answer records the stamp of what it rendered. Fourteen events clear that stamp until the next load. Five are a completed non-read request, a tab close, a Games pager click, a Worlds tree selection click, and an LLM Messages Game filter change. Two are a Story history pager click and a Story history timeline jump. Three more are the end of a story-log edit, opening the Rewrite panel on a Message, and clicking Load earlier Messages. Two more are switching the Context mode (`Next prompt` or `Last prompt sent`) and a load clearing `context_mode` (or `history_page`) after the tab's Game changed. A load clearing an explicit LLM Messages Game filter or `story_from` after the tab's Game changed accounts for the other two.
 
 A non-2xx answer of `GET /changes` or `GET /screen` shows in `#notice`, and every part keeps its content. Only a network error, or an engine that stays silent for the time limit (`<html data-ask-timeout-ms>`, 10 s), shows the Unreachable banner. The silence counts from the start of the request, and again from each piece of the answer that the page receives.
 
@@ -555,4 +557,35 @@ Then the header shows "Game not found", the story log is empty, and the Games ta
 Given Tab 1 showing Game G1 and Tab 2 showing Game G2
 When Tab 1 updates a Settings value (such as Text Check mode) or edits a World
 Then Tab 2 sees the updated Settings and World on its tab load
+```
+
+#### Scenario 49: Status-only updates skip morphing story-log when story_token matches
+
+```gherkin
+Given the dashboard is loaded on the Game tab and the page is quiet
+When a non-story revision bump occurs (such as a Text Check Settings write) and the page asks
+Then GET /screen carries story_token
+And the server answers <template data-part="story-log" data-unchanged></template>
+And #story-log is not morphed and screen:loaded does not include story-log
+And X-Revision updates and changed parts still morph
+```
+
+#### Scenario 50: Ending an inline edit clears the cached story_token so the entry restores from server HTML
+
+```gherkin
+Given an inline edit is open in #story-log
+And a non-story revision bump returned data-unchanged for story-log
+When the player cancels the edit
+Then the next GET /screen omits story_token
+And #story-log reloads from server HTML with the entry restored
+```
+
+#### Scenario 51: Leaving the Game tab or switching Games clears the cached story_token
+
+```gherkin
+Given the dashboard is loaded on the Game tab with a cached story_token
+When the player opens another tab and returns to the Game tab
+Then the first GET /screen back on the Game tab omits story_token and reloads story-log
+When the player switches to a second Game
+Then GET /screen clears the prior story_token and renders the second Game's story-log
 ```

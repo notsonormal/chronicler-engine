@@ -1,6 +1,3 @@
-// Package jobs runs the Job and holds the busy state of each Game. It implements
-// jobspec.Engine.
-//
 // One mutex (e.mu) guards all engine state of all Games. Model calls and step reads run without
 // e.mu. Each step commit checks that its Job is live, runs Store.Update, reports to the Observer,
 // and bumps the shared revision Ledger under e.mu. Every request that changes a saved Game also
@@ -75,7 +72,7 @@ type gameState struct {
 	dockSeq   uint64 // stamp of the Job whose set the dock offers, 0 for none (R19a)
 }
 
-// run is an Autoplay run. Pointer identity distinguishes it from a later run on the same Game.
+// Pointer identity distinguishes this Autoplay run from a later run on the same Game.
 type run struct {
 	budget int
 	cycles int
@@ -134,9 +131,8 @@ func (k jobKind) String() string {
 	}
 }
 
-// job is one accepted Job. Immutable fields above step are set before its goroutine starts;
-// step through lateDone are guarded by e.mu. cutFloor, memState, and stagedMem are owned by
-// the single runJob goroutine.
+// Immutable fields above step are set before the goroutine starts; step through lateDone
+// are guarded by e.mu; cutFloor, memState, and stagedMem belong to the single runJob goroutine.
 type job struct {
 	id         string
 	seq        uint64
@@ -165,7 +161,6 @@ type job struct {
 	ctx        context.Context
 	cancel     context.CancelFunc
 
-	// Owned by the single runJob goroutine.
 	cutFloor  jobspec.CutFloor
 	memState  any
 	stagedMem []jobspec.MemoryChunk
@@ -310,12 +305,16 @@ func (e *Engine) update(ctx context.Context, g *gameState, fn func(jobspec.Tx) e
 }
 
 // A failure to store the record never changes a failure line (R39). Caller holds e.mu.
-func (e *Engine) called(j *job, role jobspec.Role, log jobspec.CallLog, err error) {
+func (e *Engine) called(j *job, role jobspec.Role, log jobspec.CallLog, err error) *int64 {
 	rec := jobspec.CallRecord{Game: j.g.id, JobID: j.seq, Role: role, At: e.now(), Log: log, Err: err}
 	if err != nil {
 		rec.Error = err.Error()
 	}
-	_ = e.store.RecordCall(e.root, rec)
+	id, rerr := e.store.RecordCall(e.root, rec)
+	if rerr != nil || id <= 0 {
+		return nil
+	}
+	return &id
 }
 
 // Caller holds e.mu.
