@@ -2,11 +2,9 @@ const editDialog = document.getElementById("edit-dialog");
 const editDialogBody = document.getElementById("edit-dialog-body");
 
 const FOCUSABLE = "input:not([type=hidden]), select, textarea, button, a[href]";
-// An Edit that opens a form puts the caret in its first field.
 const FOCUSABLE_FIELD = "input:not([type=hidden]), select, textarea";
 
-// `focus()` is a no-op on a hidden or detached control, so a candidate counts
-// only once it holds focus.
+// `focus()` is a no-op on a hidden or detached control.
 function focusFirstIn(root, selector) {
   if (!root || !root.querySelectorAll) return false;
   for (const next of root.querySelectorAll(selector)) {
@@ -18,11 +16,27 @@ function focusFirstIn(root, selector) {
 }
 
 function focusInto(root) {
-  return focusFirstIn(root, FOCUSABLE_FIELD) || focusFirstIn(root, FOCUSABLE);
+  return (
+    focusFirstIn(root, "[autofocus]") ||
+    focusFirstIn(root, FOCUSABLE_FIELD) ||
+    focusFirstIn(root, FOCUSABLE)
+  );
 }
 
-// A load can replace the opener node, but the server renders the same id on the
-// control that replaces it.
+function openEditDialogWithTemplate(template, opener) {
+  if (!editDialog || !editDialogBody || !template || !template.content) return false;
+  dialogOpenerId = opener && opener.id ? opener.id : "";
+  editDialogBody.replaceChildren(template.content.cloneNode(true));
+  if (!editDialog.open) {
+    editDialog.showModal();
+    editDialog.scrollTop = 0;
+  }
+  renderDialogStatus();
+  focusInto(editDialogBody);
+  return true;
+}
+
+// Screen loads can replace the opener node while keeping its server-rendered id.
 let dialogOpenerId = "";
 
 document.body.addEventListener("htmx:afterSwap", function (evt) {
@@ -46,9 +60,7 @@ document.body.addEventListener("htmx:afterSwap", function (evt) {
   }
 });
 
-// The dialog is modal, so an answer that comes from a control outside it was sent
-// before the dialog opened. It must not replace the form that the player is
-// working in.
+// The dialog is modal, so any response from an outside control was sent before it opened.
 document.body.addEventListener("htmx:beforeSwap", function (evt) {
   if (!evt.detail) return;
   const xhr = evt.detail.xhr;
@@ -70,22 +82,17 @@ document.body.addEventListener("htmx:beforeSwap", function (evt) {
   evt.detail.shouldSwap = false;
 });
 
-// The dialog finds its opener by the id that the server renders on it, so focus
-// returns also when the opener had no focus at the click.
 function returnFocusAfterClose() {
   const opener = document.getElementById(dialogOpenerId);
   dialogOpenerId = "";
   if (opener) opener.focus();
 }
 
-// Each open of the dialog is one session. A save that waits for the screen closes
-// only the session that sent it, so it never closes a dialog that opened after it.
 let dialogSession = 0;
 let noticeSummary = "";
 let unreachableText = "";
 
-// The modal hides the banner, so the status line repeats the summary of the notice
-// and the Unreachable text of the banner.
+// The modal hides the page notice and banner, so surface them here.
 function renderDialogStatus() {
   const status = document.getElementById("edit-dialog-status");
   if (!status) return;
@@ -107,8 +114,6 @@ document.addEventListener("banner:changed", function (evt) {
   renderDialogStatus();
 });
 
-// Copy returns the new selection and edit URL; the dashboard opens it on the first screen
-// load after the copy dialog closes (or drops it if Worlds selection changes first).
 let pendingCopiedEditor = null;
 let readyCopiedEditor = null;
 
@@ -161,8 +166,6 @@ document.addEventListener("click", function (evt) {
   if (cancel && editDialog.contains(cancel)) editDialog.close();
 });
 
-// A save holds "Saving…" and takes no second submit, because the form is still on
-// screen and a second save would repeat the write.
 document.body.addEventListener("htmx:confirm", function (evt) {
   const element = evt.detail && evt.detail.elt;
   if (!element || element.tagName !== "FORM") return;

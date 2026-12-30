@@ -74,10 +74,17 @@ func PrepareShipped(in ports.Shipped) (*ShippedCache, error) {
 }
 
 type Config struct {
-	Options  ports.Options
-	Shipped  *ShippedCache
-	MaxBytes int64
+	Options                 ports.Options
+	Shipped                 *ShippedCache
+	MaxBytes                int64
+	ForceStopStoringPrompts bool
 }
+
+type Store struct {
+	*memStore
+}
+
+var _ ports.Store = (*Store)(nil)
 
 type memStore struct {
 	clock         func() time.Time
@@ -85,13 +92,13 @@ type memStore struct {
 	onStoryCommit func()
 	maxBytes      int64
 
-	// Shared read-only from ShippedCache; never mutated.
 	shippedWorlds   map[ident.WorldKey]world.World
 	shippedChars    map[ident.WorldKey]map[ident.CharacterID]world.Character
 	shippedPersonas map[ident.PersonaKey]world.Persona
 	shippedPresets  map[ident.PresetID]preset.Preset
 
 	mu          sync.RWMutex
+	dataVer     uint64
 	worlds      map[ident.WorldKey]world.World
 	chars       map[charKey]world.Character
 	personas    map[ident.PersonaKey]world.Persona
@@ -118,6 +125,10 @@ type memStore struct {
 var _ ports.Store = (*memStore)(nil)
 
 func OpenWithConfig(cfg Config) (ports.Store, error) {
+	return OpenSnapshotStore(cfg)
+}
+
+func OpenSnapshotStore(cfg Config) (*Store, error) {
 	shipped := cfg.Shipped
 	if shipped == nil {
 		var err error
@@ -149,10 +160,13 @@ func OpenWithConfig(cfg Config) (ports.Store, error) {
 	s.games = newPlayEngine(s.now)
 	if shipped.hasSettings {
 		s.settings = cloneSettings(shipped.defaultSettings)
+		if cfg.ForceStopStoringPrompts {
+			s.settings.StopStoringPrompts = true
+		}
 		s.hasSettings = true
 		s.settingsBytes = settingsBytes(s.settings)
 	}
-	return s, nil
+	return &Store{memStore: s}, nil
 }
 
 func (s *memStore) Close() error { return nil }
@@ -186,6 +200,9 @@ func (s *memStore) notify(changed, storyChanged bool) {
 func (s *memStore) write(fn func() (bool, error)) error {
 	s.mu.Lock()
 	changed, err := fn()
+	if err == nil && changed {
+		s.dataVer++
+	}
 	s.mu.Unlock()
 	if err != nil {
 		return err
@@ -197,6 +214,9 @@ func (s *memStore) write(fn func() (bool, error)) error {
 func (s *memStore) writeStory(fn func() (bool, error)) error {
 	s.mu.Lock()
 	changed, err := fn()
+	if err == nil && changed {
+		s.dataVer++
+	}
 	s.mu.Unlock()
 	if err != nil {
 		return err
@@ -233,6 +253,9 @@ func (s *memStore) Update(_ context.Context, gameID ident.GameID, fn func(ports.
 	}
 	storyMutated := tx.storyMutated
 	mutated := tx.Commit()
+	if mutated {
+		s.dataVer++
+	}
 	committed = true
 	s.mu.Unlock()
 	s.notify(mutated, storyMutated)

@@ -32,25 +32,25 @@ import (
 )
 
 type Deps struct {
-	Ledger      *revision.Ledger
-	Games       Games
-	Settings    *appsettings.Service
-	ConnTest    *appsettings.TestService
-	Presets     *presets.Service
-	Worlds      *catalogue.Worlds
-	Characters  *catalogue.Characters
-	Personas    *catalogue.Personas
-	Triggers    *catalogue.Triggers
-	Objectives  *catalogue.Objectives
-	Images      *catalogue.Images
-	ActionCheck *apptextcheck.Service
-	Engine      jobspec.Engine
-	Reader      *views.Reader
-	Renderer    *render.Renderer
-	Assets      fs.FS
-	// Ordered folders whose `images/` directories are served at `/data/images/` and pickable.
+	Ledger             *revision.Ledger
+	Games              Games
+	Settings           *appsettings.Service
+	ConnTest           *appsettings.TestService
+	Presets            *presets.Service
+	Worlds             *catalogue.Worlds
+	Characters         *catalogue.Characters
+	Personas           *catalogue.Personas
+	Triggers           *catalogue.Triggers
+	Objectives         *catalogue.Objectives
+	Images             *catalogue.Images
+	ActionCheck        *apptextcheck.Service
+	Engine             jobspec.Engine
+	Reader             *views.Reader
+	Renderer           *render.Renderer
+	Assets             fs.FS
 	DataDirs           []string
 	ResolveStaticImage StaticImageResolver
+	BrowserStorageMode bool
 	Log                *slog.Logger
 }
 
@@ -63,7 +63,6 @@ type server struct {
 	parts    map[string]partRenderer
 }
 
-// Routes leaves out the image folders and the answers to a wrong method.
 type Server struct {
 	http.Handler
 	Routes []RouteInfo
@@ -111,7 +110,14 @@ func New(deps Deps) *Server {
 			mux.HandleFunc(other+" "+entry.Pattern, s.methodNotAllowed(entry.Words))
 		}
 	}
-	handler := httpkit.StampPosts(deps.Ledger, httpkit.RefuseCrossSite(mux))
+	base := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/browser-storage/") {
+			notFound(w, r)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+	handler := httpkit.StampPosts(deps.Ledger, httpkit.RefuseCrossSite(base))
 	return &Server{
 		Handler: s.observeRequests(handler),
 		Routes:  routes,
@@ -246,9 +252,10 @@ func (s *server) changes(w http.ResponseWriter, _ *http.Request) {
 	srv, rev := s.Ledger.Changes()
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(struct {
-		Server   string `json:"server"`
-		Revision uint64 `json:"revision"`
-	}{srv, uint64(rev)})
+		Server         string `json:"server"`
+		Revision       uint64 `json:"revision"`
+		BrowserStorage bool   `json:"browser_storage,omitempty"`
+	}{srv, uint64(rev), s.BrowserStorageMode})
 }
 
 func (s *server) isBusy(w http.ResponseWriter, r *http.Request, game ident.GameID) {
