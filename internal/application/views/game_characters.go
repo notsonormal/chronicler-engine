@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -189,12 +190,12 @@ func (r *Reader) GameCharactersDialog(ctx context.Context, gameID ident.GameID) 
 		return GameCharactersDialog{}, err
 	}
 	var presentIDs []ident.CharacterID
-	msgs, err := r.store.Story(ctx, gameID)
+	win, err := r.store.StoryWindow(ctx, gameID, ports.StoryWindowQuery{Limit: 1})
 	if err != nil {
 		return GameCharactersDialog{}, err
 	}
-	if len(msgs) > 0 {
-		presentIDs = activeSwipe(msgs[len(msgs)-1]).State.CharactersPresent
+	if len(win.Messages) > 0 {
+		presentIDs = activeSwipe(win.Messages[len(win.Messages)-1]).State.CharactersPresent
 	}
 	pPlayer, pStory := metadataChangeSummary(gc.overlaid.PersonaMeta)
 	var pImg string

@@ -320,7 +320,7 @@ func TestStoryHistoryDividerMatchesNarratorCutAndHandlesUnconfigured(t *testing.
 		t.Fatalf("expected no divider when whole story fits, got %v", hFit.HistoryStartMessageID)
 	}
 
-	editHistorySpace(t, a, 500)
+	editHistorySpace(t, a, 1200)
 	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
 		st := story.SwipeState{CurrentRoomID: "roof"}
 		for i := range 8 {
@@ -356,7 +356,7 @@ func TestStoryHistoryDividerMatchesNarratorCutAndHandlesUnconfigured(t *testing.
 		t.Fatalf("marked entries = %d, want 1", marked)
 	}
 
-	// Verify it matches prompt.ReserveCut directly.
+	// Verify it matches prompt.ReserveCut with the next-step Stand-in directly.
 	g, _ := a.Store.Game(ctx, a.Game)
 	cfg, _ := a.Store.Settings(ctx)
 	w, _ := a.Store.World(ctx, g.WorldKey)
@@ -365,7 +365,7 @@ func TestStoryHistoryDividerMatchesNarratorCutAndHandlesUnconfigured(t *testing.
 	p, _ := a.Store.Preset(ctx, g.Settings.Presets.System)
 	conn, _ := cfg.SlotConnection("System")
 	rows := story.Rows(msgs)
-	hist := make([]prompt.HistoryMessage, len(rows))
+	hist := make([]prompt.HistoryMessage, len(rows), len(rows)+1)
 	for i, r := range rows {
 		role := ports.RoleAssistant
 		if !story.IsNarrationKind(r.Kind) {
@@ -373,10 +373,12 @@ func TestStoryHistoryDividerMatchesNarratorCutAndHandlesUnconfigured(t *testing.
 		}
 		hist[i] = prompt.HistoryMessage{ID: r.ID, Role: role, Text: r.Text}
 	}
+	standIn := strings.Repeat("x", prompt.StandInInputTokens*4)
+	hist = append(hist, prompt.HistoryMessage{ID: rows[len(rows)-1].ID + 1, Role: ports.RoleUser, Text: standIn})
 	room, _ := rows[len(rows)-1].State.Room(w.Map)
 	res := prompt.ReserveCut(prompt.Narration{
 		World: w, Persona: per, Perspective: string(g.Settings.Perspective), Tense: string(g.Settings.Tense),
-		Room: room, History: hist, Preset: p,
+		Room: room, History: hist, Action: standIn, Preset: p,
 	}, prompt.BudgetOf(conn))
 	if wantID := rows[res.Cut().KeptFrom()].ID; wantID != *hCut.HistoryStartMessageID {
 		t.Fatalf("HistoryStartMessageID = %d, ReserveCut gave %d", *hCut.HistoryStartMessageID, wantID)
@@ -570,10 +572,10 @@ func TestStoryHistoryHTTPScreenPartPagingGameScopingDividerAndTags(t *testing.T)
 
 	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
 		st := story.SwipeState{CurrentRoomID: "roof", CharactersPresent: []ident.CharacterID{"bob"}}
-		for i := range 6 {
+		for i := range 14 {
 			if _, err := tx.SaveText(story.NewMessage{
 				Kind:  story.MessageNarration,
-				Swipe: story.NewSwipe{Text: fmt.Sprintf("Later passage %d %s", i, strings.Repeat("alpha ", 160)), State: st},
+				Swipe: story.NewSwipe{Text: fmt.Sprintf("Later passage %d %s", i, strings.Repeat("alpha ", 20)), State: st},
 			}); err != nil {
 				return err
 			}
@@ -669,7 +671,7 @@ func TestStoryHistoryDoesNotCallFullStoryRead(t *testing.T) {
 	p, _ := a.Store.Preset(ctx, g.Settings.Presets.System)
 	conn, _ := cfg.SlotConnection("System")
 	rows := story.Rows(msgs)
-	hist := make([]prompt.HistoryMessage, len(rows))
+	hist := make([]prompt.HistoryMessage, len(rows), len(rows)+1)
 	for i, r := range rows {
 		role := ports.RoleAssistant
 		if !story.IsNarrationKind(r.Kind) {
@@ -677,10 +679,12 @@ func TestStoryHistoryDoesNotCallFullStoryRead(t *testing.T) {
 		}
 		hist[i] = prompt.HistoryMessage{ID: r.ID, Role: role, Text: r.Text}
 	}
+	standIn := strings.Repeat("x", prompt.StandInInputTokens*4)
+	hist = append(hist, prompt.HistoryMessage{ID: rows[len(rows)-1].ID + 1, Role: ports.RoleUser, Text: standIn})
 	room, _ := rows[len(rows)-1].State.Room(w.Map)
 	res := prompt.ReserveCut(prompt.Narration{
 		World: w, Persona: per, Perspective: string(g.Settings.Perspective), Tense: string(g.Settings.Tense),
-		Room: room, History: hist, Preset: p,
+		Room: room, History: hist, Action: standIn, Preset: p,
 	}, prompt.BudgetOf(conn))
 	wantID := rows[res.Cut().KeptFrom()].ID
 

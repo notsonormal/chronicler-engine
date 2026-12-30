@@ -7,7 +7,7 @@ Reads:
 
 Context can inspect the prompt that wrote the active Swipe of the last Narration Message (including an Event Narration, or an Opening Narration that was Retried or Rewritten). It reads stored state, makes no model call, and writes nothing.
 
-Each recorded call stores a list of prompt part spans (`Kind`, `Item`, structural `Name`, `MessageIndex`, byte `Length`, and estimated `Tokens`) with no prompt text inside the list. Each generated Swipe (from Narration, Retry, Event, Impersonate, or a used Rewrite Draft) keeps the ID of its LLM message.
+Each recorded call stores structural prompt part spans with no prompt text inside the list. Each generated Swipe (from Narration, Retry, Event, Impersonate, or a used Rewrite Draft) keeps the ID of its LLM message. Without sliced prompt text (`StopStoringPrompts`, purged prompts, or `SingleUserMessage`), `"Changed since call"` detects removed persistent items and token-size shifts on unwrapped parts, while full text comparison requires stored sliced prompt text.
 
 ## Scenarios
 

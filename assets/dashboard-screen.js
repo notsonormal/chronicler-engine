@@ -11,6 +11,15 @@ function clearStoryToken() {
   storyToken = "";
 }
 
+function clearGameViewState() {
+  clearStoryToken();
+  delete screenRoot.dataset.storyFrom;
+  delete screenRoot.dataset.llmGame;
+  delete screenRoot.dataset.historyPage;
+  delete screenRoot.dataset.contextMode;
+  if (typeof resetContextViewState === "function") resetContextViewState();
+}
+
 function readUrlGame() {
   try {
     return (new URLSearchParams(window.location.search).get("game") || "").trim();
@@ -187,11 +196,7 @@ document.body.addEventListener("htmx:beforeSend", function (evt) {
         if (answerGame && answerGame !== tabGame) {
           tabGame = answerGame;
           writeUrlGame(tabGame);
-          clearStoryToken();
-          delete screenRoot.dataset.storyFrom;
-          delete screenRoot.dataset.historyPage;
-          delete screenRoot.dataset.contextMode;
-          if (typeof resetContextViewState === "function") resetContextViewState();
+          clearGameViewState();
         }
       }
       endRequest(element, config);
@@ -373,6 +378,7 @@ async function loadScreen() {
   const asked = visibleScreen();
   const number = (loadsStarted += 1);
   const hasStoryLog = asked.parts.some((part) => part.dataset.part === "story-log");
+  const hasStoryHistory = asked.parts.some((part) => part.dataset.part === "story-history");
   const hasContext = asked.parts.some((part) => part.dataset.part === "context");
   const sentStoryToken = hasStoryLog ? storyToken : "";
   const query =
@@ -380,7 +386,9 @@ async function loadScreen() {
     asked.parts.map((part) => part.dataset.part).join(",") +
     (asked.tabGame ? "&game=" + encodeURIComponent(asked.tabGame) : "") +
     (asked.gamesPage ? "&games_page=" + asked.gamesPage : "") +
-    (asked.historyPage ? "&history_page=" + encodeURIComponent(asked.historyPage) : "") +
+    (hasStoryHistory && asked.historyPage
+      ? "&history_page=" + encodeURIComponent(asked.historyPage)
+      : "") +
     (asked.llmGame ? "&llm_game=" + encodeURIComponent(asked.llmGame) : "") +
     (asked.worldsSelection
       ? "&worlds_selection=" + encodeURIComponent(asked.worldsSelection)
@@ -414,10 +422,11 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   const nextGame = response.headers.get("X-Game") || "";
   const activeGameChanged = previousGame !== undefined && previousGame !== nextGame;
   const hadStoryFrom = activeGameChanged && screenRoot.dataset.storyFrom !== undefined;
+  const hadLlmFilter = activeGameChanged && screenRoot.dataset.llmGame !== undefined;
+  const hadHistoryPage = activeGameChanged && screenRoot.dataset.historyPage !== undefined;
+  const hadContextMode = activeGameChanged && screenRoot.dataset.contextMode !== undefined;
   if (activeGameChanged) {
-    clearStoryToken();
-    delete screenRoot.dataset.storyFrom;
-    if (typeof resetContextViewState === "function") resetContextViewState();
+    clearGameViewState();
   }
   if (activeGameChanged && nextGame !== "") {
     if (typeof revertEdit === "function") revertEdit();
@@ -475,14 +484,6 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
     }
   }
   written.forEach((part, index) => applyFocusPlan(part, plans[index]));
-  const hadLlmFilter = activeGameChanged && screenRoot.dataset.llmGame !== undefined;
-  const hadHistoryPage = activeGameChanged && screenRoot.dataset.historyPage !== undefined;
-  const hadContextMode = activeGameChanged && screenRoot.dataset.contextMode !== undefined;
-  if (activeGameChanged) {
-    delete screenRoot.dataset.llmGame;
-    delete screenRoot.dataset.historyPage;
-    delete screenRoot.dataset.contextMode;
-  }
   screenRoot.dataset.game = nextGame;
   if (activeGameChanged && nextGame !== "" && typeof syncCommandDraft === "function") {
     syncCommandDraft();
@@ -516,6 +517,9 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
     (hadContextMode && names.includes("context")) ||
     needFreshStoryLog
   ) {
+    if (hadContextMode && names.includes("context") && typeof resetContextViewState === "function") {
+      resetContextViewState();
+    }
     forgetScreenStamp();
     askNow();
   }

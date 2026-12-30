@@ -7,10 +7,27 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/objectivecheck"
+	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
+
+func messageIDAt(rows []story.Row, idx int) *ident.MessageID {
+	if idx < 0 || idx >= len(rows) {
+		return nil
+	}
+	id := rows[idx].ID
+	return &id
+}
+
+func equalMessageIDPtr(a, b *ident.MessageID) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
 
 func skipObjectiveCheck(err error) (jobspec.ObjectiveCheckResult, error) {
 	return jobspec.ObjectiveCheckResult{Log: jobspec.CallLog{Skip: true}}, err
@@ -67,8 +84,20 @@ func (m *modelAdapter) ObjectiveCheck(ctx context.Context, call jobspec.Call) (j
 	}
 	narration := view.narration()
 	narration.Preset = chosen
-	narration.ObjectiveCheck = objectivecheck.Question(asked, view.vars())
-	assembled, err := view.assemble(narration, conn)
+	budget := prompt.BudgetOf(conn)
+	maxKept := story.FirstUncovered(view.memory, view.rows)
+	firstUncovered := messageIDAt(view.rows, maxKept)
+	narration.ObjectiveCheck = objectivecheck.Question(asked, view.varsAt(firstUncovered))
+	reserved := prompt.ReserveCutWithin(narration, budget, maxKept)
+	firstKept := messageIDAt(view.rows, reserved.Cut().KeptFrom())
+	if !equalMessageIDPtr(firstKept, firstUncovered) {
+		narration.ObjectiveCheck = objectivecheck.Question(asked, view.varsAt(firstKept))
+		reserved = prompt.ReserveCutWithin(narration, budget, maxKept)
+		if nextKept := messageIDAt(view.rows, reserved.Cut().KeptFrom()); !equalMessageIDPtr(nextKept, firstKept) {
+			narration.ObjectiveCheck = objectivecheck.Question(asked, view.varsAt(nextKept))
+		}
+	}
+	assembled, err := prompt.AssembleWithCut(narration, budget, reserved)
 	if err != nil {
 		return skipObjectiveCheck(toCallError(err))
 	}

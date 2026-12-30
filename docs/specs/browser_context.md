@@ -106,7 +106,7 @@ Then Last prompt sent still shows the call's prompt and displays a notice that t
 ```gherkin
 Given a Game whose last Narration ran with Stop storing prompts enabled
 When the player views Context in Last prompt sent mode
-Then Last prompt sent shows the seven slices with part names and byte/token sizes, hides all prompt text, and explains why prompt text is absent
+Then Last prompt sent shows the seven slices with part names and byte and token sizes, hides all prompt text, and explains why prompt text is absent
 ```
 
 #### Scenario 12: Switching Games resets Last prompt sent back to Next prompt

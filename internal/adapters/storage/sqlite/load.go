@@ -438,9 +438,6 @@ partner_kind,partner_id,partner_name,replaced_text,new_text,undone,created_at FR
 			&c.Field, &c.PartnerKind, &c.PartnerID, &c.PartnerName, &c.ReplacedText, &c.NewText, &c.Undone, &ts); err != nil {
 			return err
 		}
-		if err := c.Validate(); err != nil {
-			return fmt.Errorf("card change %d: %w", c.ID, err)
-		}
 		if om.Valid {
 			m := ident.MessageID(om.Int64)
 			i := int(oi.Int64)
@@ -451,6 +448,9 @@ partner_kind,partner_id,partner_name,replaced_text,new_text,undone,created_at FR
 			return err
 		}
 		c.CreatedAt = t
+		if err := c.Validate(); err != nil {
+			return fmt.Errorf("card change %d: %w", c.ID, err)
+		}
 		out = append(out, c)
 		return nil
 	})

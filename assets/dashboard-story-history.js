@@ -185,6 +185,14 @@ document.addEventListener("screen:loaded", function (event) {
   }
 });
 
+document.addEventListener("screen:beforemorph", function (event) {
+  if (event.detail && event.detail.activeGameChanged) {
+    pendingHistoryJump = null;
+    pendingHistoryPageScroll = false;
+    clearStoryHistoryHighlight();
+  }
+});
+
 document.addEventListener("screen:cleared", function (event) {
   if (event.detail.parts.includes("story-history")) {
     pendingHistoryJump = null;

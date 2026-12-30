@@ -89,14 +89,9 @@ func (v storyView) narration() prompt.Narration {
 	}
 }
 
-func (v storyView) vars() preset.Vars {
+func (v storyView) varsAt(cut *ident.MessageID) preset.Vars {
 	persona := v.persona
 	if len(v.cards) > 0 || len(v.players) > 0 {
-		var cut *ident.MessageID
-		if firstUncovered := story.FirstUncovered(v.memory, v.rows); firstUncovered < len(v.rows) {
-			id := v.rows[firstUncovered].ID
-			cut = &id
-		}
 		persona = overlayCards(v.world.Characters, v.persona, v.cards, v.players, cut).Persona
 	}
 	vars := preset.NewVars(persona.Name)
@@ -440,6 +435,8 @@ func (b *Steps) HistoryStartMessageID(ctx context.Context, gid ident.GameID) (*i
 		}
 	}
 
+	needsStandIn := nextStepForLastMessage(tail[len(tail)-1]).needsStandIn
+
 	for {
 		msgs := combineOpeningAndTail(opening, tail, hasEarlier)
 		rows := story.Rows(msgs)
@@ -456,6 +453,12 @@ func (b *Steps) HistoryStartMessageID(ctx context.Context, gid ident.GameID) (*i
 			players:      players,
 		}.narration()
 		narration.Preset = chosen
+		if needsStandIn {
+			narration.Action = standInActionText()
+			narration.History = append(narration.History, prompt.HistoryMessage{
+				ID: tail[len(tail)-1].ID + 1, Role: ports.RoleUser, Text: narration.Action,
+			})
+		}
 		reserved := prompt.ReserveCut(narration, budget)
 		keptFrom := reserved.Cut().KeptFrom()
 		if !hasEarlier || keptFrom > 1 {

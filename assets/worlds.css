@@ -860,7 +860,7 @@ button.world-tile:hover {
 }
 
 .editor-dialog-sub {
-    margin: -8px 0 0;
+    margin: 4px 0 0;
     font-size: var(--font-size-small);
 }
 

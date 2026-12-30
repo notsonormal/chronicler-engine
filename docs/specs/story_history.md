@@ -1,16 +1,15 @@
 # Feature Spec: Story History
 
+Reads:
+- `GET /screen?parts=story-history`
+- `GET /screen?parts=story-history&history_page=<n>`
+- `views.Reader.StoryHistory`
+
 Story history is a read-only view of a Game's entire story from its opening Narration to the last Message, organized into 50-Message pages anchored from Message `#1`.
 
 ## Overview
 
-The view model builds from `StoryOutline`, windowed `StoryWindow` reads, and stored Memory and Cut records without loading every Swipe text of a long story:
-
-- An **outline read** (`StoryOutline`) returns every Message's `ID`, `Kind`, `ActiveSwipeIndex`, active `EventRecord`, and active `SwipeState` in story order, without reading `Swipe.Text`.
-- A **paged range read** (`StoryWindow` with `FromID` at the page's first Message and `Limit: 50`) loads the 50 Messages for the requested 1-indexed page, and `HistoryStartMessageID` pages backward from the tail (plus the opening Message when earlier Messages exist) using `StoryWindow` instead of calling `Story`.
-- **Stored Memory and Cut records** (`MemoryEntries`, `CardChanges`, `HistoryCuts`) supply inline Story memory write and History-cut details.
-
-A single quiet divider marks the first Message that still sits in the narrator's current **History space**, computed using the narrator's own cut rule (`prompt.ReserveCut`). When the entire story fits in History space, or when the narrator's preset, Connection, or Room is missing, no divider is shown.
+Story history builds from an outline of Message metadata, windowed 50-Message reads, and stored Story memory and History-cut records without loading the full story's Swipe texts. A single quiet divider marks the first Message that still sits in the narrator's current **History space**, computed using the narrator's own cut rule (including the next-step Stand-in after a Narration). When the entire story fits in History space, or when the narrator's preset, Connection, or Room is missing, no divider is shown.
 
 Story memory writes attach inline at their `OwningMessageID` with Memory entries added, Card changes written, and, when a stored History-cut record (`history_cuts`) exists, the range of Messages that left History space and the keyed Lore entries and Characters that dropped out on that cut. Story history does not display per-Message Lorebook strips or Character portrait URLs; Characters present use deterministic coloured tags.
 
@@ -119,5 +118,5 @@ Given a Game with more than 100 Messages exceeding History space
 When Store.Story is configured to fail if called
 And the client requests GET /screen?parts=story-history&history_page=1
 Then the response status is 200 without calling Store.Story
-And HistoryStartMessageID matches prompt.ReserveCut on the full story
+And HistoryStartMessageID matches the narrator's NextNarratorPrompt / ReserveCut cut on the full story (including the next-step Stand-in after a Narration)
 ```

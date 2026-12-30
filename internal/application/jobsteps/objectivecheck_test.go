@@ -341,3 +341,100 @@ func TestTheObjectiveCheckSendsTheSamplersOfItsPresetAndTheRoomThatIsLeft(t *tes
 		t.Errorf("max tokens %d, want what the prompt leaves of the %d of the Connection", req.MaxTokens, longest)
 	}
 }
+
+func TestObjectiveCheckInterpolatesPersonaAtFirstKeptCutNotFirstUncovered(t *testing.T) {
+	t.Parallel()
+	const (
+		worldDesc = "WORLD-DESC-BEFORE-CUT"
+		storyDesc = "STORY-DESC-AFTER-CUT"
+	)
+	rig := newTriggerRig(t, nil,
+		withCheckConnection(func(c *settings.Connection) {
+			c.MaxContextTokens = 8192
+			c.MaxHistoryTokens = 2000
+			c.MaxOutputTokens = 200
+		}),
+		func(data *ports.Shipped) {
+			data.Personas[0].Scenario = worldDesc
+			data.Worlds[0].Objectives = []world.Objective{
+				{Key: "open_door", Direction: "Open the door.", DoneWhen: "The door is open for {{persona_background}}."},
+			}
+			data.Worlds[0].Scenarios[0].Objectives = []ident.ObjectiveKey{"open_door"}
+			data.DefaultSettings.Agents = append(data.DefaultSettings.Agents,
+				settings.Agent{Name: "check-agent", AgentType: "objective_check", Enabled: true})
+		},
+	)
+	ctx := t.Context()
+
+	// Seed Messages 2 and 3, a MemoryEntry covering 1..3 (so FirstUncovered is after Message 3),
+	// and a CardChange at SourceMessageID = 2 (so FirstUncovered would apply it, whereas
+	// ReserveCutWithin keeps Messages 1..3 in History space so firstKept is Message 1 and
+	// must NOT apply the CardChange).
+	if err := rig.store.Update(ctx, rig.game, func(tx ports.GameTx) error {
+		msgs, err := tx.Story()
+		if err != nil {
+			return err
+		}
+		st := msgs[0].Swipes[0].State
+		ids, err := tx.SaveText(
+			story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "Step two.", State: st}},
+			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Step three.", State: st}},
+		)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.SaveMemoryEntries(ids[1], 0, []story.NewMemoryEntry{{
+			FirstMessageID: msgs[0].ID,
+			LastMessageID:  ids[1],
+			StoryTime:      "Noon",
+			Place:          "Yard",
+			TookPart:       []string{"Hero"},
+			WhatHappened:   "Walked in the yard.",
+		}}); err != nil {
+			return err
+		}
+		_, err = tx.SaveCardChanges(ids[1], 0, []story.NewCardChange{{
+			SourceMessageID: ids[0],
+			TargetKind:      story.CardPersona,
+			TargetName:      "Hero",
+			Field:           story.FieldScenario,
+			ReplacedText:    worldDesc,
+			NewText:         storyDesc,
+		}})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rig.model.Queue("objective_check", mock.Reply{Text: doorDone})
+	msgs, err := rig.store.Story(ctx, rig.game)
+	memstore.WantOK(t, "Story", err)
+	snap, err := rig.bridge.Store().Settings(ctx, rig.game)
+	memstore.WantOK(t, "Settings", err)
+	got, err := rig.bridge.Model().ObjectiveCheck(ctx, jobspec.Call{
+		Game: rig.game, JobID: 1, Kind: jobspec.CallObjectiveCheck, Message: msgs[len(msgs)-1].ID, Settings: snap,
+	})
+	if err != nil || got.Log.Skip {
+		t.Fatalf("ObjectiveCheck = (%+v, %v), want active call", got, err)
+	}
+
+	sent := slices.DeleteFunc(rig.model.Requests(), func(r ports.ModelRequest) bool { return mock.KindOf(r) != "objective_check" })
+	if len(sent) != 1 {
+		t.Fatalf("%d Objective check calls, want 1", len(sent))
+	}
+	var joined strings.Builder
+	for _, m := range sent[0].Messages {
+		joined.WriteString(m.Text)
+		joined.WriteByte('\n')
+	}
+	promptText := joined.String()
+	if !strings.Contains(promptText, "<Persona>") || !strings.Contains(promptText, worldDesc) {
+		t.Fatalf("expected <Persona> and <ObjectiveCheck> to use %q when firstKept keeps SourceMessageID:\n%s", worldDesc, promptText)
+	}
+	if strings.Contains(promptText, storyDesc) {
+		t.Fatalf("ObjectiveCheck leaked post-cut Persona change %q from FirstUncovered:\n%s", storyDesc, promptText)
+	}
+	if !strings.Contains(promptText, "The door is open for "+worldDesc+".") {
+		t.Fatalf("ObjectiveCheck question did not interpolate %q at firstKept:\n%s", worldDesc, promptText)
+	}
+}

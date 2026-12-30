@@ -345,12 +345,16 @@ func partChangedSinceCall(
 	if hasSentText {
 		return normalizePartTextForComparison(kind, sentText) != snaps[occ].normText
 	}
-	// When prompt text is not stored, wrapper tags on these parts shift between calls
-	// even when the underlying item is unchanged.
-	if kind == prompt.PartMessage || kind == prompt.PartLoadedCharacter || kind == prompt.PartLoadedLore {
+	// When prompt text is not stored, container-wrapped parts shift token estimates as
+	// wrapper tags move across siblings, even when the underlying item is unchanged.
+	switch kind { //nolint:exhaustive // unwrapped standalone part kinds compare token counts
+	case prompt.PartMessage, prompt.PartLoadedCharacter, prompt.PartLoadedLore,
+		prompt.PartCharacter, prompt.PartWorld, prompt.PartWorldLore,
+		prompt.PartOpening, prompt.PartMemoryEntry, prompt.PartObjective:
 		return false
+	default:
+		return sp.Tokens != snaps[occ].tokens
 	}
-	return sp.Tokens != snaps[occ].tokens
 }
 
 func isPersistentPartKind(kind prompt.PartKind) bool {
