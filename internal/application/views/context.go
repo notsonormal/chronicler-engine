@@ -424,9 +424,7 @@ func contextItemForPart(next prompt.NextNarrator, idx contextLookup, part prompt
 		body := strings.TrimSpace(stripOuterTags(part.Text, "CharactersPresent"))
 		return simpleContextItem(part, "Characters present", "", tokens, ContextField{Label: "Present", Value: body})
 	case prompt.PartNudge:
-		body := strings.TrimSpace(stripOuterTags(part.Text, "Nudge"))
-		body = strings.TrimPrefix(body, "The narrator may let the Characters or the world bring this up, and the player may decline it.")
-		body = strings.TrimSpace(body)
+		body := prompt.StripPartFraming(part.Kind, part.Text)
 		return simpleContextItem(part, "Trigger nudge", "Active Trigger", tokens, ContextField{Label: "Nudge", Value: body})
 	case prompt.PartGuide:
 		text := strings.TrimSpace(next.Narration.Guide)

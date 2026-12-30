@@ -257,7 +257,7 @@ Then the model receives no story memory writer call before the narrator call
 And the narrator's prompt holds the memory entry in <MemoryEntries> and none of the Messages it covers
 ```
 
-#### Scenario 19: During the write ahead, the story log names the write and Send is enabled while edits wait
+#### Scenario 19: During the write ahead, the status display names the write and Send is enabled while edits wait
 
 The player waits for nothing during the write ahead, so Send renders enabled. The story log renders its story-changing controls disabled, so it offers no control that the busy Game refuses.
 
@@ -265,8 +265,7 @@ The player waits for nothing during the write ahead, so Send renders enabled. Th
 Given the Game of Scenario 18 of `docs/specs/story_memory.md`
 And a model held at the story memory writer call after the Narration
 When the client sends POST /action with command="look"
-Then the story log shows the Narration
-And the story log ends with .story-memory-line under the Narration, which says "Writing the story memory…"
+Then the story log shows the Narration and holds no .story-memory-line
 And every Edit, Delete and Retry control of the story log carries the `disabled` attribute
 And Send and More actions render enabled beside Stop without "Generating…" or a spinning icon
 And the status display answers "Writing the story memory…"

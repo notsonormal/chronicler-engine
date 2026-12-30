@@ -80,3 +80,28 @@ func ok(s ports.Store) { _ = s.Characters(); _ = s.Persona() }
 		}
 	}
 }
+
+func TestCardOverlayGuardrailFailsWhenInterfaceMethodMissing(t *testing.T) {
+	t.Parallel()
+	root := writeModule(t, map[string]string{
+		"go.mod": "module example.com/m\n\ngo 1.27\n",
+		"internal/application/ports/ports.go": `package ports
+type Store interface {
+	Characters() []string
+}
+`,
+	})
+
+	rules := []guardrails.CardOverlayRule{
+		{Name: "ports.Store.MissingMethod", Pkg: "internal/application/ports", Type: "Store", Method: "MissingMethod"},
+	}
+
+	problems, err := guardrails.CheckCardOverlay(root, rules, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "the card-overlay guardrail cannot find ports.Store.MissingMethod (internal/application/ports.Store.MissingMethod)"
+	if len(problems) != 1 || problems[0] != want {
+		t.Fatalf("problems = %v, want [%q]", problems, want)
+	}
+}

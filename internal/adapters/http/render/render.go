@@ -88,7 +88,6 @@ type storyLogData struct {
 	EarlierFrom      int64
 	Entries          []entryData
 	IsBusy           bool
-	WritesMemory     bool
 	Pending          *views.PendingInput
 }
 
@@ -100,7 +99,7 @@ func (r *Renderer) StoryLog(v views.StoryLog) (string, error) {
 		HasEarlier:      v.HasEarlier,
 		EarlierFrom:     int64(v.EarlierFrom),
 		IsBusy:          v.IsBusy,
-		WritesMemory:    v.WritesMemory, Pending: v.Pending,
+		Pending:         v.Pending,
 	}
 	if v.WorldDescription != "" {
 		data.WorldDescription = template.HTML(markdown.ToHTML(v.WorldDescription, markdown.AllImages)) // the converter escapes raw HTML

@@ -69,7 +69,7 @@ The cost is that CSS-only busy indication on ordinary in-flight controls sends n
 
 ### The write of Story memory shows beside the story
 
-Write ahead runs after new Narration text is already visible, keeping the Game busy until it finishes. Because the player is not waiting for prose, the write should stay visible without interrupting reading. A muted status line appears beneath the newest story-log entry whenever `WritesMemory` is true, and the status display shows the same Step label. Once a Narration Job frees Send for Options or write ahead, Send stays enabled beside Stop so the player can type and send immediately, while story-changing controls in the story log remain disabled until all tail work finishes so clicks do not meet predictable busy refusals.
+Write ahead runs after new Narration text is already visible, keeping the Game busy until it finishes. Because the player is not waiting for prose, the status display shows `Writing the story memory…` beneath the Action box without interrupting reading. Once a Narration Job frees Send for Options or write ahead, Send stays enabled beside Stop so the player can type and send immediately, while story-changing controls in the story log remain disabled until all tail work finishes so clicks do not meet predictable busy refusals.
 
 ### A draft lives outside the screen
 

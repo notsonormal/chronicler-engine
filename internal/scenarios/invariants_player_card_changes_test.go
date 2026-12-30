@@ -1,7 +1,6 @@
 package scenarios_test
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"strings"
@@ -620,9 +619,5 @@ func TestPlayerCardChangeRetryCreatesNewStoryChangeAfterCut(t *testing.T) {
 	nextPrompt := promptText(ofKind(t, a.Model.Requests()[seen:], "narration"))
 	if !strings.Contains(nextPrompt, "Retried writer scenario.") {
 		t.Fatalf("next prompt after Retry missing retried CardChange:\n%s", nextPrompt)
-	}
-	b, err := json.Marshal(jobspec.CardFieldConflict{Field: story.FieldScenario, CurrentText: afterRetry[0].NewText, LastEditor: story.EditorStory})
-	if err != nil || !strings.Contains(string(b), "Retried writer scenario.") {
-		t.Fatalf("marshal conflict: %v %s", err, b)
 	}
 }

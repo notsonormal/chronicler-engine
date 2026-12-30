@@ -172,12 +172,7 @@ type StoryLog struct {
 	EarlierFrom      ident.MessageID
 	Entries          []Entry
 	IsBusy           bool
-	WritesMemory     bool
 	Pending          *PendingInput
-}
-
-func WritesMemory(st jobspec.Status) bool {
-	return st.Busy && (st.Step == jobspec.StepWrite || st.Step == jobspec.StepWriteAhead) && strings.HasSuffix(st.Label, jobspec.LabelMemory)
 }
 
 func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.MessageID) (StoryLog, error) {
@@ -205,9 +200,6 @@ func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.Mes
 	msgs := win.Messages
 	if text, ok := r.pending(ctx, id, msgs); ok {
 		view.Pending = &PendingInput{Text: text}
-	}
-	if WritesMemory(r.status(ctx, id)) {
-		view.WritesMemory = true
 	}
 	if len(msgs) == 0 {
 		return view, nil

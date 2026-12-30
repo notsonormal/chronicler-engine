@@ -248,17 +248,15 @@ func TestControlsAndStatusReflectBusyAndAutoplayStates(t *testing.T) {
 	if !f.reader.MoreActionsDisabled(ctx, f.game) || !f.reader.AutoplayStartDisabled(ctx, f.game) || f.reader.AutoplayStopShown(ctx, f.game) {
 		t.Fatal("before-narrator memory step should disable more-actions and autoplay-start")
 	}
-	log, err := f.reader.StoryLog(ctx, f.game, 0)
-	if err != nil || !log.WritesMemory {
-		t.Fatalf("expected WritesMemory=true during memory step: %+v err=%v", log, err)
+	if s := f.reader.Status(ctx, f.game); s.Kind != views.Thinking || s.Label != jobspec.LabelMemory {
+		t.Fatalf("expected Thinking memory status during memory step, got %+v", s)
 	}
 
 	f.engine.status[jid] = jobspec.Status{
 		State: jobspec.StatusThinking, Step: jobspec.StepWriteAhead, Label: jobspec.LabelMemory, Busy: true, SendHeld: false,
 	}
-	log, err = f.reader.StoryLog(ctx, f.game, 0)
-	if err != nil || !log.WritesMemory {
-		t.Fatalf("expected WritesMemory=true during write-ahead step: %+v err=%v", log, err)
+	if s := f.reader.Status(ctx, f.game); s.Kind != views.Thinking || s.Label != jobspec.LabelMemory {
+		t.Fatalf("expected Thinking memory status during write-ahead step, got %+v", s)
 	}
 
 	f.engine.status[jid] = jobspec.Status{

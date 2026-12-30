@@ -12,8 +12,18 @@ import (
 const (
 	layerSeparator          = "\n\n"
 	closingLine             = "Each Character speaks only from what she has seen or been told in the story. Secrets work as dramatic irony: they shape how their owner acts, as subtext, until the story reveals them."
+	worldLoreOpen           = "<WorldLore>"
+	worldLoreClose          = "</WorldLore>"
+	characterCardsOpen      = "<CharacterCards>"
+	characterCardsClose     = "</CharacterCards>"
+	loadedLoreOpen          = "<LoadedLore>"
+	loadedLoreClose         = "</LoadedLore>"
 	loadedLoreAddedHeader   = "Added to the story here:"
 	loadedLorePostCutHeader = "Still active from earlier in the story:"
+	objectiveOpen           = "<Objective>"
+	objectiveClose          = "</Objective>"
+	nudgeOpen               = "<Nudge>"
+	nudgeClose              = "</Nudge>"
 )
 
 // Omit empty tagged blocks because the model reads them as empty instructions.
@@ -69,12 +79,12 @@ func worldLoreParts(w world.World, v preset.Vars) []Part {
 		Kind: PartWorld,
 		Item: string(w.Key),
 		Name: "World description",
-		Text: "<WorldLore>\nWorld: " + w.Name + "\n\n" + v.Render(w.Description),
+		Text: worldLoreOpen + "\nWorld: " + w.Name + "\n\n" + v.Render(w.Description),
 	})
 	for i, entry := range alwaysOn {
 		text := layerSeparator + renderLoreEntry(entry, v)
 		if i == len(alwaysOn)-1 {
-			text += "\n\n</WorldLore>\n"
+			text += "\n\n" + worldLoreClose + "\n"
 		}
 		parts = append(parts, Part{Kind: PartWorldLore, Item: string(entry.Key), Name: entry.Name, Text: text})
 	}
@@ -94,7 +104,7 @@ func characterCardsPartsWithPartners(all []world.Character, visibleIDs map[ident
 		return []Part{{
 			Kind: PartCharacterEmpty,
 			Name: "No Characters in this World",
-			Text: "<CharacterCards>\nNo Characters in this World.\n</CharacterCards>\n",
+			Text: characterCardsOpen + "\nNo Characters in this World.\n" + characterCardsClose + "\n",
 		}}
 	}
 	var parts []Part
@@ -104,7 +114,7 @@ func characterCardsPartsWithPartners(all []world.Character, visibleIDs map[ident
 		}
 		card := characterCardWithPartners(c, all, visibleIDs, v)
 		if len(parts) == 0 {
-			card = "<CharacterCards>\n" + card
+			card = characterCardsOpen + "\n" + card
 		} else {
 			card = layerSeparator + card
 		}
@@ -113,7 +123,7 @@ func characterCardsPartsWithPartners(all []world.Character, visibleIDs map[ident
 	if len(parts) == 0 {
 		return nil
 	}
-	parts[len(parts)-1].Text += "\n</CharacterCards>\n"
+	parts[len(parts)-1].Text += "\n" + characterCardsClose + "\n"
 	return parts
 }
 
@@ -187,7 +197,7 @@ func renderLoadedLoreParts(
 			continue
 		}
 		if len(parts) == 0 {
-			part.Text = "<LoadedLore>\n" + header + "\n" + part.Text
+			part.Text = loadedLoreOpen + "\n" + header + "\n" + part.Text
 		} else {
 			part.Text = layerSeparator + part.Text
 		}
@@ -196,7 +206,7 @@ func renderLoadedLoreParts(
 	if len(parts) == 0 {
 		return nil
 	}
-	parts[len(parts)-1].Text += "\n</LoadedLore>\n"
+	parts[len(parts)-1].Text += "\n" + loadedLoreClose + "\n"
 	return parts
 }
 
@@ -330,7 +340,7 @@ func objectiveParts(objectives []world.Objective, v preset.Vars) []Part {
 			continue
 		}
 		if len(parts) == 0 {
-			direction = "<Objective>\n" + objectiveLeadIn + direction
+			direction = objectiveOpen + "\n" + objectiveLeadIn + direction
 		} else {
 			direction = layerSeparator + direction
 		}
@@ -339,7 +349,7 @@ func objectiveParts(objectives []world.Objective, v preset.Vars) []Part {
 	if len(parts) == 0 {
 		return nil
 	}
-	parts[len(parts)-1].Text += "\n</Objective>\n"
+	parts[len(parts)-1].Text += "\n" + objectiveClose + "\n"
 	return parts
 }
 
@@ -353,7 +363,7 @@ func nudgeParts(nudges []string, v preset.Vars) []Part {
 			continue
 		}
 		if len(parts) == 0 {
-			body = "<Nudge>\n" + nudgeLeadIn + body
+			body = nudgeOpen + "\n" + nudgeLeadIn + body
 		} else {
 			body = layerSeparator + body
 		}
@@ -362,7 +372,7 @@ func nudgeParts(nudges []string, v preset.Vars) []Part {
 	if len(parts) == 0 {
 		return nil
 	}
-	parts[len(parts)-1].Text += "\n</Nudge>\n"
+	parts[len(parts)-1].Text += "\n" + nudgeClose + "\n"
 	return parts
 }
 

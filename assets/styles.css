@@ -484,14 +484,6 @@ body {
     color: var(--color-text-primary);
 }
 
-.story-memory-line {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-xs);
-    font-size: var(--font-size-small);
-    color: var(--color-text-muted);
-}
-
 .location-header {
     display: inline;
     font-size: 1.1em;

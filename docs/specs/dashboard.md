@@ -258,15 +258,13 @@ And the client requests GET /screen?parts=more-actions-control,send-control
 Then #submit-btn and #more-actions-btn render enabled with no #stop-btn
 ```
 
-#### Scenario 18: While a story memory writer call runs, the story log ends with the story memory line
-
-The story memory line is no entry of the story log. It names no Message, and the server renders it from the busy state of the Game.
+#### Scenario 18: While a story memory writer call runs, the status display shows the memory step without a story memory line in the story log
 
 ```gherkin
 Given a Game whose Job of the Action "look" is at a story memory writer call before its narrator call
-When the client requests GET /screen?parts=story-log
-Then the story log ends with .story-memory-line, which says "Writing the story memory…"
-And above it sits the pending .log-entry.input row showing "look"
+When the client requests GET /screen?parts=status-display,story-log
+Then status-display says "Writing the story memory…"
+And the story log ends with the pending .log-entry.input row showing "look" and holds no .story-memory-line
 
 When the client stops the Job
 And the client requests GET /screen?parts=story-log

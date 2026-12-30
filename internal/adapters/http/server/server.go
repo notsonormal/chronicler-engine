@@ -401,8 +401,8 @@ func storyTokenPrefix(serverID string, game ident.GameID, storyRev uint32, snap 
 		_, _ = h.Write([]byte(snap.Pending))
 		pendingDigest = fmt.Sprintf("%x-%d", h.Sum64(), len(snap.Pending))
 	}
-	return fmt.Sprintf("%s:%d:%d:%t:%t:%d:%s:%t",
-		serverID, game, storyRev, snap.Status.Busy, snap.HasPending, snap.PendingAfterID, pendingDigest, views.WritesMemory(snap.Status))
+	return fmt.Sprintf("%s:%d:%d:%t:%t:%d:%s",
+		serverID, game, storyRev, snap.Status.Busy, snap.HasPending, snap.PendingAfterID, pendingDigest)
 }
 
 func formatStoryToken(prefix string, storyFrom, firstID ident.MessageID) string {

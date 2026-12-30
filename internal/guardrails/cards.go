@@ -14,7 +14,6 @@ type CardOverlayRule struct {
 	Type      string
 	Method    string
 	DirPrefix string
-	Optional  bool
 }
 
 type CardOverlayPlace struct {
@@ -26,7 +25,7 @@ type CardOverlayPlace struct {
 var cardOverlayRules = []CardOverlayRule{
 	{Name: "story.OverlayCards", Pkg: "internal/domain/story", Method: "OverlayCards"},
 	{Name: "ports.Store.Characters", Pkg: "internal/application/ports", Type: "Store", Method: "Characters", DirPrefix: "internal/application/jobsteps/"},
-	{Name: "ports.Store.Character", Pkg: "internal/application/ports", Type: "Store", Method: "Character", DirPrefix: "internal/application/jobsteps/", Optional: true},
+	{Name: "ports.Store.Character", Pkg: "internal/application/ports", Type: "Store", Method: "Character", DirPrefix: "internal/application/jobsteps/"},
 	{Name: "ports.Store.Persona", Pkg: "internal/application/ports", Type: "Store", Method: "Persona", DirPrefix: "internal/application/jobsteps/"},
 }
 
@@ -61,9 +60,7 @@ func (p *product) cardOverlayProblems(rules []CardOverlayRule, places []CardOver
 			Name: r.Name, Pkg: r.Pkg, Type: r.Type, Method: r.Method,
 		})
 		if !ok {
-			if !r.Optional {
-				problems = append(problems, fmt.Sprintf("the card-overlay guardrail cannot find %s (%s.%s.%s)", r.Name, r.Pkg, r.Type, r.Method))
-			}
+			problems = append(problems, fmt.Sprintf("the card-overlay guardrail cannot find %s (%s.%s.%s)", r.Name, r.Pkg, r.Type, r.Method))
 			continue
 		}
 		specs = append(specs, resolvedCardRule{rule: r, spec: spec})

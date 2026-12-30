@@ -37,7 +37,7 @@ var at = time.Date(2026, 5, 17, 9, 30, 0, 0, time.UTC)
 
 func populatedLog() views.StoryLog {
 	return views.StoryLog{
-		GameID: 7, WorldDescription: "A **tall** tower.", WritesMemory: true,
+		GameID: 7, WorldDescription: "A **tall** tower.",
 		Pending: &views.PendingInput{Time: "09:31", Text: "open <the> door"},
 		Entries: []views.Entry{
 			{ID: 1, Time: "09:30", LogType: "narration", Text: "You stand \"here\".\n\n![x](a.png)", ShowsImages: true, RoomHeader: "Roof"},
@@ -532,7 +532,6 @@ func TestStoryLogMarkup(t *testing.T) {
 		`<img src="a.png" alt="x" />`,
 		`<div class="log-entry input" data-pending="input">`,
 		`<span class="text">open &lt;the&gt; door</span>`,
-		`<div class="story-memory-line">`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("missing %s\nin %s", want, html)

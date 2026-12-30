@@ -566,30 +566,6 @@ func TestStoryTokenMissesOnStoryChangesStateTransitionsSwitchesAndRestarts(t *te
 
 	a.Restart()
 	assertMiss("server restart", tokG2)
-
-	memApp := newStoryMemoryApp(t, memShapeOneCut)
-	_, memTok := func() (string, string) {
-		rec := memApp.Get("/screen?parts=story-log")
-		return rec.Body.String(), extractStoryToken(t, rec.Body.String())
-	}()
-	memGate, memStarted := make(chan struct{}), make(chan struct{})
-	memApp.Model.Queue("narration", mock.Reply{Text: "Beyond the gate."})
-	memApp.Model.Queue("memory", mock.Reply{Text: sceneReply("Cut.").Text, Gate: memGate, Started: memStarted})
-	memApp.Act("walk out")
-	<-memStarted
-	memScreen := memApp.Get("/screen?parts=story-log&story_token=" + url.QueryEscape(memTok)).Body.String()
-	if !strings.Contains(memScreen, "story-memory-line") {
-		close(memGate)
-		memApp.Done()
-		t.Fatalf("expected story-memory-line during memory step:\n%s", memScreen)
-	}
-	memTokDuring := extractStoryToken(t, memScreen)
-	close(memGate)
-	memApp.Done()
-	memAfter := memApp.Get("/screen?parts=story-log&story_token=" + url.QueryEscape(memTokDuring)).Body.String()
-	if strings.Contains(memAfter, "story-memory-line") || strings.Contains(memAfter, "data-unchanged") {
-		t.Fatalf("expected miss after memory step finished:\n%s", memAfter)
-	}
 }
 
 // [docs/specs/screen.md] SCENARIO: 34

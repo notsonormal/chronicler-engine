@@ -873,7 +873,7 @@ async function readEndRow(page: Page, selector: string) {
 }
 
 // [docs/specs/browser_story_log.md] SCENARIO: 20
-test("a load that adds the story memory line follows the log's bottom", needsLayout, async ({ page, launch }) => {
+test("a story memory write keeps the log at its bottom without a duplicate status line", needsLayout, async ({ page, launch }) => {
   const engine = await launch(
     {
       narration: [{ text: "The hall falls quiet as the clock strikes." }],
@@ -914,14 +914,11 @@ test("a load that adds the story memory line follows the log's bottom", needsLay
 
   await engine.release("quantifier");
   await expect(page.locator("#status-display")).toContainText("Writing the story memory", { timeout: 10_000 });
-  await expect(page.locator("#story-log .story-memory-line")).toBeVisible();
-  await expect.poll(async () => (await readEndRow(page, ".story-memory-line")).bottomGap).toBeLessThanOrEqual(8);
+  await expect(page.locator("#story-log .story-memory-line")).toHaveCount(0);
+  await expect.poll(async () => (await readScroll(page)).bottomGap).toBeLessThanOrEqual(8);
 
-  const during = await readEndRow(page, ".story-memory-line");
-  expect(during.present).toBe(true);
-  expect(during.last).toBe(true);
-  expect(during.belowNewest).toBe(true);
-  expect(during.inView).toBe(true);
+  const during = await readScroll(page);
+  expect(during.newestInView).toBe(true);
   expect(during.entries).toBe(3);
 
   await engine.release("memory");

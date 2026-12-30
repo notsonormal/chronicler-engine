@@ -321,7 +321,7 @@ func (r *Reader) nextPartsForComparison(ctx context.Context, gameID ident.GameID
 		}
 		k := sentPartKey{kind: p.Kind, item: p.Item}
 		out[k] = append(out[k], nextPartSnap{
-			normText: normalizePartTextForComparison(p.Kind, p.Text),
+			normText: prompt.StripPartFraming(p.Kind, p.Text),
 			tokens:   prompt.EstimateTokens(p.Text),
 		})
 	}
@@ -341,14 +341,14 @@ func partChangedSinceCall(
 		return true
 	}
 	if hasSentText {
-		return normalizePartTextForComparison(kind, sentText) != snaps[occ].normText
+		return prompt.StripPartFraming(kind, sentText) != snaps[occ].normText
 	}
 	// When prompt text is not stored, container-wrapped parts shift token estimates as
 	// wrapper tags move across siblings, even when the underlying item is unchanged.
 	switch kind { //nolint:exhaustive // unwrapped standalone part kinds compare token counts
 	case prompt.PartMessage, prompt.PartLoadedCharacter, prompt.PartLoadedLore,
 		prompt.PartCharacter, prompt.PartWorld, prompt.PartWorldLore,
-		prompt.PartOpening, prompt.PartMemoryEntry, prompt.PartObjective:
+		prompt.PartOpening, prompt.PartMemoryEntry, prompt.PartObjective, prompt.PartObjectiveLore:
 		return false
 	default:
 		return sp.Tokens != snaps[occ].tokens
@@ -373,55 +373,6 @@ func isPersistentPartKind(kind prompt.PartKind) bool {
 	default:
 		return false
 	}
-}
-
-func normalizePartTextForComparison(kind prompt.PartKind, text string) string {
-	s := strings.TrimSpace(text)
-	switch kind { //nolint:exhaustive // non-container part kinds use TrimSpace directly
-	case prompt.PartMessage:
-		s = strings.TrimPrefix(s, "<ConversationHistory>")
-		s = strings.TrimPrefix(s, "<LatestMessage>")
-		s = strings.TrimSuffix(s, "</ConversationHistory>")
-		s = strings.TrimSuffix(s, "</LatestMessage>")
-	case prompt.PartCharacter:
-		s = strings.TrimPrefix(s, "<CharacterCards>")
-		s = strings.TrimSuffix(s, "</CharacterCards>")
-	case prompt.PartLoadedCharacter, prompt.PartLoadedLore:
-		s = strings.TrimPrefix(s, "<LoadedLore>")
-		s = strings.TrimSpace(s)
-		s = strings.TrimPrefix(s, "Added to the story here:")
-		s = strings.TrimPrefix(s, "Still active from earlier in the story:")
-		s = strings.TrimSuffix(s, "</LoadedLore>")
-	case prompt.PartWorld:
-		s = strings.TrimPrefix(s, "<WorldLore>")
-		s = strings.TrimSuffix(s, "</WorldLore>")
-	case prompt.PartWorldLore:
-		s = strings.TrimSuffix(s, "</WorldLore>")
-	case prompt.PartOpening:
-		s = strings.TrimPrefix(s, "<StoryMemory>")
-		s = strings.TrimSuffix(s, "</StoryMemory>")
-		s = strings.TrimSpace(s)
-		s = strings.TrimPrefix(s, "<Opening>")
-		s = strings.TrimSuffix(s, "</Opening>")
-	case prompt.PartMemoryEntry:
-		s = strings.TrimPrefix(s, "<StoryMemory>")
-		s = strings.TrimSuffix(s, "</StoryMemory>")
-		s = strings.TrimSpace(s)
-		s = strings.TrimPrefix(s, "<MemoryEntries>")
-		s = strings.TrimSuffix(s, "</MemoryEntries>")
-		s = strings.TrimSpace(s)
-		if idx := strings.Index(s, "\n\n"); strings.HasPrefix(s, "Past scenes, oldest first.") && idx >= 0 {
-			s = s[idx+2:]
-		}
-	case prompt.PartObjective:
-		s = strings.TrimPrefix(s, "<Objective>")
-		s = strings.TrimSuffix(s, "</Objective>")
-		s = strings.TrimSpace(s)
-		if idx := strings.Index(s, "\n"); strings.HasPrefix(s, "Where the author wants the story to go next.") && idx >= 0 {
-			s = s[idx+1:]
-		}
-	}
-	return strings.TrimSpace(s)
 }
 
 func defaultSentPartName(kind prompt.PartKind, item string) string {

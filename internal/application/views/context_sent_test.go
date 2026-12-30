@@ -2,6 +2,7 @@ package views_test
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -222,6 +223,153 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 			zaraAfter, foundZara := findItem(sentAfterDelete, views.SliceCharactersAndPersona, prompt.PartCharacter, "zara")
 			if !foundZara || !zaraAfter.ChangedSinceCall {
 				t.Fatalf("expected removed character zara marked ChangedSinceCall, got found=%t item=%+v", foundZara, zaraAfter)
+			}
+		})
+	}
+}
+
+func TestContextSentObjectiveLoreWithAndWithoutClosingTagDoesNotFalselyFlagChanged(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	for _, tc := range []struct {
+		name      string
+		storeText bool
+		wantMode  views.ContextSentMode
+	}{
+		{name: "sliced_with_text", storeText: true, wantMode: views.SentModeSliced},
+		{name: "no_prompt_text", storeText: false, wantMode: views.SentModeNoPromptText},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			shipped := memstore.SampleShipped()
+			shipped.Worlds[0].Lorebook.Entries = []world.LoreEntry{
+				{Key: "iron_key", Name: "Iron Key", Mode: world.LoadKeyed, Text: "The iron key opens the cellar."},
+				{Key: "brass_lamp", Name: "Brass Lamp", Mode: world.LoadKeyed, Text: "The brass lamp burns blue oil."},
+			}
+			shipped.Worlds[0].Objectives = []world.Objective{
+				{
+					Key:       "find_cellar",
+					Direction: "Unlock the cellar.",
+					Material:  []ident.LoreKey{"iron_key"},
+				},
+			}
+			store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
+			memstore.WantOK(t, "Open", err)
+			id, err := games.New(store, clock{}, nil, nil).Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
+			memstore.WantOK(t, "Create", err)
+
+			startID := ident.MessageID(1)
+			objProgress := story.ObjectiveProgress{
+				"find_cellar": {Status: story.ObjectiveCurrent, StartedAt: &startID},
+			}
+			memstore.WantOK(t, "start objective", store.Update(ctx, id, func(tx ports.GameTx) error {
+				return tx.SaveSwipeState(startID, story.SwipeState{
+					CurrentRoomID: "roof",
+					Objectives:    objProgress,
+				})
+			}))
+
+			steps := jobsteps.New(store, nil, clock{}, nil, nil)
+			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
+				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
+			}}
+			reader := views.NewReader(store, eng).WithNextPrompt(steps)
+
+			nextBefore, err := steps.NextNarratorPrompt(ctx, id, "")
+			if err != nil {
+				t.Fatalf("NextNarratorPrompt before: %v", err)
+			}
+			cleanMsgs, cleanParts := prompt.RemoveImagesWithParts(nextBefore.Inspection.Built.Messages, nextBefore.Inspection.Built.Parts)
+			spans := make([]story.PromptPartSpan, 0, len(cleanParts))
+			var sawObjectiveLore bool
+			for _, p := range cleanParts {
+				if p.Kind == prompt.PartObjectiveLore && p.Item == "iron_key" {
+					sawObjectiveLore = true
+					if !strings.Contains(p.Text, "</ObjectiveStarted>") {
+						t.Fatalf("expected baseline PartObjectiveLore to end with </ObjectiveStarted>, got %q", p.Text)
+					}
+				}
+				spans = append(spans, story.PromptPartSpan{
+					Kind:         string(p.Kind),
+					Item:         p.Item,
+					Name:         p.Name,
+					MessageIndex: p.Message,
+					Length:       len(p.Text),
+					Tokens:       prompt.EstimateTokens(p.Text),
+				})
+			}
+			if !sawObjectiveLore {
+				t.Fatal("expected PartObjectiveLore for iron_key in baseline prompt spans")
+			}
+
+			var rawReq []byte
+			if tc.storeText {
+				type wireMsg struct {
+					Role    string `json:"role"`
+					Content string `json:"content"`
+				}
+				wireMsgs := make([]wireMsg, len(cleanMsgs))
+				for i, m := range cleanMsgs {
+					wireMsgs[i] = wireMsg{Role: string(m.Role), Content: m.Text}
+				}
+				rawReq, err = json.Marshal(struct {
+					Messages []wireMsg `json:"messages"`
+				}{Messages: wireMsgs})
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			llmID, err := store.RecordCall(ctx, story.LLMMessage{
+				GameID:      &id,
+				Role:        failure.Narrator,
+				Kind:        story.CallNarration,
+				Provider:    "Mock",
+				Model:       "m1",
+				RawRequest:  rawReq,
+				PromptParts: spans,
+			})
+			memstore.WantOK(t, "RecordCall", err)
+			memstore.WantOK(t, "link swipe", store.Update(ctx, id, func(tx ports.GameTx) error {
+				_, err := tx.SaveText(story.NewMessage{
+					Kind: story.MessageNarration,
+					Swipe: story.NewSwipe{
+						Text:         "Linked narration.",
+						State:        story.SwipeState{CurrentRoomID: "roof", Objectives: objProgress},
+						LLMMessageID: &llmID,
+					},
+				})
+				return err
+			}))
+
+			// Adding a second material entry moves </ObjectiveStarted> off iron_key onto brass_lamp.
+			w, err := store.World(ctx, "tower")
+			memstore.WantOK(t, "World", err)
+			w.Objectives[0].Material = []ident.LoreKey{"iron_key", "brass_lamp"}
+			memstore.WantOK(t, "SaveWorld", store.SaveWorld(ctx, w.WorldMeta))
+
+			sent, err := reader.ContextSent(ctx, id, false)
+			memstore.WantOK(t, "ContextSent", err)
+			if sent.Mode != tc.wantMode {
+				t.Fatalf("Mode = %q, want %q", sent.Mode, tc.wantMode)
+			}
+
+			var keyItem views.ContextItem
+			var found bool
+			for _, s := range sent.Slices {
+				for _, it := range s.Items {
+					if it.Kind == string(prompt.PartObjectiveLore) && it.ID == "iron_key" {
+						keyItem = it
+						found = true
+					}
+				}
+			}
+			if !found {
+				t.Fatal("expected PartObjectiveLore iron_key item in Sent view")
+			}
+			if keyItem.ChangedSinceCall {
+				t.Fatalf("unchanged PartObjectiveLore iron_key falsely marked ChangedSinceCall: %+v", keyItem)
 			}
 		})
 	}

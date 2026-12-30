@@ -215,6 +215,9 @@ func OverlayCards(
 			if key.target != card.target || seenPartner[key.partner] {
 				continue
 			}
+			if key.partner.kind == CardCharacter && !knownChar[key.partner.id] {
+				continue
+			}
 			seenPartner[key.partner] = true
 			orderedPartners = append(orderedPartners, key.partner)
 		}
@@ -279,11 +282,6 @@ func OverlayCards(
 		}
 	}
 
-	if len(shown) == 0 && len(playerChanges) == 0 {
-		out.Characters = cloneCharacters(characters)
-		out.Persona = persona.Clone()
-		return out
-	}
 	out.Characters, out.Persona = deck.Cards()
 	return out
 }

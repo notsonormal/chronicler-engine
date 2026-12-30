@@ -36,5 +36,4 @@
 </div>
 {{end}}
 {{with .Pending}}<div class="log-entry input" data-pending="input"><div class="message-header"><div class="message-info"><span class="timestamp">{{.Time}}</span></div><div class="message-actions"><button class="action-btn edit-btn" title="Edit" aria-label="Edit" disabled><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button></div></div><span class="text">{{.Text}}</span></div>{{end}}
-{{if .WritesMemory}}<div class="story-memory-line"><svg class="icon icon-spin" aria-hidden="true"><use href="#i-loader-circle"/></svg> Writing the story memory…</div>{{end}}
 {{end}}

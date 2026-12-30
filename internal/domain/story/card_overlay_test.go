@@ -196,6 +196,61 @@ func TestOverlayCardsSkipsDeletedCharacterAndTracksSkippedStoryChange(t *testing
 	}
 }
 
+func TestOverlayCardsSkipsDeletedCharacterRelationshipPartner(t *testing.T) {
+	t.Parallel()
+	t0 := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+
+	t.Run("story CardChange only", func(t *testing.T) {
+		t.Parallel()
+		chars, persona := cardFixture()
+		cardChanges := []story.CardChange{
+			{
+				ID: 1, Origin: story.OriginMemoryWriter, SourceMessageID: 2,
+				TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRelationship,
+				PartnerKind: story.CardCharacter, PartnerID: "deleted_npc", PartnerName: "Deleted NPC",
+				NewText: "Should not leak.", CreatedAt: t0,
+			},
+		}
+		got := story.OverlayCards(chars, persona, cardChanges, nil, nil)
+		if len(got.Characters[0].Relationships) != 1 || got.Characters[0].Relationships[0].With != "bram" {
+			t.Fatalf("deleted partner leaked into Aria relationships: %+v", got.Characters[0].Relationships)
+		}
+		ariaMeta, _ := got.Card(story.CardCharacter, "aria")
+		if len(ariaMeta.Relationships) != 1 || ariaMeta.Relationships[0].PartnerID != "bram" {
+			t.Fatalf("deleted partner leaked into Aria Meta.Relationships: %+v", ariaMeta.Relationships)
+		}
+	})
+
+	t.Run("combined PlayerChange and CardChange", func(t *testing.T) {
+		t.Parallel()
+		chars, persona := cardFixture()
+		playerChanges := []story.PlayerChange{
+			{
+				ID: 1, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRelationship,
+				PartnerKind: story.CardCharacter, PartnerID: "deleted_npc",
+				NewText: "Player edit toward deleted NPC.", CreatedAt: t0,
+			},
+		}
+		cardChanges := []story.CardChange{
+			{
+				ID: 1, Origin: story.OriginMemoryWriter, SourceMessageID: 2,
+				TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRelationship,
+				PartnerKind: story.CardCharacter, PartnerID: "deleted_npc", PartnerName: "Deleted NPC",
+				ReplacedText: "Player edit toward deleted NPC.", NewText: "Story update toward deleted NPC.",
+				CreatedAt: t0.Add(time.Minute),
+			},
+		}
+		got := story.OverlayCards(chars, persona, cardChanges, playerChanges, nil)
+		if len(got.Characters[0].Relationships) != 1 || got.Characters[0].Relationships[0].With != "bram" {
+			t.Fatalf("deleted partner leaked into Aria relationships: %+v", got.Characters[0].Relationships)
+		}
+		ariaMeta, _ := got.Card(story.CardCharacter, "aria")
+		if len(ariaMeta.Relationships) != 1 || ariaMeta.Relationships[0].PartnerID != "bram" {
+			t.Fatalf("deleted partner leaked into Aria Meta.Relationships: %+v", ariaMeta.Relationships)
+		}
+	})
+}
+
 func TestOverlayCardsOmitsUseWorldRelationshipWithNoWorldLineAndNoStoryChanges(t *testing.T) {
 	t.Parallel()
 	chars, persona := cardFixture()

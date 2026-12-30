@@ -214,14 +214,14 @@ When the client clicks the Cancel of the entry in edit
 Then the slot of the entry holds no report
 ```
 
-#### Scenario 20: A load that adds the story memory line follows the log's bottom
+#### Scenario 20: A story memory write keeps the log at its bottom without a duplicate status line
 
 ```gherkin
 Given a story log whose content overflows its container
 And #story-log is scrolled to its bottom
-When the status display shows a Job at a story memory writer call, and the story log loads
-Then .story-memory-line is the last row of the story entries, below the newest .log-entry
-And #story-log is scrolled to its bottom, with .story-memory-line in view
+When the status display shows "Writing the story memory…" during a story memory writer call, and the story log loads
+Then #story-log holds no .story-memory-line
+And #story-log stays scrolled to its bottom with the newest .log-entry in view
 When the status display shows Ready, and the story log loads
 Then #story-log holds no .story-memory-line
 And the entries are the ones it showed before
