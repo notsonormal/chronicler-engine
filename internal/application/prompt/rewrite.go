@@ -13,7 +13,7 @@ type Rewrite struct {
 	Chat        []story.ChatLine
 }
 
-func renderRewriteLayer(rw Rewrite, vars preset.Vars) string {
+func renderRewriteParts(rw Rewrite, vars preset.Vars) []Part {
 	message := "a Narration"
 	if rw.Of == story.DraftOfInput {
 		message = "an Input of {{user}}, written as {{user}}"
@@ -29,9 +29,13 @@ func renderRewriteLayer(rw Rewrite, vars preset.Vars) string {
 			lines[i] = "<Request>" + SanitizeForPrompt(line.Text) + "</Request>"
 		}
 	}
-	return "<Rewrite>\n" + task +
-		"\n<CurrentText>\n" + rw.CurrentText + "\n</CurrentText>\n<Chat>\n" +
-		strings.Join(lines, "\n") +
-		"\n</Chat>\nFollow the last Request. If a Draft comes before it, revise that Draft. " +
-		"Answer with the new text only, with no title and no comment.\n</Rewrite>\n"
+	return []Part{{
+		Kind: PartRewrite,
+		Item: string(rw.Of),
+		Text: "<Rewrite>\n" + task +
+			"\n<CurrentText>\n" + rw.CurrentText + "\n</CurrentText>\n<Chat>\n" +
+			strings.Join(lines, "\n") +
+			"\n</Chat>\nFollow the last Request. If a Draft comes before it, revise that Draft. " +
+			"Answer with the new text only, with no title and no comment.\n</Rewrite>\n",
+	}}
 }

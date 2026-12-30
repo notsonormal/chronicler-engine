@@ -198,3 +198,175 @@ func TestStoryFrameAndWritingStyleRenderAndEmptyLeavesNoTrace(t *testing.T) {
 		t.Fatalf("CRLF standalone placeholder left %q", got)
 	}
 }
+
+func TestSystemAndPostHistoryPartsMatchAssembledText(t *testing.T) {
+	t.Parallel()
+	joinParts := func(parts []preset.Part) string {
+		var b strings.Builder
+		for _, p := range parts {
+			b.WriteString(p.Text)
+		}
+		return b.String()
+	}
+
+	varsWithWorld := preset.NewVars("Julian")
+	varsWithWorld.StoryFrame = "Low fantasy.\nNo easy escapes."
+	varsWithWorld.WritingStyle = "Crisp, spare prose."
+
+	varsEmpty := preset.NewVars("Julian")
+
+	varsMultiline := preset.NewVars("Julian")
+	varsMultiline.StoryFrame = "Low fantasy.\n\nNo easy escapes."
+	varsMultiline.WritingStyle = "Crisp, spare prose."
+
+	varsNestedWithStyle := preset.NewVars("Julian")
+	varsNestedWithStyle.StoryFrame = "Frame top for {{user}}.\n\n{{writing_style}}\n\nFrame bottom."
+	varsNestedWithStyle.WritingStyle = "Crisp, spare prose for {{user}}."
+
+	varsNestedEmptyStyle := preset.NewVars("Julian")
+	varsNestedEmptyStyle.StoryFrame = "Frame top for {{user}}.\n\n{{writing_style}}\n\nFrame bottom."
+
+	cases := []struct {
+		name string
+		p    preset.Preset
+		vars preset.Vars
+	}{
+		{
+			name: "embedded_story_frame_and_world_writing_style",
+			p: preset.Preset{
+				Role:         "Role for {{user}}.",
+				Instructions: "Rule A.\n\n{{story_frame}}\n\nRule B.",
+				WritingStyle: "Style A.\n\n{{writing_style}}",
+				OutputFormat: "Prose only.",
+			},
+			vars: varsWithWorld,
+		},
+		{
+			name: "empty_world_blocks",
+			p: preset.Preset{
+				Role:         "Role.",
+				Instructions: "Rule A.\n\n{{story_frame}}\n\nRule B.",
+				WritingStyle: "Style A.\n\n{{writing_style}}",
+				OutputFormat: "Prose only.",
+			},
+			vars: varsEmpty,
+		},
+		{
+			name: "standalone_placeholders_only",
+			p: preset.Preset{
+				Role:         "{{story_frame}}",
+				Instructions: "{{story_frame}}\n",
+				WritingStyle: "{{writing_style}}",
+				OutputFormat: "Prefix {{writing_style}}",
+			},
+			vars: varsWithWorld,
+		},
+		{
+			name: "standalone_placeholders_empty",
+			p: preset.Preset{
+				Role:         "{{story_frame}}",
+				Instructions: "line\r\n{{story_frame}}",
+				WritingStyle: "{{writing_style}}",
+				OutputFormat: "{{persona_description}}",
+			},
+			vars: varsEmpty,
+		},
+		{
+			name: "multiple_reordered_inline_and_multiline_blank",
+			p: preset.Preset{
+				Role:         "Intro {{writing_style}} tail",
+				Instructions: "Before {{writing_style}} mid {{story_frame}} after {{story_frame}}",
+				WritingStyle: "{{story_frame}} then {{writing_style}} end",
+				OutputFormat: "Final {{story_frame}}.",
+			},
+			vars: varsMultiline,
+		},
+		{
+			name: "writing_style_inside_story_frame_populated",
+			p: preset.Preset{
+				Role:         "Role for {{user}}.",
+				Instructions: "Rule A.\n\n{{story_frame}}\n\nRule B.",
+				WritingStyle: "Preset style.",
+				OutputFormat: "Prose only.",
+			},
+			vars: varsNestedWithStyle,
+		},
+		{
+			name: "writing_style_inside_story_frame_empty",
+			p: preset.Preset{
+				Role:         "Role for {{user}}.",
+				Instructions: "Rule A.\n\n{{story_frame}}\n\nRule B.",
+				WritingStyle: "Preset style.",
+				OutputFormat: "Prose only.",
+			},
+			vars: varsNestedEmptyStyle,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sys := tc.p.SystemParts(tc.vars)
+			post := tc.p.PostHistoryParts(tc.vars)
+			got := joinParts(sys) + "\n\n" + joinParts(post)
+			want := tc.p.AssembledText(&tc.vars)
+			if got != want {
+				t.Fatalf("joined parts differ from AssembledText:\ngot:\n%q\nwant:\n%q", got, want)
+			}
+		})
+	}
+
+	nestedPreset := preset.Preset{
+		Instructions: "{{story_frame}}",
+	}
+	for _, tc := range []struct {
+		name string
+		vars preset.Vars
+		want string
+	}{
+		{
+			name: "nested_non_empty",
+			vars: varsNestedWithStyle,
+			want: preset.StoryFrameLeadIn + "\n<StoryFrame>\nFrame top for Julian.\n\n<WorldWritingStyle>\nCrisp, spare prose for Julian.\n</WorldWritingStyle>\n\nFrame bottom.\n</StoryFrame>",
+		},
+		{
+			name: "nested_empty",
+			vars: varsNestedEmptyStyle,
+			want: preset.StoryFrameLeadIn + "\n<StoryFrame>\nFrame top for Julian.\n\nFrame bottom.\n</StoryFrame>",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if rendered := tc.vars.Render("{{story_frame}}"); rendered != tc.want {
+				t.Fatalf("Vars.Render = %q, want %q", rendered, tc.want)
+			}
+			parts := nestedPreset.SystemParts(tc.vars)
+			got := joinParts(parts)
+			wantWrapped := (preset.Preset{Instructions: tc.want}).AssembledText(nil)
+			if got != wantWrapped {
+				t.Fatalf("SystemParts = %q, want %q", got, wantWrapped)
+			}
+			if gotAssembled := nestedPreset.AssembledText(&tc.vars); gotAssembled != wantWrapped {
+				t.Fatalf("AssembledText = %q, want %q", gotAssembled, wantWrapped)
+			}
+		})
+	}
+
+	p := cases[0].p
+	sys := p.SystemParts(varsWithWorld)
+	if len(sys) != 4 || sys[0].Kind != preset.SectionRole || sys[1].Kind != preset.SectionInstructions ||
+		sys[2].Kind != preset.SectionStoryFrame || sys[3].Kind != preset.SectionInstructions {
+		t.Fatalf("unexpected system parts: %+v", sys)
+	}
+	post := p.PostHistoryParts(varsWithWorld)
+	if len(post) != 4 || post[0].Kind != preset.SectionWritingStyle || post[1].Kind != preset.SectionWorldWritingStyle ||
+		post[2].Kind != preset.SectionWritingStyle || post[3].Kind != preset.SectionOutputFormat {
+		t.Fatalf("unexpected post-history parts: %+v", post)
+	}
+	nestedSys := nestedPreset.SystemParts(varsNestedWithStyle)
+	if len(nestedSys) != 5 || nestedSys[0].Kind != preset.SectionInstructions ||
+		nestedSys[1].Kind != preset.SectionStoryFrame ||
+		nestedSys[2].Kind != preset.SectionWorldWritingStyle ||
+		nestedSys[3].Kind != preset.SectionStoryFrame ||
+		nestedSys[4].Kind != preset.SectionInstructions {
+		t.Fatalf("unexpected nested system parts: %+v", nestedSys)
+	}
+}

@@ -27,7 +27,7 @@ API keys resolve from `Connection.APIKey` first, then from the provider's enviro
 
 `llm.WithWorkarounds` wraps the `ports.Model` transport:
 
-1. Before sending, `Workarounds.ShapePrompt` merges parts into one `user` message if `Connection.SingleUserMessage` is enabled.
+1. Before sending, `Workarounds.ShapePrompt` merges messages into one `user` message if `Connection.SingleUserMessage` is enabled.
 2. After receiving a response, `CleanAnswer` replaces HTML line-break tags (`<br>`, `</br>`, `<br/>`) with spaces and trims leading Unicode whitespace on each line (preventing indented paragraphs from rendering as Markdown code blocks). `RawResponse` stays untouched as received on the wire.
 
 `calls.Recorder.Complete` strips Markdown images (`prompt.RemoveImages`), applies `CallTimeoutSecs` per attempt, retries transient failures (HTTP 429, HTTP 503, and empty cleaned answers) up to three times with 2 s, 4 s, and 8 s waits (or `Retry-After` capped at 30 s), invokes any answer parser, and records one `llm_messages` row per call with total `DurationMS` including retry waits. Per-Game retention defaults to `calls.DefaultRetentionPerGame` (`1_000`) rows, always preserving each Role's newest row for Role health.

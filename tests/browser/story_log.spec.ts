@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
+import type { Engine } from "./support/engine";
 import { needsLayout } from "./support/chromium";
 import { acceptDialogs } from "./support/dialogs";
 import { expect, gameOf, openDashboard, sendAction, test, waitForScreen } from "./support/fixtures";
@@ -454,7 +455,6 @@ test("a load that drops the oldest entry keeps the rest", async ({ page, launch 
     ).slice(1);
   });
 
-  // Simulate the server dropping the oldest entry once the story window shifts.
   await page.route(
     "**/screen?*",
     async (route) => {
@@ -586,14 +586,12 @@ test("a successful save holds the edit lock until the load re-renders", async ({
 test("a load that appends an entry follows the log's bottom", needsLayout, async ({ page, launch }) => {
   const engine = await launch({ narration: [{ text: "A new dawn breaks over the courtyard." }] });
   await openDashboard(page, engine);
-  // An image that loads after the scroll makes the log taller, so the test waits for all of them.
   await waitForLoadedImages(page);
   await scrollStoryLogAndSettle(page, "bottom");
   await expect.poll(async () => (await readScroll(page)).bottomGap, "the test starts at the bottom").toBeLessThanOrEqual(8);
   const before = await readScroll(page);
   expect(before.overflows, "the opening overflows its container").toBe(true);
 
-  // The Action is sent outside the page, so the append comes from a load of the screen.
   await postExternalAction(page, engine.url, "look at the courtyard");
 
   await expect(page.locator("#story-log")).toContainText("A new dawn breaks over the courtyard.");
@@ -647,6 +645,79 @@ test("a load that appends an entry leaves a scrolled-up log alone", needsLayout,
   const after = await readScroll(page);
   expect(after.scrollTop).toBe(before.scrollTop);
   expect(after.newestTailBelowView, "the bottom of the appended entry stays below the fold").toBe(true);
+});
+
+async function openFullStoryWindow(page: Page, engine: Engine): Promise<void> {
+  await openDashboard(page, engine);
+  for (let i = 1; i <= 25; i++) {
+    await postExternalAction(page, engine.url, `step ${i}`);
+    await waitUntilEngineIdle(page, engine);
+  }
+  await expect(page.locator(ENTRIES)).toHaveCount(50);
+  await expect(page.locator("#story-log")).toContainText("Short step 25.");
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+}
+
+// [docs/specs/browser_story_log.md] SCENARIO: 15
+test("a load in a full 50-Message log follows at the bottom", needsLayout, async ({ page, launch }) => {
+  const longNarration = Array.from({ length: 12 }, (_, i) => `Paragraph ${i + 1} of the new arrival.`).join("\n\n");
+  const engine = await launch({
+    narration: [
+      ...Array.from({ length: 25 }, (_, i) => ({ text: `Short step ${i + 1}.` })),
+      { text: longNarration },
+    ],
+  });
+  await openFullStoryWindow(page, engine);
+
+  await scrollStoryLogAndSettle(page, "bottom");
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "the test starts at the bottom").toBeLessThanOrEqual(8);
+  const before = await readScroll(page);
+  expect(before.overflows, "the 50-Message log overflows its container").toBe(true);
+  expect(before.entries).toBe(50);
+
+  await postExternalAction(page, engine.url, "arrive at the end");
+  await expect(page.locator("#story-log")).toContainText("Paragraph 12 of the new arrival.");
+  await expect.poll(async () => (await readScroll(page)).entries).toBe(50);
+  await expect.poll(async () => (await readScroll(page)).bottomGap, "the log follows its bottom").toBeLessThanOrEqual(8);
+  expect((await readScroll(page)).newestInView, "the appended entry is in view").toBe(true);
+});
+
+// [docs/specs/browser_story_log.md] SCENARIO: 16
+test("a load in a full 50-Message log leaves a scrolled-up log alone", needsLayout, async ({ page, launch }) => {
+  const engine = await launch({
+    narration: [
+      ...Array.from({ length: 25 }, (_, i) => ({ text: `Short step ${i + 1}.` })),
+      { text: "A quiet reply while reading earlier entries." },
+    ],
+  });
+  await openFullStoryWindow(page, engine);
+
+  await scrollStoryLogAndSettle(page, "bottom");
+  const box = (await page.locator("#story-log").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -1500);
+  await waitTwoFrames(page);
+  await expect
+    .poll(async () => (await readScroll(page)).bottomGap, "the log is scrolled away from its bottom")
+    .toBeGreaterThan(8);
+
+  const linesBefore = await markVisibleText(page);
+  expect(linesBefore.length, "the player reads text in the viewport").toBeGreaterThan(0);
+
+  await postExternalAction(page, engine.url, "arrive while scrolled up");
+  await expect(page.locator("#story-log")).toContainText("A quiet reply while reading earlier entries.");
+  await waitTwoFrames(page);
+
+  const after = await readScroll(page);
+  expect(after.entries).toBe(50);
+  expect(after.bottomGap).toBeGreaterThan(8);
+  expect(after.newestTailBelowView, "the bottom of the appended entry stays below the fold").toBe(true);
+  const linesAfter = await readMarkedText(page);
+  expect(linesAfter.length).toBe(linesBefore.length);
+  expect(
+    Math.abs(linesAfter[0].top - linesBefore[0].top),
+    `the text the player reads stays where it was: ${linesBefore[0].text}`,
+  ).toBeLessThanOrEqual(2);
 });
 
 // [docs/specs/browser_story_log.md] SCENARIO: 17
@@ -1081,7 +1152,6 @@ test("a load that adds the pending input row follows the log's bottom", needsLay
 
 const LATE_IMAGE_LOAD_MS = 400;
 
-/** Simulates a browser finishing several pictures together and delivering their load events after the log has already grown. */
 async function delayStoryLogImageLoadEvents(page: Page): Promise<void> {
   await page.addInitScript((delay) => {
     const w = window as unknown as { __replayedImageLoads?: number };
