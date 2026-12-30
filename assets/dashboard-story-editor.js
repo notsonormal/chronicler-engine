@@ -20,18 +20,24 @@ document.body.addEventListener("htmx:beforeRequest", function (evt) {
   const element = evt.detail.elt;
   const editor = element.closest(".story-editor");
   if (!editor) return;
-  if (evt.detail.requestConfig.verb !== "get") writeStoryNote(editor, "");
+  if (evt.detail.requestConfig.verb === "get") return;
+  writeStoryNote(editor, "");
+  // Before the request, because it disables the pressed button.
+  storyHadFocus = editor.contains(document.activeElement);
 });
 
 document.body.addEventListener("htmx:afterRequest", function (evt) {
   const { elt: element, xhr, requestConfig: request } = evt.detail;
-  if (!xhr || request.verb === "get" || requestAnswer(evt).outcome !== "done") return;
+  if (!xhr || request.verb === "get") return;
+  if (requestAnswer(evt).outcome !== "done") {
+    storyHadFocus = false;
+    return;
+  }
   const editor = document.querySelector(".story-editor");
   if (!editor) return;
   if (element.matches("[data-story-undo]")) {
     editor.querySelectorAll("[data-editing]").forEach((form) => form.removeAttribute("data-editing"));
   }
-  storyHadFocus = editor.contains(document.activeElement);
   if (editor.contains(element) || request.path.endsWith("/objectives")) {
     writeStoryNote(editor, plainResponseText(xhr.responseText));
   }
@@ -81,8 +87,16 @@ function fitStoryPicture() {
   canvas.style.zoom = Math.max(SMALLEST_STORY_ZOOM, Math.min(1, room / canvas.dataset.width));
 }
 
+const ROOM_FOR_PLUS = 36;
+
 let shownObjective = "";
 let shownSpot = "";
+
+function isInView(box) {
+  const { top, bottom, left, right } = box.getBoundingClientRect();
+  const view = box.closest(".story-picture").getBoundingClientRect();
+  return top >= view.top && left >= view.left && right <= view.right && bottom + ROOM_FOR_PLUS <= view.bottom;
+}
 
 function showSelectedObjective() {
   const selected = document.querySelector(".story-box.is-selected");
@@ -94,7 +108,7 @@ function showSelectedObjective() {
   shownSpot = spot;
   if (!selected) return;
   if (isNew || moved) {
-    selected.scrollIntoView({ block: "center", inline: "center" });
+    if (!isInView(selected)) selected.scrollIntoView({ block: "center", inline: "center" });
     document.querySelector(".story-goal.is-selected").scrollIntoView({ block: "nearest" });
   }
   if (!isNew) return;

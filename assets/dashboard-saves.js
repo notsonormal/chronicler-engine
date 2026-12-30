@@ -30,6 +30,15 @@ function restoreRenderedValue(field) {
   }
 }
 
+function differsFromRendered(field) {
+  if (field.matches("input[type=checkbox], input[type=radio]")) return field.checked !== field.defaultChecked;
+  if (field.tagName === "SELECT") {
+    const rendered = Array.from(field.options).findIndex((option) => option.defaultSelected);
+    return field.selectedIndex !== Math.max(0, rendered);
+  }
+  return !field.matches(FIELD_WITHOUT_VALUE) && field.value !== field.defaultValue;
+}
+
 // Autosaves do not re-render controls, so update `default*` on success for future rollbacks.
 function settleSavedFields(element) {
   editFieldsOf(element).forEach(settleField);
@@ -105,7 +114,9 @@ function typingOf(form) {
 document.addEventListener("input", function (evt) {
   const form = evt.target.closest("form[data-keeps-typing]");
   if (!form) return;
-  form.setAttribute("data-editing", "");
+  // While a save runs, the rendered value is not yet the one that the server has.
+  const isDraft = form.matches(".htmx-request") || editFieldsOf(form).some(differsFromRendered);
+  form.toggleAttribute("data-editing", isDraft);
   flagSaved(form, false);
 });
 

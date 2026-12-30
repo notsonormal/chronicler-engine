@@ -209,7 +209,7 @@ func storyLines(w world.World, selected ident.ObjectiveKey) []StoryLine {
 			}
 			out[i].Heading = "Then, in any order"
 			if first && i == 0 {
-				out[i].Heading = "Open from the start, in any order"
+				out[i].Heading = "These wait for nothing"
 			}
 			for _, branch := range step.Fork {
 				out[i].Branches = append(out[i].Branches, StoryBranch{Steps: steps(branch, false), Long: len(branch) > 1})
@@ -262,7 +262,10 @@ func storyGoal(w world.World, o world.Objective, selected, unneeded bool) *Story
 	if unneeded {
 		facts = append(facts, "nothing waits for it")
 	}
-	find := []string{o.DisplayName(), o.Direction, o.DoneWhen, w.PlaceName(o.Place)}
+	find := []string{o.DisplayName(), o.Direction, w.PlaceName(o.Place)}
+	if endingTrigger(w, o) == "" {
+		find = append(find, o.DoneWhen)
+	}
 	for _, tr := range w.Triggers {
 		if tr.Objective == o.Key {
 			find = append(find, triggerName(tr), triggerText(tr), w.PlaceName(string(tr.RoomID)), w.PlaceName(string(tr.RegionID)))
@@ -551,7 +554,7 @@ func needsNote(w world.World, changes world.StoryChanges) string {
 	for _, key := range changes.Needs {
 		o, _ := w.Objective(key)
 		if len(o.Needs) == 0 {
-			note += " “" + o.DisplayName() + "” is now open from the start."
+			note += " “" + o.DisplayName() + "” now waits for nothing."
 		} else {
 			note += " “" + o.DisplayName() + "” now waits for " + quotedNames(w, o.Needs) + "."
 		}

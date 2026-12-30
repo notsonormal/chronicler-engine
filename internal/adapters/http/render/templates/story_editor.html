@@ -67,25 +67,25 @@
 <select id="story-field-place-{{.Key}}" name="place"><option value=""{{if .NoPlace}} selected{{end}}>Nowhere in particular</option>{{range .Places}}<optgroup label="{{.Label}}">{{range .Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}</select>
 <div class="inline-error-slot" data-error-slot="story-place" hidden></div>
 </form>{{end}}
-<form class="form-group" id="story-needs-{{.Key}}" hx-post="{{.SaveURL}}" {{template "story-sync"}} data-saved-flag="story-saved">
+<form class="form-group" id="story-needs-{{.Key}}" hx-disabled-elt="find fieldset" hx-post="{{.SaveURL}}" {{template "story-sync"}} data-saved-flag="story-saved">
 <fieldset><legend>It opens when these are over</legend>
-{{range .Needs}}<p class="story-item">{{.Label}} <button type="submit" class="icon-btn" name="remove_need" value="{{.Value}}" title="Remove" aria-label="Remove {{.Label}}"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></p>{{else}}<p class="muted">It is open from the start.</p>{{end}}
+{{range .Needs}}<p class="story-item">{{.Label}} <button type="submit" class="icon-btn" name="remove_need" value="{{.Value}}" title="Remove" aria-label="Remove {{.Label}}"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></p>{{else}}<p class="muted">It waits for nothing. It opens with the Game when the Scenario starts with it, or else once another Objective is over.</p>{{end}}
 </fieldset>
 <div class="inline-error-slot" data-error-slot="story-needs" hidden></div>
 </form>
-{{if .NeedOptions}}<form class="story-add" id="story-add-needs-{{.Key}}" hx-post="{{.SaveURL}}" {{template "story-sync"}} data-saved-flag="story-saved" data-keeps-typing>
+{{if .NeedOptions}}<form class="story-add" id="story-add-needs-{{.Key}}" hx-disabled-elt="find button" hx-post="{{.SaveURL}}" {{template "story-sync"}} data-saved-flag="story-saved" data-keeps-typing>
 <select name="add_need" aria-label="Wait for another Objective" required><option value="" selected>Wait for another Objective…</option>{{range .NeedOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
 <button type="submit" class="btn-cyan">Add</button>
 <div class="inline-error-slot" data-error-slot="story-add-needs" hidden></div>
 </form>{{end}}
 {{if .WaitedForBy}}<div class="form-group"><h3>After it</h3><p>{{range $i, $o := .WaitedForBy}}{{if $i}}, {{end}}<button type="button" class="link-btn" data-worlds-sel="{{$o.Selection}}">{{$o.Name}}</button>{{end}}</p></div>{{end}}
-{{if or .Material .MaterialOptions}}<form class="form-group" id="story-material-{{.Key}}" hx-post="{{.SaveURL}}" {{template "story-sync"}} data-saved-flag="story-saved">
+{{if or .Material .MaterialOptions}}<form class="form-group" id="story-material-{{.Key}}" hx-disabled-elt="find fieldset" hx-post="{{.SaveURL}}" {{template "story-sync"}} data-saved-flag="story-saved">
 <fieldset><legend>Lore that the narrator reads with it</legend>
 {{range .Material}}<p class="story-item">{{.Label}} <button type="submit" class="icon-btn" name="remove_material" value="{{.Value}}" title="Remove" aria-label="Remove {{.Label}}"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></p>{{end}}
 </fieldset>
 <div class="inline-error-slot" data-error-slot="story-material" hidden></div>
 </form>
-{{if .MaterialOptions}}<form class="story-add" id="story-add-material-{{.Key}}" hx-post="{{.SaveURL}}" {{template "story-sync"}} data-saved-flag="story-saved" data-keeps-typing>
+{{if .MaterialOptions}}<form class="story-add" id="story-add-material-{{.Key}}" hx-disabled-elt="find button" hx-post="{{.SaveURL}}" {{template "story-sync"}} data-saved-flag="story-saved" data-keeps-typing>
 <select name="add_material" aria-label="Add a Lore entry" required><option value="" selected>Add a Lore entry…</option>{{range .MaterialOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
 <button type="submit" class="btn-cyan">Add</button>
 <div class="inline-error-slot" data-error-slot="story-add-material" hidden></div>

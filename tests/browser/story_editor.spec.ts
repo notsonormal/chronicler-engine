@@ -146,6 +146,12 @@ test("the selected Objective and the cursor stay through a load", async ({ page,
   await askNow(page);
   await expect(text).toBeFocused();
   expect(await text.evaluate((area: HTMLTextAreaElement) => area.selectionStart)).toBe(5);
+  const form = page.locator("#story-direction-the_run");
+  const before = await text.inputValue();
+  await text.fill("x");
+  await expect(form).toHaveAttribute("data-editing", "");
+  await text.fill(before);
+  await expect(form).not.toHaveAttribute("data-editing");
   const pick = page.locator("#story-add-needs-the_run select");
   await pick.selectOption("the_helicopter");
   await askNow(page);
