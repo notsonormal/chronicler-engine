@@ -5,5 +5,5 @@
 and the first line is the harness step `Start`. The steps and their fields are listed in
 `internal/application/jobspec/observer.go`.
 
-- `logs/*.ndjson`: runs that the model allows. `scripts/gate.py` checks them.
+- `logs/*.ndjson`: runs that the model allows. `scripts/gate.py --merge` checks them.
 - `refused/*.ndjson`: runs that the model refuses. Check one with `scripts/tlc_check.py d1 <log>`; it must exit 1.

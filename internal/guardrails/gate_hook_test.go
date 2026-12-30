@@ -83,16 +83,12 @@ func newHookRepo(t *testing.T) *hookRepo {
 	return r
 }
 
-func (r *hookRepo) recordAfterGate(head string, dirty bool) string {
+func (r *hookRepo) recordAfterGate(head string) string {
 	r.t.Helper()
-	dirtyArg := "False"
-	if dirty {
-		dirtyArg = "True"
-	}
 	code := `import sys; sys.path.insert(0, sys.argv[1]); import gate_tree_pass; ` +
-		`tree, message = gate_tree_pass.record_after_gate(sys.argv[2], sys.argv[3], sys.argv[4] == "True", 1); ` +
+		`tree, message = gate_tree_pass.record_after_gate(sys.argv[2], sys.argv[3], False, 1); ` +
 		`print(tree if tree else message)`
-	cmd := exec.Command("python3", "-c", code, filepath.Join(r.dir, "scripts"), r.dir, head, dirtyArg)
+	cmd := exec.Command("python3", "-c", code, filepath.Join(r.dir, "scripts"), r.dir, head)
 	cmd.Dir = r.dir
 	cmd.Env = repoEnv(r.cache)
 	out, err := cmd.CombinedOutput()
@@ -123,7 +119,7 @@ func TestThePrePushHookChecksThePushedTree(t *testing.T) {
 		t.Parallel()
 		r := newHookRepo(t)
 		head := gitOutput(t, r.dir, "rev-parse", "HEAD")
-		if got := r.recordAfterGate(head, false); got != r.tree() {
+		if got := r.recordAfterGate(head); got != r.tree() {
 			t.Fatalf("recorded %q, want tree %q", got, r.tree())
 		}
 		if ok, out := r.push("main"); !ok {
@@ -151,7 +147,7 @@ func TestThePrePushHookChecksThePushedTree(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(r.dir, "base.txt"), []byte("changed\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if msg := r.recordAfterGate(head, false); !strings.Contains(msg, "recorded nothing") {
+		if msg := r.recordAfterGate(head); !strings.Contains(msg, "recorded nothing") {
 			t.Fatalf("record on a changed checkout: %q", msg)
 		}
 		entries, err := os.ReadDir(filepath.Join(r.cache, "trees"))
@@ -196,7 +192,7 @@ func TestThePrePushHookChecksThePushedTree(t *testing.T) {
 		t.Parallel()
 		r := newHookRepo(t)
 		head := gitOutput(t, r.dir, "rev-parse", "HEAD")
-		r.recordAfterGate(head, false)
+		r.recordAfterGate(head)
 		if ok, out := r.push("main"); !ok {
 			t.Fatalf("push of main failed: %s", out)
 		}
@@ -225,7 +221,7 @@ func TestThePrePushHookChecksThePushedTree(t *testing.T) {
 		t.Parallel()
 		r := newHookRepo(t)
 		head := gitOutput(t, r.dir, "rev-parse", "HEAD")
-		if got := r.recordAfterGate(head, false); got != r.tree() {
+		if got := r.recordAfterGate(head); got != r.tree() {
 			t.Fatalf("recorded %q, want tree %q", got, r.tree())
 		}
 		baseTree := r.tree()

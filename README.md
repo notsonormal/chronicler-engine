@@ -19,7 +19,7 @@ Run `mise install` to install every pinned tool listed in `mise.toml`, or instal
 - **Node 24** for the Playwright browser tests.
 - **Lightpanda 1.0.10** for most of the browser tests, on x86-64 Linux. The browser tests need Linux. On another CPU, set `CHRONICLER_BROWSER=chromium`.
 - **Python 3** to run repository scripts, slot coordination, browser tests, and diagram checks.
-- **golangci-lint, gitleaks, a JDK and tla2tools** for `scripts/gate.py`, at the versions in `mise.toml`.
+- **golangci-lint, gitleaks, a JDK and tla2tools** for the gate commands, at the versions in `mise.toml`.
 - **`harper-ls` 3.4.0** (optional) for spell and grammar checking of player Actions.
   The release bundles include it. To run from source, put it on `PATH`.
   Text Check is off by default. With Text Check on and no helper, a typed Action is refused with an error.
@@ -110,9 +110,9 @@ chronicler export --db <path> (--game <id|active> | --list-games) [--data <dir>]
 | Command | Purpose |
 | --- | --- |
 | `scripts/changed.py [go test flags]` | Test packages changed against `HEAD` and every package that depends on them. |
-| `scripts/gate.py` | Run the full gate (public check, format, lint, `-race` tests, rapid suites, diagram check, trace validation, browser test types, and browser tests). Trace validation, like the rapid suites and the browser tests, is skipped when it already passed with the same inputs. |
-| `scripts/gate.py --no-browser` | Run the full gate without the Playwright browser tests and their type check. |
-| `scripts/gate.py --release` | Run the gate before a release: reuse no earlier result, build for Windows, and run every browser test on Chromium. |
+| `scripts/gate.py` | Check a change while you work: tool check, public check, format, lint, diagram check, and all Go tests without the race detector. |
+| `scripts/gate.py --merge` | Run the full gate: the everyday gate plus `-race` tests, rapid suites, trace validation, browser test types, and browser tests, inside the gate slot. Trace validation, like the rapid suites and the browser tests, is skipped when it already passed with the same inputs. A push to `main` is refused until a merge gate has passed on the pushed tree. |
+| `scripts/gate.py --release` | Run the merge gate before a release: reuse no earlier result, build for Windows, and run every browser test on Chromium. |
 | `scripts/tla_verify.py` | Run the fast TLA+ model checks (~2 min), allowed and refused trace checks, and live gated TLC tests (`--full` runs every exhaustive config). |
 | `python3 tests/browser/run.py` | Run Playwright browser tests inside the shared browser slot. |
 
