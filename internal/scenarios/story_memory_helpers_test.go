@@ -91,7 +91,9 @@ var (
 	memShapeSplitting = memShape{window: memWideWindow, history: 6_000, padding: 300}
 	memShapeFitting   = memShape{window: memWideWindow, history: 0, padding: memStoryLength}
 	memShapeOneCut    = memShape{window: memWideWindow, history: 6_000, padding: 205}
-	memShapeNearACut  = memShape{window: memWideWindow, history: memNearACutHistoryTokens, padding: 180}
+	// A small story whose next Job writes memory before its Narration and again after its last call.
+	memShapeCutAndWriteAhead = memShape{window: memWideWindow, history: 1_500, padding: 60}
+	memShapeNearACut         = memShape{window: memWideWindow, history: memNearACutHistoryTokens, padding: 180}
 )
 
 // sceneReply returns a writer JSON reply whose `from` and `to` are placeholders: the engine sets

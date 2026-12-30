@@ -21,11 +21,15 @@ func (e *Engine) initialGame(ctx context.Context) (jobspec.GameID, bool, *jobspe
 	return id, ok, nil
 }
 
-// unreadGame logs the cause: with no Game, there is no failure line to hold it.
 func (e *Engine) unreadGame(err error) jobspec.Reply {
+	return e.refuse(500, jobspec.ReasonFailed, e.unreadLine(err).Line)
+}
+
+// unreadLine logs the cause, because not every answer that needs the Game shows its failure line.
+func (e *Engine) unreadLine(err error) *jobspec.FailureLine {
 	line := missingFrom(err, jobspec.RecordGame)
 	e.log.Error("the Game could not be read", "error", line.Raw)
-	return e.refuse(500, jobspec.ReasonFailed, line.Line)
+	return line
 }
 
 func (e *Engine) begin(ctx context.Context, ref jobspec.GameRef, r jobspec.Request) (*gameState, *jobspec.Reply) {

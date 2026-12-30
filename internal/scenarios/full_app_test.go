@@ -3,6 +3,7 @@ package scenarios_test
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"regexp"
@@ -88,16 +89,19 @@ func newFullApp(t *testing.T, opts ...harness.Option) fullApp {
 	return a
 }
 
+func (a fullApp) partURI(name string) string {
+	if name == "rewrite-panel" {
+		return fmt.Sprintf("/screen?parts=%s&rewrite_message=%d", name, a.Last().ID)
+	}
+	return "/screen?parts=" + name
+}
+
 // eachPart gives the HTML of every part of the screen, by the name of the part.
 func (a fullApp) eachPart() map[string]string {
 	a.T.Helper()
 	parts := map[string]string{}
 	for _, name := range render.KnownParts {
-		query := name
-		if name == "rewrite-panel" {
-			query = fmt.Sprintf("%s&rewrite_message=%d", name, a.Last().ID)
-		}
-		rec := a.Get("/screen?parts=" + query)
+		rec := a.Get(a.partURI(name))
 		if rec.Code != 200 {
 			a.T.Fatalf("part %s = %d %s", name, rec.Code, rec.Body)
 		}
@@ -112,6 +116,10 @@ var (
 	hxRequestRe       = regexp.MustCompile(`hx-(get|post)="([^"]*)"`)
 )
 
+func selectionURI(selection string) string {
+	return "/screen?parts=worlds&worlds_selection=" + url.QueryEscape(selection)
+}
+
 // eachWorldsSelection gives the HTML of the Worlds part for each item that the player can select in it.
 func (a fullApp) eachWorldsSelection() map[string]string {
 	a.T.Helper()
@@ -122,7 +130,7 @@ func (a fullApp) eachWorldsSelection() map[string]string {
 			if _, seen := views[m[1]]; seen {
 				continue
 			}
-			rec := a.Get("/screen?parts=worlds&worlds_selection=" + url.QueryEscape(m[1]))
+			rec := a.Get(selectionURI(m[1]))
 			if rec.Code != 200 {
 				a.T.Fatalf("Worlds selection %s = %d %s", m[1], rec.Code, rec.Body)
 			}
@@ -134,30 +142,35 @@ func (a fullApp) eachWorldsSelection() map[string]string {
 	return views
 }
 
-// eachDialog gives the HTML of every dialog that a control on the screen opens, by its URL.
-func (a fullApp) eachDialog() map[string]string {
+// screenRequest is one GET or POST that the screen makes to show something.
+type screenRequest struct{ method, uri string }
+
+func (a fullApp) send(r screenRequest) *httptest.ResponseRecorder {
+	if r.method == http.MethodPost {
+		return a.Post(r.uri, nil)
+	}
+	return a.Get(r.uri)
+}
+
+// eachDialog gives the HTML of every dialog that a control on the screen opens, by its request.
+func (a fullApp) eachDialog() map[screenRequest]string {
 	a.T.Helper()
-	dialogs := map[string]string{}
+	dialogs := map[screenRequest]string{}
 	open := func(html string) {
 		for _, tag := range dialogOpenerTagRe.FindAllString(html, -1) {
-			request := hxRequestRe.FindStringSubmatch(tag)
-			if request == nil {
+			opener := hxRequestRe.FindStringSubmatch(tag)
+			if opener == nil {
 				a.T.Fatalf("the control opens the dialog with no request: %s", tag)
 			}
-			uri := strings.ReplaceAll(request[2], "&amp;", "&")
-			if _, seen := dialogs[uri]; seen {
+			request := screenRequest{strings.ToUpper(opener[1]), strings.ReplaceAll(opener[2], "&amp;", "&")}
+			if _, seen := dialogs[request]; seen {
 				continue
 			}
-			var rec *httptest.ResponseRecorder
-			if request[1] == "post" {
-				rec = a.Post(uri, nil)
-			} else {
-				rec = a.Get(uri)
-			}
+			rec := a.send(request)
 			if rec.Code != 200 {
-				a.T.Fatalf("dialog %s = %d %s", uri, rec.Code, rec.Body)
+				a.T.Fatalf("dialog %v = %d %s", request, rec.Code, rec.Body)
 			}
-			dialogs[uri] = rec.Body.String()
+			dialogs[request] = rec.Body.String()
 		}
 	}
 	for _, html := range a.eachPart() {

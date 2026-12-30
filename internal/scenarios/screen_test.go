@@ -306,7 +306,7 @@ func TestEachFormAndReportSlotPanelRendersOneErrorSlot(t *testing.T) {
 
 	dialogSlots := 0
 	for uri, html := range a.eachDialog() {
-		dialogSlots += len(checkErrorSlots(t, "the dialog "+uri, html, func(string) bool { return true }))
+		dialogSlots += len(checkErrorSlots(t, "the dialog "+uri.uri, html, func(string) bool { return true }))
 	}
 	if dialogSlots == 0 {
 		t.Error("no dialog holds an error slot")

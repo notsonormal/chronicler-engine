@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -195,7 +196,7 @@ func jobReplies() map[string][]mock.Reply {
 
 func newJobApp(t *testing.T, opts ...harness.Option) fullApp {
 	t.Helper()
-	return fullApp{App: newStoryMemoryApp(t, memShapeOneCut, append([]harness.Option{harness.WithSeed(allCallKindsPromptSeed)}, opts...)...)}
+	return fullApp{App: newStoryMemoryApp(t, memShapeCutAndWriteAhead, append([]harness.Option{harness.WithSeed(allCallKindsPromptSeed)}, opts...)...)}
 }
 
 var jobRequests = map[string]sender{
@@ -217,6 +218,15 @@ type failingApp struct {
 	log *strings.Builder // read it after Done, when the Job writes no more
 }
 
+func (a failingApp) logTellsAFailure() bool {
+	for line := range strings.Lines(a.log.String()) {
+		if quietFailures.MatchString(line) && strings.Contains(line, plantedFailure) {
+			return true
+		}
+	}
+	return false
+}
+
 // checkAFailureIsTold checks that a request with one failure in it, or the screen after its Job,
 // gives the cause.
 func checkAFailureIsTold(t *testing.T, a failingApp, words httpkit.Words, rec *httptest.ResponseRecorder) {
@@ -232,10 +242,8 @@ func checkAFailureIsTold(t *testing.T, a failingApp, words httpkit.Words, rec *h
 	if strings.Contains(body, plantedFailure) || strings.Contains(screen, plantedFailure) {
 		return
 	}
-	for line := range strings.Lines(a.log.String()) {
-		if quietFailures.MatchString(line) && strings.Contains(line, plantedFailure) {
-			return
-		}
+	if a.logTellsAFailure() {
+		return
 	}
 	t.Errorf("nothing gives the cause of the failure: %d %q\n%s\n%s", rec.Code, body, screen, a.log)
 }
@@ -354,5 +362,39 @@ func TestEveryFailedModelCallOfAJobIsTold(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 10
+func TestEveryFailedReadOfAPartOrADialogIsTold(t *testing.T) {
+	t.Parallel()
+	a := openWithLog(newFullApp, nil)(t)
+	requests := []screenRequest{{http.MethodGet, "/"}, {http.MethodGet, "/worlds/spare/export"}}
+	for _, name := range render.KnownParts {
+		requests = append(requests, screenRequest{http.MethodGet, a.partURI(name)})
+	}
+	for selection := range a.eachWorldsSelection() {
+		requests = append(requests, screenRequest{http.MethodGet, selectionURI(selection)})
+	}
+	for dialog := range a.eachDialog() {
+		requests = append(requests, dialog)
+	}
+	unknownGame := `<span class="game-name">Unknown</span>`
+	for _, request := range requests {
+		reads := a.Faults.Record(func() { a.send(request) })
+		earlier := map[string]int{}
+		for _, read := range reads {
+			n := earlier[read.Name]
+			earlier[read.Name]++
+			a.Faults.FailOnceAfter(read.Name, n, errors.New(plantedFailure))
+			a.log.Reset()
+			rec := a.send(request)
+			if a.Faults.Fired(read.Name) != 1 {
+				t.Fatalf("%v made no call %d of %s", request, n+1, read.Name)
+			}
+			if body := rec.Body.String(); !strings.Contains(body, plantedFailure) && !a.logTellsAFailure() && !strings.Contains(body, unknownGame) {
+				t.Errorf("%v with failed %s %d = %d %.300s", request, read.Name, n+1, rec.Code, body)
+			}
+		}
 	}
 }
