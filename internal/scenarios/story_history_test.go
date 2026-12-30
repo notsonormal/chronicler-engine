@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -521,5 +522,117 @@ func TestStoryHistoryEveryMessageAppearsOnceInOrderAcrossSwipesEventsAndMemoryWr
 	}
 	if !slices.Equal(seenIDs, expectedIDs) {
 		t.Fatalf("paged IDs (%d) != expected IDs (%d)", len(seenIDs), len(expectedIDs))
+	}
+}
+
+// [docs/specs/story_history.md] SCENARIO: 8
+func TestStoryHistoryHTTPScreenPartPagingGameScopingDividerAndTags(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	a := harness.New(t, storyHistoryWorldSeed())
+
+	editHistorySpace(t, a, 700)
+	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
+		st := story.SwipeState{
+			CurrentRoomID:     "roof",
+			CharactersPresent: []ident.CharacterID{"bob"},
+			LoadedEntries: story.LoadedEntries{
+				Characters: map[ident.CharacterID]ident.MessageID{"bob": 2},
+				Lore:       map[ident.LoreKey]ident.MessageID{"sigil": 2},
+			},
+		}
+		_, err := tx.SaveText(
+			story.NewMessage{
+				Kind:  story.MessageTypedInput,
+				Swipe: story.NewSwipe{Text: "Examine the sigil with Bob. " + strings.Repeat("wind ", 200), State: st},
+			},
+			story.NewMessage{
+				Kind:  story.MessageNarration,
+				Swipe: story.NewSwipe{Text: "The wind howls across the roof. " + strings.Repeat("stone ", 220), State: st},
+			},
+		)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.Model.Queue("memory", mock.Reply{Text: `{
+		"entries": [{"from": 1, "to": 2, "time": "Dusk", "place": "Roof", "took_part": ["Amy"], "others": [], "what_happened": "Checked the roof."}],
+		"card_changes": []
+	}`}, mock.Reply{Text: `{
+		"entries": [{"from": 3, "to": 3, "time": "Night", "place": "Roof", "took_part": ["Amy"], "others": [], "what_happened": "Silence fell."}],
+		"card_changes": []
+	}`})
+	a.Model.Queue("narration", mock.Reply{Text: "Night settles over the tower."})
+	a.Model.Queue("quantifier", mock.Reply{Text: `{"characters_present":["bob"],"room":"roof"}`})
+	a.Run("look around")
+
+	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
+		st := story.SwipeState{CurrentRoomID: "roof", CharactersPresent: []ident.CharacterID{"bob"}}
+		for i := range 6 {
+			if _, err := tx.SaveText(story.NewMessage{
+				Kind:  story.MessageNarration,
+				Swipe: story.NewSwipe{Text: fmt.Sprintf("Later passage %d %s", i, strings.Repeat("alpha ", 160)), State: st},
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	secondGame, err := a.Games.Create(ctx, games.CreateRequest{
+		WorldKey: "tower", PersonaKey: "amy", DisplayName: "Short Second Game",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Store.Update(ctx, secondGame, func(tx ports.GameTx) error {
+		_, err := tx.SaveText(story.NewMessage{
+			Kind:  story.MessageNarration,
+			Swipe: story.NewSwipe{Text: "Quiet second game line.", State: story.SwipeState{CurrentRoomID: "roof"}},
+		})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	g1Res := a.Get("/screen?parts=story-history&history_page=1", "X-Chronicler-Game", a.Game.String())
+	if g1Res.Code != 200 {
+		t.Fatalf("G1 status = %d: %s", g1Res.Code, g1Res.Body)
+	}
+	g1Body := g1Res.Body.String()
+	for _, want := range []string{
+		`class="story-history-scrubber"`,
+		`class="story-history-char-dot"`,
+		`class="story-history-cutoff"`,
+		`class="story-history-memory-card"`,
+		`data-keep="open"`,
+		`Bob`,
+	} {
+		if !strings.Contains(g1Body, want) {
+			t.Errorf("G1 story-history missing %s\nin %s", want, g1Body)
+		}
+	}
+	for _, forbid := range []string{`/images/should-not-appear`, `<img`, `lore-diff-strip`} {
+		if strings.Contains(g1Body, forbid) {
+			t.Errorf("G1 story-history must not contain %q\nin %s", forbid, g1Body)
+		}
+	}
+	if strings.Contains(g1Body, `class="story-history-memory-card" open`) || strings.Contains(g1Body, `open data-keep`) {
+		t.Errorf("memory write card must start collapsed: %s", g1Body)
+	}
+
+	g2Res := a.Get("/screen?parts=story-history&history_page=1", "X-Chronicler-Game", secondGame.String())
+	if g2Res.Code != 200 {
+		t.Fatalf("G2 status = %d: %s", g2Res.Code, g2Res.Body)
+	}
+	g2Body := g2Res.Body.String()
+	if !strings.Contains(g2Body, "Quiet second game line.") {
+		t.Errorf("G2 story-history missing G2 text: %s", g2Body)
+	}
+	if strings.Contains(g2Body, `class="story-history-cutoff"`) {
+		t.Errorf("G2 fits in History space so must show no cutoff divider: %s", g2Body)
 	}
 }

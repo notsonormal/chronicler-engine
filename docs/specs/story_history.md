@@ -100,3 +100,13 @@ When the reader loads every page from 1 to TotalPages
 Then every Message of the Game appears on exactly one page in ascending story order
 And each multi-Swipe entry shows only its active Swipe text and active Swipe state
 ```
+
+#### Scenario 8: HTTP screen loads of story-history support paging, per-tab Game scoping, History-space divider, and coloured tags without portraits or Lorebook strips
+
+```gherkin
+Given two Games G1 and G2 where G1 exceeds History space and has a Character with a portrait image and a Memory write with a History cut
+When the client requests GET /screen?parts=story-history&history_page=1 with X-Chronicler-Game G1
+Then the response status is 200 and the markup renders the timeline scrubber, coloured Character tags without portrait images, no per-Message Lorebook strips, the History-space divider, and a collapsed Story memory write card
+When the client requests GET /screen?parts=story-history&history_page=1 with X-Chronicler-Game G2 where G2 fits inside History space
+Then the response renders G2's Messages with no History-space divider
+```

@@ -188,6 +188,7 @@ document.body.addEventListener("htmx:beforeSend", function (evt) {
           tabGame = answerGame;
           writeUrlGame(tabGame);
           clearStoryToken();
+          delete screenRoot.dataset.historyPage;
         }
       }
       endRequest(element, config);
@@ -341,6 +342,7 @@ function visibleScreen() {
     tabGame: tabGame,
     section: visibleSection(),
     gamesPage: screenRoot.dataset.gamesPage,
+    historyPage: screenRoot.dataset.historyPage,
     llmGame: screenRoot.dataset.llmGame,
     worldsSelection: screenRoot.dataset.worldsSelection,
     parts: parts,
@@ -353,6 +355,7 @@ function sameScreenLook(asked, now) {
     asked.tabGame === now.tabGame &&
     asked.section === now.section &&
     asked.gamesPage === now.gamesPage &&
+    asked.historyPage === now.historyPage &&
     asked.llmGame === now.llmGame &&
     asked.worldsSelection === now.worldsSelection
   );
@@ -369,6 +372,7 @@ async function loadScreen() {
     asked.parts.map((part) => part.dataset.part).join(",") +
     (asked.tabGame ? "&game=" + encodeURIComponent(asked.tabGame) : "") +
     (asked.gamesPage ? "&games_page=" + asked.gamesPage : "") +
+    (asked.historyPage ? "&history_page=" + encodeURIComponent(asked.historyPage) : "") +
     (asked.llmGame ? "&llm_game=" + encodeURIComponent(asked.llmGame) : "") +
     (asked.worldsSelection
       ? "&worlds_selection=" + encodeURIComponent(asked.worldsSelection)
@@ -440,7 +444,11 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   }
   written.forEach((part, index) => applyFocusPlan(part, plans[index]));
   const hadLlmFilter = activeGameChanged && screenRoot.dataset.llmGame !== undefined;
-  if (activeGameChanged) delete screenRoot.dataset.llmGame;
+  const hadHistoryPage = activeGameChanged && screenRoot.dataset.historyPage !== undefined;
+  if (activeGameChanged) {
+    delete screenRoot.dataset.llmGame;
+    delete screenRoot.dataset.historyPage;
+  }
   screenRoot.dataset.game = nextGame;
   if (activeGameChanged && nextGame !== "" && typeof syncCommandDraft === "function") {
     syncCommandDraft();
@@ -467,7 +475,11 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   }
   fireScreenEvent("screen:loaded", { parts: names });
   resolveScreenWaiters(loadNumber);
-  if ((hadLlmFilter && names.includes("llm-messages")) || needFreshStoryLog) {
+  if (
+    (hadLlmFilter && names.includes("llm-messages")) ||
+    (hadHistoryPage && names.includes("story-history")) ||
+    needFreshStoryLog
+  ) {
     forgetScreenStamp();
     askNow();
   }

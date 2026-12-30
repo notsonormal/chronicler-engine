@@ -990,8 +990,8 @@ test("no part of any tab holds a draft control", async ({ page, launch }) => {
   await pollUntilVisible(page, page.locator("#options-dock .option-btn").first());
   await pollUntilReady(page);
 
-  const implementedTabs = new Set(["game", "settings", "games", "llm-messages"]);
-  for (const tab of ["game", "settings", "prompt-presets", "worlds", "games", "llm-messages"]) {
+  const implementedTabs = new Set(["game", "story-history", "settings", "games", "llm-messages"]);
+  for (const tab of ["game", "story-history", "settings", "prompt-presets", "worlds", "games", "llm-messages"]) {
     await page.locator(`[data-tab="${tab}"]`).click();
     await expect(page.locator(`#${tab}-tab`)).toHaveClass(/active/);
     await expect

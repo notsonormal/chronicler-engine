@@ -146,6 +146,19 @@ func TestInvalidGamesPageAnswers400AndRendersNothing(t *testing.T) {
 	}
 }
 
+// [docs/specs/screen.md] SCENARIO: 35
+func TestInvalidHistoryPageAnswers400AndRendersNothing(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	for _, value := range []string{"0", "-1", "two", ""} {
+		rec := a.Get("/screen?parts=story-history&history_page=" + value)
+		body := rec.Body.String()
+		if rec.Code != 400 || !strings.Contains(body, "history_page") || strings.Contains(body, "<template") {
+			t.Errorf("history_page=%q: %d %s", value, rec.Code, body)
+		}
+	}
+}
+
 // [docs/specs/screen.md] SCENARIO: 12
 func TestWithNoActiveGameTheGamePartsRenderEmptyAndTheHeaderSaysSo(t *testing.T) {
 	t.Parallel()
