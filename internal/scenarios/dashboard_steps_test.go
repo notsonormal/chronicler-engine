@@ -509,7 +509,7 @@ func TestStopAtEachModelCallLeavesTheRecordsOfTheStepReached(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			draftID, err = tx.StoreDraft(lastID, reqID, "Brief draft.")
+			draftID, err = tx.StoreDraft(lastID, reqID, "Brief draft.", nil)
 			return err
 		}); err != nil {
 			t.Fatal(err)

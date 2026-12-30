@@ -130,6 +130,7 @@ func storyMemoryParts(opening string, openingID ident.MessageID, entries []story
 		parts = append(parts, Part{
 			Kind: PartOpening,
 			Item: strconv.FormatInt(int64(openingID), 10),
+			Name: fmt.Sprintf("Opening Narration (#%d)", openingID),
 			Text: text,
 		})
 	}
@@ -152,6 +153,7 @@ func storyMemoryParts(opening string, openingID ident.MessageID, entries []story
 		parts = append(parts, Part{
 			Kind: PartMemoryEntry,
 			Item: memoryEntryItem(entries[i]),
+			Name: fmt.Sprintf("Messages #%d–#%d", entries[i].FirstMessageID, entries[i].LastMessageID),
 			Text: text,
 		})
 	}

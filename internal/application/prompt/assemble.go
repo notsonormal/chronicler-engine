@@ -453,19 +453,19 @@ func (r *renderer) afterLayerGroups(cards resolvedCards, lastKept *ports.Message
 	groups := r.fixedAfterPartGroups(cards)
 	if r.n.Rewrite != nil {
 		return append(groups,
-			[]Part{{Kind: PartClosing, Text: closingLine}},
+			[]Part{{Kind: PartClosing, Name: "Dramatic irony closing", Text: closingLine}},
 			renderRewriteParts(*r.n.Rewrite, cards.vars),
 		)
 	}
 	if r.n.Options != nil {
 		return append(groups,
 			optionsDirectionParts(r.n.Options.Direction),
-			[]Part{{Kind: PartClosing, Text: closingLine}},
-			[]Part{{Kind: PartOptionsClosing, Text: optionsClosingLine}},
+			[]Part{{Kind: PartClosing, Name: "Dramatic irony closing", Text: closingLine}},
+			[]Part{{Kind: PartOptionsClosing, Name: "Options closing", Text: optionsClosingLine}},
 		)
 	}
 	if r.n.ObjectiveCheck != "" {
-		return append(groups, []Part{{Kind: PartObjectiveCheck, Text: r.n.ObjectiveCheck}})
+		return append(groups, []Part{{Kind: PartObjectiveCheck, Name: "Objective check", Text: r.n.ObjectiveCheck}})
 	}
 	inputInHistory := lastKept != nil && lastKept.Role == ports.RoleUser &&
 		strings.TrimSpace(lastKept.Text) == strings.TrimSpace(r.n.Action)
@@ -475,7 +475,7 @@ func (r *renderer) afterLayerGroups(cards resolvedCards, lastKept *ports.Message
 	if !r.n.Impersonate {
 		groups = append(groups, guideParts(r.n.Guide))
 	}
-	return append(groups, []Part{{Kind: PartClosing, Text: closingLine}})
+	return append(groups, []Part{{Kind: PartClosing, Name: "Dramatic irony closing", Text: closingLine}})
 }
 
 func (r *renderer) placer(cards resolvedCards) lorePlacer {
@@ -763,9 +763,11 @@ func appendWrappedKeptParts(
 		if i == last {
 			text = lastMessageOpen + text + lastMessageClose
 		}
+		msgIDStr := strconv.FormatInt(int64(keptHist[i].ID), 10)
 		msgPart := Part{
 			Kind: PartMessage,
-			Item: strconv.FormatInt(int64(keptHist[i].ID), 10),
+			Item: msgIDStr,
+			Name: "Message #" + msgIDStr,
 			Text: text,
 		}
 		var lore []Part
@@ -818,7 +820,7 @@ func emptyHistoryParts(noHistoryYet bool) []Part {
 	if noHistoryYet {
 		body = "(No history yet - this is the start of the conversation)"
 	}
-	return []Part{{Kind: PartHistoryEmpty, Text: historyOpen + body + historyClose + "\n"}}
+	return []Part{{Kind: PartHistoryEmpty, Name: "History note", Text: historyOpen + body + historyClose + "\n"}}
 }
 
 func tokensAfterSystem(parts []ports.Message) int {

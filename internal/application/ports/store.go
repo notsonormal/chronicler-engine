@@ -118,7 +118,7 @@ type GameTx interface {
 	AddChatRequest(msgID ident.MessageID, text string) (ident.RequestID, error)
 	// StoreDraft appends an unused Draft to reqID of the active Swipe's Rewrite chat on msgID,
 	// makes it the request's shown Draft, and does not bump UpdatedAt.
-	StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string) (ident.DraftID, error)
+	StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text string, llmMessageID *int64) (ident.DraftID, error)
 	// ShowDraft selects draftIndex on the last Rewrite request of the active Swipe's chat on
 	// msgID.
 	ShowDraft(msgID ident.MessageID, reqID ident.RequestID, draftIndex int) error

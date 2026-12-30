@@ -208,7 +208,7 @@ func TestUseDraftFailingBeforeSaveLeavesSwipesAndDraftUnused(t *testing.T) {
 			return err
 		}
 		reqID := chats[narrID].Requests[0].ID
-		draftID, err = tx.StoreDraft(narrID, reqID, "Draft one.")
+		draftID, err = tx.StoreDraft(narrID, reqID, "Draft one.", nil)
 		return err
 	}); err != nil {
 		t.Fatal(err)

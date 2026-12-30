@@ -307,6 +307,10 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	if problem == "" {
 		storyFrom, problem = storyFromParam(r.URL.Query()["story_from"])
 	}
+	var contextMode string
+	if problem == "" {
+		contextMode, problem = contextModeParam(r.URL.Query()["context_mode"])
+	}
 	if problem != "" {
 		if rl := httpkit.RequestLogFor(w); rl != nil {
 			rl.Reason = "invalid-query"
@@ -343,7 +347,7 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	if game != nil {
 		tokenPrefix = storyTokenPrefix(serverID, *game, storyRev, snap)
 	}
-	opts := screenOptions{gamesPage: gamesPage, historyPage: historyPage, rewriteMessage: rewriteMsg, llmFilter: llmFilter, worldsSel: worldsSel, storyFrom: storyFrom, missingGame: missing, busy: snap.Status.Busy}
+	opts := screenOptions{gamesPage: gamesPage, historyPage: historyPage, rewriteMessage: rewriteMsg, llmFilter: llmFilter, worldsSel: worldsSel, storyFrom: storyFrom, contextMode: contextMode, missingGame: missing, busy: snap.Status.Busy}
 	var body strings.Builder
 	for _, name := range names {
 		if name == "story-log" && game != nil {
@@ -525,6 +529,21 @@ func storyFromParam(values []string) (ident.MessageID, string) {
 	return ident.MessageID(id), ""
 }
 
+func contextModeParam(values []string) (string, string) {
+	if len(values) == 0 {
+		return "next", ""
+	}
+	raw := values[len(values)-1]
+	switch raw {
+	case "", "next":
+		return "next", ""
+	case "sent":
+		return "sent", ""
+	default:
+		return "", `context_mode "` + raw + `" is not valid: use next or sent`
+	}
+}
+
 func containsString(list []string, s string) bool {
 	for _, item := range list {
 		if item == s {
@@ -541,6 +560,7 @@ type screenOptions struct {
 	llmFilter      *calls.GameFilter
 	worldsSel      *views.WorldsSelection
 	storyFrom      ident.MessageID
+	contextMode    string
 	missingGame    bool
 	busy           bool
 }
@@ -628,6 +648,13 @@ func (s *server) partRenderers() map[string]partRenderer {
 		"context": func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
 			if game == nil {
 				return s.Renderer.ContextEmpty(opts.missingGame)
+			}
+			if opts.contextMode == "sent" {
+				view, err := reader.ContextSent(ctx, *game, opts.busy)
+				if err != nil {
+					return "", err
+				}
+				return s.Renderer.ContextSent(view)
 			}
 			view, err := reader.Context(ctx, *game, opts.busy)
 			if err != nil {

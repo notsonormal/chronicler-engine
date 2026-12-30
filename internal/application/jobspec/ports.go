@@ -141,8 +141,9 @@ type CutFloor struct {
 }
 
 type WriteMeta struct {
-	Guide       string
-	Impersonate string
+	Guide        string
+	Impersonate  string
+	LLMMessageID *int64
 }
 
 // SwipeIndex is 0-based.
@@ -255,9 +256,9 @@ type Tx interface {
 	// A Narration entry also clears the dock.
 	SaveText(ctx context.Context, id GameID, meta WriteMeta, staged []MemoryChunk, worldSnap any, messages ...StoryEntry) ([]MessageID, error)
 	// Clears the dock when the Message is a Narration or event Narration.
-	AddSwipe(ctx context.Context, id GameID, message MessageID, staged []MemoryChunk, worldSnap any, text string) error
+	AddSwipe(ctx context.Context, id GameID, message MessageID, staged []MemoryChunk, worldSnap any, text string, llmMessageID *int64) error
 	// Clears the dock.
-	AddEvent(ctx context.Context, id GameID, worldSnap any, text string) error
+	AddEvent(ctx context.Context, id GameID, worldSnap any, text string, llmMessageID *int64) error
 	// Returns ErrContradiction if the update contradicts the World.
 	SaveQuantifierResult(ctx context.Context, id GameID, message MessageID, result QuantifierResult, fired *Fired, cutFloor CutFloor) error
 	SetDock(ctx context.Context, id GameID, dock Dock) error
@@ -268,7 +269,7 @@ type Tx interface {
 	// Clears the dock when the Message is a Narration or event Narration.
 	DraftUse(ctx context.Context, id GameID, message MessageID, draft DraftID, worldSnap any) error
 	AddChatRequest(ctx context.Context, id GameID, message MessageID, text string) error
-	StoreDraft(ctx context.Context, id GameID, message MessageID, text string) (DraftID, error)
+	StoreDraft(ctx context.Context, id GameID, message MessageID, text string, llmMessageID *int64) (DraftID, error)
 	SaveMemory(ctx context.Context, id GameID, text string, chunk MemoryChunk) error
 	Edit(ctx context.Context, id GameID, message MessageID, text string) error
 }
@@ -287,7 +288,7 @@ type Store interface {
 	ResetPlayerField(ctx context.Context, id GameID, reset PlayerFieldReset) (bool, error)
 	// Returns *InvalidError or *ConflictError on validation/concurrent-edit conflict.
 	SetCardChangeUndone(ctx context.Context, id GameID, undo CardChangeUndo) error
-	RecordCall(ctx context.Context, call CallRecord) error
+	RecordCall(ctx context.Context, call CallRecord) (int64, error)
 
 	Exists(ctx context.Context, id GameID) (bool, error)
 	Initial(ctx context.Context) (GameID, bool, error)

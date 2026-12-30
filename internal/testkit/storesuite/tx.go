@@ -224,7 +224,7 @@ func testOnStoryCommitContract(t *testing.T, design memstore.Design) {
 
 		memstore.WantOK(t, "StoreDraft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			var e error
-			draftID, e = tx.StoreDraft(msgID, reqID, "draft1")
+			draftID, e = tx.StoreDraft(msgID, reqID, "draft1", nil)
 			return e
 		}))
 		assertBoth("StoreDraft", 1, 0)
@@ -246,7 +246,7 @@ func testOnStoryCommitContract(t *testing.T, design memstore.Design) {
 			if e != nil {
 				return e
 			}
-			draftID, e = tx.StoreDraft(msgID, reqID, "draft2")
+			draftID, e = tx.StoreDraft(msgID, reqID, "draft2", nil)
 			return e
 		}))
 		assertBoth("Re-add draft", 1, 0)

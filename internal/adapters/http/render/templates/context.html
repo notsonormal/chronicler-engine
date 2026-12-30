@@ -2,21 +2,86 @@
 {{if not .HasGame}}
 <div class="context-empty" id="context-empty">{{if .MissingGame}}Game not found.{{else}}No active game.{{end}}</div>
 {{else}}
-<div class="context-view">
+<div class="context-view{{if .IsSentMode}} is-sent-mode{{end}}">
 <header class="context-header">
 <div class="context-header-title">
 <h2 class="context-title">Context</h2>
 <span class="context-game-name">{{.GameDisplayName}}</span>
 </div>
-{{if .ConnectionName}}
+<div class="context-header-actions">
+<div class="context-mode-switch" role="group" aria-label="Context prompt mode">
+<button type="button" class="context-mode-btn" id="context-mode-next" data-context-mode="next" aria-pressed="{{if not .IsSentMode}}true{{else}}false{{end}}">Next prompt</button>
+<button type="button" class="context-mode-btn" id="context-mode-sent" data-context-mode="sent" aria-pressed="{{if .IsSentMode}}true{{else}}false{{end}}">Last prompt sent</button>
+</div>
+{{if and (not .IsSentMode) .ConnectionName}}
 <div class="context-header-meta">
 <span>Connection: <strong>{{.ConnectionName}}</strong></span>
 </div>
 {{end}}
+</div>
 </header>
 {{if .IsBusy}}
 <div class="context-notice context-notice-busy" id="context-busy-notice" role="status">{{.BusyNotice}}</div>
 {{end}}
+{{if .IsSentMode}}
+{{if .SentEdited}}
+<div class="context-notice context-notice-edited" id="context-sent-edited-notice" role="status">{{.SentEditedNotice}}</div>
+{{end}}
+{{if .HasSentMeta}}
+<section class="context-sent-meta" id="context-sent-meta" aria-label="Sent call details">
+<div class="context-sent-meta-item">
+<span class="context-sent-meta-label">Provider</span>
+<span class="context-sent-meta-value" id="context-sent-provider">{{if .SentProvider}}{{.SentProvider}}{{else}}—{{end}}</span>
+</div>
+<div class="context-sent-meta-item">
+<span class="context-sent-meta-label">Model</span>
+<span class="context-sent-meta-value" id="context-sent-model">{{if .SentModel}}{{.SentModel}}{{else}}—{{end}}</span>
+</div>
+<div class="context-sent-meta-item">
+<span class="context-sent-meta-label">Sent at</span>
+<span class="context-sent-meta-value context-tok" id="context-sent-time">{{if .SentTimestamp}}{{.SentTimestamp}}{{else}}—{{end}}</span>
+</div>
+<div class="context-sent-meta-item">
+<span class="context-sent-meta-label">Provider tokens</span>
+<span class="context-sent-meta-value context-tok" id="context-sent-provider-tokens">{{if .HasProviderInputTokens}}{{.ProviderInputTokensFmt}} input{{if .HasProviderOutputTokens}} &middot; {{.ProviderOutputTokensFmt}} output{{end}}{{else if .HasProviderOutputTokens}}{{.ProviderOutputTokensFmt}} output{{else}}Not reported{{end}}</span>
+</div>
+{{if .SentCallKind}}
+<div class="context-sent-meta-item">
+<span class="context-sent-meta-label">Call kind</span>
+<span class="context-sent-meta-value" id="context-sent-kind">{{.SentCallKind}}</span>
+</div>
+{{end}}
+</section>
+{{end}}
+{{if .SentUnavailable}}
+<div class="context-sent-unavailable" id="context-sent-unavailable" role="status">{{.SentUnavailableReason}}</div>
+{{else}}
+{{if .SentNotice}}
+<div class="context-notice context-notice-sent" id="context-sent-notice">{{.SentNotice}}</div>
+{{end}}
+{{if .Slices}}
+<section class="context-meter-card" aria-label="Sent prompt parts">
+<div class="context-meter-head">
+<span class="context-meter-label">Sent prompt parts</span>
+<span class="context-meter-summary" id="context-sent-summary"><strong class="context-tok">{{.TotalPartTokensFmt}}</strong> est. tokens across parts</span>
+</div>
+<nav class="context-nav-row" aria-label="Prompt sections">
+<div class="context-bar" id="context-window-bar">
+{{range .Slices}}
+<button type="button" class="context-seg context-seg--{{.Kind}}{{if .ChangedSinceCall}} has-changed-since-call{{end}}" data-context-slice="{{.Kind}}" aria-pressed="{{if .DefaultActive}}true{{else}}false{{end}}" data-keep="aria-pressed" style="flex: {{.FlexGrow}} 1 auto;" title="{{.Label}}: ~{{.TokensFmt}} estimated tokens">
+<span class="context-seg-top">
+<span class="context-seg-name">{{.Label}}</span>
+<span class="context-seg-count">{{.Count}}</span>
+</span>
+<span class="context-seg-tok context-tok">~{{.TokensFmt}} est. tok{{if .ChangedSinceCall}} &middot; {{.ChangedCount}} changed{{end}}</span>
+</button>
+{{end}}
+</div>
+</nav>
+</section>
+{{end}}
+{{end}}
+{{else}}
 {{if .HasMissing}}
 <div class="context-failure" id="context-missing-failure" role="alert">
 <span class="context-failure-line">{{.MissingLine}}</span>
@@ -84,6 +149,9 @@
 </div>
 </div>
 </section>
+{{end}}
+{{end}}
+{{if .Slices}}
 <div class="context-slices" id="context-slices">
 {{range .Slices}}
 <section class="context-slice-panel" data-context-panel="{{.Kind}}" aria-label="{{.Label}}"{{if not .DefaultActive}} hidden{{end}} data-keep="hidden">
@@ -92,17 +160,19 @@
 <h3 class="context-slice-title">{{.Label}}</h3>
 <span class="context-slice-count">{{.CountLabel}}</span>
 {{if .TooLarge}}<span class="context-badge context-badge-too-large">Too large</span>{{end}}
+{{if .ChangedSinceCall}}<span class="context-badge context-badge-changed-since-call">{{.ChangedCount}} changed since call</span>{{end}}
 </div>
 <span class="context-slice-total context-tok">~{{.TokensFmt}} est. tokens</span>
 </div>
 {{if .Items}}
 <div class="context-item-list">
 {{range .Items}}
-<details class="context-item-details{{if .HasCardChange}} has-card-change{{end}}{{if .HasPlayerChange}} has-player-change{{end}}" id="{{.DomID}}" data-keep="open">
+<details class="context-item-details{{if .HasCardChange}} has-card-change{{end}}{{if .HasPlayerChange}} has-player-change{{end}}{{if .ChangedSinceCall}} has-changed-since-call{{end}}" id="{{.DomID}}" data-keep="open">
 <summary class="context-item-summary">
 <span class="context-item-main">
 <span class="context-item-name">{{.Name}}</span>
 {{if .StatusNote}}<span class="context-item-status">{{.StatusNote}}</span>{{end}}
+{{if .ChangedSinceCall}}<span class="context-badge context-badge-changed-since-call">{{.ChangedSinceCallNote}}</span>{{end}}
 </span>
 <span class="context-item-tok context-tok">~{{.TokensFmt}} est. tok</span>
 </summary>
@@ -122,10 +192,11 @@
 {{end}}
 </div>
 {{else}}
-<div class="context-empty-slice">No items in this section for the next prompt.</div>
+<div class="context-empty-slice">{{if $.IsSentMode}}No items in this section for this call.{{else}}No items in this section for the next prompt.{{end}}</div>
 {{end}}
 </section>
 {{end}}
+{{if not .IsSentMode}}
 <section class="context-slice-panel" data-context-panel="not-in-prompt" aria-label="Not in prompt" hidden data-keep="hidden">
 <div class="context-slice-head">
 <div class="context-slice-title-wrap">
@@ -167,7 +238,26 @@
 <div class="context-empty-slice">Nothing is excluded from the prompt.</div>
 {{end}}
 </section>
+{{end}}
 </div>
+{{end}}
+{{if .RawMessages}}
+<section class="context-sent-raw-section" id="context-sent-raw-section" aria-label="Undivided raw request">
+<div class="context-slice-head">
+<div class="context-slice-title-wrap">
+<h3 class="context-slice-title">Undivided raw request</h3>
+<span class="context-slice-count">{{len .RawMessages}} {{if eq (len .RawMessages) 1}}message{{else}}messages{{end}}</span>
+</div>
+</div>
+<div class="context-sent-raw-list">
+{{range .RawMessages}}
+<div class="context-sent-raw-msg">
+<div class="context-sent-raw-role">{{.RoleLabel}}</div>
+<pre class="context-sent-raw-pre">{{.Text}}</pre>
+</div>
+{{end}}
+</div>
+</section>
 {{end}}
 </div>
 {{end}}

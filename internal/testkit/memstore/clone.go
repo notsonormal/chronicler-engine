@@ -55,6 +55,14 @@ func cloneIntPtr(p *int) *int {
 	return &v
 }
 
+func cloneInt64Ptr(p *int64) *int64 {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
+
 func cloneFailure(f *failure.Failure) *failure.Failure {
 	if f == nil {
 		return nil
@@ -134,6 +142,7 @@ func storedSwipe(index int, sw story.NewSwipe) story.Swipe {
 		Text:                 sw.Text,
 		StartPremise:         sw.StartPremise,
 		Authored:             sw.Authored,
+		LLMMessageID:         cloneInt64Ptr(sw.LLMMessageID),
 		EventRecord:          story.CloneEventRecord(sw.EventRecord),
 		GuideDirection:       sw.GuideDirection,
 		ImpersonateDirection: sw.ImpersonateDirection,
@@ -147,6 +156,8 @@ func cloneSwipe(sw story.Swipe) story.Swipe {
 		Text:                 sw.Text,
 		StartPremise:         sw.StartPremise,
 		Authored:             sw.Authored,
+		Edited:               sw.Edited,
+		LLMMessageID:         cloneInt64Ptr(sw.LLMMessageID),
 		EventRecord:          story.CloneEventRecord(sw.EventRecord),
 		GuideDirection:       sw.GuideDirection,
 		ImpersonateDirection: sw.ImpersonateDirection,
@@ -174,6 +185,7 @@ func cloneRewriteChat(c story.RewriteChat) story.RewriteChat {
 	for i, r := range c.Requests {
 		drafts := make([]story.Draft, len(r.Drafts))
 		for j, d := range r.Drafts {
+			d.LLMMessageID = cloneInt64Ptr(d.LLMMessageID)
 			d.CreatedAt = normTime(d.CreatedAt)
 			drafts[j] = d
 		}
@@ -207,12 +219,22 @@ func cloneHistoryCutRecord(h story.HistoryCutRecord) story.HistoryCutRecord {
 	return h
 }
 
+func clonePromptParts(in []story.PromptPartSpan) []story.PromptPartSpan {
+	if in == nil {
+		return nil
+	}
+	out := make([]story.PromptPartSpan, len(in))
+	copy(out, in)
+	return out
+}
+
 func cloneLLMMessage(m story.LLMMessage) story.LLMMessage {
 	m.GameID = cloneGameIDPtr(m.GameID)
 	m.At = normTime(m.At)
 	m.RawRequest = cloneBytes(m.RawRequest)
 	m.RawResponse = cloneBytes(m.RawResponse)
 	m.UnpromptedEntries = optStrings(m.UnpromptedEntries)
+	m.PromptParts = clonePromptParts(m.PromptParts)
 	return m
 }
 

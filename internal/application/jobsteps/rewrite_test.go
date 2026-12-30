@@ -235,7 +235,7 @@ func TestDraftUseRefusesInvalidStartStateRoom(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		_, err = tx.StoreDraft(ids[1], reqID, "Draft.")
+		_, err = tx.StoreDraft(ids[1], reqID, "Draft.", nil)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -332,7 +332,7 @@ func TestDraftUseOnTypedInputHoldsSendForWriteAheadAndKeepsFailureLine(t *testin
 		if err != nil {
 			return err
 		}
-		_, err = tx.StoreDraft(ids[0], reqID, longDraft)
+		_, err = tx.StoreDraft(ids[0], reqID, longDraft, nil)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -408,7 +408,7 @@ func TestDraftUseOnTypedInputAfterRestartRecordsLoadedEntries(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		_, err = tx.StoreDraft(ids[0], reqID, "I take the sunstone from Sera.")
+		_, err = tx.StoreDraft(ids[0], reqID, "I take the sunstone from Sera.", nil)
 		return err
 	}); err != nil {
 		t.Fatal(err)

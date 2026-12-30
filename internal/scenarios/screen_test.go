@@ -159,6 +159,25 @@ func TestInvalidHistoryPageAnswers400AndRendersNothing(t *testing.T) {
 	}
 }
 
+// [docs/specs/screen.md] SCENARIO: 36
+func TestInvalidContextModeAnswers400AndRendersNothing(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	for _, value := range []string{"previous", "raw", "1"} {
+		rec := a.Get("/screen?parts=context&context_mode=" + value)
+		body := rec.Body.String()
+		if rec.Code != 400 || !strings.Contains(body, "context_mode") || strings.Contains(body, "<template") {
+			t.Errorf("context_mode=%q: %d %s", value, rec.Code, body)
+		}
+	}
+	for _, valid := range []string{"", "next", "sent"} {
+		rec := a.Get("/screen?parts=context&context_mode=" + valid)
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), `<template data-part="context">`) {
+			t.Errorf("valid context_mode=%q: %d %s", valid, rec.Code, rec.Body.String())
+		}
+	}
+}
+
 // [docs/specs/screen.md] SCENARIO: 12
 func TestWithNoActiveGameTheGamePartsRenderEmptyAndTheHeaderSaysSo(t *testing.T) {
 	t.Parallel()
@@ -624,7 +643,7 @@ func TestNonStoryWritesKeepStoryTokenUnchanged(t *testing.T) {
 		if e != nil {
 			return e
 		}
-		if _, e := tx.StoreDraft(lastID, reqID, "draft"); e != nil {
+		if _, e := tx.StoreDraft(lastID, reqID, "draft", nil); e != nil {
 			return e
 		}
 		return tx.ShowDraft(lastID, reqID, 0)

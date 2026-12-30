@@ -103,6 +103,8 @@ func IntPtr(v int) *int { return &v }
 
 func GameIDPtr(v ident.GameID) *ident.GameID { return &v }
 
+func Int64Ptr(v int64) *int64 { return &v }
+
 func DefaultPresetBundle() settings.ModePresetBundle {
 	return settings.ModePresetBundle{
 		System:         "sys-default",

@@ -106,6 +106,8 @@ type Swipe struct {
 	Text                 string
 	StartPremise         string
 	Authored             bool
+	Edited               bool
+	LLMMessageID         *int64
 	EventRecord          *EventRecord
 	GuideDirection       string
 	ImpersonateDirection string
@@ -116,6 +118,7 @@ type NewSwipe struct {
 	Text                 string
 	StartPremise         string
 	Authored             bool
+	LLMMessageID         *int64
 	EventRecord          *EventRecord
 	GuideDirection       string
 	ImpersonateDirection string

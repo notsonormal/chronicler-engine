@@ -190,6 +190,8 @@ document.body.addEventListener("htmx:beforeSend", function (evt) {
           clearStoryToken();
           delete screenRoot.dataset.storyFrom;
           delete screenRoot.dataset.historyPage;
+          delete screenRoot.dataset.contextMode;
+          if (typeof resetContextViewState === "function") resetContextViewState();
         }
       }
       endRequest(element, config);
@@ -347,6 +349,7 @@ function visibleScreen() {
     llmGame: screenRoot.dataset.llmGame,
     worldsSelection: screenRoot.dataset.worldsSelection,
     storyFrom: screenRoot.dataset.storyFrom,
+    contextMode: screenRoot.dataset.contextMode,
     parts: parts,
     keys: parts.map(partKey),
   };
@@ -360,7 +363,8 @@ function sameScreenLook(asked, now) {
     asked.historyPage === now.historyPage &&
     asked.llmGame === now.llmGame &&
     asked.worldsSelection === now.worldsSelection &&
-    asked.storyFrom === now.storyFrom
+    asked.storyFrom === now.storyFrom &&
+    asked.contextMode === now.contextMode
   );
 }
 
@@ -369,6 +373,7 @@ async function loadScreen() {
   const asked = visibleScreen();
   const number = (loadsStarted += 1);
   const hasStoryLog = asked.parts.some((part) => part.dataset.part === "story-log");
+  const hasContext = asked.parts.some((part) => part.dataset.part === "context");
   const sentStoryToken = hasStoryLog ? storyToken : "";
   const query =
     "parts=" +
@@ -383,6 +388,7 @@ async function loadScreen() {
     (hasStoryLog && asked.storyFrom
       ? "&story_from=" + encodeURIComponent(asked.storyFrom)
       : "") +
+    (hasContext && asked.contextMode === "sent" ? "&context_mode=sent" : "") +
     (sentStoryToken ? "&story_token=" + encodeURIComponent(sentStoryToken) : "") +
     partQuery(asked.parts);
   const headers = asked.tabGame ? { [GAME_HEADER]: asked.tabGame } : undefined;
@@ -471,9 +477,11 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   written.forEach((part, index) => applyFocusPlan(part, plans[index]));
   const hadLlmFilter = activeGameChanged && screenRoot.dataset.llmGame !== undefined;
   const hadHistoryPage = activeGameChanged && screenRoot.dataset.historyPage !== undefined;
+  const hadContextMode = activeGameChanged && screenRoot.dataset.contextMode !== undefined;
   if (activeGameChanged) {
     delete screenRoot.dataset.llmGame;
     delete screenRoot.dataset.historyPage;
+    delete screenRoot.dataset.contextMode;
   }
   screenRoot.dataset.game = nextGame;
   if (activeGameChanged && nextGame !== "" && typeof syncCommandDraft === "function") {
@@ -505,6 +513,7 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
     (hadLlmFilter && names.includes("llm-messages")) ||
     staleCrossGameStory ||
     (hadHistoryPage && names.includes("story-history")) ||
+    (hadContextMode && names.includes("context")) ||
     needFreshStoryLog
   ) {
     forgetScreenStamp();

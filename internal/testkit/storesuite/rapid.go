@@ -256,7 +256,7 @@ func (d *diffRunner) step(idx int) {
 			if e != nil {
 				return e
 			}
-			dS, e = tx.StoreDraft(msgID, rS, "draft")
+			dS, e = tx.StoreDraft(msgID, rS, "draft", nil)
 			return e
 		})
 		errM = d.mem.Update(d.ctx, gid, func(tx ports.GameTx) error {
@@ -265,7 +265,7 @@ func (d *diffRunner) step(idx int) {
 			if e != nil {
 				return e
 			}
-			dM, e = tx.StoreDraft(msgID, rM, "draft")
+			dM, e = tx.StoreDraft(msgID, rM, "draft", nil)
 			return e
 		})
 		if errS == nil && errM == nil {

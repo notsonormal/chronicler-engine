@@ -436,3 +436,11 @@ CREATE TABLE history_cuts (
 CREATE INDEX history_cuts_owner ON history_cuts(owning_message_id, owning_swipe_index, id);
 CREATE INDEX history_cuts_game ON history_cuts(game_id, id);
 `
+
+const promptPartsAndSwipeLinksSQL = `
+ALTER TABLE llm_messages ADD COLUMN prompt_parts TEXT CHECK (prompt_parts IS NULL OR json_valid(prompt_parts));
+ALTER TABLE llm_messages ADD COLUMN single_user_message INTEGER NOT NULL DEFAULT 0 CHECK (single_user_message IN (0,1));
+ALTER TABLE swipes ADD COLUMN llm_message_id INTEGER;
+ALTER TABLE swipes ADD COLUMN edited INTEGER NOT NULL DEFAULT 0 CHECK (edited IN (0,1));
+ALTER TABLE rewrite_drafts ADD COLUMN llm_message_id INTEGER;
+`

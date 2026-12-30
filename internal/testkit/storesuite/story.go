@@ -301,7 +301,7 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 			if e != nil {
 				return e
 			}
-			draftA, e = tx.StoreDraft(msgID, reqA, "draft-a")
+			draftA, e = tx.StoreDraft(msgID, reqA, "draft-a", nil)
 			return e
 		}))
 		memstore.WantOK(t, "switch to swipe 0", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
@@ -312,13 +312,13 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 			if reqB0, e = tx.AddChatRequest(msgID, "on-swipe-0"); e != nil {
 				return e
 			}
-			if draftB0, e = tx.StoreDraft(msgID, reqB0, "draft-b0"); e != nil {
+			if draftB0, e = tx.StoreDraft(msgID, reqB0, "draft-b0", nil); e != nil {
 				return e
 			}
 			if reqB1, e = tx.AddChatRequest(msgID, "later"); e != nil {
 				return e
 			}
-			if _, e = tx.StoreDraft(msgID, reqB1, "draft-b1"); e != nil {
+			if _, e = tx.StoreDraft(msgID, reqB1, "draft-b1", nil); e != nil {
 				return e
 			}
 			reqB2, e = tx.AddChatRequest(msgID, "last")
@@ -347,7 +347,7 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 			t.Fatalf("swipe 1 chat = %+v", c)
 		}
 		memstore.WantErr(t, "StoreDraft with request of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
-			_, e := tx.StoreDraft(msgID, reqB0, "wrong")
+			_, e := tx.StoreDraft(msgID, reqB0, "wrong", nil)
 			return e
 		}), errtext.ErrNotFound)
 		memstore.WantErr(t, "ShowDraft with request of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
@@ -445,7 +445,7 @@ func testAuthoredSwipes(t *testing.T, design memstore.Design) {
 			if e != nil {
 				return e
 			}
-			draft, e := tx.StoreDraft(msg, req, "Draft")
+			draft, e := tx.StoreDraft(msg, req, "Draft", nil)
 			if e != nil {
 				return e
 			}
@@ -538,7 +538,7 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 			if e != nil {
 				return e
 			}
-			draft1, e = tx.StoreDraft(msg2, req1, "Draft 1")
+			draft1, e = tx.StoreDraft(msg2, req1, "Draft 1", nil)
 			if e != nil {
 				return e
 			}
@@ -546,11 +546,11 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 			if e != nil {
 				return e
 			}
-			draft2, e = tx.StoreDraft(msg2, req2, "Draft 2")
+			draft2, e = tx.StoreDraft(msg2, req2, "Draft 2", nil)
 			if e != nil {
 				return e
 			}
-			_, e = tx.StoreDraft(msg2, req2, "Draft 3")
+			_, e = tx.StoreDraft(msg2, req2, "Draft 3", nil)
 			return e
 		}))
 		gAfterRW, _ := env.Store.Game(ctx, gid)
@@ -609,7 +609,7 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 			if e != nil {
 				return e
 			}
-			draftOnMsg1, e = tx.StoreDraft(msg1, reqOnMsg1, "Opening draft")
+			draftOnMsg1, e = tx.StoreDraft(msg1, reqOnMsg1, "Opening draft", nil)
 			return e
 		}))
 		memstore.WantErr(t, "UseDraft wrong chat draft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
@@ -702,7 +702,7 @@ func assertUseDraftDropsOwnSceneInputCardChange(ctx context.Context, t *testing.
 		if e != nil {
 			return e
 		}
-		s2Draft, e = tx.StoreDraft(s2Narr, rq, "Draft scene 2.")
+		s2Draft, e = tx.StoreDraft(s2Narr, rq, "Draft scene 2.", nil)
 		return e
 	}))
 	memstore.WantOK(t, "UseDraft scene 2", env.Store.Update(ctx, gid2, func(tx ports.GameTx) error {
@@ -748,7 +748,7 @@ func assertUseDraftDropsOwnedCardChangeWithSourceZero(ctx context.Context, t *te
 		if e != nil {
 			return e
 		}
-		draft, e = tx.StoreDraft(msg, rq, "Draft zero.")
+		draft, e = tx.StoreDraft(msg, rq, "Draft zero.", nil)
 		return e
 	}))
 	memstore.WantOK(t, "UseDraft zero source", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
@@ -810,7 +810,7 @@ func testStartPremiseStorage(t *testing.T, design memstore.Design) {
 			if e != nil {
 				return e
 			}
-			draftID, e = tx.StoreDraft(openID, reqID, "Drafted second opening.")
+			draftID, e = tx.StoreDraft(openID, reqID, "Drafted second opening.", nil)
 			return e
 		}))
 		memstore.WantOK(t, "UseDraft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {

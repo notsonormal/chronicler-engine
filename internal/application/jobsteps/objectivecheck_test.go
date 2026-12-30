@@ -295,7 +295,7 @@ func TestACallRecordWithoutARowOfItsOwnTakesTheKindOfTheObjectiveCheck(t *testin
 	t.Parallel()
 	rig := newTriggerRig(t, nil, checkable()...)
 
-	err := rig.bridge.Store().RecordCall(t.Context(), jobspec.CallRecord{
+	_, err := rig.bridge.Store().RecordCall(t.Context(), jobspec.CallRecord{
 		Game: rig.game, JobID: 1, Role: jobspec.RoleObjectiveCheck, Error: "the call was refused",
 	})
 
