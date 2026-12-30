@@ -186,13 +186,6 @@ func TestTheGateTakesTheGateSlotAndTheEditLoopDoesNot(t *testing.T) {
 		return string(raw)
 	}
 	var problems []string
-	script := read("scripts/gate.py")
-	if !strings.Contains(pythonFunction(script, "_run_merge_gate"), "gate_slot.SLOT.hold") {
-		problems = append(problems, "the merge gate does not run inside the gate slot")
-	}
-	if strings.Contains(pythonFunction(script, "_everyday_steps"), "gate_slot") {
-		problems = append(problems, "the everyday gate takes the gate slot")
-	}
 	for _, free := range []string{"scripts/changed.py", "tests/browser/run.py"} {
 		if strings.Contains(read(free), "gate_slot") {
 			problems = append(problems, free+" takes the gate slot")

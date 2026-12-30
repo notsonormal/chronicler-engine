@@ -2,7 +2,7 @@
 """Run the gate, stopping at the first failure.
 
     scripts/gate.py            check a change while you work: tools, public check, format, lint,
-                               diagram check and all Go tests
+                               diagram check and the Go tests without the race detector
     scripts/gate.py --merge    the full gate: adds the race detector, rapid suites, trace
                                validation and all browser tests; records the passed tree
     scripts/gate.py --release  merge gate with fresh runs (-count=1, no reuse, forced traces,
@@ -234,7 +234,7 @@ def _ensure_hooks_path() -> None:
         print(f"gate: could not set core.hooksPath: {error}", flush=True)
 
 
-def _pre_slot_checks(merge: bool) -> None:
+def _quick_checks(merge: bool) -> None:
     for tool in ("go", "gofmt", "golangci-lint", "gitleaks", "java", "python3"):
         if not shutil.which(tool):
             die(f"{tool} is missing: run 'mise install'")
@@ -246,49 +246,55 @@ def _pre_slot_checks(merge: bool) -> None:
     _step("gofmt", _format_check)
 
 
-def _everyday_steps(test_flags: list[str]) -> None:
-    _step("golangci-lint", _lint)
-    jobs = str(2 * (os.cpu_count() or 1))
-    _step("go test", lambda: _run_cmd(["go", "test", *test_flags, "-p", jobs, "./..."]))
-    _step("diagram staleness check", lambda: _run_cmd([sys.executable, "scripts/gen_diagrams.py", "--check"]))
-
-
-def _merge_steps(test_flags: list[str], release: bool) -> None:
-    _step("trim the Go build cache", trim_go_cache.main)
-    _step("golangci-lint", _lint)
+def _steps(test_flags: list[str], merge: bool, release: bool) -> None:
+    steps = []
+    if merge:
+        steps.append(("trim the Go build cache", trim_go_cache.main))
+    steps.append(("golangci-lint", _lint))
     if release:
-        _step(
-            "build for Windows",
-            lambda: _run_cmd(
-                ["go", "build", "./..."],
-                env={**os.environ, "GOOS": "windows", "CGO_ENABLED": "0"},
-            ),
+        steps.append(
+            (
+                "build for Windows",
+                lambda: _run_cmd(
+                    ["go", "build", "./..."],
+                    env={**os.environ, "GOOS": "windows", "CGO_ENABLED": "0"},
+                ),
+            )
         )
     jobs = str(2 * (os.cpu_count() or 1))
-    _step(
-        "go test -race",
-        lambda: _run_cmd(["go", "test", *test_flags, "-p", jobs, "-race", *RACE_BUILD_FLAGS, "./..."]),
-    )
-    _step(
-        "rapid property suites",
-        lambda: gate_reuse.run_with_reuse("rapid", ["rapid_suites"], lambda: rapid_suites(test_flags)),
-    )
-    _step("diagram staleness check", lambda: _run_cmd([sys.executable, "scripts/gen_diagrams.py", "--check"]))
-    _step(
-        "trace validation",
-        lambda: gate_reuse.run_with_reuse("traces", ["traces"], lambda: traces(test_flags)),
-    )
-    _step("browser test types", _browser_types)
-    browser_cmd = ["python3", "tests/browser/run.py", "--forbid-only"]
-    _step(
-        "browser tests",
-        lambda: gate_reuse.run_with_reuse("browser", browser_cmd, lambda: _run_cmd(browser_cmd)),
-    )
-
-
-def _run_merge_gate(label: str, test_flags: list[str], release: bool) -> None:
-    with gate_slot.SLOT.hold(label):
-        _merge_steps(test_flags, release)
+    if merge:
+        steps.append(
+            (
+                "go test -race",
+                lambda: _run_cmd(["go", "test", *test_flags, "-p", jobs, "-race", *RACE_BUILD_FLAGS, "./..."]),
+            )
+        )
+        steps.append(
+            (
+                "rapid property suites",
+                lambda: gate_reuse.run_with_reuse("rapid", ["rapid_suites"], lambda: rapid_suites(test_flags)),
+            )
+        )
+    else:
+        steps.append(("go test", lambda: _run_cmd(["go", "test", *test_flags, "-p", jobs, "./..."])))
+    steps.append(("diagram staleness check", lambda: _run_cmd([sys.executable, "scripts/gen_diagrams.py", "--check"])))
+    if merge:
+        steps.append(
+            (
+                "trace validation",
+                lambda: gate_reuse.run_with_reuse("traces", ["traces"], lambda: traces(test_flags)),
+            )
+        )
+        steps.append(("browser test types", _browser_types))
+        browser_cmd = ["python3", "tests/browser/run.py", "--forbid-only"]
+        steps.append(
+            (
+                "browser tests",
+                lambda: gate_reuse.run_with_reuse("browser", browser_cmd, lambda: _run_cmd(browser_cmd)),
+            )
+        )
+    for name, fn in steps:
+        _step(name, fn)
 
 
 def main() -> int:
@@ -338,29 +344,30 @@ def main() -> int:
         prev_handlers[s] = signal.signal(s, _on_signal)
 
     try:
-        started: tuple[str, bool] | None = None
-        if merge:
-            with contextlib.suppress(Exception):
-                started = gate_tree_pass.checkout_state(str(ROOT))
         total_start = time.monotonic()
+        run = None
+        if merge:
+            try:
+                run = gate_tree_pass.GateRun(str(ROOT))
+                note = run.starting_note()
+                if note:
+                    print(f"gate: {note}", flush=True)
+            except Exception as error:
+                print(f"gate: this run will record nothing: {error}", flush=True)
         _ensure_hooks_path()
-        _pre_slot_checks(merge)
+        _quick_checks(merge)
 
         # go test's vet pass is off because golangci-lint already ran those analyzers.
         test_flags = ["-vet=off", *fresh]
-        if merge:
-            _run_merge_gate(label, test_flags, release)
-        else:
-            _everyday_steps(test_flags)
+        slot = gate_slot.SLOT.hold(label) if merge else contextlib.nullcontext()
+        with slot:
+            _steps(test_flags, merge, release)
         elapsed = int(time.monotonic() - total_start)
         print(f"gate passed in {elapsed} s", flush=True)
         if merge:
-            if started is None:
-                print("gate: recorded nothing: could not read the checkout state", flush=True)
-            else:
-                head_before, dirty_before = started
+            if run is not None:
                 try:
-                    _, message = gate_tree_pass.record_after_gate(str(ROOT), head_before, dirty_before, elapsed)
+                    _, message = run.finish(elapsed)
                     print(f"gate: {message}", flush=True)
                 except Exception as error:
                     print(f"gate: could not record the pass: {error}", flush=True)
