@@ -9,6 +9,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
@@ -62,7 +63,15 @@ func TestTheStoryLogOfALongStoryEndsAtTheLastMessage(t *testing.T) {
 	a := harness.New(t)
 	enableRoomChange(t, a)
 	a.StoryOf(53)
-	got := entries(storyLogHTML(a))
+	body := storyLogHTML(a)
+	rows := a.Rows()
+	wantBtn := fmt.Sprintf(`<button type="button" class="load-earlier-btn" data-earlier-from="%d">Load earlier Messages</button>`, rows[0].ID)
+	btnAt := strings.Index(body, wantBtn)
+	firstEntryAt := strings.Index(body, `class="log-entry`)
+	if btnAt < 0 || firstEntryAt < 0 || btnAt > firstEntryAt {
+		t.Fatalf("missing load-earlier-btn above first entry:\n%s", body)
+	}
+	got := entries(body)
 	if len(got) != 50 {
 		t.Fatalf("%d entries", len(got))
 	}
@@ -113,6 +122,20 @@ func TestInALongStoryTheOldestEntryOfTheStoryLogShowsItsRoom(t *testing.T) {
 	for i, e := range got[1:] {
 		if strings.Contains(e, "location-header") {
 			t.Errorf("entry %d shows a room: %s", i+1, e)
+		}
+	}
+
+	rows := a.Rows()
+	full := entries(a.Get(fmt.Sprintf("/screen?parts=story-log&story_from=%d", rows[0].ID)).Body.String())
+	if len(full) != 53 {
+		t.Fatalf("full entries = %d, want 53", len(full))
+	}
+	if !strings.Contains(full[0], `class="location-header">Test Room<`) {
+		t.Errorf("the opening entry shows no room: %s", full[0])
+	}
+	for i, e := range full[1:] {
+		if strings.Contains(e, "location-header") {
+			t.Errorf("full entry %d shows a room: %s", i+1, e)
 		}
 	}
 }
@@ -175,8 +198,6 @@ func TestANewGameShowsTheWorldDescriptionAboveTheOpeningAndThePromptDoesNotChang
 	if lore == nil || strings.Count(prompt, "A tall tower for Amy.") != 1 || !strings.Contains(lore[1], "A tall tower for Amy.") {
 		t.Errorf("the description is not once in <WorldLore>: %s", prompt)
 	}
-	// The history is the opening Narration and the Action: the Action is the last Message,
-	// so it shows as <LatestMessage> and no <PlayerInput> block repeats it.
 	history := regexp.MustCompile(`(?s)<ConversationHistory>\n(.*?)\n</ConversationHistory>`).FindStringSubmatch(prompt)
 	last := regexp.MustCompile(`(?s)<LatestMessage>\n(.*?)\n</LatestMessage>`).FindStringSubmatch(prompt)
 	if history == nil || strings.TrimSpace(history[1]) != "You stand on the roof." || last == nil || last[1] != "look" ||
@@ -460,5 +481,155 @@ func TestRewriteControlShowsOnLastMessageOnly(t *testing.T) {
 	}
 	if !strings.Contains(afterDel[1], `class="log-entry input`) || !strings.Contains(afterDel[1], "rewrite-btn") {
 		t.Errorf("last typed Input entry missing rewrite-btn: %s", afterDel[1])
+	}
+}
+
+func seedInterleavedStory(t *testing.T, a *harness.App, total int) []story.Row {
+	t.Helper()
+	ctx := t.Context()
+	g2Form := harness.CreateForm(t, a, "tower", "amy")
+	g2Form.Set("display_name", "Interleaved")
+	if rec := a.Post("/games", g2Form); rec.Code != 200 {
+		t.Fatalf("create g2 = %d %s", rec.Code, rec.Body)
+	}
+	g2 := activeGame(t, a)
+	if rec := a.Post(fmt.Sprintf("/games/%d/switch", a.Game), url.Values{}); rec.Code != 200 {
+		t.Fatalf("switch back = %d %s", rec.Code, rec.Body)
+	}
+	msgs, err := a.Store.Story(ctx, a.Game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now, state := msgs[0].Timestamp, msgs[0].Swipes[0].State
+	for n := 2; n <= total; n++ {
+		if err := a.Store.Update(ctx, g2, func(tx ports.GameTx) error {
+			_, err := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Timestamp: now, Swipe: story.NewSwipe{Text: "other", State: state}})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
+			_, err := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Timestamp: now, Swipe: story.NewSwipe{Text: fmt.Sprintf("Message %d", n), State: state}})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return a.Rows()
+}
+
+var earlierFromRe = regexp.MustCompile(`<button type="button" class="load-earlier-btn" data-earlier-from="(\d+)">`)
+
+// [docs/specs/story_log.md] SCENARIO: 29
+func TestLoadingEarlierMessagesStepsBackUsingStoredMessageIDs(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	rows := seedInterleavedStory(t, a, 120)
+
+	body1 := storyLogHTML(a)
+	if got := entries(body1); len(got) != 50 {
+		t.Fatalf("initial entries = %d, want 50", len(got))
+	}
+	m1 := earlierFromRe.FindStringSubmatch(body1)
+	if m1 == nil || m1[1] != fmt.Sprint(rows[20].ID) {
+		t.Fatalf("first data-earlier-from = %v, want %d", m1, rows[20].ID)
+	}
+
+	body2 := a.Get("/screen?parts=story-log&story_from=" + m1[1]).Body.String()
+	if got := entries(body2); len(got) != 100 {
+		t.Fatalf("second entries = %d, want 100", len(got))
+	}
+	m2 := earlierFromRe.FindStringSubmatch(body2)
+	if m2 == nil || m2[1] != fmt.Sprint(rows[0].ID) {
+		t.Fatalf("second data-earlier-from = %v, want %d", m2, rows[0].ID)
+	}
+
+	body3 := a.Get("/screen?parts=story-log&story_from=" + m2[1]).Body.String()
+	if got := entries(body3); len(got) != 120 {
+		t.Fatalf("third entries = %d, want 120", len(got))
+	}
+	if strings.Contains(body3, "load-earlier-btn") {
+		t.Errorf("load-earlier-btn still rendered at opening: %s", body3)
+	}
+}
+
+// [docs/specs/story_log.md] SCENARIO: 30
+func TestInvalidStoryFromAnswers400AndDeletedOrPastEndClampsCleanly(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	for _, bad := range []string{"0", "-1", "abc", ""} {
+		rec := a.Get("/screen?parts=story-log&story_from=" + url.QueryEscape(bad))
+		if rec.Code != 400 || !strings.Contains(rec.Body.String(), "story_from") {
+			t.Errorf("story_from=%q -> %d %s", bad, rec.Code, rec.Body.String())
+		}
+	}
+
+	rows := seedInterleavedStory(t, a, 53)
+	lastID := rows[len(rows)-1].ID
+	if rec := a.Get(fmt.Sprintf("/screen?parts=story-log&story_from=%d", lastID)); rec.Code != 200 || len(entries(rec.Body.String())) != 1 {
+		t.Fatalf("before delete at lastID = %d len %d", rec.Code, len(entries(rec.Body.String())))
+	}
+	if rec := a.Post("/history/delete", msgForm(lastID)); rec.Code != 200 {
+		t.Fatalf("delete = %d %s", rec.Code, rec.Body)
+	}
+
+	for _, fromID := range []string{fmt.Sprint(lastID), fmt.Sprint(lastID + 500)} {
+		rec := a.Get("/screen?parts=story-log&story_from=" + fromID)
+		if rec.Code != 200 {
+			t.Fatalf("story_from=%s -> %d %s", fromID, rec.Code, rec.Body)
+		}
+		got := entries(rec.Body.String())
+		if len(got) != 50 || !strings.Contains(got[0], "Message 3<") || !strings.Contains(got[49], "Message 52") {
+			t.Fatalf("story_from=%s got %d entries first=%q last=%q", fromID, len(got), got[0], got[len(got)-1])
+		}
+	}
+
+	gapID := rows[10].ID - 1
+	if gapID <= rows[9].ID {
+		t.Fatalf("expected non-contiguous ID gap between %d and %d", rows[9].ID, rows[10].ID)
+	}
+	gapRec := a.Get(fmt.Sprintf("/screen?parts=story-log&story_from=%d", gapID))
+	if gapRec.Code != 200 {
+		t.Fatalf("gap = %d %s", gapRec.Code, gapRec.Body)
+	}
+	gapEntries := entries(gapRec.Body.String())
+	if len(gapEntries) != 42 || !strings.Contains(gapEntries[0], fmt.Sprintf(`data-id="%d"`, rows[10].ID)) {
+		t.Fatalf("gap entries = %d first=%s (want id %d)", len(gapEntries), gapEntries[0], rows[10].ID)
+	}
+}
+
+// [docs/specs/story_log.md] SCENARIO: 31
+func TestStoryTokenTracksStoryFromAndMatchesDefaultWindowFirstID(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	a.StoryOf(120)
+	rows := a.Rows()
+
+	first := a.Get("/screen?parts=story-log")
+	tok := extractStoryToken(t, first.Body.String())
+
+	a.Faults.Fail("Story", fmt.Errorf("matching token must skip story reads"))
+	hitDefault := a.Get(fmt.Sprintf("/screen?parts=story-log&story_from=%d&story_token=%s", rows[70].ID, url.QueryEscape(tok)))
+	if hitDefault.Code != 200 || !strings.Contains(hitDefault.Body.String(), `<template data-part="story-log" data-unchanged></template>`) {
+		t.Fatalf("default first ID hit = %d %s", hitDefault.Code, hitDefault.Body.String())
+	}
+	a.Faults.Fail("Story", nil)
+
+	earlier := a.Get(fmt.Sprintf("/screen?parts=story-log&story_from=%d&story_token=%s", rows[20].ID, url.QueryEscape(tok)))
+	if earlier.Code != 200 || strings.Contains(earlier.Body.String(), "data-unchanged") {
+		t.Fatalf("earlier miss = %d %s", earlier.Code, earlier.Body.String())
+	}
+	if got := entries(earlier.Body.String()); len(got) != 100 {
+		t.Fatalf("earlier entries = %d, want 100", len(got))
+	}
+	newTok := extractStoryToken(t, earlier.Body.String())
+	if newTok == tok {
+		t.Fatalf("expected updated token for earlier slice, got %q", newTok)
+	}
+
+	a.Faults.Fail("Story", fmt.Errorf("matching earlier token must skip story reads"))
+	hitEarlier := a.Get(fmt.Sprintf("/screen?parts=story-log&story_from=%d&story_token=%s", rows[20].ID, url.QueryEscape(newTok)))
+	if hitEarlier.Code != 200 || !strings.Contains(hitEarlier.Body.String(), `<template data-part="story-log" data-unchanged></template>`) {
+		t.Fatalf("earlier hit = %d %s", hitEarlier.Code, hitEarlier.Body.String())
 	}
 }

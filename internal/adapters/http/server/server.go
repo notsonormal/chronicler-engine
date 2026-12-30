@@ -1,7 +1,3 @@
-// Package server is the HTTP face of the engine: the routes, and for each route the
-// reading of the request and the writing of the answer. A route holds no rule: the
-// read models are in `views`, the markup is in `render`, the shared answer rules are in
-// `httpkit`.
 package server
 
 import (
@@ -12,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -49,19 +46,17 @@ type Deps struct {
 	Engine      jobspec.Engine
 	Reader      *views.Reader
 	Renderer    *render.Renderer
-	// Assets holds the dashboard files, with `index.html` at its root.
-	Assets fs.FS
-	// DataDirs holds ordered data folders whose `images/` directories are served at `/data/images/` and pickable.
+	Assets      fs.FS
+	// Ordered folders whose `images/` directories are served at `/data/images/` and pickable.
 	DataDirs           []string
 	ResolveStaticImage StaticImageResolver
-	// Log receives HTTP panic, internal error, and refusal diagnostics. Nil discards.
-	Log *slog.Logger
+	Log                *slog.Logger
 }
 
 type server struct {
 	Deps
 	log   *slog.Logger
-	etags sync.Map // asset name -> ETag
+	etags sync.Map
 	// Embedded files have no time of their own, so every file shares this Last-Modified.
 	modified time.Time
 	parts    map[string]partRenderer
@@ -284,7 +279,11 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	names, problem := partsNamed(r.URL.Query()["parts"])
 	gamesPage := 1
 	if problem == "" {
-		gamesPage, problem = gamesPageParam(r.URL.Query()["games_page"])
+		gamesPage, problem = pageParam("games_page", r.URL.Query()["games_page"])
+	}
+	historyPage := 1
+	if problem == "" {
+		historyPage, problem = pageParam("history_page", r.URL.Query()["history_page"])
 	}
 	var rewriteMsg *ident.MessageID
 	if problem == "" {
@@ -298,6 +297,14 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	if problem == "" {
 		worldsSel, problem = views.ParseWorldsSelection(r.URL.Query()["worlds_selection"])
 	}
+	var storyFrom ident.MessageID
+	if problem == "" {
+		storyFrom, problem = storyFromParam(r.URL.Query()["story_from"])
+	}
+	var contextMode string
+	if problem == "" {
+		contextMode, problem = contextModeParam(r.URL.Query()["context_mode"])
+	}
 	if problem != "" {
 		if rl := httpkit.RequestLogFor(w); rl != nil {
 			rl.Reason = "invalid-query"
@@ -307,6 +314,7 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req, stamp, stampRev := s.Ledger.StampScreen()
+	serverID, storyRev := s.Ledger.StoryVersion()
 	resolved, err := httpkit.ResolveGame(r.Context(), r, s.Games)
 	if err != nil {
 		if rl := httpkit.RequestLogFor(w); rl != nil {
@@ -328,9 +336,33 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 		reader = s.Reader.WithSnapshot(id, snap)
 	}
 	dataVer := s.Ledger.ScreenSnapshot(req, gameHeader, snap.Status.Busy, snap.HasPending)
-	opts := screenOptions{gamesPage: gamesPage, rewriteMessage: rewriteMsg, llmFilter: llmFilter, worldsSel: worldsSel, missingGame: missing}
+	storyToken := queryLast(r.URL.Query()["story_token"])
+	tokenPrefix := ""
+	if game != nil {
+		tokenPrefix = storyTokenPrefix(serverID, *game, storyRev, snap)
+	}
+	opts := screenOptions{gamesPage: gamesPage, historyPage: historyPage, rewriteMessage: rewriteMsg, llmFilter: llmFilter, worldsSel: worldsSel, storyFrom: storyFrom, contextMode: contextMode, missingGame: missing, busy: snap.Status.Busy}
 	var body strings.Builder
 	for _, name := range names {
+		if name == "story-log" && game != nil {
+			if storyToken != "" && storyTokenMatches(storyToken, tokenPrefix, storyFrom) {
+				body.WriteString(`<template data-part="story-log" data-unchanged></template>`)
+				continue
+			}
+			html, firstID, err := s.renderStoryLog(r.Context(), reader, *game, storyFrom)
+			if err != nil {
+				if rl := httpkit.RequestLogFor(w); rl != nil {
+					rl.Game = game.String()
+					rl.Err = err.Error()
+				}
+				s.Ledger.ScreenFail(req, http.StatusInternalServerError)
+				httpkit.Fragment(w, http.StatusInternalServerError, "Failed to render "+name+": "+err.Error())
+				return
+			}
+			tok := formatStoryToken(tokenPrefix, storyFrom, firstID)
+			body.WriteString(`<template data-part="story-log" data-token="` + tok + `">` + html + `</template>`)
+			continue
+		}
 		html, err := s.renderPart(r.Context(), reader, name, game, opts)
 		if err != nil {
 			if rl := httpkit.RequestLogFor(w); rl != nil {
@@ -353,6 +385,66 @@ func (s *server) screen(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Ledger.ScreenRespond(req, stampRev, gameHeader, dataVer, snap.Status.Busy, snap.HasPending)
 	_, _ = w.Write([]byte(body.String()))
+}
+
+func queryLast(values []string) string {
+	if len(values) == 0 {
+		return ""
+	}
+	return values[len(values)-1]
+}
+
+func storyTokenPrefix(serverID string, game ident.GameID, storyRev uint32, snap jobspec.GameSnapshot) string {
+	pendingDigest := "0"
+	if snap.HasPending {
+		h := fnv.New64a()
+		_, _ = h.Write([]byte(snap.Pending))
+		pendingDigest = fmt.Sprintf("%x-%d", h.Sum64(), len(snap.Pending))
+	}
+	return fmt.Sprintf("%s:%d:%d:%t:%t:%d:%s",
+		serverID, game, storyRev, snap.Status.Busy, snap.HasPending, snap.PendingAfterID, pendingDigest)
+}
+
+func formatStoryToken(prefix string, storyFrom, firstID ident.MessageID) string {
+	return fmt.Sprintf("%s:%d:%d", prefix, storyFrom, firstID)
+}
+
+func storyTokenMatches(token, prefix string, storyFrom ident.MessageID) bool {
+	rest, ok := strings.CutPrefix(token, prefix+":")
+	if !ok {
+		return false
+	}
+	rawFrom, rawFirst, ok := strings.Cut(rest, ":")
+	if !ok {
+		return false
+	}
+	tokFrom, err1 := strconv.ParseInt(rawFrom, 10, 64)
+	tokFirst, err2 := strconv.ParseInt(rawFirst, 10, 64)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	if ident.MessageID(tokFrom) == storyFrom {
+		return true
+	}
+	// The first load of a Game omits story_from (0) and then records the first shown Message ID;
+	// at the same storyRev and snapshot, passing that ID renders the identical slice.
+	return tokFrom == 0 && storyFrom > 0 && ident.MessageID(tokFirst) == storyFrom
+}
+
+func (s *server) renderStoryLog(ctx context.Context, reader *views.Reader, game ident.GameID, storyFrom ident.MessageID) (string, ident.MessageID, error) {
+	view, err := reader.StoryLog(ctx, game, storyFrom)
+	if err != nil {
+		return "", 0, err
+	}
+	html, err := s.Renderer.StoryLog(view)
+	if err != nil {
+		return "", 0, err
+	}
+	var firstID ident.MessageID
+	if len(view.Entries) > 0 {
+		firstID = view.Entries[0].ID
+	}
+	return html, firstID, nil
 }
 
 func llmGameFilter(values []string) (*calls.GameFilter, error) {
@@ -391,14 +483,14 @@ func partsNamed(values []string) (names []string, problem string) {
 	return names, ""
 }
 
-func gamesPageParam(values []string) (int, string) {
+func pageParam(name string, values []string) (int, string) {
 	if len(values) == 0 {
 		return 1, ""
 	}
 	raw := values[len(values)-1]
 	page, err := strconv.Atoi(raw)
 	if err != nil || page < 1 {
-		return 0, `games_page "` + raw + `" is not a page number: pages count from 1`
+		return 0, name + ` "` + raw + `" is not a page number: pages count from 1`
 	}
 	return page, ""
 }
@@ -419,6 +511,33 @@ func rewriteMessageParam(values []string, panelNamed bool) (*ident.MessageID, st
 	return &mid, ""
 }
 
+func storyFromParam(values []string) (ident.MessageID, string) {
+	if len(values) == 0 {
+		return 0, ""
+	}
+	raw := values[len(values)-1]
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || id < 1 {
+		return 0, `story_from "` + raw + `" is not a valid Message id`
+	}
+	return ident.MessageID(id), ""
+}
+
+func contextModeParam(values []string) (string, string) {
+	if len(values) == 0 {
+		return "next", ""
+	}
+	raw := values[len(values)-1]
+	switch raw {
+	case "", "next":
+		return "next", ""
+	case "sent":
+		return "sent", ""
+	default:
+		return "", `context_mode "` + raw + `" is not valid: use next or sent`
+	}
+}
+
 func containsString(list []string, s string) bool {
 	for _, item := range list {
 		if item == s {
@@ -430,13 +549,16 @@ func containsString(list []string, s string) bool {
 
 type screenOptions struct {
 	gamesPage      int
+	historyPage    int
 	rewriteMessage *ident.MessageID
 	llmFilter      *calls.GameFilter
 	worldsSel      *views.WorldsSelection
+	storyFrom      ident.MessageID
+	contextMode    string
 	missingGame    bool
+	busy           bool
 }
 
-// The Game is nil when none exists or the named Game is gone.
 type partRenderer func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error)
 
 // partRenderers has one entry for each of `render.KnownParts`; a test keeps the two in step.
@@ -479,13 +601,13 @@ func (s *server) partRenderers() map[string]partRenderer {
 			showsStop := game != nil && reader.AutoplayStopShown(ctx, *game)
 			return s.Renderer.AutoplayControls(showsStop)
 		},
-		"story-log": onGame(func(ctx context.Context, reader *views.Reader, game ident.GameID) (string, error) {
-			view, err := reader.StoryLog(ctx, game)
-			if err != nil {
-				return "", err
+		"story-log": func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
+			if game == nil {
+				return "", nil
 			}
-			return s.Renderer.StoryLog(view)
-		}),
+			html, _, err := s.renderStoryLog(ctx, reader, *game, opts.storyFrom)
+			return html, err
+		},
 		"visual-sidebar": onGame(func(ctx context.Context, reader *views.Reader, game ident.GameID) (string, error) {
 			view, err := reader.Sidebar(ctx, game)
 			if err != nil {
@@ -515,6 +637,33 @@ func (s *server) partRenderers() map[string]partRenderer {
 				return s.Renderer.Status(views.Status{})
 			}
 			return s.Renderer.Status(reader.Status(ctx, *game))
+		},
+		"context": func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
+			if game == nil {
+				return s.Renderer.ContextEmpty(opts.missingGame)
+			}
+			if opts.contextMode == "sent" {
+				view, err := reader.ContextSent(ctx, *game, opts.busy)
+				if err != nil {
+					return "", err
+				}
+				return s.Renderer.ContextSent(view)
+			}
+			view, err := reader.Context(ctx, *game, opts.busy)
+			if err != nil {
+				return "", err
+			}
+			return s.Renderer.Context(view)
+		},
+		"story-history": func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
+			if game == nil {
+				return "", nil
+			}
+			view, err := reader.StoryHistory(ctx, *game, opts.historyPage)
+			if err != nil {
+				return "", err
+			}
+			return s.Renderer.StoryHistory(view)
 		},
 		"settings": func(ctx context.Context, reader *views.Reader, _ *ident.GameID, _ screenOptions) (string, error) {
 			view, err := reader.Settings(ctx)

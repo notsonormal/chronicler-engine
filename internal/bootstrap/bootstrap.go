@@ -1,5 +1,3 @@
-// Package bootstrap wires the engine. It is the only package that names every
-// other, so no other package has to.
 package bootstrap
 
 import (
@@ -29,32 +27,24 @@ import (
 )
 
 type Config struct {
-	// `host:port`.
 	Addr string
 	// Empty defaults to SQLite.
 	StorageMode StorageMode
-	// Ordered folders holding `worlds/`, `personas/`, … and `images/`.
-	DataDirs []string
-	DBPath   string
-	World    string
-	Persona  string
-	// Controls whether prompt and reply bodies may be stored. Nil defaults to true.
+	DataDirs    []string
+	DBPath      string
+	World       string
+	Persona     string
+	// Nil defaults to true.
 	StorePrompts *bool
 	// Nil reads the process environment.
 	Env calls.Env
-	// MockScript is the script file of the Mock provider. Empty gives the mock its default
-	// answers. When set, Run also opens the test control listener (see mockControl).
-	MockScript string
-	// Nil discards.
-	Log *slog.Logger
-	// Nil uses observe.Nop.
-	Observer observe.Observer
-	// Nil emits nothing.
+	// Empty uses default mock answers; non-empty also opens Run's test control listener.
+	MockScript       string
+	Log              *slog.Logger
+	Observer         observe.Observer
 	GameLifeObserver observe.Observer
-	// Overrides the harper-ls lookup when non-empty.
-	TextCheckerBin string
-	// Overrides the supervised harper-ls adapter when non-nil.
-	TextChecker ports.TextChecker
+	TextCheckerBin   string
+	TextChecker      ports.TextChecker
 }
 
 func DefaultConfig() Config {
@@ -142,10 +132,11 @@ func Build(ctx context.Context, cfg Config) (*App, error) {
 	}
 	ledger := revision.New(nil)
 	store, err := sqlite.OpenSQLite(ctx, cfg.DBPath, ports.Options{
-		Shipped:  shipped,
-		OnCommit: ledger.BumpData,
-		Clock:    systemClock{}.Now,
-		Log:      log,
+		Shipped:       shipped,
+		OnCommit:      ledger.BumpData,
+		OnStoryCommit: ledger.BumpStory,
+		Clock:         systemClock{}.Now,
+		Log:           log,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("open the database: %w", err)

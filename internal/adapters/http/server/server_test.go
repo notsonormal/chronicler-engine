@@ -16,7 +16,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
-var templateRe = regexp.MustCompile(`<template data-part="([^"]+)">`)
+var templateRe = regexp.MustCompile(`<template data-part="([^"]+)"[^>]*>`)
 
 func partsOf(body string) []string {
 	var names []string
@@ -179,5 +179,47 @@ func TestOtherMethodsAreRefused(t *testing.T) {
 	rec := a.Do(req)
 	if rec.Code != 405 || rec.Header().Get("X-Revision") == "" {
 		t.Fatalf("%d %v", rec.Code, rec.Header())
+	}
+}
+
+func TestContextScreenPartScopesByTabGameAndRendersReadOnlyForecast(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	second, err := a.Games.Create(context.Background(), games.CreateRequest{
+		WorldKey: "tower", PersonaKey: "amy", DisplayName: "Second Tower Game",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec1 := a.Get("/screen?parts=context", "X-Chronicler-Game", fmt.Sprint(a.Game))
+	rec2 := a.Get("/screen?parts=context", "X-Chronicler-Game", fmt.Sprint(second))
+	if rec1.Code != 200 || rec2.Code != 200 {
+		t.Fatalf("codes = %d, %d", rec1.Code, rec2.Code)
+	}
+	b1, b2 := rec1.Body.String(), rec2.Body.String()
+	if !strings.Contains(b1, "The Tower — 17 May 2026 (1)") || strings.Contains(b1, "Second Tower Game") {
+		t.Fatalf("tab 1 context leaked or wrong game: %s", b1)
+	}
+	if !strings.Contains(b2, "Second Tower Game") || strings.Contains(b2, "The Tower — 17 May 2026 (1)") {
+		t.Fatalf("tab 2 context leaked or wrong game: %s", b2)
+	}
+	for _, want := range []string{
+		`data-context-slice="characters"`,
+		`data-context-slice="lore"`,
+		`data-context-slice="objectives"`,
+		`data-context-slice="story_memory"`,
+		`data-context-slice="messages"`,
+		`data-context-slice="notes"`,
+		`data-context-slice="instructions"`,
+		`data-context-slice="not-in-prompt"`,
+		`your next Action`,
+	} {
+		if !strings.Contains(b1, want) {
+			t.Errorf("missing %s in context part:\n%s", want, b1)
+		}
+	}
+	if strings.Contains(b1, "xxxx") {
+		t.Fatalf("stand-in placeholder leaked in HTML: %s", b1)
 	}
 }

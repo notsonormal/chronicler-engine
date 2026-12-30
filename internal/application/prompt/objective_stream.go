@@ -10,6 +10,10 @@ import (
 )
 
 const (
+	objectiveStartedOpen   = "<ObjectiveStarted>"
+	objectiveStartedClose  = "</ObjectiveStarted>"
+	objectiveEndedOpen     = "<ObjectiveEnded>"
+	objectiveEndedClose    = "</ObjectiveEnded>"
 	objectiveStartedHeader = "Background material for this part of the story " +
 		"(it has not happened unless the story shows it):"
 	objectivePostCutHeader = "Still active from earlier in the story " +
@@ -117,6 +121,7 @@ func (s *objectiveStream) anchor(at ident.MessageID) (int, bool) {
 func (s *objectiveStream) startedParts(o world.Objective, header string) []Part {
 	type matSection struct {
 		key  ident.LoreKey
+		name string
 		text string
 	}
 	var sections []matSection
@@ -127,24 +132,25 @@ func (s *objectiveStream) startedParts(o world.Objective, header string) []Part 
 			continue
 		}
 		seen = append(seen, key)
-		sections = append(sections, matSection{key: key, text: renderLoreEntry(entry, s.vars)})
+		sections = append(sections, matSection{key: key, name: entry.Name, text: renderLoreEntry(entry, s.vars)})
 		s.out.prompted = append(s.out.prompted, world.LoreEntryKey(key))
 	}
-	head := "<ObjectiveStarted>\nObjective: " + string(o.Key) + "\n"
+	head := objectiveStartedOpen + "\nObjective: " + string(o.Key) + "\n"
+	startedName := string(o.Key) + " (started)"
 	if len(sections) == 0 {
-		return []Part{{Kind: PartObjectiveStarted, Item: string(o.Key), Text: head + "</ObjectiveStarted>\n"}}
+		return []Part{{Kind: PartObjectiveStarted, Item: string(o.Key), Name: startedName, Text: head + objectiveStartedClose + "\n"}}
 	}
 	parts := make([]Part, 0, 1+len(sections))
-	parts = append(parts, Part{Kind: PartObjectiveStarted, Item: string(o.Key), Text: head + header + "\n"})
+	parts = append(parts, Part{Kind: PartObjectiveStarted, Item: string(o.Key), Name: startedName, Text: head + header + "\n"})
 	for i, sec := range sections {
 		text := sec.text
 		if i > 0 {
 			text = layerSeparator + text
 		}
 		if i == len(sections)-1 {
-			text += "\n</ObjectiveStarted>\n"
+			text += "\n" + objectiveStartedClose + "\n"
 		}
-		parts = append(parts, Part{Kind: PartObjectiveLore, Item: string(sec.key), Text: text})
+		parts = append(parts, Part{Kind: PartObjectiveLore, Item: string(sec.key), Name: sec.name, Text: text})
 	}
 	return parts
 }
@@ -159,6 +165,7 @@ func objectiveEndedParts(key ident.ObjectiveKey, status story.ObjectiveStatus) [
 	return []Part{{
 		Kind: PartObjectiveEnded,
 		Item: string(key),
-		Text: "<ObjectiveEnded>\nObjective: " + string(key) + "\nStatus: " + string(status) + "\n</ObjectiveEnded>\n",
+		Name: string(key) + " (ended)",
+		Text: objectiveEndedOpen + "\nObjective: " + string(key) + "\nStatus: " + string(status) + "\n" + objectiveEndedClose + "\n",
 	}}
 }

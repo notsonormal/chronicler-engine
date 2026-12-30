@@ -6,6 +6,7 @@ import { expect, gameOf, openDashboard, sendAction, submitCommand, test, waitFor
 import {
   askNow,
   bumpRevision,
+  bumpStoryRevision,
   holdRoutes,
   holdScreenLoads,
   pollUntilContainText,
@@ -154,7 +155,7 @@ test("a pending state ends when the screen shows the answer of its request", asy
           '<div class="message-actions"><button class="action-btn retrigger-btn" hx-post="/retrigger" hx-swap="none" hx-on::before-request="updateToThinking()" hx-on::after-request="endPendingAfterRequest(event)" title="Retrigger Event">Retrigger</button>',
         ),
       );
-      await bumpRevision(page, engine);
+      await bumpStoryRevision(page, engine);
       await askNow(page);
       await expect(page.locator("#story-log .retrigger-btn").first()).toBeVisible();
     }
@@ -242,7 +243,7 @@ test("a pending state ends at once when the engine does not take its request", n
       '<div class="message-actions"><button class="action-btn retrigger-btn" hx-post="/retrigger" hx-swap="none" hx-on::before-request="updateToThinking()" hx-on::after-request="endPendingAfterRequest(event)" title="Retrigger Event">Retrigger</button>',
     ),
   );
-  await bumpRevision(page, engine);
+  await bumpStoryRevision(page, engine);
   await askNow(page);
   await expect(page.locator("#story-log .retrigger-btn").first()).toBeVisible();
 
@@ -1205,7 +1206,6 @@ test("a game switch resets the announcement memories, and a cleared failure line
   // The narration shows before its Job ends, and the engine refuses a send until then.
   await pollUntilReady(page);
 
-  // A cleared failure line announces Ready even after Ready was shown earlier.
   await sendAction(page, "slow step");
   await expect(page.locator("#status-announcer")).toContainText("Generating narration");
   await page.locator("#stop-btn").click();

@@ -10,21 +10,20 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 )
 
-// The constructors and migration list of one storage implementation.
 type Design struct {
 	OpenSQLite func(ctx context.Context, path string, opts ports.Options) (ports.Store, error)
 	OpenMemory func(opts ports.Options) (ports.Store, error)
 	Migrations func() []ports.Migration
 }
 
-// Bundles a Store with its dependencies; Path is empty for Memory.
 type Env struct {
-	Store   ports.Store
-	Clock   *Clock
-	Commits *Commits
-	Path    string
-	Design  Design
-	Opts    ports.Options
+	Store        ports.Store
+	Clock        *Clock
+	Commits      *Commits
+	StoryCommits *Commits
+	Path         string
+	Design       Design
+	Opts         ports.Options
 }
 
 type Backend struct {
@@ -46,10 +45,12 @@ func OpenEnv(ctx context.Context, t *testing.T, design Design, b Backend, shippe
 	}
 	clock := NewClock(BaseTime())
 	commits := NewCommits()
+	storyCommits := NewCommits()
 	opts := ports.Options{
-		Shipped:  shipped,
-		OnCommit: commits.Inc,
-		Clock:    clock.Now,
+		Shipped:       shipped,
+		OnCommit:      commits.Inc,
+		OnStoryCommit: storyCommits.Inc,
+		Clock:         clock.Now,
 	}
 	var (
 		store ports.Store
@@ -69,12 +70,13 @@ func OpenEnv(ctx context.Context, t *testing.T, design Design, b Backend, shippe
 		t.Fatalf("open %s store returned nil Store and nil error", b.Name)
 	}
 	env := &Env{
-		Store:   store,
-		Clock:   clock,
-		Commits: commits,
-		Path:    path,
-		Design:  design,
-		Opts:    opts,
+		Store:        store,
+		Clock:        clock,
+		Commits:      commits,
+		StoryCommits: storyCommits,
+		Path:         path,
+		Design:       design,
+		Opts:         opts,
 	}
 	t.Cleanup(func() {
 		_ = env.Store.Close()
@@ -128,7 +130,6 @@ func WantReadErr(t *testing.T, msg string, err error, record failure.Record, tar
 	}
 }
 
-// Checks that exactly want commits fired since the last Reset, then resets the count.
 func AssertCommits(t *testing.T, msg string, c *Commits, want int) {
 	t.Helper()
 	got := c.Reset()

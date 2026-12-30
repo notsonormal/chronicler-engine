@@ -15,19 +15,20 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// gtx is the GameTx handed to Update callbacks. It only ever uses the write transaction q.
 type gtx struct {
-	ctx     context.Context
-	q       queryer
-	db      *database
-	cat     *catalogStore
-	id      ident.GameID
-	mutated bool
+	ctx          context.Context
+	q            queryer
+	db           *database
+	cat          *catalogStore
+	id           ident.GameID
+	mutated      bool
+	storyMutated bool
 }
 
 var _ ports.GameTx = (*gtx)(nil)
 
-func (t *gtx) mark() { t.mutated = true }
+func (t *gtx) mark()      { t.mutated = true }
+func (t *gtx) markStory() { t.mutated = true; t.storyMutated = true }
 
 func (t *gtx) Game() (story.Game, error)       { return loadGame(t.ctx, t.q, t.id) }
 func (t *gtx) Story() ([]story.Message, error) { return loadStory(t.ctx, t.q, t.id) }
@@ -36,6 +37,13 @@ func (t *gtx) RewriteChats() (map[ident.MessageID]story.RewriteChat, error) {
 	return loadChats(t.ctx, t.q, t.id)
 }
 func (t *gtx) MemoryEntries() ([]story.MemoryEntry, error) { return loadMemory(t.ctx, t.q, t.id, true) }
+func (t *gtx) CardChanges() ([]story.CardChange, error)    { return loadCards(t.ctx, t.q, t.id, true) }
+func (t *gtx) HistoryCuts() ([]story.HistoryCutRecord, error) {
+	return loadHistoryCuts(t.ctx, t.q, t.id, true)
+}
+func (t *gtx) PlayerChanges() ([]story.PlayerChange, error) {
+	return loadPlayerChanges(t.ctx, t.q, t.id)
+}
 
 func (t *gtx) msg(id ident.MessageID) (story.MessageKind, int, error) {
 	var kind story.MessageKind
@@ -135,7 +143,7 @@ func (t *gtx) SaveText(entries ...story.NewMessage) ([]ident.MessageID, error) {
 	if err := t.bump(now); err != nil {
 		return nil, err
 	}
-	t.mark()
+	t.markStory()
 	return ids, nil
 }
 
@@ -163,7 +171,7 @@ func (t *gtx) AddSwipe(msgID ident.MessageID, swipe story.NewSwipe) (int, error)
 	if err := t.bump(t.db.now()); err != nil {
 		return 0, err
 	}
-	t.mark()
+	t.markStory()
 	return n, nil
 }
 
@@ -189,7 +197,7 @@ func (t *gtx) AddEvent(msg story.NewMessage) (ident.MessageID, error) {
 	if err := t.bump(now); err != nil {
 		return 0, err
 	}
-	t.mark()
+	t.markStory()
 	return id, nil
 }
 
@@ -209,7 +217,7 @@ func (t *gtx) SaveSwipeState(msgID ident.MessageID, state story.SwipeState) erro
 	if err := t.bump(t.db.now()); err != nil {
 		return err
 	}
-	t.mark()
+	t.markStory()
 	return nil
 }
 
@@ -218,14 +226,14 @@ func (t *gtx) EditMessage(msgID ident.MessageID, text string) error {
 	if err != nil {
 		return err
 	}
-	res, err := t.q.ExecContext(t.ctx, "UPDATE swipes SET text=? WHERE message_id=? AND idx=?", text, msgID, active)
+	res, err := t.q.ExecContext(t.ctx, "UPDATE swipes SET text=?, edited=1 WHERE message_id=? AND idx=?", text, msgID, active)
 	if err := affected(res, err, errtext.ErrNotFound); err != nil {
 		return err
 	}
 	if err := t.bump(t.db.now()); err != nil {
 		return err
 	}
-	t.mark()
+	t.markStory()
 	return nil
 }
 
@@ -250,7 +258,7 @@ func (t *gtx) SwitchSwipe(msgID ident.MessageID, swipeIndex int) error {
 	if err := t.clearFailureAndBump(t.db.now()); err != nil {
 		return err
 	}
-	t.mark()
+	t.markStory()
 	return nil
 }
 
@@ -275,7 +283,7 @@ func (t *gtx) DeleteLast() error {
 	if err := t.clearFailureAndBump(t.db.now()); err != nil {
 		return err
 	}
-	t.mark()
+	t.markStory()
 	return nil
 }
 
@@ -324,6 +332,47 @@ preset_objective_check=?, preset_impersonate=?, preset_options=?, options_always
 		s.Presets.ObjectiveCheck, s.Presets.Impersonate, s.Presets.Options,
 		boolInt(s.OptionsAlwaysOn), boolInt(s.AllowRoomChange), s.AuthorsNote, formatTime(t.db.now()), t.id); err != nil {
 		return err
+	}
+	t.markStory()
+	return nil
+}
+
+func (t *gtx) SetCardChangeUndone(id ident.CardChangeID, undone bool) error {
+	res, err := t.q.ExecContext(t.ctx, `UPDATE card_changes SET undone=?
+WHERE id=? AND game_id=? AND EXISTS (
+    SELECT 1 FROM messages m WHERE m.id = card_changes.owning_message_id AND m.active_swipe_index = card_changes.owning_swipe_index
+)`, boolInt(undone), id, t.id)
+	if err := affected(res, err, fmt.Errorf("%w: card change %d", errtext.ErrNotFound, id)); err != nil {
+		return err
+	}
+	t.mark()
+	return nil
+}
+
+func (t *gtx) SavePlayerChanges(changes ...story.NewPlayerChange) error {
+	if len(changes) == 0 {
+		return nil
+	}
+	checked := make([]story.NewPlayerChange, 0, len(changes))
+	for _, c := range changes {
+		v, err := c.Checked()
+		if err != nil {
+			return bad("%v", err)
+		}
+		checked = append(checked, v)
+	}
+	now := formatTime(t.db.now())
+	for _, c := range checked {
+		if _, err := t.q.ExecContext(t.ctx, `INSERT INTO player_changes(game_id,target_kind,target_id,field,partner_kind,partner_id,use_world,new_text,world_text,created_at)
+VALUES(?,?,?,?,?,?,?,?,?,?)
+ON CONFLICT(game_id,target_kind,target_id,field,partner_kind,partner_id) DO UPDATE SET
+    use_world=excluded.use_world,
+    new_text=excluded.new_text,
+    world_text=excluded.world_text,
+    created_at=excluded.created_at`,
+			t.id, c.TargetKind, c.TargetID, c.Field, c.PartnerKind, c.PartnerID, boolInt(c.UseWorld), c.NewText, c.WorldText, now); err != nil {
+			return err
+		}
 	}
 	t.mark()
 	return nil

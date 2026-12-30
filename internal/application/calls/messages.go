@@ -105,7 +105,6 @@ func ListMessages(ctx context.Context, store ports.Store, q MessageQuery) (GameF
 	return resolved, out, nil
 }
 
-// Returns ErrNotFound when the message is absent.
 func MessageDetail(ctx context.Context, store ports.Store, id int64) (story.LLMMessage, error) {
 	return store.LLMMessage(ctx, id)
 }
@@ -118,6 +117,7 @@ func SentParts(rawRequest []byte) []ports.Message {
 		Messages []struct {
 			Role    string `json:"role"`
 			Content string `json:"content"`
+			Text    string `json:"text"`
 		} `json:"messages"`
 	}
 	if err := json.Unmarshal(rawRequest, &payload); err != nil {
@@ -136,7 +136,59 @@ func SentParts(rawRequest []byte) []ports.Message {
 		default:
 			continue
 		}
-		out = append(out, ports.Message{Role: role, Text: m.Content})
+		text := m.Content
+		if text == "" {
+			text = m.Text
+		}
+		out = append(out, ports.Message{Role: role, Text: text})
+	}
+	return out
+}
+
+type PromptTokenUsage struct {
+	InputTokens  *int64
+	OutputTokens *int64
+}
+
+func ExtractTokenUsage(rawResponse []byte) PromptTokenUsage {
+	if len(rawResponse) == 0 {
+		return PromptTokenUsage{}
+	}
+	var payload struct {
+		Usage *struct {
+			PromptTokens     *int64 `json:"prompt_tokens"`
+			CompletionTokens *int64 `json:"completion_tokens"`
+			InputTokens      *int64 `json:"input_tokens"`
+			OutputTokens     *int64 `json:"output_tokens"`
+		} `json:"usage"`
+		UsageMetadata *struct {
+			PromptTokenCount     *int64 `json:"promptTokenCount"`
+			CandidatesTokenCount *int64 `json:"candidatesTokenCount"`
+		} `json:"usageMetadata"`
+	}
+	if err := json.Unmarshal(rawResponse, &payload); err != nil {
+		return PromptTokenUsage{}
+	}
+	var out PromptTokenUsage
+	if payload.Usage != nil {
+		if payload.Usage.PromptTokens != nil {
+			out.InputTokens = payload.Usage.PromptTokens
+		} else if payload.Usage.InputTokens != nil {
+			out.InputTokens = payload.Usage.InputTokens
+		}
+		if payload.Usage.CompletionTokens != nil {
+			out.OutputTokens = payload.Usage.CompletionTokens
+		} else if payload.Usage.OutputTokens != nil {
+			out.OutputTokens = payload.Usage.OutputTokens
+		}
+	}
+	if payload.UsageMetadata != nil {
+		if out.InputTokens == nil && payload.UsageMetadata.PromptTokenCount != nil {
+			out.InputTokens = payload.UsageMetadata.PromptTokenCount
+		}
+		if out.OutputTokens == nil && payload.UsageMetadata.CandidatesTokenCount != nil {
+			out.OutputTokens = payload.UsageMetadata.CandidatesTokenCount
+		}
 	}
 	return out
 }

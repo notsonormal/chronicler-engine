@@ -62,62 +62,34 @@ func CardChangesShownBefore(changes []CardChange, firstKept *ident.MessageID) []
 	})
 }
 
-// Stale or invalid changes are skipped and returned as warnings.
-func ApplyCardChanges(
-	characters []world.Character,
-	persona world.Persona,
-	changes []CardChange,
-) ([]world.Character, world.Persona, []string) {
-	if len(changes) == 0 {
-		return cloneCharacters(characters), persona.Clone(), nil
-	}
-	deck := NewCardDeck(characters, persona, PersonaLabel(persona.Name))
-	var skipped []string
-	for _, change := range changes {
-		if _, err := deck.applyOne(newChangeOf(change), false); err != nil {
-			skipped = append(skipped, fmt.Sprintf("card change (%s/%s/%s): %s", change.TargetKind, change.TargetID, change.Field, err.Error()))
-		}
-	}
-	chars, per := deck.Cards()
-	return chars, per, skipped
-}
-
-func newChangeOf(c CardChange) NewCardChange {
-	return NewCardChange{
-		Origin:          c.Origin,
-		SourceMessageID: c.SourceMessageID,
-		TargetKind:      c.TargetKind,
-		TargetID:        c.TargetID,
-		TargetName:      c.TargetName,
-		Field:           c.Field,
-		PartnerKind:     c.PartnerKind,
-		PartnerID:       c.PartnerID,
-		PartnerName:     c.PartnerName,
-		ReplacedText:    c.ReplacedText,
-		NewText:         c.NewText,
-	}
-}
-
 type cardTarget struct {
 	kind CardTargetKind
 	id   string
 }
 
-func targetOfChange(c NewCardChange) cardTarget {
-	if c.TargetKind == CardPersona {
+func cardTargetOf(kind CardTargetKind, id string) cardTarget {
+	if kind == CardPersona {
 		return cardTarget{kind: CardPersona}
 	}
-	return cardTarget{kind: CardCharacter, id: c.TargetID}
+	return cardTarget{kind: CardCharacter, id: id}
+}
+
+func partnerTargetOf(kind CardTargetKind, id string) (cardTarget, bool) {
+	if kind == CardPersona {
+		return cardTarget{kind: CardPersona}, true
+	}
+	return cardTarget{kind: CardCharacter, id: id}, true
+}
+
+func targetOfChange(c NewCardChange) cardTarget {
+	return cardTargetOf(c.TargetKind, c.TargetID)
 }
 
 func partnerOfChange(c NewCardChange) (cardTarget, bool) {
 	if c.Field != FieldRelationship {
 		return cardTarget{}, false
 	}
-	if c.PartnerKind == CardPersona {
-		return cardTarget{kind: CardPersona}, true
-	}
-	return cardTarget{kind: CardCharacter, id: c.PartnerID}, true
+	return partnerTargetOf(c.PartnerKind, c.PartnerID)
 }
 
 type fieldPlace struct {
@@ -148,6 +120,8 @@ func (c *editableCard) fieldText(place fieldPlace) (string, bool) {
 				return c.sheet.Relationships[i].Static, true
 			}
 		}
+		return "", false
+	case FieldDescription, FieldPersonality, FieldExampleDialogue:
 		return "", false
 	default:
 		return "", false
@@ -285,6 +259,8 @@ func (d *CardDeck) applyOne(change NewCardChange, allowPlaced bool) (NewCardChan
 		err = applyPlainField(&card.sheet.Secrets, card.displayName, "secrets", change.ReplacedText, change.NewText)
 	case FieldRelationship:
 		err = applyRelationship(card, resolved.partner, partnerLabel, storedWith, change.ReplacedText, change.NewText)
+	case FieldDescription, FieldPersonality, FieldExampleDialogue:
+		err = fmt.Errorf("unknown card change field `%s`", resolved.field)
 	default:
 		err = fmt.Errorf("unknown card change field `%s`", resolved.field)
 	}
@@ -351,32 +327,72 @@ func (d *CardDeck) partnerRelationshipWith(owner, with cardTarget) string {
 	}
 }
 
-func applyRole(card *editableCard, replaces, text string) error {
-	if _, ok := RoleOfDescription(card.sheet.Description); !ok {
-		return fmt.Errorf("the card of %s has no role", card.displayName)
+func applyRoleText(desc, cardName, replaces, text string) (string, error) {
+	if _, ok := RoleOfDescription(desc); !ok {
+		return "", fmt.Errorf("the card of %s has no role", cardName)
 	}
 	if replaces == "" {
-		return fmt.Errorf("names no passage of %s's role", card.displayName)
+		return "", fmt.Errorf("names no passage of %s's role", cardName)
 	}
-	updated, ok := ReplaceRoleInDescription(card.sheet.Description, replaces, text)
+	updated, ok := ReplaceRoleInDescription(desc, replaces, text)
 	if !ok {
-		return missingPassage(card.displayName, "role", replaces)
+		return "", missingPassage(cardName, "role", replaces)
+	}
+	return updated, nil
+}
+
+func applyPlainText(current, cardName, fieldName, replaces, text string) (string, error) {
+	if strings.TrimSpace(current) == "" {
+		return "", fmt.Errorf("the card of %s has no %s", cardName, fieldName)
+	}
+	if replaces == "" {
+		return "", fmt.Errorf("names no passage of %s's %s", cardName, fieldName)
+	}
+	if !strings.Contains(current, replaces) {
+		return "", missingPassage(cardName, fieldName, replaces)
+	}
+	return strings.TrimSpace(strings.Replace(current, replaces, text, 1)), nil
+}
+
+func applyRelationshipText(current string, hasLine bool, cardName, partnerLabel, replaces, text string) (string, bool, error) {
+	if replaces == "" {
+		if hasLine {
+			return "", false, fmt.Errorf("adds a line toward %s, but %s's card has one: name the passage it replaces", partnerLabel, cardName)
+		}
+		added := strings.TrimSpace(text)
+		if added == "" {
+			return "", false, fmt.Errorf("adds an empty relationship line")
+		}
+		return added, true, nil
+	}
+	if !hasLine {
+		return "", false, fmt.Errorf("%s's card has no line toward %s", cardName, partnerLabel)
+	}
+	if !strings.Contains(current, replaces) {
+		return "", false, fmt.Errorf("the passage is not in %s's line toward %s: %q", cardName, partnerLabel, previewText(replaces))
+	}
+	updated := strings.TrimSpace(strings.Replace(current, replaces, text, 1))
+	if updated == "" {
+		return "", false, nil
+	}
+	return updated, true, nil
+}
+
+func applyRole(card *editableCard, replaces, text string) error {
+	updated, err := applyRoleText(card.sheet.Description, card.displayName, replaces, text)
+	if err != nil {
+		return err
 	}
 	card.sheet.Description = updated
 	return nil
 }
 
 func applyPlainField(value *string, cardName, fieldName, replaces, text string) error {
-	if strings.TrimSpace(*value) == "" {
-		return fmt.Errorf("the card of %s has no %s", cardName, fieldName)
+	updated, err := applyPlainText(*value, cardName, fieldName, replaces, text)
+	if err != nil {
+		return err
 	}
-	if replaces == "" {
-		return fmt.Errorf("names no passage of %s's %s", cardName, fieldName)
-	}
-	if !strings.Contains(*value, replaces) {
-		return missingPassage(cardName, fieldName, replaces)
-	}
-	*value = strings.TrimSpace(strings.Replace(*value, replaces, text, 1))
+	*value = updated
 	return nil
 }
 
@@ -388,30 +404,24 @@ func applyRelationship(card *editableCard, with cardTarget, partnerLabel, stored
 			break
 		}
 	}
-	if replaces == "" {
-		if existing >= 0 {
-			return fmt.Errorf("adds a line toward %s, but %s's card has one: name the passage it replaces", partnerLabel, card.displayName)
-		}
-		added := strings.TrimSpace(text)
-		if added == "" {
-			return fmt.Errorf("adds an empty relationship line")
-		}
+	current := ""
+	hasLine := existing >= 0
+	if hasLine {
+		current = card.sheet.Relationships[existing].Static
+	}
+	updated, keep, err := applyRelationshipText(current, hasLine, card.displayName, partnerLabel, replaces, text)
+	if err != nil {
+		return err
+	}
+	if !hasLine {
 		card.sheet.Relationships = append(card.sheet.Relationships, world.Relationship{
 			With:   ident.CharacterID(storedWith),
-			Static: added,
+			Static: updated,
 		})
 		card.relTargets = append(card.relTargets, with)
 		return nil
 	}
-	if existing < 0 {
-		return fmt.Errorf("%s's card has no line toward %s", card.displayName, partnerLabel)
-	}
-	before := card.sheet.Relationships[existing].Static
-	if !strings.Contains(before, replaces) {
-		return fmt.Errorf("the passage is not in %s's line toward %s: %q", card.displayName, partnerLabel, previewText(replaces))
-	}
-	updated := strings.TrimSpace(strings.Replace(before, replaces, text, 1))
-	if updated == "" {
+	if !keep {
 		card.sheet.Relationships = slices.Delete(card.sheet.Relationships, existing, existing+1)
 		card.relTargets = slices.Delete(card.relTargets, existing, existing+1)
 		return nil

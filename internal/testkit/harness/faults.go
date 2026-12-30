@@ -13,9 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// Faults makes a Store or GameTx method fail or pause. Method names match ports.Store and
-// ports.GameTx. GameTx.Story has a name of its own, "TxStory", so a fault on "Story" leaves
-// the reads inside a write transaction alone.
+// Method names match Store/GameTx, except GameTx.Story uses "TxStory" so "Story" faults spare transactions.
 type Faults struct {
 	mu           sync.Mutex
 	errs         map[string]error
@@ -40,7 +38,7 @@ func (p *Pause) Entered() <-chan struct{} { return p.entered }
 
 func (p *Pause) Release() { close(p.release) }
 
-// Holds the next call of the method until Release; later calls pass.
+// Single-shot: pauses only the next call until Release.
 func (f *Faults) PauseNext(method string) *Pause {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -52,7 +50,6 @@ func (f *Faults) PauseNext(method string) *Pause {
 	return p
 }
 
-// Fail makes every later call answer err.
 func (f *Faults) Fail(method string, err error) { f.FailAfter(method, 0, err) }
 
 func (f *Faults) FailAfter(method string, n int, err error) {
@@ -189,7 +186,40 @@ func (s faultyStore) Story(ctx context.Context, id ident.GameID) ([]story.Messag
 	if err := s.f.check("Story"); err != nil {
 		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
 	}
+	if err := s.f.check("FullStory"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
 	return s.Store.Story(ctx, id)
+}
+
+func (s faultyStore) StoryWindow(ctx context.Context, id ident.GameID, query ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	if err := s.f.check("Story"); err != nil {
+		return ports.StoryWindow{}, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	if err := s.f.check("StoryWindow"); err != nil {
+		return ports.StoryWindow{}, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return s.Store.StoryWindow(ctx, id, query)
+}
+
+func (s faultyStore) StoryOutline(ctx context.Context, id ident.GameID) ([]story.OutlineRow, error) {
+	if err := s.f.check("Story"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	if err := s.f.check("StoryOutline"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return s.Store.StoryOutline(ctx, id)
+}
+
+func (s faultyStore) ActiveSwipeStates(ctx context.Context, id ident.GameID) ([]story.SwipeState, error) {
+	if err := s.f.check("Story"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	if err := s.f.check("ActiveSwipeStates"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return s.Store.ActiveSwipeStates(ctx, id)
 }
 
 func (s faultyStore) Dock(ctx context.Context, id ident.GameID) (story.Dock, error) {
@@ -218,6 +248,20 @@ func (s faultyStore) CardChanges(ctx context.Context, id ident.GameID) ([]story.
 		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
 	}
 	return s.Store.CardChanges(ctx, id)
+}
+
+func (s faultyStore) HistoryCuts(ctx context.Context, id ident.GameID) ([]story.HistoryCutRecord, error) {
+	if err := s.f.check("HistoryCuts"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return s.Store.HistoryCuts(ctx, id)
+}
+
+func (s faultyStore) PlayerChanges(ctx context.Context, id ident.GameID) ([]story.PlayerChange, error) {
+	if err := s.f.check("PlayerChanges"); err != nil {
+		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
+	}
+	return s.Store.PlayerChanges(ctx, id)
 }
 
 func (s faultyStore) CreateGame(ctx context.Context, g story.NewGame) (ident.GameID, error) {
@@ -370,6 +414,48 @@ func (t faultyTx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes
 		return nil, err
 	}
 	return t.GameTx.SaveCardChanges(msgID, swipeIndex, changes)
+}
+
+func (t faultyTx) SaveHistoryCuts(msgID ident.MessageID, swipeIndex int, cuts []story.NewHistoryCutRecord) ([]ident.HistoryCutID, error) {
+	if err := t.f.check("SaveHistoryCuts"); err != nil {
+		return nil, err
+	}
+	return t.GameTx.SaveHistoryCuts(msgID, swipeIndex, cuts)
+}
+
+func (t faultyTx) HistoryCuts() ([]story.HistoryCutRecord, error) {
+	if err := t.f.check("TxHistoryCuts"); err != nil {
+		return nil, err
+	}
+	return t.GameTx.HistoryCuts()
+}
+
+func (t faultyTx) CardChanges() ([]story.CardChange, error) {
+	if err := t.f.check("TxCardChanges"); err != nil {
+		return nil, err
+	}
+	return t.GameTx.CardChanges()
+}
+
+func (t faultyTx) PlayerChanges() ([]story.PlayerChange, error) {
+	if err := t.f.check("TxPlayerChanges"); err != nil {
+		return nil, err
+	}
+	return t.GameTx.PlayerChanges()
+}
+
+func (t faultyTx) SetCardChangeUndone(id ident.CardChangeID, undone bool) error {
+	if err := t.f.check("SetCardChangeUndone"); err != nil {
+		return err
+	}
+	return t.GameTx.SetCardChangeUndone(id, undone)
+}
+
+func (t faultyTx) SavePlayerChanges(changes ...story.NewPlayerChange) error {
+	if err := t.f.check("SavePlayerChanges"); err != nil {
+		return err
+	}
+	return t.GameTx.SavePlayerChanges(changes...)
 }
 
 func (t faultyTx) UpdateGameSettings(displayName string, s story.GameSettings) error {

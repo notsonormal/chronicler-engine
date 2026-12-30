@@ -100,7 +100,7 @@ func TestWhileMemoryWriterBeforeNarratorRunsStopReplacesSendAndLocksMoreActions(
 }
 
 // [docs/specs/dashboard.md] SCENARIO: 18
-func TestWhileStoryMemoryWriterRunsTheStoryLogEndsWithStoryMemoryLine(t *testing.T) {
+func TestWhileStoryMemoryWriterRunsStatusShowsMemoryWithoutStoryMemoryLine(t *testing.T) {
 	t.Parallel()
 	r := newDashRig(t)
 	r.memory.mu.Lock()
@@ -110,14 +110,16 @@ func TestWhileStoryMemoryWriterRunsTheStoryLogEndsWithStoryMemoryLine(t *testing
 	r.act("look")
 	<-hMem.started
 
+	if st := r.screen("status-display"); !strings.Contains(st, "Writing the story memory…") {
+		t.Fatalf("status-display missing memory label: %s", st)
+	}
 	log := r.screen("story-log")
-	if !strings.Contains(log, `class="story-memory-line"`) || !strings.Contains(log, "Writing the story memory…") {
-		t.Fatalf("missing story memory line: %s", log)
+	if strings.Contains(log, "story-memory-line") || strings.Contains(log, "Writing the story memory…") {
+		t.Fatalf("story-log must not duplicate memory line: %s", log)
 	}
 	pendingIdx := strings.LastIndex(log, `data-pending="input"`)
-	memIdx := strings.LastIndex(log, `class="story-memory-line"`)
-	if pendingIdx < 0 || memIdx < pendingIdx || !strings.Contains(log[pendingIdx:memIdx], "look") {
-		t.Fatalf("story memory line must sit below pending row: %s", log)
+	if pendingIdx < 0 || !strings.Contains(log[pendingIdx:], "look") {
+		t.Fatalf("story-log missing pending input row: %s", log)
 	}
 
 	r.stop()
@@ -232,7 +234,7 @@ func TestFailedSecondJobDuringTailSurfacesFailureImmediately(t *testing.T) {
 	if !strings.Contains(got, `data-status="failed"`) {
 		t.Fatalf("status-display should show failed: %s", got)
 	}
-	sendPart, _, _ := strings.Cut(got, `<template data-part="story-log">`)
+	sendPart, _, _ := strings.Cut(got, `<template data-part="story-log"`)
 	_, sendPart, _ = strings.Cut(sendPart, `<template data-part="send-control">`)
 	if !strings.Contains(sendPart, `id="submit-btn"`) || !strings.Contains(sendPart, `id="stop-btn"`) || strings.Contains(sendPart, " disabled>") {
 		t.Fatalf("send-control should keep enabled submit beside stop: %s", sendPart)
@@ -416,7 +418,6 @@ func TestStopAtEachModelCallLeavesTheRecordsOfTheStepReached(t *testing.T) {
 		t.Parallel()
 		r := newDashRig(t, oneShotTriggerSeed)
 		h := r.model.hold(jobspec.RoleNarrator)
-		// First narrator call is the Action's Narration; hold the second narrator call (the event).
 		r.model.mu.Lock()
 		r.model.holds[jobspec.RoleNarrator] = []*callHold{newHold(), h}
 		r.model.mu.Unlock()
@@ -509,7 +510,7 @@ func TestStopAtEachModelCallLeavesTheRecordsOfTheStepReached(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			draftID, err = tx.StoreDraft(lastID, reqID, "Brief draft.")
+			draftID, err = tx.StoreDraft(lastID, reqID, "Brief draft.", nil)
 			return err
 		}); err != nil {
 			t.Fatal(err)

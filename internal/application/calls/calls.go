@@ -68,6 +68,7 @@ type Call struct {
 	Job         uint64
 	Connection  settings.Connection
 	Messages    []ports.Message
+	Parts       []prompt.Part
 	MaxTokens   int
 	Temperature *float64
 	TopP        *float64
@@ -143,7 +144,7 @@ func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) erro
 		r.logCallFailure(c, c.Connection.ProviderLabel(), c.Connection.Model, err, 0)
 		return Answer{}, err
 	}
-	messages := prompt.RemoveImages(c.Messages)
+	messages, cleanParts := prompt.RemoveImagesWithParts(c.Messages, c.Parts)
 	timeout := time.Duration(c.Connection.ResolveCallTimeoutSecs()) * time.Second
 	started := r.clock.Now()
 
@@ -179,8 +180,10 @@ func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) erro
 		Model:          firstNonEmpty(reply.Model, c.Connection.Model),
 		RawRequest:     []byte(reply.RawRequest), RawResponse: []byte(reply.RawResponse),
 		At: finished, DurationMS: durationMS,
+		SingleUserMessage: c.Connection.SingleUserMessage,
 	}
 	if attemptErr == nil {
+		row.PromptParts = buildPromptPartSpans(messages, cleanParts, c.Connection.SingleUserMessage, row.RawRequest)
 		row.ParsedText = answer.Text
 		if c.Annotate != nil {
 			c.Annotate(answer, &row)
@@ -202,6 +205,7 @@ func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) erro
 			row.RawResponse = []byte(modelErr.RawResponse)
 		}
 	}
+	row.PromptParts = buildPromptPartSpans(messages, cleanParts, c.Connection.SingleUserMessage, row.RawRequest)
 	row.Error = "LLM Error: " + attemptErr.Error()
 	r.record(ctx, c, row, attemptErr)
 	if ctx.Err() == nil {
@@ -332,4 +336,45 @@ func firstNonEmpty(a, b string) string {
 		return a
 	}
 	return b
+}
+
+func buildPromptPartSpans(cleanMsgs []ports.Message, cleanParts []prompt.Part, singleUser bool, rawRequest []byte) []story.PromptPartSpan {
+	if len(cleanParts) == 0 {
+		return nil
+	}
+	skipEmptySystem := false
+	if !singleUser && len(cleanMsgs) > 0 && cleanMsgs[0].Role == ports.RoleSystem && cleanMsgs[0].Text == "" {
+		if len(rawRequest) > 0 {
+			if sent := SentParts(rawRequest); len(sent) == len(cleanMsgs)-1 {
+				skipEmptySystem = true
+			}
+		} else {
+			skipEmptySystem = true
+		}
+	}
+	sentIdx := make([]int, len(cleanMsgs))
+	next := 0
+	for i := range cleanMsgs {
+		if i == 0 && skipEmptySystem {
+			sentIdx[i] = -1
+			continue
+		}
+		sentIdx[i] = next
+		next++
+	}
+	spans := make([]story.PromptPartSpan, 0, len(cleanParts))
+	for _, p := range cleanParts {
+		if p.Message < 0 || p.Message >= len(sentIdx) || sentIdx[p.Message] < 0 {
+			continue
+		}
+		spans = append(spans, story.PromptPartSpan{
+			Kind:         string(p.Kind),
+			Item:         p.Item,
+			Name:         p.Name,
+			MessageIndex: sentIdx[p.Message],
+			Length:       len(p.Text),
+			Tokens:       prompt.EstimateTokens(p.Text),
+		})
+	}
+	return spans
 }

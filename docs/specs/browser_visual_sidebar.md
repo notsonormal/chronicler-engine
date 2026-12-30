@@ -2,7 +2,7 @@
 
 Endpoint: browser DOM.
 
-The sidebar is the `visual-sidebar` part. Its box shows the Map tab first, and the Picture tab when the Room has an image or the World has a default Room image.
+The sidebar is the `visual-sidebar` part. Its box shows the Map tab first, and the Picture tab when the Room has an image or the World has a default Room image. Below the box sit the clickable portraits of present Characters (`#sidebar-portrait-<id>`), each opening the read-only Character preview (`GET /fragment/game/characters/:id/view`) in `#edit-dialog`; there is no `#sidebar-characters-btn` button.
 
 #### Scenario 1: The box opens on the Map tab and switches to the Picture tab
 

@@ -22,6 +22,20 @@ import (
 
 func ageSchema(t *testing.T, raw *sql.DB, version int) {
 	t.Helper()
+	if version < 19 {
+		execAll(t, raw,
+			"ALTER TABLE llm_messages DROP COLUMN prompt_parts",
+			"ALTER TABLE llm_messages DROP COLUMN single_user_message",
+			"ALTER TABLE swipes DROP COLUMN llm_message_id",
+			"ALTER TABLE swipes DROP COLUMN edited",
+			"ALTER TABLE rewrite_drafts DROP COLUMN llm_message_id")
+	}
+	if version < 18 {
+		execAll(t, raw, "DROP TABLE history_cuts")
+	}
+	if version < 17 {
+		execAll(t, raw, "DROP TABLE player_changes")
+	}
 	if version < 16 {
 		execAll(t, raw, "ALTER TABLE settings DROP COLUMN stop_storing_prompts")
 	}

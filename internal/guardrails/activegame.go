@@ -125,6 +125,10 @@ func (p *product) resolveActiveRule(rule ActiveReadRule) (activeRuleSpec, bool) 
 		}
 		if iface, isIface := tn.Type().Underlying().(*types.Interface); isIface {
 			iface.Complete()
+			obj, _, _ := types.LookupFieldOrMethod(iface, false, pkg, rule.Method)
+			if _, ok := obj.(*types.Func); !ok {
+				return activeRuleSpec{}, false
+			}
 			return activeRuleSpec{rule: rule, iface: iface}, true
 		}
 		obj, _, _ := types.LookupFieldOrMethod(tn.Type(), true, pkg, rule.Method)

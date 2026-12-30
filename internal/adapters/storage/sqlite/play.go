@@ -23,7 +23,8 @@ type playStore struct {
 func newPlayStore(db *database, cat *catalogStore) *playStore { return &playStore{db: db, cat: cat} }
 
 func (p *playStore) Update(ctx context.Context, gameID ident.GameID, fn func(ports.GameTx) error) error {
-	return p.db.write(ctx, func(q queryer) (bool, error) {
+	var storyMutated bool
+	changed, err := p.db.run(ctx, func(q queryer) (bool, error) {
 		if _, err := loadGame(ctx, q, gameID); err != nil {
 			return false, err
 		}
@@ -31,8 +32,14 @@ func (p *playStore) Update(ctx context.Context, gameID ident.GameID, fn func(por
 		if err := fn(t); err != nil {
 			return false, err
 		}
+		storyMutated = t.storyMutated
 		return t.mutated, nil
 	})
+	if err != nil {
+		return err
+	}
+	p.db.notify(changed, storyMutated)
+	return nil
 }
 
 func activeID(ctx context.Context, q queryer) (ident.GameID, bool, error) {
@@ -209,7 +216,7 @@ func (p *playStore) CreateGame(ctx context.Context, g story.NewGame) (ident.Game
 		return 0, bad("game name and display name must not be empty")
 	}
 	var id ident.GameID
-	err := p.db.write(ctx, func(q queryer) (bool, error) {
+	err := p.db.writeStory(ctx, func(q queryer) (bool, error) {
 		w, err := p.cat.worldQ(ctx, q, g.WorldKey)
 		if err != nil {
 			return false, err
@@ -240,7 +247,7 @@ func (p *playStore) ResetGame(ctx context.Context, id ident.GameID, newName stri
 		return 0, bad("new game name must not be empty")
 	}
 	var nid ident.GameID
-	err := p.db.write(ctx, func(q queryer) (bool, error) {
+	err := p.db.writeStory(ctx, func(q queryer) (bool, error) {
 		old, err := loadGame(ctx, q, id)
 		if err != nil {
 			return false, err
@@ -275,6 +282,11 @@ func (p *playStore) ResetGame(ctx context.Context, id ident.GameID, newName stri
 				return false, err
 			}
 		}
+		if _, err := q.ExecContext(ctx, `INSERT INTO player_changes(game_id,target_kind,target_id,field,partner_kind,partner_id,use_world,new_text,world_text,created_at)
+SELECT ?,target_kind,target_id,field,partner_kind,partner_id,use_world,new_text,world_text,created_at
+FROM player_changes WHERE game_id=? ORDER BY id`, nid, id); err != nil {
+			return false, err
+		}
 		if _, err := q.ExecContext(ctx, "UPDATE llm_messages SET game_id=? WHERE game_id=?", nid, id); err != nil {
 			return false, err
 		}
@@ -290,7 +302,7 @@ func (p *playStore) ResetGame(ctx context.Context, id ident.GameID, newName stri
 }
 
 func (p *playStore) DeleteGame(ctx context.Context, id ident.GameID) error {
-	return p.db.write(ctx, func(q queryer) (bool, error) {
+	return p.db.writeStory(ctx, func(q queryer) (bool, error) {
 		ok, err := exists(ctx, q, "SELECT 1 FROM games WHERE id=?", id)
 		if err != nil || !ok {
 			return false, err
@@ -320,6 +332,18 @@ func (p *playStore) Story(ctx context.Context, id ident.GameID) ([]story.Message
 	return gameView(ctx, p, id, func(q queryer) ([]story.Message, error) { return loadStory(ctx, q, id) })
 }
 
+func (p *playStore) StoryWindow(ctx context.Context, id ident.GameID, query ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	return gameView(ctx, p, id, func(q queryer) (ports.StoryWindow, error) { return loadStoryWindow(ctx, q, id, query) })
+}
+
+func (p *playStore) StoryOutline(ctx context.Context, id ident.GameID) ([]story.OutlineRow, error) {
+	return gameView(ctx, p, id, func(q queryer) ([]story.OutlineRow, error) { return loadStoryOutline(ctx, q, id) })
+}
+
+func (p *playStore) ActiveSwipeStates(ctx context.Context, id ident.GameID) ([]story.SwipeState, error) {
+	return gameView(ctx, p, id, func(q queryer) ([]story.SwipeState, error) { return loadActiveSwipeStates(ctx, q, id) })
+}
+
 func (p *playStore) Dock(ctx context.Context, id ident.GameID) (story.Dock, error) {
 	return gameView(ctx, p, id, func(q queryer) (story.Dock, error) { return loadDock(ctx, q, id) })
 }
@@ -334,4 +358,12 @@ func (p *playStore) MemoryEntries(ctx context.Context, id ident.GameID) ([]story
 
 func (p *playStore) CardChanges(ctx context.Context, id ident.GameID) ([]story.CardChange, error) {
 	return gameView(ctx, p, id, func(q queryer) ([]story.CardChange, error) { return loadCards(ctx, q, id, true) })
+}
+
+func (p *playStore) HistoryCuts(ctx context.Context, id ident.GameID) ([]story.HistoryCutRecord, error) {
+	return gameView(ctx, p, id, func(q queryer) ([]story.HistoryCutRecord, error) { return loadHistoryCuts(ctx, q, id, true) })
+}
+
+func (p *playStore) PlayerChanges(ctx context.Context, id ident.GameID) ([]story.PlayerChange, error) {
+	return gameView(ctx, p, id, func(q queryer) ([]story.PlayerChange, error) { return loadPlayerChanges(ctx, q, id) })
 }

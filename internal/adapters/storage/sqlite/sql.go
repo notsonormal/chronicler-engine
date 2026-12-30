@@ -368,3 +368,79 @@ DROP TABLE rewrite_drafts_before_per_swipe;
 DROP TABLE rewrite_requests_before_per_swipe;
 DROP TABLE rewrite_chats;
 `
+
+const playerChangesAndUndoneSQL = `
+DROP INDEX card_changes_owner;
+DROP INDEX card_changes_game;
+ALTER TABLE card_changes RENAME TO card_changes_before;
+CREATE TABLE card_changes (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id            INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    owning_message_id  INTEGER NOT NULL,
+    owning_swipe_index INTEGER NOT NULL,
+    origin             TEXT NOT NULL CHECK (origin = 'memory_writer'),
+    source_message_id  INTEGER NOT NULL,
+    target_kind        TEXT NOT NULL CHECK (target_kind IN ('character','persona')),
+    target_id          TEXT NOT NULL,
+    target_name        TEXT NOT NULL,
+    field              TEXT NOT NULL CHECK (field IN ('role','scenario','secrets','relationship')),
+    partner_kind       TEXT NOT NULL CHECK (partner_kind IN ('','character','persona')),
+    partner_id         TEXT NOT NULL,
+    partner_name       TEXT NOT NULL,
+    replaced_text      TEXT NOT NULL,
+    new_text           TEXT NOT NULL,
+    undone             INTEGER NOT NULL DEFAULT 0 CHECK (undone IN (0,1)),
+    created_at         TEXT NOT NULL,
+    FOREIGN KEY (owning_message_id, owning_swipe_index) REFERENCES swipes(message_id, idx) ON DELETE CASCADE
+);
+INSERT INTO card_changes(id,game_id,owning_message_id,owning_swipe_index,origin,source_message_id,target_kind,target_id,target_name,field,partner_kind,partner_id,partner_name,replaced_text,new_text,undone,created_at)
+SELECT id,game_id,owning_message_id,owning_swipe_index,origin,source_message_id,target_kind,target_id,target_name,field,partner_kind,partner_id,partner_name,replaced_text,new_text,0,created_at
+FROM card_changes_before WHERE origin = 'memory_writer' AND owning_message_id IS NOT NULL AND owning_swipe_index IS NOT NULL;
+DROP TABLE card_changes_before;
+CREATE INDEX card_changes_owner ON card_changes(owning_message_id, owning_swipe_index);
+CREATE INDEX card_changes_game ON card_changes(game_id, created_at, id);
+
+CREATE TABLE player_changes (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id      INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    target_kind  TEXT NOT NULL CHECK (target_kind IN ('character','persona')),
+    target_id    TEXT NOT NULL,
+    field        TEXT NOT NULL CHECK (field IN ('description','personality','scenario','example_dialogue','secrets','relationship')),
+    partner_kind TEXT NOT NULL CHECK (partner_kind IN ('','character','persona')),
+    partner_id   TEXT NOT NULL,
+    use_world    INTEGER NOT NULL DEFAULT 0 CHECK (use_world IN (0,1)),
+    new_text     TEXT NOT NULL,
+    world_text   TEXT NOT NULL,
+    created_at   TEXT NOT NULL,
+    CHECK ((target_kind = 'persona' AND target_id = '') OR (target_kind = 'character' AND target_id <> '')),
+    CHECK ((field = 'relationship') = (partner_kind <> '')),
+    CHECK ((partner_kind = 'persona' AND partner_id = '') OR (partner_kind = 'character' AND partner_id <> '') OR (partner_kind = '' AND partner_id = '')),
+    UNIQUE (game_id, target_kind, target_id, field, partner_kind, partner_id)
+);
+CREATE INDEX player_changes_game ON player_changes(game_id, created_at, id);
+`
+
+const historyCutsSQL = `
+CREATE TABLE history_cuts (
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id               INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    owning_message_id     INTEGER NOT NULL,
+    owning_swipe_index    INTEGER NOT NULL,
+    first_left_message_id INTEGER NOT NULL,
+    last_left_message_id  INTEGER NOT NULL,
+    dropped_lore_ids      TEXT NOT NULL CHECK (json_valid(dropped_lore_ids)),
+    dropped_character_ids TEXT NOT NULL CHECK (json_valid(dropped_character_ids)),
+    created_at            TEXT NOT NULL,
+    FOREIGN KEY (owning_message_id, owning_swipe_index) REFERENCES swipes(message_id, idx) ON DELETE CASCADE
+);
+CREATE INDEX history_cuts_owner ON history_cuts(owning_message_id, owning_swipe_index, id);
+CREATE INDEX history_cuts_game ON history_cuts(game_id, id);
+`
+
+const promptPartsAndSwipeLinksSQL = `
+ALTER TABLE llm_messages ADD COLUMN prompt_parts TEXT CHECK (prompt_parts IS NULL OR json_valid(prompt_parts));
+ALTER TABLE llm_messages ADD COLUMN single_user_message INTEGER NOT NULL DEFAULT 0 CHECK (single_user_message IN (0,1));
+ALTER TABLE swipes ADD COLUMN llm_message_id INTEGER;
+ALTER TABLE swipes ADD COLUMN edited INTEGER NOT NULL DEFAULT 0 CHECK (edited IN (0,1));
+ALTER TABLE rewrite_drafts ADD COLUMN llm_message_id INTEGER;
+`

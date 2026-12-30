@@ -119,6 +119,7 @@ function clearEditState() {
       entry.removeAttribute("data-draft-game");
     });
   editState = null;
+  if (typeof clearStoryToken === "function") clearStoryToken();
   forgetScreenStamp();
   askNow();
 }
@@ -201,9 +202,41 @@ function onMessageDeleted(event) {
 
 const STORY_LOG_BOTTOM_SLACK_PX = 8;
 let storyLogSwapStart = null;
+let storyLogPrependAnchor = null;
 let storyLogPinnedToBottom = false;
 let storyLogLastFollowPosition = null;
 let storyLogLastScrollTop = null;
+
+function topVisibleStoryEntry(log) {
+  const logRect = log.getBoundingClientRect();
+  const entries = log.querySelectorAll(".log-entry[data-id]");
+  if (!entries.length) return null;
+  for (const entry of entries) {
+    const rect = entry.getBoundingClientRect();
+    if (rect.bottom > logRect.top && rect.top < logRect.bottom) {
+      return { id: entry.dataset.id, offset: rect.top - logRect.top };
+    }
+  }
+  const first = entries[0];
+  return { id: first.dataset.id, offset: first.getBoundingClientRect().top - logRect.top };
+}
+
+document.addEventListener("click", function (event) {
+  const btn = event.target.closest("#story-log .load-earlier-btn");
+  if (!btn) return;
+  const earlierFrom = btn.dataset.earlierFrom;
+  if (!earlierFrom) return;
+  const log = storyLogRoot();
+  const anchor = log ? topVisibleStoryEntry(log) : null;
+  storyLogPrependAnchor = anchor
+    ? { id: anchor.id, offset: anchor.offset, targetFrom: earlierFrom }
+    : { id: null, offset: 0, targetFrom: earlierFrom };
+  setStoryLogPinnedToBottom(false);
+  screenRoot.dataset.storyFrom = earlierFrom;
+  if (typeof clearStoryToken === "function") clearStoryToken();
+  forgetScreenStamp();
+  askNow();
+});
 
 // CSS reads data-pinned-to-bottom on the root (the unmorphed scroll container) to toggle overflow-anchor.
 function setStoryLogPinnedToBottom(pinned) {
@@ -311,9 +344,20 @@ document.addEventListener("error", followStoryLogBottomWhenAnImageSettles, true)
 document.addEventListener("screen:beforemorph", function (evt) {
   const log = storyLogRoot();
   if (!log || !evt.detail.parts.includes("story-log")) return;
+  if (evt.detail.activeGameChanged) {
+    storyLogPrependAnchor = null;
+  }
+  const isPrepending =
+    !!storyLogPrependAnchor &&
+    screenRoot.dataset.storyFrom === storyLogPrependAnchor.targetFrom;
   storyLogSwapStart = {
-    wasPinned: storyLogPinned(log),
+    wasPinned: isPrepending ? false : storyLogPinned(log),
+    prependAnchor: isPrepending ? storyLogPrependAnchor : null,
   };
+  if (isPrepending) {
+    storyLogPrependAnchor = null;
+    setStoryLogPinnedToBottom(false);
+  }
   storyLogLastScrollTop = log.scrollTop;
 });
 
@@ -322,6 +366,19 @@ document.addEventListener("screen:loaded", function (evt) {
   storyLogSwapStart = null;
   const log = storyLogRoot();
   if (!start || !log || !evt.detail.parts.includes("story-log")) return;
+  if (start.prependAnchor) {
+    const anchor = start.prependAnchor;
+    if (anchor.id) {
+      const entry = log.querySelector(`.log-entry[data-id="${CSS.escape(anchor.id)}"]`);
+      if (entry) {
+        const newOffset = entry.getBoundingClientRect().top - log.getBoundingClientRect().top;
+        log.scrollTop += newOffset - anchor.offset;
+      }
+    }
+    setStoryLogPinnedToBottom(false);
+    storyLogLastScrollTop = log.scrollTop;
+    return;
+  }
   if (editState !== null) {
     storyLogLastScrollTop = log.scrollTop;
     return;
@@ -339,6 +396,7 @@ document.addEventListener("screen:cleared", function () {
   setStoryLogPinnedToBottom(false);
   storyLogLastFollowPosition = null;
   storyLogSwapStart = null;
+  storyLogPrependAnchor = null;
   storyLogLastScrollTop = null;
   unlockEditing();
 });

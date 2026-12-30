@@ -43,3 +43,21 @@ func TestBumpsFromManyGoroutinesAreAllCounted(t *testing.T) {
 		t.Fatalf("got %d", ledger.Revision())
 	}
 }
+
+func TestStoryRevisionTracksSeparatelyFromMainRevision(t *testing.T) {
+	t.Parallel()
+	ledger := revision.New(nil)
+	srv, storyRev := ledger.StoryVersion()
+	if srv == "" || storyRev != 0 {
+		t.Fatalf("initial StoryVersion = (%q, %d)", srv, storyRev)
+	}
+	ledger.BumpData()
+	if _, got := ledger.StoryVersion(); ledger.Revision() != 1 || got != 0 {
+		t.Fatalf("BumpData moved StoryVersion: rev=%d story=%d", ledger.Revision(), got)
+	}
+	ledger.BumpStory()
+	srv2, storyRev2 := ledger.StoryVersion()
+	if ledger.Revision() != 1 || srv2 != srv || storyRev2 != 1 {
+		t.Fatalf("BumpStory: rev=%d StoryVersion=(%q, %d), want (%q, 1)", ledger.Revision(), srv2, storyRev2, srv)
+	}
+}

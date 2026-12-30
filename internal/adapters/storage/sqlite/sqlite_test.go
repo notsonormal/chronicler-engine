@@ -188,9 +188,17 @@ func TestSQLiteTargetedFixes(t *testing.T) {
 				_, e := tx.SaveCardChanges(msgID, 0, []story.NewCardChange{bc})
 				return e
 			}), errtext.ErrInvalidInput)
-			memstore.WantErr(t, "bad SaveManualCardChange", st.Update(ctx, gid, func(tx ports.GameTx) error {
-				_, e := tx.SaveManualCardChange(bc)
-				return e
+		}
+		badPlayers := []story.NewPlayerChange{
+			{TargetKind: "bogus", Field: story.FieldDescription},
+			{TargetKind: story.CardCharacter, TargetID: "", Field: story.FieldDescription},
+			{TargetKind: story.CardCharacter, TargetID: "a", Field: story.FieldRole},
+			{TargetKind: story.CardCharacter, TargetID: "a", Field: story.FieldRelationship, PartnerKind: "bogus"},
+			{TargetKind: story.CardPersona, Field: story.FieldSecrets, UseWorld: true, NewText: "x"},
+		}
+		for _, bp := range badPlayers {
+			memstore.WantErr(t, "bad SavePlayerChanges", st.Update(ctx, gid, func(tx ports.GameTx) error {
+				return tx.SavePlayerChanges(bp)
 			}), errtext.ErrInvalidInput)
 		}
 
@@ -198,9 +206,13 @@ func TestSQLiteTargetedFixes(t *testing.T) {
 		memstore.WantOK(t, "open raw sqlite", err)
 		t.Cleanup(func() { _ = raw.Close() })
 
-		if _, err := raw.ExecContext(ctx, `INSERT INTO card_changes(game_id,origin,source_message_id,target_kind,target_id,target_name,field,partner_kind,partner_id,partner_name,replaced_text,new_text,created_at)
-VALUES(?, 'bad', 0, 'character', 'a', '', 'role', '', '', '', '', '', '2026-01-01T00:00:00.000000000Z')`, gid); err == nil {
+		if _, err := raw.ExecContext(ctx, `INSERT INTO card_changes(game_id,owning_message_id,owning_swipe_index,origin,source_message_id,target_kind,target_id,target_name,field,partner_kind,partner_id,partner_name,replaced_text,new_text,undone,created_at)
+VALUES(?, ?, 0, 'bad', 0, 'character', 'a', '', 'role', '', '', '', '', '', 0, '2026-01-01T00:00:00.000000000Z')`, gid, msgID); err == nil {
 			t.Fatal("expected SQLite CHECK to reject invalid card_changes.origin")
+		}
+		if _, err := raw.ExecContext(ctx, `INSERT INTO player_changes(game_id,target_kind,target_id,field,partner_kind,partner_id,use_world,new_text,world_text,created_at)
+VALUES(?, 'character', 'a', 'role', '', '', 0, '', '', '2026-01-01T00:00:00.000000000Z')`, gid); err == nil {
+			t.Fatal("expected SQLite CHECK to reject invalid player_changes.field")
 		}
 		if _, err := raw.ExecContext(ctx, `INSERT INTO messages(game_id,kind,timestamp,active_swipe_index) VALUES(?, 'bogus', '2026-01-01T00:00:00.000000000Z', 0)`, gid); err == nil {
 			t.Fatal("expected SQLite CHECK to reject invalid messages.kind")

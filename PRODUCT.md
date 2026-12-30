@@ -32,7 +32,7 @@ Chronicler belongs to the same family as SillyTavern and Marinara Engine. The au
 
 ## Capabilities and Constraints
 
-- **Tabs:** Game, Settings, Prompt Presets, Worlds, Games and LLM Messages.
+- **Tabs:** Game, Context, Story history, Settings, Prompt Presets, Worlds, Games and LLM Messages.
 - **Game tab:** the story log, the Room box (Room map and Room picture) and the portraits of the Characters present. The Action input with slash commands (`/guide`, `/impersonate`, `/options`). Swipes, Retry, Options, Autoplay and the status of the Busy state.
 - **Rendering:** the server renders every part of the screen as an HTML fragment. The Go templates are in `internal/adapters/http/render/templates/`. HTMX loads the parts into a static shell (`assets/index.html`). The styles are plain CSS in `assets/`. No JavaScript framework. The rules of the shell are in `docs/reference/dashboard.md`.
 - **Terminology:** product copy uses the names in `CONTEXT.md` (Game, World, Persona, Character, Message, Swipe, Action, Autoplay run) and no competing word.
