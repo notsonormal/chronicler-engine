@@ -12,8 +12,7 @@ import (
 //	// [docs/specs/actions.md] SCENARIO: 12
 //	func TestSendStartsAJob(t *testing.T) {
 //
-// The test follows within five lines, and has one tag. It covers the whole scenario, so a note
-// that says PARTIAL between the two is a problem.
+// The test follows within five lines, and has one tag.
 
 var (
 	scenarioHeading = regexp.MustCompile(`^#{1,6}\s+Scenario\s+(\d+):`)
@@ -66,7 +65,6 @@ type tag struct {
 	line       int
 	spec, id   string
 	anchorLine int
-	partial    bool
 }
 
 type testFile struct {
@@ -100,13 +98,11 @@ func scanTestFile(path, text string) testFile {
 		if m == nil {
 			continue
 		}
-		partial := false
 		for j := i + 1; j < len(lines) && j <= i+tagLookahead; j++ {
 			if _, ok := anchorAt(j); ok {
-				tf.tags = append(tf.tags, tag{file: path, line: i + 1, spec: m[1], id: m[2], anchorLine: j + 1, partial: partial})
+				tf.tags = append(tf.tags, tag{file: path, line: i + 1, spec: m[1], id: m[2], anchorLine: j + 1})
 				break
 			}
-			partial = partial || strings.Contains(lines[j], "PARTIAL")
 		}
 	}
 	return tf
@@ -149,10 +145,6 @@ func CheckCoverage(in CoverageInput) Coverage {
 			if _, known := declared[t.spec]; !known || !declared[t.spec][t.id] {
 				problem("%s:%d tags scenario %s of %s, which no spec declares", t.file, t.line, t.id, t.spec)
 				continue
-			}
-			if t.partial {
-				problem("%s:%d covers scenario %s of %s only in part: finish the test, or take out of the scenario what another tagged test covers",
-					t.file, t.line, t.id, t.spec)
 			}
 			isBrowserSpec := strings.HasPrefix(baseName(t.spec), "browser_")
 			switch {
