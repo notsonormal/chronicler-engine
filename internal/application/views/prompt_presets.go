@@ -62,6 +62,7 @@ type PromptPresetEditForm struct {
 	OutputFormat              string
 	HasResponseLength         bool
 	ResponseLengthOptions     []ChoiceOption
+	ResponseLengthNote        string
 	NovelChecked              bool
 	InteractiveFictionChecked bool
 	NovelLabel                string
@@ -186,9 +187,11 @@ func BuildPromptPresetAddForm(kind preset.Type) PromptPresetAddForm {
 }
 
 func BuildPromptPresetEditForm(p preset.Preset) PromptPresetEditForm {
-	selected := p.ResponseLength
-	if selected == "" {
-		selected = preset.LengthFlexible
+	selected, note := responseLengthState(p)
+	system := p.Type == preset.System
+	var options []ChoiceOption
+	if system && note == "" {
+		options = responseLengthOptions(selected)
 	}
 	return PromptPresetEditForm{
 		ID:                        p.ID,
@@ -198,8 +201,9 @@ func BuildPromptPresetEditForm(p preset.Preset) PromptPresetEditForm {
 		Instructions:              p.Instructions,
 		WritingStyle:              p.WritingStyle,
 		OutputFormat:              p.OutputFormat,
-		HasResponseLength:         p.Type == preset.System,
-		ResponseLengthOptions:     responseLengthOptions(selected),
+		HasResponseLength:         system,
+		ResponseLengthOptions:     options,
+		ResponseLengthNote:        note,
 		NovelChecked:              p.Allows(world.ModeNovel),
 		InteractiveFictionChecked: p.Allows(world.ModeInteractiveFiction),
 		NovelLabel:                story.NarratorModeLabel(world.ModeNovel),
@@ -208,13 +212,13 @@ func BuildPromptPresetEditForm(p preset.Preset) PromptPresetEditForm {
 }
 
 func BuildPromptPresetViewForm(p preset.Preset) PromptPresetViewForm {
-	selected := p.ResponseLength
-	if selected == "" {
-		selected = preset.LengthFlexible
-	}
+	selected, note := responseLengthState(p)
 	var lengthLabel string
 	if p.Type == preset.System {
 		lengthLabel = selected.Label()
+		if note != "" {
+			lengthLabel = note
+		}
 	}
 	return PromptPresetViewForm{
 		Name:                p.Name,
@@ -234,6 +238,19 @@ func presetTitle(kind preset.Type) string {
 		}
 	}
 	return "System Prompt"
+}
+
+const responseLengthSetByText = "Set by the preset text"
+
+func responseLengthState(p preset.Preset) (preset.ResponseLength, string) {
+	selected := p.ResponseLength
+	if selected == "" {
+		selected = preset.LengthFlexible
+	}
+	if p.Type == preset.System && !p.UsesResponseLength() {
+		return selected, responseLengthSetByText
+	}
+	return selected, ""
 }
 
 func responseLengthOptions(selected preset.ResponseLength) []ChoiceOption {
@@ -270,7 +287,7 @@ func previewText(p preset.Preset) string {
 	return ""
 }
 
-// truncatedPreview trims trailing punctuation before the ellipsis so the cut does not look complete.
+// Trailing punctuation before the ellipsis would make a cut preview look complete.
 func truncatedPreview(text string) string {
 	const maxPreviewChars = 120
 	text = strings.TrimSpace(strings.ReplaceAll(text, "\n", " "))

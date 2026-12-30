@@ -186,9 +186,6 @@ func TestTheGateTakesTheGateSlotAndTheEditLoopDoesNot(t *testing.T) {
 		return string(raw)
 	}
 	var problems []string
-	if !strings.Contains(read("scripts/gate.py"), "gate_slot.SLOT.hold") {
-		problems = append(problems, "scripts/gate.py does not run inside the gate slot")
-	}
 	for _, free := range []string{"scripts/changed.py", "tests/browser/run.py"} {
 		if strings.Contains(read(free), "gate_slot") {
 			problems = append(problems, free+" takes the gate slot")

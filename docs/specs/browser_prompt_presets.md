@@ -7,7 +7,7 @@ Endpoint: browser DOM.
 #### Scenario 1: Duplicating, editing and saving a preset through its buttons
 
 ```gherkin
-Given a custom system preset exists that allows only Novel
+Given a custom system preset exists that allows only Novel and has "{{response_length}}" in its output format
 When the client opens the Prompt Presets tab
 And clicks the preset card's Duplicate button
 Then the panel loads with a copy named "<preset> (Copy)"

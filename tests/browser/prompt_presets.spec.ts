@@ -13,7 +13,6 @@ function presetCardByTitle(page: Page, title: string): Locator {
   });
 }
 
-// Real clicks: the Prompt Presets tab, and Edit and Save of a preset.
 // [docs/specs/browser_prompt_presets.md] SCENARIO: 1
 test("duplicating, editing and saving a preset through its buttons", needsRealClicks, async ({ page, launch }) => {
   const engine = await launch();
@@ -22,6 +21,7 @@ test("duplicating, editing and saving a preset through its buttons", needsRealCl
       name: "Novel Only Preset",
       preset_type: "system",
       instructions: "Seed instructions for the preset test.",
+      output_format: "Length: {{response_length}}",
       allowed_mode_novel: "true",
     },
   });
