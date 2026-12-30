@@ -14,10 +14,10 @@ An interactive fiction engine in Go: an HTTP server with an HTMX dashboard, LLM-
 
 ## Commands
 
-- `scripts/gate.py` checks a change while you work: format, lint and all Go tests. For a change that the browser shows, also run the test files that cover it: `python3 tests/browser/run.py <file>`.
-- `scripts/gate.py --merge` is the full gate. It adds the race detector, the random-case suites, trace validation and every browser test. A push to `main` is refused until it has passed on exactly the files you push.
+- `scripts/gate.py` checks a change while you work: format, lint and the Go tests without the race detector. For a change that the browser shows, also run the test files that cover it: `python3 tests/browser/run.py <file>`.
+- `scripts/gate.py --merge` is the full gate. It adds the race detector, the random-case suites, trace validation and every browser test. A push to `main` is refused until it has passed on a clean commit with exactly the files you push.
 - `scripts/gate.py --release` runs the merge gate with fresh runs and all browser tests on Chromium: run it before a release.
-- The normal gate does not build for Windows. After a change of a file that only Windows compiles (`*_windows.go`, or a build tag that names it), run `GOOS=windows CGO_ENABLED=0 go build ./...`.
+- Of the gates, only `--release` builds for Windows. After a change of a file that only Windows compiles (`*_windows.go`, or a build tag that names it), run `GOOS=windows CGO_ENABLED=0 go build ./...`.
 - `scripts/changed.py [go test flags]` tests packages changed against `HEAD` and their dependents without taking a slot. For one package, run `go test ./internal/<package>/...` and `golangci-lint run ./internal/<package>/...`.
 - `scripts/tla_verify.py` runs the fast TLA+ model checks and TLC trace tests (`--full` runs every exhaustive config). Run it only when editing `models/` or modelled Go rules, following the `verify-models` skill. For Go-only edits, the merge gate already runs trace validation.
 - Run browser tests only with `python3 tests/browser/run.py [playwright args]`, which acquires `scripts/browser_slot.py` (shared across checkouts on the same host).

@@ -45,7 +45,7 @@ Put a test in the fastest place where the fault can show:
 
 Test `cmd/chronicler` subcommands through in-process entry points (such as `runExport`) rather than spawning `go build` inside `go test`.
 
-Go-only edits that leave modelled rules unchanged need no model check of their own: the merge gate validates the traces. When a change alters modelled behaviour in `jobs`, `revision`, `games`, or their HTTP and observer boundaries, follow `.agents/skills/verify-models/SKILL.md` before committing.
+When a change alters modelled behaviour in `jobs`, `revision`, `games`, or their HTTP and observer boundaries, follow `.agents/skills/verify-models/SKILL.md` before committing.
 
 Never explain a test failure away as unrelated or flaky.
 
