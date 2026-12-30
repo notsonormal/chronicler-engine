@@ -2,21 +2,23 @@
 
 Write docs in Simplified Technical English: short sentences, active voice, and one idea per sentence.
 
-## The default is no doc
+## The code is the documentation
 
-The code is the documentation. The code, its tests, and the specs are the complete record. A fact that a reader can find in one place there needs no doc. Most changes need no edit in `docs/reference/` or `docs/explanation/`.
+The code, its tests, and the specs are the complete record. Most changes are complete with those three alone.
 
-For anything beyond a spec scenario, first make the code say it, with a better name, a type, or a test. Write a doc only for the bigger picture: an invariant or the reason behind a design that a reader cannot see in any one place in the code.
+- The code shows its own modules, types, fields, routes, settings, and steps.
+- The specs and the tests state the behaviour.
+- Git holds the history.
 
-Keep these out of `docs/reference/` and `docs/explanation/`:
+Make the code say more first, with a better name, a type, or a test. A doc earns its place when it gives the bigger picture: an invariant or the reason behind a design that a reader cannot see in any one place in the code. Give it one section for each such invariant or reason.
 
-- a list of modules, types, fields, functions, routes, or settings
-- a walk through how the code works
-- a section for each component, control, or step of a flow
-- a summary of a spec, a test, or another doc
-- the history of a change
+When you edit or review a doc in `docs/reference/` or `docs/explanation/`, cut first. Delete these, even when they are accurate:
 
-When you edit or review one of these docs, cut first. Delete each sentence that a reader can find in one place in the code, the tests, or the specs, even when it is accurate. Delete a doc that has nothing left.
+- each sentence that a reader can find in one place in the code, the tests, or the specs
+- each list of modules, types, fields, functions, routes, or settings
+- each walk through how the code works
+- each section that exists only because a component, control, or step of a flow exists
+- each doc that has nothing left
 
 ## Where a fact lives
 
@@ -38,7 +40,7 @@ A doc on another subject may restate a fact in one sentence when its reader need
 Test every `docs/reference/` sentence: it must stay true through the next fix, field rename, constant change, restyle, or copy edit in its area.
 Reference states the fact. Explanation gives only the reason and the tradeoff: the design chose X over Y because Z.
 
-When a change makes a sentence in `docs/reference/` or `docs/explanation/` false, delete the sentence. Rewrite it only if it still earns its place under "The default is no doc".
+When a change makes a sentence in `docs/reference/` or `docs/explanation/` false, delete the sentence. Rewrite it only if it still earns its place under "The code is the documentation".
 A doc that needs an edit for most changes in its area copies the code. Cut the part that copies.
 
 ## Seam names and mechanics leaks

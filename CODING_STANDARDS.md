@@ -50,7 +50,7 @@ Put a test in the fastest place where the fault can show:
 For the tests of `docs/specs/` scenarios:
 
 - When an HTTP answer and a real page can both show the behaviour, write the scenario in an HTTP spec and test it in `internal/scenarios`.
-- Keep `SCENARIO:` tags in `internal/scenarios` and `tests/browser`. Write one test per scenario, with subtests for its cases. A test without a tag names its behaviour in its function name.
+- Keep `SCENARIO:` tags in `internal/scenarios` and `tests/browser`. A scenario that needs a stored SQLite database has its tagged test in `internal/bootstrap`. Write one test per scenario, with subtests for its cases. A test without a tag names its behaviour in its function name.
 - In `internal/scenarios`, assert on the HTTP response, an application read, or the calls the mock model recorded; use storage only to seed or wait.
 - Add a new scenario only for a new client-observed rule; extend an existing scenario or test for another input to an existing rule.
 
