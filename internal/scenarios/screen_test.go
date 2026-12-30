@@ -299,11 +299,26 @@ var (
 // [docs/specs/screen.md] SCENARIO: 29
 func TestEachControlThatOpensDialogRendersUniqueID(t *testing.T) {
 	t.Parallel()
+	a := newFullApp(t)
+	parts := a.eachPart()
+	checkOpenerIDs(t, parts)
+	for _, part := range []string{"settings", "prompt-presets", "worlds", "games", "llm-messages"} {
+		if !dialogOpenerTagRe.MatchString(parts[part]) {
+			t.Errorf("the part %s opens no dialog", part)
+		}
+	}
+	for selection, html := range a.eachWorldsSelection() {
+		parts["worlds"] = html
+		t.Run(selection, func(t *testing.T) { checkOpenerIDs(t, parts) })
+	}
+}
+
+// Checks the parts of one page together, because an id is unique in the whole page.
+func checkOpenerIDs(t *testing.T, parts map[string]string) {
+	t.Helper()
 	seen := map[string]string{}
-	openers := map[string]int{}
-	for part, html := range newFullApp(t).eachPart() {
+	for part, html := range parts {
 		for _, tag := range dialogOpenerTagRe.FindAllString(html, -1) {
-			openers[part]++
 			m := htmlAttrIDRe.FindStringSubmatch(tag)
 			if m == nil || m[1] == "" {
 				t.Errorf("part %s opener lacks id: %s", part, tag)
@@ -313,11 +328,6 @@ func TestEachControlThatOpensDialogRendersUniqueID(t *testing.T) {
 				t.Errorf("duplicate opener id %q in %s and %s", m[1], prev, part)
 			}
 			seen[m[1]] = part
-		}
-	}
-	for _, part := range []string{"settings", "prompt-presets", "worlds", "games", "llm-messages"} {
-		if openers[part] == 0 {
-			t.Errorf("the part %s opens no dialog", part)
 		}
 	}
 }

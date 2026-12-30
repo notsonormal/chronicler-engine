@@ -1,6 +1,7 @@
 package scenarios_test
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -13,6 +14,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
@@ -53,6 +55,20 @@ func newFullApp(t *testing.T) fullApp {
 			a.preset = p.ID
 		}
 	}
+	spare := world.CardSheet{Name: "Cara", Description: "A guard."}
+	if err := errors.Join(
+		a.Store.SaveCharacter(t.Context(), world.Character{WorldKey: "spare", ID: "cara", CardSheet: spare}),
+		a.Store.SavePersona(t.Context(), world.Persona{WorldKey: "spare", Key: "dora", CardSheet: spare}),
+		a.Store.SavePersona(t.Context(), world.Persona{Key: "free", CardSheet: spare}),
+		a.Store.SaveTriggers(t.Context(), "spare", []world.Trigger{{
+			Key: "omen", CharacterID: "cara",
+			Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 1},
+			Narration:   &world.TriggerNarration{Name: "Omen", Direction: "The bell rings."},
+		}}),
+	); err != nil {
+		t.Fatal(err)
+	}
+	enableRoomChange(t, a.App)
 	a.Model.Queue("narration", mock.Reply{Text: "You look."})
 	a.Run("look")
 	appendMessageWithEvent(t, a.App, story.MessageImpersonateInput, "I listen.",
@@ -80,8 +96,31 @@ func (a fullApp) eachPart() map[string]string {
 
 var (
 	dialogOpenerTagRe = regexp.MustCompile(`<[^>]*hx-target="#edit-dialog-body"[^>]*>`)
+	worldsSelectionRe = regexp.MustCompile(`data-worlds-sel="([^"]*)"`)
 	hxGetRe           = regexp.MustCompile(`hx-get="([^"]*)"`)
 )
+
+// eachWorldsSelection gives the HTML of the Worlds part for each item that the player can select in it.
+func (a fullApp) eachWorldsSelection() map[string]string {
+	a.T.Helper()
+	views := map[string]string{}
+	var visit func(html string)
+	visit = func(html string) {
+		for _, m := range worldsSelectionRe.FindAllStringSubmatch(html, -1) {
+			if _, seen := views[m[1]]; seen {
+				continue
+			}
+			rec := a.Get("/screen?parts=worlds&worlds_selection=" + url.QueryEscape(m[1]))
+			if rec.Code != 200 {
+				a.T.Fatalf("Worlds selection %s = %d %s", m[1], rec.Code, rec.Body)
+			}
+			views[m[1]] = rec.Body.String()
+			visit(views[m[1]])
+		}
+	}
+	visit(a.Get("/screen?parts=worlds").Body.String())
+	return views
+}
 
 // eachDialog gives the HTML of every dialog that a part opens, or that such a dialog opens, by URL.
 func (a fullApp) eachDialog() map[string]string {
@@ -107,6 +146,9 @@ func (a fullApp) eachDialog() map[string]string {
 		}
 	}
 	for _, html := range a.eachPart() {
+		open(html)
+	}
+	for _, html := range a.eachWorldsSelection() {
 		open(html)
 	}
 	return dialogs
