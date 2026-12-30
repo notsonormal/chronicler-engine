@@ -63,13 +63,9 @@ func (c *catalogStore) PutImage(ctx context.Context, img world.Image) error {
 	if err := img.Validate(); err != nil {
 		return bad("%v", err)
 	}
-	return c.db.write(ctx, func(q queryer) (bool, error) {
-		res, err := q.ExecContext(ctx, "INSERT OR IGNORE INTO images(hash,mime_type,data) VALUES(?,?,?)", img.Hash, img.MIMEType, img.Data)
-		if err != nil {
-			return false, err
-		}
-		n, err := res.RowsAffected()
-		return n > 0, err
+	return c.db.write(ctx, func(q queryer) error {
+		_, err := q.ExecContext(ctx, "INSERT OR IGNORE INTO images(hash,mime_type,data) VALUES(?,?,?)", img.Hash, img.MIMEType, img.Data)
+		return err
 	})
 }
 
@@ -85,23 +81,19 @@ func (c *catalogStore) Image(ctx context.Context, hash string) (world.Image, err
 }
 
 func (c *catalogStore) DeleteImage(ctx context.Context, hash string) error {
-	return c.db.write(ctx, func(q queryer) (bool, error) {
+	return c.db.write(ctx, func(q queryer) error {
 		ref := world.UploadedImagePrefix + hash
 		used, err := exists(ctx, q,
 			"SELECT 1 FROM characters WHERE profile_image=? OR headshot_image=? UNION ALL SELECT 1 FROM personas WHERE profile_image=? OR headshot_image=? LIMIT 1",
 			ref, ref, ref, ref)
 		if err != nil {
-			return false, err
+			return err
 		}
 		if used {
-			return false, nil
+			return nil
 		}
-		res, err := q.ExecContext(ctx, "DELETE FROM images WHERE hash=?", hash)
-		if err != nil {
-			return false, err
-		}
-		n, err := res.RowsAffected()
-		return n > 0, err
+		_, err = q.ExecContext(ctx, "DELETE FROM images WHERE hash=?", hash)
+		return err
 	})
 }
 

@@ -139,22 +139,21 @@ func (c *catalogStore) SaveSettings(ctx context.Context, s settings.Settings) er
 	if err := s.Check(); err != nil {
 		return bad("%v", err)
 	}
-	return c.db.write(ctx, func(q queryer) (bool, error) {
+	return c.db.write(ctx, func(q queryer) error {
 		for mode, bundle := range s.ModeDefaults {
 			if err := c.checkBundle(ctx, q, bundle, mode); err != nil {
-				return false, err
+				return err
 			}
 		}
-		err := putSettings(ctx, q, s)
-		return err == nil, err
+		return putSettings(ctx, q, s)
 	})
 }
 
 func (c *catalogStore) DeleteConnection(ctx context.Context, id ident.ConnectionID) error {
-	return c.db.write(ctx, func(q queryer) (bool, error) {
+	return c.db.write(ctx, func(q queryer) error {
 		s, err := loadSettings(ctx, q)
 		if err != nil {
-			return false, err
+			return err
 		}
 		found := false
 		for _, cn := range s.Connections {
@@ -163,21 +162,21 @@ func (c *catalogStore) DeleteConnection(ctx context.Context, id ident.Connection
 			}
 		}
 		if !found {
-			return false, fmt.Errorf("%w: connection %q", errtext.ErrNotFound, id)
+			return fmt.Errorf("%w: connection %q", errtext.ErrNotFound, id)
 		}
 		if len(s.Connections) == 1 {
-			return false, fmt.Errorf("%w: last connection", errtext.ErrInUse)
+			return fmt.Errorf("%w: last connection", errtext.ErrInUse)
 		}
 		if s.Slots.Narration == id || s.Slots.Quantifier == id {
-			return false, fmt.Errorf("%w: connection %q is a required slot", errtext.ErrInUse, id)
+			return fmt.Errorf("%w: connection %q is a required slot", errtext.ErrInUse, id)
 		}
 		for _, slot := range []string{"slot_objective_check", "slot_impersonate", "slot_options"} {
 			if _, err := q.ExecContext(ctx, "UPDATE settings SET "+slot+"='' WHERE id=1 AND "+slot+"=?", id); err != nil {
-				return false, err
+				return err
 			}
 		}
 		_, err = q.ExecContext(ctx, "DELETE FROM connections WHERE id=?", id)
-		return err == nil, err
+		return err
 	})
 }
 
@@ -190,32 +189,32 @@ var presetColumn = map[preset.Type]string{
 }
 
 func (c *catalogStore) SetModeDefault(ctx context.Context, mode world.NarratorMode, presetID ident.PresetID) error {
-	return c.db.write(ctx, func(q queryer) (bool, error) {
+	return c.db.write(ctx, func(q queryer) error {
 		has, err := exists(ctx, q, "SELECT 1 FROM settings WHERE id=1")
 		if err != nil {
-			return false, err
+			return err
 		}
 		if !has {
-			return false, &ports.ReadError{Record: failure.RecordSettings, Err: ports.ErrMissingSettings}
+			return &ports.ReadError{Record: failure.RecordSettings, Err: ports.ErrMissingSettings}
 		}
 		if !mode.Valid() {
-			return false, bad("unknown narrator mode %q", mode)
+			return bad("unknown narrator mode %q", mode)
 		}
 		p, err := c.presetQ(ctx, q, presetID)
 		if err != nil {
-			return false, err
+			return err
 		}
 		if !p.Allows(mode) {
-			return false, fmt.Errorf("%w: preset %q, mode %q", errtext.ErrPresetModeNotAllowed, presetID, mode)
+			return fmt.Errorf("%w: preset %q, mode %q", errtext.ErrPresetModeNotAllowed, presetID, mode)
 		}
 		col, ok := presetColumn[p.Type]
 		if !ok {
-			return false, bad("preset %q has unknown kind %q", presetID, p.Type)
+			return bad("preset %q has unknown kind %q", presetID, p.Type)
 		}
 		if _, err := q.ExecContext(ctx, "INSERT INTO mode_defaults(mode) VALUES(?) ON CONFLICT(mode) DO NOTHING", mode); err != nil {
-			return false, err
+			return err
 		}
 		_, err = q.ExecContext(ctx, "UPDATE mode_defaults SET "+col+"=? WHERE mode=?", presetID, mode)
-		return err == nil, err
+		return err
 	})
 }

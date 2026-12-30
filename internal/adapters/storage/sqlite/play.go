@@ -23,15 +23,11 @@ type playStore struct {
 func newPlayStore(db *database, cat *catalogStore) *playStore { return &playStore{db: db, cat: cat} }
 
 func (p *playStore) Update(ctx context.Context, gameID ident.GameID, fn func(ports.GameTx) error) error {
-	return p.db.write(ctx, func(q queryer) (bool, error) {
+	return p.db.write(ctx, func(q queryer) error {
 		if _, err := loadGame(ctx, q, gameID); err != nil {
-			return false, err
+			return err
 		}
-		t := &gtx{ctx: ctx, q: q, db: p.db, cat: p.cat, id: gameID}
-		if err := fn(t); err != nil {
-			return false, err
-		}
-		return t.mutated, nil
+		return fn(&gtx{ctx: ctx, q: q, db: p.db, cat: p.cat, id: gameID})
 	})
 }
 
@@ -72,18 +68,15 @@ func (p *playStore) ActiveGame(ctx context.Context) (ident.GameID, bool, error) 
 }
 
 func (p *playStore) SetActiveGame(ctx context.Context, id ident.GameID) error {
-	return p.db.write(ctx, func(q queryer) (bool, error) {
+	return p.db.write(ctx, func(q queryer) error {
 		ok, err := exists(ctx, q, "SELECT 1 FROM games WHERE id=?", id)
 		if err != nil {
-			return false, err
+			return err
 		}
 		if !ok {
-			return false, fmt.Errorf("%w: game %d", errtext.ErrNotFound, id)
+			return fmt.Errorf("%w: game %d", errtext.ErrNotFound, id)
 		}
-		if err := setActive(ctx, q, id); err != nil {
-			return false, err
-		}
-		return true, nil
+		return setActive(ctx, q, id)
 	})
 }
 
@@ -205,25 +198,25 @@ func (p *playStore) CreateGame(ctx context.Context, g story.NewGame) (ident.Game
 		return 0, bad("game name and display name must not be empty")
 	}
 	var id ident.GameID
-	err := p.db.write(ctx, func(q queryer) (bool, error) {
+	err := p.db.write(ctx, func(q queryer) error {
 		w, err := p.cat.worldQ(ctx, q, g.WorldKey)
 		if err != nil {
-			return false, err
+			return err
 		}
 		per, err := p.cat.personaQ(ctx, q, g.PersonaKey)
 		if err != nil {
-			return false, err
+			return err
 		}
 		if !per.FitsWorld(g.WorldKey) {
-			return false, fmt.Errorf("%w: persona %q, world %q", ports.ErrPersonaMismatch, g.PersonaKey, g.WorldKey)
+			return fmt.Errorf("%w: persona %q, world %q", ports.ErrPersonaMismatch, g.PersonaKey, g.WorldKey)
 		}
 		if err := p.cat.checkBundle(ctx, q, g.Settings.Presets, g.Settings.NarratorMode); err != nil {
-			return false, err
+			return err
 		}
 		game := story.Game{WorldKey: g.WorldKey, PersonaKey: g.PersonaKey, Name: g.Name,
 			DisplayName: strings.TrimSpace(g.DisplayName), Settings: g.Settings}
 		id, err = p.start(ctx, q, game, w, per)
-		return err == nil, err
+		return err
 	})
 	if err != nil {
 		return 0, err
@@ -236,35 +229,33 @@ func (p *playStore) ResetGame(ctx context.Context, id ident.GameID, newName stri
 		return 0, bad("new game name must not be empty")
 	}
 	var nid ident.GameID
-	err := p.db.write(ctx, func(q queryer) (bool, error) {
+	err := p.db.write(ctx, func(q queryer) error {
 		old, err := loadGame(ctx, q, id)
 		if err != nil {
-			return false, err
+			return err
 		}
 		w, err := p.cat.worldQ(ctx, q, old.WorldKey)
 		if err != nil {
-			return false, err
+			return err
 		}
 		per, err := p.cat.personaQ(ctx, q, old.PersonaKey)
 		if err != nil {
-			return false, err
+			return err
 		}
 		if newName == old.Name {
-			return false, fmt.Errorf("%w: game name %q", errtext.ErrDuplicateName, newName)
+			return fmt.Errorf("%w: game name %q", errtext.ErrDuplicateName, newName)
 		}
 		g := story.Game{WorldKey: old.WorldKey, PersonaKey: old.PersonaKey, Name: newName,
 			DisplayName: old.DisplayName, Settings: old.Settings}
 		nid, err = p.start(ctx, q, g, w, per)
 		if err != nil {
-			return false, err
+			return err
 		}
 		if _, err := q.ExecContext(ctx, "UPDATE llm_messages SET game_id=? WHERE game_id=?", nid, id); err != nil {
-			return false, err
+			return err
 		}
-		if _, err := q.ExecContext(ctx, "DELETE FROM games WHERE id=?", id); err != nil {
-			return false, err
-		}
-		return true, nil
+		_, err = q.ExecContext(ctx, "DELETE FROM games WHERE id=?", id)
+		return err
 	})
 	if err != nil {
 		return 0, err
@@ -273,21 +264,21 @@ func (p *playStore) ResetGame(ctx context.Context, id ident.GameID, newName stri
 }
 
 func (p *playStore) DeleteGame(ctx context.Context, id ident.GameID) error {
-	return p.db.write(ctx, func(q queryer) (bool, error) {
+	return p.db.write(ctx, func(q queryer) error {
 		ok, err := exists(ctx, q, "SELECT 1 FROM games WHERE id=?", id)
 		if err != nil || !ok {
-			return false, err
+			return err
 		}
 		if isActive, err := exists(ctx, q, "SELECT 1 FROM active_game WHERE id=1 AND game_id=?", id); err != nil {
-			return false, err
+			return err
 		} else if isActive {
-			return false, fmt.Errorf("%w: game %d", ports.ErrActiveGame, id)
+			return fmt.Errorf("%w: game %d", ports.ErrActiveGame, id)
 		}
 		if _, err := q.ExecContext(ctx, "DELETE FROM llm_messages WHERE game_id=?", id); err != nil {
-			return false, err
+			return err
 		}
 		_, err = q.ExecContext(ctx, "DELETE FROM games WHERE id=?", id) // cascades the rest
-		return err == nil, err
+		return err
 	})
 }
 

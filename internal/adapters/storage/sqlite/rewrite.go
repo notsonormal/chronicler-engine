@@ -28,7 +28,6 @@ VALUES(?, ?, (SELECT COALESCE(MAX(seq),-1)+1 FROM rewrite_requests WHERE message
 	if err != nil {
 		return 0, err
 	}
-	t.mark()
 	return ident.RequestID(n), nil
 }
 
@@ -68,7 +67,6 @@ func (t *gtx) StoreDraft(msgID ident.MessageID, reqID ident.RequestID, text stri
 	if _, err := t.q.ExecContext(t.ctx, "UPDATE rewrite_requests SET shown_draft=? WHERE id=?", n, reqID); err != nil {
 		return 0, err
 	}
-	t.mark()
 	return ident.DraftID(id), nil
 }
 
@@ -98,11 +96,8 @@ FROM rewrite_requests r WHERE r.id=? AND r.message_id=? AND r.swipe_idx=?`,
 	if draftIndex < 0 || draftIndex >= n {
 		return fmt.Errorf("%w: %d of %d", ports.ErrInvalidDraftIndex, draftIndex, n)
 	}
-	if _, err := t.q.ExecContext(t.ctx, "UPDATE rewrite_requests SET shown_draft=? WHERE id=?", draftIndex, reqID); err != nil {
-		return err
-	}
-	t.mark()
-	return nil
+	_, err = t.q.ExecContext(t.ctx, "UPDATE rewrite_requests SET shown_draft=? WHERE id=?", draftIndex, reqID)
+	return err
 }
 
 func (t *gtx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, error) {
@@ -198,7 +193,6 @@ FROM swipes WHERE message_id=? AND idx=?`, n, text, msgID, prior)
 	if err := t.bump(now); err != nil {
 		return 0, err
 	}
-	t.mark()
 	return n, nil
 }
 
@@ -216,7 +210,6 @@ WHERE message_id=? AND swipe_idx=? AND seq >=
 		msgID, active, reqID, msgID, active); err != nil {
 		return err
 	}
-	t.mark()
 	return nil
 }
 
@@ -237,7 +230,6 @@ func (t *gtx) SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries [
 		return nil, err
 	}
 	if len(entries) == 0 {
-		t.mark()
 		return nil, nil
 	}
 	ids := make([]ident.MemoryEntryID, 0, len(entries))
@@ -262,7 +254,6 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?)`, t.id, msgID, swipeIndex, e.FirstMessageID, e.Las
 		}
 		ids = append(ids, ident.MemoryEntryID(n))
 	}
-	t.mark()
 	return ids, nil
 }
 
@@ -286,7 +277,6 @@ func (t *gtx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []s
 		return nil, err
 	}
 	if len(changes) == 0 {
-		t.mark()
 		return nil, nil
 	}
 	checked := make([]story.NewCardChange, 0, len(changes))
@@ -306,7 +296,6 @@ func (t *gtx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes []s
 		}
 		ids = append(ids, id)
 	}
-	t.mark()
 	return ids, nil
 }
 
@@ -319,6 +308,5 @@ func (t *gtx) SaveManualCardChange(change story.NewCardChange) (ident.CardChange
 	if err != nil {
 		return 0, err
 	}
-	t.mark()
 	return id, nil
 }

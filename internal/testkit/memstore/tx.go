@@ -449,7 +449,6 @@ func (t *playTx) SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entrie
 		return nil, err
 	}
 	if len(entries) == 0 {
-		t.mutated = true
 		return nil, nil
 	}
 	ids := make([]ident.MemoryEntryID, 0, len(entries))
@@ -500,7 +499,6 @@ func (t *playTx) SaveCardChanges(msgID ident.MessageID, swipeIndex int, changes 
 		return nil, err
 	}
 	if len(changes) == 0 {
-		t.mutated = true
 		return nil, nil
 	}
 	checked := make([]story.NewCardChange, 0, len(changes))

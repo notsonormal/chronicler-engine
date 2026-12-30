@@ -17,17 +17,14 @@ import (
 
 // gtx is the GameTx handed to Update callbacks. It only ever uses the write transaction q.
 type gtx struct {
-	ctx     context.Context
-	q       queryer
-	db      *database
-	cat     *catalogStore
-	id      ident.GameID
-	mutated bool
+	ctx context.Context
+	q   queryer
+	db  *database
+	cat *catalogStore
+	id  ident.GameID
 }
 
 var _ ports.GameTx = (*gtx)(nil)
-
-func (t *gtx) mark() { t.mutated = true }
 
 func (t *gtx) Game() (story.Game, error)       { return loadGame(t.ctx, t.q, t.id) }
 func (t *gtx) Story() ([]story.Message, error) { return loadStory(t.ctx, t.q, t.id) }
@@ -135,7 +132,6 @@ func (t *gtx) SaveText(entries ...story.NewMessage) ([]ident.MessageID, error) {
 	if err := t.bump(now); err != nil {
 		return nil, err
 	}
-	t.mark()
 	return ids, nil
 }
 
@@ -163,7 +159,6 @@ func (t *gtx) AddSwipe(msgID ident.MessageID, swipe story.NewSwipe) (int, error)
 	if err := t.bump(t.db.now()); err != nil {
 		return 0, err
 	}
-	t.mark()
 	return n, nil
 }
 
@@ -189,7 +184,6 @@ func (t *gtx) AddEvent(msg story.NewMessage) (ident.MessageID, error) {
 	if err := t.bump(now); err != nil {
 		return 0, err
 	}
-	t.mark()
 	return id, nil
 }
 
@@ -206,11 +200,7 @@ func (t *gtx) SaveSwipeState(msgID ident.MessageID, state story.SwipeState) erro
 	if err := affected(res, err, errtext.ErrNotFound); err != nil {
 		return err
 	}
-	if err := t.bump(t.db.now()); err != nil {
-		return err
-	}
-	t.mark()
-	return nil
+	return t.bump(t.db.now())
 }
 
 func (t *gtx) EditMessage(msgID ident.MessageID, text string) error {
@@ -222,11 +212,7 @@ func (t *gtx) EditMessage(msgID ident.MessageID, text string) error {
 	if err := affected(res, err, errtext.ErrNotFound); err != nil {
 		return err
 	}
-	if err := t.bump(t.db.now()); err != nil {
-		return err
-	}
-	t.mark()
-	return nil
+	return t.bump(t.db.now())
 }
 
 func (t *gtx) SwitchSwipe(msgID ident.MessageID, swipeIndex int) error {
@@ -247,11 +233,7 @@ func (t *gtx) SwitchSwipe(msgID ident.MessageID, swipeIndex int) error {
 	if err := t.emptyDock(); err != nil {
 		return err
 	}
-	if err := t.clearFailureAndBump(t.db.now()); err != nil {
-		return err
-	}
-	t.mark()
-	return nil
+	return t.clearFailureAndBump(t.db.now())
 }
 
 func (t *gtx) DeleteLast() error {
@@ -272,11 +254,7 @@ func (t *gtx) DeleteLast() error {
 	if err := t.emptyDock(); err != nil {
 		return err
 	}
-	if err := t.clearFailureAndBump(t.db.now()); err != nil {
-		return err
-	}
-	t.mark()
-	return nil
+	return t.clearFailureAndBump(t.db.now())
 }
 
 func (t *gtx) SetFailure(line *failure.Failure) error {
@@ -284,19 +262,12 @@ func (t *gtx) SetFailure(line *failure.Failure) error {
 	if line != nil {
 		fl, fr = line.Line, line.Raw
 	}
-	if _, err := t.q.ExecContext(t.ctx, "UPDATE games SET failure_line=?, failure_raw=? WHERE id=?", fl, fr, t.id); err != nil {
-		return err
-	}
-	t.mark()
-	return nil
+	_, err := t.q.ExecContext(t.ctx, "UPDATE games SET failure_line=?, failure_raw=? WHERE id=?", fl, fr, t.id)
+	return err
 }
 
 func (t *gtx) SetDock(dock story.Dock) error {
-	if err := setDock(t.ctx, t.q, t.id, dock); err != nil {
-		return err
-	}
-	t.mark()
-	return nil
+	return setDock(t.ctx, t.q, t.id, dock)
 }
 
 func (t *gtx) UpdateGameSettings(displayName string, s story.GameSettings) error {
@@ -325,6 +296,5 @@ preset_objective_check=?, preset_impersonate=?, preset_options=?, options_always
 		boolInt(s.OptionsAlwaysOn), boolInt(s.AllowRoomChange), s.AuthorsNote, formatTime(t.db.now()), t.id); err != nil {
 		return err
 	}
-	t.mark()
 	return nil
 }
