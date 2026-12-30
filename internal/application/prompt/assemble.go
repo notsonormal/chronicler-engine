@@ -2,7 +2,6 @@ package prompt
 
 import (
 	"maps"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -53,6 +52,7 @@ type Narration struct {
 
 type Built struct {
 	Messages        []ports.Message
+	Parts           []Part
 	MaxTokens       int
 	PromptedEntries []world.LoadedEntryKey
 }
@@ -96,12 +96,14 @@ func hasSystemText(p preset.Preset) bool {
 }
 
 type resolvedCards struct {
-	characters   []world.Character
-	persona      world.Persona
-	vars         preset.Vars
-	system       string
-	postHistory  string
-	beforeLayers []string
+	characters       []world.Character
+	persona          world.Persona
+	vars             preset.Vars
+	systemParts      []Part
+	postHistoryParts []Part
+	characterParts   []Part
+	personaParts     []Part
+	worldParts       []Part
 }
 
 type renderer struct {
@@ -147,21 +149,21 @@ func (r *renderer) buildCards(chars []world.Character, persona world.Persona) re
 	if r.n.Options != nil {
 		vars.OptionCount = strconv.Itoa(r.n.Options.Count)
 	}
-	personaBlock := personaLayer(persona, vars)
+	personaBlock := personaParts(persona, vars)
 	if r.n.Impersonate {
-		personaBlock = personaExtrasLayer(persona, vars)
+		personaBlock = personaExtrasParts(persona, vars)
 	}
+	sysParts := mapPresetParts(r.n.Preset.SystemParts(vars), r.n.Preset.ID, r.n.World.Key)
+	postParts := mapPresetParts(r.n.Preset.PostHistoryParts(vars), r.n.Preset.ID, r.n.World.Key)
 	return resolvedCards{
-		characters:  chars,
-		persona:     persona,
-		vars:        vars,
-		system:      r.n.Preset.SystemText(vars),
-		postHistory: r.n.Preset.PostHistoryText(vars),
-		beforeLayers: []string{
-			characterCardsLayerWithPartners(chars, r.alwaysOnIDs, vars),
-			personaBlock,
-			worldLoreLayer(r.n.World, vars),
-		},
+		characters:       chars,
+		persona:          persona,
+		vars:             vars,
+		systemParts:      sysParts,
+		postHistoryParts: postParts,
+		characterParts:   characterCardsPartsWithPartners(chars, r.alwaysOnIDs, vars),
+		personaParts:     personaBlock,
+		worldParts:       worldLoreParts(r.n.World, vars),
 	}
 }
 
@@ -186,12 +188,12 @@ func ReserveCutWithin(n Narration, budget Budget, maxKeptFrom int) ReservedCut {
 func AssembleWithCut(n Narration, budget Budget, reserved ReservedCut) (Built, error) {
 	r := newRenderer(n)
 	entries := r.historyEntries()
-	parts, prompted := r.renderPromptInner(entries, reserved.cut.KeptFrom(), reserved.memorySpace, false)
-	maxTokens, err := budget.ResponseTokens(MessageTokens(parts[0].Text), tokensAfterSystem(parts))
+	msgs, parts, prompted := r.renderPromptInner(entries, reserved.cut.KeptFrom(), reserved.memorySpace, false)
+	maxTokens, err := budget.ResponseTokens(MessageTokens(msgs[0].Text), tokensAfterSystem(msgs))
 	if err != nil {
 		return Built{}, err
 	}
-	return Built{Messages: parts, MaxTokens: maxTokens, PromptedEntries: prompted}, nil
+	return Built{Messages: msgs, Parts: parts, MaxTokens: maxTokens, PromptedEntries: prompted}, nil
 }
 
 func (r *renderer) historyEntries() []ports.Message {
@@ -210,7 +212,7 @@ func (r *renderer) reserveCut(budget Budget, maxKeptFrom *int) ReservedCut {
 	}
 	initial := r.resolveCards(initialKept)
 	entries := r.historyEntries()
-	systemTokens := MessageTokens(initial.system)
+	systemTokens := MessageTokens(partsText(initial.systemParts))
 	fixedTokens := r.fixedTokens(initial)
 	unreservedSpace := budget.HistorySpace(systemTokens, fixedTokens)
 	unreserved := r.cutWithReserve(entries, budget, fixedTokens, systemTokens, MemorySpace{}, maxKeptFrom)
@@ -241,15 +243,15 @@ func (r *renderer) cutWithReserve(
 		guardSpace = NewMemorySpace(1)
 	}
 	cut.DropUntilFits(func(keptFrom int) bool {
-		parts, _ := r.renderPromptInner(entries, keptFrom, guardSpace, false)
-		allowed := max(budget.InputLimit()-MessageTokens(parts[0].Text), 0)
-		return tokensAfterSystem(parts) <= allowed
+		msgs, _, _ := r.renderPromptInner(entries, keptFrom, guardSpace, false)
+		allowed := max(budget.InputLimit()-MessageTokens(msgs[0].Text), 0)
+		return tokensAfterSystem(msgs) <= allowed
 	})
 	if maxKeptFrom != nil {
 		cut.ClampKeptFrom(*maxKeptFrom)
 	}
-	roomParts, _ := r.renderPromptInner(entries, cut.KeptFrom(), MemorySpace{}, reserve.IsSet())
-	roomTokens := max(budget.InputLimit()-(MessageTokens(roomParts[0].Text)+tokensAfterSystem(roomParts)), 0)
+	roomMsgs, _, _ := r.renderPromptInner(entries, cut.KeptFrom(), MemorySpace{}, reserve.IsSet())
+	roomTokens := max(budget.InputLimit()-(MessageTokens(roomMsgs[0].Text)+tokensAfterSystem(roomMsgs)), 0)
 	return ReservedCut{
 		cut:         cut,
 		entryTokens: entryTokens,
@@ -259,20 +261,21 @@ func (r *renderer) cutWithReserve(
 
 func (r *renderer) fixedTokens(cards resolvedCards) int {
 	tags := historyOpen + historyClose + lastMessageOpen + lastMessageClose
-	before := append(slices.Clone(cards.beforeLayers), startPremiseLayer(r.n.StartPremise))
-	after := append(r.fixedAfterLayers(cards), closingLine)
-	return EstimateTokens(joinLayers(before)) + EstimateTokens(joinLayers(after)) +
+	before := joinPartGroupsText(cards.characterParts, cards.personaParts, cards.worldParts, startPremiseParts(r.n.StartPremise))
+	afterGroups := append(r.fixedAfterPartGroups(cards), []Part{{Kind: PartClosing, Text: closingLine}})
+	after := joinPartGroupsText(afterGroups...)
+	return EstimateTokens(before) + EstimateTokens(after) +
 		EstimateTokens(tags) + fixedUserParts*messageOverhead
 }
 
-func (r *renderer) fixedAfterLayers(cards resolvedCards) []string {
-	return []string{
-		gameStateLayer(r.n.Room, cards.vars),
+func (r *renderer) fixedAfterPartGroups(cards resolvedCards) [][]Part {
+	return [][]Part{
+		gameStateParts(r.n.Room, cards.vars),
 		r.charactersPresent(),
-		authorsNoteLayer(r.n.AuthorsNote, cards.vars),
-		objectiveLayer(r.currentObjectives(), cards.vars),
-		nudgeLayer(r.currentNudges(), cards.vars),
-		cards.postHistory,
+		authorsNoteParts(r.n.AuthorsNote, cards.vars),
+		objectiveParts(r.currentObjectives(), cards.vars),
+		nudgeParts(r.currentNudges(), cards.vars),
+		cards.postHistoryParts,
 	}
 }
 
@@ -281,11 +284,11 @@ func (r *renderer) speaksForPlayer() bool {
 }
 
 // The list gives real names, and Options then uses a name before the story has said it.
-func (r *renderer) charactersPresent() string {
+func (r *renderer) charactersPresent() []Part {
 	if r.speaksForPlayer() {
-		return ""
+		return nil
 	}
-	return charactersPresentLayer(r.n.Present)
+	return charactersPresentParts(r.n.Present)
 }
 
 func (r *renderer) currentObjectives() []world.Objective {
@@ -302,29 +305,33 @@ func (r *renderer) currentNudges() []string {
 	return r.n.Nudges
 }
 
-func (r *renderer) afterLayers(cards resolvedCards, lastKept *ports.Message) []string {
+func (r *renderer) afterLayerGroups(cards resolvedCards, lastKept *ports.Message) [][]Part {
+	groups := r.fixedAfterPartGroups(cards)
 	if r.n.Rewrite != nil {
-		layers := r.fixedAfterLayers(cards)
-		return append(layers, closingLine, renderRewriteLayer(*r.n.Rewrite, cards.vars))
+		return append(groups,
+			[]Part{{Kind: PartClosing, Text: closingLine}},
+			renderRewriteParts(*r.n.Rewrite, cards.vars),
+		)
 	}
 	if r.n.Options != nil {
-		layers := r.fixedAfterLayers(cards)
-		return append(layers, optionsDirectionLayer(r.n.Options.Direction), closingLine, optionsClosingLine)
+		return append(groups,
+			optionsDirectionParts(r.n.Options.Direction),
+			[]Part{{Kind: PartClosing, Text: closingLine}},
+			[]Part{{Kind: PartOptionsClosing, Text: optionsClosingLine}},
+		)
 	}
 	if r.n.ObjectiveCheck != "" {
-		return append(r.fixedAfterLayers(cards), r.n.ObjectiveCheck)
+		return append(groups, []Part{{Kind: PartObjectiveCheck, Text: r.n.ObjectiveCheck}})
 	}
 	inputInHistory := lastKept != nil && lastKept.Role == ports.RoleUser &&
 		strings.TrimSpace(lastKept.Text) == strings.TrimSpace(r.n.Action)
-	layers := r.fixedAfterLayers(cards)
 	if !inputInHistory {
-		layers = append(layers, playerInputLayer(r.n.Action))
+		groups = append(groups, playerInputParts(r.n.Action))
 	}
-	guide := ""
 	if !r.n.Impersonate {
-		guide = guideLayer(r.n.Guide)
+		groups = append(groups, guideParts(r.n.Guide))
 	}
-	return append(layers, guide, closingLine)
+	return append(groups, []Part{{Kind: PartClosing, Text: closingLine}})
 }
 
 func (r *renderer) placer(cards resolvedCards) lorePlacer {
@@ -344,8 +351,10 @@ func (r *renderer) renderPromptInner(
 	keptFrom int,
 	memorySpace MemorySpace,
 	excludePersistentPostCutFromKept bool,
-) ([]ports.Message, []world.LoadedEntryKey) {
-	kept := entries[min(keptFrom, len(entries)):]
+) ([]ports.Message, []Part, []world.LoadedEntryKey) {
+	keptStart := min(keptFrom, len(entries))
+	kept := entries[keptStart:]
+	keptHist := r.n.History[min(keptFrom, len(r.n.History)):]
 	var firstKept *ident.MessageID
 	if keptFrom < len(r.n.History) {
 		id := r.n.History[keptFrom].ID
@@ -360,10 +369,14 @@ func (r *renderer) renderPromptInner(
 	objectives := r.placeObjectives(cards.vars, keptFrom)
 
 	visiblePartners := maps.Clone(r.alwaysOnIDs)
-	before := append([]string(nil), cards.beforeLayers...)
+	beforeGroups := [][]Part{
+		cards.characterParts,
+		cards.personaParts,
+		cards.worldParts,
+	}
 	if len(placements.atOpening) > 0 {
 		extendVisiblePartners(visiblePartners, placements.atOpening)
-		before = append(before, renderLoadedLoreBlock(
+		beforeGroups = append(beforeGroups, renderLoadedLoreParts(
 			r.n.World,
 			cards.characters,
 			placements.atOpening,
@@ -372,28 +385,29 @@ func (r *renderer) renderPromptInner(
 			cards.vars,
 		))
 	}
-	before = append(before, objectives.atOpening...)
-	before = append(before, startPremiseLayer(r.n.StartPremise))
-	before = append(before, storyMemory)
+	beforeGroups = append(beforeGroups, objectives.atOpening...)
+	beforeGroups = append(beforeGroups, startPremiseParts(r.n.StartPremise), storyMemory)
 	if len(handledBeforeKept) > 0 {
 		extendVisiblePartnersMap(visiblePartners, handledBeforeKept)
 	}
-	if postCutLore != "" {
-		before = append(before, postCutLore)
+	if len(postCutLore) > 0 {
+		beforeGroups = append(beforeGroups, postCutLore)
 	}
-	before = append(before, objectives.postCut...)
+	beforeGroups = append(beforeGroups, objectives.postCut...)
 	if len(kept) == 0 {
-		before = append(before, emptyHistoryLayer(len(entries) == 0))
+		beforeGroups = append(beforeGroups, emptyHistoryParts(len(entries) == 0))
 	}
 
-	perKeptBlocks := placer.renderPerKeptBlocks(placements.perKept, visiblePartners)
-	for i, block := range objectives.perKept {
+	perKeptBlocks := placer.renderPerKeptParts(placements.perKept, visiblePartners)
+	for i, objParts := range objectives.perKept {
 		switch {
-		case block == "":
-		case perKeptBlocks[i] == "":
-			perKeptBlocks[i] = block
+		case len(objParts) == 0:
+		case len(perKeptBlocks[i]) == 0:
+			perKeptBlocks[i] = objParts
 		default:
-			perKeptBlocks[i] += "\n" + block
+			last := len(perKeptBlocks[i]) - 1
+			perKeptBlocks[i][last].Text += "\n"
+			perKeptBlocks[i] = append(perKeptBlocks[i], objParts...)
 		}
 	}
 	promptedCandidates := objectives.prompted
@@ -416,26 +430,31 @@ func (r *renderer) renderPromptInner(
 	}
 	prompted := dedupeAndSortKeys(promptedCandidates)
 
-	parts := []ports.Message{
-		{Role: ports.RoleSystem, Text: cards.system},
-		{Role: ports.RoleUser, Text: joinLayers(before)},
-	}
-	parts = appendWrappedKept(parts, wrapHistory(kept), perKeptBlocks)
+	roles := make([]ports.ChatRole, 2, 2+len(kept)+2)
+	roles[0] = ports.RoleSystem
+	roles[1] = ports.RoleUser
+	parts := make([]Part, 0, 24+len(kept))
+	parts = appendPartsAt(parts, 0, cards.systemParts)
+	parts = appendLayerGroups(parts, 1, beforeGroups...)
+	roles, parts = appendWrappedKeptParts(roles, parts, kept, keptHist, perKeptBlocks)
 	var lastKept *ports.Message
 	if len(kept) > 0 {
 		lastKept = &kept[len(kept)-1]
 	}
-	after := joinLayers(r.afterLayers(cards, lastKept))
-	if after == "" {
-		return parts, prompted
+	afterParts := appendLayerGroups(nil, 0, r.afterLayerGroups(cards, lastKept)...)
+	if len(afterParts) > 0 {
+		// Two user messages in a row would merge unpredictably on some providers.
+		var msgIdx int
+		if roles[len(roles)-1] == ports.RoleUser {
+			msgIdx = len(roles) - 1
+			afterParts[0].Text = layerSeparator + afterParts[0].Text
+		} else {
+			msgIdx = len(roles)
+			roles = append(roles, ports.RoleUser)
+		}
+		parts = appendPartsAt(parts, msgIdx, afterParts)
 	}
-	// Two user messages in a row would merge unpredictably on some providers.
-	if last := &parts[len(parts)-1]; last.Role == ports.RoleUser {
-		last.Text += "\n\n" + after
-	} else {
-		parts = append(parts, ports.Message{Role: ports.RoleUser, Text: after})
-	}
-	return parts, prompted
+	return buildMessages(roles, parts), parts, prompted
 }
 
 func (r *renderer) buildStoryMemoryAndPostCut(
@@ -445,13 +464,13 @@ func (r *renderer) buildStoryMemoryAndPostCut(
 	firstKept *ident.MessageID,
 	memorySpace MemorySpace,
 	excludePersistentPostCutFromKept bool,
-) (storyMemory, postCut string, handled map[world.LoadedEntryKey]bool) {
+) (storyMemory, postCut []Part, handled map[world.LoadedEntryKey]bool) {
 	shown := story.MemoryEntriesShownBefore(r.n.MemoryEntries, firstKept)
 	if keptFrom == 0 {
-		mem, _, _ := renderStoryMemoryFit(r.n.History, shown, memorySpace, func(int) (string, int) {
-			return "", 0
+		mem, _, _ := renderStoryMemoryFitParts(r.n.History, shown, memorySpace, func(int) ([]Part, int) {
+			return nil, 0
 		})
-		return mem, "", nil
+		return mem, nil, nil
 	}
 	var shownIndices []int
 	for idx, entry := range r.n.MemoryEntries {
@@ -461,9 +480,9 @@ func (r *renderer) buildStoryMemoryAndPostCut(
 	}
 	if !memorySpace.IsSet() {
 		if excludePersistentPostCutFromKept {
-			return "", "", placer.postCutKeys(firstKept, nil)
+			return nil, nil, placer.postCutKeys(firstKept, nil)
 		}
-		return "", "", nil
+		return nil, nil, nil
 	}
 	persistentKeys := placer.postCutKeys(firstKept, nil)
 	basePlacements := placer.resolveLorePlacements(keptFrom, firstKept, persistentKeys)
@@ -471,11 +490,11 @@ func (r *renderer) buildStoryMemoryAndPostCut(
 	extendVisiblePartners(basePartnersBeforeKept, basePlacements.atOpening)
 	extendVisiblePartnersMap(basePartnersBeforeKept, persistentKeys)
 
-	mem, postCutBlock, chosenDropped := renderStoryMemoryFit(r.n.History, shown, memorySpace, func(dropped int) (string, int) {
+	mem, postCutParts, chosenDropped := renderStoryMemoryFitParts(r.n.History, shown, memorySpace, func(dropped int) ([]Part, int) {
 		keys := placer.postCutKeys(firstKept, shownIndices[dropped:])
 		partners := maps.Clone(r.alwaysOnIDs)
 		extendVisiblePartnersMap(partners, keys)
-		block := renderLoadedLoreBlock(
+		block := renderLoadedLoreParts(
 			r.n.World,
 			cards.characters,
 			mapKeys(keys),
@@ -486,7 +505,7 @@ func (r *renderer) buildStoryMemoryAndPostCut(
 		extraTokens := placer.extraPartnerDeltaTokens(basePlacements, basePartnersBeforeKept, persistentKeys, keys)
 		return block, extraTokens
 	})
-	return mem, postCutBlock, placer.postCutKeys(firstKept, shownIndices[chosenDropped:])
+	return mem, postCutParts, placer.postCutKeys(firstKept, shownIndices[chosenDropped:])
 }
 
 func mapKeys(set map[world.LoadedEntryKey]bool) []world.LoadedEntryKey {
@@ -500,64 +519,92 @@ func mapKeys(set map[world.LoadedEntryKey]bool) []world.LoadedEntryKey {
 	return out
 }
 
-func appendWrappedKept(parts, wrapped []ports.Message, perKeptBlocks []string) []ports.Message {
-	pendingLore := ""
-	for i, part := range wrapped {
-		lore := ""
-		if i < len(perKeptBlocks) {
-			lore = perKeptBlocks[i]
-		}
-		if pendingLore != "" {
-			if part.Role == ports.RoleUser {
-				part.Text = pendingLore + "\n\n" + part.Text
-			} else {
-				parts = append(parts, ports.Message{Role: ports.RoleUser, Text: pendingLore})
-			}
-			pendingLore = ""
-		}
-		if lore != "" && part.Role == ports.RoleUser {
-			part.Text += "\n\n" + lore
-		} else if lore != "" {
-			pendingLore = lore
-		}
-		parts = append(parts, part)
-	}
-	if pendingLore != "" {
-		parts = append(parts, ports.Message{Role: ports.RoleUser, Text: pendingLore})
+func appendPartsAt(parts []Part, msgIdx int, src []Part) []Part {
+	for _, p := range src {
+		p.Message = msgIdx
+		parts = append(parts, p)
 	}
 	return parts
 }
 
-func joinLayers(layers []string) string {
-	var kept []string
-	for _, layer := range layers {
-		if layer != "" {
-			kept = append(kept, layer)
+func appendWrappedKeptParts(
+	roles []ports.ChatRole,
+	parts []Part,
+	kept []ports.Message,
+	keptHist []HistoryMessage,
+	perKeptBlocks [][]Part,
+) ([]ports.ChatRole, []Part) {
+	var pendingLore []Part
+	last := len(kept) - 1
+	for i, msg := range kept {
+		text := msg.Text
+		if last > 0 {
+			if i == 0 {
+				text = historyOpen + text
+			}
+			if i == last-1 {
+				text += historyClose
+			}
+		}
+		if i == last {
+			text = lastMessageOpen + text + lastMessageClose
+		}
+		msgPart := Part{
+			Kind: PartMessage,
+			Item: strconv.FormatInt(int64(keptHist[i].ID), 10),
+			Text: text,
+		}
+		var lore []Part
+		if i < len(perKeptBlocks) {
+			lore = perKeptBlocks[i]
+		}
+		if len(pendingLore) > 0 {
+			if msg.Role == ports.RoleUser {
+				msgIdx := len(roles)
+				roles = append(roles, msg.Role)
+				pendingLore[len(pendingLore)-1].Text += layerSeparator
+				parts = appendPartsAt(parts, msgIdx, pendingLore)
+				pendingLore = nil
+				msgPart.Message = msgIdx
+				parts = append(parts, msgPart)
+				if len(lore) > 0 {
+					lore[0].Text = layerSeparator + lore[0].Text
+					parts = appendPartsAt(parts, msgIdx, lore)
+				}
+				continue
+			}
+			loreIdx := len(roles)
+			roles = append(roles, ports.RoleUser)
+			parts = appendPartsAt(parts, loreIdx, pendingLore)
+			pendingLore = nil
+		}
+		msgIdx := len(roles)
+		roles = append(roles, msg.Role)
+		msgPart.Message = msgIdx
+		parts = append(parts, msgPart)
+		if len(lore) > 0 {
+			if msg.Role == ports.RoleUser {
+				lore[0].Text = layerSeparator + lore[0].Text
+				parts = appendPartsAt(parts, msgIdx, lore)
+			} else {
+				pendingLore = lore
+			}
 		}
 	}
-	return strings.TrimRight(strings.Join(kept, layerSeparator), " \t\r\n")
+	if len(pendingLore) > 0 {
+		loreIdx := len(roles)
+		roles = append(roles, ports.RoleUser)
+		parts = appendPartsAt(parts, loreIdx, pendingLore)
+	}
+	return roles, parts
 }
 
-func emptyHistoryLayer(noHistoryYet bool) string {
+func emptyHistoryParts(noHistoryYet bool) []Part {
 	body := "(History truncated to fit context window)"
 	if noHistoryYet {
 		body = "(No history yet - this is the start of the conversation)"
 	}
-	return historyOpen + body + historyClose + "\n"
-}
-
-func wrapHistory(kept []ports.Message) []ports.Message {
-	messages := append([]ports.Message(nil), kept...)
-	if len(messages) == 0 {
-		return messages
-	}
-	last := len(messages) - 1
-	if last > 0 {
-		messages[0].Text = historyOpen + messages[0].Text
-		messages[last-1].Text += historyClose
-	}
-	messages[last].Text = lastMessageOpen + messages[last].Text + lastMessageClose
-	return messages
+	return []Part{{Kind: PartHistoryEmpty, Text: historyOpen + body + historyClose + "\n"}}
 }
 
 func tokensAfterSystem(parts []ports.Message) int {

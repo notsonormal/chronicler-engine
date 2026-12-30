@@ -277,9 +277,69 @@ func NewVars(user string) Vars {
 }
 
 func (v Vars) Render(text string) string {
-	withStoryFrame := replaceOptionalBlock(text, "{{story_frame}}", v.storyFrameBlock())
-	withWorldBlocks := replaceOptionalBlock(withStoryFrame, "{{writing_style}}", v.writingStyleBlock())
-	return v.renderBase(withWorldBlocks)
+	return joinParts(v.renderParts(text, ""))
+}
+
+func (v Vars) renderParts(raw string, baseKind SectionKind) []Part {
+	segs := splitWorldPlaceholder(raw, "{{story_frame}}", baseKind, SectionStoryFrame, v.storyFrameBlock())
+	ws := v.writingStyleBlock()
+	next := make([]Part, 0, len(segs))
+	for _, seg := range segs {
+		next = append(next, splitWorldPlaceholder(seg.Text, "{{writing_style}}", seg.Kind, SectionWorldWritingStyle, ws)...)
+	}
+	for i := range next {
+		next[i].Text = v.renderBase(next[i].Text)
+	}
+	return next
+}
+
+func splitWorldPlaceholder(text, placeholder string, baseKind, matchKind SectionKind, block string) []Part {
+	if block == "" {
+		cleaned := replaceOptionalBlock(text, placeholder, "")
+		if cleaned == "" {
+			return nil
+		}
+		return []Part{{Kind: baseKind, Text: cleaned}}
+	}
+	if !strings.Contains(text, placeholder) {
+		if text == "" {
+			return nil
+		}
+		return []Part{{Kind: baseKind, Text: text}}
+	}
+	var segs []Part
+	for len(text) > 0 {
+		idx := strings.Index(text, placeholder)
+		if idx < 0 {
+			segs = append(segs, Part{Kind: baseKind, Text: text})
+			break
+		}
+		if idx > 0 {
+			segs = append(segs, Part{Kind: baseKind, Text: text[:idx]})
+		}
+		segs = append(segs, Part{Kind: matchKind, Text: block})
+		text = text[idx+len(placeholder):]
+	}
+	return segs
+}
+
+func joinParts(parts []Part) string {
+	switch len(parts) {
+	case 0:
+		return ""
+	case 1:
+		return parts[0].Text
+	}
+	size := 0
+	for _, p := range parts {
+		size += len(p.Text)
+	}
+	var b strings.Builder
+	b.Grow(size)
+	for _, p := range parts {
+		b.WriteString(p.Text)
+	}
+	return b.String()
 }
 
 func (v Vars) renderBase(text string) string {
@@ -363,52 +423,125 @@ func ResponseLengthText(name ResponseLength) string {
 }
 
 func wrapXML(content, tag string) string {
-	lines := strings.Split(strings.TrimSuffix(content, "\n"), "\n")
-	for i, line := range lines {
-		line = strings.TrimSuffix(line, "\r")
-		lines[i] = line
-		if line != "" {
-			lines[i] = "    " + line
+	return joinParts(wrapXMLParts([]Part{{Text: content}}, tag, ""))
+}
+
+type SectionKind string
+
+const (
+	SectionRole              SectionKind = "role"
+	SectionInstructions      SectionKind = "instructions"
+	SectionWritingStyle      SectionKind = "writing_style"
+	SectionOutputFormat      SectionKind = "output_format"
+	SectionStoryFrame        SectionKind = "story_frame"
+	SectionWorldWritingStyle SectionKind = "world_writing_style"
+)
+
+type Part struct {
+	Kind SectionKind
+	Text string
+}
+
+func wrapXMLParts(segs []Part, tag string, baseKind SectionKind) []Part {
+	nonEmpty := make([]Part, 0, len(segs))
+	for _, seg := range segs {
+		if seg.Text != "" {
+			nonEmpty = append(nonEmpty, seg)
 		}
 	}
-	return "<" + tag + ">\n" + strings.Join(lines, "\n") + "\n</" + tag + ">"
+	if n := len(nonEmpty); n > 0 {
+		nonEmpty[n-1].Text = strings.TrimSuffix(nonEmpty[n-1].Text, "\n")
+		if nonEmpty[n-1].Text == "" {
+			nonEmpty = nonEmpty[:n-1]
+		}
+	}
+	if len(nonEmpty) == 0 {
+		return []Part{{Kind: baseKind, Text: "<" + tag + ">\n\n</" + tag + ">"}}
+	}
+	atLineStart := true
+	for i := range nonEmpty {
+		isLastSeg := i == len(nonEmpty)-1
+		lines := strings.Split(nonEmpty[i].Text, "\n")
+		var b strings.Builder
+		b.Grow(len(nonEmpty[i].Text) + len(lines)*4)
+		for j, line := range lines {
+			hasNewlineAfter := j < len(lines)-1
+			if hasNewlineAfter || isLastSeg {
+				line = strings.TrimSuffix(line, "\r")
+			}
+			if line != "" {
+				if atLineStart {
+					b.WriteString("    ")
+					atLineStart = false
+				}
+				b.WriteString(line)
+			}
+			if hasNewlineAfter {
+				b.WriteByte('\n')
+				atLineStart = true
+			}
+		}
+		nonEmpty[i].Text = b.String()
+	}
+	if nonEmpty[0].Kind == baseKind {
+		nonEmpty[0].Text = "<" + tag + ">\n" + nonEmpty[0].Text
+	} else {
+		nonEmpty = append([]Part{{Kind: baseKind, Text: "<" + tag + ">\n"}}, nonEmpty...)
+	}
+	if nonEmpty[len(nonEmpty)-1].Kind == baseKind {
+		nonEmpty[len(nonEmpty)-1].Text += "\n</" + tag + ">"
+	} else {
+		nonEmpty = append(nonEmpty, Part{Kind: baseKind, Text: "\n</" + tag + ">"})
+	}
+	return nonEmpty
 }
 
-func (p Preset) SystemText(v Vars) string {
-	var parts []string
-	if p.Role != "" {
-		parts = append(parts, wrapXML(v.Render(p.Role), "Role"))
+func renderWrappedField(raw, tag string, baseKind SectionKind, v Vars) []Part {
+	if raw == "" {
+		return nil
 	}
-	if p.Instructions != "" {
-		parts = append(parts, wrapXML(v.Render(p.Instructions), "Instructions"))
-	}
-	return strings.Join(parts, "\n\n")
+	return wrapXMLParts(v.renderParts(raw, baseKind), tag, baseKind)
 }
 
-func (p Preset) PostHistoryText(v Vars) string {
-	var parts []string
-	if p.WritingStyle != "" {
-		parts = append(parts, wrapXML(v.Render(p.WritingStyle), "WritingStyle"))
+func (p Preset) SystemParts(v Vars) []Part {
+	role := renderWrappedField(p.Role, "Role", SectionRole, v)
+	instr := renderWrappedField(p.Instructions, "Instructions", SectionInstructions, v)
+	if len(role) > 0 && len(instr) > 0 {
+		role[len(role)-1].Text += "\n\n"
 	}
-	if p.OutputFormat != "" {
-		parts = append(parts, wrapXML(v.Render(p.OutputFormat), "OutputFormat"))
+	return append(role, instr...)
+}
+
+func (p Preset) PostHistoryParts(v Vars) []Part {
+	ws := renderWrappedField(p.WritingStyle, "WritingStyle", SectionWritingStyle, v)
+	of := renderWrappedField(p.OutputFormat, "OutputFormat", SectionOutputFormat, v)
+	if len(ws) > 0 && len(of) > 0 {
+		ws[len(ws)-1].Text += "\n\n"
 	}
-	return strings.Join(parts, "\n\n")
+	return append(ws, of...)
 }
 
 func (p Preset) AssembledText(v *Vars) string {
-	render := func(s string) string { return s }
 	if v != nil {
-		render = v.Render
+		var parts []string
+		if sys := p.SystemParts(*v); len(sys) > 0 {
+			parts = append(parts, joinParts(sys))
+		}
+		if post := p.PostHistoryParts(*v); len(post) > 0 {
+			parts = append(parts, joinParts(post))
+		}
+		return strings.Join(parts, "\n\n")
 	}
 	var parts []string
-	for _, f := range []struct{ text, tag string }{{p.Role, "Role"}, {p.Instructions, "Instructions"}, {p.WritingStyle, "WritingStyle"}} {
+	for _, f := range []struct{ text, tag string }{
+		{p.Role, "Role"},
+		{p.Instructions, "Instructions"},
+		{p.WritingStyle, "WritingStyle"},
+		{p.OutputFormat, "OutputFormat"},
+	} {
 		if f.text != "" {
-			parts = append(parts, wrapXML(render(f.text), f.tag))
+			parts = append(parts, wrapXML(f.text, f.tag))
 		}
-	}
-	if p.OutputFormat != "" {
-		parts = append(parts, wrapXML(render(p.OutputFormat), "OutputFormat"))
 	}
 	return strings.Join(parts, "\n\n")
 }

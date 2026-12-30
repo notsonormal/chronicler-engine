@@ -2,7 +2,6 @@ package prompt
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
@@ -19,9 +18,9 @@ const (
 
 // Objective blocks anchor in the history stream like loaded Lore to keep the earlier prefix stable.
 type objectivePlacements struct {
-	atOpening []string
-	postCut   []string
-	perKept   []string
+	atOpening [][]Part
+	postCut   [][]Part
+	perKept   [][]Part
 	prompted  []world.LoadedEntryKey
 }
 
@@ -30,7 +29,7 @@ type objectiveStream struct {
 	vars         preset.Vars
 	keptRows     []HistoryMessage
 	keptFrom     int
-	ends, starts [][]string
+	ends, starts [][][]Part
 	out          objectivePlacements
 }
 
@@ -42,18 +41,41 @@ func (r *renderer) placeObjectives(vars preset.Vars, keptFrom int) objectivePlac
 	keptRows := r.n.History[keptFrom:]
 	s := objectiveStream{
 		world: r.n.World, vars: vars, keptRows: keptRows, keptFrom: keptFrom,
-		ends: make([][]string, len(keptRows)), starts: make([][]string, len(keptRows)),
+		ends: make([][][]Part, len(keptRows)), starts: make([][][]Part, len(keptRows)),
 	}
 	for _, o := range r.n.World.Objectives {
 		if state, ok := r.n.ObjectiveProgress[o.Key]; ok {
 			s.place(o, state)
 		}
 	}
-	s.out.perKept = make([]string, len(keptRows))
+	s.out.perKept = make([][]Part, len(keptRows))
 	for i := range keptRows {
-		s.out.perKept[i] = strings.Join(slices.Concat(s.ends[i], s.starts[i]), "\n")
+		s.out.perKept[i] = joinObjectiveBlocks(s.ends[i], s.starts[i])
 	}
 	return s.out
+}
+
+func joinObjectiveBlocks(ends, starts [][]Part) []Part {
+	if len(ends) == 0 && len(starts) == 0 {
+		return nil
+	}
+	var out []Part
+	appendBlock := func(block []Part) {
+		if len(block) == 0 {
+			return
+		}
+		if len(out) > 0 {
+			out[len(out)-1].Text += "\n"
+		}
+		out = append(out, block...)
+	}
+	for _, b := range ends {
+		appendBlock(b)
+	}
+	for _, b := range starts {
+		appendBlock(b)
+	}
+	return out
 }
 
 func (s *objectiveStream) place(o world.Objective, state story.ObjectiveState) {
@@ -63,24 +85,24 @@ func (s *objectiveStream) place(o world.Objective, state story.ObjectiveState) {
 	}
 	if state.StartedAt != nil {
 		if pos, ok := s.anchor(*state.StartedAt); ok {
-			s.starts[pos] = append(s.starts[pos], s.started(o, objectiveStartedHeader))
+			s.starts[pos] = append(s.starts[pos], s.startedParts(o, objectiveStartedHeader))
 			// An end at the same Message follows its start, so the material comes before the
 			// status.
 			if ended && endAt == pos {
-				s.starts[pos] = append(s.starts[pos], objectiveEndedBlock(o.Key, state.Status))
+				s.starts[pos] = append(s.starts[pos], objectiveEndedParts(o.Key, state.Status))
 				return
 			}
 		} else if len(s.keptRows) == 0 || *state.StartedAt < s.keptRows[0].ID {
 			switch {
 			case s.keptFrom == 0:
-				s.out.atOpening = append(s.out.atOpening, s.started(o, objectiveStartedHeader))
+				s.out.atOpening = append(s.out.atOpening, s.startedParts(o, objectiveStartedHeader))
 			case state.Status == story.ObjectiveCurrent && s.hasKeyedMaterial(o):
-				s.out.postCut = append(s.out.postCut, s.started(o, objectivePostCutHeader))
+				s.out.postCut = append(s.out.postCut, s.startedParts(o, objectivePostCutHeader))
 			}
 		}
 	}
 	if ended {
-		s.ends[endAt] = append(s.ends[endAt], objectiveEndedBlock(o.Key, state.Status))
+		s.ends[endAt] = append(s.ends[endAt], objectiveEndedParts(o.Key, state.Status))
 	}
 }
 
@@ -92,8 +114,12 @@ func (s *objectiveStream) anchor(at ident.MessageID) (int, bool) {
 	return pos, pos >= 0
 }
 
-func (s *objectiveStream) started(o world.Objective, header string) string {
-	var sections []string
+func (s *objectiveStream) startedParts(o world.Objective, header string) []Part {
+	type matSection struct {
+		key  ident.LoreKey
+		text string
+	}
+	var sections []matSection
 	var seen []ident.LoreKey
 	for _, key := range o.Material {
 		entry, ok := s.world.Lorebook.Entry(key)
@@ -101,14 +127,26 @@ func (s *objectiveStream) started(o world.Objective, header string) string {
 			continue
 		}
 		seen = append(seen, key)
-		sections = append(sections, renderLoreEntry(entry, s.vars))
+		sections = append(sections, matSection{key: key, text: renderLoreEntry(entry, s.vars)})
 		s.out.prompted = append(s.out.prompted, world.LoreEntryKey(key))
 	}
-	block := "<ObjectiveStarted>\nObjective: " + string(o.Key) + "\n"
-	if len(sections) > 0 {
-		block += header + "\n" + strings.Join(sections, layerSeparator) + "\n"
+	head := "<ObjectiveStarted>\nObjective: " + string(o.Key) + "\n"
+	if len(sections) == 0 {
+		return []Part{{Kind: PartObjectiveStarted, Item: string(o.Key), Text: head + "</ObjectiveStarted>\n"}}
 	}
-	return block + "</ObjectiveStarted>\n"
+	parts := make([]Part, 0, 1+len(sections))
+	parts = append(parts, Part{Kind: PartObjectiveStarted, Item: string(o.Key), Text: head + header + "\n"})
+	for i, sec := range sections {
+		text := sec.text
+		if i > 0 {
+			text = layerSeparator + text
+		}
+		if i == len(sections)-1 {
+			text += "\n</ObjectiveStarted>\n"
+		}
+		parts = append(parts, Part{Kind: PartObjectiveLore, Item: string(sec.key), Text: text})
+	}
+	return parts
 }
 
 func (s *objectiveStream) hasKeyedMaterial(o world.Objective) bool {
@@ -117,6 +155,10 @@ func (s *objectiveStream) hasKeyedMaterial(o world.Objective) bool {
 	})
 }
 
-func objectiveEndedBlock(key ident.ObjectiveKey, status story.ObjectiveStatus) string {
-	return "<ObjectiveEnded>\nObjective: " + string(key) + "\nStatus: " + string(status) + "\n</ObjectiveEnded>\n"
+func objectiveEndedParts(key ident.ObjectiveKey, status story.ObjectiveStatus) []Part {
+	return []Part{{
+		Kind: PartObjectiveEnded,
+		Item: string(key),
+		Text: "<ObjectiveEnded>\nObjective: " + string(key) + "\nStatus: " + string(status) + "\n</ObjectiveEnded>\n",
+	}}
 }

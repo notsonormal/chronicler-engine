@@ -2,6 +2,7 @@ package prompt
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -70,29 +71,33 @@ func renderMemoryEntry(entry story.MemoryEntry) string {
 	)
 }
 
-func renderStoryMemoryFit(
+func renderStoryMemoryFitParts(
 	history []HistoryMessage,
 	entries []story.MemoryEntry,
 	space MemorySpace,
-	postCutFor func(dropped int) (string, int),
-) (storyMemory, postCut string, chosenDropped int) {
+	postCutFor func(dropped int) ([]Part, int),
+) (storyMemory, postCut []Part, chosenDropped int) {
 	if !space.IsSet() {
-		return "", "", len(entries)
+		return nil, nil, len(entries)
 	}
 	opening := openingText(history)
+	var openingID ident.MessageID
+	if len(history) > 0 {
+		openingID = history[0].ID
+	}
 	rendered := make([]string, len(entries))
 	for i, entry := range entries {
 		rendered[i] = renderMemoryEntry(entry)
 	}
 	for dropped := 0; dropped <= len(rendered); dropped++ {
-		postCutBlock, extraTokens := postCutFor(dropped)
-		memBlock := storyMemoryBlock(opening, rendered[dropped:])
-		if combinedLayerTokens(memBlock, postCutBlock)+extraTokens <= space.Tokens() {
-			return memBlock, postCutBlock, dropped
+		postCutParts, extraTokens := postCutFor(dropped)
+		memParts := storyMemoryParts(opening, openingID, entries[dropped:], rendered[dropped:])
+		if combinedLayerTokens(partsText(memParts), partsText(postCutParts))+extraTokens <= space.Tokens() {
+			return memParts, postCutParts, dropped
 		}
 	}
-	postCutBlock, _ := postCutFor(len(rendered))
-	return storyMemoryBlock(opening, nil), postCutBlock, len(rendered)
+	postCutParts, _ := postCutFor(len(rendered))
+	return storyMemoryParts(opening, openingID, nil, nil), postCutParts, len(rendered)
 }
 
 func openingText(history []HistoryMessage) string {
@@ -102,25 +107,52 @@ func openingText(history []HistoryMessage) string {
 	return openingOpen + strings.TrimSpace(history[0].Text) + openingClose
 }
 
-func storyMemoryBlock(opening string, renderedEntries []string) string {
+func memoryEntryItem(entry story.MemoryEntry) string {
+	if entry.ID != 0 {
+		return strconv.FormatInt(int64(entry.ID), 10)
+	}
+	return fmt.Sprintf("%d-%d", entry.FirstMessageID, entry.LastMessageID)
+}
+
+func storyMemoryParts(opening string, openingID ident.MessageID, entries []story.MemoryEntry, renderedEntries []string) []Part {
 	if opening == "" && len(renderedEntries) == 0 {
-		return ""
+		return nil
 	}
-	var b strings.Builder
-	b.WriteString(storyMemoryOpen)
-	b.WriteString(opening)
-	if len(renderedEntries) > 0 {
-		if opening != "" {
-			b.WriteByte('\n')
+	parts := make([]Part, 0, 1+len(renderedEntries))
+	if opening != "" {
+		text := storyMemoryOpen + opening
+		if len(renderedEntries) == 0 {
+			text += storyMemoryClose
 		}
-		b.WriteString(memoryEntriesOpen)
-		b.WriteString(memoryEntriesHead)
-		b.WriteString(layerSeparator)
-		b.WriteString(strings.Join(renderedEntries, layerSeparator))
-		b.WriteString(memoryEntriesClose)
+		parts = append(parts, Part{
+			Kind: PartOpening,
+			Item: strconv.FormatInt(int64(openingID), 10),
+			Text: text,
+		})
 	}
-	b.WriteString(storyMemoryClose)
-	return b.String()
+	for i, rendered := range renderedEntries {
+		text := rendered
+		if i == 0 {
+			prefix := memoryEntriesOpen + memoryEntriesHead + layerSeparator
+			if opening != "" {
+				prefix = "\n" + prefix
+			} else {
+				prefix = storyMemoryOpen + prefix
+			}
+			text = prefix + text
+		} else {
+			text = layerSeparator + text
+		}
+		if i == len(renderedEntries)-1 {
+			text += memoryEntriesClose + storyMemoryClose
+		}
+		parts = append(parts, Part{
+			Kind: PartMemoryEntry,
+			Item: memoryEntryItem(entries[i]),
+			Text: text,
+		})
+	}
+	return parts
 }
 
 func combinedLayerTokens(first, second string) int {
