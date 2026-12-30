@@ -99,8 +99,7 @@ func (r *Reader) pending(ctx context.Context, id ident.GameID, msgs []story.Mess
 }
 
 type Header struct {
-	Line       string
-	ShowLogout bool
+	Line string
 }
 
 func (r *Reader) Header(ctx context.Context, game *ident.GameID, missing bool) Header {

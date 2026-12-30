@@ -76,17 +76,3 @@ Then Stop storing prompts is on and disabled in Settings
 And POST /settings/prompt-storage is refused with 400 Bad Request
 And LLM messages store no prompt or reply text
 ```
-
-#### Scenario 8: Instance password guards static assets and visitor creation in browser storage mode
-
-```gherkin
-Given a server in browser storage mode with CHRONICLER_PASSWORD set
-When an unauthenticated client sends GET /assets/styles.css or GET /data/images/Redmist%20Estate.png
-Then the response is 401 Unauthorized and zero visitor engines are created
-When an unauthenticated client sends GET /health
-Then the response is 200 OK and zero visitor engines are created
-When the client logs in via POST /login
-Then GET /assets/styles.css returns 200 OK with zero visitor engines created
-And GET / returns 200 OK and creates one visitor engine
-And POST /logout succeeds without creating an extra visitor engine
-```

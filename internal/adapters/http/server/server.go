@@ -21,7 +21,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/notsonormal/chronicler-engine/internal/adapters/http/auth"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
@@ -56,14 +55,10 @@ type Deps struct {
 	DataDirs           []string
 	ResolveStaticImage StaticImageResolver
 	Log                *slog.Logger
-	Auth               *auth.Guard
-	// Avoids wrapping routes a second time when an outer handler (such as NewStaticMiddleware) already enforces Auth.
-	SkipAuthProtect bool
 }
 
 type server struct {
 	Deps
-	auth  *auth.Guard
 	log   *slog.Logger
 	etags sync.Map
 	// Embedded files have no time of their own, so every file shares this Last-Modified.
@@ -82,11 +77,7 @@ func New(deps Deps) *Server {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	guard := deps.Auth
-	if guard == nil {
-		guard = auth.New(auth.Config{})
-	}
-	s := &server{Deps: deps, auth: guard, log: log, modified: time.Now().UTC().Truncate(time.Second)}
+	s := &server{Deps: deps, log: log, modified: time.Now().UTC().Truncate(time.Second)}
 	s.parts = s.partRenderers()
 	mux := http.NewServeMux()
 	table := s.routeTable()
@@ -123,12 +114,7 @@ func New(deps Deps) *Server {
 			mux.HandleFunc(other+" "+entry.Pattern, s.methodNotAllowed(entry.Words))
 		}
 	}
-	public := httpkit.RefuseCrossSite(mux)
-	protected := httpkit.StampPosts(deps.Ledger, public)
-	handler := protected
-	if !deps.SkipAuthProtect {
-		handler = guard.Protect(protected, public)
-	}
+	handler := httpkit.StampPosts(deps.Ledger, httpkit.RefuseCrossSite(mux))
 	return &Server{
 		Handler: s.observeRequests(handler),
 		Routes:  routes,
@@ -250,6 +236,13 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request, name string) {
 	tag, _ := etag.(string)
 	w.Header().Set("ETag", tag)
 	http.ServeContent(w, r, name, s.modified, bytes.NewReader(content))
+}
+
+func (s *server) health(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte("ok\n"))
 }
 
 func (s *server) changes(w http.ResponseWriter, _ *http.Request) {
@@ -465,9 +458,7 @@ func (s *server) partRenderers() map[string]partRenderer {
 	}
 	return map[string]partRenderer{
 		"header": func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
-			h := reader.Header(ctx, game, opts.missingGame)
-			h.ShowLogout = s.auth.Enabled()
-			return s.Renderer.Header(h)
+			return s.Renderer.Header(reader.Header(ctx, game, opts.missingGame))
 		},
 		"failure-banner": func(ctx context.Context, reader *views.Reader, _ *ident.GameID, _ screenOptions) (string, error) {
 			roles, err := reader.FailureBanner(ctx)

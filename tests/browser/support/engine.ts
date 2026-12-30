@@ -26,7 +26,6 @@ export interface EngineOptions {
   prepareData?: (dataDir: string) => void;
   /** Serves data/images/ themselves instead of the small copies of the run. */
   shippedImages?: boolean;
-  password?: string;
 }
 
 export interface Engine {
@@ -89,7 +88,6 @@ export async function startEngine(script: Script = {}, opts: EngineOptions = {})
         ...noProviderKeys,
         CHRONICLER_EXTRA_DATA_DIRS: "",
         CHRONICLER_MOCK_SCRIPT: scriptPath,
-        CHRONICLER_PASSWORD: opts.password ?? "",
       },
     },
   );

@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
-	"github.com/notsonormal/chronicler-engine/internal/adapters/http/auth"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 )
 
@@ -331,8 +331,12 @@ func setVisitorCookie(w http.ResponseWriter, r *http.Request, token string) {
 		Path:     "/",
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   auth.IsHTTPS(r),
+		Secure:   isHTTPS(r),
 	})
+}
+
+func isHTTPS(r *http.Request) bool {
+	return r.TLS != nil || strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https")
 }
 
 func closeEntries(entries []*visitorEntry) {

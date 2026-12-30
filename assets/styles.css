@@ -290,27 +290,6 @@ body {
     white-space: nowrap;
 }
 
-.logout-form {
-    margin-left: auto;
-    padding-left: var(--spacing-md);
-    flex-shrink: 0;
-}
-
-.logout-btn {
-    background: transparent;
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    color: var(--color-text-muted);
-    padding: 3px 10px;
-    font-size: var(--font-size-xs);
-    cursor: pointer;
-    white-space: nowrap;
-}
-.logout-btn:hover {
-    color: var(--color-text-primary);
-    border-color: var(--color-text-muted);
-}
-
 .connection-key-status {
     display: inline-block;
     margin-top: 2px;

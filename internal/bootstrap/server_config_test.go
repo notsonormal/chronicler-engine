@@ -24,11 +24,8 @@ func TestExampleServerConfigLoadsAndValidates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadServerConfig(%s): %v", examplePath, err)
 	}
-	if cfg.Addr != "127.0.0.1:3000" {
-		t.Errorf("Addr = %q, want 127.0.0.1:3000", cfg.Addr)
-	}
-	if cfg.AllowUnauthenticatedNetwork {
-		t.Errorf("AllowUnauthenticatedNetwork = true, want false")
+	if cfg.Addr != ":3000" {
+		t.Errorf("Addr = %q, want :3000", cfg.Addr)
 	}
 	if cfg.StorageMode != bootstrap.StorageSQLite {
 		t.Errorf("StorageMode = %q, want %q", cfg.StorageMode, bootstrap.StorageSQLite)
@@ -105,7 +102,7 @@ func TestLoadServerConfigResolvesRelativePathsFromCWD(t *testing.T) {
 func TestStartWithoutServerConfigBehavesAsBefore(t *testing.T) {
 	t.Parallel()
 	defaults := bootstrap.DefaultConfig()
-	if defaults.Addr != "127.0.0.1:3000" || defaults.AllowUnauthenticatedNetwork || defaults.StorageMode != bootstrap.StorageSQLite ||
+	if defaults.Addr != ":3000" || defaults.StorageMode != bootstrap.StorageSQLite ||
 		!slices.Equal(defaults.DataDirs, []string{"data"}) || defaults.DBPath != "db/chronicler.sqlite" ||
 		defaults.World != "" || defaults.Persona != "leon_blackwood" ||
 		defaults.StorePrompts == nil || !*defaults.StorePrompts {
@@ -405,7 +402,6 @@ func TestLoadServerConfigValidationErrors(t *testing.T) {
 		{"secret_field", `{"secret": "shh"}`, []string{"secret", "environment"}},
 		{"secret_auth", `{"auth": "yes"}`, []string{"auth", "environment"}},
 		{"secret_auth_token", `{"auth_token": "tok"}`, []string{"auth_token", "environment"}},
-		{"nested_allow_unauthenticated", `{"nested": {"allow_unauthenticated_network": true}}`, []string{"allow_unauthenticated_network", "environment"}},
 		{"nested_secret", `{"provider": {"openrouter_api_key": "sk-test"}}`, []string{"openrouter_api_key", "environment"}},
 	}
 	for _, tc := range cases {
@@ -689,69 +685,4 @@ func httpPostForm(t *testing.T, rawURL string, form url.Values) (int, string) {
 		t.Fatal(err)
 	}
 	return res.StatusCode, string(body)
-}
-
-func TestNonLoopbackStartupGuard(t *testing.T) {
-	t.Parallel()
-	noEnv := func(string) string { return "" }
-
-	for _, addr := range []string{"0.0.0.0:3000", ":3000", "[::]:3000", "192.168.1.25:3000", "example.com:3000"} {
-		cfg := config(t)
-		cfg.Addr = addr
-		cfg.Env = noEnv
-		err := bootstrap.Run(t.Context(), cfg, nil)
-		if err == nil || !strings.Contains(err.Error(), "CHRONICLER_PASSWORD") || !strings.Contains(err.Error(), "allow_unauthenticated_network") {
-			t.Fatalf("Run(%q) without password = %v, want non-loopback refusal", addr, err)
-		}
-	}
-
-	for _, addr := range []string{"127.0.0.1:0", "[::1]:0", "localhost:0"} {
-		cfg := config(t)
-		cfg.Addr = addr
-		cfg.Env = noEnv
-		if err := bootstrap.ValidateNetworkGuard(cfg); err != nil {
-			t.Errorf("ValidateNetworkGuard(%q) = %v, want nil for loopback", addr, err)
-		}
-	}
-
-	withPW := config(t)
-	withPW.Addr = "0.0.0.0:0"
-	withPW.DataDirs = []string{mockData(t)}
-	withPW.Env = func(k string) string {
-		if k == "CHRONICLER_PASSWORD" {
-			return "network-pass"
-		}
-		return ""
-	}
-	logOut := startEngine(t, withPW)
-	if !servingAddr.MatchString(logOut) {
-		t.Fatalf("expected non-loopback server with password to start: %s", logOut)
-	}
-
-	browserCfg := config(t)
-	browserCfg.Addr = "0.0.0.0:3000"
-	browserCfg.StorageMode = "browser"
-	browserCfg.Env = noEnv
-	if err := bootstrap.ValidateNetworkGuard(browserCfg); err != nil {
-		t.Fatalf("ValidateNetworkGuard(browser mode) = %v, want nil", err)
-	}
-
-	cfgPath := filepath.Join(t.TempDir(), "allow-net.json")
-	writeJSONFile(t, cfgPath, map[string]any{
-		"address":                       "0.0.0.0:0",
-		"database":                      filepath.Join(t.TempDir(), "allow.sqlite"),
-		"data_dirs":                     []string{mockData(t)},
-		"allow_unauthenticated_network": true,
-	})
-	loaded, err := bootstrap.LoadServerConfig(cfgPath)
-	if err != nil {
-		t.Fatalf("LoadServerConfig(allow_unauthenticated_network): %v", err)
-	}
-	if !loaded.AllowUnauthenticatedNetwork {
-		t.Fatal("AllowUnauthenticatedNetwork = false, want true")
-	}
-	loaded.Env = noEnv
-	if out := startEngine(t, loaded); !servingAddr.MatchString(out) {
-		t.Fatalf("expected allow_unauthenticated_network server to start: %s", out)
-	}
 }

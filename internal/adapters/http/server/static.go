@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/notsonormal/chronicler-engine/internal/adapters/http/auth"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 )
@@ -17,7 +16,6 @@ type StaticDeps struct {
 	Assets             fs.FS
 	DataDirs           []string
 	ResolveStaticImage StaticImageResolver
-	Auth               *auth.Guard
 	Log                *slog.Logger
 }
 
@@ -26,10 +24,6 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	guard := deps.Auth
-	if guard == nil {
-		guard = auth.New(auth.Config{})
-	}
 	s := &server{
 		Deps: Deps{
 			Renderer:           deps.Renderer,
@@ -37,9 +31,7 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 			DataDirs:           deps.DataDirs,
 			ResolveStaticImage: deps.ResolveStaticImage,
 			Log:                log,
-			Auth:               guard,
 		},
-		auth:     guard,
 		log:      log,
 		modified: time.Now().UTC().Truncate(time.Second),
 	}
@@ -55,21 +47,6 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 				return
 			}
 			s.health(w, r)
-		case p == "/login":
-			switch r.Method {
-			case http.MethodGet, http.MethodHead:
-				s.loginPage(w, r)
-			case http.MethodPost:
-				s.loginSubmit(w, r)
-			default:
-				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			}
-		case p == "/logout":
-			if r.Method != http.MethodPost {
-				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-				return
-			}
-			s.logout(w, r)
 		case strings.HasPrefix(p, "/assets/"):
 			if !isGet {
 				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -95,8 +72,8 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 
 	appRoutes := newAppRouteMatcher(Routes())
 	handleStatic := s.observeRequests(httpkit.RefuseCrossSite(staticHandler))
-	dispatch := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if isStaticOrAuthPath(r.URL.Path) {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isStaticOrHealthPath(r.URL.Path) {
 			handleStatic.ServeHTTP(w, r)
 			return
 		}
@@ -110,14 +87,13 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 		}
 		notFound(w, r)
 	})
-	return guard.Protect(dispatch, handleStatic)
 }
 
 func newAppRouteMatcher(routes []RouteInfo) *http.ServeMux {
 	routeMatcher := http.NewServeMux()
 	nop := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
 	for _, r := range routes {
-		if isStaticOrAuthPath(r.Pattern) || r.Pattern == "/{file...}" {
+		if isStaticOrHealthPath(r.Pattern) || r.Pattern == "/{file...}" {
 			continue
 		}
 		routeMatcher.Handle(r.Method+" "+r.Pattern, nop)
@@ -132,7 +108,7 @@ func newAppRouteMatcher(routes []RouteInfo) *http.ServeMux {
 	return routeMatcher
 }
 
-func isStaticOrAuthPath(p string) bool {
-	return p == "/health" || p == "/login" || p == "/logout" || p == "/favicon.ico" ||
+func isStaticOrHealthPath(p string) bool {
+	return p == "/health" || p == "/favicon.ico" ||
 		strings.HasPrefix(p, "/assets/") || strings.HasPrefix(p, "/data/images/")
 }

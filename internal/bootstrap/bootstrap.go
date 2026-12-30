@@ -7,14 +7,12 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"net/netip"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/assets"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
-	"github.com/notsonormal/chronicler-engine/internal/adapters/http/auth"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/server"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/visitors"
@@ -36,15 +34,14 @@ import (
 const DefaultVisitorMaxBytes int64 = 32 * 1024 * 1024
 
 type Config struct {
-	Addr                        string
-	AllowUnauthenticatedNetwork bool
-	StorageMode                 StorageMode
-	DataDirs                    []string
-	DBPath                      string
-	World                       string
-	Persona                     string
-	StorePrompts                *bool
-	Env                         calls.Env
+	Addr         string
+	StorageMode  StorageMode
+	DataDirs     []string
+	DBPath       string
+	World        string
+	Persona      string
+	StorePrompts *bool
+	Env          calls.Env
 	// When non-empty, Run also opens the test control listener.
 	MockScript       string
 	Log              *slog.Logger
@@ -62,7 +59,7 @@ type Config struct {
 func DefaultConfig() Config {
 	storePrompts := true
 	return Config{
-		Addr: "127.0.0.1:3000", StorageMode: StorageSQLite,
+		Addr: ":3000", StorageMode: StorageSQLite,
 		DataDirs: []string{"data"}, DBPath: "db/chronicler.sqlite",
 		World: "", Persona: "leon_blackwood", StorePrompts: &storePrompts,
 	}
@@ -244,10 +241,6 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		checker = unavailableTextChecker{}
 	}
 	models := modelFor(llm.New(nil), scripted)
-	guard := auth.New(auth.Config{
-		Password: env("CHRONICLER_PASSWORD"),
-		Clock:    systemClock{}.Now,
-	})
 	maxBytes := cfg.VisitorMaxBytes
 	if maxBytes <= 0 {
 		maxBytes = DefaultVisitorMaxBytes
@@ -286,8 +279,6 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 				DataDirs:         cfg.DataDirs,
 				StorePrompts:     &forceStopPrompts,
 				Renderer:         renderer,
-				Auth:             guard,
-				SkipAuthProtect:  true,
 			})
 			if err != nil {
 				_ = store.Close()
@@ -315,7 +306,6 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		Assets:             assets.Files,
 		DataDirs:           cfg.DataDirs,
 		ResolveStaticImage: datafiles.ResolveStaticImage,
-		Auth:               guard,
 		Log:                log,
 	}, mgr)
 	app := &App{
@@ -344,45 +334,7 @@ func requireShippedWorld(shipped ports.Shipped, key ident.WorldKey) error {
 	return fmt.Errorf("boot the Game: the World %q does not exist; the Worlds that exist are: %s; pass -world with the key of one of them", key, available)
 }
 
-func ValidateNetworkGuard(cfg Config) error {
-	host, _, err := net.SplitHostPort(strings.TrimSpace(cfg.Addr))
-	if err != nil {
-		return fmt.Errorf("invalid listen address %q: %w", cfg.Addr, err)
-	}
-	if isLoopbackHost(host) {
-		return nil
-	}
-	env := cfg.Env
-	if env == nil {
-		env = os.Getenv
-	}
-	if strings.TrimSpace(env("CHRONICLER_PASSWORD")) != "" {
-		return nil
-	}
-	if !cfg.StorageMode.RequiresNetworkPassword() {
-		return nil
-	}
-	if cfg.AllowUnauthenticatedNetwork {
-		return nil
-	}
-	return fmt.Errorf("refusing to listen on non-loopback address %q without CHRONICLER_PASSWORD; set CHRONICLER_PASSWORD or allow_unauthenticated_network: true in a Server config", cfg.Addr)
-}
-
-func isLoopbackHost(host string) bool {
-	if strings.EqualFold(host, "localhost") {
-		return true
-	}
-	addr, err := netip.ParseAddr(host)
-	if err != nil {
-		return false
-	}
-	return addr.Unmap().IsLoopback()
-}
-
 func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
-	if err := ValidateNetworkGuard(cfg); err != nil {
-		return err
-	}
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}

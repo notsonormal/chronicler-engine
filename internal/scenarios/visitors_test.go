@@ -21,7 +21,6 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/assets"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
-	"github.com/notsonormal/chronicler-engine/internal/adapters/http/auth"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/server"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/visitors"
@@ -83,7 +82,6 @@ type visitorRigOpts struct {
 	maxVisitors int
 	idleTTL     time.Duration
 	maxBytes    int64
-	password    string
 }
 
 func newVisitorRig(t *testing.T, opts visitorRigOpts) *visitorRig {
@@ -109,7 +107,6 @@ func newVisitorRig(t *testing.T, opts visitorRigOpts) *visitorRig {
 	clk := &rigClock{cur: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)}
 	mdl := mock.New()
 	obs := newRigObserver()
-	guard := auth.New(auth.Config{Password: opts.password, Clock: clk.Now})
 	forceFalse := false
 
 	mgr, err := visitors.New(visitors.Config{
@@ -130,16 +127,14 @@ func newVisitorRig(t *testing.T, opts visitorRigOpts) *visitorRig {
 				return visitors.Session{}, err
 			}
 			wired, err := wiring.Wire(store, wiring.Deps{
-				Ledger:          ledger,
-				Clock:           clk,
-				Models:          mockModels(mdl),
-				Observer:        obs,
-				Assets:          assets.Files,
-				DataDirs:        []string{dataDir},
-				StorePrompts:    &forceFalse,
-				Renderer:        renderer,
-				Auth:            guard,
-				SkipAuthProtect: true,
+				Ledger:       ledger,
+				Clock:        clk,
+				Models:       mockModels(mdl),
+				Observer:     obs,
+				Assets:       assets.Files,
+				DataDirs:     []string{dataDir},
+				StorePrompts: &forceFalse,
+				Renderer:     renderer,
 			})
 			if err != nil {
 				_ = store.Close()
@@ -169,7 +164,6 @@ func newVisitorRig(t *testing.T, opts visitorRigOpts) *visitorRig {
 		Assets:             assets.Files,
 		DataDirs:           []string{dataDir},
 		ResolveStaticImage: datafiles.ResolveStaticImage,
-		Auth:               guard,
 	}, mgr)
 	return &visitorRig{handler: handler, mgr: mgr, model: mdl, clock: clk, obs: obs}
 }
@@ -651,100 +645,6 @@ func TestBrowserModeForcesPromptStorageOffAndLocked(t *testing.T) {
 		if strings.Contains(detail.Body.String(), sentinel) {
 			t.Fatalf("LLM message %s leaked prompt text", m[1])
 		}
-	}
-}
-
-// [docs/specs/visitors.md] SCENARIO: 8
-func TestBrowserModeWithPasswordProtectsStaticAndVisitorRoutes(t *testing.T) {
-	t.Parallel()
-	rig := newVisitorRig(t, visitorRigOpts{password: "secret-pass"})
-
-	for _, p := range []string{"/assets/styles.css", "/data/images/Redmist%20Estate.png"} {
-		rec := httptest.NewRecorder()
-		rig.handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
-		if rec.Code != http.StatusUnauthorized {
-			t.Fatalf("unauthenticated GET %s = %d, want 401", p, rec.Code)
-		}
-	}
-	if got := rig.mgr.ActiveCount(); got != 0 {
-		t.Fatalf("ActiveCount after unauthenticated static = %d, want 0", got)
-	}
-
-	healthRec := httptest.NewRecorder()
-	rig.handler.ServeHTTP(healthRec, httptest.NewRequest(http.MethodGet, "/health", nil))
-	if healthRec.Code != http.StatusOK {
-		t.Fatalf("GET /health = %d, want 200", healthRec.Code)
-	}
-	if got := rig.mgr.ActiveCount(); got != 0 {
-		t.Fatalf("ActiveCount after /health = %d, want 0", got)
-	}
-
-	loginReq := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(url.Values{"password": {"secret-pass"}}.Encode()))
-	loginReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	loginRec := httptest.NewRecorder()
-	rig.handler.ServeHTTP(loginRec, loginReq)
-	if loginRec.Code != http.StatusSeeOther {
-		t.Fatalf("POST /login = %d, want 303", loginRec.Code)
-	}
-	var sessionCookie *http.Cookie
-	for _, c := range loginRec.Result().Cookies() {
-		if c.Name == auth.SessionCookieName {
-			sessionCookie = c
-		}
-	}
-	if sessionCookie == nil {
-		t.Fatal("missing session cookie after login")
-	}
-
-	assetReq := httptest.NewRequest(http.MethodGet, "/assets/styles.css", nil)
-	assetReq.AddCookie(sessionCookie)
-	assetRec := httptest.NewRecorder()
-	rig.handler.ServeHTTP(assetRec, assetReq)
-	if assetRec.Code != http.StatusOK {
-		t.Fatalf("authenticated GET /assets/styles.css = %d, want 200", assetRec.Code)
-	}
-	if got := rig.mgr.ActiveCount(); got != 0 {
-		t.Fatalf("ActiveCount after authenticated static = %d, want 0", got)
-	}
-
-	rootReq := httptest.NewRequest(http.MethodGet, "/", nil)
-	rootReq.AddCookie(sessionCookie)
-	rootRec := httptest.NewRecorder()
-	rig.handler.ServeHTTP(rootRec, rootReq)
-	if rootRec.Code != http.StatusOK {
-		t.Fatalf("authenticated GET / = %d, want 200", rootRec.Code)
-	}
-	if got := rig.mgr.ActiveCount(); got != 1 {
-		t.Fatalf("ActiveCount after authenticated GET / = %d, want 1", got)
-	}
-	var visitorCookie *http.Cookie
-	for _, c := range rootRec.Result().Cookies() {
-		if c.Name == visitors.VisitorCookieName {
-			visitorCookie = c
-		}
-	}
-	if visitorCookie == nil {
-		t.Fatal("missing visitor cookie after authenticated GET /")
-	}
-
-	hdrReq := httptest.NewRequest(http.MethodGet, "/screen?parts=header", nil)
-	hdrReq.AddCookie(sessionCookie)
-	hdrReq.AddCookie(visitorCookie)
-	hdrRec := httptest.NewRecorder()
-	rig.handler.ServeHTTP(hdrRec, hdrReq)
-	if hdrRec.Code != http.StatusOK || !strings.Contains(hdrRec.Body.String(), `id="logout-btn"`) {
-		t.Fatalf("authenticated GET /screen?parts=header = (%d, %s), want logout-btn", hdrRec.Code, hdrRec.Body.String())
-	}
-
-	logoutReq := httptest.NewRequest(http.MethodPost, "/logout", nil)
-	logoutReq.AddCookie(sessionCookie)
-	logoutRec := httptest.NewRecorder()
-	rig.handler.ServeHTTP(logoutRec, logoutReq)
-	if logoutRec.Code != http.StatusSeeOther {
-		t.Fatalf("POST /logout = %d, want 303", logoutRec.Code)
-	}
-	if got := rig.mgr.ActiveCount(); got != 1 {
-		t.Fatalf("ActiveCount after POST /logout = %d, want 1", got)
 	}
 }
 

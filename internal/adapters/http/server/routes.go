@@ -120,9 +120,6 @@ func (s *server) routeTable() []routeEntry {
 
 	return []routeEntry{
 		globalFunc("GET", "/health", "reports server liveness without game or instance data", s.health),
-		globalFunc("GET", "/login", "renders the instance login page", s.loginPage),
-		globalFunc("POST", "/login", "authenticates an instance password and starts a session", s.loginSubmit),
-		globalFunc("POST", "/logout", "ends the current authenticated session", s.logout),
 		globalFunc("GET", "/{$}", "serves the dashboard shell HTML", s.index),
 		globalFunc("GET", "/assets/{file...}", "serves static dashboard JS and CSS assets", s.asset),
 		globalFunc("GET", "/{file...}", "serves root-level static shell files and 404s per dashboard.md", s.asset),

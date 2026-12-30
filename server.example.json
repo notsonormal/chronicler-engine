@@ -1,6 +1,5 @@
 {
-  "address": "127.0.0.1:3000",
-  "allow_unauthenticated_network": false,
+  "address": ":3000",
   "storage_mode": "sqlite",
   "database": "db/chronicler.sqlite",
   "data_dirs": [

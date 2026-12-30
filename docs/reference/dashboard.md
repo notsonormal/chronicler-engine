@@ -21,11 +21,11 @@ Every request ends in one of five outcomes based on HTTP status:
 
 - **Done (`2xx`).** Accepted or completed.
 - **Refused (`409`).** Busy Game, gone Game (`X-Chronicler-Game` or `?game=` naming a Game that no longer exists: `"The Game is gone, so ..."`), or target Message is no longer the last Message.
-- **Invalid (other `4xx`).** Bad input, `401` authentication required, `403` cross-site POST refusal (`httpkit.RefuseCrossSite`), `404` missing dialog/record target, `413` oversized body or storage limit (`ErrStorageLimit`), `415` wrong `Content-Type`, or `429` login cooldown.
+- **Invalid (other `4xx`).** Bad input, `403` cross-site POST refusal (`httpkit.RefuseCrossSite`), `404` missing dialog/record target, `413` oversized body or storage limit (`ErrStorageLimit`), or `415` wrong `Content-Type`.
 - **Failed (`5xx`).** Engine or storage error.
 - **No answer.** Network failure or silence timeout (`DEFAULT_ASK_TIMEOUT_MS`, 10 seconds per chunk) on `GET /changes` or `GET /screen`.
 
-`httpkit.StampPosts` writes `X-Revision` (`<server>:<revision>`) on every `POST` response. When instance password auth is active, unauthenticated `401` responses and `/login` responses omit `X-Revision`. Confirmations, dialog closes, and Action input clears wait until `GET /screen` displays that stamp (or a newer server id after a restart). On refusal, the engine writes nothing. The first line of an error fragment (`<div class="error-message">`) is the summary; remaining lines appear under Details.
+`httpkit.StampPosts` writes `X-Revision` (`<server>:<revision>`) on every `POST` response. Confirmations, dialog closes, and Action input clears wait until `GET /screen` displays that stamp (or a newer server id after a restart). On refusal, the engine writes nothing. The first line of an error fragment (`<div class="error-message">`) is the summary; remaining lines appear under Details.
 
 Every `GameBound` route registered in `server.Server.Routes` (including `GET /debug/is_busy`, `GET /debug/state`, and `GET /fragment/message/{id}/room`) checks `X-Chronicler-Game` (or `?game=`) via `httpkit.GameBound`: a named Game that does not exist returns `409` (`"The Game is gone, so ..."`); when no Game is named, it falls back to the stored initial Game, or the newest saved Game when unset (or `400` `"No active game"` if no Game exists). `Delete`, `Retry`, `Retrigger`, swipe switch, Room change, and the `/rewrite` routes also name their target Message id. Drafts (`#command-form` when non-empty, inline Message edits, and `#action-preview`) pin `data-draft-game` to the Game shown when editing started.
 
@@ -53,7 +53,7 @@ The browser owns only client view state:
 
 ## Parts of the Game Tab
 
-The shell displays `#header`, `#failure-banner`, `#notice`, the tab bar, and the active tab panel. The header shows the tab's Game Display name (`Game not found` when the named Game no longer exists, or `No active game` when storage holds no Games), plus a `Log out` control when `CHRONICLER_PASSWORD` is active.
+The shell displays `#header`, `#failure-banner`, `#notice`, the tab bar, and the active tab panel. The header shows the tab's Game Display name (`Game not found` when the named Game no longer exists, or `No active game` when storage holds no Games).
 
 The Game tab contains nine `[data-part]` containers:
 
