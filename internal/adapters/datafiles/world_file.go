@@ -211,56 +211,64 @@ func readZipToMapFS(
 		return nil, invalidWorldFile(fmt.Sprintf("the zip has too many files (maximum %d)", maxEntries))
 	}
 
+	entries, err := checkZipEntries(zr.File, maxUnpacked, entryLimit, fileLabel)
+	if err != nil {
+		return nil, err
+	}
 	memFS := fstest.MapFS{}
-	seen := make(map[string]bool, len(zr.File))
-	totalUnpacked := 0
+	for _, f := range entries {
+		data, err := unpackZipEntry(f)
+		if err != nil {
+			return nil, invalidWorldFile("the zip is damaged")
+		}
+		memFS[f.Name] = &fstest.MapFile{Data: data}
+	}
+	return memFS, nil
+}
 
-	for _, f := range zr.File {
+// checkZipEntries runs before any entry is unpacked, so refusing a hostile zip costs no memory.
+func checkZipEntries(files []*zip.File, maxUnpacked int, entryLimit func(string) int, fileLabel string) ([]*zip.File, error) {
+	entries := make([]*zip.File, 0, len(files))
+	seen := make(map[string]bool, len(files))
+	var totalUnpacked uint64
+	for _, f := range files {
 		if f.Mode()&fs.ModeSymlink != 0 {
 			return nil, invalidWorldFile(fmt.Sprintf("unsafe link entry %q in %s", f.Name, fileLabel))
 		}
 		isDir := f.FileInfo().IsDir() || strings.HasSuffix(f.Name, "/")
-		cleanName, ok := safeZipEntryPath(f.Name, isDir)
-		if !ok {
+		if !isSafeZipEntryPath(f.Name, isDir) {
 			return nil, invalidWorldFile(fmt.Sprintf("unsafe path %q in %s", f.Name, fileLabel))
 		}
 		if isDir {
 			continue
 		}
-		if seen[cleanName] {
-			return nil, invalidWorldFile(fmt.Sprintf("duplicate file %q in %s", cleanName, fileLabel))
+		if seen[f.Name] {
+			return nil, invalidWorldFile(fmt.Sprintf("duplicate file %q in %s", f.Name, fileLabel))
 		}
-		seen[cleanName] = true
+		seen[f.Name] = true
 
-		entryMax := entryLimit(cleanName)
-		remaining := maxUnpacked - totalUnpacked
+		entryMax := entryLimit(f.Name)
 		if f.UncompressedSize64 > uint64(entryMax) {
-			return nil, invalidWorldFile(fmt.Sprintf("file %q exceeds the %d MB entry limit", cleanName, entryMax/(1024*1024)))
+			return nil, invalidWorldFile(fmt.Sprintf("file %q exceeds the %d MB entry limit", f.Name, entryMax/(1024*1024)))
 		}
-		if f.UncompressedSize64 > uint64(remaining) {
+		totalUnpacked += f.UncompressedSize64
+		if totalUnpacked > uint64(maxUnpacked) {
 			return nil, invalidWorldFile(fmt.Sprintf("unpacked %s exceeds the %d MB size limit", fileLabel, maxUnpacked/(1024*1024)))
 		}
-
-		limit := min(entryMax, remaining)
-		rc, err := f.Open()
-		if err != nil {
-			return nil, invalidWorldFile("the zip is damaged")
-		}
-		data, readErr := io.ReadAll(io.LimitReader(rc, int64(limit)+1))
-		closeErr := rc.Close()
-		if readErr != nil || closeErr != nil {
-			return nil, invalidWorldFile("the zip is damaged")
-		}
-		if len(data) > limit {
-			if len(data) > entryMax {
-				return nil, invalidWorldFile(fmt.Sprintf("file %q exceeds the %d MB entry limit", cleanName, entryMax/(1024*1024)))
-			}
-			return nil, invalidWorldFile(fmt.Sprintf("unpacked %s exceeds the %d MB size limit", fileLabel, maxUnpacked/(1024*1024)))
-		}
-		totalUnpacked += len(data)
-		memFS[cleanName] = &fstest.MapFile{Data: data}
+		entries = append(entries, f)
 	}
-	return memFS, nil
+	return entries, nil
+}
+
+// unpackZipEntry needs no size limit of its own: archive/zip fails an entry that unpacks to more
+// than its listed size.
+func unpackZipEntry(f *zip.File) ([]byte, error) {
+	rc, err := f.Open()
+	if err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(rc)
+	return data, errors.Join(err, rc.Close())
 }
 
 func readFormatInfo(memFS fstest.MapFS) (formatFile, error) {
@@ -344,27 +352,24 @@ func validateWorldFileLayout(memFS fstest.MapFS, worldKey string) error {
 	return nil
 }
 
-func safeZipEntryPath(name string, isDir bool) (string, bool) {
+func isSafeZipEntryPath(name string, isDir bool) bool {
 	if name == "" || strings.HasPrefix(name, "/") || strings.ContainsRune(name, '\\') ||
 		strings.ContainsRune(name, '\x00') || strings.Contains(name, "//") {
-		return "", false
+		return false
 	}
 	trimmed := name
 	if isDir {
 		trimmed = strings.TrimSuffix(trimmed, "/")
 		if trimmed == "" {
-			return "", false
+			return false
 		}
 	}
 	for _, seg := range strings.Split(trimmed, "/") {
 		if seg == "" || seg == "." || seg == ".." {
-			return "", false
+			return false
 		}
 	}
-	if !fs.ValidPath(trimmed) {
-		return "", false
-	}
-	return trimmed, true
+	return fs.ValidPath(trimmed)
 }
 
 func invalidWorldFile(msg string) error {

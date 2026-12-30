@@ -152,10 +152,17 @@ func (s *server) readUploadedZip(
 	words httpkit.Words,
 	missingMsg, readErrMsg, tooLargeFmt string,
 ) ([]byte, bool) {
-	r.Body = http.MaxBytesReader(w, r.Body, int64(maxBytes)+64*1024)
+	maxBody := int64(maxBytes) + 64*1024
+	r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 	mr, err := r.MultipartReader()
 	if err != nil {
 		s.writeZipUploadReadError(w, err, words, readErrMsg, tooLargeFmt, maxBytes)
+		return nil, false
+	}
+	if r.ContentLength > maxBody {
+		// Read the body without keeping it: a browser that is still sending may not show the answer.
+		_, _ = io.Copy(io.Discard, r.Body)
+		s.writeZipTooLarge(w, tooLargeFmt, maxBytes)
 		return nil, false
 	}
 	var fileData []byte

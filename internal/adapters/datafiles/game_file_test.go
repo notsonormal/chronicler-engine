@@ -540,17 +540,26 @@ func TestDecodeGameFileRejectsHostileAndInvalidInputs(t *testing.T) {
 		t.Fatalf("too-many-entries err = %v", err)
 	}
 
-	bomb := map[string][]byte{
-		"format.json":         validFormat,
-		"worlds/a/world.json": validWorld,
-		"game.json":           validGame,
+	var bomb bytes.Buffer
+	zwBomb := zip.NewWriter(&bomb)
+	for i := range 15 {
+		addZipEntryWithListedSize(t, zwBomb, "images/b"+fmtNum(i)+".png", nil, 9*1024*1024)
 	}
-	chunk := append(append([]byte{}, minimalValidPNG...), bytes.Repeat([]byte{0}, 9*1024*1024)...)
-	for i := 0; i < 15; i++ {
-		bomb["images/b"+fmtNum(i)+".png"] = chunk
+	if err := zwBomb.Close(); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := gameCodec.DecodeGameFile(makeZip(bomb)); err == nil || !strings.Contains(err.Error(), "unpacked Game file exceeds") {
+	if _, err := gameCodec.DecodeGameFile(bomb.Bytes()); err == nil || !strings.Contains(err.Error(), "unpacked Game file exceeds") {
 		t.Fatalf("zip-bomb err = %v", err)
+	}
+
+	var liar bytes.Buffer
+	zwLiar := zip.NewWriter(&liar)
+	addZipEntryWithListedSize(t, zwLiar, "format.json", validFormat, 1)
+	if err := zwLiar.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gameCodec.DecodeGameFile(liar.Bytes()); err == nil || !strings.Contains(err.Error(), "the zip is damaged") {
+		t.Fatalf("entry larger than its listed size: err = %v", err)
 	}
 
 	var validGameBuf bytes.Buffer
