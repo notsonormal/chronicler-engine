@@ -1,6 +1,6 @@
-# Feature Spec: Browser-Side Browser Saves
+# Feature Spec: Browser Storage
 
-In browser storage mode, the dashboard script keeps the visitor's Browser save in IndexedDB, restores it automatically after server restarts, and lets the visitor wipe it with Forget everything.
+In browser storage mode, the dashboard script keeps the visitor's data in IndexedDB, restores it automatically after server restarts, and lets the visitor wipe it with Forget everything.
 
 ## Scenarios
 
@@ -53,10 +53,10 @@ When the visitor opens the page or plays an Action in browser storage mode
 Then Settings and the status notice warn that browser storage is unavailable and point to Games → Export for a Game file backup
 ```
 
-#### Scenario 7: Tampered IndexedDB save shows an error notice
+#### Scenario 7: Tampered IndexedDB data shows an error notice
 
 ```gherkin
-Given a tampered or corrupted Browser save in IndexedDB
+Given tampered or corrupted stored browser data in IndexedDB
 When the page attempts to restore it on a fresh server
 Then the server refuses the restore and the dashboard shows a clear error notice
 ```
@@ -74,5 +74,5 @@ Then the dashboard shows a notice explaining that the interrupted generation did
 ```gherkin
 Given a visitor in browser storage mode with saved Games and Connections
 When the visitor opens Settings → Browser Storage, clicks Forget everything, and confirms
-Then POST /browser-save/forget runs, IndexedDB and sessionStorage are cleared, and reloading starts a fresh visitor session
+Then POST /browser-storage/forget runs, IndexedDB and sessionStorage are cleared, and reloading starts a fresh visitor session
 ```

@@ -116,12 +116,12 @@ interface StoredMeta {
   images: string[];
 }
 
-async function readBrowserSaveMeta(page: Page): Promise<StoredMeta | null> {
+async function readBrowserStorageMeta(page: Page): Promise<StoredMeta | null> {
   return page.evaluate(async () => {
     const dbs = await indexedDB.databases();
-    if (!dbs.some((d) => d.name === "chronicler_browser_save_v1")) return null;
+    if (!dbs.some((d) => d.name === "chronicler_browser_storage_v1")) return null;
     return new Promise<StoredMeta | null>((resolve, reject) => {
-      const req = indexedDB.open("chronicler_browser_save_v1", 1);
+      const req = indexedDB.open("chronicler_browser_storage_v1", 1);
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -150,11 +150,11 @@ async function waitForSyncedGeneration(page: Page, minGeneration: number): Promi
   await expect
     .poll(async () => {
       await askNow(page);
-      const meta = await readBrowserSaveMeta(page);
+      const meta = await readBrowserStorageMeta(page);
       return meta?.generation ?? 0;
     }, POLL)
     .toBeGreaterThanOrEqual(minGeneration);
-  return (await readBrowserSaveMeta(page))!;
+  return (await readBrowserStorageMeta(page))!;
 }
 
 async function openSettings(page: Page): Promise<void> {
@@ -208,7 +208,7 @@ async function createNewGameViaUI(page: Page, displayName: string): Promise<stri
   return gameOf(page);
 }
 
-// [docs/specs/browser_saves.md] SCENARIO: 1
+// [docs/specs/browser_storage.md] SCENARIO: 1
 test("server restart recovers the story and produces a byte-for-byte identical next-Action prompt", needsBrowserStorage, async ({
   browser,
   launch,
@@ -282,7 +282,7 @@ test("server restart recovers the story and produces a byte-for-byte identical n
   }
 });
 
-// [docs/specs/browser_saves.md] SCENARIO: 2
+// [docs/specs/browser_storage.md] SCENARIO: 2
 test("two tabs with two Games survive server restart and stay playable in their tabs", needsBrowserStorage, async ({
   context,
   launch,
@@ -335,7 +335,7 @@ test("two tabs with two Games survive server restart and stay playable in their 
   expect(await gameOf(page2)).toBe(game2);
 });
 
-// [docs/specs/browser_saves.md] SCENARIO: 3
+// [docs/specs/browser_storage.md] SCENARIO: 3
 test("visitor Connection and API key survive server restart without echoing the key in HTML", needsBrowserStorage, async ({
   page,
   launch,
@@ -390,7 +390,7 @@ test("visitor Connection and API key survive server restart without echoing the 
   }
 });
 
-// [docs/specs/browser_saves.md] SCENARIO: 4
+// [docs/specs/browser_storage.md] SCENARIO: 4
 test("incremental sync fetches state and only the changed Game without re-fetching unchanged Games or images", needsBrowserStorage, async ({
   page,
   launch,
@@ -430,7 +430,7 @@ test("incremental sync fetches state and only the changed Game without re-fetchi
   const fetchedUrls: string[] = [];
   page.on("request", (req) => {
     const parsed = new URL(req.url());
-    if (parsed.pathname.startsWith("/browser-save/")) {
+    if (parsed.pathname.startsWith("/browser-storage/")) {
       fetchedUrls.push(parsed.pathname + parsed.search);
     }
   });
@@ -441,13 +441,13 @@ test("incremental sync fetches state and only the changed Game without re-fetchi
 
   await waitForSyncedGeneration(page, syncedBefore.generation + 1);
 
-  expect(fetchedUrls).toContain("/browser-save/state");
-  expect(fetchedUrls).toContain(`/browser-save/game?id=${game1}`);
-  expect(fetchedUrls).not.toContain(`/browser-save/game?id=${game2}`);
-  expect(fetchedUrls.some((p) => p.startsWith("/browser-save/image"))).toBe(false);
+  expect(fetchedUrls).toContain("/browser-storage/state");
+  expect(fetchedUrls).toContain(`/browser-storage/game?id=${game1}`);
+  expect(fetchedUrls).not.toContain(`/browser-storage/game?id=${game2}`);
+  expect(fetchedUrls.some((p) => p.startsWith("/browser-storage/image"))).toBe(false);
 });
 
-// [docs/specs/browser_saves.md] SCENARIO: 5
+// [docs/specs/browser_storage.md] SCENARIO: 5
 test("stale tab restore receives 409 Conflict and shows a notice instead of overwriting newer state", needsBrowserStorage, async ({
   context,
   launch,
@@ -472,11 +472,11 @@ test("stale tab restore receives 409 Conflict and shows a notice instead of over
   await engine1.stop();
   const engine2 = await launch({}, { storageMode: "browser", addr: host });
 
-  const heldRestore = holdRoutes(pageB, "**/browser-save/restore");
+  const heldRestore = holdRoutes(pageB, "**/browser-storage/restore");
   await heldRestore.start();
   const restoreStatuses: number[] = [];
   pageB.on("response", (res) => {
-    if (new URL(res.url()).pathname === "/browser-save/restore") {
+    if (new URL(res.url()).pathname === "/browser-storage/restore") {
       restoreStatuses.push(res.status());
     }
   });
@@ -503,7 +503,7 @@ test("stale tab restore receives 409 Conflict and shows a notice instead of over
         return html.includes('data-status="idle"') && html.includes(`newer tab action ${actionCount}`);
       }, POLL)
       .toBe(true);
-    const mRes = await pageA.request.get(`${engine2.url}/browser-save/manifest`);
+    const mRes = await pageA.request.get(`${engine2.url}/browser-storage/manifest`);
     expect(mRes.ok()).toBe(true);
     serverManifest = await mRes.json();
   }
@@ -514,14 +514,14 @@ test("stale tab restore receives 409 Conflict and shows a notice instead of over
   await heldChangesA.release();
 
   await expect.poll(() => restoreStatuses, POLL).toContain(409);
-  await expect(pageB.locator("#browser-save-notice")).toBeVisible();
-  await expect(pageB.locator("#browser-save-notice")).toContainText("Another tab already updated your saved progress");
+  await expect(pageB.locator("#browser-storage-notice")).toBeVisible();
+  await expect(pageB.locator("#browser-storage-notice")).toContainText("Another tab already updated your saved progress");
   await expect(pageB.locator("#story-log")).toContainText(`newer tab action ${actionCount}`);
   await expect(pageB.locator("#story-log")).not.toContainText("action one before restart");
 
   await expect
     .poll(async () => {
-      const metaB = await readBrowserSaveMeta(pageB);
+      const metaB = await readBrowserStorageMeta(pageB);
       return metaB
         ? {
             serverId: metaB.serverId,
@@ -540,7 +540,7 @@ test("stale tab restore receives 409 Conflict and shows a notice instead of over
   expect(serverManifest!.games).not.toEqual(meta.games);
 });
 
-// [docs/specs/browser_saves.md] SCENARIO: 6
+// [docs/specs/browser_storage.md] SCENARIO: 6
 test("blocked IndexedDB warns that browser storage is unavailable and points to Games → Export", needsBrowserStorage, async ({
   page,
   launch,
@@ -561,25 +561,25 @@ test("blocked IndexedDB warns that browser storage is unavailable and points to 
   });
 
   await openDashboard(page, engine);
-  await expect(page.locator("#browser-save-notice")).toBeVisible();
-  await expect(page.locator("#browser-save-notice")).toContainText("Browser storage is unavailable");
-  await expect(page.locator("#browser-save-notice")).toContainText("Games → Export");
-  await expect(page.locator("#browser-save-notice")).toContainText("Game file");
+  await expect(page.locator("#browser-storage-notice")).toBeVisible();
+  await expect(page.locator("#browser-storage-notice")).toContainText("Browser storage is unavailable");
+  await expect(page.locator("#browser-storage-notice")).toContainText("Games → Export");
+  await expect(page.locator("#browser-storage-notice")).toContainText("Game file");
 
   await sendAction(page, "play while storage is blocked");
   await expect(page.locator("#story-log")).toContainText("[MockNarration] play while storage is blocked");
   await pollUntilReady(page);
-  await expect(page.locator("#browser-save-notice")).toBeVisible();
+  await expect(page.locator("#browser-storage-notice")).toBeVisible();
 
   await openSettings(page);
   await page.locator("#subtab-browser-storage").click();
-  await expect(page.locator("#browser-save-status")).toContainText("Browser storage unavailable");
-  await expect(page.locator("#browser-save-status")).toContainText("Games → Export");
-  await expect(page.locator("#browser-save-status")).toContainText("Game file");
+  await expect(page.locator("#browser-storage-status")).toContainText("Browser storage unavailable");
+  await expect(page.locator("#browser-storage-status")).toContainText("Games → Export");
+  await expect(page.locator("#browser-storage-status")).toContainText("Game file");
 });
 
-// [docs/specs/browser_saves.md] SCENARIO: 7
-test("tampered IndexedDB save triggers a 400 refusal and shows a clear error notice without wiping storage", needsBrowserStorage, async ({
+// [docs/specs/browser_storage.md] SCENARIO: 7
+test("tampered IndexedDB data triggers a 400 refusal and shows a clear error notice without wiping storage", needsBrowserStorage, async ({
   page,
   launch,
 }) => {
@@ -594,7 +594,7 @@ test("tampered IndexedDB save triggers a 400 refusal and shows a clear error not
 
   await page.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("chronicler_browser_save_v1", 1);
+      const req = indexedDB.open("chronicler_browser_storage_v1", 1);
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -626,7 +626,7 @@ test("tampered IndexedDB save triggers a 400 refusal and shows a clear error not
 
   const restoreStatuses: number[] = [];
   page.on("response", (res) => {
-    if (new URL(res.url()).pathname === "/browser-save/restore") {
+    if (new URL(res.url()).pathname === "/browser-storage/restore") {
       restoreStatuses.push(res.status());
     }
   });
@@ -635,15 +635,15 @@ test("tampered IndexedDB save triggers a 400 refusal and shows a clear error not
   await waitForScreen(page);
 
   await expect.poll(() => restoreStatuses, POLL).toContain(400);
-  await expect(page.locator("#browser-save-notice")).toBeVisible();
-  await expect(page.locator("#browser-save-notice")).toContainText("Saved browser data could not be loaded");
-  await expect(page.locator("#browser-save-notice")).toContainText("Forget everything");
+  await expect(page.locator("#browser-storage-notice")).toBeVisible();
+  await expect(page.locator("#browser-storage-notice")).toContainText("Saved browser data could not be loaded");
+  await expect(page.locator("#browser-storage-notice")).toContainText("Forget everything");
 
-  const metaAfter = await readBrowserSaveMeta(page);
+  const metaAfter = await readBrowserStorageMeta(page);
   expect(metaAfter?.generation).toBe(metaBefore.generation);
 });
 
-// [docs/specs/browser_saves.md] SCENARIO: 8
+// [docs/specs/browser_storage.md] SCENARIO: 8
 test("server restart during an active Job restores earlier state and shows an interrupted-Action notice", needsBrowserStorage, async ({
   page,
   launch,
@@ -675,9 +675,9 @@ test("server restart during an active Job restores earlier state and shows an in
     await engine1.stop();
     await launch({}, { storageMode: "browser", addr: host });
 
-    await expect(page.locator("#browser-save-notice")).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator("#browser-save-notice")).toContainText("The server restarted during your Action");
-    await expect(page.locator("#browser-save-notice")).toContainText("did not finish");
+    await expect(page.locator("#browser-storage-notice")).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator("#browser-storage-notice")).toContainText("The server restarted during your Action");
+    await expect(page.locator("#browser-storage-notice")).toContainText("did not finish");
     await expect(page.locator("#story-log")).toContainText("saved action before crash");
     await expect(page.locator("#story-log")).not.toContainText("A lantern flickers in response 2.");
     await pollUntilReady(page);
@@ -690,7 +690,7 @@ test("server restart during an active Job restores earlier state and shows an in
   }
 });
 
-// [docs/specs/browser_saves.md] SCENARIO: 9
+// [docs/specs/browser_storage.md] SCENARIO: 9
 test("Forget everything wipes IndexedDB, sessionStorage, and server session", needsBrowserStorage, async ({
   page,
   launch,
@@ -713,11 +713,11 @@ test("Forget everything wipes IndexedDB, sessionStorage, and server session", ne
 
   await openSettings(page);
   await page.locator("#subtab-browser-storage").click();
-  await expect(page.locator("#browser-save-status")).toContainText("Saved in this browser");
+  await expect(page.locator("#browser-storage-status")).toContainText("Saved in this browser");
 
   let forgetStatus = 0;
   page.on("response", (res) => {
-    if (reqPath(res.url()) === "/browser-save/forget" && res.request().method() === "POST") {
+    if (reqPath(res.url()) === "/browser-storage/forget" && res.request().method() === "POST") {
       forgetStatus = res.status();
     }
   });
@@ -737,7 +737,7 @@ test("Forget everything wipes IndexedDB, sessionStorage, and server session", ne
   expect(forgetStatus).toBe(200);
   await expect(page.locator("#story-log")).not.toContainText("story line to be forgotten");
 
-  const metaAfter = await readBrowserSaveMeta(page);
+  const metaAfter = await readBrowserStorageMeta(page);
   expect(metaAfter).toBeNull();
 
   const sessionLen = await page.evaluate(() => sessionStorage.length);

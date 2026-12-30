@@ -111,7 +111,7 @@ func New(deps Deps) *Server {
 		}
 	}
 	base := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/browser-save/") {
+		if strings.HasPrefix(r.URL.Path, "/browser-storage/") {
 			notFound(w, r)
 			return
 		}

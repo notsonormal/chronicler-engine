@@ -20,7 +20,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
-func TestBrowserSaveStateAndGameRoundTripEveryField(t *testing.T) {
+func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 	t.Parallel()
 
 	afterVal := 2
@@ -235,10 +235,10 @@ func TestBrowserSaveStateAndGameRoundTripEveryField(t *testing.T) {
 		},
 		StopStoringPrompts: true,
 	}
-	inState := datafiles.BrowserSaveState{
+	inState := datafiles.BrowserStorageState{
 		HasActive: true,
 		ActiveID:  7,
-		Seqs: datafiles.BrowserSaveSeqs{
+		Seqs: datafiles.BrowserStorageSeqs{
 			Game: 7, Msg: 12, Req: 3, Draft: 4, Mem: 5, Card: 6, HistoryCut: 8, PlayerCard: 9,
 		},
 		HasSettings: true,
@@ -247,38 +247,38 @@ func TestBrowserSaveStateAndGameRoundTripEveryField(t *testing.T) {
 		Characters:  []world.Character{inChar},
 		Personas:    []world.Persona{inPersona},
 		Presets:     []preset.Preset{inOptionsPreset, inPreset},
-		Tombstones:  []datafiles.BrowserSaveTombstone{{Kind: "character", Scope: "alpha", ID: "aria"}},
+		Tombstones:  []datafiles.BrowserStorageTombstone{{Kind: "character", Scope: "alpha", ID: "aria"}},
 		ImageHashes: []string{img.Hash},
 	}
 
-	assertAllFieldsNonZero(t, "BrowserSaveState", reflect.ValueOf(inState), map[string]bool{
-		"BrowserSaveState.Worlds[].Characters":           true,
-		"BrowserSaveState.Worlds[].Triggers[].After":     true,
-		"BrowserSaveState.Worlds[].Triggers[].Nudge":     true,
-		"BrowserSaveState.Worlds[].Triggers[].Every":     true,
-		"BrowserSaveState.Worlds[].Triggers[].Narration": true,
-		"BrowserSaveState.Presets[].IsDefault":           true,
-		"BrowserSaveState.Presets[].OptionCount":         true,
-		"BrowserSaveState.Presets[].ResponseLength":      true,
+	assertAllFieldsNonZero(t, "BrowserStorageState", reflect.ValueOf(inState), map[string]bool{
+		"BrowserStorageState.Worlds[].Characters":           true,
+		"BrowserStorageState.Worlds[].Triggers[].After":     true,
+		"BrowserStorageState.Worlds[].Triggers[].Nudge":     true,
+		"BrowserStorageState.Worlds[].Triggers[].Every":     true,
+		"BrowserStorageState.Worlds[].Triggers[].Narration": true,
+		"BrowserStorageState.Presets[].IsDefault":           true,
+		"BrowserStorageState.Presets[].OptionCount":         true,
+		"BrowserStorageState.Presets[].ResponseLength":      true,
 	})
 
-	encState1, err := datafiles.EncodeBrowserSaveState(inState)
+	encState1, err := datafiles.EncodeBrowserStorageState(inState)
 	if err != nil {
-		t.Fatalf("EncodeBrowserSaveState: %v", err)
+		t.Fatalf("EncodeBrowserStorageState: %v", err)
 	}
-	encState2, err := datafiles.EncodeBrowserSaveState(inState)
+	encState2, err := datafiles.EncodeBrowserStorageState(inState)
 	if err != nil {
-		t.Fatalf("EncodeBrowserSaveState 2: %v", err)
+		t.Fatalf("EncodeBrowserStorageState 2: %v", err)
 	}
 	if !bytes.Equal(encState1.Data, encState2.Data) || encState1.Hash != encState2.Hash {
-		t.Fatal("EncodeBrowserSaveState is not deterministic")
+		t.Fatal("EncodeBrowserStorageState is not deterministic")
 	}
-	decState, err := datafiles.DecodeBrowserSaveState(encState1.Data)
+	decState, err := datafiles.DecodeBrowserStorageState(encState1.Data)
 	if err != nil {
-		t.Fatalf("DecodeBrowserSaveState: %v", err)
+		t.Fatalf("DecodeBrowserStorageState: %v", err)
 	}
 	if !reflect.DeepEqual(decState, inState) {
-		t.Fatalf("BrowserSaveState round-trip mismatch:\ngot:  %#v\nwant: %#v", decState, inState)
+		t.Fatalf("BrowserStorageState round-trip mismatch:\ngot:  %#v\nwant: %#v", decState, inState)
 	}
 
 	swipeState := story.SwipeState{
@@ -304,7 +304,7 @@ func TestBrowserSaveStateAndGameRoundTripEveryField(t *testing.T) {
 	}
 	ownMsg := ident.MessageID(12)
 	ownSwipe := 1
-	inGame := datafiles.BrowserSaveGame{
+	inGame := datafiles.BrowserStorageGame{
 		Game: story.Game{
 			ID:          7,
 			WorldKey:    "field_world",
@@ -344,7 +344,7 @@ func TestBrowserSaveStateAndGameRoundTripEveryField(t *testing.T) {
 				},
 			},
 		}},
-		Chats: map[datafiles.BrowserSaveChatKey]story.RewriteChat{
+		Chats: map[datafiles.BrowserStorageChatKey]story.RewriteChat{
 			{MessageID: ownMsg, SwipeIndex: ownSwipe}: {
 				MessageID: ownMsg,
 				Requests: []story.RewriteRequest{{
@@ -382,50 +382,50 @@ func TestBrowserSaveStateAndGameRoundTripEveryField(t *testing.T) {
 		}},
 	}
 
-	assertAllFieldsNonZero(t, "BrowserSaveGame", reflect.ValueOf(inGame), map[string]bool{
-		"BrowserSaveGame.Messages[].Swipes[].Index":                                       true,
-		"BrowserSaveGame.Messages[].Swipes[].LLMMessageID":                                true,
-		"BrowserSaveGame.Messages[].Swipes[].State.HeldByRepeatingTriggers[].CharacterID": true,
-		"BrowserSaveGame.Messages[].Swipes[].State.HeldByRepeatingTriggers[].LoreKey":     true,
-		"BrowserSaveGame.Chats[val].Requests[].Drafts[].LLMMessageID":                     true,
-		"BrowserSaveGame.PlayerChanges[].PartnerID":                                       true,
-		"BrowserSaveGame.PlayerChanges[].NewText":                                         true,
+	assertAllFieldsNonZero(t, "BrowserStorageGame", reflect.ValueOf(inGame), map[string]bool{
+		"BrowserStorageGame.Messages[].Swipes[].Index":                                       true,
+		"BrowserStorageGame.Messages[].Swipes[].LLMMessageID":                                true,
+		"BrowserStorageGame.Messages[].Swipes[].State.HeldByRepeatingTriggers[].CharacterID": true,
+		"BrowserStorageGame.Messages[].Swipes[].State.HeldByRepeatingTriggers[].LoreKey":     true,
+		"BrowserStorageGame.Chats[val].Requests[].Drafts[].LLMMessageID":                     true,
+		"BrowserStorageGame.PlayerChanges[].PartnerID":                                       true,
+		"BrowserStorageGame.PlayerChanges[].NewText":                                         true,
 	})
 
-	encGame1, err := datafiles.EncodeBrowserSaveGame(inGame)
+	encGame1, err := datafiles.EncodeBrowserStorageGame(inGame)
 	if err != nil {
-		t.Fatalf("EncodeBrowserSaveGame: %v", err)
+		t.Fatalf("EncodeBrowserStorageGame: %v", err)
 	}
-	encGame2, err := datafiles.EncodeBrowserSaveGame(inGame)
+	encGame2, err := datafiles.EncodeBrowserStorageGame(inGame)
 	if err != nil {
-		t.Fatalf("EncodeBrowserSaveGame 2: %v", err)
+		t.Fatalf("EncodeBrowserStorageGame 2: %v", err)
 	}
 	if !bytes.Equal(encGame1.Data, encGame2.Data) || encGame1.Hash != encGame2.Hash {
-		t.Fatal("EncodeBrowserSaveGame is not deterministic")
+		t.Fatal("EncodeBrowserStorageGame is not deterministic")
 	}
-	decGame, err := datafiles.DecodeBrowserSaveGame(encGame1.Data)
+	decGame, err := datafiles.DecodeBrowserStorageGame(encGame1.Data)
 	if err != nil {
-		t.Fatalf("DecodeBrowserSaveGame: %v", err)
+		t.Fatalf("DecodeBrowserStorageGame: %v", err)
 	}
 	if !reflect.DeepEqual(decGame, inGame) {
-		t.Fatalf("BrowserSaveGame round-trip mismatch:\ngot:  %#v\nwant: %#v", decGame, inGame)
+		t.Fatalf("BrowserStorageGame round-trip mismatch:\ngot:  %#v\nwant: %#v", decGame, inGame)
 	}
 }
 
-func TestBrowserSaveImageCodecAndValidation(t *testing.T) {
+func TestBrowserStorageImageCodecAndValidation(t *testing.T) {
 	t.Parallel()
 
 	img := memstore.MakeImage(world.ImagePNG, minimalValidPNG)
-	encoded, err := datafiles.EncodeBrowserSaveImage(img)
+	encoded, err := datafiles.EncodeBrowserStorageImage(img)
 	if err != nil {
-		t.Fatalf("EncodeBrowserSaveImage: %v", err)
+		t.Fatalf("EncodeBrowserStorageImage: %v", err)
 	}
-	if !bytes.HasPrefix(encoded, []byte(datafiles.BrowserSaveImageMagic)) {
+	if !bytes.HasPrefix(encoded, []byte(datafiles.BrowserStorageImageMagic)) {
 		t.Fatalf("missing image magic header")
 	}
-	decoded, err := datafiles.DecodeBrowserSaveImage(img.Hash, encoded)
+	decoded, err := datafiles.DecodeBrowserStorageImage(img.Hash, encoded)
 	if err != nil {
-		t.Fatalf("DecodeBrowserSaveImage: %v", err)
+		t.Fatalf("DecodeBrowserStorageImage: %v", err)
 	}
 	if !reflect.DeepEqual(decoded, img) {
 		t.Fatalf("image round-trip mismatch: got %+v, want %+v", decoded, img)
@@ -433,37 +433,37 @@ func TestBrowserSaveImageCodecAndValidation(t *testing.T) {
 
 	tampered := bytes.Clone(encoded)
 	tampered[len(tampered)-1] ^= 0xff
-	if _, err := datafiles.DecodeBrowserSaveImage(img.Hash, tampered); !errors.Is(err, errtext.ErrInvalidInput) {
+	if _, err := datafiles.DecodeBrowserStorageImage(img.Hash, tampered); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("tampered image err = %v, want ErrInvalidInput", err)
 	}
 
 	badMagic := bytes.Clone(encoded)
 	badMagic[0] = 'X'
-	if _, err := datafiles.DecodeBrowserSaveImage(img.Hash, badMagic); !errors.Is(err, errtext.ErrInvalidInput) {
+	if _, err := datafiles.DecodeBrowserStorageImage(img.Hash, badMagic); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("bad magic err = %v, want ErrInvalidInput", err)
 	}
 
-	if _, err := datafiles.DecodeBrowserSaveImage(strings.Repeat("0", 64), encoded); !errors.Is(err, errtext.ErrInvalidInput) {
+	if _, err := datafiles.DecodeBrowserStorageImage(strings.Repeat("0", 64), encoded); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("wrong hash err = %v, want ErrInvalidInput", err)
 	}
 }
 
-func TestBrowserSaveRejectsUnsupportedVersionsUnknownFieldsAndBrokenRefs(t *testing.T) {
+func TestBrowserStorageRejectsUnsupportedVersionsUnknownFieldsAndBrokenRefs(t *testing.T) {
 	t.Parallel()
 
-	validState, err := datafiles.EncodeBrowserSaveState(datafiles.BrowserSaveState{
-		Seqs: datafiles.BrowserSaveSeqs{Game: 1, Msg: 1},
+	validState, err := datafiles.EncodeBrowserStorageState(datafiles.BrowserStorageState{
+		Seqs: datafiles.BrowserStorageSeqs{Game: 1, Msg: 1},
 	})
 	if err != nil {
-		t.Fatalf("EncodeBrowserSaveState: %v", err)
+		t.Fatalf("EncodeBrowserStorageState: %v", err)
 	}
 
-	for _, badVer := range []int{0, -1, datafiles.BrowserSaveSchemaVersion + 1} {
+	for _, badVer := range []int{0, -1, datafiles.BrowserStorageSchemaVersion + 1} {
 		var m map[string]any
 		_ = json.Unmarshal(validState.Data, &m)
 		m["schema_version"] = badVer
 		raw, _ := json.Marshal(m)
-		if _, err := datafiles.DecodeBrowserSaveState(raw); !errors.Is(err, errtext.ErrInvalidInput) {
+		if _, err := datafiles.DecodeBrowserStorageState(raw); !errors.Is(err, errtext.ErrInvalidInput) {
 			t.Fatalf("state schema_version=%d: got %v, want ErrInvalidInput", badVer, err)
 		}
 	}
@@ -472,11 +472,11 @@ func TestBrowserSaveRejectsUnsupportedVersionsUnknownFieldsAndBrokenRefs(t *test
 	_ = json.Unmarshal(validState.Data, &withExtra)
 	withExtra["unknown_extra_field"] = true
 	extraRaw, _ := json.Marshal(withExtra)
-	if _, err := datafiles.DecodeBrowserSaveState(extraRaw); !errors.Is(err, errtext.ErrInvalidInput) {
+	if _, err := datafiles.DecodeBrowserStorageState(extraRaw); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("unknown field state: got %v, want ErrInvalidInput", err)
 	}
 
-	validGame, err := datafiles.EncodeBrowserSaveGame(datafiles.BrowserSaveGame{
+	validGame, err := datafiles.EncodeBrowserStorageGame(datafiles.BrowserStorageGame{
 		Game: story.Game{
 			ID: 1, WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1",
 			CreatedAt: memstore.BaseTime(), UpdatedAt: memstore.BaseTime(),
@@ -489,18 +489,18 @@ func TestBrowserSaveRejectsUnsupportedVersionsUnknownFieldsAndBrokenRefs(t *test
 		}},
 	})
 	if err != nil {
-		t.Fatalf("EncodeBrowserSaveGame: %v", err)
+		t.Fatalf("EncodeBrowserStorageGame: %v", err)
 	}
 
 	var futureGame map[string]any
 	_ = json.Unmarshal(validGame.Data, &futureGame)
-	futureGame["schema_version"] = datafiles.BrowserSaveSchemaVersion + 1
+	futureGame["schema_version"] = datafiles.BrowserStorageSchemaVersion + 1
 	futureGameRaw, _ := json.Marshal(futureGame)
-	if _, err := datafiles.DecodeBrowserSaveGame(futureGameRaw); !errors.Is(err, errtext.ErrInvalidInput) {
+	if _, err := datafiles.DecodeBrowserStorageGame(futureGameRaw); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("future game schema: got %v, want ErrInvalidInput", err)
 	}
 
-	badChatGame := datafiles.BrowserSaveGame{
+	badChatGame := datafiles.BrowserStorageGame{
 		Game: story.Game{
 			ID: 1, WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1",
 			CreatedAt: memstore.BaseTime(), UpdatedAt: memstore.BaseTime(),
@@ -511,23 +511,23 @@ func TestBrowserSaveRejectsUnsupportedVersionsUnknownFieldsAndBrokenRefs(t *test
 			ActiveSwipeIndex: 0,
 			Swipes:           []story.Swipe{{Index: 0, Text: "Open", State: memstore.SampleSwipeState("hall")}},
 		}},
-		Chats: map[datafiles.BrowserSaveChatKey]story.RewriteChat{
+		Chats: map[datafiles.BrowserStorageChatKey]story.RewriteChat{
 			{MessageID: 1, SwipeIndex: 9}: {MessageID: 1, Requests: []story.RewriteRequest{{ID: 1, Text: "x", ShownDraft: -1}}},
 		},
 	}
-	badChatEnc, err := datafiles.EncodeBrowserSaveGame(badChatGame)
+	badChatEnc, err := datafiles.EncodeBrowserStorageGame(badChatGame)
 	if err != nil {
-		t.Fatalf("EncodeBrowserSaveGame badChat: %v", err)
+		t.Fatalf("EncodeBrowserStorageGame badChat: %v", err)
 	}
-	if _, err := datafiles.DecodeBrowserSaveGame(badChatEnc.Data); !errors.Is(err, errtext.ErrInvalidInput) {
+	if _, err := datafiles.DecodeBrowserStorageGame(badChatEnc.Data); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("broken swipe ref: got %v, want ErrInvalidInput", err)
 	}
 }
 
-func TestBrowserSaveDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
+func TestBrowserStorageDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 	t.Parallel()
 
-	gameWithEmptyMem, err := datafiles.EncodeBrowserSaveGame(datafiles.BrowserSaveGame{
+	gameWithEmptyMem, err := datafiles.EncodeBrowserStorageGame(datafiles.BrowserStorageGame{
 		Game: story.Game{
 			ID: 1, WorldKey: "alpha", PersonaKey: "pers_a", Name: "g1", DisplayName: "G1",
 			CreatedAt: memstore.BaseTime(), UpdatedAt: memstore.BaseTime(),
@@ -545,18 +545,18 @@ func TestBrowserSaveDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 		}},
 	})
 	if err != nil {
-		t.Fatalf("EncodeBrowserSaveGame: %v", err)
+		t.Fatalf("EncodeBrowserStorageGame: %v", err)
 	}
-	decMemGame, err := datafiles.DecodeBrowserSaveGame(gameWithEmptyMem.Data)
+	decMemGame, err := datafiles.DecodeBrowserStorageGame(gameWithEmptyMem.Data)
 	if err != nil {
-		t.Fatalf("DecodeBrowserSaveGame: %v", err)
+		t.Fatalf("DecodeBrowserStorageGame: %v", err)
 	}
 	if decMemGame.Memories[0].TookPart != nil || decMemGame.Memories[0].Others != nil {
 		t.Fatalf("expected nil TookPart and Others when empty, got %#v / %#v",
 			decMemGame.Memories[0].TookPart, decMemGame.Memories[0].Others)
 	}
 
-	for name, st := range map[string]datafiles.BrowserSaveState{
+	for name, st := range map[string]datafiles.BrowserStorageState{
 		"bad_world_key": {
 			Worlds: []world.World{{WorldMeta: world.WorldMeta{Key: "../bad", Name: "Bad"}}},
 		},
@@ -585,17 +585,17 @@ func TestBrowserSaveDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 			Personas: []world.Persona{{Key: "hero", CardSheet: world.CardSheet{Name: ""}}},
 		},
 	} {
-		enc, err := datafiles.EncodeBrowserSaveState(st)
+		enc, err := datafiles.EncodeBrowserStorageState(st)
 		if err != nil {
-			t.Fatalf("%s EncodeBrowserSaveState: %v", name, err)
+			t.Fatalf("%s EncodeBrowserStorageState: %v", name, err)
 		}
-		if _, err := datafiles.DecodeBrowserSaveState(enc.Data); !errors.Is(err, errtext.ErrInvalidInput) {
+		if _, err := datafiles.DecodeBrowserStorageState(enc.Data); !errors.Is(err, errtext.ErrInvalidInput) {
 			t.Fatalf("%s: got %v, want ErrInvalidInput", name, err)
 		}
 	}
 
-	baseGame := func() datafiles.BrowserSaveGame {
-		return datafiles.BrowserSaveGame{
+	baseGame := func() datafiles.BrowserStorageGame {
+		return datafiles.BrowserStorageGame{
 			Game: story.Game{
 				ID: 1, WorldKey: "alpha", PersonaKey: "pers_a", Name: "g1", DisplayName: "G1",
 				CreatedAt: memstore.BaseTime(), UpdatedAt: memstore.BaseTime(),
@@ -662,7 +662,7 @@ func TestBrowserSaveDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 		FirstLeftMessageID: 99, LastLeftMessageID: 99, CreatedAt: memstore.BaseTime(),
 	}}
 
-	for name, g := range map[string]datafiles.BrowserSaveGame{
+	for name, g := range map[string]datafiles.BrowserStorageGame{
 		"bad_narrator_mode":    badMode,
 		"bad_perspective":      badPersp,
 		"bad_tense":            badTense,
@@ -672,11 +672,11 @@ func TestBrowserSaveDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 		"dangling_card":        danglingCard,
 		"dangling_history_cut": danglingCut,
 	} {
-		enc, err := datafiles.EncodeBrowserSaveGame(g)
+		enc, err := datafiles.EncodeBrowserStorageGame(g)
 		if err != nil {
-			t.Fatalf("%s EncodeBrowserSaveGame: %v", name, err)
+			t.Fatalf("%s EncodeBrowserStorageGame: %v", name, err)
 		}
-		if _, err := datafiles.DecodeBrowserSaveGame(enc.Data); !errors.Is(err, errtext.ErrInvalidInput) {
+		if _, err := datafiles.DecodeBrowserStorageGame(enc.Data); !errors.Is(err, errtext.ErrInvalidInput) {
 			t.Fatalf("%s: got %v, want ErrInvalidInput", name, err)
 		}
 	}

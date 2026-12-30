@@ -185,7 +185,7 @@ func TestGenerationProgressionAndReplaceSessionWaitsForInFlight(t *testing.T) {
 
 	newSave := &fakeSaveSession{serverID: "srv-2"}
 	newSave.rev.Store(0)
-	repReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", nil)
+	repReq := httptest.NewRequest(http.MethodPost, "/browser-storage/restore", nil)
 	repReq.AddCookie(cookie)
 	replaced, repMeta, err := mgr.ReplaceSession(httptest.NewRecorder(), repReq, 5, func(context.Context) (visitors.Session, error) {
 		return visitors.Session{
@@ -398,7 +398,7 @@ func TestForgetSessionClosesEngineClearsCookieAndSkipsUnknown(t *testing.T) {
 	t.Cleanup(func() { _ = mgr.Close() })
 
 	noCookieRec := httptest.NewRecorder()
-	noCookieReq := httptest.NewRequest(http.MethodPost, "/browser-save/forget", nil)
+	noCookieReq := httptest.NewRequest(http.MethodPost, "/browser-storage/forget", nil)
 	noCookieReq.Header.Set("X-Forwarded-Proto", "https")
 	mgr.ForgetSession(noCookieRec, noCookieReq)
 	if factoryCalls.Load() != 0 || mgr.ActiveCount() != 0 {
@@ -421,7 +421,7 @@ func TestForgetSessionClosesEngineClearsCookieAndSkipsUnknown(t *testing.T) {
 		t.Fatalf("ActiveCount = %d, want 1", mgr.ActiveCount())
 	}
 
-	forgetReq := httptest.NewRequest(http.MethodPost, "/browser-save/forget", nil)
+	forgetReq := httptest.NewRequest(http.MethodPost, "/browser-storage/forget", nil)
 	forgetReq.AddCookie(cookie)
 	forgetRec := httptest.NewRecorder()
 	mgr.ForgetSession(forgetRec, forgetReq)
@@ -459,7 +459,7 @@ func TestReplaceSessionExistingVisitorSucceedsAtCapacity(t *testing.T) {
 	}
 	cookie := initRec.Result().Cookies()[0]
 
-	newReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", nil)
+	newReq := httptest.NewRequest(http.MethodPost, "/browser-storage/restore", nil)
 	if _, _, err := mgr.ReplaceSession(httptest.NewRecorder(), newReq, 3, func(context.Context) (visitors.Session, error) {
 		t.Fatal("builder should not run when at capacity for new visitor")
 		return visitors.Session{}, nil
@@ -467,7 +467,7 @@ func TestReplaceSessionExistingVisitorSucceedsAtCapacity(t *testing.T) {
 		t.Fatalf("new visitor ReplaceSession = %v, want ErrAtCapacity", err)
 	}
 
-	repReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", nil)
+	repReq := httptest.NewRequest(http.MethodPost, "/browser-storage/restore", nil)
 	repReq.AddCookie(cookie)
 	replaced, meta, err := mgr.ReplaceSession(httptest.NewRecorder(), repReq, 3, func(context.Context) (visitors.Session, error) {
 		return visitors.Session{
@@ -517,7 +517,7 @@ func TestForgetDuringInFlightReplaceSessionDoesNotResurrect(t *testing.T) {
 	done := make(chan res, 1)
 
 	go func() {
-		req := httptest.NewRequest(http.MethodPost, "/browser-save/restore", nil)
+		req := httptest.NewRequest(http.MethodPost, "/browser-storage/restore", nil)
 		req.AddCookie(cookie)
 		replaced, _, err := mgr.ReplaceSession(httptest.NewRecorder(), req, 4, func(context.Context) (visitors.Session, error) {
 			close(buildStarted)
@@ -537,7 +537,7 @@ func TestForgetDuringInFlightReplaceSessionDoesNotResurrect(t *testing.T) {
 	}()
 
 	<-buildStarted
-	forgetReq := httptest.NewRequest(http.MethodPost, "/browser-save/forget", nil)
+	forgetReq := httptest.NewRequest(http.MethodPost, "/browser-storage/forget", nil)
 	forgetReq.AddCookie(cookie)
 	mgr.ForgetSession(httptest.NewRecorder(), forgetReq)
 	if mgr.ActiveCount() != 0 {

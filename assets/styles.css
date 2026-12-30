@@ -308,16 +308,16 @@ body {
     line-height: 1.5;
 }
 
-.browser-save-status {
+.browser-storage-status {
     color: var(--color-accent-ok);
     font-size: var(--font-size-small);
 }
 
-.browser-save-status[data-state="unavailable"] {
+.browser-storage-status[data-state="unavailable"] {
     color: var(--color-accent-orange);
 }
 
-.browser-save-status[data-state="error"] {
+.browser-storage-status[data-state="error"] {
     color: var(--color-accent-red);
 }
 
@@ -2108,16 +2108,16 @@ button.image-container.character-portrait:hover img {
     color: var(--color-accent-cyan);
 }
 
-.browser-save-notice {
+.browser-storage-notice {
     border-bottom: 1px solid var(--color-border);
 }
 
-.browser-save-notice .error-disclosure {
+.browser-storage-notice .error-disclosure {
     flex-wrap: wrap;
     white-space: normal;
 }
 
-.browser-save-notice .error-disclosure-message {
+.browser-storage-notice .error-disclosure-message {
     min-width: 0;
     white-space: normal;
     overflow: visible;
@@ -2125,19 +2125,19 @@ button.image-container.character-portrait:hover img {
     overflow-wrap: anywhere;
 }
 
-.browser-save-notice--info {
+.browser-storage-notice--info {
     background: var(--color-tint-ok);
     border-bottom-color: var(--color-tint-ok-edge);
     color: var(--color-accent-ok);
 }
 
-.browser-save-notice--warn {
+.browser-storage-notice--warn {
     background: var(--color-tint-orange);
     border-bottom-color: var(--color-tint-orange-edge);
     color: var(--color-accent-orange);
 }
 
-.browser-save-notice--error {
+.browser-storage-notice--error {
     background: var(--color-tint-red);
     border-bottom-color: var(--color-accent-red);
     color: var(--color-accent-red);

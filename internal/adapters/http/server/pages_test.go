@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/notsonormal/chronicler-engine/internal/adapters/http/browsersave"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/browserstorage"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/server"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/pageaddr"
@@ -18,7 +18,7 @@ func TestTheAddressesInThePageFilesNameRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	routes := append([]server.RouteInfo{}, harness.New(t).Handler.Routes...)
-	for _, r := range browsersave.Routes() {
+	for _, r := range browserstorage.Routes() {
 		routes = append(routes, server.RouteInfo{Method: r.Method, Pattern: r.Pattern})
 	}
 	if problems := pageaddr.New(routes).CheckFiles(files); len(problems) > 0 {

@@ -364,9 +364,6 @@ _Avoid_: Trigger context
 **Player change**:
 One edit that the player makes to a Character or Persona card in one Game, replacing a whole field.
 
-**Browser save**:
-The copy of a visitor's Games, custom Worlds, Personas, presets, Connections, and uploaded images kept in their browser in browser storage mode.
-
 ## Deprecated Terms
 
 **Turn**:

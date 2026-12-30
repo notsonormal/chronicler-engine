@@ -521,21 +521,21 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   }
 }
 
-const browserSaveClient = {
+const browserStorageClient = {
   manifest() {
-    return fetch("/browser-save/manifest", { cache: "no-store" });
+    return fetch("/browser-storage/manifest", { cache: "no-store" });
   },
   state() {
-    return fetch("/browser-save/state", { cache: "no-store" });
+    return fetch("/browser-storage/state", { cache: "no-store" });
   },
   game(id) {
-    return fetch("/browser-save/game?id=" + encodeURIComponent(id), { cache: "no-store" });
+    return fetch("/browser-storage/game?id=" + encodeURIComponent(id), { cache: "no-store" });
   },
   image(hash) {
-    return fetch("/browser-save/image?hash=" + encodeURIComponent(hash), { cache: "no-store" });
+    return fetch("/browser-storage/image?hash=" + encodeURIComponent(hash), { cache: "no-store" });
   },
   restore(body, headers) {
-    return fetch("/browser-save/restore", {
+    return fetch("/browser-storage/restore", {
       method: "POST",
       cache: "no-store",
       headers: headers,
@@ -543,12 +543,12 @@ const browserSaveClient = {
     });
   },
   forget() {
-    return fetch("/browser-save/forget", { method: "POST", cache: "no-store" });
+    return fetch("/browser-storage/forget", { method: "POST", cache: "no-store" });
   },
 };
 
-if (typeof setBrowserSaveTransport === "function") {
-  setBrowserSaveTransport(browserSaveClient);
+if (typeof setBrowserStorageTransport === "function") {
+  setBrowserStorageTransport(browserStorageClient);
 }
 
 async function runAsk() {
@@ -564,7 +564,7 @@ async function runAsk() {
     return;
   }
   if (stamp.browser_storage && typeof beforeBrowserScreenLoad === "function") {
-    const pre = await beforeBrowserScreenLoad(stamp, browserSaveClient);
+    const pre = await beforeBrowserScreenLoad(stamp, browserStorageClient);
     if (pre && pre.server) {
       stamp.server = pre.server;
       if (typeof pre.revision === "number") stamp.revision = pre.revision;
@@ -576,13 +576,13 @@ async function runAsk() {
   if (stamp.server + ":" + stamp.revision === screenRoot.dataset.revision) {
     clearScreenError();
     if (stamp.browser_storage && typeof afterBrowserScreenChange === "function") {
-      await afterBrowserScreenChange(stamp, browserSaveClient);
+      await afterBrowserScreenChange(stamp, browserStorageClient);
     }
     return;
   }
   await loadScreen();
   if (stamp.browser_storage && typeof afterBrowserScreenChange === "function") {
-    await afterBrowserScreenChange(stamp, browserSaveClient);
+    await afterBrowserScreenChange(stamp, browserStorageClient);
   }
 }
 

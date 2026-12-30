@@ -54,7 +54,7 @@ In SQLite mode, the browser owns only client view state:
 - slash menu and More actions menu open state
 - active Rewrite panel Message id
 
-In browser storage mode, the browser also keeps a Browser save in IndexedDB, tracks active Actions in `sessionStorage`, and shows `#browser-save-notice`.
+In browser storage mode, the browser also keeps visitor data in IndexedDB, tracks active Actions in `sessionStorage`, and shows `#browser-storage-notice`.
 
 ## Parts of the Game Tab
 

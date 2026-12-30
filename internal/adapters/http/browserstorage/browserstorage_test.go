@@ -1,4 +1,4 @@
-package browsersave_test
+package browserstorage_test
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/notsonormal/chronicler-engine/internal/adapters/http/browsersave"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/browserstorage"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/visitors"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -69,11 +69,11 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 	t.Cleanup(func() { _ = mgr.Close() })
 
 	var restoreCalls atomic.Int32
-	h, err := browsersave.New(browsersave.Deps{
+	h, err := browserstorage.New(browserstorage.Deps{
 		SchemaVersion: 1,
 		Visitors:      mgr,
 		MaxBytes:      2048,
-		Restore: func(_ context.Context, generation uint64, req browsersave.RestoreRequest) (visitors.Session, error) {
+		Restore: func(_ context.Context, generation uint64, req browserstorage.RestoreRequest) (visitors.Session, error) {
 			restoreCalls.Add(1)
 			if generation == 0 {
 				return visitors.Session{}, fmt.Errorf("%w: zero generation", errtext.ErrInvalidInput)
@@ -100,7 +100,7 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 	}
 
 	mRec := httptest.NewRecorder()
-	h.ServeHTTP(mRec, httptest.NewRequest(http.MethodGet, "/browser-save/manifest", nil))
+	h.ServeHTTP(mRec, httptest.NewRequest(http.MethodGet, "/browser-storage/manifest", nil))
 	if mRec.Code != http.StatusOK {
 		t.Fatalf("GET manifest = %d: %s", mRec.Code, mRec.Body)
 	}
@@ -109,7 +109,7 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 	}
 	cookie := mRec.Result().Cookies()[0]
 
-	for _, path := range []string{"/browser-save/game?id=99", "/browser-save/game?id=abc", "/browser-save/image?hash=badhash", "/browser-save/image?hash=" + strings.Repeat("d", 64)} {
+	for _, path := range []string{"/browser-storage/game?id=99", "/browser-storage/game?id=abc", "/browser-storage/image?hash=badhash", "/browser-storage/image?hash=" + strings.Repeat("d", 64)} {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.AddCookie(cookie)
@@ -120,18 +120,18 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 	}
 
 	gRec := httptest.NewRecorder()
-	gReq := httptest.NewRequest(http.MethodGet, "/browser-save/game?id=1", nil)
+	gReq := httptest.NewRequest(http.MethodGet, "/browser-storage/game?id=1", nil)
 	gReq.AddCookie(cookie)
 	h.ServeHTTP(gRec, gReq)
-	if gRec.Code != http.StatusOK || gRec.Header().Get("X-Browser-Save-Hash") != strings.Repeat("c", 64) {
-		t.Fatalf("GET game = (%d, hash=%q)", gRec.Code, gRec.Header().Get("X-Browser-Save-Hash"))
+	if gRec.Code != http.StatusOK || gRec.Header().Get("X-Browser-Storage-Hash") != strings.Repeat("c", 64) {
+		t.Fatalf("GET game = (%d, hash=%q)", gRec.Code, gRec.Header().Get("X-Browser-Storage-Hash"))
 	}
 	imgRec := httptest.NewRecorder()
-	imgReq := httptest.NewRequest(http.MethodGet, "/browser-save/image?hash="+imgHash, nil)
+	imgReq := httptest.NewRequest(http.MethodGet, "/browser-storage/image?hash="+imgHash, nil)
 	imgReq.AddCookie(cookie)
 	h.ServeHTTP(imgRec, imgReq)
-	if imgRec.Code != http.StatusOK || imgRec.Header().Get("X-Browser-Save-Hash") != imgHash {
-		t.Fatalf("GET image = (%d, hash=%q)", imgRec.Code, imgRec.Header().Get("X-Browser-Save-Hash"))
+	if imgRec.Code != http.StatusOK || imgRec.Header().Get("X-Browser-Storage-Hash") != imgHash {
+		t.Fatalf("GET image = (%d, hash=%q)", imgRec.Code, imgRec.Header().Get("X-Browser-Storage-Hash"))
 	}
 
 	buildMP := func(fields map[string][]byte) (string, *bytes.Buffer) {
@@ -152,7 +152,7 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 		"bad_image_hash":     {"generation": []byte("2"), "state": []byte(`{}`), "image:nothex": []byte("x")},
 	} {
 		ct, body := buildMP(fields)
-		req := httptest.NewRequest(http.MethodPost, "/browser-save/restore", body)
+		req := httptest.NewRequest(http.MethodPost, "/browser-storage/restore", body)
 		req.Header.Set("Content-Type", ct)
 		req.AddCookie(cookie)
 		rec := httptest.NewRecorder()
@@ -166,7 +166,7 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 		"generation": []byte("2"),
 		"state":      bytes.Repeat([]byte("x"), 300*1024),
 	})
-	bigReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", bigBody)
+	bigReq := httptest.NewRequest(http.MethodPost, "/browser-storage/restore", bigBody)
 	bigReq.Header.Set("Content-Type", ctBig)
 	bigReq.AddCookie(cookie)
 	bigRec := httptest.NewRecorder()
@@ -176,7 +176,7 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 	}
 
 	ctLim, limBody := buildMP(map[string][]byte{"generation": []byte("2"), "state": []byte("limit")})
-	limReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", limBody)
+	limReq := httptest.NewRequest(http.MethodPost, "/browser-storage/restore", limBody)
 	limReq.Header.Set("Content-Type", ctLim)
 	limReq.AddCookie(cookie)
 	limRec := httptest.NewRecorder()
@@ -191,7 +191,7 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 		"game:1":           []byte(`{"id":1}`),
 		"image:" + imgHash: []byte("img"),
 	})
-	okReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", okBody)
+	okReq := httptest.NewRequest(http.MethodPost, "/browser-storage/restore", okBody)
 	okReq.Header.Set("Content-Type", ctOK)
 	okReq.AddCookie(cookie)
 	okRec := httptest.NewRecorder()
@@ -211,7 +211,7 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 		t.Fatalf("unexpected restore response: %+v", okResp)
 	}
 
-	fReq := httptest.NewRequest(http.MethodPost, "/browser-save/forget", nil)
+	fReq := httptest.NewRequest(http.MethodPost, "/browser-storage/forget", nil)
 	fReq.AddCookie(cookie)
 	fRec := httptest.NewRecorder()
 	h.ServeHTTP(fRec, fReq)
@@ -248,11 +248,11 @@ func TestEarlyRestorePrecheckRejectsStaleAndCapacityBeforeBuffering(t *testing.T
 	}
 	t.Cleanup(func() { _ = mgr.Close() })
 
-	h, err := browsersave.New(browsersave.Deps{
+	h, err := browserstorage.New(browserstorage.Deps{
 		SchemaVersion: 1,
 		Visitors:      mgr,
 		MaxBytes:      2048,
-		Restore: func(context.Context, uint64, browsersave.RestoreRequest) (visitors.Session, error) {
+		Restore: func(context.Context, uint64, browserstorage.RestoreRequest) (visitors.Session, error) {
 			restoreCalls.Add(1)
 			return visitors.Session{}, nil
 		},
@@ -262,13 +262,13 @@ func TestEarlyRestorePrecheckRejectsStaleAndCapacityBeforeBuffering(t *testing.T
 	}
 
 	mRec := httptest.NewRecorder()
-	h.ServeHTTP(mRec, httptest.NewRequest(http.MethodGet, "/browser-save/manifest", nil))
+	h.ServeHTTP(mRec, httptest.NewRequest(http.MethodGet, "/browser-storage/manifest", nil))
 	cookie := mRec.Result().Cookies()[0]
 	saveSess.ver.Store(3)
 
-	hdrStaleReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", failingReader{err: fmt.Errorf("body should not be read")})
+	hdrStaleReq := httptest.NewRequest(http.MethodPost, "/browser-storage/restore", failingReader{err: fmt.Errorf("body should not be read")})
 	hdrStaleReq.Header.Set("Content-Type", "multipart/form-data; boundary=abc")
-	hdrStaleReq.Header.Set("X-Browser-Save-Generation", "1")
+	hdrStaleReq.Header.Set("X-Browser-Storage-Generation", "1")
 	hdrStaleReq.AddCookie(cookie)
 	hdrStaleRec := httptest.NewRecorder()
 	h.ServeHTTP(hdrStaleRec, hdrStaleReq)
@@ -284,7 +284,7 @@ func TestEarlyRestorePrecheckRejectsStaleAndCapacityBeforeBuffering(t *testing.T
 	_, _ = sw.Write(bytes.Repeat([]byte("z"), 64*1024))
 	_ = mw.Close()
 
-	partStaleReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", &buf)
+	partStaleReq := httptest.NewRequest(http.MethodPost, "/browser-storage/restore", &buf)
 	partStaleReq.Header.Set("Content-Type", mw.FormDataContentType())
 	partStaleReq.AddCookie(cookie)
 	partStaleRec := httptest.NewRecorder()
@@ -293,7 +293,7 @@ func TestEarlyRestorePrecheckRejectsStaleAndCapacityBeforeBuffering(t *testing.T
 		t.Fatalf("first-part stale status = %d, want 409 (not 413): %s", partStaleRec.Code, partStaleRec.Body)
 	}
 
-	capReq := httptest.NewRequest(http.MethodPost, "/browser-save/restore", failingReader{err: fmt.Errorf("body should not be read")})
+	capReq := httptest.NewRequest(http.MethodPost, "/browser-storage/restore", failingReader{err: fmt.Errorf("body should not be read")})
 	capReq.Header.Set("Content-Type", "multipart/form-data; boundary=abc")
 	capRec := httptest.NewRecorder()
 	h.ServeHTTP(capRec, capReq)

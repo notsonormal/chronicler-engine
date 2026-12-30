@@ -25,7 +25,7 @@ const (
 )
 
 var (
-	ErrStaleSave        = errors.New("visitors: stale browser save generation")
+	ErrStaleSave        = errors.New("visitors: stale browser storage generation")
 	ErrSessionForgotten = errors.New("visitors: session forgotten")
 	ErrAtCapacity       = errors.New("visitor capacity reached")
 	ErrManagerClosed    = errors.New("visitor manager closed")

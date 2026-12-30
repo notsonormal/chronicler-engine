@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/notsonormal/chronicler-engine/internal/adapters/http/browsersave"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/browserstorage"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 )
@@ -17,7 +17,7 @@ type StaticDeps struct {
 	Assets             fs.FS
 	DataDirs           []string
 	ResolveStaticImage StaticImageResolver
-	BrowserSave        http.Handler
+	BrowserStorage     http.Handler
 	Log                *slog.Logger
 }
 
@@ -73,20 +73,20 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 	})
 
 	appRoutes := newAppRouteMatcher(Routes())
-	browserSaveRoutes := newBrowserSaveRouteMatcher(browsersave.Routes())
+	browserStorageRoutes := newBrowserStorageRouteMatcher(browserstorage.Routes())
 	handleStatic := s.observeRequests(httpkit.RefuseCrossSite(staticHandler))
-	var handleBrowserSave http.Handler
-	if deps.BrowserSave != nil {
-		handleBrowserSave = s.observeRequests(httpkit.RefuseCrossSite(deps.BrowserSave))
+	var handleBrowserStorage http.Handler
+	if deps.BrowserStorage != nil {
+		handleBrowserStorage = s.observeRequests(httpkit.RefuseCrossSite(deps.BrowserStorage))
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isStaticOrHealthPath(r.URL.Path) {
 			handleStatic.ServeHTTP(w, r)
 			return
 		}
-		if handleBrowserSave != nil {
-			if _, pattern := browserSaveRoutes.Handler(r); pattern != "" {
-				handleBrowserSave.ServeHTTP(w, r)
+		if handleBrowserStorage != nil {
+			if _, pattern := browserStorageRoutes.Handler(r); pattern != "" {
+				handleBrowserStorage.ServeHTTP(w, r)
 				return
 			}
 		}
@@ -102,7 +102,7 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 	})
 }
 
-func newBrowserSaveRouteMatcher(routes []browsersave.Route) *http.ServeMux {
+func newBrowserStorageRouteMatcher(routes []browserstorage.Route) *http.ServeMux {
 	routeMatcher := http.NewServeMux()
 	nop := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
 	for _, r := range routes {

@@ -1,4 +1,4 @@
-package browsersave
+package browserstorage
 
 import (
 	"context"
@@ -59,12 +59,12 @@ type routeEntry struct {
 
 func (h *handler) routeTable() []routeEntry {
 	return []routeEntry{
-		{Route: Route{Method: http.MethodGet, Pattern: "/browser-save/manifest"}, handle: h.manifest},
-		{Route: Route{Method: http.MethodGet, Pattern: "/browser-save/state"}, handle: h.state},
-		{Route: Route{Method: http.MethodGet, Pattern: "/browser-save/game"}, handle: h.game},
-		{Route: Route{Method: http.MethodGet, Pattern: "/browser-save/image"}, handle: h.image},
-		{Route: Route{Method: http.MethodPost, Pattern: "/browser-save/restore"}, handle: h.handleRestore},
-		{Route: Route{Method: http.MethodPost, Pattern: "/browser-save/forget"}, handle: h.forget},
+		{Route: Route{Method: http.MethodGet, Pattern: "/browser-storage/manifest"}, handle: h.manifest},
+		{Route: Route{Method: http.MethodGet, Pattern: "/browser-storage/state"}, handle: h.state},
+		{Route: Route{Method: http.MethodGet, Pattern: "/browser-storage/game"}, handle: h.game},
+		{Route: Route{Method: http.MethodGet, Pattern: "/browser-storage/image"}, handle: h.image},
+		{Route: Route{Method: http.MethodPost, Pattern: "/browser-storage/restore"}, handle: h.handleRestore},
+		{Route: Route{Method: http.MethodPost, Pattern: "/browser-storage/forget"}, handle: h.forget},
 	}
 }
 
@@ -79,10 +79,10 @@ func Routes() []Route {
 
 func New(deps Deps) (http.Handler, error) {
 	if deps.Visitors == nil {
-		return nil, errors.New("browsersave: visitors manager must not be nil")
+		return nil, errors.New("browserstorage: visitors manager must not be nil")
 	}
 	if deps.Restore == nil {
-		return nil, errors.New("browsersave: restore function must not be nil")
+		return nil, errors.New("browserstorage: restore function must not be nil")
 	}
 	ver := deps.SchemaVersion
 	if ver <= 0 {
@@ -118,13 +118,13 @@ func (h *handler) acquireSnapshot(w http.ResponseWriter, r *http.Request) (visit
 	}
 	defer release()
 	if sess == nil {
-		writeJSONError(w, http.StatusInternalServerError, "browser save snapshot is unavailable")
+		writeJSONError(w, http.StatusInternalServerError, "browser storage snapshot is unavailable")
 		return visitors.SaveSnapshot{}, false
 	}
 	snap, err := sess.SaveSnapshot()
 	if err != nil {
-		h.log.Error("failed to encode browser save snapshot", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "could not prepare browser save")
+		h.log.Error("failed to encode browser storage snapshot", "error", err)
+		writeJSONError(w, http.StatusInternalServerError, "could not prepare browser storage")
 		return visitors.SaveSnapshot{}, false
 	}
 	return snap, true
@@ -172,8 +172,8 @@ func (h *handler) state(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("X-Browser-Save-Hash", snap.StateHash)
-	w.Header().Set("X-Browser-Save-Generation", strconv.FormatUint(snap.Generation, 10))
+	w.Header().Set("X-Browser-Storage-Hash", snap.StateHash)
+	w.Header().Set("X-Browser-Storage-Generation", strconv.FormatUint(snap.Generation, 10))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(snap.State)
 }
@@ -195,8 +195,8 @@ func (h *handler) game(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("X-Browser-Save-Hash", blob.Hash)
-	w.Header().Set("X-Browser-Save-Generation", strconv.FormatUint(snap.Generation, 10))
+	w.Header().Set("X-Browser-Storage-Hash", blob.Hash)
+	w.Header().Set("X-Browser-Storage-Generation", strconv.FormatUint(snap.Generation, 10))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(blob.Data)
 }
@@ -218,7 +218,7 @@ func (h *handler) image(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("X-Browser-Save-Hash", hash)
+	w.Header().Set("X-Browser-Storage-Hash", hash)
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(raw)
 }
@@ -230,7 +230,7 @@ func (h *handler) handleRestore(w http.ResponseWriter, r *http.Request) {
 		hasHeaderGen bool
 		headerGen    uint64
 	)
-	if rawGen := r.Header.Get("X-Browser-Save-Generation"); rawGen != "" {
+	if rawGen := r.Header.Get("X-Browser-Storage-Generation"); rawGen != "" {
 		parsed, err := strconv.ParseUint(strings.TrimSpace(rawGen), 10, 64)
 		if err != nil {
 			writeJSONError(w, http.StatusBadRequest, "invalid generation header")
@@ -254,7 +254,7 @@ func (h *handler) handleRestore(w http.ResponseWriter, r *http.Request) {
 	mr, err := r.MultipartReader()
 	if err != nil {
 		if isMaxBytesError(err) {
-			writeJSONError(w, http.StatusRequestEntityTooLarge, "browser save exceeds size limit")
+			writeJSONError(w, http.StatusRequestEntityTooLarge, "browser storage exceeds size limit")
 			return
 		}
 		writeJSONError(w, http.StatusBadRequest, "invalid multipart restore request")
@@ -278,7 +278,7 @@ func (h *handler) handleRestore(w http.ResponseWriter, r *http.Request) {
 		}
 		if err != nil {
 			if isMaxBytesError(err) {
-				writeJSONError(w, http.StatusRequestEntityTooLarge, "browser save exceeds size limit")
+				writeJSONError(w, http.StatusRequestEntityTooLarge, "browser storage exceeds size limit")
 				return
 			}
 			writeJSONError(w, http.StatusBadRequest, "invalid multipart part")
@@ -293,7 +293,7 @@ func (h *handler) handleRestore(w http.ResponseWriter, r *http.Request) {
 		_ = part.Close()
 		if readErr != nil {
 			if isMaxBytesError(readErr) {
-				writeJSONError(w, http.StatusRequestEntityTooLarge, "browser save exceeds size limit")
+				writeJSONError(w, http.StatusRequestEntityTooLarge, "browser storage exceeds size limit")
 				return
 			}
 			if errors.Is(readErr, errPartTooLarge) {
@@ -301,7 +301,7 @@ func (h *handler) handleRestore(w http.ResponseWriter, r *http.Request) {
 					writeJSONError(w, http.StatusBadRequest, "invalid generation value")
 					return
 				}
-				writeJSONError(w, http.StatusRequestEntityTooLarge, "browser save exceeds size limit")
+				writeJSONError(w, http.StatusRequestEntityTooLarge, "browser storage exceeds size limit")
 				return
 			}
 			writeJSONError(w, http.StatusBadRequest, "could not read restore part")
@@ -385,7 +385,7 @@ func (h *handler) handleRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !replaced {
-		writeJSONError(w, http.StatusConflict, "stale browser save generation")
+		writeJSONError(w, http.StatusConflict, "stale browser storage generation")
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {
@@ -429,8 +429,8 @@ func (h *handler) writeRestoreError(w http.ResponseWriter, meta visitors.Session
 		errors.Is(err, errtext.ErrPresetModeNotAllowed):
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 	default:
-		h.log.Error("browser save restore failed", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "could not restore browser save")
+		h.log.Error("browser storage restore failed", "error", err)
+		writeJSONError(w, http.StatusInternalServerError, "could not restore browser storage")
 	}
 }
 

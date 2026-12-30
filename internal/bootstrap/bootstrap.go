@@ -13,7 +13,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/assets"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
-	"github.com/notsonormal/chronicler-engine/internal/adapters/http/browsersave"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/browserstorage"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/server"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/visitors"
@@ -322,13 +322,13 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		return nil, err
 	}
 
-	browserSaveHandler, err := browsersave.New(browsersave.Deps{
-		SchemaVersion: datafiles.BrowserSaveSchemaVersion,
+	browserStorageHandler, err := browserstorage.New(browserstorage.Deps{
+		SchemaVersion: datafiles.BrowserStorageSchemaVersion,
 		Visitors:      mgr,
 		MaxBytes:      maxBytes,
 		Log:           log,
-		Restore: func(_ context.Context, generation uint64, req browsersave.RestoreRequest) (visitors.Session, error) {
-			snap, err := decodeBrowserSaveSnapshot(req.State, req.Games, req.Images, len(shipped.DefaultSettings.Connections) > 0)
+		Restore: func(_ context.Context, generation uint64, req browserstorage.RestoreRequest) (visitors.Session, error) {
+			snap, err := decodeBrowserStorageSnapshot(req.State, req.Games, req.Images, len(shipped.DefaultSettings.Connections) > 0)
 			if err != nil {
 				return visitors.Session{}, err
 			}
@@ -369,7 +369,7 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		Assets:             assets.Files,
 		DataDirs:           cfg.DataDirs,
 		ResolveStaticImage: datafiles.ResolveStaticImage,
-		BrowserSave:        browserSaveHandler,
+		BrowserStorage:     browserStorageHandler,
 		Log:                log,
 	}, mgr)
 	app := &App{

@@ -1,8 +1,8 @@
-const BROWSER_SAVE_DB_NAME = "chronicler_browser_save_v1";
-const BROWSER_SAVE_DB_VERSION = 1;
-const BROWSER_SAVE_LOCK_NAME = "chronicler-browser-save";
-const BROWSER_SAVE_CHANNEL_NAME = "chronicler-browser-save";
-const ACTIVE_ACTION_STORAGE_KEY = "chronicle.browserSaveActiveAction";
+const BROWSER_STORAGE_DB_NAME = "chronicler_browser_storage_v1";
+const BROWSER_STORAGE_DB_VERSION = 1;
+const BROWSER_STORAGE_LOCK_NAME = "chronicler-browser-storage";
+const BROWSER_STORAGE_CHANNEL_NAME = "chronicler-browser-storage";
+const ACTIVE_ACTION_STORAGE_KEY = "chronicle.browserStorageActiveAction";
 const ACTION_ROUTES = new Set([
   "/action",
   "/action/check",
@@ -12,8 +12,8 @@ const ACTION_ROUTES = new Set([
   "/autoplay",
 ]);
 
-let browserSaveTransport = null;
-let browserSaveChannel = null;
+let browserStorageTransport = null;
+let browserStorageChannel = null;
 let dbHandle = null;
 let inTabLockChain = Promise.resolve();
 
@@ -31,9 +31,9 @@ let activeActionInFlight = 0;
 let activeActionObserved = false;
 let actionInterruptedByRestart = false;
 
-function setBrowserSaveTransport(fn) {
+function setBrowserStorageTransport(fn) {
   if (typeof fn === "function") {
-    browserSaveTransport = fn;
+    browserStorageTransport = fn;
   }
 }
 
@@ -84,14 +84,14 @@ function isBusyInDom() {
 }
 
 function ensureChannel() {
-  if (browserSaveChannel || typeof BroadcastChannel !== "function") return browserSaveChannel;
-  browserSaveChannel = new BroadcastChannel(BROWSER_SAVE_CHANNEL_NAME);
-  browserSaveChannel.onmessage = function (evt) {
+  if (browserStorageChannel || typeof BroadcastChannel !== "function") return browserStorageChannel;
+  browserStorageChannel = new BroadcastChannel(BROWSER_STORAGE_CHANNEL_NAME);
+  browserStorageChannel.onmessage = function (evt) {
     const msg = evt && evt.data;
     if (!msg || typeof msg !== "object") return;
     if (msg.type === "forget") {
       forgetting = true;
-      closeBrowserSaveDb();
+      closeBrowserStorageDb();
       try {
         sessionStorage.clear();
       } catch (e) {
@@ -102,7 +102,7 @@ function ensureChannel() {
     if (msg.type === "restored" && msg.serverId) {
       if (activeActionObserved && syncedServerId && msg.serverId !== syncedServerId) {
         setActiveActionState(false, "");
-        showBrowserSaveNotice(
+        showBrowserStorageNotice(
           "info",
           "The server restarted during your Action. Your earlier progress was restored, but that Action did not finish. Try sending your Action again.",
           null,
@@ -119,13 +119,13 @@ function ensureChannel() {
     if (msg.type === "synced" && msg.serverId) {
       lastSyncedServerId = msg.serverId;
       if (typeof msg.revision === "number") lastSyncedRevision = msg.revision;
-      refreshBrowserSaveStatus();
+      refreshBrowserStorageStatus();
     }
   };
-  return browserSaveChannel;
+  return browserStorageChannel;
 }
 
-function broadcastBrowserSave(message) {
+function broadcastBrowserStorage(message) {
   const ch = ensureChannel();
   if (!ch) return;
   try {
@@ -134,20 +134,20 @@ function broadcastBrowserSave(message) {
   }
 }
 
-function withBrowserSaveLock(fn) {
+function withBrowserStorageLock(fn) {
   if (
     typeof navigator !== "undefined" &&
     navigator.locks &&
     typeof navigator.locks.request === "function"
   ) {
-    return navigator.locks.request(BROWSER_SAVE_LOCK_NAME, fn);
+    return navigator.locks.request(BROWSER_STORAGE_LOCK_NAME, fn);
   }
   const next = inTabLockChain.then(fn, fn);
   inTabLockChain = next.catch(function () {});
   return next;
 }
 
-function closeBrowserSaveDb() {
+function closeBrowserStorageDb() {
   if (!dbHandle) return;
   try {
     dbHandle.close();
@@ -156,7 +156,7 @@ function closeBrowserSaveDb() {
   dbHandle = null;
 }
 
-function openBrowserSaveDb() {
+function openBrowserStorageDb() {
   if (storageUnavailable) {
     return Promise.reject(new Error("Browser storage is unavailable"));
   }
@@ -167,7 +167,7 @@ function openBrowserSaveDb() {
   return new Promise(function (resolve, reject) {
     let req;
     try {
-      req = indexedDB.open(BROWSER_SAVE_DB_NAME, BROWSER_SAVE_DB_VERSION);
+      req = indexedDB.open(BROWSER_STORAGE_DB_NAME, BROWSER_STORAGE_DB_VERSION);
     } catch (error) {
       reject(error);
       return;
@@ -230,8 +230,8 @@ function idbTransactionDone(tx) {
   });
 }
 
-function attemptDeleteBrowserSaveDb(timeoutMs) {
-  closeBrowserSaveDb();
+function attemptDeleteBrowserStorageDb(timeoutMs) {
+  closeBrowserStorageDb();
   return new Promise(function (resolve) {
     let settled = false;
     let sawBlocked = false;
@@ -245,7 +245,7 @@ function attemptDeleteBrowserSaveDb(timeoutMs) {
       finish({ deleted: false, blocked: sawBlocked, timedOut: true });
     }, timeoutMs);
     try {
-      const req = indexedDB.deleteDatabase(BROWSER_SAVE_DB_NAME);
+      const req = indexedDB.deleteDatabase(BROWSER_STORAGE_DB_NAME);
       req.onsuccess = function () {
         finish({ deleted: true, blocked: sawBlocked });
       };
@@ -258,8 +258,8 @@ function attemptDeleteBrowserSaveDb(timeoutMs) {
       };
       req.onblocked = function () {
         sawBlocked = true;
-        closeBrowserSaveDb();
-        broadcastBrowserSave({ type: "forget" });
+        closeBrowserStorageDb();
+        broadcastBrowserStorage({ type: "forget" });
       };
     } catch (e) {
       finish({ deleted: false, blocked: sawBlocked, error: e });
@@ -267,11 +267,11 @@ function attemptDeleteBrowserSaveDb(timeoutMs) {
   });
 }
 
-async function browserSaveDbHasRecords() {
+async function browserStorageDbHasRecords() {
   if (typeof indexedDB !== "undefined" && indexedDB && typeof indexedDB.databases === "function") {
     try {
       const dbs = await indexedDB.databases();
-      if (!dbs.some(function (d) { return d && d.name === BROWSER_SAVE_DB_NAME; })) {
+      if (!dbs.some(function (d) { return d && d.name === BROWSER_STORAGE_DB_NAME; })) {
         return false;
       }
     } catch (e) {
@@ -289,7 +289,7 @@ async function browserSaveDbHasRecords() {
       finish(true);
     }, 1000);
     try {
-      const req = indexedDB.open(BROWSER_SAVE_DB_NAME);
+      const req = indexedDB.open(BROWSER_STORAGE_DB_NAME);
       req.onupgradeneeded = function () {
         if (req.transaction) {
           try {
@@ -341,8 +341,8 @@ async function browserSaveDbHasRecords() {
   });
 }
 
-async function deleteBrowserSaveDb() {
-  closeBrowserSaveDb();
+async function deleteBrowserStorageDb() {
+  closeBrowserStorageDb();
   if (
     storageUnavailable ||
     typeof indexedDB === "undefined" ||
@@ -351,29 +351,29 @@ async function deleteBrowserSaveDb() {
   ) {
     return;
   }
-  let res = await attemptDeleteBrowserSaveDb(1200);
+  let res = await attemptDeleteBrowserStorageDb(1200);
   if (!res.deleted) {
     if (res.blocked) {
-      broadcastBrowserSave({ type: "forget" });
+      broadcastBrowserStorage({ type: "forget" });
       await new Promise(function (r) {
         setTimeout(r, 150);
       });
     }
-    res = await attemptDeleteBrowserSaveDb(1500);
+    res = await attemptDeleteBrowserStorageDb(1500);
   }
   if (res.deleted) return;
-  const stillHasRecords = await browserSaveDbHasRecords();
+  const stillHasRecords = await browserStorageDbHasRecords();
   if (!stillHasRecords) return;
   throw res.error || new Error("Browser blocked deleting saved data; close other tabs and try again.");
 }
 
-function browserSaveNoticeElement() {
-  return document.getElementById("browser-save-notice");
+function browserStorageNoticeElement() {
+  return document.getElementById("browser-storage-notice");
 }
 
-function showBrowserSaveNotice(kind, summary, detail, source) {
-  const place = browserSaveNoticeElement();
-  const report = place ? place.querySelector("[data-browser-save-report]") : null;
+function showBrowserStorageNotice(kind, summary, detail, source) {
+  const place = browserStorageNoticeElement();
+  const report = place ? place.querySelector("[data-browser-storage-report]") : null;
   if (!place || !report) return;
   if (typeof renderInlineError === "function") {
     renderInlineError(report, summary, detail || null);
@@ -381,21 +381,21 @@ function showBrowserSaveNotice(kind, summary, detail, source) {
     report.textContent = summary;
   }
   place.classList.remove(
-    "browser-save-notice--info",
-    "browser-save-notice--warn",
-    "browser-save-notice--error",
+    "browser-storage-notice--info",
+    "browser-storage-notice--warn",
+    "browser-storage-notice--error",
   );
-  if (kind) place.classList.add("browser-save-notice--" + kind);
-  place.dataset.source = source || kind || "browser-save";
+  if (kind) place.classList.add("browser-storage-notice--" + kind);
+  place.dataset.source = source || kind || "browser-storage";
   place.setAttribute("role", kind === "info" ? "status" : "alert");
   place.hidden = false;
 }
 
-function clearBrowserSaveNotice(onlySource) {
-  const place = browserSaveNoticeElement();
+function clearBrowserStorageNotice(onlySource) {
+  const place = browserStorageNoticeElement();
   if (!place || place.hidden) return;
   if (onlySource && place.dataset.source !== onlySource) return;
-  const report = place.querySelector("[data-browser-save-report]");
+  const report = place.querySelector("[data-browser-storage-report]");
   if (report) {
     if (typeof clearInlineError === "function") clearInlineError(report);
     else report.replaceChildren();
@@ -406,10 +406,10 @@ function clearBrowserSaveNotice(onlySource) {
 
 function markStorageUnavailable(error) {
   storageUnavailable = true;
-  closeBrowserSaveDb();
-  refreshBrowserSaveStatus();
+  closeBrowserStorageDb();
+  refreshBrowserStorageStatus();
   const detail = error && error.message ? String(error.message) : null;
-  showBrowserSaveNotice(
+  showBrowserStorageNotice(
     "warn",
     "Browser storage is unavailable in this browser, so your progress cannot be saved here. Use Games → Export for a Game file backup.",
     detail,
@@ -417,8 +417,8 @@ function markStorageUnavailable(error) {
   );
 }
 
-function refreshBrowserSaveStatus() {
-  const el = document.getElementById("browser-save-status");
+function refreshBrowserStorageStatus() {
+  const el = document.getElementById("browser-storage-status");
   if (!el) return;
   el.removeAttribute("data-saved");
   if (storageUnavailable) {
@@ -457,7 +457,7 @@ async function ensurePersistentStorage() {
       const already = await navigator.storage.persisted();
       if (already) {
         storagePersisted = true;
-        refreshBrowserSaveStatus();
+        refreshBrowserStorageStatus();
         return;
       }
     }
@@ -467,7 +467,7 @@ async function ensurePersistentStorage() {
       typeof navigator.storage.persist === "function"
     ) {
       storagePersisted = Boolean(await navigator.storage.persist());
-      refreshBrowserSaveStatus();
+      refreshBrowserStorageStatus();
     }
   } catch (e) {
     storagePersisted = null;
@@ -551,7 +551,7 @@ async function fetchBinaryPart(requestFn, label, expectedGeneration) {
     throw err;
   }
   if (expectedGeneration !== undefined && expectedGeneration !== null) {
-    const genHeader = res.headers.get("X-Browser-Save-Generation");
+    const genHeader = res.headers.get("X-Browser-Storage-Generation");
     if (genHeader !== null && Number(genHeader) !== Number(expectedGeneration)) {
       const err = new Error("Manifest generation changed while syncing");
       err.generationChanged = true;
@@ -561,7 +561,7 @@ async function fetchBinaryPart(requestFn, label, expectedGeneration) {
   const buf = await res.arrayBuffer();
   return {
     bytes: new Uint8Array(buf),
-    hash: res.headers.get("X-Browser-Save-Hash") || "",
+    hash: res.headers.get("X-Browser-Storage-Hash") || "",
   };
 }
 
@@ -597,7 +597,7 @@ async function syncFromManifest(send, db, manifest, currentMeta, options) {
       function () {
         return send.state();
       },
-      "/browser-save/state",
+      "/browser-storage/state",
       manifest.generation,
     );
   }
@@ -607,7 +607,7 @@ async function syncFromManifest(send, db, manifest, currentMeta, options) {
       function () {
         return send.game(id);
       },
-      "/browser-save/game?id=" + encodeURIComponent(id),
+      "/browser-storage/game?id=" + encodeURIComponent(id),
       manifest.generation,
     );
     fetchedGames.push({ id: id, hash: hash, payload: part.bytes });
@@ -618,7 +618,7 @@ async function syncFromManifest(send, db, manifest, currentMeta, options) {
       function () {
         return send.image(hash);
       },
-      "/browser-save/image?hash=" + encodeURIComponent(hash),
+      "/browser-storage/image?hash=" + encodeURIComponent(hash),
       null,
     );
     fetchedImages.push({ hash: hash, payload: part.bytes });
@@ -687,8 +687,8 @@ async function syncFromManifest(send, db, manifest, currentMeta, options) {
   if (committed) {
     lastSyncedServerId = manifest.server;
     lastSyncedRevision = manifest.revision;
-    refreshBrowserSaveStatus();
-    broadcastBrowserSave({
+    refreshBrowserStorageStatus();
+    broadcastBrowserStorage({
       type: "synced",
       serverId: manifest.server,
       revision: manifest.revision,
@@ -711,12 +711,12 @@ async function updateMetaServerHead(db, generation, serverId, serverRev) {
   await idbTransactionDone(tx);
 }
 
-function noteCorruptedBrowserSave(serverId, detail) {
+function noteCorruptedBrowserStorage(serverId, detail) {
   failedRestoreServers.add(serverId);
   restoreFailed = true;
   syncedServerId = serverId;
-  refreshBrowserSaveStatus();
-  showBrowserSaveNotice(
+  refreshBrowserStorageStatus();
+  showBrowserStorageNotice(
     "error",
     "Saved browser data could not be loaded. Use Settings → Browser Storage → Forget everything to reset, or restore from a Game file backup.",
     detail || null,
@@ -741,7 +741,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
   if (!stamp || stamp.browser_storage !== true || forgetting) {
     return { restored: false };
   }
-  if (send) browserSaveTransport = send;
+  if (send) browserStorageTransport = send;
   ensureChannel();
 
   const storedActionServer = readStoredActiveActionServer();
@@ -757,7 +757,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
     return { restored: false };
   }
 
-  return withBrowserSaveLock(async function () {
+  return withBrowserStorageLock(async function () {
     if (forgetting) return { restored: false };
     if (stamp.server === syncedServerId) return { restored: false };
 
@@ -765,7 +765,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
 
     if (storageUnavailable) {
       syncedServerId = stamp.server;
-      refreshBrowserSaveStatus();
+      refreshBrowserStorageStatus();
       return { restored: false };
     }
     if (failedRestoreServers.has(stamp.server)) {
@@ -792,7 +792,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
     let db;
     let meta;
     try {
-      db = await openBrowserSaveDb();
+      db = await openBrowserStorageDb();
       meta = await readHeadMeta(db);
     } catch (error) {
       markStorageUnavailable(error);
@@ -810,7 +810,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
         return { restored: false };
       }
       if (!payload) {
-        noteCorruptedBrowserSave(manifest.server, "Local browser save records are incomplete.");
+        noteCorruptedBrowserStorage(manifest.server, "Local browser storage records are incomplete.");
         return { restored: false };
       }
 
@@ -818,7 +818,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
       let restoreRes;
       try {
         restoreRes = await send.restore(form, {
-          "X-Browser-Save-Generation": String(meta.generation),
+          "X-Browser-Storage-Generation": String(meta.generation),
         });
       } catch (e) {
         return { restored: false };
@@ -834,8 +834,8 @@ async function beforeBrowserScreenLoad(stamp, send) {
         syncedServerId = body.server;
         lastSyncedServerId = body.server;
         lastSyncedRevision = body.revision;
-        refreshBrowserSaveStatus();
-        broadcastBrowserSave({
+        refreshBrowserStorageStatus();
+        broadcastBrowserStorage({
           type: "restored",
           serverId: body.server,
           revision: body.revision,
@@ -843,7 +843,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
         });
         if (actionInterruptedByRestart) {
           actionInterruptedByRestart = false;
-          showBrowserSaveNotice(
+          showBrowserStorageNotice(
             "info",
             "The server restarted during your Action. Your earlier progress was restored, but that Action did not finish. Try sending your Action again.",
             null,
@@ -877,7 +877,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
         lastSyncedServerId = targetServer;
         lastSyncedRevision = targetRev;
         actionInterruptedByRestart = false;
-        showBrowserSaveNotice(
+        showBrowserStorageNotice(
           "warn",
           "Another tab already updated your saved progress. Loaded the newer version from the server instead.",
           null,
@@ -891,7 +891,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
           return null;
         });
         actionInterruptedByRestart = false;
-        noteCorruptedBrowserSave(manifest.server, errBody && errBody.error ? errBody.error : null);
+        noteCorruptedBrowserStorage(manifest.server, errBody && errBody.error ? errBody.error : null);
         return { restored: false };
       }
 
@@ -921,7 +921,7 @@ async function beforeBrowserScreenLoad(stamp, send) {
     syncedServerId = manifest.server;
     lastSyncedServerId = manifest.server;
     lastSyncedRevision = manifest.revision;
-    refreshBrowserSaveStatus();
+    refreshBrowserStorageStatus();
     return {
       restored: manifest.server !== stamp.server,
       server: manifest.server,
@@ -940,13 +940,13 @@ async function afterBrowserScreenChange(stamp, send) {
   ) {
     return;
   }
-  if (send) browserSaveTransport = send;
+  if (send) browserStorageTransport = send;
   if (stamp.server !== syncedServerId) return;
   if (stamp.server === lastSyncedServerId && stamp.revision === lastSyncedRevision) {
     return;
   }
 
-  await withBrowserSaveLock(async function () {
+  await withBrowserStorageLock(async function () {
     if (forgetting || storageUnavailable || restoreFailed) return;
     if (stamp.server !== syncedServerId) return;
     if (stamp.server === lastSyncedServerId && stamp.revision === lastSyncedRevision) {
@@ -971,7 +971,7 @@ async function afterBrowserScreenChange(stamp, send) {
     let db;
     let meta;
     try {
-      db = await openBrowserSaveDb();
+      db = await openBrowserStorageDb();
       meta = await readHeadMeta(db);
     } catch (error) {
       markStorageUnavailable(error);
@@ -1000,16 +1000,16 @@ async function forgetEverythingNow(confirmBtn) {
   forgetting = true;
   if (confirmBtn) confirmBtn.disabled = true;
 
-  await withBrowserSaveLock(async function () {
-    if (browserSaveTransport) {
+  await withBrowserStorageLock(async function () {
+    if (browserStorageTransport) {
       try {
-        await browserSaveTransport.forget();
+        await browserStorageTransport.forget();
       } catch (e) {
       }
     }
-    broadcastBrowserSave({ type: "forget" });
+    broadcastBrowserStorage({ type: "forget" });
     try {
-      await deleteBrowserSaveDb();
+      await deleteBrowserStorageDb();
     } catch (error) {
       forgetting = false;
       if (confirmBtn) confirmBtn.disabled = false;
@@ -1017,7 +1017,7 @@ async function forgetEverythingNow(confirmBtn) {
       if (dlg && dlg.open && typeof dlg.close === "function") {
         dlg.close();
       }
-      showBrowserSaveNotice(
+      showBrowserStorageNotice(
         "error",
         "Could not clear saved browser data because the browser blocked deletion. Close any other tabs using this site and try Forget everything again.",
         error && error.message ? String(error.message) : null,
@@ -1036,7 +1036,7 @@ async function forgetEverythingNow(confirmBtn) {
 document.addEventListener("screen:loaded", function (evt) {
   const parts = (evt && evt.detail && evt.detail.parts) || [];
   if (parts.includes("settings")) {
-    refreshBrowserSaveStatus();
+    refreshBrowserStorageStatus();
   }
   if (parts.includes("status-display") || parts.includes("story-log")) {
     if (isBusyInDom()) {
@@ -1053,7 +1053,7 @@ document.body.addEventListener("htmx:beforeSend", function (evt) {
   const xhr = detail && detail.xhr;
   if (!isActionRequest(config)) return;
 
-  clearBrowserSaveNotice("interrupted");
+  clearBrowserStorageNotice("interrupted");
   activeActionInFlight += 1;
   setActiveActionState(true, syncedServerId);
   if (!xhr) return;
@@ -1084,9 +1084,9 @@ document.addEventListener("click", function (evt) {
   const target = evt.target;
   if (!(target instanceof Element)) return;
 
-  const closeNotice = target.closest("[data-close-browser-save-notice]");
+  const closeNotice = target.closest("[data-close-browser-storage-notice]");
   if (closeNotice) {
-    clearBrowserSaveNotice();
+    clearBrowserStorageNotice();
     const main = document.getElementById("main-content");
     if (main) main.focus();
     return;

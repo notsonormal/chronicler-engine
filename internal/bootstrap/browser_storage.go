@@ -76,14 +76,14 @@ func (v *visitorSaveSession) SaveSnapshot() (visitors.SaveSnapshot, error) {
 		gen = v.baseGen + delta
 	}
 
-	stateEnc, err := datafiles.EncodeBrowserSaveState(toDatafilesState(snap))
+	stateEnc, err := datafiles.EncodeBrowserStorageState(toDatafilesState(snap))
 	if err != nil {
 		return visitors.SaveSnapshot{}, err
 	}
 
 	games := make(map[ident.GameID]visitors.SaveBlob, len(snap.Games))
 	for gid, gs := range snap.Games {
-		gEnc, err := datafiles.EncodeBrowserSaveGame(toDatafilesGame(gs))
+		gEnc, err := datafiles.EncodeBrowserStorageGame(toDatafilesGame(gs))
 		if err != nil {
 			return visitors.SaveSnapshot{}, err
 		}
@@ -96,7 +96,7 @@ func (v *visitorSaveSession) SaveSnapshot() (visitors.SaveSnapshot, error) {
 			images[hash] = raw
 			continue
 		}
-		raw, err := datafiles.EncodeBrowserSaveImage(img)
+		raw, err := datafiles.EncodeBrowserStorageImage(img)
 		if err != nil {
 			return visitors.SaveSnapshot{}, err
 		}
@@ -120,15 +120,15 @@ func (v *visitorSaveSession) SaveSnapshot() (visitors.SaveSnapshot, error) {
 	return v.cached, nil
 }
 
-func toDatafilesState(snap memstore.Snapshot) datafiles.BrowserSaveState {
-	tombs := make([]datafiles.BrowserSaveTombstone, len(snap.Tombstones))
+func toDatafilesState(snap memstore.Snapshot) datafiles.BrowserStorageState {
+	tombs := make([]datafiles.BrowserStorageTombstone, len(snap.Tombstones))
 	for i, t := range snap.Tombstones {
-		tombs[i] = datafiles.BrowserSaveTombstone{Kind: t.Kind, Scope: t.Scope, ID: t.ID}
+		tombs[i] = datafiles.BrowserStorageTombstone{Kind: t.Kind, Scope: t.Scope, ID: t.ID}
 	}
-	return datafiles.BrowserSaveState{
+	return datafiles.BrowserStorageState{
 		HasActive: snap.HasActive,
 		ActiveID:  snap.ActiveID,
-		Seqs: datafiles.BrowserSaveSeqs{
+		Seqs: datafiles.BrowserStorageSeqs{
 			Game:       snap.Seqs.Game,
 			Msg:        snap.Seqs.Msg,
 			Req:        snap.Seqs.Req,
@@ -149,12 +149,12 @@ func toDatafilesState(snap memstore.Snapshot) datafiles.BrowserSaveState {
 	}
 }
 
-func toDatafilesGame(gs memstore.GameSnapshot) datafiles.BrowserSaveGame {
-	chats := make(map[datafiles.BrowserSaveChatKey]story.RewriteChat, len(gs.Chats))
+func toDatafilesGame(gs memstore.GameSnapshot) datafiles.BrowserStorageGame {
+	chats := make(map[datafiles.BrowserStorageChatKey]story.RewriteChat, len(gs.Chats))
 	for k, c := range gs.Chats {
-		chats[datafiles.BrowserSaveChatKey{MessageID: k.MessageID, SwipeIndex: k.SwipeIndex}] = c
+		chats[datafiles.BrowserStorageChatKey{MessageID: k.MessageID, SwipeIndex: k.SwipeIndex}] = c
 	}
-	return datafiles.BrowserSaveGame{
+	return datafiles.BrowserStorageGame{
 		Game:          gs.Game,
 		Dock:          gs.Dock,
 		Messages:      gs.Messages,
@@ -166,18 +166,18 @@ func toDatafilesGame(gs memstore.GameSnapshot) datafiles.BrowserSaveGame {
 	}
 }
 
-func decodeBrowserSaveSnapshot(
+func decodeBrowserStorageSnapshot(
 	stateRaw []byte,
 	gameRaws map[ident.GameID][]byte,
 	imageRaws map[string][]byte,
 	requireSettings bool,
 ) (memstore.Snapshot, error) {
-	state, err := datafiles.DecodeBrowserSaveState(stateRaw)
+	state, err := datafiles.DecodeBrowserStorageState(stateRaw)
 	if err != nil {
 		return memstore.Snapshot{}, err
 	}
 	if requireSettings && !state.HasSettings {
-		return memstore.Snapshot{}, fmt.Errorf("%w: browser save is missing settings", errtext.ErrInvalidInput)
+		return memstore.Snapshot{}, fmt.Errorf("%w: browser storage is missing settings", errtext.ErrInvalidInput)
 	}
 
 	expectedImages := make(map[string]bool, len(state.ImageHashes))
@@ -185,7 +185,7 @@ func decodeBrowserSaveSnapshot(
 		expectedImages[hash] = true
 	}
 	if len(imageRaws) != len(expectedImages) {
-		return memstore.Snapshot{}, fmt.Errorf("%w: browser save image count %d does not match state image_hashes count %d",
+		return memstore.Snapshot{}, fmt.Errorf("%w: browser storage image count %d does not match state image_hashes count %d",
 			errtext.ErrInvalidInput, len(imageRaws), len(expectedImages))
 	}
 	images := make(map[string]world.Image, len(imageRaws))
@@ -193,7 +193,7 @@ func decodeBrowserSaveSnapshot(
 		if !expectedImages[hash] {
 			return memstore.Snapshot{}, fmt.Errorf("%w: unexpected image %q not listed in state", errtext.ErrInvalidInput, hash)
 		}
-		img, err := datafiles.DecodeBrowserSaveImage(hash, raw)
+		img, err := datafiles.DecodeBrowserStorageImage(hash, raw)
 		if err != nil {
 			return memstore.Snapshot{}, err
 		}
@@ -202,7 +202,7 @@ func decodeBrowserSaveSnapshot(
 
 	games := make(map[ident.GameID]memstore.GameSnapshot, len(gameRaws))
 	for gid, raw := range gameRaws {
-		g, err := datafiles.DecodeBrowserSaveGame(raw)
+		g, err := datafiles.DecodeBrowserStorageGame(raw)
 		if err != nil {
 			return memstore.Snapshot{}, err
 		}
