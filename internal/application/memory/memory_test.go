@@ -186,8 +186,6 @@ func TestAnAttemptRecordsItsCallWhetherOrNotTheAnswerCanBeRead(t *testing.T) {
 	}
 }
 
-// The writer turns reasoning off also for a Connection that names no effort, and records its call
-// under the name of the Connection.
 func TestTheWriterAsksForNoReasoningWhateverTheConnectionNames(t *testing.T) {
 	t.Parallel()
 	in := sampleInput(t)

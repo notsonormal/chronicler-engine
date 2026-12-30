@@ -6,7 +6,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 )
 
-// ValidateTriggerFields checks the editable fields and invariants of a Trigger before persistence.
 func ValidateTriggerFields(tr Trigger) error {
 	if tr.Narration != nil {
 		if strings.TrimSpace(tr.Narration.Name) == "" {

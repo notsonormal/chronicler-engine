@@ -203,7 +203,7 @@ func joinEnv(dir string, style PathStyle) string {
 // `#` comments and lines without `=`. A line may start with `export `. A value is bare
 // (trimmed, ends at ` #` or `\t#`), 'single quoted' (literal), or "double quoted"
 // (with \n, \r, \t, \", \\ and \$ escapes). A later line for the same key wins.
-// It does no `$VAR` substitution.
+// `$VAR` is not substituted.
 func ParseDotenv(text string) map[string]string {
 	text = strings.TrimPrefix(text, "\xef\xbb\xbf")
 	out := map[string]string{}

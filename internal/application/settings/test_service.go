@@ -14,30 +14,25 @@ import (
 )
 
 const (
-	// TestSystemPrompt is the fixed system prompt sent by Connection tests.
 	TestSystemPrompt = "You are a connectivity probe. Answer with one short word."
-	// TestUserPrompt is the fixed user prompt sent by Connection tests.
-	TestUserPrompt = "Reply with one short word to confirm you are reachable."
-	// TestMaxTokens caps Connection test output while allowing reachability checks on reasoning models.
+	TestUserPrompt   = "Reply with one short word to confirm you are reachable."
+	// The cap still allows reachability checks on reasoning models.
 	TestMaxTokens = 8
 )
 
-// TestResult reports a passing Connection test.
 type TestResult struct {
 	ElapsedMs   int64
 	BackendName string
 	ModelName   string
 }
 
-// TestService probes Connections directly through the model adapter without recording
-// LLM messages or mutating Game state and Role health.
+// Connection tests never record LLM messages or change Game state and Role health.
 type TestService struct {
 	settings *Service
 	models   calls.Models
 	env      calls.Env
 }
 
-// NewTestService constructs a Connection TestService.
 func NewTestService(settingsSvc *Service, models calls.Models, env calls.Env) *TestService {
 	if env == nil {
 		env = func(string) string { return "" }
@@ -49,7 +44,6 @@ func NewTestService(settingsSvc *Service, models calls.Models, env calls.Env) *T
 	}
 }
 
-// TestSaved looks up a saved Connection by id and tests it without recording a call.
 func (ts *TestService) TestSaved(ctx context.Context, id ident.ConnectionID) (TestResult, error) {
 	cfg, err := ts.settings.Get(ctx)
 	if err != nil {
@@ -62,7 +56,6 @@ func (ts *TestService) TestSaved(ctx context.Context, id ident.ConnectionID) (Te
 	return ts.TestConnection(ctx, conn)
 }
 
-// TestInput validates unsaved Connection form input and tests it without saving anything.
 func (ts *TestService) TestInput(ctx context.Context, input ConnectionInput) (TestResult, error) {
 	conn, err := input.ToConnection("")
 	if err != nil {
@@ -71,8 +64,6 @@ func (ts *TestService) TestInput(ctx context.Context, input ConnectionInput) (Te
 	return ts.TestConnection(ctx, conn)
 }
 
-// TestConnection checks key availability before calling the model adapter and reports
-// latency, provider label, and model name.
 func (ts *TestService) TestConnection(ctx context.Context, conn settings.Connection) (TestResult, error) {
 	if err := calls.CheckKey(conn, ts.env); err != nil {
 		return TestResult{}, err

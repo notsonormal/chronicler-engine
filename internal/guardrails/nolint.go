@@ -8,11 +8,9 @@ import (
 	"strings"
 )
 
-// CheckNolint returns each comment of a Go file that hides the vet analyzers. golangci-lint is
-// the only step of the gate that runs them, so no other step would report the finding.
-//
-// It reads a comment as golangci-lint does: the slashes and spaces at its start do not count,
-// and the names of the linters take any case. A `nolint` with no list is left to nolintlint.
+// golangci-lint is the only step of the gate that runs the vet analyzers, so no other step
+// would report the finding that a nolint comment hides. A `nolint` with no list is left to
+// nolintlint.
 func CheckNolint(path string, source []byte) ([]string, error) {
 	fset := token.NewFileSet()
 	// The shared parse of the other checks reads no comments.

@@ -12,19 +12,16 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// PromptPresetBadge is a Mode default badge on a preset card.
 type PromptPresetBadge struct {
 	Label   string
 	Tooltip string
 }
 
-// PromptPresetModeButton is a button that assigns a preset as a Narrator Mode default.
 type PromptPresetModeButton struct {
 	Label     string
 	ModeQuery string
 }
 
-// PromptPresetCard is one card inside a Prompt Presets section.
 type PromptPresetCard struct {
 	ID                 ident.PresetID
 	Name               string
@@ -35,7 +32,6 @@ type PromptPresetCard struct {
 	UsedByGame         bool
 }
 
-// PromptPresetSection is one category section of the Prompt Presets panel.
 type PromptPresetSection struct {
 	Type        string
 	Heading     string
@@ -44,12 +40,10 @@ type PromptPresetSection struct {
 	Cards       []PromptPresetCard
 }
 
-// PromptPresetsPanel is the read model of the `prompt-presets` screen part.
 type PromptPresetsPanel struct {
 	Sections []PromptPresetSection
 }
 
-// PromptPresetAddForm is the read model of the Add Preset dialog fragment.
 type PromptPresetAddForm struct {
 	PresetType            string
 	Title                 string
@@ -58,7 +52,6 @@ type PromptPresetAddForm struct {
 	ResponseLengthOptions []ChoiceOption
 }
 
-// PromptPresetEditForm is the read model of the Edit Preset dialog fragment.
 type PromptPresetEditForm struct {
 	ID                        ident.PresetID
 	Name                      string
@@ -75,7 +68,6 @@ type PromptPresetEditForm struct {
 	InteractiveFictionLabel   string
 }
 
-// PromptPresetViewForm is the read model of the read-only View Preset dialog fragment.
 type PromptPresetViewForm struct {
 	Name                string
 	Role                string
@@ -132,7 +124,6 @@ var presetSections = []presetSectionSpec{
 	},
 }
 
-// PromptPresets builds the five-section read model of the `prompt-presets` screen part.
 func (r *Reader) PromptPresets(ctx context.Context, activeGame *ident.GameID) (PromptPresetsPanel, error) {
 	cfg, err := r.store.Settings(ctx)
 	if err != nil {
@@ -183,7 +174,6 @@ func (r *Reader) PromptPresets(ctx context.Context, activeGame *ident.GameID) (P
 	return PromptPresetsPanel{Sections: sections}, nil
 }
 
-// BuildPromptPresetAddForm builds the Add Preset dialog read model for kind.
 func BuildPromptPresetAddForm(kind preset.Type) PromptPresetAddForm {
 	title := presetTitle(kind)
 	return PromptPresetAddForm{
@@ -195,7 +185,6 @@ func BuildPromptPresetAddForm(kind preset.Type) PromptPresetAddForm {
 	}
 }
 
-// BuildPromptPresetEditForm builds the Edit Preset dialog read model for p.
 func BuildPromptPresetEditForm(p preset.Preset) PromptPresetEditForm {
 	selected := p.ResponseLength
 	if selected == "" {
@@ -218,7 +207,6 @@ func BuildPromptPresetEditForm(p preset.Preset) PromptPresetEditForm {
 	}
 }
 
-// BuildPromptPresetViewForm builds the read-only View Preset dialog read model for p.
 func BuildPromptPresetViewForm(p preset.Preset) PromptPresetViewForm {
 	selected := p.ResponseLength
 	if selected == "" {

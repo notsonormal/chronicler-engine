@@ -65,13 +65,11 @@ func TestStartStateOf(t *testing.T) {
 		t.Fatalf("opening start state lost the second Scenario's characters: %+v", got.CharactersPresent)
 	}
 
-	// Mutating the returned copy must not affect the source SwipeState.
 	got.CharactersPresent[0] = "changed"
 	if opening[0].Swipes[1].State.CharactersPresent[0] != "alec" {
 		t.Fatalf("StartStateOf aliased source CharactersPresent")
 	}
 
-	// For a later Message, StartStateOf uses the previous Message's active Swipe.
 	two := []story.Message{
 		{ID: 1, Kind: story.MessageOpeningNarration, ActiveSwipeIndex: 0, Swipes: []story.Swipe{{Index: 0, State: s0}}},
 		{ID: 2, Kind: story.MessageNarration, ActiveSwipeIndex: 0, Swipes: []story.Swipe{{Index: 0, State: s1}}},

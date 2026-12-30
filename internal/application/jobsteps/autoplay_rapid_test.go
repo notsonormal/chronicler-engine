@@ -116,7 +116,6 @@ func newConcurrencyGuardModel(inner jobspec.Model) *concurrencyGuardModel {
 	return m
 }
 
-// enter counts a call of the Game, also in kind when the call is one that may run beside another.
 func (m *concurrencyGuardModel) enter(game jobspec.GameID, kind map[jobspec.GameID]int) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

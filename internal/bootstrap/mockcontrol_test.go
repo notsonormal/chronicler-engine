@@ -22,9 +22,8 @@ var (
 	controlAddr = regexp.MustCompile(`msg="mock control" addr=(\S+)`)
 )
 
-// runEngine runs the engine until the test ends and gives the log up to the point where it
-// listens. The engine's own address is open to the network, so a test can tell that the
-// control listener does not take it over.
+// The engine's own address is open to the network, so a test can tell that the control
+// listener does not take it over.
 func runEngine(t *testing.T, mockScript string) string {
 	t.Helper()
 	cfg := config(t)
@@ -39,8 +38,6 @@ func runEngine(t *testing.T, mockScript string) string {
 	return startEngine(t, cfg)
 }
 
-// startEngine runs the engine until the test ends, and returns its log up to the line that says it
-// listens.
 func startEngine(t *testing.T, cfg bootstrap.Config) string {
 	t.Helper()
 	sig := &serveSignal{serving: make(chan struct{})}
@@ -66,7 +63,6 @@ func startEngine(t *testing.T, cfg bootstrap.Config) string {
 	return sig.logged()
 }
 
-// request returns the status and the body of one request.
 func request(t *testing.T, method, target string, form url.Values) (int, string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)

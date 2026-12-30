@@ -327,7 +327,6 @@ func contains(lines []string, sub string) bool {
 
 func ptr[T any](v T) *T { return &v }
 
-// ids of the Drafts of the last request of the last Message of the Game, oldest first.
 func (c *check) Drafts(g jobspec.GameID) []jobspec.DraftID {
 	chat := c.LastMessage(g).Chat
 	if len(chat) == 0 {

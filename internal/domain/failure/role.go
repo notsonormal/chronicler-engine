@@ -1,7 +1,5 @@
 package failure
 
-// Role is a job that a model does for the engine. Each Role has a label and a known
-// effect when its newest call failed.
 type Role string
 
 const (
@@ -31,7 +29,6 @@ func (r Role) Label() string {
 	return string(r)
 }
 
-// Effect is what the engine does while the Role is degraded.
 func (r Role) Effect() string {
 	switch r {
 	case Narrator:
@@ -50,7 +47,6 @@ func (r Role) Effect() string {
 	return ""
 }
 
-// Sentence is the line of the failure banner: `Quantifier failed — keeping the Room…`.
 func (r Role) Sentence() string { return r.Label() + " failed — " + r.Effect() }
 
 // AllRoles lists the Roles in the order of the failure banner.

@@ -51,7 +51,6 @@ type memStore struct {
 
 var _ ports.Store = (*memStore)(nil)
 
-// Open constructs a pure-Go in-memory Store implementing the full ports contract.
 func Open(opts ports.Options) (ports.Store, error) {
 	if def := opts.Shipped.DefaultSettings; !def.IsZero() {
 		if err := def.Check(); err != nil {

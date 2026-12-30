@@ -10,7 +10,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// DraftArrows describes the Draft pagination controls on the last Rewrite request.
 // A nil Next sends POST /rewrite/new-draft to ask for another Draft.
 type DraftArrows struct {
 	Previous *ident.DraftID

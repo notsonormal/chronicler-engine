@@ -11,11 +11,9 @@ interface Fixtures {
   launch: (script?: Script, opts?: EngineOptions) => Promise<Engine>;
 }
 
-/** The browser that runs the page. */
 export type BrowserEngine = "chromium" | "lightpanda";
 
 interface WorkerFixtures {
-  /** Set by playwright.config.ts. */
   browserEngine: BrowserEngine;
 }
 
@@ -71,18 +69,15 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   },
 });
 
-/** Opens the dashboard and waits until the first screen load has shown the Game. */
 export async function openDashboard(page: Page, engine: Engine): Promise<void> {
   await page.goto(engine.url);
   await expect(page.locator("#status-display")).toHaveText("Ready");
 }
 
-/** The page has shown a screen: the revision of the last load is on the root element. */
 export async function waitForScreen(page: Page): Promise<void> {
   await page.waitForFunction(() => !!document.documentElement.dataset.revision);
 }
 
-/** Types an Action and submits the form, as Enter does. */
 export async function sendAction(page: Page, text: string): Promise<void> {
   await page.locator("#command-input").fill(text);
   await submitCommand(page);
@@ -93,7 +88,6 @@ export async function submitCommand(page: Page): Promise<void> {
   await page.locator("#command-form").evaluate((form: HTMLFormElement) => form.requestSubmit());
 }
 
-/** The Game that the page shows, for a request of the test that is not a read. */
 export async function gameOf(page: Page): Promise<string> {
   return page.evaluate(() => document.documentElement.dataset.game ?? "");
 }

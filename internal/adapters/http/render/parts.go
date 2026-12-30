@@ -10,5 +10,4 @@ var KnownParts = []string{
 	"status-display", "settings", "prompt-presets", "worlds", "games", "llm-messages",
 }
 
-// IsKnownPart is true for a name that the screen protocol accepts.
 func IsKnownPart(name string) bool { return slices.Contains(KnownParts, name) }

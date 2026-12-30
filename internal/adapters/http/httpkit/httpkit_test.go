@@ -23,7 +23,6 @@ type active struct {
 
 func (a active) Active(context.Context) (ident.GameID, bool) { return a.id, a.ok }
 
-// do sends one request to "/".
 func do(h http.Handler, method string, headers map[string]string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, "/", nil)
 	for k, v := range headers {

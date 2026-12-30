@@ -26,7 +26,6 @@ const (
 	errCallTimeout   = "Timeout must be a positive whole number of seconds, or empty for the default"
 )
 
-// ConnectionInput carries raw form values for adding, editing, or testing a Connection.
 type ConnectionInput struct {
 	Name              string
 	Provider          string
@@ -43,7 +42,6 @@ type ConnectionInput struct {
 	PinProviderOrder  bool
 }
 
-// ToConnection validates and converts form input into a domain Connection.
 func (in ConnectionInput) ToConnection(id ident.ConnectionID) (settings.Connection, error) {
 	provider, err := settings.ParseProvider(in.Provider)
 	if err != nil {
@@ -87,13 +85,11 @@ func (in ConnectionInput) ToConnection(id ident.ConnectionID) (settings.Connecti
 	}, nil
 }
 
-// MissingAPIKeyWarning reports a slot-assigned Connection that lacks a usable API key.
 type MissingAPIKeyWarning struct {
 	ConnectionID ident.ConnectionID
 	Message      string
 }
 
-// Service serializes Settings read-modify-write updates over ports.Store.
 type Service struct {
 	store ports.Store
 	env   calls.Env
@@ -101,7 +97,6 @@ type Service struct {
 	newID func() ident.ConnectionID
 }
 
-// New constructs a Settings Service reading provider env vars from env.
 func New(store ports.Store, env calls.Env) *Service {
 	if env == nil {
 		env = func(string) string { return "" }
@@ -121,12 +116,10 @@ func randomConnectionID() ident.ConnectionID {
 	return ident.ConnectionID("conn-" + hex.EncodeToString(b[:]))
 }
 
-// Get returns the current app-wide Settings.
 func (s *Service) Get(ctx context.Context) (settings.Settings, error) {
 	return s.store.Settings(ctx)
 }
 
-// AddConnection validates and appends a new Connection.
 func (s *Service) AddConnection(ctx context.Context, input ConnectionInput) (settings.Connection, error) {
 	conn, err := input.ToConnection(s.newID())
 	if err != nil {
@@ -151,7 +144,6 @@ func (s *Service) AddConnection(ctx context.Context, input ConnectionInput) (set
 	return conn, nil
 }
 
-// UpdateConnection validates and replaces an existing Connection in place.
 func (s *Service) UpdateConnection(ctx context.Context, id ident.ConnectionID, input ConnectionInput) (settings.Connection, error) {
 	replacement, err := input.ToConnection(id)
 	if err != nil {
@@ -186,7 +178,6 @@ func (s *Service) UpdateConnection(ctx context.Context, id ident.ConnectionID, i
 	return replacement, nil
 }
 
-// DeleteConnection removes a Connection unless it is the last one or used by Narration/Quantifier.
 // Optional Impersonate and Options slots naming id are cleared atomically by the store.
 func (s *Service) DeleteConnection(ctx context.Context, id ident.ConnectionID) error {
 	s.mu.Lock()
@@ -206,7 +197,7 @@ func (s *Service) DeleteConnection(ctx context.Context, id ident.ConnectionID) e
 	return s.store.DeleteConnection(ctx, id)
 }
 
-// setSlot stores id in the slot that assign writes. Only an optional slot can be emptied.
+// Only an optional slot can be emptied.
 func (s *Service) setSlot(ctx context.Context, id ident.ConnectionID, optional bool, assign func(*settings.ConnectionSlots, ident.ConnectionID)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -221,29 +212,25 @@ func (s *Service) setSlot(ctx context.Context, id ident.ConnectionID, optional b
 	return s.store.SaveSettings(ctx, cfg)
 }
 
-// SetNarrator assigns the required Narration Connection slot.
 func (s *Service) SetNarrator(ctx context.Context, id ident.ConnectionID) error {
 	return s.setSlot(ctx, id, false, func(slots *settings.ConnectionSlots, cid ident.ConnectionID) {
 		slots.Narration = cid
 	})
 }
 
-// SetQuantifier assigns the required Quantifier Connection slot.
 func (s *Service) SetQuantifier(ctx context.Context, id ident.ConnectionID) error {
 	return s.setSlot(ctx, id, false, func(slots *settings.ConnectionSlots, cid ident.ConnectionID) {
 		slots.Quantifier = cid
 	})
 }
 
-// SetObjectiveCheck assigns the optional Objective check Connection slot. An empty id empties it,
-// which means the Quantifier Connection.
+// An empty id empties the slot, which means the Quantifier Connection.
 func (s *Service) SetObjectiveCheck(ctx context.Context, id ident.ConnectionID) error {
 	return s.setSlot(ctx, id, true, func(slots *settings.ConnectionSlots, cid ident.ConnectionID) {
 		slots.ObjectiveCheck = cid
 	})
 }
 
-// SetTextCheckMode strictly validates raw and stores the text-check mode.
 // Unrecognized or empty values are refused with ErrInvalidInput rather than defaulting.
 func (s *Service) SetTextCheckMode(ctx context.Context, raw string) error {
 	mode, err := settings.ParseTextCheckMode(raw)
@@ -260,9 +247,8 @@ func (s *Service) SetTextCheckMode(ctx context.Context, raw string) error {
 	return s.store.SaveSettings(ctx, cfg)
 }
 
-// SetModeDefault makes the preset the default of its type for mode. It is here, and not with the
-// presets, because every change of the Settings must take the same lock: the others write back the
-// whole record that they read.
+// It is here, and not with the presets, because every change of the Settings must take the same
+// lock: the others write back the whole record that they read.
 func (s *Service) SetModeDefault(ctx context.Context, mode world.NarratorMode, presetID ident.PresetID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -273,8 +259,6 @@ func (s *Service) SetModeDefault(ctx context.Context, mode world.NarratorMode, p
 	return err
 }
 
-// MissingAPIKeys returns one warning per unique slot-assigned Connection that lacks a usable key
-// under env.
 func MissingAPIKeys(cfg settings.Settings, env calls.Env) []MissingAPIKeyWarning {
 	if env == nil {
 		env = func(string) string { return "" }

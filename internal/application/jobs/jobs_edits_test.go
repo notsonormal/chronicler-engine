@@ -27,7 +27,6 @@ func TestEditRefusesBlankAndClearsDockOnlyOnLastNarration(t *testing.T) {
 		inputID := st[1].ID
 		narrID := st[2].ID
 
-		// Blank or whitespace-only edit is refused with 400 and leaves dock and text untouched.
 		for _, blank := range []string{"", "   \t\n  "} {
 			r := w.Edit(narrID, blank)
 			if r.Refusal == nil || r.Refusal.Status != 400 || r.Refusal.Reason != jobspec.ReasonInvalid {
@@ -38,7 +37,6 @@ func TestEditRefusesBlankAndClearsDockOnlyOnLastNarration(t *testing.T) {
 			t.Fatalf("refused Edit cleared dock: %+v", d)
 		}
 
-		// Editing an earlier Message keeps offered Options intact.
 		if r := w.Edit(inputID, "peek carefully"); r.Refusal != nil {
 			t.Fatalf("Edit earlier Input refused: %+v", r.Refusal)
 		}
@@ -49,7 +47,6 @@ func TestEditRefusesBlankAndClearsDockOnlyOnLastNarration(t *testing.T) {
 			t.Fatalf("refused or earlier-Message edits reported %d EditClearDock steps, want 0", n)
 		}
 
-		// Editing the last Narration clears offered Options while keeping Options failure and Game failure line.
 		wantOptFail := &failure.Failure{Line: "Options generation failed.", Raw: "bad parse"}
 		wantGameFail := &jobspec.FailureLine{Kind: jobspec.FailCall, Failure: failure.Failure{Line: "The language model could not be reached.", Raw: "down"}}
 		if err := w.Store.Update(t.Context(), g, func(tx jobspec.Tx) error {
@@ -73,7 +70,6 @@ func TestEditRefusesBlankAndClearsDockOnlyOnLastNarration(t *testing.T) {
 			t.Fatalf("editing last Narration reported %d EditClearDock steps, want 1", n)
 		}
 
-		// Editing the last Message when it is a typed Input keeps offered Options.
 		if r := w.Delete(); r.Refusal != nil {
 			t.Fatalf("Delete refused: %+v", r.Refusal)
 		}

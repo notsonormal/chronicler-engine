@@ -16,7 +16,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
-// presetsOf is the preset bundle of a Narrator Mode as ModePresets names it.
 func presetsOf(mode string) settings.ModePresetBundle {
 	id := func(kind preset.Type) ident.PresetID { return ident.PresetID(harness.PresetID(kind, mode)) }
 	return settings.ModePresetBundle{System: id(preset.System), Quantifier: id(preset.Quantifier), ObjectiveCheck: id(preset.ObjectiveCheck), Impersonate: id(preset.Impersonate), Options: id(preset.Options)}

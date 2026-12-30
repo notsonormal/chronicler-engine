@@ -73,7 +73,6 @@ func errText(err error) string {
 	return err.Error()
 }
 
-// lineFor is the single builder for every FailureLine from its kind, words and raw details.
 func lineFor(kind jobspec.FailKind, text, details string) *jobspec.FailureLine {
 	return &jobspec.FailureLine{Kind: kind, Failure: failure.Failure{Line: text, Raw: details}}
 }
@@ -157,7 +156,7 @@ func optionsFailureLine(err error) *failure.Failure {
 	return &failure.Failure{Line: optionsFailed, Raw: errText(err)}
 }
 
-// Raw text stays in Raw only (R37).
+// Raw text goes only into Raw (R37).
 func callLine(err error) *jobspec.FailureLine {
 	var ce *jobspec.CallError
 	if !errors.As(err, &ce) {

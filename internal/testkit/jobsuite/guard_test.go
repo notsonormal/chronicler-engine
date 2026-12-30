@@ -12,7 +12,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 )
 
-// spinner accepts a request and then loops on the Store for ever.
 type spinner struct {
 	jobspec.Engine
 	deps jobspec.Deps
@@ -27,7 +26,6 @@ func (s spinner) Send(ctx context.Context, ref jobspec.GameRef, _ jobspec.Action
 	return jobspec.Reply{}
 }
 
-// deadlocker takes its own lock twice when a Game's status is asked.
 type deadlocker struct {
 	jobspec.Engine
 	mu sync.Mutex
@@ -63,7 +61,6 @@ func TestAHungDesignFailsOnlyItsScenario(t *testing.T) {
 			if took := time.Since(start); took > 5*time.Second {
 				t.Errorf("the hang took %s to report", took)
 			}
-			// the next bubble is not touched by the hung one
 			if report := inBubble(t, 5*time.Second, &world, func(t *testing.T) {
 				w := NewWorld(t, newRefuseStub)
 				w.Typed("go north")

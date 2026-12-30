@@ -79,7 +79,6 @@ func TestDraftRoutesSlotParametersAndRecordsCallRewrite(t *testing.T) {
 	msgs, _ := st.Story(ctx, gid)
 	narrID := msgs[len(msgs)-1].ID
 
-	// Narration Rewrite uses System preset + Narration connection.
 	if r := eng.Rewrite(ctx, ref, narrID, "Make it longer"); r.Refusal != nil {
 		t.Fatalf("Rewrite narration refused: %+v", r.Refusal)
 	}
@@ -89,7 +88,6 @@ func TestDraftRoutesSlotParametersAndRecordsCallRewrite(t *testing.T) {
 	}
 	env.waitIdle(t)
 
-	// DraftShow persists ShownDraft=0 and raises Revision (docs/specs/rewrite.md Scenarios 5 and 44).
 	chats, _ := st.RewriteChats(ctx, gid)
 	firstDraftID := chats[msgs[len(msgs)-1].ID].Requests[0].Drafts[0].ID
 	revBefore := ledger.Revision()
@@ -104,13 +102,11 @@ func TestDraftRoutesSlotParametersAndRecordsCallRewrite(t *testing.T) {
 		t.Fatalf("DraftShow did not persist ShownDraft: got %d, want 0", got)
 	}
 
-	// Next Rewrite revises Draft one and omits Draft two.
 	if r := eng.Rewrite(ctx, ref, narrID, "Shorter"); r.Refusal != nil {
 		t.Fatalf("Follow-up Rewrite refused: %+v", r.Refusal)
 	}
 	env.waitIdle(t)
 
-	// Delete Narration so last Message is typed Input; Rewrite uses Impersonate slot + preset.
 	if r := eng.Delete(ctx, ref, narrID); r.Refusal != nil {
 		t.Fatalf("Delete refused: %+v", r.Refusal)
 	}
@@ -159,8 +155,6 @@ func TestDraftRoutesSlotParametersAndRecordsCallRewrite(t *testing.T) {
 
 func TestDraftJobWritesMemoryAheadOfDraftAndUseDraftExcludesOwnSceneCardChange(t *testing.T) {
 	t.Parallel()
-	// Verify story_memory.md #29 (Draft writes cut entries before calling Draft) and #40
-	// (UseDraft preserves earlier scene's card change and drops rewritten Message's scene change).
 	r := newMemRig(t, 4096, 450)
 	longA := strings.Repeat("alpha ", 300)
 	longB := strings.Repeat("beta ", 160)
@@ -175,7 +169,6 @@ func TestDraftJobWritesMemoryAheadOfDraftAndUseDraftExcludesOwnSceneCardChange(t
 			return err
 		}
 		lastID := ids[3]
-		// Scene 1: msg 1..2 (strictly before lastID=5). Scene 2: msg 3..lastID (covers lastID).
 		_, err = tx.SaveMemoryEntries(lastID, 0, []story.NewMemoryEntry{
 			{FirstMessageID: 1, LastMessageID: 2, StoryTime: "Day 1", Place: "Hall", TookPart: []string{"Leon", "Aria"}, WhatHappened: "Earlier scene kept.", Position: 0},
 			{FirstMessageID: 3, LastMessageID: lastID, StoryTime: "Day 1", Place: "Hall", TookPart: []string{"Leon", "Aria"}, WhatHappened: "Own scene dropped.", Position: 1},
@@ -199,7 +192,6 @@ func TestDraftJobWritesMemoryAheadOfDraftAndUseDraftExcludesOwnSceneCardChange(t
 	}
 	r.waitIdle()
 
-	// Draft prompt must show earlier scene entry and card change, and omit own scene entry and card change.
 	var draftReq ports.ModelRequest
 	for _, req := range r.model.Requests() {
 		if mock.KindOf(req) == "narration" {
@@ -214,7 +206,6 @@ func TestDraftJobWritesMemoryAheadOfDraftAndUseDraftExcludesOwnSceneCardChange(t
 		t.Fatalf("draft prompt card change filter wrong: %s", draftPrompt)
 	}
 
-	// UseDraft keeps only earlier scene's memory entry and card change.
 	chats, _ := r.store.RewriteChats(t.Context(), r.game)
 	draftID := chats[msgs[len(msgs)-1].ID].Requests[0].Drafts[0].ID
 	r.model.Queue("memory", mock.Reply{Text: `{"entries":[{"from":3,"to":99,"time":"Day 1","place":"Hall","took_part":["Leon","Aria"],"others":[],"what_happened":"Rewritten scene."}],"card_changes":[]}`})
@@ -305,7 +296,6 @@ func TestDraftJobPersistsMemoryEntryAtOnceAndNextActionSkipsWriter(t *testing.T)
 	if len(msgs[len(msgs)-1].Swipes) != 1 {
 		t.Fatalf("Draft job must not add a swipe")
 	}
-	// Next Action with a long Input sees the persisted entry with no writer call for msg 1..2.
 	reqsBefore := len(r.model.Requests())
 	r.model.Queue("narration", mock.Reply{Text: "Next beat."})
 	r.send(jobspec.Action{Kind: jobspec.Typed, Text: strings.Repeat("x", prompt.StandInInputTokens*4)})
@@ -352,7 +342,6 @@ func TestDraftUseOnTypedInputHoldsSendForWriteAheadAndKeepsFailureLine(t *testin
 	chats, _ := r.store.RewriteChats(t.Context(), r.game)
 	draftID := chats[inputMsg.ID].Requests[0].Drafts[0].ID
 
-	// Fail a later draft request so the status display carries a failure line.
 	r.model.Queue("narration", mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 500, Detail: "fail"}})
 	if rep := r.engine.Rewrite(t.Context(), r.ref(), inputMsg.ID, "Another try"); rep.Refusal != nil {
 		t.Fatalf("Rewrite refused: %+v", rep.Refusal)
@@ -363,7 +352,6 @@ func TestDraftUseOnTypedInputHoldsSendForWriteAheadAndKeepsFailureLine(t *testin
 		t.Fatal("expected failure line before DraftUse")
 	}
 
-	// Hold the write-ahead memory call during DraftUse on the typed Input.
 	gate := make(chan struct{})
 	r.model.Queue("memory", mock.Reply{Gate: gate, Text: `{"entries":[{"from":1,"to":99,"time":"Day 1","place":"Hall","took_part":["Leon","Aria"],"others":[],"what_happened":"Input WA."}],"card_changes":[]}`})
 	if rep := r.engine.DraftUse(t.Context(), r.ref(), inputMsg.ID, draftID); rep.Refusal != nil {
@@ -430,7 +418,6 @@ func TestDraftUseOnTypedInputAfterRestartRecordsLoadedEntries(t *testing.T) {
 	chats, _ := r.store.RewriteChats(t.Context(), r.game)
 	draftID := chats[inputMsg.ID].Requests[0].Drafts[0].ID
 
-	// Simulate a server restart with a fresh Steps (cold cachedWorld) and Engine.
 	clk := memstore.NewClock(memstore.BaseTime())
 	restartedSteps := jobsteps.New(r.store, func(settings.Connection) (ports.Model, error) { return r.model, nil }, clk, func(string) string { return "" }, nil)
 	restartedEng := jobs.New(jobspec.Deps{Store: restartedSteps.Store(), Model: restartedSteps.Model(), Clock: clk, StoryMemory: restartedSteps.StoryMemory()})

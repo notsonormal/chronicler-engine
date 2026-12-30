@@ -13,7 +13,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// CharacterFormContext supplies the Character create/edit dialog.
 type CharacterFormContext struct {
 	WorldKey        ident.WorldKey
 	WorldName       string
@@ -22,7 +21,6 @@ type CharacterFormContext struct {
 	Character       *world.Character
 }
 
-// CharacterDeleteImpact summarizes what references a Character before deletion.
 type CharacterDeleteImpact struct {
 	WorldKey           ident.WorldKey
 	WorldName          string
@@ -33,17 +31,14 @@ type CharacterDeleteImpact struct {
 	RelationshipOwners []string
 }
 
-// Characters reads and mutates World Characters over ports.Store.
 type Characters struct {
 	store ports.Store
 }
 
-// NewCharacters constructs a Characters catalogue service backed by store.
 func NewCharacters(store ports.Store) *Characters {
 	return &Characters{store: store}
 }
 
-// NewContext loads the form context for creating a Character inside worldKey.
 func (s *Characters) NewContext(ctx context.Context, worldKey ident.WorldKey) (CharacterFormContext, error) {
 	w, err := s.requireWorld(ctx, worldKey)
 	if err != nil {
@@ -60,7 +55,6 @@ func (s *Characters) NewContext(ctx context.Context, worldKey ident.WorldKey) (C
 	}, nil
 }
 
-// EditContext loads the form context for editing Character key inside worldKey.
 func (s *Characters) EditContext(ctx context.Context, worldKey ident.WorldKey, key ident.CharacterID) (CharacterFormContext, error) {
 	w, err := s.requireWorld(ctx, worldKey)
 	if err != nil {
@@ -83,7 +77,6 @@ func (s *Characters) EditContext(ctx context.Context, worldKey ident.WorldKey, k
 	}, nil
 }
 
-// CopyContext lists the other Worlds that sourceKey may be copied into.
 func (s *Characters) CopyContext(ctx context.Context, sourceWorldKey ident.WorldKey, sourceKey ident.CharacterID) (CopyContext, error) {
 	w, err := s.requireWorld(ctx, sourceWorldKey)
 	if err != nil {
@@ -111,7 +104,6 @@ func (s *Characters) CopyContext(ctx context.Context, sourceWorldKey ident.World
 	}, nil
 }
 
-// Create validates and saves a new Character in worldKey along with any uploaded portrait files.
 func (s *Characters) Create(ctx context.Context, worldKey ident.WorldKey, card world.Character, uploads PortraitUploads) (world.Character, error) {
 	w, err := s.requireWorld(ctx, worldKey)
 	if err != nil {
@@ -149,7 +141,6 @@ func (s *Characters) Create(ctx context.Context, worldKey ident.WorldKey, card w
 	return prepared, nil
 }
 
-// Copy clones a Character into another World, keeping its key when free and skipping reserved keys.
 func (s *Characters) Copy(ctx context.Context, sourceWorldKey ident.WorldKey, sourceKey ident.CharacterID, targetWorldKey ident.WorldKey) (world.Character, error) {
 	if _, err := s.requireWorld(ctx, sourceWorldKey); err != nil {
 		return world.Character{}, err
@@ -205,7 +196,6 @@ func (s *Characters) Copy(ctx context.Context, sourceWorldKey ident.WorldKey, so
 	}
 }
 
-// Update validates and replaces an existing Character inside worldKey along with any uploaded portrait files.
 func (s *Characters) Update(ctx context.Context, worldKey ident.WorldKey, key ident.CharacterID, card world.Character, uploads PortraitUploads) (world.Character, error) {
 	w, err := s.requireWorld(ctx, worldKey)
 	if err != nil {
@@ -230,7 +220,6 @@ func (s *Characters) Update(ctx context.Context, worldKey ident.WorldKey, key id
 	return prepared, nil
 }
 
-// DeleteImpact computes the Games, Triggers and Character relationships affected by deleting key.
 func (s *Characters) DeleteImpact(ctx context.Context, worldKey ident.WorldKey, key ident.CharacterID) (CharacterDeleteImpact, error) {
 	w, err := s.requireWorld(ctx, worldKey)
 	if err != nil {
@@ -277,7 +266,6 @@ func (s *Characters) DeleteImpact(ctx context.Context, worldKey ident.WorldKey, 
 	}, nil
 }
 
-// Delete removes Character key from worldKey.
 func (s *Characters) Delete(ctx context.Context, worldKey ident.WorldKey, key ident.CharacterID) error {
 	if _, err := s.requireWorld(ctx, worldKey); err != nil {
 		return err

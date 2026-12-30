@@ -13,15 +13,12 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// GameFilter selects either all retained LLM messages or one Game's rows.
 type GameFilter struct {
 	All    bool
 	GameID ident.GameID
 }
 
-// ParseGameFilter validates the llm_game query parameter.
-// Absent returns (nil, nil); "all" selects all Games; positive integers select a Game;
-// empty, zero, negative, or non-numeric values return ErrInvalidInput naming llm_game.
+// An absent parameter returns (nil, nil).
 func ParseGameFilter(raw string, present bool) (*GameFilter, error) {
 	if !present {
 		return nil, nil
@@ -36,8 +33,6 @@ func ParseGameFilter(raw string, present bool) (*GameFilter, error) {
 	return &GameFilter{GameID: ident.GameID(n)}, nil
 }
 
-// ResolveGameFilter chooses the effective filter: "all" stays "all", a known Game ID is kept,
-// and an absent or unknown Game ID defaults to activeGame (or All when no Game is active).
 func ResolveGameFilter(requested *GameFilter, activeGame *ident.GameID, knowsGame func(ident.GameID) bool) GameFilter {
 	fallback := GameFilter{All: true}
 	if activeGame != nil {
@@ -55,7 +50,6 @@ func ResolveGameFilter(requested *GameFilter, activeGame *ident.GameID, knowsGam
 	return fallback
 }
 
-// MessageQuery describes a newest-first query over stored LLM messages.
 type MessageQuery struct {
 	Filter     *GameFilter
 	ActiveGame *ident.GameID
@@ -64,8 +58,7 @@ type MessageQuery struct {
 	Limit      int
 }
 
-// ListMessages resolves the Game filter against existing Games and returns matching LLM messages
-// newest-first (defaulting Limit to ports.DefaultLLMMessagesLimit).
+// Matching messages are returned newest-first.
 func ListMessages(ctx context.Context, store ports.Store, q MessageQuery) (GameFilter, []story.LLMMessage, error) {
 	limit := q.Limit
 	if limit <= 0 {
@@ -112,13 +105,11 @@ func ListMessages(ctx context.Context, store ports.Store, q MessageQuery) (GameF
 	return resolved, out, nil
 }
 
-// MessageDetail returns a single recorded LLM message by ID, or ErrNotFound when absent.
+// Returns ErrNotFound when the message is absent.
 func MessageDetail(ctx context.Context, store ports.Store, id int64) (story.LLMMessage, error) {
 	return store.LLMMessage(ctx, id)
 }
 
-// SentParts extracts the ordered chat messages from a recorded raw JSON request payload.
-// Malformed or empty payloads yield an empty slice.
 func SentParts(rawRequest []byte) []ports.Message {
 	if len(rawRequest) == 0 {
 		return nil

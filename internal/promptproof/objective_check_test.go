@@ -9,9 +9,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-// The requests of the Objective check: two current Objectives and one asked ahead of its needs,
-// the persona and the perspective of the Game in a done_when, the event Narration, the
-// Retrigger, an ended Objective and the Retry. An Impersonate asks nothing.
 func TestObjectiveCheckRequestsMatchGolden(t *testing.T) {
 	t.Parallel()
 	a := newObjectiveBlocksApp(t, "state_objective_check.json", 4096)

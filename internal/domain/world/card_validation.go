@@ -9,20 +9,16 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// MaxCardKeyLen is the maximum length of a Character, Persona or Trigger key.
 const MaxCardKeyLen = 64
 
-// CardPrepareErrorKind distinguishes invalid input from a name collision on a card save.
 type CardPrepareErrorKind int
 
 const (
-	// CardPrepareInvalid indicates a malformed or empty card field.
 	CardPrepareInvalid CardPrepareErrorKind = iota + 1
 	// CardPrepareAlreadyExists indicates a case-insensitive trimmed name collision in the same scope.
 	CardPrepareAlreadyExists
 )
 
-// CardPrepareError reports a card sheet validation or uniqueness failure.
 type CardPrepareError struct {
 	Kind    CardPrepareErrorKind
 	Message string
@@ -30,13 +26,11 @@ type CardPrepareError struct {
 
 func (e *CardPrepareError) Error() string { return e.Message }
 
-// NamedCard pairs a card's key with its display name for uniqueness checks.
 type NamedCard struct {
 	Key  string
 	Name string
 }
 
-// IsValidCardKey checks ^[a-z][a-z0-9_]{0,63}$.
 func IsValidCardKey(key string) bool {
 	if len(key) == 0 || len(key) > MaxCardKeyLen {
 		return false
@@ -55,7 +49,6 @@ func IsValidCardKey(key string) bool {
 	return true
 }
 
-// ValidateCardKey enforces the shared key rule for Characters, Personas and Triggers.
 func ValidateCardKey(key, kindLabel string) (string, error) {
 	if key == "" {
 		return "", errtext.Errorf("%s key cannot be empty.", kindLabel)
@@ -69,7 +62,6 @@ func ValidateCardKey(key, kindLabel string) (string, error) {
 	return key, nil
 }
 
-// CardScopePhrase describes where a card name must be unique.
 func CardScopePhrase(worldName string) string {
 	if worldName != "" {
 		return "in " + worldName
@@ -77,7 +69,6 @@ func CardScopePhrase(worldName string) string {
 	return "among Free Personas"
 }
 
-// ValidateCardName trims name and rejects empty values.
 func ValidateCardName(name string) (string, error) {
 	trimmed := strings.TrimSpace(name)
 	if trimmed == "" {
@@ -86,8 +77,6 @@ func ValidateCardName(name string) (string, error) {
 	return trimmed, nil
 }
 
-// NameIsAvailable reports whether candidate does not collide (case-insensitively after trimming)
-// with any card in existing other than exceptKey.
 func NameIsAvailable(existing []NamedCard, candidate, exceptKey string) bool {
 	want := strings.ToLower(strings.TrimSpace(candidate))
 	for _, item := range existing {
@@ -101,7 +90,6 @@ func NameIsAvailable(existing []NamedCard, candidate, exceptKey string) bool {
 	return true
 }
 
-// EnsureUniqueCardName returns a human-readable collision error when candidate is already used.
 func EnsureUniqueCardName(existing []NamedCard, candidate, exceptKey, kindLabel, scopePhrase string) error {
 	if !NameIsAvailable(existing, candidate, exceptKey) {
 		return errtext.Errorf("A %s named '%s' already exists %s", kindLabel, strings.TrimSpace(candidate), scopePhrase)
@@ -109,7 +97,6 @@ func EnsureUniqueCardName(existing []NamedCard, candidate, exceptKey, kindLabel,
 	return nil
 }
 
-// PrepareCardSheet validates and normalizes a Character or Persona CardSheet before persistence.
 // Pass an empty exceptKey for a create.
 func PrepareCardSheet(exceptKey string, sheet CardSheet, samePlace []NamedCard, kindLabel, scopePhrase string) (CardSheet, error) {
 	name, err := ValidateCardName(sheet.Name)
@@ -123,7 +110,6 @@ func PrepareCardSheet(exceptKey string, sheet CardSheet, samePlace []NamedCard, 
 	return sheet, nil
 }
 
-// CleanInventory splits raw by line, trims whitespace, and drops blank lines.
 func CleanInventory(raw string) []string {
 	lines := strings.Split(raw, "\n")
 	out := make([]string, 0, len(lines))
@@ -135,7 +121,6 @@ func CleanInventory(raw string) []string {
 	return out
 }
 
-// ParseRelationshipsJSON decodes a relationship list JSON field; blank input yields an empty slice.
 func ParseRelationshipsJSON(raw string) ([]Relationship, error) {
 	if strings.TrimSpace(raw) == "" {
 		return []Relationship{}, nil
@@ -147,8 +132,6 @@ func ParseRelationshipsJSON(raw string) ([]Relationship, error) {
 	return rels, nil
 }
 
-// ValidateAndCleanRelationships trims relationship rows, drops blank pairs, and rejects missing
-// targets, missing descriptions, self-relationships, and duplicate targets.
 func ValidateAndCleanRelationships(selfKey ident.CharacterID, relationships []Relationship) ([]Relationship, error) {
 	seen := make(map[ident.CharacterID]struct{}, len(relationships))
 	cleaned := make([]Relationship, 0, len(relationships))
@@ -176,7 +159,6 @@ func ValidateAndCleanRelationships(selfKey ident.CharacterID, relationships []Re
 	return cleaned, nil
 }
 
-// SortByNameThenKey sorts list stably by lowercase name, breaking ties by key ascending.
 func SortByNameThenKey[T any](list []T, nameAndKey func(T) (string, string)) {
 	sort.SliceStable(list, func(i, j int) bool {
 		ni, ki := nameAndKey(list[i])

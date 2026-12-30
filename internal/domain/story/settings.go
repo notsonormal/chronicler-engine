@@ -15,8 +15,6 @@ var (
 	Tenses        = []world.Tense{world.TensePresent, world.TensePast}
 )
 
-// ParseNarratorMode, ParsePerspective and ParseTense turn the text of a form into a value
-// that the engine knows, or say which text it does not know.
 func ParseNarratorMode(text string) (world.NarratorMode, error) {
 	return oneOf(NarratorModes, world.NarratorMode(text), "narrator mode")
 }
@@ -36,8 +34,6 @@ func oneOf[T ~string](known []T, value T, what string) (T, error) {
 	return value, nil
 }
 
-// SettingsOf are the Game settings that a World starts its Games with: its own Mode,
-// Perspective, Tense and Options flag, and the preset bundle that the Mode names.
 func SettingsOf(w world.World, bundle settings.ModePresetBundle) GameSettings {
 	return GameSettings{
 		NarratorMode:    w.NarratorMode,
@@ -48,7 +44,6 @@ func SettingsOf(w world.World, bundle settings.ModePresetBundle) GameSettings {
 	}
 }
 
-// DefaultPerspective is the Perspective that a Narrator Mode starts with.
 func DefaultPerspective(mode world.NarratorMode) world.Perspective {
 	if mode == world.ModeInteractiveFiction {
 		return world.PerspectiveSecond
@@ -56,7 +51,6 @@ func DefaultPerspective(mode world.NarratorMode) world.Perspective {
 	return world.PerspectiveThird
 }
 
-// The words that a form shows for each value.
 func NarratorModeLabel(mode world.NarratorMode) string {
 	if mode == world.ModeInteractiveFiction {
 		return "Interactive Fiction"

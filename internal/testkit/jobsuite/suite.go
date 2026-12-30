@@ -25,8 +25,6 @@ func Run(t *testing.T, newEngine Constructor, requireTLC func(testing.TB)) {
 	runSuite(t, newEngine, os.Getenv("JOBSUITE_ONLY"), timeoutFrom("JOBSUITE_SCENARIO_TIMEOUT", defaultScenarioTimeout), requireTLC)
 }
 
-// runSuite is Run with its two settings: only runs the scenarios whose name contains it, and
-// timeout is the longest that one scenario may take.
 func runSuite(t *testing.T, newEngine Constructor, only string, timeout time.Duration, requireTLC func(testing.TB)) {
 	t.Helper()
 	batch := &tlc.Batch{}

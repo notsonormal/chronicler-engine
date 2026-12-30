@@ -47,6 +47,7 @@ type GameSettings struct {
 	Tense           world.Tense        `json:"tense"`
 	Presets         PresetBundle       `json:"presets"`
 	OptionsAlwaysOn bool               `json:"options_always_on"`
+	AllowRoomChange bool               `json:"allow_room_change"`
 	AuthorsNote     string             `json:"authors_note"`
 }
 
@@ -87,6 +88,8 @@ type Objective struct {
 	Direction string               `json:"direction"`
 	DoneWhen  string               `json:"done_when,omitempty"`
 	DoneBy    ident.TriggerKey     `json:"done_by,omitempty"`
+	Place     string               `json:"place,omitempty"`
+	Shows     []ident.RoomID       `json:"shows,omitempty"`
 	Needs     []ident.ObjectiveKey `json:"needs,omitempty"`
 	Material  []ident.LoreKey      `json:"material,omitempty"`
 }

@@ -1,5 +1,5 @@
-// Package wiring builds the shared engine object graph over any ports.Store without importing
-// SQLite, so production bootstrap and in-memory test rigs share one wiring path.
+// Package wiring builds the engine object graph over any ports.Store. It imports no SQLite,
+// so production bootstrap and in-memory test rigs share one wiring path.
 package wiring
 
 import (
@@ -30,41 +30,39 @@ type systemClock struct{}
 
 func (systemClock) Now() time.Time { return time.Now().UTC() }
 
-// Deps supplies dependencies and optional test or trace hooks for Wire.
 type Deps struct {
-	// Ledger is reused when non-nil; nil allocates a fresh revision.Ledger.
+	// Reused when non-nil; nil allocates a fresh ledger.
 	Ledger *revision.Ledger
-	// Clock supplies UTC timestamps; nil uses the wall clock.
+	// Supplies UTC timestamps; nil uses the wall clock.
 	Clock ports.Clock
-	// Models resolves a ports.Model for each Connection. Required.
+	// Required.
 	Models calls.Models
-	// Env reads API keys by variable name; nil returns empty strings.
+	// Nil returns empty strings.
 	Env calls.Env
-	// Log receives structured diagnostics; nil discards.
+	// Nil discards.
 	Log *slog.Logger
-	// Observer receives job-engine state steps; nil uses observe.Nop.
+	// Nil uses observe.Nop.
 	Observer observe.Observer
-	// GameLifeObserver receives Model 3 Game-lifecycle steps; nil emits nothing.
+	// Nil emits nothing.
 	GameLifeObserver observe.Observer
-	// HoldRun is jobspec.Deps.HoldRun: tests hold an Autoplay run before its next Job with it.
+	// Passed to jobspec.Deps.HoldRun: tests hold an Autoplay run before its next Job with it.
 	HoldRun func(jobspec.GameID) func(context.Context)
 	// StoryMemory overrides jobsteps.Steps.StoryMemory when non-nil.
 	StoryMemory jobspec.StoryMemory
-	// WrapJobModel optionally wraps jobsteps.Steps.Model for scripted test rigs.
+	// Wraps jobsteps.Steps.Model when non-nil, for scripted test rigs.
 	WrapJobModel func(jobspec.Model) jobspec.Model
 	// TextChecker enables POST /action/check when non-nil.
 	TextChecker ports.TextChecker
-	// Assets holds the dashboard static files, with index.html at its root.
+	// Static files, with index.html at its root.
 	Assets fs.FS
-	// DataDir holds images/ served at /data/images/.
+	// Holds images/ served at /data/images/.
 	DataDir string
 	// SeedDirs lists optional extra seed directories whose images/ folders are served.
 	SeedDirs []string
-	// SeedDirBase optionally anchors relative entries in SeedDirs instead of the process working directory.
+	// Anchors relative entries in SeedDirs instead of the process working directory.
 	SeedDirBase string
 }
 
-// App holds the wired services, Job engine, revision ledger, and HTTP handler.
 type App struct {
 	Handler     *server.Server
 	Ledger      *revision.Ledger
@@ -83,7 +81,7 @@ type App struct {
 	Renderer    *render.Renderer
 }
 
-// Wire constructs the shared engine graph over store. Callers own store.Close and Engine.Close.
+// Callers own store.Close and Engine.Close.
 func Wire(store ports.Store, deps Deps) (*App, error) {
 	if store == nil {
 		return nil, errors.New("wiring: store must not be nil")

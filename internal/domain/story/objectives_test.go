@@ -10,7 +10,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// objectivesNeeding builds Objectives from "key" and the keys that each needs.
 func objectivesNeeding(needs ...[]ident.ObjectiveKey) []world.Objective {
 	out := make([]world.Objective, len(needs))
 	for i, entry := range needs {
@@ -66,11 +65,9 @@ func TestANewGameStartsAtTheNamedObjectivesWithWhatTheyNeedDone(t *testing.T) {
 	wantProgress(t, story.StartingObjectives(objectives, []ident.ObjectiveKey{"c"}), story.ObjectiveProgress{
 		"a": done, "b": done, "c": currentSince(0), "side": waiting(),
 	})
-	// A named Objective that needs another named one stays current.
 	wantProgress(t, story.StartingObjectives(objectives, []ident.ObjectiveKey{"b", "a"}), story.ObjectiveProgress{
 		"a": currentSince(0), "b": currentSince(0), "c": waiting(), "side": waiting(),
 	})
-	// A key that the World lacks is ignored, so nothing named means the Objectives without needs.
 	wantProgress(t, story.StartingObjectives(objectives, []ident.ObjectiveKey{"gone"}), story.ObjectiveProgress{
 		"a": currentSince(0), "b": waiting(), "c": waiting(), "side": currentSince(0),
 	})
@@ -96,7 +93,6 @@ func TestADoneObjectiveSkipsWhatItNeedsThroughTwoSteps(t *testing.T) {
 		[]ident.ObjectiveKey{"c", "b"},
 		[]ident.ObjectiveKey{"d", "c"},
 	)
-	// The Objective check asks about "c" only while the Objective that it needs is current.
 	progress := story.StartingObjectives(objectives, []ident.ObjectiveKey{"a", "b"})
 
 	promoted := progress.MarkDoneAndPromote(objectives, completed("c"), 4)
@@ -146,7 +142,6 @@ func TestAnObjectiveWaitsUntilEveryNeedHasEnded(t *testing.T) {
 	)
 	progress := story.StartingObjectives(objectives, []ident.ObjectiveKey{"left", "right"})
 
-	// A state can hold a key that the World no longer has; it meets no need.
 	progress["nowhere"] = story.ObjectiveState{Status: story.ObjectiveDone}
 
 	progress.MarkDoneAndPromote(objectives, completed("left"), 1)
@@ -209,7 +204,6 @@ func TestOnlyCurrentObjectivesCountNarrations(t *testing.T) {
 	}
 }
 
-// completed names Objectives that happened with no quote.
 func completed(keys ...ident.ObjectiveKey) []story.CompletedObjective {
 	out := make([]story.CompletedObjective, len(keys))
 	for i, key := range keys {
@@ -229,7 +223,6 @@ func TestADoneObjectiveKeepsTheFirstQuoteThatNamesIt(t *testing.T) {
 	if got := progress["b"]; got.Status != story.ObjectiveDone || got.Quote != "She left." {
 		t.Errorf("b = %+v, want done with its trimmed first quote", got)
 	}
-	// a is skipped because b needs it: it was not seen to happen, so it has no quote.
 	if got := progress["a"]; got.Status != story.ObjectiveSkipped || got.Quote != "" {
 		t.Errorf("a = %+v, want skipped with no quote", got)
 	}

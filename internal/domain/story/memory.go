@@ -6,8 +6,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// CoversUpTo returns the last Message id covered by oldest-first memory entries.
 // Message ids only grow, so deleting a newer Message leaves this mark valid.
+// entries must be oldest-first.
 func CoversUpTo(entries []MemoryEntry) (ident.MessageID, bool) {
 	if len(entries) == 0 {
 		return 0, false
@@ -15,8 +15,7 @@ func CoversUpTo(entries []MemoryEntry) (ident.MessageID, bool) {
 	return entries[len(entries)-1].LastMessageID, true
 }
 
-// FirstUncovered returns the index of the first Row in dropped not covered by entries.
-// dropped must be sorted in ascending Message id order.
+// dropped must be sorted by ascending Message id.
 func FirstUncovered(entries []MemoryEntry, dropped []Row) int {
 	upTo, ok := CoversUpTo(entries)
 	if !ok {
@@ -27,16 +26,15 @@ func FirstUncovered(entries []MemoryEntry, dropped []Row) int {
 	})
 }
 
-// MemoryEntriesShownBefore hides entries whose first Message is still in the kept history
-// so an entry written ahead does not repeat kept Messages or shift the cached prompt prefix.
+// Hides entries whose first Message is still in the kept history, so an entry written ahead does
+// not repeat kept Messages or shift the cached prompt prefix.
 func MemoryEntriesShownBefore(entries []MemoryEntry, firstKept *ident.MessageID) []MemoryEntry {
 	return ItemsBefore(entries, firstKept, func(entry MemoryEntry, cut ident.MessageID) bool {
 		return entry.FirstMessageID < cut
 	})
 }
 
-// ItemsBefore returns items matching isBefore(item, *firstKept), or a copy of all items when
-// firstKept is nil.
+// A nil firstKept returns a copy of all items.
 func ItemsBefore[T any](items []T, firstKept *ident.MessageID, isBefore func(T, ident.MessageID) bool) []T {
 	if firstKept == nil {
 		return append([]T(nil), items...)

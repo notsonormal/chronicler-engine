@@ -46,14 +46,12 @@ func TestOptionsTailAndConcurrentActionsTraceValid(t *testing.T) {
 			}
 			w.Settle()
 
-			// Send must be free during the Options tail while Busy stays true (only Stop held).
 			st := w.Eng.Status(t.Context(), w.A())
 			if st.SendHeld || !st.Busy || st.Step != jobspec.StepOptions {
 				t.Fatalf("during Options tail status = %+v, want Busy && !SendHeld && StepOptions", st)
 			}
 			firstOpts := w.Model.Pending(jobspec.RoleOptions)[0]
 
-			// Second Action runs while the first Options call stays held and saves set B.
 			w.Model.Next(jobspec.RoleOptions, jobsuite.Plan{Answer: &jobsuite.Answer{Options: []string{"B1", "B2"}}})
 			if r := w.Typed("listen"); r.Refusal != nil {
 				t.Fatalf("second Action refused during Options tail: %+v", r.Refusal)
@@ -63,7 +61,6 @@ func TestOptionsTailAndConcurrentActionsTraceValid(t *testing.T) {
 				t.Fatalf("dock after second Action = %+v, want B1,B2", d)
 			}
 
-			// Late set A from the first Job must be dropped behind the newer Narration.
 			firstOpts.Answer(jobsuite.Answer{Options: []string{"A1"}})
 			w.Settle()
 			if d := dockOf(t, w, w.A()); strings.Join(d.Offered, ",") != "B1,B2" || d.Failure != nil {

@@ -61,7 +61,6 @@ func (s *memStore) GameRecords(_ context.Context, id ident.GameID) (rec ports.Ga
 	return rec, nil
 }
 
-// sortMemories orders entries by owning message ID, swipe index, position, then ID ascending.
 func sortMemories(entries []story.MemoryEntry) {
 	sort.Slice(entries, func(i, j int) bool {
 		a, b := entries[i], entries[j]
@@ -78,7 +77,6 @@ func sortMemories(entries []story.MemoryEntry) {
 	})
 }
 
-// sortCards orders card changes by CreatedAt ascending, then ID ascending.
 func sortCards(cards []story.CardChange) {
 	sort.Slice(cards, func(i, j int) bool {
 		a, b := cards[i], cards[j]

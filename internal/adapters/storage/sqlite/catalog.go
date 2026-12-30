@@ -13,7 +13,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// catalogStore serves World, Character, Persona, preset, Settings and image operations.
 type catalogStore struct {
 	db       *database
 	worlds   map[ident.WorldKey]world.World
@@ -22,7 +21,7 @@ type catalogStore struct {
 	presets  map[ident.PresetID]preset.Preset
 }
 
-// newCatalogStore builds a catalogStore over deep copies of the shipped data, which are never mutated afterwards.
+// The stored copies of shipped data are never mutated afterwards.
 func newCatalogStore(db *database, shipped ports.Shipped) *catalogStore {
 	c := &catalogStore{
 		db:       db,
@@ -53,7 +52,6 @@ func newCatalogStore(db *database, shipped ports.Shipped) *catalogStore {
 	return c
 }
 
-// seed stores the boot Settings without calling OnCommit.
 func (c *catalogStore) seed(ctx context.Context, s settings.Settings) error {
 	return c.db.writeSilent(ctx, func(q queryer) error { return putSettings(ctx, q, s) })
 }

@@ -39,7 +39,6 @@ type store struct {
 
 var _ ports.Store = (*store)(nil)
 
-// Close releases all database handles and the exclusive file lock. It is idempotent.
 func (s *store) Close() error {
 	s.once.Do(func() {
 		var errs []error
@@ -132,8 +131,7 @@ func readUserVersionReadOnly(ctx context.Context, abs string) (int, error) {
 	return ver, nil
 }
 
-// enableWAL switches the database to WAL mode. SQLite reports a refusal as an answer, not as an
-// error, so the answer is checked. The error names the folder and the answer.
+// SQLite reports a WAL refusal as an answer, not an error, so the returned journal_mode is checked.
 func enableWAL(ctx context.Context, db *sql.DB, folder string) error {
 	var mode string
 	if err := db.QueryRowContext(ctx, "PRAGMA journal_mode=wal").Scan(&mode); err != nil {
@@ -145,7 +143,6 @@ func enableWAL(ctx context.Context, db *sql.DB, folder string) error {
 	return nil
 }
 
-// OpenSQLite opens (or creates) the file-backed SQLite store at path.
 func OpenSQLite(ctx context.Context, path string, opts ports.Options) (ports.Store, error) {
 	if path == "" || path == ":memory:" {
 		return nil, fmt.Errorf("%w: database path %q", errtext.ErrInvalidInput, path)

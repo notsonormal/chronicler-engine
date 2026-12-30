@@ -1,5 +1,4 @@
-// Package mock is a scripted ports.Model. Tests and the browser tests use it: it answers
-// from a queue, can hold a call until it is let go, and records every request.
+// Package mock is a scripted ports.Model.
 package mock
 
 import (
@@ -150,8 +149,7 @@ func (m *Model) nextLocked(kind string) (Reply, bool) {
 
 func (m *Model) Complete(ctx context.Context, req ports.ModelRequest) (ports.ModelReply, error) {
 	kind := KindOf(req)
-	// Record the request and pop its reply under one lock so callers waiting on
-	// Requests or Started cannot enqueue a later step's reply ahead of this call.
+	// The request and its popped reply share one lock so a caller observing Requests or Started cannot enqueue a later step's reply ahead of this call.
 	m.mu.Lock()
 	m.requests = append(m.requests, req)
 	reply, scripted := m.nextLocked(kind)

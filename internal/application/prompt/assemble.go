@@ -180,7 +180,7 @@ func ReserveCut(n Narration, budget Budget) ReservedCut {
 	return newRenderer(n).reserveCut(budget, nil)
 }
 
-// Prevents dropping Messages not yet covered by Story Memory.
+// ReserveCutWithin keeps Messages not yet covered by Story Memory from being dropped.
 func ReserveCutWithin(n Narration, budget Budget, maxKeptFrom int) ReservedCut {
 	return newRenderer(n).reserveCut(budget, &maxKeptFrom)
 }

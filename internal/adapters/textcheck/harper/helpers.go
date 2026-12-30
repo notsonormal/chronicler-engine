@@ -1,5 +1,5 @@
 // Package harper implements ports.TextChecker by supervising a persistent harper-ls
-// stdio process with isolated temporary dictionaries.
+// stdio process.
 package harper
 
 import (
@@ -24,7 +24,6 @@ import (
 //go:embed rules.json
 var rulesJSON []byte
 
-// ErrHelperNotFound reports that the harper-ls executable could not be located.
 var ErrHelperNotFound = errors.New("harper-ls helper not found")
 
 var (
@@ -80,8 +79,7 @@ func lintersForMode(mode settings.TextCheckMode) (map[string]any, error) {
 	return out, nil
 }
 
-// DictionaryWords splits ignored phrases into Harper user-dictionary entries,
-// adding possessive forms because Harper checks possessives as separate words.
+// Harper checks possessives as separate words, so each word is added with its possessive form.
 func DictionaryWords(ignored []string) []string {
 	var out []string
 	for _, entry := range ignored {
@@ -140,7 +138,7 @@ func lintKindToIssueKind(k string) ports.IssueKind {
 	}
 }
 
-// lspPosToByte converts a zero-based LSP UTF-16 line/character position into a byte offset in text.
+// Converts a zero-based line and UTF-16 character position into a byte offset in text.
 func lspPosToByte(text string, line, utf16Col int) int {
 	if line < 0 {
 		return 0

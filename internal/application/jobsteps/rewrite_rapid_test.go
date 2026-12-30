@@ -173,7 +173,6 @@ func (e *rewriteEnv) assertInvariants(rt fataler, step string) {
 			rt.Fatalf("%s: reference model kept deleted message %d", step, sk.msg)
 		}
 	}
-	// Card changes active for the current story must match the union of active swipe entries in order.
 	changes, err := e.store.CardChanges(ctx, e.gid)
 	if err != nil {
 		rt.Fatalf("%s: CardChanges: %v", step, err)
@@ -200,7 +199,6 @@ func (e *rewriteEnv) assertInvariants(rt fataler, step string) {
 	if !slices.Equal(gotCards, wantCards) {
 		rt.Fatalf("%s: active card changes = %v, want %v", step, gotCards, wantCards)
 	}
-	// Memory entries active for the current story must match the union of active swipe entries in order.
 	mems, err := e.store.MemoryEntries(ctx, e.gid)
 	if err != nil {
 		rt.Fatalf("%s: MemoryEntries: %v", step, err)
