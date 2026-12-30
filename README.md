@@ -89,8 +89,18 @@ Supported fields (all optional; unknown fields stop startup):
 - `starting_world`: World key filter for the boot Game, following the same rules as `-world`.
 - `starting_persona`: Persona key tried first when creating a boot Game, following the same rules as `-persona`.
 - `store_prompts`: Boolean controlling whether prompt and reply bodies may be stored (defaults to `true` when omitted).
+- `encryption_key_file`: Path to a file holding one or more base64-encoded 32-byte AES-256-GCM keys, separated by commas or newlines. Relative paths resolve against the current working directory. `CHRONICLER_ENCRYPTION_KEY` overrides this file when both are set.
 
-API keys and passwords come from environment variables or `.env` only. Any secret-bearing field (such as `api_key`, `password`, `token`, or `secret`) stops startup.
+API keys and passwords come from environment variables or `.env` only. Any secret-bearing field (such as `api_key`, `encryption_key`, `password`, `token`, or `secret`) stops startup.
+
+### Encryption at Rest
+
+By default, stored SQLite Connection API keys and browser storage saves stay plain.
+To encrypt them at rest with AES-256-GCM, set `CHRONICLER_ENCRYPTION_KEY` in the environment or `.env`, or set `encryption_key_file` in the Server config.
+Provide one or more 32-byte keys encoded in base64, separated by commas or newlines.
+The server encrypts new writes with the first key and decrypts with any key in the list, so you can prepend a new key to rotate keys without losing saved data.
+In SQLite mode, `connections.api_key` is encrypted on disk; offline `chronicler export --db` opens the database without the encryption key and omits all API keys.
+In browser storage mode, the server seals state, Game, and image payloads before sending them to the browser for IndexedDB storage.
 
 ### Extra Data Folders
 

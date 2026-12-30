@@ -19,6 +19,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/visitors"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/sealer"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/sqlite"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/textcheck/harper"
@@ -36,14 +37,15 @@ import (
 const DefaultVisitorMaxBytes int64 = 32 * 1024 * 1024
 
 type Config struct {
-	Addr         string
-	StorageMode  StorageMode
-	DataDirs     []string
-	DBPath       string
-	World        string
-	Persona      string
-	StorePrompts *bool
-	Env          calls.Env
+	Addr              string
+	StorageMode       StorageMode
+	DataDirs          []string
+	DBPath            string
+	World             string
+	Persona           string
+	StorePrompts      *bool
+	EncryptionKeyFile string
+	Env               calls.Env
 	// Non-empty also opens Run's test control listener.
 	MockScript       string
 	Log              *slog.Logger
@@ -153,6 +155,10 @@ func Build(ctx context.Context, cfg Config) (*App, error) {
 	if env == nil {
 		env = os.Getenv
 	}
+	slr, err := loadSealer(cfg, env)
+	if err != nil {
+		return nil, err
+	}
 	scripted := mock.New()
 	if cfg.MockScript != "" {
 		if scripted, err = mock.FromFile(cfg.MockScript); err != nil {
@@ -160,20 +166,34 @@ func Build(ctx context.Context, cfg Config) (*App, error) {
 		}
 	}
 	if cfg.StorageMode == StorageBrowser {
-		return buildBrowser(cfg, shipped, scripted, log, env)
+		return buildBrowser(cfg, shipped, scripted, log, env, slr)
 	}
-	return buildSQLite(ctx, cfg, shipped, scripted, log, env)
+	return buildSQLite(ctx, cfg, shipped, scripted, log, env, slr)
 }
 
-func buildSQLite(ctx context.Context, cfg Config, shipped ports.Shipped, scripted *mock.Model, log *slog.Logger, env calls.Env) (*App, error) {
+func loadSealer(cfg Config, env calls.Env) (*sealer.Sealer, error) {
+	if raw := env("CHRONICLER_ENCRYPTION_KEY"); raw != "" {
+		return sealer.ParseKeys(raw, "CHRONICLER_ENCRYPTION_KEY")
+	}
+	if cfg.EncryptionKeyFile != "" {
+		return sealer.LoadFile(cfg.EncryptionKeyFile)
+	}
+	return nil, nil
+}
+
+func buildSQLite(ctx context.Context, cfg Config, shipped ports.Shipped, scripted *mock.Model, log *slog.Logger, env calls.Env, slr *sealer.Sealer) (*App, error) {
 	ledger := revision.New(nil)
+	var sqliteOpts []sqlite.Option
+	if slr != nil {
+		sqliteOpts = append(sqliteOpts, sqlite.WithSealer(slr))
+	}
 	store, err := sqlite.OpenSQLite(ctx, cfg.DBPath, ports.Options{
 		Shipped:       shipped,
 		OnCommit:      ledger.BumpData,
 		OnStoryCommit: ledger.BumpStory,
 		Clock:         systemClock{}.Now,
 		Log:           log,
-	})
+	}, sqliteOpts...)
 	if err != nil {
 		return nil, fmt.Errorf("open the database: %w", err)
 	}
@@ -225,7 +245,7 @@ func (unavailableTextChecker) Check(context.Context, string, settings.TextCheckM
 	return ports.TextCheckResult{}, errors.New("text check is unavailable in browser storage mode")
 }
 
-func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *slog.Logger, env calls.Env) (*App, error) {
+func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *slog.Logger, env calls.Env, slr *sealer.Sealer) (*App, error) {
 	sharedShipped, err := memstore.PrepareShipped(shipped)
 	if err != nil {
 		return nil, err
@@ -273,6 +293,7 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 			ledger:   ledger,
 			baseGen:  baseGen,
 			restored: restored,
+			sealer:   slr,
 		}
 		return wired, saveSess, visitors.Session{
 			Handler: wired.Handler,
@@ -328,7 +349,7 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		MaxBytes:      maxBytes,
 		Log:           log,
 		Restore: func(_ context.Context, generation uint64, req browserstorage.RestoreRequest) (visitors.Session, error) {
-			snap, err := decodeBrowserStorageSnapshot(req.State, req.Games, req.Images, len(shipped.DefaultSettings.Connections) > 0)
+			snap, err := decodeBrowserStorageSnapshot(req.State, req.Games, req.Images, len(shipped.DefaultSettings.Connections) > 0, slr)
 			if err != nil {
 				return visitors.Session{}, err
 			}

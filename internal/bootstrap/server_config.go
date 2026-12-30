@@ -29,13 +29,14 @@ func validateStorageMode(mode StorageMode) error {
 }
 
 type serverConfigDTO struct {
-	Address         *string   `json:"address"`
-	StorageMode     *string   `json:"storage_mode"`
-	Database        *string   `json:"database"`
-	DataDirs        *[]string `json:"data_dirs"`
-	StartingWorld   *string   `json:"starting_world"`
-	StartingPersona *string   `json:"starting_persona"`
-	StorePrompts    *bool     `json:"store_prompts"`
+	Address           *string   `json:"address"`
+	StorageMode       *string   `json:"storage_mode"`
+	Database          *string   `json:"database"`
+	DataDirs          *[]string `json:"data_dirs"`
+	StartingWorld     *string   `json:"starting_world"`
+	StartingPersona   *string   `json:"starting_persona"`
+	StorePrompts      *bool     `json:"store_prompts"`
+	EncryptionKeyFile *string   `json:"encryption_key_file"`
 }
 
 // Relative database and data_dirs paths stay relative to the current working directory.
@@ -146,6 +147,13 @@ func LoadServerConfig(path string) (Config, error) {
 		v := *dto.StorePrompts
 		cfg.StorePrompts = &v
 	}
+	if dto.EncryptionKeyFile != nil {
+		keyFile := strings.TrimSpace(*dto.EncryptionKeyFile)
+		if keyFile == "" {
+			return Config{}, fmt.Errorf("read server config %s: encryption_key_file must not be empty", path)
+		}
+		cfg.EncryptionKeyFile = filepath.Clean(keyFile)
+	}
 	if cfg.StorageMode == StorageBrowser {
 		v := false
 		cfg.StorePrompts = &v
@@ -224,6 +232,9 @@ func checkNoSecrets(keyPath string, raw json.RawMessage) error {
 }
 
 func isSecretFieldName(keyPath string) bool {
+	if keyPath == "encryption_key_file" {
+		return false
+	}
 	last := keyPath
 	if idx := strings.LastIndexByte(last, '.'); idx >= 0 {
 		last = last[idx+1:]

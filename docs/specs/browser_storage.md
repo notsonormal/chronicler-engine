@@ -76,3 +76,15 @@ Given a visitor in browser storage mode with saved Games and Connections
 When the visitor opens Settings → Browser Storage, clicks Forget everything, and confirms
 Then POST /browser-storage/forget runs, IndexedDB and sessionStorage are cleared, and reloading starts a fresh visitor session
 ```
+
+#### Scenario 10: Encrypted browser storage hides story text, names, and API keys in IndexedDB, rotates keys, and rejects a wrong server key
+
+```gherkin
+Given a visitor in browser storage mode on a server with CHRONICLER_ENCRYPTION_KEY set
+When the visitor plays an Action, uploads a Character portrait, sets a Connection API key, and syncs to IndexedDB
+Then no story text, Character or Game name, API key, or portrait header appears in plain text anywhere in IndexedDB
+When the server restarts with a rotated key list, plays another Action, and restarts again with only the new primary key
+Then the session and uploaded portrait restore automatically and continue playing with the Connection API key
+When the server restarts with a different encryption key and the visitor reloads
+Then the dashboard stays up and shows the error notice with Forget everything
+```

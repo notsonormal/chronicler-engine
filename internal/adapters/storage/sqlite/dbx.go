@@ -27,6 +27,8 @@ type database struct {
 	clock         func() time.Time
 	onCommit      func()
 	onStoryCommit func()
+	sealer        SecretSealer
+	skipAPIKeys   bool
 }
 
 func (d *database) now() time.Time { return d.clock().UTC() }

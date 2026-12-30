@@ -140,7 +140,41 @@ func enableWAL(ctx context.Context, db *sql.DB, folder string) error {
 	return nil
 }
 
-func OpenSQLite(ctx context.Context, path string, opts ports.Options) (ports.Store, error) {
+// SecretSealer seals and opens secret strings stored in SQLite.
+type SecretSealer interface {
+	SealString(plaintext string) (string, error)
+	OpenString(ciphertext string) (string, error)
+}
+
+type openConfig struct {
+	sealer      SecretSealer
+	skipAPIKeys bool
+}
+
+// Option configures optional SQLite store behaviors such as API key encryption.
+type Option func(*openConfig)
+
+// WithSealer configures encryption at rest for stored Connection API keys.
+func WithSealer(s SecretSealer) Option {
+	return func(c *openConfig) {
+		c.sealer = s
+	}
+}
+
+// SkipAPIKeys omits reading and decrypting Connection API keys (used by offline export).
+func SkipAPIKeys() Option {
+	return func(c *openConfig) {
+		c.skipAPIKeys = true
+	}
+}
+
+func OpenSQLite(ctx context.Context, path string, opts ports.Options, extra ...Option) (ports.Store, error) {
+	var cfg openConfig
+	for _, opt := range extra {
+		if opt != nil {
+			opt(&cfg)
+		}
+	}
 	if path == "" || path == ":memory:" {
 		return nil, fmt.Errorf("%w: database path %q", errtext.ErrInvalidInput, path)
 	}
@@ -222,7 +256,7 @@ func OpenSQLite(ctx context.Context, path string, opts ports.Options) (ports.Sto
 		return fail(err)
 	}
 	r.SetMaxOpenConns(4)
-	st, err := assemble(ctx, w, r, lock, opts, ver == 0)
+	st, err := assemble(ctx, w, r, lock, opts, cfg, ver == 0)
 	if err != nil {
 		return fail(err)
 	}
@@ -251,7 +285,13 @@ func hasSidecar(path string) bool {
 
 // Uses immutable=1 when no WAL/journal sidecars exist so read-only files never gain -wal/-shm.
 // Callers reading alongside a live writer must open after the writer has opened the DB.
-func OpenReadOnly(ctx context.Context, path string, opts ports.Options) (ports.Store, error) {
+func OpenReadOnly(ctx context.Context, path string, opts ports.Options, extra ...Option) (ports.Store, error) {
+	var cfg openConfig
+	for _, opt := range extra {
+		if opt != nil {
+			opt(&cfg)
+		}
+	}
 	if path == "" || path == ":memory:" {
 		return nil, fmt.Errorf("%w: database path %q", errtext.ErrInvalidInput, path)
 	}
@@ -284,7 +324,7 @@ func OpenReadOnly(ctx context.Context, path string, opts ports.Options) (ports.S
 		_ = r.Close()
 		return nil, fmt.Errorf("database schema version %d is older than expected %d; start the server to migrate it", ver, known)
 	}
-	st, err := assemble(ctx, nil, r, nil, opts, false)
+	st, err := assemble(ctx, nil, r, nil, opts, cfg, false)
 	if err != nil {
 		_ = r.Close()
 		return nil, err
@@ -306,15 +346,28 @@ func probeReadOnly(ctx context.Context, dsn string) (*sql.DB, int, error) {
 	return r, ver, nil
 }
 
-func assemble(ctx context.Context, w, r *sql.DB, lock *os.File, opts ports.Options, fresh bool) (*store, error) {
+func assemble(ctx context.Context, w, r *sql.DB, lock *os.File, opts ports.Options, cfg openConfig, fresh bool) (*store, error) {
 	clock := opts.Clock
 	if clock == nil {
 		clock = func() time.Time { return time.Now().UTC() }
 	}
-	db := &database{w: w, r: r, clock: clock, onCommit: opts.OnCommit, onStoryCommit: opts.OnStoryCommit}
+	db := &database{
+		w:             w,
+		r:             r,
+		clock:         clock,
+		onCommit:      opts.OnCommit,
+		onStoryCommit: opts.OnStoryCommit,
+		sealer:        cfg.sealer,
+		skipAPIKeys:   cfg.skipAPIKeys,
+	}
 	cat := newCatalogStore(db, opts.Shipped)
 	if fresh && len(opts.Shipped.DefaultSettings.Connections) > 0 {
 		if err := cat.seed(ctx, opts.Shipped.DefaultSettings); err != nil {
+			return nil, err
+		}
+	}
+	if !fresh && !cfg.skipAPIKeys {
+		if err := verifyStoredAPIKeys(ctx, r, cfg.sealer); err != nil {
 			return nil, err
 		}
 	}

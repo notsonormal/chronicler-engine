@@ -40,7 +40,7 @@ func openReadOnlyStore(ctx context.Context, dataDirs []string, dbPath string) (p
 	st, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{
 		Shipped: shipped,
 		Clock:   systemClock{}.Now,
-	})
+	}, sqlite.SkipAPIKeys())
 	if err != nil {
 		return nil, fmt.Errorf("open the database: %w", err)
 	}

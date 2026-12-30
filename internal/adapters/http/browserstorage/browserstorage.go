@@ -144,24 +144,30 @@ func (h *handler) manifest(w http.ResponseWriter, r *http.Request) {
 	if images == nil {
 		images = []string{}
 	}
+	imageWireHashes := make(map[string]string, len(snap.Images))
+	for hash, blob := range snap.Images {
+		imageWireHashes[hash] = blob.Hash
+	}
 	writeJSON(w, http.StatusOK, struct {
-		SchemaVersion int               `json:"schema_version"`
-		Server        string            `json:"server"`
-		Revision      uint32            `json:"revision"`
-		Generation    uint64            `json:"generation"`
-		Fresh         bool              `json:"fresh"`
-		StateHash     string            `json:"state_hash"`
-		Games         map[string]string `json:"games"`
-		Images        []string          `json:"images"`
+		SchemaVersion   int               `json:"schema_version"`
+		Server          string            `json:"server"`
+		Revision        uint32            `json:"revision"`
+		Generation      uint64            `json:"generation"`
+		Fresh           bool              `json:"fresh"`
+		StateHash       string            `json:"state_hash"`
+		Games           map[string]string `json:"games"`
+		Images          []string          `json:"images"`
+		ImageWireHashes map[string]string `json:"image_wire_hashes"`
 	}{
-		SchemaVersion: h.schemaVersion,
-		Server:        snap.ServerID,
-		Revision:      snap.Revision,
-		Generation:    snap.Generation,
-		Fresh:         snap.Fresh,
-		StateHash:     snap.StateHash,
-		Games:         games,
-		Images:        images,
+		SchemaVersion:   h.schemaVersion,
+		Server:          snap.ServerID,
+		Revision:        snap.Revision,
+		Generation:      snap.Generation,
+		Fresh:           snap.Fresh,
+		StateHash:       snap.StateHash,
+		Games:           games,
+		Images:          images,
+		ImageWireHashes: imageWireHashes,
 	})
 }
 
@@ -212,15 +218,15 @@ func (h *handler) image(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	raw, exists := snap.Images[hash]
+	blob, exists := snap.Images[hash]
 	if !exists {
 		http.NotFound(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("X-Browser-Storage-Hash", hash)
+	w.Header().Set("X-Browser-Storage-Hash", blob.Hash)
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(raw)
+	_, _ = w.Write(blob.Data)
 }
 
 func (h *handler) handleRestore(w http.ResponseWriter, r *http.Request) {

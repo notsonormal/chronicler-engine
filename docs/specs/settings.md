@@ -770,3 +770,18 @@ When the client POST /connections/{id}/edit with both a non-empty conn_api_key a
 Then the response is 400
 And the stored Connection is unchanged
 ```
+
+#### Scenario 60: Stored SQLite Connection API keys are encrypted at rest when an encryption key is configured
+
+```gherkin
+Given a SQLite server started with CHRONICLER_ENCRYPTION_KEY or encryption_key_file holding an initial key
+When the client saves a Connection with a secret API key
+Then the SQLite file stores an enc:v1: value with no plaintext API key bytes on disk
+And the Connection still sends its API key on model calls
+When the server restarts with a new key prepended ahead of the old key
+Then the server starts and opens the stored API key
+And saving Settings re-encrypts it with the new primary key
+When the server restarts with no encryption key or a wrong encryption key
+Then startup fails with an error naming the missing or mismatched encryption key
+And offline chronicler export --db succeeds without the encryption key and omits all API keys
+```

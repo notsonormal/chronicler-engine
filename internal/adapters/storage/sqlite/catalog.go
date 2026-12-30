@@ -53,7 +53,7 @@ func newCatalogStore(db *database, shipped ports.Shipped) *catalogStore {
 }
 
 func (c *catalogStore) seed(ctx context.Context, s settings.Settings) error {
-	return c.db.writeSilent(ctx, func(q queryer) error { return putSettings(ctx, q, s) })
+	return c.db.writeSilent(ctx, func(q queryer) error { return putSettings(ctx, q, s, c.db.sealer) })
 }
 
 func wrapRead(rec failure.Record, err error) error {

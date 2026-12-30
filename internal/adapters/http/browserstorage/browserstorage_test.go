@@ -38,6 +38,7 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 	t.Parallel()
 
 	imgHash := strings.Repeat("a", 64)
+	imgWireHash := strings.Repeat("e", 64)
 	saveSess := &stubSaveSession{
 		serverID: "srv-1",
 		snap: visitors.SaveSnapshot{
@@ -49,7 +50,7 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 			StateHash:   strings.Repeat("b", 64),
 			Games:       map[ident.GameID]visitors.SaveBlob{1: {Data: []byte(`{"game":1}`), Hash: strings.Repeat("c", 64)}},
 			ImageHashes: []string{imgHash},
-			Images:      map[string][]byte{imgHash: []byte("CHRIMG\x01\x00\x09image/pngPNG")},
+			Images:      map[string]visitors.SaveBlob{imgHash: {Data: []byte("CHRIMG\x01\x00\x09image/pngPNG"), Hash: imgWireHash}},
 		},
 	}
 	saveSess.rev.Store(3)
@@ -130,7 +131,7 @@ func TestEndpointsAndMultipartValidation(t *testing.T) {
 	imgReq := httptest.NewRequest(http.MethodGet, "/browser-storage/image?hash="+imgHash, nil)
 	imgReq.AddCookie(cookie)
 	h.ServeHTTP(imgRec, imgReq)
-	if imgRec.Code != http.StatusOK || imgRec.Header().Get("X-Browser-Storage-Hash") != imgHash {
+	if imgRec.Code != http.StatusOK || imgRec.Header().Get("X-Browser-Storage-Hash") != imgWireHash {
 		t.Fatalf("GET image = (%d, hash=%q)", imgRec.Code, imgRec.Header().Get("X-Browser-Storage-Hash"))
 	}
 

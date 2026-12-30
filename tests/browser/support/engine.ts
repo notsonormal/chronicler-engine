@@ -28,6 +28,7 @@ export interface EngineOptions {
   shippedImages?: boolean;
   storageMode?: "sqlite" | "browser";
   addr?: string;
+  env?: Record<string, string>;
 }
 
 export interface Engine {
@@ -93,7 +94,9 @@ export async function startEngine(script: Script = {}, opts: EngineOptions = {})
         ...process.env,
         ...noProviderKeys,
         CHRONICLER_EXTRA_DATA_DIRS: "",
+        CHRONICLER_ENCRYPTION_KEY: "",
         CHRONICLER_MOCK_SCRIPT: scriptPath,
+        ...opts.env,
       },
     },
   );
