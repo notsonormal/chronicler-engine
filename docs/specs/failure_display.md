@@ -261,6 +261,7 @@ When the call is released and the Job ends
 And the client GET /screen?parts=status-display
 Then the status display answers Ready with no failure line
 And the story log holds neither that Action's Input nor a Narration of that Action
+And the log names the failed write
 ```
 
 #### Scenario 19: A Job panic saves the internal-error failure line, frees the Game, and keeps what the Job saved before the panic

@@ -3,6 +3,7 @@ package scenarios_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/url"
 	"strings"
 	"testing"
@@ -165,7 +166,8 @@ func TestAFailedStateUpdateShowsTheContradictionLineAndKeepsTheText(t *testing.T
 // [docs/specs/failure_display.md] SCENARIO: 18
 func TestAFailureLineThatCannotBeSavedLeavesTheGameIdleWithNoFailureLine(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := harness.New(t)
+		var log strings.Builder
+		a := harness.New(t, harness.WithLog(slog.New(slog.NewTextHandler(&log, nil))))
 		rate := httpFailure(429, "slow down")
 		release := a.Held("look", rate)
 		a.Model.Queue("narration", rate, rate, rate)
@@ -178,6 +180,9 @@ func TestAFailureLineThatCannotBeSavedLeavesTheGameIdleWithNoFailureLine(t *test
 		}
 		if a.Inputs() != 0 || a.Narrations() != 1 {
 			t.Errorf("the story log: %+v", a.Rows())
+		}
+		if !strings.Contains(log.String(), "the failure line is refused") {
+			t.Errorf("the log does not say why the failure line is missing: %s", log.String())
 		}
 	})
 }
