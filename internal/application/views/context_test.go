@@ -45,7 +45,7 @@ func TestContextWindowReservedForReplyMatchesInputLimitAndSumsToMaxContext(t *te
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 			}}
-			reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps)
+			reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{NextPrompt: steps})
 
 			v, err := reader.Context(ctx, id, false)
 			storetest.WantOK(t, "Context", err)
@@ -170,7 +170,7 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		g2: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps).WithHistorySpace(steps)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{NextPrompt: steps, HistorySpace: steps})
 
 	hist, err := reader.StoryHistory(ctx, g2, 1)
 	storetest.WantOK(t, "StoryHistory", err)
@@ -293,7 +293,7 @@ func TestContextDisplaysObjectiveNamesAndJoinedSkippedReasons(t *testing.T) {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{NextPrompt: steps})
 
 	msgs, err := store.Story(ctx, id)
 	storetest.WantOK(t, "Story", err)
@@ -385,13 +385,13 @@ func TestContextMissingWorldOrZeroMessageGameFallsBackWithoutCards(t *testing.T)
 
 	t.Run("missing_world", func(t *testing.T) {
 		t.Parallel()
-		reader := views.NewReader(nil, nil, nil).WithNextPrompt(stubNextPrompt{
+		reader := views.NewReader(nil, nil, nil, views.ReaderConfig{NextPrompt: stubNextPrompt{
 			next: prompt.NextNarrator{
 				GameID:          1,
 				GameDisplayName: "Broken Game",
 				Missing:         &failure.Failure{Line: "Cannot read the World."},
 			},
-		})
+		}})
 		v, err := reader.Context(ctx, 1, false)
 		storetest.WantOK(t, "Context", err)
 		if v.Missing == nil || !strings.Contains(v.Missing.Line, "World") {
@@ -404,7 +404,7 @@ func TestContextMissingWorldOrZeroMessageGameFallsBackWithoutCards(t *testing.T)
 
 	t.Run("partial_world_without_keys_emits_no_broken_edit_links", func(t *testing.T) {
 		t.Parallel()
-		reader := views.NewReader(nil, nil, nil).WithNextPrompt(stubNextPrompt{
+		reader := views.NewReader(nil, nil, nil, views.ReaderConfig{NextPrompt: stubNextPrompt{
 			next: prompt.NextNarrator{
 				GameID:          1,
 				GameDisplayName: "Partial Game",
@@ -415,7 +415,7 @@ func TestContextMissingWorldOrZeroMessageGameFallsBackWithoutCards(t *testing.T)
 					},
 				},
 			},
-		})
+		}})
 		v, err := reader.Context(ctx, 1, false)
 		storetest.WantOK(t, "Context", err)
 		if len(v.Slices) != 0 {

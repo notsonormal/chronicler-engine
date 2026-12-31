@@ -159,13 +159,14 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	imageCatalogue := catalogue.NewImages(store)
 	actionCheckService := apptextcheck.New(store, deps.TextChecker, log).
 		WithBrowserStorageMode(deps.BrowserStorageMode)
-	reader := views.NewReader(store, worldCatalogue, engine).
-		WithNextPrompt(steps).
-		WithEnv(env).
-		WithDemo(demoKey).
-		WithHistorySpace(steps).
-		WithForceStopStoringPrompts(forceStopStoringPrompts).
-		WithBrowserStorageMode(deps.BrowserStorageMode)
+	reader := views.NewReader(store, worldCatalogue, engine, views.ReaderConfig{
+		NextPrompt:              steps,
+		Env:                     env,
+		Demo:                    demoKey,
+		HistorySpace:            steps,
+		ForceStopStoringPrompts: forceStopStoringPrompts,
+		BrowserStorageMode:      deps.BrowserStorageMode,
+	})
 	renderer := deps.Renderer
 	if renderer == nil {
 		var err error

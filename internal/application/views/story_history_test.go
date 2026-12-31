@@ -24,7 +24,7 @@ func newHistoryFixture(t *testing.T) fixture {
 	t.Helper()
 	f := newFixture(t)
 	steps := jobsteps.New(f.store, nil, clock{}, nil, nil)
-	f.reader.WithHistorySpace(steps)
+	f.reader = views.NewReader(f.store, catalogue.NewWorlds(f.store), f.engine, views.ReaderConfig{HistorySpace: steps})
 	return f
 }
 
@@ -49,7 +49,7 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 		id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
 	steps := jobsteps.New(store, nil, clock{}, nil, nil)
-	reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithHistorySpace(steps)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{HistorySpace: steps})
 
 	var msgAdded, msgDeletedRoom, msgQuantFail ident.MessageID
 	addedState := story.SwipeState{
@@ -114,7 +114,7 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 	if len(e2.StateHeader.CharactersPresent) != 1 ||
 		e2.StateHeader.CharactersPresent[0].ID != "ghost_char" ||
 		e2.StateHeader.CharactersPresent[0].Name != "ghost_char" ||
-		e2.StateHeader.CharactersPresent[0].Color == "" {
+		e2.StateHeader.CharactersPresent[0].ColorSlot == 0 {
 		t.Fatalf("deleted char tag = %+v", e2.StateHeader.CharactersPresent)
 	}
 

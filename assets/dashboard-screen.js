@@ -17,7 +17,6 @@ function clearGameViewState() {
   delete screenRoot.dataset.llmGame;
   delete screenRoot.dataset.historyPage;
   delete screenRoot.dataset.contextMode;
-  if (typeof resetContextViewState === "function") resetContextViewState();
 }
 
 function readUrlGame() {
@@ -513,9 +512,6 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
     (hadContextMode && names.includes("context")) ||
     needFreshStoryLog
   ) {
-    if (hadContextMode && names.includes("context") && typeof resetContextViewState === "function") {
-      resetContextViewState();
-    }
     forgetScreenStamp();
     askNow();
   }

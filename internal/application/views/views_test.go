@@ -583,7 +583,7 @@ func TestDemoBudgetExhaustedChecksAllFiveRoleSlots(t *testing.T) {
 		},
 		APIKey: func() string { return "demo-key" },
 	}
-	reader := f.reader.WithDemo(demo)
+	reader := views.NewReader(f.store, catalogue.NewWorlds(f.store), f.engine, views.ReaderConfig{Demo: demo})
 
 	if _, err := f.store.RecordCall(ctx, story.LLMMessage{
 		Role: failure.Narrator, Kind: story.CallNarration, Provider: "OpenRouter", Model: "m", Error: failure.LineDemoLimitReached,

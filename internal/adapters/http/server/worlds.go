@@ -36,7 +36,7 @@ func (s *server) editWorldForm(w http.ResponseWriter, r *http.Request) {
 	key := ident.WorldKey(r.PathValue("key"))
 	existing, err := s.Worlds.Get(r.Context(), key)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, formWords, "", err, true)
+		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
 	form, err := views.BuildWorldForm(&existing)
@@ -55,11 +55,11 @@ func (s *server) createWorld(w http.ResponseWriter, r *http.Request) {
 	name := r.PostForm.Get("name")
 	meta, err := parseWorldMetaForm(r.PostForm, ident.WorldKey(r.PostForm.Get("key")))
 	if err != nil {
-		s.writeSettingsError(w, r.Method, createWorldWords, name, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), false)
+		s.writeHTTPError(w, r.Method, createWorldWords, name, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), false)
 		return
 	}
 	if err := s.Worlds.Create(r.Context(), meta); err != nil {
-		s.writeSettingsError(w, r.Method, createWorldWords, name, err, false)
+		s.writeHTTPError(w, r.Method, createWorldWords, name, err, false)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -72,16 +72,16 @@ func (s *server) updateWorld(w http.ResponseWriter, r *http.Request) {
 	key := ident.WorldKey(r.PathValue("key"))
 	name := r.PostForm.Get("name")
 	if _, err := s.Worlds.Get(r.Context(), key); err != nil {
-		s.writeSettingsError(w, r.Method, saveWorldWords, name, err, false)
+		s.writeHTTPError(w, r.Method, saveWorldWords, name, err, false)
 		return
 	}
 	meta, err := parseWorldMetaForm(r.PostForm, key)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, saveWorldWords, name, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), false)
+		s.writeHTTPError(w, r.Method, saveWorldWords, name, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), false)
 		return
 	}
 	if err := s.Worlds.Update(r.Context(), key, meta); err != nil {
-		s.writeSettingsError(w, r.Method, saveWorldWords, name, err, false)
+		s.writeHTTPError(w, r.Method, saveWorldWords, name, err, false)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -96,7 +96,7 @@ func (s *server) deleteWorld(w http.ResponseWriter, r *http.Request) {
 				item = existing.Name
 			}
 		}
-		s.writeSettingsError(w, r.Method, deleteWorldWords, item, err, false)
+		s.writeHTTPError(w, r.Method, deleteWorldWords, item, err, false)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -106,7 +106,7 @@ func (s *server) exportWorld(w http.ResponseWriter, r *http.Request) {
 	key := ident.WorldKey(r.PathValue("key"))
 	res, err := s.Worlds.Export(r.Context(), key)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, exportWorldWords, "", err, true)
+		s.writeHTTPError(w, r.Method, exportWorldWords, "", err, true)
 		return
 	}
 	w.Header().Set("Content-Type", "application/zip")
@@ -132,7 +132,7 @@ func (s *server) importWorld(w http.ResponseWriter, r *http.Request) {
 	}
 	imported, err := s.Worlds.Import(r.Context(), fileData)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, importWorldWords, "", err, false)
+		s.writeHTTPError(w, r.Method, importWorldWords, "", err, false)
 		return
 	}
 	sel := (views.WorldsSelection{Kind: views.SelectWorld, WorldKey: imported.Key}).Encode()
@@ -189,7 +189,7 @@ func (s *server) readUploadedZip(
 		}
 	}
 	if !found {
-		s.writeSettingsError(w, r.Method, words, "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, missingMsg), false)
+		s.writeHTTPError(w, r.Method, words, "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, missingMsg), false)
 		return nil, false
 	}
 	if len(fileData) > maxBytes {

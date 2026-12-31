@@ -50,55 +50,38 @@ type Reader struct {
 	snap                    *boundSnapshot
 }
 
+type ReaderConfig struct {
+	NextPrompt              NextPromptReader
+	Env                     calls.Env
+	Demo                    calls.DemoKey
+	HistorySpace            HistorySpaceReader
+	ForceStopStoringPrompts bool
+	BrowserStorageMode      bool
+}
+
 // worlds must be the edit-side Worlds service, which holds Undo state.
-func NewReader(store ports.Store, worlds *catalogue.Worlds, engine jobspec.Engine) *Reader {
-	return &Reader{store: store, worlds: worlds, engine: engine}
-}
-
-func (r *Reader) WithNextPrompt(nextPrompt NextPromptReader) *Reader {
-	r.nextPrompt = nextPrompt
-	return r
-}
-
-func (r *Reader) WithEnv(env calls.Env) *Reader {
-	r.env = env
-	return r
-}
-
-func (r *Reader) WithDemo(demo calls.DemoKey) *Reader {
-	r.demo = demo
-	return r
-}
-
-func (r *Reader) WithHistorySpace(hs HistorySpaceReader) *Reader {
-	r.historySpace = hs
-	return r
-}
-
-func (r *Reader) WithForceStopStoringPrompts(forced bool) *Reader {
-	r.forceStopStoringPrompts = forced
-	return r
-}
-
-func (r *Reader) WithBrowserStorageMode(enabled bool) *Reader {
-	r.browserStorageMode = enabled
+func NewReader(store ports.Store, worlds *catalogue.Worlds, engine jobspec.Engine, cfg ...ReaderConfig) *Reader {
+	if len(cfg) > 1 {
+		panic("views.NewReader: at most one ReaderConfig may be passed")
+	}
+	r := &Reader{store: store, worlds: worlds, engine: engine}
+	if len(cfg) == 1 {
+		c := cfg[0]
+		r.nextPrompt = c.NextPrompt
+		r.env = c.Env
+		r.demo = c.Demo
+		r.historySpace = c.HistorySpace
+		r.forceStopStoringPrompts = c.ForceStopStoringPrompts
+		r.browserStorageMode = c.BrowserStorageMode
+	}
 	return r
 }
 
 // Copies r so concurrent requests do not share snap.
 func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Reader {
-	return &Reader{
-		store:                   r.store,
-		engine:                  r.engine,
-		nextPrompt:              r.nextPrompt,
-		env:                     r.env,
-		demo:                    r.demo,
-		worlds:                  r.worlds,
-		historySpace:            r.historySpace,
-		forceStopStoringPrompts: r.forceStopStoringPrompts,
-		browserStorageMode:      r.browserStorageMode,
-		snap:                    &boundSnapshot{game: game, data: snap},
-	}
+	copied := *r
+	copied.snap = &boundSnapshot{game: game, data: snap}
+	return &copied
 }
 
 func (r *Reader) snapshotFor(id ident.GameID) (jobspec.GameSnapshot, bool) {

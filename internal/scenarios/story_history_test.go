@@ -110,7 +110,7 @@ func TestStoryHistoryPage1ShowsTimelineStateHeaderAndActiveSwipes(t *testing.T) 
 	if h.Entries[2].StateHeader == nil || h.Entries[2].StateHeader.RoomID != "hall" || len(h.Entries[2].StateHeader.CharactersPresent) != 1 {
 		t.Fatalf("entry 3 state header = %+v", h.Entries[2].StateHeader)
 	}
-	if h.Entries[2].StateHeader.CharactersPresent[0].Color == "" {
+	if h.Entries[2].StateHeader.CharactersPresent[0].ColorSlot == 0 {
 		t.Fatalf("expected coloured character tag on entry 3: %+v", h.Entries[2].StateHeader.CharactersPresent)
 	}
 	if h.Entries[1].KindLabel != "Player Input" {

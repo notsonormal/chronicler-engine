@@ -84,7 +84,12 @@ document.addEventListener(
 );
 
 document.addEventListener("screen:beforemorph", function (event) {
-  if (pendingContextReset || !event.detail || !event.detail.parts.includes("context")) return;
+  if (!event.detail) return;
+  if (event.detail.activeGameChanged) {
+    resetContextViewState();
+    return;
+  }
+  if (pendingContextReset || !event.detail.parts.includes("context")) return;
   const panel = document.querySelector('[data-part="context"]');
   syncOpenContextItems(panel);
 });

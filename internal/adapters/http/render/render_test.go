@@ -290,20 +290,15 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 	add("game-character-preview empty", html, err)
 	html, err = r.GameCharacterCard(views.GameCharacterCard{
 		GameID: 1, GameDisplayName: "Tower", WorldName: "W", TargetKind: story.CardCharacter, TargetID: "ann", Name: "Ann",
-		ReloadURL: "/fragment/game/characters/ann", SaveAction: "/game/characters/save", ResetAction: "/game/characters/reset",
-		CardChangeAction: "/game/characters/card-change",
 		Fields: []views.GameCardFieldView{{
-			Field: story.FieldScenario, FieldKey: "scenario", Label: "Scenario", InputID: "game-card-scenario",
-			InputName: "scenario", StartingInputName: "starting_scenario", WorldInputName: "starting_world_scenario",
-			Rows: 3, DraftText: "Draft", StartingText: "Start", WorldText: "World", LastEditor: story.EditorPlayer,
-			LastEditorLabel: "Changed by you", PriorText: "World", ShowPrior: true, WorldChanged: true, CanResetToWorld: true,
-			ResetVals: `{}`, HasConflict: true, ConflictCurrentText: "Current", ConflictEditorLabel: "World",
+			Field: story.FieldScenario, DraftText: "Draft", StartingText: "Start", WorldText: "World", LastEditor: story.EditorPlayer,
+			PriorText: "World", ShowPrior: true, WorldChanged: true, CanResetToWorld: true,
+			HasConflict: true, ConflictCurrentText: "Current", ConflictLastEditor: story.EditorWorld,
 		}},
 		Relationships: []views.GameCardFieldView{{
-			Field: story.FieldRelationship, FieldKey: "relationship:persona:", PartnerKind: story.CardPersona,
-			PartnerName: "Amy", PartnerLabel: "Persona", DraftText: "Friends", StartingText: "Friends",
+			Field: story.FieldRelationship, PartnerKind: story.CardPersona,
+			PartnerName: "Amy", DraftText: "Friends", StartingText: "Friends",
 		}},
-		RelationshipsJSON: "[]",
 	})
 	add("game-character-form populated", html, err)
 	html, err = r.GameCharacterCard(views.GameCharacterCard{})
@@ -344,7 +339,7 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 				SwipeCount: 2, ActiveSwipeIndex: 1,
 				StateHeader: &views.StoryHistoryStateHeader{
 					RoomID: "roof", RoomName: "Roof", RegionName: "Upper",
-					CharactersPresent: []views.StoryHistoryCharacterTag{{ID: "bob", Name: "Bob", Color: "#60a5fa"}},
+					CharactersPresent: []views.StoryHistoryCharacterTag{{ID: "bob", Name: "Bob", ColorSlot: 1}},
 				},
 			},
 			{
@@ -353,7 +348,7 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 				StartsHistorySpace: true,
 				StateHeader: &views.StoryHistoryStateHeader{
 					RoomID: "hall", RoomName: "Main Hall", RegionName: "Upper", AddedRoom: true,
-					CharactersPresent: []views.StoryHistoryCharacterTag{{ID: "bob", Name: "Bob", Color: "#60a5fa"}},
+					CharactersPresent: []views.StoryHistoryCharacterTag{{ID: "bob", Name: "Bob", ColorSlot: 1}},
 				},
 			},
 			{
@@ -1155,5 +1150,111 @@ func TestDemoModeMarkup(t *testing.T) {
 	}
 	if strings.Contains(connFormHTML, `id="conn_base_url"`) || !strings.Contains(connFormHTML, `id="conn_demo_base_url_note"`) {
 		t.Errorf("demo connection form should hide conn_base_url and show note: %s", connFormHTML)
+	}
+}
+
+func TestStoryEditorGeometryRoutesAndSVGWires(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+	html, err := r.Worlds(views.WorldsPanel{
+		Story: &views.StoryEditor{
+			WorldKey:          "tower",
+			WorldName:         "The Tower",
+			WorldSelection:    "world:tower",
+			StorySelection:    "world:tower:story",
+			SelectedObjective: "first",
+			Picture: views.StoryPicture{
+				Columns: 2,
+				Rows:    2,
+				Boxes: []views.StoryBox{
+					{Key: "first", Column: 0, Row: 0, Name: "First", Selection: "world:tower:objective:first", Selected: true},
+					{Key: "second", Column: 0, Row: 1, Name: "Second", Selection: "world:tower:objective:second"},
+				},
+				Links: []views.StoryWire{
+					{From: "first", To: "second", Near: true},
+				},
+			},
+			Form: &views.ObjectiveForm{Key: "first", Name: "First"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`hx-post="/worlds/tower/undo"`,
+		`hx-get="/fragment/worlds/tower/objectives/new?objective=first"`,
+		`hx-get="/fragment/worlds/tower/objectives/new?objective=first&amp;where=after"`,
+		`hx-post="/worlds/tower/objectives/first"`,
+		`hx-post="/worlds/tower/objectives/first/delete"`,
+		`style="width:200px;height:232px"`,
+		`id="story-box-first" style="left:16px;top:16px"`,
+		`id="story-box-second" style="left:16px;top:116px"`,
+		`<path class="story-wire is-near" d="M100 80C100 107 100 87 100 114"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("story-editor missing %s\nin %s", want, html)
+		}
+	}
+
+	newForm, err := r.ObjectiveForm(views.NewObjectiveForm{
+		WorldKey:  "tower",
+		WorldName: "The Tower",
+		Reference: "first",
+		Spots:     []views.ChoiceOption{{Value: views.SpotAfter, Label: "After First", Selected: true}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(newForm, `hx-post="/worlds/tower/objectives"`) {
+		t.Errorf("new-objective-form missing form action:\n%s", newForm)
+	}
+}
+
+func TestGameCharacterCardBuildsHTMLAndHxVals(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+	html, err := r.GameCharacterCard(views.GameCharacterCard{
+		GameID:          1,
+		GameDisplayName: "Tower",
+		WorldName:       "The Tower",
+		TargetKind:      story.CardCharacter,
+		TargetID:        "ann",
+		Name:            "Ann",
+		Fields: []views.GameCardFieldView{{
+			Field:              story.FieldExampleDialogue,
+			DraftText:          "Hello",
+			StartingText:       "Hello",
+			WorldText:          "Hi",
+			LastEditor:         story.EditorStory,
+			PriorText:          "Hi",
+			ShowPrior:          true,
+			CanResetToWorld:    true,
+			LatestAppliedID:    9,
+			UndoneStoryChanges: []views.GameCardStoryChange{{ID: 8, ReplacedText: "A", NewText: "B"}},
+		}},
+		PartnerOptions: []views.GameCardPartnerOption{
+			{Kind: story.CardPersona, Name: "Amy"},
+			{Kind: story.CardCharacter, ID: "bob", Name: "Bob"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`hx-get="/fragment/game/characters/ann"`,
+		`hx-post="/game/characters/save"`,
+		`id="game-card-example-dialogue"`,
+		`name="example_dialogue"`,
+		`rows="3"`,
+		`Example dialogue`,
+		`Changed by the story`,
+		`hx-post="/game/characters/card-change"`,
+		`hx-post="/game/characters/reset"`,
+		`<option value="persona">Amy (Persona)</option>`,
+		`<option value="character:bob">Bob</option>`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("game-character-form missing %s\nin %s", want, html)
+		}
 	}
 }

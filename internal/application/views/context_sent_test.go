@@ -88,7 +88,7 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 			}}
-			reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps)
+			reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{NextPrompt: steps})
 
 			nextBefore, err := steps.NextNarratorPrompt(ctx, id, "")
 			if err != nil {
@@ -277,7 +277,7 @@ func TestContextSentObjectiveLoreWithAndWithoutClosingTagDoesNotFalselyFlagChang
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 			}}
-			reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps)
+			reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{NextPrompt: steps})
 
 			nextBefore, err := steps.NextNarratorPrompt(ctx, id, "")
 			if err != nil {
@@ -465,7 +465,7 @@ func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		g2: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{NextPrompt: steps})
 
 	next, err := steps.NextNarratorPrompt(ctx, g2, "")
 	storetest.WantOK(t, "NextNarratorPrompt", err)
