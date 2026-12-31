@@ -219,8 +219,7 @@ func (c Connection) TakesAPIKey() bool {
 	return c.APIKeyEnvVar() != "" || providers[c.Provider].optionalAPIKey
 }
 
-// Empty when the Connection uses another address: the key variable goes only to the
-// provider's own address.
+// The key variable goes only to the provider's own address.
 func (c Connection) APIKeyEnvVarAtDefaultAddress() string {
 	if c.BaseURLOrDefault() != providers[c.Provider].baseURL {
 		return ""
@@ -238,7 +237,6 @@ func (c Connection) SupportsRouting() bool { return providers[c.Provider].suppor
 
 func (c Connection) SendsGameSession() bool { return providers[c.Provider].sendsGameSession }
 
-// Empty when unused.
 func (c Connection) SessionHeader() string { return providers[c.Provider].sessionHeader }
 
 func (c Connection) Label() string {

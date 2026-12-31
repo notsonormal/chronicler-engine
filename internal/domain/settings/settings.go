@@ -464,7 +464,6 @@ var ErrNoConnection = errors.New("no Connection exists; add one in Settings")
 
 var errSlotConnectionMissing = errors.New("a Role names a Connection that the settings do not hold")
 
-// FillEmptyFromFirstConnection fills empty Narrator and Quantifier slots with the first Connection.
 func (s ConnectionSlots) FillEmptyFromFirstConnection(conns []Connection) ConnectionSlots {
 	if len(conns) == 0 {
 		return s
@@ -478,7 +477,7 @@ func (s ConnectionSlots) FillEmptyFromFirstConnection(conns []Connection) Connec
 	return s
 }
 
-// WithConnection returns a copy holding c. The first Connection fills the Narrator and Quantifier slots.
+// Also fills empty Narrator and Quantifier slots from the first Connection.
 func (s Settings) WithConnection(c Connection) Settings {
 	out := s
 	out.Connections = append(slices.Clone(s.Connections), c)
@@ -486,8 +485,7 @@ func (s Settings) WithConnection(c Connection) Settings {
 	return out
 }
 
-// WithInitialConnections fills Connections and slots from defaults when s has no
-// Connection, leaving every other field of s unchanged, and reports whether it changed s.
+// Leaves s unchanged when it already holds a Connection.
 func (s Settings) WithInitialConnections(defaults Settings) (Settings, bool) {
 	if len(s.Connections) > 0 || len(defaults.Connections) == 0 {
 		return s, false

@@ -42,7 +42,6 @@ func WithMockConnection(shipped ports.Shipped) ports.Shipped {
 	return shipped
 }
 
-// LoadShipped loads a data folder with a mock Connection.
 func LoadShipped(t testing.TB, dir string) ports.Shipped {
 	t.Helper()
 	shipped, err := datafiles.LoadShipped(os.DirFS(dir))
@@ -52,7 +51,6 @@ func LoadShipped(t testing.TB, dir string) ports.Shipped {
 	return WithMockConnection(shipped)
 }
 
-// WriteMockConnections writes connections.json with a mock Connection.
 func WriteMockConnections(t testing.TB, dir, apiKey string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, "connections.json"), []byte(mockConnectionsJSON(apiKey)), 0o600); err != nil {
