@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
@@ -22,7 +23,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func openTestStore(t *testing.T, initial settings.Settings) ports.Store {
@@ -424,7 +425,7 @@ func (s *interruptedStore) Settings(ctx context.Context) (settings.Settings, err
 func TestAPresetMadeTheDefaultWhileAConnectionIsAddedIsKept(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	inner, err := memstore.Open(ports.Options{Shipped: memstore.DefaultShipped()})
+	inner, err := memstore.Open(ports.Options{Shipped: storetest.DefaultShipped()})
 	if err != nil {
 		t.Fatal(err)
 	}

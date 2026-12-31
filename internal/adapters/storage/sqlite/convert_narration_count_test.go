@@ -12,42 +12,42 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 // The active opening Swipe is the authored one even when a newer Retry is the last. An unreadable state stays as it is, with one log line for its Game; other Games still open.
 func TestOpeningAnOlderDatabaseFillsNarrationCountInEverySwipe(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	shipped := memstore.DefaultShipped()
+	shipped := storetest.DefaultShipped()
 	dbPath := filepath.Join(t.TempDir(), "old.db")
 	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: shipped})
-	memstore.WantOK(t, "open", err)
+	storetest.WantOK(t, "open", err)
 
 	newGame := func(name string) ident.GameID {
 		id, err := st.CreateGame(ctx, story.NewGame{
 			WorldKey: "beta", PersonaKey: "traveler-free", Name: name, DisplayName: name,
-			Settings: memstore.SampleGameSettings(),
+			Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "create "+name, err)
+		storetest.WantOK(t, "create "+name, err)
 		return id
 	}
 	good := newGame("counts")
 	bad := newGame("unreadable")
 
 	badOpening, err := st.Story(ctx, bad)
-	memstore.WantOK(t, "read the unreadable opening", err)
-	memstore.WantOK(t, "retry the unreadable opening", st.Update(ctx, bad, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "read the unreadable opening", err)
+	storetest.WantOK(t, "retry the unreadable opening", st.Update(ctx, bad, func(tx ports.GameTx) error {
 		_, err := tx.AddSwipe(badOpening[0].ID, story.NewSwipe{
-			Text: "The opening retold.", State: memstore.SampleSwipeState("yard"),
+			Text: "The opening retold.", State: storetest.SampleSwipeState("yard"),
 		})
 		return err
 	}))
 	opening, err := st.Story(ctx, good)
-	memstore.WantOK(t, "read opening", err)
-	memstore.WantOK(t, "retry opening", st.Update(ctx, good, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "read opening", err)
+	storetest.WantOK(t, "retry opening", st.Update(ctx, good, func(tx ports.GameTx) error {
 		if _, err := tx.AddSwipe(opening[0].ID, story.NewSwipe{
-			Text: "The opening retold.", State: memstore.SampleSwipeState("yard"),
+			Text: "The opening retold.", State: storetest.SampleSwipeState("yard"),
 		}); err != nil {
 			return err
 		}
@@ -55,59 +55,59 @@ func TestOpeningAnOlderDatabaseFillsNarrationCountInEverySwipe(t *testing.T) {
 		return tx.SwitchSwipe(opening[0].ID, 0)
 	}))
 	var narrationID ident.MessageID
-	memstore.WantOK(t, "write narration", st.Update(ctx, good, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "write narration", st.Update(ctx, good, func(tx ports.GameTx) error {
 		ids, err := tx.SaveText(story.NewMessage{
 			Kind:  story.MessageNarration,
-			Swipe: story.NewSwipe{Text: "One.", State: memstore.SampleSwipeState("yard")},
+			Swipe: story.NewSwipe{Text: "One.", State: storetest.SampleSwipeState("yard")},
 		})
 		if err == nil {
 			narrationID = ids[0]
 		}
 		return err
 	}))
-	memstore.WantOK(t, "retry narration", st.Update(ctx, good, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "retry narration", st.Update(ctx, good, func(tx ports.GameTx) error {
 		_, err := tx.AddSwipe(narrationID, story.NewSwipe{
-			Text: "One, retried.", State: memstore.SampleSwipeState("yard"),
+			Text: "One, retried.", State: storetest.SampleSwipeState("yard"),
 		})
 		return err
 	}))
-	memstore.WantOK(t, "write input", st.Update(ctx, good, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "write input", st.Update(ctx, good, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{
 			Kind:  story.MessageTypedInput,
-			Swipe: story.NewSwipe{Text: "I wait.", State: memstore.SampleSwipeState("yard")},
+			Swipe: story.NewSwipe{Text: "I wait.", State: storetest.SampleSwipeState("yard")},
 		})
 		return err
 	}))
-	memstore.WantOK(t, "write event", st.Update(ctx, good, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "write event", st.Update(ctx, good, func(tx ports.GameTx) error {
 		_, err := tx.AddEvent(story.NewMessage{
 			Kind:  story.MessageEventNarration,
-			Swipe: story.NewSwipe{Text: "An event.", State: memstore.SampleSwipeState("yard")},
+			Swipe: story.NewSwipe{Text: "An event.", State: storetest.SampleSwipeState("yard")},
 		})
 		return err
 	}))
-	memstore.WantOK(t, "close", st.Close())
+	storetest.WantOK(t, "close", st.Close())
 
 	raw, err := sql.Open("sqlite", dbPath)
-	memstore.WantOK(t, "open raw", err)
+	storetest.WantOK(t, "open raw", err)
 	_, err = raw.ExecContext(ctx, `UPDATE swipes SET state = json_remove(state, '$.narration_count')`)
-	memstore.WantOK(t, "drop narration_count", err)
+	storetest.WantOK(t, "drop narration_count", err)
 	_, err = raw.ExecContext(ctx, `UPDATE swipes SET state = '"halfway"' WHERE message_id =
 		(SELECT id FROM messages WHERE game_id = ? AND kind = 'opening_narration') AND idx = 0`, int64(bad))
-	memstore.WantOK(t, "corrupt the unreadable Game", err)
+	storetest.WantOK(t, "corrupt the unreadable Game", err)
 	_, err = raw.ExecContext(ctx, `UPDATE swipes SET state = 'null' WHERE message_id =
 		(SELECT id FROM messages WHERE game_id = ? AND kind = 'opening_narration') AND idx = 1`, int64(bad))
-	memstore.WantOK(t, "null the second unreadable Swipe", err)
+	storetest.WantOK(t, "null the second unreadable Swipe", err)
 	ageSchema(t, raw, 8)
-	memstore.WantOK(t, "close raw", raw.Close())
+	storetest.WantOK(t, "close raw", raw.Close())
 
 	var logged bytes.Buffer
 	reopened, err := sqlite.OpenSQLite(ctx, dbPath,
 		ports.Options{Shipped: shipped, Log: slog.New(slog.NewTextHandler(&logged, nil))})
-	memstore.WantOK(t, "reopen the older database", err)
+	storetest.WantOK(t, "reopen the older database", err)
 	t.Cleanup(func() { _ = reopened.Close() })
 
 	msgs, err := reopened.Story(ctx, good)
-	memstore.WantOK(t, "read the converted Game", err)
+	storetest.WantOK(t, "read the converted Game", err)
 	want := [][]int{{0, 1}, {1, 1}, {1}, {1}}
 	if len(msgs) != len(want) {
 		t.Fatalf("got %d Messages, want %d", len(msgs), len(want))
@@ -134,19 +134,19 @@ func TestOpeningAnOlderDatabaseFillsNarrationCountInEverySwipe(t *testing.T) {
 	}
 
 	check, err := sql.Open("sqlite", dbPath)
-	memstore.WantOK(t, "open raw after conversion", err)
+	storetest.WantOK(t, "open raw after conversion", err)
 	defer func() { _ = check.Close() }()
 	rows, err := check.QueryContext(ctx, `SELECT s.state FROM swipes s JOIN messages m ON m.id = s.message_id
 		WHERE m.game_id = ? AND m.kind = 'opening_narration' ORDER BY s.idx`, int64(bad))
-	memstore.WantOK(t, "read unreadable states", err)
+	storetest.WantOK(t, "read unreadable states", err)
 	defer func() { _ = rows.Close() }()
 	var states []string
 	for rows.Next() {
 		var state string
-		memstore.WantOK(t, "scan unreadable state", rows.Scan(&state))
+		storetest.WantOK(t, "scan unreadable state", rows.Scan(&state))
 		states = append(states, state)
 	}
-	memstore.WantOK(t, "finish unreadable states", rows.Err())
+	storetest.WantOK(t, "finish unreadable states", rows.Err())
 	wantStates := []string{`"halfway"`, `null`}
 	if len(states) != len(wantStates) || states[0] != wantStates[0] || states[1] != wantStates[1] {
 		t.Errorf("unreadable Swipe states = %v, want %v", states, wantStates)
@@ -158,30 +158,30 @@ func TestOpeningAnOlderDatabaseFillsNarrationCountInEverySwipe(t *testing.T) {
 func TestAFailedWriteOfTheNarrationCountLeavesTheOldVersion(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	opts := ports.Options{Shipped: memstore.DefaultShipped()}
+	opts := ports.Options{Shipped: storetest.DefaultShipped()}
 	dbPath := filepath.Join(t.TempDir(), "old.db")
 	st, err := sqlite.OpenSQLite(ctx, dbPath, opts)
-	memstore.WantOK(t, "open", err)
+	storetest.WantOK(t, "open", err)
 	_, err = st.CreateGame(ctx, story.NewGame{
 		WorldKey: "beta", PersonaKey: "traveler-free", Name: "game", DisplayName: "game",
-		Settings: memstore.SampleGameSettings(),
+		Settings: storetest.SampleGameSettings(),
 	})
-	memstore.WantOK(t, "create", err)
-	memstore.WantOK(t, "close", st.Close())
+	storetest.WantOK(t, "create", err)
+	storetest.WantOK(t, "close", st.Close())
 
 	raw, err := sql.Open("sqlite", dbPath)
-	memstore.WantOK(t, "open raw", err)
+	storetest.WantOK(t, "open raw", err)
 	defer func() { _ = raw.Close() }()
 	ageSchema(t, raw, 8)
 	_, err = raw.ExecContext(ctx, `CREATE TRIGGER no_write BEFORE UPDATE ON swipes
 		BEGIN SELECT RAISE(ABORT, 'the disk is full'); END`)
-	memstore.WantOK(t, "refuse writes", err)
+	storetest.WantOK(t, "refuse writes", err)
 
 	if _, err := sqlite.OpenSQLite(ctx, dbPath, opts); err == nil || !strings.Contains(err.Error(), "the disk is full") {
 		t.Fatalf("open = %v, want the failed write", err)
 	}
 	var version int
-	memstore.WantOK(t, "read the version", raw.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
+	storetest.WantOK(t, "read the version", raw.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
 	if version != 8 {
 		t.Errorf("version = %d after a failed conversion, want 8", version)
 	}

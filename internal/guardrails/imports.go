@@ -24,7 +24,7 @@ var thirdParty = map[string][]string{
 	"github.com/yuin/goldmark": {"internal/adapters/http/markdown"},
 }
 
-var testFixtureAdapters = []string{"internal/adapters/datafiles", "internal/adapters/llm/mock"}
+var testFixtureAdapters = []string{"internal/adapters/datafiles", "internal/adapters/llm/mock", "internal/adapters/storage/memstore"}
 
 func CheckImports(files []ImportFile) []string {
 	var out []string
@@ -171,12 +171,12 @@ func adapterProblem(f ImportFile, dir, targetDir string, to layer) string {
 		if dir == targetDir || sameHTTP || fixture {
 			return ""
 		}
-		return "an adapter may only import domain, application, sibling packages under internal/adapters/http/, or (in test files) test-fixture adapters (internal/adapters/datafiles, internal/adapters/llm/mock)"
+		return "an adapter may only import domain, application, sibling packages under internal/adapters/http/, or (in test files) test-fixture adapters (" + strings.Join(testFixtureAdapters, ", ") + ")"
 	case layerBootstrap, layerWiring:
 		return "an adapter does not import wiring or bootstrap"
 	case layerOther, layerCmd, layerAssets:
 	}
-	return "an adapter may only import domain, application, sibling packages under internal/adapters/http/, or (in test files) test-fixture adapters (internal/adapters/datafiles, internal/adapters/llm/mock)"
+	return "an adapter may only import domain, application, sibling packages under internal/adapters/http/, or (in test files) test-fixture adapters (" + strings.Join(testFixtureAdapters, ", ") + ")"
 }
 
 var ioPackages = []string{"os", "io/fs", "io/ioutil", "net", "syscall", "database", "plugin", "log/syslog", "path/filepath"}

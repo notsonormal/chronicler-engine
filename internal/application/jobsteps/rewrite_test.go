@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobs"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
@@ -17,12 +18,12 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestDraftRoutesSlotParametersAndRecordsCallRewrite(t *testing.T) {
 	t.Parallel()
-	shipped := memstore.DefaultShipped()
+	shipped := storetest.DefaultShipped()
 	shipped.Worlds[0].Scenarios[0].StartingRoomID = "yard"
 	shipped.DefaultSettings.Connections = []settings.Connection{
 		{ID: "conn-narr", Name: "Narr", Provider: settings.ProviderMock, Model: "m-narr", MaxContextTokens: 8192, MaxHistoryTokens: 4096, MaxOutputTokens: 512},
@@ -41,21 +42,21 @@ func TestDraftRoutesSlotParametersAndRecordsCallRewrite(t *testing.T) {
 	sysTemp, impTemp := 0.25, 0.8
 	both := []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction}
 	ctx := context.Background()
-	clock := memstore.NewClock(memstore.BaseTime())
+	clock := storetest.NewClock(storetest.BaseTime())
 	st, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock.Now})
-	memstore.WantOK(t, "memstore.Open", err)
+	storetest.WantOK(t, "memstore.Open", err)
 	t.Cleanup(func() { _ = st.Close() })
 	for _, p := range []preset.Preset{
 		{ID: "sys-rw", Name: "Sys RW", Type: preset.System, Role: "Agency Rule.", AllowedModes: both, Parameters: preset.GenerationParameters{Temperature: &sysTemp}},
 		{ID: "imp-rw", Name: "Imp RW", Type: preset.Impersonate, Role: "Write as the player.", AllowedModes: both, Parameters: preset.GenerationParameters{Temperature: &impTemp}},
 	} {
-		memstore.WantOK(t, "SavePreset", st.SavePreset(ctx, p))
+		storetest.WantOK(t, "SavePreset", st.SavePreset(ctx, p))
 	}
-	gs := memstore.SampleGameSettings()
+	gs := storetest.SampleGameSettings()
 	gs.Presets.System = "sys-rw"
 	gs.Presets.Impersonate = "imp-rw"
 	gid, err := st.CreateGame(ctx, story.NewGame{WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-rw", DisplayName: "RW", Settings: gs})
-	memstore.WantOK(t, "CreateGame", err)
+	storetest.WantOK(t, "CreateGame", err)
 
 	m := mock.New()
 	m.Queue("narration",
@@ -141,7 +142,7 @@ func TestDraftRoutesSlotParametersAndRecordsCallRewrite(t *testing.T) {
 	}
 
 	llmRows, err := st.ListLLMMessages(ctx, &gid, 10)
-	memstore.WantOK(t, "ListLLMMessages", err)
+	storetest.WantOK(t, "ListLLMMessages", err)
 	rwCount := 0
 	for _, row := range llmRows {
 		if row.Kind == story.CallRewrite {
@@ -160,10 +161,10 @@ func TestDraftJobWritesMemoryAheadOfDraftAndUseDraftExcludesOwnSceneCardChange(t
 	longB := strings.Repeat("beta ", 160)
 	if err := r.store.Update(t.Context(), r.game, func(tx ports.GameTx) error {
 		ids, err := tx.SaveText(
-			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: "Step one.", State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
-			story.NewMessage{Kind: story.MessageNarration, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: longA, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
-			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: "Step two.", State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
-			story.NewMessage{Kind: story.MessageNarration, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: longB, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
+			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: "Step one.", State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
+			story.NewMessage{Kind: story.MessageNarration, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: longA, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
+			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: "Step two.", State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
+			story.NewMessage{Kind: story.MessageNarration, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: longB, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
 		)
 		if err != nil {
 			return err
@@ -225,8 +226,8 @@ func TestDraftUseRefusesInvalidStartStateRoom(t *testing.T) {
 	r := newMemRig(t, 4096, 1000)
 	if err := r.store.Update(t.Context(), r.game, func(tx ports.GameTx) error {
 		ids, err := tx.SaveText(
-			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: "Go.", State: story.SwipeState{CurrentRoomID: "ghost_room"}}},
-			story.NewMessage{Kind: story.MessageNarration, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: "Valid room.", State: story.SwipeState{CurrentRoomID: "hall"}}},
+			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: "Go.", State: story.SwipeState{CurrentRoomID: "ghost_room"}}},
+			story.NewMessage{Kind: story.MessageNarration, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: "Valid room.", State: story.SwipeState{CurrentRoomID: "hall"}}},
 		)
 		if err != nil {
 			return err
@@ -268,9 +269,9 @@ func TestDraftJobPersistsMemoryEntryAtOnceAndNextActionSkipsWriter(t *testing.T)
 	longPrior := strings.Repeat("shadow ", 260)
 	if err := r.store.Update(t.Context(), r.game, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(
-			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: "I step in.", State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
-			story.NewMessage{Kind: story.MessageNarration, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: longPrior, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
-			story.NewMessage{Kind: story.MessageNarration, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: "Short ending.", State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
+			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: "I step in.", State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
+			story.NewMessage{Kind: story.MessageNarration, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: longPrior, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
+			story.NewMessage{Kind: story.MessageNarration, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: "Short ending.", State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
 		)
 		return err
 	}); err != nil {
@@ -322,7 +323,7 @@ func TestDraftUseOnTypedInputHoldsSendForWriteAheadAndKeepsFailureLine(t *testin
 	longDraft := strings.Repeat("stride ", 260)
 	if err := r.store.Update(t.Context(), r.game, func(tx ports.GameTx) error {
 		ids, err := tx.SaveText(
-			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: "I walk north.", State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
+			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: "I walk north.", State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
 		)
 		if err != nil {
 			return err
@@ -398,7 +399,7 @@ func TestDraftUseOnTypedInputAfterRestartRecordsLoadedEntries(t *testing.T) {
 	r := newMemRig(t, 4096, 4096)
 	if err := r.store.Update(t.Context(), r.game, func(tx ports.GameTx) error {
 		ids, err := tx.SaveText(
-			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: "I walk in.", State: story.SwipeState{CurrentRoomID: "ghost_room"}}},
+			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: "I walk in.", State: story.SwipeState{CurrentRoomID: "ghost_room"}}},
 		)
 		if err != nil {
 			return err
@@ -417,7 +418,7 @@ func TestDraftUseOnTypedInputAfterRestartRecordsLoadedEntries(t *testing.T) {
 	chats, _ := r.store.RewriteChats(t.Context(), r.game)
 	draftID := chats[inputMsg.ID].Requests[0].Drafts[0].ID
 
-	clk := memstore.NewClock(memstore.BaseTime())
+	clk := storetest.NewClock(storetest.BaseTime())
 	restartedSteps := jobsteps.New(r.store, func(settings.Connection) (ports.Model, error) { return r.model, nil }, clk, func(string) string { return "" }, nil)
 	restartedEng := jobs.New(jobspec.Deps{Store: restartedSteps.Store(), Model: restartedSteps.Model(), Clock: clk, StoryMemory: restartedSteps.StoryMemory()})
 	t.Cleanup(restartedEng.Close)

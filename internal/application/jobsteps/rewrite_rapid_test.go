@@ -10,6 +10,7 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobs"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
@@ -18,7 +19,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/gate"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type draftRef struct {
@@ -58,7 +59,7 @@ type swipeKey struct {
 }
 
 func newRewriteEnv(rt fataler) *rewriteEnv {
-	shipped := memstore.DefaultShipped()
+	shipped := storetest.DefaultShipped()
 	shipped.Worlds[0].Scenarios[0].StartingRoomID = "yard"
 	shipped.DefaultSettings.Connections = []settings.Connection{{
 		ID: "conn-main", Name: "Main", Provider: settings.ProviderMock, Model: "mock-1",
@@ -71,7 +72,7 @@ func newRewriteEnv(rt fataler) *rewriteEnv {
 		{Name: "quantifier", AgentType: "quantifier", Enabled: false},
 		{Name: "options", AgentType: "options", Enabled: false},
 	}
-	clock := memstore.NewClock(memstore.BaseTime())
+	clock := storetest.NewClock(storetest.BaseTime())
 	st, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock.Now})
 	if err != nil {
 		rt.Fatal(err)
@@ -79,7 +80,7 @@ func newRewriteEnv(rt fataler) *rewriteEnv {
 	ctx := context.Background()
 	gid, err := st.CreateGame(ctx, story.NewGame{
 		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "rw-g1", DisplayName: "RW G1",
-		Settings: memstore.SampleGameSettings(),
+		Settings: storetest.SampleGameSettings(),
 	})
 	if err != nil {
 		rt.Fatal(err)

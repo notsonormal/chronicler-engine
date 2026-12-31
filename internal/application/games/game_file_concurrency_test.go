@@ -9,6 +9,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobs"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
@@ -17,7 +18,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 var concurrencyTestPNG = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde")
@@ -59,7 +60,7 @@ func (r *gameLifeRecorder) snapshot() []string {
 
 func setupGameConcurrencyHarness(t *testing.T, imgReader *gatingStaticImageReader) (*games.Service, *jobs.Engine, *mock.Model) {
 	t.Helper()
-	store, err := memstore.Open(ports.Options{Shipped: memstore.SampleShipped(), Clock: fixedClock{}.Now})
+	store, err := memstore.Open(ports.Options{Shipped: storetest.SampleShipped(), Clock: fixedClock{}.Now})
 	if err != nil {
 		t.Fatal(err)
 	}

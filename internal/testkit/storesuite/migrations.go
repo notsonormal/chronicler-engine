@@ -10,7 +10,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 // txKeywordRe matches standalone SQLite transaction-control statements (BEGIN/COMMIT)
@@ -29,7 +29,7 @@ func migrationsGroup() group {
 	}
 }
 
-func testMigrationsContract(t *testing.T, design memstore.Design) {
+func testMigrationsContract(t *testing.T, design storetest.Design) {
 	if design.Migrations == nil {
 		t.Fatal("design.Migrations is nil")
 	}
@@ -60,7 +60,7 @@ func testMigrationsContract(t *testing.T, design memstore.Design) {
 	}
 }
 
-func testMigrationsStepAndResume(t *testing.T, design memstore.Design) {
+func testMigrationsStepAndResume(t *testing.T, design storetest.Design) {
 	if design.Migrations == nil || design.OpenSQLite == nil {
 		t.Fatal("design.Migrations or OpenSQLite is nil")
 	}
@@ -77,7 +77,7 @@ func testMigrationsStepAndResume(t *testing.T, design memstore.Design) {
 	}
 	for _, m := range migs {
 		tx, err := db.BeginTx(ctx, nil)
-		memstore.WantOK(t, fmt.Sprintf("begin migration %d", m.Version), err)
+		storetest.WantOK(t, fmt.Sprintf("begin migration %d", m.Version), err)
 		if _, err := tx.ExecContext(ctx, m.SQL); err != nil {
 			_ = tx.Rollback()
 			t.Fatalf("migration %d (%s) failed: %v", m.Version, m.Name, err)
@@ -86,7 +86,7 @@ func testMigrationsStepAndResume(t *testing.T, design memstore.Design) {
 			_ = tx.Rollback()
 			t.Fatalf("set user_version %d: %v", m.Version, err)
 		}
-		memstore.WantOK(t, fmt.Sprintf("commit migration %d", m.Version), tx.Commit())
+		storetest.WantOK(t, fmt.Sprintf("commit migration %d", m.Version), tx.Commit())
 		if got := queryUserVersion(t, db); got != m.Version {
 			t.Fatalf("user_version after migration %d = %d", m.Version, got)
 		}
@@ -99,14 +99,14 @@ func testMigrationsStepAndResume(t *testing.T, design memstore.Design) {
 	for i := range k {
 		m := migs[i]
 		_, err := rdb.ExecContext(ctx, m.SQL)
-		memstore.WantOK(t, fmt.Sprintf("partial migration %d", m.Version), err)
+		storetest.WantOK(t, fmt.Sprintf("partial migration %d", m.Version), err)
 		_, err = rdb.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", m.Version))
-		memstore.WantOK(t, "partial user_version", err)
+		storetest.WantOK(t, "partial user_version", err)
 	}
-	memstore.WantOK(t, "close partial db", rdb.Close())
+	storetest.WantOK(t, "close partial db", rdb.Close())
 
-	store, err := design.OpenSQLite(ctx, resumePath, ports.Options{Shipped: memstore.DefaultShipped()})
-	memstore.WantOK(t, "OpenSQLite resume", err)
+	store, err := design.OpenSQLite(ctx, resumePath, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "OpenSQLite resume", err)
 	t.Cleanup(func() { _ = store.Close() })
 	checkDB := openRawSQLite(t, resumePath)
 	if got := queryUserVersion(t, checkDB); got != len(migs) {
@@ -115,7 +115,7 @@ func testMigrationsStepAndResume(t *testing.T, design memstore.Design) {
 	assertIntegrityAndFK(t, checkDB, "after resume")
 }
 
-func testSchemaTooNew(t *testing.T, design memstore.Design) {
+func testSchemaTooNew(t *testing.T, design storetest.Design) {
 	if design.Migrations == nil || design.OpenSQLite == nil {
 		t.Fatal("design.Migrations or OpenSQLite is nil")
 	}
@@ -126,19 +126,19 @@ func testSchemaTooNew(t *testing.T, design memstore.Design) {
 	path := filepath.Join(t.TempDir(), "future.db")
 	db := openRawSQLite(t, path)
 	_, err := db.ExecContext(context.Background(), fmt.Sprintf("PRAGMA user_version = %d", n+1))
-	memstore.WantOK(t, "set future user_version", err)
-	memstore.WantOK(t, "close future db", db.Close())
+	storetest.WantOK(t, "set future user_version", err)
+	storetest.WantOK(t, "close future db", db.Close())
 
 	beforeHash := fileSHA256(t, path)
 	if sidecarExists(path) {
 		t.Fatal("sidecar file existed before OpenSQLite")
 	}
-	store, err := design.OpenSQLite(context.Background(), path, ports.Options{Shipped: memstore.DefaultShipped()})
+	store, err := design.OpenSQLite(context.Background(), path, ports.Options{Shipped: storetest.DefaultShipped()})
 	if store != nil {
 		_ = store.Close()
 		t.Fatal("OpenSQLite returned non-nil Store for newer schema")
 	}
-	memstore.WantErr(t, "OpenSQLite schema too new", err, ports.ErrSchemaTooNew)
+	storetest.WantErr(t, "OpenSQLite schema too new", err, ports.ErrSchemaTooNew)
 	if afterHash := fileSHA256(t, path); afterHash != beforeHash {
 		t.Fatalf("OpenSQLite modified future DB file bytes: %s -> %s", beforeHash, afterHash)
 	}
@@ -147,21 +147,21 @@ func testSchemaTooNew(t *testing.T, design memstore.Design) {
 	}
 }
 
-func testWALAndBadPaths(t *testing.T, design memstore.Design) {
+func testWALAndBadPaths(t *testing.T, design storetest.Design) {
 	if design.OpenSQLite == nil {
 		t.Fatal("design.OpenSQLite is nil")
 	}
 	ctx := context.Background()
 	for _, bad := range []string{"", ":memory:"} {
-		store, err := design.OpenSQLite(ctx, bad, ports.Options{Shipped: memstore.DefaultShipped()})
+		store, err := design.OpenSQLite(ctx, bad, ports.Options{Shipped: storetest.DefaultShipped()})
 		if store != nil {
 			_ = store.Close()
 		}
-		memstore.WantErr(t, fmt.Sprintf("OpenSQLite(%q)", bad), err, errtext.ErrInvalidInput)
+		storetest.WantErr(t, fmt.Sprintf("OpenSQLite(%q)", bad), err, errtext.ErrInvalidInput)
 	}
 	path := filepath.Join(t.TempDir(), "wal.db")
-	store, err := design.OpenSQLite(ctx, path, ports.Options{Shipped: memstore.DefaultShipped()})
-	memstore.WantOK(t, "OpenSQLite nil clock/callback", err)
+	store, err := design.OpenSQLite(ctx, path, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "OpenSQLite nil clock/callback", err)
 	t.Cleanup(func() { _ = store.Close() })
 
 	db := openRawSQLite(t, path)

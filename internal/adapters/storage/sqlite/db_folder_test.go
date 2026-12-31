@@ -9,13 +9,13 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/sqlite"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestOpenSQLiteCreatesTheMissingParentFolder(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "a", "b", "db.sqlite")
-	st, err := sqlite.OpenSQLite(t.Context(), path, ports.Options{Shipped: memstore.DefaultShipped()})
+	st, err := sqlite.OpenSQLite(t.Context(), path, ports.Options{Shipped: storetest.DefaultShipped()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestOpenSQLiteNamesTheFolderItCannotCreate(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(blocker, "db.sqlite")
-	_, err := sqlite.OpenSQLite(t.Context(), path, ports.Options{Shipped: memstore.DefaultShipped()})
+	_, err := sqlite.OpenSQLite(t.Context(), path, ports.Options{Shipped: storetest.DefaultShipped()})
 	if err == nil || !strings.Contains(err.Error(), "create the database folder") || !strings.Contains(err.Error(), blocker) {
 		t.Fatalf("error = %v, want the folder %q named", err, blocker)
 	}
@@ -44,7 +44,7 @@ func TestOpenReadOnlyCreatesNoFolder(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	dbPath := filepath.Join(root, "missing", "nested", "ro.db")
-	st, err := sqlite.OpenReadOnly(t.Context(), dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
+	st, err := sqlite.OpenReadOnly(t.Context(), dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
 	if st != nil {
 		_ = st.Close()
 		t.Fatal("OpenReadOnly succeeded for a missing file")

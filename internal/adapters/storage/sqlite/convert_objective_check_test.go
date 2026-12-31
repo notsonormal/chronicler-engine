@@ -17,7 +17,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func ageSchema(t *testing.T, raw *sql.DB, version int) {
@@ -94,17 +94,17 @@ func execAll(t *testing.T, raw *sql.DB, statements ...string) {
 	t.Helper()
 	for _, statement := range statements {
 		_, err := raw.ExecContext(t.Context(), statement)
-		memstore.WantOK(t, statement, err)
+		storetest.WantOK(t, statement, err)
 	}
 }
 
 func lines(t *testing.T, raw *sql.DB, query string, args ...any) []string {
 	t.Helper()
 	rows, err := raw.QueryContext(t.Context(), query, args...)
-	memstore.WantOK(t, query, err)
+	storetest.WantOK(t, query, err)
 	defer func() { _ = rows.Close() }()
 	cols, err := rows.Columns()
-	memstore.WantOK(t, "columns", err)
+	storetest.WantOK(t, "columns", err)
 	var out []string
 	for rows.Next() {
 		values := make([]any, len(cols))
@@ -112,14 +112,14 @@ func lines(t *testing.T, raw *sql.DB, query string, args ...any) []string {
 		for i := range values {
 			into[i] = &values[i]
 		}
-		memstore.WantOK(t, "scan", rows.Scan(into...))
+		storetest.WantOK(t, "scan", rows.Scan(into...))
 		parts := make([]string, len(cols))
 		for i, v := range values {
 			parts[i] = fmt.Sprintf("%s=%T:%q", cols[i], v, fmt.Sprint(v))
 		}
 		out = append(out, strings.Join(parts, " "))
 	}
-	memstore.WantOK(t, "rows", rows.Err())
+	storetest.WantOK(t, "rows", rows.Err())
 	return out
 }
 
@@ -151,7 +151,7 @@ func openVersionNine(t *testing.T, aged agedSettings) (*sql.DB, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "old.db")
 	raw, err := sql.Open("sqlite", path)
-	memstore.WantOK(t, "open raw", err)
+	storetest.WantOK(t, "open raw", err)
 	raw.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = raw.Close() })
 	for _, m := range sqlite.Migrations() {
@@ -161,15 +161,15 @@ func openVersionNine(t *testing.T, aged agedSettings) (*sql.DB, string) {
 	}
 	_, err = raw.ExecContext(t.Context(), `INSERT INTO settings(id,slot_narration,slot_quantifier,slot_impersonate,
 		slot_options,text_check_mode,ignored_words,agents) VALUES(1,'c','c','','','disabled','[]',?)`, aged.agents)
-	memstore.WantOK(t, "settings", err)
+	storetest.WantOK(t, "settings", err)
 	execAll(t, raw, `INSERT INTO connections VALUES('c',0,'c','c','mock','m','','',0,0,0,0,0,'','[]',0)`)
 	_, err = raw.ExecContext(t.Context(), `INSERT INTO mode_defaults VALUES('novel','sys-default','quant-default','imp-default','my-options')`)
-	memstore.WantOK(t, "mode default", err)
+	storetest.WantOK(t, "mode default", err)
 	_, err = raw.ExecContext(t.Context(), `INSERT INTO games(id,world_key,persona_key,name,display_name,created_at,updated_at,
 		narrator_mode,perspective,tense,preset_system,preset_quantifier,preset_impersonate,preset_options,options_always_on,authors_note)
 		VALUES(3,'alpha','hero-alpha','g','g','2026-01-02T03:04:05.000000000Z','2026-01-02T03:04:05.000000000Z','novel','third','past',
 		'sys-default','quant-default','imp-default','my-options',0,'')`)
-	memstore.WantOK(t, "game", err)
+	storetest.WantOK(t, "game", err)
 	execAll(t, raw, aged.presets...)
 	execAll(t, raw, "PRAGMA user_version = 9")
 	return raw, path
@@ -179,9 +179,9 @@ func openConverted(t *testing.T, path string) (ports.Store, string) {
 	t.Helper()
 	var logged bytes.Buffer
 	st, err := sqlite.OpenSQLite(t.Context(), path, ports.Options{
-		Shipped: memstore.DefaultShipped(), Log: slog.New(slog.NewTextHandler(&logged, nil)),
+		Shipped: storetest.DefaultShipped(), Log: slog.New(slog.NewTextHandler(&logged, nil)),
 	})
-	memstore.WantOK(t, "open the older database", err)
+	storetest.WantOK(t, "open the older database", err)
 	t.Cleanup(func() { _ = st.Close() })
 	return st, logged.String()
 }
@@ -230,11 +230,11 @@ func TestOpeningAnOlderDatabaseKeepsEveryPresetAndLLMMessage(t *testing.T) {
 	}
 
 	fresh := filepath.Join(t.TempDir(), "new.db")
-	newStore, err := sqlite.OpenSQLite(t.Context(), fresh, ports.Options{Shipped: memstore.DefaultShipped()})
-	memstore.WantOK(t, "open a new database", err)
-	memstore.WantOK(t, "close the new database", newStore.Close())
+	newStore, err := sqlite.OpenSQLite(t.Context(), fresh, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "open a new database", err)
+	storetest.WantOK(t, "close the new database", newStore.Close())
 	rawFresh, err := sql.Open("sqlite", fresh)
-	memstore.WantOK(t, "open raw", err)
+	storetest.WantOK(t, "open raw", err)
 	defer func() { _ = rawFresh.Close() }()
 	const schema = "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
 	if converted, made := lines(t, raw, schema), lines(t, rawFresh, schema); !slices.Equal(converted, made) {
@@ -242,11 +242,11 @@ func TestOpeningAnOlderDatabaseKeepsEveryPresetAndLLMMessage(t *testing.T) {
 	}
 
 	next, err := st.RecordCall(t.Context(), story.LLMMessage{Role: failure.ObjectiveCheck, Kind: story.CallObjectiveCheck})
-	memstore.WantOK(t, "record an Objective check call", err)
+	storetest.WantOK(t, "record an Objective check call", err)
 	if next <= 500 {
 		t.Errorf("next id = %d, want above 500, the highest the database gave out", next)
 	}
-	memstore.WantOK(t, "save an Objective check preset", st.SavePreset(t.Context(), preset.Preset{
+	storetest.WantOK(t, "save an Objective check preset", st.SavePreset(t.Context(), preset.Preset{
 		ID: "my-check", Name: "Check", Type: preset.ObjectiveCheck, AllowedModes: []world.NarratorMode{world.ModeNovel},
 	}))
 }
@@ -285,7 +285,7 @@ func TestOpeningAnOlderDatabaseSwitchesTheObjectiveCheckOn(t *testing.T) {
 				return
 			}
 			s, err := st.Settings(t.Context())
-			memstore.WantOK(t, "Settings", err)
+			storetest.WantOK(t, "Settings", err)
 			if !slices.Equal(s.Agents, tc.want) {
 				t.Errorf("agents = %+v, want %+v", s.Agents, tc.want)
 			}
@@ -296,7 +296,7 @@ func TestOpeningAnOlderDatabaseSwitchesTheObjectiveCheckOn(t *testing.T) {
 				t.Errorf("Mode defaults = %+v", got)
 			}
 			g, err := st.Game(t.Context(), 3)
-			memstore.WantOK(t, "Game", err)
+			storetest.WantOK(t, "Game", err)
 			if got := g.Settings.Presets; got.ObjectiveCheck != "objective_check_default" || got.Options != "my-options" {
 				t.Errorf("Game presets = %+v", got)
 			}
@@ -332,7 +332,7 @@ func TestAFailedWriteOfTheObjectiveCheckConversionLeavesTheOldVersion(t *testing
 			const schema = "SELECT type, name, sql FROM sqlite_master ORDER BY type, name"
 			before := lines(t, raw, schema)
 
-			_, err := sqlite.OpenSQLite(t.Context(), path, ports.Options{Shipped: memstore.DefaultShipped()})
+			_, err := sqlite.OpenSQLite(t.Context(), path, ports.Options{Shipped: storetest.DefaultShipped()})
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("open = %v, want an error with %q", err, c.want)
 			}

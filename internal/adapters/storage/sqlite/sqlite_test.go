@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/sqlite"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -17,12 +18,12 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/gate"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storesuite"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-func testDesign() memstore.Design {
-	return memstore.Design{
+func testDesign() storetest.Design {
+	return storetest.Design{
 		OpenSQLite: func(ctx context.Context, path string, opts ports.Options) (ports.Store, error) {
 			return sqlite.OpenSQLite(ctx, path, opts)
 		},
@@ -49,14 +50,14 @@ func TestSQLiteTargetedFixes(t *testing.T) {
 	t.Run("invalid_defaults_brand_new_leaves_no_files", func(t *testing.T) {
 		dir := t.TempDir()
 		dbPath := filepath.Join(dir, "fresh.db")
-		badShipped := memstore.DefaultShipped()
+		badShipped := storetest.DefaultShipped()
 		badShipped.DefaultSettings.Slots.Narration = "missing"
 		st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: badShipped})
 		if st != nil {
 			_ = st.Close()
 			t.Fatal("expected OpenSQLite to fail with invalid DefaultSettings")
 		}
-		memstore.WantErr(t, "invalid DefaultSettings", err, errtext.ErrInvalidInput)
+		storetest.WantErr(t, "invalid DefaultSettings", err, errtext.ErrInvalidInput)
 		for _, suffix := range []string{"", ".lock", "-wal", "-shm"} {
 			if _, statErr := os.Stat(dbPath + suffix); !os.IsNotExist(statErr) {
 				t.Fatalf("expected %s not to exist, stat err=%v", dbPath+suffix, statErr)
@@ -65,7 +66,7 @@ func TestSQLiteTargetedFixes(t *testing.T) {
 	})
 
 	t.Run("first_match_default_scenario_id", func(t *testing.T) {
-		shipped := memstore.DefaultShipped()
+		shipped := storetest.DefaultShipped()
 		w := shipped.Worlds[0]
 		w.Key = "dup-scn"
 		w.DefaultScenarioID = "same"
@@ -76,15 +77,15 @@ func TestSQLiteTargetedFixes(t *testing.T) {
 		}
 		shipped.Worlds = append(shipped.Worlds, w)
 		st, err := sqlite.OpenSQLite(ctx, filepath.Join(t.TempDir(), "dup.db"), ports.Options{Shipped: shipped})
-		memstore.WantOK(t, "OpenSQLite", err)
+		storetest.WantOK(t, "OpenSQLite", err)
 		t.Cleanup(func() { _ = st.Close() })
 
 		gid, err := st.CreateGame(ctx, story.NewGame{
-			WorldKey: "dup-scn", PersonaKey: "traveler-free", Name: "g1", DisplayName: "G1", Settings: memstore.SampleGameSettings(),
+			WorldKey: "dup-scn", PersonaKey: "traveler-free", Name: "g1", DisplayName: "G1", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 		story, err := st.Story(ctx, gid)
-		memstore.WantOK(t, "Story", err)
+		storetest.WantOK(t, "Story", err)
 		if story[0].ActiveSwipeIndex != 0 {
 			t.Fatalf("ActiveSwipeIndex = %d, want 0 (first match)", story[0].ActiveSwipeIndex)
 		}
@@ -92,16 +93,16 @@ func TestSQLiteTargetedFixes(t *testing.T) {
 
 	t.Run("card_change_and_message_kind_constraints", func(t *testing.T) {
 		dbPath := filepath.Join(t.TempDir(), "checks.db")
-		st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-		memstore.WantOK(t, "OpenSQLite", err)
+		st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+		storetest.WantOK(t, "OpenSQLite", err)
 		t.Cleanup(func() { _ = st.Close() })
 
 		gid, err := st.CreateGame(ctx, story.NewGame{
-			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1", Settings: memstore.SampleGameSettings(),
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 		msgs, err := st.Story(ctx, gid)
-		memstore.WantOK(t, "Story", err)
+		storetest.WantOK(t, "Story", err)
 		msgID := msgs[0].ID
 
 		badChanges := []story.NewCardChange{
@@ -115,7 +116,7 @@ func TestSQLiteTargetedFixes(t *testing.T) {
 			{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, PartnerKind: story.CardPersona},
 		}
 		for _, bc := range badChanges {
-			memstore.WantErr(t, "bad SaveCardChanges", st.Update(ctx, gid, func(tx ports.GameTx) error {
+			storetest.WantErr(t, "bad SaveCardChanges", st.Update(ctx, gid, func(tx ports.GameTx) error {
 				_, e := tx.SaveCardChanges(msgID, 0, []story.NewCardChange{bc})
 				return e
 			}), errtext.ErrInvalidInput)
@@ -128,13 +129,13 @@ func TestSQLiteTargetedFixes(t *testing.T) {
 			{TargetKind: story.CardPersona, Field: story.FieldSecrets, UseWorld: true, NewText: "x"},
 		}
 		for _, bp := range badPlayers {
-			memstore.WantErr(t, "bad SavePlayerChanges", st.Update(ctx, gid, func(tx ports.GameTx) error {
+			storetest.WantErr(t, "bad SavePlayerChanges", st.Update(ctx, gid, func(tx ports.GameTx) error {
 				return tx.SavePlayerChanges(bp)
 			}), errtext.ErrInvalidInput)
 		}
 
 		raw, err := sql.Open("sqlite", dbPath)
-		memstore.WantOK(t, "open raw sqlite", err)
+		storetest.WantOK(t, "open raw sqlite", err)
 		t.Cleanup(func() { _ = raw.Close() })
 
 		if _, err := raw.ExecContext(ctx, `INSERT INTO card_changes(game_id,owning_message_id,owning_swipe_index,origin,source_message_id,target_kind,target_id,target_name,field,partner_kind,partner_id,partner_name,replaced_text,new_text,undone,created_at)
@@ -160,50 +161,50 @@ VALUES(?, 'character', 'a', 'role', '', '', 0, '', '', '2026-01-01T00:00:00.0000
 
 	t.Run("non_nil_collections_and_opening_dock_nil", func(t *testing.T) {
 		dbPath := filepath.Join(t.TempDir(), "norm.db")
-		st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-		memstore.WantOK(t, "OpenSQLite", err)
+		st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+		storetest.WantOK(t, "OpenSQLite", err)
 		t.Cleanup(func() { _ = st.Close() })
 
-		memstore.WantOK(t, "CreateWorld empty", st.CreateWorld(ctx, world.WorldMeta{Key: "empty", Name: "Empty"}))
+		storetest.WantOK(t, "CreateWorld empty", st.CreateWorld(ctx, world.WorldMeta{Key: "empty", Name: "Empty"}))
 		w, err := st.World(ctx, "empty")
-		memstore.WantOK(t, "World empty", err)
+		storetest.WantOK(t, "World empty", err)
 		if w.Scenarios == nil || w.Map.Regions == nil ||
 			w.Triggers == nil || w.Lorebook.CharacterModes == nil || w.Lorebook.Entries == nil || w.Objectives == nil {
 			t.Fatalf("empty World has nil collection: %#v", w)
 		}
 
-		memstore.WantOK(t, "SaveCharacter empty", st.SaveCharacter(ctx, world.Character{WorldKey: "empty", ID: "c1"}))
+		storetest.WantOK(t, "SaveCharacter empty", st.SaveCharacter(ctx, world.Character{WorldKey: "empty", ID: "c1"}))
 		ch, err := st.Character(ctx, "empty", "c1")
-		memstore.WantOK(t, "Character empty", err)
+		storetest.WantOK(t, "Character empty", err)
 		if ch.Inventory == nil || ch.Relationships == nil {
 			t.Fatalf("empty Character has nil collection: %#v", ch)
 		}
 
 		gid, err := st.CreateGame(ctx, story.NewGame{
-			WorldKey: "empty", PersonaKey: "traveler-free", Name: "g-norm", DisplayName: "Norm", Settings: memstore.SampleGameSettings(),
+			WorldKey: "empty", PersonaKey: "traveler-free", Name: "g-norm", DisplayName: "Norm", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 		d, err := st.Dock(ctx, gid)
-		memstore.WantOK(t, "opening Dock", err)
+		storetest.WantOK(t, "opening Dock", err)
 		if d.Offered != nil {
 			t.Fatalf("opening Dock.Offered = %#v, want nil", d.Offered)
 		}
-		memstore.WantOK(t, "SetDock empty slice", st.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "SetDock empty slice", st.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.SetDock(story.Dock{Offered: []string{}})
 		}))
 		d, err = st.Dock(ctx, gid)
-		memstore.WantOK(t, "saved empty Dock", err)
+		storetest.WantOK(t, "saved empty Dock", err)
 		if d.Offered == nil || len(d.Offered) != 0 {
 			t.Fatalf("saved empty Dock.Offered = %#v, want non-nil empty slice", d.Offered)
 		}
 
 		raw, err := sql.Open("sqlite", dbPath)
-		memstore.WantOK(t, "open raw sqlite", err)
+		storetest.WantOK(t, "open raw sqlite", err)
 		t.Cleanup(func() { _ = raw.Close() })
 		_, err = raw.ExecContext(ctx, "DELETE FROM active_game")
-		memstore.WantOK(t, "delete active_game", err)
+		storetest.WantOK(t, "delete active_game", err)
 		page, err := st.ListSavedGames(ctx, nil, 1, 10)
-		memstore.WantOK(t, "ListSavedGames no active game", err)
+		storetest.WantOK(t, "ListSavedGames no active game", err)
 		if page.Total != 1 || len(page.Items) != 1 || page.Items[0].ID != gid {
 			t.Fatalf("ListSavedGames without active game = %+v, want [%d]", page, gid)
 		}
@@ -212,53 +213,53 @@ VALUES(?, 'character', 'a', 'role', '', '', 0, '', '', '2026-01-01T00:00:00.0000
 	t.Run("uncheckpointed_wal_too_new_refused_read_only", func(t *testing.T) {
 		dbPath := filepath.Join(t.TempDir(), "wal-too-new.db")
 		writer, err := sql.Open("sqlite", dbPath)
-		memstore.WantOK(t, "open wal writer", err)
+		storetest.WantOK(t, "open wal writer", err)
 		writer.SetMaxOpenConns(1)
 		t.Cleanup(func() { _ = writer.Close() })
 		var mode string
-		memstore.WantOK(t, "enable wal", writer.QueryRowContext(ctx, "PRAGMA journal_mode=wal").Scan(&mode))
+		storetest.WantOK(t, "enable wal", writer.QueryRowContext(ctx, "PRAGMA journal_mode=wal").Scan(&mode))
 		_, err = writer.ExecContext(ctx, "PRAGMA wal_autocheckpoint=0; CREATE TABLE t(x INTEGER); INSERT INTO t VALUES(1); PRAGMA user_version=1;")
-		memstore.WantOK(t, "seed v1", err)
-		memstore.WantOK(t, "checkpoint v1", func() error { _, e := writer.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); return e }())
+		storetest.WantOK(t, "seed v1", err)
+		storetest.WantOK(t, "checkpoint v1", func() error { _, e := writer.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); return e }())
 
 		reader, err := sql.Open("sqlite", dbPath)
-		memstore.WantOK(t, "open wal reader", err)
+		storetest.WantOK(t, "open wal reader", err)
 		reader.SetMaxOpenConns(1)
 		t.Cleanup(func() { _ = reader.Close() })
 		rtx, err := reader.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-		memstore.WantOK(t, "begin reader tx", err)
+		storetest.WantOK(t, "begin reader tx", err)
 		defer func() { _ = rtx.Rollback() }()
 		var x int
-		memstore.WantOK(t, "pin snapshot", rtx.QueryRowContext(ctx, "SELECT x FROM t").Scan(&x))
+		storetest.WantOK(t, "pin snapshot", rtx.QueryRowContext(ctx, "SELECT x FROM t").Scan(&x))
 
 		_, err = writer.ExecContext(ctx, "PRAGMA user_version=999")
-		memstore.WantOK(t, "bump user_version in wal", err)
-		memstore.WantOK(t, "close writer", writer.Close())
+		storetest.WantOK(t, "bump user_version in wal", err)
+		storetest.WantOK(t, "close writer", writer.Close())
 
 		walInfo, err := os.Stat(dbPath + "-wal")
-		memstore.WantOK(t, "stat wal", err)
+		storetest.WantOK(t, "stat wal", err)
 		if walInfo.Size() == 0 {
 			t.Fatal("expected non-empty -wal file")
 		}
 		hdr, err := os.ReadFile(dbPath)
-		memstore.WantOK(t, "read db header", err)
+		storetest.WantOK(t, "read db header", err)
 		if got := binary.BigEndian.Uint32(hdr[60:64]); got != 1 {
 			t.Fatalf("expected main db header user_version=1, got %d", got)
 		}
 		dbBefore, err := os.Stat(dbPath)
-		memstore.WantOK(t, "stat db before", err)
+		storetest.WantOK(t, "stat db before", err)
 
-		st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
+		st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
 		if st != nil {
 			_ = st.Close()
 			t.Fatal("expected OpenSQLite to refuse too-new WAL database")
 		}
-		memstore.WantErr(t, "OpenSQLite too-new WAL", err, ports.ErrSchemaTooNew)
+		storetest.WantErr(t, "OpenSQLite too-new WAL", err, ports.ErrSchemaTooNew)
 
 		dbAfter, err := os.Stat(dbPath)
-		memstore.WantOK(t, "stat db after", err)
+		storetest.WantOK(t, "stat db after", err)
 		walAfter, err := os.Stat(dbPath + "-wal")
-		memstore.WantOK(t, "stat wal after", err)
+		storetest.WantOK(t, "stat wal after", err)
 		if dbAfter.Size() != dbBefore.Size() || !dbAfter.ModTime().Equal(dbBefore.ModTime()) {
 			t.Fatalf("main db changed: before=(%d,%v) after=(%d,%v)", dbBefore.Size(), dbBefore.ModTime(), dbAfter.Size(), dbAfter.ModTime())
 		}
@@ -272,29 +273,29 @@ func TestLoadShippedOpensBothStores(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	shipped, err := datafiles.LoadShipped(os.DirFS("../../../../data"))
-	memstore.WantOK(t, "LoadShipped", err)
+	storetest.WantOK(t, "LoadShipped", err)
 
 	sqlStore, err := sqlite.OpenSQLite(ctx, filepath.Join(t.TempDir(), "shipped.db"), ports.Options{Shipped: shipped})
-	memstore.WantOK(t, "OpenSQLite", err)
+	storetest.WantOK(t, "OpenSQLite", err)
 	t.Cleanup(func() { _ = sqlStore.Close() })
 
 	memStore, err := memstore.Open(ports.Options{Shipped: shipped})
-	memstore.WantOK(t, "memstore.Open", err)
+	storetest.WantOK(t, "memstore.Open", err)
 	t.Cleanup(func() { _ = memStore.Close() })
 
 	for name, st := range map[string]ports.Store{"sqlite": sqlStore, "memstore": memStore} {
 		worlds, err := st.Worlds(ctx)
-		memstore.WantOK(t, name+" Worlds", err)
+		storetest.WantOK(t, name+" Worlds", err)
 		if len(worlds) != len(shipped.Worlds) {
 			t.Fatalf("%s Worlds = %d, want %d", name, len(worlds), len(shipped.Worlds))
 		}
 		presets, err := st.Presets(ctx)
-		memstore.WantOK(t, name+" Presets", err)
+		storetest.WantOK(t, name+" Presets", err)
 		if len(presets) != len(shipped.Presets) {
 			t.Fatalf("%s Presets = %d, want %d", name, len(presets), len(shipped.Presets))
 		}
 		personas, err := st.Personas(ctx)
-		memstore.WantOK(t, name+" Personas", err)
+		storetest.WantOK(t, name+" Personas", err)
 		if len(personas) != len(shipped.Personas) {
 			t.Fatalf("%s Personas = %d, want %d", name, len(personas), len(shipped.Personas))
 		}
@@ -305,33 +306,33 @@ func TestAGameThatNamesDeletedPresetsIsReadAndReset(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "legacy.db")
-	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-	memstore.WantOK(t, "OpenSQLite", err)
+	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "OpenSQLite", err)
 	t.Cleanup(func() { _ = st.Close() })
 
-	gs := memstore.SampleGameSettings()
+	gs := storetest.SampleGameSettings()
 	gid, err := st.CreateGame(ctx, story.NewGame{
 		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-legacy", DisplayName: "Legacy Run", Settings: gs,
 	})
-	memstore.WantOK(t, "CreateGame", err)
+	storetest.WantOK(t, "CreateGame", err)
 
 	raw, err := sql.Open("sqlite", dbPath)
-	memstore.WantOK(t, "open raw sqlite", err)
+	storetest.WantOK(t, "open raw sqlite", err)
 	t.Cleanup(func() { _ = raw.Close() })
 	_, err = raw.ExecContext(ctx, "UPDATE games SET preset_system='deleted_preset', preset_impersonate='deleted_imp' WHERE id=?", gid)
-	memstore.WantOK(t, "inject dangling preset ids", err)
+	storetest.WantOK(t, "inject dangling preset ids", err)
 
 	rec, err := st.GameRecords(ctx, gid)
-	memstore.WantOK(t, "GameRecords", err)
+	storetest.WantOK(t, "GameRecords", err)
 	if len(rec.Presets) != 3 || rec.Presets[0].Type != preset.Quantifier || rec.Presets[1].Type != preset.ObjectiveCheck ||
 		rec.Presets[2].Type != preset.Options {
 		t.Fatalf("Presets = %+v, want the three that still exist", rec.Presets)
 	}
 
 	newID, err := st.ResetGame(ctx, gid, "g-legacy-reset")
-	memstore.WantOK(t, "ResetGame", err)
+	storetest.WantOK(t, "ResetGame", err)
 	resetGame, err := st.Game(ctx, newID)
-	memstore.WantOK(t, "Game after Reset", err)
+	storetest.WantOK(t, "Game after Reset", err)
 	if resetGame.Settings.Presets.System != "deleted_preset" || resetGame.Settings.Presets.Impersonate != "deleted_imp" {
 		t.Fatalf("reset lost legacy presets: %+v", resetGame.Settings.Presets)
 	}
@@ -342,7 +343,7 @@ func TestMigration12AddsSwipeStartPremiseAndPersistsWorldAndSwipe(t *testing.T) 
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "v11.db")
 	raw, err := sql.Open("sqlite", dbPath)
-	memstore.WantOK(t, "open raw v11", err)
+	storetest.WantOK(t, "open raw v11", err)
 	raw.SetMaxOpenConns(1)
 	for _, m := range sqlite.Migrations() {
 		if m.Version <= 11 {
@@ -375,14 +376,14 @@ func TestMigration12AddsSwipeStartPremiseAndPersistsWorldAndSwipe(t *testing.T) 
 		VALUES(1,0,'Old opening.',1,0,0,'','','','','','{"current_room_id":"start","added_rooms":{},"characters_present":[],"encounters":{},"fired_triggers":[],"loaded_entries":{"characters":{},"lore":{}},"objectives":{}}')`); err != nil {
 		t.Fatal(err)
 	}
-	memstore.WantOK(t, "close raw v11", raw.Close())
+	storetest.WantOK(t, "close raw v11", raw.Close())
 
-	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-	memstore.WantOK(t, "OpenSQLite migrates v11 to v12", err)
+	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "OpenSQLite migrates v11 to v12", err)
 	t.Cleanup(func() { _ = st.Close() })
 
 	oldMsgs, err := st.Story(ctx, 1)
-	memstore.WantOK(t, "Story old migrated game", err)
+	storetest.WantOK(t, "Story old migrated game", err)
 	if oldMsgs[0].Swipes[0].StartPremise != "" {
 		t.Fatalf("migrated swipe StartPremise = %q, want empty", oldMsgs[0].Swipes[0].StartPremise)
 	}
@@ -396,21 +397,21 @@ func TestMigration12AddsSwipeStartPremiseAndPersistsWorldAndSwipe(t *testing.T) 
 			StartPremise: "{{user}} arrived alone.", Characters: []ident.CharacterID{},
 		}},
 	}
-	memstore.WantOK(t, "CreateWorld", st.CreateWorld(ctx, wMeta))
-	memstore.WantOK(t, "SavePersona", st.SavePersona(ctx, world.Persona{Key: "p_prem", WorldKey: "prem_world", CardSheet: world.CardSheet{Name: "Julian"}}))
+	storetest.WantOK(t, "CreateWorld", st.CreateWorld(ctx, wMeta))
+	storetest.WantOK(t, "SavePersona", st.SavePersona(ctx, world.Persona{Key: "p_prem", WorldKey: "prem_world", CardSheet: world.CardSheet{Name: "Julian"}}))
 
 	gid, err := st.CreateGame(ctx, story.NewGame{
-		WorldKey: "prem_world", PersonaKey: "p_prem", Name: "g-prem", DisplayName: "Prem", Settings: memstore.SampleGameSettings(),
+		WorldKey: "prem_world", PersonaKey: "p_prem", Name: "g-prem", DisplayName: "Prem", Settings: storetest.SampleGameSettings(),
 	})
-	memstore.WantOK(t, "CreateGame", err)
+	storetest.WantOK(t, "CreateGame", err)
 
 	gotW, err := st.World(ctx, "prem_world")
-	memstore.WantOK(t, "World", err)
+	storetest.WantOK(t, "World", err)
 	if gotW.Scenarios[0].StartPremise != "{{user}} arrived alone." {
 		t.Fatalf("World Scenario StartPremise = %q", gotW.Scenarios[0].StartPremise)
 	}
 	gotMsgs, err := st.Story(ctx, gid)
-	memstore.WantOK(t, "Story new game", err)
+	storetest.WantOK(t, "Story new game", err)
 	if gotMsgs[0].Swipes[0].StartPremise != "Julian arrived alone." {
 		t.Fatalf("Swipe StartPremise = %q, want rendered premise", gotMsgs[0].Swipes[0].StartPremise)
 	}
@@ -421,7 +422,7 @@ func TestMigration14AddsAllowRoomChangeDefaultingOff(t *testing.T) {
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "v13.db")
 	raw, err := sql.Open("sqlite", dbPath)
-	memstore.WantOK(t, "open raw v13", err)
+	storetest.WantOK(t, "open raw v13", err)
 	raw.SetMaxOpenConns(1)
 	for _, m := range sqlite.Migrations() {
 		if m.Version <= 13 {
@@ -447,14 +448,14 @@ func TestMigration14AddsAllowRoomChangeDefaultingOff(t *testing.T) {
 		VALUES(1,'old_world','p1','g1','Old Game','2026-01-01T00:00:00.000000000Z','2026-01-01T00:00:00.000000000Z','novel','third','past','sys','quant','obj','imp','opt',0,'')`); err != nil {
 		t.Fatal(err)
 	}
-	memstore.WantOK(t, "close raw v13", raw.Close())
+	storetest.WantOK(t, "close raw v13", raw.Close())
 
-	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-	memstore.WantOK(t, "OpenSQLite migrates v13 to v14", err)
+	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "OpenSQLite migrates v13 to v14", err)
 	t.Cleanup(func() { _ = st.Close() })
 
 	rawCheck, err := sql.Open("sqlite", dbPath)
-	memstore.WantOK(t, "open migrated raw", err)
+	storetest.WantOK(t, "open migrated raw", err)
 	defer func() { _ = rawCheck.Close() }()
 	var stored int
 	if err := rawCheck.QueryRowContext(ctx, "SELECT allow_room_change FROM games WHERE id = 1").Scan(&stored); err != nil {
@@ -465,12 +466,12 @@ func TestMigration14AddsAllowRoomChangeDefaultingOff(t *testing.T) {
 	}
 
 	g, err := st.Game(ctx, 1)
-	memstore.WantOK(t, "Game after migration", err)
+	storetest.WantOK(t, "Game after migration", err)
 	if g.Settings.AllowRoomChange {
 		t.Fatal("migrated Game has AllowRoomChange on")
 	}
 	g.Settings.AllowRoomChange = true
-	memstore.WantOK(t, "UpdateGameSettings on", st.Update(ctx, 1, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "UpdateGameSettings on", st.Update(ctx, 1, func(tx ports.GameTx) error {
 		return tx.UpdateGameSettings(g.DisplayName, g.Settings)
 	}))
 	if err := rawCheck.QueryRowContext(ctx, "SELECT allow_room_change FROM games WHERE id = 1").Scan(&stored); err != nil {
@@ -480,7 +481,7 @@ func TestMigration14AddsAllowRoomChangeDefaultingOff(t *testing.T) {
 		t.Fatalf("saved allow_room_change = %d, want 1", stored)
 	}
 	g, err = st.Game(ctx, 1)
-	memstore.WantOK(t, "Game after save", err)
+	storetest.WantOK(t, "Game after save", err)
 	if !g.Settings.AllowRoomChange {
 		t.Fatal("saved Game lost AllowRoomChange")
 	}

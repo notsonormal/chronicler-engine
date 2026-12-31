@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobs"
@@ -28,7 +29,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type triggerObs struct {
@@ -66,7 +67,7 @@ type triggerRigOpt func(*ports.Shipped)
 
 func newTriggerRig(t *testing.T, triggers []world.Trigger, opts ...triggerRigOpt) *triggerRig {
 	t.Helper()
-	data := memstore.DefaultShipped()
+	data := storetest.DefaultShipped()
 	data.Worlds[0].Map.Regions[0].Rooms = append(data.Worlds[0].Map.Regions[0].Rooms, world.Room{
 		ID: "estate", Name: "Blackwood Estate", Description: "A stone estate.",
 	})
@@ -169,7 +170,7 @@ func TestTriggerFiresInActionJobLoadsLoreAndFailedEventKeepsTriggerUnfired(t *te
 	rig.done()
 
 	msgs, err := rig.store.Story(ctx, rig.game)
-	memstore.WantOK(t, "Story", err)
+	storetest.WantOK(t, "Story", err)
 	if len(msgs) != 3 || msgs[2].Kind != story.MessageNarration {
 		t.Fatalf("expected [opening, input, narration], got %d msgs (last %v)", len(msgs), msgs[len(msgs)-1].Kind)
 	}
@@ -181,9 +182,9 @@ func TestTriggerFiresInActionJobLoadsLoreAndFailedEventKeepsTriggerUnfired(t *te
 		t.Fatalf("failed event marked one-shot trigger fired: %v", mainState.FiredTriggers)
 	}
 	dbg, err := rig.reader.DebugState(ctx, rig.game)
-	memstore.WantOK(t, "DebugState", err)
+	storetest.WantOK(t, "DebugState", err)
 	rawHeld, err := json.Marshal(dbg.HeldByRepeatingTriggers)
-	memstore.WantOK(t, "Marshal held", err)
+	storetest.WantOK(t, "Marshal held", err)
 	if string(rawHeld) != `[{"lore":"bell_lore"}]` {
 		t.Fatalf("HeldByRepeatingTriggers JSON = %s, want [{\"lore\":\"bell_lore\"}]", rawHeld)
 	}
@@ -205,7 +206,7 @@ func TestTriggerFiresInActionJobLoadsLoreAndFailedEventKeepsTriggerUnfired(t *te
 		t.Fatalf("retrigger prompt missing loaded lore or rendered {{user}}")
 	}
 	msgs, err = rig.store.Story(ctx, rig.game)
-	memstore.WantOK(t, "Story after retrigger", err)
+	storetest.WantOK(t, "Story after retrigger", err)
 	if len(msgs) != 4 || msgs[3].Kind != story.MessageEventNarration {
 		t.Fatalf("expected 4 msgs ending in event_narration, got %d (%v)", len(msgs), msgs[len(msgs)-1].Kind)
 	}
@@ -233,7 +234,7 @@ func TestTriggerRuleCheckLeavesRoleTriggerHealthUntouchedWhenNoEventRuns(t *test
 	rig.done()
 
 	newest, err := rig.store.NewestPerRole(ctx)
-	memstore.WantOK(t, "NewestPerRole", err)
+	storetest.WantOK(t, "NewestPerRole", err)
 	if _, hasTrigger := newest[failure.Trigger]; hasTrigger {
 		t.Fatalf("rule check recorded a RoleTrigger call when no event ran: %+v", newest[failure.Trigger])
 	}
@@ -248,7 +249,7 @@ func TestChangeRoomRunsNoModelCallAndCarriesIntoRetryQuantifier(t *testing.T) {
 		Narration: &world.TriggerNarration{Name: "Estate", Direction: "Should not fire on manual room change."},
 	}})
 	msgs, err := rig.store.Story(ctx, rig.game)
-	memstore.WantOK(t, "Story", err)
+	storetest.WantOK(t, "Story", err)
 	openID := msgs[0].ID
 
 	if rep := rig.engine.ChangeRoom(ctx, rig.ref(), openID, rules.RoomChoice{ExistingRoomID: "estate"}); rep.Refusal != nil {
@@ -309,9 +310,9 @@ func TestHistoryCutReanchorsTriggeredAndObjectiveEntriesAndClearsCutFloors(t *te
 	seedCutHistory := func(t *testing.T, ctx context.Context, rig *triggerRig) ident.MessageID {
 		t.Helper()
 		msgs, err := rig.store.Story(ctx, rig.game)
-		memstore.WantOK(t, "Story", err)
+		storetest.WantOK(t, "Story", err)
 		openID := msgs[0].ID
-		memstore.WantOK(t, "seed history", rig.store.Update(ctx, rig.game, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "seed history", rig.store.Update(ctx, rig.game, func(tx ports.GameTx) error {
 			st := story.CloneSwipeState(msgs[0].Swipes[0].State)
 			st.LoadedEntries.Lore["bell_lore"] = openID
 			st.LoadedEntries.Lore["key_lore"] = openID
@@ -340,7 +341,7 @@ func TestHistoryCutReanchorsTriggeredAndObjectiveEntriesAndClearsCutFloors(t *te
 		rig.done()
 
 		msgs, err := rig.store.Story(ctx, rig.game)
-		memstore.WantOK(t, "Story after cut", err)
+		storetest.WantOK(t, "Story after cut", err)
 		last := msgs[len(msgs)-1]
 		st := last.Swipes[0].State
 		if got, ok := st.LoadedEntries.Get(world.LoreEntryKey("bell_lore")); !ok || got != last.ID || got <= openID {

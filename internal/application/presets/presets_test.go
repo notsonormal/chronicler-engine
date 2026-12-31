@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/presets"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -15,14 +16,14 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func openTestService(t *testing.T) (*presets.Service, ports.Store, *atomic.Int64) {
 	t.Helper()
 	var commits atomic.Int64
 	st, err := memstore.Open(ports.Options{
-		Shipped:  memstore.DefaultShipped(),
+		Shipped:  storetest.DefaultShipped(),
 		OnCommit: func() { commits.Add(1) },
 	})
 	if err != nil {
@@ -162,7 +163,7 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	gs := memstore.SampleGameSettings()
+	gs := storetest.SampleGameSettings()
 	gs.NarratorMode = world.ModeInteractiveFiction
 	gs.Presets.System = ifOnly.ID
 	g1, err := st.CreateGame(ctx, story.NewGame{WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1", Settings: gs})

@@ -8,7 +8,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/sqlite"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestMigration17AddsPlayerChangesAndCardChangeUndone(t *testing.T) {
@@ -16,7 +16,7 @@ func TestMigration17AddsPlayerChangesAndCardChangeUndone(t *testing.T) {
 	ctx := t.Context()
 	dbPath := filepath.Join(t.TempDir(), "v16.db")
 	raw, err := sql.Open("sqlite", dbPath)
-	memstore.WantOK(t, "open raw v16", err)
+	storetest.WantOK(t, "open raw v16", err)
 	raw.SetMaxOpenConns(1)
 	for _, m := range sqlite.Migrations() {
 		if m.Version <= 16 {
@@ -45,25 +45,25 @@ func TestMigration17AddsPlayerChangesAndCardChangeUndone(t *testing.T) {
 		`INSERT INTO card_changes(id,game_id,owning_message_id,owning_swipe_index,origin,source_message_id,target_kind,target_id,target_name,field,partner_kind,partner_id,partner_name,replaced_text,new_text,created_at)
 			VALUES(8,1,NULL,NULL,'player',0,'persona','','P','secrets','','','','','legacy','2026-01-01T00:00:02.000000000Z')`,
 	)
-	memstore.WantOK(t, "close raw v16", raw.Close())
+	storetest.WantOK(t, "close raw v16", raw.Close())
 
-	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-	memstore.WantOK(t, "OpenSQLite migrates v16 to v17", err)
+	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "OpenSQLite migrates v16 to v17", err)
 	t.Cleanup(func() { _ = st.Close() })
 
 	ccs, err := st.CardChanges(ctx, 1)
-	memstore.WantOK(t, "CardChanges after migration", err)
+	storetest.WantOK(t, "CardChanges after migration", err)
 	if len(ccs) != 1 || ccs[0].ID != 7 || ccs[0].Undone || ccs[0].NewText != "new" {
 		t.Fatalf("migrated CardChanges = %+v, want [ID=7 Undone=false]", ccs)
 	}
 
 	pcs, err := st.PlayerChanges(ctx, 1)
-	memstore.WantOK(t, "PlayerChanges after migration", err)
+	storetest.WantOK(t, "PlayerChanges after migration", err)
 	if len(pcs) != 0 {
 		t.Fatalf("migrated PlayerChanges = %+v, want empty", pcs)
 	}
 
-	memstore.WantOK(t, "write after migration 17", st.Update(ctx, 1, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "write after migration 17", st.Update(ctx, 1, func(tx ports.GameTx) error {
 		if e := tx.SetCardChangeUndone(7, true); e != nil {
 			return e
 		}

@@ -17,6 +17,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
@@ -27,7 +28,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/gate"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/tlc"
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
 )

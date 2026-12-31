@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
@@ -18,7 +19,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSiblings(t *testing.T) {
@@ -35,7 +36,7 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			shipped := memstore.SampleShipped()
+			shipped := storetest.SampleShipped()
 			shipped.Characters = append(shipped.Characters,
 				world.Character{
 					WorldKey:  "tower",
@@ -44,21 +45,21 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 				},
 			)
 			store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
-			memstore.WantOK(t, "Open", err)
+			storetest.WantOK(t, "Open", err)
 			id, err := games.New(store, clock{}, nil, nil).Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
-			memstore.WantOK(t, "Create", err)
+			storetest.WantOK(t, "Create", err)
 
 			// Use a tight MaxHistoryTokens so Messages 1-2 leave History space and PartMemoryEntry
 			// is rendered in Story memory.
 			cfg, err := store.Settings(ctx)
-			memstore.WantOK(t, "Settings", err)
+			storetest.WantOK(t, "Settings", err)
 			cfg.Connections[0].MaxContextTokens = 4096
 			cfg.Connections[0].MaxHistoryTokens = 550
 			cfg.Connections[0].MaxOutputTokens = 200
-			memstore.WantOK(t, "SaveSettings", store.SaveSettings(ctx, cfg))
+			storetest.WantOK(t, "SaveSettings", store.SaveSettings(ctx, cfg))
 
 			var msg3ID ident.MessageID
-			memstore.WantOK(t, "seed story", store.Update(ctx, id, func(tx ports.GameTx) error {
+			storetest.WantOK(t, "seed story", store.Update(ctx, id, func(tx ports.GameTx) error {
 				g, err := tx.Game()
 				if err != nil {
 					return err
@@ -127,8 +128,8 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 				PromptParts:       spans,
 				SingleUserMessage: tc.singleUserMessage,
 			})
-			memstore.WantOK(t, "RecordCall", err)
-			memstore.WantOK(t, "link swipe", store.Update(ctx, id, func(tx ports.GameTx) error {
+			storetest.WantOK(t, "RecordCall", err)
+			storetest.WantOK(t, "link swipe", store.Update(ctx, id, func(tx ports.GameTx) error {
 				_, err := tx.SaveText(story.NewMessage{
 					Kind: story.MessageNarration,
 					Swipe: story.NewSwipe{
@@ -141,12 +142,12 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 			}))
 
 			// "able" sorts before "ann", shifting <CharacterCards> off "ann"; adding a memory entry shifts <StoryMemory>.
-			memstore.WantOK(t, "add sibling character", store.SaveCharacter(ctx, world.Character{
+			storetest.WantOK(t, "add sibling character", store.SaveCharacter(ctx, world.Character{
 				WorldKey:  "tower",
 				ID:        "able",
 				CardSheet: world.CardSheet{Name: "Able", Description: "New sibling character."},
 			}))
-			memstore.WantOK(t, "add sibling memory and authors note", store.Update(ctx, id, func(tx ports.GameTx) error {
+			storetest.WantOK(t, "add sibling memory and authors note", store.Update(ctx, id, func(tx ports.GameTx) error {
 				if _, err := tx.SaveMemoryEntries(msg3ID, 0, []story.NewMemoryEntry{{
 					FirstMessageID: msg3ID, LastMessageID: msg3ID, StoryTime: "Morning", Place: "Roof", TookPart: []string{"Amy"}, WhatHappened: "Wind blew across the roof.",
 				}}); err != nil {
@@ -162,7 +163,7 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 			}))
 
 			sent, err := reader.ContextSent(ctx, id, false)
-			memstore.WantOK(t, "ContextSent after sibling add", err)
+			storetest.WantOK(t, "ContextSent after sibling add", err)
 			if sent.Mode != tc.wantMode {
 				t.Fatalf("Mode = %q, want %q", sent.Mode, tc.wantMode)
 			}
@@ -219,9 +220,9 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 				t.Fatalf("expected unwrapped AuthorsNote marked ChangedSinceCall by token diff, got ok=%t item=%+v", ok, noteItem)
 			}
 
-			memstore.WantOK(t, "delete zara", store.DeleteCharacter(ctx, "tower", "zara"))
+			storetest.WantOK(t, "delete zara", store.DeleteCharacter(ctx, "tower", "zara"))
 			sentAfterDelete, err := reader.ContextSent(ctx, id, false)
-			memstore.WantOK(t, "ContextSent after delete", err)
+			storetest.WantOK(t, "ContextSent after delete", err)
 			zaraAfter, foundZara := findItem(sentAfterDelete, views.SliceCharactersAndPersona, prompt.PartCharacter, "zara")
 			if !foundZara || !zaraAfter.ChangedSinceCall {
 				t.Fatalf("expected removed character zara marked ChangedSinceCall, got found=%t item=%+v", foundZara, zaraAfter)
@@ -244,7 +245,7 @@ func TestContextSentObjectiveLoreWithAndWithoutClosingTagDoesNotFalselyFlagChang
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			shipped := memstore.SampleShipped()
+			shipped := storetest.SampleShipped()
 			shipped.Worlds[0].Lorebook.Entries = []world.LoreEntry{
 				{Key: "iron_key", Name: "Iron Key", Mode: world.LoadKeyed, Text: "The iron key opens the cellar."},
 				{Key: "brass_lamp", Name: "Brass Lamp", Mode: world.LoadKeyed, Text: "The brass lamp burns blue oil."},
@@ -257,15 +258,15 @@ func TestContextSentObjectiveLoreWithAndWithoutClosingTagDoesNotFalselyFlagChang
 				},
 			}
 			store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
-			memstore.WantOK(t, "Open", err)
+			storetest.WantOK(t, "Open", err)
 			id, err := games.New(store, clock{}, nil, nil).Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
-			memstore.WantOK(t, "Create", err)
+			storetest.WantOK(t, "Create", err)
 
 			startID := ident.MessageID(1)
 			objProgress := story.ObjectiveProgress{
 				"find_cellar": {Status: story.ObjectiveCurrent, StartedAt: &startID},
 			}
-			memstore.WantOK(t, "start objective", store.Update(ctx, id, func(tx ports.GameTx) error {
+			storetest.WantOK(t, "start objective", store.Update(ctx, id, func(tx ports.GameTx) error {
 				return tx.SaveSwipeState(startID, story.SwipeState{
 					CurrentRoomID: "roof",
 					Objectives:    objProgress,
@@ -332,8 +333,8 @@ func TestContextSentObjectiveLoreWithAndWithoutClosingTagDoesNotFalselyFlagChang
 				RawRequest:  rawReq,
 				PromptParts: spans,
 			})
-			memstore.WantOK(t, "RecordCall", err)
-			memstore.WantOK(t, "link swipe", store.Update(ctx, id, func(tx ports.GameTx) error {
+			storetest.WantOK(t, "RecordCall", err)
+			storetest.WantOK(t, "link swipe", store.Update(ctx, id, func(tx ports.GameTx) error {
 				_, err := tx.SaveText(story.NewMessage{
 					Kind: story.MessageNarration,
 					Swipe: story.NewSwipe{
@@ -347,15 +348,15 @@ func TestContextSentObjectiveLoreWithAndWithoutClosingTagDoesNotFalselyFlagChang
 
 			// Adding a second material entry moves </ObjectiveStarted> off iron_key onto brass_lamp.
 			w, err := store.World(ctx, "tower")
-			memstore.WantOK(t, "World", err)
+			storetest.WantOK(t, "World", err)
 			w.Objectives[0].Material = []ident.LoreKey{"iron_key", "brass_lamp"}
-			memstore.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
+			storetest.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
 				stored.WorldMeta = w.WorldMeta
 				return nil
 			}))
 
 			sent, err := reader.ContextSent(ctx, id, false)
-			memstore.WantOK(t, "ContextSent", err)
+			storetest.WantOK(t, "ContextSent", err)
 			if sent.Mode != tc.wantMode {
 				t.Fatalf("Mode = %q, want %q", sent.Mode, tc.wantMode)
 			}
@@ -384,14 +385,14 @@ func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	store, err := memstore.Open(ports.Options{Shipped: memstore.SampleShipped(), Clock: clock{}.Now})
-	memstore.WantOK(t, "Open", err)
+	store, err := memstore.Open(ports.Options{Shipped: storetest.SampleShipped(), Clock: clock{}.Now})
+	storetest.WantOK(t, "Open", err)
 	svc := games.New(store, clock{}, nil, nil)
 
 	g1, err := svc.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy", DisplayName: "Filler"})
-	memstore.WantOK(t, "Create g1", err)
+	storetest.WantOK(t, "Create g1", err)
 	addFiller := func(n int) {
-		memstore.WantOK(t, "filler", store.Update(ctx, g1, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "filler", store.Update(ctx, g1, func(tx ports.GameTx) error {
 			var msgs []story.NewMessage
 			for range n {
 				msgs = append(msgs, story.NewMessage{
@@ -406,11 +407,11 @@ func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	addFiller(9)
 
 	g2, err := svc.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy", DisplayName: "Target"})
-	memstore.WantOK(t, "Create g2", err)
+	storetest.WantOK(t, "Create g2", err)
 
 	addFiller(14)
 	var id2, id3 ident.MessageID
-	memstore.WantOK(t, "append g2 msg 2", store.Update(ctx, g2, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "append g2 msg 2", store.Update(ctx, g2, func(tx ports.GameTx) error {
 		ids, e := tx.SaveText(story.NewMessage{
 			Kind:  story.MessageTypedInput,
 			Swipe: story.NewSwipe{Text: "Step 2: " + strings.Repeat("stone ", 160), State: story.SwipeState{CurrentRoomID: "roof"}},
@@ -422,7 +423,7 @@ func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 		return nil
 	}))
 	addFiller(14)
-	memstore.WantOK(t, "append g2 msg 3", store.Update(ctx, g2, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "append g2 msg 3", store.Update(ctx, g2, func(tx ports.GameTx) error {
 		ids, e := tx.SaveText(story.NewMessage{
 			Kind:  story.MessageNarration,
 			Swipe: story.NewSwipe{Text: "Step 3: recent line.", State: story.SwipeState{CurrentRoomID: "roof"}},
@@ -435,20 +436,20 @@ func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	}))
 
 	storyMsgs, err := store.Story(ctx, g2)
-	memstore.WantOK(t, "Story g2", err)
+	storetest.WantOK(t, "Story g2", err)
 	id1 := storyMsgs[0].ID
 	if id1 < 10 || id2-id1 < 10 || id3-id2 < 10 {
 		t.Fatalf("expected gapped IDs, got [%d, %d, %d]", id1, id2, id3)
 	}
 
 	cfg, err := store.Settings(ctx)
-	memstore.WantOK(t, "Settings", err)
+	storetest.WantOK(t, "Settings", err)
 	cfg.Connections[0].MaxContextTokens = 4096
 	cfg.Connections[0].MaxHistoryTokens = 550
 	cfg.Connections[0].MaxOutputTokens = 200
-	memstore.WantOK(t, "SaveSettings", store.SaveSettings(ctx, cfg))
+	storetest.WantOK(t, "SaveSettings", store.SaveSettings(ctx, cfg))
 
-	memstore.WantOK(t, "save memory entry", store.Update(ctx, g2, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "save memory entry", store.Update(ctx, g2, func(tx ports.GameTx) error {
 		_, e := tx.SaveMemoryEntries(id3, 0, []story.NewMemoryEntry{{
 			FirstMessageID: id1,
 			LastMessageID:  id2,
@@ -467,7 +468,7 @@ func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps)
 
 	next, err := steps.NextNarratorPrompt(ctx, g2, "")
-	memstore.WantOK(t, "NextNarratorPrompt", err)
+	storetest.WantOK(t, "NextNarratorPrompt", err)
 
 	cleanMsgs, cleanParts := prompt.RemoveImagesWithParts(next.Inspection.Built.Messages, next.Inspection.Built.Parts)
 	spans := make([]story.PromptPartSpan, 0, len(cleanParts))
@@ -492,7 +493,7 @@ func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	rawReq, err := json.Marshal(struct {
 		Messages []wireMsg `json:"messages"`
 	}{Messages: wireMsgs})
-	memstore.WantOK(t, "marshal rawReq", err)
+	storetest.WantOK(t, "marshal rawReq", err)
 
 	llmID, err := store.RecordCall(ctx, story.LLMMessage{
 		GameID:      &g2,
@@ -503,8 +504,8 @@ func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 		RawRequest:  rawReq,
 		PromptParts: spans,
 	})
-	memstore.WantOK(t, "RecordCall", err)
-	memstore.WantOK(t, "link swipe", store.Update(ctx, g2, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "RecordCall", err)
+	storetest.WantOK(t, "link swipe", store.Update(ctx, g2, func(tx ports.GameTx) error {
 		_, e := tx.SaveText(story.NewMessage{
 			Kind: story.MessageNarration,
 			Swipe: story.NewSwipe{
@@ -517,7 +518,7 @@ func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	}))
 
 	sent, err := reader.ContextSent(ctx, g2, false)
-	memstore.WantOK(t, "ContextSent", err)
+	storetest.WantOK(t, "ContextSent", err)
 
 	byKind := make(map[views.ContextSliceKind]views.ContextSlice, len(sent.Slices))
 	for _, s := range sent.Slices {
