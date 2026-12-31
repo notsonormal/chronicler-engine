@@ -175,7 +175,8 @@ func TestThePKGirlPlaysTheCardBeforeTheDrunksWithoutAnEarlierMeeting(t *testing.
 	}
 	var fired []ident.TriggerKey
 	for turn := range 2 {
-		out, err := rules.Apply(rules.KindNarration, state, rules.Keeping(state), nil, "", w, "Jake",
+		out, err := rules.Apply(rules.KindNarration, state, rules.Keeping(state), nil, "", w,
+			world.Persona{CardSheet: world.CardSheet{Name: "Jake"}}, w.Perspective, w.Tense,
 			ident.MessageID(turn+1), 0)
 		if err != nil {
 			t.Fatal(err)
