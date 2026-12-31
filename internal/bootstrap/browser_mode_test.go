@@ -201,7 +201,12 @@ func TestBrowserModeTextCheckWritesZeroFiles(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = os.Chmod(roTmp, 0o755) })
 
-		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.v", "-test.run=^TestBrowserModeTextCheckWritesZeroFiles$")
+		args := []string{"-test.v", "-test.run=^TestBrowserModeTextCheckWritesZeroFiles$"}
+		if testing.CoverMode() != "" {
+			// Coverage runs write counters under TMPDIR unless pointed at a writable gocoverdir.
+			args = append(args, "-test.gocoverdir="+t.TempDir())
+		}
+		cmd := exec.CommandContext(t.Context(), os.Args[0], args...)
 		cmd.Env = append(os.Environ(),
 			"GO_WANT_BROWSER_TEXTCHECK_SUBPROCESS=1",
 			"TMPDIR="+roTmp,

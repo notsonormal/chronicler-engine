@@ -871,6 +871,39 @@ func TestContextMarkup(t *testing.T) {
 	if !strings.Contains(missing, `id="context-missing-failure"`) || !strings.Contains(missing, "Room not found.") {
 		t.Fatalf("unexpected missing markup: %s", missing)
 	}
+	if strings.Contains(missing, `id="context-slices"`) {
+		t.Fatalf("missing without Slices should not render context-slices: %s", missing)
+	}
+
+	missingWithCards, err := r.Context(views.ContextView{
+		GameID:          1,
+		GameDisplayName: "Tower Game (1)",
+		Missing:         &failure.Failure{Line: "Room not found.", Raw: "missing room"},
+		Slices: []views.ContextSlice{{
+			Kind: views.SliceCharactersAndPersona, Label: "Characters & Persona", Count: 2,
+			Items: []views.ContextItem{
+				{Kind: "character", ID: "ann", Name: "Ann", StatusNote: "Always on", EditTargetKind: story.CardCharacter, EditTargetID: "ann"},
+				{Kind: "persona", ID: "amy", Name: "Amy", StatusNote: "Always on", EditTargetKind: story.CardPersona},
+			},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`id="context-mode-next" data-context-mode="next" aria-pressed="true"`,
+		`id="context-missing-failure"`,
+		`id="context-slices"`,
+		`id="context-edit-character-ann"`,
+		`id="context-edit-persona"`,
+	} {
+		if !strings.Contains(missingWithCards, want) {
+			t.Errorf("missing %s in missingWithCards:\n%s", want, missingWithCards)
+		}
+	}
+	if strings.Contains(missingWithCards, "est. tok") {
+		t.Errorf("missingWithCards should not show token estimates:\n%s", missingWithCards)
+	}
 
 	empty, err := r.ContextEmpty(true)
 	if err != nil {

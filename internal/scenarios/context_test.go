@@ -2,6 +2,7 @@ package scenarios_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -567,6 +569,25 @@ func TestContextReadsStoredStateAndShowsBusyNoticeWhileJobRuns(t *testing.T) {
 func TestContextMissingRoomPresetOrConnectionMatchesRealCallFailureLine(t *testing.T) {
 	t.Parallel()
 
+	assertEditableCards := func(t *testing.T, v views.ContextView) {
+		t.Helper()
+		if len(v.Slices) != 1 || v.Slices[0].Kind != views.SliceCharactersAndPersona {
+			t.Fatalf("expected only Characters & Persona fallback slice, got %+v", v.Slices)
+		}
+		var sawAnn, sawAmy bool
+		for _, it := range v.Slices[0].Items {
+			if it.ID == "ann" && it.EditTargetKind == story.CardCharacter && it.EditTargetID == "ann" {
+				sawAnn = true
+			}
+			if it.EditTargetKind == story.CardPersona {
+				sawAmy = true
+			}
+		}
+		if !sawAnn || !sawAmy {
+			t.Fatalf("expected editable Ann and Persona items in fallback slice: %+v", v.Slices[0].Items)
+		}
+	}
+
 	t.Run("missing_room", func(t *testing.T) {
 		t.Parallel()
 		a := harness.New(t)
@@ -580,6 +601,7 @@ func TestContextMissingRoomPresetOrConnectionMatchesRealCallFailureLine(t *testi
 		if v.Missing == nil {
 			t.Fatal("expected v.Missing != nil for missing room")
 		}
+		assertEditableCards(t, v)
 		a.Run("look")
 		want := harness.ReadDisclosure(a.Status()).Line
 		if v.Missing.Line != want {
@@ -597,6 +619,7 @@ func TestContextMissingRoomPresetOrConnectionMatchesRealCallFailureLine(t *testi
 		if v.Missing == nil {
 			t.Fatal("expected v.Missing != nil for missing preset")
 		}
+		assertEditableCards(t, v)
 		a.Run("look")
 		want := harness.ReadDisclosure(a.Status()).Line
 		if v.Missing.Line != want {
@@ -615,10 +638,40 @@ func TestContextMissingRoomPresetOrConnectionMatchesRealCallFailureLine(t *testi
 		if v.Missing == nil {
 			t.Fatal("expected v.Missing != nil for missing connection")
 		}
+		assertEditableCards(t, v)
 		a.Run("look")
 		want := harness.ReadDisclosure(a.Status()).Line
 		if v.Missing.Line != want {
 			t.Fatalf("Context missing connection line = %q, real call = %q", v.Missing.Line, want)
+		}
+	})
+
+	t.Run("missing_world_and_zero_message_have_no_card_edits", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t)
+		a.Faults.Fail("World", errtext.ErrNotFound)
+		v, err := a.Reader.Context(t.Context(), a.Game, false)
+		if err != nil {
+			t.Fatalf("Context missing world: %v", err)
+		}
+		if v.Missing == nil {
+			t.Fatal("expected v.Missing != nil for missing world")
+		}
+		if len(v.Slices) != 0 {
+			t.Fatalf("expected no slices when World is missing, got %+v", v.Slices)
+		}
+
+		z := harness.New(t)
+		z.Faults.Fail("Story", errors.New("the Game has no Message"))
+		zv, err := z.Reader.Context(t.Context(), z.Game, false)
+		if err != nil {
+			t.Fatalf("Context zero-message: %v", err)
+		}
+		if zv.Missing == nil {
+			t.Fatal("expected zv.Missing != nil for zero-message story")
+		}
+		if len(zv.Slices) != 0 {
+			t.Fatalf("expected no slices when Story has no Messages, got %+v", zv.Slices)
 		}
 	})
 }
@@ -688,30 +741,69 @@ func TestScreenContextPartScopesPerTabAndHandlesBusyMissingOverflowAndReadOnlyCh
 
 	t.Run("missing_room_preset_connection_lines", func(t *testing.T) {
 		t.Parallel()
+		assertFallbackCardsHTTP := func(t *testing.T, a *harness.App, body, wantLine string) {
+			t.Helper()
+			for _, want := range []string{
+				wantLine,
+				`id="context-missing-failure"`,
+				`id="context-edit-persona"`,
+				`hx-get="/fragment/game/persona"`,
+				`id="context-edit-character-ann"`,
+				`hx-get="/fragment/game/characters/ann"`,
+			} {
+				if !strings.Contains(body, want) {
+					t.Fatalf("missing %q in fallback Context HTML:\n%s", want, body)
+				}
+			}
+			if got := a.Get("/fragment/game/persona"); got.Code != 200 {
+				t.Fatalf("GET /fragment/game/persona = %d %s", got.Code, got.Body)
+			}
+			if got := a.Get("/fragment/game/characters/ann"); got.Code != 200 {
+				t.Fatalf("GET /fragment/game/characters/ann = %d %s", got.Code, got.Body)
+			}
+		}
+
 		a := harness.New(t)
 		a.SaveState(func(s *story.SwipeState) { s.CurrentRoomID = "lost_room" })
 		rec := a.Get("/screen?parts=context")
 		a.Run("look")
 		want := harness.ReadDisclosure(a.Status()).Line
-		if rec.Code != 200 || !strings.Contains(rec.Body.String(), want) {
-			t.Fatalf("missing room screen = %d %s, want %q", rec.Code, rec.Body, want)
+		if rec.Code != 200 {
+			t.Fatalf("missing room screen = %d %s", rec.Code, rec.Body)
 		}
+		assertFallbackCardsHTTP(t, a, rec.Body.String(), want)
 
 		p := harness.New(t, harness.WithPresetsOfNovel("gone_preset", "quantifier_default"))
 		pRec := p.Get("/screen?parts=context")
 		p.Run("look")
 		pWant := harness.ReadDisclosure(p.Status()).Line
-		if pRec.Code != 200 || !strings.Contains(pRec.Body.String(), pWant) {
-			t.Fatalf("missing preset screen = %d %s, want %q", pRec.Code, pRec.Body, pWant)
+		if pRec.Code != 200 {
+			t.Fatalf("missing preset screen = %d %s", pRec.Code, pRec.Body)
 		}
+		assertFallbackCardsHTTP(t, p, pRec.Body.String(), pWant)
 
 		c := harness.New(t)
 		c.Faults.Fail("Settings", ports.ErrMissingSettings)
 		cRec := c.Get("/screen?parts=context")
 		c.Run("look")
 		cWant := harness.ReadDisclosure(c.Status()).Line
-		if cRec.Code != 200 || !strings.Contains(cRec.Body.String(), cWant) {
-			t.Fatalf("missing connection screen = %d %s, want %q", cRec.Code, cRec.Body, cWant)
+		if cRec.Code != 200 {
+			t.Fatalf("missing connection screen = %d %s", cRec.Code, cRec.Body)
+		}
+		assertFallbackCardsHTTP(t, c, cRec.Body.String(), cWant)
+
+		mw := harness.New(t)
+		mw.Faults.Fail("World", errtext.ErrNotFound)
+		mwRec := mw.Get("/screen?parts=context")
+		if mwRec.Code != 200 || !strings.Contains(mwRec.Body.String(), `id="context-missing-failure"`) || strings.Contains(mwRec.Body.String(), "context-item-edit-btn") {
+			t.Fatalf("missing world screen should render failure without edit buttons: %d %s", mwRec.Code, mwRec.Body)
+		}
+
+		zm := harness.New(t)
+		zm.Faults.Fail("Story", errors.New("the Game has no Message"))
+		zmRec := zm.Get("/screen?parts=context")
+		if zmRec.Code != 200 || !strings.Contains(zmRec.Body.String(), `id="context-missing-failure"`) || strings.Contains(zmRec.Body.String(), "context-item-edit-btn") {
+			t.Fatalf("zero-message screen should render failure without edit buttons: %d %s", zmRec.Code, zmRec.Body)
 		}
 	})
 

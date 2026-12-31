@@ -262,7 +262,15 @@ func (b *Steps) NextNarratorPrompt(ctx context.Context, gid ident.GameID, action
 	collected, err := b.collectPromptWithLoaded(ctx, call, g, msgs)
 	if err != nil {
 		fl := failureOfReadError(err)
-		return prompt.NextNarrator{GameID: gid, GameDisplayName: g.DisplayName, Missing: &fl}, nil
+		fallback, insp, rows := b.fallbackNarrationForMissing(ctx, g, msgs)
+		return prompt.NextNarrator{
+			GameID:          gid,
+			GameDisplayName: g.DisplayName,
+			Narration:       fallback,
+			Inspection:      insp,
+			SavedRows:       rows,
+			Missing:         &fl,
+		}, nil
 	}
 	reserved, _ := collected.reserve(call)
 	insp := prompt.InspectWithCut(collected.narration, prompt.BudgetOf(collected.conn), reserved)
@@ -276,6 +284,46 @@ func (b *Steps) NextNarratorPrompt(ctx context.Context, gid ident.GameID, action
 		UsedStandIn:      usedStandIn,
 		StandInMessageID: standInMsgID,
 	}, nil
+}
+
+func (b *Steps) fallbackNarrationForMissing(ctx context.Context, g story.Game, msgs []story.Message) (prompt.Narration, prompt.Inspection, []story.Row) {
+	w, err := loadWorld(ctx, b.store, g.WorldKey)
+	if err != nil {
+		return prompt.Narration{}, prompt.Inspection{}, nil
+	}
+	persona, err := loadPersona(ctx, b.store, g.PersonaKey)
+	if err != nil {
+		return prompt.Narration{}, prompt.Inspection{}, nil
+	}
+	cards, err := b.store.CardChanges(ctx, g.ID)
+	if err != nil {
+		cards = nil
+	}
+	players, err := b.store.PlayerChanges(ctx, g.ID)
+	if err != nil {
+		players = nil
+	}
+	overlaid := overlayCards(w.Characters, persona, cards, players, nil)
+	snap := settingsSnapshotOf(g)
+	vars := preset.NewVars(overlaid.Persona.Name)
+	vars.PersonaDescription = overlaid.Persona.Description
+	vars.PersonaPersonality = overlaid.Persona.Personality
+	vars.PersonaBackground = overlaid.Persona.Scenario
+	vars.NarrativePerspective = snap.Perspective
+	vars.NarrativeTense = snap.Tense
+	vars.StoryFrame = w.StoryFrame
+	vars.WritingStyle = w.WritingStyle
+	return prompt.Narration{
+		World:         w,
+		Persona:       persona,
+		Perspective:   snap.Perspective,
+		Tense:         snap.Tense,
+		CardChanges:   cards,
+		PlayerChanges: players,
+	}, prompt.Inspection{
+		Overlaid: overlaid,
+		Vars:     vars,
+	}, story.Rows(msgs)
 }
 
 func (p callPrompt) reserve(call jobspec.Call) (prompt.ReservedCut, jobspec.CutFloor) {

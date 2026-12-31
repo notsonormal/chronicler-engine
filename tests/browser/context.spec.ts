@@ -201,7 +201,7 @@ test("Not in prompt groups excluded items by type with a reason on every line", 
 
   await expect(outPanel.locator('[data-out-group="lore"]')).toContainText("Secret Treasury");
   await expect(outPanel.locator('[data-out-group="characters"]')).toContainText("Fiona");
-  await expect(outPanel.locator('[data-out-group="objectives"]')).toContainText("open_treasury");
+  await expect(outPanel.locator('[data-out-group="objectives"]')).toContainText("Open treasury");
 
   const reasons = await outPanel.locator(".context-excluded-reason").allTextContents();
   expect(reasons.length).toBeGreaterThanOrEqual(3);
@@ -623,4 +623,30 @@ test("switching Games resets context_mode back to Next prompt", async ({ page, l
   await openContextTab(page);
   await expect(page.locator("#context-mode-next")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#context-forecast-notice")).toBeVisible();
+});
+
+// [docs/specs/browser_context.md] SCENARIO: 13
+test("missing Narrator Connection still renders editable Character and Persona cards below the failure notice", async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch();
+  execFileSync("python3", [
+    "-c",
+    `import sqlite3, sys; c = sqlite3.connect(sys.argv[1], timeout=10.0); c.execute("UPDATE settings SET slot_narration = ''"); c.commit(); c.close()`,
+    engine.dbPath,
+  ]);
+  await openDashboard(page, engine);
+  await openContextTab(page);
+
+  await expect(page.locator("#context-missing-failure")).toBeVisible();
+  const charPanel = page.locator('[data-context-panel="characters"]');
+  await expect(charPanel).toBeVisible();
+  await expect(page.locator("#context-edit-persona")).toBeVisible();
+  await expect(page.locator("#context-edit-character-alec")).toBeVisible();
+
+  await page.locator("#context-edit-character-alec").click();
+  const dialog = page.locator("#edit-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("#edit-dialog-title")).toHaveText("Alec");
 });
