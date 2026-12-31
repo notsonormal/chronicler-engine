@@ -160,21 +160,6 @@ func loadSettingsPresence(fsys fs.FS) (settings.Settings, bool, error) {
 	return cfg, true, nil
 }
 
-func loadConnectionsPresence(fsys fs.FS) (connectionsDTO, bool, error) {
-	raw, err := fs.ReadFile(fsys, "connections.json")
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return connectionsDTO{}, false, nil
-		}
-		return connectionsDTO{}, false, err
-	}
-	var dto connectionsDTO
-	if err := json.Unmarshal(raw, &dto); err != nil {
-		return connectionsDTO{}, true, err
-	}
-	return dto, true, nil
-}
-
 func loadPersonasWithPaths(fsys fs.FS, worldKeys []string) ([]world.Persona, []string, error) {
 	var out []world.Persona
 	var paths []string

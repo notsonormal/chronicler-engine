@@ -14,12 +14,11 @@ import (
 )
 
 type catalogStore struct {
-	db              *database
-	worlds          map[ident.WorldKey]world.World
-	chars           map[ident.WorldKey]map[ident.CharacterID]world.Character
-	personas        map[ident.PersonaKey]world.Persona
-	presets         map[ident.PresetID]preset.Preset
-	readOnlyInitial *settings.Settings
+	db       *database
+	worlds   map[ident.WorldKey]world.World
+	chars    map[ident.WorldKey]map[ident.CharacterID]world.Character
+	personas map[ident.PersonaKey]world.Persona
+	presets  map[ident.PresetID]preset.Preset
 }
 
 func newCatalogStore(db *database, shipped ports.Shipped) *catalogStore {

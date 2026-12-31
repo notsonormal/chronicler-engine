@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
@@ -359,7 +358,7 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 	})
 }
 
-// [docs/specs/settings.md] SCENARIO: 72
+// [docs/specs/settings.md] SCENARIO: 70
 func TestRestoredSnapshotFollowsInitialConnectionRule(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -413,17 +412,4 @@ func TestRestoredSnapshotFollowsInitialConnectionRule(t *testing.T) {
 		}
 	})
 
-	t.Run("missing_slot_rejected", func(t *testing.T) {
-		t.Parallel()
-		snap := memstore.Snapshot{
-			HasSettings: true,
-			Settings: settings.Settings{
-				Slots: settings.ConnectionSlots{Narration: "ghost"},
-			},
-		}
-		_, err := memstore.OpenFromSnapshot(memstore.Config{Shipped: cache}, snap)
-		if err == nil || !strings.Contains(err.Error(), `narration connection "ghost"`) {
-			t.Fatalf("OpenFromSnapshot error = %v, want narration connection ghost", err)
-		}
-	})
 }

@@ -206,31 +206,21 @@ func loadConnections(sources []ShippedSource) ([]settings.Connection, settings.C
 	slotPaths := map[string]string{}
 	connIDPaths := map[ident.ConnectionID]string{}
 	connNamePaths := map[string]string{}
-	setSlot := func(slot string, id ident.ConnectionID, path string) error {
-		if id == "" {
-			return nil
-		}
-		if prev, dup := slotPaths[slot]; dup {
-			return fmt.Errorf("connections.json sets slot %s in %s and %s", slot, prev, path)
-		}
-		slotPaths[slot] = path
-		switch slot {
-		case "narration_connection_id":
-			slots.Narration = id
-		case "quantifier_connection_id":
-			slots.Quantifier = id
-		case "objective_check_connection_id":
-			slots.ObjectiveCheck = id
-		case "impersonate_connection_id":
-			slots.Impersonate = id
-		case "options_connection_id":
-			slots.Options = id
-		}
-		return nil
+	slotTable := []struct {
+		key    string
+		value  ident.ConnectionID
+		target *ident.ConnectionID
+	}{
+		{"narration_connection_id", "", &slots.Narration},
+		{"quantifier_connection_id", "", &slots.Quantifier},
+		{"objective_check_connection_id", "", &slots.ObjectiveCheck},
+		{"impersonate_connection_id", "", &slots.Impersonate},
+		{"options_connection_id", "", &slots.Options},
 	}
 	for _, src := range sources {
 		loc := sourceLocation(src.Path, "connections.json")
-		dto, ok, err := loadConnectionsPresence(src.FS)
+		var dto connectionsDTO
+		ok, err := readOptionalJSON(src.FS, "connections.json", &dto)
 		if err != nil {
 			return nil, settings.ConnectionSlots{}, fmt.Errorf("%s: %w", loc, err)
 		}
@@ -249,19 +239,20 @@ func loadConnections(sources []ShippedSource) ([]settings.Connection, settings.C
 			connNamePaths[nameKey] = loc
 			merged = append(merged, c)
 		}
-		for _, s := range []struct {
-			key   string
-			value ident.ConnectionID
-		}{
-			{"narration_connection_id", dto.NarrationConnection},
-			{"quantifier_connection_id", dto.QuantifierConnection},
-			{"objective_check_connection_id", dto.ObjectiveCheckConnection},
-			{"impersonate_connection_id", dto.ImpersonateConnection},
-			{"options_connection_id", dto.OptionsConnection},
-		} {
-			if err := setSlot(s.key, s.value, loc); err != nil {
-				return nil, settings.ConnectionSlots{}, err
+		slotTable[0].value = dto.NarrationConnection
+		slotTable[1].value = dto.QuantifierConnection
+		slotTable[2].value = dto.ObjectiveCheckConnection
+		slotTable[3].value = dto.ImpersonateConnection
+		slotTable[4].value = dto.OptionsConnection
+		for _, slot := range slotTable {
+			if slot.value == "" {
+				continue
 			}
+			if prev, dup := slotPaths[slot.key]; dup {
+				return nil, settings.ConnectionSlots{}, fmt.Errorf("connections.json sets slot %s in %s and %s", slot.key, prev, loc)
+			}
+			slotPaths[slot.key] = loc
+			*slot.target = slot.value
 		}
 	}
 	if len(merged) > 0 {
@@ -272,22 +263,13 @@ func loadConnections(sources []ShippedSource) ([]settings.Connection, settings.C
 			slots.Quantifier = merged[0].ID
 		}
 	}
-	for _, slot := range []struct {
-		key   string
-		value ident.ConnectionID
-	}{
-		{"narration_connection_id", slots.Narration},
-		{"quantifier_connection_id", slots.Quantifier},
-		{"objective_check_connection_id", slots.ObjectiveCheck},
-		{"impersonate_connection_id", slots.Impersonate},
-		{"options_connection_id", slots.Options},
-	} {
-		if slot.value == "" {
+	for _, slot := range slotTable {
+		if *slot.target == "" {
 			continue
 		}
-		if _, ok := connIDPaths[slot.value]; !ok {
+		if _, ok := connIDPaths[*slot.target]; !ok {
 			loc := slotPaths[slot.key]
-			return nil, settings.ConnectionSlots{}, fmt.Errorf("%s: %s names no Connection %q", loc, slot.key, slot.value)
+			return nil, settings.ConnectionSlots{}, fmt.Errorf("%s: %s names no Connection %q", loc, slot.key, *slot.target)
 		}
 	}
 	return merged, slots, nil

@@ -194,7 +194,7 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 			if err != nil {
 				return jobspec.MemoryPlan{}, storyview.PresetReadError(presetID, err)
 			}
-			conn, err := slotConnection(cfg, kind)
+			conn, err := cfg.RequiredSlotConnection(kind)
 			if err != nil {
 				return jobspec.MemoryPlan{}, err
 			}

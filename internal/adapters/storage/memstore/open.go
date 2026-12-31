@@ -102,21 +102,20 @@ type memStore struct {
 	shippedPersonas map[ident.PersonaKey]world.Persona
 	shippedPresets  map[ident.PresetID]preset.Preset
 
-	mu             sync.RWMutex
-	dataVer        uint64
-	worlds         map[ident.WorldKey]world.World
-	chars          map[charKey]world.Character
-	personas       map[ident.PersonaKey]world.Persona
-	presets        map[ident.PresetID]preset.Preset
-	tombstones     map[tombKey]bool
-	images         map[string]world.Image
-	imageOrder     []string
-	hasSettings    bool
-	settings       settings.Settings
-	sourceSettings settings.Settings
-	games          *playEngine
-	llmMessages    []story.LLMMessage
-	nextLLMID      int64
+	mu          sync.RWMutex
+	dataVer     uint64
+	worlds      map[ident.WorldKey]world.World
+	chars       map[charKey]world.Character
+	personas    map[ident.PersonaKey]world.Persona
+	presets     map[ident.PresetID]preset.Preset
+	tombstones  map[tombKey]bool
+	images      map[string]world.Image
+	imageOrder  []string
+	hasSettings bool
+	settings    settings.Settings
+	games       *playEngine
+	llmMessages []story.LLMMessage
+	nextLLMID   int64
 
 	imagesBytes   int64
 	worldsBytes   int64
@@ -174,7 +173,6 @@ func OpenSnapshotStore(cfg Config) (*Store, error) {
 	s.games = newPlayEngine(s.now)
 	if shipped.hasSettings {
 		s.settings = cloneSettings(shipped.defaultSettings)
-		s.sourceSettings = cloneSettings(shipped.defaultSettings)
 		if cfg.ForceStopStoringPrompts {
 			s.settings.StopStoringPrompts = true
 		}

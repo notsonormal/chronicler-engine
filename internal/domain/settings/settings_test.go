@@ -116,6 +116,24 @@ func TestSlotConnectionFallsBackToNarrationForOptionalSlots(t *testing.T) {
 	}
 }
 
+func TestRequiredSlotConnectionDistinguishesNoConnectionFromMissingSlot(t *testing.T) {
+	t.Parallel()
+	if _, err := (settings.Settings{}).RequiredSlotConnection(preset.System); !errors.Is(err, settings.ErrNoConnection) {
+		t.Fatalf("no Connections error = %v, want ErrNoConnection", err)
+	}
+	missing := settings.Settings{Connections: []settings.Connection{{ID: "a", Name: "A"}}}
+	if _, err := missing.RequiredSlotConnection(preset.System); err == nil || err.Error() != "a Role names a Connection that the settings do not hold" {
+		t.Fatalf("missing slot error = %v", err)
+	}
+	ok := settings.Settings{
+		Connections: []settings.Connection{{ID: "a", Name: "A"}},
+		Slots:       settings.ConnectionSlots{Narration: "a", Quantifier: "a"},
+	}
+	if c, err := ok.RequiredSlotConnection(preset.Quantifier); err != nil || c.ID != "a" {
+		t.Fatalf("RequiredSlotConnection = %+v, %v", c, err)
+	}
+}
+
 func TestAnEmptyObjectiveCheckSlotUsesTheQuantifierConnection(t *testing.T) {
 	t.Parallel()
 	s := settings.Settings{

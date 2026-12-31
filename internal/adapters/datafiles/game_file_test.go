@@ -971,7 +971,7 @@ func assertCollectionFieldsNonZero(t *testing.T, root string, val reflect.Value)
 	checkType(root, val.Type())
 }
 
-// [docs/specs/settings.md] SCENARIO: 75
+// [docs/specs/settings.md] SCENARIO: 73
 func TestGameFileRefusesConnectionsJSON(t *testing.T) {
 	t.Parallel()
 	raw := testZipBytes(t, map[string][]byte{

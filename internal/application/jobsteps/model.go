@@ -26,23 +26,6 @@ import (
 
 const agentHistoryWindow = 4
 
-type loadError string
-
-func (e loadError) Error() string { return string(e) }
-
-const errNoConnection = loadError("a Role names a Connection that the settings do not hold")
-
-func slotConnection(cfg settings.Settings, kind preset.Type) (settings.Connection, error) {
-	conn, ok := cfg.SlotConnection(kind)
-	if ok {
-		return conn, nil
-	}
-	if len(cfg.Connections) == 0 {
-		return settings.Connection{}, settings.ErrNoConnection
-	}
-	return settings.Connection{}, errNoConnection
-}
-
 type modelAdapter struct{ b *Steps }
 
 type callSink struct {
@@ -449,7 +432,7 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	if err != nil {
 		return jobspec.QuantifierResult{Log: jobspec.CallLog{Skip: true}}, storyview.PresetReadError(qPresetID, err)
 	}
-	conn, err := slotConnection(cfg, preset.Quantifier)
+	conn, err := cfg.RequiredSlotConnection(preset.Quantifier)
 	if err != nil {
 		return skipQuantifier(jobspec.RecordSettings, err)
 	}
@@ -563,9 +546,9 @@ func (m *modelAdapter) Options(ctx context.Context, call jobspec.Call) (jobspec.
 	if err != nil {
 		return skipOptions(storyview.PresetReadError(optPresetID, err))
 	}
-	conn, err := slotConnection(cfg, preset.Options)
+	conn, err := cfg.RequiredSlotConnection(preset.Options)
 	if err != nil {
-		if len(cfg.Connections) > 0 {
+		if !errors.Is(err, settings.ErrNoConnection) {
 			err = fmt.Errorf("the options connection %q is not in the list of connections", cfg.Slots.Options)
 		}
 		return skipOptions(&jobspec.ReadError{Record: jobspec.RecordSettings, Err: err})

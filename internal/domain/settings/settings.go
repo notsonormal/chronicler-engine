@@ -291,6 +291,19 @@ func NameAvailable(connections []Connection, name string, exceptID ident.Connect
 	return true
 }
 
+// RequiredSlotConnection returns the Connection for kind, or an error that says
+// whether Settings hold no Connection or the slot names one they do not hold.
+func (s Settings) RequiredSlotConnection(kind preset.Type) (Connection, error) {
+	if len(s.Connections) == 0 {
+		return Connection{}, ErrNoConnection
+	}
+	conn, ok := s.SlotConnection(kind)
+	if !ok {
+		return Connection{}, errSlotConnectionMissing
+	}
+	return conn, nil
+}
+
 func (s Settings) SlotConnection(kind preset.Type) (Connection, bool) {
 	id := s.Slots.Narration
 	switch kind {
@@ -449,6 +462,8 @@ func (s Settings) PresetsOf(mode world.NarratorMode) (ModePresetBundle, bool) {
 
 var ErrNoConnection = errors.New("no Connection exists; add one in Settings")
 
+var errSlotConnectionMissing = errors.New("a Role names a Connection that the settings do not hold")
+
 // WithConnection returns a copy holding c. It fills the Narrator and Quantifier
 // slots when c is the first Connection.
 func (s Settings) WithConnection(c Connection) Settings {
@@ -497,32 +512,6 @@ func (s Settings) Check() error {
 			return fmt.Errorf("connection %q: %w", connection.ID, err)
 		}
 	}
-	if err := s.checkSlots(ids); err != nil {
-		return err
-	}
-	if s.TextCheck.Mode != "" {
-		if _, err := ParseTextCheckMode(string(s.TextCheck.Mode)); err != nil {
-			return err
-		}
-	}
-	for mode := range s.ModeDefaults {
-		if !mode.Valid() {
-			return fmt.Errorf("mode default has unknown narrator mode %q", mode)
-		}
-	}
-	return nil
-}
-
-// CheckSlots checks only that every slot names a Connection in s.
-func (s Settings) CheckSlots() error {
-	ids := make(map[ident.ConnectionID]bool, len(s.Connections))
-	for _, connection := range s.Connections {
-		ids[connection.ID] = true
-	}
-	return s.checkSlots(ids)
-}
-
-func (s Settings) checkSlots(ids map[ident.ConnectionID]bool) error {
 	for _, slot := range []struct {
 		name     string
 		id       ident.ConnectionID
@@ -534,14 +523,21 @@ func (s Settings) checkSlots(ids map[ident.ConnectionID]bool) error {
 		{"impersonate", s.Slots.Impersonate, true},
 		{"options", s.Slots.Options, true},
 	} {
-		if len(s.Connections) == 0 {
-			if slot.id != "" {
-				return fmt.Errorf("the %s connection %q is not in the list of connections", slot.name, slot.id)
-			}
+		if len(s.Connections) == 0 && slot.id == "" {
 			continue
 		}
 		if !ids[slot.id] && (slot.id != "" || !slot.optional) {
 			return fmt.Errorf("the %s connection %q is not in the list of connections", slot.name, slot.id)
+		}
+	}
+	if s.TextCheck.Mode != "" {
+		if _, err := ParseTextCheckMode(string(s.TextCheck.Mode)); err != nil {
+			return err
+		}
+	}
+	for mode := range s.ModeDefaults {
+		if !mode.Valid() {
+			return fmt.Errorf("mode default has unknown narrator mode %q", mode)
 		}
 	}
 	return nil

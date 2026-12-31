@@ -655,7 +655,7 @@ func testZipBytes(t *testing.T, entries map[string][]byte) []byte {
 	return buf.Bytes()
 }
 
-// [docs/specs/settings.md] SCENARIO: 75
+// [docs/specs/settings.md] SCENARIO: 73
 func TestWorldFileRefusesConnectionsJSON(t *testing.T) {
 	t.Parallel()
 	raw := testZipBytes(t, map[string][]byte{

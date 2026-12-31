@@ -728,7 +728,7 @@ func TestThePKGirlHidesPlacesAndNamesThePlacesOfItsObjectives(t *testing.T) {
 	}
 }
 
-// [docs/specs/settings.md] SCENARIO: 73
+// [docs/specs/settings.md] SCENARIO: 71
 func TestLoadConnectionsJoinsFoldersAndFillsMissingSlots(t *testing.T) {
 	t.Parallel()
 	dirA := t.TempDir()
@@ -753,7 +753,7 @@ func TestLoadConnectionsJoinsFoldersAndFillsMissingSlots(t *testing.T) {
 	}
 }
 
-// [docs/specs/settings.md] SCENARIO: 74
+// [docs/specs/settings.md] SCENARIO: 72
 func TestLoadConnectionsRefusesDuplicatesAndDoubleSetSlotsWithBothPaths(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -784,7 +784,7 @@ func TestLoadConnectionsRefusesDuplicatesAndDoubleSetSlotsWithBothPaths(t *testi
 	}
 }
 
-// [docs/specs/settings.md] SCENARIO: 74
+// [docs/specs/settings.md] SCENARIO: 72
 func TestAConnectionSlotNamingNoConnectionAndBadJSONStopTheStartWithThePath(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -799,7 +799,7 @@ func TestAConnectionSlotNamingNoConnectionAndBadJSONStopTheStartWithThePath(t *t
 	}
 }
 
-// [docs/specs/settings.md] SCENARIO: 74
+// [docs/specs/settings.md] SCENARIO: 72
 func TestSettingsJsonRefusesConnectionFieldsAndNamesConnectionsJson(t *testing.T) {
 	t.Parallel()
 	for _, field := range []string{"connections", "narration_connection_id", "quantifier_connection_id", "objective_check_connection_id", "impersonate_connection_id", "options_connection_id"} {

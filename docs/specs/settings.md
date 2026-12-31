@@ -810,8 +810,8 @@ And a following GET /fragment/connections/new lists NeuralWatt between NanoGPT a
 Given a fresh app state whose stored Settings hold no Connection
 When the client GET /screen?parts=settings
 Then the response is 200
-And the Connections panel holds one line that says to add a Connection
-And the Connections panel holds no role connection select for Narrator, Quantifier, or Objective check
+And the Connections panel holds one line "No Connection yet. Add one to start playing."
+And the Connections panel holds no Roles heading or role rows
 And the Add Connection control is present
 ```
 
@@ -856,24 +856,7 @@ When the connections.json file is changed and the server starts again
 Then the stored Connection and slots stay unchanged
 ```
 
-#### Scenario 70: A read-only open applies the initial Connections in memory without writing the database
-
-```gherkin
-Given a database whose stored Settings hold no Connection and was created without a connections.json file
-When the database is opened read-only with a data folder whose connections.json holds a Connection and its slots
-Then Settings returns that Connection and its slots
-And the database bytes and folder have no new files
-```
-
-#### Scenario 71: Stored Settings whose slot names a missing Connection stop the start
-
-```gherkin
-Given a database whose stored Settings hold a slot that names no stored Connection
-When the server starts with a data folder whose connections.json holds a Connection
-Then the start fails with an error naming the missing Connection
-```
-
-#### Scenario 72: A browser snapshot follows the same initial-load rule and rejects a missing slot
+#### Scenario 70: A browser snapshot follows the same initial-load rule
 
 ```gherkin
 Given shipped Settings that hold a Connection and its slots
@@ -881,11 +864,9 @@ When a browser snapshot with Settings holding that Connection is restored
 Then the snapshot's Settings stay unchanged
 When a browser snapshot has Settings with no Connection and other stored Settings fields
 Then the restored Settings take the shipped Connection and slots while keeping the snapshot's other Settings fields
-When a browser snapshot has a slot that names no Connection and no Connections
-Then the restore fails with an error naming the missing Connection
 ```
 
-#### Scenario 73: Connections files of all data folders join into one list
+#### Scenario 71: Connections files of all data folders join into one list
 
 ```gherkin
 Given two data folders with one connections.json each, where the second fills a slot the first left empty
@@ -894,7 +875,7 @@ Then the Connections from both files are present in folder order
 And the slot from the second file is filled
 ```
 
-#### Scenario 74: An invalid Connections file stops startup and names its path
+#### Scenario 72: An invalid Connections file stops startup and names its path
 
 ```gherkin
 Given data folders whose connections.json files have a duplicate Connection id or name, two assignments of one slot, a slot naming no Connection, or bad JSON, or a settings.json holds a Connection field
@@ -902,7 +883,7 @@ When the shipped data loads
 Then the load fails with an error naming the connections.json path or the field in settings.json
 ```
 
-#### Scenario 75: World files and Game files refuse connections.json
+#### Scenario 73: World files and Game files refuse connections.json
 
 ```gherkin
 Given a World file or a Game file zip that holds connections.json
