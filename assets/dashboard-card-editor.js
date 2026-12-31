@@ -380,19 +380,28 @@
     if (reloadBtn) reloadBtn.click();
   });
 
+  // Loaded after dashboard-dialog.js in index.html so its htmx:beforeSwap (409 swap/target) and htmx:afterSwap (default focus) handlers run first.
   document.body.addEventListener("htmx:afterSwap", function (evt) {
     if (!evt.detail || evt.detail.target !== editDialogBody) return;
     if (pendingGameCardRestore) {
       const state = pendingGameCardRestore;
       pendingGameCardRestore = null;
       restoreGameCardDrafts(editDialogBody, state);
+      if (state.activeTab && state.activeTab !== "card" && typeof focusInto === "function") {
+        const panel = editDialogBody.querySelector('[data-dialog-tabpanel="' + CSS.escape(state.activeTab) + '"]');
+        if (panel) focusInto(panel);
+      }
     }
     const relEditor = editDialogBody.querySelector("[data-game-rel-editor]");
     if (relEditor) syncRelationships(relEditor);
   });
 
-  document.addEventListener("card-conflict:beforeswap", function (evt) {
-    const elt = evt.detail && evt.detail.elt;
+  document.body.addEventListener("htmx:beforeSwap", function (evt) {
+    const detail = evt.detail;
+    const xhr = detail && detail.xhr;
+    if (!detail || !detail.shouldSwap || detail.target !== editDialogBody) return;
+    if (!xhr || xhr.status !== 409 || xhr.getResponseHeader("X-Chronicler-Card-Conflict") !== "1") return;
+    const elt = detail.requestConfig && detail.requestConfig.elt;
     const form = editDialogBody ? editDialogBody.querySelector("form[data-game-character-form]") : null;
     if (!form) return;
     if (elt && elt.hasAttribute && elt.hasAttribute("data-card-action-reload")) {
@@ -408,15 +417,5 @@
       drafts: new Map(),
       addedRows: [],
     };
-  });
-
-  document.addEventListener("card-conflict:afterswap", function () {
-    if (pendingGameCardRestore) {
-      const state = pendingGameCardRestore;
-      pendingGameCardRestore = null;
-      restoreGameCardDrafts(editDialogBody, state);
-    }
-    const relEditor = editDialogBody ? editDialogBody.querySelector("[data-game-rel-editor]") : null;
-    if (relEditor) syncRelationships(relEditor);
   });
 })();
