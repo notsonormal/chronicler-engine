@@ -108,7 +108,7 @@ func TestLoadShippedLoadsAllSections(t *testing.T) {
 	for _, s := range pkGirl.Scenarios {
 		starts = append(starts, s.Objectives...)
 	}
-	want := []ident.ObjectiveKey{"an_evening_at_the_mall", "ethan_and_rosa", "the_plaza", "where_is_the_base"}
+	want := []ident.ObjectiveKey{"an_evening_at_the_mall", "a_name_at_breakfast", "where_is_the_base"}
 	if !slices.Equal(starts, want) {
 		t.Errorf("Objectives of the Scenarios = %v, want %v", starts, want)
 	}
@@ -119,6 +119,37 @@ func TestLoadShippedLoadsAllSections(t *testing.T) {
 	}
 	if strings.Contains(pkGirl.Objectives[0].Direction, "golden-haired girl") {
 		t.Errorf("Chapter 1 Objective still contains moved name-boundary sentence: %q", pkGirl.Objectives[0].Direction)
+	}
+}
+
+// A saved Game keeps only the states of the Objectives that its World had.
+func TestASavedGameOnTheSecondDaySkipsTheTalkObjectivesThatItWentPast(t *testing.T) {
+	t.Parallel()
+	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(shipped.Worlds, func(w world.World) bool { return w.Key == "the_pk_girl" })
+	objectives := shipped.Worlds[i].Objectives
+	// At breakfast, both were open in the older order.
+	at := ident.MessageID(0)
+	progress := story.ObjectiveProgress{
+		"monikas_house":   {Status: story.ObjectiveDone},
+		"ethan_and_rosa":  {Status: story.ObjectiveCurrent, StartedAt: &at},
+		"the_plaza":       {Status: story.ObjectiveCurrent, StartedAt: &at},
+		"home_for_dinner": {Status: story.ObjectiveWaiting},
+	}
+	progress.Join(objectives)
+	for key, want := range map[ident.ObjectiveKey]story.ObjectiveStatus{
+		"a_name_at_breakfast": story.ObjectiveSkipped,
+		"word_of_a_silo":      story.ObjectiveSkipped,
+		"ethan_and_rosa":      story.ObjectiveCurrent,
+		"the_plaza":           story.ObjectiveCurrent,
+		"home_for_dinner":     story.ObjectiveWaiting,
+	} {
+		if got := progress[key].Status; got != want {
+			t.Errorf("%s = %q, want %q", key, got, want)
+		}
 	}
 }
 
@@ -631,8 +662,10 @@ func TestThePKGirlHidesPlacesAndNamesThePlacesOfItsObjectives(t *testing.T) {
 	wantPlaces := map[ident.ObjectiveKey]string{
 		"the_helicopter": "mall_front", "the_chase": "langston_bridge",
 		"away_from_the_grey_building": "monikas_house", "ethan_and_rosa": "ethans_building",
-		"the_plaza": "plaza_district", "home_for_dinner": "monikas_house",
-		"the_valley_road": "wautomec_valley", "the_roof": "top_of_the_silo",
+		"word_of_a_silo": "monikas_house", "the_plaza": "plaza_district",
+		"home_for_dinner": "monikas_house", "the_empty_chair": "ethans_building",
+		"where_is_the_base": "plaza_district",
+		"the_valley_road":   "wautomec_valley", "the_roof": "top_of_the_silo",
 	}
 	for _, o := range pk.Objectives {
 		if o.Place != wantPlaces[o.Key] {

@@ -21,7 +21,7 @@
         {
             "id": "the_second_morning",
             "name": "Friends and Clues (Chapter 3)",
-            "description": "The morning of day 2 at Monika's house: Cassie is safe, and the clues are Ethan and the plaza.",
+            "description": "The morning of day 2 at Monika's house: Cassie is safe, and Ethan may be able to find out who took her.",
             "starting_room_id": "living_room",
             "text": "You become aware of the sounds and smells of breakfast. It is the second day.\n\nLast night, men dragged young Cassie Hemmings out of Majesty Mall and into a white helicopter. You went after her on your motorcycle with her older sister Laurie, and the two of you got her out of the cellar of a grey building. Their friend Monika took you all in, without asking a single question that could wait.\n\nMonika is in the kitchen now, and the table is being laid. Cassie is awake early and hungry. Laurie sits with her hands around a cup and says nothing.",
             "start_premise": "{{user}} met Laurie, Cassie, and Monika last night, and knows them by name. Laurie knows nothing about the organization behind the men who took Cassie. Ethan, her old friend from middle school who is good with computers, might be able to find out. Cassie is still afraid.",
@@ -37,10 +37,7 @@
                 "saffy_in_the_side_room",
                 "second_morning_backstop"
             ],
-            "objectives": [
-                "ethan_and_rosa",
-                "the_plaza"
-            ]
+            "objectives": ["a_name_at_breakfast"]
         },
         {
             "id": "laurie_is_gone",
