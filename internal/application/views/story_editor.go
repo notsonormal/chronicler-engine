@@ -39,9 +39,9 @@ type StoryLine struct {
 }
 
 type StoryStep struct {
-	Goal     *StoryGoal
-	Heading  string
-	Branches []StoryBranch
+	Objective *StoryObjective
+	Heading   string
+	Branches  []StoryBranch
 }
 
 type StoryBranch struct {
@@ -49,7 +49,7 @@ type StoryBranch struct {
 	Long  bool
 }
 
-type StoryGoal struct {
+type StoryObjective struct {
 	Key        string
 	Name       string
 	Facts      string
@@ -201,7 +201,7 @@ func storyLines(w world.World, selected ident.ObjectiveKey) []StoryLine {
 		for i, step := range in {
 			if step.Fork == nil {
 				o, _ := w.Objective(step.Objective)
-				out[i].Goal = storyGoal(w, o, o.Key == selected, unneeded[o.Key])
+				out[i].Objective = storyObjective(w, o, o.Key == selected, unneeded[o.Key])
 				if len(step.After) > 0 {
 					out[i].Heading = "Once " + quotedNames(w, step.After) + " are over"
 				}
@@ -247,7 +247,7 @@ func storyLines(w world.World, selected ident.ObjectiveKey) []StoryLine {
 	return out
 }
 
-func storyGoal(w world.World, o world.Objective, selected, unneeded bool) *StoryGoal {
+func storyObjective(w world.World, o world.Objective, selected, unneeded bool) *StoryObjective {
 	var facts []string
 	if place := w.PlaceName(o.Place); place != "" {
 		facts = append(facts, place)
@@ -276,7 +276,7 @@ func storyGoal(w world.World, o world.Objective, selected, unneeded bool) *Story
 			find = append(find, lore.Name, lore.Text)
 		}
 	}
-	return &StoryGoal{
+	return &StoryObjective{
 		Key: string(o.Key), Name: o.DisplayName(), Facts: strings.Join(facts, " · "), Unfinished: unfinished(w, o),
 		Selection: objectiveSelection(w.Key, o.Key), Selected: selected,
 		FindText: strings.ToLower(strings.Join(find, "\n")),
@@ -440,7 +440,7 @@ func triggerText(tr world.Trigger) string {
 func triggerWhen(entry preparedWorld, tr world.Trigger) string {
 	var parts []string
 	if tr.After != nil && *tr.After > 0 {
-		parts = append(parts, "after "+pluralCount(*tr.After, "turn", "turns"))
+		parts = append(parts, "after "+pluralCount(*tr.After, "Narration", "Narrations"))
 	}
 	if place := entry.world.PlaceName(string(tr.RoomID) + string(tr.RegionID)); place != "" {
 		parts = append(parts, "in "+place)
@@ -452,7 +452,7 @@ func triggerWhen(entry preparedWorld, tr world.Trigger) string {
 		parts = append(parts, "at once")
 	}
 	if tr.Every != nil && *tr.Every > 0 {
-		parts = append(parts, "then every "+pluralCount(*tr.Every, "turn", "turns"))
+		parts = append(parts, "then every "+pluralCount(*tr.Every, "Narration", "Narrations"))
 	}
 	text := strings.Join(parts, ", ")
 	return strings.ToUpper(text[:1]) + text[1:]

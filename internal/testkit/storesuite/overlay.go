@@ -35,6 +35,7 @@ func overlayGroup() group {
 			{Name: "missing_reads_record_kinds", Run: testMissingReadRecords},
 			{Name: "import_world_atomic_and_rollback", Run: testImportWorldAtomic},
 			{Name: "world_image_gc_and_protection", Run: testWorldImageGCAndProtection},
+			{Name: "update_world_active_room_guard", Run: testUpdateWorldActiveRoomGuard},
 		},
 	}
 }
@@ -1083,6 +1084,136 @@ func testWorldImageGCAndProtection(t *testing.T, design memstore.Design) {
 			if _, err := env.Store.Image(ctx, img.Hash); !errors.Is(err, errtext.ErrNotFound) {
 				t.Fatalf("DeleteWorld left World image %s behind: %v", img.Hash, err)
 			}
+		}
+	})
+}
+
+func testUpdateWorldActiveRoomGuard(t *testing.T, design memstore.Design) {
+	ctx := context.Background()
+	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
+		gs := memstore.SampleGameSettings()
+		g1, err := env.Store.CreateGame(ctx, story.NewGame{
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-yard", DisplayName: "Courtyard Run", Settings: gs,
+		})
+		memstore.WantOK(t, "CreateGame", err)
+
+		alphaBefore, err := env.Store.World(ctx, "alpha")
+		memstore.WantOK(t, "World alpha", err)
+
+		// Removing "yard" while g1 stands in "yard" must fail with ErrInUse and write nothing.
+		env.Commits.Reset()
+		err = env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+			w.Map.Regions[0].Rooms = []world.Room{{ID: "hall", Name: "Entry Hall"}}
+			return nil
+		})
+		memstore.WantErr(t, "remove yard with game in yard", err, errtext.ErrInUse)
+		if !strings.Contains(err.Error(), "Courtyard") || !strings.Contains(err.Error(), "yard") || !strings.Contains(err.Error(), "Courtyard Run") {
+			t.Fatalf("error %q should name removed Room and Game", err)
+		}
+		memstore.AssertCommits(t, "refused UpdateWorld", env.Commits, 0)
+		alphaAfter, err := env.Store.World(ctx, "alpha")
+		memstore.WantOK(t, "World alpha after refusal", err)
+		if !reflect.DeepEqual(alphaAfter, alphaBefore) {
+			t.Fatalf("World changed after refused UpdateWorld")
+		}
+
+		// Inactive Swipe referencing "yard" must not block removing "yard" once active Swipe is in "hall".
+		memstore.WantOK(t, "add message with inactive yard swipe and active hall swipe", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
+			ids, e := tx.SaveText(story.NewMessage{
+				Kind:  story.MessageNarration,
+				Swipe: story.NewSwipe{Text: "Still in courtyard.", State: story.SwipeState{CurrentRoomID: "yard"}},
+			})
+			if e != nil {
+				return e
+			}
+			_, e = tx.AddSwipe(ids[0], story.NewSwipe{
+				Text:  "Entered the hall.",
+				State: story.SwipeState{CurrentRoomID: "hall"},
+			})
+			return e
+		}))
+		memstore.WantOK(t, "remove yard while only inactive swipe references yard", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+			w.Map.Regions[0].Rooms = []world.Room{{ID: "hall", Name: "Entry Hall"}}
+			return nil
+		}))
+
+		// Moving g1 to an added Room allows removing "hall" as well.
+		memstore.WantOK(t, "move game to added room", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
+			_, e := tx.SaveText(story.NewMessage{
+				Kind: story.MessageNarration,
+				Swipe: story.NewSwipe{
+					Text: "Stepped into the alley.",
+					State: story.SwipeState{
+						CurrentRoomID: "added_alley",
+						AddedRooms: map[ident.RoomID]story.AddedRoom{
+							"added_alley": {ID: "added_alley", Name: "Back Alley"},
+						},
+					},
+				},
+			})
+			return e
+		}))
+		memstore.WantOK(t, "remove hall with game in added room", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+			w.Map.Regions[0].Rooms = []world.Room{{ID: "garden", Name: "Garden"}}
+			return nil
+		}))
+
+		// Place g1 in "garden", then race UpdateWorld removing "garden" against Store.Update moving g1 out to "added_alley".
+		memstore.WantOK(t, "move game into garden", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
+			_, e := tx.SaveText(story.NewMessage{
+				Kind:  story.MessageNarration,
+				Swipe: story.NewSwipe{Text: "Into garden.", State: story.SwipeState{CurrentRoomID: "garden"}},
+			})
+			return e
+		}))
+		var wg sync.WaitGroup
+		wg.Add(2)
+		start := make(chan struct{})
+		var updateWorldErr, moveErr error
+		go func() {
+			defer wg.Done()
+			<-start
+			updateWorldErr = env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+				w.Map.Regions[0].Rooms = []world.Room{{ID: "cellar", Name: "Cellar"}}
+				return nil
+			})
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			moveErr = env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
+				_, e := tx.SaveText(story.NewMessage{
+					Kind: story.MessageNarration,
+					Swipe: story.NewSwipe{
+						Text: "Back to alley.",
+						State: story.SwipeState{
+							CurrentRoomID: "added_alley",
+							AddedRooms: map[ident.RoomID]story.AddedRoom{
+								"added_alley": {ID: "added_alley", Name: "Back Alley"},
+							},
+						},
+					},
+				})
+				return e
+			})
+		}()
+		close(start)
+		wg.Wait()
+		memstore.WantOK(t, "concurrent move", moveErr)
+		finalWorld, err := env.Store.World(ctx, "alpha")
+		memstore.WantOK(t, "final World", err)
+		_, gardenPresent := finalWorld.Map.Room("garden")
+		switch {
+		case updateWorldErr == nil:
+			if gardenPresent {
+				t.Fatalf("UpdateWorld succeeded but garden is still in map")
+			}
+		case errors.Is(updateWorldErr, errtext.ErrInUse):
+			if !gardenPresent {
+				t.Fatalf("UpdateWorld refused with ErrInUse but garden was removed")
+			}
+		default:
+			t.Fatalf("unexpected UpdateWorld error: %v", updateWorldErr)
 		}
 	})
 }

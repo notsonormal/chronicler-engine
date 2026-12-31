@@ -14,6 +14,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
@@ -954,4 +955,110 @@ func TestWorldStartPremiseRoundTripsThroughWorldForm(t *testing.T) {
 	if !strings.Contains(editHTML, "came alone and knows nobody.") {
 		t.Fatalf("edit form missing start_premise in scenarios_json:\n%s", editHTML)
 	}
+}
+
+// [docs/specs/worlds.md] SCENARIO: 34
+func TestWorldCreateUnsafeKeyAnswers400(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.NoGame())
+
+	for _, badKey := range []string{"bad/key", "bad?key", "bad#key", "bad%key", "bad key", "BadKey", "1world"} {
+		t.Run(badKey, func(t *testing.T) {
+			rec := a.Post("/worlds", worldFormValues(badKey, "Typed Name"))
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("POST /worlds key=%q status = %d, want 400: %s", badKey, rec.Code, rec.Body)
+			}
+			line := errorFragmentFirstLine(t, rec.Body.String())
+			if !strings.HasPrefix(line, `The World "Typed Name" was not created:`) || !strings.Contains(line, "World key") {
+				t.Fatalf("key=%q first line = %q", badKey, line)
+			}
+			if _, err := a.Worlds.Get(context.Background(), ident.WorldKey(badKey)); err == nil {
+				t.Fatalf("unsafe key %q was stored", badKey)
+			}
+			if strings.Contains(a.Screen("worlds"), "Typed Name") {
+				t.Fatalf("unsafe key %q appeared in worlds screen", badKey)
+			}
+		})
+	}
+}
+
+// [docs/specs/worlds.md] SCENARIO: 35
+func TestWorldUpdateGuardsActiveGameRoomAndAllowsKeptAndAddedRooms(t *testing.T) {
+	t.Parallel()
+	w := seedWorld("keep_map", "Keep Map World", world.ModeNovel, world.PerspectiveThird)
+	w.Map.Regions[0].Rooms = []world.Room{
+		{ID: "hall", Name: "Great Hall", Description: "A stone hall."},
+		{ID: "cellar", Name: "Wine Cellar", Description: "A cool cellar."},
+	}
+	w.Scenarios[0].StartingRoomID = "hall"
+	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
+		s.Personas = []world.Persona{{Key: "amy", CardSheet: world.CardSheet{Name: "Amy"}}}
+	})
+
+	created, err := a.Games.Create(context.Background(), games.CreateRequest{
+		WorldKey:    "keep_map",
+		PersonaKey:  "amy",
+		DisplayName: "Courtyard Game",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	withoutHallMap, err := world.FormatMapJSON(world.Map{
+		ID:      "overworld",
+		Name:    "Overworld",
+		Regions: []world.Region{{ID: "r1", Name: "R1", Rooms: []world.Room{{ID: "cellar", Name: "Wine Cellar"}}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := a.Post("/worlds/keep_map", worldFormValues("keep_map", "Typed Name", "map_json", withoutHallMap))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("POST removing active room = %d, want 400: %s", rec.Code, rec.Body)
+	}
+	line := errorFragmentFirstLine(t, rec.Body.String())
+	if !strings.HasPrefix(line, `The World "Typed Name" was not saved:`) ||
+		!strings.Contains(line, "Great Hall") || !strings.Contains(line, "hall") || !strings.Contains(line, "Courtyard Game") {
+		t.Fatalf("unexpected 400 line: %q", line)
+	}
+	if got, gerr := a.Worlds.Get(context.Background(), "keep_map"); gerr != nil || len(got.Map.Rooms()) != 2 {
+		t.Fatalf("refused update altered map rooms: (%+v, %v)", got.Map.Rooms(), gerr)
+	}
+
+	keepHallOnlyMap, err := world.FormatMapJSON(world.Map{
+		ID:      "overworld",
+		Name:    "Overworld",
+		Regions: []world.Region{{ID: "r1", Name: "R1", Rooms: []world.Room{{ID: "hall", Name: "Great Hall"}}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	postExpectEmpty200(t, a, "/worlds/keep_map", worldFormValues("keep_map", "Typed Name", "map_json", keepHallOnlyMap))
+	if got, gerr := a.Worlds.Get(context.Background(), "keep_map"); gerr != nil || len(got.Map.Rooms()) != 1 || got.Map.Rooms()[0].ID != "hall" {
+		t.Fatalf("updated map rooms = (%+v, %v), want only hall", got.Map.Rooms(), gerr)
+	}
+
+	if err := a.Store.Update(context.Background(), created, func(tx ports.GameTx) error {
+		_, e := tx.SaveText(story.NewMessage{
+			Kind: story.MessageNarration,
+			Swipe: story.NewSwipe{
+				Text: "Walked into the alley.",
+				State: story.SwipeState{
+					CurrentRoomID: "added_alley",
+					AddedRooms: map[ident.RoomID]story.AddedRoom{
+						"added_alley": {ID: "added_alley", Name: "Side Alley"},
+					},
+				},
+			},
+		})
+		return e
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	postExpectEmpty200(t, a, "/worlds/keep_map", worldFormValues("keep_map", "Typed Name", "map_json", withoutHallMap))
+	if got, gerr := a.Worlds.Get(context.Background(), "keep_map"); gerr != nil || len(got.Map.Rooms()) != 1 || got.Map.Rooms()[0].ID != "cellar" {
+		t.Fatalf("updated map rooms with added Room = (%+v, %v), want cellar", got.Map.Rooms(), gerr)
+	}
+	contains(t, getHTML(t, a, "/worlds/keep_map/edit"), "Wine Cellar")
 }

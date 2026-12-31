@@ -51,27 +51,25 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 	reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithHistorySpace(steps)
 
 	var msgAdded, msgDeletedRoom, msgQuantFail ident.MessageID
-	memstore.WantOK(t, "seed messages", store.Update(ctx, id, func(tx ports.GameTx) error {
-		addedState := story.SwipeState{
-			CurrentRoomID: "added_balcony",
-			AddedRooms: map[ident.RoomID]story.AddedRoom{
-				"added_balcony": {ID: "added_balcony", Name: "Stone Balcony", Description: "High ledge."},
-			},
-			CharactersPresent: []ident.CharacterID{"ghost_char"},
-		}
-		deletedRoomState := story.SwipeState{
-			CurrentRoomID:     "roof",
-			CharactersPresent: []ident.CharacterID{"ghost_char"},
-		}
+	addedState := story.SwipeState{
+		CurrentRoomID: "added_balcony",
+		AddedRooms: map[ident.RoomID]story.AddedRoom{
+			"added_balcony": {ID: "added_balcony", Name: "Stone Balcony", Description: "High ledge."},
+		},
+		CharactersPresent: []ident.CharacterID{"ghost_char"},
+	}
+	deletedRoomState := story.SwipeState{
+		CurrentRoomID:     "roof",
+		CharactersPresent: []ident.CharacterID{"ghost_char"},
+	}
+	memstore.WantOK(t, "seed added room message", store.Update(ctx, id, func(tx ports.GameTx) error {
 		ids, e := tx.SaveText(
 			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Step onto balcony.", State: addedState}},
-			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Back to roof.", State: deletedRoomState}},
-			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Quantifier failed here.", State: deletedRoomState}},
 		)
 		if e != nil {
 			return e
 		}
-		msgAdded, msgDeletedRoom, msgQuantFail = ids[0], ids[1], ids[2]
+		msgAdded = ids[0]
 		return nil
 	}))
 
@@ -84,6 +82,17 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 	}
 	memstore.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
 		stored.WorldMeta = w.WorldMeta
+		return nil
+	}))
+	memstore.WantOK(t, "seed deleted room messages", store.Update(ctx, id, func(tx ports.GameTx) error {
+		ids, e := tx.SaveText(
+			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Back to roof.", State: deletedRoomState}},
+			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Quantifier failed here.", State: deletedRoomState}},
+		)
+		if e != nil {
+			return e
+		}
+		msgDeletedRoom, msgQuantFail = ids[0], ids[1]
 		return nil
 	}))
 	memstore.WantOK(t, "DeleteCharacter", store.DeleteCharacter(ctx, "tower", "ghost_char"))

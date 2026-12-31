@@ -85,6 +85,9 @@ func TestLoadShippedLoadsAllSections(t *testing.T) {
 	}
 	var pkGirl world.World
 	for _, w := range shipped.Worlds {
+		if !world.IsValidCardKey(string(w.Key)) {
+			t.Errorf("shipped world key %q is not a valid URL-safe key", w.Key)
+		}
 		if w.Key == "the_pk_girl" {
 			pkGirl = w
 		}

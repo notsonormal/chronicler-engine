@@ -130,7 +130,8 @@ type Store interface {
 	// UpdateWorld runs edit on the World, without its Characters, and saves the result, in one
 	// atomic transaction. The first edit of a shipped World stores a user copy of the whole World.
 	// An error of edit comes back unchanged and leaves the World as it was. edit must not call the
-	// Store and must not change the key. A deleted shipped World fails with ErrKeyReserved.
+	// Store and must not change the key. A deleted shipped World fails with ErrKeyReserved. An edit
+	// that removes a map Room where an existing Game of the World stands fails with ErrInUse.
 	UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.World) error) error
 	ImportWorld(ctx context.Context, imp WorldImport) error
 	DeleteWorld(ctx context.Context, key ident.WorldKey) error
