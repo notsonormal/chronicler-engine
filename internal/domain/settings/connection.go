@@ -40,7 +40,9 @@ var AllReasoningEfforts = []string{
 var SelectableProviders = []string{
 	ProviderOpenRouter,
 	ProviderOpenCodeGo,
+	ProviderNanoGPT,
 	ProviderOllama,
+	ProviderCustom,
 }
 
 type provider struct {
@@ -48,6 +50,7 @@ type provider struct {
 	label            string
 	baseURL          string
 	apiKeyEnv        string
+	optionalAPIKey   bool
 	maxContextTokens int
 	attributionTitle string
 	supportsRouting  bool
@@ -73,6 +76,19 @@ var providers = map[string]provider{
 		apiKeyEnv:        "OPENCODE_GO_API_KEY",
 		maxContextTokens: 32_768,
 		sessionHeader:    "x-opencode-session",
+	},
+	ProviderNanoGPT: {
+		wireID:           "nanogpt",
+		label:            "NanoGPT",
+		baseURL:          "https://api.nano-gpt.com/api/v1",
+		apiKeyEnv:        "NANOGPT_API_KEY",
+		maxContextTokens: 32_768,
+	},
+	ProviderCustom: {
+		wireID:           "custom",
+		label:            "Custom endpoint",
+		optionalAPIKey:   true,
+		maxContextTokens: 32_768,
 	},
 	ProviderOllama: {
 		wireID:           "ollama",
@@ -173,12 +189,27 @@ func (c Connection) ProviderLabel() string { return ProviderLabelOf(c.Provider) 
 
 func (c Connection) BaseURLOrDefault() string {
 	if c.BaseURL != "" {
-		return c.BaseURL
+		return strings.TrimRight(c.BaseURL, "/")
 	}
 	return providers[c.Provider].baseURL
 }
 
 func (c Connection) APIKeyEnvVar() string { return providers[c.Provider].apiKeyEnv }
+
+func (c Connection) CheckAddress() error {
+	if c.Provider != ProviderCustom {
+		return nil
+	}
+	scheme, rest, _ := strings.Cut(strings.ToLower(c.BaseURL), "://")
+	if host, _, _ := strings.Cut(rest, "/"); (scheme == "http" || scheme == "https") && host != "" {
+		return nil
+	}
+	return errtext.New("A custom endpoint needs a Base URL that starts with http:// or https://")
+}
+
+func (c Connection) TakesAPIKey() bool {
+	return c.APIKeyEnvVar() != "" || providers[c.Provider].optionalAPIKey
+}
 
 // Empty when the Connection uses another address: the key variable goes only to the
 // provider's own address.

@@ -70,8 +70,7 @@ func fileDSN(abs string, writer bool) string {
 	return "file:" + u.EscapedPath() + "?" + strings.Join(params, "&")
 }
 
-// Reads user_version from the file header so a too-new or invalid brand-new DB is rejected
-// before SQLite creates -wal/-shm sidecars or takes the lock. ok=false means query SQLite.
+// Reads the file header before SQLite can create sidecars or take a lock; ok=false means fall back to querying SQLite.
 func peekUserVersion(path string) (version int, ok bool) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -140,7 +139,37 @@ func enableWAL(ctx context.Context, db *sql.DB, folder string) error {
 	return nil
 }
 
-func OpenSQLite(ctx context.Context, path string, opts ports.Options) (ports.Store, error) {
+type SecretSealer interface {
+	SealString(plaintext string) (string, error)
+	OpenString(ciphertext string) (string, error)
+}
+
+type openConfig struct {
+	sealer      SecretSealer
+	skipAPIKeys bool
+}
+
+type Option func(*openConfig)
+
+func WithSealer(s SecretSealer) Option {
+	return func(c *openConfig) {
+		c.sealer = s
+	}
+}
+
+func SkipAPIKeys() Option {
+	return func(c *openConfig) {
+		c.skipAPIKeys = true
+	}
+}
+
+func OpenSQLite(ctx context.Context, path string, opts ports.Options, extra ...Option) (ports.Store, error) {
+	var cfg openConfig
+	for _, opt := range extra {
+		if opt != nil {
+			opt(&cfg)
+		}
+	}
 	if path == "" || path == ":memory:" {
 		return nil, fmt.Errorf("%w: database path %q", errtext.ErrInvalidInput, path)
 	}
@@ -181,8 +210,7 @@ func OpenSQLite(ctx context.Context, path string, opts ports.Options) (ports.Sto
 			return fail(err)
 		}
 	} else if _, statErr := os.Stat(abs + "-wal"); statErr == nil {
-		// Query PRAGMA user_version read-only before opening a writable pool so a too-new
-		// database with an uncheckpointed WAL is refused without opening writable.
+		// Check user_version read-only so a too-new DB with an uncheckpointed WAL is refused without opening writable.
 		roVer, roErr := readUserVersionReadOnly(ctx, abs)
 		if roErr != nil {
 			return fail(roErr)
@@ -222,7 +250,7 @@ func OpenSQLite(ctx context.Context, path string, opts ports.Options) (ports.Sto
 		return fail(err)
 	}
 	r.SetMaxOpenConns(4)
-	st, err := assemble(ctx, w, r, lock, opts, ver == 0)
+	st, err := assemble(ctx, w, r, lock, opts, cfg, ver == 0)
 	if err != nil {
 		return fail(err)
 	}
@@ -251,7 +279,13 @@ func hasSidecar(path string) bool {
 
 // Uses immutable=1 when no WAL/journal sidecars exist so read-only files never gain -wal/-shm.
 // Callers reading alongside a live writer must open after the writer has opened the DB.
-func OpenReadOnly(ctx context.Context, path string, opts ports.Options) (ports.Store, error) {
+func OpenReadOnly(ctx context.Context, path string, opts ports.Options, extra ...Option) (ports.Store, error) {
+	var cfg openConfig
+	for _, opt := range extra {
+		if opt != nil {
+			opt(&cfg)
+		}
+	}
 	if path == "" || path == ":memory:" {
 		return nil, fmt.Errorf("%w: database path %q", errtext.ErrInvalidInput, path)
 	}
@@ -284,7 +318,7 @@ func OpenReadOnly(ctx context.Context, path string, opts ports.Options) (ports.S
 		_ = r.Close()
 		return nil, fmt.Errorf("database schema version %d is older than expected %d; start the server to migrate it", ver, known)
 	}
-	st, err := assemble(ctx, nil, r, nil, opts, false)
+	st, err := assemble(ctx, nil, r, nil, opts, cfg, false)
 	if err != nil {
 		_ = r.Close()
 		return nil, err
@@ -306,15 +340,28 @@ func probeReadOnly(ctx context.Context, dsn string) (*sql.DB, int, error) {
 	return r, ver, nil
 }
 
-func assemble(ctx context.Context, w, r *sql.DB, lock *os.File, opts ports.Options, fresh bool) (*store, error) {
+func assemble(ctx context.Context, w, r *sql.DB, lock *os.File, opts ports.Options, cfg openConfig, fresh bool) (*store, error) {
 	clock := opts.Clock
 	if clock == nil {
 		clock = func() time.Time { return time.Now().UTC() }
 	}
-	db := &database{w: w, r: r, clock: clock, onCommit: opts.OnCommit, onStoryCommit: opts.OnStoryCommit}
+	db := &database{
+		w:             w,
+		r:             r,
+		clock:         clock,
+		onCommit:      opts.OnCommit,
+		onStoryCommit: opts.OnStoryCommit,
+		sealer:        cfg.sealer,
+		skipAPIKeys:   cfg.skipAPIKeys,
+	}
 	cat := newCatalogStore(db, opts.Shipped)
 	if fresh && len(opts.Shipped.DefaultSettings.Connections) > 0 {
 		if err := cat.seed(ctx, opts.Shipped.DefaultSettings); err != nil {
+			return nil, err
+		}
+	}
+	if !fresh && !cfg.skipAPIKeys {
+		if err := verifyStoredAPIKeys(ctx, r, cfg.sealer); err != nil {
 			return nil, err
 		}
 	}

@@ -6,7 +6,7 @@ The Job engine (`jobs.Engine`) depends on the `jobspec.Model` port rather than o
 
 ## Per-slot Connections
 
-Narration, Impersonate, Quantifier, Objective check, and Options calls have different cost and quality trade-offs. Narration writes the prose the player reads, so it usually runs on a capable model, and Impersonate and Options share that Connection slot by default. The Quantifier extracts structured facts against a fixed JSON schema, so it fits a cheaper, more predictable model.
+Narration, Impersonate, Quantifier, Objective check, and Options calls have different cost and quality trade-offs. Narration writes the prose the player reads, so it usually runs on a capable model, and Impersonate and Options share that Connection slot by default. The Quantifier extracts structured facts in a fixed JSON shape, so it fits a cheaper, more predictable model.
 
 Keeping five Connection slots (`Narration`, `Quantifier`, optional `Objective check`, optional `Impersonate`, and optional `Options`) avoids paying prose prices for extraction or weakening prose with a tiny extraction model. Leaving the `Impersonate` or `Options` slot empty reuses the `Narration` Connection without extra setup, and an empty `Objective check` slot reuses the `Quantifier` Connection, because both extract facts.
 

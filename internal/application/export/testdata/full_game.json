@@ -332,7 +332,8 @@
         "provider_order": [
           "Settings.Connections[0].ProviderOrder[0]"
         ],
-        "pin_provider_order": true
+        "pin_provider_order": true,
+        "structured_answers": true
       }
     ],
     "slots": {

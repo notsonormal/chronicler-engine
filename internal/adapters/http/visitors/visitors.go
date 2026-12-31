@@ -45,7 +45,7 @@ type SaveSnapshot struct {
 	StateHash   string
 	Games       map[ident.GameID]SaveBlob
 	ImageHashes []string
-	Images      map[string][]byte
+	Images      map[string]SaveBlob
 }
 
 type SaveSession interface {

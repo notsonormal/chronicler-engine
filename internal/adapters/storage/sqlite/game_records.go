@@ -25,7 +25,7 @@ func (l *ledgerStore) GameRecords(ctx context.Context, id ident.GameID) (ports.G
 		if rec.Characters, err = l.cat.charactersQ(ctx, q, rec.Game.WorldKey); err != nil {
 			return rec, &ports.ReadError{Record: failure.RecordCharacter, Err: err}
 		}
-		if rec.Settings, err = loadSettings(ctx, q); err != nil {
+		if rec.Settings, err = loadSettings(ctx, q, l.db.sealer, l.db.skipAPIKeys); err != nil {
 			return rec, err
 		}
 		if rec.Story, err = loadStory(ctx, q, id); err != nil {

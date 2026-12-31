@@ -15,6 +15,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -39,21 +40,59 @@ const (
 	unsavedConnectionOwner = "unsaved-connection"
 )
 
+var ErrRedirectsDisabled = errors.New("HTTP redirects are disabled")
+
 var gameSessionNamespace = [16]byte{
 	0x63, 0x68, 0x72, 0x6f, 0x6e, 0x69, 0x63, 0x6c,
 	0x65, 0x72, 0x2d, 0x67, 0x61, 0x6d, 0x65, 0x31,
 }
 
 type Client struct {
-	http *http.Client
+	http                  *http.Client
+	blockRedirects        bool
+	demo                  settings.DemoPolicy
+	lockedBaseURLOverride string
+}
+
+type Option func(*Client)
+
+func WithBlockRedirects() Option {
+	return func(c *Client) { c.blockRedirects = true }
+}
+
+func WithDemoPolicy(policy settings.DemoPolicy) Option {
+	return func(c *Client) { c.demo = policy }
+}
+
+func WithLockedBaseURLOverride(baseURL string) Option {
+	return func(c *Client) { c.lockedBaseURLOverride = strings.TrimSpace(baseURL) }
 }
 
 // Leave http.Client.Timeout unset so each call's context deadline governs it.
 func New(h *http.Client) *Client {
-	if h == nil {
-		h = &http.Client{Transport: defaultTransport()}
+	return NewWithOptions(h)
+}
+
+func NewWithOptions(h *http.Client, opts ...Option) *Client {
+	c := &Client{}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(c)
+		}
 	}
-	return &Client{http: h}
+	var hc http.Client
+	if h != nil {
+		hc = *h
+	} else {
+		hc = http.Client{Transport: defaultTransport()}
+	}
+	if c.blockRedirects {
+		hc.CheckRedirect = func(*http.Request, []*http.Request) error {
+			return ErrRedirectsDisabled
+		}
+	}
+	c.http = &hc
+	return c
 }
 
 func defaultTransport() *http.Transport {
@@ -83,9 +122,15 @@ type chatMessage struct {
 	Role    string `json:"role"`
 }
 
-type providerRouting struct {
-	AllowFallbacks bool     `json:"allow_fallbacks"`
-	Order          []string `json:"order"`
+type responseFormat struct {
+	JSONSchema jsonSchema `json:"json_schema"`
+	Type       string     `json:"type"`
+}
+
+type jsonSchema struct {
+	Name   string          `json:"name"`
+	Schema json.RawMessage `json:"schema"`
+	Strict bool            `json:"strict"`
 }
 
 func (c *Client) Complete(ctx context.Context, req ports.ModelRequest) (ports.ModelReply, error) {
@@ -95,20 +140,27 @@ func (c *Client) Complete(ctx context.Context, req ports.ModelRequest) (ports.Mo
 		return ports.ModelReply{}, err
 	}
 	reply := ports.ModelReply{RawRequest: string(raw), Backend: conn.ProviderLabel(), Model: conn.Model}
-	url := conn.BaseURLOrDefault() + "/chat/completions"
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(raw))
+	baseURL, err := c.resolveBaseURL(conn)
+	targetURL := baseURL + "/chat/completions"
 	if err != nil {
-		return reply, &ports.ModelError{Kind: ports.ErrNetwork, URL: url, Detail: err.Error(), RawRequest: reply.RawRequest}
+		return reply, &ports.ModelError{Kind: ports.ErrNetwork, URL: targetURL, Detail: err.Error(), RawRequest: reply.RawRequest}
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, targetURL, bytes.NewReader(raw))
+	if err != nil {
+		return reply, &ports.ModelError{Kind: ports.ErrNetwork, URL: targetURL, Detail: err.Error(), RawRequest: reply.RawRequest}
 	}
 	setRequestHeaders(httpReq, req)
 	response, err := c.http.Do(httpReq)
 	if err != nil {
-		return reply, transportFailure(ctx, err, url, "Request failed", reply.RawRequest)
+		if response != nil && response.Body != nil {
+			_ = response.Body.Close()
+		}
+		return reply, transportFailure(ctx, err, targetURL, "Request failed", reply.RawRequest)
 	}
 	defer func() { _ = response.Body.Close() }()
 	data, err := readResponseBody(response)
 	if err != nil {
-		return reply, transportFailure(ctx, err, url, "Failed to read response body", reply.RawRequest)
+		return reply, transportFailure(ctx, err, targetURL, "Failed to read response body", reply.RawRequest)
 	}
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		return reply, &ports.ModelError{
@@ -132,6 +184,30 @@ func (c *Client) Complete(ctx context.Context, req ports.ModelRequest) (ports.Mo
 	reply.StoppedAtLimit = parsed.StoppedAtLimit
 	reply.Usage = parsed.Usage
 	return reply, nil
+}
+
+func (c *Client) resolveBaseURL(conn settings.Connection) (string, error) {
+	baseURL := conn.BaseURLOrDefault()
+	if !c.demo.Enabled {
+		return baseURL, nil
+	}
+	if err := c.demo.ValidateCallConnection(conn); err != nil {
+		return baseURL, err
+	}
+	if c.demo.IsLockedConnection(conn.ID) && c.lockedBaseURLOverride != "" {
+		return strings.TrimRight(c.lockedBaseURLOverride, "/"), nil
+	}
+	if baseURL != conn.DefaultBaseURL() {
+		return baseURL, fmt.Errorf("demo mode refuses custom base URL %q", baseURL)
+	}
+	parsed, err := url.Parse(baseURL)
+	if err != nil || parsed.Scheme != "https" || parsed.User != nil {
+		return baseURL, fmt.Errorf("demo mode refuses invalid destination URL %q", baseURL)
+	}
+	if parsed.Host != "openrouter.ai" && parsed.Host != "opencode.ai" {
+		return baseURL, fmt.Errorf("demo mode refuses disallowed host %q", parsed.Host)
+	}
+	return baseURL, nil
 }
 
 func buildPayload(req ports.ModelRequest) ([]byte, error) {
@@ -162,9 +238,24 @@ func buildPayload(req ports.ModelRequest) ([]byte, error) {
 		body["reasoning_effort"] = conn.ReasoningEffort
 	}
 	if conn.SupportsRouting() && len(conn.ProviderOrder) > 0 {
-		body["provider"] = providerRouting{
-			AllowFallbacks: !conn.PinProviderOrder,
-			Order:          conn.ProviderOrder,
+		body["provider"] = map[string]any{
+			"allow_fallbacks": !conn.PinProviderOrder,
+			"order":           conn.ProviderOrder,
+		}
+	}
+	if conn.StructuredAnswers && req.Schema != nil {
+		body["response_format"] = responseFormat{
+			Type:       "json_schema",
+			JSONSchema: jsonSchema{Name: req.Schema.Name, Schema: req.Schema.Schema, Strict: true},
+		}
+		if conn.SupportsRouting() {
+			// Without this, OpenRouter can pick a host that ignores the schema.
+			routing := map[string]any{}
+			if set, ok := body["provider"].(map[string]any); ok {
+				maps.Copy(routing, set)
+			}
+			routing["require_parameters"] = true
+			body["provider"] = routing
 		}
 	}
 	var buf bytes.Buffer
@@ -181,7 +272,7 @@ func setRequestHeaders(httpReq *http.Request, req ports.ModelRequest) {
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept-Encoding", "gzip, deflate")
 	httpReq.Header.Set("User-Agent", userAgent)
-	if conn.APIKeyEnvVar() != "" && req.APIKey != "" {
+	if conn.TakesAPIKey() && req.APIKey != "" {
 		httpReq.Header.Set("Authorization", "Bearer "+req.APIKey)
 	}
 	if title := conn.AttributionTitle(); title != "" {

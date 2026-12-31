@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -248,7 +249,7 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 	}
 	svc := appsettings.New(store, env)
 
-	warnings := appsettings.MissingAPIKeys(initial, env)
+	warnings := appsettings.MissingAPIKeys(initial, env, calls.DemoKey{})
 	if len(warnings) != 1 || warnings[0].ConnectionID != "go" || !strings.Contains(warnings[0].Message, "Keyless Go") {
 		t.Fatalf("warnings = %+v", warnings)
 	}
@@ -325,6 +326,44 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 		ConnectionID: "mock", Name: "Local Mock", Provider: "mock", Model: "mock-model-a",
 	}); err == nil || !strings.Contains(err.Error(), "settings read failed") {
 		t.Fatalf("TestInput settings error = %v, want settings read failed", err)
+	}
+}
+
+func TestAConnectionWithStructuredAnswersPassesItsTestOnlyWhenTheAnswerFollowsTheSchema(t *testing.T) {
+	t.Parallel()
+	refusal := &ports.ModelError{Kind: ports.ErrHTTP, Status: 400, Detail: "response_format is unavailable"}
+	for name, tc := range map[string]struct {
+		structured bool
+		reply      string
+		cut        bool
+		err        error
+		wantError  string
+	}{
+		"the schema held":                   {structured: true, reply: `{"word":"Yes"}`},
+		"the schema was ignored":            {structured: true, reply: "Yes", wantError: "did not follow the JSON schema"},
+		"other JSON":                        {structured: true, reply: `{"answer":"Yes"}`, wantError: "did not follow the JSON schema"},
+		"the schema was refused":            {structured: true, err: refusal, wantError: "response_format is unavailable"},
+		"the answer was cut":                {structured: true, reply: `{"wo`, cut: true, wantError: "longer than its size limit"},
+		"no answer to judge":                {structured: true, err: &ports.ModelError{Kind: ports.ErrBudgetSpent}, wantError: "token budget"},
+		"off, so a plain word is an answer": {reply: "Yes"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			tester := appsettings.NewTestService(nil, func(settings.Connection) (ports.Model, error) {
+				return modelFunc(func(_ context.Context, req ports.ModelRequest) (ports.ModelReply, error) {
+					if req.Schema == nil {
+						t.Error("the test sent no schema")
+					}
+					return ports.ModelReply{Text: tc.reply, StoppedAtLimit: tc.cut}, tc.err
+				}), nil
+			}, nil)
+			_, err := tester.TestConnection(t.Context(), settings.Connection{
+				ID: "c", Name: "C", Provider: settings.ProviderMock, Model: "m", StructuredAnswers: tc.structured,
+			})
+			if tc.wantError == "" && err != nil || tc.wantError != "" && (err == nil || !strings.Contains(err.Error(), tc.wantError)) {
+				t.Fatalf("error = %v, want %q", err, tc.wantError)
+			}
+		})
 	}
 }
 
@@ -459,5 +498,54 @@ func TestForcedStopStoringPromptsRefusesEnablingStorageAndAllowsPurge(t *testing
 	purged, err := svc.PurgeStoredPrompts(ctx)
 	if err != nil || purged != 1 {
 		t.Fatalf("PurgeStoredPrompts = (%d, %v), want (1, nil)", purged, err)
+	}
+}
+
+func TestConnectionTestRedactsLockedDemoAPIKeyOnNonLimitErrors(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	const demoSecret = "sk-demo-secret-echoed-by-upstream"
+	demo := calls.DemoKey{
+		Policy: settings.DemoPolicy{
+			Enabled: true,
+			LockedConnection: settings.Connection{
+				ID: "demo", Name: "Demo", Provider: settings.ProviderOpenRouter, Model: "m",
+			},
+			ProviderLabel: "OpenRouter",
+			TermsURL:      "https://openrouter.ai/terms",
+			PrivacyURL:    "https://openrouter.ai/privacy",
+		},
+		APIKey: func() string { return demoSecret },
+	}
+	store := openTestStore(t, settings.Settings{
+		Connections: []settings.Connection{demo.Policy.LockedConnection},
+		Slots:       settings.ConnectionSlots{Narration: "demo", Quantifier: "demo"},
+	})
+	svc := appsettings.New(store, nil)
+
+	httpTester := appsettings.NewTestService(svc, func(settings.Connection) (ports.Model, error) {
+		return modelFunc(func(context.Context, ports.ModelRequest) (ports.ModelReply, error) {
+			return ports.ModelReply{}, &ports.ModelError{
+				Kind:        ports.ErrHTTP,
+				Status:      500,
+				Detail:      "upstream echoed Authorization: Bearer " + demoSecret,
+				RawRequest:  demoSecret,
+				RawResponse: demoSecret,
+			}
+		}), nil
+	}, nil).WithDemo(demo)
+
+	_, _, err := httpTester.TestSaved(ctx, "demo")
+	if err == nil {
+		t.Fatal("expected error from HTTP 500")
+	}
+	if strings.Contains(err.Error(), demoSecret) {
+		t.Fatalf("locked demo error leaked API key: %v", err)
+	}
+	if !strings.Contains(err.Error(), "[REDACTED]") {
+		t.Fatalf("expected [REDACTED] in error detail, got %v", err)
+	}
+	if safe := calls.SafeError(err); safe != "LLM API returned HTTP 500" {
+		t.Fatalf("SafeError = %q, want %q", safe, "LLM API returned HTTP 500")
 	}
 }

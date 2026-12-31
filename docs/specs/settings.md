@@ -271,10 +271,10 @@ And the root of each form carries data-dialog-form, and its heading has the id e
 ```gherkin
 Given a saved Connection whose provider is Ollama
 When the client GET /fragment/connections/new
-Then the provider select lists OpenRouter, OpenCode Go and Ollama, in that order
+Then the provider select lists OpenRouter, OpenCode Go, NanoGPT, Ollama and Custom endpoint, in that order
 And only the OpenRouter option is selected
 When the client GET /fragment/connections/{id}/edit for the saved Connection
-Then the provider select lists the same three options
+Then the provider select lists the same options
 And only the Ollama option is selected
 ```
 
@@ -529,6 +529,40 @@ And the provider that runs the test is built from a connection that holds the pr
 And the saved connections are unchanged
 ```
 
+#### Scenario 62: A custom endpoint needs its address
+
+```gherkin
+Given a fresh app state
+When the client adds a Connection whose provider is Custom endpoint, with a Base URL that is empty or does not start with http:// or https://
+Then the response is 400 with the line "A custom endpoint needs a Base URL that starts with http:// or https://"
+And no Connection is stored
+When the client adds it with the Base URL "https://api.neuralwatt.com/v1/"
+Then the response is 200
+And its calls go to https://api.neuralwatt.com/v1/chat/completions
+```
+
+#### Scenario 63: Structured answers sends the Quantifier its JSON schema
+
+```gherkin
+Given an active Game whose Quantifier Connection has "Structured answers" off
+When the client POST /action with command="look"
+Then the Quantifier call carries no JSON schema
+When the client edits that Connection with "Structured answers" checked
+Then a following GET /fragment/connections/{id}/edit renders "Structured answers" checked
+When the client POST /action with command="look again"
+Then the Quantifier call carries a JSON schema that allows only the ids of the World's Characters
+```
+
+#### Scenario 61: The test of a Connection with Structured answers fails when the provider ignores the schema
+
+```gherkin
+Given a saved mock connection
+When the client tests the Add/Edit form with "Structured answers" checked and the provider answers with a plain word
+Then the body holds the error disclosure, which says that the answer did not follow the JSON schema
+When the client tests the form again and the provider answers in the schema
+Then the body reports a successful reply
+```
+
 #### Scenario 42: A Connection at another address than the default of its provider gets no key of the environment
 
 ```gherkin
@@ -742,4 +776,19 @@ And GET /fragment/connections/{id}/edit no longer shows "API key stored"
 When the client POST /connections/{id}/edit with both a non-empty conn_api_key and clear_api_key="true"
 Then the response is 400
 And the stored Connection is unchanged
+```
+
+#### Scenario 60: Stored database Connection API keys are encrypted at rest when an encryption key is configured
+
+```gherkin
+Given a `sqlite` server started with CHRONICLER_ENCRYPTION_KEY or encryption_key_file holding an initial key
+When the client saves a Connection with a secret API key
+Then the database file stores an enc:v1: value with no plaintext API key bytes on disk
+And the Connection still sends its API key on model calls
+When the server restarts with a new key prepended ahead of the old key
+Then the server starts and opens the stored API key
+And saving Settings re-encrypts the stored API key with the new primary key
+When the server restarts with no encryption key or a wrong encryption key
+Then startup fails with an error naming the missing or mismatched encryption key
+And offline chronicler export --db succeeds without the encryption key and omits all API keys
 ```

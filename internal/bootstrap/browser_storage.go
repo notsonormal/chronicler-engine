@@ -1,11 +1,14 @@
 package bootstrap
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"sync"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/visitors"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/sealer"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -14,18 +17,26 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
+type cachedBrowserBlob struct {
+	plainHash string
+	blob      visitors.SaveBlob
+}
+
 type visitorSaveSession struct {
 	store    *memstore.Store
 	ledger   *revision.Ledger
 	baseGen  uint64
 	restored bool
+	sealer   *sealer.Sealer
 
-	mu        sync.Mutex
-	bootVer   uint64
-	hasCached bool
-	cachedVer uint64
-	cached    visitors.SaveSnapshot
-	imgCache  map[string][]byte
+	mu         sync.Mutex
+	bootVer    uint64
+	hasCached  bool
+	cachedVer  uint64
+	cached     visitors.SaveSnapshot
+	stateCache cachedBrowserBlob
+	gameCache  map[ident.GameID]cachedBrowserBlob
+	imgCache   map[string]visitors.SaveBlob
 }
 
 func (v *visitorSaveSession) setBootVersion(ver uint64) {
@@ -80,29 +91,48 @@ func (v *visitorSaveSession) SaveSnapshot() (visitors.SaveSnapshot, error) {
 	if err != nil {
 		return visitors.SaveSnapshot{}, err
 	}
+	stateBlob, err := v.sealEncoded(stateEnc, v.stateCache)
+	if err != nil {
+		return visitors.SaveSnapshot{}, err
+	}
 
 	games := make(map[ident.GameID]visitors.SaveBlob, len(snap.Games))
+	nextGameCache := make(map[ident.GameID]cachedBrowserBlob, len(snap.Games))
 	for gid, gs := range snap.Games {
 		gEnc, err := datafiles.EncodeBrowserStorageGame(toDatafilesGame(gs))
 		if err != nil {
 			return visitors.SaveSnapshot{}, err
 		}
-		games[gid] = visitors.SaveBlob{Data: gEnc.Data, Hash: gEnc.Hash}
+		cached, err := v.sealEncoded(gEnc, v.gameCache[gid])
+		if err != nil {
+			return visitors.SaveSnapshot{}, err
+		}
+		games[gid] = cached.blob
+		nextGameCache[gid] = cached
 	}
 
-	images := make(map[string][]byte, len(snap.Images))
+	images := make(map[string]visitors.SaveBlob, len(snap.Images))
 	for hash, img := range snap.Images {
-		if raw, ok := v.imgCache[hash]; ok {
-			images[hash] = raw
+		if blob, ok := v.imgCache[hash]; ok && len(blob.Data) > 0 {
+			images[hash] = blob
 			continue
 		}
 		raw, err := datafiles.EncodeBrowserStorageImage(img)
 		if err != nil {
 			return visitors.SaveSnapshot{}, err
 		}
-		images[hash] = raw
+		if v.sealer != nil {
+			raw, err = v.sealer.Seal(raw)
+			if err != nil {
+				return visitors.SaveSnapshot{}, err
+			}
+		}
+		sum := sha256.Sum256(raw)
+		images[hash] = visitors.SaveBlob{Data: raw, Hash: hex.EncodeToString(sum[:])}
 	}
 
+	v.stateCache = stateBlob
+	v.gameCache = nextGameCache
 	v.imgCache = images
 	v.cachedVer = ver
 	v.hasCached = true
@@ -111,13 +141,34 @@ func (v *visitorSaveSession) SaveSnapshot() (visitors.SaveSnapshot, error) {
 		Revision:    rev,
 		Generation:  gen,
 		Fresh:       fresh,
-		State:       stateEnc.Data,
-		StateHash:   stateEnc.Hash,
+		State:       stateBlob.blob.Data,
+		StateHash:   stateBlob.blob.Hash,
 		Games:       games,
 		ImageHashes: snap.ImageHashes,
 		Images:      images,
 	}
 	return v.cached, nil
+}
+
+func (v *visitorSaveSession) sealEncoded(enc datafiles.EncodedBrowserStorage, prev cachedBrowserBlob) (cachedBrowserBlob, error) {
+	if prev.plainHash == enc.Hash && len(prev.blob.Data) > 0 {
+		return prev, nil
+	}
+	if v.sealer == nil {
+		return cachedBrowserBlob{
+			plainHash: enc.Hash,
+			blob:      visitors.SaveBlob{Data: enc.Data, Hash: enc.Hash},
+		}, nil
+	}
+	sealed, err := v.sealer.Seal(enc.Data)
+	if err != nil {
+		return cachedBrowserBlob{}, err
+	}
+	sum := sha256.Sum256(sealed)
+	return cachedBrowserBlob{
+		plainHash: enc.Hash,
+		blob:      visitors.SaveBlob{Data: sealed, Hash: hex.EncodeToString(sum[:])},
+	}, nil
 }
 
 func toDatafilesState(snap memstore.Snapshot) datafiles.BrowserStorageState {
@@ -166,13 +217,32 @@ func toDatafilesGame(gs memstore.GameSnapshot) datafiles.BrowserStorageGame {
 	}
 }
 
+func unsealBrowserStoragePart(raw []byte, slr *sealer.Sealer) ([]byte, error) {
+	if !sealer.IsSealed(raw) {
+		return raw, nil
+	}
+	if slr == nil {
+		return nil, fmt.Errorf("%w: browser storage is encrypted, but no encryption key is configured", errtext.ErrInvalidInput)
+	}
+	plain, err := slr.Open(raw)
+	if err != nil {
+		return nil, fmt.Errorf("%w: browser storage could not be decrypted with the configured encryption key", errtext.ErrInvalidInput)
+	}
+	return plain, nil
+}
+
 func decodeBrowserStorageSnapshot(
 	stateRaw []byte,
 	gameRaws map[ident.GameID][]byte,
 	imageRaws map[string][]byte,
 	requireSettings bool,
+	slr *sealer.Sealer,
 ) (memstore.Snapshot, error) {
-	state, err := datafiles.DecodeBrowserStorageState(stateRaw)
+	plainState, err := unsealBrowserStoragePart(stateRaw, slr)
+	if err != nil {
+		return memstore.Snapshot{}, err
+	}
+	state, err := datafiles.DecodeBrowserStorageState(plainState)
 	if err != nil {
 		return memstore.Snapshot{}, err
 	}
@@ -193,7 +263,11 @@ func decodeBrowserStorageSnapshot(
 		if !expectedImages[hash] {
 			return memstore.Snapshot{}, fmt.Errorf("%w: unexpected image %q not listed in state", errtext.ErrInvalidInput, hash)
 		}
-		img, err := datafiles.DecodeBrowserStorageImage(hash, raw)
+		plainImg, err := unsealBrowserStoragePart(raw, slr)
+		if err != nil {
+			return memstore.Snapshot{}, err
+		}
+		img, err := datafiles.DecodeBrowserStorageImage(hash, plainImg)
 		if err != nil {
 			return memstore.Snapshot{}, err
 		}
@@ -202,7 +276,11 @@ func decodeBrowserStorageSnapshot(
 
 	games := make(map[ident.GameID]memstore.GameSnapshot, len(gameRaws))
 	for gid, raw := range gameRaws {
-		g, err := datafiles.DecodeBrowserStorageGame(raw)
+		plainGame, err := unsealBrowserStoragePart(raw, slr)
+		if err != nil {
+			return memstore.Snapshot{}, err
+		}
+		g, err := datafiles.DecodeBrowserStorageGame(plainGame)
 		if err != nil {
 			return memstore.Snapshot{}, err
 		}

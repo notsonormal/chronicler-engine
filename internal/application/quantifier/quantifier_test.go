@@ -22,7 +22,7 @@ func TestAJSONAnswerNamesTheCharactersAndTheMovement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Characters) != 1 || r.Characters[0] != "ann" || r.Destination != "hall" || r.NewRoom != "Cool." {
+	if len(r.Present) != 1 || r.Present[0] != "ann" || r.Destination != "hall" || r.NewRoomDescription != "Cool." {
 		t.Fatalf("%+v", r)
 	}
 }
@@ -35,26 +35,32 @@ func TestTheAnswerMayBeFencedOrWrappedInProse(t *testing.T) {
 		`{"npcs_in_room":["bob"]}`,
 	} {
 		r, err := quantifier.Read(answer, false, "", known)
-		if err != nil || len(r.Characters) != 1 || r.Characters[0] != "bob" {
+		if err != nil || len(r.Present) != 1 || r.Present[0] != "bob" {
 			t.Errorf("%q: %+v %v", answer, r, err)
 		}
 	}
 }
 
-func TestAnAnswerThatIsNotJSONButNamesACharacterIsReadWithLessConfidence(t *testing.T) {
+func TestAnAnswerWithoutAListOfCharactersIsRefused(t *testing.T) {
 	t.Parallel()
-	r, err := quantifier.Read("Ann is here.", false, "", known)
-	if err != nil || len(r.Characters) != 1 || r.Characters[0] != "ann" {
-		t.Fatalf("%+v %v", r, err)
+	for _, answer := range []string{
+		"Nobody.", "Ann is here.", "null", "{}", "[]", `["ann"]`,
+		`{"characters_present":null}`, `{"characters":["ann"]}`, `{"characters_present":"ann"}`,
+		`{"error":"I cannot help with that."}`, `{"movement":{"destination":"hall"}}`,
+	} {
+		r, err := quantifier.Read(answer, false, "raw", known)
+		var model *ports.ModelError
+		if !errors.As(err, &model) || model.Kind != ports.ErrParse || model.RawResponse != "raw" {
+			t.Errorf("%q: read as %+v with error %v, want a refusal", answer, r, err)
+		}
 	}
 }
 
-func TestAnAnswerWithNeitherJSONNorACharacterIsRefused(t *testing.T) {
+func TestAnEmptyListSaysThatNobodyIsThere(t *testing.T) {
 	t.Parallel()
-	_, err := quantifier.Read("Nobody.", false, "raw", known)
-	var model *ports.ModelError
-	if !errors.As(err, &model) || model.Kind != ports.ErrParse || model.RawResponse != "raw" {
-		t.Fatalf("%v", err)
+	r, err := quantifier.Read(`{"characters_present":[]}`, false, "", known)
+	if err != nil || len(r.Present) != 0 {
+		t.Fatalf("%+v %v", r, err)
 	}
 }
 
@@ -73,12 +79,8 @@ func TestRepeatedCharacterIDsAreDeduplicated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Characters) != 2 || r.Characters[0] != "ann" || r.Characters[1] != "bob" {
-		t.Fatalf("got %v, want [ann bob]", r.Characters)
-	}
-	r, err = quantifier.Read("Ann is here.", false, "", []ident.CharacterID{"ann", "ann"})
-	if err != nil || len(r.Characters) != 1 || r.Characters[0] != "ann" {
-		t.Fatalf("fallback got %+v %v", r, err)
+	if len(r.Present) != 2 || r.Present[0] != "ann" || r.Present[1] != "bob" {
+		t.Fatalf("got %v, want [ann bob]", r.Present)
 	}
 }
 
@@ -113,7 +115,7 @@ func TestTheRegionOfAnAddedRoomIsReadAsOneOfThreeAnswersAndNeverCostsTheRest(t *
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if r.Region != tc.want || r.Destination != "Shack" || len(r.Characters) != 1 {
+		if r.NewRoomRegion != tc.want || r.Destination != "Shack" || len(r.Present) != 1 {
 			t.Errorf("%s: got %+v, want the Region %+v with the destination and the Character", name, r, tc.want)
 		}
 	}
@@ -133,7 +135,7 @@ func TestAJoinThatIsNoTextNeverCostsTheRest(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if r.Joins != tc.want || r.Direction != tc.want || r.Destination != "Shack" || len(r.Characters) != 1 {
+		if r.NewRoomJoins != tc.want || r.NewRoomDirection != tc.want || r.Destination != "Shack" || len(r.Present) != 1 {
 			t.Errorf("%s: got %+v, want the join and the direction %q with the destination and the Character", name, r, tc.want)
 		}
 	}

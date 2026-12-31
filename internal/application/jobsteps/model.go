@@ -64,7 +64,8 @@ func (s *callSink) log() jobspec.CallLog {
 func (m *modelAdapter) newRecorder() (*calls.Recorder, *callSink) {
 	sink := &callSink{store: m.b.store}
 	return calls.New(m.b.models, sink, m.b.clock, m.b.env, m.b.log).
-		WithForceStopStoringPrompts(m.b.forceStopStoringPrompts), sink
+		WithForceStopStoringPrompts(m.b.forceStopStoringPrompts).
+		WithDemo(m.b.demo), sink
 }
 
 type narratorSpec struct {
@@ -381,7 +382,12 @@ func (m *modelAdapter) askQuantifier(ctx context.Context, call jobspec.Call, ask
 		return quantifierResult(rules.Keeping(ask.state), ask.world, ask.persona, ask.perspective, ask.tense, log)
 	}
 	promptMsgs := ask.input.Messages()
-	maxTokens, err := prompt.ClampedMaxTokens(ask.conn, promptMsgs[0].Text, promptMsgs[1].Text)
+	schema := quantifier.AnswerSchema(ask.known)
+	sent := []string{promptMsgs[0].Text, promptMsgs[1].Text}
+	if ask.conn.StructuredAnswers {
+		sent = append(sent, string(schema.Schema)) // Providers count the schema as prompt.
+	}
+	maxTokens, err := prompt.ClampedMaxTokens(ask.conn, sent...)
 	if err != nil {
 		return fallback(jobspec.CallLog{Skip: true}), toCallError(err)
 	}
@@ -391,13 +397,14 @@ func (m *modelAdapter) askQuantifier(ctx context.Context, call jobspec.Call, ask
 		Role: failure.Quantifier, Kind: string(story.CallQuantifier), Game: call.Game, Job: call.JobID,
 		Connection: ask.conn, Messages: promptMsgs, MaxTokens: maxTokens,
 		Temperature: qParams.Temperature, TopP: qParams.TopP, Custom: qParams.Custom,
-	}, func(a calls.Answer) (quantifier.Result, error) {
+		Schema: schema,
+	}, func(a calls.Answer) (rules.QuantifierResult, error) {
 		return quantifier.Read(a.Text, a.StoppedAtLimit, a.RawResponse, ask.known)
 	})
 	if err != nil {
 		return fallback(sink.log()), toCallError(err)
 	}
-	return quantifierResult(parsed.Apply(rules.Keeping(ask.state), ask.known), ask.world, ask.persona, ask.perspective, ask.tense, sink.log()), nil
+	return quantifierResult(parsed, ask.world, ask.persona, ask.perspective, ask.tense, sink.log()), nil
 }
 
 func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobspec.QuantifierResult, error) {
@@ -679,6 +686,10 @@ func toCallError(err error) *jobspec.CallError {
 	}
 	switch model.Kind {
 	case ports.ErrHTTP:
+		if model.DemoLimit {
+			ce.Failure = jobspec.CallDemoLimitReached
+			return ce
+		}
 		switch model.Status {
 		case 401, 403:
 			ce.Failure = jobspec.CallKeyRefused

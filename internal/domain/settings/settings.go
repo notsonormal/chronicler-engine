@@ -17,8 +17,11 @@ import (
 const (
 	ProviderOpenRouter = "OpenRouter"
 	ProviderOpenCodeGo = "OpenCodeGo"
+	ProviderNanoGPT    = "NanoGPT"
 	ProviderOllama     = "Ollama"
-	ProviderMock       = "Mock"
+	// Any other endpoint that speaks the chat-completions format. It has no address of its own.
+	ProviderCustom = "Custom"
+	ProviderMock   = "Mock"
 )
 
 type TextCheckMode string
@@ -123,6 +126,7 @@ type Connection struct {
 	ReasoningEffort   string             `json:"reasoning_effort,omitempty"`
 	ProviderOrder     []string           `json:"provider_order,omitempty"`
 	PinProviderOrder  bool               `json:"pin_provider_order,omitempty"`
+	StructuredAnswers bool               `json:"structured_answers,omitempty"`
 }
 
 // ConnectionSlots assigns Connections to call kinds. Narration and Quantifier are required.
@@ -331,6 +335,9 @@ func (s Settings) Check() error {
 		}
 		if !NameAvailable(s.Connections, connection.Name, connection.ID) {
 			return fmt.Errorf("connection name %q is used twice", connection.Name)
+		}
+		if err := connection.CheckAddress(); err != nil {
+			return fmt.Errorf("connection %q: %w", connection.ID, err)
 		}
 	}
 	for _, slot := range []struct {

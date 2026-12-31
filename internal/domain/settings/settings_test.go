@@ -33,6 +33,7 @@ func TestCheckRefusesSettingsThatNoGameCanRunWith(t *testing.T) {
 		{"same id twice", func(s *settings.Settings) { s.Connections[1].ID = "a" }, `connection id "a"`},
 		{"blank name", func(s *settings.Settings) { s.Connections[0].Name = "   " }, "empty name"},
 		{"same name in another case", func(s *settings.Settings) { s.Connections[1].Name = " MAIN " }, "used twice"},
+		{"custom endpoint with no address", func(s *settings.Settings) { s.Connections[0].Provider = settings.ProviderCustom }, "needs a Base URL"},
 		{"narration slot", func(s *settings.Settings) { s.Slots.Narration = "ghost" }, `narration connection "ghost"`},
 		{"empty quantifier slot", func(s *settings.Settings) { s.Slots.Quantifier = "" }, `quantifier connection ""`},
 		{"impersonate slot", func(s *settings.Settings) { s.Slots.Impersonate = "ghost" }, `impersonate connection "ghost"`},
@@ -114,7 +115,7 @@ func TestParseTextCheckModeIsStrict(t *testing.T) {
 
 func TestProviderAndReasoningEffortParsing(t *testing.T) {
 	t.Parallel()
-	if !slices.Equal(settings.SelectableProviders, []string{settings.ProviderOpenRouter, settings.ProviderOpenCodeGo, settings.ProviderOllama}) {
+	if !slices.Equal(settings.SelectableProviders, []string{settings.ProviderOpenRouter, settings.ProviderOpenCodeGo, settings.ProviderNanoGPT, settings.ProviderOllama, settings.ProviderCustom}) {
 		t.Fatalf("SelectableProviders = %v", settings.SelectableProviders)
 	}
 	for _, tc := range []struct{ wire, want string }{

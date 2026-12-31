@@ -29,6 +29,7 @@ type ConnectionRow struct {
 	Name             string
 	ProviderLabel    string
 	Model            string
+	Locked           bool
 	UsedByNarrator   bool
 	UsedByQuantifier bool
 	LacksAPIKey      bool
@@ -43,6 +44,12 @@ type SettingsPanel struct {
 	StopStoringPrompts       bool
 	StopStoringPromptsForced bool
 	BrowserStorageMode       bool
+	DemoMode                 bool
+	DemoProviderLabel        string
+	DemoTermsURL             string
+	DemoPrivacyURL           string
+	LockedConnectionID       ident.ConnectionID
+	DemoBudgetExhausted      bool
 	MissingAPIKeyWarnings    []appsettings.MissingAPIKeyWarning
 }
 
@@ -59,10 +66,12 @@ type ConnectionForm struct {
 	ReasoningEfforts   []ChoiceOption
 	HasAPIKey          bool
 	BrowserStorageMode bool
+	DemoMode           bool
 	BaseURL            string
 	SingleUserMessage  bool
 	ProviderOrder      string
 	PinProviderOrder   bool
+	StructuredAnswers  bool
 	FormAction         string
 }
 
@@ -75,7 +84,7 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 	if err != nil {
 		return SettingsPanel{}, err
 	}
-	warnings := appsettings.MissingAPIKeys(cfg, r.env)
+	warnings := appsettings.MissingAPIKeys(cfg, r.env, r.demo)
 	lacksKey := make(map[ident.ConnectionID]bool, len(warnings))
 	for _, w := range warnings {
 		lacksKey[w.ConnectionID] = true
@@ -127,8 +136,11 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 	ordered := cfg.OrderedConnections()
 	connRows := make([]ConnectionRow, 0, len(ordered))
 	for _, c := range ordered {
+		locked := r.demo.Policy.IsLockedConnection(c.ID)
 		var deleteTitle string
-		if refusal := cfg.DeleteRefusal(c.ID); refusal != nil {
+		if locked {
+			deleteTitle = "The demo connection cannot be deleted"
+		} else if refusal := cfg.DeleteRefusal(c.ID); refusal != nil {
 			deleteTitle = refusal.Message()
 		}
 		connRows = append(connRows, ConnectionRow{
@@ -136,6 +148,7 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 			Name:             c.Name,
 			ProviderLabel:    c.ProviderLabel(),
 			Model:            c.Model,
+			Locked:           locked,
 			UsedByNarrator:   c.ID == cfg.Slots.Narration,
 			UsedByQuantifier: c.ID == cfg.Slots.Quantifier,
 			LacksAPIKey:      lacksKey[c.ID],
@@ -152,6 +165,8 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 		})
 	}
 
+	demoInfo := r.DemoInfo(ctx, nil)
+
 	return SettingsPanel{
 		Roles:                    roleRows,
 		Degraded:                 slices.ContainsFunc(roleRows, func(r SettingsRoleRow) bool { return r.Health.LastError != "" }),
@@ -160,15 +175,25 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 		StopStoringPrompts:       r.forceStopStoringPrompts || cfg.StopStoringPrompts,
 		StopStoringPromptsForced: r.forceStopStoringPrompts,
 		BrowserStorageMode:       r.browserStorageMode,
+		DemoMode:                 demoInfo.Enabled,
+		DemoProviderLabel:        demoInfo.ProviderLabel,
+		DemoTermsURL:             demoInfo.TermsURL,
+		DemoPrivacyURL:           demoInfo.PrivacyURL,
+		LockedConnectionID:       demoInfo.LockedConnectionID,
+		DemoBudgetExhausted:      demoInfo.BudgetExhausted,
 		MissingAPIKeyWarnings:    warnings,
 	}, nil
 }
 
 func (r *Reader) ConnectionForm(ctx context.Context, id *ident.ConnectionID) (ConnectionForm, error) {
 	if id == nil {
-		form := buildConnectionForm(nil)
+		form := buildConnectionForm(nil, r.demo.Policy.Enabled)
 		form.BrowserStorageMode = r.browserStorageMode
+		form.DemoMode = r.demo.Policy.Enabled
 		return form, nil
+	}
+	if r.demo.Policy.IsLockedConnection(*id) {
+		return ConnectionForm{}, fmt.Errorf("%w: The demo connection cannot be edited", errtext.ErrInvalidInput)
 	}
 	cfg, err := r.store.Settings(ctx)
 	if err != nil {
@@ -178,20 +203,25 @@ func (r *Reader) ConnectionForm(ctx context.Context, id *ident.ConnectionID) (Co
 	if !ok {
 		return ConnectionForm{}, fmt.Errorf("%w: Connection not found", errtext.ErrNotFound)
 	}
-	form := buildConnectionForm(&conn)
+	form := buildConnectionForm(&conn, r.demo.Policy.Enabled)
 	form.BrowserStorageMode = r.browserStorageMode
+	form.DemoMode = r.demo.Policy.Enabled
 	return form, nil
 }
 
-func buildConnectionForm(conn *settings.Connection) ConnectionForm {
+func buildConnectionForm(conn *settings.Connection, demoMode bool) ConnectionForm {
 	selectedProvider := settings.ProviderOpenRouter
 	selectedEffort := ""
 	if conn != nil {
 		selectedProvider = conn.Provider
 		selectedEffort = conn.ReasoningEffort
 	}
-	providers := make([]ChoiceOption, 0, len(settings.SelectableProviders))
-	for _, p := range settings.SelectableProviders {
+	allowed := settings.SelectableProviders
+	if demoMode {
+		allowed = settings.DemoAllowedProviders
+	}
+	providers := make([]ChoiceOption, 0, len(allowed))
+	for _, p := range allowed {
 		providers = append(providers, ChoiceOption{
 			Value:    settings.ProviderWireID(p),
 			Label:    settings.ProviderLabelOf(p),
@@ -234,6 +264,7 @@ func buildConnectionForm(conn *settings.Connection) ConnectionForm {
 		SingleUserMessage: conn.SingleUserMessage,
 		ProviderOrder:     strings.Join(conn.ProviderOrder, ", "),
 		PinProviderOrder:  conn.PinProviderOrder,
+		StructuredAnswers: conn.StructuredAnswers,
 		FormAction:        "/connections/" + string(conn.ID) + "/edit",
 	}
 }

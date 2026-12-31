@@ -28,8 +28,8 @@ type routeEntry struct {
 	globalHandler http.Handler
 }
 
-func Routes() []RouteInfo {
-	table := (&server{}).routeTable()
+func Routes(demoMode bool) []RouteInfo {
+	table := (&server{Deps: Deps{DemoMode: demoMode}}).routeTable()
 	routes := make([]RouteInfo, 0, len(table))
 	for _, entry := range table {
 		routes = append(routes, entry.RouteInfo)
@@ -125,7 +125,7 @@ func (s *server) routeTable() []routeEntry {
 		}
 	}
 
-	return []routeEntry{
+	routes := []routeEntry{
 		globalFunc("GET", "/health", "reports server liveness without game or instance data", s.health),
 		globalFunc("GET", "/{$}", "serves the dashboard shell HTML", s.index),
 		globalFunc("GET", "/assets/{file...}", "serves static dashboard JS and CSS assets", s.asset),
@@ -150,8 +150,6 @@ func (s *server) routeTable() []routeEntry {
 		gameRoute("POST", "/rewrite/remove", chatRemoveWords, s.removeRequest),
 		gameRoute("POST", "/reset", resetGameWords, s.resetGame),
 		gameRoute("POST", "/status/reset-busy", stopWords, s.reset),
-		gameRoute("GET", "/debug/is_busy", busyWords, s.isBusy),
-		gameRoute("GET", "/debug/state", debugStateWords, s.debugState),
 		gameRoute("GET", "/fragment/message/{id}/room", formWords, s.roomForm),
 		gameRoute("GET", "/fragment/game/characters/{id}/view", formWords, s.gameCharacterPreview),
 		gameRoute("GET", "/fragment/game/persona", formWords, s.gamePersonaForm),
@@ -236,6 +234,13 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("GET", "/fragment/llm-messages/{id}", "opens the read-only LLM message record dialog across Games", s.llmMessageRecord, formWords),
 		globalFunc("GET", "/changes", "reads the engine-wide server id and revision counter", s.changes),
 		globalFunc("GET", "/screen", "reads the named Game (via game query or X-Chronicler-Game) or the initial Game when none is named", s.screen),
-		globalFunc("GET", "/debug/backend", "reads the current Narration Connection backend and model", s.debugBackend),
 	}
+	if !s.DemoMode {
+		routes = append(routes,
+			gameRoute("GET", "/debug/is_busy", busyWords, s.isBusy),
+			gameRoute("GET", "/debug/state", debugStateWords, s.debugState),
+			globalFunc("GET", "/debug/backend", "reads the current Narration Connection backend and model", s.debugBackend),
+		)
+	}
+	return routes
 }

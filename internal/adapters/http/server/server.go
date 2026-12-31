@@ -31,6 +31,14 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
+type DemoMeta struct {
+	Enabled          bool   `json:"enabled"`
+	ProviderLabel    string `json:"provider_label"`
+	TermsURL         string `json:"terms_url"`
+	PrivacyURL       string `json:"privacy_url,omitempty"`
+	LockedConnection string `json:"locked_connection_id"`
+}
+
 type Deps struct {
 	Ledger             *revision.Ledger
 	Games              Games
@@ -51,6 +59,8 @@ type Deps struct {
 	DataDirs           []string
 	ResolveStaticImage StaticImageResolver
 	BrowserStorageMode bool
+	DemoMode           bool
+	DemoMeta           *DemoMeta
 	Log                *slog.Logger
 }
 
@@ -252,10 +262,11 @@ func (s *server) changes(w http.ResponseWriter, _ *http.Request) {
 	srv, rev := s.Ledger.Changes()
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(struct {
-		Server         string `json:"server"`
-		Revision       uint64 `json:"revision"`
-		BrowserStorage bool   `json:"browser_storage,omitempty"`
-	}{srv, uint64(rev), s.BrowserStorageMode})
+		Server         string    `json:"server"`
+		Revision       uint64    `json:"revision"`
+		BrowserStorage bool      `json:"browser_storage,omitempty"`
+		Demo           *DemoMeta `json:"demo,omitempty"`
+	}{srv, uint64(rev), s.BrowserStorageMode, s.DemoMeta})
 }
 
 func (s *server) isBusy(w http.ResponseWriter, r *http.Request, game ident.GameID) {
@@ -577,7 +588,6 @@ type screenOptions struct {
 
 type partRenderer func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error)
 
-// partRenderers has one entry for each of `render.KnownParts`; a test keeps the two in step.
 func (s *server) partRenderers() map[string]partRenderer {
 	onGame := func(build func(ctx context.Context, reader *views.Reader, game ident.GameID) (string, error)) partRenderer {
 		return func(ctx context.Context, reader *views.Reader, game *ident.GameID, _ screenOptions) (string, error) {

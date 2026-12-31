@@ -21,7 +21,7 @@ function removeOldEngineFolders(): void {
 export default function globalSetup(): void {
   removeOldEngineFolders();
   mkdirSync(repoRoot + "/tmp", { recursive: true });
-  execFileSync("go", ["build", "-o", binaryPath, "./cmd/chronicler"], {
+  execFileSync("go", ["build", "-tags", "chronicler_browser_test", "-o", binaryPath, "./cmd/chronicler"], {
     cwd: repoRoot,
     stdio: "inherit",
   });

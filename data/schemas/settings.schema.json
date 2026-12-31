@@ -20,7 +20,7 @@
           },
           "provider": {
             "type": "string",
-            "enum": ["OpenRouter", "Mock", "Ollama", "OpenCodeGo"],
+            "enum": ["OpenRouter", "Mock", "Ollama", "OpenCodeGo", "NanoGPT", "Custom"],
             "description": "LLM backend provider."
           },
           "model": {
@@ -29,11 +29,11 @@
           },
           "api_key": {
             "type": "string",
-            "description": "Optional API key. If it is omitted or blank, the environment variable of the provider is used, but only at the default base URL of the provider."
+            "description": "Optional API key. If it is omitted or blank, an OpenRouter, OpenCodeGo or NanoGPT connection at its default base URL uses the environment variable of the provider. Ollama uses no key, and a Custom provider needs one only when its service does."
           },
           "base_url": {
             "type": "string",
-            "description": "Optional custom base URL for the provider API."
+            "description": "Optional base URL for the provider API. A Custom provider has no address of its own, so it needs one, such as https://api.neuralwatt.com/v1."
           },
           "single_user_message": {
             "type": "boolean",
@@ -74,6 +74,11 @@
             "type": "boolean",
             "default": false,
             "description": "Whether to use only the hosts of provider_order, with no fallback to other hosts. Sent as provider.allow_fallbacks = false."
+          },
+          "structured_answers": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether to send a JSON schema with each call that has one, so that the provider holds the answer to it. Turn it on only for a provider and model that support response_format json_schema."
           }
         },
         "required": ["id", "name", "provider", "model"],

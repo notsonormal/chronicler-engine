@@ -1,1 +1,1 @@
-{{define "header"}}<span class="game-title">Chronicler Engine</span><span class="game-name">{{.Line}}</span>{{end}}
+{{define "header"}}<span class="game-title">Chronicler Engine</span><span class="game-name">{{.Line}}</span>{{if .Demo.Enabled}}<span id="demo-state" hidden data-provider-label="{{.Demo.ProviderLabel}}" data-terms-url="{{.Demo.TermsURL}}" data-privacy-url="{{.Demo.PrivacyURL}}" data-needs-privacy-ack="{{.NeedsPrivacyAck}}" data-budget-exhausted="{{.Demo.BudgetExhausted}}"></span>{{end}}{{end}}
