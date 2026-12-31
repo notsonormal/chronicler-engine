@@ -49,8 +49,7 @@ type storedAddedRoom struct {
 }
 
 type storedEncounter struct {
-	TimesMet         int  `json:"times_met"`
-	CurrentlyMeeting bool `json:"currently_meeting"`
+	TimesMet int `json:"times_met"`
 }
 
 type storedLoadedEntries struct {

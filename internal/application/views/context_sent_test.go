@@ -101,7 +101,7 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 					sawMemBefore = true
 				}
 				spans = append(spans, story.PromptPartSpan{
-					Kind:         string(p.Kind),
+					Kind:         p.Kind,
 					Item:         p.Item,
 					Name:         p.Name,
 					MessageIndex: p.Message,
@@ -293,7 +293,7 @@ func TestContextSentObjectiveLoreWithAndWithoutClosingTagDoesNotFalselyFlagChang
 					}
 				}
 				spans = append(spans, story.PromptPartSpan{
-					Kind:         string(p.Kind),
+					Kind:         p.Kind,
 					Item:         p.Item,
 					Name:         p.Name,
 					MessageIndex: p.Message,
@@ -473,7 +473,7 @@ func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	spans := make([]story.PromptPartSpan, 0, len(cleanParts))
 	for _, p := range cleanParts {
 		spans = append(spans, story.PromptPartSpan{
-			Kind:         string(p.Kind),
+			Kind:         p.Kind,
 			Item:         p.Item,
 			Name:         p.Name,
 			MessageIndex: p.Message,

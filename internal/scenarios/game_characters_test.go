@@ -51,7 +51,7 @@ func TestGameCharacterPreviewShowsOverlaidPublicFieldsAndOmitsSpoilers(t *testin
 					Secrets:         "Hidden Bob secret.",
 					ExampleDialogue: "Hidden Bob dialogue.",
 					Inventory:       []string{"Silver key for {{user}}"},
-					Relationships:   []world.Relationship{{With: "Amy", Static: "Hidden Bob relationship."}},
+					Relationships:   []world.Relationship{{WithPersona: true, Static: "Hidden Bob relationship."}},
 					ProfileImage:    "data/images/bob_profile.png",
 					HeadshotImage:   "data/images/bob_head.png",
 				},

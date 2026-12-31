@@ -105,10 +105,14 @@ func TestSQLiteTargetedFixes(t *testing.T) {
 		msgID := msgs[0].ID
 
 		badChanges := []story.NewCardChange{
-			{Origin: "bogus", TargetKind: story.CardCharacter, Field: story.FieldRole},
+			{Origin: "bogus", TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole},
 			{TargetKind: "bogus", Field: story.FieldRole},
-			{TargetKind: story.CardCharacter, Field: "bogus"},
-			{TargetKind: story.CardCharacter, Field: story.FieldRelationship, PartnerKind: "bogus"},
+			{TargetKind: story.CardCharacter, TargetID: "", Field: story.FieldRole},
+			{TargetKind: story.CardCharacter, TargetID: "aria", Field: "bogus"},
+			{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRelationship, PartnerKind: "bogus"},
+			{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRelationship, PartnerKind: story.CardCharacter, PartnerID: ""},
+			{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRelationship, PartnerKind: story.CardCharacter, PartnerID: "aria"},
+			{TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRole, PartnerKind: story.CardPersona},
 		}
 		for _, bc := range badChanges {
 			memstore.WantErr(t, "bad SaveCardChanges", st.Update(ctx, gid, func(tx ports.GameTx) error {
@@ -136,6 +140,14 @@ func TestSQLiteTargetedFixes(t *testing.T) {
 		if _, err := raw.ExecContext(ctx, `INSERT INTO card_changes(game_id,owning_message_id,owning_swipe_index,origin,source_message_id,target_kind,target_id,target_name,field,partner_kind,partner_id,partner_name,replaced_text,new_text,undone,created_at)
 VALUES(?, ?, 0, 'bad', 0, 'character', 'a', '', 'role', '', '', '', '', '', 0, '2026-01-01T00:00:00.000000000Z')`, gid, msgID); err == nil {
 			t.Fatal("expected SQLite CHECK to reject invalid card_changes.origin")
+		}
+		if _, err := raw.ExecContext(ctx, `INSERT INTO card_changes(game_id,owning_message_id,owning_swipe_index,origin,source_message_id,target_kind,target_id,target_name,field,partner_kind,partner_id,partner_name,replaced_text,new_text,undone,created_at)
+VALUES(?, ?, 0, 'memory_writer', 0, 'character', '', '', 'role', '', '', '', '', '', 0, '2026-01-01T00:00:00.000000000Z')`, gid, msgID); err == nil {
+			t.Fatal("expected SQLite CHECK to reject empty target_id on character card_change")
+		}
+		if _, err := raw.ExecContext(ctx, `INSERT INTO card_changes(game_id,owning_message_id,owning_swipe_index,origin,source_message_id,target_kind,target_id,target_name,field,partner_kind,partner_id,partner_name,replaced_text,new_text,undone,created_at)
+VALUES(?, ?, 0, 'memory_writer', 0, 'character', 'a', '', 'relationship', 'character', 'a', '', '', '', 0, '2026-01-01T00:00:00.000000000Z')`, gid, msgID); err == nil {
+			t.Fatal("expected SQLite CHECK to reject self-relationship card_change")
 		}
 		if _, err := raw.ExecContext(ctx, `INSERT INTO player_changes(game_id,target_kind,target_id,field,partner_kind,partner_id,use_world,new_text,world_text,created_at)
 VALUES(?, 'character', 'a', 'role', '', '', 0, '', '', '2026-01-01T00:00:00.000000000Z')`, gid); err == nil {

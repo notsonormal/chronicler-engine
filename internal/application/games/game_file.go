@@ -740,11 +740,11 @@ func remapCardChangePersonaIDs(changes []ports.ImportedCardChange, oldKey, newKe
 	out := make([]ports.ImportedCardChange, len(changes))
 	for i, cc := range changes {
 		cp := cc
-		if cp.Change.TargetKind == story.CardPersona && cp.Change.TargetID == string(oldKey) {
-			cp.Change.TargetID = string(newKey)
+		if cp.Change.TargetKind == story.CardPersona && cp.Change.TargetID == ident.CharacterID(oldKey) {
+			cp.Change.TargetID = ""
 		}
-		if cp.Change.PartnerKind == story.CardPersona && cp.Change.PartnerID == string(newKey) {
-			cp.Change.PartnerID = string(newKey)
+		if cp.Change.PartnerKind == story.CardPersona && cp.Change.PartnerID == ident.CharacterID(oldKey) {
+			cp.Change.PartnerID = ""
 		}
 		out[i] = cp
 	}

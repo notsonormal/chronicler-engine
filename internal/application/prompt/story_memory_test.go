@@ -137,7 +137,7 @@ func TestStoryMemoryWriterPromptMatchesReferenceFormat(t *testing.T) {
 		"<PreviousEntry>\n[#4-#7] Day 1, evening. The inn. Took part: Julian.\nJulian rented a room for three nights.\n</PreviousEntry>",
 		"<Messages>\n[#8 Julian]\nI ask about a room.\n\n[#9 Narration]\nThe innkeeper slides over a brass key.\n</Messages>",
 		"These are the story Messages #8 to #9, which leave the narrator's context now.",
-		"<Cards>\n--- Ann ---\nRelationships: (none)\n\n--- Bob ---\nRole: Watch captain.\nScenario: Guards the gate for Julian.\nSecrets: Owes money.\nRelationships:\n- Ann: Trusts Ann with Julian's mail.\n\n--- Julian (the player character) ---\nRole: Traveler.\nScenario: Arrived at dusk.\nRelationships:\n- ann: Met briefly.\n</Cards>",
+		"<Cards>\n--- Ann ---\nRelationships: (none)\n\n--- Bob ---\nRole: Watch captain.\nScenario: Guards the gate for Julian.\nSecrets: Owes money.\nRelationships:\n- Ann: Trusts Ann with Julian's mail.\n\n--- Julian (the player character) ---\nRole: Traveler.\nScenario: Arrived at dusk.\nRelationships:\n- Ann: Met briefly.\n</Cards>",
 		"\"card_changes\": [{\"card\": \"\", \"field\": \"role|scenario|secrets|relationship\", \"with\": \"\", \"replaces\": \"\", \"text\": \"\", \"message\": 0}]}",
 	} {
 		if !strings.Contains(user, want) {

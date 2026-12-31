@@ -608,10 +608,10 @@ func (s *memStore) restoreGames(snap Snapshot) error {
 
 		type playerSlotKey struct {
 			targetKind  story.CardTargetKind
-			targetID    string
+			targetID    ident.CharacterID
 			field       story.CardField
 			partnerKind story.CardTargetKind
-			partnerID   string
+			partnerID   ident.CharacterID
 		}
 		var playerChanges []story.PlayerChange
 		if len(gs.PlayerChanges) > 0 {

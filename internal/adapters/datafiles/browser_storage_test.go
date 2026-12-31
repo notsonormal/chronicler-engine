@@ -253,14 +253,16 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 	}
 
 	assertAllFieldsNonZero(t, "BrowserStorageState", reflect.ValueOf(inState), map[string]bool{
-		"BrowserStorageState.Worlds[].Characters":           true,
-		"BrowserStorageState.Worlds[].Triggers[].After":     true,
-		"BrowserStorageState.Worlds[].Triggers[].Nudge":     true,
-		"BrowserStorageState.Worlds[].Triggers[].Every":     true,
-		"BrowserStorageState.Worlds[].Triggers[].Narration": true,
-		"BrowserStorageState.Presets[].IsDefault":           true,
-		"BrowserStorageState.Presets[].OptionCount":         true,
-		"BrowserStorageState.Presets[].ResponseLength":      true,
+		"BrowserStorageState.Worlds[].Characters":                      true,
+		"BrowserStorageState.Worlds[].Triggers[].After":                true,
+		"BrowserStorageState.Worlds[].Triggers[].Nudge":                true,
+		"BrowserStorageState.Worlds[].Triggers[].Every":                true,
+		"BrowserStorageState.Worlds[].Triggers[].Narration":            true,
+		"BrowserStorageState.Presets[].IsDefault":                      true,
+		"BrowserStorageState.Presets[].OptionCount":                    true,
+		"BrowserStorageState.Presets[].ResponseLength":                 true,
+		"BrowserStorageState.Characters[].Relationships[].WithPersona": true,
+		"BrowserStorageState.Personas[].Relationships[].WithPersona":   true,
 	})
 
 	encState1, err := datafiles.EncodeBrowserStorageState(inState)
@@ -289,7 +291,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 		},
 		PlayerChosenRoom:  true,
 		CharactersPresent: []ident.CharacterID{"char_a"},
-		Encounters:        map[ident.CharacterID]story.Encounter{"char_a": {TimesMet: 2, CurrentlyMeeting: true}},
+		Encounters:        map[ident.CharacterID]story.Encounter{"char_a": {TimesMet: 2}},
 		FiredTriggers:     []ident.TriggerKey{"trig_1"},
 		EventRecord:       &story.EventRecord{TriggerKey: "trig_1", Repeat: true, Name: "Bell", Direction: "Ring."},
 		LoadedEntries: story.LoadedEntries{
@@ -367,7 +369,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 			ID: 6, GameID: 7, OwningMessageID: &ownMsg, OwningSwipeIndex: &ownSwipe,
 			Origin: story.OriginMemoryWriter, SourceMessageID: ownMsg,
 			TargetKind: story.CardCharacter, TargetID: "char_a", TargetName: "Char A",
-			Field: story.FieldRelationship, PartnerKind: story.CardPersona, PartnerID: "pers_a", PartnerName: "Persona A",
+			Field: story.FieldRelationship, PartnerKind: story.CardCharacter, PartnerID: "char_b", PartnerName: "Char B",
 			ReplacedText: "Stranger", NewText: "Friend", Undone: true, CreatedAt: updatedAt,
 		}},
 		HistoryCuts: []story.HistoryCutRecord{{

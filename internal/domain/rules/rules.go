@@ -99,21 +99,13 @@ func Apply(
 	}
 	state.EventRecord = story.CloneEventRecord(fired)
 
-	// Enter/leave transitions run after Trigger evaluation so first-meeting conditions observe
+	// Enter transitions run after Trigger evaluation so first-meeting conditions observe
 	// times_met before the Character's visit increments it.
 	now := state.CharactersPresent
 	for _, id := range now {
 		if !slices.Contains(previous, id) {
 			e := state.Encounters[id]
-			e.CurrentlyMeeting = true
 			e.TimesMet++
-			state.Encounters[id] = e
-		}
-	}
-	for _, id := range previous {
-		if !slices.Contains(now, id) {
-			e := state.Encounters[id]
-			e.CurrentlyMeeting = false
 			state.Encounters[id] = e
 		}
 	}

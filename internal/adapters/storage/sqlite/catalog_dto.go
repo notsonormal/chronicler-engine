@@ -107,8 +107,9 @@ type storedObjective struct {
 }
 
 type storedRelationship struct {
-	With   string `json:"with"`
-	Static string `json:"static"`
+	With        string `json:"with"`
+	WithPersona bool   `json:"with_persona,omitempty"`
+	Static      string `json:"static"`
 }
 
 type storedAgent struct {
@@ -350,7 +351,7 @@ func decodeObjectives(raw string) ([]world.Objective, error) {
 func encodeRelationships(in []world.Relationship) (string, error) {
 	out := make([]storedRelationship, len(in))
 	for i, r := range in {
-		out[i] = storedRelationship{With: string(r.With), Static: r.Static}
+		out[i] = storedRelationship{With: string(r.With), WithPersona: r.WithPersona, Static: r.Static}
 	}
 	return encodeJSON(out)
 }
@@ -362,7 +363,7 @@ func decodeRelationships(raw string) ([]world.Relationship, error) {
 	}
 	out := make([]world.Relationship, len(st))
 	for i, r := range st {
-		out[i] = world.Relationship{With: ident.CharacterID(r.With), Static: r.Static}
+		out[i] = world.Relationship{With: ident.CharacterID(r.With), WithPersona: r.WithPersona, Static: r.Static}
 	}
 	return out, nil
 }

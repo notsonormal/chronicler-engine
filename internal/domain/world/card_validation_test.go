@@ -80,9 +80,14 @@ func TestCleanInventoryAndRelationshipsValidation(t *testing.T) {
 	cleaned, err := world.ValidateAndCleanRelationships("aria", []world.Relationship{
 		{With: "   ", Static: "  "},
 		{With: " bram ", Static: " Old rival "},
+		{WithPersona: true, Static: " Trusts the traveler "},
 	})
-	if err != nil || !reflect.DeepEqual(cleaned, []world.Relationship{{With: "bram", Static: "Old rival"}}) {
-		t.Fatalf("ValidateAndCleanRelationships = (%#v, %v)", cleaned, err)
+	want := []world.Relationship{
+		{With: "bram", Static: "Old rival"},
+		{WithPersona: true, Static: "Trusts the traveler"},
+	}
+	if err != nil || !reflect.DeepEqual(cleaned, want) {
+		t.Fatalf("ValidateAndCleanRelationships = (%#v, %v), want %#v", cleaned, err, want)
 	}
 	cases := []struct {
 		name string
@@ -93,6 +98,9 @@ func TestCleanInventoryAndRelationshipsValidation(t *testing.T) {
 		{"missing text", []world.Relationship{{With: "bram", Static: " "}}, "needs a description"},
 		{"self", []world.Relationship{{With: "aria", Static: "Me"}}, "herself"},
 		{"dup", []world.Relationship{{With: "bram", Static: "A"}, {With: "bram", Static: "B"}}, "Duplicate"},
+		{"persona with char", []world.Relationship{{WithPersona: true, With: "bram", Static: "Both"}}, "cannot also name a Character"},
+		{"persona missing text", []world.Relationship{{WithPersona: true, Static: " "}}, "Persona needs a description"},
+		{"persona dup", []world.Relationship{{WithPersona: true, Static: "A"}, {WithPersona: true, Static: "B"}}, "Duplicate relationship with the Persona"},
 	}
 	for _, tc := range cases {
 		if _, err := world.ValidateAndCleanRelationships("aria", tc.rels); err == nil || !strings.Contains(err.Error(), tc.want) {

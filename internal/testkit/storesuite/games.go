@@ -108,7 +108,7 @@ func testCreateGame(t *testing.T, design memstore.Design) {
 		s0 := msgs[0].Swipes[0]
 		if s0.Index != 0 || s0.Text != "Rowan pauses at the iron gate." || s0.State.CurrentRoomID != "start" ||
 			len(s0.State.CharactersPresent) != 2 || s0.State.CharactersPresent[0] != "bram" || s0.State.CharactersPresent[1] != "aria" ||
-			s0.State.Encounters["bram"] != (story.Encounter{TimesMet: 1, CurrentlyMeeting: true}) ||
+			s0.State.Encounters["bram"] != (story.Encounter{TimesMet: 1}) ||
 			len(s0.State.FiredTriggers) != 0 ||
 			!reflect.DeepEqual(s0.State.Objectives, story.ObjectiveProgress{"obj-1": startedObjective(), "obj-2": {Status: story.ObjectiveWaiting}}) {
 			t.Fatalf("gate swipe = %+v", s0)

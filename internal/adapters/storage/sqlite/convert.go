@@ -21,6 +21,7 @@ func conversions() map[int]convertFunc {
 		8:  convertObjectives,
 		9:  convertNarrationCount,
 		10: convertObjectiveCheck,
+		21: convertCardOverlayIDs,
 	}
 }
 

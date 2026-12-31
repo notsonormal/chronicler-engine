@@ -146,7 +146,7 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 		}
 		ccIDs, err := tx.SaveCardChanges(ids[1], 1, []story.NewCardChange{{
 			Origin: story.OriginMemoryWriter, SourceMessageID: ids[1],
-			TargetKind: story.CardCharacter, TargetID: string(customChar.ID), TargetName: customChar.Name,
+			TargetKind: story.CardCharacter, TargetID: customChar.ID, TargetName: customChar.Name,
 			Field: story.FieldSecrets, ReplacedText: "", NewText: "Holds a key.",
 		}})
 		if err != nil {
@@ -162,7 +162,7 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 			return err
 		}
 		if err := tx.SavePlayerChanges(story.NewPlayerChange{
-			TargetKind: story.CardCharacter, TargetID: string(customChar.ID),
+			TargetKind: story.CardCharacter, TargetID: customChar.ID,
 			Field: story.FieldDescription, NewText: "Edited desc", WorldText: "World desc",
 		}); err != nil {
 			return err

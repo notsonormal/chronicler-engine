@@ -251,7 +251,7 @@ func TestRedactPreservesPromptPartsWithoutPromptText(t *testing.T) {
 		t.Fatalf("PromptParts = %+v, want 2 preserved spans", row.PromptParts)
 	}
 	for _, sp := range row.PromptParts {
-		if strings.Contains(sp.Kind, secret) || strings.Contains(sp.Item, secret) || strings.Contains(sp.Name, secret) {
+		if strings.Contains(string(sp.Kind), secret) || strings.Contains(sp.Item, secret) || strings.Contains(sp.Name, secret) {
 			t.Fatalf("PromptParts leaked prompt text: %+v", sp)
 		}
 	}

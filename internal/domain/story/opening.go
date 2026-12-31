@@ -62,7 +62,7 @@ func StartingState(scenario *world.Scenario, w world.World, room ident.RoomID) S
 		if _, known := w.Character(id); !known {
 			continue
 		}
-		state.Encounters[id] = Encounter{TimesMet: 1, CurrentlyMeeting: true}
+		state.Encounters[id] = Encounter{TimesMet: 1}
 		if !slices.Contains(state.CharactersPresent, id) {
 			state.CharactersPresent = append(state.CharactersPresent, id)
 		}

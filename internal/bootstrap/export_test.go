@@ -123,7 +123,7 @@ func seedExportDB(t *testing.T, dbPath, dataDir string) (ident.GameID, ident.Gam
 			return e
 		}
 		ccIDs, e := tx.SaveCardChanges(ids[1], 1, []story.NewCardChange{{
-			TargetKind: story.CardPersona, TargetID: string(personaKey), Field: story.FieldSecrets, NewText: "saw the key",
+			TargetKind: story.CardPersona, Field: story.FieldSecrets, NewText: "saw the key",
 		}})
 		if e != nil {
 			return e

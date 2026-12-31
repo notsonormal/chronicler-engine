@@ -139,7 +139,7 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 			Secrets:         "Char sec",
 			ExampleDialogue: "Hello!",
 			Inventory:       []string{"key"},
-			Relationships:   []world.Relationship{{With: "char_b", Static: "Rival"}},
+			Relationships:   []world.Relationship{{With: "char_b", Static: "Rival"}, {WithPersona: true, Static: "Trusts traveler"}},
 			ProfileImage:    "data/images/field_world/char_p.png",
 			HeadshotImage:   "data/images/field_world/char_h.png",
 		},
@@ -206,7 +206,7 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 		PlayerChosenRoom:  true,
 		CharactersPresent: []ident.CharacterID{"char_a"},
 		Encounters: map[ident.CharacterID]story.Encounter{
-			"char_a": {TimesMet: 3, CurrentlyMeeting: true},
+			"char_a": {TimesMet: 3},
 		},
 		FiredTriggers: []ident.TriggerKey{"trig_1"},
 		EventRecord: &story.EventRecord{
@@ -274,9 +274,9 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 					TargetID:        "char_a",
 					TargetName:      "Char A",
 					Field:           story.FieldRelationship,
-					PartnerKind:     story.CardPersona,
-					PartnerID:       "free_hero",
-					PartnerName:     "Free Hero",
+					PartnerKind:     story.CardCharacter,
+					PartnerID:       "char_b",
+					PartnerName:     "Char B",
 					ReplacedText:    "Old rel",
 					NewText:         "New rel",
 				},
@@ -378,18 +378,23 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 	}
 
 	ignore := map[string]bool{
-		"GameFile.World.World.Characters":                 true,
-		"GameFile.World.Images[val][]":                    true,
-		"GameFile.FreePersona.WorldKey":                   true,
-		"GameFile.Game.ID":                                true,
-		"GameFile.PlayerChanges":                          true,
-		"GameFile.Messages[].Swipes[].Swipe.LLMMessageID": true,
+		"GameFile.World.World.Characters":                                                true,
+		"GameFile.World.Characters[].Relationships[].With":                               true,
+		"GameFile.World.Characters[].Relationships[].WithPersona":                        true,
+		"GameFile.World.Personas[].Relationships[].WithPersona":                          true,
+		"GameFile.FreePersona.Relationships[].WithPersona":                               true,
+		"GameFile.World.Images[val][]":                                                   true,
+		"GameFile.FreePersona.WorldKey":                                                  true,
+		"GameFile.Game.ID":                                                               true,
+		"GameFile.PlayerChanges":                                                         true,
+		"GameFile.Messages[].Swipes[].Swipe.LLMMessageID":                                true,
 		"GameFile.Messages[].Swipes[].Swipe.State.HeldByRepeatingTriggers[].CharacterID": true,
 		"GameFile.Messages[].Swipes[].RewriteChat[].ID":                                  true,
 		"GameFile.Messages[].Swipes[].RewriteChat[].Drafts[].ID":                         true,
 		"GameFile.Messages[].Swipes[].RewriteChat[].Drafts[].LLMMessageID":               true,
 	}
 	assertAllFieldsNonZero(t, "GameFile", reflect.ValueOf(inGameFile), ignore)
+	assertCollectionFieldsNonZero(t, "CharRelationships", reflect.ValueOf(inChar.Relationships))
 	assertCollectionFieldsNonZero(t, "PlayerChanges", reflect.ValueOf(inGameFile.PlayerChanges))
 
 	codec := datafiles.GameFileCodec{}
@@ -724,7 +729,7 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 		}
 		ccIDs, e := tx.SaveCardChanges(mid, 2, []story.NewCardChange{{
 			Origin: story.OriginMemoryWriter, SourceMessageID: mid, TargetKind: story.CardCharacter, TargetID: "aria", TargetName: "Aria",
-			Field: story.FieldRole, PartnerKind: story.CardPersona, PartnerID: "free_full", PartnerName: "Free Hero",
+			Field: story.FieldRelationship, PartnerKind: story.CardCharacter, PartnerID: "bram", PartnerName: "Bram",
 			ReplacedText: "Old", NewText: "New",
 		}})
 		if e != nil {
@@ -764,7 +769,10 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 	memstore.WantOK(t, "GameFileRecords src", err)
 
 	assertAllFieldsNonZero(t, "Game", reflect.ValueOf(srcRec.Game), nil)
-	assertAllFieldsNonZero(t, "FreePersona", reflect.ValueOf(srcRec.FreePersona), map[string]bool{"FreePersona.WorldKey": true})
+	assertAllFieldsNonZero(t, "FreePersona", reflect.ValueOf(srcRec.FreePersona), map[string]bool{
+		"FreePersona.WorldKey":                    true,
+		"FreePersona.Relationships[].WithPersona": true,
+	})
 	assertAllFieldsNonZero(t, "Dock", reflect.ValueOf(srcRec.Dock), nil)
 	assertAllFieldsNonZero(t, "MemoryEntries", reflect.ValueOf(srcRec.MemoryEntries), nil)
 	assertAllFieldsNonZero(t, "CardChanges", reflect.ValueOf(srcRec.CardChanges), nil)

@@ -30,12 +30,13 @@
 </div>
 </template>
 <div class="rel-rows" data-rel-rows>
-{{$others := .OtherCharacters}}{{range .Relationships}}{{$with := .WithKey}}<div class="rel-row{{if .Missing}} is-flagged{{end}}" data-rel-row>
+{{$others := .OtherCharacters}}{{range .Relationships}}{{$with := .WithKey}}{{$withPersona := .WithPersona}}<div class="rel-row{{if .Missing}} is-flagged{{end}}" data-rel-row>
 {{if .Missing}}<span class="row-flag"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg> Character <code>{{$with}}</code> is not in this World</span>{{end}}
 <select data-rel-with aria-label="Related Character">
 <option value="">Choose Character…</option>
+{{if .WithPersona}}<option value="" data-rel-persona selected>Persona</option>{{end}}
 {{if .Missing}}<option value="{{$with}}" selected>{{$with}} (missing Character)</option>{{end}}
-{{range $others}}<option value="{{.Key}}"{{if eq .Key $with}} selected{{end}}>{{.Name}}</option>{{end}}
+{{range $others}}<option value="{{.Key}}"{{if and (not $withPersona) (eq .Key $with)}} selected{{end}}>{{.Name}}</option>{{end}}
 </select>
 <textarea rows="2" data-rel-text aria-label="Relationship description" placeholder="How they treat or know this Character">{{.StaticText}}</textarea>
 <button type="button" class="btn-danger" data-rel-remove>Remove</button>
