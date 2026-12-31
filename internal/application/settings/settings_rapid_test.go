@@ -106,7 +106,7 @@ func drawConnectionInput(t *rapid.T, cfg settings.Settings) appsettings.Connecti
 	}
 	return appsettings.ConnectionInput{
 		Name:              rapid.SampledFrom(namePool).Draw(t, "name"),
-		Provider:          rapid.SampledFrom([]string{"openrouter", "opencode-go", "ollama", "mock", "bogus"}).Draw(t, "provider"),
+		Provider:          rapid.SampledFrom([]string{"openrouter", "opencode-go", "nanogpt", "ollama", "custom", "mock", "bogus"}).Draw(t, "provider"),
 		Model:             rapid.SampledFrom([]string{"m1", "m2", ""}).Draw(t, "model"),
 		MaxContextTokens:  rapid.SampledFrom([]string{"", "8192", "0", "-5", "abc"}).Draw(t, "maxContext"),
 		MaxHistoryTokens:  rapid.SampledFrom([]string{"", "4096", "0"}).Draw(t, "maxHistory"),

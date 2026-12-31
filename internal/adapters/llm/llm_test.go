@@ -111,6 +111,42 @@ func TestProviderFamiliesMatchExactHTTPHeadersAndPayloads(t *testing.T) {
 			absentHeader: []string{"x-opencode-session"},
 		},
 		{
+			name: "nanogpt sends its key and nothing of openrouter",
+			req: ports.ModelRequest{
+				Connection: settings.Connection{Provider: settings.ProviderNanoGPT, Model: "m", ProviderOrder: []string{"novita"}},
+				APIKey:     "sk",
+				MaxTokens:  8,
+				GameID:     ident.GameID(7),
+			},
+			wantBody:     `{"max_tokens":8,"messages":[],"model":"m","stream":false}`,
+			wantHeaders:  map[string]string{"Authorization": "Bearer sk"},
+			absentHeader: []string{"X-Title", "HTTP-Referer", "x-opencode-session"},
+		},
+		{
+			name: "a custom endpoint sends the key it has",
+			req: ports.ModelRequest{
+				Connection: settings.Connection{Provider: settings.ProviderCustom, Model: "m", ProviderOrder: []string{"novita"}},
+				APIKey:     "sk",
+				MaxTokens:  8,
+				GameID:     ident.GameID(7),
+			},
+			wantBody:     `{"max_tokens":8,"messages":[],"model":"m","stream":false}`,
+			wantHeaders:  map[string]string{"Authorization": "Bearer sk"},
+			absentHeader: []string{"X-Title", "HTTP-Referer", "x-opencode-session"},
+		},
+		{
+			name: "a custom endpoint without a key sends no authorization",
+			req: ports.ModelRequest{
+				Connection: settings.Connection{Provider: settings.ProviderCustom, Model: "m"},
+				APIKey:     "",
+				MaxTokens:  8,
+				GameID:     ident.GameID(7),
+			},
+			wantBody:     `{"max_tokens":8,"messages":[],"model":"m","stream":false}`,
+			wantHeaders:  map[string]string{},
+			absentHeader: []string{"Authorization", "X-Title", "HTTP-Referer", "x-opencode-session"},
+		},
+		{
 			name: "structured answers send the schema",
 			req: ports.ModelRequest{
 				Connection: settings.Connection{Provider: settings.ProviderOpenCodeGo, Model: "m", StructuredAnswers: true},

@@ -201,7 +201,7 @@ func setRequestHeaders(httpReq *http.Request, req ports.ModelRequest) {
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept-Encoding", "gzip, deflate")
 	httpReq.Header.Set("User-Agent", userAgent)
-	if conn.APIKeyEnvVar() != "" && req.APIKey != "" {
+	if conn.TakesAPIKey() && req.APIKey != "" {
 		httpReq.Header.Set("Authorization", "Bearer "+req.APIKey)
 	}
 	if title := conn.AttributionTitle(); title != "" {

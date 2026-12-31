@@ -21,6 +21,7 @@ const (
 	errContextWindow = "Context window must be a positive whole number, or empty for the provider default"
 	errHistorySize   = "History size must be a positive whole number, or empty for the default"
 	errMaxOutput     = "Max output tokens must be a positive whole number, or empty for the default"
+	errCustomBaseURL = "A custom endpoint needs a Base URL that starts with http:// or https://"
 	errCallTimeout   = "Timeout must be a positive whole number of seconds, or empty for the default"
 )
 
@@ -51,6 +52,10 @@ func (in ConnectionInput) ToConnection(id ident.ConnectionID) (settings.Connecti
 	if err != nil {
 		return settings.Connection{}, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
 	}
+	baseURL := strings.TrimSpace(in.BaseURL)
+	if provider == settings.ProviderCustom && !settings.IsWebAddress(baseURL) {
+		return settings.Connection{}, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, errCustomBaseURL)
+	}
 	maxContext, err := settings.ParseOptionalPositiveInt(in.MaxContextTokens, errContextWindow)
 	if err != nil {
 		return settings.Connection{}, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
@@ -77,7 +82,7 @@ func (in ConnectionInput) ToConnection(id ident.ConnectionID) (settings.Connecti
 		Provider:          provider,
 		Model:             in.Model,
 		APIKey:            strings.TrimSpace(in.APIKey),
-		BaseURL:           strings.TrimSpace(in.BaseURL),
+		BaseURL:           baseURL,
 		SingleUserMessage: in.SingleUserMessage,
 		MaxContextTokens:  maxContext,
 		MaxHistoryTokens:  maxHistory,

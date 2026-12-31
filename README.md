@@ -40,6 +40,7 @@ Later starts keep the stored Settings and ignore `data/settings.json`.
 You can store an API key on a Connection in the Settings tab, or provide it through a fallback environment variable:
 
 - `OPENCODE_GO_API_KEY` for OpenCode Go Connections at the default address.
+- `NANOGPT_API_KEY` for NanoGPT Connections at the default address.
 - `OPENROUTER_API_KEY` for OpenRouter Connections at the default address.
 - Ollama Connections need no API key.
 

@@ -20,7 +20,7 @@
           },
           "provider": {
             "type": "string",
-            "enum": ["OpenRouter", "Mock", "Ollama", "OpenCodeGo"],
+            "enum": ["OpenRouter", "Mock", "Ollama", "OpenCodeGo", "NanoGPT", "Custom"],
             "description": "LLM backend provider."
           },
           "model": {
@@ -33,7 +33,7 @@
           },
           "base_url": {
             "type": "string",
-            "description": "Optional custom base URL for the provider API."
+            "description": "Optional base URL for the provider API. A Custom provider has no address of its own, so it needs one, such as https://api.neuralwatt.com/v1."
           },
           "single_user_message": {
             "type": "boolean",

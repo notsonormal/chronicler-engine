@@ -17,8 +17,11 @@ import (
 const (
 	ProviderOpenRouter = "OpenRouter"
 	ProviderOpenCodeGo = "OpenCodeGo"
+	ProviderNanoGPT    = "NanoGPT"
 	ProviderOllama     = "Ollama"
-	ProviderMock       = "Mock"
+	// Any other endpoint that speaks the chat-completions format. It has no address of its own.
+	ProviderCustom = "Custom"
+	ProviderMock   = "Mock"
 )
 
 type TextCheckMode string

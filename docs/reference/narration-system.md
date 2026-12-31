@@ -10,9 +10,9 @@ Connections and Connection slots live in `settings.Settings` (`internal/domain/s
 - **`Impersonate`** (optional): serves Impersonate, Retry of an Impersonate Input, and Draft of an Input. Falls back to `Narration` when empty.
 - **`Options`** (optional): serves the Options Agent. Falls back to `Narration` when empty.
 
-Two slots may name the same Connection. Each Connection holds `Provider` (`OpenRouter`, `OpenCodeGo`, `Ollama`, or test-only `Mock`), `Model`, optional `BaseURL`, optional `APIKey`, `SingleUserMessage`, `MaxContextTokens`, `MaxHistoryTokens` (default `24_576`), `MaxOutputTokens` (default `32_768`), `CallTimeoutSecs` (default `180`), `ReasoningEffort`, `ProviderOrder`, `PinProviderOrder`, and `StructuredAnswers`. Provider default context windows are `32_768` (OpenRouter, OpenCode Go), `8_192` (Ollama), and `4_096` (Mock).
+Two slots may name the same Connection. Each Connection holds `Provider` (`OpenRouter`, `OpenCodeGo`, `NanoGPT`, `Ollama`, `Custom`, or test-only `Mock`), `Model`, optional `BaseURL` (required for `Custom`), optional `APIKey`, `SingleUserMessage`, `MaxContextTokens`, `MaxHistoryTokens` (default `24_576`), `MaxOutputTokens` (default `32_768`), `CallTimeoutSecs` (default `180`), `ReasoningEffort`, `ProviderOrder`, `PinProviderOrder`, and `StructuredAnswers`. Provider default context windows are `32_768` (OpenRouter, OpenCode Go, NanoGPT, Custom), `8_192` (Ollama), and `4_096` (Mock).
 
-API keys resolve from `Connection.APIKey` first, then from the provider's environment variable (`OPENROUTER_API_KEY` or `OPENCODE_GO_API_KEY`) **only** when `BaseURL` matches the provider's default address (`Connection.APIKeyEnvVarAtDefaultAddress`). Providers without an env var never receive an `Authorization` header.
+API keys resolve from `Connection.APIKey` first, then from the provider's environment variable (`OPENROUTER_API_KEY`, `OPENCODE_GO_API_KEY` or `NANOGPT_API_KEY`) **only** when `BaseURL` matches the provider's default address (`Connection.APIKeyEnvVarAtDefaultAddress`). `Custom` has no variable and sends an `Authorization` header only when the Connection holds a key. `Ollama` never gets one.
 
 `internal/adapters/llm` adds provider-specific session tracking for prompt caching:
 

@@ -293,10 +293,10 @@ And each form has a Cancel control, a Test control for the typed values, and its
 ```gherkin
 Given a saved Connection whose provider is Ollama
 When the client GET /fragment/connections/new
-Then the provider select lists OpenRouter, OpenCode Go and Ollama, in that order
+Then the provider select lists OpenRouter, OpenCode Go, NanoGPT, Ollama and Custom endpoint, in that order
 And only the OpenRouter option is selected
 When the client GET /fragment/connections/{id}/edit for the saved Connection
-Then the provider select lists the same three options
+Then the provider select lists the same options
 And only the Ollama option is selected
 ```
 
@@ -550,6 +550,20 @@ When the client tests the Add/Edit form with the provider order field set to "de
 Then the response is 200
 And the provider that runs the test is built from a connection that holds the provider order ["deepinfra"] and uses only those providers
 And the saved connections are unchanged
+```
+
+#### Scenario 62: A custom endpoint needs its address
+
+A custom endpoint is any service that speaks the chat-completions format. Its API key is optional.
+
+```gherkin
+Given a fresh app state
+When the client adds a Connection whose provider is Custom endpoint, with a Base URL that is empty or does not start with http:// or https://
+Then the response is 400 with the line "A custom endpoint needs a Base URL that starts with http:// or https://"
+And no Connection is stored
+When the client adds it with the Base URL "https://api.neuralwatt.com/v1/"
+Then the response is 200
+And its calls go to https://api.neuralwatt.com/v1/chat/completions
 ```
 
 #### Scenario 60: Structured answers sends the Quantifier its JSON schema

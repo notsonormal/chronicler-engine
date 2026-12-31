@@ -95,11 +95,13 @@ func TestConnectionFormsListProvidersAndMarkStoredOne(t *testing.T) {
 	}
 
 	addSel := providerSelect(getHTML(t, a, "/fragment/connections/new"))
-	iOR := strings.Index(addSel, `value="openrouter"`)
-	iOG := strings.Index(addSel, `value="opencode-go"`)
-	iOL := strings.Index(addSel, `value="ollama"`)
-	if iOR < 0 || iOG < 0 || iOL < 0 || iOR >= iOG || iOG >= iOL {
-		t.Fatalf("provider order wrong: %s", addSel)
+	var offered []string
+	for _, part := range strings.Split(addSel, `<option value="`)[1:] {
+		id, _, _ := strings.Cut(part, `"`)
+		offered = append(offered, id)
+	}
+	if want := []string{"openrouter", "opencode-go", "nanogpt", "ollama", "custom"}; !slices.Equal(offered, want) {
+		t.Fatalf("providers = %v, want %v", offered, want)
 	}
 	if strings.Count(addSel, " selected") != 1 || !strings.Contains(addSel, `<option value="openrouter" selected>OpenRouter</option>`) {
 		t.Fatalf("add form should select only OpenRouter: %s", addSel)
@@ -561,6 +563,26 @@ func TestFormTestHandsTypedProviderOrderToProvider(t *testing.T) {
 	}
 	if len(storedSettings(t, a).Connections) != 1 {
 		t.Fatalf("form test saved a connection")
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 62
+func TestACustomEndpointNeedsItsAddress(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("alpha-conn", "Alpha", "mock-model"), harness.NoGame())
+	for _, typed := range []string{"", "  ", "api.neuralwatt.com/v1", "ftp://host/v1", "https://"} {
+		body := postExpect400(t, a, "/connections/add", connForm("Watt", "custom", "m", "conn_base_url", typed))
+		if !strings.Contains(body, "A custom endpoint needs a Base URL that starts with http:// or https://") {
+			t.Fatalf("refusal for %q = %q", typed, body)
+		}
+	}
+	if n := len(storedSettings(t, a).Connections); n != 1 {
+		t.Fatalf("a refused Connection was stored: %d Connections", n)
+	}
+	postExpectEmpty200(t, a, "/connections/add", connForm("Watt", "custom", "m", "conn_base_url", "https://api.neuralwatt.com/v1/"))
+	id := addedConnectionID(t, settingsPanel(t, a), "alpha-conn")
+	if got := storedConnection(t, a, id); got.Provider != settings.ProviderCustom || got.BaseURLOrDefault() != "https://api.neuralwatt.com/v1" {
+		t.Fatalf("stored = %+v", got)
 	}
 }
 
