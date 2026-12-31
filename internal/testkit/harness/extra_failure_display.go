@@ -145,3 +145,19 @@ func (a *App) SaveState(edit func(*story.SwipeState)) {
 		a.T.Fatal(err)
 	}
 }
+
+// The narrator step refuses an unknown Room before it saves any text, so the Room is lost only after the save.
+func (a *App) RunIntoUnknownRoom(text string, room ident.RoomID, quantifier ...mock.Reply) {
+	a.T.Helper()
+	if len(quantifier) == 0 {
+		quantifier = []mock.Reply{{Text: `{"characters_present":[],"movement":{"destination":null}}`}}
+	}
+	gate, started := make(chan struct{}), make(chan struct{})
+	quantifier[0].Gate, quantifier[0].Started = gate, started
+	a.Model.Queue("quantifier", quantifier...)
+	a.Act(text)
+	<-started
+	a.SaveState(func(s *story.SwipeState) { s.CurrentRoomID = room })
+	close(gate)
+	a.Done()
+}

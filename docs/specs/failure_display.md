@@ -119,8 +119,8 @@ And the failure banner names the Narrator
 #### Scenario 9: A contradiction after the text keeps the text and names its own line
 
 ```gherkin
-Given a Game whose current state names a Character that the World does not hold
-And a narrator backend that answers the narration prompt
+Given a narrator backend that answers the narration prompt
+And a state that names a Room that the World does not hold once the text is saved
 When the client POST /action with command="look"
 And the Job ends
 And the client GET /screen?parts=status-display
