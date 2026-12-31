@@ -129,13 +129,14 @@ func missingKeyLine(ce *jobspec.CallError) string {
 }
 
 var callFailureText = map[jobspec.CallFailure]string{
-	jobspec.CallKeyRefused:    failure.LineAuthRefused,
-	jobspec.CallNoCredit:      failure.LineNoCredit,
-	jobspec.CallRateLimited:   failure.LineRateLimited,
-	jobspec.CallTimedOut:      failure.LineTimedOut,
-	jobspec.CallUnreadable:    failure.LineUnreadable,
-	jobspec.CallBudgetSpent:   failure.LineTokenBudget,
-	jobspec.CallPromptTooLong: failure.LinePromptTooLong,
+	jobspec.CallKeyRefused:       failure.LineAuthRefused,
+	jobspec.CallNoCredit:         failure.LineNoCredit,
+	jobspec.CallDemoLimitReached: failure.LineDemoLimitReached,
+	jobspec.CallRateLimited:      failure.LineRateLimited,
+	jobspec.CallTimedOut:         failure.LineTimedOut,
+	jobspec.CallUnreadable:       failure.LineUnreadable,
+	jobspec.CallBudgetSpent:      failure.LineTokenBudget,
+	jobspec.CallPromptTooLong:    failure.LinePromptTooLong,
 }
 
 var callStatusText = map[int]string{
@@ -152,6 +153,9 @@ func optionsFailureLine(err error) *failure.Failure {
 	var ce *jobspec.CallError
 	if errors.As(err, &ce) && ce.Failure == jobspec.CallTooLong {
 		return &failure.Failure{Line: optionsLimitReached, Raw: errText(err)}
+	}
+	if errors.As(err, &ce) && ce.Failure == jobspec.CallDemoLimitReached {
+		return &failure.Failure{Line: failure.LineDemoLimitReached, Raw: errText(err)}
 	}
 	return &failure.Failure{Line: optionsFailed, Raw: errText(err)}
 }

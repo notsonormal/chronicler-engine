@@ -42,6 +42,7 @@ type Reader struct {
 	engine                  jobspec.Engine
 	nextPrompt              NextPromptReader
 	env                     calls.Env
+	demo                    calls.DemoKey
 	worlds                  *catalogue.Worlds
 	historySpace            HistorySpaceReader
 	forceStopStoringPrompts bool
@@ -62,6 +63,11 @@ func (r *Reader) WithNextPrompt(nextPrompt NextPromptReader) *Reader {
 
 func (r *Reader) WithEnv(env calls.Env) *Reader {
 	r.env = env
+	return r
+}
+
+func (r *Reader) WithDemo(demo calls.DemoKey) *Reader {
+	r.demo = demo
 	return r
 }
 
@@ -87,6 +93,7 @@ func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Rea
 		engine:                  r.engine,
 		nextPrompt:              r.nextPrompt,
 		env:                     r.env,
+		demo:                    r.demo,
 		worlds:                  r.worlds,
 		historySpace:            r.historySpace,
 		forceStopStoringPrompts: r.forceStopStoringPrompts,
@@ -129,23 +136,102 @@ func (r *Reader) pending(ctx context.Context, id ident.GameID, msgs []story.Mess
 	return r.engine.Pending(ctx, id)
 }
 
+type DemoInfo struct {
+	Enabled            bool
+	ProviderLabel      string
+	TermsURL           string
+	PrivacyURL         string
+	LockedConnectionID ident.ConnectionID
+	BudgetExhausted    bool
+}
+
+func (r *Reader) demoBudgetExhausted(ctx context.Context, gameID *ident.GameID) bool {
+	if !r.demo.Policy.Enabled {
+		return false
+	}
+	if gameID != nil {
+		st := r.status(ctx, *gameID)
+		switch st.State {
+		case jobspec.StatusFailed:
+			if fl, ok := r.failureLine(ctx, *gameID); ok {
+				return fl.Line == failure.LineDemoLimitReached
+			}
+			return st.Label == failure.LineDemoLimitReached
+		case jobspec.StatusThinking, jobspec.StatusAutoplay:
+			return false
+		case jobspec.StatusIdle:
+		}
+	}
+	if cfg, err := r.store.Settings(ctx); err == nil {
+		locked := r.demo.Policy.LockedConnection.ID
+		if cfg.Slots.Narration != locked && cfg.Slots.Quantifier != locked && cfg.Slots.ObjectiveCheck != locked {
+			return false
+		}
+	}
+	newest, err := r.store.NewestPerRole(ctx)
+	if err != nil {
+		return false
+	}
+	for _, msg := range newest {
+		if msg.Error == failure.LineDemoLimitReached {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *Reader) DemoInfo(ctx context.Context, gameID *ident.GameID) DemoInfo {
+	if !r.demo.Policy.Enabled {
+		return DemoInfo{}
+	}
+	return DemoInfo{
+		Enabled:            true,
+		ProviderLabel:      r.demo.Policy.ProviderLabel,
+		TermsURL:           r.demo.Policy.TermsURL,
+		PrivacyURL:         r.demo.Policy.PrivacyURL,
+		LockedConnectionID: r.demo.Policy.LockedConnection.ID,
+		BudgetExhausted:    r.demoBudgetExhausted(ctx, gameID),
+	}
+}
+
+func (r *Reader) NeedsPrivacyAck(ctx context.Context, gameID *ident.GameID) bool {
+	if !r.demo.Policy.Enabled {
+		return false
+	}
+	newest, err := r.store.NewestPerRole(ctx)
+	if err == nil && len(newest) > 0 {
+		return false
+	}
+	if gameID != nil {
+		win, err := r.store.StoryWindow(ctx, *gameID, ports.StoryWindowQuery{Limit: 2})
+		if err == nil && win.Total > 1 {
+			return false
+		}
+	}
+	return true
+}
+
 type Header struct {
-	Line string
+	Line            string
+	Demo            DemoInfo
+	NeedsPrivacyAck bool
 }
 
 // Header gives a fallback line beside the error of a failed read, so the rest of the screen still loads.
 func (r *Reader) Header(ctx context.Context, game *ident.GameID, missing bool) (Header, error) {
+	demo := r.DemoInfo(ctx, game)
+	needsAck := r.NeedsPrivacyAck(ctx, game)
 	if game == nil {
 		if missing {
-			return Header{Line: missingGameLine}, nil
+			return Header{Line: missingGameLine, Demo: demo, NeedsPrivacyAck: needsAck}, nil
 		}
-		return Header{Line: noActiveGame}, nil
+		return Header{Line: noActiveGame, Demo: demo, NeedsPrivacyAck: needsAck}, nil
 	}
 	g, err := r.store.Game(ctx, *game)
 	if err != nil {
-		return Header{Line: unreadableGame}, err
+		return Header{Line: unreadableGame, Demo: demo, NeedsPrivacyAck: needsAck}, err
 	}
-	return Header{Line: g.DisplayName}, nil
+	return Header{Line: g.DisplayName, Demo: demo, NeedsPrivacyAck: needsAck}, nil
 }
 
 type LastControls struct {
@@ -187,10 +273,17 @@ type StoryLog struct {
 	Entries          []Entry
 	IsBusy           bool
 	Pending          *PendingInput
+	Demo             DemoInfo
+	NeedsPrivacyAck  bool
 }
 
 func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.MessageID) (StoryLog, error) {
-	view := StoryLog{GameID: id, IsBusy: r.IsBusy(ctx, id)}
+	view := StoryLog{
+		GameID:          id,
+		IsBusy:          r.IsBusy(ctx, id),
+		Demo:            r.DemoInfo(ctx, &id),
+		NeedsPrivacyAck: r.NeedsPrivacyAck(ctx, &id),
+	}
 	// Read persisted Messages before checking Pending: live reads rely on Story-before-Pending
 	// ordering, while snapshot reads (captured before Story) suppress Pending once a Message
 	// newer than snap.PendingAfterID has committed so the typed Input is never shown twice.
@@ -388,27 +481,44 @@ const (
 )
 
 type Status struct {
-	Kind    StatusKind
-	Label   string
-	Failure failure.Failure
+	Kind                StatusKind
+	Label               string
+	Failure             failure.Failure
+	DemoMode            bool
+	DemoProviderLabel   string
+	DemoBudgetExhausted bool
 }
 
 func (r *Reader) Status(ctx context.Context, id ident.GameID) Status {
 	st := r.status(ctx, id)
+	base := Status{
+		DemoMode:          r.demo.Policy.Enabled,
+		DemoProviderLabel: r.demo.Policy.ProviderLabel,
+	}
 	switch st.State {
 	case jobspec.StatusThinking:
-		return Status{Kind: Thinking, Label: st.Label}
+		base.Kind = Thinking
+		base.Label = st.Label
+		return base
 	case jobspec.StatusAutoplay:
-		return Status{Kind: Autoplay, Label: st.Label}
+		base.Kind = Autoplay
+		base.Label = st.Label
+		return base
 	case jobspec.StatusFailed:
+		f := failure.Failure{Line: st.Label}
 		if line, ok := r.failureLine(ctx, id); ok {
-			return Status{Kind: Failed, Failure: line.Failure}
+			f = line.Failure
 		}
-		return Status{Kind: Failed, Failure: failure.Failure{Line: st.Label}}
+		base.Kind = Failed
+		base.Failure = f
+		base.DemoBudgetExhausted = r.demo.Policy.Enabled && f.Line == failure.LineDemoLimitReached
+		return base
 	case jobspec.StatusIdle:
-		return Status{Kind: Idle}
+		base.Kind = Idle
+		return base
 	default:
-		return Status{Kind: Idle}
+		base.Kind = Idle
+		return base
 	}
 }
 

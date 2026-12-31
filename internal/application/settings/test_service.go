@@ -10,6 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 )
@@ -26,10 +27,15 @@ type TestResult struct {
 	ModelName   string
 }
 
+type demoBudgetError struct{}
+
+func (demoBudgetError) Error() string { return failure.LineDemoLimitReached }
+
 type TestService struct {
 	settings *Service
 	models   calls.Models
 	env      calls.Env
+	demo     calls.DemoKey
 }
 
 func NewTestService(settingsSvc *Service, models calls.Models, env calls.Env) *TestService {
@@ -41,6 +47,11 @@ func NewTestService(settingsSvc *Service, models calls.Models, env calls.Env) *T
 		models:   models,
 		env:      env,
 	}
+}
+
+func (ts *TestService) WithDemo(demo calls.DemoKey) *TestService {
+	ts.demo = demo
+	return ts
 }
 
 // TestSaved gives the name of the Connection as well, also when the test fails. The name is empty
@@ -59,6 +70,9 @@ func (ts *TestService) TestSaved(ctx context.Context, id ident.ConnectionID) (na
 }
 
 func (ts *TestService) TestInput(ctx context.Context, input ConnectionInput) (TestResult, error) {
+	if ts.demo.Policy.IsLockedConnection(ident.ConnectionID(input.ConnectionID)) {
+		return TestResult{}, fmt.Errorf("%w: The demo connection cannot be edited", errtext.ErrInvalidInput)
+	}
 	conn, err := input.ToConnection("")
 	if err != nil {
 		return TestResult{}, err
@@ -78,7 +92,8 @@ func (ts *TestService) TestInput(ctx context.Context, input ConnectionInput) (Te
 }
 
 func (ts *TestService) TestConnection(ctx context.Context, conn settings.Connection) (TestResult, error) {
-	if err := calls.CheckKey(conn, ts.env); err != nil {
+	apiKey, err := calls.ResolveKey(conn, ts.env, ts.demo)
+	if err != nil {
 		return TestResult{}, err
 	}
 	model, err := ts.models(conn)
@@ -92,7 +107,7 @@ func (ts *TestService) TestConnection(ctx context.Context, conn settings.Connect
 	started := time.Now()
 	reply, err := model.Complete(callCtx, ports.ModelRequest{
 		Connection: conn,
-		APIKey:     calls.APIKey(conn, ts.env),
+		APIKey:     apiKey,
 		Messages: []ports.Message{
 			{Role: ports.RoleSystem, Text: TestSystemPrompt},
 			{Role: ports.RoleUser, Text: TestUserPrompt},
@@ -102,6 +117,9 @@ func (ts *TestService) TestConnection(ctx context.Context, conn settings.Connect
 	})
 	elapsed := time.Since(started)
 	if err != nil {
+		if ts.demo.Policy.IsLockedConnection(conn.ID) && calls.IsDemoLimitError(err) {
+			return TestResult{}, demoBudgetError{}
+		}
 		// Reasoning models can spend TestMaxTokens before emitting content, which still proves reachability.
 		var modelErr *ports.ModelError
 		if errors.As(err, &modelErr) && modelErr.Kind == ports.ErrBudgetSpent {

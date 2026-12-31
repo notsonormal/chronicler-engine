@@ -365,17 +365,18 @@ type Model interface {
 type CallFailure string
 
 const (
-	CallKeyRefused    CallFailure = "key-refused"
-	CallNoCredit      CallFailure = "no-credit"
-	CallRateLimited   CallFailure = "rate-limited"
-	CallTimedOut      CallFailure = "timed-out"
-	CallEmpty         CallFailure = "empty"
-	CallUnreadable    CallFailure = "unreadable"
-	CallBudgetSpent   CallFailure = "budget-spent"
-	CallPromptTooLong CallFailure = "prompt-too-long"
-	CallTooLong       CallFailure = "too-long"
-	CallMissingKey    CallFailure = "missing-key"
-	CallOther         CallFailure = "other"
+	CallKeyRefused       CallFailure = "key-refused"
+	CallNoCredit         CallFailure = "no-credit"
+	CallDemoLimitReached CallFailure = "demo-limit-reached"
+	CallRateLimited      CallFailure = "rate-limited"
+	CallTimedOut         CallFailure = "timed-out"
+	CallEmpty            CallFailure = "empty"
+	CallUnreadable       CallFailure = "unreadable"
+	CallBudgetSpent      CallFailure = "budget-spent"
+	CallPromptTooLong    CallFailure = "prompt-too-long"
+	CallTooLong          CallFailure = "too-long"
+	CallMissingKey       CallFailure = "missing-key"
+	CallOther            CallFailure = "other"
 )
 
 type CallError struct {
@@ -398,6 +399,8 @@ func (e *CallError) SafeSummary() string {
 		return "LLM API key was refused"
 	case CallNoCredit:
 		return "LLM API returned HTTP 402"
+	case CallDemoLimitReached:
+		return failure.LineDemoLimitReached
 	case CallRateLimited:
 		return "LLM API returned HTTP 429"
 	case CallTimedOut:

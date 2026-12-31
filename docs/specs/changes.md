@@ -11,6 +11,8 @@ The server keeps one **revision** for the whole engine. It goes up once a write 
 |---|---|
 | `server` | The id of this server process. It is the same in every answer of one process. |
 | `revision` | One number for the whole engine. It only goes up. |
+| `browser_storage` | Present and `true` only when browser storage mode is active. |
+| `demo` | Present only when demo mode is active (`enabled`, `provider_label`, `terms_url`, optional `privacy_url`, and `locked_connection_id`). |
 
 A new server process starts the revision again. So a client compares the `revision` together with the `server` id.
 

@@ -195,3 +195,42 @@ func TestParseServerFlagsExtraDataDirs(t *testing.T) {
 		t.Errorf("-data + extra DataDirs = %v, want [%s %s]", fromData.DataDirs, overrideBase, extraB)
 	}
 }
+
+func TestParseServerFlagsIgnoresTestDemoOverrideInNormalBuild(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "demo.json")
+	raw, err := json.Marshal(map[string]any{
+		"demo": map[string]any{
+			"enabled": true,
+			"connection": map[string]any{
+				"id":       "demo",
+				"name":     "Demo",
+				"provider": "openrouter",
+				"model":    "deepseek/deepseek-v4.1-flash",
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgPath, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	envWithOverride := func(key string) (string, bool) {
+		switch key {
+		case "CHRONICLER_TEST_DEMO_BASE_URL", "CHRONICLER_TEST_DEMO_VISITOR_BASE_URL":
+			return "http://127.0.0.1:9999", true
+		default:
+			return "", false
+		}
+	}
+	var errBuf bytes.Buffer
+	cfg, _, err := parseServerFlags([]string{"-config", cfgPath}, envWithOverride, &errBuf)
+	if err != nil {
+		t.Fatalf("parseServerFlags: %v", err)
+	}
+	if cfg.Demo.BaseURLOverride != "" || cfg.Demo.HTTPClient != nil {
+		t.Fatalf("normal build applied test override: BaseURLOverride=%q HTTPClient=%v", cfg.Demo.BaseURLOverride, cfg.Demo.HTTPClient)
+	}
+}

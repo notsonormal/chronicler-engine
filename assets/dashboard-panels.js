@@ -141,6 +141,23 @@ function openTab(tab) {
   rememberActiveTab(tab);
 }
 
+function openSettingsSubtab(target) {
+  try {
+    sessionStorage.setItem(SETTINGS_SUBTAB_KEY, target);
+  } catch (e) {
+    // Without storage the sub-tab lasts until the Settings tab closes.
+  }
+  openTab("settings");
+  const panel = document.querySelector('[data-part="settings"]');
+  if (!panel) return;
+  const subtab = Array.from(panel.querySelectorAll(".settings-subtab")).find(
+    (b) => b.getAttribute("aria-controls") === target,
+  );
+  if (subtab && subtab.getAttribute("aria-selected") !== "true") {
+    selectSettingsSubtab(panel, subtab);
+  }
+}
+
 // A create, a switch and a reset make a Game active, and play happens on the Game tab.
 document.body.addEventListener("htmx:afterRequest", function (evt) {
   const element = evt.detail && evt.detail.elt;
