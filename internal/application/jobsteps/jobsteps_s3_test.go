@@ -238,7 +238,8 @@ func TestEventRetryReusesStoredEventRecordAndMovesAsTheNewSwipeSays(t *testing.T
 		t.Fatalf("Quantifier: %v", err)
 	}
 	storetest.WantOK(t, "SaveQuantifierResult", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.SaveQuantifierResult(ctx, env.gameID, evJID, res, nil, jobspec.CutFloor{NoCut: true})
+		_, err := tx.SaveQuantifierResult(ctx, env.gameID, evJID, res, false, jobspec.CutFloor{NoCut: true})
+		return err
 	}))
 	msgs, _ := env.store.Story(ctx, env.gid)
 	ev := msgs[len(msgs)-1]

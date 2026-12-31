@@ -266,7 +266,7 @@ func planNarrator(call jobspec.Call, msgs []story.Message) (narratorSpec, error)
 		spec.lastMsgID = last.ID
 		spec.lastSwipeIdx = last.ActiveSwipeIndex
 		return spec, nil
-	case jobspec.CallNarration, jobspec.CallQuantifier, jobspec.CallObjectiveCheck, jobspec.CallTrigger, jobspec.CallOptions, jobspec.CallMemory:
+	case jobspec.CallNarration, jobspec.CallQuantifier, jobspec.CallObjectiveCheck, jobspec.CallOptions, jobspec.CallMemory:
 		spec.history = historyOf(rows)
 		switch call.Action.Kind {
 		case jobspec.Typed:
@@ -332,7 +332,7 @@ func (m *modelAdapter) Narrator(ctx context.Context, call jobspec.Call) (jobspec
 	if strings.TrimSpace(answer.Text) != "" {
 		res.Meta = spec.meta
 		res.CutFloor = cutFloor
-		res.World = w
+		res.World = &w
 	}
 	return res, nil
 }
@@ -372,7 +372,7 @@ func quantifierResult(
 	return jobspec.QuantifierResult{
 		Room:    ident.RoomID(applied.Destination),
 		Present: present,
-		State:   stashedReading{result: applied, world: w, persona: persona, perspective: perspective, tense: tense},
+		State:   &jobspec.QuantifierState{Result: applied, World: w, Persona: persona, Perspective: perspective, Tense: tense},
 		Log:     log,
 	}
 }
@@ -594,43 +594,6 @@ func (m *modelAdapter) Options(ctx context.Context, call jobspec.Call) (jobspec.
 		return jobspec.OptionsResult{Log: sink.log()}, toCallError(err)
 	}
 	return jobspec.OptionsResult{Items: items, Log: sink.log()}, nil
-}
-
-func (m *modelAdapter) Trigger(ctx context.Context, call jobspec.Call) (jobspec.TriggerResult, error) {
-	skip := jobspec.TriggerResult{Log: jobspec.CallLog{Skip: true}}
-	stashed, ok := call.Reading.State.(stashedReading)
-	if !ok {
-		return skip, nil
-	}
-	gid, mid := call.Game, call.Message
-	msgs, err := m.b.store.Story(ctx, gid)
-	if err != nil {
-		return skip, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
-	}
-	var current story.SwipeState
-	var msgKind story.MessageKind
-	found := false
-	for _, msg := range msgs {
-		if msg.ID == mid {
-			state, valid := activeSwipeState(msg)
-			if !valid {
-				return skip, nil
-			}
-			current = state
-			msgKind = msg.Kind
-			found = true
-			break
-		}
-	}
-	if !found {
-		return skip, nil
-	}
-	outcome, err := rules.Apply(rulesKindOf(msgKind), current, stashed.result, call.Reading.Done, "", stashed.world, stashed.persona, stashed.perspective, stashed.tense, mid, resolveCutFloor(call.CutFloor, mid))
-	if err != nil || outcome.Fired == nil {
-		return skip, nil //nolint:nilerr // SaveQuantifierResult reports contradictions without moving RoleTrigger health
-	}
-	skip.Fired = &jobspec.Fired{Text: outcome.Fired.Direction}
-	return skip, nil
 }
 
 func rulesKindOf(k story.MessageKind) rules.Kind {

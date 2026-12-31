@@ -186,12 +186,6 @@ func (m *concurrencyGuardModel) Options(ctx context.Context, call jobspec.Call) 
 	return m.inner.Options(ctx, call)
 }
 
-func (m *concurrencyGuardModel) Trigger(ctx context.Context, call jobspec.Call) (jobspec.TriggerResult, error) {
-	m.enter(call.Game, nil)
-	defer m.leave(call.Game, nil)
-	return m.inner.Trigger(ctx, call)
-}
-
 func (m *concurrencyGuardModel) MemoryWriter(ctx context.Context, call jobspec.Call) (jobspec.MemoryWriteResult, error) {
 	m.enter(call.Game, nil)
 	defer m.leave(call.Game, nil)

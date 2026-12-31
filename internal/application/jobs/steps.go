@@ -202,7 +202,7 @@ func (e *Engine) memoryBefore(j *job) bool {
 		}
 		writeRes, ok, callErr := e.writeMemory(j, plan)
 		if !e.locked(j, func() {
-			ok = e.saveChunk(j, plan, writeRes, ok, callErr)
+			ok = e.saveChunk(j, writeRes, ok, callErr)
 			if ok && writeRes.Chunk.LandAt == nil && (len(writeRes.Chunk.Entries) > 0 || len(writeRes.Chunk.CardChanges) > 0 || len(writeRes.Chunk.HistoryCuts) > 0) {
 				j.stagedMem = append(j.stagedMem, writeRes.Chunk)
 			}
@@ -220,13 +220,13 @@ func (e *Engine) memoryBefore(j *job) bool {
 }
 
 // Caller holds e.mu.
-func (e *Engine) saveChunk(j *job, plan jobspec.MemoryPlan, res jobspec.MemoryWriteResult, ok bool, callErr error) bool {
+func (e *Engine) saveChunk(j *job, res jobspec.MemoryWriteResult, ok bool, callErr error) bool {
 	e.called(j, jobspec.RoleStoryMemory, res.Log, callErr)
 	if !ok {
 		e.warnStep(j, jobspec.RoleStoryMemory, stepLine(callErr))
 		return false
 	}
-	if err := e.update(e.root, j.g, func(tx jobspec.Tx) error { return tx.SaveMemory(e.root, j.g.id, plan.Text, res.Chunk) }); err != nil {
+	if err := e.update(e.root, j.g, func(tx jobspec.Tx) error { return tx.SaveMemory(e.root, j.g.id, res.Chunk) }); err != nil {
 		e.warnStep(j, jobspec.RoleStoryMemory, saveLine(err))
 		return false
 	}
@@ -419,41 +419,26 @@ func (e *Engine) stepQuantify(j *job) bool {
 	if err := e.store.Read(e.root, g.id, jobspec.RecordSavedState); err != nil {
 		return e.analysisFails(j, got, err)
 	}
-	var tRes jobspec.TriggerResult
-	var tErr error
-	asked := j.fire && !j.ev
-	if asked {
-		if e.root.Err() != nil {
-			return true
-		}
-		tc := jobspec.Call{Game: g.id, JobID: j.seq, Kind: jobspec.CallTrigger, Message: msg.ID, MessageKind: msg.Kind, Settings: j.settings, Reading: got.reading, CutFloor: j.cutFloor}
-		tRes, tErr = e.model.Trigger(j.ctx, tc)
-		if errors.As(tErr, &unread) {
-			return e.analysisFails(j, got, unread)
-		}
-		if tErr != nil {
-			tRes.Fired = nil
-		}
-	}
+	allowEvent := j.fire && !j.ev
 	over := true
 	e.locked(j, func() {
 		e.analysedLocked(j, got)
-		if asked {
-			e.called(j, jobspec.RoleTrigger, tRes.Log, tErr)
-			if tErr != nil {
-				e.warnStep(j, jobspec.RoleTrigger, stepLine(tErr))
-			}
-		}
+		var fired *jobspec.Fired
 		if uerr := e.update(e.root, g, func(tx jobspec.Tx) error {
-			return tx.SaveQuantifierResult(e.root, g.id, msg.ID, got.reading, tRes.Fired, j.cutFloor)
+			var serr error
+			fired, serr = tx.SaveQuantifierResult(e.root, g.id, msg.ID, got.reading, allowEvent, j.cutFloor)
+			return serr
 		}); uerr != nil {
 			over = e.quantifyFailsLocked(j, readingLine(uerr))
 			return
 		}
-		fires := tRes.Fired != nil
+		if !allowEvent {
+			fired = nil
+		}
+		fires := fired != nil
 		ended := false
 		if fires {
-			j.fired, j.step = tRes.Fired, jobspec.StepEvent
+			j.fired, j.step = fired, jobspec.StepEvent
 			e.bump()
 		} else {
 			ended, _ = e.afterFront(j)
@@ -673,7 +658,7 @@ func (e *Engine) stepWriteAhead(j *job) bool {
 	g := j.g
 	ok := true
 	if e.memory != nil {
-		var memState any
+		var memState jobspec.MemoryState
 		for {
 			if e.root.Err() != nil {
 				return true
@@ -710,7 +695,7 @@ func (e *Engine) stepWriteAhead(j *job) bool {
 				break
 			}
 			writeRes, chunkOK, callErr := e.writeMemory(j, plan)
-			if !e.locked(j, func() { chunkOK = e.saveChunk(j, plan, writeRes, chunkOK, callErr) }) {
+			if !e.locked(j, func() { chunkOK = e.saveChunk(j, writeRes, chunkOK, callErr) }) {
 				return true
 			}
 			if !chunkOK {

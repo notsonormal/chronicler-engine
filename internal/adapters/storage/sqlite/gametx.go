@@ -14,6 +14,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 type gtx struct {
@@ -29,7 +30,29 @@ var _ ports.GameTx = (*gtx)(nil)
 
 func (t *gtx) markStory() { t.storyMutated = true }
 
-func (t *gtx) Game() (story.Game, error)       { return loadGame(t.ctx, t.q, t.id) }
+func (t *gtx) Game() (story.Game, error) { return loadGame(t.ctx, t.q, t.id) }
+func (t *gtx) Cards() ([]world.Character, world.Persona, error) {
+	g, err := loadGame(t.ctx, t.q, t.id)
+	if err != nil {
+		return nil, world.Persona{}, err
+	}
+	vis, err := t.cat.worldVisible(t.ctx, t.q, g.WorldKey)
+	if err != nil {
+		return nil, world.Persona{}, wrapRead(failure.RecordWorld, err)
+	}
+	if !vis {
+		return nil, world.Persona{}, &ports.ReadError{Record: failure.RecordWorld, Err: errtext.ErrNotFound}
+	}
+	chars, err := t.cat.charactersQ(t.ctx, t.q, g.WorldKey)
+	if err != nil {
+		return nil, world.Persona{}, wrapRead(failure.RecordCharacter, err)
+	}
+	persona, err := t.cat.personaQ(t.ctx, t.q, g.PersonaKey)
+	if err != nil {
+		return nil, world.Persona{}, err
+	}
+	return chars, persona, nil
+}
 func (t *gtx) Story() ([]story.Message, error) { return loadStory(t.ctx, t.q, t.id) }
 func (t *gtx) Dock() (story.Dock, error)       { return loadDock(t.ctx, t.q, t.id) }
 func (t *gtx) RewriteChats() (map[ident.MessageID]story.RewriteChat, error) {

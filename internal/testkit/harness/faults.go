@@ -464,6 +464,18 @@ func (t faultyTx) Game() (story.Game, error) {
 	return orFault(context.Background(), t.f, fault{name: "TxGame", record: failure.RecordGame}, func() (story.Game, error) { return t.GameTx.Game() })
 }
 
+func (t faultyTx) Cards() ([]world.Character, world.Persona, error) {
+	type cards struct {
+		chars   []world.Character
+		persona world.Persona
+	}
+	res, err := orFault(context.Background(), t.f, fault{name: "Cards", record: failure.RecordWorld}, func() (cards, error) {
+		ch, p, err := t.GameTx.Cards()
+		return cards{chars: ch, persona: p}, err
+	})
+	return res.chars, res.persona, err
+}
+
 func (t faultyTx) Story() ([]story.Message, error) {
 	return orFault(context.Background(), t.f, fault{name: "TxStory", record: failure.RecordStory}, func() ([]story.Message, error) { return t.GameTx.Story() })
 }

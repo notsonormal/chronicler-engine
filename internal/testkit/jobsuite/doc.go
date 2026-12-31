@@ -8,8 +8,10 @@
 // state or a fault that the model does not hold is marked `untraced`, and its log is not checked.
 //
 // The Store and Memory doubles record plain fields and check when a Job writes. They do not
-// apply the Game rules: SaveQuantifierResult keeps the Fired event that the Job passes, SetRoom
-// copies ExistingRoomID, SaveMemory keeps only the text that the Job passes, and the other writes
-// keep no Swipe state, lore anchors, memory entries or Card changes. A green run here does not prove the product's rules; those are tested in
-// internal/application/jobsteps and internal/scenarios.
+// apply the Game rules: SaveQuantifierResult fires any queued Trigger event, SetRoom
+// copies ExistingRoomID, SaveMemory keeps the chunk entries and Card changes that the Job
+// passes, SavePlayerChanges, ResetPlayerField, and SetCardChangeUndone keep player-card edits
+// and undo flags, and the other writes keep no Swipe state or lore anchors. A green run here
+// does not prove the product's rules; those are tested in internal/application/jobsteps and
+// internal/scenarios.
 package jobsuite

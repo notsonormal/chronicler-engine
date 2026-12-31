@@ -193,13 +193,16 @@ func TestSaveGameSettingsRefusedBeforeSendFreesAndAcceptedOnceSendFrees(t *testi
 			ID: "sys_second", Name: "Second System", Type: preset.System, Role: "Second System Prompt.",
 			AllowedModes: []world.NarratorMode{world.ModeNovel},
 		})
+		s.Worlds[0].Triggers = []world.Trigger{{
+			Key:       "alarm",
+			Narration: &world.TriggerNarration{Name: "Alarm", Direction: "Alarm: Ring."},
+		}}
 	})
 	ctx := context.Background()
 	g, err := r.store.Game(ctx, r.game)
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.model.triggerReplies = []*jobspec.Fired{{Text: "Alarm: Ring."}}
 	narrHold := r.model.hold(jobspec.RoleNarrator)
 	optHold := r.model.hold(jobspec.RoleOptions)
 	t.Cleanup(func() {

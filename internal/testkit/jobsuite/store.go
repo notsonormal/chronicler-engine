@@ -6,14 +6,16 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 type Op string
@@ -38,6 +40,9 @@ const (
 	OpStoreDraft           Op = "StoreDraft"
 	OpSaveMemory           Op = "SaveMemory"
 	OpSaveSettings         Op = "SaveSettings"
+	OpSavePlayerChanges    Op = "SavePlayerChanges"
+	OpResetPlayerField     Op = "ResetPlayerField"
+	OpSetCardChangeUndone  Op = "SetCardChangeUndone"
 	OpEdit                 Op = "Edit"
 	OpSetRoom              Op = "SetRoom"
 	OpUpdate               Op = "Update"
@@ -121,13 +126,15 @@ type messageRec struct {
 }
 
 type gameRec struct {
-	id         jobspec.GameID
-	settings   jobspec.Settings
-	failure    *jobspec.FailureLine
-	story      []*messageRec
-	dock       jobspec.Dock
-	memory     []string
-	memCovered int
+	id            jobspec.GameID
+	settings      jobspec.Settings
+	failure       *jobspec.FailureLine
+	story         []*messageRec
+	dock          jobspec.Dock
+	memory        []string
+	memCovered    int
+	playerChanges []story.PlayerChange
+	cardChanges   []story.CardChange
 }
 
 func (g *gameRec) clone() *gameRec {
@@ -155,6 +162,8 @@ func (g *gameRec) clone() *gameRec {
 	}
 	c.dock.Offered = slices.Clone(g.dock.Offered)
 	c.memory = slices.Clone(g.memory)
+	c.playerChanges = slices.Clone(g.playerChanges)
+	c.cardChanges = slices.Clone(g.cardChanges)
 	return &c
 }
 
@@ -168,6 +177,7 @@ type Store struct {
 	seq       int
 	calls     []jobspec.CallRecord
 	faults    []*Fault
+	firedNext []*jobspec.Fired
 	updates   int
 }
 
@@ -385,15 +395,54 @@ func (s *Store) StoryHasText(ctx context.Context, id jobspec.GameID) (bool, erro
 	return has, err
 }
 
-func (s *Store) CheckStartState(ctx context.Context, id jobspec.GameID, validateRoom bool) (any, error) {
+func (s *Store) CheckStartState(ctx context.Context, id jobspec.GameID, validateRoom bool) (*world.World, error) {
 	if !validateRoom {
 		return nil, nil
 	}
 	return nil, s.Read(ctx, id, jobspec.RecordStartState)
 }
 
-func (s *Store) CheckActiveRoom(ctx context.Context, id jobspec.GameID, _ any) error {
+func (s *Store) CheckActiveRoom(ctx context.Context, id jobspec.GameID, _ *world.World) error {
 	return s.Read(ctx, id, jobspec.RecordStartState)
+}
+
+func (s *Store) FireNext(f *jobspec.Fired) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.firedNext = append(s.firedNext, f)
+}
+
+func (s *Store) DropFired() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.firedNext = nil
+}
+
+func (s *Store) SeedCardChange(id jobspec.GameID, cc story.NewCardChange) ident.CardChangeID {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	g, err := s.game(id)
+	if err != nil {
+		return 0
+	}
+	cid := ident.CardChangeID(s.nextID())
+	g.cardChanges = append(g.cardChanges, story.CardChange{
+		ID:              cid,
+		GameID:          id,
+		Origin:          cc.Origin,
+		SourceMessageID: cc.SourceMessageID,
+		TargetKind:      cc.TargetKind,
+		TargetID:        cc.TargetID,
+		TargetName:      cc.TargetName,
+		Field:           cc.Field,
+		PartnerKind:     cc.PartnerKind,
+		PartnerID:       cc.PartnerID,
+		PartnerName:     cc.PartnerName,
+		ReplacedText:    cc.ReplacedText,
+		NewText:         cc.NewText,
+		CreatedAt:       time.Unix(s.nextID(), 0).UTC(),
+	})
+	return cid
 }
 
 func (s *Store) Update(ctx context.Context, id jobspec.GameID, fn func(jobspec.Tx) error) error {
@@ -474,7 +523,7 @@ func (t *tx) SetFailure(ctx context.Context, id jobspec.GameID, line *jobspec.Fa
 	return nil
 }
 
-func (t *tx) SaveText(ctx context.Context, id jobspec.GameID, _ jobspec.WriteMeta, _ []jobspec.MemoryChunk, _ any, entries ...jobspec.StoryEntry) ([]jobspec.MessageID, error) {
+func (t *tx) SaveText(ctx context.Context, id jobspec.GameID, _ jobspec.WriteMeta, _ []jobspec.MemoryChunk, _ *world.World, entries ...jobspec.StoryEntry) ([]jobspec.MessageID, error) {
 	g, err := t.write(ctx, id, OpSaveText)
 	if err != nil {
 		return nil, err
@@ -491,7 +540,7 @@ func (t *tx) SaveText(ctx context.Context, id jobspec.GameID, _ jobspec.WriteMet
 	return ids, nil
 }
 
-func (t *tx) AddSwipe(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, _ []jobspec.MemoryChunk, _ any, text string, _ *int64) error {
+func (t *tx) AddSwipe(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, _ []jobspec.MemoryChunk, _ *world.World, text string, _ *int64) error {
 	g, err := t.write(ctx, id, OpAddSwipe)
 	if err != nil {
 		return err
@@ -509,7 +558,7 @@ func (t *tx) AddSwipe(ctx context.Context, id jobspec.GameID, message jobspec.Me
 	return nil
 }
 
-func (t *tx) AddEvent(ctx context.Context, id jobspec.GameID, _ any, text string, _ *int64) error {
+func (t *tx) AddEvent(ctx context.Context, id jobspec.GameID, _ *world.World, text string, _ *int64) error {
 	g, err := t.write(ctx, id, OpAddEvent)
 	if err != nil {
 		return err
@@ -519,19 +568,24 @@ func (t *tx) AddEvent(ctx context.Context, id jobspec.GameID, _ any, text string
 	return nil
 }
 
-func (t *tx) SaveQuantifierResult(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, result jobspec.QuantifierResult, fired *jobspec.Fired, _ jobspec.CutFloor) error {
+func (t *tx) SaveQuantifierResult(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, result jobspec.QuantifierResult, allowEvent bool, _ jobspec.CutFloor) (*jobspec.Fired, error) {
 	g, err := t.write(ctx, id, OpSaveQuantifierResult)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	m, err := g.message(message)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	var fired *jobspec.Fired
+	if allowEvent && len(t.s.firedNext) > 0 {
+		fired = t.s.firedNext[0]
+		t.s.firedNext = t.s.firedNext[1:]
 	}
 	sw := m.swipes[m.active]
 	sw.room, sw.present, sw.analysed, sw.fired = result.Room, slices.Clone(result.Present), true, fired
 	sw.done = slices.Clone(result.Done)
-	return nil
+	return fired, nil
 }
 
 func (t *tx) SetDock(ctx context.Context, id jobspec.GameID, dock jobspec.Dock) error {
@@ -598,7 +652,7 @@ func (t *tx) ShowDraft(ctx context.Context, id jobspec.GameID, message jobspec.M
 	return fmt.Errorf("no Draft %d", draft)
 }
 
-func (t *tx) DraftUse(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, draft jobspec.DraftID, _ any) error {
+func (t *tx) DraftUse(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, draft jobspec.DraftID, _ *world.World) error {
 	g, err := t.write(ctx, id, OpDraftUse)
 	if err != nil {
 		return err
@@ -681,20 +735,34 @@ func (t *tx) StoreDraft(ctx context.Context, id jobspec.GameID, message jobspec.
 	return d.id, nil
 }
 
-func (t *tx) SaveMemory(ctx context.Context, id jobspec.GameID, text string, _ jobspec.MemoryChunk) error {
+func (t *tx) SaveMemory(ctx context.Context, id jobspec.GameID, chunk jobspec.MemoryChunk) error {
 	g, err := t.write(ctx, id, OpSaveMemory)
 	if err != nil {
 		return err
 	}
-	g.memory = append(g.memory, text)
-	fields := strings.Fields(text)
-	if len(fields) > 0 {
-		if n, perr := strconv.ParseInt(fields[len(fields)-1], 10, 64); perr == nil {
-			lastID := jobspec.MessageID(n)
-			if idx, _, err := g.messageIndex(lastID); err == nil && idx+1 > g.memCovered {
-				g.memCovered = idx + 1
-			}
+	for _, entry := range chunk.Entries {
+		g.memory = append(g.memory, fmt.Sprintf("%d-%d", entry.FirstMessageID, entry.LastMessageID))
+		if idx, _, err := g.messageIndex(entry.LastMessageID); err == nil && idx+1 > g.memCovered {
+			g.memCovered = idx + 1
 		}
+	}
+	for _, cc := range chunk.CardChanges {
+		g.cardChanges = append(g.cardChanges, story.CardChange{
+			ID:              ident.CardChangeID(t.s.nextID()),
+			GameID:          id,
+			Origin:          cc.Origin,
+			SourceMessageID: cc.SourceMessageID,
+			TargetKind:      cc.TargetKind,
+			TargetID:        cc.TargetID,
+			TargetName:      cc.TargetName,
+			Field:           cc.Field,
+			PartnerKind:     cc.PartnerKind,
+			PartnerID:       cc.PartnerID,
+			PartnerName:     cc.PartnerName,
+			ReplacedText:    cc.ReplacedText,
+			NewText:         cc.NewText,
+			CreatedAt:       time.Unix(t.s.nextID(), 0).UTC(),
+		})
 	}
 	return nil
 }
@@ -713,16 +781,323 @@ func (t *tx) Edit(ctx context.Context, id jobspec.GameID, message jobspec.Messag
 	return nil
 }
 
-func (s *Store) SavePlayerChanges(ctx context.Context, id jobspec.GameID, _ jobspec.PlayerCardEdit) (bool, error) {
-	return false, s.change(ctx, id, OpSaveSettings, func(*gameRec) {})
+type cardSlotKey struct {
+	targetKind  story.CardTargetKind
+	targetID    ident.CharacterID
+	field       story.CardField
+	partnerKind story.CardTargetKind
+	partnerID   ident.CharacterID
 }
 
-func (s *Store) ResetPlayerField(ctx context.Context, id jobspec.GameID, _ jobspec.PlayerFieldReset) (bool, error) {
-	return false, s.change(ctx, id, OpSaveSettings, func(*gameRec) {})
+func normalizeCardTarget(kind story.CardTargetKind, id ident.CharacterID) (ident.CharacterID, error) {
+	switch kind {
+	case story.CardCharacter:
+		if id == "" {
+			return "", &jobspec.InvalidError{Why: "Character ID is required."}
+		}
+		return id, nil
+	case story.CardPersona:
+		return "", nil
+	default:
+		return "", &jobspec.InvalidError{Why: "Unknown card target."}
+	}
 }
 
-func (s *Store) SetCardChangeUndone(ctx context.Context, id jobspec.GameID, _ jobspec.CardChangeUndo) error {
-	return s.change(ctx, id, OpSaveSettings, func(*gameRec) {})
+func normalizeFieldSlot(
+	targetKind story.CardTargetKind,
+	targetID ident.CharacterID,
+	field story.CardField,
+	partnerKind story.CardTargetKind,
+	partnerID ident.CharacterID,
+) (cardSlotKey, error) {
+	if !story.IsPlayerEditableField(field) {
+		return cardSlotKey{}, &jobspec.InvalidError{Why: "Field cannot be edited here."}
+	}
+	if field != story.FieldRelationship {
+		if partnerKind != "" || partnerID != "" {
+			return cardSlotKey{}, &jobspec.InvalidError{Why: "Only relationships take a partner."}
+		}
+		return cardSlotKey{targetKind: targetKind, targetID: targetID, field: field}, nil
+	}
+	switch partnerKind {
+	case story.CardCharacter:
+		if partnerID == "" {
+			return cardSlotKey{}, &jobspec.InvalidError{Why: "Relationship partner ID is required."}
+		}
+	case story.CardPersona:
+		partnerID = ""
+	default:
+		return cardSlotKey{}, &jobspec.InvalidError{Why: "Relationship partner is required."}
+	}
+	if partnerKind == targetKind && partnerID == targetID {
+		return cardSlotKey{}, &jobspec.InvalidError{Why: "A card cannot have a relationship with itself."}
+	}
+	return cardSlotKey{
+		targetKind: targetKind, targetID: targetID, field: field,
+		partnerKind: partnerKind, partnerID: partnerID,
+	}, nil
+}
+
+func playerChangeMatches(p story.PlayerChange, k cardSlotKey) bool {
+	return p.TargetKind == k.targetKind && p.TargetID == k.targetID &&
+		p.Field == k.field && p.PartnerKind == k.partnerKind && p.PartnerID == k.partnerID
+}
+
+func cardChangeMatches(c story.CardChange, k cardSlotKey) bool {
+	return c.TargetKind == k.targetKind && c.TargetID == k.targetID &&
+		c.Field == k.field && c.PartnerKind == k.partnerKind && c.PartnerID == k.partnerID
+}
+
+func slotState(g *gameRec, k cardSlotKey) (effective, worldText string, lastEditor story.CardFieldEditor, pcIdx int, appliedStory bool, hasKnown bool) {
+	pcIdx = -1
+	lastEditor = story.EditorWorld
+	var pcCreatedAt time.Time
+	for i := range g.playerChanges {
+		if playerChangeMatches(g.playerChanges[i], k) {
+			pcIdx = i
+			pcCreatedAt = g.playerChanges[i].CreatedAt
+			worldText = g.playerChanges[i].WorldText
+			hasKnown = true
+			if !g.playerChanges[i].UseWorld {
+				effective = g.playerChanges[i].NewText
+				lastEditor = story.EditorPlayer
+			} else {
+				effective = worldText
+			}
+			break
+		}
+	}
+	for _, cc := range g.cardChanges {
+		if !cardChangeMatches(cc, k) {
+			continue
+		}
+		if pcIdx >= 0 && !cc.CreatedAt.After(pcCreatedAt) {
+			continue
+		}
+		if !hasKnown {
+			worldText = cc.ReplacedText
+			effective = cc.ReplacedText
+			hasKnown = true
+		}
+		if !cc.Undone {
+			effective = cc.NewText
+			lastEditor = story.EditorStory
+			appliedStory = true
+		}
+	}
+	return effective, worldText, lastEditor, pcIdx, appliedStory, hasKnown
+}
+
+func (s *Store) SavePlayerChanges(ctx context.Context, id jobspec.GameID, edit jobspec.PlayerCardEdit) (bool, error) {
+	targetID, err := normalizeCardTarget(edit.TargetKind, edit.TargetID)
+	if err != nil {
+		return false, err
+	}
+	slots := make([]cardSlotKey, len(edit.Fields))
+	seen := make(map[cardSlotKey]bool, len(edit.Fields))
+	for i, f := range edit.Fields {
+		slot, err := normalizeFieldSlot(edit.TargetKind, targetID, f.Field, f.PartnerKind, f.PartnerID)
+		if err != nil {
+			return false, err
+		}
+		if seen[slot] {
+			return false, &jobspec.InvalidError{Why: "Duplicate field in edit request."}
+		}
+		seen[slot] = true
+		slots[i] = slot
+	}
+	var changed bool
+	var editErr error
+	if err := s.change(ctx, id, OpSavePlayerChanges, func(g *gameRec) {
+		var conflicts []jobspec.CardFieldConflict
+		type pending struct {
+			slot      cardSlotKey
+			pcIdx     int
+			newText   string
+			worldText string
+		}
+		var writes []pending
+		for i, f := range edit.Fields {
+			slot := slots[i]
+			curText, worldText, lastEditor, pcIdx, _, hasKnown := slotState(g, slot)
+			if !hasKnown {
+				curText = f.StartingText
+				worldText = f.StartingText
+				if f.StartingWorldText != nil {
+					worldText = *f.StartingWorldText
+				}
+			}
+			if curText != f.StartingText || (f.StartingWorldText != nil && worldText != *f.StartingWorldText) {
+				conflicts = append(conflicts, jobspec.CardFieldConflict{
+					Field:       slot.field,
+					PartnerKind: slot.partnerKind,
+					PartnerID:   slot.partnerID,
+					CurrentText: curText,
+					WorldText:   worldText,
+					LastEditor:  lastEditor,
+				})
+				continue
+			}
+			nextText := f.NewText
+			if slot.field == story.FieldRelationship {
+				nextText = strings.TrimSpace(nextText)
+			}
+			if nextText == f.StartingText {
+				continue
+			}
+			writes = append(writes, pending{slot: slot, pcIdx: pcIdx, newText: nextText, worldText: worldText})
+		}
+		if len(conflicts) > 0 {
+			editErr = &jobspec.ConflictError{
+				Why:       "The card changed while you were editing it.",
+				Conflicts: conflicts,
+			}
+			return
+		}
+		if len(writes) == 0 {
+			return
+		}
+		for _, w := range writes {
+			now := time.Unix(s.nextID(), 0).UTC()
+			if w.pcIdx >= 0 {
+				g.playerChanges[w.pcIdx].UseWorld = false
+				g.playerChanges[w.pcIdx].NewText = w.newText
+				g.playerChanges[w.pcIdx].WorldText = w.worldText
+				g.playerChanges[w.pcIdx].CreatedAt = now
+			} else {
+				g.playerChanges = append(g.playerChanges, story.PlayerChange{
+					ID:          ident.PlayerChangeID(s.nextID()),
+					GameID:      id,
+					TargetKind:  w.slot.targetKind,
+					TargetID:    w.slot.targetID,
+					Field:       w.slot.field,
+					PartnerKind: w.slot.partnerKind,
+					PartnerID:   w.slot.partnerID,
+					UseWorld:    false,
+					NewText:     w.newText,
+					WorldText:   w.worldText,
+					CreatedAt:   now,
+				})
+			}
+		}
+		changed = true
+	}); err != nil {
+		return false, err
+	}
+	return changed, editErr
+}
+
+func (s *Store) ResetPlayerField(ctx context.Context, id jobspec.GameID, reset jobspec.PlayerFieldReset) (bool, error) {
+	targetID, err := normalizeCardTarget(reset.TargetKind, reset.TargetID)
+	if err != nil {
+		return false, err
+	}
+	slot, err := normalizeFieldSlot(reset.TargetKind, targetID, reset.Field, reset.PartnerKind, reset.PartnerID)
+	if err != nil {
+		return false, err
+	}
+	var changed bool
+	var resetErr error
+	if err := s.change(ctx, id, OpResetPlayerField, func(g *gameRec) {
+		curText, worldText, lastEditor, pcIdx, appliedStory, hasKnown := slotState(g, slot)
+		if !hasKnown {
+			curText = reset.StartingText
+			worldText = reset.StartingText
+			if reset.StartingWorldText != nil {
+				worldText = *reset.StartingWorldText
+			}
+		}
+		if curText != reset.StartingText || (reset.StartingWorldText != nil && worldText != *reset.StartingWorldText) {
+			resetErr = &jobspec.ConflictError{
+				Why: "The card changed while you were editing it.",
+				Conflicts: []jobspec.CardFieldConflict{{
+					Field:       slot.field,
+					PartnerKind: slot.partnerKind,
+					PartnerID:   slot.partnerID,
+					CurrentText: curText,
+					WorldText:   worldText,
+					LastEditor:  lastEditor,
+				}},
+			}
+			return
+		}
+		if lastEditor == story.EditorWorld && !appliedStory && (pcIdx < 0 || g.playerChanges[pcIdx].UseWorld) {
+			return
+		}
+		now := time.Unix(s.nextID(), 0).UTC()
+		if pcIdx >= 0 {
+			g.playerChanges[pcIdx].UseWorld = true
+			g.playerChanges[pcIdx].NewText = ""
+			g.playerChanges[pcIdx].CreatedAt = now
+		} else {
+			g.playerChanges = append(g.playerChanges, story.PlayerChange{
+				ID:          ident.PlayerChangeID(s.nextID()),
+				GameID:      id,
+				TargetKind:  slot.targetKind,
+				TargetID:    slot.targetID,
+				Field:       slot.field,
+				PartnerKind: slot.partnerKind,
+				PartnerID:   slot.partnerID,
+				UseWorld:    true,
+				WorldText:   worldText,
+				CreatedAt:   now,
+			})
+		}
+		changed = true
+	}); err != nil {
+		return false, err
+	}
+	return changed, resetErr
+}
+
+func (s *Store) SetCardChangeUndone(ctx context.Context, id jobspec.GameID, undo jobspec.CardChangeUndo) (bool, error) {
+	if undo.CardChangeID <= 0 {
+		return false, &jobspec.InvalidError{Why: "Card change ID is required."}
+	}
+	var changed bool
+	var undoErr error
+	if err := s.change(ctx, id, OpSetCardChangeUndone, func(g *gameRec) {
+		var target *story.CardChange
+		for i := range g.cardChanges {
+			if g.cardChanges[i].ID == undo.CardChangeID {
+				target = &g.cardChanges[i]
+				break
+			}
+		}
+		if target == nil {
+			undoErr = &jobspec.InvalidError{Why: "Card change not found."}
+			return
+		}
+		if undo.StartingText != nil {
+			slot := cardSlotKey{
+				targetKind: target.TargetKind, targetID: target.TargetID, field: target.Field,
+				partnerKind: target.PartnerKind, partnerID: target.PartnerID,
+			}
+			curText, worldText, lastEditor, _, _, _ := slotState(g, slot)
+			if curText != *undo.StartingText {
+				undoErr = &jobspec.ConflictError{
+					Why: "The card changed while you were editing it.",
+					Conflicts: []jobspec.CardFieldConflict{{
+						Field:       target.Field,
+						PartnerKind: target.PartnerKind,
+						PartnerID:   target.PartnerID,
+						CurrentText: curText,
+						WorldText:   worldText,
+						LastEditor:  lastEditor,
+					}},
+				}
+				return
+			}
+		}
+		if target.Undone == undo.Undone {
+			return
+		}
+		target.Undone = undo.Undone
+		changed = true
+	}); err != nil {
+		return false, err
+	}
+	return changed, undoErr
 }
 
 func (s *Store) change(ctx context.Context, id jobspec.GameID, op Op, write func(*gameRec)) error {
@@ -847,6 +1222,7 @@ func (s *Store) Reset(ctx context.Context, id jobspec.GameID) (jobspec.GameID, e
 		return 0, err
 	}
 	g := s.newGame(old.settings)
+	g.playerChanges = slices.Clone(old.playerChanges)
 	delete(s.games, id)
 	s.active, s.hasActive = g.id, true
 	return g.id, nil
@@ -963,6 +1339,20 @@ func (n *Snapshot) Done(i int) []story.CompletedObjective {
 	return nil
 }
 
+func (n *Snapshot) PlayerChanges() []story.PlayerChange {
+	if n == nil {
+		return nil
+	}
+	return slices.Clone(n.g.playerChanges)
+}
+
+func (n *Snapshot) CardChanges() []story.CardChange {
+	if n == nil {
+		return nil
+	}
+	return slices.Clone(n.g.cardChanges)
+}
+
 func (n *Snapshot) swipe(i int) *swipeRec {
 	if n == nil || i < 0 || i >= len(n.g.story) {
 		return nil
@@ -1031,7 +1421,7 @@ func (s *Store) Digest() string {
 	fmt.Fprintf(&b, "active=%d/%v;", s.active, s.hasActive)
 	for _, id := range ids {
 		g := s.games[id]
-		fmt.Fprintf(&b, "%d{%+v fail=%s dock=%q/%s mem=%q", g.id, g.settings, lineText(g.failure), g.dock.Offered, failureText(g.dock.Failure), g.memory)
+		fmt.Fprintf(&b, "%d{%+v fail=%s dock=%q/%s mem=%q pc=%d cc=%+v", g.id, g.settings, lineText(g.failure), g.dock.Offered, failureText(g.dock.Failure), g.memory, len(g.playerChanges), g.cardChanges)
 		for _, m := range g.story {
 			fmt.Fprintf(&b, " [%d %s act=%d", m.id, shortKind(m.kind), m.active)
 			for _, sw := range m.swipes {
