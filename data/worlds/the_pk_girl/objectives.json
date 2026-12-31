@@ -21,7 +21,7 @@
     {
         "key": "the_chase",
         "name": "The chase",
-        "direction": "The white helicopter is flying west toward Langston Bridge with Cassie and both men on board, and Laurie is frantic to follow it on {{user}}'s motorcycle. It seats two: Laurie rides behind him, and her friend has stayed behind and goes home. On the way they keep the helicopter in sight, too far ahead to catch. Near the bridge, {{user}} sees it come down behind a large grey office building. When he stops in the street in front of the building, the men have already taken Cassie inside: he does not see them go in. The friend is Monika, but {{user}} does not learn her name until someone says it.",
+        "direction": "The white helicopter is flying west toward Langston Bridge with Cassie and both men on board, and Laurie is frantic to follow it on {{user}}'s motorcycle. She does not know who the men are. It seats two: Laurie rides behind him, and her friend has stayed behind and goes home. On the way they keep the helicopter in sight, too far ahead to catch. Near the bridge, {{user}} sees it come down behind a large grey office building. When he stops in the street in front of the building, the men have already taken Cassie inside: he does not see them go in. The friend is Monika, but {{user}} does not learn her name until someone says it.",
         "done_when": "Since the helicopter left with Cassie, {{user}} has reached Langston Bridge or the grey office building near it, or has already gone past them.",
         "needs": [
             "the_helicopter"
@@ -114,8 +114,7 @@
             "a_name_at_breakfast"
         ],
         "material": [
-            "ethans_den_work",
-            "laurie_at_ethans_den"
+            "ethans_den_work"
         ],
         "place": "ethans_building"
     },

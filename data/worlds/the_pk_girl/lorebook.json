@@ -63,7 +63,7 @@
         {
             "key": "plot_outline",
             "name": "The plot outline",
-            "text": "Rittersburg is a mid-sized American city, and the story takes place over three summer days. {{user}} stops at Majesty Mall for ice cream, and a kidnapping drags him into a hunt for R.O.S.A., a hidden organization that takes people with psychic powers. Laurie and Cassie are the sisters it wants. Other women cross his path, and each could be a romance, but none is required.",
+            "text": "Rittersburg is a mid-sized American city, and the story takes place over three summer days. {{user}} stops at Majesty Mall for ice cream, and a kidnapping drags him into a hunt for R.O.S.A., a hidden organization that takes people with psychic powers. Laurie and Cassie are the sisters it wants.",
             "mode": "always_on"
         },
         {
@@ -117,19 +117,13 @@
         {
             "key": "monikas_guests",
             "name": "Monika's guests",
-            "text": "Monika gives her guests her sofa, a mattress and breakfast, and her whole house: 'My food is {{user}}'s food. Think like that!' She warms when {{user}} puts a mattress down on the floor so that Laurie has a bed. She feels bad for having brought Cassie to the mall that night: 'I know that it wasn't my fault, but I still wish that I hadn't done it.'",
+            "text": "Monika gives her guests her sofa, a mattress and breakfast, and her whole house: 'My food is {{user}}'s food. Think like that!' She feels bad for having brought Cassie to the mall that night: 'I know that it wasn't my fault, but I still wish that I hadn't done it.'",
             "mode": "keyed"
         },
         {
             "key": "ethans_den_work",
             "name": "Ethan at his computer",
             "text": "Ethan lives in a plain concrete apartment building in hopeless clutter — junk and dirty laundry buried across every surface, with stairs dropping to a cramped den full of computer hardware and an open tank holding a piranha named Laureen. Young, mild, and fiercely proud of his hacking, Ethan hates being interrupted while working, yet grows flustered and chatty whenever Laurie visits; he has known her since middle school and is hopelessly smitten. Given even a single name or lead to trace, he boasts he can dig up everything from someone's taxes to their laundry. Digging into R.O.S.A. typically takes about fifteen minutes to turn up a password-protected central port holding what looks like their main server. The hack finds only that link into R.O.S.A.'s network. The base's whereabouts come from the umbrella seller on the third day. Ethan compares password cracking to opening an old walnut — ten seconds or a whole day — and is fond of explaining: \"Sometimes you can go to the bathroom and come back to find yourself nice and welcome in the system. And sometimes you've got to go to the bathroom seventy-one times before you get anywhere.\" When his own programs fall short, multi-language word lists can break the password; Majesty Mall sells a Digital Dictionary of 100 Languages for $49 that gives Ethan the edge he claims he needs.",
-            "mode": "keyed"
-        },
-        {
-            "key": "laurie_at_ethans_den",
-            "name": "Laurie at Ethan's den",
-            "text": "Laurie quietly appreciates practical kindness toward Ethan — she notices and warms to anyone who helps him crack R.O.S.A.'s password or does small favors to make his smelly, cluttered den more bearable, like bringing an air freshener.",
             "mode": "keyed"
         },
         {
@@ -165,7 +159,7 @@
         {
             "key": "monikas_kitchen",
             "name": "Monika in the kitchen",
-            "text": "On the second evening, Monika plans to make chicken fajitas — cheerfully promising, \"Yes, for dinner I'm making chicken fajitas. Just wait.\" Her grocery sack holds an onion, a pepper, and a tomato for slicing alongside tortillas and chicken strips, with a cutting board and knife in the kitchen drawer; helping her cook is the surest way into her heart, though she tends to call out reminders if prep drags on (\"Are you done slicing the vegetables yet? I need them pretty soon.\"). In her absent-minded rush, she forgot to buy fajita seasoning (\"Shoot, I forgot to buy fajita seasoning! How could I forget such a thing? I guess I just have to improvise somehow.\") and is careless enough around hot pans to risk burning her right hand — brushing off a bad scald under the sink with \"It's not that bad of a burn anyway,\" even though it can scar if untreated. Peas for a burn and store-bought fajita seasoning both win her lasting warmth. Meanwhile, Cassie is eager to set the table and holler out things like \"Let's eat already. I'm getting thinner by the minute.\"",
+            "text": "On the second evening, Monika plans to make chicken fajitas — cheerfully promising, \"Yes, for dinner I'm making chicken fajitas. Just wait.\" Her grocery sack holds an onion, a pepper, and a tomato for slicing alongside tortillas and chicken strips, with a cutting board and knife in the kitchen drawer. She is glad of help with the cooking, though she tends to call out reminders if prep drags on (\"Are you done slicing the vegetables yet? I need them pretty soon.\"). In her absent-minded rush, she forgot to buy fajita seasoning (\"Shoot, I forgot to buy fajita seasoning! How could I forget such a thing? I guess I just have to improvise somehow.\") and is careless enough around hot pans to risk burning her right hand — brushing off a bad scald under the sink with \"It's not that bad of a burn anyway,\" even though it can scar if untreated. Meanwhile, Cassie is eager to set the table and holler out things like \"Let's eat already. I'm getting thinner by the minute.\"",
             "mode": "keyed"
         },
         {
