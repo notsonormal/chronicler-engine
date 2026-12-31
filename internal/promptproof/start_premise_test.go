@@ -4,11 +4,9 @@ import (
 	"context"
 	"io"
 	"log/slog"
-	"os"
 	"strings"
 	"testing"
 
-	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
@@ -21,6 +19,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
 )
 
 func newCustomProofApp(t *testing.T, data ports.Shipped, worldKey ident.WorldKey, personaKey ident.PersonaKey) *proofApp {
@@ -79,10 +78,7 @@ func worldLoreBlock(text string) string {
 func TestPKGirlChapter1AndChapter6StartPremiseAndLoreSurvival(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	data, err := datafiles.LoadShipped(os.DirFS(dataDir))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := shippeddata.LoadShipped(t, dataDir)
 	for i := range data.DefaultSettings.Connections {
 		if data.DefaultSettings.Connections[i].ID == data.DefaultSettings.Slots.Narration {
 			data.DefaultSettings.Connections[i].MaxContextTokens = 65536
@@ -187,10 +183,7 @@ func TestPKGirlChapter1AndChapter6StartPremiseAndLoreSurvival(t *testing.T) {
 func TestStartPremiseAcrossAllCallKinds(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	data, err := datafiles.LoadShipped(os.DirFS(dataDir))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := shippeddata.LoadShipped(t, dataDir)
 	w := world.World{
 		WorldMeta: world.WorldMeta{
 			Key: "prem_world", Name: "Premise World", Description: "A quiet hall.",

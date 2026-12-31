@@ -2,12 +2,10 @@ package promptproof_test
 
 import (
 	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
-	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/objectivecheck"
@@ -20,6 +18,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
 )
 
 func assertPartsJoinIntoMessages(t *testing.T, name string, built prompt.Built) {
@@ -365,10 +364,7 @@ func TestPromptproofGamesPartsJoinIntoMessages(t *testing.T) {
 
 	t.Run("the_pk_girl_chapter_6", func(t *testing.T) {
 		t.Parallel()
-		data, err := datafiles.LoadShipped(os.DirFS(dataDir))
-		if err != nil {
-			t.Fatal(err)
-		}
+		data := shippeddata.LoadShipped(t, dataDir)
 		for i := range data.DefaultSettings.Connections {
 			if data.DefaultSettings.Connections[i].ID == data.DefaultSettings.Slots.Narration {
 				data.DefaultSettings.Connections[i].MaxContextTokens = 65536

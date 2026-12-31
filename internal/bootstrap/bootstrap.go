@@ -371,7 +371,7 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		MaxBytes:      maxBytes,
 		Log:           log,
 		Restore: func(_ context.Context, generation uint64, req browserstorage.RestoreRequest) (visitors.Session, error) {
-			snap, err := decodeBrowserStorageSnapshot(req.State, req.Games, req.Images, len(shipped.DefaultSettings.Connections) > 0, slr)
+			snap, err := decodeBrowserStorageSnapshot(req.State, req.Games, req.Images, !shipped.DefaultSettings.IsZero(), slr)
 			if err != nil {
 				return visitors.Session{}, err
 			}

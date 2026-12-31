@@ -2,7 +2,8 @@
 
 ## Connections
 
-The Connection slots in `settings.Settings` map call kinds to saved Connections:
+The Connection slots in `settings.Settings` map call kinds to saved Connections.
+The stored Settings own the Connections and slots. The `connections.json` files of the data folders only fill stored Settings that hold no Connection. Settings that hold a Connection always fill the `Narration` and `Quantifier` slots.
 
 - **`Narration`** (required): Narration, event Narration, Draft of a Narration, and the Story memory writer.
 - **`Quantifier`** (required): the Quantifier.
@@ -12,7 +13,7 @@ The Connection slots in `settings.Settings` map call kinds to saved Connections:
 
 Each Step reads the settings and builds both the prompt and the `calls.Call` from one `Connection`, so a call never sizes its prompt for one Connection and sends it to another.
 
-The API key of a call comes from its Connection. Failing that, it comes from the environment variable of the provider (`OPENROUTER_API_KEY`, `OPENCODE_GO_API_KEY` or `NANOGPT_API_KEY`), and only when the Connection uses the default address of the provider (`Connection.APIKeyEnvVarAtDefaultAddress`). A key from the environment never reaches another address.
+The API key of a call comes from its Connection. Failing that, it comes from the environment variable of the provider (`OPENROUTER_API_KEY`, `OPENCODE_GO_API_KEY`, `NANOGPT_API_KEY` or `NEURALWATT_API_KEY`), and only when the Connection uses the default address of the provider (`Connection.APIKeyEnvVarAtDefaultAddress`). A key from the environment never reaches another address.
 
 OpenRouter gets a session id derived from the Game id, as `session_id` in the request body. OpenCode Go gets it in the `x-opencode-session` header, followed by the Role of the call. With it, the prompt cache of the provider holds across the calls of one Game.
 

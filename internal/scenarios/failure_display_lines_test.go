@@ -299,3 +299,18 @@ func TestAFailedCallRecordWriteKeepsTheOriginalFailureLine(t *testing.T) {
 		})
 	}
 }
+
+// [docs/specs/failure_display.md] SCENARIO: 34
+func TestARefusedTurnWithNoConnectionNamesSettings(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, zeroConnectionSettings())
+	rec := a.Post("/action", harness.Command("look"))
+	if rec.Code != 200 {
+		t.Fatalf("POST /action = %d: %s", rec.Code, rec.Body)
+	}
+	a.Done()
+	harness.CheckFailed(t, a.Status(), failure.LineNoConnection, "")
+	if !strings.Contains(failure.LineNoConnection, "Settings") {
+		t.Fatalf("line does not name Settings: %q", failure.LineNoConnection)
+	}
+}

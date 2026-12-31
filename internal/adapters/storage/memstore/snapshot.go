@@ -225,7 +225,7 @@ func OpenFromSnapshot(cfg Config, snap Snapshot) (*Store, error) {
 	if err := s.restoreCatalog(snap); err != nil {
 		return nil, err
 	}
-	if err := s.restoreSettings(cfg, snap); err != nil {
+	if err := s.restoreSettings(cfg, snap, shipped.defaultSettings); err != nil {
 		return nil, err
 	}
 	if err := s.restoreGames(snap); err != nil {
@@ -388,17 +388,18 @@ func (s *memStore) restoreCatalog(snap Snapshot) error {
 	return nil
 }
 
-func (s *memStore) restoreSettings(cfg Config, snap Snapshot) error {
+func (s *memStore) restoreSettings(cfg Config, snap Snapshot, defaults settings.Settings) error {
 	if !snap.HasSettings {
 		if !snap.Settings.IsZero() {
 			return bad("snapshot carries settings with has_settings false")
 		}
 		return nil
 	}
-	if err := snap.Settings.Check(); err != nil {
+	initial, _ := snap.Settings.WithInitialConnections(defaults)
+	if err := initial.Check(); err != nil {
 		return bad("snapshot settings: %v", err)
 	}
-	cp := normalizedSettings(snap.Settings)
+	cp := normalizedSettings(initial)
 	if cfg.ForceStopStoringPrompts {
 		cp.StopStoringPrompts = true
 	}

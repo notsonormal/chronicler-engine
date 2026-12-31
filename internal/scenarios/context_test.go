@@ -14,6 +14,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -828,4 +829,24 @@ func TestScreenContextPartScopesPerTabAndHandlesBusyMissingOverflowAndReadOnlyCh
 			t.Fatalf("expected overflow notice naming Characters & Persona, got:\n%s", body)
 		}
 	})
+}
+
+// [docs/specs/context.md] SCENARIO: 10
+func TestContextWithNoConnectionShowsNoConnectionLine(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
+		s.DefaultSettings.Connections = nil
+		s.DefaultSettings.Slots = settings.ConnectionSlots{}
+	}))
+	rec := a.Get("/screen?parts=context", "X-Chronicler-Game", fmt.Sprint(a.Game))
+	if rec.Code != 200 {
+		t.Fatalf("screen context with no Connection = %d: %s", rec.Code, rec.Body)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, failure.LineNoConnection) {
+		t.Fatalf("Context lacks %q:\n%s", failure.LineNoConnection, body)
+	}
+	if strings.Contains(body, "The data for this request is missing: the settings.") {
+		t.Fatalf("Context still shows the missing-settings line:\n%s", body)
+	}
 }

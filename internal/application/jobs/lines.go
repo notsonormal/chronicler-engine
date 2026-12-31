@@ -84,11 +84,8 @@ func missingLine(rec jobspec.Record, details string) *jobspec.FailureLine {
 }
 
 func missingFrom(err error, def jobspec.Record) *jobspec.FailureLine {
-	var re *jobspec.ReadError
-	if errors.As(err, &re) && re.Record != "" {
-		def = re.Record
-	}
-	return missingLine(def, errText(err))
+	f := jobspec.MissingFailure(err, def)
+	return lineFor(jobspec.FailMissing, f.Line, f.Raw)
 }
 
 func startStateLine(err error) *jobspec.FailureLine {

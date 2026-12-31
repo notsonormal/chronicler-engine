@@ -18,7 +18,7 @@ Parse immutable embedded assets (such as `html/template` trees) once via `sync.O
 
 In `application/x-www-form-urlencoded` handlers, treat omitted checkboxes as `false` and omitted optional fields as empty rather than requiring them in the body; validate required fields explicitly.
 
-A new or extended model workaround in `internal/adapters/llm/` must name the recorded answer it handles. A workaround whose model no shipped Connection uses is a candidate for removal.
+A new or extended model workaround in `internal/adapters/llm/` must name the recorded answer it handles. A workaround whose model is no longer in use is a candidate for removal.
 
 ## Logging
 

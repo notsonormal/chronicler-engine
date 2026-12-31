@@ -194,8 +194,8 @@ func validateWorldFileLayout(memFS fstest.MapFS, worldKey string) error {
 			return invalidWorldFile("a World file cannot include Free Personas or Personas of another World")
 		case strings.HasPrefix(name, "characters/"):
 			return invalidWorldFile("a World file cannot include Characters of another World")
-		case name == "settings.json" || strings.HasPrefix(name, "prompt_presets/"):
-			return invalidWorldFile("a World file cannot include settings or prompt presets")
+		case name == "settings.json" || name == "connections.json" || strings.HasPrefix(name, "prompt_presets/"):
+			return invalidWorldFile("a World file cannot include settings, connections or prompt presets")
 		case name == "game.json" || name == "presets.json":
 			return invalidWorldFile("this file is not a World file")
 		default:

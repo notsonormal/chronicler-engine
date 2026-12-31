@@ -431,6 +431,25 @@ func TestRoleHealthAllAndConnectionsDegradedScope(t *testing.T) {
 	}
 }
 
+func TestNarratorBackendWithoutConnectionPrintsNoConnectionError(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	ctx := context.Background()
+	cfg, err := f.store.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Connections = nil
+	cfg.Slots = settings.ConnectionSlots{}
+	if err := f.store.SaveSettings(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	provider, model := f.reader.NarratorBackend(ctx)
+	if want := "<unresolved: " + settings.ErrNoConnection.Error() + ">"; provider != want || model != "<unresolved>" {
+		t.Fatalf("NarratorBackend = (%q, %q), want (%q, %q)", provider, model, want, "<unresolved>")
+	}
+}
+
 func TestRewritePanelPendingRequiresDraftJob(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

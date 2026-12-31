@@ -44,6 +44,7 @@ const (
 	LineInternal         = "The engine failed with an internal error."
 	LineMissingLead      = "The data for this request is missing: "
 	LineMissingKey       = "The Narrator connection has no API key. Add the key to that connection in Settings."
+	LineNoConnection     = "No Connection exists. Add one in Settings."
 	LineStartStateRoom   = "The start state names a Room that is not in the World."
 	LineDemoLimitReached = "Today's demo budget has been used up. Add your own API key in Settings to keep playing, or come back tomorrow."
 )
@@ -131,6 +132,9 @@ func ClassifyLine(line string) (kindName, named string) {
 	}
 	if line == LineMissingKey {
 		return MissingAPIKey.String(), ""
+	}
+	if line == LineNoConnection {
+		return MissingData.String(), ""
 	}
 	if line == LineStartStateRoom {
 		return InvalidRoom.String(), ""

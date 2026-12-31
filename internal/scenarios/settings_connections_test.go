@@ -102,7 +102,7 @@ func TestConnectionFormsListProvidersAndMarkStoredOne(t *testing.T) {
 		id, _, _ := strings.Cut(part, `"`)
 		offered = append(offered, id)
 	}
-	if want := []string{"openrouter", "opencode-go", "nanogpt", "ollama", "custom"}; !slices.Equal(offered, want) {
+	if want := []string{"openrouter", "opencode-go", "nanogpt", "neuralwatt", "ollama", "custom"}; !slices.Equal(offered, want) {
 		t.Fatalf("providers = %v, want %v", offered, want)
 	}
 	if strings.Count(addSel, " selected") != 1 || !strings.Contains(addSel, `<option value="openrouter" selected>OpenRouter</option>`) {
@@ -1000,5 +1000,83 @@ func TestClearStoredAPIKeyRemovesKeyAndRejectsSimultaneousReplacement(t *testing
 	editForm := getHTML(t, a, "/fragment/connections/clear-conn/edit")
 	if strings.Contains(editForm, "API key stored") || strings.Contains(editForm, `name="clear_api_key"`) {
 		t.Fatalf("edit form after clear still shows stored-key controls: %s", editForm)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 64
+func TestNeuralWattConnectionUsesProviderDefaults(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("saved", "Saved", "mock-model"), harness.NoGame())
+	a.Env["NEURALWATT_API_KEY"] = "sk-neuralwatt"
+
+	body := getHTML(t, a, "/fragment/connections/new")
+	if !strings.Contains(body, `<option value="neuralwatt">NeuralWatt</option>`) {
+		t.Fatalf("provider select missing NeuralWatt: %s", body)
+	}
+	rec := a.Post("/connections/test", connForm("Watt", "neuralwatt", "deepseek-v4.1-flash"))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "connection-test-result success") {
+		t.Fatalf("test NeuralWatt = %d %s", rec.Code, rec.Body)
+	}
+	reqs := a.Model.Requests()
+	if len(reqs) != 1 {
+		t.Fatalf("requests = %d, want 1", len(reqs))
+	}
+	got := reqs[0]
+	if got.Connection.Provider != settings.ProviderNeuralWatt || got.Connection.BaseURLOrDefault() != "https://api.neuralwatt.com/v1" {
+		t.Fatalf("NeuralWatt connection = %+v", got.Connection)
+	}
+	if got.APIKey != "sk-neuralwatt" {
+		t.Fatalf("API key = %q, want environment key", got.APIKey)
+	}
+}
+
+func zeroConnectionSettings() settings.Settings {
+	base := harness.SampleShipped().DefaultSettings
+	base.Connections = nil
+	base.Slots = settings.ConnectionSlots{}
+	return base
+}
+
+// [docs/specs/settings.md] SCENARIO: 65
+func TestZeroConnectionSettingsPanelAsksForOneAndHidesRoleSelects(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, zeroConnectionSettings(), harness.NoGame())
+	body := settingsPanel(t, a)
+	if !strings.Contains(body, "No Connection yet. Add one to start playing.") {
+		t.Fatalf("panel missing no-connection line: %s", body)
+	}
+	for _, forbidden := range []string{`id="role-select-narrator"`, `id="role-select-quantifier"`, `id="role-select-objective_check"`, `id="role-row-narrator"`, `<h3 class="section-heading">Roles</h3>`} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("zero-connection panel holds %s: %s", forbidden, body)
+		}
+	}
+	if !strings.Contains(body, `id="connection-add-open"`) {
+		t.Fatalf("panel missing Add Connection: %s", body)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 66
+func TestFirstConnectionFillsRoleSlotsAndATurnRuns(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, zeroConnectionSettings())
+	postExpectEmpty200(t, a, "/connections/add", connForm("First", "mock", "mock-1"))
+	cfg := storedSettings(t, a)
+	if len(cfg.Connections) != 1 {
+		t.Fatalf("Connections = %+v, want one", cfg.Connections)
+	}
+	id := cfg.Connections[0].ID
+	if cfg.Slots.Narration != id || cfg.Slots.Quantifier != id {
+		t.Fatalf("Slots = %+v, want %q in Narrator and Quantifier", cfg.Slots, id)
+	}
+	panel := settingsPanel(t, a)
+	for _, role := range []string{"narrator", "quantifier"} {
+		row := roleRowSection(t, panel, role)
+		if !strings.Contains(row, `<option value="`+string(id)+`" selected>`) {
+			t.Errorf("%s row does not select the first Connection: %s", role, row)
+		}
+	}
+	a.Run("look")
+	if status := a.Status(); strings.Contains(status, `data-status="failed"`) {
+		t.Fatalf("turn with the first Connection failed: %s", status)
 	}
 }

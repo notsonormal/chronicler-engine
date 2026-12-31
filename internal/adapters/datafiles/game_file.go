@@ -532,8 +532,8 @@ func validateGameFileLayout(memFS fstest.MapFS, worldKey string) error {
 			return invalidWorldFile("a Game file cannot include Personas of another World")
 		case strings.HasPrefix(name, "characters/"):
 			return invalidWorldFile("a Game file cannot include Characters of another World")
-		case name == "settings.json" || name == "llm_messages.json" || strings.HasPrefix(name, "prompt_presets/"):
-			return invalidWorldFile("a Game file cannot include settings, prompt presets folder, or LLM messages")
+		case name == "settings.json" || name == "connections.json" || name == "llm_messages.json" || strings.HasPrefix(name, "prompt_presets/"):
+			return invalidWorldFile("a Game file cannot include settings, connections, prompt presets folder, or LLM messages")
 		default:
 			return invalidWorldFile(fmt.Sprintf("unexpected entry %q in Game file", name))
 		}

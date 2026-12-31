@@ -3,7 +3,6 @@ package bootstrap_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/bootstrap"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
 )
 
 func minimalEmptyDataDir(t *testing.T) string {
@@ -56,18 +56,8 @@ func minimalEmptyDataDir(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var s map[string]any
-	if err := json.Unmarshal(raw, &s); err != nil {
-		t.Fatal(err)
-	}
-	s["connections"] = []any{map[string]any{
-		"id": "mock", "name": "Mock", "provider": "Mock", "model": "mock-1", "max_context_tokens": 32768,
-	}}
-	s["narration_connection_id"] = "mock"
-	s["quantifier_connection_id"] = "mock"
-	s["objective_check_connection_id"] = "mock"
-	encoded, _ := json.Marshal(s)
-	writeDataFile(t, dir, "settings.json", string(encoded))
+	writeDataFile(t, dir, "settings.json", string(raw))
+	shippeddata.WriteMockConnections(t, dir, "")
 	return dir
 }
 

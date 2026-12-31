@@ -634,3 +634,35 @@ func TestStaticImageReaderReadsAcrossDataDirsInOrder(t *testing.T) {
 		t.Fatalf("escape.png = (ok=%v, err=%v), want error", ok, err)
 	}
 }
+
+func testZipBytes(t *testing.T, entries map[string][]byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, data := range entries {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestWorldFileRefusesConnectionsJSON(t *testing.T) {
+	t.Parallel()
+	raw := testZipBytes(t, map[string][]byte{
+		"format.json":         []byte(`{"format_version":1}`),
+		"worlds/a/world.json": []byte(`{"id":"a","name":"A","description":"D"}`),
+		"connections.json":    []byte(`{}`),
+	})
+	const want = "invalid input: a World file cannot include settings, connections or prompt presets"
+	if _, err := (datafiles.WorldFileCodec{}).DecodeWorldFile(raw); err == nil || err.Error() != want {
+		t.Fatalf("DecodeWorldFile with connections.json = %v, want %q", err, want)
+	}
+}

@@ -19,6 +19,7 @@ const (
 	ProviderOpenRouter = "OpenRouter"
 	ProviderOpenCodeGo = "OpenCodeGo"
 	ProviderNanoGPT    = "NanoGPT"
+	ProviderNeuralWatt = "NeuralWatt"
 	ProviderOllama     = "Ollama"
 	// Any other endpoint that speaks the chat-completions format. It has no address of its own.
 	ProviderCustom = "Custom"
@@ -290,6 +291,19 @@ func NameAvailable(connections []Connection, name string, exceptID ident.Connect
 	return true
 }
 
+// RequiredSlotConnection returns the Connection for kind, or an error that says
+// whether Settings hold no Connection or the slot names one they do not hold.
+func (s Settings) RequiredSlotConnection(kind preset.Type) (Connection, error) {
+	if len(s.Connections) == 0 {
+		return Connection{}, ErrNoConnection
+	}
+	conn, ok := s.SlotConnection(kind)
+	if !ok {
+		return Connection{}, errSlotConnectionMissing
+	}
+	return conn, nil
+}
+
 func (s Settings) SlotConnection(kind preset.Type) (Connection, bool) {
 	id := s.Slots.Narration
 	switch kind {
@@ -446,15 +460,48 @@ func (s Settings) PresetsOf(mode world.NarratorMode) (ModePresetBundle, bool) {
 	return bundle, ok
 }
 
+var ErrNoConnection = errors.New("no Connection exists; add one in Settings")
+
+var errSlotConnectionMissing = errors.New("a Role names a Connection that the settings do not hold")
+
+func (s ConnectionSlots) FillEmptyFromFirstConnection(conns []Connection) ConnectionSlots {
+	if len(conns) == 0 {
+		return s
+	}
+	if s.Narration == "" {
+		s.Narration = conns[0].ID
+	}
+	if s.Quantifier == "" {
+		s.Quantifier = conns[0].ID
+	}
+	return s
+}
+
+// Also fills empty Narrator and Quantifier slots from the first Connection.
+func (s Settings) WithConnection(c Connection) Settings {
+	out := s
+	out.Connections = append(slices.Clone(s.Connections), c)
+	out.Slots = out.Slots.FillEmptyFromFirstConnection(out.Connections)
+	return out
+}
+
+// Leaves s unchanged when it already holds a Connection.
+func (s Settings) WithInitialConnections(defaults Settings) (Settings, bool) {
+	if len(s.Connections) > 0 || len(defaults.Connections) == 0 {
+		return s, false
+	}
+	out := s
+	out.Connections = slices.Clone(defaults.Connections)
+	out.Slots = defaults.Slots
+	return out, true
+}
+
 func (s Settings) IsZero() bool {
 	return len(s.Connections) == 0 && s.Slots == ConnectionSlots{} && s.TextCheck.Mode == ""
 }
 
 // Fails on Settings that would otherwise fail in the middle of a generation.
 func (s Settings) Check() error {
-	if len(s.Connections) == 0 {
-		return errors.New("at least one connection is required")
-	}
 	ids := map[ident.ConnectionID]bool{}
 	for _, connection := range s.Connections {
 		if connection.ID == "" || ids[connection.ID] {
@@ -484,6 +531,9 @@ func (s Settings) Check() error {
 		{"impersonate", s.Slots.Impersonate, true},
 		{"options", s.Slots.Options, true},
 	} {
+		if len(s.Connections) == 0 && slot.id == "" {
+			continue
+		}
 		if !ids[slot.id] && (slot.id != "" || !slot.optional) {
 			return fmt.Errorf("the %s connection %q is not in the list of connections", slot.name, slot.id)
 		}

@@ -282,6 +282,10 @@ _Avoid_: Forensics record, call log
 A JSON file passed at startup that configures one running server instead of using command-line defaults. It is separate from the Settings record in the database and `data/settings.json`.
 _Avoid_: Instance file, instance settings, settings file
 
+**Connections file**:
+A `connections.json` file in a data folder that holds Connections and the slots they fill. The engine takes them only while Settings hold no Connection.
+_Avoid_: Connections config, connections settings
+
 ## Used only in the code and docs
 
 Code, tests, docs and specs use these names. These names change with the design.

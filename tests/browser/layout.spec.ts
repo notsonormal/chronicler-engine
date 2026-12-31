@@ -751,15 +751,11 @@ function longestFailureSentences(): string[] {
   const fixed = Array.from(source.matchAll(/^\tLine\w+\s*=\s*"(.*[.])"$/gm), (found) => found[1]);
   expect(fixed.length, "the sentences of failure.go").toBeGreaterThan(10);
   const records = Array.from(source.matchAll(/^\tRecord\w+\s+Record = "(.*)"$/gm), (found) => found[1]);
-  const settings = JSON.parse(readFileSync(join(dataDir, "settings.json"), "utf8"));
-  const variables: Record<string, string> = { OpenRouter: "OPENROUTER_API_KEY", OpenCodeGo: "OPENCODE_GO_API_KEY" };
   const longest = (all: string[]) => all.reduce((a, b) => (b.length > a.length ? b : a));
   return [
     ...fixed,
     `The data for this request is missing: the ${longest(records)}.`,
-    `No key: ${longest(
-      settings.connections.map((c: { name: string; provider: string }) => `${c.name} (export ${variables[c.provider]})`),
-    )}.`,
+    "No key: opencode-go-deepseek-v4.1-flash (export OPENCODE_GO_API_KEY).",
     "The room The Flooded Cellar Under The Eastern Gatehouse is not on the map.",
   ];
 }
