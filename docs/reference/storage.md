@@ -47,6 +47,10 @@ The in-memory store uses no file and no lock. In `browser` storage mode, each vi
 - With a byte cap, a write that grows the store past it fails with `ErrStorageLimit` and changes nothing. The cap never refuses a write that does not grow the store.
 - A snapshot holds the visitor's data, not the shipped data, and no LLM messages. A restore builds a new store and keeps every id. It refuses a snapshot that breaks the rules of the store or the byte cap.
 
+## Encryption at rest
+
+When a sealer is configured, SQLite seals non-empty Connection API keys with the `enc:v1:` envelope and leaves empty keys empty. Plain unprefixed keys still open so existing databases migrate on the next save. Opening a database that holds `enc:v1:` keys without a matching sealer fails on open instead of returning ciphertext as an API key; offline read-only export skips API keys and opens without a sealer.
+
 ## Document References
 
 - [Game Flow Reference](game-flow.md) — the initial Game pointer and the lock order.

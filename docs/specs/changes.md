@@ -8,7 +8,7 @@ Endpoints:
 #### Scenario 1: The answer holds the server id and the revision
 
 ```gherkin
-Given a server
+Given a `sqlite` non-demo server
 When the client GET /changes
 Then the response status is 200
 And the response body is a JSON object with exactly the fields `server` and `revision`

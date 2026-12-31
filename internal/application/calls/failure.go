@@ -10,6 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
@@ -29,8 +30,7 @@ type safeSummary interface {
 	SafeSummary() string
 }
 
-// SafeError summarizes err without raw provider bodies, transport details, or parsed-answer
-// excerpts that could echo prompt or reply text.
+// Redacts raw provider bodies, transport details, and parsed-answer excerpts that could echo prompt or reply text.
 func SafeError(err error) string {
 	if err == nil {
 		return ""
@@ -47,6 +47,9 @@ func SafeError(err error) string {
 	if errors.As(err, &model) {
 		switch model.Kind {
 		case ports.ErrHTTP:
+			if model.DemoLimit {
+				return failure.LineDemoLimitReached
+			}
 			if model.Status > 0 {
 				return fmt.Sprintf("LLM API returned HTTP %d", model.Status)
 			}
@@ -138,7 +141,7 @@ func SafeErrorText(raw string) string {
 		return "Context overflow: prompt too long"
 	case s == "Context overflow: prompt too long":
 		return s
-	case s == "Missing API key" || s == "LLM API key was refused":
+	case s == "Missing API key" || s == "LLM API key was refused" || s == failure.LineDemoLimitReached:
 		return s
 	case s == "Request canceled" || s == "Request timed out":
 		return s
@@ -171,6 +174,35 @@ func RedactMessage(msg story.LLMMessage, callErr error) story.LLMMessage {
 	return msg
 }
 
+func IsLockedDemoLimit(demo DemoKey, connID ident.ConnectionID, err error) bool {
+	return err != nil && demo.Policy.IsLockedConnection(connID) && IsDemoLimitError(err)
+}
+
+func IsDemoLimitError(err error) bool {
+	var model *ports.ModelError
+	if !errors.As(err, &model) || model.Kind != ports.ErrHTTP {
+		return false
+	}
+	if model.DemoLimit {
+		return true
+	}
+	if model.Status == 402 {
+		return true
+	}
+	if model.Status == 403 || model.Status == 200 {
+		return containsDemoLimitPhrase(model.Detail)
+	}
+	return false
+}
+
+func containsDemoLimitPhrase(detail string) bool {
+	lower := strings.ToLower(detail)
+	return strings.Contains(lower, "key limit") ||
+		strings.Contains(lower, "spend limit exceeded") ||
+		strings.Contains(lower, "credit limit exceeded") ||
+		strings.Contains(lower, "insufficient credits")
+}
+
 func kindOf(err error) failure.Kind {
 	var overflow *prompt.OverflowError
 	if errors.As(err, &overflow) {
@@ -182,6 +214,9 @@ func kindOf(err error) failure.Kind {
 	}
 	switch model.Kind {
 	case ports.ErrHTTP:
+		if model.DemoLimit {
+			return failure.DemoLimitReached
+		}
 		switch model.Status {
 		case 401, 403:
 			return failure.AuthRefused

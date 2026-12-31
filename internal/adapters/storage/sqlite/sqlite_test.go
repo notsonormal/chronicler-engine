@@ -23,7 +23,9 @@ import (
 
 func testDesign() memstore.Design {
 	return memstore.Design{
-		OpenSQLite: sqlite.OpenSQLite,
+		OpenSQLite: func(ctx context.Context, path string, opts ports.Options) (ports.Store, error) {
+			return sqlite.OpenSQLite(ctx, path, opts)
+		},
 		OpenMemory: memstore.Open,
 		Migrations: sqlite.Migrations,
 	}

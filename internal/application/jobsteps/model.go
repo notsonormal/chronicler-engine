@@ -64,7 +64,8 @@ func (s *callSink) log() jobspec.CallLog {
 func (m *modelAdapter) newRecorder() (*calls.Recorder, *callSink) {
 	sink := &callSink{store: m.b.store}
 	return calls.New(m.b.models, sink, m.b.clock, m.b.env, m.b.log).
-		WithForceStopStoringPrompts(m.b.forceStopStoringPrompts), sink
+		WithForceStopStoringPrompts(m.b.forceStopStoringPrompts).
+		WithDemo(m.b.demo), sink
 }
 
 type narratorSpec struct {
@@ -675,6 +676,10 @@ func toCallError(err error) *jobspec.CallError {
 	}
 	switch model.Kind {
 	case ports.ErrHTTP:
+		if model.DemoLimit {
+			ce.Failure = jobspec.CallDemoLimitReached
+			return ce
+		}
 		switch model.Status {
 		case 401, 403:
 			ce.Failure = jobspec.CallKeyRefused

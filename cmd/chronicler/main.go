@@ -17,7 +17,6 @@ import (
 
 func main() { os.Exit(run()) }
 
-// run is main without the exit, so that its deferred calls run.
 func run() int {
 	// Load .env before export and flag parsing because defaults and CHRONICLER_EXTRA_DATA_DIRS read the environment.
 	cwd, _ := os.Getwd()
@@ -149,6 +148,7 @@ func parseServerFlags(args []string, lookupEnv func(string) (string, bool), stde
 	if visited["mock-script"] {
 		cfg.MockScript = mockFlag
 	}
+	applyTestDemoOverrides(&cfg, lookupEnv)
 	return cfg, level, nil
 }
 

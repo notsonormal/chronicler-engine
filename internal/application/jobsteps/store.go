@@ -43,6 +43,7 @@ type Steps struct {
 	models                  calls.Models
 	clock                   ports.Clock
 	env                     calls.Env
+	demo                    calls.DemoKey
 	log                     *slog.Logger
 	forceStopStoringPrompts bool
 }
@@ -56,6 +57,11 @@ func New(store ports.Store, models calls.Models, clock ports.Clock, env calls.En
 
 func (b *Steps) WithForceStopStoringPrompts(forced bool) *Steps {
 	b.forceStopStoringPrompts = forced
+	return b
+}
+
+func (b *Steps) WithDemo(demo calls.DemoKey) *Steps {
+	b.demo = demo
 	return b
 }
 

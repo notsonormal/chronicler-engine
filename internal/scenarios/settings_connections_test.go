@@ -610,7 +610,7 @@ func TestACustomEndpointNeedsItsAddress(t *testing.T) {
 	}
 }
 
-// [docs/specs/settings.md] SCENARIO: 60
+// [docs/specs/settings.md] SCENARIO: 63
 func TestStructuredAnswersSettingSendsTheQuantifierItsSchema(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)

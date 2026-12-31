@@ -102,6 +102,7 @@ type MissingAPIKeyWarning struct {
 type Service struct {
 	store                   ports.Store
 	env                     calls.Env
+	demo                    calls.DemoKey
 	forceStopStoringPrompts bool
 	mu                      sync.Mutex
 	newID                   func() ident.ConnectionID
@@ -120,6 +121,11 @@ func New(store ports.Store, env calls.Env) *Service {
 
 func (s *Service) WithForceStopStoringPrompts(forced bool) *Service {
 	s.forceStopStoringPrompts = forced
+	return s
+}
+
+func (s *Service) WithDemo(demo calls.DemoKey) *Service {
+	s.demo = demo
 	return s
 }
 
@@ -147,6 +153,11 @@ func (s *Service) AddConnection(ctx context.Context, input ConnectionInput) (set
 	if conn.Name == "" {
 		return settings.Connection{}, fmt.Errorf("%w: Connection name cannot be empty", errtext.ErrInvalidInput)
 	}
+	if s.demo.Policy.Enabled {
+		if err := s.demo.Policy.ValidateVisitorConnection(conn); err != nil {
+			return settings.Connection{}, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cfg, err := s.store.Settings(ctx)
@@ -164,6 +175,9 @@ func (s *Service) AddConnection(ctx context.Context, input ConnectionInput) (set
 }
 
 func (s *Service) UpdateConnection(ctx context.Context, id ident.ConnectionID, input ConnectionInput) (settings.Connection, error) {
+	if s.demo.Policy.IsLockedConnection(id) {
+		return settings.Connection{}, fmt.Errorf("%w: The demo connection cannot be edited", errtext.ErrInvalidInput)
+	}
 	replacement, err := input.ToConnection(id)
 	if err != nil {
 		return settings.Connection{}, err
@@ -196,6 +210,11 @@ func (s *Service) UpdateConnection(ctx context.Context, id ident.ConnectionID, i
 		strings.TrimSpace(replacement.BaseURL) == strings.TrimSpace(existing.BaseURL) {
 		replacement.APIKey = existing.APIKey
 	}
+	if s.demo.Policy.Enabled {
+		if err := s.demo.Policy.ValidateVisitorConnection(replacement); err != nil {
+			return settings.Connection{}, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
+		}
+	}
 	cfg.Connections[idx] = replacement
 	if err := s.store.SaveSettings(ctx, cfg); err != nil {
 		return settings.Connection{}, err
@@ -204,6 +223,9 @@ func (s *Service) UpdateConnection(ctx context.Context, id ident.ConnectionID, i
 }
 
 func (s *Service) DeleteConnection(ctx context.Context, id ident.ConnectionID) error {
+	if s.demo.Policy.IsLockedConnection(id) {
+		return fmt.Errorf("%w: The demo connection cannot be deleted", errtext.ErrInvalidInput)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cfg, err := s.store.Settings(ctx)
@@ -254,6 +276,9 @@ func (s *Service) SetObjectiveCheck(ctx context.Context, id ident.ConnectionID) 
 }
 
 func (s *Service) SetTextCheckMode(ctx context.Context, raw string) error {
+	if s.demo.Policy.Enabled {
+		return fmt.Errorf("%w: Text check is disabled in demo mode", errtext.ErrInvalidInput)
+	}
 	mode, err := settings.ParseTextCheckMode(raw)
 	if err != nil {
 		return fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
@@ -294,8 +319,7 @@ func (s *Service) PurgeStoredPrompts(ctx context.Context) (int, error) {
 	return s.store.PurgeLLMPrompts(ctx, calls.SafeErrorText)
 }
 
-// It is here, and not with the presets, because every change of the Settings must take the same
-// lock: the others write back the whole record that they read.
+// Lives on settings.Service so it shares s.mu with full-record Settings writes.
 func (s *Service) SetModeDefault(ctx context.Context, mode world.NarratorMode, presetID ident.PresetID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -306,13 +330,13 @@ func (s *Service) SetModeDefault(ctx context.Context, mode world.NarratorMode, p
 	return err
 }
 
-func MissingAPIKeys(cfg settings.Settings, env calls.Env) []MissingAPIKeyWarning {
+func MissingAPIKeys(cfg settings.Settings, env calls.Env, demo calls.DemoKey) []MissingAPIKeyWarning {
 	if env == nil {
 		env = func(string) string { return "" }
 	}
 	var warnings []MissingAPIKeyWarning
 	for _, conn := range cfg.SlotConnections() {
-		if err := calls.CheckKey(conn, env); err != nil {
+		if _, err := calls.ResolveKey(conn, env, demo); err != nil {
 			warnings = append(warnings, MissingAPIKeyWarning{
 				ConnectionID: conn.ID,
 				Message:      err.Error(),

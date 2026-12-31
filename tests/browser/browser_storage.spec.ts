@@ -747,6 +747,165 @@ test("Forget everything wipes IndexedDB, sessionStorage, and server session", ne
   await expect(page.locator(".connection-name", { hasText: "Temporary Connection" })).toHaveCount(0);
 });
 
+// [docs/specs/browser_storage.md] SCENARIO: 10
+test("encrypted browser storage hides plaintext in IndexedDB, rotates keys including images, and warns on wrong key", needsBrowserStorage, async ({
+  page,
+  launch,
+}) => {
+  const llm = await startFakeLLMServer();
+  const key1 = Buffer.alloc(32, 0x2a).toString("base64");
+  const key2 = Buffer.alloc(32, 0x5c).toString("base64");
+  const key3 = Buffer.alloc(32, 0x7e).toString("base64");
+  const secretKey = "sk-e2e-indexeddb-encrypted-secret";
+  const secretAction = "whisper the secret obsidian phrase";
+  const secretChar = "Vault Archivist";
+  const secretGameName = "Encrypted Vault Run";
+
+  try {
+    const engine1 = await launch({}, { storageMode: "browser", env: { CHRONICLER_ENCRYPTION_KEY: key1 } });
+    const host = new URL(engine1.url).host;
+    await openDashboard(page, engine1);
+
+    await addOpenRouterConnection(page, {
+      name: "Vault LLM",
+      model: "openai/gpt-4o-mini",
+      apiKey: secretKey,
+      baseUrl: llm.url,
+    });
+
+    await page.locator('[data-tab="games"]').click();
+    await page.locator("#game-new-open").click();
+    const gameDialog = page.locator("#edit-dialog");
+    await gameDialog.locator('input[name="display_name"]').fill(secretGameName);
+    await gameDialog.locator('button[type="submit"]').click();
+    await expect(gameDialog).toBeHidden();
+    await pollUntilReady(page);
+
+    const openRedmistCharacters = async () => {
+      await page.locator('[data-tab="worlds"]').click();
+      await expect(page.locator("#world-redmist_estate")).toBeVisible();
+      const open = await page
+        .locator("#world-redmist_estate details.world-tree-details")
+        .evaluate((el: HTMLDetailsElement) => el.open);
+      if (!open) {
+        await page.locator("#world-redmist_estate summary.world-tree-chev").click();
+      }
+      await page.locator('[data-worlds-sel="world:redmist_estate:characters"]').click();
+    };
+    await openRedmistCharacters();
+    await page.locator("#character-new-open-redmist_estate").click();
+    const charDialog = page.locator("#edit-dialog");
+    await charDialog.locator("#character-name").fill(secretChar);
+    await charDialog.locator("#char-tab-btn-portrait").click();
+    await charDialog.locator('[data-slot="headshot_image"] [data-slot-file]').setInputFiles({
+      name: "vault-archivist.png",
+      mimeType: "image/png",
+      buffer: TINY_PNG,
+    });
+    await charDialog.locator('button[type="submit"]').click();
+    await expect(charDialog).toBeHidden();
+
+    await page.locator('[data-tab="game"]').click();
+    await sendAction(page, secretAction);
+    await expect(page.locator("#story-log")).toContainText("A lantern flickers in response 1.");
+    await pollUntilReady(page);
+    const meta1 = await waitForSyncedGeneration(page, 2);
+    expect(meta1.images.length).toBe(1);
+    const uploadedImageHash = meta1.images[0];
+
+    const recordTexts = await page.evaluate(async () => {
+      return new Promise<string[]>((resolve, reject) => {
+        const req = indexedDB.open("chronicler_browser_storage_v1", 1);
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction(["records", "images", "meta"], "readonly");
+          const out: string[] = [];
+          const decoder = new TextDecoder();
+          const pushStore = (name: string) =>
+            new Promise<void>((res, rej) => {
+              const allReq = tx.objectStore(name).getAll();
+              allReq.onerror = () => rej(allReq.error);
+              allReq.onsuccess = () => {
+                for (const item of allReq.result as Array<Record<string, unknown>>) {
+                  if (item && item.payload instanceof Uint8Array) {
+                    out.push(decoder.decode(item.payload));
+                  } else {
+                    out.push(JSON.stringify(item));
+                  }
+                }
+                res();
+              };
+            });
+          Promise.all([pushStore("records"), pushStore("images"), pushStore("meta")])
+            .then(() => {
+              db.close();
+              resolve(out);
+            })
+            .catch((e) => {
+              db.close();
+              reject(e);
+            });
+        };
+      });
+    });
+
+    const combined = recordTexts.join("\n");
+    for (const secret of [secretKey, secretAction, secretChar, secretGameName, "A lantern flickers", "CHRIMG", "image/png", "IHDR"]) {
+      expect(combined).not.toContain(secret);
+    }
+
+    await engine1.stop();
+    const engineRot = await launch({}, { storageMode: "browser", addr: host, env: { CHRONICLER_ENCRYPTION_KEY: `${key2},${key1}` } });
+    await page.reload();
+    await expect(page.locator("#story-log")).toContainText(secretAction);
+    await expect(page.locator("#story-log")).toContainText("A lantern flickers in response 1.");
+    await pollUntilReady(page);
+
+    const callsBefore = llm.calls.length;
+    await sendAction(page, "continue after key rotation");
+    await expect(page.locator("#story-log")).toContainText("A lantern flickers in response 2.");
+    await pollUntilReady(page);
+    const newCalls = llm.calls.slice(callsBefore);
+    expect(newCalls.length).toBeGreaterThanOrEqual(1);
+    for (const c of newCalls) {
+      expect(c.auth).toBe(`Bearer ${secretKey}`);
+    }
+    await waitForSyncedGeneration(page, meta1.generation + 1);
+
+    await engineRot.stop();
+    const engine2 = await launch({}, { storageMode: "browser", addr: host, env: { CHRONICLER_ENCRYPTION_KEY: key2 } });
+    await page.reload();
+    await expect(page.locator("#story-log")).toContainText("continue after key rotation");
+    await pollUntilReady(page);
+
+    await openRedmistCharacters();
+    const uploadedImg = page.locator(`img[src="/images/${uploadedImageHash}"]`).first();
+    await expect(uploadedImg).toBeVisible();
+    const imgOk = await uploadedImg.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0);
+    expect(imgOk).toBe(true);
+
+    await engine2.stop();
+    await launch({}, { storageMode: "browser", addr: host, env: { CHRONICLER_ENCRYPTION_KEY: key3 } });
+
+    const restoreStatuses: number[] = [];
+    page.on("response", (res) => {
+      if (new URL(res.url()).pathname === "/browser-storage/restore") {
+        restoreStatuses.push(res.status());
+      }
+    });
+
+    await page.reload();
+    await waitForScreen(page);
+    await expect.poll(() => restoreStatuses, POLL).toContain(400);
+    await expect(page.locator("#browser-storage-notice")).toBeVisible();
+    await expect(page.locator("#browser-storage-notice")).toContainText("Saved browser data could not be loaded");
+    await expect(page.locator("#browser-storage-notice")).toContainText("Forget everything");
+  } finally {
+    await llm.close();
+  }
+});
+
 function reqPath(rawUrl: string): string {
   return new URL(rawUrl).pathname;
 }

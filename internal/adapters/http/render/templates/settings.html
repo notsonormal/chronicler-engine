@@ -1,7 +1,9 @@
 {{define "settings"}}
 <div class="settings-subtabs" role="tablist" aria-label="Settings sections">
 <button class="settings-subtab" role="tab" id="subtab-connections" aria-controls="settings-connections" aria-selected="true" data-keep="aria-selected">Connections<span class="subtab-marker-slot" id="subtab-connections-marker">{{if .Degraded}}<span class="subtab-degraded-marker" aria-hidden="true" title="A role is degraded (engine-wide role health)"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg></span>{{end}}</span></button>
+{{if not .DemoMode}}
 <button class="settings-subtab" role="tab" id="subtab-text-check" aria-controls="settings-text-check" aria-selected="false" data-keep="aria-selected">Text Check</button>
+{{end}}
 <button class="settings-subtab" role="tab" id="subtab-prompt-storage" aria-controls="settings-prompt-storage" aria-selected="false" data-keep="aria-selected">Prompt Storage</button>
 {{if .BrowserStorageMode}}
 <button class="settings-subtab" role="tab" id="subtab-browser-storage" aria-controls="settings-browser-storage" aria-selected="false" data-keep="aria-selected">Browser Storage</button>
@@ -25,16 +27,16 @@
 <h3 class="section-heading">Connections</h3>
 <div class="connection-list">
 {{range .Connections}}
-<div class="connection-row" id="connection-{{.ID}}">
+<div class="connection-row" id="connection-{{.ID}}"{{if .Locked}} data-locked="true"{{end}}>
 <div class="connection-meta">
 <span class="connection-name">{{.Name}}</span>
 <span class="connection-provider">{{.ProviderLabel}} - {{.Model}}</span>
 </div>
-<div class="connection-roles">{{if .UsedByNarrator}}<span class="badge">Narrator</span>{{end}}{{if .UsedByQuantifier}}<span class="badge quantifier">Quantifier</span>{{end}}{{if .LacksAPIKey}}<span class="badge key-missing">No API key</span>{{end}}</div>
+<div class="connection-roles">{{if .Locked}}<span class="badge demo-locked">Demo &middot; Locked</span>{{end}}{{if .UsedByNarrator}}<span class="badge">Narrator</span>{{end}}{{if .UsedByQuantifier}}<span class="badge quantifier">Quantifier</span>{{end}}{{if .LacksAPIKey}}<span class="badge key-missing">No API key</span>{{end}}</div>
 <div class="connection-actions">
-<button type="button" id="connection-edit-open-{{.ID}}" hx-get="/fragment/connections/{{.ID}}/edit" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">Edit</button>
+{{if not .Locked}}<button type="button" id="connection-edit-open-{{.ID}}" hx-get="/fragment/connections/{{.ID}}/edit" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">Edit</button>{{end}}
 <button type="button" id="connection-test-open-{{.ID}}" hx-post="/connections/{{.ID}}/test" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-cyan">Test</button>
-<button type="button" hx-post="/connections/{{.ID}}/delete" hx-confirm="Delete this connection?" hx-swap="none" class="btn-danger"{{if .DeleteTitle}} disabled title="{{.DeleteTitle}}"{{end}}>Delete</button>
+{{if not .Locked}}<button type="button" hx-post="/connections/{{.ID}}/delete" hx-confirm="Delete this connection?" hx-swap="none" class="btn-danger"{{if .DeleteTitle}} disabled title="{{.DeleteTitle}}"{{end}}>Delete</button>{{end}}
 </div>
 </div>
 {{end}}
@@ -43,6 +45,7 @@
 <button type="button" id="connection-add-open" hx-get="/fragment/connections/new" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-primary">Add Connection</button>
 </div>
 </div>
+{{if not .DemoMode}}
 <div class="settings-subtab-panel" id="settings-text-check" role="tabpanel" aria-labelledby="subtab-text-check" hidden data-keep="hidden">
 <div class="connection-card" id="text-check-card">
 <div class="card-header">
@@ -60,6 +63,7 @@
 </form>
 </div>
 </div>
+{{end}}
 <div class="settings-subtab-panel" id="settings-prompt-storage" role="tabpanel" aria-labelledby="subtab-prompt-storage" hidden data-keep="hidden">
 <div class="connection-card" id="prompt-storage-card">
 <div class="card-header">
@@ -158,18 +162,26 @@
 {{if and .Editing .HasAPIKey}}
 <span class="connection-key-status" id="conn_api_key_status">API key stored</span>
 <input type="password" id="conn_api_key" name="conn_api_key" value="" placeholder="Leave blank to keep stored key" autocomplete="new-password" />
-<label class="checkbox-label"><input type="checkbox" id="clear_api_key" name="clear_api_key" value="true" />Clear stored API key</label>
+{{if not .DemoMode}}<label class="checkbox-label"><input type="checkbox" id="clear_api_key" name="clear_api_key" value="true" />Clear stored API key</label>{{end}}
 {{else}}
-<input type="password" id="conn_api_key" name="conn_api_key" value="" placeholder="(optional)" autocomplete="new-password" />
+<input type="password" id="conn_api_key" name="conn_api_key" value="" placeholder="{{if .DemoMode}}Required (your own API key){{else}}(optional){{end}}" autocomplete="new-password"{{if .DemoMode}} required{{end}} />
 {{end}}
-{{if .BrowserStorageMode}}
+{{if .DemoMode}}
+<p class="connection-key-note" id="conn_browser_key_note">Demo mode requires your own OpenRouter or OpenCode Go API key. It is saved only in this browser; do not save keys on a shared computer.</p>
+{{else if .BrowserStorageMode}}
 <p class="connection-key-note" id="conn_browser_key_note">API keys you enter are saved in this browser; do not save keys on a shared computer.</p>
 {{end}}
 </div>
+{{if .DemoMode}}
+<div class="form-group">
+<p class="connection-key-note" id="conn_demo_base_url_note">Only standard OpenRouter and OpenCode Go addresses are allowed in demo mode.</p>
+</div>
+{{else}}
 <div class="form-group">
 <label for="conn_base_url">Base URL</label>
 <input type="text" id="conn_base_url" name="conn_base_url" value="{{.BaseURL}}" placeholder="Required for a custom endpoint" />
 </div>
+{{end}}
 <div class="form-group">
 <label class="checkbox-label"><input type="checkbox" name="single_user_message" value="true"{{if .SingleUserMessage}} checked{{end}} />Single User Message (merge system + user for models that ignore system prompts)</label>
 </div>

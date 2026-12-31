@@ -122,6 +122,7 @@ func IsKnownParseFormat(format string) bool {
 type ModelError struct {
 	Kind                     ModelErrorKind
 	Status                   int
+	DemoLimit                bool
 	Detail                   string
 	URL                      string
 	TimeoutSecs, ElapsedSecs int

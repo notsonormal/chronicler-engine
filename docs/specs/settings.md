@@ -541,7 +541,7 @@ Then the response is 200
 And its calls go to https://api.neuralwatt.com/v1/chat/completions
 ```
 
-#### Scenario 60: Structured answers sends the Quantifier its JSON schema
+#### Scenario 63: Structured answers sends the Quantifier its JSON schema
 
 ```gherkin
 Given an active Game whose Quantifier Connection has "Structured answers" off
@@ -776,4 +776,19 @@ And GET /fragment/connections/{id}/edit no longer shows "API key stored"
 When the client POST /connections/{id}/edit with both a non-empty conn_api_key and clear_api_key="true"
 Then the response is 400
 And the stored Connection is unchanged
+```
+
+#### Scenario 60: Stored database Connection API keys are encrypted at rest when an encryption key is configured
+
+```gherkin
+Given a `sqlite` server started with CHRONICLER_ENCRYPTION_KEY or encryption_key_file holding an initial key
+When the client saves a Connection with a secret API key
+Then the database file stores an enc:v1: value with no plaintext API key bytes on disk
+And the Connection still sends its API key on model calls
+When the server restarts with a new key prepended ahead of the old key
+Then the server starts and opens the stored API key
+And saving Settings re-encrypts the stored API key with the new primary key
+When the server restarts with no encryption key or a wrong encryption key
+Then startup fails with an error naming the missing or mismatched encryption key
+And offline chronicler export --db succeeds without the encryption key and omits all API keys
 ```
