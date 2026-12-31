@@ -65,7 +65,7 @@
   PW.inPlace = (room, t) => (!t.room_id || t.room_id === room) && (!t.region_id || PW.get("room", room)?.region === t.region_id);
   PW.whenText = (t) => {
     const n = t.after || 0;
-    const parts = t.objective ? [n ? `after ${n} turn${n > 1 ? "s" : ""}` : "at once"] : n ? [`${n} turn${n > 1 ? "s" : ""} into the Game`] : [];
+    const parts = t.objective ? [n ? `after ${n} turn${n > 1 ? "s" : ""}` : "on the first turn"] : n ? [`${n} turn${n > 1 ? "s" : ""} into the Game`] : [];
     if (t.character_id && t.requirement) parts.push((t.requirement.operator === "Eq" ? "before meeting " : "after meeting ") + PW.nameOf("character", t.character_id));
     if (t.room_id || t.region_id) parts.push("in " + PW.placeName(t.room_id || t.region_id));
     if (t.every) parts.push(`again every ${t.every}`);
@@ -123,25 +123,25 @@
     const add = (title, why, items, level = "tip") => items.length && out.push({ title, why, items, level });
     const need = (type, list, tests) => list.flatMap((x) => { const miss = tests.filter(([, has]) => !has(x)).map(([n]) => n); return miss.length ? [[type, x.id || x.key, "no " + miss.join(", no ")]] : []; });
     const name = ["name", (x) => x.name];
-    add("A Game cannot start yet", "A Game starts from a Scenario. It needs a Room and an opening text.",
-      S.scenarios.length ? need("scenario", S.scenarios, [["Room", (x) => x.starting_room_id || S.world.no_map], ["opening text", (x) => x.text]]) : [["world", S.world.id, "There is no Scenario yet"]], "todo");
+    add("A Game cannot start yet", "A Game starts from a starting scenario. It needs a starting Room and an opening text.",
+      S.scenarios.length ? need("scenario", S.scenarios, [["Room", (x) => x.starting_room_id || S.world.no_map], ["opening text", (x) => x.text]]) : [["world", S.world.id, "There is no starting scenario yet"]], "todo");
     add("Not finished", "These still have an empty part.", [
       ...need("world", [S.world], [name]), ...need("scenario", S.scenarios, [name]), ...need("region", S.regions, [name]),
       ...need("room", S.rooms, [name, ["description", (x) => x.description]]),
-      ...need("objective", S.objectives, [name, ["text about what is going on", (x) => x.direction], ["ending", (x) => (PW.endsBy(x) === "event" ? x.done_by : x.done_when)]]),
+      ...need("objective", S.objectives, [name, ["direction", (x) => x.direction], ["end condition", (x) => (PW.endsBy(x) === "event" ? x.done_by : x.done_when)]]),
       ...need("trigger", S.triggers, [name, ["text", (x) => x.text], ["place", (x) => !x.asks_place || x.room_id || x.region_id]]),
-      ...need("character", S.characters, [name, ["looks or personality", (x) => x.description || x.personality], ["way into the story", (x) => x.mode === "always_on" || x.keys?.length || PW.links("character", x.id).length]]),
-      ...need("lore", S.lore, [name, ["text", (x) => x.text], ["way into the story", (x) => x.mode === "always_on" || x.keys?.length || PW.links("lore", x.key).length]]),
+      ...need("character", S.characters, [name, ["description or personality", (x) => x.description || x.personality], ["key word, and nothing loads it", (x) => x.mode === "always_on" || x.keys?.length || PW.links("character", x.id).length]]),
+      ...need("lore", S.lore, [name, ["text", (x) => x.text], ["key word, and nothing loads it", (x) => x.mode === "always_on" || x.keys?.length || PW.links("lore", x.key).length]]),
     ], "todo");
-    add("These Objectives never start", "They wait for nothing, and no Scenario starts them.",
-      S.objectives.filter((o) => !o.needs.length && S.scenarios.length && S.scenarios.every((s) => s.objectives.length && !s.objectives.includes(o.key))).map((o) => ["objective", o.key, "in no Scenario"]), "todo");
-    add("A stuck player gets no help", "No arrow on the map, no Nudge that repeats, and no late Event that moves the story on.",
+    add("These Objectives never start", "They need no other Objective, and no starting scenario names them.",
+      S.objectives.filter((o) => !o.needs.length && S.scenarios.length && S.scenarios.every((s) => s.objectives.length && !s.objectives.includes(o.key))).map((o) => ["objective", o.key, "in no starting scenario"]), "todo");
+    add("A stuck player gets no help", "It has no Place, no Nudge that repeats, and no late Event.",
       S.objectives.filter((o) => !PW.pulls(o).length).map((o) => ["objective", o.key, PW.scenesOf(o.key).some((t) => t.kind === "nudge") ? "one Nudge, once" : "nothing"]));
-    add("An Event waits in a place that nothing points to", "Its Objective sends the player somewhere else, or nowhere.",
+    add("An Event is in a Room that the story does not lead to", "The Place of its Objective is somewhere else, or is empty.",
       S.triggers.filter((t) => t.kind === "event" && t.objective && (t.room_id || t.region_id) && !leadsTo(t)).map((t) => ["trigger", t.key, "in " + PW.placeName(t.room_id || t.region_id)]));
     add("Nothing in the story uses this Region", "No Objective, Event or Scenario names it.",
       S.regions.filter((r) => ![...S.rooms.filter((x) => x.region === r.id).map((x) => x.id), r.id].some((p) => S.objectives.some((o) => o.place === p || o.done_room === p || o.shows.includes(p)) || S.triggers.some((t) => t.room_id === p || t.region_id === p) || S.scenarios.some((s) => s.starting_room_id === p))).map((r) => ["region", r.id, ""]));
-    add("Two Objectives start together", "Both arrows appear at once. This is right only if the player should choose.",
+    add("Two Objectives start together", "The map leads to both Places at once. This is right only if the player should choose.",
       S.objectives.filter((o) => o.place && S.objectives.some((p) => p !== o && p.place && p.needs.length && p.needs.join() === o.needs.join())).map((o) => ["objective", o.key, ""]));
     return out;
   };

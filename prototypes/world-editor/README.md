@@ -6,7 +6,7 @@ Room to its last Objective, and see how the parts connect?
 Three variants on the Worlds tab, switched with `?variant=`. Without that parameter the dashboard is unchanged.
 
 - `E` One wide page (the default choice): a list of the World on the left and one page beside it. The page shows one
-  thing at a time: Write, Map, Story lines or Try it. It is for a person who plays the game and wants to make a World
+  thing at a time: Edit, Map, Story lines or Try it. It is for a person who plays the game and wants to make a World
   of his own, so a new World starts with a short form, "First steps". An Event says where it happens; a Room only shows
   what happens in it. "Try it" plays the rules of the World without the AI, and says why something has not come.
 - `D` Story and map: a list of the World on the left, the map or the story lines in the middle, and a panel for the
@@ -65,3 +65,9 @@ The fourth round (4 testers, variant `E`) had three testers make a small World f
 The PK Girl. The first tester's ending came at once, because an Event tied only to an Objective comes on its first
 turn. The page now says so, an Event that is already there can be tied to an Objective, a new place condition asks for
 its place, "rosa" finds "R.O.S.A.", and "Try it" says when the story is over. The next tester's story played to its end.
+
+The owner's review of `E` changed two things. Every label now uses the word of `CONTEXT.md` or of the dashboard
+("Starting scenarios", "Opening text", "Loading mode", "Perspective") and no longer a question or a paraphrase. And a
+World opens on a page for reading, with "Edit World" as a button. That page hides what comes later in the story until the
+person presses "Show spoilers": Keyed Characters that no early starting scenario has, starting scenarios in the middle of
+the story, secrets, Objectives, Events, Rooms and Lore entries. No blind tester has seen these changes.

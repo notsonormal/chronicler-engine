@@ -74,3 +74,9 @@
 .pw-switch-E { left: auto; right: 12px; transform: none; opacity: .85; } .pw-switch-E :is(i, i ~ button) { display: none; } .pw-switch-E b { min-width: 0; }
 .pw-nodename p { font-size: 12px; font-weight: 400; color: var(--color-text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px !important; } .pw-node.wide .pw-nodename b { -webkit-line-clamp: 1; font-size: 13px; }
 .pe-ok { color: var(--color-accent-green-bright); font-size: 14px; } .pe-when > .pe-hint { padding-left: 51px; }
+
+/* the World page, for reading */
+.pe-viewhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; } #pw .pe-h1 { margin: 0; font-size: 28px; font-weight: 650; line-height: 1.2; } #pw .pe-h2 { margin: 0; font-size: 18px; font-weight: 650; } #pw .pe-btn:disabled { opacity: .55; cursor: default; }
+.pe-read { white-space: pre-line; max-width: 68ch; } #pw .pe-page h4 { margin: 10px 0 2px; font-size: 13px; color: var(--color-text-muted); }
+.pe-person { display: flex; gap: 16px; padding: 12px 0; border-top: 1px solid var(--color-border); } .pe-person img { width: 84px; height: 106px; object-fit: cover; object-position: top; border-radius: 6px; flex: none; } #pw .pe-person h3 { margin: 0 0 2px; font-size: 15px; font-weight: 600; } .pe-person .pe-read { font-size: 14px; }
+.pe-fold { border-top: 1px solid var(--color-border); padding: 9px 0; } .pe-fold summary { cursor: pointer; } .pe-fold summary span { color: var(--color-text-muted); font-size: 13px; } .pe-fold > :not(summary) { margin: 8px 0 0 18px !important; font-size: 14px; }
