@@ -47,7 +47,7 @@
         "key": "alarm_and_the_shots",
         "narration": {
             "name": "The Alarm",
-            "narration_prompt": "{{user}} is found out. In this order:\n1. The security officer notices {{user}}. He is furious: he shouts at {{user}}, rushes at him, and the alarm goes off. If {{user}} is not in the foyer, somebody else who works here does this. If {{user}} has given himself up, the officer handles him roughly instead.\n2. Cassie screams in the cellar, a scream without words. Laurie, who is with {{user}} by now, knows her voice.\n\nStop there, before the officer reaches {{user}}. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} is found out. In this order:\n1. The security officer notices {{user}}. He is furious: he shouts at {{user}}, rushes at him, and the alarm goes off. If {{user}} is not in the foyer, somebody else who works here does this. If {{user}} has given himself up, the officer handles him roughly instead.\n2. Cassie screams in the cellar, a scream without words. Laurie, who is with {{user}} by now, knows her voice.\n\nStop there, before the officer reaches {{user}}, or once he has hold of him if {{user}} gave himself up. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "region_id": "grey_building",
@@ -195,7 +195,7 @@
         "key": "saffy_and_the_drunks",
         "narration": {
             "name": "Saffy and the Drunks",
-            "narration_prompt": "{{user}} comes upon Saffy Lee at the quiet edge of the park, under the oaks. In this order:\n1. Two drunks pester her. She warns them once, coldly.\n2. One of them grabs at her. She draws her sword and cuts his cheek, and both run away. If {{user}} steps in, she still deals with them herself, and notices that he stood by her.\n\nStop there, while she puts the sword away. If he has never met her, he does not know her name. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} comes upon Saffy Lee at the quiet edge of the park, under the oaks. In this order:\n1. Two drunks pester her. She warns them once, coldly.\n2. One of them grabs at her. She draws her sword and cuts his cheek, and both run away. If {{user}} steps in, she still deals with them herself, and notices that he stood by her.\n\nStop there, while she puts the sword away. If he has not learned her name yet, do not name her. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "room_id": "east_plaza",
@@ -275,6 +275,7 @@
         "region_id": "ethans_building",
         "loads": {
             "characters": [
+                "octal",
                 "ethan"
             ]
         },
@@ -292,7 +293,7 @@
         "key": "laurie_gone_ethan_hurt",
         "narration": {
             "name": "The Empty Chair",
-            "narration_prompt": "{{user}} finds Ethan hurt in his den. In this order:\n1. The den is wrecked by a fight, and Laurie's chair is empty. If {{user}} was there when she was taken, leave this step out.\n2. Ethan lies on the floor, bleeding from the head and the shoulder. He blames himself.\n3. He can hardly speak, so he gets out only a few broken words: a man with PK like Laurie's forced a visor onto her head and took her away. He does not know who, or where to. He begs {{user}} to find her.\n\nStop there. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} finds Ethan hurt in his den. If he is still outside, the door hangs open and a groan leads him in. In this order:\n1. The den is wrecked by a fight, and Laurie's chair is empty. If {{user}} was there when she was taken, leave this step out, and Ethan does not tell him what he saw himself.\n2. Ethan lies on the floor, bleeding from the head and the shoulder. He blames himself.\n3. He can hardly speak, so he gets out only a few broken words: a man with PK like Laurie's forced a visor onto her head and took her away. He does not know who, or where to. He begs {{user}} to find her.\n\nStop there. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "region_id": "ethans_building",
@@ -331,7 +332,7 @@
         "key": "laurie_behind_the_forcefield",
         "narration": {
             "name": "Behind the Forcefield",
-            "narration_prompt": "{{user}} finds Laurie in the detainment room. If he is somewhere else in the complex, her voice leads him there. In this order:\n1. Laurie runs to him, and an invisible forcefield across the room throws her back. A strap on her forehead blocks her PK.\n2. Katryn comes in behind {{user}}, amused. She flirts with him in front of Laurie, and tells him that one switch in the control room drops the forcefield.\n3. Laurie is afraid for him, and begs him to hurry.\n\nEach of them says only a line or two. Stop there. Katryn does not show a power. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} finds Laurie in the detainment room. If he is in a fight, end it in a line first. If he is somewhere else in the complex, her voice leads him there. In this order:\n1. Laurie runs to him, and an invisible forcefield across the room throws her back. A strap on her forehead blocks her PK.\n2. Katryn comes in behind {{user}}, amused. She flirts with him in front of Laurie, and tells him that one switch in the control room drops the forcefield.\n3. Laurie is afraid for him, and begs him to hurry.\n\nEach of them says only a line or two. Stop there. Katryn does not show a power. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "region_id": "research_complex",
