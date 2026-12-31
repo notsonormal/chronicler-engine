@@ -348,7 +348,7 @@
                     {
                         "id": "east_plaza",
                         "name": "Plaza District: East Plaza",
-                        "description": "Although the cobblestone ends here, a separate paved area begins to the east. Numerous large oak trees mark the presence of a park that lies in the northern and eastern directions generally. The southern direction is blocked off by a brick wall. A blanket is spread out on the ground, with many trinkets laid out neatly upon it.",
+                        "description": "Although the cobblestone ends here, a separate paved area begins to the east. Numerous large oak trees mark the presence of a park that lies in the northern and eastern directions generally. The southern direction is blocked off by a brick wall.",
                         "exits": {
                             "west": "center_plaza",
                             "east": "picnic_area"
@@ -365,48 +365,6 @@
                             "west": "east_plaza"
                         },
                         "navigation_description": "You can go west along the park path to the east plaza.",
-                        "items": [],
-                        "image_path": null
-                    }
-                ],
-                "hidden": true
-            },
-            {
-                "id": "stein_estate",
-                "name": "The Stein Estate",
-                "travel_room": "gate_entrance",
-                "rooms": [
-                    {
-                        "id": "gate_entrance",
-                        "name": "Stein Estate: Gate Entrance",
-                        "description": "A prominent black gate, ornate in design, marks the entrance to a house northward so large and lustrous it might be considered a mansion. A path beyond weaves up to the front porch of the house. The path is lined on both sides by many finely trimmed bushes. The motorcycle is parked here.",
-                        "exits": {
-                            "north": "front_porch"
-                        },
-                        "navigation_description": "You can go north up the path to the front porch.",
-                        "items": [],
-                        "image_path": null
-                    },
-                    {
-                        "id": "front_porch",
-                        "name": "Stein Estate: Front Porch",
-                        "description": "This porch is elevated two feet above the ground and is wide enough to host a small party. The east end of it is blocked by a wooden trellis, covered with vines. Sunlight passing through creates bright rectangular splotches on the boards. A swinging bench occupies the middle of the porch. The front door is to the north.",
-                        "exits": {
-                            "south": "gate_entrance",
-                            "north": "reception_room"
-                        },
-                        "navigation_description": "You can go north through the front door or south to the gate.",
-                        "items": [],
-                        "image_path": null
-                    },
-                    {
-                        "id": "reception_room",
-                        "name": "Stein Estate: Reception Room",
-                        "description": "There are two large and expensive-looking sofas here, an end table, and a couple of plush armchairs. Landscapes adorn every wall. A grand piano rests by a brilliant bay window facing southward, which looks out upon the entrance to the estate and permits the residents to see any approaching visitor well before they reach the porch. There is also a distinct smell about the place. It is natural for any abode to house its own unique smell, but this one seems to linger more than it ought to, as if the activities of its residents are not frequent enough to dispel it.",
-                        "exits": {
-                            "south": "front_porch"
-                        },
-                        "navigation_description": "You can go south to the front porch.",
                         "items": [],
                         "image_path": null
                     }
