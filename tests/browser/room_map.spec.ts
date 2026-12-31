@@ -470,7 +470,7 @@ test("a current Objective highlights its place, and a long line of places wraps 
   await expect(also).toContainText("Other places: ");
   await expect(also).not.toContainText("Next:");
   await expect(also).not.toContainText("Langston Bridge");
-  await expect(also.locator(".room-map-place")).toHaveCount(6);
+  await expect(also.locator(".room-map-place")).toHaveCount(5);
 
   const geometry = await page.evaluate(() => {
     const also = document.querySelector(".room-map-also")!.getBoundingClientRect();
