@@ -108,8 +108,8 @@ type ContentsChange struct {
 	DeletedCharacters []ident.CharacterID
 	SavedPersonas     []Persona
 	DeletedPersonas   []ident.PersonaKey
-	// ShownInStoryLog says that the story log of a Game can show the change: the World is another
-	// one, or a card came, went or has another name.
+	// ShownInStoryLog says that the story log of a Game can show the change. The log renders the
+	// World and the Persona of the Game, and no Character.
 	ShownInStoryLog bool
 }
 
@@ -120,35 +120,32 @@ func (ch ContentsChange) Empty() bool {
 // ChangeTo compares the contents with what an edit made of them.
 func (c Contents) ChangeTo(after Contents) ContentsChange {
 	out := ContentsChange{World: !reflect.DeepEqual(c.World.Clone(), after.World.Clone())}
-	out.ShownInStoryLog = out.World
-	saved, deleted, shown := changedCards(c.Characters, after.Characters)
+	saved, deleted := changedCards(c.Characters, after.Characters)
 	for _, id := range saved {
 		out.SavedCharacters = append(out.SavedCharacters, Character{WorldKey: c.World.Key, ID: id, CardSheet: after.Characters[id].Clone()})
 	}
 	out.DeletedCharacters = deleted
-	out.ShownInStoryLog = out.ShownInStoryLog || shown
-	savedPersonas, deletedPersonas, shown := changedCards(c.Personas, after.Personas)
+	savedPersonas, deletedPersonas := changedCards(c.Personas, after.Personas)
 	for _, key := range savedPersonas {
 		out.SavedPersonas = append(out.SavedPersonas, Persona{Key: key, WorldKey: c.World.Key, CardSheet: after.Personas[key].Clone()})
 	}
 	out.DeletedPersonas = deletedPersonas
-	out.ShownInStoryLog = out.ShownInStoryLog || shown
+	// A Persona that a Game uses cannot be deleted, so a delete changes no log.
+	out.ShownInStoryLog = out.World || len(out.SavedPersonas) > 0
 	return out
 }
 
-func changedCards[K ~string](before, after map[K]CardSheet) (saved, deleted []K, shownInStoryLog bool) {
+func changedCards[K ~string](before, after map[K]CardSheet) (saved, deleted []K) {
 	for _, key := range slices.Sorted(maps.Keys(after)) {
 		was, ok := before[key]
 		if !ok || !reflect.DeepEqual(was.Clone(), after[key].Clone()) {
 			saved = append(saved, key)
-			shownInStoryLog = shownInStoryLog || !ok || was.Name != after[key].Name
 		}
 	}
 	for _, key := range slices.Sorted(maps.Keys(before)) {
 		if _, ok := after[key]; !ok {
 			deleted = append(deleted, key)
-			shownInStoryLog = true
 		}
 	}
-	return saved, deleted, shownInStoryLog
+	return saved, deleted
 }

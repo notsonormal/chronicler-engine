@@ -249,10 +249,17 @@ func testPanicInEdit(t *testing.T, design storetest.Design) {
 func testCardStoryCommits(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
-		save := func(name, description string) func() error {
+		character := func(description string) func() error {
 			return func() error {
 				return storetest.SaveCharacter(ctx, env.Store, world.Character{
-					WorldKey: "alpha", ID: "cora", CardSheet: world.CardSheet{Name: name, Description: description},
+					WorldKey: "alpha", ID: "cora", CardSheet: world.CardSheet{Name: "Cora", Description: description},
+				})
+			}
+		}
+		persona := func(description string) func() error {
+			return func() error {
+				return storetest.SavePersona(ctx, env.Store, world.Persona{
+					WorldKey: "alpha", Key: "second", CardSheet: world.CardSheet{Name: "Second", Description: description},
 				})
 			}
 		}
@@ -261,10 +268,12 @@ func testCardStoryCommits(t *testing.T, design storetest.Design) {
 			write func() error
 			story int
 		}{
-			{"a new card", save("Cora", ""), 1},
-			{"a description", save("Cora", "Tall"), 0},
-			{"a name", save("Cora May", "Tall"), 1},
-			{"a delete", func() error { return storetest.DeleteCharacter(ctx, env.Store, "alpha", "cora") }, 1},
+			{"a new Character", character(""), 0},
+			{"an edited Character", character("Tall"), 0},
+			{"a deleted Character", func() error { return storetest.DeleteCharacter(ctx, env.Store, "alpha", "cora") }, 0},
+			{"a new Persona", persona(""), 1},
+			{"an edited Persona", persona("Tall"), 1},
+			{"a deleted Persona", func() error { return storetest.DeletePersona(ctx, env.Store, "second") }, 0},
 			{"the World", func() error { return env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(renameWorld)) }, 1},
 		} {
 			env.Commits.Reset()
