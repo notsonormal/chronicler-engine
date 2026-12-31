@@ -11,7 +11,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
-	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -23,8 +22,7 @@ import (
 func newHistoryFixture(t *testing.T) fixture {
 	t.Helper()
 	f := newFixture(t)
-	steps := jobsteps.New(f.store, nil, clock{}, nil, nil)
-	f.reader = views.NewReader(f.store, catalogue.NewWorlds(f.store), f.engine, views.ReaderConfig{HistorySpace: steps})
+	f.reader = views.NewReader(f.store, catalogue.NewWorlds(f.store), f.engine)
 	return f
 }
 
@@ -48,8 +46,7 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	steps := jobsteps.New(store, nil, clock{}, nil, nil)
-	reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{HistorySpace: steps})
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 
 	var msgAdded, msgDeletedRoom, msgQuantFail ident.MessageID
 	addedState := story.SwipeState{

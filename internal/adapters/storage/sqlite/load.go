@@ -140,7 +140,7 @@ func loadStoryWindow(ctx context.Context, q queryer, id ident.GameID, query port
 	fail := func(err error) (ports.StoryWindow, error) {
 		return ports.StoryWindow{}, &ports.ReadError{Record: failure.RecordStory, Err: err}
 	}
-	if query.FromID < 0 || query.BeforeID < 0 || query.Limit < 0 {
+	if query.FromID < 0 || query.BeforeID < 0 || query.Limit < 0 || query.EarlierLimit < 0 {
 		return ports.StoryWindow{}, bad("invalid story window query")
 	}
 	var total int
@@ -253,29 +253,16 @@ func loadStoryWindow(ctx context.Context, q queryer, id ident.GameID, query port
 	if err != nil {
 		return fail(err)
 	}
-	return ports.StoryWindow{Messages: msgs, Total: total, HasEarlier: hasEarlier}, nil
-}
-
-func loadActiveSwipeStates(ctx context.Context, q queryer, id ident.GameID) ([]story.SwipeState, error) {
-	states := []story.SwipeState{}
-	err := eachRow(ctx, q, `SELECT s.state FROM swipes s
-JOIN messages m ON m.id=s.message_id AND s.idx=m.active_swipe_index
-WHERE m.game_id=? ORDER BY m.id`, []any{id}, func(r *sql.Rows) error {
-		var raw string
-		if err := r.Scan(&raw); err != nil {
-			return err
-		}
-		st, err := decodeSwipeState(raw)
+	var earlierFrom ident.MessageID
+	if hasEarlier && query.EarlierLimit > 0 {
+		err = eachRow(ctx, q, "SELECT id FROM messages WHERE game_id=? AND id < ? ORDER BY id DESC LIMIT ?", []any{id, minID, query.EarlierLimit}, func(r *sql.Rows) error {
+			return r.Scan(&earlierFrom)
+		})
 		if err != nil {
-			return err
+			return fail(err)
 		}
-		states = append(states, st)
-		return nil
-	})
-	if err != nil {
-		return nil, &ports.ReadError{Record: failure.RecordStory, Err: err}
 	}
-	return states, nil
+	return ports.StoryWindow{Messages: msgs, Total: total, HasEarlier: hasEarlier, EarlierFrom: earlierFrom}, nil
 }
 
 func loadStoryOutline(ctx context.Context, q queryer, id ident.GameID) ([]story.OutlineRow, error) {
@@ -290,14 +277,14 @@ func loadStoryOutline(ctx context.Context, q queryer, id ident.GameID) ([]story.
 		return []story.OutlineRow{}, nil
 	}
 	rows := make([]story.OutlineRow, 0, total)
-	err := eachRow(ctx, q, `SELECT m.id,m.kind,m.active_swipe_index,s.has_event,s.event_repeat,s.event_trigger_key,s.event_name,s.event_direction,s.state
+	err := eachRow(ctx, q, `SELECT m.id,m.kind,m.active_swipe_index,LENGTH(s.text),s.has_event,s.event_repeat,s.event_trigger_key,s.event_name,s.event_direction,s.state
 FROM messages m
 JOIN swipes s ON s.message_id=m.id AND s.idx=m.active_swipe_index
 WHERE m.game_id=? ORDER BY m.id ASC`, []any{id}, func(r *sql.Rows) error {
 		var row story.OutlineRow
 		var has, repeat bool
 		var key, name, dir, state string
-		if err := r.Scan(&row.ID, &row.Kind, &row.ActiveSwipeIndex, &has, &repeat, &key, &name, &dir, &state); err != nil {
+		if err := r.Scan(&row.ID, &row.Kind, &row.ActiveSwipeIndex, &row.TextRunes, &has, &repeat, &key, &name, &dir, &state); err != nil {
 			return err
 		}
 		if !story.ValidMessageKind(row.Kind) {

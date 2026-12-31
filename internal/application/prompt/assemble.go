@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
-	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -16,9 +15,17 @@ import (
 )
 
 type HistoryMessage struct {
-	ID   ident.MessageID
-	Role ports.ChatRole
-	Text string
+	ID    ident.MessageID
+	Role  ports.ChatRole
+	Text  string
+	Runes int
+}
+
+func (m HistoryMessage) tokens() int {
+	if m.Text != "" {
+		return MessageTokens(m.Text)
+	}
+	return MessageTokensFromRunes(m.Runes)
 }
 
 type Options struct {
@@ -84,18 +91,6 @@ type Inspection struct {
 	Overlaid       story.OverlaidCards
 	Vars           preset.Vars
 	CardPartners   map[ident.CharacterID]map[ident.CharacterID]bool
-}
-
-type NextNarrator struct {
-	GameID           ident.GameID
-	GameDisplayName  string
-	ConnectionName   string
-	Narration        Narration
-	Inspection       Inspection
-	SavedRows        []story.Row
-	UsedStandIn      bool
-	StandInMessageID ident.MessageID
-	Missing          *failure.Failure
 }
 
 // Pass ReservedCut to AssembleWithCut with the same inputs (except MemoryEntries).
@@ -225,6 +220,40 @@ func ReserveCut(n Narration, budget Budget) ReservedCut {
 // ReserveCutWithin keeps Messages not yet covered by Story Memory from being dropped.
 func ReserveCutWithin(n Narration, budget Budget, maxKeptFrom int) ReservedCut {
 	return newRenderer(n).reserveCut(budget, &maxKeptFrom)
+}
+
+// LowerBoundKeptFrom computes a safe lower bound on the KeptFrom index that ReserveCut
+// will pick for n and budget. Entries before the bound only need ID, Role, and Runes.
+func LowerBoundKeptFrom(n Narration, budget Budget) int {
+	r := newRenderer(n)
+	var initialKept *ident.MessageID
+	if len(r.n.History) > 0 {
+		id := r.n.History[0].ID
+		initialKept = &id
+	}
+	initial := r.resolveCards(initialKept, false)
+	entryTokens := r.historyEntryTokens()
+	systemTokens := MessageTokens(partsText(initial.systemParts))
+	fixedTokens := r.fixedTokens(initial)
+	unreservedSpace := budget.HistorySpace(systemTokens, fixedTokens)
+	cut1 := story.CutHistory(entryTokens, unreservedSpace)
+	if cut1.KeptFrom() == 0 {
+		return 0
+	}
+	reserve := NewMemorySpace(unreservedSpace / 2)
+	reservedSpace := budget.HistorySpace(systemTokens, fixedTokens+reserve.Tokens())
+	cut2 := story.CutHistory(entryTokens, reservedSpace)
+	return min(cut1.KeptFrom(), cut2.KeptFrom())
+}
+
+// InspectCards returns the overlaid cards and rendered template variables for n
+// without assembling a prompt, used when fallback context still shows editable cards.
+func InspectCards(n Narration) Inspection {
+	cards := newRenderer(n).resolveCards(nil, true)
+	return Inspection{
+		Overlaid: cards.overlaid,
+		Vars:     cards.rawVars,
+	}
 }
 
 func AssembleWithCut(n Narration, budget Budget, reserved ReservedCut) (Built, error) {
@@ -370,6 +399,14 @@ func (r *renderer) reserveCut(budget Budget, maxKeptFrom *int) ReservedCut {
 	return r.cutWithReserve(entries, budget, fixedTokens, systemTokens, reserve, maxKeptFrom)
 }
 
+func (r *renderer) historyEntryTokens() []int {
+	tokens := make([]int, len(r.n.History))
+	for i, msg := range r.n.History {
+		tokens[i] = msg.tokens()
+	}
+	return tokens
+}
+
 func (r *renderer) cutWithReserve(
 	entries []ports.Message,
 	budget Budget,
@@ -377,10 +414,7 @@ func (r *renderer) cutWithReserve(
 	reserve MemorySpace,
 	maxKeptFrom *int,
 ) ReservedCut {
-	entryTokens := make([]int, len(entries))
-	for i, entry := range entries {
-		entryTokens[i] = MessageTokens(entry.Text)
-	}
+	entryTokens := r.historyEntryTokens()
 	space := budget.HistorySpace(systemTokens, fixedTokens+reserve.Tokens())
 	cut := story.CutHistory(entryTokens, space)
 	// A 1-token guard keeps the search monotonic because only <Opening> renders.

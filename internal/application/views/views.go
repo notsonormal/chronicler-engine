@@ -11,7 +11,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
-	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -33,28 +33,27 @@ type boundSnapshot struct {
 	data jobspec.GameSnapshot
 }
 
-type NextPromptReader interface {
-	NextNarratorPrompt(ctx context.Context, gameID ident.GameID, action string) (prompt.NextNarrator, error)
+type StoryViewReader interface {
+	NextNarratorPrompt(ctx context.Context, gameID ident.GameID, action string) (storyview.NextNarrator, error)
+	HistoryStartMessageID(ctx context.Context, gameID ident.GameID) (*ident.MessageID, error)
 }
 
 type Reader struct {
 	store                   ports.Store
 	engine                  jobspec.Engine
-	nextPrompt              NextPromptReader
+	storyView               StoryViewReader
 	env                     calls.Env
 	demo                    calls.DemoKey
 	worlds                  *catalogue.Worlds
-	historySpace            HistorySpaceReader
 	forceStopStoringPrompts bool
 	browserStorageMode      bool
 	snap                    *boundSnapshot
 }
 
 type ReaderConfig struct {
-	NextPrompt              NextPromptReader
+	StoryView               StoryViewReader
 	Env                     calls.Env
 	Demo                    calls.DemoKey
-	HistorySpace            HistorySpaceReader
 	ForceStopStoringPrompts bool
 	BrowserStorageMode      bool
 }
@@ -67,12 +66,14 @@ func NewReader(store ports.Store, worlds *catalogue.Worlds, engine jobspec.Engin
 	r := &Reader{store: store, worlds: worlds, engine: engine}
 	if len(cfg) == 1 {
 		c := cfg[0]
-		r.nextPrompt = c.NextPrompt
+		r.storyView = c.StoryView
 		r.env = c.Env
 		r.demo = c.Demo
-		r.historySpace = c.HistorySpace
 		r.forceStopStoringPrompts = c.ForceStopStoringPrompts
 		r.browserStorageMode = c.BrowserStorageMode
+	}
+	if r.storyView == nil && store != nil {
+		r.storyView = storyview.New(store)
 	}
 	return r
 }
@@ -274,9 +275,9 @@ func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.Mes
 	// Read persisted Messages before checking Pending: live reads rely on Story-before-Pending
 	// ordering, while snapshot reads (captured before Story) suppress Pending once a Message
 	// newer than snap.PendingAfterID has committed so the typed Input is never shown twice.
-	query := ports.StoryWindowQuery{Limit: StoryWindowSize}
+	query := ports.StoryWindowQuery{Limit: StoryWindowSize, EarlierLimit: StoryWindowSize}
 	if fromID > 0 {
-		query = ports.StoryWindowQuery{FromID: fromID}
+		query = ports.StoryWindowQuery{FromID: fromID, EarlierLimit: StoryWindowSize}
 	}
 	win, err := r.store.StoryWindow(ctx, id, query)
 	if errors.Is(err, errtext.ErrNotFound) {
@@ -286,7 +287,7 @@ func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.Mes
 		return StoryLog{}, err
 	}
 	if fromID > 0 && win.Total > 0 && len(win.Messages) == 0 {
-		win, err = r.store.StoryWindow(ctx, id, ports.StoryWindowQuery{Limit: StoryWindowSize})
+		win, err = r.store.StoryWindow(ctx, id, ports.StoryWindowQuery{Limit: StoryWindowSize, EarlierLimit: StoryWindowSize})
 		if err != nil {
 			return StoryLog{}, err
 		}
@@ -298,16 +299,8 @@ func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.Mes
 	if len(msgs) == 0 {
 		return view, nil
 	}
-	if win.HasEarlier {
-		prevWin, err := r.store.StoryWindow(ctx, id, ports.StoryWindowQuery{BeforeID: msgs[0].ID, Limit: StoryWindowSize})
-		if err != nil {
-			return StoryLog{}, err
-		}
-		if len(prevWin.Messages) > 0 {
-			view.HasEarlier = true
-			view.EarlierFrom = prevWin.Messages[0].ID
-		}
-	}
+	view.HasEarlier = win.HasEarlier
+	view.EarlierFrom = win.EarlierFrom
 	totalMsgs := win.Total
 	holdsFirst := !view.HasEarlier
 	game, err := r.store.Game(ctx, id)
@@ -399,12 +392,16 @@ type Sidebar struct {
 }
 
 func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) {
-	states, err := r.store.ActiveSwipeStates(ctx, id)
+	outline, err := r.store.StoryOutline(ctx, id)
 	if err != nil {
 		return Sidebar{}, err
 	}
-	if len(states) == 0 {
+	if len(outline) == 0 {
 		return Sidebar{}, errors.New("stories_tail: the current state is missing")
+	}
+	states := make([]story.SwipeState, len(outline))
+	for i, row := range outline {
+		states[i] = row.State
 	}
 	game, err := r.store.Game(ctx, id)
 	if err != nil {

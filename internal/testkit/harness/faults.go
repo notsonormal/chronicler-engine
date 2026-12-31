@@ -379,10 +379,6 @@ func (s faultyStore) StoryOutline(ctx context.Context, id ident.GameID) ([]story
 	return orFault(ctx, s.f, fault{name: "StoryOutline", record: failure.RecordStory, story: true}, func() ([]story.OutlineRow, error) { return s.Store.StoryOutline(ctx, id) })
 }
 
-func (s faultyStore) ActiveSwipeStates(ctx context.Context, id ident.GameID) ([]story.SwipeState, error) {
-	return orFault(ctx, s.f, fault{name: "ActiveSwipeStates", record: failure.RecordStory, story: true}, func() ([]story.SwipeState, error) { return s.Store.ActiveSwipeStates(ctx, id) })
-}
-
 func (s faultyStore) Dock(ctx context.Context, id ident.GameID) (story.Dock, error) {
 	return orFault(ctx, s.f, fault{name: "Dock", record: failure.RecordDock}, func() (story.Dock, error) { return s.Store.Dock(ctx, id) })
 }

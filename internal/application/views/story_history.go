@@ -14,10 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-type HistorySpaceReader interface {
-	HistoryStartMessageID(ctx context.Context, gameID ident.GameID) (*ident.MessageID, error)
-}
-
 const CharacterTagPaletteCount = 10
 
 func characterTagSlot(id ident.CharacterID) int {
@@ -223,8 +219,8 @@ func (r *Reader) StoryHistory(ctx context.Context, gameID ident.GameID, page int
 		return out, nil
 	}
 
-	if r.historySpace != nil {
-		startID, err := r.historySpace.HistoryStartMessageID(ctx, gameID)
+	if r.storyView != nil {
+		startID, err := r.storyView.HistoryStartMessageID(ctx, gameID)
 		if err != nil {
 			return StoryHistory{}, err
 		}

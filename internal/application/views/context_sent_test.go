@@ -3,17 +3,18 @@ package views_test
 import (
 	"context"
 	"encoding/json"
-	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
-	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -84,13 +85,13 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 				return err
 			}))
 
-			steps := jobsteps.New(store, nil, clock{}, nil, nil)
+			sv := storyview.New(store)
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 			}}
-			reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{NextPrompt: steps})
+			reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{StoryView: sv})
 
-			nextBefore, err := steps.NextNarratorPrompt(ctx, id, "")
+			nextBefore, err := sv.NextNarratorPrompt(ctx, id, "")
 			if err != nil {
 				t.Fatalf("NextNarratorPrompt before: %v", err)
 			}
@@ -273,13 +274,13 @@ func TestContextSentObjectiveLoreWithAndWithoutClosingTagDoesNotFalselyFlagChang
 				})
 			}))
 
-			steps := jobsteps.New(store, nil, clock{}, nil, nil)
+			sv := storyview.New(store)
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 			}}
-			reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{NextPrompt: steps})
+			reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{StoryView: sv})
 
-			nextBefore, err := steps.NextNarratorPrompt(ctx, id, "")
+			nextBefore, err := sv.NextNarratorPrompt(ctx, id, "")
 			if err != nil {
 				t.Fatalf("NextNarratorPrompt before: %v", err)
 			}
@@ -461,13 +462,13 @@ func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 		return e
 	}))
 
-	steps := jobsteps.New(store, nil, clock{}, nil, nil)
+	sv := storyview.New(store)
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		g2: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{NextPrompt: steps})
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{StoryView: sv})
 
-	next, err := steps.NextNarratorPrompt(ctx, g2, "")
+	next, err := sv.NextNarratorPrompt(ctx, g2, "")
 	storetest.WantOK(t, "NextNarratorPrompt", err)
 
 	cleanMsgs, cleanParts := prompt.RemoveImagesWithParts(next.Inspection.Built.Messages, next.Inspection.Built.Parts)
@@ -560,5 +561,190 @@ func TestContextSentAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	}
 	if !sawMsg3 {
 		t.Fatalf("expected Message %d in Sent Messages slice: %+v", id3, byKind[views.SliceMessages].Items)
+	}
+}
+
+type forbidStoryStore struct {
+	ports.Store
+	storyCalls int
+}
+
+func (s *forbidStoryStore) Story(ctx context.Context, id ident.GameID) ([]story.Message, error) {
+	s.storyCalls++
+	return nil, errors.New("Context and ContextSent must not call Store.Story")
+}
+
+func TestContextSentPartObjectiveStartedDoesNotFalselyFlagChangedAndAvoidsFullStoryRead(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	for _, tc := range []struct {
+		name      string
+		storeText bool
+		wantMode  views.ContextSentMode
+	}{
+		{name: "sliced_with_text", storeText: true, wantMode: views.SentModeSliced},
+		{name: "no_prompt_text", storeText: false, wantMode: views.SentModeNoPromptText},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			shipped := storetest.SampleShipped()
+			shipped.Worlds[0].Lorebook.Entries = []world.LoreEntry{
+				{Key: "iron_key", Name: "Iron Key", Mode: world.LoadKeyed, Text: "The iron key opens the cellar."},
+			}
+			shipped.Worlds[0].Objectives = []world.Objective{
+				{
+					Key:       "find_cellar",
+					Name:      "Find the Cellar",
+					Direction: "Unlock the cellar.",
+				},
+			}
+			store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
+			storetest.WantOK(t, "Open", err)
+			id, err := games.New(store, clock{}, nil, nil).Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
+			storetest.WantOK(t, "Create", err)
+
+			startID := ident.MessageID(1)
+			objProgress := story.ObjectiveProgress{
+				"find_cellar": {Status: story.ObjectiveCurrent, StartedAt: &startID},
+			}
+			storetest.WantOK(t, "start objective", store.Update(ctx, id, func(tx ports.GameTx) error {
+				return tx.SaveSwipeState(startID, story.SwipeState{
+					CurrentRoomID: "roof",
+					Objectives:    objProgress,
+				})
+			}))
+
+			sv := storyview.New(store)
+			nextBefore, err := sv.NextNarratorPrompt(ctx, id, "")
+			storetest.WantOK(t, "NextNarratorPrompt before", err)
+
+			cleanMsgs, cleanParts := prompt.RemoveImagesWithParts(nextBefore.Inspection.Built.Messages, nextBefore.Inspection.Built.Parts)
+			spans := make([]story.PromptPartSpan, 0, len(cleanParts))
+			var sawStarted bool
+			for _, p := range cleanParts {
+				if p.Kind == prompt.PartObjectiveStarted && p.Item == "find_cellar" {
+					sawStarted = true
+				}
+				spans = append(spans, story.PromptPartSpan{
+					Kind:         p.Kind,
+					Item:         p.Item,
+					Name:         p.Name,
+					MessageIndex: p.Message,
+					Length:       len(p.Text),
+					Tokens:       prompt.EstimateTokens(p.Text),
+				})
+			}
+			if !sawStarted {
+				t.Fatal("expected PartObjectiveStarted for find_cellar in baseline spans")
+			}
+
+			var rawReq []byte
+			if tc.storeText {
+				type wireMsg struct {
+					Role    string `json:"role"`
+					Content string `json:"content"`
+				}
+				wireMsgs := make([]wireMsg, len(cleanMsgs))
+				for i, m := range cleanMsgs {
+					wireMsgs[i] = wireMsg{Role: string(m.Role), Content: m.Text}
+				}
+				rawReq, err = json.Marshal(struct {
+					Messages []wireMsg `json:"messages"`
+				}{Messages: wireMsgs})
+				storetest.WantOK(t, "marshal rawReq", err)
+			}
+
+			llmID, err := store.RecordCall(ctx, story.LLMMessage{
+				GameID:      &id,
+				Role:        failure.Narrator,
+				Kind:        story.CallNarration,
+				Provider:    "Mock",
+				Model:       "m1",
+				RawRequest:  rawReq,
+				PromptParts: spans,
+			})
+			storetest.WantOK(t, "RecordCall", err)
+			storetest.WantOK(t, "link swipe", store.Update(ctx, id, func(tx ports.GameTx) error {
+				_, e := tx.SaveText(story.NewMessage{
+					Kind: story.MessageNarration,
+					Swipe: story.NewSwipe{
+						Text:         "Linked narration.",
+						State:        story.SwipeState{CurrentRoomID: "roof", Objectives: objProgress},
+						LLMMessageID: &llmID,
+					},
+				})
+				return e
+			}))
+
+			// Adding keyed material moves </ObjectiveStarted> off PartObjectiveStarted onto PartObjectiveLore,
+			// changing PartObjectiveStarted's byte/token size without changing the started Objective itself.
+			w, err := store.World(ctx, "tower")
+			storetest.WantOK(t, "World", err)
+			w.Objectives[0].Material = []ident.LoreKey{"iron_key"}
+			storetest.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
+				stored.WorldMeta = w.WorldMeta
+				return nil
+			}))
+
+			guarded := &forbidStoryStore{Store: store}
+			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
+				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
+			}}
+			reader := views.NewReader(guarded, catalogue.NewWorlds(guarded), eng)
+
+			ctxView, err := reader.Context(ctx, id, false)
+			storetest.WantOK(t, "Context without Store.Story", err)
+			if len(ctxView.Slices) == 0 {
+				t.Fatal("expected Context slices")
+			}
+
+			sent, err := reader.ContextSent(ctx, id, false)
+			storetest.WantOK(t, "ContextSent without Store.Story", err)
+			if guarded.storyCalls != 0 {
+				t.Fatalf("Store.Story called %d times, want 0", guarded.storyCalls)
+			}
+			if sent.Mode != tc.wantMode {
+				t.Fatalf("Mode = %q, want %q", sent.Mode, tc.wantMode)
+			}
+
+			var startedItem views.ContextItem
+			var found bool
+			for _, s := range sent.Slices {
+				for _, it := range s.Items {
+					if it.Kind == string(prompt.PartObjectiveStarted) && it.ID == "find_cellar" {
+						startedItem = it
+						found = true
+					}
+				}
+			}
+			if !found {
+				t.Fatal("expected PartObjectiveStarted find_cellar item in Sent view")
+			}
+			if startedItem.ChangedSinceCall {
+				t.Fatalf("unchanged PartObjectiveStarted find_cellar falsely marked ChangedSinceCall: %+v", startedItem)
+			}
+
+			// Removing the objective from the World removes it from nextParts, so it must flag ChangedSinceCall.
+			storetest.WantOK(t, "clear objectives", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
+				stored.Objectives = nil
+				return nil
+			}))
+			sentRemoved, err := reader.ContextSent(ctx, id, false)
+			storetest.WantOK(t, "ContextSent after objective removal", err)
+			var removedItem views.ContextItem
+			var foundAfter bool
+			for _, s := range sentRemoved.Slices {
+				for _, it := range s.Items {
+					if it.Kind == string(prompt.PartObjectiveStarted) && it.ID == "find_cellar" {
+						removedItem = it
+						foundAfter = true
+					}
+				}
+			}
+			if !foundAfter || !removedItem.ChangedSinceCall {
+				t.Fatalf("expected removed PartObjectiveStarted marked ChangedSinceCall, got found=%t item=%+v", foundAfter, removedItem)
+			}
+		})
 	}
 }
