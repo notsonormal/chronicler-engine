@@ -336,6 +336,9 @@ func (s Settings) Check() error {
 		if !NameAvailable(s.Connections, connection.Name, connection.ID) {
 			return fmt.Errorf("connection name %q is used twice", connection.Name)
 		}
+		if err := connection.CheckAddress(); err != nil {
+			return fmt.Errorf("connection %q: %w", connection.ID, err)
+		}
 	}
 	for _, slot := range []struct {
 		name     string

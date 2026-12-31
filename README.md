@@ -43,6 +43,7 @@ You can store an API key on a Connection in the Settings tab, or provide it thro
 - `NANOGPT_API_KEY` for NanoGPT Connections at the default address.
 - `OPENROUTER_API_KEY` for OpenRouter Connections at the default address.
 - Ollama Connections need no API key.
+- A Custom endpoint Connection uses only the key stored on it, and needs one only when its service does.
 
 At startup, the server loads the first `.env` file found by walking the current working directory and its parents, then the executable directory and its parents.
 Variables already set in the process environment keep their values.

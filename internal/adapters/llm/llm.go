@@ -89,9 +89,9 @@ type responseFormat struct {
 }
 
 type jsonSchema struct {
-	Name   string `json:"name"`
-	Schema any    `json:"schema"`
-	Strict bool   `json:"strict"`
+	Name   string          `json:"name"`
+	Schema json.RawMessage `json:"schema"`
+	Strict bool            `json:"strict"`
 }
 
 func (c *Client) Complete(ctx context.Context, req ports.ModelRequest) (ports.ModelReply, error) {
@@ -180,10 +180,11 @@ func buildPayload(req ports.ModelRequest) ([]byte, error) {
 		}
 		if conn.SupportsRouting() {
 			// Without this, OpenRouter can pick a host that ignores the schema.
-			routing := map[string]any{"require_parameters": true}
+			routing := map[string]any{}
 			if set, ok := body["provider"].(map[string]any); ok {
 				maps.Copy(routing, set)
 			}
+			routing["require_parameters"] = true
 			body["provider"] = routing
 		}
 	}

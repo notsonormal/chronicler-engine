@@ -595,7 +595,7 @@ func TestStructuredAnswersSettingSendsTheQuantifierItsSchema(t *testing.T) {
 		var out []bool
 		for _, req := range a.Model.Requests() {
 			if req.Purpose == "quantifier" {
-				out = append(out, req.Schema != nil && req.Connection.StructuredAnswers)
+				out = append(out, req.Connection.StructuredAnswers && strings.Contains(string(req.Schema.Schema), `"enum":["ann","bob"]`))
 			}
 		}
 		return out

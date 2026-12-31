@@ -1,6 +1,8 @@
 package quantifier
 
 import (
+	"encoding/json"
+
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
@@ -43,11 +45,15 @@ func AnswerSchema(known []ident.CharacterID) *ports.AnswerSchema {
 		character.Enum = known
 	}
 	text := schemaNode{Type: []string{"string", "null"}}
-	return &ports.AnswerSchema{Name: "room_report", Schema: object(answerProperties{
+	raw, err := json.Marshal(object(answerProperties{
 		CharactersPresent: schemaNode{Type: "array", Items: &character},
 		Movement: object(movementProperties{
 			Type: text, Destination: text, NewRoomDescription: text,
 			NewRoomRegion: text, NewRoomJoins: text, NewRoomDirection: text,
 		}, "type", "destination", "new_room_description", "new_room_region", "new_room_joins", "new_room_direction"),
-	}, "characters_present", "movement")}
+	}, "characters_present", "movement"))
+	if err != nil {
+		panic(err) // Only a type that JSON cannot hold fails, and the types above are fixed.
+	}
+	return &ports.AnswerSchema{Name: "room_report", Schema: raw}
 }

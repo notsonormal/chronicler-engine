@@ -45,12 +45,12 @@ func TestEveryReadingComesFromAListOfCharactersInTheAnswer(t *testing.T) {
 			return
 		}
 		for _, id := range known {
-			if got, want := slices.Contains(r.Characters, id), slices.Contains(listed, string(id)); got != want {
+			if got, want := slices.Contains(r.Present, id), slices.Contains(listed, string(id)); got != want {
 				t.Fatalf("%s present = %v, want %v from %v", id, got, want, listed)
 			}
 		}
-		if slices.ContainsFunc(r.Characters, func(id ident.CharacterID) bool { return !slices.Contains(known, id) }) {
-			t.Fatalf("an unknown Character is present: %v", r.Characters)
+		if slices.ContainsFunc(r.Present, func(id ident.CharacterID) bool { return !slices.Contains(known, id) }) {
+			t.Fatalf("an unknown Character is present: %v", r.Present)
 		}
 	})
 }

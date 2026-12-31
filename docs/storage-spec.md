@@ -65,6 +65,7 @@ Use these words with these meanings (the project glossary).
 - Migration 17 adds `undone` (`0` or `1`, default `0`) to `card_changes`, restricts `card_changes` to swipe-owned `memory_writer` rows, and adds the `player_changes` table.
 - Migration 18 adds the `history_cuts` table, owned by `(game_id, owning_message_id, owning_swipe_index)` with `ON DELETE CASCADE` on `games(id)` and `swipes(message_id, idx)`.
 - Migration 19 adds `prompt_parts` and `single_user_message` to `llm_messages`, `llm_message_id` and `edited` to `swipes`, and `llm_message_id` to `rewrite_drafts`.
+- Migration 20 adds `structured_answers` (`0` or `1`, default `0`) to `connections`.
 
 **S3. SQLite durability and concurrency settings.** After passing the `PRAGMA user_version` check of S2 and creating the database folder, `OpenSQLite` enables WAL mode (`journal_mode=wal`) and reads the answer. An answer other than `wal` stops the open with an error that names the folder and the answer. Per-connection pragmas (`foreign_keys=ON`, `synchronous=NORMAL`, `busy_timeout=5000`) apply to every connection in both writer and reader pools. Writes execute through a single writer handle using `BEGIN IMMEDIATE` transactions, while reads may use a separate read pool. Both `OpenSQLite` and `memstore.Open(opts)` are safe for concurrent callers under `go test -race`. `OpenReadOnly` creates no folder.
 

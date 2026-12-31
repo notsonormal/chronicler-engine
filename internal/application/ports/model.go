@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -43,7 +44,7 @@ func (u TokenUsage) String() string {
 // AnswerSchema is the JSON schema of an answer.
 type AnswerSchema struct {
 	Name   string
-	Schema any
+	Schema json.RawMessage
 }
 
 type ModelRequest struct {

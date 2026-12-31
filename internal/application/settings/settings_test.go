@@ -334,6 +334,7 @@ func TestAConnectionWithStructuredAnswersPassesItsTestOnlyWhenTheAnswerFollowsTh
 	for name, tc := range map[string]struct {
 		structured bool
 		reply      string
+		cut        bool
 		err        error
 		wantError  string
 	}{
@@ -341,6 +342,7 @@ func TestAConnectionWithStructuredAnswersPassesItsTestOnlyWhenTheAnswerFollowsTh
 		"the schema was ignored":            {structured: true, reply: "Yes", wantError: "did not follow the JSON schema"},
 		"other JSON":                        {structured: true, reply: `{"answer":"Yes"}`, wantError: "did not follow the JSON schema"},
 		"the schema was refused":            {structured: true, err: refusal, wantError: "response_format is unavailable"},
+		"the answer was cut":                {structured: true, reply: `{"wo`, cut: true, wantError: "longer than its size limit"},
 		"no answer to judge":                {structured: true, err: &ports.ModelError{Kind: ports.ErrBudgetSpent}, wantError: "token budget"},
 		"off, so a plain word is an answer": {reply: "Yes"},
 	} {
@@ -351,7 +353,7 @@ func TestAConnectionWithStructuredAnswersPassesItsTestOnlyWhenTheAnswerFollowsTh
 					if req.Schema == nil {
 						t.Error("the test sent no schema")
 					}
-					return ports.ModelReply{Text: tc.reply}, tc.err
+					return ports.ModelReply{Text: tc.reply, StoppedAtLimit: tc.cut}, tc.err
 				}), nil
 			}, nil)
 			_, err := tester.TestConnection(t.Context(), settings.Connection{

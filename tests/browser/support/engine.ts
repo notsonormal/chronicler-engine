@@ -44,7 +44,7 @@ const START_LIMIT_MS = 15_000;
  * No test can use a real provider key. The variables of internal/domain/settings/connection.go
  * are set empty, not removed: the engine would fill a missing one from a .env file.
  */
-const noProviderKeys = { OPENROUTER_API_KEY: "", OPENCODE_GO_API_KEY: "" };
+const noProviderKeys = { OPENROUTER_API_KEY: "", OPENCODE_GO_API_KEY: "", NANOGPT_API_KEY: "" };
 
 /**
  * `images/` is symlinked to `smallImagesDir` (or `data/images/` with `shippedImages`), so

@@ -196,10 +196,16 @@ func (c Connection) BaseURLOrDefault() string {
 
 func (c Connection) APIKeyEnvVar() string { return providers[c.Provider].apiKeyEnv }
 
-func IsWebAddress(raw string) bool {
-	scheme, rest, _ := strings.Cut(raw, "://")
-	host, _, _ := strings.Cut(rest, "/")
-	return (scheme == "http" || scheme == "https") && host != ""
+// CheckAddress refuses a Connection that has nowhere to send its calls.
+func (c Connection) CheckAddress() error {
+	if c.Provider != ProviderCustom {
+		return nil
+	}
+	scheme, rest, _ := strings.Cut(strings.ToLower(c.BaseURL), "://")
+	if host, _, _ := strings.Cut(rest, "/"); (scheme == "http" || scheme == "https") && host != "" {
+		return nil
+	}
+	return errtext.New("A custom endpoint needs a Base URL that starts with http:// or https://")
 }
 
 func (c Connection) TakesAPIKey() bool {

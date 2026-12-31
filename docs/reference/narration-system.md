@@ -19,7 +19,7 @@ API keys resolve from `Connection.APIKey` first, then from the provider's enviro
 - **OpenRouter**: sends `session_id` in the JSON request body as a deterministic UUIDv5 derived from `GameID` (plus `X-Title: Chronicler Engine`, `HTTP-Referer`, and optional `provider` routing order).
 - **OpenCode Go**: sends the `x-opencode-session` HTTP header set to `<owner>:<purpose>`, where `<owner>` is the Game UUIDv5 (or Connection id / `unsaved-connection` for tests) and `<purpose>` is the Role label.
 
-A call can carry an `AnswerSchema`; today the Quantifier's does. `llm.Client` sends it as a strict `response_format` JSON schema only when the Connection has `StructuredAnswers` on, because support depends on the provider and the model. On OpenRouter it also sets `provider.require_parameters`, so that only hosts that hold the schema answer. A schema fixes the shape of an answer and not its truth, and `quantifier.Read` checks each answer either way.
+`llm.Client` sends a call's answer schema only when the Connection has `StructuredAnswers` on, because support depends on the provider and the model. A schema fixes the shape of an answer and not its truth, so `quantifier.Read` checks each Quantifier answer either way.
 
 `jobsteps.Steps` reads settings and builds the prompt and `calls.Call` from the same `Connection`, so a single call never sizes its prompt for one Connection and sends it to another. Switching a Connection takes effect on the next Step with no restart. Impersonate has no separate Role; its calls record health under `failure.Narrator`.
 

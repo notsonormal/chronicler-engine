@@ -26,12 +26,9 @@ const (
 var errSchemaIgnored = errtext.New("The provider answered, but it did not follow the JSON schema. Turn off Structured answers for this Connection.")
 
 // The prompt asks for a plain word, so a JSON answer can only come from the schema.
-var testAnswerSchema = &ports.AnswerSchema{Name: "connection_test", Schema: map[string]any{
-	"type":                 "object",
-	"properties":           map[string]any{"word": map[string]any{"type": "string"}},
-	"required":             []string{"word"},
-	"additionalProperties": false,
-}}
+var testAnswerSchema = &ports.AnswerSchema{Name: "connection_test", Schema: json.RawMessage(
+	`{"type":"object","properties":{"word":{"type":"string"}},"required":["word"],"additionalProperties":false}`,
+)}
 
 func followsTestSchema(answer string) bool {
 	var parsed struct {
@@ -152,6 +149,9 @@ func (ts *TestService) TestConnection(ctx context.Context, conn settings.Connect
 			URL:    conn.BaseURLOrDefault() + "/chat/completions",
 			Detail: err.Error(),
 		}
+	}
+	if conn.StructuredAnswers && reply.StoppedAtLimit {
+		return TestResult{}, &ports.ModelError{Kind: ports.ErrTooLong}
 	}
 	if conn.StructuredAnswers && !followsTestSchema(reply.Text) {
 		return TestResult{}, errSchemaIgnored
