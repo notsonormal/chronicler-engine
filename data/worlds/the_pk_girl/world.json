@@ -34,8 +34,7 @@
                 "cassie_taken",
                 "alarm_and_the_shots",
                 "cellar_rescue",
-                "saffy_in_the_side_room",
-                "second_morning_backstop"
+                "saffy_in_the_side_room"
             ],
             "objectives": ["a_name_at_breakfast"]
         },
@@ -54,13 +53,9 @@
                 "alarm_and_the_shots",
                 "cellar_rescue",
                 "saffy_in_the_side_room",
-                "second_morning_backstop",
                 "saffy_and_the_drunks",
                 "card_in_the_crowd",
-                "the_day_slips_by",
-                "the_evening_passes",
                 "octal_at_the_warehouse",
-                "second_night_backstop",
                 "laurie_gone_ethan_hurt"
             ],
             "objectives": ["where_is_the_base"]
