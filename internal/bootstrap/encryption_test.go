@@ -17,6 +17,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/sealer"
 	"github.com/notsonormal/chronicler-engine/internal/bootstrap"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
 func testB64Key(seed byte) string {
@@ -397,7 +398,7 @@ func TestBrowserStorageSealingRotationPlainMigrationAndWrongKey(t *testing.T) {
 	}
 	waitHTTPIdleWithClient(t, c1, base1, sig1)
 
-	pngBytes := []byte("\x89PNG\r\n\x1a\nbrowser-storage-sealed-portrait")
+	pngBytes := testimages.PNG("browser-storage-sealed-portrait")
 	var mp bytes.Buffer
 	mw := multipart.NewWriter(&mp)
 	for k, v := range map[string]string{"id": "cipher_keeper", "name": charName, "description": "Secret portrait."} {
@@ -530,7 +531,7 @@ func TestBrowserStorageSealingRotationPlainMigrationAndWrongKey(t *testing.T) {
 		_ = plainMW.WriteField(k, v)
 	}
 	plainFW, _ := plainMW.CreateFormFile("headshot_upload", "plain.png")
-	_, _ = plainFW.Write([]byte("\x89PNG\r\n\x1a\nplain-before-seal"))
+	_, _ = plainFW.Write(testimages.PNG("plain-before-seal"))
 	_ = plainMW.Close()
 	plainImgReq, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, basePlain+"/worlds/death_flag/characters", &plainMP)
 	plainImgReq.Header.Set("Content-Type", plainMW.FormDataContentType())

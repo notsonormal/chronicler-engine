@@ -404,7 +404,7 @@ And the existing World stays unchanged
 
 ```gherkin
 Given a seeded engine state
-When the client POST /worlds/import with a missing file, non-zip bytes, a damaged zip, a missing format.json, a newer format version, a missing world.json, a path traversal entry, an oversized unpacked archive, or an image that fails portrait magic-byte checks
+When the client POST /worlds/import with a missing file, non-zip bytes, a damaged zip, a missing format.json, a newer format version, a missing world.json, a path traversal entry, an oversized unpacked archive, or an image that fails the image check: not PNG, JPEG or WebP, damaged, animated, or more than 40 million pixels
 Then each response answers 400 (or 413 when the upload exceeds the compressed limit) with an error fragment
 And no World, Character, Persona, or uploaded image is created or modified
 ```
@@ -436,4 +436,15 @@ And the stored World holds the updated map
 When a Game of that World stands in an added Room outside the map and the client POST /worlds/{key} with a map that removes "hall"
 Then the response is a 200 with an empty body
 And the stored World holds the updated map
+```
+
+#### Scenario 36: Importing a World file runs the image check on its images and a re-export keeps equal images
+
+```gherkin
+Given a World file whose image is a transparent PNG with a text chunk, trailing bytes and a width over 2048
+When the client POST /worlds/import with that World file
+Then the response is 200 and the imported World names "/images/<hash>"
+And GET /images/<hash> answers the cleaned, shrunk PNG without the text chunk or trailing bytes
+When the client exports that imported World and imports the file again
+Then the second import names the same "/images/<hash>" and GET answers the same bytes
 ```

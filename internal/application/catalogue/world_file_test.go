@@ -22,6 +22,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
 type mapStaticImageReader map[string][]byte
@@ -34,21 +35,15 @@ func (m mapStaticImageReader) ReadStaticImage(storedPath string) ([]byte, bool, 
 	return b, true, nil
 }
 
-var (
-	validTestPNG  = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde")
-	validTestJPEG = []byte{0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00, 0x01}
-	validTestWebP = []byte("RIFF\x18\x00\x00\x00WEBPVP8 \x0c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00")
-)
-
 func makeValidImage(mimeType string, suffix string) world.Image {
 	var raw []byte
 	switch mimeType {
 	case world.ImagePNG:
-		raw = append(append([]byte{}, validTestPNG...), []byte(suffix)...)
+		raw = testimages.PNG(suffix)
 	case world.ImageJPEG:
-		raw = append(append([]byte{}, validTestJPEG...), []byte(suffix)...)
+		raw = testimages.JPEG(suffix)
 	case world.ImageWebP:
-		raw = append(append([]byte{}, validTestWebP...), []byte(suffix)...)
+		raw = testimages.WebP(suffix)
 	default:
 		panic("unsupported mime: " + mimeType)
 	}
@@ -91,7 +86,7 @@ func TestWorldExportFailsOnMissingOrEscapingStaticImage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Non-nil staticImages must error rather than emitting a dangling data/images/... reference.
+	// Non-nil staticImages checks the files, so a missing one errors instead of emitting a dangling data/images/... reference.
 	if _, err := newWorldsService(store, map[string][]byte{}).Export(ctx, "broken_static"); !errors.Is(err, errtext.ErrNotFound) {
 		t.Fatalf("Export with missing static image = %v, want ErrNotFound", err)
 	}
@@ -769,4 +764,104 @@ func normalizeStaticRefsSheet(s world.CardSheet, staticPath, uploadedPath string
 		out.HeadshotImage = uploadedPath
 	}
 	return out
+}
+
+func TestNormalizeStaticRefForCompareUsesTheCleanedHash(t *testing.T) {
+	t.Parallel()
+	base := testimages.PNG("static-compare")
+	dirty := testimages.InsertPNGChunk(base, "IDAT", "tEXt", []byte("Comment\x00STATIC-SECRET"))
+	dirty = append(dirty, []byte("TRAILING-AFTER-PNG")...)
+	cleaned, err := catalogue.IntakeImage(dirty, "static image")
+	if err != nil {
+		t.Fatalf("IntakeImage: %v", err)
+	}
+	if bytes.Equal(cleaned.Data, dirty) {
+		t.Fatal("fixture dirty image was not changed by IntakeImage")
+	}
+	static := mapStaticImageReader{"data/images/room.png": dirty}
+	got, err := catalogue.NormalizeStaticRefForCompare(static, "data/images/room.png")
+	if err != nil {
+		t.Fatalf("NormalizeStaticRefForCompare: %v", err)
+	}
+	if want := catalogue.PathFor(cleaned.Hash); got != want {
+		t.Fatalf("NormalizeStaticRefForCompare = %q, want cleaned hash %q", got, want)
+	}
+	bad := mapStaticImageReader{"data/images/bad.png": []byte("not an image")}
+	got, err = catalogue.NormalizeStaticRefForCompare(bad, "data/images/bad.png")
+	if err != nil || got != "data/images/bad.png" {
+		t.Fatalf("refused static image = (%q, %v), want raw ref fallback", got, err)
+	}
+}
+
+func TestWorldImportChecksContextAndSkipsUnreferencedImages(t *testing.T) {
+	t.Parallel()
+	buildZip := func(t *testing.T, worldJSON string, extra string) []byte {
+		t.Helper()
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		write := func(name, content string) {
+			w, err := zw.Create(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write([]byte(content)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write("format.json", `{"format_version":1}`)
+		write("worlds/x/world.json", worldJSON)
+		write("worlds/x/map.json", `{"overworld":{"id":"o","name":"O","regions":[]}}`)
+		if extra != "" {
+			write(extra, "not a png")
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	ctx := context.Background()
+	store, err := memstore.Open(ports.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := newWorldsService(store, nil)
+	unusedBad := buildZip(t, `{"id":"x","name":"Skip Image","description":"D"}`, "images/unused.png")
+	if _, err := svc.Import(ctx, unusedBad); err != nil {
+		t.Fatalf("import with unreferenced bad image failed: %v", err)
+	}
+	if hashes, _ := store.ListImageHashes(ctx); len(hashes) != 0 {
+		t.Fatalf("unreferenced image was stored: %v", hashes)
+	}
+
+	store2, err := memstore.Open(ports.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc2 := newWorldsService(store2, nil)
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	write := func(name, content string) {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("format.json", `{"format_version":1}`)
+	write("worlds/ctx_world/world.json", `{"id":"ctx_world","name":"Context World","description":"D","default_room_image":"data/images/used.png"}`)
+	write("worlds/ctx_world/map.json", `{"overworld":{"id":"o","name":"O","regions":[]}}`)
+	write("images/used.png", string(testimages.PNG("ctx-used")))
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := svc2.Import(canceled, buf.Bytes()); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled import err = %v, want context.Canceled", err)
+	}
+	if ws, _ := store2.Worlds(ctx); len(ws) != 0 {
+		t.Fatalf("canceled import left Worlds behind: %+v", ws)
+	}
 }

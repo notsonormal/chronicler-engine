@@ -824,7 +824,7 @@ And the import creates a copy with a new key or ID and links the new Game to tha
 
 ```gherkin
 Given a seeded engine state
-When the client POST /games/import with a missing file, non-zip bytes, a damaged zip, a World file zip, a missing format.json, a newer format version, a missing game.json, a path traversal entry, a zip holding settings.json or llm_messages.json, an oversized unpacked archive, or an image that fails portrait magic-byte checks
+When the client POST /games/import with a missing file, non-zip bytes, a damaged zip, a World file zip, a missing format.json, a newer format version, a missing game.json, a path traversal entry, a zip holding settings.json or llm_messages.json, an oversized unpacked archive, or an image that fails the image check: not PNG, JPEG or WebP, damaged, animated, or more than 40 million pixels
 Then each response answers 400 (or 413 when the upload exceeds the compressed limit) with an error fragment
 And no Game, World, Character, Persona, Prompt Preset, or uploaded image is created or modified
 ```
@@ -838,7 +838,18 @@ And the body is a dialog form (`data-dialog-form`) titled "Import Game"
 And the form posts multipart data to /games/import with file field "game_file"
 ```
 
-#### Scenario 68: The Game settings form saves Nudges and Events, defaults omitted values to Normal, and rejects unknown values
+#### Scenario 68: Importing a Game file runs the image check on its images and a re-export keeps equal images
+
+```gherkin
+Given a Game file whose World image is a transparent PNG with a text chunk, trailing bytes and a width over 2048
+When the client POST /games/import with that Game file
+Then the response is 200 and the imported World names "/images/<hash>"
+And GET /images/<hash> answers the cleaned, shrunk PNG without the text chunk or trailing bytes
+When the client exports that imported Game and imports the file again
+Then the second import names the same "/images/<hash>" and GET answers the same bytes
+```
+
+#### Scenario 69: The Game settings form saves Nudges and Events, defaults omitted values to Normal, and rejects unknown values
 
 ```gherkin
 Given a seeded World and a Persona

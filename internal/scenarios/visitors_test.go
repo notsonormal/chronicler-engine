@@ -30,6 +30,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
 )
 
@@ -552,7 +553,7 @@ func TestPerVisitorMemoryCapRefusesOversizedWritesCleanly(t *testing.T) {
 		t.Fatalf("initial screen = %d", rec.Code)
 	}
 
-	oversizedPNG := makePNGBytes(strings.Repeat("x", 200*1024))
+	oversizedPNG := testimages.PNGNoise(strings.Repeat("x", 200*1024), 300, 300)
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	for k, v := range map[string]string{

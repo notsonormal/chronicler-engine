@@ -1,10 +1,7 @@
 package catalogue
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -16,9 +13,8 @@ import (
 )
 
 const (
-	MaxPortraitBytes = 10 * 1024 * 1024
 	// Two max-size images plus 1 MB for the remaining card form fields.
-	CardFormBodyLimitBytes = 2*MaxPortraitBytes + 1024*1024
+	CardFormBodyLimitBytes = 2*MaxImageBytes + 1024*1024
 )
 
 // A non-nil pointer with empty Data represents an empty file that did have a filename.
@@ -35,14 +31,14 @@ type PortraitUploads struct {
 func (u PortraitUploads) AttachTo(sheet *world.CardSheet) ([]world.Image, error) {
 	var headshot, profile *world.Image
 	if u.Headshot != nil {
-		img, err := checkPortraitBytes(u.Headshot.Data, "headshot")
+		img, err := IntakeImage(u.Headshot.Data, "headshot image")
 		if err != nil {
 			return nil, err
 		}
 		headshot = &img
 	}
 	if u.Profile != nil {
-		img, err := checkPortraitBytes(u.Profile.Data, "profile picture")
+		img, err := IntakeImage(u.Profile.Data, "profile picture image")
 		if err != nil {
 			return nil, err
 		}
@@ -58,37 +54,6 @@ func (u PortraitUploads) AttachTo(sheet *world.CardSheet) ([]world.Image, error)
 		out = append(out, *profile)
 	}
 	return out, nil
-}
-
-func checkPortraitBytes(data []byte, slot string) (world.Image, error) {
-	if len(data) > MaxPortraitBytes {
-		return world.Image{}, invalid(fmt.Sprintf("The %s image is larger than %d MB", slot, MaxPortraitBytes/(1024*1024)))
-	}
-	mimeType, ok := DetectImageMIMEType(data)
-	if !ok {
-		return world.Image{}, invalid(fmt.Sprintf("The %s image must be a PNG, JPEG or WebP file", slot))
-	}
-	sum := sha256.Sum256(data)
-	return world.Image{
-		Hash:     hex.EncodeToString(sum[:]),
-		MIMEType: mimeType,
-		Data:     data,
-	}, nil
-}
-
-// The type comes from magic bytes, never from the file name or the multipart Content-Type
-// header.
-func DetectImageMIMEType(data []byte) (string, bool) {
-	switch {
-	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
-		return world.ImagePNG, true
-	case bytes.HasPrefix(data, []byte{0xFF, 0xD8, 0xFF}):
-		return world.ImageJPEG, true
-	case len(data) >= 12 && bytes.HasPrefix(data, []byte("RIFF")) && bytes.Equal(data[8:12], []byte("WEBP")):
-		return world.ImageWebP, true
-	default:
-		return "", false
-	}
 }
 
 func portraitSlots(sheet world.CardSheet) [2]struct {

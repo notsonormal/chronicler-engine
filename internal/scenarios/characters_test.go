@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"hash/crc32"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -26,6 +28,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
 type uploadPart struct {
@@ -36,24 +39,41 @@ type uploadPart struct {
 }
 
 func makePNGBytes(tag string) []byte {
-	var b bytes.Buffer
-	b.WriteString("\x89PNG\r\n\x1a\n")
-	b.WriteString(tag)
-	return b.Bytes()
+	return testimages.PNG(tag)
 }
 
 func makeJPEGBytes(tag string) []byte {
-	var b bytes.Buffer
-	b.Write([]byte{0xFF, 0xD8, 0xFF, 0xE0})
-	b.WriteString(tag)
-	return b.Bytes()
+	return testimages.JPEG(tag)
 }
 
 func makeWebPBytes(tag string) []byte {
-	var b bytes.Buffer
-	b.WriteString("RIFF\x24\x00\x00\x00WEBP")
-	b.WriteString(tag)
-	return b.Bytes()
+	return testimages.WebP(tag)
+}
+
+func padPNGToSize(base []byte, size int) []byte {
+	const chunkOverhead = 12
+	chunkDataLen := size - len(base) - chunkOverhead
+	if chunkDataLen < 5 {
+		panic("padPNGToSize: base is already too close to the target size")
+	}
+	chunk := make([]byte, 0, chunkOverhead+chunkDataLen)
+	chunk = binary.BigEndian.AppendUint32(chunk, uint32(chunkDataLen))
+	chunk = append(chunk, []byte("tEXt")...)
+	chunk = append(chunk, []byte("pad\x00")...)
+	chunk = append(chunk, bytes.Repeat([]byte{'x'}, chunkDataLen-4)...)
+	chunk = binary.BigEndian.AppendUint32(chunk, crc32.ChecksumIEEE(chunk[4:]))
+	iend := bytes.LastIndex(base, []byte("\x00\x00\x00\x00IEND"))
+	if iend < 0 {
+		panic("padPNGToSize: no IEND chunk")
+	}
+	out := make([]byte, 0, size)
+	out = append(out, base[:iend]...)
+	out = append(out, chunk...)
+	out = append(out, base[iend:]...)
+	if len(out) != size {
+		panic("padPNGToSize: wrong output size")
+	}
+	return out
 }
 
 func sha256Hex(data []byte) string {
@@ -716,8 +736,9 @@ func TestUploadingAPortraitStoresServesAndShowsItInPortraitStrip(t *testing.T) {
 		t.Fatalf("spoofed .svg Content-Type = %q, want %q", ct, world.ImageJPEG)
 	}
 
-	exact10MB := append(makePNGBytes(""), bytes.Repeat([]byte{0x42}, catalogue.MaxPortraitBytes-8)...)
-	bigHash := sha256Hex(exact10MB)
+	tenMBBase := makePNGBytes("ten-mb")
+	exact10MB := padPNGToSize(tenMBBase, catalogue.MaxImageBytes)
+	bigHash := sha256Hex(tenMBBase)
 	bigRec := postMultipart(t, a, "/worlds/test/characters", map[string]string{
 		"id":   "ten_mb",
 		"name": "Ten MB",
@@ -778,7 +799,29 @@ func TestRefusedPortraitTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 		}
 	}
 
-	over10MB := append(makePNGBytes(""), bytes.Repeat([]byte{1}, catalogue.MaxPortraitBytes)...)
+	for _, tc := range []struct {
+		label    string
+		filename string
+		data     []byte
+		want     string
+	}{
+		{"animated_png", "anim.png", scenarioAnimatedPNG(t), "animated images are not supported yet"},
+		{"animated_webp", "anim.webp", scenarioAnimatedWebP(t), "animated images are not supported yet"},
+		{"huge_pixels", "huge.png", testimages.FakePNGHeader(100000, 100000), "more than 40 million pixels"},
+		{"damaged_png", "broken.png", makePNGBytes("broken")[:20], "damaged or not a valid image"},
+	} {
+		rec := postMultipart(t, a, "/worlds/test/characters", map[string]string{
+			"id":   "bad_" + tc.label,
+			"name": "Bad " + tc.label,
+		}, uploadPart{field: "headshot_upload", filename: tc.filename, data: tc.data})
+		if rec.Code != http.StatusBadRequest ||
+			!strings.Contains(rec.Body.String(), "headshot image") ||
+			!strings.Contains(rec.Body.String(), tc.want) {
+			t.Errorf("%s: got %d %q, want 400 naming headshot image and %q", tc.label, rec.Code, rec.Body, tc.want)
+		}
+	}
+
+	over10MB := append(makePNGBytes(""), bytes.Repeat([]byte{1}, catalogue.MaxImageBytes)...)
 	overRec := postMultipart(t, a, "/worlds/test/characters", map[string]string{
 		"id":   "over_ten",
 		"name": "Over Ten",
@@ -838,7 +881,7 @@ func TestRefusedPortraitTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 	if hashes, err := a.Store.ListImageHashes(context.Background()); err != nil || len(hashes) != 0 {
 		t.Fatalf("ListImageHashes after failed saves = (%v, %v), want empty", hashes, err)
 	}
-	for _, key := range []string{"over_ten", "over_21", "blank_name_char", "missing_ref_char", "shipped_tomb"} {
+	for _, key := range []string{"over_ten", "over_21", "blank_name_char", "missing_ref_char", "shipped_tomb", "bad_animated_png", "bad_animated_webp", "bad_huge_pixels", "bad_damaged_png"} {
 		if rec := a.Get("/fragment/worlds/test/characters/" + key + "/edit"); rec.Code != http.StatusNotFound {
 			t.Errorf("refused character %s unexpectedly exists: %d", key, rec.Code)
 		}

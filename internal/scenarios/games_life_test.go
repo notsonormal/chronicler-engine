@@ -1384,7 +1384,7 @@ func TestDebugSectionOfGameSettingsSavesAllowRoomChangeOnAndOff(t *testing.T) {
 	}
 }
 
-// [docs/specs/games.md] SCENARIO: 68
+// [docs/specs/games.md] SCENARIO: 69
 func TestGameSettingsFormSavesNudgesAndEventsDefaultsAndRejectsUnknown(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)

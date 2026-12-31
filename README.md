@@ -129,6 +129,7 @@ chronicler export --db <path> (--game <id|active> | --list-games) [--data <dir>]
 | `scripts/gate.py --release` | Run the merge gate before a release: reuse no earlier result, build for Windows, and run every browser test on Chromium. |
 | `scripts/tla_verify.py` | Run the fast TLA+ model checks (~2 min), allowed and refused trace checks, and live gated TLC tests (`--full` runs every exhaustive config). |
 | `python3 tests/browser/run.py` | Run Playwright browser tests inside the shared browser slot. |
+| `go run scripts/clean_images.go <data-folder>...` | Run the image check over every shipped image under `images/` and write the cleaned image back under the same name. |
 
 ## Release Bundles
 
