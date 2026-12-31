@@ -1,10 +1,12 @@
 package settings_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
@@ -39,6 +41,9 @@ func TestCheckRefusesSettingsThatNoGameCanRunWith(t *testing.T) {
 		{"impersonate slot", func(s *settings.Settings) { s.Slots.Impersonate = "ghost" }, `impersonate connection "ghost"`},
 		{"options slot", func(s *settings.Settings) { s.Slots.Options = "ghost" }, `options connection "ghost"`},
 		{"text check mode", func(s *settings.Settings) { s.TextCheck.Mode = "bogus" }, "bogus"},
+		{"unknown mode default key", func(s *settings.Settings) {
+			s.ModeDefaults = map[world.NarratorMode]settings.ModePresetBundle{"bogus": {System: "s"}}
+		}, `unknown narrator mode "bogus"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -232,5 +237,78 @@ func TestAPresetBundleListsAPresetOfEveryType(t *testing.T) {
 	}
 	if got := bundle.Slots(); !slices.Equal(got, want) || len(got) != len(preset.AllTypes) {
 		t.Fatalf("Slots = %v, want %v", got, want)
+	}
+}
+
+func TestDeleteConnectionAndModeDefaultDomainRules(t *testing.T) {
+	t.Parallel()
+	cfg := settings.Settings{
+		Connections: []settings.Connection{{ID: "main", Name: "Main"}, {ID: "aux", Name: "Aux"}},
+		Slots: settings.ConnectionSlots{
+			Narration:      "main",
+			Quantifier:     "main",
+			ObjectiveCheck: "aux",
+			Impersonate:    "aux",
+			Options:        "aux",
+		},
+	}
+	if _, err := cfg.DeleteConnection("missing"); !errors.Is(err, errtext.ErrNotFound) {
+		t.Fatalf("missing DeleteConnection = %v", err)
+	}
+	if _, err := cfg.DeleteConnection("main"); !errors.Is(err, errtext.ErrInUse) {
+		t.Fatalf("required DeleteConnection = %v", err)
+	}
+	next, err := cfg.DeleteConnection("aux")
+	if err != nil {
+		t.Fatalf("valid DeleteConnection = %v", err)
+	}
+	if len(next.Connections) != 1 || next.Slots.ObjectiveCheck != "" || next.Slots.Impersonate != "" || next.Slots.Options != "" {
+		t.Fatalf("DeleteConnection did not clear optional slots: %+v", next)
+	}
+	if len(cfg.Connections) != 2 || cfg.Slots.Options != "aux" {
+		t.Fatalf("DeleteConnection mutated receiver: %+v", cfg)
+	}
+
+	both := []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction}
+	sysNovel := preset.Preset{ID: "sys-n", Name: "Sys N", Type: preset.System, AllowedModes: []world.NarratorMode{world.ModeNovel}}
+	quant := preset.Preset{ID: "q-both", Name: "Q Both", Type: preset.Quantifier, AllowedModes: both}
+	lookup := settings.PresetLookup([]preset.Preset{sysNovel, quant})
+
+	if _, err := next.WithModeDefault(world.ModeInteractiveFiction, sysNovel); !errors.Is(err, errtext.ErrPresetModeNotAllowed) {
+		t.Fatalf("disallowed WithModeDefault = %v", err)
+	}
+	withMD, err := next.WithModeDefault(world.ModeNovel, sysNovel)
+	if err != nil {
+		t.Fatalf("WithModeDefault = %v", err)
+	}
+	if !withMD.UsesPreset("sys-n") || withMD.UsesPreset("q-both") {
+		t.Fatalf("UsesPreset unexpected on %+v", withMD.ModeDefaults)
+	}
+	if err := withMD.CheckModeDefaults(lookup); err != nil {
+		t.Fatalf("valid CheckModeDefaults = %v", err)
+	}
+	badType := settings.Settings{
+		ModeDefaults: map[world.NarratorMode]settings.ModePresetBundle{
+			world.ModeNovel: {System: "q-both"},
+		},
+	}
+	if err := badType.CheckModeDefaults(lookup); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("wrong preset type CheckModeDefaults = %v", err)
+	}
+	missingID := settings.Settings{
+		ModeDefaults: map[world.NarratorMode]settings.ModePresetBundle{
+			world.ModeNovel: {System: "missing"},
+		},
+	}
+	if err := missingID.CheckModeDefaults(lookup); !errors.Is(err, errtext.ErrNotFound) {
+		t.Fatalf("missing preset CheckModeDefaults = %v", err)
+	}
+
+	base := settings.ModePresetBundle{System: "missing", Quantifier: "q-both"}
+	if err := settings.CheckBundleTransition(base, base, world.ModeNovel, world.ModeNovel, false, lookup); err != nil {
+		t.Fatalf("unchanged missing preset should pass when mode unchanged: %v", err)
+	}
+	if err := settings.CheckBundleTransition(base, base, world.ModeNovel, world.ModeInteractiveFiction, false, lookup); !errors.Is(err, errtext.ErrNotFound) {
+		t.Fatalf("unchanged missing preset on mode change = %v", err)
 	}
 }

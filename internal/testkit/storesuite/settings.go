@@ -65,6 +65,22 @@ func testSaveSettings(t *testing.T, design memstore.Design) {
 		}
 		s.Slots.ObjectiveCheck = "ghost"
 		memstore.WantErr(t, "unknown Objective check Connection", env.Store.SaveSettings(ctx, s), errtext.ErrInvalidInput)
+
+		badMode := memstore.DefaultSettings()
+		badMode.ModeDefaults["bogus"] = memstore.DefaultPresetBundle()
+		memstore.WantErr(t, "unknown mode in ModeDefaults", env.Store.SaveSettings(ctx, badMode), errtext.ErrInvalidInput)
+
+		badPresetID := memstore.DefaultSettings()
+		nb := badPresetID.ModeDefaults[world.ModeNovel]
+		nb.System = "missing-preset"
+		badPresetID.ModeDefaults[world.ModeNovel] = nb
+		memstore.WantErr(t, "missing preset in ModeDefaults", env.Store.SaveSettings(ctx, badPresetID), errtext.ErrNotFound)
+
+		badPresetType := memstore.DefaultSettings()
+		tb := badPresetType.ModeDefaults[world.ModeNovel]
+		tb.System = "quant-default"
+		badPresetType.ModeDefaults[world.ModeNovel] = tb
+		memstore.WantErr(t, "wrong preset type in ModeDefaults", env.Store.SaveSettings(ctx, badPresetType), errtext.ErrInvalidInput)
 	})
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
@@ -308,15 +309,8 @@ func (t *gtx) UpdateGameSettings(displayName string, s story.GameSettings) error
 	if err != nil {
 		return err
 	}
-	modeChanged := s.NarratorMode != cur.Settings.NarratorMode
-	held := cur.Settings.Presets.Slots()
-	for i, slot := range s.Presets.Slots() {
-		if slot.ID == "" || (slot.ID == held[i].ID && !modeChanged) {
-			continue
-		}
-		if err := t.cat.checkPresetSlot(t.ctx, t.q, slot.ID, slot.Type, s.NarratorMode); err != nil {
-			return err
-		}
+	if err := settings.CheckBundleTransition(cur.Settings.Presets, s.Presets, cur.Settings.NarratorMode, s.NarratorMode, true, t.cat.presetLookup(t.ctx, t.q)); err != nil {
+		return err
 	}
 	_, err = t.q.ExecContext(t.ctx, `UPDATE games SET display_name=?, narrator_mode=?, perspective=?, tense=?, preset_system=?, preset_quantifier=?,
 preset_objective_check=?, preset_impersonate=?, preset_options=?, options_always_on=?, allow_room_change=?, authors_note=?, updated_at=? WHERE id=?`,

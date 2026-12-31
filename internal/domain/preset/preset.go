@@ -206,6 +206,26 @@ func (p Preset) UsesResponseLength() bool {
 	return false
 }
 
+func BothModes() []world.NarratorMode {
+	return []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction}
+}
+
+func NormalizeAllowedModes(modes []world.NarratorMode) ([]world.NarratorMode, error) {
+	if len(modes) == 0 {
+		return nil, errtext.Wrap(errtext.ErrInvalidInput, "Choose at least one mode")
+	}
+	out := make([]world.NarratorMode, 0, len(modes))
+	for _, m := range modes {
+		if !m.Valid() {
+			return nil, errtext.Wrapf(errtext.ErrInvalidInput, "unknown narrator mode %q", m)
+		}
+		if !slices.Contains(out, m) {
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
 func NameAvailable(siblings []Preset, kind Type, candidate string, exceptID ident.PresetID) bool {
 	normalized := strings.ToLower(strings.TrimSpace(candidate))
 	for _, s := range siblings {
@@ -217,6 +237,50 @@ func NameAvailable(siblings []Preset, kind Type, candidate string, exceptID iden
 		}
 	}
 	return true
+}
+
+func CheckNameAvailable(siblings []Preset, kind Type, candidate string, exceptID ident.PresetID) error {
+	if !NameAvailable(siblings, kind, candidate, exceptID) {
+		return errtext.Wrapf(errtext.ErrDuplicateName, "A %s preset named '%s' already exists", kind.WireName(), strings.TrimSpace(candidate))
+	}
+	return nil
+}
+
+func (p Preset) CheckSlot(slotType Type, mode world.NarratorMode) error {
+	if p.Type != slotType {
+		return errtext.Wrapf(errtext.ErrInvalidInput, "Preset '%s' is of type %s and cannot be used for %s", p.Name, p.Type.Label(), slotType.Label())
+	}
+	if mode != "" && !p.Allows(mode) {
+		return errtext.Wrapf(errtext.ErrPresetModeNotAllowed, "Preset not allowed for %s mode: %s", mode, p.Name)
+	}
+	return nil
+}
+
+func (p Preset) CheckSavable(shipped bool) error {
+	if shipped || p.IsDefault {
+		return errtext.Wrap(errtext.ErrReadOnly, "Cannot edit default presets")
+	}
+	if p.ID == "" {
+		return errtext.Wrap(errtext.ErrInvalidInput, "preset id is empty")
+	}
+	if err := p.Validate(); err != nil {
+		return errtext.Wrap(errtext.ErrInvalidInput, err.Error())
+	}
+	return nil
+}
+
+func (p Preset) CheckTypeUnchanged(existing Type) error {
+	if existing != p.Type {
+		return errtext.Wrapf(errtext.ErrInvalidInput, "cannot change preset type of %q from %s to %s", p.ID, existing, p.Type)
+	}
+	return nil
+}
+
+func (p Preset) CheckUsedInMode(mode world.NarratorMode) error {
+	if mode != "" && !p.Allows(mode) {
+		return errtext.Wrapf(errtext.ErrInUse, "preset %q is in use for %s mode", p.ID, mode)
+	}
+	return nil
 }
 
 func (p Preset) Validate() error {

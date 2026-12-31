@@ -16,6 +16,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
@@ -78,26 +79,6 @@ func cloneIntPtr(p *int) *int {
 	return &v
 }
 
-func normalizeAllowedModes(modes []world.NarratorMode) ([]world.NarratorMode, error) {
-	if len(modes) == 0 {
-		return nil, fmt.Errorf("%w: preset needs at least one allowed mode", errtext.ErrInvalidInput)
-	}
-	out := make([]world.NarratorMode, 0, len(modes))
-	for _, m := range modes {
-		if !m.Valid() {
-			return nil, fmt.Errorf("%w: unknown narrator mode %q", errtext.ErrInvalidInput, m)
-		}
-		if !slices.Contains(out, m) {
-			out = append(out, m)
-		}
-	}
-	return out, nil
-}
-
-func bothModes() []world.NarratorMode {
-	return []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction}
-}
-
 // The result is ordered by ID.
 func (s *Service) ListByType(ctx context.Context, kind preset.Type) ([]preset.Preset, error) {
 	all, err := s.store.Presets(ctx)
@@ -147,9 +128,9 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (preset.Preset, er
 	if strings.TrimSpace(in.Name) == "" {
 		return preset.Preset{}, fmt.Errorf("%w: Preset name cannot be empty", errtext.ErrInvalidInput)
 	}
-	modes := bothModes()
+	modes := preset.BothModes()
 	if in.AllowedModes != nil {
-		modes, err = normalizeAllowedModes(in.AllowedModes)
+		modes, err = preset.NormalizeAllowedModes(in.AllowedModes)
 		if err != nil {
 			return preset.Preset{}, err
 		}
@@ -198,7 +179,7 @@ func (s *Service) Update(ctx context.Context, id ident.PresetID, in UpdateInput)
 	cur.WritingStyle = in.WritingStyle
 	cur.OutputFormat = in.OutputFormat
 	if in.AllowedModes != nil {
-		modes, err := normalizeAllowedModes(in.AllowedModes)
+		modes, err := preset.NormalizeAllowedModes(in.AllowedModes)
 		if err != nil {
 			return preset.Preset{}, err
 		}
@@ -281,25 +262,18 @@ func (s *Service) Delete(ctx context.Context, id ident.PresetID) error {
 // Empty when the Game can use the presets. A preset unchanged from base passes while the
 // Narrator Mode is unchanged too, so a Game keeps a preset that was deleted.
 func Unusable(ctx context.Context, store ports.Store, base, chosen story.GameSettings) (string, error) {
-	modeChanged := chosen.NarratorMode != base.NarratorMode
-	held := base.Presets.Slots()
-	for i, slot := range chosen.Presets.Slots() {
-		if slot.ID == held[i].ID && !modeChanged {
-			continue
-		}
-		p, err := store.Preset(ctx, slot.ID)
+	err := settings.CheckBundleTransition(base.Presets, chosen.Presets, base.NarratorMode, chosen.NarratorMode, false, func(id ident.PresetID) (preset.Preset, error) {
+		p, err := store.Preset(ctx, id)
 		if errors.Is(err, errtext.ErrNotFound) {
-			return "Preset not found: " + string(slot.ID), nil
+			return preset.Preset{}, errtext.Wrapf(errtext.ErrNotFound, "Preset not found: %s", id)
 		}
-		if err != nil {
-			return "", err
-		}
-		if p.Type != slot.Type {
-			return fmt.Sprintf("Preset '%s' is of type %s and cannot be used for %s", p.Name, p.Type.Label(), slot.Type.Label()), nil
-		}
-		if !p.Allows(chosen.NarratorMode) {
-			return fmt.Sprintf("Preset not allowed for %s mode: %s", chosen.NarratorMode, p.Name), nil
-		}
+		return p, err
+	})
+	if err == nil {
+		return "", nil
 	}
-	return "", nil
+	if errors.Is(err, errtext.ErrNotFound) || errors.Is(err, errtext.ErrInvalidInput) || errors.Is(err, errtext.ErrPresetModeNotAllowed) {
+		return errtext.Message(err), nil
+	}
+	return "", err
 }

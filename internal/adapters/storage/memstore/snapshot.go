@@ -402,13 +402,8 @@ func (s *memStore) restoreSettings(cfg Config, snap Snapshot) error {
 	if cfg.ForceStopStoringPrompts {
 		cp.StopStoringPrompts = true
 	}
-	for mode, bundle := range cp.ModeDefaults {
-		if !mode.Valid() {
-			return bad("snapshot settings mode default has unknown narrator mode %q", mode)
-		}
-		if err := s.checkBundleLocked(bundle, mode); err != nil {
-			return err
-		}
+	if err := cp.CheckModeDefaults(s.presetLookup(nil)); err != nil {
+		return err
 	}
 	s.settings = cp
 	s.hasSettings = true
@@ -471,7 +466,7 @@ func (s *memStore) restoreGames(snap Snapshot) error {
 		if !per.FitsWorld(gs.Game.WorldKey) {
 			return fmt.Errorf("%w: persona %q, world %q", ports.ErrPersonaMismatch, gs.Game.PersonaKey, gs.Game.WorldKey)
 		}
-		if err := s.checkBundleLocked(gs.Game.Settings.Presets, gs.Game.Settings.NarratorMode); err != nil {
+		if err := gs.Game.Settings.Presets.Check(gs.Game.Settings.NarratorMode, s.presetLookup(nil)); err != nil {
 			return err
 		}
 		if len(gs.Messages) == 0 {

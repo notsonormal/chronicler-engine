@@ -175,6 +175,9 @@ func TestPromptPresetsAddFormIsDialogFragmentForEachType(t *testing.T) {
 			`name="role"`,
 			`name="instructions"`,
 			`name="output_format"`,
+			`name="allowed_modes_present" value="true"`,
+			`name="allowed_mode_novel" value="true" checked`,
+			`name="allowed_mode_if" value="true" checked`,
 			fmt.Sprintf(`data-error-slot="preset-add-%s"`, wire),
 			`data-close-dialog`,
 			`Cancel`,
@@ -615,15 +618,43 @@ func TestPromptPresetsSetIFOnlyModeDefaultUpdatesIFBundle(t *testing.T) {
 func TestPromptPresetsModeDefaultDisallowedModeAnswers400(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
-	p := createCustomPreset(t, a, presets.CreateInput{
+	ifOnly := createCustomPreset(t, a, presets.CreateInput{
 		Name: "IF Only", Type: "system", AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction},
 	})
-	for _, query := range []string{"", "?mode=bogus", "?mode=novel"} {
-		body := postExpect400(t, a, fmt.Sprintf("/prompt-presets/%s/mode-default%s", p.ID, query), nil)
-		want := `<div class="error-message">The preset "IF Only" was not made Mode default: Preset not allowed for novel mode.</div>`
-		if body != want {
-			t.Fatalf("%q: got %q, want %q", query, body, want)
+	both := createCustomPreset(t, a, presets.CreateInput{
+		Name: "Both Modes", Type: "system", AllowedModes: []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction},
+	})
+	beforeCfg, err := a.Settings.Get(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body := postExpect400(t, a, fmt.Sprintf("/prompt-presets/%s/mode-default?mode=novel", ifOnly.ID), nil)
+	want := `<div class="error-message">The preset "IF Only" was not made Mode default: Preset not allowed for novel mode.</div>`
+	if body != want {
+		t.Fatalf("?mode=novel: got %q, want %q", body, want)
+	}
+
+	for _, tc := range []struct {
+		query string
+		want  string
+	}{
+		{"", `<div class="error-message">The preset "Both Modes" was not made Mode default: Narrator mode is required.</div>`},
+		{"?mode=bogus", `<div class="error-message">The preset "Both Modes" was not made Mode default: Unknown narrator mode: bogus.</div>`},
+	} {
+		got := postExpect400(t, a, fmt.Sprintf("/prompt-presets/%s/mode-default%s", both.ID, tc.query), nil)
+		if got != tc.want {
+			t.Fatalf("%q: got %q, want %q", tc.query, got, tc.want)
 		}
+	}
+
+	afterCfg, err := a.Settings.Get(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if afterCfg.ModeDefaults[world.ModeNovel] != beforeCfg.ModeDefaults[world.ModeNovel] ||
+		afterCfg.ModeDefaults[world.ModeInteractiveFiction] != beforeCfg.ModeDefaults[world.ModeInteractiveFiction] {
+		t.Fatalf("ModeDefaults mutated after rejected mode-default requests: %+v -> %+v", beforeCfg.ModeDefaults, afterCfg.ModeDefaults)
 	}
 }
 

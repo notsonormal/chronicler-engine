@@ -43,4 +43,10 @@ func TestErrorFormattingAndUnwrap(t *testing.T) {
 	if got := withCause.Error(); got != "Invalid map JSON: unexpected EOF" {
 		t.Fatalf("WithCause = %q", got)
 	}
+	if got := errtext.Message(wrapped); got != "Trigger operator is required." {
+		t.Fatalf("Message(wrapped) = %q", got)
+	}
+	if got := errtext.Message(nil); got != "" {
+		t.Fatalf("Message(nil) = %q", got)
+	}
 }
