@@ -71,7 +71,7 @@
     {
         "key": "away_from_the_grey_building",
         "name": "Away from the grey building",
-        "direction": "Cassie is shaking and desperate to leave, and Laurie, bruised from the cellar, fears more men are already on their way. Monika's house is the only place Laurie trusts. If PK broke into the open during the rescue, the shock of being seen hangs heavily between the sisters and {{user}}; if it did not, PK stays unmentioned.",
+        "direction": "Cassie is shaking and desperate to leave, and Laurie, bruised from the cellar, fears more men are already on their way. Monika's house is the only place Laurie trusts. If PK broke into the open during the rescue, the shock of being seen hangs heavily between Laurie and {{user}}; if it did not, PK stays unmentioned.",
         "done_when": "Laurie and Cassie are with {{user}} at Monika's house.",
         "needs": [
             "the_rescue"
