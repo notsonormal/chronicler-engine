@@ -11,21 +11,6 @@ Endpoints:
 - `POST /prompt-presets/{id}/delete`
 - `POST /prompt-presets/{id}/duplicate`
 
-The Prompt Presets panel is a part of the screen (`prompt-presets`). Its fragment carries no root element of its own. Each preset
-card carries a stable id (`preset-card-{id}`), so a load keeps the cards it does
-not change. The panel holds no form that waits for a Save.
-
-The Add control of each
-type, and the Edit and View controls of a card, load a form into the edit dialog
-(`#edit-dialog-body`). The root of each such form (`data-dialog-form`) carries the
-title of the dialog (`edit-dialog-title`). A form fragment that cannot open answers a
-non-2xx error fragment, which the page shows in the notice place.
-
-A create, an update, a delete, a duplicate and a Mode default change answer nothing on
-success: an empty 200. An invalid value answers a 400 error fragment, and a failure a
-500 error fragment. The page shows the report of a request in the notice place, or in the
-form that holds the typed input. The change reaches the screen when the panel loads.
-
 ## Scenarios
 
 ### Panel
@@ -46,6 +31,7 @@ And the body contains an "Add Quantifier Prompt Preset" control
 And the body contains an "Impersonate Prompts" heading
 And the body contains an "Add Impersonate Prompt Preset" control
 And the body holds no form and no textarea
+And the card of a built-in preset has a View control that loads `/fragment/prompt-presets/{id}/view` into `#edit-dialog-body`
 ```
 
 #### Scenario 2: Each Add control opens the dialog
@@ -131,7 +117,7 @@ Then the response is a 200 with an empty body
 And a following GET /screen?parts=prompt-presets contains the preset name "My System Prompt"
 And the body contains the preview text "You are a test narrator."
 And the body contains a "Make Novel default" button for the new preset (it is not a Mode default)
-And the body contains an "Edit" button for the new preset (it is custom)
+And the body contains an "Edit" button for the new preset (it is custom), which loads `/fragment/prompt-presets/{id}/edit` into `#edit-dialog-body`
 ```
 
 #### Scenario 9: Create a quantifier preset → the panel shows the new preset
@@ -218,15 +204,13 @@ And the response body is `<div class="error-message">The preset &quot;Default Te
 
 #### Scenario 17: Delete a preset referenced as a mode default answers 400
 
-A bundle names a preset in its system, Quantifier, Objective check, Impersonate or Options slot. Each slot protects its preset.
-
 ```gherkin
 Given a fresh app state with a custom system preset referenced as the Interactive Fiction bundle's system default
 When the client POST /prompt-presets/{id}/delete
 Then the response is a 400
 And the response body contains "Preset is a mode default; change the default before deleting"
 And the preset is not deleted
-Given the same app state with a custom Quantifier or Impersonate preset referenced only by the Novel bundle's slot of its kind
+Given the same app state with a custom Quantifier, Objective check or Impersonate preset referenced only by the Novel bundle's slot of its kind
 When the client POST /prompt-presets/{id}/delete
 Then the response is a 400
 And the response body contains "Preset is a mode default; change the default before deleting"
@@ -279,15 +263,10 @@ When the client POST /prompt-presets/{id}/mode-default?mode=novel
 Then the response is a 200 with an empty body
 And a following GET /screen?parts=prompt-presets contains a "Novel default" badge with its tooltip in the system preset's card-badges
 And that preset's card does not contain a "Make Novel default" button (it is now the Novel default)
+When the client POST /prompt-presets/{id}/mode-default?mode=novel for a custom Quantifier preset
+Then the Quantifier slot of the Novel bundle holds that preset's id
+And the System slot of the Novel bundle still holds the System preset
 ```
-
-Setting a quantifier preset as a Mode default follows the same shape, writing to the
-quantifier slot instead of the system slot.
-
-A Mode default is per Narrator Mode: the `mode` query parameter selects the
-bundle the preset becomes the default of (absent or invalid falls back to
-`novel`). Each card renders one Mode default button per allowed Mode.
-The card hides the button for a Mode whose default the preset already is.
 
 #### Scenario 22: Make an Interactive Fiction-only preset the Mode default of the IF bundle
 
@@ -303,8 +282,8 @@ And the Interactive Fiction bundle's system slot holds that preset's id
 
 ```gherkin
 Given a fresh app state with a seeded system preset named "IF Only" whose allowed Narrator Modes contain only Interactive Fiction
-When the client POST /prompt-presets/{id}/mode-default without a mode parameter
-Then the response is a 400 with `<div class="error-message">The preset &quot;IF Only&quot; was not made Mode default: Preset not allowed for novel mode.</div>`
+When the client POST /prompt-presets/{id}/mode-default without a mode parameter, with mode=bogus, and with mode=novel
+Then each response is a 400 with `<div class="error-message">The preset &quot;IF Only&quot; was not made Mode default: Preset not allowed for novel mode.</div>`
 ```
 
 #### Scenario 24: Panel gates Mode default buttons by allowed Modes
@@ -398,19 +377,6 @@ And the preset named "Beta" is unchanged
 
 ### Options prompts
 
-Each Mode's bundle holds an Options slot, like the slots of the
-other three types. A new Game, or a Game that switches Narrator Mode, takes its Options preset
-from the bundle of that Mode.
-
-The panel's Options section works like the Impersonate section. A card shows
-a Mode default badge for each Mode whose slot names it. It offers a "Make <Mode> default"
-button for each other Mode that the preset allows. Setting a Mode default writes the
-Options slot of the bundle of that Mode.
-
-A Game keeps the Options preset that it chose. The Game settings form changes
-the Options selection with the Narrator Mode, as it does for the other three
-selects.
-
 #### Scenario 32: The panel renders the Options Prompts section
 
 ```gherkin
@@ -436,11 +402,6 @@ And the Options slot of the Novel bundle is unchanged
 ```
 
 ### The preset samplers and the Connection limits at a model call
-
-A preset's temperature reaches the model call that the Job makes. The output token
-limit of the call is the Max output tokens of the Connection, not a value of the
-preset. Each slot reads the preset of its own kind and the Connection of its own
-kind.
 
 #### Scenario 34: The preset samplers and the Connection's Max output set the calls
 
@@ -486,8 +447,6 @@ And the "Options Prompts" section shows the name of the Options preset
 
 ### A Connection with no Max output tokens
 
-A Connection that sets no Max output tokens leaves its calls to ask for the default of 32,768 tokens, whatever the preset type.
-
 #### Scenario 37: A call under a Connection with no Max output tokens asks for the default
 
 ```gherkin
@@ -517,8 +476,6 @@ Then no card carries a "Used by this Game" badge
 ```
 
 ### System preset response length
-
-A System preset carries an optional Response Length setting (`flexible`, `short`, `moderate`, or `long`). When unset, it defaults to `flexible`. Only System presets show or accept it. When a System preset's text includes `{{response_length}}`, Narrator calls substitute that choice's instruction. When that text lacks `{{response_length}}`, the Edit and View forms show "Set by the preset text" in place of the Response Length control.
 
 #### Scenario 39: Prompt preset dialogs show Response Length for System presets only
 

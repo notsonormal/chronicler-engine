@@ -509,14 +509,7 @@ func TestEveryImplementedPartHasAPartNameInTheSpecAndAnOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	line := regexp.MustCompile(`The part names are ([^.]*)\.`).FindStringSubmatch(string(spec))
-	if line == nil {
-		t.Fatal("docs/specs/screen.md has no line that lists the part names")
-	}
-	var named []string
-	for _, name := range regexp.MustCompile("`([a-z-]+)`").FindAllStringSubmatch(line[1], -1) {
-		named = append(named, name[1])
-	}
+	named := specPartNames(string(spec))
 	if !slices.Equal(named, render.KnownParts) {
 		t.Fatalf("spec parts %v\nrender parts %v", named, render.KnownParts)
 	}

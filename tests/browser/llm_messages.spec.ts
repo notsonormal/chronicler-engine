@@ -31,7 +31,7 @@ conn.close()
 
 // [docs/specs/browser_llm_messages.md] SCENARIO: 1
 test("a new LLM message appears after any number of opens and closes", async ({ page, launch }) => {
-  const engine = await launch();
+  const engine = await launch({ narration: [{ text: "The first reply." }, { text: "The second reply." }] });
   await openDashboard(page, engine);
   const game = await gameOf(page);
 
@@ -49,13 +49,19 @@ test("a new LLM message appears after any number of opens and closes", async ({ 
     (window as unknown as { __samePage?: boolean }).__samePage = true;
   });
 
+  const openNarration = page.locator(".llm-message-card").filter({ hasText: "Narration" }).locator(".llm-message-open");
+  const record = page.locator("#edit-dialog .llm-message-record");
   for (let i = 0; i < 2; i += 1) {
-    await page.locator(".llm-message-open").first().press("Enter");
-    await expect(page.locator("#edit-dialog .llm-message-record")).toBeVisible();
+    await openNarration.press("Enter");
+    await expect(record).toContainText("The first reply.");
     await page.locator("#edit-dialog [data-close-dialog]").click();
     await expect(page.locator("#edit-dialog")).toBeHidden();
     await expect(page.locator("#edit-dialog-body > *")).toHaveCount(0);
   }
+
+  await openNarration.press("Enter");
+  await expect(record).toContainText("The first reply.");
+  const opened = await record.innerText();
 
   const second = await page.request.post(engine.url + "/action", {
     form: { command: "wait" },
@@ -66,6 +72,8 @@ test("a new LLM message appears after any number of opens and closes", async ({ 
   await expect
     .poll(() => page.locator(".llm-message-card").count())
     .toBeGreaterThan(initialCount);
+  await expect(record).toBeVisible();
+  expect(await record.innerText()).toBe(opened);
   expect(await page.evaluate(() => (window as unknown as { __samePage?: boolean }).__samePage)).toBe(true);
 });
 

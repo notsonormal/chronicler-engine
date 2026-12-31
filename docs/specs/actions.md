@@ -131,7 +131,7 @@ And the Game is no longer busy
 Then the second event Trigger writes its event Narration
 ```
 
-#### Scenario 10: Keyed Lorebook entries anchor at real SQLite Message ids, load into Impersonate, and roll back across Swipes
+#### Scenario 10: Keyed Lorebook entries anchor at the saved Message ids, load into Impersonate, and roll back across Swipes
 
 ```gherkin
 Given a Game whose World holds a keyed Character and two keyed Lore entries, and whose story had a deleted Message before an Action
@@ -344,6 +344,7 @@ And an LLM backend configured to fail (returns an error for the narration reques
 When the client POST /action with command="look"
 And the Game is no longer busy
 Then the generation status is an error whose text is non-empty
+And the story log gained no Narration message
 ```
 
 #### Scenario 21: Trigger narration failure preserves the main narration and reports an error
@@ -561,11 +562,9 @@ And each options action is dispatched directly
 And the Game is no longer busy
 When the client POST /action/check with command="look at the casle" (same words, plain input)
 Then the response contains a text-check preview
+When the client POST /action/check with command="/unknown look at the casle" (a slash command that the engine does not handle)
+Then the response contains a text-check preview
 ```
-
-Engine commands are the slash commands that the dispatch layer itself handles:
-`/guide`, `/impersonate` and `/options`. An unknown slash command stays free
-text and is checked like ordinary player input.
 
 #### Scenario 37: The text-check preview lists each issue with its kind
 
@@ -590,8 +589,6 @@ Then the response is 200 with an empty body, and it contains no text-check previ
 When the client POST /action/check with command="Ask Qorvath about the casle."
 Then the response contains a text-check preview that lists one issue, for "casle"
 ```
-
-The text check ignores each word of the World, Persona, Character, and Room names, including added Rooms.
 
 ### Text check
 
@@ -619,8 +616,6 @@ Then the response is 200 with an empty body and dispatches the Action
 And once the Game is no longer busy, the saved typed Input's text is "/guide waves."
 ```
 
-The text check reads the copy with the Persona's name. The engine sends the text as the player typed it, so the dispatch layer reads it as free text.
-
 #### Scenario 41: With text check mode Disabled, `POST /action/check` sends the Action at once and shows no check result
 
 ```gherkin
@@ -644,8 +639,6 @@ Then the response is 200 with an empty body, and it contains no text-check previ
 And once the Game is no longer busy, the status display shows a failed Job whose detail names the settings read failure
 ```
 
-The check only advises, so a failed read does not hold the Action back. The Job reads the settings too, so here it fails on the same read. Its failure in the status display shows that the engine sent the Action.
-
 #### Scenario 46: When the text check fails, `POST /action/check` refuses the Action and says how to go on
 
 ```gherkin
@@ -656,8 +649,6 @@ When the client POST /action/check with command="look at the casle"
 Then the response is 500 whose body says "The Action was not sent.", the checker's error, and "turn off Text Check in Settings"
 And the Game is not busy and no typed Input was saved
 ```
-
-A failed settings read goes away by itself, so it does not hold the Action back. A broken helper stays broken, so the engine refuses the Action until the player turns Text Check off or repairs the helper.
 
 ### Confirm
 
@@ -671,24 +662,3 @@ Then the response is 200 with an empty body
 And the response carries no HX-Retarget, HX-Reswap or HX-Refresh header
 And the Game is no longer busy
 ```
-
-The confirm path is the preview's send: it dispatches the checked command.
-The running generation shows in the status display, which loads when the
-busy state changes. A confirm that the engine refuses answers the refusal
-and writes no part of the screen.
-
-## Properties
-
-These properties hold across every `POST /action` and are observable
-through HTTP. Drift indicates a regression even if all scenarios pass.
-
-- **I.1** A Job always ends: the generation status then reads Idle or an
-  error, never a step.
-- **I.2** A player-input message always appears in the story log
-  before its associated Narration message (the input is persisted first).
-- **I.3** No scenario produces more than one main Narration message
-  per `POST /action` call. Trigger continuations are separate
-  Narration messages. Streaming, retry, and retrigger produce no
-  duplicates.
-- **I.4** Failed narration never adds a Narration message to history
-  (no empty/broken narrations persisted).

@@ -8,18 +8,6 @@ Endpoints:
 - `POST /worlds/:key/triggers/:trigger_key/delete`
 - `POST /worlds/:key/triggers/:trigger_key/move`
 
-Triggers belong to a World. A Trigger that the editor saves names one Character, a meeting count, a narration and a repeat flag, and it can name one Room. The editor cannot set a Region, loads, an Objective, an `after` count, a `nudge`, or an `every` interval. A World file can set them.
-
-An edit keeps the stored loads, Objective, `after` count, `nudge`, and `every` interval. When a `nudge` is stored, an edit keeps `narration` empty. It keeps the stored Region unless the form names a Room, because a Trigger matches by one Room or one Region and never both.
-
-A Trigger can hold an event `narration` or a `nudge` with an optional `every` interval (at least 1), never both. A nudge Trigger shows its note in `<Nudge>` after `<Objective>` when a Narration's starting Swipe state matches its condition. Without `every`, it shows once and records its key in the fired Triggers. With `every` N, it shows on the first matching Narration and on every Nth Narration of its Objective (or of the Game when no Objective is named) after that while the condition holds.
-
-A Retry starts from the same starting Swipe state and keeps the same nudges. Calls that speak for the player (Options, Impersonate, and a Draft of an Input) omit `<Nudge>`.
-
-A Trigger's `objective` condition requires that Objective to be `current`, and `after` counts that Objective's own Narrations. When a `done_by` Trigger carries an event Narration, its Objective ends in the event Narration's Swipe state, so a failed event call ends nothing.
-
-A save answers an empty 200 on success. An invalid input or out-of-bounds move answers a 400 error fragment. A missing World or Trigger answers a 404 error fragment.
-
 ## Scenarios
 
 #### Scenario 1: The Trigger forms render the World's Characters, Rooms, and Trigger values
@@ -140,10 +128,13 @@ Then the new event Narration uses "second_match"
 #### Scenario 9: Editing a Trigger keeps its Objective and its `after` count
 
 ```gherkin
-Given a World with a Trigger that names the Objective "arrive" and has "after" 2
+Given a World with a Trigger that names the Objective "arrive", has "after" 2, a Region and loads
 When the client POST /worlds/{key}/triggers/{trigger_key} with a changed name and direction
 Then the response is a 200 with an empty body
 And the stored Trigger still names "arrive" and still has "after" 2
+And the stored Trigger keeps its Region and its loads
+When the client POST /worlds/{key}/triggers/{trigger_key} with a Room
+Then the stored Trigger holds that Room and no Region
 ```
 
 #### Scenario 10: Editing a nudge Trigger keeps its `nudge` and `every` interval

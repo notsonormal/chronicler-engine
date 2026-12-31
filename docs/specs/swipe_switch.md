@@ -1,6 +1,7 @@
 # Feature Spec: Swipe Switching
 
-Endpoint: `POST /message/:id/swipe/:index`
+Endpoints:
+- `POST /message/:id/swipe/:index`
 
 ## Scenarios
 

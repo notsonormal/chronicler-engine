@@ -17,10 +17,10 @@ func settingsGroup() group {
 	return group{
 		Name: "settings",
 		Scenarios: []scenario{
-			{Name: "save_settings_validation_and_trim", Covers: "S17", Run: testSaveSettings},
-			{Name: "delete_connection_rules", Covers: "S18", Run: testDeleteConnection},
-			{Name: "set_mode_default_rules", Covers: "S19", Run: testSetModeDefault},
-			{Name: "missing_settings_errors", Covers: "S16,S18,S19", Run: testMissingSettings},
+			{Name: "save_settings_validation_and_trim", Run: testSaveSettings},
+			{Name: "delete_connection_rules", Run: testDeleteConnection},
+			{Name: "set_mode_default_rules", Run: testSetModeDefault},
+			{Name: "missing_settings_errors", Run: testMissingSettings},
 		},
 	}
 }

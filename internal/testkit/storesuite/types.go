@@ -8,9 +8,8 @@ import (
 )
 
 type scenario struct {
-	Name   string
-	Covers string
-	Run    func(t *testing.T, design memstore.Design)
+	Name string
+	Run  func(t *testing.T, design memstore.Design)
 }
 
 type group struct {

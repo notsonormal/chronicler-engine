@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -12,6 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
@@ -89,26 +91,40 @@ func TestAReadThatFailsInAJobShowsTheMissingDataLineWithTheNameOfItsRecord(t *te
 // [docs/specs/failure_display.md] SCENARIO: 15
 func TestAStartStateThatCannotBeReadFailsTheRequestWithTheMissingDataLine(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t)
-	a.Faults.Fail("Story", errors.New("the start state is unreadable"))
-	rec := a.Post("/action", harness.Command("look"))
-	line := "The data for this request is missing: the start state."
-	if rec.Code != 500 || !strings.Contains(rec.Body.String(), line) {
-		t.Fatalf("%d %s", rec.Code, rec.Body)
-	}
-	if strings.Contains(rec.Body.String(), "the start state is unreadable") {
-		t.Errorf("the storage error is in the answer: %s", rec.Body)
-	}
-	a.Faults.Heal("Story")
-	harness.CheckFailed(t, a.Status(), line, "the start state is unreadable")
-	if rows := a.Rows(); len(rows) != 1 {
-		t.Errorf("the story log changed: %+v", rows)
-	}
-	if got := a.Get("/debug/is_busy").Body.String(); got != "false" {
-		t.Errorf("the Game is busy: %s", got)
-	}
-	if len(a.Model.Requests()) != 0 {
-		t.Error("a request that cannot run reached the model")
+	for _, uri := range []string{"/action", "/swipe/new", "/retrigger"} {
+		t.Run(uri, func(t *testing.T) {
+			t.Parallel()
+			a := harness.New(t)
+			a.Model.Queue("narration", mock.Reply{Text: "You look around."})
+			a.Run("look")
+			last := putLastEventRecord(t, a, &story.EventRecord{TriggerKey: "omen", Name: "Omen", Direction: "A warning."})
+			form := msgForm(last.ID)
+			if uri == "/action" {
+				form = harness.Command("look")
+			}
+			before, calls := a.Rows(), len(a.Model.Requests())
+
+			a.Faults.Fail("Story", errors.New("the start state is unreadable"))
+			rec := a.Post(uri, form)
+			line := "The data for this request is missing: the start state."
+			if lines := errorLines(t, rec.Body.String()); rec.Code != 500 || len(lines) != 2 || lines[1] != line {
+				t.Fatalf("%d %q", rec.Code, lines)
+			}
+			if strings.Contains(rec.Body.String(), "the start state is unreadable") {
+				t.Errorf("the storage error is in the answer: %s", rec.Body)
+			}
+			a.Faults.Heal("Story")
+			harness.CheckFailed(t, a.Status(), line, "the start state is unreadable")
+			if after := a.Rows(); !reflect.DeepEqual(after, before) {
+				t.Errorf("the story log changed:\nbefore %+v\nafter  %+v", before, after)
+			}
+			if got := a.Get("/debug/is_busy").Body.String(); got != "false" {
+				t.Errorf("the Game is busy: %s", got)
+			}
+			if len(a.Model.Requests()) != calls {
+				t.Error("a request that cannot run reached the model")
+			}
+		})
 	}
 }
 

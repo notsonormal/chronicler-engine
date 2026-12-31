@@ -2,6 +2,7 @@ package scenarios_test
 
 import (
 	"context"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
@@ -290,6 +291,28 @@ func TestResettingOneTabLeavesAnotherTabIntactAndOldGameGone(t *testing.T) {
 	stale := a.Post("/action", harness.Command("look"), "X-Chronicler-Game", g1.String())
 	if stale.Code != 409 {
 		t.Fatalf("stale action on reset g1 = %d, want 409: %s", stale.Code, stale.Body.String())
+	}
+
+	before, _ := changesStamp(t, a)
+	for label, rec := range map[string]*httptest.ResponseRecorder{
+		"header": a.Post("/reset", nil, "X-Chronicler-Game", g1.String()),
+		"query":  a.Post("/reset?game="+g1.String(), nil),
+	} {
+		lines := errorLines(t, rec.Body.String())
+		if rec.Code != 409 || len(lines) != 2 || lines[0] != "The Game is gone, so the Game was not reset." ||
+			lines[1] != "The request named a Game that does not exist." {
+			t.Errorf("reset of the gone Game by %s = %d %q", label, rec.Code, lines)
+		}
+	}
+	if after, _ := changesStamp(t, a); after != before {
+		t.Errorf("a refused reset moved the revision: %s -> %s", before, after)
+	}
+
+	if rec := a.Post("/reset?game="+g2.String(), nil); rec.Code != 200 {
+		t.Fatalf("reset by query = %d %s", rec.Code, rec.Body)
+	}
+	if _, err := a.Store.Game(context.Background(), g2); err == nil {
+		t.Errorf("g2 stands after a reset that the query named")
 	}
 }
 

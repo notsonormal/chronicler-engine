@@ -98,6 +98,10 @@ func checkImport(f ImportFile, from layer, imp string) string {
 	if problem := specialImportProblem(dir, targetDir); problem != "" {
 		return problem
 	}
+	// Guardrails may not import the adapter that holds the routes, so its test calls CheckDocRoutes.
+	if targetDir == "internal/guardrails" && f.IsTest && dir == "internal/adapters/http/server" {
+		return ""
+	}
 	to := layerOf(targetDir)
 	if strings.HasPrefix(targetDir, "internal/testkit") {
 		switch {

@@ -418,15 +418,17 @@ func TestAutoplayNarrationOfferingOptionsAnsweredWithFirstOptionAsAction(t *test
 func TestAutoplayRunWhoseLastMessageOffersOptionsStartsWithFirstOption(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(autoplayAlwaysOnSeed))
+	const first = "Search the **old** desk"
+	offered := strings.Replace(autoplayOfferedOptions, autoplayFirstOption, first, 1)
 	a.Model.Queue("narration",
 		mock.Reply{Text: "The study is quiet."},
 		mock.Reply{Text: "Inside the drawer rests a ledger."},
 	).Queue("options",
-		mock.Reply{Text: autoplayOfferedOptions},
-		mock.Reply{Text: autoplayOfferedOptions},
+		mock.Reply{Text: offered},
+		mock.Reply{Text: offered},
 	)
 	a.Run("look")
-	if dock := a.Screen("options-dock"); !strings.Contains(dock, autoplayFirstOption) {
+	if dock := a.Screen("options-dock"); !strings.Contains(dock, "Search the <strong>old</strong> desk") {
 		t.Fatalf("setup dock missing offered options: %s", dock)
 	}
 
@@ -444,7 +446,7 @@ func TestAutoplayRunWhoseLastMessageOffersOptionsStartsWithFirstOption(t *testin
 		[]string{
 			"look",
 			"The study is quiet.",
-			autoplayFirstOption,
+			first,
 			"Inside the drawer rests a ledger.",
 		},
 	)
@@ -616,20 +618,13 @@ func TestAutoplayStoryWritesRefusedWhileRunHoldsGameBetweenJobs(t *testing.T) {
 	before := a.Rows()
 	callsBefore := len(a.Model.Requests())
 
-	for _, tc := range []struct {
-		name string
-		path string
-		form url.Values
-	}{
-		{"action", "/action", url.Values{"command": {"look"}}},
-		{"swipe/new", "/swipe/new", url.Values{"message": {autoplayMsgIDStr(last.ID)}}},
-		{"switch swipe", "/message/" + autoplayMsgIDStr(last.ID) + "/swipe/" + strconv.Itoa(otherSwipe), url.Values{}},
-		{"edit", "/history/" + autoplayMsgIDStr(last.ID), url.Values{"text": {"Edited text"}}},
-		{"delete", "/history/delete", url.Values{"message": {autoplayMsgIDStr(last.ID)}}},
-	} {
+	writes := append(storyWrites(last.ID, otherSwipe),
+		storyWrite{"/action", url.Values{"command": {"look"}}},
+		storyWrite{"/action/check", url.Values{"command": {"look"}}})
+	for _, tc := range writes {
 		rec := a.Post(tc.path, tc.form)
-		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "Still thinking...") {
-			t.Errorf("%s while paused = %d %q, want 409 Still thinking...", tc.name, rec.Code, rec.Body.String())
+		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), stillThinking) {
+			t.Errorf("%s while paused = %d %q, want 409 %s", tc.path, rec.Code, rec.Body.String(), stillThinking)
 		}
 	}
 

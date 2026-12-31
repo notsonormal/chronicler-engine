@@ -15,8 +15,10 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
@@ -477,6 +479,21 @@ func TestPassingConnectionTestReportsTimeAndRecordsNothing(t *testing.T) {
 	if err != nil || len(newest) != 0 {
 		t.Fatalf("role health moved: newest=%v err=%v", newest, err)
 	}
+
+	seedCalls(t, a, story.LLMMessage{Role: failure.Narrator, Kind: story.CallNarration, Provider: "Mock", Model: "m", Error: "LLM network error", At: harness.Now})
+	health, banner := a.Screen("settings"), a.Screen("failure-banner")
+	if harness.BannerLines(banner) != 1 {
+		t.Fatalf("seeded failure not in the banner: %s", banner)
+	}
+	if rec := a.Post("/connections/mock-a/test", nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "connection-test-result success") {
+		t.Fatalf("second test = %d: %s", rec.Code, rec.Body)
+	}
+	if got := a.Screen("settings"); got != health {
+		t.Errorf("passed test moved role health:\n%s\n%s", health, got)
+	}
+	if got := a.Screen("failure-banner"); got != banner {
+		t.Errorf("passed test moved the failure banner:\n%s\n%s", banner, got)
+	}
 }
 
 // [docs/specs/settings.md] SCENARIO: 38
@@ -484,6 +501,7 @@ func TestFailedConnectionTestRendersErrorDisclosure(t *testing.T) {
 	t.Parallel()
 	a := appWithSettings(t, singleConnSettings("mock-a", "Mock A", "mock-model-a"), harness.NoGame())
 	a.Model.Queue("narration", mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 500, Detail: "configured_failure"}})
+	health, banner := a.Screen("settings"), a.Screen("failure-banner")
 
 	rec := a.Post("/connections/mock-a/test", nil)
 	if rec.Code != 200 {
@@ -504,6 +522,12 @@ func TestFailedConnectionTestRendersErrorDisclosure(t *testing.T) {
 	}
 	if len(a.Calls()) != 0 {
 		t.Fatalf("failed connection test recorded %d LLM messages", len(a.Calls()))
+	}
+	if got := a.Screen("settings"); got != health {
+		t.Errorf("failed test moved role health:\n%s\n%s", health, got)
+	}
+	if got := a.Screen("failure-banner"); got != banner || harness.BannerLines(got) != 0 {
+		t.Errorf("failed test moved the failure banner: %s", got)
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"net/url"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -139,6 +140,7 @@ func TestRewriteWritesDraftAndLeavesStoryUnchanged(t *testing.T) {
 	a.Run("open the door")
 	seedOffered(t, a, []string{"Inspect lock", "Step back"})
 	narr := a.Last()
+	before := a.Rows()
 
 	rec := a.Post("/rewrite", url.Values{
 		"message": {fmt.Sprint(narr.ID)},
@@ -163,6 +165,9 @@ func TestRewriteWritesDraftAndLeavesStoryUnchanged(t *testing.T) {
 	msg := storedMessage(t, a, narr.ID)
 	if len(msg.Swipes) != 1 || msg.Swipes[0].Text != "The door creaks open." {
 		t.Fatalf("narration swipes = %+v, want 1 swipe with original text", msg.Swipes)
+	}
+	if got := a.Rows(); !reflect.DeepEqual(got, before) {
+		t.Fatalf("a Draft Job wrote the story:\nbefore %+v\nafter  %+v", before, got)
 	}
 	if got := currentDock(t, a).Offered; len(got) != 2 || got[0] != "Inspect lock" || got[1] != "Step back" {
 		t.Fatalf("dock options changed: %+v", got)
@@ -294,7 +299,11 @@ func TestRewriteNewDraftOmitsLastRequestDraftsFromPrompt(t *testing.T) {
 	postRewriteOK(t, a, narr.ID, "Make it longer")
 
 	seen := len(a.Model.Requests())
+	before := a.Rows()
 	postNewDraftOK(t, a, narr.ID)
+	if after := a.Rows(); !reflect.DeepEqual(after, before) {
+		t.Errorf("new Draft changed the story:\nbefore %+v\nafter  %+v", before, after)
+	}
 
 	calls := callsSince(a, seen)
 	chatBlock, ok := betweenTags(reqUserPrompt(calls[0]), "<Chat>", "</Chat>")
@@ -332,7 +341,11 @@ func TestRewriteShowSelectsDraftAndNextRequestRevisesIt(t *testing.T) {
 	postNewDraftOK(t, a, narr.ID)
 
 	draft1 := firstReqDraftID(t, a, narr.ID, 0)
+	before := a.Rows()
 	postShowDraftOK(t, a, narr.ID, draft1)
+	if after := a.Rows(); !reflect.DeepEqual(after, before) {
+		t.Errorf("show changed the story:\nbefore %+v\nafter  %+v", before, after)
+	}
 
 	panel := html.UnescapeString(rewritePanelHTML(t, a, narr.ID))
 	if !strings.Contains(panel, "Draft one.") || strings.Contains(panel, "Draft two.") ||
@@ -637,7 +650,9 @@ func TestUseDraftOnNarrationMakesNewOptionsWhenOptionsOn(t *testing.T) {
 	)
 	a.Run("look")
 	narr := a.Last()
-	postRewriteOK(t, a, narr.ID, "Shorter")
+	const request = "Add a zebra"
+	postRewriteOK(t, a, narr.ID, request)
+	afterDraft := len(a.Model.Requests())
 	postUseDraftOK(t, a, narr.ID, firstDraftID(t, a, narr.ID))
 
 	if got := currentDock(t, a).Offered; len(got) != 2 || got[0] != "Set B1" || got[1] != "Set B2" {
@@ -646,6 +661,17 @@ func TestUseDraftOnNarrationMakesNewOptionsWhenOptionsOn(t *testing.T) {
 	dockHTML := a.Screen("options-dock")
 	if !strings.Contains(dockHTML, "Set B1") || !strings.Contains(dockHTML, "Set B2") || strings.Contains(dockHTML, "Set A1") {
 		t.Errorf("options-dock = %s", dockHTML)
+	}
+
+	a.Run("look again")
+	calls := callsSince(a, afterDraft)
+	for _, kind := range []string{"quantifier", "options", "narration"} {
+		ofKind(t, calls, kind)
+	}
+	for _, c := range calls {
+		if strings.Contains(reqAllPrompts(c), request) {
+			t.Errorf("a %s call holds the Rewrite request:\n%s", mock.KindOf(c), reqAllPrompts(c))
+		}
 	}
 }
 

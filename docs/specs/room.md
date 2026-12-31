@@ -4,37 +4,35 @@ Endpoints:
 - `GET /fragment/message/:id/room`
 - `POST /message/:id/room`, with form fields `room_id` (an existing Room id, or `__new__` to create an added Room), `name`, and `description`
 
-While the Game is idle and its "Allow changing the Room" setting is on, the story log offers a change of the Room on the active Swipe of the last Message. The player picks a Room from the World's map or the Game's added Rooms, or creates a new added Room. Changing the Room is synchronous, runs no model call, fires no Trigger, and leaves the Characters present and the dock as they were.
-
-While the setting is off, the last Message shows the Room name and the map pin as plain text, without a button and without the words "Change Room". The Room endpoints answer the same whether the setting is on or off.
-
-The route words (`docs/specs/screen.md`) are "the Room was not changed" on `POST /message/:id/room` and "the form was not opened" on `GET /fragment/message/:id/room`.
-
 ## Scenarios
-
-Each Game below has its "Allow changing the Room" setting on, unless the steps say otherwise.
 
 #### Scenario 1: Selecting a World map Room updates the last Message without firing Triggers or clearing Characters or the dock
 
 ```gherkin
 Given a Game whose World has two Rooms ("room_1" and "room2"), a room-scoped Trigger for a Character on "room2", a Character present in "room_1", and offered Options in the dock
 And the Game's story holds only its opening Narration in "room_1"
+And its "Allow changing the Room" setting is on
 When the client GET /fragment/message/<opening id>/room
 Then the response is 200 and lists both map Rooms with "room_1" selected and its description shown
 When the client POST /message/<opening id>/room with room_id="room2"
 Then the response is 200 with an empty body
 And the Game is idle and no event Narration was added
+And no model call ran
 And GET /screen?parts=story-log shows the Room heading "Room room2" and the Room button labelled "Room room2"
 And GET /debug/state reports the same Characters present as before
 And GET /screen?parts=options-dock keeps the offered Options
-When the client sends an Action
-Then the narrator call's prompt holds "Current Room: Room room2"
+When the client sends an Action and its narrator call is held
+Then GET /screen?parts=story-log shows the Room button disabled
+When the call answers and the Game is idle
+Then the Room button is enabled
+And the narrator call's prompt holds "Current Room: Room room2"
 ```
 
 #### Scenario 2: Creating a new added Room with a description stores both and selects it in the Room dialog
 
 ```gherkin
 Given a Game whose story holds only its opening Narration in "room_1"
+And its "Allow changing the Room" setting is on
 When the client POST /message/<opening id>/room with room_id="__new__", name="Downtown Café", and description="Warm espresso and rain on the glass."
 Then the response is 200 with an empty body
 And GET /screen?parts=story-log shows the Room heading "Downtown Café" and the Room button labelled "Downtown Café"
@@ -47,6 +45,7 @@ Then the narrator call's prompt holds "Current Room: Downtown Café" and "Warm e
 
 ```gherkin
 Given a Game whose World has two Rooms ("room_1" and "room2") and whose opening Narration has 1 Swipe in "room_1"
+And its "Allow changing the Room" setting is on
 When the client POST /message/<opening id>/room with room_id="__new__", name="Downtown Café", and description="Quiet booths."
 And the client rewrites the opening Narration and uses the Draft
 Then the Draft call holds "Current Room: Downtown Café" and the Quantifier call holds "<Name>Downtown Café</Name>"
@@ -60,6 +59,7 @@ And GET /screen?parts=story-log still shows "Downtown Café"
 
 ```gherkin
 Given a Game whose World has two Rooms ("room_1" and "room2") and whose last Narration has 2 Swipes in "room_1" with Swipe 2 active
+And its "Allow changing the Room" setting is on
 When the client POST /message/<narration id>/room with room_id="room2"
 And the client POST /message/<narration id>/swipe/0
 Then GET /screen?parts=story-log shows the Room button labelled "Room room_1"
@@ -70,6 +70,7 @@ And GET /debug/state reports current Room "room_1"
 
 ```gherkin
 Given a Game whose story holds an opening Narration and a second Narration
+And its "Allow changing the Room" setting is on
 When the client POST /message/<second id>/room with room_id="no_such_room"
 Then the response is 400 with "The Room was not changed: Room not found."
 
@@ -87,6 +88,7 @@ Then the response is 409 whose first line is "The last Message changed, so the f
 
 ```gherkin
 Given a Game at its opening Narration
+And its "Allow changing the Room" setting is on
 When the client sends four Actions that each move the Persona to a new unknown place in quick succession
 Then GET /fragment/message/<last id>/room lists all four added Rooms under distinct ids
 And GET /debug/state reports 4 added Rooms and stands in the fourth Room
@@ -97,6 +99,7 @@ And GET /screen?parts=story-log shows the fourth Room's name on the Room button
 
 ```gherkin
 Given a Game whose story holds only its opening Narration in "room_1"
+And its "Allow changing the Room" setting is on
 When the client POST /message/<opening id>/room with room_id="__new__", name="Side Alley", and an empty description
 Then the response is 200
 And GET /fragment/message/<opening id>/room shows "No description." as the preview
@@ -108,6 +111,7 @@ Then the narrator call's prompt holds "<GameState>\nCurrent Room: Side Alley\n</
 
 ```gherkin
 Given a Game whose story holds an opening Narration in "room_1" and a second Narration in "room_1" with a Character present
+And its "Allow changing the Room" setting is on
 When the client POST /message/<second id>/room with room_id="room2"
 And the client sends POST /swipe/new for the second Narration, with a Quantifier that returns no movement
 Then the Retry narrator call holds "Current Room: Room room2"
@@ -119,6 +123,7 @@ And GET /debug/state reports the same Character encounter count as before the Re
 
 ```gherkin
 Given a Game whose story holds an opening Narration in "room_1" and a second Narration whose Room was changed to "room2"
+And its "Allow changing the Room" setting is on
 When the client POST /history/delete for the second Narration
 Then GET /screen?parts=story-log shows the Room button labelled "Room room_1"
 And GET /debug/state reports current Room "room_1"
@@ -128,6 +133,7 @@ And GET /debug/state reports current Room "room_1"
 
 ```gherkin
 Given a Game whose active Swipe holds a stored legacy added Room id "dynamic_1700000000" alongside existing added-Room ids
+And its "Allow changing the Room" setting is on
 When the client sends an Action that moves the Persona into a new unknown place
 Then GET /debug/state and GET /fragment/message/<last id>/room keep every earlier added Room beside the new one
 When the client sends an Action that moves the Persona back to "dynamic_1700000000"
