@@ -228,6 +228,26 @@ func StripPartFraming(kind PartKind, text string) string {
 	case PartEvent:
 		s = strings.TrimPrefix(s, eventOpen)
 		s = strings.TrimSuffix(s, eventClose)
+	case PartCharactersPresent:
+		s = stripOuterTag(s, "CharactersPresent")
+	case PartPresetRole:
+		s = stripOuterTag(s, "Role")
+	case PartPresetInstructions:
+		s = stripOuterTag(s, "Instructions")
+	case PartPresetWritingStyle:
+		s = stripOuterTag(s, "WritingStyle")
+	case PartPresetOutputFormat:
+		s = stripOuterTag(s, "OutputFormat")
+	case PartRewrite:
+		s = stripOuterTag(s, "Rewrite")
+	case PartOptionsDirection:
+		s = stripOuterTag(s, "Direction")
 	}
+	return strings.TrimSpace(s)
+}
+
+func stripOuterTag(s, tag string) string {
+	s = strings.TrimPrefix(s, "<"+tag+">")
+	s = strings.TrimSuffix(s, "</"+tag+">")
 	return strings.TrimSpace(s)
 }

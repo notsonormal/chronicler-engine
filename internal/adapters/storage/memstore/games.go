@@ -195,12 +195,6 @@ func (s *memStore) StoryOutline(_ context.Context, id ident.GameID) ([]story.Out
 	return s.games.StoryOutline(id)
 }
 
-func (s *memStore) ActiveSwipeStates(_ context.Context, id ident.GameID) ([]story.SwipeState, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.games.ActiveSwipeStates(id)
-}
-
 func (s *memStore) Dock(_ context.Context, id ident.GameID) (story.Dock, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

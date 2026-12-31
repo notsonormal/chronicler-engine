@@ -11,9 +11,9 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
-	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -41,11 +41,10 @@ func TestContextWindowReservedForReplyMatchesInputLimitAndSumsToMaxContext(t *te
 			cfg.Connections[0].MaxOutputTokens = maxOutput
 			storetest.WantOK(t, "SaveSettings", store.SaveSettings(ctx, cfg))
 
-			steps := jobsteps.New(store, nil, clock{}, nil, nil)
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 				id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 			}}
-			reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{NextPrompt: steps})
+			reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 
 			v, err := reader.Context(ctx, id, false)
 			storetest.WantOK(t, "Context", err)
@@ -166,11 +165,10 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 		return e
 	}))
 
-	steps := jobsteps.New(store, nil, clock{}, nil, nil)
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		g2: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{NextPrompt: steps, HistorySpace: steps})
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 
 	hist, err := reader.StoryHistory(ctx, g2, 1)
 	storetest.WantOK(t, "StoryHistory", err)
@@ -260,6 +258,13 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 			if it.Name != "Message #3 (Narration)" {
 				t.Fatalf("uncovered 3 Name = %q, want %q", it.Name, "Message #3 (Narration)")
 			}
+			wantText := storyMsgs[2].Swipes[storyMsgs[2].ActiveSwipeIndex].Text
+			if len(it.Fields) == 0 || it.Fields[0].Value != wantText {
+				t.Fatalf("uncovered 3 Text = %+v, want %q", it.Fields, wantText)
+			}
+			if wantTok := prompt.MessageTokens(wantText); it.Tokens != wantTok {
+				t.Fatalf("uncovered 3 Tokens = %d, want %d", it.Tokens, wantTok)
+			}
 		}
 	}
 	if !sawUncovered3 {
@@ -289,11 +294,10 @@ func TestContextDisplaysObjectiveNamesAndJoinedSkippedReasons(t *testing.T) {
 	id, err := games.New(store, clock{}, nil, nil).Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
 	storetest.WantOK(t, "Create", err)
 
-	steps := jobsteps.New(store, nil, clock{}, nil, nil)
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	reader := views.NewReader(store, catalogue.NewWorlds(store), eng, views.ReaderConfig{NextPrompt: steps})
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 
 	msgs, err := store.Story(ctx, id)
 	storetest.WantOK(t, "Story", err)
@@ -371,12 +375,16 @@ func TestContextDisplaysObjectiveNamesAndJoinedSkippedReasons(t *testing.T) {
 	}
 }
 
-type stubNextPrompt struct {
-	next prompt.NextNarrator
+type stubStoryView struct {
+	next storyview.NextNarrator
 }
 
-func (s stubNextPrompt) NextNarratorPrompt(context.Context, ident.GameID, string) (prompt.NextNarrator, error) {
+func (s stubStoryView) NextNarratorPrompt(context.Context, ident.GameID, string) (storyview.NextNarrator, error) {
 	return s.next, nil
+}
+
+func (s stubStoryView) HistoryStartMessageID(context.Context, ident.GameID) (*ident.MessageID, error) {
+	return nil, nil
 }
 
 func TestContextMissingWorldOrZeroMessageGameFallsBackWithoutCards(t *testing.T) {
@@ -385,8 +393,8 @@ func TestContextMissingWorldOrZeroMessageGameFallsBackWithoutCards(t *testing.T)
 
 	t.Run("missing_world", func(t *testing.T) {
 		t.Parallel()
-		reader := views.NewReader(nil, nil, nil, views.ReaderConfig{NextPrompt: stubNextPrompt{
-			next: prompt.NextNarrator{
+		reader := views.NewReader(nil, nil, nil, views.ReaderConfig{StoryView: stubStoryView{
+			next: storyview.NextNarrator{
 				GameID:          1,
 				GameDisplayName: "Broken Game",
 				Missing:         &failure.Failure{Line: "Cannot read the World."},
@@ -404,8 +412,8 @@ func TestContextMissingWorldOrZeroMessageGameFallsBackWithoutCards(t *testing.T)
 
 	t.Run("partial_world_without_keys_emits_no_broken_edit_links", func(t *testing.T) {
 		t.Parallel()
-		reader := views.NewReader(nil, nil, nil, views.ReaderConfig{NextPrompt: stubNextPrompt{
-			next: prompt.NextNarrator{
+		reader := views.NewReader(nil, nil, nil, views.ReaderConfig{StoryView: stubStoryView{
+			next: storyview.NextNarrator{
 				GameID:          1,
 				GameDisplayName: "Partial Game",
 				Missing:         &failure.Failure{Line: "Cannot read the start state."},

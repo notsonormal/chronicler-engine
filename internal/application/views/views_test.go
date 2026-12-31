@@ -495,6 +495,16 @@ func TestDebugStateShowsAnObjectiveThatTheStateLacksAsWaiting(t *testing.T) {
 	}
 }
 
+type countStoryWindowStore struct {
+	ports.Store
+	windowCalls int
+}
+
+func (s *countStoryWindowStore) StoryWindow(ctx context.Context, id ident.GameID, query ports.StoryWindowQuery) (ports.StoryWindow, error) {
+	s.windowCalls++
+	return s.Store.StoryWindow(ctx, id, query)
+}
+
 func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -525,10 +535,14 @@ func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 		t.Fatalf("len(all) = %d, want 120", len(all))
 	}
 
-	reader := views.NewReader(store, catalogue.NewWorlds(store), &stubEngine{})
+	counted := &countStoryWindowStore{Store: store}
+	reader := views.NewReader(counted, catalogue.NewWorlds(counted), &stubEngine{})
 
 	v1, err := reader.StoryLog(ctx, g1, 0)
 	storetest.WantOK(t, "default", err)
+	if counted.windowCalls != 1 {
+		t.Fatalf("default StoryLog made %d StoryWindow calls, want 1", counted.windowCalls)
+	}
 	if len(v1.Entries) != 50 || v1.Entries[0].ID != all[70].ID || v1.Entries[49].ID != all[119].ID {
 		t.Fatalf("default slice = len %d [%d..%d]", len(v1.Entries), v1.Entries[0].ID, v1.Entries[len(v1.Entries)-1].ID)
 	}
@@ -536,8 +550,12 @@ func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 		t.Fatalf("default earlier/desc = HasEarlier:%v EarlierFrom:%d (want %d) Desc:%q", v1.HasEarlier, v1.EarlierFrom, all[20].ID, v1.WorldDescription)
 	}
 
+	counted.windowCalls = 0
 	v2, err := reader.StoryLog(ctx, g1, v1.EarlierFrom)
 	storetest.WantOK(t, "step1", err)
+	if counted.windowCalls != 1 {
+		t.Fatalf("step1 StoryLog made %d StoryWindow calls, want 1", counted.windowCalls)
+	}
 	if len(v2.Entries) != 100 || v2.Entries[0].ID != all[20].ID {
 		t.Fatalf("step1 slice = len %d start %d", len(v2.Entries), v2.Entries[0].ID)
 	}
@@ -545,8 +563,12 @@ func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 		t.Fatalf("step1 earlier/desc = HasEarlier:%v EarlierFrom:%d (want %d) Desc:%q", v2.HasEarlier, v2.EarlierFrom, all[0].ID, v2.WorldDescription)
 	}
 
+	counted.windowCalls = 0
 	v3, err := reader.StoryLog(ctx, g1, v2.EarlierFrom)
 	storetest.WantOK(t, "step2", err)
+	if counted.windowCalls != 1 {
+		t.Fatalf("step2 StoryLog made %d StoryWindow calls, want 1", counted.windowCalls)
+	}
 	if len(v3.Entries) != 120 || v3.Entries[0].ID != all[0].ID {
 		t.Fatalf("step2 slice = len %d start %d", len(v3.Entries), v3.Entries[0].ID)
 	}
