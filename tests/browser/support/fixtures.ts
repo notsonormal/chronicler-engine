@@ -91,3 +91,23 @@ export async function submitCommand(page: Page): Promise<void> {
 export async function gameOf(page: Page): Promise<string> {
   return page.evaluate(() => document.documentElement.dataset.game ?? "");
 }
+
+/** Creates a Game from the Death Flag world and returns its id. */
+export async function createGame(page: Page, engine: Engine, displayName: string): Promise<string> {
+  const res = await page.request.post(engine.url + "/games", {
+    form: {
+      world_key: "death_flag",
+      persona_key: "leon_blackwood",
+      display_name: displayName,
+      narrator_mode: "novel",
+      narrative_perspective: "second",
+      narrative_tense: "past",
+      system_preset_id: "system_default",
+      quantifier_preset_id: "quantifier_default",
+      impersonate_preset_id: "impersonate_default",
+      options_preset_id: "options_default",
+    },
+  });
+  expect(res.ok()).toBe(true);
+  return res.headers()["x-game"] ?? "";
+}

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { acceptDialogs } from "./support/dialogs";
 import type { Engine } from "./support/engine";
-import { expect, gameOf, openDashboard, sendAction, test, waitForScreen } from "./support/fixtures";
+import { expect, createGame, gameOf, openDashboard, sendAction, test, waitForScreen } from "./support/fixtures";
 import {
   askNow,
   bumpRevision,
@@ -141,7 +141,7 @@ test("switching this tab's Game loads the new Game, updates the address, and nam
   const firstGame = await gameOf(page);
   expect(firstGame).not.toBe("");
 
-  const secondGame = await createExtraGame(page, engine, "Second Game");
+  const secondGame = await createGame(page, engine, "Second Game");
   await askNow(page);
 
   await page.locator('[data-tab="games"]').click();
@@ -594,6 +594,9 @@ test("at page start the screen of the Game tab loads exactly once", async ({ pag
     const holds = await page.locator(`[data-part="${part}"]`).evaluate((element) => element.childNodes.length);
     expect(holds, `${part} holds no content while its tab is closed`).toBe(0);
   }
+  const game = await gameOf(page);
+  expect(game).not.toBe("");
+  expect(new URL(page.url()).searchParams.get("game")).toBe(game);
 });
 
 // [docs/specs/browser_screen.md] SCENARIO: 14
@@ -1024,25 +1027,6 @@ test("no part of any tab holds a draft control", async ({ page, launch }) => {
   }
 });
 
-async function createExtraGame(page: Page, engine: Engine, displayName: string): Promise<string> {
-  const res = await page.request.post(engine.url + "/games", {
-    form: {
-      world_key: "death_flag",
-      persona_key: "leon_blackwood",
-      display_name: displayName,
-      narrator_mode: "novel",
-      narrative_perspective: "second",
-      narrative_tense: "past",
-      system_preset_id: "system_default",
-      quantifier_preset_id: "quantifier_default",
-      impersonate_preset_id: "impersonate_default",
-      options_preset_id: "options_default",
-    },
-  });
-  expect(res.ok()).toBe(true);
-  return res.headers()["x-game"] ?? "";
-}
-
 // [docs/specs/browser_screen.md] SCENARIO: 45
 test("two tabs play two Games side by side with overlapping Jobs", async ({ page, context, launch }) => {
   const engine = await launch({
@@ -1053,7 +1037,7 @@ test("two tabs play two Games side by side with overlapping Jobs", async ({ page
   });
   await openDashboard(page, engine);
   const g1 = await gameOf(page);
-  const g2 = await createExtraGame(page, engine, "Tab Two Story");
+  const g2 = await createGame(page, engine, "Tab Two Story");
   expect(g2).not.toBe(g1);
 
   const tab2 = await context.newPage();
@@ -1133,7 +1117,7 @@ test("deleting or resetting a Game updates another tab showing it, and a gone UR
   const engine = await launch();
   await openDashboard(page, engine);
   const g1 = await gameOf(page);
-  const g2 = await createExtraGame(page, engine, "Tab Two Story");
+  const g2 = await createGame(page, engine, "Tab Two Story");
 
   const tab2 = await context.newPage();
   await tab2.goto(`${engine.url}/?game=${g2}`);
@@ -1180,7 +1164,7 @@ test("Settings and Worlds stay shared across tabs", async ({ page, context, laun
   const engine = await launch();
   await openDashboard(page, engine);
   const g1 = await gameOf(page);
-  const g2 = await createExtraGame(page, engine, "Second Tab Game");
+  const g2 = await createGame(page, engine, "Second Tab Game");
 
   const tab2 = await context.newPage();
   await tab2.goto(`${engine.url}/?game=${g2}`);
@@ -1237,6 +1221,10 @@ test("status-only updates skip morphing story-log when story_token matches", asy
   await expect.poll(() => loads[0].unchanged).toEqual(["story-log"]);
   expect(loads[0].written).not.toContain("story-log");
   expect(loads[0].written).toContain("status-display");
+  const engineStamp = await (await page.request.get(engine.url + "/changes")).json();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.dataset.revision))
+    .toBe(`${engineStamp.server}:${engineStamp.revision}`);
 
   const result = await page.evaluate(() => {
     const log = document.getElementById("story-log")!;
@@ -1280,7 +1268,7 @@ test("leaving the Game tab or switching Games clears the cached story_token", as
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
-  const secondGame = await createExtraGame(page, engine, "Second Token Game");
+  const secondGame = await createGame(page, engine, "Second Token Game");
 
   const loads = recordScreenLoads(page);
   await page.locator('[data-tab="games"]').click();

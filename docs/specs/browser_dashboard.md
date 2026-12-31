@@ -2,15 +2,6 @@
 
 Endpoint: browser DOM.
 
-The action controls are four parts of the screen. `#more-actions-control` holds `#more-actions-btn`, the trigger of the More actions menu on the left of the Action input. `#send-control` holds Send `#submit-btn`, and Stop `#stop-btn` while a single Job runs.
-
-`#autoplay-start-control` holds `#autoplay-btn` inside the More actions menu's Autoplay form, and `#autoplay-controls` holds Stop while an Autoplay run holds the Game. The server renders their `disabled` state from the busy state of the Game, and no script writes `disabled`. The bar order from left to right is `#more-actions-btn`, the Action input, then `#send-control` (or `#autoplay-controls` during Autoplay).
-
-The disabled state follows the busy state of the Game and the request in flight, not the view states of the action area. Two differences from an earlier script are kept:
-
-- `#more-actions-btn` and `#autoplay-btn` take clicks while the state of the action area is Checking or Preview, because the Game is idle then. A run can start while the preview stays open.
-- The cycles field is enabled while a Job runs, and a request of its own form leaves it enabled. Enter in the field does not submit the form during a Job, because its default button, Autoplay, is disabled.
-
 ## Scenarios
 
 #### Scenario 1: Status display updates during generation
@@ -19,8 +10,8 @@ The disabled state follows the busy state of the Game and the request in flight,
 Given the page is loaded and idle
 And the Narrator has not answered
 When the client submits the command "wait"
-Then #status-display text is not "Ready" within 500ms
-And #status-display text contains the label of the Job's step, "Generating narration…"
+Then the status display no longer says "Ready" within 500ms
+And it shows the label of the Job's step, "Generating narration…"
 ```
 
 #### Scenario 2: Stop replaces Send during generation and Send returns after confirming a preview
@@ -28,12 +19,12 @@ And #status-display text contains the label of the Job's step, "Generating narra
 ```gherkin
 Given the client submitted a command the text-check preview intercepted, so the preview is open
 When the client confirms the preview, so a generation starts
-Then #stop-btn replaces #submit-btn inside #send-control
-And #more-actions-btn is disabled and explains it is unavailable while the narrator is writing
+Then Stop replaces Send
+And More actions is disabled and explains it is unavailable while the narrator is writing
 And the command form is the same node as before
 When the screen loads idle and the status display returns to Ready
-Then #submit-btn returns enabled with the Continue tooltip, since the send cleared the Action input
-And #more-actions-btn is enabled
+Then Send returns enabled with the Continue tooltip, since the send cleared the Action input
+And More actions is enabled
 ```
 
 #### Scenario 3: A status error after confirming a preview shows in the status display
@@ -95,11 +86,11 @@ And the Settings panel is the visible one
 ```gherkin
 Given the dashboard is loaded and the story log shows its entries
 When a screen load fails with a non-2xx answer
-Then #notice shows "GET /screen answered 500" with the server's text behind its Details control
+Then the notice shows "GET /screen answered 500" with the server's text behind its Details control
 And the banner is not visible, because the engine answered
 And the story log still shows the same entries
 When a later screen load succeeds
-Then #notice is hidden
+Then the notice is hidden
 ```
 
 #### Scenario 9: A generation error clamps to one line with a popover
@@ -173,12 +164,12 @@ Then the disclosure is closed
 
 ```gherkin
 Given the dashboard is loaded and the screen loads a generation step
-Then #status-display shows a generating state
-And #stop-btn replaces #submit-btn and #more-actions-btn is disabled
+Then the status display shows a generating state
+And Stop replaces Send and More actions is disabled
 When the screen loads idle
-Then #status-display returns to Ready
-And #submit-btn and #more-actions-btn are enabled
-And pressing Enter in #command-form input[name="command"] submits the form
+Then the status display returns to Ready
+And Send and More actions are enabled
+And pressing Enter in the Action input submits the command
 ```
 
 #### Scenario 15: A failed panel load reports in the screen error
@@ -186,7 +177,7 @@ And pressing Enter in #command-form input[name="command"] submits the form
 ```gherkin
 Given the dashboard loads and the Worlds, Games, Settings and Prompt Presets panel renders fail
 When the client opens each of those tabs
-Then #notice shows a short failure message
+Then the notice shows a short failure message
 And its Details disclosure holds the raw server text
 And the panel holds no content
 And the banner is not raised
@@ -197,16 +188,16 @@ And the banner is not raised
 ```gherkin
 Given the Worlds panel shows a world row and the Games panel shows a game row
 When the client confirms that world row's Delete and the server answers 400
-Then #notice shows "The World was not deleted: <the engine's message>." with no Details control
+Then the notice shows "The World was not deleted: <the engine's message>." with no Details control
 And the world row is still the same node in the list and holds no report
 And its Delete control has keyboard focus
 When the client confirms that world row's Delete and the server answers 500
-Then #notice shows `The World "Redmist Estate" was not deleted.`
+Then the notice shows the sentence 'The World "Redmist Estate" was not deleted.'
 And its Details disclosure holds the raw server text
 And the world row is still the same node in the list and holds no report
 And its Delete control has keyboard focus
 When the client confirms that game row's Reset and the server fails it
-Then #notice shows "The Game was not reset."
+Then the notice shows "The Game was not reset."
 And the game row's Reset control has keyboard focus
 And the banner is not raised
 ```
@@ -258,7 +249,7 @@ And the command input still holds the typed command
 Given the dashboard is loaded
 And a generation is already in flight
 When the client submits a command the engine refuses
-Then #notice says "The Game is busy, so the Action was not sent."
+Then the notice says "The Game is busy, so the Action was not sent."
 And its Details disclosure holds only the second line of the answer
 And the status display keeps the state it had
 And the command input still holds the typed command
@@ -271,21 +262,21 @@ And no preview is open
 Given the dashboard is loaded and idle
 And the status display cannot load
 When the client submits a command the engine takes
-Then #action-status shows "Thinking..."
-And #action-area carries the state "generating"
+Then the action status shows "Thinking..."
+And the action area is in the state "generating"
 And the primary button takes no click
 When the status display can load and the page asks
-Then #action-status is empty
-And #status-display shows the label of the Job's step
-And #stop-btn replaces #submit-btn and #more-actions-btn is disabled
+Then the action status is empty
+And the status display shows the label of the Job's step
+And Stop replaces Send and More actions is disabled
 ```
 
 #### Scenario 23: A swap into the dialog body opens the modal dialog
 
 ```gherkin
 Given the dashboard is loaded and the edit dialog is closed
-When the client activates a control whose answer htmx swaps into #edit-dialog-body
-Then #edit-dialog is open as a modal dialog
+When the client activates a control whose answer goes into the edit dialog
+Then the edit dialog is open as a modal dialog
 And the dialog is named by the heading of the form that it holds
 And focus lands straight on the first field of the form with no control in between
 ```
@@ -315,8 +306,6 @@ Given the edit dialog is open with a form
 When the client saves and the engine accepts the save
 Then the edit dialog is closed and its body is empty
 ```
-
-A save that the engine answers with 400 or 500 keeps the dialog open: see Scenario 16 of `docs/specs/browser_screen.md`.
 
 #### Scenario 26: An answer that comes from outside never replaces the form of the open dialog
 
@@ -354,7 +343,7 @@ And focus is on the control that has the id of the control that opened the dialo
 #### Scenario 29: Each request carries the Game that the page shows
 
 ```gherkin
-Given the dashboard shows the active Game, so `<html data-game>` names it
+Given the dashboard shows the active Game
 When the client submits a command
 Then the request carries the header X-Chronicler-Game with the id of that Game
 
@@ -362,15 +351,15 @@ When the client deletes the last message of the story log and confirms
 Then that request carries the header X-Chronicler-Game with the same id
 ```
 
-#### Scenario 30: The page names a Game only when the screen shows it
+#### Scenario 30: The page takes a new Game only when the screen shows it
 
 ```gherkin
 Given the dashboard shows Game 1
 When this tab switches to Game 2
 And the screen load that shows Game 2 is still in flight
-Then `<html data-game>` still names Game 1
+Then the Game that the page shows and sends with its requests is still Game 1
 When the screen load ends
-Then `<html data-game>` names Game 2
+Then the Game that the page shows and sends with its requests is Game 2
 ```
 
 #### Scenario 31: A send after a reset that this page sent gets the refusal of a gone Game and keeps its text
@@ -379,13 +368,13 @@ Then `<html data-game>` names Game 2
 Given the dashboard shows Game 1
 And the client typed a command in the Action input
 When the client confirms Reset for Game 1 and the engine accepts it
-Then `<html data-game>` still names Game 1 until the next load shows the new Game
+Then the Game that the page shows and sends with its requests is still Game 1 until the next load
 When the client sends the command before that load ends
 Then the engine refuses it with 409 and "The Game is gone"
-And #notice says that the Game is gone
+And the notice says that the Game is gone
 And the Action input still holds the command
 When the load ends
-Then `<html data-game>` names the new Game
+Then the Game that the page shows and sends with its requests is the new Game
 ```
 
 #### Scenario 32: A preview send clears the Action input only if it still holds the text that the preview sent
@@ -403,11 +392,11 @@ Then the Action input keeps the typed text
 Given the dashboard is loaded and idle, and the engine holds the request that checks a command
 When the client submits a command
 Then the Action input is not disabled
-And #submit-btn is not disabled, and it takes no click
-And #action-area carries the state "checking"
+And Send is not disabled, and it takes no click
+And the action area is in the state "checking"
 When the engine answers the request
-Then the Action input is not disabled and #submit-btn takes clicks
-And #action-area no longer carries the state "checking"
+Then the Action input is not disabled and Send takes clicks
+And the action area is no longer in the state "checking"
 ```
 
 #### Scenario 34: A Send while a check request runs is not sent twice
@@ -427,52 +416,51 @@ Then the engine has received one request that checks a command
 Given the dashboard is loaded and idle, and the engine holds the request that checks a command
 When the client submits a command
 And the Game starts a Job, so the page loads the screen while the request runs
-Then #stop-btn replaces #submit-btn and #more-actions-btn is disabled, as the server renders them
+Then Stop replaces Send and More actions is disabled, as the server renders them
 When the engine answers the request without a screen change
-Then #stop-btn stays in place of #submit-btn and #more-actions-btn stays disabled
+Then Stop stays in place of Send and More actions stays disabled
 ```
 
-#### Scenario 36: A check request writes no `disabled` on the action controls
+#### Scenario 36: A check request leaves the disabled state of the action controls to the server
 
 ```gherkin
-Given the dashboard shows a Job that runs, so #stop-btn replaces #submit-btn and #more-actions-btn is disabled
+Given the dashboard shows a Job that runs, so Stop replaces Send and More actions is disabled
 When the client submits the command form and the engine answers the check
-Then #stop-btn stays in place of #submit-btn and #more-actions-btn stays disabled
-And no `disabled` attribute on #action-area controls was written at the start or end of the request
+Then Stop stays in place of Send and More actions stays disabled
+And the page itself enables or disables no action control at the start or the end of the request
 ```
 
-#### Scenario 37: #action-area carries the state "preview" while the text-check preview is open
+#### Scenario 37: The action area is in the state "preview" while the text-check preview is open
 
 ```gherkin
 Given the text check returns a preview for a command
 When the client submits the command
-Then #action-area carries the state "preview"
+Then the action area is in the state "preview"
 When the client sends the original command
-Then #action-area no longer carries the state "preview"
+Then the action area is no longer in the state "preview"
 ```
-
 
 #### Scenario 38: Tab follows the visual order of the action controls
 
 ```gherkin
 Given the dashboard is loaded and idle
-Then, from left to right, the bar controls are #more-actions-btn, the Action input, and #submit-btn
-When the client focuses #more-actions-btn and presses Tab twice
-Then focus reaches the Action input, then #submit-btn
+Then, from left to right, the bar controls are More actions, the Action input, and Send
+When the client focuses More actions and presses Tab twice
+Then focus reaches the Action input, then Send
 When the player opens Autoplay inside the More actions menu
-Then focus reaches #autoplay-cycles, and Tab reaches #autoplay-btn
+Then focus reaches the Cycles field, and Tab reaches the Autoplay button
 ```
 
 #### Scenario 39: A check answer whose swap throws leaves the command form dead and the screen loading
 
 ```gherkin
 Given the dashboard is loaded and idle
-And the swap of the answer to a check request throws
+And the page fails to show the answer to a check request
 When the client submits a command
-Then htmx reports the load error
+Then the page reports the load error
 And the screen loads again, though no change moved the revision
-And #submit-btn is enabled as the server renders it, and #action-area does not carry the state "checking"
-But #submit-btn still takes no click, and the command form sends nothing when it is submitted again
+And Send is enabled as the server renders it, and the action area is not in the state "checking"
+But Send still takes no click, and the command form sends nothing when it is submitted again
 ```
 
 #### Scenario 40: A pending state ends when the screen shows the answer of its request
@@ -480,9 +468,9 @@ But #submit-btn still takes no click, and the command form sends nothing when it
 ```gherkin
 Given the dashboard is loaded and idle
 When the client sends a command, sends a previewed command, starts Autoplay, retries, retriggers, or asks for new options, and the engine takes the request
-Then #action-status shows "Thinking..." while the screen does not show the answer yet
+Then the action status shows "Thinking..." while the screen does not show the answer yet
 When the screen shows the answer
-Then #action-status is empty
+Then the action status is empty
 ```
 
 #### Scenario 41: A pending state ends at once when the engine does not take its request
@@ -490,7 +478,7 @@ Then #action-status is empty
 ```gherkin
 Given the dashboard is loaded and idle
 When the client retries, retriggers, or asks for new options, and the engine refuses the request with 409 or fails it with 500
-Then #action-status is empty
+Then the action status is empty
 ```
 
 #### Scenario 42: The Close control of the notice hides it
@@ -498,24 +486,24 @@ Then #action-status is empty
 ```gherkin
 Given the Worlds panel shows a world row and the server fails its Delete
 When the client confirms the Delete
-Then #notice shows the report, and its Close control has the accessible name "Close the notice"
+Then the notice shows the report, and its Close control has the accessible name "Close the notice"
 When the client presses Close
-Then #notice is hidden and its report is empty
-And focus is on #main-content
+Then the notice is hidden and its report is empty
+And focus is on the main content
 ```
 
 #### Scenario 43: Request answers route by status and context and format line one and Details
 
 ```gherkin
 Given the dashboard is loaded
-When a request gets status 0
-Then #failure-banner reports the engine unreachable while #notice and every form slot stay empty
+When a request gets no answer
+Then the failure banner reports the engine unreachable while the notice and every form slot stay empty
 When a request inside a panel with a report slot gets 409, 4xx, or 5xx
-Then that panel's slot shows the report while #notice stays empty
+Then that panel's slot shows the report while the notice stays empty
 When a one-line 400 or 422 answer lands on a form or story-log edit group that has a slot
-Then that control's slot shows the sentence with no Details control while #notice stays empty
+Then that control's slot shows the sentence with no Details control while the notice stays empty
 When any other 409, 4xx, or 5xx answer arrives
-Then #notice shows line 1 as its sentence with remaining lines only in Details
+Then the notice shows line 1 as its sentence with remaining lines only in Details
 And any 1-line answer renders with no Details control
 ```
 
@@ -532,9 +520,9 @@ Then the notice clears
 When the client sends the next request
 Then the notice clears
 
-Given a screen load fails and #notice shows its report
+Given a screen load fails and the notice shows its report
 When a later screen load works
-Then #notice is hidden
+Then the notice is hidden
 ```
 
 #### Scenario 45: A report in the slot of a form clears when that form sends again
@@ -558,15 +546,13 @@ When the engine answers again
 Then the banner is gone, and the dialog status line no longer says the engine is unreachable
 ```
 
-Scenario 20 of `docs/specs/browser_dashboard.md` pins a preview confirm with no answer or an error.
-
 #### Scenario 47: A load error of the new-Options form does not end a check that is in flight
 
 ```gherkin
 Given a check request of the command form is in flight
-When htmx reports a load error for the new-Options form
+When the answer of the new-Options form cannot be loaded
 Then the action area is still checking
-When htmx reports a load error for #command-form
+When the answer of the command form cannot be loaded
 Then the action area is no longer checking
 ```
 
@@ -591,7 +577,7 @@ When another tab resets Game 1 and a load is held so the page still shows Game 1
 And the client presses Enter in the Action input
 Then the request carries the header X-Chronicler-Game with the id of Game 1
 And the engine refuses it with 409 and "The Game is gone, so the Action was not sent."
-And #notice shows that line
+And the notice shows that line
 And the engine took no Action
 And the Action input still holds the typed command
 When the client switches to Game 2 and presses Enter
@@ -606,7 +592,7 @@ Given the dashboard shows Game 1 and an entry of the story log is in edit with t
 When another tab deletes Game 1 while the edit is open
 And the client presses Save
 Then the engine refuses the save with 409 and "The Game is gone, so the edit was not saved."
-And #notice shows that line
+And the notice shows that line
 And the engine saved no text
 And the editor stays open until cancelled
 When the client activates Cancel
@@ -645,14 +631,12 @@ Then the request carries the header X-Chronicler-Game with the id of Game 2
 
 #### Scenario 54: A failed Job gives the Action back to the Action input
 
-The engine saves a typed Action with its Narration, so a Job that fails before that save stores nothing of the Action (Scenario 20 of `docs/specs/dashboard.md`). Scenario 72 of `browser_dashboard.md` states the rule of the give-back.
-
 ```gherkin
 Given an idle Game
 When the player sends "look at the door"
 And the Job fails before its text save, so the story log gains no entry
 Then the Action input holds "look at the door"
-And the story log holds no pending .log-entry[data-pending]
+And the story log holds no pending row
 ```
 
 #### Scenario 55: Text typed during the Job stays after a failed Job
@@ -670,9 +654,9 @@ And the Action input does not hold "look at the door"
 ```gherkin
 Given an idle Game
 When the player sends "look at the door"
-Then the last row of the story entries is a pending .log-entry.input showing "look at the door"
+Then the last row of the story entries is a pending Input row showing "look at the door"
 When the Job saves its text and ends
-Then the story log holds no .log-entry[data-pending] and shows the saved Message
+Then the story log holds no pending row and shows the saved Message
 And the Action input stays empty
 ```
 
@@ -680,41 +664,37 @@ And the Action input stays empty
 
 ```gherkin
 Given the player sent "look at the door" and its Job runs
-Then #stop-btn replaces #submit-btn inside #send-control
-And #more-actions-btn is disabled
+Then Stop replaces Send
+And More actions is disabled
 And the Action input is visible and enabled, and the action area is in the state "generating"
 When the player presses Stop
 Then the status display answers Ready with no failure line
-And the story log holds no .log-entry[data-pending]
+And the story log holds no pending row
 And the Action input holds "look at the door"
-And #submit-btn and #more-actions-btn return enabled with no #stop-btn
+And Send and More actions return enabled, with no Stop
 ```
 
 #### Scenario 58: A failed /impersonate gives its Action back
 
 ```gherkin
 Given the player sent "/impersonate"
-Then the Job shows Stop in place of Send and #story-log holds no .log-entry[data-pending]
+Then the Job shows Stop in place of Send and the story log holds no pending row
 When the Job fails before its text save
 Then the Action input holds "/impersonate"
 ```
 
-#### Scenario 59: Send switches icon, title and aria-label between Continue and Send
-
-An empty Send narrates on from the story.
+#### Scenario 59: Send switches icon, tooltip and accessible name between Continue and Send
 
 ```gherkin
 Given an idle Game whose Action input is empty
-Then #submit-btn shows #i-chevrons-right and carries the Continue tooltip and aria-label
+Then Send shows the Continue icon, and its tooltip and accessible name say Continue
 When the player types "look"
-Then #submit-btn shows #i-send and carries the Send tooltip and aria-label
+Then Send shows the Send icon, and its tooltip and accessible name say Send
 When the player empties the input
-Then #submit-btn shows #i-chevrons-right and carries the Continue tooltip and aria-label again
+Then Send shows the Continue icon, and its tooltip and accessible name say Continue again
 ```
 
 #### Scenario 60: A switch to another Game keeps the unsaved Action of its own Game
-
-The page keeps the unsaved Action of each Game apart, so a switch neither drops it nor gives it back on the wrong Game.
 
 ```gherkin
 Given the player sent "look at the door" in Game 1 and its Job runs
@@ -727,12 +707,10 @@ Then the Action input holds "look at the door"
 
 #### Scenario 61: A screen load before the Stop answers keeps the Action
 
-A screen load can show the stopped Game idle before the answer of its Stop comes back. The page gives the Action back once the Stop answers.
-
 ```gherkin
 Given the player sent "look at the door" and its Job runs
 When the player presses Stop, and its answer is held
-And a screen load shows the Game idle with no failure line and no .log-entry[data-pending]
+And a screen load shows the Game idle with no failure line and no pending row
 And the answer of the Stop comes back
 Then the Action input holds "look at the door"
 ```
@@ -741,12 +719,12 @@ Then the Action input holds "look at the door"
 
 ```gherkin
 Given the dashboard is loaded and idle, and a screen load is held
-When the client clicks Retry and the engine takes it, so #action-status shows "Thinking..."
+When the client clicks Retry and the engine takes it, so the action status shows "Thinking..."
 And the client clicks Retry again before the screen shows the first answer, and the engine refuses it with 409
-Then #notice shows the refusal report
-And #action-status still shows "Thinking..." and #action-area carries the state "generating"
+Then the notice shows the refusal report
+And the action status still shows "Thinking..." and the action area is in the state "generating"
 When the screen shows the first answer
-Then #action-status is empty
+Then the action status is empty
 ```
 
 #### Scenario 63: A preview send keeps its draft Game when the Action input was emptied
@@ -759,7 +737,7 @@ And another tab deletes Game 1 while the preview stays open
 And the client presses Send Original in the preview
 Then the request carries the header X-Chronicler-Game with the id of Game 1
 And the engine refuses it with 409 and "The Game is gone, so the Action was not sent."
-And #notice shows that line
+And the notice shows that line
 And the engine took no Action
 ```
 
@@ -768,13 +746,13 @@ And the engine took no Action
 ```gherkin
 Given the dashboard shows Game 1, and its story log and Options dock have loaded
 When the active Game switches to Game 2, whose story log holds another story and whose Options dock holds another set of Options
-Then #narration-announcer and #options-announcer stay empty
+Then the narration announcer and the Options announcer stay silent
 When a new Narration later arrives for Game 2
-Then #narration-announcer announces only that new Narration
+Then the narration announcer announces only that new Narration
 
-Given the dashboard shows a Game whose status display shows a failure line while #status-announcer held "Ready" earlier
-When the failure line clears and #status-display returns to Ready
-Then #status-announcer announces "Ready"
+Given the dashboard shows a Game whose status display shows a failure line while the status announcer said "Ready" earlier
+When the failure line clears and the status display returns to Ready
+Then the status announcer announces "Ready"
 ```
 
 #### Scenario 65: Dismissing a Role's failure line hides it across reloads, tab switches, and Game deletes until a newer failed call arrives
@@ -796,67 +774,65 @@ Then only the second Role's line remains visible until it is also dismissed or r
 ```gherkin
 Given the dashboard is loaded with a degraded Role that the client dismissed
 When the engine becomes unreachable
-Then #failure-banner is visible as an alert showing #failure-banner-unreachable
-And #failure-banner-unreachable carries no dismiss control
+Then the failure banner is visible as an alert showing the Unreachable banner
+And the Unreachable banner carries no dismiss control
 And the dismissed Role's failure block stays hidden
 When the engine becomes reachable again
-Then #failure-banner becomes hidden again while the dismissed Role stays hidden
+Then the failure banner becomes hidden again while the dismissed Role stays hidden
 ```
 
 #### Scenario 67: More actions menu lists its actions and prefixes slash commands into the Action input
 
 ```gherkin
 Given the dashboard is loaded and idle
-And the Action input is empty and #submit-btn shows the Continue icon and Continue tooltip
-When the player clicks #more-actions-btn
-Then #more-actions-menu opens with four items: Options, Impersonate, Guide, and Autoplay…
-And #autoplay-form inside the menu is hidden
+And the Action input is empty and Send shows the Continue icon and Continue tooltip
+When the player clicks More actions
+Then the More actions menu opens with four items: Options, Impersonate, Guide, and Autoplay…
+And the Autoplay form inside the menu is hidden
 When the player clicks Options
-Then #more-actions-menu closes without sending a request
+Then the menu closes without sending a request
 And the Action input holds "/options " with focus at the end
-And #submit-btn shows the Send icon and Send tooltip
-When the player enters "open the chest", clicks #more-actions-btn, and clicks Options
-Then #more-actions-menu closes without sending a request
+And Send shows the Send icon and Send tooltip
+When the player enters "open the chest", clicks More actions, and clicks Options
+Then the menu closes without sending a request
 And the Action input holds "/options open the chest" with focus at the end
-When the player clicks #more-actions-btn and clicks Impersonate
-Then #more-actions-menu closes without sending a request
+When the player clicks More actions and clicks Impersonate
+Then the menu closes without sending a request
 And the Action input holds "/impersonate open the chest" with focus at the end
-When the player clicks #more-actions-btn and clicks Guide
-Then #more-actions-menu closes without sending a request
+When the player clicks More actions and clicks Guide
+Then the menu closes without sending a request
 And the Action input holds "/guide open the chest" with focus at the end
 When the player clears the Action input
-Then #submit-btn shows the Continue icon and Continue tooltip
+Then Send shows the Continue icon and Continue tooltip
 ```
 
 #### Scenario 68: More actions menu supports keyboard navigation, safe Autoplay entry, and dismiss
 
 ```gherkin
 Given the dashboard is loaded and idle
-When the player focuses #more-actions-btn and presses ArrowDown
-Then #more-actions-btn reports aria-expanded "true" and focus moves to the first menu item
+When the player focuses More actions and presses ArrowDown
+Then More actions reports that it is expanded and focus moves to the first menu item
 When the player navigates with ArrowDown, End, Home, and ArrowUp
 Then focus moves through the menu items and wraps cleanly
 When the player presses Enter on Autoplay…
-Then #autoplay-form opens with #autoplay-cycles focused and holding 10
-And typing digits and pressing ArrowUp or ArrowDown inside #autoplay-cycles keeps the menu open
+Then the Autoplay form opens with the Cycles field focused and holding 10
+And typing digits and pressing ArrowUp or ArrowDown inside the Cycles field keeps the menu open
 When the player presses Escape
-Then #more-actions-menu closes and focus returns to #more-actions-btn
-When the player opens #more-actions-menu and clicks outside it
-Then #more-actions-menu closes
+Then the menu closes and focus returns to More actions
+When the player opens the menu and clicks outside it
+Then the menu closes
 ```
 
 #### Scenario 69: While a Job runs before Send frees, Stop replaces Send and More actions is disabled
 
 ```gherkin
 Given a Job runs at its narrator call
-Then #send-control renders #stop-btn with #i-square instead of #submit-btn
-And #more-actions-btn carries disabled and the tooltip explaining it is unavailable while the narrator is writing
-And clicking #more-actions-btn does not open #more-actions-menu
+Then Stop, with its Stop icon, shows instead of Send
+And More actions is disabled, with the tooltip explaining it is unavailable while the narrator is writing
+And clicking More actions does not open its menu
 ```
 
 #### Scenario 70: A failed Job whose failure line cannot be saved still gives the Action back
-
-Scenario 72 of `browser_dashboard.md` states the rule of the give-back.
 
 ```gherkin
 Given the player sent "look at the door" and its Job runs
@@ -877,8 +853,6 @@ And the Action input does not hold "look at the door"
 ```
 
 #### Scenario 72: A /options Action is given back when its Job or its Options call fails, and not when it works
-
-The rule of the give-back: when a Job ends with no new story entry, the dashboard puts the sent Action back into the Action input. It does so only if the input is empty (Scenario 71 of `browser_dashboard.md`). It gives nothing back when the Job ended with its effect. Only a /options whose Options call works ends that way, and its effect is a set in the dock. A Job that ended on its own with no new entry and no effect has failed. This holds even when its failure line could not be saved (Scenario 70 of `browser_dashboard.md`).
 
 ```gherkin
 Given the player sent "/options" and its Job runs

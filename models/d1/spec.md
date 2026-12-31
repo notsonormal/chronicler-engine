@@ -198,13 +198,13 @@ A Stop during the Quantifier keeps the new Swipe. A use that fails before its sa
 - the first offered Option as an Action, when the last Message is a Narration and the Game has an offered set;
 - an Impersonate Job, in every other case.
 
-A Trigger that fires in a Continue Job adds its event Narration to the Cycle. A Trigger that fires in an Impersonate Job answers the Input and ends the Cycle. When the Budget is spent, the accept of the run lets go of the Game and the Game is idle. [autoplay intro, 1, 2, 3, 5, 6, 7, 10, 11, 12, 23]
+A Trigger that fires in a Continue Job adds its event Narration to the Cycle. A Trigger that fires in an Impersonate Job answers the Input and ends the Cycle. When the Budget is spent, the accept of the run lets go of the Game and the Game is idle. [autoplay 1, 2, 3, 5, 6, 7, 10, 11, 12, 23]
 
 **R23a. A failure ends the run, with two exceptions.** Any Job of the run that ends with a failure line ends the run: a failed narrator call, a failed Impersonate Job, a panic, a contradiction, an event failure, or an accept that cannot read a record. The failure line stays. Two failures do not end it:
 - a failed Options Step writes its Options failure and the run goes on;
 - a failed Quantifier is not a failure of the Job (R10), so the run plays the whole Budget.
 
-What the Cycle stored depends on the Job. A failed Continue or Option Job stores no Narration and keeps its Input, when the Input was saved before. A failed Impersonate Job stores nothing when it fails before its text save, and keeps its Input when it fails after (R13). A start on a Game that holds an old failure line clears the line. [autoplay intro, 4, 5, 25, 26, 30, 31; failure_display 19]
+What the Cycle stored depends on the Job. A failed Continue or Option Job stores no Narration and keeps its Input, when the Input was saved before. A failed Impersonate Job stores nothing when it fails before its text save, and keeps its Input when it fails after (R13). A start on a Game that holds an old failure line clears the line. [autoplay 4, 5, 25, 26, 30, 31; failure_display 19]
 
 **R23b. A Stop ends the run.** It does so during a Job and between two Jobs. A run that a Stop ended does not release a run that started after it, and does not start a Job on the Game of that later run. An Action after a Stop between two Jobs keeps its Game from the stopped run. (The model keeps one flag for a run, so it does not tell a stopped run from a new one. A design checks this with its own tests.) [autoplay 8, 9, 19, 28, 29]
 

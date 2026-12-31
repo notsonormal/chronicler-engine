@@ -322,9 +322,13 @@ test("an open Game settings dialog enables its Save when the run ends", async ({
 });
 
 // [docs/specs/browser_autoplay.md] SCENARIO: 6
-test("an open Game settings dialog disables its Save when a run starts", async ({ page, launch }) => {
+test("an open Game settings dialog disables its Save while a Job or a run holds the Game", async ({ page, launch }) => {
   const engine = await launch({
-    narration: [{ text: "Held 1.", delay_ms: HOLD_MS }, { text: "Held 2.", delay_ms: HOLD_MS }],
+    narration: [
+      { text: "Plain.", delay_ms: HOLD_MS },
+      { text: "Held 1.", delay_ms: HOLD_MS },
+      { text: "Held 2.", delay_ms: HOLD_MS },
+    ],
   });
   await slowTheTimer(page);
   await openDashboard(page, engine);
@@ -339,6 +343,29 @@ test("an open Game settings dialog disables its Save when a run starts", async (
   await expect(page.locator("#game-settings-held")).toBeHidden();
 
   await page.locator("#game-settings-name").fill("Typed Before Start");
+  const plain = await page.request.post(`${engine.url}/action`, {
+    form: { command: "look around" },
+    headers: { "X-Chronicler-Game": "1" },
+  });
+  expect(plain.ok()).toBe(true);
+  await askNow(page);
+
+  await expect(page.locator('#edit-dialog button[type="submit"]')).toBeDisabled();
+  await expect(page.locator("#game-settings-held")).toHaveText(
+    "A generation or an Autoplay run holds this Game. Stop it to save.",
+  );
+  await expect(page.locator("#games-tab [data-run-held]")).toHaveCount(0);
+
+  const stoppedPlain = await page.request.post(`${engine.url}/status/reset-busy`, {
+    headers: { "X-Chronicler-Game": "1" },
+  });
+  expect(stoppedPlain.ok()).toBe(true);
+  await waitUntilEngineIdle(page, engine);
+  await askNow(page);
+
+  await expect(page.locator('#edit-dialog button[type="submit"]')).toBeEnabled();
+  await expect(page.locator("#game-settings-held")).toBeHidden();
+
   const started1 = await page.request.post(`${engine.url}/autoplay`, {
     form: { cycles: "1" },
     headers: { "X-Chronicler-Game": "1" },
