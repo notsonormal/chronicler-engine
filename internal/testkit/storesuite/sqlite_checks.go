@@ -15,7 +15,7 @@ import (
 
 func bootSettingsScenario() scenario {
 	return scenario{
-		Name: "boot_settings_only_on_brand_new_and_invalid_defaults",
+		Name: "boot_settings_on_a_missing_record_and_invalid_defaults",
 		Run:  testBootSettings,
 	}
 }
@@ -100,8 +100,9 @@ func testBootSettings(t *testing.T, design storetest.Design) {
 	reopened, err := design.OpenSQLite(ctx, path, ports.Options{Shipped: shipped})
 	storetest.WantOK(t, "reopen after deleting Settings", err)
 	t.Cleanup(func() { _ = reopened.Close() })
-	_, err = reopened.Settings(ctx)
-	storetest.WantReadErr(t, "Settings after reopen", err, failure.RecordSettings, ports.ErrMissingSettings)
+	if _, err := reopened.Settings(ctx); err != nil {
+		t.Fatalf("Settings after reopen = %v, want defaults restored", err)
+	}
 	storetest.WantOK(t, "close reopened before bad-defaults reopen", reopened.Close())
 
 	reopenedBad, err := design.OpenSQLite(ctx, path, ports.Options{Shipped: badShipped})

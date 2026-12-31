@@ -217,6 +217,9 @@ func OpenFromSnapshot(cfg Config, snap Snapshot) (*Store, error) {
 		tombstones:      map[tombKey]bool{},
 		images:          map[string]world.Image{},
 	}
+	if shipped.hasSettings {
+		s.sourceSettings = cloneSettings(shipped.defaultSettings)
+	}
 	s.games = newPlayEngine(s.now)
 
 	if err := s.restoreImages(snap); err != nil {
@@ -395,10 +398,14 @@ func (s *memStore) restoreSettings(cfg Config, snap Snapshot) error {
 		}
 		return nil
 	}
-	if err := snap.Settings.Check(); err != nil {
+	if err := snap.Settings.CheckSlots(); err != nil {
 		return bad("snapshot settings: %v", err)
 	}
-	cp := normalizedSettings(snap.Settings)
+	initial := snap.Settings.WithInitialConnections(s.sourceSettings)
+	if err := initial.Check(); err != nil {
+		return bad("snapshot settings: %v", err)
+	}
+	cp := normalizedSettings(initial)
 	if cfg.ForceStopStoringPrompts {
 		cp.StopStoringPrompts = true
 	}

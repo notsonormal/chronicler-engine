@@ -20,6 +20,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 )
 
@@ -343,6 +344,135 @@ func probeReadOnly(ctx context.Context, dsn string) (*sql.DB, int, error) {
 	return r, ver, nil
 }
 
+func storedSlotsCheck(ctx context.Context, r *sql.DB) (bool, error) {
+	var slots settings.ConnectionSlots
+	err := r.QueryRowContext(ctx, `SELECT slot_narration,slot_quantifier,slot_objective_check,slot_impersonate,slot_options FROM settings WHERE id=1`).
+		Scan(&slots.Narration, &slots.Quantifier, &slots.ObjectiveCheck, &slots.Impersonate, &slots.Options)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	rows, err := r.QueryContext(ctx, `SELECT id FROM connections ORDER BY position`)
+	if err != nil {
+		return true, err
+	}
+	defer func() { _ = rows.Close() }()
+	s := settings.Settings{Slots: slots}
+	for rows.Next() {
+		var id ident.ConnectionID
+		if err := rows.Scan(&id); err != nil {
+			return true, err
+		}
+		s.Connections = append(s.Connections, settings.Connection{ID: id})
+	}
+	if err := rows.Err(); err != nil {
+		return true, err
+	}
+	if err := s.CheckSlots(); err != nil {
+		return true, bad("the stored Settings: %v", err)
+	}
+	return true, nil
+}
+
+func applyInitialSettings(ctx context.Context, cat *catalogStore, r *sql.DB, cfg openConfig, fresh bool, defaults settings.Settings) error {
+	seedDefaults := func() error {
+		if defaults.IsZero() {
+			return nil
+		}
+		if err := defaults.Check(); err != nil {
+			return bad("the default Settings: %v", err)
+		}
+		return cat.seed(ctx, defaults)
+	}
+	hasStored, err := storedSettingsExists(ctx, r)
+	if err != nil {
+		return err
+	}
+	if cat.db.w == nil {
+		if !hasStored {
+			if defaults.IsZero() {
+				return nil
+			}
+			if err := defaults.Check(); err != nil {
+				return bad("the default Settings: %v", err)
+			}
+			cp := defaults
+			cat.readOnlyInitial = &cp
+			return nil
+		}
+		if _, err := storedSlotsCheck(ctx, r); err != nil {
+			return err
+		}
+		connCount, err := storedConnectionsCount(ctx, r)
+		if err != nil {
+			return err
+		}
+		if connCount > 0 || len(defaults.Connections) == 0 {
+			return nil
+		}
+		stored, err := loadSettings(ctx, r, cfg.sealer, cfg.skipAPIKeys)
+		if err != nil {
+			return err
+		}
+		if err := stored.CheckSlots(); err != nil {
+			return bad("the stored Settings: %v", err)
+		}
+		next := stored.WithInitialConnections(defaults)
+		if err := next.Check(); err != nil {
+			return bad("the stored Settings: %v", err)
+		}
+		cat.readOnlyInitial = &next
+		return nil
+	}
+	if fresh || !hasStored {
+		if err := seedDefaults(); err != nil {
+			return err
+		}
+	} else {
+		connCount, err := storedConnectionsCount(ctx, r)
+		if err != nil {
+			return err
+		}
+		if connCount == 0 && len(defaults.Connections) > 0 {
+			stored, err := loadSettings(ctx, r, cfg.sealer, cfg.skipAPIKeys)
+			if err != nil {
+				return err
+			}
+			if err := stored.CheckSlots(); err != nil {
+				return bad("the stored Settings: %v", err)
+			}
+			next := stored.WithInitialConnections(defaults)
+			if err := next.Check(); err != nil {
+				return bad("the stored Settings: %v", err)
+			}
+			if err := cat.seed(ctx, next); err != nil {
+				return err
+			}
+		}
+	}
+	_, err = storedSlotsCheck(ctx, r)
+	return err
+}
+
+func storedSettingsExists(ctx context.Context, r *sql.DB) (bool, error) {
+	var one int
+	err := r.QueryRowContext(ctx, `SELECT 1 FROM settings WHERE id=1`).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func storedConnectionsCount(ctx context.Context, r *sql.DB) (int, error) {
+	var n int
+	if err := r.QueryRowContext(ctx, `SELECT COUNT(*) FROM connections`).Scan(&n); err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
 func assemble(ctx context.Context, w, r *sql.DB, lock *os.File, opts ports.Options, cfg openConfig, fresh bool) (*store, error) {
 	clock := opts.Clock
 	if clock == nil {
@@ -358,10 +488,8 @@ func assemble(ctx context.Context, w, r *sql.DB, lock *os.File, opts ports.Optio
 		skipAPIKeys:   cfg.skipAPIKeys,
 	}
 	cat := newCatalogStore(db, opts.Shipped)
-	if fresh && len(opts.Shipped.DefaultSettings.Connections) > 0 {
-		if err := cat.seed(ctx, opts.Shipped.DefaultSettings); err != nil {
-			return nil, err
-		}
+	if err := applyInitialSettings(ctx, cat, r, cfg, fresh, opts.Shipped.DefaultSettings); err != nil {
+		return nil, err
 	}
 	if !fresh && !cfg.skipAPIKeys {
 		if err := verifyStoredAPIKeys(ctx, r, cfg.sealer); err != nil {

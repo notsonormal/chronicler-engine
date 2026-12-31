@@ -176,6 +176,9 @@ max_output_tokens,call_timeout_secs,reasoning_effort,provider_order,pin_provider
 }
 
 func (c *catalogStore) Settings(ctx context.Context) (settings.Settings, error) {
+	if c.readOnlyInitial != nil {
+		return *c.readOnlyInitial, nil
+	}
 	return view(ctx, c.db, func(q queryer) (settings.Settings, error) {
 		return loadSettings(ctx, q, c.db.sealer, c.db.skipAPIKeys)
 	})

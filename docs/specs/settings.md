@@ -803,6 +803,7 @@ Then the response is 200
 And the provider request carries the NeuralWatt default address https://api.neuralwatt.com/v1/chat/completions and that environment key
 And a following GET /fragment/connections/new lists NeuralWatt between NanoGPT and Ollama
 ```
+
 #### Scenario 65: With no Connection the Settings panel asks for one and offers no empty role select
 
 ```gherkin
@@ -824,6 +825,64 @@ And the stored Settings name that Connection in the Narrator and Quantifier slot
 And the Settings panel renders that Connection selected in the Narrator and Quantifier role selects
 When the client POST /action with command="look" and the Job ends
 Then the Job does not fail
+```
+
+#### Scenario 67: A fresh database seeds Settings from settings.json and Connections from connections.json
+
+```gherkin
+Given a data folder whose settings.json holds Settings and whose connections.json holds a Connection and its slots
+When the server starts on a brand-new database
+Then GET /screen?parts=settings shows the Connection from connections.json
+And the Settings fields from settings.json are present
+And the Connection slots from connections.json are selected
+```
+
+#### Scenario 68: A database whose stored Settings hold a Connection ignores connections.json later
+
+```gherkin
+Given a database whose stored Settings already hold a Connection from an earlier start
+When the connections.json file is changed or removed and the server starts again
+Then GET /screen?parts=settings keeps the stored Connection and its slots unchanged
+```
+
+#### Scenario 69: Stored Settings with no Connection take the files' Connections and slots once
+
+```gherkin
+Given a database whose stored Settings hold no Connection and hold other Settings fields
+When the server starts with a connections.json file that has a Connection and its slots
+Then the stored Settings take that Connection and its slots
+And the other stored Settings fields stay unchanged
+When the connections.json file is changed and the server starts again
+Then the stored Connection and slots stay unchanged
+```
+
+#### Scenario 70: A read-only open applies the initial Connections in memory without writing the database
+
+```gherkin
+Given a database whose stored Settings hold no Connection and was created without a connections.json file
+When the database is opened read-only with a data folder whose connections.json holds a Connection and its slots
+Then Settings returns that Connection and its slots
+And the database bytes and folder have no new files
+```
+
+#### Scenario 71: Stored Settings whose slot names a missing Connection stop the start
+
+```gherkin
+Given a database whose stored Settings hold a slot that names no stored Connection
+When the server starts with a data folder whose connections.json holds a Connection
+Then the start fails with an error naming the missing Connection
+```
+
+#### Scenario 72: A browser snapshot follows the same initial-load rule and rejects a missing slot
+
+```gherkin
+Given shipped Settings that hold a Connection and its slots
+When a browser snapshot with Settings holding that Connection is restored
+Then the snapshot's Settings stay unchanged
+When a browser snapshot has Settings with no Connection and other stored Settings fields
+Then the restored Settings take the shipped Connection and slots while keeping the snapshot's other Settings fields
+When a browser snapshot has a slot that names no Connection and no Connections
+Then the restore fails with an error naming the missing Connection
 ```
 
 #### Scenario 73: Connections files of all data folders join into one list

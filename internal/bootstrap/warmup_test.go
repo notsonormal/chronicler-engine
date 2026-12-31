@@ -115,7 +115,7 @@ func TestWarmUpWarnsAndServesWhenTheSettingsCannotBeRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ExecContext(ctx, "DELETE FROM settings"); err != nil {
+	if _, err := db.ExecContext(ctx, `UPDATE settings SET agents = '{"not":"a list"}'`); err != nil {
 		_ = db.Close()
 		t.Fatal(err)
 	}
