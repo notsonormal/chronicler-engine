@@ -22,7 +22,7 @@ type active struct {
 	exists map[ident.GameID]bool
 }
 
-func (a active) Initial(context.Context) (ident.GameID, bool) { return a.id, a.ok }
+func (a active) Initial(context.Context) (ident.GameID, bool, error) { return a.id, a.ok, nil }
 func (a active) Exists(_ context.Context, id ident.GameID) (bool, error) {
 	if a.exists != nil {
 		return a.exists[id], nil

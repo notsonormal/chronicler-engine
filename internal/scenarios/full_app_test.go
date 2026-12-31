@@ -3,8 +3,11 @@ package scenarios_test
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -25,11 +28,13 @@ type fullApp struct {
 	*harness.App
 	second ident.GameID   // saved, not active
 	preset ident.PresetID // a custom System Prompt preset
+
+	connection ident.ConnectionID // no Agent uses it
 }
 
-func newFullApp(t *testing.T) fullApp {
+func newFullApp(t *testing.T, opts ...harness.Option) fullApp {
 	t.Helper()
-	a := fullApp{App: harness.New(t, harness.WithAssets(assets.Files))}
+	a := fullApp{App: harness.New(t, append([]harness.Option{harness.WithAssets(assets.Files)}, opts...)...)}
 	active, err := a.Games.Create(t.Context(), games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
 	if err != nil {
 		t.Fatal(err)
@@ -56,12 +61,22 @@ func newFullApp(t *testing.T) fullApp {
 			a.preset = p.ID
 		}
 	}
+	cfg, err := a.Settings.Get(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cfg.Connections {
+		if c.Name == "Second" {
+			a.connection = c.ID
+		}
+	}
 	spare := world.CardSheet{Name: "Cara", Description: "A guard."}
 	if err := errors.Join(
 		a.Store.SaveCharacter(t.Context(), world.Character{WorldKey: "spare", ID: "cara", CardSheet: spare}),
 		a.Store.SavePersona(t.Context(), world.Persona{WorldKey: "spare", Key: "dora", CardSheet: spare}),
 		a.Store.SavePersona(t.Context(), world.Persona{Key: "free", CardSheet: spare}),
 		a.Store.UpdateWorld(t.Context(), "spare", func(w *world.World) error {
+			w.Objectives = []world.Objective{{Key: "lake", Name: "Lake", DoneWhen: "The player swims."}}
 			w.Triggers = []world.Trigger{{
 				Key: "omen", CharacterID: "cara",
 				Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 1},
@@ -72,6 +87,12 @@ func newFullApp(t *testing.T) fullApp {
 	); err != nil {
 		t.Fatal(err)
 	}
+	// The export of a Game reads the images of its World.
+	for _, image := range []string{"tower.png", "ann.png", "hall.png"} {
+		if err := os.WriteFile(filepath.Join(a.DataDirs[0], "images", image), testPNGBytes, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	enableRoomChange(t, a.App)
 	a.Model.Queue("narration", mock.Reply{Text: "You look."})
 	a.Run("look")
@@ -80,16 +101,18 @@ func newFullApp(t *testing.T) fullApp {
 	return a
 }
 
-// eachPart gives the HTML of every part of the screen, by the name of the part.
+func (a fullApp) partURI(name string) string {
+	if name == "rewrite-panel" {
+		return fmt.Sprintf("/screen?parts=%s&rewrite_message=%d", name, a.Last().ID)
+	}
+	return "/screen?parts=" + name
+}
+
 func (a fullApp) eachPart() map[string]string {
 	a.T.Helper()
 	parts := map[string]string{}
 	for _, name := range render.KnownParts {
-		query := name
-		if name == "rewrite-panel" {
-			query = fmt.Sprintf("%s&rewrite_message=%d", name, a.Last().ID)
-		}
-		rec := a.Get("/screen?parts=" + query)
+		rec := a.Get(a.partURI(name))
 		if rec.Code != 200 {
 			a.T.Fatalf("part %s = %d %s", name, rec.Code, rec.Body)
 		}
@@ -104,7 +127,10 @@ var (
 	hxRequestRe       = regexp.MustCompile(`hx-(get|post)="([^"]*)"`)
 )
 
-// eachWorldsSelection gives the HTML of the Worlds part for each item that the player can select in it.
+func selectionURI(selection string) string {
+	return "/screen?parts=worlds&worlds_selection=" + url.QueryEscape(selection)
+}
+
 func (a fullApp) eachWorldsSelection() map[string]string {
 	a.T.Helper()
 	views := map[string]string{}
@@ -114,7 +140,7 @@ func (a fullApp) eachWorldsSelection() map[string]string {
 			if _, seen := views[m[1]]; seen {
 				continue
 			}
-			rec := a.Get("/screen?parts=worlds&worlds_selection=" + url.QueryEscape(m[1]))
+			rec := a.Get(selectionURI(m[1]))
 			if rec.Code != 200 {
 				a.T.Fatalf("Worlds selection %s = %d %s", m[1], rec.Code, rec.Body)
 			}
@@ -126,30 +152,33 @@ func (a fullApp) eachWorldsSelection() map[string]string {
 	return views
 }
 
-// eachDialog gives the HTML of every dialog that a control on the screen opens, by its URL.
-func (a fullApp) eachDialog() map[string]string {
+type screenRequest struct{ method, uri string }
+
+func (a fullApp) send(r screenRequest) *httptest.ResponseRecorder {
+	if r.method == http.MethodPost {
+		return a.Post(r.uri, nil)
+	}
+	return a.Get(r.uri)
+}
+
+func (a fullApp) eachDialog() map[screenRequest]string {
 	a.T.Helper()
-	dialogs := map[string]string{}
+	dialogs := map[screenRequest]string{}
 	open := func(html string) {
 		for _, tag := range dialogOpenerTagRe.FindAllString(html, -1) {
-			request := hxRequestRe.FindStringSubmatch(tag)
-			if request == nil {
+			opener := hxRequestRe.FindStringSubmatch(tag)
+			if opener == nil {
 				a.T.Fatalf("the control opens the dialog with no request: %s", tag)
 			}
-			uri := strings.ReplaceAll(request[2], "&amp;", "&")
-			if _, seen := dialogs[uri]; seen {
+			request := screenRequest{strings.ToUpper(opener[1]), strings.ReplaceAll(opener[2], "&amp;", "&")}
+			if _, seen := dialogs[request]; seen {
 				continue
 			}
-			var rec *httptest.ResponseRecorder
-			if request[1] == "post" {
-				rec = a.Post(uri, nil)
-			} else {
-				rec = a.Get(uri)
-			}
+			rec := a.send(request)
 			if rec.Code != 200 {
-				a.T.Fatalf("dialog %s = %d %s", uri, rec.Code, rec.Body)
+				a.T.Fatalf("dialog %v = %d %s", request, rec.Code, rec.Body)
 			}
-			dialogs[uri] = rec.Body.String()
+			dialogs[request] = rec.Body.String()
 		}
 	}
 	for _, html := range a.eachPart() {

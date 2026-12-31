@@ -254,6 +254,9 @@ func TestRapidCutHistoryAndWriterCallsInvariants(t *testing.T) {
 			}
 			return
 		}
+		if len(calls) == 0 {
+			rt.Fatalf("no writer call for the dropped Messages %d to %d", covered, cut.KeptFrom())
+		}
 		nextIdx := covered
 		for _, call := range calls {
 			cRows := call.Rows()
@@ -274,6 +277,15 @@ func TestRapidCutHistoryAndWriterCallsInvariants(t *testing.T) {
 		}
 		if nextIdx > cut.KeptFrom() {
 			rt.Fatalf("writer calls advanced to %d past keptFrom %d", nextIdx, cut.KeptFrom())
+		}
+		if nextIdx < cut.KeptFrom() {
+			taken := 0
+			for _, n := range tokens[covered : nextIdx+1] {
+				taken += n
+			}
+			if taken <= space {
+				rt.Fatalf("writer calls stopped at %d of %d with room for one more Message in %d tokens", nextIdx, cut.KeptFrom(), space)
+			}
 		}
 	})
 }

@@ -16,10 +16,21 @@ import (
 func (e *Engine) initialGame(ctx context.Context) (jobspec.GameID, bool, *jobspec.Reply) {
 	id, ok, err := e.store.Initial(ctx)
 	if err != nil {
-		rep := e.refuse(500, jobspec.ReasonFailed, missingLine(jobspec.RecordGame, errText(err)).Line)
+		rep := e.unreadGame(err)
 		return 0, false, &rep
 	}
 	return id, ok, nil
+}
+
+func (e *Engine) unreadGame(err error) jobspec.Reply {
+	return e.refuse(500, jobspec.ReasonFailed, e.unreadLine(err).Line)
+}
+
+// unreadLine logs the cause, because not every answer that needs the Game shows its failure line.
+func (e *Engine) unreadLine(err error, fields ...any) *jobspec.FailureLine {
+	line := missingFrom(err, jobspec.RecordGame)
+	e.log.Error("the Game could not be read", append(fields, "error", line.Raw)...)
+	return line
 }
 
 func (e *Engine) begin(ctx context.Context, ref jobspec.GameRef, r jobspec.Request) (*gameState, *jobspec.Reply) {
@@ -42,7 +53,7 @@ func (e *Engine) begin(ctx context.Context, ref jobspec.GameRef, r jobspec.Reque
 	case jobspec.NamesGame:
 		ok, err := e.store.Exists(ctx, ref.Game)
 		if err != nil {
-			rep := e.refuse(500, jobspec.ReasonFailed, missingLine(jobspec.RecordGame, errText(err)).Line)
+			rep := e.unreadGame(err)
 			return nil, &rep
 		}
 		if !ok {
@@ -753,19 +764,19 @@ func (e *Engine) closedRefusal(r jobspec.Request) jobspec.Reply {
 }
 
 func (e *Engine) accept500(ctx context.Context, g *gameState, line *jobspec.FailureLine) jobspec.Reply {
-	if err := e.update(ctx, g, func(tx jobspec.Tx) error { return tx.SetFailure(ctx, g.id, line) }); err == nil {
+	if e.saveFailure(ctx, g, "", line) {
 		e.report(jobspec.ActAccept500, gameF(g))
 	}
 	return e.refuse(500, jobspec.ReasonFailed, line.Line)
 }
 
 func (e *Engine) useFails(ctx context.Context, g *gameState, line *jobspec.FailureLine) jobspec.Reply {
-	_ = e.update(ctx, g, func(tx jobspec.Tx) error { return tx.SetFailure(ctx, g.id, line) })
+	e.saveFailure(ctx, g, "", line)
 	e.report(jobspec.ActUseAcceptFails, observe.Fields{jobspec.FieldGame: g.id.String(), jobspec.FieldKind: string(line.Kind)})
 	return e.refuse(500, jobspec.ReasonFailed, line.Line)
 }
 
-func (e *Engine) stopFails(g *gameState, why string) jobspec.Reply {
+func (e *Engine) stopFails(g *gameState, err error) jobspec.Reply {
 	e.report(jobspec.ActStopFails, gameF(g))
-	return e.refuse(500, jobspec.ReasonFailed, jobspec.StopNotDone, why)
+	return e.refuse(500, jobspec.ReasonFailed, jobspec.StopNotDone, errText(err))
 }

@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -468,6 +469,7 @@ func TestDeletingACharacterWorksWithActiveGamesLeavesRefsIntactAndBlocksKeyReuse
 		t.Fatal(err)
 	}
 
+	seeded := storedWorld(t, a, "redmist_estate").Triggers
 	before := baseRevision(t, a)
 	rec := a.Post("/worlds/redmist_estate/characters/gabriella/delete", url.Values{"name": {"Gabriella"}})
 	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
@@ -482,7 +484,7 @@ func TestDeletingACharacterWorksWithActiveGamesLeavesRefsIntactAndBlocksKeyReuse
 		t.Fatalf("active game missing after delete: %v", err)
 	}
 	storedW := storedWorld(t, a, "redmist_estate")
-	if len(storedW.Triggers) != 2 {
+	if len(seeded) != 2 || !reflect.DeepEqual(storedW.Triggers, seeded) {
 		t.Fatalf("triggers changed after delete: %+v", storedW.Triggers)
 	}
 	carla := requireChar(t, a, "redmist_estate", "carla")

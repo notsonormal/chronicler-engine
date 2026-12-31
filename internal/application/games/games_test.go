@@ -41,7 +41,7 @@ func TestCreateMakesTheOpeningGameActiveAndBumps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if active, ok := svc.Initial(ctx); !ok || active != id {
+	if active, ok, _ := svc.Initial(ctx); !ok || active != id {
 		t.Fatalf("initial %d %v", active, ok)
 	}
 	if b.n.Load() < 1 {
@@ -93,7 +93,7 @@ func TestACreateThatCannotBeUsedMakesNoGame(t *testing.T) {
 	if ids, _ := store.ListAllGameIDs(ctx); len(ids) != 0 || b.n.Load() != 0 {
 		t.Fatalf("games %v, bumps %d", ids, b.n.Load())
 	}
-	if _, ok := svc.Initial(ctx); ok {
+	if _, ok, _ := svc.Initial(ctx); ok {
 		t.Fatal("a refused create made a Game active")
 	}
 }

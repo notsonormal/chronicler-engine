@@ -64,12 +64,8 @@ func (s *Service) ExpandUser(ctx context.Context, id ident.GameID, text string) 
 	return preset.ReplaceUserPlaceholder(text, p.Name), nil
 }
 
-func (s *Service) Initial(ctx context.Context) (ident.GameID, bool) {
-	id, ok, err := ports.InitialGame(ctx, s.store)
-	if err != nil {
-		return 0, false
-	}
-	return id, ok
+func (s *Service) Initial(ctx context.Context) (ident.GameID, bool, error) {
+	return ports.InitialGame(ctx, s.store)
 }
 
 func (s *Service) Exists(ctx context.Context, id ident.GameID) (bool, error) {

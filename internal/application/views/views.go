@@ -133,19 +133,19 @@ type Header struct {
 	Line string
 }
 
-// Returns a fallback line instead of failing so the rest of the screen still loads.
-func (r *Reader) Header(ctx context.Context, game *ident.GameID, missing bool) Header {
+// Header gives a fallback line beside the error of a failed read, so the rest of the screen still loads.
+func (r *Reader) Header(ctx context.Context, game *ident.GameID, missing bool) (Header, error) {
 	if game == nil {
 		if missing {
-			return Header{Line: missingGameLine}
+			return Header{Line: missingGameLine}, nil
 		}
-		return Header{Line: noActiveGame}
+		return Header{Line: noActiveGame}, nil
 	}
 	g, err := r.store.Game(ctx, *game)
 	if err != nil {
-		return Header{Line: unreadableGame}
+		return Header{Line: unreadableGame}, err
 	}
-	return Header{Line: g.DisplayName}
+	return Header{Line: g.DisplayName}, nil
 }
 
 type LastControls struct {

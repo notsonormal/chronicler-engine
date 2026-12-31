@@ -43,16 +43,19 @@ func NewTestService(settingsSvc *Service, models calls.Models, env calls.Env) *T
 	}
 }
 
-func (ts *TestService) TestSaved(ctx context.Context, id ident.ConnectionID) (TestResult, error) {
+// TestSaved gives the name of the Connection as well, also when the test fails. The name is empty
+// when the Connection could not be read.
+func (ts *TestService) TestSaved(ctx context.Context, id ident.ConnectionID) (name string, res TestResult, err error) {
 	cfg, err := ts.settings.Get(ctx)
 	if err != nil {
-		return TestResult{}, err
+		return "", TestResult{}, err
 	}
 	conn, ok := cfg.Connection(id)
 	if !ok {
-		return TestResult{}, fmt.Errorf("%w: Connection not found", errtext.ErrNotFound)
+		return "", TestResult{}, fmt.Errorf("%w: Connection not found", errtext.ErrNotFound)
 	}
-	return ts.TestConnection(ctx, conn)
+	res, err = ts.TestConnection(ctx, conn)
+	return conn.Name, res, err
 }
 
 func (ts *TestService) TestInput(ctx context.Context, input ConnectionInput) (TestResult, error) {
