@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -627,5 +628,75 @@ func TestEditingTriggerPreservesObjectiveAfterRegionAndLoads(t *testing.T) {
 	gotRoom := storedWorld(t, a, "keep").Triggers[0]
 	if gotRoom.RoomID != "hall" || gotRoom.RegionID != "" || gotRoom.Objective != "arrive" || gotRoom.After == nil || *gotRoom.After != 2 {
 		t.Fatalf("Room edit did not replace RegionID cleanly: %+v", gotRoom)
+	}
+}
+
+// [docs/specs/triggers.md] SCENARIO: 19
+func TestMoveTriggerSortsOnlyAmongTheTriggersOfItsObjective(t *testing.T) {
+	t.Parallel()
+	trigger := func(key, objective string) world.Trigger {
+		return world.Trigger{
+			Key: ident.TriggerKey(key), Objective: ident.ObjectiveKey(objective),
+			Narration: &world.TriggerNarration{Name: key, Direction: "Something happens."},
+		}
+	}
+	a := appWithTriggerWorld(t, []world.Trigger{
+		trigger("arrive_first", "arrive"), trigger("free_first", ""), trigger("arrive_second", "arrive"), trigger("free_second", ""),
+	}, false)
+	order := func() (keys []ident.TriggerKey) {
+		for _, tr := range storedWorld(t, a, "keep").Triggers {
+			keys = append(keys, tr.Key)
+		}
+		return keys
+	}
+
+	screen := a.Get("/screen?parts=worlds&worlds_selection=world:keep:triggers").Body.String()
+	for key, disabled := range map[string]string{
+		"arrive_first": "up", "free_first": "up", "arrive_second": "down", "free_second": "down",
+	} {
+		_, row, found := strings.Cut(screen, "world-trigger-row-keep-"+key)
+		row, _, _ = strings.Cut(row, "world-trigger-row-keep-")
+		if !found || !strings.Contains(row, `title="Move `+disabled+`" disabled`) {
+			t.Errorf("Move %s on %s is not disabled: %s", disabled, key, row)
+		}
+	}
+
+	rec := a.Post("/worlds/keep/triggers/arrive_second/move", url.Values{"direction": {"up"}})
+	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
+		t.Fatalf("move = %d %q, want empty 200", rec.Code, rec.Body)
+	}
+	want := []ident.TriggerKey{"arrive_second", "free_first", "arrive_first", "free_second"}
+	if got := order(); !slices.Equal(got, want) {
+		t.Fatalf("order = %v, want %v", got, want)
+	}
+	rec = a.Post("/worlds/keep/triggers/free_first/move", url.Values{"direction": {"up"}})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("move past the end = %d %q, want 400", rec.Code, rec.Body)
+	}
+	if got := order(); !slices.Equal(got, want) {
+		t.Fatalf("order after the refusal = %v, want %v", got, want)
+	}
+}
+
+// [docs/specs/triggers.md] SCENARIO: 20
+func TestAfterCountWithoutAnObjectiveCountsTheNarrationsOfTheGame(t *testing.T) {
+	t.Parallel()
+	a := appWithTriggerWorld(t, []world.Trigger{{
+		Key: "later", After: new(3), Narration: &world.TriggerNarration{Name: "Later", Direction: "The bell rings."},
+	}}, true, harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds[0].Objectives = nil
+		for i := range s.Worlds[0].Scenarios {
+			s.Worlds[0].Scenarios[i].Objectives = nil
+		}
+	}))
+
+	a.Run("wait")
+	a.Run("wait more")
+	if headers := eventHeadersOf(a.Rows()); len(headers) != 0 {
+		t.Fatalf("event headers before the third Narration = %v", headers)
+	}
+	a.Run("wait again")
+	if headers := eventHeadersOf(a.Rows()); !slices.Equal(headers, []string{"Later"}) {
+		t.Fatalf("event headers = %v, want Later", headers)
 	}
 }

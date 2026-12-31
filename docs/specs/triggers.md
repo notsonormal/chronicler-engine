@@ -272,3 +272,30 @@ Then POST /events/trigger answers 400 ("The event was not started: The last Mess
 When the narrator call for a manual Event fails
 Then the Game keeps its prior state and GET /screen?parts=ready-events still renders the button
 ```
+
+#### Scenario 19: Moving a Trigger sorts it only among the Triggers of its Objective, or among those without one
+
+```gherkin
+Given a World with the Triggers "arrive_first", "free_first", "arrive_second", and "free_second", where the "arrive" ones name the Objective "arrive"
+When the client requests GET /screen?parts=worlds&worlds_selection=world:{key}:triggers
+Then the Move up control is disabled on "arrive_first" and on "free_first"
+And the Move down control is disabled on "arrive_second" and on "free_second"
+When the client POST /worlds/{key}/triggers/arrive_second/move with direction "up"
+Then the response is a 200 with an empty body
+And "arrive_second" and "arrive_first" have changed places
+And "free_first" and "free_second" keep theirs
+When the client POST /worlds/{key}/triggers/free_first/move with direction "up"
+Then the response is a 400 and the order stays
+```
+
+#### Scenario 20: An `after` count without an Objective counts the Narrations of the Game
+
+```gherkin
+Given a Game in a World without Objectives, with a Trigger that has "after" 3 and no Objective
+When the client POST /action twice
+And the Game is no longer busy
+Then the story log holds no event Narration
+When the client POST /action
+And the Game is no longer busy
+Then the story log holds an event Narration from that Trigger
+```
