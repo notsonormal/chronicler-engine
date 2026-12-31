@@ -1,6 +1,3 @@
-// Tab state is client-only, so the active tab and the Settings sub-tab are
-// remembered for a reload of the page. The Settings sub-tab is also what a load of
-// the Settings part restores: the part is empty while the tab is closed.
 const ACTIVE_TAB_KEY = "chronicle.activeTab";
 const SETTINGS_SUBTAB_KEY = "chronicle.settingsSubtab";
 const WORLDS_OPEN_NODES_KEY = "chronicle.worldsOpenNodes";
@@ -26,7 +23,6 @@ function rememberSettingsSubtab(subtab) {
   try {
     sessionStorage.setItem(SETTINGS_SUBTAB_KEY, subtab.getAttribute("aria-controls"));
   } catch (e) {
-    // Without storage the sub-tab lasts until the Settings tab closes.
   }
 }
 
@@ -40,8 +36,6 @@ function selectSettingsSubtab(panel, subtab) {
   });
 }
 
-// A fresh render of the Settings part shows the first sub-tab. The sub-tab the
-// player chose comes back in the same task as the morph, so it never shows.
 document.addEventListener("screen:loaded", function (evt) {
   if (!evt.detail.parts.includes("settings")) return;
   let saved = null;
@@ -73,7 +67,6 @@ function writeWorldsOpenNodes(map) {
   try {
     sessionStorage.setItem(WORLDS_OPEN_NODES_KEY, JSON.stringify(map));
   } catch (e) {
-    // Without storage the open nodes last until the Worlds tab closes.
   }
 }
 
@@ -91,8 +84,7 @@ document.addEventListener(
   true,
 );
 
-// The selection that the last load of the Worlds part showed. The first load only
-// records it, so a node that the person folded stays folded across a reload.
+// Skip the first load so nodes folded before a reload are not re-opened.
 let shownWorldsSelection = null;
 
 function revealWorldsSelection(panel, saved) {
@@ -130,7 +122,6 @@ function rememberActiveTab(tab) {
   try {
     sessionStorage.setItem(ACTIVE_TAB_KEY, tab);
   } catch (e) {
-    // Without storage the active tab lasts for the page only.
   }
 }
 
@@ -141,7 +132,22 @@ function openTab(tab) {
   rememberActiveTab(tab);
 }
 
-// A create, a switch and a reset make a Game active, and play happens on the Game tab.
+function openSettingsSubtab(target) {
+  try {
+    sessionStorage.setItem(SETTINGS_SUBTAB_KEY, target);
+  } catch (e) {
+  }
+  openTab("settings");
+  const panel = document.querySelector('[data-part="settings"]');
+  if (!panel) return;
+  const subtab = Array.from(panel.querySelectorAll(".settings-subtab")).find(
+    (b) => b.getAttribute("aria-controls") === target,
+  );
+  if (subtab && subtab.getAttribute("aria-selected") !== "true") {
+    selectSettingsSubtab(panel, subtab);
+  }
+}
+
 document.body.addEventListener("htmx:afterRequest", function (evt) {
   const element = evt.detail && evt.detail.elt;
   if (!element || !element.closest || !element.closest("[data-shows-game-tab]")) return;
@@ -197,8 +203,6 @@ document.addEventListener("DOMContentLoaded", function () {
     btn.addEventListener("click", () => openTab(btn.dataset.tab));
   });
 
-  // The selected sub-tab is view state in `aria-selected` (buttons) and `hidden`
-  // (panels). Both are in `data-keep`, so a load of the Settings panel keeps them.
   document.addEventListener("click", (event) => {
     const subtab = event.target.closest(".settings-subtab");
     if (!subtab) return;

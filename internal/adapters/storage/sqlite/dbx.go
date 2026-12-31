@@ -27,11 +27,12 @@ type database struct {
 	clock         func() time.Time
 	onCommit      func()
 	onStoryCommit func()
+	sealer        SecretSealer
+	skipAPIKeys   bool
 }
 
 func (d *database) now() time.Time { return d.clock().UTC() }
 
-// run reports whether the committed transaction changed a row, by SQLite's own count.
 func (d *database) run(ctx context.Context, fn func(queryer) error) (bool, error) {
 	if d.w == nil {
 		return false, errors.New("database is opened read-only")
@@ -80,7 +81,6 @@ func (d *database) notify(changed, storyChanged bool) {
 	}
 }
 
-// onCommit runs after a commit that changed a row.
 func (d *database) write(ctx context.Context, fn func(queryer) error) error {
 	changed, err := d.run(ctx, fn)
 	if err != nil {

@@ -24,6 +24,7 @@ import (
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
 	apptextcheck "github.com/notsonormal/chronicler-engine/internal/application/textcheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 )
 
 type systemClock struct{}
@@ -46,6 +47,8 @@ type Deps struct {
 	DataDirs           []string
 	StorePrompts       *bool
 	BrowserStorageMode bool
+	Demo               settings.DemoPolicy
+	DemoAPIKey         string
 	Renderer           *render.Renderer
 }
 
@@ -98,8 +101,21 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		obs = observe.Nop{}
 	}
 	forceStopStoringPrompts := deps.StorePrompts != nil && !*deps.StorePrompts
+	var demoKey calls.DemoKey
+	if deps.Demo.Enabled {
+		// Visitor Connections in demo mode must never inherit server environment variables.
+		env = func(string) string { return "" }
+		forceStopStoringPrompts = true
+		deps.TextChecker = nil
+		demoAPIKey := deps.DemoAPIKey
+		demoKey = calls.DemoKey{
+			Policy: deps.Demo,
+			APIKey: func() string { return demoAPIKey },
+		}
+	}
 	steps := jobsteps.New(store, deps.Models, clock, env, log).
-		WithForceStopStoringPrompts(forceStopStoringPrompts)
+		WithForceStopStoringPrompts(forceStopStoringPrompts).
+		WithDemo(demoKey)
 	jobModel := steps.Model()
 	if deps.WrapJobModel != nil {
 		jobModel = deps.WrapJobModel(jobModel)
@@ -126,8 +142,10 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		engine.SetGameLifeObserver(deps.GameLifeObserver)
 	}
 	settingsService := appsettings.New(store, env).
-		WithForceStopStoringPrompts(forceStopStoringPrompts)
-	connTestService := appsettings.NewTestService(settingsService, deps.Models, env)
+		WithForceStopStoringPrompts(forceStopStoringPrompts).
+		WithDemo(demoKey)
+	connTestService := appsettings.NewTestService(settingsService, deps.Models, env).
+		WithDemo(demoKey)
 	presetService := presets.New(store)
 	worldCatalogue := catalogue.NewWorlds(store).WithWorldFiles(
 		datafiles.WorldFileCodec{},
@@ -142,6 +160,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	reader := views.NewReader(store, worldCatalogue, engine).
 		WithNextPrompt(steps).
 		WithEnv(env).
+		WithDemo(demoKey).
 		WithHistorySpace(steps).
 		WithForceStopStoringPrompts(forceStopStoringPrompts).
 		WithBrowserStorageMode(deps.BrowserStorageMode)
@@ -152,6 +171,16 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		if err != nil {
 			engine.Close()
 			return nil, err
+		}
+	}
+	var demoMeta *server.DemoMeta
+	if deps.Demo.Enabled {
+		demoMeta = &server.DemoMeta{
+			Enabled:          true,
+			ProviderLabel:    deps.Demo.ProviderLabel,
+			TermsURL:         deps.Demo.TermsURL,
+			PrivacyURL:       deps.Demo.PrivacyURL,
+			LockedConnection: string(deps.Demo.LockedConnection.ID),
 		}
 	}
 	handler := server.New(server.Deps{
@@ -174,6 +203,8 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		DataDirs:           deps.DataDirs,
 		ResolveStaticImage: datafiles.ResolveStaticImage,
 		BrowserStorageMode: deps.BrowserStorageMode,
+		DemoMode:           deps.Demo.Enabled,
+		DemoMeta:           demoMeta,
 		Log:                log,
 	})
 	return &App{

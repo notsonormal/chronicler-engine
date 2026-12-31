@@ -16,7 +16,44 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-func putSettings(ctx context.Context, q queryer, s settings.Settings) error {
+const sealedAPIKeyPrefix = "enc:v1:"
+
+func sealAPIKey(apiKey string, sealer SecretSealer) (string, error) {
+	if apiKey == "" || sealer == nil {
+		return apiKey, nil
+	}
+	return sealer.SealString(apiKey)
+}
+
+func unsealAPIKey(connName, apiKey string, sealer SecretSealer, skipAPIKeys bool) (string, error) {
+	if skipAPIKeys {
+		return "", nil
+	}
+	if !strings.HasPrefix(apiKey, sealedAPIKeyPrefix) {
+		return apiKey, nil
+	}
+	if sealer == nil {
+		return "", fmt.Errorf("connection %q has an encrypted API key, but no encryption key is configured", connName)
+	}
+	plain, err := sealer.OpenString(apiKey)
+	if err != nil {
+		return "", fmt.Errorf("connection %q API key could not be decrypted with the configured encryption key", connName)
+	}
+	return plain, nil
+}
+
+func verifyStoredAPIKeys(ctx context.Context, q queryer, sealer SecretSealer) error {
+	return eachRow(ctx, q, "SELECT name, api_key FROM connections ORDER BY position", nil, func(r *sql.Rows) error {
+		var name, apiKey string
+		if err := r.Scan(&name, &apiKey); err != nil {
+			return err
+		}
+		_, err := unsealAPIKey(name, apiKey, sealer, false)
+		return err
+	})
+}
+
+func putSettings(ctx context.Context, q queryer, s settings.Settings, sealer SecretSealer) error {
 	words, err := encodeJSON(nonNilStrings(s.TextCheck.IgnoredWords))
 	if err != nil {
 		return err
@@ -40,6 +77,10 @@ ON CONFLICT(id) DO UPDATE SET slot_narration=excluded.slot_narration, slot_quant
 	}
 	for i, cn := range s.Connections {
 		name := strings.TrimSpace(cn.Name)
+		apiKey, err := sealAPIKey(cn.APIKey, sealer)
+		if err != nil {
+			return err
+		}
 		order, err := encodeJSON(nonNilStrings(cn.ProviderOrder))
 		if err != nil {
 			return err
@@ -47,7 +88,7 @@ ON CONFLICT(id) DO UPDATE SET slot_narration=excluded.slot_narration, slot_quant
 		_, err = q.ExecContext(ctx, `INSERT INTO connections(id,position,name,name_key,provider,model,api_key,base_url,single_user_message,
 max_context_tokens,max_history_tokens,max_output_tokens,call_timeout_secs,reasoning_effort,provider_order,pin_provider_order)
 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			cn.ID, i, name, strings.ToLower(name), cn.Provider, cn.Model, cn.APIKey, cn.BaseURL, boolInt(cn.SingleUserMessage),
+			cn.ID, i, name, strings.ToLower(name), cn.Provider, cn.Model, apiKey, cn.BaseURL, boolInt(cn.SingleUserMessage),
 			cn.MaxContextTokens, cn.MaxHistoryTokens, cn.MaxOutputTokens, cn.CallTimeoutSecs, cn.ReasoningEffort,
 			order, boolInt(cn.PinProviderOrder))
 		if err != nil {
@@ -66,7 +107,7 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 	return nil
 }
 
-func loadSettings(ctx context.Context, q queryer) (settings.Settings, error) {
+func loadSettings(ctx context.Context, q queryer, sealer SecretSealer, skipAPIKeys bool) (settings.Settings, error) {
 	fail := func(err error) (settings.Settings, error) {
 		return settings.Settings{}, &ports.ReadError{Record: failure.RecordSettings, Err: err}
 	}
@@ -103,6 +144,10 @@ max_output_tokens,call_timeout_secs,reasoning_effort,provider_order,pin_provider
 				&orderRaw, &cn.PinProviderOrder); err != nil {
 				return err
 			}
+			var err error
+			if cn.APIKey, err = unsealAPIKey(cn.Name, cn.APIKey, sealer, skipAPIKeys); err != nil {
+				return err
+			}
 			var order []string
 			if err := decodeJSON(orderRaw, &order); err != nil {
 				return err
@@ -132,7 +177,9 @@ max_output_tokens,call_timeout_secs,reasoning_effort,provider_order,pin_provider
 }
 
 func (c *catalogStore) Settings(ctx context.Context) (settings.Settings, error) {
-	return view(ctx, c.db, func(q queryer) (settings.Settings, error) { return loadSettings(ctx, q) })
+	return view(ctx, c.db, func(q queryer) (settings.Settings, error) {
+		return loadSettings(ctx, q, c.db.sealer, c.db.skipAPIKeys)
+	})
 }
 
 func (c *catalogStore) SaveSettings(ctx context.Context, s settings.Settings) error {
@@ -145,13 +192,13 @@ func (c *catalogStore) SaveSettings(ctx context.Context, s settings.Settings) er
 				return err
 			}
 		}
-		return putSettings(ctx, q, s)
+		return putSettings(ctx, q, s, c.db.sealer)
 	})
 }
 
 func (c *catalogStore) DeleteConnection(ctx context.Context, id ident.ConnectionID) error {
 	return c.db.write(ctx, func(q queryer) error {
-		s, err := loadSettings(ctx, q)
+		s, err := loadSettings(ctx, q, c.db.sealer, c.db.skipAPIKeys)
 		if err != nil {
 			return err
 		}

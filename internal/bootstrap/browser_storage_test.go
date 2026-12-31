@@ -24,14 +24,15 @@ import (
 )
 
 type browserStorageManifest struct {
-	SchemaVersion int               `json:"schema_version"`
-	Server        string            `json:"server"`
-	Revision      uint32            `json:"revision"`
-	Generation    uint64            `json:"generation"`
-	Fresh         bool              `json:"fresh"`
-	StateHash     string            `json:"state_hash"`
-	Games         map[string]string `json:"games"`
-	Images        []string          `json:"images"`
+	SchemaVersion   int               `json:"schema_version"`
+	Server          string            `json:"server"`
+	Revision        uint32            `json:"revision"`
+	Generation      uint64            `json:"generation"`
+	Fresh           bool              `json:"fresh"`
+	StateHash       string            `json:"state_hash"`
+	Games           map[string]string `json:"games"`
+	Images          []string          `json:"images"`
+	ImageWireHashes map[string]string `json:"image_wire_hashes"`
 }
 
 type fetchedBrowserStorage struct {
@@ -133,8 +134,15 @@ func fetchFullBrowserStorage(t *testing.T, c *http.Client, base string) fetchedB
 		if is != http.StatusOK {
 			t.Fatalf("GET /browser-storage/image?hash=%s = %d", hash, is)
 		}
-		if got := ihdr.Get("X-Browser-Storage-Hash"); got != hash {
-			t.Fatalf("image %s X-Browser-Storage-Hash = %q, want %q", hash, got, hash)
+		wantWireHash := m.ImageWireHashes[hash]
+		if wantWireHash == "" {
+			t.Fatalf("manifest missing image_wire_hashes entry for %s", hash)
+		}
+		if got := ihdr.Get("X-Browser-Storage-Hash"); got != wantWireHash {
+			t.Fatalf("image %s X-Browser-Storage-Hash = %q, want %q", hash, got, wantWireHash)
+		}
+		if sha256Hex(iBytes) != wantWireHash {
+			t.Fatalf("image %s SHA-256 mismatch", hash)
 		}
 		images[hash] = iBytes
 	}

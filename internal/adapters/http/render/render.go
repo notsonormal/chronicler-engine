@@ -235,10 +235,11 @@ func (r *Renderer) OptionsDock(v views.OptionsDock) (string, error) {
 }
 
 type statusData struct {
-	Kind  string
-	Label string
-	Line  string
-	Raw   string
+	Kind                string
+	Label               string
+	Line                string
+	Raw                 string
+	DemoBudgetExhausted bool
 }
 
 func (r *Renderer) Status(v views.Status) (string, error) {
@@ -248,7 +249,12 @@ func (r *Renderer) Status(v views.Status) (string, error) {
 	case views.Autoplay:
 		return r.run("status-display", statusData{Kind: "autoplay", Label: v.Label})
 	case views.Failed:
-		return r.run("status-display", statusData{Kind: "failed", Line: v.Failure.Line, Raw: v.Failure.Raw})
+		return r.run("status-display", statusData{
+			Kind:                "failed",
+			Line:                v.Failure.Line,
+			Raw:                 v.Failure.Raw,
+			DemoBudgetExhausted: v.DemoBudgetExhausted,
+		})
 	case views.Idle:
 	}
 	return r.run("status-display", statusData{Kind: "idle"})

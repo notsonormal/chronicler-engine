@@ -527,15 +527,18 @@ async function readRestorePayload(db, meta) {
   };
 }
 
-async function existingImageSet(db, hashes) {
+async function existingImageSet(db, hashes, wantedWireHashes) {
   const present = new Set();
   if (!hashes || hashes.length === 0) return present;
   const tx = db.transaction(["images"], "readonly");
   const store = tx.objectStore("images");
   await Promise.all(
     hashes.map(function (hash) {
-      return idbRequest(store.getKey(hash)).then(function (found) {
-        if (found !== undefined) present.add(hash);
+      return idbRequest(store.get(hash)).then(function (rec) {
+        if (!rec || !rec.payload) return;
+        const wantWire = wantedWireHashes && wantedWireHashes[hash];
+        if (wantWire && rec.wireHash !== wantWire) return;
+        present.add(hash);
       });
     }),
   );
@@ -582,11 +585,12 @@ async function syncFromManifest(send, db, manifest, currentMeta, options) {
 
   const wantedGames = manifest.games || {};
   const wantedImages = Array.isArray(manifest.images) ? manifest.images : [];
+  const wantedWireImages = manifest.image_wire_hashes || {};
   const needState = force || !currentMeta || currentMeta.stateHash !== manifest.state_hash;
   const changedGames = Object.entries(wantedGames).filter(function ([id, hash]) {
     return force || !currentMeta || !currentMeta.games || currentMeta.games[id] !== hash;
   });
-  const haveImages = await existingImageSet(db, wantedImages);
+  const haveImages = await existingImageSet(db, wantedImages, wantedWireImages);
   const missingImages = wantedImages.filter(function (hash) {
     return !haveImages.has(hash);
   });
@@ -621,7 +625,11 @@ async function syncFromManifest(send, db, manifest, currentMeta, options) {
       "/browser-storage/image?hash=" + encodeURIComponent(hash),
       null,
     );
-    fetchedImages.push({ hash: hash, payload: part.bytes });
+    fetchedImages.push({
+      hash: hash,
+      wireHash: wantedWireImages[hash] || part.hash,
+      payload: part.bytes,
+    });
   }
 
   let committed = false;
@@ -656,6 +664,7 @@ async function syncFromManifest(send, db, manifest, currentMeta, options) {
     for (const img of fetchedImages) {
       imagesStore.put({
         hash: img.hash,
+        wireHash: img.wireHash,
         payload: img.payload,
       });
     }

@@ -18,6 +18,7 @@ type StaticDeps struct {
 	DataDirs           []string
 	ResolveStaticImage StaticImageResolver
 	BrowserStorage     http.Handler
+	DemoMode           bool
 	Log                *slog.Logger
 }
 
@@ -72,7 +73,7 @@ func NewStaticMiddleware(deps StaticDeps, next http.Handler) http.Handler {
 		}
 	})
 
-	appRoutes := newAppRouteMatcher(Routes())
+	appRoutes := newAppRouteMatcher(Routes(deps.DemoMode))
 	browserStorageRoutes := newBrowserStorageRouteMatcher(browserstorage.Routes())
 	handleStatic := s.observeRequests(httpkit.RefuseCrossSite(staticHandler))
 	var handleBrowserStorage http.Handler

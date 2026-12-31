@@ -21,7 +21,6 @@ type catalogStore struct {
 	presets  map[ident.PresetID]preset.Preset
 }
 
-// The stored copies of shipped data are never mutated afterwards.
 func newCatalogStore(db *database, shipped ports.Shipped) *catalogStore {
 	c := &catalogStore{
 		db:       db,
@@ -53,7 +52,7 @@ func newCatalogStore(db *database, shipped ports.Shipped) *catalogStore {
 }
 
 func (c *catalogStore) seed(ctx context.Context, s settings.Settings) error {
-	return c.db.writeSilent(ctx, func(q queryer) error { return putSettings(ctx, q, s) })
+	return c.db.writeSilent(ctx, func(q queryer) error { return putSettings(ctx, q, s, c.db.sealer) })
 }
 
 func wrapRead(rec failure.Record, err error) error {

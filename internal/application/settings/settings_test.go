@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -248,7 +249,7 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 	}
 	svc := appsettings.New(store, env)
 
-	warnings := appsettings.MissingAPIKeys(initial, env)
+	warnings := appsettings.MissingAPIKeys(initial, env, calls.DemoKey{})
 	if len(warnings) != 1 || warnings[0].ConnectionID != "go" || !strings.Contains(warnings[0].Message, "Keyless Go") {
 		t.Fatalf("warnings = %+v", warnings)
 	}
@@ -459,5 +460,54 @@ func TestForcedStopStoringPromptsRefusesEnablingStorageAndAllowsPurge(t *testing
 	purged, err := svc.PurgeStoredPrompts(ctx)
 	if err != nil || purged != 1 {
 		t.Fatalf("PurgeStoredPrompts = (%d, %v), want (1, nil)", purged, err)
+	}
+}
+
+func TestConnectionTestRedactsLockedDemoAPIKeyOnNonLimitErrors(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	const demoSecret = "sk-demo-secret-echoed-by-upstream"
+	demo := calls.DemoKey{
+		Policy: settings.DemoPolicy{
+			Enabled: true,
+			LockedConnection: settings.Connection{
+				ID: "demo", Name: "Demo", Provider: settings.ProviderOpenRouter, Model: "m",
+			},
+			ProviderLabel: "OpenRouter",
+			TermsURL:      "https://openrouter.ai/terms",
+			PrivacyURL:    "https://openrouter.ai/privacy",
+		},
+		APIKey: func() string { return demoSecret },
+	}
+	store := openTestStore(t, settings.Settings{
+		Connections: []settings.Connection{demo.Policy.LockedConnection},
+		Slots:       settings.ConnectionSlots{Narration: "demo", Quantifier: "demo"},
+	})
+	svc := appsettings.New(store, nil)
+
+	httpTester := appsettings.NewTestService(svc, func(settings.Connection) (ports.Model, error) {
+		return modelFunc(func(context.Context, ports.ModelRequest) (ports.ModelReply, error) {
+			return ports.ModelReply{}, &ports.ModelError{
+				Kind:        ports.ErrHTTP,
+				Status:      500,
+				Detail:      "upstream echoed Authorization: Bearer " + demoSecret,
+				RawRequest:  demoSecret,
+				RawResponse: demoSecret,
+			}
+		}), nil
+	}, nil).WithDemo(demo)
+
+	_, _, err := httpTester.TestSaved(ctx, "demo")
+	if err == nil {
+		t.Fatal("expected error from HTTP 500")
+	}
+	if strings.Contains(err.Error(), demoSecret) {
+		t.Fatalf("locked demo error leaked API key: %v", err)
+	}
+	if !strings.Contains(err.Error(), "[REDACTED]") {
+		t.Fatalf("expected [REDACTED] in error detail, got %v", err)
+	}
+	if safe := calls.SafeError(err); safe != "LLM API returned HTTP 500" {
+		t.Fatalf("SafeError = %q, want %q", safe, "LLM API returned HTTP 500")
 	}
 }

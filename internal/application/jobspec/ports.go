@@ -278,15 +278,15 @@ type Tx interface {
 type Store interface {
 	Reader
 	Update(ctx context.Context, id GameID, fn func(Tx) error) error
-	// Returns *InvalidError when the choice violates Game rules.
+	// Returns *InvalidError.
 	SetRoom(ctx context.Context, id GameID, choice rules.RoomChoice) error
 	// Returns *InvalidError if the Game is missing or a preset is disallowed.
 	SaveSettings(ctx context.Context, id GameID, displayName string, chosen story.GameSettings) error
-	// Returns *InvalidError or *ConflictError on validation/concurrent-edit conflict.
+	// Returns *InvalidError or *ConflictError.
 	SavePlayerChanges(ctx context.Context, id GameID, edit PlayerCardEdit) (bool, error)
-	// Returns *InvalidError or *ConflictError on validation/concurrent-edit conflict.
+	// Returns *InvalidError or *ConflictError.
 	ResetPlayerField(ctx context.Context, id GameID, reset PlayerFieldReset) (bool, error)
-	// Returns *InvalidError or *ConflictError on validation/concurrent-edit conflict.
+	// Returns *InvalidError or *ConflictError.
 	SetCardChangeUndone(ctx context.Context, id GameID, undo CardChangeUndo) error
 	RecordCall(ctx context.Context, call CallRecord) (int64, error)
 
@@ -365,17 +365,18 @@ type Model interface {
 type CallFailure string
 
 const (
-	CallKeyRefused    CallFailure = "key-refused"
-	CallNoCredit      CallFailure = "no-credit"
-	CallRateLimited   CallFailure = "rate-limited"
-	CallTimedOut      CallFailure = "timed-out"
-	CallEmpty         CallFailure = "empty"
-	CallUnreadable    CallFailure = "unreadable"
-	CallBudgetSpent   CallFailure = "budget-spent"
-	CallPromptTooLong CallFailure = "prompt-too-long"
-	CallTooLong       CallFailure = "too-long"
-	CallMissingKey    CallFailure = "missing-key"
-	CallOther         CallFailure = "other"
+	CallKeyRefused       CallFailure = "key-refused"
+	CallNoCredit         CallFailure = "no-credit"
+	CallDemoLimitReached CallFailure = "demo-limit-reached"
+	CallRateLimited      CallFailure = "rate-limited"
+	CallTimedOut         CallFailure = "timed-out"
+	CallEmpty            CallFailure = "empty"
+	CallUnreadable       CallFailure = "unreadable"
+	CallBudgetSpent      CallFailure = "budget-spent"
+	CallPromptTooLong    CallFailure = "prompt-too-long"
+	CallTooLong          CallFailure = "too-long"
+	CallMissingKey       CallFailure = "missing-key"
+	CallOther            CallFailure = "other"
 )
 
 type CallError struct {
@@ -398,6 +399,8 @@ func (e *CallError) SafeSummary() string {
 		return "LLM API key was refused"
 	case CallNoCredit:
 		return "LLM API returned HTTP 402"
+	case CallDemoLimitReached:
+		return failure.LineDemoLimitReached
 	case CallRateLimited:
 		return "LLM API returned HTTP 429"
 	case CallTimedOut:
