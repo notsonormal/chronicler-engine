@@ -3,7 +3,9 @@ package scenarios_test
 import (
 	"context"
 	"errors"
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -543,6 +545,174 @@ func TestStopAtEachModelCallLeavesTheRecordsOfTheStepReached(t *testing.T) {
 		chats, _ := r.store.RewriteChats(context.Background(), r.game)
 		if !chats[lastID].Requests[0].Drafts[0].Used {
 			t.Fatalf("expected draft marked used: %+v", chats[lastID])
+		}
+	})
+}
+
+// [docs/specs/dashboard.md] SCENARIO: 29
+func TestStatusElementMarksLastJobEndAndClearsOnClearingEvents(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	ctx := context.Background()
+
+	requireMark := func(want string) {
+		t.Helper()
+		st := a.Status()
+		if want == "" {
+			if strings.Contains(st, "data-last-job-end") {
+				t.Fatalf("expected no data-last-job-end, got: %s", st)
+			}
+			return
+		}
+		if !strings.Contains(st, `data-last-job-end="`+want+`"`) {
+			t.Fatalf("expected data-last-job-end=%q, got: %s", want, st)
+		}
+	}
+
+	requireMark("")
+
+	a.Model.Queue("narration", mock.Reply{Text: "First room."})
+	a.Run("look")
+	requireMark("done")
+	rows := a.Rows()
+	lastID := strconv.FormatInt(int64(rows[len(rows)-1].ID), 10)
+	if rec := a.Post("/history/delete", url.Values{"message": {lastID}}); rec.Code != 200 {
+		t.Fatalf("delete = %d %s", rec.Code, rec.Body)
+	}
+	requireMark("")
+
+	a.Model.Queue("options", mock.Reply{Text: "<Option>Wait</Option>"})
+	a.Run("/options")
+	requireMark("done")
+	a.Model.Queue("narration", mock.Reply{Text: "Wind blows."})
+	a.Run("")
+	requireMark("done")
+	rows = a.Rows()
+	lastID = strconv.FormatInt(int64(rows[len(rows)-1].ID), 10)
+	a.Model.Queue("narration", mock.Reply{Text: "Retried."})
+	if rec := a.Post("/swipe/new", url.Values{"message": {lastID}}); rec.Code != 200 {
+		t.Fatalf("retry = %d %s", rec.Code, rec.Body)
+	}
+	a.Done()
+	requireMark("done")
+	if rec := a.Post("/message/"+lastID+"/swipe/0", nil); rec.Code != 200 {
+		t.Fatalf("swipe switch = %d %s", rec.Code, rec.Body)
+	}
+	requireMark("")
+
+	a.Model.Queue("options", mock.Reply{Err: errors.New("options error")}, mock.Reply{Err: errors.New("options error")})
+	a.Run("/options")
+	if st := a.Status(); !strings.Contains(st, `data-status="idle"`) || !strings.Contains(st, `data-last-job-end="failed"`) {
+		t.Fatalf("failed /options status = %s", st)
+	}
+
+	if rec := a.Post("/status/reset-busy", nil); rec.Code != 200 {
+		t.Fatalf("idle stop = %d %s", rec.Code, rec.Body)
+	}
+	requireMark("")
+	gate := make(chan struct{})
+	a.Model.Queue("narration", mock.Reply{Gate: gate, Text: "Autoplay scene."})
+	if rec := a.Post("/autoplay", url.Values{"cycles": {"1"}}); rec.Code != 200 {
+		close(gate)
+		t.Fatalf("autoplay = %d %s", rec.Code, rec.Body)
+	}
+	<-a.Model.Started()
+	requireMark("")
+	close(gate)
+	a.Done()
+	requireMark("done")
+
+	releaseHeld := a.Held("held action", mock.Reply{Text: "Too late."})
+	if rec := a.Post("/status/reset-busy", nil); rec.Code != 200 {
+		releaseHeld()
+		t.Fatalf("busy stop = %d %s", rec.Code, rec.Body)
+	}
+	releaseHeld()
+	a.WaitLate(1)
+	requireMark("stopped")
+
+	releaseNext := a.Held("check clear", mock.Reply{Text: "Running."})
+	requireMark("")
+	releaseNext()
+	a.Done()
+	requireMark("done")
+
+	a.Model.Queue("narration", mock.Reply{Err: errors.New("model down")})
+	a.Run("fail saved")
+	if st := a.Status(); !strings.Contains(st, `data-status="failed"`) || !strings.Contains(st, `data-last-job-end="failed"`) {
+		t.Fatalf("saved failure status = %s", st)
+	}
+
+	releaseFail := a.Held("fail unsaved", mock.Reply{Err: errors.New("model down")})
+	a.Faults.Fail("SetFailure", errors.New("disk full"))
+	releaseFail()
+	a.Done()
+	if st := a.Status(); !strings.Contains(st, `data-status="idle"`) || !strings.Contains(st, `data-last-job-end="failed"`) {
+		t.Fatalf("unsaved failure line status = %s", st)
+	}
+	if rec := a.Post("/reset", nil); rec.Code != 200 {
+		t.Fatalf("reset = %d %s", rec.Code, rec.Body)
+	}
+	newID, ok, err := a.Games.Initial(ctx)
+	if err != nil || !ok {
+		t.Fatalf("initial after reset = (%d, %v, %v)", newID, ok, err)
+	}
+	a.Game = newID
+	requireMark("")
+
+	t.Run("tail job does not clobber newer failure or newer job mark", func(t *testing.T) {
+		t.Parallel()
+		ctx := context.Background()
+
+		r1 := newDashRig(t)
+		r1.memory.mu.Lock()
+		r1.memory.waDue = true
+		r1.memory.mu.Unlock()
+		hMem1 := r1.model.hold(jobspec.RoleStoryMemory)
+		r1.act("look")
+		<-hMem1.started
+
+		r1.model.mu.Lock()
+		r1.model.narrReplies = append(r1.model.narrReplies, struct {
+			text string
+			err  error
+		}{err: &jobspec.CallError{Failure: jobspec.CallOther, Detail: "second job failed"}})
+		r1.model.mu.Unlock()
+		r1.act("listen")
+		r1.obs.waitOne(jobspec.ActWriteFails)
+		if st := r1.screen("status-display"); !strings.Contains(st, `data-last-job-end="failed"`) {
+			close(hMem1.release)
+			t.Fatalf("after newer failure = %s", st)
+		}
+
+		close(hMem1.release)
+		r1.obs.waitIdle(ctx, r1.engine, r1.jid)
+		if st := r1.screen("status-display"); !strings.Contains(st, `data-last-job-end="failed"`) {
+			t.Fatalf("tail job clobbered newer failure mark: %s", st)
+		}
+
+		r2 := newDashRig(t)
+		r2.memory.mu.Lock()
+		r2.memory.waDue = true
+		r2.memory.mu.Unlock()
+		hMem2 := r2.model.hold(jobspec.RoleStoryMemory)
+		r2.act("look")
+		<-hMem2.started
+
+		hNarr2 := r2.model.hold(jobspec.RoleNarrator)
+		r2.act("listen")
+		<-hNarr2.started
+		close(hMem2.release)
+		r2.obs.waitOne(jobspec.ActWriteAheadDone)
+		if st := r2.screen("status-display"); strings.Contains(st, "data-last-job-end") {
+			close(hNarr2.release)
+			t.Fatalf("superseded tail marked while newer job runs: %s", st)
+		}
+
+		close(hNarr2.release)
+		r2.obs.waitIdle(ctx, r2.engine, r2.jid)
+		if st := r2.screen("status-display"); !strings.Contains(st, `data-last-job-end="done"`) {
+			t.Fatalf("after newer job finishes = %s", st)
 		}
 	})
 }

@@ -63,7 +63,7 @@ func TestContextMatchesThePromptSentByTheNextAction(t *testing.T) {
 		waitForMemoryEntry(a, memFirstEntry)
 
 		action := memInputShorterThanStandIn
-		next, err := a.Steps.NextNarratorPrompt(t.Context(), a.Game, action)
+		next, err := a.StoryView.NextNarratorPrompt(t.Context(), a.Game, action)
 		if err != nil {
 			t.Fatalf("NextNarratorPrompt: %v", err)
 		}
@@ -101,7 +101,7 @@ func TestContextMatchesThePromptSentByTheNextAction(t *testing.T) {
 		waitForMemoryEntry(a, memFirstEntry)
 
 		action := strings.TrimSpace(inputAsLongAsStandIn())
-		next, err := a.Steps.NextNarratorPrompt(t.Context(), a.Game, action)
+		next, err := a.StoryView.NextNarratorPrompt(t.Context(), a.Game, action)
 		if err != nil {
 			t.Fatalf("NextNarratorPrompt: %v", err)
 		}

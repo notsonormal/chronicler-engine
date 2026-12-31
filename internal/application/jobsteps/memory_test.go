@@ -21,6 +21,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -1009,7 +1010,7 @@ func TestMemoryWritePersistsHistoryCutRecordAndHistoryStartMessageIDMatchesNarra
 		t.Fatalf("expected relic and sera in dropped items across cuts %+v (m2=%d m3=%d)", cuts, m2, m3)
 	}
 
-	startID, err := r.bridge.HistoryStartMessageID(t.Context(), r.game)
+	startID, err := storyview.New(r.store).HistoryStartMessageID(t.Context(), r.game)
 	storetest.WantOK(t, "HistoryStartMessageID", err)
 	if startID == nil || *startID <= m2 {
 		t.Fatalf("HistoryStartMessageID = %v, want > %d", startID, m2)

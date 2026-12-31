@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
@@ -124,21 +125,21 @@ const (
 )
 
 func (r *Reader) Context(ctx context.Context, gameID ident.GameID, busy bool) (ContextView, error) {
-	if r.nextPrompt == nil {
-		return ContextView{}, errors.New("views: next prompt reader is not configured")
+	if r.storyView == nil {
+		return ContextView{}, errors.New("views: story view reader is not configured")
 	}
 	isBusy := busy
 	if !isBusy && r.engine != nil {
 		isBusy = r.IsBusy(ctx, gameID)
 	}
-	next, err := r.nextPrompt.NextNarratorPrompt(ctx, gameID, "")
+	next, err := r.storyView.NextNarratorPrompt(ctx, gameID, "")
 	if err != nil {
 		return ContextView{}, err
 	}
 	return buildContextView(next, isBusy), nil
 }
 
-func buildContextView(next prompt.NextNarrator, isBusy bool) ContextView {
+func buildContextView(next storyview.NextNarrator, isBusy bool) ContextView {
 	var busyNotice string
 	if isBusy {
 		busyNotice = contextBusyNotice
@@ -195,7 +196,7 @@ func buildContextView(next prompt.NextNarrator, isBusy bool) ContextView {
 	}
 }
 
-func missingContextCardSlices(next prompt.NextNarrator) []ContextSlice {
+func missingContextCardSlices(next storyview.NextNarrator) []ContextSlice {
 	n := next.Narration
 	insp := next.Inspection
 	if n.World.Key == "" || n.Persona.Key == "" {
@@ -205,10 +206,7 @@ func missingContextCardSlices(next prompt.NextNarrator) []ContextSlice {
 	for _, ch := range n.World.Characters {
 		worldChars[ch.ID] = true
 	}
-	msgOrdinal := make(map[ident.MessageID]int, len(next.SavedRows))
-	for i, row := range next.SavedRows {
-		msgOrdinal[row.ID] = i + 1
-	}
+	msgOrdinal := buildMessageOrdinalsFromRows(next.SavedRows)
 
 	items := make([]ContextItem, 0, len(insp.Overlaid.CharacterMeta)+1)
 	for _, meta := range insp.Overlaid.CharacterMeta {
@@ -261,7 +259,7 @@ type contextLookup struct {
 	msgOrdinal map[ident.MessageID]int
 }
 
-func newContextLookup(next prompt.NextNarrator) contextLookup {
+func newContextLookup(next storyview.NextNarrator) contextLookup {
 	n := next.Narration
 	insp := next.Inspection
 	l := contextLookup{
@@ -269,10 +267,10 @@ func newContextLookup(next prompt.NextNarrator) contextLookup {
 		charMeta:   make(map[string]story.CardOverlayMetadata, len(insp.Overlaid.CharacterMeta)),
 		lore:       make(map[ident.LoreKey]world.LoreEntry, len(n.World.Lorebook.Entries)),
 		objectives: make(map[ident.ObjectiveKey]world.Objective, len(n.World.Objectives)),
-		memory:     make(map[string]story.MemoryEntry, len(n.MemoryEntries)*2),
+		memory:     indexMemoryEntries(n.MemoryEntries),
 		history:    make(map[ident.MessageID]prompt.HistoryMessage, len(n.History)),
 		savedRows:  make(map[ident.MessageID]story.Row, len(next.SavedRows)),
-		msgOrdinal: make(map[ident.MessageID]int, len(next.SavedRows)),
+		msgOrdinal: buildMessageOrdinalsFromRows(next.SavedRows),
 	}
 	for _, ch := range n.World.Characters {
 		l.worldChars[ch.ID] = true
@@ -286,20 +284,43 @@ func newContextLookup(next prompt.NextNarrator) contextLookup {
 	for _, obj := range n.World.Objectives {
 		l.objectives[obj.Key] = obj
 	}
-	for _, entry := range n.MemoryEntries {
-		if entry.ID != 0 {
-			l.memory[strconv.FormatInt(int64(entry.ID), 10)] = entry
-		}
-		l.memory[fmt.Sprintf("%d-%d", entry.FirstMessageID, entry.LastMessageID)] = entry
-	}
 	for _, msg := range n.History {
 		l.history[msg.ID] = msg
 	}
-	for i, row := range next.SavedRows {
+	for _, row := range next.SavedRows {
 		l.savedRows[row.ID] = row
-		l.msgOrdinal[row.ID] = i + 1
 	}
 	return l
+}
+
+func buildMessageOrdinalsFromRows(rows []story.Row) map[ident.MessageID]int {
+	msgOrdinal := make(map[ident.MessageID]int, len(rows))
+	for i, row := range rows {
+		msgOrdinal[row.ID] = i + 1
+	}
+	return msgOrdinal
+}
+
+func buildMessageOrdinalsFromOutline(outline []story.OutlineRow) (map[ident.MessageID]int, map[string]string) {
+	msgOrdinal := make(map[ident.MessageID]int, len(outline))
+	msgNames := make(map[string]string, len(outline))
+	for i, row := range outline {
+		ord := i + 1
+		msgOrdinal[row.ID] = ord
+		msgNames[strconv.FormatInt(int64(row.ID), 10)] = messageDisplayName(row.Kind, ord)
+	}
+	return msgOrdinal, msgNames
+}
+
+func indexMemoryEntries(entries []story.MemoryEntry) map[string]story.MemoryEntry {
+	byItem := make(map[string]story.MemoryEntry, len(entries)*2)
+	for _, entry := range entries {
+		if entry.ID != 0 {
+			byItem[strconv.FormatInt(int64(entry.ID), 10)] = entry
+		}
+		byItem[fmt.Sprintf("%d-%d", entry.FirstMessageID, entry.LastMessageID)] = entry
+	}
+	return byItem
 }
 
 func formatMessageOrdinal(msgOrdinal map[ident.MessageID]int, id ident.MessageID) int {
@@ -316,7 +337,80 @@ func formatMessageRange(first, last int) string {
 	return fmt.Sprintf("#%d–#%d", first, last)
 }
 
-func buildContextWindow(next prompt.NextNarrator, slicesOut []ContextSlice) ContextWindow {
+func openingPartDisplayName(msgOrdinal map[ident.MessageID]int, rawID string) string {
+	if id, err := strconv.ParseInt(rawID, 10, 64); err == nil {
+		return messageDisplayName(story.MessageOpeningNarration, formatMessageOrdinal(msgOrdinal, ident.MessageID(id)))
+	}
+	return fmt.Sprintf("Opening Narration (#%s)", rawID)
+}
+
+func memoryEntryDisplayName(msgOrdinal map[ident.MessageID]int, firstID, lastID ident.MessageID) (string, string) {
+	firstOrd := formatMessageOrdinal(msgOrdinal, firstID)
+	lastOrd := formatMessageOrdinal(msgOrdinal, lastID)
+	rangeLabel := formatMessageRange(firstOrd, lastOrd)
+	return "Messages " + rangeLabel, rangeLabel
+}
+
+func contextPartDisplayName(kind prompt.PartKind, item string) string {
+	switch kind {
+	case prompt.PartPresetRole:
+		return "Role"
+	case prompt.PartPresetInstructions:
+		return "Instructions"
+	case prompt.PartStoryFrame:
+		return "Story frame"
+	case prompt.PartPresetWritingStyle:
+		return "Writing style"
+	case prompt.PartWorldWritingStyle:
+		return "World writing style"
+	case prompt.PartPresetOutputFormat:
+		return "Output format"
+	case prompt.PartClosing:
+		return "Dramatic irony closing"
+	case prompt.PartPlayerInput:
+		return "Player Input"
+	case prompt.PartGuide:
+		return "Guided Generation"
+	case prompt.PartEvent:
+		return "Trigger event"
+	case prompt.PartAuthorsNote:
+		return "Author's Note"
+	case prompt.PartNudge:
+		return "Trigger nudge"
+	case prompt.PartStartPremise:
+		return "Start premise"
+	case prompt.PartRewrite:
+		return "Rewrite request"
+	case prompt.PartCharactersPresent:
+		return "Characters present"
+	case prompt.PartHistoryEmpty:
+		return "History note"
+	case prompt.PartWorld:
+		return "World description"
+	case prompt.PartCharacterEmpty:
+		return "No Characters in this World"
+	case prompt.PartOptionsDirection:
+		return "Options direction"
+	case prompt.PartOptionsClosing:
+		return "Options closing"
+	case prompt.PartObjectiveCheck:
+		return "Objective check"
+	case prompt.PartMemoryEntry:
+		return "Memory entry"
+	case prompt.PartMessage:
+		if item != "" {
+			return "Message #" + item
+		}
+		return "Message"
+	default:
+		if item != "" {
+			return item
+		}
+		return string(kind)
+	}
+}
+
+func buildContextWindow(next storyview.NextNarrator, slicesOut []ContextSlice) ContextWindow {
 	insp := next.Inspection
 	freeTokens := max(insp.InputLimit-insp.PromptTokens, 0)
 	win := ContextWindow{
@@ -417,7 +511,7 @@ func sliceKindForPartKind(kind prompt.PartKind) ContextSliceKind {
 	}
 }
 
-func contextItemForPart(next prompt.NextNarrator, idx contextLookup, part prompt.Part) ContextItem {
+func contextItemForPart(next storyview.NextNarrator, idx contextLookup, part prompt.Part) ContextItem {
 	tokens := prompt.EstimateTokens(part.Text)
 	vars := next.Inspection.Vars
 	switch part.Kind {
@@ -447,7 +541,7 @@ func contextItemForPart(next prompt.NextNarrator, idx contextLookup, part prompt
 	case prompt.PartCharacterEmpty:
 		return ContextItem{
 			Kind:   string(part.Kind),
-			Name:   "No Characters in this World",
+			Name:   contextPartDisplayName(part.Kind, part.Item),
 			Tokens: tokens,
 			Fields: []ContextField{{Label: "Note", Value: "No Characters in this World."}},
 		}
@@ -471,7 +565,7 @@ func contextItemForPart(next prompt.NextNarrator, idx contextLookup, part prompt
 		return ContextItem{
 			Kind:       string(part.Kind),
 			ID:         part.Item,
-			Name:       fmt.Sprintf("Opening Narration (%s)", displayNum),
+			Name:       openingPartDisplayName(idx.msgOrdinal, part.Item),
 			StatusNote: "Story memory",
 			Tokens:     tokens,
 			Fields: []ContextField{
@@ -485,16 +579,16 @@ func contextItemForPart(next prompt.NextNarrator, idx contextLookup, part prompt
 		return buildMessageContextItem(next, part, tokens, idx)
 	case prompt.PartWorld:
 		desc := strings.TrimSpace(vars.Render(next.Narration.World.Description))
-		return simpleContextItem(part, "World description", next.Narration.World.Name, tokens,
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), next.Narration.World.Name, tokens,
 			ContextField{Label: "World", Value: next.Narration.World.Name},
 			ContextField{Label: "Description", Value: desc},
 		)
 	case prompt.PartStartPremise:
 		text := strings.TrimSpace(next.Narration.StartPremise)
-		return simpleContextItem(part, "Start premise", "", tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "", tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartAuthorsNote:
 		text := strings.TrimSpace(vars.Render(next.Narration.AuthorsNote))
-		return simpleContextItem(part, "Author's Note", "", tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "", tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartGameState:
 		desc := strings.TrimSpace(vars.Render(next.Narration.Room.Description))
 		fields := []ContextField{{Label: "Room", Value: next.Narration.Room.Name}}
@@ -503,50 +597,50 @@ func contextItemForPart(next prompt.NextNarrator, idx contextLookup, part prompt
 		}
 		return simpleContextItem(part, "Room: "+next.Narration.Room.Name, "Current Room", tokens, fields...)
 	case prompt.PartCharactersPresent:
-		body := strings.TrimSpace(stripOuterTags(part.Text, "CharactersPresent"))
-		return simpleContextItem(part, "Characters present", "", tokens, ContextField{Label: "Present", Value: body})
+		body := prompt.StripPartFraming(part.Kind, part.Text)
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "", tokens, ContextField{Label: "Present", Value: body})
 	case prompt.PartNudge:
 		body := prompt.StripPartFraming(part.Kind, part.Text)
-		return simpleContextItem(part, "Trigger nudge", "Active Trigger", tokens, ContextField{Label: "Nudge", Value: body})
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "Active Trigger", tokens, ContextField{Label: "Nudge", Value: body})
 	case prompt.PartGuide:
 		text := strings.TrimSpace(next.Narration.Guide)
-		return simpleContextItem(part, "Guided Generation", "", tokens, ContextField{Label: "Direction", Value: text})
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "", tokens, ContextField{Label: "Direction", Value: text})
 	case prompt.PartPresetRole:
-		text := stripOuterTags(part.Text, "Role")
-		return simpleContextItem(part, "Role", next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
+		text := prompt.StripPartFraming(part.Kind, part.Text)
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartPresetInstructions:
-		text := stripOuterTags(part.Text, "Instructions")
-		return simpleContextItem(part, "Instructions", next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
+		text := prompt.StripPartFraming(part.Kind, part.Text)
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartStoryFrame:
 		text := strings.TrimSpace(vars.Render(next.Narration.World.StoryFrame))
-		return simpleContextItem(part, "Story frame", next.Narration.World.Name, tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), next.Narration.World.Name, tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartPresetWritingStyle:
-		text := stripOuterTags(part.Text, "WritingStyle")
-		return simpleContextItem(part, "Writing style", next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
+		text := prompt.StripPartFraming(part.Kind, part.Text)
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartWorldWritingStyle:
 		text := strings.TrimSpace(vars.Render(next.Narration.World.WritingStyle))
-		return simpleContextItem(part, "World writing style", next.Narration.World.Name, tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), next.Narration.World.Name, tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartPresetOutputFormat:
-		text := stripOuterTags(part.Text, "OutputFormat")
-		return simpleContextItem(part, "Output format", next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
+		text := prompt.StripPartFraming(part.Kind, part.Text)
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), next.Narration.Preset.Name, tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartClosing:
 		text := strings.TrimSpace(part.Text)
-		return simpleContextItem(part, "Dramatic irony closing", "Always on", tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "Always on", tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartEvent:
-		text := stripOuterTags(part.Text, "Event")
-		return simpleContextItem(part, "Trigger event", "", tokens, ContextField{Label: "Direction", Value: text})
+		text := prompt.StripPartFraming(part.Kind, part.Text)
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "", tokens, ContextField{Label: "Direction", Value: text})
 	case prompt.PartRewrite:
-		text := stripOuterTags(part.Text, "Rewrite")
-		return simpleContextItem(part, "Rewrite request", "", tokens, ContextField{Label: "Text", Value: text})
+		text := prompt.StripPartFraming(part.Kind, part.Text)
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "", tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartOptionsDirection:
-		text := stripOuterTags(part.Text, "Direction")
-		return simpleContextItem(part, "Options direction", "", tokens, ContextField{Label: "Direction", Value: text})
+		text := prompt.StripPartFraming(part.Kind, part.Text)
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "", tokens, ContextField{Label: "Direction", Value: text})
 	case prompt.PartOptionsClosing:
 		text := strings.TrimSpace(part.Text)
-		return simpleContextItem(part, "Options closing", "Always on", tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "Always on", tokens, ContextField{Label: "Text", Value: text})
 	case prompt.PartObjectiveCheck:
 		text := strings.TrimSpace(part.Text)
-		return simpleContextItem(part, "Objective check", "", tokens, ContextField{Label: "Text", Value: text})
+		return simpleContextItem(part, contextPartDisplayName(part.Kind, part.Item), "", tokens, ContextField{Label: "Text", Value: text})
 	default:
 		text := strings.TrimSpace(part.Text)
 		return simpleContextItem(part, "Instructions", "", tokens, ContextField{Label: "Text", Value: text})
@@ -689,7 +783,7 @@ func buildLoreContextItem(part prompt.Part, tokens int, entries map[ident.LoreKe
 }
 
 func buildObjectiveContextItem(
-	next prompt.NextNarrator,
+	next storyview.NextNarrator,
 	part prompt.Part,
 	tokens int,
 	objectives map[ident.ObjectiveKey]world.Objective,
@@ -768,9 +862,7 @@ func buildMemoryContextItem(part prompt.Part, tokens int, entries map[string]sto
 	if len(entry.TookPart) > 0 {
 		tookPart = strings.Join(entry.TookPart, ", ")
 	}
-	firstOrd := formatMessageOrdinal(msgOrdinal, entry.FirstMessageID)
-	lastOrd := formatMessageOrdinal(msgOrdinal, entry.LastMessageID)
-	rangeLabel := formatMessageRange(firstOrd, lastOrd)
+	name, rangeLabel := memoryEntryDisplayName(msgOrdinal, entry.FirstMessageID, entry.LastMessageID)
 	fields := []ContextField{
 		{Label: "Message range", Value: rangeLabel},
 		{Label: "Story time", Value: entry.StoryTime},
@@ -785,19 +877,19 @@ func buildMemoryContextItem(part prompt.Part, tokens int, entries map[string]sto
 	return ContextItem{
 		Kind:       string(part.Kind),
 		ID:         part.Item,
-		Name:       "Messages " + rangeLabel,
+		Name:       name,
 		StatusNote: entry.StoryTime,
 		Tokens:     tokens,
 		Fields:     fields,
 	}
 }
 
-func buildMessageContextItem(next prompt.NextNarrator, part prompt.Part, tokens int, idx contextLookup) ContextItem {
+func buildMessageContextItem(next storyview.NextNarrator, part prompt.Part, tokens int, idx contextLookup) ContextItem {
 	if part.Kind == prompt.PartHistoryEmpty {
-		text := strings.TrimSpace(stripOuterTags(part.Text, "ConversationHistory"))
+		text := prompt.StripPartFraming(part.Kind, part.Text)
 		return ContextItem{
 			Kind:   string(part.Kind),
-			Name:   "History note",
+			Name:   contextPartDisplayName(part.Kind, part.Item),
 			Tokens: tokens,
 			Fields: []ContextField{{Label: "Text", Value: text}},
 		}
@@ -815,7 +907,7 @@ func buildMessageContextItem(next prompt.NextNarrator, part prompt.Part, tokens 
 		text := strings.TrimSpace(next.Narration.Action)
 		return ContextItem{
 			Kind:   string(part.Kind),
-			Name:   "Player Input",
+			Name:   contextPartDisplayName(part.Kind, part.Item),
 			Tokens: tokens,
 			Fields: []ContextField{{Label: "Text", Value: text}},
 		}
@@ -877,13 +969,10 @@ func messageDisplayName(kind story.MessageKind, num int) string {
 	}
 }
 
-func buildNotInPrompt(next prompt.NextNarrator) ContextNotInPrompt {
+func buildNotInPrompt(next storyview.NextNarrator) ContextNotInPrompt {
 	n := next.Narration
 	insp := next.Inspection
-	msgOrdinal := make(map[ident.MessageID]int, len(next.SavedRows))
-	for i, row := range next.SavedRows {
-		msgOrdinal[row.ID] = i + 1
-	}
+	msgOrdinal := buildMessageOrdinalsFromRows(next.SavedRows)
 	inPromptLore := make(map[ident.LoreKey]bool)
 	inPromptChars := make(map[ident.CharacterID]bool)
 	inPromptObjectives := make(map[ident.ObjectiveKey]bool)
@@ -1051,11 +1140,4 @@ func buildNotInPrompt(next prompt.NextNarrator) ContextNotInPrompt {
 		total += g.Count
 	}
 	return ContextNotInPrompt{TotalCount: total, Groups: groups}
-}
-
-func stripOuterTags(text string, tag string) string {
-	s := strings.TrimSpace(text)
-	s = strings.TrimPrefix(s, "<"+tag+">")
-	s = strings.TrimSuffix(s, "</"+tag+">")
-	return strings.TrimSpace(s)
 }

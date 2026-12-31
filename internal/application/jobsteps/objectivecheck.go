@@ -8,6 +8,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/objectivecheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
@@ -54,7 +55,7 @@ func (m *modelAdapter) ObjectiveCheck(ctx context.Context, call jobspec.Call) (j
 	if !ok {
 		return skipObjectiveCheck(&jobspec.CallError{Failure: jobspec.CallOther, Detail: "active swipe index out of range"})
 	}
-	w, err := loadWorld(ctx, m.b.store, g.WorldKey)
+	w, err := storyview.LoadWorld(ctx, m.b.store, g.WorldKey)
 	if err != nil {
 		return skipObjectiveCheck(&jobspec.ReadError{Record: jobspec.RecordWorld, Err: err})
 	}
@@ -72,7 +73,7 @@ func (m *modelAdapter) ObjectiveCheck(ctx context.Context, call jobspec.Call) (j
 	presetID := call.Settings.Presets.ObjectiveCheck
 	chosen, err := m.b.store.Preset(ctx, presetID)
 	if err != nil {
-		return skipObjectiveCheck(presetReadError(presetID, err))
+		return skipObjectiveCheck(storyview.PresetReadError(presetID, err))
 	}
 	conn, ok := cfg.SlotConnection(preset.ObjectiveCheck)
 	if !ok {

@@ -110,7 +110,7 @@ func TestStoryHistoryPage1ShowsTimelineStateHeaderAndActiveSwipes(t *testing.T) 
 	if h.Entries[2].StateHeader == nil || h.Entries[2].StateHeader.RoomID != "hall" || len(h.Entries[2].StateHeader.CharactersPresent) != 1 {
 		t.Fatalf("entry 3 state header = %+v", h.Entries[2].StateHeader)
 	}
-	if h.Entries[2].StateHeader.CharactersPresent[0].Color == "" {
+	if h.Entries[2].StateHeader.CharactersPresent[0].ColorSlot == 0 {
 		t.Fatalf("expected coloured character tag on entry 3: %+v", h.Entries[2].StateHeader.CharactersPresent)
 	}
 	if h.Entries[1].KindLabel != "Player Input" {
@@ -443,7 +443,7 @@ func TestStoryHistoryHandlesDeletedWorldRoomDeletedCharacterAndFailedQuantifier(
 		t.Fatalf("deleted fallbacks = %+v", h.Entries[1].StateHeader)
 	}
 	page := a.Screen("story-history&history_page=1")
-	tag := regexp.MustCompile(`<span class="story-history-char-dot" aria-hidden="true" style="background-color:#[0-9a-f]{6}"></span><span>bob</span>`)
+	tag := regexp.MustCompile(`<span class="story-history-char-dot story-history-char-dot-(?:10|[1-9])" aria-hidden="true"></span><span>bob</span>`)
 	if !tag.MatchString(page) {
 		t.Errorf("deleted Character lacks its coloured tag: %s", page)
 	}
@@ -611,7 +611,7 @@ func TestStoryHistoryHTTPScreenPartPagingGameScopingDividerAndTags(t *testing.T)
 	g1Body := g1Res.Body.String()
 	for _, want := range []string{
 		`class="story-history-scrubber"`,
-		`class="story-history-char-dot"`,
+		`class="story-history-char-dot `,
 		`class="story-history-cutoff"`,
 		`class="story-history-memory-card"`,
 		`data-keep="open"`,
@@ -665,7 +665,6 @@ func TestStoryHistoryDoesNotCallFullStoryRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Compute the reference cut from the full story before arming the fault.
 	g, _ := a.Store.Game(ctx, a.Game)
 	cfg, _ := a.Store.Settings(ctx)
 	w, _ := a.Store.World(ctx, g.WorldKey)

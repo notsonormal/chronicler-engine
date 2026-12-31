@@ -33,7 +33,6 @@ var cardOverlayPlaces = []CardOverlayPlace{
 	{Target: "story.OverlayCards", File: "internal/application/prompt/assemble.go", Function: "resolveCards"},
 	{Target: "story.OverlayCards", File: "internal/application/jobsteps/cards.go", Function: "overlayCards"},
 	{Target: "story.OverlayCards", File: "internal/application/views/game_characters.go", Function: "overlayGameCards"},
-	{Target: "ports.Store.Characters", File: "internal/application/jobsteps/cards.go", Function: "loadWorld"},
 	{Target: "ports.Store.Persona", File: "internal/application/jobsteps/cards.go", Function: "loadPersona"},
 }
 

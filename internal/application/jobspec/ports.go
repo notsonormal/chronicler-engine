@@ -7,11 +7,15 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/memory"
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
+	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 // Nil Observer uses observe.Nop; nil Ledger allocates a private one; nil StoryMemory disables memory cuts and write-ahead.
@@ -164,18 +168,26 @@ type NarratorResult struct {
 	Text     string
 	Meta     WriteMeta
 	CutFloor CutFloor
-	// World is an opaque snapshot carried from Model to Tx writes so Store.Update avoids extra reads.
-	World any
+	// World is a snapshot carried from Model to Tx writes so Store.Update avoids extra reads.
+	World *world.World
 	Log   CallLog
 }
 
-// On call failure, Model.Quantifier still returns a fallback reading so Trigger and SaveQuantifierResult run.
+type QuantifierState struct {
+	Result      rules.QuantifierResult
+	World       world.World
+	Persona     world.Persona
+	Perspective world.Perspective
+	Tense       world.Tense
+}
+
+// On call failure, Model.Quantifier still returns a fallback reading so SaveQuantifierResult runs.
 type QuantifierResult struct {
 	Room    RoomID
 	Present []string
-	// Opaque adapter snapshot for Trigger and SaveQuantifierResult; nil when no reading succeeded.
-	State any
-	// Populated by the engine from ObjectiveCheckResult before calling Trigger and SaveQuantifierResult.
+	// Adapter state for SaveQuantifierResult; nil when no reading succeeded.
+	State *QuantifierState
+	// Populated by the engine from ObjectiveCheckResult before calling SaveQuantifierResult.
 	Done []story.CompletedObjective
 	Log  CallLog
 }
@@ -187,11 +199,6 @@ type ObjectiveCheckResult struct {
 
 type OptionsResult struct {
 	Items []string
-	Log   CallLog
-}
-
-type TriggerResult struct {
-	Fired *Fired
 	Log   CallLog
 }
 
@@ -254,23 +261,23 @@ type Tx interface {
 	Reader
 	SetFailure(ctx context.Context, id GameID, line *FailureLine) error
 	// A Narration entry also clears the dock.
-	SaveText(ctx context.Context, id GameID, meta WriteMeta, staged []MemoryChunk, worldSnap any, messages ...StoryEntry) ([]MessageID, error)
+	SaveText(ctx context.Context, id GameID, meta WriteMeta, staged []MemoryChunk, worldSnap *world.World, messages ...StoryEntry) ([]MessageID, error)
 	// Clears the dock when the Message is a Narration or event Narration.
-	AddSwipe(ctx context.Context, id GameID, message MessageID, staged []MemoryChunk, worldSnap any, text string, llmMessageID *int64) error
+	AddSwipe(ctx context.Context, id GameID, message MessageID, staged []MemoryChunk, worldSnap *world.World, text string, llmMessageID *int64) error
 	// Clears the dock.
-	AddEvent(ctx context.Context, id GameID, worldSnap any, text string, llmMessageID *int64) error
-	// Returns ErrContradiction if the update contradicts the World.
-	SaveQuantifierResult(ctx context.Context, id GameID, message MessageID, result QuantifierResult, fired *Fired, cutFloor CutFloor) error
+	AddEvent(ctx context.Context, id GameID, worldSnap *world.World, text string, llmMessageID *int64) error
+	// Applies the Quantifier and Objective check outcome, returning any Trigger that fired, or ErrContradiction.
+	SaveQuantifierResult(ctx context.Context, id GameID, message MessageID, result QuantifierResult, allowEvent bool, cutFloor CutFloor) (*Fired, error)
 	SetDock(ctx context.Context, id GameID, dock Dock) error
 	SwitchSwipe(ctx context.Context, id GameID, message MessageID, swipe int) error
 	DeleteLast(ctx context.Context, id GameID) error
 	ShowDraft(ctx context.Context, id GameID, message MessageID, draft DraftID) error
 	RemoveChatRequest(ctx context.Context, id GameID, message MessageID, request RequestID) error
 	// Clears the dock when the Message is a Narration or event Narration.
-	DraftUse(ctx context.Context, id GameID, message MessageID, draft DraftID, worldSnap any) error
+	DraftUse(ctx context.Context, id GameID, message MessageID, draft DraftID, worldSnap *world.World) error
 	AddChatRequest(ctx context.Context, id GameID, message MessageID, text string) error
 	StoreDraft(ctx context.Context, id GameID, message MessageID, text string, llmMessageID *int64) (DraftID, error)
-	SaveMemory(ctx context.Context, id GameID, text string, chunk MemoryChunk) error
+	SaveMemory(ctx context.Context, id GameID, chunk MemoryChunk) error
 	Edit(ctx context.Context, id GameID, message MessageID, text string) error
 }
 
@@ -287,7 +294,7 @@ type Store interface {
 	// Returns *InvalidError or *ConflictError.
 	ResetPlayerField(ctx context.Context, id GameID, reset PlayerFieldReset) (bool, error)
 	// Returns *InvalidError or *ConflictError.
-	SetCardChangeUndone(ctx context.Context, id GameID, undo CardChangeUndo) error
+	SetCardChangeUndone(ctx context.Context, id GameID, undo CardChangeUndo) (bool, error)
 	RecordCall(ctx context.Context, call CallRecord) (int64, error)
 
 	Exists(ctx context.Context, id GameID) (bool, error)
@@ -297,20 +304,31 @@ type Store interface {
 	Reset(ctx context.Context, id GameID) (GameID, error)
 	Delete(ctx context.Context, id GameID) error
 	StoryHasText(ctx context.Context, id GameID) (bool, error)
-	CheckStartState(ctx context.Context, id GameID, validateRoom bool) (any, error)
-	CheckActiveRoom(ctx context.Context, id GameID, worldSnap any) error
+	CheckStartState(ctx context.Context, id GameID, validateRoom bool) (*world.World, error)
+	CheckActiveRoom(ctx context.Context, id GameID, worldSnap *world.World) error
+}
+
+// MemoryState is an adapter-owned state carried between StoryMemory steps.
+type MemoryState interface {
+	LeavingChunks() []story.LeavingMessages
+}
+
+type MemoryWriterPlan struct {
+	Input     memory.Input
+	Conn      settings.Connection
+	LandAt    *MemoryTarget
+	Narration prompt.Narration
+	Budget    prompt.Budget
 }
 
 type MemoryPlan struct {
 	Due      bool
 	Messages []MessageID
-	Text     string
-	State    any
-	Writer   any
+	State    MemoryState
+	Writer   *MemoryWriterPlan
 }
 
 type StoryMemory interface {
-	WriteAheadDue(ctx context.Context, game GameID, story Story, added, firstChanged int, settings Settings) (bool, error)
 	WriteAhead(ctx context.Context, call Call, story Story) (MemoryPlan, error)
 	Cut(ctx context.Context, call Call, story Story) (MemoryPlan, error)
 }
@@ -326,7 +344,6 @@ const (
 	CallDraft          CallKind = "draft"
 	CallQuantifier     CallKind = "quantifier"
 	CallObjectiveCheck CallKind = "objective_check"
-	CallTrigger        CallKind = "trigger"
 	CallOptions        CallKind = "options"
 	CallMemory         CallKind = "memory"
 )
@@ -342,10 +359,8 @@ type Call struct {
 	Fired        *Fired
 	Messages     []MessageID
 	Settings     Settings
-	Reading      QuantifierResult
-	CutFloor     CutFloor
-	MemoryState  any
-	Writer       any
+	MemoryState  MemoryState
+	Writer       *MemoryWriterPlan
 	StagedMemory []MemoryChunk
 	FinalAttempt bool
 }
@@ -358,7 +373,6 @@ type Model interface {
 	Quantifier(ctx context.Context, call Call) (QuantifierResult, error)
 	ObjectiveCheck(ctx context.Context, call Call) (ObjectiveCheckResult, error)
 	Options(ctx context.Context, call Call) (OptionsResult, error)
-	Trigger(ctx context.Context, call Call) (TriggerResult, error)
 	MemoryWriter(ctx context.Context, call Call) (MemoryWriteResult, error)
 }
 

@@ -17,7 +17,7 @@ import (
 func (s *server) newObjectiveForm(w http.ResponseWriter, r *http.Request) {
 	stored, err := s.Worlds.Get(r.Context(), ident.WorldKey(r.PathValue("world_key")))
 	if err != nil {
-		s.writeSettingsError(w, r.Method, formWords, "", err, true)
+		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
 	reference := ident.ObjectiveKey(r.URL.Query().Get("objective"))
@@ -33,12 +33,12 @@ func (s *server) createObjective(w http.ResponseWriter, r *http.Request) {
 	name := r.PostForm.Get("name")
 	spot, err := parseObjectiveSpot(r.PostForm)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, createObjectiveWords, name, err, true)
+		s.writeHTTPError(w, r.Method, createObjectiveWords, name, err, true)
 		return
 	}
 	key, changes, err := s.Objectives.Add(r.Context(), worldKey, name, spot)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, createObjectiveWords, name, err, true)
+		s.writeHTTPError(w, r.Method, createObjectiveWords, name, err, true)
 		return
 	}
 	selection := views.WorldsSelection{Kind: views.SelectObjective, WorldKey: worldKey, Objective: key}
@@ -76,7 +76,7 @@ func (s *server) undoWorld(w http.ResponseWriter, r *http.Request) {
 	worldKey := ident.WorldKey(r.PathValue("world_key"))
 	edited, restored, err := s.Worlds.Undo(r.Context(), worldKey)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, undoWorldWords, "", err, true)
+		s.writeHTTPError(w, r.Method, undoWorldWords, "", err, true)
 		return
 	}
 	s.writeStoryNote(w, r, worldKey, func(world.World) string { return views.UndoneNote(edited, restored) })
@@ -95,7 +95,7 @@ func (s *server) writeObjectiveError(w http.ResponseWriter, r *http.Request, wor
 	if stored, ok := s.storedObjective(r, worldKey, key); ok {
 		name = stored.DisplayName()
 	}
-	s.writeSettingsError(w, r.Method, words, name, err, true)
+	s.writeHTTPError(w, r.Method, words, name, err, true)
 }
 
 func (s *server) storedObjective(r *http.Request, worldKey ident.WorldKey, key ident.ObjectiveKey) (world.Objective, bool) {

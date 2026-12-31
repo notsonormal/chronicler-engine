@@ -9,6 +9,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobs"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/jobsuite"
 )
 
@@ -75,12 +76,12 @@ func (s *trackingStore) Initial(ctx context.Context) (jobspec.GameID, bool, erro
 	return s.Store.Initial(ctx)
 }
 
-func (s *trackingStore) CheckStartState(ctx context.Context, id jobspec.GameID, validateRoom bool) (any, error) {
+func (s *trackingStore) CheckStartState(ctx context.Context, id jobspec.GameID, validateRoom bool) (*world.World, error) {
 	s.note(ctx)
 	return s.Store.CheckStartState(ctx, id, validateRoom)
 }
 
-func (s *trackingStore) CheckActiveRoom(ctx context.Context, id jobspec.GameID, worldSnap any) error {
+func (s *trackingStore) CheckActiveRoom(ctx context.Context, id jobspec.GameID, worldSnap *world.World) error {
 	s.note(ctx)
 	return s.Store.CheckActiveRoom(ctx, id, worldSnap)
 }
@@ -108,11 +109,6 @@ func (m *blockingModel) MemoryWriter(ctx context.Context, call jobspec.Call) (jo
 type blockingMemory struct {
 	cut        func(context.Context) (jobspec.MemoryPlan, error)
 	writeAhead func(context.Context) (jobspec.MemoryPlan, error)
-	waDue      bool
-}
-
-func (m *blockingMemory) WriteAheadDue(context.Context, jobspec.GameID, jobspec.Story, int, int, jobspec.Settings) (bool, error) {
-	return m.waDue, nil
 }
 
 func (m *blockingMemory) WriteAhead(ctx context.Context, _ jobspec.Call, _ jobspec.Story) (jobspec.MemoryPlan, error) {
@@ -175,9 +171,8 @@ func TestCloseCancelsInFlightWorkWithNoPostCloseStoreCalls(t *testing.T) {
 				},
 			}
 			mem := &blockingMemory{
-				waDue: true,
 				writeAhead: func(context.Context) (jobspec.MemoryPlan, error) {
-					return jobspec.MemoryPlan{Due: true, Messages: []jobspec.MessageID{1}, Text: "1"}, nil
+					return jobspec.MemoryPlan{Due: true, Messages: []jobspec.MessageID{1}}, nil
 				},
 			}
 			eng := jobs.New(jobspec.Deps{Store: ts, Model: mdl, Clock: jobsuite.NewClock(), StoryMemory: mem})

@@ -17,7 +17,6 @@ function clearGameViewState() {
   delete screenRoot.dataset.llmGame;
   delete screenRoot.dataset.historyPage;
   delete screenRoot.dataset.contextMode;
-  if (typeof resetContextViewState === "function") resetContextViewState();
 }
 
 function readUrlGame() {
@@ -417,20 +416,23 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   const previousGame = screenRoot.dataset.game;
   const nextGame = response.headers.get("X-Game") || "";
   const activeGameChanged = previousGame !== undefined && previousGame !== nextGame;
-  const hadStoryFrom = activeGameChanged && screenRoot.dataset.storyFrom !== undefined;
-  const hadLlmFilter = activeGameChanged && screenRoot.dataset.llmGame !== undefined;
-  const hadHistoryPage = activeGameChanged && screenRoot.dataset.historyPage !== undefined;
-  const hadContextMode = activeGameChanged && screenRoot.dataset.contextMode !== undefined;
+  const staleViewParts = activeGameChanged
+    ? new Set(
+        [
+          ["llm-messages", screenRoot.dataset.llmGame !== undefined],
+          ["story-history", screenRoot.dataset.historyPage !== undefined],
+          ["context", screenRoot.dataset.contextMode !== undefined],
+          ["story-log", nextGame !== "" && screenRoot.dataset.storyFrom !== undefined],
+        ]
+          .filter(([, stale]) => stale)
+          .map(([part]) => part),
+      )
+    : new Set();
   if (activeGameChanged) {
     clearGameViewState();
   }
   if (activeGameChanged && nextGame !== "") {
-    if (typeof revertEdit === "function") revertEdit();
-    document.querySelectorAll("#story-log [data-editing]").forEach((entry) => {
-      entry.removeAttribute("data-editing");
-      entry.removeAttribute("data-draft-game");
-    });
-    if (typeof unlockEditing === "function") unlockEditing();
+    if (typeof revertEdit === "function") revertEdit(false);
     if (typeof closeActionPreview === "function") closeActionPreview();
     const commandForm = document.getElementById("command-form");
     if (commandForm) commandForm.removeAttribute("data-draft-game");
@@ -450,7 +452,7 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
     return tpl && !tpl.hasAttribute("data-unchanged");
   });
   const names = written.map((part) => part.dataset.part);
-  const staleCrossGameStory = hadStoryFrom && nextGame !== "" && names.includes("story-log");
+  const skipStoryLogState = staleViewParts.has("story-log") && names.includes("story-log");
   fireScreenEvent("screen:beforemorph", { parts: names, activeGameChanged: activeGameChanged });
   const plans = written.map((part) => planFocusAfterLoad(part));
   written.forEach((part) => {
@@ -462,7 +464,7 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
     });
     htmx.process(part);
   });
-  if (!staleCrossGameStory) {
+  if (!skipStoryLogState) {
     if (storyTpl && !storyUnchanged) {
       storyToken = storyTpl.dataset.token || "";
     }
@@ -506,16 +508,7 @@ function morphParts(parts, body, response, loadNumber, sentStoryToken) {
   }
   fireScreenEvent("screen:loaded", { parts: names });
   resolveScreenWaiters(loadNumber);
-  if (
-    (hadLlmFilter && names.includes("llm-messages")) ||
-    staleCrossGameStory ||
-    (hadHistoryPage && names.includes("story-history")) ||
-    (hadContextMode && names.includes("context")) ||
-    needFreshStoryLog
-  ) {
-    if (hadContextMode && names.includes("context") && typeof resetContextViewState === "function") {
-      resetContextViewState();
-    }
+  if (names.some((name) => staleViewParts.has(name)) || needFreshStoryLog) {
     forgetScreenStamp();
     askNow();
   }

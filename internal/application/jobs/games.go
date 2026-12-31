@@ -31,6 +31,11 @@ func (e *Engine) Stop(ctx context.Context, ref jobspec.GameRef) jobspec.Reply {
 	}
 	wasBusy := g.busy()
 	e.kill(g, "stop")
+	if wasBusy {
+		g.lastJobEnd = jobspec.LastJobEndStopped
+	} else {
+		g.lastJobEnd = jobspec.LastJobEndNone
+	}
 	e.report(jobspec.ActStop, gameF(g))
 	if wasBusy {
 		e.reportGameLife(observe.ActStop, observe.Fields{observe.FieldGame: g.id.String()})

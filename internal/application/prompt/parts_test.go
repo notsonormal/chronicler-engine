@@ -573,6 +573,54 @@ func TestStripPartFraming(t *testing.T) {
 			in:   "<StoryMemory>\n<MemoryEntries>\nPast scenes, oldest first. Each entry records what happened then. A state that an entry describes (a place, a mood, an object, a plan) may have changed since.\n\n[#1-#2] Dawn. Hall. Took part: Amy.\nEntry body.\n</MemoryEntries>\n</StoryMemory>\n",
 			want: "[#1-#2] Dawn. Hall. Took part: Amy.\nEntry body.",
 		},
+		{
+			name: "characters_present",
+			kind: prompt.PartCharactersPresent,
+			in:   "<CharactersPresent>Ann, Bob</CharactersPresent>\n",
+			want: "Ann, Bob",
+		},
+		{
+			name: "preset_role",
+			kind: prompt.PartPresetRole,
+			in:   "<Role>\nWrite the story.\n</Role>\n",
+			want: "Write the story.",
+		},
+		{
+			name: "preset_instructions",
+			kind: prompt.PartPresetInstructions,
+			in:   "<Instructions>\nStay in scene.\n</Instructions>\n",
+			want: "Stay in scene.",
+		},
+		{
+			name: "preset_writing_style",
+			kind: prompt.PartPresetWritingStyle,
+			in:   "<WritingStyle>\nSpare prose.\n</WritingStyle>\n",
+			want: "Spare prose.",
+		},
+		{
+			name: "preset_output_format",
+			kind: prompt.PartPresetOutputFormat,
+			in:   "<OutputFormat>\nTwo paragraphs.\n</OutputFormat>\n",
+			want: "Two paragraphs.",
+		},
+		{
+			name: "rewrite",
+			kind: prompt.PartRewrite,
+			in:   "<Rewrite>\nRevise the passage.\n</Rewrite>\n",
+			want: "Revise the passage.",
+		},
+		{
+			name: "options_direction",
+			kind: prompt.PartOptionsDirection,
+			in:   "<Direction>\nStay cautious.\n</Direction>\n",
+			want: "Stay cautious.",
+		},
+		{
+			name: "history_empty",
+			kind: prompt.PartHistoryEmpty,
+			in:   "<ConversationHistory>\nNo Messages yet.\n</ConversationHistory>\n",
+			want: "No Messages yet.",
+		},
 	}
 
 	for _, tc := range cases {

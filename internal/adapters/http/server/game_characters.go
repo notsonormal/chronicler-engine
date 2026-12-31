@@ -251,10 +251,7 @@ func (s *server) writeCardConflict(
 	if len(rep.Refusal.Lines) > 0 {
 		banner = rep.Refusal.Lines[0]
 	}
-	if err := card.ApplyConflictAndDraft(banner, rep.Refusal.CardConflicts, scalarDrafts, relDrafts); err != nil {
-		s.writeReply(w, ref, words, rep)
-		return
-	}
+	card.ApplyConflictAndDraft(banner, rep.Refusal.CardConflicts, scalarDrafts, relDrafts)
 	html, err := s.Renderer.GameCharacterCard(card)
 	if err != nil {
 		s.writeReply(w, ref, words, rep)

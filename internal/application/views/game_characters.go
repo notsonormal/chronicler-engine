@@ -2,7 +2,6 @@ package views
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -27,48 +26,37 @@ type GameCardStoryChange struct {
 	ReplacedText string
 	NewText      string
 	Reason       string
-	RedoVals     string
 }
 
 type GameCardFieldView struct {
 	Field               story.CardField
-	FieldKey            string
-	Label               string
-	InputID             string
-	InputName           string
-	StartingInputName   string
-	WorldInputName      string
-	Rows                int
 	PartnerKind         story.CardTargetKind
 	PartnerID           ident.CharacterID
 	PartnerName         string
-	PartnerLabel        string
 	IsNewRelationship   bool
 	EffectiveText       string
 	DraftText           string
 	StartingText        string
 	WorldText           string
 	LastEditor          story.CardFieldEditor
-	LastEditorLabel     string
 	PriorText           string
 	ShowPrior           bool
 	WorldChanged        bool
 	CanResetToWorld     bool
-	ResetVals           string
 	LatestAppliedID     ident.CardChangeID
-	UndoVals            string
 	AppliedStoryChanges []GameCardStoryChange
 	UndoneStoryChanges  []GameCardStoryChange
 	SkippedStoryChanges []GameCardStoryChange
 	HasConflict         bool
 	ConflictCurrentText string
-	ConflictEditorLabel string
+	ConflictLastEditor  story.CardFieldEditor
 	ConflictWorldText   string
 }
 
 type GameCardPartnerOption struct {
-	Value string
-	Label string
+	Kind story.CardTargetKind
+	ID   ident.CharacterID
+	Name string
 }
 
 type GameRelationshipDraftItem struct {
@@ -79,24 +67,24 @@ type GameRelationshipDraftItem struct {
 	NewText           string               `json:"new_text"`
 }
 
+type partnerKey struct {
+	kind story.CardTargetKind
+	id   ident.CharacterID
+}
+
 type GameCharacterCard struct {
-	GameID            ident.GameID
-	GameDisplayName   string
-	WorldName         string
-	TargetKind        story.CardTargetKind
-	TargetID          ident.CharacterID
-	IsPersona         bool
-	Name              string
-	ReloadURL         string
-	SaveAction        string
-	ResetAction       string
-	CardChangeAction  string
-	ErrorBanner       string
-	Fields            []GameCardFieldView
-	Relationships     []GameCardFieldView
-	RelationshipsJSON string
-	PartnerOptions    []GameCardPartnerOption
-	AllPartnerNames   map[string]string
+	GameID          ident.GameID
+	GameDisplayName string
+	WorldName       string
+	TargetKind      story.CardTargetKind
+	TargetID        ident.CharacterID
+	IsPersona       bool
+	Name            string
+	ErrorBanner     string
+	Fields          []GameCardFieldView
+	Relationships   []GameCardFieldView
+	PartnerOptions  []GameCardPartnerOption
+	allPartnerNames map[partnerKey]string
 }
 
 type GameCharacterCardContext struct {
@@ -213,86 +201,10 @@ func (r *Reader) GameCharacterCard(ctx context.Context, gameID ident.GameID, kin
 		PersonaName:     gc.overlaid.PersonaMeta.Name,
 		OtherCharacters: others,
 		Meta:            meta,
-	})
+	}), nil
 }
 
-func editorDisplayLabel(ed story.CardFieldEditor) string {
-	switch ed {
-	case story.EditorPlayer:
-		return "Changed by you"
-	case story.EditorStory:
-		return "Changed by the story"
-	case story.EditorWorld:
-		return ""
-	default:
-		return ""
-	}
-}
-
-func marshalVals(v any) (string, error) {
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return "", err
-	}
-	return string(raw), nil
-}
-
-func cardChangeVals(
-	targetKind story.CardTargetKind,
-	targetID ident.CharacterID,
-	id ident.CardChangeID,
-	undone bool,
-	startingText string,
-) (string, error) {
-	return marshalVals(struct {
-		TargetKind   story.CardTargetKind `json:"target_kind"`
-		TargetID     ident.CharacterID    `json:"target_id"`
-		CardChangeID ident.CardChangeID   `json:"card_change_id"`
-		Undone       bool                 `json:"undone"`
-		StartingText *string              `json:"starting_text"`
-	}{
-		TargetKind:   targetKind,
-		TargetID:     targetID,
-		CardChangeID: id,
-		Undone:       undone,
-		StartingText: &startingText,
-	})
-}
-
-func populateCardFieldView(
-	fv *GameCardFieldView,
-	targetKind story.CardTargetKind,
-	targetID ident.CharacterID,
-	st story.CardFieldState,
-) error {
-	worldCopy := st.WorldText
-	resetVals, err := marshalVals(struct {
-		TargetKind        story.CardTargetKind `json:"target_kind"`
-		TargetID          ident.CharacterID    `json:"target_id"`
-		Field             story.CardField      `json:"field"`
-		PartnerKind       story.CardTargetKind `json:"partner_kind,omitempty"`
-		PartnerID         ident.CharacterID    `json:"partner_id,omitempty"`
-		StartingText      string               `json:"starting_text"`
-		StartingWorldText *string              `json:"starting_world_text"`
-	}{
-		TargetKind:        targetKind,
-		TargetID:          targetID,
-		Field:             st.Field,
-		PartnerKind:       st.PartnerKind,
-		PartnerID:         st.PartnerID,
-		StartingText:      st.EffectiveText,
-		StartingWorldText: &worldCopy,
-	})
-	if err != nil {
-		return err
-	}
-	var undoVals string
-	if st.LatestAppliedID != 0 {
-		undoVals, err = cardChangeVals(targetKind, targetID, st.LatestAppliedID, true, st.EffectiveText)
-		if err != nil {
-			return err
-		}
-	}
+func buildCardFieldView(st story.CardFieldState) GameCardFieldView {
 	applied := make([]GameCardStoryChange, 0, len(st.AppliedStoryChanges))
 	for _, cc := range st.AppliedStoryChanges {
 		applied = append(applied, GameCardStoryChange{
@@ -303,15 +215,10 @@ func populateCardFieldView(
 	}
 	undone := make([]GameCardStoryChange, 0, len(st.UndoneStoryChanges))
 	for _, cc := range st.UndoneStoryChanges {
-		redoVals, err := cardChangeVals(targetKind, targetID, cc.ID, false, st.EffectiveText)
-		if err != nil {
-			return err
-		}
 		undone = append(undone, GameCardStoryChange{
 			ID:           cc.ID,
 			ReplacedText: cc.ReplacedText,
 			NewText:      cc.NewText,
-			RedoVals:     redoVals,
 		})
 	}
 	skipped := make([]GameCardStoryChange, 0, len(st.SkippedStoryChanges))
@@ -323,161 +230,83 @@ func populateCardFieldView(
 			Reason:       sk.Reason,
 		})
 	}
-	fieldKey := string(st.Field)
-	if st.Field == story.FieldRelationship {
-		fieldKey = fmt.Sprintf("relationship:%s:%s", st.PartnerKind, st.PartnerID)
+	return GameCardFieldView{
+		Field:               st.Field,
+		PartnerKind:         st.PartnerKind,
+		PartnerID:           st.PartnerID,
+		PartnerName:         st.PartnerName,
+		EffectiveText:       st.EffectiveText,
+		DraftText:           st.EffectiveText,
+		StartingText:        st.EffectiveText,
+		WorldText:           st.WorldText,
+		LastEditor:          st.LastEditor,
+		PriorText:           st.PriorText,
+		ShowPrior:           st.LastEditor != story.EditorWorld,
+		WorldChanged:        st.WorldChanged,
+		CanResetToWorld:     st.LastEditor != story.EditorWorld || len(st.AppliedStoryChanges) > 0,
+		LatestAppliedID:     st.LatestAppliedID,
+		AppliedStoryChanges: applied,
+		UndoneStoryChanges:  undone,
+		SkippedStoryChanges: skipped,
 	}
-	fv.Field = st.Field
-	fv.FieldKey = fieldKey
-	fv.PartnerKind = st.PartnerKind
-	fv.PartnerID = st.PartnerID
-	fv.PartnerName = st.PartnerName
-	fv.EffectiveText = st.EffectiveText
-	fv.DraftText = st.EffectiveText
-	fv.StartingText = st.EffectiveText
-	fv.WorldText = st.WorldText
-	fv.LastEditor = st.LastEditor
-	fv.LastEditorLabel = editorDisplayLabel(st.LastEditor)
-	fv.PriorText = st.PriorText
-	fv.ShowPrior = st.LastEditor != story.EditorWorld
-	fv.WorldChanged = st.WorldChanged
-	fv.CanResetToWorld = st.LastEditor != story.EditorWorld || len(st.AppliedStoryChanges) > 0
-	fv.ResetVals = resetVals
-	fv.LatestAppliedID = st.LatestAppliedID
-	fv.UndoVals = undoVals
-	fv.AppliedStoryChanges = applied
-	fv.UndoneStoryChanges = undone
-	fv.SkippedStoryChanges = skipped
-	return nil
 }
 
-func BuildGameCharacterCard(ctx GameCharacterCardContext) (GameCharacterCard, error) {
+func BuildGameCharacterCard(ctx GameCharacterCardContext) GameCharacterCard {
 	isPersona := ctx.TargetKind == story.CardPersona
-	reloadURL := "/fragment/game/persona"
-	if !isPersona {
-		reloadURL = "/fragment/game/characters/" + string(ctx.TargetID)
-	}
-
-	scalarField := func(inputName, startName, worldName, inputID, label string, rows int, field story.CardField) (GameCardFieldView, error) {
+	fields := make([]GameCardFieldView, 0, len(story.PlayerEditableFields)-1)
+	for _, field := range story.PlayerEditableFields {
+		if field == story.FieldRelationship {
+			continue
+		}
 		st, _ := ctx.Meta.Field(field, "", "")
-		fv := GameCardFieldView{
-			Label:             label,
-			InputID:           inputID,
-			InputName:         inputName,
-			StartingInputName: startName,
-			WorldInputName:    worldName,
-			Rows:              rows,
-		}
-		if err := populateCardFieldView(&fv, ctx.TargetKind, ctx.TargetID, st); err != nil {
-			return GameCardFieldView{}, err
-		}
-		return fv, nil
-	}
-
-	fields := make([]GameCardFieldView, 0, 5)
-	for _, build := range []func() (GameCardFieldView, error){
-		func() (GameCardFieldView, error) {
-			return scalarField("description", "starting_description", "starting_world_description", "game-card-description", "Description", 4, story.FieldDescription)
-		},
-		func() (GameCardFieldView, error) {
-			return scalarField("personality", "starting_personality", "starting_world_personality", "game-card-personality", "Personality", 3, story.FieldPersonality)
-		},
-		func() (GameCardFieldView, error) {
-			return scalarField("scenario", "starting_scenario", "starting_world_scenario", "game-card-scenario", "Scenario", 3, story.FieldScenario)
-		},
-		func() (GameCardFieldView, error) {
-			return scalarField("example_dialogue", "starting_example_dialogue", "starting_world_example_dialogue", "game-card-example-dialogue", "Example dialogue", 3, story.FieldExampleDialogue)
-		},
-		func() (GameCardFieldView, error) {
-			return scalarField("secrets", "starting_secrets", "starting_world_secrets", "game-card-secrets", "Secrets", 3, story.FieldSecrets)
-		},
-	} {
-		fv, err := build()
-		if err != nil {
-			return GameCharacterCard{}, err
-		}
-		fields = append(fields, fv)
-	}
-
-	partnerValue := func(kind story.CardTargetKind, id ident.CharacterID) string {
-		if kind == story.CardPersona {
-			return string(story.CardPersona)
-		}
-		return string(story.CardCharacter) + ":" + string(id)
+		fields = append(fields, buildCardFieldView(st))
 	}
 
 	rels := make([]GameCardFieldView, 0, len(ctx.Meta.Relationships))
-	draftRels := make([]GameRelationshipDraftItem, 0, len(ctx.Meta.Relationships))
-	presentPartners := make(map[string]bool, len(ctx.Meta.Relationships))
+	presentPartners := make(map[partnerKey]bool, len(ctx.Meta.Relationships))
 	for _, rel := range ctx.Meta.Relationships {
 		st, _ := ctx.Meta.Field(story.FieldRelationship, rel.PartnerKind, rel.PartnerID)
-		var fv GameCardFieldView
-		if err := populateCardFieldView(&fv, ctx.TargetKind, ctx.TargetID, st); err != nil {
-			return GameCharacterCard{}, err
-		}
-		if st.PartnerKind == story.CardPersona {
-			fv.PartnerLabel = "Persona"
-		} else {
-			fv.PartnerLabel = "Character"
-		}
-		rels = append(rels, fv)
-		presentPartners[partnerValue(st.PartnerKind, st.PartnerID)] = true
-		worldCopy := st.WorldText
-		draftRels = append(draftRels, GameRelationshipDraftItem{
-			PartnerKind:       st.PartnerKind,
-			PartnerID:         st.PartnerID,
-			StartingText:      st.EffectiveText,
-			StartingWorldText: &worldCopy,
-			NewText:           st.EffectiveText,
-		})
-	}
-
-	rawRels, err := json.Marshal(draftRels)
-	if err != nil {
-		return GameCharacterCard{}, err
+		rels = append(rels, buildCardFieldView(st))
+		presentPartners[partnerKey{kind: st.PartnerKind, id: st.PartnerID}] = true
 	}
 
 	partnerOpts := make([]GameCardPartnerOption, 0, len(ctx.OtherCharacters)+1)
-	allPartnerNames := make(map[string]string, len(ctx.OtherCharacters)+1)
+	allPartnerNames := make(map[partnerKey]string, len(ctx.OtherCharacters)+1)
 	if !isPersona {
-		pVal := partnerValue(story.CardPersona, "")
-		allPartnerNames[pVal] = ctx.PersonaName + " (Persona)"
-		if !presentPartners[pVal] {
+		pk := partnerKey{kind: story.CardPersona}
+		allPartnerNames[pk] = ctx.PersonaName
+		if !presentPartners[pk] {
 			partnerOpts = append(partnerOpts, GameCardPartnerOption{
-				Value: pVal,
-				Label: ctx.PersonaName + " (Persona)",
+				Kind: story.CardPersona,
+				Name: ctx.PersonaName,
 			})
 		}
 	}
 	for _, other := range ctx.OtherCharacters {
-		cVal := partnerValue(story.CardCharacter, ident.CharacterID(other.Key))
-		allPartnerNames[cVal] = other.Name
-		if !presentPartners[cVal] {
+		pk := partnerKey{kind: story.CardCharacter, id: ident.CharacterID(other.Key)}
+		allPartnerNames[pk] = other.Name
+		if !presentPartners[pk] {
 			partnerOpts = append(partnerOpts, GameCardPartnerOption{
-				Value: cVal,
-				Label: other.Name,
+				Kind: story.CardCharacter,
+				ID:   pk.id,
+				Name: other.Name,
 			})
 		}
 	}
 
 	return GameCharacterCard{
-		GameID:            ctx.GameID,
-		GameDisplayName:   ctx.GameDisplayName,
-		WorldName:         ctx.WorldName,
-		TargetKind:        ctx.TargetKind,
-		TargetID:          ctx.TargetID,
-		IsPersona:         isPersona,
-		Name:              ctx.Meta.Name,
-		ReloadURL:         reloadURL,
-		SaveAction:        "/game/characters/save",
-		ResetAction:       "/game/characters/reset",
-		CardChangeAction:  "/game/characters/card-change",
-		Fields:            fields,
-		Relationships:     rels,
-		RelationshipsJSON: string(rawRels),
-		PartnerOptions:    partnerOpts,
-		AllPartnerNames:   allPartnerNames,
-	}, nil
+		GameID:          ctx.GameID,
+		GameDisplayName: ctx.GameDisplayName,
+		WorldName:       ctx.WorldName,
+		TargetKind:      ctx.TargetKind,
+		TargetID:        ctx.TargetID,
+		IsPersona:       isPersona,
+		Name:            ctx.Meta.Name,
+		Fields:          fields,
+		Relationships:   rels,
+		PartnerOptions:  partnerOpts,
+		allPartnerNames: allPartnerNames,
+	}
 }
 
 func (c *GameCharacterCard) ApplyConflictAndDraft(
@@ -485,7 +314,7 @@ func (c *GameCharacterCard) ApplyConflictAndDraft(
 	conflicts []jobspec.CardFieldConflict,
 	scalarDrafts map[story.CardField]string,
 	relDrafts []GameRelationshipDraftItem,
-) error {
+) {
 	c.ErrorBanner = errorBanner
 	bySlot := make(map[string]jobspec.CardFieldConflict, len(conflicts))
 	slotKey := func(field story.CardField, partnerKind story.CardTargetKind, partnerID ident.CharacterID) string {
@@ -505,10 +334,7 @@ func (c *GameCharacterCard) ApplyConflictAndDraft(
 		if cf, ok := bySlot[slotKey(f.Field, "", "")]; ok {
 			f.HasConflict = true
 			f.ConflictCurrentText = cf.CurrentText
-			f.ConflictEditorLabel = editorDisplayLabel(cf.LastEditor)
-			if f.ConflictEditorLabel == "" {
-				f.ConflictEditorLabel = "World"
-			}
+			f.ConflictLastEditor = cf.LastEditor
 			f.ConflictWorldText = cf.WorldText
 		}
 	}
@@ -518,13 +344,14 @@ func (c *GameCharacterCard) ApplyConflictAndDraft(
 		r := &c.Relationships[i]
 		relByKey[slotKey(story.FieldRelationship, r.PartnerKind, r.PartnerID)] = i
 	}
-	partnerNameMap := make(map[string]string, len(c.AllPartnerNames)+len(c.PartnerOptions))
-	for k, v := range c.AllPartnerNames {
+	partnerNameMap := make(map[partnerKey]string, len(c.allPartnerNames)+len(c.PartnerOptions))
+	for k, v := range c.allPartnerNames {
 		partnerNameMap[k] = v
 	}
 	for _, opt := range c.PartnerOptions {
-		if _, ok := partnerNameMap[opt.Value]; !ok {
-			partnerNameMap[opt.Value] = opt.Label
+		pk := partnerKey{kind: opt.Kind, id: opt.ID}
+		if _, ok := partnerNameMap[pk]; !ok {
+			partnerNameMap[pk] = opt.Name
 		}
 	}
 	for _, d := range relDrafts {
@@ -532,29 +359,21 @@ func (c *GameCharacterCard) ApplyConflictAndDraft(
 		if idx, ok := relByKey[k]; ok {
 			c.Relationships[idx].DraftText = d.NewText
 		} else if d.PartnerKind != "" {
-			optKey := string(d.PartnerKind)
-			if d.PartnerKind == story.CardCharacter {
-				optKey += ":" + string(d.PartnerID)
+			pk := partnerKey{kind: d.PartnerKind, id: d.PartnerID}
+			if d.PartnerKind == story.CardPersona {
+				pk.id = ""
 			}
-			name := partnerNameMap[optKey]
+			name := partnerNameMap[pk]
 			if name == "" {
 				name = string(d.PartnerID)
 			}
-			pLabel := "Character"
-			if d.PartnerKind == story.CardPersona {
-				pLabel = "Persona"
-			}
 			c.Relationships = append(c.Relationships, GameCardFieldView{
 				Field:             story.FieldRelationship,
-				FieldKey:          fmt.Sprintf("relationship:%s:%s", d.PartnerKind, d.PartnerID),
 				PartnerKind:       d.PartnerKind,
 				PartnerID:         d.PartnerID,
 				PartnerName:       name,
-				PartnerLabel:      pLabel,
 				IsNewRelationship: true,
 				DraftText:         d.NewText,
-				StartingText:      "",
-				WorldText:         "",
 				LastEditor:        story.EditorWorld,
 			})
 			relByKey[k] = len(c.Relationships) - 1
@@ -565,33 +384,8 @@ func (c *GameCharacterCard) ApplyConflictAndDraft(
 		if cf, ok := bySlot[slotKey(story.FieldRelationship, r.PartnerKind, r.PartnerID)]; ok {
 			r.HasConflict = true
 			r.ConflictCurrentText = cf.CurrentText
-			r.ConflictEditorLabel = editorDisplayLabel(cf.LastEditor)
-			if r.ConflictEditorLabel == "" {
-				r.ConflictEditorLabel = "World"
-			}
+			r.ConflictLastEditor = cf.LastEditor
 			r.ConflictWorldText = cf.WorldText
 		}
 	}
-
-	nextDraftJSON := make([]GameRelationshipDraftItem, 0, len(c.Relationships))
-	for _, r := range c.Relationships {
-		var worldPtr *string
-		if !r.IsNewRelationship {
-			w := r.WorldText
-			worldPtr = &w
-		}
-		nextDraftJSON = append(nextDraftJSON, GameRelationshipDraftItem{
-			PartnerKind:       r.PartnerKind,
-			PartnerID:         r.PartnerID,
-			StartingText:      r.StartingText,
-			StartingWorldText: worldPtr,
-			NewText:           r.DraftText,
-		})
-	}
-	raw, err := json.Marshal(nextDraftJSON)
-	if err != nil {
-		return err
-	}
-	c.RelationshipsJSON = string(raw)
-	return nil
 }

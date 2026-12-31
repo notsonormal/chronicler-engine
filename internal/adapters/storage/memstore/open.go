@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -244,6 +246,17 @@ func (s *memStore) Update(_ context.Context, gameID ident.GameID, fn func(ports.
 		return err
 	}
 	tx.lookupPreset = s.presetLookup(nil)
+	tx.loadCards = func(wk ident.WorldKey, pk ident.PersonaKey) ([]world.Character, world.Persona, error) {
+		if !s.worldVisibleLocked(wk) {
+			return nil, world.Persona{}, &ports.ReadError{Record: failure.RecordWorld, Err: errtext.ErrNotFound}
+		}
+		chars := s.charactersLocked(wk)
+		persona, err := s.personaLocked(pk)
+		if err != nil {
+			return nil, world.Persona{}, err
+		}
+		return chars, persona, nil
+	}
 	committed := false
 	defer func() {
 		if !committed {

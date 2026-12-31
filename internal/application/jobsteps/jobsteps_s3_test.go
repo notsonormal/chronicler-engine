@@ -1,4 +1,4 @@
-package jobsteps
+package jobsteps_test
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -58,9 +59,12 @@ func newMultiScenarioEnv(t *testing.T) *bridgeEnv {
 	storetest.WantOK(t, "Story", err)
 
 	m := mock.New()
-	b := New(st, func(settings.Connection) (ports.Model, error) { return m, nil }, clock, func(string) string { return "" }, nil)
+	models := func(settings.Connection) (ports.Model, error) { return m, nil }
+	env := func(string) string { return "" }
+	b := jobsteps.New(st, models, clock, env, nil)
 	return &bridgeEnv{
 		b: b, store: st, jstore: b.Store(), jmodel: b.Model(), mock: m,
+		models: models, clock: clock, env: env,
 		gameID: gid, gid: gid, msgID: msgs[0].ID,
 	}
 }
@@ -238,7 +242,8 @@ func TestEventRetryReusesStoredEventRecordAndMovesAsTheNewSwipeSays(t *testing.T
 		t.Fatalf("Quantifier: %v", err)
 	}
 	storetest.WantOK(t, "SaveQuantifierResult", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.SaveQuantifierResult(ctx, env.gameID, evJID, res, nil, jobspec.CutFloor{NoCut: true})
+		_, err := tx.SaveQuantifierResult(ctx, env.gameID, evJID, res, false, jobspec.CutFloor{NoCut: true})
+		return err
 	}))
 	msgs, _ := env.store.Story(ctx, env.gid)
 	ev := msgs[len(msgs)-1]

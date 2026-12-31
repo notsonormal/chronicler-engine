@@ -1,4 +1,4 @@
-package jobsteps
+package jobsteps_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
@@ -120,7 +121,7 @@ func TestAReadThatFailsBeforeTheQuantifierCallNamesItsRecord(t *testing.T) {
 						s.Agents = nil
 					}
 				})
-				b := New(failingStore{Store: env.store, read: tc.read},
+				b := jobsteps.New(failingStore{Store: env.store, read: tc.read},
 					func(settings.Connection) (ports.Model, error) { return env.mock, nil },
 					storetest.NewClock(storetest.BaseTime()), func(string) string { return "test-key" }, nil)
 
@@ -150,7 +151,8 @@ func TestASaveWithoutAReadingIsAnError(t *testing.T) {
 	env := newBridgeEnv(t, nil)
 
 	err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.SaveQuantifierResult(ctx, env.gameID, env.msgID, jobspec.QuantifierResult{}, nil, jobspec.CutFloor{NoCut: true})
+		_, err := tx.SaveQuantifierResult(ctx, env.gameID, env.msgID, jobspec.QuantifierResult{}, true, jobspec.CutFloor{NoCut: true})
+		return err
 	})
 
 	var unread *jobspec.ReadError

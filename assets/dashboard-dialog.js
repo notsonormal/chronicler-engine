@@ -42,13 +42,12 @@ let dialogOpenerId = "";
 document.body.addEventListener("htmx:afterSwap", function (evt) {
   if (!evt.detail || evt.detail.target !== editDialogBody) return;
   const request = evt.detail.requestConfig;
-  const fromOutside = !(request && request.elt && editDialog.contains(request.elt));
-  if (!editDialog.open || fromOutside) {
-    dialogOpenerId = request && request.elt ? request.elt.id : "";
-  }
   if (!editDialog.open) {
+    dialogOpenerId = request && request.elt ? request.elt.id : "";
     editDialog.showModal();
     // A closed dialog keeps its scroll position, so the last form's scroll would hide this form's title.
+    editDialog.scrollTop = 0;
+  } else if (evt.detail.xhr && evt.detail.xhr.status === 409) {
     editDialog.scrollTop = 0;
   }
   renderDialogStatus();
@@ -67,14 +66,9 @@ document.body.addEventListener("htmx:beforeSwap", function (evt) {
   const request = evt.detail.requestConfig;
   if (xhr && xhr.status === 409 && xhr.getResponseHeader("X-Chronicler-Card-Conflict") === "1"
       && request && request.elt && editDialog.contains(request.elt)) {
-    evt.detail.shouldSwap = false;
-    document.dispatchEvent(new CustomEvent("card-conflict:beforeswap", { detail: { elt: request.elt } }));
-    editDialogBody.innerHTML = xhr.responseText;
-    htmx.process(editDialogBody);
-    document.dispatchEvent(new CustomEvent("card-conflict:afterswap"));
-    editDialog.scrollTop = 0;
-    renderDialogStatus();
-    focusInto(editDialogBody);
+    evt.detail.shouldSwap = true;
+    evt.detail.target = editDialogBody;
+    if (evt.detail.etc) evt.detail.etc.swapOverride = "innerHTML";
     return;
   }
   if (evt.detail.target !== editDialogBody || !editDialog.open) return;

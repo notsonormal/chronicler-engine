@@ -8,7 +8,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 )
 
-var fireOnce = Answer{Fired: &jobspec.Fired{Text: "the door opens"}}
+var fireOnce = jobspec.Fired{Text: "the door opens"}
 
 // Untraced says that the run leaves the model (a story the model cannot make, a fault that it
 // does not hold, a request that names no Game): its log is not given to TLC.
@@ -30,7 +30,7 @@ func (c *check) OptionsAnswer(opts ...string) {
 }
 
 func (c *check) FireNext() {
-	c.Model.Next(jobspec.RoleTrigger, Plan{Answer: &fireOnce})
+	c.Store.FireNext(&fireOnce)
 }
 
 func (c *check) HoldNext(role jobspec.Role) { c.Model.HoldNext(role) }

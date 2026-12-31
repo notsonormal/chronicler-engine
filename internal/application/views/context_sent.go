@@ -74,7 +74,7 @@ func (r *Reader) ContextSent(ctx context.Context, gameID ident.GameID, busy bool
 	if err != nil {
 		return ContextSentView{}, err
 	}
-	msgs, err := r.store.Story(ctx, gameID)
+	outline, err := r.store.StoryOutline(ctx, gameID)
 	if err != nil {
 		return ContextSentView{}, err
 	}
@@ -86,8 +86,8 @@ func (r *Reader) ContextSent(ctx context.Context, gameID ident.GameID, busy bool
 	}
 
 	msgIdx := -1
-	for i := len(msgs) - 1; i >= 0; i-- {
-		if story.IsNarrationKind(msgs[i].Kind) {
+	for i := len(outline) - 1; i >= 0; i-- {
+		if story.IsNarrationKind(outline[i].Kind) {
 			msgIdx = i
 			break
 		}
@@ -98,7 +98,20 @@ func (r *Reader) ContextSent(ctx context.Context, gameID ident.GameID, busy bool
 		view.UnavailableReason = "No Narration Message exists in this story yet."
 		return view, nil
 	}
-	msg := msgs[msgIdx]
+	win, err := r.store.StoryWindow(ctx, gameID, ports.StoryWindowQuery{
+		FromID: outline[msgIdx].ID,
+		Limit:  1,
+	})
+	if err != nil {
+		return ContextSentView{}, err
+	}
+	if len(win.Messages) == 0 || win.Messages[0].ID != outline[msgIdx].ID {
+		view.Mode = SentModeUnavailable
+		view.Unavailable = true
+		view.UnavailableReason = "No Narration Message exists in this story yet."
+		return view, nil
+	}
+	msg := win.Messages[0]
 	if msg.ActiveSwipeIndex < 0 || msg.ActiveSwipeIndex >= len(msg.Swipes) {
 		view.Mode = SentModeUnavailable
 		view.Unavailable = true
@@ -165,7 +178,7 @@ func (r *Reader) ContextSent(ctx context.Context, gameID ident.GameID, busy bool
 	case !hasRaw && hasParts:
 		view.Mode = SentModeNoPromptText
 		view.Notice = "Prompt storing was off when this call ran (or stored prompts were purged). Showing part names and sizes without prompt text."
-		view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, nil, msgs, memEntries)
+		view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, nil, outline, memEntries)
 		return view, nil
 	case !hasRaw && !hasParts:
 		view.Mode = SentModeUnavailable
@@ -176,7 +189,7 @@ func (r *Reader) ContextSent(ctx context.Context, gameID ident.GameID, busy bool
 		view.Mode = SentModeSingleUserMessage
 		view.Notice = "This Connection merges all messages into one user message (SingleUserMessage), so stored part spans do not slice the raw request. Showing the raw text undivided beside the list of parts."
 		view.RawMessages = toContextSentRawMessages(rawMsgs)
-		view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, nil, msgs, memEntries)
+		view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, nil, outline, memEntries)
 		return view, nil
 	}
 
@@ -185,12 +198,12 @@ func (r *Reader) ContextSent(ctx context.Context, gameID ident.GameID, busy bool
 		view.Mode = SentModeSingleUserMessage
 		view.Notice = "Stored part spans do not align with the raw request bytes. Showing the raw text undivided beside the list of parts."
 		view.RawMessages = toContextSentRawMessages(rawMsgs)
-		view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, nil, msgs, memEntries)
+		view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, nil, outline, memEntries)
 		return view, nil
 	}
 
 	view.Mode = SentModeSliced
-	view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, slicedTexts, msgs, memEntries)
+	view.Slices, view.TotalPartTokens = r.buildSentSlices(ctx, gameID, llmMsg.PromptParts, slicedTexts, outline, memEntries)
 	return view, nil
 }
 
@@ -236,7 +249,7 @@ func (r *Reader) buildSentSlices(
 	gameID ident.GameID,
 	spans []story.PromptPartSpan,
 	slicedTexts []string,
-	msgs []story.Message,
+	outline []story.OutlineRow,
 	memEntries []story.MemoryEntry,
 ) ([]ContextSlice, int) {
 	slicesOut := orderedContextSlices()
@@ -244,20 +257,8 @@ func (r *Reader) buildSentSlices(
 	for i, s := range slicesOut {
 		sliceIdx[s.Kind] = i
 	}
-	msgOrdinal := make(map[ident.MessageID]int, len(msgs))
-	msgNames := make(map[string]string, len(msgs))
-	for i, m := range msgs {
-		ord := i + 1
-		msgOrdinal[m.ID] = ord
-		msgNames[strconv.FormatInt(int64(m.ID), 10)] = messageDisplayName(m.Kind, ord)
-	}
-	memByItem := make(map[string]story.MemoryEntry, len(memEntries)*2)
-	for _, entry := range memEntries {
-		if entry.ID != 0 {
-			memByItem[strconv.FormatInt(int64(entry.ID), 10)] = entry
-		}
-		memByItem[fmt.Sprintf("%d-%d", entry.FirstMessageID, entry.LastMessageID)] = entry
-	}
+	msgOrdinal, msgNames := buildMessageOrdinalsFromOutline(outline)
+	memByItem := indexMemoryEntries(memEntries)
 
 	nextParts, hasNext := r.nextPartsForComparison(ctx, gameID)
 	seen := make(map[sentPartKey]int, len(spans))
@@ -277,22 +278,16 @@ func (r *Reader) buildSentSlices(
 				name = fmt.Sprintf("Message #%d", formatMessageOrdinal(msgOrdinal, ident.MessageID(id)))
 			}
 		case prompt.PartOpening:
-			if id, err := strconv.ParseInt(sp.Item, 10, 64); err == nil {
-				name = fmt.Sprintf("Opening Narration (#%d)", formatMessageOrdinal(msgOrdinal, ident.MessageID(id)))
-			}
+			name = openingPartDisplayName(msgOrdinal, sp.Item)
 		case prompt.PartMemoryEntry:
 			if entry, ok := memByItem[sp.Item]; ok {
-				firstOrd := formatMessageOrdinal(msgOrdinal, entry.FirstMessageID)
-				lastOrd := formatMessageOrdinal(msgOrdinal, entry.LastMessageID)
-				name = "Messages " + formatMessageRange(firstOrd, lastOrd)
+				name, _ = memoryEntryDisplayName(msgOrdinal, entry.FirstMessageID, entry.LastMessageID)
 			} else if firstID, lastID, ok := parseMemorySpanIDs(sp.Item, sp.Name); ok {
-				firstOrd := formatMessageOrdinal(msgOrdinal, firstID)
-				lastOrd := formatMessageOrdinal(msgOrdinal, lastID)
-				name = "Messages " + formatMessageRange(firstOrd, lastOrd)
+				name, _ = memoryEntryDisplayName(msgOrdinal, firstID, lastID)
 			}
 		}
 		if name == "" {
-			name = defaultSentPartName(kind, sp.Item)
+			name = contextPartDisplayName(kind, sp.Item)
 		}
 
 		item := ContextItem{
@@ -342,10 +337,10 @@ type nextPartSnap struct {
 }
 
 func (r *Reader) nextPartsForComparison(ctx context.Context, gameID ident.GameID) (map[sentPartKey][]nextPartSnap, bool) {
-	if r.nextPrompt == nil {
+	if r.storyView == nil {
 		return nil, false
 	}
-	next, err := r.nextPrompt.NextNarratorPrompt(ctx, gameID, "")
+	next, err := r.storyView.NextNarratorPrompt(ctx, gameID, "")
 	if err != nil || next.Missing != nil {
 		return nil, false
 	}
@@ -384,7 +379,8 @@ func partChangedSinceCall(
 	switch kind {
 	case prompt.PartMessage, prompt.PartLoadedCharacter, prompt.PartLoadedLore,
 		prompt.PartCharacter, prompt.PartWorld, prompt.PartWorldLore,
-		prompt.PartOpening, prompt.PartMemoryEntry, prompt.PartObjective, prompt.PartObjectiveLore:
+		prompt.PartOpening, prompt.PartMemoryEntry,
+		prompt.PartObjective, prompt.PartObjectiveStarted, prompt.PartObjectiveLore:
 		return false
 	default:
 		return sp.Tokens != snaps[occ].tokens
@@ -408,53 +404,6 @@ func isPersistentPartKind(kind prompt.PartKind) bool {
 		return false
 	default:
 		return false
-	}
-}
-
-func defaultSentPartName(kind prompt.PartKind, item string) string {
-	switch kind {
-	case prompt.PartPresetRole:
-		return "Role"
-	case prompt.PartPresetInstructions:
-		return "Instructions"
-	case prompt.PartStoryFrame:
-		return "Story frame"
-	case prompt.PartPresetWritingStyle:
-		return "Writing style"
-	case prompt.PartWorldWritingStyle:
-		return "World writing style"
-	case prompt.PartPresetOutputFormat:
-		return "Output format"
-	case prompt.PartClosing:
-		return "Dramatic irony closing"
-	case prompt.PartPlayerInput:
-		return "Player Input"
-	case prompt.PartGuide:
-		return "Guided Generation"
-	case prompt.PartEvent:
-		return "Trigger event"
-	case prompt.PartAuthorsNote:
-		return "Author's Note"
-	case prompt.PartNudge:
-		return "Trigger nudge"
-	case prompt.PartStartPremise:
-		return "Start premise"
-	case prompt.PartRewrite:
-		return "Rewrite request"
-	case prompt.PartCharactersPresent:
-		return "Characters present"
-	case prompt.PartHistoryEmpty:
-		return "History note"
-	case prompt.PartMessage:
-		if item != "" {
-			return "Message #" + item
-		}
-		return "Message"
-	default:
-		if item != "" {
-			return item
-		}
-		return string(kind)
 	}
 }
 

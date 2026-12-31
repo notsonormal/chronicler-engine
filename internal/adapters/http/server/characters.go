@@ -34,12 +34,12 @@ func (s *server) editCharacterForm(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) renderCharacterForm(w http.ResponseWriter, r *http.Request, formCtx catalogue.CharacterFormContext, err error) {
 	if err != nil {
-		s.writeSettingsError(w, r.Method, formWords, "", err, true)
+		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
 	pickable, err := s.pickableImages(r)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, formWords, "", err, true)
+		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
 	model, err := views.BuildCharacterForm(formCtx, pickable)
@@ -79,7 +79,7 @@ func (s *server) saveCharacterForm(
 	name := sub.fields["name"]
 	rels, err := world.ParseRelationshipsJSON(sub.fields["relationships_json"])
 	if err != nil {
-		s.writeSettingsError(w, r.Method, words, name, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), true)
+		s.writeHTTPError(w, r.Method, words, name, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), true)
 		return
 	}
 	sheet, inv := sub.sheetAndInventory()
@@ -90,7 +90,7 @@ func (s *server) saveCharacterForm(
 		CardSheet: sheet,
 	}
 	if _, err := save(r.Context(), card, sub.uploads); err != nil {
-		s.writeSettingsError(w, r.Method, words, name, err, true)
+		s.writeHTTPError(w, r.Method, words, name, err, true)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -101,7 +101,7 @@ func (s *server) deleteCharacterConfirm(w http.ResponseWriter, r *http.Request) 
 	key := ident.CharacterID(r.PathValue("key"))
 	impact, err := s.Characters.DeleteImpact(r.Context(), worldKey, key)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, formWords, "", err, true)
+		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
 	html, err := s.Renderer.CharacterDeleteConfirm(views.BuildCharacterDeleteConfirm(impact))
@@ -116,7 +116,7 @@ func (s *server) deleteCharacter(w http.ResponseWriter, r *http.Request) {
 	key := ident.CharacterID(r.PathValue("key"))
 	name := r.PostForm.Get("name")
 	if err := s.Characters.Delete(r.Context(), worldKey, key); err != nil {
-		s.writeSettingsError(w, r.Method, deleteCharacterWords, name, err, true)
+		s.writeHTTPError(w, r.Method, deleteCharacterWords, name, err, true)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -127,7 +127,7 @@ func (s *server) copyCharacterForm(w http.ResponseWriter, r *http.Request) {
 	key := ident.CharacterID(r.PathValue("key"))
 	copyCtx, err := s.Characters.CopyContext(r.Context(), worldKey, key)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, formWords, "", err, true)
+		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
 	html, err := s.Renderer.CopyDialog(views.BuildCharacterCopyDialog(copyCtx))
@@ -142,12 +142,12 @@ func (s *server) copyCharacter(w http.ResponseWriter, r *http.Request) {
 	key := ident.CharacterID(r.PathValue("key"))
 	targetWorldKey, err := views.ParseCopyTargetWorldKey(r.PostForm.Get("target"))
 	if err != nil {
-		s.writeSettingsError(w, r.Method, copyCharacterWords, "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), true)
+		s.writeHTTPError(w, r.Method, copyCharacterWords, "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), true)
 		return
 	}
 	card, err := s.Characters.Copy(r.Context(), worldKey, key, targetWorldKey)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, copyCharacterWords, "", err, true)
+		s.writeHTTPError(w, r.Method, copyCharacterWords, "", err, true)
 		return
 	}
 	selection := (views.WorldsSelection{

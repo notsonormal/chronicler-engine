@@ -171,16 +171,16 @@ func TestSettingsErrorMappingHandlesStorageLimitAndSentinels(t *testing.T) {
 		s := &server{Deps: Deps{Ledger: revision.New(nil)}}
 		rec := httptest.NewRecorder()
 		observeRequests(log, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			s.writeSettingsError(w, http.MethodPost, gameWords, "", tc.err, tc.notFound)
+			s.writeHTTPError(w, http.MethodPost, gameWords, "", tc.err, tc.notFound)
 		})).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/games", nil))
 		if rec.Code != tc.wantStatus {
-			t.Errorf("writeSettingsError(%v) status = %d, want %d", tc.err, rec.Code, tc.wantStatus)
+			t.Errorf("writeHTTPError(%v) status = %d, want %d", tc.err, rec.Code, tc.wantStatus)
 		}
 		if !strings.Contains(rec.Body.String(), tc.wantText) {
-			t.Errorf("writeSettingsError(%v) body = %q, want %q", tc.err, rec.Body.String(), tc.wantText)
+			t.Errorf("writeHTTPError(%v) body = %q, want %q", tc.err, rec.Body.String(), tc.wantText)
 		}
 		if tc.wantStatus == http.StatusBadRequest && !strings.Contains(logBuf.String(), "reason="+tc.wantReason) {
-			t.Errorf("writeSettingsError(%v) log = %q, want reason=%s", tc.err, logBuf.String(), tc.wantReason)
+			t.Errorf("writeHTTPError(%v) log = %q, want reason=%s", tc.err, logBuf.String(), tc.wantReason)
 		}
 	}
 }
