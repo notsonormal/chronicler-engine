@@ -243,7 +243,7 @@
         "key": "octal_at_the_warehouse",
         "narration": {
             "name": "The Warehouse",
-            "narration_prompt": "Octal has set a trap for {{user}} in the warehouse. If {{user}} is not inside yet, Katryn leads him in. In this order:\n1. The door locks behind him.\n2. Octal speaks from the ledge at the far end, with Katryn beside him. He enjoys this: he says who he is, mocks {{user}} as a rat, and orders him to keep away from Laurie and Cassie.\n3. A steam roller, a bulldozer and a rock drill start up without drivers and come at {{user}} between the crates.\n\nStop there, before they reach him. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "Octal has set a trap for {{user}} in the warehouse. If {{user}} is not inside yet, Katryn leads him in. In this order:\n1. The door locks behind him.\n2. Octal speaks from the ledge at the far end, and Katryn goes up to stand beside him. He enjoys this: he says who he is, mocks {{user}} as a rat, and orders him to keep away from Laurie and Cassie.\n3. A steam roller, a bulldozer and a rock drill start up without drivers and come at {{user}} between the crates.\n\nStop there, before they reach him. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "region_id": "industrial_site",
