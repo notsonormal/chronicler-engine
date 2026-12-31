@@ -71,6 +71,19 @@ function preparePkGirlAllOpen(dir: string): void {
   writeFileSync(worldPath, JSON.stringify(world));
 }
 
+function preparePkGirlLongPlaceLine(dir: string): void {
+  preparePkGirlAllOpen(dir);
+  const mapPath = join(dir, "worlds/the_pk_girl/map.json");
+  const map = JSON.parse(readFileSync(mapPath, "utf8"));
+  map.overworld.regions.push({
+    id: "old_harbor",
+    name: "The Old Harbor District",
+    travel_room: "harbor_quay",
+    rooms: [{ id: "harbor_quay", name: "Harbor Quay", description: "A quay.", exits: {}, items: [] }],
+  });
+  writeFileSync(mapPath, JSON.stringify(map));
+}
+
 function prepareFourCharacters(dir: string): void {
   const path = join(dir, "worlds/death_flag/world.json");
   const world = JSON.parse(readFileSync(path, "utf8"));
@@ -456,7 +469,7 @@ test("a move and a swipe switch show the active Swipe's Room map", async ({ page
 
 // [docs/specs/browser_visual_sidebar.md] SCENARIO: 9
 test("a current Objective highlights its place, and a long line of places wraps without covering a Room", needsLayout, async ({ page, launch }) => {
-  const engine = await launch({}, { prepareData: preparePkGirlAllOpen });
+  const engine = await launch({}, { prepareData: preparePkGirlLongPlaceLine });
   await openWithGame(page, engine, "the_pk_girl", "jake_calloway");
 
   await expect(page.locator(".room-map-room[data-room-id='mall_front']")).toHaveAttribute("data-highlight", "");
@@ -470,7 +483,7 @@ test("a current Objective highlights its place, and a long line of places wraps 
   await expect(also).toContainText("Other places: ");
   await expect(also).not.toContainText("Next:");
   await expect(also).not.toContainText("Langston Bridge");
-  await expect(also.locator(".room-map-place")).toHaveCount(5);
+  await expect(also.locator(".room-map-place")).toHaveCount(6);
 
   const geometry = await page.evaluate(() => {
     const also = document.querySelector(".room-map-also")!.getBoundingClientRect();
