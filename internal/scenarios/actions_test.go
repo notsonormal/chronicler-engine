@@ -300,6 +300,8 @@ func TestAFailedCutOrUnreadableQuantifierStillCompletesTheActionWithThePriorChar
 		"the call fails":             {Err: httpFailure},
 		"the answer hits the limit":  {Text: `{"characters_present": []`, Cut: true},
 		"the answer is not a report": {Text: "The room is quiet and nobody speaks."},
+		"plain text names someone":   {Text: "Bob is here."},
+		"the answer has no list":     {Text: `{"error":"I cannot help with that."}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

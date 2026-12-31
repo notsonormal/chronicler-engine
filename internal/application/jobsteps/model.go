@@ -387,7 +387,7 @@ func (m *modelAdapter) askQuantifier(ctx context.Context, call jobspec.Call, ask
 	if err != nil {
 		return fallback(sink.log()), toCallError(err)
 	}
-	return quantifierResult(parsed.Apply(rules.Keeping(ask.state), ask.known), ask.world, ask.personaName, sink.log()), nil
+	return quantifierResult(parsed.ForRules(), ask.world, ask.personaName, sink.log()), nil
 }
 
 func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobspec.QuantifierResult, error) {

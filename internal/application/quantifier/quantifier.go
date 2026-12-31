@@ -4,24 +4,12 @@
 package quantifier
 
 import (
-	"slices"
-
-	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 )
 
-func (r Result) Apply(keeping rules.QuantifierResult, known []ident.CharacterID) rules.QuantifierResult {
-	out := rules.QuantifierResult{
+func (r Result) ForRules() rules.QuantifierResult {
+	return rules.QuantifierResult{
 		Destination: r.Destination, NewRoomDescription: r.NewRoom, NewRoomRegion: r.Region,
-		NewRoomJoins: r.Joins, NewRoomDirection: r.Direction, Present: keeping.Present,
+		NewRoomJoins: r.Joins, NewRoomDirection: r.Direction, Present: r.Characters,
 	}
-	if r.Confidence != low {
-		out.Present = nil
-		for _, id := range r.Characters {
-			if slices.Contains(known, id) {
-				out.Present = append(out.Present, id)
-			}
-		}
-	}
-	return out
 }
