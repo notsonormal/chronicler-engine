@@ -134,7 +134,7 @@
         "key": "the_plaza",
         "name": "The plaza",
         "direction": "Cassie remembers that the men who took her spoke of some \"silo\", and nobody knows what it means. The plaza district is the busiest part of the city, and somebody there may know. Waiting at Monika's house brings no answers. Cassie would love to come along, and knows that she should not.",
-        "done_when": "Since Ethan started his search, {{user}} has been to the plaza district and has left it again.",
+        "done_when": "After a card was slipped into {{user}}'s hand in the plaza district, {{user}} has left the district.",
         "needs": [
             "word_of_a_silo"
         ],

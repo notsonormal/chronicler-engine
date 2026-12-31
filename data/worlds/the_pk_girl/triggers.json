@@ -172,11 +172,19 @@
     },
     {
         "key": "cassie_remembers_a_silo",
-        "nudge": "Cassie remembers that the kidnappers once mentioned some \"silo\", and she says so herself. Laurie thinks of the plaza district, the busiest part of the city, and says that somebody there must know something that can help. If they have already said this, Laurie asks {{user}} whether he will go and ask around there.",
+        "nudge": "Cassie remembers that the kidnappers once mentioned some \"silo\", and she says so herself. Then Laurie, or Monika if Laurie is not in the house, names the plaza district, the busiest part of the city, and says that somebody there must know something that can help. If this has already been said, the same woman asks {{user}} whether he will go and ask around there. If Laurie is not in the house, she does not speak.",
         "repeat": false,
         "region_id": "monikas_house",
         "objective": "word_of_a_silo",
         "after": 0,
+        "every": 4
+    },
+    {
+        "key": "back_to_cassie",
+        "nudge": "If {{user}} is away from Monika's house, somebody who is with him says that Cassie may remember more about the men than she has told, and wants to go back and ask her. If {{user}} is alone, Monika phones him instead: Cassie has remembered something, and she will tell it only to him. If he is at Monika's house or on the way there, leave this out.",
+        "repeat": false,
+        "objective": "word_of_a_silo",
+        "after": 3,
         "every": 4
     },
     {
