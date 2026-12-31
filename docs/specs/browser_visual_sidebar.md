@@ -2,7 +2,7 @@
 
 Endpoint: browser DOM.
 
-The sidebar is the `visual-sidebar` part. Its box shows the Map tab first, and the Picture tab when the Room has an image or the World has a default Room image. Below the box sit the clickable portraits of present Characters (`#sidebar-portrait-<id>`), each opening the read-only Character preview (`GET /fragment/game/characters/:id/view`) in `#edit-dialog`; there is no `#sidebar-characters-btn` button.
+## Scenarios
 
 #### Scenario 1: The box opens on the Map tab and switches to the Picture tab
 
@@ -46,7 +46,7 @@ Then the Picture tab has focus and is selected, and its panel is visible
 When the player presses ArrowLeft
 Then the Map tab has focus and is selected
 When the window is a phone and the tab row is vertical
-Then the tablist reports vertical orientation and ArrowDown moves to the next tab
+Then the tab row reports vertical orientation and ArrowDown moves to the next tab
 ```
 
 #### Scenario 5: A map larger than the box can be dragged with the mouse, touch and arrow keys, and a click does nothing
@@ -158,14 +158,13 @@ And each label fits inside its Room box, not cut off
 #### Scenario 13: Without the map script the box shows the server's Room list and places line
 
 ```gherkin
-Given the browser cannot load dashboard-room-map.js
+Given the browser cannot load the map script
 When the dashboard is loaded
 Then the box shows the Room list with the current Room marked here
 And the list holds the next area, and the box shows the "Other places:" line
 And no drawn map is added
-And the empty map view element is hidden
+And the empty map view is hidden
 ```
-
 
 #### Scenario 14: A refresh that brings a Room without a picture shows the map and no tab row
 
@@ -177,10 +176,10 @@ Then the box has no tab row and no Picture tab
 And the map panel is visible and drawn
 ```
 
-#### Scenario 15: The chosen tab survives a screen load when localStorage is blocked
+#### Scenario 15: The chosen tab survives a screen load when the browser refuses its storage
 
 ```gherkin
-Given localStorage throws when it is read or written
+Given the browser throws when its storage is read or written
 And the player chose the Picture tab
 When the sidebar loads a screen again
 Then the Picture tab is still selected and the picture panel is visible
@@ -201,11 +200,11 @@ Then the new Game opens with the map centred on the current Room
 ```gherkin
 Given the player holds a mouse button down and drags the map
 When the sidebar loads a screen again
-Then the map view is the same element
+Then the map view is not replaced
 And moving the mouse again still moves the map
 Given the player holds a finger down and drags the map
 When the sidebar loads a screen again
-Then the map view is the same element
+Then the map view is not replaced
 And moving the finger again still moves the map
 ```
 
