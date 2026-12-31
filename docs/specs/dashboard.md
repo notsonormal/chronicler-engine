@@ -401,3 +401,23 @@ And the client POST /status/reset-busy
 Then the stop answers "reset"
 And the status display answers Ready
 ```
+
+#### Scenario 29: The status element marks how the last Job ended and clears on failure-clearing events
+
+```gherkin
+Given a Game whose Job ends as one row of the Examples table below
+When the client requests GET /screen?parts=status-display
+Then the status element carries data-last-job-end with the mark of that row
+When the client sends a clearing event (a new Action, Autoplay start, Stop while idle, swipe switch, delete of the last Message, or Game reset)
+And the client requests GET /screen?parts=status-display
+Then the status element carries no data-last-job-end attribute
+
+Examples:
+| Outcome | Mark |
+| a Narration Job succeeds | done |
+| a /options Job succeeds | done |
+| a Job fails before its text save | failed |
+| a Job fails and its failure line cannot be saved | failed |
+| a /options Job fails at its Options call | failed |
+| a running Job is stopped with POST /status/reset-busy | stopped |
+```

@@ -90,22 +90,18 @@ function giveBackAnUnsavedAction() {
   }
   unsavedActions.delete(game);
   if (lastStoryEntryId() !== action.lastEntryId) return;
-  if (!action.stopped && endedWithItsEffect(action)) return;
+  const end = lastJobEnd();
+  if (!action.stopped && !statusShows("failed") && end !== "failed" && end !== "stopped") return;
   const input = commandInput();
   if (!input || input.value !== "") return;
   input.value = action.text;
   syncCommandDraft();
 }
 
-// A Job that ends without a new story entry has failed even when its failure line was not
-// saved; only a working /options ends that way.
-function endedWithItsEffect(action) {
-  if (statusShows("failed")) return false;
-  const dock = document.getElementById("options-dock");
-  return (
-    /^\s*\/options(\s|$)/i.test(action.text) &&
-    !(dock && dock.querySelector(".options-notice"))
-  );
+function lastJobEnd() {
+  const statusDisplay = document.getElementById("status-display");
+  const el = statusDisplay && statusDisplay.querySelector("[data-status]");
+  return el ? el.dataset.lastJobEnd || "" : "";
 }
 
 function endPendingWhenScreenShows(stamp) {

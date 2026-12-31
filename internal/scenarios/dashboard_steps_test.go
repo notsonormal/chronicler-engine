@@ -3,7 +3,9 @@ package scenarios_test
 import (
 	"context"
 	"errors"
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -545,4 +547,116 @@ func TestStopAtEachModelCallLeavesTheRecordsOfTheStepReached(t *testing.T) {
 			t.Fatalf("expected draft marked used: %+v", chats[lastID])
 		}
 	})
+}
+
+// [docs/specs/dashboard.md] SCENARIO: 29
+func TestStatusElementMarksLastJobEndAndClearsOnClearingEvents(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	ctx := context.Background()
+
+	requireMark := func(want string) {
+		t.Helper()
+		st := a.Status()
+		if want == "" {
+			if strings.Contains(st, "data-last-job-end") {
+				t.Fatalf("expected no data-last-job-end, got: %s", st)
+			}
+			return
+		}
+		if !strings.Contains(st, `data-last-job-end="`+want+`"`) {
+			t.Fatalf("expected data-last-job-end=%q, got: %s", want, st)
+		}
+	}
+
+	requireMark("")
+
+	// Narration Job succeeds -> done; Delete clears.
+	a.Model.Queue("narration", mock.Reply{Text: "First room."})
+	a.Run("look")
+	requireMark("done")
+	rows := a.Rows()
+	lastID := strconv.FormatInt(int64(rows[len(rows)-1].ID), 10)
+	if rec := a.Post("/history/delete", url.Values{"message": {lastID}}); rec.Code != 200 {
+		t.Fatalf("delete = %d %s", rec.Code, rec.Body)
+	}
+	requireMark("")
+
+	// /options Job succeeds -> done; Continue + Retry sets done; Swipe switch clears.
+	a.Model.Queue("options", mock.Reply{Text: "<Option>Wait</Option>"})
+	a.Run("/options")
+	requireMark("done")
+	a.Model.Queue("narration", mock.Reply{Text: "Wind blows."})
+	a.Run("")
+	requireMark("done")
+	rows = a.Rows()
+	lastID = strconv.FormatInt(int64(rows[len(rows)-1].ID), 10)
+	a.Model.Queue("narration", mock.Reply{Text: "Retried."})
+	if rec := a.Post("/swipe/new", url.Values{"message": {lastID}}); rec.Code != 200 {
+		t.Fatalf("retry = %d %s", rec.Code, rec.Body)
+	}
+	a.Done()
+	requireMark("done")
+	if rec := a.Post("/message/"+lastID+"/swipe/0", nil); rec.Code != 200 {
+		t.Fatalf("swipe switch = %d %s", rec.Code, rec.Body)
+	}
+	requireMark("")
+
+	// /options Job fails at Options call -> failed (even though data-status is idle).
+	a.Model.Queue("options", mock.Reply{Err: errors.New("options error")}, mock.Reply{Err: errors.New("options error")})
+	a.Run("/options")
+	if st := a.Status(); !strings.Contains(st, `data-status="idle"`) || !strings.Contains(st, `data-last-job-end="failed"`) {
+		t.Fatalf("failed /options status = %s", st)
+	}
+
+	// Stop while idle clears the mark; Autoplay start clears it while running, then sets done.
+	if rec := a.Post("/status/reset-busy", nil); rec.Code != 200 {
+		t.Fatalf("idle stop = %d %s", rec.Code, rec.Body)
+	}
+	requireMark("")
+	gate := make(chan struct{})
+	a.Model.Queue("narration", mock.Reply{Gate: gate, Text: "Autoplay scene."})
+	if rec := a.Post("/autoplay", url.Values{"cycles": {"1"}}); rec.Code != 200 {
+		close(gate)
+		t.Fatalf("autoplay = %d %s", rec.Code, rec.Body)
+	}
+	<-a.Model.Started()
+	requireMark("")
+	close(gate)
+	a.Done()
+	requireMark("done")
+
+	// Stop while a Job runs -> stopped; new Job clears it while running.
+	releaseHeld := a.Held("held action", mock.Reply{Text: "Too late."})
+	if rec := a.Post("/status/reset-busy", nil); rec.Code != 200 {
+		releaseHeld()
+		t.Fatalf("busy stop = %d %s", rec.Code, rec.Body)
+	}
+	releaseHeld()
+	a.WaitLate(1)
+	requireMark("stopped")
+
+	releaseNext := a.Held("check clear", mock.Reply{Text: "Running."})
+	requireMark("")
+	releaseNext()
+	a.Done()
+	requireMark("done")
+
+	// Failed Job whose failure line save fails -> failed; Reset clears.
+	releaseFail := a.Held("fail unsaved", mock.Reply{Err: errors.New("model down")})
+	a.Faults.Fail("SetFailure", errors.New("disk full"))
+	releaseFail()
+	a.Done()
+	if st := a.Status(); !strings.Contains(st, `data-status="idle"`) || !strings.Contains(st, `data-last-job-end="failed"`) {
+		t.Fatalf("unsaved failure line status = %s", st)
+	}
+	if rec := a.Post("/reset", nil); rec.Code != 200 {
+		t.Fatalf("reset = %d %s", rec.Code, rec.Body)
+	}
+	newID, ok, err := a.Games.Initial(ctx)
+	if err != nil || !ok {
+		t.Fatalf("initial after reset = (%d, %v, %v)", newID, ok, err)
+	}
+	a.Game = newID
+	requireMark("")
 }

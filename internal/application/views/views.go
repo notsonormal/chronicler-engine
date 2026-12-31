@@ -470,13 +470,14 @@ const (
 type Status struct {
 	Kind                StatusKind
 	Label               string
+	LastJobEnd          jobspec.LastJobEnd
 	Failure             failure.Failure
 	DemoBudgetExhausted bool
 }
 
 func (r *Reader) Status(ctx context.Context, id ident.GameID) Status {
 	st := r.status(ctx, id)
-	var base Status
+	base := Status{LastJobEnd: st.LastJobEnd}
 	switch st.State {
 	case jobspec.StatusThinking:
 		base.Kind = Thinking

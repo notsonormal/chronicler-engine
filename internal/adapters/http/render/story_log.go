@@ -182,6 +182,7 @@ func (r *Renderer) OptionsDock(v views.OptionsDock) (string, error) {
 type statusData struct {
 	Kind                string
 	Label               string
+	LastJobEnd          string
 	Line                string
 	Raw                 string
 	DemoBudgetExhausted bool
@@ -190,19 +191,20 @@ type statusData struct {
 func (r *Renderer) Status(v views.Status) (string, error) {
 	switch v.Kind {
 	case views.Thinking:
-		return r.run("status-display", statusData{Kind: "thinking", Label: v.Label})
+		return r.run("status-display", statusData{Kind: "thinking", Label: v.Label, LastJobEnd: string(v.LastJobEnd)})
 	case views.Autoplay:
-		return r.run("status-display", statusData{Kind: "autoplay", Label: v.Label})
+		return r.run("status-display", statusData{Kind: "autoplay", Label: v.Label, LastJobEnd: string(v.LastJobEnd)})
 	case views.Failed:
 		return r.run("status-display", statusData{
 			Kind:                "failed",
+			LastJobEnd:          string(v.LastJobEnd),
 			Line:                v.Failure.Line,
 			Raw:                 v.Failure.Raw,
 			DemoBudgetExhausted: v.DemoBudgetExhausted,
 		})
 	case views.Idle:
 	}
-	return r.run("status-display", statusData{Kind: "idle"})
+	return r.run("status-display", statusData{Kind: "idle", LastJobEnd: string(v.LastJobEnd)})
 }
 
 type sendData struct {

@@ -101,6 +101,7 @@ test("a failed Job gives the Action back to the Action input", async ({ page, la
   await sendAction(page, "look at the door");
 
   await expect(page.locator("#status-display [data-status=failed]")).toBeVisible();
+  await expect(page.locator("#status-display [data-status=failed]")).toHaveAttribute("data-last-job-end", "failed");
   await expect(page.locator("#command-input")).toHaveValue("look at the door");
   await expect(page.locator("#story-log .log-entry[data-pending]")).toHaveCount(0);
   await expect(page.locator("#story-log .log-entry[data-id]")).toHaveCount(entries);
