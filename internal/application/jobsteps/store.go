@@ -19,14 +19,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-type stashedReading struct {
-	result      rules.QuantifierResult
-	world       world.World
-	persona     world.Persona
-	perspective world.Perspective
-	tense       world.Tense
-}
-
 func resolveCutFloor(c jobspec.CutFloor, current ident.MessageID) ident.MessageID {
 	switch {
 	case c.NoCut:
@@ -322,9 +314,11 @@ func (s *storeAdapter) readStartStateCheck(ctx context.Context, gid ident.GameID
 	return s.CheckActiveRoom(ctx, gid, nil)
 }
 
-func (s *storeAdapter) CheckActiveRoom(ctx context.Context, id jobspec.GameID, worldSnap any) error {
-	w, ok := worldSnap.(world.World)
-	if !ok {
+func (s *storeAdapter) CheckActiveRoom(ctx context.Context, id jobspec.GameID, worldSnap *world.World) error {
+	var w world.World
+	if worldSnap != nil {
+		w = *worldSnap
+	} else {
 		g, err := s.b.store.Game(ctx, id)
 		if err != nil {
 			return &jobspec.ReadError{Record: jobspec.RecordGame, Err: err}
@@ -350,7 +344,7 @@ func (s *storeAdapter) CheckActiveRoom(ctx context.Context, id jobspec.GameID, w
 	return nil
 }
 
-func (s *storeAdapter) CheckStartState(ctx context.Context, id jobspec.GameID, validateRoom bool) (any, error) {
+func (s *storeAdapter) CheckStartState(ctx context.Context, id jobspec.GameID, validateRoom bool) (*world.World, error) {
 	gid := id
 	g, err := s.b.store.Game(ctx, gid)
 	if err != nil {
@@ -361,7 +355,7 @@ func (s *storeAdapter) CheckStartState(ctx context.Context, id jobspec.GameID, v
 		return nil, &jobspec.ReadError{Record: jobspec.RecordWorld, Err: err}
 	}
 	if !validateRoom {
-		return w, nil
+		return &w, nil
 	}
 	msgs, err := s.b.store.Story(ctx, gid)
 	if err != nil {
@@ -377,7 +371,7 @@ func (s *storeAdapter) CheckStartState(ctx context.Context, id jobspec.GameID, v
 	if _, ok := start.Room(w.Map); !ok {
 		return nil, fmt.Errorf("%s: %w", start.CurrentRoomID, jobspec.ErrNoRoom)
 	}
-	return w, nil
+	return &w, nil
 }
 
 func (s *storeAdapter) Update(ctx context.Context, id jobspec.GameID, fn func(jobspec.Tx) error) error {
@@ -450,16 +444,40 @@ func (s *storeAdapter) SaveSettings(ctx context.Context, id jobspec.GameID, disp
 	return err
 }
 
+func (s *storeAdapter) updateCardEdit(ctx context.Context, id jobspec.GameID, fn func(ports.GameTx) (bool, error)) (bool, error) {
+	ran := false
+	changed := false
+	err := s.b.store.Update(ctx, id, func(tx ports.GameTx) error {
+		ran = true
+		var ferr error
+		changed, ferr = fn(tx)
+		return ferr
+	})
+	if err != nil {
+		if !ran && errors.Is(err, errtext.ErrNotFound) {
+			return false, &jobspec.InvalidError{Why: "Game not found."}
+		}
+		return false, err
+	}
+	return changed, nil
+}
+
 func (s *storeAdapter) SavePlayerChanges(ctx context.Context, id jobspec.GameID, edit jobspec.PlayerCardEdit) (bool, error) {
-	return savePlayerChanges(ctx, s.b.store, id, edit)
+	return s.updateCardEdit(ctx, id, func(tx ports.GameTx) (bool, error) {
+		return savePlayerChanges(tx, edit)
+	})
 }
 
 func (s *storeAdapter) ResetPlayerField(ctx context.Context, id jobspec.GameID, reset jobspec.PlayerFieldReset) (bool, error) {
-	return resetPlayerField(ctx, s.b.store, id, reset)
+	return s.updateCardEdit(ctx, id, func(tx ports.GameTx) (bool, error) {
+		return resetPlayerField(tx, reset)
+	})
 }
 
-func (s *storeAdapter) SetCardChangeUndone(ctx context.Context, id jobspec.GameID, undo jobspec.CardChangeUndo) error {
-	return setCardChangeUndone(ctx, s.b.store, id, undo)
+func (s *storeAdapter) SetCardChangeUndone(ctx context.Context, id jobspec.GameID, undo jobspec.CardChangeUndo) (bool, error) {
+	return s.updateCardEdit(ctx, id, func(tx ports.GameTx) (bool, error) {
+		return setCardChangeUndone(tx, undo)
+	})
 }
 
 func (s *storeAdapter) RecordCall(ctx context.Context, rec jobspec.CallRecord) (int64, error) {
@@ -634,7 +652,7 @@ func (t *txAdapter) lastState() (story.SwipeState, error) {
 	return state, nil
 }
 
-func (t *txAdapter) SaveText(_ context.Context, _ jobspec.GameID, meta jobspec.WriteMeta, staged []jobspec.MemoryChunk, worldSnap any, entries ...jobspec.StoryEntry) ([]jobspec.MessageID, error) {
+func (t *txAdapter) SaveText(_ context.Context, _ jobspec.GameID, meta jobspec.WriteMeta, staged []jobspec.MemoryChunk, worldSnap *world.World, entries ...jobspec.StoryEntry) ([]jobspec.MessageID, error) {
 	stagedEntries, stagedChanges, stagedCuts := flattenStagedMemory(staged)
 	priorMsgs, err := t.gtx.Story()
 	if err != nil {
@@ -672,7 +690,8 @@ func (t *txAdapter) SaveText(_ context.Context, _ jobspec.GameID, meta jobspec.W
 	if err != nil {
 		return nil, err
 	}
-	if w, hasWorld := worldSnap.(world.World); hasWorld && len(ids) > 0 {
+	if worldSnap != nil && len(ids) > 0 {
+		w := *worldSnap
 		baseCount := len(state.LoadedEntries.Characters) + len(state.LoadedEntries.Lore)
 		cur := story.CloneSwipeState(state)
 		cur.EventRecord = nil
@@ -712,14 +731,13 @@ func (t *txAdapter) SaveText(_ context.Context, _ jobspec.GameID, meta jobspec.W
 	return ids, nil
 }
 
-func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, staged []jobspec.MemoryChunk, worldSnap any, text string, llmMessageID *int64) error {
+func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, staged []jobspec.MemoryChunk, worldSnap *world.World, text string, llmMessageID *int64) error {
 	mid := message
 	stagedEntries, stagedChanges, stagedCuts := flattenStagedMemory(staged)
 	msgs, err := t.gtx.Story()
 	if err != nil {
 		return err
 	}
-	w, hasWorld := worldSnap.(world.World)
 	start, ok := story.StartStateOf(msgs)
 	if !ok {
 		return errors.New("the Game has no valid start state")
@@ -746,7 +764,8 @@ func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspe
 		sw.StartPremise = active.StartPremise
 	case story.MessageTypedInput:
 	}
-	if hasWorld {
+	if worldSnap != nil {
+		w := *worldSnap
 		if dir != "" && len(msgs) > 1 {
 			sw.State.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, dir, msgs[len(msgs)-2].ID)
 		}
@@ -777,7 +796,7 @@ func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspe
 	return nil
 }
 
-func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap any, text string, llmMessageID *int64) error {
+func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap *world.World, text string, llmMessageID *int64) error {
 	state, err := t.lastState()
 	if err != nil {
 		return err
@@ -794,7 +813,8 @@ func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap any,
 	if err != nil {
 		return err
 	}
-	if w, hasWorld := worldSnap.(world.World); hasWorld {
+	if worldSnap != nil {
+		w := *worldSnap
 		baseCount := len(swState.LoadedEntries.Characters) + len(swState.LoadedEntries.Lore)
 		swState.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, text, eid)
 		if len(swState.LoadedEntries.Characters)+len(swState.LoadedEntries.Lore) > baseCount {
@@ -806,15 +826,15 @@ func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap any,
 	return nil
 }
 
-func (t *txAdapter) SaveQuantifierResult(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, res jobspec.QuantifierResult, _ *jobspec.Fired, cf jobspec.CutFloor) error {
+func (t *txAdapter) SaveQuantifierResult(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, res jobspec.QuantifierResult, allowEvent bool, cf jobspec.CutFloor) (*jobspec.Fired, error) {
 	mid := message
-	stashed, hasStashed := res.State.(stashedReading)
-	if !hasStashed {
-		return &jobspec.ReadError{Record: jobspec.RecordSavedState, Err: errors.New("there is no reading to save")}
+	stashed := res.State
+	if stashed == nil {
+		return nil, &jobspec.ReadError{Record: jobspec.RecordSavedState, Err: errors.New("there is no reading to save")}
 	}
 	msgs, err := t.gtx.Story()
 	if err != nil {
-		return &jobspec.ReadError{Record: jobspec.RecordSavedState, Err: err}
+		return nil, &jobspec.ReadError{Record: jobspec.RecordSavedState, Err: err}
 	}
 	var current story.SwipeState
 	var msgKind story.MessageKind
@@ -824,7 +844,7 @@ func (t *txAdapter) SaveQuantifierResult(_ context.Context, _ jobspec.GameID, me
 		if m.ID == mid {
 			state, ok := activeSwipeState(m)
 			if !ok {
-				return &jobspec.ReadError{Record: jobspec.RecordSavedState, Err: errors.New("active swipe index out of range")}
+				return nil, &jobspec.ReadError{Record: jobspec.RecordSavedState, Err: errors.New("active swipe index out of range")}
 			}
 			current = state
 			msgKind = m.Kind
@@ -834,11 +854,11 @@ func (t *txAdapter) SaveQuantifierResult(_ context.Context, _ jobspec.GameID, me
 		}
 	}
 	if !found {
-		return &jobspec.ReadError{Record: jobspec.RecordSavedState, Err: errtext.ErrNotFound}
+		return nil, &jobspec.ReadError{Record: jobspec.RecordSavedState, Err: errtext.ErrNotFound}
 	}
-	outcome, err := rules.Apply(rulesKindOf(msgKind), current, stashed.result, res.Done, eventTrigger, stashed.world, stashed.persona, stashed.perspective, stashed.tense, mid, resolveCutFloor(cf, mid))
+	outcome, err := rules.Apply(rulesKindOf(msgKind), current, stashed.Result, res.Done, eventTrigger, stashed.World, stashed.Persona, stashed.Perspective, stashed.Tense, mid, resolveCutFloor(cf, mid))
 	if err != nil {
-		return fmt.Errorf("%s: %w", err.Error(), jobspec.ErrContradiction)
+		return nil, fmt.Errorf("%s: %w", err.Error(), jobspec.ErrContradiction)
 	}
 	t.afterCommit = append(t.afterCommit, func() {
 		if outcome.UnknownRegion != "" {
@@ -849,18 +869,21 @@ func (t *txAdapter) SaveQuantifierResult(_ context.Context, _ jobspec.GameID, me
 			t.b.log.Warn("the Quantifier joined an added Room to a Room that does not exist; the added Room stands on its own",
 				"game", t.gid.String(), "room", fmt.Sprintf("%.64s", outcome.UnknownJoin))
 		}
-		for _, key := range rules.NudgesNeverDue(stashed.world) {
+		for _, key := range rules.NudgesNeverDue(stashed.World) {
 			t.b.log.Warn("a nudge Trigger is never due: every must be at least 1", "game", t.gid.String(), "trigger_key", key)
 		}
 	})
 	next := outcome.State
 	if err := t.gtx.SaveSwipeState(mid, next); err != nil {
 		if errors.Is(err, errtext.ErrNotFound) {
-			return &jobspec.ReadError{Record: jobspec.RecordSavedState, Err: err}
+			return nil, &jobspec.ReadError{Record: jobspec.RecordSavedState, Err: err}
 		}
-		return fmt.Errorf("%s: %w", err.Error(), jobspec.ErrContradiction)
+		return nil, fmt.Errorf("%s: %w", err.Error(), jobspec.ErrContradiction)
 	}
-	return nil
+	if allowEvent && outcome.Fired != nil {
+		return &jobspec.Fired{Text: outcome.Fired.Direction}, nil
+	}
+	return nil, nil
 }
 
 func (t *txAdapter) SetDock(_ context.Context, _ jobspec.GameID, dock jobspec.Dock) error {
@@ -893,13 +916,12 @@ func (t *txAdapter) ShowDraft(_ context.Context, _ jobspec.GameID, message jobsp
 	return t.gtx.ShowDraft(message, chat.Requests[ri].ID, di)
 }
 
-func (t *txAdapter) DraftUse(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, draft jobspec.DraftID, worldSnap any) error {
+func (t *txAdapter) DraftUse(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, draft jobspec.DraftID, worldSnap *world.World) error {
 	mid, did := message, draft
 	msgsBefore, err := t.gtx.Story()
 	if err != nil {
 		return err
 	}
-	w, hasWorld := worldSnap.(world.World)
 	start, hasStart := story.StartStateOf(msgsBefore)
 	if _, err := t.gtx.UseDraft(mid, did); err != nil {
 		return err
@@ -929,16 +951,16 @@ func (t *txAdapter) DraftUse(_ context.Context, _ jobspec.GameID, message jobspe
 		case story.MessageEventNarration:
 			rules.MarkEventFired(&swState, sw.EventRecord)
 		case story.MessageOpeningNarration:
-			if hasWorld && sw.StartPremise != "" {
-				swState.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, sw.StartPremise, 0)
+			if worldSnap != nil && sw.StartPremise != "" {
+				swState.LoadedEntries.RecordMatchesAt(worldSnap.Lorebook, worldSnap.Characters, sw.StartPremise, 0)
 			}
 		case story.MessageTypedInput:
 		}
-		if hasWorld {
+		if worldSnap != nil {
 			if dir != "" && len(msgsAfter) > 1 {
-				swState.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, dir, msgsAfter[len(msgsAfter)-2].ID)
+				swState.LoadedEntries.RecordMatchesAt(worldSnap.Lorebook, worldSnap.Characters, dir, msgsAfter[len(msgsAfter)-2].ID)
 			}
-			swState.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, sw.Text, mid)
+			swState.LoadedEntries.RecordMatchesAt(worldSnap.Lorebook, worldSnap.Characters, sw.Text, mid)
 		}
 		return t.gtx.SaveSwipeState(mid, swState)
 	}
@@ -973,7 +995,7 @@ func (t *txAdapter) StoreDraft(_ context.Context, _ jobspec.GameID, message jobs
 	return did, nil
 }
 
-func (t *txAdapter) SaveMemory(_ context.Context, _ jobspec.GameID, _ string, chunk jobspec.MemoryChunk) error {
+func (t *txAdapter) SaveMemory(_ context.Context, _ jobspec.GameID, chunk jobspec.MemoryChunk) error {
 	if chunk.LandAt == nil {
 		return nil
 	}

@@ -16,7 +16,6 @@ type Answer struct {
 	Text             string
 	QuantifierResult jobspec.QuantifierResult
 	Options          []string
-	Fired            *jobspec.Fired
 	Done             []story.CompletedObjective
 	Err              *jobspec.CallError
 	Panic            any
@@ -90,7 +89,6 @@ func NewModel() *Model {
 			jobspec.RoleQuantifier:     {QuantifierResult: jobspec.QuantifierResult{Room: "hall", Present: []string{"Mira"}}},
 			jobspec.RoleObjectiveCheck: {},
 			jobspec.RoleOptions:        {Options: []string{"Look around", "Wait"}},
-			jobspec.RoleTrigger:        {},
 			jobspec.RoleStoryMemory:    {},
 		},
 	}
@@ -222,14 +220,19 @@ func (m *Model) Options(ctx context.Context, call jobspec.Call) (jobspec.Options
 	return jobspec.OptionsResult{Items: a.Options}, err
 }
 
-func (m *Model) Trigger(ctx context.Context, call jobspec.Call) (jobspec.TriggerResult, error) {
-	a, err := m.run(ctx, jobspec.RoleTrigger, call)
-	return jobspec.TriggerResult{Fired: a.Fired}, err
-}
-
 func (m *Model) MemoryWriter(ctx context.Context, call jobspec.Call) (jobspec.MemoryWriteResult, error) {
 	_, err := m.run(ctx, jobspec.RoleStoryMemory, call)
-	return jobspec.MemoryWriteResult{}, err
+	if err != nil {
+		return jobspec.MemoryWriteResult{}, err
+	}
+	var chunk jobspec.MemoryChunk
+	if len(call.Messages) > 0 {
+		chunk.Entries = []story.NewMemoryEntry{{
+			FirstMessageID: call.Messages[0],
+			LastMessageID:  call.Messages[len(call.Messages)-1],
+		}}
+	}
+	return jobspec.MemoryWriteResult{Chunk: chunk}, nil
 }
 
 func (m *Model) run(ctx context.Context, role jobspec.Role, call jobspec.Call) (Answer, error) {

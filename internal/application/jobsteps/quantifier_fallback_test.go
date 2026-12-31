@@ -150,7 +150,8 @@ func TestASaveWithoutAReadingIsAnError(t *testing.T) {
 	env := newBridgeEnv(t, nil)
 
 	err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.SaveQuantifierResult(ctx, env.gameID, env.msgID, jobspec.QuantifierResult{}, nil, jobspec.CutFloor{NoCut: true})
+		_, err := tx.SaveQuantifierResult(ctx, env.gameID, env.msgID, jobspec.QuantifierResult{}, true, jobspec.CutFloor{NoCut: true})
+		return err
 	})
 
 	var unread *jobspec.ReadError

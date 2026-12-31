@@ -14,7 +14,9 @@ func healthScenarios() []scenario {
 			c.Degraded(jobspec.RoleOptions, true)
 			c.SendTyped("again")
 			c.Degraded(jobspec.RoleOptions, false)
-			c.FailNext(jobspec.RoleTrigger, jobspec.CallOther)
+			c.FireNext()
+			c.Model.Next(jobspec.RoleNarrator, Plan{})
+			c.FailNext(jobspec.RoleNarrator, jobspec.CallOther)
 			c.SendTyped("and again")
 			c.Degraded(jobspec.RoleTrigger, true)
 		}},

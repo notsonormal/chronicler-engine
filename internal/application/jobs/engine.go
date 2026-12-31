@@ -162,7 +162,7 @@ type job struct {
 	cancel     context.CancelFunc
 
 	cutFloor  jobspec.CutFloor
-	memState  any
+	memState  jobspec.MemoryState
 	stagedMem []jobspec.MemoryChunk
 }
 
@@ -334,17 +334,4 @@ func (e *Engine) kill(g *gameState, reason string) {
 	if count > 0 {
 		e.log.Info("job stopped", "game", g.id.String(), "count", count, "reason", reason)
 	}
-}
-
-// When the port returns an error, it returns true so stepWriteAhead records the failure against
-// RoleStoryMemory.
-func (e *Engine) writeAheadDue(ctx context.Context, game jobspec.GameID, story jobspec.Story, added, firstChanged int, settings jobspec.Settings) bool {
-	if e.memory == nil {
-		return false
-	}
-	due, err := e.memory.WriteAheadDue(ctx, game, story, added, firstChanged, settings)
-	if err != nil {
-		return true
-	}
-	return due
 }

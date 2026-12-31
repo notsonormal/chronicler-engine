@@ -134,7 +134,8 @@ func TestLateStoppedJobCannotCorruptNewerJobCallsOrReadings(t *testing.T) {
 	})
 	storetest.WantOK(t, "Job 2 RecordCall Quantifier", err)
 	storetest.WantOK(t, "Job 2 SaveQuantifierResult", e.jstore.Update(ctx, e.gameID, func(tx jobspec.Tx) error {
-		return tx.SaveQuantifierResult(ctx, e.gameID, e.msgID, qRes, nil, jobspec.CutFloor{NoCut: true})
+		_, err := tx.SaveQuantifierResult(ctx, e.gameID, e.msgID, qRes, true, jobspec.CutFloor{NoCut: true})
+		return err
 	}))
 
 	newest, err := e.store.NewestPerRole(ctx)

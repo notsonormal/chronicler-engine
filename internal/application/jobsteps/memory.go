@@ -27,6 +27,8 @@ type cutState struct {
 	chunks   []story.LeavingMessages
 }
 
+func (s cutState) LeavingChunks() []story.LeavingMessages { return s.chunks }
+
 type writeAheadState struct {
 	firstKept *ident.MessageID
 	chunks    []story.LeavingMessages
@@ -35,13 +37,7 @@ type writeAheadState struct {
 	standIn   bool
 }
 
-type memoryWriterPlan struct {
-	input     memory.Input
-	conn      settings.Connection
-	landAt    *jobspec.MemoryTarget
-	narration prompt.Narration
-	budget    prompt.Budget
-}
+func (s writeAheadState) LeavingChunks() []story.LeavingMessages { return s.chunks }
 
 func memoryWriterInput(w world.World, prev *story.MemoryEntry, chars []world.Character, per world.Persona, startPremise string, leaving story.LeavingMessages) memory.Input {
 	return memory.Input{
@@ -64,11 +60,6 @@ func leavingStartPremise(rows []story.Row, startPremise string, leaving story.Le
 
 type storyMemoryAdapter struct{ b *Steps }
 
-// Always true: Narration text size is unknown at accept time, so the next cut must be inspected after save.
-func (s *storyMemoryAdapter) WriteAheadDue(context.Context, jobspec.GameID, jobspec.Story, int, int, jobspec.Settings) (bool, error) {
-	return true, nil
-}
-
 func (s *storyMemoryAdapter) Cut(ctx context.Context, call jobspec.Call, _ jobspec.Story) (jobspec.MemoryPlan, error) {
 	collected, err := s.b.collectPrompt(ctx, call)
 	if err != nil {
@@ -81,9 +72,10 @@ func (s *storyMemoryAdapter) Cut(ctx context.Context, call jobspec.Call, _ jobsp
 		landAt = &jobspec.MemoryTarget{Message: spec.lastMsgID, SwipeIndex: spec.lastSwipeIdx}
 	}
 	reserved, cutFloor := collected.reserve(call)
-	pinnedState, pinned := call.MemoryState.(cutState)
-	leavingCalls := pinnedState.chunks
-	if !pinned {
+	var leavingCalls []story.LeavingMessages
+	if call.MemoryState != nil {
+		leavingCalls = call.MemoryState.LeavingChunks()
+	} else {
 		savedRows := collected.rows[:spec.savedCount]
 		leavingCalls = story.WriterCalls(savedRows, reserved.EntryTokens()[:spec.savedCount], reserved.Cut(), allMem, prompt.MemoryWriterCallTokens)
 	}
@@ -113,12 +105,12 @@ func (s *storyMemoryAdapter) Cut(ctx context.Context, call jobspec.Call, _ jobsp
 		Due:      true,
 		Messages: messageIDsOf(leaving),
 		State:    state,
-		Writer: memoryWriterPlan{
-			input:     memoryWriterInput(w, prev, chars, per, leavingStartPremise(collected.rows, narration.StartPremise, leaving), leaving),
-			conn:      memConn,
-			landAt:    landAt,
-			narration: narration,
-			budget:    prompt.BudgetOf(collected.conn),
+		Writer: &jobspec.MemoryWriterPlan{
+			Input:     memoryWriterInput(w, prev, chars, per, leavingStartPremise(collected.rows, narration.StartPremise, leaving), leaving),
+			Conn:      memConn,
+			LandAt:    landAt,
+			Narration: narration,
+			Budget:    prompt.BudgetOf(collected.conn),
 		},
 	}, nil
 }
@@ -234,12 +226,12 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 			budget:    chosenBudget,
 			standIn:   usedStandIn,
 		},
-		Writer: memoryWriterPlan{
-			input:     memoryWriterInput(w, prev, chars, per, leavingStartPremise(rows, startPremise, leaving), leaving),
-			conn:      memConn,
-			landAt:    landAt,
-			narration: narration,
-			budget:    chosenBudget,
+		Writer: &jobspec.MemoryWriterPlan{
+			Input:     memoryWriterInput(w, prev, chars, per, leavingStartPremise(rows, startPremise, leaving), leaving),
+			Conn:      memConn,
+			LandAt:    landAt,
+			Narration: narration,
+			Budget:    chosenBudget,
 		},
 	}, nil
 }
@@ -318,13 +310,13 @@ func planWriteAheadCut(
 }
 
 func (m *modelAdapter) MemoryWriter(ctx context.Context, call jobspec.Call) (jobspec.MemoryWriteResult, error) {
-	plan, ok := call.Writer.(memoryWriterPlan)
-	if !ok {
+	plan := call.Writer
+	if plan == nil {
 		return jobspec.MemoryWriteResult{Log: jobspec.CallLog{Skip: true}}, &jobspec.CallError{Failure: jobspec.CallOther, Detail: "no story memory plan"}
 	}
 	rec, sink := m.newRecorder()
 	writer := memory.New(rec, m.b.log)
-	write, err := writer.RunAttempt(ctx, call.Game, plan.conn, plan.input, call.FinalAttempt)
+	write, err := writer.RunAttempt(ctx, call.Game, plan.Conn, plan.Input, call.FinalAttempt)
 	if err != nil {
 		return jobspec.MemoryWriteResult{Log: sink.log()}, toCallError(err)
 	}
@@ -342,10 +334,10 @@ func (m *modelAdapter) MemoryWriter(ctx context.Context, call jobspec.Call) (job
 		}
 	}
 	droppedLore, droppedChars := prompt.DroppedByCut(
-		plan.narration,
-		plan.budget,
-		plan.input.Leaving.Oldest(),
-		plan.input.Leaving.Newest(),
+		plan.Narration,
+		plan.Budget,
+		plan.Input.Leaving.Oldest(),
+		plan.Input.Leaving.Newest(),
 		newMems,
 	)
 	return jobspec.MemoryWriteResult{
@@ -353,12 +345,12 @@ func (m *modelAdapter) MemoryWriter(ctx context.Context, call jobspec.Call) (job
 			Entries:     write.Entries,
 			CardChanges: write.CardChanges,
 			HistoryCuts: []story.NewHistoryCutRecord{{
-				FirstLeftMessageID:  plan.input.Leaving.Oldest(),
-				LastLeftMessageID:   plan.input.Leaving.Newest(),
+				FirstLeftMessageID:  plan.Input.Leaving.Oldest(),
+				LastLeftMessageID:   plan.Input.Leaving.Newest(),
 				DroppedLoreIDs:      droppedLore,
 				DroppedCharacterIDs: droppedChars,
 			}},
-			LandAt: plan.landAt,
+			LandAt: plan.LandAt,
 		},
 		Log: sink.log(),
 	}, nil

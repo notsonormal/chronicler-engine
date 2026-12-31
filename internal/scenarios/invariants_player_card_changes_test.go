@@ -477,10 +477,18 @@ func TestPlayerCardChangeUndoRewriteRetrySkippedAndReset(t *testing.T) {
 	ccID := ccs[0].ID
 
 	curText := "Story Ann after player."
-	if rep := a.Engine.SetCardChangeUndone(t.Context(), ref, jobspec.CardChangeUndo{
+	undoRep := a.Engine.SetCardChangeUndone(t.Context(), ref, jobspec.CardChangeUndo{
 		CardChangeID: ccID, Undone: true, StartingText: &curText,
-	}); rep.Refusal != nil {
-		t.Fatalf("SetCardChangeUndone: %+v", rep.Refusal)
+	})
+	if undoRep.Refusal != nil {
+		t.Fatalf("SetCardChangeUndone: %+v", undoRep.Refusal)
+	}
+	afterUndo := "Player Ann scenario."
+	noopUndo := a.Engine.SetCardChangeUndone(t.Context(), ref, jobspec.CardChangeUndo{
+		CardChangeID: ccID, Undone: true, StartingText: &afterUndo,
+	})
+	if noopUndo.Refusal != nil || noopUndo.Revision != undoRep.Revision {
+		t.Fatalf("no-op SetCardChangeUndone = %+v, want rev %d unchanged", noopUndo, undoRep.Revision)
 	}
 
 	lastID := a.Last().ID

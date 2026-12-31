@@ -240,14 +240,12 @@ func (e *Engine) Send(ctx context.Context, ref jobspec.GameRef, a jobspec.Action
 	if g.sendHeld() {
 		return e.busyRefusal(g, r)
 	}
-	blank, added := strings.TrimSpace(a.Text) == "", 1
+	blank := strings.TrimSpace(a.Text) == ""
 	kind, step := kindAct, jobspec.StepWrite
 	switch a.Kind {
 	case jobspec.Typed:
 		if blank {
 			a = jobspec.Action{Kind: jobspec.Continue}
-		} else {
-			added = 2
 		}
 	case jobspec.Guide:
 		if blank {
@@ -258,7 +256,7 @@ func (e *Engine) Send(ctx context.Context, ref jobspec.GameRef, a jobspec.Action
 	case jobspec.Impersonate:
 		kind = kindImp
 	case jobspec.Options:
-		kind, step, added = kindOpts, jobspec.StepOptions, 0
+		kind, step = kindOpts, jobspec.StepOptions
 	default:
 		return e.invalid(r, unknownKind)
 	}
@@ -281,7 +279,7 @@ func (e *Engine) Send(ctx context.Context, ref jobspec.GameRef, a jobspec.Action
 	j.action, j.inp = a, a.Kind == jobspec.Typed
 	j.fire, j.tgtKind = a.Kind != jobspec.Options, jobspec.KindNarration
 	if a.Kind != jobspec.Options {
-		j.wa = e.writeAheadDue(ctx, g.id, p.story, added, len(p.story), p.settings)
+		j.wa = e.memory != nil
 	}
 	f := observe.Fields{jobspec.FieldGame: g.id.String(), jobspec.FieldKind: string(a.Kind), jobspec.FieldJob: j.id, jobspec.FieldWriteAhead: j.wa}
 	return e.acceptJob(ctx, g, j, r, jobspec.ActSendAccept, f, p.story, nil)
@@ -304,7 +302,7 @@ func (e *Engine) Retry(ctx context.Context, ref jobspec.GameRef, last jobspec.Me
 	j := e.makeJob(g, kindRetry, step, p.settings)
 	j.tgtKind, j.target, j.lastKind = msg.Kind, msg.ID, msg.Kind
 	j.fire = story.HasRetrigger(msg.Kind)
-	j.wa = e.writeAheadDue(ctx, g.id, p.story, 0, len(p.story)-1, p.settings)
+	j.wa = e.memory != nil
 	return e.acceptJob(ctx, g, j, r, jobspec.ActRetryAccept, e.jobFields(g, j), p.story, nil)
 }
 
@@ -325,7 +323,7 @@ func (e *Engine) Retrigger(ctx context.Context, ref jobspec.GameRef, last jobspe
 	}
 	j := e.makeJob(g, kindRetrigger, jobspec.StepEvent, p.settings)
 	j.tgtKind, j.target, j.lastKind, j.ev = msg.Kind, msg.ID, msg.Kind, true
-	j.wa = e.writeAheadDue(ctx, g.id, p.story, 1, len(p.story), p.settings)
+	j.wa = e.memory != nil
 	return e.acceptJob(ctx, g, j, r, jobspec.ActRetriggerAccept, e.jobFields(g, j), p.story, nil)
 }
 
@@ -428,7 +426,7 @@ func (e *Engine) DraftUse(ctx context.Context, ref jobspec.GameRef, last jobspec
 	if !onInput && startErr != nil {
 		return fail(startStateLine(startErr))
 	}
-	wa := e.writeAheadDue(ctx, g.id, p.story, 0, len(p.story)-1, p.settings)
+	wa := e.memory != nil
 	if err := e.update(ctx, g, func(tx jobspec.Tx) error {
 		if err := tx.DraftUse(ctx, g.id, msg.ID, draft, worldSnap); err != nil {
 			return err
@@ -646,7 +644,7 @@ func (e *Engine) ResetPlayerField(ctx context.Context, ref jobspec.GameRef, rese
 
 func (e *Engine) SetCardChangeUndone(ctx context.Context, ref jobspec.GameRef, undo jobspec.CardChangeUndo) jobspec.Reply {
 	return e.runIdleCardEdit(ctx, ref, jobspec.RequestUndoCardChange, func(id jobspec.GameID) (bool, error) {
-		return true, e.store.SetCardChangeUndone(ctx, id, undo)
+		return e.store.SetCardChangeUndone(ctx, id, undo)
 	})
 }
 

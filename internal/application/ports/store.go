@@ -63,6 +63,7 @@ type StoryWindow struct {
 // A callback must not call back into Store (deadlocks SQLite); non-nil error rolls back.
 type GameTx interface {
 	Game() (story.Game, error)
+	Cards() ([]world.Character, world.Persona, error)
 	// Oldest-first, each Message with its Swipes in index order.
 	Story() ([]story.Message, error)
 	Dock() (story.Dock, error)

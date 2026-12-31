@@ -89,6 +89,13 @@ func testOnCommitCounts(t *testing.T, design storetest.Design) {
 			if e != nil {
 				return e
 			}
+			chars, persona, e := tx.Cards()
+			if e != nil {
+				return e
+			}
+			if len(chars) == 0 || persona.Key != "hero-alpha" {
+				t.Errorf("tx.Cards() = (%d chars, %q), want non-empty chars and hero-alpha", len(chars), persona.Key)
+			}
 			if e := tx.SavePlayerChanges(); e != nil {
 				return e
 			}

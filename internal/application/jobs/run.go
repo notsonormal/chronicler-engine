@@ -106,9 +106,7 @@ func (e *Engine) readRunPlan(g *gameState) (plan runPlan, failLine *jobspec.Fail
 	if e.root.Err() != nil {
 		return plan, nil
 	}
-	n := len(story)
-	added := 1
-	switch last := story[n-1]; {
+	switch last := story[len(story)-1]; {
 	case last.Kind == jobspec.KindInput || last.Kind == jobspec.KindImpersonate:
 		plan.kind = kindAct
 		plan.action = jobspec.Action{Kind: jobspec.Continue}
@@ -116,13 +114,12 @@ func (e *Engine) readRunPlan(g *gameState) (plan runPlan, failLine *jobspec.Fail
 		plan.kind = kindAct
 		plan.action = jobspec.Action{Kind: jobspec.Typed, Text: dock.Offered[0]}
 		plan.inp = true
-		added = 2
 	default:
 		plan.kind = kindImp
 		plan.action = jobspec.Action{Kind: jobspec.Impersonate}
 	}
 	plan.settings = settings
-	plan.wa = e.writeAheadDue(e.root, g.id, story, added, n, settings)
+	plan.wa = e.memory != nil
 	return plan, nil
 }
 

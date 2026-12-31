@@ -52,8 +52,6 @@ var storeRules = []StoreRule{
 var writePlaces = []WritePlace{
 	{Store: "ports.Store", File: "internal/application/jobsteps/store.go",
 		Methods: []string{"Update", "SetActiveGame", "ResetGame", "DeleteGame"}}, // it is the engine's way to the store
-	{Store: "ports.Store", File: "internal/application/jobsteps/cards.go",
-		Methods: []string{"Update"}}, // card-overlay edits save via Update
 	{Store: "ports.Store", File: "internal/application/games/games.go", Function: "Create",
 		Methods: []string{"CreateGame"}}, // it runs inside HoldGameCreate, under the lock of the engine
 	{Store: "ports.Store", File: "internal/application/games/game_file.go", Function: "commitPreparedGameImport",

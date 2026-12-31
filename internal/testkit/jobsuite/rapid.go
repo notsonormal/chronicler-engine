@@ -177,7 +177,7 @@ var boxless = []string{
 	"save", "autoplay", "stop", "reset", "switch", "remove",
 }
 
-var roles = []jobspec.Role{jobspec.RoleNarrator, jobspec.RoleQuantifier, jobspec.RoleObjectiveCheck, jobspec.RoleOptions, jobspec.RoleTrigger, jobspec.RoleStoryMemory, RoleDraft}
+var roles = []jobspec.Role{jobspec.RoleNarrator, jobspec.RoleQuantifier, jobspec.RoleObjectiveCheck, jobspec.RoleOptions, jobspec.RoleStoryMemory, RoleDraft}
 
 var failures = []jobspec.CallFailure{
 	jobspec.CallKeyRefused, jobspec.CallNoCredit, jobspec.CallRateLimited, jobspec.CallTimedOut, jobspec.CallEmpty,

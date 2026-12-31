@@ -176,13 +176,6 @@ type dueOnceMemory struct {
 	err error
 }
 
-func (m *dueOnceMemory) WriteAheadDue(context.Context, jobspec.GameID, jobspec.Story, int, int, jobspec.Settings) (bool, error) {
-	if m.err != nil {
-		return false, m.err
-	}
-	return m.due, nil
-}
-
 func (m *dueOnceMemory) WriteAhead(context.Context, jobspec.Call, jobspec.Story) (jobspec.MemoryPlan, error) {
 	if m.err != nil {
 		return jobspec.MemoryPlan{}, m.err
@@ -191,7 +184,7 @@ func (m *dueOnceMemory) WriteAhead(context.Context, jobspec.Call, jobspec.Story)
 		return jobspec.MemoryPlan{}, nil
 	}
 	m.due = false
-	return jobspec.MemoryPlan{Due: true, Messages: []jobspec.MessageID{1}, Text: "1"}, nil
+	return jobspec.MemoryPlan{Due: true, Messages: []jobspec.MessageID{1}}, nil
 }
 
 func (m *dueOnceMemory) Cut(context.Context, jobspec.Call, jobspec.Story) (jobspec.MemoryPlan, error) {
