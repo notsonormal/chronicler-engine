@@ -244,7 +244,7 @@ func TestTheDocsNameOnlyRoutesOfTheServer(t *testing.T) {
 		t.Fatal("no docs found: the check would read nothing")
 	}
 	var routes []string
-	for _, r := range server.Routes() {
+	for _, r := range server.Routes(false) {
 		routes = append(routes, r.Method+" "+r.Pattern)
 	}
 	for _, r := range browserstorage.Routes() {
