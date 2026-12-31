@@ -79,6 +79,20 @@ func TestDomainAndApplicationHaveNoDBStructTags(t *testing.T) {
 	fail(t, problems)
 }
 
+func TestKnownImageStoreAndImportPlacesUseTheImageIntake(t *testing.T) {
+	t.Parallel()
+	repo, files := repoFiles(t)
+	problems, err := guardrails.CheckImageIntake(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	importProblems, err := guardrails.CheckImageImportIntake(repo.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fail(t, slices.Concat(problems, importProblems))
+}
+
 func TestNoCommentHidesAVetFinding(t *testing.T) {
 	t.Parallel()
 	_, files := repoFiles(t)

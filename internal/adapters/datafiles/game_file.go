@@ -423,7 +423,7 @@ func parseGameTime(raw, field string) (time.Time, error) {
 func (GameFileCodec) DecodeGameFile(raw []byte) (games.GameFile, error) {
 	memFS, err := readZipToMapFS(raw, games.MaxGameZipEntries, games.MaxGameUnpackedBytes, func(name string) int {
 		if strings.HasPrefix(name, "images/") {
-			return catalogue.MaxPortraitBytes
+			return catalogue.MaxImageBytes
 		}
 		if name == "game.json" {
 			return games.MaxGameStoryEntryBytes

@@ -22,9 +22,10 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
-var testPNGBytes = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde")
+var testPNGBytes = testimages.PNG("worlds-export-import")
 
 func buildWorldImportRequest(t *testing.T, filename string, content []byte, includeFile bool) *http.Request {
 	t.Helper()
@@ -47,8 +48,7 @@ func buildWorldImportRequest(t *testing.T, filename string, content []byte, incl
 	return req
 }
 
-// buildOversizedWorldImportRequestOfUnknownSize puts the data in a field that the import skips: a
-// whole upload kept in memory costs hundreds of MB under the race detector.
+// The upload streams through a field the import skips: holding it in memory costs hundreds of MB under the race detector.
 func buildOversizedWorldImportRequestOfUnknownSize(t *testing.T) *http.Request {
 	t.Helper()
 	var head bytes.Buffer
@@ -442,6 +442,36 @@ func TestWorldImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
 			}), true),
 			wantStatus:  http.StatusBadRequest,
 			wantMessage: "PNG, JPEG or WebP",
+		},
+		{
+			name: "damaged image",
+			req: buildWorldImportRequest(t, "damaged_img.zip", makeZip(map[string]string{
+				"format.json":         `{"format_version":1}`,
+				"worlds/x/world.json": `{"id":"x","name":"X","description":"D","default_room_image":"data/images/evil.png"}`,
+				"images/evil.png":     string(testPNGBytes[:len(testPNGBytes)-8]),
+			}), true),
+			wantStatus:  http.StatusBadRequest,
+			wantMessage: "damaged or not a valid image",
+		},
+		{
+			name: "animated image",
+			req: buildWorldImportRequest(t, "anim_img.zip", makeZip(map[string]string{
+				"format.json":         `{"format_version":1}`,
+				"worlds/x/world.json": `{"id":"x","name":"X","description":"D","default_room_image":"data/images/evil.png"}`,
+				"images/evil.png":     string(scenarioAnimatedPNG(t)),
+			}), true),
+			wantStatus:  http.StatusBadRequest,
+			wantMessage: "animated images are not supported yet",
+		},
+		{
+			name: "image over pixel limit",
+			req: buildWorldImportRequest(t, "huge_img.zip", makeZip(map[string]string{
+				"format.json":         `{"format_version":1}`,
+				"worlds/x/world.json": `{"id":"x","name":"X","description":"D","default_room_image":"data/images/evil.png"}`,
+				"images/evil.png":     string(testimages.FakePNGHeader(100000, 100000)),
+			}), true),
+			wantStatus:  http.StatusBadRequest,
+			wantMessage: "more than 40 million pixels",
 		},
 		{
 			name: "oversized unpacked archive",

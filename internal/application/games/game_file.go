@@ -248,7 +248,7 @@ func (s *Service) Import(ctx context.Context, raw []byte) (ident.GameID, error) 
 	if err != nil {
 		return 0, err
 	}
-	prepared, err := prepareGameFileImport(gf)
+	prepared, err := prepareGameFileImport(ctx, gf)
 	if err != nil {
 		return 0, err
 	}
@@ -265,19 +265,15 @@ type preparedGameImport struct {
 	playerChanges []story.PlayerChange
 }
 
-func prepareGameFileImport(gf GameFile) (preparedGameImport, error) {
+func prepareGameFileImport(ctx context.Context, gf GameFile) (preparedGameImport, error) {
 	if gf.FormatVersion != GameFileFormatVersion {
 		return preparedGameImport{}, invalidInput(fmt.Sprintf("Unsupported Game file format version %d (this engine supports version %d)", gf.FormatVersion, GameFileFormatVersion))
 	}
-	worldImp, decodedImages, err := catalogue.PrepareWorldImport(gf.World)
+	worldImp, resolver, err := catalogue.PrepareWorldImport(ctx, gf.World, "Game file")
 	if err != nil {
 		return preparedGameImport{}, err
 	}
-	usedByHash := make(map[string]world.Image, len(worldImp.Images))
-	for _, img := range worldImp.Images {
-		usedByHash[img.Hash] = img
-	}
-	resolveRef := catalogue.ImageRefResolver(decodedImages, usedByHash, "Game file")
+	resolveRef := resolver.Resolve
 
 	var freePersona *world.Persona
 	if gf.FreePersona != nil {
@@ -289,7 +285,7 @@ func prepareGameFileImport(gf GameFile) (preparedGameImport, error) {
 		}
 		fp := world.Persona{Key: gf.FreePersona.Key, WorldKey: "", CardSheet: sheet}
 		freePersona = &fp
-		worldImp.Images = catalogue.SortedUsedImages(usedByHash)
+		worldImp.Images = resolver.Used()
 	}
 
 	personaFound := freePersona != nil && freePersona.Key == gf.Game.PersonaKey
@@ -821,8 +817,7 @@ func presetsEqual(a, b preset.Preset) bool {
 
 var timeType = reflect.TypeFor[time.Time]()
 
-// semanticEqual treats nil and empty slices/maps as equal so stored records and decoded files
-// match without allocating non-nil empty containers.
+// Stored records and decoded files must match, so nil and empty slices/maps compare equal.
 func semanticEqual(a, b any) bool {
 	return semanticValueEqual(reflect.ValueOf(a), reflect.ValueOf(b))
 }

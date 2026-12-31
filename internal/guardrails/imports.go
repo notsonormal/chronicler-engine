@@ -22,6 +22,8 @@ var thirdParty = map[string][]string{
 	},
 	"golang.org/x/net/html":    {"internal/guardrails", "internal/testkit/pages"},
 	"github.com/yuin/goldmark": {"internal/adapters/http/markdown"},
+	// The image check decodes WebP and scales pictures with the Go team's image package.
+	"golang.org/x/image": {"internal/application/catalogue"},
 }
 
 var testFixtureAdapters = []string{"internal/adapters/datafiles", "internal/adapters/llm/mock", "internal/adapters/storage/memstore"}

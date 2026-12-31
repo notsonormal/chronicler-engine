@@ -38,6 +38,8 @@ A Memory entry, a Card change and a history cut belong to one Swipe, and a forei
 
 An uploaded image is stored by the SHA-256 hash of its bytes and served at `/images/<hash>`, so one file uploaded twice is one image. Character cards, Persona cards and stored Worlds are its references, including Markdown image links in the World description and Scenario text. Story text does not count.
 
+A card upload, a World file import and a Game file import pass each image through `catalogue.IntakeImage`, and the store keeps the bytes that the check returns. The check returns its own output unchanged, so an image keeps its hash through an export and an import.
+
 A write that changes or deletes a card or a World deletes, in the same transaction, the images that it stopped using and that have no other reference. Only those images are candidates, so a new upload stays until its card is saved. Saving a Character or Persona card, importing a World or a Game, and restoring a snapshot fail with `ErrUnknownImage` when a record they store names an image the store does not hold. A World edit is not checked.
 
 ## In-memory storage

@@ -108,7 +108,7 @@ Then the Retry narrator LLM request carries the newly edited description, person
 #### Scenario 10: Uploading a portrait into a slot stores the image, names it on the Character, serves it at /images/<hash>, and shows it in the portrait strip of a Game
 
 ```gherkin
-Given a World "test" with Character "character_1" in the starting room of an active Game
+Given a World "test" with Character "character_1" in the starting room of an active Game, and image files that have nothing to remove
 When the client POST /worlds/test/characters with key "uploader" and a PNG file in headshot_upload and a WebP file in profile_upload
 Then the response is 200 with an empty body
 And the edit form of "uploader" names "/images/<hash>" in both image fields, where each hash is a hash of the file's bytes
@@ -122,12 +122,14 @@ When the client POST /worlds/test/characters/uploader with both names kept in he
 Then the response is 200 and the edit form of "uploader" still names both images
 ```
 
-#### Scenario 11: A file of a refused type or size answers 400 or 413, and a save that fails after the read stores nothing
+#### Scenario 11: A file of a refused type or size, or a damaged or animated file, answers 400 or 413, and a save that fails after the read stores nothing
 
 ```gherkin
 Given a World "test" with no uploaded image
 When the client POST /worlds/test/characters with an SVG file, a GIF file, a WAVE file, a text file, a file of the two bytes of a JPEG start, or an empty file with a file name in headshot_upload
 Then every response is 400 naming the slot and "PNG, JPEG or WebP"
+When the client POST /worlds/test/characters with a damaged PNG, an animated PNG, an animated WebP, or a PNG that claims 100000 by 100000 pixels in headshot_upload
+Then every response is 400 naming the slot and the reason: damaged, animated images not supported yet, or more than 40 million pixels
 When the client POST /worlds/test/characters with a PNG file of more than 10 MB in profile_upload
 Then the response is 400 naming "10 MB"
 When the client POST /worlds/test/characters with a body larger than 21 MB
@@ -240,4 +242,19 @@ When the client GET /fragment/worlds/source_world/characters/aria/edit
 Then the response is 200 and renders the Persona option selected without flagging it as a missing Character
 When the client POST /worlds/source_world/characters/aria with updated Persona relationship text and POST /worlds/source_world/characters/aria/copy to "world:target_world"
 Then both the updated Character in "source_world" and the copy in "target_world" preserve the Persona relationship and the relationship with "bram"
+```
+
+#### Scenario 20: An uploaded image is cleaned, turned upright and shrunk before it is stored
+
+```gherkin
+Given World "test" with no uploaded image
+When the client POST /worlds/test/characters with a PNG that has a text chunk and bytes after IEND in headshot_upload
+Then the response is 200 and GET /images/<hash> answers the PNG without the text chunk or trailing bytes
+And uploading those cleaned bytes again stores the same "/images/<hash>"
+When the client POST /worlds/test/characters with a JPEG of 60 by 30 pixels whose EXIF orientation is 6 and whose EXIF holds GPS data in headshot_upload
+Then the stored JPEG is 30 by 60 pixels, upright, with no EXIF data
+When the client POST /worlds/test/characters with a 4000 by 3000 transparent PNG in headshot_upload
+Then the stored image is a PNG of 2048 by 1536 with its transparency kept
+When the client POST /worlds/test/characters with a 4000 by 3000 opaque PNG in headshot_upload
+Then the stored image is a JPEG of 2048 by 1536
 ```

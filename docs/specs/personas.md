@@ -125,7 +125,7 @@ Then "Lady Evelyn" of "second_world" is visible under "World Personas" alongside
 #### Scenario 9: Uploading a portrait into a Persona slot stores the image, names it on the Persona, and serves it at /images/<hash>
 
 ```gherkin
-Given a World "test"
+Given a World "test" and image files that have nothing to remove
 When the client POST /worlds/test/personas with a PNG file in headshot_upload and a WebP file in profile_upload
 And the client POST /personas with a JPEG file in headshot_upload
 Then both responses are 200 with an empty body
@@ -134,12 +134,14 @@ And GET /images/<hash> answers 200 with the bytes and a content type taken from 
 And the picker of the edit form of the Free Persona lists the uploads
 ```
 
-#### Scenario 10: A Persona file of a refused type or size answers 400 or 413, and a save that fails after the read stores nothing
+#### Scenario 10: A Persona file of a refused type or size, or a damaged or animated file, answers 400 or 413, and a save that fails after the read stores nothing
 
 ```gherkin
 Given a World "test"
 When the client POST /worlds/test/personas or /personas with an SVG file in profile_upload
 Then the response is 400 naming "profile picture"
+When the client POST the same routes with a damaged PNG, an animated PNG, or a PNG that claims 100000 by 100000 pixels in profile_upload
+Then the response is 400 naming "profile picture" and the reason: damaged, animated images not supported yet, or more than 40 million pixels
 When the client POST the same routes with a body larger than 21 MB
 Then the response is 413 naming "21 MB"
 When the client POST the same routes with a valid PNG file and a bad key

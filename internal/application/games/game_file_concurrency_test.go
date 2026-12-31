@@ -22,9 +22,10 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
-var concurrencyTestPNG = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde")
+var concurrencyTestPNG = testimages.PNG("concurrency")
 
 type gatingStaticImageReader struct {
 	once    sync.Once

@@ -19,6 +19,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
 func openTestStore(t *testing.T, shipped ports.Shipped) ports.Store {
@@ -351,9 +352,9 @@ func (f *faultPortraitStore) SavePersona(ctx context.Context, p world.Persona) e
 func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	pngHead := append([]byte("\x89PNG\r\n\x1a\n"), []byte("headshot-1")...)
-	pngProf := append([]byte("\x89PNG\r\n\x1a\n"), []byte("profile-2")...)
-	pngShared := append([]byte("\x89PNG\r\n\x1a\n"), []byte("shared-existing")...)
+	pngHead := testimages.PNG("headshot-1")
+	pngProf := testimages.PNG("profile-2")
+	pngShared := testimages.PNG("shared-existing")
 
 	base := openTestStore(t, baseShipped())
 	sharedSum := sha256.Sum256(pngShared)

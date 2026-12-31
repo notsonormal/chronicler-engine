@@ -108,7 +108,7 @@ func (s *server) writeCardFormError(w http.ResponseWriter, words httpkit.Words, 
 	if errors.As(err, &tooLarge) {
 		msg := fmt.Sprintf("The form is larger than %d MB. Each image can be up to %d MB.",
 			catalogue.CardFormBodyLimitBytes/(1024*1024),
-			catalogue.MaxPortraitBytes/(1024*1024))
+			catalogue.MaxImageBytes/(1024*1024))
 		s.Ledger.WriteRejected(http.StatusRequestEntityTooLarge)
 		httpkit.Fragment(w, http.StatusRequestEntityTooLarge, prefix+": "+msg)
 		return
