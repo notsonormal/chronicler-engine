@@ -37,10 +37,11 @@
     },
     {
         "key": "dumpster_below_window",
-        "nudge": "If {{user}} is still outside the grey building, Laurie points out what she has seen in the alley on its east side: a large dumpster right beneath a low window, easy enough to climb up and reach it.",
+        "nudge": "If {{user}} is still outside the grey building, Laurie points out what she has seen in the alley on its east side: a large dumpster right beneath a low window, easy enough to climb up and reach it. If {{user}} is already climbing or on his way to the window, leave this out.",
         "repeat": false,
         "objective": "the_small_window",
-        "after": 4
+        "after": 4,
+        "every": 3
     },
     {
         "key": "alarm_and_the_shots",
@@ -59,6 +60,15 @@
         "repeat": false,
         "objective": "the_run",
         "after": 1
+    },
+    {
+        "key": "cassie_is_below",
+        "nudge": "If {{user}} is still upstairs in the grey building, Laurie hears Cassie somewhere below. Laurie pulls toward the sound and follows it to the last office off the long hall, where a hatch leads down. If they are already in the cellar or on the way down, leave this out.",
+        "repeat": false,
+        "region_id": "grey_building",
+        "objective": "the_run",
+        "after": 2,
+        "every": 3
     },
     {
         "key": "cellar_rescue",
@@ -147,44 +157,34 @@
         "nudge": "Laurie suggests visiting her old friend Ethan, who knows computers, so that he can dig into whoever is behind the kidnapping. She comes along if {{user}} asks her.",
         "repeat": false,
         "region_id": "monikas_house",
-        "objective": "ethan_and_rosa",
+        "objective": "a_name_at_breakfast",
         "after": 0,
         "every": 4
     },
     {
         "key": "laurie_phones_ethan",
-        "nudge": "Nobody has gone to see Ethan, so Laurie asked him on the phone earlier today to look into the men who took Cassie. She now says so: he has been at it ever since, and it could take him all day and half the night.",
+        "nudge": "Nobody has gone to see Ethan, so Laurie asked him on the phone earlier today to look into the men who took Cassie. She now says so: he has been at it ever since, and it could take him all day and half the night. If Laurie has already said this, she does not tell of the call again, and only says that Ethan is still searching.",
         "repeat": false,
         "region_id": "monikas_house",
         "objective": "ethan_and_rosa",
-        "after": 9
-    },
-    {
-        "key": "saffy_and_the_drunks",
-        "character_id": "saffy",
-        "requirement": {
-            "operator": "Gte",
-            "threshold": 1
-        },
-        "narration": {
-            "name": "Saffy and the Drunks",
-            "narration_prompt": "On the street by the grey building, two drunks are pestering a woman who wants nothing to do with them. It is Saffy Lee, with her sword at her side. She does not shout; she draws the sword and cuts one of them across the cheek, and the drunks stagger away, cursing. If {{user}} steps in first, or goes for the men himself, the scene is the same in spirit: Saffy handles the matter with a cold efficiency, and what she takes from it is whether {{user}} stood by her or not. She does not stay to be thanked. Play it a little differently if it happens another way."
-        },
-        "repeat": false,
-        "room_id": "roadside",
-        "objective": "the_plaza",
-        "loads": {
-            "characters": [
-                "saffy"
-            ]
-        }
+        "after": 9,
+        "every": 4
     },
     {
         "key": "cassie_remembers_a_silo",
-        "nudge": "Only once Ethan is at work on the search, or {{user}} has decided against going to him: Cassie remembers that the kidnappers once mentioned some \"silo\", or Laurie remembers that Cassie told her so. Laurie thinks of the plaza district, the busiest part of the city, where somebody must know something that can help. If they have already said this, Laurie asks {{user}} whether he will go and ask around there. If {{user}} is already in the plaza district, leave this out.",
+        "nudge": "Cassie remembers that the kidnappers once mentioned some \"silo\", and she says so herself. Nobody in the house knows what it means. Then Laurie, or Monika if Laurie is not in the house, thinks of the plaza district: it is the busiest part of the city, so somebody there may have heard of it. If this has already been said, the same woman asks {{user}} whether he will go and ask around there. If Laurie is not in the house, she does not speak.",
         "repeat": false,
-        "objective": "the_plaza",
-        "after": 4,
+        "region_id": "monikas_house",
+        "objective": "word_of_a_silo",
+        "after": 0,
+        "every": 4
+    },
+    {
+        "key": "back_to_cassie",
+        "nudge": "If {{user}} is away from Monika's house, somebody who is with him says that Cassie may remember more about the men than she has told, and wants to go back and ask her. If {{user}} is alone, Monika phones him instead: Cassie has remembered something, and she will tell it only to him. If he is at Monika's house or on the way there, leave this out.",
+        "repeat": false,
+        "objective": "word_of_a_silo",
+        "after": 3,
         "every": 4
     },
     {
@@ -201,6 +201,21 @@
             ]
         },
         "objective": "the_plaza"
+    },
+    {
+        "key": "saffy_and_the_drunks",
+        "narration": {
+            "name": "Saffy and the Drunks",
+            "narration_prompt": "At the quiet edge of the park, under the oaks where the cobblestones of the plaza end, two drunks are pestering a woman who wants nothing to do with them. It is Saffy Lee, with her sword at her side. If {{user}} has never met her, he sees only a young woman with fiery red eyes and a sword, and does not learn her name unless she gives it. She does not shout; she draws the sword and cuts one of them across the cheek, and the drunks stagger away, cursing. If {{user}} steps in first, or goes for the men himself, the scene is the same in spirit: Saffy handles the matter with a cold efficiency, and what she takes from it is whether {{user}} stood by her or not. She does not stay to be thanked. Play it a little differently if it happens another way."
+        },
+        "repeat": false,
+        "room_id": "east_plaza",
+        "objective": "the_plaza",
+        "loads": {
+            "characters": [
+                "saffy"
+            ]
+        }
     },
     {
         "key": "the_day_slips_by",
@@ -306,6 +321,14 @@
         "objective": "the_empty_chair"
     },
     {
+        "key": "ask_the_umbrella_seller",
+        "nudge": "Somebody who is with {{user}} remembers the old umbrella seller who walks the plaza district. He hears everything, and he sells answers. If {{user}} is alone, or is already with the umbrella seller or on the way to him, leave this out.",
+        "repeat": false,
+        "objective": "where_is_the_base",
+        "after": 0,
+        "every": 3
+    },
+    {
         "key": "katryn_on_the_monitor",
         "narration": {
             "name": "Katryn on the Monitor",
@@ -347,6 +370,15 @@
         "region_id": "research_complex",
         "objective": "the_switch",
         "after": 3
+    },
+    {
+        "key": "flip_the_switch",
+        "nudge": "Laurie or Katryn points toward the control room, next door to the detainment room. One switch on its board drops the forcefield. If a fight is going on, or {{user}} is already going for the switch, leave this out.",
+        "repeat": false,
+        "region_id": "research_complex",
+        "objective": "the_switch",
+        "after": 2,
+        "every": 3
     },
     {
         "key": "octal_on_the_roof",

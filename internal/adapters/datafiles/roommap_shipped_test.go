@@ -3,6 +3,7 @@ package datafiles_test
 import (
 	"fmt"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
@@ -40,20 +41,7 @@ func TestRoomMapDrawsEveryRegionOfTheShippedWorldsWithAllRoomsVisible(t *testing
 
 func TestRoomMapPutsEachRoomOfTheGreyBuildingInItsCell(t *testing.T) {
 	t.Parallel()
-	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var w world.World
-	for _, original := range shipped.Worlds {
-		if original.Key == "the_pk_girl" {
-			w = original.Clone()
-			break
-		}
-	}
-	if w.Key != "the_pk_girl" {
-		t.Fatal("the_pk_girl not loaded")
-	}
+	w := loadPKGirl(t)
 	for ri := range w.Map.Regions {
 		w.Map.Regions[ri].Hidden = false
 		for mi := range w.Map.Regions[ri].Rooms {
@@ -84,6 +72,56 @@ func TestRoomMapPutsEachRoomOfTheGreyBuildingInItsCell(t *testing.T) {
 		}
 		if r.Column != cell[0] || r.Row != cell[1] {
 			t.Errorf("Room %s at (%d,%d), want (%d,%d)", r.ID, r.Column, r.Row, cell[0], cell[1])
+		}
+	}
+}
+
+func TestRoomMapArrowsOfTheSecondMorningOpenOneAfterTheOther(t *testing.T) {
+	t.Parallel()
+	w := loadPKGirl(t)
+	scenario := w.Scenarios[slices.IndexFunc(w.Scenarios, func(s world.Scenario) bool { return s.ID == "the_second_morning" })]
+
+	progress := story.StartingObjectives(w.Objectives, scenario.Objectives)
+	var states []story.SwipeState
+	for i, step := range []struct {
+		ends    ident.ObjectiveKey
+		current ident.ObjectiveKey
+		// room is away from the place of the current Objective, so that it can be marked.
+		room   ident.RoomID
+		arrows []string
+	}{
+		{"", "a_name_at_breakfast", scenario.StartingRoomID, nil},
+		{"a_name_at_breakfast", "ethan_and_rosa", "living_room", []string{"Ethan's Building"}},
+		{"ethan_and_rosa", "word_of_a_silo", "ethans_den", []string{"Monika's House"}},
+		{"word_of_a_silo", "the_plaza", "living_room", []string{"Plaza District"}},
+		{"the_plaza", "home_for_dinner", "intersection", []string{"Monika's House"}},
+	} {
+		if step.ends != "" {
+			progress = progress.Clone()
+			progress.MarkDoneAndPromote(w.Objectives, []story.CompletedObjective{{Key: step.ends}}, ident.MessageID(i))
+		}
+		var current []ident.ObjectiveKey
+		for _, o := range progress.Current(w.Objectives) {
+			current = append(current, o.Key)
+		}
+		if !slices.Equal(current, []ident.ObjectiveKey{step.current}) {
+			t.Errorf("after %q: current = %v, want %s", step.ends, current, step.current)
+		}
+		states = append(states, story.SwipeState{CurrentRoomID: step.room, Objectives: progress})
+		m := roommap.Build(w, states)
+		var arrows []string
+		for _, r := range m.Rooms {
+			if r.Highlight {
+				arrows = append(arrows, r.Name)
+			}
+		}
+		for _, p := range m.OtherPlaces {
+			if p.Highlight {
+				arrows = append(arrows, p.Name)
+			}
+		}
+		if !slices.Equal(arrows, step.arrows) {
+			t.Errorf("after %q: arrows = %q, want %q", step.ends, arrows, step.arrows)
 		}
 	}
 }

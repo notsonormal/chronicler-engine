@@ -127,9 +127,6 @@ func TestOpeningAnOlderDatabaseReplacesAnObjectiveOnlyWhenTheWorldSwappedIt(t *t
 	})
 }
 
-// In the shipped World two Objectives no longer need each other that an older database played one
-// after the other. A Game that was past the first must not get it back, also when it stood at a
-// key that the World retired.
 func TestOpeningAnOlderDatabaseKeepsFinishedObjectivesOfTheShippedWorldDone(t *testing.T) {
 	t.Parallel()
 	shipped, err := datafiles.LoadShipped(os.DirFS("../../../../data"))
@@ -149,22 +146,21 @@ func TestOpeningAnOlderDatabaseKeepsFinishedObjectivesOfTheShippedWorldDone(t *t
 		"an_evening_at_the_mall", "the_helicopter", "the_chase", "the_small_window", "the_run",
 		"the_rescue", "away_from_the_grey_building", "monikas_house",
 	}
-	toPlaza := append(slices.Clone(toMonikas), "ethan_and_rosa")
+	toEthan := append(slices.Clone(toMonikas), "a_name_at_breakfast")
+	toPlaza := append(slices.Clone(toEthan), "ethan_and_rosa", "word_of_a_silo")
 	toDinner := append(slices.Clone(toPlaza), "the_plaza")
 	toNight := append(slices.Clone(toDinner), "home_for_dinner")
 	for _, c := range []struct {
 		name    string
 		current ident.ObjectiveKey
 		done    []ident.ObjectiveKey
-		// later are the Objectives that become current at the next Action.
-		later []ident.ObjectiveKey
 	}{
-		{"card", "the_plaza", toPlaza, nil},
-		{"cafe", "the_plaza", toPlaza, nil},
-		{"evening", "home_for_dinner", toDinner, nil},
-		{"night", "the_night_meeting", toNight, nil},
-		{"ethan", "ethan_and_rosa", toMonikas, []ident.ObjectiveKey{"the_plaza"}},
-		{"chair", "the_empty_chair", append(slices.Clone(toNight), "the_night_meeting"), nil},
+		{"card", "the_plaza", toPlaza},
+		{"cafe", "the_plaza", toPlaza},
+		{"evening", "home_for_dinner", toDinner},
+		{"night", "the_night_meeting", toNight},
+		{"ethan", "ethan_and_rosa", toEthan},
+		{"chair", "the_empty_chair", append(slices.Clone(toNight), "the_night_meeting")},
 	} {
 		msgs, err := old.store.Story(t.Context(), old.games[c.name])
 		memstore.WantOK(t, "read "+c.name, err)
@@ -183,12 +179,8 @@ func TestOpeningAnOlderDatabaseKeepsFinishedObjectivesOfTheShippedWorldDone(t *t
 			t.Errorf("%s: current %v, done %v; want %s and %v", c.name, current, done, c.current, c.done)
 		}
 		// What an Action in which nothing was completed does to the Objectives.
-		var later []ident.ObjectiveKey
-		for _, o := range progress.MarkDoneAndPromote(old.objectives, nil, msgs[0].ID+1) {
-			later = append(later, o.Key)
-		}
-		if !slices.Equal(later, c.later) {
-			t.Errorf("%s: the next Action makes %v current, want %v", c.name, later, c.later)
+		if later := progress.MarkDoneAndPromote(old.objectives, nil, msgs[0].ID+1); len(later) != 0 {
+			t.Errorf("%s: the next Action makes %v current, want none", c.name, later)
 		}
 	}
 }

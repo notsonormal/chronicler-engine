@@ -96,12 +96,22 @@
         ]
     },
     {
+        "key": "a_name_at_breakfast",
+        "name": "A name at breakfast",
+        "direction": "It is breakfast on the second day at Monika's house. Nobody knows who took Cassie, and Laurie cannot let it rest. The one person she can think of who might find out is her old friend Ethan.",
+        "done_when": "Somebody has suggested that {{user}} ask Ethan for help, or {{user}} has left Monika's house on the second day.",
+        "needs": [
+            "monikas_house"
+        ],
+        "material": []
+    },
+    {
         "key": "ethan_and_rosa",
         "name": "Ask Ethan for help",
         "direction": "Laurie wants her old friend Ethan, a hacker, to look into the men who took Cassie. He finds a way into R.O.S.A.'s network, but the password can take him all day, so he sends visitors off until later.",
         "done_when": "Ethan has started to search for the people who took Cassie.",
         "needs": [
-            "monikas_house"
+            "a_name_at_breakfast"
         ],
         "material": [
             "ethans_den_work",
@@ -110,12 +120,23 @@
         "place": "ethans_building"
     },
     {
+        "key": "word_of_a_silo",
+        "name": "Word of a silo",
+        "direction": "Ethan is at work on his search and wants no company. Cassie waits at Monika's house with half a memory of what her kidnappers said, and Laurie wants to know what it means.",
+        "done_when": "Somebody has suggested that {{user}} ask around in the plaza district, or {{user}} has gone to the plaza district since Ethan started his search.",
+        "needs": [
+            "ethan_and_rosa"
+        ],
+        "material": [],
+        "place": "monikas_house"
+    },
+    {
         "key": "the_plaza",
         "name": "The plaza",
-        "direction": "The plaza district is the busiest part of the city, and somebody there may know something about the men who took Cassie. Waiting at Monika's house brings no answers. Cassie would love to come along, and knows that she should not.",
-        "done_when": "{{user}} has been to the plaza district on the second day and has left it again.",
+        "direction": "Cassie remembers that the men who took her spoke of some \"silo\", and nobody knows what it means. The plaza district is the busiest part of the city, and somebody there may know. Waiting at Monika's house brings no answers. Cassie would love to come along, and knows that she should not.",
+        "done_when": "After a card was slipped into {{user}}'s hand in the plaza district, {{user}} has left the district.",
         "needs": [
-            "monikas_house"
+            "word_of_a_silo"
         ],
         "material": [
             "the_plaza_crowd",
@@ -162,7 +183,8 @@
         ],
         "material": [
             "dawn_after_the_warehouse"
-        ]
+        ],
+        "place": "ethans_building"
     },
     {
         "key": "where_is_the_base",
@@ -175,7 +197,8 @@
         "material": [
             "dustin_and_the_seller",
             "umbrella_sellers_directions"
-        ]
+        ],
+        "place": "plaza_district"
     },
     {
         "key": "the_valley_road",
