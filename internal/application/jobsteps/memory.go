@@ -6,15 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/memory"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
-	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
@@ -27,6 +26,8 @@ type cutState struct {
 	chunks   []story.LeavingMessages
 }
 
+func (s cutState) LeavingChunks() []story.LeavingMessages { return s.chunks }
+
 type writeAheadState struct {
 	firstKept *ident.MessageID
 	chunks    []story.LeavingMessages
@@ -35,13 +36,7 @@ type writeAheadState struct {
 	standIn   bool
 }
 
-type memoryWriterPlan struct {
-	input     memory.Input
-	conn      settings.Connection
-	landAt    *jobspec.MemoryTarget
-	narration prompt.Narration
-	budget    prompt.Budget
-}
+func (s writeAheadState) LeavingChunks() []story.LeavingMessages { return s.chunks }
 
 func memoryWriterInput(w world.World, prev *story.MemoryEntry, chars []world.Character, per world.Persona, startPremise string, leaving story.LeavingMessages) memory.Input {
 	return memory.Input{
@@ -64,11 +59,6 @@ func leavingStartPremise(rows []story.Row, startPremise string, leaving story.Le
 
 type storyMemoryAdapter struct{ b *Steps }
 
-// Always true: Narration text size is unknown at accept time, so the next cut must be inspected after save.
-func (s *storyMemoryAdapter) WriteAheadDue(context.Context, jobspec.GameID, jobspec.Story, int, int, jobspec.Settings) (bool, error) {
-	return true, nil
-}
-
 func (s *storyMemoryAdapter) Cut(ctx context.Context, call jobspec.Call, _ jobspec.Story) (jobspec.MemoryPlan, error) {
 	collected, err := s.b.collectPrompt(ctx, call)
 	if err != nil {
@@ -81,9 +71,10 @@ func (s *storyMemoryAdapter) Cut(ctx context.Context, call jobspec.Call, _ jobsp
 		landAt = &jobspec.MemoryTarget{Message: spec.lastMsgID, SwipeIndex: spec.lastSwipeIdx}
 	}
 	reserved, cutFloor := collected.reserve(call)
-	pinnedState, pinned := call.MemoryState.(cutState)
-	leavingCalls := pinnedState.chunks
-	if !pinned {
+	var leavingCalls []story.LeavingMessages
+	if call.MemoryState != nil {
+		leavingCalls = call.MemoryState.LeavingChunks()
+	} else {
 		savedRows := collected.rows[:spec.savedCount]
 		leavingCalls = story.WriterCalls(savedRows, reserved.EntryTokens()[:spec.savedCount], reserved.Cut(), allMem, prompt.MemoryWriterCallTokens)
 	}
@@ -113,12 +104,12 @@ func (s *storyMemoryAdapter) Cut(ctx context.Context, call jobspec.Call, _ jobsp
 		Due:      true,
 		Messages: messageIDsOf(leaving),
 		State:    state,
-		Writer: memoryWriterPlan{
-			input:     memoryWriterInput(w, prev, chars, per, leavingStartPremise(collected.rows, narration.StartPremise, leaving), leaving),
-			conn:      memConn,
-			landAt:    landAt,
-			narration: narration,
-			budget:    prompt.BudgetOf(collected.conn),
+		Writer: &jobspec.MemoryWriterPlan{
+			Input:     memoryWriterInput(w, prev, chars, per, leavingStartPremise(collected.rows, narration.StartPremise, leaving), leaving),
+			Conn:      memConn,
+			LandAt:    landAt,
+			Narration: narration,
+			Budget:    prompt.BudgetOf(collected.conn),
 		},
 	}, nil
 }
@@ -133,7 +124,7 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 	if err != nil {
 		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordSettings, Err: err}
 	}
-	w, err := loadWorld(ctx, s.b.store, g.WorldKey)
+	w, err := storyview.LoadWorld(ctx, s.b.store, g.WorldKey)
 	if err != nil {
 		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordWorld, Err: err}
 	}
@@ -141,79 +132,129 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 	if err != nil {
 		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordPersona, Err: err}
 	}
-	msgs, err := s.b.store.Story(ctx, gid)
-	if err != nil || len(msgs) == 0 {
+	outline, err := s.b.store.StoryOutline(ctx, gid)
+	if err != nil || len(outline) == 0 {
 		if err == nil {
 			err = errors.New("the Game has no Message")
 		}
 		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
 	}
-	last := msgs[len(msgs)-1]
-	state, ok := activeSwipeState(last)
+	last := outline[len(outline)-1]
+	room, ok := last.State.Room(w.Map)
 	if !ok {
-		return jobspec.MemoryPlan{}, errors.New("active swipe index out of range")
+		return jobspec.MemoryPlan{}, fmt.Errorf("%s: %w", last.State.CurrentRoomID, jobspec.ErrNoRoom)
 	}
-	room, ok := state.Room(w.Map)
-	if !ok {
-		return jobspec.MemoryPlan{}, fmt.Errorf("%s: %w", state.CurrentRoomID, jobspec.ErrNoRoom)
-	}
-	rows := story.Rows(msgs)
-	memEntries, err := s.b.store.MemoryEntries(ctx, gid)
+	memEntries, cardChanges, playerChanges, err := storyview.LoadStoryAnnotations(ctx, s.b.store, gid)
 	if err != nil {
 		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
 	}
-	cardChanges, err := s.b.store.CardChanges(ctx, gid)
-	if err != nil {
-		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
-	}
-	playerChanges, err := s.b.store.PlayerChanges(ctx, gid)
-	if err != nil {
-		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
-	}
+
 	var firstKept *ident.MessageID
 	var leavingCalls []story.LeavingMessages
 	var chosenPreset preset.Preset
 	var chosenBudget prompt.Budget
 	var usedStandIn bool
-	startPremise := openingStartPremise(msgs)
-	view := storyView{
-		world: w, persona: persona, settings: call.Settings, room: room, state: state,
-		startPremise: startPremise,
-		history:      historyOf(rows), memory: memEntries, cards: cardChanges, players: playerChanges,
-	}
+	var rows []story.Row
+	var startPremise string
+	var narration prompt.Narration
+
 	if ws, pinned := call.MemoryState.(writeAheadState); pinned {
 		firstKept = ws.firstKept
 		leavingCalls = ws.chunks
 		chosenPreset = ws.preset
 		chosenBudget = ws.budget
 		usedStandIn = ws.standIn
+		if len(leavingCalls) == 0 {
+			return jobspec.MemoryPlan{}, nil
+		}
+		fromIdx := indexOfOutlineID(outline, leavingCalls[0].Oldest())
+		var history []prompt.HistoryMessage
+		rows, history, startPremise, _, err = storyview.LoadWindowedRows(ctx, s.b.store, gid, outline, fromIdx)
+		if err != nil {
+			return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
+		}
+		narration = storyView{
+			world: w, persona: persona, settings: call.Settings, room: room, state: last.State,
+			startPremise: startPremise,
+			history:      history, memory: memEntries, cards: cardChanges, players: playerChanges,
+		}.narration()
+		narration.Preset = chosenPreset
+		if usedStandIn {
+			narration.Action = storyview.StandInActionText()
+			narration.History = append(slices.Clip(history), prompt.HistoryMessage{
+				ID: last.ID + 1, Role: ports.RoleUser, Text: narration.Action,
+			})
+		}
 	} else {
-		var reserved prompt.ReservedCut
-		var found bool
-		var err error
-		reserved, firstKept, chosenPreset, chosenBudget, usedStandIn, found, err = planWriteAheadCut(ctx, s.b.store, cfg, view, last)
+		plan := storyview.PlanNextStep(last.Kind)
+		candidates := make([]storyview.CutCandidate, 0, len(plan.Kinds))
+		for _, kind := range plan.Kinds {
+			presetID := call.Settings.Presets.Preset(kind)
+			p, err := s.b.store.Preset(ctx, presetID)
+			if err != nil {
+				return jobspec.MemoryPlan{}, storyview.PresetReadError(presetID, err)
+			}
+			conn, ok := cfg.SlotConnection(kind)
+			if !ok {
+				return jobspec.MemoryPlan{}, errNoConnection
+			}
+			candidates = append(candidates, storyview.CutCandidate{
+				Kind:        kind,
+				Preset:      p,
+				Connection:  conn,
+				Impersonate: kind == preset.Impersonate,
+				UseStandIn:  plan.NeedsStandIn && kind == preset.System,
+			})
+		}
+		planned, err := storyview.PlanWindowedCuts(ctx, s.b.store, storyview.CutInput{
+			GameID:        gid,
+			GameSettings:  call.Settings,
+			World:         w,
+			Persona:       persona,
+			Room:          room,
+			State:         last.State,
+			Outline:       outline,
+			MemoryEntries: memEntries,
+			CardChanges:   cardChanges,
+			PlayerChanges: playerChanges,
+		}, candidates)
 		if err != nil {
 			return jobspec.MemoryPlan{}, err
 		}
-		if !found {
+		var best *storyview.CutCandidateResult
+		for i := range planned.Results {
+			res := &planned.Results[i]
+			if best == nil || res.Reserved.Cut().KeptFrom() > best.Reserved.Cut().KeptFrom() {
+				best = res
+			}
+		}
+		if best == nil {
 			return jobspec.MemoryPlan{}, nil
 		}
-		leavingCalls = story.WriterCalls(rows, reserved.EntryTokens()[:len(rows)], reserved.Cut(), memEntries, prompt.MemoryWriterCallTokens)
+		keptFrom := min(best.Reserved.Cut().KeptFrom(), len(planned.Rows))
+		firstUncovered := story.FirstUncovered(memEntries, planned.Rows[:keptFrom])
+		if firstUncovered >= keptFrom {
+			return jobspec.MemoryPlan{}, nil
+		}
+		if err := planned.EnsureRowsFrom(ctx, s.b.store, gid, firstUncovered); err != nil {
+			return jobspec.MemoryPlan{}, err
+		}
+		rows = planned.Rows
+		startPremise = planned.StartPremise
+		leavingCalls = story.WriterCalls(rows, best.Reserved.EntryTokens()[:len(rows)], best.Reserved.Cut(), memEntries, prompt.MemoryWriterCallTokens)
+		firstKept = best.FirstKeptID
+		chosenPreset = best.Candidate.Preset
+		chosenBudget = best.Budget
+		usedStandIn = best.Candidate.UseStandIn
+		narration = best.Narration
 	}
+
 	if len(leavingCalls) == 0 {
 		return jobspec.MemoryPlan{}, nil
 	}
 	memConn, ok := cfg.SlotConnection(preset.System)
 	if !ok {
 		return jobspec.MemoryPlan{}, nil
-	}
-	narration := view.narration()
-	narration.Preset = chosenPreset
-	if usedStandIn {
-		narration.Action = strings.Repeat("x", prompt.StandInInputTokens*4)
-		narration.History = append(slices.Clip(view.history), prompt.HistoryMessage{
-			ID: last.ID + 1, Role: ports.RoleUser, Text: narration.Action,
-		})
 	}
 	overlaid := overlayCards(w.Characters, persona, cardChanges, playerChanges, firstKept)
 	chars, per := overlaid.Characters, overlaid.Persona
@@ -234,97 +275,33 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 			budget:    chosenBudget,
 			standIn:   usedStandIn,
 		},
-		Writer: memoryWriterPlan{
-			input:     memoryWriterInput(w, prev, chars, per, leavingStartPremise(rows, startPremise, leaving), leaving),
-			conn:      memConn,
-			landAt:    landAt,
-			narration: narration,
-			budget:    chosenBudget,
+		Writer: &jobspec.MemoryWriterPlan{
+			Input:     memoryWriterInput(w, prev, chars, per, leavingStartPremise(rows, startPremise, leaving), leaving),
+			Conn:      memConn,
+			LandAt:    landAt,
+			Narration: narration,
+			Budget:    chosenBudget,
 		},
 	}, nil
 }
 
-type nextStepPlan struct {
-	needsStandIn bool
-	kinds        []preset.Type
-}
-
-func nextStepForLastMessage(last story.Message) nextStepPlan {
-	// After an Input, only the Narration can come next. Otherwise the next one answers a new
-	// Player Input, which the Stand-in Input stands for, or an Impersonate writes it.
-	standIn := last.Kind != story.MessageTypedInput && last.Kind != story.MessageImpersonateInput
-	kinds := []preset.Type{preset.System}
-	if standIn {
-		kinds = append(kinds, preset.Impersonate)
-	}
-	return nextStepPlan{needsStandIn: standIn, kinds: kinds}
-}
-
-func standInActionText() string {
-	return strings.Repeat("x", prompt.StandInInputTokens*4)
-}
-
-func planWriteAheadCut(
-	ctx context.Context,
-	store ports.Store,
-	cfg settings.Settings,
-	view storyView,
-	last story.Message,
-) (prompt.ReservedCut, *ident.MessageID, preset.Preset, prompt.Budget, bool, bool, error) {
-	plan := nextStepForLastMessage(last)
-	standIn := plan.needsStandIn
-	var best prompt.ReservedCut
-	var bestFirstKept *ident.MessageID
-	var bestPreset preset.Preset
-	var bestBudget prompt.Budget
-	var bestStandIn bool
-	found := false
-	for _, kind := range plan.kinds {
-		presetID := view.settings.Presets.Preset(kind)
-		p, err := store.Preset(ctx, presetID)
-		if err != nil {
-			return prompt.ReservedCut{}, nil, preset.Preset{}, prompt.Budget{}, false, false, presetReadError(presetID, err)
-		}
-		conn, ok := cfg.SlotConnection(kind)
-		if !ok {
-			return prompt.ReservedCut{}, nil, preset.Preset{}, prompt.Budget{}, false, false, errNoConnection
-		}
-		narration := view.narration()
-		narration.Impersonate, narration.Preset = kind == preset.Impersonate, p
-		appliedStandIn := standIn && kind == preset.System
-		if appliedStandIn {
-			narration.Action = standInActionText()
-			narration.History = append(slices.Clip(view.history), prompt.HistoryMessage{
-				ID: last.ID + 1, Role: ports.RoleUser, Text: narration.Action,
-			})
-		}
-		budget := prompt.BudgetOf(conn)
-		res := prompt.ReserveCut(narration, budget)
-		if !found || res.Cut().KeptFrom() > best.Cut().KeptFrom() {
-			best = res
-			bestPreset = p
-			bestBudget = budget
-			bestStandIn = appliedStandIn
-			if k := res.Cut().KeptFrom(); k < len(narration.History) {
-				id := narration.History[k].ID
-				bestFirstKept = &id
-			} else {
-				bestFirstKept = nil
-			}
-			found = true
+func indexOfOutlineID(outline []story.OutlineRow, id ident.MessageID) int {
+	for i, row := range outline {
+		if row.ID >= id {
+			return i
 		}
 	}
-	return best, bestFirstKept, bestPreset, bestBudget, bestStandIn, found, nil
+	return 0
 }
 
 func (m *modelAdapter) MemoryWriter(ctx context.Context, call jobspec.Call) (jobspec.MemoryWriteResult, error) {
-	plan, ok := call.Writer.(memoryWriterPlan)
-	if !ok {
+	plan := call.Writer
+	if plan == nil {
 		return jobspec.MemoryWriteResult{Log: jobspec.CallLog{Skip: true}}, &jobspec.CallError{Failure: jobspec.CallOther, Detail: "no story memory plan"}
 	}
 	rec, sink := m.newRecorder()
 	writer := memory.New(rec, m.b.log)
-	write, err := writer.RunAttempt(ctx, call.Game, plan.conn, plan.input, call.FinalAttempt)
+	write, err := writer.RunAttempt(ctx, call.Game, plan.Conn, plan.Input, call.FinalAttempt)
 	if err != nil {
 		return jobspec.MemoryWriteResult{Log: sink.log()}, toCallError(err)
 	}
@@ -342,10 +319,10 @@ func (m *modelAdapter) MemoryWriter(ctx context.Context, call jobspec.Call) (job
 		}
 	}
 	droppedLore, droppedChars := prompt.DroppedByCut(
-		plan.narration,
-		plan.budget,
-		plan.input.Leaving.Oldest(),
-		plan.input.Leaving.Newest(),
+		plan.Narration,
+		plan.Budget,
+		plan.Input.Leaving.Oldest(),
+		plan.Input.Leaving.Newest(),
 		newMems,
 	)
 	return jobspec.MemoryWriteResult{
@@ -353,12 +330,12 @@ func (m *modelAdapter) MemoryWriter(ctx context.Context, call jobspec.Call) (job
 			Entries:     write.Entries,
 			CardChanges: write.CardChanges,
 			HistoryCuts: []story.NewHistoryCutRecord{{
-				FirstLeftMessageID:  plan.input.Leaving.Oldest(),
-				LastLeftMessageID:   plan.input.Leaving.Newest(),
+				FirstLeftMessageID:  plan.Input.Leaving.Oldest(),
+				LastLeftMessageID:   plan.Input.Leaving.Newest(),
 				DroppedLoreIDs:      droppedLore,
 				DroppedCharacterIDs: droppedChars,
 			}},
-			LandAt: plan.landAt,
+			LandAt: plan.LandAt,
 		},
 		Log: sink.log(),
 	}, nil

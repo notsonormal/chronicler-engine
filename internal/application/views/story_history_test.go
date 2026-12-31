@@ -11,7 +11,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
-	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -23,8 +22,7 @@ import (
 func newHistoryFixture(t *testing.T) fixture {
 	t.Helper()
 	f := newFixture(t)
-	steps := jobsteps.New(f.store, nil, clock{}, nil, nil)
-	f.reader.WithHistorySpace(steps)
+	f.reader = views.NewReader(f.store, catalogue.NewWorlds(f.store), f.engine)
 	return f
 }
 
@@ -48,8 +46,7 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
 	}}
-	steps := jobsteps.New(store, nil, clock{}, nil, nil)
-	reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithHistorySpace(steps)
+	reader := views.NewReader(store, catalogue.NewWorlds(store), eng)
 
 	var msgAdded, msgDeletedRoom, msgQuantFail ident.MessageID
 	addedState := story.SwipeState{
@@ -114,7 +111,7 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 	if len(e2.StateHeader.CharactersPresent) != 1 ||
 		e2.StateHeader.CharactersPresent[0].ID != "ghost_char" ||
 		e2.StateHeader.CharactersPresent[0].Name != "ghost_char" ||
-		e2.StateHeader.CharactersPresent[0].Color == "" {
+		e2.StateHeader.CharactersPresent[0].ColorSlot == 0 {
 		t.Fatalf("deleted char tag = %+v", e2.StateHeader.CharactersPresent)
 	}
 

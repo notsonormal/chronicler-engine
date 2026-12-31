@@ -14,6 +14,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/application/quantifier"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
@@ -268,7 +269,7 @@ func planNarrator(call jobspec.Call, msgs []story.Message) (narratorSpec, error)
 		spec.lastMsgID = last.ID
 		spec.lastSwipeIdx = last.ActiveSwipeIndex
 		return spec, nil
-	case jobspec.CallNarration, jobspec.CallQuantifier, jobspec.CallObjectiveCheck, jobspec.CallTrigger, jobspec.CallOptions, jobspec.CallMemory:
+	case jobspec.CallNarration, jobspec.CallQuantifier, jobspec.CallObjectiveCheck, jobspec.CallOptions, jobspec.CallMemory:
 		spec.history = historyOf(rows)
 		switch call.Action.Kind {
 		case jobspec.Typed:
@@ -334,7 +335,7 @@ func (m *modelAdapter) Narrator(ctx context.Context, call jobspec.Call) (jobspec
 	if strings.TrimSpace(answer.Text) != "" {
 		res.Meta = spec.meta
 		res.CutFloor = cutFloor
-		res.World = w
+		res.World = &w
 	}
 	return res, nil
 }
@@ -378,7 +379,7 @@ func quantifierResult(
 	return jobspec.QuantifierResult{
 		Room:    ident.RoomID(applied.Destination),
 		Present: present,
-		State:   stashedReading{result: applied, world: w, persona: persona, perspective: perspective, tense: tense, nudges: nudges, events: events},
+		State:   &jobspec.QuantifierState{Result: applied, World: w, Persona: persona, Perspective: perspective, Tense: tense, Nudges: nudges, Events: events},
 		Log:     log,
 	}
 }
@@ -423,7 +424,7 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	if err != nil {
 		return skipQuantifier(jobspec.RecordSettings, err)
 	}
-	w, err := loadWorld(ctx, m.b.store, g.WorldKey)
+	w, err := storyview.LoadWorld(ctx, m.b.store, g.WorldKey)
 	if err != nil {
 		return skipQuantifier(jobspec.RecordWorld, err)
 	}
@@ -435,7 +436,7 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	qPresetID := call.Settings.Presets.Quantifier
 	qPreset, err := m.b.store.Preset(ctx, qPresetID)
 	if err != nil {
-		return jobspec.QuantifierResult{Log: jobspec.CallLog{Skip: true}}, presetReadError(qPresetID, err)
+		return jobspec.QuantifierResult{Log: jobspec.CallLog{Skip: true}}, storyview.PresetReadError(qPresetID, err)
 	}
 	conn, ok := cfg.SlotConnection(preset.Quantifier)
 	if !ok {
@@ -486,13 +487,13 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	}
 	startPremise := ""
 	if idx == 0 || (len(recent) > 0 && recent[0].ID == rows[0].ID) {
-		startPremise = openingStartPremise(msgs)
+		startPremise = storyview.OpeningStartPremise(msgs)
 	}
 	overlaidWorld := w
 	overlaidWorld.Characters = overlaid.Characters
 	in := quantifier.Input{
 		Preset: qPreset, World: overlaidWorld, Persona: overlaid.Persona, Room: room,
-		Present: presentChars(overlaidWorld, state.CharactersPresent), AddedRooms: added,
+		Present: storyview.PresentChars(overlaidWorld, state.CharactersPresent), AddedRooms: added,
 		Recent: recent, Latest: latest, StartPremise: startPremise,
 	}
 	known := make([]ident.CharacterID, 0, len(w.Characters))
@@ -549,7 +550,7 @@ func (m *modelAdapter) Options(ctx context.Context, call jobspec.Call) (jobspec.
 	optPresetID := call.Settings.Presets.Options
 	optPreset, err := m.b.store.Preset(ctx, optPresetID)
 	if err != nil {
-		return skipOptions(presetReadError(optPresetID, err))
+		return skipOptions(storyview.PresetReadError(optPresetID, err))
 	}
 	conn, ok := cfg.SlotConnection(preset.Options)
 	if !ok {
@@ -561,7 +562,7 @@ func (m *modelAdapter) Options(ctx context.Context, call jobspec.Call) (jobspec.
 	if !agentOn(cfg, "options") {
 		return skipOptions(jobspec.ErrNoOptionsAgent)
 	}
-	w, err := loadWorld(ctx, m.b.store, g.WorldKey)
+	w, err := storyview.LoadWorld(ctx, m.b.store, g.WorldKey)
 	if err != nil {
 		return skipOptions(&jobspec.ReadError{Record: jobspec.RecordWorld, Err: err})
 	}
@@ -603,43 +604,6 @@ func (m *modelAdapter) Options(ctx context.Context, call jobspec.Call) (jobspec.
 	return jobspec.OptionsResult{Items: items, Log: sink.log()}, nil
 }
 
-func (m *modelAdapter) Trigger(ctx context.Context, call jobspec.Call) (jobspec.TriggerResult, error) {
-	skip := jobspec.TriggerResult{Log: jobspec.CallLog{Skip: true}}
-	stashed, ok := call.Reading.State.(stashedReading)
-	if !ok {
-		return skip, nil
-	}
-	gid, mid := call.Game, call.Message
-	msgs, err := m.b.store.Story(ctx, gid)
-	if err != nil {
-		return skip, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
-	}
-	var current story.SwipeState
-	var msgKind story.MessageKind
-	found := false
-	for _, msg := range msgs {
-		if msg.ID == mid {
-			state, valid := activeSwipeState(msg)
-			if !valid {
-				return skip, nil
-			}
-			current = state
-			msgKind = msg.Kind
-			found = true
-			break
-		}
-	}
-	if !found {
-		return skip, nil
-	}
-	outcome, err := rules.Apply(rulesKindOf(msgKind), current, stashed.result, call.Reading.Done, "", stashed.world, stashed.persona, stashed.perspective, stashed.tense, stashed.nudges, stashed.events, mid, resolveCutFloor(call.CutFloor, mid))
-	if err != nil || outcome.Fired == nil {
-		return skip, nil //nolint:nilerr // SaveQuantifierResult reports contradictions without moving RoleTrigger health
-	}
-	skip.Fired = &jobspec.Fired{Text: outcome.Fired.Direction}
-	return skip, nil
-}
-
 func rulesKindOf(k story.MessageKind) rules.Kind {
 	switch k {
 	case story.MessageImpersonateInput:
@@ -658,16 +622,6 @@ func chatRoleOf(k story.MessageKind) ports.ChatRole {
 		return ports.RoleAssistant
 	}
 	return ports.RoleUser
-}
-
-func presentChars(w world.World, ids []ident.CharacterID) []world.Character {
-	var out []world.Character
-	for _, id := range ids {
-		if c, ok := w.Character(id); ok {
-			out = append(out, c)
-		}
-	}
-	return out
 }
 
 func toCallError(err error) *jobspec.CallError {
@@ -723,16 +677,4 @@ func toCallError(err error) *jobspec.CallError {
 		ce.Failure = jobspec.CallOther
 	}
 	return ce
-}
-
-func dueNudgeTexts(state story.SwipeState, w world.World, mode story.NudgesMode) []string {
-	triggers := rules.DueNudges(state, w, mode)
-	if len(triggers) == 0 {
-		return nil
-	}
-	out := make([]string, len(triggers))
-	for i, tr := range triggers {
-		out[i] = tr.Nudge
-	}
-	return out
 }

@@ -33,7 +33,7 @@ type FormContractInput struct {
 	JSFiles   map[string]string
 	ServerGo  map[string][]byte
 	ViewsGo   map[string][]byte
-	RenderGo  []byte
+	RenderGo  map[string][]byte
 	Contracts []FormContract
 }
 
@@ -51,6 +51,7 @@ type HandlerContract struct {
 }
 
 type TemplateFieldSource struct {
+	Package  string
 	ViewFunc string
 	Struct   string
 	Field    string
@@ -179,9 +180,9 @@ func DefaultFormContracts() []FormContract {
 			Marker:   `data-game-character-form`,
 			Handlers: []HandlerContract{{Func: "saveGameCharacterChanges"}},
 			TemplateFields: map[string]TemplateFieldSource{
-				"InputName":         {ViewFunc: "BuildGameCharacterCard", Struct: "GameCardFieldView", Field: "InputName"},
-				"StartingInputName": {ViewFunc: "BuildGameCharacterCard", Struct: "GameCardFieldView", Field: "StartingInputName"},
-				"WorldInputName":    {ViewFunc: "BuildGameCharacterCard", Struct: "GameCardFieldView", Field: "WorldInputName"},
+				"InputName":         {Package: "render", ViewFunc: "gameCardScalarSpecs", Struct: "gameCardFieldSpec", Field: "InputName"},
+				"StartingInputName": {Package: "render", ViewFunc: "gameCardScalarSpecs", Struct: "gameCardFieldSpec", Field: "StartingInputName"},
+				"WorldInputName":    {Package: "render", ViewFunc: "gameCardScalarSpecs", Struct: "gameCardFieldSpec", Field: "WorldInputName"},
 			},
 		},
 		{
@@ -301,6 +302,10 @@ func CheckFormFieldContracts(in FormContractInput) []string {
 	if err != nil {
 		return []string{fmt.Sprintf("parse views package: %v", err)}
 	}
+	renderPkg, err := parseViewsPackage(in.RenderGo)
+	if err != nil {
+		return []string{fmt.Sprintf("parse render package: %v", err)}
+	}
 
 	htmlNoComments := make(map[string]string, len(in.HTMLFiles))
 	var htmlPaths []string
@@ -349,7 +354,7 @@ func CheckFormFieldContracts(in FormContractInput) []string {
 		matchedContracts[idx]++
 		c := contracts[idx]
 
-		submitted, fprobs := form.submittedFields(htmlNoComments[form.file], defs, viewsPkg, c.TemplateFields)
+		submitted, fprobs := form.submittedFields(htmlNoComments[form.file], defs, viewsPkg, renderPkg, c.TemplateFields)
 		problems = append(problems, fprobs...)
 		formFieldsByKey[c.File+"::"+c.Marker] = submitted
 
@@ -387,12 +392,12 @@ func CheckFormFieldContracts(in FormContractInput) []string {
 	}
 
 	settingsJS, hasSettingsJS := in.JSFiles["assets/dashboard-game-settings.js"]
-	hasRenderGo := len(strings.TrimSpace(string(in.RenderGo))) > 0
+	hasRenderGo := len(in.RenderGo) > 0
 	if isDefault && (!hasSettingsJS || strings.TrimSpace(settingsJS) == "") {
 		problems = append(problems, "assets/dashboard-game-settings.js is missing or empty")
 	}
 	if isDefault && !hasRenderGo {
-		problems = append(problems, "internal/adapters/http/render/render.go is missing or empty")
+		problems = append(problems, "internal/adapters/http/render has no Go files")
 	}
 	if hasSettingsJS || hasRenderGo || isDefault {
 		gameFields, found := formFieldsByKey[`internal/adapters/http/render/templates/new_game_form.html::hx-post="/games"`]
@@ -407,13 +412,16 @@ func CheckFormFieldContracts(in FormContractInput) []string {
 				}
 			}
 			if hasRenderGo {
-				tags := jsonTagsInStruct(string(in.RenderGo), "settingsFields")
+				var tags []string
+				for _, path := range sortedByteMapKeys(in.RenderGo) {
+					tags = append(tags, jsonTagsInStruct(string(in.RenderGo[path]), "settingsFields")...)
+				}
 				if isDefault && len(tags) == 0 {
-					problems = append(problems, "internal/adapters/http/render/render.go defines no settingsFields json tags")
+					problems = append(problems, "internal/adapters/http/render defines no settingsFields json tags")
 				}
 				for _, tag := range tags {
 					if !slices.Contains(gameFields, tag) {
-						problems = append(problems, fmt.Sprintf("render.go settingsFields json tag %q absent from new_game_form.html", tag))
+						problems = append(problems, fmt.Sprintf("render settingsFields json tag %q absent from new_game_form.html", tag))
 					}
 				}
 			}
@@ -451,6 +459,7 @@ func (f htmlForm) submittedFields(
 	fileHTML string,
 	defs map[string]string,
 	viewsPkg *viewsPackage,
+	renderPkg *viewsPackage,
 	templateFields map[string]TemplateFieldSource,
 ) ([]string, []string) {
 	var problems []string
@@ -474,7 +483,11 @@ func (f htmlForm) submittedFields(
 				problems = append(problems, fmt.Sprintf("%s (%s): dynamic field name %q has no TemplateFieldSource mapping", f.file, f.describe(), raw))
 				return
 			}
-			resolved := viewsPkg.resolveFieldValues(src)
+			pkg := viewsPkg
+			if src.Package == "render" {
+				pkg = renderPkg
+			}
+			resolved := pkg.resolveFieldValues(src)
 			if len(resolved) == 0 {
 				problems = append(problems, fmt.Sprintf("%s (%s): TemplateFieldSource %s.%s in %s resolved no field names", f.file, f.describe(), src.Struct, src.Field, src.ViewFunc))
 				return

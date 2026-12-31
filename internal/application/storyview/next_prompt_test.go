@@ -1,26 +1,52 @@
-package jobsteps
+package storyview_test
 
 import (
 	"context"
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
+
+type testEnv struct {
+	store ports.Store
+	gid   ident.GameID
+	sv    *storyview.Reader
+}
+
+func newTestEnv(t *testing.T) *testEnv {
+	t.Helper()
+	clock := storetest.NewClock(storetest.BaseTime())
+	st, err := memstore.Open(ports.Options{Shipped: storetest.DefaultShipped(), Clock: clock.Now})
+	storetest.WantOK(t, "memstore.Open", err)
+	t.Cleanup(func() { _ = st.Close() })
+
+	gid, err := st.CreateGame(t.Context(), story.NewGame{
+		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1",
+		Settings: storetest.SampleGameSettings(),
+	})
+	storetest.WantOK(t, "CreateGame", err)
+
+	return &testEnv{store: st, gid: gid, sv: storyview.New(st)}
+}
 
 func TestNextNarratorPromptUsesStandInAfterNarrationAndOmitsItAfterInput(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	e := newBridgeEnv(t, nil)
+	e := newTestEnv(t)
 
 	beforeMsgs, err := e.store.Story(ctx, e.gid)
 	if err != nil {
 		t.Fatal(err)
 	}
-	next, err := e.b.NextNarratorPrompt(ctx, e.gid, "")
+	next, err := e.sv.NextNarratorPrompt(ctx, e.gid, "")
 	if err != nil {
 		t.Fatalf("NextNarratorPrompt: %v", err)
 	}
@@ -33,15 +59,12 @@ func TestNextNarratorPromptUsesStandInAfterNarrationAndOmitsItAfterInput(t *test
 	if len(next.Narration.History) != 2 || len(next.Narration.History[1].Text) != prompt.StandInInputTokens*4 {
 		t.Fatalf("history len=%d stand-in len=%d", len(next.Narration.History), len(next.Narration.History[len(next.Narration.History)-1].Text))
 	}
-	if got := len(e.mock.Requests()); got != 0 {
-		t.Fatalf("model calls = %d, want 0", got)
-	}
 	afterMsgs, err := e.store.Story(ctx, e.gid)
 	if err != nil || len(afterMsgs) != len(beforeMsgs) {
 		t.Fatalf("story modified: len=%d, err=%v", len(afterMsgs), err)
 	}
 
-	explicit, err := e.b.NextNarratorPrompt(ctx, e.gid, "I open the iron door.")
+	explicit, err := e.sv.NextNarratorPrompt(ctx, e.gid, "I open the iron door.")
 	if err != nil {
 		t.Fatalf("NextNarratorPrompt(action): %v", err)
 	}
@@ -65,7 +88,7 @@ func TestNextNarratorPromptUsesStandInAfterNarrationAndOmitsItAfterInput(t *test
 	}); err != nil {
 		t.Fatal(err)
 	}
-	afterInput, err := e.b.NextNarratorPrompt(ctx, e.gid, "")
+	afterInput, err := e.sv.NextNarratorPrompt(ctx, e.gid, "")
 	if err != nil {
 		t.Fatalf("NextNarratorPrompt after input: %v", err)
 	}
@@ -76,11 +99,8 @@ func TestNextNarratorPromptUsesStandInAfterNarrationAndOmitsItAfterInput(t *test
 		t.Fatalf("unexpected missing error after input: %+v", afterInput.Missing)
 	}
 	last := afterInput.Narration.History[len(afterInput.Narration.History)-1]
-	if last.Text != "I wait." || strings.Contains(afterInput.Inspection.Built.Messages[len(afterInput.Inspection.Built.Messages)-1].Text, standInActionText()) {
+	if last.Text != "I wait." || strings.Contains(afterInput.Inspection.Built.Messages[len(afterInput.Inspection.Built.Messages)-1].Text, storyview.StandInActionText()) {
 		t.Fatalf("expected existing Input at end without stand-in, got %q", last.Text)
-	}
-	if got := len(e.mock.Requests()); got != 0 {
-		t.Fatalf("model calls = %d, want 0", got)
 	}
 }
 
@@ -98,9 +118,9 @@ func (s missingConnStore) Settings(ctx context.Context) (settings.Settings, erro
 func TestNextNarratorPromptMissingSlotConnectionMatchesRealCallLine(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	e := newBridgeEnv(t, nil)
-	steps := New(missingConnStore{e.store}, e.b.models, e.b.clock, e.b.env, e.b.log)
-	next, err := steps.NextNarratorPrompt(ctx, e.gid, "")
+	e := newTestEnv(t)
+	sv := storyview.New(missingConnStore{e.store})
+	next, err := sv.NextNarratorPrompt(ctx, e.gid, "")
 	if err != nil {
 		t.Fatalf("NextNarratorPrompt: %v", err)
 	}

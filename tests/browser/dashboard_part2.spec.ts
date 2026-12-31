@@ -1073,7 +1073,6 @@ test("a screen load before the stop answers keeps the action", async ({ page, la
   await page.locator("#stop-btn").click();
   await held.waitForHeld();
 
-  // Reset the engine directly so a screen load returns Ready idle while the browser's Stop request is still held.
   expect(
     (await page.request.post(engine.url + "/status/reset-busy", {
       headers: { "X-Chronicler-Game": game },
@@ -1532,7 +1531,12 @@ test("while a job runs before send frees, stop replaces send and more actions is
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 70
 test("a failed job whose failure line cannot be saved still gives the action back", async ({ page, launch }) => {
-  const engine = await launch({ narration: [{ text: "Slow.", delay_ms: HOLD_MS }] });
+  const engine = await launch({
+    narration: [
+      { text: "Slow.", delay_ms: HOLD_MS },
+      { text: "Slow 2.", delay_ms: HOLD_MS },
+    ],
+  });
   await slowTheTimer(page);
   await openDashboard(page, engine);
   const game = await gameOf(page);
@@ -1541,7 +1545,7 @@ test("a failed job whose failure line cannot be saved still gives the action bac
   await expect(page.locator("#story-log .log-entry.input[data-pending]")).toBeVisible();
   await expect(page.locator("#command-input")).toHaveValue("");
 
-  // Reset the Job directly on the engine so the screen returns Ready with no failure line, simulating a failed failure-line save.
+  // /status/reset-busy clears Busy with no failure line, simulating a failed failure-line save.
   expect(
     (await page.request.post(engine.url + "/status/reset-busy", {
       headers: { "X-Chronicler-Game": game },
@@ -1550,8 +1554,30 @@ test("a failed job whose failure line cannot be saved still gives the action bac
   await askNow(page);
 
   await expect(page.locator("#status-display")).toHaveText("Ready");
+  await expect(page.locator('#status-display [data-status="idle"]')).toHaveAttribute("data-last-job-end", "stopped");
   await expect(page.locator('#status-display [data-status="failed"]')).toHaveCount(0);
   await expect(page.locator("#command-input")).toHaveValue("look at the door");
+
+  await page.locator("#command-input").fill("");
+  await sendAction(page, "try the lock");
+  await expect(page.locator("#story-log .log-entry.input[data-pending]")).toBeVisible();
+  await expect(page.locator("#command-input")).toHaveValue("");
+  await interceptScreen(page, (body) =>
+    body.replace(
+      /<template data-part="status-display">[\s\S]*?<\/template>/,
+      `<template data-part="status-display"><span class="status ready" data-status="idle" data-last-job-end="failed">Ready</span></template>`,
+    ),
+  );
+  expect(
+    (await page.request.post(engine.url + "/status/reset-busy", {
+      headers: { "X-Chronicler-Game": game },
+    })).ok(),
+  ).toBe(true);
+  await askNow(page);
+  await expect(page.locator("#status-display")).toHaveText("Ready");
+  await expect(page.locator('#status-display [data-status="idle"]')).toHaveAttribute("data-last-job-end", "failed");
+  await expect(page.locator("#command-input")).toHaveValue("try the lock");
+  await page.unroute("**/screen?*");
 });
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 71
@@ -1591,7 +1617,7 @@ test("a /options action is given back when its job or its options call fails, an
   await interceptScreen(page, (body) =>
     body.replace(
       /<template data-part="status-display">[\s\S]*?<\/template>/,
-      `<template data-part="status-display"><div data-status="failed"><div class="error-disclosure"><span class="error-disclosure-message"><span class="error-disclosure-text">The settings could not be read.</span></span><button type="button" class="error-details-toggle" aria-expanded="false" aria-controls="status-error-popover" data-keep="aria-expanded">Details</button><div class="error-detail-popover" id="status-error-popover" hidden data-keep="hidden style"><pre class="error-detail-raw">read failed</pre></div></div></div></template>`,
+      `<template data-part="status-display"><div data-status="failed" data-last-job-end="failed"><div class="error-disclosure"><span class="error-disclosure-message"><span class="error-disclosure-text">The settings could not be read.</span></span><button type="button" class="error-details-toggle" aria-expanded="false" aria-controls="status-error-popover" data-keep="aria-expanded">Details</button><div class="error-detail-popover" id="status-error-popover" hidden data-keep="hidden style"><pre class="error-detail-raw">read failed</pre></div></div></div></template>`,
     ),
   );
   await sendAction(page, "/options");
@@ -1616,6 +1642,7 @@ test("a /options action is given back when its job or its options call fails, an
     return page.locator("#options-dock .options-notice").count();
   }, { timeout: 10_000 }).toBe(1);
   await expect(page.locator("#status-display")).toHaveText("Ready");
+  await expect(page.locator('#status-display [data-status="idle"]')).toHaveAttribute("data-last-job-end", "failed");
   await expect(page.locator("#command-input")).toHaveValue("/options");
   await page.locator("#command-input").fill("");
 
@@ -1629,6 +1656,7 @@ test("a /options action is given back when its job or its options call fails, an
   }, { timeout: 10_000 }).toBe(2);
   await expect(page.locator("#options-dock .options-notice")).toHaveCount(0);
   await expect(page.locator("#status-display")).toHaveText("Ready");
+  await expect(page.locator('#status-display [data-status="idle"]')).toHaveAttribute("data-last-job-end", "done");
   await expect(page.locator("#command-input")).toHaveValue("");
 });
 

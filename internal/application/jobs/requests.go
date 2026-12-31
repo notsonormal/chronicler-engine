@@ -170,6 +170,17 @@ func lastMessageID(s jobspec.Story) jobspec.MessageID {
 	return maxID
 }
 
+func (e *Engine) launchJob(g *gameState, j *job, act string, fields observe.Fields) jobspec.Reply {
+	wasBusy := g.busy()
+	g.add(j)
+	e.report(act, fields)
+	if !wasBusy {
+		e.reportGameLife(observe.ActJobStart, observe.Fields{observe.FieldGame: g.id.String()})
+	}
+	e.start(j)
+	return e.answer()
+}
+
 func (e *Engine) acceptJob(ctx context.Context, g *gameState, j *job, r jobspec.Request, act string, fields observe.Fields, story jobspec.Story, extra func(jobspec.Tx) error) jobspec.Reply {
 	if e.closed {
 		j.cancel()
@@ -189,14 +200,8 @@ func (e *Engine) acceptJob(ctx context.Context, g *gameState, j *job, r jobspec.
 		j.cancel()
 		return e.notSaved(r, err)
 	}
-	wasBusy := g.busy()
-	g.add(j)
-	e.report(act, fields)
-	if !wasBusy {
-		e.reportGameLife(observe.ActJobStart, observe.Fields{observe.FieldGame: g.id.String()})
-	}
-	e.start(j)
-	return e.answer()
+	g.lastJobEnd = jobspec.LastJobEndNone
+	return e.launchJob(g, j, act, fields)
 }
 
 func (e *Engine) lastIs(story jobspec.Story, id jobspec.MessageID, r jobspec.Request) (jobspec.Message, *jobspec.Reply) {
@@ -241,14 +246,12 @@ func (e *Engine) Send(ctx context.Context, ref jobspec.GameRef, a jobspec.Action
 	if g.sendHeld() {
 		return e.busyRefusal(g, r)
 	}
-	blank, added := strings.TrimSpace(a.Text) == "", 1
+	blank := strings.TrimSpace(a.Text) == ""
 	kind, step := kindAct, jobspec.StepWrite
 	switch a.Kind {
 	case jobspec.Typed:
 		if blank {
 			a = jobspec.Action{Kind: jobspec.Continue}
-		} else {
-			added = 2
 		}
 	case jobspec.Guide:
 		if blank {
@@ -259,7 +262,7 @@ func (e *Engine) Send(ctx context.Context, ref jobspec.GameRef, a jobspec.Action
 	case jobspec.Impersonate:
 		kind = kindImp
 	case jobspec.Options:
-		kind, step, added = kindOpts, jobspec.StepOptions, 0
+		kind, step = kindOpts, jobspec.StepOptions
 	default:
 		return e.invalid(r, unknownKind)
 	}
@@ -282,7 +285,7 @@ func (e *Engine) Send(ctx context.Context, ref jobspec.GameRef, a jobspec.Action
 	j.action, j.inp = a, a.Kind == jobspec.Typed
 	j.fire, j.tgtKind = a.Kind != jobspec.Options, jobspec.KindNarration
 	if a.Kind != jobspec.Options {
-		j.wa = e.writeAheadDue(ctx, g.id, p.story, added, len(p.story), p.settings)
+		j.wa = e.memory != nil
 	}
 	f := observe.Fields{jobspec.FieldGame: g.id.String(), jobspec.FieldKind: string(a.Kind), jobspec.FieldJob: j.id, jobspec.FieldWriteAhead: j.wa}
 	return e.acceptJob(ctx, g, j, r, jobspec.ActSendAccept, f, p.story, nil)
@@ -305,7 +308,7 @@ func (e *Engine) Retry(ctx context.Context, ref jobspec.GameRef, last jobspec.Me
 	j := e.makeJob(g, kindRetry, step, p.settings)
 	j.tgtKind, j.target, j.lastKind = msg.Kind, msg.ID, msg.Kind
 	j.fire = story.HasRetrigger(msg.Kind)
-	j.wa = e.writeAheadDue(ctx, g.id, p.story, 0, len(p.story)-1, p.settings)
+	j.wa = e.memory != nil
 	return e.acceptJob(ctx, g, j, r, jobspec.ActRetryAccept, e.jobFields(g, j), p.story, nil)
 }
 
@@ -326,7 +329,7 @@ func (e *Engine) Retrigger(ctx context.Context, ref jobspec.GameRef, last jobspe
 	}
 	j := e.makeJob(g, kindRetrigger, jobspec.StepEvent, p.settings)
 	j.tgtKind, j.target, j.lastKind, j.ev = msg.Kind, msg.ID, msg.Kind, true
-	j.wa = e.writeAheadDue(ctx, g.id, p.story, 1, len(p.story), p.settings)
+	j.wa = e.memory != nil
 	return e.acceptJob(ctx, g, j, r, jobspec.ActRetriggerAccept, e.jobFields(g, j), p.story, nil)
 }
 
@@ -356,7 +359,7 @@ func (e *Engine) TriggerEvent(ctx context.Context, ref jobspec.GameRef, last job
 	}
 	j := e.makeJob(g, kindTriggerEvent, jobspec.StepEvent, p.settings)
 	j.tgtKind, j.target, j.lastKind, j.ev, j.fired = msg.Kind, msg.ID, msg.Kind, true, fired
-	j.wa = e.writeAheadDue(ctx, g.id, p.story, 1, len(p.story), p.settings)
+	j.wa = e.memory != nil
 	return e.acceptJob(ctx, g, j, r, jobspec.ActTriggerEventAccept, e.jobFields(g, j), p.story, nil)
 }
 
@@ -459,7 +462,7 @@ func (e *Engine) DraftUse(ctx context.Context, ref jobspec.GameRef, last jobspec
 	if !onInput && startErr != nil {
 		return fail(startStateLine(startErr))
 	}
-	wa := e.writeAheadDue(ctx, g.id, p.story, 0, len(p.story)-1, p.settings)
+	wa := e.memory != nil
 	if err := e.update(ctx, g, func(tx jobspec.Tx) error {
 		if err := tx.DraftUse(ctx, g.id, msg.ID, draft, worldSnap); err != nil {
 			return err
@@ -475,6 +478,9 @@ func (e *Engine) DraftUse(ctx context.Context, ref jobspec.GameRef, last jobspec
 		return fail(lineFor(jobspec.FailInternal, failure.LineSaveFailed, errText(err)))
 	}
 	accepted = true
+	if !onInput {
+		g.lastJobEnd = jobspec.LastJobEndNone
+	}
 	if onInput && !wa {
 		e.report(jobspec.ActUseAccept, gameF(g))
 		return e.answer()
@@ -490,14 +496,7 @@ func (e *Engine) DraftUse(ctx context.Context, ref jobspec.GameRef, last jobspec
 	if j.narr {
 		g.narrSeq, g.dockSeq = j.seq, 0
 	}
-	wasBusy := g.busy()
-	g.add(j)
-	e.report(jobspec.ActUseAccept, e.jobFields(g, j))
-	if !wasBusy {
-		e.reportGameLife(observe.ActJobStart, observe.Fields{observe.FieldGame: g.id.String()})
-	}
-	e.start(j)
-	return e.answer()
+	return e.launchJob(g, j, jobspec.ActUseAccept, e.jobFields(g, j))
 }
 
 func (e *Engine) RemoveChatRequest(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, request jobspec.RequestID) jobspec.Reply {
@@ -590,6 +589,7 @@ func (e *Engine) clearDock(ctx context.Context, g *gameState, r jobspec.Request,
 		return e.notSaved(r, err)
 	}
 	g.dockSeq = 0
+	g.lastJobEnd = jobspec.LastJobEndNone
 	fields := observe.Fields{jobspec.FieldGame: g.id.String(), jobspec.FieldOffersRetrigger: offers}
 	for k, v := range extra {
 		fields[k] = v
@@ -677,7 +677,7 @@ func (e *Engine) ResetPlayerField(ctx context.Context, ref jobspec.GameRef, rese
 
 func (e *Engine) SetCardChangeUndone(ctx context.Context, ref jobspec.GameRef, undo jobspec.CardChangeUndo) jobspec.Reply {
 	return e.runIdleCardEdit(ctx, ref, jobspec.RequestUndoCardChange, func(id jobspec.GameID) (bool, error) {
-		return true, e.store.SetCardChangeUndone(ctx, id, undo)
+		return e.store.SetCardChangeUndone(ctx, id, undo)
 	})
 }
 
@@ -726,6 +726,7 @@ func (e *Engine) StartAutoplay(ctx context.Context, ref jobspec.GameRef, cycles 
 	if err := e.update(ctx, g, func(tx jobspec.Tx) error { return tx.SetFailure(ctx, g.id, nil) }); err != nil {
 		return e.notSaved(r, err)
 	}
+	g.lastJobEnd = jobspec.LastJobEndNone
 	rn := &run{budget: n}
 	g.run = rn
 	e.report(jobspec.ActStartRun, observe.Fields{jobspec.FieldGame: g.id.String(), jobspec.FieldBudget: n})

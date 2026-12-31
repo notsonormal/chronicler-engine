@@ -84,7 +84,7 @@ func TestDraftUseEmitsGameLifeJobStartWhenStartingJob(t *testing.T) {
 		w.Settle()
 
 		got := life.names()
-		want := []string{observe.ActJobStart, observe.ActJobCommit}
+		want := []string{observe.ActJobStart, observe.ActJobReleaseSend, observe.ActJobCommit}
 		if !slices.Equal(got, want) {
 			t.Fatalf("game life steps = %v, want %v", got, want)
 		}

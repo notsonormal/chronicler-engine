@@ -115,7 +115,6 @@ type scriptedJobModel struct {
 		res jobspec.QuantifierResult
 		err error
 	}
-	triggerReplies []*jobspec.Fired
 	draftReplies   []string
 	optionsReplies [][]string
 }
@@ -255,27 +254,6 @@ func (m *scriptedJobModel) Options(ctx context.Context, call jobspec.Call) (jobs
 	return m.base.Options(ctx, call)
 }
 
-func (m *scriptedJobModel) Trigger(ctx context.Context, call jobspec.Call) (jobspec.TriggerResult, error) {
-	if h := m.popHold(jobspec.RoleTrigger); h != nil {
-		h.wait(ctx)
-	}
-	if ctx.Err() != nil {
-		return jobspec.TriggerResult{}, ctx.Err()
-	}
-	m.mu.Lock()
-	has := len(m.triggerReplies) > 0
-	var out *jobspec.Fired
-	if has {
-		out = m.triggerReplies[0]
-		m.triggerReplies = m.triggerReplies[1:]
-	}
-	m.mu.Unlock()
-	if has {
-		return jobspec.TriggerResult{Fired: out}, nil
-	}
-	return m.base.Trigger(ctx, call)
-}
-
 func (m *scriptedJobModel) MemoryWriter(ctx context.Context, _ jobspec.Call) (jobspec.MemoryWriteResult, error) {
 	if h := m.popHold(jobspec.RoleStoryMemory); h != nil {
 		h.wait(ctx)
@@ -294,12 +272,6 @@ type scriptedMemory struct {
 	wroteAhead int
 }
 
-func (s *scriptedMemory) WriteAheadDue(_ context.Context, _ jobspec.GameID, st jobspec.Story, _ int, _ int, _ jobspec.Settings) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.waDue && len(st) > 0, nil
-}
-
 func (s *scriptedMemory) Cut(_ context.Context, _ jobspec.Call, st jobspec.Story) (jobspec.MemoryPlan, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -308,7 +280,7 @@ func (s *scriptedMemory) Cut(_ context.Context, _ jobspec.Call, st jobspec.Story
 	}
 	s.cutDue = false
 	s.wroteCut++
-	return jobspec.MemoryPlan{Due: true, Messages: []jobspec.MessageID{st[0].ID}, Text: "Memory of opening."}, nil
+	return jobspec.MemoryPlan{Due: true, Messages: []jobspec.MessageID{st[0].ID}}, nil
 }
 
 func (s *scriptedMemory) WriteAhead(_ context.Context, _ jobspec.Call, st jobspec.Story) (jobspec.MemoryPlan, error) {
@@ -319,7 +291,7 @@ func (s *scriptedMemory) WriteAhead(_ context.Context, _ jobspec.Call, st jobspe
 	}
 	s.waDue = false
 	s.wroteAhead++
-	return jobspec.MemoryPlan{Due: true, Messages: []jobspec.MessageID{st[0].ID}, Text: "Write-ahead memory."}, nil
+	return jobspec.MemoryPlan{Due: true, Messages: []jobspec.MessageID{st[0].ID}}, nil
 }
 
 type dashRig struct {

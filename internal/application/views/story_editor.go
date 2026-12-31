@@ -1,7 +1,6 @@
 package views
 
 import (
-	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -13,17 +12,16 @@ import (
 )
 
 type StoryEditor struct {
-	WorldKey       string
-	WorldName      string
-	WorldSelection string
-	StorySelection string
-	NewURL         string
-	UndoURL        string
-	CanUndo        bool
-	Lines          []StoryLine
-	Picture        StoryPicture
-	Starts         []StoryStart
-	Form           *ObjectiveForm
+	WorldKey          string
+	WorldName         string
+	WorldSelection    string
+	StorySelection    string
+	SelectedObjective string
+	CanUndo           bool
+	Lines             []StoryLine
+	Picture           StoryPicture
+	Starts            []StoryStart
+	Form              *ObjectiveForm
 }
 
 type StoryLink struct {
@@ -60,14 +58,16 @@ type StoryObjective struct {
 }
 
 type StoryPicture struct {
-	Width, Height int
-	Boxes         []StoryBox
-	Links         []StoryWire
+	Columns int
+	Rows    int
+	Boxes   []StoryBox
+	Links   []StoryWire
 }
 
 type StoryBox struct {
 	Key        string
-	Left, Top  int
+	Column     int
+	Row        int
 	Name       string
 	Place      string
 	Events     int
@@ -75,12 +75,11 @@ type StoryBox struct {
 	Unfinished string
 	Selection  string
 	Selected   bool
-	// NewURL opens the New Objective dialog. Only the selected box has it.
-	NewURL string
 }
 
 type StoryWire struct {
-	Path string
+	From string
+	To   string
 	Near bool
 }
 
@@ -92,8 +91,6 @@ type StoryStart struct {
 type ObjectiveForm struct {
 	Key               string
 	Name              string
-	SaveURL           string
-	DeleteURL         string
 	Direction         string
 	Endings           []ChoiceOption
 	EndsByStory       bool
@@ -125,10 +122,10 @@ type StoryTrigger struct {
 }
 
 type NewObjectiveForm struct {
-	FormAction string
-	WorldName  string
-	Reference  string
-	Spots      []ChoiceOption
+	WorldKey  string
+	WorldName string
+	Reference string
+	Spots     []ChoiceOption
 }
 
 const (
@@ -137,37 +134,20 @@ const (
 	SpotStart  = "start"
 )
 
-const (
-	storyBoxWidth  = 168
-	storyBoxHeight = 64
-	storyGapX      = 16
-	storyGapY      = 36
-	storyEdge      = 16
-)
-
 func objectiveSelection(worldKey ident.WorldKey, key ident.ObjectiveKey) string {
 	return (WorldsSelection{Kind: SelectObjective, WorldKey: worldKey, Objective: key}).Encode()
-}
-
-func newObjectiveURL(worldKey ident.WorldKey, after ident.ObjectiveKey) string {
-	path := "/fragment/worlds/" + encodeSelSegment(string(worldKey)) + "/objectives/new"
-	if after == "" {
-		return path
-	}
-	return path + "?objective=" + encodeSelSegment(string(after))
 }
 
 func buildStoryEditor(entry preparedWorld, selected ident.ObjectiveKey) *StoryEditor {
 	w := entry.world
 	editor := &StoryEditor{
-		WorldKey:       string(w.Key),
-		WorldName:      w.Name,
-		WorldSelection: (WorldsSelection{Kind: SelectWorld, WorldKey: w.Key}).Encode(),
-		StorySelection: (WorldsSelection{Kind: SelectStory, WorldKey: w.Key}).Encode(),
-		NewURL:         newObjectiveURL(w.Key, selected),
-		UndoURL:        "/worlds/" + encodeSelSegment(string(w.Key)) + "/undo",
-		Lines:          storyLines(w, selected),
-		Picture:        storyPicture(w, selected),
+		WorldKey:          string(w.Key),
+		WorldName:         w.Name,
+		WorldSelection:    (WorldsSelection{Kind: SelectWorld, WorldKey: w.Key}).Encode(),
+		StorySelection:    (WorldsSelection{Kind: SelectStory, WorldKey: w.Key}).Encode(),
+		SelectedObjective: string(selected),
+		Lines:             storyLines(w, selected),
+		Picture:           storyPicture(w, selected),
 	}
 	if o, ok := w.Objective(selected); ok {
 		editor.Form = objectiveForm(entry, o)
@@ -313,35 +293,29 @@ func countTriggers(w world.World, key ident.ObjectiveKey) (events, nudges int) {
 
 func storyPicture(w world.World, selected ident.ObjectiveKey) StoryPicture {
 	drawn := storylines.Draw(w.Objectives)
-	x := func(column int) int { return storyEdge + column*(storyBoxWidth+storyGapX)/2 }
-	y := func(row int) int { return storyEdge + row*(storyBoxHeight+storyGapY) }
 	p := StoryPicture{
-		Width:  x(drawn.Columns) - storyGapX + storyEdge,
-		Height: y(drawn.Rows) - storyGapY + storyEdge + storyGapY,
+		Columns: drawn.Columns,
+		Rows:    drawn.Rows,
+		Boxes:   make([]StoryBox, 0, len(drawn.Boxes)),
+		Links:   make([]StoryWire, 0, len(drawn.Links)),
 	}
-	spots := map[ident.ObjectiveKey]StoryBox{}
+	selectedByKey := make(map[ident.ObjectiveKey]bool, len(drawn.Boxes))
 	for _, box := range drawn.Boxes {
 		o, _ := w.Objective(box.Objective)
 		events, nudges := countTriggers(w, o.Key)
-		out := StoryBox{
-			Key: string(o.Key), Left: x(box.Column), Top: y(box.Row),
+		isSelected := o.Key == selected
+		selectedByKey[o.Key] = isSelected
+		p.Boxes = append(p.Boxes, StoryBox{
+			Key: string(o.Key), Column: box.Column, Row: box.Row,
 			Name: o.DisplayName(), Place: w.PlaceName(o.Place), Events: events, Nudges: nudges, Unfinished: unfinished(w, o),
-			Selection: objectiveSelection(w.Key, o.Key), Selected: o.Key == selected,
-		}
-		if out.Selected {
-			out.NewURL = newObjectiveURL(w.Key, o.Key) + "&where=" + SpotAfter
-		}
-		spots[o.Key] = out
-		p.Boxes = append(p.Boxes, out)
+			Selection: objectiveSelection(w.Key, o.Key), Selected: isSelected,
+		})
 	}
 	for _, link := range drawn.Links {
-		from, to := spots[link.From], spots[link.To]
-		x1, y1 := from.Left+storyBoxWidth/2, from.Top+storyBoxHeight
-		x2, y2 := to.Left+storyBoxWidth/2, to.Top-2
-		bend := storyGapY * 3 / 4
 		p.Links = append(p.Links, StoryWire{
-			Path: fmt.Sprintf("M%d %dC%d %d %d %d %d %d", x1, y1, x1, y1+bend, x2, y2-bend, x2, y2),
-			Near: from.Selected || to.Selected,
+			From: string(link.From),
+			To:   string(link.To),
+			Near: selectedByKey[link.From] || selectedByKey[link.To],
 		})
 	}
 	return p
@@ -349,10 +323,9 @@ func storyPicture(w world.World, selected ident.ObjectiveKey) StoryPicture {
 
 func objectiveForm(entry preparedWorld, o world.Objective) *ObjectiveForm {
 	w := entry.world
-	base := "/worlds/" + encodeSelSegment(string(w.Key)) + "/objectives/" + encodeSelSegment(string(o.Key))
 	doneBy := endingTrigger(w, o)
 	form := &ObjectiveForm{
-		Key: string(o.Key), Name: o.DisplayName(), SaveURL: base, DeleteURL: base + "/delete",
+		Key: string(o.Key), Name: o.DisplayName(),
 		Direction: o.Direction, EndsByStory: doneBy == "", DoneWhen: o.DoneWhen,
 		HasMap: len(w.Map.Rooms()) > 0, NoPlace: o.Place == "",
 		TriggersSelection: groupSelectionsFor(w.Key).Triggers,
@@ -452,8 +425,8 @@ func triggerWhen(entry preparedWorld, tr world.Trigger) string {
 // Pre-selects only SpotAfter when requested by spot, because each place changes what waits.
 func BuildNewObjectiveForm(w world.World, reference ident.ObjectiveKey, spot string) NewObjectiveForm {
 	form := NewObjectiveForm{
-		FormAction: "/worlds/" + encodeSelSegment(string(w.Key)) + "/objectives",
-		WorldName:  w.Name,
+		WorldKey:  string(w.Key),
+		WorldName: w.Name,
 	}
 	start := ChoiceOption{Value: SpotStart, Label: "Open from the start", Description: "It waits for nothing."}
 	o, ok := w.Objective(reference)
@@ -475,7 +448,7 @@ func BuildNewObjectiveForm(w world.World, reference ident.ObjectiveKey, spot str
 	}
 	after := "It opens when “" + o.DisplayName() + "” is over."
 	if len(next) > 0 {
-		after += " " + quotedNames(w, next) + verb(len(next), " then waits for it.", " then wait for it.")
+		after += " " + quotedNames(w, next) + pluralWord(len(next), " then waits for it.", " then wait for it.")
 	}
 	form.Spots = []ChoiceOption{
 		{Value: SpotAfter, Label: "After “" + o.DisplayName() + "”", Description: after, Selected: spot == SpotAfter},
@@ -489,7 +462,7 @@ func BuildNewObjectiveForm(w world.World, reference ident.ObjectiveKey, spot str
 func AddedNote(w world.World, key ident.ObjectiveKey, changes world.StoryChanges) string {
 	note := quotedNames(w, []ident.ObjectiveKey{key}) + " is added."
 	if len(changes.Needs) > 0 {
-		note += " " + quotedNames(w, changes.Needs) + verb(len(changes.Needs), " now waits for it.", " now wait for it.")
+		note += " " + quotedNames(w, changes.Needs) + pluralWord(len(changes.Needs), " now waits for it.", " now wait for it.")
 	}
 	return note + startsNote(w, changes)
 }
@@ -515,11 +488,11 @@ func UndoneNote(edited, restored world.World) string {
 	}
 	switch {
 	case len(back) > 0:
-		return "Undone: " + andList(back) + verb(len(back), " is back.", " are back.")
+		return "Undone: " + andList(back) + pluralWord(len(back), " is back.", " are back.")
 	case len(gone) > 0:
-		return "Undone: " + andList(gone) + verb(len(gone), " is gone again.", " are gone again.")
+		return "Undone: " + andList(gone) + pluralWord(len(gone), " is gone again.", " are gone again.")
 	case len(changed) > 0:
-		return "Undone: " + andList(changed) + verb(len(changed), " is as it was.", " are as they were.")
+		return "Undone: " + andList(changed) + pluralWord(len(changed), " is as it was.", " are as they were.")
 	default:
 		return "Undone: the last change outside the Objectives."
 	}
@@ -532,7 +505,7 @@ func DeletedNote(w world.World, gone world.Objective, changes world.StoryChanges
 		for i, tr := range changes.Triggers {
 			names[i] = "“" + triggerName(tr) + "”"
 		}
-		note = "“" + gone.DisplayName() + "” is deleted, and so " + verb(n, "is ", "are ") + andList(names) + "."
+		note = "“" + gone.DisplayName() + "” is deleted, and so " + pluralWord(n, "is ", "are ") + andList(names) + "."
 	}
 	return note + needsNote(w, changes) + startsNote(w, changes)
 }
@@ -565,13 +538,6 @@ func startsNote(w world.World, changes world.StoryChanges) string {
 		}
 	}
 	return note.String()
-}
-
-func verb(n int, one, many string) string {
-	if n == 1 {
-		return one
-	}
-	return many
 }
 
 func quotedNames(w world.World, keys []ident.ObjectiveKey) string {

@@ -33,9 +33,18 @@ func (e *OverflowError) Error() string {
 	return fmt.Sprintf("Context overflow: requested %d tokens exceeds max %d", e.Requested, e.Max)
 }
 
-func EstimateTokens(text string) int {
-	return (utf8.RuneCountInString(text) + charsPerToken - 1) / charsPerToken
+func EstimateTokensFromRunes(runes int) int {
+	if runes <= 0 {
+		return 0
+	}
+	return (runes + charsPerToken - 1) / charsPerToken
 }
+
+func EstimateTokens(text string) int {
+	return EstimateTokensFromRunes(utf8.RuneCountInString(text))
+}
+
+func MessageTokensFromRunes(runes int) int { return EstimateTokensFromRunes(runes) + messageOverhead }
 
 func MessageTokens(text string) int { return EstimateTokens(text) + messageOverhead }
 

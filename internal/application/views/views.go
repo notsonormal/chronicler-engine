@@ -11,7 +11,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
-	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -34,72 +34,56 @@ type boundSnapshot struct {
 	data jobspec.GameSnapshot
 }
 
-type NextPromptReader interface {
-	NextNarratorPrompt(ctx context.Context, gameID ident.GameID, action string) (prompt.NextNarrator, error)
+type StoryViewReader interface {
+	NextNarratorPrompt(ctx context.Context, gameID ident.GameID, action string) (storyview.NextNarrator, error)
+	HistoryStartMessageID(ctx context.Context, gameID ident.GameID) (*ident.MessageID, error)
 }
 
 type Reader struct {
 	store                   ports.Store
 	engine                  jobspec.Engine
-	nextPrompt              NextPromptReader
+	storyView               StoryViewReader
 	env                     calls.Env
 	demo                    calls.DemoKey
 	worlds                  *catalogue.Worlds
-	historySpace            HistorySpaceReader
 	forceStopStoringPrompts bool
 	browserStorageMode      bool
 	snap                    *boundSnapshot
 }
 
+type ReaderConfig struct {
+	StoryView               StoryViewReader
+	Env                     calls.Env
+	Demo                    calls.DemoKey
+	ForceStopStoringPrompts bool
+	BrowserStorageMode      bool
+}
+
 // worlds must be the edit-side Worlds service, which holds Undo state.
-func NewReader(store ports.Store, worlds *catalogue.Worlds, engine jobspec.Engine) *Reader {
-	return &Reader{store: store, worlds: worlds, engine: engine}
-}
-
-func (r *Reader) WithNextPrompt(nextPrompt NextPromptReader) *Reader {
-	r.nextPrompt = nextPrompt
-	return r
-}
-
-func (r *Reader) WithEnv(env calls.Env) *Reader {
-	r.env = env
-	return r
-}
-
-func (r *Reader) WithDemo(demo calls.DemoKey) *Reader {
-	r.demo = demo
-	return r
-}
-
-func (r *Reader) WithHistorySpace(hs HistorySpaceReader) *Reader {
-	r.historySpace = hs
-	return r
-}
-
-func (r *Reader) WithForceStopStoringPrompts(forced bool) *Reader {
-	r.forceStopStoringPrompts = forced
-	return r
-}
-
-func (r *Reader) WithBrowserStorageMode(enabled bool) *Reader {
-	r.browserStorageMode = enabled
+func NewReader(store ports.Store, worlds *catalogue.Worlds, engine jobspec.Engine, cfg ...ReaderConfig) *Reader {
+	if len(cfg) > 1 {
+		panic("views.NewReader: at most one ReaderConfig may be passed")
+	}
+	r := &Reader{store: store, worlds: worlds, engine: engine}
+	if len(cfg) == 1 {
+		c := cfg[0]
+		r.storyView = c.StoryView
+		r.env = c.Env
+		r.demo = c.Demo
+		r.forceStopStoringPrompts = c.ForceStopStoringPrompts
+		r.browserStorageMode = c.BrowserStorageMode
+	}
+	if r.storyView == nil && store != nil {
+		r.storyView = storyview.New(store)
+	}
 	return r
 }
 
 // Copies r so concurrent requests do not share snap.
 func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Reader {
-	return &Reader{
-		store:                   r.store,
-		engine:                  r.engine,
-		nextPrompt:              r.nextPrompt,
-		env:                     r.env,
-		demo:                    r.demo,
-		worlds:                  r.worlds,
-		historySpace:            r.historySpace,
-		forceStopStoringPrompts: r.forceStopStoringPrompts,
-		browserStorageMode:      r.browserStorageMode,
-		snap:                    &boundSnapshot{game: game, data: snap},
-	}
+	copied := *r
+	copied.snap = &boundSnapshot{game: game, data: snap}
+	return &copied
 }
 
 func (r *Reader) snapshotFor(id ident.GameID) (jobspec.GameSnapshot, bool) {
@@ -292,9 +276,9 @@ func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.Mes
 	// Read persisted Messages before checking Pending: live reads rely on Story-before-Pending
 	// ordering, while snapshot reads (captured before Story) suppress Pending once a Message
 	// newer than snap.PendingAfterID has committed so the typed Input is never shown twice.
-	query := ports.StoryWindowQuery{Limit: StoryWindowSize}
+	query := ports.StoryWindowQuery{Limit: StoryWindowSize, EarlierLimit: StoryWindowSize}
 	if fromID > 0 {
-		query = ports.StoryWindowQuery{FromID: fromID}
+		query = ports.StoryWindowQuery{FromID: fromID, EarlierLimit: StoryWindowSize}
 	}
 	win, err := r.store.StoryWindow(ctx, id, query)
 	if errors.Is(err, errtext.ErrNotFound) {
@@ -304,7 +288,7 @@ func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.Mes
 		return StoryLog{}, err
 	}
 	if fromID > 0 && win.Total > 0 && len(win.Messages) == 0 {
-		win, err = r.store.StoryWindow(ctx, id, ports.StoryWindowQuery{Limit: StoryWindowSize})
+		win, err = r.store.StoryWindow(ctx, id, ports.StoryWindowQuery{Limit: StoryWindowSize, EarlierLimit: StoryWindowSize})
 		if err != nil {
 			return StoryLog{}, err
 		}
@@ -316,16 +300,8 @@ func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.Mes
 	if len(msgs) == 0 {
 		return view, nil
 	}
-	if win.HasEarlier {
-		prevWin, err := r.store.StoryWindow(ctx, id, ports.StoryWindowQuery{BeforeID: msgs[0].ID, Limit: StoryWindowSize})
-		if err != nil {
-			return StoryLog{}, err
-		}
-		if len(prevWin.Messages) > 0 {
-			view.HasEarlier = true
-			view.EarlierFrom = prevWin.Messages[0].ID
-		}
-	}
+	view.HasEarlier = win.HasEarlier
+	view.EarlierFrom = win.EarlierFrom
 	totalMsgs := win.Total
 	holdsFirst := !view.HasEarlier
 	game, err := r.store.Game(ctx, id)
@@ -417,12 +393,16 @@ type Sidebar struct {
 }
 
 func (r *Reader) Sidebar(ctx context.Context, id ident.GameID) (Sidebar, error) {
-	states, err := r.store.ActiveSwipeStates(ctx, id)
+	outline, err := r.store.StoryOutline(ctx, id)
 	if err != nil {
 		return Sidebar{}, err
 	}
-	if len(states) == 0 {
+	if len(outline) == 0 {
 		return Sidebar{}, errors.New("stories_tail: the current state is missing")
+	}
+	states := make([]story.SwipeState, len(outline))
+	for i, row := range outline {
+		states[i] = row.State
 	}
 	game, err := r.store.Game(ctx, id)
 	if err != nil {
@@ -549,13 +529,14 @@ const (
 type Status struct {
 	Kind                StatusKind
 	Label               string
+	LastJobEnd          jobspec.LastJobEnd
 	Failure             failure.Failure
 	DemoBudgetExhausted bool
 }
 
 func (r *Reader) Status(ctx context.Context, id ident.GameID) Status {
 	st := r.status(ctx, id)
-	var base Status
+	base := Status{LastJobEnd: st.LastJobEnd}
 	switch st.State {
 	case jobspec.StatusThinking:
 		base.Kind = Thinking

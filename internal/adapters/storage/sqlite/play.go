@@ -338,10 +338,6 @@ func (p *playStore) StoryOutline(ctx context.Context, id ident.GameID) ([]story.
 	return gameView(ctx, p, id, func(q queryer) ([]story.OutlineRow, error) { return loadStoryOutline(ctx, q, id) })
 }
 
-func (p *playStore) ActiveSwipeStates(ctx context.Context, id ident.GameID) ([]story.SwipeState, error) {
-	return gameView(ctx, p, id, func(q queryer) ([]story.SwipeState, error) { return loadActiveSwipeStates(ctx, q, id) })
-}
-
 func (p *playStore) Dock(ctx context.Context, id ident.GameID) (story.Dock, error) {
 	return gameView(ctx, p, id, func(q queryer) (story.Dock, error) { return loadDock(ctx, q, id) })
 }

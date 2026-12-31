@@ -20,7 +20,7 @@ import (
 func (s *server) newPresetForm(w http.ResponseWriter, r *http.Request) {
 	kind, err := preset.ParseType(r.URL.Query().Get("type"))
 	if err != nil {
-		s.writeSettingsError(w, r.Method, formWords, "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), true)
+		s.writeHTTPError(w, r.Method, formWords, "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), true)
 		return
 	}
 	html, err := s.Renderer.PromptPresetAddForm(views.BuildPromptPresetAddForm(kind))
@@ -180,5 +180,5 @@ func (s *server) writePresetError(w http.ResponseWriter, method string, words ht
 	if errors.Is(err, errtext.ErrNotFound) {
 		err = fmt.Errorf("%w: Preset not found", errtext.ErrNotFound)
 	}
-	s.writeSettingsError(w, method, words, item, err, notFoundAs404)
+	s.writeHTTPError(w, method, words, item, err, notFoundAs404)
 }

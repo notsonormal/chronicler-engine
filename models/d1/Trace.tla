@@ -37,10 +37,14 @@ Stamp(x)      == CHOOSE i \in 1 .. Len(ids) : ids[i] = x
 Saved(f)      == IF Has(f, "lineSaved") THEN f.lineSaved ELSE TRUE
 
 \* The failure line is written when the step ends a Job with a failure, unless it could not be saved.
+\* The lastJobEnd mark is always "failed" when a Job fails (even when the failure line could not be saved).
 EndOk(s, f) ==
-    (jb'[s].st = "done" /\ jb'[s].fail # "none") =>
-        (IF Saved(f) THEN G'[jb[s].g].failure = jb'[s].fail
-                     ELSE G'[jb[s].g].failure = G[jb[s].g].failure)
+    /\ ((jb'[s].st = "done" /\ jb'[s].fail # "none") =>
+          /\ G'[jb[s].g].lastJobEnd = "failed"
+          /\ (IF Saved(f) THEN G'[jb[s].g].failure = jb'[s].fail
+                          ELSE G'[jb[s].g].failure = G[jb[s].g].failure))
+    /\ ((jb'[s].st = "done" /\ jb[s].kind = "Opts" /\ Has(f, "ok") /\ ~f.ok) =>
+          G'[jb[s].g].lastJobEnd = "failed")
 
 Same   == UNCHANGED <<name, ids, bud>>
 Quiet  == UNCHANGED <<G, jb, late, health, active, page, next>>

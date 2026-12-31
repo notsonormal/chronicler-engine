@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -27,7 +28,7 @@ func storyGroup() group {
 			{Name: "rewrite_chat_per_swipe_and_remove", Run: testRewriteChatPerSwipeAndRemove},
 			{Name: "only_the_start_of_a_game_is_authored", Run: testAuthoredSwipes},
 			{Name: "start_premise_edit_switch_and_draft", Run: testStartPremiseStorage},
-			{Name: "story_window_outline_and_active_swipe_states_parity", Run: testStoryWindowAndActiveSwipeStates},
+			{Name: "story_window_and_outline_parity", Run: testStoryWindowAndOutline},
 		},
 	}
 }
@@ -860,15 +861,13 @@ func testStartPremiseStorage(t *testing.T, design storetest.Design) {
 	})
 }
 
-func testStoryWindowAndActiveSwipeStates(t *testing.T, design storetest.Design) {
+func testStoryWindowAndOutline(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
 		_, err := env.Store.StoryWindow(ctx, 99999, ports.StoryWindowQuery{Limit: 10})
 		storetest.WantReadErr(t, "StoryWindow missing game", err, failure.RecordGame, errtext.ErrNotFound)
 		_, err = env.Store.StoryOutline(ctx, 99999)
 		storetest.WantReadErr(t, "StoryOutline missing game", err, failure.RecordGame, errtext.ErrNotFound)
-		_, err = env.Store.ActiveSwipeStates(ctx, 99999)
-		storetest.WantReadErr(t, "ActiveSwipeStates missing game", err, failure.RecordGame, errtext.ErrNotFound)
 
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-win", DisplayName: "Win", Settings: storetest.SampleGameSettings(),
@@ -881,13 +880,16 @@ func testStoryWindowAndActiveSwipeStates(t *testing.T, design storetest.Design) 
 		storetest.WantErr(t, "negative from", err, errtext.ErrInvalidInput)
 		_, err = env.Store.StoryWindow(ctx, gid, ports.StoryWindowQuery{BeforeID: -1})
 		storetest.WantErr(t, "negative before", err, errtext.ErrInvalidInput)
+		_, err = env.Store.StoryWindow(ctx, gid, ports.StoryWindowQuery{EarlierLimit: -1})
+		storetest.WantErr(t, "negative earlier_limit", err, errtext.ErrInvalidInput)
 
-		assertWindow := func(label string, query ports.StoryWindowQuery, wantSlice []story.Message, wantTotal int, wantEarlier bool) {
+		assertWindow := func(label string, query ports.StoryWindowQuery, wantSlice []story.Message, wantTotal int, wantEarlier bool, wantEarlierFrom ident.MessageID) {
 			t.Helper()
 			win, err := env.Store.StoryWindow(ctx, gid, query)
 			storetest.WantOK(t, label, err)
-			if win.Total != wantTotal || win.HasEarlier != wantEarlier {
-				t.Fatalf("%s: Total=%d HasEarlier=%v, want Total=%d HasEarlier=%v", label, win.Total, win.HasEarlier, wantTotal, wantEarlier)
+			if win.Total != wantTotal || win.HasEarlier != wantEarlier || win.EarlierFrom != wantEarlierFrom {
+				t.Fatalf("%s: Total=%d HasEarlier=%v EarlierFrom=%d, want Total=%d HasEarlier=%v EarlierFrom=%d",
+					label, win.Total, win.HasEarlier, win.EarlierFrom, wantTotal, wantEarlier, wantEarlierFrom)
 			}
 			if !reflect.DeepEqual(win.Messages, wantSlice) {
 				t.Fatalf("%s: got %d msgs, want %d msgs\ngot=%+v\nwant=%+v", label, len(win.Messages), len(wantSlice), win.Messages, wantSlice)
@@ -896,8 +898,9 @@ func testStoryWindowAndActiveSwipeStates(t *testing.T, design storetest.Design) 
 
 		shortStory, err := env.Store.Story(ctx, gid)
 		storetest.WantOK(t, "Story short", err)
-		assertWindow("short Limit=50", ports.StoryWindowQuery{Limit: 50}, shortStory, 1, false)
-		assertWindow("short Limit=1", ports.StoryWindowQuery{Limit: 1}, shortStory, 1, false)
+		assertWindow("short Limit=50", ports.StoryWindowQuery{Limit: 50}, shortStory, 1, false, 0)
+		assertWindow("short Limit=1", ports.StoryWindowQuery{Limit: 1}, shortStory, 1, false, 0)
+		assertWindow("short EarlierLimit=50", ports.StoryWindowQuery{Limit: 50, EarlierLimit: 50}, shortStory, 1, false, 0)
 
 		storetest.WantOK(t, "add long story and swipes", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			for i := 0; i < 60; i++ {
@@ -908,9 +911,18 @@ func testStoryWindowAndActiveSwipeStates(t *testing.T, design storetest.Design) 
 				}
 				st := storetest.SampleSwipeState("yard")
 				st.NarrationCount = i + 1
+				text := fmt.Sprintf("msg-%d", i)
+				switch i {
+				case 0:
+					text = ""
+				case 1:
+					text = "   \t\n"
+				case 2:
+					text = "msg-2 — lantern ✨ naïve café"
+				}
 				ids, e := tx.SaveText(story.NewMessage{
 					Kind:  kind,
-					Swipe: story.NewSwipe{Text: fmt.Sprintf("msg-%d", i), State: st},
+					Swipe: story.NewSwipe{Text: text, State: st},
 				})
 				if e != nil {
 					return e
@@ -949,36 +961,33 @@ func testStoryWindowAndActiveSwipeStates(t *testing.T, design storetest.Design) 
 			t.Fatalf("total = %d, want 61", total)
 		}
 
-		assertWindow("all", ports.StoryWindowQuery{}, full, total, false)
-		assertWindow("tail 50", ports.StoryWindowQuery{Limit: 50}, full[total-50:], total, true)
-		assertWindow("tail 1", ports.StoryWindowQuery{Limit: 1}, full[total-1:], total, true)
-		assertWindow("tail 100", ports.StoryWindowQuery{Limit: 100}, full, total, false)
-		assertWindow("from first", ports.StoryWindowQuery{FromID: full[0].ID}, full, total, false)
-		assertWindow("from middle", ports.StoryWindowQuery{FromID: full[20].ID}, full[20:], total, true)
-		assertWindow("from last", ports.StoryWindowQuery{FromID: full[total-1].ID}, full[total-1:], total, true)
-		assertWindow("from past end", ports.StoryWindowQuery{FromID: full[total-1].ID + 100}, []story.Message{}, total, true)
-		assertWindow("before first", ports.StoryWindowQuery{BeforeID: full[0].ID, Limit: 50}, []story.Message{}, total, false)
-		assertWindow("before[10] limit 5", ports.StoryWindowQuery{BeforeID: full[10].ID, Limit: 5}, full[5:10], total, true)
-		assertWindow("before[5] limit 10", ports.StoryWindowQuery{BeforeID: full[5].ID, Limit: 10}, full[:5], total, false)
-		assertWindow("from[10] before[25] limit 7", ports.StoryWindowQuery{FromID: full[10].ID, BeforeID: full[25].ID, Limit: 7}, full[10:17], total, true)
+		assertWindow("all", ports.StoryWindowQuery{}, full, total, false, 0)
+		assertWindow("tail 50", ports.StoryWindowQuery{Limit: 50}, full[total-50:], total, true, 0)
+		assertWindow("tail 50 with earlier 10", ports.StoryWindowQuery{Limit: 50, EarlierLimit: 10}, full[total-50:], total, true, full[total-60].ID)
+		assertWindow("tail 50 with earlier 50", ports.StoryWindowQuery{Limit: 50, EarlierLimit: 50}, full[total-50:], total, true, full[0].ID)
+		assertWindow("tail 1", ports.StoryWindowQuery{Limit: 1}, full[total-1:], total, true, 0)
+		assertWindow("tail 100", ports.StoryWindowQuery{Limit: 100}, full, total, false, 0)
+		assertWindow("from first", ports.StoryWindowQuery{FromID: full[0].ID}, full, total, false, 0)
+		assertWindow("from middle", ports.StoryWindowQuery{FromID: full[20].ID}, full[20:], total, true, 0)
+		assertWindow("from middle with earlier 50", ports.StoryWindowQuery{FromID: full[20].ID, EarlierLimit: 50}, full[20:], total, true, full[0].ID)
+		assertWindow("from last", ports.StoryWindowQuery{FromID: full[total-1].ID}, full[total-1:], total, true, 0)
+		assertWindow("from past end", ports.StoryWindowQuery{FromID: full[total-1].ID + 100, EarlierLimit: 50}, []story.Message{}, total, true, 0)
+		assertWindow("before first", ports.StoryWindowQuery{BeforeID: full[0].ID, Limit: 50}, []story.Message{}, total, false, 0)
+		assertWindow("before[10] limit 5", ports.StoryWindowQuery{BeforeID: full[10].ID, Limit: 5}, full[5:10], total, true, 0)
+		assertWindow("before[5] limit 10", ports.StoryWindowQuery{BeforeID: full[5].ID, Limit: 10}, full[:5], total, false, 0)
+		assertWindow("from[10] before[25] limit 7", ports.StoryWindowQuery{FromID: full[10].ID, BeforeID: full[25].ID, Limit: 7}, full[10:17], total, true, 0)
 
-		states, err := env.Store.ActiveSwipeStates(ctx, gid)
-		storetest.WantOK(t, "ActiveSwipeStates", err)
-		wantStates := make([]story.SwipeState, len(full))
 		wantOutline := make([]story.OutlineRow, len(full))
 		for i, m := range full {
 			sw := m.Swipes[m.ActiveSwipeIndex]
-			wantStates[i] = sw.State
 			wantOutline[i] = story.OutlineRow{
 				ID:               m.ID,
 				Kind:             m.Kind,
 				ActiveSwipeIndex: m.ActiveSwipeIndex,
+				TextRunes:        utf8.RuneCountInString(sw.Text),
 				EventRecord:      sw.EventRecord,
 				State:            sw.State,
 			}
-		}
-		if !reflect.DeepEqual(states, wantStates) {
-			t.Fatalf("ActiveSwipeStates mismatch with Story()")
 		}
 		outline, err := env.Store.StoryOutline(ctx, gid)
 		storetest.WantOK(t, "StoryOutline", err)

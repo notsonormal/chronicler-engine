@@ -7,8 +7,8 @@ import (
 // maxTries is the most Jobs that a scenario plays to make a write ahead due. When is one due is
 // not the spec's rule (section 5a, Q1): the design asks the story memory part. A scenario that
 // needs one therefore plays Jobs until the Observer says that an accept has one, and skips when
-// the design never does.
-const maxTries = 16
+// the design never does. Kept <= 10 so at most 30 Jobs run, within Trace.cfg's MaxJobs = 40.
+const maxTries = 10
 
 func (c *check) LastStep(name string) (map[string]any, bool) {
 	steps := c.Rec.Steps()
@@ -35,11 +35,11 @@ func (c *check) ImpersonateWithWriteAhead(fire bool) bool {
 		}
 		c.Accepted("/impersonate", c.Impersonate())
 		c.Settle()
-		if f, ok := c.LastStep(jobspec.ActSendAccept); ok && f[jobspec.FieldWriteAhead] == true {
+		if len(c.Model.Pending(jobspec.RoleStoryMemory)) == 1 {
 			return true
 		}
 		c.Model.DropPlans(jobspec.RoleStoryMemory)
-		c.Model.DropPlans(jobspec.RoleTrigger)
+		c.Store.DropFired()
 		c.Accepted("Continue", c.Continue())
 		c.Settle()
 	}
@@ -56,10 +56,8 @@ func (c *check) UseOnTypedInputWithWriteAhead(g jobspec.GameID) bool {
 		c.HoldMemory()
 		c.Accepted("DraftUse", c.DraftUse(c.Draft(g)))
 		c.Settle()
-		if f, ok := c.LastStep(jobspec.ActUseAccept); ok {
-			if _, job := f[jobspec.FieldJob]; job {
-				return true
-			}
+		if len(c.Model.Pending(jobspec.RoleStoryMemory)) == 1 {
+			return true
 		}
 		c.Model.DropPlans(jobspec.RoleStoryMemory)
 	}

@@ -379,10 +379,6 @@ func (s faultyStore) StoryOutline(ctx context.Context, id ident.GameID) ([]story
 	return orFault(ctx, s.f, fault{name: "StoryOutline", record: failure.RecordStory, story: true}, func() ([]story.OutlineRow, error) { return s.Store.StoryOutline(ctx, id) })
 }
 
-func (s faultyStore) ActiveSwipeStates(ctx context.Context, id ident.GameID) ([]story.SwipeState, error) {
-	return orFault(ctx, s.f, fault{name: "ActiveSwipeStates", record: failure.RecordStory, story: true}, func() ([]story.SwipeState, error) { return s.Store.ActiveSwipeStates(ctx, id) })
-}
-
 func (s faultyStore) Dock(ctx context.Context, id ident.GameID) (story.Dock, error) {
 	return orFault(ctx, s.f, fault{name: "Dock", record: failure.RecordDock}, func() (story.Dock, error) { return s.Store.Dock(ctx, id) })
 }
@@ -462,6 +458,18 @@ type faultyTx struct {
 
 func (t faultyTx) Game() (story.Game, error) {
 	return orFault(context.Background(), t.f, fault{name: "TxGame", record: failure.RecordGame}, func() (story.Game, error) { return t.GameTx.Game() })
+}
+
+func (t faultyTx) Cards() ([]world.Character, world.Persona, error) {
+	type cards struct {
+		chars   []world.Character
+		persona world.Persona
+	}
+	res, err := orFault(context.Background(), t.f, fault{name: "Cards", record: failure.RecordWorld}, func() (cards, error) {
+		ch, p, err := t.GameTx.Cards()
+		return cards{chars: ch, persona: p}, err
+	})
+	return res.chars, res.persona, err
 }
 
 func (t faultyTx) Story() ([]story.Message, error) {

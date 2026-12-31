@@ -30,7 +30,7 @@ func (s *server) editConnectionForm(w http.ResponseWriter, r *http.Request) {
 	id := ident.ConnectionID(strings.TrimSpace(r.PathValue("id")))
 	form, err := s.Reader.ConnectionForm(r.Context(), &id)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, formWords, "", err, true)
+		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
 	html, err := s.Renderer.ConnectionForm(form)
@@ -43,7 +43,7 @@ func (s *server) addConnection(w http.ResponseWriter, r *http.Request) {
 	}
 	input := connectionInputFromForm(r.PostForm)
 	if _, err := s.Settings.AddConnection(r.Context(), input); err != nil {
-		s.writeSettingsError(w, r.Method, addConnWords, input.Name, err, false)
+		s.writeHTTPError(w, r.Method, addConnWords, input.Name, err, false)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -56,7 +56,7 @@ func (s *server) editConnection(w http.ResponseWriter, r *http.Request) {
 	id := ident.ConnectionID(strings.TrimSpace(r.PathValue("id")))
 	input := connectionInputFromForm(r.PostForm)
 	if _, err := s.Settings.UpdateConnection(r.Context(), id, input); err != nil {
-		s.writeSettingsError(w, r.Method, editConnWords, input.Name, err, false)
+		s.writeHTTPError(w, r.Method, editConnWords, input.Name, err, false)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -105,7 +105,7 @@ func (s *server) deleteConnection(w http.ResponseWriter, r *http.Request) {
 				item = conn.Name
 			}
 		}
-		s.writeSettingsError(w, r.Method, deleteConnWords, item, err, false)
+		s.writeHTTPError(w, r.Method, deleteConnWords, item, err, false)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -117,7 +117,7 @@ func (s *server) setNarrator(w http.ResponseWriter, r *http.Request) {
 	}
 	id := ident.ConnectionID(strings.TrimSpace(r.PostForm.Get("connection_id")))
 	if err := s.Settings.SetNarrator(r.Context(), id); err != nil {
-		s.writeSettingsError(w, r.Method, setNarratorWords, "", err, false)
+		s.writeHTTPError(w, r.Method, setNarratorWords, "", err, false)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -129,7 +129,7 @@ func (s *server) setQuantifier(w http.ResponseWriter, r *http.Request) {
 	}
 	id := ident.ConnectionID(strings.TrimSpace(r.PostForm.Get("connection_id")))
 	if err := s.Settings.SetQuantifier(r.Context(), id); err != nil {
-		s.writeSettingsError(w, r.Method, setQuantifierWords, "", err, false)
+		s.writeHTTPError(w, r.Method, setQuantifierWords, "", err, false)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -142,12 +142,12 @@ func (s *server) setObjectiveCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	if !r.PostForm.Has("connection_id") {
 		err := fmt.Errorf("%w: connection_id is missing", errtext.ErrInvalidInput)
-		s.writeSettingsError(w, r.Method, setObjectiveCheckWords, "", err, false)
+		s.writeHTTPError(w, r.Method, setObjectiveCheckWords, "", err, false)
 		return
 	}
 	id := ident.ConnectionID(strings.TrimSpace(r.PostForm.Get("connection_id")))
 	if err := s.Settings.SetObjectiveCheck(r.Context(), id); err != nil {
-		s.writeSettingsError(w, r.Method, setObjectiveCheckWords, "", err, false)
+		s.writeHTTPError(w, r.Method, setObjectiveCheckWords, "", err, false)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -159,7 +159,7 @@ func (s *server) saveTextCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	raw := r.PostForm.Get("check_mode")
 	if err := s.Settings.SetTextCheckMode(r.Context(), raw); err != nil {
-		s.writeSettingsError(w, r.Method, textCheckWords, "", err, false)
+		s.writeHTTPError(w, r.Method, textCheckWords, "", err, false)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -168,7 +168,7 @@ func (s *server) saveTextCheck(w http.ResponseWriter, r *http.Request) {
 func (s *server) enablePromptStorageForm(w http.ResponseWriter, r *http.Request) {
 	if s.Settings.ForceStopStoringPrompts() {
 		err := fmt.Errorf("%w: Prompt storage is forced off by the server config", errtext.ErrInvalidInput)
-		s.writeSettingsError(w, r.Method, formWords, "", err, false)
+		s.writeHTTPError(w, r.Method, formWords, "", err, false)
 		return
 	}
 	html, err := s.Renderer.PromptStorageEnableDialog()
@@ -186,24 +186,24 @@ func (s *server) savePromptStorage(w http.ResponseWriter, r *http.Request) {
 	}
 	if !r.PostForm.Has("stop_storing_prompts") {
 		err := fmt.Errorf("%w: stop_storing_prompts is required", errtext.ErrInvalidInput)
-		s.writeSettingsError(w, r.Method, promptStorageWords, "", err, false)
+		s.writeHTTPError(w, r.Method, promptStorageWords, "", err, false)
 		return
 	}
 	stop, err := parseStrictBool(r.PostForm.Get("stop_storing_prompts"))
 	if err != nil {
-		s.writeSettingsError(w, r.Method, promptStorageWords, "", err, false)
+		s.writeHTTPError(w, r.Method, promptStorageWords, "", err, false)
 		return
 	}
 	purge := false
 	if rawPurge := strings.TrimSpace(r.PostForm.Get("purge")); rawPurge != "" {
 		purge, err = parseStrictBool(rawPurge)
 		if err != nil {
-			s.writeSettingsError(w, r.Method, promptStorageWords, "", err, false)
+			s.writeHTTPError(w, r.Method, promptStorageWords, "", err, false)
 			return
 		}
 	}
 	if _, err := s.Settings.SetPromptStorage(r.Context(), stop, purge); err != nil {
-		s.writeSettingsError(w, r.Method, promptStorageWords, "", err, false)
+		s.writeHTTPError(w, r.Method, promptStorageWords, "", err, false)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -211,7 +211,7 @@ func (s *server) savePromptStorage(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) purgeStoredPrompts(w http.ResponseWriter, r *http.Request) {
 	if _, err := s.Settings.PurgeStoredPrompts(r.Context()); err != nil {
-		s.writeSettingsError(w, r.Method, purgePromptsWords, "", err, false)
+		s.writeHTTPError(w, r.Method, purgePromptsWords, "", err, false)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -315,7 +315,7 @@ func classifyError(err error, notFoundAs404 bool) (status int, reason, msg strin
 	return http.StatusInternalServerError, "", "", false
 }
 
-func (s *server) writeSettingsError(w http.ResponseWriter, method string, words httpkit.Words, item string, err error, notFoundAs404 bool) {
+func (s *server) writeHTTPError(w http.ResponseWriter, method string, words httpkit.Words, item string, err error, notFoundAs404 bool) {
 	prefix := wordsPrefix(words, item)
 	status, reason, msg, matched := classifyError(err, notFoundAs404)
 	var line1, line2 string

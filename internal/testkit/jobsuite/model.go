@@ -16,7 +16,6 @@ type Answer struct {
 	Text             string
 	QuantifierResult jobspec.QuantifierResult
 	Options          []string
-	Fired            *jobspec.Fired
 	Done             []story.CompletedObjective
 	Err              *jobspec.CallError
 	Panic            any
@@ -74,13 +73,12 @@ type Model struct {
 
 var _ jobspec.Model = (*Model)(nil)
 
-// Roles lists the six Roles, in the order of a Job.
 var Roles = []jobspec.Role{
 	jobspec.RoleNarrator, jobspec.RoleQuantifier, jobspec.RoleObjectiveCheck, jobspec.RoleTrigger,
 	jobspec.RoleOptions, jobspec.RoleStoryMemory,
 }
 
-// RoleDraft names the Draft call in a Plan or a Held. It is not a Role of R39.
+// Draft call identifier for Plan and Held; not a Role under R39.
 const RoleDraft jobspec.Role = "Draft"
 
 func NewModel() *Model {
@@ -90,7 +88,6 @@ func NewModel() *Model {
 			jobspec.RoleQuantifier:     {QuantifierResult: jobspec.QuantifierResult{Room: "hall", Present: []string{"Mira"}}},
 			jobspec.RoleObjectiveCheck: {},
 			jobspec.RoleOptions:        {Options: []string{"Look around", "Wait"}},
-			jobspec.RoleTrigger:        {},
 			jobspec.RoleStoryMemory:    {},
 		},
 	}
@@ -124,15 +121,14 @@ func (m *Model) HoldAll(ignoreCancel bool) {
 	m.ignoreAll = ignoreCancel
 }
 
-// A call that is already held stays held.
+// Already-held calls remain held.
 func (m *Model) ReleaseAll() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.holdAll = false
 }
 
-// Pending is the held calls that wait, oldest first. A call that a Stop cancelled is no longer
-// pending, unless it ignores the cancel.
+// Returns waiting held calls oldest first; cancelled calls are excluded unless IgnoreCancel is set.
 func (m *Model) Pending(role jobspec.Role) []*Held {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -222,14 +218,19 @@ func (m *Model) Options(ctx context.Context, call jobspec.Call) (jobspec.Options
 	return jobspec.OptionsResult{Items: a.Options}, err
 }
 
-func (m *Model) Trigger(ctx context.Context, call jobspec.Call) (jobspec.TriggerResult, error) {
-	a, err := m.run(ctx, jobspec.RoleTrigger, call)
-	return jobspec.TriggerResult{Fired: a.Fired}, err
-}
-
 func (m *Model) MemoryWriter(ctx context.Context, call jobspec.Call) (jobspec.MemoryWriteResult, error) {
 	_, err := m.run(ctx, jobspec.RoleStoryMemory, call)
-	return jobspec.MemoryWriteResult{}, err
+	if err != nil {
+		return jobspec.MemoryWriteResult{}, err
+	}
+	var chunk jobspec.MemoryChunk
+	if len(call.Messages) > 0 {
+		chunk.Entries = []story.NewMemoryEntry{{
+			FirstMessageID: call.Messages[0],
+			LastMessageID:  call.Messages[len(call.Messages)-1],
+		}}
+	}
+	return jobspec.MemoryWriteResult{Chunk: chunk}, nil
 }
 
 func (m *Model) run(ctx context.Context, role jobspec.Role, call jobspec.Call) (Answer, error) {

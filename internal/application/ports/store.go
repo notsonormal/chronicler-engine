@@ -48,21 +48,26 @@ type Options struct {
 // When FromID > 0, it selects Messages with ID >= FromID (and ID < BeforeID when BeforeID > 0),
 // taking up to Limit oldest Messages when Limit > 0. When FromID == 0, it selects up to Limit
 // newest Messages (with ID < BeforeID when BeforeID > 0), or all matching Messages when Limit <= 0.
+// When EarlierLimit > 0 and earlier Messages precede the returned slice, EarlierFrom holds the
+// first MessageID up to EarlierLimit Messages before the slice.
 type StoryWindowQuery struct {
-	FromID   ident.MessageID
-	BeforeID ident.MessageID
-	Limit    int
+	FromID       ident.MessageID
+	BeforeID     ident.MessageID
+	Limit        int
+	EarlierLimit int
 }
 
 type StoryWindow struct {
-	Messages   []story.Message
-	Total      int
-	HasEarlier bool
+	Messages    []story.Message
+	Total       int
+	HasEarlier  bool
+	EarlierFrom ident.MessageID
 }
 
 // A callback must not call back into Store (deadlocks SQLite); non-nil error rolls back.
 type GameTx interface {
 	Game() (story.Game, error)
+	Cards() ([]world.Character, world.Persona, error)
 	// Oldest-first, each Message with its Swipes in index order.
 	Story() ([]story.Message, error)
 	Dock() (story.Dock, error)
@@ -167,7 +172,6 @@ type Store interface {
 	Story(ctx context.Context, id ident.GameID) ([]story.Message, error)
 	StoryWindow(ctx context.Context, id ident.GameID, query StoryWindowQuery) (StoryWindow, error)
 	StoryOutline(ctx context.Context, id ident.GameID) ([]story.OutlineRow, error)
-	ActiveSwipeStates(ctx context.Context, id ident.GameID) ([]story.SwipeState, error)
 	Dock(ctx context.Context, id ident.GameID) (story.Dock, error)
 	// Active Swipe's Rewrite chat per Message; Messages with no requests are absent.
 	RewriteChats(ctx context.Context, id ident.GameID) (map[ident.MessageID]story.RewriteChat, error)
