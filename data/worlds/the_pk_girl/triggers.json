@@ -308,7 +308,7 @@
         "key": "katryns_second_card",
         "narration": {
             "name": "A Second Card",
-            "narration_prompt": "Katryn sends {{user}} the way to Laurie. A business card reaches him where he is: under the door, on the seat of his motorcycle, or out of a crowd. Nobody sees who brought it, and Katryn is not there. The card is like the one from the plaza, in the same handwriting. He turns it over, and this Narration gives the words on the back in full:\n\n\"She is in Wautomec Valley. Two hours up the valley road, then east through the pass. It is easy to miss. Do not be late, darling. Katryn\"\n\nIf {{user}} knows the way already, the card tells him that it is right. Stop there. What {{user}} does now is his choice."
+            "narration_prompt": "Katryn sends {{user}} the way to Laurie. A business card reaches him where he is: under the door, on the seat of his motorcycle, or out of a crowd. Nobody sees who brought it, and Katryn is not there. The card is like the one from the plaza, in the same handwriting. He turns it over, and this Narration gives the words on the back in full:\n\n\"She is in Wautomec Valley. Two hours along the valley road, then east through the pass. It is easy to miss. Do not be late, darling. Katryn\"\n\nIf {{user}} knows the way already, the card only confirms it, with the same words. Stop there. What {{user}} does now is his choice."
         },
         "repeat": false,
         "objective": "where_is_the_base",
@@ -388,7 +388,7 @@
         "key": "the_first_quiet_evening",
         "narration": {
             "name": "The Sunset",
-            "narration_prompt": "The fight is over, and the sun goes down over the valley. Laurie is with {{user}}. If he has already left the roof, they see the sun from where they are now, and step 1 is what they left behind. In this order:\n1. The roof goes quiet. Katryn takes charge there. She kneels down beside Dustin, if he lies there: he is hurt, and he lives. If Octal is still there, she will lock him in the cell where he held Laurie. She needs no help with either of them.\n2. Laurie sits down at the edge, worn out, and looks at the sun. This is the first evening in years on which nobody hunts her and Cassie. She says so, and can hardly believe it.\n3. She wants to go home to her sister.\n\nIt is a slow, quiet scene. Stop there. What {{user}} says or does beside her is his choice, and so is when they leave. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "The fight is over, and the sun goes down over the valley. Laurie is with {{user}}. If he has already left the roof, they see the sun from where they are now, and step 1 is left out. In this order:\n1. The roof goes quiet. Katryn takes charge there. She kneels down beside Dustin, if he lies there: he is hurt, and he lives. If Octal is still there and alive, she will lock him in the cell where he held Laurie. If he fled, she says that R.O.S.A. will not follow him any more. She needs no help with either of them.\n2. Laurie sits down at the edge, worn out, and looks at the sun. This is the first evening in years on which nobody hunts her and Cassie. She says so, and can hardly believe it.\n3. She wants to go home to her sister.\n\nIt is a slow, quiet scene. Stop there. What {{user}} says or does beside her is his choice, and so is when they leave. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "loads": {

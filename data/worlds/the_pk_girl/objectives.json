@@ -241,7 +241,7 @@
     {
         "key": "the_roof",
         "name": "The roof",
-        "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good. The fight is short. Alone, Laurie cannot hold him. With the PK battery she takes his knives from him, and from then on he loses: the next good move of {{user}} or Laurie beats him, or he runs for his helicopter and is gone.",
+        "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good. The fight is short. Without the PK battery, Laurie cannot hold him. If nobody has brought it, Katryn has it with her, from the repository, and gives it to Laurie. With it, Laurie takes his knives from him, and from then on he loses: the next good move of {{user}} or Laurie beats him, or he runs for his helicopter and is gone.",
         "done_when": "Octal is beaten or gone.",
         "needs": [
             "the_switch"
@@ -254,8 +254,8 @@
     {
         "key": "the_sunset",
         "name": "The sunset",
-        "direction": "Octal is beaten or gone, and the danger is over. The low sun stains the valley crimson. Laurie is worn out and free, and wants to go home to her sister. Cassie and Monika wait at Monika's house. What {{user}} and Laurie are to each other is what the story has shown so far, and no more. Katryn takes care of Octal, who is beaten and harmless if he is still there, and of Dustin, who is hurt and lives. Nothing keeps {{user}} and Laurie at the silo.",
-        "done_when": "Laurie has watched the sun go down in peace, and she and {{user}} are on their way home.",
+        "direction": "Octal is beaten or gone, and the danger is over. The low sun stains the valley crimson. Laurie is worn out and free, and wants to go home to her sister. Cassie and Monika wait at Monika's house. What {{user}} and Laurie are to each other is what the story has shown so far, and no more. If Octal is still there and alive, he is beaten, and Katryn locks him up. She looks after Dustin, who is hurt and lives. Nothing keeps {{user}} and Laurie at the silo.",
+        "done_when": "Laurie has sat and watched the sun go down, and {{user}} has left the silo.",
         "needs": [
             "the_roof"
         ],
