@@ -246,8 +246,7 @@ func LowerBoundKeptFrom(n Narration, budget Budget) int {
 	return min(cut1.KeptFrom(), cut2.KeptFrom())
 }
 
-// InspectCards returns the overlaid cards and rendered template variables for n
-// without assembling a prompt, used when fallback context still shows editable cards.
+// Used for fallback context to show editable cards when prompt assembly overflows.
 func InspectCards(n Narration) Inspection {
 	cards := newRenderer(n).resolveCards(nil, true)
 	return Inspection{

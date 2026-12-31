@@ -73,13 +73,12 @@ type Model struct {
 
 var _ jobspec.Model = (*Model)(nil)
 
-// Roles lists the six Roles, in the order of a Job.
 var Roles = []jobspec.Role{
 	jobspec.RoleNarrator, jobspec.RoleQuantifier, jobspec.RoleObjectiveCheck, jobspec.RoleTrigger,
 	jobspec.RoleOptions, jobspec.RoleStoryMemory,
 }
 
-// RoleDraft names the Draft call in a Plan or a Held. It is not a Role of R39.
+// Draft call identifier for Plan and Held; not a Role under R39.
 const RoleDraft jobspec.Role = "Draft"
 
 func NewModel() *Model {
@@ -122,15 +121,14 @@ func (m *Model) HoldAll(ignoreCancel bool) {
 	m.ignoreAll = ignoreCancel
 }
 
-// A call that is already held stays held.
+// Already-held calls remain held.
 func (m *Model) ReleaseAll() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.holdAll = false
 }
 
-// Pending is the held calls that wait, oldest first. A call that a Stop cancelled is no longer
-// pending, unless it ignores the cancel.
+// Returns waiting held calls oldest first; cancelled calls are excluded unless IgnoreCancel is set.
 func (m *Model) Pending(role jobspec.Role) []*Held {
 	m.mu.Lock()
 	defer m.mu.Unlock()

@@ -1257,7 +1257,7 @@ func (s *Store) Peek(id jobspec.GameID) *Snapshot {
 	return &Snapshot{g: g.clone()}
 }
 
-// Calls is the stored call records, oldest first.
+// Ordered oldest first.
 func (s *Store) Calls() []jobspec.CallRecord {
 	s.mu.Lock()
 	defer s.mu.Unlock()

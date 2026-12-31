@@ -24,7 +24,6 @@ type liveGameSnap struct {
 	pendingAfterID jobspec.MessageID
 }
 
-// Caller holds e.mu.
 func (e *Engine) liveSnapLocked(game jobspec.GameID) liveGameSnap {
 	g := e.games[game]
 	if g == nil {
@@ -110,7 +109,7 @@ func (e *Engine) Snapshot(ctx context.Context, game jobspec.GameID) jobspec.Game
 		snap.Failure, snap.HasFailure = *line, true
 	}
 	if !unread {
-		// Clear pending when the Game read fails so a StatusFailed snapshot never carries a pending row.
+		// Omit Pending when the Game read failed so StatusFailed never carries a pending row.
 		snap.Pending = live.pending
 		snap.HasPending = live.hasPending
 		snap.PendingAfterID = live.pendingAfterID
@@ -137,7 +136,6 @@ func (e *Engine) Failure(ctx context.Context, game jobspec.GameID) (jobspec.Fail
 	return *line, true
 }
 
-// When the Game cannot be read, the failure line says so.
 func (e *Engine) failureOf(ctx context.Context, game jobspec.GameID) (line *jobspec.FailureLine, unread bool) {
 	rec, err := e.store.Game(ctx, game)
 	if err != nil {

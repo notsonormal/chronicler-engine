@@ -30,8 +30,6 @@ type NextNarrator struct {
 	Missing          *failure.Failure
 }
 
-// Reader serves read-only narrator prompt forecasts and History-space boundaries
-// without mixing with Job-step write helpers.
 type Reader struct {
 	store ports.Store
 }

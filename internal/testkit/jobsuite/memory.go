@@ -52,7 +52,6 @@ func (m *Memory) WriteAhead(ctx context.Context, call jobspec.Call, story jobspe
 	return plan, nil
 }
 
-// Cut reports the next chunk of Messages that must be summarized before a narrator or Draft call.
 func (m *Memory) Cut(ctx context.Context, call jobspec.Call, story jobspec.Story) (jobspec.MemoryPlan, error) {
 	if err := ctx.Err(); err != nil {
 		return jobspec.MemoryPlan{}, err

@@ -680,8 +680,6 @@ func (e *Engine) saveOptions(j *job, items []string) error {
 	return nil
 }
 
-// saveOptionsFailure keeps the set that the dock offers after an `/options` Job, and empties it
-// after a Narration (R19).
 func (e *Engine) saveOptionsFailure(j *job, line *failure.Failure) error {
 	if j.kind != kindOpts {
 		if err := e.update(e.root, j.g, setDock(e.root, j.g.id, nil, line)); err != nil {

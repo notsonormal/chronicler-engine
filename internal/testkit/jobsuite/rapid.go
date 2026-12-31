@@ -14,19 +14,16 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/tlc"
 )
 
-// Limits of one random run. `models/d1/Trace.cfg` bounds a log: 40 Jobs, 60 Messages, 40 Swipes.
+// Bounded below `models/d1/Trace.cfg` limits (40 Jobs, 60 Messages, 40 Swipes).
 const (
 	maxActions  = 45
 	maxJobsSeen = 28
 	maxMessages = 36
 )
 
-// Rapid is the random test of the suite: sequences of requests of two Games, model events, and
-// pairs of requests that run at once. Each run drives a new Engine through the test doubles of
-// `jobsuite` in a `testing/synctest` bubble, checks what the screen shows after each action, and
-// keeps the log. TLC checks all the logs at the end: the model decides whether a design was right.
-// The number of runs is the flag `-rapid.checks` (100 by default); a failing run is shrunk.
-// requireTLC is `gate.TLC`, as for [Run].
+// Rapid runs property-based sequences of concurrent requests and faults in isolated synctest
+// bubbles, then verifies the collected Observer logs with TLC (count via -rapid.checks, default 100;
+// requireTLC is gate.TLC, as for [Run]).
 func Rapid(t *testing.T, newEngine Constructor, requireTLC func(testing.TB)) {
 	t.Helper()
 	batch := &tlc.Batch{}
@@ -60,19 +57,16 @@ func Rapid(t *testing.T, newEngine Constructor, requireTLC func(testing.TB)) {
 }
 
 type sequence struct {
-	rt   *rapid.T
-	bt   *testing.T // the test of the bubble: its context is the one for queries
-	w    *World
-	last jobspec.Revision
-	// removed are the Games that a RemoveGame deleted: they must stay gone.
+	rt      *rapid.T
+	bt      *testing.T // the test of the bubble: its context is the one for queries
+	w       *World
+	last    jobspec.Revision
 	removed map[jobspec.GameID]bool
 }
 
-// rethrow passes a panic of the bubble to rapid. rapid shrinks a failure only into a case that
-// fails with the same traceback, and the traceback of a panic that crossed a goroutine is the one of
-// the place where it is thrown again. So each kind of panic is thrown from a place of its own:
-// rapid's "overrun" of a shorter case (it must stay a case that rapid discards), the stop of a
-// failed check of rt, and any other panic.
+// rapid shrinks only to failures with the same traceback, and a panic crossing a goroutine takes the
+// rethrow site's traceback, so each kind rethrows from its own function (including rapid's "overrun"
+// discard sentinel and rt's stop panic).
 func rethrow(failure any) {
 	switch fmt.Sprintf("%T", failure) {
 	case "rapid.invalidData":
@@ -88,8 +82,6 @@ func rethrowInvalid(failure any) { panic(failure) }
 func rethrowStop(failure any)    { panic(failure) }
 func rethrowPanic(failure any)   { panic(failure) }
 
-// runSequence is one run. accepted counts the Jobs that the runs started: a design that accepts
-// nothing would pass every invariant and every log.
 func runSequence(rt *rapid.T, t *testing.T, ctor Constructor, batch *tlc.Batch, n int, accepted *atomic.Int64, world *atomic.Pointer[World]) {
 	w := NewWorld(t, ctor, Toggles(rapid.Bool().Draw(rt, "toggle A"), rapid.Bool().Draw(rt, "toggle B")))
 	world.Store(w)
@@ -118,8 +110,6 @@ func runSequence(rt *rapid.T, t *testing.T, ctor Constructor, batch *tlc.Batch, 
 	s.drain()
 }
 
-// drain answers every held call, so that nothing waits on the test, and checks the end of the
-// run: a Game that no call waits for must not stay busy.
 func (s *sequence) drain() {
 	w := s.w
 	w.Model.ReleaseAll()
@@ -160,8 +150,6 @@ func (s *sequence) full() bool {
 	return false
 }
 
-// The actions of a run. The first group are requests of the page, the second model events, the
-// third other changes of the world.
 var allActions = []string{
 	"type", "guide", "impersonate", "options", "continue", "retry", "retrigger", "rewrite", "another", "use", "show",
 	"edit", "delete", "swipe", "room", "save", "autoplay", "stop", "reset", "switch", "remove", "load",
@@ -170,8 +158,7 @@ var allActions = []string{
 	"storeFault", "sendReadFault", "advance",
 }
 
-// boxless are the requests that need no text in the Action box. Two of them run at once, because
-// the Action box of the model has one value for a Game.
+// Sampled for concurrent pairs because the model holds one Action box value per Game.
 var boxless = []string{
 	"continue", "retry", "retrigger", "rewrite", "another", "use", "show", "edit", "delete", "swipe", "room",
 	"save", "autoplay", "stop", "reset", "switch", "remove",
@@ -219,8 +206,7 @@ func (s *sequence) act(name string) {
 		a := Answer{}
 		w.Model.Next(rapid.SampledFrom([]jobspec.Role{jobspec.RoleNarrator, RoleDraft}).Draw(s.rt, "role"), Plan{Answer: &a})
 	case "storeFault":
-		// Faults that the model holds anywhere in a Job: a text that cannot be saved, a reading
-		// that the state refuses. A fault that no Job meets stays for the next one.
+		// Faults the model handles at any step; an unmet fault remains active for the next Job.
 		op := rapid.SampledFrom([]Op{OpSaveText, OpSaveQuantifierResult}).Draw(s.rt, "write")
 		w.Store.Fail(op, Once(), ForGame(s.game()))
 	case "sendReadFault":
@@ -252,8 +238,7 @@ func (s *sequence) release() {
 	}
 }
 
-// sendWithReadFault makes a record unreadable for the accept of an Action only. A fault that the
-// accept did not meet is cleared: a read at a later step is not a request that the model holds.
+// Clears any unmet fault after Typed because the model only covers read faults during accept.
 func (s *sequence) sendWithReadFault() {
 	rec := rapid.SampledFrom([]jobspec.Record{jobspec.RecordSettings, jobspec.RecordStartState, jobspec.RecordGame}).Draw(s.rt, "record")
 	f := s.w.Store.Fail(ReadOp(rec), Once())
@@ -261,8 +246,6 @@ func (s *sequence) sendWithReadFault() {
 	f.Clear()
 }
 
-// request draws the parameters of a request in this goroutine and returns the call, which can
-// run in another.
 func (s *sequence) request(name string) func() jobspec.Reply {
 	w := s.w
 	rt := s.rt
@@ -362,8 +345,7 @@ func (s *sequence) someDraft(pick int) jobspec.DraftID {
 	return drafts[pick%len(drafts)].ID
 }
 
-// pair runs two requests at once and a reader of the screen beside them. The model has no
-// order for them: the order of the log is the order that the Engine took its locks in.
+// Concurrent requests are unordered in the model; the Observer log records Engine lock order.
 func (s *sequence) pair() {
 	first := s.request(rapid.SampledFrom(boxless).Draw(s.rt, "first"))
 	second := s.request(rapid.SampledFrom(boxless).Draw(s.rt, "second"))

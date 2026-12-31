@@ -173,7 +173,6 @@ type NarratorResult struct {
 	Log   CallLog
 }
 
-// QuantifierState holds the resolved reading inputs applied inside Tx.SaveQuantifierResult.
 type QuantifierState struct {
 	Result      rules.QuantifierResult
 	World       world.World

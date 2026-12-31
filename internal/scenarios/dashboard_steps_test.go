@@ -571,7 +571,6 @@ func TestStatusElementMarksLastJobEndAndClearsOnClearingEvents(t *testing.T) {
 
 	requireMark("")
 
-	// Narration Job succeeds -> done; Delete clears.
 	a.Model.Queue("narration", mock.Reply{Text: "First room."})
 	a.Run("look")
 	requireMark("done")
@@ -582,7 +581,6 @@ func TestStatusElementMarksLastJobEndAndClearsOnClearingEvents(t *testing.T) {
 	}
 	requireMark("")
 
-	// /options Job succeeds -> done; Continue + Retry sets done; Swipe switch clears.
 	a.Model.Queue("options", mock.Reply{Text: "<Option>Wait</Option>"})
 	a.Run("/options")
 	requireMark("done")
@@ -602,14 +600,12 @@ func TestStatusElementMarksLastJobEndAndClearsOnClearingEvents(t *testing.T) {
 	}
 	requireMark("")
 
-	// /options Job fails at Options call -> failed (even though data-status is idle).
 	a.Model.Queue("options", mock.Reply{Err: errors.New("options error")}, mock.Reply{Err: errors.New("options error")})
 	a.Run("/options")
 	if st := a.Status(); !strings.Contains(st, `data-status="idle"`) || !strings.Contains(st, `data-last-job-end="failed"`) {
 		t.Fatalf("failed /options status = %s", st)
 	}
 
-	// Stop while idle clears the mark; Autoplay start clears it while running, then sets done.
 	if rec := a.Post("/status/reset-busy", nil); rec.Code != 200 {
 		t.Fatalf("idle stop = %d %s", rec.Code, rec.Body)
 	}
@@ -626,7 +622,6 @@ func TestStatusElementMarksLastJobEndAndClearsOnClearingEvents(t *testing.T) {
 	a.Done()
 	requireMark("done")
 
-	// Stop while a Job runs -> stopped; new Job clears it while running.
 	releaseHeld := a.Held("held action", mock.Reply{Text: "Too late."})
 	if rec := a.Post("/status/reset-busy", nil); rec.Code != 200 {
 		releaseHeld()
@@ -642,14 +637,12 @@ func TestStatusElementMarksLastJobEndAndClearsOnClearingEvents(t *testing.T) {
 	a.Done()
 	requireMark("done")
 
-	// Job failing before its text save with normal failure-line saving -> failed.
 	a.Model.Queue("narration", mock.Reply{Err: errors.New("model down")})
 	a.Run("fail saved")
 	if st := a.Status(); !strings.Contains(st, `data-status="failed"`) || !strings.Contains(st, `data-last-job-end="failed"`) {
 		t.Fatalf("saved failure status = %s", st)
 	}
 
-	// Failed Job whose failure line save fails -> failed; Reset clears.
 	releaseFail := a.Held("fail unsaved", mock.Reply{Err: errors.New("model down")})
 	a.Faults.Fail("SetFailure", errors.New("disk full"))
 	releaseFail()
@@ -671,7 +664,6 @@ func TestStatusElementMarksLastJobEndAndClearsOnClearingEvents(t *testing.T) {
 		t.Parallel()
 		ctx := context.Background()
 
-		// Tail Job finishes normally after a newer Job failed -> mark stays "failed".
 		r1 := newDashRig(t)
 		r1.memory.mu.Lock()
 		r1.memory.waDue = true
@@ -699,7 +691,6 @@ func TestStatusElementMarksLastJobEndAndClearsOnClearingEvents(t *testing.T) {
 			t.Fatalf("tail job clobbered newer failure mark: %s", st)
 		}
 
-		// Superseded tail finishes while a newer Job is running -> stays cleared, then sets "done".
 		r2 := newDashRig(t)
 		r2.memory.mu.Lock()
 		r2.memory.waDue = true

@@ -29,8 +29,7 @@ func (e *Engine) runGoesOn(g *gameState, rn *run) bool {
 	return true
 }
 
-// Acts only while rn still holds the Game and no Job is live, so a stopped run never acts
-// (R23b).
+// Checks g.run == rn across unlock windows so a stopped run never acts (R23b).
 func (e *Engine) runStep(g *gameState, rn *run) {
 	e.mu.Lock()
 	goesOn := e.runGoesOn(g, rn)

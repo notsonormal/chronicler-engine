@@ -23,8 +23,6 @@ type NextStepPlan struct {
 	Kinds        []preset.Type
 }
 
-// PlanNextStep decides whether the next narrator call assumes a Stand-in Input and
-// which preset kinds Write ahead must consider.
 func PlanNextStep(lastKind story.MessageKind) NextStepPlan {
 	// After an Input, only the Narration can come next. Otherwise the next one answers a new
 	// Player Input, which the Stand-in Input stands for, or an Impersonate writes it.
@@ -271,8 +269,7 @@ func applyCandidateAction(n prompt.Narration, cand CutCandidate, lastID ident.Me
 	return n
 }
 
-// LoadWindowedRows loads only the opening Message and the contiguous tail starting at
-// windowStart (0-based into outline), leaving indices [1..windowStart-1] as outline stubs.
+// Loads opening and [windowStart..end] in full, leaving [1..windowStart-1] as outline stubs (0-based).
 func LoadWindowedRows(
 	ctx context.Context,
 	store ports.Store,
@@ -431,8 +428,7 @@ func PlanWindowedCuts(
 	return plan, nil
 }
 
-// EnsureRowsFrom loads any unloaded Messages in [fromIdx, WindowStart) so callers that
-// inspect uncovered dropped Messages have full row and History texts from fromIdx onward.
+// Loads [fromIdx, WindowStart) so callers inspecting dropped Messages have full row and History text.
 func (p *WindowedCutPlan) EnsureRowsFrom(ctx context.Context, store ports.Store, gid ident.GameID, fromIdx int) error {
 	if len(p.Rows) == 0 {
 		return nil

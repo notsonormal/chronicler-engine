@@ -665,7 +665,6 @@ func TestStoryHistoryDoesNotCallFullStoryRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Compute the reference cut from the full story before arming the fault.
 	g, _ := a.Store.Game(ctx, a.Game)
 	cfg, _ := a.Store.Settings(ctx)
 	w, _ := a.Store.World(ctx, g.WorldKey)

@@ -725,7 +725,6 @@ func TestContextSentPartObjectiveStartedDoesNotFalselyFlagChangedAndAvoidsFullSt
 				t.Fatalf("unchanged PartObjectiveStarted find_cellar falsely marked ChangedSinceCall: %+v", startedItem)
 			}
 
-			// Removing the objective from the World removes it from nextParts, so it must flag ChangedSinceCall.
 			storetest.WantOK(t, "clear objectives", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
 				stored.Objectives = nil
 				return nil

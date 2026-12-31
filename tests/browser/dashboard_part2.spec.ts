@@ -1073,7 +1073,6 @@ test("a screen load before the stop answers keeps the action", async ({ page, la
   await page.locator("#stop-btn").click();
   await held.waitForHeld();
 
-  // Reset the engine directly so a screen load returns Ready idle while the browser's Stop request is still held.
   expect(
     (await page.request.post(engine.url + "/status/reset-busy", {
       headers: { "X-Chronicler-Game": game },
@@ -1546,7 +1545,7 @@ test("a failed job whose failure line cannot be saved still gives the action bac
   await expect(page.locator("#story-log .log-entry.input[data-pending]")).toBeVisible();
   await expect(page.locator("#command-input")).toHaveValue("");
 
-  // Reset the Job directly on the engine so the screen returns Ready with no failure line, simulating a failed failure-line save.
+  // /status/reset-busy clears Busy with no failure line, simulating a failed failure-line save.
   expect(
     (await page.request.post(engine.url + "/status/reset-busy", {
       headers: { "X-Chronicler-Game": game },
@@ -1559,7 +1558,6 @@ test("a failed job whose failure line cannot be saved still gives the action bac
   await expect(page.locator('#status-display [data-status="failed"]')).toHaveCount(0);
   await expect(page.locator("#command-input")).toHaveValue("look at the door");
 
-  // Also verify an idle status marked data-last-job-end="failed" (failure line save failed) returns the Action.
   await page.locator("#command-input").fill("");
   await sendAction(page, "try the lock");
   await expect(page.locator("#story-log .log-entry.input[data-pending]")).toBeVisible();

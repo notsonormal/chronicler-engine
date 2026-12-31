@@ -219,7 +219,6 @@ func TestWindowedCutParityMatchesFullStoryOnMemoryBearingAndMemoryFreeStories(t 
 				}))
 			}
 
-			// Compute full-story reference cut directly from complete Store.Story.
 			g, err := e.store.Game(ctx, e.gid)
 			storetest.WantOK(t, "Game", err)
 			w, err := storyview.LoadWorld(ctx, e.store, g.WorldKey)
@@ -318,8 +317,6 @@ func TestWindowedCutParityMatchesFullStoryOnMemoryBearingAndMemoryFreeStories(t 
 				t.Fatalf("HistoryStartMessageID = %v, want %v", gotStartID, wantStartID)
 			}
 
-			// Verify multi-candidate PlanWindowedCuts (System + Impersonate) and EnsureRowsFrom
-			// match full-story ReserveCut without calling Store.Story.
 			outline, err := guarded.StoryOutline(ctx, e.gid)
 			storetest.WantOK(t, "StoryOutline", err)
 			impPreset, err := guarded.Preset(ctx, g.Settings.Presets.Impersonate)

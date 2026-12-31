@@ -140,7 +140,6 @@ func TestGameCharacterCardFiltersPresentPartnersFromAddOptions(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// Resetting a non-World relationship toward Ann to UseWorld keeps Ann available in PartnerOptions.
 	if err := f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
 		return tx.SavePlayerChanges(story.NewPlayerChange{
 			TargetKind:  story.CardCharacter,

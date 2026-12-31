@@ -52,7 +52,6 @@ test("a generation error clamps to one line with a popover", needsLayout, async 
   await page.keyboard.press("Escape");
   await expect(popover).toBeHidden();
 
-  // A narrow window puts the Details control near the right edge.
   await page.setViewportSize({ width: 375, height: 812 });
   await page.locator("#status-display .error-details-toggle").click();
   await expect(popover).toBeVisible();
@@ -143,7 +142,6 @@ async function expectInsideWindow(page: import("@playwright/test").Page, selecto
   expect(box.bottom).toBeLessThanOrEqual(box.h);
 }
 
-// A new Action that the Narrator answers frees the status display of the failure line.
 async function returnToReady(page: import("@playwright/test").Page): Promise<void> {
   await sendAction(page, "try again");
   await waitForScreen(page);

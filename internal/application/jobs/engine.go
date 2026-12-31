@@ -68,10 +68,10 @@ type gameState struct {
 	resetInto  *gameState // tracks the replacement slot after Reset so DropLate names it
 	live       []*job     // in accept order: at most one holds Send, the others run a tail
 	run        *run
-	narrSeq    uint64             // stamp of the Job that saved the newest Narration (R19a)
-	dockSeq    uint64             // stamp of the Job whose set the dock offers, 0 for none (R19a)
-	latestSeq  uint64             // stamp of the newest Job accepted on this Game
-	lastJobEnd jobspec.LastJobEnd // outcome of the last Job that ended, cleared per R35
+	narrSeq    uint64 // stamp of the Job that saved the newest Narration (R19a)
+	dockSeq    uint64 // stamp of the Job whose set the dock offers, 0 for none (R19a)
+	latestSeq  uint64 // stamp of the newest Job accepted on this Game
+	lastJobEnd jobspec.LastJobEnd
 }
 
 // Pointer identity distinguishes this Autoplay run from a later run on the same Game.
