@@ -111,7 +111,7 @@ function showEditForm(id) {
   }
 }
 
-function clearEditState() {
+function clearEditState(reload = true) {
   document
     .querySelectorAll("#story-log [data-editing]")
     .forEach((entry) => {
@@ -120,11 +120,13 @@ function clearEditState() {
     });
   editState = null;
   if (typeof clearStoryToken === "function") clearStoryToken();
-  forgetScreenStamp();
-  askNow();
+  if (reload) {
+    forgetScreenStamp();
+    askNow();
+  }
 }
 
-function revertEdit() {
+function revertEdit(reload = true) {
   if (editState === null) return;
   const wasPinned = editState.pinnedToBottom;
   const entry = document.querySelector(`[data-id="${editState.id}"]`);
@@ -133,7 +135,7 @@ function revertEdit() {
     textSpan.innerHTML = editState.text;
   }
   setStoryLogPinnedToBottom(wasPinned);
-  clearEditState();
+  clearEditState(reload);
   unlockEditing();
   const log = storyLogRoot();
   if (log) {
