@@ -81,9 +81,16 @@ func nudgeIsDue(tr world.Trigger, state story.SwipeState, w world.World, ignoreA
 	if *tr.Every < 1 {
 		return false
 	}
-	count := nudgeCount(tr, state)
+	first, fresh := nudgeStart(tr, state)
+	return fresh || (nudgeCount(tr, state)-first)%*tr.Every == 0
+}
+
+// nudgeStart is the count at which a repeating Nudge first showed. It is fresh when the Nudge
+// has not shown, or when the count is now below that one: an edit moved the Nudge to another
+// Objective, or to or from none, so it starts again on the new count.
+func nudgeStart(tr world.Trigger, state story.SwipeState) (first int, fresh bool) {
 	first, shown := state.NudgeFirstShown[tr.Key]
-	return !shown || count >= first && (count-first)%*tr.Every == 0
+	return first, !shown || nudgeCount(tr, state) < first
 }
 
 func markNudgesShown(state *story.SwipeState, due []world.Trigger) {
@@ -92,7 +99,7 @@ func markNudgesShown(state *story.SwipeState, due []world.Trigger) {
 			if !slices.Contains(state.FiredTriggers, tr.Key) {
 				state.FiredTriggers = append(state.FiredTriggers, tr.Key)
 			}
-		} else if _, shown := state.NudgeFirstShown[tr.Key]; !shown {
+		} else if _, fresh := nudgeStart(tr, *state); fresh {
 			if state.NudgeFirstShown == nil {
 				state.NudgeFirstShown = map[ident.TriggerKey]int{}
 			}

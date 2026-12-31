@@ -1,6 +1,7 @@
 package rules_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -93,5 +94,60 @@ func TestATriggerWhoseRoomRegionCharacterOrObjectiveIsGoneNeverComes(t *testing.
 
 	if got := firedByNarration(t, w, state, 2); got[0] != "" || got[1] != "" {
 		t.Fatalf("fired = %q", got)
+	}
+}
+
+// dueByNarration plays count Narrations in the dungeon and tells in which a Nudge was due.
+func dueByNarration(t *testing.T, w world.World, state story.SwipeState, count int) (story.SwipeState, []bool) {
+	t.Helper()
+	var due []bool
+	for i := range count {
+		due = append(due, len(rules.DueNudges(state, w, story.NudgesNormal)) == 1)
+		out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Destination: "dungeon"}, nil, "", w, leonPersona, "", "", "", "", ident.MessageID(i), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		state = out.State
+	}
+	return state, due
+}
+
+func TestAShownNudgeThatMovesToACountBelowItsFirstShowingStartsAgain(t *testing.T) {
+	t.Parallel()
+	w := triggerWorld([]world.Trigger{{Key: "often", Nudge: "n", Every: new(3)}})
+	w.Objectives = []world.Objective{{Key: "escape"}}
+	state := story.StartingState(&world.Scenario{StartingRoomID: "dungeon", Objectives: []ident.ObjectiveKey{"escape"}}, w, "dungeon")
+	state.NarrationCount = 10
+	state, _ = dueByNarration(t, w, state, 1)
+	state.Objectives["escape"] = story.ObjectiveState{Status: story.ObjectiveCurrent, Narrations: 2}
+
+	if err := w.EditTrigger("often", world.TriggerEdit{Objective: new(ident.ObjectiveKey("escape"))}, nil); err != nil {
+		t.Fatal(err)
+	}
+	state, due := dueByNarration(t, w, state, 4)
+
+	if !slices.Equal(due, []bool{true, false, false, true}) {
+		t.Fatalf("due by Narration = %v, want the first and the fourth", due)
+	}
+	if first := state.NudgeFirstShown["often"]; first != 2 {
+		t.Fatalf("first showing = %d, want the count of the Objective", first)
+	}
+}
+
+func TestAShownNudgeWithoutEveryThatMovesNeverComesAgain(t *testing.T) {
+	t.Parallel()
+	w := triggerWorld([]world.Trigger{{Key: "once", Nudge: "n"}})
+	w.Objectives = []world.Objective{{Key: "escape"}}
+	state := story.StartingState(&world.Scenario{StartingRoomID: "dungeon", Objectives: []ident.ObjectiveKey{"escape"}}, w, "dungeon")
+	state.NarrationCount = 10
+	state, _ = dueByNarration(t, w, state, 1)
+
+	if err := w.EditTrigger("once", world.TriggerEdit{Objective: new(ident.ObjectiveKey("escape"))}, nil); err != nil {
+		t.Fatal(err)
+	}
+	_, due := dueByNarration(t, w, state, 2)
+
+	if slices.Contains(due, true) {
+		t.Fatalf("due by Narration = %v, want never", due)
 	}
 }
