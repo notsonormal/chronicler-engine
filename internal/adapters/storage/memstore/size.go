@@ -36,11 +36,11 @@ func imageBytes(img world.Image) int64 {
 }
 
 func charBytes(c world.Character) int64 {
-	return int64(len(c.WorldKey)+len(c.ID)) + c.CardSheet.Bytes() + 64
+	return int64(len(c.WorldKey)+len(c.ID)) + c.Bytes() + 64
 }
 
 func personaBytes(p world.Persona) int64 {
-	return int64(len(p.Key)+len(p.WorldKey)) + p.CardSheet.Bytes() + 64
+	return int64(len(p.Key)+len(p.WorldKey)) + p.Bytes() + 64
 }
 
 func presetBytes(p preset.Preset) int64 {

@@ -34,8 +34,9 @@ func contentsGroup() group {
 	}
 }
 
-func readContents(ctx context.Context, t *testing.T, store ports.Store, key ident.WorldKey) world.Contents {
+func readContents(ctx context.Context, t *testing.T, store ports.Store) world.Contents {
 	t.Helper()
+	const key = ident.WorldKey("alpha")
 	w, err := store.World(ctx, key)
 	storetest.WantOK(t, "World", err)
 	characters, err := store.Characters(ctx, key)
@@ -61,7 +62,7 @@ func testEditSeesCards(t *testing.T, design storetest.Design) {
 			delete(c.Characters, "bram")
 			return nil
 		}))
-		got := readContents(ctx, t, env.Store, "alpha")
+		got := readContents(ctx, t, env.Store)
 		if !slices.Equal(slices.Sorted(maps.Keys(got.Characters)), []ident.CharacterID{"aria", "cora"}) || got.Personas["second"].Name != "Second" {
 			t.Fatalf("stored cards = %+v", got)
 		}
@@ -97,7 +98,7 @@ func testOnlyChangedRecordsAreStored(t *testing.T, design storetest.Design) {
 		shipped.Personas[0].Description = "Shipped again"
 		env.Opts.Shipped = shipped
 		env.Reopen(ctx, t)
-		got := readContents(ctx, t, env.Store, "alpha")
+		got := readContents(ctx, t, env.Store)
 		if got.World.Name != "Shipped again" || got.Characters["aria"].Description != "Edited" ||
 			got.Characters["bram"].Description != "Shipped again" || got.Personas["hero-alpha"].Description != "Shipped again" {
 			t.Fatalf("contents = %+v", got)
@@ -114,7 +115,7 @@ func testRefusedEditStoresNothing(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "CreateGame", err)
 		storetest.WantOK(t, "delete bram", storetest.DeleteCharacter(ctx, env.Store, "alpha", "bram"))
 		storetest.WantOK(t, "a Persona of beta", storetest.SavePersona(ctx, env.Store, world.Persona{Key: "of-beta", WorldKey: "beta"}))
-		before := readContents(ctx, t, env.Store, "alpha")
+		before := readContents(ctx, t, env.Store)
 		env.Commits.Reset()
 
 		cases := []struct {
@@ -140,13 +141,13 @@ func testRefusedEditStoresNothing(t *testing.T, design storetest.Design) {
 			})
 			storetest.WantErr(t, tc.name, err, tc.want)
 			storetest.AssertCommits(t, tc.name, env.Commits, 0)
-			if got := readContents(ctx, t, env.Store, "alpha"); !reflect.DeepEqual(got, before) {
+			if got := readContents(ctx, t, env.Store); !reflect.DeepEqual(got, before) {
 				t.Fatalf("%s: the refused edit left %+v", tc.name, got)
 			}
 		}
 		if b.SQLite {
 			env.Reopen(ctx, t)
-			if got := readContents(ctx, t, env.Store, "alpha"); !reflect.DeepEqual(got, before) {
+			if got := readContents(ctx, t, env.Store); !reflect.DeepEqual(got, before) {
 				t.Fatalf("after reopen: %+v", got)
 			}
 		}
@@ -214,7 +215,7 @@ func testEditsAtTheSameTime(t *testing.T, design storetest.Design) {
 		wg.Go(func() { errs[editors] = env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(renameWorld)) })
 		wg.Wait()
 		storetest.WantOK(t, "edits", errors.Join(errs...))
-		got := readContents(ctx, t, env.Store, "alpha")
+		got := readContents(ctx, t, env.Store)
 		if got.World.Name != "Renamed" || len(got.Characters) != editors+2 {
 			t.Fatalf("an edit is lost: %+v", got)
 		}
@@ -224,7 +225,7 @@ func testEditsAtTheSameTime(t *testing.T, design storetest.Design) {
 func testPanicInEdit(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
-		before := readContents(ctx, t, env.Store, "alpha")
+		before := readContents(ctx, t, env.Store)
 		var recovered any
 		func() {
 			defer func() { recovered = recover() }()
@@ -238,7 +239,7 @@ func testPanicInEdit(t *testing.T, design storetest.Design) {
 			t.Fatalf("recovered %v", recovered)
 		}
 		storetest.AssertCommits(t, "a panic", env.Commits, 0)
-		if got := readContents(ctx, t, env.Store, "alpha"); !reflect.DeepEqual(got, before) {
+		if got := readContents(ctx, t, env.Store); !reflect.DeepEqual(got, before) {
 			t.Fatalf("the World after the panic: %+v", got)
 		}
 		storetest.WantOK(t, "a write after the panic", env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(renameWorld)))

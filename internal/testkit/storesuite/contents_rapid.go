@@ -124,7 +124,7 @@ func randomCardEdits(t *testing.T, design storetest.Design) {
 
 		for _, store := range []ports.Store{sq, mem} {
 			for key, want := range model {
-				got := storedCards(rt, ctx, store, key)
+				got := storedCards(ctx, rt, store, key)
 				if !maps.EqualFunc(got.Characters, want.Characters, sameSheet) || !maps.EqualFunc(got.Personas, want.Personas, sameSheet) {
 					rt.Fatalf("world %s holds %+v, want %+v", key, got, want)
 				}
@@ -170,7 +170,7 @@ func isShippedCard(shipped ports.Shipped, key ident.WorldKey, id string, persona
 	return false
 }
 
-func storedCards(rt *rapid.T, ctx context.Context, store ports.Store, key ident.WorldKey) world.Contents {
+func storedCards(ctx context.Context, rt *rapid.T, store ports.Store, key ident.WorldKey) world.Contents {
 	characters, errC := store.Characters(ctx, key)
 	personas, errP := store.Personas(ctx)
 	if errC != nil || errP != nil {
