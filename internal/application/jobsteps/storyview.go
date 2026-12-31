@@ -312,21 +312,16 @@ func (b *Steps) fallbackNarrationForMissing(ctx context.Context, g story.Game, m
 		return prompt.Narration{}, prompt.Inspection{}, nil
 	}
 	cards, err := b.store.CardChanges(ctx, g.ID)
-	if err != nil {
-		cards = nil
+	if err != nil && !errors.Is(err, errtext.ErrNotFound) {
+		return prompt.Narration{}, prompt.Inspection{}, nil
 	}
 	players, err := b.store.PlayerChanges(ctx, g.ID)
-	if err != nil {
-		players = nil
+	if err != nil && !errors.Is(err, errtext.ErrNotFound) {
+		return prompt.Narration{}, prompt.Inspection{}, nil
 	}
 	overlaid := overlayCards(w.Characters, persona, cards, players, nil)
 	snap := settingsSnapshotOf(g)
-	vars := preset.NewVars(overlaid.Persona.Name)
-	vars.PersonaDescription = overlaid.Persona.Description
-	vars.PersonaPersonality = overlaid.Persona.Personality
-	vars.PersonaBackground = overlaid.Persona.Scenario
-	vars.NarrativePerspective = snap.Perspective
-	vars.NarrativeTense = snap.Tense
+	vars := preset.VarsFor(overlaid.Persona, world.Perspective(snap.Perspective), world.Tense(snap.Tense))
 	vars.StoryFrame = w.StoryFrame
 	vars.WritingStyle = w.WritingStyle
 	return prompt.Narration{

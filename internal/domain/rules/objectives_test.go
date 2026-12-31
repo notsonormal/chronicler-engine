@@ -434,4 +434,39 @@ func TestUnboundOneShotDoneByTriggerStaysArmedWhileWaitingAndEndsObjectiveOnceCu
 			t.Fatalf("event narration did not finish b: %+v", evOut.State.Objectives)
 		}
 	})
+
+	t.Run("with_after", func(t *testing.T) {
+		t.Parallel()
+		afterTwo := 2
+		w := objectiveWorld([]world.Objective{
+			{Key: "a", DoneBy: "t_a"},
+			{Key: "b", DoneBy: "t_b", Needs: []ident.ObjectiveKey{"a"}},
+		},
+			world.Trigger{Key: "t_a", Objective: "a", RoomID: "gate"},
+			world.Trigger{Key: "t_b", Repeat: false, After: &afterTwo, RoomID: "hall"},
+		)
+		w.Map.Regions[0].Rooms = append(w.Map.Regions[0].Rooms, world.Room{ID: "gate", Name: "Gate"})
+		state := startAt(w, "a")
+
+		promoteOut, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Destination: "gate"}, nil, "", w, leonPersona, "", "", 1, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if statusOf(promoteOut.State, "b") != story.ObjectiveCurrent {
+			t.Fatalf("b = %v, want current", promoteOut.State.Objectives["b"])
+		}
+
+		firstInHall, err := rules.Apply(rules.KindNarration, promoteOut.State, rules.QuantifierResult{Destination: "hall"}, nil, "", w, leonPersona, "", "", 2, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if statusOf(firstInHall.State, "b") != story.ObjectiveCurrent {
+			t.Fatalf("t_b fired before After=2 Narrations: %+v", firstInHall.State.Objectives)
+		}
+
+		secondInHall := applyAt(t, rules.KindNarration, firstInHall.State, "", w, 3)
+		if statusOf(secondInHall.State, "b") != story.ObjectiveDone {
+			t.Fatalf("t_b failed to finish b at After=2 Narrations: %+v", secondInHall.State.Objectives)
+		}
+	})
 }

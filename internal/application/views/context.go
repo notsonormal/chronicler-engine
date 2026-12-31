@@ -1042,7 +1042,7 @@ func buildNotInPrompt(next prompt.NextNarrator) ContextNotInPrompt {
 	groups := []ContextExcludedGroup{
 		{Kind: "lore", Label: "Lore entries that have not loaded", Count: len(loreExcluded), Items: loreExcluded},
 		{Kind: "characters", Label: "Absent keyed Characters", Count: len(charsExcluded), Items: charsExcluded},
-		{Kind: "objectives", Label: "Objectives that have not started", Count: len(objExcluded), Items: objExcluded},
+		{Kind: "objectives", Label: "Waiting or skipped Objectives", Count: len(objExcluded), Items: objExcluded},
 		{Kind: "uncovered_messages", Label: "Messages that left History space with no Memory entry yet", Count: len(uncoveredExcluded), Items: uncoveredExcluded},
 		{Kind: "dropped_memory", Label: "Memory entries that no longer fit", Count: len(droppedMemExcluded), Items: droppedMemExcluded},
 	}

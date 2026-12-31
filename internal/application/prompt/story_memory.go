@@ -182,11 +182,12 @@ type StoryMemoryWriterInput struct {
 
 func BuildStoryMemoryWriterPrompt(in StoryMemoryWriterInput) (system, user string) {
 	pLabel := story.PersonaLabel(in.Persona.Name)
+	escapedPLabel := EscapeXML(pLabel)
 	ordered := inIDOrder(in.Characters)
 	cast := make([]string, 0, len(ordered)+1)
-	cast = append(cast, pLabel)
+	cast = append(cast, escapedPLabel)
 	for _, ch := range ordered {
-		cast = append(cast, ch.Name)
+		cast = append(cast, EscapeXML(ch.Name))
 	}
 	previousEntry := noPreviousEntryLabel
 	if in.PreviousEntry != nil {
@@ -248,13 +249,13 @@ func BuildStoryMemoryWriterPrompt(in StoryMemoryWriterInput) (system, user strin
 			"Answer with this JSON object and nothing else:\n"+
 			"{\"entries\": [{\"from\": 0, \"to\": 0, \"time\": \"\", \"place\": \"\", \"took_part\": [], \"others\": [], \"what_happened\": \"\"}], \"card_changes\": [{\"card\": \"\", \"field\": \"role|scenario|secrets|relationship\", \"with\": \"\", \"replaces\": \"\", \"text\": \"\", \"message\": 0}]}",
 		strings.Join(cast, ", "),
-		pLabel,
+		escapedPLabel,
 		characterCards,
 		worldGuidanceSection,
 		previousEntry,
 		first,
 		last,
-		pLabel,
+		escapedPLabel,
 		narrationLabel,
 		strings.Join(entries, "\n\n"),
 		last,

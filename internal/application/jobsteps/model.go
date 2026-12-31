@@ -618,7 +618,7 @@ func (m *modelAdapter) Trigger(ctx context.Context, call jobspec.Call) (jobspec.
 	if !found {
 		return skip, nil
 	}
-	outcome, err := rules.Apply(rulesKindOf(msgKind), current, stashed.result, call.Reading.Done, "", stashed.world, stashed.persona, world.Perspective(call.Settings.Perspective), world.Tense(call.Settings.Tense), mid, resolveCutFloor(call.CutFloor, mid))
+	outcome, err := rules.Apply(rulesKindOf(msgKind), current, stashed.result, call.Reading.Done, "", stashed.world, stashed.persona, stashed.perspective, stashed.tense, mid, resolveCutFloor(call.CutFloor, mid))
 	if err != nil || outcome.Fired == nil {
 		return skip, nil //nolint:nilerr // SaveQuantifierResult reports contradictions without moving RoleTrigger health
 	}

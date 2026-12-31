@@ -120,6 +120,6 @@ Then the Context tab goes back to Next prompt
 ```gherkin
 Given an active Game whose Narrator Connection is missing while its World and Persona are readable
 When the player opens the Context tab
-Then the missing failure notice appears above the Characters & Persona section
+Then the failure notice for the missing Connection appears above the Characters & Persona section
 And the Persona and Character Edit buttons stay visible and open the per-Game card edit dialog
 ```

@@ -179,11 +179,13 @@ func matchesObjective(tr world.Trigger, state story.SwipeState, w world.World) b
 	if len(doneByObjectives) == 0 {
 		return tr.After == nil
 	}
+	after := 0
 	if tr.After != nil {
-		return false
+		after = *tr.After
 	}
 	for _, o := range doneByObjectives {
-		if state.Objectives[o.Key].Status == story.ObjectiveCurrent {
+		objective := state.Objectives[o.Key]
+		if objective.Status == story.ObjectiveCurrent && objective.Narrations >= after {
 			return true
 		}
 	}

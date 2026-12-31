@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -279,8 +280,9 @@ ORDER BY g.id ASC`, []any{key}, func(r *sql.Rows) error {
 		if err != nil {
 			return fmt.Errorf("game %d: bad state: %w", id, err)
 		}
+		displayName = strings.TrimSpace(displayName)
 		if displayName == "" {
-			displayName = name
+			displayName = strings.TrimSpace(name)
 		}
 		out = append(out, story.ActiveGameRoom{
 			GameID:      id,

@@ -3,6 +3,7 @@ package memstore
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -116,9 +117,9 @@ func (e *playEngine) ActiveGameRoomsForWorld(key ident.WorldKey) []story.ActiveG
 		if last.ActiveSwipeIndex < 0 || last.ActiveSwipeIndex >= len(last.Swipes) {
 			continue
 		}
-		name := g.Game.DisplayName
+		name := strings.TrimSpace(g.Game.DisplayName)
 		if name == "" {
-			name = g.Game.Name
+			name = strings.TrimSpace(g.Game.Name)
 		}
 		out = append(out, story.ActiveGameRoom{
 			GameID:      g.Game.ID,

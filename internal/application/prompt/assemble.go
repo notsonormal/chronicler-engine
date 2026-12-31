@@ -180,12 +180,7 @@ func newRenderer(n Narration) *renderer {
 }
 
 func (r *renderer) buildCards(chars []world.Character, persona world.Persona) resolvedCards {
-	rawVars := preset.NewVars(persona.Name)
-	rawVars.PersonaDescription = persona.Description
-	rawVars.PersonaPersonality = persona.Personality
-	rawVars.PersonaBackground = persona.Scenario
-	rawVars.NarrativePerspective = r.n.Perspective
-	rawVars.NarrativeTense = r.n.Tense
+	rawVars := preset.VarsFor(persona, world.Perspective(r.n.Perspective), world.Tense(r.n.Tense))
 	rawVars.ResponseLength = preset.ResponseLengthText(r.n.Preset.ResponseLength)
 	rawVars.StoryFrame = r.n.World.StoryFrame
 	rawVars.WritingStyle = r.n.World.WritingStyle
