@@ -370,7 +370,7 @@ func saveWrite(ctx context.Context, tx jobspec.Tx, j *job, res jobspec.NarratorR
 	case kindImp:
 		return tx.SaveText(ctx, id, res.Meta, j.stagedMem, res.World, jobspec.StoryEntry{Kind: jobspec.KindImpersonate, Text: res.Text})
 	case kindOpts, kindRetry, kindRetrigger, kindTriggerEvent, kindDraft, kindUse:
-		return nil, tx.AddSwipe(ctx, id, j.target, j.stagedMem, res.World, res.Text, res.Meta.LLMMessageID)
+		return nil, tx.AddSwipe(ctx, id, j.target, j.stagedMem, res.World, res.Text, res.Meta.LLMMessageID, res.CutFloor)
 	}
 	return nil, nil
 }
@@ -594,9 +594,9 @@ func (e *Engine) stepEvent(j *job) bool {
 		} else {
 			err := e.update(e.root, g, func(tx jobspec.Tx) error {
 				if swipe {
-					return tx.AddSwipe(e.root, g.id, j.target, nil, res.World, res.Text, llmMsgID)
+					return tx.AddSwipe(e.root, g.id, j.target, nil, res.World, res.Text, llmMsgID, res.CutFloor)
 				}
-				return tx.AddEvent(e.root, g.id, res.World, j.fired, res.Text, llmMsgID)
+				return tx.AddEvent(e.root, g.id, res.World, j.fired, res.Text, llmMsgID, res.CutFloor)
 			})
 			if err == nil {
 				j.cutFloor = res.CutFloor

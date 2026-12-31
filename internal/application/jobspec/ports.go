@@ -272,9 +272,9 @@ type Tx interface {
 	// A Narration entry also clears the dock.
 	SaveText(ctx context.Context, id GameID, meta WriteMeta, staged []MemoryChunk, worldSnap *world.World, messages ...StoryEntry) ([]MessageID, error)
 	// Clears the dock when the Message is a Narration or event Narration.
-	AddSwipe(ctx context.Context, id GameID, message MessageID, staged []MemoryChunk, worldSnap *world.World, text string, llmMessageID *int64) error
+	AddSwipe(ctx context.Context, id GameID, message MessageID, staged []MemoryChunk, worldSnap *world.World, text string, llmMessageID *int64, cutFloor CutFloor) error
 	// Clears the dock.
-	AddEvent(ctx context.Context, id GameID, worldSnap *world.World, fired *Fired, text string, llmMessageID *int64) error
+	AddEvent(ctx context.Context, id GameID, worldSnap *world.World, fired *Fired, text string, llmMessageID *int64, cutFloor CutFloor) error
 	// Applies the Quantifier and Objective check outcome, returning any Trigger that fired, or ErrContradiction.
 	SaveQuantifierResult(ctx context.Context, id GameID, message MessageID, result QuantifierResult, allowEvent bool, cutFloor CutFloor) (*Fired, error)
 	SetDock(ctx context.Context, id GameID, dock Dock) error

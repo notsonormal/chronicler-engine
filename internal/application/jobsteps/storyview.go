@@ -199,7 +199,7 @@ func (b *Steps) collectPromptWithLoaded(ctx context.Context, call jobspec.Call, 
 						anchor = spec.history[len(spec.history)-1].ID
 					}
 					spec.state = story.CloneSwipeState(spec.state)
-					rules.ApplyManualEventLoads(&spec.state, tr, w, anchor, 0)
+					rules.ApplyEventLoads(&spec.state, tr, w, anchor, 0)
 				}
 			}
 		}
@@ -228,7 +228,7 @@ func (b *Steps) collectPromptWithLoaded(ctx context.Context, call jobspec.Call, 
 		if keptFrom := reserved.Cut().KeptFrom(); keptFrom > 0 && keptFrom < len(spec.history) {
 			floor := spec.history[keptFrom].ID
 			anchor := spec.history[len(spec.history)-1].ID
-			rules.ApplyManualEventLoads(&spec.state, *eventTrigger, w, anchor, floor)
+			rules.ApplyEventLoads(&spec.state, *eventTrigger, w, anchor, floor)
 			narration.LoadedEntries = loadedForCall(call.Kind, spec, w, rows)
 			narration.HeldByRepeatingTriggers = spec.state.HeldByRepeatingTriggers
 		}

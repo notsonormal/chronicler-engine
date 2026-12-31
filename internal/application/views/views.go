@@ -489,15 +489,10 @@ func (r *Reader) ReadyEvents(ctx context.Context, id ident.GameID) (ReadyEvents,
 	if last.Kind == story.MessageTypedInput {
 		return ReadyEvents{}, nil
 	}
-	w, err := r.store.World(ctx, game.WorldKey)
+	w, err := storyview.LoadWorld(ctx, r.store, game.WorldKey)
 	if err != nil {
 		return ReadyEvents{}, err
 	}
-	chars, err := r.store.Characters(ctx, game.WorldKey)
-	if err != nil {
-		return ReadyEvents{}, err
-	}
-	w.Characters = chars
 	ready := rules.ReadyEvents(activeSwipe(last).State, w, game.Settings)
 	if len(ready) == 0 {
 		return ReadyEvents{}, nil

@@ -285,10 +285,7 @@ func applyMatchingTriggers(
 	currentMessage ident.MessageID,
 	keptHistoryFloor ident.MessageID,
 ) *story.EventRecord {
-	previouslyHeld := make(map[world.LoadedEntryKey]bool, len(state.HeldByRepeatingTriggers))
-	for _, k := range state.HeldByRepeatingTriggers {
-		previouslyHeld[k] = true
-	}
+	previouslyHeld := heldKeySet(state.HeldByRepeatingTriggers)
 	newHeld := map[world.LoadedEntryKey]bool{}
 	var firedEvent *story.EventRecord
 
@@ -315,47 +312,54 @@ func applyMatchingTriggers(
 		}
 	}
 
-	if len(newHeld) == 0 {
-		state.HeldByRepeatingTriggers = nil
-	} else {
-		held := make([]world.LoadedEntryKey, 0, len(newHeld))
-		for k := range newHeld {
-			held = append(held, k)
-		}
-		slices.SortFunc(held, world.LoadedEntryKey.Compare)
-		state.HeldByRepeatingTriggers = held
-	}
+	setHeldByRepeatingTriggers(state, newHeld)
 	return firedEvent
 }
 
-// ApplyManualEventLoads records entries loaded by a manual event onto state while keeping any
-// entries already held by repeating Triggers.
-func ApplyManualEventLoads(
+// ApplyEventLoads records entries loaded by an event onto state while keeping any entries already
+// held by repeating Triggers. It reports whether state changed.
+func ApplyEventLoads(
 	state *story.SwipeState,
 	tr world.Trigger,
 	w world.World,
 	currentMessage ident.MessageID,
 	keptHistoryFloor ident.MessageID,
-) {
+) bool {
 	entries := resolvedTriggerLoads(tr, w)
 	if len(entries) == 0 {
-		return
+		return false
 	}
-	previouslyHeld := make(map[world.LoadedEntryKey]bool, len(state.HeldByRepeatingTriggers))
-	newHeld := make(map[world.LoadedEntryKey]bool, len(state.HeldByRepeatingTriggers)+len(entries))
-	for _, k := range state.HeldByRepeatingTriggers {
-		previouslyHeld[k] = true
-		newHeld[k] = true
+	previouslyHeld := heldKeySet(state.HeldByRepeatingTriggers)
+	newHeld := heldKeySet(state.HeldByRepeatingTriggers)
+	changed := recordTriggerLoads(state, entries, tr.Repeat, previouslyHeld, newHeld, currentMessage, keptHistoryFloor)
+	if tr.Repeat && setHeldByRepeatingTriggers(state, newHeld) {
+		changed = true
 	}
-	recordTriggerLoads(state, entries, tr.Repeat, previouslyHeld, newHeld, currentMessage, keptHistoryFloor)
-	if tr.Repeat && len(newHeld) > 0 {
-		held := make([]world.LoadedEntryKey, 0, len(newHeld))
-		for k := range newHeld {
-			held = append(held, k)
-		}
-		slices.SortFunc(held, world.LoadedEntryKey.Compare)
-		state.HeldByRepeatingTriggers = held
+	return changed
+}
+
+func heldKeySet(held []world.LoadedEntryKey) map[world.LoadedEntryKey]bool {
+	set := make(map[world.LoadedEntryKey]bool, len(held))
+	for _, k := range held {
+		set[k] = true
 	}
+	return set
+}
+
+func setHeldByRepeatingTriggers(state *story.SwipeState, newHeld map[world.LoadedEntryKey]bool) bool {
+	if len(newHeld) == 0 {
+		changed := len(state.HeldByRepeatingTriggers) > 0
+		state.HeldByRepeatingTriggers = nil
+		return changed
+	}
+	held := make([]world.LoadedEntryKey, 0, len(newHeld))
+	for k := range newHeld {
+		held = append(held, k)
+	}
+	slices.SortFunc(held, world.LoadedEntryKey.Compare)
+	changed := !slices.Equal(state.HeldByRepeatingTriggers, held)
+	state.HeldByRepeatingTriggers = held
+	return changed
 }
 
 func resolvedTriggerLoads(tr world.Trigger, w world.World) []world.LoadedEntryKey {
@@ -388,15 +392,18 @@ func recordTriggerLoads(
 	newHeld map[world.LoadedEntryKey]bool,
 	currentMessage ident.MessageID,
 	keptHistoryFloor ident.MessageID,
-) {
+) bool {
+	changed := false
 	for _, key := range entries {
 		at, exists := state.LoadedEntries.Get(key)
 		shouldReanchor := !exists || (at < keptHistoryFloor && (!repeat || !previouslyHeld[key]))
 		if shouldReanchor {
 			state.LoadedEntries.SetAnchor(key, currentMessage)
+			changed = true
 		}
 		if repeat {
 			newHeld[key] = true
 		}
 	}
+	return changed
 }

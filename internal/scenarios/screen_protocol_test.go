@@ -273,7 +273,7 @@ func TestBusyRefusalAnswers409WithWaitLineAndWritesNothing(t *testing.T) {
 		{"/autoplay", url.Values{"cycles": {"2"}}, "the Autoplay run did not start"},
 		{"/swipe/new", url.Values{"message": {"999999"}}, "the Retry was not started"},
 		{"/retrigger", url.Values{"message": {"999999"}}, "the Retrigger was not started"},
-		{"/events/trigger", url.Values{"message": {"999999"}, "trigger": {"missing"}}, "the event was not started"},
+		{"/events/trigger", url.Values{"message": {"1"}, "trigger": {"missing"}}, "the event was not started"},
 		{"/history/999999", url.Values{"text": {"edited"}}, "the edit was not saved"},
 		{"/history/delete", url.Values{"message": {"999999"}}, "the Message was not deleted"},
 		{"/message/1/swipe/99", nil, "the swipe was not switched"},

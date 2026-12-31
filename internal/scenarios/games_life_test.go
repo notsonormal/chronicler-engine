@@ -1397,9 +1397,6 @@ func TestGameSettingsFormSavesNudgesAndEventsDefaultsAndRejectsUnknown(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g.Settings.Nudges != story.NudgesNormal || g.Settings.Events != story.EventsNormal {
-		t.Fatalf("new Game Nudges/Events = (%q, %q), want (normal, normal)", g.Settings.Nudges, g.Settings.Events)
-	}
 	formHTML := openSettingsForm(t, a, id)
 	if got := selected(t, formHTML, "nudges").Value; got != "normal" {
 		t.Errorf("default nudges selected = %q, want normal", got)
@@ -1442,11 +1439,11 @@ func TestGameSettingsFormSavesNudgesAndEventsDefaultsAndRejectsUnknown(t *testin
 			t.Errorf("invalid %s body = %s", field, body)
 		}
 	}
-	after, err := a.Store.Game(context.Background(), id)
-	if err != nil {
-		t.Fatal(err)
+	formHTML = openSettingsForm(t, a, id)
+	if got := selected(t, formHTML, "nudges").Value; got != "instant" {
+		t.Errorf("after rejected save nudges = %q, want instant", got)
 	}
-	if after.Settings.Nudges != story.NudgesInstant || after.Settings.Events != story.EventsInstant {
-		t.Fatalf("rejected save mutated settings: %+v", after.Settings)
+	if got := selected(t, formHTML, "events").Value; got != "instant" {
+		t.Errorf("after rejected save events = %q, want instant", got)
 	}
 }

@@ -381,3 +381,59 @@ func TestEventsSettingModesAndReadyEventsAndLoadOnlyTriggersUnaffected(t *testin
 		}
 	}
 }
+
+func TestApplyEventLoadsReportsChangesAndReanchorsAcrossCutFloor(t *testing.T) {
+	t.Parallel()
+	w := triggerWorld([]world.Trigger{
+		{
+			Key:       "ev_once",
+			Loads:     world.TriggerLoads{Lore: []ident.LoreKey{"secret"}},
+			Narration: &world.TriggerNarration{Name: "Once", Direction: "Reveal."},
+		},
+		{
+			Key:       "ev_repeat",
+			Repeat:    true,
+			Loads:     world.TriggerLoads{Lore: []ident.LoreKey{"secret"}},
+			Narration: &world.TriggerNarration{Name: "Repeat", Direction: "Echo."},
+		},
+	})
+	st := story.StartingState(&world.Scenario{StartingRoomID: "dungeon"}, w, "dungeon")
+
+	// New entry is added and reports changed=true.
+	if !rules.ApplyEventLoads(&st, w.Triggers[0], w, 2, 0) {
+		t.Fatal("ApplyEventLoads(new) = false, want true")
+	}
+	if got := st.LoadedEntries.Lore["secret"]; got != 2 {
+		t.Fatalf("secret anchor = %d, want 2", got)
+	}
+
+	// Already anchored at or above cut floor reports changed=false.
+	if rules.ApplyEventLoads(&st, w.Triggers[0], w, 5, 2) {
+		t.Fatal("ApplyEventLoads(at floor) = true, want false")
+	}
+
+	// Pre-cut entry (< keptHistoryFloor) re-anchors in place and reports changed=true.
+	if !rules.ApplyEventLoads(&st, w.Triggers[0], w, 10, 5) {
+		t.Fatal("ApplyEventLoads(pre-cut) = false, want true")
+	}
+	if got := st.LoadedEntries.Lore["secret"]; got != 10 {
+		t.Fatalf("re-anchored secret = %d, want 10", got)
+	}
+
+	// Repeating trigger adds to HeldByRepeatingTriggers even when anchor is already above floor.
+	if !rules.ApplyEventLoads(&st, w.Triggers[1], w, 11, 5) {
+		t.Fatal("ApplyEventLoads(repeat new held) = false, want true")
+	}
+	wantHeld := []world.LoadedEntryKey{world.LoreEntryKey("secret")}
+	if !slices.Equal(st.HeldByRepeatingTriggers, wantHeld) {
+		t.Fatalf("HeldByRepeatingTriggers = %+v, want %+v", st.HeldByRepeatingTriggers, wantHeld)
+	}
+
+	// Entry already held by repeating trigger stays anchored before cut floor and reports changed=false.
+	if rules.ApplyEventLoads(&st, w.Triggers[1], w, 20, 15) {
+		t.Fatal("ApplyEventLoads(already held) = true, want false")
+	}
+	if got := st.LoadedEntries.Lore["secret"]; got != 10 {
+		t.Fatalf("held secret anchor moved to %d, want 10", got)
+	}
+}

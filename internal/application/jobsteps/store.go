@@ -445,14 +445,14 @@ func (s *storeAdapter) ReadyEvent(ctx context.Context, id jobspec.GameID, messag
 	if err != nil {
 		return nil, &jobspec.ReadError{Record: jobspec.RecordPersona, Err: err}
 	}
-	msgs, err := s.b.store.Story(ctx, id)
+	win, err := s.b.store.StoryWindow(ctx, id, ports.StoryWindowQuery{Limit: 1})
 	if err != nil {
 		return nil, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
 	}
-	if len(msgs) == 0 || msgs[len(msgs)-1].ID != message {
+	if len(win.Messages) == 0 || win.Messages[len(win.Messages)-1].ID != message {
 		return nil, &jobspec.InvalidError{Why: "That event is not ready."}
 	}
-	state, ok := activeSwipeState(msgs[len(msgs)-1])
+	state, ok := activeSwipeState(win.Messages[len(win.Messages)-1])
 	if !ok {
 		return nil, &jobspec.ReadError{Record: jobspec.RecordStartState, Err: errors.New("active swipe index out of range")}
 	}
@@ -716,6 +716,7 @@ func reconstructSwipeState(
 	msgID ident.MessageID,
 	sw story.NewSwipe,
 	worldSnap *world.World,
+	keptHistoryFloor ident.MessageID,
 ) story.SwipeState {
 	swState := story.CloneSwipeState(start)
 	swState.EventRecord = nil
@@ -731,7 +732,7 @@ func reconstructSwipeState(
 		rules.MarkEventFired(&swState, sw.EventRecord)
 		if worldSnap != nil && sw.EventRecord != nil {
 			if tr, ok := storyview.TriggerByKey(worldSnap.Triggers, sw.EventRecord.TriggerKey); ok {
-				rules.ApplyManualEventLoads(&swState, tr, *worldSnap, msgID, 0)
+				rules.ApplyEventLoads(&swState, tr, *worldSnap, msgID, keptHistoryFloor)
 			}
 		}
 	case story.MessageOpeningNarration:
@@ -814,7 +815,7 @@ func (t *txAdapter) SaveText(_ context.Context, _ jobspec.GameID, meta jobspec.W
 	return ids, nil
 }
 
-func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, staged []jobspec.MemoryChunk, worldSnap *world.World, text string, llmMessageID *int64) error {
+func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, staged []jobspec.MemoryChunk, worldSnap *world.World, text string, llmMessageID *int64, cf jobspec.CutFloor) error {
 	mid := message
 	msgs, err := t.gtx.Story()
 	if err != nil {
@@ -840,7 +841,7 @@ func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspe
 		sw.StartPremise = active.StartPremise
 	case story.MessageTypedInput:
 	}
-	sw.State = reconstructSwipeState(start, msgs, last.Kind, mid, sw, worldSnap)
+	sw.State = reconstructSwipeState(start, msgs, last.Kind, mid, sw, worldSnap, resolveCutFloor(cf, mid))
 	newIdx, err := t.gtx.AddSwipe(mid, sw)
 	if err != nil {
 		return err
@@ -848,7 +849,7 @@ func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspe
 	return t.saveStagedMemory(mid, newIdx, staged)
 }
 
-func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap *world.World, fired *jobspec.Fired, text string, llmMessageID *int64) error {
+func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap *world.World, fired *jobspec.Fired, text string, llmMessageID *int64, cf jobspec.CutFloor) error {
 	state, err := t.lastState()
 	if err != nil {
 		return err
@@ -878,14 +879,9 @@ func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap *wor
 	if worldSnap != nil {
 		w := *worldSnap
 		changed := false
-		if fired != nil && fired.Manual && evRecord != nil {
+		if evRecord != nil {
 			if tr, ok := storyview.TriggerByKey(w.Triggers, evRecord.TriggerKey); ok {
-				beforeLoaded := len(swState.LoadedEntries.Characters) + len(swState.LoadedEntries.Lore)
-				beforeHeld := len(swState.HeldByRepeatingTriggers)
-				rules.ApplyManualEventLoads(&swState, tr, w, eid, 0)
-				if len(swState.LoadedEntries.Characters)+len(swState.LoadedEntries.Lore) != beforeLoaded || len(swState.HeldByRepeatingTriggers) != beforeHeld {
-					changed = true
-				}
+				changed = rules.ApplyEventLoads(&swState, tr, w, eid, resolveCutFloor(cf, eid))
 			}
 		}
 		baseCount := len(swState.LoadedEntries.Characters) + len(swState.LoadedEntries.Lore)
@@ -1017,7 +1013,7 @@ func (t *txAdapter) DraftUse(_ context.Context, _ jobspec.GameID, message jobspe
 			EventRecord:          sw.EventRecord,
 			GuideDirection:       sw.GuideDirection,
 			ImpersonateDirection: sw.ImpersonateDirection,
-		}, worldSnap)
+		}, worldSnap, 0)
 		return t.gtx.SaveSwipeState(mid, swState)
 	}
 	return nil

@@ -250,7 +250,7 @@ When the client sends POST /events/trigger for the second ready Event right afte
 Then the response status is "200 OK"
 And when the Job ends, the story log holds the second event Narration and GET /screen?parts=ready-events renders empty
 When the player switches Events back to "normal"
-Then GET /screen?parts=ready-events renders empty even when an Event matches in Manual mode
+Then GET /screen?parts=ready-events renders empty even when an Event is ready for Manual mode
 ```
 
 #### Scenario 18: POST /events/trigger disables while busy and refuses stale, unready, missing, or typed-Input requests

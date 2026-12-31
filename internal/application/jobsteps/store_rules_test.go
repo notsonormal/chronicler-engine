@@ -675,7 +675,7 @@ func TestAddSwipeClearsEventRecordAndMarksOneShotTriggerFired(t *testing.T) {
 	}
 
 	err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.AddSwipe(ctx, env.gameID, eventID, nil, nil, "Retried event.", nil)
+		return tx.AddSwipe(ctx, env.gameID, eventID, nil, nil, "Retried event.", nil, jobspec.CutFloor{NoCut: true})
 	})
 	storetest.WantOK(t, "AddSwipe event retry", err)
 	msgs, err := env.store.Story(ctx, env.gid)
@@ -735,7 +735,7 @@ func TestAddSwipeAnchorsDirectionAndTextLore(t *testing.T) {
 				t.Fatal(err)
 			}
 			err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-				return tx.AddSwipe(ctx, env.gameID, guidedID, nil, &w, "Quiet retry.", nil)
+				return tx.AddSwipe(ctx, env.gameID, guidedID, nil, &w, "Quiet retry.", nil, jobspec.CutFloor{NoCut: true})
 			})
 			storetest.WantOK(t, "AddSwipe direction retry", err)
 			st := activeState(t, env)
@@ -754,7 +754,7 @@ func TestAddSwipeAnchorsDirectionAndTextLore(t *testing.T) {
 			Swipe: story.NewSwipe{Text: "Earlier scene.", State: activeState(t, env)},
 		})
 		err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-			return tx.AddSwipe(ctx, env.gameID, mid, nil, &w, "A faint bell rings.", nil)
+			return tx.AddSwipe(ctx, env.gameID, mid, nil, &w, "A faint bell rings.", nil, jobspec.CutFloor{NoCut: true})
 		})
 		storetest.WantOK(t, "AddSwipe text lore", err)
 		st := activeState(t, env)
@@ -776,7 +776,7 @@ func TestAddSwipeSavesStagedCardChanges(t *testing.T) {
 		}},
 	}}
 	err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.AddSwipe(ctx, env.gameID, env.msgID, staged, nil, "Retry with staged changes.", nil)
+		return tx.AddSwipe(ctx, env.gameID, env.msgID, staged, nil, "Retry with staged changes.", nil, jobspec.CutFloor{NoCut: true})
 	})
 	storetest.WantOK(t, "AddSwipe staged card changes", err)
 	changes, err := env.store.CardChanges(ctx, env.gid)
@@ -802,7 +802,7 @@ func TestAddEventClearsStateAndRecordsItsLore(t *testing.T) {
 	later := storetest.BaseTime().Add(2 * time.Hour)
 	lateSteps := newSteps(env, env.store, storetest.NewClock(later), nil)
 	err := lateSteps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.AddEvent(ctx, env.gameID, &w, nil, "A faint bell rings.", nil)
+		return tx.AddEvent(ctx, env.gameID, &w, nil, "A faint bell rings.", nil, jobspec.CutFloor{NoCut: true})
 	})
 	storetest.WantOK(t, "AddEvent", err)
 	msgs, err := env.store.Story(ctx, env.gid)
@@ -886,7 +886,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-					return tx.AddSwipe(ctx, env.gameID, env.msgID, nil, nil, "Retry.", nil)
+					return tx.AddSwipe(ctx, env.gameID, env.msgID, nil, nil, "Retry.", nil, jobspec.CutFloor{NoCut: true})
 				})
 			},
 		},
@@ -896,7 +896,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 				ctx := t.Context()
 				staged := []jobspec.MemoryChunk{{Entries: []story.NewMemoryEntry{entry(env.msgID)}}}
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-					return tx.AddSwipe(ctx, env.gameID, env.msgID, staged, nil, "Retry.", nil)
+					return tx.AddSwipe(ctx, env.gameID, env.msgID, staged, nil, "Retry.", nil, jobspec.CutFloor{NoCut: true})
 				})
 			},
 		},
@@ -906,7 +906,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 				ctx := t.Context()
 				staged := []jobspec.MemoryChunk{{CardChanges: []story.NewCardChange{cardChange(env.msgID)}}}
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-					return tx.AddSwipe(ctx, env.gameID, env.msgID, staged, nil, "Retry.", nil)
+					return tx.AddSwipe(ctx, env.gameID, env.msgID, staged, nil, "Retry.", nil, jobspec.CutFloor{NoCut: true})
 				})
 			},
 		},
@@ -916,7 +916,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 				ctx := t.Context()
 				w := alphaWorld(t, env)
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-					return tx.AddEvent(ctx, env.gameID, &w, nil, "A faint bell rings.", nil)
+					return tx.AddEvent(ctx, env.gameID, &w, nil, "A faint bell rings.", nil, jobspec.CutFloor{NoCut: true})
 				})
 			},
 		},
@@ -1198,7 +1198,7 @@ func TestDraftUseClearsStateAndRecordsLoreAndTrigger(t *testing.T) {
 		openID := msgs[0].ID
 
 		storetest.WantOK(t, "AddSwipe opening", env.jstore.Update(ctx, gid, func(tx jobspec.Tx) error {
-			return tx.AddSwipe(ctx, gid, openID, nil, &w, "Retried opening.", nil)
+			return tx.AddSwipe(ctx, gid, openID, nil, &w, "Retried opening.", nil, jobspec.CutFloor{NoCut: true})
 		}))
 		msgs, err = env.store.Story(ctx, gid)
 		storetest.WantOK(t, "Story after AddSwipe", err)

@@ -387,6 +387,41 @@ func TestHistoryCutReanchorsTriggeredAndObjectiveEntriesAndClearsCutFloors(t *te
 			t.Fatalf("status after disabled quantifier = %+v, want idle", st)
 		}
 	})
+
+	t.Run("reanchors_pre_cut_entry_on_manual_event", func(t *testing.T) {
+		t.Parallel()
+		ctx := t.Context()
+		manualTriggers := []world.Trigger{{
+			Key:       "manual_bell",
+			RoomID:    "yard",
+			Loads:     world.TriggerLoads{Lore: []ident.LoreKey{"bell_lore"}},
+			Narration: &world.TriggerNarration{Name: "Manual Bell", Direction: "Sound the distant chime."},
+		}}
+		rig := newTriggerRig(t, manualTriggers, cutOpts(true))
+		updateGamePace(t, rig, story.NudgesNormal, story.EventsManual)
+		openID := seedCutHistory(t, ctx, rig)
+		msgs, err := rig.store.Story(ctx, rig.game)
+		storetest.WantOK(t, "Story before manual event", err)
+		lastID := msgs[len(msgs)-1].ID
+
+		rig.model.Queue("narration", mock.Reply{Text: "A soft echo drifts across the yard."}).
+			Queue("quantifier", mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`})
+		if rep := rig.engine.TriggerEvent(ctx, rig.ref(), lastID, "manual_bell"); rep.Refusal != nil {
+			t.Fatalf("TriggerEvent refused: %+v", rep.Refusal)
+		}
+		rig.done()
+
+		msgs, err = rig.store.Story(ctx, rig.game)
+		storetest.WantOK(t, "Story after manual event", err)
+		evMsg := msgs[len(msgs)-1]
+		if evMsg.Kind != story.MessageEventNarration {
+			t.Fatalf("last kind = %v, want event narration", evMsg.Kind)
+		}
+		st := evMsg.Swipes[evMsg.ActiveSwipeIndex].State
+		if got, ok := st.LoadedEntries.Get(world.LoreEntryKey("bell_lore")); !ok || got != evMsg.ID || got <= openID {
+			t.Fatalf("manual event pre-cut bell_lore anchor = (%v, %v), want %d (> %d)", got, ok, evMsg.ID, openID)
+		}
+	})
 }
 
 func TestEventNarrationIncludesKeyedTriggerCharacterAfterHistoryAndUsesGameVars(t *testing.T) {

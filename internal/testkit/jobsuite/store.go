@@ -547,7 +547,7 @@ func (t *tx) SaveText(ctx context.Context, id jobspec.GameID, _ jobspec.WriteMet
 	return ids, nil
 }
 
-func (t *tx) AddSwipe(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, _ []jobspec.MemoryChunk, _ *world.World, text string, _ *int64) error {
+func (t *tx) AddSwipe(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, _ []jobspec.MemoryChunk, _ *world.World, text string, _ *int64, _ jobspec.CutFloor) error {
 	g, err := t.write(ctx, id, OpAddSwipe)
 	if err != nil {
 		return err
@@ -565,7 +565,7 @@ func (t *tx) AddSwipe(ctx context.Context, id jobspec.GameID, message jobspec.Me
 	return nil
 }
 
-func (t *tx) AddEvent(ctx context.Context, id jobspec.GameID, _ *world.World, _ *jobspec.Fired, text string, _ *int64) error {
+func (t *tx) AddEvent(ctx context.Context, id jobspec.GameID, _ *world.World, _ *jobspec.Fired, text string, _ *int64, _ jobspec.CutFloor) error {
 	g, err := t.write(ctx, id, OpAddEvent)
 	if err != nil {
 		return err
