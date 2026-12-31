@@ -74,7 +74,7 @@ func TestLoadShippedLoadsAllSections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(shipped.Worlds) != 3 || len(shipped.Characters) != 25 || len(shipped.Personas) != 4 || len(shipped.Presets) != 10 {
+	if len(shipped.Worlds) != 3 || len(shipped.Characters) != 21 || len(shipped.Personas) != 4 || len(shipped.Presets) != 10 {
 		t.Fatalf("worlds=%d chars=%d personas=%d presets=%d",
 			len(shipped.Worlds), len(shipped.Characters), len(shipped.Personas), len(shipped.Presets))
 	}
