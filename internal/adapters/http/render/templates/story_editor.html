@@ -1,5 +1,5 @@
 {{define "story-goal"}}<button type="button" class="story-goal{{if .Selected}} is-selected{{end}}" id="story-goal-{{.Key}}" data-worlds-sel="{{.Selection}}" data-find="{{.FindText}}"{{if .Selected}} aria-current="true"{{end}}><b>{{.Name}}</b>{{if .Facts}}<span>{{.Facts}}</span>{{end}}{{if .Unfinished}}<span class="story-unfinished">{{.Unfinished}}</span>{{end}}</button>{{end}}
-{{define "story-steps"}}{{range .}}{{if .Heading}}<p class="story-step-heading">{{.Heading}}</p>{{end}}{{if .Goal}}{{template "story-goal" .Goal}}{{end}}{{if .Branches}}<div class="story-fork">{{range .Branches}}<div class="story-branch{{if .Long}} story-branch-long{{end}}">{{template "story-steps" .Steps}}</div>{{end}}</div>{{end}}{{end}}{{end}}
+{{define "story-steps"}}{{range .}}{{if .Heading}}<p class="story-step-heading">{{.Heading}}</p>{{end}}{{if .Objective}}{{template "story-goal" .Objective}}{{end}}{{if .Branches}}<div class="story-fork">{{range .Branches}}<div class="story-branch{{if .Long}} story-branch-long{{end}}">{{template "story-steps" .Steps}}</div>{{end}}</div>{{end}}{{end}}{{end}}
 {{define "story-sync"}}hx-sync="closest .story-editor:queue all" hx-swap="none"{{end}}
 {{define "story-editor"}}
 <div class="story-editor{{if not .Lines}} is-empty{{end}}" id="story-editor-{{.WorldKey}}">
@@ -59,7 +59,7 @@
 {{if .EndsByStory}}<form class="form-group" id="story-done-{{.Key}}" hx-post="{{.SaveURL}}" hx-trigger="change, submit" {{template "story-sync"}} data-saved-flag="story-saved" data-keeps-typing>
 <label for="story-field-done-{{.Key}}">What has happened by then</label>
 <textarea id="story-field-done-{{.Key}}" name="done_when" rows="3" placeholder="For example: Cassie is out of the building.">{{.DoneWhen}}</textarea>
-{{if .DoneWhen}}<span class="form-field-hint">A model reads the story after each turn and judges this.</span>{{else}}<span class="form-field-hint story-unfinished">Nothing ends this Objective yet, so whatever waits for it never opens.</span>{{end}}
+{{if .DoneWhen}}<span class="form-field-hint">A model reads the story after each Narration and judges this.</span>{{else}}<span class="form-field-hint story-unfinished">Nothing ends this Objective yet, so whatever waits for it never opens.</span>{{end}}
 <div class="inline-error-slot" data-error-slot="story-done" hidden></div>
 </form>{{end}}
 {{if .HasMap}}<form class="form-group" id="story-place-{{.Key}}" hx-post="{{.SaveURL}}" hx-trigger="change" {{template "story-sync"}} data-saved-flag="story-saved" data-autosave>

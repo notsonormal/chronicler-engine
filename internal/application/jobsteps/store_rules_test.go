@@ -526,7 +526,7 @@ func TestSaveQuantifierResultReportsMissingMessageAndBadSwipe(t *testing.T) {
 	ctx := t.Context()
 	env := newBridgeEnv(t, nil)
 	w := alphaWorld(t, env)
-	res := jobspec.QuantifierResult{State: stashedReading{result: rules.QuantifierResult{}, world: w, personaName: "Rowan"}}
+	res := jobspec.QuantifierResult{State: stashedReading{result: rules.QuantifierResult{}, world: w, persona: world.Persona{CardSheet: world.CardSheet{Name: "Rowan"}}}}
 	err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		return tx.SaveQuantifierResult(ctx, env.gameID, jobspec.MessageID(999999), res, nil, jobspec.CutFloor{NoCut: true})
 	})
@@ -589,7 +589,7 @@ func TestSaveQuantifierResultKeepsAnchorsAtTheCutFloor(t *testing.T) {
 		t.Fatal(err)
 	}
 	res := jobspec.QuantifierResult{
-		State: stashedReading{result: rules.QuantifierResult{Present: []ident.CharacterID{}}, world: w, personaName: "Rowan"},
+		State: stashedReading{result: rules.QuantifierResult{Present: []ident.CharacterID{}}, world: w, persona: world.Persona{CardSheet: world.CardSheet{Name: "Rowan"}}},
 	}
 	err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		return tx.SaveQuantifierResult(ctx, env.gameID, lastID, res, nil, jobspec.CutFloor{Message: floorID})
@@ -611,9 +611,9 @@ func TestUpdateDoesNotLogWarningsOfRolledBackSave(t *testing.T) {
 	steps := newSteps(env, env.store, memstore.NewClock(memstore.BaseTime()), logger)
 	res := jobspec.QuantifierResult{
 		State: stashedReading{
-			result:      rules.QuantifierResult{Destination: "Somewhere", NewRoomRegion: rules.AddedRoomRegion{Named: "nowhere"}},
-			world:       w,
-			personaName: "Rowan",
+			result:  rules.QuantifierResult{Destination: "Somewhere", NewRoomRegion: rules.AddedRoomRegion{Named: "nowhere"}},
+			world:   w,
+			persona: world.Persona{CardSheet: world.CardSheet{Name: "Rowan"}},
 		},
 	}
 	err := steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {

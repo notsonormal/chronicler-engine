@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -237,6 +239,7 @@ func (c *catalogStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit
 		if err != nil {
 			return err
 		}
+		beforeMap := w.Map.Clone()
 		images := world.UploadedImageRefs(w)
 		if err := edit(&w); err != nil {
 			return err
@@ -244,11 +247,54 @@ func (c *catalogStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit
 		if w.Key != key {
 			return bad("an edit cannot change the world key")
 		}
+		if len(story.RemovedMapRooms(beforeMap, w.Map)) > 0 {
+			games, err := activeGameRoomsForWorld(ctx, q, key)
+			if err != nil {
+				return err
+			}
+			if err := story.CheckWorldMapEdit(beforeMap, w.Map, games); err != nil {
+				return err
+			}
+		}
 		if err := putWorld(ctx, q, w); err != nil {
 			return err
 		}
 		return gcImages(ctx, q, images)
 	})
+}
+
+func activeGameRoomsForWorld(ctx context.Context, q queryer, key ident.WorldKey) ([]story.ActiveGameRoom, error) {
+	var out []story.ActiveGameRoom
+	err := eachRow(ctx, q, `SELECT g.id, g.display_name, g.name, s.state
+FROM games g
+JOIN messages m ON m.id = (SELECT m2.id FROM messages m2 WHERE m2.game_id = g.id ORDER BY m2.id DESC LIMIT 1)
+JOIN swipes s ON s.message_id = m.id AND s.idx = m.active_swipe_index
+WHERE g.world_key = ?
+ORDER BY g.id ASC`, []any{key}, func(r *sql.Rows) error {
+		var id ident.GameID
+		var displayName, name, rawState string
+		if err := r.Scan(&id, &displayName, &name, &rawState); err != nil {
+			return err
+		}
+		st, err := decodeSwipeState(rawState)
+		if err != nil {
+			return fmt.Errorf("game %d: bad state: %w", id, err)
+		}
+		displayName = strings.TrimSpace(displayName)
+		if displayName == "" {
+			displayName = strings.TrimSpace(name)
+		}
+		out = append(out, story.ActiveGameRoom{
+			GameID:      id,
+			DisplayName: displayName,
+			State:       st,
+		})
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *catalogStore) ImportWorld(ctx context.Context, imp ports.WorldImport) error {

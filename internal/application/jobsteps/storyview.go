@@ -30,6 +30,7 @@ type storyView struct {
 	memory       []story.MemoryEntry
 	cards        []story.CardChange
 	players      []story.PlayerChange
+	event        *prompt.Event
 }
 
 func openingStartPremise(msgs []story.Message) string {
@@ -86,6 +87,7 @@ func (v storyView) narration() prompt.Narration {
 		ObjectiveProgress: v.state.Objectives, Nudges: dueNudgeTexts(v.state, v.world),
 		MemoryEntries: v.memory, CardChanges: v.cards, PlayerChanges: v.players,
 		LoadedEntries: v.state.LoadedEntries, HeldByRepeatingTriggers: v.state.HeldByRepeatingTriggers,
+		Event: v.event,
 	}
 }
 
@@ -193,6 +195,19 @@ func (b *Steps) collectPromptWithLoaded(ctx context.Context, call jobspec.Call, 
 		mem = memoryEntriesBefore(mem, before)
 		cards = cardChangesBefore(cards, before)
 	}
+	var event *prompt.Event
+	if spec.eventDir != "" {
+		var charID ident.CharacterID
+		if spec.eventTrigger != "" {
+			for _, tr := range w.Triggers {
+				if tr.Key == spec.eventTrigger {
+					charID = tr.CharacterID
+					break
+				}
+			}
+		}
+		event = &prompt.Event{Direction: spec.eventDir, CharacterID: charID}
+	}
 	stagedEntries, stagedChanges, _ := flattenStagedMemory(call.StagedMemory)
 	rows := story.Rows(msgs)
 	narration := storyView{
@@ -202,6 +217,7 @@ func (b *Steps) collectPromptWithLoaded(ctx context.Context, call jobspec.Call, 
 		memory:       appendMemoryEntries(mem, stagedEntries),
 		cards:        appendCardChanges(cards, stagedChanges),
 		players:      players,
+		event:        event,
 	}.narration()
 	narration.Action, narration.Guide, narration.Impersonate = spec.action, spec.guide, spec.impersonate
 	narration.LoadedEntries = loadedForCall(call.Kind, spec, w, rows)
@@ -262,7 +278,15 @@ func (b *Steps) NextNarratorPrompt(ctx context.Context, gid ident.GameID, action
 	collected, err := b.collectPromptWithLoaded(ctx, call, g, msgs)
 	if err != nil {
 		fl := failureOfReadError(err)
-		return prompt.NextNarrator{GameID: gid, GameDisplayName: g.DisplayName, Missing: &fl}, nil
+		fallback, insp, rows := b.fallbackNarrationForMissing(ctx, g, msgs)
+		return prompt.NextNarrator{
+			GameID:          gid,
+			GameDisplayName: g.DisplayName,
+			Narration:       fallback,
+			Inspection:      insp,
+			SavedRows:       rows,
+			Missing:         &fl,
+		}, nil
 	}
 	reserved, _ := collected.reserve(call)
 	insp := prompt.InspectWithCut(collected.narration, prompt.BudgetOf(collected.conn), reserved)
@@ -276,6 +300,41 @@ func (b *Steps) NextNarratorPrompt(ctx context.Context, gid ident.GameID, action
 		UsedStandIn:      usedStandIn,
 		StandInMessageID: standInMsgID,
 	}, nil
+}
+
+func (b *Steps) fallbackNarrationForMissing(ctx context.Context, g story.Game, msgs []story.Message) (prompt.Narration, prompt.Inspection, []story.Row) {
+	w, err := loadWorld(ctx, b.store, g.WorldKey)
+	if err != nil {
+		return prompt.Narration{}, prompt.Inspection{}, nil
+	}
+	persona, err := loadPersona(ctx, b.store, g.PersonaKey)
+	if err != nil {
+		return prompt.Narration{}, prompt.Inspection{}, nil
+	}
+	cards, err := b.store.CardChanges(ctx, g.ID)
+	if err != nil && !errors.Is(err, errtext.ErrNotFound) {
+		return prompt.Narration{}, prompt.Inspection{}, nil
+	}
+	players, err := b.store.PlayerChanges(ctx, g.ID)
+	if err != nil && !errors.Is(err, errtext.ErrNotFound) {
+		return prompt.Narration{}, prompt.Inspection{}, nil
+	}
+	overlaid := overlayCards(w.Characters, persona, cards, players, nil)
+	snap := settingsSnapshotOf(g)
+	vars := preset.VarsFor(overlaid.Persona, world.Perspective(snap.Perspective), world.Tense(snap.Tense))
+	vars.StoryFrame = w.StoryFrame
+	vars.WritingStyle = w.WritingStyle
+	return prompt.Narration{
+		World:         w,
+		Persona:       persona,
+		Perspective:   snap.Perspective,
+		Tense:         snap.Tense,
+		CardChanges:   cards,
+		PlayerChanges: players,
+	}, prompt.Inspection{
+		Overlaid: overlaid,
+		Vars:     vars,
+	}, story.Rows(msgs)
 }
 
 func (p callPrompt) reserve(call jobspec.Call) (prompt.ReservedCut, jobspec.CutFloor) {
@@ -312,7 +371,6 @@ func combineOpeningAndTail(opening *story.Message, tail []story.Message, hasEarl
 	return append(msgs, tail...)
 }
 
-// Returns nil (no error) when the whole story fits or planning fails (missing preset, Connection, or Room).
 func (b *Steps) HistoryStartMessageID(ctx context.Context, gid ident.GameID) (*ident.MessageID, error) {
 	g, err := b.store.Game(ctx, gid)
 	if errors.Is(err, errtext.ErrNotFound) {

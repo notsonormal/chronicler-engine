@@ -275,6 +275,14 @@ func TestWorldCreateAndUpdateErrorsUseDomainSentinels(t *testing.T) {
 	if err := worlds.Create(ctx, world.WorldMeta{Key: ""}); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("empty key err = %v", err)
 	}
+	for _, badKey := range []ident.WorldKey{
+		"bad/key", "bad?key", "bad#key", "bad%key", "bad key", "BadKey", "1abc", "bad-key",
+		ident.WorldKey(strings.Repeat("a", world.MaxCardKeyLen+1)),
+	} {
+		if err := worlds.Create(ctx, world.WorldMeta{Key: badKey, Name: "Bad"}); !errors.Is(err, errtext.ErrInvalidInput) {
+			t.Fatalf("unsafe key %q err = %v, want ErrInvalidInput", badKey, err)
+		}
+	}
 	if err := worlds.Update(ctx, "missing", world.WorldMeta{Name: "X"}); !errors.Is(err, errtext.ErrNotFound) || !strings.Contains(err.Error(), "missing") {
 		t.Fatalf("update missing err = %v", err)
 	}
@@ -284,6 +292,9 @@ func TestWorldCreateAndUpdateErrorsUseDomainSentinels(t *testing.T) {
 	details, err := worlds.ListDetails(ctx)
 	if err != nil || len(details) != 2 {
 		t.Fatalf("ListDetails = (%d, %v)", len(details), err)
+	}
+	if err := worlds.Create(ctx, world.WorldMeta{Key: "valid_key_1", Name: "Valid"}); err != nil {
+		t.Fatalf("valid key Create err = %v", err)
 	}
 	if string(details[0].World.Key) == "" {
 		t.Fatal("missing world key in details")
@@ -463,5 +474,58 @@ func TestWorldsCreateIsAtomicUnderConcurrency(t *testing.T) {
 	}
 	if want := fmt.Sprintf("World %d", winner); got.Name != want {
 		t.Fatalf("stored Name = %q, want %q", got.Name, want)
+	}
+}
+
+func TestWorldsUpdateGuardsActiveGameRooms(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	sh := baseShipped()
+	sh.Worlds[0].Map.Regions[0].Rooms = append(sh.Worlds[0].Map.Regions[0].Rooms, world.Room{ID: "tower", Name: "Watchtower"})
+	store := openTestStore(t, sh)
+	worlds := catalogue.NewWorlds(store)
+
+	gid, err := store.CreateGame(ctx, story.NewGame{
+		WorldKey: "keep", PersonaKey: "knight", Name: "g-gate", DisplayName: "Gate Watch",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	meta := sh.Worlds[0].WorldMeta.Clone()
+	meta.Map.Regions[0].Rooms = []world.Room{{ID: "tower", Name: "Watchtower"}}
+	err = worlds.Update(ctx, "keep", meta)
+	if !errors.Is(err, errtext.ErrInUse) || !strings.Contains(err.Error(), "Gate Watch") || !strings.Contains(err.Error(), "gate") {
+		t.Fatalf("Update removing active room err = %v", err)
+	}
+	if worlds.CanUndo("keep") {
+		t.Fatal("refused Update polluted Undo history")
+	}
+
+	meta.Map.Regions[0].Rooms = []world.Room{{ID: "gate", Name: "Gate"}}
+	if err := worlds.Update(ctx, "keep", meta); err != nil {
+		t.Fatalf("Update keeping active room err = %v", err)
+	}
+
+	if err := store.Update(ctx, gid, func(tx ports.GameTx) error {
+		_, e := tx.SaveText(story.NewMessage{
+			Kind: story.MessageNarration,
+			Swipe: story.NewSwipe{
+				Text: "Went to the shed.",
+				State: story.SwipeState{
+					CurrentRoomID: "added_shed",
+					AddedRooms: map[ident.RoomID]story.AddedRoom{
+						"added_shed": {ID: "added_shed", Name: "Old Shed"},
+					},
+				},
+			},
+		})
+		return e
+	}); err != nil {
+		t.Fatal(err)
+	}
+	meta.Map.Regions[0].Rooms = []world.Room{{ID: "cellar", Name: "Cellar"}}
+	if err := worlds.Update(ctx, "keep", meta); err != nil {
+		t.Fatalf("Update with Game in added Room err = %v", err)
 	}
 }

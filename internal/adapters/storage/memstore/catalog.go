@@ -15,6 +15,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -123,12 +124,18 @@ func (s *memStore) UpdateWorld(_ context.Context, key ident.WorldKey, edit func(
 		if err != nil {
 			return false, err
 		}
+		beforeMap := w.Map.Clone()
 		images := world.UploadedImageRefs(w)
 		if err := edit(&w); err != nil {
 			return false, err
 		}
 		if w.Key != key {
 			return false, bad("an edit cannot change the world key")
+		}
+		if len(story.RemovedMapRooms(beforeMap, w.Map)) > 0 {
+			if err := story.CheckWorldMapEdit(beforeMap, w.Map, s.games.ActiveGameRoomsForWorld(key)); err != nil {
+				return false, err
+			}
 		}
 		w.Characters = nil
 		add := w.Bytes()

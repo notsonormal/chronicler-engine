@@ -29,7 +29,7 @@ Every character of an assembled prompt belongs to one `prompt.Part`, headings an
 | 8 | Player Input | `<PlayerInput>`. Omitted when blank or equal to the last kept entry |
 | 9 | Guide | `<Guide>`, on a Guided Generation |
 
-Every card list is in Character id order. A Draft call has `<Rewrite>`, with the current text and the chat, in place of layers 8 and 9. An Options call has an optional `<Direction>` and a closing line in place of them. An Objective check call ends with its `<ObjectiveCheck>` question. Narration, Impersonate, Draft and Options calls carry one fixed sentence on dramatic irony near the end.
+Every card list is in Character id order. An event Narration call has `<Event>`, with the Trigger direction, in place of layers 8 and 9. If the Trigger names a keyed Character who is not yet prompted, the call includes that Character card after history. A Draft call has `<Rewrite>`, with the current text and the chat, in place of layers 8 and 9. An Options call has an optional `<Direction>` and a closing line in place of them. An Objective check call ends with its `<ObjectiveCheck>` question. Narration, event Narration, Impersonate, Draft and Options calls carry one fixed sentence on dramatic irony near the end.
 
 ## Prompt Blocks by Call
 
@@ -83,7 +83,7 @@ Options and Objective check calls cut only Messages that a Memory entry covers, 
 
 ## Sanitization
 
-The server replaces `{{user}}` with the Persona name in the text that the player sends, before it stores it (`games.Service.ExpandUser`). In `<PlayerInput>`, `<Direction>` and a Rewrite `<Request>`, `prompt.SanitizeForPrompt` replaces every remaining `{{...}}` block with `[FILTERED]`. History entries, `<AuthorsNote>` and `<Objective>` are not sanitized. `<AuthorsNote>` and `<Objective>` expand template variables.
+The server replaces `{{user}}` with the Persona name in the text that the player sends, before it stores it (`games.Service.ExpandUser`). In `<PlayerInput>`, `<Direction>` and a Rewrite `<Request>`, `prompt.SanitizeForPrompt` replaces every remaining `{{...}}` block with `[FILTERED]`. History entries, `<AuthorsNote>` and `<Objective>` are not sanitized. `<AuthorsNote>` and `<Objective>` expand template variables. Prompt assembly escapes XML angle brackets in text placed inside XML tags and double quotes in XML attributes, without altering stored story text.
 
 ## Document References
 

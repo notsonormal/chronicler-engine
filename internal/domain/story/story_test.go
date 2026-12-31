@@ -52,7 +52,7 @@ func sampleWorld() world.World {
 
 func TestOpeningHasOneSwipeAtTheStartingRoomWithKnownCharactersMetOnce(t *testing.T) {
 	t.Parallel()
-	swipes, active := story.NewOpening(sampleWorld(), "Leon")
+	swipes, active := story.NewOpening(sampleWorld(), world.Persona{CardSheet: world.CardSheet{Name: "Leon"}}, world.PerspectiveThird, world.TensePast)
 	if len(swipes) != 1 || active != 0 {
 		t.Fatalf("active %d of %+v", active, swipes)
 	}
@@ -76,11 +76,18 @@ func TestOpeningHasOneSwipeAtTheStartingRoomWithKnownCharactersMetOnce(t *testin
 func TestShownWorldDescriptionFillsVariablesAndIsEmptyForBlankText(t *testing.T) {
 	t.Parallel()
 	w := sampleWorld()
-	if got := story.ShownWorldDescription(w, "Leon"); got != "Hello Leon." {
+	leon := world.Persona{CardSheet: world.CardSheet{
+		Name: "Leon", Description: "tall", Personality: "calm", Scenario: "an envoy",
+	}}
+	if got := story.ShownWorldDescription(w, leon, world.PerspectiveThird, world.TensePast); got != "Hello Leon." {
 		t.Fatal(got)
 	}
+	w.Description = "{{user}} ({{persona_description}}, {{persona_personality}}, {{persona_background}}) in {{narrative_perspective}}/{{narrative_tense}}."
+	if got := story.ShownWorldDescription(w, leon, world.PerspectiveSecond, world.TensePresent); got != "Leon (tall, calm, an envoy) in second/present." {
+		t.Fatalf("ShownWorldDescription = %q", got)
+	}
 	w.Description = "  \n"
-	if got := story.ShownWorldDescription(w, "Leon"); got != "" {
+	if got := story.ShownWorldDescription(w, leon, world.PerspectiveThird, world.TensePast); got != "" {
 		t.Fatalf("%q", got)
 	}
 }

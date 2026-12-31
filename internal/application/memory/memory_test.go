@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -214,5 +215,60 @@ func TestTheWriterAsksForNoReasoningWhateverTheConnectionNames(t *testing.T) {
 		if got := store.rows[0].ConnectionName; got != "Scribe" {
 			t.Errorf("effort %q: the call is recorded under %q, want Scribe", effort, got)
 		}
+	}
+}
+
+func TestReadSetsRegisteredExpectedFormatOnParseFailures(t *testing.T) {
+	t.Parallel()
+	in := sampleInput(t)
+	cases := []struct {
+		name       string
+		reply      string
+		wantFormat string
+	}{
+		{
+			name:       "invalid_json_for_memory_entries",
+			reply:      "not json",
+			wantFormat: ports.ParseFormatMemoryEntries,
+		},
+		{
+			name:       "bad_scene_starts",
+			reply:      `{"entries":[{"from":1,"to":2,"time":"D1","place":"Hall","took_part":["Leon"],"others":[],"what_happened":"A."},{"from":5,"to":7,"time":"D1","place":"Hall","took_part":["Leon"],"others":[],"what_happened":"B."}]}`,
+			wantFormat: ports.ParseFormatSceneStarts,
+		},
+		{
+			name:       "bad_card_changes",
+			reply:      `{"entries":[{"from":1,"to":7,"time":"D1","place":"Hall","took_part":["Leon"],"others":[],"what_happened":"A."}],"card_changes":[{"card":"Unknown","field":"scenario","replaces":"x","text":"y","message":7}]}`,
+			wantFormat: ports.ParseFormatCardChanges,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := memory.Read(calls.Answer{Text: tc.reply}, in)
+			var me *ports.ModelError
+			if !errors.As(err, &me) {
+				t.Fatalf("err = %v, want *ports.ModelError", err)
+			}
+			if me.Kind != ports.ErrParse {
+				t.Fatalf("Kind = %v, want ErrParse", me.Kind)
+			}
+			if me.ExpectedFormat != tc.wantFormat {
+				t.Fatalf("ExpectedFormat = %q, want %q", me.ExpectedFormat, tc.wantFormat)
+			}
+			if !ports.IsKnownParseFormat(me.ExpectedFormat) {
+				t.Fatalf("ExpectedFormat %q is not registered in ports.KnownParseFormats()", me.ExpectedFormat)
+			}
+			if strings.Contains(me.Error(), "as :") {
+				t.Fatalf("malformed ModelError string: %q", me.Error())
+			}
+			wantSafe := "Failed to parse LLM response as " + tc.wantFormat
+			if got := calls.SafeError(err); got != wantSafe {
+				t.Fatalf("SafeError = %q, want %q", got, wantSafe)
+			}
+			if got := calls.SafeErrorText("LLM Error: " + me.Error()); got != wantSafe {
+				t.Fatalf("SafeErrorText = %q, want %q", got, wantSafe)
+			}
+		})
 	}
 }

@@ -1,6 +1,3 @@
-// Package rules holds the Game rules: what a Quantifier reading does to the state of a
-// Game, including movement, added Rooms, Characters present, Trigger evaluation,
-// encounter tracking and player Room choices.
 package rules
 
 import (
@@ -20,7 +17,7 @@ type QuantifierResult struct {
 	Destination        string
 	NewRoomDescription string
 	NewRoomRegion      AddedRoomRegion
-	NewRoomJoins       string // empty for a Room that stands on its own
+	NewRoomJoins       string
 	NewRoomDirection   string
 }
 
@@ -30,8 +27,6 @@ type AddedRoomRegion struct {
 	Named   ident.RegionID
 }
 
-// Kind identifies which generation produced the QuantifierResult so Objective counting and
-// completion match the generation rules.
 type Kind int
 
 const (
@@ -41,8 +36,7 @@ const (
 )
 
 type Outcome struct {
-	State story.SwipeState
-	// Fired is nil for event Narrations and when only load-only Triggers matched.
+	State         story.SwipeState
 	Fired         *story.EventRecord
 	UnknownRegion ident.RegionID
 	UnknownJoin   string
@@ -52,11 +46,6 @@ func Keeping(state story.SwipeState) QuantifierResult {
 	return QuantifierResult{Present: slices.Clone(state.CharactersPresent)}
 }
 
-const addedRoomFallbackDescription = "A place you have never seen before."
-
-// checked are the Objectives that the Objective check found done; they end together with those
-// of the event Trigger, before the Triggers read the Objectives. An event Narration moves the
-// player but fires no Trigger; eventTrigger is read for no other kind.
 func Apply(
 	kind Kind,
 	state story.SwipeState,
@@ -64,7 +53,9 @@ func Apply(
 	checked []story.CompletedObjective,
 	eventTrigger ident.TriggerKey,
 	w world.World,
-	personaName string,
+	persona world.Persona,
+	perspective world.Perspective,
+	tense world.Tense,
 	currentMessage ident.MessageID,
 	keptHistoryFloor ident.MessageID,
 ) (Outcome, error) {
@@ -101,7 +92,7 @@ func Apply(
 	var fired *story.EventRecord
 	if !isEvent {
 		matching := evaluateTriggers(state, w, heldBackDoneBy)
-		fired = applyMatchingTriggers(&state, w, personaName, dueOnStart, matching, currentMessage, keptHistoryFloor)
+		fired = applyMatchingTriggers(&state, w, persona, perspective, tense, dueOnStart, matching, currentMessage, keptHistoryFloor)
 		if done := doneByMatched(state, matching, w); len(done) > 0 {
 			advanceObjectives(&state, done, w, currentMessage, keptHistoryFloor)
 		}
@@ -147,9 +138,6 @@ func moveIfNamed(state *story.SwipeState, r QuantifierResult, m world.Map) (unkn
 		id = road.ID
 	default:
 		description := strings.TrimSpace(r.NewRoomDescription)
-		if description == "" {
-			description = addedRoomFallbackDescription
-		}
 		region := currentRegion(*state, m)
 		switch named := r.NewRoomRegion.Named; {
 		case r.NewRoomRegion.Outside:
@@ -211,8 +199,7 @@ var (
 	separator         = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 )
 
-// nameKey is the spelling-independent form of a Room name: the Quantifier writes a Room id
-// or a plain name, and a later Narration can spell the same place another way.
+// Quantifier outputs can name the same Room by id, plain name, or variant spelling across turns.
 func nameKey(name string) string {
 	joined := joinedIntoTheWord.ReplaceAllString(strings.ToLower(name), "")
 	var words []string

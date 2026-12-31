@@ -105,7 +105,7 @@ type GameTx interface {
 	// Promotes Draft to a new active Swipe (copying EventRecord, directions, SwipeState, and story.KeptByDraft records),
 	// marks it used, empties the dock for Narration kinds, and bumps UpdatedAt.
 	UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, error)
-	// Removes reqID and all later requests (Clear chat passes the first); returns ErrNotFound if absent; does not bump UpdatedAt.
+	// Removes reqID and all later requests; returns ErrNotFound if absent; does not bump UpdatedAt.
 	RemoveChatRequest(msgID ident.MessageID, reqID ident.RequestID) error
 
 	SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries []story.NewMemoryEntry) ([]ident.MemoryEntryID, error)
@@ -130,7 +130,8 @@ type Store interface {
 	// UpdateWorld runs edit on the World, without its Characters, and saves the result, in one
 	// atomic transaction. The first edit of a shipped World stores a user copy of the whole World.
 	// An error of edit comes back unchanged and leaves the World as it was. edit must not call the
-	// Store and must not change the key. A deleted shipped World fails with ErrKeyReserved.
+	// Store and must not change the key. A deleted shipped World fails with ErrKeyReserved. An edit
+	// that removes a map Room where an existing Game of the World stands fails with ErrInUse.
 	UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.World) error) error
 	ImportWorld(ctx context.Context, imp WorldImport) error
 	DeleteWorld(ctx context.Context, key ident.WorldKey) error
@@ -270,7 +271,6 @@ func (imp WorldImport) Validate() error {
 	return nil
 }
 
-// Falls back to the newest saved Game when no stored active pointer is set.
 func InitialGame(ctx context.Context, s Store) (ident.GameID, bool, error) {
 	id, ok, err := s.ActiveGame(ctx)
 	if err == nil && ok {

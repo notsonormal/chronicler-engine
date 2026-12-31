@@ -163,7 +163,7 @@
 {{if .TooLarge}}<span class="context-badge context-badge-too-large">Too large</span>{{end}}
 {{if .ChangedSinceCall}}<span class="context-badge context-badge-changed-since-call">{{.ChangedCount}} changed since call</span>{{end}}
 </div>
-<span class="context-slice-total context-tok">~{{.TokensFmt}} est. tokens</span>
+{{if not $.HasMissing}}<span class="context-slice-total context-tok">~{{.TokensFmt}} est. tokens</span>{{end}}
 </div>
 {{if .Items}}
 <div class="context-item-list">
@@ -176,7 +176,7 @@
 {{if .StatusNote}}<span class="context-item-status">{{.StatusNote}}</span>{{end}}
 {{if .ChangedSinceCall}}<span class="context-badge context-badge-changed-since-call">{{.ChangedSinceCallNote}}</span>{{end}}
 </span>
-<span class="context-item-tok context-tok">~{{.TokensFmt}} est. tok</span>
+{{if not $.HasMissing}}<span class="context-item-tok context-tok">~{{.TokensFmt}} est. tok</span>{{end}}
 </summary>
 <div class="context-item-body">
 {{range .Fields}}
@@ -199,7 +199,7 @@
 {{end}}
 </section>
 {{end}}
-{{if not .IsSentMode}}
+{{if and (not .IsSentMode) (not .HasMissing)}}
 <section class="context-slice-panel" data-context-panel="not-in-prompt" aria-label="Not in prompt" hidden data-keep="hidden">
 <div class="context-slice-head">
 <div class="context-slice-title-wrap">
@@ -221,7 +221,7 @@
 <span class="context-item-name">{{.Name}}</span>
 <span class="context-excluded-reason">{{.Reason}}</span>
 </span>
-{{if gt .Tokens 0}}<span class="context-item-tok context-tok">~{{.TokensFmt}} est. tok</span>{{end}}
+{{if gt .Tokens 0}}{{if not $.HasMissing}}<span class="context-item-tok context-tok">~{{.TokensFmt}} est. tok</span>{{end}}{{end}}
 </summary>
 {{if .Fields}}
 <div class="context-item-body">

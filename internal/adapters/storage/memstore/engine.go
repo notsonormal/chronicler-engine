@@ -3,6 +3,7 @@ package memstore
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -13,7 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// Rolled back atomically on failed Update calls.
 type idSeqs struct {
 	Game       ident.GameID
 	Msg        ident.MessageID
@@ -104,6 +104,30 @@ func (e *playEngine) UsesWorld(key ident.WorldKey) bool {
 		}
 	}
 	return false
+}
+
+func (e *playEngine) ActiveGameRoomsForWorld(key ident.WorldKey) []story.ActiveGameRoom {
+	var out []story.ActiveGameRoom
+	for _, g := range e.Games {
+		if g.Game.WorldKey != key || len(g.Messages) == 0 {
+			continue
+		}
+		last := g.Messages[len(g.Messages)-1]
+		if last.ActiveSwipeIndex < 0 || last.ActiveSwipeIndex >= len(last.Swipes) {
+			continue
+		}
+		name := strings.TrimSpace(g.Game.DisplayName)
+		if name == "" {
+			name = strings.TrimSpace(g.Game.Name)
+		}
+		out = append(out, story.ActiveGameRoom{
+			GameID:      g.Game.ID,
+			DisplayName: name,
+			State:       last.Swipes[last.ActiveSwipeIndex].State,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].GameID < out[j].GameID })
+	return out
 }
 
 func (e *playEngine) UsesPersona(key ident.PersonaKey) bool {
@@ -213,7 +237,7 @@ func (e *playEngine) InsertGame(g story.Game, w world.World, per world.Persona, 
 	g.Failure = nil
 
 	mid := e.Seqs.Msg + 1
-	opening, active := story.NewOpening(w, per.Name)
+	opening, active := story.NewOpening(w, per, g.Settings.Perspective, g.Settings.Tense)
 	swipes := make([]story.Swipe, len(opening))
 	for i, sw := range opening {
 		swipes[i] = storedSwipe(i, sw)

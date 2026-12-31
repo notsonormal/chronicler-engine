@@ -15,12 +15,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-const (
-	memoryEntriesFormat = "memory entries"
-	sceneStartsFormat   = "scene starts that are Messages of the call, in story order"
-	cardChangesFormat   = "card changes"
-)
-
 type Input = prompt.StoryMemoryWriterInput
 
 type Write struct {
@@ -52,22 +46,20 @@ type parsedCardChange struct {
 	message  uint64
 }
 
-// Cut-off answers are refused whole. When scenes succeed but card changes fail, ValidEntries
-// and IsCardRefusal are populated for try-2 recovery.
 func Read(answer calls.Answer, in Input) (ReadResult, error) {
 	if answer.StoppedAtLimit {
 		return ReadResult{}, &ports.ModelError{Kind: ports.ErrTooLong, RawResponse: answer.RawResponse}
 	}
 	obj, err := jsonObjectValue(answer.Text)
 	if err != nil {
-		return ReadResult{}, refused(answer, memoryEntriesFormat, err.Error())
+		return ReadResult{}, refused(answer, ports.ParseFormatMemoryEntries, err.Error())
 	}
 	scenes, err := parseScenes(obj)
 	if err != nil {
-		return ReadResult{}, refused(answer, memoryEntriesFormat, err.Error())
+		return ReadResult{}, refused(answer, ports.ParseFormatMemoryEntries, err.Error())
 	}
 	if err := checkStarts(scenes, in.Leaving); err != nil {
-		return ReadResult{}, refused(answer, sceneStartsFormat, err.Error())
+		return ReadResult{}, refused(answer, ports.ParseFormatSceneStarts, err.Error())
 	}
 	entries := withRanges(scenes, in.Leaving)
 	cardChanges, err := readCardChanges(obj, in, entries)
@@ -75,7 +67,7 @@ func Read(answer calls.Answer, in Input) (ReadResult, error) {
 		return ReadResult{
 			ValidEntries:  entries,
 			IsCardRefusal: true,
-		}, refused(answer, cardChangesFormat, err.Error())
+		}, refused(answer, ports.ParseFormatCardChanges, err.Error())
 	}
 	return ReadResult{
 		Write: Write{
@@ -88,9 +80,10 @@ func Read(answer calls.Answer, in Input) (ReadResult, error) {
 
 func refused(answer calls.Answer, format, reason string) error {
 	return &ports.ModelError{
-		Kind:        ports.ErrParse,
-		Detail:      "expected " + format + ": " + reason,
-		RawResponse: answer.RawResponse,
+		Kind:           ports.ErrParse,
+		ExpectedFormat: format,
+		Detail:         reason,
+		RawResponse:    answer.RawResponse,
 	}
 }
 

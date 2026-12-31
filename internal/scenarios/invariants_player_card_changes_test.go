@@ -567,6 +567,7 @@ func TestPlayerCardChangeRetryCreatesNewStoryChangeAfterCut(t *testing.T) {
 
 	a.Model.Queue("narration",
 		mock.Reply{Text: longFirst},
+		mock.Reply{Text: longFirst},
 		mock.Reply{Text: longRetry},
 	).Queue("memory", sceneWithChanges(
 		[]string{"Ann", "Amy"},

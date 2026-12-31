@@ -143,8 +143,10 @@ func SafeErrorText(raw string) string {
 		return s
 	case s == "Missing API key" || s == "LLM API key was refused" || s == failure.LineDemoLimitReached:
 		return s
-	case s == "Request canceled" || s == "Request timed out":
-		return s
+	case s == "Request canceled" || s == context.Canceled.Error() || strings.HasSuffix(s, ": "+context.Canceled.Error()):
+		return "Request canceled"
+	case s == "Request timed out" || s == context.DeadlineExceeded.Error() || strings.HasSuffix(s, ": "+context.DeadlineExceeded.Error()):
+		return "Request timed out"
 	case strings.HasPrefix(s, "Cannot read "):
 		rec := strings.TrimPrefix(s, "Cannot read ")
 		if failure.IsKnownRecordName(rec) {

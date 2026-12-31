@@ -403,7 +403,7 @@ func isPersistentPartKind(kind prompt.PartKind) bool {
 		prompt.PartPresetWritingStyle, prompt.PartWorldWritingStyle, prompt.PartPresetOutputFormat,
 		prompt.PartClosing:
 		return true
-	case prompt.PartPlayerInput, prompt.PartGuide, prompt.PartNudge,
+	case prompt.PartPlayerInput, prompt.PartGuide, prompt.PartNudge, prompt.PartEvent,
 		prompt.PartRewrite, prompt.PartOptionsDirection, prompt.PartOptionsClosing, prompt.PartObjectiveCheck:
 		return false
 	default:
@@ -431,6 +431,8 @@ func defaultSentPartName(kind prompt.PartKind, item string) string {
 		return "Player Input"
 	case prompt.PartGuide:
 		return "Guided Generation"
+	case prompt.PartEvent:
+		return "Trigger event"
 	case prompt.PartAuthorsNote:
 		return "Author's Note"
 	case prompt.PartNudge:

@@ -214,22 +214,25 @@ SetHealth(r, v) == health' = [health EXCEPT ![r] = v]
 \* A request of an open tab reaches the Game that it names, as long as that Game exists.
 PageReq(g) == /\ g \in Games /\ G[g].exists
 
-Typing ==  \* [docs/specs/browser_dashboard.md] SCENARIO: 55, 60
-    /\ \E g \in Games :
-         /\ G[g].exists
-         /\ G' = [G EXCEPT ![g].box = "new"]
+TypingOn(g) ==  \* [docs/specs/browser_dashboard.md] SCENARIO: 55, 60
+    /\ G[g].exists
+    /\ G' = [G EXCEPT ![g].box = "new"]
     /\ UNCHANGED <<jb, late, health, active, page, next>>
+
+Typing == \E g \in Games : TypingOn(g)
 
 PageLoad ==  \* the screen load shows a named existing Game (or active)
     /\ page # active
     /\ page' = active
     /\ UNCHANGED <<G, jb, late, health, active, next>>
 
-StaleRefused ==  \* 409 "The Game is gone ..." and nothing is written
+StaleRefusedOn(g) ==  \* 409 "The Game is gone ..." and nothing is written
     \* [docs/specs/screen.md] SCENARIO: 4, 7  [docs/specs/browser_dashboard.md] SCENARIO: 31, 49
-    /\ \/ page \notin Games
-       \/ (page \in Games /\ ~G[page].exists)
+    /\ \/ g \notin Games
+       \/ (g \in Games /\ ~G[g].exists)
     /\ UNCHANGED <<G, jb, late, health, active, page, next>>
+
+StaleRefused == StaleRefusedOn(page) \/ \E g \in Games : StaleRefusedOn(g)
 
 \* The most Messages that a Job of this kind can add: the Input, the Narration and an
 \* event Narration. It is only headroom for the bound MaxMsgs.
@@ -485,7 +488,7 @@ RunRelease(g) ==
     /\ G' = [G EXCEPT ![g].run = "off"]
     /\ UNCHANGED <<jb, late, health, active, page, next>>
 
-\* Stop. It acts on the active Game and ends every Job and the run at once.
+\* Stop. It acts on the named Game and ends every Job and the run of that Game at once.
 \* It gives back an Action whose text the Job has not saved, when the box is empty.
 \* It clears a failure line and the Options failure.
 \* [docs/specs/dashboard.md] SCENARIO: 4, 16, 22, 23  [docs/specs/autoplay.md] SCENARIO: 8, 9
@@ -957,10 +960,9 @@ FailureClearedOnlyBy ==
             => (NewWorkOn(g) \/ StopOn(g) \/ ResetOn(g))]_vars
 
 \* R27: a Stop leaves the Game idle with no failure line.
-\* [docs/specs/dashboard.md] SCENARIO: 4, 16  [docs/specs/autoplay.md] SCENARIO: 8, 9
+\* [docs/specs/dashboard.md] SCENARIO: 4, 16  [docs/specs/autoplay.md] SCENARIO: 8, 9  [docs/specs/games.md] SCENARIO: 54
 StopLeavesIdle ==
-    [][Stop =>
-         \A g \in Games : (g = active) => (Jobs(g)' = {} /\ ~RunOn(g)' /\ G'[g].failure = "none")]_vars
+    [][\A g \in Games : StopOn(g) => (Jobs(g)' = {} /\ ~RunOn(g)' /\ G'[g].failure = "none")]_vars
 
 \* R19, R35: a Stop makes the dock show the previous set again: it clears the Options failure.
 \* [docs/specs/options.md] SCENARIO: 3, 6
@@ -971,11 +973,10 @@ StopClearsOptionsFailure ==
 \* typed other text meanwhile.
 \* [docs/specs/browser_dashboard.md] SCENARIO: 55, 57, 61
 StopGivesActionBack ==
-    [][Stop =>
-         \A g \in Games : (g = active) =>
-            (((G[g].box = "empty" /\ \E s \in Jobs(g) : jb[s].fromBox /\ ~jb[s].saved)
-               => G'[g].box = "sent")
-            /\ (G[g].box = "new" => G'[g].box = "new"))]_vars
+    [][\A g \in Games : StopOn(g) =>
+         (((G[g].box = "empty" /\ \E s \in Jobs(g) : jb[s].fromBox /\ ~jb[s].saved)
+            => G'[g].box = "sent")
+         /\ (G[g].box = "new" => G'[g].box = "new"))]_vars
 
 \* R8, R28: a Job that fails before its text save gives its Action back, unless the person
 \* typed other text meanwhile.

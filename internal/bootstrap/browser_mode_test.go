@@ -191,6 +191,16 @@ func TestBrowserModeFailsFastOnUnknownWorld(t *testing.T) {
 	}
 }
 
+func subprocessTestArgs(t *testing.T, testName string) []string {
+	t.Helper()
+	args := []string{"-test.v", "-test.run=^" + testName + "$"}
+	if testing.CoverMode() != "" {
+		// Coverage runs write counters under TMPDIR unless pointed at a writable gocoverdir.
+		args = append(args, "-test.gocoverdir="+t.TempDir())
+	}
+	return args
+}
+
 func TestBrowserModeTextCheckWritesZeroFiles(t *testing.T) {
 	t.Parallel()
 	if os.Getenv("GO_WANT_BROWSER_TEXTCHECK_SUBPROCESS") != "1" {
@@ -201,7 +211,7 @@ func TestBrowserModeTextCheckWritesZeroFiles(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = os.Chmod(roTmp, 0o755) })
 
-		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.v", "-test.run=^TestBrowserModeTextCheckWritesZeroFiles$")
+		cmd := exec.CommandContext(t.Context(), os.Args[0], subprocessTestArgs(t, "TestBrowserModeTextCheckWritesZeroFiles")...)
 		cmd.Env = append(os.Environ(),
 			"GO_WANT_BROWSER_TEXTCHECK_SUBPROCESS=1",
 			"TMPDIR="+roTmp,
@@ -269,10 +279,23 @@ func TestBrowserModeTextCheckWritesZeroFiles(t *testing.T) {
 
 func TestBrowserModeMemoryAndStartupMeasurement(t *testing.T) {
 	t.Parallel()
+	if os.Getenv("GO_WANT_BROWSER_MEMORY_SUBPROCESS") != "1" {
+		// Isolate heap measurement from parallel bootstrap tests sharing this process.
+		cmd := exec.CommandContext(t.Context(), os.Args[0], subprocessTestArgs(t, "TestBrowserModeMemoryAndStartupMeasurement")...)
+		cmd.Env = append(os.Environ(),
+			"GO_WANT_BROWSER_MEMORY_SUBPROCESS=1",
+			"BROWSER_TEST_DATA_DIR="+mockData(t),
+		)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("subprocess failed: %v\n%s", err, out)
+		}
+		return
+	}
 	cfg := bootstrap.Config{
 		Addr:               "127.0.0.1:0",
 		StorageMode:        bootstrap.StorageBrowser,
-		DataDirs:           []string{mockData(t)},
+		DataDirs:           []string{os.Getenv("BROWSER_TEST_DATA_DIR")},
 		Persona:            "leon_blackwood",
 		VisitorMaxVisitors: 64,
 	}

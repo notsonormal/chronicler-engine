@@ -26,6 +26,11 @@ type Options struct {
 	Count     int
 }
 
+type Event struct {
+	Direction   string
+	CharacterID ident.CharacterID
+}
+
 type Narration struct {
 	World             world.World
 	Persona           world.Persona
@@ -49,6 +54,7 @@ type Narration struct {
 	HeldByRepeatingTriggers []world.LoadedEntryKey
 	Rewrite                 *Rewrite
 	Options                 *Options
+	Event                   *Event
 	// ObjectiveCheck omits <Objective> and <Nudge> so the check does not see what the author wants to happen.
 	ObjectiveCheck string
 	Preset         preset.Preset
@@ -135,6 +141,7 @@ type resolvedCards struct {
 	persona          world.Persona
 	overlaid         story.OverlaidCards
 	vars             preset.Vars
+	rawVars          preset.Vars
 	systemParts      []Part
 	postHistoryParts []Part
 	characterParts   []Part
@@ -173,18 +180,14 @@ func newRenderer(n Narration) *renderer {
 }
 
 func (r *renderer) buildCards(chars []world.Character, persona world.Persona) resolvedCards {
-	vars := preset.NewVars(persona.Name)
-	vars.PersonaDescription = persona.Description
-	vars.PersonaPersonality = persona.Personality
-	vars.PersonaBackground = persona.Scenario
-	vars.NarrativePerspective = r.n.Perspective
-	vars.NarrativeTense = r.n.Tense
-	vars.ResponseLength = preset.ResponseLengthText(r.n.Preset.ResponseLength)
-	vars.StoryFrame = r.n.World.StoryFrame
-	vars.WritingStyle = r.n.World.WritingStyle
+	rawVars := preset.VarsFor(persona, world.Perspective(r.n.Perspective), world.Tense(r.n.Tense))
+	rawVars.ResponseLength = preset.ResponseLengthText(r.n.Preset.ResponseLength)
+	rawVars.StoryFrame = r.n.World.StoryFrame
+	rawVars.WritingStyle = r.n.World.WritingStyle
 	if r.n.Options != nil {
-		vars.OptionCount = strconv.Itoa(r.n.Options.Count)
+		rawVars.OptionCount = strconv.Itoa(r.n.Options.Count)
 	}
+	vars := EscapeVars(rawVars)
 	personaBlock := personaParts(persona, vars)
 	if r.n.Impersonate {
 		personaBlock = personaExtrasParts(persona, vars)
@@ -195,6 +198,7 @@ func (r *renderer) buildCards(chars []world.Character, persona world.Persona) re
 		characters:       chars,
 		persona:          persona,
 		vars:             vars,
+		rawVars:          rawVars,
 		systemParts:      sysParts,
 		postHistoryParts: postParts,
 		characterParts:   characterCardsPartsWithPartners(chars, r.alwaysOnIDs, vars),
@@ -259,7 +263,7 @@ func InspectWithCut(n Narration, budget Budget, reserved ReservedCut) Inspection
 		SystemOverflow: systemTokens+safetyMarginTokens+minInputBudgetTokens > budget.MaxContext,
 		Overflow:       overflow,
 		Overlaid:       out.overlaid,
-		Vars:           out.vars,
+		Vars:           out.rawVars,
 		CardPartners:   out.cardPartners,
 	}
 }
@@ -465,6 +469,10 @@ func (r *renderer) afterLayerGroups(cards resolvedCards, lastKept *ports.Message
 	if r.n.ObjectiveCheck != "" {
 		return append(groups, []Part{{Kind: PartObjectiveCheck, Name: "Objective check", Text: r.n.ObjectiveCheck}})
 	}
+	if r.n.Event != nil {
+		groups = append(groups, eventParts(r.n.Event.Direction))
+		return append(groups, []Part{{Kind: PartClosing, Name: "Dramatic irony closing", Text: closingLine}})
+	}
 	inputInHistory := lastKept != nil && lastKept.Role == ports.RoleUser &&
 		strings.TrimSpace(lastKept.Text) == strings.TrimSpace(r.n.Action)
 	if !inputInHistory {
@@ -495,7 +503,7 @@ type renderOutcome struct {
 	droppedMemory []story.MemoryEntry
 	memoryUsed    int
 	overlaid      story.OverlaidCards
-	vars          preset.Vars
+	rawVars       preset.Vars
 	cardPartners  map[ident.CharacterID]map[ident.CharacterID]bool
 }
 
@@ -520,6 +528,19 @@ func (r *renderer) renderPromptInner(
 		cards, placer, keptFrom, firstKept, memorySpace, excludePersistentPostCutFromKept,
 	)
 	placements := placer.resolveLorePlacements(keptFrom, firstKept, handledBeforeKept)
+	var extraEventCardKey *world.LoadedEntryKey
+	if r.n.Event != nil && r.n.Event.CharacterID != "" {
+		id := r.n.Event.CharacterID
+		key := world.CharacterEntryKey(id)
+		if hasCharacterID(cards.characters, id) && !r.alwaysOnIDs[id] && !isEntryPlaced(placements, handledBeforeKept, key) {
+			if len(placements.perKept) > 0 {
+				lastIdx := len(placements.perKept) - 1
+				placements.perKept[lastIdx] = append(placements.perKept[lastIdx], key)
+			} else {
+				extraEventCardKey = &key
+			}
+		}
+	}
 	objectives := r.placeObjectives(cards.vars, keptFrom)
 
 	var cardPartners map[ident.CharacterID]map[ident.CharacterID]bool
@@ -623,6 +644,20 @@ func (r *renderer) renderPromptInner(
 			}
 		}
 	}
+	var extraEventLore []Part
+	if extraEventCardKey != nil && placer.rendersKeyedEntry(*extraEventCardKey) {
+		extendVisiblePartners(visiblePartners, []world.LoadedEntryKey{*extraEventCardKey})
+		recordPartners([]world.LoadedEntryKey{*extraEventCardKey}, visiblePartners)
+		extraEventLore = renderLoadedLoreParts(
+			r.n.World,
+			cards.characters,
+			[]world.LoadedEntryKey{*extraEventCardKey},
+			visiblePartners,
+			loadedLoreAddedHeader,
+			cards.vars,
+		)
+		promptedCandidates = append(promptedCandidates, *extraEventCardKey)
+	}
 	prompted := dedupeAndSortKeys(promptedCandidates)
 
 	roles := make([]ports.ChatRole, 2, 2+len(kept)+2)
@@ -636,7 +671,11 @@ func (r *renderer) renderPromptInner(
 	if len(kept) > 0 {
 		lastKept = &kept[len(kept)-1]
 	}
-	afterParts := appendLayerGroups(nil, 0, r.afterLayerGroups(cards, lastKept)...)
+	afterGroups := r.afterLayerGroups(cards, lastKept)
+	if len(extraEventLore) > 0 {
+		afterGroups = append([][]Part{extraEventLore}, afterGroups...)
+	}
+	afterParts := appendLayerGroups(nil, 0, afterGroups...)
 	if len(afterParts) > 0 {
 		// Two user messages in a row would merge unpredictably on some providers.
 		var msgIdx int
@@ -656,9 +695,21 @@ func (r *renderer) renderPromptInner(
 		droppedMemory: droppedMemory,
 		memoryUsed:    memoryUsed,
 		overlaid:      cards.overlaid,
-		vars:          cards.vars,
+		rawVars:       cards.rawVars,
 		cardPartners:  cardPartners,
 	}
+}
+
+func isEntryPlaced(placements lorePlacements, handledBeforeKept map[world.LoadedEntryKey]bool, key world.LoadedEntryKey) bool {
+	if handledBeforeKept[key] || slices.Contains(placements.atOpening, key) {
+		return true
+	}
+	for _, keys := range placements.perKept {
+		if slices.Contains(keys, key) {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *renderer) buildStoryMemoryAndPostCut(
@@ -749,7 +800,7 @@ func appendWrappedKeptParts(
 	var pendingLore []Part
 	last := len(kept) - 1
 	for i, msg := range kept {
-		text := msg.Text
+		text := EscapeXML(msg.Text)
 		if last > 0 {
 			if i == 0 {
 				text = historyOpen + text

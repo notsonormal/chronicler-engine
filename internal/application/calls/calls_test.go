@@ -541,6 +541,21 @@ func TestSafeErrorOmitsEchoedPromptAndIsIdempotent(t *testing.T) {
 	if got := calls.SafeErrorText("LLM Error: Failed to parse LLM response as a room report: " + sentinel); got != "Failed to parse LLM response as a room report" {
 		t.Fatalf("SafeErrorText(parse) = %q", got)
 	}
+	for _, tc := range []struct {
+		raw  string
+		want string
+	}{
+		{raw: "LLM Error: context canceled", want: "Request canceled"},
+		{raw: "context canceled", want: "Request canceled"},
+		{raw: `LLM Error: Post "https://api.example/` + sentinel + `": context canceled`, want: "Request canceled"},
+		{raw: "LLM Error: context deadline exceeded", want: "Request timed out"},
+		{raw: "context deadline exceeded", want: "Request timed out"},
+		{raw: `LLM Error: Post "https://api.example/` + sentinel + `": context deadline exceeded`, want: "Request timed out"},
+	} {
+		if got := calls.SafeErrorText(tc.raw); got != tc.want {
+			t.Errorf("SafeErrorText(%q) = %q, want %q", tc.raw, got, tc.want)
+		}
+	}
 }
 
 func TestRecordOmitsPromptsAndRedactsErrorsWhenSettingIsOn(t *testing.T) {

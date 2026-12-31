@@ -59,7 +59,6 @@ func keepObjective(t *testing.T, a *harness.App, key ident.ObjectiveKey) world.O
 	return o
 }
 
-// added is the key of an Objective that a test made with this name.
 func added(t *testing.T, a *harness.App, name string) ident.ObjectiveKey {
 	t.Helper()
 	objectives := keepWorld(t, a).Objectives
@@ -70,7 +69,6 @@ func added(t *testing.T, a *harness.App, name string) ident.ObjectiveKey {
 	return objectives[i].Key
 }
 
-// inOrder fails unless body holds each text after the one before it.
 func inOrder(t *testing.T, body string, texts ...string) {
 	t.Helper()
 	at := 0
@@ -122,7 +120,6 @@ func TestTheStoryEditorListsAndDrawsTheObjectives(t *testing.T) {
 	if boxes, lines := strings.Count(picture, `id="story-box-`), strings.Count(picture, `class="story-wire`); boxes != 4 || lines != 4 {
 		t.Errorf("the picture holds %d boxes and %d lines, want 4 and 4", boxes, lines)
 	}
-	// Each arrow goes down, from an Objective to the one that needs it.
 	for _, wire := range regexp.MustCompile(`d="M\d+ (\d+)C[^"]* (\d+)"`).FindAllStringSubmatch(picture, -1) {
 		from, _ := strconv.Atoi(wire[1])
 		if to, _ := strconv.Atoi(wire[2]); from >= to {
@@ -155,7 +152,8 @@ func TestTheFormOfAnObjectiveShowsItsFields(t *testing.T) {
 		`name="remove_need" value="mall"`, `<option value="storm">The storm</option>`,
 		`name="remove_material" value="old_song"`,
 		`<option value="the_song">With the Event “The song”</option>`,
-		"Event · In Inner Keep", "It happens.", "Nudge · After 3 turns, then every 3 turns", "<p>Aria hums.</p>")
+		"Event · In Inner Keep", "It happens.", "Nudge · After 3 Narrations, then every 3 Narrations", "<p>Aria hums.</p>",
+		"A model reads the story after each Narration and judges this.")
 	for _, wrong := range []string{`<option value="aria_hums">`, `<option value="dinner">`, `<option value="park">`} {
 		if strings.Contains(pane, wrong) {
 			t.Errorf("the form offers %s", wrong)

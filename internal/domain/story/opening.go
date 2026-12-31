@@ -14,13 +14,14 @@ const defaultStartRoom ident.RoomID = "start"
 func DefaultStartingRoomID() ident.RoomID { return defaultStartRoom }
 
 // NewOpening expects w.Characters to be loaded.
-func NewOpening(w world.World, personaName string) (swipes []NewSwipe, active int) {
+func NewOpening(w world.World, persona world.Persona, perspective world.Perspective, tense world.Tense) (swipes []NewSwipe, active int) {
 	if len(w.Scenarios) == 0 {
 		state := StartingState(nil, w, DefaultStartingRoomID())
 		recordObjectiveStartLoads(&state, w)
 		return []NewSwipe{{Authored: true, State: state}}, 0
 	}
-	vars := preset.NewVars(strings.TrimSpace(personaName))
+	vars := preset.VarsFor(persona, perspective, tense)
+	vars.User = strings.TrimSpace(vars.User)
 	for i := range w.Scenarios {
 		scenario := &w.Scenarios[i]
 		text := vars.Render(scenario.Text)
@@ -87,8 +88,8 @@ func recordObjectiveStartLoads(state *SwipeState, w world.World) {
 	}
 }
 
-func ShownWorldDescription(w world.World, personaName string) string {
-	description := preset.NewVars(personaName).Render(w.Description)
+func ShownWorldDescription(w world.World, persona world.Persona, perspective world.Perspective, tense world.Tense) string {
+	description := preset.VarsFor(persona, perspective, tense).Render(w.Description)
 	if strings.TrimSpace(description) == "" {
 		return ""
 	}

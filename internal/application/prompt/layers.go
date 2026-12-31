@@ -24,6 +24,9 @@ const (
 	objectiveClose          = "</Objective>"
 	nudgeOpen               = "<Nudge>"
 	nudgeClose              = "</Nudge>"
+	eventOpen               = "<Event>"
+	eventClose              = "</Event>"
+	eventInstruction        = "Continue the scene naturally, incorporating the trigger event into the narrative. Do NOT repeat or contradict what was already described. Build naturally on the existing scene."
 )
 
 // Omit empty tagged blocks because the model reads them as empty instructions.
@@ -39,7 +42,7 @@ func RenderStartPremise(premise string) string {
 	if trimmed == "" {
 		return ""
 	}
-	return "<StartPremise>\nHow things stood when the story began. The player does not see this note.\n" + trimmed + "\n</StartPremise>"
+	return "<StartPremise>\nHow things stood when the story began. The player does not see this note.\n" + EscapeXML(trimmed) + "\n</StartPremise>"
 }
 
 func startPremiseParts(premise string) []Part {
@@ -51,7 +54,7 @@ func startPremiseParts(premise string) []Part {
 }
 
 func namedDescriptionLayer(tag, label, name, description string, v preset.Vars) string {
-	return "<" + tag + ">\n" + label + ": " + name + "\n\n" + v.Render(description) + "\n\n</" + tag + ">\n"
+	return "<" + tag + ">\n" + label + ": " + EscapeXML(name) + "\n\n" + v.Render(EscapeXML(description)) + "\n\n</" + tag + ">\n"
 }
 
 func alwaysOnCharacterIDs(all []world.Character, lorebook world.Lorebook) map[ident.CharacterID]bool {
@@ -79,7 +82,7 @@ func worldLoreParts(w world.World, v preset.Vars) []Part {
 		Kind: PartWorld,
 		Item: string(w.Key),
 		Name: "World description",
-		Text: worldLoreOpen + "\nWorld: " + w.Name + "\n\n" + v.Render(w.Description),
+		Text: worldLoreOpen + "\nWorld: " + EscapeXML(w.Name) + "\n\n" + v.Render(EscapeXML(w.Description)),
 	})
 	for i, entry := range alwaysOn {
 		text := layerSeparator + renderLoreEntry(entry, v)
@@ -92,7 +95,7 @@ func worldLoreParts(w world.World, v preset.Vars) []Part {
 }
 
 func renderLoreEntry(entry world.LoreEntry, v preset.Vars) string {
-	return "--- " + entry.Name + " ---\n" + v.Render(strings.TrimSpace(entry.Text))
+	return "--- " + EscapeXML(entry.Name) + " ---\n" + v.Render(EscapeXML(strings.TrimSpace(entry.Text)))
 }
 
 func characterCardsLayerWithPartners(all []world.Character, visibleIDs map[ident.CharacterID]bool, v preset.Vars) string {
@@ -144,14 +147,14 @@ func characterCardWithPartners(
 	v preset.Vars,
 ) string {
 	lines := []string{
-		"--- " + c.Name + " ---",
-		"Description: " + v.Render(c.Description),
-		"Personality: " + v.Render(c.Personality),
+		"--- " + EscapeXML(c.Name) + " ---",
+		"Description: " + v.Render(EscapeXML(c.Description)),
+		"Personality: " + v.Render(EscapeXML(c.Personality)),
 	}
-	if scenario := v.Render(strings.TrimSpace(c.Scenario)); scenario != "" {
+	if scenario := v.Render(EscapeXML(strings.TrimSpace(c.Scenario))); scenario != "" {
 		lines = append(lines, "Scenario: "+scenario)
 	}
-	if secrets := v.Render(strings.TrimSpace(c.Secrets)); secrets != "" {
+	if secrets := v.Render(EscapeXML(strings.TrimSpace(c.Secrets))); secrets != "" {
 		lines = append(lines, "Secrets (dramatic irony): "+secrets)
 	}
 	var visibleRels []world.Relationship
@@ -171,11 +174,11 @@ func characterCardWithPartners(
 					break
 				}
 			}
-			block += "\n- " + partner + ": " + v.Render(rel.Static)
+			block += "\n- " + EscapeXML(partner) + ": " + v.Render(EscapeXML(rel.Static))
 		}
 		lines = append(lines, block)
 	}
-	if example := v.Render(strings.TrimSpace(c.ExampleDialogue)); example != "" {
+	if example := v.Render(EscapeXML(strings.TrimSpace(c.ExampleDialogue))); example != "" {
 		lines = append(lines, "Example dialogue (an example of her voice, not an event of the story):\n"+example)
 	}
 	return strings.Join(lines, "\n")
@@ -255,28 +258,28 @@ func dedupeAndSortKeys(keys []world.LoadedEntryKey) []world.LoadedEntryKey {
 
 func personaExtras(p world.Persona, v preset.Vars) []string {
 	var extras []string
-	if secrets := v.Render(strings.TrimSpace(p.Secrets)); secrets != "" {
+	if secrets := v.Render(EscapeXML(strings.TrimSpace(p.Secrets))); secrets != "" {
 		extras = append(extras, "Secrets (dramatic irony): "+secrets)
 	}
 	if len(p.Relationships) > 0 {
 		block := "Relationships:"
 		for _, rel := range p.Relationships {
-			block += "\n- " + string(rel.With) + ": " + v.Render(rel.Static)
+			block += "\n- " + EscapeXML(string(rel.With)) + ": " + v.Render(EscapeXML(rel.Static))
 		}
 		extras = append(extras, block)
 	}
-	if example := v.Render(strings.TrimSpace(p.ExampleDialogue)); example != "" {
-		extras = append(extras, "Example dialogue (an example of "+p.Name+"'s voice, not an event of the story):\n"+example)
+	if example := v.Render(EscapeXML(strings.TrimSpace(p.ExampleDialogue))); example != "" {
+		extras = append(extras, "Example dialogue (an example of "+EscapeXML(p.Name)+"'s voice, not an event of the story):\n"+example)
 	}
 	return extras
 }
 
 func personaParts(p world.Persona, v preset.Vars) []Part {
 	sections := []string{
-		"Name: " + p.Name,
-		"Description: " + v.Render(p.Description),
-		"Personality: " + v.Render(p.Personality),
-		"Background: " + v.Render(p.Scenario),
+		"Name: " + EscapeXML(p.Name),
+		"Description: " + v.Render(EscapeXML(p.Description)),
+		"Personality: " + v.Render(EscapeXML(p.Personality)),
+		"Background: " + v.Render(EscapeXML(p.Scenario)),
 	}
 	sections = append(sections, personaExtras(p, v)...)
 	return []Part{{
@@ -302,8 +305,8 @@ func personaExtrasParts(p world.Persona, v preset.Vars) []Part {
 
 func gameStateParts(room world.Room, v preset.Vars) []Part {
 	text := ""
-	if strings.TrimSpace(room.Description) == "" {
-		text = "<GameState>\nCurrent Room: " + room.Name + "\n</GameState>\n"
+	if strings.TrimSpace(v.Render(EscapeXML(room.Description))) == "" {
+		text = "<GameState>\nCurrent Room: " + EscapeXML(room.Name) + "\n</GameState>\n"
 	} else {
 		text = namedDescriptionLayer("GameState", "Current Room", room.Name, room.Description, v)
 	}
@@ -313,7 +316,7 @@ func gameStateParts(room world.Room, v preset.Vars) []Part {
 func charactersPresentParts(present []world.Character) []Part {
 	names := make([]string, 0, len(present))
 	for _, c := range inIDOrder(present) {
-		names = append(names, c.Name)
+		names = append(names, EscapeXML(c.Name))
 	}
 	body := "nobody"
 	if len(names) > 0 {
@@ -323,7 +326,7 @@ func charactersPresentParts(present []world.Character) []Part {
 }
 
 func authorsNoteParts(note string, v preset.Vars) []Part {
-	text := nonBlankLayer("<AuthorsNote>", strings.TrimSpace(v.Render(note)), "</AuthorsNote>")
+	text := nonBlankLayer("<AuthorsNote>", strings.TrimSpace(v.Render(EscapeXML(note))), "</AuthorsNote>")
 	if text == "" {
 		return nil
 	}
@@ -335,7 +338,7 @@ const objectiveLeadIn = "Where the author wants the story to go next. It has not
 func objectiveParts(objectives []world.Objective, v preset.Vars) []Part {
 	var parts []Part
 	for _, o := range objectives {
-		direction := strings.TrimSpace(v.Render(o.Direction))
+		direction := strings.TrimSpace(v.Render(EscapeXML(o.Direction)))
 		if direction == "" {
 			continue
 		}
@@ -358,7 +361,7 @@ const nudgeLeadIn = "The narrator may let the Characters or the world bring this
 func nudgeParts(nudges []string, v preset.Vars) []Part {
 	var parts []Part
 	for _, nudge := range nudges {
-		body := strings.TrimSpace(v.Render(nudge))
+		body := strings.TrimSpace(v.Render(EscapeXML(nudge)))
 		if body == "" {
 			continue
 		}
@@ -377,11 +380,20 @@ func nudgeParts(nudges []string, v preset.Vars) []Part {
 }
 
 func playerInputParts(text string) []Part {
-	s := nonBlankLayer("<PlayerInput>", SanitizeForPrompt(text), "</PlayerInput>")
+	s := nonBlankLayer("<PlayerInput>", EscapeXML(SanitizeForPrompt(text)), "</PlayerInput>")
 	if s == "" {
 		return nil
 	}
 	return []Part{{Kind: PartPlayerInput, Name: "Player Input", Text: s}}
+}
+
+func eventParts(direction string) []Part {
+	body := "Trigger direction: " + strings.TrimSpace(EscapeXML(direction)) + layerSeparator + eventInstruction
+	return []Part{{
+		Kind: PartEvent,
+		Name: "Trigger event",
+		Text: eventOpen + "\n" + body + "\n" + eventClose + "\n",
+	}}
 }
 
 func guideParts(guide string) []Part {
@@ -392,7 +404,7 @@ func guideParts(guide string) []Part {
 	return []Part{{
 		Kind: PartGuide,
 		Name: "Guided Generation",
-		Text: "<Guide>\nTake the following into special consideration for your next message: " + body + "\n</Guide>\n",
+		Text: "<Guide>\nTake the following into special consideration for your next message: " + EscapeXML(body) + "\n</Guide>\n",
 	}}
 }
 
@@ -404,6 +416,6 @@ func optionsDirectionParts(direction string) []Part {
 	return []Part{{
 		Kind: PartOptionsDirection,
 		Name: "Options direction",
-		Text: "<Direction>\nTake the following into special consideration for these options: " + body + "\n</Direction>\n",
+		Text: "<Direction>\nTake the following into special consideration for these options: " + EscapeXML(body) + "\n</Direction>\n",
 	}}
 }

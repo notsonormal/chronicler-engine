@@ -144,6 +144,11 @@ func (r *Renderer) Context(v views.ContextView) (string, error) {
 		data.HasMissing = true
 		data.MissingLine = v.Missing.Line
 		data.MissingRaw = v.Missing.Raw
+		if len(v.Slices) > 0 {
+			seenIDs := make(map[string]int)
+			seenEditIDs := make(map[string]int)
+			data.Slices = buildContextSlices(seenIDs, seenEditIDs, "ctx", v.Slices)
+		}
 		return r.run("context", data)
 	}
 	data.Overflow = v.Window.Overflow

@@ -25,7 +25,7 @@ func TestStartingStateCopiesFiredTriggersObjectiveAndDefaultRoom(t *testing.T) {
 		Objectives: []world.Objective{{Key: "obj_first"}},
 		Triggers:   []world.Trigger{{Key: "t_one"}, {Key: "t_two"}},
 	}
-	swipes, _ := story.NewOpening(w, "Leon")
+	swipes, _ := story.NewOpening(w, world.Persona{CardSheet: world.CardSheet{Name: "Leon"}}, world.PerspectiveThird, world.TensePast)
 	if len(swipes) != 1 {
 		t.Fatalf("got %d swipes, want 1", len(swipes))
 	}
@@ -138,7 +138,7 @@ func TestNewOpeningRendersAndScansStartPremise(t *testing.T) {
 		},
 	}
 
-	swipes, _ := story.NewOpening(w, "Julian")
+	swipes, _ := story.NewOpening(w, world.Persona{CardSheet: world.CardSheet{Name: "Julian"}}, world.PerspectiveThird, world.TensePast)
 	if len(swipes) != 2 {
 		t.Fatalf("got %d swipes, want 2", len(swipes))
 	}
@@ -156,5 +156,29 @@ func TestNewOpeningRendersAndScansStartPremise(t *testing.T) {
 	}
 	if len(swipes[1].State.LoadedEntries.Characters) != 0 || len(swipes[1].State.LoadedEntries.Lore) != 0 {
 		t.Fatalf("blank StartPremise loaded entries: %+v", swipes[1].State.LoadedEntries)
+	}
+}
+
+func TestNewOpeningRendersPerspectiveTenseAndPersonaFields(t *testing.T) {
+	t.Parallel()
+	w := world.World{
+		WorldMeta: world.WorldMeta{
+			Key: "test", Name: "Test",
+			Scenarios: []world.Scenario{{
+				ID:           "s1",
+				Text:         "{{user}} ({{persona_description}}, {{persona_personality}}, {{persona_background}}) in {{narrative_perspective}}/{{narrative_tense}}.",
+				StartPremise: "{{user}} is {{persona_description}} ({{narrative_perspective}}/{{narrative_tense}}).",
+			}},
+		},
+	}
+	per := world.Persona{CardSheet: world.CardSheet{
+		Name: "Julian", Description: "sharp-eyed", Personality: "guarded", Scenario: "newly arrived",
+	}}
+	swipes, _ := story.NewOpening(w, per, world.PerspectiveSecond, world.TensePresent)
+	if want := "Julian (sharp-eyed, guarded, newly arrived) in second/present."; swipes[0].Text != want {
+		t.Fatalf("opening text = %q, want %q", swipes[0].Text, want)
+	}
+	if want := "Julian is sharp-eyed (second/present)."; swipes[0].StartPremise != want {
+		t.Fatalf("start premise = %q, want %q", swipes[0].StartPremise, want)
 	}
 }

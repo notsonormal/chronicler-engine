@@ -347,7 +347,7 @@ func (r *Reader) StoryLog(ctx context.Context, id ident.GameID, fromID ident.Mes
 		if err != nil {
 			return StoryLog{}, err
 		}
-		view.WorldDescription = story.ShownWorldDescription(w, persona.Name)
+		view.WorldDescription = story.ShownWorldDescription(w, persona, game.Settings.Perspective, game.Settings.Tense)
 	}
 	if len(roomNames) > 0 {
 		view.CurrentRoomName = roomNames[len(roomNames)-1]

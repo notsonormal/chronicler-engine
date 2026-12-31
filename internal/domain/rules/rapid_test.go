@@ -12,13 +12,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// TestRapidEncounterAndAddedRoomWalkBack checks two sequence invariants against a small
-// reference machine:
-//  1. A Character's encounter count, currently-meeting flag and one-shot Trigger fire mark stay
-//     consistent across narrations, succeeded events, failed events (Trigger stays unfired) and
-//     Retries.
-//  2. Leaving an added Room and walking back to it by ID or variant name never creates a second
-//     added Room, and manual Room changes preserve encounters and FiredTriggers.
 func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(rt *rapid.T) {
@@ -41,7 +34,7 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 			msgID++
 			kind := rapid.IntRange(0, 4).Draw(rt, "step_kind")
 			switch kind {
-			case 0: // Narration with optional destination (including return to added Room) and Lyra toggle.
+			case 0:
 				lyraPresent := rapid.Bool().Draw(rt, "lyra_present")
 				destChoice := rapid.IntRange(0, 3).Draw(rt, "dest")
 				var dest string
@@ -63,7 +56,7 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 				if lyraPresent {
 					present = []ident.CharacterID{"lyra"}
 				}
-				out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Present: present, Destination: dest}, nil, "", w, "Leon", msgID, 0)
+				out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Present: present, Destination: dest}, nil, "", w, leonPersona, "", "", msgID, 0)
 				if err != nil {
 					rt.Fatalf("Apply: %v", err)
 				}
@@ -100,7 +93,7 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 							evPresent = []ident.CharacterID{"lyra"}
 						}
 						evDest := rapid.SampledFrom([]string{"", "estate", "gate"}).Draw(rt, "ev_dest")
-						afterEvOut, err := rules.Apply(rules.KindEvent, evState, rules.QuantifierResult{Present: evPresent, Destination: evDest}, nil, "", w, "", 0, 0)
+						afterEvOut, err := rules.Apply(rules.KindEvent, evState, rules.QuantifierResult{Present: evPresent, Destination: evDest}, nil, "", w, world.Persona{}, "", "", 0, 0)
 						if err != nil {
 							rt.Fatalf("event: %v", err)
 						}
@@ -119,7 +112,7 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 						state = afterEv
 					}
 				}
-			case 1: // Manual Room change to an existing map Room or the added Room.
+			case 1:
 				target := ident.RoomID("estate")
 				if addedID != "" && rapid.Bool().Draw(rt, "manual_added") {
 					target = addedID
@@ -132,9 +125,9 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 					rt.Fatalf("manual room change failed: %+v", next)
 				}
 				state = next
-			case 2: // Retry of an event Narration keeps the one-shot fire mark and moves as it reads.
+			case 2:
 				if refFired {
-					afterOut, err := rules.Apply(rules.KindEvent, state, rules.QuantifierResult{Present: slices.Clone(state.CharactersPresent), Destination: "gate"}, nil, "", w, "", 0, 0)
+					afterOut, err := rules.Apply(rules.KindEvent, state, rules.QuantifierResult{Present: slices.Clone(state.CharactersPresent), Destination: "gate"}, nil, "", w, world.Persona{}, "", "", 0, 0)
 					if err != nil {
 						rt.Fatalf("event retry event: %v", err)
 					}
@@ -144,13 +137,13 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 					}
 					state = after
 				}
-			case 3: // Action with no movement preserves current Room and checks encounter diff.
+			case 3:
 				lyraPresent := rapid.Bool().Draw(rt, "stay_lyra")
 				var present []ident.CharacterID
 				if lyraPresent {
 					present = []ident.CharacterID{"lyra"}
 				}
-				out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Present: present}, nil, "", w, "Leon", msgID, 0)
+				out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Present: present}, nil, "", w, leonPersona, "", "", msgID, 0)
 				if err != nil {
 					rt.Fatalf("stay: %v", err)
 				}
@@ -167,9 +160,9 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 					refFired = true
 				}
 				state = out.State
-			case 4: // Walk back by exact added Room ID when present.
+			case 4:
 				if addedID != "" {
-					out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Destination: string(addedID)}, nil, "", w, "Leon", msgID, 0)
+					out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Destination: string(addedID)}, nil, "", w, leonPersona, "", "", msgID, 0)
 					if err != nil {
 						rt.Fatalf("walk-back by ID: %v", err)
 					}
@@ -240,7 +233,7 @@ func TestRapidObjectivesRepeatingTriggersAndCutFloor(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		state := story.StartingState(&world.Scenario{StartingRoomID: "room_a", Objectives: []ident.ObjectiveKey{"obj1"}}, w, "room_a")
 		refRoom := ident.RoomID("room_a")
-		refObjIdx := 0 // 0=obj1, 1=obj2, 2=done
+		refObjIdx := 0
 		refObjCount := 0
 		refHeld := map[world.LoadedEntryKey]bool{}
 		refAnchors := map[ident.LoreKey]ident.MessageID{}
@@ -267,7 +260,7 @@ func TestRapidObjectivesRepeatingTriggersAndCutFloor(t *testing.T) {
 				floor = ident.MessageID(rapid.IntRange(1, int(msgID)).Draw(rt, "floor"))
 			}
 
-			out, err := rules.Apply(kind, state, rules.QuantifierResult{Destination: dest}, nil, event, w, "Leon", msgID, floor)
+			out, err := rules.Apply(kind, state, rules.QuantifierResult{Destination: dest}, nil, event, w, leonPersona, "", "", msgID, floor)
 			if err != nil {
 				rt.Fatalf("Apply: %v", err)
 			}
@@ -307,7 +300,7 @@ func TestRapidObjectivesRepeatingTriggersAndCutFloor(t *testing.T) {
 					done1Matched = true
 				}
 				done2Matched := false
-				if !refFired["t_done_2"] && refRoom == "room_b" {
+				if refObjIdx == 1 && !refFired["t_done_2"] && refRoom == "room_b" {
 					reanchor(loreOnce.LoreKey, false, false, msgID, floor)
 					refFired["t_done_2"] = true
 					done2Matched = true

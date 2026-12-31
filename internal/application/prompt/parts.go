@@ -39,6 +39,7 @@ const (
 	PartNudge              PartKind = "nudge"
 	PartPlayerInput        PartKind = "player_input"
 	PartGuide              PartKind = "guide"
+	PartEvent              PartKind = "event"
 	PartRewrite            PartKind = "rewrite"
 	PartOptionsDirection   PartKind = "options_direction"
 	PartOptionsClosing     PartKind = "options_closing"
@@ -166,8 +167,6 @@ func buildMessages(roles []ports.ChatRole, parts []Part) []ports.Message {
 	return msgs
 }
 
-// StripPartFraming removes outer XML wrapper tags and shared section lead-ins added during
-// prompt assembly so callers can display or compare the underlying item content.
 func StripPartFraming(kind PartKind, text string) string {
 	s := strings.TrimSpace(text)
 	switch kind { //nolint:exhaustive // unframed standalone parts return TrimSpace directly
@@ -225,6 +224,9 @@ func StripPartFraming(kind PartKind, text string) string {
 		s = strings.TrimSuffix(s, nudgeClose)
 		s = strings.TrimSpace(s)
 		s = strings.TrimPrefix(s, strings.TrimSpace(nudgeLeadIn))
+	case PartEvent:
+		s = strings.TrimPrefix(s, eventOpen)
+		s = strings.TrimSuffix(s, eventClose)
 	}
 	return strings.TrimSpace(s)
 }
