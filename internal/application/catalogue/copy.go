@@ -77,6 +77,23 @@ func ChooseCopyKey(base string, rule CopyKeyRule, isTaken func(string) (bool, er
 	}
 }
 
+func ChooseCopyName(base, fallback string, existingNames map[string]bool) string {
+	trimmed := strings.TrimSpace(base)
+	if trimmed == "" {
+		trimmed = fallback
+	}
+	cand := trimmed + " (Copy)"
+	if !existingNames[strings.ToLower(cand)] {
+		return cand
+	}
+	for n := 2; ; n++ {
+		cand = trimmed + " (Copy " + strconv.Itoa(n) + ")"
+		if !existingNames[strings.ToLower(cand)] {
+			return cand
+		}
+	}
+}
+
 func mapPrepareError(err error) error {
 	var prep *world.CardPrepareError
 	if errors.As(err, &prep) {

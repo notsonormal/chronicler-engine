@@ -807,7 +807,7 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 			r.Story[i].GameID = 0
 			for j := range r.Story[i].Swipes {
 				r.Story[i].Swipes[j].LLMMessageID = nil
-				r.Story[i].Swipes[j].State = ports.RemapSwipeState(r.Story[i].Swipes[j].State, idMap)
+				r.Story[i].Swipes[j].State = story.RemapSwipeState(r.Story[i].Swipes[j].State, idMap)
 			}
 		}
 		for i := range r.RewriteChats {

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/importcheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
@@ -16,7 +17,7 @@ import (
 )
 
 func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.GameID, error) {
-	if err := imp.Validate(); err != nil {
+	if err := importcheck.ValidateGameImport(imp); err != nil {
 		return 0, err
 	}
 
@@ -194,7 +195,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			swipes := make([]story.Swipe, len(m.Swipes))
 			for swIdx, sw := range m.Swipes {
 				ns := sw.Swipe
-				ns.State = ports.RemapSwipeState(sw.Swipe.State, msgIDMap)
+				ns.State = story.RemapSwipeState(sw.Swipe.State, msgIDMap)
 				stored := storedSwipe(swIdx, ns)
 				stored.Edited = sw.Edited
 				swipes[swIdx] = stored
@@ -232,7 +233,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 				}
 
 				for _, rawMem := range sw.MemoryEntries {
-					me := ports.RemapMemoryEntry(rawMem, msgIDMap)
+					me := story.RemapMemoryEntry(rawMem, msgIDMap)
 					nextSeqs.Mem++
 					mems = append(mems, cloneMemoryEntry(story.MemoryEntry{
 						ID:               nextSeqs.Mem,
@@ -250,7 +251,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 				}
 
 				for _, cc := range sw.CardChanges {
-					checked, _ := ports.RemapCardChange(cc.Change, msgIDMap).Checked(story.OriginMemoryWriter)
+					checked, _ := story.RemapCardChange(cc.Change, msgIDMap).Checked(story.OriginMemoryWriter)
 					nextSeqs.Card++
 					ct := now
 					if !cc.CreatedAt.IsZero() {
@@ -280,7 +281,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 				}
 
 				for _, rawCut := range sw.HistoryCuts {
-					c := ports.RemapHistoryCut(rawCut.Cut, msgIDMap)
+					c := story.RemapHistoryCut(rawCut.Cut, msgIDMap)
 					nextSeqs.HistoryCut++
 					ct := now
 					if !rawCut.CreatedAt.IsZero() {

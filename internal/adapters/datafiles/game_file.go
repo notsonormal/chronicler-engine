@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
+	"slices"
 	"strings"
 	"testing/fstest"
 	"time"
@@ -510,7 +512,7 @@ func validateGameFileLayout(memFS fstest.MapFS, worldKey string) error {
 		return invalidWorldFile("missing game.json")
 	}
 	freePersonaCount := 0
-	for name := range memFS {
+	for _, name := range slices.Sorted(maps.Keys(memFS)) {
 		switch {
 		case name == "format.json" || name == "game.json" || name == "presets.json":
 		case strings.HasPrefix(name, "worlds/"+worldKey+"/"):

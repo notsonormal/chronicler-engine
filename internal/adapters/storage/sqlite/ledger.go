@@ -249,7 +249,7 @@ func purgeRowsTx(ctx context.Context, conn *sql.Conn, sanitizeError func(string)
 		if err := r.Scan(&id, &hasReq, &hasResp, &parsedText, &errText); err != nil {
 			return err
 		}
-		nextErr := ports.SanitizePurgedError(errText, sanitizeError)
+		nextErr := story.SanitizePurgedError(errText, sanitizeError)
 		if hasReq || hasResp || parsedText != "" || nextErr != errText {
 			updates = append(updates, rowUpdate{id: id, errText: nextErr})
 		}

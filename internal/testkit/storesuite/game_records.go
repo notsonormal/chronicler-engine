@@ -719,7 +719,7 @@ func assertGameFileRecordsParity(t *testing.T, src, dst ports.GameFileRecords) {
 				cpSw := sw
 				cpSw.LLMMessageID = nil
 				cpSw.EventRecord = story.CloneEventRecord(sw.EventRecord)
-				cpSw.State = ports.RemapSwipeState(sw.State, idMap)
+				cpSw.State = story.RemapSwipeState(sw.State, idMap)
 				swipes[j] = cpSw
 			}
 			cp.Swipes = swipes

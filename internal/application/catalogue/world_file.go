@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -245,50 +244,20 @@ func (s *Worlds) Import(ctx context.Context, raw []byte) (world.World, error) {
 	personaReserved := map[string]bool{}
 
 	for {
-		newKeyStr, err := ChooseCopyKey(string(prepared.World.Key), KeepBaseIfFree, func(cand string) (bool, error) {
-			return worldTaken[cand] || worldReserved[cand], nil
-		})
+		batchPersonaUsed := make(map[string]bool, len(prepared.Personas))
+		imp, _, err := ResolveWorldCopy(
+			prepared,
+			func(cand string) bool { return worldTaken[cand] || worldReserved[cand] },
+			worldNames,
+			func(cand string) bool { return personaTaken[cand] || personaReserved[cand] },
+			batchPersonaUsed,
+		)
 		if err != nil {
 			return world.World{}, err
 		}
-		w := prepared.World.Clone()
-		w.Key = ident.WorldKey(newKeyStr)
-		if w.Key != prepared.World.Key {
-			w.Name = ChooseCopyWorldName(prepared.World.Name, worldNames)
-		}
-
-		chars := make([]world.Character, len(prepared.Characters))
-		for i, c := range prepared.Characters {
-			cp := c.Clone()
-			cp.WorldKey = w.Key
-			chars[i] = cp
-		}
-
-		personas := make([]world.Persona, len(prepared.Personas))
-		batchPersonaUsed := make(map[string]bool, len(prepared.Personas))
-		for i, p := range prepared.Personas {
-			cp := p.Clone()
-			cp.WorldKey = w.Key
-			pk, err := ChooseCopyKey(string(p.Key), KeepBaseIfFree, func(cand string) (bool, error) {
-				return personaTaken[cand] || personaReserved[cand] || batchPersonaUsed[cand], nil
-			})
-			if err != nil {
-				return world.World{}, err
-			}
-			cp.Key = ident.PersonaKey(pk)
-			batchPersonaUsed[pk] = true
-			personas[i] = cp
-		}
-
-		imp := ports.WorldImport{
-			World:      w,
-			Characters: chars,
-			Personas:   personas,
-			Images:     prepared.Images,
-		}
 		err = s.store.ImportWorld(ctx, imp)
 		if err == nil {
-			return w, nil
+			return imp.World, nil
 		}
 		var col *ports.ImportCollisionError
 		if !errors.As(err, &col) {
@@ -494,21 +463,55 @@ func RewriteCardImages(sheet *world.CardSheet, rewrite func(string) (string, err
 	return nil
 }
 
-func ChooseCopyWorldName(base string, existingNames map[string]bool) string {
-	trimmed := strings.TrimSpace(base)
-	if trimmed == "" {
-		trimmed = "Imported World"
+func ResolveWorldCopy(
+	prepared ports.WorldImport,
+	isWorldTaken func(string) bool,
+	worldNames map[string]bool,
+	isPersonaTaken func(string) bool,
+	batchPersonaUsed map[string]bool,
+) (ports.WorldImport, map[ident.PersonaKey]ident.PersonaKey, error) {
+	newKeyStr, err := ChooseCopyKey(string(prepared.World.Key), KeepBaseIfFree, func(cand string) (bool, error) {
+		return isWorldTaken(cand), nil
+	})
+	if err != nil {
+		return ports.WorldImport{}, nil, err
 	}
-	cand := trimmed + " (Copy)"
-	if !existingNames[strings.ToLower(cand)] {
-		return cand
+	w := prepared.World.Clone()
+	w.Key = ident.WorldKey(newKeyStr)
+	if w.Key != prepared.World.Key {
+		w.Name = ChooseCopyName(prepared.World.Name, "Imported World", worldNames)
 	}
-	for n := 2; ; n++ {
-		cand = trimmed + " (Copy " + strconv.Itoa(n) + ")"
-		if !existingNames[strings.ToLower(cand)] {
-			return cand
+
+	chars := make([]world.Character, len(prepared.Characters))
+	for i, c := range prepared.Characters {
+		cp := c.Clone()
+		cp.WorldKey = w.Key
+		chars[i] = cp
+	}
+
+	personas := make([]world.Persona, len(prepared.Personas))
+	personaKeyMap := make(map[ident.PersonaKey]ident.PersonaKey, len(prepared.Personas))
+	for i, p := range prepared.Personas {
+		cp := p.Clone()
+		cp.WorldKey = w.Key
+		pk, err := ChooseCopyKey(string(p.Key), KeepBaseIfFree, func(cand string) (bool, error) {
+			return isPersonaTaken(cand) || batchPersonaUsed[cand], nil
+		})
+		if err != nil {
+			return ports.WorldImport{}, nil, err
 		}
+		cp.Key = ident.PersonaKey(pk)
+		batchPersonaUsed[pk] = true
+		personaKeyMap[p.Key] = cp.Key
+		personas[i] = cp
 	}
+
+	return ports.WorldImport{
+		World:      w,
+		Characters: chars,
+		Personas:   personas,
+		Images:     prepared.Images,
+	}, personaKeyMap, nil
 }
 
 func NormalizeStaticRefForCompare(staticImages StaticImageReader, ref string) (string, error) {

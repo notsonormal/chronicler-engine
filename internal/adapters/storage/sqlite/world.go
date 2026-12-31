@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/importcheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
@@ -298,7 +299,7 @@ ORDER BY g.id ASC`, []any{key}, func(r *sql.Rows) error {
 }
 
 func (c *catalogStore) ImportWorld(ctx context.Context, imp ports.WorldImport) error {
-	if err := imp.Validate(); err != nil {
+	if err := importcheck.ValidateWorldImport(imp); err != nil {
 		return err
 	}
 	return c.db.write(ctx, func(q queryer) error {

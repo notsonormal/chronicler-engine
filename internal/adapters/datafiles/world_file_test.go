@@ -405,6 +405,11 @@ func TestDecodeWorldFileRejectsHostileInputs(t *testing.T) {
 			"worlds/a/world.json": validWorldJSON,
 			"settings.json":       []byte(`{}`),
 		}), "settings"},
+		{"unexpected file inside world file", makeZip(map[string][]byte{
+			"format.json":         validFormatJSON,
+			"worlds/a/world.json": validWorldJSON,
+			"extra.txt":           []byte("surprise"),
+		}), "unexpected entry"},
 		{"json entry exceeds 4MB", makeZip(map[string][]byte{
 			"format.json":         validFormatJSON,
 			"worlds/a/world.json": append([]byte(`{"id":"a","name":"A","description":"`), append(bytes.Repeat([]byte("a"), catalogue.MaxWorldJSONEntryBytes+10), []byte(`"}`)...)...),

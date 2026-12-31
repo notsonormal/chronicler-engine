@@ -372,3 +372,17 @@ func (m LLMMessage) Validate() error {
 	}
 	return nil
 }
+
+func SanitizePurgedError(errText string, fn func(string) string) string {
+	if errText == "" {
+		return ""
+	}
+	var next string
+	if fn != nil {
+		next = fn(errText)
+	}
+	if next == "" {
+		return "LLM call failed"
+	}
+	return next
+}
