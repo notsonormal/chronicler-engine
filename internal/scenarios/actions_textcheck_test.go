@@ -91,9 +91,11 @@ func TestRecognizedEngineCommandsBypassTextCheck(t *testing.T) {
 		a.Done()
 	}
 
-	rec = a.Post("/action/check", harness.Command("look at the casle"))
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "text-check-preview") {
-		t.Fatalf("plain input = %d %s", rec.Code, rec.Body)
+	for _, cmd := range []string{"look at the casle", "/unknown look at the casle"} {
+		rec = a.Post("/action/check", harness.Command(cmd))
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), "text-check-preview") {
+			t.Fatalf("%q = %d %s", cmd, rec.Code, rec.Body)
+		}
 	}
 }
 

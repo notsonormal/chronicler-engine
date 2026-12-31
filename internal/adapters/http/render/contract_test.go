@@ -46,18 +46,25 @@ func checkScreenPartParity(indexHTML string, jsFiles map[string]string, screenSp
 			}
 		}
 	}
-	if line := regexp.MustCompile(`The part names are ([^.]*)\.`).FindStringSubmatch(screenSpec); line == nil {
-		problems = append(problems, "docs/specs/screen.md has no line listing the part names")
-	} else {
-		var specParts []string
-		for _, m := range regexp.MustCompile("`([a-z-]+)`").FindAllStringSubmatch(line[1], -1) {
-			specParts = append(specParts, m[1])
-		}
-		if !slices.Equal(specParts, render.KnownParts) {
-			problems = append(problems, fmt.Sprintf("docs/specs/screen.md parts %v differ from render.KnownParts %v", specParts, render.KnownParts))
-		}
+	if specParts := specPartNames(screenSpec); !slices.Equal(specParts, render.KnownParts) {
+		problems = append(problems, fmt.Sprintf("docs/specs/screen.md parts %v differ from render.KnownParts %v", specParts, render.KnownParts))
 	}
 	return problems
+}
+
+var specPartTableRe = regexp.MustCompile(`(?m)^And the part names are:\n((?:[ \t]*\|[^\n]*\|\n)+)`)
+
+// specPartNames reads the data table of part names in docs/specs/screen.md.
+func specPartNames(screenSpec string) []string {
+	table := specPartTableRe.FindStringSubmatch(screenSpec)
+	if table == nil {
+		return nil
+	}
+	var names []string
+	for _, row := range strings.Split(strings.TrimSpace(table[1]), "\n") {
+		names = append(names, strings.Trim(row, " \t|"))
+	}
+	return names
 }
 
 func TestScreenPartsMatchAssetsAndSpec(t *testing.T) {

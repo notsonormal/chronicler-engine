@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
@@ -46,6 +47,12 @@ func TestScreenAnswersOneTemplateForEachPartInTheOrderAsked(t *testing.T) {
 	}
 	if rec.Header().Get("X-Game") != a.Game.String() {
 		t.Fatalf("X-Game %q", rec.Header().Get("X-Game"))
+	}
+
+	names := render.KnownParts
+	all := a.Get(fmt.Sprintf("/screen?parts=%s&rewrite_message=%d", strings.Join(names, ","), a.Last().ID))
+	if all.Code != 200 || !slices.Equal(partsOf(all.Body.String()), names) {
+		t.Fatalf("all parts %v: %d %v", names, all.Code, partsOf(all.Body.String()))
 	}
 }
 
@@ -440,9 +447,15 @@ func TestTwoTabsPlayIndependentlyThroughNamedRequests(t *testing.T) {
 	if d1.Code != 200 || d2.Code != 200 || d1.Body.String() == d2.Body.String() {
 		t.Fatalf("debug state: %d %s / %d %s", d1.Code, d1.Body, d2.Code, d2.Body)
 	}
-	room2 := a.Get("/fragment/message/"+strconv.FormatInt(int64(msgs2[len(msgs2)-1].ID), 10)+"/room", "X-Chronicler-Game", g2.String())
-	if room2.Code != 200 {
-		t.Fatalf("room dialog for g2 = %d %s", room2.Code, room2.Body)
+	if initial := activeGame(t, a); initial != g2 {
+		t.Fatalf("initial Game = %s, want %s", initial, g2)
+	}
+	room1 := "/fragment/message/" + strconv.FormatInt(int64(msgs1[len(msgs1)-1].ID), 10) + "/room"
+	if rec := a.Get(room1, "X-Chronicler-Game", g1.String()); rec.Code != 200 {
+		t.Fatalf("room dialog for g1 = %d %s", rec.Code, rec.Body)
+	}
+	if rec := a.Get(room1); rec.Code == 200 {
+		t.Fatalf("room dialog of a g1 Message with no header = %d %s", rec.Code, rec.Body)
 	}
 }
 

@@ -7,28 +7,6 @@ Endpoints:
 - `GET /fragment/games/:id/settings` (the Game settings form)
 - `GET /screen?parts=status-display` (the status display)
 
-An Autoplay **run** plays the Persona by itself. It starts ordinary Jobs one after the other, picked by the rules below. The run holds its Game from its start until it ends, also between two Jobs. When the budget or an accept that cannot read a record ends the run, that accept lets go of the Game.
-
-A **cycle** ends when a Job of the run ends without a failure line and leaves the story on a Narration. So a Continue Job answers an Input. Or the event Narration of a Trigger answers it, when the Trigger fires in the Job that wrote the Input. The **budget** is the number of cycles: it counts the answered Inputs of the run.
-
-The next Job of a run is picked by the first of these rules that applies. These rules also pick the first Job.
-
-- A Continue, when the last Message is an Input.
-- An Action whose text is the raw text of the first Option, when the Game has an offered set. Every time the Game has an offered set, the first one is used.
-- An Impersonate, in every other case. So a Game with "Generate options after each narration" off impersonates, and so does a Game whose Options run failed.
-
-A run ends for one of these reasons:
-
-- A stop.
-- A reset or a delete of the Game.
-- The budget.
-- A Job of the run that ends with a failure line.
-- An accept that cannot read a record of the Game.
-
-A failed Options run and a fallback of the Quantifier do not stop it.
-
-The status display of a Game that a run holds answers the status `autoplay` with the label `Autoplay: cycle <cycle>/<budget> <step label>` while a Job runs, and `Autoplay: cycle <cycle>/<budget>` between two Jobs. The cycle is the number of the cycle that is in progress. The step labels are the ones of Scenario 1 of `docs/specs/dashboard.md`.
-
 ## Scenarios
 
 #### Scenario 1: A run on a fresh Game plays its cycles and the Game is then idle
@@ -107,11 +85,11 @@ And the Game is idle
 
 ```gherkin
 Given a Game with "Generate options after each narration" set
-And a Game whose last Message is a Narration that offers "Search the desk", "Question the guard" and "Leave the hall", in this order
+And a Game whose last Message is a Narration that offers "Search the **old** desk", "Question the guard" and "Leave the hall", in this order
 When the client POST /autoplay with cycles=1
 And the run ends
 Then the first Job of the run is an Action Job with the first Option's text, with no Impersonate call
-And the story log holds, after that Narration, the Input "Search the desk" and a Narration
+And the story log holds, after that Narration, the Input "Search the **old** desk", with the markup of the Option as it is, and a Narration
 And the Game is idle
 ```
 
@@ -188,7 +166,7 @@ When the client POST /action with command="look"
 And the client POST /swipe/new
 And the client switches to the other Swipe of the last Message
 And the client POST /history/:id with a new text
-And the client POST /history/delete
+And the client POST /history/delete, /action/check, /retrigger, /message/:id/room, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use, /rewrite/remove, /game/characters/save, /game/characters/reset and /game/characters/card-change
 Then each response status is 409
 And each response body carries "Still thinking..."
 And the story log is as it was when the pause began
@@ -287,8 +265,6 @@ And the Game is idle
 ```
 
 #### Scenario 20: While a Job or a run holds the Game, the story log renders its story-changing controls disabled and the options dock shows no Options
-
-While any Job or Autoplay run holds the Game, the story log renders its story-changing controls disabled, and the server refuses story writes while busy. While Send is held (including Draft Jobs, `/options`, `/impersonate`, a failed Job that still holds Send, and an Autoplay run), the options dock shows no Options and Game settings Save renders disabled. Once a Narration Job frees Send for post-Quantifier Options or write ahead, the options dock shows the offered set and Game settings Save renders enabled. Story-log controls still stay disabled (Scenario 19 of `docs/specs/story_memory.md`). An Autoplay run writes the story by itself, so the story log and Game settings Save render disabled. Scenarios 20 to 24 of `docs/specs/autoplay.md` test this rule.
 
 ```gherkin
 Given a Game whose last Message is a Narration with two Swipes, the second one active
@@ -463,8 +439,6 @@ And the status display answers with no failure line
 ```
 
 #### Scenario 31: A failed Impersonate Job ends the run and stores nothing of its cycle
-
-A failed Continue Job keeps the Impersonate Input of its cycle (Scenario 4 of `docs/specs/autoplay.md`), and the next run narrates it (Scenario 2 of `docs/specs/autoplay.md`).
 
 ```gherkin
 Given a Game whose narrator call of the Impersonate Job fails

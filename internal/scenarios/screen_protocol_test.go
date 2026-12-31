@@ -17,6 +17,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/jobsuite"
 )
@@ -231,6 +232,30 @@ func TestStampOfAnswerIsStampAfterItsWrite(t *testing.T) {
 	if bad.Code != 400 || badRev != afterRev || bad.Header().Get("X-Revision") != stampAfterBad {
 		t.Fatalf("bad POST /games: code=%d stamp=%q changes=%q", bad.Code, bad.Header().Get("X-Revision"), stampAfterBad)
 	}
+
+	stampIs := func(label string, rec *httptest.ResponseRecorder, status int, want string) {
+		t.Helper()
+		if now, _ := changesStamp(t, a); rec.Code != status || rec.Header().Get("X-Revision") != now || (want != "" && now != want) {
+			t.Fatalf("%s: code=%d stamp=%q changes=%q want=%q", label, rec.Code, rec.Header().Get("X-Revision"), now, want)
+		}
+	}
+	a.Game = activeGame(t, a)
+	game, err := a.Store.Game(context.Background(), a.Game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	form := settingsFormValues(game)
+	form.Set("display_name", "A New Name")
+	stampIs("settings save", a.Post("/games/"+a.Game.String()+"/settings", form), 200, "")
+
+	stamp, _ := changesStamp(t, a)
+	stampIs("delete of an unknown Game", a.Post("/games/99999999/delete", nil), 200, stamp)
+
+	form.Set("display_name", "")
+	stampIs("empty Display name", a.Post("/games/"+a.Game.String()+"/settings", form), 400, "")
+
+	a.Faults.Fail("SaveSettings", errors.New("planted failure"))
+	stampIs("failed write", a.Post("/settings/text-check", url.Values{"check_mode": {"spell"}}), 500, "")
 }
 
 // [docs/specs/screen.md] SCENARIO: 3
@@ -441,6 +466,26 @@ func TestRequestWithoutHeaderOrWithActiveGameActsOnActiveGame(t *testing.T) {
 	}
 	if got := a.Rows()[0].Text; got != "Second edit." {
 		t.Fatalf("second Game should stay untouched: %q", got)
+	}
+
+	third := a.StartGame("tower", "amy", nil)
+	for _, path := range []string{"/games/" + first.String() + "/switch", "/games/" + first.String() + "/delete"} {
+		if rec := a.Post(path, nil); rec.Code != 200 {
+			t.Fatalf("POST %s = %d %s", path, rec.Code, rec.Body)
+		}
+	}
+	for _, newest := range []ident.GameID{second, third} {
+		a.Game = newest
+		opening := fmt.Sprintf("/history/%d", a.Rows()[0].ID)
+		if rec := a.Post(opening, url.Values{"text": {"Saved last."}}, "X-Chronicler-Game", newest.String()); rec.Code != 200 {
+			t.Fatalf("save %s: %d %s", newest, rec.Code, rec.Body)
+		}
+		if rec := a.Post(opening, url.Values{"text": {"No name."}}); rec.Code != 200 {
+			t.Fatalf("headerless edit of the Game saved last: %d %s", rec.Code, rec.Body)
+		}
+		if got := a.Rows()[0].Text; got != "No name." {
+			t.Errorf("Game %s saved last holds %q", newest, got)
+		}
 	}
 }
 
@@ -774,6 +819,7 @@ func TestAFormTestFromAnotherSiteIsRefusedAndCallsNoProvider(t *testing.T) {
 
 	for _, headers := range [][]string{
 		{"Origin", "http://example.com"},
+		{"Origin", "https://example.com"},
 		{"Sec-Fetch-Site", "none"},
 		nil,
 	} {
@@ -782,8 +828,33 @@ func TestAFormTestFromAnotherSiteIsRefusedAndCallsNoProvider(t *testing.T) {
 			t.Errorf("allowed headers %v: status = %d: %s", headers, rec.Code, rec.Body)
 		}
 	}
-	if len(a.Model.Requests()) != 3 {
-		t.Fatalf("provider ran %d tests, want 3", len(a.Model.Requests()))
+	if len(a.Model.Requests()) != 4 {
+		t.Fatalf("provider ran %d tests, want 4", len(a.Model.Requests()))
+	}
+
+	rowsBefore := len(a.Rows())
+	before, _ := changesStamp(t, a)
+	assertEveryPostRefusedFromAnotherSite(t, a, "X-Chronicler-Game", "999999")
+	if after, _ := changesStamp(t, a); after != before || len(a.Rows()) != rowsBefore {
+		t.Fatalf("refused requests wrote: stamp %s -> %s, rows %d -> %d", before, after, rowsBefore, len(a.Rows()))
+	}
+	assertEveryPostRefusedFromAnotherSite(t, harness.New(t, harness.NoGame()))
+}
+
+func assertEveryPostRefusedFromAnotherSite(t *testing.T, a *harness.App, headers ...string) {
+	t.Helper()
+	before, _ := changesStamp(t, a)
+	for _, r := range a.Handler.Routes {
+		if r.Method != http.MethodPost {
+			continue
+		}
+		rec := a.Post(r.Pattern, harness.Command("look"), append([]string{"Origin", "https://evil.example"}, headers...)...)
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("POST %s from another site = %d, want 403: %s", r.Pattern, rec.Code, rec.Body)
+		}
+		if after, _ := changesStamp(t, a); after != before {
+			t.Errorf("POST %s from another site moved the revision: %s -> %s", r.Pattern, before, after)
+		}
 	}
 }
 

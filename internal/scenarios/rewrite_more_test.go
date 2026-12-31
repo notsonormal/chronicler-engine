@@ -24,14 +24,14 @@ import (
 )
 
 // [docs/specs/rewrite.md] SCENARIO: 26
-func TestRewriteWithMissingStartStateAnswers500AndShowsFailureLine(t *testing.T) {
+func TestRewriteThatCannotReadTheStoryAnswers500AndShowsFailureLine(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	a.Model.Queue("narration", mock.Reply{Text: "First narration."})
 	a.Run("look")
 	narr := a.Last()
 
-	a.Faults.Fail("Story", errors.New("start state missing in storage"))
+	a.Faults.Fail("Story", errors.New("story read failed"))
 	rec := a.Post("/rewrite", url.Values{
 		"message": {fmt.Sprint(narr.ID)},
 		"request": {"Shorter"},
@@ -46,7 +46,7 @@ func TestRewriteWithMissingStartStateAnswers500AndShowsFailureLine(t *testing.T)
 	if len(lines) != 2 || lines[1] != wantLine {
 		t.Fatalf("500 lines = %q, want 2nd line %q", lines, wantLine)
 	}
-	harness.CheckFailed(t, a.Status(), wantLine, "start state missing in storage")
+	harness.CheckFailed(t, a.Status(), wantLine, "story read failed")
 	if got := a.Get("/debug/is_busy").Body.String(); got != "false" {
 		t.Fatalf("Game still busy: %q", got)
 	}
