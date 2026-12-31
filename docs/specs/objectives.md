@@ -1,13 +1,5 @@
 # Feature Spec: Objectives
 
-A World can hold Objectives that name the Objectives they need and the lore entries that serve as their material. Every Objective whose needed Objectives have ended can be current at the same time. The Swipe state stores each Objective's state (`waiting`, `current`, `done`, or `skipped`) and a Narration count for each current Objective.
-
-When an Objective becomes current at a Message, `<ObjectiveStarted>` (naming the Objective and its keyed material) appends to the history stream at that Message. When an Objective ends (`done` or `skipped`) at a Message, `<ObjectiveEnded>` appends at that Message. After a history cut, `<ObjectiveStarted>` returns only while its Objective stays current and has keyed material. The directions of all current Objectives show in World order in an `<Objective>` block after the Author's Note under the plan lead-in. Due Trigger nudges follow `<Objective>` in a `<Nudge>` block. Calls that speak for the player (Options, Impersonate, and a Draft of an Input) omit `<Objective>`, `<Nudge>`, `<ObjectiveStarted>`, and `<ObjectiveEnded>`. When a nudge Trigger names an Objective, its `every` repeat interval counts that Objective's Narrations.
-
-An Objective ends through its `done_when` sentence (checked by the Objective check call) or through a named `done_by` Trigger. After a Narration, an event Narration, or a Retrigger, the Objective check runs concurrently with the Quantifier. It checks each `current` Objective with a `done_when` sentence. It also checks each `waiting` Objective with non-empty `needs` when every needed Objective is ended or `current` with a `done_when` sentence. An Objective behind a `waiting` Objective or a `current` `done_by` Objective stays unasked.
-
-When Objective check marks an Objective done, the Swipe state stores its `quote` if given. `GET /debug/state` lists every Objective in World order with its state, its Narration count when current, and its `quote` when done. A Retry starts from the prior Swipe state, undoing completion and removing the quote. An Impersonate skips the Objective check call and ends no Objective. A `done_by` Trigger with an event Narration ends its Objective in the event Narration's Swipe state, so a failed event call ends nothing.
-
 Endpoints:
 - `POST /action`
 - `POST /message/:id/swipe/:index`
@@ -77,13 +69,18 @@ And the debug state shows "arrive" as done and "leave" as current with 0 Narrati
 #### Scenario 5: A Trigger with `after` waits for that many Narrations of its Objective
 
 ```gherkin
-Given a Game with two current Objectives "branch_a" and "branch_b"
+Given a Game with two current Objectives "branch_a" and "branch_b", where "branch_a" has a done_when sentence
 And a Trigger that names "branch_a" with "after" 2 and a Trigger that names "branch_b" with "after" 3
 When the client POST /action
 Then neither Trigger has fired and no event Narration was written
 When the client POST /action
 Then only the Trigger for "branch_a" has fired and an event Narration was written
 And the debug state shows both "branch_a" and "branch_b" as current with 2 Narrations
+And the <Objective> block of the last Narration call holds the direction of "branch_a" before that of "branch_b"
+And the Objective check ran after each Narration and after the event Narration
+When the client POST /history/delete removes the event Narration
+And the client POST /retrigger on the Narration that fired it and the Game is no longer busy
+Then the Objective check ran once more, after the event Narration that the Retrigger wrote
 ```
 
 #### Scenario 6: A Retry starts from the prior Objective state

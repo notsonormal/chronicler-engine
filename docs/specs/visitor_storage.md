@@ -1,6 +1,12 @@
 # Feature Spec: Visitor Storage Protocol
 
-In browser storage mode, the server exposes `/browser-storage/*` endpoints so the browser can fetch changed records incrementally and restore a visitor's engine across server restarts.
+Endpoints:
+- `GET /browser-storage/manifest`
+- `GET /browser-storage/state`
+- `GET /browser-storage/game?id=<id>`
+- `GET /browser-storage/image?hash=<hash>`
+- `POST /browser-storage/restore`
+- `POST /browser-storage/forget`
 
 ## Scenarios
 
@@ -66,12 +72,12 @@ When a client with no cookie or an unknown cookie sends POST /browser-storage/fo
 Then the response is 200 OK JSON {"ok":true} and zero new visitor engines are created
 ```
 
-#### Scenario 7: SQLite mode hides browser storage endpoints and browser storage UI
+#### Scenario 7: The `sqlite` storage mode hides browser storage endpoints and browser storage UI
 
 ```gherkin
-Given a server in SQLite storage mode and a server in browser storage mode
+Given a server in `sqlite` storage mode and a server in browser storage mode
 When clients request GET /browser-storage/manifest, GET /changes, Settings, and Connection form on both servers
-Then the SQLite server returns 404 Not Found on /browser-storage/manifest, omits browser_storage from /changes, and omits the Browser Storage subtab and browser API key note
+Then the `sqlite` server returns 404 Not Found on /browser-storage/manifest, omits browser_storage from /changes, and omits the Browser Storage subtab and browser API key note
 And the browser-storage server includes "browser_storage": true in /changes, renders the Browser Storage subtab with Forget everything, and renders the browser API key note in the Connection form
 ```
 

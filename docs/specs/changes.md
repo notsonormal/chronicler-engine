@@ -3,25 +3,12 @@
 Endpoints:
 - `GET /changes` (engine-wide; ignores `?game=` and `X-Chronicler-Game`)
 
-The server keeps one **revision** for the whole engine. It goes up once a write is committed, so a client that reads a new revision then reads the new data. A change of the busy state of any Game also raises it. A read and a rolled-back transaction leave it as it was. A failed save leaves it as it was, unless the engine saves a failure line for the Game. That save raises it.
-
-`GET /changes` answers one JSON object with no HTML:
-
-| Field | Meaning |
-|---|---|
-| `server` | The id of this server process. It is the same in every answer of one process. |
-| `revision` | One number for the whole engine. It only goes up. |
-| `browser_storage` | Present and `true` only when browser storage mode is active. |
-| `demo` | Present only when demo mode is active (`enabled`, `provider_label`, `terms_url`, `privacy_url`, and `locked_connection_id`). |
-
-A new server process starts the revision again. So a client compares the `revision` together with the `server` id.
-
 ## Scenarios
 
 #### Scenario 1: The answer holds the server id and the revision
 
 ```gherkin
-Given a SQLite non-demo server
+Given a `sqlite` non-demo server
 When the client GET /changes
 Then the response status is 200
 And the response body is a JSON object with exactly the fields `server` and `revision`

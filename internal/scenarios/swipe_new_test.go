@@ -69,7 +69,23 @@ func TestMainRetryReplacesNarrationWithNewSwipe(t *testing.T) {
 	if last.ID != firstID || last.SwipeCount != 2 || last.ActiveSwipeIndex != 1 || last.Text != "Second." {
 		t.Fatalf("last = %+v", last)
 	}
+	requireSwipeTexts(t, a, firstID, "First.", "Second.")
 	requireIdle(t, a)
+
+	a.Model.Queue("narration", mock.Reply{Text: "Third."})
+	retryLast(t, a)
+	requireSwipeTexts(t, a, firstID, "First.", "Second.", "Third.")
+}
+
+func requireSwipeTexts(t *testing.T, a *harness.App, id ident.MessageID, want ...string) {
+	t.Helper()
+	var got []string
+	for _, s := range storedMessage(t, a, id).Swipes {
+		got = append(got, s.Text)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("swipe texts = %q, want %q", got, want)
+	}
 }
 
 // [docs/specs/swipe_new.md] SCENARIO: 2

@@ -1,13 +1,7 @@
 # Feature Spec: Context for the Last Prompt Sent
 
-Reads:
+Endpoints:
 - `GET /screen?parts=context&context_mode=sent`
-- `views.Reader.ContextSent`
-- `calls.SentParts`
-
-Context can inspect the prompt that wrote the active Swipe of the last Narration Message (including an Event Narration, or an Opening Narration that was Retried or Rewritten). It reads stored state, makes no model call, and writes nothing.
-
-Each recorded call stores structural prompt part spans with no prompt text inside the list. Each generated Swipe (from Narration, Retry, Event, Impersonate, or a used Rewrite Draft) keeps the ID of its LLM message. Without sliced prompt text (`StopStoringPrompts`, purged prompts, or `SingleUserMessage`), `"Changed since call"` detects removed persistent items and token-size shifts on unwrapped parts, while full text comparison requires stored sliced prompt text.
 
 ## Scenarios
 
@@ -27,7 +21,7 @@ And Next prompt holds the new Character card text while Sent prompt marks the ch
 ```gherkin
 Given a Game that runs Narration, Retry, Event, Impersonate, and a Rewrite Draft (including a prompt holding a Markdown image)
 When each call is recorded with its prompt parts after image removal
-Then walking PromptParts sequentially across calls.SentParts(rawRequest) slices every sent message from byte 0 to len(text) with zero gaps and zero overlaps
+Then the stored prompt parts of each call, taken in order, cover every sent message from its first byte to its last with zero gaps and zero overlaps
 ```
 
 #### Scenario 3: Retry and Rewrite Draft link each Swipe to its own LLM message across Swipe switches
@@ -44,7 +38,7 @@ Then Swipe 2 links to call C and Sent prompt shows call C
 #### Scenario 4: Older records without stored part spans show raw sent messages undivided with a reason
 
 ```gherkin
-Given a Narration Message whose linked LLM message has non-empty RawRequest and no PromptParts
+Given a Narration Message whose linked LLM message holds a raw request and no stored prompt parts
 When the client reads Context for the last prompt sent
 Then Sent prompt shows the raw sent messages undivided with a clear reason explaining why part breakdown is unavailable
 ```
@@ -52,18 +46,22 @@ Then Sent prompt shows the raw sent messages undivided with a clear reason expla
 #### Scenario 5: Prompt storing off or purged prompts show part names and sizes without prompt text
 
 ```gherkin
-Given a Game whose Narration call ran with StopStoringPrompts enabled (or whose stored prompts were purged)
+Given a Game whose Narration call ran with Stop storing prompts on (or whose stored prompts were purged)
 When the client reads Context for the last prompt sent
-Then PromptParts contains zero prompt text
+Then the stored prompt parts hold no prompt text
 And Sent prompt shows the part names and sizes across the seven slices with no prompt text and a clear reason
+When the player then clears the Author's Note that the call held, and changes the descriptions of the Persona and of a Character card
+And the client reads Context for the last prompt sent
+Then Sent prompt marks the Author's Note, which left the prompt, and the Persona, whose size changed, as "Changed since call"
+And it marks nothing else: the changed Character card and the Messages show no mark
 ```
 
-#### Scenario 6: SingleUserMessage connections show raw sent text undivided beside the list of parts
+#### Scenario 6: Single User Message connections show raw sent text undivided beside the list of parts
 
 ```gherkin
-Given a Connection with SingleUserMessage enabled
+Given a Connection with Single User Message on
 When a Narration call runs and the client reads Context for the last prompt sent
-Then the LLM message records SingleUserMessage as true
+Then the LLM message records that the call sent a Single User Message
 And Sent prompt shows the undivided raw sent text beside the list of parts with a clear reason
 ```
 
@@ -88,8 +86,9 @@ Then Sent prompt still shows the linked call's prompt and marks that the reply t
 #### Scenario 9: GET /screen?parts=context&context_mode=sent renders per-tab Game sent prompts, metadata, Changed since call, and all five failure modes
 
 ```gherkin
-Given two saved Games G1 and G2 where G1 and G2 hold distinct sent prompts, Edited replies, Prompt storing off, SingleUserMessage, Older records, Pruned or unlinked calls, and later Player changes
+Given two saved Games G1 and G2 where G1 and G2 hold distinct sent prompts, Edited replies, Prompt storing off, Single User Message, Older records, Pruned or unlinked calls, and later Player changes
 When the client requests GET /screen?parts=context&context_mode=sent with X-Chronicler-Game set to G1 or G2
 Then each response renders only that Game's Context sent template with no edit, save, filter, or search controls
+And the reads make no model call and leave the revision of GET /changes
 And Sent prompt displays the mode toggle, call metadata (Provider, Model, Timestamp, Provider tokens), the seven clickable slices, Changed since call badges, and clear notices for every failure mode
 ```

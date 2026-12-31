@@ -23,23 +23,6 @@ Endpoints:
 
 ### Settings panel
 
-In SQLite mode, the panel splits into three client-side sub-tabs: **Connections** (default),
-**Text Check**, and **Prompt Storage**; browser storage mode adds a fourth **Browser Storage** sub-tab
-and a browser API key note in the Connection form. The selected sub-tab is view state. It lives in `aria-selected`
-on the sub-tab buttons and in `hidden` on the sub-tab panels. Each lists
-its attribute in `data-keep`, so a load of the panel keeps the selected
-sub-tab.
-
-The panel is a part of the screen (`settings`): its
-fragment carries no root element of its own. The connection forms and the
-result of a connection Test open in the edit dialog, outside the panel. So a
-load of the panel never meets them.
-
-A save answers nothing on success: an empty 200. An invalid value answers a 400 error
-fragment, and a failure a 500 error fragment. The page shows the report of a save in
-the notice place, or in the form that holds the typed input. The change reaches the
-screen when the panel loads.
-
 #### Scenario 1: Settings panel renders the Connections, Text Check, and Prompt Storage sub-tabs
 
 ```gherkin
@@ -137,8 +120,6 @@ Then the Delete control of the only Connection is disabled and its title is "Can
 ```
 
 ### POST /settings/text-check — auto-save
-
-Text Check is instant: the mode applies on change, with no Save button.
 
 #### Scenario 8: The text-check auto-save stores the mode
 
@@ -271,10 +252,6 @@ And a following GET /screen?parts=settings still lists the connection rows
 
 ### GET /fragment/connections/new and GET /fragment/connections/{id}/edit — the connection forms
 
-A connection form is a dialog fragment: its root carries `data-dialog-form`, and
-its heading has the id `edit-dialog-title`. The client puts it in the edit
-dialog. Cancel closes the dialog in the browser and sends no request.
-
 #### Scenario 17: The connection forms answer dialog fragments
 
 ```gherkin
@@ -286,6 +263,7 @@ When the client GET /fragment/connections/{id}/edit for a saved connection
 Then the response is 200
 And the body is a dialog fragment titled with the connection's name, with a form that posts to /connections/{id}/edit
 And each form has a Cancel control, a Test control for the typed values, and its own error slot
+And the root of each form carries data-dialog-form, and its heading has the id edit-dialog-title
 ```
 
 #### Scenario 18: The connection forms list the providers and mark the stored one
@@ -495,10 +473,6 @@ And the stored Connection holds no provider order and allows other providers
 
 ### POST /connections/{id}/test — connection test
 
-The test sends one short fixed prompt to a connection and reports the result
-inline. It runs only on a click and writes no LLM Messages row, so it never
-moves role health or the failure banner.
-
 #### Scenario 37: A passing connection test reports the reply time and records nothing
 
 ```gherkin
@@ -508,6 +482,8 @@ Then the response is 200
 And the body is a dialog fragment that reports a successful reply naming the connection's model and the reply time
 And the LLM Messages list is still empty
 And no role's health has a backend or a failure
+When a Role's last call has failed and the client tests that connection again
+Then the role health and the failure banner are as they were before the test
 ```
 
 #### Scenario 38: A failed connection test renders the error disclosure
@@ -518,6 +494,7 @@ When the client tests that connection
 Then the response is 200
 And the body is a dialog fragment with a short failure message and a Details disclosure holding the raw failure text
 And the LLM Messages list is still empty
+And the role health and the failure banner are as they were before the test
 ```
 
 ### POST /connections/test — test the form's values
@@ -553,8 +530,6 @@ And the saved connections are unchanged
 ```
 
 #### Scenario 42: A Connection at another address than the default of its provider gets no key of the environment
-
-A Connection gets the API key of the environment only when its address is the default address of its provider.
 
 ```gherkin
 Given the environment holds an OpenRouter API key
@@ -636,8 +611,6 @@ And the saved connections are unchanged
 ```
 
 ### Prompt Storage
-
-The Prompt Storage sub-tab holds the **Stop storing prompts** setting, which is off by default. Turning it on opens a confirmation dialog asking whether to also delete prompts and replies that are already stored.
 
 #### Scenario 50: Prompt Storage sub-tab renders the Stop storing prompts switch off by default
 
@@ -738,7 +711,7 @@ When a client requests GET /fragment/connections/{id}/edit
 Then the response is 200 and contains an "API key stored" indicator
 And the conn_api_key input value is empty
 And the response body does not contain the sentinel API key
-When the client requests every route in server.Routes
+When the client requests every route of the router
 Then zero responses contain the sentinel API key
 ```
 
@@ -771,12 +744,12 @@ Then the response is 400
 And the stored Connection is unchanged
 ```
 
-#### Scenario 60: Stored SQLite Connection API keys are encrypted at rest when an encryption key is configured
+#### Scenario 60: Stored database Connection API keys are encrypted at rest when an encryption key is configured
 
 ```gherkin
-Given a SQLite server started with CHRONICLER_ENCRYPTION_KEY or encryption_key_file holding an initial key
+Given a `sqlite` server started with CHRONICLER_ENCRYPTION_KEY or encryption_key_file holding an initial key
 When the client saves a Connection with a secret API key
-Then the SQLite file stores an enc:v1: value with no plaintext API key bytes on disk
+Then the database file stores an enc:v1: value with no plaintext API key bytes on disk
 And the Connection still sends its API key on model calls
 When the server restarts with a new key prepended ahead of the old key
 Then the server starts and opens the stored API key

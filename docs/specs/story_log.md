@@ -173,18 +173,18 @@ Then the response is 200 with an empty body
 And the client GET /screen?parts=story-log shows the new text on that Message
 ```
 
-#### Scenario 15: The story log sends its requests through htmx and renders the controls of an edit
+#### Scenario 15: Each control of the story log declares its own request, and the log renders the controls of an edit
 
 ```gherkin
 Given a Game whose story ends on an Impersonate Input that offers Retrigger
 When the client GET /screen?parts=story-log
 Then each .log-entry renders .edit-actions with a .save-btn, a .cancel-btn and one error slot
 And each .save-btn sends the edit of its Message with the text of #edit-textarea
-And the last .log-entry renders .delete-btn, .retrigger-btn and the Retry control as htmx requests
+And the last .log-entry renders .delete-btn, .retrigger-btn and the Retry control, each with its POST request in its markup
 And .delete-btn asks the player to confirm before it sends
 And .delete-btn, .retrigger-btn and the Retry control name the last Message in the field message
 When the last Message has two Swipes
-Then the Previous swipe control and the Next swipe control are htmx requests that name the switch
+Then the Previous swipe control and the Next swipe control each declare a POST request that names the switch
 And no button of the log calls a script that sends a request
 ```
 
@@ -199,8 +199,6 @@ And GET /screen?parts=story-log renders "Julian steps past {{persona_background}
 ```
 
 ### The World description and the images
-
-The World description shows above the opening Narration. It is no Message. An image shows only in the text that the World's author wrote: the World description and the opening Narration that the World made. An image line is a line that holds only a Markdown image.
 
 #### Scenario 17: A new Game shows the World description above the opening Narration, and the prompt does not change
 
@@ -241,7 +239,7 @@ And the response holds the .world-description block
 #### Scenario 20: The opening Narration and the World description show every image, local or remote
 
 ```gherkin
-Given a World whose Scenario text holds an image line with a local path and an image line with a remote address
+Given a World whose Scenario text holds an image line (a line that holds only a Markdown image) with a local path and an image line with a remote address
 And whose description holds an image line with a local path and an image line with a remote address
 And a new Game of that World
 When the client GET /screen?parts=story-log
@@ -280,13 +278,11 @@ And the record of each LLM message holds no image line
 
 #### Scenario 23: A Narration shows a link only to a web address
 
-A link in story text shows only when its address starts with `http://` or `https://`. Another link shows only its words.
-
 ```gherkin
 Given a model whose Narration holds a link with the address "javascript:alert(document.domain)" and a link with the address "https://example.com/notice"
 When the client POST /action with command="look"
 Then the shown text of the Narration holds the words of the first link, with no link and no "javascript:"
-And the shown text holds the second link with its address
+And the shown text holds the second link with its address, because only a link whose address starts with "http://" or "https://" shows as a link
 And the `data-raw-text` of the Message, which fills the edit form, holds the raw Markdown of both links
 ```
 

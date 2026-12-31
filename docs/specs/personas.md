@@ -17,10 +17,6 @@ Endpoints:
 - `POST /personas/:key/copy`
 - `GET /images/:hash`
 
-The copy request names its source in the path. It names its target in the form field `target`. Its value is `world:<key>` for a World or `free` for the Free Personas.
-
-The Persona editor, copy dialog, and delete confirmation dialog open inside `#edit-dialog-body`. A create or an edit is a `multipart/form-data` request: its text fields are the card, and its optional files `headshot_upload` and `profile_upload` are the portrait uploads. Valid creates, edits, copies, and deletes return an empty 200 and bump the revision stamp. A copy also names the copy's selection and editor in `X-Chronicler-Copy-Selection` and `X-Chronicler-Copy-Edit`. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Persona return 404.
-
 ## Scenarios
 
 #### Scenario 1: Creating a World Persona and a Free Persona saves all fields, trims name, drops blank inventory lines, and allows empty optional fields
@@ -140,8 +136,6 @@ And the picker of the edit form of the Free Persona lists the uploads
 
 #### Scenario 10: A Persona file of a refused type or size answers 400 or 413, and a save that fails after the read stores nothing
 
-The form of a card save has a size limit of 21 MB: two images of 10 MB and 1 MB for the text fields.
-
 ```gherkin
 Given a World "test"
 When the client POST /worlds/test/personas or /personas with an SVG file in profile_upload
@@ -177,7 +171,8 @@ Then the response is 200 and offers "Target World", "Third World", and "Free Per
 When the client GET /fragment/personas/wanderer/copy
 Then the response is 200 and offers only the Worlds as targets, never "Free Personas"
 When the client POST /worlds/source_world/personas/julian/copy sends "julian" to "target_world" and to Free Personas, and POST /personas/wanderer/copy sends the Free Persona "wanderer" to "target_world" and "third_world"
-Then each response is 200 with an empty body, and its selection and editor headers name the copies "julian_4", "julian_5", "wanderer_2", and "wanderer_3"
+Then each response is 200 with an empty body, and its X-Chronicler-Copy-Selection and X-Chronicler-Copy-Edit headers name the copies "julian_4", "julian_5", "wanderer_2", and "wanderer_3"
+And each copy request names its source in the path and its target in the form field "target", as "world:<key>" or "free"
 And each stored copy belongs to its target and has the source's sheet text, images, and inventory
 And each copy's editor dialog opens with its readonly key and the same fields, while both source Personas stay unchanged
 And the running Game row and story stay unchanged

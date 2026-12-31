@@ -2,6 +2,7 @@ package scenarios_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -411,6 +413,18 @@ func TestContextSentPromptStoringOffShowsNamesAndSizesWithoutPromptText(t *testi
 	t.Parallel()
 	a := harness.New(t, harness.WithStorePrompts(false))
 	const secretAction = "SECRET-ACTION-NEVER-STORED-8842"
+	setAuthorsNote := func(note string) {
+		t.Helper()
+		form := harness.CreateForm(t, a, "tower", "amy")
+		form.Del("world_key")
+		form.Del("persona_key")
+		form.Set("display_name", "Lantern Game")
+		form.Set("authors_note", note)
+		if rec := a.Post("/games/"+a.Game.String()+"/settings", form); rec.Code != 200 {
+			t.Fatalf("POST settings = %d %s", rec.Code, rec.Body)
+		}
+	}
+	setAuthorsNote("Keep the room cold.")
 	a.Model.Queue("narration", mock.Reply{Text: "Quiet reply."})
 	a.Run(secretAction)
 
@@ -463,6 +477,40 @@ func TestContextSentPromptStoringOffShowsNamesAndSizesWithoutPromptText(t *testi
 		if it.ChangedSinceCall {
 			t.Fatalf("unchanged message %+v falsely marked ChangedSinceCall when StopStoringPrompts is on", it)
 		}
+	}
+
+	setAuthorsNote("")
+	longer := strings.Repeat("A much longer description. ", 20)
+	if err := a.Store.Update(t.Context(), a.Game, func(tx ports.GameTx) error {
+		if err := tx.SavePlayerChanges(story.NewPlayerChange{
+			TargetKind: story.CardPersona, Field: story.FieldDescription, NewText: longer,
+		}); err != nil {
+			return err
+		}
+		return tx.SavePlayerChanges(story.NewPlayerChange{
+			TargetKind: story.CardCharacter, TargetID: "ann", Field: story.FieldDescription,
+			NewText: longer, WorldText: "A guard.",
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	v, err = a.Reader.ContextSent(t.Context(), a.Game, false)
+	if err != nil {
+		t.Fatalf("ContextSent: %v", err)
+	}
+	var marked []string
+	for _, s := range v.Slices {
+		for _, it := range s.Items {
+			if it.ChangedSinceCall {
+				marked = append(marked, it.Kind)
+			}
+		}
+	}
+	slices.Sort(marked)
+	want := []string{string(prompt.PartAuthorsNote), string(prompt.PartPersona)}
+	slices.Sort(want)
+	if !slices.Equal(marked, want) {
+		t.Fatalf("marked without stored text = %v, want %v", marked, want)
 	}
 }
 
@@ -657,11 +705,15 @@ func TestScreenContextSentPartScopesPerTabAndRendersAllModes(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		revision, calls := revisionOf(t, a), len(a.Model.Requests())
 		rec1 := a.Get("/screen?parts=context&context_mode=sent", "X-Chronicler-Game", fmt.Sprint(gid))
 		rec2 := a.Get("/screen?parts=context&context_mode=sent", "X-Chronicler-Game", fmt.Sprint(second))
 		recGone := a.Get("/screen?parts=context&context_mode=sent", "X-Chronicler-Game", "999999")
 		if rec1.Code != 200 || rec2.Code != 200 || recGone.Code != 200 {
 			t.Fatalf("codes = %d, %d, %d", rec1.Code, rec2.Code, recGone.Code)
+		}
+		if after := revisionOf(t, a); after != revision || len(a.Model.Requests()) != calls {
+			t.Errorf("the reads wrote or called a model: revision %d -> %d, calls %d -> %d", revision, after, calls, len(a.Model.Requests()))
 		}
 		b1, b2, bGone := rec1.Body.String(), rec2.Body.String(), recGone.Body.String()
 

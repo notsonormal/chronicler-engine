@@ -187,6 +187,10 @@ func TestStoryMemoryDraftUseDropsOwnMessageEntryAndRewritesAheadWithDraft(t *tes
 	}
 	a.Done()
 	draftID := firstDraftID(t, a, lastID)
+	requests := a.Model.Requests()
+	if got := reqUserPrompt(requests[len(requests)-1]); strings.Contains(got, memFirstEntry) {
+		t.Fatalf("Draft prompt holds the entry that covers the Narration itself:\n%s", got[:min(len(got), 500)])
+	}
 
 	useSeen := len(a.Model.Requests())
 	if rec := a.Post("/rewrite/use", url.Values{"message": {fmt.Sprint(lastID)}, "draft": {fmt.Sprint(draftID)}}); rec.Code != 200 {

@@ -67,6 +67,10 @@ func TestStoryMemoryCutWritesEntryBeforeNarrationAndShowsOpeningAndEntries(t *te
 	if !ok || !strings.Contains(entriesBlock, memFirstEntry) {
 		t.Fatalf("<MemoryEntries> missing %q:\n%s", memFirstEntry, block)
 	}
+	wantEntry := fmt.Sprintf("[#%d-#%d] Day 1, evening. The inn. Took part: Ann.\n%s", leaving[0], newestLeaving, memFirstEntry)
+	if !strings.Contains(entriesBlock, wantEntry) {
+		t.Fatalf("<MemoryEntries> missing %q:\n%s", wantEntry, block)
+	}
 	if strings.Contains(narrationPrompt, left.Text) {
 		t.Fatalf("narrator prompt unexpectedly holds left Message #%d", newestLeaving)
 	}
