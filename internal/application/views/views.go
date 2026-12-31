@@ -164,7 +164,12 @@ func (r *Reader) demoBudgetExhausted(ctx context.Context, gameID *ident.GameID) 
 	}
 	if cfg, err := r.store.Settings(ctx); err == nil {
 		locked := r.demo.Policy.LockedConnection.ID
-		if cfg.Slots.Narration != locked && cfg.Slots.Quantifier != locked && cfg.Slots.ObjectiveCheck != locked {
+		slots := cfg.Slots
+		if slots.Narration != locked &&
+			slots.Quantifier != locked &&
+			slots.ObjectiveCheck != locked &&
+			slots.Impersonate != locked &&
+			slots.Options != locked {
 			return false
 		}
 	}
@@ -484,17 +489,12 @@ type Status struct {
 	Kind                StatusKind
 	Label               string
 	Failure             failure.Failure
-	DemoMode            bool
-	DemoProviderLabel   string
 	DemoBudgetExhausted bool
 }
 
 func (r *Reader) Status(ctx context.Context, id ident.GameID) Status {
 	st := r.status(ctx, id)
-	base := Status{
-		DemoMode:          r.demo.Policy.Enabled,
-		DemoProviderLabel: r.demo.Policy.ProviderLabel,
-	}
+	var base Status
 	switch st.State {
 	case jobspec.StatusThinking:
 		base.Kind = Thinking

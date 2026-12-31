@@ -9,12 +9,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
@@ -564,5 +566,61 @@ func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 	memstore.WantOK(t, "gap", err)
 	if len(vGap.Entries) != 100 || vGap.Entries[0].ID != all[20].ID {
 		t.Fatalf("gap = len %d start %d (want %d)", len(vGap.Entries), vGap.Entries[0].ID, all[20].ID)
+	}
+}
+
+func TestDemoBudgetExhaustedChecksAllFiveRoleSlots(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := newFixture(t)
+	demo := calls.DemoKey{
+		Policy: settings.DemoPolicy{
+			Enabled: true,
+			LockedConnection: settings.Connection{
+				ID: "demo", Name: "Demo", Provider: settings.ProviderOpenRouter, Model: "m",
+			},
+			ProviderLabel: "OpenRouter",
+			TermsURL:      "https://openrouter.ai/terms",
+			PrivacyURL:    "https://openrouter.ai/privacy",
+		},
+		APIKey: func() string { return "demo-key" },
+	}
+	reader := f.reader.WithDemo(demo)
+
+	if _, err := f.store.RecordCall(ctx, story.LLMMessage{
+		Role: failure.Narrator, Kind: story.CallNarration, Provider: "OpenRouter", Model: "m", Error: failure.LineDemoLimitReached,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	setSlots := func(slots settings.ConnectionSlots) {
+		memstore.WantOK(t, "save settings", f.store.SaveSettings(ctx, settings.Settings{
+			Connections: []settings.Connection{
+				demo.Policy.LockedConnection,
+				{ID: "visitor", Name: "Visitor", Provider: settings.ProviderOpenRouter, Model: "m", APIKey: "vk"},
+			},
+			Slots: slots,
+		}))
+	}
+
+	setSlots(settings.ConnectionSlots{
+		Narration: "visitor", Quantifier: "visitor", ObjectiveCheck: "visitor", Impersonate: "demo", Options: "visitor",
+	})
+	if !reader.DemoInfo(ctx, &f.game).BudgetExhausted {
+		t.Fatal("expected BudgetExhausted = true while Impersonate still uses locked demo connection")
+	}
+
+	setSlots(settings.ConnectionSlots{
+		Narration: "visitor", Quantifier: "visitor", ObjectiveCheck: "visitor", Impersonate: "visitor", Options: "demo",
+	})
+	if !reader.DemoInfo(ctx, &f.game).BudgetExhausted {
+		t.Fatal("expected BudgetExhausted = true while Options still uses locked demo connection")
+	}
+
+	setSlots(settings.ConnectionSlots{
+		Narration: "visitor", Quantifier: "visitor", ObjectiveCheck: "visitor", Impersonate: "visitor", Options: "visitor",
+	})
+	if reader.DemoInfo(ctx, &f.game).BudgetExhausted {
+		t.Fatal("expected BudgetExhausted = false once all five slots use visitor connections")
 	}
 }

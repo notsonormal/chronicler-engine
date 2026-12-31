@@ -2658,8 +2658,9 @@ input[type="checkbox"]:focus {
     position: sticky;
     bottom: 0;
     background: var(--color-bg-secondary);
+    border-top: 1px solid var(--color-border);
     box-shadow: 0 -8px 8px var(--color-bg-secondary);
-    padding-top: var(--spacing-sm);
+    padding-top: var(--spacing-md);
 }
 
 .game-character-dialog .editor-tabpanel {
@@ -3795,7 +3796,7 @@ input[type="checkbox"]:focus {
     transition: all 0.15s ease;
 }
 
-.retrigger-btn:hover {
+.retrigger-btn:hover:not(:disabled) {
     background: var(--color-accent-cyan);
     color: var(--color-bg-primary);
 }

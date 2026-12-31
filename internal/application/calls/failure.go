@@ -10,6 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
@@ -172,6 +173,10 @@ func RedactMessage(msg story.LLMMessage, callErr error) story.LLMMessage {
 		msg.Error = SafeError(callErr)
 	}
 	return msg
+}
+
+func IsLockedDemoLimit(demo DemoKey, connID ident.ConnectionID, err error) bool {
+	return err != nil && demo.Policy.IsLockedConnection(connID) && IsDemoLimitError(err)
 }
 
 func IsDemoLimitError(err error) bool {

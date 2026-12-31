@@ -92,7 +92,10 @@ func TestLoadServerConfigDemoModeValidationAndForcing(t *testing.T) {
 	defer func() { _ = app.Close() }()
 	changesRec := httptest.NewRecorder()
 	app.Handler.ServeHTTP(changesRec, httptest.NewRequest(http.MethodGet, "/changes", nil))
-	if changesRec.Code != http.StatusOK || !strings.Contains(changesRec.Body.String(), `"provider_label":"OpenRouter"`) || !strings.Contains(changesRec.Body.String(), `"terms_url":"https://openrouter.ai/terms"`) {
+	if changesRec.Code != http.StatusOK ||
+		!strings.Contains(changesRec.Body.String(), `"provider_label":"OpenRouter"`) ||
+		!strings.Contains(changesRec.Body.String(), `"terms_url":"https://openrouter.ai/terms"`) ||
+		!strings.Contains(changesRec.Body.String(), `"privacy_url":"https://openrouter.ai/privacy"`) {
 		t.Fatalf("GET /changes = %d %s", changesRec.Code, changesRec.Body.String())
 	}
 
@@ -161,6 +164,18 @@ func TestLoadServerConfigDemoModeValidationAndForcing(t *testing.T) {
 				"demo": map[string]any{
 					"enabled":   true,
 					"terms_url": "javascript:alert(1)",
+					"connection": map[string]any{
+						"id": "demo", "name": "Demo", "provider": "openrouter", "model": "m",
+					},
+				},
+			},
+		},
+		{
+			name: "non-http privacy_url rejected",
+			body: map[string]any{
+				"demo": map[string]any{
+					"enabled":     true,
+					"privacy_url": "javascript:alert(1)",
 					"connection": map[string]any{
 						"id": "demo", "name": "Demo", "provider": "openrouter", "model": "m",
 					},

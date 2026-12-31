@@ -82,7 +82,7 @@ Given a server in browser storage mode started with an encryption key
 When a visitor plays an Action, saves a Connection API key, and uploads an image
 Then /browser-storage/state, /browser-storage/game, and /browser-storage/image return sealed bytes containing no story text, names, or API key in plain text
 And unchanged Games and images keep identical wire hashes across generations
-When a fresh server starts with a new key prepended ahead of the old key and the visitor posts /browser-storage/restore
+When a fresh server starts with a new key prepended ahead of the old key and the visitor sends POST /browser-storage/restore
 Then the restore succeeds and the next save re-seals with the new primary key
 When a fresh server starts with an encryption key and receives an earlier plain restore
 Then the restore succeeds and the next save seals the payloads

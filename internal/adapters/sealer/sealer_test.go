@@ -160,6 +160,22 @@ func TestSealerRejectsTamperedAndWrongKeyPayloads(t *testing.T) {
 	if _, err := s1.OpenString("enc:v1:!!!not-base64!!!"); !errors.Is(err, sealer.ErrDecrypt) {
 		t.Fatalf("bad base64 OpenString = %v, want ErrDecrypt", err)
 	}
+	encEmpty, err := s1.SealString("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s1.OpenString(strings.TrimRight(encEmpty, "=")); !errors.Is(err, sealer.ErrDecrypt) {
+		t.Fatalf("unpadded base64 OpenString = %v, want ErrDecrypt", err)
+	}
+	// Flip an unused trailing padding bit in a 28-byte (== padded) sealed string:
+	// non-strict StdEncoding ignores it and would decrypt successfully, while Strict() rejects it.
+	const b64Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	nonCanonical := []byte(encEmpty)
+	pos := len(nonCanonical) - 3
+	nonCanonical[pos] = b64Alphabet[strings.IndexByte(b64Alphabet, nonCanonical[pos])^1]
+	if _, err := s1.OpenString(string(nonCanonical)); !errors.Is(err, sealer.ErrDecrypt) {
+		t.Fatalf("non-canonical padding bits OpenString = %v, want ErrDecrypt", err)
+	}
 }
 
 func TestParseKeysFormatsAndValidation(t *testing.T) {

@@ -117,7 +117,7 @@ func (ts *TestService) TestConnection(ctx context.Context, conn settings.Connect
 	})
 	elapsed := time.Since(started)
 	if err != nil {
-		if ts.demo.Policy.IsLockedConnection(conn.ID) && calls.IsDemoLimitError(err) {
+		if calls.IsLockedDemoLimit(ts.demo, conn.ID, err) {
 			return TestResult{}, demoBudgetError{}
 		}
 		// Reasoning models can spend TestMaxTokens before emitting content, which still proves reachability.
@@ -130,7 +130,18 @@ func (ts *TestService) TestConnection(ctx context.Context, conn settings.Connect
 			}, nil
 		}
 		var missing *ports.MissingKeyError
-		if errors.As(err, &modelErr) || errors.As(err, &missing) {
+		if errors.As(err, &modelErr) {
+			if ts.demo.Policy.IsLockedConnection(conn.ID) && apiKey != "" {
+				cp := *modelErr
+				cp.Detail = strings.ReplaceAll(cp.Detail, apiKey, "[REDACTED]")
+				cp.URL = strings.ReplaceAll(cp.URL, apiKey, "[REDACTED]")
+				cp.RawRequest = ""
+				cp.RawResponse = ""
+				return TestResult{}, &cp
+			}
+			return TestResult{}, err
+		}
+		if errors.As(err, &missing) {
 			return TestResult{}, err
 		}
 		if callCtx.Err() != nil && ctx.Err() == nil {
@@ -140,10 +151,14 @@ func (ts *TestService) TestConnection(ctx context.Context, conn settings.Connect
 				ElapsedSecs: int(elapsed.Seconds()),
 			}
 		}
+		detail := err.Error()
+		if ts.demo.Policy.IsLockedConnection(conn.ID) && apiKey != "" {
+			detail = strings.ReplaceAll(detail, apiKey, "[REDACTED]")
+		}
 		return TestResult{}, &ports.ModelError{
 			Kind:   ports.ErrNetwork,
 			URL:    conn.BaseURLOrDefault() + "/chat/completions",
-			Detail: err.Error(),
+			Detail: detail,
 		}
 	}
 	backend := reply.Backend

@@ -177,11 +177,28 @@ test("privacy notice gates the first Action in demo mode, remembers acknowledgem
     }
     await page.setViewportSize({ width: 1280, height: 720 });
 
+    const blockedPaths: string[] = [];
+    page.on("request", (req) => {
+      const urlPath = new URL(req.url()).pathname;
+      if (["/action/check", "/swipe/new", "/retrigger", "/rewrite", "/autoplay"].includes(urlPath)) {
+        blockedPaths.push(urlPath);
+      }
+    });
+
     await expect(page.locator("#command-input")).toBeDisabled();
     await expect(page.locator("#submit-btn")).toBeDisabled();
+    await expect(page.locator("#more-actions-btn")).toBeDisabled();
+    const rewriteBtn = page.locator("#story-log .rewrite-btn").first();
+    await expect(rewriteBtn).toBeDisabled();
+    const retryBtn = page.locator('#story-log [hx-post="/swipe/new"]').first();
+    await expect(retryBtn).toBeVisible();
+    await expect(retryBtn).toBeDisabled();
+
     await submitCommand(page);
-    await page.locator("#story-log .rewrite-btn").first().click();
+    await rewriteBtn.click({ force: true });
+    await retryBtn.click({ force: true });
     await expect(page.locator("#rewrite-panel")).toBeHidden();
+    expect(blockedPaths).toEqual([]);
     expect(stub.calls).toHaveLength(0);
 
     const ackBtn = page.locator("#demo-privacy-ack");
@@ -192,6 +209,10 @@ test("privacy notice gates the first Action in demo mode, remembers acknowledgem
     await expect(notice).toHaveCount(0);
     await expect(page.locator("#command-input")).toBeEnabled();
     await expect(page.locator("#command-input")).toBeFocused();
+    await expect(page.locator("#submit-btn")).toBeEnabled();
+    await expect(page.locator("#more-actions-btn")).toBeEnabled();
+    await expect(rewriteBtn).toBeEnabled();
+    await expect(retryBtn).toBeEnabled();
     expect(await page.evaluate(() => localStorage.getItem("chronicle.demoPrivacyAck"))).toBe("1");
 
     await page.reload();

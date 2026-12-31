@@ -59,12 +59,13 @@ The server renders all request-sending controls and report slots inside screen p
 
 The server renders `disabled` for conditions the engine knows: a busy Game, a view-only Game during Autoplay, or a boundary swipe arrow. The Games pager uses `aria-disabled` so keyboard focus survives morphs. CSS marks controls with in-flight requests as busy. The story-log edit lock and its capture-phase click guard block Edit and the last Message's control row while an inline edit is open, because only the browser knows that local draft exists.
 
-Most scripts never write `disabled`, so every screen load restores the true server state and no failed request strands a button disabled. The Action input and Autoplay cycle budget stay enabled during requests so focus stays put. Four shell/dialog exceptions update controls client-side because no screen load reaches them:
+Most scripts never write `disabled`, so every screen load restores the true server state and no failed request strands a button disabled. The Action input and Autoplay cycle budget stay enabled during requests so focus stays put. Shell and dialog exceptions update controls client-side because no screen load reaches them:
 
 - The Rewrite request form sits outside its `[data-part]`; script sets `aria-disabled` and `readOnly` while the panel reports busy or a submit is in flight.
 - An open Game settings dialog sits outside every part; script mirrors the `data-settings-held` marker from the `games` part onto the Save button.
 - The New Game dialog disables Persona selection and submit when the chosen World has no compatible Persona.
 - The per-Game Character/Persona card dialog updates Relationship controls via `syncGamePartnerControls` in `assets/dashboard-card-editor.js`, disabling already-chosen partner options and the Add relationship button when no unused partner remains.
+- The public demo privacy gate (`assets/dashboard-demo.js`) disables `#command-input`, `#submit-btn`, and `#more-actions-btn` until acknowledged.
 
 The cost is that CSS-only busy indication on ordinary in-flight controls sends no separate signal to assistive technology; duplicate submits on the same form are dropped by HTMX (`hx-sync="this:drop"`), the saves of the story editor wait for each other in a queue so that none is lost, and the engine refuses concurrent conflicting sends.
 

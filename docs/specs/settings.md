@@ -780,7 +780,7 @@ Then the SQLite file stores an enc:v1: value with no plaintext API key bytes on 
 And the Connection still sends its API key on model calls
 When the server restarts with a new key prepended ahead of the old key
 Then the server starts and opens the stored API key
-And saving Settings re-encrypts it with the new primary key
+And saving Settings re-encrypts the stored API key with the new primary key
 When the server restarts with no encryption key or a wrong encryption key
 Then startup fails with an error naming the missing or mismatched encryption key
 And offline chronicler export --db succeeds without the encryption key and omits all API keys

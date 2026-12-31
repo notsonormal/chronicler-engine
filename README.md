@@ -90,17 +90,17 @@ Supported fields (all optional; unknown fields stop startup):
 - `starting_persona`: Persona key tried first when creating a boot Game, following the same rules as `-persona`.
 - `store_prompts`: Boolean controlling whether prompt and reply bodies may be stored (defaults to `true` when omitted).
 - `encryption_key_file`: Path to a file holding one or more base64-encoded 32-byte AES-256-GCM keys, separated by commas or newlines. Relative paths resolve against the current working directory. `CHRONICLER_ENCRYPTION_KEY` overrides this file when both are set.
-- `demo`: Optional public demo object (`enabled`, `connection`, `provider_label`, `terms_url`, `privacy_url`). When `enabled` is `true`, `storage_mode` is forced to `"browser"`, `store_prompts` is forced to `false`, Text Check and debug routes are disabled, and visitors get only the locked `openrouter` Connection (`id`, `name`, `provider`, `model`, optional token limits and `base_url` matching OpenRouter's standard URL) plus their own OpenRouter or OpenCode Go Connections with their own keys. The demo API key comes from `CHRONICLER_DEMO_API_KEY` (falling back to `OPENROUTER_API_KEY` for the locked Connection only).
+- `demo`: Optional public demo object (`enabled`, `connection`, `provider_label`, `terms_url`, `privacy_url`). When `enabled` is `true`, the server forces `storage_mode` to `"browser"`, forces `store_prompts` to `false`, and disables Text Check and debug routes. Visitors get the locked `openrouter` Connection (`id`, `name`, `provider`, `model`, optional limits, and optional standard OpenRouter `base_url`) plus their own OpenRouter or OpenCode Go Connections with their own keys. The demo API key comes from `CHRONICLER_DEMO_API_KEY` (falling back to `OPENROUTER_API_KEY` for the locked Connection only).
 
 API keys and passwords come from environment variables or `.env` only. Any secret-bearing field (such as `api_key`, `encryption_key`, `password`, `token`, or `secret`) stops startup, except `encryption_key_file` and the numeric `demo.connection.max_context_tokens`, `demo.connection.max_history_tokens`, and `demo.connection.max_output_tokens` limits.
 
-### Encryption at Rest
+### Encryption at rest
 
-By default, stored SQLite Connection API keys and browser storage saves stay plain.
+By default, stored SQLite Connection API keys and browser storage payloads stay plain.
 To encrypt them at rest with AES-256-GCM, set `CHRONICLER_ENCRYPTION_KEY` in the environment or `.env`, or set `encryption_key_file` in the Server config.
 Provide one or more 32-byte keys encoded in base64, separated by commas or newlines.
 The server encrypts new writes with the first key and decrypts with any key in the list, so you can prepend a new key to rotate keys without losing saved data.
-In SQLite mode, `connections.api_key` is encrypted on disk; offline `chronicler export --db` opens the database without the encryption key and omits all API keys.
+In SQLite mode, stored Connection API keys are encrypted on disk. Offline `chronicler export --db` opens the database without the encryption key and omits all API keys.
 In browser storage mode, the server seals state, Game, and image payloads before sending them to the browser for IndexedDB storage.
 
 ### Extra Data Folders

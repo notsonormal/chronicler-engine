@@ -133,18 +133,36 @@ func IsSealed(data []byte) bool {
 	return bytes.HasPrefix(data, []byte(BinaryMagic))
 }
 
-// Seal encrypts plaintext into a versioned binary envelope with a fresh random nonce.
-func (s *Sealer) Seal(plaintext []byte) ([]byte, error) {
+func (s *Sealer) sealRaw(prefix, plaintext, aad []byte) ([]byte, error) {
 	aead := s.aeads[0]
 	nonce := make([]byte, aead.NonceSize())
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
 		return nil, fmt.Errorf("sealer: generate nonce: %w", err)
 	}
-	out := make([]byte, 0, len(BinaryMagic)+len(nonce)+len(plaintext)+aead.Overhead())
-	out = append(out, BinaryMagic...)
+	out := make([]byte, 0, len(prefix)+len(nonce)+len(plaintext)+aead.Overhead())
+	out = append(out, prefix...)
 	out = append(out, nonce...)
-	out = aead.Seal(out, nonce, plaintext, []byte(BinaryMagic))
+	out = aead.Seal(out, nonce, plaintext, aad)
 	return out, nil
+}
+
+func (s *Sealer) openRaw(raw, aad []byte) ([]byte, error) {
+	nonceSize := s.aeads[0].NonceSize()
+	if len(raw) < nonceSize+s.aeads[0].Overhead() {
+		return nil, ErrDecrypt
+	}
+	nonce, body := raw[:nonceSize], raw[nonceSize:]
+	for _, aead := range s.aeads {
+		if plain, err := aead.Open(nil, nonce, body, aad); err == nil {
+			return plain, nil
+		}
+	}
+	return nil, ErrDecrypt
+}
+
+// Seal encrypts plaintext into a versioned binary envelope with a fresh random nonce.
+func (s *Sealer) Seal(plaintext []byte) ([]byte, error) {
+	return s.sealRaw([]byte(BinaryMagic), plaintext, []byte(BinaryMagic))
 }
 
 // Open decrypts a binary envelope sealed by Seal using any configured key.
@@ -152,31 +170,16 @@ func (s *Sealer) Open(sealed []byte) ([]byte, error) {
 	if !IsSealed(sealed) {
 		return nil, ErrDecrypt
 	}
-	rest := sealed[len(BinaryMagic):]
-	nonceSize := s.aeads[0].NonceSize()
-	if len(rest) < nonceSize+s.aeads[0].Overhead() {
-		return nil, ErrDecrypt
-	}
-	nonce, body := rest[:nonceSize], rest[nonceSize:]
-	for _, aead := range s.aeads {
-		if plain, err := aead.Open(nil, nonce, body, []byte(BinaryMagic)); err == nil {
-			return plain, nil
-		}
-	}
-	return nil, ErrDecrypt
+	return s.openRaw(sealed[len(BinaryMagic):], []byte(BinaryMagic))
 }
 
 // SealString encrypts plaintext into an "enc:v1:" base64 envelope with a fresh random nonce.
 func (s *Sealer) SealString(plaintext string) (string, error) {
-	aead := s.aeads[0]
-	nonce := make([]byte, aead.NonceSize())
-	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
-		return "", fmt.Errorf("sealer: generate nonce: %w", err)
+	raw, err := s.sealRaw(nil, []byte(plaintext), []byte(TextPrefix))
+	if err != nil {
+		return "", err
 	}
-	buf := make([]byte, 0, len(nonce)+len(plaintext)+aead.Overhead())
-	buf = append(buf, nonce...)
-	buf = aead.Seal(buf, nonce, []byte(plaintext), []byte(TextPrefix))
-	return TextPrefix + base64.StdEncoding.EncodeToString(buf), nil
+	return TextPrefix + base64.StdEncoding.EncodeToString(raw), nil
 }
 
 // OpenString decrypts an "enc:v1:" string sealed by SealString using any configured key.
@@ -185,19 +188,13 @@ func (s *Sealer) OpenString(sealed string) (string, error) {
 	if !ok {
 		return "", ErrDecrypt
 	}
-	raw, err := base64.StdEncoding.DecodeString(payload)
+	raw, err := base64.StdEncoding.Strict().DecodeString(payload)
 	if err != nil {
 		return "", ErrDecrypt
 	}
-	nonceSize := s.aeads[0].NonceSize()
-	if len(raw) < nonceSize+s.aeads[0].Overhead() {
-		return "", ErrDecrypt
+	plain, err := s.openRaw(raw, []byte(TextPrefix))
+	if err != nil {
+		return "", err
 	}
-	nonce, body := raw[:nonceSize], raw[nonceSize:]
-	for _, aead := range s.aeads {
-		if plain, err := aead.Open(nil, nonce, body, []byte(TextPrefix)); err == nil {
-			return string(plain), nil
-		}
-	}
-	return "", ErrDecrypt
+	return string(plain), nil
 }

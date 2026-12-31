@@ -59,10 +59,10 @@ func ResolveKey(c settings.Connection, env Env, demo DemoKey) (string, error) {
 		}
 		return APIKey(c, env), nil
 	}
-	if err := demo.Policy.ValidateCallConnection(c); err != nil {
-		return "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
-	}
 	if demo.Policy.IsLockedConnection(c.ID) {
+		if err := demo.Policy.ValidateCallConnection(c); err != nil {
+			return "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
+		}
 		var key string
 		if demo.APIKey != nil {
 			key = nonBlank(demo.APIKey())
@@ -74,6 +74,20 @@ func ResolveKey(c settings.Connection, env Env, demo DemoKey) (string, error) {
 			}
 		}
 		return key, nil
+	}
+	if nonBlank(c.APIKey) == "" {
+		probe := c
+		probe.APIKey = "present"
+		if err := demo.Policy.ValidateCallConnection(probe); err != nil {
+			return "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
+		}
+		return "", &ports.MissingKeyError{
+			Connection: c.Label(),
+			Detail:     c.ProviderLabel() + " connection '" + c.Label() + "' has no API key: in demo mode, enter your own API key in Settings",
+		}
+	}
+	if err := demo.Policy.ValidateCallConnection(c); err != nil {
+		return "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
 	}
 	return nonBlank(c.APIKey), nil
 }

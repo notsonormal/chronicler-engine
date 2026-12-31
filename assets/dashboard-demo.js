@@ -30,15 +30,21 @@ function readDemoState() {
   };
 }
 
+const DEMO_PRIVACY_GATED_SELECTOR = [
+  "#command-input",
+  "#submit-btn",
+  "#more-actions-btn",
+  "#options-dock .option-btn",
+  "#options-dock .options-strip .mini-btn",
+  "#story-log .rewrite-btn",
+  '#story-log [hx-post="/swipe/new"]',
+  '#story-log [hx-post="/retrigger"]',
+].join(", ");
+
 function applyDemoPrivacyGate(gated) {
   demoPrivacyGated = gated;
-  const controls = [
-    document.getElementById("command-input"),
-    document.getElementById("submit-btn"),
-    document.getElementById("more-actions-btn"),
-  ];
+  const controls = document.querySelectorAll(DEMO_PRIVACY_GATED_SELECTOR);
   for (const control of controls) {
-    if (!control) continue;
     if (gated) {
       if (!control.disabled) {
         control.disabled = true;
@@ -190,7 +196,7 @@ function ensureDemoBudgetBanner(state) {
   const body = document.createElement("p");
   body.className = "demo-banner-text";
   body.textContent =
-    "Add your own OpenRouter or OpenCode Go key in Settings to keep playing, or come back tomorrow when the daily budget resets.";
+    "To keep playing right away, enter an OpenRouter or OpenCode Go API key in Settings.";
   banner.appendChild(body);
 
   const actions = document.createElement("div");
@@ -204,7 +210,7 @@ function ensureDemoBudgetBanner(state) {
 
   const alt = document.createElement("span");
   alt.className = "demo-budget-alt";
-  alt.textContent = "or come back tomorrow";
+  alt.textContent = "or come back tomorrow when the daily budget resets.";
   actions.appendChild(alt);
   banner.appendChild(actions);
 
@@ -218,15 +224,17 @@ function syncDemoUI() {
 }
 
 document.addEventListener("screen:loaded", syncDemoUI);
+document.body.addEventListener("htmx:afterSwap", syncDemoUI);
+
+function isDemoPrivacyGatedTrigger(element) {
+  if (!(element instanceof Element)) return false;
+  return element.matches(
+    '#command-form, #autoplay-form, #rewrite-form, .options-regen-form, [hx-post="/swipe/new"], [hx-post="/retrigger"]',
+  );
+}
 
 function blockIfDemoPrivacyGated(evt, element) {
-  if (!demoPrivacyGated || !element) return;
-  const blockedForm =
-    element.id === "command-form" ||
-    element.id === "autoplay-form" ||
-    element.id === "rewrite-form" ||
-    (element.classList && element.classList.contains("options-regen-form"));
-  if (!blockedForm) return;
+  if (!demoPrivacyGated || !isDemoPrivacyGatedTrigger(element)) return;
   evt.preventDefault();
   evt.stopImmediatePropagation();
   const ackBtn = document.getElementById("demo-privacy-ack");
@@ -258,7 +266,7 @@ document.addEventListener(
     if (!(target instanceof Element)) return;
     if (
       target.closest(
-        "#options-dock .option-btn, #options-dock .options-strip .mini-btn, #story-log .rewrite-btn",
+        '#options-dock .option-btn, #options-dock .options-strip .mini-btn, #story-log .rewrite-btn, #story-log [hx-post="/swipe/new"], #story-log [hx-post="/retrigger"]',
       )
     ) {
       evt.preventDefault();

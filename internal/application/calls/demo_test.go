@@ -50,10 +50,20 @@ func TestDemoKeyIsolationAndLimitClassification(t *testing.T) {
 		return ""
 	}
 
-	// Visitor connection without its own key never falls back to env or demo key.
+	// Visitor connection without its own key returns MissingKeyError without env var, never falls back to env or demo key.
 	keylessVisitor := settings.Connection{ID: "v1", Name: "Visitor", Provider: settings.ProviderOpenRouter, Model: "m"}
-	if _, err := calls.ResolveKey(keylessVisitor, env, demo); !errors.Is(err, errtext.ErrInvalidInput) {
-		t.Fatalf("keyless visitor ResolveKey = %v, want ErrInvalidInput", err)
+	_, keylessErr := calls.ResolveKey(keylessVisitor, env, demo)
+	var missingErr *ports.MissingKeyError
+	if !errors.As(keylessErr, &missingErr) || missingErr.EnvVar != "" || strings.Contains(missingErr.Error(), "OPENROUTER_API_KEY") {
+		t.Fatalf("keyless visitor ResolveKey = %v, want MissingKeyError without env var", keylessErr)
+	}
+	if line := calls.FailureOf(keylessErr).Line; line != "No key: Visitor (set in Settings)." {
+		t.Fatalf("keyless visitor FailureOf line = %q", line)
+	}
+	// Disallowed provider on visitor connection still returns ErrInvalidInput.
+	badProviderVisitor := settings.Connection{ID: "v-bad", Name: "Local", Provider: settings.ProviderOllama, Model: "m"}
+	if _, err := calls.ResolveKey(badProviderVisitor, env, demo); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("ollama visitor ResolveKey = %v, want ErrInvalidInput", err)
 	}
 
 	// Locked demo connection receives only the demo key, never a connection-embedded key.
@@ -121,7 +131,47 @@ func TestDemoKeyIsolationAndLimitClassification(t *testing.T) {
 		t.Fatalf("visitor 402 line = %q, want %q", got, failure.LineNoCredit)
 	}
 
+	// Keyless visitor call logs via logMissingKey, not logCallFailure.
+	var keyLogBuf bytes.Buffer
+	keyLog := slog.New(slog.NewTextHandler(&keyLogBuf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	keyRec := calls.New(func(settings.Connection) (ports.Model, error) { return m, nil }, store, clock{}, env, keyLog).
+		WithForceStopStoringPrompts(true).
+		WithDemo(demo)
+	if _, err := keyRec.Complete(context.Background(), call(keylessVisitor), nil); err == nil {
+		t.Fatal("expected keyless visitor Complete error")
+	}
+	if !strings.Contains(keyLogBuf.String(), "provider key missing") || strings.Contains(keyLogBuf.String(), "provider call failed") {
+		t.Fatalf("unexpected keyless log output: %s", keyLogBuf.String())
+	}
+
 	if strings.Contains(logBuf.String(), demoSecret) || strings.Contains(logBuf.String(), visitorSecret) || strings.Contains(logBuf.String(), envSecret) {
 		t.Fatalf("secret leaked in logs: %s", logBuf.String())
+	}
+}
+
+func TestCompleteAndReadFailsFastOnLockedDemoLimit(t *testing.T) {
+	t.Parallel()
+	demo := testDemoKey("demo-secret")
+	locked := demo.Policy.LockedConnection
+	store, err := memstore.Open(ports.Options{Clock: clock{}.Now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := mock.New().Queue("narration",
+		mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 403, Detail: `{"error":{"message":"Key limit exceeded"}}`}},
+		mock.Reply{Text: "Should never be reached on try 2"},
+	)
+	rec := calls.New(func(settings.Connection) (ports.Model, error) { return m, nil }, store, clock{}, noEnv, nil).
+		WithForceStopStoringPrompts(true).
+		WithDemo(demo)
+
+	_, callErr := calls.CompleteAndRead(context.Background(), rec, call(locked), func(a calls.Answer) (string, error) {
+		return a.Text, nil
+	})
+	if got := calls.FailureOf(callErr).Line; got != failure.LineDemoLimitReached {
+		t.Fatalf("FailureOf line = %q, want %q", got, failure.LineDemoLimitReached)
+	}
+	if got := len(m.Requests()); got != 1 {
+		t.Fatalf("CompleteAndRead made %d requests on locked demo 403 limit, want 1", got)
 	}
 }

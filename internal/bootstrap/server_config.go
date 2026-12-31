@@ -362,10 +362,11 @@ func validateDemoConfig(demo DemoConfig) (settings.DemoPolicy, error) {
 		return settings.DemoPolicy{}, err
 	}
 	privacyURL := strings.TrimSpace(demo.PrivacyURL)
-	if privacyURL != "" {
-		if err := validateDemoHTTPURL("demo.privacy_url", privacyURL); err != nil {
-			return settings.DemoPolicy{}, err
-		}
+	if privacyURL == "" {
+		privacyURL = "https://openrouter.ai/privacy"
+	}
+	if err := validateDemoHTTPURL("demo.privacy_url", privacyURL); err != nil {
+		return settings.DemoPolicy{}, err
 	}
 	c.ID = ident.ConnectionID(strings.TrimSpace(string(c.ID)))
 	c.Name = strings.TrimSpace(c.Name)

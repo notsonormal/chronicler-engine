@@ -12,7 +12,7 @@ The server keeps one **revision** for the whole engine. It goes up once a write 
 | `server` | The id of this server process. It is the same in every answer of one process. |
 | `revision` | One number for the whole engine. It only goes up. |
 | `browser_storage` | Present and `true` only when browser storage mode is active. |
-| `demo` | Present only when demo mode is active (`enabled`, `provider_label`, `terms_url`, optional `privacy_url`, and `locked_connection_id`). |
+| `demo` | Present only when demo mode is active (`enabled`, `provider_label`, `terms_url`, `privacy_url`, and `locked_connection_id`). |
 
 A new server process starts the revision again. So a client compares the `revision` together with the `server` id.
 
@@ -21,7 +21,7 @@ A new server process starts the revision again. So a client compares the `revisi
 #### Scenario 1: The answer holds the server id and the revision
 
 ```gherkin
-Given a server
+Given a SQLite non-demo server
 When the client GET /changes
 Then the response status is 200
 And the response body is a JSON object with exactly the fields `server` and `revision`

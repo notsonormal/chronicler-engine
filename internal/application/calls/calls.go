@@ -168,7 +168,7 @@ func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) erro
 	)
 	for attempt := 1; attempt <= 1+transientRetries; attempt++ {
 		reply, answer, attemptErr = r.completeAttempt(ctx, model, c, apiKey, messages, timeout, judge)
-		if attemptErr == nil || !IsTransientFailure(attemptErr) || attempt > transientRetries || ctx.Err() != nil {
+		if attemptErr == nil || !IsTransientFailure(attemptErr) || IsLockedDemoLimit(r.demo, c.Connection.ID, attemptErr) || attempt > transientRetries || ctx.Err() != nil {
 			break
 		}
 		r.logRetry(c, attempt, attemptErr)
@@ -208,7 +208,7 @@ func (r *Recorder) Complete(ctx context.Context, c Call, judge func(Answer) erro
 	} else {
 		row.ParsedText = answer.Text
 	}
-	if attemptErr != nil && r.demo.Policy.IsLockedConnection(c.Connection.ID) && IsDemoLimitError(attemptErr) {
+	if IsLockedDemoLimit(r.demo, c.Connection.ID, attemptErr) {
 		var me *ports.ModelError
 		if errors.As(attemptErr, &me) && !me.DemoLimit {
 			cp := *me
@@ -284,8 +284,8 @@ func CompleteAndRead[T any](ctx context.Context, r *Recorder, c Call, read func(
 			return value, nil
 		}
 		var missing *ports.MissingKeyError
-		// Transient failures already exhausted Recorder.Complete's inner retries, so do not retry them again here.
-		if errors.As(err, &missing) || IsTransientFailure(err) || ctx.Err() != nil {
+		// Transient failures already exhausted Recorder.Complete's inner retries, and locked demo budget limits should fail fast.
+		if errors.As(err, &missing) || IsTransientFailure(err) || IsLockedDemoLimit(r.demo, c.Connection.ID, err) || ctx.Err() != nil {
 			break
 		}
 	}

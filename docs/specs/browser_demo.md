@@ -17,7 +17,7 @@ Then #demo-privacy-notice is removed
 And #command-input is enabled and focused
 When the page reloads
 Then #demo-privacy-notice remains hidden
-When the player sends an Action and the synced browser storage restores after clearing localStorage
+When the player sends an Action and the browser restores from synced IndexedDB after clearing localStorage
 Then #demo-privacy-notice is not shown for the already-played Game
 ```
 

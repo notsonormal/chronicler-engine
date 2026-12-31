@@ -99,7 +99,7 @@ When OpenRouter answers HTTP 402 or HTTP 403 with "Key limit exceeded" for a vis
 Then the status display shows the normal credit or key-refused message and never the demo budget message
 ```
 
-#### Scenario 8: Debug routes and Text Check are disabled in demo mode
+#### Scenario 8: Debug routes, Text Check, and non-standard providers are disabled in demo mode
 
 ```gherkin
 Given a server in demo mode with zero active visitors
