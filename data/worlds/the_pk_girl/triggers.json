@@ -385,10 +385,19 @@
         "objective": "the_roof"
     },
     {
+        "key": "the_roof_fight_moves_on",
+        "nudge": "The fight on the roof moves on a step, and somebody helps {{user}}. Take the first of these that has not happened yet:\n1. Laurie pulls {{user}} behind the satellite dish, and the knives bounce off it.\n2. Laurie throws everything loose on the roof at Octal. He goes down for a moment, and {{user}} could reach him now.\n3. Katryn yells \"Use the battery!\". Laurie puts her hands on it, and Octal's own knives turn on him. He runs for his helicopter.\n4. The helicopter comes at them. Laurie stops its tail rotor. Octal jumps back onto the roof before it crashes, and lies there beaten.\nOnly one step now. If Octal has not attacked yet, or {{user}} is already winning in his own way, leave this out.",
+        "repeat": false,
+        "region_id": "research_complex",
+        "objective": "the_roof",
+        "after": 2,
+        "every": 2
+    },
+    {
         "key": "the_first_quiet_evening",
         "narration": {
             "name": "The Sunset",
-            "narration_prompt": "The fight is over, and the sun goes down over the valley. Laurie is with {{user}}. If he has already left the roof, they see the sun from where they are now, and step 1 is left out. In this order:\n1. The roof goes quiet. Katryn takes charge there. She kneels down beside Dustin, if he lies there: he is hurt, and he lives. If Octal is still there and alive, she will lock him in the cell where he held Laurie. If he fled, she says that R.O.S.A. will not follow him any more. She needs no help with either of them.\n2. Laurie sits down at the edge, worn out, and looks at the sun. This is the first evening in years on which nobody hunts her and Cassie. She says so, and can hardly believe it.\n3. She wants to go home to her sister.\n\nIt is a slow, quiet scene. Stop there. What {{user}} says or does beside her is his choice, and so is when they leave. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "The fight is over, and the sun goes down over the valley. Laurie is with {{user}}. If he has already left the roof, they see the sun from where they are now, and step 1 is left out. In this order:\n1. The roof goes quiet. Katryn takes charge there. She kneels down beside Dustin, if he lies there: he is hurt, and he lives. If Octal is still there and alive, she will lock him in the cell where he held Laurie. If he fled, she says that R.O.S.A. will not follow him any more. She needs no help with either of them.\n2. Laurie comes to {{user}}'s side, worn out and still shaking, and watches the sun go down with him.\n3. She says that she wants to go home to Cassie.\n\nThe fight was only minutes ago. It has not sunk in yet, so she says very little, and does not talk about the years behind her or the life ahead. It is a slow, quiet scene. Stop there. What {{user}} says or does beside her is his choice, and so is when they leave. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "loads": {

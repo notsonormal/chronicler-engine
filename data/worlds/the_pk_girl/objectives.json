@@ -241,8 +241,8 @@
     {
         "key": "the_roof",
         "name": "The roof",
-        "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good. The fight is short. Without the PK battery, Laurie cannot hold him. If nobody has brought it, Katryn has it with her, from the repository, and gives it to Laurie. With it, Laurie takes his knives from him, and from then on he loses: the next good move of {{user}} or Laurie beats him, or he runs for his helicopter and is gone.",
-        "done_when": "Octal is beaten or gone.",
+        "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good. The fight is short. Without the PK battery, Laurie cannot hold him. If nobody has brought it, Katryn has it with her, from the repository, and gives it to Laurie. With it, she turns his own knives on him. {{user}} can also beat him with his fists, once Octal is knocked down or out of knives. When Octal is losing, he runs for his helicopter and tries to ram them with it. Laurie stops its tail rotor, he jumps back onto the roof before it crashes, and lies there beaten.",
+        "done_when": "Octal lies beaten, or he has left the silo.",
         "needs": [
             "the_switch"
         ],
