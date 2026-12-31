@@ -120,12 +120,13 @@ func TestParseTextCheckModeIsStrict(t *testing.T) {
 
 func TestProviderAndReasoningEffortParsing(t *testing.T) {
 	t.Parallel()
-	if !slices.Equal(settings.SelectableProviders, []string{settings.ProviderOpenRouter, settings.ProviderOpenCodeGo, settings.ProviderNanoGPT, settings.ProviderOllama, settings.ProviderCustom}) {
+	if !slices.Equal(settings.SelectableProviders, []string{settings.ProviderOpenRouter, settings.ProviderOpenCodeGo, settings.ProviderNanoGPT, settings.ProviderNeuralWatt, settings.ProviderOllama, settings.ProviderCustom}) {
 		t.Fatalf("SelectableProviders = %v", settings.SelectableProviders)
 	}
 	for _, tc := range []struct{ wire, want string }{
 		{"openrouter", settings.ProviderOpenRouter},
 		{"opencode-go", settings.ProviderOpenCodeGo},
+		{"neuralwatt", settings.ProviderNeuralWatt},
 		{"ollama", settings.ProviderOllama},
 		{"mock", settings.ProviderMock},
 	} {

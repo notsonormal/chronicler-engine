@@ -41,6 +41,7 @@ var SelectableProviders = []string{
 	ProviderOpenRouter,
 	ProviderOpenCodeGo,
 	ProviderNanoGPT,
+	ProviderNeuralWatt,
 	ProviderOllama,
 	ProviderCustom,
 }
@@ -82,6 +83,13 @@ var providers = map[string]provider{
 		label:            "NanoGPT",
 		baseURL:          "https://api.nano-gpt.com/api/v1",
 		apiKeyEnv:        "NANOGPT_API_KEY",
+		maxContextTokens: 32_768,
+	},
+	ProviderNeuralWatt: {
+		wireID:           "neuralwatt",
+		label:            "NeuralWatt",
+		baseURL:          "https://api.neuralwatt.com/v1",
+		apiKeyEnv:        "NEURALWATT_API_KEY",
 		maxContextTokens: 32_768,
 	},
 	ProviderCustom: {

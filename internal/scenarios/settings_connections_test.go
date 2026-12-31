@@ -102,7 +102,7 @@ func TestConnectionFormsListProvidersAndMarkStoredOne(t *testing.T) {
 		id, _, _ := strings.Cut(part, `"`)
 		offered = append(offered, id)
 	}
-	if want := []string{"openrouter", "opencode-go", "nanogpt", "ollama", "custom"}; !slices.Equal(offered, want) {
+	if want := []string{"openrouter", "opencode-go", "nanogpt", "neuralwatt", "ollama", "custom"}; !slices.Equal(offered, want) {
 		t.Fatalf("providers = %v, want %v", offered, want)
 	}
 	if strings.Count(addSel, " selected") != 1 || !strings.Contains(addSel, `<option value="openrouter" selected>OpenRouter</option>`) {
@@ -1000,5 +1000,32 @@ func TestClearStoredAPIKeyRemovesKeyAndRejectsSimultaneousReplacement(t *testing
 	editForm := getHTML(t, a, "/fragment/connections/clear-conn/edit")
 	if strings.Contains(editForm, "API key stored") || strings.Contains(editForm, `name="clear_api_key"`) {
 		t.Fatalf("edit form after clear still shows stored-key controls: %s", editForm)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 64
+func TestNeuralWattConnectionUsesProviderDefaults(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("saved", "Saved", "mock-model"), harness.NoGame())
+	a.Env["NEURALWATT_API_KEY"] = "sk-neuralwatt"
+
+	body := getHTML(t, a, "/fragment/connections/new")
+	if !strings.Contains(body, `<option value="neuralwatt">NeuralWatt</option>`) {
+		t.Fatalf("provider select missing NeuralWatt: %s", body)
+	}
+	rec := a.Post("/connections/test", connForm("Watt", "neuralwatt", "deepseek-v4.1-flash"))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "connection-test-result success") {
+		t.Fatalf("test NeuralWatt = %d %s", rec.Code, rec.Body)
+	}
+	reqs := a.Model.Requests()
+	if len(reqs) != 1 {
+		t.Fatalf("requests = %d, want 1", len(reqs))
+	}
+	got := reqs[0]
+	if got.Connection.Provider != settings.ProviderNeuralWatt || got.Connection.BaseURLOrDefault() != "https://api.neuralwatt.com/v1" {
+		t.Fatalf("NeuralWatt connection = %+v", got.Connection)
+	}
+	if got.APIKey != "sk-neuralwatt" {
+		t.Fatalf("API key = %q, want environment key", got.APIKey)
 	}
 }

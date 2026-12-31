@@ -20,7 +20,7 @@
           },
           "provider": {
             "type": "string",
-            "enum": ["OpenRouter", "Mock", "Ollama", "OpenCodeGo", "NanoGPT", "Custom"],
+            "enum": ["OpenRouter", "Mock", "Ollama", "OpenCodeGo", "NanoGPT", "NeuralWatt", "Custom"],
             "description": "LLM backend provider."
           },
           "model": {
@@ -29,7 +29,7 @@
           },
           "api_key": {
             "type": "string",
-            "description": "Optional API key. If it is omitted or blank, an OpenRouter, OpenCodeGo or NanoGPT connection at its default base URL uses the environment variable of the provider. Ollama uses no key, and a Custom provider needs one only when its service does."
+            "description": "Optional API key. If it is omitted or blank, an OpenRouter, OpenCodeGo, NanoGPT or NeuralWatt connection at its default base URL uses the environment variable of the provider. Ollama uses no key, and a Custom provider needs one only when its service does."
           },
           "base_url": {
             "type": "string",

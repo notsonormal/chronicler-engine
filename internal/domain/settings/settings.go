@@ -19,6 +19,7 @@ const (
 	ProviderOpenRouter = "OpenRouter"
 	ProviderOpenCodeGo = "OpenCodeGo"
 	ProviderNanoGPT    = "NanoGPT"
+	ProviderNeuralWatt = "NeuralWatt"
 	ProviderOllama     = "Ollama"
 	// Any other endpoint that speaks the chat-completions format. It has no address of its own.
 	ProviderCustom = "Custom"

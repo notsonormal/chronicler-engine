@@ -271,7 +271,7 @@ And the root of each form carries data-dialog-form, and its heading has the id e
 ```gherkin
 Given a saved Connection whose provider is Ollama
 When the client GET /fragment/connections/new
-Then the provider select lists OpenRouter, OpenCode Go, NanoGPT, Ollama and Custom endpoint, in that order
+Then the provider select lists OpenRouter, OpenCode Go, NanoGPT, NeuralWatt, Ollama and Custom endpoint, in that order
 And only the OpenRouter option is selected
 When the client GET /fragment/connections/{id}/edit for the saved Connection
 Then the provider select lists the same options
@@ -791,4 +791,15 @@ And saving Settings re-encrypts the stored API key with the new primary key
 When the server restarts with no encryption key or a wrong encryption key
 Then startup fails with an error naming the missing or mismatched encryption key
 And offline chronicler export --db succeeds without the encryption key and omits all API keys
+```
+
+
+#### Scenario 64: Add-a-connection uses the NeuralWatt provider defaults
+
+```gherkin
+Given the environment holds NEURALWATT_API_KEY with a value
+When the client tests the Add/Edit form with the provider NeuralWatt, model "deepseek-v4.1-flash", and an empty API key and Base URL
+Then the response is 200
+And the provider request carries the NeuralWatt default address https://api.neuralwatt.com/v1/chat/completions and that environment key
+And a following GET /fragment/connections/new lists NeuralWatt between NanoGPT and Ollama
 ```
