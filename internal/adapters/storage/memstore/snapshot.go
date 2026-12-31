@@ -395,7 +395,7 @@ func (s *memStore) restoreSettings(cfg Config, snap Snapshot, defaults settings.
 		}
 		return nil
 	}
-	initial := snap.Settings.WithInitialConnections(defaults)
+	initial, _ := snap.Settings.WithInitialConnections(defaults)
 	if err := initial.Check(); err != nil {
 		return bad("snapshot settings: %v", err)
 	}

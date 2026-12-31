@@ -92,6 +92,43 @@ func TestOpenReadOnly(t *testing.T) {
 		}
 	})
 
+	t.Run("no_connection_database_writes_nothing", func(t *testing.T) {
+		dir := t.TempDir()
+		dbPath := filepath.Join(dir, "zero.db")
+		rw, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: shippedWithoutConnections()})
+		storetest.WantOK(t, "OpenSQLite", err)
+		storetest.WantOK(t, "close rw", rw.Close())
+		for _, suffix := range []string{".lock", "-wal", "-shm"} {
+			_ = os.Remove(dbPath + suffix)
+		}
+		before, err := os.ReadFile(dbPath)
+		storetest.WantOK(t, "read before", err)
+		statBefore, err := os.Stat(dbPath)
+		storetest.WantOK(t, "stat before", err)
+
+		ro, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{Shipped: shippedWithConnection("file", "File Connection")})
+		storetest.WantOK(t, "OpenReadOnly", err)
+		got, err := ro.Settings(ctx)
+		storetest.WantOK(t, "Settings", err)
+		if len(got.Connections) != 0 {
+			t.Fatalf("read-only Settings = %+v, want no Connections", got.Connections)
+		}
+		storetest.WantOK(t, "Close ro", ro.Close())
+
+		after, err := os.ReadFile(dbPath)
+		storetest.WantOK(t, "read after", err)
+		statAfter, err := os.Stat(dbPath)
+		storetest.WantOK(t, "stat after", err)
+		if !bytes.Equal(before, after) || !statAfter.ModTime().Equal(statBefore.ModTime()) {
+			t.Fatal("read-only open with no Connection modified the database file")
+		}
+		for _, suffix := range []string{".lock", "-wal", "-shm"} {
+			if _, statErr := os.Stat(dbPath + suffix); !os.IsNotExist(statErr) {
+				t.Fatalf("read-only open created sidecar %s: %v", dbPath+suffix, statErr)
+			}
+		}
+	})
+
 	t.Run("chmod_0444_unchanged_and_no_sidecars", func(t *testing.T) {
 		dir := t.TempDir()
 		dbPath := filepath.Join(dir, "ro.db")

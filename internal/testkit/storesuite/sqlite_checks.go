@@ -100,8 +100,10 @@ func testBootSettings(t *testing.T, design storetest.Design) {
 	reopened, err := design.OpenSQLite(ctx, path, ports.Options{Shipped: shipped})
 	storetest.WantOK(t, "reopen after deleting Settings", err)
 	t.Cleanup(func() { _ = reopened.Close() })
-	if _, err := reopened.Settings(ctx); err != nil {
-		t.Fatalf("Settings after reopen = %v, want defaults restored", err)
+	if _, err := reopened.Settings(ctx); err == nil {
+		t.Fatal("Settings after reopen succeeded, want the missing record left unchanged")
+	} else {
+		storetest.WantReadErr(t, "Settings after reopen", err, failure.RecordSettings, ports.ErrMissingSettings)
 	}
 	storetest.WantOK(t, "close reopened before bad-defaults reopen", reopened.Close())
 

@@ -2,7 +2,10 @@ package sqlite_test
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/sqlite"
@@ -31,89 +34,52 @@ func shippedWithoutConnections() ports.Shipped {
 	return shipped
 }
 
-// [docs/specs/settings.md] SCENARIO: 67
-func TestFreshDatabaseSeedsConnectionsAndSlotsFromShippedData(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	dbPath := filepath.Join(t.TempDir(), "fresh.db")
-	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: shippedWithConnection("file", "File Connection")})
-	storetest.WantOK(t, "OpenSQLite", err)
-	got, err := st.Settings(ctx)
-	storetest.WantOK(t, "Settings", err)
-	if len(got.Connections) != 1 || got.Connections[0].ID != "conn-file" || got.Connections[0].Name != "File Connection" {
-		t.Fatalf("Connections = %+v", got.Connections)
-	}
-	if got.Slots.Narration != "conn-file" || got.Slots.Quantifier != "conn-file" {
-		t.Fatalf("Slots = %+v", got.Slots)
-	}
-	if got.TextCheck.Mode != settings.TextCheckSpell {
-		t.Fatalf("TextCheck = %+v, want shipped settings.json fields", got.TextCheck)
-	}
-	storetest.WantOK(t, "Close", st.Close())
-}
-
-// [docs/specs/settings.md] SCENARIO: 68
-func TestExistingStoredConnectionsIgnoreChangedShippedConnections(t *testing.T) {
+func TestNonFreshDatabaseWithConnectionsAndNoSettingsRowKeepsConnections(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "existing.db")
-	first, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: shippedWithConnection("file", "File Connection")})
+	first, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: shippedWithConnection("kept", "Kept Connection")})
 	storetest.WantOK(t, "OpenSQLite first", err)
 	storetest.WantOK(t, "Close first", first.Close())
 
-	second, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: shippedWithConnection("other", "Other Connection")})
-	storetest.WantOK(t, "OpenSQLite second", err)
-	defer func() { _ = second.Close() }()
-	got, err := second.Settings(ctx)
-	storetest.WantOK(t, "Settings", err)
-	if len(got.Connections) != 1 || got.Connections[0].ID != "conn-file" || got.Connections[0].Name != "File Connection" {
-		t.Fatalf("Connections = %+v, want stored File Connection", got.Connections)
-	}
-	if got.Slots.Narration != "conn-file" || got.Slots.Quantifier != "conn-file" {
-		t.Fatalf("Slots = %+v, want stored slots", got.Slots)
-	}
-}
-
-// [docs/specs/settings.md] SCENARIO: 69
-func TestStoredSettingsWithNoConnectionTakeShippedConnectionsAndSlotsOnce(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	dbPath := filepath.Join(t.TempDir(), "zero.db")
-	first, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: shippedWithoutConnections()})
-	storetest.WantOK(t, "OpenSQLite zero", err)
-	zero, err := first.Settings(ctx)
-	storetest.WantOK(t, "Settings zero", err)
-	if len(zero.Connections) != 0 {
-		t.Fatalf("fresh zero-Connection Settings = %+v", zero.Connections)
-	}
-	zero.TextCheck.Mode = settings.TextCheckGrammar
-	storetest.WantOK(t, "SaveSettings zero Connections", first.SaveSettings(ctx, zero))
-	storetest.WantOK(t, "Close zero", first.Close())
+	raw, err := sql.Open("sqlite", dbPath)
+	storetest.WantOK(t, "open raw", err)
+	_, err = raw.ExecContext(ctx, "DELETE FROM settings")
+	storetest.WantOK(t, "delete settings row", err)
+	storetest.WantOK(t, "close raw", raw.Close())
 
 	second, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: shippedWithConnection("file", "File Connection")})
-	storetest.WantOK(t, "OpenSQLite with file", err)
-	got, err := second.Settings(ctx)
-	storetest.WantOK(t, "Settings with file", err)
-	if len(got.Connections) != 1 || got.Connections[0].ID != "conn-file" {
-		t.Fatalf("Connections = %+v, want conn-file", got.Connections)
-	}
-	if got.Slots.Narration != "conn-file" || got.Slots.Quantifier != "conn-file" {
-		t.Fatalf("Slots = %+v, want conn-file", got.Slots)
-	}
-	if got.TextCheck.Mode != settings.TextCheckGrammar {
-		t.Fatalf("TextCheck = %+v, want stored grammar mode", got.TextCheck)
+	storetest.WantOK(t, "OpenSQLite second", err)
+	if _, err := second.Settings(ctx); !errors.Is(err, ports.ErrMissingSettings) {
+		t.Fatalf("Settings error = %v, want ErrMissingSettings", err)
 	}
 	storetest.WantOK(t, "Close second", second.Close())
 
-	third, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: shippedWithConnection("other", "Other Connection")})
-	storetest.WantOK(t, "OpenSQLite changed file", err)
-	defer func() { _ = third.Close() }()
-	got, err = third.Settings(ctx)
-	storetest.WantOK(t, "Settings changed file", err)
-	if len(got.Connections) != 1 || got.Connections[0].ID != "conn-file" {
-		t.Fatalf("Connections = %+v, want stored conn-file to ignore changed file", got.Connections)
+	raw, err = sql.Open("sqlite", dbPath)
+	storetest.WantOK(t, "open raw after", err)
+	defer func() { _ = raw.Close() }()
+	var id string
+	storetest.WantOK(t, "query connection", raw.QueryRowContext(ctx, "SELECT id FROM connections").Scan(&id))
+	if id != "conn-kept" {
+		t.Fatalf("stored Connection id = %q, want conn-kept", id)
 	}
-	if got.TextCheck.Mode != settings.TextCheckGrammar {
-		t.Fatalf("TextCheck = %+v, want stored grammar mode", got.TextCheck)
+}
+
+func TestInitialConnectionsCheckErrorNamesTheDataFolders(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "existing.db")
+	first, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: shippedWithoutConnections()})
+	storetest.WantOK(t, "OpenSQLite first", err)
+	storetest.WantOK(t, "Close first", first.Close())
+
+	bad := shippedWithoutConnections()
+	bad.DefaultSettings.Connections = []settings.Connection{{
+		ID: "bad", Name: "Bad", Provider: settings.ProviderCustom, Model: "m",
+	}}
+	bad.DefaultSettings.Slots = settings.ConnectionSlots{Narration: "bad", Quantifier: "bad"}
+	_, err = sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: bad})
+	if err == nil || !strings.Contains(err.Error(), "the initial Connections from the data folders") || strings.Contains(err.Error(), "stored Settings") {
+		t.Fatalf("OpenSQLite error = %v, want the initial Connections from the data folders", err)
 	}
 }

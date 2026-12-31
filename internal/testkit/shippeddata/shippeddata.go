@@ -13,13 +13,16 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 )
 
-func mockConnectionsJSON(apiKey string) string {
-	conn := settings.Connection{
+func mockConnection(apiKey string) settings.Connection {
+	return settings.Connection{
 		ID: "mock", Name: "Mock", Provider: settings.ProviderMock, Model: "mock-1", APIKey: apiKey,
 		MaxContextTokens: 32768, ReasoningEffort: settings.EffortLow, StructuredAnswers: true,
 	}
+}
+
+func mockConnectionsJSON(apiKey string) string {
 	raw, err := json.MarshalIndent(map[string]any{
-		"connections":              []settings.Connection{conn},
+		"connections":              []settings.Connection{mockConnection(apiKey)},
 		"narration_connection_id":  "mock",
 		"quantifier_connection_id": "mock",
 	}, "", "  ")
@@ -34,10 +37,7 @@ func WithMockConnection(shipped ports.Shipped) ports.Shipped {
 	if len(shipped.DefaultSettings.Connections) > 0 {
 		return shipped
 	}
-	shipped.DefaultSettings.Connections = []settings.Connection{{
-		ID: "mock", Name: "Mock", Provider: settings.ProviderMock, Model: "mock-1",
-		MaxContextTokens: 32768, ReasoningEffort: settings.EffortLow, StructuredAnswers: true,
-	}}
+	shipped.DefaultSettings.Connections = []settings.Connection{mockConnection("")}
 	shipped.DefaultSettings.Slots = settings.ConnectionSlots{Narration: "mock", Quantifier: "mock"}
 	return shipped
 }
@@ -46,16 +46,6 @@ func WithMockConnection(shipped ports.Shipped) ports.Shipped {
 func LoadShipped(t testing.TB, dir string) ports.Shipped {
 	t.Helper()
 	shipped, err := datafiles.LoadShipped(os.DirFS(dir))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return WithMockConnection(shipped)
-}
-
-// LoadShippedDirs loads data folders with a mock Connection in the first.
-func LoadShippedDirs(t testing.TB, dirs []string) ports.Shipped {
-	t.Helper()
-	shipped, err := datafiles.LoadShippedDirs(dirs)
 	if err != nil {
 		t.Fatal(err)
 	}

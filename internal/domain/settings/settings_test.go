@@ -374,7 +374,10 @@ func TestWithInitialConnectionsFillsOnlySettingsWithoutConnections(t *testing.T)
 		Slots:       settings.ConnectionSlots{Narration: "file", Quantifier: "file"},
 	}
 	stored := settings.Settings{TextCheck: settings.TextCheck{Mode: settings.TextCheckSpell}}
-	filled := stored.WithInitialConnections(defaults)
+	filled, changed := stored.WithInitialConnections(defaults)
+	if !changed {
+		t.Fatal("WithInitialConnections reported no change")
+	}
 	if len(filled.Connections) != 1 || filled.Connections[0].ID != "file" {
 		t.Fatalf("Connections = %+v", filled.Connections)
 	}
@@ -392,11 +395,17 @@ func TestWithInitialConnectionsFillsOnlySettingsWithoutConnections(t *testing.T)
 		Connections: []settings.Connection{{ID: "stored", Name: "Stored"}},
 		Slots:       settings.ConnectionSlots{Narration: "stored", Quantifier: "stored"},
 	}
-	kept := existing.WithInitialConnections(defaults)
+	kept, changed := existing.WithInitialConnections(defaults)
+	if changed {
+		t.Fatal("WithInitialConnections reported a change for existing Connections")
+	}
 	if len(kept.Connections) != 1 || kept.Connections[0].ID != "stored" || kept.Slots.Narration != "stored" {
 		t.Fatalf("WithInitialConnections changed existing Connections: %+v", kept)
 	}
-	noDefaults := stored.WithInitialConnections(settings.Settings{})
+	noDefaults, changed := stored.WithInitialConnections(settings.Settings{})
+	if changed {
+		t.Fatal("WithInitialConnections reported a change with no defaults")
+	}
 	if len(noDefaults.Connections) != 0 || noDefaults.Slots != (settings.ConnectionSlots{}) {
 		t.Fatalf("WithInitialConnections with no defaults = %+v", noDefaults)
 	}

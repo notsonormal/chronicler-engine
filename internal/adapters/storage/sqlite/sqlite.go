@@ -343,10 +343,8 @@ func probeReadOnly(ctx context.Context, dsn string) (*sql.DB, int, error) {
 	return r, ver, nil
 }
 
-func seedInitialSettings(ctx context.Context, cat *catalogStore, defaults settings.Settings) error {
-	stored, err := loadSettings(ctx, cat.db.r, cat.db.sealer, cat.db.skipAPIKeys)
-	switch {
-	case errors.Is(err, ports.ErrMissingSettings):
+func seedInitialSettings(ctx context.Context, cat *catalogStore, fresh bool, defaults settings.Settings) error {
+	if fresh {
 		if defaults.IsZero() {
 			return nil
 		}
@@ -354,17 +352,19 @@ func seedInitialSettings(ctx context.Context, cat *catalogStore, defaults settin
 			return bad("the default Settings: %v", err)
 		}
 		return cat.seed(ctx, defaults)
-	case err == nil:
-		next := stored.WithInitialConnections(defaults)
-		if len(stored.Connections) > 0 || len(next.Connections) == 0 {
+	}
+	stored, err := loadSettings(ctx, cat.db.r, cat.db.sealer, cat.db.skipAPIKeys)
+	if err == nil {
+		next, changed := stored.WithInitialConnections(defaults)
+		if !changed {
 			return nil
 		}
 		if err := next.Check(); err != nil {
-			return bad("the stored Settings: %v", err)
+			return bad("the initial Connections from the data folders: %v", err)
 		}
 		return cat.seed(ctx, next)
 	}
-	// A stored Settings record that cannot be read is left untouched.
+	// A missing or unreadable stored Settings record is left untouched.
 	return nil
 }
 
@@ -389,7 +389,7 @@ func assemble(ctx context.Context, w, r *sql.DB, lock *os.File, opts ports.Optio
 		}
 	}
 	if w != nil {
-		if err := seedInitialSettings(ctx, cat, opts.Shipped.DefaultSettings); err != nil {
+		if err := seedInitialSettings(ctx, cat, fresh, opts.Shipped.DefaultSettings); err != nil {
 			return nil, err
 		}
 	}

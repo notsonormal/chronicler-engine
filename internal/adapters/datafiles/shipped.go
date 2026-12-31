@@ -255,14 +255,7 @@ func loadConnections(sources []ShippedSource) ([]settings.Connection, settings.C
 			*slot.target = slot.value
 		}
 	}
-	if len(merged) > 0 {
-		if slots.Narration == "" {
-			slots.Narration = merged[0].ID
-		}
-		if slots.Quantifier == "" {
-			slots.Quantifier = merged[0].ID
-		}
-	}
+	slots = slots.FillEmptyFromFirstConnection(merged)
 	for _, slot := range slotTable {
 		if *slot.target == "" {
 			continue
