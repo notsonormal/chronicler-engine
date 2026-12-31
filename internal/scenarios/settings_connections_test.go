@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -560,6 +561,47 @@ func TestFormTestHandsTypedProviderOrderToProvider(t *testing.T) {
 	}
 	if len(storedSettings(t, a).Connections) != 1 {
 		t.Fatalf("form test saved a connection")
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 60
+func TestStructuredAnswersSettingSendsTheQuantifierItsSchema(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	conn := storedConnection(t, a, storedSettings(t, a).Slots.Quantifier)
+	quantifierSchemas := func() []bool {
+		var out []bool
+		for _, req := range a.Model.Requests() {
+			if req.Purpose == "quantifier" {
+				out = append(out, req.Schema != nil && req.Connection.StructuredAnswers)
+			}
+		}
+		return out
+	}
+	a.Run("look")
+	postExpectEmpty200(t, a, "/connections/"+string(conn.ID)+"/edit", connForm(
+		conn.Name, "mock", conn.Model, "structured_answers", "true",
+	))
+	if form := getHTML(t, a, "/fragment/connections/"+string(conn.ID)+"/edit"); !strings.Contains(form, `name="structured_answers" value="true" checked`) {
+		t.Fatalf("edit form does not show the setting: %s", form)
+	}
+	a.Run("look again")
+	if got := quantifierSchemas(); !slices.Equal(got, []bool{false, true}) {
+		t.Fatalf("Quantifier calls with structured answers = %v, want [false true]", got)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 61
+func TestAConnectionTestFailsWhenTheProviderIgnoresTheSchema(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, singleConnSettings("mock-a", "Mock A", "mock-model-a"), harness.NoGame())
+	form := connForm("Typed", "mock", "typed-model", "structured_answers", "true")
+	a.Model.Queue("narration", mock.Reply{Text: "Yes"}, mock.Reply{Text: `{"word":"Yes"}`})
+	if body := a.Post("/connections/test", form).Body.String(); !strings.Contains(body, "did not follow the JSON schema") {
+		t.Fatalf("a provider that ignores the schema passed: %s", body)
+	}
+	if body := a.Post("/connections/test", form).Body.String(); !strings.Contains(body, "connection-test-result success") {
+		t.Fatalf("a provider that holds the schema failed: %s", body)
 	}
 }
 

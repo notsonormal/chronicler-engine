@@ -552,6 +552,30 @@ And the provider that runs the test is built from a connection that holds the pr
 And the saved connections are unchanged
 ```
 
+#### Scenario 60: Structured answers sends the Quantifier its JSON schema
+
+```gherkin
+Given an active Game whose Quantifier Connection has "Structured answers" off
+When the client POST /action with command="look"
+Then the Quantifier call carries no JSON schema
+When the client edits that Connection with "Structured answers" checked
+Then a following GET /fragment/connections/{id}/edit renders "Structured answers" checked
+When the client POST /action with command="look again"
+Then the Quantifier call carries a JSON schema that allows only the ids of the World's Characters
+```
+
+#### Scenario 61: The test of a Connection with Structured answers fails when the provider ignores the schema
+
+The test asks for a plain word and sends a small JSON schema, so only a provider that holds the schema answers with JSON.
+
+```gherkin
+Given a saved mock connection
+When the client tests the Add/Edit form with "Structured answers" checked and the provider answers with a plain word
+Then the body holds the error disclosure, which says that the answer did not follow the JSON schema
+When the client tests the form again and the provider answers in the schema
+Then the body reports a successful reply
+```
+
 #### Scenario 42: A Connection at another address than the default of its provider gets no key of the environment
 
 A Connection gets the API key of the environment only when its address is the default address of its provider.

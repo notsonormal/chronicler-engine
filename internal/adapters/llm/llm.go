@@ -83,9 +83,15 @@ type chatMessage struct {
 	Role    string `json:"role"`
 }
 
-type providerRouting struct {
-	AllowFallbacks bool     `json:"allow_fallbacks"`
-	Order          []string `json:"order"`
+type responseFormat struct {
+	JSONSchema jsonSchema `json:"json_schema"`
+	Type       string     `json:"type"`
+}
+
+type jsonSchema struct {
+	Name   string `json:"name"`
+	Schema any    `json:"schema"`
+	Strict bool   `json:"strict"`
 }
 
 func (c *Client) Complete(ctx context.Context, req ports.ModelRequest) (ports.ModelReply, error) {
@@ -162,9 +168,23 @@ func buildPayload(req ports.ModelRequest) ([]byte, error) {
 		body["reasoning_effort"] = conn.ReasoningEffort
 	}
 	if conn.SupportsRouting() && len(conn.ProviderOrder) > 0 {
-		body["provider"] = providerRouting{
-			AllowFallbacks: !conn.PinProviderOrder,
-			Order:          conn.ProviderOrder,
+		body["provider"] = map[string]any{
+			"allow_fallbacks": !conn.PinProviderOrder,
+			"order":           conn.ProviderOrder,
+		}
+	}
+	if conn.StructuredAnswers && req.Schema != nil {
+		body["response_format"] = responseFormat{
+			Type:       "json_schema",
+			JSONSchema: jsonSchema{Name: req.Schema.Name, Schema: req.Schema.Schema, Strict: true},
+		}
+		if conn.SupportsRouting() {
+			// Without this, OpenRouter can pick a host that ignores the schema.
+			routing := map[string]any{"require_parameters": true}
+			if set, ok := body["provider"].(map[string]any); ok {
+				maps.Copy(routing, set)
+			}
+			body["provider"] = routing
 		}
 	}
 	var buf bytes.Buffer

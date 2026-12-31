@@ -74,6 +74,11 @@
             "type": "boolean",
             "default": false,
             "description": "Whether to use only the hosts of provider_order, with no fallback to other hosts. Sent as provider.allow_fallbacks = false."
+          },
+          "structured_answers": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether to send a JSON schema with each call that has one, so that the provider holds the answer to it. Turn it on only for a provider and model that support response_format json_schema."
           }
         },
         "required": ["id", "name", "provider", "model"],

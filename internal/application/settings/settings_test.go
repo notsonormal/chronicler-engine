@@ -328,6 +328,42 @@ func TestMissingAPIKeysAndConnectionTestService(t *testing.T) {
 	}
 }
 
+func TestAConnectionWithStructuredAnswersPassesItsTestOnlyWhenTheAnswerFollowsTheSchema(t *testing.T) {
+	t.Parallel()
+	refusal := &ports.ModelError{Kind: ports.ErrHTTP, Status: 400, Detail: "response_format is unavailable"}
+	for name, tc := range map[string]struct {
+		structured bool
+		reply      string
+		err        error
+		wantError  string
+	}{
+		"the schema held":                   {structured: true, reply: `{"word":"Yes"}`},
+		"the schema was ignored":            {structured: true, reply: "Yes", wantError: "did not follow the JSON schema"},
+		"other JSON":                        {structured: true, reply: `{"answer":"Yes"}`, wantError: "did not follow the JSON schema"},
+		"the schema was refused":            {structured: true, err: refusal, wantError: "response_format is unavailable"},
+		"no answer to judge":                {structured: true, err: &ports.ModelError{Kind: ports.ErrBudgetSpent}, wantError: "token budget"},
+		"off, so a plain word is an answer": {reply: "Yes"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			tester := appsettings.NewTestService(nil, func(settings.Connection) (ports.Model, error) {
+				return modelFunc(func(_ context.Context, req ports.ModelRequest) (ports.ModelReply, error) {
+					if req.Schema == nil {
+						t.Error("the test sent no schema")
+					}
+					return ports.ModelReply{Text: tc.reply}, tc.err
+				}), nil
+			}, nil)
+			_, err := tester.TestConnection(t.Context(), settings.Connection{
+				ID: "c", Name: "C", Provider: settings.ProviderMock, Model: "m", StructuredAnswers: tc.structured,
+			})
+			if tc.wantError == "" && err != nil || tc.wantError != "" && (err == nil || !strings.Contains(err.Error(), tc.wantError)) {
+				t.Fatalf("error = %v, want %q", err, tc.wantError)
+			}
+		})
+	}
+}
+
 func TestConnectionTestTimeoutUsesSynctest(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

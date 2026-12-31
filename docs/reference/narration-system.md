@@ -10,7 +10,7 @@ Connections and Connection slots live in `settings.Settings` (`internal/domain/s
 - **`Impersonate`** (optional): serves Impersonate, Retry of an Impersonate Input, and Draft of an Input. Falls back to `Narration` when empty.
 - **`Options`** (optional): serves the Options Agent. Falls back to `Narration` when empty.
 
-Two slots may name the same Connection. Each Connection holds `Provider` (`OpenRouter`, `OpenCodeGo`, `Ollama`, or test-only `Mock`), `Model`, optional `BaseURL`, optional `APIKey`, `SingleUserMessage`, `MaxContextTokens`, `MaxHistoryTokens` (default `24_576`), `MaxOutputTokens` (default `32_768`), `CallTimeoutSecs` (default `180`), `ReasoningEffort`, `ProviderOrder`, and `PinProviderOrder`. Provider default context windows are `32_768` (OpenRouter, OpenCode Go), `8_192` (Ollama), and `4_096` (Mock).
+Two slots may name the same Connection. Each Connection holds `Provider` (`OpenRouter`, `OpenCodeGo`, `Ollama`, or test-only `Mock`), `Model`, optional `BaseURL`, optional `APIKey`, `SingleUserMessage`, `MaxContextTokens`, `MaxHistoryTokens` (default `24_576`), `MaxOutputTokens` (default `32_768`), `CallTimeoutSecs` (default `180`), `ReasoningEffort`, `ProviderOrder`, `PinProviderOrder`, and `StructuredAnswers`. Provider default context windows are `32_768` (OpenRouter, OpenCode Go), `8_192` (Ollama), and `4_096` (Mock).
 
 API keys resolve from `Connection.APIKey` first, then from the provider's environment variable (`OPENROUTER_API_KEY` or `OPENCODE_GO_API_KEY`) **only** when `BaseURL` matches the provider's default address (`Connection.APIKeyEnvVarAtDefaultAddress`). Providers without an env var never receive an `Authorization` header.
 
@@ -18,6 +18,8 @@ API keys resolve from `Connection.APIKey` first, then from the provider's enviro
 
 - **OpenRouter**: sends `session_id` in the JSON request body as a deterministic UUIDv5 derived from `GameID` (plus `X-Title: Chronicler Engine`, `HTTP-Referer`, and optional `provider` routing order).
 - **OpenCode Go**: sends the `x-opencode-session` HTTP header set to `<owner>:<purpose>`, where `<owner>` is the Game UUIDv5 (or Connection id / `unsaved-connection` for tests) and `<purpose>` is the Role label.
+
+A call can carry an `AnswerSchema`; today the Quantifier's does. `llm.Client` sends it as a strict `response_format` JSON schema only when the Connection has `StructuredAnswers` on, because support depends on the provider and the model. On OpenRouter it also sets `provider.require_parameters`, so that only hosts that hold the schema answer. A schema fixes the shape of an answer and not its truth, and `quantifier.Read` checks each answer either way.
 
 `jobsteps.Steps` reads settings and builds the prompt and `calls.Call` from the same `Connection`, so a single call never sizes its prompt for one Connection and sends it to another. Switching a Connection takes effect on the next Step with no restart. Impersonate has no separate Role; its calls record health under `failure.Narrator`.
 

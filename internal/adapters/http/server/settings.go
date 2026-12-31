@@ -258,6 +258,7 @@ func connectionInputFromForm(form url.Values) appsettings.ConnectionInput {
 		SingleUserMessage: formBool(form.Get("single_user_message")),
 		ProviderOrder:     form.Get("conn_provider_order"),
 		PinProviderOrder:  formBool(form.Get("pin_provider_order")),
+		StructuredAnswers: formBool(form.Get("structured_answers")),
 	}
 }
 

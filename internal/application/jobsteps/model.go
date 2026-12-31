@@ -381,6 +381,7 @@ func (m *modelAdapter) askQuantifier(ctx context.Context, call jobspec.Call, ask
 		Role: failure.Quantifier, Kind: string(story.CallQuantifier), Game: call.Game, Job: call.JobID,
 		Connection: ask.conn, Messages: promptMsgs, MaxTokens: maxTokens,
 		Temperature: qParams.Temperature, TopP: qParams.TopP, Custom: qParams.Custom,
+		Schema: quantifier.AnswerSchema(ask.known),
 	}, func(a calls.Answer) (quantifier.Result, error) {
 		return quantifier.Read(a.Text, a.StoppedAtLimit, a.RawResponse, ask.known)
 	})

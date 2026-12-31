@@ -215,6 +215,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 			ReasoningEffort:   settings.EffortLow,
 			ProviderOrder:     []string{"deepinfra"},
 			PinProviderOrder:  true,
+			StructuredAnswers: true,
 		}},
 		Slots: settings.ConnectionSlots{
 			Narration:      "conn_1",

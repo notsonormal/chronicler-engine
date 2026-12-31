@@ -40,6 +40,12 @@ func (u TokenUsage) String() string {
 	}
 }
 
+// AnswerSchema is the JSON schema of an answer.
+type AnswerSchema struct {
+	Name   string
+	Schema any
+}
+
 type ModelRequest struct {
 	Connection  settings.Connection
 	APIKey      string
@@ -48,7 +54,9 @@ type ModelRequest struct {
 	Temperature *float64
 	TopP        *float64
 	// Engine-owned keys overwrite conflicting entries in Custom.
-	Custom  map[string]any
+	Custom map[string]any
+	// Schema is sent only when the Connection has structured answers on.
+	Schema  *AnswerSchema
 	GameID  ident.GameID
 	Purpose string
 }

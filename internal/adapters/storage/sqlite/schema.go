@@ -30,6 +30,7 @@ func Migrations() []ports.Migration {
 		{Version: 17, Name: "player_changes_and_card_change_undone", SQL: playerChangesAndUndoneSQL},
 		{Version: 18, Name: "history_cuts", SQL: historyCutsSQL},
 		{Version: 19, Name: "llm_prompt_parts_and_swipe_links", SQL: promptPartsAndSwipeLinksSQL},
+		{Version: 20, Name: "connection_structured_answers", SQL: "ALTER TABLE connections ADD COLUMN structured_answers INTEGER NOT NULL DEFAULT 0 CHECK (structured_answers IN (0,1));"},
 	}
 }
 

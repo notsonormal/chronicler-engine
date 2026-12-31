@@ -123,6 +123,7 @@ type Connection struct {
 	ReasoningEffort   string             `json:"reasoning_effort,omitempty"`
 	ProviderOrder     []string           `json:"provider_order,omitempty"`
 	PinProviderOrder  bool               `json:"pin_provider_order,omitempty"`
+	StructuredAnswers bool               `json:"structured_answers,omitempty"`
 }
 
 // ConnectionSlots assigns Connections to call kinds. Narration and Quantifier are required.

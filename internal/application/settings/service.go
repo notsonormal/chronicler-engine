@@ -40,6 +40,7 @@ type ConnectionInput struct {
 	SingleUserMessage bool
 	ProviderOrder     string
 	PinProviderOrder  bool
+	StructuredAnswers bool
 }
 
 func (in ConnectionInput) ToConnection(id ident.ConnectionID) (settings.Connection, error) {
@@ -85,6 +86,7 @@ func (in ConnectionInput) ToConnection(id ident.ConnectionID) (settings.Connecti
 		ReasoningEffort:   effort,
 		ProviderOrder:     settings.ParseProviderOrder(in.ProviderOrder),
 		PinProviderOrder:  in.PinProviderOrder,
+		StructuredAnswers: in.StructuredAnswers,
 	}, nil
 }
 

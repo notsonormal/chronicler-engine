@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -18,7 +19,26 @@ const (
 	TestSystemPrompt = "You are a connectivity probe. Answer with one short word."
 	TestUserPrompt   = "Reply with one short word to confirm you are reachable."
 	TestMaxTokens    = 8
+	// Room for a reasoning model to reach its answer, because only the answer shows that the schema held.
+	TestStructuredMaxTokens = 2048
 )
+
+var errSchemaIgnored = errtext.New("The provider answered, but it did not follow the JSON schema. Turn off Structured answers for this Connection.")
+
+// The prompt asks for a plain word, so a JSON answer can only come from the schema.
+var testAnswerSchema = &ports.AnswerSchema{Name: "connection_test", Schema: map[string]any{
+	"type":                 "object",
+	"properties":           map[string]any{"word": map[string]any{"type": "string"}},
+	"required":             []string{"word"},
+	"additionalProperties": false,
+}}
+
+func followsTestSchema(answer string) bool {
+	var parsed struct {
+		Word *string `json:"word"`
+	}
+	return json.Unmarshal([]byte(answer), &parsed) == nil && parsed.Word != nil
+}
 
 type TestResult struct {
 	ElapsedMs   int64
@@ -89,6 +109,10 @@ func (ts *TestService) TestConnection(ctx context.Context, conn settings.Connect
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
+	maxTokens := TestMaxTokens
+	if conn.StructuredAnswers {
+		maxTokens = min(TestStructuredMaxTokens, conn.ResolveMaxOutputTokens())
+	}
 	started := time.Now()
 	reply, err := model.Complete(callCtx, ports.ModelRequest{
 		Connection: conn,
@@ -97,14 +121,15 @@ func (ts *TestService) TestConnection(ctx context.Context, conn settings.Connect
 			{Role: ports.RoleSystem, Text: TestSystemPrompt},
 			{Role: ports.RoleUser, Text: TestUserPrompt},
 		},
-		MaxTokens: TestMaxTokens,
+		MaxTokens: maxTokens,
+		Schema:    testAnswerSchema,
 		Purpose:   "connection_test",
 	})
 	elapsed := time.Since(started)
 	if err != nil {
 		// Reasoning models can spend TestMaxTokens before emitting content, which still proves reachability.
 		var modelErr *ports.ModelError
-		if errors.As(err, &modelErr) && modelErr.Kind == ports.ErrBudgetSpent {
+		if errors.As(err, &modelErr) && modelErr.Kind == ports.ErrBudgetSpent && !conn.StructuredAnswers {
 			return TestResult{
 				ElapsedMs:   elapsed.Milliseconds(),
 				BackendName: conn.ProviderLabel(),
@@ -127,6 +152,9 @@ func (ts *TestService) TestConnection(ctx context.Context, conn settings.Connect
 			URL:    conn.BaseURLOrDefault() + "/chat/completions",
 			Detail: err.Error(),
 		}
+	}
+	if conn.StructuredAnswers && !followsTestSchema(reply.Text) {
+		return TestResult{}, errSchemaIgnored
 	}
 	backend := reply.Backend
 	if backend == "" {
