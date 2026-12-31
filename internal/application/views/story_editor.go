@@ -376,12 +376,8 @@ func objectiveForm(entry preparedWorld, o world.Objective) *ObjectiveForm {
 		if tr.Objective != o.Key {
 			continue
 		}
-		kind := "Event"
-		if tr.Nudge != "" {
-			kind = "Nudge"
-		}
 		form.Triggers = append(form.Triggers, StoryTrigger{
-			Key: tr.Key, Name: tr.DisplayName(), Kind: kind, When: triggerWhen(entry, tr), Ends: tr.Key == o.DoneBy, Text: tr.Text(),
+			Key: tr.Key, Name: tr.DisplayName(), Kind: tr.Kind().String(), When: triggerWhen(entry, tr), Ends: tr.Key == o.DoneBy, Text: tr.Text(),
 		})
 	}
 	return form

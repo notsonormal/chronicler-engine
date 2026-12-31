@@ -640,8 +640,12 @@ func TestMoveTriggerSortsOnlyAmongTheTriggersOfItsObjective(t *testing.T) {
 			Narration: &world.TriggerNarration{Name: key, Direction: "Something happens."},
 		}
 	}
+	nudge := func(key string) world.Trigger {
+		return world.Trigger{Key: ident.TriggerKey(key), Objective: "arrive", Nudge: "Something may happen."}
+	}
 	a := appWithTriggerWorld(t, []world.Trigger{
-		trigger("arrive_first", "arrive"), trigger("free_first", ""), trigger("arrive_second", "arrive"), trigger("free_second", ""),
+		trigger("arrive_first", "arrive"), trigger("free_first", ""), nudge("arrive_note"),
+		trigger("arrive_second", "arrive"), trigger("free_second", ""), nudge("arrive_hint"),
 	}, false)
 	order := func() (keys []ident.TriggerKey) {
 		for _, tr := range storedWorld(t, a, "keep").Triggers {
@@ -652,7 +656,7 @@ func TestMoveTriggerSortsOnlyAmongTheTriggersOfItsObjective(t *testing.T) {
 
 	screen := a.Get("/screen?parts=worlds&worlds_selection=world:keep:triggers").Body.String()
 	for key, disabled := range map[string]string{
-		"arrive_first": "up", "free_first": "up", "arrive_second": "down", "free_second": "down",
+		"arrive_first": "up", "free_first": "up", "arrive_note": "up", "arrive_second": "down", "free_second": "down", "arrive_hint": "down",
 	} {
 		_, row, found := strings.Cut(screen, "world-trigger-row-keep-"+key)
 		row, _, _ = strings.Cut(row, "world-trigger-row-keep-")
@@ -665,9 +669,17 @@ func TestMoveTriggerSortsOnlyAmongTheTriggersOfItsObjective(t *testing.T) {
 	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
 		t.Fatalf("move = %d %q, want empty 200", rec.Code, rec.Body)
 	}
-	want := []ident.TriggerKey{"arrive_second", "free_first", "arrive_first", "free_second"}
+	want := []ident.TriggerKey{"arrive_second", "free_first", "arrive_note", "arrive_first", "free_second", "arrive_hint"}
 	if got := order(); !slices.Equal(got, want) {
 		t.Fatalf("order = %v, want %v", got, want)
+	}
+	rec = a.Post("/worlds/keep/triggers/arrive_hint/move", url.Values{"direction": {"up"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("move of a Nudge = %d %q", rec.Code, rec.Body)
+	}
+	want = []ident.TriggerKey{"arrive_second", "free_first", "arrive_hint", "arrive_first", "free_second", "arrive_note"}
+	if got := order(); !slices.Equal(got, want) {
+		t.Fatalf("order after the Nudge moved = %v, want %v", got, want)
 	}
 	rec = a.Post("/worlds/keep/triggers/free_first/move", url.Values{"direction": {"up"}})
 	if rec.Code != http.StatusBadRequest {

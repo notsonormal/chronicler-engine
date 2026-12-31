@@ -76,10 +76,19 @@ func TestANewEventOrNudgeGetsItsKeyFromItsNameAndATag(t *testing.T) {
 	} {
 		wantRefused(t, what, w, func() error { _, err := w.AddTrigger(draft, "t3"); return err })
 	}
-	wantRefused(t, "a key that is taken", w, func() error {
-		_, err := w.AddTrigger(world.NewTrigger{Kind: world.TriggerNudge, Name: "trigger", Text: "B"}, "t2")
-		return err
-	})
+	for kind, want := range map[world.TriggerKind]string{
+		world.TriggerNudge: "The World already has a Nudge 'trigger_t2'.",
+		world.TriggerEvent: "The World already has an Event 'trigger_t2'.",
+	} {
+		taken := func() error {
+			_, err := w.AddTrigger(world.NewTrigger{Kind: kind, Name: "trigger", Text: "B"}, "t2")
+			return err
+		}
+		wantRefused(t, "a key that is taken", w, taken)
+		if err := taken(); err == nil || err.Error() != want {
+			t.Errorf("a key that is taken = %v, want %q", err, want)
+		}
+	}
 }
 
 func TestAnEditChangesOnlyTheFieldsThatItNames(t *testing.T) {
@@ -129,6 +138,24 @@ func TestLoreAndCharactersComeAndGoOneAtATime(t *testing.T) {
 	if len(got.Loads.Lore) != 0 || !slices.Equal(got.Loads.Characters, []ident.CharacterID{"bo"}) {
 		t.Fatalf("loads = %+v", got.Loads)
 	}
+}
+
+func TestTheLastLoadOfATriggerThatOnlyBringsInLoreCannotBeRemoved(t *testing.T) {
+	t.Parallel()
+	w := storyWorld()
+	editTrigger(t, w, "bell", world.TriggerEdit{AddLore: "map"})
+	editTrigger(t, w, "bell", world.TriggerEdit{AddCharacter: "ann"})
+	editTrigger(t, w, "bell", world.TriggerEdit{RemoveLore: "map"})
+
+	remove := func() error { return w.EditTrigger("bell", world.TriggerEdit{RemoveCharacter: "ann"}, cast) }
+	wantRefused(t, "the last load", w, remove)
+	if err := remove(); err == nil || !strings.Contains(err.Error(), "Delete it instead") {
+		t.Errorf("removing the last load = %v", err)
+	}
+	editTrigger(t, w, "bell", world.TriggerEdit{RemoveCharacter: "ann", AddLore: "map"})
+	// An Event keeps its scene, so its last load can go.
+	editTrigger(t, w, "alarm", world.TriggerEdit{AddLore: "map"})
+	editTrigger(t, w, "alarm", world.TriggerEdit{RemoveLore: "map"})
 }
 
 func TestAnEditThatWouldBreakTheStoryIsRefused(t *testing.T) {

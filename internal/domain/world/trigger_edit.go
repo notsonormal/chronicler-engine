@@ -17,6 +17,14 @@ const (
 	TriggerNudge
 )
 
+// withArticle names one of the kind in a sentence.
+func (k TriggerKind) withArticle() string {
+	if k == TriggerNudge {
+		return "a " + k.String()
+	}
+	return "an " + k.String()
+}
+
 func (k TriggerKind) String() string {
 	if k == TriggerNudge {
 		return "Nudge"
@@ -104,7 +112,7 @@ func (w *World) AddTrigger(draft NewTrigger, tag string) (ident.TriggerKey, erro
 		added.Narration = &TriggerNarration{Name: name, Direction: text}
 	}
 	if w.triggerIndex(added.Key) >= 0 {
-		return "", errtext.Errorf("The World already has a %s '%s'.", draft.Kind, added.Key)
+		return "", errtext.Errorf("The World already has %s '%s'.", draft.Kind.withArticle(), added.Key)
 	}
 	if err := ValidateTriggerFields(added); err != nil {
 		return "", err
@@ -273,6 +281,7 @@ func (t *Trigger) editHowOften(repeat *bool, every *int) error {
 }
 
 func (w *World) editLoads(t *Trigger, edit TriggerEdit, cast []Character) error {
+	loaded := len(t.Loads.Lore) + len(t.Loads.Characters)
 	if lore := edit.AddLore; lore != "" && !slices.Contains(t.Loads.Lore, lore) {
 		if _, ok := w.Lorebook.Entry(lore); !ok {
 			return errtext.Errorf("The Lorebook has no entry '%s'.", lore)
@@ -290,6 +299,9 @@ func (w *World) editLoads(t *Trigger, edit TriggerEdit, cast []Character) error 
 	}
 	if id := edit.RemoveCharacter; slices.Contains(t.Loads.Characters, id) {
 		t.Loads.Characters = without(t.Loads.Characters, id)
+	}
+	if loaded > 0 && len(t.Loads.Lore)+len(t.Loads.Characters) == 0 && t.Nudge == "" && t.Narration == nil {
+		return errtext.Errorf("“%s” only brings in lore, and this takes the last of it. Delete it instead.", t.DisplayName())
 	}
 	return nil
 }
