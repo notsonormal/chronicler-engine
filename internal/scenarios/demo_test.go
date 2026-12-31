@@ -445,7 +445,6 @@ func newDemoRigWithHTTP(t *testing.T, customClient func(*httptest.Server) *http.
 	}
 
 	rig.handler = server.NewStaticMiddleware(server.StaticDeps{
-		Renderer:           renderer,
 		Assets:             assets.Files,
 		DataDirs:           []string{dataDir},
 		ResolveStaticImage: datafiles.ResolveStaticImage,
