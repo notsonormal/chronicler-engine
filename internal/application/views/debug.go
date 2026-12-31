@@ -11,6 +11,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
@@ -231,9 +232,9 @@ func (r *Reader) narratorBackend(ctx context.Context) (string, string) {
 	if err != nil {
 		return fmt.Sprintf("<unresolved: %v>", err), "<unresolved>"
 	}
-	conn, ok := cfg.Connection(cfg.Slots.Narration)
-	if !ok {
-		return fmt.Sprintf("<unresolved: connection %q not found>", cfg.Slots.Narration), "<unresolved>"
+	conn, err := cfg.RequiredSlotConnection(preset.System)
+	if err != nil {
+		return fmt.Sprintf("<unresolved: %v>", err), "<unresolved>"
 	}
 	return conn.Provider, conn.Model
 }

@@ -472,3 +472,15 @@ func (e *ReadError) SafeSummary() string {
 type Clock interface {
 	Now() time.Time
 }
+
+// MissingFailure maps a missing data record or Connection to its player-facing failure line.
+func MissingFailure(err error, def Record) failure.Failure {
+	if errors.Is(err, settings.ErrNoConnection) {
+		return failure.Failure{Line: failure.LineNoConnection, Raw: err.Error()}
+	}
+	var re *ReadError
+	if errors.As(err, &re) && re.Record != "" {
+		def = re.Record
+	}
+	return failure.Failure{Line: failure.LineMissingLead + "the " + string(def) + ".", Raw: err.Error()}
+}

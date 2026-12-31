@@ -102,3 +102,12 @@ And Stand-in appears as "your next Action" with no raw placeholder text
 And busy Games show the busy notice, missing items show their clamped failure line alongside editable Character and Persona cards when readable, and overflowing prompts still open and name the oversized slice
 And Character and Persona rows in Next prompt carry Edit buttons opening the per-Game card dialog, while the rendered markup contains no inline input, textarea, select, save, filter, search, or item turn-off/spoiler toggle controls (keeping only the read-only Next prompt / Last prompt sent mode switch)
 ```
+
+#### Scenario 10: Context with no Connection shows the no-Connection line
+
+```gherkin
+Given a Game whose stored Settings hold no Connection
+When the client GET /screen?parts=context
+Then the response is 200
+And Context shows "No Connection exists. Add one in Settings." as its failure line
+```

@@ -43,11 +43,7 @@ func failureOfReadError(err error) failure.Failure {
 		}
 		return failure.Failure{Line: failure.LineStartStateRoom, Raw: err.Error()}
 	}
-	var re *jobspec.ReadError
-	if errors.As(err, &re) && re.Record != "" {
-		return failure.Failure{Line: failure.LineMissingLead + "the " + string(re.Record) + ".", Raw: err.Error()}
-	}
-	return failure.Failure{Line: failure.LineMissingLead + "the " + string(jobspec.RecordWorld) + ".", Raw: err.Error()}
+	return jobspec.MissingFailure(err, jobspec.RecordWorld)
 }
 
 func (r *Reader) NextNarratorPrompt(ctx context.Context, gid ident.GameID, action string) (NextNarrator, error) {
