@@ -1,6 +1,10 @@
 # Feature Spec: Per-Visitor In-Memory Mode
 
-When the server starts with `storage_mode: "browser"`, it keeps no SQLite database and creates one isolated in-memory engine per visitor.
+Endpoints:
+- `GET /`
+- `GET /changes`
+- `GET /health`
+- `POST /settings/prompt-storage`
 
 ## Scenarios
 
@@ -13,6 +17,7 @@ Then the response is 200 OK with Set-Cookie for chronicler_visitor having HttpOn
 When Visitor B sends GET / with X-Forwarded-Proto: https and no cookie
 Then the response sets chronicler_visitor with Secure
 And GET /changes returns distinct server IDs for Visitor A and Visitor B
+And the server has made no database file, also after the visitors have played
 ```
 
 #### Scenario 2: Two concurrent visitors see none of each other's data

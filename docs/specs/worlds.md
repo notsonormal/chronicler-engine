@@ -11,18 +11,6 @@ Endpoints:
 - `POST /worlds/:key`
 - `POST /worlds/:key/delete`
 
-The Worlds panel is a part of the screen (`worlds`). Its fragment
-carries no root element of its own. A tree of Worlds (with each World's Characters,
-World Personas, and Triggers) and Free Personas sits beside a read-only preview pane
-for the selected item. The World editor opens in the edit dialog
-(`#edit-dialog-body`). The Create and Edit controls load it, and its root
-(`data-dialog-form`) carries the title of the dialog.
-
-A World save answers nothing on success:
-an empty 200. An invalid value answers a 400 error fragment, and a failure a 500 error
-fragment. The page shows the report of a save in the notice place, or in the form that
-holds the typed input. The saved World reaches the screen when the panel loads.
-
 ## Scenarios
 
 ### World Narrator Mode, Perspective and Tense
@@ -60,8 +48,6 @@ And no World of that key is stored
 ```
 
 ### Options toggle grammar
-
-The options toggle is a urlencoded checkbox: a checked box posts "true". An unchecked box is absent from the post.
 
 #### Scenario 3: The options toggle obeys the checkbox grammar
 

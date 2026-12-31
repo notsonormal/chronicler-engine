@@ -228,9 +228,15 @@ func TestDeletingAnObjectiveClosesTheGap(t *testing.T) {
 	dinner.DoneWhen, dinner.DoneBy = "", "the_bell"
 	a := appWithStory(t, []world.Objective{written("mall", "The mall"), written("park", "The park", "mall"), dinner},
 		storyEvent("the_song", "The song", "park"), storyEvent("the_bell", "The bell", "mall"))
+	if err := a.Store.UpdateWorld(context.Background(), "keep", func(w *world.World) error {
+		w.Scenarios[0].Objectives = []ident.ObjectiveKey{"park"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	note, _ := mustPost(t, a, "/worlds/keep/objectives/park/delete", nil)
-	if want := "“The park” is deleted, and so is “The song”. “Dinner” now waits for “The mall”."; note != want {
+	if want := "“The park” is deleted, and so is “The song”. “Dinner” now waits for “The mall”. The Scenario “Intro” now starts with “Dinner”."; note != want {
 		t.Errorf("note %q, want %q", note, want)
 	}
 	w := keepWorld(t, a)

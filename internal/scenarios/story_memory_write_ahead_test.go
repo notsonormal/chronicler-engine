@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
@@ -236,7 +237,7 @@ func TestStoryMemoryWidenedAndNarrowedHistoryControlsVisibilityOfWrittenAheadEnt
 		mock.Reply{Text: "Mara nods slowly."},
 	).Queue("memory", sceneReply(memFirstEntry))
 
-	lookWritesAhead(t, a)
+	covered := lookWritesAhead(t, a)
 	editHistorySpace(t, a, 2*memNearACutHistoryTokens)
 
 	widened := callsOfAction(a, "wait")
@@ -256,6 +257,11 @@ func TestStoryMemoryWidenedAndNarrowedHistoryControlsVisibilityOfWrittenAheadEnt
 	block, ok := narratorMemoryBlock(ofKind(t, narrowed, "narration"))
 	if !ok || !strings.Contains(block, memFirstEntry) {
 		t.Fatalf("narrowed prompt missing %q: ok=%v block=%q", memFirstEntry, ok, block)
+	}
+	lastCovered := rowByID(t, a, covered[len(covered)-1]).Text
+	history := ofKind(t, narrowed, "narration").Messages
+	if !slices.ContainsFunc(history, func(m ports.Message) bool { return strings.Contains(m.Text, lastCovered) }) {
+		t.Fatalf("narrowed history dropped the last covered Message %q", lastCovered)
 	}
 }
 
@@ -333,6 +339,34 @@ func TestStoryMemoryWriteAheadFailedTwiceKeepsNarrationAndRetriesNextAction(t *t
 	if ids := transcribedIDs(a, writers[0]); len(ids) == 0 || ids[0] != failed[0] {
 		t.Fatalf("next writer starts at %v, want #%d", ids, failed[0])
 	}
+
+	t.Run("a split write ahead keeps the entry of its first call", func(t *testing.T) {
+		t.Parallel()
+		a := newNearACutApp(t)
+		long := strings.Repeat("stone ", 3300)
+		a.Model.Queue("narration", mock.Reply{Text: long}, mock.Reply{Text: "Mara nods slowly."}).
+			Queue("memory", sceneReply(memFirstEntry), mock.Reply{Err: failErr}, mock.Reply{Err: failErr}, sceneReply(memSecondEntry))
+
+		calls := callsOfAction(a, "look")
+		if got := kindsOf(calls); !slices.Equal(got, []string{"narration", "quantifier", "memory", "memory", "memory"}) {
+			t.Fatalf("calls = %v, want one writer call that answers and one that fails twice", got)
+		}
+		if st := a.Status(); !strings.Contains(st, `data-status="idle"`) {
+			t.Fatalf("status = %s, want idle", st)
+		}
+		failed := transcribedIDs(a, calls[len(calls)-1])
+
+		writers := writerCallsBeforeNarration(t, callsOfAction(a, memInputShorterThanStandIn))
+		if len(writers) == 0 {
+			t.Fatal("no writer call before the narrator")
+		}
+		if prev, ok := writerPreviousEntry(writers[0]); !ok || !strings.Contains(prev, memFirstEntry) {
+			t.Fatalf("previous entry = (%q, %v), want %q", prev, ok, memFirstEntry)
+		}
+		if ids := transcribedIDs(a, writers[0]); len(ids) == 0 || ids[0] != failed[0] {
+			t.Fatalf("next writer starts at %v, want #%d", ids, failed[0])
+		}
+	})
 }
 
 // [docs/specs/story_memory.md] SCENARIO: 24

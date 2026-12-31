@@ -1,13 +1,7 @@
 # Feature Spec: Context for the Last Prompt Sent
 
-Reads:
+Endpoints:
 - `GET /screen?parts=context&context_mode=sent`
-- `views.Reader.ContextSent`
-- `calls.SentParts`
-
-Context can inspect the prompt that wrote the active Swipe of the last Narration Message (including an Event Narration, or an Opening Narration that was Retried or Rewritten). It reads stored state, makes no model call, and writes nothing.
-
-Each recorded call stores structural prompt part spans with no prompt text inside the list. Each generated Swipe (from Narration, Retry, Event, Impersonate, or a used Rewrite Draft) keeps the ID of its LLM message. Without sliced prompt text (`StopStoringPrompts`, purged prompts, or `SingleUserMessage`), `"Changed since call"` detects removed persistent items and token-size shifts on unwrapped parts, while full text comparison requires stored sliced prompt text.
 
 ## Scenarios
 
@@ -56,6 +50,10 @@ Given a Game whose Narration call ran with StopStoringPrompts enabled (or whose 
 When the client reads Context for the last prompt sent
 Then PromptParts contains zero prompt text
 And Sent prompt shows the part names and sizes across the seven slices with no prompt text and a clear reason
+When the player then clears the Author's Note that the call held, and changes the descriptions of the Persona and of a Character card
+And the client reads Context for the last prompt sent
+Then Sent prompt marks the Author's Note, which left the prompt, and the Persona, whose size changed, as "Changed since call"
+And it marks nothing else: the changed Character card and the Messages show no mark
 ```
 
 #### Scenario 6: SingleUserMessage connections show raw sent text undivided beside the list of parts
@@ -91,5 +89,6 @@ Then Sent prompt still shows the linked call's prompt and marks that the reply t
 Given two saved Games G1 and G2 where G1 and G2 hold distinct sent prompts, Edited replies, Prompt storing off, SingleUserMessage, Older records, Pruned or unlinked calls, and later Player changes
 When the client requests GET /screen?parts=context&context_mode=sent with X-Chronicler-Game set to G1 or G2
 Then each response renders only that Game's Context sent template with no edit, save, filter, or search controls
+And the reads make no model call and leave the revision of GET /changes
 And Sent prompt displays the mode toggle, call metadata (Provider, Model, Timestamp, Provider tokens), the seven clickable slices, Changed since call badges, and clear notices for every failure mode
 ```

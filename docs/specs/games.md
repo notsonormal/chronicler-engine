@@ -560,15 +560,13 @@ And no tooltip over the dialog holds the World's description
 
 ### Pages of saved Games
 
-The Saved Games section lists 50 Games for each page, newest `updated_at` first. A Game with the same `updated_at` as another lists after the Game with the greater id. The tab's open Game (or stored initial Game when none is named) is not in the list: it shows in the Active Game section above. The page is asked for with `games_page` on `GET /screen`. A request without it asks for page 1. A section with more than one page shows the pager with Previous, Next and the page position.
-
 #### Scenario 44: The first page lists 50 saved Games and offers the next page
 
 ```gherkin
-Given an active Game and 51 saved Games
+Given an active Game and 51 saved Games that last changed at the same time
 When the client GET /screen?parts=games
 Then the response status is "200 OK"
-And the Saved Games section lists 50 Games, the newest first
+And the Saved Games section lists 50 Games, the newest first, and of two with the same time the one with the greater id first
 And the Active Game section lists the active Game, and the Saved Games section does not
 And the pager (`games-pager`) shows "Page 1 of 2"
 And the Previous control is inert (`aria-disabled="true"`)

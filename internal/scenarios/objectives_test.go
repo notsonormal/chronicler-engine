@@ -311,7 +311,7 @@ func TestTriggerWithAfterWaitsForThatManyNarrationsOfItsObjective(t *testing.T) 
 	t.Parallel()
 	two, three := 2, 3
 	a := harness.New(t, objectiveSeed([]world.Objective{
-		{Key: "branch_a", Direction: objArrive},
+		{Key: "branch_a", Direction: objArrive, DoneWhen: "The traveler has come in."},
 		{Key: "branch_b", Direction: objLeave},
 	}, []world.Trigger{
 		timedTrigger("late_a", "branch_a", &two, "A knock sounds."),
@@ -321,7 +321,10 @@ func TestTriggerWithAfterWaitsForThatManyNarrationsOfItsObjective(t *testing.T) 
 		mock.Reply{Text: "You look around."},
 		mock.Reply{Text: "You look again."},
 		mock.Reply{Text: "A late knock sounds."},
-	).Queue("quantifier", objReport(), objReport(), objReport())
+		mock.Reply{Text: "A second knock sounds."},
+	).Queue("quantifier", objReport(), objReport(), objReport(), objReport())
+	open := mock.Reply{Text: `[{"key": "branch_a", "done": false}]`}
+	a.Model.Queue("objective_check", open, open, open, open)
 
 	a.Run("look")
 	if st := readObjDebug(t, a); len(st.FiredTriggers) != 0 || len(reqsOfKind(a, "narration")) != 1 {
@@ -334,6 +337,24 @@ func TestTriggerWithAfterWaitsForThatManyNarrationsOfItsObjective(t *testing.T) 
 		t.Fatalf("after 2 Narrations: fired=%v calls=%d, want only late_a", st.FiredTriggers, len(reqsOfKind(a, "narration")))
 	}
 	assertObjectives(t, st, "branch_a current 2", "branch_b current 2")
+	last := reqUserPrompt(reqsOfKind(a, "narration")[1])
+	if first, second := strings.Index(last, objArrive), strings.Index(last, objLeave); first < 0 || second < first {
+		t.Errorf("directions not in World order: %s", last)
+	}
+	if got := len(reqsOfKind(a, "objective_check")); got != 3 {
+		t.Fatalf("Objective check calls = %d, want one after each of the 2 Narrations and one after the event Narration", got)
+	}
+
+	if rec := a.Post("/history/delete", url.Values{"message": {fmt.Sprint(a.Last().ID)}}); rec.Code != 200 {
+		t.Fatalf("POST /history/delete = %d: %s", rec.Code, rec.Body)
+	}
+	if rec := a.Post("/retrigger", url.Values{"message": {fmt.Sprint(a.Last().ID)}}); rec.Code != 200 {
+		t.Fatalf("POST /retrigger = %d: %s", rec.Code, rec.Body)
+	}
+	a.Done()
+	if got := len(reqsOfKind(a, "objective_check")); got != 4 || a.Last().Text != "A second knock sounds." {
+		t.Fatalf("after the Retrigger: Objective check calls = %d, last Message %q", got, a.Last().Text)
+	}
 }
 
 // [docs/specs/objectives.md] SCENARIO: 6

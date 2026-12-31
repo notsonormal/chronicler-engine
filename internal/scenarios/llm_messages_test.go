@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -188,13 +189,16 @@ func TestTheLLMMessagesListSendsAHeaderForEachAttempt(t *testing.T) {
 	for _, want := range []string{
 		`<span class="llm-message-agent">Narrator</span>`,
 		`Mock / mock-model`,
-		`llm-message-error`,
+		`<span class="llm-message-error">ERROR</span>`,
 		`<span class="llm-message-agent">Story memory</span>`,
 		`Open the record of Story memory at`,
 	} {
 		if !strings.Contains(panel, want) {
 			t.Errorf("panel lacks %q: %s", want, panel)
 		}
+	}
+	if times := regexp.MustCompile(`<span class="llm-message-time">[^<\s][^<]*</span>`).FindAllString(panel, -1); len(times) != len(ids) {
+		t.Errorf("headers with a time = %d, want %d: %s", len(times), len(ids), panel)
 	}
 	if strings.Contains(panel, ">memory<") || strings.Contains(panel, "of memory") {
 		t.Errorf("stored name 'memory' leaked into panel: %s", panel)
@@ -443,6 +447,15 @@ func TestTheLLMMessagesListDefaultsToTheActiveGameAndFiltersByGameOrAllGames(t *
 		t.Errorf("unknown fallback rows: %s", unknownBody)
 	}
 
+	named := a.Get("/screen?parts=llm-messages&game=" + other.String()).Body.String()
+	if got := selectedGameFilterValue(named); got != other.String() {
+		t.Errorf("named Game selected = %q, want %q", got, other.String())
+	}
+	gone := a.Get("/screen?parts=llm-messages&game=999999").Body.String()
+	if got := selectedGameFilterValue(gone); got != "all" {
+		t.Errorf("gone Game selected = %q, want all", got)
+	}
+
 	noGame := harness.New(t, harness.NoGame())
 	noGameIDs := seedCalls(t, noGame, orphan)
 	for _, uri := range []string{"/screen?parts=llm-messages", "/screen?parts=llm-messages&llm_game=999999"} {
@@ -579,6 +592,9 @@ func TestStopStoringPromptsOmitsRequestAndReplyOnEveryCallKind(t *testing.T) {
 				CardSheet: world.CardSheet{Name: "Bell Keeper"},
 			})
 			s.Worlds[0].Scenarios[0].Characters = nil
+			s.Worlds[0].Lorebook.Entries = append(s.Worlds[0].Lorebook.Entries, world.LoreEntry{
+				Key: "vault", Name: "Obsidian Vault", Mode: world.LoadKeyed, Keys: []string{"obsidian"}, Text: "Sealed.",
+			})
 		}),
 	)
 	postExpectEmpty200(t, a, "/settings/prompt-storage", url.Values{
@@ -591,7 +607,7 @@ func TestStopStoringPromptsOmitsRequestAndReplyOnEveryCallKind(t *testing.T) {
 		impersonateHint = "PROMPT-IMPERSONATE-SENTINEL-2"
 		rewriteHint     = "PROMPT-REWRITE-SENTINEL-3"
 		optionsHint     = "PROMPT-OPTIONS-SENTINEL-4"
-		narrReply       = "REPLY-NARRATION-SENTINEL-1"
+		narrReply       = "REPLY-NARRATION-SENTINEL-1 An obsidian door waits."
 		eventReply      = "REPLY-EVENT-SENTINEL-2"
 		impersonateRep  = "REPLY-IMPERSONATE-SENTINEL-3"
 		rewriteRep      = "REPLY-REWRITE-SENTINEL-4"
@@ -631,7 +647,7 @@ func TestStopStoringPromptsOmitsRequestAndReplyOnEveryCallKind(t *testing.T) {
 	sentinels := []string{
 		actionPrompt, impersonateHint, rewriteHint, optionsHint,
 		"PROMPT-OBJ-SENTINEL", "PROMPT-EVENT-SENTINEL",
-		narrReply, eventReply, impersonateRep, rewriteRep, memoryRep,
+		"REPLY-NARRATION-SENTINEL-1", eventReply, impersonateRep, rewriteRep, memoryRep,
 		"REPLY-OPTIONS-SENTINEL-6",
 	}
 	for _, c := range calls {
@@ -665,6 +681,8 @@ func TestStopStoringPromptsOmitsRequestAndReplyOnEveryCallKind(t *testing.T) {
 			t.Fatalf("missing call kind %q in %+v", want, seenKinds)
 		}
 	}
+	panel := a.Screen("llm-messages")
+	contains(t, panel, `<span class="llm-message-unprompted">UNPROMPTED: 1</span>`, "Obsidian Vault")
 }
 
 // [docs/specs/llm_messages.md] SCENARIO: 15
@@ -746,6 +764,16 @@ func TestStopStoringPromptsRedactsProviderErrorsAndKeepsFailureBannerWorking(t *
 	lastNarr := narrators[len(narrators)-1]
 	if lastNarr.Error != "LLM network error" || strings.Contains(lastNarr.Error, netEcho) {
 		t.Fatalf("network error = %q, want LLM network error", lastNarr.Error)
+	}
+
+	a.Model.Queue("narration", mock.Reply{Err: &ports.ModelError{
+		Kind: ports.ErrTimeout, ElapsedSecs: 31, TimeoutSecs: 30, Detail: "proxy echoed " + netEcho,
+	}})
+	a.Run("slow fail")
+	narrators = a.CallsOf(failure.Narrator)
+	lastNarr = narrators[len(narrators)-1]
+	if want := "LLM request timed out after 31 s (call timeout: 30 s)"; lastNarr.Error != want {
+		t.Fatalf("timeout error = %q, want %q", lastNarr.Error, want)
 	}
 
 	a.Model.Queue("narration", mock.Reply{Text: "All clear."})

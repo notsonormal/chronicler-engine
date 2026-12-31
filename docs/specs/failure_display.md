@@ -138,7 +138,7 @@ When the call is released and the Job ends
 And the client GET /screen?parts=status-display
 Then the status response carries the save-failed line, not the line for an unnamed failure
 And the raw storage error is reachable only inside the response's disclosure
-And the story log holds neither that Action's Input nor a Narration of that Action, since the Input and its Narration share one transaction
+And the story log holds neither that Action's Input nor a Narration of that Action, since the Input and its Narration are saved together
 ```
 
 #### Scenario 11: A prompt too long for the connection keeps its own line
@@ -367,17 +367,6 @@ And the raw text naming the timeout and the elapsed seconds is reachable only in
 ```
 
 #### Scenario 26: A failure line from an earlier Job's tail shows after a newer Job ends, and that end does not clear it
-
-The rule: a Job that writes a failure line replaces the line on the status display, whichever Job wrote last. The end of a Job that fails nothing clears no line. Only these events clear a line:
-
-- the accept of any Job except the use of a Draft on a typed Input (Scenario 46 of `docs/specs/rewrite.md`)
-- the start of an Autoplay run (`autoplay.md` 30)
-- a Stop
-- a swipe switch (`swipe_switch.md` 5)
-- a delete of the last Message
-- a Reset
-
-So the tail of an earlier Job can end after a newer Job was accepted. Its line then replaces any line that the newer Job wrote. The end of the newer Job does not clear it.
 
 ```gherkin
 Given a World with the always-on toggle on and an options agent
