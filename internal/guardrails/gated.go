@@ -162,8 +162,7 @@ func CheckGateUse(files []GoFile) ([]string, error) {
 func legacyHelper(names importedNames, n *ast.SelectorExpr) bool {
 	path := names.resolve(n)
 	switch path {
-	case Module + "/internal/testkit/tlc.Enabled", Module + "/internal/testkit/tlc.EnvEnable",
-		Module + "/internal/testkit/memstore.FullRapidEnabled", Module + "/internal/testkit/memstore.EnvFullRapid":
+	case Module + "/internal/testkit/tlc.Enabled", Module + "/internal/testkit/tlc.EnvEnable":
 		return true
 	}
 	return false

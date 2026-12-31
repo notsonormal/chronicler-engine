@@ -83,7 +83,6 @@ func TestCheckGateUseFailsOnEveryOtherUse(t *testing.T) {
 		{"a call in a file that is not a test", "internal/x/a.go", "package x\nimport \"testing\"\n" + gateImport + "\nfunc Skip(t *testing.T) { gate.TLC(t) }\n", true},
 		{"a dot import", "internal/x/a_test.go", "package x\nimport . \"github.com/notsonormal/chronicler-engine/internal/testkit/gate\"\nvar _ = 1\n", true},
 		{"the removed helper of tlc", "internal/x/a_test.go", "package x\nimport \"github.com/notsonormal/chronicler-engine/internal/testkit/tlc\"\nvar on = tlc.Enabled\n", true},
-		{"the removed helper of memstore", "internal/x/a_test.go", "package x\nimport \"github.com/notsonormal/chronicler-engine/internal/testkit/memstore\"\nfunc TestA() { _ = memstore.FullRapidEnabled() }\n", true},
 		{"the package gate itself", "internal/testkit/gate/gate.go", "package gate\nimport \"os\"\nfunc TLC() bool { return os.Getenv(\"CHRONICLER_TLC\") == \"1\" }\n", false},
 	}
 	for _, tc := range cases {

@@ -909,3 +909,24 @@ test("encrypted browser storage hides plaintext in IndexedDB, rotates keys inclu
 function reqPath(rawUrl: string): string {
   return new URL(rawUrl).pathname;
 }
+
+// [docs/specs/browser_storage.md] SCENARIO: 11
+test("browser storage mode hides Text Check in Settings while actions send cleanly", needsBrowserStorage, async ({
+  page,
+  launch,
+}) => {
+  const engine = await launch({}, { storageMode: "browser" });
+  await openDashboard(page, engine);
+
+  await openSettings(page);
+  await expect(page.locator("#subtab-connections")).toBeVisible();
+  await expect(page.locator("#subtab-prompt-storage")).toBeVisible();
+  await expect(page.locator("#subtab-browser-storage")).toBeVisible();
+  await expect(page.locator("#subtab-text-check")).toHaveCount(0);
+  await expect(page.locator("#settings-text-check")).toHaveCount(0);
+
+  await page.locator('[data-tab="game"]').click();
+  await sendAction(page, "look at the casle");
+  await expect(page.locator("#story-log")).toContainText("[MockNarration] look at the casle");
+  await pollUntilReady(page);
+});

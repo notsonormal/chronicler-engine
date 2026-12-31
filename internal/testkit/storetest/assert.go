@@ -1,4 +1,5 @@
-package memstore
+// Package storetest holds store-agnostic clocks, shipped fixtures, and assertions for store tests.
+package storetest
 
 import (
 	"context"

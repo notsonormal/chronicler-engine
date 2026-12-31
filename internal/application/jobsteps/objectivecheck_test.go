@@ -14,7 +14,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 const (
@@ -43,7 +43,7 @@ func (r *triggerRig) act() story.SwipeState {
 	}
 	r.done()
 	msgs, err := r.store.Story(r.t.Context(), r.game)
-	memstore.WantOK(r.t, "Story", err)
+	storetest.WantOK(r.t, "Story", err)
 	last := msgs[len(msgs)-1]
 	return last.Swipes[last.ActiveSwipeIndex].State
 }
@@ -61,7 +61,7 @@ func (r *triggerRig) requestsOf(kind string) int {
 func (r *triggerRig) degraded(role failure.Role) (failed, called bool) {
 	r.t.Helper()
 	newest, err := r.store.NewestPerRole(r.t.Context())
-	memstore.WantOK(r.t, "NewestPerRole", err)
+	storetest.WantOK(r.t, "NewestPerRole", err)
 	msg, ok := newest[role]
 	return ok && msg.Error != "", ok
 }
@@ -86,7 +86,7 @@ func TestTheTriggerDecisionAndTheSavedStateReadTheObjectivesOfTheCheck(t *testin
 	state := rig.act()
 
 	msgs, err := rig.store.Story(t.Context(), rig.game)
-	memstore.WantOK(t, "Story", err)
+	storetest.WantOK(t, "Story", err)
 	if last := msgs[len(msgs)-1]; last.Kind != story.MessageEventNarration {
 		t.Fatalf("the Trigger of the Objective that the check started did not fire: last Message %v", last.Kind)
 	}
@@ -207,7 +207,7 @@ var gone = jobspec.Settings{Presets: settings.ModePresetBundle{ObjectiveCheck: "
 func (r *triggerRig) check(snapshot jobspec.Settings) (jobspec.ObjectiveCheckResult, error) {
 	r.t.Helper()
 	msgs, err := r.store.Story(r.t.Context(), r.game)
-	memstore.WantOK(r.t, "Story", err)
+	storetest.WantOK(r.t, "Story", err)
 	return r.bridge.Model().ObjectiveCheck(r.t.Context(), jobspec.Call{
 		Game: r.game, JobID: 1, Kind: jobspec.CallObjectiveCheck, Message: msgs[0].ID, Settings: snapshot,
 	})
@@ -298,9 +298,9 @@ func TestACallRecordWithoutARowOfItsOwnTakesTheKindOfTheObjectiveCheck(t *testin
 		Game: rig.game, JobID: 1, Role: jobspec.RoleObjectiveCheck, Error: "the call was refused",
 	})
 
-	memstore.WantOK(t, "RecordCall", err)
+	storetest.WantOK(t, "RecordCall", err)
 	newest, err := rig.store.NewestPerRole(t.Context())
-	memstore.WantOK(t, "NewestPerRole", err)
+	storetest.WantOK(t, "NewestPerRole", err)
 	if got := newest[failure.ObjectiveCheck]; got.Kind != story.CallObjectiveCheck || got.Error != "the call was refused" {
 		t.Fatalf("the record is %+v, want the kind objective_check with its error", got)
 	}
@@ -405,9 +405,9 @@ func TestObjectiveCheckInterpolatesPersonaAtFirstKeptCutNotFirstUncovered(t *tes
 
 	rig.model.Queue("objective_check", mock.Reply{Text: doorDone})
 	msgs, err := rig.store.Story(ctx, rig.game)
-	memstore.WantOK(t, "Story", err)
+	storetest.WantOK(t, "Story", err)
 	snap, err := rig.bridge.Store().Settings(ctx, rig.game)
-	memstore.WantOK(t, "Settings", err)
+	storetest.WantOK(t, "Settings", err)
 	got, err := rig.bridge.Model().ObjectiveCheck(ctx, jobspec.Call{
 		Game: rig.game, JobID: 1, Kind: jobspec.CallObjectiveCheck, Message: msgs[len(msgs)-1].ID, Settings: snap,
 	})

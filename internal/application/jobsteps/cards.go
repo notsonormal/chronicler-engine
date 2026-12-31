@@ -43,10 +43,10 @@ func overlayCards(
 type fieldSlotKey struct {
 	field       story.CardField
 	partnerKind story.CardTargetKind
-	partnerID   string
+	partnerID   ident.CharacterID
 }
 
-func normalizeCardTarget(kind story.CardTargetKind, id string) (string, error) {
+func normalizeCardTarget(kind story.CardTargetKind, id ident.CharacterID) (ident.CharacterID, error) {
 	switch kind {
 	case story.CardCharacter:
 		if id == "" {
@@ -62,10 +62,10 @@ func normalizeCardTarget(kind story.CardTargetKind, id string) (string, error) {
 
 func normalizeFieldSlot(
 	targetKind story.CardTargetKind,
-	targetID string,
+	targetID ident.CharacterID,
 	field story.CardField,
 	partnerKind story.CardTargetKind,
-	partnerID string,
+	partnerID ident.CharacterID,
 ) (fieldSlotKey, error) {
 	if !story.IsPlayerEditableField(field) {
 		return fieldSlotKey{}, &jobspec.InvalidError{Why: "Field cannot be edited here."}
@@ -165,7 +165,7 @@ func savePlayerChanges(ctx context.Context, st ports.Store, id ident.GameID, edi
 			slot := slots[i]
 			cur, exists := meta.Field(slot.field, slot.partnerKind, slot.partnerID)
 			if slot.field == story.FieldRelationship && slot.partnerKind == story.CardCharacter && !exists {
-				if _, ok := w.Character(ident.CharacterID(slot.partnerID)); !ok {
+				if _, ok := w.Character(slot.partnerID); !ok {
 					return &jobspec.InvalidError{Why: "Partner Character not found in this World."}
 				}
 			}

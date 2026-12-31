@@ -8,13 +8,13 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestEditsOfOneWorldAtTheSameTimeAreAllStored(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	store := openTestStore(t, memstore.DefaultShipped())
+	store := openTestStore(t, storetest.DefaultShipped())
 	worlds := catalogue.NewWorlds(store)
 	triggers := catalogue.NewTriggers(worlds)
 
@@ -25,7 +25,7 @@ func TestEditsOfOneWorldAtTheSameTimeAreAllStored(t *testing.T) {
 			Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 1},
 			Narration:   &world.TriggerNarration{Name: "Bell", Direction: "The bell rings."},
 		}
-		memstore.WantOK(t, "Create", triggers.Create(ctx, "alpha", tr))
+		storetest.WantOK(t, "Create", triggers.Create(ctx, "alpha", tr))
 	}
 
 	for round := range 50 {
@@ -48,11 +48,11 @@ func TestEditsOfOneWorldAtTheSameTimeAreAllStored(t *testing.T) {
 		close(start)
 		wg.Wait()
 		for _, err := range errs {
-			memstore.WantOK(t, name, err)
+			storetest.WantOK(t, name, err)
 		}
 
 		w, err := store.World(ctx, "alpha")
-		memstore.WantOK(t, "World", err)
+		storetest.WantOK(t, "World", err)
 		if w.Name != name {
 			t.Fatalf("%s: the World is still called %q", name, w.Name)
 		}

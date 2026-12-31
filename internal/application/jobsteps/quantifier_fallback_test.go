@@ -12,7 +12,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 var errRefused = errors.New("the read is refused")
@@ -106,7 +106,6 @@ func TestAReadThatFailsBeforeTheQuantifierCallNamesItsRecord(t *testing.T) {
 		{"start state", jobspec.RecordStartState},
 		{"card changes", jobspec.RecordStory},
 	}
-	// The Agent that is off reads the same records.
 	for _, agentOn := range []bool{true, false} {
 		for _, tc := range cases {
 			name := tc.read + ", Agent on"
@@ -123,7 +122,7 @@ func TestAReadThatFailsBeforeTheQuantifierCallNamesItsRecord(t *testing.T) {
 				})
 				b := New(failingStore{Store: env.store, read: tc.read},
 					func(settings.Connection) (ports.Model, error) { return env.mock, nil },
-					memstore.NewClock(memstore.BaseTime()), func(string) string { return "test-key" }, nil)
+					storetest.NewClock(storetest.BaseTime()), func(string) string { return "test-key" }, nil)
 
 				res, err := b.Model().Quantifier(ctx, jobspec.Call{
 					Game: env.gameID, Settings: env.settings(), JobID: 1, Kind: jobspec.CallQuantifier, Message: env.msgID,

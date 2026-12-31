@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"sort"
+	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 func (l *ledgerStore) GameRecords(ctx context.Context, id ident.GameID) (ports.GameRecords, error) {
@@ -86,6 +88,42 @@ func (l *ledgerStore) GameFileRecords(ctx context.Context, id ident.GameID) (por
 		}
 		if persona.WorldKey == "" || persona.WorldKey != rec.Game.WorldKey {
 			rec.FreePersona = &persona
+		}
+		rec.Images = map[string]world.Image{}
+		addRefs := func(refs []string) error {
+			for _, ref := range refs {
+				hash, ok := strings.CutPrefix(ref, world.UploadedImagePrefix)
+				if !ok || hash == "" {
+					continue
+				}
+				if _, seen := rec.Images[hash]; seen {
+					continue
+				}
+				img, err := loadImage(ctx, q, hash)
+				if err != nil {
+					return err
+				}
+				rec.Images[hash] = img
+			}
+			return nil
+		}
+		if err := addRefs(world.UploadedImageRefs(rec.World)); err != nil {
+			return rec, err
+		}
+		for _, ch := range rec.Characters {
+			if err := addRefs(cardRefs(ch.CardSheet)); err != nil {
+				return rec, err
+			}
+		}
+		for _, p := range rec.WorldPersonas {
+			if err := addRefs(cardRefs(p.CardSheet)); err != nil {
+				return rec, err
+			}
+		}
+		if rec.FreePersona != nil {
+			if err := addRefs(cardRefs(rec.FreePersona.CardSheet)); err != nil {
+				return rec, err
+			}
 		}
 		if rec.Dock, err = loadDock(ctx, q, id); err != nil {
 			return rec, err

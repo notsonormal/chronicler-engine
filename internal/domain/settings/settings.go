@@ -5,6 +5,7 @@ package settings
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -111,6 +112,17 @@ func (r DeleteRefusal) Message() string {
 	}
 }
 
+func (r DeleteRefusal) Err() error {
+	switch r.Kind {
+	case RefusalNotFound:
+		return errtext.Wrap(errtext.ErrNotFound, r.Message())
+	case RefusalLastConnection, RefusalInUse:
+		return errtext.Wrap(errtext.ErrInUse, r.Message())
+	default:
+		return errtext.Wrap(errtext.ErrInUse, r.Message())
+	}
+}
+
 type Connection struct {
 	ID                ident.ConnectionID `json:"id"`
 	Name              string             `json:"name"`
@@ -167,7 +179,6 @@ type PresetSlot struct {
 	ID   ident.PresetID
 }
 
-// Empty for a kind that b lacks.
 func (b ModePresetBundle) Preset(kind preset.Type) ident.PresetID {
 	for _, slot := range b.Slots() {
 		if slot.Type == kind {
@@ -185,6 +196,67 @@ func (b ModePresetBundle) Slots() []PresetSlot {
 		{preset.Impersonate, b.Impersonate},
 		{preset.Options, b.Options},
 	}
+}
+
+func (b ModePresetBundle) UsesPreset(id ident.PresetID) bool {
+	return slices.ContainsFunc(b.Slots(), func(slot PresetSlot) bool { return slot.ID == id })
+}
+
+func (b *ModePresetBundle) SetPreset(kind preset.Type, id ident.PresetID) error {
+	switch kind {
+	case preset.System:
+		b.System = id
+	case preset.Quantifier:
+		b.Quantifier = id
+	case preset.ObjectiveCheck:
+		b.ObjectiveCheck = id
+	case preset.Impersonate:
+		b.Impersonate = id
+	case preset.Options:
+		b.Options = id
+	default:
+		return errtext.Wrapf(errtext.ErrInvalidInput, "preset %q has unknown kind %q", id, kind)
+	}
+	return nil
+}
+
+// Empty slots are skipped so partially populated bundles (such as legacy Games or
+// an incomplete ModeDefaults map) still validate their populated slots.
+func (b ModePresetBundle) Check(mode world.NarratorMode, lookup func(ident.PresetID) (preset.Preset, error)) error {
+	for _, slot := range b.Slots() {
+		if slot.ID == "" {
+			continue
+		}
+		p, err := lookup(slot.ID)
+		if err != nil {
+			return err
+		}
+		if err := p.CheckSlot(slot.Type, mode); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func CheckBundleTransition(base, chosen ModePresetBundle, baseMode, chosenMode world.NarratorMode, skipEmpty bool, lookup func(ident.PresetID) (preset.Preset, error)) error {
+	modeChanged := chosenMode != baseMode
+	held := base.Slots()
+	for i, slot := range chosen.Slots() {
+		if slot.ID == held[i].ID && !modeChanged {
+			continue
+		}
+		if skipEmpty && slot.ID == "" {
+			continue
+		}
+		p, err := lookup(slot.ID)
+		if err != nil {
+			return err
+		}
+		if err := p.CheckSlot(slot.Type, chosenMode); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type Settings struct {
@@ -218,8 +290,6 @@ func NameAvailable(connections []Connection, name string, exceptID ident.Connect
 	return true
 }
 
-// An empty Objective check slot falls back to the Quantifier slot, an empty Impersonate or
-// Options slot to the Narration slot.
 func (s Settings) SlotConnection(kind preset.Type) (Connection, bool) {
 	id := s.Slots.Narration
 	switch kind {
@@ -243,8 +313,6 @@ func (s Settings) SlotConnection(kind preset.Type) (Connection, bool) {
 	return s.Connection(id)
 }
 
-// Returns each distinct Connection that a Connection slot uses, in Narration, Impersonate,
-// Quantifier, Objective check, Options order.
 func (s Settings) SlotConnections() []Connection {
 	order := []preset.Type{preset.System, preset.Impersonate, preset.Quantifier, preset.ObjectiveCheck, preset.Options}
 	seen := make(map[ident.ConnectionID]bool, len(order))
@@ -260,7 +328,6 @@ func (s Settings) SlotConnections() []Connection {
 	return out
 }
 
-// The Narration and Quantifier Connections come first, followed by the rest in stored order.
 func (s Settings) OrderedConnections() []Connection {
 	active := []ident.ConnectionID{s.Slots.Narration}
 	if s.Slots.Quantifier != s.Slots.Narration {
@@ -306,6 +373,72 @@ func (s Settings) DeleteRefusal(id ident.ConnectionID) *DeleteRefusal {
 		return &DeleteRefusal{Kind: RefusalInUse, Roles: roles}
 	}
 	return nil
+}
+
+func (s Settings) DeleteConnection(id ident.ConnectionID) (Settings, error) {
+	if refusal := s.DeleteRefusal(id); refusal != nil {
+		return Settings{}, refusal.Err()
+	}
+	out := s
+	if out.Slots.ObjectiveCheck == id {
+		out.Slots.ObjectiveCheck = ""
+	}
+	if out.Slots.Impersonate == id {
+		out.Slots.Impersonate = ""
+	}
+	if out.Slots.Options == id {
+		out.Slots.Options = ""
+	}
+	out.Connections = make([]Connection, 0, len(s.Connections)-1)
+	for _, cn := range s.Connections {
+		if cn.ID != id {
+			out.Connections = append(out.Connections, cn)
+		}
+	}
+	return out, nil
+}
+
+func (s Settings) UsesPreset(id ident.PresetID) bool {
+	for _, b := range s.ModeDefaults {
+		if b.UsesPreset(id) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s Settings) WithModeDefault(mode world.NarratorMode, p preset.Preset) (Settings, error) {
+	if !mode.Valid() {
+		return Settings{}, errtext.Wrapf(errtext.ErrInvalidInput, "unknown narrator mode %q", mode)
+	}
+	if err := p.CheckSlot(p.Type, mode); err != nil {
+		return Settings{}, err
+	}
+	b := s.ModeDefaults[mode]
+	if err := b.SetPreset(p.Type, p.ID); err != nil {
+		return Settings{}, err
+	}
+	out := s
+	out.ModeDefaults = cloneModeDefaults(s.ModeDefaults)
+	if out.ModeDefaults == nil {
+		out.ModeDefaults = map[world.NarratorMode]ModePresetBundle{}
+	}
+	out.ModeDefaults[mode] = b
+	return out, nil
+}
+
+func PresetLookup(presets []preset.Preset) func(ident.PresetID) (preset.Preset, error) {
+	byID := make(map[ident.PresetID]preset.Preset, len(presets))
+	for _, p := range presets {
+		byID[p.ID] = p
+	}
+	return func(id ident.PresetID) (preset.Preset, error) {
+		p, ok := byID[id]
+		if !ok {
+			return preset.Preset{}, errtext.Wrapf(errtext.ErrNotFound, "preset %q", id)
+		}
+		return p, nil
+	}
 }
 
 func (s Settings) PresetsOf(mode world.NarratorMode) (ModePresetBundle, bool) {
@@ -357,6 +490,23 @@ func (s Settings) Check() error {
 	}
 	if s.TextCheck.Mode != "" {
 		if _, err := ParseTextCheckMode(string(s.TextCheck.Mode)); err != nil {
+			return err
+		}
+	}
+	for mode := range s.ModeDefaults {
+		if !mode.Valid() {
+			return fmt.Errorf("mode default has unknown narrator mode %q", mode)
+		}
+	}
+	return nil
+}
+
+func (s Settings) CheckModeDefaults(lookup func(ident.PresetID) (preset.Preset, error)) error {
+	for mode, bundle := range s.ModeDefaults {
+		if !mode.Valid() {
+			return errtext.Wrapf(errtext.ErrInvalidInput, "mode default has unknown narrator mode %q", mode)
+		}
+		if err := bundle.Check(mode, lookup); err != nil {
 			return err
 		}
 	}

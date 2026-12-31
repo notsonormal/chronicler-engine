@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
@@ -18,7 +19,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestContextWindowReservedForReplyMatchesInputLimitAndSumsToMaxContext(t *testing.T) {
@@ -28,17 +29,17 @@ func TestContextWindowReservedForReplyMatchesInputLimitAndSumsToMaxContext(t *te
 	for _, maxOutput := range []int{0, 500} {
 		t.Run(fmt.Sprintf("max_output_%d", maxOutput), func(t *testing.T) {
 			t.Parallel()
-			store, err := memstore.Open(ports.Options{Shipped: memstore.SampleShipped(), Clock: clock{}.Now})
-			memstore.WantOK(t, "Open", err)
+			store, err := memstore.Open(ports.Options{Shipped: storetest.SampleShipped(), Clock: clock{}.Now})
+			storetest.WantOK(t, "Open", err)
 			id, err := games.New(store, clock{}, nil, nil).Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
-			memstore.WantOK(t, "Create", err)
+			storetest.WantOK(t, "Create", err)
 
 			cfg, err := store.Settings(ctx)
-			memstore.WantOK(t, "Settings", err)
+			storetest.WantOK(t, "Settings", err)
 			cfg.Connections[0].MaxContextTokens = 4096
 			cfg.Connections[0].MaxHistoryTokens = 1024
 			cfg.Connections[0].MaxOutputTokens = maxOutput
-			memstore.WantOK(t, "SaveSettings", store.SaveSettings(ctx, cfg))
+			storetest.WantOK(t, "SaveSettings", store.SaveSettings(ctx, cfg))
 
 			steps := jobsteps.New(store, nil, clock{}, nil, nil)
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
@@ -47,7 +48,7 @@ func TestContextWindowReservedForReplyMatchesInputLimitAndSumsToMaxContext(t *te
 			reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps)
 
 			v, err := reader.Context(ctx, id, false)
-			memstore.WantOK(t, "Context", err)
+			storetest.WantOK(t, "Context", err)
 			if v.Window.Overflow {
 				t.Fatalf("unexpected overflow: %+v", v.Window)
 			}
@@ -67,16 +68,16 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	shipped := memstore.SampleShipped()
+	shipped := storetest.SampleShipped()
 	shipped.Characters[0].Scenario = "Test scenario."
 	store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
-	memstore.WantOK(t, "Open", err)
+	storetest.WantOK(t, "Open", err)
 	svc := games.New(store, clock{}, nil, nil)
 
 	g1, err := svc.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy", DisplayName: "Filler"})
-	memstore.WantOK(t, "Create g1", err)
+	storetest.WantOK(t, "Create g1", err)
 	addFiller := func(n int) {
-		memstore.WantOK(t, "filler", store.Update(ctx, g1, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "filler", store.Update(ctx, g1, func(tx ports.GameTx) error {
 			var msgs []story.NewMessage
 			for range n {
 				msgs = append(msgs, story.NewMessage{
@@ -91,13 +92,13 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	addFiller(8)
 
 	g2, err := svc.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy", DisplayName: "Target"})
-	memstore.WantOK(t, "Create g2", err)
+	storetest.WantOK(t, "Create g2", err)
 
 	addFiller(14)
 	var id2, id3, id4, id5 ident.MessageID
 	appendG2 := func(kind story.MessageKind, text string) ident.MessageID {
 		var out ident.MessageID
-		memstore.WantOK(t, "append g2", store.Update(ctx, g2, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "append g2", store.Update(ctx, g2, func(tx ports.GameTx) error {
 			ids, e := tx.SaveText(story.NewMessage{
 				Kind:  kind,
 				Swipe: story.NewSwipe{Text: text, State: story.SwipeState{CurrentRoomID: "roof"}},
@@ -119,20 +120,20 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	id5 = appendG2(story.MessageNarration, "Step 5: recent line.")
 
 	storyMsgs, err := store.Story(ctx, g2)
-	memstore.WantOK(t, "Story g2", err)
+	storetest.WantOK(t, "Story g2", err)
 	id1 := storyMsgs[0].ID
 	if id1 < 10 || id2-id1 < 10 || id3-id2 < 10 {
 		t.Fatalf("expected gapped IDs, got [%d, %d, %d, %d, %d]", id1, id2, id3, id4, id5)
 	}
 
 	cfg, err := store.Settings(ctx)
-	memstore.WantOK(t, "Settings", err)
+	storetest.WantOK(t, "Settings", err)
 	cfg.Connections[0].MaxContextTokens = 4096
 	cfg.Connections[0].MaxHistoryTokens = 550
 	cfg.Connections[0].MaxOutputTokens = 200
-	memstore.WantOK(t, "SaveSettings", store.SaveSettings(ctx, cfg))
+	storetest.WantOK(t, "SaveSettings", store.SaveSettings(ctx, cfg))
 
-	memstore.WantOK(t, "seed memory and card change", store.Update(ctx, g2, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "seed memory and card change", store.Update(ctx, g2, func(tx ports.GameTx) error {
 		if _, e := tx.SaveMemoryEntries(id2, 0, []story.NewMemoryEntry{
 			{
 				FirstMessageID: id1,
@@ -172,13 +173,13 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps).WithHistorySpace(steps)
 
 	hist, err := reader.StoryHistory(ctx, g2, 1)
-	memstore.WantOK(t, "StoryHistory", err)
+	storetest.WantOK(t, "StoryHistory", err)
 	if len(hist.Entries) != 5 || hist.Entries[1].Index != 2 || hist.Entries[1].ID != id2 {
 		t.Fatalf("unexpected StoryHistory entries: %+v", hist.Entries)
 	}
 
 	v, err := reader.Context(ctx, g2, false)
-	memstore.WantOK(t, "Context", err)
+	storetest.WantOK(t, "Context", err)
 
 	sliceByKind := make(map[views.ContextSliceKind]views.ContextSlice, len(v.Slices))
 	for _, s := range v.Slices {
@@ -278,15 +279,15 @@ func TestContextDisplaysObjectiveNamesAndJoinedSkippedReasons(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	shipped := memstore.SampleShipped()
+	shipped := storetest.SampleShipped()
 	shipped.Worlds[0].Objectives = []world.Objective{
 		{Key: "reach_courtyard", Name: "Reach the Courtyard", Direction: "Cross the yard.", DoneWhen: "At the gate."},
 		{Key: "unlock_gate", Direction: "Unlock the iron gate.", DoneWhen: "Gate opens.", Needs: []ident.ObjectiveKey{"reach_courtyard"}},
 	}
 	store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
-	memstore.WantOK(t, "Open", err)
+	storetest.WantOK(t, "Open", err)
 	id, err := games.New(store, clock{}, nil, nil).Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
-	memstore.WantOK(t, "Create", err)
+	storetest.WantOK(t, "Create", err)
 
 	steps := jobsteps.New(store, nil, clock{}, nil, nil)
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
@@ -295,7 +296,7 @@ func TestContextDisplaysObjectiveNamesAndJoinedSkippedReasons(t *testing.T) {
 	reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps)
 
 	msgs, err := store.Story(ctx, id)
-	memstore.WantOK(t, "Story", err)
+	storetest.WantOK(t, "Story", err)
 	baseState := msgs[0].Swipes[msgs[0].ActiveSwipeIndex].State
 	doneAt := msgs[0].ID
 	baseState.Objectives = story.ObjectiveProgress{
@@ -303,7 +304,7 @@ func TestContextDisplaysObjectiveNamesAndJoinedSkippedReasons(t *testing.T) {
 		"unlock_gate":     {Status: story.ObjectiveDone, StartedAt: &doneAt, EndedAt: &doneAt},
 		"seal_tower":      {Status: story.ObjectiveCurrent, StartedAt: &doneAt},
 	}
-	memstore.WantOK(t, "SaveText", store.Update(ctx, id, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "SaveText", store.Update(ctx, id, func(tx ports.GameTx) error {
 		_, e := tx.SaveText(story.NewMessage{
 			Kind:  story.MessageNarration,
 			Swipe: story.NewSwipe{Text: "Inside the gate.", State: baseState},
@@ -311,7 +312,7 @@ func TestContextDisplaysObjectiveNamesAndJoinedSkippedReasons(t *testing.T) {
 		return e
 	}))
 
-	memstore.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(w *world.World) error {
+	storetest.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(w *world.World) error {
 		w.Objectives = []world.Objective{
 			{Key: "reach_courtyard", Name: "Reach the Courtyard", Direction: "Cross the yard.", DoneWhen: "At the gate."},
 			{Key: "unlock_gate", Direction: "Unlock the iron gate.", DoneWhen: "Gate opens.", Needs: []ident.ObjectiveKey{"reach_courtyard"}},
@@ -323,7 +324,7 @@ func TestContextDisplaysObjectiveNamesAndJoinedSkippedReasons(t *testing.T) {
 	}))
 
 	v, err := reader.Context(ctx, id, false)
-	memstore.WantOK(t, "Context", err)
+	storetest.WantOK(t, "Context", err)
 
 	var objNames []string
 	for _, s := range v.Slices {
@@ -392,7 +393,7 @@ func TestContextMissingWorldOrZeroMessageGameFallsBackWithoutCards(t *testing.T)
 			},
 		})
 		v, err := reader.Context(ctx, 1, false)
-		memstore.WantOK(t, "Context", err)
+		storetest.WantOK(t, "Context", err)
 		if v.Missing == nil || !strings.Contains(v.Missing.Line, "World") {
 			t.Fatalf("Missing = %+v, want world missing line", v.Missing)
 		}
@@ -416,7 +417,7 @@ func TestContextMissingWorldOrZeroMessageGameFallsBackWithoutCards(t *testing.T)
 			},
 		})
 		v, err := reader.Context(ctx, 1, false)
-		memstore.WantOK(t, "Context", err)
+		storetest.WantOK(t, "Context", err)
 		if len(v.Slices) != 0 {
 			t.Fatalf("expected no slices when World/Persona keys are missing, got %+v", v.Slices)
 		}

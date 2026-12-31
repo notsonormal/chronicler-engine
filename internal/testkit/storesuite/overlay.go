@@ -17,7 +17,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func overlayGroup() group {
@@ -40,11 +40,11 @@ func overlayGroup() group {
 	}
 }
 
-func testShippedIsolation(t *testing.T, design memstore.Design) {
+func testShippedIsolation(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
 		ws, err := env.Store.Worlds(ctx)
-		memstore.WantOK(t, "Worlds", err)
+		storetest.WantOK(t, "Worlds", err)
 		if len(ws) != 2 || ws[0].Key != "alpha" || ws[1].Key != "beta" {
 			t.Fatalf("Worlds order = %+v, want [alpha, beta]", ws)
 		}
@@ -57,7 +57,7 @@ func testShippedIsolation(t *testing.T, design memstore.Design) {
 		ws[0].Lorebook.Entries[0].Keys[0] = "MUTATED"
 
 		w, err := env.Store.World(ctx, "alpha")
-		memstore.WantOK(t, "World alpha", err)
+		storetest.WantOK(t, "World alpha", err)
 		if w.Name != "Alpha Keep" || w.StoryFrame != "Raise the stakes." || w.WritingStyle != "Dry and plain." ||
 			w.Scenarios[0].Characters[0] != "bram" || w.Map.Regions[0].Rooms[0].Exits["north"] != "hall" ||
 			w.Triggers[0].Loads.Characters[0] != "aria" || w.Lorebook.Entries[0].Keys[0] != "bell" ||
@@ -67,45 +67,45 @@ func testShippedIsolation(t *testing.T, design memstore.Design) {
 		}
 
 		chars, err := env.Store.Characters(ctx, "alpha")
-		memstore.WantOK(t, "Characters alpha", err)
+		storetest.WantOK(t, "Characters alpha", err)
 		if len(chars) != 2 || chars[0].ID != "aria" || chars[1].ID != "bram" {
 			t.Fatalf("Characters order = %+v", chars)
 		}
 		chars[0].Inventory[0] = "MUTATED"
 		chars[0].Relationships[0].Static = "MUTATED"
 		c, err := env.Store.Character(ctx, "alpha", "aria")
-		memstore.WantOK(t, "Character aria", err)
+		storetest.WantOK(t, "Character aria", err)
 		if c.Inventory[0] != "lantern" || c.Relationships[0].Static != "Old rival" {
 			t.Fatalf("shipped character mutated: %+v", c)
 		}
 
 		ps, err := env.Store.Personas(ctx)
-		memstore.WantOK(t, "Personas", err)
+		storetest.WantOK(t, "Personas", err)
 		if len(ps) != 2 || ps[0].Key != "hero-alpha" || ps[1].Key != "traveler-free" {
 			t.Fatalf("Personas order = %+v", ps)
 		}
 		ps[0].Inventory[0] = "MUTATED"
 		p, err := env.Store.Persona(ctx, "hero-alpha")
-		memstore.WantOK(t, "Persona hero-alpha", err)
+		storetest.WantOK(t, "Persona hero-alpha", err)
 		if p.Inventory[0] != "journal" {
 			t.Fatalf("shipped persona mutated: %+v", p)
 		}
 
 		presets, err := env.Store.Presets(ctx)
-		memstore.WantOK(t, "Presets", err)
+		storetest.WantOK(t, "Presets", err)
 		if len(presets) != 5 || presets[0].ID != "imp-default" || presets[4].ID != "sys-default" {
 			t.Fatalf("Presets order = %+v", presets)
 		}
 		presets[0].AllowedModes[0] = "MUTATED"
 		pr, err := env.Store.Preset(ctx, "imp-default")
-		memstore.WantOK(t, "Preset imp-default", err)
+		storetest.WantOK(t, "Preset imp-default", err)
 		if pr.AllowedModes[0] != world.ModeNovel {
 			t.Fatalf("shipped preset mutated: %+v", pr)
 		}
 
-		memstore.WantOK(t, "DeleteCharacter beta/aria", env.Store.DeleteCharacter(ctx, "beta", "aria"))
+		storetest.WantOK(t, "DeleteCharacter beta/aria", env.Store.DeleteCharacter(ctx, "beta", "aria"))
 		empty, err := env.Store.Characters(ctx, "beta")
-		memstore.WantOK(t, "Characters beta empty", err)
+		storetest.WantOK(t, "Characters beta empty", err)
 		if empty == nil || len(empty) != 0 {
 			t.Fatalf("Characters beta = %#v, want non-nil empty slice", empty)
 		}
@@ -114,11 +114,11 @@ func testShippedIsolation(t *testing.T, design memstore.Design) {
 
 func noEdit(*world.World) error { return nil }
 
-func testWorldSections(t *testing.T, design memstore.Design) {
+func testWorldSections(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		shippedAlpha := memstore.ShippedWorldAlpha()
-		memstore.WantOK(t, "UpdateWorld alpha", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
+		shippedAlpha := storetest.ShippedWorldAlpha()
+		storetest.WantOK(t, "UpdateWorld alpha", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
 			if w.Characters != nil {
 				t.Errorf("the edit got the Characters: %+v", w.Characters)
 			}
@@ -128,7 +128,7 @@ func testWorldSections(t *testing.T, design memstore.Design) {
 			return nil
 		}))
 		w, err := env.Store.World(ctx, "alpha")
-		memstore.WantOK(t, "World alpha", err)
+		storetest.WantOK(t, "World alpha", err)
 		if w.Name != "Alpha Edited" || w.StoryFrame != "Escalate gently." || w.WritingStyle != "Plain, dry prose." ||
 			len(w.Triggers) != 2 || w.Triggers[1].Nudge != "Mention the bell." ||
 			w.Triggers[1].Every == nil || *w.Triggers[1].Every != 3 ||
@@ -137,19 +137,19 @@ func testWorldSections(t *testing.T, design memstore.Design) {
 		}
 
 		newTrigs := []world.Trigger{{
-			Key: "t-custom", CharacterID: "aria", Nudge: "Mention the bell.", Every: memstore.IntPtr(3),
+			Key: "t-custom", CharacterID: "aria", Nudge: "Mention the bell.", Every: storetest.IntPtr(3),
 		}}
-		memstore.WantOK(t, "UpdateWorld Triggers", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		storetest.WantOK(t, "UpdateWorld Triggers", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
 			w.Triggers = newTrigs
 			return nil
 		}))
 		newTrigs[0].Key = "changed after the save"
-		memstore.WantOK(t, "UpdateWorld again", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		storetest.WantOK(t, "UpdateWorld again", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
 			w.Name = "Alpha Edited Again"
 			return nil
 		}))
 		w, err = env.Store.World(ctx, "alpha")
-		memstore.WantOK(t, "World alpha again", err)
+		storetest.WantOK(t, "World alpha again", err)
 		if w.Name != "Alpha Edited Again" || w.StoryFrame != "Escalate gently." || w.WritingStyle != "Plain, dry prose." ||
 			len(w.Triggers) != 1 || w.Triggers[0].Key != "t-custom" ||
 			w.Triggers[0].Nudge != "Mention the bell." || w.Triggers[0].Every == nil || *w.Triggers[0].Every != 3 ||
@@ -167,13 +167,13 @@ func testWorldSections(t *testing.T, design memstore.Design) {
 		}); err != refused { //nolint:errorlint // the error of the edit must come back unwrapped
 			t.Fatalf("UpdateWorld returned %v, want the error of the edit itself", err)
 		}
-		memstore.WantErr(t, "UpdateWorld changes the key", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		storetest.WantErr(t, "UpdateWorld changes the key", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
 			w.Key = "beta"
 			return nil
 		}), errtext.ErrInvalidInput)
-		memstore.AssertCommits(t, "refused edits", env.Commits, 0)
+		storetest.AssertCommits(t, "refused edits", env.Commits, 0)
 		after, err := env.Store.World(ctx, "alpha")
-		memstore.WantOK(t, "World alpha after refused edits", err)
+		storetest.WantOK(t, "World alpha after refused edits", err)
 		if !reflect.DeepEqual(after, w) {
 			t.Fatalf("a refused edit changed the World:\n%+v\nwant\n%+v", after, w)
 		}
@@ -190,56 +190,56 @@ func testWorldSections(t *testing.T, design memstore.Design) {
 			})
 		}
 		wg.Wait()
-		memstore.WantOK(t, "UpdateWorld at the same time", errors.Join(errs...))
+		storetest.WantOK(t, "UpdateWorld at the same time", errors.Join(errs...))
 		edited, err := env.Store.World(ctx, "alpha")
-		memstore.WantOK(t, "World alpha after edits at the same time", err)
+		storetest.WantOK(t, "World alpha after edits at the same time", err)
 		if want := w.Description + strings.Repeat("+", editors); edited.Description != want {
 			t.Fatalf("edits at the same time left %q, want %q", edited.Description, want)
 		}
 
-		shippedBeta := memstore.ShippedWorldBeta()
-		memstore.WantOK(t, "UpdateWorld beta", env.Store.UpdateWorld(ctx, "beta", func(w *world.World) error {
+		shippedBeta := storetest.ShippedWorldBeta()
+		storetest.WantOK(t, "UpdateWorld beta", env.Store.UpdateWorld(ctx, "beta", func(w *world.World) error {
 			w.Triggers = []world.Trigger{{Key: "t-custom"}}
 			return nil
 		}))
 		beta, err := env.Store.World(ctx, "beta")
-		memstore.WantOK(t, "World beta", err)
+		storetest.WantOK(t, "World beta", err)
 		if beta.Name != "Beta Harbor" || beta.StoryFrame != shippedBeta.StoryFrame ||
 			beta.WritingStyle != shippedBeta.WritingStyle || len(beta.Triggers) != 1 || beta.Triggers[0].Key != "t-custom" {
 			t.Fatalf("UpdateWorld did not store the shipped meta: %+v", beta)
 		}
 
 		gammaMeta := world.WorldMeta{Key: "gamma", Name: "Gamma", StoryFrame: "Gamma frame.", WritingStyle: "Gamma style."}
-		memstore.WantOK(t, "CreateWorld gamma", env.Store.CreateWorld(ctx, gammaMeta))
+		storetest.WantOK(t, "CreateWorld gamma", env.Store.CreateWorld(ctx, gammaMeta))
 		gamma, err := env.Store.World(ctx, "gamma")
-		memstore.WantOK(t, "World gamma", err)
+		storetest.WantOK(t, "World gamma", err)
 		if gamma.Name != "Gamma" || gamma.StoryFrame != gammaMeta.StoryFrame || gamma.WritingStyle != gammaMeta.WritingStyle ||
 			len(gamma.Triggers) != 0 || len(gamma.Lorebook.Entries) != 0 || len(gamma.Objectives) != 0 {
 			t.Fatalf("new world sections not empty or fields lost: %+v", gamma)
 		}
 
-		memstore.WantReadErr(t, "UpdateWorld missing", env.Store.UpdateWorld(ctx, "nope", noEdit), failure.RecordWorld, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "UpdateWorld missing", env.Store.UpdateWorld(ctx, "nope", noEdit), failure.RecordWorld, errtext.ErrNotFound)
 	})
 }
 
-func testCreateWorldAtomicAndConcurrent(t *testing.T, design memstore.Design) {
+func testCreateWorldAtomicAndConcurrent(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		memstore.WantErr(t, "CreateWorld empty key", env.Store.CreateWorld(ctx, world.WorldMeta{}), errtext.ErrInvalidInput)
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
+		storetest.WantErr(t, "CreateWorld empty key", env.Store.CreateWorld(ctx, world.WorldMeta{}), errtext.ErrInvalidInput)
 
-		memstore.WantErr(t, "CreateWorld shipped key", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "alpha", Name: "Overwrite"}), errtext.ErrDuplicateName)
+		storetest.WantErr(t, "CreateWorld shipped key", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "alpha", Name: "Overwrite"}), errtext.ErrDuplicateName)
 		alpha, err := env.Store.World(ctx, "alpha")
-		memstore.WantOK(t, "World alpha intact", err)
+		storetest.WantOK(t, "World alpha intact", err)
 		if alpha.Name != "Alpha Keep" {
 			t.Fatalf("CreateWorld overwrote shipped world: %+v", alpha)
 		}
 
-		memstore.WantOK(t, "DeleteWorld alpha", env.Store.DeleteWorld(ctx, "alpha"))
-		memstore.WantErr(t, "CreateWorld reserved", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "alpha", Name: "Revived"}), errtext.ErrKeyReserved)
+		storetest.WantOK(t, "DeleteWorld alpha", env.Store.DeleteWorld(ctx, "alpha"))
+		storetest.WantErr(t, "CreateWorld reserved", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "alpha", Name: "Revived"}), errtext.ErrKeyReserved)
 
-		memstore.WantOK(t, "CreateWorld user", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-create", Name: "First"}))
-		memstore.WantOK(t, "DeleteWorld user", env.Store.DeleteWorld(ctx, "tmp-create"))
-		memstore.WantOK(t, "CreateWorld user reused", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-create", Name: "Second"}))
+		storetest.WantOK(t, "CreateWorld user", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-create", Name: "First"}))
+		storetest.WantOK(t, "DeleteWorld user", env.Store.DeleteWorld(ctx, "tmp-create"))
+		storetest.WantOK(t, "CreateWorld user reused", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-create", Name: "Second"}))
 
 		const workers = 16
 		for round := range 10 {
@@ -283,9 +283,9 @@ func testCreateWorldAtomicAndConcurrent(t *testing.T, design memstore.Design) {
 			if winner < 0 || dups != workers-1 {
 				t.Fatalf("round %d: winner=%d dups=%d, want 1 winner and %d duplicates", round, winner, dups, workers-1)
 			}
-			memstore.AssertCommits(t, fmt.Sprintf("round %d CreateWorld", round), env.Commits, 1)
+			storetest.AssertCommits(t, fmt.Sprintf("round %d CreateWorld", round), env.Commits, 1)
 			got, err := env.Store.World(ctx, key)
-			memstore.WantOK(t, "World winner", err)
+			storetest.WantOK(t, "World winner", err)
 			wantName := fmt.Sprintf("Winner-%d", winner)
 			wantDesc := fmt.Sprintf("Desc-%d", winner)
 			wantFrame := fmt.Sprintf("Frame-%d", winner)
@@ -298,104 +298,104 @@ func testCreateWorldAtomicAndConcurrent(t *testing.T, design memstore.Design) {
 	})
 }
 
-func testDeleteWorldAndTombstones(t *testing.T, design memstore.Design) {
+func testDeleteWorldAndTombstones(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
-			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-alpha", DisplayName: "Alpha Run", Settings: memstore.SampleGameSettings(),
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-alpha", DisplayName: "Alpha Run", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
-		memstore.WantErr(t, "DeleteWorld in use", env.Store.DeleteWorld(ctx, "alpha"), errtext.ErrInUse)
+		storetest.WantOK(t, "CreateGame", err)
+		storetest.WantErr(t, "DeleteWorld in use", env.Store.DeleteWorld(ctx, "alpha"), errtext.ErrInUse)
 
 		_, err = env.Store.CreateGame(ctx, story.NewGame{
-			WorldKey: "beta", PersonaKey: "traveler-free", Name: "g-beta", DisplayName: "Beta Run", Settings: memstore.SampleGameSettings(),
+			WorldKey: "beta", PersonaKey: "traveler-free", Name: "g-beta", DisplayName: "Beta Run", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame beta", err)
-		memstore.WantOK(t, "DeleteGame g-alpha", env.Store.DeleteGame(ctx, gid))
+		storetest.WantOK(t, "CreateGame beta", err)
+		storetest.WantOK(t, "DeleteGame g-alpha", env.Store.DeleteGame(ctx, gid))
 
-		memstore.WantOK(t, "SaveCharacter aria", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "aria", CardSheet: world.CardSheet{Name: "Aria v2"}}))
-		memstore.WantOK(t, "SaveCharacter userc", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "userc", CardSheet: world.CardSheet{Name: "User Char"}}))
+		storetest.WantOK(t, "SaveCharacter aria", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "aria", CardSheet: world.CardSheet{Name: "Aria v2"}}))
+		storetest.WantOK(t, "SaveCharacter userc", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "userc", CardSheet: world.CardSheet{Name: "User Char"}}))
 
-		memstore.WantOK(t, "DeleteWorld alpha", env.Store.DeleteWorld(ctx, "alpha"))
-		memstore.WantErr(t, "DeleteWorld alpha again", env.Store.DeleteWorld(ctx, "alpha"), errtext.ErrNotFound)
+		storetest.WantOK(t, "DeleteWorld alpha", env.Store.DeleteWorld(ctx, "alpha"))
+		storetest.WantErr(t, "DeleteWorld alpha again", env.Store.DeleteWorld(ctx, "alpha"), errtext.ErrNotFound)
 
 		if b.SQLite {
 			env.Reopen(ctx, t)
 		}
 
-		memstore.WantReadErr(t, "World alpha", func() error { _, e := env.Store.World(ctx, "alpha"); return e }(), failure.RecordWorld, errtext.ErrNotFound)
-		memstore.WantReadErr(t, "Characters alpha", func() error { _, e := env.Store.Characters(ctx, "alpha"); return e }(), failure.RecordWorld, errtext.ErrNotFound)
-		memstore.WantReadErr(t, "Persona hero-alpha", func() error { _, e := env.Store.Persona(ctx, "hero-alpha"); return e }(), failure.RecordPersona, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "World alpha", func() error { _, e := env.Store.World(ctx, "alpha"); return e }(), failure.RecordWorld, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "Characters alpha", func() error { _, e := env.Store.Characters(ctx, "alpha"); return e }(), failure.RecordWorld, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "Persona hero-alpha", func() error { _, e := env.Store.Persona(ctx, "hero-alpha"); return e }(), failure.RecordPersona, errtext.ErrNotFound)
 		free, err := env.Store.Persona(ctx, "traveler-free")
-		memstore.WantOK(t, "Free persona survives", err)
+		storetest.WantOK(t, "Free persona survives", err)
 		if free.Key != "traveler-free" {
 			t.Fatalf("free persona = %+v", free)
 		}
-		memstore.WantErr(t, "UpdateWorld reserved", env.Store.UpdateWorld(ctx, "alpha", noEdit), errtext.ErrKeyReserved)
-		memstore.WantErr(t, "SavePersona hero-alpha reserved", env.Store.SavePersona(ctx, world.Persona{Key: "hero-alpha", WorldKey: "beta"}), errtext.ErrKeyReserved)
-		memstore.WantErr(t, "SaveCharacter alpha/bram reserved", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "bram"}), errtext.ErrKeyReserved)
-		memstore.WantErr(t, "SaveCharacter new in tombstoned world", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "new-char"}), errtext.ErrKeyReserved)
-		memstore.WantErr(t, "SavePersona new in tombstoned world", env.Store.SavePersona(ctx, world.Persona{Key: "new-p", WorldKey: "alpha"}), errtext.ErrKeyReserved)
+		storetest.WantErr(t, "UpdateWorld reserved", env.Store.UpdateWorld(ctx, "alpha", noEdit), errtext.ErrKeyReserved)
+		storetest.WantErr(t, "SavePersona hero-alpha reserved", env.Store.SavePersona(ctx, world.Persona{Key: "hero-alpha", WorldKey: "beta"}), errtext.ErrKeyReserved)
+		storetest.WantErr(t, "SaveCharacter alpha/bram reserved", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "bram"}), errtext.ErrKeyReserved)
+		storetest.WantErr(t, "SaveCharacter new in tombstoned world", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "new-char"}), errtext.ErrKeyReserved)
+		storetest.WantErr(t, "SavePersona new in tombstoned world", env.Store.SavePersona(ctx, world.Persona{Key: "new-p", WorldKey: "alpha"}), errtext.ErrKeyReserved)
 		betaAria, err := env.Store.Character(ctx, "beta", "aria")
-		memstore.WantOK(t, "beta/aria unaffected", err)
+		storetest.WantOK(t, "beta/aria unaffected", err)
 		if betaAria.Name != "Aria of Beta" {
 			t.Fatalf("beta/aria = %+v", betaAria)
 		}
 
-		memstore.WantOK(t, "CreateWorld tmp", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-world", Name: "Tmp"}))
-		memstore.WantOK(t, "DeleteWorld tmp", env.Store.DeleteWorld(ctx, "tmp-world"))
-		memstore.WantOK(t, "CreateWorld tmp reused", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-world", Name: "Tmp 2"}))
+		storetest.WantOK(t, "CreateWorld tmp", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-world", Name: "Tmp"}))
+		storetest.WantOK(t, "DeleteWorld tmp", env.Store.DeleteWorld(ctx, "tmp-world"))
+		storetest.WantOK(t, "CreateWorld tmp reused", env.Store.CreateWorld(ctx, world.WorldMeta{Key: "tmp-world", Name: "Tmp 2"}))
 	})
 }
 
-func testCardTombstones(t *testing.T, design memstore.Design) {
+func testCardTombstones(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
-		memstore.WantErr(t, "SaveCharacter empty", env.Store.SaveCharacter(ctx, world.Character{}), errtext.ErrInvalidInput)
-		memstore.WantErr(t, "SaveCharacter missing world", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "missing", ID: "x"}), errtext.ErrNotFound)
-		memstore.WantOK(t, "DeleteCharacter alpha/aria", env.Store.DeleteCharacter(ctx, "alpha", "aria"))
-		memstore.WantErr(t, "DeleteCharacter again", env.Store.DeleteCharacter(ctx, "alpha", "aria"), errtext.ErrNotFound)
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
+		storetest.WantErr(t, "SaveCharacter empty", env.Store.SaveCharacter(ctx, world.Character{}), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "SaveCharacter missing world", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "missing", ID: "x"}), errtext.ErrNotFound)
+		storetest.WantOK(t, "DeleteCharacter alpha/aria", env.Store.DeleteCharacter(ctx, "alpha", "aria"))
+		storetest.WantErr(t, "DeleteCharacter again", env.Store.DeleteCharacter(ctx, "alpha", "aria"), errtext.ErrNotFound)
 		if b.SQLite {
 			env.Reopen(ctx, t)
 		}
-		memstore.WantErr(t, "SaveCharacter alpha/aria reserved", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "aria"}), errtext.ErrKeyReserved)
-		memstore.WantOK(t, "SaveCharacter beta/aria", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "beta", ID: "aria", CardSheet: world.CardSheet{Name: "Updated"}}))
+		storetest.WantErr(t, "SaveCharacter alpha/aria reserved", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "aria"}), errtext.ErrKeyReserved)
+		storetest.WantOK(t, "SaveCharacter beta/aria", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "beta", ID: "aria", CardSheet: world.CardSheet{Name: "Updated"}}))
 
-		memstore.WantOK(t, "SaveCharacter user", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "u1", CardSheet: world.CardSheet{Name: "U1"}}))
-		memstore.WantOK(t, "DeleteCharacter user", env.Store.DeleteCharacter(ctx, "alpha", "u1"))
-		memstore.WantOK(t, "SaveCharacter user reused", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "u1", CardSheet: world.CardSheet{Name: "U2"}}))
+		storetest.WantOK(t, "SaveCharacter user", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "u1", CardSheet: world.CardSheet{Name: "U1"}}))
+		storetest.WantOK(t, "DeleteCharacter user", env.Store.DeleteCharacter(ctx, "alpha", "u1"))
+		storetest.WantOK(t, "SaveCharacter user reused", env.Store.SaveCharacter(ctx, world.Character{WorldKey: "alpha", ID: "u1", CardSheet: world.CardSheet{Name: "U2"}}))
 
-		memstore.WantErr(t, "SavePersona empty", env.Store.SavePersona(ctx, world.Persona{}), errtext.ErrInvalidInput)
-		memstore.WantErr(t, "SavePersona missing world", env.Store.SavePersona(ctx, world.Persona{Key: "p1", WorldKey: "nope"}), errtext.ErrNotFound)
+		storetest.WantErr(t, "SavePersona empty", env.Store.SavePersona(ctx, world.Persona{}), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "SavePersona missing world", env.Store.SavePersona(ctx, world.Persona{Key: "p1", WorldKey: "nope"}), errtext.ErrNotFound)
 		_, err := env.Store.CreateGame(ctx, story.NewGame{
-			WorldKey: "beta", PersonaKey: "traveler-free", Name: "g-p", DisplayName: "P", Settings: memstore.SampleGameSettings(),
+			WorldKey: "beta", PersonaKey: "traveler-free", Name: "g-p", DisplayName: "P", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
-		memstore.WantErr(t, "DeletePersona in use", env.Store.DeletePersona(ctx, "traveler-free"), errtext.ErrInUse)
+		storetest.WantOK(t, "CreateGame", err)
+		storetest.WantErr(t, "DeletePersona in use", env.Store.DeletePersona(ctx, "traveler-free"), errtext.ErrInUse)
 
-		memstore.WantOK(t, "DeletePersona hero-alpha", env.Store.DeletePersona(ctx, "hero-alpha"))
-		memstore.WantErr(t, "SavePersona hero-alpha reserved", env.Store.SavePersona(ctx, world.Persona{Key: "hero-alpha"}), errtext.ErrKeyReserved)
-		memstore.WantErr(t, "DeletePersona missing", env.Store.DeletePersona(ctx, "no-such"), errtext.ErrNotFound)
+		storetest.WantOK(t, "DeletePersona hero-alpha", env.Store.DeletePersona(ctx, "hero-alpha"))
+		storetest.WantErr(t, "SavePersona hero-alpha reserved", env.Store.SavePersona(ctx, world.Persona{Key: "hero-alpha"}), errtext.ErrKeyReserved)
+		storetest.WantErr(t, "DeletePersona missing", env.Store.DeletePersona(ctx, "no-such"), errtext.ErrNotFound)
 
-		memstore.WantOK(t, "SavePersona u-p", env.Store.SavePersona(ctx, world.Persona{Key: "u-p", CardSheet: world.CardSheet{Name: "UP"}}))
-		memstore.WantOK(t, "DeletePersona u-p", env.Store.DeletePersona(ctx, "u-p"))
-		memstore.WantOK(t, "SavePersona u-p reused", env.Store.SavePersona(ctx, world.Persona{Key: "u-p", CardSheet: world.CardSheet{Name: "UP2"}}))
+		storetest.WantOK(t, "SavePersona u-p", env.Store.SavePersona(ctx, world.Persona{Key: "u-p", CardSheet: world.CardSheet{Name: "UP"}}))
+		storetest.WantOK(t, "DeletePersona u-p", env.Store.DeletePersona(ctx, "u-p"))
+		storetest.WantOK(t, "SavePersona u-p reused", env.Store.SavePersona(ctx, world.Persona{Key: "u-p", CardSheet: world.CardSheet{Name: "UP2"}}))
 	})
 }
 
-func testPresets(t *testing.T, design memstore.Design) {
+func testPresets(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		memstore.WantErr(t, "SavePreset IsDefault with invalid fields", env.Store.SavePreset(ctx, preset.Preset{IsDefault: true}), errtext.ErrReadOnly)
-		memstore.WantErr(t, "SavePreset shipped ID with IsDefault false", env.Store.SavePreset(ctx, preset.Preset{ID: "sys-default", IsDefault: false}), errtext.ErrReadOnly)
-		memstore.WantErr(t, "DeletePreset shipped", env.Store.DeletePreset(ctx, "sys-default"), errtext.ErrReadOnly)
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
+		storetest.WantErr(t, "SavePreset IsDefault with invalid fields", env.Store.SavePreset(ctx, preset.Preset{IsDefault: true}), errtext.ErrReadOnly)
+		storetest.WantErr(t, "SavePreset shipped ID with IsDefault false", env.Store.SavePreset(ctx, preset.Preset{ID: "sys-default", IsDefault: false}), errtext.ErrReadOnly)
+		storetest.WantErr(t, "DeletePreset shipped", env.Store.DeletePreset(ctx, "sys-default"), errtext.ErrReadOnly)
 
-		memstore.WantErr(t, "empty ID", env.Store.SavePreset(ctx, preset.Preset{Type: preset.System, AllowedModes: []world.NarratorMode{world.ModeNovel}}), errtext.ErrInvalidInput)
-		memstore.WantErr(t, "bad Kind", env.Store.SavePreset(ctx, preset.Preset{ID: "c1", Type: "bad", AllowedModes: []world.NarratorMode{world.ModeNovel}}), errtext.ErrInvalidInput)
-		memstore.WantErr(t, "empty AllowedModes", env.Store.SavePreset(ctx, preset.Preset{ID: "c1", Type: preset.System}), errtext.ErrInvalidInput)
-		memstore.WantErr(t, "bad AllowedModes elem", env.Store.SavePreset(ctx, preset.Preset{ID: "c1", Type: preset.System, AllowedModes: []world.NarratorMode{"bad"}}), errtext.ErrInvalidInput)
-		memstore.WantErr(t, "bad ResponseLength", env.Store.SavePreset(ctx, preset.Preset{ID: "c1", Type: preset.System, AllowedModes: []world.NarratorMode{world.ModeNovel}, ResponseLength: "huge"}), errtext.ErrInvalidInput)
-		memstore.WantErr(t, "DeletePreset missing", env.Store.DeletePreset(ctx, "missing"), errtext.ErrNotFound)
+		storetest.WantErr(t, "empty ID", env.Store.SavePreset(ctx, preset.Preset{Type: preset.System, AllowedModes: []world.NarratorMode{world.ModeNovel}}), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "bad Kind", env.Store.SavePreset(ctx, preset.Preset{ID: "c1", Type: "bad", AllowedModes: []world.NarratorMode{world.ModeNovel}}), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "empty AllowedModes", env.Store.SavePreset(ctx, preset.Preset{ID: "c1", Type: preset.System}), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "bad AllowedModes elem", env.Store.SavePreset(ctx, preset.Preset{ID: "c1", Type: preset.System, AllowedModes: []world.NarratorMode{"bad"}}), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "bad ResponseLength", env.Store.SavePreset(ctx, preset.Preset{ID: "c1", Type: preset.System, AllowedModes: []world.NarratorMode{world.ModeNovel}, ResponseLength: "huge"}), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "DeletePreset missing", env.Store.DeletePreset(ctx, "missing"), errtext.ErrNotFound)
 
 		temp := 0.35
 		topP := 0.9
@@ -408,109 +408,109 @@ func testPresets(t *testing.T, design memstore.Design) {
 				Custom:      map[string]any{"top_k": float64(40)},
 			},
 		}
-		memstore.WantOK(t, "SavePreset custom", env.Store.SavePreset(ctx, custom))
+		storetest.WantOK(t, "SavePreset custom", env.Store.SavePreset(ctx, custom))
 		gotCustom, err := env.Store.Preset(ctx, "custom-sys")
-		memstore.WantOK(t, "Preset custom-sys", err)
+		storetest.WantOK(t, "Preset custom-sys", err)
 		if !reflect.DeepEqual(gotCustom.Parameters, custom.Parameters) {
 			t.Fatalf("Preset parameters round-trip = %+v, want %+v", gotCustom.Parameters, custom.Parameters)
 		}
-		memstore.WantErr(t, "custom params engine key", env.Store.SavePreset(ctx, preset.Preset{
+		storetest.WantErr(t, "custom params engine key", env.Store.SavePreset(ctx, preset.Preset{
 			ID: "bad-param", Name: "BadParam", Type: preset.System,
 			AllowedModes: []world.NarratorMode{world.ModeNovel},
 			Parameters:   preset.GenerationParameters{Custom: map[string]any{"max_tokens": float64(100)}},
 		}), errtext.ErrInvalidInput)
 
-		memstore.WantOK(t, "SetModeDefault custom", env.Store.SetModeDefault(ctx, world.ModeNovel, "custom-sys"))
+		storetest.WantOK(t, "SetModeDefault custom", env.Store.SetModeDefault(ctx, world.ModeNovel, "custom-sys"))
 		var inUse *ports.PresetInUseError
 		if err := env.Store.DeletePreset(ctx, "custom-sys"); !errors.Is(err, errtext.ErrInUse) || !errors.As(err, &inUse) || !inUse.ModeDefault {
 			t.Fatalf("DeletePreset in ModeDefault = %v, want ModeDefault PresetInUseError", err)
 		}
 		narrowed := custom
 		narrowed.AllowedModes = []world.NarratorMode{world.ModeInteractiveFiction}
-		memstore.WantErr(t, "SavePreset drop mode default", env.Store.SavePreset(ctx, narrowed), errtext.ErrInUse)
-		memstore.WantOK(t, "restore ModeDefault", env.Store.SetModeDefault(ctx, world.ModeNovel, "sys-default"))
+		storetest.WantErr(t, "SavePreset drop mode default", env.Store.SavePreset(ctx, narrowed), errtext.ErrInUse)
+		storetest.WantOK(t, "restore ModeDefault", env.Store.SetModeDefault(ctx, world.ModeNovel, "sys-default"))
 
-		gs := memstore.SampleGameSettings()
+		gs := storetest.SampleGameSettings()
 		gs.NarratorMode = world.ModeNovel
 		gs.Presets.System = "custom-sys"
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-pre", DisplayName: "Pre", Settings: gs,
 		})
-		memstore.WantOK(t, "CreateGame", err)
-		memstore.WantErr(t, "SavePreset drop game mode", env.Store.SavePreset(ctx, narrowed), errtext.ErrInUse)
+		storetest.WantOK(t, "CreateGame", err)
+		storetest.WantErr(t, "SavePreset drop game mode", env.Store.SavePreset(ctx, narrowed), errtext.ErrInUse)
 		if err := env.Store.DeletePreset(ctx, "custom-sys"); !errors.Is(err, errtext.ErrInUse) || !errors.As(err, &inUse) || inUse.ModeDefault || inUse.GameCount != 1 {
 			t.Fatalf("DeletePreset in 1 Game = %v, want GameCount=1 PresetInUseError", err)
 		}
 		gid2, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-pre-2", DisplayName: "Pre 2", Settings: gs,
 		})
-		memstore.WantOK(t, "CreateGame 2", err)
+		storetest.WantOK(t, "CreateGame 2", err)
 		if err := env.Store.DeletePreset(ctx, "custom-sys"); !errors.Is(err, errtext.ErrInUse) || !errors.As(err, &inUse) || inUse.GameCount != 2 {
 			t.Fatalf("DeletePreset in 2 Games = %v, want GameCount=2 PresetInUseError", err)
 		}
-		memstore.WantOK(t, "SetModeDefault with games", env.Store.SetModeDefault(ctx, world.ModeNovel, "custom-sys"))
+		storetest.WantOK(t, "SetModeDefault with games", env.Store.SetModeDefault(ctx, world.ModeNovel, "custom-sys"))
 		if err := env.Store.DeletePreset(ctx, "custom-sys"); !errors.As(err, &inUse) || !inUse.ModeDefault {
 			t.Fatalf("DeletePreset mode+games = %v, want ModeDefault precedence", err)
 		}
-		memstore.WantOK(t, "restore ModeDefault 2", env.Store.SetModeDefault(ctx, world.ModeNovel, "sys-default"))
+		storetest.WantOK(t, "restore ModeDefault 2", env.Store.SetModeDefault(ctx, world.ModeNovel, "sys-default"))
 
-		memstore.WantErr(t, "duplicate name same type", env.Store.SavePreset(ctx, preset.Preset{
+		storetest.WantErr(t, "duplicate name same type", env.Store.SavePreset(ctx, preset.Preset{
 			ID: "dup-sys", Name: "  custom  ", Type: preset.System, AllowedModes: []world.NarratorMode{world.ModeNovel},
 		}), errtext.ErrDuplicateName)
-		memstore.WantOK(t, "same name other type", env.Store.SavePreset(ctx, preset.Preset{
+		storetest.WantOK(t, "same name other type", env.Store.SavePreset(ctx, preset.Preset{
 			ID: "same-name-quant", Name: "Custom", Type: preset.Quantifier, AllowedModes: []world.NarratorMode{world.ModeNovel},
 		}))
 		self := custom
 		self.Instructions = "Updated"
-		memstore.WantOK(t, "self rename kept", env.Store.SavePreset(ctx, self))
+		storetest.WantOK(t, "self rename kept", env.Store.SavePreset(ctx, self))
 		wrongType := custom
 		wrongType.Type = preset.Options
-		memstore.WantErr(t, "change preset type", env.Store.SavePreset(ctx, wrongType), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "change preset type", env.Store.SavePreset(ctx, wrongType), errtext.ErrInvalidInput)
 
 		zero := 0
 		two := 2
-		memstore.WantErr(t, "non-system ResponseLength", env.Store.SavePreset(ctx, preset.Preset{
+		storetest.WantErr(t, "non-system ResponseLength", env.Store.SavePreset(ctx, preset.Preset{
 			ID: "q-len", Name: "QLen", Type: preset.Quantifier, AllowedModes: []world.NarratorMode{world.ModeNovel}, ResponseLength: preset.LengthShort,
 		}), errtext.ErrInvalidInput)
-		memstore.WantErr(t, "zero OptionCount", env.Store.SavePreset(ctx, preset.Preset{
+		storetest.WantErr(t, "zero OptionCount", env.Store.SavePreset(ctx, preset.Preset{
 			ID: "o-zero", Name: "OZero", Type: preset.Options, AllowedModes: []world.NarratorMode{world.ModeNovel}, OptionCount: &zero,
 		}), errtext.ErrInvalidInput)
-		memstore.WantErr(t, "non-options OptionCount", env.Store.SavePreset(ctx, preset.Preset{
+		storetest.WantErr(t, "non-options OptionCount", env.Store.SavePreset(ctx, preset.Preset{
 			ID: "s-opt", Name: "SOpt", Type: preset.System, AllowedModes: []world.NarratorMode{world.ModeNovel}, OptionCount: &two,
 		}), errtext.ErrInvalidInput)
 
-		badGS := memstore.SampleGameSettings()
+		badGS := storetest.SampleGameSettings()
 		badGS.Presets.System = "missing-preset"
 		_, err = env.Store.CreateGame(ctx, story.NewGame{WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-miss", DisplayName: "Miss", Settings: badGS})
-		memstore.WantErr(t, "CreateGame missing preset", err, errtext.ErrNotFound)
-		badGS = memstore.SampleGameSettings()
+		storetest.WantErr(t, "CreateGame missing preset", err, errtext.ErrNotFound)
+		badGS = storetest.SampleGameSettings()
 		badGS.Presets.System = "quant-default"
 		_, err = env.Store.CreateGame(ctx, story.NewGame{WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-type", DisplayName: "Type", Settings: badGS})
-		memstore.WantErr(t, "CreateGame wrong preset type", err, errtext.ErrInvalidInput)
-		badGS = memstore.SampleGameSettings()
+		storetest.WantErr(t, "CreateGame wrong preset type", err, errtext.ErrInvalidInput)
+		badGS = storetest.SampleGameSettings()
 		badGS.NarratorMode = world.ModeInteractiveFiction
 		badGS.Presets.System = "custom-sys"
 		_, err = env.Store.CreateGame(ctx, story.NewGame{WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-mode", DisplayName: "Mode", Settings: badGS})
-		memstore.WantErr(t, "CreateGame disallowed mode", err, errtext.ErrPresetModeNotAllowed)
+		storetest.WantErr(t, "CreateGame disallowed mode", err, errtext.ErrPresetModeNotAllowed)
 
 		gs.Presets.System = "sys-default"
-		memstore.WantOK(t, "UpdateGameSettings 1", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "UpdateGameSettings 1", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.UpdateGameSettings("Pre", gs)
 		}))
-		memstore.WantOK(t, "UpdateGameSettings 2", env.Store.Update(ctx, gid2, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "UpdateGameSettings 2", env.Store.Update(ctx, gid2, func(tx ports.GameTx) error {
 			return tx.UpdateGameSettings("Pre 2", gs)
 		}))
-		memstore.WantOK(t, "DeletePreset custom", env.Store.DeletePreset(ctx, "custom-sys"))
+		storetest.WantOK(t, "DeletePreset custom", env.Store.DeletePreset(ctx, "custom-sys"))
 		presets, err := env.Store.Presets(ctx)
-		memstore.WantOK(t, "Presets", err)
+		storetest.WantOK(t, "Presets", err)
 		if slices.ContainsFunc(presets, func(p preset.Preset) bool { return p.ID == "custom-sys" }) {
 			t.Fatalf("deleted preset still visible: %+v", presets)
 		}
 	})
 
-	for _, b := range memstore.BothBackends() {
+	for _, b := range storetest.BothBackends() {
 		t.Run("shipped_is_default_normalized/"+b.Name, func(t *testing.T) {
-			shipped := memstore.DefaultShipped()
+			shipped := storetest.DefaultShipped()
 			shipped.Presets = append(shipped.Presets, preset.Preset{
 				ID:           "shipped-false-flag",
 				Name:         "Shipped False Flag",
@@ -518,45 +518,45 @@ func testPresets(t *testing.T, design memstore.Design) {
 				AllowedModes: []world.NarratorMode{world.ModeNovel},
 				IsDefault:    false,
 			})
-			env := memstore.OpenEnv(ctx, t, design, b, shipped)
+			env := storetest.OpenEnv(ctx, t, design, b, shipped)
 			got, err := env.Store.Preset(ctx, "shipped-false-flag")
-			memstore.WantOK(t, "Preset shipped-false-flag", err)
+			storetest.WantOK(t, "Preset shipped-false-flag", err)
 			if !got.IsDefault {
 				t.Fatalf("shipped preset IsDefault = false, want true")
 			}
-			memstore.WantErr(t, "SavePreset shipped-false-flag", env.Store.SavePreset(ctx, preset.Preset{
+			storetest.WantErr(t, "SavePreset shipped-false-flag", env.Store.SavePreset(ctx, preset.Preset{
 				ID: "shipped-false-flag", Type: preset.Options, AllowedModes: []world.NarratorMode{world.ModeNovel},
 			}), errtext.ErrReadOnly)
-			memstore.WantErr(t, "DeletePreset shipped-false-flag", env.Store.DeletePreset(ctx, "shipped-false-flag"), errtext.ErrReadOnly)
+			storetest.WantErr(t, "DeletePreset shipped-false-flag", env.Store.DeletePreset(ctx, "shipped-false-flag"), errtext.ErrReadOnly)
 		})
 	}
 }
 
-func testObjectiveCheckPreset(t *testing.T, design memstore.Design) {
+func testObjectiveCheckPreset(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
 		custom := preset.Preset{
 			ID: "custom-oc", Name: "Custom", Type: preset.ObjectiveCheck, Instructions: "Check.",
 			AllowedModes: []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction},
 		}
-		memstore.WantOK(t, "SavePreset", env.Store.SavePreset(ctx, custom))
+		storetest.WantOK(t, "SavePreset", env.Store.SavePreset(ctx, custom))
 		got, err := env.Store.Preset(ctx, "custom-oc")
-		memstore.WantOK(t, "Preset", err)
+		storetest.WantOK(t, "Preset", err)
 		if got.Type != preset.ObjectiveCheck || got.Instructions != "Check." {
 			t.Fatalf("stored preset = %+v", got)
 		}
 
-		gs := memstore.SampleGameSettings()
+		gs := storetest.SampleGameSettings()
 		gs.NarratorMode = world.ModeNovel
 		gs.Presets.ObjectiveCheck = "quant-default"
 		newGame := story.NewGame{WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-oc", DisplayName: "OC", Settings: gs}
 		_, err = env.Store.CreateGame(ctx, newGame)
-		memstore.WantErr(t, "CreateGame wrong preset type", err, errtext.ErrInvalidInput)
+		storetest.WantErr(t, "CreateGame wrong preset type", err, errtext.ErrInvalidInput)
 		newGame.Settings.Presets.ObjectiveCheck = "custom-oc"
 		id, err := env.Store.CreateGame(ctx, newGame)
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 		game, err := env.Store.Game(ctx, id)
-		memstore.WantOK(t, "Game", err)
+		storetest.WantOK(t, "Game", err)
 		if game.Settings.Presets != newGame.Settings.Presets {
 			t.Fatalf("Game presets = %+v, want %+v", game.Settings.Presets, newGame.Settings.Presets)
 		}
@@ -567,51 +567,51 @@ func testObjectiveCheckPreset(t *testing.T, design memstore.Design) {
 		}
 		narrowed := custom
 		narrowed.AllowedModes = []world.NarratorMode{world.ModeInteractiveFiction}
-		memstore.WantErr(t, "drop the mode of a Game", env.Store.SavePreset(ctx, narrowed), errtext.ErrInUse)
+		storetest.WantErr(t, "drop the mode of a Game", env.Store.SavePreset(ctx, narrowed), errtext.ErrInUse)
 
 		changed := newGame.Settings
 		changed.Presets.ObjectiveCheck = "quant-default"
-		memstore.WantErr(t, "UpdateGameSettings wrong type", env.Store.Update(ctx, id, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "UpdateGameSettings wrong type", env.Store.Update(ctx, id, func(tx ports.GameTx) error {
 			return tx.UpdateGameSettings("OC", changed)
 		}), errtext.ErrInvalidInput)
 		changed.Presets.ObjectiveCheck = "obj-default"
-		memstore.WantOK(t, "UpdateGameSettings", env.Store.Update(ctx, id, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "UpdateGameSettings", env.Store.Update(ctx, id, func(tx ports.GameTx) error {
 			return tx.UpdateGameSettings("OC", changed)
 		}))
 		game, err = env.Store.Game(ctx, id)
-		memstore.WantOK(t, "Game after the change", err)
+		storetest.WantOK(t, "Game after the change", err)
 		if game.Settings.Presets.ObjectiveCheck != "obj-default" {
 			t.Fatalf("Game presets = %+v", game.Settings.Presets)
 		}
 
-		memstore.WantOK(t, "SetModeDefault", env.Store.SetModeDefault(ctx, world.ModeNovel, "custom-oc"))
+		storetest.WantOK(t, "SetModeDefault", env.Store.SetModeDefault(ctx, world.ModeNovel, "custom-oc"))
 		if err := env.Store.DeletePreset(ctx, "custom-oc"); !errors.As(err, &inUse) || !inUse.ModeDefault {
 			t.Fatalf("DeletePreset of a mode default = %v", err)
 		}
-		memstore.WantErr(t, "drop the mode of a mode default", env.Store.SavePreset(ctx, narrowed), errtext.ErrInUse)
-		memstore.WantOK(t, "restore the mode default", env.Store.SetModeDefault(ctx, world.ModeNovel, "obj-default"))
-		memstore.WantOK(t, "DeletePreset", env.Store.DeletePreset(ctx, "custom-oc"))
+		storetest.WantErr(t, "drop the mode of a mode default", env.Store.SavePreset(ctx, narrowed), errtext.ErrInUse)
+		storetest.WantOK(t, "restore the mode default", env.Store.SetModeDefault(ctx, world.ModeNovel, "obj-default"))
+		storetest.WantOK(t, "DeletePreset", env.Store.DeletePreset(ctx, "custom-oc"))
 	})
 }
 
-func testPresetDeleteRace(t *testing.T, design memstore.Design) {
+func testPresetDeleteRace(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
 		baseID, err := env.Store.CreateGame(ctx, story.NewGame{
-			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-base", DisplayName: "Base", Settings: memstore.SampleGameSettings(),
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-base", DisplayName: "Base", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame base", err)
+		storetest.WantOK(t, "CreateGame base", err)
 
 		for i := range 30 {
 			pid := ident.PresetID(fmt.Sprintf("race-sys-%d", i))
-			memstore.WantOK(t, "SavePreset race", env.Store.SavePreset(ctx, preset.Preset{
+			storetest.WantOK(t, "SavePreset race", env.Store.SavePreset(ctx, preset.Preset{
 				ID: pid, Name: fmt.Sprintf("Race %d", i), Type: preset.System,
 				AllowedModes: []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction},
 			}))
 
 			var wg sync.WaitGroup
 			start := make(chan struct{})
-			gs := memstore.SampleGameSettings()
+			gs := storetest.SampleGameSettings()
 			gs.Presets.System = pid
 			var createErr, updateErr, delErr error
 			wg.Add(3)
@@ -644,10 +644,10 @@ func testPresetDeleteRace(t *testing.T, design memstore.Design) {
 					t.Fatalf("iter %d: DeletePreset succeeded alongside createErr=%v updateErr=%v", i, createErr, updateErr)
 				}
 				ids, err := env.Store.ListAllGameIDs(ctx)
-				memstore.WantOK(t, "ListAllGameIDs", err)
+				storetest.WantOK(t, "ListAllGameIDs", err)
 				for _, gid := range ids {
 					g, err := env.Store.Game(ctx, gid)
-					memstore.WantOK(t, "Game", err)
+					storetest.WantOK(t, "Game", err)
 					if g.Settings.Presets.System == pid {
 						t.Fatalf("iter %d: dangling preset %q on game %d", i, pid, gid)
 					}
@@ -657,50 +657,50 @@ func testPresetDeleteRace(t *testing.T, design memstore.Design) {
 			case createErr != nil && updateErr != nil:
 				t.Fatalf("iter %d: DeletePreset returned ErrInUse while both CreateGame (%v) and UpdateGameSettings (%v) failed", i, createErr, updateErr)
 			}
-			memstore.WantOK(t, "reset base game", env.Store.Update(ctx, baseID, func(tx ports.GameTx) error {
-				return tx.UpdateGameSettings("Base", memstore.SampleGameSettings())
+			storetest.WantOK(t, "reset base game", env.Store.Update(ctx, baseID, func(tx ports.GameTx) error {
+				return tx.UpdateGameSettings("Base", storetest.SampleGameSettings())
 			}))
 		}
 	})
 }
 
-func testMissingReadRecords(t *testing.T, design memstore.Design) {
+func testMissingReadRecords(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
 		var err error
 		_, err = env.Store.World(ctx, "nope")
-		memstore.WantReadErr(t, "World", err, failure.RecordWorld, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "World", err, failure.RecordWorld, errtext.ErrNotFound)
 		_, err = env.Store.Characters(ctx, "nope")
-		memstore.WantReadErr(t, "Characters", err, failure.RecordWorld, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "Characters", err, failure.RecordWorld, errtext.ErrNotFound)
 		_, err = env.Store.Character(ctx, "alpha", "nope")
-		memstore.WantReadErr(t, "Character", err, failure.RecordCharacter, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "Character", err, failure.RecordCharacter, errtext.ErrNotFound)
 		_, err = env.Store.Persona(ctx, "nope")
-		memstore.WantReadErr(t, "Persona", err, failure.RecordPersona, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "Persona", err, failure.RecordPersona, errtext.ErrNotFound)
 		_, err = env.Store.Preset(ctx, "nope")
-		memstore.WantReadErr(t, "Preset", err, failure.RecordPreset, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "Preset", err, failure.RecordPreset, errtext.ErrNotFound)
 		_, err = env.Store.Game(ctx, 999)
-		memstore.WantReadErr(t, "Game", err, failure.RecordGame, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "Game", err, failure.RecordGame, errtext.ErrNotFound)
 		_, err = env.Store.Story(ctx, 999)
-		memstore.WantReadErr(t, "Story", err, failure.RecordGame, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "Story", err, failure.RecordGame, errtext.ErrNotFound)
 		_, err = env.Store.Dock(ctx, 999)
-		memstore.WantReadErr(t, "Dock", err, failure.RecordGame, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "Dock", err, failure.RecordGame, errtext.ErrNotFound)
 		_, err = env.Store.RewriteChats(ctx, 999)
-		memstore.WantReadErr(t, "RewriteChats", err, failure.RecordGame, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "RewriteChats", err, failure.RecordGame, errtext.ErrNotFound)
 		_, err = env.Store.MemoryEntries(ctx, 999)
-		memstore.WantReadErr(t, "MemoryEntries", err, failure.RecordGame, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "MemoryEntries", err, failure.RecordGame, errtext.ErrNotFound)
 		_, err = env.Store.CardChanges(ctx, 999)
-		memstore.WantReadErr(t, "CardChanges", err, failure.RecordGame, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "CardChanges", err, failure.RecordGame, errtext.ErrNotFound)
 		_, err = env.Store.PlayerChanges(ctx, 999)
-		memstore.WantReadErr(t, "PlayerChanges", err, failure.RecordGame, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "PlayerChanges", err, failure.RecordGame, errtext.ErrNotFound)
 		_, err = env.Store.GameRecords(ctx, 999)
-		memstore.WantReadErr(t, "GameRecords", err, failure.RecordGame, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "GameRecords", err, failure.RecordGame, errtext.ErrNotFound)
 	})
 }
 
-func testImportWorldAtomic(t *testing.T, design memstore.Design) {
+func testImportWorldAtomic(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		img := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nimport-test"))
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
+		img := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nimport-test"))
 		afterVal := 2
 		everyVal := 3
 		w := world.World{
@@ -805,7 +805,7 @@ func testImportWorldAtomic(t *testing.T, design memstore.Design) {
 				Secrets:         "Keeps the spare key",
 				ExampleDialogue: `"Who goes there?"`,
 				Inventory:       []string{"lantern"},
-				Relationships:   []world.Relationship{{With: "c2", Static: "Partner"}},
+				Relationships:   []world.Relationship{{With: "c2", Static: "Partner"}, {WithPersona: true, Static: "Trusts traveler"}},
 				ProfileImage:    world.UploadedImagePrefix + img.Hash,
 				HeadshotImage:   world.UploadedImagePrefix + img.Hash,
 			},
@@ -837,7 +837,7 @@ func testImportWorldAtomic(t *testing.T, design memstore.Design) {
 			Personas:   []world.Persona{per},
 			Images:     []world.Image{img},
 		})
-		memstore.WantErr(t, "ImportWorld missing image", err, ports.ErrUnknownImage)
+		storetest.WantErr(t, "ImportWorld missing image", err, ports.ErrUnknownImage)
 		if _, gerr := env.Store.World(ctx, "imported"); !errors.Is(gerr, errtext.ErrNotFound) {
 			t.Fatalf("failed ImportWorld left World behind: %v", gerr)
 		}
@@ -856,7 +856,7 @@ func testImportWorldAtomic(t *testing.T, design memstore.Design) {
 			Personas:   []world.Persona{per},
 			Images:     []world.Image{img},
 		})
-		memstore.WantErr(t, "ImportWorld missing world image", err, ports.ErrUnknownImage)
+		storetest.WantErr(t, "ImportWorld missing world image", err, ports.ErrUnknownImage)
 		if _, gerr := env.Store.World(ctx, "imported"); !errors.Is(gerr, errtext.ErrNotFound) {
 			t.Fatalf("failed world-image ImportWorld left World behind: %v", gerr)
 		}
@@ -869,40 +869,40 @@ func testImportWorldAtomic(t *testing.T, design memstore.Design) {
 			Personas:   []world.Persona{badPer},
 			Images:     []world.Image{img},
 		})
-		memstore.WantErr(t, "ImportWorld colliding persona", err, errtext.ErrDuplicateName)
+		storetest.WantErr(t, "ImportWorld colliding persona", err, errtext.ErrDuplicateName)
 		if _, gerr := env.Store.World(ctx, "imported"); !errors.Is(gerr, errtext.ErrNotFound) {
 			t.Fatalf("persona-collision ImportWorld left World behind: %v", gerr)
 		}
 
-		memstore.WantOK(t, "ImportWorld valid", env.Store.ImportWorld(ctx, ports.WorldImport{
+		storetest.WantOK(t, "ImportWorld valid", env.Store.ImportWorld(ctx, ports.WorldImport{
 			World:      w,
 			Characters: []world.Character{ch},
 			Personas:   []world.Persona{per},
 			Images:     []world.Image{img},
 		}))
 		gotW, err := env.Store.World(ctx, "imported")
-		memstore.WantOK(t, "World imported", err)
+		storetest.WantOK(t, "World imported", err)
 		if !reflect.DeepEqual(gotW, w) {
 			t.Fatalf("imported World mismatch:\n got: %+v\nwant: %+v", gotW, w)
 		}
 		gotChars, err := env.Store.Characters(ctx, "imported")
-		memstore.WantOK(t, "Characters imported", err)
+		storetest.WantOK(t, "Characters imported", err)
 		if len(gotChars) != 1 || !reflect.DeepEqual(gotChars[0], ch) {
 			t.Fatalf("imported Characters mismatch:\n got: %+v\nwant: %+v", gotChars, ch)
 		}
 		gotPer, err := env.Store.Persona(ctx, "p1")
-		memstore.WantOK(t, "Persona p1", err)
+		storetest.WantOK(t, "Persona p1", err)
 		if !reflect.DeepEqual(gotPer, per) {
 			t.Fatalf("imported Persona mismatch:\n got: %+v\nwant: %+v", gotPer, per)
 		}
 		gotImg, err := env.Store.Image(ctx, img.Hash)
-		memstore.WantOK(t, "Image imported", err)
+		storetest.WantOK(t, "Image imported", err)
 		if !reflect.DeepEqual(gotImg, img) {
 			t.Fatalf("imported Image mismatch")
 		}
 
 		err = env.Store.ImportWorld(ctx, ports.WorldImport{World: w})
-		memstore.WantErr(t, "ImportWorld duplicate world", err, errtext.ErrDuplicateName)
+		storetest.WantErr(t, "ImportWorld duplicate world", err, errtext.ErrDuplicateName)
 	})
 }
 
@@ -978,7 +978,7 @@ func assertFieldUnionPopulated(t *testing.T, w world.World, ch world.Character, 
 					continue
 				}
 				fieldPath := prefix + "." + sf.Name
-				if fieldPath == "World.Characters" {
+				if fieldPath == "World.Characters" || fieldPath == "Persona.Relationships[].WithPersona" {
 					continue
 				}
 				if !nonZero[fieldPath] {
@@ -1002,14 +1002,14 @@ func assertFieldUnionPopulated(t *testing.T, w world.World, ch world.Character, 
 	checkType("Persona", reflect.TypeOf(per))
 }
 
-func testWorldImageGCAndProtection(t *testing.T, design memstore.Design) {
+func testWorldImageGCAndProtection(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		imgDef := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\ndefault-room"))
-		imgRoom := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nroom-only"))
-		imgDesc := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\ndesc-md"))
-		imgScen := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nscen-md"))
-		imgShared := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nshared-room-char"))
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
+		imgDef := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\ndefault-room"))
+		imgRoom := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nroom-only"))
+		imgDesc := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\ndesc-md"))
+		imgScen := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nscen-md"))
+		imgShared := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nshared-room-char"))
 
 		w := world.World{
 			WorldMeta: world.WorldMeta{
@@ -1050,25 +1050,25 @@ func testWorldImageGCAndProtection(t *testing.T, design memstore.Design) {
 				Relationships: []world.Relationship{},
 			},
 		}
-		memstore.WantOK(t, "ImportWorld", env.Store.ImportWorld(ctx, ports.WorldImport{
+		storetest.WantOK(t, "ImportWorld", env.Store.ImportWorld(ctx, ports.WorldImport{
 			World:      w,
 			Characters: []world.Character{ch},
 			Images:     []world.Image{imgDef, imgRoom, imgDesc, imgScen, imgShared},
 		}))
 
 		for _, img := range []world.Image{imgDef, imgRoom, imgDesc, imgScen, imgShared} {
-			memstore.WantOK(t, "DeleteImage while referenced", env.Store.DeleteImage(ctx, img.Hash))
+			storetest.WantOK(t, "DeleteImage while referenced", env.Store.DeleteImage(ctx, img.Hash))
 			if _, err := env.Store.Image(ctx, img.Hash); err != nil {
 				t.Fatalf("DeleteImage deleted World-referenced image %s: %v", img.Hash, err)
 			}
 		}
 
-		memstore.WantOK(t, "DeleteCharacter", env.Store.DeleteCharacter(ctx, "img_world", "c1"))
+		storetest.WantOK(t, "DeleteCharacter", env.Store.DeleteCharacter(ctx, "img_world", "c1"))
 		if _, err := env.Store.Image(ctx, imgShared.Hash); err != nil {
 			t.Fatalf("DeleteCharacter deleted image still referenced by World room: %v", err)
 		}
 
-		memstore.WantOK(t, "UpdateWorld drops imgDef", env.Store.UpdateWorld(ctx, "img_world", func(w *world.World) error {
+		storetest.WantOK(t, "UpdateWorld drops imgDef", env.Store.UpdateWorld(ctx, "img_world", func(w *world.World) error {
 			w.DefaultRoomImage = ""
 			return nil
 		}))
@@ -1079,7 +1079,7 @@ func testWorldImageGCAndProtection(t *testing.T, design memstore.Design) {
 			t.Fatalf("UpdateWorld dropped still-referenced room image: %v", err)
 		}
 
-		memstore.WantOK(t, "DeleteWorld", env.Store.DeleteWorld(ctx, "img_world"))
+		storetest.WantOK(t, "DeleteWorld", env.Store.DeleteWorld(ctx, "img_world"))
 		for _, img := range []world.Image{imgRoom, imgDesc, imgScen, imgShared} {
 			if _, err := env.Store.Image(ctx, img.Hash); !errors.Is(err, errtext.ErrNotFound) {
 				t.Fatalf("DeleteWorld left World image %s behind: %v", img.Hash, err)
@@ -1088,35 +1088,35 @@ func testWorldImageGCAndProtection(t *testing.T, design memstore.Design) {
 	})
 }
 
-func testUpdateWorldActiveRoomGuard(t *testing.T, design memstore.Design) {
+func testUpdateWorldActiveRoomGuard(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		gs := memstore.SampleGameSettings()
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
+		gs := storetest.SampleGameSettings()
 		g1, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-yard", DisplayName: "Courtyard Run", Settings: gs,
 		})
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 
 		alphaBefore, err := env.Store.World(ctx, "alpha")
-		memstore.WantOK(t, "World alpha", err)
+		storetest.WantOK(t, "World alpha", err)
 
 		env.Commits.Reset()
 		err = env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
 			w.Map.Regions[0].Rooms = []world.Room{{ID: "hall", Name: "Entry Hall"}}
 			return nil
 		})
-		memstore.WantErr(t, "remove yard with game in yard", err, errtext.ErrInUse)
+		storetest.WantErr(t, "remove yard with game in yard", err, errtext.ErrInUse)
 		if !strings.Contains(err.Error(), "Courtyard") || !strings.Contains(err.Error(), "yard") || !strings.Contains(err.Error(), "Courtyard Run") {
 			t.Fatalf("error %q should name removed Room and Game", err)
 		}
-		memstore.AssertCommits(t, "refused UpdateWorld", env.Commits, 0)
+		storetest.AssertCommits(t, "refused UpdateWorld", env.Commits, 0)
 		alphaAfter, err := env.Store.World(ctx, "alpha")
-		memstore.WantOK(t, "World alpha after refusal", err)
+		storetest.WantOK(t, "World alpha after refusal", err)
 		if !reflect.DeepEqual(alphaAfter, alphaBefore) {
 			t.Fatalf("World changed after refused UpdateWorld")
 		}
 
-		memstore.WantOK(t, "add message with inactive yard swipe and active hall swipe", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "add message with inactive yard swipe and active hall swipe", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
 			ids, e := tx.SaveText(story.NewMessage{
 				Kind:  story.MessageNarration,
 				Swipe: story.NewSwipe{Text: "Still in courtyard.", State: story.SwipeState{CurrentRoomID: "yard"}},
@@ -1130,12 +1130,12 @@ func testUpdateWorldActiveRoomGuard(t *testing.T, design memstore.Design) {
 			})
 			return e
 		}))
-		memstore.WantOK(t, "remove yard while only inactive swipe references yard", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		storetest.WantOK(t, "remove yard while only inactive swipe references yard", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
 			w.Map.Regions[0].Rooms = []world.Room{{ID: "hall", Name: "Entry Hall"}}
 			return nil
 		}))
 
-		memstore.WantOK(t, "move game to added room", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "move game to added room", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
 			_, e := tx.SaveText(story.NewMessage{
 				Kind: story.MessageNarration,
 				Swipe: story.NewSwipe{
@@ -1150,12 +1150,12 @@ func testUpdateWorldActiveRoomGuard(t *testing.T, design memstore.Design) {
 			})
 			return e
 		}))
-		memstore.WantOK(t, "remove hall with game in added room", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		storetest.WantOK(t, "remove hall with game in added room", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
 			w.Map.Regions[0].Rooms = []world.Room{{ID: "garden", Name: "Garden"}}
 			return nil
 		}))
 
-		memstore.WantOK(t, "move game into garden", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "move game into garden", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
 			_, e := tx.SaveText(story.NewMessage{
 				Kind:  story.MessageNarration,
 				Swipe: story.NewSwipe{Text: "Into garden.", State: story.SwipeState{CurrentRoomID: "garden"}},
@@ -1195,9 +1195,9 @@ func testUpdateWorldActiveRoomGuard(t *testing.T, design memstore.Design) {
 		}()
 		close(start)
 		wg.Wait()
-		memstore.WantOK(t, "concurrent move", moveErr)
+		storetest.WantOK(t, "concurrent move", moveErr)
 		finalWorld, err := env.Store.World(ctx, "alpha")
-		memstore.WantOK(t, "final World", err)
+		storetest.WantOK(t, "final World", err)
 		_, gardenPresent := finalWorld.Map.Room("garden")
 		switch {
 		case updateWorldErr == nil:

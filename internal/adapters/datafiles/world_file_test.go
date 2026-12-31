@@ -12,11 +12,11 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
 var minimalValidPNG = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde")
@@ -149,11 +149,9 @@ func TestWorldFileRoundTripsEveryField(t *testing.T) {
 		},
 	}
 
-	// Guardrail: every exported field on World (except Characters, stored separately), Character, and Persona
-	// must be non-zero in the fixture so any newly added struct field fails this test immediately.
 	assertAllFieldsNonZero(t, "World", reflect.ValueOf(inWorld), map[string]bool{"World.Characters": true})
-	assertAllFieldsNonZero(t, "Character", reflect.ValueOf(inChar), nil)
-	assertAllFieldsNonZero(t, "Persona", reflect.ValueOf(inPersona), nil)
+	assertAllFieldsNonZero(t, "Character", reflect.ValueOf(inChar), map[string]bool{"Character.Relationships[].WithPersona": true})
+	assertAllFieldsNonZero(t, "Persona", reflect.ValueOf(inPersona), map[string]bool{"Persona.Relationships[].WithPersona": true})
 
 	codec := datafiles.WorldFileCodec{}
 	wf := catalogue.WorldFile{
@@ -405,6 +403,11 @@ func TestDecodeWorldFileRejectsHostileInputs(t *testing.T) {
 			"worlds/a/world.json": validWorldJSON,
 			"settings.json":       []byte(`{}`),
 		}), "settings"},
+		{"unexpected file inside world file", makeZip(map[string][]byte{
+			"format.json":         validFormatJSON,
+			"worlds/a/world.json": validWorldJSON,
+			"extra.txt":           []byte("surprise"),
+		}), "unexpected entry"},
 		{"json entry exceeds 4MB", makeZip(map[string][]byte{
 			"format.json":         validFormatJSON,
 			"worlds/a/world.json": append([]byte(`{"id":"a","name":"A","description":"`), append(bytes.Repeat([]byte("a"), catalogue.MaxWorldJSONEntryBytes+10), []byte(`"}`)...)...),

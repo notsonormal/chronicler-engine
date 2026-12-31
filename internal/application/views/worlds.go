@@ -898,10 +898,14 @@ func characterPreview(entry preparedWorld, card world.Character) *CardPreview {
 	rels := make([]RelationshipPreview, len(card.Relationships))
 	for i, rel := range card.Relationships {
 		label, missing := string(rel.With), true
-		for _, other := range entry.characters {
-			if other.ID == rel.With {
-				label, missing = other.Name, false
-				break
+		if rel.WithPersona {
+			label, missing = "Persona", false
+		} else {
+			for _, other := range entry.characters {
+				if other.ID == rel.With {
+					label, missing = other.Name, false
+					break
+				}
 			}
 		}
 		rels[i] = RelationshipPreview{TargetLabel: label, Missing: missing, StaticText: rel.Static}

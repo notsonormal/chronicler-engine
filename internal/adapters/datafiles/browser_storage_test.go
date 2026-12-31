@@ -17,7 +17,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
@@ -33,7 +33,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 	createdAt := time.Date(2026, 12, 1, 10, 0, 0, 123456789, time.UTC)
 	updatedAt := time.Date(2026, 12, 1, 11, 0, 0, 987654321, time.UTC)
 
-	img := memstore.MakeImage(world.ImagePNG, minimalValidPNG)
+	img := storetest.MakeImage(world.ImagePNG, minimalValidPNG)
 	imgRef := world.UploadedImagePrefix + img.Hash
 
 	inWorld := world.World{
@@ -253,14 +253,16 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 	}
 
 	assertAllFieldsNonZero(t, "BrowserStorageState", reflect.ValueOf(inState), map[string]bool{
-		"BrowserStorageState.Worlds[].Characters":           true,
-		"BrowserStorageState.Worlds[].Triggers[].After":     true,
-		"BrowserStorageState.Worlds[].Triggers[].Nudge":     true,
-		"BrowserStorageState.Worlds[].Triggers[].Every":     true,
-		"BrowserStorageState.Worlds[].Triggers[].Narration": true,
-		"BrowserStorageState.Presets[].IsDefault":           true,
-		"BrowserStorageState.Presets[].OptionCount":         true,
-		"BrowserStorageState.Presets[].ResponseLength":      true,
+		"BrowserStorageState.Worlds[].Characters":                      true,
+		"BrowserStorageState.Worlds[].Triggers[].After":                true,
+		"BrowserStorageState.Worlds[].Triggers[].Nudge":                true,
+		"BrowserStorageState.Worlds[].Triggers[].Every":                true,
+		"BrowserStorageState.Worlds[].Triggers[].Narration":            true,
+		"BrowserStorageState.Presets[].IsDefault":                      true,
+		"BrowserStorageState.Presets[].OptionCount":                    true,
+		"BrowserStorageState.Presets[].ResponseLength":                 true,
+		"BrowserStorageState.Characters[].Relationships[].WithPersona": true,
+		"BrowserStorageState.Personas[].Relationships[].WithPersona":   true,
 	})
 
 	encState1, err := datafiles.EncodeBrowserStorageState(inState)
@@ -289,7 +291,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 		},
 		PlayerChosenRoom:  true,
 		CharactersPresent: []ident.CharacterID{"char_a"},
-		Encounters:        map[ident.CharacterID]story.Encounter{"char_a": {TimesMet: 2, CurrentlyMeeting: true}},
+		Encounters:        map[ident.CharacterID]story.Encounter{"char_a": {TimesMet: 2}},
 		FiredTriggers:     []ident.TriggerKey{"trig_1"},
 		EventRecord:       &story.EventRecord{TriggerKey: "trig_1", Repeat: true, Name: "Bell", Direction: "Ring."},
 		LoadedEntries: story.LoadedEntries{
@@ -367,7 +369,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 			ID: 6, GameID: 7, OwningMessageID: &ownMsg, OwningSwipeIndex: &ownSwipe,
 			Origin: story.OriginMemoryWriter, SourceMessageID: ownMsg,
 			TargetKind: story.CardCharacter, TargetID: "char_a", TargetName: "Char A",
-			Field: story.FieldRelationship, PartnerKind: story.CardPersona, PartnerID: "pers_a", PartnerName: "Persona A",
+			Field: story.FieldRelationship, PartnerKind: story.CardCharacter, PartnerID: "char_b", PartnerName: "Char B",
 			ReplacedText: "Stranger", NewText: "Friend", Undone: true, CreatedAt: updatedAt,
 		}},
 		HistoryCuts: []story.HistoryCutRecord{{
@@ -416,7 +418,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 func TestBrowserStorageImageCodecAndValidation(t *testing.T) {
 	t.Parallel()
 
-	img := memstore.MakeImage(world.ImagePNG, minimalValidPNG)
+	img := storetest.MakeImage(world.ImagePNG, minimalValidPNG)
 	encoded, err := datafiles.EncodeBrowserStorageImage(img)
 	if err != nil {
 		t.Fatalf("EncodeBrowserStorageImage: %v", err)
@@ -480,13 +482,13 @@ func TestBrowserStorageRejectsUnsupportedVersionsUnknownFieldsAndBrokenRefs(t *t
 	validGame, err := datafiles.EncodeBrowserStorageGame(datafiles.BrowserStorageGame{
 		Game: story.Game{
 			ID: 1, WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1",
-			CreatedAt: memstore.BaseTime(), UpdatedAt: memstore.BaseTime(),
-			Settings: memstore.SampleGameSettings(),
+			CreatedAt: storetest.BaseTime(), UpdatedAt: storetest.BaseTime(),
+			Settings: storetest.SampleGameSettings(),
 		},
 		Messages: []story.Message{{
-			ID: 1, GameID: 1, Kind: story.MessageOpeningNarration, Timestamp: memstore.BaseTime(),
+			ID: 1, GameID: 1, Kind: story.MessageOpeningNarration, Timestamp: storetest.BaseTime(),
 			ActiveSwipeIndex: 0,
-			Swipes:           []story.Swipe{{Index: 0, Text: "Open", State: memstore.SampleSwipeState("hall")}},
+			Swipes:           []story.Swipe{{Index: 0, Text: "Open", State: storetest.SampleSwipeState("hall")}},
 		}},
 	})
 	if err != nil {
@@ -504,13 +506,13 @@ func TestBrowserStorageRejectsUnsupportedVersionsUnknownFieldsAndBrokenRefs(t *t
 	badChatGame := datafiles.BrowserStorageGame{
 		Game: story.Game{
 			ID: 1, WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1",
-			CreatedAt: memstore.BaseTime(), UpdatedAt: memstore.BaseTime(),
-			Settings: memstore.SampleGameSettings(),
+			CreatedAt: storetest.BaseTime(), UpdatedAt: storetest.BaseTime(),
+			Settings: storetest.SampleGameSettings(),
 		},
 		Messages: []story.Message{{
-			ID: 1, GameID: 1, Kind: story.MessageOpeningNarration, Timestamp: memstore.BaseTime(),
+			ID: 1, GameID: 1, Kind: story.MessageOpeningNarration, Timestamp: storetest.BaseTime(),
 			ActiveSwipeIndex: 0,
-			Swipes:           []story.Swipe{{Index: 0, Text: "Open", State: memstore.SampleSwipeState("hall")}},
+			Swipes:           []story.Swipe{{Index: 0, Text: "Open", State: storetest.SampleSwipeState("hall")}},
 		}},
 		Chats: map[datafiles.BrowserStorageChatKey]story.RewriteChat{
 			{MessageID: 1, SwipeIndex: 9}: {MessageID: 1, Requests: []story.RewriteRequest{{ID: 1, Text: "x", ShownDraft: -1}}},
@@ -531,11 +533,11 @@ func TestBrowserStorageDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 	gameWithEmptyMem, err := datafiles.EncodeBrowserStorageGame(datafiles.BrowserStorageGame{
 		Game: story.Game{
 			ID: 1, WorldKey: "alpha", PersonaKey: "pers_a", Name: "g1", DisplayName: "G1",
-			CreatedAt: memstore.BaseTime(), UpdatedAt: memstore.BaseTime(),
-			Settings: memstore.SampleGameSettings(),
+			CreatedAt: storetest.BaseTime(), UpdatedAt: storetest.BaseTime(),
+			Settings: storetest.SampleGameSettings(),
 		},
 		Messages: []story.Message{{
-			ID: 1, GameID: 1, Kind: story.MessageOpeningNarration, Timestamp: memstore.BaseTime(),
+			ID: 1, GameID: 1, Kind: story.MessageOpeningNarration, Timestamp: storetest.BaseTime(),
 			ActiveSwipeIndex: 0,
 			Swipes:           []story.Swipe{{Index: 0, Text: "Open", State: story.SwipeState{CurrentRoomID: "hall"}}},
 		}},
@@ -599,11 +601,11 @@ func TestBrowserStorageDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 		return datafiles.BrowserStorageGame{
 			Game: story.Game{
 				ID: 1, WorldKey: "alpha", PersonaKey: "pers_a", Name: "g1", DisplayName: "G1",
-				CreatedAt: memstore.BaseTime(), UpdatedAt: memstore.BaseTime(),
-				Settings: memstore.SampleGameSettings(),
+				CreatedAt: storetest.BaseTime(), UpdatedAt: storetest.BaseTime(),
+				Settings: storetest.SampleGameSettings(),
 			},
 			Messages: []story.Message{{
-				ID: 1, GameID: 1, Kind: story.MessageOpeningNarration, Timestamp: memstore.BaseTime(),
+				ID: 1, GameID: 1, Kind: story.MessageOpeningNarration, Timestamp: storetest.BaseTime(),
 				ActiveSwipeIndex: 0,
 				Swipes: []story.Swipe{{
 					Index: 0,
@@ -654,13 +656,13 @@ func TestBrowserStorageDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 		ID: 1, GameID: 1, OwningMessageID: &ownMsg, OwningSwipeIndex: &ownSwipe,
 		Origin: story.OriginMemoryWriter, SourceMessageID: 99,
 		TargetKind: story.CardCharacter, TargetID: "aria", TargetName: "Aria",
-		Field: story.FieldSecrets, NewText: "Secret", CreatedAt: memstore.BaseTime(),
+		Field: story.FieldSecrets, NewText: "Secret", CreatedAt: storetest.BaseTime(),
 	}}
 
 	danglingCut := baseGame()
 	danglingCut.HistoryCuts = []story.HistoryCutRecord{{
 		ID: 1, GameID: 1, OwningMessageID: 1, OwningSwipeIndex: 0,
-		FirstLeftMessageID: 99, LastLeftMessageID: 99, CreatedAt: memstore.BaseTime(),
+		FirstLeftMessageID: 99, LastLeftMessageID: 99, CreatedAt: storetest.BaseTime(),
 	}}
 
 	for name, g := range map[string]datafiles.BrowserStorageGame{

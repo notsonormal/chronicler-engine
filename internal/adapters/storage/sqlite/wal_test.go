@@ -9,7 +9,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 // A database in memory cannot use WAL mode: SQLite answers "memory".
@@ -30,8 +30,8 @@ func TestPurgeLLMPromptsRestoresSecureDeleteOffOnWriterConn(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "purge.sqlite")
-	st, err := OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-	memstore.WantOK(t, "OpenSQLite", err)
+	st, err := OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "OpenSQLite", err)
 	t.Cleanup(func() { _ = st.Close() })
 
 	_, err = st.RecordCall(ctx, story.LLMMessage{
@@ -43,10 +43,10 @@ func TestPurgeLLMPromptsRestoresSecureDeleteOffOnWriterConn(t *testing.T) {
 		RawResponse: []byte(`{"reply":"secret"}`),
 		ParsedText:  "secret",
 	})
-	memstore.WantOK(t, "RecordCall", err)
+	storetest.WantOK(t, "RecordCall", err)
 
 	n, err := st.PurgeLLMPrompts(ctx, nil)
-	memstore.WantOK(t, "PurgeLLMPrompts", err)
+	storetest.WantOK(t, "PurgeLLMPrompts", err)
 	if n != 1 {
 		t.Fatalf("purged = %d, want 1", n)
 	}
@@ -56,7 +56,7 @@ func TestPurgeLLMPromptsRestoresSecureDeleteOffOnWriterConn(t *testing.T) {
 		t.Fatalf("unexpected store type %T", st)
 	}
 	var secureDelete int
-	memstore.WantOK(t, "PRAGMA secure_delete", sqStore.w.QueryRowContext(ctx, "PRAGMA secure_delete").Scan(&secureDelete))
+	storetest.WantOK(t, "PRAGMA secure_delete", sqStore.w.QueryRowContext(ctx, "PRAGMA secure_delete").Scan(&secureDelete))
 	if secureDelete != 0 {
 		t.Fatalf("writer pool PRAGMA secure_delete = %d, want 0", secureDelete)
 	}

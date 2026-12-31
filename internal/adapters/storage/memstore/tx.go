@@ -10,8 +10,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
-	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 type playTx struct {
@@ -21,7 +21,7 @@ type playTx struct {
 	seqs         idSeqs
 	mutated      bool
 	storyMutated bool
-	checkSlot    func(ident.PresetID, preset.Type, world.NarratorMode) error
+	lookupPreset func(ident.PresetID) (preset.Preset, error)
 }
 
 var _ ports.GameTx = (*playTx)(nil)
@@ -259,26 +259,19 @@ func (t *playTx) SetDock(dock story.Dock) error {
 	return nil
 }
 
-func (t *playTx) UpdateGameSettings(displayName string, settings story.GameSettings) error {
+func (t *playTx) UpdateGameSettings(displayName string, gs story.GameSettings) error {
 	name := strings.TrimSpace(displayName)
 	if name == "" {
 		return bad("display name must not be empty")
 	}
-	if t.checkSlot != nil {
+	if t.lookupPreset != nil {
 		cur := t.game.Game.Settings
-		modeChanged := settings.NarratorMode != cur.NarratorMode
-		held := cur.Presets.Slots()
-		for i, slot := range settings.Presets.Slots() {
-			if slot.ID == "" || (slot.ID == held[i].ID && !modeChanged) {
-				continue
-			}
-			if err := t.checkSlot(slot.ID, slot.Type, settings.NarratorMode); err != nil {
-				return err
-			}
+		if err := settings.CheckBundleTransition(cur.Presets, gs.Presets, cur.NarratorMode, gs.NarratorMode, true, t.lookupPreset); err != nil {
+			return err
 		}
 	}
 	t.game.Game.DisplayName = name
-	t.game.Game.Settings = settings
+	t.game.Game.Settings = gs
 	t.game.Game.UpdatedAt = t.engine.Now()
 	t.mutated = true
 	t.storyMutated = true
@@ -372,70 +365,29 @@ func (t *playTx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, er
 	if err != nil {
 		return 0, err
 	}
-	ri, di := -1, -1
-	for i := range chat.Requests {
-		for j := range chat.Requests[i].Drafts {
-			if chat.Requests[i].Drafts[j].ID == draftID {
-				ri, di = i, j
-				break
-			}
-		}
-		if ri >= 0 {
-			break
-		}
-	}
-	if ri < 0 {
+	ri, di, draft, ok := chat.FindDraft(draftID)
+	if !ok {
 		return 0, fmt.Errorf("%w: draft %d", errtext.ErrNotFound, draftID)
-	}
-	draft := &chat.Requests[ri].Drafts[di]
-	if draft.Used {
-		return 0, fmt.Errorf("%w: draft %d", ports.ErrDraftUsed, draftID)
 	}
 	m := &t.game.Messages[len(t.game.Messages)-1]
 	prior := m.ActiveSwipeIndex
+	plan, err := story.PrepareDraftUse(m.Kind, msgID, prior, m.Swipes[prior], draft, t.game.Memories, t.game.Cards, t.game.HistoryCuts)
+	if err != nil {
+		return 0, err
+	}
 	next := len(m.Swipes)
-	base := m.Swipes[prior]
-	m.Swipes = append(m.Swipes, storedSwipe(next, story.NewSwipe{
-		Text:                 draft.Text,
-		StartPremise:         base.StartPremise,
-		LLMMessageID:         cloneInt64Ptr(draft.LLMMessageID),
-		EventRecord:          base.EventRecord,
-		GuideDirection:       base.GuideDirection,
-		ImpersonateDirection: base.ImpersonateDirection,
-		State:                base.State,
-	}))
-	draft.Used = true
+	m.Swipes = append(m.Swipes, storedSwipe(next, plan.Swipe))
+	chat.Requests[ri].Drafts[di].Used = true
 	t.game.Chats[k] = chat
 
-	var priorEntries []story.MemoryEntry
-	for _, e := range t.game.Memories {
-		if e.OwningMessageID == msgID && e.OwningSwipeIndex == prior {
-			priorEntries = append(priorEntries, e)
-		}
-	}
-	var priorChanges []story.CardChange
-	for _, c := range t.game.Cards {
-		if c.OwningMessageID != nil && *c.OwningMessageID == msgID &&
-			c.OwningSwipeIndex != nil && *c.OwningSwipeIndex == prior {
-			priorChanges = append(priorChanges, c)
-		}
-	}
-	var priorCuts []story.HistoryCutRecord
-	for _, h := range t.game.HistoryCuts {
-		if h.OwningMessageID == msgID && h.OwningSwipeIndex == prior {
-			priorCuts = append(priorCuts, h)
-		}
-	}
-	keptEntries, keptChanges := story.KeptByDraft(priorEntries, priorChanges, msgID)
-	keptCuts := story.KeptHistoryCutsByDraft(priorCuts, msgID)
-	for _, e := range keptEntries {
+	for _, e := range plan.Entries {
 		t.seqs.Mem++
 		cp := cloneMemoryEntry(e)
 		cp.ID = t.seqs.Mem
 		cp.OwningSwipeIndex = next
 		t.game.Memories = append(t.game.Memories, cp)
 	}
-	for _, c := range keptChanges {
+	for _, c := range plan.CardChanges {
 		t.seqs.Card++
 		cp := cloneCardChange(c)
 		cp.ID = t.seqs.Card
@@ -443,7 +395,7 @@ func (t *playTx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, er
 		cp.OwningSwipeIndex = &swIdx
 		t.game.Cards = append(t.game.Cards, cp)
 	}
-	for _, h := range keptCuts {
+	for _, h := range plan.HistoryCuts {
 		t.seqs.HistoryCut++
 		cp := cloneHistoryCutRecord(h)
 		cp.ID = t.seqs.HistoryCut
@@ -451,7 +403,7 @@ func (t *playTx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, er
 		t.game.HistoryCuts = append(t.game.HistoryCuts, cp)
 	}
 	m.ActiveSwipeIndex = next
-	if story.IsNarrationKind(m.Kind) {
+	if plan.ClearDock {
 		t.game.Dock = story.Dock{}
 	}
 	t.game.Game.UpdatedAt = t.engine.Now()

@@ -1,10 +1,13 @@
 package preset_test
 
 import (
+	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
@@ -391,5 +394,45 @@ func TestUsesResponseLengthChecksEveryTextOfASystemPreset(t *testing.T) {
 	quantifier := preset.Preset{Type: preset.Quantifier, OutputFormat: "{{response_length}}", AllowedModes: modes}
 	if quantifier.UsesResponseLength() {
 		t.Error("quantifier preset reported response length")
+	}
+}
+
+func TestNormalizeAllowedModesAndSlotChecks(t *testing.T) {
+	t.Parallel()
+	if got, err := preset.NormalizeAllowedModes(nil); !errors.Is(err, errtext.ErrInvalidInput) || !strings.Contains(err.Error(), "Choose at least one mode") || got != nil {
+		t.Fatalf("empty modes = (%v, %v)", got, err)
+	}
+	if _, err := preset.NormalizeAllowedModes([]world.NarratorMode{"bogus"}); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("bogus mode err = %v", err)
+	}
+	deduped, err := preset.NormalizeAllowedModes([]world.NarratorMode{world.ModeNovel, world.ModeNovel, world.ModeInteractiveFiction})
+	if err != nil || !slices.Equal(deduped, preset.BothModes()) {
+		t.Fatalf("deduped = (%v, %v)", deduped, err)
+	}
+
+	p := preset.Preset{
+		ID: "sys-1", Name: "Novel Sys", Type: preset.System,
+		AllowedModes: []world.NarratorMode{world.ModeNovel},
+	}
+	if err := p.CheckSlot(preset.System, world.ModeNovel); err != nil {
+		t.Fatalf("valid CheckSlot = %v", err)
+	}
+	if err := p.CheckSlot(preset.Quantifier, world.ModeNovel); !errors.Is(err, errtext.ErrInvalidInput) || !strings.Contains(err.Error(), "cannot be used for Quantifier") {
+		t.Fatalf("wrong type CheckSlot = %v", err)
+	}
+	if err := p.CheckSlot(preset.System, world.ModeInteractiveFiction); !errors.Is(err, errtext.ErrPresetModeNotAllowed) {
+		t.Fatalf("disallowed mode CheckSlot = %v", err)
+	}
+	if err := p.CheckSavable(true); !errors.Is(err, errtext.ErrReadOnly) {
+		t.Fatalf("shipped CheckSavable = %v", err)
+	}
+	if err := p.CheckTypeUnchanged(preset.Quantifier); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("CheckTypeUnchanged = %v", err)
+	}
+	if err := p.CheckUsedInMode(world.ModeInteractiveFiction); !errors.Is(err, errtext.ErrInUse) {
+		t.Fatalf("CheckUsedInMode = %v", err)
+	}
+	if err := preset.CheckNameAvailable([]preset.Preset{p}, preset.System, " novel sys ", ""); !errors.Is(err, errtext.ErrDuplicateName) {
+		t.Fatalf("CheckNameAvailable = %v", err)
 	}
 }

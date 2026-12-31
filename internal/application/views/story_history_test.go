@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
@@ -16,7 +17,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func newHistoryFixture(t *testing.T) fixture {
@@ -30,7 +31,7 @@ func newHistoryFixture(t *testing.T) fixture {
 func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	shipped := memstore.SampleShipped()
+	shipped := storetest.SampleShipped()
 	shipped.Characters = append(shipped.Characters, world.Character{
 		WorldKey: "tower",
 		ID:       "ghost_char",
@@ -40,9 +41,9 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 		},
 	})
 	store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
-	memstore.WantOK(t, "Open", err)
+	storetest.WantOK(t, "Open", err)
 	id, err := games.New(store, clock{}, nil, nil).Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
-	memstore.WantOK(t, "Create", err)
+	storetest.WantOK(t, "Create", err)
 
 	eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
 		id: {State: jobspec.StatusIdle, Label: jobspec.LabelReady},
@@ -62,7 +63,7 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 		CurrentRoomID:     "roof",
 		CharactersPresent: []ident.CharacterID{"ghost_char"},
 	}
-	memstore.WantOK(t, "seed added room message", store.Update(ctx, id, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "seed added room message", store.Update(ctx, id, func(tx ports.GameTx) error {
 		ids, e := tx.SaveText(
 			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Step onto balcony.", State: addedState}},
 		)
@@ -74,17 +75,17 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 	}))
 
 	w, err := store.World(ctx, "tower")
-	memstore.WantOK(t, "World", err)
+	storetest.WantOK(t, "World", err)
 	w.Map = world.Map{
 		ID:      w.Map.ID,
 		Name:    w.Map.Name,
 		Regions: []world.Region{{ID: "r_cellar", Name: "Cellar", Rooms: []world.Room{{ID: "cellar", Name: "Cellar"}}}},
 	}
-	memstore.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
+	storetest.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
 		stored.WorldMeta = w.WorldMeta
 		return nil
 	}))
-	memstore.WantOK(t, "seed deleted room messages", store.Update(ctx, id, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "seed deleted room messages", store.Update(ctx, id, func(tx ports.GameTx) error {
 		ids, e := tx.SaveText(
 			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Back to roof.", State: deletedRoomState}},
 			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Quantifier failed here.", State: deletedRoomState}},
@@ -95,10 +96,10 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 		msgDeletedRoom, msgQuantFail = ids[0], ids[1]
 		return nil
 	}))
-	memstore.WantOK(t, "DeleteCharacter", store.DeleteCharacter(ctx, "tower", "ghost_char"))
+	storetest.WantOK(t, "DeleteCharacter", store.DeleteCharacter(ctx, "tower", "ghost_char"))
 
 	h, err := reader.StoryHistory(ctx, id, 1)
-	memstore.WantOK(t, "StoryHistory", err)
+	storetest.WantOK(t, "StoryHistory", err)
 	if len(h.Entries) != 4 {
 		t.Fatalf("entries = %d, want 4", len(h.Entries))
 	}
@@ -149,21 +150,21 @@ func TestStoryHistoryMissingPresetOrConnectionReturnsNilDivider(t *testing.T) {
 	}
 
 	cfg, err := f.store.Settings(ctx)
-	memstore.WantOK(t, "Settings", err)
+	storetest.WantOK(t, "Settings", err)
 	cfg.Connections[0].MaxContextTokens = 2000
 	cfg.Connections[0].MaxHistoryTokens = 500
 	cfg.Connections[0].MaxOutputTokens = 200
-	memstore.WantOK(t, "SaveSettings", f.store.SaveSettings(ctx, cfg))
+	storetest.WantOK(t, "SaveSettings", f.store.SaveSettings(ctx, cfg))
 
 	h1, err := f.reader.StoryHistory(ctx, f.game, 1)
-	memstore.WantOK(t, "StoryHistory with cut", err)
+	storetest.WantOK(t, "StoryHistory with cut", err)
 	if h1.HistoryStartMessageID == nil {
 		t.Fatal("expected non-nil HistoryStartMessageID when story exceeds History space")
 	}
 
 	// SaveSettings rejects an empty slot, so SetLegacyGamePresets injects a missing preset.
 	cfg.Slots.Narration = ""
-	memstore.WantOK(t, "UpdateGameSettings missing preset", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "UpdateGameSettings missing preset", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
 		g, e := tx.Game()
 		if e != nil {
 			return e
@@ -172,13 +173,13 @@ func TestStoryHistoryMissingPresetOrConnectionReturnsNilDivider(t *testing.T) {
 		return nil
 	}))
 	g, err := f.store.Game(ctx, f.game)
-	memstore.WantOK(t, "Game", err)
+	storetest.WantOK(t, "Game", err)
 	b := g.Settings.Presets
 	b.System = "missing-system-preset"
-	memstore.WantOK(t, "SetLegacyGamePresets", memstore.SetLegacyGamePresets(f.store, f.game, g.Settings.NarratorMode, b))
+	storetest.WantOK(t, "SetLegacyGamePresets", memstore.SetLegacyGamePresets(f.store, f.game, g.Settings.NarratorMode, b))
 
 	h2, err := f.reader.StoryHistory(ctx, f.game, 1)
-	memstore.WantOK(t, "StoryHistory with missing preset", err)
+	storetest.WantOK(t, "StoryHistory with missing preset", err)
 	if h2.HistoryStartMessageID != nil {
 		t.Fatalf("HistoryStartMessageID = %v, want nil when preset is missing", h2.HistoryStartMessageID)
 	}
@@ -193,7 +194,7 @@ func TestStoryHistoryPreRecordGameOmitsDropOffsAndCrossPageStateHeaderWorks(t *t
 	f := newHistoryFixture(t)
 
 	var msg30, msg51 ident.MessageID
-	memstore.WantOK(t, "seed 55 messages", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "seed 55 messages", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
 		stRoof := story.SwipeState{CurrentRoomID: "roof"}
 		stHall := story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"bob"}}
 		for i := 2; i <= 55; i++ {
@@ -227,7 +228,7 @@ func TestStoryHistoryPreRecordGameOmitsDropOffsAndCrossPageStateHeaderWorks(t *t
 	}))
 
 	p1, err := f.reader.StoryHistory(ctx, f.game, 1)
-	memstore.WantOK(t, "page 1", err)
+	storetest.WantOK(t, "page 1", err)
 	if p1.TotalPages != 2 || p1.FirstIndex != 1 || p1.LastIndex != 50 || len(p1.Entries) != 50 {
 		t.Fatalf("page 1 meta = %+v", p1)
 	}
@@ -240,7 +241,7 @@ func TestStoryHistoryPreRecordGameOmitsDropOffsAndCrossPageStateHeaderWorks(t *t
 	}
 
 	p2, err := f.reader.StoryHistory(ctx, f.game, 2)
-	memstore.WantOK(t, "page 2", err)
+	storetest.WantOK(t, "page 2", err)
 	if p2.FirstIndex != 51 || p2.LastIndex != 55 || len(p2.Entries) != 5 {
 		t.Fatalf("page 2 meta = %+v", p2)
 	}
@@ -251,12 +252,12 @@ func TestStoryHistoryPreRecordGameOmitsDropOffsAndCrossPageStateHeaderWorks(t *t
 		t.Fatalf("entry 51 cross-page header = %+v", e51.StateHeader)
 	}
 
-	memstore.WantOK(t, "append msg 56", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "append msg 56", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
 		_, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Msg 56", State: story.SwipeState{CurrentRoomID: "hall"}}})
 		return e
 	}))
 	p1After, err := f.reader.StoryHistory(ctx, f.game, 1)
-	memstore.WantOK(t, "page 1 after append", err)
+	storetest.WantOK(t, "page 1 after append", err)
 	var idsBefore, idsAfter []ident.MessageID
 	for _, e := range p1.Entries {
 		idsBefore = append(idsBefore, e.ID)
@@ -288,7 +289,7 @@ func TestStoryHistoryHandlesConcurrentAppendAndDeleteBetweenOutlineAndWindow(t *
 	ctx := context.Background()
 	f := newHistoryFixture(t)
 
-	memstore.WantOK(t, "seed 51 messages", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "seed 51 messages", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
 		st := story.SwipeState{CurrentRoomID: "roof"}
 		for i := 2; i <= 51; i++ {
 			if _, e := tx.SaveText(story.NewMessage{
@@ -318,7 +319,7 @@ func TestStoryHistoryHandlesConcurrentAppendAndDeleteBetweenOutlineAndWindow(t *
 		},
 	}
 	hTrim, err := views.NewReader(appendStore, catalogue.NewWorlds(appendStore), eng).StoryHistory(ctx, f.game, 2)
-	memstore.WantOK(t, "StoryHistory trim on append", err)
+	storetest.WantOK(t, "StoryHistory trim on append", err)
 	if hTrim.TotalMessages != 51 || hTrim.FirstIndex != 51 || hTrim.LastIndex != 51 || len(hTrim.Entries) != 1 {
 		t.Fatalf("trimmed page 2 = Total:%d First:%d Last:%d Entries:%d", hTrim.TotalMessages, hTrim.FirstIndex, hTrim.LastIndex, len(hTrim.Entries))
 	}
@@ -335,7 +336,7 @@ func TestStoryHistoryHandlesConcurrentAppendAndDeleteBetweenOutlineAndWindow(t *
 		},
 	}
 	hEmpty, err := views.NewReader(deleteStore, catalogue.NewWorlds(deleteStore), eng).StoryHistory(ctx, f.game, 2)
-	memstore.WantOK(t, "StoryHistory empty page on delete", err)
+	storetest.WantOK(t, "StoryHistory empty page on delete", err)
 	if hEmpty.FirstIndex != 0 || hEmpty.LastIndex != 0 || len(hEmpty.Entries) != 0 {
 		t.Fatalf("deleted page 2 = First:%d Last:%d Entries:%d, want 0/0/0", hEmpty.FirstIndex, hEmpty.LastIndex, len(hEmpty.Entries))
 	}

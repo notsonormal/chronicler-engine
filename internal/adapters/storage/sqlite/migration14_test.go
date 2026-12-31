@@ -10,48 +10,48 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestMigration14MovesEachChatToTheActiveSwipeOfItsMessage(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "old.db")
-	shipped := memstore.DefaultShipped()
+	shipped := storetest.DefaultShipped()
 	st, err := sqlite.OpenSQLite(ctx, path, ports.Options{Shipped: shipped})
-	memstore.WantOK(t, "open", err)
+	storetest.WantOK(t, "open", err)
 	gid, err := st.CreateGame(ctx, story.NewGame{
-		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "old chats", DisplayName: "Old chats", Settings: memstore.SampleGameSettings(),
+		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "old chats", DisplayName: "Old chats", Settings: storetest.SampleGameSettings(),
 	})
-	memstore.WantOK(t, "CreateGame", err)
+	storetest.WantOK(t, "CreateGame", err)
 
 	var openingID, secondID ident.MessageID
-	memstore.WantOK(t, "prepare two Messages with two Swipes each", st.Update(ctx, gid, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "prepare two Messages with two Swipes each", st.Update(ctx, gid, func(tx ports.GameTx) error {
 		msgs, e := tx.Story()
 		if e != nil {
 			return e
 		}
 		openingID = msgs[0].ID
-		if _, e := tx.AddSwipe(openingID, story.NewSwipe{Text: "Second opening swipe.", State: memstore.SampleSwipeState("yard")}); e != nil {
+		if _, e := tx.AddSwipe(openingID, story.NewSwipe{Text: "Second opening swipe.", State: storetest.SampleSwipeState("yard")}); e != nil {
 			return e
 		}
 		if e := tx.SwitchSwipe(openingID, 1); e != nil {
 			return e
 		}
-		ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Second message, first swipe.", State: memstore.SampleSwipeState("yard")}})
+		ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Second message, first swipe.", State: storetest.SampleSwipeState("yard")}})
 		if e != nil {
 			return e
 		}
 		secondID = ids[0]
-		if _, e := tx.AddSwipe(secondID, story.NewSwipe{Text: "Second message, second swipe.", State: memstore.SampleSwipeState("yard")}); e != nil {
+		if _, e := tx.AddSwipe(secondID, story.NewSwipe{Text: "Second message, second swipe.", State: storetest.SampleSwipeState("yard")}); e != nil {
 			return e
 		}
 		return tx.SwitchSwipe(secondID, 0)
 	}))
-	memstore.WantOK(t, "close", st.Close())
+	storetest.WantOK(t, "close", st.Close())
 
 	raw, err := sql.Open("sqlite", path)
-	memstore.WantOK(t, "open raw", err)
+	storetest.WantOK(t, "open raw", err)
 	raw.SetMaxOpenConns(1)
 	ageSchema(t, raw, 13)
 	execAll(t, raw,
@@ -65,14 +65,14 @@ func TestMigration14MovesEachChatToTheActiveSwipeOfItsMessage(t *testing.T) {
 			(52,40,1,'opening draft two',0,'2026-02-03T04:05:07.000000000Z'),
 			(54,42,0,'opening later draft',0,'2026-02-03T04:05:08.000000000Z'),
 			(53,41,0,'second draft',0,'2026-02-03T04:05:09.000000000Z')`)
-	memstore.WantOK(t, "close raw", raw.Close())
+	storetest.WantOK(t, "close raw", raw.Close())
 
 	st, err = sqlite.OpenSQLite(ctx, path, ports.Options{Shipped: shipped})
-	memstore.WantOK(t, "reopen and migrate", err)
+	storetest.WantOK(t, "reopen and migrate", err)
 	t.Cleanup(func() { _ = st.Close() })
 
 	chats, err := st.RewriteChats(ctx, gid)
-	memstore.WantOK(t, "RewriteChats", err)
+	storetest.WantOK(t, "RewriteChats", err)
 	openChat, ok := chats[openingID]
 	if !ok || len(openChat.Requests) != 2 {
 		t.Fatalf("opening chat = %+v, ok=%v; all=%+v", openChat, ok, chats)
@@ -102,18 +102,18 @@ func TestMigration14MovesEachChatToTheActiveSwipeOfItsMessage(t *testing.T) {
 		t.Fatalf("second request = %+v", req)
 	}
 
-	memstore.WantOK(t, "Switch second to its second Swipe", st.Update(ctx, gid, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "Switch second to its second Swipe", st.Update(ctx, gid, func(tx ports.GameTx) error {
 		return tx.SwitchSwipe(secondID, 1)
 	}))
 	chats, err = st.RewriteChats(ctx, gid)
-	memstore.WantOK(t, "RewriteChats after switching second", err)
+	storetest.WantOK(t, "RewriteChats after switching second", err)
 	if _, ok := chats[secondID]; ok {
 		t.Fatalf("chat shown on an inactive Swipe: %+v", chats)
 	}
 	if c, ok := chats[openingID]; !ok || len(c.Requests) != 2 || c.Requests[0].ID != 40 || c.Requests[1].ID != 42 {
 		t.Fatalf("opening chat after switching second = %+v", chats[openingID])
 	}
-	memstore.WantOK(t, "Switch second back", st.Update(ctx, gid, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "Switch second back", st.Update(ctx, gid, func(tx ports.GameTx) error {
 		return tx.SwitchSwipe(secondID, 0)
 	}))
 	if err := st.Close(); err != nil {
@@ -121,11 +121,11 @@ func TestMigration14MovesEachChatToTheActiveSwipeOfItsMessage(t *testing.T) {
 	}
 
 	raw, err = sql.Open("sqlite", path)
-	memstore.WantOK(t, "open migrated raw", err)
+	storetest.WantOK(t, "open migrated raw", err)
 	defer func() { _ = raw.Close() }()
 	raw.SetMaxOpenConns(1)
 	var version int
-	memstore.WantOK(t, "read version", raw.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
+	storetest.WantOK(t, "read version", raw.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
 	if want := len(sqlite.Migrations()); version != want {
 		t.Fatalf("user_version = %d, want %d", version, want)
 	}
@@ -137,15 +137,15 @@ func TestMigration14MovesEachChatToTheActiveSwipeOfItsMessage(t *testing.T) {
 		text                                string
 	}
 	rows, err := raw.QueryContext(ctx, "SELECT id, message_id, swipe_idx, seq, text, shown_draft FROM rewrite_requests ORDER BY message_id, swipe_idx, seq")
-	memstore.WantOK(t, "read requests", err)
+	storetest.WantOK(t, "read requests", err)
 	defer func() { _ = rows.Close() }()
 	var gotRequests []requestRow
 	for rows.Next() {
 		var r requestRow
-		memstore.WantOK(t, "scan request", rows.Scan(&r.id, &r.messageID, &r.swipeIdx, &r.seq, &r.text, &r.shown))
+		storetest.WantOK(t, "scan request", rows.Scan(&r.id, &r.messageID, &r.swipeIdx, &r.seq, &r.text, &r.shown))
 		gotRequests = append(gotRequests, r)
 	}
-	memstore.WantOK(t, "rows", rows.Err())
+	storetest.WantOK(t, "rows", rows.Err())
 	if want := []requestRow{
 		{40, int64(openingID), 1, 0, 1, "opening request"},
 		{42, int64(openingID), 1, 1, 0, "opening later request"},
@@ -157,13 +157,13 @@ func TestMigration14MovesEachChatToTheActiveSwipeOfItsMessage(t *testing.T) {
 		t.Fatalf("migrated drafts = %v", got)
 	}
 	var fk string
-	memstore.WantOK(t, "requests foreign key", raw.QueryRowContext(ctx,
+	storetest.WantOK(t, "requests foreign key", raw.QueryRowContext(ctx,
 		`SELECT group_concat("table" || '.' || "from" || '->' || "to", ',') FROM (
 			SELECT "table", "from", "to" FROM pragma_foreign_key_list('rewrite_requests') ORDER BY "from" DESC)`).Scan(&fk))
 	if fk != "swipes.swipe_idx->idx,swipes.message_id->message_id" {
 		t.Fatalf("rewrite_requests foreign keys = %q", fk)
 	}
-	memstore.WantOK(t, "drafts foreign key", raw.QueryRowContext(ctx,
+	storetest.WantOK(t, "drafts foreign key", raw.QueryRowContext(ctx,
 		`SELECT "table" || '.' || "from" || '->' || "to" FROM pragma_foreign_key_list('rewrite_drafts')`).Scan(&fk))
 	if fk != "rewrite_requests.request_id->id" {
 		t.Fatalf("rewrite_drafts foreign key = %q", fk)
@@ -181,20 +181,20 @@ func TestMigration14FailureKeepsVersion13AndRows(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "failed.db")
-	shipped := memstore.DefaultShipped()
+	shipped := storetest.DefaultShipped()
 	st, err := sqlite.OpenSQLite(ctx, path, ports.Options{Shipped: shipped})
-	memstore.WantOK(t, "open", err)
+	storetest.WantOK(t, "open", err)
 	gid, err := st.CreateGame(ctx, story.NewGame{
-		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "failed migration", DisplayName: "Failed migration", Settings: memstore.SampleGameSettings(),
+		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "failed migration", DisplayName: "Failed migration", Settings: storetest.SampleGameSettings(),
 	})
-	memstore.WantOK(t, "CreateGame", err)
+	storetest.WantOK(t, "CreateGame", err)
 	before, err := st.Story(ctx, gid)
-	memstore.WantOK(t, "Story", err)
+	storetest.WantOK(t, "Story", err)
 	msgID := before[0].ID
-	memstore.WantOK(t, "close", st.Close())
+	storetest.WantOK(t, "close", st.Close())
 
 	raw, err := sql.Open("sqlite", path)
-	memstore.WantOK(t, "open raw", err)
+	storetest.WantOK(t, "open raw", err)
 	raw.SetMaxOpenConns(1)
 	ageSchema(t, raw, 13)
 	execAll(t, raw,
@@ -214,7 +214,7 @@ func TestMigration14FailureKeepsVersion13AndRows(t *testing.T) {
 		beforeShape[table] = shape(table, order)
 	}
 	beforeMsg := lines(t, raw, "SELECT id, active_swipe_index FROM messages ORDER BY id")
-	memstore.WantOK(t, "close raw", raw.Close())
+	storetest.WantOK(t, "close raw", raw.Close())
 
 	st, err = sqlite.OpenSQLite(ctx, path, ports.Options{Shipped: shipped})
 	if err == nil {
@@ -224,11 +224,11 @@ func TestMigration14FailureKeepsVersion13AndRows(t *testing.T) {
 	t.Logf("migration 14 failed as expected: %v", err)
 
 	raw, err = sql.Open("sqlite", path)
-	memstore.WantOK(t, "reopen raw", err)
+	storetest.WantOK(t, "reopen raw", err)
 	defer func() { _ = raw.Close() }()
 	raw.SetMaxOpenConns(1)
 	var version int
-	memstore.WantOK(t, "read version", raw.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
+	storetest.WantOK(t, "read version", raw.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version))
 	if version != 13 {
 		t.Fatalf("user_version = %d, want 13", version)
 	}

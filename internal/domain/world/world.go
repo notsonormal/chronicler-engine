@@ -79,8 +79,9 @@ type Scenario struct {
 }
 
 type Relationship struct {
-	With   ident.CharacterID `json:"with"`
-	Static string            `json:"static"`
+	With        ident.CharacterID `json:"with"`
+	WithPersona bool              `json:"with_persona,omitempty"`
+	Static      string            `json:"static"`
 }
 
 type CardSheet struct {

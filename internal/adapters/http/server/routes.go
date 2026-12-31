@@ -24,12 +24,24 @@ type RouteInfo struct {
 
 type routeEntry struct {
 	RouteInfo
+	staticOnly    bool
+	dialog        bool
 	gameHandler   func(w http.ResponseWriter, r *http.Request, game ident.GameID)
 	globalHandler http.Handler
 }
 
+func (r RouteInfo) alternateMethod() (string, bool) {
+	if r.Words.Noun == "" {
+		return "", false
+	}
+	if r.Method == http.MethodGet {
+		return http.MethodPost, true
+	}
+	return http.MethodGet, true
+}
+
 func Routes(demoMode bool) []RouteInfo {
-	table := (&server{Deps: Deps{DemoMode: demoMode}}).routeTable()
+	table := (&server{Deps: Deps{DemoMode: demoMode}, assets: newAssetServer(nil, nil, nil)}).routeTable()
 	routes := make([]RouteInfo, 0, len(table))
 	for _, entry := range table {
 		routes = append(routes, entry.RouteInfo)
@@ -118,20 +130,14 @@ func (s *server) routeTable() []routeEntry {
 			globalHandler: h,
 		}
 	}
-	globalHandler := func(method, pattern, reason string, h http.Handler) routeEntry {
-		return routeEntry{
-			RouteInfo:     RouteInfo{Method: method, Pattern: pattern, Scope: ScopeGlobal, Reason: reason},
-			globalHandler: h,
-		}
+	dialogFunc := func(method, pattern, reason string, h http.HandlerFunc, words httpkit.Words) routeEntry {
+		entry := globalFunc(method, pattern, reason, h, words)
+		entry.dialog = true
+		return entry
 	}
 
-	routes := []routeEntry{
-		globalFunc("GET", "/health", "reports server liveness without game or instance data", s.health),
-		globalFunc("GET", "/{$}", "serves the dashboard shell HTML", s.index),
-		globalFunc("GET", "/assets/{file...}", "serves static dashboard JS and CSS assets", s.asset),
-		globalFunc("GET", "/{file...}", "serves root-level static shell files and 404s per dashboard.md", s.asset),
-		globalHandler("GET", "/data/images/", "serves static World and Character portrait images",
-			http.StripPrefix("/data/images/", dataImagesHandler(s.DataDirs, s.ResolveStaticImage))),
+	routes := append([]routeEntry{}, s.assets.routes()...)
+	routes = append(routes,
 		globalFunc("GET", "/images/{hash}", "serves content-addressed uploaded portrait images regardless of active Game", s.image),
 
 		gameRoute("POST", "/action", actionWords, s.action),
@@ -158,8 +164,8 @@ func (s *server) routeTable() []routeEntry {
 		gameRoute("POST", "/game/characters/reset", resetPlayerFieldWords, s.resetGameCharacterField),
 		gameRoute("POST", "/game/characters/card-change", undoCardChangeWords, s.setGameCardChangeUndone),
 
-		globalFunc("POST", "/games", "creates a new Game and works with or without an active Game", s.createGame, gameWords),
-		globalFunc("POST", "/games/import", "imports a Game file zip as a new Game with or without an active Game", s.importGame, importGameWords),
+		dialogFunc("POST", "/games", "creates a new Game and works with or without an active Game", s.createGame, gameWords),
+		dialogFunc("POST", "/games/import", "imports a Game file zip as a new Game with or without an active Game", s.importGame, importGameWords),
 		globalFunc("POST", "/games/{id}/switch", "sets the stored initial Game pointer and responds with X-Game for the requesting tab", s.switchGame, switchGameWords),
 		globalFunc("POST", "/games/{id}/delete", "deletes a Game by id unless it is open in the requesting tab", s.deleteGame, deleteGameWords),
 		globalFunc("POST", "/games/{id}/settings", "saves Game settings for any saved Game including non-active ones", s.saveGameSettings, saveGameSettingsWords),
@@ -234,7 +240,7 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("GET", "/fragment/llm-messages/{id}", "opens the read-only LLM message record dialog across Games", s.llmMessageRecord, formWords),
 		globalFunc("GET", "/changes", "reads the engine-wide server id and revision counter", s.changes),
 		globalFunc("GET", "/screen", "reads the named Game (via game query or X-Chronicler-Game) or the initial Game when none is named", s.screen),
-	}
+	)
 	if !s.DemoMode {
 		routes = append(routes,
 			gameRoute("GET", "/debug/is_busy", busyWords, s.isBusy),

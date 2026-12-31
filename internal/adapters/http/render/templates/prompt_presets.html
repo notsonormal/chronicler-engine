@@ -61,6 +61,12 @@
 </select>
 </div>
 {{end}}
+<div class="form-group">
+<label>Allowed Modes</label>
+<input type="hidden" name="allowed_modes_present" value="true" />
+<label class="checkbox-label"><input type="checkbox" name="allowed_mode_novel" value="true" checked /> {{.NovelLabel}}</label>
+<label class="checkbox-label"><input type="checkbox" name="allowed_mode_if" value="true" checked /> {{.InteractiveFictionLabel}}</label>
+</div>
 <div class="inline-error-slot" data-error-slot="preset-add-{{.PresetType}}" hidden></div>
 <div class="form-actions">
 <button type="submit" class="btn-primary">Add Preset</button>
@@ -109,6 +115,7 @@
 {{end}}
 <div class="form-group">
 <label>Allowed Modes</label>
+<input type="hidden" name="allowed_modes_present" value="true" />
 <label class="checkbox-label"><input type="checkbox" name="allowed_mode_novel" value="true"{{if .NovelChecked}} checked{{end}} /> {{.NovelLabel}}</label>
 <label class="checkbox-label"><input type="checkbox" name="allowed_mode_if" value="true"{{if .InteractiveFictionChecked}} checked{{end}} /> {{.InteractiveFictionLabel}}</label>
 </div>

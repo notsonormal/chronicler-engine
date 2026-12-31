@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-func Run(t *testing.T, design memstore.Design) {
+func Run(t *testing.T, design storetest.Design) {
 	t.Helper()
 	only := os.Getenv("STORESUITE_ONLY")
 	groups := allGroups()

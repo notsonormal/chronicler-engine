@@ -375,11 +375,11 @@ test("daily demo budget exhaustion shows the budget notice only for the locked d
 });
 
 // [docs/specs/browser_demo.md] SCENARIO: 4
-test("non-demo mode omits demo privacy notice, locked badge, and demo budget banner while keeping Text Check", needsBrowserStorage, async ({
+test("non-demo mode omits demo privacy notice, locked badge, and demo budget banner while keeping Text Check", async ({
   page,
   launch,
 }) => {
-  const engine = await launch({}, { storageMode: "browser" });
+  const engine = await launch();
   await openDashboard(page, engine);
 
   await expect(page.locator("#demo-state")).toHaveCount(0);

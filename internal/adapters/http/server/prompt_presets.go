@@ -13,6 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -114,9 +115,15 @@ func (s *server) setPresetModeDefault(w http.ResponseWriter, r *http.Request) {
 		s.writePresetError(w, r.Method, modeDefaultPresetWords, "", err, false)
 		return
 	}
-	mode := world.ModeNovel
-	if r.URL.Query().Get("mode") == string(world.ModeInteractiveFiction) {
-		mode = world.ModeInteractiveFiction
+	rawMode := strings.TrimSpace(r.URL.Query().Get("mode"))
+	if rawMode == "" {
+		s.writePresetError(w, r.Method, modeDefaultPresetWords, p.Name, errtext.Wrap(errtext.ErrInvalidInput, "Narrator mode is required"), false)
+		return
+	}
+	mode, err := story.ParseNarratorMode(rawMode)
+	if err != nil {
+		s.writePresetError(w, r.Method, modeDefaultPresetWords, p.Name, errtext.Wrap(errtext.ErrInvalidInput, err.Error()), false)
+		return
 	}
 	if err := s.Settings.SetModeDefault(r.Context(), mode, id); err != nil {
 		s.writePresetError(w, r.Method, modeDefaultPresetWords, p.Name, err, false)
@@ -152,20 +159,18 @@ func (s *server) duplicatePreset(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-// allowedModesFromForm returns nil when neither checkbox is ticked, because urlencoded forms
-// cannot distinguish "all unchecked" from "field omitted". Create defaults nil to both modes
-// and Update preserves stored modes.
+// Returns nil when Allowed Modes fields are omitted from the request so Create can default
+// to both modes and Update can preserve stored modes. When the form presence marker or any mode
+// field is sent, clearing both returns a non-nil empty slice so validation refuses it.
 func allowedModesFromForm(form url.Values) []world.NarratorMode {
-	novel := formBool(form.Get("allowed_mode_novel"))
-	ifMode := formBool(form.Get("allowed_mode_if"))
-	if !novel && !ifMode {
+	if !form.Has("allowed_modes_present") && !form.Has("allowed_mode_novel") && !form.Has("allowed_mode_if") {
 		return nil
 	}
-	var modes []world.NarratorMode
-	if novel {
+	modes := make([]world.NarratorMode, 0, 2)
+	if formBool(form.Get("allowed_mode_novel")) {
 		modes = append(modes, world.ModeNovel)
 	}
-	if ifMode {
+	if formBool(form.Get("allowed_mode_if")) {
 		modes = append(modes, world.ModeInteractiveFiction)
 	}
 	return modes

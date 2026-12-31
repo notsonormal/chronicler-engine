@@ -1230,3 +1230,65 @@ func TestCopiedCharacterSharesUploadedPortraitUntilBothAreDeleted(t *testing.T) 
 		t.Fatalf("GET after copy delete = %d, want 404", rec.Code)
 	}
 }
+
+// [docs/specs/characters.md] SCENARIO: 19
+func TestCharacterEditFormAndCopyPreservePersonaRelationship(t *testing.T) {
+	t.Parallel()
+	src := seedWorld("source_world", "Source World", world.ModeNovel, world.PerspectiveThird)
+	dst := seedWorld("target_world", "Target World", world.ModeNovel, world.PerspectiveThird)
+	a := harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds = []world.World{src, dst}
+		s.Characters = []world.Character{
+			makeChar("source_world", "aria", "Aria",
+				world.Relationship{WithPersona: true, Static: "Trusts the traveler."},
+				world.Relationship{With: "bram", Static: "Knows Bram."},
+			),
+			makeChar("source_world", "bram", "Bram"),
+		}
+		s.Personas = nil
+	}))
+
+	editForm := a.Get("/fragment/worlds/source_world/characters/aria/edit")
+	if editForm.Code != http.StatusOK {
+		t.Fatalf("GET edit form = %d %q", editForm.Code, editForm.Body)
+	}
+	body := editForm.Body.String()
+	if !strings.Contains(body, `<option value="" data-rel-persona selected>Persona</option>`) {
+		t.Fatalf("expected Persona option in edit form: %s", body)
+	}
+	if strings.Contains(body, "(missing Character)") {
+		t.Fatalf("WithPersona row must not render as missing Character: %s", body)
+	}
+
+	relsJSON, err := json.Marshal([]world.Relationship{
+		{WithPersona: true, Static: "Updated Persona bond."},
+		{With: "bram", Static: "Knows Bram."},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	editResp := postMultipart(t, a, "/worlds/source_world/characters/aria", map[string]string{
+		"name":               "Aria",
+		"relationships_json": string(relsJSON),
+	})
+	if editResp.Code != http.StatusOK {
+		t.Fatalf("POST edit with WithPersona = %d %q", editResp.Code, editResp.Body)
+	}
+	edited := requireChar(t, a, "source_world", "aria")
+	wantRels := []world.Relationship{
+		{WithPersona: true, Static: "Updated Persona bond."},
+		{With: "bram", Static: "Knows Bram."},
+	}
+	if !reflect.DeepEqual(edited.Relationships, wantRels) {
+		t.Fatalf("edited.Relationships = %+v, want %+v", edited.Relationships, wantRels)
+	}
+
+	copyResp := a.Post("/worlds/source_world/characters/aria/copy", url.Values{"target": {"world:target_world"}})
+	if copyResp.Code != http.StatusOK {
+		t.Fatalf("POST copy with WithPersona = %d %q", copyResp.Code, copyResp.Body)
+	}
+	copied := requireChar(t, a, "target_world", "aria")
+	if !reflect.DeepEqual(copied.Relationships, wantRels) {
+		t.Fatalf("copied.Relationships = %+v, want %+v", copied.Relationships, wantRels)
+	}
+}

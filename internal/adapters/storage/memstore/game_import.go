@@ -2,10 +2,9 @@ package memstore
 
 import (
 	"context"
-	"fmt"
 	"slices"
-	"strings"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/importcheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
@@ -16,7 +15,7 @@ import (
 )
 
 func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.GameID, error) {
-	if err := imp.Validate(); err != nil {
+	if err := importcheck.ValidateGameImport(imp); err != nil {
 		return 0, err
 	}
 
@@ -128,8 +127,8 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 				return false, perErr
 			}
 		}
-		if !resolvedPersona.FitsWorld(imp.Game.WorldKey) {
-			return false, fmt.Errorf("%w: persona %q, world %q", ports.ErrPersonaMismatch, imp.Game.PersonaKey, imp.Game.WorldKey)
+		if err := importcheck.CheckPersonaWorld(resolvedPersona, imp.Game.WorldKey); err != nil {
+			return false, err
 		}
 
 		batchPresetNames := make(map[preset.Type][]preset.Preset)
@@ -150,52 +149,38 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			batchPresetNames[pr.Type] = append(batchPresetNames[pr.Type], pr)
 			batchPresetsByID[pr.ID] = pr
 		}
-		if err := s.checkBundleWithBatchLocked(imp.Game.Settings.Presets, imp.Game.Settings.NarratorMode, batchPresetsByID); err != nil {
+		if err := imp.Game.Settings.Presets.Check(imp.Game.Settings.NarratorMode, s.presetLookup(batchPresetsByID)); err != nil {
 			return false, err
 		}
 
 		nextSeqs := s.games.Seqs
 		nextSeqs.Game++
 		gid = nextSeqs.Game
-		g := cloneGame(imp.Game)
-		g.ID = gid
-		g.DisplayName = strings.TrimSpace(imp.Game.DisplayName)
-		if imp.Game.CreatedAt.IsZero() {
-			g.CreatedAt = now
-		} else {
-			g.CreatedAt = normTime(imp.Game.CreatedAt)
-		}
-		if imp.Game.UpdatedAt.IsZero() {
-			g.UpdatedAt = g.CreatedAt
-		} else {
-			g.UpdatedAt = normTime(imp.Game.UpdatedAt)
-		}
 
-		msgIDMap := make(map[ident.MessageID]ident.MessageID, len(imp.Messages))
 		newMsgIDs := make([]ident.MessageID, len(imp.Messages))
-		for i, m := range imp.Messages {
+		for i := range imp.Messages {
 			nextSeqs.Msg++
 			newMsgIDs[i] = nextSeqs.Msg
-			msgIDMap[m.SourceID] = newMsgIDs[i]
+		}
+		prep, err := importcheck.PrepareGameRecords(imp, newMsgIDs, now)
+		if err != nil {
+			return false, err
 		}
 
-		msgs := make([]story.Message, len(imp.Messages))
+		g := cloneGame(prep.Game)
+		g.ID = gid
+
+		msgs := make([]story.Message, len(prep.Messages))
 		chats := map[chatKey]story.RewriteChat{}
 		var mems []story.MemoryEntry
 		var cards []story.CardChange
 		var cuts []story.HistoryCutRecord
 
-		for i, m := range imp.Messages {
+		for i, m := range prep.Messages {
 			newMsgID := newMsgIDs[i]
-			ts := now
-			if !m.Timestamp.IsZero() {
-				ts = normTime(m.Timestamp)
-			}
 			swipes := make([]story.Swipe, len(m.Swipes))
 			for swIdx, sw := range m.Swipes {
-				ns := sw.Swipe
-				ns.State = ports.RemapSwipeState(sw.Swipe.State, msgIDMap)
-				stored := storedSwipe(swIdx, ns)
+				stored := storedSwipe(swIdx, sw.Swipe)
 				stored.Edited = sw.Edited
 				swipes[swIdx] = stored
 
@@ -207,15 +192,11 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 						drafts := make([]story.Draft, len(req.Drafts))
 						for di, d := range req.Drafts {
 							nextSeqs.Draft++
-							dt := now
-							if !d.CreatedAt.IsZero() {
-								dt = normTime(d.CreatedAt)
-							}
 							drafts[di] = story.Draft{
 								ID:        nextSeqs.Draft,
 								Text:      d.Text,
 								Used:      d.Used,
-								CreatedAt: dt,
+								CreatedAt: d.CreatedAt,
 							}
 						}
 						reqs[ri] = story.RewriteRequest{
@@ -231,8 +212,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 					}
 				}
 
-				for _, rawMem := range sw.MemoryEntries {
-					me := ports.RemapMemoryEntry(rawMem, msgIDMap)
+				for _, me := range sw.MemoryEntries {
 					nextSeqs.Mem++
 					mems = append(mems, cloneMemoryEntry(story.MemoryEntry{
 						ID:               nextSeqs.Mem,
@@ -250,42 +230,34 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 				}
 
 				for _, cc := range sw.CardChanges {
-					checked, _ := ports.RemapCardChange(cc.Change, msgIDMap).Checked(story.OriginMemoryWriter)
 					nextSeqs.Card++
-					ct := now
-					if !cc.CreatedAt.IsZero() {
-						ct = normTime(cc.CreatedAt)
-					}
 					mid := newMsgID
 					si := swIdx
+					c := cc.Change
 					cards = append(cards, cloneCardChange(story.CardChange{
 						ID:               nextSeqs.Card,
 						GameID:           gid,
 						OwningMessageID:  &mid,
 						OwningSwipeIndex: &si,
-						Origin:           checked.Origin,
-						SourceMessageID:  checked.SourceMessageID,
-						TargetKind:       checked.TargetKind,
-						TargetID:         checked.TargetID,
-						TargetName:       checked.TargetName,
-						Field:            checked.Field,
-						PartnerKind:      checked.PartnerKind,
-						PartnerID:        checked.PartnerID,
-						PartnerName:      checked.PartnerName,
-						ReplacedText:     checked.ReplacedText,
-						NewText:          checked.NewText,
+						Origin:           c.Origin,
+						SourceMessageID:  c.SourceMessageID,
+						TargetKind:       c.TargetKind,
+						TargetID:         c.TargetID,
+						TargetName:       c.TargetName,
+						Field:            c.Field,
+						PartnerKind:      c.PartnerKind,
+						PartnerID:        c.PartnerID,
+						PartnerName:      c.PartnerName,
+						ReplacedText:     c.ReplacedText,
+						NewText:          c.NewText,
 						Undone:           cc.Undone,
-						CreatedAt:        ct,
+						CreatedAt:        cc.CreatedAt,
 					}))
 				}
 
-				for _, rawCut := range sw.HistoryCuts {
-					c := ports.RemapHistoryCut(rawCut.Cut, msgIDMap)
+				for _, hc := range sw.HistoryCuts {
 					nextSeqs.HistoryCut++
-					ct := now
-					if !rawCut.CreatedAt.IsZero() {
-						ct = normTime(rawCut.CreatedAt)
-					}
+					c := hc.Cut
 					cuts = append(cuts, cloneHistoryCutRecord(story.HistoryCutRecord{
 						ID:                  nextSeqs.HistoryCut,
 						GameID:              gid,
@@ -295,7 +267,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 						LastLeftMessageID:   c.LastLeftMessageID,
 						DroppedLoreIDs:      c.DroppedLoreIDs,
 						DroppedCharacterIDs: c.DroppedCharacterIDs,
-						CreatedAt:           ct,
+						CreatedAt:           hc.CreatedAt,
 					}))
 				}
 			}
@@ -303,25 +275,20 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 				ID:               newMsgID,
 				GameID:           gid,
 				Kind:             m.Kind,
-				Timestamp:        ts,
+				Timestamp:        m.Timestamp,
 				ActiveSwipeIndex: m.ActiveSwipeIndex,
 				Swipes:           swipes,
 			}
 		}
 
 		var playerChanges []story.PlayerChange
-		if len(imp.PlayerChanges) > 0 {
-			playerChanges = make([]story.PlayerChange, 0, len(imp.PlayerChanges))
-			for _, pc := range imp.PlayerChanges {
+		if len(prep.PlayerChanges) > 0 {
+			playerChanges = make([]story.PlayerChange, 0, len(prep.PlayerChanges))
+			for _, pc := range prep.PlayerChanges {
 				nextSeqs.PlayerCard++
-				ct := now
-				if !pc.CreatedAt.IsZero() {
-					ct = normTime(pc.CreatedAt)
-				}
 				cp := clonePlayerChange(pc)
 				cp.ID = nextSeqs.PlayerCard
 				cp.GameID = gid
-				cp.CreatedAt = ct
 				playerChanges = append(playerChanges, cp)
 			}
 		}

@@ -444,3 +444,35 @@ ALTER TABLE swipes ADD COLUMN llm_message_id INTEGER;
 ALTER TABLE swipes ADD COLUMN edited INTEGER NOT NULL DEFAULT 0 CHECK (edited IN (0,1));
 ALTER TABLE rewrite_drafts ADD COLUMN llm_message_id INTEGER;
 `
+
+const cardOverlayTypedIDsSQL = `
+DROP INDEX card_changes_owner;
+DROP INDEX card_changes_game;
+ALTER TABLE card_changes RENAME TO card_changes_before;
+CREATE TABLE card_changes (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id            INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    owning_message_id  INTEGER NOT NULL,
+    owning_swipe_index INTEGER NOT NULL,
+    origin             TEXT NOT NULL CHECK (origin = 'memory_writer'),
+    source_message_id  INTEGER NOT NULL,
+    target_kind        TEXT NOT NULL CHECK (target_kind IN ('character','persona')),
+    target_id          TEXT NOT NULL,
+    target_name        TEXT NOT NULL,
+    field              TEXT NOT NULL CHECK (field IN ('role','scenario','secrets','relationship')),
+    partner_kind       TEXT NOT NULL CHECK (partner_kind IN ('','character','persona')),
+    partner_id         TEXT NOT NULL,
+    partner_name       TEXT NOT NULL,
+    replaced_text      TEXT NOT NULL,
+    new_text           TEXT NOT NULL,
+    undone             INTEGER NOT NULL DEFAULT 0 CHECK (undone IN (0,1)),
+    created_at         TEXT NOT NULL,
+    CHECK ((target_kind = 'persona' AND target_id = '') OR (target_kind = 'character' AND target_id <> '')),
+    CHECK ((field = 'relationship') = (partner_kind <> '')),
+    CHECK ((partner_kind = 'persona' AND partner_id = '') OR (partner_kind = 'character' AND partner_id <> '') OR (partner_kind = '' AND partner_id = '')),
+    CHECK (NOT (field = 'relationship' AND partner_kind = target_kind AND partner_id = target_id)),
+    FOREIGN KEY (owning_message_id, owning_swipe_index) REFERENCES swipes(message_id, idx) ON DELETE CASCADE
+);
+CREATE INDEX card_changes_owner ON card_changes(owning_message_id, owning_swipe_index);
+CREATE INDEX card_changes_game ON card_changes(game_id, created_at, id);
+`

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
@@ -22,7 +23,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func openTestStore(t *testing.T, initial settings.Settings) ports.Store {
@@ -424,7 +425,7 @@ func (s *interruptedStore) Settings(ctx context.Context) (settings.Settings, err
 func TestAPresetMadeTheDefaultWhileAConnectionIsAddedIsKept(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	inner, err := memstore.Open(ports.Options{Shipped: memstore.DefaultShipped()})
+	inner, err := memstore.Open(ports.Options{Shipped: storetest.DefaultShipped()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -547,5 +548,28 @@ func TestConnectionTestRedactsLockedDemoAPIKeyOnNonLimitErrors(t *testing.T) {
 	}
 	if safe := calls.SafeError(err); safe != "LLM API returned HTTP 500" {
 		t.Fatalf("SafeError = %q, want %q", safe, "LLM API returned HTTP 500")
+	}
+}
+
+func TestBrowserStorageModeRefusesEnablingTextCheck(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	store := openTestStore(t, defaultTestSettings())
+	svc := appsettings.New(store, nil).WithBrowserStorageMode(true)
+
+	for _, mode := range []string{"spell", "grammar", "spell_grammar"} {
+		if err := svc.SetTextCheckMode(ctx, mode); !errors.Is(err, errtext.ErrInvalidInput) {
+			t.Fatalf("SetTextCheckMode(%q) = %v, want ErrInvalidInput", mode, err)
+		}
+	}
+	if err := svc.SetTextCheckMode(ctx, "disabled"); err != nil {
+		t.Fatalf("SetTextCheckMode(disabled) = %v, want nil", err)
+	}
+	cfg, err := store.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TextCheck.Mode != settings.TextCheckDisabled {
+		t.Fatalf("TextCheck.Mode = %q, want disabled", cfg.TextCheck.Mode)
 	}
 }

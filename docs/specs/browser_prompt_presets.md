@@ -14,7 +14,9 @@ Then the panel loads with a copy named "<preset> (Copy)"
 And the copy offers only "Make Novel default"
 When the client clicks the copy's Edit button
 Then the edit dialog opens with the edit form and the mode checkboxes
-When the client ticks the Interactive Fiction checkbox, sets Response Length to "short", and submits Save
+When the client clears all mode checkboxes and submits Save
+Then the edit dialog stays open and shows "Choose at least one mode"
+When the client ticks both mode checkboxes, sets Response Length to "short", and submits Save
 Then the dialog closes and the panel loads the saved card
 When the page is reloaded
 Then the re-opened panel's copy card offers both "Make Novel default" and "Make Interactive Fiction default"

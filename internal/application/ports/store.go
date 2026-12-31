@@ -3,7 +3,6 @@ package ports
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -196,20 +195,6 @@ type Store interface {
 	ImportGame(ctx context.Context, imp GameImport) (ident.GameID, error)
 }
 
-func SanitizePurgedError(errText string, fn func(string) string) string {
-	if errText == "" {
-		return ""
-	}
-	var next string
-	if fn != nil {
-		next = fn(errText)
-	}
-	if next == "" {
-		return "LLM call failed"
-	}
-	return next
-}
-
 type GameRecords struct {
 	Game    story.Game
 	World   world.World
@@ -237,38 +222,6 @@ type WorldImport struct {
 	Characters []world.Character
 	Personas   []world.Persona
 	Images     []world.Image
-}
-
-func (imp WorldImport) Validate() error {
-	if imp.World.Key == "" {
-		return fmt.Errorf("%w: world key is empty", errtext.ErrInvalidInput)
-	}
-	seenChars := make(map[ident.CharacterID]bool, len(imp.Characters))
-	for _, ch := range imp.Characters {
-		if ch.ID == "" || ch.WorldKey != imp.World.Key {
-			return fmt.Errorf("%w: character needs the imported world key and an id", errtext.ErrInvalidInput)
-		}
-		if seenChars[ch.ID] {
-			return fmt.Errorf("%w: duplicate character %q", errtext.ErrInvalidInput, ch.ID)
-		}
-		seenChars[ch.ID] = true
-	}
-	seenPers := make(map[ident.PersonaKey]bool, len(imp.Personas))
-	for _, p := range imp.Personas {
-		if p.Key == "" || p.WorldKey != imp.World.Key {
-			return fmt.Errorf("%w: persona needs the imported world key and a key", errtext.ErrInvalidInput)
-		}
-		if seenPers[p.Key] {
-			return fmt.Errorf("%w: duplicate persona %q", errtext.ErrInvalidInput, p.Key)
-		}
-		seenPers[p.Key] = true
-	}
-	for _, img := range imp.Images {
-		if err := img.Validate(); err != nil {
-			return fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
-		}
-	}
-	return nil
 }
 
 func InitialGame(ctx context.Context, s Store) (ident.GameID, bool, error) {

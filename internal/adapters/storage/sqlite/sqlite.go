@@ -101,12 +101,15 @@ func tooNew(have, want int) error {
 	return fmt.Errorf("%w: database is at version %d, this binary knows %d", ports.ErrSchemaTooNew, have, want)
 }
 
-func checkVersion(ver, known int, def settings.Settings) error {
+func checkVersion(ver, known int, shipped ports.Shipped) error {
 	if ver > known {
 		return tooNew(ver, known)
 	}
-	if ver == 0 && !def.IsZero() {
-		if err := def.Check(); err != nil {
+	if ver == 0 && !shipped.DefaultSettings.IsZero() {
+		if err := shipped.DefaultSettings.Check(); err != nil {
+			return bad("the default Settings: %v", err)
+		}
+		if err := shipped.DefaultSettings.CheckModeDefaults(settings.PresetLookup(shipped.Presets)); err != nil {
 			return bad("the default Settings: %v", err)
 		}
 	}
@@ -180,7 +183,7 @@ func OpenSQLite(ctx context.Context, path string, opts ports.Options, extra ...O
 	known := len(Migrations())
 	ver, ok := peekUserVersion(abs)
 	if ok {
-		if err := checkVersion(ver, known, opts.Shipped.DefaultSettings); err != nil {
+		if err := checkVersion(ver, known, opts.Shipped); err != nil {
 			return nil, err
 		}
 	}
@@ -206,7 +209,7 @@ func OpenSQLite(ctx context.Context, path string, opts ports.Options, extra ...O
 	// Re-peek under the lock in case another process initialized or migrated the file.
 	ver, ok = peekUserVersion(abs)
 	if ok {
-		if err := checkVersion(ver, known, opts.Shipped.DefaultSettings); err != nil {
+		if err := checkVersion(ver, known, opts.Shipped); err != nil {
 			return fail(err)
 		}
 	} else if _, statErr := os.Stat(abs + "-wal"); statErr == nil {
@@ -215,7 +218,7 @@ func OpenSQLite(ctx context.Context, path string, opts ports.Options, extra ...O
 		if roErr != nil {
 			return fail(roErr)
 		}
-		if err := checkVersion(roVer, known, opts.Shipped.DefaultSettings); err != nil {
+		if err := checkVersion(roVer, known, opts.Shipped); err != nil {
 			return fail(err)
 		}
 		ver, ok = roVer, true
@@ -228,7 +231,7 @@ func OpenSQLite(ctx context.Context, path string, opts ports.Options, extra ...O
 		if err := w.QueryRowContext(ctx, "PRAGMA user_version").Scan(&ver); err != nil {
 			return fail(err)
 		}
-		if err := checkVersion(ver, known, opts.Shipped.DefaultSettings); err != nil {
+		if err := checkVersion(ver, known, opts.Shipped); err != nil {
 			return fail(err)
 		}
 	}

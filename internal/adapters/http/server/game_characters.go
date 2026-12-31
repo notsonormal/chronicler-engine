@@ -19,7 +19,7 @@ import (
 const cardConflictHeader = "X-Chronicler-Card-Conflict"
 
 func (s *server) gameCharacterPreview(w http.ResponseWriter, r *http.Request, gameID ident.GameID) {
-	id := strings.TrimSpace(r.PathValue("id"))
+	id := ident.CharacterID(strings.TrimSpace(r.PathValue("id")))
 	if id == "" {
 		httpkit.Fragment(w, http.StatusBadRequest, formNotOpened, "Character ID is required.")
 		return
@@ -49,7 +49,7 @@ func (s *server) gamePersonaForm(w http.ResponseWriter, r *http.Request, gameID 
 }
 
 func (s *server) gameCharacterForm(w http.ResponseWriter, r *http.Request, gameID ident.GameID) {
-	id := strings.TrimSpace(r.PathValue("id"))
+	id := ident.CharacterID(strings.TrimSpace(r.PathValue("id")))
 	if id == "" {
 		httpkit.Fragment(w, http.StatusBadRequest, formNotOpened, "Character ID is required.")
 		return
@@ -57,7 +57,7 @@ func (s *server) gameCharacterForm(w http.ResponseWriter, r *http.Request, gameI
 	s.renderGameCharacterCard(w, r, gameID, story.CardCharacter, id)
 }
 
-func (s *server) renderGameCharacterCard(w http.ResponseWriter, r *http.Request, gameID ident.GameID, kind story.CardTargetKind, targetID string) {
+func (s *server) renderGameCharacterCard(w http.ResponseWriter, r *http.Request, gameID ident.GameID, kind story.CardTargetKind, targetID ident.CharacterID) {
 	card, err := s.Reader.GameCharacterCard(r.Context(), gameID, kind, targetID)
 	if err != nil {
 		if errors.Is(err, errtext.ErrNotFound) {
@@ -103,7 +103,7 @@ func (s *server) saveGameCharacterChanges(w http.ResponseWriter, r *http.Request
 		return
 	}
 	targetKind := story.CardTargetKind(strings.TrimSpace(r.PostForm.Get("target_kind")))
-	targetID := strings.TrimSpace(r.PostForm.Get("target_id"))
+	targetID := ident.CharacterID(strings.TrimSpace(r.PostForm.Get("target_id")))
 
 	var fields []jobspec.PlayerFieldEdit
 	scalarDrafts := make(map[story.CardField]string, 5)
@@ -170,10 +170,10 @@ func (s *server) resetGameCharacterField(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	targetKind := story.CardTargetKind(strings.TrimSpace(r.PostForm.Get("target_kind")))
-	targetID := strings.TrimSpace(r.PostForm.Get("target_id"))
+	targetID := ident.CharacterID(strings.TrimSpace(r.PostForm.Get("target_id")))
 	field := story.CardField(strings.TrimSpace(r.PostForm.Get("field")))
 	partnerKind := story.CardTargetKind(strings.TrimSpace(r.PostForm.Get("partner_kind")))
-	partnerID := strings.TrimSpace(r.PostForm.Get("partner_id"))
+	partnerID := ident.CharacterID(strings.TrimSpace(r.PostForm.Get("partner_id")))
 	startingText := r.PostForm.Get("starting_text")
 	var startingWorld *string
 	if r.PostForm.Has("starting_world_text") {
@@ -215,7 +215,7 @@ func (s *server) setGameCardChangeUndone(w http.ResponseWriter, r *http.Request,
 		startingText = &st
 	}
 	targetKind := story.CardTargetKind(strings.TrimSpace(r.PostForm.Get("target_kind")))
-	targetID := strings.TrimSpace(r.PostForm.Get("target_id"))
+	targetID := ident.CharacterID(strings.TrimSpace(r.PostForm.Get("target_id")))
 
 	ref := gameRefOf(game)
 	rep := s.Engine.SetCardChangeUndone(r.Context(), ref, jobspec.CardChangeUndo{
@@ -238,7 +238,7 @@ func (s *server) writeCardConflict(
 	words httpkit.Words,
 	rep jobspec.Reply,
 	targetKind story.CardTargetKind,
-	targetID string,
+	targetID ident.CharacterID,
 	scalarDrafts map[story.CardField]string,
 	relDrafts []views.GameRelationshipDraftItem,
 ) {

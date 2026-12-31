@@ -45,6 +45,12 @@ test("duplicating, editing and saving a preset through its buttons", needsRealCl
   await expect(editForm.locator('input[name="allowed_mode_novel"]')).toBeChecked();
   await expect(editForm.locator('input[name="allowed_mode_if"]')).not.toBeChecked();
 
+  await editForm.locator('input[name="allowed_mode_novel"]').uncheck();
+  await editForm.locator('button:has-text("Save")').click();
+  await expect(page.locator("#edit-dialog")).toBeVisible();
+  await expect(editForm.locator("[data-error-slot]")).toContainText("Choose at least one mode");
+
+  await editForm.locator('input[name="allowed_mode_novel"]').check();
   await editForm.locator('input[name="allowed_mode_if"]').check();
   await editForm.locator('select[name="response_length"]').selectOption("short");
   await editForm.locator('button:has-text("Save")').click();

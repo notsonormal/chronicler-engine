@@ -18,8 +18,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/visitors"
 	"github.com/notsonormal/chronicler-engine/internal/bootstrap"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 )
 
 // [docs/specs/visitors.md] SCENARIO: 1
@@ -189,6 +191,21 @@ func TestBrowserModeFailsFastOnUnknownWorld(t *testing.T) {
 		_ = app.Close()
 		t.Fatal("expected Build to fail for unknown World in browser mode")
 	}
+
+	noDefaultDir := copyDataDir(t)
+	if err := os.RemoveAll(filepath.Join(noDefaultDir, "worlds", "death_flag")); err != nil {
+		t.Fatal(err)
+	}
+	noDefaultCfg := bootstrap.DefaultConfig()
+	noDefaultCfg.StorageMode = bootstrap.StorageBrowser
+	noDefaultCfg.DataDirs = []string{noDefaultDir}
+	noDefaultCfg.World = ""
+	if app, err := bootstrap.Build(context.Background(), noDefaultCfg); err == nil {
+		_ = app.Close()
+		t.Fatal("expected Build to fail when default World death_flag is missing in browser mode")
+	} else if !strings.Contains(err.Error(), "death_flag") {
+		t.Fatalf("missing default World error %q lacks death_flag", err)
+	}
 }
 
 func subprocessTestArgs(t *testing.T, testName string) []string {
@@ -231,11 +248,13 @@ func TestBrowserModeTextCheckWritesZeroFiles(t *testing.T) {
 		return
 	}
 
+	sig := newStepSignal()
 	cfg := bootstrap.Config{
 		Addr:        "127.0.0.1:0",
 		StorageMode: bootstrap.StorageBrowser,
 		DataDirs:    []string{os.Getenv("BROWSER_TEST_DATA_DIR")},
 		Persona:     "leon_blackwood",
+		Observer:    sig,
 	}
 	app, err := bootstrap.Build(context.Background(), cfg)
 	if err != nil {
@@ -243,37 +262,44 @@ func TestBrowserModeTextCheckWritesZeroFiles(t *testing.T) {
 	}
 	defer func() { _ = app.Close() }()
 
-	initRec := httptest.NewRecorder()
-	app.Handler.ServeHTTP(initRec, httptest.NewRequest(http.MethodGet, "/screen?parts=header", nil))
-	if initRec.Code != http.StatusOK {
-		t.Fatalf("GET /screen = %d: %s", initRec.Code, initRec.Body)
-	}
-	var visitorCookie *http.Cookie
-	for _, c := range initRec.Result().Cookies() {
-		if c.Name == visitors.VisitorCookieName {
-			visitorCookie = c
-		}
-	}
-	if visitorCookie == nil {
-		t.Fatal("missing visitor cookie")
+	srv := httptest.NewServer(app.Handler)
+	defer srv.Close()
+	client := newBrowserTestClient(t)
+
+	settingsHTML := httpGetWithClient(t, client, srv.URL+"/screen?parts=settings")
+	if strings.Contains(settingsHTML, "subtab-text-check") || strings.Contains(settingsHTML, "settings-text-check") {
+		t.Fatalf("browser mode settings exposed Text Check controls: %s", settingsHTML)
 	}
 
-	enableReq := httptest.NewRequest(http.MethodPost, "/settings/text-check", strings.NewReader(url.Values{"check_mode": {"spell"}}.Encode()))
-	enableReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	enableReq.AddCookie(visitorCookie)
-	enableRec := httptest.NewRecorder()
-	app.Handler.ServeHTTP(enableRec, enableReq)
-	if enableRec.Code != http.StatusOK {
-		t.Fatalf("POST /settings/text-check = %d: %s", enableRec.Code, enableRec.Body)
+	enableCode, enableBody := httpPostFormWithClient(t, client, srv.URL+"/settings/text-check", url.Values{"check_mode": {"spell"}})
+	if enableCode != http.StatusBadRequest || !strings.Contains(enableBody, "unavailable") {
+		t.Fatalf("POST /settings/text-check = (%d, %q), want 400 unavailable", enableCode, enableBody)
 	}
 
-	checkReq := httptest.NewRequest(http.MethodPost, "/action/check", strings.NewReader(url.Values{"command": {"look at the casle"}}.Encode()))
-	checkReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	checkReq.AddCookie(visitorCookie)
-	checkRec := httptest.NewRecorder()
-	app.Handler.ServeHTTP(checkRec, checkReq)
-	if checkRec.Code != http.StatusInternalServerError || !strings.Contains(checkRec.Body.String(), "unavailable") {
-		t.Fatalf("POST /action/check = (%d, %q), want 500 unavailable", checkRec.Code, checkRec.Body.String())
+	okCode, okBody := httpPostFormWithClient(t, client, srv.URL+"/action/check", url.Values{"command": {"look at the casle"}})
+	if okCode != http.StatusOK {
+		t.Fatalf("POST /action/check with disabled mode = (%d, %q), want 200", okCode, okBody)
+	}
+	waitHTTPIdleWithClient(t, client, srv.URL, sig)
+
+	fetched := fetchFullBrowserStorage(t, client, srv.URL)
+	decoded, err := datafiles.DecodeBrowserStorageState(fetched.state)
+	if err != nil {
+		t.Fatalf("DecodeBrowserStorageState: %v", err)
+	}
+	decoded.Settings.TextCheck.Mode = settings.TextCheckSpell
+	encEnabled, err := datafiles.EncodeBrowserStorageState(decoded)
+	if err != nil {
+		t.Fatalf("EncodeBrowserStorageState: %v", err)
+	}
+	restoreCode, restoreBody := postRestoreMultipart(t, client, srv.URL, strconv.FormatUint(fetched.manifest.Generation+1, 10), encEnabled.Data, fetched.games, fetched.images)
+	if restoreCode != http.StatusOK {
+		t.Fatalf("restore with enabled text check = (%d, %s)", restoreCode, restoreBody)
+	}
+
+	checkCode, checkBody := httpPostFormWithClient(t, client, srv.URL+"/action/check", url.Values{"command": {"look at the casle"}})
+	if checkCode != http.StatusBadRequest || !strings.Contains(checkBody, "unavailable") {
+		t.Fatalf("POST /action/check after enabled snapshot = (%d, %q), want 400 unavailable", checkCode, checkBody)
 	}
 }
 

@@ -3,13 +3,16 @@ package memstore
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 func (s *memStore) GameRecords(_ context.Context, id ident.GameID) (rec ports.GameRecords, err error) {
@@ -97,6 +100,42 @@ func (s *memStore) GameFileRecords(_ context.Context, id ident.GameID) (rec port
 	}
 	if persona.WorldKey == "" || persona.WorldKey != g.Game.WorldKey {
 		rec.FreePersona = &persona
+	}
+	rec.Images = map[string]world.Image{}
+	addRefs := func(refs []string) error {
+		for _, ref := range refs {
+			hash, ok := strings.CutPrefix(ref, world.UploadedImagePrefix)
+			if !ok || hash == "" {
+				continue
+			}
+			if _, seen := rec.Images[hash]; seen {
+				continue
+			}
+			img, ok := s.images[hash]
+			if !ok {
+				return fmt.Errorf("%w: image %q", errtext.ErrNotFound, hash)
+			}
+			rec.Images[hash] = cloneImage(img)
+		}
+		return nil
+	}
+	if err := addRefs(world.UploadedImageRefs(rec.World)); err != nil {
+		return rec, err
+	}
+	for _, ch := range rec.Characters {
+		if err := addRefs(cardRefs(ch.CardSheet)); err != nil {
+			return rec, err
+		}
+	}
+	for _, p := range rec.WorldPersonas {
+		if err := addRefs(cardRefs(p.CardSheet)); err != nil {
+			return rec, err
+		}
+	}
+	if rec.FreePersona != nil {
+		if err := addRefs(cardRefs(rec.FreePersona.CardSheet)); err != nil {
+			return rec, err
+		}
 	}
 	rec.Dock = cloneDock(g.Dock)
 	rec.Story = g.StoryCopy()

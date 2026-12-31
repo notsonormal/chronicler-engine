@@ -2,7 +2,6 @@ package games
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -10,11 +9,14 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
+	"github.com/notsonormal/chronicler-engine/internal/application/importcheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/presets"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -59,74 +61,72 @@ type GameExportResult struct {
 	Data     []byte
 }
 
-type exportSnapshot struct {
-	rec         ports.GameFileRecords
-	worldFile   catalogue.WorldFile
-	freePersona *world.Persona
-}
-
-func (s *Service) snapshotForExport(ctx context.Context, id ident.GameID) (exportSnapshot, error) {
-	rec, err := s.store.GameFileRecords(ctx, id)
-	if err != nil {
-		return exportSnapshot{}, err
+func (s *Service) bundleExportSnapshot(ctx context.Context, rec ports.GameFileRecords) (catalogue.WorldFile, *world.Persona, error) {
+	loadImage := func(_ context.Context, hash string) (world.Image, error) {
+		img, ok := rec.Images[hash]
+		if !ok {
+			return world.Image{}, fmt.Errorf("%w: image %q", errtext.ErrNotFound, hash)
+		}
+		return img, nil
 	}
-	wf, err := catalogue.BundleWorldSnapshot(ctx, s.store, s.staticImages, rec.World, rec.Characters, rec.WorldPersonas)
+	wf, err := catalogue.BundleWorldSnapshot(ctx, loadImage, s.staticImages, rec.World, rec.Characters, rec.WorldPersonas)
 	if err != nil {
-		return exportSnapshot{}, err
+		return catalogue.WorldFile{}, nil, err
 	}
 	var freePersona *world.Persona
 	if rec.FreePersona != nil {
 		fp := rec.FreePersona.Clone()
 		bundleRef := func(ref string) (string, error) {
-			return catalogue.BundleExportImageRef(ctx, s.store, s.staticImages, rec.World.Key, ref, wf.Images)
+			return catalogue.BundleExportImageRef(ctx, loadImage, s.staticImages, rec.World.Key, ref, wf.Images)
 		}
 		if err := catalogue.RewriteCardImages(&fp.CardSheet, bundleRef); err != nil {
-			return exportSnapshot{}, err
+			return catalogue.WorldFile{}, nil, err
 		}
 		freePersona = &fp
 	}
-	return exportSnapshot{
-		rec:         rec,
-		worldFile:   wf,
-		freePersona: freePersona,
-	}, nil
+	return wf, freePersona, nil
 }
 
 func (s *Service) Export(ctx context.Context, id ident.GameID) (GameExportResult, error) {
 	if s.codec == nil {
 		return GameExportResult{}, errors.New("game file codec is not configured")
 	}
-	var snap exportSnapshot
-	readSnap := func() error {
+	var rec ports.GameFileRecords
+	readRec := func() error {
 		var err error
-		snap, err = s.snapshotForExport(ctx, id)
+		rec, err = s.store.GameFileRecords(ctx, id)
 		return err
 	}
 	if s.guard != nil {
-		busy, err := s.guard.HoldGameExport(id, readSnap)
+		busy, err := s.guard.HoldGameExport(id, readRec)
 		if busy {
 			return GameExportResult{}, ErrBusy
 		}
 		if err != nil {
 			return GameExportResult{}, err
 		}
-	} else if err := readSnap(); err != nil {
+	} else if err := readRec(); err != nil {
 		return GameExportResult{}, err
 	}
 
-	presets := make([]preset.Preset, len(snap.rec.Presets))
-	for i, p := range snap.rec.Presets {
-		presets[i] = p.Clone()
+	worldFile, freePersona, err := s.bundleExportSnapshot(ctx, rec)
+	if err != nil {
+		return GameExportResult{}, err
 	}
-	messages := buildExportMessages(snap.rec)
-	playerChanges := append([]story.PlayerChange(nil), snap.rec.PlayerChanges...)
+
+	presetsOut := make([]preset.Preset, len(rec.Presets))
+	for i, p := range rec.Presets {
+		presetsOut[i] = p.Clone()
+	}
+	messages := buildExportMessages(rec)
+	playerChanges := append([]story.PlayerChange(nil), rec.PlayerChanges...)
 	raw, err := s.codec.EncodeGameFile(GameFile{
 		FormatVersion: GameFileFormatVersion,
-		World:         snap.worldFile,
-		FreePersona:   snap.freePersona,
-		Presets:       presets,
-		Game:          snap.rec.Game,
-		Dock:          snap.rec.Dock,
+		World:         worldFile,
+		FreePersona:   freePersona,
+		Presets:       presetsOut,
+		Game:          rec.Game,
+		Dock:          rec.Dock,
 		Messages:      messages,
 		PlayerChanges: playerChanges,
 	})
@@ -134,7 +134,7 @@ func (s *Service) Export(ctx context.Context, id ident.GameID) (GameExportResult
 		return GameExportResult{}, err
 	}
 	return GameExportResult{
-		Filename: exportGameFilename(snap.rec.Game),
+		Filename: exportGameFilename(rec.Game),
 		Data:     raw,
 	}, nil
 }
@@ -252,26 +252,7 @@ func (s *Service) Import(ctx context.Context, raw []byte) (ident.GameID, error) 
 	if err != nil {
 		return 0, err
 	}
-
-	var importedID ident.GameID
-	run := func() (jobspec.GameID, error) {
-		id, err := s.commitPreparedGameImport(ctx, prepared)
-		if err != nil {
-			return 0, err
-		}
-		importedID = id
-		return id, nil
-	}
-	if s.guard != nil {
-		if _, err := s.guard.HoldGameCreate(run); err != nil {
-			return 0, err
-		}
-		return importedID, nil
-	}
-	if _, err := run(); err != nil {
-		return 0, err
-	}
-	return importedID, nil
+	return s.commitPreparedGameImport(ctx, prepared)
 }
 
 type preparedGameImport struct {
@@ -328,27 +309,12 @@ func prepareGameFileImport(gf GameFile) (preparedGameImport, error) {
 	if !ok {
 		return preparedGameImport{}, invalidInput("Game display name cannot be empty")
 	}
-	if _, err := story.ParseNarratorMode(string(gf.Game.Settings.NarratorMode)); err != nil {
-		return preparedGameImport{}, invalidInput(err.Error())
-	}
-	if _, err := story.ParsePerspective(string(gf.Game.Settings.Perspective)); err != nil {
-		return preparedGameImport{}, invalidInput(err.Error())
-	}
-	if _, err := story.ParseTense(string(gf.Game.Settings.Tense)); err != nil {
-		return preparedGameImport{}, invalidInput(err.Error())
-	}
 
-	presets := make([]preset.Preset, len(gf.Presets))
+	presetsCopy := make([]preset.Preset, len(gf.Presets))
 	for i, pr := range gf.Presets {
 		cp := pr.Clone()
 		cp.IsDefault = false
-		if cp.ID == "" || strings.TrimSpace(cp.Name) == "" {
-			return preparedGameImport{}, invalidInput("Imported preset requires id and name")
-		}
-		if err := cp.Validate(); err != nil {
-			return preparedGameImport{}, invalidInput(fmt.Sprintf("Preset %q: %s", cp.ID, err.Error()))
-		}
-		presets[i] = cp
+		presetsCopy[i] = cp
 	}
 
 	gameCopy := gf.Game
@@ -361,20 +327,20 @@ func prepareGameFileImport(gf GameFile) (preparedGameImport, error) {
 	checkImp := ports.GameImport{
 		World:         worldImp,
 		FreePersona:   freePersona,
-		Presets:       presets,
+		Presets:       presetsCopy,
 		Game:          gameCopy,
 		Dock:          gf.Dock,
 		Messages:      gf.Messages,
 		PlayerChanges: gf.PlayerChanges,
 	}
-	if err := checkImp.Validate(); err != nil {
+	if err := importcheck.ValidateGameImport(checkImp); err != nil {
 		return preparedGameImport{}, err
 	}
 
 	return preparedGameImport{
 		worldImp:      worldImp,
 		freePersona:   freePersona,
-		presets:       presets,
+		presets:       presetsCopy,
 		game:          gameCopy,
 		dock:          gf.Dock,
 		messages:      gf.Messages,
@@ -503,47 +469,19 @@ func (s *Service) resolveImportWorld(
 		}
 	}
 
-	newKeyStr, err := catalogue.ChooseCopyKey(string(prep.worldImp.World.Key), catalogue.KeepBaseIfFree, func(cand string) (bool, error) {
-		return idx.worldTaken[cand] || worldReserved[cand], nil
-	})
+	worldImp, personaKeyMap, err := catalogue.ResolveWorldCopy(
+		prep.worldImp,
+		func(cand string) bool { return idx.worldTaken[cand] || worldReserved[cand] },
+		idx.worldNames,
+		func(cand string) bool { return idx.personaTaken[cand] || personaReserved[cand] },
+		plan.batchPersonaUsed,
+	)
 	if err != nil {
 		return worldImportPlan{}, err
 	}
-	w := prep.worldImp.World.Clone()
-	w.Key = ident.WorldKey(newKeyStr)
-	if w.Key != prep.worldImp.World.Key {
-		w.Name = catalogue.ChooseCopyWorldName(prep.worldImp.World.Name, idx.worldNames)
-	}
-	plan.finalWorldKey = w.Key
-
-	chars := make([]world.Character, len(prep.worldImp.Characters))
-	for i, c := range prep.worldImp.Characters {
-		cp := c.Clone()
-		cp.WorldKey = w.Key
-		chars[i] = cp
-	}
-
-	personas := make([]world.Persona, len(prep.worldImp.Personas))
-	for i, p := range prep.worldImp.Personas {
-		cp := p.Clone()
-		cp.WorldKey = w.Key
-		pk, err := catalogue.ChooseCopyKey(string(p.Key), catalogue.KeepBaseIfFree, func(cand string) (bool, error) {
-			return idx.personaTaken[cand] || personaReserved[cand] || plan.batchPersonaUsed[cand], nil
-		})
-		if err != nil {
-			return worldImportPlan{}, err
-		}
-		cp.Key = ident.PersonaKey(pk)
-		plan.batchPersonaUsed[pk] = true
-		plan.personaKeyMap[p.Key] = cp.Key
-		personas[i] = cp
-	}
-	plan.worldImp = ports.WorldImport{
-		World:      w,
-		Characters: chars,
-		Personas:   personas,
-		Images:     prep.worldImp.Images,
-	}
+	plan.finalWorldKey = worldImp.World.Key
+	plan.worldImp = worldImp
+	plan.personaKeyMap = personaKeyMap
 	return plan, nil
 }
 
@@ -578,7 +516,7 @@ func (s *Service) resolveImportFreePersona(
 	worldPlan.batchPersonaUsed[pk] = true
 	fp.Key = ident.PersonaKey(pk)
 	if fp.Key != prep.freePersona.Key || idx.freePersonaNames[strings.ToLower(strings.TrimSpace(fp.Name))] {
-		fp.Name = chooseCopyCardName(fp.Name, idx.freePersonaNames)
+		fp.Name = catalogue.ChooseCopyName(fp.Name, "Imported Persona", idx.freePersonaNames)
 	}
 	return &fp, fp.Key, nil
 }
@@ -636,7 +574,7 @@ func resolveImportPresets(
 		cp := pr.Clone()
 		cp.IsDefault = false
 		if _, exists := idx.presetByID[cp.ID]; exists || presetTaken[string(cp.ID)] {
-			newID := chooseCopyPresetID(string(cp.ID), func(cand string) bool {
+			newID := uniqueSuffixed(string(cp.ID), func(cand string) bool {
 				if _, taken := idx.presetByID[ident.PresetID(cand)]; taken || presetTaken[cand] {
 					return true
 				}
@@ -652,7 +590,9 @@ func resolveImportPresets(
 		siblings := append([]preset.Preset(nil), idx.presetsByType[cp.Type]...)
 		siblings = append(siblings, batchPresetsByType[cp.Type]...)
 		if !preset.NameAvailable(siblings, cp.Type, cp.Name, "") {
-			cp.Name = nextCopyPresetName(siblings, cp)
+			trimmed := cp
+			trimmed.Name = strings.TrimSpace(trimmed.Name)
+			cp.Name = presets.NextCopyName(siblings, trimmed)
 		}
 		batchPresetsByType[cp.Type] = append(batchPresetsByType[cp.Type], cp)
 		presetsToInsert = append(presetsToInsert, cp)
@@ -690,9 +630,13 @@ func (s *Service) commitPreparedGameImport(ctx context.Context, prep preparedGam
 		game.WorldKey = worldPlan.finalWorldKey
 		game.PersonaKey = finalPersonaKey
 		game.Settings.Presets = remapPresetBundle(game.Settings.Presets, presetIDMap)
-		game.Name = chooseUniqueGameName(game.Name, idx.gameNamesTaken)
+		baseName := strings.TrimSpace(game.Name)
+		if baseName == "" {
+			baseName = "imported_game"
+		}
+		game.Name = uniqueSuffixed(baseName, func(cand string) bool { return idx.gameNamesTaken[cand] })
 
-		msgs := remapCardChangePersonaIDsInMsgs(prep.messages, prep.game.PersonaKey, finalPersonaKey)
+		msgs := remapCardChangePersonaIDsInMsgs(prep.messages)
 
 		imp := ports.GameImport{
 			ReuseWorld:    worldPlan.reuseWorld,
@@ -704,9 +648,31 @@ func (s *Service) commitPreparedGameImport(ctx context.Context, prep preparedGam
 			Messages:      msgs,
 			PlayerChanges: prep.playerChanges,
 		}
-		gid, err := s.store.ImportGame(ctx, imp)
+
+		var gid ident.GameID
+		commit := func() (jobspec.GameID, error) {
+			id, err := s.store.ImportGame(ctx, imp)
+			if err != nil {
+				return 0, err
+			}
+			gid = id
+			return id, nil
+		}
+		if s.guard != nil {
+			_, err = s.guard.HoldGameCreate(commit)
+		} else {
+			_, err = commit()
+		}
 		if err == nil {
 			return gid, nil
+		}
+		if worldPlan.reuseWorld && errors.Is(err, errtext.ErrNotFound) {
+			var rerr *ports.ReadError
+			if errors.As(err, &rerr) && rerr.Record == failure.RecordWorld {
+				delete(idx.worldByKey, worldPlan.finalWorldKey)
+				delete(idx.worldTaken, string(worldPlan.finalWorldKey))
+				continue
+			}
 		}
 		var col *ports.ImportCollisionError
 		if !errors.As(err, &col) {
@@ -755,17 +721,14 @@ func remapPresetBundle(b settings.ModePresetBundle, m map[ident.PresetID]ident.P
 	return b
 }
 
-func remapCardChangePersonaIDsInMsgs(msgs []ports.ImportedMessage, oldKey, newKey ident.PersonaKey) []ports.ImportedMessage {
-	if oldKey == newKey {
-		return msgs
-	}
+func remapCardChangePersonaIDsInMsgs(msgs []ports.ImportedMessage) []ports.ImportedMessage {
 	out := make([]ports.ImportedMessage, len(msgs))
 	for i, m := range msgs {
 		cpM := m
 		cpSwipes := make([]ports.ImportedSwipe, len(m.Swipes))
 		for j, sw := range m.Swipes {
 			cpSw := sw
-			cpSw.CardChanges = remapCardChangePersonaIDs(sw.CardChanges, oldKey, newKey)
+			cpSw.CardChanges = remapCardChangePersonaIDs(sw.CardChanges)
 			cpSwipes[j] = cpSw
 		}
 		cpM.Swipes = cpSwipes
@@ -774,18 +737,18 @@ func remapCardChangePersonaIDsInMsgs(msgs []ports.ImportedMessage, oldKey, newKe
 	return out
 }
 
-func remapCardChangePersonaIDs(changes []ports.ImportedCardChange, oldKey, newKey ident.PersonaKey) []ports.ImportedCardChange {
-	if oldKey == newKey || len(changes) == 0 {
+func remapCardChangePersonaIDs(changes []ports.ImportedCardChange) []ports.ImportedCardChange {
+	if len(changes) == 0 {
 		return changes
 	}
 	out := make([]ports.ImportedCardChange, len(changes))
 	for i, cc := range changes {
 		cp := cc
-		if cp.Change.TargetKind == story.CardPersona && cp.Change.TargetID == string(oldKey) {
-			cp.Change.TargetID = string(newKey)
+		if cp.Change.TargetKind == story.CardPersona && cp.Change.TargetID != "" {
+			cp.Change.TargetID = ""
 		}
-		if cp.Change.PartnerKind == story.CardPersona && cp.Change.PartnerID == string(oldKey) {
-			cp.Change.PartnerID = string(newKey)
+		if cp.Change.PartnerKind == story.CardPersona && cp.Change.PartnerID != "" {
+			cp.Change.PartnerID = ""
 		}
 		out[i] = cp
 	}
@@ -798,15 +761,15 @@ func (s *Service) worldsEqual(
 	ePersonas []world.Persona,
 	imp ports.WorldImport,
 ) (bool, error) {
-	nw, err := s.normalizeWorldForCompare(ew)
+	nw, err := s.normalizeWorldImages(ew)
 	if err != nil {
 		return false, err
 	}
-	niw, err := s.normalizeWorldForCompare(imp.World)
+	niw, err := s.normalizeWorldImages(imp.World)
 	if err != nil {
 		return false, err
 	}
-	if !canonicalEqual(nw, niw) {
+	if !semanticEqual(nw, niw) {
 		return false, nil
 	}
 	if len(eChars) != len(imp.Characters) || len(ePersonas) != len(imp.Personas) {
@@ -820,7 +783,7 @@ func (s *Service) worldsEqual(
 	if err != nil {
 		return false, err
 	}
-	if !canonicalEqual(nc1, nc2) {
+	if !semanticEqual(nc1, nc2) {
 		return false, nil
 	}
 	np1, err := s.normalizePersonasForCompare(ePersonas)
@@ -831,19 +794,19 @@ func (s *Service) worldsEqual(
 	if err != nil {
 		return false, err
 	}
-	return canonicalEqual(np1, np2), nil
+	return semanticEqual(np1, np2), nil
 }
 
 func (s *Service) personasEqual(a, b world.Persona) (bool, error) {
-	na, err := s.normalizeCardForCompare(a.CardSheet)
+	na, err := s.normalizeCardImages(a.CardSheet)
 	if err != nil {
 		return false, err
 	}
-	nb, err := s.normalizeCardForCompare(b.CardSheet)
+	nb, err := s.normalizeCardImages(b.CardSheet)
 	if err != nil {
 		return false, err
 	}
-	return canonicalEqual(na, nb), nil
+	return semanticEqual(na, nb), nil
 }
 
 func presetsEqual(a, b preset.Preset) bool {
@@ -853,68 +816,107 @@ func presetsEqual(a, b preset.Preset) bool {
 	ca.IsDefault, cb.IsDefault = false, false
 	ca.Name = strings.TrimSpace(ca.Name)
 	cb.Name = strings.TrimSpace(cb.Name)
-	return canonicalEqual(ca, cb)
+	return semanticEqual(ca, cb)
 }
 
-func canonicalEqual(a, b any) bool {
-	ba, errA := json.Marshal(a)
-	bb, errB := json.Marshal(b)
-	if errA != nil || errB != nil {
-		return reflect.DeepEqual(a, b)
+var timeType = reflect.TypeFor[time.Time]()
+
+// semanticEqual treats nil and empty slices/maps as equal so stored records and decoded files
+// match without allocating non-nil empty containers.
+func semanticEqual(a, b any) bool {
+	return semanticValueEqual(reflect.ValueOf(a), reflect.ValueOf(b))
+}
+
+func semanticValueEqual(va, vb reflect.Value) bool {
+	if !va.IsValid() || !vb.IsValid() {
+		return va.IsValid() == vb.IsValid()
 	}
-	return string(ba) == string(bb)
+	if va.Type() != vb.Type() {
+		return false
+	}
+	kind := va.Kind()
+	if kind == reflect.Bool {
+		return va.Bool() == vb.Bool()
+	}
+	if kind >= reflect.Int && kind <= reflect.Int64 {
+		return va.Int() == vb.Int()
+	}
+	if kind >= reflect.Uint && kind <= reflect.Uintptr {
+		return va.Uint() == vb.Uint()
+	}
+	if kind == reflect.Float32 || kind == reflect.Float64 {
+		return va.Float() == vb.Float()
+	}
+	if kind == reflect.Complex64 || kind == reflect.Complex128 {
+		return va.Complex() == vb.Complex()
+	}
+	if kind == reflect.String {
+		return va.String() == vb.String()
+	}
+	if kind == reflect.Slice {
+		if va.Len() != vb.Len() {
+			return false
+		}
+		for i := range va.Len() {
+			if !semanticValueEqual(va.Index(i), vb.Index(i)) {
+				return false
+			}
+		}
+		return true
+	}
+	if kind == reflect.Map {
+		if va.Len() != vb.Len() {
+			return false
+		}
+		for _, k := range va.MapKeys() {
+			if !semanticValueEqual(va.MapIndex(k), vb.MapIndex(k)) {
+				return false
+			}
+		}
+		return true
+	}
+	if kind == reflect.Pointer || kind == reflect.Interface {
+		if va.IsNil() || vb.IsNil() {
+			return va.IsNil() && vb.IsNil()
+		}
+		return semanticValueEqual(va.Elem(), vb.Elem())
+	}
+	if kind == reflect.Struct {
+		if va.Type() == timeType && va.CanInterface() && vb.CanInterface() {
+			ta, okA := va.Interface().(time.Time)
+			tb, okB := vb.Interface().(time.Time)
+			return okA && okB && ta.Equal(tb)
+		}
+		for i := range va.NumField() {
+			if !semanticValueEqual(va.Field(i), vb.Field(i)) {
+				return false
+			}
+		}
+		return true
+	}
+	if kind == reflect.Array {
+		for i := range va.Len() {
+			if !semanticValueEqual(va.Index(i), vb.Index(i)) {
+				return false
+			}
+		}
+		return true
+	}
+	if kind == reflect.Chan || kind == reflect.UnsafePointer {
+		return va.Pointer() == vb.Pointer()
+	}
+	if kind == reflect.Func {
+		return va.IsNil() && vb.IsNil()
+	}
+	if va.CanInterface() && vb.CanInterface() {
+		return reflect.DeepEqual(va.Interface(), vb.Interface())
+	}
+	return false
 }
 
-func (s *Service) normalizeWorldForCompare(w world.World) (world.World, error) {
+func (s *Service) normalizeWorldImages(w world.World) (world.World, error) {
 	cp := w.Clone()
 	cp.Characters = nil
-	if cp.Scenarios == nil {
-		cp.Scenarios = []world.Scenario{}
-	}
-	if cp.Map.Regions == nil {
-		cp.Map.Regions = []world.Region{}
-	}
-	if cp.Triggers == nil {
-		cp.Triggers = []world.Trigger{}
-	}
-	for i := range cp.Triggers {
-		if cp.Triggers[i].Loads.Characters == nil {
-			cp.Triggers[i].Loads.Characters = []ident.CharacterID{}
-		}
-		if cp.Triggers[i].Loads.Lore == nil {
-			cp.Triggers[i].Loads.Lore = []ident.LoreKey{}
-		}
-	}
-	if cp.Lorebook.CharacterModes == nil {
-		cp.Lorebook.CharacterModes = []world.CharacterLoadRule{}
-	}
-	for i := range cp.Lorebook.CharacterModes {
-		if cp.Lorebook.CharacterModes[i].Keys == nil {
-			cp.Lorebook.CharacterModes[i].Keys = []string{}
-		}
-	}
-	if cp.Lorebook.Entries == nil {
-		cp.Lorebook.Entries = []world.LoreEntry{}
-	}
-	for i := range cp.Lorebook.Entries {
-		if cp.Lorebook.Entries[i].Keys == nil {
-			cp.Lorebook.Entries[i].Keys = []string{}
-		}
-	}
-	if cp.Objectives == nil {
-		cp.Objectives = []world.Objective{}
-	}
-	for i := range cp.Objectives {
-		if cp.Objectives[i].Needs == nil {
-			cp.Objectives[i].Needs = []ident.ObjectiveKey{}
-		}
-		if cp.Objectives[i].Material == nil {
-			cp.Objectives[i].Material = []ident.LoreKey{}
-		}
-		if cp.Objectives[i].Shows == nil {
-			cp.Objectives[i].Shows = []ident.RoomID{}
-		}
-	}
 	normRef := func(ref string) (string, error) {
 		return catalogue.NormalizeStaticRefForCompare(s.staticImages, ref)
 	}
@@ -926,20 +928,8 @@ func (s *Service) normalizeWorldForCompare(w world.World) (world.World, error) {
 		return world.World{}, err
 	}
 	for ri := range cp.Map.Regions {
-		if cp.Map.Regions[ri].Rooms == nil {
-			cp.Map.Regions[ri].Rooms = []world.Room{}
-		}
-		if cp.Map.Regions[ri].TravelDirections == nil {
-			cp.Map.Regions[ri].TravelDirections = map[ident.RegionID]string{}
-		}
 		for rmi := range cp.Map.Regions[ri].Rooms {
 			rm := &cp.Map.Regions[ri].Rooms[rmi]
-			if rm.Items == nil {
-				rm.Items = []string{}
-			}
-			if rm.Exits == nil {
-				rm.Exits = map[string]ident.RoomID{}
-			}
 			if rm.ImagePath, err = normRef(rm.ImagePath); err != nil {
 				return world.World{}, err
 			}
@@ -948,15 +938,6 @@ func (s *Service) normalizeWorldForCompare(w world.World) (world.World, error) {
 	for si := range cp.Scenarios {
 		if cp.Scenarios[si].Text, err = world.RewriteMarkdownImages(cp.Scenarios[si].Text, normRef); err != nil {
 			return world.World{}, err
-		}
-		if cp.Scenarios[si].Characters == nil {
-			cp.Scenarios[si].Characters = []ident.CharacterID{}
-		}
-		if cp.Scenarios[si].FiredTriggers == nil {
-			cp.Scenarios[si].FiredTriggers = []ident.TriggerKey{}
-		}
-		if cp.Scenarios[si].Objectives == nil {
-			cp.Scenarios[si].Objectives = []ident.ObjectiveKey{}
 		}
 	}
 	return cp, nil
@@ -978,7 +959,7 @@ func normalizeCardSlice[T any](in []T, norm func(T) (T, error), keyOf func(T) st
 func (s *Service) normalizeCharsForCompare(in []world.Character) ([]world.Character, error) {
 	return normalizeCardSlice(in, func(c world.Character) (world.Character, error) {
 		cp := c.Clone()
-		sheet, err := s.normalizeCardForCompare(cp.CardSheet)
+		sheet, err := s.normalizeCardImages(cp.CardSheet)
 		if err != nil {
 			return world.Character{}, err
 		}
@@ -990,7 +971,7 @@ func (s *Service) normalizeCharsForCompare(in []world.Character) ([]world.Charac
 func (s *Service) normalizePersonasForCompare(in []world.Persona) ([]world.Persona, error) {
 	return normalizeCardSlice(in, func(p world.Persona) (world.Persona, error) {
 		cp := p.Clone()
-		sheet, err := s.normalizeCardForCompare(cp.CardSheet)
+		sheet, err := s.normalizeCardImages(cp.CardSheet)
 		if err != nil {
 			return world.Persona{}, err
 		}
@@ -999,14 +980,8 @@ func (s *Service) normalizePersonasForCompare(in []world.Persona) ([]world.Perso
 	}, func(p world.Persona) string { return string(p.Key) })
 }
 
-func (s *Service) normalizeCardForCompare(cs world.CardSheet) (world.CardSheet, error) {
+func (s *Service) normalizeCardImages(cs world.CardSheet) (world.CardSheet, error) {
 	cp := cs.Clone()
-	if cp.Inventory == nil {
-		cp.Inventory = []string{}
-	}
-	if cp.Relationships == nil {
-		cp.Relationships = []world.Relationship{}
-	}
 	normRef := func(ref string) (string, error) {
 		return catalogue.NormalizeStaticRefForCompare(s.staticImages, ref)
 	}
@@ -1016,59 +991,13 @@ func (s *Service) normalizeCardForCompare(cs world.CardSheet) (world.CardSheet, 
 	return cp, nil
 }
 
-func chooseCopyCardName(base string, existingNames map[string]bool) string {
-	trimmed := strings.TrimSpace(base)
-	if trimmed == "" {
-		trimmed = "Imported Persona"
-	}
-	cand := trimmed + " (Copy)"
-	if !existingNames[strings.ToLower(cand)] {
-		return cand
-	}
-	for n := 2; ; n++ {
-		cand = trimmed + " (Copy " + strconv.Itoa(n) + ")"
-		if !existingNames[strings.ToLower(cand)] {
-			return cand
-		}
-	}
-}
-
-func chooseCopyPresetID(base string, isTaken func(string) bool) string {
+func uniqueSuffixed(base string, isTaken func(string) bool) string {
 	if !isTaken(base) {
 		return base
 	}
 	for n := 2; ; n++ {
 		cand := base + "_" + strconv.Itoa(n)
 		if !isTaken(cand) {
-			return cand
-		}
-	}
-}
-
-func nextCopyPresetName(siblings []preset.Preset, src preset.Preset) string {
-	base := strings.TrimSpace(src.Name) + " (Copy)"
-	if preset.NameAvailable(siblings, src.Type, base, "") {
-		return base
-	}
-	for n := 2; ; n++ {
-		cand := fmt.Sprintf("%s (Copy %d)", strings.TrimSpace(src.Name), n)
-		if preset.NameAvailable(siblings, src.Type, cand, "") {
-			return cand
-		}
-	}
-}
-
-func chooseUniqueGameName(base string, taken map[string]bool) string {
-	trimmed := strings.TrimSpace(base)
-	if trimmed == "" {
-		trimmed = "imported_game"
-	}
-	if !taken[trimmed] {
-		return trimmed
-	}
-	for n := 2; ; n++ {
-		cand := trimmed + "_" + strconv.Itoa(n)
-		if !taken[cand] {
 			return cand
 		}
 	}
