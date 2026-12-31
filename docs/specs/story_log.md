@@ -173,18 +173,18 @@ Then the response is 200 with an empty body
 And the client GET /screen?parts=story-log shows the new text on that Message
 ```
 
-#### Scenario 15: The story log sends its requests through htmx and renders the controls of an edit
+#### Scenario 15: Each control of the story log declares its own request, and the log renders the controls of an edit
 
 ```gherkin
 Given a Game whose story ends on an Impersonate Input that offers Retrigger
 When the client GET /screen?parts=story-log
 Then each .log-entry renders .edit-actions with a .save-btn, a .cancel-btn and one error slot
 And each .save-btn sends the edit of its Message with the text of #edit-textarea
-And the last .log-entry renders .delete-btn, .retrigger-btn and the Retry control as htmx requests
+And the last .log-entry renders .delete-btn, .retrigger-btn and the Retry control, each with its POST request in its markup
 And .delete-btn asks the player to confirm before it sends
 And .delete-btn, .retrigger-btn and the Retry control name the last Message in the field message
 When the last Message has two Swipes
-Then the Previous swipe control and the Next swipe control are htmx requests that name the switch
+Then the Previous swipe control and the Next swipe control each declare a POST request that names the switch
 And no button of the log calls a script that sends a request
 ```
 

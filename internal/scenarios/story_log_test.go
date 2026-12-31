@@ -369,7 +369,7 @@ func TestEveryIconOnlyControlInStoryLogHasAccessibleName(t *testing.T) {
 }
 
 // [docs/specs/story_log.md] SCENARIO: 15
-func TestStoryLogSendsRequestsThroughHtmxAndRendersEditControls(t *testing.T) {
+func TestStoryLogControlsDeclareTheirRequestsAndRenderEditControls(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	a.Model.Queue("narration", mock.Reply{Text: "First."})

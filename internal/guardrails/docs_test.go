@@ -41,6 +41,7 @@ func TestDocRules(t *testing.T) {
 		"links that are not checked":    {root, "[x](https://a.example/b.md) [y](#top) [z](gone.png) [w](docs/<topic>.md)", nil},
 		"a link from the folder":        {spec, "[x](../reference/a.md)", nil},
 		"a dead path":                   {root, "Run `python3 scripts/gone.py --x` now.", []string{"`scripts/gone.py` does not exist"}},
+		"a dead asset":                  {root, "In `assets/gone.js`.", []string{"`assets/gone.js` does not exist"}},
 		"a dead folder":                 {spec, "In `./internal/gone/`.", []string{"`internal/gone/` does not exist"}},
 		"paths that exist":              {root, "`scripts/gate.py`, `tests/browser/`, `internal/domain/rules.Apply`, `./scripts/gate.py`.", nil},
 		"symbols of a package":          {root, "`internal/adapters/http/server.Server.Routes`, `internal/guardrails.Repo.Markdown`, `internal/domain/rules.apply`.", nil},
@@ -114,11 +115,17 @@ func TestDocRouteRule(t *testing.T) {
 		"```gherkin\nWhen POST /stop\n```": "POST /stop",
 		"POST /history/{id}/more.":         "POST /history/{id}/more",
 		"GET /images/a/b":                  "GET /images/a/b",
+		"- the list (/screen/gone) stays":  "/screen/gone",
 	} {
 		got := check(text)
 		if len(got) != 1 || !strings.HasSuffix(got[0], "no route "+want) {
 			t.Errorf("%q: want %q, got %v", text, want, got)
 		}
+	}
+	listed := "POST /swipe/new, /rewrite/gone, /history/:id/gone and /autoplay"
+	routes = []string{"POST /swipe/new", "POST /rewrite", "POST /history/{id}", "POST /autoplay"}
+	if got := check(listed); len(got) != 2 {
+		t.Errorf("%q: want the two gone routes, got %v", listed, got)
 	}
 }
 

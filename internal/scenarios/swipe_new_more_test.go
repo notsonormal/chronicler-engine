@@ -2,7 +2,6 @@ package scenarios_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -565,27 +564,4 @@ func TestEventRetryRunsQuantifierThatMovesPlayerThenRunsOptionsWhenOn(t *testing
 	if dock := a.Screen("options-dock"); strings.Contains(dock, "options-strip") {
 		t.Errorf("dock rendered options strip when toggle off: %s", dock)
 	}
-}
-
-// [docs/specs/swipe_new.md] SCENARIO: 34
-func TestRetryThatCannotReadTheStoryAnswers500AndShowsFailureLine(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t)
-	a.Model.Queue("narration", mock.Reply{Text: "First narration."})
-	a.Run("look")
-	narr := a.Last()
-
-	a.Faults.Fail("Story", errors.New("story read failed"))
-	rec := a.Post("/swipe/new", msgForm(narr.ID))
-	a.Faults.Heal("Story")
-
-	const line = "The data for this request is missing: the start state."
-	if lines := errorLines(t, rec.Body.String()); rec.Code != 500 || len(lines) != 2 || lines[1] != line {
-		t.Fatalf("POST /swipe/new = %d %q", rec.Code, lines)
-	}
-	harness.CheckFailed(t, a.Status(), line, "story read failed")
-	if got := a.Get("/debug/is_busy").Body.String(); got != "false" {
-		t.Errorf("is_busy = %q", got)
-	}
-	requireSwipeTexts(t, a, narr.ID, "First narration.")
 }

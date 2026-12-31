@@ -618,31 +618,13 @@ func TestAutoplayStoryWritesRefusedWhileRunHoldsGameBetweenJobs(t *testing.T) {
 	before := a.Rows()
 	callsBefore := len(a.Model.Requests())
 
-	for _, tc := range []struct {
-		name string
-		path string
-		form url.Values
-	}{
-		{"action", "/action", url.Values{"command": {"look"}}},
-		{"swipe/new", "/swipe/new", url.Values{"message": {autoplayMsgIDStr(last.ID)}}},
-		{"switch swipe", "/message/" + autoplayMsgIDStr(last.ID) + "/swipe/" + strconv.Itoa(otherSwipe), url.Values{}},
-		{"edit", "/history/" + autoplayMsgIDStr(last.ID), url.Values{"text": {"Edited text"}}},
-		{"delete", "/history/delete", url.Values{"message": {autoplayMsgIDStr(last.ID)}}},
-		{"text check", "/action/check", url.Values{"command": {"look"}}},
-		{"retrigger", "/retrigger", url.Values{"message": {autoplayMsgIDStr(last.ID)}}},
-		{"room", "/message/" + autoplayMsgIDStr(last.ID) + "/room", url.Values{"room_id": {"hall"}}},
-		{"rewrite", "/rewrite", url.Values{"message": {autoplayMsgIDStr(last.ID)}, "request": {"shorter"}}},
-		{"new draft", "/rewrite/new-draft", url.Values{"message": {autoplayMsgIDStr(last.ID)}}},
-		{"show draft", "/rewrite/show", url.Values{"message": {autoplayMsgIDStr(last.ID)}, "draft": {"999"}}},
-		{"use draft", "/rewrite/use", url.Values{"message": {autoplayMsgIDStr(last.ID)}, "draft": {"999"}}},
-		{"remove request", "/rewrite/remove", url.Values{"message": {autoplayMsgIDStr(last.ID)}, "request": {"999"}}},
-		{"save card", "/game/characters/save", url.Values{}},
-		{"reset card", "/game/characters/reset", url.Values{}},
-		{"card change", "/game/characters/card-change", url.Values{}},
-	} {
+	writes := append(storyWrites(last.ID, otherSwipe),
+		storyWrite{"/action", url.Values{"command": {"look"}}},
+		storyWrite{"/action/check", url.Values{"command": {"look"}}})
+	for _, tc := range writes {
 		rec := a.Post(tc.path, tc.form)
-		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "Still thinking...") {
-			t.Errorf("%s while paused = %d %q, want 409 Still thinking...", tc.name, rec.Code, rec.Body.String())
+		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), stillThinking) {
+			t.Errorf("%s while paused = %d %q, want 409 %s", tc.path, rec.Code, rec.Body.String(), stillThinking)
 		}
 	}
 

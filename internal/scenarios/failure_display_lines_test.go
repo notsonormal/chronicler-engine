@@ -1,8 +1,10 @@
 package scenarios_test
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -149,7 +151,8 @@ func TestAnEmptyAnswerKeepsItsOwnLineAndSavesNoText(t *testing.T) {
 // [docs/specs/failure_display.md] SCENARIO: 9
 func TestAContradictionAfterTheTextKeepsTheTextAndNamesItsOwnLine(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t)
+	var log bytes.Buffer
+	a := harness.New(t, harness.WithLog(slog.New(slog.NewTextHandler(&log, nil))))
 	a.SaveState(func(s *story.SwipeState) {
 		s.CharactersPresent = append(s.CharactersPresent, "ghost")
 	})
@@ -164,6 +167,10 @@ func TestAContradictionAfterTheTextKeepsTheTextAndNamesItsOwnLine(t *testing.T) 
 	rows := a.Rows()
 	if got := rows[len(rows)-1]; got.Text != "You look around the roof." || a.Inputs() != 1 {
 		t.Errorf("the story log: %+v", rows)
+	}
+	// The raw text of a contradiction can hold story text.
+	if out := log.String(); !strings.Contains(out, "failure=Contradiction") || strings.Contains(out, "ghost") {
+		t.Errorf("the log of the failed write: %s", out)
 	}
 }
 

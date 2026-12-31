@@ -16,7 +16,7 @@ import (
 
 var (
 	scenarioHeading = regexp.MustCompile(`^#{1,6}\s+Scenario\s+(\d+):`)
-	scenarioMention = regexp.MustCompile(`(?i)Scenarios?\s+\d+`)
+	scenarioMention = regexp.MustCompile(`(?i)\bscenarios?\s+\d+\b`)
 	tagComment      = regexp.MustCompile(`^\s*//\s*\[([^\]]+)\]\s*SCENARIO:\s*(\d+)\s*$`)
 	goTest          = regexp.MustCompile(`^func\s+(Test\w*)\(`)
 	tsTest          = regexp.MustCompile(`^\s*test\(`)

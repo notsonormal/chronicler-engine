@@ -84,9 +84,7 @@ And Context carries the busy notice stating that a Job is running
 #### Scenario 8: Missing Room, preset, or Connection shows the same failure line as a real call
 
 ```gherkin
-Given a Game whose current Room is missing from the World's map
-Or whose System preset is missing from the library
-Or whose Narrator Connection is missing from settings
+Given a Game that lacks one of these: its current Room in the World's map, its System preset in the library, or its Narrator Connection in the settings
 When the client reads Context
 Then Context returns the same clamped failure line that a real Narration call fails with
 ```

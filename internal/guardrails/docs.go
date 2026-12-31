@@ -10,17 +10,16 @@ import (
 )
 
 var (
-	inlineLink       = regexp.MustCompile(`\]\(\s*<?([^)\s]+)`)
-	linkDefinition   = regexp.MustCompile(`^\s*\[[^\]]+\]:\s*(\S+)`)
-	referencesTitle  = regexp.MustCompile(`^##\s+Document References\s*$`)
-	docPath          = regexp.MustCompile(`^[\w./-]+\.md(#[\w-]*)?$`)
-	sectionOfDoc     = regexp.MustCompile(`\.md\b.*§`)
-	repoPath         = regexp.MustCompile(`(?:^|[^\w/.-])(?:\./)?((?:internal|cmd|scripts|docs|data|models|tests)/[A-Za-z0-9_][A-Za-z0-9_./-]*)`)
-	knownFile        = regexp.MustCompile(`\.(?:go|mod|sum|py|sh|js|mjs|ts|json|toml|yaml|yml|html|css|md|txt|tla|cfg|png|jpg|webp|svg|zip|sqlite)$`)
-	lineCitation     = regexp.MustCompile("`[^`\\s]*\\.(?:go|py|js|mjs|ts|html|css|toml|json):[0-9][0-9,:-]*`")
-	scenarioCitation = regexp.MustCompile(`(?i)\bscenarios?\s+\d+\b`)
-	headingLine      = regexp.MustCompile(`^#{1,6}\s+(.*?)\s*$`)
-	whyHeading       = regexp.MustCompile(`^Why\b`)
+	inlineLink      = regexp.MustCompile(`\]\(\s*<?([^)\s]+)`)
+	linkDefinition  = regexp.MustCompile(`^\s*\[[^\]]+\]:\s*(\S+)`)
+	referencesTitle = regexp.MustCompile(`^##\s+Document References\s*$`)
+	docPath         = regexp.MustCompile(`^[\w./-]+\.md(#[\w-]*)?$`)
+	sectionOfDoc    = regexp.MustCompile(`\.md\b.*§`)
+	repoPath        = regexp.MustCompile(`(?:^|[^\w/.-])(?:\./)?((?:internal|cmd|scripts|docs|data|models|tests|assets)/[A-Za-z0-9_][A-Za-z0-9_./-]*)`)
+	knownFile       = regexp.MustCompile(`\.(?:go|mod|sum|py|sh|js|mjs|ts|json|toml|yaml|yml|html|css|md|txt|tla|cfg|png|jpg|webp|svg|zip|sqlite)$`)
+	lineCitation    = regexp.MustCompile("`[^`\\s]*\\.(?:go|py|js|mjs|ts|html|css|toml|json):[0-9][0-9,:-]*`")
+	headingLine     = regexp.MustCompile(`^#{1,6}\s+(.*?)\s*$`)
+	whyHeading      = regexp.MustCompile(`^Why\b`)
 )
 
 // CheckDocs holds the rules of the markdown files. files maps each path from the root to its
@@ -92,7 +91,7 @@ func CheckDocs(files map[string]string, exists func(string) bool) []string {
 				}
 			}
 			if standing {
-				for _, cited := range scenarioCitation.FindAllString(line.text, -1) {
+				for _, cited := range scenarioMention.FindAllString(line.text, -1) {
 					problem("%q cites a scenario number, which goes stale: state the behaviour", cited)
 				}
 			}
@@ -162,8 +161,8 @@ func deadPaths(span, dir string, exists func(string) bool) []string {
 
 var (
 	verbRoute = regexp.MustCompile("\\b(GET|HEAD|POST|PUT|PATCH|DELETE)\\s+[`\"']?(/[^\\s`\"'|]*)")
-	// A path with no verb is a route claim only where it starts a code span or a line.
-	bareRoute = regexp.MustCompile("(?:^\\s*(?:[-*]\\s+)?|`)(/[^\\s`\"'|]*)")
+	// A path with no verb is a route claim where it starts a line or a word.
+	bareRoute = regexp.MustCompile("(?:^|[\\s(`])(/[^\\s`\"'|]*)")
 )
 
 type docRoute struct {

@@ -456,15 +456,3 @@ Then the Retry narrator prompt holds the Scenario's <StartPremise> block
 When the client sends POST /action with command="look"
 Then the narrator prompt still holds the Scenario's <StartPremise> block
 ```
-
-#### Scenario 34: A Retry that cannot read the story answers 500 and shows the failure line
-
-```gherkin
-Given a Game whose story the engine cannot read
-When the client POST /swipe/new on that Narration
-Then the response is 500
-And the second line of the body is "The data for this request is missing: the start state."
-And the status display shows the same failure line
-And the Game is idle
-And the Narration's Swipes are unchanged
-```

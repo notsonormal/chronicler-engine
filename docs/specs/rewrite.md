@@ -8,7 +8,7 @@ Endpoints:
 - `POST /rewrite/remove`, with the form fields `message` and `request`: the id of a Request in the Rewrite chat of the active Swipe of that Message
 - `GET /screen?parts=rewrite-panel&rewrite_message=<id>`
 - `GET /changes`
-- The routes that change the last Message or the Game while a chat exists: `POST /action`, `POST /swipe/new`, `POST /message/:id/swipe/:index`, `POST /history/:id`, `POST /history/delete`, `POST /reset`, `POST /games/:id/switch`, `POST /games/:id/delete` and `POST /status/reset-busy`
+- `POST /action`, `POST /swipe/new`, `POST /message/:id/swipe/:index`, `POST /history/:id`, `POST /history/delete`, `POST /reset`, `POST /games/:id/switch`, `POST /games/:id/delete` and `POST /status/reset-busy` (with a chat on the last Message)
 
 ## Scenarios
 

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
@@ -24,27 +25,22 @@ func assertBusyLine(t *testing.T, label string, rec *httptest.ResponseRecorder, 
 	}
 }
 
-// [docs/specs/screen.md] SCENARIO: 38
-func TestAJobThatFreedSendStillRefusesStoryWritesAndTakesAnAction(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t, harness.WithSeed(alwaysOnSeed))
-	gate, started := make(chan struct{}), make(chan struct{})
-	a.Model.Queue("options", mock.Reply{Text: setA, Gate: gate, Started: started})
-	a.Act("look")
-	<-started
-	last := a.Last().ID
+type storyWrite struct {
+	path string
+	form url.Values
+}
+
+// storyWrites are the requests, other than an Action and a run, that write the story or a card.
+// last is the Message that they name and swipe is the Swipe that the switch asks for.
+func storyWrites(last ident.MessageID, swipe int) []storyWrite {
 	message := msgForm(last)
 	draft := url.Values{"message": {fmt.Sprint(last)}, "draft": {"999"}}
-
-	for _, tc := range []struct {
-		uri  string
-		form url.Values
-	}{
+	return []storyWrite{
 		{"/swipe/new", message},
 		{"/retrigger", message},
 		{fmt.Sprintf("/history/%d", last), url.Values{"text": {"edited"}}},
 		{"/history/delete", message},
-		{fmt.Sprintf("/message/%d/swipe/0", last), nil},
+		{fmt.Sprintf("/message/%d/swipe/%d", last, swipe), nil},
 		{fmt.Sprintf("/message/%d/room", last), url.Values{"room_id": {"hall"}}},
 		{"/rewrite", url.Values{"message": {fmt.Sprint(last)}, "request": {"shorter"}}},
 		{"/rewrite/new-draft", message},
@@ -54,11 +50,23 @@ func TestAJobThatFreedSendStillRefusesStoryWritesAndTakesAnAction(t *testing.T) 
 		{"/game/characters/save", nil},
 		{"/game/characters/reset", nil},
 		{"/game/characters/card-change", nil},
-		{"/autoplay", url.Values{"cycles": {"1"}}},
-	} {
-		rec := a.Post(tc.uri, tc.form)
+	}
+}
+
+// [docs/specs/screen.md] SCENARIO: 38
+func TestAJobThatFreedSendStillRefusesStoryWritesAndTakesAnAction(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.WithSeed(alwaysOnSeed))
+	gate, started := make(chan struct{}), make(chan struct{})
+	a.Model.Queue("options", mock.Reply{Text: setA, Gate: gate, Started: started})
+	a.Act("look")
+	<-started
+	last := a.Last().ID
+	writes := append(storyWrites(last, 0), storyWrite{"/autoplay", url.Values{"cycles": {"1"}}})
+	for _, tc := range writes {
+		rec := a.Post(tc.path, tc.form)
 		if lines := errorLines(t, rec.Body.String()); rec.Code != http.StatusConflict || len(lines) != 2 || lines[1] != stillThinking {
-			t.Errorf("POST %s after Send frees = %d %q, want 409", tc.uri, rec.Code, lines)
+			t.Errorf("POST %s after Send frees = %d %q, want 409", tc.path, rec.Code, lines)
 		}
 	}
 

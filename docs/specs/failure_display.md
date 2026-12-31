@@ -209,15 +209,23 @@ Examples:
 #### Scenario 15: A start state that cannot be read fails the request with the missing-data line
 
 ```gherkin
-Given a Game whose start state cannot be read
-When the client POST /action with command="look"
+Given a Game whose last Narration records an event, and whose start state cannot be read
+When the client sends the request of one row of the Examples table below
 Then the response is 500
-And the response carries the missing-data line that names the start state
+And the second line of the body is the missing-data line that names the start state
 And the response does not carry the raw storage error
+And no model is called
+And the Game is idle
 When the client GET /screen?parts=status-display
 Then the status response carries the same line
 And the raw storage error is reachable only inside the response's disclosure
-And the story log is unchanged
+And the story log and its Swipes are unchanged
+
+Examples:
+| Request |
+| POST /action with command="look" |
+| POST /swipe/new on the last Narration |
+| POST /retrigger on the last Narration |
 ```
 
 #### Scenario 16: A missing preset of the Narrator or of a hook shows the missing-data line that names the preset
@@ -483,8 +491,7 @@ And the Narrator role row stays Healthy with no failure banner raised
 Given any request that writes, or any kind of Job
 And one store call that it makes, or one model call after all its tries, fails
 When the request is answered and its Job has ended
-Then the answer or the screen gives the cause of the failure
-Or the log names it, when the request or the Job goes on without the part that failed:
+Then the answer or the screen gives the cause of the failure, or the log names it when the request or the Job goes on without one of these parts:
   | a call record, or the deletion of old LLM messages |
   | a Story memory write, or an Objective check |
   | the names that the text check ignores, or its settings |

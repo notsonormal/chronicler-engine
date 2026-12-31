@@ -711,7 +711,7 @@ When a client requests GET /fragment/connections/{id}/edit
 Then the response is 200 and contains an "API key stored" indicator
 And the conn_api_key input value is empty
 And the response body does not contain the sentinel API key
-When the client requests every route in server.Routes
+When the client requests every route of the router
 Then zero responses contain the sentinel API key
 ```
 

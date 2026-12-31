@@ -11,7 +11,7 @@ var (
 	scenarioTitle   = regexp.MustCompile(`^#### Scenario \d+: \S`)
 	scenariosTitle  = regexp.MustCompile(`^## Scenarios\s*$`)
 	subsectionTitle = regexp.MustCompile(`^### \S`)
-	endpointBullet  = regexp.MustCompile("^\\s*- .*`(GET|HEAD|POST|PUT|PATCH|DELETE)( /[^`]*)?`")
+	endpointBullet  = regexp.MustCompile("^\\s*- (`(GET|HEAD|POST|PUT|PATCH|DELETE) /[^`]*`|(every|each) `?(GET|HEAD|POST|PUT|PATCH|DELETE)\\b)")
 	seeAlsoLine     = regexp.MustCompile("^See also: (\\[[^\\]]*\\]\\(\\.\\./reference/[\\w-]+\\.md(#[\\w-]+)?\\)|`docs/reference/[\\w-]+\\.md`)\\.?$")
 	tableRow        = regexp.MustCompile(`^\s*\|.*\|\s*$`)
 )
@@ -30,6 +30,8 @@ var bannedSpecTokens = []struct {
 	{regexp.MustCompile(`\bSwipeStates?\b`), "say \"Swipe state\""},
 	{regexp.MustCompile(`\bGameSettings\b`), "say \"Game settings\""},
 	{regexp.MustCompile(`(?i)\btransactions?\b`), "say what the client sees: what is saved together"},
+	// A Go name of a package, such as calls.SentParts.
+	{regexp.MustCompile(`\b[a-z][a-z0-9]*\.[A-Z][A-Za-z0-9]*\b`), "say what the client sees, not the Go name"},
 }
 
 type specPart int

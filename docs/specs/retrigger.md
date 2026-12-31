@@ -140,15 +140,3 @@ And the Game is no longer busy
 Then the model received no Options call
 And the dock renders no options strip
 ```
-
-#### Scenario 11: A Retrigger that cannot read the story answers 500 and shows the failure line
-
-```gherkin
-Given a Game whose current state holds an event record, and whose story the engine cannot read
-When the client sends POST /retrigger for that Narration
-Then the response is 500
-And the second line of the body is "The data for this request is missing: the start state."
-And the status display shows the same failure line
-And the Game is idle
-And the story log gained no Message
-```

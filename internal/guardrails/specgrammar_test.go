@@ -73,6 +73,8 @@ func TestSpecGrammarRules(t *testing.T) {
 		"a preamble":                   {"# Feature Spec: A\n\nHow it works.\n", "a.md:3: prose not allowed: How it works."},
 		"prose before a list":          {"# Feature Spec: A\n\nReads:\n- `x`\n", "a.md:3: prose not allowed"},
 		"one endpoint in a sentence":   {"# Feature Spec: A\n\nEndpoint: `POST /action`, with a field\n", "prose not allowed"},
+		"a bullet that names a route":  {"# Feature Spec: A\n\nEndpoints:\n- The routes: `POST /action`\n", "a.md:4: prose not allowed"},
+		"a bullet with a verb alone":   {"# Feature Spec: A\n\nEndpoints:\n- `GET` routes of a dialog\n", "a.md:4: prose not allowed"},
 		"a bullet of prose":            {"# Feature Spec: A\n\nEndpoints:\n- A run ends for `x` reasons\n", "a.md:4: prose not allowed"},
 		"a bullet after a refused one": {"# Feature Spec: A\n\nEndpoints:\n- prose\n- `GET /a`\n", "a.md:5: prose not allowed"},
 		"prose after the list":         {"# Feature Spec: A\n\nEndpoints:\n- `GET /a`\nmore of it\n", "a.md:5: prose not allowed"},
@@ -122,7 +124,7 @@ func TestSpecsNameNothingInsideTheEngine(t *testing.T) {
 	text := func(step string) string {
 		return "# Feature Spec: A\n\n## Scenarios\n\n#### Scenario 1: x\n\n```gherkin\n" + step + "\n```\n"
 	}
-	for _, word := range []string{"SQLite", "memstore", "updated_at", "error_text", "tabGame", "SwipeState", "GameSettings", "transaction", "Transactions"} {
+	for _, word := range []string{"SQLite", "memstore", "updated_at", "error_text", "tabGame", "SwipeState", "GameSettings", "transaction", "Transactions", "calls.SentParts", "server.Routes"} {
 		if got := guardrails.CheckSpecGrammar("a.md", text("Then "+word)); len(got) != 1 {
 			t.Errorf("%s: %v", word, got)
 		}
@@ -132,6 +134,7 @@ func TestSpecsNameNothingInsideTheEngine(t *testing.T) {
 		"Given a server config with storage_mode \"sqlite\" and db/chronicler.sqlite",
 		"Then saveGameSettings, data-updated and errorText are other words",
 		"Given localStorage throws and htmx sends the request",
+		"Then a file.png, models.dev, v1.2 and e.g. a Room are no Go names",
 	} {
 		if got := guardrails.CheckSpecGrammar("a.md", text(step)); len(got) != 0 {
 			t.Errorf("%s: %v", step, got)
