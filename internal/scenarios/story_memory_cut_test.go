@@ -583,11 +583,11 @@ func TestStoryMemoryOpeningNarrationStripsImagesInWriterAndOpeningBlock(t *testi
 // [docs/specs/story_memory.md] SCENARIO: 18
 func TestStoryMemoryIsWrittenForTheCutThatTheCurrentObjectiveMoves(t *testing.T) {
 	t.Parallel()
-	kinds := func(padding int, direction string) []string {
+	kinds := func(padding int, direction string, memory ...mock.Reply) []string {
 		a := newStoryMemoryApp(t, memShape{window: 8192, padding: padding}, harness.WithSeed(func(s *ports.Shipped) {
 			s.Worlds[0].Objectives = []world.Objective{{Key: "long", Direction: direction}}
 		}))
-		a.Model.Queue("memory", sceneReply(memFirstEntry), sceneReply(memSecondEntry))
+		a.Model.Queue("memory", memory...)
 		return kindsOf(callsOfAction(a, "I wait."))
 	}
 	long := strings.Repeat("road ", 2000)
@@ -603,7 +603,8 @@ func TestStoryMemoryIsWrittenForTheCutThatTheCurrentObjectiveMoves(t *testing.T)
 		if got := kinds(c.padding, "Go."); slices.Contains(got, "memory") {
 			t.Errorf("%s: calls with a short direction = %v", c.name, got)
 		}
-		if got := kinds(c.padding, long); !slices.Equal(got, c.want) {
+		replies := []mock.Reply{sceneReply(memFirstEntry), sceneReply(memSecondEntry)}[:strings.Count(strings.Join(c.want, " "), "memory")]
+		if got := kinds(c.padding, long, replies...); !slices.Equal(got, c.want) {
 			t.Errorf("%s: calls with a long direction = %v, want %v", c.name, got, c.want)
 		}
 	}

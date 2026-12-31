@@ -108,13 +108,14 @@ The Job frees Send after step 5, when it has saved a Narration (R24). Steps 6 an
 
 ### 2.2 Failures inside a Narration Job
 
-**R8. A failure before the text save stores nothing and gives the Action back.** The narrator call fails, answers empty, finds a Room that does not exist, the storage cannot save the text, a read of the start state or the World fails, or the engine panics: the Job stores no Message. The Game is idle and shows the failure line of that failure (R35, R37). The Action goes back to the Action box (R28). [actions 19, 20; failure_display 8, 10, 11, 14, 19; swipe_new 18, 19, 20; browser_dashboard 54, 58]
+**R8. A failure before the text save stores nothing and gives the Action back.** The narrator call fails, answers empty, finds a Room that does not exist, the storage cannot save the text, a read of a record fails, or the engine panics: the Job stores no Message. The Game is idle and shows the failure line of that failure (R35, R37). The Action goes back to the Action box (R28). [actions 19, 20; failure_display 8, 10, 11, 14, 19; swipe_new 18, 19, 20; browser_dashboard 54, 58]
 
 **R9. A failure after the text save keeps the text.** A state update that contradicts the World, a write of the player's place or of the Characters that the storage refuses, or a read of a record that fails after the text save, ends the Job with its failure line. A storage failure when the Job writes the player's place or the Characters has the contradiction line, not the save-failed line. The Input and the Narration stay. The Action is not given back: it is saved. A read that fails before a Job is accepted (the Game record with its settings, the persona, the story, the start state) answers 500 with the missing-data line naming that record, writes nothing of the request and starts no Job; the Game stays idle and shows the line. A read that fails inside a Step ends the accepted Job with the line naming the record that Step read, and keeps what earlier Steps saved. The table below lists the reads inside a Step. The Job reads the settings of its Game once, at its accept (R26). A later read of the Game record finds the World and chooses no preset.
 
 | Read that fails | Record named in the missing-data line | Messages kept |
 |---|---|---|
 | the World, at the first step | the world | none of the Job |
+| a record for the narrator prompt, before the narrator call | the game, the persona, the settings, the story, the start state, the world or the preset | none of the Job |
 | the start state, after the narrator call | the start state | none of the Job |
 | the World, after the narrator call | the world | the Narration, and the Input when the Action typed one |
 | the story, after the narrator call | the story | the Input and the Narration |
@@ -156,8 +157,8 @@ The Job frees Send after step 5, when it has saved a Narration (R24). Steps 6 an
 - A Narration saved with the toggle off: the dock is empty and the Options failure is gone. [options 10, 12, 13]
 - An Impersonate Input leaves the set unchanged. [options 11]
 - A Job that fails before it saves a Narration keeps the set and the Options failure. [options 14]
-- An Options Step that fails, an Options answer with no readable option, or an Options Agent that is missing, after a Narration with the toggle on: the set is empty and the dock shows the Options failure in place of the strip, with the words of R18 for the two cases. The status display stays Ready. [options 15, 16, 33]
-- An `/options` Job that fails keeps the previous set and shows the Options failure in its place. [options 6]
+- An Options Step that fails, an Options answer with no readable option, an Options Agent that is missing, or a set that the storage refuses to save, after a Narration with the toggle on: the set is empty and the dock shows the Options failure in place of the strip, with the words of R18 for the two cases. The status display stays Ready. [options 15, 16, 33, 34]
+- An `/options` Job that fails keeps the previous set and shows the Options failure in its place. A set that cannot be saved is such a failure. [options 6, 34]
 - A swipe switch empties the dock and clears the Options failure. [swipe_switch 2, 5]
 - A delete of the last Message empties the dock and clears the Options failure. [(new scenario: story_log 27)]
 - A Retry of the opening Narration, a Retry of an event Narration, a Retrigger and the use of a Draft each save a Narration, so each empties the dock first and then runs the Options Step when the toggle is on. [(new scenario: swipe_new 31, 32; retrigger 10; rewrite 45)]
@@ -336,7 +337,7 @@ These six events clear the line, and no other event does. The use of a Draft on 
 | The call runs past the Call timeout (§5a) | "The language model took too long to answer." | none | yes |
 | The event Narration fails | "The event narration failed." | the Narration stays | no |
 | The engine panics | "The engine failed with an internal error." (it does not name the Action) | what was saved before stays | when before the text save |
-| A record cannot be read | "The data for this request is missing: `<record>`." The line names the record that the failed read used: at the accept (500, no Job) the game, the persona, the story or the start state; inside a Step (the Job ends with the line) the settings, the story, the start state, the saved state, the world, or the preset | as saved (R9) | when before the text save |
+| A record cannot be read | "The data for this request is missing: `<record>`." The line names the record that the failed read used: at the accept (500, no Job) the game, the persona, the story or the start state; inside a Step (the Job ends with the line) the game, the persona, the settings, the story, the start state, the saved state, the world, or the preset | as saved (R9) | when before the text save |
 | The model call fails (unnamed) | the line for an unnamed failure | none | yes |
 | The model's answer is empty | the empty-answer line | none | yes |
 | The answer is not readable | the unreadable-answer line | none | yes |

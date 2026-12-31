@@ -136,6 +136,9 @@ func TestMainRetryCompletesWhenQuantifierReturnsNoMovement(t *testing.T) {
 	a.Run("walk around")
 	retryLast(t, a)
 	requireIdle(t, a)
+	if last := storedMessage(t, a, a.Last().ID); len(last.Swipes) != 2 || last.Swipes[last.ActiveSwipeIndex].Text != "Second." {
+		t.Errorf("the Message after the Retry = %+v, want 2 Swipes with the new one active", last)
+	}
 }
 
 // [docs/specs/swipe_new.md] SCENARIO: 7

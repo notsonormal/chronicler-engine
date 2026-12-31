@@ -36,10 +36,17 @@ func TestOptionsCommandDispatchesAndRefusesBlankGuide(t *testing.T) {
 		t.Fatal("the Game is held")
 	}
 	a.Model.Queue("options", mock.Reply{Text: "<Option>Wait</Option>"})
+	before := len(a.Rows())
 	if rec = a.Post("/action", harness.Command("/options")); rec.Code != 200 {
 		t.Fatalf("/options = %d %s", rec.Code, rec.Body)
 	}
 	a.Done()
+	if after := len(a.Rows()); after != before {
+		t.Errorf("/options added %d Messages to the story", after-before)
+	}
+	if dock := a.Screen("options-dock"); !strings.Contains(dock, "Wait") {
+		t.Errorf("the dock does not offer the option: %s", dock)
+	}
 }
 
 func TestImpersonateStatusDisplayShowsImpersonateLabel(t *testing.T) {

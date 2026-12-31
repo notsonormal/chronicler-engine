@@ -112,11 +112,11 @@ func (s *server) deleteFreePersona(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) deletePersona(w http.ResponseWriter, r *http.Request, worldKey ident.WorldKey, key ident.PersonaKey) {
-	var name string
-	if p, err := s.Personas.Get(r.Context(), key); err == nil && p.WorldKey == worldKey {
-		name = p.Name
-	}
 	if err := s.Personas.Delete(r.Context(), worldKey, key); err != nil {
+		var name string
+		if p, err := s.Personas.Get(r.Context(), key); err == nil && p.WorldKey == worldKey {
+			name = p.Name
+		}
 		s.writeSettingsError(w, r.Method, deletePersonaWords, name, err, true)
 		return
 	}

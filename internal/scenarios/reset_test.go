@@ -89,7 +89,7 @@ func TestResetWhileJobRunsLeavesNewGameWithOpeningNarrationOnly(t *testing.T) {
 	h.closeRelease()
 	r.obs.waitOne(jobspec.ActLateAnswer)
 
-	newID, ok := r.games.Initial(context.Background())
+	newID, ok, _ := r.games.Initial(context.Background())
 	if !ok || newID == r.game {
 		t.Fatalf("active after reset = (%d, %v), old = %d", newID, ok, r.game)
 	}
@@ -233,7 +233,7 @@ func TestResetWhileQuantifierOrOptionsCallHeldLeavesNewGameUntouched(t *testing.
 		h.closeRelease()
 		r.obs.waitOne(jobspec.ActLateAnswer)
 
-		newID, ok := r.games.Initial(context.Background())
+		newID, ok, _ := r.games.Initial(context.Background())
 		if !ok || newID == r.game {
 			t.Fatalf("active after reset = (%d, %v)", newID, ok)
 		}

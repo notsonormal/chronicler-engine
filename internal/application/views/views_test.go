@@ -83,17 +83,17 @@ func TestHeaderNamesTheGameOrWhyItCannot(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	ctx := context.Background()
-	if got := f.reader.Header(ctx, nil, false).Line; got != "No active game" {
+	if got, err := f.reader.Header(ctx, nil, false); got.Line != "No active game" || err != nil {
 		t.Error(got)
 	}
-	if got := f.reader.Header(ctx, nil, true).Line; got != "Game not found" {
+	if got, err := f.reader.Header(ctx, nil, true); got.Line != "Game not found" || err != nil {
 		t.Error(got)
 	}
-	if got := f.reader.Header(ctx, &f.game, false).Line; got != "The Tower — 17 May 2026 (1)" {
+	if got, err := f.reader.Header(ctx, &f.game, false); got.Line != "The Tower — 17 May 2026 (1)" || err != nil {
 		t.Error(got)
 	}
 	missing := ident.GameID(99)
-	if got := f.reader.Header(ctx, &missing, false).Line; got != "Unknown" {
+	if got, err := f.reader.Header(ctx, &missing, false); got.Line != "Unknown" || err == nil {
 		t.Error(got)
 	}
 }

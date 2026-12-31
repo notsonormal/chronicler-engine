@@ -3,6 +3,7 @@ package scenarios_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/url"
 	"strings"
 	"testing"
@@ -49,6 +50,7 @@ func TestAReadThatFailsInAJobShowsTheMissingDataLineWithTheNameOfItsRecord(t *te
 		{"the Swipe state of the start, after the Narration call", "narration", "Story", 0, "the start state", 1, 0},
 		{"the Swipe state of the saved text, after the analysis call", "quantifier", "TxStory", 0, "the saved state", 2, 1},
 		{"the World, at the first step", "", "World", 0, "the world", 1, 0},
+		{"the Story memory entries, before the Narration call", "", "MemoryEntries", 0, "the story", 1, 0},
 	}
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {
@@ -125,7 +127,7 @@ func TestAMissingPresetOfTheNarratorOrOfAHookShowsTheMissingDataLineThatNamesIt(
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			a := harness.New(t, tc.opt)
-			a.Model.Queue("narration", mock.Reply{Text: "You look around."})
+			a.Model.Queue("narration", mock.Reply{Text: "You look around.", MayStay: tc.narrations == 1})
 			a.Run("look")
 			d := harness.ReadDisclosure(a.Status())
 			if d.Line != "The data for this request is missing: the preset preset_that_is_gone." {
@@ -164,7 +166,8 @@ func TestAFailedStateUpdateShowsTheContradictionLineAndKeepsTheText(t *testing.T
 // [docs/specs/failure_display.md] SCENARIO: 18
 func TestAFailureLineThatCannotBeSavedLeavesTheGameIdleWithNoFailureLine(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := harness.New(t)
+		var log strings.Builder
+		a := harness.New(t, harness.WithLog(slog.New(slog.NewTextHandler(&log, nil))))
 		rate := httpFailure(429, "slow down")
 		release := a.Held("look", rate)
 		a.Model.Queue("narration", rate, rate, rate)
@@ -177,6 +180,9 @@ func TestAFailureLineThatCannotBeSavedLeavesTheGameIdleWithNoFailureLine(t *test
 		}
 		if a.Inputs() != 0 || a.Narrations() != 1 {
 			t.Errorf("the story log: %+v", a.Rows())
+		}
+		if !strings.Contains(log.String(), "the failure line is refused") {
+			t.Errorf("the log does not say why the failure line is missing: %s", log.String())
 		}
 	})
 }

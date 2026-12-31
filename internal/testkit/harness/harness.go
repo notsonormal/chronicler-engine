@@ -94,6 +94,7 @@ type App struct {
 	Store      ports.Store
 	Faults     *Faults
 	Game       ident.GameID
+	Commits    atomic.Int64
 	// DataDirs[0] is pre-seeded with images/a.png at /data/images/a.png.
 	DataDirs      []string
 	Env           map[string]string
@@ -206,6 +207,7 @@ func New(t *testing.T, opts ...Option) *App {
 	store, err := memstore.Open(ports.Options{
 		Shipped: shipped,
 		OnCommit: func() {
+			a.Commits.Add(1)
 			if l := a.currentLedger.Load(); l != nil {
 				l.BumpData()
 			}
@@ -241,6 +243,9 @@ func New(t *testing.T, opts ...Option) *App {
 	a.wire()
 	t.Cleanup(func() {
 		a.Engine.Close()
+		if unused := a.Model.Unused(); len(unused) != 0 && !t.Failed() {
+			t.Errorf("no model call took the queued reply of %v; set MayStay on a reply that no call needs to take", unused)
+		}
 		// The testing package can keep this function, and so the app, until the whole package ends.
 		a = nil
 	})
@@ -347,7 +352,7 @@ func (a *App) Act(text string) {
 }
 
 func (a *App) Done() {
-	ctx := context.Background()
+	ctx := polling()
 	for {
 		ch, _ := a.obs.snapshot()
 		if !a.Engine.Status(ctx, a.Game).Busy {

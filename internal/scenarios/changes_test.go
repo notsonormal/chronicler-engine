@@ -113,7 +113,7 @@ func TestAJobOfAGameThatIsNotActiveStillRaisesTheRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if active, _ := a.Games.Initial(context.Background()); active != second {
+	if active, _, _ := a.Games.Initial(context.Background()); active != second {
 		t.Fatal("the second Game is not active")
 	}
 	created := revisionOf(t, a)

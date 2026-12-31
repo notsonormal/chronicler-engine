@@ -235,7 +235,8 @@ func TestTurningStopStoringPromptsOffResumesStoringPrompts(t *testing.T) {
 		t.Fatal("expected narration call")
 	}
 	last := narrators[len(narrators)-1]
-	if !strings.Contains(string(last.RawRequest), "resume-action") || last.ParsedText != "RESUMED-NARRATION-TEXT" {
+	if !strings.Contains(string(last.RawRequest), "resume-action") || last.ParsedText != "RESUMED-NARRATION-TEXT" ||
+		!strings.Contains(string(last.RawResponse), "RESUMED-NARRATION-TEXT") {
 		t.Fatalf("resumed call did not store prompt/reply: %+v", last)
 	}
 	detail := getHTML(t, a, fmt.Sprintf("/fragment/llm-messages/%d", last.ID))

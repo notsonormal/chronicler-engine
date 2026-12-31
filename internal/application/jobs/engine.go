@@ -311,7 +311,11 @@ func (e *Engine) called(j *job, role jobspec.Role, log jobspec.CallLog, err erro
 		rec.Error = err.Error()
 	}
 	id, rerr := e.store.RecordCall(e.root, rec)
-	if rerr != nil || id <= 0 {
+	if rerr != nil {
+		e.log.Warn("the call could not be recorded", "game", j.g.id.String(), "job", j.id, "role", string(role), "error", rerr)
+		return nil
+	}
+	if id <= 0 {
 		return nil
 	}
 	return &id

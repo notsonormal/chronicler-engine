@@ -305,7 +305,7 @@ func TestAFailedCutOrUnreadableQuantifierStillCompletesTheActionWithThePriorChar
 			t.Parallel()
 			a := harness.New(t)
 			a.Model.Queue("narration", mock.Reply{Text: "You look around."})
-			a.Model.Queue("quantifier", reply, reply, reply)
+			a.Model.Queue("quantifier", reply, reply)
 			a.Run("look")
 			requireIdle(t, a)
 			rows := requireKinds(t, a, story.MessageOpeningNarration, story.MessageTypedInput, story.MessageNarration)
