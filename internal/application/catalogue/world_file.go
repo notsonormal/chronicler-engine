@@ -218,7 +218,7 @@ func (s *Worlds) Import(ctx context.Context, raw []byte) (world.World, error) {
 	if err != nil {
 		return world.World{}, err
 	}
-	prepared, _, err := PrepareWorldImport(wf)
+	prepared, _, err := PrepareWorldImport(ctx, wf, "World file")
 	if err != nil {
 		return world.World{}, err
 	}
@@ -288,7 +288,7 @@ func (s *Worlds) Import(ctx context.Context, raw []byte) (world.World, error) {
 	}
 }
 
-func PrepareWorldImport(wf WorldFile) (ports.WorldImport, map[string]world.Image, error) {
+func PrepareWorldImport(ctx context.Context, wf WorldFile, fileLabel string) (ports.WorldImport, *ImageImportResolver, error) {
 	if wf.FormatVersion != WorldFileFormatVersion {
 		return ports.WorldImport{}, nil, invalid(fmt.Sprintf("Unsupported World file format version %d (this engine supports version %d)", wf.FormatVersion, WorldFileFormatVersion))
 	}
@@ -315,14 +315,10 @@ func PrepareWorldImport(wf WorldFile) (ports.WorldImport, map[string]world.Image
 		}
 	}
 
-	decodedImages, err := DecodeZipImages(wf.Images)
-	if err != nil {
-		return ports.WorldImport{}, nil, err
-	}
+	resolver := NewImageImportResolver(ctx, wf.Images, fileLabel)
+	resolveRef := resolver.Resolve
 
-	usedByHash := map[string]world.Image{}
-	resolveRef := ImageRefResolver(decodedImages, usedByHash, "World file")
-
+	var err error
 	if w.DefaultRoomImage, err = resolveRef(w.DefaultRoomImage); err != nil {
 		return ports.WorldImport{}, nil, err
 	}
@@ -369,49 +365,65 @@ func PrepareWorldImport(wf WorldFile) (ports.WorldImport, map[string]world.Image
 		World:      w,
 		Characters: chars,
 		Personas:   personas,
-		Images:     SortedUsedImages(usedByHash),
-	}, decodedImages, nil
+		Images:     resolver.Used(),
+	}, resolver, nil
 }
 
-func DecodeZipImages(rawImages map[string][]byte) (map[string]world.Image, error) {
-	decodedImages := make(map[string]world.Image, len(rawImages))
-	zipPaths := make([]string, 0, len(rawImages))
-	for zp := range rawImages {
-		zipPaths = append(zipPaths, zp)
+// Cleans and hashes an image only when a record references it; unreferenced zip images never enter the image check.
+type ImageImportResolver struct {
+	ctx       context.Context
+	rawImages map[string][]byte
+	decoded   map[string]world.Image
+	used      map[string]world.Image
+	fileLabel string
+}
+
+func NewImageImportResolver(ctx context.Context, rawImages map[string][]byte, fileLabel string) *ImageImportResolver {
+	return &ImageImportResolver{
+		ctx:       ctx,
+		rawImages: rawImages,
+		decoded:   make(map[string]world.Image),
+		used:      make(map[string]world.Image),
+		fileLabel: fileLabel,
 	}
-	sort.Strings(zipPaths)
-	for _, zp := range zipPaths {
-		img, err := checkPortraitBytes(rawImages[zp], zp)
+}
+
+func (r *ImageImportResolver) Resolve(ref string) (string, error) {
+	if ref == "" {
+		return "", nil
+	}
+	if hasUnsafePathChars(ref) {
+		return "", invalid(fmt.Sprintf("Unsafe image path %q in %s", ref, r.fileLabel))
+	}
+	if strings.HasPrefix(ref, "http://") || strings.HasPrefix(ref, "https://") {
+		return ref, nil
+	}
+	zipPath, ok := resolveZipImagePath(ref)
+	if !ok {
+		return "", invalid(fmt.Sprintf("Unsupported image path %q in %s", ref, r.fileLabel))
+	}
+	img, exists := r.decoded[zipPath]
+	if !exists {
+		raw, found := r.rawImages[zipPath]
+		if !found {
+			return "", invalid(fmt.Sprintf("The %s is missing image %q", r.fileLabel, zipPath))
+		}
+		if err := r.ctx.Err(); err != nil {
+			return "", err
+		}
+		checked, err := IntakeImage(raw, fmt.Sprintf("image %q", zipPath))
 		if err != nil {
-			return nil, err
+			return "", err
 		}
-		decodedImages[zp] = img
+		img = checked
+		r.decoded[zipPath] = img
 	}
-	return decodedImages, nil
+	r.used[img.Hash] = img
+	return PathFor(img.Hash), nil
 }
 
-func ImageRefResolver(decodedImages, usedByHash map[string]world.Image, fileLabel string) func(string) (string, error) {
-	return func(ref string) (string, error) {
-		if ref == "" {
-			return "", nil
-		}
-		if hasUnsafePathChars(ref) {
-			return "", invalid(fmt.Sprintf("Unsafe image path %q in %s", ref, fileLabel))
-		}
-		if strings.HasPrefix(ref, "http://") || strings.HasPrefix(ref, "https://") {
-			return ref, nil
-		}
-		zipPath, ok := resolveZipImagePath(ref)
-		if !ok {
-			return "", invalid(fmt.Sprintf("Unsupported image path %q in %s", ref, fileLabel))
-		}
-		img, exists := decodedImages[zipPath]
-		if !exists {
-			return "", invalid(fmt.Sprintf("The %s is missing image %q", fileLabel, zipPath))
-		}
-		usedByHash[img.Hash] = img
-		return PathFor(img.Hash), nil
-	}
+func (r *ImageImportResolver) Used() []world.Image {
+	return SortedUsedImages(r.used)
 }
 
 func SortedUsedImages(usedByHash map[string]world.Image) []world.Image {
@@ -531,7 +543,7 @@ func NormalizeStaticRefForCompare(staticImages StaticImageReader, ref string) (s
 	if err != nil || !found {
 		return ref, err
 	}
-	if img, checkErr := checkPortraitBytes(data, ref); checkErr == nil {
+	if img, checkErr := IntakeImage(data, ref); checkErr == nil {
 		return PathFor(img.Hash), nil
 	}
 	return ref, nil

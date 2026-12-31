@@ -1087,23 +1087,19 @@ func DecodeBrowserStorageImage(expectedHash string, raw []byte) (world.Image, er
 	}
 	mimeType := string(raw[headerLen : headerLen+mimeLen])
 	data := raw[headerLen+mimeLen:]
-	if len(data) > catalogue.MaxPortraitBytes {
-		return world.Image{}, invalidSave("browser storage image exceeds %d bytes", catalogue.MaxPortraitBytes)
+	// The bytes come from the visitor's own session; HashImage only checks their hash and type and never cleans or encodes them.
+	img, err := catalogue.HashImage(data, "browser storage image")
+	if err != nil {
+		return world.Image{}, invalidSave("invalid browser storage image: %v", err)
 	}
-	detected, ok := catalogue.DetectImageMIMEType(data)
-	if !ok || detected != mimeType {
+	if img.MIMEType != mimeType {
 		return world.Image{}, invalidSave("browser storage image content does not match mime type %q", mimeType)
 	}
-	sum := sha256.Sum256(data)
-	actualHash := hex.EncodeToString(sum[:])
-	if actualHash != expectedHash {
+	if img.Hash != expectedHash {
 		return world.Image{}, invalidSave("browser storage image hash mismatch")
 	}
-	return world.Image{
-		Hash:     actualHash,
-		MIMEType: mimeType,
-		Data:     slices.Clone(data),
-	}, nil
+	img.Data = slices.Clone(img.Data)
+	return img, nil
 }
 
 func migrateBrowserStorageState(version int, raw []byte) ([]byte, error) {

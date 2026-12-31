@@ -21,6 +21,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/visitors"
 	"github.com/notsonormal/chronicler-engine/internal/bootstrap"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
 type browserStorageManifest struct {
@@ -238,7 +239,7 @@ func TestBrowserStorageManifestAndDeltaFetching(t *testing.T) {
 		t.Fatalf("POST /worlds = (%d, %s)", status, body)
 	}
 
-	pngBytes := []byte("\x89PNG\r\n\x1a\nbrowser-storage-portrait")
+	pngBytes := testimages.PNG("browser-storage-portrait")
 	var mp bytes.Buffer
 	mw := multipart.NewWriter(&mp)
 	for k, v := range map[string]string{"id": "save_ally", "name": "Save Ally", "description": "Ally."} {
@@ -530,7 +531,7 @@ func TestBrowserStorageRejectsUnsupportedVersionsAndTamperedParts(t *testing.T) 
 	}
 	waitHTTPIdleWithClient(t, c, base, sig)
 
-	pngBytes := []byte("\x89PNG\r\n\x1a\nbrowser-storage-tamper-portrait")
+	pngBytes := testimages.PNG("browser-storage-tamper-portrait")
 	var mp bytes.Buffer
 	mw := multipart.NewWriter(&mp)
 	for k, v := range map[string]string{"id": "tamper_ally", "name": "Tamper Ally", "description": "Ally."} {

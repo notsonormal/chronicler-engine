@@ -132,7 +132,7 @@ func encodeWorldZipEntries(zw *zip.Writer, wf catalogue.WorldFile) error {
 func (WorldFileCodec) DecodeWorldFile(raw []byte) (catalogue.WorldFile, error) {
 	memFS, err := readZipToMapFS(raw, catalogue.MaxWorldZipEntries, catalogue.MaxWorldUnpackedBytes, func(name string) int {
 		if strings.HasPrefix(name, "images/") {
-			return catalogue.MaxPortraitBytes
+			return catalogue.MaxImageBytes
 		}
 		return catalogue.MaxWorldJSONEntryBytes
 	}, "World file")

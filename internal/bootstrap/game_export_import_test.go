@@ -22,6 +22,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/bootstrap"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
 func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForByte(t *testing.T) {
@@ -78,7 +79,7 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 		}
 	}()
 
-	pngBytes := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde")
+	pngBytes := testimages.PNG("witness")
 	var charBody bytes.Buffer
 	mw := multipart.NewWriter(&charBody)
 	for k, v := range map[string]string{"id": "extra_witness", "name": "Extra Witness", "description": "Witness at the mall."} {

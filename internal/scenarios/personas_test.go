@@ -19,6 +19,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
 func makePersona(worldKey ident.WorldKey, key ident.PersonaKey, name string) world.Persona {
@@ -649,6 +650,26 @@ func TestPersonaRefusedFileTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 			t.Errorf("%s svg = %d %q", tc.createPath, svgRec.Code, svgRec.Body)
 		}
 
+		for _, refusal := range []struct {
+			label string
+			data  []byte
+			want  string
+		}{
+			{"animated_png", scenarioAnimatedPNG(t), "animated images are not supported yet"},
+			{"huge_pixels", testimages.FakePNGHeader(100000, 100000), "more than 40 million pixels"},
+			{"damaged_png", validPNG[:20], "damaged or not a valid image"},
+		} {
+			rec := postMultipart(t, a, tc.createPath, map[string]string{
+				"key":  tc.tag + "_" + refusal.label,
+				"name": "Bad " + refusal.label + " " + tc.tag,
+			}, uploadPart{field: "profile_upload", filename: "bad.png", data: refusal.data})
+			if rec.Code != http.StatusBadRequest ||
+				!strings.Contains(rec.Body.String(), "profile picture") ||
+				!strings.Contains(rec.Body.String(), refusal.want) {
+				t.Errorf("%s %s = %d %q, want 400 naming profile picture and %q", tc.createPath, refusal.label, rec.Code, rec.Body, refusal.want)
+			}
+		}
+
 		bigRec := postMultipart(t, a, tc.createPath, map[string]string{
 			"key":  tc.tag + "_big",
 			"name": "Big " + tc.tag,
@@ -674,7 +695,7 @@ func TestPersonaRefusedFileTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 			t.Errorf("%s missing ref = %d %q", tc.createPath, missingRefRec.Code, missingRefRec.Body)
 		}
 
-		for _, key := range []string{tc.tag + "_svg", tc.tag + "_big", tc.tag + "_missing_ref"} {
+		for _, key := range []string{tc.tag + "_svg", tc.tag + "_animated_png", tc.tag + "_huge_pixels", tc.tag + "_damaged_png", tc.tag + "_big", tc.tag + "_missing_ref"} {
 			if rec := a.Get(tc.editPrefix + key + "/edit"); rec.Code != http.StatusNotFound {
 				t.Errorf("refused persona %s unexpectedly exists: %d", key, rec.Code)
 			}

@@ -22,6 +22,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/visitors"
 	"github.com/notsonormal/chronicler-engine/internal/bootstrap"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
 // [docs/specs/visitors.md] SCENARIO: 1
@@ -96,7 +97,7 @@ func TestBrowserModeCreatesNoDatabaseAndIsolatesVisitors(t *testing.T) {
 	}
 	waitHTTPIdleWithClient(t, clientA, base, sig)
 
-	pngBytes := []byte("\x89PNG\r\n\x1a\nvisitor-a-boot-test")
+	pngBytes := testimages.PNG("visitor-a-boot-test")
 	var mp bytes.Buffer
 	mw := multipart.NewWriter(&mp)
 	for k, v := range map[string]string{"id": "boot_ally", "name": "Boot Ally", "description": "Test."} {

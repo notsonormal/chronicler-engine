@@ -28,6 +28,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
 func buildGameImportRequest(t *testing.T, filename string, content []byte, includeFile bool) *http.Request {
@@ -510,14 +511,21 @@ func TestGameImportDeduplicatesIdenticalAndCopiesDifferingWithoutOverwrite(t *te
 
 	w := seedWorld("dedup_world", "Dedup World", world.ModeNovel, world.PerspectiveThird)
 	w.DefaultRoomImage = "data/images/room_banner.png"
-	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
+	extraDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(extraDir, "images"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dirtyBanner := append(padPNGToSize(testPNGBytes, len(testPNGBytes)+128), []byte("TRAILING-ROOM-BANNER")...)
+	if err := os.WriteFile(filepath.Join(extraDir, "images", "room_banner.png"), dirtyBanner, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := harness.New(t, harness.NoGame(), harness.WithDataDir(extraDir), harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds = []world.World{w}
+		s.Characters = nil
 		s.Personas = []world.Persona{
 			{Key: "wp_dedup", WorldKey: "dedup_world", CardSheet: world.CardSheet{Name: "World Hero", Description: "Original"}},
 		}
-	})
-	if err := os.WriteFile(filepath.Join(a.DataDirs[0], "images", "room_banner.png"), testPNGBytes, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	}))
 	if err := a.Store.SavePreset(ctx, preset.Preset{
 		ID:           "custom_dedup",
 		Name:         "Custom Dedup",
@@ -711,6 +719,9 @@ func TestGameImportHostileFilesAnswer400Or413AndChangeNothing(t *testing.T) {
 		{"settings.json forbidden", buildGameImportRequest(t, "settings.zip", makeZip(map[string]string{"format.json": validFmt, "worlds/x/world.json": validW, "game.json": validG, "settings.json": "{}"}), true), http.StatusBadRequest, "settings"},
 		{"llm_messages.json forbidden", buildGameImportRequest(t, "llm.zip", makeZip(map[string]string{"format.json": validFmt, "worlds/x/world.json": validW, "game.json": validG, "llm_messages.json": "[]"}), true), http.StatusBadRequest, "LLM messages"},
 		{"invalid image bytes", buildGameImportRequest(t, "bad_img.zip", makeZip(map[string]string{"format.json": validFmt, "worlds/x/world.json": validW, "game.json": validG, "images/evil.png": "not-png"}), true), http.StatusBadRequest, "PNG, JPEG or WebP"},
+		{"damaged image", buildGameImportRequest(t, "damaged_img.zip", makeZip(map[string]string{"format.json": validFmt, "worlds/x/world.json": validW, "game.json": validG, "images/evil.png": string(testPNGBytes[:len(testPNGBytes)-8])}), true), http.StatusBadRequest, "damaged or not a valid image"},
+		{"animated image", buildGameImportRequest(t, "anim_img.zip", makeZip(map[string]string{"format.json": validFmt, "worlds/x/world.json": validW, "game.json": validG, "images/evil.png": string(scenarioAnimatedPNG(t))}), true), http.StatusBadRequest, "animated images are not supported yet"},
+		{"image over pixel limit", buildGameImportRequest(t, "huge_img.zip", makeZip(map[string]string{"format.json": validFmt, "worlds/x/world.json": validW, "game.json": validG, "images/evil.png": string(testimages.FakePNGHeader(100000, 100000))}), true), http.StatusBadRequest, "more than 40 million pixels"},
 		{"oversized unpacked zip bomb", buildGameImportRequest(t, "bomb.zip", bombZip, true), http.StatusBadRequest, "unpacked Game file exceeds"},
 		{
 			name: "upload that states an oversized length",
