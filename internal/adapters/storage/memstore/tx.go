@@ -10,8 +10,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
-	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 type playTx struct {
@@ -21,7 +21,7 @@ type playTx struct {
 	seqs         idSeqs
 	mutated      bool
 	storyMutated bool
-	checkSlot    func(ident.PresetID, preset.Type, world.NarratorMode) error
+	lookupPreset func(ident.PresetID) (preset.Preset, error)
 }
 
 var _ ports.GameTx = (*playTx)(nil)
@@ -259,26 +259,19 @@ func (t *playTx) SetDock(dock story.Dock) error {
 	return nil
 }
 
-func (t *playTx) UpdateGameSettings(displayName string, settings story.GameSettings) error {
+func (t *playTx) UpdateGameSettings(displayName string, gs story.GameSettings) error {
 	name := strings.TrimSpace(displayName)
 	if name == "" {
 		return bad("display name must not be empty")
 	}
-	if t.checkSlot != nil {
+	if t.lookupPreset != nil {
 		cur := t.game.Game.Settings
-		modeChanged := settings.NarratorMode != cur.NarratorMode
-		held := cur.Presets.Slots()
-		for i, slot := range settings.Presets.Slots() {
-			if slot.ID == "" || (slot.ID == held[i].ID && !modeChanged) {
-				continue
-			}
-			if err := t.checkSlot(slot.ID, slot.Type, settings.NarratorMode); err != nil {
-				return err
-			}
+		if err := settings.CheckBundleTransition(cur.Presets, gs.Presets, cur.NarratorMode, gs.NarratorMode, true, t.lookupPreset); err != nil {
+			return err
 		}
 	}
 	t.game.Game.DisplayName = name
-	t.game.Game.Settings = settings
+	t.game.Game.Settings = gs
 	t.game.Game.UpdatedAt = t.engine.Now()
 	t.mutated = true
 	t.storyMutated = true

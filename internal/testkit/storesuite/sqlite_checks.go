@@ -9,6 +9,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
@@ -34,6 +35,49 @@ func testBootSettings(t *testing.T, design memstore.Design) {
 		t.Fatal("OpenSQLite succeeded with invalid DefaultSettings")
 	}
 	memstore.WantErr(t, "invalid DefaultSettings", err, errtext.ErrInvalidInput)
+
+	for _, tc := range []struct {
+		name  string
+		spoil func(*ports.Shipped)
+	}{
+		{
+			name: "missing_mode_default_preset",
+			spoil: func(sh *ports.Shipped) {
+				b := sh.DefaultSettings.ModeDefaults[world.ModeNovel]
+				b.System = "does-not-exist"
+				sh.DefaultSettings.ModeDefaults[world.ModeNovel] = b
+			},
+		},
+		{
+			name: "wrong_type_mode_default_preset",
+			spoil: func(sh *ports.Shipped) {
+				b := sh.DefaultSettings.ModeDefaults[world.ModeNovel]
+				b.System = "quant-default"
+				sh.DefaultSettings.ModeDefaults[world.ModeNovel] = b
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			badMD := memstore.DefaultShipped()
+			tc.spoil(&badMD)
+			st, err := design.OpenSQLite(ctx, filepath.Join(t.TempDir(), "bad-md.db"), ports.Options{Shipped: badMD})
+			if st != nil {
+				_ = st.Close()
+				t.Fatalf("OpenSQLite succeeded with %s", tc.name)
+			}
+			memstore.WantErr(t, tc.name, err, errtext.ErrInvalidInput)
+			if design.OpenMemory != nil {
+				mst, merr := design.OpenMemory(ports.Options{Shipped: badMD})
+				if merr == nil {
+					if mst != nil {
+						_ = mst.Close()
+					}
+					t.Fatalf("OpenMemory succeeded with %s", tc.name)
+				}
+				memstore.WantErr(t, tc.name+" memory", merr, errtext.ErrInvalidInput)
+			}
+		})
+	}
 	validStore, err := design.OpenSQLite(ctx, badPath, ports.Options{Shipped: memstore.DefaultShipped()})
 	memstore.WantOK(t, "OpenSQLite after failed open", err)
 	memstore.WantOK(t, "close validStore", validStore.Close())

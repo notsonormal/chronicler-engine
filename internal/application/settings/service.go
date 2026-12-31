@@ -233,12 +233,7 @@ func (s *Service) DeleteConnection(ctx context.Context, id ident.ConnectionID) e
 		return err
 	}
 	if refusal := cfg.DeleteRefusal(id); refusal != nil {
-		switch refusal.Kind {
-		case settings.RefusalNotFound:
-			return fmt.Errorf("%w: %s", errtext.ErrNotFound, refusal.Message())
-		case settings.RefusalLastConnection, settings.RefusalInUse:
-			return fmt.Errorf("%w: %s", errtext.ErrInUse, refusal.Message())
-		}
+		return refusal.Err()
 	}
 	return s.store.DeleteConnection(ctx, id)
 }

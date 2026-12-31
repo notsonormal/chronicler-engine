@@ -150,7 +150,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			batchPresetNames[pr.Type] = append(batchPresetNames[pr.Type], pr)
 			batchPresetsByID[pr.ID] = pr
 		}
-		if err := s.checkBundleWithBatchLocked(imp.Game.Settings.Presets, imp.Game.Settings.NarratorMode, batchPresetsByID); err != nil {
+		if err := imp.Game.Settings.Presets.Check(imp.Game.Settings.NarratorMode, s.presetLookup(batchPresetsByID)); err != nil {
 			return false, err
 		}
 

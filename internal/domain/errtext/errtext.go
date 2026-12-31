@@ -59,3 +59,14 @@ func Wrapf(sentinel error, format string, args ...any) error {
 func WithCause(prefix string, cause error) error {
 	return Error{msg: prefix, cause: cause}
 }
+
+func Message(err error) string {
+	var e Error
+	if errors.As(err, &e) {
+		return e.msg
+	}
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}

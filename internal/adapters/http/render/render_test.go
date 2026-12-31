@@ -255,7 +255,9 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 	add("prompt-presets empty", html, err)
 	html, err = r.PromptPresetAddForm(views.PromptPresetAddForm{
 		PresetType: "system", Title: "System Prompt", HasWritingStyle: true, HasResponseLength: true,
-		ResponseLengthOptions: []views.ChoiceOption{{Value: "flexible", Label: "Flexible", Selected: true}},
+		ResponseLengthOptions:   []views.ChoiceOption{{Value: "flexible", Label: "Flexible", Selected: true}},
+		NovelLabel:              "Novel",
+		InteractiveFictionLabel: "Interactive Fiction",
 	})
 	add("prompt-preset-add-form populated", html, err)
 	html, err = r.PromptPresetAddForm(views.PromptPresetAddForm{})

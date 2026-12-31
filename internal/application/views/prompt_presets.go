@@ -45,11 +45,13 @@ type PromptPresetsPanel struct {
 }
 
 type PromptPresetAddForm struct {
-	PresetType            string
-	Title                 string
-	HasWritingStyle       bool
-	HasResponseLength     bool
-	ResponseLengthOptions []ChoiceOption
+	PresetType              string
+	Title                   string
+	HasWritingStyle         bool
+	HasResponseLength       bool
+	ResponseLengthOptions   []ChoiceOption
+	NovelLabel              string
+	InteractiveFictionLabel string
 }
 
 type PromptPresetEditForm struct {
@@ -178,11 +180,13 @@ func (r *Reader) PromptPresets(ctx context.Context, activeGame *ident.GameID) (P
 func BuildPromptPresetAddForm(kind preset.Type) PromptPresetAddForm {
 	title := presetTitle(kind)
 	return PromptPresetAddForm{
-		PresetType:            kind.WireName(),
-		Title:                 title,
-		HasWritingStyle:       kind != preset.Quantifier,
-		HasResponseLength:     kind == preset.System,
-		ResponseLengthOptions: responseLengthOptions(preset.LengthFlexible),
+		PresetType:              kind.WireName(),
+		Title:                   title,
+		HasWritingStyle:         kind != preset.Quantifier,
+		HasResponseLength:       kind == preset.System,
+		ResponseLengthOptions:   responseLengthOptions(preset.LengthFlexible),
+		NovelLabel:              story.NarratorModeLabel(world.ModeNovel),
+		InteractiveFictionLabel: story.NarratorModeLabel(world.ModeInteractiveFiction),
 	}
 }
 

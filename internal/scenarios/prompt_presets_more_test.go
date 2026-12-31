@@ -709,3 +709,52 @@ func TestPromptPresetsWindowClampsOutputOfEveryCall(t *testing.T) {
 		}
 	}
 }
+
+// [docs/specs/prompt_presets.md] SCENARIO: 44
+func TestPromptPresetsBothModesClearedAnswers400(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	kept := createCustomPreset(t, a, presets.CreateInput{
+		Name: "Kept", Type: "system", AllowedModes: []world.NarratorMode{world.ModeNovel},
+	})
+
+	createBody := postExpect400(t, a, "/prompt-presets", url.Values{
+		"name":                  {"No Modes"},
+		"preset_type":           {"system"},
+		"allowed_modes_present": {"true"},
+	})
+	wantCreate := `<div class="error-message">The preset "No Modes" was not saved: Choose at least one mode.</div>`
+	if createBody != wantCreate {
+		t.Fatalf("create both cleared = %q, want %q", createBody, wantCreate)
+	}
+	if strings.Contains(presetPanel(t, a), "No Modes") {
+		t.Fatalf("panel unexpectedly lists No Modes after 400")
+	}
+
+	falseFlagsBody := postExpect400(t, a, "/prompt-presets", url.Values{
+		"name":               {"No Modes"},
+		"preset_type":        {"system"},
+		"allowed_mode_novel": {"false"},
+		"allowed_mode_if":    {"false"},
+	})
+	if falseFlagsBody != wantCreate {
+		t.Fatalf("create explicit false flags = %q, want %q", falseFlagsBody, wantCreate)
+	}
+
+	editBody := postExpect400(t, a, "/prompt-presets/"+string(kept.ID), url.Values{
+		"name":                  {"Kept"},
+		"preset_type":           {"system"},
+		"allowed_modes_present": {"true"},
+	})
+	wantEdit := `<div class="error-message">The preset "Kept" was not saved: Choose at least one mode.</div>`
+	if editBody != wantEdit {
+		t.Fatalf("edit both cleared = %q, want %q", editBody, wantEdit)
+	}
+	stored, err := a.Presets.Get(context.Background(), kept.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(stored.AllowedModes, []world.NarratorMode{world.ModeNovel}) {
+		t.Fatalf("Kept AllowedModes mutated to %v, want [novel]", stored.AllowedModes)
+	}
+}

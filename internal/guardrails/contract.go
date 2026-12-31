@@ -238,9 +238,8 @@ func DefaultFormContracts() []FormContract {
 		{
 			File:   tmpl + "prompt_presets.html",
 			Marker: `hx-post="/prompt-presets"`,
-			// Add form omits Allowed Modes checkboxes; createPreset defaults omitted modes to both while accepting them via form POST.
 			Handlers: []HandlerContract{
-				{Func: "createPreset", OptionalHandlerFields: []string{"allowed_mode_novel", "allowed_mode_if"}},
+				{Func: "createPreset"},
 			},
 		},
 		{

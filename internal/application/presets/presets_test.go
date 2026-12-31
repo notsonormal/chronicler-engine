@@ -49,6 +49,9 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 	if _, err := svc.Create(ctx, presets.CreateInput{Name: "   ", Type: "system"}); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("blank name err = %v", err)
 	}
+	if _, err := svc.Create(ctx, presets.CreateInput{Name: "EmptyModes", Type: "system", AllowedModes: []world.NarratorMode{}}); !errors.Is(err, errtext.ErrInvalidInput) || !strings.Contains(err.Error(), "Choose at least one mode") {
+		t.Fatalf("empty AllowedModes create err = %v", err)
+	}
 	if commits.Load() != 0 {
 		t.Fatalf("failed creates bumped OnCommit %d times", commits.Load())
 	}
@@ -84,6 +87,9 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 	}
 	if updated.ResponseLength != preset.LengthShort || len(updated.AllowedModes) != 2 || updated.Type != preset.System {
 		t.Fatalf("updated lost preserved fields: %+v", updated)
+	}
+	if _, err := svc.Update(ctx, created.ID, presets.UpdateInput{Name: "Alpha", AllowedModes: []world.NarratorMode{}}); !errors.Is(err, errtext.ErrInvalidInput) || !strings.Contains(err.Error(), "Choose at least one mode") {
+		t.Fatalf("empty AllowedModes update err = %v", err)
 	}
 
 	opt, err := svc.Create(ctx, presets.CreateInput{Name: "OptA", Type: "options", OptionCount: &two})

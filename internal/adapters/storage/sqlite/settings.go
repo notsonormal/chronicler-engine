@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
-	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
@@ -187,10 +186,8 @@ func (c *catalogStore) SaveSettings(ctx context.Context, s settings.Settings) er
 		return bad("%v", err)
 	}
 	return c.db.write(ctx, func(q queryer) error {
-		for mode, bundle := range s.ModeDefaults {
-			if err := c.checkBundle(ctx, q, bundle, mode); err != nil {
-				return err
-			}
+		if err := s.CheckModeDefaults(c.presetLookup(ctx, q)); err != nil {
+			return err
 		}
 		return putSettings(ctx, q, s, c.db.sealer)
 	})
@@ -202,25 +199,13 @@ func (c *catalogStore) DeleteConnection(ctx context.Context, id ident.Connection
 		if err != nil {
 			return err
 		}
-		found := false
-		for _, cn := range s.Connections {
-			if cn.ID == id {
-				found = true
-			}
+		next, err := s.DeleteConnection(id)
+		if err != nil {
+			return err
 		}
-		if !found {
-			return fmt.Errorf("%w: connection %q", errtext.ErrNotFound, id)
-		}
-		if len(s.Connections) == 1 {
-			return fmt.Errorf("%w: last connection", errtext.ErrInUse)
-		}
-		if s.Slots.Narration == id || s.Slots.Quantifier == id {
-			return fmt.Errorf("%w: connection %q is a required slot", errtext.ErrInUse, id)
-		}
-		for _, slot := range []string{"slot_objective_check", "slot_impersonate", "slot_options"} {
-			if _, err := q.ExecContext(ctx, "UPDATE settings SET "+slot+"='' WHERE id=1 AND "+slot+"=?", id); err != nil {
-				return err
-			}
+		if _, err := q.ExecContext(ctx, "UPDATE settings SET slot_objective_check=?, slot_impersonate=?, slot_options=? WHERE id=1",
+			next.Slots.ObjectiveCheck, next.Slots.Impersonate, next.Slots.Options); err != nil {
+			return err
 		}
 		_, err = q.ExecContext(ctx, "DELETE FROM connections WHERE id=?", id)
 		return err
@@ -251,12 +236,12 @@ func (c *catalogStore) SetModeDefault(ctx context.Context, mode world.NarratorMo
 		if err != nil {
 			return err
 		}
-		if !p.Allows(mode) {
-			return fmt.Errorf("%w: preset %q, mode %q", errtext.ErrPresetModeNotAllowed, presetID, mode)
-		}
 		col, ok := presetColumn[p.Type]
 		if !ok {
 			return bad("preset %q has unknown kind %q", presetID, p.Type)
+		}
+		if err := p.CheckSlot(p.Type, mode); err != nil {
+			return err
 		}
 		if _, err := q.ExecContext(ctx, "INSERT INTO mode_defaults(mode) VALUES(?) ON CONFLICT(mode) DO NOTHING", mode); err != nil {
 			return err
