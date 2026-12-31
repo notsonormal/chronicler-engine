@@ -48,10 +48,10 @@ Then #status-display shows the visitor key failure lines
 And #demo-budget-banner is not shown
 ```
 
-#### Scenario 4: Non-demo mode omits demo privacy notice, locked badge, and demo budget banner while keeping Text Check
+#### Scenario 4: Non-demo sqlite mode omits demo privacy notice, locked badge, and demo budget banner while keeping Text Check
 
 ```gherkin
-Given the dashboard is loaded in non-demo mode
+Given the dashboard is loaded in sqlite storage mode without demo mode
 Then #demo-privacy-notice and #demo-budget-banner are absent
 And #command-input is enabled immediately
 When the player opens Settings

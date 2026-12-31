@@ -652,3 +652,92 @@ func mockModels(m *mock.Model) func(settings.Connection) (ports.Model, error) {
 		return m, nil
 	}
 }
+
+// [docs/specs/visitors.md] SCENARIO: 8
+func TestBrowserStorageModeHidesAndRefusesTextCheck(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dataDir := filepath.Join("..", "..", "data")
+	shipped, err := datafiles.LoadShippedDirs([]string{dataDir})
+	if err != nil {
+		t.Fatalf("LoadShippedDirs: %v", err)
+	}
+	shipped.DefaultSettings.Connections = []settings.Connection{{
+		ID: "mock", Name: "Mock", Provider: settings.ProviderMock, Model: "mock-1",
+		MaxContextTokens: 32768, MaxOutputTokens: 1024,
+	}}
+	shipped.DefaultSettings.Slots = settings.ConnectionSlots{Narration: "mock", Quantifier: "mock"}
+	shipped.DefaultSettings.TextCheck = settings.TextCheck{Mode: settings.TextCheckDisabled, IgnoredWords: []string{}}
+
+	openBrowserApp := func(t *testing.T, tc settings.TextCheckMode) (*wiring.App, *mock.Model) {
+		t.Helper()
+		sh := shipped
+		sh.DefaultSettings.TextCheck.Mode = tc
+		cache, err := memstore.PrepareShipped(sh)
+		if err != nil {
+			t.Fatalf("PrepareShipped: %v", err)
+		}
+		ledger := revision.New(nil)
+		clk := &rigClock{cur: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)}
+		store, err := memstore.OpenWithConfig(memstore.Config{
+			Options: ports.Options{OnCommit: ledger.BumpData, OnStoryCommit: ledger.BumpStory, Clock: clk.Now},
+			Shipped: cache,
+		})
+		if err != nil {
+			t.Fatalf("OpenWithConfig: %v", err)
+		}
+		t.Cleanup(func() { _ = store.Close() })
+		mdl := mock.New()
+		forceFalse := false
+		wired, err := wiring.Wire(store, wiring.Deps{
+			Ledger:             ledger,
+			Clock:              clk,
+			Models:             mockModels(mdl),
+			Assets:             assets.Files,
+			DataDirs:           []string{dataDir},
+			StorePrompts:       &forceFalse,
+			BrowserStorageMode: true,
+		})
+		if err != nil {
+			t.Fatalf("wiring.Wire: %v", err)
+		}
+		t.Cleanup(wired.Engine.Close)
+		if _, err := wired.Games.Boot(ctx, "death_flag", "leon_blackwood"); err != nil {
+			t.Fatalf("Boot: %v", err)
+		}
+		return wired, mdl
+	}
+
+	app, mdl := openBrowserApp(t, settings.TextCheckDisabled)
+	c := &visitorClient{t: t, handler: app.Handler}
+
+	settingsRec := c.get("/screen?parts=settings")
+	if settingsRec.Code != http.StatusOK {
+		t.Fatalf("GET /screen?parts=settings = %d", settingsRec.Code)
+	}
+	if strings.Contains(settingsRec.Body.String(), "subtab-text-check") || strings.Contains(settingsRec.Body.String(), "settings-text-check") {
+		t.Fatalf("browser storage mode settings exposed Text Check: %s", settingsRec.Body.String())
+	}
+
+	for _, mode := range []string{"spell", "grammar", "spell_grammar"} {
+		rec := c.postForm("/settings/text-check", url.Values{"check_mode": {mode}})
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "unavailable") {
+			t.Fatalf("POST /settings/text-check(%s) = (%d, %q), want 400 unavailable", mode, rec.Code, rec.Body.String())
+		}
+	}
+	if rec := c.postForm("/settings/text-check", url.Values{"check_mode": {"disabled"}}); rec.Code != http.StatusOK {
+		t.Fatalf("POST /settings/text-check(disabled) = (%d, %q), want 200", rec.Code, rec.Body.String())
+	}
+
+	mdl.Queue("narration", mock.Reply{Text: "Sent cleanly."})
+	if rec := c.postForm("/action/check", url.Values{"command": {"look at the casle"}}); rec.Code != http.StatusOK {
+		t.Fatalf("POST /action/check with disabled mode = (%d, %q), want 200", rec.Code, rec.Body.String())
+	}
+
+	enabledApp, _ := openBrowserApp(t, settings.TextCheckSpell)
+	ec := &visitorClient{t: t, handler: enabledApp.Handler}
+	refused := ec.postForm("/action/check", url.Values{"command": {"look at the casle"}})
+	if refused.Code != http.StatusBadRequest || !strings.Contains(refused.Body.String(), "unavailable") {
+		t.Fatalf("POST /action/check with enabled mode = (%d, %q), want 400 unavailable", refused.Code, refused.Body.String())
+	}
+}

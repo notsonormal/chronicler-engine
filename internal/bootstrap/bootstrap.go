@@ -24,6 +24,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/sqlite"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/textcheck/harper"
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
+	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -75,14 +76,13 @@ type systemClock struct{}
 func (systemClock) Now() time.Time { return time.Now().UTC() }
 
 type App struct {
-	Handler                 http.Handler
-	Engine                  jobspec.Engine
-	Game                    ident.GameID
-	store                   ports.Store
-	textChecker             *harper.Checker
-	scripted                *mock.Model
-	visitors                *visitors.Manager
-	defaultTextCheckEnabled bool
+	Handler     http.Handler
+	Engine      jobspec.Engine
+	Game        ident.GameID
+	store       ports.Store
+	textChecker *harper.Checker
+	scripted    *mock.Model
+	visitors    *visitors.Manager
 }
 
 func (a *App) Close() error {
@@ -107,19 +107,15 @@ func (a *App) Close() error {
 }
 
 func (a *App) warmUpTextCheck(ctx context.Context, log *slog.Logger) {
-	if a.textChecker == nil {
+	if a.textChecker == nil || a.store == nil {
 		return
 	}
-	enabled := a.defaultTextCheckEnabled
-	if a.store != nil {
-		cfg, err := a.store.Settings(ctx)
-		if err != nil {
-			log.Warn("could not read settings for the text check warm-up; continuing", "err", err)
-			return
-		}
-		enabled = cfg.TextCheck.Mode.Enabled()
+	cfg, err := a.store.Settings(ctx)
+	if err != nil {
+		log.Warn("could not read settings for the text check warm-up; continuing", "err", err)
+		return
 	}
-	if !enabled {
+	if !cfg.TextCheck.Mode.Enabled() {
 		return
 	}
 	warmCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -260,31 +256,17 @@ func buildSQLite(ctx context.Context, cfg Config, shipped ports.Shipped, scripte
 	return app, nil
 }
 
-type unavailableTextChecker struct{}
-
-func (unavailableTextChecker) Check(context.Context, string, settings.TextCheckMode, []string) (ports.TextCheckResult, error) {
-	return ports.TextCheckResult{}, errors.New("text check is unavailable in browser storage mode")
-}
-
 func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *slog.Logger, env calls.Env, slr *sealer.Sealer, demoPolicy settings.DemoPolicy, demoAPIKey string) (*App, error) {
 	sharedShipped, err := memstore.PrepareShipped(shipped)
 	if err != nil {
 		return nil, err
 	}
-	if cfg.World != "" {
-		if err := requireShippedWorld(shipped, ident.WorldKey(cfg.World)); err != nil {
-			return nil, err
-		}
+	if err := games.RequireShippedWorld(shipped.Worlds, ident.WorldKey(cfg.World)); err != nil {
+		return nil, fmt.Errorf("boot the Game: %w", err)
 	}
 	renderer, err := render.New()
 	if err != nil {
 		return nil, err
-	}
-	checker := cfg.TextChecker
-	if demoPolicy.Enabled {
-		checker = nil
-	} else if checker == nil {
-		checker = unavailableTextChecker{}
 	}
 	var llmClient *llm.Client
 	if demoPolicy.Enabled {
@@ -316,7 +298,7 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 			Log:                log,
 			Observer:           cfg.Observer,
 			GameLifeObserver:   cfg.GameLifeObserver,
-			TextChecker:        checker,
+			TextChecker:        nil,
 			Assets:             assets.Files,
 			DataDirs:           cfg.DataDirs,
 			StorePrompts:       &forceStopPrompts,
@@ -441,29 +423,13 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		Log:                log,
 	}, mgr)
 	app := &App{
-		Handler:                 handler,
-		visitors:                mgr,
-		defaultTextCheckEnabled: !demoPolicy.Enabled && shipped.DefaultSettings.TextCheck.Mode.Enabled(),
+		Handler:  handler,
+		visitors: mgr,
 	}
 	if cfg.MockScript != "" && !demoPolicy.Enabled {
 		app.scripted = scripted
 	}
 	return app, nil
-}
-
-func requireShippedWorld(shipped ports.Shipped, key ident.WorldKey) error {
-	keys := make([]string, 0, len(shipped.Worlds))
-	for _, w := range shipped.Worlds {
-		if w.Key == key {
-			return nil
-		}
-		keys = append(keys, string(w.Key))
-	}
-	available := "none"
-	if len(keys) > 0 {
-		available = strings.Join(keys, ", ")
-	}
-	return fmt.Errorf("boot the Game: the World %q does not exist; the Worlds that exist are: %s; pass -world with the key of one of them", key, available)
 }
 
 func Run(ctx context.Context, cfg Config, log *slog.Logger) error {

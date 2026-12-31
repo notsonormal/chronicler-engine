@@ -31,7 +31,7 @@ var sentinels = []error{
 	errtext.ErrDuplicateName,
 	ports.ErrNotLastMessage,
 	ports.ErrCannotDeleteOpening,
-	ports.ErrDraftUsed,
+	errtext.ErrDraftUsed,
 	ports.ErrInvalidDraftIndex,
 	ports.ErrUnknownImage,
 	ports.ErrMissingSettings,

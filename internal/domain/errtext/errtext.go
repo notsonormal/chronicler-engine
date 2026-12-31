@@ -14,6 +14,7 @@ var (
 	ErrPresetModeNotAllowed = errors.New("preset does not allow this narrator mode")
 	ErrInvalidInput         = errors.New("invalid input")
 	ErrStorageLimit         = errors.New("in-memory storage limit reached")
+	ErrDraftUsed            = errors.New("draft is already used")
 )
 
 type Error struct {

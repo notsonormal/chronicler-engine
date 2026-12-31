@@ -1126,6 +1126,18 @@ func TestDemoModeMarkup(t *testing.T) {
 		}
 	}
 
+	browserSettingsHTML, err := r.Settings(views.SettingsPanel{
+		BrowserStorageMode: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{`subtab-text-check`, `settings-text-check`} {
+		if strings.Contains(browserSettingsHTML, forbidden) {
+			t.Errorf("browser storage settings unexpectedly contains %q: %s", forbidden, browserSettingsHTML)
+		}
+	}
+
 	connFormHTML, err := r.ConnectionForm(views.ConnectionForm{
 		DemoMode:           true,
 		BrowserStorageMode: true,

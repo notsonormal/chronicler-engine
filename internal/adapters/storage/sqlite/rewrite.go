@@ -8,7 +8,6 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
-	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
@@ -109,36 +108,24 @@ func (t *gtx) UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, error
 	if err != nil {
 		return 0, err
 	}
-	var text string
-	var used bool
+	var draft story.Draft
+	draft.ID = draftID
 	var llmMsgID sql.NullInt64
 	err = t.q.QueryRowContext(t.ctx,
 		"SELECT d.text, d.used, d.llm_message_id FROM rewrite_drafts d JOIN rewrite_requests r ON r.id=d.request_id WHERE d.id=? AND r.message_id=? AND r.swipe_idx=?",
-		draftID, msgID, prior).Scan(&text, &used, &llmMsgID)
+		draftID, msgID, prior).Scan(&draft.Text, &draft.Used, &llmMsgID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, fmt.Errorf("%w: draft %d", errtext.ErrNotFound, draftID)
 	}
 	if err != nil {
 		return 0, err
 	}
-	if used {
-		return 0, fmt.Errorf("%w: draft %d", ports.ErrDraftUsed, draftID)
+	if llmMsgID.Valid {
+		v := llmMsgID.Int64
+		draft.LLMMessageID = &v
 	}
-	now := t.db.now()
-	n, err := t.swipeCount(msgID)
+	base, err := loadSwipe(t.ctx, t.q, msgID, prior)
 	if err != nil {
-		return 0, err
-	}
-	res, err := t.q.ExecContext(t.ctx, `INSERT INTO swipes(message_id,idx,text,start_premise,authored,llm_message_id,edited,has_event,event_repeat,event_trigger_key,event_name,event_direction,guide_direction,impersonate_direction,state)
-SELECT message_id, ?, ?, start_premise, 0, ?, 0, has_event, event_repeat, event_trigger_key, event_name, event_direction, guide_direction, impersonate_direction, state
-FROM swipes WHERE message_id=? AND idx=?`, n, text, llmMsgID, msgID, prior)
-	if err != nil {
-		return 0, err
-	}
-	if c, err := res.RowsAffected(); err != nil || c != 1 {
-		return 0, &ports.ReadError{Record: failure.RecordStory, Err: fmt.Errorf("message %d: active swipe %d missing", msgID, prior)}
-	}
-	if _, err := t.q.ExecContext(t.ctx, "UPDATE rewrite_drafts SET used=1 WHERE id=?", draftID); err != nil {
 		return 0, err
 	}
 	entries, err := loadMemory(t.ctx, t.q, t.id, true)
@@ -153,30 +140,24 @@ FROM swipes WHERE message_id=? AND idx=?`, n, text, llmMsgID, msgID, prior)
 	if err != nil {
 		return 0, err
 	}
-	var priorEntries []story.MemoryEntry
-	for _, e := range entries {
-		if e.OwningMessageID == msgID && e.OwningSwipeIndex == prior {
-			priorEntries = append(priorEntries, e)
-		}
+	plan, err := story.PrepareDraftUse(kind, msgID, prior, base, draft, entries, changes, cuts)
+	if err != nil {
+		return 0, err
 	}
-	var priorChanges []story.CardChange
-	for _, c := range changes {
-		if c.OwningMessageID != nil && *c.OwningMessageID == msgID &&
-			c.OwningSwipeIndex != nil && *c.OwningSwipeIndex == prior {
-			priorChanges = append(priorChanges, c)
-		}
+	now := t.db.now()
+	n, err := t.swipeCount(msgID)
+	if err != nil {
+		return 0, err
 	}
-	var priorCuts []story.HistoryCutRecord
-	for _, h := range cuts {
-		if h.OwningMessageID == msgID && h.OwningSwipeIndex == prior {
-			priorCuts = append(priorCuts, h)
-		}
+	if err := insertSwipeRow(t.ctx, t.q, msgID, n, plan.Swipe, false); err != nil {
+		return 0, err
 	}
-	keptEntries, keptChanges := story.KeptByDraft(priorEntries, priorChanges, msgID)
-	keptCuts := story.KeptHistoryCutsByDraft(priorCuts, msgID)
-	if len(keptEntries) > 0 {
-		copies := make([]story.NewMemoryEntry, len(keptEntries))
-		for i, e := range keptEntries {
+	if _, err := t.q.ExecContext(t.ctx, "UPDATE rewrite_drafts SET used=1 WHERE id=?", draftID); err != nil {
+		return 0, err
+	}
+	if len(plan.Entries) > 0 {
+		copies := make([]story.NewMemoryEntry, len(plan.Entries))
+		for i, e := range plan.Entries {
 			copies[i] = story.NewMemoryEntry{
 				FirstMessageID: e.FirstMessageID, LastMessageID: e.LastMessageID,
 				StoryTime: e.StoryTime, Place: e.Place, TookPart: e.TookPart, Others: e.Others,
@@ -187,7 +168,7 @@ FROM swipes WHERE message_id=? AND idx=?`, n, text, llmMsgID, msgID, prior)
 			return 0, err
 		}
 	}
-	for _, c := range keptChanges {
+	for _, c := range plan.CardChanges {
 		if _, err := insertCard(t, msgID, n, story.NewCardChange{
 			Origin: c.Origin, SourceMessageID: c.SourceMessageID,
 			TargetKind: c.TargetKind, TargetID: c.TargetID, TargetName: c.TargetName,
@@ -197,7 +178,7 @@ FROM swipes WHERE message_id=? AND idx=?`, n, text, llmMsgID, msgID, prior)
 			return 0, err
 		}
 	}
-	for _, h := range keptCuts {
+	for _, h := range plan.HistoryCuts {
 		if _, err := insertHistoryCut(t, msgID, n, story.NewHistoryCutRecord{
 			FirstLeftMessageID:  h.FirstLeftMessageID,
 			LastLeftMessageID:   h.LastLeftMessageID,
@@ -207,11 +188,11 @@ FROM swipes WHERE message_id=? AND idx=?`, n, text, llmMsgID, msgID, prior)
 			return 0, err
 		}
 	}
-	res, err = t.q.ExecContext(t.ctx, "UPDATE messages SET active_swipe_index=? WHERE id=? AND game_id=?", n, msgID, t.id)
+	res, err := t.q.ExecContext(t.ctx, "UPDATE messages SET active_swipe_index=? WHERE id=? AND game_id=?", n, msgID, t.id)
 	if err := affected(res, err, errtext.ErrNotFound); err != nil {
 		return 0, err
 	}
-	if story.IsNarrationKind(kind) {
+	if plan.ClearDock {
 		if err := t.emptyDock(); err != nil {
 			return 0, err
 		}

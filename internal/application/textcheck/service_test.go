@@ -9,6 +9,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/textcheck"
 	"github.com/notsonormal/chronicler-engine/internal/domain/action"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -199,5 +200,36 @@ func TestBeforeSendMapsNonEmptyPreviewAndPreservesAction(t *testing.T) {
 	}
 	if dec.Action.Kind != action.Typed || dec.Action.Text != "{{user}} walks to the casle." {
 		t.Fatalf("Action = %+v, want typed original command", dec.Action)
+	}
+}
+
+func TestBeforeSendBrowserStorageModeRefusesEnabledTextCheck(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	store, g := openSpellGame(t, "Thrandil")
+	spy := &spyChecker{}
+	svc := textcheck.New(store, spy, nil).WithBrowserStorageMode(true)
+
+	if _, err := svc.BeforeSend(ctx, g, "look at the casle"); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("enabled browser mode BeforeSend err = %v, want ErrInvalidInput", err)
+	}
+	if spy.calls != 0 {
+		t.Fatalf("browser mode called checker %d times, want 0", spy.calls)
+	}
+	if dec, err := svc.BeforeSend(ctx, g, "/options"); err != nil || dec.Action.Kind != action.Options {
+		t.Fatalf("engine command in browser mode = (%+v, %v), want Options without error", dec, err)
+	}
+
+	cfg, err := store.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.TextCheck.Mode = settings.TextCheckDisabled
+	if err := store.SaveSettings(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	dec, err := svc.BeforeSend(ctx, g, "look at the casle")
+	if err != nil || dec.Preview != nil || dec.Action.Text != "look at the casle" {
+		t.Fatalf("disabled browser mode BeforeSend = (%+v, %v)", dec, err)
 	}
 }

@@ -88,3 +88,13 @@ Then the session and uploaded portrait restore automatically and continue playin
 When the server restarts with a different encryption key and the visitor reloads
 Then the dashboard stays up and shows the error notice with Forget everything
 ```
+
+#### Scenario 11: Text Check controls are hidden in browser storage mode
+
+```gherkin
+Given a visitor playing in browser storage mode
+When the visitor opens Settings
+Then the Text Check sub-tab and panel are absent
+And a direct POST /settings/text-check enabling Text Check receives 400 Bad Request
+And sending an Action through the command form dispatches cleanly
+```

@@ -1,7 +1,7 @@
 {{define "settings"}}
 <div class="settings-subtabs" role="tablist" aria-label="Settings sections">
 <button class="settings-subtab" role="tab" id="subtab-connections" aria-controls="settings-connections" aria-selected="true" data-keep="aria-selected">Connections<span class="subtab-marker-slot" id="subtab-connections-marker">{{if .Degraded}}<span class="subtab-degraded-marker" aria-hidden="true" title="A role is degraded (engine-wide role health)"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg></span>{{end}}</span></button>
-{{if not .DemoMode}}
+{{if and (not .BrowserStorageMode) (not .DemoMode)}}
 <button class="settings-subtab" role="tab" id="subtab-text-check" aria-controls="settings-text-check" aria-selected="false" data-keep="aria-selected">Text Check</button>
 {{end}}
 <button class="settings-subtab" role="tab" id="subtab-prompt-storage" aria-controls="settings-prompt-storage" aria-selected="false" data-keep="aria-selected">Prompt Storage</button>
@@ -45,7 +45,7 @@
 <button type="button" id="connection-add-open" hx-get="/fragment/connections/new" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-primary">Add Connection</button>
 </div>
 </div>
-{{if not .DemoMode}}
+{{if and (not .BrowserStorageMode) (not .DemoMode)}}
 <div class="settings-subtab-panel" id="settings-text-check" role="tabpanel" aria-labelledby="subtab-text-check" hidden data-keep="hidden">
 <div class="connection-card" id="text-check-card">
 <div class="card-header">

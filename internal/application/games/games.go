@@ -16,6 +16,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 type InvalidError struct{ Reason string }
@@ -173,7 +174,31 @@ func (s *Service) gameNames(ctx context.Context) ([]string, error) {
 	return names, nil
 }
 
-const defaultWorldKey ident.WorldKey = "death_flag"
+const DefaultWorldKey ident.WorldKey = "death_flag"
+
+func MissingWorldError(worldKey ident.WorldKey, worlds []world.World) error {
+	keys := make([]string, len(worlds))
+	for i, w := range worlds {
+		keys[i] = string(w.Key)
+	}
+	available := "none"
+	if len(keys) > 0 {
+		available = strings.Join(keys, ", ")
+	}
+	return fmt.Errorf("the World %q does not exist; the Worlds that exist are: %s; pass -world with the key of one of them", worldKey, available)
+}
+
+func RequireShippedWorld(worlds []world.World, worldKey ident.WorldKey) error {
+	if worldKey == "" {
+		worldKey = DefaultWorldKey
+	}
+	for _, w := range worlds {
+		if w.Key == worldKey {
+			return nil
+		}
+	}
+	return MissingWorldError(worldKey, worlds)
+}
 
 func (s *Service) Boot(ctx context.Context, worldKey ident.WorldKey, personaKey ident.PersonaKey) (ident.GameID, error) {
 	// Saved Games are read lazily so a damaged save cannot block a healthy active Game.
@@ -238,7 +263,7 @@ func (s *Service) openable(ctx context.Context, g story.Game) (bool, error) {
 
 func (s *Service) newBootGame(ctx context.Context, worldKey ident.WorldKey, personaKey ident.PersonaKey) (ident.GameID, error) {
 	if worldKey == "" {
-		worldKey = defaultWorldKey
+		worldKey = DefaultWorldKey
 	}
 	if _, err := s.store.World(ctx, worldKey); err != nil {
 		if errors.Is(err, errtext.ErrNotFound) {
@@ -258,15 +283,7 @@ func (s *Service) missingWorldError(ctx context.Context, worldKey ident.WorldKey
 	if err != nil {
 		return err
 	}
-	keys := make([]string, len(all))
-	for i, w := range all {
-		keys[i] = string(w.Key)
-	}
-	available := "none"
-	if len(keys) > 0 {
-		available = strings.Join(keys, ", ")
-	}
-	return fmt.Errorf("the World %q does not exist; the Worlds that exist are: %s; pass -world with the key of one of them", worldKey, available)
+	return MissingWorldError(worldKey, all)
 }
 
 func (s *Service) bootPersona(ctx context.Context, worldKey ident.WorldKey, requested ident.PersonaKey) (ident.PersonaKey, error) {
