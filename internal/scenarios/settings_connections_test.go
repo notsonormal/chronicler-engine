@@ -972,6 +972,11 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 		if rec.Code >= http.StatusInternalServerError {
 			t.Fatalf("%s %s answered 5xx (%d): %s", route.Method, target, rec.Code, rec.Body.String())
 		}
+		if route.Method == http.MethodPost {
+			// Some routes start a Job that adds a Message, and the routes after them name the last one.
+			a.Done()
+			msgID = strconv.FormatInt(int64(a.Last().ID), 10)
+		}
 		if route.Method == http.MethodPost && (rec.Code == http.StatusNotFound || rec.Code == http.StatusMethodNotAllowed) {
 			t.Fatalf("POST %s = %d, want resolved route: %s", target, rec.Code, rec.Body.String())
 		}
