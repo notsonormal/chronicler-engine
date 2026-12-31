@@ -1042,10 +1042,10 @@ func TestZeroConnectionSettingsPanelAsksForOneAndHidesRoleSelects(t *testing.T) 
 	t.Parallel()
 	a := appWithSettings(t, zeroConnectionSettings(), harness.NoGame())
 	body := settingsPanel(t, a)
-	if !strings.Contains(body, "No Connection exists. Add one in Settings.") {
+	if !strings.Contains(body, "No Connection yet. Add one to start playing.") {
 		t.Fatalf("panel missing no-connection line: %s", body)
 	}
-	for _, forbidden := range []string{`id="role-select-narrator"`, `id="role-select-quantifier"`, `id="role-select-objective_check"`} {
+	for _, forbidden := range []string{`id="role-select-narrator"`, `id="role-select-quantifier"`, `id="role-select-objective_check"`, `id="role-row-narrator"`, `<h3 class="section-heading">Roles</h3>`} {
 		if strings.Contains(body, forbidden) {
 			t.Errorf("zero-connection panel holds %s: %s", forbidden, body)
 		}

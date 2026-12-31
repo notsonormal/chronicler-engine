@@ -1,19 +1,10 @@
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, openDashboard, sendAction, test } from "./support/fixtures";
 
 function useZeroConnectionData(dir: string): void {
-  const path = join(dir, "connections.json");
-  const settingsPath = join(dir, "settings.json");
-  const present = JSON.parse(readFileSync(path, "utf8"));
-  expect(present.connections.length).toBeGreaterThan(0);
-  rmSync(path);
-  const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
-  delete settings.connections;
-  delete settings.narration_connection_id;
-  delete settings.quantifier_connection_id;
-  writeFileSync(settingsPath, JSON.stringify(settings));
+  rmSync(join(dir, "connections.json"));
 }
 
 async function openSettings(page: Page): Promise<void> {
@@ -30,10 +21,11 @@ test("with no Connection the dashboard asks for one and the first Connection fil
   await openDashboard(page, engine);
   await openSettings(page);
 
-  await expect(page.locator("#settings-connections")).toContainText("No Connection exists. Add one in Settings.");
+  await expect(page.locator("#settings-connections")).toContainText("No Connection yet. Add one to start playing.");
   await expect(page.locator("#role-select-narrator")).toHaveCount(0);
   await expect(page.locator("#role-select-quantifier")).toHaveCount(0);
   await expect(page.locator("#role-select-objective_check")).toHaveCount(0);
+  await expect(page.locator("#role-row-narrator")).toHaveCount(0);
   await expect(page.locator(".connection-add button")).toBeVisible();
 
   const res = await page.request.post(engine.url + "/connections/add", {

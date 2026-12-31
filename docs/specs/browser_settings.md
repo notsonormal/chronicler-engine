@@ -108,8 +108,8 @@ Then opening Edit again no longer shows "API key stored" or #clear_api_key
 ```gherkin
 Given a fresh engine whose Settings hold no Connection
 When the dashboard opens Settings
-Then the Connections panel shows "No Connection exists. Add one in Settings."
-And there are no role connection selects for Narrator, Quantifier, or Objective check
+Then the Connections panel shows "No Connection yet. Add one to start playing."
+And the Roles section and its selects for Narrator, Quantifier, and Objective check are absent
 And the Add Connection control is visible
 When the client adds a Connection
 And the dashboard opens Settings again

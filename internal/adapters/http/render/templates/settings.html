@@ -11,20 +11,22 @@
 </div>
 <div class="settings-subtab-panel" id="settings-connections" role="tabpanel" aria-labelledby="subtab-connections" data-keep="hidden">
 {{range .MissingAPIKeyWarnings}}<p class="settings-key-warning">{{.Message}}</p>{{end}}
-{{if not .HasConnections}}<p class="settings-no-connection" id="settings-no-connection">No Connection exists. Add one in Settings.</p>{{end}}
+{{if not .Connections}}<p class="settings-no-connection" id="settings-no-connection">No Connection yet. Add one to start playing.</p>{{end}}
+{{if .Connections}}
 <h3 class="section-heading">Roles</h3>
 <div class="role-rows">
 {{range .Roles}}
 <div class="role-row" id="role-row-{{.Role}}" data-role="{{.Role}}">
 <label class="role-name" for="role-select-{{.Role}}">{{.Label}}</label>
-{{if $.HasConnections}}<select id="role-select-{{.Role}}" name="connection_id" class="role-connection-select" hx-post="{{.SetRoute}}" hx-trigger="change" hx-swap="none" data-saved-flag="{{.SavedFlagID}}">
+<select id="role-select-{{.Role}}" name="connection_id" class="role-connection-select" hx-post="{{.SetRoute}}" hx-trigger="change" hx-swap="none" data-saved-flag="{{.SavedFlagID}}">
 {{range .Options}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
-</select>{{end}}
+</select>
 <span class="role-saved saved-flag" id="{{.SavedFlagID}}" data-keep="data-saved"></span>
 <span class="role-health-slot" id="{{.HealthCellID}}">{{if .Health.LastError}}<span class="role-health degraded">Degraded</span><div class="error-disclosure"><span class="error-disclosure-message"><span class="error-disclosure-text">{{.Health.Summary}}</span></span><button type="button" class="error-details-toggle" aria-expanded="false" aria-controls="role-health-{{.Role}}-popover" data-keep="aria-expanded">Details</button><div class="error-detail-popover" id="role-health-{{.Role}}-popover" hidden data-keep="hidden style"><pre class="error-detail-raw">{{.Health.LastError}}</pre></div></div>{{else if or .Health.HasCalls .Health.BackendModel}}<span class="role-health healthy">Healthy</span>{{else}}<span class="role-health unknown">No calls yet</span>{{end}}</span>
 </div>
 {{end}}
 </div>
+{{end}}
 <h3 class="section-heading">Connections</h3>
 <div class="connection-list">
 {{range .Connections}}
