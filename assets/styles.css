@@ -957,6 +957,75 @@ button.image-container.character-portrait:hover img {
     display: none;
 }
 
+.demo-privacy-notice,
+.demo-budget-banner {
+    flex-shrink: 0;
+    padding: 10px var(--spacing-md);
+    border: 1px solid var(--color-border);
+    border-bottom: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: var(--font-size-small);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.demo-privacy-notice {
+    background: var(--color-bg-secondary);
+    border-top-color: var(--color-tint-ok-edge);
+}
+
+.demo-budget-banner {
+    background: var(--color-tint-orange);
+    border-top-color: var(--color-tint-orange-edge);
+}
+
+.demo-banner-title {
+    font-weight: 600;
+    font-size: var(--font-size-base);
+    color: var(--color-text-primary);
+}
+
+.demo-budget-banner .demo-banner-title {
+    color: var(--color-accent-orange);
+}
+
+.demo-privacy-list {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--color-text-primary);
+}
+
+.demo-privacy-links,
+.demo-banner-text {
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.demo-privacy-links a {
+    color: var(--color-accent-ok);
+    text-decoration: underline;
+}
+
+.demo-banner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin-top: 2px;
+}
+
+.demo-banner-actions .btn-primary {
+    padding: 6px 14px;
+    font-size: var(--font-size-small);
+}
+
+.demo-budget-alt {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+}
+
 #command-form {
     display: flex;
     flex: 1 1 0;
@@ -1725,6 +1794,12 @@ button.image-container.character-portrait:hover img {
     background: transparent;
     color: var(--color-accent-red);
     border-color: var(--color-accent-red);
+}
+
+.connection-row .badge.demo-locked {
+    background: var(--color-bg-header);
+    color: var(--color-text-muted);
+    border-color: var(--color-border);
 }
 
 .settings-key-warning {

@@ -149,6 +149,7 @@ func parseServerFlags(args []string, lookupEnv func(string) (string, bool), stde
 	if visited["mock-script"] {
 		cfg.MockScript = mockFlag
 	}
+	applyTestDemoOverrides(&cfg, lookupEnv)
 	return cfg, level, nil
 }
 

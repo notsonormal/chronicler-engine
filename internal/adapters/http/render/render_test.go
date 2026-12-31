@@ -1011,3 +1011,108 @@ func TestStoryHistoryPagerUsesConfiguredPageSize(t *testing.T) {
 		}
 	}
 }
+
+func TestDemoModeMarkup(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+
+	nonDemoHeader, err := r.Header(views.Header{Line: "Game (1)"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(nonDemoHeader, "demo-state") {
+		t.Fatalf("non-demo header rendered demo-state: %s", nonDemoHeader)
+	}
+
+	demoHeader, err := r.Header(views.Header{
+		Line:            "Game (1)",
+		NeedsPrivacyAck: true,
+		Demo: views.DemoInfo{
+			Enabled:            true,
+			ProviderLabel:      "OpenRouter",
+			TermsURL:           "https://openrouter.ai/terms",
+			PrivacyURL:         "https://openrouter.ai/privacy",
+			LockedConnectionID: "demo",
+			BudgetExhausted:    true,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`id="demo-state"`,
+		`data-provider-label="OpenRouter"`,
+		`data-terms-url="https://openrouter.ai/terms"`,
+		`data-privacy-url="https://openrouter.ai/privacy"`,
+		`data-needs-privacy-ack="true"`,
+		`data-budget-exhausted="true"`,
+	} {
+		if !strings.Contains(demoHeader, want) {
+			t.Errorf("demo header missing %q: %s", want, demoHeader)
+		}
+	}
+
+	demoFailedStatus, err := r.Status(views.Status{
+		Kind:                views.Failed,
+		Failure:             failure.Failure{Line: failure.LineDemoLimitReached, Raw: "402"},
+		DemoBudgetExhausted: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(demoFailedStatus, `data-demo-budget-exhausted="true"`) {
+		t.Errorf("demo failed status missing data-demo-budget-exhausted: %s", demoFailedStatus)
+	}
+
+	visitorFailedStatus, err := r.Status(views.Status{
+		Kind:                views.Failed,
+		Failure:             failure.Failure{Line: failure.LineNoCredit, Raw: "402"},
+		DemoBudgetExhausted: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(visitorFailedStatus, "data-demo-budget-exhausted") {
+		t.Errorf("visitor failed status unexpectedly marked demo budget exhausted: %s", visitorFailedStatus)
+	}
+
+	settingsHTML, err := r.Settings(views.SettingsPanel{
+		DemoMode:           true,
+		BrowserStorageMode: true,
+		Connections: []views.ConnectionRow{{
+			ID: "demo", Name: "Demo OpenRouter", ProviderLabel: "OpenRouter", Model: "deepseek/deepseek-v4.1-flash", Locked: true,
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`badge demo-locked`, `Demo &middot; Locked`, `connection-test-open-demo`} {
+		if !strings.Contains(settingsHTML, want) {
+			t.Errorf("demo settings missing %q: %s", want, settingsHTML)
+		}
+	}
+	for _, forbidden := range []string{`subtab-text-check`, `settings-text-check`, `connection-edit-open-demo`, `/connections/demo/delete`} {
+		if strings.Contains(settingsHTML, forbidden) {
+			t.Errorf("demo settings unexpectedly contains %q: %s", forbidden, settingsHTML)
+		}
+	}
+
+	connFormHTML, err := r.ConnectionForm(views.ConnectionForm{
+		DemoMode:           true,
+		BrowserStorageMode: true,
+		FormAction:         "/connections/add",
+		Providers: []views.ChoiceOption{
+			{Value: "openrouter", Label: "OpenRouter", Selected: true},
+			{Value: "opencode-go", Label: "OpenCode Go"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(connFormHTML, `id="conn_api_key"`) || !strings.Contains(connFormHTML, " required") {
+		t.Errorf("demo connection form API key should be required: %s", connFormHTML)
+	}
+	if strings.Contains(connFormHTML, `id="conn_base_url"`) || !strings.Contains(connFormHTML, `id="conn_demo_base_url_note"`) {
+		t.Errorf("demo connection form should hide conn_base_url and show note: %s", connFormHTML)
+	}
+}

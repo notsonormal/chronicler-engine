@@ -151,13 +151,21 @@ func (r *Reader) demoBudgetExhausted(ctx context.Context, gameID *ident.GameID) 
 	}
 	if gameID != nil {
 		st := r.status(ctx, *gameID)
-		if st.State == jobspec.StatusFailed {
-			if fl, ok := r.failureLine(ctx, *gameID); ok && fl.Line == failure.LineDemoLimitReached {
-				return true
+		switch st.State {
+		case jobspec.StatusFailed:
+			if fl, ok := r.failureLine(ctx, *gameID); ok {
+				return fl.Line == failure.LineDemoLimitReached
 			}
-			if st.Label == failure.LineDemoLimitReached {
-				return true
-			}
+			return st.Label == failure.LineDemoLimitReached
+		case jobspec.StatusThinking, jobspec.StatusAutoplay:
+			return false
+		case jobspec.StatusIdle:
+		}
+	}
+	if cfg, err := r.store.Settings(ctx); err == nil {
+		locked := r.demo.Policy.LockedConnection.ID
+		if cfg.Slots.Narration != locked && cfg.Slots.Quantifier != locked && cfg.Slots.ObjectiveCheck != locked {
+			return false
 		}
 	}
 	newest, err := r.store.NewestPerRole(ctx)
