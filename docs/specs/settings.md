@@ -803,3 +803,26 @@ Then the response is 200
 And the provider request carries the NeuralWatt default address https://api.neuralwatt.com/v1/chat/completions and that environment key
 And a following GET /fragment/connections/new lists NeuralWatt between NanoGPT and Ollama
 ```
+#### Scenario 65: With no Connection the Settings panel asks for one and offers no empty role select
+
+```gherkin
+Given a fresh app state whose stored Settings hold no Connection
+When the client GET /screen?parts=settings
+Then the response is 200
+And the Connections panel holds one line that says to add a Connection
+And the Connections panel holds no role connection select for Narrator, Quantifier, or Objective check
+And the Add Connection control is present
+```
+
+#### Scenario 66: Adding the first Connection fills the Narrator and Quantifier slots and a turn then runs
+
+```gherkin
+Given a Game whose stored Settings hold no Connection
+When the client POST /connections/add with a new Connection
+Then the response is 200 with an empty body
+And the stored Settings name that Connection in the Narrator and Quantifier slots
+And the Settings panel renders that Connection selected in the Narrator and Quantifier role selects
+When the client POST /action with command="look" and the Job ends
+Then the Job does not fail
+```
+

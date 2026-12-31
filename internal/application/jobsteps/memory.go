@@ -194,9 +194,9 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 			if err != nil {
 				return jobspec.MemoryPlan{}, storyview.PresetReadError(presetID, err)
 			}
-			conn, ok := cfg.SlotConnection(kind)
-			if !ok {
-				return jobspec.MemoryPlan{}, errNoConnection
+			conn, err := slotConnection(cfg, kind)
+			if err != nil {
+				return jobspec.MemoryPlan{}, err
 			}
 			candidates = append(candidates, storyview.CutCandidate{
 				Kind:        kind,

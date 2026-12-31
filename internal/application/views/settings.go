@@ -40,6 +40,7 @@ type SettingsPanel struct {
 	Roles                    []SettingsRoleRow
 	Degraded                 bool
 	Connections              []ConnectionRow
+	HasConnections           bool
 	TextCheckOptions         []ChoiceOption
 	StopStoringPrompts       bool
 	StopStoringPromptsForced bool
@@ -171,6 +172,7 @@ func (r *Reader) Settings(ctx context.Context) (SettingsPanel, error) {
 		Roles:                    roleRows,
 		Degraded:                 slices.ContainsFunc(roleRows, func(r SettingsRoleRow) bool { return r.Health.LastError != "" }),
 		Connections:              connRows,
+		HasConnections:           len(cfg.Connections) > 0,
 		TextCheckOptions:         checkOpts,
 		StopStoringPrompts:       r.forceStopStoringPrompts || cfg.StopStoringPrompts,
 		StopStoringPromptsForced: r.forceStopStoringPrompts,

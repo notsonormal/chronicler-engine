@@ -30,7 +30,6 @@ func TestCheckRefusesSettingsThatNoGameCanRunWith(t *testing.T) {
 		spoil func(*settings.Settings)
 		want  string
 	}{
-		{"no connection", func(s *settings.Settings) { s.Connections = nil }, "at least one connection"},
 		{"empty id", func(s *settings.Settings) { s.Connections[0].ID = "" }, `connection id ""`},
 		{"same id twice", func(s *settings.Settings) { s.Connections[1].ID = "a" }, `connection id "a"`},
 		{"blank name", func(s *settings.Settings) { s.Connections[0].Name = "   " }, "empty name"},
@@ -53,6 +52,35 @@ func TestCheckRefusesSettingsThatNoGameCanRunWith(t *testing.T) {
 				t.Fatalf("Check() = %v, want an error with %q", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestZeroConnectionSettingsCheckAndFirstConnectionFillsRoleSlots(t *testing.T) {
+	t.Parallel()
+	empty := settings.Settings{}
+	if !empty.IsZero() {
+		t.Fatal("empty Settings should be zero")
+	}
+	if err := empty.Check(); err != nil {
+		t.Fatalf("zero-Connection Settings Check() = %v", err)
+	}
+	filled := empty.WithConnection(settings.Connection{ID: "first", Name: "First", Provider: settings.ProviderMock, Model: "m"})
+	if filled.Slots.Narration != "first" || filled.Slots.Quantifier != "first" {
+		t.Fatalf("first Connection slots = %+v", filled.Slots)
+	}
+	if err := filled.Check(); err != nil {
+		t.Fatalf("first Connection Check() = %v", err)
+	}
+	second := filled.WithConnection(settings.Connection{ID: "second", Name: "Second", Provider: settings.ProviderMock, Model: "m"})
+	if second.Slots.Narration != "first" || second.Slots.Quantifier != "first" {
+		t.Fatalf("second Connection changed slots to %+v", second.Slots)
+	}
+	if len(empty.Connections) != 0 {
+		t.Fatal("WithConnection mutated the receiver")
+	}
+	withSlot := settings.Settings{Slots: settings.ConnectionSlots{Narration: "ghost"}}
+	if err := withSlot.Check(); err == nil || !strings.Contains(err.Error(), "narration connection") {
+		t.Fatalf("zero-Connection Settings with a slot Check() = %v", err)
 	}
 }
 
@@ -318,5 +346,40 @@ func TestDeleteConnectionAndModeDefaultDomainRules(t *testing.T) {
 	}
 	if err := settings.CheckBundleTransition(base, base, world.ModeNovel, world.ModeInteractiveFiction, false, lookup); !errors.Is(err, errtext.ErrNotFound) {
 		t.Fatalf("unchanged missing preset on mode change = %v", err)
+	}
+}
+
+func TestWithInitialConnectionsFillsOnlySettingsWithoutConnections(t *testing.T) {
+	t.Parallel()
+	defaults := settings.Settings{
+		Connections: []settings.Connection{{ID: "file", Name: "File"}},
+		Slots:       settings.ConnectionSlots{Narration: "file", Quantifier: "file"},
+	}
+	stored := settings.Settings{TextCheck: settings.TextCheck{Mode: settings.TextCheckSpell}}
+	filled := stored.WithInitialConnections(defaults)
+	if len(filled.Connections) != 1 || filled.Connections[0].ID != "file" {
+		t.Fatalf("Connections = %+v", filled.Connections)
+	}
+	if filled.Slots.Narration != "file" || filled.Slots.Quantifier != "file" {
+		t.Fatalf("Slots = %+v", filled.Slots)
+	}
+	if filled.TextCheck.Mode != settings.TextCheckSpell {
+		t.Fatalf("stored TextCheck changed: %+v", filled.TextCheck)
+	}
+	if len(stored.Connections) != 0 {
+		t.Fatal("WithInitialConnections mutated its receiver")
+	}
+
+	existing := settings.Settings{
+		Connections: []settings.Connection{{ID: "stored", Name: "Stored"}},
+		Slots:       settings.ConnectionSlots{Narration: "stored", Quantifier: "stored"},
+	}
+	kept := existing.WithInitialConnections(defaults)
+	if len(kept.Connections) != 1 || kept.Connections[0].ID != "stored" || kept.Slots.Narration != "stored" {
+		t.Fatalf("WithInitialConnections changed existing Connections: %+v", kept)
+	}
+	noDefaults := stored.WithInitialConnections(settings.Settings{})
+	if len(noDefaults.Connections) != 0 || noDefaults.Slots != (settings.ConnectionSlots{}) {
+		t.Fatalf("WithInitialConnections with no defaults = %+v", noDefaults)
 	}
 }

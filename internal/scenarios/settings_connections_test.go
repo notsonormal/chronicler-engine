@@ -1029,3 +1029,54 @@ func TestNeuralWattConnectionUsesProviderDefaults(t *testing.T) {
 		t.Fatalf("API key = %q, want environment key", got.APIKey)
 	}
 }
+
+func zeroConnectionSettings() settings.Settings {
+	base := harness.SampleShipped().DefaultSettings
+	base.Connections = nil
+	base.Slots = settings.ConnectionSlots{}
+	return base
+}
+
+// [docs/specs/settings.md] SCENARIO: 65
+func TestZeroConnectionSettingsPanelAsksForOneAndHidesRoleSelects(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, zeroConnectionSettings(), harness.NoGame())
+	body := settingsPanel(t, a)
+	if !strings.Contains(body, "No Connection exists. Add one in Settings.") {
+		t.Fatalf("panel missing no-connection line: %s", body)
+	}
+	for _, forbidden := range []string{`id="role-select-narrator"`, `id="role-select-quantifier"`, `id="role-select-objective_check"`} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("zero-connection panel holds %s: %s", forbidden, body)
+		}
+	}
+	if !strings.Contains(body, `id="connection-add-open"`) {
+		t.Fatalf("panel missing Add Connection: %s", body)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 66
+func TestFirstConnectionFillsRoleSlotsAndATurnRuns(t *testing.T) {
+	t.Parallel()
+	a := appWithSettings(t, zeroConnectionSettings())
+	postExpectEmpty200(t, a, "/connections/add", connForm("First", "mock", "mock-1"))
+	cfg := storedSettings(t, a)
+	if len(cfg.Connections) != 1 {
+		t.Fatalf("Connections = %+v, want one", cfg.Connections)
+	}
+	id := cfg.Connections[0].ID
+	if cfg.Slots.Narration != id || cfg.Slots.Quantifier != id {
+		t.Fatalf("Slots = %+v, want %q in Narrator and Quantifier", cfg.Slots, id)
+	}
+	panel := settingsPanel(t, a)
+	for _, role := range []string{"narrator", "quantifier"} {
+		row := roleRowSection(t, panel, role)
+		if !strings.Contains(row, `<option value="`+string(id)+`" selected>`) {
+			t.Errorf("%s row does not select the first Connection: %s", role, row)
+		}
+	}
+	a.Run("look")
+	if status := a.Status(); strings.Contains(status, `data-status="failed"`) {
+		t.Fatalf("turn with the first Connection failed: %s", status)
+	}
+}

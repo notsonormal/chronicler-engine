@@ -148,9 +148,9 @@ func (b *Steps) collectPromptWithLoaded(ctx context.Context, call jobspec.Call, 
 	if err != nil {
 		return callPrompt{}, storyview.PresetReadError(presetID, err)
 	}
-	conn, ok := cfg.SlotConnection(spec.presetType)
-	if !ok {
-		return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordSettings, Err: errNoConnection}
+	conn, err := slotConnection(cfg, spec.presetType)
+	if err != nil {
+		return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordSettings, Err: err}
 	}
 	room, ok := spec.state.Room(w.Map)
 	if !ok {

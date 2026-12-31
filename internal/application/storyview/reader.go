@@ -13,10 +13,18 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
 var errNoConnection = errors.New("a Role names a Connection that the settings do not hold")
+
+func missingSlotConnection(cfg settings.Settings) error {
+	if len(cfg.Connections) == 0 {
+		return settings.ErrNoConnection
+	}
+	return errNoConnection
+}
 
 type NextNarrator struct {
 	GameID           ident.GameID
@@ -121,7 +129,7 @@ func (r *Reader) buildNextNarrator(
 	}
 	conn, ok := cfg.SlotConnection(preset.System)
 	if !ok {
-		return failWith(&jobspec.ReadError{Record: jobspec.RecordSettings, Err: errNoConnection})
+		return failWith(&jobspec.ReadError{Record: jobspec.RecordSettings, Err: missingSlotConnection(cfg)})
 	}
 	last := outline[len(outline)-1]
 	room, ok := last.State.Room(w.Map)

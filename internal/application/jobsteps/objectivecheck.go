@@ -75,9 +75,9 @@ func (m *modelAdapter) ObjectiveCheck(ctx context.Context, call jobspec.Call) (j
 	if err != nil {
 		return skipObjectiveCheck(storyview.PresetReadError(presetID, err))
 	}
-	conn, ok := cfg.SlotConnection(preset.ObjectiveCheck)
-	if !ok {
-		return skipObjectiveCheck(&jobspec.ReadError{Record: jobspec.RecordSettings, Err: errNoConnection})
+	conn, err := slotConnection(cfg, preset.ObjectiveCheck)
+	if err != nil {
+		return skipObjectiveCheck(&jobspec.ReadError{Record: jobspec.RecordSettings, Err: err})
 	}
 	view, err := m.readStoryView(ctx, g, call.Settings, w, msgs)
 	if err != nil {

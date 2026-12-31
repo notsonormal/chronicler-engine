@@ -497,3 +497,13 @@ Then the answer or the screen gives the cause of the failure, or the log names i
   | the names that the text check ignores, or its settings |
   | the names in the note of a story edit |
 ```
+
+#### Scenario 34: A refused turn with no Connection says no Connection exists and names Settings
+
+```gherkin
+Given a Game whose stored Settings hold no Connection
+When the client POST /action with command="look"
+And the Job ends
+And the client GET /screen?parts=status-display
+Then the status response carries the failed state and a line saying that no Connection exists and naming Settings
+```
