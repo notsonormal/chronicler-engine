@@ -403,6 +403,7 @@ func TestDecodeWorldFileRejectsHostileInputs(t *testing.T) {
 			"format.json":         validFormatJSON,
 			"worlds/a/world.json": validWorldJSON,
 			"settings.json":       []byte(`{}`),
+			"connections.json":    []byte(`{}`),
 		}), "settings"},
 		{"unexpected file inside world file", makeZip(map[string][]byte{
 			"format.json":         validFormatJSON,
@@ -632,5 +633,37 @@ func TestStaticImageReaderReadsAcrossDataDirsInOrder(t *testing.T) {
 	}
 	if _, ok, err := reader.ReadStaticImage("data/images/escape.png"); err == nil || ok {
 		t.Fatalf("escape.png = (ok=%v, err=%v), want error", ok, err)
+	}
+}
+
+func testZipBytes(t *testing.T, entries map[string][]byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, data := range entries {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// [docs/specs/settings.md] SCENARIO: 75
+func TestWorldFileRefusesConnectionsJSON(t *testing.T) {
+	t.Parallel()
+	raw := testZipBytes(t, map[string][]byte{
+		"format.json":         []byte(`{"format_version":1}`),
+		"worlds/a/world.json": []byte(`{"id":"a","name":"A","description":"D"}`),
+		"connections.json":    []byte(`{}`),
+	})
+	if _, err := (datafiles.WorldFileCodec{}).DecodeWorldFile(raw); err == nil || !strings.Contains(err.Error(), "connections") {
+		t.Fatalf("DecodeWorldFile with connections.json = %v", err)
 	}
 }

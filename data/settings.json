@@ -1,43 +1,4 @@
 {
-  "connections": [
-    {
-      "id": "openrouter-gpt-4o-mini",
-      "name": "openrouter-gpt-4o-mini",
-      "provider": "OpenRouter",
-      "model": "openai/gpt-4o-mini",
-      "single_user_message": false,
-      "structured_answers": true
-    },
-    {
-      "id": "deepseek-v4-flash",
-      "name": "deepseek-v4-flash",
-      "provider": "OpenRouter",
-      "model": "deepseek/deepseek-v4-flash",
-      "single_user_message": false,
-      "structured_answers": true,
-      "reasoning_effort": "low"
-    },
-    {
-      "id": "opencode-go-deepseek-v4.1-flash",
-      "name": "opencode-go-deepseek-v4.1-flash",
-      "provider": "OpenCodeGo",
-      "model": "deepseek-v4.1-flash",
-      "single_user_message": false,
-      "structured_answers": true,
-      "reasoning_effort": "low"
-    },
-    {
-      "id": "opencode-go-glm-5.3-flash",
-      "name": "opencode-go-glm-5.3-flash",
-      "provider": "OpenCodeGo",
-      "model": "glm-5.3-flash",
-      "single_user_message": false,
-      "structured_answers": true,
-      "reasoning_effort": "low"
-    }
-  ],
-  "narration_connection_id": "opencode-go-deepseek-v4.1-flash",
-  "quantifier_connection_id": "opencode-go-deepseek-v4.1-flash",
   "text_check": {
     "mode": "Disabled",
     "ignored_words": []

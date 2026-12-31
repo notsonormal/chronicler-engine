@@ -237,7 +237,8 @@ func TestLoadsTheSettingsAndThePresetOfTheObjectiveCheck(t *testing.T) {
 
 	withSlot := fstest.MapFS{
 		"worlds/a/world.json":     {Data: []byte(`{"id":"a","name":"A"}`)},
-		"settings.json":           {Data: []byte(`{"objective_check_connection_id":"checker"}`)},
+		"settings.json":           {Data: []byte(`{}`)},
+		"connections.json":        {Data: []byte(`{"connections":[{"id":"c","name":"C","provider":"mock","model":"m"},{"id":"checker","name":"Checker","provider":"mock","model":"m"}],"narration_connection_id":"c","quantifier_connection_id":"c","objective_check_connection_id":"checker"}`)},
 		"prompt_presets/x/p.json": {Data: []byte(`{"id":"p","name":"P","preset_type":"System"}`)},
 	}
 	shipped, err = datafiles.LoadShipped(withSlot)
@@ -305,7 +306,7 @@ func TestAMissingFolderIsEmpty(t *testing.T) {
 	fsys := fstest.MapFS{
 		"worlds/a/world.json":     {Data: []byte(`{"id":"a","name":"A","characters_dir":"nowhere"}`)},
 		"prompt_presets/x/p.json": {Data: []byte(`{"id":"p","name":"P","preset_type":"System"}`)},
-		"settings.json":           {Data: []byte(`{"connections":[{"id":"c"}],"narration_connection_id":"c","quantifier_connection_id":"c"}`)},
+		"settings.json":           {Data: []byte(`{}`)},
 	}
 	data, err := datafiles.LoadShipped(fsys)
 	if err != nil {
@@ -497,7 +498,7 @@ func TestLoadShippedDirsMergesWorldsWithoutExtraSettingsOrPresets(t *testing.T) 
 	writeTestDataFile(t, dirA, "worlds/alpha/world.json", `{"id":"alpha","name":"Alpha"}`)
 	writeTestDataFile(t, dirA, "personas/traveler.json", `{"name":"Traveler"}`)
 	writeTestDataFile(t, dirA, "prompt_presets/system/sys.json", `{"id":"sys_default","name":"Default","preset_type":"System","allowed_modes":["novel"]}`)
-	writeTestDataFile(t, dirA, "settings.json", `{"connections":[{"id":"c","name":"C","provider":"mock","model":"m"}],"narration_connection_id":"c","quantifier_connection_id":"c"}`)
+	writeTestDataFile(t, dirA, "connections.json", `{"connections":[{"id":"c","name":"C","provider":"mock","model":"m"}],"narration_connection_id":"c","quantifier_connection_id":"c"}`)
 
 	writeTestDataFile(t, dirB, "worlds/beta/world.json", `{"id":"beta","name":"Beta","characters_dir":"beta"}`)
 	writeTestDataFile(t, dirB, "characters/beta/warden.json", `{"id":"warden","name":"Warden"}`)
@@ -722,6 +723,92 @@ func TestThePKGirlHidesPlacesAndNamesThePlacesOfItsObjectives(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 73
+func TestLoadConnectionsJoinsFoldersAndFillsMissingSlots(t *testing.T) {
+	t.Parallel()
+	dirA := t.TempDir()
+	dirB := t.TempDir()
+	writeTestDataFile(t, dirA, "settings.json", `{"text_check":{"mode":"spell"}}`)
+	writeTestDataFile(t, dirA, "connections.json", `{"connections":[{"id":"a","name":"A","provider":"mock","model":"m"}]}`)
+	writeTestDataFile(t, dirB, "connections.json", `{"connections":[{"id":"b","name":"B","provider":"mock","model":"m"}],"impersonate_connection_id":"b"}`)
+
+	shipped, err := datafiles.LoadShippedDirs([]string{dirA, dirB})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := shipped.DefaultSettings
+	if len(cfg.Connections) != 2 || cfg.Connections[0].ID != "a" || cfg.Connections[1].ID != "b" {
+		t.Fatalf("Connections = %+v", cfg.Connections)
+	}
+	if cfg.Slots.Narration != "a" || cfg.Slots.Quantifier != "a" || cfg.Slots.Impersonate != "b" {
+		t.Fatalf("Slots = %+v", cfg.Slots)
+	}
+	if cfg.TextCheck.Mode != settings.TextCheckSpell {
+		t.Fatalf("TextCheck = %+v", cfg.TextCheck)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 74
+func TestLoadConnectionsRefusesDuplicatesAndDoubleSetSlotsWithBothPaths(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		b    string
+	}{
+		{"id", `{"connections":[{"id":"a","name":"Other","provider":"mock","model":"m"}]}`},
+		{"name", `{"connections":[{"id":"other","name":" a ","provider":"mock","model":"m"}]}`},
+		{"slot", `{"connections":[{"id":"b","name":"B","provider":"mock","model":"m"}],"narration_connection_id":"b"}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dirA := t.TempDir()
+			dirB := t.TempDir()
+			writeTestDataFile(t, dirA, "connections.json", `{"connections":[{"id":"a","name":"A","provider":"mock","model":"m"}],"narration_connection_id":"a"}`)
+			writeTestDataFile(t, dirB, "connections.json", tc.b)
+			_, err := datafiles.LoadShippedDirs([]string{dirA, dirB})
+			if err == nil {
+				t.Fatal("expected error")
+			}
+			pathA := filepath.Join(dirA, "connections.json")
+			pathB := filepath.Join(dirB, "connections.json")
+			if !strings.Contains(err.Error(), pathA) || !strings.Contains(err.Error(), pathB) {
+				t.Fatalf("error %q must name both %q and %q", err, pathA, pathB)
+			}
+		})
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 74
+func TestAConnectionSlotNamingNoConnectionAndBadJSONStopTheStartWithThePath(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeTestDataFile(t, dir, "connections.json", `{"connections":[{"id":"a","name":"A","provider":"mock","model":"m"}],"quantifier_connection_id":"ghost"}`)
+	if _, err := datafiles.LoadShippedDirs([]string{dir}); err == nil || !strings.Contains(err.Error(), filepath.Join(dir, "connections.json")) || !strings.Contains(err.Error(), "ghost") {
+		t.Fatalf("slot error = %v", err)
+	}
+	bad := t.TempDir()
+	writeTestDataFile(t, bad, "connections.json", `{"connections":[`)
+	if _, err := datafiles.LoadShippedDirs([]string{bad}); err == nil || !strings.Contains(err.Error(), filepath.Join(bad, "connections.json")) {
+		t.Fatalf("bad JSON error = %v", err)
+	}
+}
+
+// [docs/specs/settings.md] SCENARIO: 74
+func TestSettingsJsonRefusesConnectionFieldsAndNamesConnectionsJson(t *testing.T) {
+	t.Parallel()
+	for _, field := range []string{"connections", "narration_connection_id", "quantifier_connection_id", "objective_check_connection_id", "impersonate_connection_id", "options_connection_id"} {
+		fsys := fstest.MapFS{
+			"worlds/a/world.json": {Data: []byte(`{"id":"a","name":"A"}`)},
+			"settings.json":       {Data: []byte(`{"` + field + `":null}`)},
+		}
+		_, err := datafiles.LoadShipped(fsys)
+		if err == nil || !strings.Contains(err.Error(), "connections.json") || !strings.Contains(err.Error(), field) {
+			t.Errorf("%s: error = %v, want connections.json", field, err)
 		}
 	}
 }

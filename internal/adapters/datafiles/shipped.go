@@ -12,6 +12,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -190,7 +191,106 @@ func LoadShippedSources(sources []ShippedSource) (ports.Shipped, error) {
 		shipped.DefaultSettings = cfg
 	}
 
+	conns, slots, err := loadConnections(sources)
+	if err != nil {
+		return ports.Shipped{}, err
+	}
+	shipped.DefaultSettings.Connections = conns
+	shipped.DefaultSettings.Slots = slots
 	return shipped, nil
+}
+
+func loadConnections(sources []ShippedSource) ([]settings.Connection, settings.ConnectionSlots, error) {
+	var merged []settings.Connection
+	var slots settings.ConnectionSlots
+	slotPaths := map[string]string{}
+	connIDPaths := map[ident.ConnectionID]string{}
+	connNamePaths := map[string]string{}
+	setSlot := func(slot string, id ident.ConnectionID, path string) error {
+		if id == "" {
+			return nil
+		}
+		if prev, dup := slotPaths[slot]; dup {
+			return fmt.Errorf("connections.json sets slot %s in %s and %s", slot, prev, path)
+		}
+		slotPaths[slot] = path
+		switch slot {
+		case "narration_connection_id":
+			slots.Narration = id
+		case "quantifier_connection_id":
+			slots.Quantifier = id
+		case "objective_check_connection_id":
+			slots.ObjectiveCheck = id
+		case "impersonate_connection_id":
+			slots.Impersonate = id
+		case "options_connection_id":
+			slots.Options = id
+		}
+		return nil
+	}
+	for _, src := range sources {
+		loc := sourceLocation(src.Path, "connections.json")
+		dto, ok, err := loadConnectionsPresence(src.FS)
+		if err != nil {
+			return nil, settings.ConnectionSlots{}, fmt.Errorf("%s: %w", loc, err)
+		}
+		if !ok {
+			continue
+		}
+		for _, c := range dto.Connections {
+			if prev, dup := connIDPaths[c.ID]; dup {
+				return nil, settings.ConnectionSlots{}, fmt.Errorf("duplicate Connection id %q in %s and %s", c.ID, prev, loc)
+			}
+			connIDPaths[c.ID] = loc
+			nameKey := strings.ToLower(strings.TrimSpace(c.Name))
+			if prev, dup := connNamePaths[nameKey]; dup {
+				return nil, settings.ConnectionSlots{}, fmt.Errorf("duplicate Connection name %q in %s and %s", c.Name, prev, loc)
+			}
+			connNamePaths[nameKey] = loc
+			merged = append(merged, c)
+		}
+		for _, s := range []struct {
+			key   string
+			value ident.ConnectionID
+		}{
+			{"narration_connection_id", dto.NarrationConnection},
+			{"quantifier_connection_id", dto.QuantifierConnection},
+			{"objective_check_connection_id", dto.ObjectiveCheckConnection},
+			{"impersonate_connection_id", dto.ImpersonateConnection},
+			{"options_connection_id", dto.OptionsConnection},
+		} {
+			if err := setSlot(s.key, s.value, loc); err != nil {
+				return nil, settings.ConnectionSlots{}, err
+			}
+		}
+	}
+	if len(merged) > 0 {
+		if slots.Narration == "" {
+			slots.Narration = merged[0].ID
+		}
+		if slots.Quantifier == "" {
+			slots.Quantifier = merged[0].ID
+		}
+	}
+	for _, slot := range []struct {
+		key   string
+		value ident.ConnectionID
+	}{
+		{"narration_connection_id", slots.Narration},
+		{"quantifier_connection_id", slots.Quantifier},
+		{"objective_check_connection_id", slots.ObjectiveCheck},
+		{"impersonate_connection_id", slots.Impersonate},
+		{"options_connection_id", slots.Options},
+	} {
+		if slot.value == "" {
+			continue
+		}
+		if _, ok := connIDPaths[slot.value]; !ok {
+			loc := slotPaths[slot.key]
+			return nil, settings.ConnectionSlots{}, fmt.Errorf("%s: %s names no Connection %q", loc, slot.key, slot.value)
+		}
+	}
+	return merged, slots, nil
 }
 
 func sourceLocation(root, rel string) string {

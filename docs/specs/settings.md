@@ -826,3 +826,27 @@ When the client POST /action with command="look" and the Job ends
 Then the Job does not fail
 ```
 
+#### Scenario 73: Connections files of all data folders join into one list
+
+```gherkin
+Given two data folders with one connections.json each, where the second fills a slot the first left empty
+When the shipped data loads
+Then the Connections from both files are present in folder order
+And the slot from the second file is filled
+```
+
+#### Scenario 74: An invalid Connections file stops startup and names its path
+
+```gherkin
+Given data folders whose connections.json files have a duplicate Connection id or name, two assignments of one slot, a slot naming no Connection, or bad JSON, or a settings.json holds a Connection field
+When the shipped data loads
+Then the load fails with an error naming the connections.json path or the field in settings.json
+```
+
+#### Scenario 75: World files and Game files refuse connections.json
+
+```gherkin
+Given a World file or a Game file zip that holds connections.json
+When the zip is decoded
+Then the decode fails with an error naming connections
+```

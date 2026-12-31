@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
@@ -30,6 +29,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
@@ -69,10 +69,7 @@ type proofApp struct {
 
 func newProofApp(t *testing.T, st state) *proofApp {
 	t.Helper()
-	data, err := datafiles.LoadShipped(os.DirFS(dataDir))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := shippeddata.LoadShipped(t, dataDir)
 	envMap := map[string]string{}
 	for k, v := range st.Env {
 		envMap[k] = v
@@ -464,10 +461,7 @@ type lorebookFixture struct {
 
 func newS8ProofApp(t *testing.T, s8 s8State) *proofApp {
 	t.Helper()
-	data, err := datafiles.LoadShipped(os.DirFS(dataDir))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := shippeddata.LoadShipped(t, dataDir)
 	meta := s8.World
 	meta.Map = s8.Map.Overworld
 	var lb world.Lorebook
@@ -680,10 +674,7 @@ type triggerDTO struct {
 
 func newS9ProofApp(t *testing.T, s9 s9State) *proofApp {
 	t.Helper()
-	data, err := datafiles.LoadShipped(os.DirFS(dataDir))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := shippeddata.LoadShipped(t, dataDir)
 	meta := s9.World
 	meta.Map = s9.Map.Overworld
 	w := world.World{WorldMeta: meta, Lorebook: s9.Lorebook.lorebook(), Triggers: triggersOf(s9.Triggers)}.WithDefaults()
@@ -838,10 +829,7 @@ type objectivesProofState struct {
 
 func newObjectivesProofApp(t *testing.T, st objectivesProofState) *proofApp {
 	t.Helper()
-	data, err := datafiles.LoadShipped(os.DirFS(dataDir))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := shippeddata.LoadShipped(t, dataDir)
 	meta := st.World
 	meta.Map = st.Map.Overworld
 	objs := make([]world.Objective, len(st.Objectives))

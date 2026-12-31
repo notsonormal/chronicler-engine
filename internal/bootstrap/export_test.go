@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/sqlite"
 	"github.com/notsonormal/chronicler-engine/internal/application/export"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -17,6 +16,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
 )
 
 const testSecretKey = "sk-secret-test-key"
@@ -36,10 +36,7 @@ func TestExportCreatesNoFolderOrDatabase(t *testing.T) {
 func seedExportDB(t *testing.T, dbPath, dataDir string) (ident.GameID, ident.GameID) {
 	t.Helper()
 	ctx := context.Background()
-	shipped, err := datafiles.LoadShipped(os.DirFS(dataDir))
-	if err != nil {
-		t.Fatalf("LoadShipped: %v", err)
-	}
+	shipped := shippeddata.LoadShipped(t, dataDir)
 	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: shipped})
 	if err != nil {
 		t.Fatalf("OpenSQLite: %v", err)

@@ -2,7 +2,6 @@ package bootstrap_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -14,6 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
 	"github.com/notsonormal/chronicler-engine/internal/bootstrap"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
 )
 
 type stepSignal struct {
@@ -139,7 +139,7 @@ func mockData(t *testing.T) string {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		if e.Name() == "settings.json" {
+		if e.Name() == "settings.json" || e.Name() == "connections.json" {
 			continue
 		}
 		abs, _ := filepath.Abs(filepath.Join("../../data", e.Name()))
@@ -151,16 +151,10 @@ func mockData(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var s map[string]any
-	if err := json.Unmarshal(raw, &s); err != nil {
-		t.Fatal(err)
-	}
-	s["connections"] = []any{map[string]any{"id": "mock", "name": "Mock", "provider": "Mock", "model": "mock-1", "max_context_tokens": 32768, "single_user_message": false}}
-	s["narration_connection_id"], s["quantifier_connection_id"] = "mock", "mock"
-	raw, _ = json.Marshal(s)
 	if err := os.WriteFile(filepath.Join(dir, "settings.json"), raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	shippeddata.WriteMockConnections(t, dir, "")
 	return dir
 }
 

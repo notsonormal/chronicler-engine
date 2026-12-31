@@ -1,111 +1,9 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Chronicler Engine Settings",
-  "description": "Application settings for Chronicler Engine including LLM connections and text check configuration.",
+  "description": "Application settings for Chronicler Engine including text check and Agent configuration. Connections belong in connections.json.",
   "type": "object",
   "properties": {
-    "connections": {
-      "type": "array",
-      "description": "LLM API connections available to the engine.",
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Unique identifier for this connection."
-          },
-          "name": {
-            "type": "string",
-            "description": "Human-readable name for this connection."
-          },
-          "provider": {
-            "type": "string",
-            "enum": ["OpenRouter", "Mock", "Ollama", "OpenCodeGo", "NanoGPT", "NeuralWatt", "Custom"],
-            "description": "LLM backend provider."
-          },
-          "model": {
-            "type": "string",
-            "description": "Model identifier string (provider-specific)."
-          },
-          "api_key": {
-            "type": "string",
-            "description": "Optional API key. If it is omitted or blank, an OpenRouter, OpenCodeGo, NanoGPT or NeuralWatt connection at its default base URL uses the environment variable of the provider. Ollama uses no key, and a Custom provider needs one only when its service does."
-          },
-          "base_url": {
-            "type": "string",
-            "description": "Optional base URL for the provider API. A Custom provider has no address of its own, so it needs one, such as https://api.neuralwatt.com/v1."
-          },
-          "single_user_message": {
-            "type": "boolean",
-            "default": false,
-            "description": "Whether to combine system + user into a single user message."
-          },
-          "max_output_tokens": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "Optional most tokens a call to this connection may ask the model to write, reasoning included. When absent, the default of 32,768 applies. A call asks for the smaller of this and the room its prompt leaves in the context window."
-          },
-          "call_timeout_secs": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "Optional seconds a call to this connection may take before the engine gives up. When absent, the default of 180 applies."
-          },
-          "max_context_tokens": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "Optional maximum context window size in tokens."
-          },
-          "max_history_tokens": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "Optional history size: the most tokens of story history a call that writes a Narration, an Impersonate Input or an event Narration may hold. When absent, the default of 24,576 applies. The room in the context window can make the history space smaller."
-          },
-          "reasoning_effort": {
-            "type": "string",
-            "enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
-            "description": "Optional reasoning effort, sent to every provider as the flat reasoning_effort field. When absent, no reasoning field is sent and the model default applies."
-          },
-          "provider_order": {
-            "type": "array",
-            "items": { "type": "string", "minLength": 1 },
-            "description": "Optional upstream hosts an OpenRouter connection tries, in order. Sent as provider.order. Other providers ignore it."
-          },
-          "pin_provider_order": {
-            "type": "boolean",
-            "default": false,
-            "description": "Whether to use only the hosts of provider_order, with no fallback to other hosts. Sent as provider.allow_fallbacks = false."
-          },
-          "structured_answers": {
-            "type": "boolean",
-            "default": false,
-            "description": "Whether to send a JSON schema with each call that has one, so that the provider holds the answer to it. Turn it on only for a provider and model that support response_format json_schema."
-          }
-        },
-        "required": ["id", "name", "provider", "model"],
-        "additionalProperties": false
-      },
-      "minItems": 1
-    },
-    "narration_connection_id": {
-      "type": "string",
-      "description": "Connection ID to use for narrative generation. Must reference an entry in connections."
-    },
-    "quantifier_connection_id": {
-      "type": "string",
-      "description": "Connection ID to use for the quantifier/parser. Must reference an entry in connections."
-    },
-    "objective_check_connection_id": {
-      "type": "string",
-      "description": "Connection ID to use for Objective check. Must reference an entry in connections. When absent, Objective check uses the quantifier connection."
-    },
-    "impersonate_connection_id": {
-      "type": "string",
-      "description": "Connection ID to use for Impersonate. Must reference an entry in connections. When absent, Impersonate uses the narration connection."
-    },
-    "options_connection_id": {
-      "type": "string",
-      "description": "Connection ID to use for Options. Must reference an entry in connections. When absent, Options uses the narration connection."
-    },
     "text_check": {
       "type": "object",
       "description": "Configuration for the text check (spell/grammar) feature.",
@@ -190,6 +88,5 @@
       }
     }
   },
-  "additionalProperties": false,
-  "required": ["connections", "narration_connection_id", "quantifier_connection_id"]
+  "additionalProperties": false
 }

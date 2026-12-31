@@ -965,3 +965,17 @@ func assertCollectionFieldsNonZero(t *testing.T, root string, val reflect.Value)
 	}
 	checkType(root, val.Type())
 }
+
+// [docs/specs/settings.md] SCENARIO: 75
+func TestGameFileRefusesConnectionsJSON(t *testing.T) {
+	t.Parallel()
+	raw := testZipBytes(t, map[string][]byte{
+		"format.json":         []byte(`{"format_version":1,"format_kind":"game"}`),
+		"worlds/a/world.json": []byte(`{"id":"a","name":"A","description":"D"}`),
+		"game.json":           []byte(`{"world_key":"a","persona_key":"p","name":"g","display_name":"G","settings":{"narrator_mode":"novel","perspective":"third","tense":"past","presets":{}},"dock":{"offered":[]},"messages":[],"player_changes":[]}`),
+		"connections.json":    []byte(`{}`),
+	})
+	if _, err := (datafiles.GameFileCodec{}).DecodeGameFile(raw); err == nil || !strings.Contains(err.Error(), "connections") {
+		t.Fatalf("DecodeGameFile with connections.json = %v", err)
+	}
+}
