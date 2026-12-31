@@ -60,6 +60,8 @@ type sequence struct {
 	rt      *rapid.T
 	bt      *testing.T // the test of the bubble: its context is the one for queries
 	w       *World
+	pause   *AutoplayPause
+	armed   map[jobspec.GameID]*PauseHandle
 	last    jobspec.Revision
 	removed map[jobspec.GameID]bool
 }
@@ -83,10 +85,23 @@ func rethrowStop(failure any)    { panic(failure) }
 func rethrowPanic(failure any)   { panic(failure) }
 
 func runSequence(rt *rapid.T, t *testing.T, ctor Constructor, batch *tlc.Batch, n int, accepted *atomic.Int64, world *atomic.Pointer[World]) {
-	w := NewWorld(t, ctor, Toggles(rapid.Bool().Draw(rt, "toggle A"), rapid.Bool().Draw(rt, "toggle B")))
+	pause := &AutoplayPause{}
+	wrapped := func(d jobspec.Deps) jobspec.Engine {
+		d.HoldRun = pause.HoldRun
+		return ctor(d)
+	}
+	w := NewWorld(t, wrapped, Toggles(rapid.Bool().Draw(rt, "toggle A"), rapid.Bool().Draw(rt, "toggle B")))
 	world.Store(w)
-	s := &sequence{rt: rt, bt: t, w: w, removed: map[jobspec.GameID]bool{}}
+	s := &sequence{
+		rt:      rt,
+		bt:      t,
+		w:       w,
+		pause:   pause,
+		armed:   map[jobspec.GameID]*PauseHandle{},
+		removed: map[jobspec.GameID]bool{},
+	}
 	defer func() {
+		s.releaseAllPauses()
 		log := w.Rec.Log() // before Finish: the answers that Finish forces are not part of the run
 		problems := w.Rec.Problems()
 		w.Finish()
@@ -110,8 +125,17 @@ func runSequence(rt *rapid.T, t *testing.T, ctor Constructor, batch *tlc.Batch, 
 	s.drain()
 }
 
+func (s *sequence) releaseAllPauses() {
+	for g, h := range s.armed {
+		s.pause.cancel(g)
+		h.Release()
+		delete(s.armed, g)
+	}
+}
+
 func (s *sequence) drain() {
 	w := s.w
+	s.releaseAllPauses()
 	w.Model.ReleaseAll()
 	for range 200 {
 		w.Settle()
@@ -153,9 +177,18 @@ func (s *sequence) full() bool {
 var allActions = []string{
 	"type", "guide", "impersonate", "options", "continue", "retry", "retrigger", "rewrite", "another", "use", "show",
 	"edit", "delete", "swipe", "room", "save", "autoplay", "stop", "reset", "switch", "remove", "load",
-	"pair", "pair",
+	"pair", "pair", "holdRun", "releaseRun", "busyRequest", "busyRequest",
 	"hold", "holdAll", "release", "release", "failNext", "panicNext", "answerEmpty",
 	"storeFault", "sendReadFault", "advance",
+}
+
+var busyStepRoles = []jobspec.Role{
+	jobspec.RoleNarrator, jobspec.RoleQuantifier, jobspec.RoleOptions, jobspec.RoleStoryMemory,
+}
+
+var busyFollowUps = []string{
+	"type", "guide", "impersonate", "options", "continue", "retry", "retrigger", "rewrite",
+	"edit", "delete", "swipe", "room", "save", "autoplay", "stop", "reset", "switch", "remove",
 }
 
 // Sampled for concurrent pairs because the model holds one Action box value per Game.
@@ -184,6 +217,12 @@ func (s *sequence) act(name string) {
 	switch name {
 	case "pair":
 		s.pair()
+	case "holdRun":
+		s.holdRun()
+	case "releaseRun":
+		s.releaseRun()
+	case "busyRequest":
+		s.busyRequest()
 	case "load":
 		w.Load()
 	case "hold":
@@ -216,6 +255,49 @@ func (s *sequence) act(name string) {
 	default:
 		s.request(name)()
 	}
+}
+
+func (s *sequence) holdRun() {
+	g := s.w.PageGame()
+	if s.w.Store.Peek(g) == nil {
+		g = s.game()
+	}
+	if prev := s.armed[g]; prev != nil {
+		s.pause.cancel(g)
+		prev.Release()
+		delete(s.armed, g)
+	}
+	s.armed[g] = s.pause.Hold(g)
+	if !s.w.Eng.Status(s.bt.Context(), g).Busy {
+		n := rapid.IntRange(2, 4).Draw(s.rt, "cycles")
+		s.w.Autoplay(&n)
+	}
+}
+
+func (s *sequence) releaseRun() {
+	if len(s.armed) == 0 {
+		return
+	}
+	for g, h := range s.armed {
+		s.pause.cancel(g)
+		h.Release()
+		delete(s.armed, g)
+		break
+	}
+}
+
+func (s *sequence) busyRequest() {
+	w := s.w
+	g := w.PageGame()
+	if w.Store.Peek(g) != nil && !w.Eng.Status(s.bt.Context(), g).Busy {
+		role := rapid.SampledFrom(busyStepRoles).Draw(s.rt, "busy role")
+		w.Model.Next(role, Plan{Hold: true, IgnoreCancel: rapid.Bool().Draw(s.rt, "ignore cancel")})
+		starter := rapid.SampledFrom([]string{"type", "impersonate", "options", "autoplay"}).Draw(s.rt, "starter")
+		s.request(starter)()
+		w.Settle()
+	}
+	followUp := rapid.SampledFrom(busyFollowUps).Draw(s.rt, "busy request")
+	s.request(followUp)()
 }
 
 // A call cancelled by a Stop, reset or delete that ignores the cancel is still held: its answer

@@ -82,3 +82,13 @@ func (h *PauseHandle) WaitPaused() { <-h.state.paused }
 func (h *PauseHandle) Release() {
 	h.state.release()
 }
+
+func (p *AutoplayPause) cancel(game jobspec.GameID) {
+	p.mu.Lock()
+	st := p.armed[game]
+	delete(p.armed, game)
+	p.mu.Unlock()
+	if st != nil {
+		st.release()
+	}
+}

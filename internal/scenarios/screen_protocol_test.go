@@ -264,25 +264,48 @@ func TestStampOfAnswerIsStampAfterItsWrite(t *testing.T) {
 func TestBusyRefusalAnswers409WithWaitLineAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	busyCases := []struct {
+		pattern  string
 		uri      string
 		form     url.Values
 		sentence string
 	}{
-		{"/action", harness.Command("/guide   "), "the Action was not sent"},
-		{"/action/check", harness.Command("/guide   "), "the Action was not sent"},
-		{"/autoplay", url.Values{"cycles": {"2"}}, "the Autoplay run did not start"},
-		{"/swipe/new", url.Values{"message": {"999999"}}, "the Retry was not started"},
-		{"/retrigger", url.Values{"message": {"999999"}}, "the Retrigger was not started"},
-		{"/events/trigger", url.Values{"message": {"1"}, "trigger": {"missing"}}, "the event was not started"},
-		{"/history/999999", url.Values{"text": {"edited"}}, "the edit was not saved"},
-		{"/history/delete", url.Values{"message": {"999999"}}, "the Message was not deleted"},
-		{"/message/1/swipe/99", nil, "the swipe was not switched"},
-		{"/message/1/room", url.Values{"room_id": {"no_such_room"}}, "the Room was not changed"},
-		{"/rewrite", url.Values{"message": {"1"}, "request": {""}}, "the Draft was not started"},
-		{"/rewrite/new-draft", url.Values{"message": {"1"}}, "the Draft was not started"},
-		{"/rewrite/show", url.Values{"message": {"1"}, "draft": {"999"}}, "the Draft was not shown"},
-		{"/rewrite/use", url.Values{"message": {"1"}, "draft": {"999"}}, "the Draft was not used"},
-		{"/rewrite/remove", url.Values{"message": {"1"}, "request": {"999"}}, "the request was not removed"},
+		{"/action", "/action", harness.Command("/guide   "), "the Action was not sent"},
+		{"/action/check", "/action/check", harness.Command("/guide   "), "the Action was not sent"},
+		{"/autoplay", "/autoplay", url.Values{"cycles": {"2"}}, "the Autoplay run did not start"},
+		{"/swipe/new", "/swipe/new", url.Values{"message": {"999999"}}, "the Retry was not started"},
+		{"/retrigger", "/retrigger", url.Values{"message": {"999999"}}, "the Retrigger was not started"},
+		{"/events/trigger", "/events/trigger", url.Values{"message": {"1"}, "trigger": {"missing"}}, "the event was not started"},
+		{"/history/{id}", "/history/999999", url.Values{"text": {"edited"}}, "the edit was not saved"},
+		{"/history/delete", "/history/delete", url.Values{"message": {"999999"}}, "the Message was not deleted"},
+		{"/message/{id}/swipe/{index}", "/message/1/swipe/99", nil, "the swipe was not switched"},
+		{"/message/{id}/room", "/message/1/room", url.Values{"room_id": {"no_such_room"}}, "the Room was not changed"},
+		{"/rewrite", "/rewrite", url.Values{"message": {"1"}, "request": {""}}, "the Draft was not started"},
+		{"/rewrite/new-draft", "/rewrite/new-draft", url.Values{"message": {"1"}}, "the Draft was not started"},
+		{"/rewrite/show", "/rewrite/show", url.Values{"message": {"1"}, "draft": {"999"}}, "the Draft was not shown"},
+		{"/rewrite/use", "/rewrite/use", url.Values{"message": {"1"}, "draft": {"999"}}, "the Draft was not used"},
+		{"/rewrite/remove", "/rewrite/remove", url.Values{"message": {"1"}, "request": {"999"}}, "the request was not removed"},
+		{"/game/characters/save", "/game/characters/save", url.Values{"target_kind": {"character"}, "target_id": {"missing"}}, "the card changes were not saved"},
+		{"/game/characters/reset", "/game/characters/reset", url.Values{"target_kind": {"character"}, "target_id": {"missing"}, "field": {"scenario"}}, "the field was not reset to the World's text"},
+		{"/game/characters/card-change", "/game/characters/card-change", url.Values{"card_change_id": {"999999"}, "undone": {"true"}}, "the story card change was not updated"},
+	}
+
+	wantBusy := map[string]bool{}
+	for _, r := range server.Routes(false) {
+		if r.Scope == server.ScopeGameBound && r.Method == http.MethodPost && r.Pattern != "/status/reset-busy" && r.Pattern != "/reset" {
+			wantBusy[r.Pattern] = true
+		}
+	}
+	seenBusy := map[string]bool{}
+	for _, tc := range busyCases {
+		if !wantBusy[tc.pattern] {
+			t.Fatalf("busyCases pattern %q is not a busy-blocked ScopeGameBound POST route", tc.pattern)
+		}
+		seenBusy[tc.pattern] = true
+	}
+	for pattern := range wantBusy {
+		if !seenBusy[pattern] {
+			t.Fatalf("busyCases omits ScopeGameBound POST route %q", pattern)
+		}
 	}
 
 	idle := harness.New(t)

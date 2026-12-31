@@ -271,26 +271,10 @@ func TestPlayerCardChangePromptCoverageAcrossAllCallKindsAndIsolatedGames(t *tes
 	}
 }
 
-func TestPlayerCardChangeConflictBusyNoopAndDeletedCharacter(t *testing.T) {
+func TestPlayerCardChangeResetAndStoryConflictsAndDeletedCharacter(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(allCallKindsPromptSeed))
 	ref := jobspec.GameRef{Kind: jobspec.NamesGame, Game: a.Game}
-
-	revBefore := a.Engine.SavePlayerChanges(t.Context(), ref, jobspec.PlayerCardEdit{
-		TargetKind: story.CardCharacter,
-		TargetID:   "ann",
-		Fields: []jobspec.PlayerFieldEdit{{
-			Field:        story.FieldScenario,
-			StartingText: "World Ann scenario.",
-			NewText:      "World Ann scenario.",
-		}},
-	})
-	if revBefore.Refusal != nil {
-		t.Fatalf("no-op save refused: %+v", revBefore.Refusal)
-	}
-	if pcs, _ := a.Store.PlayerChanges(t.Context(), a.Game); len(pcs) != 0 {
-		t.Fatalf("no-op save stored %+v", pcs)
-	}
 
 	ann, err := a.Store.Character(t.Context(), "tower", "ann")
 	if err != nil {
@@ -299,24 +283,6 @@ func TestPlayerCardChangeConflictBusyNoopAndDeletedCharacter(t *testing.T) {
 	ann.Scenario = "Author updated scenario."
 	if err := a.Store.SaveCharacter(t.Context(), ann); err != nil {
 		t.Fatal(err)
-	}
-	conflictRep := a.Engine.SavePlayerChanges(t.Context(), ref, jobspec.PlayerCardEdit{
-		TargetKind: story.CardCharacter,
-		TargetID:   "ann",
-		Fields: []jobspec.PlayerFieldEdit{{
-			Field:        story.FieldScenario,
-			StartingText: "World Ann scenario.",
-			NewText:      "Player typed scenario.",
-		}},
-	})
-	if conflictRep.Refusal == nil || conflictRep.Refusal.Status != 409 || conflictRep.Refusal.Reason != jobspec.ReasonConflict {
-		t.Fatalf("expected 409 conflict, got %+v", conflictRep.Refusal)
-	}
-	if len(conflictRep.Refusal.CardConflicts) != 1 || conflictRep.Refusal.CardConflicts[0].CurrentText != "Author updated scenario." {
-		t.Fatalf("unexpected CardConflicts: %+v", conflictRep.Refusal.CardConflicts)
-	}
-	if pcs, _ := a.Store.PlayerChanges(t.Context(), a.Game); len(pcs) != 0 {
-		t.Fatalf("conflicted save stored %+v", pcs)
 	}
 
 	saveRep := a.Engine.SavePlayerChanges(t.Context(), ref, jobspec.PlayerCardEdit{
@@ -391,26 +357,6 @@ func TestPlayerCardChangeConflictBusyNoopAndDeletedCharacter(t *testing.T) {
 		t.Fatalf("expected SetCardChangeUndone conflict, got %+v", undoConflict.Refusal)
 	}
 
-	gate := make(chan struct{})
-	a.Model.Queue("narration", mock.Reply{Text: "Slow reply.", Gate: gate})
-	a.Act("Wait.")
-	<-a.Model.Started()
-	busySave := a.Engine.SavePlayerChanges(t.Context(), ref, jobspec.PlayerCardEdit{
-		TargetKind: story.CardPersona,
-		Fields:     []jobspec.PlayerFieldEdit{{Field: story.FieldSecrets, StartingText: "World Amy secret.", NewText: "Busy secret."}},
-	})
-	busyReset := a.Engine.ResetPlayerField(t.Context(), ref, jobspec.PlayerFieldReset{
-		TargetKind: story.CardCharacter, TargetID: "ann", Field: story.FieldScenario, StartingText: "Story scenario.",
-	})
-	busyUndo := a.Engine.SetCardChangeUndone(t.Context(), ref, jobspec.CardChangeUndo{CardChangeID: ccID, Undone: true})
-	for _, rep := range []jobspec.Reply{busySave, busyReset, busyUndo} {
-		if rep.Refusal == nil || rep.Refusal.Status != 409 || rep.Refusal.Reason != jobspec.ReasonBusy {
-			t.Fatalf("expected busy refusal, got %+v", rep.Refusal)
-		}
-	}
-	close(gate)
-	a.Done()
-
 	if err := a.Store.DeleteCharacter(t.Context(), "tower", "ann"); err != nil {
 		t.Fatal(err)
 	}
@@ -428,135 +374,6 @@ func TestPlayerCardChangeConflictBusyNoopAndDeletedCharacter(t *testing.T) {
 	txt := promptText(ofKind(t, a.Model.Requests()[seen:], "narration"))
 	if strings.Contains(txt, "Player scenario.") || strings.Contains(txt, "Story scenario.") {
 		t.Fatalf("deleted character changes leaked into prompt:\n%s", txt)
-	}
-}
-
-func TestPlayerCardChangeUndoRewriteRetrySkippedAndReset(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t,
-		harness.WithSeed(allCallKindsPromptSeed),
-		harness.WithConnection(func(c *settings.Connection) {
-			c.MaxContextTokens = 131_072
-			c.MaxHistoryTokens = 6_000
-		}),
-	)
-	ref := jobspec.GameRef{Kind: jobspec.NamesGame, Game: a.Game}
-
-	if rep := a.Engine.SavePlayerChanges(t.Context(), ref, jobspec.PlayerCardEdit{
-		TargetKind: story.CardCharacter,
-		TargetID:   "ann",
-		Fields: []jobspec.PlayerFieldEdit{{
-			Field: story.FieldScenario, StartingText: "World Ann scenario.", NewText: "Player Ann scenario.",
-		}},
-	}); rep.Refusal != nil {
-		t.Fatalf("SavePlayerChanges Ann: %+v", rep.Refusal)
-	}
-	if rep := a.Engine.SavePlayerChanges(t.Context(), ref, jobspec.PlayerCardEdit{
-		TargetKind: story.CardPersona,
-		Fields: []jobspec.PlayerFieldEdit{{
-			Field: story.FieldRelationship, PartnerKind: story.CardCharacter, PartnerID: "ann",
-			StartingText: "World Amy-Ann line.", NewText: "",
-		}},
-	}); rep.Refusal != nil {
-		t.Fatalf("SavePlayerChanges Amy blank rel: %+v", rep.Refusal)
-	}
-
-	padStory(a, 10, 205)
-	a.Model.Queue("memory", sceneWithChanges(
-		[]string{"Ann", "Amy"},
-		memFirstEntry,
-		scenarioChange("Ann", "Player Ann scenario.", "Story Ann after player.", 1),
-	)).Queue("narration", mock.Reply{Text: "Initial cut narration."})
-	a.Act("Advance story.")
-	a.Done()
-
-	ccs, err := a.Store.CardChanges(t.Context(), a.Game)
-	if err != nil || len(ccs) != 1 {
-		t.Fatalf("CardChanges = %+v, err=%v", ccs, err)
-	}
-	ccID := ccs[0].ID
-
-	curText := "Story Ann after player."
-	undoRep := a.Engine.SetCardChangeUndone(t.Context(), ref, jobspec.CardChangeUndo{
-		CardChangeID: ccID, Undone: true, StartingText: &curText,
-	})
-	if undoRep.Refusal != nil {
-		t.Fatalf("SetCardChangeUndone: %+v", undoRep.Refusal)
-	}
-	afterUndo := "Player Ann scenario."
-	noopUndo := a.Engine.SetCardChangeUndone(t.Context(), ref, jobspec.CardChangeUndo{
-		CardChangeID: ccID, Undone: true, StartingText: &afterUndo,
-	})
-	if noopUndo.Refusal != nil || noopUndo.Revision != undoRep.Revision {
-		t.Fatalf("no-op SetCardChangeUndone = %+v, want rev %d unchanged", noopUndo, undoRep.Revision)
-	}
-
-	lastID := a.Last().ID
-	a.Model.Queue("narration", mock.Reply{Text: "Rewritten cut narration."})
-	if rec := a.Post("/rewrite", url.Values{"message": {fmt.Sprint(lastID)}, "request": {"Tighter."}}); rec.Code != 200 {
-		t.Fatalf("POST /rewrite = %d %s", rec.Code, rec.Body)
-	}
-	a.Done()
-	draftID := firstDraftID(t, a, lastID)
-	if rec := a.Post("/rewrite/use", url.Values{"message": {fmt.Sprint(lastID)}, "draft": {fmt.Sprint(draftID)}}); rec.Code != 200 {
-		t.Fatalf("POST /rewrite/use = %d %s", rec.Code, rec.Body)
-	}
-	a.Done()
-
-	afterUseCCS, _ := a.Store.CardChanges(t.Context(), a.Game)
-	if len(afterUseCCS) != 1 || !afterUseCCS[0].Undone {
-		t.Fatalf("DraftUse lost undone mark: %+v", afterUseCCS)
-	}
-	seen := len(a.Model.Requests())
-	a.Model.Queue("narration", mock.Reply{Text: "After draft use."})
-	a.Act("Check Ann.")
-	a.Done()
-	afterDraftPrompt := promptText(ofKind(t, a.Model.Requests()[seen:], "narration"))
-	if !strings.Contains(afterDraftPrompt, "Player Ann scenario.") || strings.Contains(afterDraftPrompt, "Story Ann after player.") {
-		t.Fatalf("undone change returned after DraftUse:\n%s", afterDraftPrompt)
-	}
-	if strings.Contains(afterDraftPrompt, "World Amy-Ann line.") {
-		t.Fatalf("blank relationship line was not removed:\n%s", afterDraftPrompt)
-	}
-
-	if rep := a.Engine.ResetPlayerField(t.Context(), ref, jobspec.PlayerFieldReset{
-		TargetKind: story.CardCharacter, TargetID: "ann", Field: story.FieldScenario, StartingText: "Player Ann scenario.",
-	}); rep.Refusal != nil {
-		t.Fatalf("ResetPlayerField: %+v", rep.Refusal)
-	}
-	ann, _ := a.Store.Character(t.Context(), "tower", "ann")
-	ann.Scenario = "World Ann updated after reset."
-	if err := a.Store.SaveCharacter(t.Context(), ann); err != nil {
-		t.Fatal(err)
-	}
-	seen = len(a.Model.Requests())
-	a.Model.Queue("narration", mock.Reply{Text: "After world update."})
-	a.Act("Check updated world.")
-	a.Done()
-	afterWorldPrompt := promptText(ofKind(t, a.Model.Requests()[seen:], "narration"))
-	if !strings.Contains(afterWorldPrompt, "World Ann updated after reset.") {
-		t.Fatalf("UseWorld did not follow updated World text:\n%s", afterWorldPrompt)
-	}
-
-	if rep := a.Engine.SavePlayerChanges(t.Context(), ref, jobspec.PlayerCardEdit{
-		TargetKind: story.CardCharacter, TargetID: "ann",
-		Fields: []jobspec.PlayerFieldEdit{{
-			Field: story.FieldSecrets, StartingText: "World Ann secret.", NewText: "Keep across reset.",
-		}},
-	}); rep.Refusal != nil {
-		t.Fatalf("SavePlayerChanges secrets: %+v", rep.Refusal)
-	}
-	resetRep, newID := a.Engine.Reset(t.Context(), ref)
-	if resetRep.Refusal != nil || newID == 0 {
-		t.Fatalf("Reset refused: %+v", resetRep.Refusal)
-	}
-	resetCCs, _ := a.Store.CardChanges(t.Context(), newID)
-	resetPCs, _ := a.Store.PlayerChanges(t.Context(), newID)
-	if len(resetCCs) != 0 {
-		t.Fatalf("Reset kept story card changes: %+v", resetCCs)
-	}
-	if len(resetPCs) != 3 {
-		t.Fatalf("Reset PlayerChanges len = %d, want 3 (ann scenario UseWorld, ann secrets, amy rel): %+v", len(resetPCs), resetPCs)
 	}
 }
 
@@ -590,10 +407,18 @@ func TestPlayerCardChangeRetryCreatesNewStoryChangeAfterCut(t *testing.T) {
 		t.Fatalf("CardChanges = %+v, err=%v, want 1", ccs, err)
 	}
 	cur := "First writer scenario."
-	if rep := a.Engine.SetCardChangeUndone(t.Context(), ref, jobspec.CardChangeUndo{
+	undoRep := a.Engine.SetCardChangeUndone(t.Context(), ref, jobspec.CardChangeUndo{
 		CardChangeID: ccs[0].ID, Undone: true, StartingText: &cur,
-	}); rep.Refusal != nil {
-		t.Fatalf("SetCardChangeUndone: %+v", rep.Refusal)
+	})
+	if undoRep.Refusal != nil {
+		t.Fatalf("SetCardChangeUndone: %+v", undoRep.Refusal)
+	}
+	afterUndo := "World Ann scenario."
+	noopUndo := a.Engine.SetCardChangeUndone(t.Context(), ref, jobspec.CardChangeUndo{
+		CardChangeID: ccs[0].ID, Undone: true, StartingText: &afterUndo,
+	})
+	if noopUndo.Refusal != nil || noopUndo.Revision != undoRep.Revision {
+		t.Fatalf("no-op SetCardChangeUndone = %+v, want rev %d unchanged", noopUndo, undoRep.Revision)
 	}
 
 	lastID := a.Last().ID

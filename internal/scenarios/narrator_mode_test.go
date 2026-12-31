@@ -210,4 +210,21 @@ func TestImpersonateSteeringAvailableInInteractiveFictionGame(t *testing.T) {
 		inputs[0].Swipes[inputs[0].ActiveSwipeIndex].ImpersonateDirection != "hello" {
 		t.Fatalf("inputs = %+v", inputs)
 	}
+	reqs := a.Model.Requests()
+	if len(reqs) == 0 || !strings.Contains(promptText(reqs[0]), "hello") {
+		t.Fatalf("model requests did not receive impersonate steering: %+v", reqs)
+	}
+	entries := storyLogEntries(a)
+	var gotInput string
+	for _, e := range entries {
+		if e.Class == "input" {
+			gotInput = e.Text
+		}
+		if strings.Contains(e.Text, "/impersonate") {
+			t.Errorf("story-log rendered raw /impersonate text: %+v", e)
+		}
+	}
+	if !strings.Contains(gotInput, "Amy greets the guard.") {
+		t.Fatalf("story-log missing Impersonate Input, entries = %+v", entries)
+	}
 }
