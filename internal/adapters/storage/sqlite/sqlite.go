@@ -344,36 +344,36 @@ func probeReadOnly(ctx context.Context, dsn string) (*sql.DB, int, error) {
 	return r, ver, nil
 }
 
-func storedSlotsCheck(ctx context.Context, r *sql.DB) (bool, error) {
+func storedSlotsCheck(ctx context.Context, r *sql.DB) error {
 	var slots settings.ConnectionSlots
 	err := r.QueryRowContext(ctx, `SELECT slot_narration,slot_quantifier,slot_objective_check,slot_impersonate,slot_options FROM settings WHERE id=1`).
 		Scan(&slots.Narration, &slots.Quantifier, &slots.ObjectiveCheck, &slots.Impersonate, &slots.Options)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		return nil
 	}
 	if err != nil {
-		return false, err
+		return err
 	}
 	rows, err := r.QueryContext(ctx, `SELECT id FROM connections ORDER BY position`)
 	if err != nil {
-		return true, err
+		return err
 	}
 	defer func() { _ = rows.Close() }()
 	s := settings.Settings{Slots: slots}
 	for rows.Next() {
 		var id ident.ConnectionID
 		if err := rows.Scan(&id); err != nil {
-			return true, err
+			return err
 		}
 		s.Connections = append(s.Connections, settings.Connection{ID: id})
 	}
 	if err := rows.Err(); err != nil {
-		return true, err
+		return err
 	}
 	if err := s.CheckSlots(); err != nil {
-		return true, bad("the stored Settings: %v", err)
+		return bad("the stored Settings: %v", err)
 	}
-	return true, nil
+	return nil
 }
 
 func applyInitialSettings(ctx context.Context, cat *catalogStore, r *sql.DB, cfg openConfig, fresh bool, defaults settings.Settings) error {
@@ -402,7 +402,7 @@ func applyInitialSettings(ctx context.Context, cat *catalogStore, r *sql.DB, cfg
 			cat.readOnlyInitial = &cp
 			return nil
 		}
-		if _, err := storedSlotsCheck(ctx, r); err != nil {
+		if err := storedSlotsCheck(ctx, r); err != nil {
 			return err
 		}
 		connCount, err := storedConnectionsCount(ctx, r)
@@ -452,8 +452,7 @@ func applyInitialSettings(ctx context.Context, cat *catalogStore, r *sql.DB, cfg
 			}
 		}
 	}
-	_, err = storedSlotsCheck(ctx, r)
-	return err
+	return storedSlotsCheck(ctx, r)
 }
 
 func storedSettingsExists(ctx context.Context, r *sql.DB) (bool, error) {
