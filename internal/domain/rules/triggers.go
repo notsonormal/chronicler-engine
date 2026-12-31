@@ -187,37 +187,29 @@ func triggerConditionMatches(tr world.Trigger, state story.SwipeState, w world.W
 }
 
 func matchesObjective(tr world.Trigger, state story.SwipeState, w world.World, ignoreAfter bool) bool {
-	if tr.Objective != "" {
-		if _, exists := w.Objective(tr.Objective); !exists {
-			return false
-		}
-		after := 0
-		if !ignoreAfter && tr.After != nil {
-			after = *tr.After
-		}
-		objective := state.Objectives[tr.Objective]
-		return objective.Status == story.ObjectiveCurrent && objective.Narrations >= after
-	}
-	var doneByObjectives []world.Objective
-	for _, o := range w.Objectives {
-		if o.DoneBy == tr.Key {
-			doneByObjectives = append(doneByObjectives, o)
-		}
-	}
-	if len(doneByObjectives) == 0 {
-		return tr.After == nil
-	}
 	after := 0
 	if !ignoreAfter && tr.After != nil {
 		after = *tr.After
 	}
-	for _, o := range doneByObjectives {
-		objective := state.Objectives[o.Key]
-		if objective.Status == story.ObjectiveCurrent && objective.Narrations >= after {
-			return true
+	current := func(key ident.ObjectiveKey) bool {
+		objective := state.Objectives[key]
+		return objective.Status == story.ObjectiveCurrent && objective.Narrations >= after
+	}
+	if tr.Objective != "" {
+		_, exists := w.Objective(tr.Objective)
+		return exists && current(tr.Objective)
+	}
+	ends := false
+	for _, o := range w.Objectives {
+		if o.DoneBy == tr.Key {
+			if current(o.Key) {
+				return true
+			}
+			ends = true
 		}
 	}
-	return false
+	// A Trigger that belongs to no Objective and ends none counts the Narrations of the Game.
+	return !ends && state.NarrationCount >= after
 }
 
 func matchesCharacterRequirement(tr world.Trigger, state story.SwipeState, w world.World) bool {

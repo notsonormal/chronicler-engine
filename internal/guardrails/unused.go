@@ -20,7 +20,11 @@ import (
 
 var testOnlyPackages = []string{"internal/guardrails", "internal/promptproof", "internal/scenarios", "internal/testkit"}
 
-var KeptForTests = map[string]string{
+// noPageYet marks an edit of a World that the core offers and no route calls yet. CheckUnused
+// refuses the entry once a route calls it.
+const noPageYet = "an edit of Events and Nudges that no page calls yet"
+
+var KeptUnused = map[string]string{
 	"internal/adapters/llm/mock.Model.Queued":                 "the mock model is a double, and only the browser tests run it inside the product",
 	"internal/adapters/llm/mock.Model.Requests":               "the mock model is a double, and only the browser tests run it inside the product",
 	"internal/adapters/llm/mock.Model.Started":                "the mock model is a double, and only the browser tests run it inside the product",
@@ -28,6 +32,27 @@ var KeptForTests = map[string]string{
 	"internal/adapters/storage/memstore.Open":                 "ports.Store opener kept for tests while bootstrap uses OpenSnapshotStore",
 	"internal/adapters/storage/memstore.OpenWithConfig":       "ports.Store opener kept for testkit and scenario tests while bootstrap uses OpenSnapshotStore",
 	"internal/adapters/storage/memstore.SetLegacyGamePresets": "models a pre-existing Game referencing deleted presets in in-memory store tests",
+	"internal/application/catalogue.Triggers.Add":             noPageYet,
+	"internal/application/catalogue.Triggers.Edit":            noPageYet,
+	"internal/application/catalogue.Triggers.Switch":          noPageYet,
+	"internal/domain/world.MeetingCondition":                  noPageYet,
+	"internal/domain/world.NewTrigger":                        noPageYet,
+	"internal/domain/world.Trigger.editAfter":                 noPageYet,
+	"internal/domain/world.Trigger.editHowOften":              noPageYet,
+	"internal/domain/world.Trigger.editMeeting":               noPageYet,
+	"internal/domain/world.Trigger.editName":                  noPageYet,
+	"internal/domain/world.Trigger.editText":                  noPageYet,
+	"internal/domain/world.TriggerEdit":                       noPageYet,
+	"internal/domain/world.World.AddTrigger":                  noPageYet,
+	"internal/domain/world.World.EditTrigger":                 noPageYet,
+	"internal/domain/world.World.SwitchTrigger":               noPageYet,
+	"internal/domain/world.World.checkObjective":              noPageYet,
+	"internal/domain/world.World.editLoads":                   noPageYet,
+	"internal/domain/world.World.editObjective":               noPageYet,
+	"internal/domain/world.World.editPlace":                   noPageYet,
+	"internal/domain/world.checkCast":                         noPageYet,
+	"internal/domain/world.count":                             noPageYet,
+	"internal/domain/world.countOrNone":                       noPageYet,
 }
 
 func UnusedCode(root string) (map[string]string, error) {
@@ -90,7 +115,7 @@ func CheckUnused(unused, kept map[string]string) []string {
 	}
 	for name := range kept {
 		if unused[name] == "" {
-			problems = append(problems, "KeptForTests names "+name+", which the product uses or which is gone")
+			problems = append(problems, "KeptUnused names "+name+", which the product uses or which is gone")
 		}
 	}
 	slices.Sort(problems)

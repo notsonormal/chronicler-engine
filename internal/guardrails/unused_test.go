@@ -11,7 +11,7 @@ import (
 func TestTheProductCodeFollowsItsRules(t *testing.T) {
 	t.Parallel()
 	repo, _ := repoFiles(t)
-	problems, err := guardrails.ProductProblems(repo.Root, guardrails.KeptForTests)
+	problems, err := guardrails.ProductProblems(repo.Root, guardrails.KeptUnused)
 	if err != nil {
 		t.Fatal(err)
 	}

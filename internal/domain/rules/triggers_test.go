@@ -161,11 +161,11 @@ func TestRepeatingTriggerHoldsAndReanchorsAcrossCutFloor(t *testing.T) {
 
 func TestRegionTriggerFiresInAddedRoomInheritingRegionAndInvalidTriggersSkip(t *testing.T) {
 	t.Parallel()
-	intOne := 1
+	intTwo := 2
 	w := triggerWorld([]world.Trigger{
 		{Key: "both_room_region", RoomID: "gate", RegionID: "reg2", Narration: &world.TriggerNarration{Name: "Bad", Direction: "x"}},
 		{Key: "unpaired_char", CharacterID: "lyra", Narration: &world.TriggerNarration{Name: "Bad", Direction: "x"}},
-		{Key: "after_no_obj", After: &intOne, Narration: &world.TriggerNarration{Name: "Bad", Direction: "x"}},
+		{Key: "not_yet", After: &intTwo, Narration: &world.TriggerNarration{Name: "Bad", Direction: "x"}},
 		{Key: "region_reg2", RegionID: "reg2", Narration: &world.TriggerNarration{Name: "Outskirts", Direction: "Wind blows."}},
 	})
 	start := story.StartingState(&world.Scenario{StartingRoomID: "gate"}, w, "gate")
