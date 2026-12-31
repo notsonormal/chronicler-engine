@@ -293,7 +293,7 @@
         "key": "laurie_gone_ethan_hurt",
         "narration": {
             "name": "The Empty Chair",
-            "narration_prompt": "{{user}} finds Ethan hurt in his den. If he is still outside, the door hangs open and a groan leads him in. In this order:\n1. The den is wrecked by a fight, and Laurie's chair is empty. If {{user}} was there when she was taken, leave this step out, and Ethan does not tell him what he saw himself.\n2. Ethan lies on the floor, bleeding from the head and the shoulder. He blames himself.\n3. He can hardly speak. Between breaths he gets out broken pieces, never a whole sentence: \"a man... PK, like Laurie...\", \"a visor... on her head...\", \"took her...\". He does not know who, or where to. He begs {{user}} to find her.\n\nStop there. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} finds Ethan hurt in his den. If he is still outside, the door hangs open and a groan leads him in. In this order:\n1. The den is wrecked by a fight, and Laurie's chair is empty. If {{user}} was there when she was taken, leave this step out, and Ethan does not tell him what he saw himself.\n2. Ethan lies on the floor, bleeding from the head and the shoulder. He blames himself.\n3. He can hardly speak. Between breaths he gets out broken pieces, never a whole sentence, such as \"a visor... on her head...\". A man with PK like Laurie's did it, and took her away. He does not know who, or where to. He begs {{user}} to find her.\n\nStop there. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "region_id": "ethans_building",
@@ -316,7 +316,7 @@
         "key": "katryn_on_the_monitor",
         "narration": {
             "name": "Katryn on the Monitor",
-            "narration_prompt": "Katryn speaks to {{user}} from a monitor on the wall near him. She is delighted that he made it, and proud of him. She tells him that Laurie is here, and that only one man is left who might give him trouble, but he will defeat that man too. She ends with \"You see how easy I make it for you?\" She does not say why she does it.\n\nStop there, while she waits for his answer. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "Katryn speaks to {{user}} from a monitor on the wall near him. She is delighted that he made it, and proud of him. She tells him that Laurie is here, and that only one man is left who might give him trouble. She is sure that he will defeat him. She ends with \"You see how easy I make it for you?\" She does not say why she does it.\n\nStop there, while she waits for his answer. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "region_id": "research_complex",
@@ -332,7 +332,7 @@
         "key": "laurie_behind_the_forcefield",
         "narration": {
             "name": "Behind the Forcefield",
-            "narration_prompt": "{{user}} finds Laurie in the detainment room. If he is in a fight, end it in a line first. If he is somewhere else in the complex, her voice leads him there. In this order:\n1. Laurie runs to him, and an invisible forcefield across the room throws her back. A strap on her forehead blocks her PK.\n2. Katryn comes in behind {{user}}, amused. She flirts with him in front of Laurie, and tells him that one switch in the control room drops the forcefield. \"My, but you are taking your time about rescuing this jittery woman.\"\n3. Laurie is afraid for him, and begs him to hurry.\n\nEach of them says only a line or two. Stop there. Katryn does not show a power. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} finds Laurie in the detainment room. If he is in a fight, end it in a line first. If he is somewhere else in the complex, her voice leads him there. In this order:\n1. Laurie runs to him, and an invisible forcefield across the room throws her back. A strap on her forehead blocks her PK.\n2. Katryn comes in behind {{user}}, amused, and flirts with him in front of Laurie: \"My, but you are taking your time about rescuing this jittery woman.\" She tells him that one switch in the control room drops the forcefield.\n3. Laurie is afraid for him, and begs him to hurry.\n\nEach of them says only a line or two. Stop there. Katryn does not show a power. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "region_id": "research_complex",
