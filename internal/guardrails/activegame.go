@@ -18,8 +18,6 @@ type ActiveReadRule struct {
 	Method string
 }
 
-// ActiveReadPlace allows Target (an ActiveReadRule.Name or activeGameSQLTarget) in File (optionally
-// limited to Function).
 type ActiveReadPlace struct {
 	Target   string
 	File     string

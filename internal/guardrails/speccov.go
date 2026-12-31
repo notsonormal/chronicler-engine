@@ -7,13 +7,6 @@ import (
 	"strings"
 )
 
-// A test names the scenario it covers on the line above it:
-//
-//	// [docs/specs/actions.md] SCENARIO: 12
-//	func TestSendStartsAJob(t *testing.T) {
-//
-// The test follows within five lines, and has one tag.
-
 var (
 	scenarioHeading = regexp.MustCompile(`^#{1,6}\s+Scenario\s+(\d+):`)
 	scenarioMention = regexp.MustCompile(`(?i)\bscenarios?\s+\d+\b`)
@@ -221,7 +214,6 @@ func baseName(path string) string {
 	return path
 }
 
-// A spec heading is a declaration rather than a reference, so CheckReferences skips it.
 func CheckReferences(texts map[string]string, specFiles []string) []string {
 	names := make([]string, len(specFiles))
 	for i, spec := range specFiles {

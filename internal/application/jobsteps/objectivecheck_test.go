@@ -132,7 +132,6 @@ func TestAFailedObjectiveCheckIsRetriedOnceAndKeepsTheAnswerOfTheQuantifier(t *t
 		reply mock.Reply
 	}{
 		{"an unusable answer", mock.Reply{Text: "The door is open, I think."}},
-		// The list is whole and valid: only the cut itself refuses it.
 		{"a cut answer", mock.Reply{Text: doorDone, Cut: true}},
 		{"a failed call", mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 500}}},
 		{"an item without a key", mock.Reply{Text: `[{"done": true}]`}},
@@ -307,7 +306,6 @@ func TestACallRecordWithoutARowOfItsOwnTakesTheKindOfTheObjectiveCheck(t *testin
 func TestTheObjectiveCheckSendsTheSamplersOfItsPresetAndTheRoomThatIsLeft(t *testing.T) {
 	t.Parallel()
 	temperature, topP := 0.25, 0.75
-	// The context holds less than the prompt and the longest answer together.
 	const longest = 1900
 	rig := newTriggerRig(t, nil, checkable(
 		withCheckConnection(func(c *settings.Connection) { c.MaxContextTokens, c.MaxOutputTokens = 2000, longest }),
@@ -363,8 +361,6 @@ func TestObjectiveCheckInterpolatesPersonaAtFirstKeptCutNotFirstUncovered(t *tes
 	)
 	ctx := t.Context()
 
-	// MemoryEntry 1..3 puts FirstUncovered after 3, while ReserveCutWithin keeps firstKept at 1;
-	// CardChange at SourceMessageID=2 thus applies only if FirstUncovered were used.
 	if err := rig.store.Update(ctx, rig.game, func(tx ports.GameTx) error {
 		msgs, err := tx.Story()
 		if err != nil {

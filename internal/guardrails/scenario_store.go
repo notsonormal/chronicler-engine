@@ -7,16 +7,12 @@ import (
 	"strings"
 )
 
-// ScenarioStoreCap records the grandfathered count of direct .Store.<ReadMethod>( calls
-// in one function of internal/scenarios/*_test.go while white-box assertions are removed.
 type ScenarioStoreCap struct {
 	File  string
 	Func  string
 	Count int
 }
 
-// Setup, write, and lifecycle methods on ports.Store that scenario tests may call directly
-// to seed state or manage fixtures. Every other .Store.<Method>( call is treated as a read.
 var scenarioStoreAllowedWrites = map[string]bool{
 	"Close":            true,
 	"Update":           true,

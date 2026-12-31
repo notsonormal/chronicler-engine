@@ -23,9 +23,6 @@ const (
 	maxMessages = 36
 )
 
-// Rapid runs property-based sequences of concurrent requests and faults in isolated synctest
-// bubbles, then verifies the collected Observer logs with TLC (count via -rapid.checks, default 100;
-// requireTLC is gate.TLC, as for [Run]).
 func Rapid(t *testing.T, newEngine Constructor, requireTLC func(testing.TB)) {
 	t.Helper()
 	batch := &tlc.Batch{}
@@ -34,7 +31,6 @@ func Rapid(t *testing.T, newEngine Constructor, requireTLC func(testing.TB)) {
 	t.Run("Sequences", func(t *testing.T) {
 		timeout := timeoutFrom("JOBSUITE_RUN_TIMEOUT", defaultRunTimeout)
 		rapid.Check(t, func(rt *rapid.T) {
-			// Each run has a bubble of its own, so that a run that hangs does not stop the next.
 			var world atomic.Pointer[World]
 			var failure any
 			n := int(runs.Add(1))
@@ -60,7 +56,7 @@ func Rapid(t *testing.T, newEngine Constructor, requireTLC func(testing.TB)) {
 
 type sequence struct {
 	rt      *rapid.T
-	bt      *testing.T // the test of the bubble: its context is the one for queries
+	bubbleT *testing.T
 	w       *World
 	pause   *AutoplayPause
 	armed   map[jobspec.GameID]*PauseHandle
@@ -96,7 +92,7 @@ func runSequence(rt *rapid.T, t *testing.T, ctor Constructor, batch *tlc.Batch, 
 	world.Store(w)
 	s := &sequence{
 		rt:      rt,
-		bt:      t,
+		bubbleT: t,
 		w:       w,
 		pause:   pause,
 		armed:   map[jobspec.GameID]*PauseHandle{},
@@ -152,7 +148,7 @@ func (s *sequence) drain() {
 	w.Settle()
 	s.invariants()
 	for _, g := range s.liveGames() {
-		if st := w.Eng.Status(s.bt.Context(), g); st.Busy {
+		if st := w.Eng.Status(s.bubbleT.Context(), g); st.Busy {
 			s.rt.Fatalf("%s is still busy after every model call was answered: %+v", g, st)
 		}
 	}
@@ -270,7 +266,7 @@ func (s *sequence) holdRun() {
 		delete(s.armed, g)
 	}
 	s.armed[g] = s.pause.Hold(g)
-	if !s.w.Eng.Status(s.bt.Context(), g).Busy {
+	if !s.w.Eng.Status(s.bubbleT.Context(), g).Busy {
 		n := rapid.IntRange(2, 4).Draw(s.rt, "cycles")
 		s.w.Autoplay(&n)
 	}
@@ -291,7 +287,7 @@ func (s *sequence) releaseRun() {
 func (s *sequence) busyRequest() {
 	w := s.w
 	g := w.PageGame()
-	if w.Store.Peek(g) != nil && !w.Eng.Status(s.bt.Context(), g).Busy {
+	if w.Store.Peek(g) != nil && !w.Eng.Status(s.bubbleT.Context(), g).Busy {
 		role := rapid.SampledFrom(busyStepRoles).Draw(s.rt, "busy role")
 		w.Model.Next(role, Plan{Hold: true, IgnoreCancel: rapid.Bool().Draw(s.rt, "ignore cancel")})
 		starter := rapid.SampledFrom([]string{"type", "impersonate", "options", "autoplay"}).Draw(s.rt, "starter")
@@ -346,9 +342,7 @@ func (s *sequence) request(name string) func() jobspec.Reply {
 		return w.Options
 	case "continue":
 		return func() jobspec.Reply {
-			// A Continue is the send of an empty Action box (the glossary: an empty Action is a
-			// Continue). The model sends it only with an empty box, and a refused Action leaves
-			// its text in the box, so the page sends nothing then.
+			// A refused Action leaves text in the box, so the page cannot send an empty-box Continue.
 			if !w.box.empty(w.PageGame()) {
 				return jobspec.Reply{}
 			}
@@ -379,9 +373,7 @@ func (s *sequence) request(name string) func() jobspec.Reply {
 	case "swipe":
 		n := rapid.IntRange(1, 3).Draw(rt, "swipe")
 		return func() jobspec.Reply {
-			// The model switches to a Swipe of a Message that has more than one (SwipeSwitch needs
-			// two). The spec gives no word for another request (R19), so the run asks only for one
-			// that exists.
+			// R19 leaves other swipe-switch requests unspecified, so the model only picks an existing Swipe.
 			snap := w.Store.Peek(w.PageGame())
 			if snap == nil || snap.Last().Swipes < 2 {
 				return jobspec.Reply{}
@@ -444,7 +436,7 @@ func (s *sequence) pair() {
 	go func() {
 		defer wg.Done()
 		for _, g := range s.w.Games {
-			ctx := s.bt.Context()
+			ctx := s.bubbleT.Context()
 			s.w.Eng.Status(ctx, g)
 			s.w.Eng.Failure(ctx, g)
 			s.w.Eng.Pending(ctx, g)
@@ -456,7 +448,7 @@ func (s *sequence) pair() {
 
 func (s *sequence) liveGames() []jobspec.GameID {
 	games := append([]jobspec.GameID(nil), s.w.Games[:]...)
-	if active, ok, _ := s.w.Store.Initial(s.bt.Context()); ok && active != games[0] && active != games[1] {
+	if active, ok, _ := s.w.Store.Initial(s.bubbleT.Context()); ok && active != games[0] && active != games[1] {
 		games = append(games, active)
 	}
 	return games
@@ -464,7 +456,7 @@ func (s *sequence) liveGames() []jobspec.GameID {
 
 func (s *sequence) invariants() {
 	w, rt := s.w, s.rt
-	ctx := s.bt.Context()
+	ctx := s.bubbleT.Context()
 	rev := jobspec.Revision(w.Ledger.Revision())
 	if rev < s.last {
 		rt.Fatalf("the revision fell from %d to %d", s.last, rev)

@@ -1050,7 +1050,6 @@ func TestSaveSettingsValidatesPresetsInsideWriteHoldAcrossConcurrentModeSwitch(t
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// Save a custom Novel-only preset so DeletePreset can remove it once unused.
 	customNovelSys := preset.Preset{
 		ID: "custom_novel_sys", Name: "Custom Novel Sys", Type: preset.System,
 		AllowedModes: []world.NarratorMode{world.ModeNovel},

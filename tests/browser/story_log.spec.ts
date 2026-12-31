@@ -756,7 +756,6 @@ async function seedActionsBeforeOpen(page: Page, engine: Engine, steps: number):
 
 async function seed120MessageGame(page: Page, engine: Engine): Promise<void> {
   await seedActionsBeforeOpen(page, engine, 60);
-  // 1 opening + 60 * 2 = 121 Messages; deleting the 121st leaves exactly 120.
   const del = await page.request.post(engine.url + "/history/delete", {
     form: { message: "121" },
   });
@@ -2091,7 +2090,6 @@ test("tab switches keep the loaded slice while reloading, switching games, or cr
       await page.locator("#story-log .load-earlier-btn").click();
       await expect(page.locator(ENTRIES)).toHaveCount(100);
 
-      // Create a second Game with 61 Messages so Game 1's old story_from would return all 61 instead of newest 50.
       const created = await page.request.post(engine.url + "/games", {
         form: {
           world_key: "death_flag",

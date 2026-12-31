@@ -274,7 +274,6 @@ test("a new narration and a changed option set are announced once", async ({ pag
   await expect(page.locator("#narration-announcer")).toHaveText("");
   await expect(page.locator("#options-announcer")).toHaveText("");
 
-  // Load an initial option set before watching changes for the transition assertions.
   await sendAction(page, "/options");
   await pollUntilCount(page, page.locator("#options-dock .option-btn"), 2);
   await pollUntilReady(page);
@@ -338,7 +337,6 @@ test("the status display's open Details disclosure survives a load", async ({ pa
   );
   expect(sameToggle).toBe(true);
 
-  // A dispatched event reaches the listeners at once, so nothing has to be waited for.
   const hiddenAfterScrollOf = (selector: string) =>
     page.evaluate((scrolled) => {
       document.querySelector(scrolled)!.dispatchEvent(new Event("scroll"));

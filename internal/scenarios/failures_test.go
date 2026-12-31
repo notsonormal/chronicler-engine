@@ -95,7 +95,6 @@ func (noIssues) Check(context.Context, string, settings.TextCheckMode, []string)
 	return ports.TextCheckResult{}, nil
 }
 
-// postRequests has one request for each POST route that succeeds on a fullApp.
 var postRequests = map[string]struct {
 	prepare func(a fullApp)
 	send    sender
@@ -211,8 +210,6 @@ func postPreset(action string, form url.Values) sender {
 	}
 }
 
-// jobReplies are the answers of a Job that makes every kind of model call: it writes Story memory
-// before the Narration, fires a Trigger, checks the Objectives and offers Options.
 func jobReplies() map[string][]mock.Reply {
 	reading := mock.Reply{Text: `{"characters_present":["ann"],"movement":{"destination":null}}`}
 	check := mock.Reply{Text: `[{"key":"obj_watch","done":false,"quote":""}]`}
@@ -237,7 +234,6 @@ func newJobApp(t *testing.T, opts ...harness.Option) fullApp {
 	return fullApp{App: newStoryMemoryApp(t, memShapeCutAndWriteAhead, append([]harness.Option{harness.WithSeed(allCallKindsPromptSeed)}, opts...)...)}
 }
 
-// jobRequests has one request for each kind of Job, and the model calls that its Job makes.
 var jobRequests = map[string]struct {
 	prepare func(a fullApp)
 	send    sender
@@ -305,8 +301,7 @@ func numbered(names []string) iter.Seq2[string, int] {
 	}
 }
 
-// quietFailures are the failures that only the log names. The request or the Job goes on without the
-// part that failed.
+// The request or the Job goes on without the part that failed.
 var quietFailures = regexp.MustCompile(`msg="the call could not be recorded"|` +
 	`msg="failed to read \w+ for text check|` +
 	`msg="the World could not be read for the answer"|` +
@@ -318,7 +313,6 @@ type failingApp struct {
 	log *strings.Builder // read it after Done, when the Job writes no more
 }
 
-// An answer with status-display must also say that the Game could not be read.
 func (a failingApp) logTells(answer string) bool {
 	for line := range strings.Lines(a.log.String()) {
 		if !strings.Contains(line, plantedFailure) {
@@ -384,7 +378,7 @@ func failEachCall(t *testing.T, words httpkit.Words, open func(t *testing.T) fai
 			a.Done()
 			allowed := int64(0)
 			if strings.Contains(a.Status(), plantedFailure) {
-				allowed = 1 // the failure line of the Game
+				allowed = 1
 			}
 			if stored := a.Commits.Load() - commits; rec.Code != 200 && stored > allowed {
 				t.Errorf("the refused request stored %d changes, want %d", stored, allowed)
@@ -538,6 +532,4 @@ func TestEveryFailedReadOfAPartOrADialogIsTold(t *testing.T) {
 
 var needsNoRead = regexp.MustCompile(`^/$|^/fragment/(worlds/new|worlds/import|games/import|connections/new|settings/prompt-storage/enable|prompt-presets/new\?type=\w+)$`)
 
-// tellsInside matches the answers that show a failed read inside a 200: the forecast of
-// docs/specs/context.md and the Connection test of docs/specs/settings.md.
 var tellsInside = regexp.MustCompile(`parts=context$|^/connections/[^/]+/test$`)

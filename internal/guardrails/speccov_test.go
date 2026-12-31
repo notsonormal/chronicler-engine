@@ -10,7 +10,6 @@ import (
 
 const specText = "# Spec\n\n#### Scenario 1: one\n\n#### Scenario 2: two\n\n### Scenario 3: three\n"
 
-// input adds the given test files to files that hold a test of every scenario.
 func input(tests map[string]string) guardrails.CoverageInput {
 	all := map[string]string{
 		"internal/scenarios/a_test.go": tagged("docs/specs/a.md", "1", "TestA") + tagged("docs/specs/a.md", "2", "TestB") + tagged("docs/specs/a.md", "3", "TestC"),

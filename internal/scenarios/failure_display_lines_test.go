@@ -39,10 +39,9 @@ func TestAGenerationErrorClampsToOneLineWithTheRawTextInTheDisclosure(t *testing
 	t.Run("no internal kind", func(t *testing.T) {
 		t.Parallel()
 		cases := map[string]struct {
-			err  *ports.ModelError
-			line string
-			raw  string
-			// The first try and its retries.
+			err   *ports.ModelError
+			line  string
+			raw   string
 			tries int
 		}{
 			"an HTTP failure": {

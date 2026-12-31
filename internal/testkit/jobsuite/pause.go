@@ -37,15 +37,11 @@ func (s *pauseState) wait(ctx context.Context) {
 	}
 }
 
-// AutoplayPause lets tests hold an Autoplay run before its next Job deterministically.
-// A run of a Game with no armed hold goes on at once. The zero value holds nothing.
 type AutoplayPause struct {
 	mu    sync.Mutex
 	armed map[jobspec.GameID]*pauseState
 }
 
-// Hold arms a single-shot hold for game before its next Autoplay Job is accepted.
-// A second Hold for the same Game is allowed only after the first hold has fired.
 func (p *AutoplayPause) Hold(game jobspec.GameID) *PauseHandle {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -60,7 +56,6 @@ func (p *AutoplayPause) Hold(game jobspec.GameID) *PauseHandle {
 	return &PauseHandle{state: st}
 }
 
-// HoldRun is the jobspec.Deps.HoldRun of the engine under test. It takes the armed hold of the Game.
 func (p *AutoplayPause) HoldRun(game jobspec.GameID) func(context.Context) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -78,7 +73,6 @@ type PauseHandle struct {
 
 func (h *PauseHandle) WaitPaused() { <-h.state.paused }
 
-// Calling Release more than once is safe.
 func (h *PauseHandle) Release() {
 	h.state.release()
 }

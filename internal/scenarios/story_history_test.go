@@ -437,7 +437,7 @@ func TestStoryHistoryHandlesDeletedWorldRoomDeletedCharacterAndFailedQuantifier(
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Map.Regions[0].Rooms = w.Map.Regions[0].Rooms[:1] // keep only roof, delete hall
+	w.Map.Regions[0].Rooms = w.Map.Regions[0].Rooms[:1]
 	if err := a.Store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
 		stored.WorldMeta = w.WorldMeta
 		return nil
