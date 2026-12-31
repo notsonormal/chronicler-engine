@@ -48,6 +48,7 @@ func allGroups() []group {
 		lockGroup(),
 		txGroup(),
 		overlay,
+		contentsGroup(),
 		settingsGroup(),
 		games,
 		storyGroup(),

@@ -44,6 +44,7 @@ var sentinels = []error{
 
 func Rapid(t *testing.T, design storetest.Design) {
 	t.Helper()
+	t.Run("CardEdits", func(t *testing.T) { randomCardEdits(t, design) })
 	t.Run("Differential", func(t *testing.T) {
 		rapid.Check(t, func(rt *rapid.T) {
 			if design.OpenSQLite == nil || design.OpenMemory == nil {
