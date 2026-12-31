@@ -92,6 +92,7 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/autoplay", "/autoplay", url.Values{"cycles": {"0"}}},
 		{"/swipe/new", "/swipe/new", url.Values{"message": {fmt.Sprint(lastID)}}},
 		{"/retrigger", "/retrigger", url.Values{"message": {fmt.Sprint(lastID)}}},
+		{"/events/trigger", "/events/trigger", url.Values{"message": {fmt.Sprint(lastID)}, "trigger": {"missing"}}},
 		{"/message/{id}/swipe/{index}", fmt.Sprintf("/message/%d/swipe/0", lastID), nil},
 		{"/message/{id}/room", fmt.Sprintf("/message/%d/room", lastID), url.Values{"room_id": {"roof"}}},
 		{"/history/{id}", fmt.Sprintf("/history/%d", lastID), url.Values{"text": {"edited"}}},
@@ -181,6 +182,7 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/autoplay", "/autoplay", url.Values{"cycles": {"2"}}},
 		{"/swipe/new", "/swipe/new", url.Values{"message": {fmt.Sprint(bLast)}}},
 		{"/retrigger", "/retrigger", url.Values{"message": {fmt.Sprint(bLast)}}},
+		{"/events/trigger", "/events/trigger", url.Values{"message": {fmt.Sprint(bLast)}, "trigger": {"missing"}}},
 		{"/message/{id}/swipe/{index}", fmt.Sprintf("/message/%d/swipe/0", bLast), nil},
 		{"/message/{id}/room", fmt.Sprintf("/message/%d/room", bLast), url.Values{"room_id": {"roof"}}},
 		{"/history/{id}", fmt.Sprintf("/history/%d", bLast), url.Values{"text": {"edited"}}},
@@ -271,6 +273,7 @@ func TestBusyRefusalAnswers409WithWaitLineAndWritesNothing(t *testing.T) {
 		{"/autoplay", url.Values{"cycles": {"2"}}, "the Autoplay run did not start"},
 		{"/swipe/new", url.Values{"message": {"999999"}}, "the Retry was not started"},
 		{"/retrigger", url.Values{"message": {"999999"}}, "the Retrigger was not started"},
+		{"/events/trigger", url.Values{"message": {"999999"}, "trigger": {"missing"}}, "the event was not started"},
 		{"/history/999999", url.Values{"text": {"edited"}}, "the edit was not saved"},
 		{"/history/delete", url.Values{"message": {"999999"}}, "the Message was not deleted"},
 		{"/message/1/swipe/99", nil, "the swipe was not switched"},
@@ -551,6 +554,7 @@ func TestRefusalNamesWhatWasNotDone(t *testing.T) {
 		{"/autoplay", url.Values{"cycles": {"2"}}, "the Autoplay run did not start"},
 		{"/swipe/new", url.Values{"message": {"1"}}, "the Retry was not started"},
 		{"/retrigger", url.Values{"message": {"1"}}, "the Retrigger was not started"},
+		{"/events/trigger", url.Values{"message": {"1"}, "trigger": {"missing"}}, "the event was not started"},
 		{"/history/1", url.Values{"text": {"x"}}, "the edit was not saved"},
 		{"/history/delete", url.Values{"message": {"1"}}, "the Message was not deleted"},
 		{"/message/1/swipe/0", nil, "the swipe was not switched"},
@@ -597,8 +601,8 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
 		}
 	}
-	if checked != 99 {
-		t.Fatalf("expected 99 words-table routes, checked %d", checked)
+	if checked != 100 {
+		t.Fatalf("expected 100 words-table routes, checked %d", checked)
 	}
 }
 
@@ -988,6 +992,7 @@ func TestLastMessageRoutesRefuseOlderAndDeletedMessage(t *testing.T) {
 			{"/history/delete", url.Values{"message": {msgStr}}, "the Message was not deleted"},
 			{"/swipe/new", url.Values{"message": {msgStr}}, "the Retry was not started"},
 			{"/retrigger", url.Values{"message": {msgStr}}, "the Retrigger was not started"},
+			{"/events/trigger", url.Values{"message": {msgStr}, "trigger": {"missing"}}, "the event was not started"},
 			{fmt.Sprintf("/message/%s/swipe/0", msgStr), nil, "the swipe was not switched"},
 			{fmt.Sprintf("/message/%s/room", msgStr), url.Values{"room_id": {"roof"}}, "the Room was not changed"},
 			{"/rewrite", url.Values{"message": {msgStr}, "request": {"Darker"}}, "the Draft was not started"},

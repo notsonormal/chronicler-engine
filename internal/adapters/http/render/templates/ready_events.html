@@ -1,0 +1,3 @@
+{{define "ready-events"}}
+{{if .Events}}<span class="ready-events-label">Events</span><div class="ready-events-list">{{range .Events}}<button type="button" class="ready-event-btn" data-trigger="{{.Key}}" hx-post="/events/trigger" hx-vals="{{.Vals}}" hx-swap="none" hx-sync="this:drop" hx-on::before-request="updateToThinking()" hx-on::after-request="endPendingAfterRequest(event)"{{if $.IsBusy}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg><span class="ready-event-name">{{.Name}}</span></button>{{end}}</div>{{end}}
+{{end}}

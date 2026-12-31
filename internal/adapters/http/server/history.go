@@ -63,6 +63,19 @@ func (s *server) retrigger(w http.ResponseWriter, r *http.Request, game ident.Ga
 	s.writeReply(w, ref, retriggerWords, s.Engine.Retrigger(r.Context(), ref, msgID))
 }
 
+func (s *server) triggerEvent(w http.ResponseWriter, r *http.Request, game ident.GameID) {
+	if !s.parseForm(w, r, triggerEventWords) {
+		return
+	}
+	msgID, ok := s.parseOptionalLastMessage(w, r, triggerEventWords)
+	if !ok {
+		return
+	}
+	trigger := ident.TriggerKey(strings.TrimSpace(r.PostForm.Get("trigger")))
+	ref := gameRefOf(game)
+	s.writeReply(w, ref, triggerEventWords, s.Engine.TriggerEvent(r.Context(), ref, msgID, trigger))
+}
+
 func (s *server) switchSwipe(w http.ResponseWriter, r *http.Request, game ident.GameID) {
 	var msgID jobspec.MessageID
 	if n, err := strconv.ParseInt(strings.TrimSpace(r.PathValue("id")), 10, 64); err == nil && n > 0 {

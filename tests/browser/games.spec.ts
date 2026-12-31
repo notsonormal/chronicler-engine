@@ -1288,3 +1288,41 @@ test("importing an invalid Game file shows an inline error and leaves the Games 
   await expect(form.locator('[data-error-slot="game-import-form"]')).toContainText("not a valid zip");
   await expect(page.locator("#games-tab .game-item")).toHaveCount(initialRowCount);
 });
+
+// [docs/specs/browser_games.md] SCENARIO: 22
+test("Nudges and Events settings in the Game settings dialog persist across reload", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  const activeId = await gameOf(page);
+  await openGamesTab(page);
+
+  const settingsButton = () => page.locator(`#game-settings-open-${activeId}`);
+  await openGameDialog(page, settingsButton());
+  const form = page.locator("#edit-dialog .game-settings-form form");
+  await expect(form.locator('select[name="nudges"]')).toHaveValue("normal");
+  await expect(form.locator('select[name="events"]')).toHaveValue("normal");
+
+  await form.locator('select[name="nudges"]').selectOption("off");
+  await form.locator('select[name="events"]').selectOption("manual");
+  await form.locator('button[type="submit"]').click();
+  await expect(page.locator("#edit-dialog")).toBeHidden();
+
+  await page.reload();
+  await waitForScreen(page);
+  await expect(page.locator("#games-tab")).toHaveClass(/active/);
+  await openGameDialog(page, settingsButton());
+  await expect(form.locator('select[name="nudges"]')).toHaveValue("off");
+  await expect(form.locator('select[name="events"]')).toHaveValue("manual");
+
+  await form.locator('select[name="nudges"]').selectOption("instant");
+  await form.locator('select[name="events"]').selectOption("instant");
+  await form.locator('button[type="submit"]').click();
+  await expect(page.locator("#edit-dialog")).toBeHidden();
+
+  await page.reload();
+  await waitForScreen(page);
+  await openGameDialog(page, settingsButton());
+  await expect(form.locator('select[name="nudges"]')).toHaveValue("instant");
+  await expect(form.locator('select[name="events"]')).toHaveValue("instant");
+});

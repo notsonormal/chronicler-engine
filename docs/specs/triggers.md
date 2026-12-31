@@ -7,6 +7,8 @@ Endpoints:
 - `POST /worlds/:key/triggers/:trigger_key`
 - `POST /worlds/:key/triggers/:trigger_key/delete`
 - `POST /worlds/:key/triggers/:trigger_key/move`
+- `POST /events/trigger`
+- `GET /screen?parts=ready-events`
 
 ## Scenarios
 
@@ -219,4 +221,54 @@ When the client asks for a Rewrite of that Input
 Then the Rewrite call holds no <Objective> and no <Nudge>
 When the client asks for a Draft of a typed Input
 Then the call holds no <Objective> and no <Nudge>
+```
+
+#### Scenario 16: Nudges and Events settings control whether Nudges reach the narrator and how Events fire
+
+```gherkin
+Given a Game in a World with a Nudge after 2 Narrations, a repeating Nudge every 2 Narrations after 2, and an Event after 2 Narrations
+When the player sets Nudges to "off" and sends Actions
+Then no Narrator prompt holds <Nudge>
+When the player sets Nudges to "instant" and sends Actions
+Then the Narrator prompt holds both Nudges on the first Action, and repeats only the repeating Nudge every 2 Narrations
+When the player sets Events to "instant" and sends an Action
+Then the Event fires on the first Action without waiting for `after`
+```
+
+#### Scenario 17: Manual Events render ready-event buttons and fire an event Narration on POST /events/trigger
+
+```gherkin
+Given a Game in a World with two ready Events in the current Room (one named and one with a blank name), an Event in another Room, and a current Objective with `done_by` on the first Event
+When the player sets Events to "manual"
+Then GET /screen?parts=ready-events renders one button for each ready Event in the current Room, showing the Event's name or its key when blank, and none for the other Room
+And sending an Action adds no automatic event Narration
+When the client sends POST /events/trigger for the first ready Event with the last Message id
+Then the response status is "200 OK"
+And when the Job ends, the story log holds the new event Narration with no Input, the Event's loaded Lore entered its prompt, and the Objective ended
+And GET /screen?parts=ready-events offers only the second ready Event, enabled
+When the client sends POST /events/trigger for the second ready Event right after the first event Narration
+Then the response status is "200 OK"
+And when the Job ends, the story log holds the second event Narration and GET /screen?parts=ready-events renders empty
+When the player switches Events back to "normal"
+Then GET /screen?parts=ready-events renders empty even when an Event matches in Manual mode
+```
+
+#### Scenario 18: POST /events/trigger disables while busy and refuses stale, unready, missing, or typed-Input requests
+
+```gherkin
+Given a Game with Events set to "manual" and a ready Event
+When a Job holds the Game
+Then GET /screen?parts=ready-events renders the ready-event button disabled
+And POST /events/trigger answers 409 with "The Game is busy, so the event was not started." and "Still thinking..."
+When the Game is idle and the player leaves the Room where the Event was ready
+Then GET /screen?parts=ready-events no longer renders that Event
+And POST /events/trigger for the old Event answers 400 ("The event was not started: That event is not ready.")
+When the player sends POST /events/trigger with an older Message id
+Then the response status is 409 with "The last Message changed, so the event was not started."
+When the player sends POST /events/trigger with no trigger key
+Then the response status is 400 ("The event was not started: No event was named.")
+When the last Message is a typed Input with no Narration yet
+Then POST /events/trigger answers 400 ("The event was not started: The last Message is a typed Input.")
+When the narrator call for a manual Event fails
+Then the Game keeps its prior state and GET /screen?parts=ready-events still renders the button
 ```

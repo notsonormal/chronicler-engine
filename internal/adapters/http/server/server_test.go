@@ -123,6 +123,7 @@ func TestEveryKnownPartHasARenderer(t *testing.T) {
 	emptyWhenIdle := map[string]bool{
 		"failure-banner":    true,
 		"options-dock":      true,
+		"ready-events":      true,
 		"autoplay-controls": true,
 	}
 	for _, name := range render.KnownParts {

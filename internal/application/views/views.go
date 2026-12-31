@@ -16,6 +16,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/roommap"
+	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
@@ -473,6 +474,67 @@ func (r *Reader) OptionsDock(ctx context.Context, id ident.GameID) (OptionsDock,
 		out.Options = dock.Offered
 	}
 	return out, nil
+}
+
+type ReadyEvent struct {
+	Key  ident.TriggerKey
+	Name string
+}
+
+type ReadyEvents struct {
+	LastMessageID ident.MessageID
+	Events        []ReadyEvent
+	IsBusy        bool
+}
+
+func (r *Reader) ReadyEvents(ctx context.Context, id ident.GameID) (ReadyEvents, error) {
+	game, err := r.store.Game(ctx, id)
+	if errors.Is(err, errtext.ErrNotFound) {
+		return ReadyEvents{}, nil
+	}
+	if err != nil {
+		return ReadyEvents{}, err
+	}
+	if game.Settings.Events.OrDefault() != story.EventsManual {
+		return ReadyEvents{}, nil
+	}
+	win, err := r.store.StoryWindow(ctx, id, ports.StoryWindowQuery{Limit: 1})
+	if err != nil {
+		return ReadyEvents{}, err
+	}
+	if len(win.Messages) == 0 {
+		return ReadyEvents{}, nil
+	}
+	last := win.Messages[len(win.Messages)-1]
+	if last.Kind == story.MessageTypedInput {
+		return ReadyEvents{}, nil
+	}
+	w, err := r.store.World(ctx, game.WorldKey)
+	if err != nil {
+		return ReadyEvents{}, err
+	}
+	chars, err := r.store.Characters(ctx, game.WorldKey)
+	if err != nil {
+		return ReadyEvents{}, err
+	}
+	w.Characters = chars
+	ready := rules.ReadyEvents(activeSwipe(last).State, w, game.Settings)
+	if len(ready) == 0 {
+		return ReadyEvents{}, nil
+	}
+	events := make([]ReadyEvent, len(ready))
+	for i, tr := range ready {
+		name := strings.TrimSpace(tr.Narration.Name)
+		if name == "" {
+			name = string(tr.Key)
+		}
+		events[i] = ReadyEvent{Key: tr.Key, Name: name}
+	}
+	return ReadyEvents{
+		LastMessageID: last.ID,
+		Events:        events,
+		IsBusy:        r.IsBusy(ctx, id),
+	}, nil
 }
 
 type StatusKind int

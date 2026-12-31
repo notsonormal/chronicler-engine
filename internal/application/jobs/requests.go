@@ -332,6 +332,9 @@ func (e *Engine) Retrigger(ctx context.Context, ref jobspec.GameRef, last jobspe
 
 func (e *Engine) TriggerEvent(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, trigger ident.TriggerKey) jobspec.Reply {
 	const r = jobspec.RequestTriggerEvent
+	if last == 0 {
+		return e.noMessage(r)
+	}
 	if strings.TrimSpace(string(trigger)) == "" {
 		return e.invalid(r, noTrigger)
 	}
