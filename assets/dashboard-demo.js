@@ -39,6 +39,7 @@ const DEMO_PRIVACY_GATED_SELECTOR = [
   "#story-log .rewrite-btn",
   '#story-log [hx-post="/swipe/new"]',
   '#story-log [hx-post="/retrigger"]',
+  "#ready-events .ready-event-btn",
 ].join(", ");
 
 function applyDemoPrivacyGate(gated) {
@@ -229,7 +230,7 @@ document.body.addEventListener("htmx:afterSwap", syncDemoUI);
 function isDemoPrivacyGatedTrigger(element) {
   if (!(element instanceof Element)) return false;
   return element.matches(
-    '#command-form, #autoplay-form, #rewrite-form, .options-regen-form, [hx-post="/swipe/new"], [hx-post="/retrigger"]',
+    '#command-form, #autoplay-form, #rewrite-form, .options-regen-form, [hx-post="/swipe/new"], [hx-post="/retrigger"], [hx-post="/events/trigger"]',
   );
 }
 
@@ -266,7 +267,7 @@ document.addEventListener(
     if (!(target instanceof Element)) return;
     if (
       target.closest(
-        '#options-dock .option-btn, #options-dock .options-strip .mini-btn, #story-log .rewrite-btn, #story-log [hx-post="/swipe/new"], #story-log [hx-post="/retrigger"]',
+        '#options-dock .option-btn, #options-dock .options-strip .mini-btn, #story-log .rewrite-btn, #story-log [hx-post="/swipe/new"], #story-log [hx-post="/retrigger"], #ready-events .ready-event-btn',
       )
     ) {
       evt.preventDefault();

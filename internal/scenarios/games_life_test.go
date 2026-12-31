@@ -77,6 +77,12 @@ func settingsFormValues(g story.Game) url.Values {
 	if g.Settings.AllowRoomChange {
 		v.Set("allow_room_change", "true")
 	}
+	if g.Settings.Nudges != "" {
+		v.Set("nudges", string(g.Settings.Nudges))
+	}
+	if g.Settings.Events != "" {
+		v.Set("events", string(g.Settings.Events))
+	}
 	if g.Settings.AuthorsNote != "" {
 		v.Set("authors_note", g.Settings.AuthorsNote)
 	}
@@ -1375,5 +1381,72 @@ func TestDebugSectionOfGameSettingsSavesAllowRoomChangeOnAndOff(t *testing.T) {
 	checkbox = regexp.MustCompile(`<input [^>]*name="allow_room_change"[^>]*>`).FindString(form)
 	if checkbox == "" || strings.Contains(checkbox, "checked") {
 		t.Errorf("allow_room_change checkbox after refused save = %q, want unchanged off", checkbox)
+	}
+}
+
+// [docs/specs/games.md] SCENARIO: 68
+func TestGameSettingsFormSavesNudgesAndEventsDefaultsAndRejectsUnknown(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	created := a.Post("/games", harness.CreateForm(t, a, "tower", "amy"))
+	if created.Code != 200 {
+		t.Fatalf("POST /games = %d %s", created.Code, created.Body)
+	}
+	id := activeGame(t, a)
+	g, err := a.Store.Game(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Settings.Nudges != story.NudgesNormal || g.Settings.Events != story.EventsNormal {
+		t.Fatalf("new Game Nudges/Events = (%q, %q), want (normal, normal)", g.Settings.Nudges, g.Settings.Events)
+	}
+	formHTML := openSettingsForm(t, a, id)
+	if got := selected(t, formHTML, "nudges").Value; got != "normal" {
+		t.Errorf("default nudges selected = %q, want normal", got)
+	}
+	if got := selected(t, formHTML, "events").Value; got != "normal" {
+		t.Errorf("default events selected = %q, want normal", got)
+	}
+
+	save1 := settingsFormValues(g)
+	save1.Set("nudges", "off")
+	save1.Set("events", "manual")
+	postExpectEmpty200(t, a, "/games/"+id.String()+"/settings", save1)
+	formHTML = openSettingsForm(t, a, id)
+	if got := selected(t, formHTML, "nudges").Value; got != "off" {
+		t.Errorf("after save1 nudges = %q, want off", got)
+	}
+	if got := selected(t, formHTML, "events").Value; got != "manual" {
+		t.Errorf("after save1 events = %q, want manual", got)
+	}
+
+	save2 := settingsFormValues(g)
+	save2.Set("nudges", "instant")
+	save2.Set("events", "instant")
+	postExpectEmpty200(t, a, "/games/"+id.String()+"/settings", save2)
+	formHTML = openSettingsForm(t, a, id)
+	if got := selected(t, formHTML, "nudges").Value; got != "instant" {
+		t.Errorf("after save2 nudges = %q, want instant", got)
+	}
+	if got := selected(t, formHTML, "events").Value; got != "instant" {
+		t.Errorf("after save2 events = %q, want instant", got)
+	}
+
+	for _, field := range []string{"nudges", "events"} {
+		bad := settingsFormValues(g)
+		bad.Set("nudges", "instant")
+		bad.Set("events", "instant")
+		bad.Set(field, "bogus")
+		body := postExpect400(t, a, "/games/"+id.String()+"/settings", bad)
+		if !strings.Contains(body, "bogus") {
+			t.Errorf("invalid %s body = %s", field, body)
+		}
+	}
+	after, err := a.Store.Game(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Settings.Nudges != story.NudgesInstant || after.Settings.Events != story.EventsInstant {
+		t.Fatalf("rejected save mutated settings: %+v", after.Settings)
 	}
 }

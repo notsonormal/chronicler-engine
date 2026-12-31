@@ -121,3 +121,29 @@ func TenseLabel(t world.Tense) string {
 	}
 	return "Past"
 }
+
+func NudgesModeLabel(mode NudgesMode) string {
+	switch mode {
+	case NudgesOff:
+		return "Off"
+	case NudgesInstant:
+		return "Instant"
+	case NudgesNormal:
+		return "Normal"
+	default:
+		return "Normal"
+	}
+}
+
+func EventsModeLabel(mode EventsMode) string {
+	switch mode {
+	case EventsManual:
+		return "Manual"
+	case EventsInstant:
+		return "Instant"
+	case EventsNormal:
+		return "Normal"
+	default:
+		return "Normal"
+	}
+}

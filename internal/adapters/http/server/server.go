@@ -578,6 +578,13 @@ func (s *server) partRenderers() map[string]partRenderer {
 			}
 			return s.Renderer.OptionsDock(view)
 		}),
+		"ready-events": onGame(func(ctx context.Context, reader *views.Reader, game ident.GameID) (string, error) {
+			view, err := reader.ReadyEvents(ctx, game)
+			if err != nil {
+				return "", err
+			}
+			return s.Renderer.ReadyEvents(view)
+		}),
 		"more-actions-control": func(ctx context.Context, reader *views.Reader, game *ident.GameID, _ screenOptions) (string, error) {
 			disabled := game != nil && reader.MoreActionsDisabled(ctx, *game)
 			return s.Renderer.MoreActions(disabled)

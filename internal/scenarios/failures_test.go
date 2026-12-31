@@ -106,6 +106,7 @@ var postRequests = map[string]struct {
 	"/autoplay":                    {send: post("/autoplay", url.Values{"cycles": {"1"}})},
 	"/swipe/new":                   {send: postLast("/swipe/new")},
 	"/retrigger":                   {send: postLast("/retrigger")},
+	"/events/trigger":              {offerManualEvent, postLast("/events/trigger", "trigger", "ann_bell")},
 	"/message/{id}/swipe/{index}":  {retryOnce, postLast("/message/{id}/swipe/0")},
 	"/message/{id}/room":           {send: postLast("/message/{id}/room", "room_id", "roof")},
 	"/history/delete":              {send: postLast("/history/delete")},
@@ -248,12 +249,36 @@ var jobRequests = map[string]struct {
 	"Options":        {nil, post("/action", harness.Command("/options")), "options"},
 	"Retry":          {nil, postLast("/swipe/new"), "memory memory narration narration objective_check objective_check options quantifier quantifier"},
 	"Retrigger":      {offerRetrigger, postLast("/retrigger"), "memory narration objective_check options quantifier"},
+	"Manual event":   {offerManualEvent, postLast("/events/trigger", "trigger", "ann_bell"), "memory narration objective_check options quantifier"},
 	"Draft":          {nil, postLast("/rewrite", "request", "Make it shorter."), "memory narration"},
 	"use of a Draft": {askForAnAnsweredDraft, postDraft("/rewrite/use"), "memory narration objective_check objective_check options quantifier quantifier"},
 }
 
 func offerRetrigger(a fullApp) {
 	appendMessageWithEvent(a.T, a.App, story.MessageNarration, "Ann waits.", &story.EventRecord{TriggerKey: "ann_bell", Name: "Bell", Direction: "Ann rings the bell."})
+}
+
+func offerManualEvent(a fullApp) {
+	ctx := a.T.Context()
+	g, err := a.Store.Game(ctx, a.Game)
+	if err != nil {
+		a.T.Fatal(err)
+	}
+	g.Settings.Events = story.EventsManual
+	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
+		return tx.UpdateGameSettings(g.DisplayName, g.Settings)
+	}); err != nil {
+		a.T.Fatal(err)
+	}
+	if err := a.Store.UpdateWorld(ctx, g.WorldKey, func(w *world.World) error {
+		w.Triggers = append(w.Triggers, world.Trigger{
+			Key:       "ann_bell",
+			Narration: &world.TriggerNarration{Name: "Bell", Direction: "Ann rings the bell."},
+		})
+		return nil
+	}); err != nil {
+		a.T.Fatal(err)
+	}
 }
 
 func askForAnAnsweredDraft(a fullApp) {

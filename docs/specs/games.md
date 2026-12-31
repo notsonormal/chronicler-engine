@@ -837,3 +837,20 @@ Then the response status is "200 OK"
 And the body is a dialog form (`data-dialog-form`) titled "Import Game"
 And the form posts multipart data to /games/import with file field "game_file"
 ```
+
+#### Scenario 68: The Game settings form saves Nudges and Events, defaults omitted values to Normal, and rejects unknown values
+
+```gherkin
+Given a seeded World and a Persona
+When the client POST /games with that World, that Persona and every Game setting without nudges or events
+Then the new Game opens with Nudges set to "normal" and Events set to "normal"
+And GET /fragment/games/{game_id}/settings renders the nudges select with "normal" selected and the events select with "normal" selected
+When the client POST /games/{game_id}/settings with Nudges set to "off" and Events set to "manual"
+Then the response status is "200 OK"
+And GET /fragment/games/{game_id}/settings renders nudges as "off" and events as "manual"
+When the client POST /games/{game_id}/settings with Nudges set to "instant" and Events set to "instant"
+Then the response status is "200 OK"
+And GET /fragment/games/{game_id}/settings renders nudges as "instant" and events as "instant"
+When the client POST /games/{game_id}/settings with nudges="bogus" or events="bogus"
+Then each response status is "400 BAD_REQUEST" and writes nothing
+```
