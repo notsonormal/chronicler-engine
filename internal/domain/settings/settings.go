@@ -417,8 +417,8 @@ func (s Settings) WithModeDefault(mode world.NarratorMode, p preset.Preset) (Set
 	if !mode.Valid() {
 		return Settings{}, errtext.Wrapf(errtext.ErrInvalidInput, "unknown narrator mode %q", mode)
 	}
-	if !p.Allows(mode) {
-		return Settings{}, errtext.Wrapf(errtext.ErrPresetModeNotAllowed, "preset %q, mode %q", p.ID, mode)
+	if err := p.CheckSlot(p.Type, mode); err != nil {
+		return Settings{}, err
 	}
 	b := s.ModeDefaults[mode]
 	if err := b.SetPreset(p.Type, p.ID); err != nil {

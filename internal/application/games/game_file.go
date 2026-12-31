@@ -62,7 +62,14 @@ type GameExportResult struct {
 }
 
 func (s *Service) bundleExportSnapshot(ctx context.Context, rec ports.GameFileRecords) (catalogue.WorldFile, *world.Persona, error) {
-	wf, err := catalogue.BundleWorldSnapshot(ctx, s.store, s.staticImages, rec.World, rec.Characters, rec.WorldPersonas)
+	loadImage := func(_ context.Context, hash string) (world.Image, error) {
+		img, ok := rec.Images[hash]
+		if !ok {
+			return world.Image{}, fmt.Errorf("%w: image %q", errtext.ErrNotFound, hash)
+		}
+		return img, nil
+	}
+	wf, err := catalogue.BundleWorldSnapshot(ctx, loadImage, s.staticImages, rec.World, rec.Characters, rec.WorldPersonas)
 	if err != nil {
 		return catalogue.WorldFile{}, nil, err
 	}
@@ -70,7 +77,7 @@ func (s *Service) bundleExportSnapshot(ctx context.Context, rec ports.GameFileRe
 	if rec.FreePersona != nil {
 		fp := rec.FreePersona.Clone()
 		bundleRef := func(ref string) (string, error) {
-			return catalogue.BundleExportImageRef(ctx, s.store, s.staticImages, rec.World.Key, ref, wf.Images)
+			return catalogue.BundleExportImageRef(ctx, loadImage, s.staticImages, rec.World.Key, ref, wf.Images)
 		}
 		if err := catalogue.RewriteCardImages(&fp.CardSheet, bundleRef); err != nil {
 			return catalogue.WorldFile{}, nil, err
@@ -629,7 +636,7 @@ func (s *Service) commitPreparedGameImport(ctx context.Context, prep preparedGam
 		}
 		game.Name = uniqueSuffixed(baseName, func(cand string) bool { return idx.gameNamesTaken[cand] })
 
-		msgs := remapCardChangePersonaIDsInMsgs(prep.messages, prep.game.PersonaKey, finalPersonaKey)
+		msgs := remapCardChangePersonaIDsInMsgs(prep.messages)
 
 		imp := ports.GameImport{
 			ReuseWorld:    worldPlan.reuseWorld,
@@ -714,17 +721,14 @@ func remapPresetBundle(b settings.ModePresetBundle, m map[ident.PresetID]ident.P
 	return b
 }
 
-func remapCardChangePersonaIDsInMsgs(msgs []ports.ImportedMessage, oldKey, newKey ident.PersonaKey) []ports.ImportedMessage {
-	if oldKey == newKey {
-		return msgs
-	}
+func remapCardChangePersonaIDsInMsgs(msgs []ports.ImportedMessage) []ports.ImportedMessage {
 	out := make([]ports.ImportedMessage, len(msgs))
 	for i, m := range msgs {
 		cpM := m
 		cpSwipes := make([]ports.ImportedSwipe, len(m.Swipes))
 		for j, sw := range m.Swipes {
 			cpSw := sw
-			cpSw.CardChanges = remapCardChangePersonaIDs(sw.CardChanges, oldKey, newKey)
+			cpSw.CardChanges = remapCardChangePersonaIDs(sw.CardChanges)
 			cpSwipes[j] = cpSw
 		}
 		cpM.Swipes = cpSwipes
@@ -733,17 +737,17 @@ func remapCardChangePersonaIDsInMsgs(msgs []ports.ImportedMessage, oldKey, newKe
 	return out
 }
 
-func remapCardChangePersonaIDs(changes []ports.ImportedCardChange, oldKey, newKey ident.PersonaKey) []ports.ImportedCardChange {
-	if oldKey == newKey || len(changes) == 0 {
+func remapCardChangePersonaIDs(changes []ports.ImportedCardChange) []ports.ImportedCardChange {
+	if len(changes) == 0 {
 		return changes
 	}
 	out := make([]ports.ImportedCardChange, len(changes))
 	for i, cc := range changes {
 		cp := cc
-		if cp.Change.TargetKind == story.CardPersona && cp.Change.TargetID == ident.CharacterID(oldKey) {
+		if cp.Change.TargetKind == story.CardPersona && cp.Change.TargetID != "" {
 			cp.Change.TargetID = ""
 		}
-		if cp.Change.PartnerKind == story.CardPersona && cp.Change.PartnerID == ident.CharacterID(oldKey) {
+		if cp.Change.PartnerKind == story.CardPersona && cp.Change.PartnerID != "" {
 			cp.Change.PartnerID = ""
 		}
 		out[i] = cp

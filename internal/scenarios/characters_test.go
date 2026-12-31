@@ -1231,7 +1231,7 @@ func TestCopiedCharacterSharesUploadedPortraitUntilBothAreDeleted(t *testing.T) 
 	}
 }
 
-// [docs/specs/characters.md] SCENARIO: 3
+// [docs/specs/characters.md] SCENARIO: 19
 func TestCharacterEditFormAndCopyPreservePersonaRelationship(t *testing.T) {
 	t.Parallel()
 	src := seedWorld("source_world", "Source World", world.ModeNovel, world.PerspectiveThird)

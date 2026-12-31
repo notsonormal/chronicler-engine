@@ -198,3 +198,79 @@ func TestMigration21PlayerChangesReplacesOlderTypedRowWithNewerDisplayNameRowWit
 		t.Fatalf("aria.Relationships = %+v, want %+v", aria.Relationships, wantAriaRels)
 	}
 }
+
+func TestMigration21AmbiguousCharacterNameMatchingPersonaIsNotCoercedToPersona(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	dbPath := filepath.Join(t.TempDir(), "v20-ambig-char-persona.db")
+	raw, err := sql.Open("sqlite", dbPath)
+	storetest.WantOK(t, "open raw v20", err)
+	raw.SetMaxOpenConns(1)
+	for _, m := range sqlite.Migrations() {
+		if m.Version <= 20 {
+			if _, err := raw.ExecContext(ctx, m.SQL); err != nil {
+				t.Fatalf("migration %d: %v", m.Version, err)
+			}
+		}
+	}
+	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 20"); err != nil {
+		t.Fatal(err)
+	}
+	execAll(t, raw,
+		`INSERT INTO worlds(world_key,name,description,default_room_image,default_scenario_id,
+			narrator_mode,perspective,tense,options_always_on,map_json,scenarios,triggers,lorebook,objectives,story_frame,writing_style)
+			VALUES('w','W','','','','novel','third','past',0,'{"id":"m","name":"M","regions":[]}','[{"id":"s1","name":"S1","starting_room_id":"start","text":"Opening.","characters":[]}]','[]','{"character_modes":[],"entries":[]}','[]','','')`,
+		`INSERT INTO characters(world_key,id,name,description,personality,scenario,secrets,example_dialogue,inventory,relationships,profile_image,headshot_image)
+			VALUES('w','aria','Aria Vale','','','','','','[]','[{"with":"Morgan","static":"Knows one Morgan"},{"with":" morgan ","static":"Also ambiguous"}]','','')`,
+		`INSERT INTO characters(world_key,id,name,description,personality,scenario,secrets,example_dialogue,inventory,relationships,profile_image,headshot_image)
+			VALUES('w','morgan_a','Morgan','','','','','','[]','[]','','')`,
+		`INSERT INTO characters(world_key,id,name,description,personality,scenario,secrets,example_dialogue,inventory,relationships,profile_image,headshot_image)
+			VALUES('w','morgan_b',' morgan ','','','','','','[]','[]','','')`,
+		`INSERT INTO personas(persona_key,world_key,name,description,personality,scenario,secrets,example_dialogue,inventory,relationships,profile_image,headshot_image)
+			VALUES('p_morgan','w','Morgan','','','','','','[]','[]','','')`,
+		`INSERT INTO games(id,world_key,persona_key,name,display_name,created_at,updated_at,
+			narrator_mode,perspective,tense,preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options,options_always_on,allow_room_change,authors_note)
+			VALUES(1,'w','p_morgan','g1','Game','2026-01-01T00:00:00.000000000Z','2026-01-01T00:00:00.000000000Z','novel','third','past','sys','quant','obj','imp','opt',0,0,'')`,
+		`INSERT INTO messages(id,game_id,kind,timestamp,active_swipe_index) VALUES(1,1,'opening_narration','2026-01-01T00:00:00.000000000Z',0)`,
+		`INSERT INTO swipes(message_id,idx,text,start_premise,authored,has_event,event_repeat,event_trigger_key,event_name,event_direction,guide_direction,impersonate_direction,state)
+			VALUES(1,0,'Opening.','',1,0,0,'','','','','','{"current_room_id":"start","added_rooms":{},"characters_present":[],"encounters":{},"fired_triggers":[],"loaded_entries":{"characters":{},"lore":{}},"objectives":{}}')`,
+		`INSERT INTO card_changes(id,game_id,owning_message_id,owning_swipe_index,origin,source_message_id,target_kind,target_id,target_name,field,partner_kind,partner_id,partner_name,replaced_text,new_text,undone,created_at)
+			VALUES(1,1,1,0,'memory_writer',1,'character','aria','Aria Vale','relationship','character','Morgan','Morgan','','char partner',0,'2026-01-01T00:00:01.000000000Z')`,
+		`INSERT INTO card_changes(id,game_id,owning_message_id,owning_swipe_index,origin,source_message_id,target_kind,target_id,target_name,field,partner_kind,partner_id,partner_name,replaced_text,new_text,undone,created_at)
+			VALUES(2,1,1,0,'memory_writer',1,'character','aria','Aria Vale','relationship','','','Morgan','','empty partner kind',0,'2026-01-01T00:00:02.000000000Z')`,
+		`INSERT INTO player_changes(id,game_id,target_kind,target_id,field,partner_kind,partner_id,use_world,new_text,world_text,created_at)
+			VALUES(1,1,'character','aria','relationship','character','Morgan',0,'player ambiguous edit','','2026-01-01T00:00:03.000000000Z')`,
+	)
+	storetest.WantOK(t, "close raw v20", raw.Close())
+
+	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "OpenSQLite migrates v20 to v21", err)
+	t.Cleanup(func() { _ = st.Close() })
+
+	aria, err := st.Character(ctx, "w", "aria")
+	storetest.WantOK(t, "Character aria", err)
+	wantAriaRels := []world.Relationship{
+		{With: "Morgan", WithPersona: false, Static: "Knows one Morgan"},
+		{With: " morgan ", WithPersona: false, Static: "Also ambiguous"},
+	}
+	if !reflect.DeepEqual(aria.Relationships, wantAriaRels) {
+		t.Fatalf("aria.Relationships = %+v, want %+v", aria.Relationships, wantAriaRels)
+	}
+
+	ccs, err := st.CardChanges(ctx, 1)
+	storetest.WantOK(t, "CardChanges", err)
+	if len(ccs) != 2 {
+		t.Fatalf("CardChanges len = %d, got %+v", len(ccs), ccs)
+	}
+	for i, cc := range ccs {
+		if cc.PartnerKind != story.CardCharacter || cc.PartnerID != "Morgan" {
+			t.Fatalf("ccs[%d] = %+v, want PartnerKind=character PartnerID=Morgan", i, cc)
+		}
+	}
+
+	pcs, err := st.PlayerChanges(ctx, 1)
+	storetest.WantOK(t, "PlayerChanges", err)
+	if len(pcs) != 1 || pcs[0].PartnerKind != story.CardCharacter || pcs[0].PartnerID != "Morgan" {
+		t.Fatalf("PlayerChanges = %+v, want PartnerKind=character PartnerID=Morgan", pcs)
+	}
+}

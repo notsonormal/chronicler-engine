@@ -1,9 +1,11 @@
 package games_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 
@@ -18,6 +20,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
@@ -221,4 +224,103 @@ func TestGameImportDoesNotBlockUnrelatedGameJob(t *testing.T) {
 			t.Fatalf("game life steps = %v, want %q", steps, observe.ActCreate)
 		}
 	})
+}
+
+type trackingImageStore struct {
+	ports.Store
+	imageCalls atomic.Int32
+}
+
+func (s *trackingImageStore) Image(ctx context.Context, hash string) (world.Image, error) {
+	s.imageCalls.Add(1)
+	return s.Store.Image(ctx, hash)
+}
+
+func TestGameExportResolvesUploadedImagesFromAtomicSnapshotWithoutStoreImageCalls(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	inner, err := memstore.Open(ports.Options{Shipped: storetest.SampleShipped(), Clock: fixedClock{}.Now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &trackingImageStore{Store: inner}
+	mdl := mock.New()
+	steps := jobsteps.New(
+		store,
+		func(settings.Connection) (ports.Model, error) { return mdl, nil },
+		fixedClock{},
+		func(string) string { return "test-key" },
+		nil,
+	)
+	eng := jobs.New(jobspec.Deps{
+		Store:       steps.Store(),
+		Model:       steps.Model(),
+		Clock:       fixedClock{},
+		StoryMemory: steps.StoryMemory(),
+	})
+	t.Cleanup(eng.Close)
+
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	svc := games.New(store, fixedClock{}, eng, nil).WithGameFiles(datafiles.GameFileCodec{}, &gatingStaticImageReader{
+		entered: entered,
+		release: release,
+	})
+
+	img := storetest.MakeImage(world.ImagePNG, concurrencyTestPNG)
+	if err := store.PutImage(ctx, img); err != nil {
+		t.Fatal(err)
+	}
+	bob, err := store.Character(ctx, "tower", "bob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bob.HeadshotImage = world.UploadedImagePrefix + img.Hash
+	if err := store.SaveCharacter(ctx, bob); err != nil {
+		t.Fatal(err)
+	}
+
+	gameID, err := svc.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	type exportOut struct {
+		res games.GameExportResult
+		err error
+	}
+	done := make(chan exportOut, 1)
+	go func() {
+		res, err := svc.Export(ctx, gameID)
+		done <- exportOut{res: res, err: err}
+	}()
+	<-entered
+
+	// Delete the uploaded image reference (triggering store GC) while Export is bundling after HoldGameExport returned.
+	bob.HeadshotImage = ""
+	if err := store.SaveCharacter(ctx, bob); err != nil {
+		close(release)
+		t.Fatal(err)
+	}
+	if _, err := inner.Image(ctx, img.Hash); err == nil {
+		close(release)
+		t.Fatal("expected image to be GC'd after clearing last reference")
+	}
+
+	close(release)
+	out := <-done
+	if out.err != nil {
+		t.Fatalf("Export failed after concurrent image GC: %v", out.err)
+	}
+	if calls := store.imageCalls.Load(); calls != 0 {
+		t.Fatalf("store.Image called %d times during Game Export, want 0", calls)
+	}
+	gf, err := (datafiles.GameFileCodec{}).DecodeGameFile(out.res.Data)
+	if err != nil {
+		t.Fatalf("DecodeGameFile: %v", err)
+	}
+	wantPath := "images/tower/" + img.Hash + ".png"
+	if !bytes.Equal(gf.World.Images[wantPath], img.Data) {
+		t.Fatalf("exported archive missing or mismatched uploaded image %q", wantPath)
+	}
 }

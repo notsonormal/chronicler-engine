@@ -229,19 +229,16 @@ func (c *catalogStore) SetModeDefault(ctx context.Context, mode world.NarratorMo
 		if !has {
 			return &ports.ReadError{Record: failure.RecordSettings, Err: ports.ErrMissingSettings}
 		}
-		if !mode.Valid() {
-			return bad("unknown narrator mode %q", mode)
-		}
 		p, err := c.presetQ(ctx, q, presetID)
 		if err != nil {
+			return err
+		}
+		if _, err := (settings.Settings{}).WithModeDefault(mode, p); err != nil {
 			return err
 		}
 		col, ok := presetColumn[p.Type]
 		if !ok {
 			return bad("preset %q has unknown kind %q", presetID, p.Type)
-		}
-		if err := p.CheckSlot(p.Type, mode); err != nil {
-			return err
 		}
 		if _, err := q.ExecContext(ctx, "INSERT INTO mode_defaults(mode) VALUES(?) ON CONFLICT(mode) DO NOTHING", mode); err != nil {
 			return err

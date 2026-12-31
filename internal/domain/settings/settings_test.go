@@ -274,8 +274,15 @@ func TestDeleteConnectionAndModeDefaultDomainRules(t *testing.T) {
 	quant := preset.Preset{ID: "q-both", Name: "Q Both", Type: preset.Quantifier, AllowedModes: both}
 	lookup := settings.PresetLookup([]preset.Preset{sysNovel, quant})
 
-	if _, err := next.WithModeDefault(world.ModeInteractiveFiction, sysNovel); !errors.Is(err, errtext.ErrPresetModeNotAllowed) {
+	if _, err := next.WithModeDefault("bogus", sysNovel); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("bad mode WithModeDefault = %v", err)
+	}
+	if _, err := next.WithModeDefault(world.ModeInteractiveFiction, sysNovel); !errors.Is(err, errtext.ErrPresetModeNotAllowed) || !strings.Contains(err.Error(), "Sys N") {
 		t.Fatalf("disallowed WithModeDefault = %v", err)
+	}
+	badKind := preset.Preset{ID: "bad-kind", Name: "Bad", Type: "bogus", AllowedModes: both}
+	if _, err := next.WithModeDefault(world.ModeNovel, badKind); !errors.Is(err, errtext.ErrInvalidInput) {
+		t.Fatalf("bad kind WithModeDefault = %v", err)
 	}
 	withMD, err := next.WithModeDefault(world.ModeNovel, sysNovel)
 	if err != nil {

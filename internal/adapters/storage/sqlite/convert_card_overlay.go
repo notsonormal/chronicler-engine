@@ -130,22 +130,37 @@ func (l cardOverlayLookup) hasCharID(worldKey, id string) bool {
 }
 
 func (l cardOverlayLookup) resolveUniqueCharName(worldKey, name string) (string, bool) {
-	if name == "" {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" {
 		return "", false
-	}
-	if ids := l.charNameToID[worldKey][name]; len(ids) == 1 {
-		return ids[0], true
 	}
 	var matched string
 	for candidateName, ids := range l.charNameToID[worldKey] {
-		if len(ids) == 1 && strings.EqualFold(strings.TrimSpace(candidateName), strings.TrimSpace(name)) {
-			if matched != "" && matched != ids[0] {
-				return "", false
-			}
-			matched = ids[0]
+		if !strings.EqualFold(strings.TrimSpace(candidateName), trimmed) {
+			continue
 		}
+		if len(ids) != 1 {
+			return "", false
+		}
+		if matched != "" && matched != ids[0] {
+			return "", false
+		}
+		matched = ids[0]
 	}
 	return matched, matched != ""
+}
+
+func (l cardOverlayLookup) hasAnyCharName(worldKey, name string) bool {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" {
+		return false
+	}
+	for candidateName, ids := range l.charNameToID[worldKey] {
+		if len(ids) > 0 && strings.EqualFold(strings.TrimSpace(candidateName), trimmed) {
+			return true
+		}
+	}
+	return false
 }
 
 func (l cardOverlayLookup) gamePersonaName(gameID int64) (worldKey, personaName string) {
@@ -275,21 +290,7 @@ func normalizeRelationshipPartner(
 	switch partnerKind {
 	case "persona":
 		return "persona", ""
-	case "character":
-		if lookup.hasCharID(worldKey, partnerID) {
-			return "character", partnerID
-		}
-		if partnerID != "" && personaName != "" && partnerID == personaName {
-			return "persona", ""
-		}
-		if id, ok := lookup.resolveUniqueCharName(worldKey, partnerID); ok {
-			return "character", id
-		}
-		if partnerID != "" {
-			return "character", partnerID
-		}
-		return inferPartnerFromCandidate(lookup, worldKey, personaName, partnerName)
-	case "":
+	case "character", "":
 		if partnerID != "" {
 			return inferPartnerFromCandidate(lookup, worldKey, personaName, partnerID)
 		}
@@ -303,14 +304,17 @@ func inferPartnerFromCandidate(lookup cardOverlayLookup, worldKey, personaName, 
 	if candidate == "" {
 		return "", ""
 	}
-	if personaName != "" && candidate == personaName {
-		return "persona", ""
-	}
 	if lookup.hasCharID(worldKey, candidate) {
 		return "character", candidate
 	}
 	if id, ok := lookup.resolveUniqueCharName(worldKey, candidate); ok {
 		return "character", id
+	}
+	if lookup.hasAnyCharName(worldKey, candidate) {
+		return "character", candidate
+	}
+	if personaName != "" && candidate == personaName {
+		return "persona", ""
 	}
 	return "character", candidate
 }
@@ -440,10 +444,11 @@ func migrateStoredRelationships(ctx context.Context, tx *sql.Tx, lookup cardOver
 			if rels[i].WithPersona || lookup.hasCharID(row.worldKey, string(rels[i].With)) {
 				continue
 			}
-			if id, ok := lookup.resolveUniqueCharName(row.worldKey, string(rels[i].With)); ok {
+			with := string(rels[i].With)
+			if id, ok := lookup.resolveUniqueCharName(row.worldKey, with); ok {
 				rels[i].With = ident.CharacterID(id)
 				changed = true
-			} else if isUniqueWorldPersonaName(lookup, row.worldKey, string(rels[i].With)) {
+			} else if !lookup.hasAnyCharName(row.worldKey, with) && isUniqueWorldPersonaName(lookup, row.worldKey, with) {
 				rels[i].With = ""
 				rels[i].WithPersona = true
 				changed = true

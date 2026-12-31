@@ -21,6 +21,7 @@ type GameFileRecords struct {
 	Characters    []world.Character
 	WorldPersonas []world.Persona
 	FreePersona   *world.Persona
+	Images        map[string]world.Image
 	Presets       []preset.Preset
 	Dock          story.Dock
 	Story         []story.Message

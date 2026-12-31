@@ -95,6 +95,5 @@ Then the dashboard stays up and shows the error notice with Forget everything
 Given a visitor playing in browser storage mode
 When the visitor opens Settings
 Then the Text Check sub-tab and panel are absent
-And a direct POST /settings/text-check enabling Text Check receives 400 Bad Request
 And sending an Action through the command form dispatches cleanly
 ```

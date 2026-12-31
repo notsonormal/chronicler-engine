@@ -181,8 +181,27 @@ func testGameFileRecordsAndImport(t *testing.T, design storetest.Design) {
 	var firstImported *ports.GameFileRecords
 
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, backend storetest.Backend) {
+		worldImg := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nworld-room"))
+		charImg := storetest.MakeImage(world.ImageJPEG, []byte("\xff\xd8\xff\xe0char-aria"))
+		worldPersImg := storetest.MakeImage(world.ImageWebP, []byte("RIFF\x00\x00\x00\x00WEBProwan"))
 		freeImg := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nfree-hero"))
-		storetest.WantOK(t, "PutImage free persona", env.Store.PutImage(ctx, freeImg))
+		orphanImg := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\norphan-unused"))
+		for _, img := range []world.Image{worldImg, charImg, worldPersImg, freeImg, orphanImg} {
+			storetest.WantOK(t, "PutImage", env.Store.PutImage(ctx, img))
+		}
+		storetest.WantOK(t, "UpdateWorld image", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+			w.DefaultRoomImage = world.UploadedImagePrefix + worldImg.Hash
+			return nil
+		}))
+		aria, err := env.Store.Character(ctx, "alpha", "aria")
+		storetest.WantOK(t, "Character aria", err)
+		aria.HeadshotImage = world.UploadedImagePrefix + charImg.Hash
+		storetest.WantOK(t, "SaveCharacter aria image", env.Store.SaveCharacter(ctx, aria))
+		rowan, err := env.Store.Persona(ctx, "hero-alpha")
+		storetest.WantOK(t, "Persona hero-alpha", err)
+		rowan.ProfileImage = world.UploadedImagePrefix + worldPersImg.Hash
+		storetest.WantOK(t, "SavePersona hero-alpha image", env.Store.SavePersona(ctx, rowan))
+
 		freeImgRef := world.UploadedImagePrefix + freeImg.Hash
 		storetest.WantOK(t, "SavePersona free-hero", env.Store.SavePersona(ctx, world.Persona{
 			Key: "free-hero",
@@ -324,6 +343,26 @@ func testGameFileRecordsAndImport(t *testing.T, design storetest.Design) {
 		srcRec, err := env.Store.GameFileRecords(ctx, gid)
 		storetest.WantOK(t, "GameFileRecords", err)
 		assertGameFileRecordsComplete(t, srcRec)
+		wantImages := map[string]world.Image{
+			worldImg.Hash:     worldImg,
+			charImg.Hash:      charImg,
+			worldPersImg.Hash: worldPersImg,
+			freeImg.Hash:      freeImg,
+		}
+		if !reflect.DeepEqual(srcRec.Images, wantImages) {
+			t.Fatalf("GameFileRecords.Images = %+v, want %+v", srcRec.Images, wantImages)
+		}
+		if _, hasOrphan := srcRec.Images[orphanImg.Hash]; hasOrphan {
+			t.Fatalf("GameFileRecords.Images unexpectedly included unreferenced image %s", orphanImg.Hash)
+		}
+		origByte := srcRec.Images[freeImg.Hash].Data[0]
+		srcRec.Images[freeImg.Hash].Data[0] ^= 0xff
+		storedImg, err := env.Store.Image(ctx, freeImg.Hash)
+		storetest.WantOK(t, "Image after mutating GameFileRecords copy", err)
+		if !reflect.DeepEqual(storedImg, freeImg) {
+			t.Fatalf("mutating GameFileRecords.Images mutated stored image")
+		}
+		srcRec.Images[freeImg.Hash].Data[0] = origByte
 		if len(srcRec.RewriteChats) != 2 {
 			t.Fatalf("RewriteChats = %d, want 2 (across active and inactive swipes)", len(srcRec.RewriteChats))
 		}
@@ -470,7 +509,7 @@ func testGameFileRecordsAndImport(t *testing.T, design storetest.Design) {
 				World:      wImp,
 				Characters: srcRec.Characters,
 				Personas:   srcRec.WorldPersonas,
-				Images:     []world.Image{freeImg},
+				Images:     []world.Image{freeImg, worldImg, charImg, worldPersImg},
 			},
 			FreePersona:   srcRec.FreePersona,
 			Presets:       impPresets,
@@ -667,6 +706,8 @@ func assertGameFileRecordsComplete(t *testing.T, rec ports.GameFileRecords) {
 	}
 	walk("FreePersona", reflect.ValueOf(*rec.FreePersona))
 	checkType("FreePersona", reflect.TypeOf(*rec.FreePersona))
+	walk("Images", reflect.ValueOf(rec.Images))
+	checkType("Images", reflect.TypeOf(rec.Images))
 	walk("Dock", reflect.ValueOf(rec.Dock))
 	checkType("Dock", reflect.TypeOf(rec.Dock))
 	walk("Story", reflect.ValueOf(rec.Story))

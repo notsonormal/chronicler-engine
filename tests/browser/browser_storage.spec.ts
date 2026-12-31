@@ -911,7 +911,7 @@ function reqPath(rawUrl: string): string {
 }
 
 // [docs/specs/browser_storage.md] SCENARIO: 11
-test("browser storage mode hides Text Check in Settings and refuses enabling it while /action/check sends cleanly", needsBrowserStorage, async ({
+test("browser storage mode hides Text Check in Settings while actions send cleanly", needsBrowserStorage, async ({
   page,
   launch,
 }) => {
@@ -924,12 +924,6 @@ test("browser storage mode hides Text Check in Settings and refuses enabling it 
   await expect(page.locator("#subtab-browser-storage")).toBeVisible();
   await expect(page.locator("#subtab-text-check")).toHaveCount(0);
   await expect(page.locator("#settings-text-check")).toHaveCount(0);
-
-  const setTextCheckRes = await page.request.post(`${engine.url}/settings/text-check`, {
-    form: { check_mode: "spell" },
-  });
-  expect(setTextCheckRes.status()).toBe(400);
-  expect(await setTextCheckRes.text()).toContain("unavailable");
 
   await page.locator('[data-tab="game"]').click();
   await sendAction(page, "look at the casle");

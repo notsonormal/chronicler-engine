@@ -89,7 +89,7 @@ And LLM messages store no prompt or reply text
 ```gherkin
 Given a server in browser storage mode
 When a visitor inspects Settings
-Then the Text Check tab and panel are absent
+Then the Text Check sub-tab and panel are absent
 When the visitor sends POST /settings/text-check to enable Text Check
 Then the response is 400 Bad Request
 When the visitor sends POST /action/check with Text Check disabled

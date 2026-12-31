@@ -47,6 +47,8 @@ type StaticImageReader interface {
 	ReadStaticImage(storedPath string) ([]byte, bool, error)
 }
 
+type ImageLoader func(context.Context, string) (world.Image, error)
+
 type WorldExportResult struct {
 	Filename string
 	Data     []byte
@@ -96,12 +98,12 @@ func BundleWorldForExport(ctx context.Context, store ports.Store, staticImages S
 			worldPersonas = append(worldPersonas, p.Clone())
 		}
 	}
-	return BundleWorldSnapshot(ctx, store, staticImages, w, chars, worldPersonas)
+	return BundleWorldSnapshot(ctx, store.Image, staticImages, w, chars, worldPersonas)
 }
 
 func BundleWorldSnapshot(
 	ctx context.Context,
-	store ports.Store,
+	loadImage ImageLoader,
 	staticImages StaticImageReader,
 	w world.World,
 	chars []world.Character,
@@ -124,7 +126,7 @@ func BundleWorldSnapshot(
 
 	images := map[string][]byte{}
 	bundleRef := func(ref string) (string, error) {
-		return BundleExportImageRef(ctx, store, staticImages, key, ref, images)
+		return BundleExportImageRef(ctx, loadImage, staticImages, key, ref, images)
 	}
 	var err error
 	if w.DefaultRoomImage, err = bundleRef(w.DefaultRoomImage); err != nil {
@@ -166,12 +168,15 @@ func BundleWorldSnapshot(
 	}, nil
 }
 
-func BundleExportImageRef(ctx context.Context, store ports.Store, staticImages StaticImageReader, worldKey ident.WorldKey, ref string, out map[string][]byte) (string, error) {
+func BundleExportImageRef(ctx context.Context, loadImage ImageLoader, staticImages StaticImageReader, worldKey ident.WorldKey, ref string, out map[string][]byte) (string, error) {
 	if ref == "" {
 		return "", nil
 	}
 	if hash, ok := strings.CutPrefix(ref, world.UploadedImagePrefix); ok {
-		img, err := store.Image(ctx, hash)
+		if loadImage == nil {
+			return "", fmt.Errorf("%w: image %q", errtext.ErrNotFound, hash)
+		}
+		img, err := loadImage(ctx, hash)
 		if err != nil {
 			return "", err
 		}

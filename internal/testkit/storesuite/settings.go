@@ -121,15 +121,34 @@ func testDeleteConnection(t *testing.T, design storetest.Design) {
 
 func testSetModeDefault(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
+	errMsgs := map[string]string{}
+	recordErrMsg := func(t *testing.T, label string, err error) {
+		t.Helper()
+		if err == nil {
+			return
+		}
+		if prev, ok := errMsgs[label]; !ok {
+			errMsgs[label] = err.Error()
+		} else if prev != err.Error() {
+			t.Fatalf("%s error message mismatch between stores: %q vs %q", label, prev, err.Error())
+		}
+	}
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
-		storetest.WantErr(t, "bad mode", env.Store.SetModeDefault(ctx, "bad", "sys-default"), errtext.ErrInvalidInput)
-		storetest.WantErr(t, "missing preset", env.Store.SetModeDefault(ctx, world.ModeNovel, "missing"), errtext.ErrNotFound)
+		badModeErr := env.Store.SetModeDefault(ctx, "bad", "sys-default")
+		storetest.WantErr(t, "bad mode", badModeErr, errtext.ErrInvalidInput)
+		recordErrMsg(t, "bad mode", badModeErr)
+
+		missingErr := env.Store.SetModeDefault(ctx, world.ModeNovel, "missing")
+		storetest.WantErr(t, "missing preset", missingErr, errtext.ErrNotFound)
+		recordErrMsg(t, "missing preset", missingErr)
 
 		storetest.WantOK(t, "SavePreset if-only", env.Store.SavePreset(ctx, preset.Preset{
 			ID: "if-only-sys", Name: "IF Only", Type: preset.System,
 			AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction},
 		}))
-		storetest.WantErr(t, "mode not allowed", env.Store.SetModeDefault(ctx, world.ModeNovel, "if-only-sys"), errtext.ErrPresetModeNotAllowed)
+		disallowedErr := env.Store.SetModeDefault(ctx, world.ModeNovel, "if-only-sys")
+		storetest.WantErr(t, "mode not allowed", disallowedErr, errtext.ErrPresetModeNotAllowed)
+		recordErrMsg(t, "mode not allowed", disallowedErr)
 
 		s := storetest.DefaultSettings()
 		s.ModeDefaults = map[world.NarratorMode]settings.ModePresetBundle{}

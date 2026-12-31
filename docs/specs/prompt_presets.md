@@ -54,7 +54,7 @@ And the body is a dialog form (`data-dialog-form`) with the title `edit-dialog-t
 And the form posts to /prompt-presets and carries a hidden input named preset_type with that type
 And the form has inputs named name, role, instructions and output_format
 And the form has an input named writing_style for every type except quantifier
-And the form carries the Allowed Modes checkboxes checked by default and their presence marker
+And the form carries the Allowed Modes checkboxes checked by default and the hidden input allowed_modes_present
 And the form has an error slot for that type and a Cancel control that closes the dialog
 ```
 
@@ -558,10 +558,10 @@ And for each call, its prompt, its output token limit and the safety margin toge
 
 ```gherkin
 Given a fresh app state with a seeded custom system preset named "Kept" that allows only Novel
-When the client POST /prompt-presets with name="No Modes", preset_type="system", and the Allowed Modes presence marker with both checkboxes cleared
+When the client POST /prompt-presets with name="No Modes", preset_type="system", and allowed_modes_present=true with both Allowed Modes checkboxes cleared
 Then the response is a 400 with `<div class="error-message">The preset &quot;No Modes&quot; was not saved: Choose at least one mode.</div>`
 And no preset named "No Modes" is stored
-When the client POST /prompt-presets/{id} for "Kept" with name="Kept", preset_type="system", and the Allowed Modes presence marker with both checkboxes cleared
+When the client POST /prompt-presets/{id} for "Kept" with name="Kept", preset_type="system", and allowed_modes_present=true with both Allowed Modes checkboxes cleared
 Then the response is a 400 with `<div class="error-message">The preset &quot;Kept&quot; was not saved: Choose at least one mode.</div>`
 And "Kept" still allows Novel
 ```

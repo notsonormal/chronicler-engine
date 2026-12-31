@@ -669,9 +669,6 @@ func (s *memStore) SetModeDefault(_ context.Context, mode world.NarratorMode, pr
 		if !s.hasSettings {
 			return false, &ports.ReadError{Record: failure.RecordSettings, Err: ports.ErrMissingSettings}
 		}
-		if !mode.Valid() {
-			return false, bad("unknown narrator mode %q", mode)
-		}
 		p, err := s.presetLocked(presetID)
 		if err != nil {
 			return false, err
