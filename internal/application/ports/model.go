@@ -41,7 +41,6 @@ func (u TokenUsage) String() string {
 	}
 }
 
-// AnswerSchema is the JSON schema of an answer.
 type AnswerSchema struct {
 	Name   string
 	Schema json.RawMessage

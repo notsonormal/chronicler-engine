@@ -196,7 +196,6 @@ func (c Connection) BaseURLOrDefault() string {
 
 func (c Connection) APIKeyEnvVar() string { return providers[c.Provider].apiKeyEnv }
 
-// CheckAddress refuses a Connection that has nowhere to send its calls.
 func (c Connection) CheckAddress() error {
 	if c.Provider != ProviderCustom {
 		return nil

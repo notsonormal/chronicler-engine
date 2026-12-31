@@ -11,8 +11,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// An answer either names who is there or is refused. A reading that no list backs would clear the
-// Characters present.
+// A reading that no list backs would clear the Characters present.
 func TestEveryReadingComesFromAListOfCharactersInTheAnswer(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {

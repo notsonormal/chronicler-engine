@@ -38,7 +38,6 @@ func object(properties any, required ...string) schemaNode {
 	return schemaNode{Type: "object", Properties: properties, Required: required, AdditionalProperties: &closed}
 }
 
-// AnswerSchema describes the answer that Read takes, with the known ids as the only Characters.
 func AnswerSchema(known []ident.CharacterID) *ports.AnswerSchema {
 	character := schemaNode{Type: "string"}
 	if len(known) > 0 { // Providers refuse an empty enum.

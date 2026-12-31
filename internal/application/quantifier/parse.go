@@ -60,8 +60,8 @@ func parseJSON(response string) (answerJSON, error) {
 	return answerJSON{}, last
 }
 
-// Read refuses an answer without a list of Characters. An empty list says that nobody is there, so a
-// missing one must never be read as an empty one: that would clear the Characters present.
+// A missing list must not be read as an empty one: an empty list says nobody is there,
+// and that would clear the Characters present.
 func Read(answer string, stoppedAtLimit bool, rawResponse string, known []ident.CharacterID) (rules.QuantifierResult, error) {
 	if stoppedAtLimit {
 		return rules.QuantifierResult{}, &ports.ModelError{Kind: ports.ErrTooLong, RawResponse: rawResponse}
