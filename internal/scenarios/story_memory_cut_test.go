@@ -584,7 +584,6 @@ func TestStoryMemoryOpeningNarrationStripsImagesInWriterAndOpeningBlock(t *testi
 	}
 }
 
-// [docs/specs/story_memory.md] SCENARIO: 18
 func TestStoryMemoryIsWrittenForTheCutThatTheCurrentObjectiveMoves(t *testing.T) {
 	t.Parallel()
 	kinds := func(padding int, direction string, memory ...mock.Reply) []string {

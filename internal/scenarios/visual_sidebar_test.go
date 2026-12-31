@@ -21,39 +21,41 @@ func characterNamed(name string) func(*ports.Shipped) {
 // [docs/specs/visual_sidebar.md] SCENARIO: 1
 func TestEachCharacterPortraitShowsTheCharactersName(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t)
-	body := a.Screen("visual-sidebar")
-	if n := strings.Count(body, `class="image-container character-portrait"`); n != 1 {
-		t.Fatalf("%d portraits, want one (Ann is present)\n%s", n, body)
-	}
-	if !strings.Contains(body, `<div class="image-label" aria-hidden="true" title="Ann">Ann</div>`) {
-		t.Fatal(body)
-	}
-	if !strings.Contains(body, `id="sidebar-portrait-ann" hx-get="/fragment/game/characters/ann/view" hx-target="#edit-dialog-body"`) {
-		t.Fatalf("portrait missing read-only preview route:\n%s", body)
-	}
-	if strings.Contains(body, "sidebar-characters-btn") {
-		t.Fatalf("unexpected #sidebar-characters-btn in visual-sidebar:\n%s", body)
-	}
-}
+	t.Run("renders name and preview target", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t)
+		body := a.Screen("visual-sidebar")
+		if n := strings.Count(body, `class="image-container character-portrait"`); n != 1 {
+			t.Fatalf("%d portraits, want one (Ann is present)\n%s", n, body)
+		}
+		if !strings.Contains(body, `<div class="image-label" aria-hidden="true" title="Ann">Ann</div>`) {
+			t.Fatal(body)
+		}
+		if !strings.Contains(body, `id="sidebar-portrait-ann" hx-get="/fragment/game/characters/ann/view" hx-target="#edit-dialog-body"`) {
+			t.Fatalf("portrait missing read-only preview route:\n%s", body)
+		}
+		if strings.Contains(body, "sidebar-characters-btn") {
+			t.Fatalf("unexpected #sidebar-characters-btn in visual-sidebar:\n%s", body)
+		}
+	})
 
-// [docs/specs/visual_sidebar.md] SCENARIO: 1
-func TestThePortraitsKeepTheOrderOfTheWorldWhateverTheQuantifierNamesFirst(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
-		w := &s.Worlds[0]
-		zoe := w.Characters[0].Clone()
-		zoe.ID, zoe.Name = "zoe", "Zoe"
-		w.Characters = append(w.Characters, zoe)
-	}))
-	a.Model.Queue("quantifier", mock.Reply{Text: `{"characters_present": ["zoe", "ann"]}`})
-	a.Act("I wave.")
-	a.Done()
-	body := a.Screen("visual-sidebar")
-	ann, zoe := strings.Index(body, `title="Ann"`), strings.Index(body, `title="Zoe"`)
-	if ann < 0 || zoe < ann {
-		t.Fatalf("want Ann before Zoe\n%s", body)
-	}
+	t.Run("preserves world order", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
+			w := &s.Worlds[0]
+			zoe := w.Characters[0].Clone()
+			zoe.ID, zoe.Name = "zoe", "Zoe"
+			w.Characters = append(w.Characters, zoe)
+		}))
+		a.Model.Queue("quantifier", mock.Reply{Text: `{"characters_present": ["zoe", "ann"]}`})
+		a.Act("I wave.")
+		a.Done()
+		body := a.Screen("visual-sidebar")
+		ann, zoe := strings.Index(body, `title="Ann"`), strings.Index(body, `title="Zoe"`)
+		if ann < 0 || zoe < ann {
+			t.Fatalf("want Ann before Zoe\n%s", body)
+		}
+	})
 }
 
 // [docs/specs/visual_sidebar.md] SCENARIO: 2

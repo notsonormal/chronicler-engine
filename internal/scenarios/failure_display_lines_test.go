@@ -24,52 +24,54 @@ func httpFailure(status int, detail string) mock.Reply {
 // [docs/specs/failure_display.md] SCENARIO: 5
 func TestAGenerationErrorClampsToOneLineWithTheRawTextInTheDisclosure(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t)
-	a.Model.Queue("narration", mock.Reply{Err: &ports.ModelError{
-		Kind: ports.ErrNetwork, URL: "http://127.0.0.1:9/chat/completions", Detail: "dial tcp: connection refused"}})
-	a.Run("look")
-	d := harness.CheckFailed(t, a.Status(), "The language model could not be reached.", "dial tcp: connection refused")
-	if strings.Contains(d.Outside, "connection refused") {
-		t.Errorf("the raw text is outside the disclosure: %s", d.Outside)
-	}
-}
+	t.Run("network error clamped", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t)
+		a.Model.Queue("narration", mock.Reply{Err: &ports.ModelError{
+			Kind: ports.ErrNetwork, URL: "http://127.0.0.1:9/chat/completions", Detail: "dial tcp: connection refused"}})
+		a.Run("look")
+		d := harness.CheckFailed(t, a.Status(), "The language model could not be reached.", "dial tcp: connection refused")
+		if strings.Contains(d.Outside, "connection refused") {
+			t.Errorf("the raw text is outside the disclosure: %s", d.Outside)
+		}
+	})
 
-// [docs/specs/failure_display.md] SCENARIO: 5
-func TestTheDisclosureOfAFailedCallNamesNoInternalKind(t *testing.T) {
-	t.Parallel()
-	cases := map[string]struct {
-		err  *ports.ModelError
-		line string
-		raw  string
-		// The first try and its retries.
-		tries int
-	}{
-		"an HTTP failure": {
-			&ports.ModelError{Kind: ports.ErrHTTP, Status: 503, Detail: "overloaded"},
-			"The language model could not be reached.",
-			"LLM error: LLM API returned HTTP 503: overloaded",
-			4,
-		},
-		"an unreadable answer": {
-			&ports.ModelError{Kind: ports.ErrParse, ExpectedFormat: "a text", Detail: "no text in it"},
-			"The language model's answer could not be read.",
-			"LLM error: Failed to parse LLM response as a text: no text in it",
-			1,
-		},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				a := harness.New(t)
-				a.Model.Queue("narration", slices.Repeat([]mock.Reply{{Err: tc.err}}, tc.tries)...)
-				a.Run("look")
-				d := harness.ReadDisclosure(a.Status())
-				if d.Line != tc.line || d.Raw != tc.raw {
-					t.Errorf("the status shows %q with %q, want %q with %q", d.Line, d.Raw, tc.line, tc.raw)
-				}
+	t.Run("no internal kind", func(t *testing.T) {
+		t.Parallel()
+		cases := map[string]struct {
+			err  *ports.ModelError
+			line string
+			raw  string
+			// The first try and its retries.
+			tries int
+		}{
+			"an HTTP failure": {
+				&ports.ModelError{Kind: ports.ErrHTTP, Status: 503, Detail: "overloaded"},
+				"The language model could not be reached.",
+				"LLM error: LLM API returned HTTP 503: overloaded",
+				4,
+			},
+			"an unreadable answer": {
+				&ports.ModelError{Kind: ports.ErrParse, ExpectedFormat: "a text", Detail: "no text in it"},
+				"The language model's answer could not be read.",
+				"LLM error: Failed to parse LLM response as a text: no text in it",
+				1,
+			},
+		}
+		for name, tc := range cases {
+			t.Run(name, func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					a := harness.New(t)
+					a.Model.Queue("narration", slices.Repeat([]mock.Reply{{Err: tc.err}}, tc.tries)...)
+					a.Run("look")
+					d := harness.ReadDisclosure(a.Status())
+					if d.Line != tc.line || d.Raw != tc.raw {
+						t.Errorf("the status shows %q with %q, want %q with %q", d.Line, d.Raw, tc.line, tc.raw)
+					}
+				})
 			})
-		})
-	}
+		}
+	})
 }
 
 // [docs/specs/failure_display.md] SCENARIO: 6

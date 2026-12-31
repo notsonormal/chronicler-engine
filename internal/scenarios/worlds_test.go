@@ -11,9 +11,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
@@ -1061,4 +1063,57 @@ func TestWorldUpdateGuardsActiveGameRoomAndAllowsKeptAndAddedRooms(t *testing.T)
 		t.Fatalf("updated map rooms with added Room = (%+v, %v), want cellar", got.Map.Rooms(), gerr)
 	}
 	contains(t, getHTML(t, a, "/worlds/keep_map/edit"), "Wine Cellar")
+}
+
+// [docs/specs/worlds.md] SCENARIO: 27
+func TestBlankStoryFrameAndWritingStyleLeaveNoTraceInPrompt(t *testing.T) {
+	t.Parallel()
+	seedWithFrame := func(storyFrame, writingStyle string) harness.Option {
+		return harness.WithSeed(func(s *ports.Shipped) {
+			s.Worlds[0].StoryFrame = storyFrame
+			s.Worlds[0].WritingStyle = writingStyle
+			for i := range s.Presets {
+				if s.Presets[i].Type == preset.System {
+					s.Presets[i].Instructions = "Before.\n\n{{story_frame}}\n\n{{writing_style}}\n\nAfter."
+					s.Presets[i].WritingStyle = ""
+				}
+			}
+		})
+	}
+
+	t.Run("non-blank expands user and wraps blocks", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t, seedWithFrame("Watch {{user}} closely.", "Spare prose for {{user}}."))
+		a.Model.Queue("narration", mock.Reply{Text: "Look."})
+		a.Run("look")
+
+		reqs := a.RequestTexts("narration")
+		if len(reqs) != 1 {
+			t.Fatalf("narration calls = %d, want 1", len(reqs))
+		}
+		want := "    " + preset.StoryFrameLeadIn + "\n    <StoryFrame>\n    Watch Amy closely.\n    </StoryFrame>\n\n    <WorldWritingStyle>\n    Spare prose for Amy.\n    </WorldWritingStyle>"
+		if !strings.Contains(reqs[0], want) {
+			t.Fatalf("prompt missing expanded blocks %q:\n%s", want, reqs[0])
+		}
+	})
+
+	t.Run("blank leaves no trace or extra blank lines", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t, seedWithFrame("   ", "\t\n"))
+		a.Model.Queue("narration", mock.Reply{Text: "Look."})
+		a.Run("look")
+
+		reqs := a.RequestTexts("narration")
+		if len(reqs) != 1 {
+			t.Fatalf("narration calls = %d, want 1", len(reqs))
+		}
+		for _, forbidden := range []string{"{{story_frame}}", "{{writing_style}}", preset.StoryFrameLeadIn, "<StoryFrame>", "<WorldWritingStyle>"} {
+			if strings.Contains(reqs[0], forbidden) {
+				t.Fatalf("prompt held %q:\n%s", forbidden, reqs[0])
+			}
+		}
+		if !strings.Contains(reqs[0], "    Before.\n\n    After.") {
+			t.Fatalf("blank placeholders left extra blank lines:\n%s", reqs[0])
+		}
+	})
 }

@@ -39,7 +39,6 @@ func TestAnObjectiveShowsEachKeyedEntryOfItsMaterialOnceAndSaysNothingForABlankD
 	}
 }
 
-// [docs/specs/objectives.md] SCENARIO: 17
 func TestAnObjectiveStatusFollowsItsMaterialWhichCountsAsShown(t *testing.T) {
 	t.Parallel()
 	n := sample()

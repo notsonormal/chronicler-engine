@@ -3,6 +3,7 @@ package bootstrap_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -81,10 +82,55 @@ func TestBrowserModeCreatesNoDatabaseAndIsolatesVisitors(t *testing.T) {
 		t.Fatalf("GET /health set visitor cookies: %v", jarA.Cookies(u))
 	}
 
-	_ = httpGetWithClient(t, clientA, base+"/")
-	u, _ := url.Parse(base)
-	if len(jarA.Cookies(u)) == 0 {
-		t.Fatal("GET / did not set visitor cookie")
+	resA, err := clientA.Get(base + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resA.Body.Close()
+	if resA.StatusCode != http.StatusOK {
+		t.Fatalf("GET / = %d", resA.StatusCode)
+	}
+	var cookieA *http.Cookie
+	for _, c := range resA.Cookies() {
+		if c.Name == visitors.VisitorCookieName {
+			cookieA = c
+		}
+	}
+	if cookieA == nil || cookieA.Value == "" || !cookieA.HttpOnly || cookieA.SameSite != http.SameSiteLaxMode || cookieA.Path != "/" || cookieA.Secure {
+		t.Fatalf("Visitor A cookie = %+v, want HttpOnly, SameSite=Lax, Path=/, Secure=false", cookieA)
+	}
+
+	protoReq, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+"/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	protoReq.Header.Set("X-Forwarded-Proto", "https")
+	protoRes, err := (&http.Client{}).Do(protoReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = protoRes.Body.Close()
+	var protoCookie *http.Cookie
+	for _, c := range protoRes.Cookies() {
+		if c.Name == visitors.VisitorCookieName {
+			protoCookie = c
+		}
+	}
+	if protoCookie == nil || !protoCookie.Secure {
+		t.Fatalf("HTTPS forwarded cookie = %+v, want Secure=true", protoCookie)
+	}
+
+	var chA, chB struct {
+		Server string `json:"server"`
+	}
+	if err := json.Unmarshal([]byte(httpGetWithClient(t, clientA, base+"/changes")), &chA); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(httpGetWithClient(t, clientB, base+"/changes")), &chB); err != nil {
+		t.Fatal(err)
+	}
+	if chA.Server == "" || chB.Server == "" || chA.Server == chB.Server {
+		t.Fatalf("expected distinct server IDs: A=%q B=%q", chA.Server, chB.Server)
 	}
 
 	if status, body := httpPostFormWithClient(t, clientA, base+"/action", url.Values{"command": {"trigger failure"}}); status != http.StatusOK {

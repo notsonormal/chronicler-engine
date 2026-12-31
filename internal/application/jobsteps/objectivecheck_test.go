@@ -104,7 +104,6 @@ func TestTheTriggerDecisionAndTheSavedStateReadTheObjectivesOfTheCheck(t *testin
 	}
 }
 
-// [docs/specs/objectives.md] SCENARIO: 12
 func TestAFailedQuantifierKeepsTheAnswerOfTheObjectiveCheck(t *testing.T) {
 	t.Parallel()
 	rig := newTriggerRig(t, nil, checkable()...)
@@ -126,7 +125,6 @@ func TestAFailedQuantifierKeepsTheAnswerOfTheObjectiveCheck(t *testing.T) {
 	rig.noFailureLine()
 }
 
-// [docs/specs/objectives.md] SCENARIO: 13
 func TestAFailedObjectiveCheckIsRetriedOnceAndKeepsTheAnswerOfTheQuantifier(t *testing.T) {
 	t.Parallel()
 	bad := []struct {

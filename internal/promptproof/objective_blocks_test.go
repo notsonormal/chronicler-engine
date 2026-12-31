@@ -65,7 +65,6 @@ func assertRecorded(t *testing.T, a *proofApp, kind string, names map[int]string
 	}
 }
 
-// [docs/specs/objectives.md] SCENARIO: 17
 func TestObjectiveBlocksInTheStoryMatchGolden(t *testing.T) {
 	t.Parallel()
 	a := newObjectiveBlocksApp(t, "state_objective_stream.json", 4096)
@@ -110,7 +109,6 @@ func TestObjectiveBlocksInTheStoryMatchGolden(t *testing.T) {
 	assertRecorded(t, a, "options", map[int]string{0: "objective_stream_options"})
 }
 
-// [docs/specs/objectives.md] SCENARIO: 18
 func TestObjectiveBlocksBehindAHistoryCutMatchGolden(t *testing.T) {
 	t.Parallel()
 	a := newObjectiveBlocksApp(t, "state_objective_cut.json", 420)
