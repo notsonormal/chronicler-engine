@@ -111,21 +111,27 @@ function showEditForm(id) {
   }
 }
 
-function clearEditState() {
+function clearEditState(reload = true) {
   document
-    .querySelectorAll("#story-log [data-editing]")
+    .querySelectorAll("#story-log [data-editing], #story-log [data-draft-game]")
     .forEach((entry) => {
       entry.removeAttribute("data-editing");
       entry.removeAttribute("data-draft-game");
     });
   editState = null;
   if (typeof clearStoryToken === "function") clearStoryToken();
-  forgetScreenStamp();
-  askNow();
+  if (reload) {
+    forgetScreenStamp();
+    askNow();
+  }
 }
 
-function revertEdit() {
-  if (editState === null) return;
+function revertEdit(reload = true) {
+  if (editState === null) {
+    clearEditState(false);
+    unlockEditing();
+    return;
+  }
   const wasPinned = editState.pinnedToBottom;
   const entry = document.querySelector(`[data-id="${editState.id}"]`);
   if (entry) {
@@ -133,7 +139,7 @@ function revertEdit() {
     textSpan.innerHTML = editState.text;
   }
   setStoryLogPinnedToBottom(wasPinned);
-  clearEditState();
+  clearEditState(reload);
   unlockEditing();
   const log = storyLogRoot();
   if (log) {

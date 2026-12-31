@@ -14,33 +14,18 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-type HistorySpaceReader interface {
-	HistoryStartMessageID(ctx context.Context, gameID ident.GameID) (*ident.MessageID, error)
-}
+const CharacterTagPaletteCount = 10
 
-var characterTagPalette = []string{
-	"#60a5fa",
-	"#34d399",
-	"#f472b6",
-	"#fbbf24",
-	"#a78bfa",
-	"#2dd4bf",
-	"#fb7185",
-	"#f97316",
-	"#38bdf8",
-	"#a3e635",
-}
-
-func characterTagColor(id ident.CharacterID) string {
+func characterTagSlot(id ident.CharacterID) int {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(id))
-	return characterTagPalette[int(h.Sum32())%len(characterTagPalette)]
+	return int(h.Sum32())%CharacterTagPaletteCount + 1
 }
 
 type StoryHistoryCharacterTag struct {
-	ID    ident.CharacterID
-	Name  string
-	Color string
+	ID        ident.CharacterID
+	Name      string
+	ColorSlot int
 }
 
 type StoryHistoryStateHeader struct {
@@ -234,8 +219,8 @@ func (r *Reader) StoryHistory(ctx context.Context, gameID ident.GameID, page int
 		return out, nil
 	}
 
-	if r.historySpace != nil {
-		startID, err := r.historySpace.HistoryStartMessageID(ctx, gameID)
+	if r.storyView != nil {
+		startID, err := r.storyView.HistoryStartMessageID(ctx, gameID)
 		if err != nil {
 			return StoryHistory{}, err
 		}
@@ -405,9 +390,9 @@ func resolveCharacterTag(id ident.CharacterID, charNames map[ident.CharacterID]s
 		name = string(id)
 	}
 	return StoryHistoryCharacterTag{
-		ID:    id,
-		Name:  name,
-		Color: characterTagColor(id),
+		ID:        id,
+		Name:      name,
+		ColorSlot: characterTagSlot(id),
 	}
 }
 

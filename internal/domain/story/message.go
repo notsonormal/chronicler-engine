@@ -155,6 +155,7 @@ type OutlineRow struct {
 	ID               ident.MessageID
 	Kind             MessageKind
 	ActiveSwipeIndex int
+	TextRunes        int
 	EventRecord      *EventRecord
 	State            SwipeState
 }

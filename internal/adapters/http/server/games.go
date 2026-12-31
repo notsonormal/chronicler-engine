@@ -70,7 +70,7 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	s.writeSettingsError(w, r.Method, gameWords, "", err, false)
+	s.writeHTTPError(w, r.Method, gameWords, "", err, false)
 }
 
 func (s *server) switchGame(w http.ResponseWriter, r *http.Request) {
@@ -137,7 +137,7 @@ func (s *server) saveGameSettings(w http.ResponseWriter, r *http.Request) {
 	// The engine refuses a busy Game before an empty Display name, and an empty Display name goes
 	// before the other fields.
 	if _, ok := story.ParseDisplayName(displayName); ok && err != nil {
-		s.writeSettingsError(w, r.Method, saveGameSettingsWords, "", err, false)
+		s.writeHTTPError(w, r.Method, saveGameSettingsWords, "", err, false)
 		return
 	}
 	ref := jobspec.GameRef{Kind: jobspec.NamesNothing}
@@ -193,7 +193,7 @@ func (s *server) exportGame(w http.ResponseWriter, r *http.Request) {
 			httpkit.Refused(w, exportGameWords, "The Game is busy", jobspec.BusyWait)
 			return
 		}
-		s.writeSettingsError(w, r.Method, exportGameWords, "", err, true)
+		s.writeHTTPError(w, r.Method, exportGameWords, "", err, true)
 		return
 	}
 	w.Header().Set("Content-Type", "application/zip")
@@ -219,7 +219,7 @@ func (s *server) importGame(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := s.Games.Import(r.Context(), fileData)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, importGameWords, "", err, false)
+		s.writeHTTPError(w, r.Method, importGameWords, "", err, false)
 		return
 	}
 	w.Header().Set(httpkit.GameAnswerHeader, id.String())

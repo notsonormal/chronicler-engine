@@ -12,6 +12,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 type playTx struct {
@@ -22,11 +23,15 @@ type playTx struct {
 	mutated      bool
 	storyMutated bool
 	lookupPreset func(ident.PresetID) (preset.Preset, error)
+	loadCards    func(ident.WorldKey, ident.PersonaKey) ([]world.Character, world.Persona, error)
 }
 
 var _ ports.GameTx = (*playTx)(nil)
 
-func (t *playTx) Game() (story.Game, error)       { return cloneGame(t.game.Game), nil }
+func (t *playTx) Game() (story.Game, error) { return cloneGame(t.game.Game), nil }
+func (t *playTx) Cards() ([]world.Character, world.Persona, error) {
+	return t.loadCards(t.game.Game.WorldKey, t.game.Game.PersonaKey)
+}
 func (t *playTx) Story() ([]story.Message, error) { return t.game.StoryCopy(), nil }
 func (t *playTx) Dock() (story.Dock, error)       { return cloneDock(t.game.Dock), nil }
 func (t *playTx) RewriteChats() (map[ident.MessageID]story.RewriteChat, error) {

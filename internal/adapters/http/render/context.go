@@ -183,7 +183,7 @@ func (r *Renderer) Context(v views.ContextView) (string, error) {
 	data.Slices = buildContextSlices(seenIDs, seenEditIDs, "ctx", v.Slices)
 
 	data.NotInPromptTotal = v.NotInPrompt.TotalCount
-	data.NotInPromptLabel = countExcludedLabel(v.NotInPrompt.TotalCount)
+	data.NotInPromptLabel = fmt.Sprintf("%d %s", v.NotInPrompt.TotalCount, pluralWord(v.NotInPrompt.TotalCount, "excluded item", "excluded items"))
 	for _, g := range v.NotInPrompt.Groups {
 		if g.Count == 0 {
 			continue
@@ -290,7 +290,7 @@ func buildContextSlices(seenIDs, seenEditIDs map[string]int, domPrefix string, s
 			Label:            s.Label,
 			TokensFmt:        formatTokenCount(s.Tokens),
 			Count:            s.Count,
-			CountLabel:       countItemsLabel(s.Count),
+			CountLabel:       fmt.Sprintf("%d %s", s.Count, pluralWord(s.Count, "item", "items")),
 			TooLarge:         s.TooLarge,
 			ChangedSinceCall: s.ChangedSinceCall,
 			ChangedCount:     changedCount,
@@ -317,20 +317,6 @@ func toContextFields(fields []views.ContextField) []contextFieldData {
 		})
 	}
 	return out
-}
-
-func countItemsLabel(n int) string {
-	if n == 1 {
-		return "1 item"
-	}
-	return fmt.Sprintf("%d items", n)
-}
-
-func countExcludedLabel(n int) string {
-	if n == 1 {
-		return "1 excluded item"
-	}
-	return fmt.Sprintf("%d excluded items", n)
 }
 
 func meterPct(used, budget int) int {

@@ -29,8 +29,7 @@ func (e *Engine) runGoesOn(g *gameState, rn *run) bool {
 	return true
 }
 
-// Acts only while rn still holds the Game and no Job is live, so a stopped run never acts
-// (R23b).
+// Checks g.run == rn across unlock windows so a stopped run never acts (R23b).
 func (e *Engine) runStep(g *gameState, rn *run) {
 	e.mu.Lock()
 	goesOn := e.runGoesOn(g, rn)
@@ -68,6 +67,7 @@ func (e *Engine) runStep(g *gameState, rn *run) {
 	j.run = rn
 	j.fire = true
 	j.tgtKind = jobspec.KindNarration
+	g.lastJobEnd = jobspec.LastJobEndNone
 	g.add(j)
 	e.bump()
 	e.report(jobspec.ActRunNext, observe.Fields{
@@ -106,9 +106,7 @@ func (e *Engine) readRunPlan(g *gameState) (plan runPlan, failLine *jobspec.Fail
 	if e.root.Err() != nil {
 		return plan, nil
 	}
-	n := len(story)
-	added := 1
-	switch last := story[n-1]; {
+	switch last := story[len(story)-1]; {
 	case last.Kind == jobspec.KindInput || last.Kind == jobspec.KindImpersonate:
 		plan.kind = kindAct
 		plan.action = jobspec.Action{Kind: jobspec.Continue}
@@ -116,13 +114,12 @@ func (e *Engine) readRunPlan(g *gameState) (plan runPlan, failLine *jobspec.Fail
 		plan.kind = kindAct
 		plan.action = jobspec.Action{Kind: jobspec.Typed, Text: dock.Offered[0]}
 		plan.inp = true
-		added = 2
 	default:
 		plan.kind = kindImp
 		plan.action = jobspec.Action{Kind: jobspec.Impersonate}
 	}
 	plan.settings = settings
-	plan.wa = e.writeAheadDue(e.root, g.id, story, added, n, settings)
+	plan.wa = e.memory != nil
 	return plan, nil
 }
 

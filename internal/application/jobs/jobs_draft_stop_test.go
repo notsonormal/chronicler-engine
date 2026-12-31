@@ -24,7 +24,7 @@ func (m *splitCutMemory) Cut(_ context.Context, _ jobspec.Call, _ jobspec.Story)
 		return jobspec.MemoryPlan{}, nil
 	}
 	m.remaining--
-	return jobspec.MemoryPlan{Due: true, Messages: []jobspec.MessageID{1}, Text: "mem-chunk"}, nil
+	return jobspec.MemoryPlan{Due: true, Messages: []jobspec.MessageID{1}}, nil
 }
 
 type countingSaveMemStore struct {
@@ -43,8 +43,8 @@ type countingSaveMemTx struct {
 	saves *atomic.Int32
 }
 
-func (t countingSaveMemTx) SaveMemory(ctx context.Context, id jobspec.GameID, text string, chunk jobspec.MemoryChunk) error {
-	if err := t.Tx.SaveMemory(ctx, id, text, chunk); err != nil {
+func (t countingSaveMemTx) SaveMemory(ctx context.Context, id jobspec.GameID, chunk jobspec.MemoryChunk) error {
+	if err := t.Tx.SaveMemory(ctx, id, chunk); err != nil {
 		return err
 	}
 	t.saves.Add(1)
@@ -261,7 +261,7 @@ func TestDraftStopAtEachModelCallTraceValid(t *testing.T) {
 				t.Fatalf("Rewrite refused: %+v", r.Refusal)
 			}
 			w.Settle()
-			w.Model.Next(jobspec.RoleTrigger, jobsuite.Plan{Answer: &jobsuite.Answer{Fired: &jobspec.Fired{Text: "Door bursts open"}}})
+			w.Store.FireNext(&jobspec.Fired{Text: "Door bursts open"})
 			w.Model.HoldNext(jobspec.RoleNarrator)
 			if r := w.DraftUse(lastDraftID(t, w)); r.Refusal != nil {
 				t.Fatalf("DraftUse refused: %+v", r.Refusal)

@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -378,6 +379,7 @@ func (g *gameRec) storyOutlineCopy() []story.OutlineRow {
 			ID:               m.ID,
 			Kind:             m.Kind,
 			ActiveSwipeIndex: m.ActiveSwipeIndex,
+			TextRunes:        utf8.RuneCountInString(sw.Text),
 			EventRecord:      story.CloneEventRecord(sw.EventRecord),
 			State:            cloneSwipeState(sw.State),
 		}
@@ -386,7 +388,7 @@ func (g *gameRec) storyOutlineCopy() []story.OutlineRow {
 }
 
 func (g *gameRec) StoryWindow(query ports.StoryWindowQuery) (ports.StoryWindow, error) {
-	if query.FromID < 0 || query.BeforeID < 0 || query.Limit < 0 {
+	if query.FromID < 0 || query.BeforeID < 0 || query.Limit < 0 || query.EarlierLimit < 0 {
 		return ports.StoryWindow{}, bad("invalid story window query")
 	}
 	total := len(g.Messages)
@@ -428,19 +430,16 @@ func (g *gameRec) StoryWindow(query ports.StoryWindowQuery) (ports.StoryWindow, 
 	for i := start; i < end; i++ {
 		msgs[i-start] = cloneMessage(g.Messages[i])
 	}
-	return ports.StoryWindow{
-		Messages:   msgs,
-		Total:      total,
-		HasEarlier: start > 0,
-	}, nil
-}
-
-func (g *gameRec) activeStatesCopy() []story.SwipeState {
-	out := make([]story.SwipeState, len(g.Messages))
-	for i, m := range g.Messages {
-		out[i] = cloneSwipeState(m.Swipes[m.ActiveSwipeIndex].State)
+	var earlierFrom ident.MessageID
+	if start > 0 && query.EarlierLimit > 0 {
+		earlierFrom = g.Messages[max(0, start-query.EarlierLimit)].ID
 	}
-	return out
+	return ports.StoryWindow{
+		Messages:    msgs,
+		Total:       total,
+		HasEarlier:  start > 0,
+		EarlierFrom: earlierFrom,
+	}, nil
 }
 
 func (g *gameRec) playerChangesCopy() []story.PlayerChange {
@@ -474,14 +473,6 @@ func (e *playEngine) StoryOutline(id ident.GameID) ([]story.OutlineRow, error) {
 		return nil, err
 	}
 	return g.storyOutlineCopy(), nil
-}
-
-func (e *playEngine) ActiveSwipeStates(id ident.GameID) ([]story.SwipeState, error) {
-	g, err := e.GameRecord(id)
-	if err != nil {
-		return nil, err
-	}
-	return g.activeStatesCopy(), nil
 }
 
 func (e *playEngine) Dock(id ident.GameID) (story.Dock, error) {

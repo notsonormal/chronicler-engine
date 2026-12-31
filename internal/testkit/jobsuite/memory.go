@@ -2,8 +2,6 @@ package jobsuite
 
 import (
 	"context"
-	"strconv"
-	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 )
@@ -34,27 +32,6 @@ func NewMemory(s *Store) *Memory {
 	}
 }
 
-func (m *Memory) WriteAheadDue(ctx context.Context, game jobspec.GameID, story jobspec.Story, added, firstChanged int, _ jobspec.Settings) (bool, error) {
-	if err := ctx.Err(); err != nil {
-		return false, err
-	}
-	if m.WriteAheadErr != nil {
-		return false, m.WriteAheadErr
-	}
-	covered := m.store.memCovered(game)
-	if covered < 0 || len(story) == 0 {
-		return false, nil
-	}
-	if firstChanged < 0 {
-		firstChanged = len(story)
-	}
-	from := min(max(covered, 0), min(firstChanged, len(story)))
-	if len(story)+added-from < m.WriteAheadAt {
-		return false, nil
-	}
-	return true, nil
-}
-
 func (m *Memory) WriteAhead(ctx context.Context, call jobspec.Call, story jobspec.Story) (jobspec.MemoryPlan, error) {
 	if err := ctx.Err(); err != nil {
 		return jobspec.MemoryPlan{}, err
@@ -75,7 +52,6 @@ func (m *Memory) WriteAhead(ctx context.Context, call jobspec.Call, story jobspe
 	return plan, nil
 }
 
-// Cut reports the next chunk of Messages that must be summarized before a narrator or Draft call.
 func (m *Memory) Cut(ctx context.Context, call jobspec.Call, story jobspec.Story) (jobspec.MemoryPlan, error) {
 	if err := ctx.Err(); err != nil {
 		return jobspec.MemoryPlan{}, err
@@ -102,14 +78,11 @@ func planFor(msgs []jobspec.Message) jobspec.MemoryPlan {
 		return jobspec.MemoryPlan{}
 	}
 	ids := make([]jobspec.MessageID, len(msgs))
-	parts := make([]string, len(msgs))
 	for i, m := range msgs {
 		ids[i] = m.ID
-		parts[i] = strconv.FormatInt(int64(m.ID), 10)
 	}
 	return jobspec.MemoryPlan{
 		Due:      true,
 		Messages: ids,
-		Text:     strings.Join(parts, " "),
 	}
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/presets"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	apptextcheck "github.com/notsonormal/chronicler-engine/internal/application/textcheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -68,6 +69,7 @@ type App struct {
 	ActionCheck *apptextcheck.Service
 	Engine      *jobs.Engine
 	Steps       *jobsteps.Steps
+	StoryView   *storyview.Reader
 	Reader      *views.Reader
 	Renderer    *render.Renderer
 }
@@ -159,13 +161,14 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	imageCatalogue := catalogue.NewImages(store)
 	actionCheckService := apptextcheck.New(store, deps.TextChecker, log).
 		WithBrowserStorageMode(deps.BrowserStorageMode)
-	reader := views.NewReader(store, worldCatalogue, engine).
-		WithNextPrompt(steps).
-		WithEnv(env).
-		WithDemo(demoKey).
-		WithHistorySpace(steps).
-		WithForceStopStoringPrompts(forceStopStoringPrompts).
-		WithBrowserStorageMode(deps.BrowserStorageMode)
+	storyView := storyview.New(store)
+	reader := views.NewReader(store, worldCatalogue, engine, views.ReaderConfig{
+		StoryView:               storyView,
+		Env:                     env,
+		Demo:                    demoKey,
+		ForceStopStoringPrompts: forceStopStoringPrompts,
+		BrowserStorageMode:      deps.BrowserStorageMode,
+	})
 	renderer := deps.Renderer
 	if renderer == nil {
 		var err error
@@ -225,6 +228,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		ActionCheck: actionCheckService,
 		Engine:      engine,
 		Steps:       steps,
+		StoryView:   storyView,
 		Reader:      reader,
 		Renderer:    renderer,
 	}, nil

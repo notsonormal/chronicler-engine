@@ -15,6 +15,7 @@ type liveGameSnap struct {
 	tailLabel      string
 	runLabel       string
 	step           jobspec.Step
+	lastJobEnd     jobspec.LastJobEnd
 	busy           bool
 	sendHeld       bool
 	draft          bool
@@ -23,7 +24,6 @@ type liveGameSnap struct {
 	pendingAfterID jobspec.MessageID
 }
 
-// Caller holds e.mu.
 func (e *Engine) liveSnapLocked(game jobspec.GameID) liveGameSnap {
 	g := e.games[game]
 	if g == nil {
@@ -31,11 +31,12 @@ func (e *Engine) liveSnapLocked(game jobspec.GameID) liveGameSnap {
 	}
 	front, tail, rn := g.front(), g.tail(), g.run
 	snap := liveGameSnap{
-		hasFront: front != nil,
-		hasTail:  tail != nil,
-		hasRun:   rn != nil,
-		busy:     g.busy(),
-		sendHeld: g.sendHeld(),
+		hasFront:   front != nil,
+		hasTail:    tail != nil,
+		hasRun:     rn != nil,
+		lastJobEnd: g.lastJobEnd,
+		busy:       g.busy(),
+		sendHeld:   g.sendHeld(),
 	}
 	cur := front
 	if cur == nil {
@@ -67,10 +68,11 @@ func (e *Engine) liveSnapLocked(game jobspec.GameID) liveGameSnap {
 
 func buildStatus(live liveGameSnap, line *jobspec.FailureLine, unread bool) jobspec.Status {
 	st := jobspec.Status{
-		Step:     live.step,
-		Busy:     live.busy,
-		SendHeld: live.sendHeld,
-		Draft:    live.draft,
+		Step:       live.step,
+		LastJobEnd: live.lastJobEnd,
+		Busy:       live.busy,
+		SendHeld:   live.sendHeld,
+		Draft:      live.draft,
 	}
 	switch {
 	case unread:
@@ -107,7 +109,7 @@ func (e *Engine) Snapshot(ctx context.Context, game jobspec.GameID) jobspec.Game
 		snap.Failure, snap.HasFailure = *line, true
 	}
 	if !unread {
-		// Clear pending when the Game read fails so a StatusFailed snapshot never carries a pending row.
+		// Omit Pending when the Game read failed so StatusFailed never carries a pending row.
 		snap.Pending = live.pending
 		snap.HasPending = live.hasPending
 		snap.PendingAfterID = live.pendingAfterID
@@ -134,7 +136,6 @@ func (e *Engine) Failure(ctx context.Context, game jobspec.GameID) (jobspec.Fail
 	return *line, true
 }
 
-// When the Game cannot be read, the failure line says so.
 func (e *Engine) failureOf(ctx context.Context, game jobspec.GameID) (line *jobspec.FailureLine, unread bool) {
 	rec, err := e.store.Game(ctx, game)
 	if err != nil {

@@ -79,7 +79,7 @@ func TestFormFieldNamesMatchHandlers(t *testing.T) {
 		JSFiles:   readDirStrings(t, repo.Root, "assets", ".js"),
 		ServerGo:  readDirGoProd(t, repo.Root, "internal/adapters/http/server"),
 		ViewsGo:   readDirGoProd(t, repo.Root, "internal/application/views"),
-		RenderGo:  readRepoFile(t, repo.Root, "internal/adapters/http/render/render.go"),
+		RenderGo:  readDirGoProd(t, repo.Root, "internal/adapters/http/render"),
 	}
 	fail(t, guardrails.CheckFormFieldContracts(in))
 }
@@ -402,12 +402,14 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 			"assets/dashboard-action-area.js":   `const v = e.detail.requestConfig.parameters.ghost_cmd;`,
 			"assets/dashboard-game-settings.js": `const x = form.elements.ghost_setting;`,
 		},
-		RenderGo: []byte(`package render
+		RenderGo: map[string][]byte{
+			"internal/adapters/http/render/games.go": []byte(`package render
 type settingsFields struct {
 	Title string ` + "`json:\"title,omitempty\"`" + `
 	Ghost string ` + "`json:\"ghost_json_tag,omitempty\"`" + `
 }
 `),
+		},
 		ServerGo: map[string][]byte{"internal/adapters/http/server/handlers.go": serverSrc},
 		ViewsGo:  map[string][]byte{},
 		Contracts: []guardrails.FormContract{
@@ -422,8 +424,8 @@ type settingsFields struct {
 	if !strings.Contains(got, `assets/dashboard-game-settings.js accesses form.elements.ghost_setting absent from new_game_form.html`) {
 		t.Errorf("expected form.elements mismatch, got:\n%s", got)
 	}
-	if !strings.Contains(got, `render.go settingsFields json tag "ghost_json_tag" absent from new_game_form.html`) {
-		t.Errorf("expected render.go settingsFields mismatch, got:\n%s", got)
+	if !strings.Contains(got, `render settingsFields json tag "ghost_json_tag" absent from new_game_form.html`) {
+		t.Errorf("expected render settingsFields mismatch, got:\n%s", got)
 	}
 	if strings.Contains(got, `"title"`) {
 		t.Errorf("expected matching json tag with ,omitempty to pass, got:\n%s", got)
@@ -443,7 +445,7 @@ type settingsFields struct {
 	for _, want := range []string{
 		"assets/dashboard-action-area.js is missing or empty",
 		"assets/dashboard-game-settings.js is missing or empty",
-		"internal/adapters/http/render/render.go is missing or empty",
+		"internal/adapters/http/render has no Go files",
 	} {
 		if !strings.Contains(gotMissing, want) {
 			t.Errorf("expected %q when default inputs are missing, got:\n%s", want, gotMissing)

@@ -1145,9 +1145,13 @@ func TruncatedPreview(text string) string {
 	return head + "…"
 }
 
-func pluralCount(count int, singular, plural string) string {
-	if count == 1 {
-		return "1 " + singular
+func pluralWord(n int, singular, plural string) string {
+	if n == 1 {
+		return singular
 	}
-	return strconv.Itoa(count) + " " + plural
+	return plural
+}
+
+func pluralCount(count int, singular, plural string) string {
+	return strconv.Itoa(count) + " " + pluralWord(count, singular, plural)
 }

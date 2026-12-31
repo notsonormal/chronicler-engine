@@ -28,7 +28,7 @@ func (s *server) editTriggerForm(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) renderTriggerForm(w http.ResponseWriter, r *http.Request, formCtx catalogue.TriggerFormContext, err error) {
 	if err != nil {
-		s.writeSettingsError(w, r.Method, formWords, "", err, true)
+		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
 	html, err := s.Renderer.TriggerForm(views.BuildTriggerForm(formCtx))
@@ -43,11 +43,11 @@ func (s *server) createTrigger(w http.ResponseWriter, r *http.Request) {
 	name := r.PostForm.Get("name")
 	tr, err := parseNewTriggerForm(r.PostForm)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, createTriggerWords, name, err, true)
+		s.writeHTTPError(w, r.Method, createTriggerWords, name, err, true)
 		return
 	}
 	if err := s.Triggers.Create(r.Context(), worldKey, tr); err != nil {
-		s.writeSettingsError(w, r.Method, createTriggerWords, name, err, true)
+		s.writeHTTPError(w, r.Method, createTriggerWords, name, err, true)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -62,11 +62,11 @@ func (s *server) updateTrigger(w http.ResponseWriter, r *http.Request) {
 	name := r.PostForm.Get("name")
 	edit, err := parseTriggerEditForm(r.PostForm)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, saveTriggerWords, name, err, true)
+		s.writeHTTPError(w, r.Method, saveTriggerWords, name, err, true)
 		return
 	}
 	if err := s.Triggers.Update(r.Context(), worldKey, triggerKey, edit); err != nil {
-		s.writeSettingsError(w, r.Method, saveTriggerWords, name, err, true)
+		s.writeHTTPError(w, r.Method, saveTriggerWords, name, err, true)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -77,7 +77,7 @@ func (s *server) deleteTrigger(w http.ResponseWriter, r *http.Request) {
 	triggerKey := ident.TriggerKey(r.PathValue("trigger_key"))
 	if err := s.Triggers.Delete(r.Context(), worldKey, triggerKey); err != nil {
 		name := s.Triggers.StoredName(r.Context(), worldKey, triggerKey)
-		s.writeSettingsError(w, r.Method, deleteTriggerWords, name, err, true)
+		s.writeHTTPError(w, r.Method, deleteTriggerWords, name, err, true)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -98,12 +98,12 @@ func (s *server) moveTrigger(w http.ResponseWriter, r *http.Request) {
 	default:
 		name := s.Triggers.StoredName(r.Context(), worldKey, triggerKey)
 		err := errtext.Wrap(errtext.ErrInvalidInput, "Move direction must be 'up' or 'down'.")
-		s.writeSettingsError(w, r.Method, moveTriggerWords, name, err, true)
+		s.writeHTTPError(w, r.Method, moveTriggerWords, name, err, true)
 		return
 	}
 	if err := s.Triggers.Move(r.Context(), worldKey, triggerKey, dir); err != nil {
 		name := s.Triggers.StoredName(r.Context(), worldKey, triggerKey)
-		s.writeSettingsError(w, r.Method, moveTriggerWords, name, err, true)
+		s.writeHTTPError(w, r.Method, moveTriggerWords, name, err, true)
 		return
 	}
 	w.WriteHeader(http.StatusOK)

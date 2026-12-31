@@ -39,12 +39,12 @@ func (s *server) editFreePersonaForm(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) renderPersonaForm(w http.ResponseWriter, r *http.Request, formCtx catalogue.PersonaFormContext, err error) {
 	if err != nil {
-		s.writeSettingsError(w, r.Method, formWords, "", err, true)
+		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
 	pickable, err := s.pickableImages(r)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, formWords, "", err, true)
+		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
 	html, err := s.Renderer.PersonaForm(views.BuildPersonaForm(formCtx, pickable))
@@ -97,7 +97,7 @@ func (s *server) savePersonaForm(
 		CardSheet: sheet,
 	}
 	if _, err := save(r.Context(), card, sub.uploads); err != nil {
-		s.writeSettingsError(w, r.Method, words, name, err, true)
+		s.writeHTTPError(w, r.Method, words, name, err, true)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -117,7 +117,7 @@ func (s *server) deletePersona(w http.ResponseWriter, r *http.Request, worldKey 
 		if p, err := s.Personas.Get(r.Context(), key); err == nil && p.WorldKey == worldKey {
 			name = p.Name
 		}
-		s.writeSettingsError(w, r.Method, deletePersonaWords, name, err, true)
+		s.writeHTTPError(w, r.Method, deletePersonaWords, name, err, true)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -134,7 +134,7 @@ func (s *server) copyFreePersonaForm(w http.ResponseWriter, r *http.Request) {
 func (s *server) renderCopyPersonaForm(w http.ResponseWriter, r *http.Request, sourceWorldKey ident.WorldKey, key ident.PersonaKey) {
 	copyCtx, err := s.Personas.CopyContext(r.Context(), sourceWorldKey, key)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, formWords, "", err, true)
+		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
 	html, err := s.Renderer.CopyDialog(views.BuildPersonaCopyDialog(copyCtx))
@@ -155,12 +155,12 @@ func (s *server) copyPersona(w http.ResponseWriter, r *http.Request, sourceWorld
 	}
 	targetWorldKey, _, err := views.ParseCopyTarget(r.PostForm.Get("target"))
 	if err != nil {
-		s.writeSettingsError(w, r.Method, copyPersonaWords, "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), true)
+		s.writeHTTPError(w, r.Method, copyPersonaWords, "", fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), true)
 		return
 	}
 	card, err := s.Personas.Copy(r.Context(), sourceWorldKey, key, targetWorldKey)
 	if err != nil {
-		s.writeSettingsError(w, r.Method, copyPersonaWords, "", err, true)
+		s.writeHTTPError(w, r.Method, copyPersonaWords, "", err, true)
 		return
 	}
 	var sel views.WorldsSelection

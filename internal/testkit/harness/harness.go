@@ -29,6 +29,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/presets"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -38,7 +39,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/wiring"
 )
 
-// Zero Clock stays at Now; NewClock advances with process time (fake under synctest).
+// Zero Clock returns Now; NewClock advances with process time (fake under synctest).
 type Clock struct{ start time.Time }
 
 func NewClock() Clock { return Clock{start: time.Now()} }
@@ -89,6 +90,7 @@ type App struct {
 	Images     *catalogue.Images
 	Engine     jobspec.Engine
 	Steps      *jobsteps.Steps
+	StoryView  *storyview.Reader
 	Reader     *views.Reader
 	Model      *mock.Model
 	Store      ports.Store
@@ -293,8 +295,8 @@ func (a *App) wire() {
 	if err != nil {
 		a.T.Fatal(err)
 	}
-	a.Ledger, a.Games, a.Settings, a.ConnTest, a.Presets, a.Worlds, a.Characters, a.Personas, a.Triggers, a.Images, a.Engine, a.Steps, a.Reader, a.obs, a.Handler =
-		wired.Ledger, wired.Games, wired.Settings, wired.ConnTest, wired.Presets, wired.Worlds, wired.Characters, wired.Personas, wired.Triggers, wired.Images, wired.Engine, wired.Steps, wired.Reader, obs, wired.Handler
+	a.Ledger, a.Games, a.Settings, a.ConnTest, a.Presets, a.Worlds, a.Characters, a.Personas, a.Triggers, a.Images, a.Engine, a.Steps, a.StoryView, a.Reader, a.obs, a.Handler =
+		wired.Ledger, wired.Games, wired.Settings, wired.ConnTest, wired.Presets, wired.Worlds, wired.Characters, wired.Personas, wired.Triggers, wired.Images, wired.Engine, wired.Steps, wired.StoryView, wired.Reader, obs, wired.Handler
 	a.addresses = pageaddr.New(wired.Handler.Routes)
 }
 
