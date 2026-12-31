@@ -34,7 +34,6 @@ type CreateInput struct {
 	ResponseLength string // optional; empty leaves ResponseLength unset
 }
 
-// Type is intentionally absent so updates always keep the stored preset type.
 type UpdateInput struct {
 	Name         string
 	Role         string

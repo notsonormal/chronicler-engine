@@ -159,7 +159,6 @@ func characterCardWithPartners(
 	}
 	var visibleRels []world.Relationship
 	for _, rel := range c.Relationships {
-		// Hide only lines toward an unloaded World Character; Persona relationships stay visible.
 		if rel.WithPersona || visiblePartnerIDs == nil || visiblePartnerIDs[rel.With] || !hasCharacterID(all, rel.With) {
 			visibleRels = append(visibleRels, rel)
 		}

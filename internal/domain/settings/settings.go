@@ -179,7 +179,6 @@ type PresetSlot struct {
 	ID   ident.PresetID
 }
 
-// Empty for a kind that b lacks.
 func (b ModePresetBundle) Preset(kind preset.Type) ident.PresetID {
 	for _, slot := range b.Slots() {
 		if slot.Type == kind {
@@ -291,8 +290,6 @@ func NameAvailable(connections []Connection, name string, exceptID ident.Connect
 	return true
 }
 
-// An empty Objective check slot falls back to the Quantifier slot, an empty Impersonate or
-// Options slot to the Narration slot.
 func (s Settings) SlotConnection(kind preset.Type) (Connection, bool) {
 	id := s.Slots.Narration
 	switch kind {
@@ -316,8 +313,6 @@ func (s Settings) SlotConnection(kind preset.Type) (Connection, bool) {
 	return s.Connection(id)
 }
 
-// Returns each distinct Connection that a Connection slot uses, in Narration, Impersonate,
-// Quantifier, Objective check, Options order.
 func (s Settings) SlotConnections() []Connection {
 	order := []preset.Type{preset.System, preset.Impersonate, preset.Quantifier, preset.ObjectiveCheck, preset.Options}
 	seen := make(map[ident.ConnectionID]bool, len(order))
@@ -333,7 +328,6 @@ func (s Settings) SlotConnections() []Connection {
 	return out
 }
 
-// The Narration and Quantifier Connections come first, followed by the rest in stored order.
 func (s Settings) OrderedConnections() []Connection {
 	active := []ident.ConnectionID{s.Slots.Narration}
 	if s.Slots.Quantifier != s.Slots.Narration {

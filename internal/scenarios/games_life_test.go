@@ -1172,7 +1172,6 @@ func TestSaveWithoutTheObjectiveCheckPresetKeepsTheGamesOne(t *testing.T) {
 	form.Del("objective_check_preset_id")
 	form.Set("display_name", "A Saved Name")
 	postExpectEmpty200(t, a, path, form)
-	// A blank value counts as left out.
 	form.Set("objective_check_preset_id", "  ")
 	postExpectEmpty200(t, a, path, form)
 

@@ -40,7 +40,6 @@ func CheckPersonaWorld(persona world.Persona, worldKey ident.WorldKey) error {
 	return nil
 }
 
-// PrepareGameRecords normalizes timestamps and remaps all message-ID references to newMsgIDs.
 func PrepareGameRecords(imp ports.GameImport, newMsgIDs []ident.MessageID, now time.Time) (PreparedGameRecords, error) {
 	if len(newMsgIDs) != len(imp.Messages) {
 		return PreparedGameRecords{}, fmt.Errorf("%w: mapped message count %d does not match %d", errtext.ErrInvalidInput, len(newMsgIDs), len(imp.Messages))

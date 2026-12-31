@@ -237,7 +237,6 @@ func (s *memStore) PlayerChanges(_ context.Context, id ident.GameID) ([]story.Pl
 	return s.games.PlayerChanges(id)
 }
 
-// Models a pre-existing database row.
 func SetLegacyGamePresets(st ports.Store, id ident.GameID, mode world.NarratorMode, bundle settings.ModePresetBundle) error {
 	var ms *memStore
 	switch x := st.(type) {

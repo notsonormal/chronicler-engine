@@ -27,7 +27,6 @@ type gtx struct {
 
 var _ ports.GameTx = (*gtx)(nil)
 
-// markStory records that this transaction changes what the story log shows.
 func (t *gtx) markStory() { t.storyMutated = true }
 
 func (t *gtx) Game() (story.Game, error)       { return loadGame(t.ctx, t.q, t.id) }

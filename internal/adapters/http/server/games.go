@@ -52,7 +52,6 @@ func settingsFieldsFromForm(form url.Values) games.SettingsFields {
 	}
 }
 
-// Returning X-Game switches the requesting tab to the new Game.
 func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 	if !s.parseForm(w, r, gameWords) {
 		return

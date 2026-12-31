@@ -317,7 +317,6 @@ func testResetGame(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
 		gs := storetest.SampleGameSettings()
-		// Reset of a Game with a deleted preset is tested in sqlite_test.go.
 		gs.AllowRoomChange = true
 		oldID, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "old-name", DisplayName: "Keep Me", Settings: gs,

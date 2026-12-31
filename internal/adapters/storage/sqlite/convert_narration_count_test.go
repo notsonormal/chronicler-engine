@@ -15,7 +15,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-// The active opening Swipe is the authored one even when a newer Retry is the last. An unreadable state stays as it is, with one log line for its Game; other Games still open.
 func TestOpeningAnOlderDatabaseFillsNarrationCountInEverySwipe(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -51,7 +50,6 @@ func TestOpeningAnOlderDatabaseFillsNarrationCountInEverySwipe(t *testing.T) {
 		}); err != nil {
 			return err
 		}
-		// Keep the authored opening Swipe active while the newer Retry stays last.
 		return tx.SwitchSwipe(opening[0].ID, 0)
 	}))
 	var narrationID ident.MessageID
@@ -153,8 +151,6 @@ func TestOpeningAnOlderDatabaseFillsNarrationCountInEverySwipe(t *testing.T) {
 	}
 }
 
-// A write that fails is not an unreadable value: the database keeps its old version, so that the
-// next start converts it again.
 func TestAFailedWriteOfTheNarrationCountLeavesTheOldVersion(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

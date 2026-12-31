@@ -106,7 +106,6 @@ func TestAReadThatFailsBeforeTheQuantifierCallNamesItsRecord(t *testing.T) {
 		{"start state", jobspec.RecordStartState},
 		{"card changes", jobspec.RecordStory},
 	}
-	// The Agent that is off reads the same records.
 	for _, agentOn := range []bool{true, false} {
 		for _, tc := range cases {
 			name := tc.read + ", Agent on"

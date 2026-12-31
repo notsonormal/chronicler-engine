@@ -99,8 +99,6 @@
     }
   }
 
-  // A chosen file takes the slot's place until Save, so the slot then shows the file and
-  // leaves the stored path alone. Choosing a seed image or Remove drops the file again.
   function previewUploadedFile(slot, file) {
     const img = slot.querySelector("[data-slot-img]");
     const empty = slot.querySelector("[data-slot-empty]");

@@ -75,7 +75,6 @@ func TestOpeningAnOlderDatabaseConvertsLostAndUnreadableObjectiveProgress(t *tes
 		t.Errorf("%d lines for 4 Games:\n%s", got, old.log)
 	}
 
-	// The list replaces the single Objective of a Scenario, which nothing reads any more.
 	raw, err := sql.Open("sqlite", old.path)
 	storetest.WantOK(t, "open raw", err)
 	defer func() { _ = raw.Close() }()
@@ -113,7 +112,6 @@ func TestOpeningAnOlderDatabaseSurvivesANullSwipeState(t *testing.T) {
 	}
 }
 
-// Its author may have kept an Objective that the shipped World replaced, or lack the replacement.
 func TestOpeningAnOlderDatabaseReplacesAnObjectiveOnlyWhenTheWorldSwappedIt(t *testing.T) {
 	t.Parallel()
 	old := openAged(t, []world.World{pkGirlWith("the_plaza", "the_cafe")}, []agedGame{
@@ -135,13 +133,11 @@ func TestOpeningAnOlderDatabaseKeepsFinishedObjectivesOfTheShippedWorldDone(t *t
 	aged := func(name string, at ident.ObjectiveKey) agedGame {
 		return agedGame{name, "the_pk_girl", `{"current_key":"` + string(at) + `"}`}
 	}
-	// The player has not saved the shipped World, so only the shipped data holds it.
 	old := openAged(t, nil, []agedGame{
 		aged("card", "the_card_in_the_plaza"), aged("cafe", "the_cafe"), aged("evening", "the_evening_at_monikas"),
 		aged("night", "the_night_meeting"), aged("ethan", "ethan_and_rosa"), aged("chair", "the_empty_chair"),
 	}, shipped.Worlds[i])
 
-	// In the order of the World.
 	toMonikas := []ident.ObjectiveKey{
 		"an_evening_at_the_mall", "the_helicopter", "the_chase", "the_small_window", "the_run",
 		"the_rescue", "away_from_the_grey_building", "monikas_house",
@@ -178,7 +174,6 @@ func TestOpeningAnOlderDatabaseKeepsFinishedObjectivesOfTheShippedWorldDone(t *t
 		if !slices.Equal(current, []ident.ObjectiveKey{c.current}) || !slices.Equal(done, c.done) {
 			t.Errorf("%s: current %v, done %v; want %s and %v", c.name, current, done, c.current, c.done)
 		}
-		// What an Action in which nothing was completed does to the Objectives.
 		if later := progress.MarkDoneAndPromote(old.objectives, nil, msgs[0].ID+1); len(later) != 0 {
 			t.Errorf("%s: the next Action makes %v current, want none", c.name, later)
 		}
@@ -202,17 +197,13 @@ func pkGirlWith(keys ...ident.ObjectiveKey) world.World {
 type agedGame struct{ name, world, progress string }
 
 type agedDatabase struct {
-	store ports.Store
-	path  string
-	games map[string]ident.GameID
-	log   string
-	// objectives are those of the first World given to openAged.
+	store      ports.Store
+	path       string
+	games      map[string]ident.GameID
+	log        string
 	objectives []world.Objective
 }
 
-// openAged builds a database of games in the old form and opens it, which converts it. The
-// stored Objectives of the World "beta" cannot be read, the stored lists of the World "hollow"
-// hold null, and the World of the game "missing world" is gone.
 func openAged(t *testing.T, worlds []world.World, games []agedGame, onlyShipped ...world.World) agedDatabase {
 	t.Helper()
 	ctx := t.Context()
@@ -304,8 +295,6 @@ func TestOpeningAnOlderDatabaseDatesTheStartOfACurrentObjective(t *testing.T) {
 	})
 	storetest.WantOK(t, "create", err)
 
-	// The current key of each Swipe of the opening and three Narrations; the last Swipe of a
-	// Message is the active one.
 	aged := [][]string{{"a"}, {"b", "a"}, {"b"}, {"b"}}
 	opening, err := st.Story(ctx, id)
 	storetest.WantOK(t, "read the opening", err)

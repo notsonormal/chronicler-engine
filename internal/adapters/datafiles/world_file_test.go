@@ -149,8 +149,6 @@ func TestWorldFileRoundTripsEveryField(t *testing.T) {
 		},
 	}
 
-	// Guardrail: every exported field on World (except Characters, stored separately), Character, and Persona
-	// must be non-zero in the fixture so any newly added struct field fails this test immediately.
 	assertAllFieldsNonZero(t, "World", reflect.ValueOf(inWorld), map[string]bool{"World.Characters": true})
 	assertAllFieldsNonZero(t, "Character", reflect.ValueOf(inChar), map[string]bool{"Character.Relationships[].WithPersona": true})
 	assertAllFieldsNonZero(t, "Persona", reflect.ValueOf(inPersona), map[string]bool{"Persona.Relationships[].WithPersona": true})

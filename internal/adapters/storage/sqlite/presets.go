@@ -143,7 +143,6 @@ func (c *catalogStore) ensurePresetModesInUseAllowed(ctx context.Context, q quer
 	return checkModes("SELECT DISTINCT narrator_mode FROM games WHERE ? IN (preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options)")
 }
 
-// Built-ins are read-only, checked before input validation.
 func (c *catalogStore) SavePreset(ctx context.Context, p preset.Preset) error {
 	_, shipped := c.presets[p.ID]
 	if err := p.CheckSavable(shipped); err != nil {

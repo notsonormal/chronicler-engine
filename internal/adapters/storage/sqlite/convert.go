@@ -30,7 +30,6 @@ func markAuthoredSwipes(ctx context.Context, tx *sql.Tx, shipped ports.Shipped, 
 	for _, w := range shipped.Worlds {
 		scenarios[string(w.Key)] = len(w.Scenarios)
 	}
-	// A stored World replaces the shipped one.
 	err := eachRow(ctx, tx, "SELECT world_key, json_array_length(scenarios) FROM worlds", nil, func(r *sql.Rows) error {
 		var key string
 		var n int

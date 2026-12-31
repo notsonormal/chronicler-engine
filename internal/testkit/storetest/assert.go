@@ -1,4 +1,4 @@
-// Package storetest provides store-agnostic clocks, shipped fixtures, and assertions for store tests.
+// Package storetest holds store-agnostic clocks, shipped fixtures, and assertions for store tests.
 package storetest
 
 import (

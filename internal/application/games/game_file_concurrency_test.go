@@ -116,7 +116,6 @@ func TestGameExportDoesNotBlockUnrelatedGameJob(t *testing.T) {
 		}()
 		<-entered
 
-		// Unrelated Game B must accept and finish its Job while Game A export is blocked on disk I/O.
 		if rep := eng.Send(ctx, jobspec.GameRef{Kind: jobspec.NamesGame, Game: gameB}, jobspec.Action{Kind: jobspec.Typed, Text: "Look around."}); rep.Refusal != nil {
 			close(release)
 			t.Fatalf("Send on Game B refused while Game A exported: %+v", rep.Refusal)
@@ -138,7 +137,6 @@ func TestGameExportDoesNotBlockUnrelatedGameJob(t *testing.T) {
 			t.Fatalf("Game A export = (len=%d, err=%v), want archive", len(out.res.Data), out.err)
 		}
 
-		// Exporting the busy Game itself must still return ErrBusy.
 		mdl.Queue("narration", mock.Reply{Text: "Held reply.", Hold: true})
 		if rep := eng.Send(ctx, jobspec.GameRef{Kind: jobspec.NamesGame, Game: gameA}, jobspec.Action{Kind: jobspec.Typed, Text: "Wait."}); rep.Refusal != nil {
 			t.Fatalf("Send on Game A refused: %+v", rep.Refusal)
@@ -191,7 +189,6 @@ func TestGameImportDoesNotBlockUnrelatedGameJob(t *testing.T) {
 		}()
 		<-entered
 
-		// Unrelated Game B must accept and finish its Job while Game A import runs World comparison/disk reads.
 		if rep := eng.Send(ctx, jobspec.GameRef{Kind: jobspec.NamesGame, Game: gameB}, jobspec.Action{Kind: jobspec.Typed, Text: "Look around."}); rep.Refusal != nil {
 			close(release)
 			t.Fatalf("Send on Game B refused while Game A imported: %+v", rep.Refusal)
@@ -296,7 +293,6 @@ func TestGameExportResolvesUploadedImagesFromAtomicSnapshotWithoutStoreImageCall
 	}()
 	<-entered
 
-	// Delete the uploaded image reference (triggering store GC) while Export is bundling after HoldGameExport returned.
 	bob.HeadshotImage = ""
 	if err := store.SaveCharacter(ctx, bob); err != nil {
 		close(release)
