@@ -1,6 +1,7 @@
 // PROTOTYPE, throwaway. Question: how does a person who never sees JSON set up a whole World, from
 // its first Room to its last Objective, and see how the parts connect?
-// Two variants of the Worlds screen: ?variant=D is the editor, ?variant=C plays a written way through. Edits live in memory only.
+// Three variants of the Worlds screen: ?variant=E is the editor with one wide page (Write, Map, Story lines, Try), ?variant=D is
+// the older editor in three columns, ?variant=C plays a written way through. E keeps its Worlds in this browser, the others in memory only.
 (() => {
   const params = new URLSearchParams(location.search);
   if (!params.has("variant")) return;
@@ -33,20 +34,22 @@
       t.loads = { characters: t.loads?.characters || [], lore: t.loads?.lore || [] };
     });
     d.scenarios.forEach((s) => Object.assign(s, { objectives: s.objectives || [], characters: s.characters || [] }));
-    return { world: d.world, scenarios: d.scenarios, regions, rooms, objectives: d.objectives, triggers: d.triggers, lore: d.lore, characters: d.characters, ways: d.ways };
+    rooms.forEach((x) => (x.image = x.image_path ? "/" + x.image_path : ""));
+    const images = [...new Map([...d.characters, ...rooms].filter((x) => x.image).map((x) => [x.image, { id: x.image, name: x.name, url: x.image }])).values()];
+    return { images, personas: d.personas || [], world: d.world, scenarios: d.scenarios, regions, rooms, objectives: d.objectives, triggers: d.triggers, lore: d.lore, characters: d.characters, ways: d.ways };
   }
   const empty = () => ({
     world: { id: "new_world", name: "", description: "", story_frame: "", writing_style: "", narrator_mode: "interactive_fiction", narrative_perspective: "second", narrative_tense: "present" },
-    scenarios: [], regions: [], rooms: [], objectives: [], triggers: [], lore: [], characters: [], ways: [],
+    scenarios: [], regions: [], rooms: [], objectives: [], triggers: [], lore: [], characters: [], ways: [], images: [], personas: [],
   });
 
   const PW = (window.PW = {
-    S: shipped("the_pk_girl"), from: "the_pk_girl", sel: null, variant: params.get("variant")?.toUpperCase() === "C" ? "C" : "D", variants: {},
+    S: shipped("the_pk_girl"), from: "the_pk_girl", sel: null, variant: ["C", "D"].find((v) => v === params.get("variant").toUpperCase()) || "E", variants: {},
     esc, words, ui: { gaps: false }, actions: {}, clone,
   });
 
   // ---- look-ups ----
-  const LISTS = { scenario: ["scenarios", "id"], region: ["regions", "id"], room: ["rooms", "id"], character: ["characters", "id"], lore: ["lore", "key"], objective: ["objectives", "key"], trigger: ["triggers", "key"] };
+  const LISTS = { persona: ["personas", "id"], image: ["images", "id"], scenario: ["scenarios", "id"], region: ["regions", "id"], room: ["rooms", "id"], character: ["characters", "id"], lore: ["lore", "key"], objective: ["objectives", "key"], trigger: ["triggers", "key"] };
   PW.get = (type, id) => (type === "world" ? PW.S.world : PW.S[LISTS[type][0]].find((x) => x[LISTS[type][1]] === id));
   const roomLabel = (r) => (r ? r.name.replace(/^.*?: /, "") : "?");
   PW.roomLabel = roomLabel;
@@ -62,7 +65,7 @@
   PW.inPlace = (room, t) => (!t.room_id || t.room_id === room) && (!t.region_id || PW.get("room", room)?.region === t.region_id);
   PW.whenText = (t) => {
     const n = t.after || 0;
-    const parts = t.objective ? [n ? `after ${n} turn${n > 1 ? "s" : ""}` : "at once"] : [];
+    const parts = t.objective ? [n ? `after ${n} turn${n > 1 ? "s" : ""}` : "at once"] : n ? [`${n} turn${n > 1 ? "s" : ""} into the Game`] : [];
     if (t.character_id && t.requirement) parts.push((t.requirement.operator === "Eq" ? "before meeting " : "after meeting ") + PW.nameOf("character", t.character_id));
     if (t.room_id || t.region_id) parts.push("in " + PW.placeName(t.room_id || t.region_id));
     if (t.every) parts.push(`again every ${t.every}`);
@@ -123,10 +126,10 @@
     add("A Game cannot start yet", "A Game starts from a Scenario. It needs a Room and an opening text.",
       S.scenarios.length ? need("scenario", S.scenarios, [["Room", (x) => x.starting_room_id || S.world.no_map], ["opening text", (x) => x.text]]) : [["world", S.world.id, "There is no Scenario yet"]], "todo");
     add("Not finished", "These still have an empty part.", [
-      ...need("world", [S.world], [name, ["story frame", (x) => x.story_frame]]), ...need("scenario", S.scenarios, [name]), ...need("region", S.regions, [name]),
+      ...need("world", [S.world], [name]), ...need("scenario", S.scenarios, [name]), ...need("region", S.regions, [name]),
       ...need("room", S.rooms, [name, ["description", (x) => x.description]]),
       ...need("objective", S.objectives, [name, ["text about what is going on", (x) => x.direction], ["ending", (x) => (PW.endsBy(x) === "event" ? x.done_by : x.done_when)]]),
-      ...need("trigger", S.triggers, [name, ["text", (x) => x.text]]),
+      ...need("trigger", S.triggers, [name, ["text", (x) => x.text], ["place", (x) => !x.asks_place || x.room_id || x.region_id]]),
       ...need("character", S.characters, [name, ["looks or personality", (x) => x.description || x.personality], ["way into the story", (x) => x.mode === "always_on" || x.keys?.length || PW.links("character", x.id).length]]),
       ...need("lore", S.lore, [name, ["text", (x) => x.text], ["way into the story", (x) => x.mode === "always_on" || x.keys?.length || PW.links("lore", x.key).length]]),
     ], "todo");
@@ -178,12 +181,13 @@
     const startKeys = scenario ? scenario.objectives : way.start.objective ? [way.start.objective] : [];
     startKeys.filter((k) => st[k]).forEach((k) => { before(k); st[k].status = "current"; load(PW.get("objective", k), news0); });
     (scenario?.fired_triggers || []).forEach((k) => fired.add(k));
-    (scenario?.characters || []).forEach((c) => met.add(c));
+    (scenario?.characters || way.start.characters || []).forEach((c) => met.add(c));
     if (scenario && !startKeys.length) S.objectives.filter((o) => !o.needs.length).forEach((o) => { st[o.key].status = "current"; load(o, news0); });
     let room = scenario?.starting_room_id || way.start.room;
     seen.add(room);
+    let played = 0;
     const matches = (t) => {
-      if (t.objective ? !(st[t.objective]?.status === "current" && st[t.objective].n >= (t.after || 0)) : t.after != null) return false;
+      if (t.objective ? !(st[t.objective]?.status === "current" && st[t.objective].n >= (t.after || 0)) : played < (t.after || 0)) return false;
       if (t.character_id && t.requirement) {
         const n = met.has(t.character_id) ? 1 : 0, k = t.requirement.threshold;
         if (!{ Eq: n === k, Lt: n < k, Gte: n >= k, Lte: n <= k, Gt: n > k }[t.requirement.operator]) return false;
@@ -199,7 +203,7 @@
       const briefing = current(), was = { room, seen: [...seen], lore: [...loaded.lore], characters: [...met] };
       for (const t of S.triggers.filter((t) => t.kind === "nudge")) {
         if (!matches(t)) continue;
-        const n = t.objective ? st[t.objective].n : 0;
+        const n = t.objective ? st[t.objective].n : played;
         if (t.every ? firstShown[t.key] == null || (n - firstShown[t.key]) % t.every === 0 : !fired.has(t.key)) {
           turn.nudges.push(t.key);
           if (t.every) firstShown[t.key] ??= n; else fired.add(t.key);
@@ -210,6 +214,7 @@
         t.loads.lore.forEach((l) => !loaded.lore.has(l) && (loaded.lore.add(l), news.lore.push(l)));
         t.loads.characters.forEach((c) => { if (!met.has(c)) { news.characters.push(c); met.add(c); } });
       }
+      played++;
       const changed = room !== step.room;
       room = step.room; seen.add(room);
       Object.values(st).forEach((s) => s.status === "current" && s.n++);
@@ -237,7 +242,7 @@
       Object.assign(turn, { room, moved: changed, briefing, current: current(), quiet, loaded: { lore: [...loaded.lore], characters: [...met] }, was });
       turns.push(turn);
     }
-    return { first, turns };
+    return { first, turns, now: { room, st, fired, met, played, firstShown } };
   };
 
   // ---- forms ----
@@ -317,6 +322,7 @@
         <div class="pw-field"><span>It also brings in</span>${chips("loads.characters", "character", t.loads.characters, "Character")}${chips("loads.lore", "lore", t.loads.lore, "Lore")}</div>`;
     },
   };
+  PW.h = { select, options, chips, OPP: () => OPP, setEnd };
   const TITLES = { world: "World", scenario: "Scenario", region: "Region", room: "Room", character: "Character", lore: "Lore", objective: "Objective", trigger: "" };
   const byStory = (list) => [...list].sort((a, b) => PW.S.objectives.findIndex((o) => o.key === a.objective) - PW.S.objectives.findIndex((o) => o.key === b.objective) || (a.after || 0) - (b.after || 0));
   PW.byStory = byStory;
@@ -407,7 +413,7 @@
     close: () => PW.select(null),
     gaps: () => { const open = !PW.ui.gaps; PW.select(null); PW.ui.gaps = open; },
     "from-list": (d) => { PW.select(d.type, d.id); PW.ui.fromList = PW.ui.jump = true; },
-    undo: () => { if (!past.length) return; PW.S = JSON.parse((last = past.pop())); if (PW.sel && !PW.get(PW.sel.type, PW.sel.id)) PW.select(null); },
+    undo: () => { if (!past.length) return; PW.S = JSON.parse((last = past.pop())); PW.variants[PW.variant].saved?.(); if (PW.sel && !PW.get(PW.sel.type, PW.sel.id)) PW.select(null); },
     unlink: (d) => { const l = listAt(d.path); l.splice(l.indexOf(d.id), 1); },
     kind: (d) => { const t = PW.get("trigger", PW.sel.id); t.kind = d.kind; if (d.kind === "event") delete t.every; },
     "add-trigger": (d) => PW.select("trigger", PW.add.trigger(d.kind, { objective: d.objective, room: d.room, region: d.region, lore: d.lore, after: +d.after || 0, ...(d.every ? { every: +d.every } : {}) })),
@@ -441,7 +447,8 @@
     world: (d) => load(d.from),
     leave: () => { params.delete("variant"); location.search = params; },
   });
-  const load = (from) => { PW.S = from ? shipped(from) : empty(); PW.S.world.no_map ??= false; last = JSON.stringify(PW.S); past.length = 0; PW.from = from; PW.ui = { gaps: false }; PW.select(null); PW.variants[PW.variant].reset?.(); };
+  const load = (from, saved) => { PW.S = saved || (from ? shipped(from) : empty()); PW.S.images ??= []; PW.S.personas ??= []; PW.S.world.no_map ??= false; last = JSON.stringify(PW.S); past.length = 0; PW.from = from; PW.ui = { gaps: false }; PW.select(null); PW.variants[PW.variant].reset?.(); };
+  PW.load = load; PW.empty = empty; PW.fresh = shipped;
   const go = (v) => { PW.variant = v; params.set("variant", v); history.replaceState(null, "", "?" + params); PW.ui.gaps = false; };
 
   // One step back for each change, whatever made it.
@@ -449,18 +456,24 @@
   let last = JSON.stringify(PW.S);
   let field0 = "";
   // The letters typed into one field count as one change.
-  const note = (field = "") => { const now = JSON.stringify(PW.S); if (now !== last) { if (!field || field !== field0) past.push(last); if (past.length > 60) past.shift(); last = now; } field0 = field; };
+  const note = (field = "") => { const now = JSON.stringify(PW.S); if (now !== last) { if (!field || field !== field0) past.push(last); if (past.length > 60) past.shift(); last = now; PW.variants[PW.variant].saved?.(); } field0 = field; };
 
   function setField(el) {
-    const x = PW.sel ? PW.get(PW.sel.type, PW.sel.id) : PW.S.world, p = el.dataset.path, v = el.type === "checkbox" ? el.checked : el.value;
+    const of = el.dataset.of?.split("|"), x = of ? PW.get(...of) : PW.sel ? PW.get(PW.sel.type, PW.sel.id) : PW.S.world, p = el.dataset.path, v = el.type === "checkbox" ? el.checked : el.value;
+    // A new Character or Lore entry comes in by its own name until the author writes other words.
+    if (p === "name" && x.keys && (!x.keys.length || x.keys.join() === x.name)) x.keys = v.trim() ? [v.trim()] : [];
     if (p === "keys") x.keys = v.split(",").map((s) => s.trim()).filter(Boolean);
     else if (p === "where") { x.room_id = PW.get("room", v) ? v : undefined; x.region_id = PW.get("region", v) ? v : undefined; }
     else if (p === "meeting") { if (v) { x.character_id = v.split(":")[1]; x.requirement = v.startsWith("Eq") ? { operator: "Eq", threshold: 0 } : { operator: "Gte", threshold: 1 }; } else { delete x.character_id; delete x.requirement; } }
+    else if (p === "meets") x.requirement = { operator: v, threshold: v === "Eq" ? 0 : 1 };
+    else if (p === "region") { x.region = v; const mate = PW.S.rooms.find((r) => r.region === v && r !== x); x.pos = mate ? freeCell(mate, "east", x.id) : { g: "n" + v, x: 0, y: 0 }; }
     else if (p === "repeats") { if (v) x.every = 3; else delete x.every; }
     else if (p === "after" || p === "every") x[p] = Math.max(p === "every" ? 1 : 0, +v || 0);
     else if (p === "endsIt") { const o = PW.get("objective", x.objective); if (v) { setEnd(o, "event"); o.done_by = x.key; } else setEnd(o, "ai"); }
     else x[p] = v;
   }
+
+  PW.actions.touch = () => note();
 
   // Changing how an Objective ends keeps what was written for the other way.
   function setEnd(o, to) {
@@ -472,20 +485,20 @@
   // ---- shell ----
   const root = document.createElement("div");
   root.id = "pw";
-  const TITLE = { C: "Walkthrough", D: "Story and map" }, ORDER = "DC";
+  const TITLE = { C: "Walkthrough", D: "Three columns", E: "One wide page" }, ORDER = "EDC";
   const step = (n) => ORDER[(ORDER.indexOf(PW.variant) + n + ORDER.length) % ORDER.length];
   function render() {
     const V = PW.variants[PW.variant], all = PW.gaps(), sum = (l) => all.filter((g) => g.level === l).reduce((n, g) => n + g.items.length, 0), todo = sum("todo"), tips = sum("tip");
-    const html = `<header class="pw-top"><button type="button" class="pw-back" data-act="leave">Worlds</button><span class="pw-sep">›</span><button type="button" class="pw-title" data-act="select" data-type="world" data-id="${esc(PW.S.world.id)}">${esc(PW.S.world.name || "New World")}</button>${V.tools?.() || ""}<span class="pw-grow"></span><button type="button" class="pw-gaps" data-act="undo"${past.length ? "" : " disabled"}>Undo</button><button type="button" class="pw-gaps${todo ? " has" : ""}${PW.ui.gaps ? " on" : ""}" data-act="gaps">Check: ${[todo && `${todo} unfinished`, tips && `${tips} tip${tips > 1 ? "s" : ""}`].filter(Boolean).join(", ") || "nothing missing"}</button></header>
+    const html = (V.top ? V.top({ todo, tips, undo: past.length }) : `<header class="pw-top"><button type="button" class="pw-back" data-act="leave">Worlds</button><span class="pw-sep">›</span><button type="button" class="pw-title" data-act="select" data-type="world" data-id="${esc(PW.S.world.id)}">${esc(PW.S.world.name || "New World")}</button>${V.tools?.() || ""}<span class="pw-grow"></span><button type="button" class="pw-gaps" data-act="undo"${past.length ? "" : " disabled"}>Undo</button><button type="button" class="pw-gaps${todo ? " has" : ""}${PW.ui.gaps ? " on" : ""}" data-act="gaps">Check: ${[todo && `${todo} unfinished`, tips && `${tips} tip${tips > 1 ? "s" : ""}`].filter(Boolean).join(", ") || "nothing missing"}</button></header>`) + `
       <div class="pw-body pw-body-${PW.variant}">${V.render()}</div>
-      <div role="status">${PW.ui.said ? `<div class="pw-said">${esc(PW.ui.said)} <button type="button" data-act="undo">Undo</button></div>` : ""}</div><div class="pw-switch"><button type="button" data-act="variant" data-to="${step(-1)}" aria-label="Previous">←</button><b>${PW.variant} · ${TITLE[PW.variant]}</b><button type="button" data-act="variant" data-to="${step(1)}" aria-label="Next">→</button><i></i>${[...Object.keys(PW_DATA).filter((k) => PW_DATA[k].world).map((k) => [k, esc(PW_DATA[k].world.name.replace(/^The /, "").split(":")[0].replace(/^(.{16})\S* .*/, "$1…"))]), ["", "Empty World"]].map(([k, n]) => `<button type="button" data-act="world" data-from="${k}" class="${PW.from === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
+      <div role="status">${PW.ui.said ? `<div class="pw-said">${esc(PW.ui.said)} <button type="button" data-act="undo">Undo</button></div>` : ""}</div><div class="pw-switch pw-switch-${PW.variant}"><button type="button" data-act="variant" data-to="${step(-1)}" aria-label="Previous">←</button><b>${PW.variant} · ${TITLE[PW.variant]}</b><button type="button" data-act="variant" data-to="${step(1)}" aria-label="Next">→</button><i></i>${[...Object.keys(PW_DATA).filter((k) => PW_DATA[k].world).map((k) => [k, esc(PW_DATA[k].world.name.replace(/^The /, "").split(":")[0].replace(/^(.{16})\S* .*/, "$1…"))]), ["", "Empty World"]].map(([k, n]) => `<button type="button" data-act="world" data-from="${k}" class="${PW.from === k ? "on" : ""}">${n}</button>`).join("")}</div>`;
     window.Idiomorph.morph(root, html, { morphStyle: "innerHTML" });
     // Morphing keeps what the person typed or chose, so set the values that the state now says.
     root.querySelectorAll("select").forEach((s) => { const o = [...s.options].findIndex((o) => o.hasAttribute("selected")); if (s !== document.activeElement || s.classList.contains("pw-addlink")) s.selectedIndex = Math.max(o, 0); });
     root.querySelectorAll("input[type=checkbox],input[type=radio]").forEach((i) => (i.checked = i.hasAttribute("checked")));
     root.querySelectorAll("textarea,input[type=text],input[type=search],input[type=number]").forEach((i) => { if (i !== document.activeElement) i.value = i.tagName === "TEXTAREA" ? i.defaultValue : i.getAttribute("value"); });
-    const ed = root.querySelector(".pw-editor");
-    if (ed && ed.dataset.key !== PW.shown) ed.querySelector(".pw-form").scrollTop = 0;
+    const ed = root.querySelector(".pe-sheet") || root.querySelector(".pw-editor");
+    if (ed && ed.dataset.key !== PW.shown) (ed.querySelector(".pw-form") || ed).scrollTop = 0;
     const opened = ed && ed.dataset.key !== PW.shown;
     PW.shown = ed?.dataset.key;
     root.querySelectorAll(".sel:not(.pw-rm), .pw-rm.sel > .pw-roomname, .pw-goal.sel > .pw-goalhead, .pw-railtabs .on, .pw-seg .on").forEach((x) => x.setAttribute("aria-current", "true"));
@@ -529,7 +542,7 @@
     if (e.key === "Escape" && (PW.sel || PW.ui.gaps)) { const from = PW.sel; document.activeElement?.blur(); PW.select(null); render(); focusAfter(from); }
     if (e.target.closest?.("input,textarea,select,[contenteditable]")) return;
     if (e.key === "z" && (e.ctrlKey || e.metaKey)) { PW.actions.undo(); render(); }
-    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { go(step(e.key === "ArrowRight" ? 1 : -1)); render(); }
+    if (PW.variant !== "E" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { go(step(e.key === "ArrowRight" ? 1 : -1)); render(); }
   });
 
   document.addEventListener("DOMContentLoaded", () => {

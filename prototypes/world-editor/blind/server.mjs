@@ -6,10 +6,11 @@ const { chromium } = createRequire(process.env.PW_FROM)("@playwright/test");
 const out = process.env.OUT; fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch(), pages = new Map();
 async function open(name, world) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await page.goto("http://localhost:19440/?variant=D"); await page.waitForTimeout(400);
-  if (world !== "the_pk_girl") await page.locator(`[data-act=world][data-from="${world}"]`).click();
-  await page.addStyleTag({ content: ".pw-switch,.pw-back,.pw-sep{display:none!important}.tab-bar,nav.tabs{pointer-events:none}" });
+  // Each tester gets a browser of its own, so that no World of another one shows. "list" starts at the list of Worlds.
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await page.goto("http://localhost:19440/?variant=E"); await page.waitForTimeout(400);
+  await page.locator("[data-act=worlds]").click(); if (world !== "list") await page.locator(`[data-act="open-world"][data-k="${world}"]`).click();
+  await page.addStyleTag({ content: ".pw-switch{display:none!important}.tab-bar,nav.tabs{pointer-events:none}" });
   pages.set(name, { page, n: 0 }); return "opened";
 }
 const field = (page, x, y) => page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y)?.closest("select,label"); const s = e?.matches("select") ? e : e?.querySelector("select"); if (!s) return null; s.setAttribute("data-t", "1"); document.querySelectorAll("[data-t]").forEach((o) => o !== s && o.removeAttribute("data-t")); return [...s.options].map((o) => o.label.trim()); }, [x, y]);

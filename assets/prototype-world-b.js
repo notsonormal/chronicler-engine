@@ -79,6 +79,8 @@
       return { now, canvas };
   };
 
+  PW.mapView = (wide) => { WIDE = wide; return parts(); };
+
   PW.variants.D = {
     reset() { Object.assign(PW.ui0, { tab: "story", find: "", only: false, open: {}, center: "" }); },
     render() {

@@ -3,8 +3,12 @@
 Throwaway. The question: how does a person who never sees JSON set up a whole World, from its first
 Room to its last Objective, and see how the parts connect?
 
-Two variants on the Worlds tab, switched with `?variant=`. Without that parameter the dashboard is unchanged.
+Three variants on the Worlds tab, switched with `?variant=`. Without that parameter the dashboard is unchanged.
 
+- `E` One wide page (the default choice): a list of the World on the left and one page beside it. The page shows one
+  thing at a time: Write, Map, Story lines or Try it. It is for a person who plays the game and wants to make a World
+  of his own, so a new World starts with a short form, "First steps". An Event says where it happens; a Room only shows
+  what happens in it. "Try it" plays the rules of the World without the AI, and says why something has not come.
 - `D` Story and map: a list of the World on the left, the map or the story lines in the middle, and a panel for the
   chosen part on the right.
 - `C` Walkthrough: the person writes a way through, turn by turn, and sees what the World does on each turn. It may
@@ -28,8 +32,9 @@ The World files stay flat lists. Nobody types a group: each one follows from a l
 
 "Only what connects to" shows the neighbours of the chosen part, and "Find" looks through everything.
 
-Run `prototypes/world-editor/serve.sh start`, then open `http://localhost:19440/?variant=D`.
-Edits stay in the memory of the page. Nothing is saved.
+Run `prototypes/world-editor/serve.sh start`, then open `http://localhost:19440/?variant=E`.
+`WORLDS_FROM=<checkout>` takes the World files from another checkout. `E` keeps its edits in the browser's own storage;
+the other variants forget them.
 
 `make.py` writes `assets/prototype-world-data.js` from the files of the two Worlds, `pos.json` (the Room
 map's own layout) and `ways.json` (the ways through, written by hand).
@@ -55,3 +60,8 @@ missed: a button that plays the World from here, and a sign that the work is sav
 The third round (4 testers, 20 tasks, all done) used three larger Worlds: one that branches and joins, one with two story
 lines side by side, and one with no map. It changed how an Objective is added after another one (from the picture, the
 panel and the list), and made the list, the panel and "Find" agree on where a Character appears.
+
+The fourth round (4 testers, variant `E`) had three testers make a small World from nothing and try it, and one change
+The PK Girl. The first tester's ending came at once, because an Event tied only to an Objective comes on its first
+turn. The page now says so, an Event that is already there can be tied to an Objective, a new place condition asks for
+its place, "rosa" finds "R.O.S.A.", and "Try it" says when the story is over. The next tester's story played to its end.
