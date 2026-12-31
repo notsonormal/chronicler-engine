@@ -18,15 +18,12 @@ type mdLine struct {
 	n    int
 	text string
 	kind mdKind
-	info string // of an opening fence
+	info string
 }
 
-// The first group is what stands before the fence: the indent, and quote or list markers.
 var fenceLine = regexp.MustCompile("^((?:\\s|>|[-*+]\\s|\\d+[.)]\\s)*)(```+|~~~+)\\s*(.*?)\\s*$")
 
-// markdownLines splits a text as CommonMark reads its fences: a fence closes on a bare run of
-// its own character that is at least as long as the opening one. unclosed is the line of a fence
-// that no line closes, or 0.
+// Fences open and close as CommonMark reads them.
 func markdownLines(text string) (lines []mdLine, unclosed int) {
 	open := ""
 	for i, raw := range strings.Split(text, "\n") {
@@ -48,7 +45,6 @@ func markdownLines(text string) (lines []mdLine, unclosed int) {
 	return lines, unclosed
 }
 
-// splitCode takes the code spans out of a line of prose.
 func splitCode(line string) (spans []string, rest string) {
 	var kept strings.Builder
 	for {

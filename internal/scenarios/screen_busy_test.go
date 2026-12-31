@@ -30,8 +30,6 @@ type storyWrite struct {
 	form url.Values
 }
 
-// storyWrites are the requests, other than an Action and a run, that write the story or a card.
-// last is the Message that they name and swipe is the Swipe that the switch asks for.
 func storyWrites(last ident.MessageID, swipe int) []storyWrite {
 	message := msgForm(last)
 	draft := url.Values{"message": {fmt.Sprint(last)}, "draft": {"999"}}

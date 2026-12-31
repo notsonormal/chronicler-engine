@@ -22,16 +22,6 @@ var (
 	whyHeading      = regexp.MustCompile(`^Why\b`)
 )
 
-// CheckDocs holds the rules of the markdown files. files maps each path from the root to its
-// text, and exists answers for a path from the root.
-//
-//   - docs/reference/ and docs/explanation/ name other docs only under `## Document References`,
-//     and cite no scenario number.
-//   - docs/explanation/ has no heading that starts "Why" or ends "?".
-//   - Those two folders and the files at the root cite no `file:line`.
-//   - Every file: a relative link to a .md file and a repo path in backticks name what exists.
-//
-// A fenced code block is free of all of them.
 func CheckDocs(files map[string]string, exists func(string) bool) []string {
 	var out []string
 	for _, name := range slices.Sorted(maps.Keys(files)) {
@@ -104,7 +94,6 @@ func CheckDocs(files map[string]string, exists func(string) bool) []string {
 	return out
 }
 
-// docLinks are the relative links of a line to markdown files, without their anchors.
 func docLinks(line string) []string {
 	found := inlineLink.FindAllStringSubmatch(line, -1)
 	if m := linkDefinition.FindStringSubmatch(line); m != nil {
@@ -120,7 +109,6 @@ func docLinks(line string) []string {
 	return out
 }
 
-// isPattern says that a word names a family of paths and not one of them.
 func isPattern(word string) bool {
 	return strings.ContainsAny(word, "*<>{}…") || strings.Contains(word, "...")
 }
@@ -129,8 +117,6 @@ func inRepo(target string, exists func(string) bool) bool {
 	return target != ".." && !strings.HasPrefix(target, "../") && exists(target)
 }
 
-// deadPaths are the repo paths of a code span that exist neither from the root nor from the
-// folder of the file.
 func deadPaths(span, dir string, exists func(string) bool) []string {
 	found := func(target string) bool {
 		return inRepo(path.Clean(target), exists) || inRepo(path.Join(dir, target), exists)
@@ -161,7 +147,6 @@ func deadPaths(span, dir string, exists func(string) bool) []string {
 
 var (
 	verbRoute = regexp.MustCompile("\\b(GET|HEAD|POST|PUT|PATCH|DELETE)\\s+[`\"']?(/[^\\s`\"'|]*)")
-	// A path with no verb is a route claim where it starts a line or a word.
 	bareRoute = regexp.MustCompile("(?:^|[\\s(`])(/[^\\s`\"'|]*)")
 )
 
@@ -170,9 +155,6 @@ type docRoute struct {
 	parts  []string
 }
 
-// CheckDocRoutes finds the HTTP routes that a text names and the server does not have. routes are
-// ServeMux patterns with their methods, such as "POST /games/{id}/switch". A path after an HTTP
-// verb is always checked. A path alone is checked when a route starts with its first segment.
 // Code blocks count, because specs and diagrams name routes in them.
 func CheckDocRoutes(files map[string]string, routes []string) []string {
 	var table []docRoute
@@ -217,8 +199,6 @@ func CheckDocRoutes(files map[string]string, routes []string) []string {
 	return out
 }
 
-// routeLiteral reads the path at the start of text, without its query. It answers false for a
-// family of paths: a trailing slash, *, ..., a <placeholder>, or a {name} that a space cuts.
 func routeLiteral(text string) (string, bool) {
 	if end := strings.IndexAny(text, " \t\r`\"'|"); end >= 0 {
 		text = text[:end]
@@ -230,6 +210,7 @@ func routeLiteral(text string) (string, bool) {
 			text = trimmed
 		}
 	}
+	// A space cuts a {name} in half, which leaves its braces unequal.
 	family := strings.ContainsAny(text, "*<…") || strings.Contains(text, "...") ||
 		text != "/" && strings.HasSuffix(text, "/") || strings.Count(text, "{") != strings.Count(text, "}")
 	return text, !family && text != ""
@@ -246,7 +227,7 @@ func (r docRoute) matches(method string, parts []string) bool {
 		switch {
 		case want == "{$}":
 			return i == len(parts)-1 && parts[i] == ""
-		case want == "" && i == len(r.parts)-1: // a subtree pattern, such as /data/images/
+		case want == "" && i == len(r.parts)-1: // a subtree pattern
 			return i < len(parts)
 		case strings.HasSuffix(want, "...}"):
 			// The root wildcard serves the static files, so it covers a file name only.

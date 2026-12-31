@@ -16,12 +16,10 @@ var (
 	tableRow        = regexp.MustCompile(`^\s*\|.*\|\s*$`)
 )
 
-// bannedSpecTokens name the inside of the engine, which no client sees.
 var bannedSpecTokens = []struct {
 	word *regexp.Regexp
 	use  string
 }{
-	// The server config value `sqlite` stays free.
 	{regexp.MustCompile(`\bSQLite\b`), "name the storage mode `sqlite`, or say \"the database\""},
 	{regexp.MustCompile(`\bmemstore\b`), "say what the client sees"},
 	{regexp.MustCompile(`\bupdated_at\b`), "say \"last changed\""},
@@ -30,24 +28,18 @@ var bannedSpecTokens = []struct {
 	{regexp.MustCompile(`\bSwipeStates?\b`), "say \"Swipe state\""},
 	{regexp.MustCompile(`\bGameSettings\b`), "say \"Game settings\""},
 	{regexp.MustCompile(`(?i)\btransactions?\b`), "say what the client sees: what is saved together"},
-	// A Go name of a package, such as calls.SentParts.
 	{regexp.MustCompile(`\b[a-z][a-z0-9]*\.[A-Z][A-Za-z0-9]*\b`), "say what the client sees, not the Go name"},
 }
 
 type specPart int
 
 const (
-	specHead      specPart = iota // before ## Scenarios
-	specEndpoints                 // in the Endpoints: list
-	specSections                  // headings between scenarios
+	specHead specPart = iota
+	specEndpoints
+	specSections
 	specScenario
 )
 
-// CheckSpecGrammar holds a spec file to scenarios alone: the title `# Feature Spec: <Name>`, an
-// optional `Endpoints:` list of routes or `Endpoint: browser DOM.`, one optional `See also:` link to
-// docs/reference/, `## Scenarios`, `###` headings, and `#### Scenario N: <Title>` sections. Each
-// section is one gherkin block, which an `Examples:` table can follow. No word of
-// bannedSpecTokens is anywhere in the file.
 func CheckSpecGrammar(name, text string) []string {
 	var out []string
 	add := func(line int, format string, args ...any) {
@@ -118,7 +110,7 @@ func CheckSpecGrammar(name, text string) []string {
 		default:
 			examples = false
 			if part == specEndpoints {
-				part = specHead // the list ends here
+				part = specHead
 			}
 			add(line.n, "prose not allowed: %s", clip(text))
 		}

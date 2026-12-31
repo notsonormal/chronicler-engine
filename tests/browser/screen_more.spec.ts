@@ -576,7 +576,7 @@ test("a screen failure that lasts keeps its open Details and its node", async ({
   await slowTheTimer(page);
   await openDashboard(page, engine);
 
-  // The Map draws itself again when the notice changes the height of its box, so its drawing is left out.
+  // The Map redraws when the notice changes its box height, so leave its drawing out.
   const contentOfEveryPart = () =>
     page.evaluate(() =>
       Array.from(document.querySelectorAll("[data-part]"), (part) => {
@@ -856,7 +856,7 @@ test("an old answer does not bring back the Game that this tab left", async ({ p
   await openDashboard(page, engine);
   const secondGame = await createGame(page, engine, "Second Game");
   await page.locator('[data-tab="games"]').click();
-  // A Games tab that was never on the Game tab holds no first story entry, which would also differ after a switch.
+  // Reload so that no first story entry can tell the two Games apart.
   await page.reload();
   await waitForScreen(page);
   const switchButton = page.locator(`.games-list button[hx-post="/games/${secondGame}/switch"]`);

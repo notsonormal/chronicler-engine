@@ -19,7 +19,7 @@ func TestDocRules(t *testing.T) {
 	const ref, why, spec, root = "docs/reference/a.md", "docs/explanation/a.md", "docs/specs/a.md", "README.md"
 	cases := map[string]struct {
 		file, text string
-		want       []string // one per problem, in order
+		want       []string
 	}{
 		"a link before the references":  {ref, "See [b](b.md#locks).", []string{ref + ":1: the link to b.md belongs under"}},
 		"a definition of a link":        {ref, "[b]: b.md", []string{"the link to b.md belongs under"}},

@@ -92,7 +92,6 @@ export async function gameOf(page: Page): Promise<string> {
   return page.evaluate(() => document.documentElement.dataset.game ?? "");
 }
 
-/** Creates a Game from the Death Flag world and returns its id. */
 export async function createGame(page: Page, engine: Engine, displayName: string): Promise<string> {
   const res = await page.request.post(engine.url + "/games", {
     form: {

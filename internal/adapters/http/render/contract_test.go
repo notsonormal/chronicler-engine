@@ -54,7 +54,6 @@ func checkScreenPartParity(indexHTML string, jsFiles map[string]string, screenSp
 
 var specPartTableRe = regexp.MustCompile(`(?m)^And the part names are:\n((?:[ \t]*\|[^\n]*\|\n)+)`)
 
-// specPartNames reads the data table of part names in docs/specs/screen.md.
 func specPartNames(screenSpec string) []string {
 	table := specPartTableRe.FindStringSubmatch(screenSpec)
 	if table == nil {

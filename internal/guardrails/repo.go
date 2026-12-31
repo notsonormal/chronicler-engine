@@ -114,11 +114,8 @@ func (r Repo) Specs() (map[string]string, error) {
 	return out, nil
 }
 
-// localDirs hold what git does not track: tools and runs fill them.
 var localDirs = []string{".git", "node_modules", "tmp", "logs", "db", "test-results", "playwright-report", "__pycache__"}
 
-// Markdown reads every markdown file of the repo, without the private data whose name starts with
-// an underscore.
 func (r Repo) Markdown() (map[string]string, error) {
 	out := map[string]string{}
 	err := filepath.WalkDir(r.Root, func(path string, d fs.DirEntry, err error) error {
@@ -147,7 +144,6 @@ func (r Repo) Markdown() (map[string]string, error) {
 	return out, err
 }
 
-// RouteDocs are the files whose HTTP routes must be real: the docs and the views of the diagrams.
 func (r Repo) RouteDocs() (map[string]string, error) {
 	out, err := r.Markdown()
 	if err != nil {
@@ -169,7 +165,6 @@ func (r Repo) RouteDocs() (map[string]string, error) {
 	return out, nil
 }
 
-// Exists answers for a path from the root, with slashes.
 func (r Repo) Exists(path string) bool {
 	_, err := os.Stat(filepath.Join(r.Root, filepath.FromSlash(path)))
 	return err == nil
