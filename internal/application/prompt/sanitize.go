@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 )
 
 // imageLine matches a Markdown image with its trailing blank lines, so removing an image between
@@ -105,6 +106,36 @@ func removeImagesWithOwners(text string, owners []int) (string, []int) {
 			return text, owners
 		}
 	}
+}
+
+var (
+	xmlTextReplacer = strings.NewReplacer("<", "&lt;", ">", "&gt;")
+	xmlAttrReplacer = strings.NewReplacer("<", "&lt;", ">", "&gt;", "\"", "&quot;")
+)
+
+// EscapeXML escapes angle brackets in text placed inside XML prompt tags without altering stored story text.
+func EscapeXML(s string) string {
+	return xmlTextReplacer.Replace(s)
+}
+
+// EscapeXMLAttr escapes angle brackets and double quotes for XML attribute values in prompts.
+func EscapeXMLAttr(s string) string {
+	return xmlAttrReplacer.Replace(s)
+}
+
+// EscapeVars returns a copy of v with all interpolated text fields escaped for XML prompt tags.
+func EscapeVars(v preset.Vars) preset.Vars {
+	v.User = EscapeXML(v.User)
+	v.PersonaDescription = EscapeXML(v.PersonaDescription)
+	v.PersonaPersonality = EscapeXML(v.PersonaPersonality)
+	v.PersonaBackground = EscapeXML(v.PersonaBackground)
+	v.NarrativePerspective = EscapeXML(v.NarrativePerspective)
+	v.NarrativeTense = EscapeXML(v.NarrativeTense)
+	v.StoryFrame = EscapeXML(v.StoryFrame)
+	v.WritingStyle = EscapeXML(v.WritingStyle)
+	v.ResponseLength = EscapeXML(v.ResponseLength)
+	v.OptionCount = EscapeXML(v.OptionCount)
+	return v
 }
 
 // Player input must not inject template variables into the outgoing prompt.

@@ -140,7 +140,7 @@ func TestJoiningPartsReproducesMessagesOfEveryCallKind(t *testing.T) {
 			name:   "event_narration",
 			budget: roomy,
 			setup: func(n *prompt.Narration) {
-				n.Action = "Previous narration:\nThe lantern catches.\n\nTrigger direction: A bell tolls."
+				n.Event = &prompt.Event{Direction: "A bell tolls."}
 			},
 		},
 		{
@@ -560,6 +560,12 @@ func TestStripPartFraming(t *testing.T) {
 			kind: prompt.PartLoadedLore,
 			in:   "<LoadedLore>\nAdded to the story here:\n--- Relic ---\nOld relic.\n</LoadedLore>\n",
 			want: "--- Relic ---\nOld relic.",
+		},
+		{
+			name: "event_with_direction",
+			kind: prompt.PartEvent,
+			in:   "<Event>\nTrigger direction: A bell tolls.\n\nContinue the scene naturally.\n</Event>\n",
+			want: "Trigger direction: A bell tolls.\n\nContinue the scene naturally.",
 		},
 		{
 			name: "memory_entry_with_wrappers",

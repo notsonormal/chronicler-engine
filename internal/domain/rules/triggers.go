@@ -159,18 +159,35 @@ func triggerConditionMatches(tr world.Trigger, state story.SwipeState, w world.W
 }
 
 func matchesObjective(tr world.Trigger, state story.SwipeState, w world.World) bool {
-	if tr.Objective == "" {
+	if tr.Objective != "" {
+		if _, exists := w.Objective(tr.Objective); !exists {
+			return false
+		}
+		after := 0
+		if tr.After != nil {
+			after = *tr.After
+		}
+		objective := state.Objectives[tr.Objective]
+		return objective.Status == story.ObjectiveCurrent && objective.Narrations >= after
+	}
+	var doneByObjectives []world.Objective
+	for _, o := range w.Objectives {
+		if o.DoneBy == tr.Key {
+			doneByObjectives = append(doneByObjectives, o)
+		}
+	}
+	if len(doneByObjectives) == 0 {
 		return tr.After == nil
 	}
-	if _, exists := w.Objective(tr.Objective); !exists {
+	if tr.After != nil {
 		return false
 	}
-	after := 0
-	if tr.After != nil {
-		after = *tr.After
+	for _, o := range doneByObjectives {
+		if state.Objectives[o.Key].Status == story.ObjectiveCurrent {
+			return true
+		}
 	}
-	objective := state.Objectives[tr.Objective]
-	return objective.Status == story.ObjectiveCurrent && objective.Narrations >= after
+	return false
 }
 
 func matchesCharacterRequirement(tr world.Trigger, state story.SwipeState, w world.World) bool {
@@ -227,7 +244,9 @@ func matchesRegion(tr world.Trigger, currentRegion ident.RegionID, w world.World
 func applyMatchingTriggers(
 	state *story.SwipeState,
 	w world.World,
-	personaName string,
+	persona world.Persona,
+	perspective world.Perspective,
+	tense world.Tense,
 	dueOnStart []world.Trigger,
 	matching []world.Trigger,
 	currentMessage ident.MessageID,
@@ -240,7 +259,7 @@ func applyMatchingTriggers(
 	newHeld := map[world.LoadedEntryKey]bool{}
 	var firedEvent *story.EventRecord
 
-	vars := preset.NewVars(personaName)
+	vars := preset.VarsFor(persona, perspective, tense)
 	for _, tr := range dueOnStart {
 		recordTriggerLoads(state, resolvedTriggerLoads(tr, w), tr.Every != nil, previouslyHeld, newHeld, currentMessage, keptHistoryFloor)
 	}

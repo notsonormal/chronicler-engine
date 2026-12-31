@@ -41,7 +41,7 @@ func TestFirstMeetingTriggerReadsTimesMetBeforeTransition(t *testing.T) {
 	}})
 	start := story.StartingState(&world.Scenario{StartingRoomID: "dungeon"}, w, "dungeon")
 
-	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{Present: []ident.CharacterID{"lyra"}}, nil, "", w, "Leon", 5, 0)
+	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{Present: []ident.CharacterID{"lyra"}}, nil, "", w, leonPersona, "", "", 5, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestFirstMeetingTriggerReadsTimesMetBeforeTransition(t *testing.T) {
 	if !slices.Contains(out.State.FiredTriggers, "meet_lyra") {
 		t.Fatalf("expected meet_lyra in FiredTriggers: %v", out.State.FiredTriggers)
 	}
-	again, err := rules.Apply(rules.KindNarration, out.State, rules.QuantifierResult{Present: []ident.CharacterID{"lyra"}}, nil, "", w, "Leon", 7, 0)
+	again, err := rules.Apply(rules.KindNarration, out.State, rules.QuantifierResult{Present: []ident.CharacterID{"lyra"}}, nil, "", w, leonPersona, "", "", 7, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestTriggerOrderFollowsWorldFileAndLoadOnlyMarksImmediately(t *testing.T) {
 	})
 	start := story.StartingState(&world.Scenario{StartingRoomID: "dungeon"}, w, "dungeon")
 
-	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", w, "Leon", 3, 0)
+	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 3, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestTriggerOrderFollowsWorldFileAndLoadOnlyMarksImmediately(t *testing.T) {
 	}
 
 	rules.MarkEventFired(&out.State, out.Fired)
-	next, err := rules.Apply(rules.KindNarration, out.State, rules.QuantifierResult{}, nil, "", w, "Leon", 5, 0)
+	next, err := rules.Apply(rules.KindNarration, out.State, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 5, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestRepeatingTriggerHoldsAndReanchorsAcrossCutFloor(t *testing.T) {
 	}})
 	start := story.StartingState(&world.Scenario{StartingRoomID: "dungeon"}, w, "dungeon")
 
-	s1, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", w, "Leon", 2, 0)
+	s1, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 2, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestRepeatingTriggerHoldsAndReanchorsAcrossCutFloor(t *testing.T) {
 	if !slices.Equal(s1.State.HeldByRepeatingTriggers, wantHeld) {
 		t.Fatalf("held = %+v, want %+v", s1.State.HeldByRepeatingTriggers, wantHeld)
 	}
-	sEvOut, err := rules.Apply(rules.KindEvent, s1.State, rules.QuantifierResult{}, nil, "", w, "", 0, 0)
+	sEvOut, err := rules.Apply(rules.KindEvent, s1.State, rules.QuantifierResult{}, nil, "", w, world.Persona{}, "", "", 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,21 +136,21 @@ func TestRepeatingTriggerHoldsAndReanchorsAcrossCutFloor(t *testing.T) {
 	if !slices.Equal(sEv.HeldByRepeatingTriggers, wantHeld) {
 		t.Fatalf("an event dropped held entries: %+v", sEv.HeldByRepeatingTriggers)
 	}
-	s2, err := rules.Apply(rules.KindNarration, s1.State, rules.QuantifierResult{}, nil, "", w, "Leon", 10, 5)
+	s2, err := rules.Apply(rules.KindNarration, s1.State, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 10, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if s2.State.LoadedEntries.Lore["secret"] != 2 {
 		t.Fatalf("held entry re-anchored while still held: %+v", s2.State.LoadedEntries)
 	}
-	sOut, err := rules.Apply(rules.KindNarration, s2.State, rules.QuantifierResult{Destination: "gate"}, nil, "", w, "Leon", 12, 5)
+	sOut, err := rules.Apply(rules.KindNarration, s2.State, rules.QuantifierResult{Destination: "gate"}, nil, "", w, leonPersona, "", "", 12, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(sOut.State.HeldByRepeatingTriggers) != 0 {
 		t.Fatalf("expected held cleared outside room: %+v", sOut.State.HeldByRepeatingTriggers)
 	}
-	sBack, err := rules.Apply(rules.KindNarration, sOut.State, rules.QuantifierResult{Destination: "dungeon"}, nil, "", w, "Leon", 14, 5)
+	sBack, err := rules.Apply(rules.KindNarration, sOut.State, rules.QuantifierResult{Destination: "dungeon"}, nil, "", w, leonPersona, "", "", 14, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestRegionTriggerFiresInAddedRoomInheritingRegionAndInvalidTriggersSkip(t *
 	})
 	start := story.StartingState(&world.Scenario{StartingRoomID: "gate"}, w, "gate")
 
-	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{Destination: "Windy Ridge"}, nil, "", w, "Leon", 4, 0)
+	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{Destination: "Windy Ridge"}, nil, "", w, leonPersona, "", "", 4, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func TestRequirementOperators(t *testing.T) {
 		}})
 		st := story.StartingState(&world.Scenario{StartingRoomID: "dungeon"}, w, "dungeon")
 		st.Encounters["alec"] = story.Encounter{TimesMet: tc.timesMet}
-		out, err := rules.Apply(rules.KindNarration, st, rules.QuantifierResult{}, nil, "", w, "Leon", 2, 0)
+		out, err := rules.Apply(rules.KindNarration, st, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 2, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -254,5 +254,28 @@ func TestApplyRoomChoiceValidatesAndPreservesState(t *testing.T) {
 	rm, ok := created.AddedRooms["added_side_alley"]
 	if !ok || rm.Description != "Quiet brick." || rm.RegionID != "reg" || !created.PlayerChosenRoom {
 		t.Fatalf("created room = %+v", created)
+	}
+}
+
+func TestTriggerDirectionUsesPerspectiveTenseAndPersonaFields(t *testing.T) {
+	t.Parallel()
+	w := triggerWorld([]world.Trigger{{
+		Key: "greet",
+		Narration: &world.TriggerNarration{
+			Name:      "Greeting",
+			Direction: "{{user}} ({{persona_description}}, {{persona_personality}}, {{persona_background}}) in {{narrative_perspective}}/{{narrative_tense}}.",
+		},
+	}})
+	per := world.Persona{CardSheet: world.CardSheet{
+		Name: "Leon", Description: "tall", Personality: "calm", Scenario: "an envoy",
+	}}
+	start := story.StartingState(&world.Scenario{StartingRoomID: "dungeon"}, w, "dungeon")
+	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", w, per, world.PerspectiveSecond, world.TensePresent, 2, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Leon (tall, calm, an envoy) in second/present."
+	if out.Fired == nil || out.Fired.Direction != want {
+		t.Fatalf("fired = %+v, want direction %q", out.Fired, want)
 	}
 }

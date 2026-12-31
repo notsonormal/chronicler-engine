@@ -54,7 +54,7 @@ func TestOneShotNudgeShowsOnceNeverFiresEventAndRespectsStartingStateRoom(t *tes
 	if got := rules.DueNudges(start, w); len(got) != 0 {
 		t.Fatalf("due at start = %v, want none", nudgeKeys(got))
 	}
-	out1, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{Destination: "kitchen"}, nil, "", w, "Leon", 1, 0)
+	out1, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{Destination: "kitchen"}, nil, "", w, leonPersona, "", "", 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestOneShotNudgeShowsOnceNeverFiresEventAndRespectsStartingStateRoom(t *tes
 	if got := nudgeKeys(rules.DueNudges(start2, w)); !slices.Equal(got, []ident.TriggerKey{"tea"}) {
 		t.Fatalf("due at start of Narration 2 in kitchen = %v, want [tea]", got)
 	}
-	out2, err := rules.Apply(rules.KindNarration, start2, rules.QuantifierResult{Destination: "hall"}, nil, "", w, "Leon", 2, 0)
+	out2, err := rules.Apply(rules.KindNarration, start2, rules.QuantifierResult{Destination: "hall"}, nil, "", w, leonPersona, "", "", 2, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestRepeatingNudgeFiresEveryThreeObjectiveNarrationsAndStopsWhenConditionFa
 		if len(rules.DueNudges(state, w)) > 0 {
 			shownOn = append(shownOn, narrationNum)
 		}
-		out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{}, nil, "", w, "Leon", ident.MessageID(narrationNum), 0)
+		out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", ident.MessageID(narrationNum), 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +138,7 @@ func TestGameLevelRepeatingNudgeTracksGameNarrationsAndEventDoesNotAdvance(t *te
 		if len(rules.DueNudges(state, w)) > 0 {
 			shownOn = append(shownOn, narrationNum)
 		}
-		out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{}, nil, "", w, "Leon", ident.MessageID(narrationNum), 0)
+		out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", ident.MessageID(narrationNum), 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -150,7 +150,7 @@ func TestGameLevelRepeatingNudgeTracksGameNarrationsAndEventDoesNotAdvance(t *te
 			for k, v := range state.NudgeFirstShown {
 				beforeShown[k] = v
 			}
-			ev, err := rules.Apply(rules.KindEvent, state, rules.QuantifierResult{}, nil, "", w, "Leon", 100, 0)
+			ev, err := rules.Apply(rules.KindEvent, state, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 100, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -181,14 +181,14 @@ func TestRepeatingNudgeWithLoadsTracksHeldEntriesOnlyWhenDue(t *testing.T) {
 	}}
 	state := story.StartingState(&world.Scenario{StartingRoomID: "hall"}, w, "hall")
 	fatigue := world.LoreEntryKey("fatigue")
-	out1, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{}, nil, "", w, "Leon", 1, 0)
+	out1, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(out1.State.HeldByRepeatingTriggers, fatigue) || out1.State.LoadedEntries.Lore["fatigue"] != 1 {
 		t.Fatalf("after first Narration: held=%v loaded=%v", out1.State.HeldByRepeatingTriggers, out1.State.LoadedEntries.Lore)
 	}
-	out2, err := rules.Apply(rules.KindNarration, out1.State, rules.QuantifierResult{}, nil, "", w, "Leon", 2, 0)
+	out2, err := rules.Apply(rules.KindNarration, out1.State, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 2, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

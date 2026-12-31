@@ -213,7 +213,7 @@ func (e *playEngine) InsertGame(g story.Game, w world.World, per world.Persona, 
 	g.Failure = nil
 
 	mid := e.Seqs.Msg + 1
-	opening, active := story.NewOpening(w, per.Name)
+	opening, active := story.NewOpening(w, per, g.Settings.Perspective, g.Settings.Tense)
 	swipes := make([]story.Swipe, len(opening))
 	for i, sw := range opening {
 		swipes[i] = storedSwipe(i, sw)

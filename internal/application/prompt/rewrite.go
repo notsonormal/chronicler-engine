@@ -24,9 +24,9 @@ func renderRewriteParts(rw Rewrite, vars preset.Vars) []Part {
 	lines := make([]string, len(rw.Chat))
 	for i, line := range rw.Chat {
 		if line.IsDraft {
-			lines[i] = "<Draft>" + line.Text + "</Draft>"
+			lines[i] = "<Draft>" + EscapeXML(line.Text) + "</Draft>"
 		} else {
-			lines[i] = "<Request>" + SanitizeForPrompt(line.Text) + "</Request>"
+			lines[i] = "<Request>" + EscapeXML(SanitizeForPrompt(line.Text)) + "</Request>"
 		}
 	}
 	return []Part{{
@@ -34,7 +34,7 @@ func renderRewriteParts(rw Rewrite, vars preset.Vars) []Part {
 		Item: string(rw.Of),
 		Name: "Rewrite request",
 		Text: "<Rewrite>\n" + task +
-			"\n<CurrentText>\n" + rw.CurrentText + "\n</CurrentText>\n<Chat>\n" +
+			"\n<CurrentText>\n" + EscapeXML(rw.CurrentText) + "\n</CurrentText>\n<Chat>\n" +
 			strings.Join(lines, "\n") +
 			"\n</Chat>\nFollow the last Request. If a Draft comes before it, revise that Draft. " +
 			"Answer with the new text only, with no title and no comment.\n</Rewrite>\n",

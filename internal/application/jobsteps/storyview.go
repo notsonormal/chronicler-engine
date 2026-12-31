@@ -30,6 +30,7 @@ type storyView struct {
 	memory       []story.MemoryEntry
 	cards        []story.CardChange
 	players      []story.PlayerChange
+	event        *prompt.Event
 }
 
 func openingStartPremise(msgs []story.Message) string {
@@ -86,6 +87,7 @@ func (v storyView) narration() prompt.Narration {
 		ObjectiveProgress: v.state.Objectives, Nudges: dueNudgeTexts(v.state, v.world),
 		MemoryEntries: v.memory, CardChanges: v.cards, PlayerChanges: v.players,
 		LoadedEntries: v.state.LoadedEntries, HeldByRepeatingTriggers: v.state.HeldByRepeatingTriggers,
+		Event: v.event,
 	}
 }
 
@@ -193,6 +195,19 @@ func (b *Steps) collectPromptWithLoaded(ctx context.Context, call jobspec.Call, 
 		mem = memoryEntriesBefore(mem, before)
 		cards = cardChangesBefore(cards, before)
 	}
+	var event *prompt.Event
+	if spec.eventDir != "" {
+		var charID ident.CharacterID
+		if spec.eventTrigger != "" {
+			for _, tr := range w.Triggers {
+				if tr.Key == spec.eventTrigger {
+					charID = tr.CharacterID
+					break
+				}
+			}
+		}
+		event = &prompt.Event{Direction: spec.eventDir, CharacterID: charID}
+	}
 	stagedEntries, stagedChanges, _ := flattenStagedMemory(call.StagedMemory)
 	rows := story.Rows(msgs)
 	narration := storyView{
@@ -202,6 +217,7 @@ func (b *Steps) collectPromptWithLoaded(ctx context.Context, call jobspec.Call, 
 		memory:       appendMemoryEntries(mem, stagedEntries),
 		cards:        appendCardChanges(cards, stagedChanges),
 		players:      players,
+		event:        event,
 	}.narration()
 	narration.Action, narration.Guide, narration.Impersonate = spec.action, spec.guide, spec.impersonate
 	narration.LoadedEntries = loadedForCall(call.Kind, spec, w, rows)

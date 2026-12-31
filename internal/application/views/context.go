@@ -365,7 +365,7 @@ func sliceKindForPartKind(kind prompt.PartKind) ContextSliceKind {
 		return SliceNotes
 	case prompt.PartPresetRole, prompt.PartPresetInstructions, prompt.PartStoryFrame,
 		prompt.PartPresetWritingStyle, prompt.PartWorldWritingStyle, prompt.PartPresetOutputFormat,
-		prompt.PartClosing, prompt.PartRewrite, prompt.PartOptionsDirection,
+		prompt.PartClosing, prompt.PartEvent, prompt.PartRewrite, prompt.PartOptionsDirection,
 		prompt.PartOptionsClosing, prompt.PartObjectiveCheck:
 		return SliceInstructions
 	default:
@@ -488,6 +488,9 @@ func contextItemForPart(next prompt.NextNarrator, idx contextLookup, part prompt
 	case prompt.PartClosing:
 		text := strings.TrimSpace(part.Text)
 		return simpleContextItem(part, "Dramatic irony closing", "Always on", tokens, ContextField{Label: "Text", Value: text})
+	case prompt.PartEvent:
+		text := stripOuterTags(part.Text, "Event")
+		return simpleContextItem(part, "Trigger event", "", tokens, ContextField{Label: "Direction", Value: text})
 	case prompt.PartRewrite:
 		text := stripOuterTags(part.Text, "Rewrite")
 		return simpleContextItem(part, "Rewrite request", "", tokens, ContextField{Label: "Text", Value: text})

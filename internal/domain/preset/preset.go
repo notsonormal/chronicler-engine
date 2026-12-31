@@ -290,6 +290,20 @@ func NewVars(user string) Vars {
 	}
 }
 
+func VarsFor(persona world.Persona, perspective world.Perspective, tense world.Tense) Vars {
+	v := NewVars(persona.Name)
+	v.PersonaDescription = persona.Description
+	v.PersonaPersonality = persona.Personality
+	v.PersonaBackground = persona.Scenario
+	if perspective != "" {
+		v.NarrativePerspective = string(perspective)
+	}
+	if tense != "" {
+		v.NarrativeTense = string(tense)
+	}
+	return v
+}
+
 func (v Vars) Render(text string) string {
 	return joinParts(v.renderParts(text, ""))
 }

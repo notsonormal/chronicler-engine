@@ -52,8 +52,6 @@ func Keeping(state story.SwipeState) QuantifierResult {
 	return QuantifierResult{Present: slices.Clone(state.CharactersPresent)}
 }
 
-const addedRoomFallbackDescription = "A place you have never seen before."
-
 // checked are the Objectives that the Objective check found done; they end together with those
 // of the event Trigger, before the Triggers read the Objectives. An event Narration moves the
 // player but fires no Trigger; eventTrigger is read for no other kind.
@@ -64,7 +62,9 @@ func Apply(
 	checked []story.CompletedObjective,
 	eventTrigger ident.TriggerKey,
 	w world.World,
-	personaName string,
+	persona world.Persona,
+	perspective world.Perspective,
+	tense world.Tense,
 	currentMessage ident.MessageID,
 	keptHistoryFloor ident.MessageID,
 ) (Outcome, error) {
@@ -101,7 +101,7 @@ func Apply(
 	var fired *story.EventRecord
 	if !isEvent {
 		matching := evaluateTriggers(state, w, heldBackDoneBy)
-		fired = applyMatchingTriggers(&state, w, personaName, dueOnStart, matching, currentMessage, keptHistoryFloor)
+		fired = applyMatchingTriggers(&state, w, persona, perspective, tense, dueOnStart, matching, currentMessage, keptHistoryFloor)
 		if done := doneByMatched(state, matching, w); len(done) > 0 {
 			advanceObjectives(&state, done, w, currentMessage, keptHistoryFloor)
 		}
@@ -147,9 +147,6 @@ func moveIfNamed(state *story.SwipeState, r QuantifierResult, m world.Map) (unkn
 		id = road.ID
 	default:
 		description := strings.TrimSpace(r.NewRoomDescription)
-		if description == "" {
-			description = addedRoomFallbackDescription
-		}
 		region := currentRegion(*state, m)
 		switch named := r.NewRoomRegion.Named; {
 		case r.NewRoomRegion.Outside:

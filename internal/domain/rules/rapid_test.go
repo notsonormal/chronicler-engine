@@ -63,7 +63,7 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 				if lyraPresent {
 					present = []ident.CharacterID{"lyra"}
 				}
-				out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Present: present, Destination: dest}, nil, "", w, "Leon", msgID, 0)
+				out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Present: present, Destination: dest}, nil, "", w, leonPersona, "", "", msgID, 0)
 				if err != nil {
 					rt.Fatalf("Apply: %v", err)
 				}
@@ -100,7 +100,7 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 							evPresent = []ident.CharacterID{"lyra"}
 						}
 						evDest := rapid.SampledFrom([]string{"", "estate", "gate"}).Draw(rt, "ev_dest")
-						afterEvOut, err := rules.Apply(rules.KindEvent, evState, rules.QuantifierResult{Present: evPresent, Destination: evDest}, nil, "", w, "", 0, 0)
+						afterEvOut, err := rules.Apply(rules.KindEvent, evState, rules.QuantifierResult{Present: evPresent, Destination: evDest}, nil, "", w, world.Persona{}, "", "", 0, 0)
 						if err != nil {
 							rt.Fatalf("event: %v", err)
 						}
@@ -134,7 +134,7 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 				state = next
 			case 2: // Retry of an event Narration keeps the one-shot fire mark and moves as it reads.
 				if refFired {
-					afterOut, err := rules.Apply(rules.KindEvent, state, rules.QuantifierResult{Present: slices.Clone(state.CharactersPresent), Destination: "gate"}, nil, "", w, "", 0, 0)
+					afterOut, err := rules.Apply(rules.KindEvent, state, rules.QuantifierResult{Present: slices.Clone(state.CharactersPresent), Destination: "gate"}, nil, "", w, world.Persona{}, "", "", 0, 0)
 					if err != nil {
 						rt.Fatalf("event retry event: %v", err)
 					}
@@ -150,7 +150,7 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 				if lyraPresent {
 					present = []ident.CharacterID{"lyra"}
 				}
-				out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Present: present}, nil, "", w, "Leon", msgID, 0)
+				out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Present: present}, nil, "", w, leonPersona, "", "", msgID, 0)
 				if err != nil {
 					rt.Fatalf("stay: %v", err)
 				}
@@ -169,7 +169,7 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 				state = out.State
 			case 4: // Walk back by exact added Room ID when present.
 				if addedID != "" {
-					out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Destination: string(addedID)}, nil, "", w, "Leon", msgID, 0)
+					out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Destination: string(addedID)}, nil, "", w, leonPersona, "", "", msgID, 0)
 					if err != nil {
 						rt.Fatalf("walk-back by ID: %v", err)
 					}
@@ -267,7 +267,7 @@ func TestRapidObjectivesRepeatingTriggersAndCutFloor(t *testing.T) {
 				floor = ident.MessageID(rapid.IntRange(1, int(msgID)).Draw(rt, "floor"))
 			}
 
-			out, err := rules.Apply(kind, state, rules.QuantifierResult{Destination: dest}, nil, event, w, "Leon", msgID, floor)
+			out, err := rules.Apply(kind, state, rules.QuantifierResult{Destination: dest}, nil, event, w, leonPersona, "", "", msgID, floor)
 			if err != nil {
 				rt.Fatalf("Apply: %v", err)
 			}
@@ -307,7 +307,7 @@ func TestRapidObjectivesRepeatingTriggersAndCutFloor(t *testing.T) {
 					done1Matched = true
 				}
 				done2Matched := false
-				if !refFired["t_done_2"] && refRoom == "room_b" {
+				if refObjIdx == 1 && !refFired["t_done_2"] && refRoom == "room_b" {
 					reanchor(loreOnce.LoreKey, false, false, msgID, floor)
 					refFired["t_done_2"] = true
 					done2Matched = true

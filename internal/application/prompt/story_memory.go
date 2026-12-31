@@ -63,11 +63,11 @@ func renderMemoryEntry(entry story.MemoryEntry) string {
 	return fmt.Sprintf("[#%d-#%d] %s. %s. Took part: %s.%s\n%s",
 		entry.FirstMessageID,
 		entry.LastMessageID,
-		entry.StoryTime,
-		entry.Place,
-		tookPart,
-		others,
-		strings.TrimSpace(entry.WhatHappened),
+		EscapeXML(entry.StoryTime),
+		EscapeXML(entry.Place),
+		EscapeXML(tookPart),
+		EscapeXML(others),
+		EscapeXML(strings.TrimSpace(entry.WhatHappened)),
 	)
 }
 
@@ -107,7 +107,7 @@ func openingText(history []HistoryMessage) string {
 	if len(history) == 0 {
 		return ""
 	}
-	return openingOpen + strings.TrimSpace(history[0].Text) + openingClose
+	return openingOpen + EscapeXML(strings.TrimSpace(history[0].Text)) + openingClose
 }
 
 func memoryEntryItem(entry story.MemoryEntry) string {
@@ -197,6 +197,7 @@ func BuildStoryMemoryWriterPrompt(in StoryMemoryWriterInput) (system, user strin
 	vars := preset.NewVars(pLabel)
 	vars.StoryFrame = in.StoryFrame
 	vars.WritingStyle = in.WritingStyle
+	vars = EscapeVars(vars)
 	characterCards := characterCardsLayerWithPartners(in.Characters, nil, vars)
 	worldGuidance := vars.Render("{{story_frame}}\n\n{{writing_style}}")
 	worldGuidanceSection := ""
@@ -207,7 +208,7 @@ func BuildStoryMemoryWriterPrompt(in StoryMemoryWriterInput) (system, user strin
 	rows := in.Leaving.Rows()
 	entries := make([]string, len(rows))
 	for i, row := range rows {
-		entries[i] = fmt.Sprintf("[#%d %s]\n%s", row.ID, transcriptLabel(row, pLabel), strings.TrimSpace(row.Text))
+		entries[i] = fmt.Sprintf("[#%d %s]\n%s", row.ID, EscapeXML(transcriptLabel(row, pLabel)), EscapeXML(strings.TrimSpace(row.Text)))
 	}
 	if block := RenderStartPremise(in.StartPremise); block != "" && len(entries) > 0 {
 		entries[0] = block + "\n\n" + entries[0]
@@ -274,11 +275,12 @@ func transcriptLabel(row story.Row, pLabel string) string {
 func renderChangeableCards(characters []world.Character, persona world.Persona, pLabel string) string {
 	ordered := inIDOrder(characters)
 	blocks := make([]string, 0, len(ordered)+1)
+	escapedLabel := EscapeXML(pLabel)
 	for _, ch := range ordered {
 		blocks = append(blocks, renderOneChangeableCard(
-			"--- "+ch.Name+" ---",
+			"--- "+EscapeXML(ch.Name)+" ---",
 			ch.CardSheet,
-			pLabel,
+			escapedLabel,
 			func(with ident.CharacterID) string {
 				for _, other := range characters {
 					if other.ID == with {
@@ -290,9 +292,9 @@ func renderChangeableCards(characters []world.Character, persona world.Persona, 
 		))
 	}
 	blocks = append(blocks, renderOneChangeableCard(
-		"--- "+pLabel+" (the player character) ---",
+		"--- "+escapedLabel+" (the player character) ---",
 		persona.CardSheet,
-		pLabel,
+		escapedLabel,
 		func(with ident.CharacterID) string { return string(with) },
 	))
 	return strings.Join(blocks, layerSeparator)
@@ -300,14 +302,14 @@ func renderChangeableCards(characters []world.Character, persona world.Persona, 
 
 func renderOneChangeableCard(header string, sheet world.CardSheet, pLabel string, resolvePartner func(ident.CharacterID) string) string {
 	lines := []string{header}
-	description := preset.ReplaceUserPlaceholder(sheet.Description, pLabel)
+	description := preset.ReplaceUserPlaceholder(EscapeXML(sheet.Description), pLabel)
 	if role, ok := story.RoleOfDescription(description); ok {
 		lines = append(lines, "Role: "+role)
 	}
-	if scenario := preset.ReplaceUserPlaceholder(strings.TrimSpace(sheet.Scenario), pLabel); scenario != "" {
+	if scenario := preset.ReplaceUserPlaceholder(EscapeXML(strings.TrimSpace(sheet.Scenario)), pLabel); scenario != "" {
 		lines = append(lines, "Scenario: "+scenario)
 	}
-	if secrets := preset.ReplaceUserPlaceholder(strings.TrimSpace(sheet.Secrets), pLabel); secrets != "" {
+	if secrets := preset.ReplaceUserPlaceholder(EscapeXML(strings.TrimSpace(sheet.Secrets)), pLabel); secrets != "" {
 		lines = append(lines, "Secrets: "+secrets)
 	}
 	if len(sheet.Relationships) == 0 {
@@ -315,8 +317,8 @@ func renderOneChangeableCard(header string, sheet world.CardSheet, pLabel string
 	} else {
 		lines = append(lines, "Relationships:")
 		for _, rel := range sheet.Relationships {
-			partner := resolvePartner(rel.With)
-			text := preset.ReplaceUserPlaceholder(rel.Static, pLabel)
+			partner := EscapeXML(resolvePartner(rel.With))
+			text := preset.ReplaceUserPlaceholder(EscapeXML(rel.Static), pLabel)
 			lines = append(lines, "- "+partner+": "+text)
 		}
 	}

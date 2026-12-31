@@ -135,7 +135,7 @@ func (s *objectiveStream) startedParts(o world.Objective, header string) []Part 
 		sections = append(sections, matSection{key: key, name: entry.Name, text: renderLoreEntry(entry, s.vars)})
 		s.out.prompted = append(s.out.prompted, world.LoreEntryKey(key))
 	}
-	head := objectiveStartedOpen + "\nObjective: " + string(o.Key) + "\n"
+	head := objectiveStartedOpen + "\nObjective: " + EscapeXML(string(o.Key)) + "\n"
 	startedName := string(o.Key) + " (started)"
 	if len(sections) == 0 {
 		return []Part{{Kind: PartObjectiveStarted, Item: string(o.Key), Name: startedName, Text: head + objectiveStartedClose + "\n"}}
@@ -166,6 +166,6 @@ func objectiveEndedParts(key ident.ObjectiveKey, status story.ObjectiveStatus) [
 		Kind: PartObjectiveEnded,
 		Item: string(key),
 		Name: string(key) + " (ended)",
-		Text: objectiveEndedOpen + "\nObjective: " + string(key) + "\nStatus: " + string(status) + "\n" + objectiveEndedClose + "\n",
+		Text: objectiveEndedOpen + "\nObjective: " + EscapeXML(string(key)) + "\nStatus: " + EscapeXML(string(status)) + "\n" + objectiveEndedClose + "\n",
 	}}
 }
