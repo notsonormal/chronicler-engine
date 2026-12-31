@@ -73,27 +73,12 @@ func missingUploadError(slot string) error {
 	return invalid(fmt.Sprintf("The %s image is no longer stored. Choose a file or another image again", slot))
 }
 
+// verifyAndStorePortraits stores the uploads and puts their paths on the sheet. The write of the
+// card checks that the images it names exist. It returns the hashes that the store did not have.
 func verifyAndStorePortraits(ctx context.Context, store ports.Store, sheet *world.CardSheet, uploads PortraitUploads) ([]string, error) {
 	newImages, err := uploads.AttachTo(sheet)
 	if err != nil {
 		return nil, err
-	}
-	uploaded := make(map[string]bool, len(newImages))
-	for _, img := range newImages {
-		uploaded[img.Hash] = true
-	}
-	// Check every referenced existing upload before writing any new upload so a missing reference leaves nothing stored.
-	for _, entry := range portraitSlots(*sheet) {
-		hash, ok := strings.CutPrefix(entry.path, world.UploadedImagePrefix)
-		if !ok || uploaded[hash] {
-			continue
-		}
-		if _, err := store.Image(ctx, hash); err != nil {
-			if errors.Is(err, errtext.ErrNotFound) {
-				return nil, missingUploadError(entry.slot)
-			}
-			return nil, err
-		}
 	}
 	var inserted []string
 	for _, img := range newImages {
@@ -133,10 +118,8 @@ func gcImages(ctx context.Context, store ports.Store, hashes []string) {
 			return
 		}
 		for _, c := range chars {
-			for _, entry := range portraitSlots(c.CardSheet) {
-				if h, ok := strings.CutPrefix(entry.path, world.UploadedImagePrefix); ok {
-					referenced[h] = true
-				}
+			for _, ref := range c.UploadedImageRefs() {
+				referenced[strings.TrimPrefix(ref, world.UploadedImagePrefix)] = true
 			}
 		}
 	}
@@ -145,10 +128,8 @@ func gcImages(ctx context.Context, store ports.Store, hashes []string) {
 		return
 	}
 	for _, p := range personas {
-		for _, entry := range portraitSlots(p.CardSheet) {
-			if h, ok := strings.CutPrefix(entry.path, world.UploadedImagePrefix); ok {
-				referenced[h] = true
-			}
+		for _, ref := range p.UploadedImageRefs() {
+			referenced[strings.TrimPrefix(ref, world.UploadedImagePrefix)] = true
 		}
 	}
 	seen := make(map[string]bool, len(hashes))

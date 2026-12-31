@@ -274,7 +274,7 @@ func TestGameExportResolvesUploadedImagesFromAtomicSnapshotWithoutStoreImageCall
 		t.Fatal(err)
 	}
 	bob.HeadshotImage = world.UploadedImagePrefix + img.Hash
-	if err := store.SaveCharacter(ctx, bob); err != nil {
+	if err := storetest.SaveCharacter(ctx, store, bob); err != nil {
 		t.Fatal(err)
 	}
 
@@ -295,7 +295,7 @@ func TestGameExportResolvesUploadedImagesFromAtomicSnapshotWithoutStoreImageCall
 	<-entered
 
 	bob.HeadshotImage = ""
-	if err := store.SaveCharacter(ctx, bob); err != nil {
+	if err := storetest.SaveCharacter(ctx, store, bob); err != nil {
 		close(release)
 		t.Fatal(err)
 	}

@@ -154,8 +154,8 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		datafiles.WorldFileCodec{},
 		datafiles.NewStaticImageReader(deps.DataDirs),
 	)
-	characterCatalogue := catalogue.NewCharacters(store)
-	personaCatalogue := catalogue.NewPersonas(store)
+	characterCatalogue := catalogue.NewCharacters(worldCatalogue)
+	personaCatalogue := catalogue.NewPersonas(worldCatalogue)
 	triggerCatalogue := catalogue.NewTriggers(worldCatalogue)
 	objectiveCatalogue := catalogue.NewObjectives(worldCatalogue)
 	imageCatalogue := catalogue.NewImages(store)

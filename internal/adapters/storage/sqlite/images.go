@@ -15,18 +15,8 @@ import (
 
 func uploaded(ref string) bool { return strings.HasPrefix(ref, world.UploadedImagePrefix) }
 
-func cardRefs(cs world.CardSheet) []string {
-	var out []string
-	for _, r := range []string{cs.ProfileImage, cs.HeadshotImage} {
-		if uploaded(r) {
-			out = append(out, r)
-		}
-	}
-	return out
-}
-
 func checkImages(ctx context.Context, q queryer, cs world.CardSheet) error {
-	return checkImageRefs(ctx, q, cardRefs(cs))
+	return checkImageRefs(ctx, q, cs.UploadedImageRefs())
 }
 
 func checkImageRefs(ctx context.Context, q queryer, refs []string) error {

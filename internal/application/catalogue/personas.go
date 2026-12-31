@@ -21,12 +21,14 @@ type PersonaFormContext struct {
 	Persona   *world.Persona
 }
 
+// Personas writes each World Persona with an edit of her World, so Undo of the World covers her.
 type Personas struct {
-	store ports.Store
+	worlds *Worlds
+	store  ports.Store
 }
 
-func NewPersonas(store ports.Store) *Personas {
-	return &Personas{store: store}
+func NewPersonas(worlds *Worlds) *Personas {
+	return &Personas{worlds: worlds, store: worlds.store}
 }
 
 func (s *Personas) Get(ctx context.Context, key ident.PersonaKey) (world.Persona, error) {
@@ -126,20 +128,38 @@ func (s *Personas) Create(ctx context.Context, worldKey ident.WorldKey, card wor
 			return world.Persona{}, fmt.Errorf("%w: A Persona with key '%s' already exists", errtext.ErrDuplicateName, key)
 		}
 	}
+	// The checks run before the uploads are stored, and again in the write of a World Persona.
 	prepared, err := preparePersona(worldKey, worldName, existing, key, "", card)
 	if err != nil {
 		return world.Persona{}, err
 	}
-	inserted, err := verifyAndStorePortraits(ctx, s.store, &prepared.CardSheet, uploads)
+	inserted, err := verifyAndStorePortraits(ctx, s.store, &card.CardSheet, uploads)
 	if err != nil {
 		return world.Persona{}, err
 	}
-	if err := s.store.SavePersona(ctx, prepared); err != nil {
+	if worldKey == "" {
+		if prepared, err = preparePersona("", "", existing, key, "", card); err == nil {
+			err = s.store.SavePersona(ctx, prepared)
+		}
+	} else {
+		err = s.worlds.editContents(ctx, worldKey, func(c *world.Contents) error {
+			if _, ok := c.Personas[key]; ok {
+				return fmt.Errorf("%w: A Persona with key '%s' already exists", errtext.ErrDuplicateName, key)
+			}
+			var err error
+			if prepared, err = preparePersona(worldKey, c.World.Name, c.PersonaList(), key, "", card); err != nil {
+				return err
+			}
+			c.Personas[key] = prepared.CardSheet
+			return nil
+		})
+	}
+	if err != nil {
 		gcImages(ctx, s.store, inserted)
 		if errors.Is(err, errtext.ErrKeyReserved) {
 			return world.Persona{}, fmt.Errorf("%w: Persona key '%s' was deleted and cannot be reused", errtext.ErrKeyReserved, key)
 		}
-		return world.Persona{}, mapUnknownImageError(prepared.CardSheet, err)
+		return world.Persona{}, mapUnknownImageError(card.CardSheet, err)
 	}
 	return prepared, nil
 }
@@ -183,16 +203,28 @@ func (s *Personas) Copy(ctx context.Context, sourceWorldKey ident.WorldKey, sour
 		}
 		card := source
 		card.Key = ident.PersonaKey(key)
-		prepared, err := preparePersona(targetWorldKey, targetWorldName, existing, card.Key, "", card)
-		if err != nil {
-			return world.Persona{}, err
-		}
-		if err := s.store.SavePersona(ctx, prepared); err != nil {
-			if errors.Is(err, errtext.ErrKeyReserved) {
-				reserved[key] = true
-				continue
+		var prepared world.Persona
+		if targetWorldKey == "" {
+			if prepared, err = preparePersona("", "", existing, card.Key, "", card); err != nil {
+				return world.Persona{}, err
 			}
-			return world.Persona{}, err
+			err = s.store.SavePersona(ctx, prepared)
+		} else {
+			err = s.worlds.editContents(ctx, targetWorldKey, func(c *world.Contents) error {
+				var err error
+				if prepared, err = preparePersona(targetWorldKey, targetWorldName, c.PersonaList(), card.Key, "", card); err != nil {
+					return err
+				}
+				c.Personas[card.Key] = prepared.CardSheet
+				return nil
+			})
+		}
+		if errors.Is(err, errtext.ErrKeyReserved) {
+			reserved[key] = true
+			continue
+		}
+		if err != nil {
+			return world.Persona{}, mapUnknownImageError(card.CardSheet, err)
 		}
 		return prepared, nil
 	}
@@ -211,17 +243,32 @@ func (s *Personas) Update(ctx context.Context, worldKey ident.WorldKey, key iden
 	if err != nil {
 		return world.Persona{}, err
 	}
+	// The checks run before the uploads are stored, and again in the write.
 	prepared, err := preparePersona(worldKey, worldName, existing, key, key, card)
 	if err != nil {
 		return world.Persona{}, err
 	}
-	inserted, err := verifyAndStorePortraits(ctx, s.store, &prepared.CardSheet, uploads)
+	inserted, err := verifyAndStorePortraits(ctx, s.store, &card.CardSheet, uploads)
 	if err != nil {
 		return world.Persona{}, err
 	}
-	if err := s.store.SavePersona(ctx, prepared); err != nil {
+	if worldKey == "" {
+		if prepared, err = preparePersona("", "", existing, key, key, card); err == nil {
+			err = s.store.SavePersona(ctx, prepared)
+		}
+	} else {
+		err = s.worlds.editContents(ctx, worldKey, func(c *world.Contents) error {
+			var err error
+			if prepared, err = preparePersona(worldKey, c.World.Name, c.PersonaList(), key, key, card); err != nil {
+				return err
+			}
+			c.Personas[key] = prepared.CardSheet
+			return nil
+		})
+	}
+	if err != nil {
 		gcImages(ctx, s.store, inserted)
-		return world.Persona{}, mapUnknownImageError(prepared.CardSheet, err)
+		return world.Persona{}, mapUnknownImageError(card.CardSheet, err)
 	}
 	return prepared, nil
 }
@@ -237,30 +284,48 @@ func (s *Personas) Delete(ctx context.Context, worldKey ident.WorldKey, key iden
 	if _, err := s.requirePersonaInPlace(ctx, worldKey, key); err != nil {
 		return err
 	}
-	err := s.store.DeletePersona(ctx, key)
+	var err error
+	if worldKey == "" {
+		err = s.store.DeletePersona(ctx, key)
+	} else {
+		err = s.worlds.editContents(ctx, worldKey, func(c *world.Contents) error {
+			if _, ok := c.Personas[key]; !ok {
+				return personaNotFound(key)
+			}
+			delete(c.Personas, key)
+			return nil
+		})
+	}
 	if errors.Is(err, errtext.ErrNotFound) {
 		return personaNotFound(key)
 	}
 	if errors.Is(err, errtext.ErrInUse) {
-		names, nerr := s.gameNamesUsingPersona(ctx, key)
-		if nerr != nil {
-			return nerr
-		}
-		if len(names) > 0 {
-			return fmt.Errorf("%w: %s", errtext.ErrInUse, personaHasGamesMessage(names))
-		}
+		return personaInUse(ctx, s.store, key, err)
 	}
 	return err
 }
 
-func (s *Personas) gameNamesUsingPersona(ctx context.Context, key ident.PersonaKey) ([]string, error) {
-	ids, err := s.store.ListAllGameIDs(ctx)
+// personaInUse names the Games that keep a Persona from being deleted. Without such a Game it
+// gives err back.
+func personaInUse(ctx context.Context, store ports.Store, key ident.PersonaKey, err error) error {
+	names, nerr := gameNamesUsingPersona(ctx, store, key)
+	if nerr != nil {
+		return nerr
+	}
+	if len(names) > 0 {
+		return fmt.Errorf("%w: %s", errtext.ErrInUse, personaHasGamesMessage(names))
+	}
+	return err
+}
+
+func gameNamesUsingPersona(ctx context.Context, store ports.Store, key ident.PersonaKey) ([]string, error) {
+	ids, err := store.ListAllGameIDs(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var games []story.Game
 	for _, id := range ids {
-		g, err := s.store.Game(ctx, id)
+		g, err := store.Game(ctx, id)
 		if err != nil {
 			return nil, err
 		}

@@ -19,6 +19,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
@@ -198,8 +199,8 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 		CardSheet: world.CardSheet{Name: "Harbor Aria"},
 	})
 	store := openTestStore(t, sh)
-	chars := catalogue.NewCharacters(store)
-	personas := catalogue.NewPersonas(store)
+	chars := catalogue.NewCharacters(catalogue.NewWorlds(store))
+	personas := catalogue.NewPersonas(catalogue.NewWorlds(store))
 	images := catalogue.NewImages(store)
 
 	if err := chars.Delete(ctx, "harbor", "aria"); err != nil {
@@ -322,7 +323,7 @@ type faultPortraitStore struct {
 	ports.Store
 	putCalls        int
 	failPutOnCall   int
-	failSaveCharErr error
+	failWorldErr    error
 	failSavePersErr error
 	putErr          error
 }
@@ -335,18 +336,18 @@ func (f *faultPortraitStore) PutImage(ctx context.Context, img world.Image) erro
 	return f.Store.PutImage(ctx, img)
 }
 
-func (f *faultPortraitStore) SaveCharacter(ctx context.Context, ch world.Character) error {
-	if f.failSaveCharErr != nil {
-		return f.failSaveCharErr
+func (f *faultPortraitStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents) error) error {
+	if f.failWorldErr != nil {
+		return f.failWorldErr
 	}
-	return f.Store.SaveCharacter(ctx, ch)
+	return f.Store.UpdateWorld(ctx, key, edit)
 }
 
 func (f *faultPortraitStore) SavePersona(ctx context.Context, p world.Persona) error {
 	if f.failSavePersErr != nil {
 		return f.failSavePersErr
 	}
-	return f.Store.SavePersona(ctx, p)
+	return storetest.SavePersona(ctx, f.Store, p)
 }
 
 func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
@@ -362,7 +363,7 @@ func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
 	if err := base.PutImage(ctx, world.Image{Hash: sharedHash, MIMEType: world.ImagePNG, Data: pngShared}); err != nil {
 		t.Fatal(err)
 	}
-	if err := base.SaveCharacter(ctx, world.Character{
+	if err := storetest.SaveCharacter(ctx, base, world.Character{
 		WorldKey: "keep",
 		ID:       "bram",
 		CardSheet: world.CardSheet{
@@ -374,8 +375,8 @@ func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
 	}
 	wantHashes := []string{sharedHash}
 
-	fake := &faultPortraitStore{Store: base, failSaveCharErr: errors.New("save char failed")}
-	chars := catalogue.NewCharacters(fake)
+	fake := &faultPortraitStore{Store: base, failWorldErr: errors.New("save char failed")}
+	chars := catalogue.NewCharacters(catalogue.NewWorlds(fake))
 	if _, err := chars.Create(ctx, "keep", world.Character{
 		ID:        "new_char",
 		CardSheet: world.CardSheet{Name: "New Char"},
@@ -383,7 +384,7 @@ func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
 		Headshot: &catalogue.PortraitUpload{Data: pngShared},
 		Profile:  &catalogue.PortraitUpload{Data: pngProf},
 	}); err == nil {
-		t.Fatal("expected SaveCharacter error on Create")
+		t.Fatal("expected a failed write on Create")
 	}
 	if got, err := base.ListImageHashes(ctx); err != nil || !slices.Equal(got, wantHashes) {
 		t.Fatalf("ListImageHashes after failed char Create = (%v, %v), want %v", got, err, wantHashes)
@@ -394,35 +395,35 @@ func TestFailedCardSaveOrPartialUploadLeavesImageHashesUnchanged(t *testing.T) {
 	}, catalogue.PortraitUploads{
 		Headshot: &catalogue.PortraitUpload{Data: pngHead},
 	}); err == nil {
-		t.Fatal("expected SaveCharacter error on Update")
+		t.Fatal("expected a failed write on Update")
 	}
 	if got, err := base.ListImageHashes(ctx); err != nil || !slices.Equal(got, wantHashes) {
 		t.Fatalf("ListImageHashes after failed char Update = (%v, %v), want %v", got, err, wantHashes)
 	}
 
-	fake = &faultPortraitStore{Store: base, failSavePersErr: errors.New("save persona failed")}
-	personas := catalogue.NewPersonas(fake)
+	fake = &faultPortraitStore{Store: base, failWorldErr: errors.New("save persona failed"), failSavePersErr: errors.New("save persona failed")}
+	personas := catalogue.NewPersonas(catalogue.NewWorlds(fake))
 	if _, err := personas.Create(ctx, "keep", world.Persona{
 		Key:       "new_p",
 		CardSheet: world.CardSheet{Name: "New Persona"},
 	}, catalogue.PortraitUploads{
 		Headshot: &catalogue.PortraitUpload{Data: pngHead},
 	}); err == nil {
-		t.Fatal("expected SavePersona error on Create")
+		t.Fatal("expected a failed write on Create")
 	}
 	if _, err := personas.Update(ctx, "", "drifter", world.Persona{
 		CardSheet: world.CardSheet{Name: "Drifter Updated"},
 	}, catalogue.PortraitUploads{
 		Profile: &catalogue.PortraitUpload{Data: pngProf},
 	}); err == nil {
-		t.Fatal("expected SavePersona error on Update")
+		t.Fatal("expected a failed write on Update")
 	}
 	if got, err := base.ListImageHashes(ctx); err != nil || !slices.Equal(got, wantHashes) {
 		t.Fatalf("ListImageHashes after failed persona Create/Update = (%v, %v), want %v", got, err, wantHashes)
 	}
 
 	fake = &faultPortraitStore{Store: base, failPutOnCall: 2, putErr: errors.New("second put failed")}
-	chars = catalogue.NewCharacters(fake)
+	chars = catalogue.NewCharacters(catalogue.NewWorlds(fake))
 	if _, err := chars.Create(ctx, "keep", world.Character{
 		ID:        "partial_char",
 		CardSheet: world.CardSheet{Name: "Partial Char"},

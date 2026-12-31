@@ -83,12 +83,12 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 				return false, err
 			}
 			for _, ch := range charsCopy {
-				if err := s.checkImageRefsLocked(newImgHashes, cardRefs(ch.CardSheet)); err != nil {
+				if err := s.checkImageRefsLocked(newImgHashes, ch.UploadedImageRefs()); err != nil {
 					return false, err
 				}
 			}
 			for _, p := range persCopy {
-				if err := s.checkImageRefsLocked(newImgHashes, cardRefs(p.CardSheet)); err != nil {
+				if err := s.checkImageRefsLocked(newImgHashes, p.UploadedImageRefs()); err != nil {
 					return false, err
 				}
 			}
@@ -100,7 +100,7 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 			if err := s.checkPersonaFreeLocked(freePersonaCopy.Key); err != nil {
 				return false, err
 			}
-			if err := s.checkImageRefsLocked(newImgHashes, cardRefs(freePersonaCopy.CardSheet)); err != nil {
+			if err := s.checkImageRefsLocked(newImgHashes, freePersonaCopy.UploadedImageRefs()); err != nil {
 				return false, err
 			}
 		}

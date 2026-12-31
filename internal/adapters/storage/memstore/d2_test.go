@@ -189,10 +189,10 @@ func TestMemoryCapEnforcementAndSharedShipped(t *testing.T) {
 	storetest.AssertCommits(t, "PutImage under cap", commits, 1)
 
 	hugeText := string(bytes.Repeat([]byte("a"), 20*1024))
-	err = st.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+	err = st.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 		w.Description = hugeText
 		return nil
-	})
+	}))
 	storetest.WantErr(t, "UpdateWorld over cap", err, errtext.ErrStorageLimit)
 	storetest.AssertCommits(t, "UpdateWorld over cap", commits, 0)
 

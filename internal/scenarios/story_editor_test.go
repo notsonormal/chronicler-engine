@@ -17,6 +17,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 const storyScreen = "/screen?parts=worlds&worlds_selection=world:keep:"
@@ -240,10 +241,10 @@ func TestDeletingAnObjectiveClosesTheGap(t *testing.T) {
 	dinner.DoneWhen, dinner.DoneBy = "", "the_bell"
 	a := appWithStory(t, []world.Objective{written("mall", "The mall"), written("park", "The park", "mall"), dinner},
 		storyEvent("the_song", "The song", "park"), storyEvent("the_bell", "The bell", "mall"))
-	if err := a.Store.UpdateWorld(context.Background(), "keep", func(w *world.World) error {
+	if err := a.Store.UpdateWorld(context.Background(), "keep", storetest.OnWorld(func(w *world.World) error {
 		w.Scenarios[0].Objectives = []ident.ObjectiveKey{"park"}
 		return nil
-	}); err != nil {
+	})); err != nil {
 		t.Fatal(err)
 	}
 

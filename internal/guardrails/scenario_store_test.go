@@ -14,12 +14,10 @@ func TestScenarioStoreAllowsWritesAndNonScenarioFiles(t *testing.T) {
 func TestGood() {
 	a.Store.Update(nil, 0, nil)
 	a.Store.RecordCall(nil, msg)
-	a.Store.SaveCharacter(nil, c)
 	a.Store.SavePersona(nil, p)
 	a.Store.SavePreset(nil, pr)
 	a.Store.SaveSettings(nil, s)
 	a.Store.UpdateWorld(nil, "w", nil)
-	a.Store.DeleteCharacter(nil, "w", "c")
 	a.Store.DeletePreset(nil, "p")
 	a.Store.DeleteGame(nil, 1)
 	a.Store.CreateGame(nil, g)

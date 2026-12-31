@@ -142,13 +142,15 @@ func testOnCommitCounts(t *testing.T, design storetest.Design) {
 			{"ResetGame", func() (err error) { gid, err = env.Store.ResetGame(ctx, gid, "g-tx-2"); return err }},
 			{"SetModeDefault", func() error { return env.Store.SetModeDefault(ctx, world.ModeNovel, "sys-default") }},
 			{"UpdateWorld of a shipped World", func() error { return env.Store.UpdateWorld(ctx, "alpha", dropTriggers) }},
-			{"UpdateWorld of a stored World", func() error { return env.Store.UpdateWorld(ctx, "alpha", dropTriggers) }},
-			{"DeleteCharacter", func() error { return env.Store.DeleteCharacter(ctx, "alpha", "bram") }},
-			{"DeletePersona", func() error { return env.Store.DeletePersona(ctx, "traveler-free") }},
+			{"UpdateWorld of a stored World", func() error { return env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(renameWorld)) }},
+			{"DeleteCharacter", func() error { return storetest.DeleteCharacter(ctx, env.Store, "alpha", "bram") }},
+			{"DeletePersona", func() error { return storetest.DeletePersona(ctx, env.Store, "traveler-free") }},
 		} {
 			storetest.WantOK(t, w.name, w.write())
 			storetest.AssertCommits(t, w.name, env.Commits, 1)
 		}
+		storetest.WantOK(t, "UpdateWorld without a change", env.Store.UpdateWorld(ctx, "alpha", noEdit))
+		storetest.AssertCommits(t, "UpdateWorld without a change", env.Commits, 0)
 
 		_, err = env.Store.GameRecords(ctx, gid)
 		storetest.WantOK(t, "GameRecords", err)
@@ -356,7 +358,7 @@ func testOnStoryCommitContract(t *testing.T, design storetest.Design) {
 		p, err := env.Store.Persona(ctx, "hero-alpha")
 		storetest.WantOK(t, "Persona", err)
 		p.Name = "Heroine"
-		storetest.WantOK(t, "SavePersona", env.Store.SavePersona(ctx, p))
+		storetest.WantOK(t, "SavePersona", storetest.SavePersona(ctx, env.Store, p))
 		assertBoth("SavePersona", 1, 1)
 
 		sentinel := errors.New("rollback")
@@ -441,7 +443,13 @@ func testRollbackAndMissingGame(t *testing.T, design storetest.Design) {
 	})
 }
 
-func dropTriggers(w *world.World) error {
+func dropTriggers(c *world.Contents) error {
+	w := &c.World
 	w.Triggers = nil
+	return nil
+}
+
+func renameWorld(w *world.World) error {
+	w.Name = "Renamed"
 	return nil
 }

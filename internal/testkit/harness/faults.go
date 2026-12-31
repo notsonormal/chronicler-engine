@@ -238,7 +238,7 @@ func (s faultyStore) CreateWorld(ctx context.Context, w world.WorldMeta) error {
 	return errOrFault(ctx, s.f, fault{name: "CreateWorld"}, func() error { return s.Store.CreateWorld(ctx, w) })
 }
 
-func (s faultyStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.World) error) error {
+func (s faultyStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents) error) error {
 	return errOrFault(ctx, s.f, fault{name: "UpdateWorld"}, func() error { return s.Store.UpdateWorld(ctx, key, edit) })
 }
 
@@ -264,14 +264,6 @@ func (s faultyStore) Characters(ctx context.Context, worldKey ident.WorldKey) ([
 
 func (s faultyStore) Character(ctx context.Context, worldKey ident.WorldKey, id ident.CharacterID) (world.Character, error) {
 	return orFault(ctx, s.f, fault{name: "Character", record: failure.RecordCharacter}, func() (world.Character, error) { return s.Store.Character(ctx, worldKey, id) })
-}
-
-func (s faultyStore) SaveCharacter(ctx context.Context, c world.Character) error {
-	return errOrFault(ctx, s.f, fault{name: "SaveCharacter"}, func() error { return s.Store.SaveCharacter(ctx, c) })
-}
-
-func (s faultyStore) DeleteCharacter(ctx context.Context, worldKey ident.WorldKey, id ident.CharacterID) error {
-	return errOrFault(ctx, s.f, fault{name: "DeleteCharacter"}, func() error { return s.Store.DeleteCharacter(ctx, worldKey, id) })
 }
 
 func (s faultyStore) Personas(ctx context.Context) ([]world.Persona, error) {

@@ -13,6 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func msgForm(id any) url.Values {
@@ -300,12 +301,12 @@ func TestNarrationInputAndOpeningRetryShowNoImage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := a.Store.UpdateWorld(ctx, game.WorldKey, func(w *world.World) error {
+		if err := a.Store.UpdateWorld(ctx, game.WorldKey, storetest.OnWorld(func(w *world.World) error {
 			added := w.Scenarios[0]
 			added.ID = "added_later"
 			w.Scenarios = append(w.Scenarios, added)
 			return nil
-		}); err != nil {
+		})); err != nil {
 			t.Fatal(err)
 		}
 		if opening := entries(storyLogHTML(a))[0]; strings.Contains(opening, "<img") {

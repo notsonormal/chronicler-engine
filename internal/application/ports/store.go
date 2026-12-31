@@ -131,22 +131,28 @@ type Store interface {
 	World(ctx context.Context, key ident.WorldKey) (world.World, error)
 	// Returns ErrKeyReserved if tombstoned, or ErrDuplicateName if already visible.
 	CreateWorld(ctx context.Context, w world.WorldMeta) error
-	// UpdateWorld runs edit on the World, without its Characters, and saves the result, in one
-	// atomic transaction. The first edit of a shipped World stores a user copy of the whole World.
-	// An error of edit comes back unchanged and leaves the World as it was. edit must not call the
-	// Store and must not change the key. A deleted shipped World fails with ErrKeyReserved. An edit
-	// that removes a map Room where an existing Game of the World stands fails with ErrInUse.
-	UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.World) error) error
+	// UpdateWorld runs edit on the World with its Characters and World Personas, and saves what the
+	// edit changed, in one atomic transaction. It is the only write of a Character and of a World
+	// Persona. The first change of a shipped World or card stores a user copy of that one record,
+	// which for a World is the whole World without its cards. An error of edit comes back unchanged
+	// and leaves everything as it was. edit must not call the Store and must not change the World key.
+	// Deleting a shipped card reserves its key.
+	//
+	// It fails, and writes nothing, with ErrKeyReserved for a deleted shipped World and for a card
+	// with the key of a deleted shipped one, with ErrDuplicateName for a new Persona key that is not
+	// free, with ErrInUse for an edit that removes a Persona that a Game uses or a map Room where a
+	// Game of the World stands, and with ErrUnknownImage for an edit that adds a reference to an
+	// uploaded image that is not there.
+	UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents) error) error
 	ImportWorld(ctx context.Context, imp WorldImport) error
 	DeleteWorld(ctx context.Context, key ident.WorldKey) error
 
 	Characters(ctx context.Context, worldKey ident.WorldKey) ([]world.Character, error)
 	Character(ctx context.Context, worldKey ident.WorldKey, id ident.CharacterID) (world.Character, error)
-	SaveCharacter(ctx context.Context, c world.Character) error
-	DeleteCharacter(ctx context.Context, worldKey ident.WorldKey, id ident.CharacterID) error
 
 	Personas(ctx context.Context) ([]world.Persona, error)
 	Persona(ctx context.Context, key ident.PersonaKey) (world.Persona, error)
+	// SavePersona and DeletePersona write free Personas only: a World Persona is part of UpdateWorld.
 	SavePersona(ctx context.Context, p world.Persona) error
 	DeletePersona(ctx context.Context, key ident.PersonaKey) error
 

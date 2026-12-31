@@ -173,7 +173,7 @@ VALUES(?, 'character', 'a', 'role', '', '', 0, '', '', '2026-01-01T00:00:00.0000
 			t.Fatalf("empty World has nil collection: %#v", w)
 		}
 
-		storetest.WantOK(t, "SaveCharacter empty", st.SaveCharacter(ctx, world.Character{WorldKey: "empty", ID: "c1"}))
+		storetest.WantOK(t, "SaveCharacter empty", storetest.SaveCharacter(ctx, st, world.Character{WorldKey: "empty", ID: "c1"}))
 		ch, err := st.Character(ctx, "empty", "c1")
 		storetest.WantOK(t, "Character empty", err)
 		if ch.Inventory == nil || ch.Relationships == nil {
@@ -398,7 +398,7 @@ func TestMigration12AddsSwipeStartPremiseAndPersistsWorldAndSwipe(t *testing.T) 
 		}},
 	}
 	storetest.WantOK(t, "CreateWorld", st.CreateWorld(ctx, wMeta))
-	storetest.WantOK(t, "SavePersona", st.SavePersona(ctx, world.Persona{Key: "p_prem", WorldKey: "prem_world", CardSheet: world.CardSheet{Name: "Julian"}}))
+	storetest.WantOK(t, "SavePersona", storetest.SavePersona(ctx, st, world.Persona{Key: "p_prem", WorldKey: "prem_world", CardSheet: world.CardSheet{Name: "Julian"}}))
 
 	gid, err := st.CreateGame(ctx, story.NewGame{
 		WorldKey: "prem_world", PersonaKey: "p_prem", Name: "g-prem", DisplayName: "Prem", Settings: storetest.SampleGameSettings(),

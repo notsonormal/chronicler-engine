@@ -27,16 +27,16 @@ func TestWorldEditBetweenJobsIsSeenBySecondJob(t *testing.T) {
 	alec, err := rig.store.Character(ctx, "alpha", "alec")
 	storetest.WantOK(t, "Character", err)
 	alec.Description = updatedCharDesc
-	storetest.WantOK(t, "SaveCharacter", rig.store.SaveCharacter(ctx, alec))
+	storetest.WantOK(t, "SaveCharacter", storetest.SaveCharacter(ctx, rig.store, alec))
 
-	storetest.WantOK(t, "UpdateWorld", rig.store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+	storetest.WantOK(t, "UpdateWorld", rig.store.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 		w.Triggers = []world.Trigger{{
 			Key:       "post_edit_event",
 			Repeat:    false,
 			Narration: &world.TriggerNarration{Name: "PostEdit", Direction: "A violet flare rises over the harbor."},
 		}}
 		return nil
-	}))
+	})))
 
 	rig.model.Queue("narration",
 		mock.Reply{Text: "Second scene."},

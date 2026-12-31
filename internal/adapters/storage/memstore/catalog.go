@@ -116,41 +116,135 @@ func (s *memStore) CreateWorld(_ context.Context, meta world.WorldMeta) error {
 	})
 }
 
-func (s *memStore) UpdateWorld(_ context.Context, key ident.WorldKey, edit func(*world.World) error) error {
-	return s.writeStory(func() (bool, error) {
+func (s *memStore) UpdateWorld(_ context.Context, key ident.WorldKey, edit func(*world.Contents) error) error {
+	return s.commit(func() (bool, bool, error) {
 		if s.tombstones[tombKey{"world", "", string(key)}] {
-			return false, fmt.Errorf("%w: world %q", errtext.ErrKeyReserved, key)
+			return false, false, fmt.Errorf("%w: world %q", errtext.ErrKeyReserved, key)
 		}
 		w, err := s.worldLocked(key)
 		if err != nil {
-			return false, err
+			return false, false, err
 		}
-		beforeMap := w.Map.Clone()
-		images := world.UploadedImageRefs(w)
-		if err := edit(&w); err != nil {
-			return false, err
+		personas := visible(s.shippedPersonas, s.personas, func(k ident.PersonaKey) bool { return s.tombstones[tombKey{"persona", "", string(k)}] })
+		before := world.NewContents(w, s.charactersLocked(key), personas)
+		after := before.Clone()
+		if err := edit(&after); err != nil {
+			return false, false, err
 		}
-		if w.Key != key {
-			return false, bad("an edit cannot change the world key")
+		if after.World.Key != key {
+			return false, false, bad("an edit cannot change the world key")
 		}
-		if len(story.RemovedMapRooms(beforeMap, w.Map)) > 0 {
-			if err := story.CheckWorldMapEdit(beforeMap, w.Map, s.games.ActiveGameRoomsForWorld(key)); err != nil {
-				return false, err
+		if len(story.RemovedMapRooms(before.World.Map, after.World.Map)) > 0 {
+			if err := story.CheckWorldMapEdit(before.World.Map, after.World.Map, s.games.ActiveGameRoomsForWorld(key)); err != nil {
+				return false, false, err
 			}
 		}
-		w.Characters = nil
-		add := w.Bytes()
-		if stored, ok := s.worlds[key]; ok {
-			add -= stored.Bytes()
+		change := before.ChangeTo(after)
+		if change.Empty() {
+			return false, false, nil
 		}
-		if err := s.checkLimitLocked(add); err != nil {
-			return false, err
+		if err := s.checkContentsChangeLocked(before, after, change); err != nil {
+			return false, false, err
 		}
-		s.worlds[key] = w.Clone()
-		s.worldsBytes += add
-		s.gcImagesLocked(images)
-		return true, nil
+		if err := s.putContentsChangeLocked(key, after.World, change); err != nil {
+			return false, false, err
+		}
+		s.gcImagesLocked(world.MissingRefs(after.UploadedImageRefs(), before.UploadedImageRefs()))
+		return true, change.ShownInStoryLog, nil
 	})
+}
+
+// checkContentsChangeLocked checks what needs other records than the World and its cards.
+func (s *memStore) checkContentsChangeLocked(before, after world.Contents, change world.ContentsChange) error {
+	key := before.World.Key
+	for _, ch := range change.SavedCharacters {
+		if ch.ID == "" {
+			return bad("character needs an id")
+		}
+		if s.tombstones[tombKey{"character", string(key), string(ch.ID)}] {
+			return fmt.Errorf("%w: character %q in world %q", errtext.ErrKeyReserved, ch.ID, key)
+		}
+	}
+	for _, p := range change.SavedPersonas {
+		if p.Key == "" {
+			return bad("persona key is empty")
+		}
+		if s.tombstones[tombKey{"persona", "", string(p.Key)}] {
+			return fmt.Errorf("%w: persona %q", errtext.ErrKeyReserved, p.Key)
+		}
+		if old, err := s.personaLocked(p.Key); err == nil && old.WorldKey != key {
+			return fmt.Errorf("%w: A Persona with key '%s' already exists", errtext.ErrDuplicateName, p.Key)
+		}
+	}
+	for _, pk := range change.DeletedPersonas {
+		if s.games.UsesPersona(pk) {
+			return fmt.Errorf("%w: persona %q has games", errtext.ErrInUse, pk)
+		}
+	}
+	return s.checkImageRefsLocked(nil, world.MissingRefs(before.UploadedImageRefs(), after.UploadedImageRefs()))
+}
+
+// putContentsChangeLocked writes the whole change, or nothing when it passes the storage limit.
+func (s *memStore) putContentsChangeLocked(key ident.WorldKey, w world.World, change world.ContentsChange) error {
+	var worldAdd, charsAdd, personasAdd int64
+	if change.World {
+		worldAdd = w.Bytes()
+		if stored, ok := s.worlds[key]; ok {
+			worldAdd -= stored.Bytes()
+		}
+	}
+	for _, ch := range change.SavedCharacters {
+		charsAdd += charBytes(ch)
+		if old, ok := s.chars[charKey{key, ch.ID}]; ok {
+			charsAdd -= charBytes(old)
+		}
+	}
+	for _, id := range change.DeletedCharacters {
+		if old, ok := s.chars[charKey{key, id}]; ok {
+			charsAdd -= charBytes(old)
+		}
+	}
+	for _, p := range change.SavedPersonas {
+		personasAdd += personaBytes(p)
+		if old, ok := s.personas[p.Key]; ok {
+			personasAdd -= personaBytes(old)
+		}
+	}
+	for _, pk := range change.DeletedPersonas {
+		if old, ok := s.personas[pk]; ok {
+			personasAdd -= personaBytes(old)
+		}
+	}
+	if err := s.checkLimitLocked(worldAdd + charsAdd + personasAdd); err != nil {
+		return err
+	}
+	if change.World {
+		stored := w.Clone()
+		stored.Characters = nil
+		s.worlds[key] = stored
+	}
+	for _, ch := range change.SavedCharacters {
+		s.chars[charKey{key, ch.ID}] = ch
+	}
+	for _, id := range change.DeletedCharacters {
+		delete(s.chars, charKey{key, id})
+		if _, shipped := s.shippedChars[key][id]; shipped {
+			s.tombstones[tombKey{"character", string(key), string(id)}] = true
+		}
+	}
+	for _, p := range change.SavedPersonas {
+		s.personas[p.Key] = p
+	}
+	for _, pk := range change.DeletedPersonas {
+		delete(s.personas, pk)
+		if _, shipped := s.shippedPersonas[pk]; shipped {
+			s.tombstones[tombKey{"persona", "", string(pk)}] = true
+		}
+	}
+	s.worldsBytes += worldAdd
+	s.charsBytes += charsAdd
+	s.personasBytes += personasAdd
+	return nil
 }
 
 func (s *memStore) ImportWorld(_ context.Context, imp ports.WorldImport) error {
@@ -194,12 +288,12 @@ func (s *memStore) ImportWorld(_ context.Context, imp ports.WorldImport) error {
 			return false, err
 		}
 		for _, ch := range charsCopy {
-			if err := s.checkImageRefsLocked(newImgHashes, cardRefs(ch.CardSheet)); err != nil {
+			if err := s.checkImageRefsLocked(newImgHashes, ch.UploadedImageRefs()); err != nil {
 				return false, err
 			}
 		}
 		for _, p := range persCopy {
-			if err := s.checkImageRefsLocked(newImgHashes, cardRefs(p.CardSheet)); err != nil {
+			if err := s.checkImageRefsLocked(newImgHashes, p.UploadedImageRefs()); err != nil {
 				return false, err
 			}
 		}
@@ -248,14 +342,14 @@ func (s *memStore) DeleteWorld(_ context.Context, key ident.WorldKey) error {
 		}
 		for ck, ch := range s.chars {
 			if ck.world == key {
-				refs = append(refs, cardRefs(ch.CardSheet)...)
+				refs = append(refs, ch.UploadedImageRefs()...)
 				s.charsBytes -= charBytes(ch)
 				delete(s.chars, ck)
 			}
 		}
 		for pk, p := range s.personas {
 			if p.WorldKey == key {
-				refs = append(refs, cardRefs(p.CardSheet)...)
+				refs = append(refs, p.UploadedImageRefs()...)
 				s.personasBytes -= personaBytes(p)
 				delete(s.personas, pk)
 			}
@@ -318,61 +412,6 @@ func (s *memStore) Character(_ context.Context, wk ident.WorldKey, id ident.Char
 	return world.Character{}, &ports.ReadError{Record: failure.RecordCharacter, Err: errtext.ErrNotFound}
 }
 
-func (s *memStore) SaveCharacter(_ context.Context, ch world.Character) error {
-	if ch.WorldKey == "" || ch.ID == "" {
-		return bad("character needs a world key and an id")
-	}
-	cp := ch.Clone()
-	return s.write(func() (bool, error) {
-		if err := s.requireWorldLocked(cp.WorldKey); err != nil {
-			return false, err
-		}
-		if s.tombstones[tombKey{"character", string(cp.WorldKey), string(cp.ID)}] {
-			return false, fmt.Errorf("%w: character %q in world %q", errtext.ErrKeyReserved, cp.ID, cp.WorldKey)
-		}
-		if err := s.checkImagesLocked(cp.CardSheet); err != nil {
-			return false, err
-		}
-		ck := charKey{cp.WorldKey, cp.ID}
-		old, had := s.chars[ck]
-		var oldBytes int64
-		if had {
-			oldBytes = charBytes(old)
-		}
-		newBytes := charBytes(cp)
-		if err := s.checkLimitLocked(newBytes - oldBytes); err != nil {
-			return false, err
-		}
-		s.chars[ck] = cp
-		s.charsBytes += newBytes - oldBytes
-		if had {
-			s.gcImagesLocked(cardRefs(old.CardSheet))
-		}
-		return true, nil
-	})
-}
-
-func (s *memStore) DeleteCharacter(_ context.Context, wk ident.WorldKey, id ident.CharacterID) error {
-	return s.write(func() (bool, error) {
-		ck := charKey{wk, id}
-		old, had := s.chars[ck]
-		_, shipped := s.shippedChars[wk][id]
-		visible := had || (shipped && !s.tombstones[tombKey{"character", string(wk), string(id)}])
-		if !visible {
-			return false, fmt.Errorf("%w: character %q in world %q", errtext.ErrNotFound, id, wk)
-		}
-		delete(s.chars, ck)
-		if shipped {
-			s.tombstones[tombKey{"character", string(wk), string(id)}] = true
-		}
-		if had {
-			s.charsBytes -= charBytes(old)
-			s.gcImagesLocked(cardRefs(old.CardSheet))
-		}
-		return true, nil
-	})
-}
-
 func (s *memStore) personaLocked(key ident.PersonaKey) (world.Persona, error) {
 	if p, ok := s.personas[key]; ok {
 		return p.Clone(), nil
@@ -399,22 +438,27 @@ func (s *memStore) SavePersona(_ context.Context, p world.Persona) error {
 	if p.Key == "" {
 		return bad("persona key is empty")
 	}
+	if !p.IsFree() {
+		return bad("a World Persona is written with its World")
+	}
 	cp := p.Clone()
 	return s.writeStory(func() (bool, error) {
-		if cp.WorldKey != "" {
-			if err := s.requireWorldLocked(cp.WorldKey); err != nil {
-				return false, err
-			}
-		}
 		if s.tombstones[tombKey{"persona", "", string(cp.Key)}] {
 			return false, fmt.Errorf("%w: persona %q", errtext.ErrKeyReserved, cp.Key)
 		}
-		if err := s.checkImagesLocked(cp.CardSheet); err != nil {
+		var had []string
+		if visible, err := s.personaLocked(cp.Key); err == nil {
+			if !visible.IsFree() {
+				return false, fmt.Errorf("%w: A Persona with key '%s' already exists", errtext.ErrDuplicateName, cp.Key)
+			}
+			had = visible.UploadedImageRefs()
+		}
+		if err := s.checkImageRefsLocked(nil, world.MissingRefs(had, cp.UploadedImageRefs())); err != nil {
 			return false, err
 		}
-		old, had := s.personas[cp.Key]
+		old, stored := s.personas[cp.Key]
 		var oldBytes int64
-		if had {
+		if stored {
 			oldBytes = personaBytes(old)
 		}
 		newBytes := personaBytes(cp)
@@ -423,8 +467,8 @@ func (s *memStore) SavePersona(_ context.Context, p world.Persona) error {
 		}
 		s.personas[cp.Key] = cp
 		s.personasBytes += newBytes - oldBytes
-		if had {
-			s.gcImagesLocked(cardRefs(old.CardSheet))
+		if stored {
+			s.gcImagesLocked(old.UploadedImageRefs())
 		}
 		return true, nil
 	})
@@ -432,6 +476,9 @@ func (s *memStore) SavePersona(_ context.Context, p world.Persona) error {
 
 func (s *memStore) DeletePersona(_ context.Context, key ident.PersonaKey) error {
 	return s.write(func() (bool, error) {
+		if p, err := s.personaLocked(key); err == nil && !p.IsFree() {
+			return false, bad("a World Persona is deleted with an edit of its World")
+		}
 		if s.games.UsesPersona(key) {
 			return false, fmt.Errorf("%w: persona %q has games", errtext.ErrInUse, key)
 		}
@@ -447,7 +494,7 @@ func (s *memStore) DeletePersona(_ context.Context, key ident.PersonaKey) error 
 		}
 		if had {
 			s.personasBytes -= personaBytes(old)
-			s.gcImagesLocked(cardRefs(old.CardSheet))
+			s.gcImagesLocked(old.UploadedImageRefs())
 		}
 		return true, nil
 	})
@@ -685,25 +732,6 @@ func (s *memStore) SetModeDefault(_ context.Context, mode world.NarratorMode, pr
 		s.settingsBytes = newBytes
 		return true, nil
 	})
-}
-
-func cardRefs(cs world.CardSheet) []string {
-	var out []string
-	for _, r := range []string{cs.ProfileImage, cs.HeadshotImage} {
-		if strings.HasPrefix(r, world.UploadedImagePrefix) {
-			out = append(out, r)
-		}
-	}
-	return out
-}
-
-func (s *memStore) checkImagesLocked(cs world.CardSheet) error {
-	for _, ref := range cardRefs(cs) {
-		if _, ok := s.images[strings.TrimPrefix(ref, world.UploadedImagePrefix)]; !ok {
-			return fmt.Errorf("%w: %s", ports.ErrUnknownImage, ref)
-		}
-	}
-	return nil
 }
 
 func (s *memStore) gcImagesLocked(refs []string) {

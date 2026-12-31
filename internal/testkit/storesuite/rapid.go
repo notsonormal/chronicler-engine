@@ -155,8 +155,8 @@ func (d *diffRunner) step(idx int) {
 			}
 			return nil
 		}
-		errS = d.sq.UpdateWorld(d.ctx, wk, edit)
-		errM = d.mem.UpdateWorld(d.ctx, wk, edit)
+		errS = d.sq.UpdateWorld(d.ctx, wk, storetest.OnWorld(edit))
+		errM = d.mem.UpdateWorld(d.ctx, wk, storetest.OnWorld(edit))
 	case 1:
 		wk := d.pickWorld(idx)
 		errS = d.sq.DeleteWorld(d.ctx, wk)
@@ -164,8 +164,8 @@ func (d *diffRunner) step(idx int) {
 	case 2:
 		wk := d.pickWorld(idx)
 		c := world.Character{WorldKey: wk, ID: "aria", CardSheet: world.CardSheet{Name: fmt.Sprintf("Aria-%d", d.nextSeq())}}
-		errS = d.sq.SaveCharacter(d.ctx, c)
-		errM = d.mem.SaveCharacter(d.ctx, c)
+		errS = storetest.SaveCharacter(d.ctx, d.sq, c)
+		errM = storetest.SaveCharacter(d.ctx, d.mem, c)
 	case 3:
 		pk := d.pickPersona(idx)
 		p := world.Persona{Key: pk, CardSheet: world.CardSheet{Name: fmt.Sprintf("P-%d", d.nextSeq())}}

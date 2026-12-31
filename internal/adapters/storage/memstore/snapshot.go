@@ -310,9 +310,6 @@ func (s *memStore) restoreCatalog(snap Snapshot) error {
 		if s.tombstones[tombKey{"world", "", string(w.Key)}] {
 			return bad("snapshot world %q is tombstoned", w.Key)
 		}
-		if err := s.checkImageRefsLocked(nil, world.UploadedImageRefs(w)); err != nil {
-			return err
-		}
 		cp := w.Clone()
 		cp.Characters = nil
 		s.worlds[cp.Key] = cp
@@ -333,9 +330,6 @@ func (s *memStore) restoreCatalog(snap Snapshot) error {
 		if s.tombstones[tombKey{"character", string(ch.WorldKey), string(ch.ID)}] {
 			return bad("snapshot character %q in world %q is tombstoned", ch.ID, ch.WorldKey)
 		}
-		if err := s.checkImagesLocked(ch.CardSheet); err != nil {
-			return err
-		}
 		cp := ch.Clone()
 		s.chars[ck] = cp
 		s.charsBytes += charBytes(cp)
@@ -355,9 +349,6 @@ func (s *memStore) restoreCatalog(snap Snapshot) error {
 		}
 		if s.tombstones[tombKey{"persona", "", string(p.Key)}] {
 			return bad("snapshot persona %q is tombstoned", p.Key)
-		}
-		if err := s.checkImagesLocked(p.CardSheet); err != nil {
-			return err
 		}
 		cp := p.Clone()
 		s.personas[cp.Key] = cp

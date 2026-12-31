@@ -15,6 +15,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func twoCharactersSeed(s *ports.Shipped) {
@@ -363,7 +364,7 @@ func TestResettingFieldFollowsWorldAndCoversStoryChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	ann.Scenario = "Author updated Ann scenario."
-	if err := a.Store.SaveCharacter(t.Context(), ann); err != nil {
+	if err := storetest.SaveCharacter(t.Context(), a.Store, ann); err != nil {
 		t.Fatal(err)
 	}
 	cardAfterWorld := a.Get("/fragment/game/characters/ann").Body.String()
@@ -472,7 +473,7 @@ func TestConcurrentEditConflictRerendersCurrentTextBesideDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 	ann.Scenario = "Author updated scenario."
-	if err := a.Store.SaveCharacter(t.Context(), ann); err != nil {
+	if err := storetest.SaveCharacter(t.Context(), a.Store, ann); err != nil {
 		t.Fatal(err)
 	}
 
@@ -531,7 +532,7 @@ func TestWorldChangedAndSkippedStoryChangeNoticesShowOnCard(t *testing.T) {
 		t.Fatal(err)
 	}
 	ann.Scenario = "World Ann changed later."
-	if err := a.Store.SaveCharacter(t.Context(), ann); err != nil {
+	if err := storetest.SaveCharacter(t.Context(), a.Store, ann); err != nil {
 		t.Fatal(err)
 	}
 
@@ -640,7 +641,7 @@ func TestGameCharacterRoutesFollowHeaderAndRejectGoneGameAndDeletedCharacter(t *
 		}
 	}
 
-	if err := a.Store.DeleteCharacter(t.Context(), "tower", ident.CharacterID("bob")); err != nil {
+	if err := storetest.DeleteCharacter(t.Context(), a.Store, "tower", ident.CharacterID("bob")); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range []string{"/fragment/game/characters/bob", "/fragment/game/characters/bob/view"} {

@@ -126,20 +126,6 @@ func (c *catalogStore) notTombed(ctx context.Context, q queryer, key ident.World
 	return nil
 }
 
-func (c *catalogStore) requireWorld(ctx context.Context, q queryer, key ident.WorldKey) error {
-	if err := c.notTombed(ctx, q, key); err != nil {
-		return err
-	}
-	vis, err := c.worldVisible(ctx, q, key)
-	if err != nil {
-		return err
-	}
-	if !vis {
-		return fmt.Errorf("%w: world %q", errtext.ErrNotFound, key)
-	}
-	return nil
-}
-
 func (c *catalogStore) Worlds(ctx context.Context) ([]world.World, error) {
 	out, err := view(ctx, c.db, func(q queryer) ([]world.World, error) {
 		tomb, err := tombSet(ctx, q, "world", "")
@@ -231,37 +217,89 @@ func (c *catalogStore) CreateWorld(ctx context.Context, meta world.WorldMeta) er
 	})
 }
 
-func (c *catalogStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.World) error) error {
-	return c.db.writeStory(ctx, func(q queryer) error {
+func (c *catalogStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents) error) error {
+	return c.db.writeShown(ctx, func(q queryer) (bool, error) {
 		if err := c.notTombed(ctx, q, key); err != nil {
-			return err
+			return false, err
 		}
-		w, err := c.worldQ(ctx, q, key)
+		before, err := c.contentsQ(ctx, q, key)
 		if err != nil {
-			return err
+			return false, err
 		}
-		beforeMap := w.Map.Clone()
-		images := world.UploadedImageRefs(w)
-		if err := edit(&w); err != nil {
-			return err
+		after := before.Clone()
+		if err := edit(&after); err != nil {
+			return false, err
 		}
-		if w.Key != key {
-			return bad("an edit cannot change the world key")
+		if after.World.Key != key {
+			return false, bad("an edit cannot change the world key")
 		}
-		if len(story.RemovedMapRooms(beforeMap, w.Map)) > 0 {
+		if len(story.RemovedMapRooms(before.World.Map, after.World.Map)) > 0 {
 			games, err := activeGameRoomsForWorld(ctx, q, key)
 			if err != nil {
-				return err
+				return false, err
 			}
-			if err := story.CheckWorldMapEdit(beforeMap, w.Map, games); err != nil {
-				return err
+			if err := story.CheckWorldMapEdit(before.World.Map, after.World.Map, games); err != nil {
+				return false, err
 			}
 		}
+		change := before.ChangeTo(after)
+		if change.Empty() {
+			return false, nil
+		}
+		added := world.MissingRefs(before.UploadedImageRefs(), after.UploadedImageRefs())
+		if err := checkImageRefs(ctx, q, added); err != nil {
+			return false, err
+		}
+		if err := c.putContentsChange(ctx, q, after.World, change); err != nil {
+			return false, err
+		}
+		return change.ShownInStoryLog, gcImages(ctx, q, world.MissingRefs(after.UploadedImageRefs(), before.UploadedImageRefs()))
+	})
+}
+
+func (c *catalogStore) contentsQ(ctx context.Context, q queryer, key ident.WorldKey) (world.Contents, error) {
+	w, err := c.worldQ(ctx, q, key)
+	if err != nil {
+		return world.Contents{}, err
+	}
+	characters, err := c.charactersQ(ctx, q, key)
+	if err != nil {
+		return world.Contents{}, wrapRead(failure.RecordCharacter, err)
+	}
+	personas, err := c.personasQ(ctx, q)
+	if err != nil {
+		return world.Contents{}, wrapRead(failure.RecordPersona, err)
+	}
+	return world.NewContents(w, characters, personas), nil
+}
+
+func (c *catalogStore) putContentsChange(ctx context.Context, q queryer, w world.World, change world.ContentsChange) error {
+	if change.World {
 		if err := putWorld(ctx, q, w); err != nil {
 			return err
 		}
-		return gcImages(ctx, q, images)
-	})
+	}
+	for _, ch := range change.SavedCharacters {
+		if err := putCharacter(ctx, q, ch); err != nil {
+			return err
+		}
+	}
+	for _, id := range change.DeletedCharacters {
+		if err := c.removeCharacter(ctx, q, w.Key, id); err != nil {
+			return err
+		}
+	}
+	for _, p := range change.SavedPersonas {
+		if err := c.putWorldPersona(ctx, q, p); err != nil {
+			return err
+		}
+	}
+	for _, key := range change.DeletedPersonas {
+		if err := c.removePersona(ctx, q, key); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func activeGameRoomsForWorld(ctx context.Context, q queryer, key ident.WorldKey) ([]story.ActiveGameRoom, error) {

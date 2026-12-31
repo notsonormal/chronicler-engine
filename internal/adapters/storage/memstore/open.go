@@ -211,31 +211,39 @@ func (s *memStore) notify(changed, storyChanged bool) {
 }
 
 func (s *memStore) write(fn func() (bool, error)) error {
-	s.mu.Lock()
-	changed, err := fn()
-	if err == nil && changed {
-		s.dataVer++
-	}
-	s.mu.Unlock()
-	if err != nil {
-		return err
-	}
-	s.notify(changed, false)
-	return nil
+	return s.commit(func() (bool, bool, error) {
+		changed, err := fn()
+		return changed, false, err
+	})
 }
 
 func (s *memStore) writeStory(fn func() (bool, error)) error {
-	s.mu.Lock()
-	changed, err := fn()
-	if err == nil && changed {
-		s.dataVer++
-	}
-	s.mu.Unlock()
+	return s.commit(func() (bool, bool, error) {
+		changed, err := fn()
+		return changed, changed, err
+	})
+}
+
+// commit runs fn under the write lock and calls the commit callbacks outside it. fn says whether it
+// changed anything, and whether the story log can show the change.
+func (s *memStore) commit(fn func() (changed, story bool, err error)) error {
+	changed, story, err := s.locked(fn)
 	if err != nil {
 		return err
 	}
-	s.notify(changed, changed)
+	s.notify(changed, story)
 	return nil
+}
+
+// locked unlocks in a defer: fn runs an edit of the caller, which can panic.
+func (s *memStore) locked(fn func() (changed, story bool, err error)) (changed, story bool, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed, story, err = fn()
+	if err == nil && changed {
+		s.dataVer++
+	}
+	return changed, story, err
 }
 
 func (s *memStore) Update(_ context.Context, gameID ident.GameID, fn func(ports.GameTx) error) error {

@@ -31,7 +31,7 @@ var storeRules = []StoreRule{
 		Writes: []string{"Update", "SetActiveGame", "CreateGame", "ResetGame", "DeleteGame", "ImportGame"},
 		Other: []string{
 			"Close", "Worlds", "World", "CreateWorld", "UpdateWorld", "ImportWorld", "DeleteWorld",
-			"Characters", "Character", "SaveCharacter", "DeleteCharacter",
+			"Characters", "Character",
 			"Personas", "Persona", "SavePersona", "DeletePersona",
 			"Presets", "Preset", "SavePreset", "DeletePreset",
 			"Settings", "SaveSettings", "DeleteConnection", "SetModeDefault",

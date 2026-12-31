@@ -571,20 +571,20 @@ func testImagesAndGC(t *testing.T, design storetest.Design) {
 			t.Fatalf("ListImageHashes initial = %v, want [%s %s %s]", hashes, img1.Hash, img2.Hash, imgUnref.Hash)
 		}
 
-		storetest.WantErr(t, "Char unknown image", env.Store.SaveCharacter(ctx, world.Character{
+		storetest.WantErr(t, "Char unknown image", storetest.SaveCharacter(ctx, env.Store, world.Character{
 			WorldKey: "alpha", ID: "aria", CardSheet: world.CardSheet{Name: "Aria", ProfileImage: world.UploadedImagePrefix + storetest.HashBytes([]byte("missing"))},
 		}), ports.ErrUnknownImage)
-		storetest.WantErr(t, "Persona unknown image", env.Store.SavePersona(ctx, world.Persona{
+		storetest.WantErr(t, "Persona unknown image", storetest.SavePersona(ctx, env.Store, world.Persona{
 			Key: "hero-alpha", WorldKey: "alpha", CardSheet: world.CardSheet{Name: "Rowan", HeadshotImage: world.UploadedImagePrefix + storetest.HashBytes([]byte("missing"))},
 		}), ports.ErrUnknownImage)
 
-		storetest.WantOK(t, "SaveCharacter aria imgs", env.Store.SaveCharacter(ctx, world.Character{
+		storetest.WantOK(t, "SaveCharacter aria imgs", storetest.SaveCharacter(ctx, env.Store, world.Character{
 			WorldKey: "alpha", ID: "aria", CardSheet: world.CardSheet{Name: "Aria", ProfileImage: world.UploadedImagePrefix + img1.Hash, HeadshotImage: world.UploadedImagePrefix + img2.Hash},
 		}))
-		storetest.WantOK(t, "SavePersona hero-alpha img1", env.Store.SavePersona(ctx, world.Persona{
+		storetest.WantOK(t, "SavePersona hero-alpha img1", storetest.SavePersona(ctx, env.Store, world.Persona{
 			Key: "hero-alpha", WorldKey: "alpha", CardSheet: world.CardSheet{Name: "Rowan", ProfileImage: world.UploadedImagePrefix + img1.Hash},
 		}))
-		storetest.WantOK(t, "Update aria drop img2", env.Store.SaveCharacter(ctx, world.Character{
+		storetest.WantOK(t, "Update aria drop img2", storetest.SaveCharacter(ctx, env.Store, world.Character{
 			WorldKey: "alpha", ID: "aria", CardSheet: world.CardSheet{Name: "Aria", ProfileImage: world.UploadedImagePrefix + img1.Hash},
 		}))
 		_, err = env.Store.Image(ctx, img2.Hash)
@@ -607,14 +607,14 @@ func testImagesAndGC(t *testing.T, design storetest.Design) {
 		imgPers := storetest.MakeImage(world.ImagePNG, []byte("free-persona-portrait"))
 		storetest.WantOK(t, "PutImage char", env.Store.PutImage(ctx, imgChar))
 		storetest.WantOK(t, "PutImage pers", env.Store.PutImage(ctx, imgPers))
-		storetest.WantOK(t, "SaveCharacter beta/aria img", env.Store.SaveCharacter(ctx, world.Character{
+		storetest.WantOK(t, "SaveCharacter beta/aria img", storetest.SaveCharacter(ctx, env.Store, world.Character{
 			WorldKey: "beta", ID: "aria", CardSheet: world.CardSheet{Name: "Aria", ProfileImage: world.UploadedImagePrefix + imgChar.Hash},
 		}))
-		storetest.WantOK(t, "SavePersona free img", env.Store.SavePersona(ctx, world.Persona{
+		storetest.WantOK(t, "SavePersona free img", storetest.SavePersona(ctx, env.Store, world.Persona{
 			Key: "traveler-free", CardSheet: world.CardSheet{Name: "Morgan", HeadshotImage: world.UploadedImagePrefix + imgPers.Hash},
 		}))
-		storetest.WantOK(t, "DeleteCharacter beta/aria", env.Store.DeleteCharacter(ctx, "beta", "aria"))
-		storetest.WantOK(t, "DeletePersona traveler-free", env.Store.DeletePersona(ctx, "traveler-free"))
+		storetest.WantOK(t, "DeleteCharacter beta/aria", storetest.DeleteCharacter(ctx, env.Store, "beta", "aria"))
+		storetest.WantOK(t, "DeletePersona traveler-free", storetest.DeletePersona(ctx, env.Store, "traveler-free"))
 		_, err = env.Store.Image(ctx, imgChar.Hash)
 		storetest.WantErr(t, "imgChar GC'd after DeleteCharacter", err, errtext.ErrNotFound)
 		_, err = env.Store.Image(ctx, imgPers.Hash)

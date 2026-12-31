@@ -28,6 +28,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
@@ -912,7 +913,7 @@ func TestUnreferencedUploadIsDeletedAndSharedUploadStays(t *testing.T) {
 	if rec := postMultipart(t, a, "/worlds/second_world/characters", map[string]string{"id": "twin", "name": "Twin", "headshot_image": sharedPath}); rec.Code != http.StatusOK {
 		t.Fatalf("create twin = %d %q", rec.Code, rec.Body)
 	}
-	if err := a.Store.SavePersona(context.Background(), world.Persona{
+	if err := storetest.SavePersona(context.Background(), a.Store, world.Persona{
 		Key:       "keeper",
 		CardSheet: world.CardSheet{Name: "Keeper", HeadshotImage: sharedPath},
 	}); err != nil {
@@ -936,7 +937,7 @@ func TestUnreferencedUploadIsDeletedAndSharedUploadStays(t *testing.T) {
 	if a.Get(sharedPath).Code != http.StatusOK {
 		t.Fatal("shared image deleted while keeper still names it")
 	}
-	if err := a.Store.SavePersona(context.Background(), world.Persona{
+	if err := storetest.SavePersona(context.Background(), a.Store, world.Persona{
 		Key:       "keeper",
 		CardSheet: world.CardSheet{Name: "Keeper", HeadshotImage: "data/images/a.png"},
 	}); err != nil {
@@ -1024,16 +1025,16 @@ func TestDeletingAWorldDeletesUploadsOnlyItsCardsName(t *testing.T) {
 		}
 	}
 	pPNG, pJPG, pWebP := catalogue.PathFor(pngImg.Hash), catalogue.PathFor(jpgImg.Hash), catalogue.PathFor(webpImg.Hash)
-	if err := a.Store.SaveCharacter(ctx, world.Character{WorldKey: "second_world", ID: "alone", CardSheet: world.CardSheet{Name: "Alone", HeadshotImage: pPNG}}); err != nil {
+	if err := storetest.SaveCharacter(ctx, a.Store, world.Character{WorldKey: "second_world", ID: "alone", CardSheet: world.CardSheet{Name: "Alone", HeadshotImage: pPNG}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Store.SaveCharacter(ctx, world.Character{WorldKey: "second_world", ID: "shared", CardSheet: world.CardSheet{Name: "Shared", HeadshotImage: pJPG}}); err != nil {
+	if err := storetest.SaveCharacter(ctx, a.Store, world.Character{WorldKey: "second_world", ID: "shared", CardSheet: world.CardSheet{Name: "Shared", HeadshotImage: pJPG}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Store.SavePersona(ctx, world.Persona{Key: "resident", WorldKey: "second_world", CardSheet: world.CardSheet{Name: "Resident", ProfileImage: pWebP}}); err != nil {
+	if err := storetest.SavePersona(ctx, a.Store, world.Persona{Key: "resident", WorldKey: "second_world", CardSheet: world.CardSheet{Name: "Resident", ProfileImage: pWebP}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Store.SaveCharacter(ctx, world.Character{WorldKey: "test", ID: "elsewhere", CardSheet: world.CardSheet{Name: "Elsewhere", HeadshotImage: pJPG}}); err != nil {
+	if err := storetest.SaveCharacter(ctx, a.Store, world.Character{WorldKey: "test", ID: "elsewhere", CardSheet: world.CardSheet{Name: "Elsewhere", HeadshotImage: pJPG}}); err != nil {
 		t.Fatal(err)
 	}
 

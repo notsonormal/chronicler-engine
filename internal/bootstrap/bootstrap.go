@@ -395,7 +395,7 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 				ForceStopStoringPrompts: true,
 			}, snap)
 			if err != nil {
-				if errors.Is(err, ports.ErrUnknownImage) || errors.Is(err, ports.ErrPersonaMismatch) {
+				if errors.Is(err, ports.ErrPersonaMismatch) {
 					return visitors.Session{}, fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
 				}
 				return visitors.Session{}, err
