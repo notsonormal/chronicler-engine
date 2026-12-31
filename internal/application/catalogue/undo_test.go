@@ -11,6 +11,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
@@ -165,5 +166,67 @@ func TestUndoBringsBackTheImagesThatTheEditDropped(t *testing.T) {
 	storetest.WantOK(t, "Image", err)
 	if !reflect.DeepEqual(got, img) {
 		t.Errorf("Undo brought back %+v", got)
+	}
+}
+
+func TestUndoTakesBackTheEditsOfCharactersAndWorldPersonas(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := openTestStore(t, storetest.DefaultShipped())
+	worlds := catalogue.NewWorlds(store)
+	characters, personas := catalogue.NewCharacters(worlds), catalogue.NewPersonas(worlds)
+	cards := func() ([]world.Character, []world.Persona) {
+		t.Helper()
+		c, err := store.Characters(ctx, "alpha")
+		storetest.WantOK(t, "Characters", err)
+		p, err := store.Personas(ctx)
+		storetest.WantOK(t, "Personas", err)
+		return c, p
+	}
+	firstCharacters, firstPersonas := cards()
+
+	_, err := characters.Create(ctx, "alpha", world.Character{ID: "cora", CardSheet: world.CardSheet{Name: "Cora"}}, catalogue.PortraitUploads{})
+	storetest.WantOK(t, "create a Character", err)
+	_, err = characters.Update(ctx, "alpha", "aria", world.Character{CardSheet: world.CardSheet{Name: "Aria the Elder"}}, catalogue.PortraitUploads{})
+	storetest.WantOK(t, "edit a shipped Character", err)
+	_, err = personas.Create(ctx, "alpha", world.Persona{Key: "second", CardSheet: world.CardSheet{Name: "Second"}}, catalogue.PortraitUploads{})
+	storetest.WantOK(t, "create a Persona", err)
+	storetest.WantOK(t, "delete a made Character", characters.Delete(ctx, "alpha", "cora"))
+
+	for range 4 {
+		storetest.WantOK(t, "Undo", undo(t, worlds, "alpha"))
+	}
+	lastCharacters, lastPersonas := cards()
+	if !reflect.DeepEqual(lastCharacters, firstCharacters) || !reflect.DeepEqual(lastPersonas, firstPersonas) {
+		t.Errorf("the cards after every Undo: %+v %+v", lastCharacters, lastPersonas)
+	}
+}
+
+func TestUndoIsRefusedForADeletedShippedCardAndForAPersonaInUse(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := openTestStore(t, storetest.DefaultShipped())
+	worlds := catalogue.NewWorlds(store)
+	characters, personas := catalogue.NewCharacters(worlds), catalogue.NewPersonas(worlds)
+
+	storetest.WantOK(t, "delete a shipped Character", characters.Delete(ctx, "alpha", "bram"))
+	for range 2 {
+		err := undo(t, worlds, "alpha")
+		storetest.WantErr(t, "Undo of the delete", err, errtext.ErrKeyReserved)
+		if !strings.Contains(err.Error(), `the Character "Bram"`) || !worlds.CanUndo("alpha") {
+			t.Errorf("the refusal must name the card and keep the version: %v", err)
+		}
+	}
+
+	_, err := personas.Create(ctx, "beta", world.Persona{Key: "pilot", CardSheet: world.CardSheet{Name: "Pilot"}}, catalogue.PortraitUploads{})
+	storetest.WantOK(t, "create a Persona", err)
+	_, err = store.CreateGame(ctx, story.NewGame{
+		WorldKey: "beta", PersonaKey: "pilot", Name: "g", DisplayName: "Voyage", Settings: storetest.SampleGameSettings(),
+	})
+	storetest.WantOK(t, "CreateGame", err)
+	err = undo(t, worlds, "beta")
+	storetest.WantErr(t, "Undo of the new Persona", err, errtext.ErrInUse)
+	if !strings.Contains(err.Error(), "Voyage") {
+		t.Errorf("the refusal must name the Game: %v", err)
 	}
 }

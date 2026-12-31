@@ -20,8 +20,6 @@ var scenarioStoreAllowedWrites = map[string]bool{
 	"UpdateWorld":      true,
 	"ImportWorld":      true,
 	"DeleteWorld":      true,
-	"SaveCharacter":    true,
-	"DeleteCharacter":  true,
 	"SavePersona":      true,
 	"DeletePersona":    true,
 	"SavePreset":       true,

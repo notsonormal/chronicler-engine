@@ -11,14 +11,15 @@ Two stores implement `ports.Store`: SQLite (`internal/adapters/storage/sqlite`) 
 
 ## Transactions and commit callbacks
 
-- `Update` and `UpdateWorld` run their callback in one transaction, and an error from it writes nothing. A panic in an `Update` callback also rolls back every write.
+- `Update` and `UpdateWorld` run their callback in one transaction, and an error from it writes nothing. A panic in either callback also rolls back every write and leaves the store usable.
+- `UpdateWorld` is the one write of a World, its Characters and its World Personas. Its callback gets them all and the store writes only the records that the callback changed. Free Personas have `SavePersona` and `DeletePersona`.
 - The callback works only through its arguments. A call back into the store can deadlock.
 - `OnCommit` runs after a commit that changed rows, outside the write lock, so it can read the store. Opening, migration and seeding do not call it.
 - `OnStoryCommit` runs before `OnCommit`, and only for a write that can change the story log.
 
 ## Shipped data and user copies
 
-Shipped Worlds, Characters, Personas and presets are read-only. A read gives the user copy if one exists, else the shipped entry. The first edit of a shipped World stores a user copy of the whole World, which then hides later changes to the shipped files.
+Shipped Worlds, Characters, Personas and presets are read-only. A read gives the user copy if one exists, else the shipped entry. The first edit of a shipped World, Character or World Persona stores a user copy of that one record, which then hides later changes to the shipped files. The copy of a World is the whole World without its cards.
 
 A **tombstone** is the persistent mark that a shipped World, Character or Persona was deleted. It hides the entry and reserves its key: a create or save with that key fails with `ErrKeyReserved`. A Character tombstone holds the World key and the Character id, so the id stays free in other Worlds. Deleting an entry that only the user made leaves no tombstone, and its key is free again.
 
@@ -40,7 +41,7 @@ An uploaded image is stored by the SHA-256 hash of its bytes and served at `/ima
 
 A card upload, a World file import and a Game file import pass each image through `catalogue.IntakeImage`, and the store keeps the bytes that the check returns. The check returns its own output unchanged, so an image keeps its hash through an export and an import.
 
-A write that changes or deletes a card or a World deletes, in the same transaction, the images that it stopped using and that have no other reference. Only those images are candidates, so a new upload stays until its card is saved. Saving a Character or Persona card, importing a World or a Game, and restoring a snapshot fail with `ErrUnknownImage` when a record they store names an image the store does not hold. A World edit is not checked.
+A write that changes or deletes a card or a World deletes, in the same transaction, the images that it stopped using and that have no other reference. Only those images are candidates, so a new upload stays until its card is saved. Saving a free Persona and importing a World or a Game fail with `ErrUnknownImage` when a record they store names an image the store does not hold. An edit of a World fails only for such a reference that it adds: one that the World or its cards had before is never a reason. A snapshot restore does not check the references.
 
 ## In-memory storage
 

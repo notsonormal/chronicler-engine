@@ -195,6 +195,11 @@ func TestMemoryCapEnforcementAndSharedShipped(t *testing.T) {
 	}))
 	storetest.WantErr(t, "UpdateWorld over cap", err, errtext.ErrStorageLimit)
 	storetest.AssertCommits(t, "UpdateWorld over cap", commits, 0)
+	err = storetest.SaveCharacter(ctx, st, world.Character{
+		WorldKey: "alpha", ID: "huge", CardSheet: world.CardSheet{Description: strings.Repeat("x", 32*1024)},
+	})
+	storetest.WantErr(t, "a card over cap", err, errtext.ErrStorageLimit)
+	storetest.AssertCommits(t, "a card over cap", commits, 0)
 
 	err = st.Update(ctx, gid, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: hugeText}})
