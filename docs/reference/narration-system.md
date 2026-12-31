@@ -3,7 +3,7 @@
 ## Connections
 
 The Connection slots in `settings.Settings` map call kinds to saved Connections.
-A fresh database holds the Connections and slots of the data folders' `connections.json` files; a database whose stored Settings hold no Connection takes them on its next start, and one with stored Connections keeps them.
+The stored Settings own the Connections and slots. The `connections.json` files of the data folders only fill stored Settings that hold no Connection. Settings that hold a Connection always fill the `Narration` and `Quantifier` slots.
 
 - **`Narration`** (required): Narration, event Narration, Draft of a Narration, and the Story memory writer.
 - **`Quantifier`** (required): the Quantifier.

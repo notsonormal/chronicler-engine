@@ -403,7 +403,6 @@ func TestDecodeWorldFileRejectsHostileInputs(t *testing.T) {
 			"format.json":         validFormatJSON,
 			"worlds/a/world.json": validWorldJSON,
 			"settings.json":       []byte(`{}`),
-			"connections.json":    []byte(`{}`),
 		}), "settings"},
 		{"unexpected file inside world file", makeZip(map[string][]byte{
 			"format.json":         validFormatJSON,
@@ -655,7 +654,6 @@ func testZipBytes(t *testing.T, entries map[string][]byte) []byte {
 	return buf.Bytes()
 }
 
-// [docs/specs/settings.md] SCENARIO: 73
 func TestWorldFileRefusesConnectionsJSON(t *testing.T) {
 	t.Parallel()
 	raw := testZipBytes(t, map[string][]byte{
@@ -663,7 +661,8 @@ func TestWorldFileRefusesConnectionsJSON(t *testing.T) {
 		"worlds/a/world.json": []byte(`{"id":"a","name":"A","description":"D"}`),
 		"connections.json":    []byte(`{}`),
 	})
-	if _, err := (datafiles.WorldFileCodec{}).DecodeWorldFile(raw); err == nil || !strings.Contains(err.Error(), "connections") {
-		t.Fatalf("DecodeWorldFile with connections.json = %v", err)
+	const want = "invalid input: a World file cannot include settings, connections or prompt presets"
+	if _, err := (datafiles.WorldFileCodec{}).DecodeWorldFile(raw); err == nil || err.Error() != want {
+		t.Fatalf("DecodeWorldFile with connections.json = %v, want %q", err, want)
 	}
 }

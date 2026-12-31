@@ -971,7 +971,6 @@ func assertCollectionFieldsNonZero(t *testing.T, root string, val reflect.Value)
 	checkType(root, val.Type())
 }
 
-// [docs/specs/settings.md] SCENARIO: 73
 func TestGameFileRefusesConnectionsJSON(t *testing.T) {
 	t.Parallel()
 	raw := testZipBytes(t, map[string][]byte{
@@ -980,8 +979,9 @@ func TestGameFileRefusesConnectionsJSON(t *testing.T) {
 		"game.json":           []byte(`{"world_key":"a","persona_key":"p","name":"g","display_name":"G","settings":{"narrator_mode":"novel","perspective":"third","tense":"past","presets":{}},"dock":{"offered":[]},"messages":[],"player_changes":[]}`),
 		"connections.json":    []byte(`{}`),
 	})
-	if _, err := (datafiles.GameFileCodec{}).DecodeGameFile(raw); err == nil || !strings.Contains(err.Error(), "connections") {
-		t.Fatalf("DecodeGameFile with connections.json = %v", err)
+	const want = "invalid input: a Game file cannot include settings, connections, prompt presets folder, or LLM messages"
+	if _, err := (datafiles.GameFileCodec{}).DecodeGameFile(raw); err == nil || err.Error() != want {
+		t.Fatalf("DecodeGameFile with connections.json = %v, want %q", err, want)
 	}
 }
 

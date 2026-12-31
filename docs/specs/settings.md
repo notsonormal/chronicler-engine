@@ -793,7 +793,6 @@ Then startup fails with an error naming the missing or mismatched encryption key
 And offline chronicler export --db succeeds without the encryption key and omits all API keys
 ```
 
-
 #### Scenario 64: Add-a-connection uses the NeuralWatt provider defaults
 
 ```gherkin
@@ -801,7 +800,6 @@ Given the environment holds NEURALWATT_API_KEY with a value
 When the client tests the Add/Edit form with the provider NeuralWatt, model "deepseek-v4.1-flash", and an empty API key and Base URL
 Then the response is 200
 And the provider request carries the NeuralWatt default address https://api.neuralwatt.com/v1/chat/completions and that environment key
-And a following GET /fragment/connections/new lists NeuralWatt between NanoGPT and Ollama
 ```
 
 #### Scenario 65: With no Connection the Settings panel asks for one and offers no empty role select
@@ -841,8 +839,10 @@ And the Connection slots from connections.json are selected
 
 ```gherkin
 Given a database whose stored Settings already hold a Connection from an earlier start
-When the connections.json file is changed or removed and the server starts again
-Then GET /screen?parts=settings keeps the stored Connection and its slots unchanged
+When the client edits Settings and deletes an unused Connection
+And the connections.json file is changed or removed and the server starts again
+Then GET /screen?parts=settings keeps the stored Connection, its slots, and the edited Settings unchanged
+And the deleted Connection stays gone
 ```
 
 #### Scenario 69: Stored Settings with no Connection take the files' Connections and slots once
@@ -854,39 +854,4 @@ Then the stored Settings take that Connection and its slots
 And the other stored Settings fields stay unchanged
 When the connections.json file is changed and the server starts again
 Then the stored Connection and slots stay unchanged
-```
-
-#### Scenario 70: A browser snapshot follows the same initial-load rule
-
-```gherkin
-Given shipped Settings that hold a Connection and its slots
-When a browser snapshot with Settings holding that Connection is restored
-Then the snapshot's Settings stay unchanged
-When a browser snapshot has Settings with no Connection and other stored Settings fields
-Then the restored Settings take the shipped Connection and slots while keeping the snapshot's other Settings fields
-```
-
-#### Scenario 71: Connections files of all data folders join into one list
-
-```gherkin
-Given two data folders with one connections.json each, where the second fills a slot the first left empty
-When the shipped data loads
-Then the Connections from both files are present in folder order
-And the slot from the second file is filled
-```
-
-#### Scenario 72: An invalid Connections file stops startup and names its path
-
-```gherkin
-Given data folders whose connections.json files have a duplicate Connection id or name, two assignments of one slot, a slot naming no Connection, or bad JSON, or a settings.json holds a Connection field
-When the shipped data loads
-Then the load fails with an error naming the connections.json path or the field in settings.json
-```
-
-#### Scenario 73: World files and Game files refuse connections.json
-
-```gherkin
-Given a World file or a Game file zip that holds connections.json
-When the zip is decoded
-Then the decode fails with an error naming connections
 ```

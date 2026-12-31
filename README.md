@@ -35,8 +35,8 @@ npx playwright install chromium-headless-shell
 ## API Keys and Initial Settings
 
 A new database takes its Settings from `data/settings.json` and its Connections from the `connections.json` files of the data folders.
-A database that has any Connection ignores those files on later starts.
-This repository ships no Connections. The first Connection added in Settings becomes Narrator and Quantifier.
+Later starts keep the stored Settings. While the stored Settings hold no Connection, a start also takes the Connections and slots of the `connections.json` files. An invalid `connections.json` stops every start.
+This repository ships no Connections. When no `connections.json` file sets the Narrator or Quantifier slot, the first Connection takes it. The first Connection added in Settings becomes Narrator and Quantifier.
 
 You can store an API key on a Connection in the Settings tab, or provide it through a fallback environment variable:
 
@@ -89,7 +89,7 @@ Supported fields (all optional; unknown fields stop startup):
 - `address`: Listen address (`host:port`).
 - `storage_mode`: Storage backend (`"sqlite"` or `"browser"`; defaults to `"sqlite"`).
 - `database`: Path to the SQLite database file. Relative paths resolve against the current working directory.
-- `data_dirs`: Ordered list of data folders loaded together as shipped data. Images under `images/` in every folder are served at `/data/images/` in order. Relative paths resolve against the current working directory. Extra folders may hold only Worlds (with Characters, World Personas, `connections.json`, and `images/`) without `settings.json` or `prompt_presets/`. Duplicate World keys, Persona keys, Preset IDs, or `settings.json` across folders stop startup and name both paths. Connections files from all folders join into one list; duplicate Connection IDs or names, two assignments of one slot, a slot naming no Connection, or bad JSON stop startup and name the path.
+- `data_dirs`: Ordered list of data folders loaded together as shipped data. Images under `images/` in every folder are served at `/data/images/` in order. Relative paths resolve against the current working directory. An extra folder needs no `settings.json` and no `prompt_presets/`: it may hold only Worlds (with Characters, World Personas, and `images/`), a `connections.json`, or both. Duplicate World keys, Persona keys, Preset IDs, or `settings.json` across folders stop startup and name both paths. Connections files from all folders join into one list; duplicate Connection IDs or names, two assignments of one slot, a slot naming no Connection, or bad JSON stop startup and name the path.
 - `starting_world`: World key filter for the boot Game, following the same rules as `-world`.
 - `starting_persona`: Persona key tried first when creating a boot Game, following the same rules as `-persona`.
 - `store_prompts`: Boolean controlling whether prompt and reply bodies may be stored (defaults to `true` when omitted).

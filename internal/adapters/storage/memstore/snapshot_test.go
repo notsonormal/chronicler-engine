@@ -358,7 +358,6 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 	})
 }
 
-// [docs/specs/settings.md] SCENARIO: 70
 func TestRestoredSnapshotFollowsInitialConnectionRule(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

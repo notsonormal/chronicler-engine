@@ -107,32 +107,28 @@
           "model"
         ],
         "additionalProperties": false
-      },
-      "minItems": 1
+      }
     },
     "narration_connection_id": {
       "type": "string",
-      "description": "Connection ID to use for narrative generation. Must reference an entry in connections."
+      "description": "Connection ID to use for narrative generation. Must reference a Connection of a connections.json file in any data folder. When no file sets it, the first Connection takes this slot."
     },
     "quantifier_connection_id": {
       "type": "string",
-      "description": "Connection ID to use for the quantifier/parser. Must reference an entry in connections."
+      "description": "Connection ID to use for the quantifier/parser. Must reference a Connection of a connections.json file in any data folder. When no file sets it, the first Connection takes this slot."
     },
     "objective_check_connection_id": {
       "type": "string",
-      "description": "Connection ID to use for Objective check. Must reference an entry in connections. When absent, Objective check uses the quantifier connection."
+      "description": "Connection ID to use for Objective check. Must reference a Connection of a connections.json file in any data folder. When absent, Objective check uses the quantifier connection."
     },
     "impersonate_connection_id": {
       "type": "string",
-      "description": "Connection ID to use for Impersonate. Must reference an entry in connections. When absent, Impersonate uses the narration connection."
+      "description": "Connection ID to use for Impersonate. Must reference a Connection of a connections.json file in any data folder. When absent, Impersonate uses the narration connection."
     },
     "options_connection_id": {
       "type": "string",
-      "description": "Connection ID to use for Options. Must reference an entry in connections. When absent, Options uses the narration connection."
+      "description": "Connection ID to use for Options. Must reference a Connection of a connections.json file in any data folder. When absent, Options uses the narration connection."
     }
   },
-  "additionalProperties": false,
-  "required": [
-    "connections"
-  ]
+  "additionalProperties": false
 }
