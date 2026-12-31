@@ -65,7 +65,7 @@ func (e *Engine) liveSnapLocked(game jobspec.GameID) liveGameSnap {
 	return snap
 }
 
-func buildStatus(live liveGameSnap, rec jobspec.Game, err error) jobspec.Status {
+func buildStatus(live liveGameSnap, line *jobspec.FailureLine, unread bool) jobspec.Status {
 	st := jobspec.Status{
 		Step:     live.step,
 		Busy:     live.busy,
@@ -73,14 +73,14 @@ func buildStatus(live liveGameSnap, rec jobspec.Game, err error) jobspec.Status 
 		Draft:    live.draft,
 	}
 	switch {
-	case err != nil:
-		st.State, st.Label = jobspec.StatusFailed, missingLine(jobspec.RecordGame, "").Line
+	case unread:
+		st.State, st.Label = jobspec.StatusFailed, line.Line
 	case live.hasRun:
 		st.State, st.Label = jobspec.StatusAutoplay, live.runLabel
 	case live.hasFront:
 		st.State, st.Label = jobspec.StatusThinking, live.frontLabel
-	case rec.Failure != nil:
-		st.State, st.Label = jobspec.StatusFailed, rec.Failure.Line
+	case line != nil:
+		st.State, st.Label = jobspec.StatusFailed, line.Line
 	case live.hasTail:
 		st.State, st.Label = jobspec.StatusThinking, live.tailLabel
 	default:
@@ -100,20 +100,17 @@ func (e *Engine) Snapshot(ctx context.Context, game jobspec.GameID) jobspec.Game
 	}
 	e.mu.Lock()
 	live := e.liveSnapLocked(game)
-	rec, gErr := e.store.Game(ctx, game)
+	line, unread := e.failureOf(ctx, game)
 	e.mu.Unlock()
-	snap := jobspec.GameSnapshot{
-		Status: buildStatus(live, rec, gErr),
+	snap := jobspec.GameSnapshot{Status: buildStatus(live, line, unread)}
+	if line != nil {
+		snap.Failure, snap.HasFailure = *line, true
 	}
-	if gErr == nil {
+	if !unread {
 		// Clear pending when the Game read fails so a StatusFailed snapshot never carries a pending row.
 		snap.Pending = live.pending
 		snap.HasPending = live.hasPending
 		snap.PendingAfterID = live.pendingAfterID
-		if rec.Failure != nil {
-			snap.Failure = *rec.Failure
-			snap.HasFailure = true
-		}
 	}
 	return snap
 }
@@ -124,17 +121,26 @@ func (e *Engine) Status(ctx context.Context, game jobspec.GameID) jobspec.Status
 	}
 	e.mu.Lock()
 	live := e.liveSnapLocked(game)
-	rec, err := e.store.Game(ctx, game)
+	line, unread := e.failureOf(ctx, game)
 	e.mu.Unlock()
-	return buildStatus(live, rec, err)
+	return buildStatus(live, line, unread)
 }
 
 func (e *Engine) Failure(ctx context.Context, game jobspec.GameID) (jobspec.FailureLine, bool) {
-	rec, err := e.store.Game(ctx, game)
-	if err != nil || rec.Failure == nil {
+	line, _ := e.failureOf(ctx, game)
+	if line == nil {
 		return jobspec.FailureLine{}, false
 	}
-	return *rec.Failure, true
+	return *line, true
+}
+
+// When the Game cannot be read, the failure line says so.
+func (e *Engine) failureOf(ctx context.Context, game jobspec.GameID) (line *jobspec.FailureLine, unread bool) {
+	rec, err := e.store.Game(ctx, game)
+	if err != nil {
+		return e.unreadLine(err, "game", game.String()), true
+	}
+	return rec.Failure, false
 }
 
 func (e *Engine) Pending(_ context.Context, game jobspec.GameID) (string, bool) {

@@ -97,7 +97,7 @@ func TestTheNewGameFormListsTheWorldsByNameWhenNoGameIsActive(t *testing.T) {
 		worlds[i].NarratorMode = "novel"
 	}
 	a := harness.New(t, harness.NoGame(), harness.WithCatalogue(worlds, []world.Persona{harness.NewPersona("p", "Pat", "")}))
-	if _, ok := a.Games.Initial(context.Background()); ok {
+	if _, ok, _ := a.Games.Initial(context.Background()); ok {
 		t.Fatal("a Game is active")
 	}
 	if got := texts(optionsOf(t, openForm(t, a), "world_key")); !slices.Equal(got, []string{"alpha World", "Mid World", "Zulu World"}) {

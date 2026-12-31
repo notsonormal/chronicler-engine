@@ -443,7 +443,7 @@ func TestResetDeletesChatsOfOldGame(t *testing.T) {
 	postRewriteOK(t, a, oldNarr.ID, "Shorter")
 
 	postExpectEmpty200(t, a, "/reset", nil)
-	active, ok := a.Games.Initial(context.Background())
+	active, ok, _ := a.Games.Initial(context.Background())
 	if !ok {
 		t.Fatal("no active game after reset")
 	}

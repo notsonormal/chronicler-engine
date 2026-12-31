@@ -222,9 +222,6 @@ func TestStoryHistoryPersistsHistoryCutOnStoryMemoryWrite(t *testing.T) {
 	a.Model.Queue("memory", mock.Reply{Text: `{
 		"entries": [{"from": 1, "to": 2, "time": "Dusk", "place": "Roof", "took_part": ["Amy"], "others": [], "what_happened": "Checked the roof."}],
 		"card_changes": []
-	}`}, mock.Reply{Text: `{
-		"entries": [{"from": 3, "to": 3, "time": "Night", "place": "Roof", "took_part": ["Amy"], "others": [], "what_happened": "Silence fell."}],
-		"card_changes": []
 	}`})
 	a.Model.Queue("narration", mock.Reply{Text: "Night settles over the tower."})
 	a.Model.Queue("quantifier", mock.Reply{Text: `{"characters_present":[],"room":"roof"}`})
@@ -570,9 +567,6 @@ func TestStoryHistoryHTTPScreenPartPagingGameScopingDividerAndTags(t *testing.T)
 
 	a.Model.Queue("memory", mock.Reply{Text: `{
 		"entries": [{"from": 1, "to": 2, "time": "Dusk", "place": "Roof", "took_part": ["Amy"], "others": [], "what_happened": "Checked the roof."}],
-		"card_changes": []
-	}`}, mock.Reply{Text: `{
-		"entries": [{"from": 3, "to": 3, "time": "Night", "place": "Roof", "took_part": ["Amy"], "others": [], "what_happened": "Silence fell."}],
 		"card_changes": []
 	}`})
 	a.Model.Queue("narration", mock.Reply{Text: "Night settles over the tower."})

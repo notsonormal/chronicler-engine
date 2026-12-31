@@ -676,44 +676,6 @@ func TestSecondLineOfFailedAnswerHoldsOnlyEngineText(t *testing.T) {
 	}
 }
 
-// [docs/specs/screen.md] SCENARIO: 21
-func TestAFailedWriteOfAGameNamesItsCause(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)))
-	cause := errors.New("planted failure")
-	game, err := a.Store.Game(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.Run("look")
-	last := a.Last().ID
-	a.Model.Queue("narration", mock.Reply{Text: "Another look."})
-	if rec := a.Post("/swipe/new", msgForm(last)); rec.Code != 200 {
-		t.Fatalf("Retry = %d %s", rec.Code, rec.Body)
-	}
-	a.Done()
-	for _, tc := range []struct {
-		fault, uri, sentence string
-		form                 url.Values
-	}{
-		{"DeleteLast", "/history/delete", "The Message was not deleted.", msgForm(last)},
-		{"SwitchSwipe", fmt.Sprintf("/message/%d/swipe/0", last), "The swipe was not switched.", nil},
-		{"Story", fmt.Sprintf("/message/%d/room", last), "The Room was not changed.", url.Values{"room_id": {"room2"}}},
-		{"ResetGame", "/reset", "The Game was not reset.", nil},
-		{"EditMessage", fmt.Sprintf("/history/%d", last), "The edit was not saved.", url.Values{"text": {"changed"}}},
-		{"SaveSwipeState", fmt.Sprintf("/message/%d/room", last), "The Room was not changed.", url.Values{"room_id": {"room2"}}},
-		{"UpdateGameSettings", "/games/" + a.Game.String() + "/settings", "The Game settings were not saved.", settingsFormValues(game)},
-	} {
-		a.Faults.Fail(tc.fault, cause)
-		rec := a.Post(tc.uri, tc.form)
-		a.Faults.Heal(tc.fault)
-		lines := errorLines(t, rec.Body.String())
-		if rec.Code != 500 || rec.Header().Get("HX-Reswap") != "" || len(lines) != 2 || lines[0] != tc.sentence || !strings.HasSuffix(lines[1], cause.Error()) {
-			t.Errorf("%s with %s failing: %d %q, want 500 with the sentence and the cause", tc.uri, tc.fault, rec.Code, lines)
-		}
-	}
-}
-
 // [docs/specs/screen.md] SCENARIO: 23
 func TestFormPostWithNoContentTypeAnswers415WithRouteWords(t *testing.T) {
 	t.Parallel()

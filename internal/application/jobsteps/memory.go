@@ -127,26 +127,26 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 	gid := call.Game
 	g, err := s.b.store.Game(ctx, gid)
 	if err != nil {
-		return jobspec.MemoryPlan{}, err
+		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordGame, Err: err}
 	}
 	cfg, err := s.b.store.Settings(ctx)
 	if err != nil {
-		return jobspec.MemoryPlan{}, err
+		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordSettings, Err: err}
 	}
 	w, err := loadWorld(ctx, s.b.store, g.WorldKey)
 	if err != nil {
-		return jobspec.MemoryPlan{}, err
+		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordWorld, Err: err}
 	}
 	persona, err := loadPersona(ctx, s.b.store, g.PersonaKey)
 	if err != nil {
-		return jobspec.MemoryPlan{}, err
+		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordPersona, Err: err}
 	}
 	msgs, err := s.b.store.Story(ctx, gid)
 	if err != nil || len(msgs) == 0 {
 		if err == nil {
 			err = errors.New("the Game has no Message")
 		}
-		return jobspec.MemoryPlan{}, err
+		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
 	}
 	last := msgs[len(msgs)-1]
 	state, ok := activeSwipeState(last)
@@ -160,15 +160,15 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 	rows := story.Rows(msgs)
 	memEntries, err := s.b.store.MemoryEntries(ctx, gid)
 	if err != nil {
-		return jobspec.MemoryPlan{}, err
+		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
 	}
 	cardChanges, err := s.b.store.CardChanges(ctx, gid)
 	if err != nil {
-		return jobspec.MemoryPlan{}, err
+		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
 	}
 	playerChanges, err := s.b.store.PlayerChanges(ctx, gid)
 	if err != nil {
-		return jobspec.MemoryPlan{}, err
+		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
 	}
 	var firstKept *ident.MessageID
 	var leavingCalls []story.LeavingMessages
@@ -280,9 +280,10 @@ func planWriteAheadCut(
 	var bestStandIn bool
 	found := false
 	for _, kind := range plan.kinds {
-		p, err := store.Preset(ctx, view.settings.Presets.Preset(kind))
+		presetID := view.settings.Presets.Preset(kind)
+		p, err := store.Preset(ctx, presetID)
 		if err != nil {
-			return prompt.ReservedCut{}, nil, preset.Preset{}, prompt.Budget{}, false, false, err
+			return prompt.ReservedCut{}, nil, preset.Preset{}, prompt.Budget{}, false, false, presetReadError(presetID, err)
 		}
 		conn, ok := cfg.SlotConnection(kind)
 		if !ok {

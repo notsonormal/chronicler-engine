@@ -3,6 +3,7 @@ package scenarios_test
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -39,23 +40,27 @@ func TestTheDisclosureOfAFailedCallNamesNoInternalKind(t *testing.T) {
 		err  *ports.ModelError
 		line string
 		raw  string
+		// The first try and its retries.
+		tries int
 	}{
 		"an HTTP failure": {
 			&ports.ModelError{Kind: ports.ErrHTTP, Status: 503, Detail: "overloaded"},
 			"The language model could not be reached.",
 			"LLM error: LLM API returned HTTP 503: overloaded",
+			4,
 		},
 		"an unreadable answer": {
 			&ports.ModelError{Kind: ports.ErrParse, ExpectedFormat: "a text", Detail: "no text in it"},
 			"The language model's answer could not be read.",
 			"LLM error: Failed to parse LLM response as a text: no text in it",
+			1,
 		},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				a := harness.New(t)
-				a.Model.Queue("narration", mock.Reply{Err: tc.err}, mock.Reply{Err: tc.err}, mock.Reply{Err: tc.err}, mock.Reply{Err: tc.err})
+				a.Model.Queue("narration", slices.Repeat([]mock.Reply{{Err: tc.err}}, tc.tries)...)
 				a.Run("look")
 				d := harness.ReadDisclosure(a.Status())
 				if d.Line != tc.line || d.Raw != tc.raw {
@@ -235,11 +240,12 @@ func TestProviderAnswers401402403And429ShowCauseSpecificFailureLines(t *testing.
 	cases := []struct {
 		status int
 		line   string
+		tries  int
 	}{
-		{401, "The API key was refused. Check it in Settings."},
-		{403, "The API key was refused. Check it in Settings."},
-		{402, "The provider reports no credit left."},
-		{429, "Too many requests. Wait a moment and try again."},
+		{401, "The API key was refused. Check it in Settings.", 1},
+		{403, "The API key was refused. Check it in Settings.", 1},
+		{402, "The provider reports no credit left.", 1},
+		{429, "Too many requests. Wait a moment and try again.", 4},
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprint(tc.status), func(t *testing.T) {
@@ -247,7 +253,7 @@ func TestProviderAnswers401402403And429ShowCauseSpecificFailureLines(t *testing.
 				a := harness.New(t)
 				detail := fmt.Sprintf(`{"error":"provider detail %d"}`, tc.status)
 				fail := httpFailure(tc.status, detail)
-				a.Model.Queue("narration", fail, fail, fail, fail)
+				a.Model.Queue("narration", slices.Repeat([]mock.Reply{fail}, tc.tries)...)
 				a.Run("look")
 				d := harness.CheckFailed(t, a.Status(), tc.line, detail)
 				if strings.Contains(d.Line, "not sent") {

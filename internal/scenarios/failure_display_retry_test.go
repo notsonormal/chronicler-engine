@@ -184,7 +184,7 @@ func TestStoppingAGameDuringARetryWaitCancelsAtOnceAndMovesNoRoleHealth(t *testi
 		started := make(chan struct{})
 		rate := httpFailure(429, "rate limited")
 		rate.Started = started
-		a.Model.Queue("narration", rate, mock.Reply{Text: "Should not retry after Stop."})
+		a.Model.Queue("narration", rate, mock.Reply{Text: "Should not retry after Stop.", MayStay: true})
 
 		a.Act("look again")
 		<-started

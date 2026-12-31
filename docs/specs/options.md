@@ -428,3 +428,22 @@ And the held Options call of the first Job answers with set A, or fails, after s
 Then the dock keeps set C and never shows set A
 And the dock shows no Options failure
 ```
+
+#### Scenario 34: A set of Options that cannot be saved shows the Options failure
+
+```gherkin
+Given a World with the always-on toggle on and an options agent
+And storage refuses one save of the dock when the options agent answers
+When the client POST /action with command="look"
+And the Game is no longer busy
+Then the offered set is empty
+And the dock shows the Options failure, with the storage error in its disclosure
+And the status display answers Ready with no failure line
+
+Given a Game whose dock offers set A
+And storage refuses one save of the dock when the options agent answers
+When the client POST /action with command="/options"
+And the Game is no longer busy
+Then the offered set is set A
+And the dock shows the Options failure, with the storage error in its disclosure
+```

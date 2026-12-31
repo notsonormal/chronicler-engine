@@ -93,7 +93,7 @@ func TestNoCommentHidesAVetFinding(t *testing.T) {
 	fail(t, problems)
 }
 
-func TestEverySpecScenarioIsCoveredOrSkippedWithAReason(t *testing.T) {
+func TestEverySpecScenarioHasATest(t *testing.T) {
 	t.Parallel()
 	repo, files := repoFiles(t)
 	specs, err := repo.Specs()
@@ -112,9 +112,7 @@ func TestEverySpecScenarioIsCoveredOrSkippedWithAReason(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	coverage := guardrails.CheckCoverage(guardrails.CoverageInput{
-		Specs: specs, Tests: tests, Skips: guardrails.AllSkips(),
-	})
+	coverage := guardrails.CheckCoverage(guardrails.CoverageInput{Specs: specs, Tests: tests})
 	t.Log(coverage.Summary())
 
 	references := map[string]string{}

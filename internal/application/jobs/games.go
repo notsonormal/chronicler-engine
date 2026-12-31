@@ -18,7 +18,7 @@ func (e *Engine) Stop(ctx context.Context, ref jobspec.GameRef) jobspec.Reply {
 	}
 	dock, derr := e.store.Dock(ctx, g.id)
 	if derr != nil {
-		return e.stopFails(g, dockUnread)
+		return e.stopFails(g, derr)
 	}
 	err := e.store.Update(ctx, g.id, func(tx jobspec.Tx) error {
 		if err := tx.SetFailure(ctx, g.id, nil); err != nil {
@@ -27,7 +27,7 @@ func (e *Engine) Stop(ctx context.Context, ref jobspec.GameRef) jobspec.Reply {
 		return tx.SetDock(ctx, g.id, jobspec.Dock{Offered: dock.Offered})
 	})
 	if err != nil {
-		return e.stopFails(g, notSavedLine)
+		return e.stopFails(g, err)
 	}
 	wasBusy := g.busy()
 	e.kill(g, "stop")

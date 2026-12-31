@@ -541,38 +541,57 @@ func TestNarrationAndEventShowNonErrorUnpromptedBadgeAndKeepRoleHealthHealthy(t 
 // [docs/specs/llm_messages.md] SCENARIO: 13
 func TestNonNarrationCallsRecordNoUnpromptedEntries(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t)
-	a.Model.Queue("narration", mock.Reply{Text: "I glance at Katryn beside the vault."})
-	a.Model.Queue("options", mock.Reply{Text: "<Option>Ask Katryn</Option>"})
-	a.Run("/impersonate hello")
-	a.Run("/options")
-
-	gid := a.Game
-	seedCalls(t, a,
-		story.LLMMessage{GameID: &gid, Role: failure.Narrator, Kind: story.CallRewrite, Provider: "Mock", Model: "m", ParsedText: "Draft naming Katryn", At: harness.Now},
-		story.LLMMessage{GameID: &gid, Role: failure.StoryMemory, Kind: story.CallStoryMemory, Provider: "Mock", Model: "m", ParsedText: "Katryn saw the vault", At: harness.Now},
-	)
-
-	calls := a.Calls()
-	var seenKinds []story.CallKind
-	for _, c := range calls {
-		seenKinds = append(seenKinds, c.Kind)
-		if len(c.UnpromptedEntries) != 0 {
-			t.Fatalf("non-narration call %s recorded unprompted entries: %+v", c.Kind, c.UnpromptedEntries)
+	const names = "Katryn waits by the vault."
+	a := newStoryMemoryApp(t, memShapeCutAndWriteAhead, harness.WithSeed(func(s *ports.Shipped) {
+		w := &s.Worlds[0]
+		w.Characters = append(w.Characters, world.Character{ID: "katryn", WorldKey: w.Key, CardSheet: world.CardSheet{Name: "Katryn"}})
+		w.Lorebook = world.Lorebook{
+			CharacterModes: []world.CharacterLoadRule{{CharacterID: "katryn", Mode: world.LoadKeyed, Keys: []string{"Katryn"}}},
+			Entries: []world.LoreEntry{
+				{Key: "vault", Name: "Vault", Text: "Hidden beneath the chapel.", Mode: world.LoadKeyed, Keys: []string{"vault"}},
+				{Key: "cipher", Name: "Cipher", Text: "Used once.", Mode: world.LoadKeyed, Keys: []string{"cipher"}},
+			},
 		}
-		detail := a.Get(fmt.Sprintf("/fragment/llm-messages/%d", c.ID)).Body.String()
-		if strings.Contains(detail, "UNPROMPTED:") {
-			t.Errorf("non-narration record %d shows UNPROMPTED: %s", c.ID, detail)
+	}))
+	a.Model.Queue("narration", mock.Reply{Text: "You find a cipher."}, mock.Reply{Text: names}, mock.Reply{Text: names})
+	a.Model.Queue("memory", sceneReply(names))
+	a.Model.Queue("options", mock.Reply{Text: "<Option>" + names + "</Option>"})
+	a.Model.Queue("quantifier", mock.Reply{Text: names}, mock.Reply{Text: names})
+
+	// The Impersonate Input comes last: its text loads the entries that it names.
+	a.Run("look")
+	a.Run("/options")
+	if rec := a.Post("/rewrite", url.Values{"message": {fmt.Sprint(a.Last().ID)}, "request": {"Shorter."}}); rec.Code != 200 {
+		t.Fatalf("POST /rewrite = %d %s", rec.Code, rec.Body)
+	}
+	a.Done()
+	a.Run("/impersonate hello")
+
+	named := map[story.CallKind]bool{}
+	for _, c := range a.Calls() {
+		if c.Kind == story.CallNarration {
+			if len(c.UnpromptedEntries) != 1 || !strings.Contains(c.UnpromptedEntries[0], `"cipher"`) {
+				t.Errorf("the Narration recorded %q, want the cipher", c.UnpromptedEntries)
+			}
+			continue
+		}
+		if strings.Contains(string(c.RawResponse)+c.ParsedText, "Katryn") {
+			named[c.Kind] = true
+		}
+		if len(c.UnpromptedEntries) != 0 {
+			t.Errorf("the %s call recorded unprompted entries: %q", c.Kind, c.UnpromptedEntries)
+		}
+		if detail := a.Get(fmt.Sprintf("/fragment/llm-messages/%d", c.ID)).Body.String(); strings.Contains(detail, "UNPROMPTED:") {
+			t.Errorf("the record of the %s call shows the badge: %s", c.Kind, detail)
 		}
 	}
 	for _, want := range []story.CallKind{story.CallImpersonate, story.CallQuantifier, story.CallOptions, story.CallRewrite, story.CallStoryMemory} {
-		if !containsCallKind(seenKinds, want) {
-			t.Fatalf("missing call kind %q in %v", want, seenKinds)
+		if !named[want] {
+			t.Errorf("no %s call has an answer that names Katryn", want)
 		}
 	}
-	panel := a.Screen("llm-messages")
-	if strings.Contains(panel, "UNPROMPTED:") || strings.Contains(panel, "llm-message-unprompted") {
-		t.Errorf("panel shows unprompted badge on non-narration calls: %s", panel)
+	if got := strings.Count(a.Screen("llm-messages"), "UNPROMPTED:"); got != 1 {
+		t.Errorf("the panel shows %d badges, want only the one of the Narration", got)
 	}
 }
 
@@ -628,9 +647,8 @@ func TestStopStoringPromptsOmitsRequestAndReplyOnEveryCallKind(t *testing.T) {
 	a.Model.Queue("objective_check",
 		mock.Reply{Text: `[{"key":"arrive","done":false}]`},
 		mock.Reply{Text: `[{"key":"arrive","done":false}]`},
-		mock.Reply{Text: `[{"key":"arrive","done":false}]`},
 	)
-	a.Model.Queue("memory", sceneReply(memoryRep), sceneReply(memoryRep), sceneReply(memoryRep))
+	a.Model.Queue("memory", sceneReply(memoryRep))
 	a.Model.Queue("options", mock.Reply{Text: "<Option>REPLY-OPTIONS-SENTINEL-6</Option>"})
 
 	a.Run(actionPrompt)

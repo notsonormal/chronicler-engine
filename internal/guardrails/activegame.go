@@ -45,6 +45,9 @@ var activeGamePlaces = []ActiveReadPlace{
 	{Target: "ports.InitialGame", File: "internal/application/games/games.go", Function: "Initial"},
 	{Target: "ports.InitialGame", File: "internal/application/jobsteps/store.go", Function: "Initial"},
 	{Target: "jobspec.Store.Initial", File: "internal/application/jobs/requests.go", Function: "initialGame"},
+	// jobspec.Store also satisfies httpkit.GameLookup, so each of the two reads matches both rules.
+	{Target: "httpkit.GameLookup.Initial", File: "internal/application/jobs/requests.go", Function: "initialGame"},
+	{Target: "jobspec.Store.Initial", File: "internal/adapters/http/httpkit/httpkit.go", Function: "ResolveGame"},
 	{Target: "jobs.Engine.initialGame", File: "internal/application/jobs/requests.go", Function: "begin"},
 	{Target: "httpkit.GameLookup.Initial", File: "internal/adapters/http/httpkit/httpkit.go", Function: "ResolveGame"},
 	{Target: "httpkit.ResolveGame", File: "internal/adapters/http/httpkit/httpkit.go", Function: "GameBound"},

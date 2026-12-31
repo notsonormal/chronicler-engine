@@ -422,8 +422,9 @@ func TestEventRetryAfterRetriggerAddsSwipeToRetriggeredEvent(t *testing.T) {
 func TestStoryLogOffersRetriggerOnImpersonateInput(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
-	a.Model.Queue("narration", mock.Reply{Text: "Earlier narration."})
-	a.Run("look")
+	appendMessageWithEvent(t, a, story.MessageNarration, "Earlier narration.", &story.EventRecord{
+		TriggerKey: "omen", Name: "Omen", Direction: "A whisper.",
+	})
 	appendMessageWithEvent(t, a, story.MessageImpersonateInput, "I listen closely.", &story.EventRecord{
 		TriggerKey: "omen", Name: "Omen", Direction: "A whisper.",
 	})

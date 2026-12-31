@@ -447,8 +447,8 @@ func TestWorldsGroupPreviewTruncatesCharacterDescription(t *testing.T) {
 
 	groupPanel := getHTML(t, a, "/screen?parts=worlds&worlds_selection=world:w1:characters")
 	_, groupPreview, _ := strings.Cut(groupPanel, `<section class="world-pane"`)
-	if !strings.Contains(groupPreview, "charword") || !strings.Contains(groupPreview, "…") {
-		t.Errorf("character row missing truncated description with ellipsis:\n%s", groupPreview)
+	if !strings.Contains(groupPreview, "charword…") {
+		t.Errorf("character row does not cut the description after a whole word:\n%s", groupPreview)
 	}
 	if strings.Contains(groupPreview, "CHARTAIL") {
 		t.Errorf("character row unexpectedly shows end of long description:\n%s", groupPreview)
@@ -852,17 +852,18 @@ func TestWorldUpdatePreservesTriggersAndLorebook(t *testing.T) {
 	}
 	a := appWithSingleWorld(t, w)
 
+	before := storedWorld(t, a, "sec_world")
 	postExpectEmpty200(t, a, "/worlds/sec_world", worldFormValues("sec_world", "Updated Name"))
 
 	got := storedWorld(t, a, "sec_world")
 	if got.Name != "Updated Name" {
 		t.Fatalf("Name = %q, want Updated Name", got.Name)
 	}
-	if len(got.Triggers) != 1 || got.Triggers[0].Key != "kept_trig" {
-		t.Fatalf("Triggers = %+v, want kept_trig preserved", got.Triggers)
+	if len(before.Triggers) != 1 || !reflect.DeepEqual(got.Triggers, before.Triggers) {
+		t.Fatalf("Triggers = %+v, want %+v", got.Triggers, before.Triggers)
 	}
-	if len(got.Lorebook.Entries) != 1 || got.Lorebook.Entries[0].Key != "lore1" || len(got.Lorebook.CharacterModes) != 1 {
-		t.Fatalf("Lorebook = %+v, want preserved", got.Lorebook)
+	if len(before.Lorebook.Entries) != 1 || !reflect.DeepEqual(got.Lorebook, before.Lorebook) {
+		t.Fatalf("Lorebook = %+v, want %+v", got.Lorebook, before.Lorebook)
 	}
 }
 

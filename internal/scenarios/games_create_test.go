@@ -237,9 +237,13 @@ func TestScenarioStartPremiseRendersForModelsAndStaysOutOfStoryLog(t *testing.T)
 	a.Act("look")
 	a.Done()
 	reqs := a.RequestTexts("narration")
-	if len(reqs) != 1 ||
-		!strings.Contains(reqs[0], "<StartPremise>\nHow things stood when the story began. The player does not see this note.\nJulian already knows about the vault.\n</StartPremise>") ||
-		!strings.Contains(reqs[0], "--- Vault ---\nHidden beneath the floor.") {
+	if len(reqs) != 1 {
+		t.Fatalf("the Action made %d narrator calls, want 1", len(reqs))
+	}
+	_, loaded, _ := strings.Cut(reqs[0], "<LoadedLore>")
+	loaded, _, _ = strings.Cut(loaded, "</LoadedLore>")
+	if !strings.Contains(reqs[0], "<StartPremise>\nHow things stood when the story began. The player does not see this note.\nJulian already knows about the vault.\n</StartPremise>") ||
+		!strings.Contains(loaded, "--- Vault ---\nHidden beneath the floor.") {
 		t.Fatalf("narrator prompt missing rendered StartPremise or keyed lore:\n%v", reqs)
 	}
 }

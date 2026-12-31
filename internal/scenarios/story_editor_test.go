@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -119,6 +121,18 @@ func TestTheStoryEditorListsAndDrawsTheObjectives(t *testing.T) {
 	picture, pane, _ := strings.Cut(rest, `class="story-pane"`)
 	if boxes, lines := strings.Count(picture, `id="story-box-`), strings.Count(picture, `class="story-wire`); boxes != 4 || lines != 4 {
 		t.Errorf("the picture holds %d boxes and %d lines, want 4 and 4", boxes, lines)
+	}
+	// Each arrow goes down, from an Objective to the one that needs it.
+	for _, wire := range regexp.MustCompile(`d="M\d+ (\d+)C[^"]* (\d+)"`).FindAllStringSubmatch(picture, -1) {
+		from, _ := strconv.Atoi(wire[1])
+		if to, _ := strconv.Atoi(wire[2]); from >= to {
+			t.Errorf("the line %s goes up", wire[0])
+		}
+	}
+	for _, later := range []string{"The park", "The plaza", "Dinner"} {
+		if strings.Contains(pane, later) {
+			t.Errorf("the pane says that a Game starts at %q", later)
+		}
 	}
 	inOrder(t, pane, "Where a Game starts", "Intro", "The mall")
 	contains(t, body, `data-story-undo disabled`)
