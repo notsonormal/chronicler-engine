@@ -855,7 +855,6 @@ test("encrypted browser storage hides plaintext in IndexedDB, rotates keys inclu
       expect(combined).not.toContain(secret);
     }
 
-    // Rotate [key2, key1]: restores key1-sealed save and re-seals state, games, and uploaded image under key2.
     await engine1.stop();
     const engineRot = await launch({}, { storageMode: "browser", addr: host, env: { CHRONICLER_ENCRYPTION_KEY: `${key2},${key1}` } });
     await page.reload();
@@ -874,7 +873,6 @@ test("encrypted browser storage hides plaintext in IndexedDB, rotates keys inclu
     }
     await waitForSyncedGeneration(page, meta1.generation + 1);
 
-    // Retire key1 (key2 only): restored session still opens including uploaded image.
     await engineRot.stop();
     const engine2 = await launch({}, { storageMode: "browser", addr: host, env: { CHRONICLER_ENCRYPTION_KEY: key2 } });
     await page.reload();
@@ -887,7 +885,6 @@ test("encrypted browser storage hides plaintext in IndexedDB, rotates keys inclu
     const imgOk = await uploadedImg.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0);
     expect(imgOk).toBe(true);
 
-    // Restart with a wrong key (key3): shows the error notice with Forget everything without crashing.
     await engine2.stop();
     await launch({}, { storageMode: "browser", addr: host, env: { CHRONICLER_ENCRYPTION_KEY: key3 } });
 

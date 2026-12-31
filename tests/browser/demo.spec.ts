@@ -226,7 +226,6 @@ test("privacy notice gates the first Action in demo mode, remembers acknowledgem
     await expect(page.locator("#status-display")).toHaveText("Ready");
     expect(stub.calls.some((c) => c.auth === "Bearer demo-test-secret-key")).toBe(true);
 
-    // Wait for IndexedDB sync, clear localStorage only, and reload: an already-played Game skips the privacy notice.
     await waitForIndexedDBSync(page);
     await page.evaluate(() => localStorage.removeItem("chronicle.demoPrivacyAck"));
     await page.reload();

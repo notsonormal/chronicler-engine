@@ -50,8 +50,6 @@ func CheckKey(c settings.Connection, env Env) error {
 	return &ports.MissingKeyError{Connection: c.Label(), EnvVar: atDefault, Detail: detail}
 }
 
-// ResolveKey enforces DemoPolicy and returns the effective API key without letting visitor
-// Connections fall back to server environment variables.
 func ResolveKey(c settings.Connection, env Env, demo DemoKey) (string, error) {
 	if !demo.Policy.Enabled {
 		if err := CheckKey(c, env); err != nil {

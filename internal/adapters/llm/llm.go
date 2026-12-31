@@ -64,7 +64,6 @@ func WithDemoPolicy(policy settings.DemoPolicy) Option {
 	return func(c *Client) { c.demo = policy }
 }
 
-// WithLockedBaseURLOverride redirects only the locked demo Connection to a test server URL.
 func WithLockedBaseURLOverride(baseURL string) Option {
 	return func(c *Client) { c.lockedBaseURLOverride = strings.TrimSpace(baseURL) }
 }

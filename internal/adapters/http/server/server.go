@@ -588,7 +588,6 @@ type screenOptions struct {
 
 type partRenderer func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error)
 
-// partRenderers has one entry for each of `render.KnownParts`; a test keeps the two in step.
 func (s *server) partRenderers() map[string]partRenderer {
 	onGame := func(build func(ctx context.Context, reader *views.Reader, game ident.GameID) (string, error)) partRenderer {
 		return func(ctx context.Context, reader *views.Reader, game *ident.GameID, _ screenOptions) (string, error) {

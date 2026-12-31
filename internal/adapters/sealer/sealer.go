@@ -1,5 +1,3 @@
-// Package sealer provides AES-256-GCM sealing and key rotation for stored
-// browser-storage payloads and database secrets.
 package sealer
 
 import (
@@ -16,26 +14,18 @@ import (
 )
 
 const (
-	// KeyBytes is the required decoded length of each AES-256 key.
-	KeyBytes = 32
-	// BinaryMagic prefixes sealed binary payloads (version 1).
+	KeyBytes    = 32
 	BinaryMagic = "CHRENC\x01"
-	// TextPrefix prefixes sealed string values (version 1).
-	TextPrefix = "enc:v1:"
+	TextPrefix  = "enc:v1:"
 )
 
-// ErrDecrypt reports that a sealed payload or string could not be authenticated
-// with any configured key or had an invalid envelope.
 var ErrDecrypt = errors.New("sealer: decryption failed")
 
-// Sealer seals new values with the primary key and opens values sealed with
-// any configured key, supporting key rotation.
 type Sealer struct {
 	aeads []cipher.AEAD
 }
 
-// New constructs a Sealer from one or more 32-byte keys. Encryption uses keys[0];
-// decryption tries keys in order.
+// keys[0] encrypts; Open tries keys in order.
 func New(keys [][]byte) (*Sealer, error) {
 	if len(keys) == 0 {
 		return nil, errors.New("sealer: at least one encryption key is required")
@@ -58,8 +48,6 @@ func New(keys [][]byte) (*Sealer, error) {
 	return &Sealer{aeads: aeads}, nil
 }
 
-// ParseKeys parses one or more base64-encoded 32-byte keys separated by commas
-// or newlines. Empty lines and surrounding whitespace are ignored.
 func ParseKeys(raw, source string) (*Sealer, error) {
 	if strings.TrimSpace(source) == "" {
 		source = "encryption key input"
@@ -85,7 +73,6 @@ func ParseKeys(raw, source string) (*Sealer, error) {
 	return New(keys)
 }
 
-// LoadFile reads and parses encryption keys from a file path.
 func LoadFile(path string) (*Sealer, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, errors.New("load encryption keys: file path must not be empty")
@@ -128,7 +115,6 @@ func decodeKeyToken(tok string) ([]byte, error) {
 	return decoded, nil
 }
 
-// IsSealed reports whether data carries the binary sealing envelope header.
 func IsSealed(data []byte) bool {
 	return bytes.HasPrefix(data, []byte(BinaryMagic))
 }
@@ -160,12 +146,10 @@ func (s *Sealer) openRaw(raw, aad []byte) ([]byte, error) {
 	return nil, ErrDecrypt
 }
 
-// Seal encrypts plaintext into a versioned binary envelope with a fresh random nonce.
 func (s *Sealer) Seal(plaintext []byte) ([]byte, error) {
 	return s.sealRaw([]byte(BinaryMagic), plaintext, []byte(BinaryMagic))
 }
 
-// Open decrypts a binary envelope sealed by Seal using any configured key.
 func (s *Sealer) Open(sealed []byte) ([]byte, error) {
 	if !IsSealed(sealed) {
 		return nil, ErrDecrypt
@@ -173,7 +157,6 @@ func (s *Sealer) Open(sealed []byte) ([]byte, error) {
 	return s.openRaw(sealed[len(BinaryMagic):], []byte(BinaryMagic))
 }
 
-// SealString encrypts plaintext into an "enc:v1:" base64 envelope with a fresh random nonce.
 func (s *Sealer) SealString(plaintext string) (string, error) {
 	raw, err := s.sealRaw(nil, []byte(plaintext), []byte(TextPrefix))
 	if err != nil {
@@ -182,7 +165,6 @@ func (s *Sealer) SealString(plaintext string) (string, error) {
 	return TextPrefix + base64.StdEncoding.EncodeToString(raw), nil
 }
 
-// OpenString decrypts an "enc:v1:" string sealed by SealString using any configured key.
 func (s *Sealer) OpenString(sealed string) (string, error) {
 	payload, ok := strings.CutPrefix(sealed, TextPrefix)
 	if !ok {

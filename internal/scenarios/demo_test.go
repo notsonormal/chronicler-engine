@@ -651,7 +651,6 @@ func TestVisitorConnectionsNeverInheritServerEnvKeys(t *testing.T) {
 	rig := newDemoRigWithTransport(t, nil)
 	c := rig.newClient(t)
 
-	// Keyless visitor OpenRouter and OpenCode Go connections are refused on add and test with 0 outbound calls.
 	if rec := c.postForm("/connections/add", demoConnForm("Keyless OR", "openrouter", "openai/gpt-4o-mini", "", "")); rec.Code != http.StatusBadRequest {
 		t.Fatalf("add keyless OR = %d, want 400", rec.Code)
 	}
@@ -662,7 +661,6 @@ func TestVisitorConnectionsNeverInheritServerEnvKeys(t *testing.T) {
 		t.Fatalf("keyless visitor attempt made %d outbound calls", len(rig.capturedCalls()))
 	}
 
-	// Add visitor connection with own key, assign Narrator and Quantifier, and play an Action.
 	const visitorSecret = "visitor-own-key-only"
 	if rec := c.postForm("/connections/add", demoConnForm("Visitor OR", "openrouter", "openai/gpt-4o-mini", visitorSecret, "")); rec.Code != http.StatusOK {
 		t.Fatalf("add visitor OR = %d %s", rec.Code, rec.Body.String())
@@ -716,7 +714,6 @@ func TestVisitorConnectionsNeverInheritServerEnvKeys(t *testing.T) {
 	if len(panel.MissingAPIKeyWarnings) != 0 {
 		t.Fatalf("unexpected missing API key warnings: %+v", panel.MissingAPIKeyWarnings)
 	}
-	// Clear key must be refused on edit.
 	editForm := demoConnForm("Visitor OR", "openrouter", "openai/gpt-4o-mini", "", "")
 	editForm.Set("clear_api_key", "true")
 	if rec := c.postForm("/connections/"+string(visitorID)+"/edit", editForm); rec.Code != http.StatusBadRequest {
@@ -732,7 +729,6 @@ func TestVisitorConnectionsAllowOnlyStandardProvidersAndBlockRedirects(t *testin
 	})
 	c := rig.newClient(t)
 
-	// Disallowed providers: ollama and mock.
 	for _, prov := range []string{"ollama", "mock"} {
 		if rec := c.postForm("/connections/add", demoConnForm("Bad "+prov, prov, "m", "k", "")); rec.Code != http.StatusBadRequest {
 			t.Fatalf("add %s = %d, want 400", prov, rec.Code)
@@ -742,7 +738,6 @@ func TestVisitorConnectionsAllowOnlyStandardProvidersAndBlockRedirects(t *testin
 		}
 	}
 
-	// Disallowed URLs: local, metadata IP, custom port, trailing slash, userinfo.
 	badURLs := []string{
 		rig.trap.URL,
 		"http://127.0.0.1:8080/v1",
@@ -764,7 +759,6 @@ func TestVisitorConnectionsAllowOnlyStandardProvidersAndBlockRedirects(t *testin
 		t.Fatalf("trap server received %d requests, want 0", rig.trapHits.Load())
 	}
 
-	// Upstream redirect on locked connection is blocked by llm.Client.
 	rig.mu.Lock()
 	rig.nextFn = func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, rig.trap.URL+"/steal", http.StatusTemporaryRedirect)
@@ -801,7 +795,6 @@ func TestTamperedBrowserStorageAndGameImportCannotBypassDemoRules(t *testing.T) 
 	}
 	gameRaw := c.get("/browser-storage/game?id=1").Body.Bytes()
 
-	// Tamper locked connection and privacy/text-check flags: restore overwrites them.
 	tampered := st
 	tampered.Settings.StopStoringPrompts = false
 	tampered.Settings.TextCheck.Mode = settings.TextCheckGrammar
@@ -841,7 +834,6 @@ func TestTamperedBrowserStorageAndGameImportCannotBypassDemoRules(t *testing.T) 
 		t.Fatalf("locked connection not overwritten on restore: %+v", restoredState.Settings.Connections[0])
 	}
 
-	// Forbidden visitor connection in restore is refused with 400.
 	bad := restoredState
 	bad.Settings.Connections = append(bad.Settings.Connections, settings.Connection{
 		ID: "v-bad", Name: "Evil", Provider: settings.ProviderOllama, Model: "llama3",
@@ -854,7 +846,6 @@ func TestTamperedBrowserStorageAndGameImportCannotBypassDemoRules(t *testing.T) 
 		t.Fatalf("restore with forbidden connection = %d, want 400", rec.Code)
 	}
 
-	// Exporting and re-importing a Game file keeps only the server's locked Connection.
 	gameZip := c.get("/games/1/export").Body.Bytes()
 	var impBuf bytes.Buffer
 	imw := multipart.NewWriter(&impBuf)
@@ -923,7 +914,6 @@ func TestDemoBudgetExhaustionReportedOnlyForLockedConnection(t *testing.T) {
 		})
 	}
 
-	// On a visitor's own Connection, 403 Key limit exceeded and 402 must NOT report DemoBudgetExhausted.
 	visitorRig := newDemoRigWithTransport(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
@@ -962,7 +952,6 @@ func TestDemoBudgetExhaustionReportedOnlyForLockedConnection(t *testing.T) {
 		t.Fatal("visitor failure must not set DemoBudgetExhausted")
 	}
 
-	// Also verify HTTP 402 on visitor connection shows LineNoCredit and never DemoBudgetExhausted.
 	visitorRig.mu.Lock()
 	visitorRig.nextFn = func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

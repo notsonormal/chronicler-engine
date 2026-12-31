@@ -313,8 +313,7 @@ func (s *Service) PurgeStoredPrompts(ctx context.Context) (int, error) {
 	return s.store.PurgeLLMPrompts(ctx, calls.SafeErrorText)
 }
 
-// It is here, and not with the presets, because every change of the Settings must take the same
-// lock: the others write back the whole record that they read.
+// Lives on settings.Service so it shares s.mu with full-record Settings writes.
 func (s *Service) SetModeDefault(ctx context.Context, mode world.NarratorMode, presetID ident.PresetID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

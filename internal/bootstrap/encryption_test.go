@@ -130,7 +130,6 @@ func TestEncryptionKeyConfigValidationAndPrecedence(t *testing.T) {
 		t.Fatalf("error %q lacks file path %q", err, emptyFile)
 	}
 
-	// CHRONICLER_ENCRYPTION_KEY overrides encryption_key_file when both are set.
 	keyEnv := testB64Key(0x20)
 	keyFile := filepath.Join(t.TempDir(), "other.key")
 	if err := os.WriteFile(keyFile, []byte(testB64Key(0x70)+"\n"), 0o600); err != nil {
@@ -160,7 +159,6 @@ func TestEncryptionKeyConfigValidationAndPrecedence(t *testing.T) {
 	}
 	_ = app1.Close()
 
-	// Opening with only the file key fails because env key encrypted the row.
 	if bad, err := bootstrap.Build(ctx, bootstrap.Config{
 		StorageMode:       bootstrap.StorageSQLite,
 		DBPath:            dbPath,
@@ -172,7 +170,6 @@ func TestEncryptionKeyConfigValidationAndPrecedence(t *testing.T) {
 		_ = bad.Close()
 		t.Fatal("expected Build with file key only to fail when env key encrypted the DB")
 	}
-	// Opening with only the env key succeeds.
 	app2, err := bootstrap.Build(ctx, bootstrap.Config{
 		StorageMode: bootstrap.StorageSQLite,
 		DBPath:      dbPath,
@@ -257,7 +254,6 @@ func TestSQLiteEncryptionAtRestRotationStartupCheckAndOfflineExport(t *testing.T
 	}
 	llmMu.Unlock()
 
-	// Verify SQLite file on disk holds enc:v1: ciphertext and no plaintext key bytes.
 	rawBytes, err := os.ReadFile(dbPath)
 	if err != nil {
 		t.Fatal(err)
@@ -279,7 +275,6 @@ func TestSQLiteEncryptionAtRestRotationStartupCheckAndOfflineExport(t *testing.T
 		t.Fatalf("connections.api_key = %q, want enc:v1: ciphertext", dbStoredKey)
 	}
 
-	// Starting without key or with wrong key fails startup clearly.
 	noKeyCfg := cfg
 	noKeyCfg.EncryptionKeyFile = ""
 	if bad, err := bootstrap.Build(ctx, noKeyCfg); err == nil {
@@ -298,7 +293,6 @@ func TestSQLiteEncryptionAtRestRotationStartupCheckAndOfflineExport(t *testing.T
 		t.Fatalf("wrong key error = %q, want encryption key mention", err)
 	}
 
-	// Offline export succeeds without any encryption key and outputs zero API key bytes.
 	expBytes, err := bootstrap.Export(ctx, bootstrap.ExportConfig{
 		DataDirs: []string{dataDir},
 		DBPath:   dbPath,
@@ -311,7 +305,6 @@ func TestSQLiteEncryptionAtRestRotationStartupCheckAndOfflineExport(t *testing.T
 		t.Fatalf("offline Export leaked key material: %s", expBytes)
 	}
 
-	// Rotate keys: prepend k2 ahead of k1, save Settings to re-encrypt with k2, then drop k1.
 	if err := os.WriteFile(keyFile, []byte(k2+"\n"+k1+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +326,6 @@ func TestSQLiteEncryptionAtRestRotationStartupCheckAndOfflineExport(t *testing.T
 		t.Fatal(err)
 	}
 
-	// Reopen with k2 alone; it opens and still sends the decrypted API key.
 	if err := os.WriteFile(keyFile, []byte(k2+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -369,7 +361,6 @@ func TestBrowserStorageSealingRotationPlainMigrationAndWrongKey(t *testing.T) {
 	const actionText = "unique-lantern-cipher-action"
 	const charName = "Cipher Keeper"
 
-	// 1. Sealed server with k1.
 	sig1 := newStepSignal()
 	base1 := "http://" + servingAddr.FindStringSubmatch(startEngine(t, bootstrap.Config{
 		Addr:        "127.0.0.1:0",
@@ -448,7 +439,6 @@ func TestBrowserStorageSealingRotationPlainMigrationAndWrongKey(t *testing.T) {
 		}
 	}
 
-	// Unchanged Game 2 and unchanged image keep identical wire hashes across an Action in Game 1.
 	if status, body := httpPostFormWithClient(t, c1, base1+"/action", url.Values{"command": {"second-turn-action"}}); status != http.StatusOK {
 		t.Fatalf("POST /action 2 = (%d, %s)", status, body)
 	}
@@ -469,7 +459,6 @@ func TestBrowserStorageSealingRotationPlainMigrationAndWrongKey(t *testing.T) {
 	}
 	save2 := fetchFullBrowserStorage(t, c1, base1)
 
-	// 2. Wrong key and missing key both refuse sealed restore with 400.
 	baseNoKey := "http://" + servingAddr.FindStringSubmatch(startEngine(t, bootstrap.Config{
 		Addr:        "127.0.0.1:0",
 		StorageMode: bootstrap.StorageBrowser,
@@ -492,7 +481,6 @@ func TestBrowserStorageSealingRotationPlainMigrationAndWrongKey(t *testing.T) {
 		t.Fatalf("restore sealed with wrong key = %d, want 400", code)
 	}
 
-	// 3. Key rotation [k2, k1]: restores k1-sealed save and re-seals next save with k2.
 	sigRot := newStepSignal()
 	baseRot := "http://" + servingAddr.FindStringSubmatch(startEngine(t, bootstrap.Config{
 		Addr:        "127.0.0.1:0",
@@ -515,7 +503,6 @@ func TestBrowserStorageSealingRotationPlainMigrationAndWrongKey(t *testing.T) {
 		t.Fatalf("rotated server did not re-seal image wire hash")
 	}
 
-	// New server with k2 alone accepts the re-sealed save (including re-sealed image).
 	baseK2 := "http://" + servingAddr.FindStringSubmatch(startEngine(t, bootstrap.Config{
 		Addr:        "127.0.0.1:0",
 		StorageMode: bootstrap.StorageBrowser,
@@ -527,7 +514,6 @@ func TestBrowserStorageSealingRotationPlainMigrationAndWrongKey(t *testing.T) {
 		t.Fatalf("k2-only restore after rotation = (%d, %s)", code, body)
 	}
 
-	// 4. Plain save migration: plain save from unencrypted server restores onto encrypted server and re-seals.
 	sigPlain := newStepSignal()
 	basePlain := "http://" + servingAddr.FindStringSubmatch(startEngine(t, bootstrap.Config{
 		Addr:        "127.0.0.1:0",

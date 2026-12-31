@@ -54,16 +54,10 @@ export interface Engine {
 
 const START_LIMIT_MS = 15_000;
 
-/**
- * No test can use a real provider key. The variables of internal/domain/settings/connection.go
- * are set empty, not removed: the engine would fill a missing one from a .env file.
- */
+/** Set empty, not removed: the engine fills missing keys (internal/domain/settings/connection.go) from .env. */
 const noProviderKeys = { OPENROUTER_API_KEY: "", OPENCODE_GO_API_KEY: "" };
 
-/**
- * `images/` is symlinked to `smallImagesDir` (or `data/images/` with `shippedImages`), so
- * `prepareData` must not write under `images/` (uploaded pictures go to the SQLite file).
- */
+/** `prepareData` must not write under `images/`, which symlinks to shared fixtures. */
 export async function startEngine(script: Script = {}, opts: EngineOptions = {}): Promise<Engine> {
   const dir = mkdtempSync(join(tmpdir(), engineFolderPrefix));
   const data = join(dir, "data");
@@ -144,8 +138,7 @@ export async function startEngine(script: Script = {}, opts: EngineOptions = {})
     env.CHRONICLER_MOCK_SCRIPT = scriptPath;
   }
 
-  // setpriv makes the kernel kill the engine when its worker dies. A killed worker runs no
-  // teardown, and the engine would stay.
+  // A killed worker skips teardown, which would otherwise leave the engine running.
   const child = spawn(
     "setpriv",
     ["--pdeathsig", "KILL", "--", binaryPath, ...args],

@@ -1,26 +1,20 @@
-// Package failure holds the failure line of a Game: what the status display shows when a
-// Job ends badly, and the Roles whose calls the failure banner tracks.
 package failure
 
 import "strings"
 
-// Failure is stored as JSON in `games.failure`.
 type Failure struct {
-	// Line is the one clamped line of the status display.
 	Line string `json:"line"`
-	// Raw is the text of the Details disclosure.
-	Raw string `json:"raw"`
+	Raw  string `json:"raw"`
 }
 
-// Each Kind has its own line, so the player reads what to do and not a stack of text.
 type Kind int
 
 const (
 	Unreachable Kind = iota
 	TimedOut
-	AuthRefused // 401, 403
-	NoCredit    // 402
-	RateLimited // 429
+	AuthRefused
+	NoCredit
+	RateLimited
 	PromptTooLong
 	UnreadableAnswer
 	TokenBudgetSpent

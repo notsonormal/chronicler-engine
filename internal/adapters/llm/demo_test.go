@@ -72,7 +72,6 @@ func TestClientBlocksRedirectsAndDisallowedDemoTargets(t *testing.T) {
 		t.Fatalf("redirect target received %d request(s), want 0", targetHits.Load())
 	}
 
-	// Visitor connection with local/private URL must fail before any network dial.
 	_, err = client.Complete(context.Background(), ports.ModelRequest{
 		Connection: settings.Connection{
 			ID:       "visitor-1",

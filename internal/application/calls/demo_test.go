@@ -50,7 +50,6 @@ func TestDemoKeyIsolationAndLimitClassification(t *testing.T) {
 		return ""
 	}
 
-	// Visitor connection without its own key returns MissingKeyError without env var, never falls back to env or demo key.
 	keylessVisitor := settings.Connection{ID: "v1", Name: "Visitor", Provider: settings.ProviderOpenRouter, Model: "m"}
 	_, keylessErr := calls.ResolveKey(keylessVisitor, env, demo)
 	var missingErr *ports.MissingKeyError
@@ -60,28 +59,23 @@ func TestDemoKeyIsolationAndLimitClassification(t *testing.T) {
 	if line := calls.FailureOf(keylessErr).Line; line != "No key: Visitor (set in Settings)." {
 		t.Fatalf("keyless visitor FailureOf line = %q", line)
 	}
-	// Disallowed provider on visitor connection still returns ErrInvalidInput.
 	badProviderVisitor := settings.Connection{ID: "v-bad", Name: "Local", Provider: settings.ProviderOllama, Model: "m"}
 	if _, err := calls.ResolveKey(badProviderVisitor, env, demo); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("ollama visitor ResolveKey = %v, want ErrInvalidInput", err)
 	}
 
-	// Locked demo connection receives only the demo key, never a connection-embedded key.
 	locked := demo.Policy.LockedConnection
 	gotKey, err := calls.ResolveKey(locked, env, demo)
 	if err != nil || gotKey != demoSecret {
 		t.Fatalf("locked ResolveKey = (%q, %v), want (%q, nil)", gotKey, err, demoSecret)
 	}
 
-	// Visitor connection with its own key receives only its own key.
 	ownVisitor := settings.Connection{ID: "v2", Name: "Visitor Own", Provider: settings.ProviderOpenCodeGo, Model: "m", APIKey: visitorSecret}
 	gotVisitorKey, err := calls.ResolveKey(ownVisitor, env, demo)
 	if err != nil || gotVisitorKey != visitorSecret {
 		t.Fatalf("visitor ResolveKey = (%q, %v), want (%q, nil)", gotVisitorKey, err, visitorSecret)
 	}
 
-	// 402 / 403 / 200 key-limit errors on locked demo connection yield DemoLimitReached;
-	// non-budget limits (Rate limit exceeded, Context limit exceeded) do not.
 	var logBuf bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	store, err := memstore.Open(ports.Options{Clock: clock{}.Now})
@@ -131,7 +125,6 @@ func TestDemoKeyIsolationAndLimitClassification(t *testing.T) {
 		t.Fatalf("visitor 402 line = %q, want %q", got, failure.LineNoCredit)
 	}
 
-	// Keyless visitor call logs via logMissingKey, not logCallFailure.
 	var keyLogBuf bytes.Buffer
 	keyLog := slog.New(slog.NewTextHandler(&keyLogBuf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	keyRec := calls.New(func(settings.Connection) (ports.Model, error) { return m, nil }, store, clock{}, env, keyLog).

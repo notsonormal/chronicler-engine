@@ -54,8 +54,7 @@ func (ts *TestService) WithDemo(demo calls.DemoKey) *TestService {
 	return ts
 }
 
-// TestSaved gives the name of the Connection as well, also when the test fails. The name is empty
-// when the Connection could not be read.
+// Returns conn.Name even when TestConnection fails; returns "" if the Connection could not be read.
 func (ts *TestService) TestSaved(ctx context.Context, id ident.ConnectionID) (name string, res TestResult, err error) {
 	cfg, err := ts.settings.Get(ctx)
 	if err != nil {

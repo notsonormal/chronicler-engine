@@ -108,7 +108,6 @@ func TestSQLiteAPIKeySealingRotationAndSkipAPIKeys(t *testing.T) {
 
 	const secretKey = "sk-sqlite-api-key-secret"
 
-	// 1. Save with k1; disk holds enc:v1: ciphertext and no plaintext key.
 	st1, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()}, sqlite.WithSealer(s1))
 	memstore.WantOK(t, "OpenSQLite s1", err)
 	cfg, err := st1.Settings(ctx)
@@ -126,7 +125,6 @@ func TestSQLiteAPIKeySealingRotationAndSkipAPIKeys(t *testing.T) {
 		t.Fatalf("stored api_key = %q, want enc:v1: without plaintext", storedRaw)
 	}
 
-	// 2. Reopen without sealer or with wrong sealer fails startup cleanly.
 	if bad, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()}); err == nil {
 		_ = bad.Close()
 		t.Fatal("expected OpenSQLite without sealer to fail")
@@ -140,7 +138,6 @@ func TestSQLiteAPIKeySealingRotationAndSkipAPIKeys(t *testing.T) {
 		t.Fatalf("wrong key error = %q, want mention of encryption key", err)
 	}
 
-	// 3. OpenReadOnly SkipAPIKeys succeeds without sealer and returns empty API key.
 	roSkip, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()}, sqlite.SkipAPIKeys())
 	memstore.WantOK(t, "OpenReadOnly SkipAPIKeys", err)
 	roCfg, err := roSkip.Settings(ctx)
@@ -150,7 +147,6 @@ func TestSQLiteAPIKeySealingRotationAndSkipAPIKeys(t *testing.T) {
 	}
 	memstore.WantOK(t, "Close roSkip", roSkip.Close())
 
-	// 4. Rotate [k2, k1]: opens old k1 ciphertext, SaveSettings re-encrypts with k2.
 	stRot, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()}, sqlite.WithSealer(sRotated))
 	memstore.WantOK(t, "OpenSQLite rotated", err)
 	gotRot, err := stRot.Settings(ctx)
@@ -161,7 +157,6 @@ func TestSQLiteAPIKeySealingRotationAndSkipAPIKeys(t *testing.T) {
 	memstore.WantOK(t, "SaveSettings re-seal with k2", stRot.SaveSettings(ctx, gotRot))
 	memstore.WantOK(t, "Close stRot", stRot.Close())
 
-	// 5. Dropping k1 now works with k2 alone.
 	st2, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()}, sqlite.WithSealer(s2Only))
 	memstore.WantOK(t, "OpenSQLite k2Only", err)
 	got2, err := st2.Settings(ctx)

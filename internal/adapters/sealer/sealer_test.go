@@ -77,7 +77,6 @@ func TestSealerBinaryAndStringRoundTripFreshNonceAndRotation(t *testing.T) {
 		t.Fatalf("OpenString(enc1) = (%q, %v), want %q", gotText, err, secretText)
 	}
 
-	// Rotate: newKey first, oldKey second.
 	rotated, err := sealer.New([][]byte{newKey, oldKey})
 	if err != nil {
 		t.Fatalf("New(rotated): %v", err)
@@ -89,7 +88,6 @@ func TestSealerBinaryAndStringRoundTripFreshNonceAndRotation(t *testing.T) {
 		t.Fatalf("rotated OpenString(old) = (%q, %v)", got, err)
 	}
 
-	// New seals use newKey[0], so oldSealer alone cannot open them while newOnly can.
 	newOnly, err := sealer.New([][]byte{newKey})
 	if err != nil {
 		t.Fatalf("New(newOnly): %v", err)
@@ -167,8 +165,7 @@ func TestSealerRejectsTamperedAndWrongKeyPayloads(t *testing.T) {
 	if _, err := s1.OpenString(strings.TrimRight(encEmpty, "=")); !errors.Is(err, sealer.ErrDecrypt) {
 		t.Fatalf("unpadded base64 OpenString = %v, want ErrDecrypt", err)
 	}
-	// Flip an unused trailing padding bit in a 28-byte (== padded) sealed string:
-	// non-strict StdEncoding ignores it and would decrypt successfully, while Strict() rejects it.
+	// Non-strict StdEncoding ignores trailing padding bits before "==", so flip one to verify Strict() rejects it.
 	const b64Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 	nonCanonical := []byte(encEmpty)
 	pos := len(nonCanonical) - 3

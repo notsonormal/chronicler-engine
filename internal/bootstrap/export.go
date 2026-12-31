@@ -18,11 +18,9 @@ import (
 )
 
 type ExportConfig struct {
-	// Ordered shipped data overlaid under stored user edits.
 	DataDirs []string
-	// Existing SQLite file, opened strictly read-only.
-	DBPath string
-	// Positive numeric Game ID or "active". Ignored when List is true.
+	DBPath   string
+	// Positive numeric Game ID or "active"; must be empty when List is true.
 	Game string
 	List bool
 }

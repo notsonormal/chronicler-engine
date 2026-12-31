@@ -50,8 +50,7 @@ type Reader struct {
 	snap                    *boundSnapshot
 }
 
-// NewReader takes the Worlds service that the edits go through, because that one knows what Undo can
-// take back.
+// worlds must be the edit-side Worlds service, which holds Undo state.
 func NewReader(store ports.Store, worlds *catalogue.Worlds, engine jobspec.Engine) *Reader {
 	return &Reader{store: store, worlds: worlds, engine: engine}
 }
@@ -86,7 +85,7 @@ func (r *Reader) WithBrowserStorageMode(enabled bool) *Reader {
 	return r
 }
 
-// Returns a new Reader copy so concurrent requests do not share snap.
+// Copies r so concurrent requests do not share snap.
 func (r *Reader) WithSnapshot(game ident.GameID, snap jobspec.GameSnapshot) *Reader {
 	return &Reader{
 		store:                   r.store,

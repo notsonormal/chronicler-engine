@@ -278,15 +278,15 @@ type Tx interface {
 type Store interface {
 	Reader
 	Update(ctx context.Context, id GameID, fn func(Tx) error) error
-	// Returns *InvalidError when the choice violates Game rules.
+	// Returns *InvalidError.
 	SetRoom(ctx context.Context, id GameID, choice rules.RoomChoice) error
 	// Returns *InvalidError if the Game is missing or a preset is disallowed.
 	SaveSettings(ctx context.Context, id GameID, displayName string, chosen story.GameSettings) error
-	// Returns *InvalidError or *ConflictError on validation/concurrent-edit conflict.
+	// Returns *InvalidError or *ConflictError.
 	SavePlayerChanges(ctx context.Context, id GameID, edit PlayerCardEdit) (bool, error)
-	// Returns *InvalidError or *ConflictError on validation/concurrent-edit conflict.
+	// Returns *InvalidError or *ConflictError.
 	ResetPlayerField(ctx context.Context, id GameID, reset PlayerFieldReset) (bool, error)
-	// Returns *InvalidError or *ConflictError on validation/concurrent-edit conflict.
+	// Returns *InvalidError or *ConflictError.
 	SetCardChangeUndone(ctx context.Context, id GameID, undo CardChangeUndo) error
 	RecordCall(ctx context.Context, call CallRecord) (int64, error)
 

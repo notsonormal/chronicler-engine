@@ -70,8 +70,7 @@ func fileDSN(abs string, writer bool) string {
 	return "file:" + u.EscapedPath() + "?" + strings.Join(params, "&")
 }
 
-// Reads user_version from the file header so a too-new or invalid brand-new DB is rejected
-// before SQLite creates -wal/-shm sidecars or takes the lock. ok=false means query SQLite.
+// Reads the file header before SQLite can create sidecars or take a lock; ok=false means fall back to querying SQLite.
 func peekUserVersion(path string) (version int, ok bool) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -140,7 +139,6 @@ func enableWAL(ctx context.Context, db *sql.DB, folder string) error {
 	return nil
 }
 
-// SecretSealer seals and opens secret strings stored in SQLite.
 type SecretSealer interface {
 	SealString(plaintext string) (string, error)
 	OpenString(ciphertext string) (string, error)
@@ -151,17 +149,14 @@ type openConfig struct {
 	skipAPIKeys bool
 }
 
-// Option configures optional SQLite store behaviors such as API key encryption.
 type Option func(*openConfig)
 
-// WithSealer configures encryption at rest for stored Connection API keys.
 func WithSealer(s SecretSealer) Option {
 	return func(c *openConfig) {
 		c.sealer = s
 	}
 }
 
-// SkipAPIKeys omits reading and decrypting Connection API keys (used by offline export).
 func SkipAPIKeys() Option {
 	return func(c *openConfig) {
 		c.skipAPIKeys = true
@@ -215,8 +210,7 @@ func OpenSQLite(ctx context.Context, path string, opts ports.Options, extra ...O
 			return fail(err)
 		}
 	} else if _, statErr := os.Stat(abs + "-wal"); statErr == nil {
-		// Query PRAGMA user_version read-only before opening a writable pool so a too-new
-		// database with an uncheckpointed WAL is refused without opening writable.
+		// Check user_version read-only so a too-new DB with an uncheckpointed WAL is refused without opening writable.
 		roVer, roErr := readUserVersionReadOnly(ctx, abs)
 		if roErr != nil {
 			return fail(roErr)

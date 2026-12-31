@@ -215,7 +215,6 @@ func TestBootstrapDemoModeKeyPrecedenceRedirectsAndRestore(t *testing.T) {
 		PrivacyURL:    "https://openrouter.ai/privacy",
 	}
 
-	// Missing both demo and OpenRouter env keys fails startup cleanly.
 	if app, err := bootstrap.Build(context.Background(), bootstrap.Config{
 		DataDirs: []string{dataDir},
 		Persona:  "leon_blackwood",
@@ -226,7 +225,6 @@ func TestBootstrapDemoModeKeyPrecedenceRedirectsAndRestore(t *testing.T) {
 		t.Fatal("expected error when no demo API key is set")
 	}
 
-	// Falls back to OPENROUTER_API_KEY only for the locked demo Connection, and prefers CHRONICLER_DEMO_API_KEY.
 	var capturedAuth atomic.Value
 	var trapHits atomic.Int32
 	trapSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -281,7 +279,6 @@ func TestBootstrapDemoModeKeyPrecedenceRedirectsAndRestore(t *testing.T) {
 	srv := httptest.NewServer(app.Handler)
 	defer srv.Close()
 
-	// Debug routes return 404 without spawning visitors.
 	for _, dbg := range []string{"/debug/is_busy", "/debug/state", "/debug/backend"} {
 		st, _, _ := getBytesWithClient(t, client, srv.URL+dbg)
 		if st != http.StatusNotFound {
@@ -289,7 +286,6 @@ func TestBootstrapDemoModeKeyPrecedenceRedirectsAndRestore(t *testing.T) {
 		}
 	}
 
-	// Test saved locked demo Connection uses CHRONICLER_DEMO_API_KEY and never leaks it.
 	testRes, err := client.Post(srv.URL+"/connections/demo/test", "application/x-www-form-urlencoded", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -303,7 +299,6 @@ func TestBootstrapDemoModeKeyPrecedenceRedirectsAndRestore(t *testing.T) {
 		t.Fatalf("Authorization = %q, want Bearer preferred-demo-key", got)
 	}
 
-	// Redirect from upstream is refused and trap server receives zero requests.
 	redirectNext.Store(true)
 	redirRes, err := client.Post(srv.URL+"/connections/demo/test", "application/x-www-form-urlencoded", nil)
 	if err != nil {
@@ -319,7 +314,6 @@ func TestBootstrapDemoModeKeyPrecedenceRedirectsAndRestore(t *testing.T) {
 	}
 	redirectNext.Store(false)
 
-	// Text check setting is rejected, and /action/check sends the Action cleanly.
 	tcRes, err := client.PostForm(srv.URL+"/settings/text-check", url.Values{"check_mode": {"spell"}})
 	if err != nil {
 		t.Fatal(err)
@@ -346,7 +340,6 @@ func TestBootstrapDemoModeKeyPrecedenceRedirectsAndRestore(t *testing.T) {
 		<-ch
 	}
 
-	// Verify browser storage state does not contain the demo key, and tampered restore is normalized/rejected.
 	fetched := fetchFullBrowserStorage(t, client, srv.URL)
 	if bytes.Contains(fetched.state, []byte("preferred-demo-key")) || bytes.Contains(fetched.state, []byte("fallback-or-key")) {
 		t.Fatal("demo key leaked into browser storage state")
@@ -371,7 +364,6 @@ func TestBootstrapDemoModeKeyPrecedenceRedirectsAndRestore(t *testing.T) {
 		t.Fatalf("restore with tampered locked connection = %d %s", status, body)
 	}
 
-	// Re-fetch state and verify locked Connection was restored to server config and prompt storage forced on.
 	afterRestore := fetchFullBrowserStorage(t, client, srv.URL)
 	afterDecoded, err := datafiles.DecodeBrowserStorageState(afterRestore.state)
 	if err != nil {
@@ -384,7 +376,6 @@ func TestBootstrapDemoModeKeyPrecedenceRedirectsAndRestore(t *testing.T) {
 		t.Fatalf("restored locked connection was not overwritten: %+v", afterDecoded.Settings.Connections[0])
 	}
 
-	// Restoring with a forbidden Ollama visitor Connection is refused with 400.
 	badState := afterDecoded
 	badState.Settings.Connections = append(badState.Settings.Connections, settings.Connection{
 		ID: "evil", Name: "Evil Ollama", Provider: settings.ProviderOllama, Model: "llama3",
@@ -398,7 +389,6 @@ func TestBootstrapDemoModeKeyPrecedenceRedirectsAndRestore(t *testing.T) {
 		t.Fatalf("restore with forbidden visitor connection = %d (%s), want 400", badStatus, badBody)
 	}
 
-	// Verify changes endpoint includes demo metadata.
 	_, _, chBody := getBytesWithClient(t, client, srv.URL+"/changes")
 	var changesPayload map[string]any
 	if err := json.Unmarshal(chBody, &changesPayload); err != nil {
@@ -454,7 +444,6 @@ func TestBootstrapDemoModeWithEncryptionKeyFile(t *testing.T) {
 	defer srv.Close()
 	client := newBrowserTestClient(t)
 
-	// Add a visitor Connection with a secret key so it is included in the sealed browser state.
 	form := url.Values{
 		"conn_name":     {"My OpenRouter"},
 		"conn_provider": {"openrouter"},
@@ -477,7 +466,6 @@ func TestBootstrapDemoModeWithEncryptionKeyFile(t *testing.T) {
 		t.Fatal("sealed demo browser state leaked plaintext data")
 	}
 
-	// Restore on a fresh server using the same key file succeeds; a wrong key fails with 400.
 	app2, err := bootstrap.Build(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("Build 2: %v", err)

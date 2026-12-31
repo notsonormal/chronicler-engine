@@ -470,8 +470,6 @@ func TestRewritePanelPendingRequiresDraftJob(t *testing.T) {
 	}
 }
 
-// A Game that the database conversion left at an Objective that its World lacks holds none of
-// the World's Objectives.
 func TestDebugStateShowsAnObjectiveThatTheStateLacksAsWaiting(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -510,7 +508,6 @@ func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 	opening, err := store.Story(ctx, g1)
 	memstore.WantOK(t, "opening", err)
 	state := opening[0].Swipes[0].State
-	// Interleave Messages in g2 so g1's Message IDs are non-contiguous.
 	for i := 2; i <= 120; i++ {
 		memstore.WantOK(t, "append g2", store.Update(ctx, g2, func(tx ports.GameTx) error {
 			_, err := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "other", State: state}})

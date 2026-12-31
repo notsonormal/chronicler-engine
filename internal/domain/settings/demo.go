@@ -10,13 +10,11 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// DemoAllowedProviders lists the providers a visitor may configure in demo mode.
 var DemoAllowedProviders = []string{
 	ProviderOpenRouter,
 	ProviderOpenCodeGo,
 }
 
-// DemoPolicy defines the rules enforced when the server runs in public demo mode.
 type DemoPolicy struct {
 	Enabled          bool
 	LockedConnection Connection

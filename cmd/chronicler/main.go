@@ -17,7 +17,6 @@ import (
 
 func main() { os.Exit(run()) }
 
-// run is main without the exit, so that its deferred calls run.
 func run() int {
 	// Load .env before export and flag parsing because defaults and CHRONICLER_EXTRA_DATA_DIRS read the environment.
 	cwd, _ := os.Getwd()
