@@ -1009,7 +1009,6 @@ func TestLegacyGameFileWithoutNudgesAndEventsDecodesAsNormal(t *testing.T) {
 	exp, err := svc.Export(ctx, gid)
 	storetest.WantOK(t, "Export", err)
 
-	// Rewrite game.json inside the zip without nudges and events to simulate an older export file.
 	zr, err := zip.NewReader(bytes.NewReader(exp.Data), int64(len(exp.Data)))
 	storetest.WantOK(t, "zip.NewReader", err)
 	var buf bytes.Buffer

@@ -203,7 +203,6 @@ test("manual ready-event buttons appear near input, disable while busy, fire bac
   await openDashboard(page, engine);
   const activeId = await gameOf(page);
 
-  // Switch to Manual events in Game settings and check buttons appear immediately on Game tab.
   await setGameEventsMode(page, activeId, "manual");
   const bellBtn = page.locator('#ready-events .ready-event-btn[data-trigger="dungeon_bell"]');
   const gateBtn = page.locator('#ready-events .ready-event-btn[data-trigger="dungeon_gate"]');
@@ -213,7 +212,6 @@ test("manual ready-event buttons appear near input, disable while busy, fire bac
   await expect(gateBtn).toContainText("Dungeon Gate");
   await expect(page.locator("#ready-events .ready-event-btn")).toHaveCount(2);
 
-  // Check placement near input and zero overflow at 1280, 768, and 375 px.
   for (const width of [1280, 768, 375]) {
     await page.setViewportSize({ width, height: 800 });
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
@@ -235,7 +233,6 @@ test("manual ready-event buttons appear near input, disable while busy, fire bac
   }
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  // While a Job is busy, ready-event buttons are disabled; when idle, enabled again.
   await sendAction(page, "look around");
   await expect.poll(async () => {
     await askNow(page);
@@ -248,7 +245,6 @@ test("manual ready-event buttons appear near input, disable while busy, fire bac
   await expect(bellBtn).toBeEnabled();
   await expect(gateBtn).toBeEnabled();
 
-  // Press first ready-event button: fires event Narration with no Input, leaving second button.
   const entriesBeforeEvent1 = await page.locator("#story-log .log-entry[data-id]").count();
   await bellBtn.click();
   await pollUntilReady(page);
@@ -258,7 +254,6 @@ test("manual ready-event buttons appear near input, disable while busy, fire bac
   await expect(bellBtn).toHaveCount(0);
   await expect(gateBtn).toBeVisible();
 
-  // Press second ready-event button back-to-back: fires second event Narration, leaving no buttons.
   const entriesBeforeEvent2 = await page.locator("#story-log .log-entry[data-id]").count();
   await gateBtn.click();
   await pollUntilReady(page);
@@ -266,7 +261,6 @@ test("manual ready-event buttons appear near input, disable while busy, fire bac
   await expect(page.locator("#story-log .log-entry[data-id]").last()).toContainText("The heavy dungeon gate creaks open.");
   await expect(page.locator("#ready-events .ready-event-btn")).toHaveCount(0);
 
-  // Move to estate: Estate Wind button appears. Move back to dungeon: it disappears. Move to estate again: returns.
   const estateBtn = page.locator('#ready-events .ready-event-btn[data-trigger="estate_wind"]');
   await sendAction(page, "go up to the estate");
   await pollUntilReady(page);
@@ -281,7 +275,6 @@ test("manual ready-event buttons appear near input, disable while busy, fire bac
   await pollUntilReady(page);
   await expect(estateBtn).toBeVisible();
 
-  // Switching Events to Normal hides the ready-event buttons immediately.
   await setGameEventsMode(page, activeId, "normal");
   await expect(page.locator("#ready-events .ready-event-btn")).toHaveCount(0);
 });
@@ -307,7 +300,6 @@ test("stale ready-event button press shows a refusal notice and updates the butt
   await expect(bellBtn).toBeVisible();
   const initialVals = await bellBtn.getAttribute("hx-vals");
 
-  // Advance the story via direct API call without refreshing the page so the rendered button is stale.
   const res = await page.request.post(`${engine.url}/action`, {
     headers: { "X-Chronicler-Game": activeId },
     form: { command: "wait" },
@@ -324,7 +316,6 @@ test("stale ready-event button press shows a refusal notice and updates the butt
   expect(refreshedVals).not.toBe(initialVals);
   expect(JSON.parse(refreshedVals!).message).toBeGreaterThan(JSON.parse(initialVals!).message);
 
-  // Clicking the refreshed button now fires the event Narration.
   await bellBtn.click();
   await pollUntilReady(page);
   await expect(page.locator("#story-log .log-entry[data-id]").last()).toContainText("A bronze bell tolls at last.");

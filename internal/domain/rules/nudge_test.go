@@ -263,7 +263,6 @@ func TestNudgesSettingModesOffNormalAndInstant(t *testing.T) {
 		if len(out.State.FiredTriggers) != 0 || len(out.State.NudgeFirstShown) != 0 || len(out.State.LoadedEntries.Lore) != 0 {
 			t.Fatalf("off modified nudge state: fired=%v shown=%v loaded=%v", out.State.FiredTriggers, out.State.NudgeFirstShown, out.State.LoadedEntries)
 		}
-		// Switching back to normal allows the nudges to show immediately since conditions hold.
 		if got := nudgeKeys(rules.DueNudges(out.State, w, story.NudgesNormal)); !slices.Equal(got, []ident.TriggerKey{"once", "rep"}) {
 			t.Fatalf("after switching off->normal: due = %v, want [once rep]", got)
 		}
@@ -271,14 +270,12 @@ func TestNudgesSettingModesOffNormalAndInstant(t *testing.T) {
 
 	t.Run("instant ignores after while keeping every and other conditions", func(t *testing.T) {
 		t.Parallel()
-		// Wrong room: still not due even with instant.
 		wrongRoom := story.CloneSwipeState(start)
 		wrongRoom.CurrentRoomID = "hall"
 		if got := rules.DueNudges(wrongRoom, w, story.NudgesInstant); len(got) != 0 {
 			t.Fatalf("instant in wrong room = %v, want none", nudgeKeys(got))
 		}
 
-		// Right room at Narrations=0 (< after=3): normal has none, instant has both.
 		if got := rules.DueNudges(start, w, story.NudgesNormal); len(got) != 0 {
 			t.Fatalf("normal at 0 = %v, want none", nudgeKeys(got))
 		}
@@ -286,7 +283,6 @@ func TestNudgesSettingModesOffNormalAndInstant(t *testing.T) {
 			t.Fatalf("instant at 0 = %v, want [once rep]", got)
 		}
 
-		// Repeating nudge keeps every=2 across narrations: shown at 0, skipped at 1, due at 2.
 		st := story.CloneSwipeState(start)
 		var shownRep []int
 		for i := range 5 {

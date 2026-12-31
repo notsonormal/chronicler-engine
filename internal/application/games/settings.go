@@ -22,9 +22,6 @@ type SettingsFields struct {
 	AuthorsNote     *string
 }
 
-// Read turns the fields into Game settings. Every field but the Objective check preset, the
-// checkboxes and the Author's Note must be there; a value that the engine does not know is
-// refused. An Objective check preset that was not sent, or is blank, reads as empty.
 func (f SettingsFields) Read() (story.GameSettings, error) {
 	incomplete := &InvalidError{"The Game settings are incomplete"}
 	for _, field := range []*string{f.NarratorMode, f.Perspective, f.Tense, f.System, f.Quantifier, f.Impersonate, f.Options} {

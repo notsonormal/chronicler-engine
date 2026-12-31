@@ -391,7 +391,6 @@ func TestTriggerEventTraceValid(t *testing.T) {
 			defer checkObserver(t, w, batch, "trigger-event")
 
 			ctx := t.Context()
-			// Refusals: missing trigger key, missing last message, stale last message, typed input.
 			if rep := w.Eng.TriggerEvent(ctx, w.Ref(), w.Last(), ""); rep.Refusal == nil || rep.Refusal.Status != 400 {
 				t.Fatalf("empty trigger = %+v, want 400", rep.Refusal)
 			}
@@ -406,7 +405,6 @@ func TestTriggerEventTraceValid(t *testing.T) {
 				t.Fatalf("after typed input = %+v, want 400", rep.Refusal)
 			}
 
-			// Two manual events back-to-back: narration -> event_narration -> event_narration.
 			w.Store.Seed(w.A(), jobspec.StoryEntry{Kind: jobspec.KindNarration, Text: "You enter the hall."})
 			if rep := w.Eng.TriggerEvent(ctx, w.Ref(), w.Last(), "ev_a"); rep.Refusal != nil {
 				t.Fatalf("first TriggerEvent refused: %+v", rep.Refusal)

@@ -35,9 +35,6 @@ func DueNudges(state story.SwipeState, w world.World, mode story.NudgesMode) []w
 	return due
 }
 
-// ReadyEvents returns the event Triggers that the player can trigger right now when Events is
-// manual. Every condition except after must hold, and non-repeating Triggers already fired are
-// excluded.
 func ReadyEvents(state story.SwipeState, w world.World, settings story.GameSettings) []world.Trigger {
 	if settings.Events.OrDefault() != story.EventsManual {
 		return nil
@@ -316,8 +313,6 @@ func applyMatchingTriggers(
 	return firedEvent
 }
 
-// ApplyEventLoads records entries loaded by an event onto state while keeping any entries already
-// held by repeating Triggers. It reports whether state changed.
 func ApplyEventLoads(
 	state *story.SwipeState,
 	tr world.Trigger,

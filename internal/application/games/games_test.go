@@ -153,7 +153,7 @@ func TestBootOpensTheNewestGameAndOtherwiseMakesOne(t *testing.T) {
 	t.Parallel()
 	svc, _, _ := setup(t)
 	ctx := context.Background()
-	first, err := svc.Boot(ctx, "tower", "zed") // zed is free: it fits
+	first, err := svc.Boot(ctx, "tower", "zed")
 	if err != nil {
 		t.Fatal(err)
 	}

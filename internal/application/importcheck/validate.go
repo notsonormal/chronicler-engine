@@ -1,4 +1,3 @@
-// Package importcheck validates WorldImport and GameImport payloads before storage writes.
 package importcheck
 
 import (

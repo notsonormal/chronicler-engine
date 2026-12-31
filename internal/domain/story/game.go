@@ -1,5 +1,3 @@
-// Package story holds a Game and its story: Messages, Swipes, the state that
-// each Swipe carries, Rewrite chats, Memory entries, Card changes and LLM call records.
 package story
 
 import (
@@ -70,7 +68,6 @@ type GamePage struct {
 	PageSize int
 }
 
-// A size below 1 means SavedGamesPageSize, and a page outside the list becomes the nearest one.
 func NewGamePage(requested, total, size int) GamePage {
 	if size < 1 {
 		size = SavedGamesPageSize

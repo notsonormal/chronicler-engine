@@ -59,7 +59,6 @@ func TestNudgesAndEventsModesControlPromptsAndFiring(t *testing.T) {
 		},
 	}
 
-	// Nudges=Off: no Nudge reaches the narrator prompt across 3 Actions.
 	a := harness.New(t, harness.WithSeed(paceSeed(triggers)))
 	setGamePace(t, a, story.NudgesOff, story.EventsNormal)
 	for range 3 {
@@ -73,7 +72,6 @@ func TestNudgesAndEventsModesControlPromptsAndFiring(t *testing.T) {
 		}
 	}
 
-	// Nudges=Instant & Events=Instant: ignores after=2 on Turn 1 while keeping every=2.
 	b := harness.New(t, harness.WithSeed(paceSeed(triggers)))
 	setGamePace(t, b, story.NudgesInstant, story.EventsInstant)
 	b.Model.Queue("narration",
@@ -96,7 +94,6 @@ func TestNudgesAndEventsModesControlPromptsAndFiring(t *testing.T) {
 		t.Fatalf("Events=instant did not fire ev_after on first Action: %+v", rows)
 	}
 	prompts := b.RequestTexts("narration")
-	// prompts[0]=Turn 1 main, prompts[1]=ev_after, prompts[2]=Turn 2 main, prompts[3]=Turn 3 main
 	if !strings.Contains(prompts[0], "Notice the keyhole.") || !strings.Contains(prompts[0], "The clock ticks.") {
 		t.Fatalf("Turn 1 with Nudges=instant missing nudges:\n%s", prompts[0])
 	}
@@ -148,7 +145,6 @@ func TestManualEventsRenderButtonsAndFireViaHttp(t *testing.T) {
 		t.Fatalf("idle ready-events disabled:\n%s", readyHTML)
 	}
 
-	// Normal Action in Manual mode fires no automatic event.
 	a.Model.Queue("narration", mock.Reply{Text: "Quiet hall."}).
 		Queue("quantifier", harness.QuantifierResult("", "", "ann"))
 	a.Run("look")
@@ -156,7 +152,6 @@ func TestManualEventsRenderButtonsAndFireViaHttp(t *testing.T) {
 		t.Fatalf("Manual mode auto-fired event: %+v", rows)
 	}
 
-	// Fire first ready event via HTTP.
 	lastID := a.Last().ID
 	a.Model.Queue("narration", mock.Reply{Text: "The bronze bell tolls."}).
 		Queue("quantifier", harness.QuantifierResult("", "", "ann"))
@@ -183,7 +178,6 @@ func TestManualEventsRenderButtonsAndFireViaHttp(t *testing.T) {
 		t.Fatalf("ready-events after ev_first = %s", afterFirst)
 	}
 
-	// Fire second ready event back-to-back after the first event Narration.
 	a.Model.Queue("narration", mock.Reply{Text: "The iron gate creaks open."}).
 		Queue("quantifier", harness.QuantifierResult("", "", "ann"))
 	rec2 := a.Post("/events/trigger", url.Values{"message": {fmt.Sprint(last.ID)}, "trigger": {"ev_second"}})
@@ -198,7 +192,6 @@ func TestManualEventsRenderButtonsAndFireViaHttp(t *testing.T) {
 		t.Fatalf("ready-events after both fired should be empty: %s", afterSecond)
 	}
 
-	// Move to room2 so ev_room2 becomes ready, then switch to Normal -> ready-events disappears.
 	a.Model.Queue("narration", mock.Reply{Text: "You walk into room2."}).
 		Queue("quantifier", harness.QuantifierResult("room2", "", "ann"))
 	a.Run("walk to room2")
@@ -230,7 +223,6 @@ func TestManualEventsDisableWhileBusyAndRefuseInvalidRequests(t *testing.T) {
 	setGamePace(t, a, story.NudgesNormal, story.EventsManual)
 	lastID := a.Last().ID
 
-	// Busy state disables buttons and refuses POST /events/trigger with 409.
 	release := a.Held("look", mock.Reply{Text: "You look around."})
 	busyScreen := a.Screen("ready-events")
 	if !strings.Contains(busyScreen, `data-trigger="ev_room1"`) || !strings.Contains(busyScreen, " disabled>") {
@@ -244,7 +236,6 @@ func TestManualEventsDisableWhileBusyAndRefuseInvalidRequests(t *testing.T) {
 	release()
 	a.Done()
 
-	// Leaving the Room removes ev_room1 and refuses it with 400.
 	a.Model.Queue("narration", mock.Reply{Text: "You walk into room2."}).
 		Queue("quantifier", harness.QuantifierResult("room2", "", "ann"))
 	a.Run("walk to room2")
@@ -258,19 +249,16 @@ func TestManualEventsDisableWhileBusyAndRefuseInvalidRequests(t *testing.T) {
 		t.Fatalf("not-ready POST /events/trigger = %d %s", notReady.Code, notReady.Body)
 	}
 
-	// Stale Message ID refuses with 409 ReasonLastChanged.
 	stale := a.Post("/events/trigger", url.Values{"message": {fmt.Sprint(lastID)}, "trigger": {"ev_room2"}})
 	if stale.Code != http.StatusConflict || !strings.Contains(stale.Body.String(), "The last Message changed, so the event was not started.") {
 		t.Fatalf("stale POST /events/trigger = %d %s", stale.Code, stale.Body)
 	}
 
-	// Missing trigger key refuses with 400.
 	noTrig := a.Post("/events/trigger", url.Values{"message": {fmt.Sprint(newLast)}})
 	if noTrig.Code != http.StatusBadRequest || !strings.Contains(noTrig.Body.String(), "The event was not started: No event was named.") {
 		t.Fatalf("missing trigger POST /events/trigger = %d %s", noTrig.Code, noTrig.Body)
 	}
 
-	// Narrator failure keeps prior state and keeps button ready.
 	a.Model.Queue("narration", mock.Reply{Err: errors.New("backend down")})
 	if rec := a.Post("/events/trigger", url.Values{"message": {fmt.Sprint(newLast)}, "trigger": {"ev_room2"}}); rec.Code != http.StatusOK {
 		t.Fatalf("accepted failing manual event = %d %s", rec.Code, rec.Body)
@@ -283,7 +271,6 @@ func TestManualEventsDisableWhileBusyAndRefuseInvalidRequests(t *testing.T) {
 		t.Fatalf("button missing after failed manual event")
 	}
 
-	// Typed Input as last Message refuses with 400.
 	var inputID ident.MessageID
 	st := a.Last().State
 	if err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {

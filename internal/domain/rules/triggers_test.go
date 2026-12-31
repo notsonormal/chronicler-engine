@@ -316,20 +316,17 @@ func TestEventsSettingModesAndReadyEventsAndLoadOnlyTriggersUnaffected(t *testin
 	w.Objectives = []world.Objective{{Key: "obj", Direction: "Explore."}}
 	start := story.StartingState(&world.Scenario{StartingRoomID: "dungeon", Objectives: []ident.ObjectiveKey{"obj"}}, w, "dungeon")
 
-	// ReadyEvents is empty when Events is normal or instant.
 	for _, mode := range []story.EventsMode{story.EventsNormal, story.EventsInstant, ""} {
 		if got := rules.ReadyEvents(start, w, story.GameSettings{Events: mode}); len(got) != 0 {
 			t.Fatalf("ReadyEvents(%q) = %+v, want empty", mode, got)
 		}
 	}
 
-	// ReadyEvents under manual ignores after, respects room, skips load-only triggers, and preserves file order.
 	ready := rules.ReadyEvents(start, w, story.GameSettings{Events: story.EventsManual})
 	if len(ready) != 2 || ready[0].Key != "ev_after" || ready[1].Key != "ev_repeat" {
 		t.Fatalf("ReadyEvents(manual) = %+v, want [ev_after ev_repeat]", ready)
 	}
 
-	// One-time fired trigger is excluded from ReadyEvents, while repeating stays ready.
 	firedOnce := story.CloneSwipeState(start)
 	firedOnce.FiredTriggers = []ident.TriggerKey{"ev_after", "ev_repeat"}
 	readyAfter := rules.ReadyEvents(firedOnce, w, story.GameSettings{Events: story.EventsManual})
@@ -337,7 +334,6 @@ func TestEventsSettingModesAndReadyEventsAndLoadOnlyTriggersUnaffected(t *testin
 		t.Fatalf("ReadyEvents after firing = %+v, want [ev_repeat]", readyAfter)
 	}
 
-	// Leaving the room drops dungeon events and makes gate event ready.
 	atGate := story.CloneSwipeState(start)
 	atGate.CurrentRoomID = "gate"
 	readyGate := rules.ReadyEvents(atGate, w, story.GameSettings{Events: story.EventsManual})
@@ -345,11 +341,9 @@ func TestEventsSettingModesAndReadyEventsAndLoadOnlyTriggersUnaffected(t *testin
 		t.Fatalf("ReadyEvents at gate = %+v, want [ev_gate]", readyGate)
 	}
 
-	// EventsManual fires no event automatically, while load_only_after still respects its own After=2 across every setting.
 	for _, nudges := range story.NudgeModes {
 		for _, events := range story.EventModes {
 			st := story.CloneSwipeState(start)
-			// Narration 1 (Narrations: 0 -> 1): load_only_after (After: 2) must NOT fire in any mode.
 			out1, err := rules.Apply(rules.KindNarration, st, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", nudges, events, 1, 0)
 			if err != nil {
 				t.Fatal(err)
@@ -367,7 +361,6 @@ func TestEventsSettingModesAndReadyEventsAndLoadOnlyTriggersUnaffected(t *testin
 				t.Fatalf("(%s,%s) normal fired event at 0 before after: %+v", nudges, events, out1.Fired)
 			}
 
-			// Narration 2 (Narrations: 1 -> 2): load_only_after (After: 2) fires in all modes.
 			out2, err := rules.Apply(rules.KindNarration, out1.State, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", nudges, events, 2, 0)
 			if err != nil {
 				t.Fatal(err)
@@ -399,7 +392,6 @@ func TestApplyEventLoadsReportsChangesAndReanchorsAcrossCutFloor(t *testing.T) {
 	})
 	st := story.StartingState(&world.Scenario{StartingRoomID: "dungeon"}, w, "dungeon")
 
-	// New entry is added and reports changed=true.
 	if !rules.ApplyEventLoads(&st, w.Triggers[0], w, 2, 0) {
 		t.Fatal("ApplyEventLoads(new) = false, want true")
 	}
@@ -407,12 +399,10 @@ func TestApplyEventLoadsReportsChangesAndReanchorsAcrossCutFloor(t *testing.T) {
 		t.Fatalf("secret anchor = %d, want 2", got)
 	}
 
-	// Already anchored at or above cut floor reports changed=false.
 	if rules.ApplyEventLoads(&st, w.Triggers[0], w, 5, 2) {
 		t.Fatal("ApplyEventLoads(at floor) = true, want false")
 	}
 
-	// Pre-cut entry (< keptHistoryFloor) re-anchors in place and reports changed=true.
 	if !rules.ApplyEventLoads(&st, w.Triggers[0], w, 10, 5) {
 		t.Fatal("ApplyEventLoads(pre-cut) = false, want true")
 	}
@@ -420,7 +410,6 @@ func TestApplyEventLoadsReportsChangesAndReanchorsAcrossCutFloor(t *testing.T) {
 		t.Fatalf("re-anchored secret = %d, want 10", got)
 	}
 
-	// Repeating trigger adds to HeldByRepeatingTriggers even when anchor is already above floor.
 	if !rules.ApplyEventLoads(&st, w.Triggers[1], w, 11, 5) {
 		t.Fatal("ApplyEventLoads(repeat new held) = false, want true")
 	}
@@ -429,7 +418,6 @@ func TestApplyEventLoadsReportsChangesAndReanchorsAcrossCutFloor(t *testing.T) {
 		t.Fatalf("HeldByRepeatingTriggers = %+v, want %+v", st.HeldByRepeatingTriggers, wantHeld)
 	}
 
-	// Entry already held by repeating trigger stays anchored before cut floor and reports changed=false.
 	if rules.ApplyEventLoads(&st, w.Triggers[1], w, 20, 15) {
 		t.Fatal("ApplyEventLoads(already held) = true, want false")
 	}

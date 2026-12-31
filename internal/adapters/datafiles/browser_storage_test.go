@@ -694,7 +694,6 @@ func TestBrowserStorageDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 		}
 	}
 
-	// Legacy browser storage JSON without nudges or events fields reads as normal.
 	legacyEnc, err := datafiles.EncodeBrowserStorageGame(baseGame())
 	if err != nil {
 		t.Fatalf("EncodeBrowserStorageGame legacy: %v", err)

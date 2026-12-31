@@ -530,7 +530,6 @@ func TestNudgesModesInNarratorPrompt(t *testing.T) {
 		data.Worlds[0].Scenarios[0].Objectives = []ident.ObjectiveKey{"obj1"}
 	})
 
-	// Off: neither nudge appears in prompt even after advancing narrations past after=2.
 	updateGamePace(t, rig, story.NudgesOff, story.EventsNormal)
 	for i := range 3 {
 		rig.model.Queue("narration", mock.Reply{Text: "Scene."}).
@@ -550,7 +549,6 @@ func TestNudgesModesInNarratorPrompt(t *testing.T) {
 		}
 	}
 
-	// Switch to Instant on a fresh rig: ignores after=2 (shows at narration 0) and keeps every=2.
 	rig2 := newTriggerRig(t, []world.Trigger{
 		{Key: "n_once", Objective: "obj1", After: &afterTwo, Nudge: "Notice the keyhole."},
 		{Key: "n_rep", Objective: "obj1", After: &afterTwo, Every: &everyTwo, Nudge: "The clock ticks."},
@@ -626,7 +624,6 @@ func TestManualEventsLifecycleTwoBackToBackRefusalsFailureAndSwitchToNormal(t *t
 	})
 	updateGamePace(t, rig, story.NudgesNormal, story.EventsManual)
 
-	// Send a regular Continue: no event fires automatically in Manual mode.
 	rig.model.Queue("narration", mock.Reply{Text: "Quiet yard."}).
 		Queue("quantifier", mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`})
 	if rep := rig.engine.Send(ctx, rig.ref(), jobspec.Action{Kind: jobspec.Continue}); rep.Refusal != nil {
@@ -637,7 +634,6 @@ func TestManualEventsLifecycleTwoBackToBackRefusalsFailureAndSwitchToNormal(t *t
 		t.Fatalf("ready events = %v, want [ev_first ev_second]", got)
 	}
 
-	// Leaving the room removes yard events and makes ev_estate ready; ev_first is refused.
 	msgs, err := rig.store.Story(ctx, rig.game)
 	storetest.WantOK(t, "Story", err)
 	lastID := msgs[len(msgs)-1].ID
@@ -651,12 +647,10 @@ func TestManualEventsLifecycleTwoBackToBackRefusalsFailureAndSwitchToNormal(t *t
 		t.Fatalf("ready in estate = %v, want [ev_estate]", got)
 	}
 
-	// Return to yard: both yard events are ready again.
 	if rep := rig.engine.ChangeRoom(ctx, rig.ref(), lastID, rules.RoomChoice{ExistingRoomID: "yard"}); rep.Refusal != nil {
 		t.Fatalf("ChangeRoom back refused: %+v", rep.Refusal)
 	}
 
-	// Narrator failure on manual event leaves state unchanged so ev_first remains ready.
 	rig.model.Queue("narration", mock.Reply{Err: errors.New("backend down")})
 	if rep := rig.engine.TriggerEvent(ctx, rig.ref(), lastID, "ev_first"); rep.Refusal != nil {
 		t.Fatalf("TriggerEvent accept refused: %+v", rep.Refusal)
@@ -669,7 +663,6 @@ func TestManualEventsLifecycleTwoBackToBackRefusalsFailureAndSwitchToNormal(t *t
 		t.Fatalf("ready after failed event = %v, want [ev_first ev_second]", got)
 	}
 
-	// Retry triggering ev_first: succeeds, loads bell_lore into prompt, marks ev_first fired, ends obj1 & starts obj2.
 	rig.model.Queue("narration", mock.Reply{Text: "The bronze bell tolls."}).
 		Queue("quantifier", mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`})
 	if rep := rig.engine.TriggerEvent(ctx, rig.ref(), lastID, "ev_first"); rep.Refusal != nil {
@@ -701,7 +694,6 @@ func TestManualEventsLifecycleTwoBackToBackRefusalsFailureAndSwitchToNormal(t *t
 	if _, hasObj2Lore := ev1State.LoadedEntries.Lore["obj2_lore"]; !hasObj2Lore {
 		t.Fatalf("obj2 start material not loaded: %+v", ev1State.LoadedEntries)
 	}
-	// Stale lastID is refused; ev_second is still ready on the new event Narration.
 	if rep := rig.engine.TriggerEvent(ctx, rig.ref(), lastID, "ev_second"); rep.Refusal == nil || rep.Refusal.Reason != jobspec.ReasonLastChanged {
 		t.Fatalf("stale lastID = %+v, want last-changed", rep.Refusal)
 	}
@@ -709,7 +701,6 @@ func TestManualEventsLifecycleTwoBackToBackRefusalsFailureAndSwitchToNormal(t *t
 		t.Fatalf("ready after ev_first = %v, want [ev_second]", got)
 	}
 
-	// Fire second ready event right after the first event Narration.
 	rig.model.Queue("narration", mock.Reply{Text: "The iron gate creaks."}).
 		Queue("quantifier", mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`})
 	if rep := rig.engine.TriggerEvent(ctx, rig.ref(), ev1Msg.ID, "ev_second"); rep.Refusal != nil {
@@ -720,8 +711,6 @@ func TestManualEventsLifecycleTwoBackToBackRefusalsFailureAndSwitchToNormal(t *t
 		t.Fatalf("ready after both fired = %v, want none", got)
 	}
 
-	// Switch to Normal and move to estate: ev_estate fires automatically on the next Narration,
-	// while ev_first / ev_second do not re-fire.
 	updateGamePace(t, rig, story.NudgesNormal, story.EventsNormal)
 	msgs, err = rig.store.Story(ctx, rig.game)
 	storetest.WantOK(t, "Story before switch", err)
@@ -798,7 +787,6 @@ func TestManualEventRefusedAfterTypedInputAndRetryKeepsLoadedEntries(t *testing.
 	}})
 	updateGamePace(t, rig, story.NudgesNormal, story.EventsManual)
 
-	// Seed a typed Input with no Narration yet: TriggerEvent must refuse it.
 	msgs, err := rig.store.Story(ctx, rig.game)
 	storetest.WantOK(t, "Story", err)
 	st := msgs[0].Swipes[0].State
@@ -817,7 +805,6 @@ func TestManualEventRefusedAfterTypedInputAndRetryKeepsLoadedEntries(t *testing.
 		t.Fatalf("TriggerEvent after typed Input = %+v, want 400 typed Input refusal", rep.Refusal)
 	}
 
-	// Delete the dangling typed Input so opening Narration is last, fire manual event, then Retry it.
 	if rep := rig.engine.Delete(ctx, rig.ref(), inputID); rep.Refusal != nil {
 		t.Fatalf("Delete input refused: %+v", rep.Refusal)
 	}

@@ -347,7 +347,6 @@ func loadWindowedRowsWithOpening(
 	return rows, history, startPremise, windowStart, nil
 }
 
-// PlanWindowedCuts computes exact narrator History cuts across candidates without calling Store.Story.
 func PlanWindowedCuts(
 	ctx context.Context,
 	store ports.Store,
