@@ -15,8 +15,6 @@ Endpoints:
 
 #### Scenario 1: The status display answers with the label of a running Job, else the failure line, else Ready
 
-The answer is one element. Its `data-status` attribute holds the machine state: `idle`, `thinking`, `autoplay` or `failed`. The label inside it is the text the status display shows.
-
 ```gherkin
 Given a Game whose Job is at the narrator call of a Narration
 When the client requests GET /screen?parts=status-display
@@ -96,11 +94,7 @@ Examples:
 | event Narration | the analysis call | Quantifying… | the Input of the Job, the Narration that fired the Trigger and the event Narration, with the one-shot Trigger fired in the state of the event Narration |
 | Draft | the Draft call | Writing a Draft… | the request of the Job, and no Draft |
 | use of a Draft | the analysis call | Quantifying… | the Swipe made from the Draft, with no room on it, and the Draft marked as used |
-
-A stop inside a transaction is not observable: a transaction takes milliseconds, so a stop just before one leaves the records of the model call before it.
 ```
-
-The text save stores a typed Action and its Narration in one transaction. So a stop before that save leaves no Message of the Job. A stop inside a transaction is not observable. A transaction takes milliseconds, so a stop just before one leaves the records of the model call before it.
 
 #### Scenario 5: A stopped Job's late answer changes nothing, and the next Job saves its own text
 
@@ -171,10 +165,6 @@ Then the template of status-display is a status element with data-status "idle" 
 
 #### Scenario 11: The action controls render More actions, Send and Autoplay enabled while the Game is idle
 
-The action controls are four parts of the screen. `more-actions-control` holds the More actions trigger `#more-actions-btn`. `send-control` holds Send `#submit-btn`, and `#stop-btn` while a single Job runs. `autoplay-start-control` holds Autoplay Start `#autoplay-btn`, and `autoplay-controls` holds Stop while an Autoplay run holds the Game.
-
-The server renders their `disabled` state from the busy state of the Game, and no script writes it. Send submits `#command-form` and Autoplay submits `#autoplay-form` through the `form` attribute. Each scenario below requests all four parts.
-
 ```gherkin
 Given a Game with no Job and no failure line
 When the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
@@ -187,8 +177,6 @@ And none of the answers holds a #stop-btn
 ```
 
 #### Scenario 12: While a Job runs, Stop replaces Send, More actions and Autoplay render disabled
-
-A single Job can be stopped like an Autoplay run. Before Send frees, Stop renders in Send's place and locks More actions.
 
 ```gherkin
 Given a Game whose Job is at the narrator call of a Narration
@@ -245,8 +233,6 @@ And the status display answers Ready
 
 #### Scenario 17: While the writer before the narrator call runs, Stop replaces Send and More actions renders disabled
 
-The Narration is still to come, so Stop replaces Send as it does before every Narration. During the write ahead the Narration is on screen, and Send unlocks beside Stop (Scenario 19 of `docs/specs/story_memory.md`).
-
 ```gherkin
 Given a Game whose Job is at a story memory writer call before its narrator call
 When the client requests GET /screen?parts=more-actions-control,send-control
@@ -277,12 +263,11 @@ Then the story log holds no .story-memory-line
 
 #### Scenario 19: While a Job has not saved its typed Action, the story log ends with a pending Input row
 
-The pending Input renders as a `.log-entry.input` with `data-pending="input"`, a disabled Edit control, and no `data-id`. The server renders it from the busy state of the Game, which holds it in memory only. The saved Messages replace it whole. A Job with no typed Action, such as `/impersonate` or `/options`, renders no pending row in the story log.
-
 ```gherkin
 Given a Game whose Job of the Action "look" is at its narrator call
 When the client requests GET /screen?parts=story-log
 Then the story log ends with a pending .log-entry.input showing "look" with a disabled Edit control
+And that row carries data-pending="input" and no data-id
 And the story holds no saved Input of the Action "look"
 
 When the narrator answers and the Job is at its analysis call
@@ -294,6 +279,10 @@ Given a Game whose Job of /impersonate is at its narrator call
 When the client requests GET /screen?parts=story-log
 Then the story log holds no element with data-pending
 
+Given a Game whose Job of /options is at its Options call
+When the client requests GET /screen?parts=story-log
+Then the story log holds no element with data-pending
+
 Given a Game whose Job of the Action "look" is at its narrator call
 When the client POST /status/reset-busy
 And the client requests GET /screen?parts=story-log
@@ -301,8 +290,6 @@ Then the story log holds no element with data-pending
 ```
 
 #### Scenario 20: A failed narrator call of an Action stores nothing of the Action
-
-The dock keeps the Options it offered before the Action.
 
 ```gherkin
 Given a Game whose dock offers a set of Options
@@ -315,8 +302,6 @@ And the dock renders the same set of Options
 ```
 
 #### Scenario 21: The narrator prompt of an Action is the prompt of the same Action already saved
-
-The Action travels in memory as the last history row, so the prompt does not depend on the save.
 
 ```gherkin
 Given two copies of one Game
@@ -343,8 +328,6 @@ And none of the answers holds a #stop-btn
 
 #### Scenario 23: Send and More actions enable beside Stop after Quantifier and any Trigger finish, while Options or write ahead run
 
-Once the Narration, its Quantifier and any fired event Narration finish with no failure and Options or write ahead follow, the Job frees Send. More actions unlocks with Send. Autoplay stays disabled, and Stop stays beside Send so the player can cancel the remaining work.
-
 ```gherkin
 Given a Game whose Job is at its end-of-Job Options call after the Quantifier
 When the client requests GET /screen?parts=more-actions-control,send-control,autoplay-start-control,autoplay-controls
@@ -362,8 +345,6 @@ And none of the answers holds a #stop-btn
 
 #### Scenario 24: A status display read across the Failed-to-Busy transition never answers Idle
 
-`GET /screen?parts=status-display` reads the busy holder and the failure line inside one hold. An accept between those steps can never make a failed or busy Game render as Ready.
-
 ```gherkin
 Given a Game whose last Action failed with a failure line
 And a GET /screen?parts=status-display request racing with a new Action accept
@@ -372,8 +353,6 @@ Then GET /screen?parts=status-display never renders data-status="idle"
 ```
 
 #### Scenario 25: A failed second Job during a first Job's tail surfaces its failure line immediately
-
-Suppose a second Job fails before saving text while an earlier Job's tail is still running. Status shows the failure line instead of hiding it behind the tail step.
 
 ```gherkin
 Given a Game whose first Action reached post-Quantifier Options held in the model

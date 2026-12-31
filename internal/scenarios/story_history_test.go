@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -443,6 +444,11 @@ func TestStoryHistoryHandlesDeletedWorldRoomDeletedCharacterAndFailedQuantifier(
 	}
 	if h.Entries[1].StateHeader.RoomName != "hall" || h.Entries[1].StateHeader.CharactersPresent[0].Name != "bob" {
 		t.Fatalf("deleted fallbacks = %+v", h.Entries[1].StateHeader)
+	}
+	page := a.Screen("story-history&history_page=1")
+	tag := regexp.MustCompile(`<span class="story-history-char-dot" aria-hidden="true" style="background-color:#[0-9a-f]{6}"></span><span>bob</span>`)
+	if !tag.MatchString(page) {
+		t.Errorf("deleted Character lacks its coloured tag: %s", page)
 	}
 	if h.Entries[2].StateHeader != nil {
 		t.Fatalf("failed quantifier repeated state should not emit header: %+v", h.Entries[2].StateHeader)

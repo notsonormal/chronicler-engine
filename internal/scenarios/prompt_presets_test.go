@@ -132,6 +132,10 @@ func TestPromptPresetsPanelRendersFullSurface(t *testing.T) {
 		if !strings.Contains(card, `<span class="card-title">Default</span>`) || !strings.Contains(card, `<span class="badge">Built-in</span>`) {
 			t.Errorf("card %s missing name or Built-in badge: %s", id, card)
 		}
+		view := fmt.Sprintf(`hx-get="/fragment/prompt-presets/%s/view" hx-target="#edit-dialog-body"`, id)
+		if !strings.Contains(card, view) {
+			t.Errorf("card %s missing View control %q: %s", id, view, card)
+		}
 	}
 }
 
@@ -283,6 +287,7 @@ func TestPromptPresetsCreateSystemPresetShowsCardInPanel(t *testing.T) {
 		"You are a test narrator.",
 		"Make Novel default",
 		">Edit</button>",
+		fmt.Sprintf(`hx-get="/fragment/prompt-presets/%s/edit" hx-target="#edit-dialog-body"`, p.ID),
 	} {
 		if !strings.Contains(card, want) {
 			t.Errorf("created card missing %q: %s", want, card)
@@ -569,6 +574,17 @@ func TestPromptPresetsSetNovelModeDefaultShowsBadgeAndHidesButton(t *testing.T) 
 	}
 	if strings.Contains(card, "Make Novel default") {
 		t.Errorf("card must hide Make Novel default button once active: %s", card)
+	}
+
+	q := createCustomPreset(t, a, presets.CreateInput{Name: "Quant Candidate", Type: "quantifier"})
+	postExpectEmpty200(t, a, fmt.Sprintf("/prompt-presets/%s/mode-default?mode=novel", q.ID), nil)
+	cfg, err := a.Settings.Get(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	novel := cfg.ModeDefaults[world.ModeNovel]
+	if novel.Quantifier != q.ID || novel.System != p.ID {
+		t.Fatalf("Novel bundle = quantifier %q, system %q, want %q and %q", novel.Quantifier, novel.System, q.ID, p.ID)
 	}
 }
 

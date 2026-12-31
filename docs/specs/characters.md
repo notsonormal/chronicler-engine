@@ -11,10 +11,6 @@ Endpoints:
 - `POST /worlds/:world_key/characters/:key/copy`
 - `GET /images/:hash`
 
-The copy request names its source in the path. It names its target World in the form field `target`, as `world:<key>`.
-
-The Character editor, copy dialog, and delete confirmation dialog render inside `#edit-dialog-body`. A create or an edit is a `multipart/form-data` request: its text fields are the card, and its optional files `headshot_upload` and `profile_upload` are the portrait uploads. Valid creates, edits, copies, and deletes return an empty 200 and bump the revision stamp. A copy also names the copy's selection and editor in `X-Chronicler-Copy-Selection` and `X-Chronicler-Copy-Edit`. Invalid values or conflicts return 400 naming the rule. Requests targeting a missing World or deleted Character return 404.
-
 ## Scenarios
 
 #### Scenario 1: Creating a Character saves all fields, trims name, drops blank inventory lines and empty relationship rows
@@ -127,8 +123,6 @@ Then the response is 200 and the edit form of "uploader" still names both images
 
 #### Scenario 11: A file of a refused type or size answers 400 or 413, and a save that fails after the read stores nothing
 
-The form of a card save has a size limit of 21 MB: two images of 10 MB and 1 MB for the text fields.
-
 ```gherkin
 Given a World "test" with no uploaded image
 When the client POST /worlds/test/characters with an SVG file, a GIF file, a WAVE file, a text file, a file of the two bytes of a JPEG start, or an empty file with a file name in headshot_upload
@@ -191,7 +185,8 @@ And a running Game in "source_keep"
 When the client GET /fragment/worlds/source_keep/characters/gabriella/copy
 Then the response is 200 and offers only "Crowded World", "Empty World", and "Tombstone World" as targets, never "Source Keep"
 When the client POST /worlds/source_keep/characters/gabriella/copy with target "world:empty_world", "world:tombstone_world", and "world:crowded_world"
-Then each response is 200 with an empty body, and its selection and editor headers name the copies "gabriella", "gabriella_2", and "gabriella_3" respectively
+Then each response is 200 with an empty body, and its X-Chronicler-Copy-Selection and X-Chronicler-Copy-Edit headers name the copies "gabriella", "gabriella_2", and "gabriella_3" respectively
+And each copy request names its source in the path and its target World in the form field "target", as "world:<key>"
 And each copy's editor dialog opens with its readonly key, the same sheet, images, inventory, and relationship text as the source, and the missing Character relationship flagged
 And the target Worlds receive no Trigger, the source Character stays unchanged, and the running Game row and story stay unchanged
 ```

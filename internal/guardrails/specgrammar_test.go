@@ -138,25 +138,3 @@ func TestSpecsNameNothingInsideTheEngine(t *testing.T) {
 		}
 	}
 }
-
-func TestTheListOfUncleanSpecsOnlyShrinks(t *testing.T) {
-	t.Parallel()
-	specs := map[string]string{"docs/specs/a.md": cleanSpec, "docs/specs/b.md": "# Feature Spec: B\n\nProse.\n"}
-	if got := guardrails.CheckSpecs(specs, []string{"docs/specs/b.md"}); len(got) != 0 {
-		t.Error(got)
-	}
-	for name, c := range map[string]struct {
-		unclean []string
-		want    string
-	}{
-		"an unlisted unclean spec": {nil, "docs/specs/b.md:3: prose not allowed"},
-		"a listed clean spec":      {[]string{"docs/specs/a.md", "docs/specs/b.md"}, "docs/specs/a.md is clean: take it off"},
-		"a listed missing file":    {[]string{"docs/specs/b.md", "docs/specs/gone.md"}, "there is no such file"},
-		"a spec listed twice":      {[]string{"docs/specs/b.md", "docs/specs/b.md"}, "twice"},
-	} {
-		got := guardrails.CheckSpecs(specs, c.unclean)
-		if len(got) != 1 || !strings.Contains(got[0], c.want) {
-			t.Errorf("%s: want %q, got %v", name, c.want, got)
-		}
-	}
-}

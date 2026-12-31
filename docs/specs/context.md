@@ -1,14 +1,7 @@
 # Feature Spec: Context for the Next Prompt
 
-Reads:
-- `views.Reader.Context`
-- `jobsteps.Steps.NextNarratorPrompt`
-
-See also [Context for the Last Prompt Sent](context_sent.md).
-
-Context shows a read-only forecast of what the next narrator call will see, how large each part is, and what was left out. It reads stored state, makes no model call, and writes nothing.
-
-Because token counts are estimated from character length and the player's next Action can name keyed Lore entries or push a Message out of History space, Context notes that sizes are estimates and that the next prompt is a forecast.
+Endpoints:
+- `GET /screen?parts=context`
 
 ## Scenarios
 
@@ -104,6 +97,7 @@ Then Context returns the same clamped failure line that a real Narration call fa
 Given two saved Games G1 and G2 with distinct stories, where G1 has a held Job or missing requirement and G2 has an overflowing prompt
 When the client requests GET /screen?parts=context with X-Chronicler-Game set to G1 or G2
 Then each response renders only that Game's Context template
+And the reads make no model call and leave the revision of GET /changes
 And Stand-in appears as "your next Action" with no raw placeholder text
 And busy Games show the busy notice, missing items show their clamped failure line, and overflowing prompts still open and name the oversized slice
 And Character and Persona rows in Next prompt carry Edit buttons opening the per-Game card dialog, while the rendered markup contains no inline input, textarea, select, save, filter, search, or item turn-off/spoiler toggle controls (keeping only the read-only Next prompt / Last prompt sent mode switch)

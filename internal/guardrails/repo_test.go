@@ -1,6 +1,7 @@
 package guardrails_test
 
 import (
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -141,34 +142,6 @@ func TestTheDocsFollowTheRules(t *testing.T) {
 	fail(t, guardrails.CheckDocs(docs, repo.Exists))
 }
 
-// uncleanSpecs are the specs that do not hold to the grammar yet. The list only shrinks: a file
-// that becomes clean leaves it, and no file joins it. Delete it when it is empty.
-var uncleanSpecs = []string{
-	"docs/specs/changes.md",
-	"docs/specs/characters.md",
-	"docs/specs/context.md",
-	"docs/specs/context_sent.md",
-	"docs/specs/dashboard.md",
-	"docs/specs/failure_display.md",
-	"docs/specs/game_characters.md",
-	"docs/specs/games.md",
-	"docs/specs/llm_messages.md",
-	"docs/specs/objectives.md",
-	"docs/specs/options.md",
-	"docs/specs/personas.md",
-	"docs/specs/prompt_presets.md",
-	"docs/specs/room.md",
-	"docs/specs/settings.md",
-	"docs/specs/story_editor.md",
-	"docs/specs/story_history.md",
-	"docs/specs/story_log.md",
-	"docs/specs/story_memory.md",
-	"docs/specs/triggers.md",
-	"docs/specs/visitor_storage.md",
-	"docs/specs/visitors.md",
-	"docs/specs/worlds.md",
-}
-
 func TestTheSpecsHoldScenariosAlone(t *testing.T) {
 	t.Parallel()
 	repo, _ := repoFiles(t)
@@ -179,7 +152,11 @@ func TestTheSpecsHoldScenariosAlone(t *testing.T) {
 	if len(specs) == 0 {
 		t.Fatal("no spec files: docs/specs is empty or missing")
 	}
-	fail(t, guardrails.CheckSpecs(specs, uncleanSpecs))
+	var problems []string
+	for _, name := range slices.Sorted(maps.Keys(specs)) {
+		problems = append(problems, guardrails.CheckSpecGrammar(name, specs[name])...)
+	}
+	fail(t, problems)
 }
 
 func TestABrowserTestThatReadsLayoutRunsOnChromium(t *testing.T) {

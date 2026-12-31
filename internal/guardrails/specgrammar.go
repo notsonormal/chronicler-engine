@@ -2,9 +2,7 @@ package guardrails
 
 import (
 	"fmt"
-	"maps"
 	"regexp"
-	"slices"
 	"strings"
 )
 
@@ -138,30 +136,4 @@ func clip(s string) string {
 		return string(r[:60]) + "…"
 	}
 	return s
-}
-
-// CheckSpecs runs CheckSpecGrammar on each spec that unclean does not name. A spec that unclean
-// names must have a problem, so that the list only shrinks.
-func CheckSpecs(specs map[string]string, unclean []string) []string {
-	var out []string
-	listed := map[string]bool{}
-	for _, name := range unclean {
-		if _, ok := specs[name]; !ok {
-			out = append(out, name+" is on the list of unclean specs, and there is no such file")
-		}
-		if listed[name] {
-			out = append(out, name+" is on the list of unclean specs twice")
-		}
-		listed[name] = true
-	}
-	for _, name := range slices.Sorted(maps.Keys(specs)) {
-		problems := CheckSpecGrammar(name, specs[name])
-		switch {
-		case !listed[name]:
-			out = append(out, problems...)
-		case len(problems) == 0:
-			out = append(out, name+" is clean: take it off the list of unclean specs")
-		}
-	}
-	return out
 }

@@ -1,25 +1,8 @@
 # Feature Spec: Story History
 
-Reads:
+Endpoints:
 - `GET /screen?parts=story-history`
 - `GET /screen?parts=story-history&history_page=<n>`
-- `views.Reader.StoryHistory`
-
-Story history is a read-only view of a Game's entire story from its opening Narration to the last Message, organized into 50-Message pages anchored from Message `#1`.
-
-## Overview
-
-Story history builds from an outline of Message metadata, windowed 50-Message reads, and stored Story memory and History-cut records without loading the full story's Swipe texts. A single quiet divider marks the first Message that still sits in the narrator's current **History space**, computed using the narrator's own cut rule (including the next-step Stand-in after a Narration). When the entire story fits in History space, or when the narrator's preset, Connection, or Room is missing, no divider is shown.
-
-Story memory writes attach inline at their `OwningMessageID` with Memory entries added, Card changes written, and, when a stored History-cut record (`history_cuts`) exists, the range of Messages that left History space and the keyed Lore entries and Characters that dropped out on that cut. Story history does not display per-Message Lorebook strips or Character portrait URLs; Characters present use deterministic coloured tags.
-
-## Failure modes
-
-- **Deleted World Room:** the Swipe holds only the stored Room key, so Story history shows that key. An added Room keeps its stored name. No Messages are dropped.
-- **Deleted Character:** the Swipe holds only the Character id, so Story history shows that id with its coloured tag. No Messages are dropped.
-- **Failed Quantifier:** Story history displays the stored `SwipeState` as saved, without guessing.
-- **Pre-record Game without `history_cuts` rows:** Story history shows the Memory entries and Card changes at `OwningMessageID` and omits drop-off details without guessing.
-- **New Message appended while reading an older page:** because pages are 1-indexed from `#1`, appending a Message never shifts an earlier page.
 
 ## Scenarios
 
@@ -77,7 +60,7 @@ Then HistoryStartMessageID is nil and no entry is marked as starting History spa
 When more Messages are added so the narrator's cut drops older Messages
 Then HistoryStartMessageID matches the first kept Message computed by the narrator's cut rule
 And exactly that entry is marked as starting History space
-When the Game's narrator preset or Connection is missing
+When the Game's narrator preset, Connection, or Room is missing
 Then Story history still succeeds with HistoryStartMessageID nil
 ```
 
