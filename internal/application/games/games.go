@@ -112,6 +112,10 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (ident.GameID, 
 		if sent.Presets.ObjectiveCheck == "" {
 			sent.Presets.ObjectiveCheck = settings.DefaultObjectiveCheckPreset
 		}
+		var normErr error
+		if sent, normErr = sent.NormalizeAndCheck(); normErr != nil {
+			return 0, &InvalidError{normErr.Error()}
+		}
 		unusable, err := presets.Unusable(ctx, s.store, chosen, sent)
 		if err != nil {
 			return 0, err

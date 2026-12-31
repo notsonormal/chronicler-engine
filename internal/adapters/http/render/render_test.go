@@ -1153,6 +1153,60 @@ func TestDemoModeMarkup(t *testing.T) {
 	}
 }
 
+func TestReadyEventsMarkup(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+
+	emptyHTML, err := r.ReadyEvents(views.ReadyEvents{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(emptyHTML) != "" {
+		t.Fatalf("empty ReadyEvents = %q, want empty", emptyHTML)
+	}
+
+	idleHTML, err := r.ReadyEvents(views.ReadyEvents{
+		LastMessageID: 9,
+		Events: []views.ReadyEvent{
+			{Key: "ev_first", Name: "Bell <Tolls>"},
+			{Key: "ev_second", Name: "Gate Creaks"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`class="ready-events-label">Events</span>`,
+		`class="ready-event-btn"`,
+		`data-trigger="ev_first"`,
+		`hx-post="/events/trigger"`,
+		`&#34;message&#34;:9`,
+		`&#34;trigger&#34;:&#34;ev_first&#34;`,
+		`Bell &lt;Tolls&gt;`,
+		`data-trigger="ev_second"`,
+		`Gate Creaks`,
+	} {
+		if !strings.Contains(idleHTML, want) {
+			t.Errorf("idle ReadyEvents missing %q:\n%s", want, idleHTML)
+		}
+	}
+	if strings.Contains(idleHTML, " disabled") {
+		t.Errorf("idle ReadyEvents unexpectedly disabled:\n%s", idleHTML)
+	}
+
+	busyHTML, err := r.ReadyEvents(views.ReadyEvents{
+		LastMessageID: 9,
+		Events:        []views.ReadyEvent{{Key: "ev_first", Name: "Bell Tolls"}},
+		IsBusy:        true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(busyHTML, " disabled>") {
+		t.Errorf("busy ReadyEvents button not disabled:\n%s", busyHTML)
+	}
+}
+
 func TestStoryEditorGeometryRoutesAndSVGWires(t *testing.T) {
 	t.Parallel()
 	r := newRenderer(t)

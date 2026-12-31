@@ -1,6 +1,7 @@
 package render
 
 import (
+	"encoding/json"
 	"html/template"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/markdown"
@@ -177,6 +178,36 @@ func (r *Renderer) OptionsDock(v views.OptionsDock) (string, error) {
 		})
 	}
 	return r.run("options-dock", data)
+}
+
+type readyEventData struct {
+	Key  string
+	Name string
+	Vals string
+}
+
+type readyEventsData struct {
+	Events []readyEventData
+	IsBusy bool
+}
+
+func (r *Renderer) ReadyEvents(v views.ReadyEvents) (string, error) {
+	data := readyEventsData{IsBusy: v.IsBusy}
+	for _, ev := range v.Events {
+		vals, err := json.Marshal(struct {
+			Message int64  `json:"message"`
+			Trigger string `json:"trigger"`
+		}{Message: int64(v.LastMessageID), Trigger: string(ev.Key)})
+		if err != nil {
+			return "", err
+		}
+		data.Events = append(data.Events, readyEventData{
+			Key:  string(ev.Key),
+			Name: ev.Name,
+			Vals: string(vals),
+		})
+	}
+	return r.run("ready-events", data)
 }
 
 type statusData struct {

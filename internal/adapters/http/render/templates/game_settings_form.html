@@ -36,6 +36,21 @@
 <div class="game-settings-check">
 <label class="checkbox-label"><input type="checkbox" id="game-settings-options-always-on" name="options_always_on" value="true"{{if .OptionsAlwaysOn}} checked{{end}}> Generate options after each narration</label>
 </div>
+<div class="game-settings-pair">
+<div class="form-group">
+<label for="game-settings-nudges">Nudges</label>
+<select id="game-settings-nudges" name="nudges" aria-describedby="game-settings-pace-hint">
+{{range .Nudges}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+{{end}}</select>
+</div>
+<div class="form-group">
+<label for="game-settings-events">Events</label>
+<select id="game-settings-events" name="events" aria-describedby="game-settings-pace-hint">
+{{range .Events}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+{{end}}</select>
+</div>
+</div>
+<p class="game-settings-hint game-settings-fixed-hint" id="game-settings-pace-hint">Instant ignores wait counts. Off stops Nudges, and Manual waits for a button in the Game tab.</p>
 <div class="form-group">
 <label for="game-settings-authors-note">Author's Note</label>
 <textarea id="game-settings-authors-note" name="authors_note" rows="4" aria-describedby="game-settings-authors-note-hint">{{.AuthorsNote}}</textarea>

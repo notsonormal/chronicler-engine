@@ -55,6 +55,8 @@ const (
 	ActRetryAccept = "RetryAccept"
 	// ActRetriggerAccept: game, job, writeAhead (R17).
 	ActRetriggerAccept = "RetriggerAccept"
+	// ActTriggerEventAccept: game, job, writeAhead.
+	ActTriggerEventAccept = "TriggerEventAccept"
 	// ActDraftAccept: game, job, again: false for a Rewrite request, true for Another Draft (R20).
 	// Its Steps are Write only.
 	ActDraftAccept = "DraftAccept"

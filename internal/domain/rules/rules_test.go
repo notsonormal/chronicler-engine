@@ -29,7 +29,7 @@ var leonPersona = world.Persona{CardSheet: world.CardSheet{Name: "Leon"}}
 
 func apply(t *testing.T, state story.SwipeState, r rules.QuantifierResult) story.SwipeState {
 	t.Helper()
-	out, err := rules.Apply(rules.KindNarration, state, r, nil, "", testWorld(), world.Persona{}, "", "", 0, 0)
+	out, err := rules.Apply(rules.KindNarration, state, r, nil, "", testWorld(), world.Persona{}, "", "", "", "", 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestAStateInAnUnknownRoomIsAContradiction(t *testing.T) {
 	t.Parallel()
 	start := startState()
 	start.CurrentRoomID = "nowhere"
-	if _, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", testWorld(), world.Persona{}, "", "", 0, 0); err == nil || !strings.Contains(err.Error(), "nowhere") {
+	if _, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", testWorld(), world.Persona{}, "", "", "", "", 0, 0); err == nil || !strings.Contains(err.Error(), "nowhere") {
 		t.Fatalf("%v", err)
 	}
 }
@@ -186,7 +186,7 @@ func TestAnEventNarrationAppliesItsMovementAndItsCharacters(t *testing.T) {
 	event, err := rules.Apply(rules.KindEvent, start, rules.QuantifierResult{
 		Present:     []ident.CharacterID{"lyra"},
 		Destination: "cellar",
-	}, nil, "", testWorld(), world.Persona{}, "", "", 0, 0)
+	}, nil, "", testWorld(), world.Persona{}, "", "", "", "", 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestAnAddedRoomTakesTheRegionThatTheReadingNames(t *testing.T) {
 		"another case":      {region: rules.AddedRoomRegion{Named: "Valley"}, want: "reg", unknown: "Valley"},
 	} {
 		read := rules.QuantifierResult{Destination: "Guard Shack", NewRoomRegion: tc.region}
-		out, err := rules.Apply(rules.KindNarration, startState(), read, nil, "", w, leonPersona, "", "", 0, 0)
+		out, err := rules.Apply(rules.KindNarration, startState(), read, nil, "", w, leonPersona, "", "", "", "", 0, 0)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -252,7 +252,7 @@ func TestAnAddedRoomJoinsTheRoomThatTheReadingNames(t *testing.T) {
 	} {
 		start := apply(t, startState(), rules.QuantifierResult{Destination: "Guard Shack"})
 		read := rules.QuantifierResult{Destination: "Pier", NewRoomJoins: tc.joins, NewRoomDirection: tc.direction}
-		out, err := rules.Apply(rules.KindNarration, start, read, nil, "", testWorld(), leonPersona, "", "", 0, 0)
+		out, err := rules.Apply(rules.KindNarration, start, read, nil, "", testWorld(), leonPersona, "", "", "", "", 0, 0)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -277,7 +277,7 @@ func TestAPlaceOfTheMapNamedLikeTheRoadIsThatPlace(t *testing.T) {
 	t.Parallel()
 	w := testWorld()
 	w.Map.Regions[0].Rooms = append(w.Map.Regions[0].Rooms, world.Room{ID: "verge", Name: "On the Road"})
-	out, err := rules.Apply(rules.KindNarration, startState(), rules.QuantifierResult{Destination: "On the Road"}, nil, "", w, leonPersona, "", "", 0, 0)
+	out, err := rules.Apply(rules.KindNarration, startState(), rules.QuantifierResult{Destination: "On the Road"}, nil, "", w, leonPersona, "", "", "", "", 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +294,7 @@ func TestARegionBesideAKnownRoomChangesNothing(t *testing.T) {
 	added := apply(t, startState(), rules.QuantifierResult{Destination: "Guard Shack"})
 	for _, destination := range []string{"Blackwood Estate", "guard shack"} {
 		read := rules.QuantifierResult{Destination: destination, NewRoomRegion: rules.AddedRoomRegion{Named: "valley"}}
-		out, err := rules.Apply(rules.KindNarration, added, read, nil, "", w, leonPersona, "", "", 0, 0)
+		out, err := rules.Apply(rules.KindNarration, added, read, nil, "", w, leonPersona, "", "", "", "", 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

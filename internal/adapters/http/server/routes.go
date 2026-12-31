@@ -54,6 +54,7 @@ var (
 	autoplayWords          = httpkit.Words{Noun: "Autoplay run", Predicate: "did not start"}
 	retryWords             = httpkit.Words{Noun: "Retry", Predicate: "was not started"}
 	retriggerWords         = httpkit.Words{Noun: "Retrigger", Predicate: "was not started"}
+	triggerEventWords      = httpkit.Words{Noun: "event", Predicate: "was not started"}
 	roomWords              = httpkit.Words{Noun: "Room", Predicate: "was not changed"}
 	switchSwipeWords       = httpkit.Words{Noun: "swipe", Predicate: "was not switched"}
 	editWords              = httpkit.Words{Noun: "edit", Predicate: "was not saved"}
@@ -145,6 +146,7 @@ func (s *server) routeTable() []routeEntry {
 		gameRoute("POST", "/autoplay", autoplayWords, s.autoplay),
 		gameRoute("POST", "/swipe/new", retryWords, s.retry),
 		gameRoute("POST", "/retrigger", retriggerWords, s.retrigger),
+		gameRoute("POST", "/events/trigger", triggerEventWords, s.triggerEvent),
 		gameRoute("POST", "/message/{id}/swipe/{index}", switchSwipeWords, s.switchSwipe),
 		gameRoute("POST", "/message/{id}/room", roomWords, s.setRoom),
 		gameRoute("POST", "/history/delete", deleteWords, s.deleteHistory),

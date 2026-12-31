@@ -142,6 +142,8 @@ var recShapes = map[string]recShape{
 		jobspec.FieldJob: str, jobspec.FieldWriteAhead: boolean})},
 	jobspec.ActRetriggerAccept: {required: recWith(recGame, map[string]recKind{
 		jobspec.FieldJob: str, jobspec.FieldWriteAhead: boolean})},
+	jobspec.ActTriggerEventAccept: {required: recWith(recGame, map[string]recKind{
+		jobspec.FieldJob: str, jobspec.FieldWriteAhead: boolean})},
 	jobspec.ActDraftAccept: {required: recWith(recGame, map[string]recKind{
 		jobspec.FieldJob: str, jobspec.FieldAgain: boolean})},
 	jobspec.ActUseAccept: {required: recGame,

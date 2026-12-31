@@ -195,7 +195,9 @@ func planNarrator(call jobspec.Call, msgs []story.Message) (narratorSpec, error)
 		}
 		spec.history = historyOf(rows)
 		spec.eventDir = dir
-		if evRecord != nil {
+		if call.Fired != nil && call.Fired.TriggerKey != "" {
+			spec.eventTrigger = call.Fired.TriggerKey
+		} else if evRecord != nil {
 			spec.eventTrigger = evRecord.TriggerKey
 		}
 		return spec, nil
@@ -355,6 +357,8 @@ type quantifierAsk struct {
 	persona     world.Persona
 	perspective world.Perspective
 	tense       world.Tense
+	nudges      story.NudgesMode
+	events      story.EventsMode
 	known       []ident.CharacterID
 }
 
@@ -364,6 +368,8 @@ func quantifierResult(
 	persona world.Persona,
 	perspective world.Perspective,
 	tense world.Tense,
+	nudges story.NudgesMode,
+	events story.EventsMode,
 	log jobspec.CallLog,
 ) jobspec.QuantifierResult {
 	present := make([]string, len(applied.Present))
@@ -373,14 +379,14 @@ func quantifierResult(
 	return jobspec.QuantifierResult{
 		Room:    ident.RoomID(applied.Destination),
 		Present: present,
-		State:   &jobspec.QuantifierState{Result: applied, World: w, Persona: persona, Perspective: perspective, Tense: tense},
+		State:   &jobspec.QuantifierState{Result: applied, World: w, Persona: persona, Perspective: perspective, Tense: tense, Nudges: nudges, Events: events},
 		Log:     log,
 	}
 }
 
 func (m *modelAdapter) askQuantifier(ctx context.Context, call jobspec.Call, ask quantifierAsk) (jobspec.QuantifierResult, error) {
 	fallback := func(log jobspec.CallLog) jobspec.QuantifierResult {
-		return quantifierResult(rules.Keeping(ask.state), ask.world, ask.persona, ask.perspective, ask.tense, log)
+		return quantifierResult(rules.Keeping(ask.state), ask.world, ask.persona, ask.perspective, ask.tense, ask.nudges, ask.events, log)
 	}
 	promptMsgs := ask.input.Messages()
 	schema := quantifier.AnswerSchema(ask.known)
@@ -405,7 +411,7 @@ func (m *modelAdapter) askQuantifier(ctx context.Context, call jobspec.Call, ask
 	if err != nil {
 		return fallback(sink.log()), toCallError(err)
 	}
-	return quantifierResult(parsed, ask.world, ask.persona, ask.perspective, ask.tense, sink.log()), nil
+	return quantifierResult(parsed, ask.world, ask.persona, ask.perspective, ask.tense, ask.nudges, ask.events, sink.log()), nil
 }
 
 func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobspec.QuantifierResult, error) {
@@ -468,7 +474,7 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	}
 	overlaid := overlayCards(w.Characters, persona, cardChanges, playerChanges, nil)
 	if !agentOn(cfg, "quantifier") {
-		return quantifierResult(rules.Keeping(state), w, overlaid.Persona, world.Perspective(call.Settings.Perspective), world.Tense(call.Settings.Tense), jobspec.CallLog{Skip: true}), nil
+		return quantifierResult(rules.Keeping(state), w, overlaid.Persona, world.Perspective(call.Settings.Perspective), world.Tense(call.Settings.Tense), call.Settings.Nudges, call.Settings.Events, jobspec.CallLog{Skip: true}), nil
 	}
 	room, _ := state.Room(w.Map)
 	recent := rows[:idx]
@@ -496,7 +502,8 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	}
 	ask := quantifierAsk{
 		preset: qPreset, conn: conn, input: in, state: state, world: w,
-		persona: overlaid.Persona, perspective: world.Perspective(call.Settings.Perspective), tense: world.Tense(call.Settings.Tense), known: known,
+		persona: overlaid.Persona, perspective: world.Perspective(call.Settings.Perspective), tense: world.Tense(call.Settings.Tense),
+		nudges: call.Settings.Nudges, events: call.Settings.Events, known: known,
 	}
 	return m.askQuantifier(ctx, call, ask)
 }

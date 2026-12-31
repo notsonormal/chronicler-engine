@@ -1,5 +1,3 @@
-// Package story holds a Game and its story: Messages, Swipes, the state that
-// each Swipe carries, Rewrite chats, Memory entries, Card changes and LLM call records.
 package story
 
 import (
@@ -11,6 +9,22 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
+type NudgesMode string
+
+const (
+	NudgesOff     NudgesMode = "off"
+	NudgesNormal  NudgesMode = "normal"
+	NudgesInstant NudgesMode = "instant"
+)
+
+type EventsMode string
+
+const (
+	EventsManual  EventsMode = "manual"
+	EventsNormal  EventsMode = "normal"
+	EventsInstant EventsMode = "instant"
+)
+
 type GameSettings struct {
 	NarratorMode    world.NarratorMode
 	Perspective     world.Perspective
@@ -18,6 +32,8 @@ type GameSettings struct {
 	Presets         settings.ModePresetBundle
 	OptionsAlwaysOn bool
 	AllowRoomChange bool
+	Nudges          NudgesMode
+	Events          EventsMode
 	AuthorsNote     string
 }
 
@@ -52,7 +68,6 @@ type GamePage struct {
 	PageSize int
 }
 
-// A size below 1 means SavedGamesPageSize, and a page outside the list becomes the nearest one.
 func NewGamePage(requested, total, size int) GamePage {
 	if size < 1 {
 		size = SavedGamesPageSize

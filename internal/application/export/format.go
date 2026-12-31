@@ -49,6 +49,8 @@ type GameSettings struct {
 	Presets         PresetBundle       `json:"presets"`
 	OptionsAlwaysOn bool               `json:"options_always_on"`
 	AllowRoomChange bool               `json:"allow_room_change"`
+	Nudges          story.NudgesMode   `json:"nudges"`
+	Events          story.EventsMode   `json:"events"`
 	AuthorsNote     string             `json:"authors_note"`
 }
 

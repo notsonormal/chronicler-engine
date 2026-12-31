@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"path/filepath"
 	"reflect"
@@ -330,6 +331,8 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 				Presets:         settings.ModePresetBundle{System: "preset_custom_sys", Quantifier: "q", ObjectiveCheck: "oc", Impersonate: "i", Options: "o"},
 				OptionsAlwaysOn: true,
 				AllowRoomChange: true,
+				Nudges:          story.NudgesOff,
+				Events:          story.EventsManual,
 				AuthorsNote:     "Keep tension high.",
 			},
 		},
@@ -652,6 +655,8 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 
 	gs := storetest.SampleGameSettings()
 	gs.AllowRoomChange = true
+	gs.Nudges = story.NudgesOff
+	gs.Events = story.EventsManual
 	gs.AuthorsNote = "Keep every field intact."
 	gid, err := srcStore.CreateGame(ctx, story.NewGame{
 		WorldKey: "alpha", PersonaKey: "free_full", Name: "full_roundtrip_game", DisplayName: "Full Roundtrip", Settings: gs,
@@ -964,4 +969,92 @@ func assertCollectionFieldsNonZero(t *testing.T, root string, val reflect.Value)
 		}
 	}
 	checkType(root, val.Type())
+}
+
+func TestLegacyGameFileWithoutNudgesAndEventsDecodesAsNormal(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	shipped := storetest.SampleShipped()
+	shipped.Worlds[0].DefaultRoomImage = ""
+	for ri := range shipped.Worlds[0].Map.Regions {
+		for rmi := range shipped.Worlds[0].Map.Regions[ri].Rooms {
+			shipped.Worlds[0].Map.Regions[ri].Rooms[rmi].ImagePath = ""
+		}
+	}
+	for i := range shipped.Characters {
+		shipped.Characters[i].ProfileImage = ""
+		shipped.Characters[i].HeadshotImage = ""
+	}
+	for i := range shipped.Personas {
+		shipped.Personas[i].ProfileImage = ""
+		shipped.Personas[i].HeadshotImage = ""
+	}
+	clk := storetest.NewClock(storetest.BaseTime())
+	st, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clk.Now})
+	storetest.WantOK(t, "Open memstore", err)
+	bundle, ok := shipped.DefaultSettings.PresetsOf(shipped.Worlds[0].NarratorMode)
+	if !ok {
+		t.Fatal("missing mode defaults for SampleShipped")
+	}
+	gs := story.SettingsOf(shipped.Worlds[0], bundle)
+	gs.Nudges = story.NudgesOff
+	gs.Events = story.EventsManual
+	gid, err := st.CreateGame(ctx, story.NewGame{
+		WorldKey: "tower", PersonaKey: "amy", Name: "legacy_file_src", DisplayName: "Legacy", Settings: gs,
+	})
+	storetest.WantOK(t, "CreateGame", err)
+
+	codec := datafiles.GameFileCodec{}
+	svc := games.New(st, clk, nil, nil).WithGameFiles(codec, nil)
+	exp, err := svc.Export(ctx, gid)
+	storetest.WantOK(t, "Export", err)
+
+	zr, err := zip.NewReader(bytes.NewReader(exp.Data), int64(len(exp.Data)))
+	storetest.WantOK(t, "zip.NewReader", err)
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, f := range zr.File {
+		rc, err := f.Open()
+		storetest.WantOK(t, "open zip entry", err)
+		data, err := io.ReadAll(rc)
+		_ = rc.Close()
+		storetest.WantOK(t, "read zip entry", err)
+		if f.Name == "game.json" {
+			var doc map[string]any
+			storetest.WantOK(t, "unmarshal game.json", json.Unmarshal(data, &doc))
+			sMap, ok := doc["settings"].(map[string]any)
+			if !ok {
+				t.Fatalf("settings = %T, want map[string]any", doc["settings"])
+			}
+			delete(sMap, "nudges")
+			delete(sMap, "events")
+			data, err = json.Marshal(doc)
+			storetest.WantOK(t, "marshal legacy game.json", err)
+		}
+		w, err := zw.Create(f.Name)
+		storetest.WantOK(t, "create zip entry", err)
+		_, err = w.Write(data)
+		storetest.WantOK(t, "write zip entry", err)
+	}
+	storetest.WantOK(t, "close zip writer", zw.Close())
+
+	decoded, err := codec.DecodeGameFile(buf.Bytes())
+	storetest.WantOK(t, "DecodeGameFile legacy", err)
+	if decoded.Game.Settings.Nudges != story.NudgesNormal || decoded.Game.Settings.Events != story.EventsNormal {
+		t.Fatalf("legacy decoded settings = (%q, %q), want (normal, normal)", decoded.Game.Settings.Nudges, decoded.Game.Settings.Events)
+	}
+
+	dstStore, err := memstore.Open(ports.Options{Shipped: ports.Shipped{
+		Presets:         storetest.SampleShipped().Presets,
+		DefaultSettings: storetest.SampleShipped().DefaultSettings,
+	}, Clock: clk.Now})
+	storetest.WantOK(t, "Open dst memstore", err)
+	dstSvc := games.New(dstStore, clk, nil, nil).WithGameFiles(codec, nil)
+	impID, err := dstSvc.Import(ctx, buf.Bytes())
+	storetest.WantOK(t, "Import legacy game file", err)
+	impGame, err := dstStore.Game(ctx, impID)
+	storetest.WantOK(t, "Game after legacy import", err)
+	if impGame.Settings.Nudges != story.NudgesNormal || impGame.Settings.Events != story.EventsNormal {
+		t.Fatalf("imported legacy settings = (%q, %q), want (normal, normal)", impGame.Settings.Nudges, impGame.Settings.Events)
+	}
 }

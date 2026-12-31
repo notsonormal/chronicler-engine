@@ -1003,7 +1003,9 @@ test("no part of any tab holds a draft control", async ({ page, launch }) => {
     if (implementedTabs.has(tab)) {
       const allPartsPopulated = await page.evaluate((name) => {
         const parts = Array.from(
-          document.querySelectorAll(`#${name}-tab [data-part]:not([hidden]):not([data-part="autoplay-controls"])`),
+          document.querySelectorAll(
+            `#${name}-tab [data-part]:not([hidden]):not([data-part="autoplay-controls"]):not([data-part="ready-events"])`,
+          ),
         );
         return parts.length > 0 && parts.every((part) => part.childNodes.length > 0);
       }, tab);

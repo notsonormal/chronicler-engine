@@ -387,6 +387,41 @@ func TestHistoryCutReanchorsTriggeredAndObjectiveEntriesAndClearsCutFloors(t *te
 			t.Fatalf("status after disabled quantifier = %+v, want idle", st)
 		}
 	})
+
+	t.Run("reanchors_pre_cut_entry_on_manual_event", func(t *testing.T) {
+		t.Parallel()
+		ctx := t.Context()
+		manualTriggers := []world.Trigger{{
+			Key:       "manual_bell",
+			RoomID:    "yard",
+			Loads:     world.TriggerLoads{Lore: []ident.LoreKey{"bell_lore"}},
+			Narration: &world.TriggerNarration{Name: "Manual Bell", Direction: "Sound the distant chime."},
+		}}
+		rig := newTriggerRig(t, manualTriggers, cutOpts(true))
+		updateGamePace(t, rig, story.NudgesNormal, story.EventsManual)
+		openID := seedCutHistory(t, ctx, rig)
+		msgs, err := rig.store.Story(ctx, rig.game)
+		storetest.WantOK(t, "Story before manual event", err)
+		lastID := msgs[len(msgs)-1].ID
+
+		rig.model.Queue("narration", mock.Reply{Text: "A soft echo drifts across the yard."}).
+			Queue("quantifier", mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`})
+		if rep := rig.engine.TriggerEvent(ctx, rig.ref(), lastID, "manual_bell"); rep.Refusal != nil {
+			t.Fatalf("TriggerEvent refused: %+v", rep.Refusal)
+		}
+		rig.done()
+
+		msgs, err = rig.store.Story(ctx, rig.game)
+		storetest.WantOK(t, "Story after manual event", err)
+		evMsg := msgs[len(msgs)-1]
+		if evMsg.Kind != story.MessageEventNarration {
+			t.Fatalf("last kind = %v, want event narration", evMsg.Kind)
+		}
+		st := evMsg.Swipes[evMsg.ActiveSwipeIndex].State
+		if got, ok := st.LoadedEntries.Get(world.LoreEntryKey("bell_lore")); !ok || got != evMsg.ID || got <= openID {
+			t.Fatalf("manual event pre-cut bell_lore anchor = (%v, %v), want %d (> %d)", got, ok, evMsg.ID, openID)
+		}
+	})
 }
 
 func TestEventNarrationIncludesKeyedTriggerCharacterAfterHistoryAndUsesGameVars(t *testing.T) {
@@ -448,5 +483,393 @@ func TestEventNarrationIncludesKeyedTriggerCharacterAfterHistoryAndUsesGameVars(
 	wantDir := "Trigger direction: Leon (a keen envoy) in second/present meets Sera."
 	if !strings.Contains(last, "<Event>\n"+wantDir) {
 		t.Fatalf("event Narration missing rendered Trigger direction %q:\n%s", wantDir, last)
+	}
+}
+
+func updateGamePace(t *testing.T, rig *triggerRig, nudges story.NudgesMode, events story.EventsMode) {
+	t.Helper()
+	ctx := t.Context()
+	g, err := rig.store.Game(ctx, rig.game)
+	storetest.WantOK(t, "Game", err)
+	g.Settings.Nudges = nudges
+	g.Settings.Events = events
+	if rep := rig.engine.SaveGameSettings(ctx, rig.game, g.DisplayName, g.Settings); rep.Refusal != nil {
+		t.Fatalf("SaveGameSettings(%s, %s) refused: %+v", nudges, events, rep.Refusal)
+	}
+}
+
+func readyKeys(t *testing.T, rig *triggerRig) []ident.TriggerKey {
+	t.Helper()
+	ctx := t.Context()
+	g, err := rig.store.Game(ctx, rig.game)
+	storetest.WantOK(t, "Game", err)
+	w, err := rig.store.World(ctx, g.WorldKey)
+	storetest.WantOK(t, "World", err)
+	msgs, err := rig.store.Story(ctx, rig.game)
+	storetest.WantOK(t, "Story", err)
+	last := msgs[len(msgs)-1]
+	state := last.Swipes[last.ActiveSwipeIndex].State
+	ready := rules.ReadyEvents(state, w, g.Settings)
+	keys := make([]ident.TriggerKey, len(ready))
+	for i, tr := range ready {
+		keys[i] = tr.Key
+	}
+	return keys
+}
+
+func TestNudgesModesInNarratorPrompt(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	afterTwo := 2
+	everyTwo := 2
+	rig := newTriggerRig(t, []world.Trigger{
+		{Key: "n_once", Objective: "obj1", After: &afterTwo, Nudge: "Notice the keyhole."},
+		{Key: "n_rep", Objective: "obj1", After: &afterTwo, Every: &everyTwo, Nudge: "The clock ticks."},
+	}, func(data *ports.Shipped) {
+		data.Worlds[0].Objectives = []world.Objective{{Key: "obj1", Direction: "Stay."}}
+		data.Worlds[0].Scenarios[0].Objectives = []ident.ObjectiveKey{"obj1"}
+	})
+
+	updateGamePace(t, rig, story.NudgesOff, story.EventsNormal)
+	for i := range 3 {
+		rig.model.Queue("narration", mock.Reply{Text: "Scene."}).
+			Queue("quantifier", mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`})
+		if rep := rig.engine.Send(ctx, rig.ref(), jobspec.Action{Kind: jobspec.Continue}); rep.Refusal != nil {
+			t.Fatalf("Continue %d refused: %+v", i, rep.Refusal)
+		}
+		rig.done()
+	}
+	for i, req := range rig.model.Requests() {
+		if i%2 == 0 {
+			for _, m := range req.Messages {
+				if strings.Contains(m.Text, "Notice the keyhole.") || strings.Contains(m.Text, "The clock ticks.") {
+					t.Fatalf("req %d leaked nudge while Nudges=off:\n%s", i, m.Text)
+				}
+			}
+		}
+	}
+
+	rig2 := newTriggerRig(t, []world.Trigger{
+		{Key: "n_once", Objective: "obj1", After: &afterTwo, Nudge: "Notice the keyhole."},
+		{Key: "n_rep", Objective: "obj1", After: &afterTwo, Every: &everyTwo, Nudge: "The clock ticks."},
+	}, func(data *ports.Shipped) {
+		data.Worlds[0].Objectives = []world.Objective{{Key: "obj1", Direction: "Stay."}}
+		data.Worlds[0].Scenarios[0].Objectives = []ident.ObjectiveKey{"obj1"}
+	})
+	updateGamePace(t, rig2, story.NudgesInstant, story.EventsNormal)
+	for i := range 3 {
+		rig2.model.Queue("narration", mock.Reply{Text: "Scene."}).
+			Queue("quantifier", mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`})
+		if rep := rig2.engine.Send(ctx, rig2.ref(), jobspec.Action{Kind: jobspec.Continue}); rep.Refusal != nil {
+			t.Fatalf("Continue %d refused: %+v", i, rep.Refusal)
+		}
+		rig2.done()
+	}
+	var narrTexts []string
+	for i, req := range rig2.model.Requests() {
+		if i%2 == 0 {
+			var sb strings.Builder
+			for _, m := range req.Messages {
+				sb.WriteString(m.Text)
+			}
+			narrTexts = append(narrTexts, sb.String())
+		}
+	}
+	if len(narrTexts) != 3 {
+		t.Fatalf("narrator calls = %d, want 3", len(narrTexts))
+	}
+	if !strings.Contains(narrTexts[0], "Notice the keyhole.") || !strings.Contains(narrTexts[0], "The clock ticks.") {
+		t.Fatalf("turn 0 with instant missing nudges:\n%s", narrTexts[0])
+	}
+	if strings.Contains(narrTexts[1], "Notice the keyhole.") || strings.Contains(narrTexts[1], "The clock ticks.") {
+		t.Fatalf("turn 1 showed one-shot or off-cadence repeating nudge:\n%s", narrTexts[1])
+	}
+	if strings.Contains(narrTexts[2], "Notice the keyhole.") || !strings.Contains(narrTexts[2], "The clock ticks.") {
+		t.Fatalf("turn 2 did not repeat n_rep on every=2:\n%s", narrTexts[2])
+	}
+}
+
+func TestManualEventsLifecycleTwoBackToBackRefusalsFailureAndSwitchToNormal(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	afterThree := 3
+	rig := newTriggerRig(t, []world.Trigger{
+		{
+			Key:       "ev_first",
+			Objective: "obj1",
+			After:     &afterThree,
+			RoomID:    "yard",
+			Loads:     world.TriggerLoads{Lore: []ident.LoreKey{"bell_lore"}},
+			Narration: &world.TriggerNarration{Name: "Bell Tolls", Direction: "{{user}} hears the first bell."},
+		},
+		{
+			Key:       "ev_second",
+			RoomID:    "yard",
+			Narration: &world.TriggerNarration{Name: "Gate Creaks", Direction: "{{user}} hears the gate."},
+		},
+		{
+			Key:       "ev_estate",
+			RoomID:    "estate",
+			Narration: &world.TriggerNarration{Name: "Estate Wind", Direction: "Cold wind at the estate."},
+		},
+	}, func(data *ports.Shipped) {
+		data.Worlds[0].Lorebook.Entries = append(data.Worlds[0].Lorebook.Entries, world.LoreEntry{
+			Key: "obj2_lore", Name: "Obj2 Lore", Text: "Hidden cellar door.", Mode: world.LoadKeyed, Keys: []string{"cellar door"},
+		})
+		data.Worlds[0].Objectives = []world.Objective{
+			{Key: "obj1", Direction: "Wait in the yard.", DoneBy: "ev_first"},
+			{Key: "obj2", Direction: "Open the cellar door.", Needs: []ident.ObjectiveKey{"obj1"}},
+		}
+		data.Worlds[0].Scenarios[0].Objectives = []ident.ObjectiveKey{"obj1"}
+	})
+	updateGamePace(t, rig, story.NudgesNormal, story.EventsManual)
+
+	rig.model.Queue("narration", mock.Reply{Text: "Quiet yard."}).
+		Queue("quantifier", mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`})
+	if rep := rig.engine.Send(ctx, rig.ref(), jobspec.Action{Kind: jobspec.Continue}); rep.Refusal != nil {
+		t.Fatalf("Continue refused: %+v", rep.Refusal)
+	}
+	rig.done()
+	if got := readyKeys(t, rig); !slices.Equal(got, []ident.TriggerKey{"ev_first", "ev_second"}) {
+		t.Fatalf("ready events = %v, want [ev_first ev_second]", got)
+	}
+
+	msgs, err := rig.store.Story(ctx, rig.game)
+	storetest.WantOK(t, "Story", err)
+	lastID := msgs[len(msgs)-1].ID
+	if rep := rig.engine.ChangeRoom(ctx, rig.ref(), lastID, rules.RoomChoice{ExistingRoomID: "estate"}); rep.Refusal != nil {
+		t.Fatalf("ChangeRoom refused: %+v", rep.Refusal)
+	}
+	if rep := rig.engine.TriggerEvent(ctx, rig.ref(), lastID, "ev_first"); rep.Refusal == nil || rep.Refusal.Status != 400 {
+		t.Fatalf("TriggerEvent after leaving room = %+v, want 400 refusal", rep.Refusal)
+	}
+	if got := readyKeys(t, rig); !slices.Equal(got, []ident.TriggerKey{"ev_estate"}) {
+		t.Fatalf("ready in estate = %v, want [ev_estate]", got)
+	}
+
+	if rep := rig.engine.ChangeRoom(ctx, rig.ref(), lastID, rules.RoomChoice{ExistingRoomID: "yard"}); rep.Refusal != nil {
+		t.Fatalf("ChangeRoom back refused: %+v", rep.Refusal)
+	}
+
+	rig.model.Queue("narration", mock.Reply{Err: errors.New("backend down")})
+	if rep := rig.engine.TriggerEvent(ctx, rig.ref(), lastID, "ev_first"); rep.Refusal != nil {
+		t.Fatalf("TriggerEvent accept refused: %+v", rep.Refusal)
+	}
+	rig.done()
+	if fl, has := rig.engine.Failure(ctx, rig.game); !has || fl.Line != failure.LineEventFailed {
+		t.Fatalf("failure after failed event = (%+v, %v), want %q", fl, has, failure.LineEventFailed)
+	}
+	if got := readyKeys(t, rig); !slices.Equal(got, []ident.TriggerKey{"ev_first", "ev_second"}) {
+		t.Fatalf("ready after failed event = %v, want [ev_first ev_second]", got)
+	}
+
+	rig.model.Queue("narration", mock.Reply{Text: "The bronze bell tolls."}).
+		Queue("quantifier", mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`})
+	if rep := rig.engine.TriggerEvent(ctx, rig.ref(), lastID, "ev_first"); rep.Refusal != nil {
+		t.Fatalf("TriggerEvent ev_first refused: %+v", rep.Refusal)
+	}
+	rig.done()
+
+	reqs := rig.model.Requests()
+	evPrompt := ""
+	for _, m := range reqs[len(reqs)-2].Messages {
+		evPrompt += m.Text
+	}
+	if !strings.Contains(evPrompt, "The bronze bell wakes the dungeon.") || !strings.Contains(evPrompt, "Trigger direction: Leon hears the first bell.") {
+		t.Fatalf("manual event prompt missing loaded lore or direction:\n%s", evPrompt)
+	}
+	msgs, err = rig.store.Story(ctx, rig.game)
+	storetest.WantOK(t, "Story after ev_first", err)
+	ev1Msg := msgs[len(msgs)-1]
+	if ev1Msg.Kind != story.MessageEventNarration {
+		t.Fatalf("last kind = %v, want event_narration", ev1Msg.Kind)
+	}
+	ev1State := ev1Msg.Swipes[0].State
+	if !slices.Contains(ev1State.FiredTriggers, "ev_first") {
+		t.Fatalf("ev_first not marked fired: %v", ev1State.FiredTriggers)
+	}
+	if ev1State.Objectives["obj1"].Status != story.ObjectiveDone || ev1State.Objectives["obj2"].Status != story.ObjectiveCurrent {
+		t.Fatalf("objectives after done_by = %+v", ev1State.Objectives)
+	}
+	if _, hasObj2Lore := ev1State.LoadedEntries.Lore["obj2_lore"]; !hasObj2Lore {
+		t.Fatalf("obj2 start material not loaded: %+v", ev1State.LoadedEntries)
+	}
+	if rep := rig.engine.TriggerEvent(ctx, rig.ref(), lastID, "ev_second"); rep.Refusal == nil || rep.Refusal.Reason != jobspec.ReasonLastChanged {
+		t.Fatalf("stale lastID = %+v, want last-changed", rep.Refusal)
+	}
+	if got := readyKeys(t, rig); !slices.Equal(got, []ident.TriggerKey{"ev_second"}) {
+		t.Fatalf("ready after ev_first = %v, want [ev_second]", got)
+	}
+
+	rig.model.Queue("narration", mock.Reply{Text: "The iron gate creaks."}).
+		Queue("quantifier", mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`})
+	if rep := rig.engine.TriggerEvent(ctx, rig.ref(), ev1Msg.ID, "ev_second"); rep.Refusal != nil {
+		t.Fatalf("second manual event refused: %+v", rep.Refusal)
+	}
+	rig.done()
+	if got := readyKeys(t, rig); len(got) != 0 {
+		t.Fatalf("ready after both fired = %v, want none", got)
+	}
+
+	updateGamePace(t, rig, story.NudgesNormal, story.EventsNormal)
+	msgs, err = rig.store.Story(ctx, rig.game)
+	storetest.WantOK(t, "Story before switch", err)
+	if rep := rig.engine.TriggerEvent(ctx, rig.ref(), msgs[len(msgs)-1].ID, "ev_estate"); rep.Refusal == nil || rep.Refusal.Status != 400 {
+		t.Fatalf("TriggerEvent in Normal mode = %+v, want 400", rep.Refusal)
+	}
+	rig.model.Queue("narration",
+		mock.Reply{Text: "Walking to the estate."},
+		mock.Reply{Text: "Cold wind sweeps the estate."},
+	).Queue("quantifier",
+		mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":"estate"}}`},
+		mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`},
+	)
+	if rep := rig.engine.Send(ctx, rig.ref(), jobspec.Action{Kind: jobspec.Continue}); rep.Refusal != nil {
+		t.Fatalf("Continue after switch to Normal refused: %+v", rep.Refusal)
+	}
+	rig.done()
+	msgs, err = rig.store.Story(ctx, rig.game)
+	storetest.WantOK(t, "Story after switch", err)
+	lastMsg := msgs[len(msgs)-1]
+	if lastMsg.Kind != story.MessageEventNarration || lastMsg.Swipes[0].EventRecord == nil || lastMsg.Swipes[0].EventRecord.TriggerKey != "ev_estate" {
+		t.Fatalf("expected ev_estate event narration after switching to Normal, got kind=%v rec=%+v", lastMsg.Kind, lastMsg.Swipes[0].EventRecord)
+	}
+}
+
+func TestAutoplayWithEventsManualCompletesCyclesWhileEventsWait(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	rig := newTriggerRig(t, []world.Trigger{{
+		Key:       "waiting_ev",
+		RoomID:    "yard",
+		Narration: &world.TriggerNarration{Name: "Waiting", Direction: "Should wait."},
+	}})
+	updateGamePace(t, rig, story.NudgesNormal, story.EventsManual)
+
+	rig.model.Queue("narration",
+		mock.Reply{Text: "Step 1."},
+		mock.Reply{Text: "Cycle 1 narration."},
+		mock.Reply{Text: "Step 2."},
+		mock.Reply{Text: "Cycle 2 narration."},
+	).Queue("quantifier",
+		mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`},
+		mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`},
+	)
+	cycles := 2
+	if rep := rig.engine.StartAutoplay(ctx, rig.ref(), &cycles); rep.Refusal != nil {
+		t.Fatalf("StartAutoplay refused: %+v", rep.Refusal)
+	}
+	rig.done()
+
+	msgs, err := rig.store.Story(ctx, rig.game)
+	storetest.WantOK(t, "Story after Autoplay", err)
+	for _, m := range msgs {
+		if m.Kind == story.MessageEventNarration {
+			t.Fatalf("Autoplay with Events=Manual unexpectedly fired event narration: %+v", m)
+		}
+	}
+	if len(msgs) != 5 {
+		t.Fatalf("expected 5 messages (opening + 2*(impersonate+narration)), got %d", len(msgs))
+	}
+	if got := readyKeys(t, rig); !slices.Equal(got, []ident.TriggerKey{"waiting_ev"}) {
+		t.Fatalf("ready events after Autoplay = %v, want [waiting_ev]", got)
+	}
+}
+
+func TestManualEventRefusedAfterTypedInputAndRetryKeepsLoadedEntries(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	rig := newTriggerRig(t, []world.Trigger{{
+		Key:       "ev_yard",
+		RoomID:    "yard",
+		Loads:     world.TriggerLoads{Lore: []ident.LoreKey{"bell_lore"}},
+		Narration: &world.TriggerNarration{Name: "Bell", Direction: "Bell rings for {{user}}."},
+	}})
+	updateGamePace(t, rig, story.NudgesNormal, story.EventsManual)
+
+	msgs, err := rig.store.Story(ctx, rig.game)
+	storetest.WantOK(t, "Story", err)
+	st := msgs[0].Swipes[0].State
+	var inputID ident.MessageID
+	storetest.WantOK(t, "SaveText input", rig.store.Update(ctx, rig.game, func(tx ports.GameTx) error {
+		ids, e := tx.SaveText(story.NewMessage{
+			Kind:  story.MessageTypedInput,
+			Swipe: story.NewSwipe{Text: "Wait.", State: st},
+		})
+		if e == nil {
+			inputID = ids[0]
+		}
+		return e
+	}))
+	if rep := rig.engine.TriggerEvent(ctx, rig.ref(), inputID, "ev_yard"); rep.Refusal == nil || rep.Refusal.Status != 400 || !strings.Contains(rep.Refusal.Lines[0], "typed Input") {
+		t.Fatalf("TriggerEvent after typed Input = %+v, want 400 typed Input refusal", rep.Refusal)
+	}
+
+	if rep := rig.engine.Delete(ctx, rig.ref(), inputID); rep.Refusal != nil {
+		t.Fatalf("Delete input refused: %+v", rep.Refusal)
+	}
+	rig.model.Queue("narration",
+		mock.Reply{Text: "First bell."},
+		mock.Reply{Text: "Retried bell."},
+	).Queue("quantifier",
+		mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`},
+		mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`},
+	)
+	if rep := rig.engine.TriggerEvent(ctx, rig.ref(), msgs[0].ID, "ev_yard"); rep.Refusal != nil {
+		t.Fatalf("TriggerEvent refused: %+v", rep.Refusal)
+	}
+	rig.done()
+
+	msgs, err = rig.store.Story(ctx, rig.game)
+	storetest.WantOK(t, "Story after event", err)
+	evMsg := msgs[len(msgs)-1]
+	if rep := rig.engine.Retry(ctx, rig.ref(), evMsg.ID); rep.Refusal != nil {
+		t.Fatalf("Retry event refused: %+v", rep.Refusal)
+	}
+	rig.done()
+
+	reqs := rig.model.Requests()
+	retryPrompt := ""
+	for _, m := range reqs[len(reqs)-2].Messages {
+		retryPrompt += m.Text
+	}
+	if !strings.Contains(retryPrompt, "The bronze bell wakes the dungeon.") || !strings.Contains(retryPrompt, "Bell rings for Leon.") {
+		t.Fatalf("Retry of manual event missing loaded lore or direction:\n%s", retryPrompt)
+	}
+}
+
+func TestEventsInstantInActionJob(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	afterFive := 5
+	rig := newTriggerRig(t, []world.Trigger{{
+		Key:       "ev_delayed",
+		Objective: "obj1",
+		After:     &afterFive,
+		RoomID:    "yard",
+		Narration: &world.TriggerNarration{Name: "Early Bell", Direction: "Bell rings early."},
+	}}, func(data *ports.Shipped) {
+		data.Worlds[0].Objectives = []world.Objective{{Key: "obj1", Direction: "Stay."}}
+		data.Worlds[0].Scenarios[0].Objectives = []ident.ObjectiveKey{"obj1"}
+	})
+	updateGamePace(t, rig, story.NudgesNormal, story.EventsInstant)
+
+	rig.model.Queue("narration",
+		mock.Reply{Text: "First scene."},
+		mock.Reply{Text: "Early event."},
+	).Queue("quantifier",
+		mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`},
+		mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`},
+	)
+	if rep := rig.engine.Send(ctx, rig.ref(), jobspec.Action{Kind: jobspec.Continue}); rep.Refusal != nil {
+		t.Fatalf("Continue refused: %+v", rep.Refusal)
+	}
+	rig.done()
+
+	msgs, err := rig.store.Story(ctx, rig.game)
+	storetest.WantOK(t, "Story", err)
+	last := msgs[len(msgs)-1]
+	if last.Kind != story.MessageEventNarration || last.Swipes[0].EventRecord == nil || last.Swipes[0].EventRecord.TriggerKey != "ev_delayed" {
+		t.Fatalf("EventsInstant did not fire ev_delayed on first narration: kind=%v rec=%+v", last.Kind, last.Swipes[0].EventRecord)
 	}
 }

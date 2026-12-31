@@ -687,6 +687,8 @@ func EncodeBrowserStorageGame(g BrowserStorageGame) (EncodedBrowserStorage, erro
 			Presets:         g.Game.Settings.Presets,
 			OptionsAlwaysOn: g.Game.Settings.OptionsAlwaysOn,
 			AllowRoomChange: g.Game.Settings.AllowRoomChange,
+			Nudges:          g.Game.Settings.Nudges.OrDefault(),
+			Events:          g.Game.Settings.Events.OrDefault(),
 			AuthorsNote:     g.Game.Settings.AuthorsNote,
 		},
 		Dock: gameDockDTO{
@@ -733,6 +735,16 @@ func DecodeBrowserStorageGame(raw []byte) (BrowserStorageGame, error) {
 	}
 	if _, err := story.ParseTense(string(dto.Settings.Tense)); err != nil {
 		return BrowserStorageGame{}, invalidSave("%v", err)
+	}
+	if dto.Settings.Nudges != "" {
+		if _, err := story.ParseNudgesMode(string(dto.Settings.Nudges)); err != nil {
+			return BrowserStorageGame{}, invalidSave("%v", err)
+		}
+	}
+	if dto.Settings.Events != "" {
+		if _, err := story.ParseEventsMode(string(dto.Settings.Events)); err != nil {
+			return BrowserStorageGame{}, invalidSave("%v", err)
+		}
 	}
 	createdAt, err := parseGameTime(dto.CreatedAt, "created_at")
 	if err != nil {
@@ -1042,6 +1054,8 @@ func DecodeBrowserStorageGame(raw []byte) (BrowserStorageGame, error) {
 				Presets:         dto.Settings.Presets,
 				OptionsAlwaysOn: dto.Settings.OptionsAlwaysOn,
 				AllowRoomChange: dto.Settings.AllowRoomChange,
+				Nudges:          dto.Settings.Nudges.OrDefault(),
+				Events:          dto.Settings.Events.OrDefault(),
 				AuthorsNote:     dto.Settings.AuthorsNote,
 			},
 		},
