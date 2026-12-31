@@ -885,6 +885,15 @@ test("the Rewrite header stays on one line at 1280, 768 and 375 px", needsLayout
       const panel = document.getElementById("rewrite-panel")!;
       title.textContent = "Rewrite · Swipe 2 of 3";
       const box = (el: Element) => el.getBoundingClientRect();
+      const probe = (token: string, property: "color" | "backgroundColor") => {
+        const span = document.createElement("span");
+        span.style.setProperty(property === "color" ? "color" : "background-color", `var(${token})`);
+        document.body.appendChild(span);
+        const value = getComputedStyle(span)[property];
+        span.remove();
+        return value;
+      };
+      const clearStyle = getComputedStyle(clear);
       return {
         header: box(header).toJSON(),
         title: box(title).toJSON(),
@@ -893,6 +902,11 @@ test("the Rewrite header stays on one line at 1280, 768 and 375 px", needsLayout
         current: box(current).toJSON(),
         remove: box(remove).toJSON(),
         panel: box(panel).toJSON(),
+        clearBackground: clearStyle.backgroundColor,
+        clearColor: clearStyle.color,
+        clearBorderColor: clearStyle.borderTopColor,
+        orangeTint: probe("--color-tint-orange", "backgroundColor"),
+        orangeAccent: probe("--color-accent-orange", "color"),
         overflow: document.body.scrollWidth > document.documentElement.clientWidth,
       };
     });
@@ -905,6 +919,10 @@ test("the Rewrite header stays on one line at 1280, 768 and 375 px", needsLayout
       expect(item.right, `${width}px controls stay inside`).toBeLessThanOrEqual(look.header.right + 0.5);
     }
     expect(look.title.left, `${width}px title lines up with the chat`).toBeCloseTo(look.current.left, 0);
+    expect(look.clear.height, `${width}px Clear chat height`).toBeCloseTo(28, 1);
+    expect(look.clearBackground, `${width}px Clear chat background`).toBe(look.orangeTint);
+    expect(look.clearColor, `${width}px Clear chat text`).toBe(look.orangeAccent);
+    expect(look.clearBorderColor, `${width}px Clear chat border`).toBe(look.orangeAccent);
     for (const target of [look.clear, look.close, look.remove]) {
       expect(target.height, `${width}px target height`).toBeGreaterThanOrEqual(28);
       expect(target.width, `${width}px target width`).toBeGreaterThanOrEqual(28);
@@ -1001,6 +1019,31 @@ test("every Draft has a label and shows its full text", needsLayout, async ({ pa
     expect(request.x + request.width, "the request stands at the right side").toBeGreaterThan(draft.x + draft.width);
     expect(draft.x, "the Draft stands at the left side").toBeLessThan(request.x);
   }
+
+  const colors = await page.evaluate(() => {
+    const root = document.getElementById("rewrite-panel")!;
+    const probeColor = (token: string) => {
+      const span = document.createElement("span");
+      span.style.color = `var(${token})`;
+      document.body.appendChild(span);
+      const value = getComputedStyle(span).color;
+      span.remove();
+      return value;
+    };
+    const label = root.querySelector<HTMLElement>(".rewrite-draft-label")!;
+    const use = root.querySelector<HTMLElement>(".rewrite-use")!;
+    const useStyle = getComputedStyle(use);
+    return {
+      labelColor: getComputedStyle(label).color,
+      green: probeColor("--color-accent-green-bright"),
+      useColor: useStyle.color,
+      useBorder: useStyle.borderTopColor,
+      ok: probeColor("--color-accent-ok"),
+    };
+  });
+  expect(colors.labelColor).toBe(colors.green);
+  expect(colors.useColor).toBe(colors.ok);
+  expect(colors.useBorder).toBe(colors.ok);
 });
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 19
@@ -1043,6 +1086,16 @@ test("after Use this and after a swipe switch, the panel shows the top of the ne
   await pollUntilContainText(page, lastEntry.locator(".swipe-counter"), "1 / 2");
   await pollUntilVisible(page, page.locator("#rewrite-panel .rewrite-draft"));
   await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  const usedColors = await page.evaluate(() => {
+    const span = document.createElement("span");
+    span.style.color = "var(--color-accent-green-bright)";
+    document.body.appendChild(span);
+    const green = getComputedStyle(span).color;
+    span.remove();
+    const usedLabel = document.querySelector<HTMLElement>("#rewrite-panel .rewrite-used-label")!;
+    return { usedLabelColor: getComputedStyle(usedLabel).color, green };
+  });
+  expect(usedColors.usedLabelColor).toBe(usedColors.green);
 });
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 20

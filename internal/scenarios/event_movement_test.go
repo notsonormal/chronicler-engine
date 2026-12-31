@@ -200,6 +200,25 @@ func TestAddedRoomRegionFiresTriggerOfThatRegion(t *testing.T) {
 	if got := last.State.AddedRooms["added_bell_tower"].RegionID; got != "mall" {
 		t.Errorf("Region of the Room that the event added = %q, want mall", got)
 	}
+	var narrationCalls int
+	for _, req := range a.Model.Requests() {
+		if mock.KindOf(req) == "narration" {
+			narrationCalls++
+		}
+	}
+	if narrationCalls != 2 {
+		t.Fatalf("narration model calls = %d, want 2 (Action + Event)", narrationCalls)
+	}
+	log := storyLogEntries(a)
+	if action, event := log[len(log)-2], log[len(log)-1]; action.Location != "Guard Shack" || event.Location != "Bell Tower" || event.Event != "Bell" {
+		t.Fatalf("story-log headers = (%q, %q) / (%q, %q)", action.Location, action.Event, event.Location, event.Event)
+	}
+	if dbg := readDebugState(t, a); dbg.CurrentRoomID != "added_bell_tower" {
+		t.Fatalf("debug state CurrentRoomID = %q, want added_bell_tower", dbg.CurrentRoomID)
+	}
+	if m := rmMap(t, a); m.Title != "Mall" {
+		t.Fatalf("Room map Title = %q, want Mall (Region of added_bell_tower)", m.Title)
+	}
 }
 
 // [docs/specs/actions.md] SCENARIO: 45
@@ -224,6 +243,16 @@ func TestUnknownRegionIsWarnedOnce(t *testing.T) {
 	}
 	if got := a.Last().State.AddedRooms["added_guard_shack"].RegionID; got != "mall" {
 		t.Errorf("Region of the added Room = %q, want mall, the Region of the Room left", got)
+	}
+	if dbg := readDebugState(t, a); dbg.CurrentRoomID != "added_guard_shack" {
+		t.Fatalf("debug state CurrentRoomID = %q, want added_guard_shack", dbg.CurrentRoomID)
+	}
+	if m := rmMap(t, a); m.Title != "Mall" {
+		t.Fatalf("Room map Title = %q, want Mall", m.Title)
+	}
+	entries := storyLogEntries(a)
+	if got := entries[len(entries)-1].Location; got != "Guard Shack" {
+		t.Fatalf("story-log Location = %q, want Guard Shack", got)
 	}
 }
 
@@ -262,6 +291,17 @@ func TestAddedRoomTakesRegionThatQuantifierNames(t *testing.T) {
 			t.Errorf("added Room %s = %+v (held %v), want Region %q", id, room, ok, want)
 		}
 	}
+	if dbg := readDebugState(t, a); dbg.CurrentRoomID != "added_harbour_quay" || dbg.AddedRoomCount != 3 {
+		t.Fatalf("debug state = %+v", dbg)
+	}
+	m := rmMap(t, a)
+	if m.Title != "Harbour Quay" || len(m.Rooms) != 1 {
+		t.Fatalf("Room map for unregioned added Room = %+v", m)
+	}
+	log := storyLogEntries(a)
+	if got := log[len(log)-1].Location; got != "Harbour Quay" {
+		t.Fatalf("story-log Location = %q, want Harbour Quay", got)
+	}
 }
 
 // [docs/specs/actions.md] SCENARIO: 47
@@ -279,9 +319,18 @@ func TestAddedRoomJoinsRoomThatQuantifierNames(t *testing.T) {
 			moveWithRegion("Cinema", `,"new_room_region":"mall","new_room_joins":"fountain","new_room_direction":"up"`),
 			moveWithRegion("Lighthouse", `,"new_room_region":null,"new_room_joins":"Moon Base"`),
 		)
-	for _, input := range []string{"sail to the pier", "enter the shed", "go to the cinema", "go to the lighthouse"} {
-		a.Run(input)
+	a.Run("sail to the pier")
+	a.Run("enter the shed")
+	pierMap := rmMap(t, a)
+	if !rmHasWay(pierMap, "added_pier", "added_boat_shed") {
+		t.Fatalf("Pier map missing join way to Boat Shed: %+v", pierMap)
 	}
+	a.Run("go to the cinema")
+	mallMap := rmMap(t, a)
+	if mallMap.Title != "Mall" || !rmHasWay(mallMap, "fountain", "added_cinema") {
+		t.Fatalf("Mall map missing join way to Cinema: %+v", mallMap)
+	}
+	a.Run("go to the lighthouse")
 
 	added := a.Last().State.AddedRooms
 	for id, want := range map[ident.RoomID]story.AddedRoom{
@@ -294,6 +343,12 @@ func TestAddedRoomJoinsRoomThatQuantifierNames(t *testing.T) {
 	}
 	if got := strings.Count(log.String(), "to a Room that does not exist"); got != 1 {
 		t.Errorf("the unknown joined Room is warned %d times, want once:\n%s", got, &log)
+	}
+	if dbg := readDebugState(t, a); dbg.CurrentRoomID != "added_lighthouse" || dbg.AddedRoomCount != 4 {
+		t.Fatalf("debug state = %+v", dbg)
+	}
+	if m := rmMap(t, a); m.Title != "Lighthouse" || len(m.Ways) != 0 {
+		t.Fatalf("Lighthouse map should stand alone without ways: %+v", m)
 	}
 }
 
@@ -322,6 +377,13 @@ func TestTravellingPlayerIsOnTheRoadOutsideEveryRegion(t *testing.T) {
 	if last.State.CurrentRoomID != want.ID || last.State.AddedRooms[want.ID] != want {
 		t.Errorf("the player is in %q with the added Rooms %+v, want %+v", last.State.CurrentRoomID, last.State.AddedRooms, want)
 	}
+	if m := rmMap(t, a); !m.OnTheRoad || m.Title != "On the Road" || len(m.Rooms) != 0 || len(m.Ways) != 0 {
+		t.Fatalf("On the Road map = %+v", m)
+	}
+	log := storyLogEntries(a)
+	if entry := log[len(log)-1]; entry.Event != "" || entry.Location != "On the Road" {
+		t.Fatalf("On the Road story-log entry = %+v", entry)
+	}
 
 	a.Run("ride to the valley")
 	a.Run("ride on")
@@ -329,6 +391,12 @@ func TestTravellingPlayerIsOnTheRoadOutsideEveryRegion(t *testing.T) {
 	state := a.Last().State
 	if state.CurrentRoomID != want.ID || len(state.AddedRooms) != 1 {
 		t.Errorf("after the second ride the player is in %q with the added Rooms %+v, want the same Room", state.CurrentRoomID, state.AddedRooms)
+	}
+	if dbg := readDebugState(t, a); dbg.CurrentRoomID != string(want.ID) || dbg.AddedRoomCount != 1 {
+		t.Fatalf("debug state after second ride = %+v", dbg)
+	}
+	if m := rmMap(t, a); !m.OnTheRoad || m.Title != "On the Road" {
+		t.Fatalf("Room map after second ride = %+v", m)
 	}
 }
 

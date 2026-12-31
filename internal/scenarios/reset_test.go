@@ -332,6 +332,23 @@ func TestResetKeepsPlayerChanges(t *testing.T) {
 	}); rec.Code != 200 {
 		t.Fatalf("save player change = %d %s", rec.Code, rec.Body)
 	}
+	msgs, err := a.Store.Story(context.Background(), a.Game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
+		_, err := tx.SaveCardChanges(msgs[0].ID, 0, []story.NewCardChange{{
+			SourceMessageID: msgs[0].ID,
+			TargetKind:      story.CardCharacter,
+			TargetID:        "ann",
+			Field:           story.FieldRole,
+			ReplacedText:    "World Ann role.",
+			NewText:         "Story Ann role.",
+		}})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if rec := a.Post("/reset", nil); rec.Code != 200 {
 		t.Fatalf("POST /reset = %d %s", rec.Code, rec.Body)
 	}
@@ -339,12 +356,15 @@ func TestResetKeepsPlayerChanges(t *testing.T) {
 
 	card := a.Get("/fragment/game/characters/ann").Body.String()
 	contains(t, card, "Player Ann scenario kept across reset.", "Changed by you")
+	if strings.Contains(card, "Changed by the story") || strings.Contains(card, "Story Ann role.") {
+		t.Fatalf("Reset kept story card change on card:\n%s", card)
+	}
 
 	seen := len(a.Model.Requests())
 	a.Model.Queue("narration", mock.Reply{Text: "Reset narration."})
 	a.Run("look")
 	txt := promptText(ofKind(t, a.Model.Requests()[seen:], "narration"))
-	if !strings.Contains(txt, "Player Ann scenario kept across reset.") {
-		t.Fatalf("prompt after reset missing kept player change:\n%s", txt)
+	if !strings.Contains(txt, "Player Ann scenario kept across reset.") || strings.Contains(txt, "Story Ann role.") {
+		t.Fatalf("prompt after reset = %q", txt)
 	}
 }

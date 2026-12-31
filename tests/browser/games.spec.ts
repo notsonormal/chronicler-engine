@@ -535,7 +535,8 @@ test("Next on the last page keeps keyboard focus and does nothing", async ({ pag
   });
 
   await page.keyboard.press("Enter");
-  await page.waitForTimeout(150);
+  await page.waitForFunction(() => !document.documentElement.hasAttribute("data-screen-busy"));
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 
   expect(changesRequests).toBe(0);
   expect(loads).toHaveLength(0);
@@ -872,7 +873,7 @@ test("The Game settings dialog sends no Save with an empty Display name", async 
 
   expect(validation.valid).toBe(false);
   expect(validation.submitted).toBe(false);
-  await page.waitForTimeout(100);
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   expect(requests).toEqual([]);
   await expect(page.locator("#edit-dialog")).toBeVisible();
   await expect(form).toBeVisible();

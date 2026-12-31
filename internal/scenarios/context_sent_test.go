@@ -281,6 +281,24 @@ func TestPromptPartSpansSliceAllFiveSwipeWritingCallsWithImage(t *testing.T) {
 	if !checkedEvent || !checkedImpersonate {
 		t.Fatalf("checkedEvent=%t checkedImpersonate=%t", checkedEvent, checkedImpersonate)
 	}
+
+	for _, req := range a.Model.Requests() {
+		for _, msg := range req.Messages {
+			if strings.Contains(msg.Text, "![") {
+				t.Fatalf("model request (%s) still contains image markdown: %q", mock.KindOf(req), msg.Text)
+			}
+		}
+	}
+	sentView, err := a.Reader.ContextSent(t.Context(), a.Game, false)
+	if err != nil {
+		t.Fatalf("ContextSent: %v", err)
+	}
+	if sentView.Unavailable || sentView.Mode != views.SentModeSliced {
+		t.Fatalf("ContextSent = mode=%q unavailable=%v (%s)", sentView.Mode, sentView.Unavailable, sentView.UnavailableReason)
+	}
+	if rec := a.Get("/screen?parts=context&context_mode=sent"); rec.Code != 200 || strings.Contains(rec.Body.String(), `id="context-sent-unavailable"`) {
+		t.Fatalf("GET /screen?parts=context&context_mode=sent = %d:\n%s", rec.Code, rec.Body.String())
+	}
 }
 
 // [docs/specs/context_sent.md] SCENARIO: 3
