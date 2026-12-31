@@ -199,6 +199,7 @@ func (e *Engine) acceptJob(ctx context.Context, g *gameState, j *job, r jobspec.
 		j.cancel()
 		return e.notSaved(r, err)
 	}
+	g.lastJobEnd = jobspec.LastJobEndNone
 	return e.launchJob(g, j, act, fields)
 }
 
@@ -446,6 +447,9 @@ func (e *Engine) DraftUse(ctx context.Context, ref jobspec.GameRef, last jobspec
 		return fail(lineFor(jobspec.FailInternal, failure.LineSaveFailed, errText(err)))
 	}
 	accepted = true
+	if !onInput {
+		g.lastJobEnd = jobspec.LastJobEndNone
+	}
 	if onInput && !wa {
 		e.report(jobspec.ActUseAccept, gameF(g))
 		return e.answer()
@@ -554,6 +558,7 @@ func (e *Engine) clearDock(ctx context.Context, g *gameState, r jobspec.Request,
 		return e.notSaved(r, err)
 	}
 	g.dockSeq = 0
+	g.lastJobEnd = jobspec.LastJobEndNone
 	fields := observe.Fields{jobspec.FieldGame: g.id.String(), jobspec.FieldOffersRetrigger: offers}
 	for k, v := range extra {
 		fields[k] = v
@@ -690,6 +695,7 @@ func (e *Engine) StartAutoplay(ctx context.Context, ref jobspec.GameRef, cycles 
 	if err := e.update(ctx, g, func(tx jobspec.Tx) error { return tx.SetFailure(ctx, g.id, nil) }); err != nil {
 		return e.notSaved(r, err)
 	}
+	g.lastJobEnd = jobspec.LastJobEndNone
 	rn := &run{budget: n}
 	g.run = rn
 	e.report(jobspec.ActStartRun, observe.Fields{jobspec.FieldGame: g.id.String(), jobspec.FieldBudget: n})

@@ -191,8 +191,9 @@ func TestAFailureLineThatCannotBeSavedLeavesTheGameIdleWithNoFailureLine(t *test
 		release()
 		a.Done()
 		body := a.Status()
-		if !strings.Contains(body, `data-status="idle"`) || strings.Contains(body, "failed") {
-			t.Errorf("the status is not Ready with no line: %s", body)
+		if !strings.Contains(body, `data-status="idle"`) || strings.Contains(body, `data-status="failed"`) ||
+			strings.Contains(body, "error-disclosure") || !strings.Contains(body, `data-last-job-end="failed"`) {
+			t.Errorf("the status is not Ready with data-last-job-end=failed: %s", body)
 		}
 		if a.Inputs() != 0 || a.Narrations() != 1 {
 			t.Errorf("the story log: %+v", a.Rows())

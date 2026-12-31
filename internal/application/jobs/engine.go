@@ -63,13 +63,15 @@ func New(d jobspec.Deps) *Engine {
 }
 
 type gameState struct {
-	id        jobspec.GameID
-	gone      bool
-	resetInto *gameState // tracks the replacement slot after Reset so DropLate names it
-	live      []*job     // in accept order: at most one holds Send, the others run a tail
-	run       *run
-	narrSeq   uint64 // stamp of the Job that saved the newest Narration (R19a)
-	dockSeq   uint64 // stamp of the Job whose set the dock offers, 0 for none (R19a)
+	id         jobspec.GameID
+	gone       bool
+	resetInto  *gameState // tracks the replacement slot after Reset so DropLate names it
+	live       []*job     // in accept order: at most one holds Send, the others run a tail
+	run        *run
+	narrSeq    uint64             // stamp of the Job that saved the newest Narration (R19a)
+	dockSeq    uint64             // stamp of the Job whose set the dock offers, 0 for none (R19a)
+	latestSeq  uint64             // stamp of the newest Job accepted on this Game
+	lastJobEnd jobspec.LastJobEnd // outcome of the last Job that ended, cleared per R35
 }
 
 // Pointer identity distinguishes this Autoplay run from a later run on the same Game.
@@ -78,7 +80,10 @@ type run struct {
 	cycles int
 }
 
-func (g *gameState) add(j *job) { g.live = append(g.live, j) }
+func (g *gameState) add(j *job) {
+	g.live = append(g.live, j)
+	g.latestSeq = j.seq
+}
 
 func (g *gameState) remove(j *job) {
 	g.live = slices.DeleteFunc(g.live, func(x *job) bool { return x == j })
@@ -154,6 +159,7 @@ type job struct {
 	memory     bool
 	lastKind   jobspec.StoryKind
 	fail       *jobspec.FailureLine
+	optsFailed bool
 	fired      *jobspec.Fired
 	ended      bool
 	dead       bool

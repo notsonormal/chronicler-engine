@@ -657,6 +657,9 @@ func (e *Engine) stepOptions(j *job) bool {
 				e.warnStep(j, jobspec.RoleOptions, saveLine(err))
 			}
 		}
+		if j.kind == kindOpts && !ok {
+			j.optsFailed = true
+		}
 		saved := true
 		if j.kind != kindOpts && j.wa && j.fail == nil {
 			j.step, over = jobspec.StepWriteAhead, false
@@ -748,6 +751,7 @@ func (e *Engine) endJob(j *job) bool {
 
 // Caller holds e.mu.
 func (e *Engine) saveFailure(ctx context.Context, g *gameState, job string, line *jobspec.FailureLine) bool {
+	g.lastJobEnd = jobspec.LastJobEndFailed
 	err := e.update(ctx, g, func(tx jobspec.Tx) error { return tx.SetFailure(ctx, g.id, line) })
 	if err != nil {
 		e.log.Warn("the failure line could not be saved", "game", g.id.String(), "job", job, "error", err)
@@ -759,6 +763,12 @@ func (e *Engine) finish(j *job) {
 	g := j.g
 	j.ended, j.memory = true, false
 	g.remove(j)
+	switch {
+	case j.fail != nil || j.optsFailed:
+		g.lastJobEnd = jobspec.LastJobEndFailed
+	case g.lastJobEnd != jobspec.LastJobEndFailed && j.seq == g.latestSeq:
+		g.lastJobEnd = jobspec.LastJobEndDone
+	}
 	if rn := j.run; rn != nil && g.run == rn {
 		if j.fail != nil {
 			g.run = nil

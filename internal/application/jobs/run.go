@@ -68,6 +68,7 @@ func (e *Engine) runStep(g *gameState, rn *run) {
 	j.run = rn
 	j.fire = true
 	j.tgtKind = jobspec.KindNarration
+	g.lastJobEnd = jobspec.LastJobEndNone
 	g.add(j)
 	e.bump()
 	e.report(jobspec.ActRunNext, observe.Fields{

@@ -236,6 +236,15 @@ const (
 	StatusFailed   StatusState = "failed"
 )
 
+type LastJobEnd string
+
+const (
+	LastJobEndNone    LastJobEnd = ""
+	LastJobEndDone    LastJobEnd = "done"
+	LastJobEndFailed  LastJobEnd = "failed"
+	LastJobEndStopped LastJobEnd = "stopped"
+)
+
 const (
 	LabelReady         = "Ready"
 	LabelNarration     = "Generating narration…"
@@ -249,9 +258,10 @@ const (
 )
 
 type Status struct {
-	State StatusState
-	Label string
-	Step  Step
+	State      StatusState
+	Label      string
+	Step       Step
+	LastJobEnd LastJobEnd
 	// True while a Job (including tail) or run holds the Game, even between run Jobs (R32a).
 	Busy bool
 	// True from Job accept until Send frees (before tail steps finish), and throughout a run (R24).

@@ -1258,3 +1258,37 @@ func TestGameCharacterCardBuildsHTMLAndHxVals(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusRendersLastJobEndAttribute(t *testing.T) {
+	t.Parallel()
+	r := newRenderer(t)
+
+	idleClear, err := r.Status(views.Status{Kind: views.Idle})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(idleClear, "data-last-job-end") {
+		t.Errorf("cleared idle status unexpectedly included data-last-job-end: %s", idleClear)
+	}
+
+	for _, tc := range []struct {
+		name string
+		st   views.Status
+		want string
+	}{
+		{"idle done", views.Status{Kind: views.Idle, LastJobEnd: jobspec.LastJobEndDone}, `data-status="idle" data-last-job-end="done"`},
+		{"idle failed", views.Status{Kind: views.Idle, LastJobEnd: jobspec.LastJobEndFailed}, `data-status="idle" data-last-job-end="failed"`},
+		{"idle stopped", views.Status{Kind: views.Idle, LastJobEnd: jobspec.LastJobEndStopped}, `data-status="idle" data-last-job-end="stopped"`},
+		{"failed", views.Status{Kind: views.Failed, LastJobEnd: jobspec.LastJobEndFailed, Failure: failure.Failure{Line: "Bad"}}, `data-status="failed" data-last-job-end="failed"`},
+		{"thinking", views.Status{Kind: views.Thinking, Label: "Quantifying…", LastJobEnd: jobspec.LastJobEndFailed}, `data-status="thinking" data-last-job-end="failed"`},
+		{"autoplay", views.Status{Kind: views.Autoplay, Label: "Autoplay: cycle 1/2", LastJobEnd: jobspec.LastJobEndDone}, `data-status="autoplay" data-last-job-end="done"`},
+	} {
+		got, err := r.Status(tc.st)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if !strings.Contains(got, tc.want) {
+			t.Errorf("%s: got %s, want substring %s", tc.name, got, tc.want)
+		}
+	}
+}

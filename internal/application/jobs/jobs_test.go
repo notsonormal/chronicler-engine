@@ -379,3 +379,90 @@ func TestWriteMemorySkipsOuterRetryOnTransientCallError(t *testing.T) {
 		}
 	})
 }
+
+func TestLastJobEndMarksAndClears(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := jobsuite.NewWorld(t, newEngine, jobsuite.Toggles(true, false))
+		defer w.Finish()
+		ctx := t.Context()
+
+		if got := w.Eng.Status(ctx, w.A()).LastJobEnd; got != jobspec.LastJobEndNone {
+			t.Fatalf("initial LastJobEnd = %q, want empty", got)
+		}
+
+		// Superseded tail Job finishing after a newer Job fails must not overwrite failed with done.
+		w.Model.HoldNext(jobspec.RoleOptions)
+		if r := w.Typed("first"); r.Refusal != nil {
+			t.Fatalf("first Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+
+		w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{Answer: &jobsuite.Answer{Err: &jobspec.CallError{Failure: jobspec.CallOther, Detail: "boom"}}})
+		if r := w.Typed("second"); r.Refusal != nil {
+			t.Fatalf("second Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		if got := w.Eng.Status(ctx, w.A()).LastJobEnd; got != jobspec.LastJobEndFailed {
+			t.Fatalf("after second job failed = %q, want failed", got)
+		}
+
+		w.Model.Pending(jobspec.RoleOptions)[0].Default()
+		w.Settle()
+		if got := w.Eng.Status(ctx, w.A()).LastJobEnd; got != jobspec.LastJobEndFailed {
+			t.Fatalf("superseded tail overwrote failed = %q, want failed", got)
+		}
+
+		// Stop on an idle Game clears LastJobEnd.
+		if r := w.Stop(); r.Refusal != nil {
+			t.Fatalf("Stop idle refused: %+v", r.Refusal)
+		}
+		if got := w.Eng.Status(ctx, w.A()).LastJobEnd; got != jobspec.LastJobEndNone {
+			t.Fatalf("after idle Stop = %q, want empty", got)
+		}
+
+		// Failed /options Job marks failed even without a status failure line.
+		w.Model.Next(jobspec.RoleOptions, jobsuite.Plan{Answer: &jobsuite.Answer{Err: &jobspec.CallError{Failure: jobspec.CallOther, Detail: "options down"}}})
+		if r := w.Send(jobspec.Action{Kind: jobspec.Options}); r.Refusal != nil {
+			t.Fatalf("/options Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		if st := w.Eng.Status(ctx, w.A()); st.State != jobspec.StatusIdle || st.LastJobEnd != jobspec.LastJobEndFailed {
+			t.Fatalf("after failed /options = %+v, want idle with LastJobEnd=failed", st)
+		}
+
+		// Succeeding /options Job marks done.
+		if r := w.Send(jobspec.Action{Kind: jobspec.Options}); r.Refusal != nil {
+			t.Fatalf("/options Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		if st := w.Eng.Status(ctx, w.A()); st.State != jobspec.StatusIdle || st.LastJobEnd != jobspec.LastJobEndDone {
+			t.Fatalf("after succeeding /options = %+v, want idle with LastJobEnd=done", st)
+		}
+
+		// Stop on a running Job marks stopped.
+		w.Model.HoldNext(jobspec.RoleNarrator)
+		if r := w.Typed("held"); r.Refusal != nil {
+			t.Fatalf("held Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		if r := w.Stop(); r.Refusal != nil {
+			t.Fatalf("Stop busy refused: %+v", r.Refusal)
+		}
+		w.Model.Pending(jobspec.RoleNarrator)[0].Default()
+		w.Settle()
+		if got := w.Eng.Status(ctx, w.A()).LastJobEnd; got != jobspec.LastJobEndStopped {
+			t.Fatalf("after busy Stop = %q, want stopped", got)
+		}
+
+		// Failure line save error still marks failed.
+		w.Store.Fail(jobsuite.OpSetFailure)
+		w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{Answer: &jobsuite.Answer{Err: &jobspec.CallError{Failure: jobspec.CallOther, Detail: "narrator down"}}})
+		if r := w.Typed("unsaved line"); r.Refusal != nil {
+			t.Fatalf("unsaved line Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		if st := w.Eng.Status(ctx, w.A()); st.State != jobspec.StatusIdle || st.LastJobEnd != jobspec.LastJobEndFailed {
+			t.Fatalf("after unsaved failure line = %+v, want idle with LastJobEnd=failed", st)
+		}
+	})
+}

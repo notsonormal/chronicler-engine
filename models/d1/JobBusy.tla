@@ -69,6 +69,7 @@ vars == <<G, jb, late, health, active, page, next>>
 (*  dockFail the dock shows the Options failure in place of the strip       *)
 (*  toggle   "Generate options after each narration"                        *)
 (*  failure  the failure line of the status display, or "none"              *)
+(*  lastJobEnd how the last Job ended: "none", "done", "failed", "stopped" *)
 (*  box      the Action box: "empty", "new" (text of the person) or         *)
 (*           "sent" (the Action that a failed or stopped Job gave back)     *)
 (*  chats    the Rewrite chat of each Swipe, per Message oldest first:     *)
@@ -86,8 +87,8 @@ vars == <<G, jb, late, health, active, page, next>>
 (***************************************************************************)
 FreshGame(t) == [story |-> <<"Narr">>, swipes |-> <<1>>, analysed |-> TRUE, evCtx |-> FALSE,
                  dockSet |-> 0, dockFail |-> FALSE, toggle |-> t, failure |-> "none",
-                 box |-> "empty", chats |-> << <<"none">> >>, actives |-> <<1>>, narr |-> 0,
-                 run |-> "off", cycles |-> 0, exists |-> TRUE]
+                 lastJobEnd |-> "none", box |-> "empty", chats |-> << <<"none">> >>,
+                 actives |-> <<1>>, narr |-> 0, run |-> "off", cycles |-> 0, exists |-> TRUE]
 
 NoJob == [st |-> "new", g |-> "none", kind |-> "Act", step |-> "Write",
           inp |-> FALSE, fromBox |-> FALSE, saved |-> FALSE, narr |-> FALSE,
@@ -169,18 +170,23 @@ Done == "Done"
 
 LostChoices(j) == IF j.fail # "none" /\ "LineLost" \in Faults THEN BOOLEAN ELSE {FALSE}
 
+HasNewerJob(s, g) == \E t \in Stamps : t > s /\ jb[t].g = g /\ jb[t].st # "new"
+
 \* The end of a Job, written to its own Game only.
 \* [docs/specs/failure_display.md] SCENARIO: 5, 18, 19  [docs/specs/browser_dashboard.md] SCENARIO: 54, 55, 58
 \* [docs/specs/autoplay.md] SCENARIO: 4, 31
-FinishGame(j, ng, lost) ==
+FinishGame(s, j, ng, lost) ==
     [ng EXCEPT
-        !.failure = IF j.fail # "none" /\ ~lost THEN j.fail ELSE ng.failure,
-        !.box     = IF j.fail # "none" /\ j.fromBox /\ ~j.saved /\ ng.box = "empty"
-                    THEN "sent" ELSE ng.box,
-        !.run     = IF j.run /\ j.fail # "none" THEN "off" ELSE ng.run,
-        !.cycles  = IF j.run /\ j.fail = "none"
-                       /\ ng.story[Len(ng.story)] \in {"Narr", "Event"}
-                    THEN ng.cycles + 1 ELSE ng.cycles]
+        !.failure    = IF j.fail # "none" /\ ~lost THEN j.fail ELSE ng.failure,
+        !.lastJobEnd = IF j.fail # "none" THEN "failed"
+                       ELSE IF ng.lastJobEnd # "failed" /\ ~HasNewerJob(s, j.g) THEN "done"
+                       ELSE ng.lastJobEnd,
+        !.box        = IF j.fail # "none" /\ j.fromBox /\ ~j.saved /\ ng.box = "empty"
+                       THEN "sent" ELSE ng.box,
+        !.run        = IF j.run /\ j.fail # "none" THEN "off" ELSE ng.run,
+        !.cycles     = IF j.run /\ j.fail = "none"
+                          /\ ng.story[Len(ng.story)] \in {"Narr", "Event"}
+                       THEN ng.cycles + 1 ELSE ng.cycles]
 
 \* Store the new state of a Job and of its Game, or end the Job.
 Settle(s, j2, ng, lost) ==
@@ -189,7 +195,7 @@ Settle(s, j2, ng, lost) ==
     THEN /\ jb' = [jb EXCEPT ![s] = j2]
          /\ G'  = [G EXCEPT ![g] = ng]
     ELSE /\ jb' = [jb EXCEPT ![s] = [j2 EXCEPT !.st = "done"]]
-         /\ G'  = [G EXCEPT ![g] = FinishGame(j2, ng, lost)]
+         /\ G'  = [G EXCEPT ![g] = FinishGame(s, j2, ng, lost)]
 
 \* After the last model step of a Job: its tail (Options, write ahead) or its end.
 \* [docs/specs/dashboard.md] SCENARIO: 23  [docs/specs/options.md] SCENARIO: 17, 18, 19
@@ -258,6 +264,7 @@ SendAccept(g, v) ==
     /\ \E wa \in WaChoices :
          jb' = [jb EXCEPT ![next] = [j EXCEPT !.wa = wa]]
     /\ G' = [G EXCEPT ![g].failure = "none",
+                      ![g].lastJobEnd = "none",
                       ![g].box = IF boxNeeded THEN "empty" ELSE G[g].box]
     /\ next' = next + 1
     /\ UNCHANGED <<late, health, active, page>>
@@ -270,7 +277,7 @@ Accept500(g) ==
     /\ "Missing" \in Faults
     /\ PageReq(g) /\ g \in JobGames
     /\ ~SendHeld(g)
-    /\ G' = [G EXCEPT ![g].failure = "Missing"]
+    /\ G' = [G EXCEPT ![g].failure = "Missing", ![g].lastJobEnd = "failed"]
     /\ UNCHANGED <<jb, late, health, active, page, next>>
 
 \* A request that the busy state refuses: 409 "Still thinking...", nothing is written.
@@ -300,7 +307,7 @@ RetryAccept(g) ==
     /\ Len(G[g].story) + 1 <= MaxMsgs
     /\ \E wa \in WaChoices :
          jb' = [jb EXCEPT ![next] = MkJob(g, "Retry", step, FALSE, FALSE, FALSE, lk, fire, FALSE, wa)]
-    /\ G' = [G EXCEPT ![g].failure = "none"]
+    /\ G' = [G EXCEPT ![g].failure = "none", ![g].lastJobEnd = "none"]
     /\ next' = next + 1
     /\ UNCHANGED <<late, health, active, page>>
 
@@ -316,7 +323,7 @@ RetriggerAccept(g) ==
     /\ Len(G[g].story) + 1 <= MaxMsgs
     /\ \E wa \in WaChoices :
          jb' = [jb EXCEPT ![next] = MkJob(g, "Retrigger", "Event", FALSE, FALSE, FALSE, Last(g), FALSE, TRUE, wa)]
-    /\ G' = [G EXCEPT ![g].failure = "none"]
+    /\ G' = [G EXCEPT ![g].failure = "none", ![g].lastJobEnd = "none"]
     /\ next' = next + 1
     /\ UNCHANGED <<late, health, active, page>>
 
@@ -331,7 +338,7 @@ DraftAccept(g, again) ==
     /\ next <= MaxJobs
     /\ again => Chat(g) # "none"
     /\ jb' = [jb EXCEPT ![next] = MkJob(g, "Draft", "Write", FALSE, FALSE, FALSE, Last(g), FALSE, FALSE, FALSE)]
-    /\ G' = [G EXCEPT ![g] = SetChat([G[g] EXCEPT !.failure = "none"],
+    /\ G' = [G EXCEPT ![g] = SetChat([G[g] EXCEPT !.failure = "none", !.lastJobEnd = "none"],
                                       IF Chat(g) = "draft" \/ (again /\ Chat(g) = "used")
                                       THEN Chat(g) ELSE "noDraft")]
     /\ next' = next + 1
@@ -351,6 +358,7 @@ UseAccept(g) ==
         \* The old Swipe keeps its chat with the Draft marked used; the new active Swipe has an empty chat.
         oldActive == G[g].actives[Len(G[g].story)]
         marked == [G[g] EXCEPT !.failure = IF isIn THEN @ ELSE "none",
+                              !.lastJobEnd = IF isIn THEN @ ELSE "none",
                               !.analysed = IF isIn THEN @ ELSE FALSE, !.evCtx = FALSE,
                               !.chats = [@ EXCEPT ![Len(G[g].story)][oldActive] = "used"]]
         g1 == IncSwipes(marked)
@@ -383,7 +391,7 @@ UseAcceptFails(g, k) ==
     /\ PageReq(g) /\ g \in JobGames
     /\ ~Busy(g)
     /\ Chat(g) = "draft"
-    /\ G' = [G EXCEPT ![g].failure = k]
+    /\ G' = [G EXCEPT ![g].failure = k, ![g].lastJobEnd = "failed"]
     /\ UNCHANGED <<jb, late, health, active, page, next>>
 
 \* Swipe switch: the game is as that Swipe left it; the dock is empty; failure lines clear.
@@ -395,7 +403,7 @@ SwipeSwitch(g) ==
     /\ LastSwipes(g) > 1
     /\ \E ev \in IF Last(g) \in {"Narr", "Imp"} THEN BOOLEAN ELSE {FALSE},
           idx \in 1 .. LastSwipes(g) :
-         G' = [G EXCEPT ![g].failure = "none", ![g].dockFail = FALSE, ![g].dockSet = 0,
+         G' = [G EXCEPT ![g].failure = "none", ![g].lastJobEnd = "none", ![g].dockFail = FALSE, ![g].dockSet = 0,
                         ![g].evCtx = ev,
                         ![g].actives = [@ EXCEPT ![Len(G[g].story)] = idx]]
     /\ UNCHANGED <<jb, late, health, active, page, next>>
@@ -416,7 +424,7 @@ RemoveLastMessage(g) ==
                         ![g].chats = SubSeq(G[g].chats, 1, Len(G[g].chats) - 1),
                         ![g].actives = SubSeq(G[g].actives, 1, Len(G[g].actives) - 1),
                         ![g].analysed = TRUE, ![g].evCtx = ev,
-                        ![g].failure = "none", ![g].dockSet = 0, ![g].dockFail = FALSE]
+                        ![g].failure = "none", ![g].lastJobEnd = "none", ![g].dockSet = 0, ![g].dockFail = FALSE]
     /\ UNCHANGED <<jb, late, health, active, page, next>>
 
 \* Edit of the last Narration or event Narration clears the offered Options
@@ -448,7 +456,7 @@ StartRun(g) ==
     /\ "Run" \in KindsOn /\ Budget > 0
     /\ PageReq(g) /\ g \in JobGames
     /\ ~Busy(g)
-    /\ G' = [G EXCEPT ![g].run = "on", ![g].cycles = 0, ![g].failure = "none"]
+    /\ G' = [G EXCEPT ![g].run = "on", ![g].cycles = 0, ![g].failure = "none", ![g].lastJobEnd = "none"]
     /\ UNCHANGED <<jb, late, health, active, page, next>>
 
 \* The run picks the next Job: a Continue when the last Message is an Input; else the
@@ -468,8 +476,9 @@ RunNext(g) ==
     /\ Len(G[g].story) + add <= MaxMsgs
     /\ \E wa \in WaChoices :
          jb' = [jb EXCEPT ![next] = [j EXCEPT !.wa = wa]]
+    /\ G' = [G EXCEPT ![g].lastJobEnd = "none"]
     /\ next' = next + 1
-    /\ UNCHANGED <<G, late, health, active, page>>
+    /\ UNCHANGED <<late, health, active, page>>
 
 \* An accept of the run cannot read a record: the run ends with that line.
 \* [docs/specs/autoplay.md] SCENARIO: 25
@@ -477,7 +486,7 @@ RunAcceptFails(g) ==
     /\ "Missing" \in Faults
     /\ RunOn(g) /\ Jobs(g) = {}
     /\ G[g].cycles < Budget
-    /\ G' = [G EXCEPT ![g].run = "off", ![g].failure = "Missing"]
+    /\ G' = [G EXCEPT ![g].run = "off", ![g].failure = "Missing", ![g].lastJobEnd = "failed"]
     /\ UNCHANGED <<jb, late, health, active, page, next>>
 
 \* The budget is spent: the accept of the run lets go of the Game.
@@ -502,6 +511,7 @@ StopOn(g) ==
        /\ jb' = [s \in Stamps |-> IF s \in js THEN [jb[s] EXCEPT !.st = "dead"] ELSE jb[s]]
        /\ late' = late \cup js
        /\ G' = [G EXCEPT ![g].run = "off", ![g].failure = "none", ![g].dockFail = FALSE,
+                         ![g].lastJobEnd = IF Busy(g) THEN "stopped" ELSE "none",
                          ![g].box = IF gives /\ @ = "empty" THEN "sent" ELSE @]
     /\ UNCHANGED <<health, active, page, next>>
 
@@ -679,6 +689,7 @@ OptionsDone(s, ok) ==
         g1 == IF j.kind = "Opts"
               THEN IF ok THEN [ng EXCEPT !.dockSet = s, !.dockFail = FALSE]
                    ELSE [ng EXCEPT !.dockFail = TRUE,
+                                   !.lastJobEnd = "failed",
                                    !.box = IF @ = "empty" THEN "sent" ELSE @]   \* the Action comes back
               ELSE IF stale THEN ng
                    ELSE IF ok THEN [ng EXCEPT !.dockSet = s, !.dockFail = FALSE]
@@ -813,6 +824,7 @@ TypeOK ==
               /\ G[g].actives[i] <= G[g].swipes[i]
          /\ G[g].swipes \in Seq(1..MaxSwipes) /\ Len(G[g].swipes) = Len(G[g].story)
          /\ G[g].failure \in FailKinds \cup {"none"}
+         /\ G[g].lastJobEnd \in {"none", "done", "failed", "stopped"}
          /\ G[g].box \in {"empty", "new", "sent"}
          /\ G[g].dockSet \in 0..MaxJobs
          /\ G[g].dockSet < next                    \* a dock set comes from a Job that was accepted
@@ -958,6 +970,35 @@ FailureClearedOnlyBy ==
     [][\A g \in Games :
          (G[g].failure # "none" /\ G'[g].failure = "none" /\ G'[g].exists)
             => (NewWorkOn(g) \/ StopOn(g) \/ ResetOn(g))]_vars
+
+\* A failure line on a Game never leaves lastJobEnd marked "done".
+FailedLineNeverMarkedDone == \A g \in Games : G[g].failure # "none" => G[g].lastJobEnd # "done"
+
+\* A failed Job (including a failed /options Job and a failure whose line could not be saved)
+\* sets lastJobEnd to "failed" and never leaves it "done".
+FailedJobNeverLeavesDone ==
+    [][\A s \in Stamps :
+         (jb[s].st = "live" /\ jb'[s].st = "done"
+          /\ (jb'[s].fail # "none" \/ (jb[s].kind = "Opts" /\ OptionsDone(s, FALSE))))
+            => G'[jb[s].g].lastJobEnd = "failed"]_vars
+
+\* Failure-line saves at accept (Accept500, UseAcceptFails, RunAcceptFails) mark "failed".
+AcceptFailureMarksFailed ==
+    [][\A g \in Games :
+         (Accept500(g) \/ (\E k \in FailKinds : UseAcceptFails(g, k)) \/ RunAcceptFails(g))
+            => G'[g].lastJobEnd = "failed"]_vars
+
+\* lastJobEnd is cleared only by the clearing events of R35, Stop on an idle Game, RunNext,
+\* reset, or delete.
+LastJobEndClearedOnlyBy ==
+    [][\A g \in Games :
+         (G[g].lastJobEnd # "none" /\ G'[g].lastJobEnd = "none" /\ G'[g].exists)
+            => (NewWorkOn(g) \/ StopOn(g) \/ RunNext(g) \/ ResetOn(g))]_vars
+
+\* A Stop marks "stopped" when the Game was busy, or clears lastJobEnd when idle.
+StopMarksLastJobEnd ==
+    [][\A g \in Games : StopOn(g) =>
+         G'[g].lastJobEnd = (IF Busy(g) THEN "stopped" ELSE "none")]_vars
 
 \* R27: a Stop leaves the Game idle with no failure line.
 \* [docs/specs/dashboard.md] SCENARIO: 4, 16  [docs/specs/autoplay.md] SCENARIO: 8, 9  [docs/specs/games.md] SCENARIO: 54
