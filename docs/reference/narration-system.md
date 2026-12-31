@@ -35,7 +35,7 @@ The table shows which Agents run for each generation kind, whether it adds to th
 | Draft call (Rewrite) | No | No | No | No |
 | Options (`/options`) | No | No | No | No |
 
-The opening Narration adds no Narration count.
+The opening Narration that a World author wrote adds no Narration count. A Retry of it adds one.
 
 ## Roles
 

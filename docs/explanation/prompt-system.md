@@ -8,7 +8,7 @@ OpenAI-compatible chat APIs expect the `system` role to carry instructions and t
 
 Every narrator-style call, including the Objective check, shares `prompt.AssembleWithCut`. Voices, relationships, Secrets, and memory rules then stay consistent across protagonist replies, Rewrites, and offered Actions. Sharing one path also keeps a loaded lore entry from sitting under a post-cut heading before a cut drops its anchor Message.
 
-Options and the Objective check cut only the Messages that Memory entries already cover, so they start no writer call. That keeps them fast without hiding an uncovered Message. Story memory writer calls build a separate prompt with every World Character card whole, so scenes leaving history track every participant regardless of Lorebook loading mode.
+Options and the Objective check cut only the Messages that Memory entries already cover, so they start no writer call. That keeps them fast without hiding an uncovered Message.
 
 ## Prompt order for the provider cache
 

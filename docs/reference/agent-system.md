@@ -17,7 +17,7 @@ No Agent holds a store. `jobsteps.Steps` gives each call the prompt blocks that 
 - **After the narration**: the Quantifier and, after a Narration or an event Narration, the Objective check, both at once. Their results go together to the pure Game rules (`rules.Apply`).
 - **At the end of the Job**: the Options Agent, after a Narration when the Game asks for it, or for `/options`. It writes to the Options dock record of the Game, which is separate from the story.
 
-The Quantifier, the Objective check and the Story memory writer are **State writers**. When one fails, the Job keeps that part of the previous state and continues. A disabled or failed Quantifier gives the fallback reading: the same Characters present and no movement. The Game rules still run with it, so a Trigger can still fire and the Narration still counts for each current Objective.
+The Quantifier, the Objective check and the Story memory writer are **State writers**. When the model call of one fails, the Job keeps that part of the previous state and continues. When the Job cannot read a record that it needs, the Job fails with the failure line that names the record, also with the Quantifier disabled. A disabled or failed Quantifier gives the fallback reading: the same Characters present and no movement. The Game rules still run with it, so a Trigger can still fire and the Narration still counts for each current Objective.
 
 ## Retries
 

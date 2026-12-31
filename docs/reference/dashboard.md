@@ -20,7 +20,7 @@ The dashboard is a single-page HTMX application served at `/`. A static shell (`
 The HTTP status gives each request its outcome:
 
 - **Done (`2xx`).** The request was accepted or completed.
-- **Refused (`409`).** The Game is busy or gone, or the target Message is no longer the last one. The engine writes nothing.
+- **Refused (`409`).** The Game is busy or gone, the target Message is no longer the last one, or a Character card changed in the meantime. The engine writes nothing.
 - **Invalid (other `4xx`).** The request cannot be accepted as sent.
 - **Failed (`5xx`).** An engine or storage error.
 - **No answer.** A network error, or a silence timeout on `GET /changes` or `GET /screen`.

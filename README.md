@@ -136,15 +136,15 @@ Bundles are written under `tmp/release` by default.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The principles that the structure of the code follows. |
 | [CONTEXT.md](CONTEXT.md) | Domain glossary used across code, UI, specs, and docs. |
 | [docs/diagrams/README.md](docs/diagrams/README.md) | Mermaid statecharts and scenario sequence diagrams generated from TLC and TLA+ models. |
-| [docs/explanation/agent-system.md](docs/explanation/agent-system.md) | How Agents, Hooks, State writers, and Role health fit together. |
-| [docs/explanation/dashboard.md](docs/explanation/dashboard.md) | How the HTMX dashboard, static shell, and screen sync work. |
-| [docs/explanation/prompt-system.md](docs/explanation/prompt-system.md) | How prompts, token budgets, and Story memory cuts work. |
-| [docs/reference/game-flow.md](docs/reference/game-flow.md) | Reference for Jobs, the single-lock engine, Swipe state, and Game rules. |
-| [docs/reference/dashboard.md](docs/reference/dashboard.md) | Reference for the dashboard shell, the screen wire contract, failures, and Role health states. |
-| [docs/reference/agent-system.md](docs/reference/agent-system.md) | Reference for Quantifier, Objective check, Options Agent, and Story memory writer. |
-| [docs/reference/narration-system.md](docs/reference/narration-system.md) | Reference for Connection slots, Narrator Mode, and the Role and Objective matrices. |
-| [docs/reference/prompt-system.md](docs/reference/prompt-system.md) | Reference for prompt blocks by call, prompt order, and presets. |
-| [docs/reference/storage.md](docs/reference/storage.md) | Invariants of the two stores: opening, shipped data, LLM messages, images, and in-memory storage. |
+| [docs/explanation/agent-system.md](docs/explanation/agent-system.md) | Reasons behind the Agents. |
+| [docs/explanation/dashboard.md](docs/explanation/dashboard.md) | Reasons behind the dashboard. |
+| [docs/explanation/prompt-system.md](docs/explanation/prompt-system.md) | Reasons behind the prompts. |
+| [docs/reference/game-flow.md](docs/reference/game-flow.md) | Invariants of Jobs, Swipe state, and Game rules. |
+| [docs/reference/dashboard.md](docs/reference/dashboard.md) | Invariants of the dashboard and its wire contract. |
+| [docs/reference/agent-system.md](docs/reference/agent-system.md) | Invariants of the Agents. |
+| [docs/reference/narration-system.md](docs/reference/narration-system.md) | Invariants of model calls, Roles, and Objectives. |
+| [docs/reference/prompt-system.md](docs/reference/prompt-system.md) | Invariants of the prompts, with the blocks of each call. |
+| [docs/reference/storage.md](docs/reference/storage.md) | Invariants of the two stores. |
 | [AGENTS.md](AGENTS.md) | Repository workflow rules for agents. |
 | [DOCUMENTATION_STANDARDS.md](DOCUMENTATION_STANDARDS.md) | Documentation layers, writing rules, and the spec contract. |
 | [CODING_STANDARDS.md](CODING_STANDARDS.md) | Coding, comment, review, and test standards. |
