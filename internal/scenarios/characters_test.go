@@ -22,6 +22,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
@@ -457,6 +458,7 @@ func TestDeleteConfirmationStatesGamesTriggersAndRelationshipOwners(t *testing.T
 func TestDeletingACharacterWorksWithActiveGamesLeavesRefsIntactAndBlocksKeyReuse(t *testing.T) {
 	t.Parallel()
 	w := redmistWorld()
+	w.Scenarios[0].Characters = []ident.CharacterID{"gabriella", "carla"}
 	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
 		s.Characters = []world.Character{
 			makeChar(w.Key, "gabriella", "Gabriella"),
@@ -490,6 +492,20 @@ func TestDeletingACharacterWorksWithActiveGamesLeavesRefsIntactAndBlocksKeyReuse
 	carla := requireChar(t, a, "redmist_estate", "carla")
 	if len(carla.Relationships) != 1 || carla.Relationships[0].With != "gabriella" {
 		t.Fatalf("carla relationship changed after delete: %+v", carla.Relationships)
+	}
+
+	a.Game = gid
+	if present := debugStateJSON(t, a)["characters_present"]; !reflect.DeepEqual(present, []any{"gabriella", "carla"}) {
+		t.Fatalf("the Game does not start with gabriella: %v", present)
+	}
+	a.Model.Queue("quantifier", mock.Reply{Text: `{"characters_present":["carla"],"movement":{"destination":"Cellar"}}`})
+	a.Run("look")
+	if status := a.Status(); !strings.Contains(status, `data-status="idle"`) || strings.Contains(status, failure.LineContradiction) {
+		t.Fatalf("the Action after the delete failed: %s", status)
+	}
+	after := debugStateJSON(t, a)
+	if after["current_room_id"] != "added_cellar" || !reflect.DeepEqual(after["characters_present"], []any{"carla"}) {
+		t.Fatalf("the Action after the delete did not update the state: %v", after)
 	}
 
 	reuse := postMultipart(t, a, "/worlds/redmist_estate/characters", map[string]string{

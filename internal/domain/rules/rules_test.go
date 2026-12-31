@@ -1,6 +1,7 @@
 package rules_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -149,14 +150,29 @@ func TestApplyDoesNotChangeTheStateItWasGiven(t *testing.T) {
 	}
 }
 
-func TestAStateThatNamesAnUnknownCharacterIsAContradiction(t *testing.T) {
+func TestAStateThatNamesADeletedCharacterStillUpdates(t *testing.T) {
 	t.Parallel()
 	start := startState()
-	start.CharactersPresent = []ident.CharacterID{"ghost"}
-	if _, err := rules.Apply(rules.KindNarration, start, rules.Keeping(start), nil, "", testWorld(), world.Persona{}, "", "", 0, 0); err == nil || !strings.Contains(err.Error(), "ghost") {
-		t.Fatalf("%v", err)
+	start.CharactersPresent = []ident.CharacterID{"alec", "ghost"}
+	start.Encounters["ghost"] = story.Encounter{TimesMet: 1}
+
+	left := apply(t, start, rules.QuantifierResult{Present: []ident.CharacterID{"alec", "ghost"}, Destination: "estate"})
+	if left.CurrentRoomID != "estate" || !slices.Equal(left.CharactersPresent, []ident.CharacterID{"alec"}) {
+		t.Fatalf("with the deleted Character present: %+v", left)
 	}
-	start = startState()
+	if e := left.Encounters["ghost"]; e.TimesMet != 1 {
+		t.Fatalf("the deleted Character's encounter: %+v", e)
+	}
+
+	later := apply(t, left, rules.QuantifierResult{Present: []ident.CharacterID{"lyra"}, Destination: "dungeon"})
+	if later.CurrentRoomID != "dungeon" || !slices.Equal(later.CharactersPresent, []ident.CharacterID{"lyra"}) {
+		t.Fatalf("with the deleted Character met earlier: %+v", later)
+	}
+}
+
+func TestAStateInAnUnknownRoomIsAContradiction(t *testing.T) {
+	t.Parallel()
+	start := startState()
 	start.CurrentRoomID = "nowhere"
 	if _, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", testWorld(), world.Persona{}, "", "", 0, 0); err == nil || !strings.Contains(err.Error(), "nowhere") {
 		t.Fatalf("%v", err)

@@ -69,8 +69,8 @@ func Apply(
 		markNudgesShown(&state, dueOnStart) // before the counting below
 	}
 	unknownRegion, unknownJoin := moveIfNamed(&state, result, w.Map)
-	if err := checkConsistent(state, w); err != nil {
-		return Outcome{}, err
+	if _, ok := state.Room(w.Map); !ok {
+		return Outcome{}, fmt.Errorf("current_room_id '%s' not found in map or added_rooms", state.CurrentRoomID)
 	}
 	state.CharactersPresent = []ident.CharacterID{}
 	for _, id := range result.Present {
@@ -108,9 +108,6 @@ func Apply(
 			e.TimesMet++
 			state.Encounters[id] = e
 		}
-	}
-	if err := checkConsistent(state, w); err != nil {
-		return Outcome{}, err
 	}
 	return Outcome{State: state, Fired: fired, UnknownRegion: unknownRegion, UnknownJoin: unknownJoin}, nil
 }
@@ -158,32 +155,6 @@ func moveIfNamed(state *story.SwipeState, r QuantifierResult, m world.Map) (unkn
 func currentRegion(state story.SwipeState, m world.Map) ident.RegionID {
 	room, _ := state.Room(m)
 	return room.RegionID
-}
-
-func checkConsistent(state story.SwipeState, w world.World) error {
-	if _, ok := state.Room(w.Map); !ok {
-		return fmt.Errorf("current_room_id '%s' not found in map or added_rooms", state.CurrentRoomID)
-	}
-	for _, id := range state.CharactersPresent {
-		if _, ok := w.Character(id); !ok {
-			return fmt.Errorf("characters_present contains Character '%s' which is not in the characters map", id)
-		}
-	}
-	for _, id := range sortedKeys(state.Encounters) {
-		if _, ok := w.Character(id); !ok {
-			return fmt.Errorf("encounters references unknown Character '%s'", id)
-		}
-	}
-	return nil
-}
-
-func sortedKeys[V any](m map[ident.CharacterID]V) []ident.CharacterID {
-	keys := make([]ident.CharacterID, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
-	return keys
 }
 
 var (
