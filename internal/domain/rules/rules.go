@@ -56,6 +56,8 @@ func Apply(
 	persona world.Persona,
 	perspective world.Perspective,
 	tense world.Tense,
+	nudges story.NudgesMode,
+	events story.EventsMode,
 	currentMessage ident.MessageID,
 	keptHistoryFloor ident.MessageID,
 ) (Outcome, error) {
@@ -65,7 +67,7 @@ func Apply(
 	state.Objectives.Join(w.Objectives)
 	var dueOnStart []world.Trigger
 	if kind == KindNarration {
-		dueOnStart = DueNudges(state, w)
+		dueOnStart = DueNudges(state, w, nudges)
 		markNudgesShown(&state, dueOnStart) // before the counting below
 	}
 	unknownRegion, unknownJoin := moveIfNamed(&state, result, w.Map)
@@ -91,7 +93,7 @@ func Apply(
 	heldBackDoneBy := advanceObjectives(&state, done, w, currentMessage, keptHistoryFloor)
 	var fired *story.EventRecord
 	if !isEvent {
-		matching := evaluateTriggers(state, w, heldBackDoneBy)
+		matching := evaluateTriggers(state, w, heldBackDoneBy, events)
 		fired = applyMatchingTriggers(&state, w, persona, perspective, tense, dueOnStart, matching, currentMessage, keptHistoryFloor)
 		if done := doneByMatched(state, matching, w); len(done) > 0 {
 			advanceObjectives(&state, done, w, currentMessage, keptHistoryFloor)

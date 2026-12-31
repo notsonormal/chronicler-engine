@@ -259,7 +259,7 @@ func TestWindowedCutParityMatchesFullStoryOnMemoryBearingAndMemoryFreeStories(t 
 				}
 			}
 			var nudges []string
-			for _, tr := range rules.DueNudges(lastState, w) {
+			for _, tr := range rules.DueNudges(lastState, w, g.Settings.Nudges) {
 				nudges = append(nudges, tr.Nudge)
 			}
 			fullNarration := prompt.Narration{

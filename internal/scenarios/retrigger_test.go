@@ -481,6 +481,7 @@ func TestRequestNamingNoLastMessageIsInvalid(t *testing.T) {
 		{"/history/delete", nil, "The Message was not deleted: The request names no Message."},
 		{"/swipe/new", nil, "The Retry was not started: The request names no Message."},
 		{"/retrigger", nil, "The Retrigger was not started: The request names no Message."},
+		{"/events/trigger", nil, "The event was not started: The request names no Message."},
 		{"/rewrite", nil, "The Draft was not started: The request names no Message."},
 		{"/rewrite/new-draft", nil, "The Draft was not started: The request names no Message."},
 		{"/rewrite/show", nil, "The Draft was not shown: The request names no Message."},

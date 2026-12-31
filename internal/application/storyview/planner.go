@@ -83,6 +83,8 @@ func SettingsSnapshotOf(g story.Game) jobspec.Settings {
 		OptionsAfterNarration: g.Settings.OptionsAlwaysOn,
 		Perspective:           string(g.Settings.Perspective),
 		Tense:                 string(g.Settings.Tense),
+		Nudges:                g.Settings.Nudges.OrDefault(),
+		Events:                g.Settings.Events.OrDefault(),
 		AuthorsNote:           g.Settings.AuthorsNote,
 		Presets:               g.Settings.Presets,
 	}
@@ -171,8 +173,17 @@ func PresentChars(w world.World, ids []ident.CharacterID) []world.Character {
 	return out
 }
 
-func DueNudgeTexts(state story.SwipeState, w world.World) []string {
-	triggers := rules.DueNudges(state, w)
+func TriggerByKey(triggers []world.Trigger, key ident.TriggerKey) (world.Trigger, bool) {
+	for _, tr := range triggers {
+		if tr.Key == key {
+			return tr, true
+		}
+	}
+	return world.Trigger{}, false
+}
+
+func DueNudgeTexts(state story.SwipeState, w world.World, mode story.NudgesMode) []string {
+	triggers := rules.DueNudges(state, w, mode)
 	if len(triggers) == 0 {
 		return nil
 	}
@@ -225,7 +236,7 @@ func (in NarrationInput) Build() prompt.Narration {
 		History:                 in.History,
 		AuthorsNote:             in.GameSettings.AuthorsNote,
 		ObjectiveProgress:       in.State.Objectives,
-		Nudges:                  DueNudgeTexts(in.State, in.World),
+		Nudges:                  DueNudgeTexts(in.State, in.World, in.GameSettings.Nudges),
 		MemoryEntries:           in.MemoryEntries,
 		CardChanges:             in.CardChanges,
 		PlayerChanges:           in.PlayerChanges,
@@ -336,7 +347,6 @@ func loadWindowedRowsWithOpening(
 	return rows, history, startPremise, windowStart, nil
 }
 
-// PlanWindowedCuts computes exact narrator History cuts across candidates without calling Store.Story.
 func PlanWindowedCuts(
 	ctx context.Context,
 	store ports.Store,

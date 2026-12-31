@@ -12,6 +12,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -127,7 +128,13 @@ type Draft struct {
 
 type Story []Message
 
-type Fired struct{ Text string }
+type Fired struct {
+	TriggerKey ident.TriggerKey
+	Repeat     bool
+	Name       string
+	Text       string
+	Manual     bool
+}
 
 // Skip suppresses fallback CallRecord emission when the adapter intentionally recorded no row.
 // Prepared is true when Messages already passed through calls.Record.
@@ -179,6 +186,8 @@ type QuantifierState struct {
 	Persona     world.Persona
 	Perspective world.Perspective
 	Tense       world.Tense
+	Nudges      story.NudgesMode
+	Events      story.EventsMode
 }
 
 // On call failure, Model.Quantifier still returns a fallback reading so SaveQuantifierResult runs.
@@ -263,9 +272,9 @@ type Tx interface {
 	// A Narration entry also clears the dock.
 	SaveText(ctx context.Context, id GameID, meta WriteMeta, staged []MemoryChunk, worldSnap *world.World, messages ...StoryEntry) ([]MessageID, error)
 	// Clears the dock when the Message is a Narration or event Narration.
-	AddSwipe(ctx context.Context, id GameID, message MessageID, staged []MemoryChunk, worldSnap *world.World, text string, llmMessageID *int64) error
+	AddSwipe(ctx context.Context, id GameID, message MessageID, staged []MemoryChunk, worldSnap *world.World, text string, llmMessageID *int64, cutFloor CutFloor) error
 	// Clears the dock.
-	AddEvent(ctx context.Context, id GameID, worldSnap *world.World, text string, llmMessageID *int64) error
+	AddEvent(ctx context.Context, id GameID, worldSnap *world.World, fired *Fired, text string, llmMessageID *int64, cutFloor CutFloor) error
 	// Applies the Quantifier and Objective check outcome, returning any Trigger that fired, or ErrContradiction.
 	SaveQuantifierResult(ctx context.Context, id GameID, message MessageID, result QuantifierResult, allowEvent bool, cutFloor CutFloor) (*Fired, error)
 	SetDock(ctx context.Context, id GameID, dock Dock) error
@@ -306,6 +315,8 @@ type Store interface {
 	StoryHasText(ctx context.Context, id GameID) (bool, error)
 	CheckStartState(ctx context.Context, id GameID, validateRoom bool) (*world.World, error)
 	CheckActiveRoom(ctx context.Context, id GameID, worldSnap *world.World) error
+	// Returns *InvalidError when trigger is not ready under the Game's settings and state.
+	ReadyEvent(ctx context.Context, id GameID, message MessageID, trigger ident.TriggerKey) (*Fired, error)
 }
 
 // MemoryState is an adapter-owned state carried between StoryMemory steps.

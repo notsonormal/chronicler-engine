@@ -115,6 +115,20 @@ func TestGameImportValidateHistoryCutsAndPlayerChanges(t *testing.T) {
 			},
 			want: "duplicate player change",
 		},
+		{
+			name: "unknown nudges setting",
+			mutate: func(imp *ports.GameImport) {
+				imp.Game.Settings.Nudges = "bogus"
+			},
+			want: "Unknown nudges setting",
+		},
+		{
+			name: "unknown events setting",
+			mutate: func(imp *ports.GameImport) {
+				imp.Game.Settings.Events = "bogus"
+			},
+			want: "Unknown events setting",
+		},
 	}
 
 	for _, tc := range cases {

@@ -7,6 +7,7 @@ export const GAME_TAB_PARTS = [
   "story-log",
   "options-dock",
   "visual-sidebar",
+  "ready-events",
   "more-actions-control",
   "autoplay-start-control",
   "send-control",

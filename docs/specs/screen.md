@@ -5,7 +5,7 @@ Endpoints:
 - `GET /screen?parts=<names>`, `GET /screen?parts=<names>&game=<id>`, `GET /screen?parts=<names>&games_page=<n>`, `GET /screen?parts=<names>&history_page=<n>`, `GET /screen?parts=<names>&llm_game=<id|all>`, `GET /screen?parts=<names>&worlds_selection=<selection>`, `GET /screen?parts=<names>&story_from=<messageID>`, `GET /screen?parts=<names>&context_mode=<next|sent>`, and `GET /screen?parts=rewrite-panel&rewrite_message=<id>`
 - every `POST` route
 - `GET /fragment/games/new`, `GET /fragment/games/:id/settings`, `GET /fragment/worlds/new`, `GET /worlds/:key/edit`, `GET /fragment/worlds/:key/triggers/new`, `GET /fragment/worlds/:key/triggers/:trigger_key/edit`, `GET /fragment/worlds/:world_key/characters/new`, `GET /fragment/worlds/:world_key/characters/:key/edit`, `GET /fragment/worlds/:world_key/characters/:key/delete`, `GET /fragment/worlds/:world_key/characters/:key/copy`, `GET /fragment/worlds/:world_key/personas/new`, `GET /fragment/worlds/:world_key/personas/:key/edit`, `GET /fragment/worlds/:world_key/personas/:key/copy`, `GET /fragment/personas/new`, `GET /fragment/personas/:key/edit`, `GET /fragment/personas/:key/copy`, `GET /fragment/connections/new`, `GET /fragment/connections/:id/edit`, `GET /fragment/prompt-presets/new`, `GET /fragment/prompt-presets/:id/edit`, `GET /fragment/prompt-presets/:id/view`, `GET /fragment/llm-messages/:id`, `GET /fragment/message/:id/room`, `GET /fragment/game/characters/:id/view`, `GET /fragment/game/persona` and `GET /fragment/game/characters/:id` (each opens a dialog)
-- `POST /action`, `POST /action/check`, `POST /autoplay`, `POST /swipe/new`, `POST /retrigger`, `POST /reset`, `POST /message/:id/swipe/:index`, `POST /message/:id/room`, `POST /history/:id`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, `POST /rewrite/use`, `POST /rewrite/remove`, `POST /game/characters/save`, `POST /game/characters/reset`, `POST /game/characters/card-change` and `POST /status/reset-busy` (Game-bound)
+- `POST /action`, `POST /action/check`, `POST /autoplay`, `POST /swipe/new`, `POST /retrigger`, `POST /events/trigger`, `POST /reset`, `POST /message/:id/swipe/:index`, `POST /message/:id/room`, `POST /history/:id`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, `POST /rewrite/use`, `POST /rewrite/remove`, `POST /game/characters/save`, `POST /game/characters/reset`, `POST /game/characters/card-change` and `POST /status/reset-busy` (Game-bound)
 - `GET /debug/is_busy`, `GET /debug/state`, `GET /fragment/message/:id/room`, `GET /fragment/game/characters/:id/view`, `GET /fragment/game/persona` and `GET /fragment/game/characters/:id` (Game-bound)
 
 See also: `docs/reference/dashboard.md`.
@@ -50,11 +50,11 @@ And the X-Revision of the answer equals the `server:revision` that GET /changes 
 
 ```gherkin
 Given a Game whose opening holds no scene text
-When the client sends each write route (other than /autoplay and /games/:id/settings) while idle with a body that fails a later check (/options on /action and /action/check, an unknown Message on /swipe/new, /history/:id and /history/delete, an out-of-range index on /message/:id/swipe/:index, an unknown Room on /message/:id/room, an empty request on /rewrite, no request in the chat on /rewrite/new-draft, an unknown Draft on /rewrite/show and /rewrite/use, an unknown request on /rewrite/remove, and the opening Message on /retrigger)
+When the client sends each write route (other than /autoplay and /games/:id/settings) while idle with a body that fails a later check (/options on /action and /action/check, an unknown Message on /swipe/new, /history/:id and /history/delete, an out-of-range index on /message/:id/swipe/:index, an unknown Room on /message/:id/room, an empty request on /rewrite, no request in the chat on /rewrite/new-draft, an unknown Draft on /rewrite/show and /rewrite/use, an unknown request on /rewrite/remove, the opening Message on /retrigger, and an unknown Trigger on /events/trigger)
 Then each request fails with no wait line
 
 Given a Game whose Job is running, held inside its narrator call
-When the client sends each Job-refused write route (/action, /action/check, /autoplay with cycles=1, /swipe/new, /retrigger, /history/:id, /history/delete, /message/:id/swipe/:index, /message/:id/room, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove) with those same bodies
+When the client sends each Job-refused write route (/action, /action/check, /autoplay with cycles=1, /swipe/new, /retrigger, /events/trigger, /history/:id, /history/delete, /message/:id/swipe/:index, /message/:id/room, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove) with those same bodies
 Then each response status is 409
 And the first line of each body is "The Game is busy, so <the words of the route>."
 And the second line of each body is "Still thinking..."
@@ -141,6 +141,7 @@ And the part names are:
   | visual-sidebar |
   | rewrite-panel |
   | options-dock |
+  | ready-events |
   | more-actions-control |
   | send-control |
   | autoplay-start-control |
@@ -301,7 +302,7 @@ And the first line of each body is "The Game is gone, so <the words of the route
 And the second line of each body is "The request named a Game that does not exist."
 
 Given a Job holds the Game, inside its narrator call
-When the client POST /action, /action/check, /autoplay, /swipe/new, /retrigger, /history/:id, /history/delete, /message/:id/swipe/:index, /message/:id/room, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove
+When the client POST /action, /action/check, /autoplay, /swipe/new, /retrigger, /events/trigger, /history/:id, /history/delete, /message/:id/swipe/:index, /message/:id/room, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove
 Then each response status is 409
 And the first line of each body is "The Game is busy, so <the words of the route>."
 And the second line of each body is "Still thinking..."
@@ -349,7 +350,7 @@ And the second line of the body holds the text of the rejection
 
 ```gherkin
 Given an engine with an active Game whose story holds an Input and its Narration
-When the client POST /history/delete, /swipe/new, /retrigger, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove with no field message
+When the client POST /history/delete, /swipe/new, /retrigger, /events/trigger, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove with no field message
 Then each response is a 400
 And each body is one line ending in ": The request names no Message." with the words of its route
 And the story log still holds every Message
@@ -379,7 +380,7 @@ And a failed preset edit, preset delete or text-check save keeps the stored reco
 
 ```gherkin
 Given an engine with an active Game
-When the client POST /history/delete, /swipe/new, /retrigger, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove with the field message set to "latest"
+When the client POST /history/delete, /swipe/new, /retrigger, /events/trigger, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove with the field message set to "latest"
 Then each response is a 422
 And the first line of each body is the sentence of its route
 And the second line holds the text of the form rejection
@@ -434,7 +435,7 @@ Then each response is 403
 
 ```gherkin
 Given a Game whose story has an earlier Narration with a Draft, a later Action and Narration, and a deleted newest Message
-When the client sends each last-Message route (/history/delete, /swipe/new, /retrigger, /message/:id/swipe/:index, /message/:id/room, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove) with the earlier Message id and with the deleted Message id
+When the client sends each last-Message route (/history/delete, /swipe/new, /retrigger, /events/trigger, /message/:id/swipe/:index, /message/:id/room, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove) with the earlier Message id and with the deleted Message id
 Then each response status is 409
 And the first line of each body is "The last Message changed, so <the words of the route>."
 And the second line of each body is "The page showed a Message that is no longer the last one."
@@ -547,7 +548,7 @@ Then the X-Revision of the answer is the stamp from before the read
 ```gherkin
 Given a Game with "Generate options after each narration" set
 And a Job that has saved its Narration and is held at its options call
-When the client sends POST /swipe/new, /retrigger, /history/:id, /history/delete, /message/:id/swipe/:index, /message/:id/room, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use, /rewrite/remove, /game/characters/save, /game/characters/reset, /game/characters/card-change and /autoplay
+When the client sends POST /swipe/new, /retrigger, /events/trigger, /history/:id, /history/delete, /message/:id/swipe/:index, /message/:id/room, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use, /rewrite/remove, /game/characters/save, /game/characters/reset, /game/characters/card-change and /autoplay
 Then each response status is 409
 And the second line of each body is "Still thinking..."
 When the client POST /action
@@ -569,7 +570,7 @@ And GET /fragment/games/:id/settings renders Save disabled, with the reason that
 
 ```gherkin
 Given a Game whose Job is held at its narrator call
-When the client sends each POST route of the router other than /action, /action/check, /autoplay, /swipe/new, /retrigger, /history/:id, /history/delete, /message/:id/swipe/:index, /message/:id/room, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use, /rewrite/remove, /game/characters/save, /game/characters/reset, /game/characters/card-change, /games/:id/settings, /status/reset-busy and /reset
+When the client sends each POST route of the router other than /action, /action/check, /autoplay, /swipe/new, /retrigger, /events/trigger, /history/:id, /history/delete, /message/:id/swipe/:index, /message/:id/room, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use, /rewrite/remove, /game/characters/save, /game/characters/reset, /game/characters/card-change, /games/:id/settings, /status/reset-busy and /reset
 Then no response body holds "Still thinking..."
 When the client POST /status/reset-busy
 Then the response status is 200
@@ -584,7 +585,7 @@ Then the response status is 200
 ```gherkin
 Given a Game whose Job is held at its narrator call
 And text check mode is Spell
-When the client POST /swipe/new, /retrigger, /history/delete, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove with no field message
+When the client POST /swipe/new, /retrigger, /events/trigger, /history/delete, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove with no field message
 Then each response is a 400
 And each body is one line ending in ": The request names no Message."
 When the client POST /rewrite/show and /rewrite/use with a message and no field draft, and /rewrite/remove with a message and no field request

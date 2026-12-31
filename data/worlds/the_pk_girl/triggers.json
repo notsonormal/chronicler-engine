@@ -142,17 +142,6 @@
         "every": 3
     },
     {
-        "key": "second_morning_backstop",
-        "narration": {
-            "name": "The Second Morning",
-            "narration_prompt": "Night has worn everyone down, and morning cannot wait any longer. Do not move {{user}} from where he is before the night closes: at the front of the house, Monika comes out softly to call him inside for the night; in the living room, dining room, or kitchen, anyone still awake yawns and turns in for the night (leaving Laurie and Cassie asleep in the spare bedroom if they already went to bed); in the bedroom, Laurie and Cassie are already nodding off after the exhausting evening. Monika wishes everyone good night and settles Laurie and Cassie in with the spare bed and fold-up mattress if they are not already asleep. Then the night passes smoothly into the second day: morning light fills the house, and the sounds and smells of breakfast wake everyone up. Keep it warm and brief, ending with the second day begun."
-        },
-        "repeat": false,
-        "region_id": "monikas_house",
-        "objective": "monikas_house",
-        "after": 8
-    },
-    {
         "key": "laurie_suggests_ethan",
         "nudge": "Laurie suggests visiting her old friend Ethan, who knows computers, so that he can dig into whoever is behind the kidnapping. She comes along if {{user}} asks her.",
         "repeat": false,
@@ -218,16 +207,6 @@
         }
     },
     {
-        "key": "the_day_slips_by",
-        "narration": {
-            "name": "The Day Slips By",
-            "narration_prompt": "The second day slips by. Let the scene that {{user}} is in close in the first lines, and then let the afternoon run out until evening. If he is at Monika's house, the light moves across the floor, nobody comes to the door, and the smell of cooking fills the rooms. If he sits with Katryn in the cafe, she first says what she came to say, that he should meet her tonight inside the front gate of Gammex Industrial, and leaves. If he is anywhere out in the city, the crowds thin out, the light turns gold, and he rides back to Monika's house in time for dinner. Then everyone who is in the house eats a quiet dinner at Monika's table: chicken fajitas, Laurie asking how the day went, and Cassie filling every silence. Nobody has found the men who took her, and nobody quite says so. The talk dies down, the plates are empty, and dinner is over. Outside it is dark. End as they get up from the table."
-        },
-        "repeat": false,
-        "objective": "the_plaza",
-        "after": 20
-    },
-    {
         "key": "cassie_wants_the_park",
         "nudge": "Dinner is still a while off. When the others are not listening, Cassie tiptoes to {{user}}'s ear and whispers that she has got to get out of here, kidnappers or not, and asks him to take her to the park. If he tells her to stay, she pouts and stays. If he tells her to ask her sister first, she already knows what Laurie will say. If he says yes, she sneaks out right behind him.",
         "repeat": false,
@@ -251,16 +230,6 @@
         "objective": "home_for_dinner",
         "after": 8,
         "every": 3
-    },
-    {
-        "key": "the_evening_passes",
-        "narration": {
-            "name": "The Evening Passes",
-            "narration_prompt": "The evening of the second day runs out. Do not move {{user}}: let the scene that he is in close in the first lines, and then let night fall around him where he is. If he is at Monika's house, dinner comes to its end: the last plates are cleared, and everyone gets up from the table. If he is out with Cassie, she notices how dark it has become (\"Shoot, dinner!\") and knows that her sister will be furious, because at Monika's house dinner is over without them. If he is out in the city without her, the windows light up one after another, and at Monika's house dinner is over without him, with one covered plate left on the stove. If he is waiting outside Gammex Industrial, the last light goes and the front gate now stands ajar, but nobody has shown himself yet. Dinner is over, and it is night. End there."
-        },
-        "repeat": false,
-        "objective": "home_for_dinner",
-        "after": 14
     },
     {
         "key": "ethan_phones_laurie",
@@ -288,14 +257,28 @@
         "objective": "the_night_meeting"
     },
     {
-        "key": "second_night_backstop",
+        "key": "second_night_bedtime_nudge",
+        "nudge": "It is late, and the last quiet talk fades as everyone turns in, leaving anyone already asleep undisturbed. If {{user}} is still up, Monika suggests getting some rest for the night. When {{user}} sleeps, night passes swiftly and uneasily into the chilly dawn of the third day: if Laurie is still at the house, she slips out alone before dawn to go to Ethan's den, leaving only a note: \"Gone to Ethan's. He says it cannot wait. Do not worry.\" Dawn breaks with Laurie gone and the phone at Ethan's ringing without an answer.",
+        "repeat": false,
+        "region_id": "monikas_house",
+        "objective": "the_night_meeting",
+        "after": 2,
+        "every": 3
+    },
+    {
+        "key": "laurie_taken_at_ethans",
         "narration": {
-            "name": "The Second Night Ends",
-            "narration_prompt": "If men have already come to Ethan's den for Laurie while {{user}} is there with her, tell only this: a man with PK powers forces a visor over her head and carries her off, {{user}} cannot stop it, Ethan lies hurt, and day breaks. End there. In every other case, the night after the second day runs out, and exhaustion finally catches up with everyone. Do not move {{user}} sharply from where he is: bring the night to a natural close around him. If he is in the middle of a scene, such as Octal's trap at the Gammex Industrial warehouse or the escape from it, let that scene finish in the first lines (the trap ends with Octal gone) and only then let the night close. If he is at Monika's house, the last quiet talk fades as everyone turns in, leaving anyone already asleep undisturbed. If he is out in town, the streets empty out under dark skies, and he finds a place to crash for a few hours. All day and all night, Ethan has been at his computer on the search for the men who took Cassie. He has called Laurie more than once about some \"breakthrough\". While {{user}} sleeps or is still out, she slips out of the house alone and goes over to his den to see it, and leaves only a note: \"Gone to Ethan's. He says it cannot wait. Do not worry.\" If she is out with {{user}}, she parts from him for it before the night closes. If both are at Ethan's den, she stays to help Ethan and sends {{user}} back to Monika's house to sleep. Night passes swiftly and uneasily into the chilly dawn of the third day, with a quiet dread that something happened while everyone slept. End with the third morning beginning, Laurie gone from the house, and the phone at Ethan's ringing without an answer."
+            "name": "Laurie Is Taken",
+            "narration_prompt": "If {{user}} is still at the front of Ethan's building, bring him inside and down into the den first. If Laurie is not there yet, she arrives first in the small hours, drawn by Ethan's call about a \"breakthrough\". At dawn, men come to Ethan's den for Laurie: a man with PK powers forces a visor over her head and carries her off, {{user}} cannot stop it, Ethan lies hurt, and day breaks. End there."
         },
         "repeat": false,
-        "objective": "the_night_meeting",
-        "after": 12
+        "region_id": "ethans_building",
+        "loads": {
+            "characters": [
+                "ethan"
+            ]
+        },
+        "objective": "the_night_meeting"
     },
     {
         "key": "check_on_laurie_at_ethans",

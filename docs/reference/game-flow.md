@@ -42,13 +42,13 @@ The destination "On the Road" gives the fixed Room `story.OnTheRoad`, unless a R
 `rules.Apply` runs for each Narration, event Narration and Impersonate Input, in this order:
 
 1. The Objective states are brought in line with the World, which the author can edit while the Game runs.
-2. On a Narration, the due nudges are read from the state before the movement.
+2. On a Narration, the due nudges are read from the state before the movement according to the Game's Nudges setting (`off` reads none, `normal` checks `after`, and `instant` ignores `after`).
 3. The player moves, to a Room of the map or to an added Room.
 4. The Characters present are replaced with those of the Quantifier's reading.
 5. On a Narration, the Narration count of the Game and of each current Objective rises by 1.
 6. The done Objectives end: those that the Objective check found and, on an event Narration, those whose `DoneBy` is its Trigger. The next Objectives become current.
-7. On a Narration and an Impersonate Input, the Triggers are evaluated against that state. The `DoneBy` Trigger of an Objective that became current in step 6 waits for a later run.
-8. The matching Triggers and the due nudges load their entries. The first matching Trigger with a `Narration` direction gives the event. A Trigger that does not repeat counts as fired when its event Narration commits, or at once when it has no `Narration` direction.
+7. On a Narration and an Impersonate Input, the Triggers are evaluated against that state. The Game's Events setting governs event Triggers (`manual` skips automatic evaluation so the player fires them via `rules.ReadyEvents`, `normal` checks `after`, and `instant` ignores `after`); load-only Triggers are unaffected. The `DoneBy` Trigger of an Objective that became current in step 6 waits for a later run.
+8. The matching Triggers and the due nudges load their entries. The first matching Trigger with a `Narration` direction gives the event. A Trigger that does not repeat counts as fired when its event Narration commits (including manual events, whose entries are loaded by `rules.ApplyEventLoads`), or at once when it has no `Narration` direction.
 9. A matching Trigger that only loads entries ends the Objective that names it in `DoneBy`. A `DoneBy` Trigger with a `Narration` ends its Objective only in step 6 of the event Narration, so a failed event call ends nothing.
 10. The encounters of the Characters are updated. This step is last, so that a condition of a first meeting sees the count before this visit.
 

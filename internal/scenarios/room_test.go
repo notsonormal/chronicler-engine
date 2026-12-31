@@ -458,6 +458,7 @@ func TestNonNumericMessageFieldAnswers422(t *testing.T) {
 		{"/history/delete", "The Message was not deleted."},
 		{"/swipe/new", "The Retry was not started."},
 		{"/retrigger", "The Retrigger was not started."},
+		{"/events/trigger", "The event was not started."},
 		{"/rewrite", "The Draft was not started."},
 		{"/rewrite/new-draft", "The Draft was not started."},
 		{"/rewrite/show", "The Draft was not shown."},

@@ -28,6 +28,7 @@ func ImportTime(t, fallback time.Time) time.Time {
 func NormalizeImportedGame(g story.Game, now time.Time) story.Game {
 	out := g
 	out.DisplayName = strings.TrimSpace(g.DisplayName)
+	out.Settings = out.Settings.WithDefaults()
 	out.CreatedAt = ImportTime(g.CreatedAt, now)
 	out.UpdatedAt = ImportTime(g.UpdatedAt, out.CreatedAt)
 	return out
