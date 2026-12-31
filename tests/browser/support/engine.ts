@@ -55,7 +55,7 @@ export interface Engine {
 const START_LIMIT_MS = 15_000;
 
 /** Set empty, not removed: the engine fills missing keys (internal/domain/settings/connection.go) from .env. */
-const noProviderKeys = { OPENROUTER_API_KEY: "", OPENCODE_GO_API_KEY: "", NANOGPT_API_KEY: "" };
+const noProviderKeys = { OPENROUTER_API_KEY: "", OPENCODE_GO_API_KEY: "", NANOGPT_API_KEY: "", NEURALWATT_API_KEY: "" };
 
 /** `prepareData` must not write under `images/`, which symlinks to shared fixtures. */
 export async function startEngine(script: Script = {}, opts: EngineOptions = {}): Promise<Engine> {
@@ -65,20 +65,23 @@ export async function startEngine(script: Script = {}, opts: EngineOptions = {})
   cpSync(dataDir, data, { recursive: true, filter: (source) => source !== images });
   symlinkSync(opts.shippedImages ? images : smallImagesDir, join(data, "images"), "dir");
   if (!opts.demo) {
-    const settings = JSON.parse(readFileSync(join(data, "settings.json"), "utf8"));
-    settings.connections = [
-      {
-        id: "mock",
-        name: "Mock",
-        provider: "Mock",
-        model: "mock-1",
-        max_context_tokens: 32768,
-        single_user_message: false,
-      },
-    ];
-    settings.narration_connection_id = "mock";
-    settings.quantifier_connection_id = "mock";
-    writeFileSync(join(data, "settings.json"), JSON.stringify(settings));
+    writeFileSync(
+      join(data, "connections.json"),
+      JSON.stringify({
+        connections: [
+          {
+            id: "mock",
+            name: "Mock",
+            provider: "Mock",
+            model: "mock-1",
+            max_context_tokens: 32768,
+            single_user_message: false,
+          },
+        ],
+        narration_connection_id: "mock",
+        quantifier_connection_id: "mock",
+      }),
+    );
   }
   if (opts.prepareData) {
     opts.prepareData(data);

@@ -41,14 +41,24 @@ type textCheckDTO struct {
 }
 
 type settingsDTO struct {
+	TextCheck          textCheckDTO     `json:"text_check"`
+	Agents             []settings.Agent `json:"agents"`
+	ModePresetRegistry []modePresetsDTO `json:"mode_preset_registry"`
+	StopStoringPrompts bool             `json:"stop_storing_prompts"`
+}
+
+type connectionsDTO struct {
 	Connections              []settings.Connection `json:"connections"`
 	NarrationConnection      ident.ConnectionID    `json:"narration_connection_id"`
 	QuantifierConnection     ident.ConnectionID    `json:"quantifier_connection_id"`
 	ObjectiveCheckConnection ident.ConnectionID    `json:"objective_check_connection_id"`
-	TextCheck                textCheckDTO          `json:"text_check"`
-	Agents                   []settings.Agent      `json:"agents"`
-	ModePresetRegistry       []modePresetsDTO      `json:"mode_preset_registry"`
-	StopStoringPrompts       bool                  `json:"stop_storing_prompts"`
+	ImpersonateConnection    ident.ConnectionID    `json:"impersonate_connection_id"`
+	OptionsConnection        ident.ConnectionID    `json:"options_connection_id"`
+}
+
+var connectionFields = []string{
+	"connections", "narration_connection_id", "quantifier_connection_id",
+	"objective_check_connection_id", "impersonate_connection_id", "options_connection_id",
 }
 
 func (dto settingsDTO) toDomain() (settings.Settings, error) {
@@ -67,12 +77,6 @@ func (dto settingsDTO) toDomain() (settings.Settings, error) {
 		}
 	}
 	return settings.Settings{
-		Connections: dto.Connections,
-		Slots: settings.ConnectionSlots{
-			Narration:      dto.NarrationConnection,
-			Quantifier:     dto.QuantifierConnection,
-			ObjectiveCheck: dto.ObjectiveCheckConnection,
-		},
 		TextCheck: settings.TextCheck{
 			Mode:         mode,
 			IgnoredWords: dto.TextCheck.IgnoredWords,
@@ -129,10 +133,25 @@ func loadWorld(fsys fs.FS, key string) (world.World, []world.Character, error) {
 }
 
 func loadSettingsPresence(fsys fs.FS) (settings.Settings, bool, error) {
+	raw, err := fs.ReadFile(fsys, "settings.json")
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return settings.Settings{}, false, nil
+		}
+		return settings.Settings{}, false, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return settings.Settings{}, true, fmt.Errorf("settings.json: %w", err)
+	}
+	for _, key := range connectionFields {
+		if _, ok := fields[key]; ok {
+			return settings.Settings{}, true, fmt.Errorf("settings.json: %s belongs in connections.json, not settings.json", key)
+		}
+	}
 	var dto settingsDTO
-	ok, err := readOptionalJSON(fsys, "settings.json", &dto)
-	if err != nil || !ok {
-		return settings.Settings{}, ok, err
+	if err := json.Unmarshal(raw, &dto); err != nil {
+		return settings.Settings{}, true, fmt.Errorf("settings.json: %w", err)
 	}
 	cfg, err := dto.toDomain()
 	if err != nil {

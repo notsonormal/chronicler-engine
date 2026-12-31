@@ -971,6 +971,20 @@ func assertCollectionFieldsNonZero(t *testing.T, root string, val reflect.Value)
 	checkType(root, val.Type())
 }
 
+func TestGameFileRefusesConnectionsJSON(t *testing.T) {
+	t.Parallel()
+	raw := testZipBytes(t, map[string][]byte{
+		"format.json":         []byte(`{"format_version":1,"format_kind":"game"}`),
+		"worlds/a/world.json": []byte(`{"id":"a","name":"A","description":"D"}`),
+		"game.json":           []byte(`{"world_key":"a","persona_key":"p","name":"g","display_name":"G","settings":{"narrator_mode":"novel","perspective":"third","tense":"past","presets":{}},"dock":{"offered":[]},"messages":[],"player_changes":[]}`),
+		"connections.json":    []byte(`{}`),
+	})
+	const want = "invalid input: a Game file cannot include settings, connections, prompt presets folder, or LLM messages"
+	if _, err := (datafiles.GameFileCodec{}).DecodeGameFile(raw); err == nil || err.Error() != want {
+		t.Fatalf("DecodeGameFile with connections.json = %v, want %q", err, want)
+	}
+}
+
 func TestLegacyGameFileWithoutNudgesAndEventsDecodesAsNormal(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

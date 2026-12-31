@@ -71,7 +71,7 @@ func PrepareShipped(in ports.Shipped) (*ShippedCache, error) {
 		cp.IsDefault = true
 		c.presets[cp.ID] = cp
 	}
-	if len(in.DefaultSettings.Connections) > 0 {
+	if !in.DefaultSettings.IsZero() {
 		c.defaultSettings = normalizedSettings(in.DefaultSettings)
 		c.hasSettings = true
 	}

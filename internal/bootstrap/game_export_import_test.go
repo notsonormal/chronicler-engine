@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"mime/multipart"
 	"net/http"
@@ -22,6 +21,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/bootstrap"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
@@ -39,24 +39,13 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 			t.Fatal(err)
 		}
 	}
+	const secretAPIKey = "sk-sqlite-secret-key-xyz"
 	rawSettings, err := os.ReadFile("../../data/settings.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var cfgJSON map[string]any
-	if err := json.Unmarshal(rawSettings, &cfgJSON); err != nil {
-		t.Fatal(err)
-	}
-	const secretAPIKey = "sk-sqlite-secret-key-xyz"
-	cfgJSON["connections"] = []any{map[string]any{
-		"id": "mock", "name": "Mock", "provider": "Mock", "model": "mock-1",
-		"api_key": secretAPIKey, "max_context_tokens": 32768,
-	}}
-	cfgJSON["narration_connection_id"] = "mock"
-	cfgJSON["quantifier_connection_id"] = "mock"
-	cfgJSON["objective_check_connection_id"] = "mock"
-	encodedSettings, _ := json.Marshal(cfgJSON)
-	writeDataFile(t, srcDataDir, "settings.json", string(encodedSettings))
+	writeDataFile(t, srcDataDir, "settings.json", string(rawSettings))
+	shippeddata.WriteMockConnections(t, srcDataDir, secretAPIKey)
 
 	srcDB := filepath.Join(t.TempDir(), "src.sqlite")
 	srcSig := newStepSignal()
@@ -199,7 +188,7 @@ func TestSQLiteGameExportImportPreservesShippedWorldAndNextActionPromptsByteForB
 		if bytes.Contains(b.Bytes(), []byte(secretAPIKey)) {
 			t.Fatalf("entry %q leaked API key", f.Name)
 		}
-		if f.Name == "settings.json" || f.Name == "llm_messages.json" {
+		if f.Name == "settings.json" || f.Name == "connections.json" || f.Name == "llm_messages.json" {
 			t.Fatalf("unexpected entry %q in Game file", f.Name)
 		}
 	}

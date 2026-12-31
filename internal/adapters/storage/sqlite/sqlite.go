@@ -343,6 +343,31 @@ func probeReadOnly(ctx context.Context, dsn string) (*sql.DB, int, error) {
 	return r, ver, nil
 }
 
+func seedInitialSettings(ctx context.Context, cat *catalogStore, fresh bool, defaults settings.Settings) error {
+	if fresh {
+		if defaults.IsZero() {
+			return nil
+		}
+		if err := defaults.Check(); err != nil {
+			return bad("the default Settings: %v", err)
+		}
+		return cat.seed(ctx, defaults)
+	}
+	stored, err := loadSettings(ctx, cat.db.r, cat.db.sealer, cat.db.skipAPIKeys)
+	if err == nil {
+		next, changed := stored.WithInitialConnections(defaults)
+		if !changed {
+			return nil
+		}
+		if err := next.Check(); err != nil {
+			return bad("the initial Connections from the data folders: %v", err)
+		}
+		return cat.seed(ctx, next)
+	}
+	// A missing or unreadable stored Settings record is left untouched.
+	return nil
+}
+
 func assemble(ctx context.Context, w, r *sql.DB, lock *os.File, opts ports.Options, cfg openConfig, fresh bool) (*store, error) {
 	clock := opts.Clock
 	if clock == nil {
@@ -358,13 +383,13 @@ func assemble(ctx context.Context, w, r *sql.DB, lock *os.File, opts ports.Optio
 		skipAPIKeys:   cfg.skipAPIKeys,
 	}
 	cat := newCatalogStore(db, opts.Shipped)
-	if fresh && len(opts.Shipped.DefaultSettings.Connections) > 0 {
-		if err := cat.seed(ctx, opts.Shipped.DefaultSettings); err != nil {
+	if !fresh && !cfg.skipAPIKeys {
+		if err := verifyStoredAPIKeys(ctx, r, cfg.sealer); err != nil {
 			return nil, err
 		}
 	}
-	if !fresh && !cfg.skipAPIKeys {
-		if err := verifyStoredAPIKeys(ctx, r, cfg.sealer); err != nil {
+	if w != nil {
+		if err := seedInitialSettings(ctx, cat, fresh, opts.Shipped.DefaultSettings); err != nil {
 			return nil, err
 		}
 	}

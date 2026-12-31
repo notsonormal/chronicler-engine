@@ -102,3 +102,18 @@ Then the stored API key is kept and opening Edit again still shows "API key stor
 When the client checks #clear_api_key and saves
 Then opening Edit again no longer shows "API key stored" or #clear_api_key
 ```
+
+#### Scenario 8: With no Connection the dashboard asks for one and the first Connection fills both roles and runs a turn
+
+```gherkin
+Given a fresh engine whose Settings hold no Connection
+When the dashboard opens Settings
+Then the Connections panel shows "No Connection yet. Add one to start playing."
+And the Roles section and its selects for Narrator, Quantifier, and Objective check are absent
+And the Add Connection control is visible
+When the client adds a Connection with the Add Connection dialog and the Custom endpoint provider
+Then the Narrator and Quantifier role rows appear without a page load
+And the Narrator and Quantifier role selects show the new Connection selected
+When the client sends Action "look"
+Then the status shows Ready and the turn does not fail
+```

@@ -12,10 +12,10 @@ async function openContextTab(page: Page): Promise<void> {
 }
 
 function prepareContextWorld(dir: string): void {
-  const settingsPath = join(dir, "settings.json");
-  const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
-  settings.connections[0].max_history_tokens = 400;
-  writeFileSync(settingsPath, JSON.stringify(settings));
+  const connectionsPath = join(dir, "connections.json");
+  const connections = JSON.parse(readFileSync(connectionsPath, "utf8"));
+  connections.connections[0].max_history_tokens = 400;
+  writeFileSync(connectionsPath, JSON.stringify(connections));
 
   const worldDir = join(dir, "worlds/death_flag");
   writeFileSync(
@@ -216,12 +216,12 @@ test("an overflowing prompt still opens Context and names the oversized part", a
     {},
     {
       prepareData: (dir) => {
-        const settingsPath = join(dir, "settings.json");
-        const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
-        settings.connections[0].max_context_tokens = 2000;
-        settings.connections[0].max_history_tokens = 800;
-        settings.connections[0].max_output_tokens = 400;
-        writeFileSync(settingsPath, JSON.stringify(settings));
+        const connectionsPath = join(dir, "connections.json");
+        const connections = JSON.parse(readFileSync(connectionsPath, "utf8"));
+        connections.connections[0].max_context_tokens = 2000;
+        connections.connections[0].max_history_tokens = 800;
+        connections.connections[0].max_output_tokens = 400;
+        writeFileSync(connectionsPath, JSON.stringify(connections));
 
         const charPath = join(dir, "characters/death_flag/alec.json");
         const alec = JSON.parse(readFileSync(charPath, "utf8"));

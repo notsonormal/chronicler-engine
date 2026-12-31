@@ -11,6 +11,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
 )
 
 func writeDataFile(t *testing.T, root, rel, content string) {
@@ -106,11 +107,8 @@ func TestShippedWorldDirectoryLoadsIntoSQLiteAndEditsAsCopy(t *testing.T) {
   "allowed_modes": ["novel", "interactive_fiction"],
   "is_default": true
 }`)
-	writeDataFile(t, dataDir, "settings.json", `{
-  "connections": [{"id": "mock", "name": "Mock", "provider": "mock", "model": "mock-1", "max_context_tokens": 32768}],
-  "narration_connection_id": "mock",
-  "quantifier_connection_id": "mock"
-}`)
+	writeDataFile(t, dataDir, "settings.json", `{}`)
+	shippeddata.WriteMockConnections(t, dataDir, "")
 
 	shipped, err := datafiles.LoadShipped(os.DirFS(dataDir))
 	if err != nil {

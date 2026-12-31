@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/bootstrap"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
 )
 
 // This scenario lives here, not in internal/scenarios: it boots the real SQLite store through
@@ -52,10 +53,8 @@ func TestDeletedSeededWorldStaysDeletedAcrossRestartWhileNewArrives(t *testing.T
 	writeSeedFile(t, dataDir, "prompt_presets/quantifier/q.json", `{"id":"quantifier_default","name":"Default Quant","preset_type":"Quantifier","role":"Quant","instructions":"Count.","allowed_modes":["novel","interactive_fiction"],"is_default":true}`)
 	writeSeedFile(t, dataDir, "prompt_presets/impersonate/i.json", `{"id":"impersonate_default","name":"Default Imp","preset_type":"Impersonate","role":"Imp","instructions":"Act.","allowed_modes":["novel","interactive_fiction"],"is_default":true}`)
 	writeSeedFile(t, dataDir, "prompt_presets/options/o.json", `{"id":"options_default","name":"Default Opt","preset_type":"Options","role":"Opt","instructions":"Opt.","allowed_modes":["novel","interactive_fiction"],"is_default":true}`)
+	shippeddata.WriteMockConnections(t, dataDir, "")
 	writeSeedFile(t, dataDir, "settings.json", `{
-  "connections":[{"id":"mock","name":"Mock","provider":"mock","model":"mock-1","max_context_tokens":32768}],
-  "narration_connection_id":"mock",
-  "quantifier_connection_id":"mock",
   "mode_preset_registry":[
     {"mode":"novel","system_prompt_preset_id":"system_default","quantifier_prompt_preset_id":"quantifier_default","impersonate_prompt_preset_id":"impersonate_default","options_prompt_preset_id":"options_default"},
     {"mode":"interactive_fiction","system_prompt_preset_id":"system_default","quantifier_prompt_preset_id":"quantifier_default","impersonate_prompt_preset_id":"impersonate_default","options_prompt_preset_id":"options_default"}

@@ -271,7 +271,7 @@ And the root of each form carries data-dialog-form, and its heading has the id e
 ```gherkin
 Given a saved Connection whose provider is Ollama
 When the client GET /fragment/connections/new
-Then the provider select lists OpenRouter, OpenCode Go, NanoGPT, Ollama and Custom endpoint, in that order
+Then the provider select lists OpenRouter, OpenCode Go, NanoGPT, NeuralWatt, Ollama and Custom endpoint, in that order
 And only the OpenRouter option is selected
 When the client GET /fragment/connections/{id}/edit for the saved Connection
 Then the provider select lists the same options
@@ -791,4 +791,67 @@ And saving Settings re-encrypts the stored API key with the new primary key
 When the server restarts with no encryption key or a wrong encryption key
 Then startup fails with an error naming the missing or mismatched encryption key
 And offline chronicler export --db succeeds without the encryption key and omits all API keys
+```
+
+#### Scenario 64: Add-a-connection uses the NeuralWatt provider defaults
+
+```gherkin
+Given the environment holds NEURALWATT_API_KEY with a value
+When the client tests the Add/Edit form with the provider NeuralWatt, model "deepseek-v4.1-flash", and an empty API key and Base URL
+Then the response is 200
+And the provider request carries the NeuralWatt default address https://api.neuralwatt.com/v1/chat/completions and that environment key
+```
+
+#### Scenario 65: With no Connection the Settings panel asks for one and offers no empty role select
+
+```gherkin
+Given a fresh app state whose stored Settings hold no Connection
+When the client GET /screen?parts=settings
+Then the response is 200
+And the Connections panel holds one line "No Connection yet. Add one to start playing."
+And the Connections panel holds no Roles heading or role rows
+And the Add Connection control is present
+```
+
+#### Scenario 66: Adding the first Connection fills the Narrator and Quantifier slots and a turn then runs
+
+```gherkin
+Given a Game whose stored Settings hold no Connection
+When the client POST /connections/add with a new Connection
+Then the response is 200 with an empty body
+And the stored Settings name that Connection in the Narrator and Quantifier slots
+And the Settings panel renders that Connection selected in the Narrator and Quantifier role selects
+When the client POST /action with command="look" and the Job ends
+Then the Job does not fail
+```
+
+#### Scenario 67: A fresh database seeds Settings from settings.json and Connections from connections.json
+
+```gherkin
+Given a data folder whose settings.json holds Settings and whose connections.json holds a Connection and its slots
+When the server starts on a brand-new database
+Then GET /screen?parts=settings shows the Connection from connections.json
+And the Settings fields from settings.json are present
+And the Connection slots from connections.json are selected
+```
+
+#### Scenario 68: A database whose stored Settings hold a Connection ignores connections.json later
+
+```gherkin
+Given a database whose stored Settings already hold a Connection from an earlier start
+When the client edits Settings and deletes an unused Connection
+And the connections.json file is changed or removed and the server starts again
+Then GET /screen?parts=settings keeps the stored Connection, its slots, and the edited Settings unchanged
+And the deleted Connection stays gone
+```
+
+#### Scenario 69: Stored Settings with no Connection take the files' Connections and slots once
+
+```gherkin
+Given a database whose stored Settings hold no Connection and hold other Settings fields
+When the server starts with a connections.json file that has a Connection and its slots
+Then the stored Settings take that Connection and its slots
+And the other stored Settings fields stay unchanged
+When the connections.json file is changed and the server starts again
+Then the stored Connection and slots stay unchanged
 ```

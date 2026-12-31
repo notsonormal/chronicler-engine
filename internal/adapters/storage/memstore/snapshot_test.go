@@ -357,3 +357,58 @@ func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 		}
 	})
 }
+
+func TestRestoredSnapshotFollowsInitialConnectionRule(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	shipped := storetest.DefaultShipped()
+	cache, err := memstore.PrepareShipped(shipped)
+	storetest.WantOK(t, "PrepareShipped", err)
+
+	t.Run("zero_connections_take_source", func(t *testing.T) {
+		t.Parallel()
+		snap := memstore.Snapshot{
+			HasSettings: true,
+			Settings: settings.Settings{
+				TextCheck: settings.TextCheck{Mode: settings.TextCheckGrammar},
+			},
+		}
+		st, err := memstore.OpenFromSnapshot(memstore.Config{Shipped: cache}, snap)
+		storetest.WantOK(t, "OpenFromSnapshot", err)
+		defer func() { _ = st.Close() }()
+		got, err := st.Settings(ctx)
+		storetest.WantOK(t, "Settings", err)
+		if len(got.Connections) != 2 || got.Connections[0].ID != "conn-main" || got.Connections[1].ID != "conn-aux" {
+			t.Fatalf("Connections = %+v, want source Connections", got.Connections)
+		}
+		if got.Slots.Narration != "conn-main" || got.Slots.Quantifier != "conn-main" {
+			t.Fatalf("Slots = %+v, want source slots", got.Slots)
+		}
+		if got.TextCheck.Mode != settings.TextCheckGrammar {
+			t.Fatalf("TextCheck = %+v, want snapshot grammar mode", got.TextCheck)
+		}
+	})
+
+	t.Run("existing_connections_unchanged", func(t *testing.T) {
+		t.Parallel()
+		snap := memstore.Snapshot{
+			HasSettings: true,
+			Settings: settings.Settings{
+				Connections: []settings.Connection{{ID: "visitor", Name: "Visitor", Provider: settings.ProviderMock, Model: "m"}},
+				Slots:       settings.ConnectionSlots{Narration: "visitor", Quantifier: "visitor"},
+			},
+		}
+		st, err := memstore.OpenFromSnapshot(memstore.Config{Shipped: cache}, snap)
+		storetest.WantOK(t, "OpenFromSnapshot", err)
+		defer func() { _ = st.Close() }()
+		got, err := st.Settings(ctx)
+		storetest.WantOK(t, "Settings", err)
+		if len(got.Connections) != 1 || got.Connections[0].ID != "visitor" {
+			t.Fatalf("Connections = %+v, want snapshot visitor", got.Connections)
+		}
+		if got.Slots.Narration != "visitor" || got.Slots.Quantifier != "visitor" {
+			t.Fatalf("Slots = %+v, want snapshot visitor slots", got.Slots)
+		}
+	})
+
+}

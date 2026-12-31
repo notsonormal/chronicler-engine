@@ -173,7 +173,7 @@ func (s *Service) AddConnection(ctx context.Context, input ConnectionInput) (set
 	if !settings.NameAvailable(cfg.Connections, conn.Name, "") {
 		return settings.Connection{}, fmt.Errorf("%w: A connection named '%s' already exists", errtext.ErrDuplicateName, conn.Name)
 	}
-	cfg.Connections = append(cfg.Connections, conn)
+	cfg = cfg.WithConnection(conn)
 	if err := s.store.SaveSettings(ctx, cfg); err != nil {
 		return settings.Connection{}, err
 	}

@@ -285,11 +285,11 @@ func (s *storeAdapter) readWorldCheck(ctx context.Context, gid ident.GameID) err
 	if _, err := s.b.store.Preset(ctx, g.Settings.Presets.System); err != nil {
 		return storyview.PresetReadError(g.Settings.Presets.System, err)
 	}
-	if _, ok := cfg.Connection(cfg.Slots.Narration); !ok {
-		return &jobspec.ReadError{Record: jobspec.RecordSettings, Err: errNoConnection}
+	if _, err := cfg.RequiredSlotConnection(preset.System); err != nil {
+		return &jobspec.ReadError{Record: jobspec.RecordSettings, Err: err}
 	}
-	if _, ok := cfg.Connection(cfg.Slots.Quantifier); !ok {
-		return &jobspec.ReadError{Record: jobspec.RecordSettings, Err: errNoConnection}
+	if _, err := cfg.RequiredSlotConnection(preset.Quantifier); err != nil {
+		return &jobspec.ReadError{Record: jobspec.RecordSettings, Err: err}
 	}
 	return nil
 }

@@ -16,8 +16,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-var errNoConnection = errors.New("a Role names a Connection that the settings do not hold")
-
 type NextNarrator struct {
 	GameID           ident.GameID
 	GameDisplayName  string
@@ -45,11 +43,7 @@ func failureOfReadError(err error) failure.Failure {
 		}
 		return failure.Failure{Line: failure.LineStartStateRoom, Raw: err.Error()}
 	}
-	var re *jobspec.ReadError
-	if errors.As(err, &re) && re.Record != "" {
-		return failure.Failure{Line: failure.LineMissingLead + "the " + string(re.Record) + ".", Raw: err.Error()}
-	}
-	return failure.Failure{Line: failure.LineMissingLead + "the " + string(jobspec.RecordWorld) + ".", Raw: err.Error()}
+	return jobspec.MissingFailure(err, jobspec.RecordWorld)
 }
 
 func (r *Reader) NextNarratorPrompt(ctx context.Context, gid ident.GameID, action string) (NextNarrator, error) {
@@ -119,9 +113,9 @@ func (r *Reader) buildNextNarrator(
 	if err != nil {
 		return failWith(PresetReadError(snap.Presets.System, err))
 	}
-	conn, ok := cfg.SlotConnection(preset.System)
-	if !ok {
-		return failWith(&jobspec.ReadError{Record: jobspec.RecordSettings, Err: errNoConnection})
+	conn, err := cfg.RequiredSlotConnection(preset.System)
+	if err != nil {
+		return failWith(&jobspec.ReadError{Record: jobspec.RecordSettings, Err: err})
 	}
 	last := outline[len(outline)-1]
 	room, ok := last.State.Room(w.Map)
