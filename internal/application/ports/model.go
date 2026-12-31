@@ -85,6 +85,9 @@ const (
 	ParseFormatRoomReport      = "a room report"
 	ParseFormatObjectiveChecks = "a JSON list of objective checks"
 	ParseFormatOptions         = "options as `<Option>` tags, a numbered list or `Option N:` lines"
+	ParseFormatMemoryEntries   = "memory entries"
+	ParseFormatSceneStarts     = "scene starts that are Messages of the call, in story order"
+	ParseFormatCardChanges     = "card changes"
 )
 
 var knownParseFormats = []string{
@@ -93,6 +96,9 @@ var knownParseFormats = []string{
 	ParseFormatRoomReport,
 	ParseFormatObjectiveChecks,
 	ParseFormatOptions,
+	ParseFormatMemoryEntries,
+	ParseFormatSceneStarts,
+	ParseFormatCardChanges,
 }
 
 func KnownParseFormats() []string {

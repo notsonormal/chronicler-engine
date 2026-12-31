@@ -150,6 +150,7 @@ func buildContextView(next prompt.NextNarrator, isBusy bool) ContextView {
 			IsBusy:          isBusy,
 			BusyNotice:      busyNotice,
 			Missing:         next.Missing,
+			Slices:          missingContextCardSlices(next),
 		}
 	}
 	insp := next.Inspection
@@ -192,6 +193,49 @@ func buildContextView(next prompt.NextNarrator, isBusy bool) ContextView {
 		Slices:      slicesOut,
 		NotInPrompt: buildNotInPrompt(next),
 	}
+}
+
+func missingContextCardSlices(next prompt.NextNarrator) []ContextSlice {
+	n := next.Narration
+	insp := next.Inspection
+	if n.World.Key == "" || n.Persona.Key == "" {
+		return nil
+	}
+	worldChars := make(map[ident.CharacterID]bool, len(n.World.Characters))
+	for _, ch := range n.World.Characters {
+		worldChars[ch.ID] = true
+	}
+	msgOrdinal := make(map[ident.MessageID]int, len(next.SavedRows))
+	for i, row := range next.SavedRows {
+		msgOrdinal[row.ID] = i + 1
+	}
+
+	items := make([]ContextItem, 0, len(insp.Overlaid.CharacterMeta)+1)
+	for _, meta := range insp.Overlaid.CharacterMeta {
+		cid := ident.CharacterID(meta.TargetID)
+		kind := string(prompt.PartCharacter)
+		modeLabel := "Always on"
+		if n.World.Lorebook.IsCharacterKeyed(cid) {
+			kind = string(prompt.PartLoadedCharacter)
+			modeLabel = "Keyed"
+		}
+		item := buildCardContextItem(kind, meta.TargetID, modeLabel, 0, meta, insp.Vars, nil, worldChars, msgOrdinal)
+		if worldChars[cid] {
+			item.EditTargetKind = story.CardCharacter
+			item.EditTargetID = meta.TargetID
+		}
+		items = append(items, item)
+	}
+	item := buildCardContextItem(string(prompt.PartPersona), string(n.Persona.Key), "Always on", 0, insp.Overlaid.PersonaMeta, insp.Vars, nil, nil, msgOrdinal)
+	item.EditTargetKind = story.CardPersona
+	item.EditTargetID = ""
+	items = append(items, item)
+	return []ContextSlice{{
+		Kind:  SliceCharactersAndPersona,
+		Label: "Characters & Persona",
+		Count: len(items),
+		Items: items,
+	}}
 }
 
 func orderedContextSlices() []ContextSlice {
@@ -650,6 +694,10 @@ func buildObjectiveContextItem(
 ) ContextItem {
 	key := ident.ObjectiveKey(part.Item)
 	obj, ok := objectives[key]
+	name := part.Item
+	if ok {
+		name = obj.DisplayName()
+	}
 	state := next.Narration.ObjectiveProgress[key]
 	switch part.Kind { //nolint:exhaustive // caller only dispatches objective part kinds here
 	case prompt.PartObjectiveStarted:
@@ -663,7 +711,7 @@ func buildObjectiveContextItem(
 		return ContextItem{
 			Kind:       string(part.Kind),
 			ID:         part.Item,
-			Name:       part.Item + " (started)",
+			Name:       name + " (started)",
 			StatusNote: "Started",
 			Tokens:     tokens,
 			Fields:     fields,
@@ -676,7 +724,7 @@ func buildObjectiveContextItem(
 		return ContextItem{
 			Kind:       string(part.Kind),
 			ID:         part.Item,
-			Name:       part.Item + " (ended)",
+			Name:       name + " (ended)",
 			StatusNote: string(state.Status),
 			Tokens:     tokens,
 			Fields:     fields,
@@ -694,7 +742,7 @@ func buildObjectiveContextItem(
 		return ContextItem{
 			Kind:       string(part.Kind),
 			ID:         part.Item,
-			Name:       part.Item,
+			Name:       name,
 			StatusNote: "Current",
 			Tokens:     tokens,
 			Fields:     fields,
@@ -835,11 +883,15 @@ func buildNotInPrompt(next prompt.NextNarrator) ContextNotInPrompt {
 	}
 	inPromptLore := make(map[ident.LoreKey]bool)
 	inPromptChars := make(map[ident.CharacterID]bool)
+	inPromptObjectives := make(map[ident.ObjectiveKey]bool)
 	for _, p := range insp.Built.Parts {
-		if slices.Contains([]prompt.PartKind{prompt.PartWorldLore, prompt.PartLoadedLore, prompt.PartObjectiveLore}, p.Kind) {
+		switch p.Kind { //nolint:exhaustive // only prompt items with excluded counterparts are indexed
+		case prompt.PartWorldLore, prompt.PartLoadedLore, prompt.PartObjectiveLore:
 			inPromptLore[ident.LoreKey(p.Item)] = true
-		} else if slices.Contains([]prompt.PartKind{prompt.PartCharacter, prompt.PartLoadedCharacter}, p.Kind) {
+		case prompt.PartCharacter, prompt.PartLoadedCharacter:
 			inPromptChars[ident.CharacterID(p.Item)] = true
+		case prompt.PartObjective, prompt.PartObjectiveStarted, prompt.PartObjectiveEnded:
+			inPromptObjectives[ident.ObjectiveKey(p.Item)] = true
 		}
 	}
 
@@ -896,21 +948,39 @@ func buildNotInPrompt(next prompt.NextNarrator) ContextNotInPrompt {
 		})
 	}
 
+	progress := n.ObjectiveProgress.Clone()
+	progress.Join(n.World.Objectives)
+	objByKey := make(map[ident.ObjectiveKey]world.Objective, len(n.World.Objectives))
+	for _, obj := range n.World.Objectives {
+		objByKey[obj.Key] = obj
+	}
 	var objExcluded []ContextExcludedItem
 	for _, obj := range n.World.Objectives {
-		st, ok := n.ObjectiveProgress[obj.Key]
-		if ok && st.Status != story.ObjectiveWaiting {
+		if inPromptObjectives[obj.Key] {
 			continue
 		}
-		var unended []string
-		for _, need := range obj.Needs {
-			if nst, exists := n.ObjectiveProgress[need]; !exists || !nst.Ended() {
-				unended = append(unended, string(need))
+		st := progress[obj.Key]
+		var reason string
+		switch st.Status {
+		case story.ObjectiveCurrent, story.ObjectiveDone:
+			continue
+		case story.ObjectiveSkipped:
+			reason = "Skipped; the story already passed this Objective"
+		case story.ObjectiveWaiting, "":
+			var unended []string
+			for _, need := range obj.Needs {
+				if nst, exists := progress[need]; !exists || !nst.Ended() {
+					if needed, ok := objByKey[need]; ok {
+						unended = append(unended, needed.DisplayName())
+					} else {
+						unended = append(unended, string(need))
+					}
+				}
 			}
-		}
-		reason := "Has not started yet"
-		if len(unended) > 0 {
-			reason = "Waiting for needed Objectives to finish: " + strings.Join(unended, ", ")
+			reason = "Has not started yet"
+			if len(unended) > 0 {
+				reason = "Waiting for needed Objectives to finish: " + strings.Join(unended, ", ")
+			}
 		}
 		fields := []ContextField{{Label: "Description", Value: strings.TrimSpace(insp.Vars.Render(obj.Direction))}}
 		if strings.TrimSpace(obj.DoneWhen) != "" {
@@ -918,7 +988,7 @@ func buildNotInPrompt(next prompt.NextNarrator) ContextNotInPrompt {
 		}
 		objExcluded = append(objExcluded, ContextExcludedItem{
 			ID:     string(obj.Key),
-			Name:   string(obj.Key),
+			Name:   obj.DisplayName(),
 			Reason: reason,
 			Fields: fields,
 		})
