@@ -305,12 +305,14 @@
         "objective": "the_empty_chair"
     },
     {
-        "key": "ask_the_umbrella_seller",
-        "nudge": "Somebody who is with {{user}} remembers the old umbrella seller who walks the plaza district. He hears everything, and he sells answers. If {{user}} is alone, or is already with the umbrella seller or on the way to him, leave this out.",
+        "key": "katryns_second_card",
+        "narration": {
+            "name": "A Second Card",
+            "narration_prompt": "Katryn sends {{user}} the way to Laurie. A business card reaches him where he is: under the door, on the seat of his motorcycle, or out of a crowd. Nobody sees who brought it, and Katryn is not there. The card is like the one from the plaza, in the same handwriting. He turns it over, and this Narration gives the words on the back in full:\n\n\"She is in Wautomec Valley. Two hours up the valley road, then east through the pass. It is easy to miss. Do not be late, darling. Katryn\"\n\nIf {{user}} knows the way already, the card tells him that it is right. Stop there. What {{user}} does now is his choice."
+        },
         "repeat": false,
         "objective": "where_is_the_base",
-        "after": 0,
-        "every": 3
+        "after": 2
     },
     {
         "key": "katryn_on_the_monitor",
@@ -368,7 +370,7 @@
         "key": "octal_on_the_roof",
         "narration": {
             "name": "The Roof",
-            "narration_prompt": "Octal waits for {{user}} and Laurie on the roof, beside his helicopter. If they are not up there yet, he calls them, and one sentence brings them up. In this order:\n1. Dustin comes up behind them and aims a revolver at Octal. Octal throws it off the roof with PK. Knives float out from under his garment. \"You don't scare me, Skippy,\" says Dustin, and charges at him all the same, and Octal beats him down. He lies unconscious, and lives.\n2. Katryn has come up too. Octal is sure that she loves him. She screams that she loves {{user}}, and runs to him.\n3. Octal, furious, turns his knives on {{user}} and Laurie.\n\nIt goes fast: tell it fast. Stop there, before the knives fly. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "Octal waits for {{user}} and Laurie on the roof, beside his helicopter. If they are not up there yet, he calls them, and one sentence brings them up. In this order:\n1. Dustin comes up behind them and aims a revolver at Octal. Octal throws it off the roof with PK. Knives float out from under his garment. \"You don't scare me, Skippy,\" says Dustin, and charges at him all the same, and Octal beats him down. He lies unconscious, and lives.\n2. Katryn has come up too. Octal calls her to his side: she loves him even now, he says. She tells him that she never did, and goes to stand with {{user}}. \"He is a better man than you ever were or ever will be,\" she tells Octal. \"He will make a far more competent director!\"\n3. Octal, furious, turns his knives on {{user}} and Laurie.\n\nIt goes fast: tell it fast. Stop there, before the knives fly. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "region_id": "research_complex",
@@ -381,5 +383,20 @@
             ]
         },
         "objective": "the_roof"
+    },
+    {
+        "key": "the_first_quiet_evening",
+        "narration": {
+            "name": "The Sunset",
+            "narration_prompt": "The fight is over, and the sun goes down over the valley. Laurie is with {{user}}. If he has already left the roof, they see the sun from where they are now, and step 1 is what they left behind. In this order:\n1. The roof goes quiet. Katryn takes charge there. She kneels down beside Dustin, if he lies there: he is hurt, and he lives. If Octal is still there, she will lock him in the cell where he held Laurie. She needs no help with either of them.\n2. Laurie sits down at the edge, worn out, and looks at the sun. This is the first evening in years on which nobody hunts her and Cassie. She says so, and can hardly believe it.\n3. She wants to go home to her sister.\n\nIt is a slow, quiet scene. Stop there. What {{user}} says or does beside her is his choice, and so is when they leave. If the last Narration already told a part of this, go on from there."
+        },
+        "repeat": false,
+        "loads": {
+            "characters": [
+                "katryn",
+                "dustin"
+            ]
+        },
+        "objective": "the_sunset"
     }
 ]

@@ -188,7 +188,7 @@
     {
         "key": "where_is_the_base",
         "name": "Where is the base",
-        "direction": "Laurie is in R.O.S.A.'s hands, Ethan is hurt and desperate for {{user}} to find her, and nobody around them knows where the hidden base lies. Only the umbrella seller walking the plaza district knows the way, and he answers nothing for free.",
+        "direction": "Laurie is in R.O.S.A.'s hands, Ethan is hurt and desperate for {{user}} to find her, and none of them knows where the hidden base lies. Katryn knows, and she wants {{user}} to get there. The old umbrella seller who walks the plaza district knows it too, and he answers nothing for free.",
         "done_when": "{{user}} has learned how to reach R.O.S.A.'s base.",
         "needs": [
             "the_empty_chair"
@@ -241,7 +241,7 @@
     {
         "key": "the_roof",
         "name": "The roof",
-        "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good.",
+        "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good. The fight is short. Alone, Laurie cannot hold him. With the PK battery she takes his knives from him, and from then on he loses: the next good move of {{user}} or Laurie beats him, or he runs for his helicopter and is gone.",
         "done_when": "Octal is beaten or gone.",
         "needs": [
             "the_switch"
@@ -254,8 +254,8 @@
     {
         "key": "the_sunset",
         "name": "The sunset",
-        "direction": "Octal is beaten or gone, and the danger over the silo has finally lifted. If Octal is still present rather than gone or locked below, he is bloody, beaten, and humiliated, the penalty for his crimes paid in part; if Dustin lies on the roof, blood and bruises cover much of his face and body, his eyes and lips closed, his chest moving up and down in tune with his breathing. The low sun stains the valley crimson, leaving Laurie and {{user}} a quiet moment to watch it go down before they head home together: Laurie stays at {{user}}'s side after the roof, and Cassie and Monika wait for them both.",
-        "done_when": "{{user}} and Laurie have watched the sun set from the silo.",
+        "direction": "Octal is beaten or gone, and the danger is over. The low sun stains the valley crimson. Laurie is worn out and free, and wants to go home to her sister. Cassie and Monika wait at Monika's house. What {{user}} and Laurie are to each other is what the story has shown so far, and no more. Katryn takes care of Octal, who is beaten and harmless if he is still there, and of Dustin, who is hurt and lives. Nothing keeps {{user}} and Laurie at the silo.",
+        "done_when": "Laurie has watched the sun go down in peace, and she and {{user}} are on their way home.",
         "needs": [
             "the_roof"
         ],
