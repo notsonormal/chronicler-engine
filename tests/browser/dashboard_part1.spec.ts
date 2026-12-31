@@ -338,22 +338,6 @@ test("the status display's open Details disclosure survives a load", async ({ pa
   );
   expect(sameToggle).toBe(true);
 
-  await page.keyboard.press("Escape");
-  await expect(popover).toBeHidden();
-});
-
-// [docs/specs/browser_dashboard.md] SCENARIO: 13
-test("an open Details box survives a scroll that leaves its button in place, and closes when its button moves", async ({ page, launch }) => {
-  const engine = await launch({ narration: [FAILED_NARRATION] });
-  await slowTheTimer(page);
-  await openDashboard(page, engine);
-  await sendAction(page, "wait");
-  const toggle = page.locator("#status-display .error-details-toggle");
-  await pollUntilVisible(page, toggle);
-  await toggle.click();
-  const popover = page.locator("#status-error-popover");
-  await expect(popover).toBeVisible();
-
   // A dispatched event reaches the listeners at once, so nothing has to be waited for.
   const hiddenAfterScrollOf = (selector: string) =>
     page.evaluate((scrolled) => {
@@ -363,6 +347,11 @@ test("an open Details box survives a scroll that leaves its button in place, and
   expect(await hiddenAfterScrollOf("#story-log")).toBe(false);
   expect(await hiddenAfterScrollOf("#status-error-popover")).toBe(false);
   expect(await hiddenAfterScrollOf("#main-content")).toBe(true);
+
+  await toggle.click();
+  await expect(popover).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popover).toBeHidden();
 });
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 14

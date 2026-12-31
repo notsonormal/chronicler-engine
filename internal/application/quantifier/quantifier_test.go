@@ -94,7 +94,6 @@ func TestAMapWithNoRegionsSendsNoRegionList(t *testing.T) {
 	}
 }
 
-// [docs/specs/actions.md] SCENARIO: 45
 func TestTheRegionOfAnAddedRoomIsReadAsOneOfThreeAnswersAndNeverCostsTheRest(t *testing.T) {
 	t.Parallel()
 	none := rules.AddedRoomRegion{}
@@ -121,7 +120,6 @@ func TestTheRegionOfAnAddedRoomIsReadAsOneOfThreeAnswersAndNeverCostsTheRest(t *
 	}
 }
 
-// [docs/specs/actions.md] SCENARIO: 47
 func TestAJoinThatIsNoTextNeverCostsTheRest(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct{ value, want string }{

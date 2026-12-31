@@ -14,7 +14,6 @@ func asked() []world.Objective {
 	return []world.Objective{{Key: "free_cassie"}, {Key: "find_car"}}
 }
 
-// [docs/specs/objectives.md] SCENARIO: 14
 func TestReadGivesTheObjectivesThatTheAnswerMarksDone(t *testing.T) {
 	t.Parallel()
 	ran := []story.CompletedObjective{{Key: "free_cassie", Quote: "Cassie ran out."}}
@@ -47,7 +46,6 @@ func TestReadGivesTheObjectivesThatTheAnswerMarksDone(t *testing.T) {
 	}
 }
 
-// [docs/specs/objectives.md] SCENARIO: 14
 func TestReadRefusesAWholeAnswerThatItCannotRead(t *testing.T) {
 	t.Parallel()
 	const good = `{"key": "free_cassie", "done": true}`

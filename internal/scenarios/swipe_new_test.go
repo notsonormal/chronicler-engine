@@ -224,36 +224,38 @@ func twoScenariosSeed() harness.Option {
 // [docs/specs/swipe_new.md] SCENARIO: 9
 func TestRetryOfOpeningNarrationStartsFromSwitchedScenario(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t, twoScenariosSeed())
-	opening := a.Rows()[0]
-	switchSwipe(t, a, opening.ID, 1)
-	a.Model.Queue("narration", mock.Reply{Text: "Retried scenario two."})
-	retryLast(t, a)
+	t.Run("switched scenario", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t, twoScenariosSeed())
+		opening := a.Rows()[0]
+		switchSwipe(t, a, opening.ID, 1)
+		a.Model.Queue("narration", mock.Reply{Text: "Retried scenario two."})
+		retryLast(t, a)
 
-	reqs := a.RequestTexts("narration")
-	if len(reqs) != 1 || !strings.Contains(reqs[0], "Room room2") || !strings.Contains(reqs[0], "Bob") {
-		t.Fatalf("opening retry prompt = %s", reqs[0])
-	}
-}
+		reqs := a.RequestTexts("narration")
+		if len(reqs) != 1 || !strings.Contains(reqs[0], "Room room2") || !strings.Contains(reqs[0], "Bob") {
+			t.Fatalf("opening retry prompt = %s", reqs[0])
+		}
+	})
 
-// [docs/specs/swipe_new.md] SCENARIO: 9
-func TestTheQuantifierOfAnOpeningRetryReadsTheScenarioThatTheRetryStartsFrom(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t, twoScenariosSeed())
-	a.Model.Queue("quantifier", mock.Reply{Err: errors.New("down")}, mock.Reply{Err: errors.New("down")})
-	retryLast(t, a)
+	t.Run("quantifier reads active scenario", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t, twoScenariosSeed())
+		a.Model.Queue("quantifier", mock.Reply{Err: errors.New("down")}, mock.Reply{Err: errors.New("down")})
+		retryLast(t, a)
 
-	reqs := a.RequestTexts("quantifier")
-	if len(reqs) == 0 {
-		t.Fatal("the Retry made no Quantifier call")
-	}
-	_, current, _ := strings.Cut(reqs[0], "<CurrentRoom>")
-	if !strings.Contains(current, "room_1") || !strings.Contains(current, "Ann") || strings.Contains(current, "Bob") {
-		t.Fatalf("the Quantifier of a Retry of the first Scenario reads:\n%s", current)
-	}
-	if present := a.Last().State.CharactersPresent; !slices.Equal(present, []ident.CharacterID{"ann"}) {
-		t.Fatalf("after a failed Quantifier the Characters present are %v, want ann", present)
-	}
+		reqs := a.RequestTexts("quantifier")
+		if len(reqs) == 0 {
+			t.Fatal("the Retry made no Quantifier call")
+		}
+		_, current, _ := strings.Cut(reqs[0], "<CurrentRoom>")
+		if !strings.Contains(current, "room_1") || !strings.Contains(current, "Ann") || strings.Contains(current, "Bob") {
+			t.Fatalf("the Quantifier of a Retry of the first Scenario reads:\n%s", current)
+		}
+		if present := a.Last().State.CharactersPresent; !slices.Equal(present, []ident.CharacterID{"ann"}) {
+			t.Fatalf("after a failed Quantifier the Characters present are %v, want ann", present)
+		}
+	})
 }
 
 // [docs/specs/swipe_new.md] SCENARIO: 33

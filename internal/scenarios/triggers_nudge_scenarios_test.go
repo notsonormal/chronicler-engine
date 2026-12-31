@@ -1,12 +1,17 @@
 package scenarios_test
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
@@ -156,4 +161,244 @@ func TestNudgeShowsOnItsTurnsInRetryAndStaysOutOfOptionsAndImpersonate(t *testin
 	if !strings.Contains(fourth, every3NudgeText) || strings.Contains(fourth, oneShotNudgeText) {
 		t.Fatalf("Narration 4 prompt held the wrong nudges:\n%s", fourth)
 	}
+}
+
+type nudgeDebugState struct {
+	LoadedEntries struct {
+		Lore map[string]int64 `json:"lore"`
+	} `json:"loaded_entries"`
+	HeldByRepeatingTriggers []struct {
+		Lore string `json:"lore"`
+	} `json:"held_by_repeating_triggers"`
+}
+
+func readNudgeDebugState(t *testing.T, a *harness.App) nudgeDebugState {
+	t.Helper()
+	rec := a.Get("/debug/state")
+	if rec.Code != 200 {
+		t.Fatalf("GET /debug/state = %d: %s", rec.Code, rec.Body)
+	}
+	var st nudgeDebugState
+	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
+		t.Fatalf("decode debug state: %v", err)
+	}
+	return st
+}
+
+// [docs/specs/triggers.md] SCENARIO: 12
+func TestNudgeMatchesStartRoomAndWithoutEveryShowsOnce(t *testing.T) {
+	t.Parallel()
+	t.Run("one-shot nudge respects start room and shows once", func(t *testing.T) {
+		t.Parallel()
+		tea := world.Trigger{Key: "tea", RoomID: "hall", Repeat: true, Nudge: "Offer tea."}
+		a := appWithTriggerWorld(t, []world.Trigger{tea}, true)
+		a.Model.Queue("narration",
+			mock.Reply{Text: "Step into hall."},
+			mock.Reply{Text: "In the hall."},
+			mock.Reply{Text: "Step out."},
+			mock.Reply{Text: "Back in hall."},
+		).Queue("quantifier",
+			harness.QuantifierResult("hall", ""),
+			harness.QuantifierResult("hall", ""),
+			harness.QuantifierResult("gate", ""),
+			harness.QuantifierResult("hall", ""),
+		)
+
+		a.Run("walk to hall")
+		a.Run("wait")
+		a.Run("leave")
+		a.Run("return")
+
+		narrs := reqsOfKind(a, "narration")
+		if len(narrs) != 4 {
+			t.Fatalf("narration calls = %d, want 4", len(narrs))
+		}
+		if strings.Contains(reqUserPrompt(narrs[0]), "<Nudge>") {
+			t.Fatalf("turn 1 prompt held <Nudge> before entering hall:\n%s", reqUserPrompt(narrs[0]))
+		}
+		if !strings.Contains(reqUserPrompt(narrs[1]), "Offer tea.") {
+			t.Fatalf("turn 2 prompt lacked <Nudge>:\n%s", reqUserPrompt(narrs[1]))
+		}
+		if len(eventHeadersOf(a.Rows())) != 0 {
+			t.Fatalf("nudge wrote an event Narration: %+v", eventHeadersOf(a.Rows()))
+		}
+		for _, idx := range []int{2, 3} {
+			if strings.Contains(reqUserPrompt(narrs[idx]), "<Nudge>") {
+				t.Fatalf("turn %d prompt re-showed one-shot nudge:\n%s", idx+1, reqUserPrompt(narrs[idx]))
+			}
+		}
+	})
+
+	t.Run("nudge with every stays due even when fired key is stored", func(t *testing.T) {
+		t.Parallel()
+		every := 2
+		again := world.Trigger{Key: "again", Repeat: true, Every: &every, Nudge: "Again."}
+		a := appWithTriggerWorld(t, []world.Trigger{again}, true)
+		if err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
+			rows, err := tx.Story()
+			if err != nil {
+				return err
+			}
+			last := rows[len(rows)-1]
+			st := last.Swipes[last.ActiveSwipeIndex].State
+			st.FiredTriggers = append(st.FiredTriggers, "again")
+			return tx.SaveSwipeState(last.ID, st)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		a.Model.Queue("narration", mock.Reply{Text: "Look."}).Queue("quantifier", harness.QuantifierResult("", ""))
+
+		a.Run("look")
+		if !strings.Contains(reqUserPrompt(reqsOfKind(a, "narration")[0]), "Again.") {
+			t.Fatalf("nudge with every did not show:\n%s", reqUserPrompt(reqsOfKind(a, "narration")[0]))
+		}
+	})
+}
+
+// [docs/specs/triggers.md] SCENARIO: 13
+func TestRepeatingNudgeCountsObjectiveOrGameNarrations(t *testing.T) {
+	t.Parallel()
+	t.Run("game level counts game narrations and ignores events", func(t *testing.T) {
+		t.Parallel()
+		every := 3
+		clock := world.Trigger{Key: "clock", Repeat: true, Every: &every, Nudge: "Clock chimes."}
+		bell := world.Trigger{Key: "bell", RoomID: "gate", Narration: &world.TriggerNarration{Name: "Bell", Direction: "Bell rings."}}
+		a := appWithTriggerWorld(t, []world.Trigger{clock, bell}, true)
+		for range 8 {
+			a.Model.Queue("narration", mock.Reply{Text: "Tick."}).Queue("quantifier", harness.QuantifierResult("", ""))
+		}
+		for range 7 {
+			a.Run("wait")
+		}
+
+		var actionCalls []ports.ModelRequest
+		for _, req := range reqsOfKind(a, "narration") {
+			if !strings.Contains(reqUserPrompt(req), "Bell rings.") {
+				actionCalls = append(actionCalls, req)
+			}
+		}
+		if len(actionCalls) != 7 {
+			t.Fatalf("action narrations = %d, want 7", len(actionCalls))
+		}
+		for i, req := range actionCalls {
+			has := strings.Contains(reqUserPrompt(req), "Clock chimes.")
+			want := i == 0 || i == 3 || i == 6
+			if has != want {
+				t.Errorf("narration %d nudge=%v, want %v", i+1, has, want)
+			}
+		}
+	})
+
+	t.Run("objective scoped respects after and pauses when condition fails", func(t *testing.T) {
+		t.Parallel()
+		every, after := 3, 2
+		tired := world.Trigger{Key: "tired", RoomID: "hall", Objective: "first_night", After: &after, Repeat: true, Every: &every, Nudge: "Aria yawns."}
+		promote := world.Trigger{Key: "promote", Objective: "prologue"}
+		a := appWithTriggerWorld(t, []world.Trigger{promote, tired}, true, harness.WithSeed(func(s *ports.Shipped) {
+			s.Worlds[0].Scenarios[0].StartingRoomID = "hall"
+			s.Worlds[0].Objectives = []world.Objective{
+				{Key: "prologue", Direction: "End prologue.", DoneBy: "promote"},
+				{Key: "first_night", Direction: "Night.", Needs: []ident.ObjectiveKey{"prologue"}},
+			}
+		}))
+		for n := 1; n <= 12; n++ {
+			room := "hall"
+			if n == 6 {
+				room = "gate"
+			}
+			a.Model.Queue("narration", mock.Reply{Text: fmt.Sprintf("Turn %d.", n)}).
+				Queue("quantifier", harness.QuantifierResult(room, ""))
+		}
+		for range 12 {
+			a.Run("act")
+		}
+
+		narrs := reqsOfKind(a, "narration")
+		if len(narrs) != 12 {
+			t.Fatalf("narrations = %d, want 12", len(narrs))
+		}
+		for i, req := range narrs {
+			has := strings.Contains(reqUserPrompt(req), "Aria yawns.")
+			want := i == 3 || i == 9
+			if has != want {
+				t.Errorf("narration %d nudge=%v, want %v", i+1, has, want)
+			}
+		}
+	})
+}
+
+// [docs/specs/triggers.md] SCENARIO: 14
+func TestRepeatingNudgeLoadsEntriesOnlyWhenDue(t *testing.T) {
+	t.Parallel()
+	every := 3
+	tired := world.Trigger{
+		Key: "tired", Repeat: true, Every: &every, Nudge: "Aria yawns.",
+		Loads: world.TriggerLoads{Lore: []ident.LoreKey{"fatigue"}},
+	}
+	a := appWithTriggerWorld(t, []world.Trigger{tired}, true, harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds[0].Lorebook.Entries = append(s.Worlds[0].Lorebook.Entries, world.LoreEntry{
+			Key: "fatigue", Name: "Fatigue", Text: "Heavy eyes.", Mode: world.LoadKeyed,
+		})
+	}))
+	a.Model.Queue("narration", mock.Reply{Text: "One."}, mock.Reply{Text: "Two."}).
+		Queue("quantifier", harness.QuantifierResult("", ""), harness.QuantifierResult("", ""))
+
+	a.Run("one")
+	st1 := readNudgeDebugState(t, a)
+	if _, ok := st1.LoadedEntries.Lore["fatigue"]; !ok || len(st1.HeldByRepeatingTriggers) != 1 || st1.HeldByRepeatingTriggers[0].Lore != "fatigue" {
+		t.Fatalf("after due turn: loaded=%+v held=%+v", st1.LoadedEntries, st1.HeldByRepeatingTriggers)
+	}
+
+	a.Run("two")
+	st2 := readNudgeDebugState(t, a)
+	if len(st2.HeldByRepeatingTriggers) != 0 {
+		t.Fatalf("after non-due turn: held=%+v, want empty", st2.HeldByRepeatingTriggers)
+	}
+}
+
+// [docs/specs/triggers.md] SCENARIO: 15
+func TestPlayerSpeakingCallsHoldNoDirectionAndNoNudge(t *testing.T) {
+	t.Parallel()
+	nudge := world.Trigger{Key: "nudge_1", Repeat: true, Nudge: "Notice the lantern."}
+	a := appWithTriggerWorld(t, []world.Trigger{nudge}, true)
+	a.Model.Queue("options", mock.Reply{Text: "<Option>Wait.</Option><Option>Look.</Option><Option>Ask.</Option>"}).
+		Queue("narration", mock.Reply{Text: "I check the door."}, mock.Reply{Text: "I glance at the door."})
+
+	a.Run("/options")
+	a.Run("/impersonate")
+	impID := a.Last().ID
+	if rec := a.Post("/rewrite", url.Values{"message": {fmt.Sprint(impID)}, "request": {"Shorter"}}); rec.Code != 200 {
+		t.Fatalf("POST /rewrite impersonate = %d %s", rec.Code, rec.Body)
+	}
+	a.Done()
+
+	checkNone := func(label string, req ports.ModelRequest) {
+		t.Helper()
+		txt := harness.RequestText(req)
+		if strings.Contains(txt, "<Objective>") || strings.Contains(txt, "<Nudge>") {
+			t.Fatalf("%s call held Objective or Nudge:\n%s", label, txt)
+		}
+	}
+	checkNone("options", reqsOfKind(a, "options")[0])
+	narrs := reqsOfKind(a, "narration")
+	checkNone("impersonate", narrs[0])
+	checkNone("rewrite impersonate", narrs[1])
+
+	b := appWithTriggerWorld(t, []world.Trigger{nudge}, true)
+	b.Model.Queue("narration",
+		mock.Reply{Text: "First reply."},
+		mock.Reply{Text: "I tap lightly."},
+	).Queue("quantifier", harness.QuantifierResult("", ""))
+	b.Run("I tap.")
+	narrID := b.Last().ID
+	if rec := b.Post("/history/delete", url.Values{"message": {fmt.Sprint(narrID)}}); rec.Code != 200 {
+		t.Fatalf("POST /history/delete = %d %s", rec.Code, rec.Body)
+	}
+	typedID := b.Last().ID
+	if rec := b.Post("/rewrite", url.Values{"message": {fmt.Sprint(typedID)}, "request": {"Draft this"}}); rec.Code != 200 {
+		t.Fatalf("POST /rewrite typed = %d %s", rec.Code, rec.Body)
+	}
+	b.Done()
+	bNarrs := reqsOfKind(b, "narration")
+	checkNone("typed input draft", bNarrs[len(bNarrs)-1])
 }

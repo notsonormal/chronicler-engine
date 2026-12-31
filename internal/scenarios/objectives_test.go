@@ -15,6 +15,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
@@ -561,6 +562,308 @@ func TestOptionsCallHoldsNoObjectiveOrLifecycleBlocks(t *testing.T) {
 	for _, forbidden := range []string{"<Objective>", "<ObjectiveStarted>", "<ObjectiveEnded>", objLeadIn, objArrive, objLeave, objArriveMaterial, objLeaveMaterial} {
 		if strings.Contains(all, forbidden) {
 			t.Fatalf("Options call held %q:\n%s", forbidden, all)
+		}
+	}
+}
+
+func assertRoleDegraded(t *testing.T, a *harness.App, want ...string) {
+	t.Helper()
+	var degraded []string
+	for _, r := range harness.BannerRoles(a.Screen("failure-banner")) {
+		if r.Degraded() {
+			degraded = append(degraded, r.Name)
+		}
+	}
+	if !slices.Equal(degraded, want) {
+		t.Fatalf("degraded roles = %v, want %v", degraded, want)
+	}
+}
+
+// [docs/specs/objectives.md] SCENARIO: 12
+func TestFailedQuantifierKeepsObjectiveCheckAnswer(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, objectiveSeed(unlockDoor(), nil))
+	a.Model.Queue("narration", mock.Reply{Text: "The key turns."}).
+		Queue("quantifier", mock.Reply{Text: "no reading"}, mock.Reply{Text: "no reading"}).
+		Queue("objective_check", mock.Reply{Text: `[{"key": "unlock_door", "done": true, "quote": "The key turns."}]`})
+
+	a.Run("turn the key")
+
+	st := readObjDebug(t, a)
+	assertObjectives(t, st, "unlock_door done")
+	if st.Objectives[0].Quote != "The key turns." {
+		t.Fatalf("quote = %q", st.Objectives[0].Quote)
+	}
+	assertRoleDegraded(t, a, "Quantifier")
+	if status := a.Status(); !strings.Contains(status, `data-status="idle"`) {
+		t.Fatalf("status = %s, want idle without failure line", status)
+	}
+}
+
+// [docs/specs/objectives.md] SCENARIO: 13
+func TestFailedObjectiveCheckRetriesOnceAndNeverFailsJob(t *testing.T) {
+	t.Parallel()
+	bad := map[string]mock.Reply{
+		"unusable answer":    {Text: "The door is open, I think."},
+		"cut answer":         {Text: `[{"key": "unlock_door", "done": true}]`, Cut: true},
+		"failed HTTP call":   {Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 500}},
+		"item without a key": {Text: `[{"done": true}]`},
+	}
+	for name, reply := range bad {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)), objectiveSeed(unlockDoor(), nil))
+			a.Model.Queue("narration", mock.Reply{Text: "The door swings open."}).
+				Queue("quantifier", harness.QuantifierResult("room2", "")).
+				Queue("objective_check", reply, reply)
+
+			a.Run("look")
+
+			if got := len(reqsOfKind(a, "objective_check")); got != 2 {
+				t.Fatalf("objective_check calls = %d, want 2", got)
+			}
+			assertObjectives(t, readObjDebug(t, a), "unlock_door current 1")
+			if got := readDebugState(t, a).CurrentRoomID; got != "room2" {
+				t.Fatalf("room = %q, want room2", got)
+			}
+			assertRoleDegraded(t, a, "Objective check")
+			if status := a.Status(); !strings.Contains(status, `data-status="idle"`) {
+				t.Fatalf("status = %s, want idle without failure line", status)
+			}
+		})
+	}
+
+	t.Run("second try succeeds", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t, objectiveSeed(unlockDoor(), nil))
+		a.Model.Queue("narration", mock.Reply{Text: "The door swings open."}).
+			Queue("quantifier", objReport()).
+			Queue("objective_check", mock.Reply{Text: "not json"}, mock.Reply{Text: `[{"key": "unlock_door", "done": true, "quote": "The door swings open."}]`})
+
+		a.Run("look")
+
+		assertObjectives(t, readObjDebug(t, a), "unlock_door done")
+		assertRoleDegraded(t, a)
+	})
+}
+
+// [docs/specs/objectives.md] SCENARIO: 14
+func TestOnlyDoneTrueForAskedObjectiveMarksItDone(t *testing.T) {
+	t.Parallel()
+	twoObjectives := func() []world.Objective {
+		return []world.Objective{
+			{Key: "free_cassie", Direction: "Free Cassie.", DoneWhen: "Cassie is free."},
+			{Key: "find_car", Direction: "Find the car.", DoneWhen: "The car is found."},
+		}
+	}
+	cases := map[string]struct {
+		replies []mock.Reply
+		want    []string
+		quotes  [2]string
+	}{
+		"string true, number 1, and unasked key": {
+			replies: []mock.Reply{{Text: `[{"key": "free_cassie", "done": "true"}, {"key": "find_car", "done": 1}, {"key": "unasked", "done": true}]`}},
+			want:    []string{"free_cassie current 1", "find_car current 1"},
+		},
+		"duplicate done keeps first quote": {
+			replies: []mock.Reply{{Text: `[{"key": "free_cassie", "done": true, "quote": "First quote."}, {"key": "free_cassie", "done": true, "quote": "Second quote."}]`}},
+			want:    []string{"free_cassie done", "find_car current 1"},
+			quotes:  [2]string{"First quote.", ""},
+		},
+		"blank quote and non-text quote": {
+			replies: []mock.Reply{{Text: `[{"key": "free_cassie", "done": true, "quote": "   "}, {"key": "find_car", "done": true, "quote": 7}]`}},
+			want:    []string{"free_cassie done", "find_car done"},
+		},
+		"item without key refuses whole answer": {
+			replies: []mock.Reply{{Text: `[{"key": "free_cassie", "done": true}, {"done": true}]`}, {Text: `[{"key": "free_cassie", "done": true}, {"done": true}]`}},
+			want:    []string{"free_cassie current 1", "find_car current 1"},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := harness.New(t, objectiveSeed(twoObjectives(), nil))
+			a.Model.Queue("narration", mock.Reply{Text: "You look around."}).
+				Queue("quantifier", objReport()).
+				Queue("objective_check", tc.replies...)
+
+			a.Run("look")
+
+			st := readObjDebug(t, a)
+			assertObjectives(t, st, tc.want...)
+			for i, wantQuote := range tc.quotes {
+				if st.Objectives[i].Quote != wantQuote {
+					t.Fatalf("%s quote = %q, want %q", st.Objectives[i].Key, st.Objectives[i].Quote, wantQuote)
+				}
+			}
+		})
+	}
+}
+
+// [docs/specs/objectives.md] SCENARIO: 15
+func TestDoneObjectiveSkipsNeededAndPromotesNext(t *testing.T) {
+	t.Parallel()
+	t.Run("skips needed objectives and promotes next", func(t *testing.T) {
+		t.Parallel()
+		objs := []world.Objective{
+			{Key: "a", Direction: "A.", DoneWhen: "A done."},
+			{Key: "b", Direction: "B.", DoneWhen: "B done.", Needs: []ident.ObjectiveKey{"a"}},
+			{Key: "c", Direction: "C.", DoneWhen: "C done.", Needs: []ident.ObjectiveKey{"b"}},
+			{Key: "d", Direction: "D.", DoneWhen: "D done.", Needs: []ident.ObjectiveKey{"c"}},
+		}
+		a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
+			s.Worlds[0].Objectives = objs
+			s.Worlds[0].Scenarios[0].Objectives = []ident.ObjectiveKey{"a", "b"}
+		}))
+		a.Model.Queue("narration", mock.Reply{Text: "You leap to C."}).
+			Queue("quantifier", objReport()).
+			Queue("objective_check", mock.Reply{Text: `[{"key": "c", "done": true}]`})
+
+		a.Run("leap")
+		assertObjectives(t, readObjDebug(t, a), "a skipped", "b skipped", "c done", "d current 0")
+	})
+
+	t.Run("marks both need and dependent done in one step", func(t *testing.T) {
+		t.Parallel()
+		objs := []world.Objective{
+			{Key: "a", Direction: "A.", DoneWhen: "A done."},
+			{Key: "b", Direction: "B.", DoneWhen: "B done.", Needs: []ident.ObjectiveKey{"a"}},
+		}
+		a := harness.New(t, objectiveSeed(objs, nil))
+		a.Model.Queue("narration", mock.Reply{Text: "Both happen."}).
+			Queue("quantifier", objReport()).
+			Queue("objective_check", mock.Reply{Text: `[{"key": "a", "done": true}, {"key": "b", "done": true}]`})
+
+		a.Run("both")
+		assertObjectives(t, readObjDebug(t, a), "a done", "b done")
+	})
+}
+
+// [docs/specs/objectives.md] SCENARIO: 16
+func TestDoneByTriggerWithoutEventEndsObjectiveOnMatchingNarration(t *testing.T) {
+	t.Parallel()
+	t.Run("ends on matching narration", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t, objectiveSeed([]world.Objective{
+			{Key: "b", Direction: objArrive, DoneBy: "t_b"},
+			{Key: "c", Direction: objLeave, Needs: []ident.ObjectiveKey{"b"}},
+		}, []world.Trigger{{Key: "t_b", Objective: "b"}}))
+		a.Model.Queue("narration", mock.Reply{Text: "Done."}).Queue("quantifier", objReport())
+
+		a.Run("act")
+		assertObjectives(t, readObjDebug(t, a), "b done", "c current 0")
+	})
+
+	t.Run("already matching trigger of new objective waits for next narration", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t, harness.WithSeed(harness.TwoRoomsSeed(false)), objectiveSeed([]world.Objective{
+			{Key: "a", Direction: objArrive, DoneBy: "t_a"},
+			{Key: "b", Direction: objLeave, DoneBy: "t_b", Needs: []ident.ObjectiveKey{"a"}},
+		}, []world.Trigger{
+			{Key: "t_a", Objective: "a"},
+			{Key: "t_b", Objective: "b", RoomID: "room_1"},
+		}))
+		a.Model.Queue("narration", mock.Reply{Text: "One."}, mock.Reply{Text: "Two."}).
+			Queue("quantifier", objReport(), objReport())
+
+		a.Run("one")
+		assertObjectives(t, readObjDebug(t, a), "a done", "b current 0")
+
+		a.Run("two")
+		assertObjectives(t, readObjDebug(t, a), "a done", "b done")
+	})
+}
+
+// [docs/specs/objectives.md] SCENARIO: 17
+func TestObjectiveMaterialShowsInsideObjectiveStartedAndNotLoadedLore(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds[0].Characters = append(s.Worlds[0].Characters, world.Character{
+			ID: "sera", WorldKey: s.Worlds[0].Key, CardSheet: world.CardSheet{Name: "Sera", Description: "Bridge watcher."},
+		})
+		s.Worlds[0].Lorebook = world.Lorebook{
+			CharacterModes: []world.CharacterLoadRule{{CharacterID: "sera", Mode: world.LoadKeyed, Keys: []string{"Sera"}}},
+			Entries: []world.LoreEntry{
+				{Key: "vault", Name: "Vault", Text: "Vault text.", Mode: world.LoadKeyed, Keys: []string{"vault"}},
+				{Key: "bridge_bar", Name: "Bridge Bar", Text: "Bridge Bar material.", Mode: world.LoadKeyed, Keys: []string{"bridge"}},
+			},
+		}
+		s.Worlds[0].Objectives = []world.Objective{
+			{Key: "chase", Direction: "Chase.", DoneBy: "t_chase"},
+			{
+				Key: "bridge", Direction: "Sera waits where the vault hums under the bridge.",
+				DoneBy: "t_bridge", Needs: []ident.ObjectiveKey{"chase"}, Material: []ident.LoreKey{"bridge_bar"},
+			},
+		}
+		s.Worlds[0].Triggers = []world.Trigger{
+			{Key: "t_chase", Objective: "chase"},
+			{Key: "t_bridge", Objective: "bridge"},
+		}
+	}))
+	a.Model.Queue("narration",
+		mock.Reply{Text: "Chase ended."},
+		mock.Reply{Text: "At the bridge."},
+		mock.Reply{Text: "Past the bridge."},
+	).Queue("quantifier", objReport(), objReport(), objReport())
+
+	a.Run("start")
+	a.Run("look")
+
+	second := reqUserPrompt(reqsOfKind(a, "narration")[1])
+	_, bridgeStart, ok := strings.Cut(second, "<ObjectiveStarted>\nObjective: bridge\n")
+	if !ok {
+		t.Fatalf("missing <ObjectiveStarted> for bridge:\n%s", second)
+	}
+	bridgeBlock, _, ok := strings.Cut(bridgeStart, "</ObjectiveStarted>")
+	if !ok || !strings.Contains(bridgeBlock, "Bridge Bar material.") {
+		t.Fatalf("bridge block missing material:\n%s", bridgeStart)
+	}
+	loadedLore, _, _ := strings.Cut(second, "</LoadedLore>")
+	if strings.Contains(loadedLore, "Bridge Bar material.") {
+		t.Fatalf("material leaked into LoadedLore:\n%s", loadedLore)
+	}
+	if !strings.Contains(loadedLore, "Sera") || !strings.Contains(loadedLore, "Vault text.") {
+		t.Fatalf("direction-named character or lore missing:\n%s", loadedLore)
+	}
+
+	a.Run("after")
+	third := reqUserPrompt(reqsOfKind(a, "narration")[2])
+	assertBetween(t, third, "Bridge Bar material.", "<ObjectiveStarted>\nObjective: bridge\n", "<ObjectiveEnded>\nObjective: bridge\n")
+}
+
+// [docs/specs/objectives.md] SCENARIO: 18
+func TestHistoryCutReshowsMaterialOfCurrentObjectiveAlone(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t,
+		harness.WithConnection(func(c *settings.Connection) {
+			c.MaxContextTokens = 4096
+			c.MaxHistoryTokens = 450
+		}),
+		harness.WithSeed(func(s *ports.Shipped) {
+			s.Worlds[0].Lorebook.Entries = append(s.Worlds[0].Lorebook.Entries, world.LoreEntry{
+				Key: "mat_lore", Name: "Silver Key", Text: "The silver key unlocks the vault.", Mode: world.LoadKeyed,
+			})
+			s.Worlds[0].Objectives = []world.Objective{
+				{Key: "first", Direction: "First.", DoneBy: "t_first"},
+				{Key: "active_mat", Direction: "Hold the key.", Needs: []ident.ObjectiveKey{"first"}, Material: []ident.LoreKey{"mat_lore"}},
+				{Key: "active_plain", Direction: "Watch the door.", Needs: []ident.ObjectiveKey{"first"}},
+			}
+			s.Worlds[0].Triggers = []world.Trigger{{Key: "t_first", Objective: "first"}}
+		}),
+	)
+	a.Model.Queue("narration", mock.Reply{Text: "First turn."}, mock.Reply{Text: "Second turn."}).
+		Queue("quantifier", objReport(), objReport()).
+		Queue("memory", sceneReply("Earlier events."))
+
+	a.Run("step one")
+	padStory(a, len(a.Rows()), 25)
+	a.Run("step two")
+
+	prompt := reqUserPrompt(reqsOfKind(a, "narration")[1])
+	assertBetween(t, prompt, "The silver key unlocks the vault.", "<ObjectiveStarted>\nObjective: active_mat\nStill active from earlier in the story", "</ObjectiveStarted>")
+	for _, unexpected := range []string{"Objective: active_plain", "Objective: first"} {
+		if strings.Contains(prompt, unexpected) {
+			t.Fatalf("prompt unexpectedly carried %s:\n%s", unexpected, prompt)
 		}
 	}
 }

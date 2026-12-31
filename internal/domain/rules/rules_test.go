@@ -205,7 +205,6 @@ func TestAnEventNarrationAppliesItsMovementAndItsCharacters(t *testing.T) {
 	}
 }
 
-// [docs/specs/actions.md] SCENARIO: 45
 func TestAnAddedRoomTakesTheRegionThatTheReadingNames(t *testing.T) {
 	t.Parallel()
 	w := testWorld()
@@ -233,7 +232,6 @@ func TestAnAddedRoomTakesTheRegionThatTheReadingNames(t *testing.T) {
 	}
 }
 
-// [docs/specs/actions.md] SCENARIO: 47
 func TestAnAddedRoomJoinsTheRoomThatTheReadingNames(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -263,7 +261,6 @@ func TestAnAddedRoomJoinsTheRoomThatTheReadingNames(t *testing.T) {
 	}
 }
 
-// [docs/specs/actions.md] SCENARIO: 48
 func TestARideWithNoRegionInTheAnswerIsOutsideEveryRegion(t *testing.T) {
 	t.Parallel()
 	state := apply(t, startState(), rules.QuantifierResult{Destination: "on the road"})
@@ -272,7 +269,6 @@ func TestARideWithNoRegionInTheAnswerIsOutsideEveryRegion(t *testing.T) {
 	}
 }
 
-// [docs/specs/actions.md] SCENARIO: 48
 func TestAPlaceOfTheMapNamedLikeTheRoadIsThatPlace(t *testing.T) {
 	t.Parallel()
 	w := testWorld()
@@ -286,7 +282,6 @@ func TestAPlaceOfTheMapNamedLikeTheRoadIsThatPlace(t *testing.T) {
 	}
 }
 
-// [docs/specs/actions.md] SCENARIO: 45
 func TestARegionBesideAKnownRoomChangesNothing(t *testing.T) {
 	t.Parallel()
 	w := testWorld()

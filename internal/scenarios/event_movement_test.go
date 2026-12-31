@@ -63,197 +63,83 @@ func TestEventNarrationThatChangesRoomShowsRoomAndEvent(t *testing.T) {
 // [docs/specs/swipe_new.md] SCENARIO: 32
 func TestEventRetryThatMovesPlayerHoldsUntilSwipeBack(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t,
-		harness.WithSeed(harness.TwoRoomsSeed(false)),
-		harness.WithSeed(triggerSeed(world.Trigger{
-			Key: "ambush", RoomID: "room2", Narration: &world.TriggerNarration{Name: "Ambush", Direction: "A guard."},
-		})),
-	)
-	a.Model.Queue("narration",
-		mock.Reply{Text: "You enter."}, mock.Reply{Text: "A guard steps out."}, mock.Reply{Text: "The guard drags you back."},
-	).Queue("quantifier",
-		harness.QuantifierResult("room2", ""), harness.QuantifierResult("", ""), harness.QuantifierResult("room_1", ""),
-	)
-	a.Run("enter room2")
-	ev := a.Last()
-	retryLast(t, a)
-
-	stands := func(want ident.RoomID) {
-		t.Helper()
-		if got := readDebugState(t, a).CurrentRoomID; got != string(want) {
-			t.Fatalf("player stands in %q, want %q", got, want)
-		}
-	}
-	stands("room_1")
-	switchSwipe(t, a, ev.ID, 0)
-	stands("room2")
-	switchSwipe(t, a, ev.ID, 1)
-	stands("room_1")
-}
-
-// [docs/specs/swipe_new.md] SCENARIO: 32
-func TestEventNarrationWithoutMovementLeavesPlayerWhereTheEventBegan(t *testing.T) {
-	t.Parallel()
-	a := eventAfterAction(t)
-	ev := a.Last()
-	nowhere := harness.QuantifierResult("", "")
-	stands := func(after string, want ident.RoomID) {
-		t.Helper()
-		if got := readDebugState(t, a).CurrentRoomID; got != string(want) {
-			t.Errorf("after %s the player stands in %q, want %q", after, got, want)
-		}
-	}
-	headers := func() logEntry {
-		log := storyLogEntries(a)
-		return log[len(log)-1]
-	}
-
-	a.Model.Queue("narration", mock.Reply{Text: "The bell is silent."}).Queue("quantifier", nowhere)
-	retryLast(t, a)
-	stands("a Retry", "room_1")
-	if got := headers(); got.Location != "" || got.Event != "Omen" {
-		t.Errorf("headers of the Retry = room %q, event %q; want no room and Omen", got.Location, got.Event)
-	}
-
-	a.Model.Queue("narration", mock.Reply{Text: "The bell calls again."}).
-		Queue("quantifier", harness.QuantifierResult("room2", ""))
-	retryLast(t, a)
-	stands("a Retry that moves", "room2")
-	if got := headers(); got.Location != "Room room2" || got.Event != "Omen" {
-		t.Errorf("headers of the Retry that moves = room %q, event %q", got.Location, got.Event)
-	}
-
-	switchSwipe(t, a, ev.ID, 0)
-	stands("switching back", "room2")
-
-	a.Model.Queue("narration", mock.Reply{Text: "A muffled bell."}).Queue("quantifier", nowhere)
-	postExpectEmpty200(t, a, "/rewrite", url.Values{"message": {fmt.Sprint(ev.ID)}, "request": {"Quieter"}})
-	a.Done()
-	postUseDraftOK(t, a, ev.ID, firstReqDraftID(t, a, ev.ID, 0))
-	stands("a used Draft", "room_1")
-
-	switchSwipe(t, a, ev.ID, 0)
-	stands("switching back from the Draft", "room2")
-
-	postExpectEmpty200(t, a, "/history/delete", msgForm(ev.ID))
-	a.Done()
-	stands("deleting the event Narration", "room_1")
-}
-
-// [docs/specs/swipe_new.md] SCENARIO: 13
-func TestRetryOfEventNarrationKeepsRoomChosenByHand(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t,
-		harness.WithSeed(harness.TwoRoomsSeed(false)),
-		harness.WithSeed(triggerSeed(world.Trigger{
-			Key: "omen", Narration: &world.TriggerNarration{Name: "Omen", Direction: "A bell tolls."},
-		})),
-	)
-	choose := func(msg ident.MessageID, room string) {
-		t.Helper()
-		postExpectEmpty200(t, a, fmt.Sprintf("/message/%d/room", msg), url.Values{"room_id": {room}})
-	}
-	retryStandsIn := func(want ident.RoomID) {
-		t.Helper()
-		a.Model.Queue("narration", mock.Reply{Text: "The bell again."}).Queue("quantifier", harness.QuantifierResult("", ""))
-		retryLast(t, a)
-		if got := readDebugState(t, a).CurrentRoomID; got != string(want) {
-			t.Errorf("after the Retry the player stands in %q, want %q", got, want)
-		}
-	}
-	choose(a.Last().ID, "room2")
-	a.Model.Queue("narration", mock.Reply{Text: "You wait."}, mock.Reply{Text: "The bell draws you back."}).
-		Queue("quantifier", harness.QuantifierResult("", ""), harness.QuantifierResult("room_1", ""))
-	a.Run("wait")
-
-	retryStandsIn("room2")
-
-	choose(a.Last().ID, "room_1")
-	retryStandsIn("room_1")
-}
-
-// [docs/specs/actions.md] SCENARIO: 8
-func TestAddedRoomRegionFiresTriggerOfThatRegion(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t,
-		harness.WithSeed(twoRegionsSeed),
-		harness.WithSeed(triggerSeed(world.Trigger{
-			Key: "valley_bell", RegionID: "valley",
-			Narration: &world.TriggerNarration{Name: "Bell", Direction: "A bell tolls in the valley."},
-		})),
-	)
-	a.Model.Queue("narration", mock.Reply{Text: "You walk."}, mock.Reply{Text: "A bell tolls."}).
-		Queue("quantifier",
-			moveWithRegion("Guard Shack", `,"new_room_region":"valley"`),
-			moveWithRegion("Bell Tower", `,"new_room_region":"mall"`),
+	t.Run("moves until swipe back", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t,
+			harness.WithSeed(harness.TwoRoomsSeed(false)),
+			harness.WithSeed(triggerSeed(world.Trigger{
+				Key: "ambush", RoomID: "room2", Narration: &world.TriggerNarration{Name: "Ambush", Direction: "A guard."},
+			})),
 		)
+		a.Model.Queue("narration",
+			mock.Reply{Text: "You enter."}, mock.Reply{Text: "A guard steps out."}, mock.Reply{Text: "The guard drags you back."},
+		).Queue("quantifier",
+			harness.QuantifierResult("room2", ""), harness.QuantifierResult("", ""), harness.QuantifierResult("room_1", ""),
+		)
+		a.Run("enter room2")
+		ev := a.Last()
+		retryLast(t, a)
 
-	a.Run("go to the guard shack")
-
-	last := a.Last()
-	if last.Kind != story.MessageEventNarration {
-		t.Fatalf("the last Message is %s, want the event Narration", last.Kind)
-	}
-	if got := last.State.AddedRooms["added_guard_shack"].RegionID; got != "valley" {
-		t.Errorf("Region of the first added Room = %q, want valley", got)
-	}
-	if got := last.State.AddedRooms["added_bell_tower"].RegionID; got != "mall" {
-		t.Errorf("Region of the Room that the event added = %q, want mall", got)
-	}
-	var narrationCalls int
-	for _, req := range a.Model.Requests() {
-		if mock.KindOf(req) == "narration" {
-			narrationCalls++
+		stands := func(want ident.RoomID) {
+			t.Helper()
+			if got := readDebugState(t, a).CurrentRoomID; got != string(want) {
+				t.Fatalf("player stands in %q, want %q", got, want)
+			}
 		}
-	}
-	if narrationCalls != 2 {
-		t.Fatalf("narration model calls = %d, want 2 (Action + Event)", narrationCalls)
-	}
-	log := storyLogEntries(a)
-	if action, event := log[len(log)-2], log[len(log)-1]; action.Location != "Guard Shack" || event.Location != "Bell Tower" || event.Event != "Bell" {
-		t.Fatalf("story-log headers = (%q, %q) / (%q, %q)", action.Location, action.Event, event.Location, event.Event)
-	}
-	if dbg := readDebugState(t, a); dbg.CurrentRoomID != "added_bell_tower" {
-		t.Fatalf("debug state CurrentRoomID = %q, want added_bell_tower", dbg.CurrentRoomID)
-	}
-	if m := rmMap(t, a); m.Title != "Mall" {
-		t.Fatalf("Room map Title = %q, want Mall (Region of added_bell_tower)", m.Title)
-	}
-}
+		stands("room_1")
+		switchSwipe(t, a, ev.ID, 0)
+		stands("room2")
+		switchSwipe(t, a, ev.ID, 1)
+		stands("room_1")
+	})
 
-// [docs/specs/actions.md] SCENARIO: 45
-func TestUnknownRegionIsWarnedOnce(t *testing.T) {
-	t.Parallel()
-	var log bytes.Buffer
-	a := harness.New(t,
-		harness.WithSeed(twoRegionsSeed),
-		harness.WithLog(slog.New(slog.NewTextHandler(&log, nil))),
-	)
-	long := "Valley" + strings.Repeat("y", 200)
-	a.Model.Queue("narration", mock.Reply{Text: "You walk."}).
-		Queue("quantifier", moveWithRegion("Guard Shack", `,"new_room_region":"`+long+`"`))
+	t.Run("no movement leaves player where event began", func(t *testing.T) {
+		t.Parallel()
+		a := eventAfterAction(t)
+		ev := a.Last()
+		nowhere := harness.QuantifierResult("", "")
+		stands := func(after string, want ident.RoomID) {
+			t.Helper()
+			if got := readDebugState(t, a).CurrentRoomID; got != string(want) {
+				t.Errorf("after %s the player stands in %q, want %q", after, got, want)
+			}
+		}
+		headers := func() logEntry {
+			log := storyLogEntries(a)
+			return log[len(log)-1]
+		}
 
-	a.Run("go to the guard shack")
+		a.Model.Queue("narration", mock.Reply{Text: "The bell is silent."}).Queue("quantifier", nowhere)
+		retryLast(t, a)
+		stands("a Retry", "room_1")
+		if got := headers(); got.Location != "" || got.Event != "Omen" {
+			t.Errorf("headers of the Retry = room %q, event %q; want no room and Omen", got.Location, got.Event)
+		}
 
-	if got := strings.Count(log.String(), "a Region that the map lacks"); got != 1 {
-		t.Errorf("the unknown Region is warned %d times, want once:\n%s", got, &log)
-	}
-	if want := " game=1 region=" + long[:64] + "\n"; !strings.Contains(log.String(), want) {
-		t.Errorf("the warning does not name the Game and the start of the Region:\n%s", &log)
-	}
-	if got := a.Last().State.AddedRooms["added_guard_shack"].RegionID; got != "mall" {
-		t.Errorf("Region of the added Room = %q, want mall, the Region of the Room left", got)
-	}
-	if dbg := readDebugState(t, a); dbg.CurrentRoomID != "added_guard_shack" {
-		t.Fatalf("debug state CurrentRoomID = %q, want added_guard_shack", dbg.CurrentRoomID)
-	}
-	if m := rmMap(t, a); m.Title != "Mall" {
-		t.Fatalf("Room map Title = %q, want Mall", m.Title)
-	}
-	entries := storyLogEntries(a)
-	if got := entries[len(entries)-1].Location; got != "Guard Shack" {
-		t.Fatalf("story-log Location = %q, want Guard Shack", got)
-	}
+		a.Model.Queue("narration", mock.Reply{Text: "The bell calls again."}).
+			Queue("quantifier", harness.QuantifierResult("room2", ""))
+		retryLast(t, a)
+		stands("a Retry that moves", "room2")
+		if got := headers(); got.Location != "Room room2" || got.Event != "Omen" {
+			t.Errorf("headers of the Retry that moves = room %q, event %q", got.Location, got.Event)
+		}
+
+		switchSwipe(t, a, ev.ID, 0)
+		stands("switching back", "room2")
+
+		a.Model.Queue("narration", mock.Reply{Text: "A muffled bell."}).Queue("quantifier", nowhere)
+		postExpectEmpty200(t, a, "/rewrite", url.Values{"message": {fmt.Sprint(ev.ID)}, "request": {"Quieter"}})
+		a.Done()
+		postUseDraftOK(t, a, ev.ID, firstReqDraftID(t, a, ev.ID, 0))
+		stands("a used Draft", "room_1")
+
+		switchSwipe(t, a, ev.ID, 0)
+		stands("switching back from the Draft", "room2")
+
+		postExpectEmpty200(t, a, "/history/delete", msgForm(ev.ID))
+		a.Done()
+		stands("deleting the event Narration", "room_1")
+	})
 }
 
 func twoRegionsSeed(s *ports.Shipped) {
@@ -272,36 +158,73 @@ func moveWithRegion(destination, region string) mock.Reply {
 // [docs/specs/actions.md] SCENARIO: 45
 func TestAddedRoomTakesRegionThatQuantifierNames(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t, harness.WithSeed(twoRegionsSeed))
-	a.Model.Queue("narration", mock.Reply{Text: "One."}, mock.Reply{Text: "Two."}, mock.Reply{Text: "Three."}).
-		Queue("quantifier",
-			moveWithRegion("Guard Shack", `,"new_room_region":"valley"`),
-			moveWithRegion("Fish Market", ""),
-			moveWithRegion("Harbour Quay", `,"new_room_region":null`),
-		)
-	a.Run("go to the guard shack")
-	a.Run("go to the fish market")
-	a.Run("go to the harbour quay")
+	t.Run("valid omitted and null", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t, harness.WithSeed(twoRegionsSeed))
+		a.Model.Queue("narration", mock.Reply{Text: "One."}, mock.Reply{Text: "Two."}, mock.Reply{Text: "Three."}).
+			Queue("quantifier",
+				moveWithRegion("Guard Shack", `,"new_room_region":"valley"`),
+				moveWithRegion("Fish Market", ""),
+				moveWithRegion("Harbour Quay", `,"new_room_region":null`),
+			)
+		a.Run("go to the guard shack")
+		a.Run("go to the fish market")
+		a.Run("go to the harbour quay")
 
-	added := a.Last().State.AddedRooms
-	for id, want := range map[ident.RoomID]ident.RegionID{
-		"added_guard_shack": "valley", "added_fish_market": "valley", "added_harbour_quay": "",
-	} {
-		if room, ok := added[id]; !ok || room.RegionID != want {
-			t.Errorf("added Room %s = %+v (held %v), want Region %q", id, room, ok, want)
+		added := a.Last().State.AddedRooms
+		for id, want := range map[ident.RoomID]ident.RegionID{
+			"added_guard_shack": "valley", "added_fish_market": "valley", "added_harbour_quay": "",
+		} {
+			if room, ok := added[id]; !ok || room.RegionID != want {
+				t.Errorf("added Room %s = %+v (held %v), want Region %q", id, room, ok, want)
+			}
 		}
-	}
-	if dbg := readDebugState(t, a); dbg.CurrentRoomID != "added_harbour_quay" || dbg.AddedRoomCount != 3 {
-		t.Fatalf("debug state = %+v", dbg)
-	}
-	m := rmMap(t, a)
-	if m.Title != "Harbour Quay" || len(m.Rooms) != 1 {
-		t.Fatalf("Room map for unregioned added Room = %+v", m)
-	}
-	log := storyLogEntries(a)
-	if got := log[len(log)-1].Location; got != "Harbour Quay" {
-		t.Fatalf("story-log Location = %q, want Harbour Quay", got)
-	}
+		if dbg := readDebugState(t, a); dbg.CurrentRoomID != "added_harbour_quay" || dbg.AddedRoomCount != 3 {
+			t.Fatalf("debug state = %+v", dbg)
+		}
+		m := rmMap(t, a)
+		if m.Title != "Harbour Quay" || len(m.Rooms) != 1 {
+			t.Fatalf("Room map for unregioned added Room = %+v", m)
+		}
+		log := storyLogEntries(a)
+		if got := log[len(log)-1].Location; got != "Harbour Quay" {
+			t.Fatalf("story-log Location = %q, want Harbour Quay", got)
+		}
+	})
+
+	t.Run("unknown region warned once", func(t *testing.T) {
+		t.Parallel()
+		var log bytes.Buffer
+		a := harness.New(t,
+			harness.WithSeed(twoRegionsSeed),
+			harness.WithLog(slog.New(slog.NewTextHandler(&log, nil))),
+		)
+		long := "Valley" + strings.Repeat("y", 200)
+		a.Model.Queue("narration", mock.Reply{Text: "You walk."}).
+			Queue("quantifier", moveWithRegion("Guard Shack", `,"new_room_region":"`+long+`"`))
+
+		a.Run("go to the guard shack")
+
+		if got := strings.Count(log.String(), "a Region that the map lacks"); got != 1 {
+			t.Errorf("the unknown Region is warned %d times, want once:\n%s", got, &log)
+		}
+		if want := " game=1 region=" + long[:64] + "\n"; !strings.Contains(log.String(), want) {
+			t.Errorf("the warning does not name the Game and the start of the Region:\n%s", &log)
+		}
+		if got := a.Last().State.AddedRooms["added_guard_shack"].RegionID; got != "mall" {
+			t.Errorf("Region of the added Room = %q, want mall, the Region of the Room left", got)
+		}
+		if dbg := readDebugState(t, a); dbg.CurrentRoomID != "added_guard_shack" {
+			t.Fatalf("debug state CurrentRoomID = %q, want added_guard_shack", dbg.CurrentRoomID)
+		}
+		if m := rmMap(t, a); m.Title != "Mall" {
+			t.Fatalf("Room map Title = %q, want Mall", m.Title)
+		}
+		entries := storyLogEntries(a)
+		if got := entries[len(entries)-1].Location; got != "Guard Shack" {
+			t.Fatalf("story-log Location = %q, want Guard Shack", got)
+		}
+	})
 }
 
 // [docs/specs/actions.md] SCENARIO: 47

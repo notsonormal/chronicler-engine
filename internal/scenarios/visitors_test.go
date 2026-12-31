@@ -215,7 +215,6 @@ func (c *visitorClient) waitIdle(obs *rigObserver) {
 	}
 }
 
-// [docs/specs/visitors.md] SCENARIO: 1
 func TestVisitorsReceiveIsolatedEnginesAndHardenedCookies(t *testing.T) {
 	t.Parallel()
 	rig := newVisitorRig(t, visitorRigOpts{})

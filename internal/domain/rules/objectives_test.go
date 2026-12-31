@@ -90,7 +90,6 @@ func TestEveryApplyPromotesAWaitingObjectiveWhoseNeedsHaveEnded(t *testing.T) {
 	}
 }
 
-// [docs/specs/objectives.md] SCENARIO: 16
 func TestADoneByTriggerWithoutAnEventEndsItsObjectiveOnTheMatchingNarration(t *testing.T) {
 	t.Parallel()
 	w := objectiveWorld(storyOfThree(), doneBy("t_b", "b", false))
@@ -137,7 +136,6 @@ func endedA(w world.World) story.SwipeState {
 	return state
 }
 
-// [docs/specs/objectives.md] SCENARIO: 16
 func TestTheDoneByTriggerOfANewObjectiveWaitsForTheNextApply(t *testing.T) {
 	t.Parallel()
 	w := objectiveWorld(storyOfThree(), doneBy("t_b", "b", false))
@@ -313,7 +311,6 @@ func TestAnObjectiveWhoseDoneByTriggerTheWorldLacksNeverEnds(t *testing.T) {
 	}
 }
 
-// [docs/specs/objectives.md] SCENARIO: 17
 func TestANewObjectiveLoadsWhatItsDirectionNamesButNotItsMaterial(t *testing.T) {
 	t.Parallel()
 	w := objectiveWorld([]world.Objective{

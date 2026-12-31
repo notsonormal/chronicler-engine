@@ -452,56 +452,58 @@ func TestImpersonateSlotDecidesModelOfImpersonateCall(t *testing.T) {
 // [docs/specs/settings.md] SCENARIO: 49
 func TestSettingObjectiveCheckFromRoleRowStoresOrClearsTheConnection(t *testing.T) {
 	t.Parallel()
-	cfg := defaultPlusSettings([]settings.Connection{
-		mockConn("mock-n", "Mock N", "mock-model-n"),
-		mockConn("mock-a", "Mock A", "mock-model-a"),
-		mockConn("mock-b", "Mock B", "mock-model-b"),
-	}, "mock-n", "mock-a")
-	a := appWithSettings(t, cfg, harness.NoGame())
-	const sameAsQuantifier = `<option value="" selected>Same as Quantifier</option>`
+	t.Run("stores and clears connection", func(t *testing.T) {
+		t.Parallel()
+		cfg := defaultPlusSettings([]settings.Connection{
+			mockConn("mock-n", "Mock N", "mock-model-n"),
+			mockConn("mock-a", "Mock A", "mock-model-a"),
+			mockConn("mock-b", "Mock B", "mock-model-b"),
+		}, "mock-n", "mock-a")
+		a := appWithSettings(t, cfg, harness.NoGame())
+		const sameAsQuantifier = `<option value="" selected>Same as Quantifier</option>`
 
-	row := roleRowSection(t, settingsPanel(t, a), "objective_check")
-	if !strings.Contains(row, sameAsQuantifier) {
-		t.Fatalf("Objective check row of an empty slot: %s", row)
-	}
+		row := roleRowSection(t, settingsPanel(t, a), "objective_check")
+		if !strings.Contains(row, sameAsQuantifier) {
+			t.Fatalf("Objective check row of an empty slot: %s", row)
+		}
 
-	postExpectEmpty200(t, a, "/connections/set-objective-check", url.Values{"connection_id": {" mock-b "}})
-	row = roleRowSection(t, settingsPanel(t, a), "objective_check")
-	if !strings.Contains(row, `<option value="mock-b" selected>`) {
-		t.Fatalf("Objective check row did not select mock-b: %s", row)
-	}
-	if got := storedSettings(t, a).Slots.ObjectiveCheck; got != "mock-b" {
-		t.Fatalf("stored Objective check slot = %q, want mock-b", got)
-	}
+		postExpectEmpty200(t, a, "/connections/set-objective-check", url.Values{"connection_id": {" mock-b "}})
+		row = roleRowSection(t, settingsPanel(t, a), "objective_check")
+		if !strings.Contains(row, `<option value="mock-b" selected>`) {
+			t.Fatalf("Objective check row did not select mock-b: %s", row)
+		}
+		if got := storedSettings(t, a).Slots.ObjectiveCheck; got != "mock-b" {
+			t.Fatalf("stored Objective check slot = %q, want mock-b", got)
+		}
 
-	postExpectEmpty200(t, a, "/connections/set-objective-check", url.Values{"connection_id": {"  "}})
-	row = roleRowSection(t, settingsPanel(t, a), "objective_check")
-	if !strings.Contains(row, sameAsQuantifier) {
-		t.Fatalf("Objective check row after clearing: %s", row)
-	}
-	if got := storedSettings(t, a).Slots.ObjectiveCheck; got != "" {
-		t.Fatalf("stored Objective check slot = %q, want empty", got)
-	}
-}
+		postExpectEmpty200(t, a, "/connections/set-objective-check", url.Values{"connection_id": {"  "}})
+		row = roleRowSection(t, settingsPanel(t, a), "objective_check")
+		if !strings.Contains(row, sameAsQuantifier) {
+			t.Fatalf("Objective check row after clearing: %s", row)
+		}
+		if got := storedSettings(t, a).Slots.ObjectiveCheck; got != "" {
+			t.Fatalf("stored Objective check slot = %q, want empty", got)
+		}
+	})
 
-// An empty connection_id empties the slot, so a form that does not send the field at all must not
-// count as empty.
-// [docs/specs/settings.md] SCENARIO: 49
-func TestSettingObjectiveCheckWithoutTheFieldKeepsTheSlot(t *testing.T) {
-	t.Parallel()
-	cfg := defaultPlusSettings([]settings.Connection{
-		mockConn("mock-n", "Mock N", "mock-model-n"),
-		mockConn("mock-a", "Mock A", "mock-model-a"),
-	}, "mock-n", "mock-n")
-	cfg.Slots.ObjectiveCheck = "mock-a"
-	a := appWithSettings(t, cfg, harness.NoGame())
+	// An empty connection_id empties the slot, so a form that does not send the field at all must
+	// not count as empty.
+	t.Run("missing field keeps slot", func(t *testing.T) {
+		t.Parallel()
+		cfg := defaultPlusSettings([]settings.Connection{
+			mockConn("mock-n", "Mock N", "mock-model-n"),
+			mockConn("mock-a", "Mock A", "mock-model-a"),
+		}, "mock-n", "mock-n")
+		cfg.Slots.ObjectiveCheck = "mock-a"
+		a := appWithSettings(t, cfg, harness.NoGame())
 
-	body := postExpect400(t, a, "/connections/set-objective-check", nil)
-	if want := "The Objective check was not changed: connection_id is missing."; !strings.Contains(body, want) {
-		t.Errorf("answer = %s, want %q", body, want)
-	}
+		body := postExpect400(t, a, "/connections/set-objective-check", nil)
+		if want := "The Objective check was not changed: connection_id is missing."; !strings.Contains(body, want) {
+			t.Errorf("answer = %s, want %q", body, want)
+		}
 
-	if got := storedSettings(t, a).Slots.ObjectiveCheck; got != "mock-a" {
-		t.Fatalf("stored Objective check slot = %q, want mock-a", got)
-	}
+		if got := storedSettings(t, a).Slots.ObjectiveCheck; got != "mock-a" {
+			t.Fatalf("stored Objective check slot = %q, want mock-a", got)
+		}
+	})
 }
