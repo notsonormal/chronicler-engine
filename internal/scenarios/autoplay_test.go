@@ -418,15 +418,17 @@ func TestAutoplayNarrationOfferingOptionsAnsweredWithFirstOptionAsAction(t *test
 func TestAutoplayRunWhoseLastMessageOffersOptionsStartsWithFirstOption(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(autoplayAlwaysOnSeed))
+	const first = "Search the **old** desk"
+	offered := strings.Replace(autoplayOfferedOptions, autoplayFirstOption, first, 1)
 	a.Model.Queue("narration",
 		mock.Reply{Text: "The study is quiet."},
 		mock.Reply{Text: "Inside the drawer rests a ledger."},
 	).Queue("options",
-		mock.Reply{Text: autoplayOfferedOptions},
-		mock.Reply{Text: autoplayOfferedOptions},
+		mock.Reply{Text: offered},
+		mock.Reply{Text: offered},
 	)
 	a.Run("look")
-	if dock := a.Screen("options-dock"); !strings.Contains(dock, autoplayFirstOption) {
+	if dock := a.Screen("options-dock"); !strings.Contains(dock, "Search the <strong>old</strong> desk") {
 		t.Fatalf("setup dock missing offered options: %s", dock)
 	}
 
@@ -444,7 +446,7 @@ func TestAutoplayRunWhoseLastMessageOffersOptionsStartsWithFirstOption(t *testin
 		[]string{
 			"look",
 			"The study is quiet.",
-			autoplayFirstOption,
+			first,
 			"Inside the drawer rests a ledger.",
 		},
 	)
@@ -626,6 +628,17 @@ func TestAutoplayStoryWritesRefusedWhileRunHoldsGameBetweenJobs(t *testing.T) {
 		{"switch swipe", "/message/" + autoplayMsgIDStr(last.ID) + "/swipe/" + strconv.Itoa(otherSwipe), url.Values{}},
 		{"edit", "/history/" + autoplayMsgIDStr(last.ID), url.Values{"text": {"Edited text"}}},
 		{"delete", "/history/delete", url.Values{"message": {autoplayMsgIDStr(last.ID)}}},
+		{"text check", "/action/check", url.Values{"command": {"look"}}},
+		{"retrigger", "/retrigger", url.Values{"message": {autoplayMsgIDStr(last.ID)}}},
+		{"room", "/message/" + autoplayMsgIDStr(last.ID) + "/room", url.Values{"room_id": {"hall"}}},
+		{"rewrite", "/rewrite", url.Values{"message": {autoplayMsgIDStr(last.ID)}, "request": {"shorter"}}},
+		{"new draft", "/rewrite/new-draft", url.Values{"message": {autoplayMsgIDStr(last.ID)}}},
+		{"show draft", "/rewrite/show", url.Values{"message": {autoplayMsgIDStr(last.ID)}, "draft": {"999"}}},
+		{"use draft", "/rewrite/use", url.Values{"message": {autoplayMsgIDStr(last.ID)}, "draft": {"999"}}},
+		{"remove request", "/rewrite/remove", url.Values{"message": {autoplayMsgIDStr(last.ID)}, "request": {"999"}}},
+		{"save card", "/game/characters/save", url.Values{}},
+		{"reset card", "/game/characters/reset", url.Values{}},
+		{"card change", "/game/characters/card-change", url.Values{}},
 	} {
 		rec := a.Post(tc.path, tc.form)
 		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "Still thinking...") {

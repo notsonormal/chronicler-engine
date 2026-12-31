@@ -144,8 +144,6 @@ func TestTheDocsFollowTheRules(t *testing.T) {
 // uncleanSpecs are the specs that do not hold to the grammar yet. The list only shrinks: a file
 // that becomes clean leaves it, and no file joins it. Delete it when it is empty.
 var uncleanSpecs = []string{
-	"docs/specs/actions.md",
-	"docs/specs/autoplay.md",
 	"docs/specs/browser_autoplay.md",
 	"docs/specs/browser_context.md",
 	"docs/specs/browser_dashboard.md",
@@ -171,18 +169,12 @@ var uncleanSpecs = []string{
 	"docs/specs/options.md",
 	"docs/specs/personas.md",
 	"docs/specs/prompt_presets.md",
-	"docs/specs/reset.md",
-	"docs/specs/retrigger.md",
-	"docs/specs/rewrite.md",
 	"docs/specs/room.md",
-	"docs/specs/screen.md",
 	"docs/specs/settings.md",
 	"docs/specs/story_editor.md",
 	"docs/specs/story_history.md",
 	"docs/specs/story_log.md",
 	"docs/specs/story_memory.md",
-	"docs/specs/swipe_new.md",
-	"docs/specs/swipe_switch.md",
 	"docs/specs/triggers.md",
 	"docs/specs/visitor_storage.md",
 	"docs/specs/visitors.md",

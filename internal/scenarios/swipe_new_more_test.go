@@ -2,7 +2,9 @@ package scenarios_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -46,7 +48,8 @@ func TestEventRetryReplacesEventNarrationWithNewSwipe(t *testing.T) {
 	a.Model.Queue("narration", mock.Reply{Text: "Main."}, mock.Reply{Text: "Retried event."})
 	a.Run("look")
 	mainState := a.Last().State
-	seedEventNarration(t, a, mainState, story.EventRecord{TriggerKey: "bell", Name: "Bell", Direction: "Ring."})
+	evID := seedEventNarration(t, a, mainState, story.EventRecord{TriggerKey: "bell", Name: "Bell", Direction: "Ring."})
+	eventText := storedMessage(t, a, evID).Swipes[0].Text
 
 	retryLast(t, a)
 	rows := a.Rows()
@@ -62,6 +65,9 @@ func TestEventRetryReplacesEventNarrationWithNewSwipe(t *testing.T) {
 	last := a.Last()
 	if last.Kind != story.MessageEventNarration || last.SwipeCount != 2 || last.ActiveSwipeIndex != 1 || last.Text != "Retried event." {
 		t.Fatalf("last = %+v", last)
+	}
+	if got := storedMessage(t, a, last.ID).Swipes[0].Text; got != eventText {
+		t.Fatalf("first swipe text = %q, want %q", got, eventText)
 	}
 	requireIdle(t, a)
 }
@@ -169,12 +175,25 @@ func TestRetryLLMFailureSetsFailed(t *testing.T) {
 	a := harness.New(t)
 	a.Model.Queue("narration", mock.Reply{Text: "First."}, mock.Reply{Err: fmt.Errorf("down")})
 	a.Run("look")
+	last := a.Last()
+	seeded := story.CloneSwipeState(last.State)
+	seeded.Encounters["ann"] = story.Encounter{TimesMet: 1, CurrentlyMeeting: true}
+	seeded.FiredTriggers = []ident.TriggerKey{"omen"}
+	if err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
+		return tx.SaveSwipeState(last.ID, seeded)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	before := a.Last().State
 	retryLast(t, a)
 	if st := a.Status(); !strings.Contains(st, `data-status="failed"`) {
 		t.Fatalf("status = %s", st)
 	}
 	if last := a.Last(); last.SwipeCount != 1 || last.Text != "First." {
 		t.Fatalf("swipes changed = %+v", last)
+	}
+	if after := a.Last().State; !reflect.DeepEqual(after, before) {
+		t.Fatalf("a failed Retry changed the state:\nbefore %+v\nafter  %+v", before, after)
 	}
 }
 
@@ -249,6 +268,7 @@ func TestReImpersonateRetryRunsAnalysisOverNewInputSwipe(t *testing.T) {
 		rows[1].Text != "I look around cautiously." || rows[1].State.CurrentRoomID != "room2" {
 		t.Fatalf("rows = %+v", rows)
 	}
+	requireSwipeTexts(t, a, impID, "First imp.", "I look around cautiously.")
 	requireIdle(t, a)
 }
 
@@ -545,4 +565,27 @@ func TestEventRetryRunsQuantifierThatMovesPlayerThenRunsOptionsWhenOn(t *testing
 	if dock := a.Screen("options-dock"); strings.Contains(dock, "options-strip") {
 		t.Errorf("dock rendered options strip when toggle off: %s", dock)
 	}
+}
+
+// [docs/specs/swipe_new.md] SCENARIO: 34
+func TestRetryThatCannotReadTheStoryAnswers500AndShowsFailureLine(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	a.Model.Queue("narration", mock.Reply{Text: "First narration."})
+	a.Run("look")
+	narr := a.Last()
+
+	a.Faults.Fail("Story", errors.New("story read failed"))
+	rec := a.Post("/swipe/new", msgForm(narr.ID))
+	a.Faults.Heal("Story")
+
+	const line = "The data for this request is missing: the start state."
+	if lines := errorLines(t, rec.Body.String()); rec.Code != 500 || len(lines) != 2 || lines[1] != line {
+		t.Fatalf("POST /swipe/new = %d %q", rec.Code, lines)
+	}
+	harness.CheckFailed(t, a.Status(), line, "story read failed")
+	if got := a.Get("/debug/is_busy").Body.String(); got != "false" {
+		t.Errorf("is_busy = %q", got)
+	}
+	requireSwipeTexts(t, a, narr.ID, "First narration.")
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -99,8 +100,8 @@ func TestRetriggerAppendsEventNarrationWithoutRollback(t *testing.T) {
 	if len(after) != len(before)+1 {
 		t.Fatalf("story length = %d, want %d", len(after), len(before)+1)
 	}
-	if after[len(before)-1].ID != last.ID || after[len(before)-1].Text != last.Text {
-		t.Fatalf("original last Message mutated: before=%+v after=%+v", last, after[len(before)-1])
+	if !reflect.DeepEqual(after[:len(before)], before) {
+		t.Fatalf("an earlier Message changed:\nbefore %+v\nafter  %+v", before, after[:len(before)])
 	}
 	ev := after[len(after)-1]
 	if ev.Kind != story.MessageEventNarration || ev.EventHeader != "Omen" {
@@ -302,6 +303,40 @@ func TestRetriggerEventNarrationFailureSetsFailedAndKeepsControl(t *testing.T) {
 	}
 	if !strings.Contains(a.Screen("story-log"), "retrigger-btn") {
 		t.Fatalf("expected .retrigger-btn to remain available after failure")
+	}
+
+	a.Model.Queue("narration", mock.Reply{Text: "The warning sounds."})
+	if rec := a.Post("/retrigger", msgForm(last.ID)); rec.Code != 200 {
+		t.Fatalf("second POST /retrigger = %d %s", rec.Code, rec.Body)
+	}
+	a.Done()
+	if recovered := a.Rows(); len(recovered) != beforeCount+1 || recovered[len(recovered)-1].Kind != story.MessageEventNarration {
+		t.Fatalf("recovery Retrigger: %+v", recovered)
+	}
+	requireIdle(t, a)
+}
+
+// [docs/specs/retrigger.md] SCENARIO: 11
+func TestRetriggerThatCannotReadTheStoryAnswers500AndShowsFailureLine(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	last := putLastEventRecord(t, a, &story.EventRecord{TriggerKey: "omen", Name: "Omen", Direction: "A warning."})
+	before := len(a.Rows())
+
+	a.Faults.Fail("Story", errors.New("story read failed"))
+	rec := a.Post("/retrigger", msgForm(last.ID))
+	a.Faults.Heal("Story")
+
+	const line = "The data for this request is missing: the start state."
+	if lines := errorLines(t, rec.Body.String()); rec.Code != 500 || len(lines) != 2 || lines[1] != line {
+		t.Fatalf("POST /retrigger = %d %q", rec.Code, lines)
+	}
+	harness.CheckFailed(t, a.Status(), line, "story read failed")
+	if got := a.Get("/debug/is_busy").Body.String(); got != "false" {
+		t.Errorf("is_busy = %q", got)
+	}
+	if got := len(a.Rows()); got != before {
+		t.Errorf("story length = %d, want %d", got, before)
 	}
 }
 
