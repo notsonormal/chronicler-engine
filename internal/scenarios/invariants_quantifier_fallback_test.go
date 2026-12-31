@@ -140,15 +140,10 @@ func TestQuantifierPromptWithNoRoomStillFiresRegionTriggerAndCountsObjectiveNarr
 func TestFallbackReadingThatContradictsTheWorldEndsWithTheContradictionLine(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, quantifierFallbackSeed(true))
-	a.PutState(func(s *story.SwipeState) {
-		s.CharactersPresent = []ident.CharacterID{"ghost"}
-		s.Encounters = map[ident.CharacterID]story.Encounter{}
-	})
 	fail := mock.Reply{Err: &ports.ModelError{Kind: ports.ErrHTTP, Status: 500, Detail: "overloaded"}}
 	a.Model.Queue("narration", mock.Reply{Text: "You keep watch."})
-	a.Model.Queue("quantifier", fail, fail)
-	a.Run("keep watch")
-	harness.CheckFailed(t, a.Status(), failure.LineContradiction, "characters_present contains Character 'ghost'")
+	a.RunIntoUnknownRoom("keep watch", "nowhere", fail, fail)
+	harness.CheckFailed(t, a.Status(), failure.LineContradiction, "current_room_id 'nowhere' not found")
 	if got := a.Narrations(); got != 2 {
 		t.Fatalf("narrations = %d, want 2 (opening + main)", got)
 	}

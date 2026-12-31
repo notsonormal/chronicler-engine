@@ -77,10 +77,11 @@ Then the response is 200 and states 2 Games keep playing and "Nothing else names
 #### Scenario 7: Deleting a Character works with active Games, leaves Triggers and relationships intact, and blocks key reuse
 
 ```gherkin
-Given a World with an active Game, Character "gabriella" named by a Trigger and by another Character's relationship
+Given a World with an active Game in which Character "gabriella" is present, and "gabriella" is named by a Trigger and by another Character's relationship
 When the client POST /worlds/redmist_estate/characters/gabriella/delete with name="Gabriella"
 Then the response is 200 with an empty body
 And "gabriella" is removed while the Game, Trigger, and other Character's relationship stay intact
+And the next Action in that Game updates the current Room and the Characters present, without "gabriella"
 And a subsequent POST /worlds/redmist_estate/characters with id="gabriella" answers 400
 ```
 

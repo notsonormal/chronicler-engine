@@ -14,7 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
-	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
@@ -153,12 +152,9 @@ func TestAContradictionAfterTheTextKeepsTheTextAndNamesItsOwnLine(t *testing.T) 
 	t.Parallel()
 	var log bytes.Buffer
 	a := harness.New(t, harness.WithLog(slog.New(slog.NewTextHandler(&log, nil))))
-	a.SaveState(func(s *story.SwipeState) {
-		s.CharactersPresent = append(s.CharactersPresent, "ghost")
-	})
 	a.Model.Queue("narration", mock.Reply{Text: "You look around the roof."})
-	a.Run("look")
-	raw := "characters_present contains Character 'ghost' which is not in the characters map"
+	a.RunIntoUnknownRoom("look", "nowhere")
+	raw := "current_room_id 'nowhere' not found in map or added_rooms"
 	body := a.Status()
 	harness.CheckFailed(t, body, "The text was saved, but the game state could not be updated.", raw)
 	if n := strings.Count(strings.ReplaceAll(body, "&#39;", "'"), raw); n != 1 {
@@ -169,7 +165,7 @@ func TestAContradictionAfterTheTextKeepsTheTextAndNamesItsOwnLine(t *testing.T) 
 		t.Errorf("the story log: %+v", rows)
 	}
 	// The raw text of a contradiction can hold story text.
-	if out := log.String(); !strings.Contains(out, "failure=Contradiction") || strings.Contains(out, "ghost") {
+	if out := log.String(); !strings.Contains(out, "failure=Contradiction") || strings.Contains(out, "nowhere") {
 		t.Errorf("the log of the failed write: %s", out)
 	}
 }
