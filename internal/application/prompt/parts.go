@@ -167,8 +167,6 @@ func buildMessages(roles []ports.ChatRole, parts []Part) []ports.Message {
 	return msgs
 }
 
-// StripPartFraming removes outer XML wrapper tags and shared section lead-ins added during
-// prompt assembly so callers can display or compare the underlying item content.
 func StripPartFraming(kind PartKind, text string) string {
 	s := strings.TrimSpace(text)
 	switch kind { //nolint:exhaustive // unframed standalone parts return TrimSpace directly

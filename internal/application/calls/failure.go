@@ -29,8 +29,7 @@ type safeSummary interface {
 	SafeSummary() string
 }
 
-// SafeError summarizes err without raw provider bodies, transport details, or parsed-answer
-// excerpts that could echo prompt or reply text.
+// Uses fixed error categories only so prompt, reply, and transport details cannot leak.
 func SafeError(err error) string {
 	if err == nil {
 		return ""

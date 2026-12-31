@@ -102,7 +102,6 @@ func doneByMatched(state story.SwipeState, matching []world.Trigger, w world.Wor
 	return done
 }
 
-// Returns the done_by Triggers of the new Objectives, which wait for the next apply.
 func advanceObjectives(
 	state *story.SwipeState,
 	done []story.CompletedObjective,

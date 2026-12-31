@@ -492,7 +492,6 @@ func TestWorldsUpdateGuardsActiveGameRooms(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Removing "gate" while Game stands in "gate" must fail and leave Undo empty.
 	meta := sh.Worlds[0].WorldMeta.Clone()
 	meta.Map.Regions[0].Rooms = []world.Room{{ID: "tower", Name: "Watchtower"}}
 	err = worlds.Update(ctx, "keep", meta)
@@ -503,13 +502,11 @@ func TestWorldsUpdateGuardsActiveGameRooms(t *testing.T) {
 		t.Fatal("refused Update polluted Undo history")
 	}
 
-	// Keeping "gate" and removing unused "tower" succeeds.
 	meta.Map.Regions[0].Rooms = []world.Room{{ID: "gate", Name: "Gate"}}
 	if err := worlds.Update(ctx, "keep", meta); err != nil {
 		t.Fatalf("Update keeping active room err = %v", err)
 	}
 
-	// Moving Game to an added Room lets a later Update remove "gate".
 	if err := store.Update(ctx, gid, func(tx ports.GameTx) error {
 		_, e := tx.SaveText(story.NewMessage{
 			Kind: story.MessageNarration,

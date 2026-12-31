@@ -139,11 +139,9 @@ func loadPKGirl(t *testing.T) world.World {
 	return shipped.Worlds[i]
 }
 
-// A saved Game keeps only the states of the Objectives that its World had.
 func TestASavedGameOnTheSecondDaySkipsTheTalkObjectivesThatItWentPast(t *testing.T) {
 	t.Parallel()
 	objectives := loadPKGirl(t).Objectives
-	// An earlier shipped World had both current at breakfast.
 	at := ident.MessageID(0)
 	progress := story.ObjectiveProgress{
 		"monikas_house":   {Status: story.ObjectiveDone},
@@ -165,7 +163,6 @@ func TestASavedGameOnTheSecondDaySkipsTheTalkObjectivesThatItWentPast(t *testing
 	}
 }
 
-// Both event Triggers match in the park, and one fires in a turn.
 func TestThePKGirlPlaysTheCardBeforeTheDrunksWithoutAnEarlierMeeting(t *testing.T) {
 	t.Parallel()
 	w := loadPKGirl(t)
@@ -502,7 +499,6 @@ func TestLoadShippedDirsMergesWorldsWithoutExtraSettingsOrPresets(t *testing.T) 
 	writeTestDataFile(t, dirA, "prompt_presets/system/sys.json", `{"id":"sys_default","name":"Default","preset_type":"System","allowed_modes":["novel"]}`)
 	writeTestDataFile(t, dirA, "settings.json", `{"connections":[{"id":"c","name":"C","provider":"mock","model":"m"}],"narration_connection_id":"c","quantifier_connection_id":"c"}`)
 
-	// Folder B holds only a World, a Character, and a World Persona (no settings.json, no prompt_presets).
 	writeTestDataFile(t, dirB, "worlds/beta/world.json", `{"id":"beta","name":"Beta","characters_dir":"beta"}`)
 	writeTestDataFile(t, dirB, "characters/beta/warden.json", `{"id":"warden","name":"Warden"}`)
 	writeTestDataFile(t, dirB, "personas/beta/scout.json", `{"name":"Scout"}`)

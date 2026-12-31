@@ -105,7 +105,7 @@ type GameTx interface {
 	// Promotes Draft to a new active Swipe (copying EventRecord, directions, SwipeState, and story.KeptByDraft records),
 	// marks it used, empties the dock for Narration kinds, and bumps UpdatedAt.
 	UseDraft(msgID ident.MessageID, draftID ident.DraftID) (int, error)
-	// Removes reqID and all later requests (Clear chat passes the first); returns ErrNotFound if absent; does not bump UpdatedAt.
+	// Removes reqID and all later requests; returns ErrNotFound if absent; does not bump UpdatedAt.
 	RemoveChatRequest(msgID ident.MessageID, reqID ident.RequestID) error
 
 	SaveMemoryEntries(msgID ident.MessageID, swipeIndex int, entries []story.NewMemoryEntry) ([]ident.MemoryEntryID, error)
@@ -271,7 +271,6 @@ func (imp WorldImport) Validate() error {
 	return nil
 }
 
-// Falls back to the newest saved Game when no stored active pointer is set.
 func InitialGame(ctx context.Context, s Store) (ident.GameID, bool, error) {
 	id, ok, err := s.ActiveGame(ctx)
 	if err == nil && ok {

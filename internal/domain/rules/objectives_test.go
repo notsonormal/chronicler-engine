@@ -214,7 +214,6 @@ func TestAnObjectiveThatTheWorldLacksFiresNoTrigger(t *testing.T) {
 	}
 }
 
-// The Game started before the author added gallery between b and c.
 func gameBeforeTheGallery(at ident.ObjectiveKey) (story.SwipeState, world.World) {
 	state := startAt(objectiveWorld(storyOfThree()), at)
 	w := objectiveWorld([]world.Objective{
@@ -365,7 +364,6 @@ func TestUnboundOneShotDoneByTriggerStaysArmedWhileWaitingAndEndsObjectiveOnceCu
 		w.Map.Regions[0].Rooms = append(w.Map.Regions[0].Rooms, world.Room{ID: "gate", Name: "Gate"})
 		state := startAt(w, "a")
 
-		// While "a" is current in "hall", t_b matches room "hall" but must stay armed while "b" waits.
 		waiting := applyAt(t, rules.KindNarration, state, "", w, 1)
 		if statusOf(waiting.State, "b") != story.ObjectiveWaiting {
 			t.Fatalf("b should still be waiting: %+v", waiting.State.Objectives)
@@ -374,7 +372,6 @@ func TestUnboundOneShotDoneByTriggerStaysArmedWhileWaitingAndEndsObjectiveOnceCu
 			t.Fatalf("unbound done_by t_b fired early while waiting: %v", waiting.State.FiredTriggers)
 		}
 
-		// Move to "gate" so t_a finishes "a" and promotes "b". t_b is held back in the promotion apply.
 		promoteOut, err := rules.Apply(rules.KindNarration, waiting.State, rules.QuantifierResult{Destination: "gate"}, nil, "", w, leonPersona, "", "", 2, 0)
 		if err != nil {
 			t.Fatal(err)
@@ -383,7 +380,6 @@ func TestUnboundOneShotDoneByTriggerStaysArmedWhileWaitingAndEndsObjectiveOnceCu
 			t.Fatalf("b should now be current: %+v", promoteOut.State.Objectives)
 		}
 
-		// Return to "hall" while "b" is current: t_b is still armed and finishes "b".
 		finishOut, err := rules.Apply(rules.KindNarration, promoteOut.State, rules.QuantifierResult{Destination: "hall"}, nil, "", w, leonPersona, "", "", 3, 0)
 		if err != nil {
 			t.Fatal(err)
@@ -406,13 +402,11 @@ func TestUnboundOneShotDoneByTriggerStaysArmedWhileWaitingAndEndsObjectiveOnceCu
 		w.Map.Regions[0].Rooms = append(w.Map.Regions[0].Rooms, world.Room{ID: "gate", Name: "Gate"})
 		state := startAt(w, "a")
 
-		// While "a" is current in "hall", t_b must not fire or enter FiredTriggers.
 		waiting := applyAt(t, rules.KindNarration, state, "", w, 1)
 		if waiting.Fired != nil || len(waiting.State.FiredTriggers) != 0 {
 			t.Fatalf("unbound done_by event t_b fired while waiting: fired=%+v, firedTriggers=%v", waiting.Fired, waiting.State.FiredTriggers)
 		}
 
-		// Finish "a" in "gate" to make "b" current.
 		promoteOut, err := rules.Apply(rules.KindNarration, waiting.State, rules.QuantifierResult{Destination: "gate"}, nil, "", w, leonPersona, "", "", 2, 0)
 		if err != nil {
 			t.Fatal(err)
@@ -421,7 +415,6 @@ func TestUnboundOneShotDoneByTriggerStaysArmedWhileWaitingAndEndsObjectiveOnceCu
 			t.Fatalf("b = %v, want current", promoteOut.State.Objectives["b"])
 		}
 
-		// Return to "hall" while "b" is current: t_b fires its event Narration, then ends "b".
 		fireOut, err := rules.Apply(rules.KindNarration, promoteOut.State, rules.QuantifierResult{Destination: "hall"}, nil, "", w, leonPersona, "", "", 3, 0)
 		if err != nil {
 			t.Fatal(err)

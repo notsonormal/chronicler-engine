@@ -17,7 +17,6 @@ type WorldDetails struct {
 	Characters []world.Character
 }
 
-// Worlds makes every edit of a stored World, so that Undo can take each of them back.
 type Worlds struct {
 	store        ports.Store
 	past         *pastVersions
@@ -91,7 +90,6 @@ func (s *Worlds) Create(ctx context.Context, meta world.WorldMeta) error {
 	return nil
 }
 
-// Preserves Triggers, Lorebook, Objectives, and any still-present DefaultScenarioID.
 func (s *Worlds) Update(ctx context.Context, key ident.WorldKey, meta world.WorldMeta) error {
 	return s.edit(ctx, key, func(w *world.World) error {
 		meta.Key = key
@@ -104,8 +102,6 @@ func (s *Worlds) Update(ctx context.Context, key ident.WorldKey, meta world.Worl
 	})
 }
 
-// An unknown key is a no-op. When Games still use the World, the returned error wraps
-// errtext.ErrInUse.
 func (s *Worlds) Delete(ctx context.Context, key ident.WorldKey) error {
 	s.past.editing.Lock()
 	defer s.past.editing.Unlock()

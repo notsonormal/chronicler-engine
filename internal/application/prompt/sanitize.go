@@ -8,8 +8,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 )
 
-// imageLine matches a Markdown image with its trailing blank lines, so removing an image between
-// two paragraphs leaves one blank line between them.
+// Consumes trailing blank lines so removing an image between paragraphs leaves one blank line.
 var imageLine = regexp.MustCompile(`!\[[^\]\n]*\]\([^\s()]+\)[ \t]*(\r?\n[ \t]*)*`)
 
 func RemoveImages(parts []ports.Message) []ports.Message {
@@ -28,7 +27,6 @@ func RemoveImages(parts []ports.Message) []ports.Message {
 	return clean
 }
 
-// Strips Markdown images from msgs and parts while keeping each message's parts concatenating to its cleaned text.
 func RemoveImagesWithParts(msgs []ports.Message, parts []Part) ([]ports.Message, []Part) {
 	cleanMsgs := RemoveImages(msgs)
 	if len(parts) == 0 {
@@ -113,17 +111,14 @@ var (
 	xmlAttrReplacer = strings.NewReplacer("<", "&lt;", ">", "&gt;", "\"", "&quot;")
 )
 
-// EscapeXML escapes angle brackets in text placed inside XML prompt tags without altering stored story text.
 func EscapeXML(s string) string {
 	return xmlTextReplacer.Replace(s)
 }
 
-// EscapeXMLAttr escapes angle brackets and double quotes for XML attribute values in prompts.
 func EscapeXMLAttr(s string) string {
 	return xmlAttrReplacer.Replace(s)
 }
 
-// EscapeVars returns a copy of v with all interpolated text fields escaped for XML prompt tags.
 func EscapeVars(v preset.Vars) preset.Vars {
 	v.User = EscapeXML(v.User)
 	v.PersonaDescription = EscapeXML(v.PersonaDescription)

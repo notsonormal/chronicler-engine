@@ -14,7 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// Rolled back atomically on failed Update calls.
 type idSeqs struct {
 	Game       ident.GameID
 	Msg        ident.MessageID

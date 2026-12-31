@@ -333,7 +333,6 @@ func TestPromptEscapesXMLDelimitersAcrossHistoryLatestAndPresetFieldsWithoutMuta
 		t.Fatalf("history message delimiter collision:\n%s", histMsg)
 	}
 
-	// Prefix stability across calls: adding Message 3 keeps Messages 0, 1, and Message 1's escaped body identical.
 	n2 := n
 	n2.History = append(slices.Clone(n.History), prompt.HistoryMessage{ID: 3, Role: ports.RoleAssistant, Text: "Msg3."})
 	n2.Action = ""

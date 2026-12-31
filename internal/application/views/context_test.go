@@ -73,7 +73,6 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	memstore.WantOK(t, "Open", err)
 	svc := games.New(store, clock{}, nil, nil)
 
-	// Create a filler game first and interleave saves so g2 has large, gapped MessageIDs.
 	g1, err := svc.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy", DisplayName: "Filler"})
 	memstore.WantOK(t, "Create g1", err)
 	addFiller := func(n int) {
@@ -133,8 +132,6 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 	cfg.Connections[0].MaxOutputTokens = 200
 	memstore.WantOK(t, "SaveSettings", store.SaveSettings(ctx, cfg))
 
-	// Save a dropped older single-message memory entry (#1), a kept memory entry (#2),
-	// and a CardChange owned by and sourced from message ordinal 2 (raw id2) while leaving id3 uncovered.
 	memstore.WantOK(t, "seed memory and card change", store.Update(ctx, g2, func(tx ports.GameTx) error {
 		if _, e := tx.SaveMemoryEntries(id2, 0, []story.NewMemoryEntry{
 			{
@@ -188,7 +185,6 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 		sliceByKind[s.Kind] = s
 	}
 
-	// 1. CardChange source note uses 1-based ordinal #2 rather than raw id2.
 	var sawCardChange bool
 	for _, it := range sliceByKind[views.SliceCharactersAndPersona].Items {
 		if it.ID == "ann" {
@@ -207,7 +203,6 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 		t.Fatal("expected CardChange field on Ann")
 	}
 
-	// 2. Story memory: Opening uses #1 (with stable raw ID), Memory entry uses #2 (single message).
 	var sawOpening, sawMem bool
 	for _, it := range sliceByKind[views.SliceStoryMemory].Items {
 		if it.Kind == string(prompt.PartOpening) {
@@ -236,7 +231,6 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 		t.Fatalf("missing Story memory items: opening=%t mem=%t (items=%+v)", sawOpening, sawMem, sliceByKind[views.SliceStoryMemory].Items)
 	}
 
-	// 3. Kept Messages use 1-based ordinal while keeping raw MessageID in Item.ID.
 	var sawKept5 bool
 	for _, it := range sliceByKind[views.SliceMessages].Items {
 		if it.ID == strconv.FormatInt(int64(id5), 10) {
@@ -250,7 +244,6 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 		t.Fatalf("expected kept message ID %d in Messages slice: %+v", id5, sliceByKind[views.SliceMessages].Items)
 	}
 
-	// 4. NotInPrompt uncovered messages and dropped memory entries use 1-based ordinals.
 	groupsByKind := make(map[string]views.ContextExcludedGroup, len(v.NotInPrompt.Groups))
 	for _, g := range v.NotInPrompt.Groups {
 		groupsByKind[g.Kind] = g
@@ -301,8 +294,6 @@ func TestContextDisplaysObjectiveNamesAndJoinedSkippedReasons(t *testing.T) {
 	}}
 	reader := views.NewReader(store, catalogue.NewWorlds(store), eng).WithNextPrompt(steps)
 
-	// Mark reach_courtyard and unlock_gate done so Join detects the newly-added sibling
-	// inspect_lantern as skipped rather than waiting.
 	msgs, err := store.Story(ctx, id)
 	memstore.WantOK(t, "Story", err)
 	baseState := msgs[0].Swipes[msgs[0].ActiveSwipeIndex].State

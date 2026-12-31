@@ -12,7 +12,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// StoryEditor is the screen that edits the Objectives of one World.
 type StoryEditor struct {
 	WorldKey       string
 	WorldName      string
@@ -91,24 +90,23 @@ type StoryStart struct {
 }
 
 type ObjectiveForm struct {
-	Key             string
-	Name            string
-	SaveURL         string
-	DeleteURL       string
-	Direction       string
-	Endings         []ChoiceOption
-	EndsByStory     bool
-	DoneWhen        string
-	HasMap          bool
-	Places          []PlaceOptionGroup
-	NoPlace         bool
-	Needs           []ChoiceOption
-	NeedOptions     []ChoiceOption
-	WaitedForBy     []StoryLink
-	Material        []ChoiceOption
-	MaterialOptions []ChoiceOption
-	Triggers        []StoryTrigger
-	// TriggersSelection opens the World's Triggers in the tree.
+	Key               string
+	Name              string
+	SaveURL           string
+	DeleteURL         string
+	Direction         string
+	Endings           []ChoiceOption
+	EndsByStory       bool
+	DoneWhen          string
+	HasMap            bool
+	Places            []PlaceOptionGroup
+	NoPlace           bool
+	Needs             []ChoiceOption
+	NeedOptions       []ChoiceOption
+	WaitedForBy       []StoryLink
+	Material          []ChoiceOption
+	MaterialOptions   []ChoiceOption
+	Triggers          []StoryTrigger
 	TriggersSelection string
 }
 
@@ -123,20 +121,16 @@ type StoryTrigger struct {
 	Kind string
 	When string
 	Ends bool
-	// Text is what the narrator reads.
 	Text string
 }
 
-// NewObjectiveForm is the dialog that names a new Objective and puts it into the story.
 type NewObjectiveForm struct {
 	FormAction string
 	WorldName  string
-	// Reference is the Objective that the new one goes after or beside.
-	Reference string
-	Spots     []ChoiceOption
+	Reference  string
+	Spots      []ChoiceOption
 }
 
-// The values of a new Objective's place in the story.
 const (
 	SpotAfter  = "after"
 	SpotBeside = "beside"
@@ -283,7 +277,6 @@ func storyObjective(w world.World, o world.Objective, selected, unneeded bool) *
 	}
 }
 
-// unfinished says what an Objective still lacks before a Game can play it.
 func unfinished(w world.World, o world.Objective) string {
 	noEnding := o.DoneWhen == "" && endingTrigger(w, o) == ""
 	switch {
@@ -298,7 +291,6 @@ func unfinished(w world.World, o world.Objective) string {
 	}
 }
 
-// endingTrigger is the Trigger that ends o, or "" when the World does not have it.
 func endingTrigger(w world.World, o world.Objective) ident.TriggerKey {
 	if slices.ContainsFunc(w.Triggers, func(tr world.Trigger) bool { return tr.Key == o.DoneBy }) {
 		return o.DoneBy
@@ -436,7 +428,6 @@ func triggerText(tr world.Trigger) string {
 	return tr.Narration.Direction
 }
 
-// triggerWhen says when a Trigger of a current Objective comes.
 func triggerWhen(entry preparedWorld, tr world.Trigger) string {
 	var parts []string
 	if tr.After != nil && *tr.After > 0 {
@@ -458,8 +449,7 @@ func triggerWhen(entry preparedWorld, tr world.Trigger) string {
 	return strings.ToUpper(text[:1]) + text[1:]
 }
 
-// BuildNewObjectiveForm offers the places next to reference, or next to the end of the story when
-// reference is no Objective of the World. It selects only spot, because each place changes what waits.
+// Pre-selects only SpotAfter when requested by spot, because each place changes what waits.
 func BuildNewObjectiveForm(w world.World, reference ident.ObjectiveKey, spot string) NewObjectiveForm {
 	form := NewObjectiveForm{
 		FormAction: "/worlds/" + encodeSelSegment(string(w.Key)) + "/objectives",
@@ -495,8 +485,7 @@ func BuildNewObjectiveForm(w world.World, reference ident.ObjectiveKey, spot str
 	return form
 }
 
-// AddedNote, EditedNote and DeletedNote say what an edit of the story also changed. w is the World
-// after the edit.
+// w must be the World after the edit.
 func AddedNote(w world.World, key ident.ObjectiveKey, changes world.StoryChanges) string {
 	note := quotedNames(w, []ident.ObjectiveKey{key}) + " is added."
 	if len(changes.Needs) > 0 {
@@ -509,7 +498,6 @@ func EditedNote(w world.World, changes world.StoryChanges) string {
 	return strings.TrimSpace(needsNote(w, changes) + startsNote(w, changes))
 }
 
-// UndoneNote says which Objectives an Undo changed.
 func UndoneNote(edited, restored world.World) string {
 	var back, gone, changed []string
 	for _, o := range restored.Objectives {

@@ -8,8 +8,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// Question is the <ObjectiveCheck> block that ends the prompt. It names each Objective by key
-// with its done_when, rendered with vars, and never with its direction.
 func Question(asked []world.Objective, vars preset.Vars) string {
 	escaped := prompt.EscapeVars(vars)
 	lines := make([]string, len(asked))

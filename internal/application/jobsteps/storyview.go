@@ -371,7 +371,6 @@ func combineOpeningAndTail(opening *story.Message, tail []story.Message, hasEarl
 	return append(msgs, tail...)
 }
 
-// Returns nil (no error) when the whole story fits or planning fails (missing preset, Connection, or Room).
 func (b *Steps) HistoryStartMessageID(ctx context.Context, gid ident.GameID) (*ident.MessageID, error) {
 	g, err := b.store.Game(ctx, gid)
 	if errors.Is(err, errtext.ErrNotFound) {

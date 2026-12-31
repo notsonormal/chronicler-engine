@@ -1100,7 +1100,6 @@ func testUpdateWorldActiveRoomGuard(t *testing.T, design memstore.Design) {
 		alphaBefore, err := env.Store.World(ctx, "alpha")
 		memstore.WantOK(t, "World alpha", err)
 
-		// Removing "yard" while g1 stands in "yard" must fail with ErrInUse and write nothing.
 		env.Commits.Reset()
 		err = env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
 			w.Map.Regions[0].Rooms = []world.Room{{ID: "hall", Name: "Entry Hall"}}
@@ -1117,7 +1116,6 @@ func testUpdateWorldActiveRoomGuard(t *testing.T, design memstore.Design) {
 			t.Fatalf("World changed after refused UpdateWorld")
 		}
 
-		// Inactive Swipe referencing "yard" must not block removing "yard" once active Swipe is in "hall".
 		memstore.WantOK(t, "add message with inactive yard swipe and active hall swipe", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
 			ids, e := tx.SaveText(story.NewMessage{
 				Kind:  story.MessageNarration,
@@ -1137,7 +1135,6 @@ func testUpdateWorldActiveRoomGuard(t *testing.T, design memstore.Design) {
 			return nil
 		}))
 
-		// Moving g1 to an added Room allows removing "hall" as well.
 		memstore.WantOK(t, "move game to added room", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
 			_, e := tx.SaveText(story.NewMessage{
 				Kind: story.MessageNarration,
@@ -1158,7 +1155,6 @@ func testUpdateWorldActiveRoomGuard(t *testing.T, design memstore.Design) {
 			return nil
 		}))
 
-		// Place g1 in "garden", then race UpdateWorld removing "garden" against Store.Update moving g1 out to "added_alley".
 		memstore.WantOK(t, "move game into garden", env.Store.Update(ctx, g1, func(tx ports.GameTx) error {
 			_, e := tx.SaveText(story.NewMessage{
 				Kind:  story.MessageNarration,

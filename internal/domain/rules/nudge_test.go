@@ -115,7 +115,6 @@ func TestRepeatingNudgeFiresEveryThreeObjectiveNarrationsAndStopsWhenConditionFa
 		}
 		state = out.State
 	}
-	// Due on 4, 7 and 10; 7 is skipped because the state starts in the hall.
 	if !slices.Equal(shownOn, []int{4, 10}) {
 		t.Fatalf("shown on narrations %v, want [4 10]", shownOn)
 	}

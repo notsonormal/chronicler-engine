@@ -46,8 +46,6 @@ type parsedCardChange struct {
 	message  uint64
 }
 
-// Cut-off answers are refused whole. When scenes succeed but card changes fail, ValidEntries
-// and IsCardRefusal are populated for try-2 recovery.
 func Read(answer calls.Answer, in Input) (ReadResult, error) {
 	if answer.StoppedAtLimit {
 		return ReadResult{}, &ports.ModelError{Kind: ports.ErrTooLong, RawResponse: answer.RawResponse}

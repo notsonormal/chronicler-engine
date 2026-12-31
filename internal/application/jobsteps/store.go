@@ -565,10 +565,9 @@ func gameNames(ctx context.Context, st ports.Store) ([]string, error) {
 }
 
 type txAdapter struct {
-	b   *Steps
-	gid ident.GameID
-	gtx ports.GameTx
-	// Deferred until commit so warnings only fire for persisted writes.
+	b           *Steps
+	gid         ident.GameID
+	gtx         ports.GameTx
 	afterCommit []func()
 }
 

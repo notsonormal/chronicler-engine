@@ -16,7 +16,6 @@ type ActiveGameRoom struct {
 	State       SwipeState
 }
 
-// RemovedMapRooms returns the map Rooms of before whose IDs are absent from after.
 func RemovedMapRooms(before, after world.Map) []world.Room {
 	var removed []world.Room
 	for _, room := range before.Rooms() {
@@ -27,8 +26,6 @@ func RemovedMapRooms(before, after world.Map) []world.Room {
 	return removed
 }
 
-// CheckWorldMapEdit refuses a World map edit when any existing Game of the World stands in a
-// map Room removed by the edit. Games standing in a kept Room or an added Room are allowed.
 func CheckWorldMapEdit(before, after world.Map, games []ActiveGameRoom) error {
 	if len(games) == 0 || len(RemovedMapRooms(before, after)) == 0 {
 		return nil
