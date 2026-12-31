@@ -6,11 +6,11 @@ import { expect, openDashboard, sendAction, test, waitForScreen } from "./suppor
 import { pollUntilReady } from "./support/screen";
 
 function prepareSmallHistoryWindow(dir: string): void {
-  const settingsPath = join(dir, "settings.json");
-  const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
-  settings.connections[0].max_context_tokens = 32768;
-  settings.connections[0].max_history_tokens = 400;
-  writeFileSync(settingsPath, JSON.stringify(settings));
+  const connectionsPath = join(dir, "connections.json");
+  const connections = JSON.parse(readFileSync(connectionsPath, "utf8"));
+  connections.connections[0].max_context_tokens = 32768;
+  connections.connections[0].max_history_tokens = 400;
+  writeFileSync(connectionsPath, JSON.stringify(connections));
 }
 
 function prepareKeyedFiona(dir: string): void {

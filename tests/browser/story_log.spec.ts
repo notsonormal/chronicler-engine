@@ -839,10 +839,10 @@ test("an invalid answer to a save reports in the slot of the entry and keeps the
 });
 
 function prepareShortHistoryLimit(dataDir: string, maxHistoryTokens: number): void {
-  const path = join(dataDir, "settings.json");
-  const settings = JSON.parse(readFileSync(path, "utf8"));
-  settings.connections[0].max_history_tokens = maxHistoryTokens;
-  writeFileSync(path, JSON.stringify(settings));
+  const path = join(dataDir, "connections.json");
+  const connections = JSON.parse(readFileSync(path, "utf8"));
+  connections.connections[0].max_history_tokens = maxHistoryTokens;
+  writeFileSync(path, JSON.stringify(connections));
 }
 
 function prepareEventTrigger(dataDir: string): void {
