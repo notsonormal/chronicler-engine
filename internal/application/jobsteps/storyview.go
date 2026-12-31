@@ -7,6 +7,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -27,17 +28,6 @@ type storyView struct {
 	cards        []story.CardChange
 	players      []story.PlayerChange
 	event        *prompt.Event
-}
-
-func openingStartPremise(msgs []story.Message) string {
-	if len(msgs) == 0 {
-		return ""
-	}
-	open := msgs[0]
-	if open.ActiveSwipeIndex < 0 || open.ActiveSwipeIndex >= len(open.Swipes) {
-		return ""
-	}
-	return open.Swipes[open.ActiveSwipeIndex].StartPremise
 }
 
 // readStoryView assumes msgs is non-empty and ends at the Message the call reads.
@@ -69,22 +59,25 @@ func (m *modelAdapter) readStoryView(ctx context.Context, g story.Game, snap job
 	rows := story.Rows(msgs)
 	return storyView{
 		world: w, persona: persona, settings: snap, room: room, state: state,
-		startPremise: openingStartPremise(msgs),
+		startPremise: storyview.OpeningStartPremise(msgs),
 		history:      historyOf(rows), rows: rows, memory: memory, cards: cards, players: players,
 	}, nil
 }
 
 func (v storyView) narration() prompt.Narration {
-	return prompt.Narration{
-		World: v.world, Persona: v.persona, Perspective: v.settings.Perspective, Tense: v.settings.Tense,
-		Room: v.room, Present: presentChars(v.world, v.state.CharactersPresent),
-		StartPremise: v.startPremise,
-		History:      v.history, AuthorsNote: v.settings.AuthorsNote,
-		ObjectiveProgress: v.state.Objectives, Nudges: dueNudgeTexts(v.state, v.world),
-		MemoryEntries: v.memory, CardChanges: v.cards, PlayerChanges: v.players,
-		LoadedEntries: v.state.LoadedEntries, HeldByRepeatingTriggers: v.state.HeldByRepeatingTriggers,
-		Event: v.event,
-	}
+	return storyview.NarrationInput{
+		GameSettings:  v.settings,
+		World:         v.world,
+		Persona:       v.persona,
+		Room:          v.room,
+		State:         v.state,
+		StartPremise:  v.startPremise,
+		History:       v.history,
+		MemoryEntries: v.memory,
+		CardChanges:   v.cards,
+		PlayerChanges: v.players,
+		Event:         v.event,
+	}.Build()
 }
 
 func (v storyView) varsAt(cut *ident.MessageID) preset.Vars {
@@ -138,7 +131,7 @@ func (b *Steps) collectPromptWithLoaded(ctx context.Context, call jobspec.Call, 
 	if err != nil {
 		return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordSettings, Err: err}
 	}
-	w, err := loadWorld(ctx, b.store, g.WorldKey)
+	w, err := storyview.LoadWorld(ctx, b.store, g.WorldKey)
 	if err != nil {
 		return callPrompt{}, &jobspec.ReadError{Record: jobspec.RecordWorld, Err: err}
 	}
@@ -153,7 +146,7 @@ func (b *Steps) collectPromptWithLoaded(ctx context.Context, call jobspec.Call, 
 	presetID := call.Settings.Presets.Preset(spec.presetType)
 	chosen, err := b.store.Preset(ctx, presetID)
 	if err != nil {
-		return callPrompt{}, presetReadError(presetID, err)
+		return callPrompt{}, storyview.PresetReadError(presetID, err)
 	}
 	conn, ok := cfg.SlotConnection(spec.presetType)
 	if !ok {
@@ -208,7 +201,7 @@ func (b *Steps) collectPromptWithLoaded(ctx context.Context, call jobspec.Call, 
 	rows := story.Rows(msgs)
 	narration := storyView{
 		world: w, persona: persona, settings: call.Settings, room: room, state: spec.state,
-		startPremise: openingStartPremise(msgs),
+		startPremise: storyview.OpeningStartPremise(msgs),
 		history:      spec.history,
 		memory:       appendMemoryEntries(mem, stagedEntries),
 		cards:        appendCardChanges(cards, stagedChanges),

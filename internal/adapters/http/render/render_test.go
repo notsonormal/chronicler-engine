@@ -444,7 +444,7 @@ func TestEveryTemplateParsesAndRunsOnAPopulatedAndAnEmptyModel(t *testing.T) {
 	for _, want := range []string{
 		`class="story-history-scrubber"`,
 		`class="story-history-cutoff"`,
-		`style="background-color:#60a5fa"`,
+		`class="story-history-char-dot story-history-char-dot-1"`,
 		`id="history-mw-4" data-mw-index="4" data-keep="open"`,
 		`&lt;script&gt;alert(1)&lt;/script&gt;`,
 		`<img src="a.png" alt="x" />`,

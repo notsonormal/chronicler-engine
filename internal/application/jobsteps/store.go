@@ -11,6 +11,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/presets"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -124,23 +125,12 @@ func (s *storeAdapter) Game(ctx context.Context, id jobspec.GameID) (jobspec.Gam
 	return jobspec.Game{ID: id, Failure: failureLineOf(g.Failure)}, nil
 }
 
-func settingsSnapshotOf(g story.Game) jobspec.Settings {
-	return jobspec.Settings{
-		Name:                  g.DisplayName,
-		OptionsAfterNarration: g.Settings.OptionsAlwaysOn,
-		Perspective:           string(g.Settings.Perspective),
-		Tense:                 string(g.Settings.Tense),
-		AuthorsNote:           g.Settings.AuthorsNote,
-		Presets:               g.Settings.Presets,
-	}
-}
-
 func (s *storeAdapter) Settings(ctx context.Context, id jobspec.GameID) (jobspec.Settings, error) {
 	g, err := s.b.store.Game(ctx, id)
 	if err != nil {
 		return jobspec.Settings{}, &jobspec.ReadError{Record: jobspec.RecordGame, Err: err}
 	}
-	return settingsSnapshotOf(g), nil
+	return storyview.SettingsSnapshotOf(g), nil
 }
 
 func (s *storeAdapter) Story(ctx context.Context, id jobspec.GameID) (jobspec.Story, error) {
@@ -211,13 +201,6 @@ func (s *storeAdapter) Dock(ctx context.Context, id jobspec.GameID) (jobspec.Doc
 	return d, nil
 }
 
-func presetReadError(id ident.PresetID, err error) error {
-	return &jobspec.ReadError{
-		Record: failure.Record("preset " + string(id)),
-		Err:    fmt.Errorf("the preset %s is not in the library: %w", id, err),
-	}
-}
-
 func (s *storeAdapter) Read(ctx context.Context, id jobspec.GameID, record jobspec.Record) error {
 	gid := id
 	switch record {
@@ -256,7 +239,7 @@ func (s *storeAdapter) Read(ctx context.Context, id jobspec.GameID, record jobsp
 			return &jobspec.ReadError{Record: jobspec.RecordGame, Err: err}
 		}
 		if _, err := s.b.store.Preset(ctx, g.Settings.Presets.System); err != nil {
-			return presetReadError(g.Settings.Presets.System, err)
+			return storyview.PresetReadError(g.Settings.Presets.System, err)
 		}
 		return nil
 	case jobspec.RecordWorld, failure.RecordCharacter:
@@ -277,7 +260,7 @@ func (s *storeAdapter) readWorldCheck(ctx context.Context, gid ident.GameID) err
 	if err != nil {
 		return &jobspec.ReadError{Record: jobspec.RecordSettings, Err: err}
 	}
-	w, err := loadWorld(ctx, s.b.store, g.WorldKey)
+	w, err := storyview.LoadWorld(ctx, s.b.store, g.WorldKey)
 	if err != nil {
 		return &jobspec.ReadError{Record: jobspec.RecordWorld, Err: err}
 	}
@@ -299,7 +282,7 @@ func (s *storeAdapter) readWorldCheck(ctx context.Context, gid ident.GameID) err
 		return fmt.Errorf("%s: %w", state.CurrentRoomID, jobspec.ErrNoRoom)
 	}
 	if _, err := s.b.store.Preset(ctx, g.Settings.Presets.System); err != nil {
-		return presetReadError(g.Settings.Presets.System, err)
+		return storyview.PresetReadError(g.Settings.Presets.System, err)
 	}
 	if _, ok := cfg.Connection(cfg.Slots.Narration); !ok {
 		return &jobspec.ReadError{Record: jobspec.RecordSettings, Err: errNoConnection}
@@ -323,7 +306,7 @@ func (s *storeAdapter) CheckActiveRoom(ctx context.Context, id jobspec.GameID, w
 		if err != nil {
 			return &jobspec.ReadError{Record: jobspec.RecordGame, Err: err}
 		}
-		if w, err = loadWorld(ctx, s.b.store, g.WorldKey); err != nil {
+		if w, err = storyview.LoadWorld(ctx, s.b.store, g.WorldKey); err != nil {
 			return &jobspec.ReadError{Record: jobspec.RecordWorld, Err: err}
 		}
 	}
@@ -350,7 +333,7 @@ func (s *storeAdapter) CheckStartState(ctx context.Context, id jobspec.GameID, v
 	if err != nil {
 		return nil, &jobspec.ReadError{Record: jobspec.RecordGame, Err: err}
 	}
-	w, err := loadWorld(ctx, s.b.store, g.WorldKey)
+	w, err := storyview.LoadWorld(ctx, s.b.store, g.WorldKey)
 	if err != nil {
 		return nil, &jobspec.ReadError{Record: jobspec.RecordWorld, Err: err}
 	}
@@ -608,7 +591,7 @@ func (t *txAdapter) Settings(context.Context, jobspec.GameID) (jobspec.Settings,
 	if err != nil {
 		return jobspec.Settings{}, &jobspec.ReadError{Record: jobspec.RecordGame, Err: err}
 	}
-	return settingsSnapshotOf(g), nil
+	return storyview.SettingsSnapshotOf(g), nil
 }
 
 func (t *txAdapter) Story(context.Context, jobspec.GameID) (jobspec.Story, error) {

@@ -124,7 +124,7 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 	if err != nil {
 		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordSettings, Err: err}
 	}
-	w, err := loadWorld(ctx, s.b.store, g.WorldKey)
+	w, err := storyview.LoadWorld(ctx, s.b.store, g.WorldKey)
 	if err != nil {
 		return jobspec.MemoryPlan{}, &jobspec.ReadError{Record: jobspec.RecordWorld, Err: err}
 	}
@@ -192,7 +192,7 @@ func (s *storyMemoryAdapter) WriteAhead(ctx context.Context, call jobspec.Call, 
 			presetID := call.Settings.Presets.Preset(kind)
 			p, err := s.b.store.Preset(ctx, presetID)
 			if err != nil {
-				return jobspec.MemoryPlan{}, presetReadError(presetID, err)
+				return jobspec.MemoryPlan{}, storyview.PresetReadError(presetID, err)
 			}
 			conn, ok := cfg.SlotConnection(kind)
 			if !ok {

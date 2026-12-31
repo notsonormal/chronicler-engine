@@ -443,7 +443,7 @@ func TestStoryHistoryHandlesDeletedWorldRoomDeletedCharacterAndFailedQuantifier(
 		t.Fatalf("deleted fallbacks = %+v", h.Entries[1].StateHeader)
 	}
 	page := a.Screen("story-history&history_page=1")
-	tag := regexp.MustCompile(`<span class="story-history-char-dot" aria-hidden="true" style="background-color:#[0-9a-f]{6}"></span><span>bob</span>`)
+	tag := regexp.MustCompile(`<span class="story-history-char-dot story-history-char-dot-(?:10|[1-9])" aria-hidden="true"></span><span>bob</span>`)
 	if !tag.MatchString(page) {
 		t.Errorf("deleted Character lacks its coloured tag: %s", page)
 	}
@@ -611,7 +611,7 @@ func TestStoryHistoryHTTPScreenPartPagingGameScopingDividerAndTags(t *testing.T)
 	g1Body := g1Res.Body.String()
 	for _, want := range []string{
 		`class="story-history-scrubber"`,
-		`class="story-history-char-dot"`,
+		`class="story-history-char-dot `,
 		`class="story-history-cutoff"`,
 		`class="story-history-memory-card"`,
 		`data-keep="open"`,

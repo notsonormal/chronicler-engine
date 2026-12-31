@@ -163,7 +163,7 @@ func stubHistoryFromOutline(outline []story.OutlineRow) []prompt.HistoryMessage 
 	return history
 }
 
-func presentChars(w world.World, ids []ident.CharacterID) []world.Character {
+func PresentChars(w world.World, ids []ident.CharacterID) []world.Character {
 	var out []world.Character
 	for _, id := range ids {
 		if c, ok := w.Character(id); ok {
@@ -173,7 +173,7 @@ func presentChars(w world.World, ids []ident.CharacterID) []world.Character {
 	return out
 }
 
-func dueNudgeTexts(state story.SwipeState, w world.World) []string {
+func DueNudgeTexts(state story.SwipeState, w world.World) []string {
 	triggers := rules.DueNudges(state, w)
 	if len(triggers) == 0 {
 		return nil
@@ -185,7 +185,7 @@ func dueNudgeTexts(state story.SwipeState, w world.World) []string {
 	return out
 }
 
-func openingStartPremise(msgs []story.Message) string {
+func OpeningStartPremise(msgs []story.Message) string {
 	if len(msgs) == 0 {
 		return ""
 	}
@@ -196,7 +196,22 @@ func openingStartPremise(msgs []story.Message) string {
 	return open.Swipes[open.ActiveSwipeIndex].StartPremise
 }
 
-func (in CutInput) baseNarration(startPremise string, history []prompt.HistoryMessage) prompt.Narration {
+type NarrationInput struct {
+	GameSettings  jobspec.Settings
+	World         world.World
+	Persona       world.Persona
+	Room          world.Room
+	State         story.SwipeState
+	StartPremise  string
+	History       []prompt.HistoryMessage
+	MemoryEntries []story.MemoryEntry
+	CardChanges   []story.CardChange
+	PlayerChanges []story.PlayerChange
+	LoadedEntries *story.LoadedEntries
+	Event         *prompt.Event
+}
+
+func (in NarrationInput) Build() prompt.Narration {
 	loaded := in.State.LoadedEntries
 	if in.LoadedEntries != nil {
 		loaded = *in.LoadedEntries
@@ -207,18 +222,35 @@ func (in CutInput) baseNarration(startPremise string, history []prompt.HistoryMe
 		Perspective:             in.GameSettings.Perspective,
 		Tense:                   in.GameSettings.Tense,
 		Room:                    in.Room,
-		Present:                 presentChars(in.World, in.State.CharactersPresent),
-		StartPremise:            startPremise,
-		History:                 history,
+		Present:                 PresentChars(in.World, in.State.CharactersPresent),
+		StartPremise:            in.StartPremise,
+		History:                 in.History,
 		AuthorsNote:             in.GameSettings.AuthorsNote,
 		ObjectiveProgress:       in.State.Objectives,
-		Nudges:                  dueNudgeTexts(in.State, in.World),
+		Nudges:                  DueNudgeTexts(in.State, in.World),
 		MemoryEntries:           in.MemoryEntries,
 		CardChanges:             in.CardChanges,
 		PlayerChanges:           in.PlayerChanges,
 		LoadedEntries:           loaded,
 		HeldByRepeatingTriggers: in.State.HeldByRepeatingTriggers,
+		Event:                   in.Event,
 	}
+}
+
+func (in CutInput) baseNarration(startPremise string, history []prompt.HistoryMessage) prompt.Narration {
+	return NarrationInput{
+		GameSettings:  in.GameSettings,
+		World:         in.World,
+		Persona:       in.Persona,
+		Room:          in.Room,
+		State:         in.State,
+		StartPremise:  startPremise,
+		History:       history,
+		MemoryEntries: in.MemoryEntries,
+		CardChanges:   in.CardChanges,
+		PlayerChanges: in.PlayerChanges,
+		LoadedEntries: in.LoadedEntries,
+	}.Build()
 }
 
 func applyCandidateAction(n prompt.Narration, cand CutCandidate, lastID ident.MessageID) prompt.Narration {
@@ -293,7 +325,7 @@ func loadWindowedRowsWithOpening(
 		}
 	}
 
-	startPremise := openingStartPremise(openingMsgs)
+	startPremise := OpeningStartPremise(openingMsgs)
 	applyLoaded(openingMsgs)
 
 	tailStart := max(windowStart, 1)
@@ -326,7 +358,7 @@ func PlanWindowedCuts(
 	if err != nil {
 		return WindowedCutPlan{}, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
 	}
-	startPremise := openingStartPremise(openWin.Messages)
+	startPremise := OpeningStartPremise(openWin.Messages)
 
 	lastID := in.Outline[len(in.Outline)-1].ID
 	stubHistory := stubHistoryFromOutline(in.Outline)

@@ -380,7 +380,7 @@
     if (reloadBtn) reloadBtn.click();
   });
 
-  // Loaded after dashboard-dialog.js in index.html so its htmx:beforeSwap (409 swap/target) and htmx:afterSwap (default focus) handlers run first.
+  // Loaded after dashboard-dialog.js in index.html so dashboard-dialog.js's htmx:beforeSwap (409 swap/target) and htmx:afterSwap (default focus) handlers run first.
   document.body.addEventListener("htmx:afterSwap", function (evt) {
     if (!evt.detail || evt.detail.target !== editDialogBody) return;
     if (pendingGameCardRestore) {

@@ -113,7 +113,7 @@ function showEditForm(id) {
 
 function clearEditState(reload = true) {
   document
-    .querySelectorAll("#story-log [data-editing]")
+    .querySelectorAll("#story-log [data-editing], #story-log [data-draft-game]")
     .forEach((entry) => {
       entry.removeAttribute("data-editing");
       entry.removeAttribute("data-draft-game");
@@ -127,7 +127,11 @@ function clearEditState(reload = true) {
 }
 
 function revertEdit(reload = true) {
-  if (editState === null) return;
+  if (editState === null) {
+    clearEditState(false);
+    unlockEditing();
+    return;
+  }
   const wasPinned = editState.pinnedToBottom;
   const entry = document.querySelector(`[data-id="${editState.id}"]`);
   if (entry) {

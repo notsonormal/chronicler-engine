@@ -14,6 +14,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/application/quantifier"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
@@ -417,7 +418,7 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	if err != nil {
 		return skipQuantifier(jobspec.RecordSettings, err)
 	}
-	w, err := loadWorld(ctx, m.b.store, g.WorldKey)
+	w, err := storyview.LoadWorld(ctx, m.b.store, g.WorldKey)
 	if err != nil {
 		return skipQuantifier(jobspec.RecordWorld, err)
 	}
@@ -429,7 +430,7 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	qPresetID := call.Settings.Presets.Quantifier
 	qPreset, err := m.b.store.Preset(ctx, qPresetID)
 	if err != nil {
-		return jobspec.QuantifierResult{Log: jobspec.CallLog{Skip: true}}, presetReadError(qPresetID, err)
+		return jobspec.QuantifierResult{Log: jobspec.CallLog{Skip: true}}, storyview.PresetReadError(qPresetID, err)
 	}
 	conn, ok := cfg.SlotConnection(preset.Quantifier)
 	if !ok {
@@ -480,13 +481,13 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	}
 	startPremise := ""
 	if idx == 0 || (len(recent) > 0 && recent[0].ID == rows[0].ID) {
-		startPremise = openingStartPremise(msgs)
+		startPremise = storyview.OpeningStartPremise(msgs)
 	}
 	overlaidWorld := w
 	overlaidWorld.Characters = overlaid.Characters
 	in := quantifier.Input{
 		Preset: qPreset, World: overlaidWorld, Persona: overlaid.Persona, Room: room,
-		Present: presentChars(overlaidWorld, state.CharactersPresent), AddedRooms: added,
+		Present: storyview.PresentChars(overlaidWorld, state.CharactersPresent), AddedRooms: added,
 		Recent: recent, Latest: latest, StartPremise: startPremise,
 	}
 	known := make([]ident.CharacterID, 0, len(w.Characters))
@@ -542,7 +543,7 @@ func (m *modelAdapter) Options(ctx context.Context, call jobspec.Call) (jobspec.
 	optPresetID := call.Settings.Presets.Options
 	optPreset, err := m.b.store.Preset(ctx, optPresetID)
 	if err != nil {
-		return skipOptions(presetReadError(optPresetID, err))
+		return skipOptions(storyview.PresetReadError(optPresetID, err))
 	}
 	conn, ok := cfg.SlotConnection(preset.Options)
 	if !ok {
@@ -554,7 +555,7 @@ func (m *modelAdapter) Options(ctx context.Context, call jobspec.Call) (jobspec.
 	if !agentOn(cfg, "options") {
 		return skipOptions(jobspec.ErrNoOptionsAgent)
 	}
-	w, err := loadWorld(ctx, m.b.store, g.WorldKey)
+	w, err := storyview.LoadWorld(ctx, m.b.store, g.WorldKey)
 	if err != nil {
 		return skipOptions(&jobspec.ReadError{Record: jobspec.RecordWorld, Err: err})
 	}
@@ -616,16 +617,6 @@ func chatRoleOf(k story.MessageKind) ports.ChatRole {
 	return ports.RoleUser
 }
 
-func presentChars(w world.World, ids []ident.CharacterID) []world.Character {
-	var out []world.Character
-	for _, id := range ids {
-		if c, ok := w.Character(id); ok {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
 func toCallError(err error) *jobspec.CallError {
 	var missing *ports.MissingKeyError
 	if errors.As(err, &missing) {
@@ -679,16 +670,4 @@ func toCallError(err error) *jobspec.CallError {
 		ce.Failure = jobspec.CallOther
 	}
 	return ce
-}
-
-func dueNudgeTexts(state story.SwipeState, w world.World) []string {
-	triggers := rules.DueNudges(state, w)
-	if len(triggers) == 0 {
-		return nil
-	}
-	out := make([]string, len(triggers))
-	for i, tr := range triggers {
-		out[i] = tr.Nudge
-	}
-	return out
 }

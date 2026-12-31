@@ -12,19 +12,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-func loadWorld(ctx context.Context, st ports.Store, key ident.WorldKey) (world.World, error) {
-	w, err := st.World(ctx, key)
-	if err != nil {
-		return world.World{}, err
-	}
-	chars, err := st.Characters(ctx, key)
-	if err != nil {
-		return world.World{}, err
-	}
-	w.Characters = chars
-	return w, nil
-}
-
 func loadPersona(ctx context.Context, st ports.Store, key ident.PersonaKey) (world.Persona, error) {
 	return st.Persona(ctx, key)
 }

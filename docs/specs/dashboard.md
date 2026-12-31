@@ -408,7 +408,7 @@ And the status display answers Ready
 Given a Game whose Job ends as one row of the Examples table below
 When the client requests GET /screen?parts=status-display
 Then the status element carries data-last-job-end with the mark of that row
-When the client sends a clearing event (a new Action, Autoplay start, Stop while idle, swipe switch, delete of the last Message, or Game reset)
+When the client sends a clearing event (a new Action while its Job is held, Autoplay start while the run is held, Stop while idle, swipe switch, delete of the last Message, or Game reset)
 And the client requests GET /screen?parts=status-display
 Then the status element carries no data-last-job-end attribute
 

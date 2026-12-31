@@ -11,24 +11,11 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-var storyHistoryTagColors = [views.CharacterTagPaletteCount]string{
-	"#60a5fa",
-	"#34d399",
-	"#f472b6",
-	"#fbbf24",
-	"#a78bfa",
-	"#2dd4bf",
-	"#fb7185",
-	"#f97316",
-	"#38bdf8",
-	"#a3e635",
-}
-
-func storyHistoryTagColor(slot int) string {
-	if slot >= 1 && slot <= len(storyHistoryTagColors) {
-		return storyHistoryTagColors[slot-1]
+func storyHistoryTagDotClass(slot int) string {
+	if slot >= 1 && slot <= views.CharacterTagPaletteCount {
+		return fmt.Sprintf("story-history-char-dot-%d", slot)
 	}
-	return "#a3a3a3"
+	return ""
 }
 
 type storyHistoryBandData struct {
@@ -52,8 +39,8 @@ type storyHistoryMarkerData struct {
 }
 
 type storyHistoryCharTagData struct {
-	Name  string
-	Color string
+	Name     string
+	DotClass string
 }
 
 type storyHistoryStateHeaderData struct {
@@ -291,8 +278,8 @@ func renderStoryHistoryStateHeader(index int, h *views.StoryHistoryStateHeader) 
 	chars := make([]storyHistoryCharTagData, 0, len(h.CharactersPresent))
 	for _, ch := range h.CharactersPresent {
 		chars = append(chars, storyHistoryCharTagData{
-			Name:  ch.Name,
-			Color: storyHistoryTagColor(ch.ColorSlot),
+			Name:     ch.Name,
+			DotClass: storyHistoryTagDotClass(ch.ColorSlot),
 		})
 	}
 	return &storyHistoryStateHeaderData{
