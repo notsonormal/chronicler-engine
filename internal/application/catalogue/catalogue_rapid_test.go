@@ -394,6 +394,7 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 			case "update_world":
 				wk := m.pickWorldKey(rt)
 				tag := m.nextTag(rt)
+				w, exists := m.worlds[wk]
 				meta := world.WorldMeta{
 					Key:          wk,
 					Name:         "Edited " + tag,
@@ -402,8 +403,10 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 					Perspective:  world.PerspectiveSecond,
 					Tense:        world.TensePresent,
 				}
+				if exists {
+					meta.Map = w.Map.Clone()
+				}
 				err := worldsSvc.Update(ctx, wk, meta)
-				w, exists := m.worlds[wk]
 				if !exists {
 					if !errors.Is(err, errtext.ErrNotFound) {
 						rt.Fatalf("update missing world %q err = %v", wk, err)

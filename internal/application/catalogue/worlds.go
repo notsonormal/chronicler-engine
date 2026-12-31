@@ -75,8 +75,8 @@ func (s *Worlds) Details(ctx context.Context, key ident.WorldKey) (WorldDetails,
 }
 
 func (s *Worlds) Create(ctx context.Context, meta world.WorldMeta) error {
-	if meta.Key == "" {
-		return invalid("World key cannot be empty")
+	if _, err := world.ValidateCardKey(string(meta.Key), "World"); err != nil {
+		return invalid(err.Error())
 	}
 	meta.DefaultScenarioID = ""
 	if err := s.store.CreateWorld(ctx, meta); err != nil {

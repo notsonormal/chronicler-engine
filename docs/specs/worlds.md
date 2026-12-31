@@ -408,3 +408,32 @@ When the client POST /worlds/import with a missing file, non-zip bytes, a damage
 Then each response answers 400 (or 413 when the upload exceeds the compressed limit) with an error fragment
 And no World, Character, Persona, or uploaded image is created or modified
 ```
+
+### World key validation and active-Room guard
+
+#### Scenario 34: Creating a World with an unsafe key answers 400 and stores nothing
+
+```gherkin
+Given an app state with no World for the submitted key
+When the client POST /worlds with a key holding "/", "?", "#", "%", whitespace, an uppercase letter, or a leading digit
+Then each response status is "400 Bad Request"
+And the first line of each body starts with `The World "Typed Name" was not created:`
+And no World is stored for that key
+```
+
+#### Scenario 35: A World update removing a map Room where an existing Game stands answers 400 while kept and added Rooms pass
+
+```gherkin
+Given a seeded World with map Rooms "hall" ("Great Hall") and "cellar" ("Wine Cellar")
+And an existing Game "Courtyard Game" standing in "hall"
+When the client POST /worlds/{key} with a map that removes "hall"
+Then the response status is "400 Bad Request"
+And the first line of the body starts with `The World "Typed Name" was not saved:` and names the removed Room and "Courtyard Game"
+And the stored World keeps its map unchanged
+When the client POST /worlds/{key} with a map that keeps "hall" and removes "cellar"
+Then the response is a 200 with an empty body
+And the stored World holds the updated map
+When a Game of that World stands in an added Room outside the map and the client POST /worlds/{key} with a map that removes "hall"
+Then the response is a 200 with an empty body
+And the stored World holds the updated map
+```
