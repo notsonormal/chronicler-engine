@@ -264,12 +264,12 @@ func (r *Reader) buildSentSlices(
 	totalTokens := 0
 
 	for i, sp := range spans {
-		kind := prompt.PartKind(sp.Kind)
+		kind := sp.Kind
 		sk := sliceKindForPartKind(kind)
 		si := sliceIdx[sk]
 
 		name := sp.Name
-		switch kind { //nolint:exhaustive // only message-numbered part kinds need ordinal labels
+		switch kind {
 		case prompt.PartMessage:
 			if better, ok := msgNames[sp.Item]; ok {
 				name = better
@@ -296,7 +296,7 @@ func (r *Reader) buildSentSlices(
 		}
 
 		item := ContextItem{
-			Kind:       sp.Kind,
+			Kind:       string(sp.Kind),
 			ID:         sp.Item,
 			Name:       name,
 			StatusNote: fmt.Sprintf("%d B", sp.Length),
@@ -381,7 +381,7 @@ func partChangedSinceCall(
 	}
 	// When prompt text is not stored, container-wrapped parts shift token estimates as
 	// wrapper tags move across siblings, even when the underlying item is unchanged.
-	switch kind { //nolint:exhaustive // unwrapped standalone part kinds compare token counts
+	switch kind {
 	case prompt.PartMessage, prompt.PartLoadedCharacter, prompt.PartLoadedLore,
 		prompt.PartCharacter, prompt.PartWorld, prompt.PartWorldLore,
 		prompt.PartOpening, prompt.PartMemoryEntry, prompt.PartObjective, prompt.PartObjectiveLore:
@@ -412,7 +412,7 @@ func isPersistentPartKind(kind prompt.PartKind) bool {
 }
 
 func defaultSentPartName(kind prompt.PartKind, item string) string {
-	switch kind { //nolint:exhaustive // fallback defaults to kind string
+	switch kind {
 	case prompt.PartPresetRole:
 		return "Role"
 	case prompt.PartPresetInstructions:

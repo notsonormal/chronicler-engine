@@ -10,6 +10,8 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
+	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -267,46 +269,62 @@ func formBool(raw string) bool {
 	return v == "true" || v == "on" || v == "1"
 }
 
-func (s *server) writeSettingsError(w http.ResponseWriter, method string, words httpkit.Words, item string, err error, notFoundAs404 bool) {
-	item = strings.TrimSpace(item)
-	var status int
-	var line1 string
-	var line2 string
+type httpErrorMapping struct {
+	err    error
+	status int
+	reason string
+}
 
+var sentinelErrorMappings = []httpErrorMapping{
+	{err: errtext.ErrStorageLimit, status: http.StatusRequestEntityTooLarge, reason: "storage-limit"},
+	{err: games.ErrGameFileTooLarge, status: http.StatusRequestEntityTooLarge, reason: "file-too-large"},
+	{err: catalogue.ErrWorldFileTooLarge, status: http.StatusRequestEntityTooLarge, reason: "file-too-large"},
+	{err: errtext.ErrNotFound, status: http.StatusBadRequest, reason: "not-found"},
+	{err: errtext.ErrInvalidInput, status: http.StatusBadRequest, reason: "invalid-input"},
+	{err: errtext.ErrDuplicateName, status: http.StatusBadRequest, reason: "duplicate-name"},
+	{err: errtext.ErrKeyReserved, status: http.StatusBadRequest, reason: "key-reserved"},
+	{err: errtext.ErrInUse, status: http.StatusBadRequest, reason: "in-use"},
+	{err: errtext.ErrReadOnly, status: http.StatusBadRequest, reason: "read-only"},
+	{err: errtext.ErrPresetModeNotAllowed, status: http.StatusBadRequest, reason: "preset-mode-not-allowed"},
+}
+
+func wordsPrefix(words httpkit.Words, item string) string {
+	item = strings.TrimSpace(item)
 	noun := words.Noun
 	if item != "" {
 		noun += ` "` + item + `"`
 	}
 	what := "the " + noun + " " + words.Predicate
-	prefix := strings.ToUpper(what[:1]) + what[1:]
+	return strings.ToUpper(what[:1]) + what[1:]
+}
 
-	switch {
-	case errors.Is(err, errtext.ErrStorageLimit):
-		status = http.StatusRequestEntityTooLarge
-		if rl := httpkit.RequestLogFor(w); rl != nil {
-			rl.Reason = "storage-limit"
+func classifyError(err error, notFoundAs404 bool) (status int, reason, msg string, matched bool) {
+	for _, m := range sentinelErrorMappings {
+		if errors.Is(err, m.err) {
+			status = m.status
+			if errors.Is(m.err, errtext.ErrNotFound) && notFoundAs404 {
+				status = http.StatusNotFound
+			}
+			return status, m.reason, stripSentinel(err), true
 		}
-		msg := stripSentinel(err)
-		line1 = prefix + ": " + ensurePeriod(msg)
-	case errors.Is(err, errtext.ErrNotFound) && notFoundAs404:
-		status = http.StatusNotFound
-		msg := stripSentinel(err)
-		line1 = prefix + ": " + ensurePeriod(msg)
-	case errors.Is(err, errtext.ErrNotFound),
-		errors.Is(err, errtext.ErrInvalidInput),
-		errors.Is(err, errtext.ErrDuplicateName),
-		errors.Is(err, errtext.ErrKeyReserved),
-		errors.Is(err, errtext.ErrInUse),
-		errors.Is(err, errtext.ErrReadOnly),
-		errors.Is(err, errtext.ErrPresetModeNotAllowed):
-		status = http.StatusBadRequest
-		if rl := httpkit.RequestLogFor(w); rl != nil {
-			rl.Reason = settingsErrorReason(err)
+	}
+	var gameInvalid *games.InvalidError
+	if errors.As(err, &gameInvalid) {
+		return http.StatusBadRequest, "invalid", err.Error(), true
+	}
+	return http.StatusInternalServerError, "", "", false
+}
+
+func (s *server) writeSettingsError(w http.ResponseWriter, method string, words httpkit.Words, item string, err error, notFoundAs404 bool) {
+	prefix := wordsPrefix(words, item)
+	status, reason, msg, matched := classifyError(err, notFoundAs404)
+	var line1, line2 string
+	if matched {
+		if rl := httpkit.RequestLogFor(w); rl != nil && status != http.StatusNotFound {
+			rl.Reason = reason
 		}
-		msg := stripSentinel(err)
 		line1 = prefix + ": " + ensurePeriod(msg)
-	default:
-		status = http.StatusInternalServerError
+	} else {
 		if rl := httpkit.RequestLogFor(w); rl != nil {
 			rl.Err = err.Error()
 		}
@@ -324,31 +342,10 @@ func (s *server) writeSettingsError(w http.ResponseWriter, method string, words 
 	httpkit.Fragment(w, status, line1)
 }
 
-func settingsErrorReason(err error) string {
-	switch {
-	case errors.Is(err, errtext.ErrNotFound):
-		return "not-found"
-	case errors.Is(err, errtext.ErrInvalidInput):
-		return "invalid-input"
-	case errors.Is(err, errtext.ErrDuplicateName):
-		return "duplicate-name"
-	case errors.Is(err, errtext.ErrKeyReserved):
-		return "key-reserved"
-	case errors.Is(err, errtext.ErrInUse):
-		return "in-use"
-	case errors.Is(err, errtext.ErrReadOnly):
-		return "read-only"
-	case errors.Is(err, errtext.ErrPresetModeNotAllowed):
-		return "preset-mode-not-allowed"
-	default:
-		return "invalid"
-	}
-}
-
 func stripSentinel(err error) string {
 	msg := err.Error()
-	for _, sentinel := range []error{errtext.ErrInvalidInput, errtext.ErrDuplicateName, errtext.ErrKeyReserved, errtext.ErrInUse, errtext.ErrNotFound, errtext.ErrReadOnly, errtext.ErrPresetModeNotAllowed, errtext.ErrStorageLimit} {
-		prefix := sentinel.Error() + ": "
+	for _, m := range sentinelErrorMappings {
+		prefix := m.err.Error() + ": "
 		if trimmed, ok := strings.CutPrefix(msg, prefix); ok {
 			return trimmed
 		}

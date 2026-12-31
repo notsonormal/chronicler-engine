@@ -105,7 +105,7 @@ type Refusal struct {
 type PlayerFieldEdit struct {
 	Field             story.CardField
 	PartnerKind       story.CardTargetKind
-	PartnerID         string
+	PartnerID         ident.CharacterID
 	StartingText      string
 	StartingWorldText *string
 	NewText           string
@@ -113,16 +113,16 @@ type PlayerFieldEdit struct {
 
 type PlayerCardEdit struct {
 	TargetKind story.CardTargetKind
-	TargetID   string
+	TargetID   ident.CharacterID
 	Fields     []PlayerFieldEdit
 }
 
 type PlayerFieldReset struct {
 	TargetKind        story.CardTargetKind
-	TargetID          string
+	TargetID          ident.CharacterID
 	Field             story.CardField
 	PartnerKind       story.CardTargetKind
-	PartnerID         string
+	PartnerID         ident.CharacterID
 	StartingText      string
 	StartingWorldText *string
 }
@@ -136,7 +136,7 @@ type CardChangeUndo struct {
 type CardFieldConflict struct {
 	Field       story.CardField
 	PartnerKind story.CardTargetKind
-	PartnerID   string
+	PartnerID   ident.CharacterID
 	CurrentText string
 	WorldText   string
 	LastEditor  story.CardFieldEditor

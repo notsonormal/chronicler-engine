@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobs"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
@@ -14,12 +15,12 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestPresetSamplersAndConnectionMaxOutputTokensReachModelCalls(t *testing.T) {
 	t.Parallel()
-	shipped := memstore.DefaultShipped()
+	shipped := storetest.DefaultShipped()
 	shipped.Worlds[0].Scenarios[0].StartingRoomID = "yard"
 	shipped.DefaultSettings.Connections = []settings.Connection{
 		{ID: "conn-narr", Name: "Narr", Provider: settings.ProviderMock, Model: "m-n", MaxContextTokens: 65536, MaxOutputTokens: 10000},
@@ -38,9 +39,9 @@ func TestPresetSamplersAndConnectionMaxOutputTokensReachModelCalls(t *testing.T)
 	}
 
 	ctx := context.Background()
-	clock := memstore.NewClock(memstore.BaseTime())
+	clock := storetest.NewClock(storetest.BaseTime())
 	st, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock.Now})
-	memstore.WantOK(t, "memstore.Open", err)
+	storetest.WantOK(t, "memstore.Open", err)
 	t.Cleanup(func() { _ = st.Close() })
 
 	sysTemp, sysTopP, quantTemp, optTemp := 0.3, 0.85, 0.5, 0.7
@@ -63,17 +64,17 @@ func TestPresetSamplersAndConnectionMaxOutputTokensReachModelCalls(t *testing.T)
 			Parameters: preset.GenerationParameters{Temperature: &optTemp},
 		},
 	} {
-		memstore.WantOK(t, "SavePreset "+string(p.ID), st.SavePreset(ctx, p))
+		storetest.WantOK(t, "SavePreset "+string(p.ID), st.SavePreset(ctx, p))
 	}
 
-	gs := memstore.SampleGameSettings()
+	gs := storetest.SampleGameSettings()
 	gs.Presets.System = "sys-tuned"
 	gs.Presets.Quantifier = "quant-tuned"
 	gs.Presets.Options = "opt-tuned"
 	gid, err := st.CreateGame(ctx, story.NewGame{
 		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-params", DisplayName: "Params", Settings: gs,
 	})
-	memstore.WantOK(t, "CreateGame", err)
+	storetest.WantOK(t, "CreateGame", err)
 
 	m := mock.New()
 	m.Queue("narration", mock.Reply{Text: "You look around."})

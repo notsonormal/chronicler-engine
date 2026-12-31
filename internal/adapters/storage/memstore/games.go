@@ -63,7 +63,7 @@ func (s *memStore) CreateGame(_ context.Context, ng story.NewGame) (ident.GameID
 		if !per.FitsWorld(ng.WorldKey) {
 			return false, fmt.Errorf("%w: persona %q, world %q", ports.ErrPersonaMismatch, ng.PersonaKey, ng.WorldKey)
 		}
-		if err := s.checkBundleLocked(ng.Settings.Presets, ng.Settings.NarratorMode); err != nil {
+		if err := ng.Settings.Presets.Check(ng.Settings.NarratorMode, s.presetLookup(nil)); err != nil {
 			return false, err
 		}
 		g := story.Game{
@@ -237,7 +237,6 @@ func (s *memStore) PlayerChanges(_ context.Context, id ident.GameID) ([]story.Pl
 	return s.games.PlayerChanges(id)
 }
 
-// Models a pre-existing database row.
 func SetLegacyGamePresets(st ports.Store, id ident.GameID, mode world.NarratorMode, bundle settings.ModePresetBundle) error {
 	var ms *memStore
 	switch x := st.(type) {

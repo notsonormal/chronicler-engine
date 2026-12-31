@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/presets"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -15,14 +16,14 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func openTestService(t *testing.T) (*presets.Service, ports.Store, *atomic.Int64) {
 	t.Helper()
 	var commits atomic.Int64
 	st, err := memstore.Open(ports.Options{
-		Shipped:  memstore.DefaultShipped(),
+		Shipped:  storetest.DefaultShipped(),
 		OnCommit: func() { commits.Add(1) },
 	})
 	if err != nil {
@@ -48,6 +49,9 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 	}
 	if _, err := svc.Create(ctx, presets.CreateInput{Name: "   ", Type: "system"}); !errors.Is(err, errtext.ErrInvalidInput) {
 		t.Fatalf("blank name err = %v", err)
+	}
+	if _, err := svc.Create(ctx, presets.CreateInput{Name: "EmptyModes", Type: "system", AllowedModes: []world.NarratorMode{}}); !errors.Is(err, errtext.ErrInvalidInput) || !strings.Contains(err.Error(), "Choose at least one mode") {
+		t.Fatalf("empty AllowedModes create err = %v", err)
 	}
 	if commits.Load() != 0 {
 		t.Fatalf("failed creates bumped OnCommit %d times", commits.Load())
@@ -84,6 +88,9 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 	}
 	if updated.ResponseLength != preset.LengthShort || len(updated.AllowedModes) != 2 || updated.Type != preset.System {
 		t.Fatalf("updated lost preserved fields: %+v", updated)
+	}
+	if _, err := svc.Update(ctx, created.ID, presets.UpdateInput{Name: "Alpha", AllowedModes: []world.NarratorMode{}}); !errors.Is(err, errtext.ErrInvalidInput) || !strings.Contains(err.Error(), "Choose at least one mode") {
+		t.Fatalf("empty AllowedModes update err = %v", err)
 	}
 
 	opt, err := svc.Create(ctx, presets.CreateInput{Name: "OptA", Type: "options", OptionCount: &two})
@@ -156,7 +163,7 @@ func TestCreateUpdateDuplicateAndDeleteLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	gs := memstore.SampleGameSettings()
+	gs := storetest.SampleGameSettings()
 	gs.NarratorMode = world.ModeInteractiveFiction
 	gs.Presets.System = ifOnly.ID
 	g1, err := st.CreateGame(ctx, story.NewGame{WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1", Settings: gs})

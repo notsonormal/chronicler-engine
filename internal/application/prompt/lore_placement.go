@@ -227,7 +227,7 @@ func (p lorePlacer) cardPartnerDeltaChars(
 	}
 	relevant := false
 	for _, rel := range ch.Relationships {
-		if extraCharIDs[rel.With] {
+		if !rel.WithPersona && extraCharIDs[rel.With] {
 			relevant = true
 			break
 		}

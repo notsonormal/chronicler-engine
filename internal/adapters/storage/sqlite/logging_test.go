@@ -11,7 +11,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/sqlite"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestOpenSQLiteLogsMigrationAndOpen(t *testing.T) {
@@ -22,9 +22,9 @@ func TestOpenSQLiteLogsMigrationAndOpen(t *testing.T) {
 
 	var buf bytes.Buffer
 	debugLog := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped(), Log: debugLog})
-	memstore.WantOK(t, "OpenSQLite fresh", err)
-	memstore.WantOK(t, "Close fresh", st.Close())
+	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped(), Log: debugLog})
+	storetest.WantOK(t, "OpenSQLite fresh", err)
+	storetest.WantOK(t, "Close fresh", st.Close())
 
 	freshOut := buf.String()
 	wantMig := fmt.Sprintf("level=INFO msg=\"migrated database\" from_version=0 to_version=%d", latest)
@@ -37,9 +37,9 @@ func TestOpenSQLiteLogsMigrationAndOpen(t *testing.T) {
 	}
 
 	buf.Reset()
-	st2, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped(), Log: debugLog})
-	memstore.WantOK(t, "OpenSQLite reopen", err)
-	memstore.WantOK(t, "Close reopen", st2.Close())
+	st2, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped(), Log: debugLog})
+	storetest.WantOK(t, "OpenSQLite reopen", err)
+	storetest.WantOK(t, "Close reopen", st2.Close())
 
 	reopenOut := buf.String()
 	if strings.Contains(reopenOut, "migrated database") {
@@ -52,9 +52,9 @@ func TestOpenSQLiteLogsMigrationAndOpen(t *testing.T) {
 	buf.Reset()
 	infoLog := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	infoDB := filepath.Join(t.TempDir(), "info.db")
-	st3, err := sqlite.OpenSQLite(ctx, infoDB, ports.Options{Shipped: memstore.DefaultShipped(), Log: infoLog})
-	memstore.WantOK(t, "OpenSQLite info", err)
-	memstore.WantOK(t, "Close info", st3.Close())
+	st3, err := sqlite.OpenSQLite(ctx, infoDB, ports.Options{Shipped: storetest.DefaultShipped(), Log: infoLog})
+	storetest.WantOK(t, "OpenSQLite info", err)
+	storetest.WantOK(t, "Close info", st3.Close())
 
 	infoOut := buf.String()
 	if !strings.Contains(infoOut, wantMig) {

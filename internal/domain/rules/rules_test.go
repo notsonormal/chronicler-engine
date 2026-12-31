@@ -107,14 +107,14 @@ func TestEntersAndLeavesCountEncounters(t *testing.T) {
 	if len(out.CharactersPresent) != 1 || out.CharactersPresent[0] != "lyra" {
 		t.Fatalf("%+v", out.CharactersPresent)
 	}
-	if e := out.Encounters["lyra"]; e.TimesMet != 1 || !e.CurrentlyMeeting {
+	if e := out.Encounters["lyra"]; e.TimesMet != 1 {
 		t.Fatalf("lyra %+v", e)
 	}
-	if e := out.Encounters["alec"]; e.TimesMet != 1 || e.CurrentlyMeeting {
+	if e := out.Encounters["alec"]; e.TimesMet != 1 {
 		t.Fatalf("alec %+v", e)
 	}
 	back := apply(t, out, rules.QuantifierResult{Present: []ident.CharacterID{"alec", "lyra"}})
-	if e := back.Encounters["alec"]; e.TimesMet != 2 || !e.CurrentlyMeeting {
+	if e := back.Encounters["alec"]; e.TimesMet != 2 {
 		t.Fatalf("alec again %+v", e)
 	}
 	if e := back.Encounters["lyra"]; e.TimesMet != 1 {
@@ -136,8 +136,8 @@ func TestRepeatedCharacterInQuantifierResultIsPresentAndMetOnce(t *testing.T) {
 	if len(out.CharactersPresent) != 1 || out.CharactersPresent[0] != "lyra" {
 		t.Fatalf("present: %v, want [lyra]", out.CharactersPresent)
 	}
-	if e := out.Encounters["lyra"]; e.TimesMet != 1 || !e.CurrentlyMeeting {
-		t.Fatalf("lyra encounter: %+v, want times_met=1 currently_meeting=true", e)
+	if e := out.Encounters["lyra"]; e.TimesMet != 1 {
+		t.Fatalf("lyra encounter: %+v, want times_met=1", e)
 	}
 }
 
@@ -154,13 +154,13 @@ func TestAStateThatNamesADeletedCharacterStillUpdates(t *testing.T) {
 	t.Parallel()
 	start := startState()
 	start.CharactersPresent = []ident.CharacterID{"alec", "ghost"}
-	start.Encounters["ghost"] = story.Encounter{TimesMet: 1, CurrentlyMeeting: true}
+	start.Encounters["ghost"] = story.Encounter{TimesMet: 1}
 
 	left := apply(t, start, rules.QuantifierResult{Present: []ident.CharacterID{"alec", "ghost"}, Destination: "estate"})
 	if left.CurrentRoomID != "estate" || !slices.Equal(left.CharactersPresent, []ident.CharacterID{"alec"}) {
 		t.Fatalf("with the deleted Character present: %+v", left)
 	}
-	if e := left.Encounters["ghost"]; e.CurrentlyMeeting || e.TimesMet != 1 {
+	if e := left.Encounters["ghost"]; e.TimesMet != 1 {
 		t.Fatalf("the deleted Character's encounter: %+v", e)
 	}
 
@@ -200,7 +200,7 @@ func TestAnEventNarrationAppliesItsMovementAndItsCharacters(t *testing.T) {
 	if len(got.CharactersPresent) != 1 || got.CharactersPresent[0] != "lyra" {
 		t.Fatalf("present = %+v, want [lyra]", got.CharactersPresent)
 	}
-	if got.Encounters["lyra"].TimesMet != 1 || !got.Encounters["lyra"].CurrentlyMeeting {
+	if got.Encounters["lyra"].TimesMet != 1 {
 		t.Fatalf("lyra encounter = %+v", got.Encounters["lyra"])
 	}
 }

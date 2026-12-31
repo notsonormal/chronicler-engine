@@ -212,17 +212,17 @@ func missingContextCardSlices(next prompt.NextNarrator) []ContextSlice {
 
 	items := make([]ContextItem, 0, len(insp.Overlaid.CharacterMeta)+1)
 	for _, meta := range insp.Overlaid.CharacterMeta {
-		cid := ident.CharacterID(meta.TargetID)
+		cid := meta.TargetID
 		kind := string(prompt.PartCharacter)
 		modeLabel := "Always on"
 		if n.World.Lorebook.IsCharacterKeyed(cid) {
 			kind = string(prompt.PartLoadedCharacter)
 			modeLabel = "Keyed"
 		}
-		item := buildCardContextItem(kind, meta.TargetID, modeLabel, 0, meta, insp.Vars, nil, worldChars, msgOrdinal)
+		item := buildCardContextItem(kind, string(meta.TargetID), modeLabel, 0, meta, insp.Vars, nil, worldChars, msgOrdinal)
 		if worldChars[cid] {
 			item.EditTargetKind = story.CardCharacter
-			item.EditTargetID = meta.TargetID
+			item.EditTargetID = string(meta.TargetID)
 		}
 		items = append(items, item)
 	}
@@ -278,7 +278,7 @@ func newContextLookup(next prompt.NextNarrator) contextLookup {
 		l.worldChars[ch.ID] = true
 	}
 	for _, meta := range insp.Overlaid.CharacterMeta {
-		l.charMeta[meta.TargetID] = meta
+		l.charMeta[string(meta.TargetID)] = meta
 	}
 	for _, entry := range n.World.Lorebook.Entries {
 		l.lore[entry.Key] = entry
@@ -624,12 +624,12 @@ func buildCardContextItem(
 		if !rel.EffectiveHasLine {
 			continue
 		}
-		if visible != nil && rel.PartnerKind == story.CardCharacter && worldChars[ident.CharacterID(rel.PartnerID)] && !visible[ident.CharacterID(rel.PartnerID)] {
+		if visible != nil && rel.PartnerKind == story.CardCharacter && worldChars[rel.PartnerID] && !visible[rel.PartnerID] {
 			continue
 		}
 		partner := rel.PartnerName
 		if partner == "" {
-			partner = rel.PartnerID
+			partner = string(rel.PartnerID)
 		}
 		cf := ContextField{
 			Label: "Relationship: " + partner,
@@ -702,7 +702,7 @@ func buildObjectiveContextItem(
 		name = obj.DisplayName()
 	}
 	state := next.Narration.ObjectiveProgress[key]
-	switch part.Kind { //nolint:exhaustive // caller only dispatches objective part kinds here
+	switch part.Kind {
 	case prompt.PartObjectiveStarted:
 		var fields []ContextField
 		if ok {
@@ -888,7 +888,7 @@ func buildNotInPrompt(next prompt.NextNarrator) ContextNotInPrompt {
 	inPromptChars := make(map[ident.CharacterID]bool)
 	inPromptObjectives := make(map[ident.ObjectiveKey]bool)
 	for _, p := range insp.Built.Parts {
-		switch p.Kind { //nolint:exhaustive // only prompt items with excluded counterparts are indexed
+		switch p.Kind {
 		case prompt.PartWorldLore, prompt.PartLoadedLore, prompt.PartObjectiveLore:
 			inPromptLore[ident.LoreKey(p.Item)] = true
 		case prompt.PartCharacter, prompt.PartLoadedCharacter:
@@ -928,7 +928,7 @@ func buildNotInPrompt(next prompt.NextNarrator) ContextNotInPrompt {
 	}
 	var charsExcluded []ContextExcludedItem
 	for _, meta := range insp.Overlaid.CharacterMeta {
-		cid := ident.CharacterID(meta.TargetID)
+		cid := meta.TargetID
 		if !n.World.Lorebook.IsCharacterKeyed(cid) || inPromptChars[cid] {
 			continue
 		}
@@ -942,11 +942,11 @@ func buildNotInPrompt(next prompt.NextNarrator) ContextNotInPrompt {
 			reason = "Keyed Character has not loaded into the prompt"
 		}
 		charsExcluded = append(charsExcluded, ContextExcludedItem{
-			ID:             meta.TargetID,
+			ID:             string(meta.TargetID),
 			Name:           meta.Name,
 			Reason:         reason,
 			EditTargetKind: story.CardCharacter,
-			EditTargetID:   meta.TargetID,
+			EditTargetID:   string(meta.TargetID),
 			Fields:         []ContextField{{Label: "Key words", Value: strings.Join(keys, ", ")}},
 		})
 	}

@@ -429,13 +429,14 @@ func buildCandidate(index int, item parsedCardChange, in Input, pLabel string, e
 		return story.NewCardChange{}, false, nil
 	}
 	var pKind story.CardTargetKind
-	var pID, pName string
+	var pID ident.CharacterID
+	var pName string
 	if item.with != nil {
 		pk, pid, pn, found := resolveTarget(*item.with, in.Characters, pLabel)
 		if found {
 			pKind, pID, pName = pk, pid, pn
 		} else {
-			pKind, pID, pName = story.CardCharacter, *item.with, *item.with
+			pKind, pID, pName = story.CardCharacter, ident.CharacterID(*item.with), *item.with
 		}
 	}
 	return story.NewCardChange{
@@ -453,13 +454,13 @@ func buildCandidate(index int, item parsedCardChange, in Input, pLabel string, e
 	}, true, nil
 }
 
-func resolveTarget(name string, characters []world.Character, pLabel string) (story.CardTargetKind, string, string, bool) {
+func resolveTarget(name string, characters []world.Character, pLabel string) (story.CardTargetKind, ident.CharacterID, string, bool) {
 	if name == pLabel {
 		return story.CardPersona, "", pLabel, true
 	}
 	for _, ch := range characters {
 		if ch.Name == name {
-			return story.CardCharacter, string(ch.ID), ch.Name, true
+			return story.CardCharacter, ch.ID, ch.Name, true
 		}
 	}
 	return "", "", "", false

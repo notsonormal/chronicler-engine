@@ -29,7 +29,7 @@ func allCallKindsPromptSeed(s *ports.Shipped) {
 			Scenario:        "World Ann scenario.",
 			Secrets:         "World Ann secret.",
 			ExampleDialogue: "World Ann line.",
-			Relationships:   []world.Relationship{{With: "Amy", Static: "World Ann-Amy line."}},
+			Relationships:   []world.Relationship{{WithPersona: true, Static: "World Ann-Amy line."}},
 		},
 	}}
 	s.Worlds[0].OptionsAlwaysOn = true
@@ -54,7 +54,7 @@ func allCallKindsPromptSeed(s *ports.Shipped) {
 				Scenario:        "World Amy scenario.",
 				Secrets:         "World Amy secret.",
 				ExampleDialogue: "World Amy line.",
-				Relationships:   []world.Relationship{{With: "Ann", Static: "World Amy-Ann line."}},
+				Relationships:   []world.Relationship{{With: "ann", Static: "World Amy-Ann line."}},
 			}
 		}
 	}

@@ -30,9 +30,14 @@ func TestImportRules(t *testing.T) {
 		{"an application test imports the mock model", "internal/application/jobs/a_test.go", []string{mod + "internal/adapters/llm/mock"}, false},
 		{"an application file imports the mock model", "internal/application/jobs/a.go", []string{mod + "internal/adapters/llm/mock"}, true},
 		{"application imports an adapter", "internal/application/games/a.go", []string{mod + "internal/adapters/datafiles"}, true},
-		{"application test uses testkit", "internal/application/games/a_test.go", []string{mod + "internal/testkit/memstore"}, false},
-		{"application code uses testkit", "internal/application/games/a.go", []string{mod + "internal/testkit/memstore"}, true},
-		{"domain test uses testkit", "internal/domain/story/a_test.go", []string{mod + "internal/testkit/memstore"}, true},
+		{"application test uses testkit", "internal/application/games/a_test.go", []string{mod + "internal/testkit/storetest"}, false},
+		{"application code uses testkit", "internal/application/games/a.go", []string{mod + "internal/testkit/storetest"}, true},
+		{"domain test uses testkit", "internal/domain/story/a_test.go", []string{mod + "internal/testkit/storetest"}, true},
+		{"an application test imports memstore", "internal/application/games/a_test.go", []string{mod + "internal/adapters/storage/memstore"}, false},
+		{"an application file imports memstore", "internal/application/games/a.go", []string{mod + "internal/adapters/storage/memstore"}, true},
+		{"a domain test imports memstore", "internal/domain/story/a_test.go", []string{mod + "internal/adapters/storage/memstore"}, true},
+		{"an adapter test imports memstore", "internal/adapters/storage/sqlite/a_test.go", []string{mod + "internal/adapters/storage/memstore"}, false},
+		{"an adapter file imports memstore", "internal/adapters/storage/sqlite/a.go", []string{mod + "internal/adapters/storage/memstore"}, true},
 		{"adapter imports application", "internal/adapters/http/server/a.go", []string{mod + "internal/application/views"}, false},
 		{"http server prod cannot import ports", "internal/adapters/http/server/a.go", []string{mod + "internal/application/ports"}, true},
 		{"http render prod cannot import ports", "internal/adapters/http/render/a.go", []string{mod + "internal/application/ports"}, true},
@@ -78,12 +83,12 @@ func TestImportRules(t *testing.T) {
 		{"application test reads files", "internal/application/games/a_test.go", []string{"os"}, true},
 		{"application uses the pure stdlib", "internal/application/games/a.go", []string{"time", "crypto/rand", "encoding/json", "embed", "log/slog", "io", "path"}, false},
 		{"an adapter reads files", "internal/adapters/datafiles/a.go", []string{"os", "io/fs", "net/http"}, false},
-		{"testkit imports anything", "internal/testkit/memstore/a.go", []string{mod + "internal/application/ports", mod + "internal/domain/story"}, false},
+		{"testkit imports anything", "internal/testkit/storetest/a.go", []string{mod + "internal/application/ports", mod + "internal/domain/story"}, false},
 		{"application test cannot import harness", "internal/application/games/a_test.go", []string{mod + "internal/testkit/harness"}, true},
 		{"promptproof cannot import harness", "internal/promptproof/a_test.go", []string{mod + "internal/testkit/harness"}, true},
 		{"render test cannot import harness", "internal/adapters/http/render/a_test.go", []string{mod + "internal/testkit/harness"}, true},
 		{"bootstrap test cannot import harness", "internal/bootstrap/a_test.go", []string{mod + "internal/testkit/harness"}, true},
-		{"other testkit cannot import harness", "internal/testkit/memstore/a_test.go", []string{mod + "internal/testkit/harness"}, true},
+		{"other testkit cannot import harness", "internal/testkit/storetest/a_test.go", []string{mod + "internal/testkit/harness"}, true},
 		{"server test can import harness", "internal/adapters/http/server/a_test.go", []string{mod + "internal/testkit/harness"}, false},
 		{"scenarios can import harness", "internal/scenarios/a_test.go", []string{mod + "internal/testkit/harness"}, false},
 		{"harness can import harness", "internal/testkit/harness/a_test.go", []string{mod + "internal/testkit/harness"}, false},
@@ -117,7 +122,7 @@ func TestAdapterProblemMessages(t *testing.T) {
 	if len(got) == 0 {
 		t.Fatal("expected adapter import violation")
 	}
-	for _, want := range []string{"domain", "application", "internal/adapters/http/", "internal/adapters/datafiles", "internal/adapters/llm/mock"} {
+	for _, want := range []string{"domain", "application", "internal/adapters/http/", "internal/adapters/datafiles", "internal/adapters/llm/mock", "internal/adapters/storage/memstore"} {
 		if !strings.Contains(got[0], want) {
 			t.Errorf("adapter refusal %q missing %q", got[0], want)
 		}

@@ -6,9 +6,10 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-type PartKind string
+type PartKind = story.PromptPartKind
 
 const (
 	PartPresetRole         PartKind = "preset_role"
@@ -169,7 +170,7 @@ func buildMessages(roles []ports.ChatRole, parts []Part) []ports.Message {
 
 func StripPartFraming(kind PartKind, text string) string {
 	s := strings.TrimSpace(text)
-	switch kind { //nolint:exhaustive // unframed standalone parts return TrimSpace directly
+	switch kind {
 	case PartMessage, PartHistoryEmpty:
 		s = strings.TrimPrefix(s, strings.TrimSpace(historyOpen))
 		s = strings.TrimPrefix(s, strings.TrimSpace(lastMessageOpen))

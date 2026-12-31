@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/importcheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
@@ -153,7 +154,7 @@ func (s *memStore) UpdateWorld(_ context.Context, key ident.WorldKey, edit func(
 }
 
 func (s *memStore) ImportWorld(_ context.Context, imp ports.WorldImport) error {
-	if err := imp.Validate(); err != nil {
+	if err := importcheck.ValidateWorldImport(imp); err != nil {
 		return err
 	}
 	wCopy := imp.World.Clone()
@@ -518,49 +519,20 @@ func (s *memStore) putImportedImagesLocked(imgs []world.Image) {
 	}
 }
 
-func (s *memStore) checkPresetSlotLocked(id ident.PresetID, slotType preset.Type, mode world.NarratorMode) error {
-	return s.checkPresetSlotWithBatchLocked(id, slotType, mode, nil)
-}
-
-func (s *memStore) checkPresetSlotWithBatchLocked(id ident.PresetID, slotType preset.Type, mode world.NarratorMode, extra map[ident.PresetID]preset.Preset) error {
-	var (
-		p   preset.Preset
-		err error
-	)
-	if pr, ok := extra[id]; ok {
-		p = pr
-	} else {
-		p, err = s.presetLocked(id)
-	}
-	if err != nil {
-		if errors.Is(err, errtext.ErrNotFound) {
-			return fmt.Errorf("%w: preset %q", errtext.ErrNotFound, id)
+func (s *memStore) presetLookup(extra map[ident.PresetID]preset.Preset) func(ident.PresetID) (preset.Preset, error) {
+	return func(id ident.PresetID) (preset.Preset, error) {
+		if pr, ok := extra[id]; ok {
+			return pr, nil
 		}
-		return err
-	}
-	if p.Type != slotType {
-		return bad("preset %q is type %s, want %s", id, p.Type, slotType)
-	}
-	if mode != "" && !p.Allows(mode) {
-		return fmt.Errorf("%w: Preset not allowed for %s mode: %s", errtext.ErrPresetModeNotAllowed, mode, p.Name)
-	}
-	return nil
-}
-
-func (s *memStore) checkBundleLocked(bundle settings.ModePresetBundle, mode world.NarratorMode) error {
-	return s.checkBundleWithBatchLocked(bundle, mode, nil)
-}
-
-func (s *memStore) checkBundleWithBatchLocked(bundle settings.ModePresetBundle, mode world.NarratorMode, extra map[ident.PresetID]preset.Preset) error {
-	for _, slot := range bundle.Slots() {
-		if slot.ID == "" {
-			continue
+		p, err := s.presetLocked(id)
+		if err != nil {
+			if errors.Is(err, errtext.ErrNotFound) {
+				return preset.Preset{}, fmt.Errorf("%w: preset %q", errtext.ErrNotFound, id)
+			}
+			return preset.Preset{}, err
 		}
-		if err := s.checkPresetSlotWithBatchLocked(slot.ID, slot.Type, mode, extra); err != nil {
-			return err
-		}
+		return p, nil
 	}
-	return nil
 }
 
 func (s *memStore) ensurePresetNameAvailableLocked(p preset.Preset) error {
@@ -575,43 +547,39 @@ func (s *memStore) ensurePresetNameAvailableLocked(p preset.Preset) error {
 			siblings = append(siblings, sp)
 		}
 	}
-	if !preset.NameAvailable(siblings, p.Type, p.Name, p.ID) {
-		return fmt.Errorf("%w: A %s preset named '%s' already exists", errtext.ErrDuplicateName, p.Type.WireName(), strings.TrimSpace(p.Name))
-	}
-	return nil
+	return preset.CheckNameAvailable(siblings, p.Type, p.Name, p.ID)
 }
 
 func (s *memStore) ensurePresetModesInUseAllowedLocked(p preset.Preset) error {
 	for mode, b := range s.settings.ModeDefaults {
-		if bundleUsesPreset(b, p.ID) && mode != "" && !p.Allows(mode) {
-			return fmt.Errorf("%w: preset %q is in use for %s mode", errtext.ErrInUse, p.ID, mode)
+		if b.UsesPreset(p.ID) {
+			if err := p.CheckUsedInMode(mode); err != nil {
+				return err
+			}
 		}
 	}
 	for _, g := range s.games.Games {
-		if bundleUsesPreset(g.Game.Settings.Presets, p.ID) && g.Game.Settings.NarratorMode != "" && !p.Allows(g.Game.Settings.NarratorMode) {
-			return fmt.Errorf("%w: preset %q is in use for %s mode", errtext.ErrInUse, p.ID, g.Game.Settings.NarratorMode)
+		if g.Game.Settings.Presets.UsesPreset(p.ID) {
+			if err := p.CheckUsedInMode(g.Game.Settings.NarratorMode); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
 func (s *memStore) SavePreset(_ context.Context, p preset.Preset) error {
-	if _, shipped := s.shippedPresets[p.ID]; shipped || p.IsDefault {
-		return fmt.Errorf("%w: Cannot edit default presets", errtext.ErrReadOnly)
-	}
-	if p.ID == "" {
-		return bad("preset id is empty")
-	}
-	if err := p.Validate(); err != nil {
-		return bad("%v", err)
+	_, shipped := s.shippedPresets[p.ID]
+	if err := p.CheckSavable(shipped); err != nil {
+		return err
 	}
 	cp := p.Clone()
 	cp.IsDefault = false
 	return s.write(func() (bool, error) {
 		var oldBytes int64
 		if existing, ok := s.presets[cp.ID]; ok {
-			if existing.Type != cp.Type {
-				return false, bad("cannot change preset type of %q from %s to %s", cp.ID, existing.Type, cp.Type)
+			if err := cp.CheckTypeUnchanged(existing.Type); err != nil {
+				return false, err
 			}
 			if err := s.ensurePresetModesInUseAllowedLocked(cp); err != nil {
 				return false, err
@@ -631,10 +599,6 @@ func (s *memStore) SavePreset(_ context.Context, p preset.Preset) error {
 	})
 }
 
-func bundleUsesPreset(b settings.ModePresetBundle, id ident.PresetID) bool {
-	return slices.ContainsFunc(b.Slots(), func(slot settings.PresetSlot) bool { return slot.ID == id })
-}
-
 func (s *memStore) DeletePreset(_ context.Context, id ident.PresetID) error {
 	if _, shipped := s.shippedPresets[id]; shipped {
 		return fmt.Errorf("%w: Cannot delete default presets", errtext.ErrReadOnly)
@@ -644,10 +608,8 @@ func (s *memStore) DeletePreset(_ context.Context, id ident.PresetID) error {
 		if !ok {
 			return false, fmt.Errorf("%w: preset %q", errtext.ErrNotFound, id)
 		}
-		for _, b := range s.settings.ModeDefaults {
-			if bundleUsesPreset(b, id) {
-				return false, &ports.PresetInUseError{ModeDefault: true}
-			}
+		if s.settings.UsesPreset(id) {
+			return false, &ports.PresetInUseError{ModeDefault: true}
 		}
 		if count := s.games.CountGamesUsingPreset(id); count > 0 {
 			return false, &ports.PresetInUseError{GameCount: count}
@@ -673,10 +635,8 @@ func (s *memStore) SaveSettings(_ context.Context, in settings.Settings) error {
 	}
 	cp := normalizedSettings(in)
 	return s.write(func() (bool, error) {
-		for mode, bundle := range cp.ModeDefaults {
-			if err := s.checkBundleLocked(bundle, mode); err != nil {
-				return false, err
-			}
+		if err := cp.CheckModeDefaults(s.presetLookup(nil)); err != nil {
+			return false, err
 		}
 		newBytes := settingsBytes(cp)
 		if err := s.checkLimitLocked(newBytes - s.settingsBytes); err != nil {
@@ -694,32 +654,11 @@ func (s *memStore) DeleteConnection(_ context.Context, id ident.ConnectionID) er
 		if !s.hasSettings {
 			return false, &ports.ReadError{Record: failure.RecordSettings, Err: ports.ErrMissingSettings}
 		}
-		idx := -1
-		for i, cn := range s.settings.Connections {
-			if cn.ID == id {
-				idx = i
-				break
-			}
+		next, err := s.settings.DeleteConnection(id)
+		if err != nil {
+			return false, err
 		}
-		if idx < 0 {
-			return false, fmt.Errorf("%w: connection %q", errtext.ErrNotFound, id)
-		}
-		if len(s.settings.Connections) == 1 {
-			return false, fmt.Errorf("%w: last connection", errtext.ErrInUse)
-		}
-		if s.settings.Slots.Narration == id || s.settings.Slots.Quantifier == id {
-			return false, fmt.Errorf("%w: connection %q is a required slot", errtext.ErrInUse, id)
-		}
-		if s.settings.Slots.ObjectiveCheck == id {
-			s.settings.Slots.ObjectiveCheck = ""
-		}
-		if s.settings.Slots.Impersonate == id {
-			s.settings.Slots.Impersonate = ""
-		}
-		if s.settings.Slots.Options == id {
-			s.settings.Slots.Options = ""
-		}
-		s.settings.Connections = append(s.settings.Connections[:idx], s.settings.Connections[idx+1:]...)
+		s.settings = next
 		s.settingsBytes = settingsBytes(s.settings)
 		return true, nil
 	})
@@ -730,45 +669,19 @@ func (s *memStore) SetModeDefault(_ context.Context, mode world.NarratorMode, pr
 		if !s.hasSettings {
 			return false, &ports.ReadError{Record: failure.RecordSettings, Err: ports.ErrMissingSettings}
 		}
-		if !mode.Valid() {
-			return false, bad("unknown narrator mode %q", mode)
-		}
 		p, err := s.presetLocked(presetID)
 		if err != nil {
 			return false, err
 		}
-		if !p.Allows(mode) {
-			return false, fmt.Errorf("%w: preset %q, mode %q", errtext.ErrPresetModeNotAllowed, presetID, mode)
-		}
-		b := s.settings.ModeDefaults[mode]
-		switch p.Type {
-		case preset.System:
-			b.System = presetID
-		case preset.Quantifier:
-			b.Quantifier = presetID
-		case preset.ObjectiveCheck:
-			b.ObjectiveCheck = presetID
-		case preset.Impersonate:
-			b.Impersonate = presetID
-		case preset.Options:
-			b.Options = presetID
-		default:
-			return false, bad("preset %q has unknown kind %q", presetID, p.Type)
-		}
-		prevBundle, hadPrev := s.settings.ModeDefaults[mode]
-		if s.settings.ModeDefaults == nil {
-			s.settings.ModeDefaults = map[world.NarratorMode]settings.ModePresetBundle{}
-		}
-		s.settings.ModeDefaults[mode] = b
-		newBytes := settingsBytes(s.settings)
-		if err := s.checkLimitLocked(newBytes - s.settingsBytes); err != nil {
-			if hadPrev {
-				s.settings.ModeDefaults[mode] = prevBundle
-			} else {
-				delete(s.settings.ModeDefaults, mode)
-			}
+		next, err := s.settings.WithModeDefault(mode, p)
+		if err != nil {
 			return false, err
 		}
+		newBytes := settingsBytes(next)
+		if err := s.checkLimitLocked(newBytes - s.settingsBytes); err != nil {
+			return false, err
+		}
+		s.settings = next
 		s.settingsBytes = newBytes
 		return true, nil
 	})

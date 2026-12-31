@@ -52,6 +52,41 @@ func loadGame(ctx context.Context, q queryer, id ident.GameID) (story.Game, erro
 	return g, nil
 }
 
+const swipeCols = `s.message_id,s.idx,s.text,s.start_premise,s.authored,s.edited,s.llm_message_id,s.has_event,s.event_repeat,s.event_trigger_key,s.event_name,s.event_direction,
+s.guide_direction,s.impersonate_direction,s.state`
+
+func scanSwipe(r interface{ Scan(...any) error }) (ident.MessageID, story.Swipe, error) {
+	var mid ident.MessageID
+	var sw story.Swipe
+	var llmMsgID sql.NullInt64
+	var has, repeat bool
+	var key, name, dir, state string
+	if err := r.Scan(&mid, &sw.Index, &sw.Text, &sw.StartPremise, &sw.Authored, &sw.Edited, &llmMsgID, &has, &repeat, &key, &name, &dir, &sw.GuideDirection, &sw.ImpersonateDirection, &state); err != nil {
+		return 0, story.Swipe{}, err
+	}
+	if llmMsgID.Valid {
+		v := llmMsgID.Int64
+		sw.LLMMessageID = &v
+	}
+	if has {
+		sw.EventRecord = &story.EventRecord{TriggerKey: ident.TriggerKey(key), Repeat: repeat, Name: name, Direction: dir}
+	}
+	decoded, err := decodeSwipeState(state)
+	if err != nil {
+		return 0, story.Swipe{}, fmt.Errorf("message %d swipe %d: bad state: %w", mid, sw.Index, err)
+	}
+	sw.State = decoded
+	return mid, sw, nil
+}
+
+func loadSwipe(ctx context.Context, q queryer, msgID ident.MessageID, idx int) (story.Swipe, error) {
+	_, sw, err := scanSwipe(q.QueryRowContext(ctx, "SELECT "+swipeCols+" FROM swipes s WHERE s.message_id=? AND s.idx=?", msgID, idx))
+	if errors.Is(err, sql.ErrNoRows) {
+		return story.Swipe{}, &ports.ReadError{Record: failure.RecordStory, Err: fmt.Errorf("message %d: active swipe %d missing", msgID, idx)}
+	}
+	return sw, err
+}
+
 func insertSwipe(ctx context.Context, q queryer, msgID ident.MessageID, idx int, sw story.NewSwipe) error {
 	return insertSwipeRow(ctx, q, msgID, idx, sw, false)
 }
@@ -186,20 +221,11 @@ func loadStoryWindow(ctx context.Context, q queryer, id ident.GameID, query port
 		pos[msgs[i].ID] = i
 	}
 	minID, maxID := msgs[0].ID, msgs[len(msgs)-1].ID
-	err = eachRow(ctx, q, `SELECT s.message_id,s.idx,s.text,s.start_premise,s.authored,s.edited,s.llm_message_id,s.has_event,s.event_repeat,s.event_trigger_key,s.event_name,s.event_direction,
-s.guide_direction,s.impersonate_direction,s.state FROM swipes s JOIN messages m ON m.id=s.message_id
-WHERE m.game_id=? AND m.id >= ? AND m.id <= ? ORDER BY s.message_id, s.idx`, []any{id, minID, maxID}, func(r *sql.Rows) error {
-		var mid ident.MessageID
-		var sw story.Swipe
-		var llmMsgID sql.NullInt64
-		var has, repeat bool
-		var key, name, dir, state string
-		if err := r.Scan(&mid, &sw.Index, &sw.Text, &sw.StartPremise, &sw.Authored, &sw.Edited, &llmMsgID, &has, &repeat, &key, &name, &dir, &sw.GuideDirection, &sw.ImpersonateDirection, &state); err != nil {
+	err = eachRow(ctx, q, "SELECT "+swipeCols+" FROM swipes s JOIN messages m ON m.id=s.message_id "+
+		"WHERE m.game_id=? AND m.id >= ? AND m.id <= ? ORDER BY s.message_id, s.idx", []any{id, minID, maxID}, func(r *sql.Rows) error {
+		mid, sw, err := scanSwipe(r)
+		if err != nil {
 			return err
-		}
-		if llmMsgID.Valid {
-			v := llmMsgID.Int64
-			sw.LLMMessageID = &v
 		}
 		i, ok := pos[mid]
 		if !ok {
@@ -209,14 +235,6 @@ WHERE m.game_id=? AND m.id >= ? AND m.id <= ? ORDER BY s.message_id, s.idx`, []a
 		if sw.Index != len(m.Swipes) {
 			return fmt.Errorf("message %d: non-contiguous swipe index %d", mid, sw.Index)
 		}
-		if has {
-			sw.EventRecord = &story.EventRecord{TriggerKey: ident.TriggerKey(key), Repeat: repeat, Name: name, Direction: dir}
-		}
-		decoded, err := decodeSwipeState(state)
-		if err != nil {
-			return fmt.Errorf("message %d swipe %d: bad state: %w", mid, sw.Index, err)
-		}
-		sw.State = decoded
 		m.Swipes = append(m.Swipes, sw)
 		return nil
 	})

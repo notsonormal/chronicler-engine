@@ -40,7 +40,7 @@ type GameCardFieldView struct {
 	WorldInputName      string
 	Rows                int
 	PartnerKind         story.CardTargetKind
-	PartnerID           string
+	PartnerID           ident.CharacterID
 	PartnerName         string
 	PartnerLabel        string
 	IsNewRelationship   bool
@@ -73,7 +73,7 @@ type GameCardPartnerOption struct {
 
 type GameRelationshipDraftItem struct {
 	PartnerKind       story.CardTargetKind `json:"partner_kind"`
-	PartnerID         string               `json:"partner_id"`
+	PartnerID         ident.CharacterID    `json:"partner_id"`
 	StartingText      string               `json:"starting_text"`
 	StartingWorldText *string              `json:"starting_world_text,omitempty"`
 	NewText           string               `json:"new_text"`
@@ -84,7 +84,7 @@ type GameCharacterCard struct {
 	GameDisplayName   string
 	WorldName         string
 	TargetKind        story.CardTargetKind
-	TargetID          string
+	TargetID          ident.CharacterID
 	IsPersona         bool
 	Name              string
 	ReloadURL         string
@@ -104,7 +104,7 @@ type GameCharacterCardContext struct {
 	GameDisplayName string
 	WorldName       string
 	TargetKind      story.CardTargetKind
-	TargetID        string
+	TargetID        ident.CharacterID
 	PersonaName     string
 	OtherCharacters []world.NamedCard
 	Meta            story.CardOverlayMetadata
@@ -153,14 +153,14 @@ func overlayGameCards(ctx context.Context, r *Reader, gameID ident.GameID) (game
 	}, nil
 }
 
-func (r *Reader) GameCharacterPreview(ctx context.Context, gameID ident.GameID, charID string) (GameCharacterPreview, error) {
+func (r *Reader) GameCharacterPreview(ctx context.Context, gameID ident.GameID, charID ident.CharacterID) (GameCharacterPreview, error) {
 	gc, err := overlayGameCards(ctx, r, gameID)
 	if err != nil {
 		return GameCharacterPreview{}, err
 	}
 	var found *world.Character
 	for i := range gc.overlaid.Characters {
-		if string(gc.overlaid.Characters[i].ID) == charID {
+		if gc.overlaid.Characters[i].ID == charID {
 			found = &gc.overlaid.Characters[i]
 			break
 		}
@@ -185,7 +185,7 @@ func (r *Reader) GameCharacterPreview(ctx context.Context, gameID ident.GameID, 
 	}, nil
 }
 
-func (r *Reader) GameCharacterCard(ctx context.Context, gameID ident.GameID, kind story.CardTargetKind, targetID string) (GameCharacterCard, error) {
+func (r *Reader) GameCharacterCard(ctx context.Context, gameID ident.GameID, kind story.CardTargetKind, targetID ident.CharacterID) (GameCharacterCard, error) {
 	gc, err := overlayGameCards(ctx, r, gameID)
 	if err != nil {
 		return GameCharacterCard{}, err
@@ -199,7 +199,7 @@ func (r *Reader) GameCharacterCard(ctx context.Context, gameID ident.GameID, kin
 	}
 	others := make([]world.NamedCard, 0, len(gc.characters))
 	for _, ch := range gc.characters {
-		if kind == story.CardCharacter && string(ch.ID) == targetID {
+		if kind == story.CardCharacter && ch.ID == targetID {
 			continue
 		}
 		others = append(others, world.NamedCard{Key: string(ch.ID), Name: ch.Name})
@@ -239,14 +239,14 @@ func marshalVals(v any) (string, error) {
 
 func cardChangeVals(
 	targetKind story.CardTargetKind,
-	targetID string,
+	targetID ident.CharacterID,
 	id ident.CardChangeID,
 	undone bool,
 	startingText string,
 ) (string, error) {
 	return marshalVals(struct {
 		TargetKind   story.CardTargetKind `json:"target_kind"`
-		TargetID     string               `json:"target_id"`
+		TargetID     ident.CharacterID    `json:"target_id"`
 		CardChangeID ident.CardChangeID   `json:"card_change_id"`
 		Undone       bool                 `json:"undone"`
 		StartingText *string              `json:"starting_text"`
@@ -262,16 +262,16 @@ func cardChangeVals(
 func populateCardFieldView(
 	fv *GameCardFieldView,
 	targetKind story.CardTargetKind,
-	targetID string,
+	targetID ident.CharacterID,
 	st story.CardFieldState,
 ) error {
 	worldCopy := st.WorldText
 	resetVals, err := marshalVals(struct {
 		TargetKind        story.CardTargetKind `json:"target_kind"`
-		TargetID          string               `json:"target_id"`
+		TargetID          ident.CharacterID    `json:"target_id"`
 		Field             story.CardField      `json:"field"`
 		PartnerKind       story.CardTargetKind `json:"partner_kind,omitempty"`
-		PartnerID         string               `json:"partner_id,omitempty"`
+		PartnerID         ident.CharacterID    `json:"partner_id,omitempty"`
 		StartingText      string               `json:"starting_text"`
 		StartingWorldText *string              `json:"starting_world_text"`
 	}{
@@ -355,7 +355,7 @@ func BuildGameCharacterCard(ctx GameCharacterCardContext) (GameCharacterCard, er
 	isPersona := ctx.TargetKind == story.CardPersona
 	reloadURL := "/fragment/game/persona"
 	if !isPersona {
-		reloadURL = "/fragment/game/characters/" + ctx.TargetID
+		reloadURL = "/fragment/game/characters/" + string(ctx.TargetID)
 	}
 
 	scalarField := func(inputName, startName, worldName, inputID, label string, rows int, field story.CardField) (GameCardFieldView, error) {
@@ -399,11 +399,11 @@ func BuildGameCharacterCard(ctx GameCharacterCardContext) (GameCharacterCard, er
 		fields = append(fields, fv)
 	}
 
-	partnerValue := func(kind story.CardTargetKind, id string) string {
+	partnerValue := func(kind story.CardTargetKind, id ident.CharacterID) string {
 		if kind == story.CardPersona {
 			return string(story.CardPersona)
 		}
-		return string(story.CardCharacter) + ":" + id
+		return string(story.CardCharacter) + ":" + string(id)
 	}
 
 	rels := make([]GameCardFieldView, 0, len(ctx.Meta.Relationships))
@@ -450,7 +450,7 @@ func BuildGameCharacterCard(ctx GameCharacterCardContext) (GameCharacterCard, er
 		}
 	}
 	for _, other := range ctx.OtherCharacters {
-		cVal := partnerValue(story.CardCharacter, other.Key)
+		cVal := partnerValue(story.CardCharacter, ident.CharacterID(other.Key))
 		allPartnerNames[cVal] = other.Name
 		if !presentPartners[cVal] {
 			partnerOpts = append(partnerOpts, GameCardPartnerOption{
@@ -488,7 +488,7 @@ func (c *GameCharacterCard) ApplyConflictAndDraft(
 ) error {
 	c.ErrorBanner = errorBanner
 	bySlot := make(map[string]jobspec.CardFieldConflict, len(conflicts))
-	slotKey := func(field story.CardField, partnerKind story.CardTargetKind, partnerID string) string {
+	slotKey := func(field story.CardField, partnerKind story.CardTargetKind, partnerID ident.CharacterID) string {
 		if partnerKind == story.CardPersona {
 			partnerID = ""
 		}
@@ -534,11 +534,11 @@ func (c *GameCharacterCard) ApplyConflictAndDraft(
 		} else if d.PartnerKind != "" {
 			optKey := string(d.PartnerKind)
 			if d.PartnerKind == story.CardCharacter {
-				optKey += ":" + d.PartnerID
+				optKey += ":" + string(d.PartnerID)
 			}
 			name := partnerNameMap[optKey]
 			if name == "" {
-				name = d.PartnerID
+				name = string(d.PartnerID)
 			}
 			pLabel := "Character"
 			if d.PartnerKind == story.CardPersona {

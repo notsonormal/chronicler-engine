@@ -54,6 +54,7 @@ And the body is a dialog form (`data-dialog-form`) with the title `edit-dialog-t
 And the form posts to /prompt-presets and carries a hidden input named preset_type with that type
 And the form has inputs named name, role, instructions and output_format
 And the form has an input named writing_style for every type except quantifier
+And the form carries the Allowed Modes checkboxes checked by default and the hidden input allowed_modes_present
 And the form has an error slot for that type and a Cancel control that closes the dialog
 ```
 
@@ -278,12 +279,17 @@ And a following GET /screen?parts=prompt-presets contains an "Interactive Fictio
 And the Interactive Fiction bundle's system slot holds that preset's id
 ```
 
-#### Scenario 23: Making a Narrator Mode-restricted preset the Mode default without a matching Mode answers 400
+#### Scenario 23: Making a preset the Mode default with a missing, unknown, or disallowed Mode answers 400
 
 ```gherkin
-Given a fresh app state with a seeded system preset named "IF Only" whose allowed Narrator Modes contain only Interactive Fiction
-When the client POST /prompt-presets/{id}/mode-default without a mode parameter, with mode=bogus, and with mode=novel
-Then each response is a 400 with `<div class="error-message">The preset &quot;IF Only&quot; was not made Mode default: Preset not allowed for novel mode.</div>`
+Given a fresh app state with a seeded system preset named "IF Only" whose allowed Narrator Modes contain only Interactive Fiction and a custom system preset named "Both Modes" allowing both modes
+When the client POST /prompt-presets/{if_only_id}/mode-default with mode=novel
+Then the response is a 400 with `<div class="error-message">The preset &quot;IF Only&quot; was not made Mode default: Preset not allowed for novel mode.</div>`
+When the client POST /prompt-presets/{both_id}/mode-default without a mode parameter and with mode=bogus
+Then each response is a 400
+And the missing mode response is `<div class="error-message">The preset &quot;Both Modes&quot; was not made Mode default: Narrator mode is required.</div>`
+And the unknown mode response is `<div class="error-message">The preset &quot;Both Modes&quot; was not made Mode default: Unknown narrator mode: bogus.</div>`
+And neither Mode default bundle changes
 ```
 
 #### Scenario 24: Panel gates Mode default buttons by allowed Modes
@@ -544,4 +550,18 @@ When the client POST /action with command="look"
 And the client POST /action with command="/options"
 Then the Narrator, Quantifier and Options calls each carry an output token limit under 32,768 tokens
 And for each call, its prompt, its output token limit and the safety margin together fit the window
+```
+
+### Clearing Allowed Modes checkboxes
+
+#### Scenario 44: Clearing both Allowed Modes checkboxes on Create or Edit answers 400 without changing presets
+
+```gherkin
+Given a fresh app state with a seeded custom system preset named "Kept" that allows only Novel
+When the client POST /prompt-presets with name="No Modes", preset_type="system", and allowed_modes_present=true with both Allowed Modes checkboxes cleared
+Then the response is a 400 with `<div class="error-message">The preset &quot;No Modes&quot; was not saved: Choose at least one mode.</div>`
+And no preset named "No Modes" is stored
+When the client POST /prompt-presets/{id} for "Kept" with name="Kept", preset_type="system", and allowed_modes_present=true with both Allowed Modes checkboxes cleared
+Then the response is a 400 with `<div class="error-message">The preset &quot;Kept&quot; was not saved: Choose at least one mode.</div>`
+And "Kept" still allows Novel
 ```

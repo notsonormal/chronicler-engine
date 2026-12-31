@@ -2,15 +2,15 @@ package harness
 
 import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 // The fixed starting timestamp of test clocks.
-var Now = memstore.Now
+var Now = storetest.Now
 
 // SampleShipped is a small shipped dataset: two Worlds, a free and a World Persona, and
 // default presets and settings configured for the Mock provider.
-func SampleShipped() ports.Shipped { return memstore.SampleShipped() }
+func SampleShipped() ports.Shipped { return storetest.SampleShipped() }
 
 // syncCharacters keeps Shipped.Characters in step with edits made to Worlds[i].Characters.
 func syncCharacters(s *ports.Shipped) {

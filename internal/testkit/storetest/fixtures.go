@@ -1,4 +1,4 @@
-package memstore
+package storetest
 
 import (
 	"crypto/sha256"
@@ -402,7 +402,7 @@ func SampleSwipeState(room ident.RoomID) story.SwipeState {
 		PlayerChosenRoom:  false,
 		CharactersPresent: []ident.CharacterID{"aria"},
 		Encounters: map[ident.CharacterID]story.Encounter{
-			"aria": {TimesMet: 1, CurrentlyMeeting: true},
+			"aria": {TimesMet: 1},
 		},
 		FiredTriggers:   []ident.TriggerKey{"trig-bell"},
 		NarrationCount:  2,

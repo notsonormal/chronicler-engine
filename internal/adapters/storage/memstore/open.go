@@ -40,6 +40,9 @@ func PrepareShipped(in ports.Shipped) (*ShippedCache, error) {
 		if err := def.Check(); err != nil {
 			return nil, bad("the default Settings: %v", err)
 		}
+		if err := def.CheckModeDefaults(settings.PresetLookup(in.Presets)); err != nil {
+			return nil, bad("the default Settings: %v", err)
+		}
 	}
 	c := &ShippedCache{
 		worlds:   make(map[ident.WorldKey]world.World, len(in.Worlds)),
@@ -124,8 +127,16 @@ type memStore struct {
 
 var _ ports.Store = (*memStore)(nil)
 
+func Open(opts ports.Options) (ports.Store, error) {
+	return OpenWithConfig(Config{Options: opts})
+}
+
 func OpenWithConfig(cfg Config) (ports.Store, error) {
-	return OpenSnapshotStore(cfg)
+	st, err := OpenSnapshotStore(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return st, nil
 }
 
 func OpenSnapshotStore(cfg Config) (*Store, error) {
@@ -232,7 +243,7 @@ func (s *memStore) Update(_ context.Context, gameID ident.GameID, fn func(ports.
 		s.mu.Unlock()
 		return err
 	}
-	tx.checkSlot = s.checkPresetSlotLocked
+	tx.lookupPreset = s.presetLookup(nil)
 	committed := false
 	defer func() {
 		if !committed {

@@ -4,12 +4,14 @@ package textcheck
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/action"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 )
@@ -31,9 +33,10 @@ type Decision struct {
 }
 
 type Service struct {
-	store   ports.Store
-	checker ports.TextChecker
-	log     *slog.Logger
+	store              ports.Store
+	checker            ports.TextChecker
+	log                *slog.Logger
+	browserStorageMode bool
 }
 
 func New(store ports.Store, checker ports.TextChecker, log *slog.Logger) *Service {
@@ -43,11 +46,16 @@ func New(store ports.Store, checker ports.TextChecker, log *slog.Logger) *Servic
 	return &Service{store: store, checker: checker, log: log}
 }
 
+func (s *Service) WithBrowserStorageMode(enabled bool) *Service {
+	s.browserStorageMode = enabled
+	return s
+}
+
 // Parse trimmed before ReplaceUserPlaceholder so a Persona name cannot turn free text into an engine command.
 func (s *Service) BeforeSend(ctx context.Context, gameID ident.GameID, command string) (Decision, error) {
 	trimmed := strings.TrimSpace(command)
 	parsed := action.Parse(trimmed)
-	if trimmed == "" || parsed.IsEngineCommand() || s.checker == nil {
+	if trimmed == "" || parsed.IsEngineCommand() {
 		return Decision{Action: parsed}, nil
 	}
 
@@ -57,6 +65,12 @@ func (s *Service) BeforeSend(ctx context.Context, gameID ident.GameID, command s
 		return Decision{Action: parsed}, nil
 	}
 	if !cfg.TextCheck.Mode.Enabled() {
+		return Decision{Action: parsed}, nil
+	}
+	if s.browserStorageMode {
+		return Decision{}, fmt.Errorf("%w: Text check is unavailable in browser storage mode", errtext.ErrInvalidInput)
+	}
+	if s.checker == nil {
 		return Decision{Action: parsed}, nil
 	}
 

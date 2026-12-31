@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
-	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -800,7 +799,7 @@ func DecodeBrowserStorageGame(raw []byte) (BrowserStorageGame, error) {
 	}
 	for _, m := range msgs {
 		for j, sw := range m.Swipes {
-			if err := ports.ValidateSwipeStateMessageRefs(m.ID, j, sw.State, msgIDs); err != nil {
+			if err := story.ValidateSwipeStateMessageRefs(m.ID, j, sw.State, msgIDs); err != nil {
 				return BrowserStorageGame{}, invalidSave("%v", err)
 			}
 		}

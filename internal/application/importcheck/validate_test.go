@@ -1,10 +1,11 @@
-package ports_test
+package importcheck_test
 
 import (
 	"errors"
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/importcheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
@@ -48,8 +49,8 @@ func TestGameImportValidateHistoryCutsAndPlayerChanges(t *testing.T) {
 		Field:      story.FieldSecrets,
 		NewText:    "Secret.",
 	}}
-	if err := valid.Validate(); err != nil {
-		t.Fatalf("valid GameImport.Validate() = %v", err)
+	if err := importcheck.ValidateGameImport(valid); err != nil {
+		t.Fatalf("valid ValidateGameImport() = %v", err)
 	}
 
 	cases := []struct {
@@ -121,7 +122,7 @@ func TestGameImportValidateHistoryCutsAndPlayerChanges(t *testing.T) {
 			t.Parallel()
 			imp := baseValidGameImport()
 			tc.mutate(&imp)
-			err := imp.Validate()
+			err := importcheck.ValidateGameImport(imp)
 			if !errors.Is(err, errtext.ErrInvalidInput) {
 				t.Fatalf("err = %v, want ErrInvalidInput", err)
 			}

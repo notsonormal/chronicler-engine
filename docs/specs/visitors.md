@@ -4,7 +4,9 @@ Endpoints:
 - `GET /`
 - `GET /changes`
 - `GET /health`
+- `POST /action/check`
 - `POST /settings/prompt-storage`
+- `POST /settings/text-check`
 
 ## Scenarios
 
@@ -80,4 +82,18 @@ When a visitor inspects Settings and runs an Action that triggers a model call
 Then Stop storing prompts is on and disabled in Settings
 And POST /settings/prompt-storage is refused with 400 Bad Request
 And LLM messages store no prompt or reply text
+```
+
+#### Scenario 8: Text Check is hidden and refused in browser storage mode
+
+```gherkin
+Given a server in browser storage mode
+When a visitor inspects Settings
+Then the Text Check sub-tab and panel are absent
+When the visitor sends POST /settings/text-check to enable Text Check
+Then the response is 400 Bad Request
+When the visitor sends POST /action/check with Text Check disabled
+Then the Action is accepted normally
+When the visitor sends POST /action/check while Text Check is enabled in the stored settings
+Then the response is 400 Bad Request
 ```

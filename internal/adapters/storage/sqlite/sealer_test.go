@@ -13,10 +13,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/sqlite"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storesuite"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type testAESSealer struct {
@@ -79,9 +80,9 @@ func key32(b byte) []byte {
 	return k
 }
 
-func sealedTestDesign() memstore.Design {
+func sealedTestDesign() storetest.Design {
 	slr := newTestAESSealer(key32(0x21))
-	return memstore.Design{
+	return storetest.Design{
 		OpenSQLite: func(ctx context.Context, path string, opts ports.Options) (ports.Store, error) {
 			return sqlite.OpenSQLite(ctx, path, opts, sqlite.WithSealer(slr))
 		},
@@ -108,61 +109,61 @@ func TestSQLiteAPIKeySealingRotationAndSkipAPIKeys(t *testing.T) {
 
 	const secretKey = "sk-sqlite-api-key-secret"
 
-	st1, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()}, sqlite.WithSealer(s1))
-	memstore.WantOK(t, "OpenSQLite s1", err)
+	st1, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()}, sqlite.WithSealer(s1))
+	storetest.WantOK(t, "OpenSQLite s1", err)
 	cfg, err := st1.Settings(ctx)
-	memstore.WantOK(t, "Settings", err)
+	storetest.WantOK(t, "Settings", err)
 	cfg.Connections[0].APIKey = secretKey
-	memstore.WantOK(t, "SaveSettings", st1.SaveSettings(ctx, cfg))
-	memstore.WantOK(t, "Close st1", st1.Close())
+	storetest.WantOK(t, "SaveSettings", st1.SaveSettings(ctx, cfg))
+	storetest.WantOK(t, "Close st1", st1.Close())
 
 	rawDB, err := sql.Open("sqlite", dbPath)
-	memstore.WantOK(t, "open raw sqlite", err)
+	storetest.WantOK(t, "open raw sqlite", err)
 	var storedRaw string
-	memstore.WantOK(t, "query raw api_key", rawDB.QueryRowContext(ctx, "SELECT api_key FROM connections WHERE id=?", cfg.Connections[0].ID).Scan(&storedRaw))
-	memstore.WantOK(t, "close raw sqlite", rawDB.Close())
+	storetest.WantOK(t, "query raw api_key", rawDB.QueryRowContext(ctx, "SELECT api_key FROM connections WHERE id=?", cfg.Connections[0].ID).Scan(&storedRaw))
+	storetest.WantOK(t, "close raw sqlite", rawDB.Close())
 	if !strings.HasPrefix(storedRaw, "enc:v1:") || strings.Contains(storedRaw, secretKey) {
 		t.Fatalf("stored api_key = %q, want enc:v1: without plaintext", storedRaw)
 	}
 
-	if bad, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()}); err == nil {
+	if bad, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()}); err == nil {
 		_ = bad.Close()
 		t.Fatal("expected OpenSQLite without sealer to fail")
 	} else if !strings.Contains(err.Error(), "encryption key") {
 		t.Fatalf("missing key error = %q, want mention of encryption key", err)
 	}
-	if bad, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()}, sqlite.WithSealer(sWrong)); err == nil {
+	if bad, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()}, sqlite.WithSealer(sWrong)); err == nil {
 		_ = bad.Close()
 		t.Fatal("expected OpenSQLite wrong sealer to fail")
 	} else if !strings.Contains(err.Error(), "encryption key") {
 		t.Fatalf("wrong key error = %q, want mention of encryption key", err)
 	}
 
-	roSkip, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()}, sqlite.SkipAPIKeys())
-	memstore.WantOK(t, "OpenReadOnly SkipAPIKeys", err)
+	roSkip, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()}, sqlite.SkipAPIKeys())
+	storetest.WantOK(t, "OpenReadOnly SkipAPIKeys", err)
 	roCfg, err := roSkip.Settings(ctx)
-	memstore.WantOK(t, "Settings SkipAPIKeys", err)
+	storetest.WantOK(t, "Settings SkipAPIKeys", err)
 	if roCfg.Connections[0].APIKey != "" {
 		t.Fatalf("SkipAPIKeys APIKey = %q, want empty", roCfg.Connections[0].APIKey)
 	}
-	memstore.WantOK(t, "Close roSkip", roSkip.Close())
+	storetest.WantOK(t, "Close roSkip", roSkip.Close())
 
-	stRot, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()}, sqlite.WithSealer(sRotated))
-	memstore.WantOK(t, "OpenSQLite rotated", err)
+	stRot, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()}, sqlite.WithSealer(sRotated))
+	storetest.WantOK(t, "OpenSQLite rotated", err)
 	gotRot, err := stRot.Settings(ctx)
-	memstore.WantOK(t, "Settings rotated", err)
+	storetest.WantOK(t, "Settings rotated", err)
 	if gotRot.Connections[0].APIKey != secretKey {
 		t.Fatalf("rotated APIKey = %q, want %q", gotRot.Connections[0].APIKey, secretKey)
 	}
-	memstore.WantOK(t, "SaveSettings re-seal with k2", stRot.SaveSettings(ctx, gotRot))
-	memstore.WantOK(t, "Close stRot", stRot.Close())
+	storetest.WantOK(t, "SaveSettings re-seal with k2", stRot.SaveSettings(ctx, gotRot))
+	storetest.WantOK(t, "Close stRot", stRot.Close())
 
-	st2, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()}, sqlite.WithSealer(s2Only))
-	memstore.WantOK(t, "OpenSQLite k2Only", err)
+	st2, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()}, sqlite.WithSealer(s2Only))
+	storetest.WantOK(t, "OpenSQLite k2Only", err)
 	got2, err := st2.Settings(ctx)
-	memstore.WantOK(t, "Settings k2Only", err)
+	storetest.WantOK(t, "Settings k2Only", err)
 	if got2.Connections[0].APIKey != secretKey {
 		t.Fatalf("k2Only APIKey = %q, want %q", got2.Connections[0].APIKey, secretKey)
 	}
-	memstore.WantOK(t, "Close st2", st2.Close())
+	storetest.WantOK(t, "Close st2", st2.Close())
 }

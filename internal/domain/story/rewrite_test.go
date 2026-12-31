@@ -1,9 +1,12 @@
 package story_test
 
 import (
+	"errors"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
@@ -116,5 +119,78 @@ func TestKeptHistoryCutsByDraft(t *testing.T) {
 	kept := story.KeptHistoryCutsByDraft(cuts, last)
 	if len(kept) != 2 || kept[0].ID != 1 || kept[1].ID != 2 {
 		t.Fatalf("KeptHistoryCutsByDraft = %+v, want IDs [1 2]", kept)
+	}
+}
+
+func TestPrepareDraftUse(t *testing.T) {
+	t.Parallel()
+	const msgID = ident.MessageID(5)
+	const prior = 1
+	llmID := int64(42)
+	created := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+
+	base := story.Swipe{
+		Index:                prior,
+		Text:                 "Original text",
+		StartPremise:         "Premise",
+		Authored:             true,
+		Edited:               true,
+		GuideDirection:       "guide-dir",
+		ImpersonateDirection: "imp-dir",
+		EventRecord:          &story.EventRecord{TriggerKey: "trig", Repeat: true, Name: "Ev", Direction: "Dir"},
+		State:                story.SwipeState{CurrentRoomID: "yard"},
+	}
+	draft := story.Draft{ID: 7, Text: "Draft text", LLMMessageID: &llmID}
+
+	if _, err := story.PrepareDraftUse(story.MessageNarration, msgID, prior, base, story.Draft{ID: 8, Used: true}, nil, nil, nil); !errors.Is(err, errtext.ErrDraftUsed) {
+		t.Fatalf("used draft err = %v, want ErrDraftUsed", err)
+	}
+
+	entries := []story.MemoryEntry{
+		{WhatHappened: "other-swipe", OwningMessageID: msgID, OwningSwipeIndex: 0, FirstMessageID: 1, LastMessageID: 2},
+		{WhatHappened: "kept-prior", OwningMessageID: msgID, OwningSwipeIndex: prior, FirstMessageID: 1, LastMessageID: 4},
+		{WhatHappened: "dropped-own", OwningMessageID: msgID, OwningSwipeIndex: prior, FirstMessageID: 1, LastMessageID: msgID},
+	}
+	changes := []story.CardChange{
+		{NewText: "other-swipe", OwningMessageID: msgPtr(msgID), OwningSwipeIndex: intPtr(0), SourceMessageID: 1},
+		{NewText: "kept-prior", OwningMessageID: msgPtr(msgID), OwningSwipeIndex: intPtr(prior), SourceMessageID: 2, Undone: true, CreatedAt: created},
+		{NewText: "dropped-own", OwningMessageID: msgPtr(msgID), OwningSwipeIndex: intPtr(prior), SourceMessageID: msgID},
+	}
+	cuts := []story.HistoryCutRecord{
+		{ID: 1, OwningMessageID: msgID, OwningSwipeIndex: 0, FirstLeftMessageID: 1, LastLeftMessageID: 2},
+		{ID: 2, OwningMessageID: msgID, OwningSwipeIndex: prior, FirstLeftMessageID: 1, LastLeftMessageID: 4, CreatedAt: created},
+		{ID: 3, OwningMessageID: msgID, OwningSwipeIndex: prior, FirstLeftMessageID: 1, LastLeftMessageID: msgID},
+	}
+
+	plan, err := story.PrepareDraftUse(story.MessageNarration, msgID, prior, base, draft, entries, changes, cuts)
+	if err != nil {
+		t.Fatalf("PrepareDraftUse: %v", err)
+	}
+	if plan.Swipe.Text != "Draft text" || plan.Swipe.Authored || plan.Swipe.StartPremise != "Premise" ||
+		plan.Swipe.GuideDirection != "guide-dir" || plan.Swipe.ImpersonateDirection != "imp-dir" ||
+		plan.Swipe.LLMMessageID == nil || *plan.Swipe.LLMMessageID != 42 || plan.Swipe.LLMMessageID == draft.LLMMessageID ||
+		plan.Swipe.EventRecord == nil || plan.Swipe.EventRecord == base.EventRecord ||
+		plan.Swipe.State.CurrentRoomID != "yard" {
+		t.Fatalf("unexpected Swipe: %+v", plan.Swipe)
+	}
+	if !plan.ClearDock {
+		t.Fatal("ClearDock = false for Narration, want true")
+	}
+	if got := entryNames(plan.Entries); !slices.Equal(got, []string{"kept-prior"}) {
+		t.Fatalf("Entries = %v, want [kept-prior]", got)
+	}
+	if got := changeNames(plan.CardChanges); !slices.Equal(got, []string{"kept-prior"}) || !plan.CardChanges[0].Undone || !plan.CardChanges[0].CreatedAt.Equal(created) {
+		t.Fatalf("CardChanges = %+v", plan.CardChanges)
+	}
+	if len(plan.HistoryCuts) != 1 || plan.HistoryCuts[0].ID != 2 || !plan.HistoryCuts[0].CreatedAt.Equal(created) {
+		t.Fatalf("HistoryCuts = %+v", plan.HistoryCuts)
+	}
+
+	inputPlan, err := story.PrepareDraftUse(story.MessageTypedInput, msgID, prior, base, draft, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("PrepareDraftUse input: %v", err)
+	}
+	if inputPlan.ClearDock {
+		t.Fatal("ClearDock = true for TypedInput, want false")
 	}
 }

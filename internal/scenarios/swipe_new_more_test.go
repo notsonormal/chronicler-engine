@@ -86,7 +86,7 @@ func TestEventRetryStartsFromStateOfSwipeBeforeEvent(t *testing.T) {
 	a.Run("look")
 	evState := story.CloneSwipeState(a.Last().State)
 	evState.CharactersPresent = []ident.CharacterID{"gabriella"}
-	evState.Encounters["gabriella"] = story.Encounter{TimesMet: 1, CurrentlyMeeting: true}
+	evState.Encounters["gabriella"] = story.Encounter{TimesMet: 1}
 	seedEventNarration(t, a, evState, story.EventRecord{TriggerKey: "meet", Name: "Meeting", Direction: "Gabriella enters."})
 
 	retryLast(t, a)
@@ -111,7 +111,7 @@ func TestPriorSwipeSwitchDoesNotChangeWhatEventRetryStartsFrom(t *testing.T) {
 	a.Run("look")
 	evState := story.CloneSwipeState(a.Last().State)
 	evState.CharactersPresent = []ident.CharacterID{"gabriella"}
-	evState.Encounters["gabriella"] = story.Encounter{TimesMet: 1, CurrentlyMeeting: true}
+	evState.Encounters["gabriella"] = story.Encounter{TimesMet: 1}
 	evID := seedEventNarration(t, a, evState, story.EventRecord{TriggerKey: "meet", Name: "Meeting", Direction: "Gabriella enters."})
 	if err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
 		_, err := tx.AddSwipe(evID, story.NewSwipe{Text: "Second.", State: evState, EventRecord: &story.EventRecord{TriggerKey: "meet", Name: "Meeting", Direction: "Gabriella enters."}})
@@ -176,7 +176,7 @@ func TestRetryLLMFailureSetsFailed(t *testing.T) {
 	a.Run("look")
 	last := a.Last()
 	seeded := story.CloneSwipeState(last.State)
-	seeded.Encounters["ann"] = story.Encounter{TimesMet: 1, CurrentlyMeeting: true}
+	seeded.Encounters["ann"] = story.Encounter{TimesMet: 1}
 	seeded.FiredTriggers = []ident.TriggerKey{"omen"}
 	if err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
 		return tx.SaveSwipeState(last.ID, seeded)

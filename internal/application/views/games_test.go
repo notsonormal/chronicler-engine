@@ -6,19 +6,20 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestGamesPanelPaginationAndActiveExclusion(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store, err := memstore.Open(ports.Options{Shipped: memstore.SampleShipped(), Clock: clock{}.Now})
+	store, err := memstore.Open(ports.Options{Shipped: storetest.SampleShipped(), Clock: clock{}.Now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +59,7 @@ func TestGamesPanelPaginationAndActiveExclusion(t *testing.T) {
 func TestGameSettingsFormShowsMissingPresetAndStatus(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store, err := memstore.Open(ports.Options{Shipped: memstore.SampleShipped(), Clock: clock{}.Now})
+	store, err := memstore.Open(ports.Options{Shipped: storetest.SampleShipped(), Clock: clock{}.Now})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,7 +20,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 var sentinels = []error{
@@ -31,7 +31,7 @@ var sentinels = []error{
 	errtext.ErrDuplicateName,
 	ports.ErrNotLastMessage,
 	ports.ErrCannotDeleteOpening,
-	ports.ErrDraftUsed,
+	errtext.ErrDraftUsed,
 	ports.ErrInvalidDraftIndex,
 	ports.ErrUnknownImage,
 	ports.ErrMissingSettings,
@@ -42,7 +42,7 @@ var sentinels = []error{
 	errtext.ErrInvalidInput,
 }
 
-func Rapid(t *testing.T, design memstore.Design) {
+func Rapid(t *testing.T, design storetest.Design) {
 	t.Helper()
 	t.Run("Differential", func(t *testing.T) {
 		rapid.Check(t, func(rt *rapid.T) {
@@ -55,10 +55,10 @@ func Rapid(t *testing.T, design memstore.Design) {
 			}
 			defer func() { _ = os.RemoveAll(dir) }()
 
-			clock := memstore.NewClock(memstore.BaseTime())
-			sqlC := memstore.NewCommits()
-			memC := memstore.NewCommits()
-			shipped := memstore.DefaultShipped()
+			clock := storetest.NewClock(storetest.BaseTime())
+			sqlC := storetest.NewCommits()
+			memC := storetest.NewCommits()
+			shipped := storetest.DefaultShipped()
 			ctx := context.Background()
 
 			sq, err := design.OpenSQLite(ctx, filepath.Join(dir, "diff.db"), ports.Options{
@@ -87,8 +87,8 @@ func Rapid(t *testing.T, design memstore.Design) {
 				personas: []ident.PersonaKey{"hero-alpha", "traveler-free", "p-custom"},
 				presets:  []ident.PresetID{"sys-default", "p-custom-sys"},
 				imgs: []world.Image{
-					memstore.MakeImage(world.ImagePNG, []byte("rapid-img-1")),
-					memstore.MakeImage(world.ImageJPEG, []byte("rapid-img-2")),
+					storetest.MakeImage(world.ImagePNG, []byte("rapid-img-1")),
+					storetest.MakeImage(world.ImageJPEG, []byte("rapid-img-2")),
 				},
 			}
 			steps := rapid.IntRange(8, 22).Draw(rt, "steps")
@@ -107,9 +107,9 @@ type diffRunner struct {
 	rt      *rapid.T
 	ctx     context.Context
 	sq, mem ports.Store
-	sqlC    *memstore.Commits
-	memC    *memstore.Commits
-	clock   *memstore.Clock
+	sqlC    *storetest.Commits
+	memC    *storetest.Commits
+	clock   *storetest.Clock
 
 	seq      int
 	worlds   []ident.WorldKey
@@ -192,7 +192,7 @@ func (d *diffRunner) step(idx int) {
 			errS = d.sq.DeleteConnection(d.ctx, "conn-aux")
 			errM = d.mem.DeleteConnection(d.ctx, "conn-aux")
 		} else {
-			s := memstore.DefaultSettings()
+			s := storetest.DefaultSettings()
 			s.Connections[0].Name = fmt.Sprintf("Main-%d", d.nextSeq())
 			s.StopStoringPrompts = rapid.Bool().Draw(d.rt, fmt.Sprintf("stop-prompts-%d", idx))
 			errS = d.sq.SaveSettings(d.ctx, s)
@@ -203,7 +203,7 @@ func (d *diffRunner) step(idx int) {
 		ng := story.NewGame{
 			WorldKey: d.pickWorld(idx), PersonaKey: d.pickPersona(idx),
 			Name: fmt.Sprintf("g-%d", n), DisplayName: fmt.Sprintf("Game %d", n),
-			Settings: memstore.SampleGameSettings(),
+			Settings: storetest.SampleGameSettings(),
 		}
 		var gS, gM ident.GameID
 		gS, errS = d.sq.CreateGame(d.ctx, ng)
@@ -256,7 +256,7 @@ func (d *diffRunner) step(idx int) {
 			if e := tx.EditMessage(msgID, text); e != nil {
 				return e
 			}
-			return tx.SaveSwipeState(msgID, memstore.SampleSwipeState("yard"))
+			return tx.SaveSwipeState(msgID, storetest.SampleSwipeState("yard"))
 		})
 	case 11:
 		errS, errM = d.updatePair(idx, func(tx ports.GameTx) error {
@@ -331,7 +331,7 @@ func (d *diffRunner) step(idx int) {
 			if e := tx.SetDock(story.Dock{Offered: []string{"opt"}}); e != nil {
 				return e
 			}
-			return tx.UpdateGameSettings(fmt.Sprintf("Disp %d", n), memstore.SampleGameSettings())
+			return tx.UpdateGameSettings(fmt.Sprintf("Disp %d", n), storetest.SampleGameSettings())
 		})
 	case 16:
 		var gPtr *ident.GameID

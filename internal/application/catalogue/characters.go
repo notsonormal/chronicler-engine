@@ -166,6 +166,9 @@ func (s *Characters) Copy(ctx context.Context, sourceWorldKey ident.WorldKey, so
 	}
 	relTargets := make(map[string]bool, len(source.Relationships))
 	for _, rel := range source.Relationships {
+		if rel.WithPersona {
+			continue
+		}
 		relTargets[string(rel.With)] = true
 	}
 	reserved := map[string]bool{}

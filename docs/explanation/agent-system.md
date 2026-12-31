@@ -42,7 +42,7 @@ The check runs beside the Quantifier so that the player waits for the slower of 
 
 The Quantifier answers two extraction questions over the newest text: which Characters are present, and where the Persona moved (with a description, a Region and the Room it joins if the place is new). The Region decides which Region-scoped Triggers apply in a new place. It is asked nothing about Objectives.
 
-Presence detection and transition reasoning are separate problems. Presence detection is extraction over a fixed schema: name the Characters visible in the scene. Inferring who entered and who left would require the model to track prior state across calls, which is less reliable than a set diff over two lists the engine already holds. The Game rules compute `CurrentlyMeeting` and `TimesMet` transitions deterministically from the previous and current presence lists.
+Presence detection and transition reasoning are separate problems. Presence detection is extraction over a fixed schema: name the Characters visible in the scene. Inferring who entered and who left would require the model to track prior state across calls, which is less reliable than a set diff over two lists the engine already holds. The Game rules compute encounter transitions deterministically from the previous and current presence lists.
 
 The Quantifier omits World lore, Story frame and Writing style, Story memory, and full history. That narrow prompt keeps spatial extraction cheap and focused.
 

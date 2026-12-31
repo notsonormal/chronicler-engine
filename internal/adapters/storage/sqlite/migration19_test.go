@@ -10,7 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestMigration19AddsPromptPartsSwipeLinksAndEditedFlag(t *testing.T) {
@@ -18,7 +18,7 @@ func TestMigration19AddsPromptPartsSwipeLinksAndEditedFlag(t *testing.T) {
 	ctx := t.Context()
 	dbPath := filepath.Join(t.TempDir(), "v18.db")
 	raw, err := sql.Open("sqlite", dbPath)
-	memstore.WantOK(t, "open raw v18", err)
+	storetest.WantOK(t, "open raw v18", err)
 	raw.SetMaxOpenConns(1)
 	for _, m := range sqlite.Migrations() {
 		if m.Version <= 18 {
@@ -45,20 +45,20 @@ func TestMigration19AddsPromptPartsSwipeLinksAndEditedFlag(t *testing.T) {
 		`INSERT INTO llm_messages(id,game_id,role,kind,connection_name,provider,model,called_at,duration_ms,raw_request,raw_response,parsed_text,error_text,unprompted_entries)
 			VALUES(7,1,'narrator','narration','Main','Mock','m1','2026-01-01T00:00:00.000000000Z',10,CAST('{"messages":[]}' AS BLOB),CAST('{}' AS BLOB),'Old reply.','',NULL)`,
 	)
-	memstore.WantOK(t, "close raw v18", raw.Close())
+	storetest.WantOK(t, "close raw v18", raw.Close())
 
-	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-	memstore.WantOK(t, "OpenSQLite migrates v18 to v19", err)
+	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "OpenSQLite migrates v18 to v19", err)
 	t.Cleanup(func() { _ = st.Close() })
 
 	oldCall, err := st.LLMMessage(ctx, 7)
-	memstore.WantOK(t, "read pre-migration LLMMessage", err)
+	storetest.WantOK(t, "read pre-migration LLMMessage", err)
 	if oldCall.PromptParts != nil || oldCall.SingleUserMessage {
 		t.Fatalf("pre-migration LLMMessage = %+v, want nil PromptParts and false SingleUserMessage", oldCall)
 	}
 
 	msgs, err := st.Story(ctx, 1)
-	memstore.WantOK(t, "read pre-migration Story", err)
+	storetest.WantOK(t, "read pre-migration Story", err)
 	if len(msgs) != 1 || msgs[0].Swipes[0].LLMMessageID != nil || msgs[0].Swipes[0].Edited {
 		t.Fatalf("pre-migration Swipe = %+v, want nil LLMMessageID and Edited=false", msgs[0].Swipes[0])
 	}
@@ -74,7 +74,7 @@ func TestMigration19AddsPromptPartsSwipeLinksAndEditedFlag(t *testing.T) {
 		PromptParts:       []story.PromptPartSpan{{Kind: "player_input", Name: "Player Input", MessageIndex: 0, Length: 2, Tokens: 1}},
 		SingleUserMessage: true,
 	})
-	memstore.WantOK(t, "RecordCall after migration 19", err)
+	storetest.WantOK(t, "RecordCall after migration 19", err)
 
 	draftCallID, err := st.RecordCall(ctx, story.LLMMessage{
 		GameID:   &gid,
@@ -83,17 +83,17 @@ func TestMigration19AddsPromptPartsSwipeLinksAndEditedFlag(t *testing.T) {
 		Provider: "Mock",
 		Model:    "m1",
 	})
-	memstore.WantOK(t, "RecordCall draft", err)
+	storetest.WantOK(t, "RecordCall draft", err)
 
 	var narrID ident.MessageID
 	var draftID ident.DraftID
-	memstore.WantOK(t, "save linked swipe and draft", st.Update(ctx, 1, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "save linked swipe and draft", st.Update(ctx, 1, func(tx ports.GameTx) error {
 		ids, e := tx.SaveText(story.NewMessage{
 			Kind: story.MessageNarration,
 			Swipe: story.NewSwipe{
 				Text:         "Generated.",
 				LLMMessageID: &call1ID,
-				State:        memstore.SampleSwipeState("start"),
+				State:        storetest.SampleSwipeState("start"),
 			},
 		})
 		if e != nil {
@@ -116,15 +116,15 @@ func TestMigration19AddsPromptPartsSwipeLinksAndEditedFlag(t *testing.T) {
 	}))
 
 	_, err = st.RecordCall(ctx, story.LLMMessage{GameID: &gid, Role: failure.Quantifier, Kind: story.CallQuantifier})
-	memstore.WantOK(t, "RecordCall extra", err)
+	storetest.WantOK(t, "RecordCall extra", err)
 	pruned, err := st.PruneLLMMessages(ctx, 0)
-	memstore.WantOK(t, "PruneLLMMessages(0)", err)
+	storetest.WantOK(t, "PruneLLMMessages(0)", err)
 	if pruned == 0 {
 		t.Fatal("expected PruneLLMMessages(0) to delete older calls")
 	}
 
 	msgs, err = st.Story(ctx, 1)
-	memstore.WantOK(t, "Story after prune", err)
+	storetest.WantOK(t, "Story after prune", err)
 	sw0 := msgs[1].Swipes[0]
 	sw1 := msgs[1].Swipes[1]
 	if sw0.LLMMessageID == nil || *sw0.LLMMessageID != call1ID || !sw0.Edited {

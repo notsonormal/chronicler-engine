@@ -255,7 +255,9 @@ func partOutputs(t *testing.T, r *render.Renderer) map[string]string {
 	add("prompt-presets empty", html, err)
 	html, err = r.PromptPresetAddForm(views.PromptPresetAddForm{
 		PresetType: "system", Title: "System Prompt", HasWritingStyle: true, HasResponseLength: true,
-		ResponseLengthOptions: []views.ChoiceOption{{Value: "flexible", Label: "Flexible", Selected: true}},
+		ResponseLengthOptions:   []views.ChoiceOption{{Value: "flexible", Label: "Flexible", Selected: true}},
+		NovelLabel:              "Novel",
+		InteractiveFictionLabel: "Interactive Fiction",
 	})
 	add("prompt-preset-add-form populated", html, err)
 	html, err = r.PromptPresetAddForm(views.PromptPresetAddForm{})
@@ -1121,6 +1123,18 @@ func TestDemoModeMarkup(t *testing.T) {
 	for _, forbidden := range []string{`subtab-text-check`, `settings-text-check`, `connection-edit-open-demo`, `/connections/demo/delete`} {
 		if strings.Contains(settingsHTML, forbidden) {
 			t.Errorf("demo settings unexpectedly contains %q: %s", forbidden, settingsHTML)
+		}
+	}
+
+	browserSettingsHTML, err := r.Settings(views.SettingsPanel{
+		BrowserStorageMode: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{`subtab-text-check`, `settings-text-check`} {
+		if strings.Contains(browserSettingsHTML, forbidden) {
+			t.Errorf("browser storage settings unexpectedly contains %q: %s", forbidden, browserSettingsHTML)
 		}
 	}
 

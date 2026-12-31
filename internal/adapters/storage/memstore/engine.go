@@ -142,7 +142,7 @@ func (e *playEngine) UsesPersona(key ident.PersonaKey) bool {
 func (e *playEngine) CountGamesUsingPreset(id ident.PresetID) int {
 	count := 0
 	for _, g := range e.Games {
-		if bundleUsesPreset(g.Game.Settings.Presets, id) {
+		if g.Game.Settings.Presets.UsesPreset(id) {
 			count++
 		}
 	}

@@ -141,14 +141,18 @@ func (c *catalogStore) PutImage(ctx context.Context, img world.Image) error {
 	})
 }
 
+func loadImage(ctx context.Context, q queryer, hash string) (world.Image, error) {
+	img := world.Image{Hash: hash}
+	err := q.QueryRowContext(ctx, "SELECT mime_type,data FROM images WHERE hash=?", hash).Scan(&img.MIMEType, &img.Data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return world.Image{}, fmt.Errorf("%w: image %q", errtext.ErrNotFound, hash)
+	}
+	return img, err
+}
+
 func (c *catalogStore) Image(ctx context.Context, hash string) (world.Image, error) {
 	return view(ctx, c.db, func(q queryer) (world.Image, error) {
-		img := world.Image{Hash: hash}
-		err := q.QueryRowContext(ctx, "SELECT mime_type,data FROM images WHERE hash=?", hash).Scan(&img.MIMEType, &img.Data)
-		if errors.Is(err, sql.ErrNoRows) {
-			return world.Image{}, fmt.Errorf("%w: image %q", errtext.ErrNotFound, hash)
-		}
-		return img, err
+		return loadImage(ctx, q, hash)
 	})
 }
 

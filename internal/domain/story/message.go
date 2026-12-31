@@ -66,8 +66,7 @@ func OnTheRoad() AddedRoom {
 }
 
 type Encounter struct {
-	TimesMet         int  `json:"times_met"`
-	CurrentlyMeeting bool `json:"currently_meeting"`
+	TimesMet int `json:"times_met"`
 }
 
 type LoadedEntries struct {

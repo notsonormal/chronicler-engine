@@ -13,7 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func recordsOfAGameGroup() group {
@@ -26,9 +26,9 @@ func recordsOfAGameGroup() group {
 	}
 }
 
-func testGameRecords(t *testing.T, design memstore.Design) {
+func testGameRecords(t *testing.T, design storetest.Design) {
 	var first *ports.GameRecords
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, backend memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, backend storetest.Backend) {
 		rec := fullGame(t, env)
 		if len(rec.Characters) != 2 || rec.Characters[0].ID != "aria" || rec.Characters[1].ID != "bram" {
 			t.Errorf("Characters = %+v, want aria, bram", rec.Characters)
@@ -64,11 +64,11 @@ func testGameRecords(t *testing.T, design memstore.Design) {
 	})
 }
 
-func assertRecordsAreCopies(t *testing.T, env *memstore.Env, want ports.GameRecords) {
+func assertRecordsAreCopies(t *testing.T, env *storetest.Env, want ports.GameRecords) {
 	t.Helper()
 	read := func() ports.GameRecords {
 		rec, err := env.Store.GameRecords(t.Context(), want.Game.ID)
-		memstore.WantOK(t, "GameRecords", err)
+		storetest.WantOK(t, "GameRecords", err)
 		return rec
 	}
 	changed := read()
@@ -90,31 +90,31 @@ func assertRecordsAreCopies(t *testing.T, env *memstore.Env, want ports.GameReco
 	}
 }
 
-func fullGame(t *testing.T, env *memstore.Env) ports.GameRecords {
+func fullGame(t *testing.T, env *storetest.Env) ports.GameRecords {
 	t.Helper()
 	ctx := context.Background()
 	temp := 0.5
-	memstore.WantOK(t, "SavePreset custom-q", env.Store.SavePreset(ctx, preset.Preset{
+	storetest.WantOK(t, "SavePreset custom-q", env.Store.SavePreset(ctx, preset.Preset{
 		ID: "custom-q", Name: "Custom Q", Type: preset.Quantifier,
 		AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction},
 		Parameters:   preset.GenerationParameters{Temperature: &temp, Custom: map[string]any{"top_k": float64(20)}},
 	}))
-	gs := memstore.SampleGameSettings()
+	gs := storetest.SampleGameSettings()
 	gs.Presets.Quantifier = "custom-q"
 	gs.Presets.Impersonate = ""
 	gid, err := env.Store.CreateGame(ctx, story.NewGame{
 		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-full", DisplayName: "Full Game", Settings: gs,
 	})
-	memstore.WantOK(t, "CreateGame", err)
+	storetest.WantOK(t, "CreateGame", err)
 
 	env.Clock.Advance(time.Minute)
-	memstore.WantOK(t, "populate story", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
-		st := memstore.SampleSwipeState("yard")
+	storetest.WantOK(t, "populate story", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		st := storetest.SampleSwipeState("yard")
 		st.EventRecord = &story.EventRecord{TriggerKey: "held-ev", Repeat: true, Name: "State Ev", Direction: "Hold."}
 		st.HeldByRepeatingTriggers = []world.LoadedEntryKey{world.LoreEntryKey("bell_lore"), world.CharacterEntryKey("aria")}
 		ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{
 			Text:         "turn-a",
-			LLMMessageID: memstore.Int64Ptr(1),
+			LLMMessageID: storetest.Int64Ptr(1),
 			EventRecord:  &story.EventRecord{TriggerKey: "swipe-ev", Repeat: true, Name: "Swipe Ev", Direction: "Ring."},
 			State:        st,
 		}})
@@ -165,26 +165,45 @@ func fullGame(t *testing.T, env *memstore.Env) ports.GameRecords {
 	env.Clock.Advance(time.Second)
 	for _, text := range []string{"first call", "second call"} {
 		_, err = env.Store.RecordCall(ctx, story.LLMMessage{
-			GameID: memstore.GameIDPtr(gid), Role: failure.Narrator, Kind: story.CallNarration,
+			GameID: storetest.GameIDPtr(gid), Role: failure.Narrator, Kind: story.CallNarration,
 			RawRequest: []byte("{}"), RawResponse: []byte("not-json{!"), ParsedText: text,
 		})
-		memstore.WantOK(t, "RecordCall", err)
+		storetest.WantOK(t, "RecordCall", err)
 	}
 	rec, err := env.Store.GameRecords(ctx, gid)
-	memstore.WantOK(t, "GameRecords", err)
+	storetest.WantOK(t, "GameRecords", err)
 	return rec
 }
 
-func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
+func testGameFileRecordsAndImport(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
 	var firstRead *ports.GameFileRecords
 	var firstImported *ports.GameFileRecords
 
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, backend memstore.Backend) {
-		freeImg := memstore.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nfree-hero"))
-		memstore.WantOK(t, "PutImage free persona", env.Store.PutImage(ctx, freeImg))
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, backend storetest.Backend) {
+		worldImg := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nworld-room"))
+		charImg := storetest.MakeImage(world.ImageJPEG, []byte("\xff\xd8\xff\xe0char-aria"))
+		worldPersImg := storetest.MakeImage(world.ImageWebP, []byte("RIFF\x00\x00\x00\x00WEBProwan"))
+		freeImg := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nfree-hero"))
+		orphanImg := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\norphan-unused"))
+		for _, img := range []world.Image{worldImg, charImg, worldPersImg, freeImg, orphanImg} {
+			storetest.WantOK(t, "PutImage", env.Store.PutImage(ctx, img))
+		}
+		storetest.WantOK(t, "UpdateWorld image", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+			w.DefaultRoomImage = world.UploadedImagePrefix + worldImg.Hash
+			return nil
+		}))
+		aria, err := env.Store.Character(ctx, "alpha", "aria")
+		storetest.WantOK(t, "Character aria", err)
+		aria.HeadshotImage = world.UploadedImagePrefix + charImg.Hash
+		storetest.WantOK(t, "SaveCharacter aria image", env.Store.SaveCharacter(ctx, aria))
+		rowan, err := env.Store.Persona(ctx, "hero-alpha")
+		storetest.WantOK(t, "Persona hero-alpha", err)
+		rowan.ProfileImage = world.UploadedImagePrefix + worldPersImg.Hash
+		storetest.WantOK(t, "SavePersona hero-alpha image", env.Store.SavePersona(ctx, rowan))
+
 		freeImgRef := world.UploadedImagePrefix + freeImg.Hash
-		memstore.WantOK(t, "SavePersona free-hero", env.Store.SavePersona(ctx, world.Persona{
+		storetest.WantOK(t, "SavePersona free-hero", env.Store.SavePersona(ctx, world.Persona{
 			Key: "free-hero",
 			CardSheet: world.CardSheet{
 				Name:            "Free Rowan",
@@ -201,27 +220,27 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 		}))
 
 		temp := 0.5
-		memstore.WantOK(t, "SavePreset custom-q", env.Store.SavePreset(ctx, preset.Preset{
+		storetest.WantOK(t, "SavePreset custom-q", env.Store.SavePreset(ctx, preset.Preset{
 			ID: "custom-q", Name: "Custom Q", Type: preset.Quantifier,
 			AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction},
 			Parameters:   preset.GenerationParameters{Temperature: &temp, Custom: map[string]any{"top_k": float64(20)}},
 		}))
-		gs := memstore.SampleGameSettings()
+		gs := storetest.SampleGameSettings()
 		gs.Presets.Quantifier = "custom-q"
 		gs.AllowRoomChange = true
 		gs.AuthorsNote = "Keep sentences crisp."
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "free-hero", Name: "g-file-src", DisplayName: "Source Game", Settings: gs,
 		})
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 
 		story0, err := env.Store.Story(ctx, gid)
-		memstore.WantOK(t, "Story", err)
+		storetest.WantOK(t, "Story", err)
 		openMsgID := story0[0].ID
 
 		var msg1ID ident.MessageID
-		memstore.WantOK(t, "populate story and chats", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
-			st := memstore.SampleSwipeState("yard")
+		storetest.WantOK(t, "populate story and chats", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			st := storetest.SampleSwipeState("yard")
 			st.AddedRooms["alley"] = story.AddedRoom{ID: "alley", Name: "Side Alley", Description: "Narrow brick alley.", RegionID: "outer", Joins: "yard", Direction: "east"}
 			st.PlayerChosenRoom = true
 			st.EventRecord = &story.EventRecord{TriggerKey: "trig-bell", Repeat: true, Name: "Bell", Direction: "Ring twice."}
@@ -234,7 +253,7 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 				Text:                 "turn-a",
 				StartPremise:         "Start at the yard gate.",
 				Authored:             true,
-				LLMMessageID:         memstore.Int64Ptr(1),
+				LLMMessageID:         storetest.Int64Ptr(1),
 				EventRecord:          &story.EventRecord{TriggerKey: "trig-bell", Repeat: true, Name: "Bell", Direction: "Ring twice."},
 				GuideDirection:       "Keep tension taut.",
 				ImpersonateDirection: "Speak quietly.",
@@ -248,10 +267,10 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 			if e != nil {
 				return e
 			}
-			if _, e = tx.StoreDraft(msg1ID, req0, "draft 0 on swipe 0", memstore.Int64Ptr(1)); e != nil {
+			if _, e = tx.StoreDraft(msg1ID, req0, "draft 0 on swipe 0", storetest.Int64Ptr(1)); e != nil {
 				return e
 			}
-			draft1ID, e := tx.StoreDraft(msg1ID, req0, "draft 1 on swipe 0", memstore.Int64Ptr(2))
+			draft1ID, e := tx.StoreDraft(msg1ID, req0, "draft 1 on swipe 0", storetest.Int64Ptr(2))
 			if e != nil {
 				return e
 			}
@@ -262,7 +281,7 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 				Text:                 "turn-b",
 				StartPremise:         "Second swipe premise.",
 				Authored:             true,
-				LLMMessageID:         memstore.Int64Ptr(3),
+				LLMMessageID:         storetest.Int64Ptr(3),
 				EventRecord:          &story.EventRecord{TriggerKey: "trig-bell", Repeat: true, Name: "Bell", Direction: "Ring again."},
 				GuideDirection:       "Hold steady.",
 				ImpersonateDirection: "Stay calm.",
@@ -277,10 +296,10 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 			if e != nil {
 				return e
 			}
-			if _, e = tx.StoreDraft(msg1ID, req1, "draft 0 on swipe 2", memstore.Int64Ptr(4)); e != nil {
+			if _, e = tx.StoreDraft(msg1ID, req1, "draft 0 on swipe 2", storetest.Int64Ptr(4)); e != nil {
 				return e
 			}
-			if _, e = tx.StoreDraft(msg1ID, req1, "draft 1 on swipe 2", memstore.Int64Ptr(5)); e != nil {
+			if _, e = tx.StoreDraft(msg1ID, req1, "draft 1 on swipe 2", storetest.Int64Ptr(5)); e != nil {
 				return e
 			}
 			if _, e = tx.SaveMemoryEntries(msg1ID, 2, []story.NewMemoryEntry{
@@ -289,7 +308,7 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 				return e
 			}
 			ccIDs, e := tx.SaveCardChanges(msg1ID, 2, []story.NewCardChange{
-				{Origin: story.OriginMemoryWriter, SourceMessageID: msg1ID, TargetKind: story.CardCharacter, TargetID: "aria", TargetName: "Aria", Field: story.FieldRole, PartnerKind: story.CardPersona, PartnerID: "free-hero", PartnerName: "Free Rowan", ReplacedText: "Old role", NewText: "sw2-cc"},
+				{Origin: story.OriginMemoryWriter, SourceMessageID: msg1ID, TargetKind: story.CardCharacter, TargetID: "aria", TargetName: "Aria", Field: story.FieldRelationship, PartnerKind: story.CardCharacter, PartnerID: "bram", PartnerName: "Bram", ReplacedText: "Old role", NewText: "sw2-cc"},
 			})
 			if e != nil {
 				return e
@@ -322,8 +341,28 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 		}))
 
 		srcRec, err := env.Store.GameFileRecords(ctx, gid)
-		memstore.WantOK(t, "GameFileRecords", err)
+		storetest.WantOK(t, "GameFileRecords", err)
 		assertGameFileRecordsComplete(t, srcRec)
+		wantImages := map[string]world.Image{
+			worldImg.Hash:     worldImg,
+			charImg.Hash:      charImg,
+			worldPersImg.Hash: worldPersImg,
+			freeImg.Hash:      freeImg,
+		}
+		if !reflect.DeepEqual(srcRec.Images, wantImages) {
+			t.Fatalf("GameFileRecords.Images = %+v, want %+v", srcRec.Images, wantImages)
+		}
+		if _, hasOrphan := srcRec.Images[orphanImg.Hash]; hasOrphan {
+			t.Fatalf("GameFileRecords.Images unexpectedly included unreferenced image %s", orphanImg.Hash)
+		}
+		origByte := srcRec.Images[freeImg.Hash].Data[0]
+		srcRec.Images[freeImg.Hash].Data[0] ^= 0xff
+		storedImg, err := env.Store.Image(ctx, freeImg.Hash)
+		storetest.WantOK(t, "Image after mutating GameFileRecords copy", err)
+		if !reflect.DeepEqual(storedImg, freeImg) {
+			t.Fatalf("mutating GameFileRecords.Images mutated stored image")
+		}
+		srcRec.Images[freeImg.Hash].Data[0] = origByte
 		if len(srcRec.RewriteChats) != 2 {
 			t.Fatalf("RewriteChats = %d, want 2 (across active and inactive swipes)", len(srcRec.RewriteChats))
 		}
@@ -358,20 +397,20 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 		if !errors.As(colErr, &ice) || ice.Record != failure.RecordWorld {
 			t.Fatalf("collision err = %v, want ImportCollisionError(world)", colErr)
 		}
-		memstore.AssertCommits(t, "failed ImportGame", env.Commits, 0)
+		storetest.AssertCommits(t, "failed ImportGame", env.Commits, 0)
 
 		// Create a prior game in freshEnv so imported GameID and MessageIDs differ from srcRec's.
 		freshShipped := ports.Shipped{
-			Presets:         memstore.DefaultShipped().Presets,
-			DefaultSettings: memstore.DefaultShipped().DefaultSettings,
+			Presets:         storetest.DefaultShipped().Presets,
+			DefaultSettings: storetest.DefaultShipped().DefaultSettings,
 		}
-		freshShipped.Worlds = append(freshShipped.Worlds, memstore.ShippedWorldBeta())
+		freshShipped.Worlds = append(freshShipped.Worlds, storetest.ShippedWorldBeta())
 		freshShipped.Personas = append(freshShipped.Personas, world.Persona{Key: "traveler-free", CardSheet: world.CardSheet{Name: "Morgan"}})
-		freshEnv := memstore.OpenEnv(ctx, t, design, backend, freshShipped)
+		freshEnv := storetest.OpenEnv(ctx, t, design, backend, freshShipped)
 		_, err = freshEnv.Store.CreateGame(ctx, story.NewGame{
-			WorldKey: "beta", PersonaKey: "traveler-free", Name: "prior-game", DisplayName: "Prior", Settings: memstore.SampleGameSettings(),
+			WorldKey: "beta", PersonaKey: "traveler-free", Name: "prior-game", DisplayName: "Prior", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame prior", err)
+		storetest.WantOK(t, "CreateGame prior", err)
 
 		impMessages := make([]ports.ImportedMessage, len(srcRec.Story))
 		chatByKey := map[[2]int]ports.SwipeRewriteChat{}
@@ -470,7 +509,7 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 				World:      wImp,
 				Characters: srcRec.Characters,
 				Personas:   srcRec.WorldPersonas,
-				Images:     []world.Image{freeImg},
+				Images:     []world.Image{freeImg, worldImg, charImg, worldPersImg},
 			},
 			FreePersona:   srcRec.FreePersona,
 			Presets:       impPresets,
@@ -479,17 +518,17 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 			Messages:      impMessages,
 			PlayerChanges: impPlayerChanges,
 		})
-		memstore.WantOK(t, "ImportGame fresh", err)
-		memstore.AssertCommits(t, "ImportGame fresh", freshEnv.Commits, 1)
+		storetest.WantOK(t, "ImportGame fresh", err)
+		storetest.AssertCommits(t, "ImportGame fresh", freshEnv.Commits, 1)
 
 		activeID, ok, err := freshEnv.Store.ActiveGame(ctx)
-		memstore.WantOK(t, "ActiveGame after ImportGame", err)
+		storetest.WantOK(t, "ActiveGame after ImportGame", err)
 		if !ok || activeID != newGID {
 			t.Fatalf("ActiveGame = (%d, %v), want (%d, true)", activeID, ok, newGID)
 		}
 
 		dstRec, err := freshEnv.Store.GameFileRecords(ctx, newGID)
-		memstore.WantOK(t, "GameFileRecords imported", err)
+		storetest.WantOK(t, "GameFileRecords imported", err)
 		assertGameFileRecordsParity(t, srcRec, dstRec)
 		if len(dstRec.RewriteChats) != 2 || len(dstRec.MemoryEntries) != 1 || len(dstRec.CardChanges) != 1 || len(dstRec.HistoryCuts) != 1 || len(dstRec.PlayerChanges) != 2 {
 			t.Fatalf("imported counts: chats=%d mems=%d cards=%d cuts=%d players=%d", len(dstRec.RewriteChats), len(dstRec.MemoryEntries), len(dstRec.CardChanges), len(dstRec.HistoryCuts), len(dstRec.PlayerChanges))
@@ -556,7 +595,7 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 		if !errors.Is(imgErr, ports.ErrUnknownImage) {
 			t.Fatalf("missing image err = %v, want ErrUnknownImage", imgErr)
 		}
-		memstore.AssertCommits(t, "failed ImportGame bad image", freshEnv.Commits, 0)
+		storetest.AssertCommits(t, "failed ImportGame bad image", freshEnv.Commits, 0)
 	})
 }
 
@@ -634,7 +673,7 @@ func assertGameFileRecordsComplete(t *testing.T, rec ports.GameFileRecords) {
 					continue
 				}
 				fieldPath := prefix + "." + sf.Name
-				if fieldPath == "FreePersona.WorldKey" {
+				if fieldPath == "FreePersona.WorldKey" || fieldPath == "FreePersona.Relationships[].WithPersona" {
 					continue
 				}
 				if !nonZero[fieldPath] {
@@ -667,6 +706,8 @@ func assertGameFileRecordsComplete(t *testing.T, rec ports.GameFileRecords) {
 	}
 	walk("FreePersona", reflect.ValueOf(*rec.FreePersona))
 	checkType("FreePersona", reflect.TypeOf(*rec.FreePersona))
+	walk("Images", reflect.ValueOf(rec.Images))
+	checkType("Images", reflect.TypeOf(rec.Images))
 	walk("Dock", reflect.ValueOf(rec.Dock))
 	checkType("Dock", reflect.TypeOf(rec.Dock))
 	walk("Story", reflect.ValueOf(rec.Story))
@@ -719,7 +760,7 @@ func assertGameFileRecordsParity(t *testing.T, src, dst ports.GameFileRecords) {
 				cpSw := sw
 				cpSw.LLMMessageID = nil
 				cpSw.EventRecord = story.CloneEventRecord(sw.EventRecord)
-				cpSw.State = ports.RemapSwipeState(sw.State, idMap)
+				cpSw.State = story.RemapSwipeState(sw.State, idMap)
 				swipes[j] = cpSw
 			}
 			cp.Swipes = swipes

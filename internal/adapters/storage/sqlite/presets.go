@@ -86,33 +86,21 @@ func (c *catalogStore) Presets(ctx context.Context) ([]preset.Preset, error) {
 	return out, wrapRead(failure.RecordPreset, err)
 }
 
-func (c *catalogStore) checkPresetSlot(ctx context.Context, q queryer, id ident.PresetID, slotType preset.Type, mode world.NarratorMode) error {
-	p, err := c.presetQ(ctx, q, id)
-	if err != nil {
-		if errors.Is(err, errtext.ErrNotFound) {
-			return fmt.Errorf("%w: preset %q", errtext.ErrNotFound, id)
+func (c *catalogStore) presetLookup(ctx context.Context, q queryer) func(ident.PresetID) (preset.Preset, error) {
+	return func(id ident.PresetID) (preset.Preset, error) {
+		p, err := c.presetQ(ctx, q, id)
+		if err != nil {
+			if errors.Is(err, errtext.ErrNotFound) {
+				return preset.Preset{}, fmt.Errorf("%w: preset %q", errtext.ErrNotFound, id)
+			}
+			return preset.Preset{}, err
 		}
-		return err
+		return p, nil
 	}
-	if p.Type != slotType {
-		return bad("preset %q is type %s, want %s", id, p.Type, slotType)
-	}
-	if mode != "" && !p.Allows(mode) {
-		return fmt.Errorf("%w: Preset not allowed for %s mode: %s", errtext.ErrPresetModeNotAllowed, mode, p.Name)
-	}
-	return nil
 }
 
 func (c *catalogStore) checkBundle(ctx context.Context, q queryer, bundle settings.ModePresetBundle, mode world.NarratorMode) error {
-	for _, slot := range bundle.Slots() {
-		if slot.ID == "" {
-			continue
-		}
-		if err := c.checkPresetSlot(ctx, q, slot.ID, slot.Type, mode); err != nil {
-			return err
-		}
-	}
-	return nil
+	return bundle.Check(mode, c.presetLookup(ctx, q))
 }
 
 // ensurePresetNameAvailable scans visible presets of p.Type rather than using a UNIQUE index so
@@ -136,10 +124,7 @@ func (c *catalogStore) ensurePresetNameAvailable(ctx context.Context, q queryer,
 	if err != nil {
 		return err
 	}
-	if !preset.NameAvailable(siblings, p.Type, p.Name, p.ID) {
-		return fmt.Errorf("%w: A %s preset named '%s' already exists", errtext.ErrDuplicateName, p.Type.WireName(), strings.TrimSpace(p.Name))
-	}
-	return nil
+	return preset.CheckNameAvailable(siblings, p.Type, p.Name, p.ID)
 }
 
 func (c *catalogStore) ensurePresetModesInUseAllowed(ctx context.Context, q queryer, p preset.Preset) error {
@@ -149,10 +134,7 @@ func (c *catalogStore) ensurePresetModesInUseAllowed(ctx context.Context, q quer
 			if err := r.Scan(&mode); err != nil {
 				return err
 			}
-			if mode != "" && !p.Allows(mode) {
-				return fmt.Errorf("%w: preset %q is in use for %s mode", errtext.ErrInUse, p.ID, mode)
-			}
-			return nil
+			return p.CheckUsedInMode(mode)
 		})
 	}
 	if err := checkModes("SELECT mode FROM mode_defaults WHERE ? IN (system_preset,quantifier_preset,objective_check_preset,impersonate_preset,options_preset)"); err != nil {
@@ -161,16 +143,10 @@ func (c *catalogStore) ensurePresetModesInUseAllowed(ctx context.Context, q quer
 	return checkModes("SELECT DISTINCT narrator_mode FROM games WHERE ? IN (preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options)")
 }
 
-// Built-ins are read-only, checked before input validation.
 func (c *catalogStore) SavePreset(ctx context.Context, p preset.Preset) error {
-	if _, shipped := c.presets[p.ID]; shipped || p.IsDefault {
-		return fmt.Errorf("%w: Cannot edit default presets", errtext.ErrReadOnly)
-	}
-	if p.ID == "" {
-		return bad("preset id is empty")
-	}
-	if err := p.Validate(); err != nil {
-		return bad("%s", err.Error())
+	_, shipped := c.presets[p.ID]
+	if err := p.CheckSavable(shipped); err != nil {
+		return err
 	}
 	modes, err := encodeJSON(toStrings(p.AllowedModes))
 	if err != nil {
@@ -191,8 +167,8 @@ func (c *catalogStore) SavePreset(ctx context.Context, p preset.Preset) error {
 			return err
 		}
 		if err == nil {
-			if existingType != p.Type {
-				return bad("cannot change preset type of %q from %s to %s", p.ID, existingType, p.Type)
+			if err := p.CheckTypeUnchanged(existingType); err != nil {
+				return err
 			}
 			if err := c.ensurePresetModesInUseAllowed(ctx, q, p); err != nil {
 				return err

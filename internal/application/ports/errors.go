@@ -11,7 +11,6 @@ import (
 var (
 	ErrNotLastMessage      = errors.New("message is not the last message")
 	ErrCannotDeleteOpening = errors.New("cannot delete the opening message")
-	ErrDraftUsed           = errors.New("draft is already used")
 	ErrInvalidDraftIndex   = errors.New("draft index out of range")
 	ErrUnknownImage        = errors.New("referenced uploaded image does not exist")
 	ErrMissingSettings     = errors.New("settings record is missing")

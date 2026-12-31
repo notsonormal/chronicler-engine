@@ -11,10 +11,16 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-type stamp struct{ n int }
+type stamp struct {
+	n      int
+	dialog []bool
+}
 
-func (s *stamp) Stamp() string         { s.n++; return "srv:" + string(rune('0'+s.n)) }
-func (s *stamp) StampPost(bool) string { return s.Stamp() }
+func (s *stamp) Stamp() string { s.n++; return "srv:" + string(rune('0'+s.n)) }
+func (s *stamp) StampPost(dialog bool) string {
+	s.dialog = append(s.dialog, dialog)
+	return s.Stamp()
+}
 
 type active struct {
 	id     ident.GameID
@@ -115,14 +121,32 @@ func TestStampPostsStampsEachPostAnswerAndNoGet(t *testing.T) {
 	t.Parallel()
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("x")) })
 	refusal := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(409) })
-	if got := do(httpkit.StampPosts(&stamp{}, ok), "POST", nil).Header().Get(httpkit.RevisionHeader); got != "srv:1" {
+	isDialog := func(r *http.Request) bool { return r.Header.Get("X-Test-Dialog") == "1" }
+
+	st := &stamp{}
+	if got := do(httpkit.StampPosts(st, nil, ok), "POST", nil).Header().Get(httpkit.RevisionHeader); got != "srv:1" {
 		t.Errorf("a success: %q", got)
 	}
-	if got := do(httpkit.StampPosts(&stamp{}, refusal), "POST", nil).Header().Get(httpkit.RevisionHeader); got != "srv:1" {
+	if got := do(httpkit.StampPosts(st, nil, refusal), "POST", nil).Header().Get(httpkit.RevisionHeader); got != "srv:2" {
 		t.Errorf("a refusal: %q", got)
 	}
-	if got := do(httpkit.StampPosts(&stamp{}, ok), "GET", nil).Header().Get(httpkit.RevisionHeader); got != "" {
+	if got := do(httpkit.StampPosts(st, isDialog, ok), "GET", map[string]string{"X-Test-Dialog": "1"}).Header().Get(httpkit.RevisionHeader); got != "" {
 		t.Errorf("a GET: %q", got)
+	}
+	if got := do(httpkit.StampPosts(st, isDialog, ok), "POST", map[string]string{"X-Test-Dialog": "1"}).Header().Get(httpkit.RevisionHeader); got != "srv:3" {
+		t.Errorf("dialog success: %q", got)
+	}
+	if got := do(httpkit.StampPosts(st, isDialog, refusal), "POST", map[string]string{"X-Test-Dialog": "1"}).Header().Get(httpkit.RevisionHeader); got != "srv:4" {
+		t.Errorf("dialog refusal: %q", got)
+	}
+	wantDialog := []bool{false, false, true, false}
+	if len(st.dialog) != len(wantDialog) {
+		t.Fatalf("dialog flags = %v, want %v", st.dialog, wantDialog)
+	}
+	for i := range wantDialog {
+		if st.dialog[i] != wantDialog[i] {
+			t.Errorf("dialog[%d] = %v, want %v", i, st.dialog[i], wantDialog[i])
+		}
 	}
 }
 

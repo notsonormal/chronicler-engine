@@ -112,8 +112,8 @@ func TestTriggerContinuationRerunsQuantifierAndDetectsNewCharacter(t *testing.T)
 	}
 	last := a.Last()
 	enc, ok := last.State.Encounters["gabriella"]
-	if !ok || enc.TimesMet != 1 || !enc.CurrentlyMeeting {
-		t.Fatalf("gabriella encounter = %+v (ok=%v), want times_met=1 currently_meeting=true", enc, ok)
+	if !ok || enc.TimesMet != 1 {
+		t.Fatalf("gabriella encounter = %+v (ok=%v), want times_met=1", enc, ok)
 	}
 	requireIdle(t, a)
 }
