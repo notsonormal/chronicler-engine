@@ -146,7 +146,7 @@ func (a *App) SaveState(edit func(*story.SwipeState)) {
 	}
 }
 
-// RunIntoUnknownRoom runs an Action whose saved text loses its Room while the first Quantifier call is held.
+// The narrator step refuses an unknown Room before it saves any text, so the Room is lost only after the save.
 func (a *App) RunIntoUnknownRoom(text string, room ident.RoomID, quantifier ...mock.Reply) {
 	a.T.Helper()
 	if len(quantifier) == 0 {

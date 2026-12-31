@@ -15,7 +15,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -496,18 +495,17 @@ func TestDeletingACharacterWorksWithActiveGamesLeavesRefsIntactAndBlocksKeyReuse
 	}
 
 	a.Game = gid
-	if start := a.Rows()[0].State; !slices.Contains(start.CharactersPresent, "gabriella") {
-		t.Fatalf("the Game does not start with gabriella: %+v", start)
+	if present := debugStateJSON(t, a)["characters_present"]; !reflect.DeepEqual(present, []any{"gabriella", "carla"}) {
+		t.Fatalf("the Game does not start with gabriella: %v", present)
 	}
 	a.Model.Queue("quantifier", mock.Reply{Text: `{"characters_present":["carla"],"movement":{"destination":"Cellar"}}`})
 	a.Run("look")
 	if status := a.Status(); !strings.Contains(status, `data-status="idle"`) || strings.Contains(status, failure.LineContradiction) {
 		t.Fatalf("the Action after the delete failed: %s", status)
 	}
-	rows := a.Rows()
-	after := rows[len(rows)-1].State
-	if after.CurrentRoomID != "added_cellar" || !slices.Equal(after.CharactersPresent, []ident.CharacterID{"carla"}) {
-		t.Fatalf("the Action after the delete did not update the state: %+v", after)
+	after := debugStateJSON(t, a)
+	if after["current_room_id"] != "added_cellar" || !reflect.DeepEqual(after["characters_present"], []any{"carla"}) {
+		t.Fatalf("the Action after the delete did not update the state: %v", after)
 	}
 
 	reuse := postMultipart(t, a, "/worlds/redmist_estate/characters", map[string]string{
