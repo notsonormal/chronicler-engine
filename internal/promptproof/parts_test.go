@@ -122,7 +122,7 @@ func assembleProofAppPrompt(
 		}
 	}
 	var nudges []string
-	for _, tr := range rules.DueNudges(state, w) {
+	for _, tr := range rules.DueNudges(state, w, g.Settings.Nudges) {
 		nudges = append(nudges, tr.Nudge)
 	}
 	var startPremise string

@@ -9,6 +9,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
@@ -327,6 +328,33 @@ func (e *Engine) Retrigger(ctx context.Context, ref jobspec.GameRef, last jobspe
 	j.tgtKind, j.target, j.lastKind, j.ev = msg.Kind, msg.ID, msg.Kind, true
 	j.wa = e.writeAheadDue(ctx, g.id, p.story, 1, len(p.story), p.settings)
 	return e.acceptJob(ctx, g, j, r, jobspec.ActRetriggerAccept, e.jobFields(g, j), p.story, nil)
+}
+
+func (e *Engine) TriggerEvent(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, trigger ident.TriggerKey) jobspec.Reply {
+	const r = jobspec.RequestTriggerEvent
+	if strings.TrimSpace(string(trigger)) == "" {
+		return e.invalid(r, noTrigger)
+	}
+	g, p, msg, rep := e.prepareLast(ctx, ref, last, r)
+	if rep != nil {
+		return *rep
+	}
+	defer e.mu.Unlock()
+	if msg.Kind == jobspec.KindInput {
+		return e.invalid(r, lastIsInput)
+	}
+	fired, err := e.store.ReadyEvent(ctx, g.id, msg.ID, trigger)
+	if err != nil {
+		var invalid *jobspec.InvalidError
+		if errors.As(err, &invalid) {
+			return e.invalid(r, invalid.Why)
+		}
+		return e.accept500(ctx, g, missingFrom(err, jobspec.RecordWorld))
+	}
+	j := e.makeJob(g, kindTriggerEvent, jobspec.StepEvent, p.settings)
+	j.tgtKind, j.target, j.lastKind, j.ev, j.fired = msg.Kind, msg.ID, msg.Kind, true, fired
+	j.wa = e.writeAheadDue(ctx, g.id, p.story, 1, len(p.story), p.settings)
+	return e.acceptJob(ctx, g, j, r, jobspec.ActTriggerEventAccept, e.jobFields(g, j), p.story, nil)
 }
 
 func (e *Engine) Rewrite(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, request string) jobspec.Reply {

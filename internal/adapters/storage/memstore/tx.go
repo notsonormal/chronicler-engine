@@ -264,6 +264,10 @@ func (t *playTx) UpdateGameSettings(displayName string, gs story.GameSettings) e
 	if name == "" {
 		return bad("display name must not be empty")
 	}
+	var err error
+	if gs, err = gs.NormalizeAndCheck(); err != nil {
+		return bad("%s", err)
+	}
 	if t.lookupPreset != nil {
 		cur := t.game.Game.Settings
 		if err := settings.CheckBundleTransition(cur.Presets, gs.Presets, cur.NarratorMode, gs.NarratorMode, true, t.lookupPreset); err != nil {

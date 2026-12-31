@@ -11,6 +11,22 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
+type NudgesMode string
+
+const (
+	NudgesOff     NudgesMode = "off"
+	NudgesNormal  NudgesMode = "normal"
+	NudgesInstant NudgesMode = "instant"
+)
+
+type EventsMode string
+
+const (
+	EventsManual  EventsMode = "manual"
+	EventsNormal  EventsMode = "normal"
+	EventsInstant EventsMode = "instant"
+)
+
 type GameSettings struct {
 	NarratorMode    world.NarratorMode
 	Perspective     world.Perspective
@@ -18,6 +34,8 @@ type GameSettings struct {
 	Presets         settings.ModePresetBundle
 	OptionsAlwaysOn bool
 	AllowRoomChange bool
+	Nudges          NudgesMode
+	Events          EventsMode
 	AuthorsNote     string
 }
 

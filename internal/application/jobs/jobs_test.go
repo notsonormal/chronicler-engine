@@ -13,6 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/gate"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/jobsuite"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/tlc"
 )
 
 func newEngine(d jobspec.Deps) jobspec.Engine { return jobs.New(d) }
@@ -383,6 +384,59 @@ func TestWriteMemorySkipsOuterRetryOnTransientCallError(t *testing.T) {
 		if calls[1].Call.FinalAttempt || !calls[2].Call.FinalAttempt {
 			t.Fatalf("FinalAttempt flags on non-transient retries = (%v, %v), want (false, true)",
 				calls[1].Call.FinalAttempt, calls[2].Call.FinalAttempt)
+		}
+	})
+}
+
+func TestTriggerEventTraceValid(t *testing.T) {
+	t.Parallel()
+	batch := &tlc.Batch{}
+
+	t.Run("ManualEvents", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			w := jobsuite.NewWorld(t, newEngine)
+			defer checkObserver(t, w, batch, "trigger-event")
+
+			ctx := t.Context()
+			// Refusals: missing trigger key, missing last message, stale last message, typed input.
+			if rep := w.Eng.TriggerEvent(ctx, w.Ref(), w.Last(), ""); rep.Refusal == nil || rep.Refusal.Status != 400 {
+				t.Fatalf("empty trigger = %+v, want 400", rep.Refusal)
+			}
+			if rep := w.Eng.TriggerEvent(ctx, w.Ref(), 0, "ev_a"); rep.Refusal == nil || rep.Refusal.Status != 400 || rep.Refusal.Reason != jobspec.ReasonNoMessage {
+				t.Fatalf("zero message = %+v, want 400 no-message", rep.Refusal)
+			}
+			w.Store.Seed(w.A(), jobspec.StoryEntry{Kind: jobspec.KindInput, Text: "step forward"})
+			if rep := w.Eng.TriggerEvent(ctx, w.Ref(), w.Last()-1, "ev_a"); rep.Refusal == nil || rep.Refusal.Status != 409 || rep.Refusal.Reason != jobspec.ReasonLastChanged {
+				t.Fatalf("stale last = %+v, want 409 last-changed", rep.Refusal)
+			}
+			if rep := w.Eng.TriggerEvent(ctx, w.Ref(), w.Last(), "ev_a"); rep.Refusal == nil || rep.Refusal.Status != 400 {
+				t.Fatalf("after typed input = %+v, want 400", rep.Refusal)
+			}
+
+			// Two manual events back-to-back: narration -> event_narration -> event_narration.
+			w.Store.Seed(w.A(), jobspec.StoryEntry{Kind: jobspec.KindNarration, Text: "You enter the hall."})
+			if rep := w.Eng.TriggerEvent(ctx, w.Ref(), w.Last(), "ev_a"); rep.Refusal != nil {
+				t.Fatalf("first TriggerEvent refused: %+v", rep.Refusal)
+			}
+			w.Settle()
+			if rep := w.Eng.TriggerEvent(ctx, w.Ref(), w.Last(), "ev_b"); rep.Refusal != nil {
+				t.Fatalf("second TriggerEvent after event_narration refused: %+v", rep.Refusal)
+			}
+			w.Settle()
+			if got := w.Store.Peek(w.A()).Kinds(); got != "Narr Input Narr Event Event" {
+				t.Fatalf("story kinds = %q, want Narr Input Narr Event Event", got)
+			}
+		})
+	})
+
+	t.Run("TLC", func(t *testing.T) {
+		gate.TLC(t)
+		refused, err := batch.Check("trigger-event")
+		if err != nil {
+			t.Fatalf("TLC could not check logs: %v", err)
+		}
+		for _, r := range refused {
+			t.Errorf("TLC REFUSED %s", r)
 		}
 	})
 }

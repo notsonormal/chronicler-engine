@@ -12,6 +12,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
@@ -396,6 +397,13 @@ func (s *Store) CheckActiveRoom(ctx context.Context, id jobspec.GameID, _ any) e
 	return s.Read(ctx, id, jobspec.RecordStartState)
 }
 
+func (s *Store) ReadyEvent(ctx context.Context, id jobspec.GameID, _ jobspec.MessageID, trigger ident.TriggerKey) (*jobspec.Fired, error) {
+	if err := s.Read(ctx, id, jobspec.RecordGame); err != nil {
+		return nil, err
+	}
+	return &jobspec.Fired{TriggerKey: trigger, Name: string(trigger), Text: string(trigger), Manual: true}, nil
+}
+
 func (s *Store) Update(ctx context.Context, id jobspec.GameID, fn func(jobspec.Tx) error) error {
 	s.lock()
 	defer s.mu.Unlock()
@@ -509,7 +517,7 @@ func (t *tx) AddSwipe(ctx context.Context, id jobspec.GameID, message jobspec.Me
 	return nil
 }
 
-func (t *tx) AddEvent(ctx context.Context, id jobspec.GameID, _ any, text string, _ *int64) error {
+func (t *tx) AddEvent(ctx context.Context, id jobspec.GameID, _ any, _ *jobspec.Fired, text string, _ *int64) error {
 	g, err := t.write(ctx, id, OpAddEvent)
 	if err != nil {
 		return err

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
@@ -100,5 +101,39 @@ func TestRoomHeadersShowOnlyWhereTheRoomChanges(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("got %q, want %q", got, want)
 		}
+	}
+}
+
+func TestNudgesAndEventsSettingsDefaultAndValidate(t *testing.T) {
+	t.Parallel()
+	if got := story.NudgesMode("").OrDefault(); got != story.NudgesNormal {
+		t.Fatalf("empty NudgesMode.OrDefault = %q, want normal", got)
+	}
+	if got := story.EventsMode("").OrDefault(); got != story.EventsNormal {
+		t.Fatalf("empty EventsMode.OrDefault = %q, want normal", got)
+	}
+	gs := story.SettingsOf(sampleWorld(), settings.ModePresetBundle{})
+	if gs.Nudges != story.NudgesNormal || gs.Events != story.EventsNormal {
+		t.Fatalf("SettingsOf = %+v, want normal/normal", gs)
+	}
+	norm, err := (story.GameSettings{}).NormalizeAndCheck()
+	if err != nil || norm.Nudges != story.NudgesNormal || norm.Events != story.EventsNormal {
+		t.Fatalf("NormalizeAndCheck empty = (%+v, %v)", norm, err)
+	}
+	for _, m := range story.NudgeModes {
+		if parsed, err := story.ParseNudgesMode(string(m)); err != nil || parsed != m {
+			t.Errorf("ParseNudgesMode(%q) = (%q, %v)", m, parsed, err)
+		}
+	}
+	for _, m := range story.EventModes {
+		if parsed, err := story.ParseEventsMode(string(m)); err != nil || parsed != m {
+			t.Errorf("ParseEventsMode(%q) = (%q, %v)", m, parsed, err)
+		}
+	}
+	if _, err := (story.GameSettings{Nudges: "bogus"}).NormalizeAndCheck(); err == nil {
+		t.Fatal("expected error for unknown Nudges")
+	}
+	if _, err := (story.GameSettings{Events: "bogus"}).NormalizeAndCheck(); err == nil {
+		t.Fatal("expected error for unknown Events")
 	}
 }

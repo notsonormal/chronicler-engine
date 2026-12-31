@@ -28,6 +28,9 @@ var KeptForTests = map[string]string{
 	"internal/adapters/storage/memstore.Open":                 "ports.Store opener kept for tests while bootstrap uses OpenSnapshotStore",
 	"internal/adapters/storage/memstore.OpenWithConfig":       "ports.Store opener kept for testkit and scenario tests while bootstrap uses OpenSnapshotStore",
 	"internal/adapters/storage/memstore.SetLegacyGamePresets": "models a pre-existing Game referencing deleted presets in in-memory store tests",
+	"internal/application/jobs.Engine.TriggerEvent":           "manual-event Engine method tested in core before HTTP handler wiring",
+	"internal/application/jobsteps.storeAdapter.ReadyEvent":   "manual-event Store readiness check called by Engine.TriggerEvent",
+	"internal/domain/rules.ReadyEvents":                       "manual-event readiness rule called by ReadyEvent and upcoming page view",
 }
 
 func UnusedCode(root string) (map[string]string, error) {

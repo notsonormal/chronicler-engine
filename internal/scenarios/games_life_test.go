@@ -154,6 +154,8 @@ func TestCreateWithDisplayNameAndGameSettingsPersistsAllValues(t *testing.T) {
 		Tense:           world.TensePresent,
 		Presets:         settings.ModePresetBundle{System: "sys_both", Quantifier: "quant_both", ObjectiveCheck: "oc_both", Impersonate: "imp_both", Options: "opt_both"},
 		OptionsAlwaysOn: true,
+		Nudges:          story.NudgesNormal,
+		Events:          story.EventsNormal,
 		AuthorsNote:     "Nobody in this world can lie.",
 	}
 	if g.DisplayName != "The Long Road" || g.Settings != want {
@@ -418,6 +420,8 @@ func TestSaveGameSettingsUpdatesDisplayNameAndAllSettings(t *testing.T) {
 		Tense:           world.TensePresent,
 		Presets:         settings.ModePresetBundle{System: "sys_both", Quantifier: "quant_both", ObjectiveCheck: "oc_both", Impersonate: "imp_both", Options: "opt_both"},
 		OptionsAlwaysOn: true,
+		Nudges:          story.NudgesNormal,
+		Events:          story.EventsNormal,
 		AuthorsNote:     "Harry Potter with guns.",
 	}
 	if updated.DisplayName != "Night Watch" || updated.Name != orig.Name || updated.Settings != want {

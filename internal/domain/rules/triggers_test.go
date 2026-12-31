@@ -41,7 +41,7 @@ func TestFirstMeetingTriggerReadsTimesMetBeforeTransition(t *testing.T) {
 	}})
 	start := story.StartingState(&world.Scenario{StartingRoomID: "dungeon"}, w, "dungeon")
 
-	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{Present: []ident.CharacterID{"lyra"}}, nil, "", w, leonPersona, "", "", 5, 0)
+	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{Present: []ident.CharacterID{"lyra"}}, nil, "", w, leonPersona, "", "", "", "", 5, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestFirstMeetingTriggerReadsTimesMetBeforeTransition(t *testing.T) {
 	if !slices.Contains(out.State.FiredTriggers, "meet_lyra") {
 		t.Fatalf("expected meet_lyra in FiredTriggers: %v", out.State.FiredTriggers)
 	}
-	again, err := rules.Apply(rules.KindNarration, out.State, rules.QuantifierResult{Present: []ident.CharacterID{"lyra"}}, nil, "", w, leonPersona, "", "", 7, 0)
+	again, err := rules.Apply(rules.KindNarration, out.State, rules.QuantifierResult{Present: []ident.CharacterID{"lyra"}}, nil, "", w, leonPersona, "", "", "", "", 7, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestTriggerOrderFollowsWorldFileAndLoadOnlyMarksImmediately(t *testing.T) {
 	})
 	start := story.StartingState(&world.Scenario{StartingRoomID: "dungeon"}, w, "dungeon")
 
-	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 3, 0)
+	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", "", "", 3, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestTriggerOrderFollowsWorldFileAndLoadOnlyMarksImmediately(t *testing.T) {
 	}
 
 	rules.MarkEventFired(&out.State, out.Fired)
-	next, err := rules.Apply(rules.KindNarration, out.State, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 5, 0)
+	next, err := rules.Apply(rules.KindNarration, out.State, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", "", "", 5, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestRepeatingTriggerHoldsAndReanchorsAcrossCutFloor(t *testing.T) {
 	}})
 	start := story.StartingState(&world.Scenario{StartingRoomID: "dungeon"}, w, "dungeon")
 
-	s1, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 2, 0)
+	s1, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", "", "", 2, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestRepeatingTriggerHoldsAndReanchorsAcrossCutFloor(t *testing.T) {
 	if !slices.Equal(s1.State.HeldByRepeatingTriggers, wantHeld) {
 		t.Fatalf("held = %+v, want %+v", s1.State.HeldByRepeatingTriggers, wantHeld)
 	}
-	sEvOut, err := rules.Apply(rules.KindEvent, s1.State, rules.QuantifierResult{}, nil, "", w, world.Persona{}, "", "", 0, 0)
+	sEvOut, err := rules.Apply(rules.KindEvent, s1.State, rules.QuantifierResult{}, nil, "", w, world.Persona{}, "", "", "", "", 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,21 +136,21 @@ func TestRepeatingTriggerHoldsAndReanchorsAcrossCutFloor(t *testing.T) {
 	if !slices.Equal(sEv.HeldByRepeatingTriggers, wantHeld) {
 		t.Fatalf("an event dropped held entries: %+v", sEv.HeldByRepeatingTriggers)
 	}
-	s2, err := rules.Apply(rules.KindNarration, s1.State, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 10, 5)
+	s2, err := rules.Apply(rules.KindNarration, s1.State, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", "", "", 10, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if s2.State.LoadedEntries.Lore["secret"] != 2 {
 		t.Fatalf("held entry re-anchored while still held: %+v", s2.State.LoadedEntries)
 	}
-	sOut, err := rules.Apply(rules.KindNarration, s2.State, rules.QuantifierResult{Destination: "gate"}, nil, "", w, leonPersona, "", "", 12, 5)
+	sOut, err := rules.Apply(rules.KindNarration, s2.State, rules.QuantifierResult{Destination: "gate"}, nil, "", w, leonPersona, "", "", "", "", 12, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(sOut.State.HeldByRepeatingTriggers) != 0 {
 		t.Fatalf("expected held cleared outside room: %+v", sOut.State.HeldByRepeatingTriggers)
 	}
-	sBack, err := rules.Apply(rules.KindNarration, sOut.State, rules.QuantifierResult{Destination: "dungeon"}, nil, "", w, leonPersona, "", "", 14, 5)
+	sBack, err := rules.Apply(rules.KindNarration, sOut.State, rules.QuantifierResult{Destination: "dungeon"}, nil, "", w, leonPersona, "", "", "", "", 14, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestRegionTriggerFiresInAddedRoomInheritingRegionAndInvalidTriggersSkip(t *
 	})
 	start := story.StartingState(&world.Scenario{StartingRoomID: "gate"}, w, "gate")
 
-	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{Destination: "Windy Ridge"}, nil, "", w, leonPersona, "", "", 4, 0)
+	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{Destination: "Windy Ridge"}, nil, "", w, leonPersona, "", "", "", "", 4, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func TestRequirementOperators(t *testing.T) {
 		}})
 		st := story.StartingState(&world.Scenario{StartingRoomID: "dungeon"}, w, "dungeon")
 		st.Encounters["alec"] = story.Encounter{TimesMet: tc.timesMet}
-		out, err := rules.Apply(rules.KindNarration, st, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 2, 0)
+		out, err := rules.Apply(rules.KindNarration, st, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", "", "", 2, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -270,12 +270,114 @@ func TestTriggerDirectionUsesPerspectiveTenseAndPersonaFields(t *testing.T) {
 		Name: "Leon", Description: "tall", Personality: "calm", Scenario: "an envoy",
 	}}
 	start := story.StartingState(&world.Scenario{StartingRoomID: "dungeon"}, w, "dungeon")
-	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", w, per, world.PerspectiveSecond, world.TensePresent, 2, 0)
+	out, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{}, nil, "", w, per, world.PerspectiveSecond, world.TensePresent, "", "", 2, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := "Leon (tall, calm, an envoy) in second/present."
 	if out.Fired == nil || out.Fired.Direction != want {
 		t.Fatalf("fired = %+v, want direction %q", out.Fired, want)
+	}
+}
+
+func TestEventsSettingModesAndReadyEventsAndLoadOnlyTriggersUnaffected(t *testing.T) {
+	t.Parallel()
+	afterTwo := 2
+	afterThree := 3
+	w := triggerWorld([]world.Trigger{
+		{
+			Key:       "load_only_after",
+			Objective: "obj",
+			After:     &afterTwo,
+			Loads:     world.TriggerLoads{Lore: []ident.LoreKey{"secret"}},
+		},
+		{
+			Key:       "ev_after",
+			Objective: "obj",
+			After:     &afterThree,
+			RoomID:    "dungeon",
+			Loads:     world.TriggerLoads{Characters: []ident.CharacterID{"lyra"}},
+			Narration: &world.TriggerNarration{Name: "Dungeon Echo", Direction: "An echo."},
+		},
+		{
+			Key:       "ev_gate",
+			RoomID:    "gate",
+			Narration: &world.TriggerNarration{Name: "Gate Watch", Direction: "The gate opens."},
+		},
+		{
+			Key:       "ev_repeat",
+			Objective: "obj",
+			After:     &afterTwo,
+			Repeat:    true,
+			RoomID:    "dungeon",
+			Narration: &world.TriggerNarration{Name: "Repeating", Direction: "Again."},
+		},
+	})
+	w.Objectives = []world.Objective{{Key: "obj", Direction: "Explore."}}
+	start := story.StartingState(&world.Scenario{StartingRoomID: "dungeon", Objectives: []ident.ObjectiveKey{"obj"}}, w, "dungeon")
+
+	// ReadyEvents is empty when Events is normal or instant.
+	for _, mode := range []story.EventsMode{story.EventsNormal, story.EventsInstant, ""} {
+		if got := rules.ReadyEvents(start, w, story.GameSettings{Events: mode}); len(got) != 0 {
+			t.Fatalf("ReadyEvents(%q) = %+v, want empty", mode, got)
+		}
+	}
+
+	// ReadyEvents under manual ignores after, respects room, skips load-only triggers, and preserves file order.
+	ready := rules.ReadyEvents(start, w, story.GameSettings{Events: story.EventsManual})
+	if len(ready) != 2 || ready[0].Key != "ev_after" || ready[1].Key != "ev_repeat" {
+		t.Fatalf("ReadyEvents(manual) = %+v, want [ev_after ev_repeat]", ready)
+	}
+
+	// One-time fired trigger is excluded from ReadyEvents, while repeating stays ready.
+	firedOnce := story.CloneSwipeState(start)
+	firedOnce.FiredTriggers = []ident.TriggerKey{"ev_after", "ev_repeat"}
+	readyAfter := rules.ReadyEvents(firedOnce, w, story.GameSettings{Events: story.EventsManual})
+	if len(readyAfter) != 1 || readyAfter[0].Key != "ev_repeat" {
+		t.Fatalf("ReadyEvents after firing = %+v, want [ev_repeat]", readyAfter)
+	}
+
+	// Leaving the room drops dungeon events and makes gate event ready.
+	atGate := story.CloneSwipeState(start)
+	atGate.CurrentRoomID = "gate"
+	readyGate := rules.ReadyEvents(atGate, w, story.GameSettings{Events: story.EventsManual})
+	if len(readyGate) != 1 || readyGate[0].Key != "ev_gate" {
+		t.Fatalf("ReadyEvents at gate = %+v, want [ev_gate]", readyGate)
+	}
+
+	// EventsManual fires no event automatically, while load_only_after still respects its own After=2 across every setting.
+	for _, nudges := range story.NudgeModes {
+		for _, events := range story.EventModes {
+			st := story.CloneSwipeState(start)
+			// Narration 1 (Narrations: 0 -> 1): load_only_after (After: 2) must NOT fire in any mode.
+			out1, err := rules.Apply(rules.KindNarration, st, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", nudges, events, 1, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if slices.Contains(out1.State.FiredTriggers, "load_only_after") {
+				t.Fatalf("(%s,%s) load_only_after fired prematurely at narration 1", nudges, events)
+			}
+			if events == story.EventsManual && out1.Fired != nil {
+				t.Fatalf("(%s,%s) manual fired automatic event %+v", nudges, events, out1.Fired)
+			}
+			if events == story.EventsInstant && (out1.Fired == nil || out1.Fired.TriggerKey != "ev_after") {
+				t.Fatalf("(%s,%s) instant did not ignore after on event: fired=%+v", nudges, events, out1.Fired)
+			}
+			if events == story.EventsNormal && out1.Fired != nil {
+				t.Fatalf("(%s,%s) normal fired event at 0 before after: %+v", nudges, events, out1.Fired)
+			}
+
+			// Narration 2 (Narrations: 1 -> 2): load_only_after (After: 2) fires in all modes.
+			out2, err := rules.Apply(rules.KindNarration, out1.State, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", nudges, events, 2, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Contains(out2.State.FiredTriggers, "load_only_after") {
+				t.Fatalf("(%s,%s) load_only_after failed to fire at narration 2 (narrations=2): %v", nudges, events, out2.State.FiredTriggers)
+			}
+			if events == story.EventsManual && out2.Fired != nil {
+				t.Fatalf("(%s,%s) manual fired automatic event at narration 2: %+v", nudges, events, out2.Fired)
+			}
+		}
 	}
 }

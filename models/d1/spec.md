@@ -57,6 +57,7 @@ The **tail** of a Job is what it does after it frees Send: the Options Step and 
 - an `/options` Action;
 - a Retry of the last Message;
 - a Retrigger of the last Message;
+- a manual event trigger (`TriggerEvent`) for a ready event;
 - a Rewrite request, or "Another Draft" for the last request: each starts a **Draft Job**;
 - the use of a Draft: it starts a Job. On a typed Input the Job starts no generation, but it holds the Game and Send for its write ahead (R21);
 - each Cycle of an Autoplay run (one Job for each Input and its answer).
@@ -148,6 +149,8 @@ The Job frees Send after step 5, when it has saved a Narration (R24). Steps 6 an
 
 **R17. A Retrigger adds an event Narration.** It writes the event Narration again from the stored event record. It answers 400 when the Game has no event record, when the last Message is a typed Input, or when the last Message is an event Narration. A failed event call sets the failure line and adds no Message. After the event Narration, the Quantifier reads it and can move the player; no Trigger fires. The Options Step follows when the toggle is on. The saved event Narration empties the dock, so the dock is empty when the toggle is off. [retrigger 1, 2, 6, 7, 8, 9; (new scenario: retrigger 10)]
 
+**R17a. A manual event trigger (`TriggerEvent`) adds an event Narration.** It writes an event Narration for a ready manual event without an Input. It answers 400 when no event is named, when the last Message is a typed Input, or when the named Trigger is not ready under the Game's settings and state. Unlike Retrigger, it is allowed after an event Narration. A failed event call sets the failure line, adds no Message, and leaves state unchanged. After the event Narration, the Quantifier reads it and can move the player; no further Trigger fires automatically. The Options Step follows when the toggle is on, and the saved event Narration empties the dock.
+
 ### 2.4 Options
 
 **R18. An `/options` Action starts a Job that holds Send.** The answer replaces the offered set in the dock. It adds no Message. A Game in which no Message's active Swipe holds text answers 400 "No scene to generate options for yet" and starts no Job. A Game whose opening Narration has text is not such a Game. With no Options Agent the answer says that the agent is unavailable, and the previous set stays. An `/options` request whose Game record (with its settings) cannot be read at the accept answers 500 with the missing-data line naming the game and starts no Job. Only a failure to resolve the settings inside the Options Step ends the accepted Job, with the missing-data line "The data for this request is missing: the settings." (for example, the settings name an Options Connection that does not exist) The Options Step tells the two cases apart: a missing Options Agent shows "Options agent is not available", and a failed Options call shows "Options generation failed". An answer in which no option can be read is a failed call. An empty set is never a good answer. [options 1, 2, 3, 5, 15, 16, 23, 33]
@@ -161,7 +164,7 @@ The Job frees Send after step 5, when it has saved a Narration (R24). Steps 6 an
 - An `/options` Job that fails keeps the previous set and shows the Options failure in its place. A set that cannot be saved is such a failure. [options 6, 34]
 - A swipe switch empties the dock and clears the Options failure. [swipe_switch 2, 5]
 - A delete of the last Message empties the dock and clears the Options failure. [(new scenario: story_log 27)]
-- A Retry of the opening Narration, a Retry of an event Narration, a Retrigger and the use of a Draft each save a Narration, so each empties the dock first and then runs the Options Step when the toggle is on. [(new scenario: swipe_new 31, 32; retrigger 10; rewrite 45)]
+- A Retry of the opening Narration, a Retry of an event Narration, a Retrigger, a TriggerEvent and the use of a Draft each save a Narration, so each empties the dock first and then runs the Options Step when the toggle is on. [(new scenario: swipe_new 31, 32; retrigger 10; rewrite 45)]
 - A Stop makes the dock show the previous set again: it clears the Options failure. [options 3, 6]
 - While Send is held, the dock shows no offered set, its controls are never disabled, and a stored Options failure stays shown. [dashboard 3]
 
@@ -255,7 +258,7 @@ For a request that this table does not list (Retrigger, the start of an Autoplay
 | Action, `/guide`, `/impersonate`, `/options` (they start a Job) | refused | accepted | accepted |
 | A Save of the Game settings | refused | accepted | accepted |
 | Start of an Autoplay run | refused | refused | accepted |
-| Retry, Retrigger, Rewrite request, "Another Draft", use of a Draft, remove of a request | refused | refused | accepted |
+| Retry, Retrigger, TriggerEvent, Rewrite request, "Another Draft", use of a Draft, remove of a request | refused | refused | accepted |
 | A swipe switch, an edit, a delete of a Message, a Room change | refused | refused | accepted |
 | Stop | accepted | accepted | accepted |
 | Reset, Game switch, Game create, Game delete | accepted | accepted | accepted |

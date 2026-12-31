@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
@@ -22,6 +23,9 @@ func (stub) Retry(context.Context, jobspec.GameRef, jobspec.MessageID) jobspec.R
 	return no()
 }
 func (stub) Retrigger(context.Context, jobspec.GameRef, jobspec.MessageID) jobspec.Reply {
+	return no()
+}
+func (stub) TriggerEvent(context.Context, jobspec.GameRef, jobspec.MessageID, ident.TriggerKey) jobspec.Reply {
 	return no()
 }
 func (stub) Rewrite(context.Context, jobspec.GameRef, jobspec.MessageID, string) jobspec.Reply {

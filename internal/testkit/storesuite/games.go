@@ -58,6 +58,8 @@ func testCreateGame(t *testing.T, design storetest.Design) {
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
 		gs := storetest.SampleGameSettings()
 		gs.AllowRoomChange = true
+		gs.Nudges = story.NudgesOff
+		gs.Events = story.EventsManual
 		storetest.WantErr(t, "blank Name", mustGameErr(env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "  ", DisplayName: "Ok", Settings: gs,
 		})), errtext.ErrInvalidInput)
@@ -92,9 +94,9 @@ func testCreateGame(t *testing.T, design storetest.Design) {
 
 		g, err := env.Store.Game(ctx, gid)
 		storetest.WantOK(t, "Game", err)
-		if g.DisplayName != "My Alpha" || !g.Settings.AllowRoomChange || !g.CreatedAt.Equal(wantNow) || g.CreatedAt.Location() != time.UTC ||
+		if g.DisplayName != "My Alpha" || !g.Settings.AllowRoomChange || g.Settings.Nudges != story.NudgesOff || g.Settings.Events != story.EventsManual || !g.CreatedAt.Equal(wantNow) || g.CreatedAt.Location() != time.UTC ||
 			!g.UpdatedAt.Equal(wantNow) || g.UpdatedAt.Location() != time.UTC || g.Failure != nil {
-			t.Fatalf("Game = %+v, want DisplayName='My Alpha', AllowRoomChange=true, UTC %v", g, wantNow.UTC())
+			t.Fatalf("Game = %+v, want DisplayName='My Alpha', AllowRoomChange=true, Nudges=off, Events=manual, UTC %v", g, wantNow.UTC())
 		}
 
 		msgs, err := env.Store.Story(ctx, gid)
@@ -318,6 +320,8 @@ func testResetGame(t *testing.T, design storetest.Design) {
 	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
 		gs := storetest.SampleGameSettings()
 		gs.AllowRoomChange = true
+		gs.Nudges = story.NudgesOff
+		gs.Events = story.EventsManual
 		oldID, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "old-name", DisplayName: "Keep Me", Settings: gs,
 		})

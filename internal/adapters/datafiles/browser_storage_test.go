@@ -324,6 +324,8 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 				Presets:         inSettings.ModeDefaults[world.ModeNovel],
 				OptionsAlwaysOn: true,
 				AllowRoomChange: true,
+				Nudges:          story.NudgesInstant,
+				Events:          story.EventsManual,
 				AuthorsNote:     "Keep it crisp.",
 			},
 		},
@@ -632,6 +634,12 @@ func TestBrowserStorageDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 	badTense := baseGame()
 	badTense.Game.Settings.Tense = "bogus"
 
+	badNudges := baseGame()
+	badNudges.Game.Settings.Nudges = "bogus"
+
+	badEvents := baseGame()
+	badEvents.Game.Settings.Events = "bogus"
+
 	danglingLoadedChar := baseGame()
 	danglingLoadedChar.Messages[0].Swipes[0].State.LoadedEntries.Characters["aria"] = 99
 
@@ -669,6 +677,8 @@ func TestBrowserStorageDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 		"bad_narrator_mode":    badMode,
 		"bad_perspective":      badPersp,
 		"bad_tense":            badTense,
+		"bad_nudges":           badNudges,
+		"bad_events":           badEvents,
 		"dangling_loaded_char": danglingLoadedChar,
 		"dangling_objective":   danglingObj,
 		"dangling_memory":      danglingMem,
@@ -682,5 +692,32 @@ func TestBrowserStorageDecodeNilMemorySlicesAndImportValidation(t *testing.T) {
 		if _, err := datafiles.DecodeBrowserStorageGame(enc.Data); !errors.Is(err, errtext.ErrInvalidInput) {
 			t.Fatalf("%s: got %v, want ErrInvalidInput", name, err)
 		}
+	}
+
+	// Legacy browser storage JSON without nudges or events fields reads as normal.
+	legacyEnc, err := datafiles.EncodeBrowserStorageGame(baseGame())
+	if err != nil {
+		t.Fatalf("EncodeBrowserStorageGame legacy: %v", err)
+	}
+	var legacyDoc map[string]any
+	if err := json.Unmarshal(legacyEnc.Data, &legacyDoc); err != nil {
+		t.Fatalf("Unmarshal legacy: %v", err)
+	}
+	legacySettings, ok := legacyDoc["settings"].(map[string]any)
+	if !ok {
+		t.Fatalf("settings = %T, want map[string]any", legacyDoc["settings"])
+	}
+	delete(legacySettings, "nudges")
+	delete(legacySettings, "events")
+	legacyRaw, err := json.Marshal(legacyDoc)
+	if err != nil {
+		t.Fatalf("Marshal legacy: %v", err)
+	}
+	decodedLegacy, err := datafiles.DecodeBrowserStorageGame(legacyRaw)
+	if err != nil {
+		t.Fatalf("DecodeBrowserStorageGame legacy: %v", err)
+	}
+	if decodedLegacy.Game.Settings.Nudges != story.NudgesNormal || decodedLegacy.Game.Settings.Events != story.EventsNormal {
+		t.Fatalf("legacy settings = %+v, want normal/normal", decodedLegacy.Game.Settings)
 	}
 }

@@ -62,6 +62,16 @@ func ValidateGameImport(imp ports.GameImport) error {
 	if _, err := story.ParseTense(string(imp.Game.Settings.Tense)); err != nil {
 		return fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
 	}
+	if imp.Game.Settings.Nudges != "" {
+		if _, err := story.ParseNudgesMode(string(imp.Game.Settings.Nudges)); err != nil {
+			return fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
+		}
+	}
+	if imp.Game.Settings.Events != "" {
+		if _, err := story.ParseEventsMode(string(imp.Game.Settings.Events)); err != nil {
+			return fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
+		}
+	}
 	if !imp.ReuseWorld {
 		if err := ValidateWorldImport(imp.World); err != nil {
 			return err
