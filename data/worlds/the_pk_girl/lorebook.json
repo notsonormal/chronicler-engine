@@ -26,35 +26,12 @@
             ]
         },
         {
-            "character_id": "aileen",
-            "mode": "keyed",
-            "keys": [
-                "Aileen"
-            ]
-        },
-        {
             "character_id": "katryn",
             "mode": "keyed",
             "keys": [
                 "Katryn",
                 "Bellacue",
                 "Katryn Bellacue"
-            ]
-        },
-        {
-            "character_id": "bengte",
-            "mode": "keyed",
-            "keys": [
-                "Bengte"
-            ]
-        },
-        {
-            "character_id": "josie",
-            "mode": "keyed",
-            "keys": [
-                "Josie",
-                "Joseline",
-                "Joseline Stein"
             ]
         },
         {
@@ -79,13 +56,6 @@
             "mode": "keyed",
             "keys": [
                 "Dustin"
-            ]
-        },
-        {
-            "character_id": "jerrick",
-            "mode": "keyed",
-            "keys": [
-                "Jerrick"
             ]
         }
     ],
@@ -165,7 +135,7 @@
         {
             "key": "the_plaza_crowd",
             "name": "The plaza and its crowd",
-            "text": "Foot traffic patters through the pedestrian-only plaza district all day. Cassie has never been allowed to visit — her family disapproves of the crowd. At the Intersection, a subway ramp descends beside a large northern sculpture and a small cafe just off the crossing. Eastward in Center Plaza, colored cobblestones form the image of a tree around a handful of regulars: a short, balding, gap-toothed tomato vendor who grins nonstop while selling organic tomatoes for seventy-five cents; a mime painted like a statue holding poses; a young guitarist with matted hair playing for coins in a cowboy hat; and Quinn, a bright-eyed painter in paint-splattered clothes camped to the west who calls everyone \"bro.\" In East Plaza, Bengte — a pleasant, dreamy woman in a green dress — lays out trinkets on a blanket. Beyond lie oak trees, the picnic area, and pavement where skateboarders practice. None of the street vendors or performers knows anything about R.O.S.A. — asked directly, Quinn shrugs with lines like \"The name means nothing to me, bro.\" An old umbrella seller walks a slow loop through the crowd. On the second day, a question about a silo makes him slow his steps. For a dollar he admits that there is such a place, far outside the city, and that he has seen what becomes of people who go looking for it. The road there he keeps to himself on this day, whatever he is offered, and hands back any larger bill: \"Ask me again on the day you have no choice.\"",
+            "text": "Foot traffic patters through the pedestrian-only plaza district all day. Cassie has never been allowed to visit — her family disapproves of the crowd. At the Intersection, a subway ramp descends beside a large northern sculpture and a small cafe just off the crossing. Eastward in Center Plaza, colored cobblestones form the image of a tree around a handful of regulars: a short, balding, gap-toothed tomato vendor who grins nonstop while selling organic tomatoes for seventy-five cents; a mime painted like a statue holding poses; a young guitarist with matted hair playing for coins in a cowboy hat; and Quinn, a bright-eyed painter in paint-splattered clothes camped to the west who calls everyone \"bro.\" Beyond East Plaza lie oak trees, the picnic area, and pavement where skateboarders practice. None of the street vendors or performers knows anything about R.O.S.A. — asked directly, Quinn shrugs with lines like \"The name means nothing to me, bro.\" An old umbrella seller walks a slow loop through the crowd. On the second day, a question about a silo makes him slow his steps. For a dollar he admits that there is such a place, far outside the city, and that he has seen what becomes of people who go looking for it. The road there he keeps to himself on this day, whatever he is offered, and hands back any larger bill: \"Ask me again on the day you have no choice.\"",
             "mode": "keyed"
         },
         {
