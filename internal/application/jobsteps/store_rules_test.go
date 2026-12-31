@@ -1,4 +1,4 @@
-package jobsteps
+package jobsteps_test
 
 import (
 	"bytes"
@@ -11,8 +11,8 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
-	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
@@ -44,32 +44,43 @@ func TestRecorderAndRecordCallReadSettingsOncePerCallAndRedactFallbackErrors(t *
 	counting := &countingSettingsStore{Store: base}
 	gid, err := base.CreateGame(ctx, story.NewGame{
 		WorldKey: "tower", PersonaKey: "amy", Name: "Tower_1", DisplayName: "Tower",
-		Settings: story.GameSettings{NarratorMode: world.ModeNovel, Perspective: world.PerspectiveSecond, Tense: world.TensePast},
+		Settings: story.GameSettings{
+			NarratorMode: world.ModeNovel,
+			Perspective:  world.PerspectiveSecond,
+			Tense:        world.TensePast,
+			Presets: settings.ModePresetBundle{
+				System:         "system_default",
+				Quantifier:     "quantifier_default",
+				ObjectiveCheck: "objective_check_default",
+				Impersonate:    "impersonate_default",
+				Options:        "options_default",
+			},
+		},
 	})
 	storetest.WantOK(t, "CreateGame", err)
 
 	m := mock.New().Queue("narration", mock.Reply{Text: "REPLY-SECRET"})
-	steps := New(counting, func(settings.Connection) (ports.Model, error) { return m, nil }, storetest.NewClock(storetest.BaseTime()), nil, nil)
+	steps := jobsteps.New(counting, func(settings.Connection) (ports.Model, error) { return m, nil }, storetest.NewClock(storetest.BaseTime()), nil, nil)
 
-	ma := &modelAdapter{b: steps}
-	rec, sink := ma.newRecorder()
-	_, err = rec.Complete(ctx, calls.Call{
-		Role: failure.Narrator, Kind: string(story.CallNarration), Game: gid, Job: 1,
-		Connection: shipped.DefaultSettings.Connections[0],
-		Messages:   []ports.Message{{Role: ports.RoleUser, Text: "PROMPT-SECRET"}},
-		MaxTokens:  128,
-	}, nil)
-	storetest.WantOK(t, "Complete", err)
-	if counting.settingsReads != 1 {
-		t.Fatalf("settings reads after Complete = %d, want 1", counting.settingsReads)
+	gSettings, err := steps.Store().Settings(ctx, gid)
+	storetest.WantOK(t, "Settings", err)
+	res, err := steps.Model().Narrator(ctx, jobspec.Call{
+		Game: gid, JobID: 1, Kind: jobspec.CallNarration,
+		Action:   jobspec.Action{Kind: jobspec.Typed, Text: "PROMPT-SECRET"},
+		Settings: gSettings,
+	})
+	storetest.WantOK(t, "Narrator", err)
+	readsAfterNarrator := counting.settingsReads
+	if readsAfterNarrator != 2 {
+		t.Fatalf("settings reads after Narrator = %d, want 2 (prompt collection + calls.Record)", readsAfterNarrator)
 	}
 
 	_, err = steps.Store().RecordCall(ctx, jobspec.CallRecord{
-		Game: gid, JobID: 1, Role: jobspec.RoleNarrator, Log: sink.log(),
+		Game: gid, JobID: 1, Role: jobspec.RoleNarrator, Log: res.Log,
 	})
 	storetest.WantOK(t, "RecordCall prepared", err)
-	if counting.settingsReads != 1 {
-		t.Fatalf("settings reads after RecordCall = %d, want 1 (no double calls.Record)", counting.settingsReads)
+	if counting.settingsReads != 2 {
+		t.Fatalf("settings reads after RecordCall = %d, want 2 (no double calls.Record)", counting.settingsReads)
 	}
 
 	_, err = steps.Store().RecordCall(ctx, jobspec.CallRecord{
@@ -78,8 +89,8 @@ func TestRecorderAndRecordCallReadSettingsOncePerCallAndRedactFallbackErrors(t *
 		Error: "LLM Error: LLM API returned HTTP 400: bad PROMPT-SECRET",
 	})
 	storetest.WantOK(t, "RecordCall fallback", err)
-	if counting.settingsReads != 2 {
-		t.Fatalf("settings reads after fallback RecordCall = %d, want 2", counting.settingsReads)
+	if counting.settingsReads != 3 {
+		t.Fatalf("settings reads after fallback RecordCall = %d, want 3", counting.settingsReads)
 	}
 
 	all, err := base.ListAllLLMMessages(ctx)
@@ -97,8 +108,11 @@ func TestRecorderAndRecordCallReadSettingsOncePerCallAndRedactFallbackErrors(t *
 
 func alphaWorld(t *testing.T, env *bridgeEnv) world.World {
 	t.Helper()
-	w, err := loadWorld(t.Context(), env.store, "alpha")
-	storetest.WantOK(t, "loadWorld", err)
+	w, err := env.store.World(t.Context(), "alpha")
+	storetest.WantOK(t, "World", err)
+	chars, err := env.store.Characters(t.Context(), "alpha")
+	storetest.WantOK(t, "Characters", err)
+	w.Characters = chars
 	return w
 }
 
@@ -117,8 +131,8 @@ func activeSwipeIndex(t *testing.T, env *bridgeEnv) int {
 	return msgs[len(msgs)-1].ActiveSwipeIndex
 }
 
-func newSteps(env *bridgeEnv, store ports.Store, clock ports.Clock, log *slog.Logger) *Steps {
-	return New(store, func(settings.Connection) (ports.Model, error) { return env.mock, nil },
+func newSteps(env *bridgeEnv, store ports.Store, clock ports.Clock, log *slog.Logger) *jobsteps.Steps {
+	return jobsteps.New(store, func(settings.Connection) (ports.Model, error) { return env.mock, nil },
 		clock, func(string) string { return "" }, log)
 }
 
@@ -829,11 +843,11 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		name   string
 		method string
 		after  int
-		run    func(t *testing.T, env *bridgeEnv, steps *Steps) error
+		run    func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error
 	}{
 		{
 			name: "SaveText state", method: "SaveSwipeState",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				w := alphaWorld(t, env)
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
@@ -845,7 +859,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "SaveText staged entries", method: "SaveMemoryEntries",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				staged := []jobspec.MemoryChunk{{Entries: []story.NewMemoryEntry{entry(env.msgID)}}}
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
@@ -857,7 +871,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "SaveText staged card changes", method: "SaveCardChanges",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				staged := []jobspec.MemoryChunk{{CardChanges: []story.NewCardChange{cardChange(env.msgID)}}}
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
@@ -869,7 +883,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "AddSwipe save", method: "AddSwipe",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 					return tx.AddSwipe(ctx, env.gameID, env.msgID, nil, nil, "Retry.", nil)
@@ -878,7 +892,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "AddSwipe staged entries", method: "SaveMemoryEntries",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				staged := []jobspec.MemoryChunk{{Entries: []story.NewMemoryEntry{entry(env.msgID)}}}
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
@@ -888,7 +902,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "AddSwipe staged card changes", method: "SaveCardChanges",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				staged := []jobspec.MemoryChunk{{CardChanges: []story.NewCardChange{cardChange(env.msgID)}}}
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
@@ -898,7 +912,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "AddEvent state", method: "SaveSwipeState",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				w := alphaWorld(t, env)
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
@@ -908,7 +922,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "SaveMemory entries", method: "SaveMemoryEntries",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				target := jobspec.MemoryTarget{Message: env.msgID, SwipeIndex: activeSwipeIndex(t, env)}
 				chunk := jobspec.MemoryChunk{LandAt: &target, Entries: []story.NewMemoryEntry{entry(env.msgID)}}
@@ -919,7 +933,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "SaveMemory card changes", method: "SaveCardChanges",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				target := jobspec.MemoryTarget{Message: env.msgID, SwipeIndex: activeSwipeIndex(t, env)}
 				chunk := jobspec.MemoryChunk{
@@ -934,7 +948,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "SetFailure", method: "SetFailure",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 					return tx.SetFailure(ctx, env.gameID, nil)
@@ -943,7 +957,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "SetDock", method: "SetDock",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 					return tx.SetDock(ctx, env.gameID, jobspec.Dock{})
@@ -952,7 +966,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "DraftUse read after write", method: "TxStory", after: 1,
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				msgID, draftID := seedLastWithDraft(t, env, story.NewMessage{
 					Kind: story.MessageNarration, Timestamp: storetest.BaseTime(),
@@ -965,7 +979,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "DraftUse state", method: "SaveSwipeState",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				msgID, draftID := seedLastWithDraft(t, env, story.NewMessage{
 					Kind: story.MessageNarration, Timestamp: storetest.BaseTime(),
@@ -978,7 +992,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "AddChatRequest", method: "AddChatRequest",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 					return tx.AddChatRequest(ctx, env.gameID, env.msgID, "Shorter.")
@@ -987,7 +1001,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "StoreDraft", method: "StoreDraft",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				if err := env.store.Update(ctx, env.gid, func(tx ports.GameTx) error {
 					_, err := tx.AddChatRequest(env.msgID, "Shorter.")
@@ -1003,7 +1017,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "RecordCall", method: "RecordCall",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				_, err := steps.Store().RecordCall(ctx, jobspec.CallRecord{
 					Game: env.gameID, JobID: 1, Role: jobspec.RoleNarrator,
@@ -1014,7 +1028,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 		},
 		{
 			name: "Delete", method: "DeleteGame",
-			run: func(t *testing.T, env *bridgeEnv, steps *Steps) error {
+			run: func(t *testing.T, env *bridgeEnv, steps *jobsteps.Steps) error {
 				ctx := t.Context()
 				return steps.Store().Delete(ctx, env.gameID)
 			},

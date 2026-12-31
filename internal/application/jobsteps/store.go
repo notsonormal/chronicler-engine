@@ -652,8 +652,62 @@ func (t *txAdapter) lastState() (story.SwipeState, error) {
 	return state, nil
 }
 
+func (t *txAdapter) saveStagedMemory(msgID ident.MessageID, swipeIdx int, staged []jobspec.MemoryChunk) error {
+	entries, changes, cuts := flattenStagedMemory(staged)
+	if len(entries) > 0 {
+		if _, err := t.gtx.SaveMemoryEntries(msgID, swipeIdx, entries); err != nil {
+			return err
+		}
+	}
+	if len(changes) > 0 {
+		if _, err := t.gtx.SaveCardChanges(msgID, swipeIdx, changes); err != nil {
+			return err
+		}
+	}
+	if len(cuts) > 0 {
+		if _, err := t.gtx.SaveHistoryCuts(msgID, swipeIdx, cuts); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func reconstructSwipeState(
+	start story.SwipeState,
+	msgs []story.Message,
+	kind story.MessageKind,
+	msgID ident.MessageID,
+	sw story.NewSwipe,
+	worldSnap *world.World,
+) story.SwipeState {
+	swState := story.CloneSwipeState(start)
+	swState.EventRecord = nil
+	var dir string
+	switch kind {
+	case story.MessageNarration:
+		if len(msgs) > 1 {
+			dir = sw.GuideDirection
+		}
+	case story.MessageImpersonateInput:
+		dir = sw.ImpersonateDirection
+	case story.MessageEventNarration:
+		rules.MarkEventFired(&swState, sw.EventRecord)
+	case story.MessageOpeningNarration:
+		if worldSnap != nil && sw.StartPremise != "" {
+			swState.LoadedEntries.RecordMatchesAt(worldSnap.Lorebook, worldSnap.Characters, sw.StartPremise, 0)
+		}
+	case story.MessageTypedInput:
+	}
+	if worldSnap != nil {
+		if dir != "" && len(msgs) > 1 {
+			swState.LoadedEntries.RecordMatchesAt(worldSnap.Lorebook, worldSnap.Characters, dir, msgs[len(msgs)-2].ID)
+		}
+		swState.LoadedEntries.RecordMatchesAt(worldSnap.Lorebook, worldSnap.Characters, sw.Text, msgID)
+	}
+	return swState
+}
+
 func (t *txAdapter) SaveText(_ context.Context, _ jobspec.GameID, meta jobspec.WriteMeta, staged []jobspec.MemoryChunk, worldSnap *world.World, entries ...jobspec.StoryEntry) ([]jobspec.MessageID, error) {
-	stagedEntries, stagedChanges, stagedCuts := flattenStagedMemory(staged)
 	priorMsgs, err := t.gtx.Story()
 	if err != nil {
 		return nil, err
@@ -711,21 +765,8 @@ func (t *txAdapter) SaveText(_ context.Context, _ jobspec.GameID, meta jobspec.W
 		}
 	}
 	if len(ids) > 0 {
-		lastID := ids[len(ids)-1]
-		if len(stagedEntries) > 0 {
-			if _, err := t.gtx.SaveMemoryEntries(lastID, 0, stagedEntries); err != nil {
-				return nil, err
-			}
-		}
-		if len(stagedChanges) > 0 {
-			if _, err := t.gtx.SaveCardChanges(lastID, 0, stagedChanges); err != nil {
-				return nil, err
-			}
-		}
-		if len(stagedCuts) > 0 {
-			if _, err := t.gtx.SaveHistoryCuts(lastID, 0, stagedCuts); err != nil {
-				return nil, err
-			}
+		if err := t.saveStagedMemory(ids[len(ids)-1], 0, staged); err != nil {
+			return nil, err
 		}
 	}
 	return ids, nil
@@ -733,7 +774,6 @@ func (t *txAdapter) SaveText(_ context.Context, _ jobspec.GameID, meta jobspec.W
 
 func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspec.MessageID, staged []jobspec.MemoryChunk, worldSnap *world.World, text string, llmMessageID *int64) error {
 	mid := message
-	stagedEntries, stagedChanges, stagedCuts := flattenStagedMemory(staged)
 	msgs, err := t.gtx.Story()
 	if err != nil {
 		return err
@@ -744,56 +784,26 @@ func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspe
 	}
 	last := msgs[len(msgs)-1]
 	active := last.Swipes[last.ActiveSwipeIndex]
-	swState := story.CloneSwipeState(start)
-	swState.EventRecord = nil
-	sw := story.NewSwipe{Text: text, LLMMessageID: llmMessageID, State: swState}
-	var dir string
+	sw := story.NewSwipe{Text: text, LLMMessageID: llmMessageID}
 	switch last.Kind {
 	case story.MessageNarration:
 		if len(msgs) > 1 {
 			sw.GuideDirection = active.GuideDirection
-			dir = sw.GuideDirection
 		}
 	case story.MessageImpersonateInput:
 		sw.ImpersonateDirection = active.ImpersonateDirection
-		dir = sw.ImpersonateDirection
 	case story.MessageEventNarration:
 		sw.EventRecord = story.CloneEventRecord(active.EventRecord)
-		rules.MarkEventFired(&sw.State, sw.EventRecord)
 	case story.MessageOpeningNarration:
 		sw.StartPremise = active.StartPremise
 	case story.MessageTypedInput:
 	}
-	if worldSnap != nil {
-		w := *worldSnap
-		if dir != "" && len(msgs) > 1 {
-			sw.State.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, dir, msgs[len(msgs)-2].ID)
-		}
-		if last.Kind == story.MessageOpeningNarration && sw.StartPremise != "" {
-			sw.State.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, sw.StartPremise, 0)
-		}
-		sw.State.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, text, mid)
-	}
+	sw.State = reconstructSwipeState(start, msgs, last.Kind, mid, sw, worldSnap)
 	newIdx, err := t.gtx.AddSwipe(mid, sw)
 	if err != nil {
 		return err
 	}
-	if len(stagedEntries) > 0 {
-		if _, err := t.gtx.SaveMemoryEntries(mid, newIdx, stagedEntries); err != nil {
-			return err
-		}
-	}
-	if len(stagedChanges) > 0 {
-		if _, err := t.gtx.SaveCardChanges(mid, newIdx, stagedChanges); err != nil {
-			return err
-		}
-	}
-	if len(stagedCuts) > 0 {
-		if _, err := t.gtx.SaveHistoryCuts(mid, newIdx, stagedCuts); err != nil {
-			return err
-		}
-	}
-	return nil
+	return t.saveStagedMemory(mid, newIdx, staged)
 }
 
 func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap *world.World, text string, llmMessageID *int64) error {
@@ -938,30 +948,13 @@ func (t *txAdapter) DraftUse(_ context.Context, _ jobspec.GameID, message jobspe
 			continue
 		}
 		sw := m.Swipes[m.ActiveSwipeIndex]
-		swState := story.CloneSwipeState(start)
-		swState.EventRecord = nil
-		var dir string
-		switch m.Kind {
-		case story.MessageNarration:
-			if len(msgsAfter) > 1 {
-				dir = sw.GuideDirection
-			}
-		case story.MessageImpersonateInput:
-			dir = sw.ImpersonateDirection
-		case story.MessageEventNarration:
-			rules.MarkEventFired(&swState, sw.EventRecord)
-		case story.MessageOpeningNarration:
-			if worldSnap != nil && sw.StartPremise != "" {
-				swState.LoadedEntries.RecordMatchesAt(worldSnap.Lorebook, worldSnap.Characters, sw.StartPremise, 0)
-			}
-		case story.MessageTypedInput:
-		}
-		if worldSnap != nil {
-			if dir != "" && len(msgsAfter) > 1 {
-				swState.LoadedEntries.RecordMatchesAt(worldSnap.Lorebook, worldSnap.Characters, dir, msgsAfter[len(msgsAfter)-2].ID)
-			}
-			swState.LoadedEntries.RecordMatchesAt(worldSnap.Lorebook, worldSnap.Characters, sw.Text, mid)
-		}
+		swState := reconstructSwipeState(start, msgsAfter, m.Kind, mid, story.NewSwipe{
+			Text:                 sw.Text,
+			StartPremise:         sw.StartPremise,
+			EventRecord:          sw.EventRecord,
+			GuideDirection:       sw.GuideDirection,
+			ImpersonateDirection: sw.ImpersonateDirection,
+		}, worldSnap)
 		return t.gtx.SaveSwipeState(mid, swState)
 	}
 	return nil

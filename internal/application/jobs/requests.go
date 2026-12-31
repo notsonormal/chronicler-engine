@@ -169,6 +169,17 @@ func lastMessageID(s jobspec.Story) jobspec.MessageID {
 	return maxID
 }
 
+func (e *Engine) launchJob(g *gameState, j *job, act string, fields observe.Fields) jobspec.Reply {
+	wasBusy := g.busy()
+	g.add(j)
+	e.report(act, fields)
+	if !wasBusy {
+		e.reportGameLife(observe.ActJobStart, observe.Fields{observe.FieldGame: g.id.String()})
+	}
+	e.start(j)
+	return e.answer()
+}
+
 func (e *Engine) acceptJob(ctx context.Context, g *gameState, j *job, r jobspec.Request, act string, fields observe.Fields, story jobspec.Story, extra func(jobspec.Tx) error) jobspec.Reply {
 	if e.closed {
 		j.cancel()
@@ -188,14 +199,7 @@ func (e *Engine) acceptJob(ctx context.Context, g *gameState, j *job, r jobspec.
 		j.cancel()
 		return e.notSaved(r, err)
 	}
-	wasBusy := g.busy()
-	g.add(j)
-	e.report(act, fields)
-	if !wasBusy {
-		e.reportGameLife(observe.ActJobStart, observe.Fields{observe.FieldGame: g.id.String()})
-	}
-	e.start(j)
-	return e.answer()
+	return e.launchJob(g, j, act, fields)
 }
 
 func (e *Engine) lastIs(story jobspec.Story, id jobspec.MessageID, r jobspec.Request) (jobspec.Message, *jobspec.Reply) {
@@ -457,14 +461,7 @@ func (e *Engine) DraftUse(ctx context.Context, ref jobspec.GameRef, last jobspec
 	if j.narr {
 		g.narrSeq, g.dockSeq = j.seq, 0
 	}
-	wasBusy := g.busy()
-	g.add(j)
-	e.report(jobspec.ActUseAccept, e.jobFields(g, j))
-	if !wasBusy {
-		e.reportGameLife(observe.ActJobStart, observe.Fields{observe.FieldGame: g.id.String()})
-	}
-	e.start(j)
-	return e.answer()
+	return e.launchJob(g, j, jobspec.ActUseAccept, e.jobFields(g, j))
 }
 
 func (e *Engine) RemoveChatRequest(ctx context.Context, ref jobspec.GameRef, last jobspec.MessageID, request jobspec.RequestID) jobspec.Reply {

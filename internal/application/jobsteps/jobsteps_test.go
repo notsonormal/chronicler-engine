@@ -1,4 +1,4 @@
-package jobsteps
+package jobsteps_test
 
 import (
 	"context"
@@ -9,7 +9,9 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -19,11 +21,14 @@ import (
 )
 
 type bridgeEnv struct {
-	b      *Steps
+	b      *jobsteps.Steps
 	store  ports.Store
 	jstore jobspec.Store
 	jmodel jobspec.Model
 	mock   *mock.Model
+	models calls.Models
+	clock  ports.Clock
+	env    calls.Env
 	gameID jobspec.GameID
 	gid    ident.GameID
 	msgID  jobspec.MessageID
@@ -54,9 +59,11 @@ func newBridgeEnv(t *testing.T, editSettings func(*settings.Settings)) *bridgeEn
 
 	m := mock.New()
 	models := func(settings.Connection) (ports.Model, error) { return m, nil }
-	b := New(st, models, clock, func(string) string { return "" }, nil)
+	env := func(string) string { return "" }
+	b := jobsteps.New(st, models, clock, env, nil)
 	return &bridgeEnv{
 		b: b, store: st, jstore: b.Store(), jmodel: b.Model(), mock: m,
+		models: models, clock: clock, env: env,
 		gameID: gid, gid: gid, msgID: msgs[0].ID,
 	}
 }
@@ -229,7 +236,7 @@ func TestRewriteChatsAndQuantifierStoryErrorsPropagate(t *testing.T) {
 	chatsBoom := errors.New("rewrite chats disk error")
 	storyBoom := errors.New("story table unreadable")
 
-	wrapped := New(failingChatsStore{Store: e.store, chatsErr: chatsBoom}, e.b.models, e.b.clock, e.b.env, nil)
+	wrapped := jobsteps.New(failingChatsStore{Store: e.store, chatsErr: chatsBoom}, e.models, e.clock, e.env, nil)
 	_, err := wrapped.Store().Story(ctx, e.gameID)
 	var re *jobspec.ReadError
 	if !errors.As(err, &re) || re.Record != jobspec.RecordStory || !errors.Is(err, chatsBoom) {
@@ -243,25 +250,9 @@ func TestRewriteChatsAndQuantifierStoryErrorsPropagate(t *testing.T) {
 		t.Fatalf("txAdapter.Story err = %v, want RecordStory wrapping chatsBoom", err)
 	}
 
-	storyWrapped := New(failingChatsStore{Store: e.store, storyErr: storyBoom}, e.b.models, e.b.clock, e.b.env, nil)
+	storyWrapped := jobsteps.New(failingChatsStore{Store: e.store, storyErr: storyBoom}, e.models, e.clock, e.env, nil)
 	_, err = storyWrapped.Model().Quantifier(ctx, jobspec.Call{Game: e.gameID, Settings: e.settings(), JobID: 9, Kind: jobspec.CallQuantifier, Message: e.msgID})
 	if !errors.As(err, &re) || re.Record != jobspec.RecordStory || !errors.Is(err, storyBoom) {
 		t.Fatalf("Quantifier Story err = %v, want RecordStory wrapping storyBoom", err)
-	}
-}
-
-func TestActiveSwipeStateBoundsCheck(t *testing.T) {
-	t.Parallel()
-	if _, ok := activeSwipeState(story.Message{ActiveSwipeIndex: -1, Swipes: []story.Swipe{{}}}); ok {
-		t.Fatal("expected false for negative ActiveSwipeIndex")
-	}
-	if _, ok := activeSwipeState(story.Message{ActiveSwipeIndex: 1, Swipes: []story.Swipe{{}}}); ok {
-		t.Fatal("expected false for out-of-range ActiveSwipeIndex")
-	}
-	if _, ok := activeSwipeState(story.Message{ActiveSwipeIndex: 0}); ok {
-		t.Fatal("expected false for empty Swipes")
-	}
-	if _, ok := activeSwipeState(story.Message{ActiveSwipeIndex: 0, Swipes: []story.Swipe{{}}}); !ok {
-		t.Fatal("expected true for valid ActiveSwipeIndex")
 	}
 }

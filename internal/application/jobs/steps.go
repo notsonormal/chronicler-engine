@@ -159,64 +159,106 @@ func (e *Engine) writeCall(j *job) jobspec.Call {
 	return c
 }
 
-func (e *Engine) memoryBefore(j *job) bool {
+type memoryLoop struct {
+	storyFatal bool
+	trackState bool
+	plan       func(story jobspec.Story) (jobspec.MemoryPlan, error)
+}
+
+func (e *Engine) clearMemoryFlagLocked(j *job) {
+	if j.memory {
+		j.memory = false
+		e.bump()
+	}
+}
+
+func hasChunkData(c jobspec.MemoryChunk) bool {
+	return len(c.Entries) > 0 || len(c.CardChanges) > 0 || len(c.HistoryCuts) > 0
+}
+
+func (e *Engine) runMemoryLoop(j *job, cfg memoryLoop) (ok, aborted bool) {
 	if e.memory == nil {
-		return false
+		return true, false
 	}
 	g := j.g
 	for {
 		if e.root.Err() != nil {
-			return true
+			return false, true
 		}
 		story, err := e.store.Story(e.root, g.id)
 		if err != nil {
-			return e.writeFails(j, missingFrom(err, jobspec.RecordStory))
+			fl := missingFrom(err, jobspec.RecordStory)
+			if cfg.storyFatal {
+				return false, e.writeFails(j, fl)
+			}
+			if !e.locked(j, func() {
+				e.warnStep(j, jobspec.RoleStoryMemory, fl)
+			}) {
+				return false, true
+			}
+			return false, false
 		}
 		if e.root.Err() != nil {
-			return true
+			return false, true
 		}
-		plan, err := e.memory.Cut(e.root, e.writeCall(j), story)
+		plan, err := cfg.plan(story)
 		if err != nil {
 			fl := stepLine(err)
-			return !e.locked(j, func() {
+			if !e.locked(j, func() {
 				e.called(j, jobspec.RoleStoryMemory, jobspec.CallLog{}, err)
 				e.warnStep(j, jobspec.RoleStoryMemory, fl)
-				if j.memory {
-					j.memory = false
+				if cfg.trackState {
+					e.clearMemoryFlagLocked(j)
+				}
+			}) {
+				return false, true
+			}
+			return false, false
+		}
+		cut := plan.Due && len(plan.Messages) > 0
+		if cfg.trackState {
+			j.memState = plan.State
+			if !e.locked(j, func() {
+				if cut != j.memory {
+					j.memory = cut
 					e.bump()
 				}
-			})
-		}
-		j.memState = plan.State
-		cut := plan.Due && len(plan.Messages) > 0
-		if !e.locked(j, func() {
-			if cut != j.memory {
-				j.memory = cut
-				e.bump()
+			}) {
+				return false, true
 			}
-		}) {
-			return true
 		}
 		if !cut {
-			return false
+			return true, false
 		}
-		writeRes, ok, callErr := e.writeMemory(j, plan)
+		writeRes, chunkOK, callErr := e.writeMemory(j, plan)
 		if !e.locked(j, func() {
-			ok = e.saveChunk(j, writeRes, ok, callErr)
-			if ok && writeRes.Chunk.LandAt == nil && (len(writeRes.Chunk.Entries) > 0 || len(writeRes.Chunk.CardChanges) > 0 || len(writeRes.Chunk.HistoryCuts) > 0) {
-				j.stagedMem = append(j.stagedMem, writeRes.Chunk)
-			}
-			if !ok {
-				j.memory = false
-				e.bump()
+			chunkOK = e.saveChunk(j, writeRes, chunkOK, callErr)
+			if cfg.trackState {
+				if chunkOK && writeRes.Chunk.LandAt == nil && hasChunkData(writeRes.Chunk) {
+					j.stagedMem = append(j.stagedMem, writeRes.Chunk)
+				}
+				if !chunkOK {
+					e.clearMemoryFlagLocked(j)
+				}
 			}
 		}) {
-			return true
+			return false, true
 		}
-		if !ok {
-			return false
+		if !chunkOK {
+			return false, false
 		}
 	}
+}
+
+func (e *Engine) memoryBefore(j *job) bool {
+	_, aborted := e.runMemoryLoop(j, memoryLoop{
+		storyFatal: true,
+		trackState: true,
+		plan: func(story jobspec.Story) (jobspec.MemoryPlan, error) {
+			return e.memory.Cut(e.root, e.writeCall(j), story)
+		},
+	})
+	return aborted
 }
 
 // Caller holds e.mu.
@@ -655,54 +697,19 @@ func (e *Engine) saveOptionsFailure(j *job, line *failure.Failure) error {
 }
 
 func (e *Engine) stepWriteAhead(j *job) bool {
-	g := j.g
-	ok := true
-	if e.memory != nil {
-		var memState jobspec.MemoryState
-		for {
-			if e.root.Err() != nil {
-				return true
-			}
-			story, err := e.store.Story(e.root, g.id)
-			if err != nil {
-				ok = false
-				fl := missingFrom(err, jobspec.RecordStory)
-				if !e.locked(j, func() {
-					e.warnStep(j, jobspec.RoleStoryMemory, fl)
-				}) {
-					return true
-				}
-				break
-			}
-			if e.root.Err() != nil {
-				return true
-			}
-			call := jobspec.Call{Game: g.id, JobID: j.seq, Kind: jobspec.CallMemory, Settings: j.settings, MemoryState: memState}
+	var memState jobspec.MemoryState
+	ok, aborted := e.runMemoryLoop(j, memoryLoop{
+		plan: func(story jobspec.Story) (jobspec.MemoryPlan, error) {
+			call := jobspec.Call{Game: j.g.id, JobID: j.seq, Kind: jobspec.CallMemory, Settings: j.settings, MemoryState: memState}
 			plan, err := e.memory.WriteAhead(e.root, call, story)
-			if err != nil {
-				ok = false
-				fl := stepLine(err)
-				if !e.locked(j, func() {
-					e.called(j, jobspec.RoleStoryMemory, jobspec.CallLog{}, err)
-					e.warnStep(j, jobspec.RoleStoryMemory, fl)
-				}) {
-					return true
-				}
-				break
+			if err == nil {
+				memState = plan.State
 			}
-			memState = plan.State
-			if !plan.Due || len(plan.Messages) == 0 {
-				break
-			}
-			writeRes, chunkOK, callErr := e.writeMemory(j, plan)
-			if !e.locked(j, func() { chunkOK = e.saveChunk(j, writeRes, chunkOK, callErr) }) {
-				return true
-			}
-			if !chunkOK {
-				ok = false
-				break
-			}
-		}
+			return plan, err
+		},
+	})
+	if aborted {
+		return true
 	}
 	e.locked(j, func() {
 		e.endJob(j)
