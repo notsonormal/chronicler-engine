@@ -320,7 +320,7 @@ Examples:
 ```gherkin
 Given a Game with a Character present in the current Room
 And a narrator backend that answers with Narration text
-And a quantifier backend whose first attempt hits the output token limit before finishing and whose second attempt answers either with plain text naming no known Character or by hitting the output token limit again
+And a quantifier backend whose first attempt hits the output token limit before finishing and whose second attempt answers either with plain text or by hitting the output token limit again
 When the client POST /action with command="look"
 And the Job ends
 Then the Quantifier was asked twice

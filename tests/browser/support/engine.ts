@@ -55,7 +55,7 @@ export interface Engine {
 const START_LIMIT_MS = 15_000;
 
 /** Set empty, not removed: the engine fills missing keys (internal/domain/settings/connection.go) from .env. */
-const noProviderKeys = { OPENROUTER_API_KEY: "", OPENCODE_GO_API_KEY: "" };
+const noProviderKeys = { OPENROUTER_API_KEY: "", OPENCODE_GO_API_KEY: "", NANOGPT_API_KEY: "" };
 
 /** `prepareData` must not write under `images/`, which symlinks to shared fixtures. */
 export async function startEngine(script: Script = {}, opts: EngineOptions = {}): Promise<Engine> {

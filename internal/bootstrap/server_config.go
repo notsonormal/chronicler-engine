@@ -58,6 +58,7 @@ type demoConnectionDTO struct {
 	ReasoningEffort   *string   `json:"reasoning_effort"`
 	ProviderOrder     *[]string `json:"provider_order"`
 	PinProviderOrder  *bool     `json:"pin_provider_order"`
+	StructuredAnswers *bool     `json:"structured_answers"`
 }
 
 type demoDTO struct {
@@ -296,6 +297,9 @@ func parseDemoDTO(dto *demoDTO) (DemoConfig, error) {
 	}
 	if c.PinProviderOrder != nil {
 		conn.PinProviderOrder = *c.PinProviderOrder
+	}
+	if c.StructuredAnswers != nil {
+		conn.StructuredAnswers = *c.StructuredAnswers
 	}
 	demoCfg := DemoConfig{
 		Enabled:    true,

@@ -71,6 +71,7 @@ type ConnectionForm struct {
 	SingleUserMessage  bool
 	ProviderOrder      string
 	PinProviderOrder   bool
+	StructuredAnswers  bool
 	FormAction         string
 }
 
@@ -263,6 +264,7 @@ func buildConnectionForm(conn *settings.Connection, demoMode bool) ConnectionFor
 		SingleUserMessage: conn.SingleUserMessage,
 		ProviderOrder:     strings.Join(conn.ProviderOrder, ", "),
 		PinProviderOrder:  conn.PinProviderOrder,
+		StructuredAnswers: conn.StructuredAnswers,
 		FormAction:        "/connections/" + string(conn.ID) + "/edit",
 	}
 }

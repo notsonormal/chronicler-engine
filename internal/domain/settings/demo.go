@@ -44,7 +44,8 @@ func (p DemoPolicy) MatchesLockedConnection(c Connection) bool {
 		c.CallTimeoutSecs == l.CallTimeoutSecs &&
 		c.ReasoningEffort == l.ReasoningEffort &&
 		slices.Equal(c.ProviderOrder, l.ProviderOrder) &&
-		c.PinProviderOrder == l.PinProviderOrder
+		c.PinProviderOrder == l.PinProviderOrder &&
+		c.StructuredAnswers == l.StructuredAnswers
 }
 
 func (p DemoPolicy) ValidateVisitorConnection(c Connection) error {

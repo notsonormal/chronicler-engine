@@ -327,6 +327,7 @@ func exportSettings(s settings.Settings, chosen ChosenPresets) SettingsSnapshot 
 			SingleUserMessage: c.SingleUserMessage, MaxContextTokens: c.MaxContextTokens, MaxHistoryTokens: c.MaxHistoryTokens,
 			MaxOutputTokens: c.MaxOutputTokens, CallTimeoutSecs: c.CallTimeoutSecs, ReasoningEffort: c.ReasoningEffort,
 			ProviderOrder: list(c.ProviderOrder), PinProviderOrder: c.PinProviderOrder,
+			StructuredAnswers: c.StructuredAnswers,
 		})
 	}
 	for _, a := range s.Agents {

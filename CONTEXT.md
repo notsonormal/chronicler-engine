@@ -258,6 +258,10 @@ _Avoid_: Request timeout, deadline
 **Reasoning effort**:
 How much a Connection lets the model reason before it answers.
 
+**Structured answers**:
+Whether a Connection makes the provider hold an answer to a JSON schema.
+_Avoid_: JSON mode
+
 **Connection slot**:
 The setting that names the Connection of one kind of call. A slot is not a Role, because Impersonate has a slot and no Role.
 _Avoid_: Role connection, backend selector

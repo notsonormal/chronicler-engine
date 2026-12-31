@@ -372,7 +372,12 @@ func (m *modelAdapter) askQuantifier(ctx context.Context, call jobspec.Call, ask
 		return quantifierResult(rules.Keeping(ask.state), ask.world, ask.personaName, log)
 	}
 	promptMsgs := ask.input.Messages()
-	maxTokens, err := prompt.ClampedMaxTokens(ask.conn, promptMsgs[0].Text, promptMsgs[1].Text)
+	schema := quantifier.AnswerSchema(ask.known)
+	sent := []string{promptMsgs[0].Text, promptMsgs[1].Text}
+	if ask.conn.StructuredAnswers {
+		sent = append(sent, string(schema.Schema)) // Providers count the schema as prompt.
+	}
+	maxTokens, err := prompt.ClampedMaxTokens(ask.conn, sent...)
 	if err != nil {
 		return fallback(jobspec.CallLog{Skip: true}), toCallError(err)
 	}
@@ -382,13 +387,14 @@ func (m *modelAdapter) askQuantifier(ctx context.Context, call jobspec.Call, ask
 		Role: failure.Quantifier, Kind: string(story.CallQuantifier), Game: call.Game, Job: call.JobID,
 		Connection: ask.conn, Messages: promptMsgs, MaxTokens: maxTokens,
 		Temperature: qParams.Temperature, TopP: qParams.TopP, Custom: qParams.Custom,
-	}, func(a calls.Answer) (quantifier.Result, error) {
+		Schema: schema,
+	}, func(a calls.Answer) (rules.QuantifierResult, error) {
 		return quantifier.Read(a.Text, a.StoppedAtLimit, a.RawResponse, ask.known)
 	})
 	if err != nil {
 		return fallback(sink.log()), toCallError(err)
 	}
-	return quantifierResult(parsed.Apply(rules.Keeping(ask.state), ask.known), ask.world, ask.personaName, sink.log()), nil
+	return quantifierResult(parsed, ask.world, ask.personaName, sink.log()), nil
 }
 
 func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobspec.QuantifierResult, error) {

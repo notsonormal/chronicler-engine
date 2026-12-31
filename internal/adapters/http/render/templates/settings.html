@@ -179,11 +179,14 @@
 {{else}}
 <div class="form-group">
 <label for="conn_base_url">Base URL</label>
-<input type="text" id="conn_base_url" name="conn_base_url" value="{{.BaseURL}}" placeholder="(optional)" />
+<input type="text" id="conn_base_url" name="conn_base_url" value="{{.BaseURL}}" placeholder="Required for a custom endpoint" />
 </div>
 {{end}}
 <div class="form-group">
 <label class="checkbox-label"><input type="checkbox" name="single_user_message" value="true"{{if .SingleUserMessage}} checked{{end}} />Single User Message (merge system + user for models that ignore system prompts)</label>
+</div>
+<div class="form-group">
+<label class="checkbox-label"><input type="checkbox" name="structured_answers" value="true"{{if .StructuredAnswers}} checked{{end}} />Structured answers (for models that support JSON schemas; press Test to check)</label>
 </div>
 <div class="form-group">
 <label for="conn_provider_order">Provider order (OpenRouter only)</label>

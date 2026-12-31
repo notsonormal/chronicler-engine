@@ -105,16 +105,17 @@ func drawConnectionInput(t *rapid.T, cfg settings.Settings) appsettings.Connecti
 		namePool = append(namePool, c.Name, " "+strings.ToUpper(c.Name)+" ")
 	}
 	return appsettings.ConnectionInput{
-		Name:             rapid.SampledFrom(namePool).Draw(t, "name"),
-		Provider:         rapid.SampledFrom([]string{"openrouter", "opencode-go", "ollama", "mock", "bogus"}).Draw(t, "provider"),
-		Model:            rapid.SampledFrom([]string{"m1", "m2", ""}).Draw(t, "model"),
-		MaxContextTokens: rapid.SampledFrom([]string{"", "8192", "0", "-5", "abc"}).Draw(t, "maxContext"),
-		MaxHistoryTokens: rapid.SampledFrom([]string{"", "4096", "0"}).Draw(t, "maxHistory"),
-		MaxOutputTokens:  rapid.SampledFrom([]string{"", "2000", "bad"}).Draw(t, "maxOutput"),
-		CallTimeoutSecs:  rapid.SampledFrom([]string{"", "60", "-1"}).Draw(t, "timeout"),
-		ReasoningEffort:  rapid.SampledFrom([]string{"", "low", "high", "turbo"}).Draw(t, "effort"),
-		ProviderOrder:    rapid.SampledFrom([]string{"", "deepinfra, novita"}).Draw(t, "order"),
-		PinProviderOrder: rapid.Bool().Draw(t, "pin"),
+		Name:              rapid.SampledFrom(namePool).Draw(t, "name"),
+		Provider:          rapid.SampledFrom([]string{"openrouter", "opencode-go", "nanogpt", "ollama", "custom", "mock", "bogus"}).Draw(t, "provider"),
+		Model:             rapid.SampledFrom([]string{"m1", "m2", ""}).Draw(t, "model"),
+		MaxContextTokens:  rapid.SampledFrom([]string{"", "8192", "0", "-5", "abc"}).Draw(t, "maxContext"),
+		MaxHistoryTokens:  rapid.SampledFrom([]string{"", "4096", "0"}).Draw(t, "maxHistory"),
+		MaxOutputTokens:   rapid.SampledFrom([]string{"", "2000", "bad"}).Draw(t, "maxOutput"),
+		CallTimeoutSecs:   rapid.SampledFrom([]string{"", "60", "-1"}).Draw(t, "timeout"),
+		ReasoningEffort:   rapid.SampledFrom([]string{"", "low", "high", "turbo"}).Draw(t, "effort"),
+		ProviderOrder:     rapid.SampledFrom([]string{"", "deepinfra, novita"}).Draw(t, "order"),
+		PinProviderOrder:  rapid.Bool().Draw(t, "pin"),
+		StructuredAnswers: rapid.Bool().Draw(t, "structured"),
 	}
 }
 

@@ -39,6 +39,7 @@ func TestLoadServerConfigDemoModeValidationAndForcing(t *testing.T) {
 				"max_context_tokens": 32768,
 				"max_history_tokens": 16384,
 				"max_output_tokens":  2048,
+				"structured_answers": true,
 			},
 			"provider_label": "OpenRouter",
 			"terms_url":      "https://openrouter.ai/terms",
@@ -60,6 +61,9 @@ func TestLoadServerConfigDemoModeValidationAndForcing(t *testing.T) {
 	}
 	if cfg.Demo.Connection.ID != "demo" || cfg.Demo.Connection.Provider != settings.ProviderOpenRouter {
 		t.Fatalf("unexpected Demo.Connection: %+v", cfg.Demo.Connection)
+	}
+	if !cfg.Demo.Connection.StructuredAnswers {
+		t.Fatal("expected Demo.Connection.StructuredAnswers = true")
 	}
 
 	defaultsPath := filepath.Join(dir, "demo-defaults.json")

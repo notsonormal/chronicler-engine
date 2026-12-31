@@ -103,6 +103,11 @@ func TestDemoPolicyLockedConnectionAndNormalizeRestoredSettings(t *testing.T) {
 	if err := policy.ValidateCallConnection(tamperedLocked); err == nil {
 		t.Fatal("expected tampered locked connection call to be rejected")
 	}
+	flippedAnswers := policy.LockedConnection
+	flippedAnswers.StructuredAnswers = !flippedAnswers.StructuredAnswers
+	if err := policy.ValidateCallConnection(flippedAnswers); err == nil {
+		t.Fatal("expected a locked connection with a changed Structured answers setting to be rejected")
+	}
 
 	restored, err := policy.NormalizeRestoredSettings(settings.Settings{
 		Connections: []settings.Connection{

@@ -111,6 +111,87 @@ func TestProviderFamiliesMatchExactHTTPHeadersAndPayloads(t *testing.T) {
 			absentHeader: []string{"x-opencode-session"},
 		},
 		{
+			name: "nanogpt sends its key and nothing of openrouter",
+			req: ports.ModelRequest{
+				Connection: settings.Connection{Provider: settings.ProviderNanoGPT, Model: "m", ProviderOrder: []string{"novita"}},
+				APIKey:     "sk",
+				MaxTokens:  8,
+				GameID:     ident.GameID(7),
+			},
+			wantBody:     `{"max_tokens":8,"messages":[],"model":"m","stream":false}`,
+			wantHeaders:  map[string]string{"Authorization": "Bearer sk"},
+			absentHeader: []string{"X-Title", "HTTP-Referer", "x-opencode-session"},
+		},
+		{
+			name: "a custom endpoint sends the key it has",
+			req: ports.ModelRequest{
+				Connection: settings.Connection{Provider: settings.ProviderCustom, Model: "m", ProviderOrder: []string{"novita"}},
+				APIKey:     "sk",
+				MaxTokens:  8,
+				GameID:     ident.GameID(7),
+			},
+			wantBody:     `{"max_tokens":8,"messages":[],"model":"m","stream":false}`,
+			wantHeaders:  map[string]string{"Authorization": "Bearer sk"},
+			absentHeader: []string{"X-Title", "HTTP-Referer", "x-opencode-session"},
+		},
+		{
+			name: "a custom endpoint without a key sends no authorization",
+			req: ports.ModelRequest{
+				Connection: settings.Connection{Provider: settings.ProviderCustom, Model: "m"},
+				APIKey:     "",
+				MaxTokens:  8,
+				GameID:     ident.GameID(7),
+			},
+			wantBody:     `{"max_tokens":8,"messages":[],"model":"m","stream":false}`,
+			wantHeaders:  map[string]string{},
+			absentHeader: []string{"Authorization", "X-Title", "HTTP-Referer", "x-opencode-session"},
+		},
+		{
+			name: "structured answers send the schema",
+			req: ports.ModelRequest{
+				Connection: settings.Connection{Provider: settings.ProviderOpenCodeGo, Model: "m", StructuredAnswers: true},
+				APIKey:     "sk",
+				MaxTokens:  8,
+				Schema:     &ports.AnswerSchema{Name: "report", Schema: json.RawMessage(`{"type":"object"}`)},
+			},
+			wantBody:    `{"max_tokens":8,"messages":[],"model":"m","response_format":{"json_schema":{"name":"report","schema":{"type":"object"},"strict":true},"type":"json_schema"},"stream":false}`,
+			wantHeaders: map[string]string{"Authorization": "Bearer sk"},
+		},
+		{
+			name: "no schema goes to a connection without structured answers",
+			req: ports.ModelRequest{
+				Connection: settings.Connection{Provider: settings.ProviderOpenCodeGo, Model: "m"},
+				APIKey:     "sk",
+				MaxTokens:  8,
+				Schema:     &ports.AnswerSchema{Name: "report", Schema: json.RawMessage(`{"type":"object"}`)},
+			},
+			wantBody:    `{"max_tokens":8,"messages":[],"model":"m","stream":false}`,
+			wantHeaders: map[string]string{"Authorization": "Bearer sk"},
+		},
+		{
+			name: "openrouter picks only hosts that hold the schema",
+			req: ports.ModelRequest{
+				Connection: settings.Connection{Provider: settings.ProviderOpenRouter, Model: "m", StructuredAnswers: true, ProviderOrder: []string{"novita"}},
+				APIKey:     "sk",
+				MaxTokens:  8,
+				Schema:     &ports.AnswerSchema{Name: "report", Schema: json.RawMessage(`{"type":"object"}`)},
+			},
+			wantBody:    `{"max_tokens":8,"messages":[],"model":"m","provider":{"allow_fallbacks":true,"order":["novita"],"require_parameters":true},"response_format":{"json_schema":{"name":"report","schema":{"type":"object"},"strict":true},"type":"json_schema"},"stream":false}`,
+			wantHeaders: map[string]string{"Authorization": "Bearer sk"},
+		},
+		{
+			name: "a schema keeps the routing of the preset",
+			req: ports.ModelRequest{
+				Connection: settings.Connection{Provider: settings.ProviderOpenRouter, Model: "m", StructuredAnswers: true},
+				APIKey:     "sk",
+				MaxTokens:  8,
+				Schema:     &ports.AnswerSchema{Name: "report", Schema: json.RawMessage(`{"type":"object"}`)},
+				Custom:     map[string]any{"provider": map[string]any{"sort": "price", "require_parameters": false}},
+			},
+			wantBody:    `{"max_tokens":8,"messages":[],"model":"m","provider":{"require_parameters":true,"sort":"price"},"response_format":{"json_schema":{"name":"report","schema":{"type":"object"},"strict":true},"type":"json_schema"},"stream":false}`,
+			wantHeaders: map[string]string{"Authorization": "Bearer sk"},
+		},
+		{
 			name: "openrouter pinned provider order and connection test without game session",
 			req: ports.ModelRequest{
 				Connection: settings.Connection{

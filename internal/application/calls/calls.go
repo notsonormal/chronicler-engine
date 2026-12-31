@@ -79,6 +79,7 @@ type Call struct {
 	Temperature *float64
 	TopP        *float64
 	Custom      map[string]any
+	Schema      *ports.AnswerSchema
 	Annotate    func(Answer, *story.LLMMessage)
 }
 
@@ -248,7 +249,7 @@ func (r *Recorder) completeAttempt(
 	defer cancel()
 	reply, err := model.Complete(callCtx, ports.ModelRequest{
 		Connection: c.Connection, APIKey: apiKey, Messages: messages,
-		MaxTokens: c.MaxTokens, Temperature: c.Temperature, TopP: c.TopP, Custom: c.Custom,
+		MaxTokens: c.MaxTokens, Temperature: c.Temperature, TopP: c.TopP, Custom: c.Custom, Schema: c.Schema,
 		GameID: c.Game, Purpose: string(c.Role),
 	})
 	attemptElapsed := max(0, r.clock.Now().Sub(attemptStarted))

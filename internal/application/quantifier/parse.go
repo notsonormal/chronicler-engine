@@ -11,24 +11,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 )
 
-type confidence int
-
-const (
-	low confidence = iota
-	medium
-	high
-)
-
-type Result struct {
-	Characters  []ident.CharacterID
-	Confidence  confidence
-	Destination string
-	NewRoom     string
-	Region      rules.AddedRoomRegion
-	Joins       string
-	Direction   string
-}
-
 type answerJSON struct {
 	CharactersPresent *[]string `json:"characters_present"`
 	NPCsInRoom        *[]string `json:"npcs_in_room"`
@@ -78,51 +60,44 @@ func parseJSON(response string) (answerJSON, error) {
 	return answerJSON{}, last
 }
 
-func Read(answer string, stoppedAtLimit bool, rawResponse string, known []ident.CharacterID) (Result, error) {
+// A missing list must not be read as an empty one: an empty list says nobody is there,
+// and that would clear the Characters present.
+func Read(answer string, stoppedAtLimit bool, rawResponse string, known []ident.CharacterID) (rules.QuantifierResult, error) {
 	if stoppedAtLimit {
-		return Result{}, &ports.ModelError{Kind: ports.ErrTooLong, RawResponse: rawResponse}
+		return rules.QuantifierResult{}, &ports.ModelError{Kind: ports.ErrTooLong, RawResponse: rawResponse}
 	}
-	trimmed := strings.TrimSpace(answer)
-	parsed, jsonErr := parseJSON(trimmed)
-	if jsonErr == nil {
-		ids := parsed.CharactersPresent
-		if ids == nil {
-			ids = parsed.NPCsInRoom
-		}
-		result := Result{Confidence: high}
-		if ids != nil {
-			for _, raw := range *ids {
-				id := ident.CharacterID(raw)
-				if slices.Contains(known, id) && !slices.Contains(result.Characters, id) {
-					result.Characters = append(result.Characters, id)
-				}
-			}
-		}
-		if m := parsed.Movement; m != nil {
-			if m.Destination != nil {
-				result.Destination = *m.Destination
-			}
-			if m.NewRoomDescription != nil {
-				result.NewRoom = *m.NewRoomDescription
-			}
-			result.Region = addedRoomRegion(m.NewRoomRegion)
-			result.Joins, result.Direction = optionalText(m.NewRoomJoins), optionalText(m.NewRoomDirection)
-		}
-		return result, nil
-	}
-	lower := strings.ToLower(trimmed)
-	result := Result{Confidence: low}
-	for _, id := range known {
-		if strings.Contains(lower, strings.ToLower(string(id))) && !slices.Contains(result.Characters, id) {
-			result.Characters = append(result.Characters, id)
+	refused := func(detail string) (rules.QuantifierResult, error) {
+		return rules.QuantifierResult{}, &ports.ModelError{
+			Kind: ports.ErrParse, ExpectedFormat: ports.ParseFormatRoomReport, RawResponse: rawResponse, Detail: detail,
 		}
 	}
-	if len(result.Characters) > 0 {
-		result.Confidence = medium
-		return result, nil
+	parsed, err := parseJSON(strings.TrimSpace(answer))
+	if err != nil {
+		return refused(err.Error())
 	}
-	return Result{}, &ports.ModelError{
-		Kind: ports.ErrParse, ExpectedFormat: ports.ParseFormatRoomReport, RawResponse: rawResponse,
-		Detail: jsonErr.Error() + ", and no known Character id is in the text",
+	ids := parsed.CharactersPresent
+	if ids == nil {
+		ids = parsed.NPCsInRoom
 	}
+	if ids == nil {
+		return refused("the answer has no characters_present list")
+	}
+	var result rules.QuantifierResult
+	for _, raw := range *ids {
+		id := ident.CharacterID(raw)
+		if slices.Contains(known, id) && !slices.Contains(result.Present, id) {
+			result.Present = append(result.Present, id)
+		}
+	}
+	if m := parsed.Movement; m != nil {
+		if m.Destination != nil {
+			result.Destination = *m.Destination
+		}
+		if m.NewRoomDescription != nil {
+			result.NewRoomDescription = *m.NewRoomDescription
+		}
+		result.NewRoomRegion = addedRoomRegion(m.NewRoomRegion)
+		result.NewRoomJoins, result.NewRoomDirection = optionalText(m.NewRoomJoins), optionalText(m.NewRoomDirection)
+	}
+	return result, nil
 }

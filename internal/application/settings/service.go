@@ -40,6 +40,7 @@ type ConnectionInput struct {
 	SingleUserMessage bool
 	ProviderOrder     string
 	PinProviderOrder  bool
+	StructuredAnswers bool
 }
 
 func (in ConnectionInput) ToConnection(id ident.ConnectionID) (settings.Connection, error) {
@@ -70,7 +71,7 @@ func (in ConnectionInput) ToConnection(id ident.ConnectionID) (settings.Connecti
 	if err != nil {
 		return settings.Connection{}, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
 	}
-	return settings.Connection{
+	conn := settings.Connection{
 		ID:                id,
 		Name:              strings.TrimSpace(in.Name),
 		Provider:          provider,
@@ -85,7 +86,12 @@ func (in ConnectionInput) ToConnection(id ident.ConnectionID) (settings.Connecti
 		ReasoningEffort:   effort,
 		ProviderOrder:     settings.ParseProviderOrder(in.ProviderOrder),
 		PinProviderOrder:  in.PinProviderOrder,
-	}, nil
+		StructuredAnswers: in.StructuredAnswers,
+	}
+	if err := conn.CheckAddress(); err != nil {
+		return settings.Connection{}, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
+	}
+	return conn, nil
 }
 
 type MissingAPIKeyWarning struct {

@@ -86,11 +86,11 @@ ON CONFLICT(id) DO UPDATE SET slot_narration=excluded.slot_narration, slot_quant
 			return err
 		}
 		_, err = q.ExecContext(ctx, `INSERT INTO connections(id,position,name,name_key,provider,model,api_key,base_url,single_user_message,
-max_context_tokens,max_history_tokens,max_output_tokens,call_timeout_secs,reasoning_effort,provider_order,pin_provider_order)
-VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+max_context_tokens,max_history_tokens,max_output_tokens,call_timeout_secs,reasoning_effort,provider_order,pin_provider_order,structured_answers)
+VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			cn.ID, i, name, strings.ToLower(name), cn.Provider, cn.Model, apiKey, cn.BaseURL, boolInt(cn.SingleUserMessage),
 			cn.MaxContextTokens, cn.MaxHistoryTokens, cn.MaxOutputTokens, cn.CallTimeoutSecs, cn.ReasoningEffort,
-			order, boolInt(cn.PinProviderOrder))
+			order, boolInt(cn.PinProviderOrder), boolInt(cn.StructuredAnswers))
 		if err != nil {
 			return err
 		}
@@ -135,13 +135,13 @@ FROM settings WHERE id=1`).
 	}
 	s.Connections = []settings.Connection{}
 	err = eachRow(ctx, q, `SELECT id,name,provider,model,api_key,base_url,single_user_message,max_context_tokens,max_history_tokens,
-max_output_tokens,call_timeout_secs,reasoning_effort,provider_order,pin_provider_order FROM connections ORDER BY position`, nil,
+max_output_tokens,call_timeout_secs,reasoning_effort,provider_order,pin_provider_order,structured_answers FROM connections ORDER BY position`, nil,
 		func(r *sql.Rows) error {
 			var cn settings.Connection
 			var orderRaw string
 			if err := r.Scan(&cn.ID, &cn.Name, &cn.Provider, &cn.Model, &cn.APIKey, &cn.BaseURL, &cn.SingleUserMessage,
 				&cn.MaxContextTokens, &cn.MaxHistoryTokens, &cn.MaxOutputTokens, &cn.CallTimeoutSecs, &cn.ReasoningEffort,
-				&orderRaw, &cn.PinProviderOrder); err != nil {
+				&orderRaw, &cn.PinProviderOrder, &cn.StructuredAnswers); err != nil {
 				return err
 			}
 			var err error
