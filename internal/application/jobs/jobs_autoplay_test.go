@@ -3,6 +3,7 @@ package jobs_test
 import (
 	"context"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 
@@ -297,15 +298,15 @@ func TestAutoplayTraceValid(t *testing.T) {
 
 type holdStoryStore struct {
 	jobspec.Store
-	arm     *bool
-	entered *bool
+	arm     *atomic.Bool
+	entered *atomic.Bool
 	free    chan struct{}
 }
 
 func (h holdStoryStore) Story(ctx context.Context, g jobspec.GameID) (jobspec.Story, error) {
 	s, err := h.Store.Story(ctx, g)
-	if *h.arm {
-		*h.arm, *h.entered = false, true
+	if h.arm.CompareAndSwap(true, false) {
+		h.entered.Store(true)
 		<-h.free
 	}
 	return s, err
@@ -314,7 +315,7 @@ func (h holdStoryStore) Story(ctx context.Context, g jobspec.GameID) (jobspec.St
 func TestStopWhileAutoplayRunReadsNextJobCancelsStart(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		arm, entered, free := new(bool), new(bool), make(chan struct{})
+		arm, entered, free := &atomic.Bool{}, &atomic.Bool{}, make(chan struct{})
 		freed := false
 		releaseFree := func() {
 			if !freed {
@@ -339,10 +340,10 @@ func TestStopWhileAutoplayRunReadsNextJobCancelsStart(t *testing.T) {
 		}
 		w.Settle()
 		h := w.Model.Pending(jobspec.RoleQuantifier)[0]
-		*arm = true
+		arm.Store(true)
 		h.Default()
 		w.Settle()
-		if !*entered {
+		if !entered.Load() {
 			t.Fatal("the run never read its next Job")
 		}
 		done := make(chan jobspec.Reply, 1)

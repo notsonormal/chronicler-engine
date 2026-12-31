@@ -6,7 +6,7 @@ These rules require judgement. `scripts/gate.py` enforces the mechanical rules; 
 
 Do not keep backward compatibility unless the user asks for it. Stored data is the exception: a database written by an older version of the program must open with every Game intact, so each change to the stored shape converts what is stored in its migration.
 
-Name symbols with domain words that map 1-to-1 to `CONTEXT.md`, without inventing shorthand that replaces a glossary term. Keep Go package names short so callers read cleanly without stuttering (`quantifier.Result`, `story.SwipeState`, `world.Room`).
+Name symbols with domain words that map 1-to-1 to `CONTEXT.md`, without inventing shorthand that replaces a glossary term. Keep Go package names short so callers read cleanly without stuttering (`quantifier.Input`, `story.SwipeState`, `world.Room`).
 
 Extend the explicit compile-checked port or engine interface instead of asserting hidden capabilities (`x.(optionalHelper)`) at runtime.
 
@@ -36,7 +36,7 @@ Inspect the diff and source statically; compile, build, or run tests only when t
 
 A tautological test is harmful: every test must be able to fail when the behaviour breaks.
 
-Follow the Testing Trophy split and put each test in the fastest place where the fault can show:
+Put each test in the fastest place where the fault can show:
 
 - Pure rules, codecs, `views`, and non-trivial `render` branches: a unit test beside the code in `domain`, `application`, or `adapters`.
 - Client-observed HTTP behaviour (status, headers, fragments, server state): black-box tests in `internal/scenarios`, through `ServeHTTP` on `memstore`.
@@ -49,13 +49,13 @@ Follow the Testing Trophy split and put each test in the fastest place where the
 
 For `docs/specs/` coverage and Playwright tests:
 
-- When an HTTP answer and a real page can both show the behaviour, write the scenario in an HTTP spec and test it in `internal/scenarios`. Add a new test in `tests/browser` only when real-browser behaviour needs it.
-- Enforce one-way 1:1 coverage: every declared scenario in `docs/specs/` has exactly one `SCENARIO:`-tagged test, with subtests for its cases.
-- Keep `SCENARIO:` tags for non-`browser_*` specs only in `internal/scenarios`, or in `internal/bootstrap` when a scenario needs a stored SQLite database or bootstrap server harness. Keep `browser_*` tags only in `tests/browser`.
-- Every Playwright test outside `tests/browser/layout.spec.ts` carries a `SCENARIO:` tag, and `tests/browser` never uses `test.skip`, `test.fixme`, or `test.only`.
-- Untagged tests in `internal/scenarios` name their behaviour in their function name and are limited to three categories: cross-route sweeps, bug regressions, and `gremlins` mutant kills.
-- Add a new scenario only for a new client-observed rule; extend an existing scenario or add an untagged regression test for another input to an existing rule.
-- In `internal/scenarios`, assert on the HTTP response, an application read, or the calls the mock model recorded. Use storage only to seed, write, or wait: `internal/guardrails` rejects any new `.Store` read call beyond the grandfathered baseline.
+- When an HTTP answer and a real page can both show the behaviour, write the scenario in an HTTP spec and test it in `internal/scenarios`. When only a real browser can show the behaviour, add the test in `tests/browser`.
+- Give every declared scenario in `docs/specs/` exactly one `SCENARIO:`-tagged test, with subtests for its cases, and put at most one `SCENARIO:` tag on each test.
+- Keep `SCENARIO:` tags for non-`browser_*` specs only in `internal/scenarios`, or in `internal/bootstrap` when a scenario needs a stored SQLite database or bootstrap server harness. Keep `SCENARIO:` tags for `browser_*` specs only in `tests/browser`.
+- Every Playwright test outside `tests/browser/layout.spec.ts` carries a `SCENARIO:` tag. Playwright tests in `tests/browser` never use `test.skip`, `test.fixme`, `test.only`, or their `test.describe` equivalents.
+- Untagged tests in `internal/scenarios` name their behaviour in their function name. Limit new untagged HTTP tests there to three categories: cross-route sweeps, bug regressions, and `gremlins` mutation-test kills.
+- Add a new scenario only for a new client-observed rule. For another input to an existing rule, extend an existing scenario or add an untagged regression test.
+- In `internal/scenarios`, assert on the HTTP response, an application read, or the calls the mock model recorded. Use storage only to seed, write, or wait. `internal/guardrails` rejects any new `.Store` read call beyond the grandfathered baseline.
 
 Test `cmd/chronicler` subcommands through in-process entry points (such as `runExport`) rather than spawning `go build` inside `go test`.
 

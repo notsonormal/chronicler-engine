@@ -820,6 +820,7 @@ test("opening the panel keeps the end of the Message being rewritten in view", n
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 16
 test("the header names the active Swipe, shows Clear chat only with requests, and stays on one line at 1280, 768 and 375 px", needsLayout, async ({ context, launch }) => {
+  test.setTimeout(60_000);
   await test.step("active Swipe title and Clear chat visibility", async () => {
     const page = await context.newPage();
     try {

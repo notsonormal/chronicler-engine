@@ -2,7 +2,6 @@ package guardrails
 
 import (
 	"fmt"
-	"slices"
 )
 
 type CardOverlayRule struct {
@@ -39,7 +38,6 @@ func CheckCardOverlay(root string, rules []CardOverlayRule, places []CardOverlay
 		return nil, err
 	}
 	problems := p.cardOverlayProblems(rules, places)
-	slices.Sort(problems)
 	return problems, nil
 }
 

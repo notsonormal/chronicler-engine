@@ -972,6 +972,9 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 		if rec.Code >= http.StatusInternalServerError {
 			t.Fatalf("%s %s answered 5xx (%d): %s", route.Method, target, rec.Code, rec.Body.String())
 		}
+		if route.Method == http.MethodPost && (rec.Code == http.StatusNotFound || rec.Code == http.StatusMethodNotAllowed) {
+			t.Fatalf("POST %s = %d, want resolved route: %s", target, rec.Code, rec.Body.String())
+		}
 		if route.Method == http.MethodGet && rec.Code != http.StatusOK {
 			t.Fatalf("GET %s = %d, want 200: %s", target, rec.Code, rec.Body.String())
 		}
@@ -996,6 +999,9 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 		rec := a.Post(d.target, nil)
 		if rec.Code >= http.StatusInternalServerError {
 			t.Fatalf("%s %s answered 5xx (%d): %s", d.method, d.target, rec.Code, rec.Body.String())
+		}
+		if rec.Code == http.StatusNotFound || rec.Code == http.StatusMethodNotAllowed {
+			t.Fatalf("%s %s = %d, want resolved route: %s", d.method, d.target, rec.Code, rec.Body.String())
 		}
 		if strings.Contains(rec.Body.String(), keySentinel) {
 			t.Fatalf("%s %s leaked stored API key in response body", d.method, d.target)

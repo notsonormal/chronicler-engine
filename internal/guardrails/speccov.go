@@ -20,7 +20,7 @@ var (
 	tagComment      = regexp.MustCompile(`^\s*//\s*\[([^\]]+)\]\s*SCENARIO:\s*(\d+)\s*$`)
 	goTest          = regexp.MustCompile(`^func\s+(Test\w*)\(`)
 	tsTest          = regexp.MustCompile(`^\s*test\(`)
-	tsDisabledTest  = regexp.MustCompile(`^\s*(test(?:\.describe)?\.(?:skip|fixme|only))\(`)
+	tsDisabledTest  = regexp.MustCompile(`^\s*(test(?:\.describe)?(?:\.(?:serial|parallel))*\.(?:skip|fixme|only))\(`)
 )
 
 const tagLookahead = 5

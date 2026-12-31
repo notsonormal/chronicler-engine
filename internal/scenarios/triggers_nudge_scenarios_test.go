@@ -271,8 +271,15 @@ func TestRepeatingNudgeCountsObjectiveOrGameNarrations(t *testing.T) {
 			a.Run("wait")
 		}
 
+		narrReqs := reqsOfKind(a, "narration")
+		if len(narrReqs) != 8 {
+			t.Fatalf("total narrations = %d, want 8 (7 actions + 1 event)", len(narrReqs))
+		}
+		if got := eventHeadersOf(a.Rows()); len(got) != 1 || got[0] != "Bell" {
+			t.Fatalf("event headers = %v, want [Bell]", got)
+		}
 		var actionCalls []ports.ModelRequest
-		for _, req := range reqsOfKind(a, "narration") {
+		for _, req := range narrReqs {
 			if !strings.Contains(reqUserPrompt(req), "Bell rings.") {
 				actionCalls = append(actionCalls, req)
 			}

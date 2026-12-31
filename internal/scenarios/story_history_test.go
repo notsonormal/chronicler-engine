@@ -96,11 +96,7 @@ func TestStoryHistoryPage1ShowsTimelineStateHeaderAndActiveSwipes(t *testing.T) 
 	a := harness.New(t, storyHistoryWorldSeed())
 
 	var ids [4]ident.MessageID
-	msgs, err := a.Store.Story(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ids[0] = msgs[0].ID
+	ids[0] = a.Rows()[0].ID
 
 	memstoreErr := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
 		stRoof := story.SwipeState{CurrentRoomID: "roof"}

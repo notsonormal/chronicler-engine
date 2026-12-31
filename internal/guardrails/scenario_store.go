@@ -130,7 +130,6 @@ var scenarioStoreBaselineCaps = []ScenarioStoreCap{
 	{File: "internal/scenarios/prompt_presets_more_test.go", Func: "TestPromptPresetsUsedByThisGameBadgeTracksActiveGame", Count: 1},
 	{File: "internal/scenarios/prompt_presets_test.go", Func: "TestPromptPresetsDeletePresetUsedByGamesAnswers400WithExactCount", Count: 1},
 	{File: "internal/scenarios/reset_test.go", Func: "TestResetKeepsDisplayNameAndGameSettings", Count: 1},
-	{File: "internal/scenarios/reset_test.go", Func: "TestResetKeepsPlayerChanges", Count: 1},
 	{File: "internal/scenarios/reset_test.go", Func: "TestResetKeepsPresetNotInStorage", Count: 2},
 	{File: "internal/scenarios/reset_test.go", Func: "TestResettingOneTabLeavesAnotherTabIntactAndOldGameGone", Count: 2},
 	{File: "internal/scenarios/rewrite_test.go", Func: "TestRewriteDraftPromptMatchesRetryHistoryAndEndsWithRewriteBlock", Count: 1},
@@ -157,7 +156,6 @@ var scenarioStoreBaselineCaps = []ScenarioStoreCap{
 	{File: "internal/scenarios/story_history_test.go", Func: "TestStoryHistoryDividerMatchesNarratorCutAndHandlesUnconfigured", Count: 6},
 	{File: "internal/scenarios/story_history_test.go", Func: "TestStoryHistoryDoesNotCallFullStoryRead", Count: 6},
 	{File: "internal/scenarios/story_history_test.go", Func: "TestStoryHistoryHandlesDeletedWorldRoomDeletedCharacterAndFailedQuantifier", Count: 1},
-	{File: "internal/scenarios/story_history_test.go", Func: "TestStoryHistoryPage1ShowsTimelineStateHeaderAndActiveSwipes", Count: 1},
 	{File: "internal/scenarios/story_history_test.go", Func: "TestStoryHistoryPersistsHistoryCutOnStoryMemoryWrite", Count: 1},
 	{File: "internal/scenarios/story_log_edits_test.go", Func: "TestNarrationInputAndOpeningRetryShowNoImage", Count: 1},
 	{File: "internal/scenarios/story_log_test.go", Func: "seedInterleavedStory", Count: 1},
@@ -307,8 +305,7 @@ func CheckScenarioStoreReads(files []GoFile, caps []ScenarioStoreCap) ([]string,
 }
 
 func isScenarioTestFile(path string) bool {
-	rest, ok := strings.CutPrefix(path, scenariosDir)
-	return ok && !strings.Contains(rest, "/") && strings.HasSuffix(rest, "_test.go")
+	return strings.HasPrefix(path, scenariosDir) && strings.HasSuffix(path, "_test.go")
 }
 
 func scenarioFuncName(fn *ast.FuncDecl) string {

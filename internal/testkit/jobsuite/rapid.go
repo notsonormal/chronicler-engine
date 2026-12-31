@@ -2,6 +2,8 @@ package jobsuite
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -278,12 +280,12 @@ func (s *sequence) releaseRun() {
 	if len(s.armed) == 0 {
 		return
 	}
-	for g, h := range s.armed {
-		s.pause.cancel(g)
-		h.Release()
-		delete(s.armed, g)
-		break
-	}
+	keys := slices.Sorted(maps.Keys(s.armed))
+	g := keys[rapid.IntRange(0, len(keys)-1).Draw(s.rt, "release_run")]
+	h := s.armed[g]
+	s.pause.cancel(g)
+	h.Release()
+	delete(s.armed, g)
 }
 
 func (s *sequence) busyRequest() {

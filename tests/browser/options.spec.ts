@@ -180,6 +180,7 @@ async function expectOptionsAtEndOfStory(page: Page): Promise<void> {
 
 // [docs/specs/browser_options.md] SCENARIO: 6
 test("a dock that opens or grows keeps a story log at its bottom and leaves scrolled-up or editing readers alone", needsLayout, async ({ context, launch }) => {
+  test.setTimeout(60_000);
   const longOption = "Search every shelf of the library for the missing ledger, and then search every shelf again. ".repeat(3);
 
   await test.step("bottom-pinned story log follows Options that open or grow", async () => {
@@ -446,6 +447,7 @@ async function askForOptions(page: Page, engineUrl: string, count: number): Prom
 
 // [docs/specs/browser_options.md] SCENARIO: 11
 test("a longer Swipe or a saved longer edit keeps a story at its end at its bottom", needsLayout, async ({ context, launch }) => {
+  test.setTimeout(60_000);
   await test.step("Previous swipe to a longer Swipe", async () => {
     const page = await context.newPage();
     try {

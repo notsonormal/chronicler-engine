@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -68,7 +67,6 @@ func CheckActiveGame(root string, rules []ActiveReadRule, places []ActiveReadPla
 		return nil, err
 	}
 	problems := p.activeGameProblems(rules, places)
-	slices.Sort(problems)
 	return problems, nil
 }
 

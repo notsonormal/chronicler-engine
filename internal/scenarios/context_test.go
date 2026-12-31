@@ -716,6 +716,20 @@ func TestScreenContextPartScopesPerTabAndHandlesBusyMissingOverflowAndReadOnlyCh
 			t.Fatalf("expected Stand-in as 'your next Action' without raw placeholder: %s", b2)
 		}
 		for _, want := range []string{
+			`data-context-slice="characters"`,
+			`data-context-slice="lore"`,
+			`data-context-slice="objectives"`,
+			`data-context-slice="story_memory"`,
+			`data-context-slice="messages"`,
+			`data-context-slice="notes"`,
+			`data-context-slice="instructions"`,
+			`data-context-slice="not-in-prompt"`,
+		} {
+			if !strings.Contains(b2, want) {
+				t.Errorf("missing %s in idle context part:\n%s", want, b2)
+			}
+		}
+		for _, want := range []string{
 			`id="context-edit-persona"`,
 			`hx-get="/fragment/game/persona"`,
 			`id="context-edit-character-ann"`,

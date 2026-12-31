@@ -818,7 +818,10 @@ func TestObjectiveMaterialShowsInsideObjectiveStartedAndNotLoadedLore(t *testing
 	if !ok || !strings.Contains(bridgeBlock, "Bridge Bar material.") {
 		t.Fatalf("bridge block missing material:\n%s", bridgeStart)
 	}
-	loadedLore, _, _ := strings.Cut(second, "</LoadedLore>")
+	loadedLore, _, ok := strings.Cut(second, "</LoadedLore>")
+	if !ok {
+		t.Fatalf("missing </LoadedLore>:\n%s", second)
+	}
 	if strings.Contains(loadedLore, "Bridge Bar material.") {
 		t.Fatalf("material leaked into LoadedLore:\n%s", loadedLore)
 	}

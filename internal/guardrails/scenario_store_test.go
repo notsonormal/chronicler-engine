@@ -61,6 +61,11 @@ func TestOverCap() {
 	_ = (a.Store).Persona()
 }
 `),
+		goFile("internal/scenarios/nested/sub_test.go", `package nested_test
+func TestNestedRead() {
+	_ = a.Store.Game()
+}
+`),
 	}
 	caps := []guardrails.ScenarioStoreCap{
 		{File: "internal/scenarios/reads_test.go", Func: "(*hook).Story", Count: 1},
@@ -71,14 +76,17 @@ func TestOverCap() {
 		t.Fatal(err)
 	}
 	joined := strings.Join(problems, "\n")
-	if len(problems) != 2 {
-		t.Fatalf("got %d problems, want 2:\n%s", len(problems), joined)
+	if len(problems) != 3 {
+		t.Fatalf("got %d problems, want 3:\n%s", len(problems), joined)
 	}
 	if !strings.Contains(joined, "internal/scenarios/reads_test.go (TestNew): 1 direct .Store read call(s) (Game)") {
 		t.Errorf("missing new-read violation in:\n%s", joined)
 	}
 	if !strings.Contains(joined, "internal/scenarios/reads_test.go (TestOverCap): 2 direct .Store read call(s) exceeds grandfathered cap 1 (Story, Persona)") {
 		t.Errorf("missing over-cap violation in:\n%s", joined)
+	}
+	if !strings.Contains(joined, "internal/scenarios/nested/sub_test.go (TestNestedRead): 1 direct .Store read call(s) (Game)") {
+		t.Errorf("missing nested-file violation in:\n%s", joined)
 	}
 }
 

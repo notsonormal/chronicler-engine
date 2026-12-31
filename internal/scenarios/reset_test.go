@@ -324,21 +324,36 @@ func TestResetKeepsPlayerChanges(t *testing.T) {
 	a := harness.New(t, harness.WithSeed(twoCharactersSeed))
 
 	if rec := a.Post("/game/characters/save", url.Values{
-		"target_kind":             {"character"},
-		"target_id":               {"ann"},
-		"scenario":                {"Player Ann scenario kept across reset."},
-		"starting_scenario":       {"World Ann scenario."},
-		"starting_world_scenario": {"World Ann scenario."},
+		"target_kind":                {"character"},
+		"target_id":                  {"ann"},
+		"scenario":                   {"Player Ann scenario kept across reset."},
+		"starting_scenario":          {"World Ann scenario."},
+		"starting_world_scenario":    {"World Ann scenario."},
+		"personality":                {"Player Ann personality."},
+		"starting_personality":       {"World Ann personality."},
+		"starting_world_personality": {"World Ann personality."},
 	}); rec.Code != 200 {
 		t.Fatalf("save player change = %d %s", rec.Code, rec.Body)
 	}
-	msgs, err := a.Store.Story(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
+	if rec := a.Post("/game/characters/reset", url.Values{
+		"target_kind":         {"character"},
+		"target_id":           {"ann"},
+		"field":               {"personality"},
+		"starting_text":       {"Player Ann personality."},
+		"starting_world_text": {"World Ann personality."},
+	}); rec.Code != 200 {
+		t.Fatalf("reset personality to world = %d %s", rec.Code, rec.Body)
 	}
+	if rec := a.Post("/game/characters/save", url.Values{
+		"target_kind":        {"persona"},
+		"relationships_json": {`[{"partner_kind":"character","partner_id":"ann","starting_text":"World Amy-Ann line.","starting_world_text":"World Amy-Ann line.","new_text":""}]`},
+	}); rec.Code != 200 {
+		t.Fatalf("save blank relationship removal = %d %s", rec.Code, rec.Body)
+	}
+	openingID := a.Rows()[0].ID
 	if err := a.Store.Update(context.Background(), a.Game, func(tx ports.GameTx) error {
-		_, err := tx.SaveCardChanges(msgs[0].ID, 0, []story.NewCardChange{{
-			SourceMessageID: msgs[0].ID,
+		_, err := tx.SaveCardChanges(openingID, 0, []story.NewCardChange{{
+			SourceMessageID: openingID,
 			TargetKind:      story.CardCharacter,
 			TargetID:        "ann",
 			Field:           story.FieldRole,
@@ -355,16 +370,21 @@ func TestResetKeepsPlayerChanges(t *testing.T) {
 	a.Game = activeGame(t, a)
 
 	card := a.Get("/fragment/game/characters/ann").Body.String()
-	contains(t, card, "Player Ann scenario kept across reset.", "Changed by you")
-	if strings.Contains(card, "Changed by the story") || strings.Contains(card, "Story Ann role.") {
-		t.Fatalf("Reset kept story card change on card:\n%s", card)
+	contains(t, card, "Player Ann scenario kept across reset.", "Changed by you", "World Ann personality.")
+	if strings.Contains(card, "Changed by the story") || strings.Contains(card, "Story Ann role.") || strings.Contains(card, "Player Ann personality.") {
+		t.Fatalf("Reset kept story card change or unreset personality on card:\n%s", card)
 	}
+	personaCard := a.Get("/fragment/game/persona").Body.String()
+	contains(t, personaCard, "Changed by you", `aria-label="Relationship with Ann" placeholder="Leave blank to remove this relationship in this Game"></textarea>`)
 
 	seen := len(a.Model.Requests())
 	a.Model.Queue("narration", mock.Reply{Text: "Reset narration."})
 	a.Run("look")
 	txt := promptText(ofKind(t, a.Model.Requests()[seen:], "narration"))
-	if !strings.Contains(txt, "Player Ann scenario kept across reset.") || strings.Contains(txt, "Story Ann role.") {
+	if !strings.Contains(txt, "Player Ann scenario kept across reset.") ||
+		!strings.Contains(txt, "World Ann personality.") ||
+		strings.Contains(txt, "Story Ann role.") ||
+		strings.Contains(txt, "World Amy-Ann line.") {
 		t.Fatalf("prompt after reset = %q", txt)
 	}
 }
