@@ -47,7 +47,7 @@
         "key": "alarm_and_the_shots",
         "narration": {
             "name": "The Alarm",
-            "narration_prompt": "The building discovers {{user}} in the place where he came in. In this order:\n1. In the foyer, the security officer jumps up: \"You weasels, how did you get in here!\" He runs at {{user}} and falls over his own chair. Anywhere else in the building, a guard sees {{user}} and shouts. If {{user}} has given himself up or is caught already, leave this step out.\n2. An alarm rings through the whole building.\n3. If Laurie is still outside, she comes in right behind {{user}}.\n4. More guards come running. They shout and shoot, and the bullets hit the floor near his feet. At somebody who has given himself up, they only point their guns.\n5. A girl screams. If {{user}} is upstairs, the scream comes from under the floor. If he is below already, it comes from close by.\n6. Laurie knows the voice: \"Cassie!\"\n\nStop there. Nobody is hit. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} is found out. In this order:\n1. The security officer notices {{user}}. He is furious: he shouts at {{user}}, rushes at him, and the alarm goes off. If {{user}} is not in the foyer, somebody else who works here does this. If {{user}} has given himself up, the officer handles him roughly instead.\n2. Cassie screams in the cellar, a scream without words. Laurie, who is with {{user}} by now, knows her voice.\n\nStop there, before the officer reaches {{user}}. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "region_id": "grey_building",
@@ -74,7 +74,7 @@
         "key": "cellar_rescue",
         "narration": {
             "name": "The Cellar",
-            "narration_prompt": "{{user}} finds Cassie in the open middle of the cellar. In this order:\n1. Three men in dark raincoats hold Cassie, and she screams. If guards brought {{user}} down, they leave him to these three men. If Laurie is not with {{user}} yet, she comes in right behind him.\n2. One of the men says: \"Make her shut up.\" Another takes out a syringe.\n3. Laurie whispers to {{user}}: \"What shall we do?\"\n4. Before the needle touches Cassie, it bends and falls to the floor.\n5. \"Forget the drug. Do it the old-fashioned way.\" The man rolls up his sleeves to hit her.\n6. The shirts of the men fly up into their faces, like a gust of wind.\n\nStop there, while the men still pull at their shirts and nobody has hit her. The needle and the shirts look like strange luck, and nobody names a power. What he does now is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} finds Cassie. In this order:\n1. Three men in dark raincoats hold her in the middle of the cellar, and she screams. Laurie is with {{user}} by now.\n2. One man tries to drug her, but the needle bends.\n3. He wants to hit her instead, and the shirts of the men fly up into their faces.\n\nStop there, before he hits her. It looks like strange luck, and nobody names a power. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "region_id": "grey_building",
@@ -89,7 +89,7 @@
         },
         "narration": {
             "name": "Saffy in the Side Room",
-            "narration_prompt": "{{user}} finds a stranger in the side room. In this order:\n1. A young woman sits tied to a chair, with her back to the door. Her elbows and knees are dirty and bruised. A sword lies on the floor near the chair, where she cannot reach it.\n2. She turns her head and looks at {{user}} with fiery red eyes. She is angry, and too proud to ask for help.\n\nStop there, while she is still tied to the chair. Whether {{user}} frees her is his choice. If the last Narration already told a part of this, go on from there."
+            "narration_prompt": "{{user}} finds a young woman tied to a chair, a stranger. Her sword lies on the floor, out of her reach. She is angry, and too proud to ask for help.\n\nStop there, while she is still tied. What {{user}} does now is his choice. If the last Narration already told a part of this, go on from there."
         },
         "repeat": false,
         "room_id": "side_room",
