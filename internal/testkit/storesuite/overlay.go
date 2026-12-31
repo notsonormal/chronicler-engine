@@ -24,17 +24,17 @@ func overlayGroup() group {
 	return group{
 		Name: "overlay",
 		Scenarios: []scenario{
-			{Name: "shipped_isolation_and_sorting", Covers: "S9", Run: testShippedIsolation},
-			{Name: "world_copy_and_sections", Covers: "S9,S11", Run: testWorldSections},
-			{Name: "create_world_atomic_and_concurrent", Covers: "S9,S10", Run: testCreateWorldAtomicAndConcurrent},
-			{Name: "delete_world_and_tombstones", Covers: "S10,S12", Run: testDeleteWorldAndTombstones},
-			{Name: "character_and_persona_tombstones", Covers: "S10,S13,S14", Run: testCardTombstones},
-			{Name: "presets_readonly_validation_and_inuse", Covers: "S15", Run: testPresets},
-			{Name: "objective_check_preset_of_games_and_mode_defaults", Covers: "S15", Run: testObjectiveCheckPreset},
-			{Name: "presets_concurrent_delete_and_reference", Covers: "S15", Run: testPresetDeleteRace},
-			{Name: "missing_reads_record_kinds", Covers: "S9", Run: testMissingReadRecords},
-			{Name: "import_world_atomic_and_rollback", Covers: "S9,S10,S11", Run: testImportWorldAtomic},
-			{Name: "world_image_gc_and_protection", Covers: "S32", Run: testWorldImageGCAndProtection},
+			{Name: "shipped_isolation_and_sorting", Run: testShippedIsolation},
+			{Name: "world_copy_and_sections", Run: testWorldSections},
+			{Name: "create_world_atomic_and_concurrent", Run: testCreateWorldAtomicAndConcurrent},
+			{Name: "delete_world_and_tombstones", Run: testDeleteWorldAndTombstones},
+			{Name: "character_and_persona_tombstones", Run: testCardTombstones},
+			{Name: "presets_readonly_validation_and_inuse", Run: testPresets},
+			{Name: "objective_check_preset_of_games_and_mode_defaults", Run: testObjectiveCheckPreset},
+			{Name: "presets_concurrent_delete_and_reference", Run: testPresetDeleteRace},
+			{Name: "missing_reads_record_kinds", Run: testMissingReadRecords},
+			{Name: "import_world_atomic_and_rollback", Run: testImportWorldAtomic},
+			{Name: "world_image_gc_and_protection", Run: testWorldImageGCAndProtection},
 		},
 	}
 }

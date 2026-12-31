@@ -22,6 +22,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/bootstrap"
 )
 
+// [docs/specs/visitors.md] SCENARIO: 1
 func TestBrowserModeCreatesNoDatabaseAndIsolatesVisitors(t *testing.T) {
 	t.Parallel()
 	roParent := t.TempDir()

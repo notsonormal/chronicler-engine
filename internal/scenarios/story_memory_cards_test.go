@@ -246,6 +246,24 @@ func TestStoryMemoryHistoryCutRebuildsPostCutLoadedLoreAndReadsAllCharactersInWr
 			t.Fatalf("writer prompt missing %q:\n%s", want, writerPrompt)
 		}
 	}
+	g, err := a.Store.Game(context.Background(), a.Game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	persona, err := a.Store.Persona(context.Background(), g.PersonaKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, cast, _ := strings.Cut(writerPrompt, "The cast: ")
+	cast, _, ended := strings.Cut(cast, ". "+persona.Name+" is the player character.")
+	if !ended {
+		t.Fatalf("writer prompt has no end of the cast list:\n%s", writerPrompt)
+	}
+	for _, want := range []string{persona.Name, "Carla", "Mara", "Dorian"} {
+		if !strings.Contains(cast, want) {
+			t.Fatalf("writer cast %q missing %q", cast, want)
+		}
+	}
 
 	narratorPrompt := reqUserPrompt(ofKind(t, calls, "narration"))
 	memEnd := strings.Index(narratorPrompt, "</StoryMemory>")

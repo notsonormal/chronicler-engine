@@ -8,12 +8,6 @@ Endpoints:
 - `POST /game/characters/reset`
 - `POST /game/characters/card-change`
 
-All six routes are Game-bound and follow `X-Chronicler-Game` (or `?game=`).
-
-Per-Game Character and Persona editing (`GET /fragment/game/persona`, `GET /fragment/game/characters/:id`) opens from the Context tab's `Edit` buttons (`Characters & Persona` and `Not in prompt`) and lets the player edit the Persona and any World Character for one Game without changing the World. The editable fields are Description, Personality, Scenario, Example dialogue, Secrets, and Relationships. Name, Key, portraits, Triggers, and Inventory stay in the World's editor. Clicking a present Character's portrait in the Game sidebar opens the read-only preview (`GET /fragment/game/characters/:id/view`), which shows the larger image and non-spoiler overlaid fields without Secrets, Relationships, Scenario, or edit controls.
-
-The route words (`docs/specs/screen.md`) are "the card changes were not saved" on `POST /game/characters/save`, "the field was not reset to the World's text" on `POST /game/characters/reset`, and "the story card change was not updated" on `POST /game/characters/card-change`.
-
 ## Scenarios
 
 #### Scenario 1: Opening the read-only Character preview shows the larger image and non-spoiler overlaid fields without Secrets, Relationships, or edit controls
@@ -38,7 +32,7 @@ And a waiting story Card change whose source Message is still in kept history
 When the client GET /fragment/game/persona and GET /fragment/game/characters/:id for the absent Character
 Then both responses are 200
 And each form renders Description, Personality, Scenario, Example dialogue, Secrets, and Relationships
-And neither form renders Name, Key, or Inventory inputs
+And neither form renders Name, Key, portrait, or Inventory inputs
 And the field with the waiting story Card change shows its updated text, "Changed by the story", its prior text, an "Undo" button, and "Use the World's text"
 ```
 
@@ -112,9 +106,16 @@ Then GET /fragment/game/characters/:id shows a notice that the story Card change
 ```gherkin
 Given a Game whose Job is held inside its narrator call
 When the client sends POST /game/characters/save, POST /game/characters/reset, and POST /game/characters/card-change
-Then each response is 409 with first line "The Game is busy, so <the words of the route>." and second line "Still thinking..."
+Then each response is 409 with first line "The Game is busy, so <words of the route>." and second line "Still thinking..."
 And no Player change or undone mark is written
 ```
+
+Examples:
+| route | words of the route |
+| --- | --- |
+| POST /game/characters/save | the card changes were not saved |
+| POST /game/characters/reset | the field was not reset to the World's text |
+| POST /game/characters/card-change | the story card change was not updated |
 
 #### Scenario 10: Character-in-Game routes follow X-Chronicler-Game and reject gone Games and deleted Characters
 

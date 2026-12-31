@@ -1,6 +1,7 @@
 # Feature Spec: Retry (POST /swipe/new)
 
-Endpoint: `POST /swipe/new`, with the form field `message`: the id of the Message that the page rendered the control on
+Endpoints:
+- `POST /swipe/new`, with the form field `message`: the id of the Message that the page rendered the control on
 
 ## Scenarios
 
@@ -19,7 +20,11 @@ And the Game is no longer busy
 And the story log holds 2 Narration entries (its opening Narration and the Action's)
 And the Action's Narration entry keeps its message ID and has 2 swipes (one appended by the retry)
 And the active swipe's text is "Second."
+And the first swipe's text is still "First."
 And the generation status is Idle
+When the client sends POST /swipe/new again, and the narrator returns "Third."
+And the Game is no longer busy
+Then the Action's Narration entry has 3 swipes, and the first two have the texts "First." and "Second."
 ```
 
 #### Scenario 2: Main retry re-runs the quantifier and can move the player
@@ -95,8 +100,6 @@ When the client switches to its first swipe
 Then the story log shows the room "Room room2" on the Narration entry
 ```
 
-A switch to another Swipe gives back the state of that Swipe. Scenario 3 of `docs/specs/swipe_switch.md` covers it.
-
 #### Scenario 8: A main retry whose redo stays put starts from the state before the move, with no added Room
 
 ```gherkin
@@ -132,6 +135,7 @@ When the client sends POST /swipe/new
 And the Game is no longer busy
 Then the story log holds 3 Narration entries (its opening Narration, the main narration and the event narration)
 And the event narration message has its new swipe as the active swipe
+And the first swipe's text is unchanged
 And the generation status is Idle
 ```
 
@@ -254,12 +258,13 @@ And the generation status is Idle
 #### Scenario 18: Retry LLM failure sets Failed
 
 ```gherkin
-Given a game state where the last message is a non-event Narration
+Given a game state where the last message is a non-event Narration that records an encounter and a fired Trigger
 And a narrator backend that fails for the narration request
 When the client sends POST /swipe/new
 And the Game is no longer busy
 Then the generation status is Failed
 And the original narration's swipes are unchanged (no new swipe appended)
+And the player stands in the same Room, with the same encounters and fired triggers, as before the click
 ```
 
 #### Scenario 19: Retry empty narration sets Failed
@@ -336,14 +341,13 @@ When the client sends POST /swipe/new
 And the Game is no longer busy
 Then the story log contains exactly one Input entry (the original message ID unchanged)
 And that Input entry has 2 swipes (one appended by retry)
+And the first swipe's text is unchanged
 And the active swipe's text is "I look around cautiously."
 And the generation status is Idle
 And the player is in "room2" (a re-impersonate runs the analysis)
 ```
 
 #### Scenario 25: A typed Input has no Retry
-
-Only a Message that the model wrote has a Retry: a Narration, an event Narration or an Impersonate Input. The player edits a typed Input instead.
 
 ```gherkin
 Given a game state whose last message is a typed Input
@@ -357,8 +361,6 @@ And the generation status is Idle
 ```
 
 #### Scenario 26: An older typed Input with two Swipes keeps its Swipe controls and has no Retry
-
-A Retry of a typed Input added a Swipe before typed Inputs lost their Retry, so an older story can hold such an Input.
 
 ```gherkin
 Given a game state whose last message is a typed Input with two Swipes, the second one active
@@ -422,8 +424,6 @@ And the active swipe is an impersonation with no impersonate direction
 And the generation status is Idle
 ```
 
----
-
 #### Scenario 31: A Retry of the opening Narration runs the Quantifier and the game rules, then the Options Step when the toggle is on
 
 ```gherkin
@@ -456,30 +456,3 @@ Then the Retry narrator prompt holds the Scenario's <StartPremise> block
 When the client sends POST /action with command="look"
 Then the narrator prompt still holds the Scenario's <StartPremise> block
 ```
-
-## Properties
-
-These properties hold across every `POST /swipe/new` and are observable
-through HTTP. Drift indicates a regression even if all scenarios pass.
-
-- **I.1** A Job always ends: the generation status then reads Idle or an
-  error, never a step.
-- **I.2** Retry (`POST /swipe/new`) never adds a new message to
-  the story log. It appends a swipe to an existing message. Re-impersonate
-  appends the new swipe to the existing Impersonate Input. A typed Input has
-  no Retry.
-- **I.4** Retry never modifies the text of any prior swipe. Main
-  retry uses the input's current active swipe text. The user may
-  have edited this text before clicking retry, but the retry itself does not
-  change it. Re-impersonate generates a new swipe without altering prior
-  swipes.
-- **I.5** Each retry appends exactly one swipe. Repeated retries on the
-  same message increment the swipe count by one each time.
-- **I.6** A retry moves the player nowhere except through the movement its
-  own generation reports.
-- **I.7** A request whose start state is missing is a data-integrity
-  violation: 500 and the failure line "The data for this request is
-  missing: …", not a user error (400).
-- **I.9** A failed retry that appended no Swipe leaves the room, the
-  encounters and the fired triggers as the click found them. A failed retry
-  that appended a Swipe keeps the state that its analysis saved.

@@ -9,6 +9,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
+// [docs/specs/screen.md] SCENARIO: 37
+//
 // The screen takes its stamp before it reads, so a change that lands while it renders is
 // newer than the stamp and the browser asks again. A stamp taken after the render would hide
 // that change.

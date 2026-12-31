@@ -862,7 +862,7 @@ test("each request carries the Game that the page shows", async ({ page, launch 
 });
 
 // [docs/specs/browser_dashboard.md] SCENARIO: 30
-test("the page names a Game only when the screen shows it", async ({ page, launch }) => {
+test("the page takes a new Game only when the screen shows it", async ({ page, launch }) => {
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);

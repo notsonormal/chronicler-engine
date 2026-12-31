@@ -1,7 +1,5 @@
 # Feature Spec: Browser Storage
 
-In browser storage mode, the dashboard script keeps the visitor's data in IndexedDB, restores it automatically after server restarts, and lets the visitor wipe it with Forget everything.
-
 ## Scenarios
 
 #### Scenario 1: Server restart recovery preserves story and next-Action prompt parity
@@ -9,7 +7,7 @@ In browser storage mode, the dashboard script keeps the visitor's data in Indexe
 ```gherkin
 Given a visitor playing a Game in browser storage mode
 When the server restarts fresh and the visitor reloads the page
-Then the browser restores the Game automatically from IndexedDB
+Then the browser restores the Game automatically from the data it keeps
 And the next Action builds the exact same prompt as without a restart
 ```
 
@@ -32,7 +30,7 @@ Then the restored Connection and API key remain available for model calls withou
 #### Scenario 4: Incremental sync fetches only changed Games and fetches each image once
 
 ```gherkin
-Given a visitor with two Games and an uploaded portrait synced to IndexedDB
+Given a visitor with two Games and an uploaded portrait saved in the browser
 When the visitor plays an Action in one Game
 Then the next browser sync fetches state and only the changed Game without re-fetching unchanged Games or existing images
 ```
@@ -45,18 +43,18 @@ When stale Tab B attempts to restore an older generation
 Then the server refuses with 409 Conflict and Tab B shows a notice instead of overwriting Tab A's progress
 ```
 
-#### Scenario 6: Blocked IndexedDB shows a clear notice pointing to Game file backup
+#### Scenario 6: Blocked browser storage shows a clear notice pointing to Game file backup
 
 ```gherkin
-Given a browser session where IndexedDB is unavailable or refuses writes
+Given a browser session where the browser's database is unavailable or refuses writes
 When the visitor opens the page or plays an Action in browser storage mode
 Then Settings and the status notice warn that browser storage is unavailable and point to Games → Export for a Game file backup
 ```
 
-#### Scenario 7: Tampered IndexedDB data shows an error notice
+#### Scenario 7: Tampered stored data shows an error notice
 
 ```gherkin
-Given tampered or corrupted stored browser data in IndexedDB
+Given tampered or corrupted stored data in the browser
 When the page attempts to restore it on a fresh server
 Then the server refuses the restore and the dashboard shows a clear error notice
 ```
@@ -69,10 +67,12 @@ When the page detects the new server and restores the saved state
 Then the dashboard shows a notice explaining that the interrupted generation did not finish
 ```
 
-#### Scenario 9: Forget everything wipes IndexedDB, sessionStorage, and server session
+#### Scenario 9: Forget everything wipes the browser's data and the server session
 
 ```gherkin
 Given a visitor in browser storage mode with saved Games and Connections
 When the visitor opens Settings → Browser Storage, clicks Forget everything, and confirms
-Then POST /browser-storage/forget runs, IndexedDB and sessionStorage are cleared, and reloading starts a fresh visitor session
+Then the server forgets the visitor
+And the browser keeps no stored data of the visitor, in its database or for the tab
+And reloading starts a fresh visitor session
 ```

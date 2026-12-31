@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -99,8 +100,8 @@ func TestRetriggerAppendsEventNarrationWithoutRollback(t *testing.T) {
 	if len(after) != len(before)+1 {
 		t.Fatalf("story length = %d, want %d", len(after), len(before)+1)
 	}
-	if after[len(before)-1].ID != last.ID || after[len(before)-1].Text != last.Text {
-		t.Fatalf("original last Message mutated: before=%+v after=%+v", last, after[len(before)-1])
+	if !reflect.DeepEqual(after[:len(before)], before) {
+		t.Fatalf("an earlier Message changed:\nbefore %+v\nafter  %+v", before, after[:len(before)])
 	}
 	ev := after[len(after)-1]
 	if ev.Kind != story.MessageEventNarration || ev.EventHeader != "Omen" {
@@ -303,6 +304,16 @@ func TestRetriggerEventNarrationFailureSetsFailedAndKeepsControl(t *testing.T) {
 	if !strings.Contains(a.Screen("story-log"), "retrigger-btn") {
 		t.Fatalf("expected .retrigger-btn to remain available after failure")
 	}
+
+	a.Model.Queue("narration", mock.Reply{Text: "The warning sounds."})
+	if rec := a.Post("/retrigger", msgForm(last.ID)); rec.Code != 200 {
+		t.Fatalf("second POST /retrigger = %d %s", rec.Code, rec.Body)
+	}
+	a.Done()
+	if recovered := a.Rows(); len(recovered) != beforeCount+1 || recovered[len(recovered)-1].Kind != story.MessageEventNarration {
+		t.Fatalf("recovery Retrigger: %+v", recovered)
+	}
+	requireIdle(t, a)
 }
 
 // [docs/specs/actions.md] SCENARIO: 11

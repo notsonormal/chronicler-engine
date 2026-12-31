@@ -1,25 +1,8 @@
 # Feature Spec: Story History
 
-Reads:
+Endpoints:
 - `GET /screen?parts=story-history`
 - `GET /screen?parts=story-history&history_page=<n>`
-- `views.Reader.StoryHistory`
-
-Story history is a read-only view of a Game's entire story from its opening Narration to the last Message, organized into 50-Message pages anchored from Message `#1`.
-
-## Overview
-
-Story history builds from an outline of Message metadata, windowed 50-Message reads, and stored Story memory and History-cut records without loading the full story's Swipe texts. A single quiet divider marks the first Message that still sits in the narrator's current **History space**, computed using the narrator's own cut rule (including the next-step Stand-in after a Narration). When the entire story fits in History space, or when the narrator's preset, Connection, or Room is missing, no divider is shown.
-
-Story memory writes attach inline at their `OwningMessageID` with Memory entries added, Card changes written, and, when a stored History-cut record (`history_cuts`) exists, the range of Messages that left History space and the keyed Lore entries and Characters that dropped out on that cut. Story history does not display per-Message Lorebook strips or Character portrait URLs; Characters present use deterministic coloured tags.
-
-## Failure modes
-
-- **Deleted World Room:** the Swipe holds only the stored Room key, so Story history shows that key. An added Room keeps its stored name. No Messages are dropped.
-- **Deleted Character:** the Swipe holds only the Character id, so Story history shows that id with its coloured tag. No Messages are dropped.
-- **Failed Quantifier:** Story history displays the stored `SwipeState` as saved, without guessing.
-- **Pre-record Game without `history_cuts` rows:** Story history shows the Memory entries and Card changes at `OwningMessageID` and omits drop-off details without guessing.
-- **New Message appended while reading an older page:** because pages are 1-indexed from `#1`, appending a Message never shifts an earlier page.
 
 ## Scenarios
 
@@ -28,7 +11,7 @@ Story memory writes attach inline at their `OwningMessageID` with Memory entries
 ```gherkin
 Given a Game with an opening Narration, an Input, an Event Narration, and a Narration
 When the reader loads Story history for page 1
-Then the response returns page 1 of 1 with FirstIndex 1 and LastIndex 4
+Then the response returns page 1 of 1 with the Messages #1 to #4
 And the timeline holds the Room bands and the Event Narration marker in story order
 And entry 1 carries the initial Room and Characters-present state header
 And each entry carries its kind label (such as Player Input) and active Swipe text with no portrait URLs
@@ -73,12 +56,12 @@ And the card's History-cut drop-off details are omitted
 ```gherkin
 Given a Game whose story fits inside the narrator's History space
 When the reader loads Story history
-Then HistoryStartMessageID is nil and no entry is marked as starting History space
+Then no entry carries the History-space divider
 When more Messages are added so the narrator's cut drops older Messages
-Then HistoryStartMessageID matches the first kept Message computed by the narrator's cut rule
-And exactly that entry is marked as starting History space
-When the Game's narrator preset or Connection is missing
-Then Story history still succeeds with HistoryStartMessageID nil
+Then the History-space divider stands on the first Message that the narrator's cut rule keeps
+And no other entry carries it
+When the Game's narrator preset, Connection, or Room is missing
+Then Story history still loads, and no entry carries the History-space divider
 ```
 
 #### Scenario 6: Deleted World Rooms, deleted Characters, and failed Quantifier states never drop Messages
@@ -96,7 +79,7 @@ And the failed Quantifier Message displays its stored state without error
 
 ```gherkin
 Given a Game with Event Narrations, Story memory writes, and Messages with multiple Swipes spanning more than one page
-When the reader loads every page from 1 to TotalPages
+When the reader loads every page from 1 to the last page
 Then every Message of the Game appears on exactly one page in ascending story order
 And each multi-Swipe entry shows only its active Swipe text and active Swipe state
 ```
@@ -111,12 +94,12 @@ When the client requests GET /screen?parts=story-history&history_page=1 with X-C
 Then the response renders G2's Messages with no History-space divider
 ```
 
-#### Scenario 9: Loading Story history on a long story never calls Store.Story and computes the exact History-space divider
+#### Scenario 9: Loading Story history on a long story never reads the whole story and places the exact History-space divider
 
 ```gherkin
 Given a Game with more than 100 Messages exceeding History space
-When Store.Story is configured to fail if called
+When a storage read of the whole story fails
 And the client requests GET /screen?parts=story-history&history_page=1
-Then the response status is 200 without calling Store.Story
-And HistoryStartMessageID matches the narrator's NextNarratorPrompt / ReserveCut cut on the full story (including the next-step Stand-in after a Narration)
+Then the response status is 200, so no read of the whole story ran
+And the History-space divider stands on the first Message that the next narrator prompt keeps when it is built from the whole story, with the Stand-in for the next step after a Narration
 ```

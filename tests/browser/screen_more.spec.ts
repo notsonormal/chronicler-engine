@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { Engine } from "./support/engine";
-import { expect, gameOf, openDashboard, sendAction, test, waitForScreen } from "./support/fixtures";
+import { expect, createGame, gameOf, openDashboard, sendAction, test, waitForScreen } from "./support/fixtures";
 import {
   askNow,
   bumpRevision,
@@ -161,7 +161,7 @@ test("after a load each control sends only the request that it names now", async
 });
 
 // [docs/specs/browser_screen.md] SCENARIO: 27
-test("a direct morph applies the keep rules", async ({ page, launch }) => {
+test("writing new markup keeps a kept view state and the entry in edit", async ({ page, launch }) => {
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
@@ -195,7 +195,7 @@ test("a direct morph applies the keep rules", async ({ page, launch }) => {
 });
 
 // [docs/specs/browser_screen.md] SCENARIO: 28
-test("a direct morph skips a control in flight", async ({ page, launch }) => {
+test("writing new markup skips a button whose request is in flight", async ({ page, launch }) => {
   const engine = await launch();
   await slowTheTimer(page);
   await openDashboard(page, engine);
@@ -576,6 +576,17 @@ test("a screen failure that lasts keeps its open Details and its node", async ({
   await slowTheTimer(page);
   await openDashboard(page, engine);
 
+  // The Map redraws when the notice changes its box height, so leave its drawing out.
+  const contentOfEveryPart = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll("[data-part]"), (part) => {
+        const content = part.cloneNode(true) as Element;
+        content.querySelectorAll(".room-map-view").forEach((drawing) => drawing.remove());
+        return [part.getAttribute("data-part"), content.innerHTML];
+      }),
+    );
+  const before = await contentOfEveryPart();
+
   const failScreen = (route: import("@playwright/test").Route) =>
     route.fulfill({ status: 500, body: "screen keeps failing" });
   await page.route("**/screen?*", failScreen);
@@ -600,6 +611,7 @@ test("a screen failure that lasts keeps its open Details and its node", async ({
     return `${disc?.getAttribute("data-shown-before") ?? "gone"}/${pop && !pop.hidden ? "open" : "closed"}`;
   });
   expect(kept).toBe("yes/open");
+  expect(await contentOfEveryPart()).toEqual(before);
 
   await page.unroute("**/screen?*", failScreen);
   await askNow(page);
@@ -617,19 +629,17 @@ test("an ask that gets no answer shows the Unreachable banner, and the next answ
   await page.goto(engine.url);
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.revision ?? "")).not.toBe("");
   await stopClock(page);
-  await page.evaluate(() => {
-    document.documentElement.dataset.askTimeoutMs = "300";
-  });
 
   const held = holdRoutes(page, "**/changes*");
   await held.start();
   const askPromise = askNow(page);
   await held.waitForHeld();
 
-  await page.clock.runFor(350);
-  await askPromise;
-
   const banner = page.locator("#failure-banner");
+  await page.clock.runFor(9_000);
+  await expect(banner).toBeHidden();
+  await page.clock.runFor(1_100);
+  await askPromise;
   await expect(banner).toBeVisible();
   await expect(banner).toHaveAttribute("role", "alert");
   await expect(page.locator("#failure-banner-unreachable")).toContainText("The engine is unreachable");
@@ -837,4 +847,58 @@ test("a dialog Save that fails after Escape releases its hold and reports in the
   await expect(page.locator("#notice .error-disclosure-text")).toHaveText("The Game settings were not saved.");
   await expect.poll(() => page.evaluate("requestsInFlight.size")).toBe(0);
   await expect.poll(() => loads.length).toBeGreaterThanOrEqual(1);
+});
+
+// [docs/specs/browser_screen.md] SCENARIO: 52
+test("an old answer does not bring back the Game that this tab left", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  const secondGame = await createGame(page, engine, "Second Game");
+  await page.locator('[data-tab="games"]').click();
+  // Reload so that no first story entry can tell the two Games apart.
+  await page.reload();
+  await waitForScreen(page);
+  const switchButton = page.locator(`.games-list button[hx-post="/games/${secondGame}/switch"]`);
+  await expect(switchButton).toBeVisible();
+
+  const held = holdScreenLoads(page, { times: 1 });
+  await held.start();
+  await bumpRevision(page, engine);
+  const oldAsk = askNow(page);
+  await held.waitForHeld();
+
+  await switchButton.click();
+  await expect(page.locator("#game-tab")).toHaveClass(/active/);
+  await page.locator('[data-tab="games"]').click();
+  await held.release();
+  await oldAsk;
+
+  await expect(page.locator("html")).not.toHaveAttribute("data-screen-busy");
+  await expect(page.locator(".game-item.active")).toHaveAttribute("id", `game-row-${secondGame}`);
+});
+
+// [docs/specs/browser_screen.md] SCENARIO: 53
+test("an old answer does not undo a choice in the Game filter", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await sendAction(page, "look around");
+  await pollUntilReady(page);
+  const secondGame = await createGame(page, engine, "Second Game");
+  await page.locator('[data-tab="llm-messages"]').click();
+  await expect(page.locator(".llm-message-card").first()).toBeVisible();
+
+  const held = holdScreenLoads(page, { times: 1 });
+  await held.start();
+  await bumpRevision(page, engine);
+  const oldAsk = askNow(page);
+  await held.waitForHeld();
+
+  await page.locator("#llm-messages-game-filter").selectOption(secondGame);
+  await held.release();
+  await oldAsk;
+
+  await expect(page.locator("html")).not.toHaveAttribute("data-screen-busy");
+  await expect(page.locator(".llm-message-card")).toHaveCount(0);
 });

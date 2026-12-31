@@ -21,13 +21,13 @@ func storyGroup() group {
 	return group{
 		Name: "story",
 		Scenarios: []scenario{
-			{Name: "save_text_swipe_event_and_dock", Covers: "S26,S27", Run: testSaveTextSwipeEvent},
-			{Name: "edit_reading_room_switch_delete_and_settings", Covers: "S27", Run: testStoryEditsAndDelete},
-			{Name: "rewrite_chats_and_use_draft", Covers: "S28", Run: testRewriteAndUseDraft},
-			{Name: "rewrite_chat_per_swipe_and_remove", Covers: "S28", Run: testRewriteChatPerSwipeAndRemove},
-			{Name: "only_the_start_of_a_game_is_authored", Covers: "S26", Run: testAuthoredSwipes},
-			{Name: "start_premise_edit_switch_and_draft", Covers: "S26,S27,S28", Run: testStartPremiseStorage},
-			{Name: "story_window_outline_and_active_swipe_states_parity", Covers: "S26,S27", Run: testStoryWindowAndActiveSwipeStates},
+			{Name: "save_text_swipe_event_and_dock", Run: testSaveTextSwipeEvent},
+			{Name: "edit_reading_room_switch_delete_and_settings", Run: testStoryEditsAndDelete},
+			{Name: "rewrite_chats_and_use_draft", Run: testRewriteAndUseDraft},
+			{Name: "rewrite_chat_per_swipe_and_remove", Run: testRewriteChatPerSwipeAndRemove},
+			{Name: "only_the_start_of_a_game_is_authored", Run: testAuthoredSwipes},
+			{Name: "start_premise_edit_switch_and_draft", Run: testStartPremiseStorage},
+			{Name: "story_window_outline_and_active_swipe_states_parity", Run: testStoryWindowAndActiveSwipeStates},
 		},
 	}
 }

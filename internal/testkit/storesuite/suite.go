@@ -21,11 +21,7 @@ func Run(t *testing.T, design memstore.Design) {
 					if only != "" && !strings.Contains(g.Name+"/"+sc.Name, only) {
 						continue
 					}
-					label := sc.Name
-					if sc.Covers != "" {
-						label += "_" + strings.ReplaceAll(sc.Covers, ",", "_")
-					}
-					t.Run(label, func(t *testing.T) {
+					t.Run(sc.Name, func(t *testing.T) {
 						t.Parallel()
 						defer func() {
 							if r := recover(); r != nil {
