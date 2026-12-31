@@ -186,9 +186,9 @@ Matches(e) ==
         s == Stamp(f.job)
     IN
     CASE e.step = "Start"           -> TStart(f)
-      [] e.step = "Typing"          -> Known(f.game) /\ G[Slot(f.game)].exists /\ G' = [G EXCEPT ![Slot(f.game)].box = "new"] /\ UNCHANGED <<jb, late, health, active, page, next>> /\ Same
+      [] e.step = "Typing"          -> Known(f.game) /\ TypingOn(Slot(f.game)) /\ Same
       [] e.step = "PageLoad"        -> TPageLoad
-      [] e.step = "StaleRefused"    -> (StaleRefused \/ (/\ (IF Known(f.game) THEN ~G[Slot(f.game)].exists ELSE TRUE) /\ UNCHANGED <<G, jb, late, health, active, page, next>>)) /\ Same
+      [] e.step = "StaleRefused"    -> StaleRefusedOn(IF Known(f.game) THEN Slot(f.game) ELSE "stale") /\ Same
       [] e.step = "Refused"         -> TRefused(f)
       [] e.step = "SendAccept"      -> TSend(f)
       [] e.step = "Accept500"       -> Known(f.game) /\ Accept500(Slot(f.game)) /\ Same
