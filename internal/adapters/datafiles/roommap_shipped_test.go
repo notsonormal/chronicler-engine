@@ -41,20 +41,7 @@ func TestRoomMapDrawsEveryRegionOfTheShippedWorldsWithAllRoomsVisible(t *testing
 
 func TestRoomMapPutsEachRoomOfTheGreyBuildingInItsCell(t *testing.T) {
 	t.Parallel()
-	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var w world.World
-	for _, original := range shipped.Worlds {
-		if original.Key == "the_pk_girl" {
-			w = original.Clone()
-			break
-		}
-	}
-	if w.Key != "the_pk_girl" {
-		t.Fatal("the_pk_girl not loaded")
-	}
+	w := loadPKGirl(t)
 	for ri := range w.Map.Regions {
 		w.Map.Regions[ri].Hidden = false
 		for mi := range w.Map.Regions[ri].Rooms {
@@ -91,11 +78,7 @@ func TestRoomMapPutsEachRoomOfTheGreyBuildingInItsCell(t *testing.T) {
 
 func TestRoomMapArrowsOfTheSecondMorningOpenOneAfterTheOther(t *testing.T) {
 	t.Parallel()
-	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	w := shipped.Worlds[slices.IndexFunc(shipped.Worlds, func(w world.World) bool { return w.Key == "the_pk_girl" })]
+	w := loadPKGirl(t)
 	scenario := w.Scenarios[slices.IndexFunc(w.Scenarios, func(s world.Scenario) bool { return s.ID == "the_second_morning" })]
 
 	progress := story.StartingObjectives(w.Objectives, scenario.Objectives)

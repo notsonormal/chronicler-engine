@@ -127,8 +127,6 @@ func TestOpeningAnOlderDatabaseReplacesAnObjectiveOnlyWhenTheWorldSwappedIt(t *t
 	})
 }
 
-// A Game of an older database gets back nothing that it was past, also when it stood at a key that
-// the World retired.
 func TestOpeningAnOlderDatabaseKeepsFinishedObjectivesOfTheShippedWorldDone(t *testing.T) {
 	t.Parallel()
 	shipped, err := datafiles.LoadShipped(os.DirFS("../../../../data"))

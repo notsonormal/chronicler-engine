@@ -37,7 +37,7 @@
     },
     {
         "key": "dumpster_below_window",
-        "nudge": "If {{user}} is still outside the grey building, Laurie points out what she has seen in the alley on its east side: a large dumpster right beneath a low window, easy enough to climb up and reach it.",
+        "nudge": "If {{user}} is still outside the grey building, Laurie points out what she has seen in the alley on its east side: a large dumpster right beneath a low window, easy enough to climb up and reach it. If {{user}} is already climbing or on his way to the window, leave this out.",
         "repeat": false,
         "objective": "the_small_window",
         "after": 4,
@@ -63,7 +63,7 @@
     },
     {
         "key": "cassie_is_below",
-        "nudge": "If {{user}} is still upstairs in the grey building, Laurie hears Cassie somewhere below. She pulls toward the last of the offices off the long hall, where a hatch leads down. If they are already in the cellar or on the way down, leave this out.",
+        "nudge": "If {{user}} is still upstairs in the grey building, Laurie hears Cassie somewhere below. Laurie pulls toward the sound and follows it to the last office off the long hall, where a hatch leads down. If they are already in the cellar or on the way down, leave this out.",
         "repeat": false,
         "region_id": "grey_building",
         "objective": "the_run",
@@ -163,11 +163,12 @@
     },
     {
         "key": "laurie_phones_ethan",
-        "nudge": "Nobody has gone to see Ethan, so Laurie asked him on the phone earlier today to look into the men who took Cassie. She now says so: he has been at it ever since, and it could take him all day and half the night.",
+        "nudge": "Nobody has gone to see Ethan, so Laurie asked him on the phone earlier today to look into the men who took Cassie. She now says so: he has been at it ever since, and it could take him all day and half the night. If Laurie has already said this, she does not tell of the call again, and only says that Ethan is still searching.",
         "repeat": false,
         "region_id": "monikas_house",
         "objective": "ethan_and_rosa",
-        "after": 9
+        "after": 9,
+        "every": 4
     },
     {
         "key": "cassie_remembers_a_silo",
@@ -195,14 +196,9 @@
     },
     {
         "key": "saffy_and_the_drunks",
-        "character_id": "saffy",
-        "requirement": {
-            "operator": "Gte",
-            "threshold": 1
-        },
         "narration": {
             "name": "Saffy and the Drunks",
-            "narration_prompt": "At the quiet edge of the park, under the oaks where the cobblestones of the plaza end, two drunks are pestering a woman who wants nothing to do with them. It is Saffy Lee, with her sword at her side. She does not shout; she draws the sword and cuts one of them across the cheek, and the drunks stagger away, cursing. If {{user}} steps in first, or goes for the men himself, the scene is the same in spirit: Saffy handles the matter with a cold efficiency, and what she takes from it is whether {{user}} stood by her or not. She does not stay to be thanked. Play it a little differently if it happens another way."
+            "narration_prompt": "At the quiet edge of the park, under the oaks where the cobblestones of the plaza end, two drunks are pestering a woman who wants nothing to do with them. It is Saffy Lee, with her sword at her side. If {{user}} has never met her, he sees only a young woman with fiery red eyes and a sword, and does not learn her name unless she gives it. She does not shout; she draws the sword and cuts one of them across the cheek, and the drunks stagger away, cursing. If {{user}} steps in first, or goes for the men himself, the scene is the same in spirit: Saffy handles the matter with a cold efficiency, and what she takes from it is whether {{user}} stood by her or not. She does not stay to be thanked. Play it a little differently if it happens another way."
         },
         "repeat": false,
         "room_id": "east_plaza",
@@ -318,7 +314,7 @@
     },
     {
         "key": "ask_the_umbrella_seller",
-        "nudge": "Whoever is with {{user}} remembers the old umbrella seller who walks the plaza district. He hears everything, and he sells answers. If {{user}} is already with the umbrella seller or on the way to him, leave this out.",
+        "nudge": "Somebody who is with {{user}} remembers the old umbrella seller who walks the plaza district. He hears everything, and he sells answers. If {{user}} is alone, or is already with the umbrella seller or on the way to him, leave this out.",
         "repeat": false,
         "objective": "where_is_the_base",
         "after": 0,
