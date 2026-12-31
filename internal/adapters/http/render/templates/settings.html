@@ -11,7 +11,6 @@
 </div>
 <div class="settings-subtab-panel" id="settings-connections" role="tabpanel" aria-labelledby="subtab-connections" data-keep="hidden">
 {{range .MissingAPIKeyWarnings}}<p class="settings-key-warning">{{.Message}}</p>{{end}}
-{{if not .Connections}}<p class="settings-no-connection" id="settings-no-connection">No Connection yet. Add one to start playing.</p>{{end}}
 {{if .Connections}}
 <h3 class="section-heading">Roles</h3>
 <div class="role-rows">
@@ -28,6 +27,7 @@
 </div>
 {{end}}
 <h3 class="section-heading">Connections</h3>
+{{if .Connections}}
 <div class="connection-list">
 {{range .Connections}}
 <div class="connection-row" id="connection-{{.ID}}"{{if .Locked}} data-locked="true"{{end}}>
@@ -44,6 +44,9 @@
 </div>
 {{end}}
 </div>
+{{else}}
+<p class="form-field-hint" id="settings-no-connection">No Connection yet. Add one to start playing.</p>
+{{end}}
 <div class="connection-add">
 <button type="button" id="connection-add-open" hx-get="/fragment/connections/new" hx-target="#edit-dialog-body" hx-swap="innerHTML" class="btn-primary">Add Connection</button>
 </div>

@@ -111,17 +111,9 @@ When the dashboard opens Settings
 Then the Connections panel shows "No Connection yet. Add one to start playing."
 And the Roles section and its selects for Narrator, Quantifier, and Objective check are absent
 And the Add Connection control is visible
-When the client adds a Connection
-And the dashboard opens Settings again
-Then the Narrator and Quantifier role selects show the new Connection selected
+When the client adds a Connection with the Add Connection dialog and the Custom endpoint provider
+Then the Narrator and Quantifier role rows appear without a page load
+And the Narrator and Quantifier role selects show the new Connection selected
 When the client sends Action "look"
 Then the status shows Ready and the turn does not fail
-```
-
-#### Scenario 9: A refused turn with no Connection says no Connection exists and names Settings
-
-```gherkin
-Given a fresh engine whose Settings hold no Connection
-When the dashboard opens and the client sends Action "look"
-Then the status shows the failure line "No Connection exists. Add one in Settings."
 ```
