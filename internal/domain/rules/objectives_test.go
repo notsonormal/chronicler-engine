@@ -42,7 +42,7 @@ func startAt(w world.World, named ...ident.ObjectiveKey) story.SwipeState {
 
 func applyAt(t *testing.T, kind rules.Kind, state story.SwipeState, event ident.TriggerKey, w world.World, at ident.MessageID) rules.Outcome {
 	t.Helper()
-	out, err := rules.Apply(kind, state, rules.Keeping(state), nil, event, w, leonPersona, "", "", at, 0)
+	out, err := rules.Apply(kind, state, rules.Keeping(state), nil, event, w, leonPersona, "", "", "", "", at, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,7 +372,7 @@ func TestUnboundOneShotDoneByTriggerStaysArmedWhileWaitingAndEndsObjectiveOnceCu
 			t.Fatalf("unbound done_by t_b fired early while waiting: %v", waiting.State.FiredTriggers)
 		}
 
-		promoteOut, err := rules.Apply(rules.KindNarration, waiting.State, rules.QuantifierResult{Destination: "gate"}, nil, "", w, leonPersona, "", "", 2, 0)
+		promoteOut, err := rules.Apply(rules.KindNarration, waiting.State, rules.QuantifierResult{Destination: "gate"}, nil, "", w, leonPersona, "", "", "", "", 2, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -380,7 +380,7 @@ func TestUnboundOneShotDoneByTriggerStaysArmedWhileWaitingAndEndsObjectiveOnceCu
 			t.Fatalf("b should now be current: %+v", promoteOut.State.Objectives)
 		}
 
-		finishOut, err := rules.Apply(rules.KindNarration, promoteOut.State, rules.QuantifierResult{Destination: "hall"}, nil, "", w, leonPersona, "", "", 3, 0)
+		finishOut, err := rules.Apply(rules.KindNarration, promoteOut.State, rules.QuantifierResult{Destination: "hall"}, nil, "", w, leonPersona, "", "", "", "", 3, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -407,7 +407,7 @@ func TestUnboundOneShotDoneByTriggerStaysArmedWhileWaitingAndEndsObjectiveOnceCu
 			t.Fatalf("unbound done_by event t_b fired while waiting: fired=%+v, firedTriggers=%v", waiting.Fired, waiting.State.FiredTriggers)
 		}
 
-		promoteOut, err := rules.Apply(rules.KindNarration, waiting.State, rules.QuantifierResult{Destination: "gate"}, nil, "", w, leonPersona, "", "", 2, 0)
+		promoteOut, err := rules.Apply(rules.KindNarration, waiting.State, rules.QuantifierResult{Destination: "gate"}, nil, "", w, leonPersona, "", "", "", "", 2, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -415,7 +415,7 @@ func TestUnboundOneShotDoneByTriggerStaysArmedWhileWaitingAndEndsObjectiveOnceCu
 			t.Fatalf("b = %v, want current", promoteOut.State.Objectives["b"])
 		}
 
-		fireOut, err := rules.Apply(rules.KindNarration, promoteOut.State, rules.QuantifierResult{Destination: "hall"}, nil, "", w, leonPersona, "", "", 3, 0)
+		fireOut, err := rules.Apply(rules.KindNarration, promoteOut.State, rules.QuantifierResult{Destination: "hall"}, nil, "", w, leonPersona, "", "", "", "", 3, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -441,7 +441,7 @@ func TestUnboundOneShotDoneByTriggerStaysArmedWhileWaitingAndEndsObjectiveOnceCu
 		w.Map.Regions[0].Rooms = append(w.Map.Regions[0].Rooms, world.Room{ID: "gate", Name: "Gate"})
 		state := startAt(w, "a")
 
-		promoteOut, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Destination: "gate"}, nil, "", w, leonPersona, "", "", 1, 0)
+		promoteOut, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{Destination: "gate"}, nil, "", w, leonPersona, "", "", "", "", 1, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -449,7 +449,7 @@ func TestUnboundOneShotDoneByTriggerStaysArmedWhileWaitingAndEndsObjectiveOnceCu
 			t.Fatalf("b = %v, want current", promoteOut.State.Objectives["b"])
 		}
 
-		firstInHall, err := rules.Apply(rules.KindNarration, promoteOut.State, rules.QuantifierResult{Destination: "hall"}, nil, "", w, leonPersona, "", "", 2, 0)
+		firstInHall, err := rules.Apply(rules.KindNarration, promoteOut.State, rules.QuantifierResult{Destination: "hall"}, nil, "", w, leonPersona, "", "", "", "", 2, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

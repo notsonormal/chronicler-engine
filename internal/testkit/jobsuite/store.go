@@ -406,6 +406,13 @@ func (s *Store) CheckActiveRoom(ctx context.Context, id jobspec.GameID, _ *world
 	return s.Read(ctx, id, jobspec.RecordStartState)
 }
 
+func (s *Store) ReadyEvent(ctx context.Context, id jobspec.GameID, _ jobspec.MessageID, trigger ident.TriggerKey) (*jobspec.Fired, error) {
+	if err := s.Read(ctx, id, jobspec.RecordGame); err != nil {
+		return nil, err
+	}
+	return &jobspec.Fired{TriggerKey: trigger, Name: string(trigger), Text: string(trigger), Manual: true}, nil
+}
+
 func (s *Store) FireNext(f *jobspec.Fired) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -540,7 +547,7 @@ func (t *tx) SaveText(ctx context.Context, id jobspec.GameID, _ jobspec.WriteMet
 	return ids, nil
 }
 
-func (t *tx) AddSwipe(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, _ []jobspec.MemoryChunk, _ *world.World, text string, _ *int64) error {
+func (t *tx) AddSwipe(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, _ []jobspec.MemoryChunk, _ *world.World, text string, _ *int64, _ jobspec.CutFloor) error {
 	g, err := t.write(ctx, id, OpAddSwipe)
 	if err != nil {
 		return err
@@ -558,7 +565,7 @@ func (t *tx) AddSwipe(ctx context.Context, id jobspec.GameID, message jobspec.Me
 	return nil
 }
 
-func (t *tx) AddEvent(ctx context.Context, id jobspec.GameID, _ *world.World, text string, _ *int64) error {
+func (t *tx) AddEvent(ctx context.Context, id jobspec.GameID, _ *world.World, _ *jobspec.Fired, text string, _ *int64, _ jobspec.CutFloor) error {
 	g, err := t.write(ctx, id, OpAddEvent)
 	if err != nil {
 		return err

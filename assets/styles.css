@@ -944,6 +944,84 @@ button.image-container.character-portrait:hover img {
     flex-shrink: 0;
 }
 
+.ready-events {
+    flex: 1 1 100%;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px var(--spacing-sm);
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.ready-events:empty {
+    display: none;
+}
+
+.ready-events-label {
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.ready-events-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.ready-event-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    min-height: 28px;
+    padding: 4px 10px;
+    background: var(--color-tint-cyan);
+    border: 1px solid color-mix(in srgb, var(--color-accent-cyan) 40%, var(--color-border));
+    border-radius: 6px;
+    color: var(--color-text-primary);
+    font-family: var(--font-family);
+    font-size: var(--font-size-small);
+    line-height: 1.3;
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.ready-event-btn .icon {
+    color: var(--color-accent-cyan);
+}
+
+.ready-event-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ready-event-btn:hover:not(:disabled) {
+    background: var(--color-tint-cyan-strong);
+    border-color: var(--color-accent-cyan);
+}
+
+.ready-event-btn:focus-visible {
+    outline: none;
+    border-color: var(--color-accent-ok);
+    box-shadow: var(--shadow-focus-ring);
+}
+
+.ready-event-btn:disabled,
+.action-area[data-state="generating"] .ready-event-btn,
+.action-area[data-state="checking"] .ready-event-btn {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
 .restore-notice {
     min-height: 1em;
     padding: 0 var(--spacing-md);

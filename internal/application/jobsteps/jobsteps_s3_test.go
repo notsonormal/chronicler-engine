@@ -95,7 +95,7 @@ func TestRetryOpeningUsesSwitchedScenario(t *testing.T) {
 		t.Fatalf("opening retry prompt did not use the second Scenario:\n%s", last)
 	}
 	if err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.AddSwipe(ctx, env.gameID, env.msgID, nil, res.World, "Redone loft opening.", nil)
+		return tx.AddSwipe(ctx, env.gameID, env.msgID, nil, res.World, "Redone loft opening.", nil, jobspec.CutFloor{NoCut: true})
 	}); err != nil {
 		t.Fatalf("AddSwipe: %v", err)
 	}
@@ -140,7 +140,7 @@ func TestGuideAndImpersonateDirectionsPersistAcrossRetryAndUseCurrentPreset(t *t
 		t.Fatalf("guided retry lost <Guide> direction")
 	}
 	storetest.WantOK(t, "AddSwipe guide", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.AddSwipe(ctx, env.gameID, guidedID, nil, guideRetryRes.World, "Guided retry.", nil)
+		return tx.AddSwipe(ctx, env.gameID, guidedID, nil, guideRetryRes.World, "Guided retry.", nil, jobspec.CutFloor{NoCut: true})
 	}))
 	msgs, _ = env.store.Story(ctx, env.gid)
 	if msgs[len(msgs)-1].Swipes[1].GuideDirection != "Mention the brass lantern." {
@@ -185,7 +185,7 @@ func TestGuideAndImpersonateDirectionsPersistAcrossRetryAndUseCurrentPreset(t *t
 		t.Fatalf("impersonate retry lost direction")
 	}
 	storetest.WantOK(t, "AddSwipe imp", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.AddSwipe(ctx, env.gameID, impID, nil, impRetryRes.World, "I slip into shadow.", nil)
+		return tx.AddSwipe(ctx, env.gameID, impID, nil, impRetryRes.World, "I slip into shadow.", nil, jobspec.CutFloor{NoCut: true})
 	}))
 	msgs, _ = env.store.Story(ctx, env.gid)
 	if msgs[len(msgs)-1].Swipes[1].ImpersonateDirection != "Sneak past the guard." {
@@ -231,7 +231,7 @@ func TestEventRetryReusesStoredEventRecordAndMovesAsTheNewSwipeSays(t *testing.T
 		t.Fatalf("event retry missing stored event direction:\n%s", req.Messages[len(req.Messages)-1].Text)
 	}
 	storetest.WantOK(t, "AddSwipe event", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.AddSwipe(ctx, env.gameID, evJID, nil, evRes.World, "The bronze bell booms twice.", nil)
+		return tx.AddSwipe(ctx, env.gameID, evJID, nil, evRes.World, "The bronze bell booms twice.", nil, jobspec.CutFloor{NoCut: true})
 	}))
 
 	env.mock.Queue("quantifier", mock.Reply{Text: `{"characters_present":["ann"],"movement":{"destination":"loft"}}`})
@@ -281,7 +281,7 @@ func TestRetryRestoresPriorStateAndReportsInvalidPriorRoom(t *testing.T) {
 		return nil
 	}))
 	storetest.WantOK(t, "AddSwipe restores prior state", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.AddSwipe(ctx, env.gameID, narrID, nil, nil, "Stayed in yard.", nil)
+		return tx.AddSwipe(ctx, env.gameID, narrID, nil, nil, "Stayed in yard.", nil, jobspec.CutFloor{NoCut: true})
 	}))
 	msgs, _ := env.store.Story(ctx, env.gid)
 	if len(msgs[1].Swipes) != 2 || msgs[1].Swipes[1].State.CurrentRoomID != "yard" || len(msgs[1].Swipes[1].State.AddedRooms) != 0 {

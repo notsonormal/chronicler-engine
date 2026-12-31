@@ -26,6 +26,8 @@
       },
       "options_always_on": true,
       "allow_room_change": true,
+      "nudges": "Game.Settings.Nudges",
+      "events": "Game.Settings.Events",
       "authors_note": "Game.Settings.AuthorsNote"
     }
   },

@@ -115,7 +115,7 @@ func playerChangesBytes(changes []story.PlayerChange) int64 {
 
 func gameRecBytes(g *gameRec) int64 {
 	n := int64(len(g.Game.WorldKey)+len(g.Game.PersonaKey)+len(g.Game.Name)+
-		len(g.Game.DisplayName)+len(g.Game.Settings.AuthorsNote)) +
+		len(g.Game.DisplayName)+len(g.Game.Settings.Nudges)+len(g.Game.Settings.Events)+len(g.Game.Settings.AuthorsNote)) +
 		failureBytes(g.Game.Failure) +
 		strSliceBytes(g.Dock.Offered) + failureBytes(g.Dock.Failure) + 256
 	for _, m := range g.Messages {

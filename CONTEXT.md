@@ -230,8 +230,14 @@ _Avoid_: hook, callback
 **Nudge**:
 A short note from a Trigger to the narrator saying where the story may go now. The player may decline it.
 
+**Nudges**:
+The Game setting for how Nudges reach the narrator: Off, Normal or Instant.
+
 **Event**:
 A Trigger that makes the narrator write a scene. That scene is its event Narration.
+
+**Events**:
+The Game setting for how Events fire: Manual, Normal or Instant.
 
 **Retrigger**:
 The player's redo of an event Narration, as a new Message.

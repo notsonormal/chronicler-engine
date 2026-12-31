@@ -265,3 +265,19 @@ When the client activates Import Game, chooses a non-zip file, and submits
 Then the edit dialog stays open and shows an inline error message
 And the Games list stays unchanged
 ```
+
+#### Scenario 22: Nudges and Events settings in the Game settings dialog persist across reload
+
+```gherkin
+Given the Games tab is open with an active Game
+When the client opens Game settings for the active Game
+Then Nudges shows "normal" and Events shows "normal"
+When the client sets Nudges to "off" and Events to "manual" and presses Save
+Then the edit dialog closes
+When the client reloads the page and opens Game settings again
+Then Nudges shows "off" and Events shows "manual"
+When the client sets Nudges to "instant" and Events to "instant" and presses Save
+Then the edit dialog closes
+When the client reloads the page and opens Game settings again
+Then Nudges shows "instant" and Events shows "instant"
+```

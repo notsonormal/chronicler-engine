@@ -22,6 +22,7 @@ const (
 	lastIsInput         = "The last Message is a typed Input."
 	lastIsEvent         = "The last Message is an event Narration."
 	noEventRecord       = "The Game has no event record."
+	noTrigger           = "No event was named."
 	noDraft             = "The request names no Draft."
 	noRequest           = "No request id was given."
 	msgNotFound         = "Message not found."
@@ -35,6 +36,7 @@ var requestWords = map[jobspec.Request]string{
 	jobspec.RequestAction:            jobspec.WordsAction,
 	jobspec.RequestRetry:             jobspec.WordsRetry,
 	jobspec.RequestRetrigger:         "the Retrigger was not started",
+	jobspec.RequestTriggerEvent:      jobspec.WordsTriggerEvent,
 	jobspec.RequestRewrite:           jobspec.WordsDraftStart,
 	jobspec.RequestAnotherDraft:      jobspec.WordsDraftStart,
 	jobspec.RequestDraftShow:         jobspec.WordsDraftShow,

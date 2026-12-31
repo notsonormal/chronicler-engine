@@ -250,12 +250,14 @@ func testStoryEditsAndDelete(t *testing.T, design storetest.Design) {
 		env.Clock.Advance(time.Minute)
 		updatedSettings := storetest.SampleGameSettings()
 		updatedSettings.AllowRoomChange = true
+		updatedSettings.Nudges = story.NudgesInstant
+		updatedSettings.Events = story.EventsManual
 		storetest.WantOK(t, "UpdateGameSettings", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.UpdateGameSettings("  New Display  ", updatedSettings)
 		}))
 		gSet, err := env.Store.Game(ctx, gid)
 		storetest.WantOK(t, "Game after UpdateGameSettings", err)
-		if gSet.DisplayName != "New Display" || !gSet.Settings.AllowRoomChange || !gSet.UpdatedAt.After(gSw.UpdatedAt) {
+		if gSet.DisplayName != "New Display" || !gSet.Settings.AllowRoomChange || gSet.Settings.Nudges != story.NudgesInstant || gSet.Settings.Events != story.EventsManual || !gSet.UpdatedAt.After(gSw.UpdatedAt) {
 			t.Fatalf("UpdateGameSettings = %+v", gSet)
 		}
 

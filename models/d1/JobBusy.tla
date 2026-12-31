@@ -31,7 +31,7 @@ CONSTANTS
     GameOps      \* which Game changes the person makes: "Switch", "Reset", "Delete"
 
 SendVariants == {"typed", "cont", "guide", "imp", "opts"}
-OtherKinds   == {"Retry", "Retrigger", "Draft", "DraftAgain", "Use", "Run", "Save", "Swipe", "Delete", "Edit"}
+OtherKinds   == {"Retry", "Retrigger", "TriggerEvent", "Draft", "DraftAgain", "Use", "Run", "Save", "Swipe", "Delete", "Edit"}
 FailKinds    == {"Call", "Empty", "Room", "Save", "Missing",
                  "Contradiction", "Event", "Internal"}
 MsgKinds     == {"Input", "Imp", "Narr", "Event"}
@@ -323,6 +323,22 @@ RetriggerAccept(g) ==
     /\ Len(G[g].story) + 1 <= MaxMsgs
     /\ \E wa \in WaChoices :
          jb' = [jb EXCEPT ![next] = MkJob(g, "Retrigger", "Event", FALSE, FALSE, FALSE, Last(g), FALSE, TRUE, wa)]
+    /\ G' = [G EXCEPT ![g].failure = "none", ![g].lastJobEnd = "none"]
+    /\ next' = next + 1
+    /\ UNCHANGED <<late, health, active, page>>
+
+\* TriggerEvent: write an event Narration for a ready manual event.
+\* Allowed after any non-Input Message, including an event Narration.
+\* After its event Narration the Quantifier runs; the Options Step follows when the toggle is on.
+TriggerEventAccept(g) ==
+    /\ "TriggerEvent" \in KindsOn
+    /\ PageReq(g) /\ g \in JobGames
+    /\ ~Busy(g)
+    /\ next <= MaxJobs
+    /\ Last(g) # "Input"
+    /\ Len(G[g].story) + 1 <= MaxMsgs
+    /\ \E wa \in WaChoices :
+         jb' = [jb EXCEPT ![next] = MkJob(g, "TriggerEvent", "Event", FALSE, FALSE, FALSE, Last(g), FALSE, TRUE, wa)]
     /\ G' = [G EXCEPT ![g].failure = "none", ![g].lastJobEnd = "none"]
     /\ next' = next + 1
     /\ UNCHANGED <<late, health, active, page>>
@@ -764,7 +780,7 @@ AnyRemoveMsg == \E g \in Games : RemoveLastMessage(g)
 \* (StopOn, ResetOn). The use of a Draft on a typed Input is in this list but clears nothing.
 NewWorkOn(g) ==
     \/ \E v \in SendVariants : SendAccept(g, v)
-    \/ RetryAccept(g) \/ RetriggerAccept(g)
+    \/ RetryAccept(g) \/ RetriggerAccept(g) \/ TriggerEventAccept(g)
     \/ DraftAccept(g, FALSE) \/ DraftAccept(g, TRUE)
     \/ UseAccept(g)
     \/ SwipeSwitch(g) \/ RemoveLastMessage(g) \/ StartRun(g)
@@ -778,7 +794,7 @@ Next ==
     \/ \E g \in Games :
          \/ \E v \in SendVariants : SendAccept(g, v)
          \/ Accept500(g)
-         \/ RetryAccept(g) \/ RetriggerAccept(g)
+         \/ RetryAccept(g) \/ RetriggerAccept(g) \/ TriggerEventAccept(g)
          \/ DraftAccept(g, FALSE) \/ DraftAccept(g, TRUE)
          \/ UseAccept(g) \/ \E k \in FailKinds : UseAcceptFails(g, k)
          \/ SwipeSwitch(g) \/ RemoveLastMessage(g) \/ EditClearDock(g) \/ SaveGameSettings(g)

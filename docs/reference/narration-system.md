@@ -33,19 +33,19 @@ The table shows which Agents run for each generation kind, whether it adds to th
 |---|---|---|---|---|
 | Action, Continue, Guide | Yes | Yes | Yes | Yes |
 | Retry, Draft then Use (on Narration) | Yes, from start state | Yes | Yes (from start state) | Yes |
-| Event Narration, Retrigger | Yes | Yes | No | No |
-| Impersonate Input | Yes | No | No | Yes (event Triggers only; no nudges) |
+| Event Narration, Retrigger, Manual Event (`POST /events/trigger`) | Yes | Yes | No | No |
+| Impersonate Input | Yes | No | No | Yes (load-only Triggers, and event Triggers unless `Events` is `manual`; no nudges) |
 | Draft call (Rewrite) | No | No | No | No |
 | Options (`/options`) | No | No | No | No |
 
-The opening Narration that a World author wrote adds no Narration count. A Retry of it adds one.
+The opening Narration that a World author wrote adds no Narration count. A Retry of it adds one. When `Events` is `manual`, Action, Continue, Guide, Retry, Draft then Use, and Impersonate Input still evaluate load-only Triggers and skip automatic event Triggers.
 
 ## Roles
 
 Each model call records its health under one Role (`internal/domain/failure`):
 
 - `failure.Narrator` (`narrator`): Narration, Impersonate, Rewrite Draft
-- `failure.Trigger` (`trigger`): event Narration and Retrigger
+- `failure.Trigger` (`trigger`): event Narration, Retrigger, and manual Event (`POST /events/trigger`)
 - `failure.Quantifier` (`quantifier`): Quantifier
 - `failure.ObjectiveCheck` (`objective_check`): Objective check
 - `failure.Options` (`options`): Options Agent

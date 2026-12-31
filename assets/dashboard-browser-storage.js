@@ -8,6 +8,7 @@ const ACTION_ROUTES = new Set([
   "/action/check",
   "/retry",
   "/retrigger",
+  "/events/trigger",
   "/rewrite",
   "/autoplay",
 ]);

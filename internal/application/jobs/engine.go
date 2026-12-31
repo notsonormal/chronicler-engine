@@ -111,6 +111,7 @@ const (
 	kindOpts
 	kindRetry
 	kindRetrigger
+	kindTriggerEvent
 	kindDraft
 	kindUse
 )
@@ -127,6 +128,8 @@ func (k jobKind) String() string {
 		return "retry"
 	case kindRetrigger:
 		return "retrigger"
+	case kindTriggerEvent:
+		return "trigger_event"
 	case kindDraft:
 		return "draft"
 	case kindUse:

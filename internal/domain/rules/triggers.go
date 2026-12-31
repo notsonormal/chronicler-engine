@@ -20,14 +20,38 @@ func MarkEventFired(state *story.SwipeState, record *story.EventRecord) {
 	}
 }
 
-func DueNudges(state story.SwipeState, w world.World) []world.Trigger {
+func DueNudges(state story.SwipeState, w world.World, mode story.NudgesMode) []world.Trigger {
+	mode = mode.OrDefault()
+	if mode == story.NudgesOff {
+		return nil
+	}
+	ignoreAfter := mode == story.NudgesInstant
 	var due []world.Trigger
 	for _, tr := range w.Triggers {
-		if nudgeIsDue(tr, state, w) {
+		if nudgeIsDue(tr, state, w, ignoreAfter) {
 			due = append(due, tr)
 		}
 	}
 	return due
+}
+
+func ReadyEvents(state story.SwipeState, w world.World, settings story.GameSettings) []world.Trigger {
+	if settings.Events.OrDefault() != story.EventsManual {
+		return nil
+	}
+	var ready []world.Trigger
+	for _, tr := range w.Triggers {
+		if tr.Narration == nil || tr.Nudge != "" {
+			continue
+		}
+		if !tr.Repeat && slices.Contains(state.FiredTriggers, tr.Key) {
+			continue
+		}
+		if triggerConditionMatches(tr, state, w, true) {
+			ready = append(ready, tr)
+		}
+	}
+	return ready
 }
 
 func NudgesNeverDue(w world.World) []ident.TriggerKey {
@@ -47,8 +71,8 @@ func nudgeCount(tr world.Trigger, state story.SwipeState) int {
 	return state.NarrationCount
 }
 
-func nudgeIsDue(tr world.Trigger, state story.SwipeState, w world.World) bool {
-	if strings.TrimSpace(tr.Nudge) == "" || !triggerConditionMatches(tr, state, w) {
+func nudgeIsDue(tr world.Trigger, state story.SwipeState, w world.World, ignoreAfter bool) bool {
+	if strings.TrimSpace(tr.Nudge) == "" || !triggerConditionMatches(tr, state, w, ignoreAfter) {
 		return false
 	}
 	if tr.Every == nil {
@@ -119,10 +143,14 @@ func advanceObjectives(
 	return heldBack
 }
 
-func evaluateTriggers(state story.SwipeState, w world.World, heldBackDoneBy map[ident.TriggerKey]bool) []world.Trigger {
+func evaluateTriggers(state story.SwipeState, w world.World, heldBackDoneBy map[ident.TriggerKey]bool, events story.EventsMode) []world.Trigger {
+	events = events.OrDefault()
 	var matching []world.Trigger
 	for _, tr := range w.Triggers {
 		if tr.Nudge != "" {
+			continue
+		}
+		if tr.Narration != nil && events == story.EventsManual {
 			continue
 		}
 		if heldBackDoneBy[tr.Key] {
@@ -131,18 +159,19 @@ func evaluateTriggers(state story.SwipeState, w world.World, heldBackDoneBy map[
 		if !tr.Repeat && slices.Contains(state.FiredTriggers, tr.Key) {
 			continue
 		}
-		if triggerConditionMatches(tr, state, w) {
+		ignoreAfter := tr.Narration != nil && events == story.EventsInstant
+		if triggerConditionMatches(tr, state, w, ignoreAfter) {
 			matching = append(matching, tr)
 		}
 	}
 	return matching
 }
 
-func triggerConditionMatches(tr world.Trigger, state story.SwipeState, w world.World) bool {
+func triggerConditionMatches(tr world.Trigger, state story.SwipeState, w world.World, ignoreAfter bool) bool {
 	if tr.RoomID != "" && tr.RegionID != "" {
 		return false
 	}
-	if !matchesObjective(tr, state, w) {
+	if !matchesObjective(tr, state, w, ignoreAfter) {
 		return false
 	}
 	if !matchesCharacterRequirement(tr, state, w) {
@@ -157,13 +186,13 @@ func triggerConditionMatches(tr world.Trigger, state story.SwipeState, w world.W
 	return true
 }
 
-func matchesObjective(tr world.Trigger, state story.SwipeState, w world.World) bool {
+func matchesObjective(tr world.Trigger, state story.SwipeState, w world.World, ignoreAfter bool) bool {
 	if tr.Objective != "" {
 		if _, exists := w.Objective(tr.Objective); !exists {
 			return false
 		}
 		after := 0
-		if tr.After != nil {
+		if !ignoreAfter && tr.After != nil {
 			after = *tr.After
 		}
 		objective := state.Objectives[tr.Objective]
@@ -179,7 +208,7 @@ func matchesObjective(tr world.Trigger, state story.SwipeState, w world.World) b
 		return tr.After == nil
 	}
 	after := 0
-	if tr.After != nil {
+	if !ignoreAfter && tr.After != nil {
 		after = *tr.After
 	}
 	for _, o := range doneByObjectives {
@@ -253,10 +282,7 @@ func applyMatchingTriggers(
 	currentMessage ident.MessageID,
 	keptHistoryFloor ident.MessageID,
 ) *story.EventRecord {
-	previouslyHeld := make(map[world.LoadedEntryKey]bool, len(state.HeldByRepeatingTriggers))
-	for _, k := range state.HeldByRepeatingTriggers {
-		previouslyHeld[k] = true
-	}
+	previouslyHeld := heldKeySet(state.HeldByRepeatingTriggers)
 	newHeld := map[world.LoadedEntryKey]bool{}
 	var firedEvent *story.EventRecord
 
@@ -283,17 +309,52 @@ func applyMatchingTriggers(
 		}
 	}
 
-	if len(newHeld) == 0 {
-		state.HeldByRepeatingTriggers = nil
-	} else {
-		held := make([]world.LoadedEntryKey, 0, len(newHeld))
-		for k := range newHeld {
-			held = append(held, k)
-		}
-		slices.SortFunc(held, world.LoadedEntryKey.Compare)
-		state.HeldByRepeatingTriggers = held
-	}
+	setHeldByRepeatingTriggers(state, newHeld)
 	return firedEvent
+}
+
+func ApplyEventLoads(
+	state *story.SwipeState,
+	tr world.Trigger,
+	w world.World,
+	currentMessage ident.MessageID,
+	keptHistoryFloor ident.MessageID,
+) bool {
+	entries := resolvedTriggerLoads(tr, w)
+	if len(entries) == 0 {
+		return false
+	}
+	previouslyHeld := heldKeySet(state.HeldByRepeatingTriggers)
+	newHeld := heldKeySet(state.HeldByRepeatingTriggers)
+	changed := recordTriggerLoads(state, entries, tr.Repeat, previouslyHeld, newHeld, currentMessage, keptHistoryFloor)
+	if tr.Repeat && setHeldByRepeatingTriggers(state, newHeld) {
+		changed = true
+	}
+	return changed
+}
+
+func heldKeySet(held []world.LoadedEntryKey) map[world.LoadedEntryKey]bool {
+	set := make(map[world.LoadedEntryKey]bool, len(held))
+	for _, k := range held {
+		set[k] = true
+	}
+	return set
+}
+
+func setHeldByRepeatingTriggers(state *story.SwipeState, newHeld map[world.LoadedEntryKey]bool) bool {
+	if len(newHeld) == 0 {
+		changed := len(state.HeldByRepeatingTriggers) > 0
+		state.HeldByRepeatingTriggers = nil
+		return changed
+	}
+	held := make([]world.LoadedEntryKey, 0, len(newHeld))
+	for k := range newHeld {
+		held = append(held, k)
+	}
+	slices.SortFunc(held, world.LoadedEntryKey.Compare)
+	changed := !slices.Equal(state.HeldByRepeatingTriggers, held)
+	state.HeldByRepeatingTriggers = held
+	return changed
 }
 
 func resolvedTriggerLoads(tr world.Trigger, w world.World) []world.LoadedEntryKey {
@@ -326,15 +387,18 @@ func recordTriggerLoads(
 	newHeld map[world.LoadedEntryKey]bool,
 	currentMessage ident.MessageID,
 	keptHistoryFloor ident.MessageID,
-) {
+) bool {
+	changed := false
 	for _, key := range entries {
 		at, exists := state.LoadedEntries.Get(key)
 		shouldReanchor := !exists || (at < keptHistoryFloor && (!repeat || !previouslyHeld[key]))
 		if shouldReanchor {
 			state.LoadedEntries.SetAnchor(key, currentMessage)
+			changed = true
 		}
 		if repeat {
 			newHeld[key] = true
 		}
 	}
+	return changed
 }

@@ -848,3 +848,20 @@ And GET /images/<hash> answers the cleaned, shrunk PNG without the text chunk or
 When the client exports that imported Game and imports the file again
 Then the second import names the same "/images/<hash>" and GET answers the same bytes
 ```
+
+#### Scenario 69: The Game settings form saves Nudges and Events, defaults omitted values to Normal, and rejects unknown values
+
+```gherkin
+Given a seeded World and a Persona
+When the client POST /games with that World, that Persona and every Game setting without nudges or events
+Then the new Game opens with Nudges set to "normal" and Events set to "normal"
+And GET /fragment/games/{game_id}/settings renders the nudges select with "normal" selected and the events select with "normal" selected
+When the client POST /games/{game_id}/settings with Nudges set to "off" and Events set to "manual"
+Then the response status is "200 OK"
+And GET /fragment/games/{game_id}/settings renders nudges as "off" and events as "manual"
+When the client POST /games/{game_id}/settings with Nudges set to "instant" and Events set to "instant"
+Then the response status is "200 OK"
+And GET /fragment/games/{game_id}/settings renders nudges as "instant" and events as "instant"
+When the client POST /games/{game_id}/settings with nudges="bogus" or events="bogus"
+Then each response status is "400 BAD_REQUEST" and writes nothing
+```

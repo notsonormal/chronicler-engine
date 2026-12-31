@@ -51,10 +51,10 @@ func TestOneShotNudgeShowsOnceNeverFiresEventAndRespectsStartingStateRoom(t *tes
 		{Key: "kettle", Name: "Kettle", Text: "A copper kettle.", Mode: world.LoadKeyed},
 	}}
 	start := story.StartingState(&world.Scenario{StartingRoomID: "hall"}, w, "hall")
-	if got := rules.DueNudges(start, w); len(got) != 0 {
+	if got := rules.DueNudges(start, w, ""); len(got) != 0 {
 		t.Fatalf("due at start = %v, want none", nudgeKeys(got))
 	}
-	out1, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{Destination: "kitchen"}, nil, "", w, leonPersona, "", "", 1, 0)
+	out1, err := rules.Apply(rules.KindNarration, start, rules.QuantifierResult{Destination: "kitchen"}, nil, "", w, leonPersona, "", "", "", "", 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,10 +62,10 @@ func TestOneShotNudgeShowsOnceNeverFiresEventAndRespectsStartingStateRoom(t *tes
 		t.Fatalf("after Narration 1: fired=%+v firedTriggers=%v count=%d", out1.Fired, out1.State.FiredTriggers, out1.State.NarrationCount)
 	}
 	start2 := out1.State
-	if got := nudgeKeys(rules.DueNudges(start2, w)); !slices.Equal(got, []ident.TriggerKey{"tea"}) {
+	if got := nudgeKeys(rules.DueNudges(start2, w, "")); !slices.Equal(got, []ident.TriggerKey{"tea"}) {
 		t.Fatalf("due at start of Narration 2 in kitchen = %v, want [tea]", got)
 	}
-	out2, err := rules.Apply(rules.KindNarration, start2, rules.QuantifierResult{Destination: "hall"}, nil, "", w, leonPersona, "", "", 2, 0)
+	out2, err := rules.Apply(rules.KindNarration, start2, rules.QuantifierResult{Destination: "hall"}, nil, "", w, leonPersona, "", "", "", "", 2, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,11 +75,11 @@ func TestOneShotNudgeShowsOnceNeverFiresEventAndRespectsStartingStateRoom(t *tes
 	if got := out2.State.LoadedEntries.Lore["kettle"]; got != 2 {
 		t.Fatalf("kettle anchor = %d, want 2", got)
 	}
-	if got := rules.DueNudges(out2.State, w); len(got) != 0 {
+	if got := rules.DueNudges(out2.State, w, ""); len(got) != 0 {
 		t.Fatalf("due after showing = %v, want none", nudgeKeys(got))
 	}
 	out2.State.CurrentRoomID = "kitchen"
-	if got := rules.DueNudges(out2.State, w); len(got) != 0 {
+	if got := rules.DueNudges(out2.State, w, ""); len(got) != 0 {
 		t.Fatalf("due back in kitchen = %v, want none", nudgeKeys(got))
 	}
 }
@@ -106,10 +106,10 @@ func TestRepeatingNudgeFiresEveryThreeObjectiveNarrationsAndStopsWhenConditionFa
 		} else {
 			state.CurrentRoomID = "kitchen"
 		}
-		if len(rules.DueNudges(state, w)) > 0 {
+		if len(rules.DueNudges(state, w, "")) > 0 {
 			shownOn = append(shownOn, narrationNum)
 		}
-		out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", ident.MessageID(narrationNum), 0)
+		out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", "", "", ident.MessageID(narrationNum), 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -134,10 +134,10 @@ func TestGameLevelRepeatingNudgeTracksGameNarrationsAndEventDoesNotAdvance(t *te
 	state := story.StartingState(&world.Scenario{StartingRoomID: "hall"}, w, "hall")
 	var shownOn []int
 	for narrationNum := 1; narrationNum <= 7; narrationNum++ {
-		if len(rules.DueNudges(state, w)) > 0 {
+		if len(rules.DueNudges(state, w, "")) > 0 {
 			shownOn = append(shownOn, narrationNum)
 		}
-		out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", ident.MessageID(narrationNum), 0)
+		out, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", "", "", ident.MessageID(narrationNum), 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -149,7 +149,7 @@ func TestGameLevelRepeatingNudgeTracksGameNarrationsAndEventDoesNotAdvance(t *te
 			for k, v := range state.NudgeFirstShown {
 				beforeShown[k] = v
 			}
-			ev, err := rules.Apply(rules.KindEvent, state, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 100, 0)
+			ev, err := rules.Apply(rules.KindEvent, state, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", "", "", 100, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -180,14 +180,14 @@ func TestRepeatingNudgeWithLoadsTracksHeldEntriesOnlyWhenDue(t *testing.T) {
 	}}
 	state := story.StartingState(&world.Scenario{StartingRoomID: "hall"}, w, "hall")
 	fatigue := world.LoreEntryKey("fatigue")
-	out1, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 1, 0)
+	out1, err := rules.Apply(rules.KindNarration, state, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", "", "", 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(out1.State.HeldByRepeatingTriggers, fatigue) || out1.State.LoadedEntries.Lore["fatigue"] != 1 {
 		t.Fatalf("after first Narration: held=%v loaded=%v", out1.State.HeldByRepeatingTriggers, out1.State.LoadedEntries.Lore)
 	}
-	out2, err := rules.Apply(rules.KindNarration, out1.State, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", 2, 0)
+	out2, err := rules.Apply(rules.KindNarration, out1.State, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", "", "", 2, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestANudgeWithEveryStaysDueWhenItsKeyHasFired(t *testing.T) {
 	// A Game can hold this key from the time when the Trigger had no every.
 	state.FiredTriggers = []ident.TriggerKey{"again"}
 
-	if got := nudgeKeys(rules.DueNudges(state, w)); !slices.Equal(got, []ident.TriggerKey{"again"}) {
+	if got := nudgeKeys(rules.DueNudges(state, w, "")); !slices.Equal(got, []ident.TriggerKey{"again"}) {
 		t.Fatalf("due = %v, want [again]", got)
 	}
 }
@@ -224,10 +224,81 @@ func TestANudgeWithEveryBelowOneIsNeverDue(t *testing.T) {
 	)
 	state := story.StartingState(&world.Scenario{StartingRoomID: "hall"}, w, "hall")
 
-	if got := nudgeKeys(rules.DueNudges(state, w)); !slices.Equal(got, []ident.TriggerKey{"one"}) {
+	if got := nudgeKeys(rules.DueNudges(state, w, "")); !slices.Equal(got, []ident.TriggerKey{"one"}) {
 		t.Errorf("due = %v, want [one]", got)
 	}
 	if got := rules.NudgesNeverDue(w); !slices.Equal(got, []ident.TriggerKey{"zero", "negative"}) {
 		t.Errorf("never due = %v, want [zero negative]", got)
 	}
+}
+
+func TestNudgesSettingModesOffNormalAndInstant(t *testing.T) {
+	t.Parallel()
+	afterThree := 3
+	everyTwo := 2
+	oneShot := nudgeTrigger("once", "Once.", nil, "obj", &afterThree, "kitchen")
+	oneShot.Loads = world.TriggerLoads{Lore: []ident.LoreKey{"kettle"}}
+	repeating := nudgeTrigger("rep", "Repeat.", &everyTwo, "obj", &afterThree, "kitchen")
+	w := nudgeWorld(
+		[]world.Room{{ID: "hall", Name: "Hall"}, {ID: "kitchen", Name: "Kitchen"}},
+		[]world.Objective{{Key: "obj", Direction: "Stay."}},
+		oneShot, repeating,
+	)
+	w.Lorebook = world.Lorebook{Entries: []world.LoreEntry{
+		{Key: "kettle", Name: "Kettle", Text: "Copper.", Mode: world.LoadKeyed},
+	}}
+	start := story.StartingState(&world.Scenario{StartingRoomID: "kitchen", Objectives: []ident.ObjectiveKey{"obj"}}, w, "kitchen")
+
+	t.Run("off suppresses all nudges and leaves state unmarked", func(t *testing.T) {
+		t.Parallel()
+		st := story.CloneSwipeState(start)
+		st.Objectives["obj"] = story.ObjectiveState{Status: story.ObjectiveCurrent, Narrations: 5}
+		if got := rules.DueNudges(st, w, story.NudgesOff); len(got) != 0 {
+			t.Fatalf("DueNudges(off) = %v, want none", nudgeKeys(got))
+		}
+		out, err := rules.Apply(rules.KindNarration, st, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", story.NudgesOff, story.EventsNormal, 1, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(out.State.FiredTriggers) != 0 || len(out.State.NudgeFirstShown) != 0 || len(out.State.LoadedEntries.Lore) != 0 {
+			t.Fatalf("off modified nudge state: fired=%v shown=%v loaded=%v", out.State.FiredTriggers, out.State.NudgeFirstShown, out.State.LoadedEntries)
+		}
+		if got := nudgeKeys(rules.DueNudges(out.State, w, story.NudgesNormal)); !slices.Equal(got, []ident.TriggerKey{"once", "rep"}) {
+			t.Fatalf("after switching off->normal: due = %v, want [once rep]", got)
+		}
+	})
+
+	t.Run("instant ignores after while keeping every and other conditions", func(t *testing.T) {
+		t.Parallel()
+		wrongRoom := story.CloneSwipeState(start)
+		wrongRoom.CurrentRoomID = "hall"
+		if got := rules.DueNudges(wrongRoom, w, story.NudgesInstant); len(got) != 0 {
+			t.Fatalf("instant in wrong room = %v, want none", nudgeKeys(got))
+		}
+
+		if got := rules.DueNudges(start, w, story.NudgesNormal); len(got) != 0 {
+			t.Fatalf("normal at 0 = %v, want none", nudgeKeys(got))
+		}
+		if got := nudgeKeys(rules.DueNudges(start, w, story.NudgesInstant)); !slices.Equal(got, []ident.TriggerKey{"once", "rep"}) {
+			t.Fatalf("instant at 0 = %v, want [once rep]", got)
+		}
+
+		st := story.CloneSwipeState(start)
+		var shownRep []int
+		for i := range 5 {
+			for _, tr := range rules.DueNudges(st, w, story.NudgesInstant) {
+				if tr.Key == "rep" {
+					shownRep = append(shownRep, i)
+				}
+			}
+			out, err := rules.Apply(rules.KindNarration, st, rules.QuantifierResult{}, nil, "", w, leonPersona, "", "", story.NudgesInstant, story.EventsNormal, ident.MessageID(i+1), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			st = out.State
+		}
+		if !slices.Equal(shownRep, []int{0, 2, 4}) {
+			t.Fatalf("instant repeating nudge shown at %v, want [0 2 4]", shownRep)
+		}
+	})
 }

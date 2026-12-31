@@ -136,6 +136,8 @@ func exportGame(g story.Game) GameInfo {
 			Presets:         PresetBundle(g.Settings.Presets),
 			OptionsAlwaysOn: g.Settings.OptionsAlwaysOn,
 			AllowRoomChange: g.Settings.AllowRoomChange,
+			Nudges:          g.Settings.Nudges,
+			Events:          g.Settings.Events,
 			AuthorsNote:     g.Settings.AuthorsNote,
 		},
 	}

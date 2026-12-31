@@ -50,7 +50,6 @@ func postCard(path string, fields map[string]string) sender {
 	return func(a fullApp) *httptest.ResponseRecorder { return postMultipart(a.T, a.App, path, fields) }
 }
 
-// postDraft names the first Draft of the last Message and its request.
 func postDraft(path string) sender {
 	return func(a fullApp) *httptest.ResponseRecorder {
 		last := a.Last().ID
@@ -106,6 +105,7 @@ var postRequests = map[string]struct {
 	"/autoplay":                    {send: post("/autoplay", url.Values{"cycles": {"1"}})},
 	"/swipe/new":                   {send: postLast("/swipe/new")},
 	"/retrigger":                   {send: postLast("/retrigger")},
+	"/events/trigger":              {offerManualEvent, postLast("/events/trigger", "trigger", "ann_bell")},
 	"/message/{id}/swipe/{index}":  {retryOnce, postLast("/message/{id}/swipe/0")},
 	"/message/{id}/room":           {send: postLast("/message/{id}/room", "room_id", "roof")},
 	"/history/delete":              {send: postLast("/history/delete")},
@@ -248,12 +248,36 @@ var jobRequests = map[string]struct {
 	"Options":        {nil, post("/action", harness.Command("/options")), "options"},
 	"Retry":          {nil, postLast("/swipe/new"), "memory memory narration narration objective_check objective_check options quantifier quantifier"},
 	"Retrigger":      {offerRetrigger, postLast("/retrigger"), "memory narration objective_check options quantifier"},
+	"Manual event":   {offerManualEvent, postLast("/events/trigger", "trigger", "ann_bell"), "memory narration objective_check options quantifier"},
 	"Draft":          {nil, postLast("/rewrite", "request", "Make it shorter."), "memory narration"},
 	"use of a Draft": {askForAnAnsweredDraft, postDraft("/rewrite/use"), "memory narration objective_check objective_check options quantifier quantifier"},
 }
 
 func offerRetrigger(a fullApp) {
 	appendMessageWithEvent(a.T, a.App, story.MessageNarration, "Ann waits.", &story.EventRecord{TriggerKey: "ann_bell", Name: "Bell", Direction: "Ann rings the bell."})
+}
+
+func offerManualEvent(a fullApp) {
+	ctx := a.T.Context()
+	g, err := a.Store.Game(ctx, a.Game)
+	if err != nil {
+		a.T.Fatal(err)
+	}
+	g.Settings.Events = story.EventsManual
+	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
+		return tx.UpdateGameSettings(g.DisplayName, g.Settings)
+	}); err != nil {
+		a.T.Fatal(err)
+	}
+	if err := a.Store.UpdateWorld(ctx, g.WorldKey, func(w *world.World) error {
+		w.Triggers = append(w.Triggers, world.Trigger{
+			Key:       "ann_bell",
+			Narration: &world.TriggerNarration{Name: "Bell", Direction: "Ann rings the bell."},
+		})
+		return nil
+	}); err != nil {
+		a.T.Fatal(err)
+	}
 }
 
 func askForAnAnsweredDraft(a fullApp) {
@@ -268,7 +292,6 @@ func queueAll(a fullApp, replies map[string][]mock.Reply) {
 	}
 }
 
-// numbered gives each name with the count of the same name before it.
 func numbered(names []string) iter.Seq2[string, int] {
 	return func(yield func(string, int) bool) {
 		earlier := map[string]int{}
@@ -295,8 +318,7 @@ type failingApp struct {
 	log *strings.Builder // read it after Done, when the Job writes no more
 }
 
-// logTells reports whether the log has the cause of a failure that needs no more than that. An
-// answer with the status must also say there that the Game could not be read.
+// An answer with status-display must also say that the Game could not be read.
 func (a failingApp) logTells(answer string) bool {
 	for line := range strings.Lines(a.log.String()) {
 		if !strings.Contains(line, plantedFailure) {
@@ -310,12 +332,8 @@ func (a failingApp) logTells(answer string) bool {
 	return false
 }
 
-// engineText matches a second line that holds the error of the store or a line of the engine, and
-// nothing more.
 var engineText = regexp.MustCompile(`^((cannot read the [\w ]+: )*` + plantedFailure + `|The data for this request is missing: the [\w ]+\.|The new text could not be saved\.)$`)
 
-// checkAFailureIsTold checks that a request with one failure in it, or the screen after its Job,
-// gives the cause.
 func checkAFailureIsTold(t *testing.T, a failingApp, words httpkit.Words, rec *httptest.ResponseRecorder) {
 	t.Helper()
 	body := html.UnescapeString(rec.Body.String())
@@ -335,8 +353,6 @@ func checkAFailureIsTold(t *testing.T, a failingApp, words httpkit.Words, rec *h
 	t.Errorf("nothing gives the cause of the failure: %d %q\n%s\n%s", rec.Code, body, screen, a.log)
 }
 
-// checkTheActionIsSavedWithItsNarration checks that the story holds the typed Action of
-// jobRequests exactly when its Narration was saved too.
 func checkTheActionIsSavedWithItsNarration(t *testing.T, a failingApp) {
 	t.Helper()
 	rows := a.Rows()
@@ -347,7 +363,6 @@ func checkTheActionIsSavedWithItsNarration(t *testing.T, a failingApp) {
 	}
 }
 
-// failEachCall sends the request once for each store call that it makes, with that call failing.
 func failEachCall(t *testing.T, words httpkit.Words, open func(t *testing.T) failingApp, send sender) {
 	t.Helper()
 	clean := open(t)
@@ -521,7 +536,6 @@ func TestEveryFailedReadOfAPartOrADialogIsTold(t *testing.T) {
 	}
 }
 
-// needsNoRead matches the requests that show no record of the store.
 var needsNoRead = regexp.MustCompile(`^/$|^/fragment/(worlds/new|worlds/import|games/import|connections/new|settings/prompt-storage/enable|prompt-presets/new\?type=\w+)$`)
 
 // tellsInside matches the answers that show a failed read inside a 200: the forecast of

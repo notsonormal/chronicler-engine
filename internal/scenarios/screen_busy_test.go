@@ -36,6 +36,7 @@ func storyWrites(last ident.MessageID, swipe int) []storyWrite {
 	return []storyWrite{
 		{"/swipe/new", message},
 		{"/retrigger", message},
+		{"/events/trigger", url.Values{"message": {fmt.Sprint(last)}, "trigger": {"missing"}}},
 		{fmt.Sprintf("/history/%d", last), url.Values{"text": {"edited"}}},
 		{"/history/delete", message},
 		{fmt.Sprintf("/message/%d/swipe/%d", last, swipe), nil},
@@ -109,7 +110,7 @@ func TestAPostRouteThatWritesNoStoryIsNotRefusedAsBusy(t *testing.T) {
 	a := harness.New(t)
 	release := a.Held("look", mock.Reply{Text: "You look."})
 	busyChecked := []string{
-		"/action", "/action/check", "/autoplay", "/swipe/new", "/retrigger", "/history/{id}", "/history/delete",
+		"/action", "/action/check", "/autoplay", "/swipe/new", "/retrigger", "/events/trigger", "/history/{id}", "/history/delete",
 		"/message/{id}/swipe/{index}", "/message/{id}/room", "/rewrite", "/rewrite/new-draft", "/rewrite/show",
 		"/rewrite/use", "/rewrite/remove", "/game/characters/save", "/game/characters/reset",
 		"/game/characters/card-change", "/games/{id}/settings", "/status/reset-busy", "/reset",
@@ -153,7 +154,7 @@ func TestACheckThatRunsBeforeTheBusyRefusalAnswersOnABusyGame(t *testing.T) {
 	message := fmt.Sprint(a.Last().ID)
 
 	for _, uri := range []string{
-		"/swipe/new", "/retrigger", "/history/delete", "/rewrite", "/rewrite/new-draft",
+		"/swipe/new", "/retrigger", "/events/trigger", "/history/delete", "/rewrite", "/rewrite/new-draft",
 		"/rewrite/show", "/rewrite/use", "/rewrite/remove",
 	} {
 		rec := a.Post(uri, url.Values{"request": {"1"}})

@@ -48,6 +48,7 @@ func settingsFieldsFromForm(form url.Values) games.SettingsFields {
 		ObjectiveCheck: field("objective_check_preset_id"),
 		Impersonate:    field("impersonate_preset_id"), Options: field("options_preset_id"),
 		OptionsAlwaysOn: field("options_always_on"), AllowRoomChange: field("allow_room_change"),
+		Nudges: field("nudges"), Events: field("events"),
 		AuthorsNote: field("authors_note"),
 	}
 }
