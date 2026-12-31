@@ -10,6 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/observe"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
@@ -123,7 +124,13 @@ type Draft struct {
 
 type Story []Message
 
-type Fired struct{ Text string }
+type Fired struct {
+	TriggerKey ident.TriggerKey
+	Repeat     bool
+	Name       string
+	Text       string
+	Manual     bool
+}
 
 // Skip suppresses fallback CallRecord emission when the adapter intentionally recorded no row.
 // Prepared is true when Messages already passed through calls.Record.
@@ -258,7 +265,7 @@ type Tx interface {
 	// Clears the dock when the Message is a Narration or event Narration.
 	AddSwipe(ctx context.Context, id GameID, message MessageID, staged []MemoryChunk, worldSnap any, text string, llmMessageID *int64) error
 	// Clears the dock.
-	AddEvent(ctx context.Context, id GameID, worldSnap any, text string, llmMessageID *int64) error
+	AddEvent(ctx context.Context, id GameID, worldSnap any, fired *Fired, text string, llmMessageID *int64) error
 	// Returns ErrContradiction if the update contradicts the World.
 	SaveQuantifierResult(ctx context.Context, id GameID, message MessageID, result QuantifierResult, fired *Fired, cutFloor CutFloor) error
 	SetDock(ctx context.Context, id GameID, dock Dock) error
@@ -299,6 +306,8 @@ type Store interface {
 	StoryHasText(ctx context.Context, id GameID) (bool, error)
 	CheckStartState(ctx context.Context, id GameID, validateRoom bool) (any, error)
 	CheckActiveRoom(ctx context.Context, id GameID, worldSnap any) error
+	// Returns *InvalidError when trigger is not ready under the Game's settings and state.
+	ReadyEvent(ctx context.Context, id GameID, message MessageID, trigger ident.TriggerKey) (*Fired, error)
 }
 
 type MemoryPlan struct {

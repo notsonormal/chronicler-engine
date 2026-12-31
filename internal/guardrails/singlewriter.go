@@ -45,7 +45,7 @@ var storeRules = []StoreRule{
 	{
 		Name: "jobspec.Store", Pkg: "internal/application/jobspec", Type: "Store",
 		Writes: []string{"Update", "SetRoom", "SaveSettings", "SavePlayerChanges", "ResetPlayerField", "SetCardChangeUndone", "SetActive", "Reset", "Delete"},
-		Other:  []string{"Game", "Settings", "Story", "Dock", "Read", "RecordCall", "Exists", "Initial", "StoryHasText", "CheckStartState", "CheckActiveRoom"},
+		Other:  []string{"Game", "Settings", "Story", "Dock", "Read", "RecordCall", "Exists", "Initial", "StoryHasText", "CheckStartState", "CheckActiveRoom", "ReadyEvent"},
 	},
 }
 

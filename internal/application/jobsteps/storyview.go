@@ -13,6 +13,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -84,7 +85,7 @@ func (v storyView) narration() prompt.Narration {
 		Room: v.room, Present: presentChars(v.world, v.state.CharactersPresent),
 		StartPremise: v.startPremise,
 		History:      v.history, AuthorsNote: v.settings.AuthorsNote,
-		ObjectiveProgress: v.state.Objectives, Nudges: dueNudgeTexts(v.state, v.world),
+		ObjectiveProgress: v.state.Objectives, Nudges: dueNudgeTexts(v.state, v.world, v.settings.Nudges),
 		MemoryEntries: v.memory, CardChanges: v.cards, PlayerChanges: v.players,
 		LoadedEntries: v.state.LoadedEntries, HeldByRepeatingTriggers: v.state.HeldByRepeatingTriggers,
 		Event: v.event,
@@ -196,13 +197,20 @@ func (b *Steps) collectPromptWithLoaded(ctx context.Context, call jobspec.Call, 
 		cards = cardChangesBefore(cards, before)
 	}
 	var event *prompt.Event
+	var eventTrigger *world.Trigger
 	if spec.eventDir != "" {
 		var charID ident.CharacterID
 		if spec.eventTrigger != "" {
-			for _, tr := range w.Triggers {
-				if tr.Key == spec.eventTrigger {
-					charID = tr.CharacterID
-					break
+			if tr, ok := triggerByKey(w.Triggers, spec.eventTrigger); ok {
+				charID = tr.CharacterID
+				if call.Kind == jobspec.CallEvent || call.Kind == jobspec.CallRetrigger || (call.Kind == jobspec.CallRetry && spec.callKind == story.CallEvent) {
+					eventTrigger = &tr
+					var anchor ident.MessageID
+					if len(spec.history) > 0 {
+						anchor = spec.history[len(spec.history)-1].ID
+					}
+					spec.state = story.CloneSwipeState(spec.state)
+					rules.ApplyManualEventLoads(&spec.state, tr, w, anchor, 0)
 				}
 			}
 		}
@@ -221,6 +229,16 @@ func (b *Steps) collectPromptWithLoaded(ctx context.Context, call jobspec.Call, 
 	}.narration()
 	narration.Action, narration.Guide, narration.Impersonate = spec.action, spec.guide, spec.impersonate
 	narration.LoadedEntries = loadedForCall(call.Kind, spec, w, rows)
+	if eventTrigger != nil && len(spec.history) > 0 {
+		reserved := prompt.ReserveCut(narration, prompt.BudgetOf(conn))
+		if keptFrom := reserved.Cut().KeptFrom(); keptFrom > 0 && keptFrom < len(spec.history) {
+			floor := spec.history[keptFrom].ID
+			anchor := spec.history[len(spec.history)-1].ID
+			rules.ApplyManualEventLoads(&spec.state, *eventTrigger, w, anchor, floor)
+			narration.LoadedEntries = loadedForCall(call.Kind, spec, w, rows)
+			narration.HeldByRepeatingTriggers = spec.state.HeldByRepeatingTriggers
+		}
+	}
 	narration.Rewrite, narration.Preset = rewrite, chosen
 	return callPrompt{spec: spec, cfg: cfg, conn: conn, rows: rows, narration: narration}, nil
 }

@@ -153,7 +153,7 @@ func (e *Engine) writeCall(j *job) jobspec.Call {
 		c.Kind, c.Message, c.MessageKind = jobspec.CallRetry, j.target, j.tgtKind
 	case kindDraft:
 		c.Kind, c.Message, c.MessageKind, c.DraftRequest = jobspec.CallDraft, j.target, j.tgtKind, j.action.Text
-	case kindAct, kindOpts, kindRetrigger, kindUse:
+	case kindAct, kindOpts, kindRetrigger, kindTriggerEvent, kindUse:
 		c.Kind, c.Action = jobspec.CallNarration, j.action
 	}
 	return c
@@ -303,7 +303,7 @@ func (e *Engine) stepWrite(j *job) bool {
 			j.narr, j.lastKind = true, jobspec.KindNarration
 		case kindImp:
 			j.lastKind = jobspec.KindImpersonate
-		case kindOpts, kindRetry, kindRetrigger, kindDraft, kindUse:
+		case kindOpts, kindRetry, kindRetrigger, kindTriggerEvent, kindDraft, kindUse:
 			j.narr = j.tgtKind == jobspec.KindNarration || j.tgtKind == story.MessageOpeningNarration
 		}
 		if j.narr {
@@ -327,7 +327,7 @@ func saveWrite(ctx context.Context, tx jobspec.Tx, j *job, res jobspec.NarratorR
 		return tx.SaveText(ctx, id, res.Meta, j.stagedMem, res.World, es...)
 	case kindImp:
 		return tx.SaveText(ctx, id, res.Meta, j.stagedMem, res.World, jobspec.StoryEntry{Kind: jobspec.KindImpersonate, Text: res.Text})
-	case kindOpts, kindRetry, kindRetrigger, kindDraft, kindUse:
+	case kindOpts, kindRetry, kindRetrigger, kindTriggerEvent, kindDraft, kindUse:
 		return nil, tx.AddSwipe(ctx, id, j.target, j.stagedMem, res.World, res.Text, res.Meta.LLMMessageID)
 	}
 	return nil, nil
@@ -569,7 +569,7 @@ func (e *Engine) stepEvent(j *job) bool {
 				if swipe {
 					return tx.AddSwipe(e.root, g.id, j.target, nil, res.World, res.Text, llmMsgID)
 				}
-				return tx.AddEvent(e.root, g.id, res.World, res.Text, llmMsgID)
+				return tx.AddEvent(e.root, g.id, res.World, j.fired, res.Text, llmMsgID)
 			})
 			if err == nil {
 				j.cutFloor = res.CutFloor

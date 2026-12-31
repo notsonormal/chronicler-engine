@@ -784,7 +784,7 @@ func TestAddEventClearsStateAndRecordsItsLore(t *testing.T) {
 	later := storetest.BaseTime().Add(2 * time.Hour)
 	lateSteps := newSteps(env, env.store, storetest.NewClock(later), nil)
 	err := lateSteps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-		return tx.AddEvent(ctx, env.gameID, w, "A faint bell rings.", nil)
+		return tx.AddEvent(ctx, env.gameID, w, nil, "A faint bell rings.", nil)
 	})
 	storetest.WantOK(t, "AddEvent", err)
 	msgs, err := env.store.Story(ctx, env.gid)
@@ -898,7 +898,7 @@ func TestWriteErrorsComeBack(t *testing.T) {
 				ctx := t.Context()
 				w := alphaWorld(t, env)
 				return steps.Store().Update(ctx, env.gameID, func(tx jobspec.Tx) error {
-					return tx.AddEvent(ctx, env.gameID, w, "A faint bell rings.", nil)
+					return tx.AddEvent(ctx, env.gameID, w, nil, "A faint bell rings.", nil)
 				})
 			},
 		},

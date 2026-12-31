@@ -13,7 +13,40 @@ var (
 	NarratorModes = []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction}
 	Perspectives  = []world.Perspective{world.PerspectiveSecond, world.PerspectiveThird}
 	Tenses        = []world.Tense{world.TensePresent, world.TensePast}
+	NudgeModes    = []NudgesMode{NudgesOff, NudgesNormal, NudgesInstant}
+	EventModes    = []EventsMode{EventsManual, EventsNormal, EventsInstant}
 )
+
+func (m NudgesMode) OrDefault() NudgesMode {
+	if m == "" {
+		return NudgesNormal
+	}
+	return m
+}
+
+func (m EventsMode) OrDefault() EventsMode {
+	if m == "" {
+		return EventsNormal
+	}
+	return m
+}
+
+func (s GameSettings) WithDefaults() GameSettings {
+	s.Nudges = s.Nudges.OrDefault()
+	s.Events = s.Events.OrDefault()
+	return s
+}
+
+func (s GameSettings) NormalizeAndCheck() (GameSettings, error) {
+	out := s.WithDefaults()
+	if _, err := ParseNudgesMode(string(out.Nudges)); err != nil {
+		return GameSettings{}, err
+	}
+	if _, err := ParseEventsMode(string(out.Events)); err != nil {
+		return GameSettings{}, err
+	}
+	return out, nil
+}
 
 func ParseNarratorMode(text string) (world.NarratorMode, error) {
 	return oneOf(NarratorModes, world.NarratorMode(text), "narrator mode")
@@ -25,6 +58,14 @@ func ParsePerspective(text string) (world.Perspective, error) {
 
 func ParseTense(text string) (world.Tense, error) {
 	return oneOf(Tenses, world.Tense(text), "narrative tense")
+}
+
+func ParseNudgesMode(text string) (NudgesMode, error) {
+	return oneOf(NudgeModes, NudgesMode(text), "nudges setting")
+}
+
+func ParseEventsMode(text string) (EventsMode, error) {
+	return oneOf(EventModes, EventsMode(text), "events setting")
 }
 
 func oneOf[T ~string](known []T, value T, what string) (T, error) {
@@ -40,6 +81,8 @@ func SettingsOf(w world.World, bundle settings.ModePresetBundle) GameSettings {
 		Perspective:     w.Perspective,
 		Tense:           w.Tense,
 		OptionsAlwaysOn: w.OptionsAlwaysOn,
+		Nudges:          NudgesNormal,
+		Events:          EventsNormal,
 		Presets:         bundle,
 	}
 }

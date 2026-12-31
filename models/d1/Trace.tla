@@ -112,6 +112,11 @@ TRetrigger(f) ==
     /\ RetriggerAccept(Slot(f.game))
     /\ TJob(f)
 
+TTriggerEvent(f) ==
+    /\ Known(f.game)
+    /\ TriggerEventAccept(Slot(f.game))
+    /\ TJob(f)
+
 TDraft(f) ==
     /\ Known(f.game)
     /\ DraftAccept(Slot(f.game), f.again)
@@ -194,6 +199,7 @@ Matches(e) ==
       [] e.step = "Accept500"       -> Known(f.game) /\ Accept500(Slot(f.game)) /\ Same
       [] e.step = "RetryAccept"     -> TRetry(f)
       [] e.step = "RetriggerAccept" -> TRetrigger(f)
+      [] e.step = "TriggerEventAccept" -> TTriggerEvent(f)
       [] e.step = "DraftAccept"     -> TDraft(f)
       [] e.step = "UseAccept"       -> TUseOn(f)
       [] e.step = "UseAcceptFails"  -> Known(f.game) /\ UseAcceptFails(Slot(f.game), f.kind) /\ Same

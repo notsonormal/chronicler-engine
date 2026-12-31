@@ -47,6 +47,8 @@ type gameSettingsDTO struct {
 	Presets         settings.ModePresetBundle `json:"presets"`
 	OptionsAlwaysOn bool                      `json:"options_always_on"`
 	AllowRoomChange bool                      `json:"allow_room_change"`
+	Nudges          story.NudgesMode          `json:"nudges"`
+	Events          story.EventsMode          `json:"events"`
 	AuthorsNote     string                    `json:"authors_note"`
 }
 
@@ -332,6 +334,8 @@ func encodeGameFileDTO(gf games.GameFile) gameFileDTO {
 			Presets:         gf.Game.Settings.Presets,
 			OptionsAlwaysOn: gf.Game.Settings.OptionsAlwaysOn,
 			AllowRoomChange: gf.Game.Settings.AllowRoomChange,
+			Nudges:          gf.Game.Settings.Nudges.OrDefault(),
+			Events:          gf.Game.Settings.Events.OrDefault(),
 			AuthorsNote:     gf.Game.Settings.AuthorsNote,
 		},
 		Dock: gameDockDTO{
@@ -706,6 +710,8 @@ func decodeGameFileDTO(dto gameFileDTO) (games.GameFile, error) {
 				Presets:         dto.Settings.Presets,
 				OptionsAlwaysOn: dto.Settings.OptionsAlwaysOn,
 				AllowRoomChange: dto.Settings.AllowRoomChange,
+				Nudges:          dto.Settings.Nudges.OrDefault(),
+				Events:          dto.Settings.Events.OrDefault(),
 				AuthorsNote:     dto.Settings.AuthorsNote,
 			},
 		},

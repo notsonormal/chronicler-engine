@@ -50,8 +50,12 @@ func (s *memStore) CreateGame(_ context.Context, ng story.NewGame) (ident.GameID
 	if strings.TrimSpace(ng.Name) == "" || strings.TrimSpace(ng.DisplayName) == "" {
 		return 0, bad("game name and display name must not be empty")
 	}
+	normSettings, err := ng.Settings.NormalizeAndCheck()
+	if err != nil {
+		return 0, bad("%s", err)
+	}
 	var id ident.GameID
-	err := s.writeStory(func() (bool, error) {
+	err = s.writeStory(func() (bool, error) {
 		w, err := s.worldLocked(ng.WorldKey)
 		if err != nil {
 			return false, err
@@ -63,12 +67,12 @@ func (s *memStore) CreateGame(_ context.Context, ng story.NewGame) (ident.GameID
 		if !per.FitsWorld(ng.WorldKey) {
 			return false, fmt.Errorf("%w: persona %q, world %q", ports.ErrPersonaMismatch, ng.PersonaKey, ng.WorldKey)
 		}
-		if err := ng.Settings.Presets.Check(ng.Settings.NarratorMode, s.presetLookup(nil)); err != nil {
+		if err := normSettings.Presets.Check(normSettings.NarratorMode, s.presetLookup(nil)); err != nil {
 			return false, err
 		}
 		g := story.Game{
 			WorldKey: ng.WorldKey, PersonaKey: ng.PersonaKey, Name: ng.Name,
-			DisplayName: strings.TrimSpace(ng.DisplayName), Settings: ng.Settings,
+			DisplayName: strings.TrimSpace(ng.DisplayName), Settings: normSettings,
 		}
 		w.Characters = s.charactersLocked(ng.WorldKey)
 		var addedBytes int64

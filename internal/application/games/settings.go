@@ -17,6 +17,8 @@ type SettingsFields struct {
 	ObjectiveCheck  *string
 	OptionsAlwaysOn *string
 	AllowRoomChange *string
+	Nudges          *string
+	Events          *string
 	AuthorsNote     *string
 }
 
@@ -57,6 +59,16 @@ func (f SettingsFields) Read() (story.GameSettings, error) {
 	}
 	if out.AllowRoomChange, err = readCheckboxDefaultOff(f.AllowRoomChange, "Allow changing the Room"); err != nil {
 		return story.GameSettings{}, err
+	}
+	if f.Nudges == nil || strings.TrimSpace(*f.Nudges) == "" {
+		out.Nudges = story.NudgesNormal
+	} else if out.Nudges, err = story.ParseNudgesMode(*f.Nudges); err != nil {
+		return story.GameSettings{}, &InvalidError{err.Error()}
+	}
+	if f.Events == nil || strings.TrimSpace(*f.Events) == "" {
+		out.Events = story.EventsNormal
+	} else if out.Events, err = story.ParseEventsMode(*f.Events); err != nil {
+		return story.GameSettings{}, &InvalidError{err.Error()}
 	}
 	if f.AuthorsNote != nil {
 		out.AuthorsNote = *f.AuthorsNote

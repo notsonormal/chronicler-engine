@@ -12,6 +12,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
@@ -96,6 +97,55 @@ func TestACreateThatCannotBeUsedMakesNoGame(t *testing.T) {
 	}
 	if _, ok, _ := svc.Initial(ctx); ok {
 		t.Fatal("a refused create made a Game active")
+	}
+}
+
+func TestSettingsFieldsReadDefaultsAndValidatesNudgesAndEvents(t *testing.T) {
+	t.Parallel()
+	strPtr := func(s string) *string { return &s }
+	base := func() games.SettingsFields {
+		return games.SettingsFields{
+			NarratorMode: strPtr("novel"),
+			Perspective:  strPtr("second"),
+			Tense:        strPtr("past"),
+			System:       strPtr("s"),
+			Quantifier:   strPtr("q"),
+			Impersonate:  strPtr("i"),
+			Options:      strPtr("o"),
+		}
+	}
+
+	got, err := base().Read()
+	if err != nil {
+		t.Fatalf("omitted nudges/events failed: %v", err)
+	}
+	if got.Nudges != story.NudgesNormal || got.Events != story.EventsNormal {
+		t.Fatalf("omitted defaulted to (%q, %q), want normal/normal", got.Nudges, got.Events)
+	}
+
+	empty := base()
+	empty.Nudges, empty.Events = strPtr(""), strPtr("  ")
+	got, err = empty.Read()
+	if err != nil || got.Nudges != story.NudgesNormal || got.Events != story.EventsNormal {
+		t.Fatalf("empty defaulted to (%+v, %v)", got, err)
+	}
+
+	custom := base()
+	custom.Nudges, custom.Events = strPtr("off"), strPtr("manual")
+	got, err = custom.Read()
+	if err != nil || got.Nudges != story.NudgesOff || got.Events != story.EventsManual {
+		t.Fatalf("explicit values = (%+v, %v)", got, err)
+	}
+
+	badNudge := base()
+	badNudge.Nudges = strPtr("fast")
+	if _, err := badNudge.Read(); err == nil {
+		t.Fatal("expected error for invalid nudges")
+	}
+	badEvent := base()
+	badEvent.Events = strPtr("auto")
+	if _, err := badEvent.Read(); err == nil {
+		t.Fatal("expected error for invalid events")
 	}
 }
 

@@ -167,13 +167,13 @@ func (p *playStore) insertGame(ctx context.Context, q queryer, g story.Game, w w
 	now := p.db.now()
 	g.CreatedAt, g.UpdatedAt, g.Failure = now, now, nil
 	res, err := q.ExecContext(ctx, `INSERT INTO games(world_key,persona_key,name,display_name,created_at,updated_at,narrator_mode,perspective,tense,
-preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options,options_always_on,allow_room_change,authors_note,failure_line,failure_raw)
-VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)`,
+preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options,options_always_on,allow_room_change,nudges,events,authors_note,failure_line,failure_raw)
+VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)`,
 		g.WorldKey, g.PersonaKey, g.Name, g.DisplayName, formatTime(now), formatTime(now),
 		g.Settings.NarratorMode, g.Settings.Perspective, g.Settings.Tense,
 		g.Settings.Presets.System, g.Settings.Presets.Quantifier, g.Settings.Presets.ObjectiveCheck,
 		g.Settings.Presets.Impersonate, g.Settings.Presets.Options,
-		boolInt(g.Settings.OptionsAlwaysOn), boolInt(g.Settings.AllowRoomChange), g.Settings.AuthorsNote)
+		boolInt(g.Settings.OptionsAlwaysOn), boolInt(g.Settings.AllowRoomChange), g.Settings.Nudges.OrDefault(), g.Settings.Events.OrDefault(), g.Settings.AuthorsNote)
 	if err != nil {
 		if isUnique(err, "games.name") {
 			return 0, dupErr()
@@ -210,8 +210,13 @@ func (p *playStore) CreateGame(ctx context.Context, g story.NewGame) (ident.Game
 	if strings.TrimSpace(g.Name) == "" || strings.TrimSpace(g.DisplayName) == "" {
 		return 0, bad("game name and display name must not be empty")
 	}
+	normSettings, err := g.Settings.NormalizeAndCheck()
+	if err != nil {
+		return 0, bad("%s", err)
+	}
+	g.Settings = normSettings
 	var id ident.GameID
-	err := p.db.writeStory(ctx, func(q queryer) error {
+	err = p.db.writeStory(ctx, func(q queryer) error {
 		w, err := p.cat.worldQ(ctx, q, g.WorldKey)
 		if err != nil {
 			return err

@@ -32,6 +32,12 @@ func Migrations() []ports.Migration {
 		{Version: 19, Name: "llm_prompt_parts_and_swipe_links", SQL: promptPartsAndSwipeLinksSQL},
 		{Version: 20, Name: "connection_structured_answers", SQL: "ALTER TABLE connections ADD COLUMN structured_answers INTEGER NOT NULL DEFAULT 0 CHECK (structured_answers IN (0,1));"},
 		{Version: 21, Name: "card_overlay_typed_ids", SQL: cardOverlayTypedIDsSQL},
+		{
+			Version: 22,
+			Name:    "game_nudges_and_events",
+			SQL: `ALTER TABLE games ADD COLUMN nudges TEXT NOT NULL DEFAULT 'normal' CHECK (nudges IN ('off','normal','instant'));
+ALTER TABLE games ADD COLUMN events TEXT NOT NULL DEFAULT 'normal' CHECK (events IN ('manual','normal','instant'));`,
+		},
 	}
 }
 

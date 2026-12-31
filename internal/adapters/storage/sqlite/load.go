@@ -15,7 +15,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-const gameCols = "id,world_key,persona_key,name,display_name,created_at,updated_at,narrator_mode,perspective,tense,preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options,options_always_on,allow_room_change,authors_note,failure_line,failure_raw"
+const gameCols = "id,world_key,persona_key,name,display_name,created_at,updated_at,narrator_mode,perspective,tense,preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options,options_always_on,allow_room_change,nudges,events,authors_note,failure_line,failure_raw"
 
 func scanGame(sc rowScanner) (story.Game, error) {
 	var g story.Game
@@ -25,9 +25,10 @@ func scanGame(sc rowScanner) (story.Game, error) {
 		&g.Settings.NarratorMode, &g.Settings.Perspective, &g.Settings.Tense,
 		&g.Settings.Presets.System, &g.Settings.Presets.Quantifier, &g.Settings.Presets.ObjectiveCheck,
 		&g.Settings.Presets.Impersonate, &g.Settings.Presets.Options,
-		&g.Settings.OptionsAlwaysOn, &g.Settings.AllowRoomChange, &g.Settings.AuthorsNote, &fl, &fr); err != nil {
+		&g.Settings.OptionsAlwaysOn, &g.Settings.AllowRoomChange, &g.Settings.Nudges, &g.Settings.Events, &g.Settings.AuthorsNote, &fl, &fr); err != nil {
 		return g, err
 	}
+	g.Settings = g.Settings.WithDefaults()
 	var err error
 	if g.CreatedAt, err = parseTime(created); err != nil {
 		return g, err

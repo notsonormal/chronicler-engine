@@ -14,6 +14,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -25,6 +26,8 @@ type stashedReading struct {
 	persona     world.Persona
 	perspective world.Perspective
 	tense       world.Tense
+	nudges      story.NudgesMode
+	events      story.EventsMode
 }
 
 func resolveCutFloor(c jobspec.CutFloor, current ident.MessageID) ident.MessageID {
@@ -138,6 +141,8 @@ func settingsSnapshotOf(g story.Game) jobspec.Settings {
 		OptionsAfterNarration: g.Settings.OptionsAlwaysOn,
 		Perspective:           string(g.Settings.Perspective),
 		Tense:                 string(g.Settings.Tense),
+		Nudges:                g.Settings.Nudges.OrDefault(),
+		Events:                g.Settings.Events.OrDefault(),
 		AuthorsNote:           g.Settings.AuthorsNote,
 		Presets:               g.Settings.Presets,
 	}
@@ -425,6 +430,10 @@ func (s *storeAdapter) SetRoom(ctx context.Context, id jobspec.GameID, choice ru
 }
 
 func (s *storeAdapter) SaveSettings(ctx context.Context, id jobspec.GameID, displayName string, chosen story.GameSettings) error {
+	var err error
+	if chosen, err = chosen.NormalizeAndCheck(); err != nil {
+		return &jobspec.InvalidError{Why: err.Error()}
+	}
 	g, err := s.b.store.Game(ctx, id)
 	if errors.Is(err, errtext.ErrNotFound) {
 		return &jobspec.InvalidError{Why: "Game not found"}
@@ -448,6 +457,64 @@ func (s *storeAdapter) SaveSettings(ctx context.Context, id jobspec.GameID, disp
 		return &jobspec.InvalidError{Why: err.Error()}
 	}
 	return err
+}
+
+func triggerByKey(triggers []world.Trigger, key ident.TriggerKey) (world.Trigger, bool) {
+	for _, tr := range triggers {
+		if tr.Key == key {
+			return tr, true
+		}
+	}
+	return world.Trigger{}, false
+}
+
+func (s *storeAdapter) ReadyEvent(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, trigger ident.TriggerKey) (*jobspec.Fired, error) {
+	g, err := s.b.store.Game(ctx, id)
+	if err != nil {
+		return nil, &jobspec.ReadError{Record: jobspec.RecordGame, Err: err}
+	}
+	w, err := loadWorld(ctx, s.b.store, g.WorldKey)
+	if err != nil {
+		return nil, &jobspec.ReadError{Record: jobspec.RecordWorld, Err: err}
+	}
+	persona, err := loadPersona(ctx, s.b.store, g.PersonaKey)
+	if err != nil {
+		return nil, &jobspec.ReadError{Record: jobspec.RecordPersona, Err: err}
+	}
+	msgs, err := s.b.store.Story(ctx, id)
+	if err != nil {
+		return nil, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
+	}
+	if len(msgs) == 0 || msgs[len(msgs)-1].ID != message {
+		return nil, &jobspec.InvalidError{Why: "That event is not ready."}
+	}
+	state, ok := activeSwipeState(msgs[len(msgs)-1])
+	if !ok {
+		return nil, &jobspec.ReadError{Record: jobspec.RecordStartState, Err: errors.New("active swipe index out of range")}
+	}
+	for _, tr := range rules.ReadyEvents(state, w, g.Settings) {
+		if tr.Key != trigger {
+			continue
+		}
+		cardChanges, err := s.b.store.CardChanges(ctx, id)
+		if err != nil {
+			return nil, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
+		}
+		playerChanges, err := s.b.store.PlayerChanges(ctx, id)
+		if err != nil {
+			return nil, &jobspec.ReadError{Record: jobspec.RecordStory, Err: err}
+		}
+		overlaid := overlayCards(w.Characters, persona, cardChanges, playerChanges, nil)
+		dir := preset.VarsFor(overlaid.Persona, g.Settings.Perspective, g.Settings.Tense).Render(tr.Narration.Direction)
+		return &jobspec.Fired{
+			TriggerKey: tr.Key,
+			Repeat:     tr.Repeat,
+			Name:       tr.Narration.Name,
+			Text:       dir,
+			Manual:     true,
+		}, nil
+	}
+	return nil, &jobspec.InvalidError{Why: "That event is not ready."}
 }
 
 func (s *storeAdapter) SavePlayerChanges(ctx context.Context, id jobspec.GameID, edit jobspec.PlayerCardEdit) (bool, error) {
@@ -742,6 +809,11 @@ func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspe
 	case story.MessageEventNarration:
 		sw.EventRecord = story.CloneEventRecord(active.EventRecord)
 		rules.MarkEventFired(&sw.State, sw.EventRecord)
+		if hasWorld && sw.EventRecord != nil {
+			if tr, ok := triggerByKey(w.Triggers, sw.EventRecord.TriggerKey); ok {
+				rules.ApplyManualEventLoads(&sw.State, tr, w, mid, 0)
+			}
+		}
 	case story.MessageOpeningNarration:
 		sw.StartPremise = active.StartPremise
 	case story.MessageTypedInput:
@@ -777,12 +849,22 @@ func (t *txAdapter) AddSwipe(_ context.Context, _ jobspec.GameID, message jobspe
 	return nil
 }
 
-func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap any, text string, llmMessageID *int64) error {
+func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap any, fired *jobspec.Fired, text string, llmMessageID *int64) error {
 	state, err := t.lastState()
 	if err != nil {
 		return err
 	}
-	evRecord := story.CloneEventRecord(state.EventRecord)
+	var evRecord *story.EventRecord
+	if fired != nil && fired.Manual {
+		evRecord = &story.EventRecord{
+			TriggerKey: fired.TriggerKey,
+			Repeat:     fired.Repeat,
+			Name:       fired.Name,
+			Direction:  fired.Text,
+		}
+	} else {
+		evRecord = story.CloneEventRecord(state.EventRecord)
+	}
 	swState := story.CloneSwipeState(state)
 	swState.EventRecord = nil
 	swState.PlayerChosenRoom = false
@@ -795,9 +877,20 @@ func (t *txAdapter) AddEvent(_ context.Context, _ jobspec.GameID, worldSnap any,
 		return err
 	}
 	if w, hasWorld := worldSnap.(world.World); hasWorld {
+		changed := false
+		if fired != nil && fired.Manual && evRecord != nil {
+			if tr, ok := triggerByKey(w.Triggers, evRecord.TriggerKey); ok {
+				beforeLoaded := len(swState.LoadedEntries.Characters) + len(swState.LoadedEntries.Lore)
+				beforeHeld := len(swState.HeldByRepeatingTriggers)
+				rules.ApplyManualEventLoads(&swState, tr, w, eid, 0)
+				if len(swState.LoadedEntries.Characters)+len(swState.LoadedEntries.Lore) != beforeLoaded || len(swState.HeldByRepeatingTriggers) != beforeHeld {
+					changed = true
+				}
+			}
+		}
 		baseCount := len(swState.LoadedEntries.Characters) + len(swState.LoadedEntries.Lore)
 		swState.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, text, eid)
-		if len(swState.LoadedEntries.Characters)+len(swState.LoadedEntries.Lore) > baseCount {
+		if changed || len(swState.LoadedEntries.Characters)+len(swState.LoadedEntries.Lore) > baseCount {
 			if err := t.gtx.SaveSwipeState(eid, swState); err != nil {
 				return err
 			}
@@ -836,7 +929,7 @@ func (t *txAdapter) SaveQuantifierResult(_ context.Context, _ jobspec.GameID, me
 	if !found {
 		return &jobspec.ReadError{Record: jobspec.RecordSavedState, Err: errtext.ErrNotFound}
 	}
-	outcome, err := rules.Apply(rulesKindOf(msgKind), current, stashed.result, res.Done, eventTrigger, stashed.world, stashed.persona, stashed.perspective, stashed.tense, mid, resolveCutFloor(cf, mid))
+	outcome, err := rules.Apply(rulesKindOf(msgKind), current, stashed.result, res.Done, eventTrigger, stashed.world, stashed.persona, stashed.perspective, stashed.tense, stashed.nudges, stashed.events, mid, resolveCutFloor(cf, mid))
 	if err != nil {
 		return fmt.Errorf("%s: %w", err.Error(), jobspec.ErrContradiction)
 	}
@@ -928,6 +1021,11 @@ func (t *txAdapter) DraftUse(_ context.Context, _ jobspec.GameID, message jobspe
 			dir = sw.ImpersonateDirection
 		case story.MessageEventNarration:
 			rules.MarkEventFired(&swState, sw.EventRecord)
+			if hasWorld && sw.EventRecord != nil {
+				if tr, ok := triggerByKey(w.Triggers, sw.EventRecord.TriggerKey); ok {
+					rules.ApplyManualEventLoads(&swState, tr, w, mid, 0)
+				}
+			}
 		case story.MessageOpeningNarration:
 			if hasWorld && sw.StartPremise != "" {
 				swState.LoadedEntries.RecordMatchesAt(w.Lorebook, w.Characters, sw.StartPremise, 0)

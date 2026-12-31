@@ -469,6 +469,10 @@ func (s *memStore) restoreGames(snap Snapshot) error {
 		if err := gs.Game.Settings.Presets.Check(gs.Game.Settings.NarratorMode, s.presetLookup(nil)); err != nil {
 			return err
 		}
+		var normErr error
+		if gs.Game.Settings, normErr = gs.Game.Settings.NormalizeAndCheck(); normErr != nil {
+			return bad("%s", normErr)
+		}
 		if len(gs.Messages) == 0 {
 			return bad("snapshot game %d has no messages", gid)
 		}

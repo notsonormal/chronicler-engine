@@ -53,6 +53,8 @@ type Settings struct {
 	OptionsAfterNarration bool
 	Perspective           string
 	Tense                 string
+	Nudges                story.NudgesMode
+	Events                story.EventsMode
 	AuthorsNote           string
 	Presets               settings.ModePresetBundle
 }
@@ -63,6 +65,7 @@ const (
 	RequestAction            Request = "Action"
 	RequestRetry             Request = "Retry"
 	RequestRetrigger         Request = "Retrigger"
+	RequestTriggerEvent      Request = "TriggerEvent"
 	RequestRewrite           Request = "Rewrite"
 	RequestAnotherDraft      Request = "AnotherDraft"
 	RequestDraftShow         Request = "DraftShow"
@@ -151,6 +154,7 @@ type Reply struct {
 const (
 	WordsAction            = "the Action was not sent"
 	WordsRetry             = "the Retry was not started"
+	WordsTriggerEvent      = "the event was not started"
 	WordsDraftStart        = "the Draft was not started"
 	WordsDraftShow         = "the Draft was not shown"
 	WordsDraftUse          = "the Draft was not used"
@@ -190,6 +194,7 @@ type Engine interface {
 	Send(ctx context.Context, game GameRef, action Action) Reply
 	Retry(ctx context.Context, game GameRef, last MessageID) Reply
 	Retrigger(ctx context.Context, game GameRef, last MessageID) Reply
+	TriggerEvent(ctx context.Context, game GameRef, last MessageID, trigger ident.TriggerKey) Reply
 	Rewrite(ctx context.Context, game GameRef, last MessageID, request string) Reply
 	AnotherDraft(ctx context.Context, game GameRef, last MessageID) Reply
 	// Refused for a Draft of an earlier request (R20b).

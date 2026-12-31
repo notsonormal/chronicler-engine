@@ -167,6 +167,8 @@ func TestResetKeepsDisplayNameAndGameSettings(t *testing.T) {
 		Presets:         settings.ModePresetBundle{System: "sys_custom", Quantifier: "quant_custom", ObjectiveCheck: "oc_custom", Impersonate: "imp_custom", Options: "opt_custom"},
 		OptionsAlwaysOn: true,
 		AllowRoomChange: true,
+		Nudges:          story.NudgesNormal,
+		Events:          story.EventsNormal,
 		AuthorsNote:     "  Nobody lies here.\n  ",
 	}
 	if g.DisplayName != "Custom Watch" || g.Settings != want {
