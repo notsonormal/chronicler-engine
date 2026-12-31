@@ -7,7 +7,6 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
-	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
@@ -103,13 +102,7 @@ func isEmptyUnchosenFile(part *multipart.Part, data []byte) bool {
 }
 
 func (s *server) writeCardFormError(w http.ResponseWriter, words httpkit.Words, item string, err error) {
-	item = strings.TrimSpace(item)
-	noun := words.Noun
-	if item != "" {
-		noun += ` "` + item + `"`
-	}
-	what := "the " + noun + " " + words.Predicate
-	prefix := strings.ToUpper(what[:1]) + what[1:]
+	prefix := wordsPrefix(words, item)
 
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {

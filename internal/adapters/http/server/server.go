@@ -1,10 +1,7 @@
 package server
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,11 +9,8 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"path"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
@@ -66,11 +60,9 @@ type Deps struct {
 
 type server struct {
 	Deps
-	log   *slog.Logger
-	etags sync.Map
-	// Embedded files have no time of their own, so every file shares this Last-Modified.
-	modified time.Time
-	parts    map[string]partRenderer
+	log    *slog.Logger
+	assets *assetServer
+	parts  map[string]partRenderer
 }
 
 type Server struct {
@@ -83,9 +75,15 @@ func New(deps Deps) *Server {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	s := &server{Deps: deps, log: log, modified: time.Now().UTC().Truncate(time.Second)}
+	s := &server{
+		Deps:   deps,
+		log:    log,
+		assets: newAssetServer(deps.Assets, deps.DataDirs, deps.ResolveStaticImage),
+	}
 	s.parts = s.partRenderers()
 	mux := http.NewServeMux()
+	dialogMatcher := http.NewServeMux()
+	nop := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
 	table := s.routeTable()
 	routes := make([]RouteInfo, 0, len(table))
 	for _, entry := range table {
@@ -112,11 +110,10 @@ func New(deps Deps) *Server {
 		default:
 			panic("server: unknown route scope for " + pattern)
 		}
-		if entry.Words.Noun != "" {
-			other := http.MethodGet
-			if entry.Method == http.MethodGet {
-				other = http.MethodPost
-			}
+		if entry.dialog {
+			dialogMatcher.Handle(pattern, nop)
+		}
+		if other, ok := entry.alternateMethod(); ok {
 			mux.HandleFunc(other+" "+entry.Pattern, s.methodNotAllowed(entry.Words))
 		}
 	}
@@ -127,9 +124,13 @@ func New(deps Deps) *Server {
 		}
 		mux.ServeHTTP(w, r)
 	})
-	handler := httpkit.StampPosts(deps.Ledger, httpkit.RefuseCrossSite(base))
+	isDialog := func(r *http.Request) bool {
+		_, pattern := dialogMatcher.Handler(r)
+		return pattern != ""
+	}
+	handler := httpkit.StampPosts(deps.Ledger, isDialog, httpkit.RefuseCrossSite(base))
 	return &Server{
-		Handler: s.observeRequests(handler),
+		Handler: observeRequests(log, handler),
 		Routes:  routes,
 	}
 }
@@ -168,7 +169,7 @@ func routeOf(r *http.Request) string {
 	return r.URL.Path
 }
 
-func (s *server) observeRequests(next http.Handler) http.Handler {
+func observeRequests(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec := &responseRecorder{ResponseWriter: w}
 		panicked := true
@@ -180,7 +181,7 @@ func (s *server) observeRequests(next http.Handler) http.Handler {
 			if err, ok := p.(error); ok && errors.Is(err, http.ErrAbortHandler) {
 				panic(p)
 			}
-			s.log.Error("http panic", "method", r.Method, "route", routeOf(r), "panic", fmt.Sprint(p))
+			log.Error("http panic", "method", r.Method, "route", routeOf(r), "panic", fmt.Sprint(p))
 			if !rec.wroteHeader {
 				httpkit.Fragment(rec, http.StatusInternalServerError, "Internal server error.")
 			}
@@ -196,13 +197,13 @@ func (s *server) observeRequests(next http.Handler) http.Handler {
 			if rec.log.Err != "" {
 				attrs = append(attrs, "error", rec.log.Err)
 			}
-			s.log.Error("http internal error", attrs...)
+			log.Error("http internal error", attrs...)
 		case rec.status == http.StatusBadRequest || rec.status == http.StatusConflict:
 			attrs := []any{"method", r.Method, "route", routeOf(r), "status", rec.status}
 			if rec.log.Reason != "" {
 				attrs = append(attrs, "reason", rec.log.Reason)
 			}
-			s.log.Debug("http request refused", attrs...)
+			log.Debug("http request refused", attrs...)
 		}
 	})
 }
@@ -214,48 +215,6 @@ func (s *server) methodNotAllowed(words httpkit.Words) http.HandlerFunc {
 		}
 		httpkit.Fragment(w, http.StatusMethodNotAllowed, words.Sentence())
 	}
-}
-
-func (s *server) index(w http.ResponseWriter, r *http.Request) { s.serve(w, r, "index.html") }
-
-func (s *server) asset(w http.ResponseWriter, r *http.Request) { s.serve(w, r, r.PathValue("file")) }
-
-// The 404 shares a file's revalidation line so a file that appears later is not hidden behind a
-// cached miss.
-func notFound(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-cache")
-	http.NotFound(w, r)
-}
-
-// The browser asks again on each load and gets a 304 while the file is the same, so
-// `index.html` needs no version in its script URLs.
-func (s *server) serve(w http.ResponseWriter, r *http.Request, name string) {
-	name = path.Clean(name)
-	if !fs.ValidPath(name) {
-		notFound(w, r)
-		return
-	}
-	content, err := fs.ReadFile(s.Assets, name)
-	if err != nil {
-		notFound(w, r)
-		return
-	}
-	etag, ok := s.etags.Load(name)
-	if !ok {
-		sum := sha256.Sum256(content)
-		etag, _ = s.etags.LoadOrStore(name, `"`+hex.EncodeToString(sum[:8])+`"`)
-	}
-	w.Header().Set("Cache-Control", "no-cache")
-	tag, _ := etag.(string)
-	w.Header().Set("ETag", tag)
-	http.ServeContent(w, r, name, s.modified, bytes.NewReader(content))
-}
-
-func (s *server) health(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte("ok\n"))
 }
 
 func (s *server) changes(w http.ResponseWriter, _ *http.Request) {

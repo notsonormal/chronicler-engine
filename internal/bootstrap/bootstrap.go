@@ -433,7 +433,6 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 	}
 
 	handler := server.NewStaticMiddleware(server.StaticDeps{
-		Renderer:           renderer,
 		Assets:             assets.Files,
 		DataDirs:           cfg.DataDirs,
 		ResolveStaticImage: datafiles.ResolveStaticImage,

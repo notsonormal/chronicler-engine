@@ -72,11 +72,13 @@ type Stamper interface {
 }
 
 // The stamp is read when the handler first writes, so it reflects the revision after the
-// handler's own write.
-func StampPosts(ledger Stamper, next http.Handler) http.Handler {
+// handler's own write. isDialog reports whether a 2xx POST answer should be stamped as a
+// dialog completion; nil treats no route as a dialog.
+func StampPosts(ledger Stamper, isDialog func(*http.Request) bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
-			w = &stampingWriter{ResponseWriter: w, ledger: ledger, dialog: r.URL.Path == "/games" || r.URL.Path == "/games/import"}
+			dialog := isDialog != nil && isDialog(r)
+			w = &stampingWriter{ResponseWriter: w, ledger: ledger, dialog: dialog}
 		}
 		next.ServeHTTP(w, r)
 	})

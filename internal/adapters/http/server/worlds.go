@@ -132,10 +132,6 @@ func (s *server) importWorld(w http.ResponseWriter, r *http.Request) {
 	}
 	imported, err := s.Worlds.Import(r.Context(), fileData)
 	if err != nil {
-		if errors.Is(err, catalogue.ErrWorldFileTooLarge) {
-			s.writeZipTooLarge(w, "The World was not imported: The World file is larger than %d MB.", catalogue.MaxWorldFileBytes)
-			return
-		}
 		s.writeSettingsError(w, r.Method, importWorldWords, "", err, false)
 		return
 	}

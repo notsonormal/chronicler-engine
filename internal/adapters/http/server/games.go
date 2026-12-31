@@ -10,7 +10,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
-	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
@@ -25,11 +24,7 @@ type Games interface {
 	Import(ctx context.Context, raw []byte) (ident.GameID, error)
 }
 
-const (
-	gameNotStarted   = "The Game was not started."
-	settingsNotSaved = "The Game settings were not saved."
-	formNotOpened    = "The form was not opened."
-)
+const formNotOpened = "The form was not opened."
 
 func writeDialog(w http.ResponseWriter, html string, err error) {
 	if err != nil {
@@ -38,10 +33,6 @@ func writeDialog(w http.ResponseWriter, html string, err error) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(html))
-}
-
-func parseGameID(raw string) (ident.GameID, bool) {
-	return httpkit.ParseGameID(raw)
 }
 
 func settingsFieldsFromForm(form url.Values) games.SettingsFields {
@@ -75,34 +66,16 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 			DisplayName: form.Get("display_name"), Settings: &chosen,
 		})
 	}
-	var invalid *games.InvalidError
-	switch {
-	case err == nil:
+	if err == nil {
 		w.Header().Set(httpkit.GameAnswerHeader, id.String())
 		w.WriteHeader(http.StatusOK)
-	case errors.Is(err, errtext.ErrStorageLimit):
-		if rl := httpkit.RequestLogFor(w); rl != nil {
-			rl.Reason = "storage-limit"
-		}
-		s.Ledger.WriteRejected(http.StatusRequestEntityTooLarge)
-		httpkit.Fragment(w, http.StatusRequestEntityTooLarge, gameNotStarted, ensurePeriod(stripSentinel(err)))
-	case errors.As(err, &invalid):
-		if rl := httpkit.RequestLogFor(w); rl != nil {
-			rl.Reason = "invalid"
-		}
-		s.Ledger.WriteRejected(http.StatusBadRequest)
-		httpkit.Fragment(w, http.StatusBadRequest, gameNotStarted, err.Error())
-	default:
-		if rl := httpkit.RequestLogFor(w); rl != nil {
-			rl.Err = err.Error()
-		}
-		s.Ledger.WriteRejected(http.StatusInternalServerError)
-		httpkit.Fragment(w, http.StatusInternalServerError, gameNotStarted, err.Error())
+		return
 	}
+	s.writeSettingsError(w, r.Method, gameWords, "", err, false)
 }
 
 func (s *server) switchGame(w http.ResponseWriter, r *http.Request) {
-	id, ok := parseGameID(r.PathValue("id"))
+	id, ok := httpkit.ParseGameID(r.PathValue("id"))
 	if !ok {
 		s.Ledger.WriteRejected(http.StatusBadRequest)
 		httpkit.Fragment(w, http.StatusBadRequest, switchGameWords.Sentence(), "Invalid Game id.")
@@ -118,7 +91,7 @@ func (s *server) switchGame(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) deleteGame(w http.ResponseWriter, r *http.Request) {
-	id, ok := parseGameID(r.PathValue("id"))
+	id, ok := httpkit.ParseGameID(r.PathValue("id"))
 	if !ok {
 		s.Ledger.WriteRejected(http.StatusBadRequest)
 		httpkit.Fragment(w, http.StatusBadRequest, deleteGameWords.Sentence(), "Invalid Game id.")
@@ -150,10 +123,10 @@ func (s *server) resetGame(w http.ResponseWriter, r *http.Request, game ident.Ga
 }
 
 func (s *server) saveGameSettings(w http.ResponseWriter, r *http.Request) {
-	id, ok := parseGameID(r.PathValue("id"))
+	id, ok := httpkit.ParseGameID(r.PathValue("id"))
 	if !ok {
 		s.Ledger.WriteRejected(http.StatusBadRequest)
-		httpkit.Fragment(w, http.StatusBadRequest, settingsNotSaved, "Invalid Game id.")
+		httpkit.Fragment(w, http.StatusBadRequest, saveGameSettingsWords.Sentence(), "Invalid Game id.")
 		return
 	}
 	if !s.parseForm(w, r, saveGameSettingsWords) {
@@ -165,11 +138,7 @@ func (s *server) saveGameSettings(w http.ResponseWriter, r *http.Request) {
 	// The engine refuses a busy Game before an empty Display name, and an empty Display name goes
 	// before the other fields.
 	if _, ok := story.ParseDisplayName(displayName); ok && err != nil {
-		if rl := httpkit.RequestLogFor(w); rl != nil {
-			rl.Reason = "invalid"
-		}
-		s.Ledger.WriteRejected(http.StatusBadRequest)
-		httpkit.Fragment(w, http.StatusBadRequest, "The Game settings were not saved: "+err.Error())
+		s.writeSettingsError(w, r.Method, saveGameSettingsWords, "", err, false)
 		return
 	}
 	ref := jobspec.GameRef{Kind: jobspec.NamesNothing}
@@ -177,7 +146,7 @@ func (s *server) saveGameSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) gameSettingsForm(w http.ResponseWriter, r *http.Request) {
-	id, ok := parseGameID(r.PathValue("id"))
+	id, ok := httpkit.ParseGameID(r.PathValue("id"))
 	if !ok {
 		httpkit.Fragment(w, http.StatusBadRequest, formNotOpened, "Invalid Game id.")
 		return
@@ -210,7 +179,7 @@ func (s *server) newGameForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) exportGame(w http.ResponseWriter, r *http.Request) {
-	id, ok := parseGameID(r.PathValue("id"))
+	id, ok := httpkit.ParseGameID(r.PathValue("id"))
 	if !ok {
 		httpkit.Fragment(w, http.StatusBadRequest, exportGameWords.Sentence(), "Invalid Game id.")
 		return
@@ -251,10 +220,6 @@ func (s *server) importGame(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := s.Games.Import(r.Context(), fileData)
 	if err != nil {
-		if errors.Is(err, games.ErrGameFileTooLarge) {
-			s.writeZipTooLarge(w, "The Game was not imported: The Game file is larger than %d MB.", games.MaxGameFileBytes)
-			return
-		}
 		s.writeSettingsError(w, r.Method, importGameWords, "", err, false)
 		return
 	}

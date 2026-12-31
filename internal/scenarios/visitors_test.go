@@ -160,7 +160,6 @@ func newVisitorRig(t *testing.T, opts visitorRigOpts) *visitorRig {
 	t.Cleanup(func() { _ = mgr.Close() })
 
 	handler := server.NewStaticMiddleware(server.StaticDeps{
-		Renderer:           renderer,
 		Assets:             assets.Files,
 		DataDirs:           []string{dataDir},
 		ResolveStaticImage: datafiles.ResolveStaticImage,
