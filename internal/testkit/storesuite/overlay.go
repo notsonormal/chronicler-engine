@@ -805,7 +805,7 @@ func testImportWorldAtomic(t *testing.T, design memstore.Design) {
 				Secrets:         "Keeps the spare key",
 				ExampleDialogue: `"Who goes there?"`,
 				Inventory:       []string{"lantern"},
-				Relationships:   []world.Relationship{{With: "c2", Static: "Partner"}},
+				Relationships:   []world.Relationship{{With: "c2", Static: "Partner"}, {WithPersona: true, Static: "Trusts traveler"}},
 				ProfileImage:    world.UploadedImagePrefix + img.Hash,
 				HeadshotImage:   world.UploadedImagePrefix + img.Hash,
 			},
@@ -978,7 +978,7 @@ func assertFieldUnionPopulated(t *testing.T, w world.World, ch world.Character, 
 					continue
 				}
 				fieldPath := prefix + "." + sf.Name
-				if fieldPath == "World.Characters" {
+				if fieldPath == "World.Characters" || fieldPath == "Persona.Relationships[].WithPersona" {
 					continue
 				}
 				if !nonZero[fieldPath] {

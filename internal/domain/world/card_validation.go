@@ -134,10 +134,25 @@ func ParseRelationshipsJSON(raw string) ([]Relationship, error) {
 
 func ValidateAndCleanRelationships(selfKey ident.CharacterID, relationships []Relationship) ([]Relationship, error) {
 	seen := make(map[ident.CharacterID]struct{}, len(relationships))
+	seenPersona := false
 	cleaned := make([]Relationship, 0, len(relationships))
 	for _, rel := range relationships {
 		with := ident.CharacterID(strings.TrimSpace(string(rel.With)))
 		staticText := strings.TrimSpace(rel.Static)
+		if rel.WithPersona {
+			if with != "" {
+				return nil, errtext.New("A Persona relationship cannot also name a Character")
+			}
+			if staticText == "" {
+				return nil, errtext.New("Relationship with the Persona needs a description")
+			}
+			if seenPersona {
+				return nil, errtext.New("Duplicate relationship with the Persona")
+			}
+			seenPersona = true
+			cleaned = append(cleaned, Relationship{WithPersona: true, Static: staticText})
+			continue
+		}
 		if with == "" && staticText == "" {
 			continue
 		}

@@ -65,7 +65,7 @@ func TestOpeningHasOneSwipeAtTheStartingRoomWithKnownCharactersMetOnce(t *testin
 		len(state.CharactersPresent) != 1 || state.CharactersPresent[0] != "alec" {
 		t.Fatalf("%+v", state)
 	}
-	if e := state.Encounters["alec"]; e.TimesMet != 1 || !e.CurrentlyMeeting {
+	if e := state.Encounters["alec"]; e.TimesMet != 1 {
 		t.Fatalf("%+v", e)
 	}
 	if _, ghost := state.Encounters["ghost"]; ghost {

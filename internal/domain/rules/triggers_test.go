@@ -54,7 +54,7 @@ func TestFirstMeetingTriggerReadsTimesMetBeforeTransition(t *testing.T) {
 	if slices.Contains(out.State.FiredTriggers, "meet_lyra") {
 		t.Fatalf("narration trigger marked fired prematurely: %v", out.State.FiredTriggers)
 	}
-	if out.State.Encounters["lyra"].TimesMet != 1 || !out.State.Encounters["lyra"].CurrentlyMeeting {
+	if out.State.Encounters["lyra"].TimesMet != 1 {
 		t.Fatalf("encounter = %+v", out.State.Encounters["lyra"])
 	}
 

@@ -289,7 +289,7 @@ func testGameFileRecordsAndImport(t *testing.T, design memstore.Design) {
 				return e
 			}
 			ccIDs, e := tx.SaveCardChanges(msg1ID, 2, []story.NewCardChange{
-				{Origin: story.OriginMemoryWriter, SourceMessageID: msg1ID, TargetKind: story.CardCharacter, TargetID: "aria", TargetName: "Aria", Field: story.FieldRole, PartnerKind: story.CardPersona, PartnerID: "free-hero", PartnerName: "Free Rowan", ReplacedText: "Old role", NewText: "sw2-cc"},
+				{Origin: story.OriginMemoryWriter, SourceMessageID: msg1ID, TargetKind: story.CardCharacter, TargetID: "aria", TargetName: "Aria", Field: story.FieldRelationship, PartnerKind: story.CardCharacter, PartnerID: "bram", PartnerName: "Bram", ReplacedText: "Old role", NewText: "sw2-cc"},
 			})
 			if e != nil {
 				return e
@@ -634,7 +634,7 @@ func assertGameFileRecordsComplete(t *testing.T, rec ports.GameFileRecords) {
 					continue
 				}
 				fieldPath := prefix + "." + sf.Name
-				if fieldPath == "FreePersona.WorldKey" {
+				if fieldPath == "FreePersona.WorldKey" || fieldPath == "FreePersona.Relationships[].WithPersona" {
 					continue
 				}
 				if !nonZero[fieldPath] {

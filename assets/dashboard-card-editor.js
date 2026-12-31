@@ -75,6 +75,14 @@
     const items = rows.map(function (row) {
       const withEl = row.querySelector("[data-rel-with]");
       const textEl = row.querySelector("[data-rel-text]");
+      const selectedOpt = withEl && withEl.selectedIndex >= 0 ? withEl.options[withEl.selectedIndex] : null;
+      if (selectedOpt && selectedOpt.hasAttribute("data-rel-persona")) {
+        return {
+          with: "",
+          with_persona: true,
+          static: textEl ? textEl.value : "",
+        };
+      }
       return {
         with: withEl ? withEl.value : "",
         static: textEl ? textEl.value : "",

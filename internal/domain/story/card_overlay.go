@@ -34,7 +34,7 @@ type SkippedCardChange struct {
 type CardFieldState struct {
 	Field               CardField
 	PartnerKind         CardTargetKind
-	PartnerID           string
+	PartnerID           ident.CharacterID
 	PartnerName         string
 	EffectiveText       string
 	WorldText           string
@@ -53,13 +53,13 @@ type CardFieldState struct {
 
 type CardOverlayMetadata struct {
 	TargetKind    CardTargetKind
-	TargetID      string
+	TargetID      ident.CharacterID
 	Name          string
 	Fields        map[CardField]CardFieldState
 	Relationships []CardFieldState
 }
 
-func (m CardOverlayMetadata) Field(field CardField, partnerKind CardTargetKind, partnerID string) (CardFieldState, bool) {
+func (m CardOverlayMetadata) Field(field CardField, partnerKind CardTargetKind, partnerID ident.CharacterID) (CardFieldState, bool) {
 	canonical := CanonicalCardField(field)
 	if canonical != FieldRelationship {
 		st, ok := m.Fields[canonical]
@@ -89,7 +89,7 @@ type OverlaidCards struct {
 	CharacterMeta []CardOverlayMetadata
 }
 
-func (o OverlaidCards) Card(kind CardTargetKind, id string) (CardOverlayMetadata, bool) {
+func (o OverlaidCards) Card(kind CardTargetKind, id ident.CharacterID) (CardOverlayMetadata, bool) {
 	if kind == CardPersona {
 		return o.PersonaMeta, true
 	}
@@ -121,9 +121,9 @@ func OverlayCards(
 		CharacterMeta: make([]CardOverlayMetadata, 0, len(characters)),
 	}
 
-	knownChar := make(map[string]bool, len(characters))
+	knownChar := make(map[ident.CharacterID]bool, len(characters))
 	for _, ch := range characters {
-		knownChar[string(ch.ID)] = true
+		knownChar[ch.ID] = true
 	}
 
 	playerBySlot := make(map[slotKey]PlayerChange, len(playerChanges))
@@ -243,7 +243,7 @@ func OverlayCards(
 				} else if name := storyPartnerNames[partner]; name != "" {
 					partnerLabel = name
 				} else {
-					partnerLabel = partner.id
+					partnerLabel = string(partner.id)
 				}
 			}
 			st, skippedStrs := resolveRelationshipSlot(card.displayName, partner, partnerLabel, worldText, worldHasLine, pcPtr, storyBySlot[key])
@@ -254,19 +254,14 @@ func OverlayCards(
 			}
 			meta.Relationships = append(meta.Relationships, st)
 			if st.EffectiveHasLine {
-				var with string
+				var rel world.Relationship
 				if idx, ok := worldIdx[partner]; ok {
-					with = string(card.sheet.Relationships[idx].With)
+					rel = card.sheet.Relationships[idx]
 				} else {
-					with = deck.partnerRelationshipWith(card.target, partner)
-					if with == "" {
-						with = partnerLabel
-					}
+					rel = relationshipForTarget(partner)
 				}
-				nextRels = append(nextRels, world.Relationship{
-					With:   ident.CharacterID(with),
-					Static: st.EffectiveText,
-				})
+				rel.Static = st.EffectiveText
+				nextRels = append(nextRels, rel)
 			}
 		}
 		if len(nextRels) == 0 {

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -203,12 +204,27 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 	if err := chars.Delete(ctx, "harbor", "aria"); err != nil {
 		t.Fatal(err)
 	}
+	ariaCard, err := store.Character(ctx, "keep", "aria")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ariaCard.Relationships = append(ariaCard.Relationships, world.Relationship{WithPersona: true, Static: "Trusts the knight."})
+	editedAria, err := chars.Update(ctx, "keep", "aria", ariaCard, catalogue.PortraitUploads{})
+	if err != nil {
+		t.Fatalf("chars.Update with WithPersona: %v", err)
+	}
+	if len(editedAria.Relationships) != 2 || !editedAria.Relationships[1].WithPersona || editedAria.Relationships[1].Static != "Trusts the knight." {
+		t.Fatalf("editedAria.Relationships = %+v", editedAria.Relationships)
+	}
 	copied, err := chars.Copy(ctx, "keep", "aria", "harbor")
 	if err != nil {
 		t.Fatalf("chars.Copy: %v", err)
 	}
 	if copied.ID != "aria_2" || copied.WorldKey != "harbor" {
 		t.Fatalf("copied char = (%q, %q), want (aria_2, harbor)", copied.WorldKey, copied.ID)
+	}
+	if !reflect.DeepEqual(copied.Relationships, editedAria.Relationships) {
+		t.Fatalf("copied.Relationships = %+v, want %+v", copied.Relationships, editedAria.Relationships)
 	}
 
 	impact, err := chars.DeleteImpact(ctx, "keep", "bram")

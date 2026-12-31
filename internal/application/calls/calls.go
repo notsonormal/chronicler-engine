@@ -390,7 +390,7 @@ func buildPromptPartSpans(cleanMsgs []ports.Message, cleanParts []prompt.Part, s
 			continue
 		}
 		spans = append(spans, story.PromptPartSpan{
-			Kind:         string(p.Kind),
+			Kind:         p.Kind,
 			Item:         p.Item,
 			Name:         p.Name,
 			MessageIndex: sentIdx[p.Message],

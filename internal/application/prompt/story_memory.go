@@ -277,26 +277,27 @@ func renderChangeableCards(characters []world.Character, persona world.Persona, 
 	ordered := inIDOrder(characters)
 	blocks := make([]string, 0, len(ordered)+1)
 	escapedLabel := EscapeXML(pLabel)
+	resolveChar := func(with ident.CharacterID) string {
+		for _, other := range characters {
+			if other.ID == with {
+				return other.Name
+			}
+		}
+		return string(with)
+	}
 	for _, ch := range ordered {
 		blocks = append(blocks, renderOneChangeableCard(
 			"--- "+EscapeXML(ch.Name)+" ---",
 			ch.CardSheet,
 			escapedLabel,
-			func(with ident.CharacterID) string {
-				for _, other := range characters {
-					if other.ID == with {
-						return other.Name
-					}
-				}
-				return string(with)
-			},
+			resolveChar,
 		))
 	}
 	blocks = append(blocks, renderOneChangeableCard(
 		"--- "+escapedLabel+" (the player character) ---",
 		persona.CardSheet,
 		escapedLabel,
-		func(with ident.CharacterID) string { return string(with) },
+		resolveChar,
 	))
 	return strings.Join(blocks, layerSeparator)
 }
@@ -318,7 +319,12 @@ func renderOneChangeableCard(header string, sheet world.CardSheet, pLabel string
 	} else {
 		lines = append(lines, "Relationships:")
 		for _, rel := range sheet.Relationships {
-			partner := EscapeXML(resolvePartner(rel.With))
+			var partner string
+			if rel.WithPersona {
+				partner = pLabel
+			} else {
+				partner = EscapeXML(resolvePartner(rel.With))
+			}
 			text := preset.ReplaceUserPlaceholder(EscapeXML(rel.Static), pLabel)
 			lines = append(lines, "- "+partner+": "+text)
 		}

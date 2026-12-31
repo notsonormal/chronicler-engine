@@ -130,7 +130,7 @@ func TestGameCharacterCardFiltersPresentPartnersFromAddOptions(t *testing.T) {
 		ID:       "bob",
 		CardSheet: world.CardSheet{
 			Name:          "Bob",
-			Relationships: []world.Relationship{{With: "Amy", Static: "Bob knows Amy."}},
+			Relationships: []world.Relationship{{WithPersona: true, Static: "Bob knows Amy."}},
 		},
 	}); err != nil {
 		t.Fatal(err)

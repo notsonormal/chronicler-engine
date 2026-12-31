@@ -64,17 +64,17 @@ func CardChangesShownBefore(changes []CardChange, firstKept *ident.MessageID) []
 
 type cardTarget struct {
 	kind CardTargetKind
-	id   string
+	id   ident.CharacterID
 }
 
-func cardTargetOf(kind CardTargetKind, id string) cardTarget {
+func cardTargetOf(kind CardTargetKind, id ident.CharacterID) cardTarget {
 	if kind == CardPersona {
 		return cardTarget{kind: CardPersona}
 	}
 	return cardTarget{kind: CardCharacter, id: id}
 }
 
-func partnerTargetOf(kind CardTargetKind, id string) (cardTarget, bool) {
+func partnerTargetOf(kind CardTargetKind, id ident.CharacterID) (cardTarget, bool) {
 	if kind == CardPersona {
 		return cardTarget{kind: CardPersona}, true
 	}
@@ -152,13 +152,9 @@ type CardDeck struct {
 func NewCardDeck(characters []world.Character, persona world.Persona, personaLabel string) *CardDeck {
 	charsCopy := cloneCharacters(characters)
 	personaCopy := persona.Clone()
-	charIDs := make(map[ident.CharacterID]bool, len(charsCopy))
-	namesToIDs := make(map[string]ident.CharacterID, len(charsCopy))
 	partnerNames := make(map[cardTarget]string, len(charsCopy)+1)
 	for _, ch := range charsCopy {
-		charIDs[ch.ID] = true
-		namesToIDs[ch.Name] = ch.ID
-		partnerNames[cardTarget{kind: CardCharacter, id: string(ch.ID)}] = ch.Name
+		partnerNames[cardTarget{kind: CardCharacter, id: ch.ID}] = ch.Name
 	}
 	effectivePersona := PersonaLabel(personaLabel)
 	partnerNames[cardTarget{kind: CardPersona}] = effectivePersona
@@ -174,10 +170,10 @@ func NewCardDeck(characters []world.Character, persona world.Persona, personaLab
 		expandCardUser(&d.characters[i].CardSheet, effectivePersona)
 		relTargets := make([]cardTarget, len(d.characters[i].Relationships))
 		for j, rel := range d.characters[i].Relationships {
-			relTargets[j] = charRelTarget(rel.With, charIDs, effectivePersona)
+			relTargets[j] = charRelTarget(rel)
 		}
 		d.cards = append(d.cards, editableCard{
-			target:      cardTarget{kind: CardCharacter, id: string(d.characters[i].ID)},
+			target:      cardTarget{kind: CardCharacter, id: d.characters[i].ID},
 			displayName: d.characters[i].Name,
 			sheet:       &d.characters[i].CardSheet,
 			relTargets:  relTargets,
@@ -187,7 +183,7 @@ func NewCardDeck(characters []world.Character, persona world.Persona, personaLab
 	expandCardUser(&d.persona.CardSheet, effectivePersona)
 	personaRelTargets := make([]cardTarget, len(d.persona.Relationships))
 	for j, rel := range d.persona.Relationships {
-		personaRelTargets[j] = personaRelTarget(rel.With, namesToIDs)
+		personaRelTargets[j] = cardTarget{kind: CardCharacter, id: rel.With}
 	}
 	d.cards = append(d.cards, editableCard{
 		target:      cardTarget{kind: CardPersona},
@@ -228,19 +224,15 @@ func (d *CardDeck) applyOne(change NewCardChange, allowPlaced bool) (NewCardChan
 		}
 	}
 
-	var partnerLabel, storedWith string
+	var partnerLabel string
 	if resolved.field == FieldRelationship {
 		partnerLabel = d.partnerNames[resolved.partner]
 		if partnerLabel == "" {
 			if resolved.partner.kind == CardPersona {
 				partnerLabel = d.personaName
 			} else {
-				partnerLabel = resolved.partner.id
+				partnerLabel = string(resolved.partner.id)
 			}
-		}
-		storedWith = d.partnerRelationshipWith(target, resolved.partner)
-		if storedWith == "" {
-			storedWith = partnerLabel
 		}
 	}
 
@@ -258,7 +250,7 @@ func (d *CardDeck) applyOne(change NewCardChange, allowPlaced bool) (NewCardChan
 	case FieldSecrets:
 		err = applyPlainField(&card.sheet.Secrets, card.displayName, "secrets", change.ReplacedText, change.NewText)
 	case FieldRelationship:
-		err = applyRelationship(card, resolved.partner, partnerLabel, storedWith, change.ReplacedText, change.NewText)
+		err = applyRelationship(card, resolved.partner, partnerLabel, change.ReplacedText, change.NewText)
 	case FieldDescription, FieldPersonality, FieldExampleDialogue:
 		err = fmt.Errorf("unknown card change field `%s`", resolved.field)
 	default:
@@ -314,17 +306,11 @@ func (d *CardDeck) cardDisplayName(target cardTarget) string {
 	return "unknown card"
 }
 
-func (d *CardDeck) partnerRelationshipWith(owner, with cardTarget) string {
-	switch {
-	case owner.kind == CardCharacter && with.kind == CardCharacter:
-		return with.id
-	case owner.kind == CardCharacter && with.kind == CardPersona:
-		return d.personaName
-	case owner.kind == CardPersona && with.kind == CardCharacter:
-		return d.partnerNames[with]
-	default:
-		return ""
+func relationshipForTarget(with cardTarget) world.Relationship {
+	if with.kind == CardPersona {
+		return world.Relationship{WithPersona: true}
 	}
+	return world.Relationship{With: with.id}
 }
 
 func applyRoleText(desc, cardName, replaces, text string) (string, error) {
@@ -396,7 +382,7 @@ func applyPlainField(value *string, cardName, fieldName, replaces, text string) 
 	return nil
 }
 
-func applyRelationship(card *editableCard, with cardTarget, partnerLabel, storedWith, replaces, text string) error {
+func applyRelationship(card *editableCard, with cardTarget, partnerLabel, replaces, text string) error {
 	existing := -1
 	for i, target := range card.relTargets {
 		if target == with {
@@ -414,10 +400,9 @@ func applyRelationship(card *editableCard, with cardTarget, partnerLabel, stored
 		return err
 	}
 	if !hasLine {
-		card.sheet.Relationships = append(card.sheet.Relationships, world.Relationship{
-			With:   ident.CharacterID(storedWith),
-			Static: updated,
-		})
+		rel := relationshipForTarget(with)
+		rel.Static = updated
+		card.sheet.Relationships = append(card.sheet.Relationships, rel)
 		card.relTargets = append(card.relTargets, with)
 		return nil
 	}
@@ -435,28 +420,20 @@ func expandCardUser(sheet *world.CardSheet, personaLabel string) {
 		return
 	}
 	sheet.Description = preset.ReplaceUserPlaceholder(sheet.Description, personaLabel)
+	sheet.Personality = preset.ReplaceUserPlaceholder(sheet.Personality, personaLabel)
 	sheet.Scenario = preset.ReplaceUserPlaceholder(sheet.Scenario, personaLabel)
+	sheet.ExampleDialogue = preset.ReplaceUserPlaceholder(sheet.ExampleDialogue, personaLabel)
 	sheet.Secrets = preset.ReplaceUserPlaceholder(sheet.Secrets, personaLabel)
 	for i := range sheet.Relationships {
 		sheet.Relationships[i].Static = preset.ReplaceUserPlaceholder(sheet.Relationships[i].Static, personaLabel)
 	}
 }
 
-func charRelTarget(with ident.CharacterID, charIDs map[ident.CharacterID]bool, personaLabel string) cardTarget {
-	if charIDs[with] {
-		return cardTarget{kind: CardCharacter, id: string(with)}
-	}
-	if personaLabel != "" && string(with) == personaLabel {
+func charRelTarget(rel world.Relationship) cardTarget {
+	if rel.WithPersona {
 		return cardTarget{kind: CardPersona}
 	}
-	return cardTarget{kind: CardCharacter, id: string(with)}
-}
-
-func personaRelTarget(with ident.CharacterID, namesToIDs map[string]ident.CharacterID) cardTarget {
-	if id, ok := namesToIDs[string(with)]; ok {
-		return cardTarget{kind: CardCharacter, id: string(id)}
-	}
-	return cardTarget{kind: CardCharacter, id: string(with)}
+	return cardTarget{kind: CardCharacter, id: rel.With}
 }
 
 func missingPassage(cardName, fieldName, replaces string) error {
@@ -475,7 +452,7 @@ func formatTarget(t cardTarget) string {
 	if t.kind == CardPersona {
 		return "Persona"
 	}
-	return "Character(" + t.id + ")"
+	return "Character(" + string(t.id) + ")"
 }
 
 func cloneCharacters(in []world.Character) []world.Character {

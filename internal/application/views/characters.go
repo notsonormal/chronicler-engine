@@ -43,9 +43,10 @@ type CardPortraitTab struct {
 }
 
 type RelationshipRow struct {
-	WithKey    string
-	StaticText string
-	Missing    bool
+	WithKey     string
+	WithPersona bool
+	StaticText  string
+	Missing     bool
 }
 
 type CharacterForm struct {
@@ -130,6 +131,13 @@ func BuildCharacterForm(ctx catalogue.CharacterFormContext, pickable []PickableI
 	}
 	rows := make([]RelationshipRow, len(card.Relationships))
 	for i, rel := range card.Relationships {
+		if rel.WithPersona {
+			rows[i] = RelationshipRow{
+				WithPersona: true,
+				StaticText:  rel.Static,
+			}
+			continue
+		}
 		withKey := string(rel.With)
 		rows[i] = RelationshipRow{
 			WithKey:    withKey,

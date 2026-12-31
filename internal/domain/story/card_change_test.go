@@ -107,7 +107,7 @@ func TestApplyCardChangesOverlaysFieldsRelationshipsAndSkipsStale(t *testing.T) 
 	if gotChars[1].Scenario != "Protects the throne." {
 		t.Fatalf("Bram scenario = %q", gotChars[1].Scenario)
 	}
-	if len(gotPersona.Relationships) != 1 || gotPersona.Relationships[0].With != "Aria" || gotPersona.Relationships[0].Static != "Relies on her forged seal." {
+	if len(gotPersona.Relationships) != 1 || gotPersona.Relationships[0].With != "aria" || gotPersona.Relationships[0].Static != "Relies on her forged seal." {
 		t.Fatalf("Persona relationships = %+v", gotPersona.Relationships)
 	}
 	if chars[0].Description != "Royal spy. Appearance: Dark coat." || len(persona.Relationships) != 0 {
@@ -179,5 +179,78 @@ func TestReplaceRoleInDescriptionPreservesWhitespaceOrStripsRole(t *testing.T) {
 	stripped, ok := story.ReplaceRoleInDescription("Royal spy. Appearance: Dark coat.", "Royal spy.", "")
 	if !ok || stripped != "Appearance: Dark coat." {
 		t.Fatalf("stripped = (%q, %v)", stripped, ok)
+	}
+}
+
+func TestNewCardDeckAndOverlayCardsExpandUserAcrossAllCardFields(t *testing.T) {
+	t.Parallel()
+	chars := []world.Character{{
+		ID: "aria",
+		CardSheet: world.CardSheet{
+			Name:            "Aria",
+			Description:     "Protects {{user}}. Appearance: Silver cloak.",
+			Personality:     "Loyal to {{user}}.",
+			Scenario:        "Waits for {{user}} at the gate.",
+			ExampleDialogue: `"Over here, {{user}}!"`,
+			Secrets:         "Hides a letter from {{user}}.",
+			Relationships: []world.Relationship{
+				{WithPersona: true, Static: "Trusts {{user}} deeply."},
+			},
+		},
+	}}
+	persona := world.Persona{
+		CardSheet: world.CardSheet{
+			Name:            "Aria", // Deliberately matches Character's display name to verify typed ID separation.
+			Description:     "{{user}} is a courier.",
+			Personality:     "{{user}} keeps promises.",
+			Scenario:        "{{user}} carries a sealed satchel.",
+			ExampleDialogue: `"My name is {{user}}."`,
+			Secrets:         "{{user}} lost the key.",
+			Relationships: []world.Relationship{
+				{With: "aria", Static: "{{user}} relies on Aria."},
+			},
+		},
+	}
+
+	overlaid := story.OverlayCards(chars, persona, nil, nil, nil)
+	gotChar := overlaid.Characters[0]
+	if gotChar.Description != "Protects Aria. Appearance: Silver cloak." ||
+		gotChar.Personality != "Loyal to Aria." ||
+		gotChar.Scenario != "Waits for Aria at the gate." ||
+		gotChar.ExampleDialogue != `"Over here, Aria!"` ||
+		gotChar.Secrets != "Hides a letter from Aria." ||
+		len(gotChar.Relationships) != 1 || !gotChar.Relationships[0].WithPersona ||
+		gotChar.Relationships[0].Static != "Trusts Aria deeply." {
+		t.Fatalf("expanded Character = %+v", gotChar)
+	}
+	gotPersona := overlaid.Persona
+	if gotPersona.Description != "Aria is a courier." ||
+		gotPersona.Personality != "Aria keeps promises." ||
+		gotPersona.Scenario != "Aria carries a sealed satchel." ||
+		gotPersona.ExampleDialogue != `"My name is Aria."` ||
+		gotPersona.Secrets != "Aria lost the key." ||
+		len(gotPersona.Relationships) != 1 || gotPersona.Relationships[0].With != "aria" || gotPersona.Relationships[0].WithPersona ||
+		gotPersona.Relationships[0].Static != "Aria relies on Aria." {
+		t.Fatalf("expanded Persona = %+v", gotPersona)
+	}
+
+	deck := story.NewCardDeck(chars, persona, persona.Name)
+	placed, err := deck.ApplyOrPlace(story.NewCardChange{
+		TargetKind:   story.CardCharacter,
+		TargetID:     "aria",
+		Field:        story.FieldRelationship,
+		PartnerKind:  story.CardPersona,
+		ReplacedText: "Trusts Aria deeply.",
+		NewText:      "Guards Aria with her life.",
+	})
+	if err != nil {
+		t.Fatalf("ApplyOrPlace toward Persona failed: %v", err)
+	}
+	if placed.PartnerKind != story.CardPersona || placed.PartnerID != "" {
+		t.Fatalf("placed = %+v, want PartnerKind=persona PartnerID=\"\"", placed)
+	}
+	deckChars, _ := deck.Cards()
+	if !deckChars[0].Relationships[0].WithPersona || deckChars[0].Relationships[0].Static != "Guards Aria with her life." {
+		t.Fatalf("updated Character relationship = %+v", deckChars[0].Relationships)
 	}
 }

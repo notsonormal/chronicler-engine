@@ -23,21 +23,29 @@ func TestACheckedCardChangeTakesTheFallbackOriginOnlyWhenItNamesNone(t *testing.
 func TestACardChangeWithAnUnknownValueIsRefusedNewAndStored(t *testing.T) {
 	t.Parallel()
 	valid := story.CardChange{
-		Origin: story.OriginMemoryWriter, TargetKind: story.CardCharacter, Field: story.FieldRelationship, PartnerKind: story.CardPersona,
+		Origin: story.OriginMemoryWriter, TargetKind: story.CardCharacter, TargetID: "aria", Field: story.FieldRelationship, PartnerKind: story.CardPersona,
 	}
 	for name, spoil := range map[string]func(*story.CardChange){
-		"origin":  func(c *story.CardChange) { c.Origin = "ghost" },
-		"target":  func(c *story.CardChange) { c.TargetKind = "" },
-		"field":   func(c *story.CardChange) { c.Field = "ghost" },
-		"partner": func(c *story.CardChange) { c.PartnerKind = "ghost" },
-		"":        func(*story.CardChange) {},
+		"origin":          func(c *story.CardChange) { c.Origin = "ghost" },
+		"target":          func(c *story.CardChange) { c.TargetKind = "" },
+		"missing_target":  func(c *story.CardChange) { c.TargetID = "" },
+		"persona_target":  func(c *story.CardChange) { c.TargetKind = story.CardPersona; c.TargetID = "aria" },
+		"field":           func(c *story.CardChange) { c.Field = "ghost" },
+		"partner":         func(c *story.CardChange) { c.PartnerKind = "ghost" },
+		"missing_partner": func(c *story.CardChange) { c.PartnerKind = story.CardCharacter; c.PartnerID = "" },
+		"self_partner":    func(c *story.CardChange) { c.PartnerKind = story.CardCharacter; c.PartnerID = "aria" },
+		"nonrel_partner":  func(c *story.CardChange) { c.Field = story.FieldScenario },
+		"":                func(*story.CardChange) {},
 	} {
 		stored := valid
 		spoil(&stored)
 		if err := stored.Validate(); (err == nil) != (name == "") {
 			t.Errorf("stored, unknown %q: %v", name, err)
 		}
-		added := story.NewCardChange{Origin: stored.Origin, TargetKind: stored.TargetKind, Field: stored.Field, PartnerKind: stored.PartnerKind}
+		added := story.NewCardChange{
+			Origin: stored.Origin, TargetKind: stored.TargetKind, TargetID: stored.TargetID,
+			Field: stored.Field, PartnerKind: stored.PartnerKind, PartnerID: stored.PartnerID,
+		}
 		if _, err := added.Checked(story.OriginMemoryWriter); (err == nil) != (name == "") {
 			t.Errorf("new, unknown %q: %v", name, err)
 		}

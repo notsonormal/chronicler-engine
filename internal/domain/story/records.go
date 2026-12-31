@@ -178,11 +178,11 @@ type CardChange struct {
 	Origin           CardChangeOrigin
 	SourceMessageID  ident.MessageID
 	TargetKind       CardTargetKind
-	TargetID         string
+	TargetID         ident.CharacterID
 	TargetName       string
 	Field            CardField
 	PartnerKind      CardTargetKind
-	PartnerID        string
+	PartnerID        ident.CharacterID
 	PartnerName      string
 	ReplacedText     string
 	NewText          string
@@ -194,11 +194,11 @@ type NewCardChange struct {
 	Origin          CardChangeOrigin
 	SourceMessageID ident.MessageID
 	TargetKind      CardTargetKind
-	TargetID        string
+	TargetID        ident.CharacterID
 	TargetName      string
 	Field           CardField
 	PartnerKind     CardTargetKind
-	PartnerID       string
+	PartnerID       ident.CharacterID
 	PartnerName     string
 	ReplacedText    string
 	NewText         string
@@ -208,18 +208,40 @@ func (c NewCardChange) Checked(fallback CardChangeOrigin) (NewCardChange, error)
 	if c.Origin == "" {
 		c.Origin = fallback
 	}
-	return c, checkCardChange(c.Origin, c.TargetKind, c.Field, c.PartnerKind)
+	if c.TargetKind == CardPersona {
+		c.TargetID = ""
+	}
+	if c.PartnerKind == CardPersona {
+		c.PartnerID = ""
+	}
+	return c, checkCardChange(c.Origin, c.TargetKind, c.TargetID, c.Field, c.PartnerKind, c.PartnerID)
 }
 
 func (c CardChange) Validate() error {
-	return checkCardChange(c.Origin, c.TargetKind, c.Field, c.PartnerKind)
+	return checkCardChange(c.Origin, c.TargetKind, c.TargetID, c.Field, c.PartnerKind, c.PartnerID)
 }
 
-func checkCardChange(origin CardChangeOrigin, target CardTargetKind, field CardField, partner CardTargetKind) error {
+func checkCardChange(
+	origin CardChangeOrigin,
+	target CardTargetKind,
+	targetID ident.CharacterID,
+	field CardField,
+	partner CardTargetKind,
+	partnerID ident.CharacterID,
+) error {
 	if origin != OriginMemoryWriter {
 		return fmt.Errorf("invalid card change origin %q", origin)
 	}
-	if target != CardCharacter && target != CardPersona {
+	switch target {
+	case CardCharacter:
+		if targetID == "" {
+			return fmt.Errorf("character card change requires a target id")
+		}
+	case CardPersona:
+		if targetID != "" {
+			return fmt.Errorf("persona card change must have empty target id, got %q", targetID)
+		}
+	default:
 		return fmt.Errorf("invalid card change target kind %q", target)
 	}
 	switch field {
@@ -229,8 +251,24 @@ func checkCardChange(origin CardChangeOrigin, target CardTargetKind, field CardF
 	default:
 		return fmt.Errorf("invalid card change field %q", field)
 	}
-	if partner != "" && partner != CardCharacter && partner != CardPersona {
-		return fmt.Errorf("invalid card change partner kind %q", partner)
+	if field == FieldRelationship {
+		switch partner {
+		case CardCharacter:
+			if partnerID == "" {
+				return fmt.Errorf("character relationship card change requires a partner id")
+			}
+		case CardPersona:
+			if partnerID != "" {
+				return fmt.Errorf("persona relationship card change must have empty partner id, got %q", partnerID)
+			}
+		default:
+			return fmt.Errorf("invalid card change partner kind %q", partner)
+		}
+		if partner == target && partnerID == targetID {
+			return fmt.Errorf("card change cannot target a relationship with itself")
+		}
+	} else if partner != "" || partnerID != "" {
+		return fmt.Errorf("non-relationship card change must have empty partner")
 	}
 	return nil
 }
@@ -240,10 +278,10 @@ type PlayerChange struct {
 	ID          ident.PlayerChangeID
 	GameID      ident.GameID
 	TargetKind  CardTargetKind
-	TargetID    string
+	TargetID    ident.CharacterID
 	Field       CardField
 	PartnerKind CardTargetKind
-	PartnerID   string
+	PartnerID   ident.CharacterID
 	UseWorld    bool
 	NewText     string
 	WorldText   string
@@ -252,10 +290,10 @@ type PlayerChange struct {
 
 type NewPlayerChange struct {
 	TargetKind  CardTargetKind
-	TargetID    string
+	TargetID    ident.CharacterID
 	Field       CardField
 	PartnerKind CardTargetKind
-	PartnerID   string
+	PartnerID   ident.CharacterID
 	UseWorld    bool
 	NewText     string
 	WorldText   string
@@ -280,10 +318,10 @@ func (c PlayerChange) Validate() error {
 
 func checkPlayerChange(
 	target CardTargetKind,
-	targetID string,
+	targetID ident.CharacterID,
 	field CardField,
 	partner CardTargetKind,
-	partnerID string,
+	partnerID ident.CharacterID,
 	useWorld bool,
 	newText string,
 ) error {
@@ -327,13 +365,15 @@ func checkPlayerChange(
 	return nil
 }
 
+type PromptPartKind string
+
 type PromptPartSpan struct {
-	Kind         string `json:"kind"`
-	Item         string `json:"item,omitempty"`
-	Name         string `json:"name,omitempty"`
-	MessageIndex int    `json:"message_index"`
-	Length       int    `json:"length"`
-	Tokens       int    `json:"tokens"`
+	Kind         PromptPartKind `json:"kind"`
+	Item         string         `json:"item,omitempty"`
+	Name         string         `json:"name,omitempty"`
+	MessageIndex int            `json:"message_index"`
+	Length       int            `json:"length"`
+	Tokens       int            `json:"tokens"`
 }
 
 type LLMMessage struct {

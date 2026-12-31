@@ -161,10 +161,10 @@ func (imp GameImport) Validate() error {
 	}
 	type playerSlot struct {
 		targetKind  story.CardTargetKind
-		targetID    string
+		targetID    ident.CharacterID
 		field       story.CardField
 		partnerKind story.CardTargetKind
-		partnerID   string
+		partnerID   ident.CharacterID
 	}
 	seenPlayerSlots := make(map[playerSlot]bool, len(imp.PlayerChanges))
 	for _, pc := range imp.PlayerChanges {

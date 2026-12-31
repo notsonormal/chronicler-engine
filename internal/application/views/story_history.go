@@ -70,7 +70,7 @@ type StoryHistoryCardChange struct {
 	SourceIndex     int
 	SourceMessageID ident.MessageID
 	TargetKind      story.CardTargetKind
-	TargetID        string
+	TargetID        ident.CharacterID
 	TargetName      string
 	Field           story.CardField
 	PartnerName     string

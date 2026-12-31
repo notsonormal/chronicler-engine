@@ -198,7 +198,7 @@ func TestEventRetryReusesStoredEventRecordAndMovesAsTheNewSwipeSays(t *testing.T
 		st := story.SwipeState{
 			CurrentRoomID: "yard",
 			AddedRooms:    map[ident.RoomID]story.AddedRoom{},
-			Encounters:    map[ident.CharacterID]story.Encounter{"ann": {TimesMet: 1, CurrentlyMeeting: true}},
+			Encounters:    map[ident.CharacterID]story.Encounter{"ann": {TimesMet: 1}},
 			LoadedEntries: story.LoadedEntries{Characters: map[ident.CharacterID]ident.MessageID{}, Lore: map[ident.LoreKey]ident.MessageID{}},
 		}
 		var err error

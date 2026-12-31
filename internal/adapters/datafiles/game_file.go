@@ -124,11 +124,11 @@ type gameCardChangeDTO struct {
 	Origin          story.CardChangeOrigin `json:"origin"`
 	SourceMessageID ident.MessageID        `json:"source_message_id"`
 	TargetKind      story.CardTargetKind   `json:"target_kind"`
-	TargetID        string                 `json:"target_id"`
+	TargetID        ident.CharacterID      `json:"target_id"`
 	TargetName      string                 `json:"target_name"`
 	Field           story.CardField        `json:"field"`
 	PartnerKind     story.CardTargetKind   `json:"partner_kind,omitempty"`
-	PartnerID       string                 `json:"partner_id,omitempty"`
+	PartnerID       ident.CharacterID      `json:"partner_id,omitempty"`
 	PartnerName     string                 `json:"partner_name,omitempty"`
 	ReplacedText    string                 `json:"replaced_text"`
 	NewText         string                 `json:"new_text"`
@@ -146,10 +146,10 @@ type gameHistoryCutDTO struct {
 
 type gamePlayerChangeDTO struct {
 	TargetKind  story.CardTargetKind `json:"target_kind"`
-	TargetID    string               `json:"target_id"`
+	TargetID    ident.CharacterID    `json:"target_id"`
 	Field       story.CardField      `json:"field"`
 	PartnerKind story.CardTargetKind `json:"partner_kind,omitempty"`
-	PartnerID   string               `json:"partner_id,omitempty"`
+	PartnerID   ident.CharacterID    `json:"partner_id,omitempty"`
 	UseWorld    bool                 `json:"use_world,omitempty"`
 	NewText     string               `json:"new_text"`
 	WorldText   string               `json:"world_text"`

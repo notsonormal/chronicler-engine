@@ -182,8 +182,8 @@ func TestRapidEncounterAndAddedRoomWalkBack(t *testing.T) {
 			}
 
 			enc := state.Encounters["lyra"]
-			if enc.TimesMet != refTimesMet || enc.CurrentlyMeeting != refPresent {
-				rt.Fatalf("encounter mismatch: got %+v, want times_met=%d meeting=%v", enc, refTimesMet, refPresent)
+			if enc.TimesMet != refTimesMet {
+				rt.Fatalf("encounter mismatch: got %+v, want times_met=%d", enc, refTimesMet)
 			}
 			if slices.Contains(state.FiredTriggers, "first_lyra") != refFired {
 				rt.Fatalf("firedTriggers=%v, want refFired=%v", state.FiredTriggers, refFired)

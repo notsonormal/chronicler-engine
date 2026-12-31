@@ -160,21 +160,26 @@ func characterCardWithPartners(
 	var visibleRels []world.Relationship
 	for _, rel := range c.Relationships {
 		// Hide only lines toward an unloaded World Character; Persona relationships stay visible.
-		if visiblePartnerIDs == nil || visiblePartnerIDs[rel.With] || !hasCharacterID(all, rel.With) {
+		if rel.WithPersona || visiblePartnerIDs == nil || visiblePartnerIDs[rel.With] || !hasCharacterID(all, rel.With) {
 			visibleRels = append(visibleRels, rel)
 		}
 	}
 	if len(visibleRels) > 0 {
 		block := "Relationships:"
 		for _, rel := range visibleRels {
-			partner := string(rel.With)
-			for _, other := range all {
-				if other.ID == rel.With {
-					partner = other.Name
-					break
+			var partner string
+			if rel.WithPersona {
+				partner = v.User
+			} else {
+				partner = EscapeXML(string(rel.With))
+				for _, other := range all {
+					if other.ID == rel.With {
+						partner = EscapeXML(other.Name)
+						break
+					}
 				}
 			}
-			block += "\n- " + EscapeXML(partner) + ": " + v.Render(EscapeXML(rel.Static))
+			block += "\n- " + partner + ": " + v.Render(EscapeXML(rel.Static))
 		}
 		lines = append(lines, block)
 	}
@@ -256,7 +261,7 @@ func dedupeAndSortKeys(keys []world.LoadedEntryKey) []world.LoadedEntryKey {
 	return slices.Compact(sorted)
 }
 
-func personaExtras(p world.Persona, v preset.Vars) []string {
+func personaExtras(p world.Persona, all []world.Character, v preset.Vars) []string {
 	var extras []string
 	if secrets := v.Render(EscapeXML(strings.TrimSpace(p.Secrets))); secrets != "" {
 		extras = append(extras, "Secrets (dramatic irony): "+secrets)
@@ -264,7 +269,14 @@ func personaExtras(p world.Persona, v preset.Vars) []string {
 	if len(p.Relationships) > 0 {
 		block := "Relationships:"
 		for _, rel := range p.Relationships {
-			block += "\n- " + EscapeXML(string(rel.With)) + ": " + v.Render(EscapeXML(rel.Static))
+			partner := string(rel.With)
+			for _, other := range all {
+				if other.ID == rel.With {
+					partner = other.Name
+					break
+				}
+			}
+			block += "\n- " + EscapeXML(partner) + ": " + v.Render(EscapeXML(rel.Static))
 		}
 		extras = append(extras, block)
 	}
@@ -274,14 +286,14 @@ func personaExtras(p world.Persona, v preset.Vars) []string {
 	return extras
 }
 
-func personaParts(p world.Persona, v preset.Vars) []Part {
+func personaParts(p world.Persona, all []world.Character, v preset.Vars) []Part {
 	sections := []string{
 		"Name: " + EscapeXML(p.Name),
 		"Description: " + v.Render(EscapeXML(p.Description)),
 		"Personality: " + v.Render(EscapeXML(p.Personality)),
 		"Background: " + v.Render(EscapeXML(p.Scenario)),
 	}
-	sections = append(sections, personaExtras(p, v)...)
+	sections = append(sections, personaExtras(p, all, v)...)
 	return []Part{{
 		Kind: PartPersona,
 		Item: string(p.Key),
@@ -290,8 +302,8 @@ func personaParts(p world.Persona, v preset.Vars) []Part {
 	}}
 }
 
-func personaExtrasParts(p world.Persona, v preset.Vars) []Part {
-	extras := personaExtras(p, v)
+func personaExtrasParts(p world.Persona, all []world.Character, v preset.Vars) []Part {
+	extras := personaExtras(p, all, v)
 	if len(extras) == 0 {
 		return nil
 	}

@@ -440,7 +440,7 @@ func TestContextSentPromptStoringOffShowsNamesAndSizesWithoutPromptText(t *testi
 		t.Fatal("expected PromptParts preserved when StopStoringPrompts is on")
 	}
 	for _, sp := range call.PromptParts {
-		if strings.Contains(sp.Kind, secretAction) || strings.Contains(sp.Item, secretAction) || strings.Contains(sp.Name, secretAction) {
+		if strings.Contains(string(sp.Kind), secretAction) || strings.Contains(sp.Item, secretAction) || strings.Contains(sp.Name, secretAction) {
 			t.Fatalf("PromptParts leaked prompt text: %+v", sp)
 		}
 	}

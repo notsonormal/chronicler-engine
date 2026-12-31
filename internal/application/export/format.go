@@ -126,8 +126,9 @@ type Character struct {
 }
 
 type Relationship struct {
-	With   ident.CharacterID `json:"with"`
-	Static string            `json:"static"`
+	With        ident.CharacterID `json:"with"`
+	WithPersona bool              `json:"with_persona,omitempty"`
+	Static      string            `json:"static"`
 }
 
 type Message struct {
@@ -191,8 +192,7 @@ type AddedRoom struct {
 }
 
 type Encounter struct {
-	TimesMet         int  `json:"times_met"`
-	CurrentlyMeeting bool `json:"currently_meeting"`
+	TimesMet int `json:"times_met"`
 }
 
 type LoadedEntries struct {
@@ -242,11 +242,11 @@ type CardChange struct {
 	Origin           story.CardChangeOrigin `json:"origin"`
 	SourceMessageID  ident.MessageID        `json:"source_message_id"`
 	TargetKind       story.CardTargetKind   `json:"target_kind"`
-	TargetID         string                 `json:"target_id"`
+	TargetID         ident.CharacterID      `json:"target_id"`
 	TargetName       string                 `json:"target_name"`
 	Field            story.CardField        `json:"field"`
 	PartnerKind      story.CardTargetKind   `json:"partner_kind,omitempty"`
-	PartnerID        string                 `json:"partner_id,omitempty"`
+	PartnerID        ident.CharacterID      `json:"partner_id,omitempty"`
 	PartnerName      string                 `json:"partner_name,omitempty"`
 	ReplacedText     string                 `json:"replaced_text"`
 	NewText          string                 `json:"new_text"`
@@ -258,10 +258,10 @@ type PlayerChange struct {
 	ID          ident.PlayerChangeID `json:"id"`
 	GameID      ident.GameID         `json:"game_id"`
 	TargetKind  story.CardTargetKind `json:"target_kind"`
-	TargetID    string               `json:"target_id"`
+	TargetID    ident.CharacterID    `json:"target_id"`
 	Field       story.CardField      `json:"field"`
 	PartnerKind story.CardTargetKind `json:"partner_kind,omitempty"`
-	PartnerID   string               `json:"partner_id,omitempty"`
+	PartnerID   ident.CharacterID    `json:"partner_id,omitempty"`
 	UseWorld    bool                 `json:"use_world,omitempty"`
 	NewText     string               `json:"new_text"`
 	WorldText   string               `json:"world_text"`

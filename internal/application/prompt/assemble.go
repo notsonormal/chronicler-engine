@@ -188,9 +188,9 @@ func (r *renderer) buildCards(chars []world.Character, persona world.Persona) re
 		rawVars.OptionCount = strconv.Itoa(r.n.Options.Count)
 	}
 	vars := EscapeVars(rawVars)
-	personaBlock := personaParts(persona, vars)
+	personaBlock := personaParts(persona, chars, vars)
 	if r.n.Impersonate {
-		personaBlock = personaExtrasParts(persona, vars)
+		personaBlock = personaExtrasParts(persona, chars, vars)
 	}
 	sysParts := mapPresetParts(r.n.Preset.SystemParts(vars), r.n.Preset.ID, r.n.World.Key)
 	postParts := mapPresetParts(r.n.Preset.PostHistoryParts(vars), r.n.Preset.ID, r.n.World.Key)
