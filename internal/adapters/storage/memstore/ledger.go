@@ -145,7 +145,7 @@ func (s *memStore) PurgeLLMPrompts(_ context.Context, sanitizeError func(string)
 	err := s.write(func() (bool, error) {
 		for i := range s.llmMessages {
 			m := &s.llmMessages[i]
-			nextErr := ports.SanitizePurgedError(m.Error, sanitizeError)
+			nextErr := story.SanitizePurgedError(m.Error, sanitizeError)
 			if m.RawRequest != nil || m.RawResponse != nil || m.ParsedText != "" || nextErr != m.Error {
 				m.RawRequest = nil
 				m.RawResponse = nil

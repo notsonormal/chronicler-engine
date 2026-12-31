@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/importcheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
@@ -153,7 +154,7 @@ func (s *memStore) UpdateWorld(_ context.Context, key ident.WorldKey, edit func(
 }
 
 func (s *memStore) ImportWorld(_ context.Context, imp ports.WorldImport) error {
-	if err := imp.Validate(); err != nil {
+	if err := importcheck.ValidateWorldImport(imp); err != nil {
 		return err
 	}
 	wCopy := imp.World.Clone()

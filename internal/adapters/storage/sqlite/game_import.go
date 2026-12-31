@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/importcheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
@@ -14,7 +15,7 @@ import (
 )
 
 func (p *playStore) ImportGame(ctx context.Context, imp ports.GameImport) (ident.GameID, error) {
-	if err := imp.Validate(); err != nil {
+	if err := importcheck.ValidateGameImport(imp); err != nil {
 		return 0, err
 	}
 	var gid ident.GameID
@@ -145,7 +146,7 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			newMsgID := newMsgIDs[i]
 			for swIdx, sw := range m.Swipes {
 				newSwipe := sw.Swipe
-				newSwipe.State = ports.RemapSwipeState(sw.Swipe.State, msgIDMap)
+				newSwipe.State = story.RemapSwipeState(sw.Swipe.State, msgIDMap)
 				if err := insertSwipeRow(ctx, q, newMsgID, swIdx, newSwipe, sw.Edited); err != nil {
 					return err
 				}
@@ -205,7 +206,7 @@ func insertImportedRewriteChat(ctx context.Context, q queryer, msgID ident.Messa
 
 func insertImportedMemories(ctx context.Context, q queryer, gid ident.GameID, msgID ident.MessageID, swipeIdx int, entries []story.NewMemoryEntry, msgIDMap map[ident.MessageID]ident.MessageID) error {
 	for _, rawEntry := range entries {
-		e := ports.RemapMemoryEntry(rawEntry, msgIDMap)
+		e := story.RemapMemoryEntry(rawEntry, msgIDMap)
 		took, err := encodeJSON(nonNilStrings(e.TookPart))
 		if err != nil {
 			return err
@@ -225,7 +226,7 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
 }
 
 func insertImportedCard(ctx context.Context, q queryer, gid ident.GameID, owner ident.MessageID, swipe int, cc ports.ImportedCardChange, msgIDMap map[ident.MessageID]ident.MessageID, fallbackNow time.Time) error {
-	checked, err := ports.RemapCardChange(cc.Change, msgIDMap).Checked(story.OriginMemoryWriter)
+	checked, err := story.RemapCardChange(cc.Change, msgIDMap).Checked(story.OriginMemoryWriter)
 	if err != nil {
 		return bad("%v", err)
 	}
@@ -244,7 +245,7 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 
 func insertImportedHistoryCuts(ctx context.Context, q queryer, gid ident.GameID, msgID ident.MessageID, swipeIdx int, cuts []ports.ImportedHistoryCut, msgIDMap map[ident.MessageID]ident.MessageID, fallbackNow time.Time) error {
 	for _, rawCut := range cuts {
-		c := ports.RemapHistoryCut(rawCut.Cut, msgIDMap)
+		c := story.RemapHistoryCut(rawCut.Cut, msgIDMap)
 		if err := c.Validate(); err != nil {
 			return bad("%v", err)
 		}

@@ -234,7 +234,7 @@ func (s *Service) Duplicate(ctx context.Context, id ident.PresetID) (preset.Pres
 		}
 		copyPreset := preset.Preset{
 			ID:             s.newID(),
-			Name:           nextCopyName(siblings, src),
+			Name:           NextCopyName(siblings, src),
 			Type:           src.Type,
 			Role:           src.Role,
 			Instructions:   src.Instructions,
@@ -258,7 +258,7 @@ func (s *Service) Duplicate(ctx context.Context, id ident.PresetID) (preset.Pres
 	return preset.Preset{}, fmt.Errorf("%w: could not allocate unique copy name for %q", errtext.ErrDuplicateName, src.Name)
 }
 
-func nextCopyName(siblings []preset.Preset, src preset.Preset) string {
+func NextCopyName(siblings []preset.Preset, src preset.Preset) string {
 	base := src.Name + " (Copy)"
 	if preset.NameAvailable(siblings, src.Type, base, "") {
 		return base
