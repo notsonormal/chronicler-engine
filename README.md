@@ -34,9 +34,9 @@ npx playwright install chromium-headless-shell
 
 ## API Keys and Initial Settings
 
-On a brand-new database, `data/settings.json` seeds the Settings record and a `connections.json` file in the data folder seeds its Connections and slots once.
-When stored Settings hold no Connection, a start fills them from `connections.json` and its slots from that file, keeping the other stored Settings fields.
-Later starts that have stored Connections keep the stored Settings and ignore those files.
+A new database takes its Settings from `data/settings.json` and its Connections from the `connections.json` files of the data folders.
+A database that has any Connection ignores those files on later starts.
+This repository ships no Connections. The first Connection added in Settings becomes Narrator and Quantifier.
 
 You can store an API key on a Connection in the Settings tab, or provide it through a fallback environment variable:
 
