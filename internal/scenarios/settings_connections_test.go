@@ -3,9 +3,12 @@ package scenarios_test
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,12 +16,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
@@ -794,12 +800,45 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 	cfg := singleConnSettings("secret-conn", "Secret Conn", "mock-model")
 	cfg.Connections[0].Provider = settings.ProviderOpenRouter
 	cfg.Connections[0].APIKey = keySentinel
-	a := appWithSettings(t, cfg)
+	a := appWithSettings(t, cfg, harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds[0].Objectives = []world.Objective{{
+			Key:       "obj_1",
+			Direction: "Climb the tower.",
+			DoneWhen:  "Reached the roof.",
+		}}
+		s.Worlds[0].Triggers = []world.Trigger{{
+			Key:       "t1",
+			Narration: &world.TriggerNarration{Name: "Bell", Direction: "Ring the bell."},
+		}}
+	}))
 	for _, img := range []string{"tower.png", "ann.png", "hall.png"} {
 		if err := os.WriteFile(filepath.Join(a.DataDirs[0], "images", img), testPNGBytes, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
+	sum := sha256.Sum256(testPNGBytes)
+	imgHash := hex.EncodeToString(sum[:])
+	if err := a.Store.PutImage(t.Context(), world.Image{
+		Hash:     imgHash,
+		Data:     testPNGBytes,
+		MIMEType: world.ImagePNG,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if rec := a.Post("/prompt-presets", url.Values{"name": {"Custom Preset"}, "preset_type": {"system"}}); rec.Code != http.StatusOK {
+		t.Fatalf("POST /prompt-presets = %d %s", rec.Code, rec.Body.String())
+	}
+	customPresetID := string(findPresetByName(t, a, preset.System, "Custom Preset").ID)
+
+	a.Model.Queue("narration", mock.Reply{Text: "You inspect the roof."})
+	a.Run("look around")
+	calls := a.Calls()
+	if len(calls) == 0 {
+		t.Fatal("expected at least one recorded LLM call")
+	}
+	llmID := strconv.FormatInt(calls[0].ID, 10)
+	msgID := strconv.FormatInt(int64(a.Last().ID), 10)
+	gameID := strconv.FormatInt(int64(a.Game), 10)
 
 	editForm := getHTML(t, a, "/fragment/connections/secret-conn/edit")
 	if !strings.Contains(editForm, "API key stored") {
@@ -815,87 +854,163 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 		t.Fatalf("edit form leaked stored API key: %s", editForm)
 	}
 
-	replacer := strings.NewReplacer(
-		"{id}", "secret-conn",
-		"{key}", "tower",
-		"{world_key}", "tower",
-		"{trigger_key}", "t1",
-		"{hash}", "deadbeef",
-		"{index}", "0",
-		"{file...}", "app.js",
-	)
+	checkZip := func(target string, body []byte) {
+		t.Helper()
+		if bytes.Contains(body, []byte(keySentinel)) {
+			t.Fatalf("GET %s leaked stored API key in raw zip bytes", target)
+		}
+		zr, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
+		if err != nil {
+			t.Fatalf("zip.NewReader(%s): %v", target, err)
+		}
+		for _, f := range zr.File {
+			rc, err := f.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			entryBytes, err := io.ReadAll(rc)
+			_ = rc.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bytes.Contains(entryBytes, []byte(keySentinel)) {
+				t.Fatalf("GET %s leaked stored API key in zip entry %s", target, f.Name)
+			}
+		}
+	}
+
+	resolveTarget := func(pattern string) (target string, deferDelete bool) {
+		switch pattern {
+		case "/{$}":
+			return "/", false
+		case "/data/images/":
+			return "/data/images/ann.png", false
+		case "/screen":
+			return "/screen?parts=" + strings.Join(render.KnownParts, ",") + "&rewrite_message=" + msgID, false
+		case "/fragment/prompt-presets/new":
+			return "/fragment/prompt-presets/new?type=system", false
+		case "/reset":
+			return "/reset", true
+		case "/games/{id}/delete":
+			return "/games/" + gameID + "/delete", true
+		case "/worlds/{key}/delete":
+			return "/worlds/tower/delete", true
+		case "/worlds/{world_key}/triggers/{trigger_key}/delete":
+			return "/worlds/tower/triggers/t1/delete", true
+		case "/worlds/{world_key}/objectives/{objective_key}/delete":
+			return "/worlds/tower/objectives/obj_1/delete", true
+		case "/worlds/{world_key}/characters/{key}/delete":
+			return "/worlds/tower/characters/ann/delete", true
+		case "/worlds/{world_key}/personas/{key}/delete":
+			return "/worlds/tower/personas/amy/delete", true
+		case "/personas/{key}/delete":
+			return "/personas/zed/delete", true
+		case "/connections/{id}/delete":
+			return "/connections/secret-conn/delete", true
+		case "/prompt-presets/{id}/delete":
+			return "/prompt-presets/" + customPresetID + "/delete", true
+		}
+
+		target = pattern
+		switch {
+		case strings.HasPrefix(pattern, "/games/"), strings.HasPrefix(pattern, "/fragment/games/"):
+			target = strings.ReplaceAll(target, "{id}", gameID)
+		case strings.HasPrefix(pattern, "/connections/"), strings.HasPrefix(pattern, "/fragment/connections/"):
+			target = strings.ReplaceAll(target, "{id}", "secret-conn")
+		case strings.HasPrefix(pattern, "/prompt-presets/"), strings.HasPrefix(pattern, "/fragment/prompt-presets/"):
+			target = strings.ReplaceAll(target, "{id}", customPresetID)
+		case pattern == "/fragment/llm-messages/{id}":
+			target = strings.ReplaceAll(target, "{id}", llmID)
+		case strings.HasPrefix(pattern, "/fragment/game/characters/"):
+			target = strings.ReplaceAll(target, "{id}", "ann")
+		case strings.Contains(pattern, "/message/"), strings.HasPrefix(pattern, "/history/"):
+			target = strings.ReplaceAll(target, "{id}", msgID)
+		case strings.HasPrefix(pattern, "/worlds/{key}"):
+			target = strings.ReplaceAll(target, "{key}", "tower")
+		case strings.Contains(pattern, "/characters/"):
+			target = strings.ReplaceAll(target, "{key}", "ann")
+		case strings.HasPrefix(pattern, "/worlds/{world_key}/personas/"), strings.HasPrefix(pattern, "/fragment/worlds/{world_key}/personas/"):
+			target = strings.ReplaceAll(target, "{key}", "amy")
+		case strings.HasPrefix(pattern, "/personas/"), strings.HasPrefix(pattern, "/fragment/personas/"):
+			target = strings.ReplaceAll(target, "{key}", "zed")
+		}
+		target = strings.NewReplacer(
+			"{world_key}", "tower",
+			"{trigger_key}", "t1",
+			"{objective_key}", "obj_1",
+			"{hash}", imgHash,
+			"{index}", "0",
+			"{file...}", "app.js",
+		).Replace(target)
+		return target, false
+	}
+
 	var deferred []struct {
-		method string
-		target string
+		method  string
+		pattern string
+		target  string
 	}
 	for _, route := range a.Handler.Routes {
-		target := replacer.Replace(route.Pattern)
-		switch route.Pattern {
-		case "/{$}":
-			target = "/"
-		case "/data/images/":
-			target = "/data/images/a.png"
-		case "/screen":
-			target = "/screen?parts=header,failure-banner,story-log,visual-sidebar,options-dock,more-actions-control,send-control,autoplay-start-control,autoplay-controls,status-display,settings,prompt-presets,worlds,games,llm-messages"
-		case "/reset", "/games/{id}/delete":
+		target, deferDelete := resolveTarget(route.Pattern)
+		if strings.ContainsAny(target, "{}") {
+			t.Fatalf("unresolved placeholder in %s %s -> %q", route.Method, route.Pattern, target)
+		}
+		if deferDelete {
 			deferred = append(deferred, struct {
-				method string
-				target string
-			}{route.Method, strings.ReplaceAll(route.Pattern, "{id}", strconv.FormatInt(int64(a.Game), 10))})
+				method  string
+				pattern string
+				target  string
+			}{route.Method, route.Pattern, target})
 			continue
-		case "/fragment/games/{id}/settings", "/games/{id}/settings", "/games/{id}/switch", "/games/{id}/export":
-			target = strings.ReplaceAll(route.Pattern, "{id}", strconv.FormatInt(int64(a.Game), 10))
-		case "/fragment/message/{id}/room", "/message/{id}/swipe/{index}", "/message/{id}/room", "/history/{id}":
-			target = strings.ReplaceAll(strings.ReplaceAll(route.Pattern, "{id}", "1"), "{index}", "0")
 		}
 		var rec *httptest.ResponseRecorder
 		if route.Method == http.MethodPost {
 			rec = a.Post(target, nil)
 		} else {
-			rec = httptest.NewRecorder()
-			a.Handler.ServeHTTP(rec, httptest.NewRequest(route.Method, target, nil))
+			rec = a.Get(target)
 		}
-		if route.Pattern == "/games/{id}/export" {
-			if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "application/zip") {
-				t.Fatalf("GET %s = (%d, %q), want 200 application/zip", target, rec.Code, rec.Header().Get("Content-Type"))
+		if rec.Code >= http.StatusInternalServerError {
+			t.Fatalf("%s %s answered 5xx (%d): %s", route.Method, target, rec.Code, rec.Body.String())
+		}
+		if route.Method == http.MethodPost && (rec.Code == http.StatusNotFound || rec.Code == http.StatusMethodNotAllowed) {
+			t.Fatalf("POST %s = %d, want resolved route: %s", target, rec.Code, rec.Body.String())
+		}
+		if route.Method == http.MethodGet && rec.Code != http.StatusOK {
+			t.Fatalf("GET %s = %d, want 200: %s", target, rec.Code, rec.Body.String())
+		}
+		if route.Pattern == "/games/{id}/export" || route.Pattern == "/worlds/{key}/export" {
+			if !strings.Contains(rec.Header().Get("Content-Type"), "application/zip") {
+				t.Fatalf("GET %s = (%d, %q), want application/zip", target, rec.Code, rec.Header().Get("Content-Type"))
 			}
-			if bytes.Contains(rec.Body.Bytes(), []byte(keySentinel)) {
-				t.Fatalf("GET %s leaked stored API key in raw zip bytes", target)
-			}
-			zr, err := zip.NewReader(bytes.NewReader(rec.Body.Bytes()), int64(rec.Body.Len()))
-			if err != nil {
-				t.Fatalf("zip.NewReader(%s): %v", target, err)
-			}
-			for _, f := range zr.File {
-				rc, err := f.Open()
-				if err != nil {
-					t.Fatal(err)
-				}
-				entryBytes, err := io.ReadAll(rc)
-				_ = rc.Close()
-				if err != nil {
-					t.Fatal(err)
-				}
-				if bytes.Contains(entryBytes, []byte(keySentinel)) {
-					t.Fatalf("GET %s leaked stored API key in zip entry %s", target, f.Name)
-				}
-			}
+			checkZip(target, rec.Body.Bytes())
 			continue
 		}
 		if strings.Contains(rec.Body.String(), keySentinel) {
 			t.Fatalf("%s %s leaked stored API key in response body", route.Method, target)
 		}
 	}
+
+	sentScreen := a.Get("/screen?parts=context&context_mode=sent")
+	if sentScreen.Code != http.StatusOK || strings.Contains(sentScreen.Body.String(), keySentinel) {
+		t.Fatalf("GET /screen?parts=context&context_mode=sent = %d leaked key or failed", sentScreen.Code)
+	}
+
 	for _, d := range deferred {
 		rec := a.Post(d.target, nil)
+		if rec.Code >= http.StatusInternalServerError {
+			t.Fatalf("%s %s answered 5xx (%d): %s", d.method, d.target, rec.Code, rec.Body.String())
+		}
+		if rec.Code == http.StatusNotFound || rec.Code == http.StatusMethodNotAllowed {
+			t.Fatalf("%s %s = %d, want resolved route: %s", d.method, d.target, rec.Code, rec.Body.String())
+		}
 		if strings.Contains(rec.Body.String(), keySentinel) {
 			t.Fatalf("%s %s leaked stored API key in response body", d.method, d.target)
 		}
 	}
 
 	formTestRec := a.Post("/connections/test", connForm("Secret Conn", "openrouter", "mock-model", "conn_id", "secret-conn"))
-	if strings.Contains(formTestRec.Body.String(), keySentinel) {
-		t.Fatalf("POST /connections/test leaked stored API key: %s", formTestRec.Body.String())
+	if formTestRec.Code != http.StatusOK || strings.Contains(formTestRec.Body.String(), keySentinel) {
+		t.Fatalf("POST /connections/test = %d leaked key or unexpected status: %s", formTestRec.Code, formTestRec.Body.String())
 	}
 	badEditRec := a.Post("/connections/secret-conn/edit", connForm("Secret Conn", "bogus_provider", "mock-model", "conn_id", "secret-conn"))
 	if badEditRec.Code != http.StatusBadRequest || strings.Contains(badEditRec.Body.String(), keySentinel) {

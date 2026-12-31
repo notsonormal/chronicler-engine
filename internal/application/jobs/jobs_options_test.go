@@ -206,3 +206,58 @@ func TestOptionsErrorsUnavailableAndLimitReached(t *testing.T) {
 		}
 	})
 }
+
+func TestLateOptionsDroppedWhileNewerJobReads(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		w := jobsuite.NewWorld(t, newEngine, jobsuite.Toggles(true, false))
+		defer w.Finish()
+		w.Model.HoldNext(jobspec.RoleOptions)
+		if r := w.Typed("look"); r.Refusal != nil {
+			t.Fatalf("first Action refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		old := w.Model.Pending(jobspec.RoleOptions)[0]
+		w.Model.HoldNext(jobspec.RoleQuantifier)
+		if r := w.Typed("listen"); r.Refusal != nil {
+			t.Fatalf("second Action refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		old.Answer(jobsuite.Answer{Options: []string{"A1"}})
+		w.Settle()
+		if d := dockOf(t, w, w.A()); len(d.Offered) != 0 {
+			t.Fatalf("the dock offers the old set %v beside the newer Narration", d.Offered)
+		}
+	})
+}
+
+func TestWriteAheadSkippedAfterFailedJobWithOptions(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		w := jobsuite.NewWorld(t, newEngine, jobsuite.Toggles(true, false))
+		defer w.Finish()
+		w.Memory.WriteAheadAt = 1
+		if r := w.Typed("look"); r.Refusal != nil {
+			t.Fatalf("first Action refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		before := len(w.Model.CallsOf(jobspec.RoleStoryMemory))
+		if before == 0 {
+			t.Fatal("a write ahead was not due")
+		}
+		w.Store.FireNext(&jobspec.Fired{Text: "the door opens"})
+		bad := jobsuite.Fail(jobspec.CallOther)
+		w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{})
+		w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{Answer: &bad})
+		if r := w.Typed("listen"); r.Refusal != nil {
+			t.Fatalf("second Action refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		if w.Eng.Status(t.Context(), w.A()).State != jobspec.StatusFailed {
+			t.Fatal("the Job did not fail")
+		}
+		if n := len(w.Model.CallsOf(jobspec.RoleStoryMemory)); n != before {
+			t.Fatalf("%d memory calls after a failed Job", n-before)
+		}
+	})
+}

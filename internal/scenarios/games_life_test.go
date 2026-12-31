@@ -1050,7 +1050,6 @@ func TestSaveSettingsValidatesPresetsInsideWriteHoldAcrossConcurrentModeSwitch(t
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// Save a custom Novel-only preset so DeletePreset can remove it once unused.
 	customNovelSys := preset.Preset{
 		ID: "custom_novel_sys", Name: "Custom Novel Sys", Type: preset.System,
 		AllowedModes: []world.NarratorMode{world.ModeNovel},
@@ -1169,74 +1168,74 @@ func TestStopActsOnActiveGameOnlyLeavingOtherGameJobRunning(t *testing.T) {
 // [docs/specs/games.md] SCENARIO: 55
 func TestSaveWithoutTheObjectiveCheckPresetKeepsTheGamesOne(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t, harness.WithSeed(seedLifePresets))
-	g, err := a.Store.Game(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g.Settings.Presets.ObjectiveCheck = "oc_both"
-	form := settingsFormValues(g)
-	path := "/games/" + a.Game.String() + "/settings"
-	postExpectEmpty200(t, a, path, form)
+	t.Run("save keeps existing preset", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t, harness.WithSeed(seedLifePresets))
+		g, err := a.Store.Game(context.Background(), a.Game)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g.Settings.Presets.ObjectiveCheck = "oc_both"
+		form := settingsFormValues(g)
+		path := "/games/" + a.Game.String() + "/settings"
+		postExpectEmpty200(t, a, path, form)
 
-	form.Del("objective_check_preset_id")
-	form.Set("display_name", "A Saved Name")
-	postExpectEmpty200(t, a, path, form)
-	form.Set("objective_check_preset_id", "  ")
-	postExpectEmpty200(t, a, path, form)
+		form.Del("objective_check_preset_id")
+		form.Set("display_name", "A Saved Name")
+		postExpectEmpty200(t, a, path, form)
+		form.Set("objective_check_preset_id", "  ")
+		postExpectEmpty200(t, a, path, form)
 
-	saved, err := a.Store.Game(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if saved.DisplayName != "A Saved Name" || saved.Settings.Presets.ObjectiveCheck != "oc_both" {
-		t.Fatalf("saved Game = %q, Objective check preset %q", saved.DisplayName, saved.Settings.Presets.ObjectiveCheck)
-	}
+		saved, err := a.Store.Game(context.Background(), a.Game)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if saved.DisplayName != "A Saved Name" || saved.Settings.Presets.ObjectiveCheck != "oc_both" {
+			t.Fatalf("saved Game = %q, Objective check preset %q", saved.DisplayName, saved.Settings.Presets.ObjectiveCheck)
+		}
+	})
+
+	// The World's Mode default need not allow the Narrator Mode of the form.
+	t.Run("new game uses builtin preset", func(t *testing.T) {
+		t.Parallel()
+		for name, sent := range map[string][]string{"left out": nil, "blank": {"  "}} {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
+					seedLifePresets(s)
+					s.Presets = append(s.Presets, preset.Preset{ID: "oc_novel_only", Name: "Novel check",
+						Type: preset.ObjectiveCheck, AllowedModes: []world.NarratorMode{world.ModeNovel}})
+					novel := s.DefaultSettings.ModeDefaults[world.ModeNovel]
+					novel.ObjectiveCheck = "oc_novel_only"
+					s.DefaultSettings.ModeDefaults[world.ModeNovel] = novel
+				}))
+				form := harness.CreateForm(t, a, "tower", "amy")
+				if got := form.Get("objective_check_preset_id"); got != "oc_novel_only" {
+					t.Fatalf("the World starts from %q, want the Mode default oc_novel_only", got)
+				}
+				form.Set("narrator_mode", "interactive_fiction")
+				form.Set("system_preset_id", "sys_if")
+				form.Set("quantifier_preset_id", "quant_if")
+				form.Set("impersonate_preset_id", "imp_if")
+				form.Set("options_preset_id", "opt_if")
+				form.Del("objective_check_preset_id")
+				if sent != nil {
+					form["objective_check_preset_id"] = sent
+				}
+				postExpectEmpty200(t, a, "/games", form)
+
+				g, err := a.Store.Game(context.Background(), activeGame(t, a))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := g.Settings.Presets.ObjectiveCheck; got != settings.DefaultObjectiveCheckPreset {
+					t.Errorf("Objective check preset = %q, want the built-in one", got)
+				}
+			})
+		}
+	})
 }
 
-// [docs/specs/games.md] SCENARIO: 55
-//
-// The World's Mode default need not allow the Narrator Mode of the form.
-func TestANewGameWithoutTheObjectiveCheckPresetUsesTheBuiltInOne(t *testing.T) {
-	t.Parallel()
-	for name, sent := range map[string][]string{"left out": nil, "blank": {"  "}} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			a := harness.New(t, harness.WithSeed(func(s *ports.Shipped) {
-				seedLifePresets(s)
-				s.Presets = append(s.Presets, preset.Preset{ID: "oc_novel_only", Name: "Novel check",
-					Type: preset.ObjectiveCheck, AllowedModes: []world.NarratorMode{world.ModeNovel}})
-				novel := s.DefaultSettings.ModeDefaults[world.ModeNovel]
-				novel.ObjectiveCheck = "oc_novel_only"
-				s.DefaultSettings.ModeDefaults[world.ModeNovel] = novel
-			}))
-			form := harness.CreateForm(t, a, "tower", "amy")
-			if got := form.Get("objective_check_preset_id"); got != "oc_novel_only" {
-				t.Fatalf("the World starts from %q, want the Mode default oc_novel_only", got)
-			}
-			form.Set("narrator_mode", "interactive_fiction")
-			form.Set("system_preset_id", "sys_if")
-			form.Set("quantifier_preset_id", "quant_if")
-			form.Set("impersonate_preset_id", "imp_if")
-			form.Set("options_preset_id", "opt_if")
-			form.Del("objective_check_preset_id")
-			if sent != nil {
-				form["objective_check_preset_id"] = sent
-			}
-			postExpectEmpty200(t, a, "/games", form)
-
-			g, err := a.Store.Game(context.Background(), activeGame(t, a))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := g.Settings.Presets.ObjectiveCheck; got != settings.DefaultObjectiveCheckPreset {
-				t.Errorf("Objective check preset = %q, want the built-in one", got)
-			}
-		})
-	}
-}
-
-// [docs/specs/games.md] SCENARIO: 6
 func TestAPresetOfAnotherTypeIsRefusedForANewGameAndForASave(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(seedLifePresets))

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -18,6 +19,38 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
+
+var (
+	historyMsgIDRe   = regexp.MustCompile(`id="history-msg-(\d+)"`)
+	historyCutoffRe  = regexp.MustCompile(`<div class="story-history-cutoff"[^>]*>.*?</div>\s*<div class="story-history-msg-block">.*?id="history-msg-(\d+)"`)
+	historyBandCount = regexp.MustCompile(`<span class="story-history-band `)
+)
+
+func historyMsgIDs(t *testing.T, body string) []ident.MessageID {
+	t.Helper()
+	var ids []ident.MessageID
+	for _, m := range historyMsgIDRe.FindAllStringSubmatch(body, -1) {
+		n, err := strconv.ParseInt(m[1], 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, ident.MessageID(n))
+	}
+	return ids
+}
+
+func historyMsgBlock(t *testing.T, body string, id ident.MessageID) string {
+	t.Helper()
+	blocks := strings.Split(body, `<div class="story-history-msg-block">`)
+	marker := fmt.Sprintf(`id="history-msg-%d"`, id)
+	for _, b := range blocks[1:] {
+		if strings.Contains(b, marker) {
+			return b
+		}
+	}
+	t.Fatalf("message block for id=%d not found in:\n%s", id, body)
+	return ""
+}
 
 func storyHistoryWorldSeed() harness.Option {
 	return harness.WithSeed(func(s *ports.Shipped) {
@@ -62,62 +95,78 @@ func TestStoryHistoryPage1ShowsTimelineStateHeaderAndActiveSwipes(t *testing.T) 
 	ctx := context.Background()
 	a := harness.New(t, storyHistoryWorldSeed())
 
+	var ids [4]ident.MessageID
+	ids[0] = a.Rows()[0].ID
+
 	memstoreErr := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
 		stRoof := story.SwipeState{CurrentRoomID: "roof"}
 		stHall := story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"bob"}}
-		if _, err := tx.SaveText(story.NewMessage{
+		inIDs, err := tx.SaveText(story.NewMessage{
 			Kind:  story.MessageTypedInput,
 			Swipe: story.NewSwipe{Text: "Go down to the hall.", State: stRoof},
-		}); err != nil {
+		})
+		if err != nil {
 			return err
 		}
-		if _, err := tx.AddEvent(story.NewMessage{
+		ids[1] = inIDs[0]
+		evID, err := tx.AddEvent(story.NewMessage{
 			Kind: story.MessageEventNarration,
 			Swipe: story.NewSwipe{
 				Text:        "A bell rings.",
 				EventRecord: &story.EventRecord{TriggerKey: "bell", Name: "The Bell", Direction: "Ring."},
 				State:       stHall,
 			},
-		}); err != nil {
+		})
+		if err != nil {
 			return err
 		}
-		_, err := tx.SaveText(story.NewMessage{
+		ids[2] = evID
+		narrIDs, err := tx.SaveText(story.NewMessage{
 			Kind:  story.MessageNarration,
 			Swipe: story.NewSwipe{Text: "Bob nods from the doorway.", State: stHall},
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		ids[3] = narrIDs[0]
+		return nil
 	})
 	if memstoreErr != nil {
 		t.Fatal(memstoreErr)
 	}
 
-	h, err := a.Reader.StoryHistory(ctx, a.Game, 1)
-	if err != nil {
-		t.Fatal(err)
+	body := a.Screen("story-history&history_page=1")
+	for _, want := range []string{
+		`Page <strong>1</strong> of <strong>1</strong> (Messages #1–#4)`,
+		`data-jump-index="3"`,
+		`The Bell`,
+		`Player Input`,
+		`Bob nods from the doorway.`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page 1 missing %q\nin %s", want, body)
+		}
 	}
-	if h.Page != 1 || h.TotalPages != 1 || h.FirstIndex != 1 || h.LastIndex != 4 || len(h.Entries) != 4 {
-		t.Fatalf("pagination = %+v", h)
+	if !slices.Equal(historyMsgIDs(t, body), ids[:]) {
+		t.Fatalf("message IDs = %v, want %v", historyMsgIDs(t, body), ids[:])
 	}
-	if len(h.Timeline.RoomBands) != 2 || h.Timeline.RoomBands[0].RoomID != "roof" || h.Timeline.RoomBands[1].RoomID != "hall" {
-		t.Fatalf("RoomBands = %+v", h.Timeline.RoomBands)
+	if got := len(historyBandCount.FindAllStringIndex(body, -1)); got != 2 {
+		t.Fatalf("RoomBands count = %d, want 2", got)
 	}
-	if len(h.Timeline.EventMarkers) != 1 || h.Timeline.EventMarkers[0].Index != 3 || h.Timeline.EventMarkers[0].EventName != "The Bell" {
-		t.Fatalf("EventMarkers = %+v", h.Timeline.EventMarkers)
+	b1 := historyMsgBlock(t, body, ids[0])
+	if !strings.Contains(b1, `<span class="story-history-room">Roof</span>`) {
+		t.Fatalf("entry 1 state header = %s", b1)
 	}
-	if h.Entries[0].StateHeader == nil || h.Entries[0].StateHeader.RoomID != "roof" {
-		t.Fatalf("entry 1 state header = %+v", h.Entries[0].StateHeader)
+	b3 := historyMsgBlock(t, body, ids[2])
+	if !strings.Contains(b3, `<span class="story-history-room">Main Hall</span>`) ||
+		!strings.Contains(b3, `story-history-char-dot-`) ||
+		!strings.Contains(b3, `<span>Bob</span>`) {
+		t.Fatalf("entry 3 state header = %s", b3)
 	}
-	if h.Entries[2].StateHeader == nil || h.Entries[2].StateHeader.RoomID != "hall" || len(h.Entries[2].StateHeader.CharactersPresent) != 1 {
-		t.Fatalf("entry 3 state header = %+v", h.Entries[2].StateHeader)
-	}
-	if h.Entries[2].StateHeader.CharactersPresent[0].ColorSlot == 0 {
-		t.Fatalf("expected coloured character tag on entry 3: %+v", h.Entries[2].StateHeader.CharactersPresent)
-	}
-	if h.Entries[1].KindLabel != "Player Input" {
-		t.Fatalf("entry 2 kind label = %q, want %q", h.Entries[1].KindLabel, "Player Input")
-	}
-	if h.Entries[3].Text != "Bob nods from the doorway." {
-		t.Fatalf("entry 4 text = %q", h.Entries[3].Text)
+	for _, forbid := range []string{`/images/should-not-appear`, `<img`} {
+		if strings.Contains(body, forbid) {
+			t.Fatalf("story-history must not contain %q", forbid)
+		}
 	}
 }
 
@@ -147,12 +196,10 @@ func TestStoryHistoryMultiPageStabilityAndCrossPageBoundaryHeader(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	p1, err := a.Reader.StoryHistory(ctx, a.Game, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if p1.TotalMessages != 55 || p1.FirstIndex != 1 || p1.LastIndex != 50 {
-		t.Fatalf("p1 = %+v", p1)
+	p1Body := a.Screen("story-history&history_page=1")
+	p1IDs := historyMsgIDs(t, p1Body)
+	if len(p1IDs) != 50 || !strings.Contains(p1Body, `data-total-messages="55"`) || !strings.Contains(p1Body, `(Messages #1–#50)`) {
+		t.Fatalf("p1 len=%d body=%s", len(p1IDs), p1Body)
 	}
 
 	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
@@ -165,25 +212,19 @@ func TestStoryHistoryMultiPageStabilityAndCrossPageBoundaryHeader(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	p1Again, err := a.Reader.StoryHistory(ctx, a.Game, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := range 50 {
-		if p1.Entries[i].ID != p1Again.Entries[i].ID {
-			t.Fatalf("entry %d shifted from %d to %d", i, p1.Entries[i].ID, p1Again.Entries[i].ID)
-		}
+	p1AgainBody := a.Screen("story-history&history_page=1")
+	if !slices.Equal(p1IDs, historyMsgIDs(t, p1AgainBody)) {
+		t.Fatalf("page 1 shifted after append: %v != %v", p1IDs, historyMsgIDs(t, p1AgainBody))
 	}
 
-	p2, err := a.Reader.StoryHistory(ctx, a.Game, 2)
-	if err != nil {
-		t.Fatal(err)
+	p2Body := a.Screen("story-history&history_page=2")
+	p2IDs := historyMsgIDs(t, p2Body)
+	if len(p2IDs) != 6 || !strings.Contains(p2Body, `(Messages #51–#56)`) {
+		t.Fatalf("p2 len=%d body=%s", len(p2IDs), p2Body)
 	}
-	if p2.FirstIndex != 51 || p2.LastIndex != 56 || len(p2.Entries) != 6 {
-		t.Fatalf("p2 = %+v", p2)
-	}
-	if p2.Entries[0].StateHeader == nil || p2.Entries[0].StateHeader.RoomID != "hall" || len(p2.Entries[0].StateHeader.CharactersPresent) != 1 {
-		t.Fatalf("entry 51 cross-page state header = %+v", p2.Entries[0].StateHeader)
+	b51 := historyMsgBlock(t, p2Body, p2IDs[0])
+	if !strings.Contains(b51, `<span class="story-history-room">Main Hall</span>`) || !strings.Contains(b51, `<span>Bob</span>`) {
+		t.Fatalf("entry 51 cross-page state header = %s", b51)
 	}
 }
 
@@ -235,35 +276,19 @@ func TestStoryHistoryPersistsHistoryCutOnStoryMemoryWrite(t *testing.T) {
 		t.Fatal("expected HistoryCutRecord rows after story memory write")
 	}
 
-	h, err := a.Reader.StoryHistory(ctx, a.Game, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var foundCut *struct {
-		lore  []string
-		chars []string
-	}
-	for _, e := range h.Entries {
-		if e.MemoryWrite != nil && e.MemoryWrite.HistoryCut != nil {
-			var ls, cs []string
-			for _, d := range e.MemoryWrite.HistoryCut.DroppedLore {
-				ls = append(ls, d.ID)
-			}
-			for _, d := range e.MemoryWrite.HistoryCut.DroppedCharacters {
-				cs = append(cs, d.ID)
-			}
-			foundCut = &struct {
-				lore  []string
-				chars []string
-			}{lore: ls, chars: cs}
-			break
+	body := a.Screen("story-history&history_page=1")
+	for _, want := range []string{
+		`class="story-history-memory-card"`,
+		`Checked the roof.`,
+		`− Tower Sigil`,
+		`− Bob`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("story-history missing %q\nin %s", want, body)
 		}
 	}
-	if foundCut == nil {
-		t.Fatalf("no entry carried MemoryWrite.HistoryCut: %+v", h.Timeline.MemoryMarkers)
-	}
-	if !slices.Contains(foundCut.lore, "sigil") || !slices.Contains(foundCut.chars, "bob") {
-		t.Fatalf("dropped items = %+v, want sigil and bob", foundCut)
+	if strings.Contains(body, "lore-diff-strip") {
+		t.Fatalf("regular Messages carried lore-diff-strip:\n%s", body)
 	}
 }
 
@@ -296,13 +321,18 @@ func TestStoryHistoryPreRecordGameOmitsDropOffs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	h, err := a.Reader.StoryHistory(ctx, a.Game, 1)
-	if err != nil {
-		t.Fatal(err)
+	body := a.Screen("story-history&history_page=1")
+	for _, want := range []string{
+		fmt.Sprintf(`id="history-mw-%d"`, msg2),
+		`Stood on the roof.`,
+		`Card changes`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("pre-record story-history missing %q\nin %s", want, body)
+		}
 	}
-	mw := h.Entries[1].MemoryWrite
-	if mw == nil || len(mw.Entries) != 1 || len(mw.CardChanges) != 1 || mw.HistoryCut != nil {
-		t.Fatalf("pre-record MemoryWrite = %+v, want entries+cards and nil HistoryCut", mw)
+	if strings.Contains(body, "story-history-mw-cut-grid") {
+		t.Fatalf("pre-record Game rendered History-cut drop-off grid:\n%s", body)
 	}
 }
 
@@ -312,12 +342,9 @@ func TestStoryHistoryDividerMatchesNarratorCutAndHandlesUnconfigured(t *testing.
 	ctx := context.Background()
 	a := harness.New(t, storyHistoryWorldSeed())
 
-	hFit, err := a.Reader.StoryHistory(ctx, a.Game, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if hFit.HistoryStartMessageID != nil || hFit.Entries[0].StartsHistorySpace {
-		t.Fatalf("expected no divider when whole story fits, got %v", hFit.HistoryStartMessageID)
+	fitBody := a.Screen("story-history&history_page=1")
+	if strings.Contains(fitBody, "story-history-cutoff") {
+		t.Fatalf("expected no divider when whole story fits:\n%s", fitBody)
 	}
 
 	editHistorySpace(t, a, 1200)
@@ -336,24 +363,9 @@ func TestStoryHistoryDividerMatchesNarratorCutAndHandlesUnconfigured(t *testing.
 		t.Fatal(err)
 	}
 
-	hCut, err := a.Reader.StoryHistory(ctx, a.Game, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if hCut.HistoryStartMessageID == nil {
-		t.Fatal("expected HistoryStartMessageID to be set after cut")
-	}
-	marked := 0
-	for _, e := range hCut.Entries {
-		if e.StartsHistorySpace {
-			marked++
-			if e.ID != *hCut.HistoryStartMessageID {
-				t.Fatalf("StartsHistorySpace on %d, want %d", e.ID, *hCut.HistoryStartMessageID)
-			}
-		}
-	}
-	if marked != 1 {
-		t.Fatalf("marked entries = %d, want 1", marked)
+	cutBody := a.Screen("story-history&history_page=1")
+	if count := strings.Count(cutBody, `class="story-history-cutoff"`); count != 1 {
+		t.Fatalf("cutoff divider count = %d, want 1", count)
 	}
 
 	g, _ := a.Store.Game(ctx, a.Game)
@@ -379,8 +391,10 @@ func TestStoryHistoryDividerMatchesNarratorCutAndHandlesUnconfigured(t *testing.
 		World: w, Persona: per, Perspective: string(g.Settings.Perspective), Tense: string(g.Settings.Tense),
 		Room: room, History: hist, Action: standIn, Preset: p,
 	}, prompt.BudgetOf(conn))
-	if wantID := rows[res.Cut().KeptFrom()].ID; wantID != *hCut.HistoryStartMessageID {
-		t.Fatalf("HistoryStartMessageID = %d, ReserveCut gave %d", *hCut.HistoryStartMessageID, wantID)
+	wantID := rows[res.Cut().KeptFrom()].ID
+	match := historyCutoffRe.FindStringSubmatch(cutBody)
+	if match == nil || match[1] != strconv.FormatInt(int64(wantID), 10) {
+		t.Fatalf("cutoff divider placed before %v, want %d", match, wantID)
 	}
 
 	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
@@ -389,9 +403,9 @@ func TestStoryHistoryDividerMatchesNarratorCutAndHandlesUnconfigured(t *testing.
 	}); err != nil {
 		t.Fatal(err)
 	}
-	hMissingRoom, err := a.Reader.StoryHistory(ctx, a.Game, 1)
-	if err != nil || hMissingRoom.HistoryStartMessageID != nil {
-		t.Fatalf("missing room HistoryStartMessageID = (%v, %v), want (nil, nil)", hMissingRoom.HistoryStartMessageID, err)
+	missingBody := a.Screen("story-history&history_page=1")
+	if strings.Contains(missingBody, "story-history-cutoff") {
+		t.Fatalf("missing room should omit cutoff divider:\n%s", missingBody)
 	}
 }
 
@@ -401,17 +415,19 @@ func TestStoryHistoryHandlesDeletedWorldRoomDeletedCharacterAndFailedQuantifier(
 	ctx := context.Background()
 	a := harness.New(t, storyHistoryWorldSeed())
 
+	var msgIDs []ident.MessageID
 	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
 		stDeleted := story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"bob"}}
 		stAdded := story.SwipeState{
 			CurrentRoomID: "added_loft",
 			AddedRooms:    map[ident.RoomID]story.AddedRoom{"added_loft": {ID: "added_loft", Name: "Dusty Loft"}},
 		}
-		_, err := tx.SaveText(
+		ids, err := tx.SaveText(
 			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "In hall with Bob.", State: stDeleted}},
 			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Quantifier failed.", State: stDeleted}},
 			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "In added loft.", State: stAdded}},
 		)
+		msgIDs = ids
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -421,7 +437,7 @@ func TestStoryHistoryHandlesDeletedWorldRoomDeletedCharacterAndFailedQuantifier(
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Map.Regions[0].Rooms = w.Map.Regions[0].Rooms[:1] // keep only roof, delete hall
+	w.Map.Regions[0].Rooms = w.Map.Regions[0].Rooms[:1]
 	if err := a.Store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
 		stored.WorldMeta = w.WorldMeta
 		return nil
@@ -432,26 +448,29 @@ func TestStoryHistoryHandlesDeletedWorldRoomDeletedCharacterAndFailedQuantifier(
 		t.Fatal(err)
 	}
 
-	h, err := a.Reader.StoryHistory(ctx, a.Game, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(h.Entries) != 4 {
-		t.Fatalf("entries = %d, want 4", len(h.Entries))
-	}
-	if h.Entries[1].StateHeader.RoomName != "hall" || h.Entries[1].StateHeader.CharactersPresent[0].Name != "bob" {
-		t.Fatalf("deleted fallbacks = %+v", h.Entries[1].StateHeader)
-	}
 	page := a.Screen("story-history&history_page=1")
+	if got := historyMsgIDs(t, page); len(got) != 4 {
+		t.Fatalf("entries = %d, want 4 (%v)", len(got), got)
+	}
+	deletedBlock := historyMsgBlock(t, page, msgIDs[0])
+	if !strings.Contains(deletedBlock, `<span class="story-history-room">hall</span>`) {
+		t.Fatalf("deleted room fallback missing: %s", deletedBlock)
+	}
 	tag := regexp.MustCompile(`<span class="story-history-char-dot story-history-char-dot-(?:10|[1-9])" aria-hidden="true"></span><span>bob</span>`)
-	if !tag.MatchString(page) {
-		t.Errorf("deleted Character lacks its coloured tag: %s", page)
+	if !tag.MatchString(deletedBlock) {
+		t.Errorf("deleted Character lacks its coloured tag: %s", deletedBlock)
 	}
-	if h.Entries[2].StateHeader != nil {
-		t.Fatalf("failed quantifier repeated state should not emit header: %+v", h.Entries[2].StateHeader)
+	if strings.Contains(page, "/images/should-not-appear") {
+		t.Errorf("deleted Character leaked portrait URL: %s", page)
 	}
-	if h.Entries[3].StateHeader.RoomName != "Dusty Loft" || !h.Entries[3].StateHeader.AddedRoom {
-		t.Fatalf("added room header = %+v", h.Entries[3].StateHeader)
+	failedBlock := historyMsgBlock(t, page, msgIDs[1])
+	if strings.Contains(failedBlock, `class="story-history-state-header"`) {
+		t.Fatalf("failed quantifier repeated state should not emit header: %s", failedBlock)
+	}
+	addedBlock := historyMsgBlock(t, page, msgIDs[2])
+	if !strings.Contains(addedBlock, `<span class="story-history-room">Dusty Loft</span>`) ||
+		!strings.Contains(addedBlock, `<span class="story-history-added-tag">Added Room</span>`) {
+		t.Fatalf("added room header = %s", addedBlock)
 	}
 }
 
@@ -509,28 +528,28 @@ func TestStoryHistoryEveryMessageAppearsOnceInOrderAcrossSwipesEventsAndMemoryWr
 		t.Fatal(err)
 	}
 
-	firstPage, err := a.Reader.StoryHistory(ctx, a.Game, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if firstPage.TotalPages != 3 {
-		t.Fatalf("TotalPages = %d, want 3", firstPage.TotalPages)
+	firstBody := a.Screen("story-history&history_page=1")
+	if !strings.Contains(firstBody, `data-total-pages="3"`) {
+		t.Fatalf("expected 3 total pages:\n%s", firstBody)
 	}
 	var seenIDs []ident.MessageID
-	for page := 1; page <= firstPage.TotalPages; page++ {
-		h, err := a.Reader.StoryHistory(ctx, a.Game, page)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, e := range h.Entries {
-			seenIDs = append(seenIDs, e.ID)
-			if e.SwipeCount > 1 && strings.HasSuffix(e.Text, "v1") {
-				t.Fatalf("multi-swipe message %d rendered inactive swipe text %q", e.ID, e.Text)
-			}
-		}
+	var allBodies strings.Builder
+	for page := 1; page <= 3; page++ {
+		body := a.Screen(fmt.Sprintf("story-history&history_page=%d", page))
+		seenIDs = append(seenIDs, historyMsgIDs(t, body)...)
+		allBodies.WriteString(body)
 	}
 	if !slices.Equal(seenIDs, expectedIDs) {
 		t.Fatalf("paged IDs (%d) != expected IDs (%d)", len(seenIDs), len(expectedIDs))
+	}
+	joined := allBodies.String()
+	for i := 12; i <= 105; i += 12 {
+		if i%15 == 0 {
+			continue
+		}
+		if strings.Contains(joined, fmt.Sprintf("Msg %d v1", i)) || !strings.Contains(joined, fmt.Sprintf("Msg %d v2", i)) {
+			t.Fatalf("multi-swipe message %d did not show active swipe v2 only", i)
+		}
 	}
 }
 
@@ -696,11 +715,12 @@ func TestStoryHistoryDoesNotCallFullStoryRead(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("GET /screen?parts=story-history = %d: %s", rec.Code, rec.Body)
 	}
-	h, err := a.Reader.StoryHistory(ctx, a.Game, 1)
-	if err != nil {
-		t.Fatalf("Reader.StoryHistory failed with Story fault armed: %v", err)
+	recPage3 := a.Get("/screen?parts=story-history&history_page=3")
+	if recPage3.Code != 200 {
+		t.Fatalf("GET /screen?parts=story-history&history_page=3 = %d: %s", recPage3.Code, recPage3.Body)
 	}
-	if h.HistoryStartMessageID == nil || *h.HistoryStartMessageID != wantID {
-		t.Fatalf("HistoryStartMessageID = %v, want %d", h.HistoryStartMessageID, wantID)
+	match := historyCutoffRe.FindStringSubmatch(recPage3.Body.String())
+	if match == nil || match[1] != strconv.FormatInt(int64(wantID), 10) {
+		t.Fatalf("cutoff divider placed before %v, want %d", match, wantID)
 	}
 }

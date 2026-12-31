@@ -702,3 +702,57 @@ func TestARegionAsPlaceGetsOneRouteToItsNearestRoom(t *testing.T) {
 		t.Errorf("route = %+v, want %+v", route, want)
 	}
 }
+
+func TestLayoutStartsABlockOnAClashAndKeepsExitDirectionOrder(t *testing.T) {
+	t.Parallel()
+	w := testWorld(region("reg", "Layout", false,
+		room("a", "A", false, map[string]ident.RoomID{"east": "b", "south": "c"}),
+		room("b", "B", false, map[string]ident.RoomID{"west": "a", "south": "d"}),
+		room("c", "C", false, map[string]ident.RoomID{"east": "e"}),
+		room("d", "D", false, map[string]ident.RoomID{"north": "b"}),
+		room("e", "E", false, map[string]ident.RoomID{"west": "c"}),
+		room("loose", "Loose", false, nil),
+	))
+	got := roommap.Build(w, []story.SwipeState{state("a")})
+	if got.Title != "Layout" || len(got.Rooms) != 6 {
+		t.Fatalf("map = %+v", got)
+	}
+	rooms := roomsByID(got)
+	aRoom, bRoom, cRoom, dRoom, eRoom, loose := rooms["a"], rooms["b"], rooms["c"], rooms["d"], rooms["e"], rooms["loose"]
+	if bRoom.Column <= aRoom.Column {
+		t.Errorf("east exit not to the right: a=%+v b=%+v", aRoom, bRoom)
+	}
+	if cRoom.Row <= aRoom.Row {
+		t.Errorf("south exit not below: a=%+v c=%+v", aRoom, cRoom)
+	}
+	if dRoom.Row <= bRoom.Row {
+		t.Errorf("south exit not below: b=%+v d=%+v", bRoom, dRoom)
+	}
+	if eRoom.Column <= cRoom.Column {
+		t.Errorf("clashing east exit lost order: c=%+v e=%+v", cRoom, eRoom)
+	}
+	for _, r := range got.Rooms {
+		if r.ID == "loose" {
+			continue
+		}
+		dc := r.Column - loose.Column
+		dr := r.Row - loose.Row
+		if dc < 0 {
+			dc = -dc
+		}
+		if dr < 0 {
+			dr = -dr
+		}
+		if dc+dr == 1 {
+			t.Errorf("Room with no way is beside %s: %+v %+v", r.ID, loose, r)
+		}
+	}
+	if len(got.Ways) != 4 {
+		t.Fatalf("ways = %+v, want 4", got.Ways)
+	}
+	for _, way := range got.Ways {
+		if way.From == "loose" || way.To == "loose" {
+			t.Fatalf("loose Room has a way: %+v", way)
+		}
+	}
+}

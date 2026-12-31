@@ -95,7 +95,6 @@ func (noIssues) Check(context.Context, string, settings.TextCheckMode, []string)
 	return ports.TextCheckResult{}, nil
 }
 
-// postRequests has one request for each POST route that succeeds on a fullApp.
 var postRequests = map[string]struct {
 	prepare func(a fullApp)
 	send    sender
@@ -211,8 +210,6 @@ func postPreset(action string, form url.Values) sender {
 	}
 }
 
-// jobReplies are the answers of a Job that makes every kind of model call: it writes Story memory
-// before the Narration, fires a Trigger, checks the Objectives and offers Options.
 func jobReplies() map[string][]mock.Reply {
 	reading := mock.Reply{Text: `{"characters_present":["ann"],"movement":{"destination":null}}`}
 	check := mock.Reply{Text: `[{"key":"obj_watch","done":false,"quote":""}]`}
@@ -237,7 +234,6 @@ func newJobApp(t *testing.T, opts ...harness.Option) fullApp {
 	return fullApp{App: newStoryMemoryApp(t, memShapeCutAndWriteAhead, append([]harness.Option{harness.WithSeed(allCallKindsPromptSeed)}, opts...)...)}
 }
 
-// jobRequests has one request for each kind of Job, and the model calls that its Job makes.
 var jobRequests = map[string]struct {
 	prepare func(a fullApp)
 	send    sender
@@ -305,8 +301,7 @@ func numbered(names []string) iter.Seq2[string, int] {
 	}
 }
 
-// quietFailures are the failures that only the log names. The request or the Job goes on without the
-// part that failed.
+// The request or the Job goes on without the part that failed.
 var quietFailures = regexp.MustCompile(`msg="the call could not be recorded"|` +
 	`msg="failed to read \w+ for text check|` +
 	`msg="the World could not be read for the answer"|` +
@@ -318,7 +313,6 @@ type failingApp struct {
 	log *strings.Builder // read it after Done, when the Job writes no more
 }
 
-// An answer with status-display must also say that the Game could not be read.
 func (a failingApp) logTells(answer string) bool {
 	for line := range strings.Lines(a.log.String()) {
 		if !strings.Contains(line, plantedFailure) {
@@ -384,7 +378,7 @@ func failEachCall(t *testing.T, words httpkit.Words, open func(t *testing.T) fai
 			a.Done()
 			allowed := int64(0)
 			if strings.Contains(a.Status(), plantedFailure) {
-				allowed = 1 // the failure line of the Game
+				allowed = 1
 			}
 			if stored := a.Commits.Load() - commits; rec.Code != 200 && stored > allowed {
 				t.Errorf("the refused request stored %d changes, want %d", stored, allowed)
@@ -411,93 +405,93 @@ func openWithLog(open func(*testing.T, ...harness.Option) fullApp, prepare func(
 }
 
 // [docs/specs/failure_display.md] SCENARIO: 33
-func TestEveryFailedStoreCallOfAPostRouteIsTold(t *testing.T) {
+func TestEveryFailedStoreAndModelCallIsTold(t *testing.T) {
 	t.Parallel()
-	for _, r := range harness.New(t).Handler.Routes {
-		if r.Method != http.MethodPost {
-			continue
+	t.Run("post_routes_store_calls", func(t *testing.T) {
+		t.Parallel()
+		for _, r := range harness.New(t).Handler.Routes {
+			if r.Method != http.MethodPost {
+				continue
+			}
+			request, ok := postRequests[r.Pattern]
+			if !ok {
+				t.Errorf("postRequests has no request for %s", r.Pattern)
+				continue
+			}
+			t.Run(r.Pattern, func(t *testing.T) {
+				t.Parallel()
+				failEachCall(t, r.Words, openWithLog(newFullApp, request.prepare), request.send)
+			})
 		}
-		request, ok := postRequests[r.Pattern]
-		if !ok {
-			t.Errorf("postRequests has no request for %s", r.Pattern)
-			continue
+	})
+
+	t.Run("job_store_calls", func(t *testing.T) {
+		t.Parallel()
+		for name, job := range jobRequests {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				failEachCall(t, httpkit.Words{}, openWithLog(newJobApp, func(a fullApp) {
+					if job.prepare != nil {
+						job.prepare(a)
+					}
+					queueAll(a, jobReplies())
+				}), job.send)
+			})
 		}
-		t.Run(r.Pattern, func(t *testing.T) {
-			t.Parallel()
-			failEachCall(t, r.Words, openWithLog(newFullApp, request.prepare), request.send)
-		})
-	}
-}
+	})
 
-// [docs/specs/failure_display.md] SCENARIO: 33
-func TestEveryFailedStoreCallOfAJobIsTold(t *testing.T) {
-	t.Parallel()
-	for name, job := range jobRequests {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			failEachCall(t, httpkit.Words{}, openWithLog(newJobApp, func(a fullApp) {
-				if job.prepare != nil {
-					job.prepare(a)
+	t.Run("job_model_calls", func(t *testing.T) {
+		t.Parallel()
+		for name, job := range jobRequests {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				run := func(t *testing.T, replies map[string][]mock.Reply) (a failingApp, kinds []string) {
+					a = openWithLog(newJobApp, job.prepare)(t)
+					earlier := len(a.Model.Requests())
+					queueAll(a.fullApp, replies)
+					if rec := job.send(a.fullApp); rec.Code != 200 {
+						t.Fatalf("%d %s", rec.Code, rec.Body)
+					}
+					a.Done()
+					return a, kindsOf(a.Model.Requests()[earlier:])
 				}
-				queueAll(a, jobReplies())
-			}), job.send)
-		})
-	}
-}
-
-// [docs/specs/failure_display.md] SCENARIO: 33
-func TestEveryFailedModelCallOfAJobIsTold(t *testing.T) {
-	t.Parallel()
-	for name, job := range jobRequests {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			run := func(t *testing.T, replies map[string][]mock.Reply) (a failingApp, kinds []string) {
-				a = openWithLog(newJobApp, job.prepare)(t)
-				earlier := len(a.Model.Requests())
-				queueAll(a.fullApp, replies)
-				if rec := job.send(a.fullApp); rec.Code != 200 {
-					t.Fatalf("%d %s", rec.Code, rec.Body)
+				_, kinds := run(t, jobReplies())
+				// The Quantifier call and the Objective check start together.
+				slices.Sort(kinds)
+				if got := strings.Join(kinds, " "); got != job.calls {
+					t.Errorf("the Job makes the calls %q, want %q", got, job.calls)
 				}
-				a.Done()
-				return a, kindsOf(a.Model.Requests()[earlier:])
-			}
-			_, kinds := run(t, jobReplies())
-			// The Quantifier call and the Objective check start together.
-			slices.Sort(kinds)
-			if got := strings.Join(kinds, " "); got != job.calls {
-				t.Errorf("the Job makes the calls %q, want %q", got, job.calls)
-			}
-			for kind, n := range numbered(kinds) {
-				t.Run(fmt.Sprintf("%s %d", kind, n+1), func(t *testing.T) {
-					t.Parallel()
-					replies := jobReplies()
-					refused := httpFailure(401, plantedFailure)
-					refused.MayStay = true
-					replies[kind] = append(replies[kind][:n], slices.Repeat([]mock.Reply{refused}, calls.Tries)...)
-					a, _ := run(t, replies)
-					log := a.log.String()
-					screen := a.Screen("status-display", "options-dock")
-					logged := regexp.MustCompile(`msg="job step failed" role=` + kind + ` .*` + regexp.QuoteMeta(failure.LineAuthRefused))
-					if !strings.Contains(screen, failure.LineAuthRefused) && !strings.Contains(screen, plantedFailure) && !logged.MatchString(log) {
-						t.Errorf("nothing names the failed call: %s\n%s", screen, log)
-					}
-					records, err := a.Store.ListLLMMessages(t.Context(), &a.Game, 100)
-					if err != nil {
-						t.Fatal(err)
-					}
-					if !slices.ContainsFunc(records, func(m story.LLMMessage) bool {
-						return strings.Contains(m.Error, plantedFailure) && len(m.RawRequest) > 0
-					}) {
-						t.Error("no record holds the failed call with its request")
-					}
-					checkTheActionIsSavedWithItsNarration(t, a)
-				})
-			}
-		})
-	}
+				for kind, n := range numbered(kinds) {
+					t.Run(fmt.Sprintf("%s %d", kind, n+1), func(t *testing.T) {
+						t.Parallel()
+						replies := jobReplies()
+						refused := httpFailure(401, plantedFailure)
+						refused.MayStay = true
+						replies[kind] = append(replies[kind][:n], slices.Repeat([]mock.Reply{refused}, calls.Tries)...)
+						a, _ := run(t, replies)
+						log := a.log.String()
+						screen := a.Screen("status-display", "options-dock")
+						logged := regexp.MustCompile(`msg="job step failed" role=` + kind + ` .*` + regexp.QuoteMeta(failure.LineAuthRefused))
+						if !strings.Contains(screen, failure.LineAuthRefused) && !strings.Contains(screen, plantedFailure) && !logged.MatchString(log) {
+							t.Errorf("nothing names the failed call: %s\n%s", screen, log)
+						}
+						records, err := a.Store.ListLLMMessages(t.Context(), &a.Game, 100)
+						if err != nil {
+							t.Fatal(err)
+						}
+						if !slices.ContainsFunc(records, func(m story.LLMMessage) bool {
+							return strings.Contains(m.Error, plantedFailure) && len(m.RawRequest) > 0
+						}) {
+							t.Error("no record holds the failed call with its request")
+						}
+						checkTheActionIsSavedWithItsNarration(t, a)
+					})
+				}
+			})
+		}
+	})
 }
 
-// [docs/specs/screen.md] SCENARIO: 10
 func TestEveryFailedReadOfAPartOrADialogIsTold(t *testing.T) {
 	t.Parallel()
 	a := openWithLog(newFullApp, nil)(t)
@@ -538,6 +532,4 @@ func TestEveryFailedReadOfAPartOrADialogIsTold(t *testing.T) {
 
 var needsNoRead = regexp.MustCompile(`^/$|^/fragment/(worlds/new|worlds/import|games/import|connections/new|settings/prompt-storage/enable|prompt-presets/new\?type=\w+)$`)
 
-// tellsInside matches the answers that show a failed read inside a 200: the forecast of
-// docs/specs/context.md and the Connection test of docs/specs/settings.md.
 var tellsInside = regexp.MustCompile(`parts=context$|^/connections/[^/]+/test$`)

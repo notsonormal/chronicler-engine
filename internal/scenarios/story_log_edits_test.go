@@ -262,54 +262,56 @@ func TestWorldDescriptionLeavesStoryLogWithOpeningNarration(t *testing.T) {
 // [docs/specs/story_log.md] SCENARIO: 21
 func TestNarrationInputAndOpeningRetryShowNoImage(t *testing.T) {
 	t.Parallel()
-	a := harness.New(t)
-	opening := a.Rows()[0]
-	a.Model.Queue("narration", mock.Reply{Text: "Retry opening.\n\n" + images + "\n\nAfter."})
-	if rec := a.Post("/swipe/new", msgForm(opening.ID)); rec.Code != 200 {
-		t.Fatalf("retry opening = %d %s", rec.Code, rec.Body)
-	}
-	a.Done()
-	openingHTML := entries(storyLogHTML(a))[0]
-	if strings.Contains(openingHTML, "<img") {
-		t.Errorf("opening retry rendered image: %s", openingHTML)
-	}
-
-	a.Model.Queue("narration", mock.Reply{Text: "Narrated.\n\n" + images + "\n\nEnd."})
-	a.Run("Look.\n\n" + images)
-	got := entries(storyLogHTML(a))
-	for _, idx := range []int{1, 2} {
-		if strings.Contains(got[idx], "<img") || strings.Contains(got[idx], "<p></p>") {
-			t.Errorf("entry %d rendered image or empty paragraph: %s", idx, got[idx])
+	t.Run("narration input and opening retry", func(t *testing.T) {
+		t.Parallel()
+		a := harness.New(t)
+		opening := a.Rows()[0]
+		a.Model.Queue("narration", mock.Reply{Text: "Retry opening.\n\n" + images + "\n\nAfter."})
+		if rec := a.Post("/swipe/new", msgForm(opening.ID)); rec.Code != 200 {
+			t.Fatalf("retry opening = %d %s", rec.Code, rec.Body)
 		}
-	}
-}
+		a.Done()
+		openingHTML := entries(storyLogHTML(a))[0]
+		if strings.Contains(openingHTML, "<img") {
+			t.Errorf("opening retry rendered image: %s", openingHTML)
+		}
 
-// [docs/specs/story_log.md] SCENARIO: 21
-func TestAnOpeningRetryShowsNoImageAfterTheWorldGainsAScenario(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	a := harness.New(t)
-	a.Model.Queue("narration", mock.Reply{Text: "Retry opening.\n\n" + images})
-	if rec := a.Post("/swipe/new", msgForm(a.Rows()[0].ID)); rec.Code != 200 {
-		t.Fatalf("retry opening = %d %s", rec.Code, rec.Body)
-	}
-	a.Done()
+		a.Model.Queue("narration", mock.Reply{Text: "Narrated.\n\n" + images + "\n\nEnd."})
+		a.Run("Look.\n\n" + images)
+		got := entries(storyLogHTML(a))
+		for _, idx := range []int{1, 2} {
+			if strings.Contains(got[idx], "<img") || strings.Contains(got[idx], "<p></p>") {
+				t.Errorf("entry %d rendered image or empty paragraph: %s", idx, got[idx])
+			}
+		}
+	})
 
-	game, err := a.Store.Game(ctx, a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := a.Store.UpdateWorld(ctx, game.WorldKey, func(w *world.World) error {
-		added := w.Scenarios[0]
-		added.ID = "added_later"
-		w.Scenarios = append(w.Scenarios, added)
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if opening := entries(storyLogHTML(a))[0]; strings.Contains(opening, "<img") {
-		t.Errorf("the Retry of the opening shows an image: %s", opening)
-	}
+	t.Run("opening retry after world gains a scenario", func(t *testing.T) {
+		t.Parallel()
+		ctx := context.Background()
+		a := harness.New(t)
+		a.Model.Queue("narration", mock.Reply{Text: "Retry opening.\n\n" + images})
+		if rec := a.Post("/swipe/new", msgForm(a.Rows()[0].ID)); rec.Code != 200 {
+			t.Fatalf("retry opening = %d %s", rec.Code, rec.Body)
+		}
+		a.Done()
+
+		game, err := a.Store.Game(ctx, a.Game)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := a.Store.UpdateWorld(ctx, game.WorldKey, func(w *world.World) error {
+			added := w.Scenarios[0]
+			added.ID = "added_later"
+			w.Scenarios = append(w.Scenarios, added)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if opening := entries(storyLogHTML(a))[0]; strings.Contains(opening, "<img") {
+			t.Errorf("the Retry of the opening shows an image: %s", opening)
+		}
+	})
 }
 
 // [docs/specs/story_log.md] SCENARIO: 27

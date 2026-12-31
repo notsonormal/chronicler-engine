@@ -492,10 +492,11 @@ func TestLastJobEndMarksAndClears(t *testing.T) {
 			t.Fatalf("held Send refused: %+v", r.Refusal)
 		}
 		w.Settle()
+		held := w.Model.Pending(jobspec.RoleNarrator)[0]
 		if r := w.Stop(); r.Refusal != nil {
 			t.Fatalf("Stop busy refused: %+v", r.Refusal)
 		}
-		w.Model.Pending(jobspec.RoleNarrator)[0].Default()
+		held.Default()
 		w.Settle()
 		if got := w.Eng.Status(ctx, w.A()).LastJobEnd; got != jobspec.LastJobEndStopped {
 			t.Fatalf("after busy Stop = %q, want stopped", got)

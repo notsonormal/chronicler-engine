@@ -2,6 +2,8 @@ package jobsuite
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -21,9 +23,6 @@ const (
 	maxMessages = 36
 )
 
-// Rapid runs property-based sequences of concurrent requests and faults in isolated synctest
-// bubbles, then verifies the collected Observer logs with TLC (count via -rapid.checks, default 100;
-// requireTLC is gate.TLC, as for [Run]).
 func Rapid(t *testing.T, newEngine Constructor, requireTLC func(testing.TB)) {
 	t.Helper()
 	batch := &tlc.Batch{}
@@ -32,7 +31,6 @@ func Rapid(t *testing.T, newEngine Constructor, requireTLC func(testing.TB)) {
 	t.Run("Sequences", func(t *testing.T) {
 		timeout := timeoutFrom("JOBSUITE_RUN_TIMEOUT", defaultRunTimeout)
 		rapid.Check(t, func(rt *rapid.T) {
-			// Each run has a bubble of its own, so that a run that hangs does not stop the next.
 			var world atomic.Pointer[World]
 			var failure any
 			n := int(runs.Add(1))
@@ -58,8 +56,10 @@ func Rapid(t *testing.T, newEngine Constructor, requireTLC func(testing.TB)) {
 
 type sequence struct {
 	rt      *rapid.T
-	bt      *testing.T // the test of the bubble: its context is the one for queries
+	bubbleT *testing.T
 	w       *World
+	pause   *AutoplayPause
+	armed   map[jobspec.GameID]*PauseHandle
 	last    jobspec.Revision
 	removed map[jobspec.GameID]bool
 }
@@ -83,10 +83,23 @@ func rethrowStop(failure any)    { panic(failure) }
 func rethrowPanic(failure any)   { panic(failure) }
 
 func runSequence(rt *rapid.T, t *testing.T, ctor Constructor, batch *tlc.Batch, n int, accepted *atomic.Int64, world *atomic.Pointer[World]) {
-	w := NewWorld(t, ctor, Toggles(rapid.Bool().Draw(rt, "toggle A"), rapid.Bool().Draw(rt, "toggle B")))
+	pause := &AutoplayPause{}
+	wrapped := func(d jobspec.Deps) jobspec.Engine {
+		d.HoldRun = pause.HoldRun
+		return ctor(d)
+	}
+	w := NewWorld(t, wrapped, Toggles(rapid.Bool().Draw(rt, "toggle A"), rapid.Bool().Draw(rt, "toggle B")))
 	world.Store(w)
-	s := &sequence{rt: rt, bt: t, w: w, removed: map[jobspec.GameID]bool{}}
+	s := &sequence{
+		rt:      rt,
+		bubbleT: t,
+		w:       w,
+		pause:   pause,
+		armed:   map[jobspec.GameID]*PauseHandle{},
+		removed: map[jobspec.GameID]bool{},
+	}
 	defer func() {
+		s.releaseAllPauses()
 		log := w.Rec.Log() // before Finish: the answers that Finish forces are not part of the run
 		problems := w.Rec.Problems()
 		w.Finish()
@@ -110,8 +123,17 @@ func runSequence(rt *rapid.T, t *testing.T, ctor Constructor, batch *tlc.Batch, 
 	s.drain()
 }
 
+func (s *sequence) releaseAllPauses() {
+	for g, h := range s.armed {
+		s.pause.cancel(g)
+		h.Release()
+		delete(s.armed, g)
+	}
+}
+
 func (s *sequence) drain() {
 	w := s.w
+	s.releaseAllPauses()
 	w.Model.ReleaseAll()
 	for range 200 {
 		w.Settle()
@@ -126,7 +148,7 @@ func (s *sequence) drain() {
 	w.Settle()
 	s.invariants()
 	for _, g := range s.liveGames() {
-		if st := w.Eng.Status(s.bt.Context(), g); st.Busy {
+		if st := w.Eng.Status(s.bubbleT.Context(), g); st.Busy {
 			s.rt.Fatalf("%s is still busy after every model call was answered: %+v", g, st)
 		}
 	}
@@ -153,9 +175,18 @@ func (s *sequence) full() bool {
 var allActions = []string{
 	"type", "guide", "impersonate", "options", "continue", "retry", "retrigger", "rewrite", "another", "use", "show",
 	"edit", "delete", "swipe", "room", "save", "autoplay", "stop", "reset", "switch", "remove", "load",
-	"pair", "pair",
+	"pair", "pair", "holdRun", "releaseRun", "busyRequest", "busyRequest",
 	"hold", "holdAll", "release", "release", "failNext", "panicNext", "answerEmpty",
 	"storeFault", "sendReadFault", "advance",
+}
+
+var busyStepRoles = []jobspec.Role{
+	jobspec.RoleNarrator, jobspec.RoleQuantifier, jobspec.RoleOptions, jobspec.RoleStoryMemory,
+}
+
+var busyFollowUps = []string{
+	"type", "guide", "impersonate", "options", "continue", "retry", "retrigger", "rewrite",
+	"edit", "delete", "swipe", "room", "save", "autoplay", "stop", "reset", "switch", "remove",
 }
 
 // Sampled for concurrent pairs because the model holds one Action box value per Game.
@@ -184,6 +215,12 @@ func (s *sequence) act(name string) {
 	switch name {
 	case "pair":
 		s.pair()
+	case "holdRun":
+		s.holdRun()
+	case "releaseRun":
+		s.releaseRun()
+	case "busyRequest":
+		s.busyRequest()
 	case "load":
 		w.Load()
 	case "hold":
@@ -216,6 +253,49 @@ func (s *sequence) act(name string) {
 	default:
 		s.request(name)()
 	}
+}
+
+func (s *sequence) holdRun() {
+	g := s.w.PageGame()
+	if s.w.Store.Peek(g) == nil {
+		g = s.game()
+	}
+	if prev := s.armed[g]; prev != nil {
+		s.pause.cancel(g)
+		prev.Release()
+		delete(s.armed, g)
+	}
+	s.armed[g] = s.pause.Hold(g)
+	if !s.w.Eng.Status(s.bubbleT.Context(), g).Busy {
+		n := rapid.IntRange(2, 4).Draw(s.rt, "cycles")
+		s.w.Autoplay(&n)
+	}
+}
+
+func (s *sequence) releaseRun() {
+	if len(s.armed) == 0 {
+		return
+	}
+	keys := slices.Sorted(maps.Keys(s.armed))
+	g := keys[rapid.IntRange(0, len(keys)-1).Draw(s.rt, "release_run")]
+	h := s.armed[g]
+	s.pause.cancel(g)
+	h.Release()
+	delete(s.armed, g)
+}
+
+func (s *sequence) busyRequest() {
+	w := s.w
+	g := w.PageGame()
+	if w.Store.Peek(g) != nil && !w.Eng.Status(s.bubbleT.Context(), g).Busy {
+		role := rapid.SampledFrom(busyStepRoles).Draw(s.rt, "busy role")
+		w.Model.Next(role, Plan{Hold: true, IgnoreCancel: rapid.Bool().Draw(s.rt, "ignore cancel")})
+		starter := rapid.SampledFrom([]string{"type", "impersonate", "options", "autoplay"}).Draw(s.rt, "starter")
+		s.request(starter)()
+		w.Settle()
+	}
+	followUp := rapid.SampledFrom(busyFollowUps).Draw(s.rt, "busy request")
+	s.request(followUp)()
 }
 
 // A call cancelled by a Stop, reset or delete that ignores the cancel is still held: its answer
@@ -262,9 +342,7 @@ func (s *sequence) request(name string) func() jobspec.Reply {
 		return w.Options
 	case "continue":
 		return func() jobspec.Reply {
-			// A Continue is the send of an empty Action box (the glossary: an empty Action is a
-			// Continue). The model sends it only with an empty box, and a refused Action leaves
-			// its text in the box, so the page sends nothing then.
+			// A refused Action leaves text in the box, so the page cannot send an empty-box Continue.
 			if !w.box.empty(w.PageGame()) {
 				return jobspec.Reply{}
 			}
@@ -295,9 +373,7 @@ func (s *sequence) request(name string) func() jobspec.Reply {
 	case "swipe":
 		n := rapid.IntRange(1, 3).Draw(rt, "swipe")
 		return func() jobspec.Reply {
-			// The model switches to a Swipe of a Message that has more than one (SwipeSwitch needs
-			// two). The spec gives no word for another request (R19), so the run asks only for one
-			// that exists.
+			// R19 leaves other swipe-switch requests unspecified, so the model only picks an existing Swipe.
 			snap := w.Store.Peek(w.PageGame())
 			if snap == nil || snap.Last().Swipes < 2 {
 				return jobspec.Reply{}
@@ -360,7 +436,7 @@ func (s *sequence) pair() {
 	go func() {
 		defer wg.Done()
 		for _, g := range s.w.Games {
-			ctx := s.bt.Context()
+			ctx := s.bubbleT.Context()
 			s.w.Eng.Status(ctx, g)
 			s.w.Eng.Failure(ctx, g)
 			s.w.Eng.Pending(ctx, g)
@@ -372,7 +448,7 @@ func (s *sequence) pair() {
 
 func (s *sequence) liveGames() []jobspec.GameID {
 	games := append([]jobspec.GameID(nil), s.w.Games[:]...)
-	if active, ok, _ := s.w.Store.Initial(s.bt.Context()); ok && active != games[0] && active != games[1] {
+	if active, ok, _ := s.w.Store.Initial(s.bubbleT.Context()); ok && active != games[0] && active != games[1] {
 		games = append(games, active)
 	}
 	return games
@@ -380,7 +456,7 @@ func (s *sequence) liveGames() []jobspec.GameID {
 
 func (s *sequence) invariants() {
 	w, rt := s.w, s.rt
-	ctx := s.bt.Context()
+	ctx := s.bubbleT.Context()
 	rev := jobspec.Revision(w.Ledger.Revision())
 	if rev < s.last {
 		rt.Fatalf("the revision fell from %d to %d", s.last, rev)
