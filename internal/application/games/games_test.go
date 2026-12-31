@@ -8,16 +8,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type fixedClock struct{}
 
-func (fixedClock) Now() time.Time { return memstore.Now }
+func (fixedClock) Now() time.Time { return storetest.Now }
 
 type bumps struct{ n atomic.Int32 }
 
@@ -26,7 +27,7 @@ func (b *bumps) Bump() { b.n.Add(1) }
 func setup(t *testing.T) (*games.Service, ports.Store, *bumps) {
 	t.Helper()
 	b := &bumps{}
-	store, err := memstore.Open(ports.Options{Shipped: memstore.SampleShipped(), OnCommit: b.Bump, Clock: fixedClock{}.Now})
+	store, err := memstore.Open(ports.Options{Shipped: storetest.SampleShipped(), OnCommit: b.Bump, Clock: fixedClock{}.Now})
 	if err != nil {
 		t.Fatal(err)
 	}

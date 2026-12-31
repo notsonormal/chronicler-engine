@@ -8,7 +8,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestWorldEditBetweenJobsIsSeenBySecondJob(t *testing.T) {
@@ -25,11 +25,11 @@ func TestWorldEditBetweenJobsIsSeenBySecondJob(t *testing.T) {
 
 	const updatedCharDesc = "Retired captain carrying an iron compass."
 	alec, err := rig.store.Character(ctx, "alpha", "alec")
-	memstore.WantOK(t, "Character", err)
+	storetest.WantOK(t, "Character", err)
 	alec.Description = updatedCharDesc
-	memstore.WantOK(t, "SaveCharacter", rig.store.SaveCharacter(ctx, alec))
+	storetest.WantOK(t, "SaveCharacter", rig.store.SaveCharacter(ctx, alec))
 
-	memstore.WantOK(t, "UpdateWorld", rig.store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+	storetest.WantOK(t, "UpdateWorld", rig.store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
 		w.Triggers = []world.Trigger{{
 			Key:       "post_edit_event",
 			Repeat:    false,
@@ -70,7 +70,7 @@ func TestWorldEditBetweenJobsIsSeenBySecondJob(t *testing.T) {
 	}
 
 	msgs, err := rig.store.Story(ctx, rig.game)
-	memstore.WantOK(t, "Story", err)
+	storetest.WantOK(t, "Story", err)
 	last := msgs[len(msgs)-1]
 	if last.Kind != story.MessageEventNarration || last.Swipes[0].EventRecord == nil || last.Swipes[0].EventRecord.TriggerKey != "post_edit_event" {
 		t.Fatalf("second Job did not evaluate edited Trigger: last=%+v", last)

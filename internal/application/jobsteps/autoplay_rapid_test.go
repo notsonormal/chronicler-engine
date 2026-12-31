@@ -10,6 +10,7 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobs"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
@@ -20,7 +21,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/gate"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/jobsuite"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type scriptedPortsModel struct {
@@ -229,7 +230,7 @@ type autoplayEnv struct {
 }
 
 func newAutoplayEnv(rt fataler, optsOn bool) *autoplayEnv {
-	shipped := memstore.DefaultShipped()
+	shipped := storetest.DefaultShipped()
 	shipped.Worlds[0].Scenarios[0].StartingRoomID = "yard"
 	shipped.DefaultSettings.Connections = []settings.Connection{{
 		ID: "conn-main", Name: "Main", Provider: settings.ProviderMock, Model: "mock-1",
@@ -242,13 +243,13 @@ func newAutoplayEnv(rt fataler, optsOn bool) *autoplayEnv {
 		{Name: "quantifier", AgentType: "quantifier", Enabled: true},
 		{Name: "options", AgentType: "options", Enabled: optsOn},
 	}
-	clock := memstore.NewClock(memstore.BaseTime())
+	clock := storetest.NewClock(storetest.BaseTime())
 	st, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock.Now})
 	if err != nil {
 		rt.Fatal(err)
 	}
 	ctx := context.Background()
-	gs := memstore.SampleGameSettings()
+	gs := storetest.SampleGameSettings()
 	gs.OptionsAlwaysOn = optsOn
 	g1, err := st.CreateGame(ctx, story.NewGame{
 		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "ap-g1", DisplayName: "AP G1", Settings: gs,
@@ -283,7 +284,7 @@ func (e *autoplayEnv) ensureOtherGame(rt fataler, active ident.GameID, optsOn bo
 	if _, err := e.store.Game(ctx, other); err == nil {
 		return other
 	}
-	gs := memstore.SampleGameSettings()
+	gs := storetest.SampleGameSettings()
 	gs.OptionsAlwaysOn = optsOn
 	e.spareSeq++
 	recreated, err := e.store.CreateGame(ctx, story.NewGame{

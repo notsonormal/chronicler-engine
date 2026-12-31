@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -15,7 +16,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type faultStore struct {
@@ -52,7 +53,7 @@ func (s faultStore) World(ctx context.Context, key ident.WorldKey) (world.World,
 
 func openBootStore(t *testing.T) ports.Store {
 	t.Helper()
-	shipped := memstore.SampleShipped()
+	shipped := storetest.SampleShipped()
 	shipped.Worlds = append(shipped.Worlds, world.World{WorldMeta: world.WorldMeta{
 		Key: "death_flag", Name: "Death Flag", NarratorMode: world.ModeNovel,
 		Perspective: world.PerspectiveSecond, Tense: world.TensePast,

@@ -12,7 +12,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func lockGroup() group {
@@ -25,15 +25,15 @@ func lockGroup() group {
 	}
 }
 
-func testFlockAndClose(t *testing.T, design memstore.Design) {
+func testFlockAndClose(t *testing.T, design storetest.Design) {
 	if design.OpenSQLite == nil {
 		t.Fatal("design.OpenSQLite is nil")
 	}
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "locked.db")
-	opts := ports.Options{Shipped: memstore.DefaultShipped()}
+	opts := ports.Options{Shipped: storetest.DefaultShipped()}
 	s1, err := design.OpenSQLite(ctx, path, opts)
-	memstore.WantOK(t, "first OpenSQLite", err)
+	storetest.WantOK(t, "first OpenSQLite", err)
 	t.Cleanup(func() { _ = s1.Close() })
 
 	start := time.Now()
@@ -44,28 +44,28 @@ func testFlockAndClose(t *testing.T, design memstore.Design) {
 		_ = s1.Close()
 		t.Fatal("second concurrent OpenSQLite succeeded")
 	}
-	memstore.WantErr(t, "second OpenSQLite locked", err, ports.ErrDatabaseLocked)
+	storetest.WantErr(t, "second OpenSQLite locked", err, ports.ErrDatabaseLocked)
 	if elapsed >= 2*time.Second {
 		t.Fatalf("second OpenSQLite took %v (expected immediate failure without busy_timeout)", elapsed)
 	}
 
-	memstore.WantOK(t, "first Close", s1.Close())
-	memstore.WantOK(t, "second Close", s1.Close())
+	storetest.WantOK(t, "first Close", s1.Close())
+	storetest.WantOK(t, "second Close", s1.Close())
 	if _, err := os.Stat(path + ".lock"); err != nil {
 		t.Fatalf("expected lock file %s.lock to remain after Close: %v", path, err)
 	}
 	s3, err := design.OpenSQLite(ctx, path, opts)
-	memstore.WantOK(t, "reopen after Close", err)
-	memstore.WantOK(t, "close s3", s3.Close())
+	storetest.WantOK(t, "reopen after Close", err)
+	storetest.WantOK(t, "close s3", s3.Close())
 }
 
-func testConcurrentReadsWrites(t *testing.T, design memstore.Design) {
+func testConcurrentReadsWrites(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
-			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-race", DisplayName: "Race", Settings: memstore.SampleGameSettings(),
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-race", DisplayName: "Race", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 
 		const workers = 6
 		const iters = 10
@@ -88,7 +88,7 @@ func testConcurrentReadsWrites(t *testing.T, design memstore.Design) {
 						return
 					}
 					if _, err := env.Store.RecordCall(ctx, story.LLMMessage{
-						GameID: memstore.GameIDPtr(gid), Role: failure.Narrator, Kind: story.CallNarration,
+						GameID: storetest.GameIDPtr(gid), Role: failure.Narrator, Kind: story.CallNarration,
 						ParsedText: fmt.Sprintf("r-%d-%d", worker, i),
 					}); err != nil {
 						errs <- fmt.Errorf("record w%d i%d: %w", worker, i, err)
@@ -120,7 +120,7 @@ func testConcurrentReadsWrites(t *testing.T, design memstore.Design) {
 			t.Error(err)
 		}
 		story, err := env.Store.Story(ctx, gid)
-		memstore.WantOK(t, "final Story", err)
+		storetest.WantOK(t, "final Story", err)
 		wantMsgs := 1 + workers*iters
 		if len(story) != wantMsgs {
 			t.Fatalf("final Story len = %d, want %d", len(story), wantMsgs)

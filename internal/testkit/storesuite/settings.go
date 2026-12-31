@@ -10,7 +10,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func settingsGroup() group {
@@ -25,14 +25,14 @@ func settingsGroup() group {
 	}
 }
 
-func testSaveSettings(t *testing.T, design memstore.Design) {
+func testSaveSettings(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
-		invalid := memstore.DefaultSettings()
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
+		invalid := storetest.DefaultSettings()
 		invalid.Slots.Narration = "ghost"
-		memstore.WantErr(t, "invalid Settings", env.Store.SaveSettings(ctx, invalid), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "invalid Settings", env.Store.SaveSettings(ctx, invalid), errtext.ErrInvalidInput)
 
-		s := memstore.DefaultSettings()
+		s := storetest.DefaultSettings()
 		if s.StopStoringPrompts {
 			t.Fatalf("default StopStoringPrompts = true, want false")
 		}
@@ -41,13 +41,13 @@ func testSaveSettings(t *testing.T, design memstore.Design) {
 		s.Slots.Options = ""
 		s.Slots.ObjectiveCheck = "conn-aux"
 		s.StopStoringPrompts = true
-		bundle := memstore.DefaultPresetBundle()
-		memstore.WantOK(t, "SaveSettings valid", env.Store.SaveSettings(ctx, s))
+		bundle := storetest.DefaultPresetBundle()
+		storetest.WantOK(t, "SaveSettings valid", env.Store.SaveSettings(ctx, s))
 		if b.SQLite {
 			env.Reopen(ctx, t)
 		}
 		got, err := env.Store.Settings(ctx)
-		memstore.WantOK(t, "Settings", err)
+		storetest.WantOK(t, "Settings", err)
 		if got.Connections[0].Name != "Trimmed Main" {
 			t.Fatalf("connection Name = %q, want %q", got.Connections[0].Name, "Trimmed Main")
 		}
@@ -64,80 +64,80 @@ func testSaveSettings(t *testing.T, design memstore.Design) {
 			t.Fatalf("Novel presets = %+v, want %+v", got.ModeDefaults[world.ModeNovel], bundle)
 		}
 		s.Slots.ObjectiveCheck = "ghost"
-		memstore.WantErr(t, "unknown Objective check Connection", env.Store.SaveSettings(ctx, s), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "unknown Objective check Connection", env.Store.SaveSettings(ctx, s), errtext.ErrInvalidInput)
 
-		badMode := memstore.DefaultSettings()
-		badMode.ModeDefaults["bogus"] = memstore.DefaultPresetBundle()
-		memstore.WantErr(t, "unknown mode in ModeDefaults", env.Store.SaveSettings(ctx, badMode), errtext.ErrInvalidInput)
+		badMode := storetest.DefaultSettings()
+		badMode.ModeDefaults["bogus"] = storetest.DefaultPresetBundle()
+		storetest.WantErr(t, "unknown mode in ModeDefaults", env.Store.SaveSettings(ctx, badMode), errtext.ErrInvalidInput)
 
-		badPresetID := memstore.DefaultSettings()
+		badPresetID := storetest.DefaultSettings()
 		nb := badPresetID.ModeDefaults[world.ModeNovel]
 		nb.System = "missing-preset"
 		badPresetID.ModeDefaults[world.ModeNovel] = nb
-		memstore.WantErr(t, "missing preset in ModeDefaults", env.Store.SaveSettings(ctx, badPresetID), errtext.ErrNotFound)
+		storetest.WantErr(t, "missing preset in ModeDefaults", env.Store.SaveSettings(ctx, badPresetID), errtext.ErrNotFound)
 
-		badPresetType := memstore.DefaultSettings()
+		badPresetType := storetest.DefaultSettings()
 		tb := badPresetType.ModeDefaults[world.ModeNovel]
 		tb.System = "quant-default"
 		badPresetType.ModeDefaults[world.ModeNovel] = tb
-		memstore.WantErr(t, "wrong preset type in ModeDefaults", env.Store.SaveSettings(ctx, badPresetType), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "wrong preset type in ModeDefaults", env.Store.SaveSettings(ctx, badPresetType), errtext.ErrInvalidInput)
 	})
 }
 
-func testDeleteConnection(t *testing.T, design memstore.Design) {
+func testDeleteConnection(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		memstore.WantErr(t, "missing conn", env.Store.DeleteConnection(ctx, "nope"), errtext.ErrNotFound)
-		memstore.WantErr(t, "required narration", env.Store.DeleteConnection(ctx, "conn-main"), errtext.ErrInUse)
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
+		storetest.WantErr(t, "missing conn", env.Store.DeleteConnection(ctx, "nope"), errtext.ErrNotFound)
+		storetest.WantErr(t, "required narration", env.Store.DeleteConnection(ctx, "conn-main"), errtext.ErrInUse)
 
-		only := memstore.DefaultSettings()
+		only := storetest.DefaultSettings()
 		only.Slots.Impersonate, only.Slots.Options, only.Slots.ObjectiveCheck = "", "", "conn-aux"
-		memstore.WantOK(t, "SaveSettings Objective check only", env.Store.SaveSettings(ctx, only))
-		memstore.WantOK(t, "delete the Objective check Connection", env.Store.DeleteConnection(ctx, "conn-aux"))
+		storetest.WantOK(t, "SaveSettings Objective check only", env.Store.SaveSettings(ctx, only))
+		storetest.WantOK(t, "delete the Objective check Connection", env.Store.DeleteConnection(ctx, "conn-aux"))
 		emptied, err := env.Store.Settings(ctx)
-		memstore.WantOK(t, "Settings", err)
+		storetest.WantOK(t, "Settings", err)
 		if len(emptied.Connections) != 1 || emptied.Slots.ObjectiveCheck != "" {
 			t.Fatalf("after deleting the Objective check Connection: %+v", emptied)
 		}
-		memstore.WantOK(t, "SaveSettings restore", env.Store.SaveSettings(ctx, memstore.DefaultSettings()))
+		storetest.WantOK(t, "SaveSettings restore", env.Store.SaveSettings(ctx, storetest.DefaultSettings()))
 
-		s := memstore.DefaultSettings()
+		s := storetest.DefaultSettings()
 		s.Slots.Quantifier = "conn-aux"
-		memstore.WantOK(t, "SaveSettings move quantifier", env.Store.SaveSettings(ctx, s))
-		memstore.WantErr(t, "required quantifier", env.Store.DeleteConnection(ctx, "conn-aux"), errtext.ErrInUse)
+		storetest.WantOK(t, "SaveSettings move quantifier", env.Store.SaveSettings(ctx, s))
+		storetest.WantErr(t, "required quantifier", env.Store.DeleteConnection(ctx, "conn-aux"), errtext.ErrInUse)
 		s.Slots.Quantifier = "conn-main"
-		memstore.WantOK(t, "SaveSettings restore quantifier", env.Store.SaveSettings(ctx, s))
+		storetest.WantOK(t, "SaveSettings restore quantifier", env.Store.SaveSettings(ctx, s))
 
-		memstore.WantOK(t, "delete aux", env.Store.DeleteConnection(ctx, "conn-aux"))
+		storetest.WantOK(t, "delete aux", env.Store.DeleteConnection(ctx, "conn-aux"))
 		got, err := env.Store.Settings(ctx)
-		memstore.WantOK(t, "Settings", err)
+		storetest.WantOK(t, "Settings", err)
 		if len(got.Connections) != 1 || got.Slots.Impersonate != "" || got.Slots.Options != "" {
 			t.Fatalf("after deleting aux: %+v", got)
 		}
 
-		memstore.WantErr(t, "delete last conn", env.Store.DeleteConnection(ctx, "conn-main"), errtext.ErrInUse)
+		storetest.WantErr(t, "delete last conn", env.Store.DeleteConnection(ctx, "conn-main"), errtext.ErrInUse)
 	})
 }
 
-func testSetModeDefault(t *testing.T, design memstore.Design) {
+func testSetModeDefault(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
-		memstore.WantErr(t, "bad mode", env.Store.SetModeDefault(ctx, "bad", "sys-default"), errtext.ErrInvalidInput)
-		memstore.WantErr(t, "missing preset", env.Store.SetModeDefault(ctx, world.ModeNovel, "missing"), errtext.ErrNotFound)
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
+		storetest.WantErr(t, "bad mode", env.Store.SetModeDefault(ctx, "bad", "sys-default"), errtext.ErrInvalidInput)
+		storetest.WantErr(t, "missing preset", env.Store.SetModeDefault(ctx, world.ModeNovel, "missing"), errtext.ErrNotFound)
 
-		memstore.WantOK(t, "SavePreset if-only", env.Store.SavePreset(ctx, preset.Preset{
+		storetest.WantOK(t, "SavePreset if-only", env.Store.SavePreset(ctx, preset.Preset{
 			ID: "if-only-sys", Name: "IF Only", Type: preset.System,
 			AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction},
 		}))
-		memstore.WantErr(t, "mode not allowed", env.Store.SetModeDefault(ctx, world.ModeNovel, "if-only-sys"), errtext.ErrPresetModeNotAllowed)
+		storetest.WantErr(t, "mode not allowed", env.Store.SetModeDefault(ctx, world.ModeNovel, "if-only-sys"), errtext.ErrPresetModeNotAllowed)
 
-		s := memstore.DefaultSettings()
+		s := storetest.DefaultSettings()
 		s.ModeDefaults = map[world.NarratorMode]settings.ModePresetBundle{}
-		memstore.WantOK(t, "SaveSettings empty ModeDefaults", env.Store.SaveSettings(ctx, s))
-		memstore.WantOK(t, "SetModeDefault Objective check", env.Store.SetModeDefault(ctx, world.ModeNovel, "obj-default"))
-		memstore.WantOK(t, "SetModeDefault creates map entry", env.Store.SetModeDefault(ctx, world.ModeInteractiveFiction, "if-only-sys"))
+		storetest.WantOK(t, "SaveSettings empty ModeDefaults", env.Store.SaveSettings(ctx, s))
+		storetest.WantOK(t, "SetModeDefault Objective check", env.Store.SetModeDefault(ctx, world.ModeNovel, "obj-default"))
+		storetest.WantOK(t, "SetModeDefault creates map entry", env.Store.SetModeDefault(ctx, world.ModeInteractiveFiction, "if-only-sys"))
 		got, err := env.Store.Settings(ctx)
-		memstore.WantOK(t, "Settings", err)
+		storetest.WantOK(t, "Settings", err)
 		if got.ModeDefaults[world.ModeInteractiveFiction].System != "if-only-sys" {
 			t.Fatalf("ModeDefaults = %+v", got.ModeDefaults)
 		}
@@ -147,17 +147,17 @@ func testSetModeDefault(t *testing.T, design memstore.Design) {
 	})
 }
 
-func testMissingSettings(t *testing.T, design memstore.Design) {
+func testMissingSettings(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	for _, b := range memstore.BothBackends() {
+	for _, b := range storetest.BothBackends() {
 		t.Run(b.Name, func(t *testing.T) {
-			shipped := memstore.DefaultShipped()
+			shipped := storetest.DefaultShipped()
 			shipped.DefaultSettings = settings.Settings{}
-			env := memstore.OpenEnv(ctx, t, design, b, shipped)
+			env := storetest.OpenEnv(ctx, t, design, b, shipped)
 			_, err := env.Store.Settings(ctx)
-			memstore.WantReadErr(t, "Settings", err, failure.RecordSettings, ports.ErrMissingSettings)
-			memstore.WantReadErr(t, "DeleteConnection", env.Store.DeleteConnection(ctx, "conn-main"), failure.RecordSettings, ports.ErrMissingSettings)
-			memstore.WantReadErr(t, "SetModeDefault", env.Store.SetModeDefault(ctx, world.ModeNovel, "sys-default"), failure.RecordSettings, ports.ErrMissingSettings)
+			storetest.WantReadErr(t, "Settings", err, failure.RecordSettings, ports.ErrMissingSettings)
+			storetest.WantReadErr(t, "DeleteConnection", env.Store.DeleteConnection(ctx, "conn-main"), failure.RecordSettings, ports.ErrMissingSettings)
+			storetest.WantReadErr(t, "SetModeDefault", env.Store.SetModeDefault(ctx, world.ModeNovel, "sys-default"), failure.RecordSettings, ports.ErrMissingSettings)
 		})
 	}
 }

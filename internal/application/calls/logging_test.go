@@ -9,12 +9,12 @@ import (
 	"testing/synctest"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
 func TestRecorderLogsFailuresAndRedactsSecrets(t *testing.T) {

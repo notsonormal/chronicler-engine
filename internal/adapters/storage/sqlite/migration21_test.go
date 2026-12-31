@@ -11,7 +11,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestMigration21NormalizesCardOverlayIDsAndLegacySwipeStateDecodesCleanly(t *testing.T) {
@@ -19,7 +19,7 @@ func TestMigration21NormalizesCardOverlayIDsAndLegacySwipeStateDecodesCleanly(t 
 	ctx := t.Context()
 	dbPath := filepath.Join(t.TempDir(), "v20.db")
 	raw, err := sql.Open("sqlite", dbPath)
-	memstore.WantOK(t, "open raw v20", err)
+	storetest.WantOK(t, "open raw v20", err)
 	raw.SetMaxOpenConns(1)
 	for _, m := range sqlite.Migrations() {
 		if m.Version <= 20 {
@@ -70,15 +70,15 @@ func TestMigration21NormalizesCardOverlayIDsAndLegacySwipeStateDecodesCleanly(t 
 		`INSERT INTO player_changes(id,game_id,target_kind,target_id,field,partner_kind,partner_id,use_world,new_text,world_text,created_at)
 			VALUES(12,1,'character','Bram Stone','relationship','character','Leon Hart',0,'player leon edit','','2026-01-01T00:00:07.000000000Z')`,
 	)
-	memstore.WantOK(t, "close raw v20", raw.Close())
+	storetest.WantOK(t, "close raw v20", raw.Close())
 
-	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-	memstore.WantOK(t, "OpenSQLite migrates v20 to v21", err)
+	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "OpenSQLite migrates v20 to v21", err)
 	t.Cleanup(func() { _ = st.Close() })
 
 	// Legacy swipe JSON with "currently_meeting" decoded cleanly and kept TimesMet.
 	msgs, err := st.Story(ctx, 1)
-	memstore.WantOK(t, "Story after migration 21", err)
+	storetest.WantOK(t, "Story after migration 21", err)
 	if len(msgs) != 1 || !reflect.DeepEqual(msgs[0].Swipes[0].State.Encounters, map[ident.CharacterID]story.Encounter{
 		"aria": {TimesMet: 2},
 		"bram": {TimesMet: 1},
@@ -88,7 +88,7 @@ func TestMigration21NormalizesCardOverlayIDsAndLegacySwipeStateDecodesCleanly(t 
 
 	// Stored Character and Persona relationships resolved display names to IDs / WithPersona.
 	aria, err := st.Character(ctx, "old_world", "aria")
-	memstore.WantOK(t, "Character aria", err)
+	storetest.WantOK(t, "Character aria", err)
 	wantAriaRels := []world.Relationship{
 		{With: "bram", Static: "Old friend"},
 		{WithPersona: true, Static: "Knows Leon"},
@@ -97,7 +97,7 @@ func TestMigration21NormalizesCardOverlayIDsAndLegacySwipeStateDecodesCleanly(t 
 		t.Fatalf("aria.Relationships = %+v, want %+v", aria.Relationships, wantAriaRels)
 	}
 	p1, err := st.Persona(ctx, "p1")
-	memstore.WantOK(t, "Persona p1", err)
+	storetest.WantOK(t, "Persona p1", err)
 	wantP1Rels := []world.Relationship{{With: "aria", Static: "Trusts Aria"}}
 	if !reflect.DeepEqual(p1.Relationships, wantP1Rels) {
 		t.Fatalf("p1.Relationships = %+v, want %+v", p1.Relationships, wantP1Rels)
@@ -105,7 +105,7 @@ func TestMigration21NormalizesCardOverlayIDsAndLegacySwipeStateDecodesCleanly(t 
 
 	// CardChanges normalized display-name IDs and dropped unrecoverable self-relationship row 2.
 	ccs, err := st.CardChanges(ctx, 1)
-	memstore.WantOK(t, "CardChanges after migration 21", err)
+	storetest.WantOK(t, "CardChanges after migration 21", err)
 	if len(ccs) != 4 {
 		t.Fatalf("migrated CardChanges len = %d, got %+v", len(ccs), ccs)
 	}
@@ -124,7 +124,7 @@ func TestMigration21NormalizesCardOverlayIDsAndLegacySwipeStateDecodesCleanly(t 
 
 	// PlayerChanges deduplicated against newer normalized row 11 and normalized row 12.
 	pcs, err := st.PlayerChanges(ctx, 1)
-	memstore.WantOK(t, "PlayerChanges after migration 21", err)
+	storetest.WantOK(t, "PlayerChanges after migration 21", err)
 	if len(pcs) != 2 {
 		t.Fatalf("migrated PlayerChanges = %+v", pcs)
 	}
@@ -141,7 +141,7 @@ func TestMigration21PlayerChangesReplacesOlderTypedRowWithNewerDisplayNameRowWit
 	ctx := t.Context()
 	dbPath := filepath.Join(t.TempDir(), "v20-unique.db")
 	raw, err := sql.Open("sqlite", dbPath)
-	memstore.WantOK(t, "open raw v20", err)
+	storetest.WantOK(t, "open raw v20", err)
 	raw.SetMaxOpenConns(1)
 	for _, m := range sqlite.Migrations() {
 		if m.Version <= 20 {
@@ -176,20 +176,20 @@ func TestMigration21PlayerChangesReplacesOlderTypedRowWithNewerDisplayNameRowWit
 		`INSERT INTO player_changes(id,game_id,target_kind,target_id,field,partner_kind,partner_id,use_world,new_text,world_text,created_at)
 			VALUES(2,1,'character','Aria Vale','relationship','character','Bram Stone',0,'newer display edit','Static','2026-01-01T00:00:05.000000000Z')`,
 	)
-	memstore.WantOK(t, "close raw v20", raw.Close())
+	storetest.WantOK(t, "close raw v20", raw.Close())
 
-	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-	memstore.WantOK(t, "OpenSQLite migrates v20 to v21", err)
+	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "OpenSQLite migrates v20 to v21", err)
 	t.Cleanup(func() { _ = st.Close() })
 
 	pcs, err := st.PlayerChanges(ctx, 1)
-	memstore.WantOK(t, "PlayerChanges after migration 21", err)
+	storetest.WantOK(t, "PlayerChanges after migration 21", err)
 	if len(pcs) != 1 || pcs[0].ID != 2 || pcs[0].TargetID != "aria" || pcs[0].PartnerID != "bram" || pcs[0].NewText != "newer display edit" {
 		t.Fatalf("migrated PlayerChanges = %+v", pcs)
 	}
 
 	aria, err := st.Character(ctx, "w", "aria")
-	memstore.WantOK(t, "Character aria", err)
+	storetest.WantOK(t, "Character aria", err)
 	wantAriaRels := []world.Relationship{
 		{WithPersona: true, Static: "Unique persona whitespace/case"},
 		{With: "Dup Persona", Static: "Ambiguous persona"},

@@ -127,6 +127,10 @@ type memStore struct {
 
 var _ ports.Store = (*memStore)(nil)
 
+func Open(opts ports.Options) (ports.Store, error) {
+	return OpenWithConfig(Config{Options: opts})
+}
+
 func OpenWithConfig(cfg Config) (ports.Store, error) {
 	st, err := OpenSnapshotStore(cfg)
 	if err != nil {

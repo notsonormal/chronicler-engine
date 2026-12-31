@@ -11,6 +11,7 @@ import (
 
 	"pgregory.net/rapid"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/presets"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -19,7 +20,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type presetRefModel struct {
@@ -242,7 +243,7 @@ func TestPresetSequenceMatchesReferenceModelRapid(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		ctx := context.Background()
-		shipped := memstore.DefaultShipped()
+		shipped := storetest.DefaultShipped()
 		st, err := memstore.Open(ports.Options{Shipped: shipped})
 		if err != nil {
 			t.Fatal(err)

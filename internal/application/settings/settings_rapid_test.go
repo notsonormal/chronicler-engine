@@ -10,6 +10,7 @@ import (
 
 	"pgregory.net/rapid"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -17,7 +18,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
 )
 
 func openRapidStore(t *rapid.T) ports.Store {

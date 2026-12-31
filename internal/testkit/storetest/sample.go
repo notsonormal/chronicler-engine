@@ -1,4 +1,4 @@
-package memstore
+package storetest
 
 import (
 	"time"

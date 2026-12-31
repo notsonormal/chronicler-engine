@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobs"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
@@ -25,12 +26,12 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type memTestClock struct{}
 
-func (memTestClock) Now() time.Time { return memstore.Now }
+func (memTestClock) Now() time.Time { return storetest.Now }
 
 type memStepWaiter struct {
 	mu      sync.Mutex
@@ -65,7 +66,7 @@ type memRig struct {
 func (r *memRig) settingsSnapshot() jobspec.Settings {
 	r.t.Helper()
 	s, err := r.bridge.Store().Settings(r.t.Context(), r.game)
-	memstore.WantOK(r.t, "Settings", err)
+	storetest.WantOK(r.t, "Settings", err)
 	return s
 }
 
@@ -280,8 +281,8 @@ func TestMemoryWriterPromptGetsWorldStoryFrameAndWritingStyle(t *testing.T) {
 			if tc.cut {
 				if err := r.store.Update(t.Context(), r.game, func(tx ports.GameTx) error {
 					_, err := tx.SaveText(
-						story.NewMessage{Kind: story.MessageTypedInput, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: strings.Repeat("stone ", 500), State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
-						story.NewMessage{Kind: story.MessageNarration, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: strings.Repeat("word ", 500), State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
+						story.NewMessage{Kind: story.MessageTypedInput, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: strings.Repeat("stone ", 500), State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
+						story.NewMessage{Kind: story.MessageNarration, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: strings.Repeat("word ", 500), State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
 					)
 					return err
 				}); err != nil {
@@ -396,10 +397,10 @@ func TestSplitCutChainsCardChangesIntoSecondWriterCall(t *testing.T) {
 	hugeD := strings.Repeat("saga ", 2000)
 	if err := r.store.Update(t.Context(), r.game, func(tx ports.GameTx) error {
 		_, e := tx.SaveText(
-			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: hugeA, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
-			story.NewMessage{Kind: story.MessageNarration, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: hugeB, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
-			story.NewMessage{Kind: story.MessageNarration, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: hugeC, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
-			story.NewMessage{Kind: story.MessageNarration, Timestamp: memstore.Now, Swipe: story.NewSwipe{Text: hugeD, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
+			story.NewMessage{Kind: story.MessageTypedInput, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: hugeA, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
+			story.NewMessage{Kind: story.MessageNarration, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: hugeB, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
+			story.NewMessage{Kind: story.MessageNarration, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: hugeC, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
+			story.NewMessage{Kind: story.MessageNarration, Timestamp: storetest.Now, Swipe: story.NewSwipe{Text: hugeD, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}}},
 		)
 		return e
 	}); err != nil {
@@ -535,12 +536,12 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 		_, err := tx.SaveText(
 			story.NewMessage{
 				Kind:      story.MessageTypedInput,
-				Timestamp: memstore.Now,
+				Timestamp: storetest.Now,
 				Swipe:     story.NewSwipe{Text: "I step inside.", State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}},
 			},
 			story.NewMessage{
 				Kind:      story.MessageNarration,
-				Timestamp: memstore.Now,
+				Timestamp: storetest.Now,
 				Swipe:     story.NewSwipe{Text: strings.Repeat("stone ", 260), State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}},
 			},
 		)
@@ -615,7 +616,7 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 	if err := rNote.store.Update(t.Context(), rNote.game, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{
 			Kind:      story.MessageNarration,
-			Timestamp: memstore.Now,
+			Timestamp: storetest.Now,
 			Swipe:     story.NewSwipe{Text: strings.Repeat("hall ", 150), State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}},
 		})
 		return err
@@ -660,7 +661,7 @@ func TestCutAndWriteAheadHonorSettingsSnapshot(t *testing.T) {
 	if err := r2.store.Update(t.Context(), r2.game, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{
 			Kind:      story.MessageNarration,
-			Timestamp: memstore.Now,
+			Timestamp: storetest.Now,
 			Swipe:     story.NewSwipe{Text: strings.Repeat("hall ", 150), State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}},
 		})
 		return err
@@ -771,7 +772,7 @@ func TestWriteAheadSavesOnceAndFailedWriteAheadOrNarratorErrorPersistsNothing(t 
 	if err := rNarr.store.Update(t.Context(), rNarr.game, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{
 			Kind:      story.MessageNarration,
-			Timestamp: memstore.Now,
+			Timestamp: storetest.Now,
 			Swipe:     story.NewSwipe{Text: longNarration, State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}},
 		})
 		return err
@@ -834,7 +835,7 @@ func TestMemoryWriterMissingKeySkipsCallRecordAndPreservesHealth(t *testing.T) {
 	if err := r.store.Update(t.Context(), r.game, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{
 			Kind:      story.MessageNarration,
-			Timestamp: memstore.Now,
+			Timestamp: storetest.Now,
 			Swipe:     story.NewSwipe{Text: strings.Repeat("stone ", 160), State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}}},
 		})
 		return err
@@ -881,7 +882,7 @@ func TestDueNudgeChangesTheReservedCutOfCutAndWriteAhead(t *testing.T) {
 	if err := r.store.Update(t.Context(), r.game, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{
 			Kind:      story.MessageNarration,
-			Timestamp: memstore.Now,
+			Timestamp: storetest.Now,
 			Swipe: story.NewSwipe{
 				Text:  strings.Repeat("hall ", 150),
 				State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"aria"}},
@@ -954,12 +955,12 @@ func TestMemoryWritePersistsHistoryCutRecordAndHistoryStartMessageIDMatchesNarra
 		ids, err := tx.SaveText(
 			story.NewMessage{
 				Kind:      story.MessageTypedInput,
-				Timestamp: memstore.Now,
+				Timestamp: storetest.Now,
 				Swipe:     story.NewSwipe{Text: "Ask Sera about the sunstone. " + strings.Repeat("walk ", 180), State: s2},
 			},
 			story.NewMessage{
 				Kind:      story.MessageNarration,
-				Timestamp: memstore.Now,
+				Timestamp: storetest.Now,
 				Swipe:     story.NewSwipe{Text: "Rain taps the stone keep. " + strings.Repeat("rain ", 220), State: s2},
 			},
 		)
@@ -985,7 +986,7 @@ func TestMemoryWritePersistsHistoryCutRecordAndHistoryStartMessageIDMatchesNarra
 	r.send(jobspec.Action{Kind: jobspec.Typed, Text: "Listen at the door."})
 
 	cuts, err := r.store.HistoryCuts(t.Context(), r.game)
-	memstore.WantOK(t, "HistoryCuts", err)
+	storetest.WantOK(t, "HistoryCuts", err)
 	if len(cuts) == 0 {
 		t.Fatal("expected at least one persisted HistoryCutRecord")
 	}
@@ -1009,7 +1010,7 @@ func TestMemoryWritePersistsHistoryCutRecordAndHistoryStartMessageIDMatchesNarra
 	}
 
 	startID, err := r.bridge.HistoryStartMessageID(t.Context(), r.game)
-	memstore.WantOK(t, "HistoryStartMessageID", err)
+	storetest.WantOK(t, "HistoryStartMessageID", err)
 	if startID == nil || *startID <= m2 {
 		t.Fatalf("HistoryStartMessageID = %v, want > %d", startID, m2)
 	}

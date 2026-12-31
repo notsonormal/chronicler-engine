@@ -4,12 +4,12 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type scenario struct {
 	Name string
-	Run  func(t *testing.T, design memstore.Design)
+	Run  func(t *testing.T, design storetest.Design)
 }
 
 type group struct {
@@ -17,16 +17,16 @@ type group struct {
 	Scenarios []scenario
 }
 
-func forEachBackend(t *testing.T, design memstore.Design, fn func(t *testing.T, env *memstore.Env, b memstore.Backend)) {
+func forEachBackend(t *testing.T, design storetest.Design, fn func(t *testing.T, env *storetest.Env, b storetest.Backend)) {
 	t.Helper()
-	forEachBackendWith(t, design, memstore.DefaultShipped(), fn)
+	forEachBackendWith(t, design, storetest.DefaultShipped(), fn)
 }
 
-func forEachBackendWith(t *testing.T, design memstore.Design, shipped ports.Shipped, fn func(t *testing.T, env *memstore.Env, b memstore.Backend)) {
+func forEachBackendWith(t *testing.T, design storetest.Design, shipped ports.Shipped, fn func(t *testing.T, env *storetest.Env, b storetest.Backend)) {
 	t.Helper()
-	for _, b := range memstore.BothBackends() {
+	for _, b := range storetest.BothBackends() {
 		t.Run(b.Name, func(t *testing.T) {
-			fn(t, memstore.OpenEnv(t.Context(), t, design, b, shipped), b)
+			fn(t, storetest.OpenEnv(t.Context(), t, design, b, shipped), b)
 		})
 	}
 }

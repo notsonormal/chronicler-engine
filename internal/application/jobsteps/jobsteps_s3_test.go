@@ -8,6 +8,7 @@ import (
 	"testing/synctest"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
@@ -16,12 +17,12 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func newMultiScenarioEnv(t *testing.T) *bridgeEnv {
 	t.Helper()
-	shipped := memstore.DefaultShipped()
+	shipped := storetest.DefaultShipped()
 	shipped.Worlds[0].Map.Regions[0].Rooms = append(shipped.Worlds[0].Map.Regions[0].Rooms, world.Room{
 		ID: "loft", Name: "Loft", Description: "Upper timber loft.",
 	})
@@ -36,25 +37,25 @@ func newMultiScenarioEnv(t *testing.T) *bridgeEnv {
 	shipped.DefaultSettings.Agents = append(shipped.DefaultSettings.Agents, settings.Agent{
 		Name: "quantifier-agent", AgentType: "quantifier", Enabled: true,
 	})
-	gs := memstore.SampleGameSettings()
+	gs := storetest.SampleGameSettings()
 	gs.Presets.Impersonate = "imp-user"
 
-	clock := memstore.NewClock(memstore.BaseTime())
+	clock := storetest.NewClock(storetest.BaseTime())
 	st, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock.Now})
-	memstore.WantOK(t, "memstore.Open", err)
+	storetest.WantOK(t, "memstore.Open", err)
 	t.Cleanup(func() { _ = st.Close() })
 
 	ctx := context.Background()
-	memstore.WantOK(t, "SavePreset imp-user", st.SavePreset(ctx, preset.Preset{
+	storetest.WantOK(t, "SavePreset imp-user", st.SavePreset(ctx, preset.Preset{
 		ID: "imp-user", Name: "Custom Imp", Type: preset.Impersonate,
 		Role: "IMP_ROLE_V1", AllowedModes: []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction},
 	}))
 	gid, err := st.CreateGame(ctx, story.NewGame{
 		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-multi", DisplayName: "Multi", Settings: gs,
 	})
-	memstore.WantOK(t, "CreateGame", err)
+	storetest.WantOK(t, "CreateGame", err)
 	msgs, err := st.Story(ctx, gid)
-	memstore.WantOK(t, "Story", err)
+	storetest.WantOK(t, "Story", err)
 
 	m := mock.New()
 	b := New(st, func(settings.Connection) (ports.Model, error) { return m, nil }, clock, func(string) string { return "" }, nil)
@@ -72,7 +73,7 @@ func TestRetryOpeningUsesSwitchedScenario(t *testing.T) {
 	err := env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		return tx.SwitchSwipe(ctx, env.gameID, env.msgID, 2)
 	})
-	memstore.WantOK(t, "SwitchSwipe", err)
+	storetest.WantOK(t, "SwitchSwipe", err)
 
 	env.mock.Queue("narration", mock.Reply{Text: "Redone loft opening."})
 	res, err := env.jmodel.Narrator(ctx, jobspec.Call{
@@ -113,7 +114,7 @@ func TestGuideAndImpersonateDirectionsPersistAcrossRetryAndUseCurrentPreset(t *t
 	if err != nil {
 		t.Fatalf("Guide Narrator: %v", err)
 	}
-	memstore.WantOK(t, "SaveText guide", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+	storetest.WantOK(t, "SaveText guide", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		_, serr := tx.SaveText(ctx, env.gameID, guideRes.Meta, nil, guideRes.World, jobspec.StoryEntry{Kind: jobspec.KindNarration, Text: "Guided first."})
 		return serr
 	}))
@@ -134,7 +135,7 @@ func TestGuideAndImpersonateDirectionsPersistAcrossRetryAndUseCurrentPreset(t *t
 	if !strings.Contains(guideReq.Messages[len(guideReq.Messages)-1].Text, "Mention the brass lantern.") {
 		t.Fatalf("guided retry lost <Guide> direction")
 	}
-	memstore.WantOK(t, "AddSwipe guide", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+	storetest.WantOK(t, "AddSwipe guide", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		return tx.AddSwipe(ctx, env.gameID, guidedID, nil, guideRetryRes.World, "Guided retry.", nil)
 	}))
 	msgs, _ = env.store.Story(ctx, env.gid)
@@ -150,7 +151,7 @@ func TestGuideAndImpersonateDirectionsPersistAcrossRetryAndUseCurrentPreset(t *t
 	if err != nil {
 		t.Fatalf("Impersonate Narrator: %v", err)
 	}
-	memstore.WantOK(t, "SaveText imp", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+	storetest.WantOK(t, "SaveText imp", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		_, serr := tx.SaveText(ctx, env.gameID, impRes.Meta, nil, impRes.World, jobspec.StoryEntry{Kind: jobspec.KindImpersonate, Text: "I draw my cloak tight."})
 		return serr
 	}))
@@ -161,9 +162,9 @@ func TestGuideAndImpersonateDirectionsPersistAcrossRetryAndUseCurrentPreset(t *t
 	}
 
 	p, err := env.store.Preset(ctx, "imp-user")
-	memstore.WantOK(t, "Preset", err)
+	storetest.WantOK(t, "Preset", err)
 	p.Role = "IMP_ROLE_V2"
-	memstore.WantOK(t, "SavePreset", env.store.SavePreset(ctx, p))
+	storetest.WantOK(t, "SavePreset", env.store.SavePreset(ctx, p))
 
 	env.mock.Queue("narration", mock.Reply{Text: "I slip into shadow."})
 	impRetryRes, err := env.jmodel.Narrator(ctx, jobspec.Call{
@@ -179,7 +180,7 @@ func TestGuideAndImpersonateDirectionsPersistAcrossRetryAndUseCurrentPreset(t *t
 	if !strings.Contains(impReq.Messages[len(impReq.Messages)-1].Text, "Sneak past the guard.") {
 		t.Fatalf("impersonate retry lost direction")
 	}
-	memstore.WantOK(t, "AddSwipe imp", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+	storetest.WantOK(t, "AddSwipe imp", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		return tx.AddSwipe(ctx, env.gameID, impID, nil, impRetryRes.World, "I slip into shadow.", nil)
 	}))
 	msgs, _ = env.store.Story(ctx, env.gid)
@@ -194,7 +195,7 @@ func TestEventRetryReusesStoredEventRecordAndMovesAsTheNewSwipeSays(t *testing.T
 	env := newMultiScenarioEnv(t)
 
 	var evID ident.MessageID
-	memstore.WantOK(t, "AddEvent", env.store.Update(ctx, env.gid, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "AddEvent", env.store.Update(ctx, env.gid, func(tx ports.GameTx) error {
 		st := story.SwipeState{
 			CurrentRoomID: "yard",
 			AddedRooms:    map[ident.RoomID]story.AddedRoom{},
@@ -225,7 +226,7 @@ func TestEventRetryReusesStoredEventRecordAndMovesAsTheNewSwipeSays(t *testing.T
 	if !strings.Contains(req.Messages[len(req.Messages)-1].Text, "Ring loudly.") {
 		t.Fatalf("event retry missing stored event direction:\n%s", req.Messages[len(req.Messages)-1].Text)
 	}
-	memstore.WantOK(t, "AddSwipe event", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+	storetest.WantOK(t, "AddSwipe event", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		return tx.AddSwipe(ctx, env.gameID, evJID, nil, evRes.World, "The bronze bell booms twice.", nil)
 	}))
 
@@ -236,7 +237,7 @@ func TestEventRetryReusesStoredEventRecordAndMovesAsTheNewSwipeSays(t *testing.T
 	if err != nil {
 		t.Fatalf("Quantifier: %v", err)
 	}
-	memstore.WantOK(t, "SaveQuantifierResult", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+	storetest.WantOK(t, "SaveQuantifierResult", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		return tx.SaveQuantifierResult(ctx, env.gameID, evJID, res, nil, jobspec.CutFloor{NoCut: true})
 	}))
 	msgs, _ := env.store.Story(ctx, env.gid)
@@ -255,7 +256,7 @@ func TestRetryRestoresPriorStateAndReportsInvalidPriorRoom(t *testing.T) {
 	env := newMultiScenarioEnv(t)
 
 	var narrID ident.MessageID
-	memstore.WantOK(t, "Save narration with added room", env.store.Update(ctx, env.gid, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "Save narration with added room", env.store.Update(ctx, env.gid, func(tx ports.GameTx) error {
 		ids, err := tx.SaveText(story.NewMessage{
 			Kind: story.MessageNarration,
 			Swipe: story.NewSwipe{
@@ -274,7 +275,7 @@ func TestRetryRestoresPriorStateAndReportsInvalidPriorRoom(t *testing.T) {
 		narrID = ids[0]
 		return nil
 	}))
-	memstore.WantOK(t, "AddSwipe restores prior state", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
+	storetest.WantOK(t, "AddSwipe restores prior state", env.jstore.Update(ctx, env.gameID, func(tx jobspec.Tx) error {
 		return tx.AddSwipe(ctx, env.gameID, narrID, nil, nil, "Stayed in yard.", nil)
 	}))
 	msgs, _ := env.store.Story(ctx, env.gid)
@@ -282,7 +283,7 @@ func TestRetryRestoresPriorStateAndReportsInvalidPriorRoom(t *testing.T) {
 		t.Fatalf("retry did not restore prior state: %+v", msgs[1].Swipes[1].State)
 	}
 
-	memstore.WantOK(t, "corrupt prior room", env.store.Update(ctx, env.gid, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "corrupt prior room", env.store.Update(ctx, env.gid, func(tx ports.GameTx) error {
 		return tx.SaveSwipeState(msgs[0].ID, story.SwipeState{
 			CurrentRoomID: "missing_room",
 			AddedRooms:    map[ident.RoomID]story.AddedRoom{},

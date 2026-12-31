@@ -24,9 +24,10 @@ var KeptForTests = map[string]string{
 	"internal/adapters/llm/mock.Model.Queued":                 "the mock model is a double, and only the browser tests run it inside the product",
 	"internal/adapters/llm/mock.Model.Requests":               "the mock model is a double, and only the browser tests run it inside the product",
 	"internal/adapters/llm/mock.Model.Started":                "the mock model is a double, and only the browser tests run it inside the product",
-	"internal/adapters/storage/memstore.SetLegacyGamePresets": "models a pre-existing Game referencing deleted presets in in-memory store tests",
 	"internal/adapters/llm/mock.Model.Unused":                 "the mock model is a double, and only the browser tests run it inside the product",
+	"internal/adapters/storage/memstore.Open":                 "ports.Store opener kept for tests while bootstrap uses OpenSnapshotStore",
 	"internal/adapters/storage/memstore.OpenWithConfig":       "ports.Store opener kept for testkit and scenario tests while bootstrap uses OpenSnapshotStore",
+	"internal/adapters/storage/memstore.SetLegacyGamePresets": "models a pre-existing Game referencing deleted presets in in-memory store tests",
 }
 
 func UnusedCode(root string) (map[string]string, error) {

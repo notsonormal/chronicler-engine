@@ -8,13 +8,14 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type bridgeEnv struct {
@@ -30,26 +31,26 @@ type bridgeEnv struct {
 
 func newBridgeEnv(t *testing.T, editSettings func(*settings.Settings)) *bridgeEnv {
 	t.Helper()
-	shipped := memstore.DefaultShipped()
+	shipped := storetest.DefaultShipped()
 	shipped.DefaultSettings.Agents = append(shipped.DefaultSettings.Agents, settings.Agent{
 		Name: "quantifier-agent", AgentType: "quantifier", Enabled: true,
 	})
 	if editSettings != nil {
 		editSettings(&shipped.DefaultSettings)
 	}
-	clock := memstore.NewClock(memstore.BaseTime())
+	clock := storetest.NewClock(storetest.BaseTime())
 	st, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock.Now})
-	memstore.WantOK(t, "memstore.Open", err)
+	storetest.WantOK(t, "memstore.Open", err)
 	t.Cleanup(func() { _ = st.Close() })
 
 	ctx := context.Background()
 	gid, err := st.CreateGame(ctx, story.NewGame{
 		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1",
-		Settings: memstore.SampleGameSettings(),
+		Settings: storetest.SampleGameSettings(),
 	})
-	memstore.WantOK(t, "CreateGame", err)
+	storetest.WantOK(t, "CreateGame", err)
 	msgs, err := st.Story(ctx, gid)
-	memstore.WantOK(t, "Story", err)
+	storetest.WantOK(t, "Story", err)
 
 	m := mock.New()
 	models := func(settings.Connection) (ports.Model, error) { return m, nil }
@@ -91,7 +92,7 @@ func TestLateStoppedJobCannotCorruptNewerJobCallsOrReadings(t *testing.T) {
 	e.mock.Queue("narration", mock.Reply{Text: "Job 2 enters the hall."})
 	e.mock.Queue("quantifier", mock.Reply{Text: `{"movement":{"destination":"hall"},"characters_present":["aria"]}`})
 	narr2, err := e.jmodel.Narrator(ctx, jobspec.Call{Game: e.gameID, Settings: snapshot, JobID: 2, Kind: jobspec.CallNarration})
-	memstore.WantOK(t, "Job 2 Narrator", err)
+	storetest.WantOK(t, "Job 2 Narrator", err)
 	if narr2.Text != "Job 2 enters the hall." {
 		t.Fatalf("Job 2 Narrator = %q", narr2.Text)
 	}
@@ -101,7 +102,7 @@ func TestLateStoppedJobCannotCorruptNewerJobCallsOrReadings(t *testing.T) {
 	}
 
 	qRes, err := e.jmodel.Quantifier(ctx, jobspec.Call{Game: e.gameID, Settings: snapshot, JobID: 2, Kind: jobspec.CallQuantifier, Message: e.msgID})
-	memstore.WantOK(t, "Job 2 Quantifier", err)
+	storetest.WantOK(t, "Job 2 Quantifier", err)
 	if qRes.Room != "hall" {
 		t.Fatalf("Job 2 Quantifier room = %q, want hall", qRes.Room)
 	}
@@ -125,19 +126,19 @@ func TestLateStoppedJobCannotCorruptNewerJobCallsOrReadings(t *testing.T) {
 	_, _ = e.jmodel.Quantifier(ctx1Q, jobspec.Call{Game: e.gameID, Settings: snapshot, JobID: 1, Kind: jobspec.CallQuantifier, Message: e.msgID})
 
 	_, err = e.jstore.RecordCall(ctx, jobspec.CallRecord{
-		Game: e.gameID, JobID: 2, Role: jobspec.RoleNarrator, At: memstore.BaseTime(), Log: narr2.Log,
+		Game: e.gameID, JobID: 2, Role: jobspec.RoleNarrator, At: storetest.BaseTime(), Log: narr2.Log,
 	})
-	memstore.WantOK(t, "Job 2 RecordCall Narrator", err)
+	storetest.WantOK(t, "Job 2 RecordCall Narrator", err)
 	_, err = e.jstore.RecordCall(ctx, jobspec.CallRecord{
-		Game: e.gameID, JobID: 2, Role: jobspec.RoleQuantifier, At: memstore.BaseTime(), Log: qRes.Log,
+		Game: e.gameID, JobID: 2, Role: jobspec.RoleQuantifier, At: storetest.BaseTime(), Log: qRes.Log,
 	})
-	memstore.WantOK(t, "Job 2 RecordCall Quantifier", err)
-	memstore.WantOK(t, "Job 2 SaveQuantifierResult", e.jstore.Update(ctx, e.gameID, func(tx jobspec.Tx) error {
+	storetest.WantOK(t, "Job 2 RecordCall Quantifier", err)
+	storetest.WantOK(t, "Job 2 SaveQuantifierResult", e.jstore.Update(ctx, e.gameID, func(tx jobspec.Tx) error {
 		return tx.SaveQuantifierResult(ctx, e.gameID, e.msgID, qRes, nil, jobspec.CutFloor{NoCut: true})
 	}))
 
 	newest, err := e.store.NewestPerRole(ctx)
-	memstore.WantOK(t, "NewestPerRole", err)
+	storetest.WantOK(t, "NewestPerRole", err)
 	for _, role := range []failure.Role{failure.Narrator, failure.Quantifier} {
 		rec, ok := newest[role]
 		if !ok {
@@ -151,7 +152,7 @@ func TestLateStoppedJobCannotCorruptNewerJobCallsOrReadings(t *testing.T) {
 		}
 	}
 	msgs, err := e.store.Story(ctx, e.gid)
-	memstore.WantOK(t, "Story after save", err)
+	storetest.WantOK(t, "Story after save", err)
 	gotRoom := msgs[0].Swipes[msgs[0].ActiveSwipeIndex].State.CurrentRoomID
 	if gotRoom != "hall" {
 		t.Fatalf("saved room = %q, want hall", gotRoom)
@@ -174,9 +175,9 @@ func TestMissingQuantifierAPIKeyRecordsNoBogusRow(t *testing.T) {
 	_, err = e.jstore.RecordCall(ctx, jobspec.CallRecord{
 		Game: e.gameID, JobID: 7, Role: jobspec.RoleQuantifier, At: time.Time{}, Log: qRes.Log,
 	})
-	memstore.WantOK(t, "RecordCall", err)
+	storetest.WantOK(t, "RecordCall", err)
 	newest, err := e.store.NewestPerRole(ctx)
-	memstore.WantOK(t, "NewestPerRole", err)
+	storetest.WantOK(t, "NewestPerRole", err)
 	if len(newest) != 0 {
 		t.Fatalf("expected no LLMMessage row for missing quantifier key, got %+v", newest)
 	}

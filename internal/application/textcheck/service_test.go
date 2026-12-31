@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/textcheck"
 	"github.com/notsonormal/chronicler-engine/internal/domain/action"
@@ -14,7 +15,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type spyChecker struct {
@@ -56,7 +57,7 @@ func (f *failingSettingsStore) Game(ctx context.Context, id ident.GameID) (story
 
 func openSpellGame(t *testing.T, personaName string) (ports.Store, ident.GameID) {
 	t.Helper()
-	shipped := memstore.SampleShipped()
+	shipped := storetest.SampleShipped()
 	shipped.DefaultSettings.TextCheck = settings.TextCheck{
 		Mode:         settings.TextCheckSpell,
 		IgnoredWords: []string{"loreword"},

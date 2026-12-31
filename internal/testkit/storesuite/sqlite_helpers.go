@@ -122,7 +122,10 @@ func deleteAllRowsFromNonEmptyTables(t *testing.T, db *sql.DB) int {
 		if err != nil {
 			t.Fatalf("DELETE FROM %s: %v", tbl, err)
 		}
-		n, _ := res.RowsAffected()
+		n, err := res.RowsAffected()
+		if err != nil {
+			t.Fatalf("RowsAffected %s: %v", tbl, err)
+		}
 		total += int(n)
 	}
 	return total
@@ -143,7 +146,10 @@ func deleteRowsWithSentinel(t *testing.T, db *sql.DB, sentinel string) int {
 			if err != nil {
 				continue
 			}
-			n, _ := res.RowsAffected()
+			n, err := res.RowsAffected()
+			if err != nil {
+				t.Fatalf("RowsAffected %s.%s: %v", tbl, col, err)
+			}
 			deleted += int(n)
 		}
 	}

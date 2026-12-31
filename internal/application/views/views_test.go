@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
@@ -19,12 +20,12 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type clock struct{}
 
-func (clock) Now() time.Time { return memstore.Now }
+func (clock) Now() time.Time { return storetest.Now }
 
 type stubEngine struct {
 	jobspec.Engine
@@ -67,7 +68,7 @@ type fixture struct {
 func newFixture(t *testing.T) fixture {
 	t.Helper()
 	ctx := context.Background()
-	store, err := memstore.Open(ports.Options{Shipped: memstore.SampleShipped(), Clock: clock{}.Now})
+	store, err := memstore.Open(ports.Options{Shipped: storetest.SampleShipped(), Clock: clock{}.Now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +128,7 @@ func TestStoryLogOfTheOpening(t *testing.T) {
 func TestStoryLogOpeningRetryHidesImagesAndControlsFollowLastMessage(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store, err := memstore.Open(ports.Options{Shipped: memstore.SampleShipped(), Clock: clock{}.Now})
+	store, err := memstore.Open(ports.Options{Shipped: storetest.SampleShipped(), Clock: clock{}.Now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +284,7 @@ func TestControlsAndStatusReflectBusyAndAutoplayStates(t *testing.T) {
 func TestOptionsDockShowsOptionsOnlyWhenSendIsFreeAndKeepsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store, err := memstore.Open(ports.Options{Shipped: memstore.SampleShipped(), Clock: clock{}.Now})
+	store, err := memstore.Open(ports.Options{Shipped: storetest.SampleShipped(), Clock: clock{}.Now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -473,21 +474,21 @@ func TestRewritePanelPendingRequiresDraftJob(t *testing.T) {
 func TestDebugStateShowsAnObjectiveThatTheStateLacksAsWaiting(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	shipped := memstore.SampleShipped()
+	shipped := storetest.SampleShipped()
 	shipped.Worlds[0].Objectives = []world.Objective{{Key: "climb", Direction: "Climb."}}
 	store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
-	memstore.WantOK(t, "open", err)
+	storetest.WantOK(t, "open", err)
 	id, err := games.New(store, clock{}, nil, nil).Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
-	memstore.WantOK(t, "create", err)
-	state := memstore.SampleSwipeState("roof")
+	storetest.WantOK(t, "create", err)
+	state := storetest.SampleSwipeState("roof")
 	state.Objectives = story.ObjectiveProgress{"gone": {Status: story.ObjectiveCurrent}}
-	memstore.WantOK(t, "write", store.Update(ctx, id, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "write", store.Update(ctx, id, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Wind.", State: state}})
 		return err
 	}))
 
 	dbg, err := views.NewReader(store, catalogue.NewWorlds(store), &stubEngine{}).DebugState(ctx, id)
-	memstore.WantOK(t, "debug state", err)
+	storetest.WantOK(t, "debug state", err)
 
 	if want := []views.DebugObjective{{Key: "climb", State: "waiting"}}; !reflect.DeepEqual(dbg.Objectives, want) {
 		t.Errorf("objectives = %+v", dbg.Objectives)
@@ -497,29 +498,29 @@ func TestDebugStateShowsAnObjectiveThatTheStateLacksAsWaiting(t *testing.T) {
 func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store, err := memstore.Open(ports.Options{Shipped: memstore.SampleShipped(), Clock: clock{}.Now})
-	memstore.WantOK(t, "open", err)
+	store, err := memstore.Open(ports.Options{Shipped: storetest.SampleShipped(), Clock: clock{}.Now})
+	storetest.WantOK(t, "open", err)
 	svc := games.New(store, clock{}, nil, nil)
 	g1, err := svc.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
-	memstore.WantOK(t, "create g1", err)
+	storetest.WantOK(t, "create g1", err)
 	g2, err := svc.Create(ctx, games.CreateRequest{WorldKey: "tower", PersonaKey: "amy"})
-	memstore.WantOK(t, "create g2", err)
+	storetest.WantOK(t, "create g2", err)
 
 	opening, err := store.Story(ctx, g1)
-	memstore.WantOK(t, "opening", err)
+	storetest.WantOK(t, "opening", err)
 	state := opening[0].Swipes[0].State
 	for i := 2; i <= 120; i++ {
-		memstore.WantOK(t, "append g2", store.Update(ctx, g2, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "append g2", store.Update(ctx, g2, func(tx ports.GameTx) error {
 			_, err := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "other", State: state}})
 			return err
 		}))
-		memstore.WantOK(t, "append g1", store.Update(ctx, g1, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "append g1", store.Update(ctx, g1, func(tx ports.GameTx) error {
 			_, err := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "m", State: state}})
 			return err
 		}))
 	}
 	all, err := store.Story(ctx, g1)
-	memstore.WantOK(t, "all", err)
+	storetest.WantOK(t, "all", err)
 	if len(all) != 120 {
 		t.Fatalf("len(all) = %d, want 120", len(all))
 	}
@@ -527,7 +528,7 @@ func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 	reader := views.NewReader(store, catalogue.NewWorlds(store), &stubEngine{})
 
 	v1, err := reader.StoryLog(ctx, g1, 0)
-	memstore.WantOK(t, "default", err)
+	storetest.WantOK(t, "default", err)
 	if len(v1.Entries) != 50 || v1.Entries[0].ID != all[70].ID || v1.Entries[49].ID != all[119].ID {
 		t.Fatalf("default slice = len %d [%d..%d]", len(v1.Entries), v1.Entries[0].ID, v1.Entries[len(v1.Entries)-1].ID)
 	}
@@ -536,7 +537,7 @@ func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 	}
 
 	v2, err := reader.StoryLog(ctx, g1, v1.EarlierFrom)
-	memstore.WantOK(t, "step1", err)
+	storetest.WantOK(t, "step1", err)
 	if len(v2.Entries) != 100 || v2.Entries[0].ID != all[20].ID {
 		t.Fatalf("step1 slice = len %d start %d", len(v2.Entries), v2.Entries[0].ID)
 	}
@@ -545,7 +546,7 @@ func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 	}
 
 	v3, err := reader.StoryLog(ctx, g1, v2.EarlierFrom)
-	memstore.WantOK(t, "step2", err)
+	storetest.WantOK(t, "step2", err)
 	if len(v3.Entries) != 120 || v3.Entries[0].ID != all[0].ID {
 		t.Fatalf("step2 slice = len %d start %d", len(v3.Entries), v3.Entries[0].ID)
 	}
@@ -554,13 +555,13 @@ func TestStoryLogWindowStepsAndNonContiguousEarlierFrom(t *testing.T) {
 	}
 
 	vPast, err := reader.StoryLog(ctx, g1, all[119].ID+500)
-	memstore.WantOK(t, "past end", err)
+	storetest.WantOK(t, "past end", err)
 	if len(vPast.Entries) != 50 || vPast.Entries[0].ID != all[70].ID || !vPast.HasEarlier || vPast.EarlierFrom != all[20].ID {
 		t.Fatalf("past end = len %d start %d HasEarlier:%v EarlierFrom:%d", len(vPast.Entries), vPast.Entries[0].ID, vPast.HasEarlier, vPast.EarlierFrom)
 	}
 
 	vGap, err := reader.StoryLog(ctx, g1, all[20].ID-1)
-	memstore.WantOK(t, "gap", err)
+	storetest.WantOK(t, "gap", err)
 	if len(vGap.Entries) != 100 || vGap.Entries[0].ID != all[20].ID {
 		t.Fatalf("gap = len %d start %d (want %d)", len(vGap.Entries), vGap.Entries[0].ID, all[20].ID)
 	}
@@ -591,7 +592,7 @@ func TestDemoBudgetExhaustedChecksAllFiveRoleSlots(t *testing.T) {
 	}
 
 	setSlots := func(slots settings.ConnectionSlots) {
-		memstore.WantOK(t, "save settings", f.store.SaveSettings(ctx, settings.Settings{
+		storetest.WantOK(t, "save settings", f.store.SaveSettings(ctx, settings.Settings{
 			Connections: []settings.Connection{
 				demo.Policy.LockedConnection,
 				{ID: "visitor", Name: "Visitor", Provider: settings.ProviderOpenRouter, Model: "m", APIKey: "vk"},

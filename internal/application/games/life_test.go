@@ -6,6 +6,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -14,7 +15,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type stubGuard struct {
@@ -33,7 +34,7 @@ func (g *stubGuard) HoldGameExport(_ jobspec.GameID, fn func() error) (bool, err
 
 func setupLife(t *testing.T) (*games.Service, ports.Store, *stubGuard) {
 	t.Helper()
-	shipped := memstore.SampleShipped()
+	shipped := storetest.SampleShipped()
 	shipped.Presets = append(shipped.Presets,
 		preset.Preset{ID: "sys_if", Name: "IF System", Type: preset.System, AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction}},
 		preset.Preset{ID: "imp_if", Name: "IF Imp", Type: preset.Impersonate, AllowedModes: []world.NarratorMode{world.ModeInteractiveFiction}},

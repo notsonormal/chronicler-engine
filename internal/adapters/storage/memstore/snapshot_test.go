@@ -16,18 +16,18 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	testmem "github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	shipped := testmem.DefaultShipped()
+	shipped := storetest.DefaultShipped()
 	cache, err := memstore.PrepareShipped(shipped)
-	testmem.WantOK(t, "PrepareShipped", err)
+	storetest.WantOK(t, "PrepareShipped", err)
 
-	clock := testmem.NewClock(testmem.BaseTime())
+	clock := storetest.NewClock(storetest.BaseTime())
 	var commits int
 	orig, err := memstore.OpenSnapshotStore(memstore.Config{
 		Options: ports.Options{
@@ -36,19 +36,19 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 		},
 		Shipped: cache,
 	})
-	testmem.WantOK(t, "OpenSnapshotStore", err)
+	storetest.WantOK(t, "OpenSnapshotStore", err)
 
-	img1 := testmem.MakeImage(world.ImagePNG, []byte("png-1"))
-	img2 := testmem.MakeImage(world.ImageJPEG, []byte("jpg-2"))
-	testmem.WantOK(t, "PutImage 1", orig.PutImage(ctx, img1))
-	testmem.WantOK(t, "PutImage 2", orig.PutImage(ctx, img2))
+	img1 := storetest.MakeImage(world.ImagePNG, []byte("png-1"))
+	img2 := storetest.MakeImage(world.ImageJPEG, []byte("jpg-2"))
+	storetest.WantOK(t, "PutImage 1", orig.PutImage(ctx, img1))
+	storetest.WantOK(t, "PutImage 2", orig.PutImage(ctx, img2))
 
-	customWorld := testmem.ShippedWorldAlpha()
+	customWorld := storetest.ShippedWorldAlpha()
 	customWorld.Key = "custom_world"
 	customWorld.Name = "Custom World"
 	customWorld.DefaultRoomImage = world.UploadedImagePrefix + img1.Hash
-	testmem.WantOK(t, "CreateWorld", orig.CreateWorld(ctx, customWorld.WorldMeta))
-	testmem.WantOK(t, "UpdateWorld", orig.UpdateWorld(ctx, customWorld.Key, func(w *world.World) error {
+	storetest.WantOK(t, "CreateWorld", orig.CreateWorld(ctx, customWorld.WorldMeta))
+	storetest.WantOK(t, "UpdateWorld", orig.UpdateWorld(ctx, customWorld.Key, func(w *world.World) error {
 		w.Triggers = customWorld.Triggers
 		return nil
 	}))
@@ -62,13 +62,13 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 			HeadshotImage: world.UploadedImagePrefix + img1.Hash,
 		},
 	}
-	testmem.WantOK(t, "SaveCharacter", orig.SaveCharacter(ctx, customChar))
+	storetest.WantOK(t, "SaveCharacter", orig.SaveCharacter(ctx, customChar))
 
 	customPersona := world.Persona{
 		Key:       "custom_free",
 		CardSheet: world.CardSheet{Name: "Custom Free", HeadshotImage: world.UploadedImagePrefix + img2.Hash},
 	}
-	testmem.WantOK(t, "SavePersona", orig.SavePersona(ctx, customPersona))
+	storetest.WantOK(t, "SavePersona", orig.SavePersona(ctx, customPersona))
 
 	customPreset := preset.Preset{
 		ID:           "custom_sys",
@@ -78,22 +78,22 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 		Instructions: "Write clearly.",
 		AllowedModes: []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction},
 	}
-	testmem.WantOK(t, "SavePreset", orig.SavePreset(ctx, customPreset))
+	storetest.WantOK(t, "SavePreset", orig.SavePreset(ctx, customPreset))
 
 	cfg, err := orig.Settings(ctx)
-	testmem.WantOK(t, "Settings", err)
+	storetest.WantOK(t, "Settings", err)
 	cfg.Connections = append(cfg.Connections, settings.Connection{
 		ID: "visitor_conn", Name: "Visitor OpenRouter", Provider: settings.ProviderOpenRouter,
 		Model: "gpt-4o-mini", APIKey: "sk-secret-visitor-key",
 	})
 	cfg.Slots.Narration = "visitor_conn"
-	testmem.WantOK(t, "SaveSettings", orig.SaveSettings(ctx, cfg))
-	testmem.WantOK(t, "SetModeDefault", orig.SetModeDefault(ctx, world.ModeNovel, customPreset.ID))
+	storetest.WantOK(t, "SaveSettings", orig.SaveSettings(ctx, cfg))
+	storetest.WantOK(t, "SetModeDefault", orig.SetModeDefault(ctx, world.ModeNovel, customPreset.ID))
 
-	testmem.WantOK(t, "DeleteWorld beta", orig.DeleteWorld(ctx, "beta"))
+	storetest.WantOK(t, "DeleteWorld beta", orig.DeleteWorld(ctx, "beta"))
 
 	clock.Advance(time.Minute)
-	gs := testmem.SampleGameSettings()
+	gs := storetest.SampleGameSettings()
 	gs.Presets.System = customPreset.ID
 	gid1, err := orig.CreateGame(ctx, story.NewGame{
 		WorldKey:    customWorld.Key,
@@ -102,7 +102,7 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 		DisplayName: "Game One",
 		Settings:    gs,
 	})
-	testmem.WantOK(t, "CreateGame 1", err)
+	storetest.WantOK(t, "CreateGame 1", err)
 
 	clock.Advance(time.Minute)
 	gid2, err := orig.CreateGame(ctx, story.NewGame{
@@ -110,16 +110,16 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 		PersonaKey:  "hero-alpha",
 		Name:        "game_two",
 		DisplayName: "Game Two",
-		Settings:    testmem.SampleGameSettings(),
+		Settings:    storetest.SampleGameSettings(),
 	})
-	testmem.WantOK(t, "CreateGame 2", err)
-	testmem.WantOK(t, "SetActiveGame 1", orig.SetActiveGame(ctx, gid1))
+	storetest.WantOK(t, "CreateGame 2", err)
+	storetest.WantOK(t, "SetActiveGame 1", orig.SetActiveGame(ctx, gid1))
 
-	testmem.WantOK(t, "Update game 1", orig.Update(ctx, gid1, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "Update game 1", orig.Update(ctx, gid1, func(tx ports.GameTx) error {
 		clock.Advance(time.Second)
 		ids, err := tx.SaveText(
-			story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "look", State: testmem.SampleSwipeState("hall")}},
-			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "You see dust.", State: testmem.SampleSwipeState("hall")}},
+			story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "look", State: storetest.SampleSwipeState("hall")}},
+			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "You see dust.", State: storetest.SampleSwipeState("hall")}},
 		)
 		if err != nil {
 			return err
@@ -175,7 +175,7 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 		ConnectionName: "Visitor OpenRouter", Provider: settings.ProviderOpenRouter, Model: "gpt-4o-mini",
 		RawRequest: []byte(`{"secret":"prompt"}`), RawResponse: []byte(`{"reply":"hi"}`),
 	})
-	testmem.WantOK(t, "RecordCall", err)
+	storetest.WantOK(t, "RecordCall", err)
 
 	snap, ver := orig.Snapshot()
 	if ver == 0 || ver != orig.DataVersion() {
@@ -194,7 +194,7 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 		Shipped:                 cache,
 		ForceStopStoringPrompts: true,
 	}, snap)
-	testmem.WantOK(t, "OpenFromSnapshot", err)
+	storetest.WantOK(t, "OpenFromSnapshot", err)
 	if restoreCommits != 0 {
 		t.Fatalf("OpenFromSnapshot fired OnCommit %d times, want 0", restoreCommits)
 	}
@@ -203,7 +203,7 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 	}
 
 	restoredCfg, err := restored.Settings(ctx)
-	testmem.WantOK(t, "restored.Settings", err)
+	storetest.WantOK(t, "restored.Settings", err)
 	if !restoredCfg.StopStoringPrompts {
 		t.Fatal("expected ForceStopStoringPrompts to set StopStoringPrompts=true")
 	}
@@ -233,14 +233,14 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 
 	gid3, err := restored.CreateGame(ctx, story.NewGame{
 		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "game_three", DisplayName: "Game Three",
-		Settings: testmem.SampleGameSettings(),
+		Settings: storetest.SampleGameSettings(),
 	})
-	testmem.WantOK(t, "CreateGame 3 after restore", err)
+	storetest.WantOK(t, "CreateGame 3 after restore", err)
 	if gid3 <= gid2 {
 		t.Fatalf("CreateGame 3 id = %d, want > %d", gid3, gid2)
 	}
 	if err := restored.Update(ctx, gid1, func(tx ports.GameTx) error {
-		nextIDs, err := tx.SaveText(story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "next", State: testmem.SampleSwipeState("hall")}})
+		nextIDs, err := tx.SaveText(story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "next", State: storetest.SampleSwipeState("hall")}})
 		if err != nil {
 			return err
 		}
@@ -257,22 +257,22 @@ func TestSnapshotAndOpenFromSnapshotRoundTrip(t *testing.T) {
 func TestOpenFromSnapshotValidatesAndEnforcesByteCap(t *testing.T) {
 	t.Parallel()
 
-	shipped := testmem.DefaultShipped()
+	shipped := storetest.DefaultShipped()
 	cache, err := memstore.PrepareShipped(shipped)
-	testmem.WantOK(t, "PrepareShipped", err)
+	storetest.WantOK(t, "PrepareShipped", err)
 
 	base, err := memstore.OpenSnapshotStore(memstore.Config{Shipped: cache})
-	testmem.WantOK(t, "OpenSnapshotStore", err)
-	img := testmem.MakeImage(world.ImagePNG, []byte("portrait-payload-for-cap-test"))
-	testmem.WantOK(t, "PutImage", base.PutImage(context.Background(), img))
-	testmem.WantOK(t, "SavePersona", base.SavePersona(context.Background(), world.Persona{
+	storetest.WantOK(t, "OpenSnapshotStore", err)
+	img := storetest.MakeImage(world.ImagePNG, []byte("portrait-payload-for-cap-test"))
+	storetest.WantOK(t, "PutImage", base.PutImage(context.Background(), img))
+	storetest.WantOK(t, "SavePersona", base.SavePersona(context.Background(), world.Persona{
 		Key: "p_with_img", CardSheet: world.CardSheet{Name: "P", HeadshotImage: world.UploadedImagePrefix + img.Hash},
 	}))
 	gid, err := base.CreateGame(context.Background(), story.NewGame{
 		WorldKey: "alpha", PersonaKey: "p_with_img", Name: "g1", DisplayName: "G1",
-		Settings: testmem.SampleGameSettings(),
+		Settings: storetest.SampleGameSettings(),
 	})
-	testmem.WantOK(t, "CreateGame", err)
+	storetest.WantOK(t, "CreateGame", err)
 
 	t.Run("over_max_bytes_returns_storage_limit", func(t *testing.T) {
 		t.Parallel()

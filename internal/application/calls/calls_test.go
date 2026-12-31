@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -19,7 +20,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 var fixedNow = time.Date(2026, 5, 17, 9, 30, 0, 0, time.UTC)
@@ -218,7 +219,7 @@ func TestPromptPartSpansSliceMessageWithImageAcrossBoundary(t *testing.T) {
 func TestRedactPreservesPromptPartsWithoutPromptText(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	shipped := memstore.DefaultShipped()
+	shipped := storetest.DefaultShipped()
 	shipped.DefaultSettings.StopStoringPrompts = true
 	store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
 	if err != nil {
@@ -561,7 +562,7 @@ func TestSafeErrorOmitsEchoedPromptAndIsIdempotent(t *testing.T) {
 func TestRecordOmitsPromptsAndRedactsErrorsWhenSettingIsOn(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	shipped := memstore.DefaultShipped()
+	shipped := storetest.DefaultShipped()
 	shipped.DefaultSettings.StopStoringPrompts = true
 	store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
 	if err != nil {
@@ -625,7 +626,7 @@ func TestRecordOmitsPromptsAndRedactsErrorsWhenSettingIsOn(t *testing.T) {
 func TestRecordOmitsPromptsAndRedactsErrorsWhenForcedEvenIfSettingIsOff(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	shipped := memstore.DefaultShipped()
+	shipped := storetest.DefaultShipped()
 	shipped.DefaultSettings.StopStoringPrompts = false
 	store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
 	if err != nil {

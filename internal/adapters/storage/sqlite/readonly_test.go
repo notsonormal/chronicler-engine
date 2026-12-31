@@ -12,7 +12,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestOpenReadOnly(t *testing.T) {
@@ -21,7 +21,7 @@ func TestOpenReadOnly(t *testing.T) {
 
 	t.Run("missing_db_fails_without_creating_files", func(t *testing.T) {
 		dbPath := filepath.Join(t.TempDir(), "missing.db")
-		st, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
+		st, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
 		if st != nil {
 			_ = st.Close()
 			t.Fatal("expected OpenReadOnly to fail for missing file")
@@ -38,12 +38,12 @@ func TestOpenReadOnly(t *testing.T) {
 
 	t.Run("invalid_paths_rejected", func(t *testing.T) {
 		for _, p := range []string{"", ":memory:", t.TempDir()} {
-			st, err := sqlite.OpenReadOnly(ctx, p, ports.Options{Shipped: memstore.DefaultShipped()})
+			st, err := sqlite.OpenReadOnly(ctx, p, ports.Options{Shipped: storetest.DefaultShipped()})
 			if st != nil {
 				_ = st.Close()
 				t.Fatalf("expected OpenReadOnly(%q) to fail", p)
 			}
-			memstore.WantErr(t, "OpenReadOnly "+p, err, errtext.ErrInvalidInput)
+			storetest.WantErr(t, "OpenReadOnly "+p, err, errtext.ErrInvalidInput)
 		}
 	})
 
@@ -62,29 +62,29 @@ func TestOpenReadOnly(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				dbPath := filepath.Join(t.TempDir(), "ver.db")
 				raw, err := sql.Open("sqlite", dbPath)
-				memstore.WantOK(t, "open raw sqlite", err)
+				storetest.WantOK(t, "open raw sqlite", err)
 				_, err = raw.ExecContext(ctx, "CREATE TABLE t(x INTEGER)")
-				memstore.WantOK(t, "create table", err)
+				storetest.WantOK(t, "create table", err)
 				_, err = raw.ExecContext(ctx, "PRAGMA user_version = "+itoa(tc.version))
-				memstore.WantOK(t, "set user_version", err)
-				memstore.WantOK(t, "close raw", raw.Close())
+				storetest.WantOK(t, "set user_version", err)
+				storetest.WantOK(t, "close raw", raw.Close())
 
 				before, err := os.ReadFile(dbPath)
-				memstore.WantOK(t, "read before", err)
+				storetest.WantOK(t, "read before", err)
 
-				st, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
+				st, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
 				if st != nil {
 					_ = st.Close()
 					t.Fatalf("expected OpenReadOnly to fail for schema version %d", tc.version)
 				}
 				if tc.wantErr != nil {
-					memstore.WantErr(t, tc.name, err, tc.wantErr)
+					storetest.WantErr(t, tc.name, err, tc.wantErr)
 				} else if err == nil {
 					t.Fatalf("expected error for schema version %d", tc.version)
 				}
 
 				after, err := os.ReadFile(dbPath)
-				memstore.WantOK(t, "read after", err)
+				storetest.WantOK(t, "read after", err)
 				if !bytes.Equal(before, after) {
 					t.Fatalf("OpenReadOnly modified %s", dbPath)
 				}
@@ -95,42 +95,42 @@ func TestOpenReadOnly(t *testing.T) {
 	t.Run("chmod_0444_unchanged_and_no_sidecars", func(t *testing.T) {
 		dir := t.TempDir()
 		dbPath := filepath.Join(dir, "ro.db")
-		rw, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-		memstore.WantOK(t, "OpenSQLite", err)
+		rw, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+		storetest.WantOK(t, "OpenSQLite", err)
 		gid, err := rw.CreateGame(ctx, story.NewGame{
-			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-ro", DisplayName: "Read Only", Settings: memstore.SampleGameSettings(),
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-ro", DisplayName: "Read Only", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
-		memstore.WantOK(t, "close rw", rw.Close())
+		storetest.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "close rw", rw.Close())
 		_ = os.Remove(dbPath + ".lock")
 		_ = os.Remove(dbPath + "-wal")
 		_ = os.Remove(dbPath + "-shm")
 
-		memstore.WantOK(t, "chmod 0444", os.Chmod(dbPath, 0o444))
+		storetest.WantOK(t, "chmod 0444", os.Chmod(dbPath, 0o444))
 		t.Cleanup(func() { _ = os.Chmod(dbPath, 0o644) })
 
 		statBefore, err := os.Stat(dbPath)
-		memstore.WantOK(t, "stat before", err)
+		storetest.WantOK(t, "stat before", err)
 		bytesBefore, err := os.ReadFile(dbPath)
-		memstore.WantOK(t, "read before", err)
+		storetest.WantOK(t, "read before", err)
 
-		ro, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-		memstore.WantOK(t, "OpenReadOnly", err)
+		ro, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+		storetest.WantOK(t, "OpenReadOnly", err)
 		rec, err := ro.GameRecords(ctx, gid)
-		memstore.WantOK(t, "GameRecords", err)
+		storetest.WantOK(t, "GameRecords", err)
 		if rec.Game.ID != gid {
 			t.Fatalf("read Game ID = %d, want %d", rec.Game.ID, gid)
 		}
 		if err := ro.SetActiveGame(ctx, gid); err == nil {
 			t.Fatal("expected write on read-only store to fail")
 		}
-		memstore.WantOK(t, "Close ro", ro.Close())
-		memstore.WantOK(t, "Close ro idempotent", ro.Close())
+		storetest.WantOK(t, "Close ro", ro.Close())
+		storetest.WantOK(t, "Close ro idempotent", ro.Close())
 
 		statAfter, err := os.Stat(dbPath)
-		memstore.WantOK(t, "stat after", err)
+		storetest.WantOK(t, "stat after", err)
 		bytesAfter, err := os.ReadFile(dbPath)
-		memstore.WantOK(t, "read after", err)
+		storetest.WantOK(t, "read after", err)
 		if !statAfter.ModTime().Equal(statBefore.ModTime()) || !bytes.Equal(bytesBefore, bytesAfter) {
 			t.Fatalf("read-only open modified DB file: before=%v after=%v", statBefore.ModTime(), statAfter.ModTime())
 		}
@@ -143,28 +143,28 @@ func TestOpenReadOnly(t *testing.T) {
 
 	t.Run("reads_alongside_live_wal_writer", func(t *testing.T) {
 		dbPath := filepath.Join(t.TempDir(), "live.db")
-		rw, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-		memstore.WantOK(t, "OpenSQLite", err)
+		rw, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+		storetest.WantOK(t, "OpenSQLite", err)
 		t.Cleanup(func() { _ = rw.Close() })
 
 		gid, err := rw.CreateGame(ctx, story.NewGame{
-			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-live", DisplayName: "Live", Settings: memstore.SampleGameSettings(),
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-live", DisplayName: "Live", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 
-		ro, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-		memstore.WantOK(t, "OpenReadOnly alongside writer", err)
+		ro, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+		storetest.WantOK(t, "OpenReadOnly alongside writer", err)
 		t.Cleanup(func() { _ = ro.Close() })
 
-		memstore.WantOK(t, "SaveText", rw.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "SaveText", rw.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{
-				Text: "live wal turn", State: memstore.SampleSwipeState("yard"),
+				Text: "live wal turn", State: storetest.SampleSwipeState("yard"),
 			}})
 			return e
 		}))
 
 		rec, err := ro.GameRecords(ctx, gid)
-		memstore.WantOK(t, "GameRecords live", err)
+		storetest.WantOK(t, "GameRecords live", err)
 		if len(rec.Story) != 2 || rec.Story[1].Swipes[0].Text != "live wal turn" {
 			t.Fatalf("a live read missed committed write: %+v", rec.Story)
 		}
@@ -175,31 +175,31 @@ func TestOpenReadOnly(t *testing.T) {
 			t.Skip("root ignores directory read-only mode")
 		}
 		dir := filepath.Join(t.TempDir(), "rodir")
-		memstore.WantOK(t, "mkdir", os.Mkdir(dir, 0o755))
+		storetest.WantOK(t, "mkdir", os.Mkdir(dir, 0o755))
 		dbPath := filepath.Join(dir, "ro.db")
-		rw, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-		memstore.WantOK(t, "OpenSQLite", err)
+		rw, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+		storetest.WantOK(t, "OpenSQLite", err)
 		gid, err := rw.CreateGame(ctx, story.NewGame{
-			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-dir", DisplayName: "Dir", Settings: memstore.SampleGameSettings(),
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-dir", DisplayName: "Dir", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
-		memstore.WantOK(t, "close rw", rw.Close())
+		storetest.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "close rw", rw.Close())
 		_ = os.Remove(dbPath + ".lock")
 		_ = os.Remove(dbPath + "-wal")
 		_ = os.Remove(dbPath + "-shm")
 
-		memstore.WantOK(t, "chmod file 0444", os.Chmod(dbPath, 0o444))
-		memstore.WantOK(t, "chmod dir 0555", os.Chmod(dir, 0o555))
+		storetest.WantOK(t, "chmod file 0444", os.Chmod(dbPath, 0o444))
+		storetest.WantOK(t, "chmod dir 0555", os.Chmod(dir, 0o555))
 		t.Cleanup(func() {
 			_ = os.Chmod(dir, 0o755)
 			_ = os.Chmod(dbPath, 0o644)
 		})
 
-		ro, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{Shipped: memstore.DefaultShipped()})
-		memstore.WantOK(t, "OpenReadOnly in 0555 dir", err)
+		ro, err := sqlite.OpenReadOnly(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+		storetest.WantOK(t, "OpenReadOnly in 0555 dir", err)
 		t.Cleanup(func() { _ = ro.Close() })
 		rec, err := ro.GameRecords(ctx, gid)
-		memstore.WantOK(t, "GameRecords in 0555 dir", err)
+		storetest.WantOK(t, "GameRecords in 0555 dir", err)
 		if rec.Game.ID != gid {
 			t.Fatalf("read Game ID = %d, want %d", rec.Game.ID, gid)
 		}

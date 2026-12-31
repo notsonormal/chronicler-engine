@@ -14,7 +14,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
-	"github.com/notsonormal/chronicler-engine/internal/testkit/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func storyGroup() group {
@@ -32,22 +32,22 @@ func storyGroup() group {
 	}
 }
 
-func testSaveTextSwipeEvent(t *testing.T, design memstore.Design) {
+func testSaveTextSwipeEvent(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
-			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-story", DisplayName: "Story", Settings: memstore.SampleGameSettings(),
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-story", DisplayName: "Story", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 
-		memstore.WantOK(t, "seed dock", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "seed dock", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.SetDock(story.Dock{Offered: []string{"opt1"}, Failure: &failure.Failure{Line: "err"}})
 		}))
-		memstore.WantErr(t, "SaveText empty", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "SaveText empty", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.SaveText()
 			return e
 		}), errtext.ErrInvalidInput)
-		memstore.WantErr(t, "SaveText batch invalid kind atomic", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "SaveText batch invalid kind atomic", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.SaveText(
 				story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "ok"}},
 				story.NewMessage{Kind: "bad", Swipe: story.NewSwipe{Text: "bad"}},
@@ -55,14 +55,14 @@ func testSaveTextSwipeEvent(t *testing.T, design memstore.Design) {
 			return e
 		}), errtext.ErrInvalidInput)
 		msgs, err := env.Store.Story(ctx, gid)
-		memstore.WantOK(t, "Story", err)
+		storetest.WantOK(t, "Story", err)
 		if len(msgs) != 1 {
 			t.Fatalf("failed batch inserted rows: %d", len(msgs))
 		}
 
 		var typedID ident.MessageID
 		env.Clock.Advance(time.Second)
-		memstore.WantOK(t, "SaveText typed", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "SaveText typed", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "look"}})
 			if e != nil {
 				return e
@@ -70,21 +70,22 @@ func testSaveTextSwipeEvent(t *testing.T, design memstore.Design) {
 			typedID = ids[0]
 			return nil
 		}))
-		dock, _ := env.Store.Dock(ctx, gid)
+		dock, err := env.Store.Dock(ctx, gid)
+		storetest.WantOK(t, "Dock after typed SaveText", err)
 		if len(dock.Offered) != 1 || dock.Failure == nil {
 			t.Fatalf("typed SaveText cleared dock: %+v", dock)
 		}
 
-		memstore.WantErr(t, "AddSwipe non-last", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "AddSwipe non-last", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.AddSwipe(msgs[0].ID, story.NewSwipe{Text: "alt"})
 			return e
 		}), ports.ErrNotLastMessage)
-		memstore.WantErr(t, "AddSwipe missing", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "AddSwipe missing", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.AddSwipe(99999, story.NewSwipe{Text: "alt"})
 			return e
 		}), errtext.ErrNotFound)
 
-		memstore.WantOK(t, "AddSwipe typed", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "AddSwipe typed", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			idx, e := tx.AddSwipe(typedID, story.NewSwipe{Text: "examine"})
 			if e != nil {
 				return e
@@ -94,13 +95,14 @@ func testSaveTextSwipeEvent(t *testing.T, design memstore.Design) {
 			}
 			return nil
 		}))
-		dock, _ = env.Store.Dock(ctx, gid)
+		dock, err = env.Store.Dock(ctx, gid)
+		storetest.WantOK(t, "Dock after typed AddSwipe", err)
 		if len(dock.Offered) != 1 {
 			t.Fatalf("typed AddSwipe cleared dock: %+v", dock)
 		}
 
 		var narrID ident.MessageID
-		memstore.WantOK(t, "SaveText narration", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "SaveText narration", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "wind blows"}})
 			if e != nil {
 				return e
@@ -108,36 +110,38 @@ func testSaveTextSwipeEvent(t *testing.T, design memstore.Design) {
 			narrID = ids[0]
 			return nil
 		}))
-		dock, _ = env.Store.Dock(ctx, gid)
+		dock, err = env.Store.Dock(ctx, gid)
+		storetest.WantOK(t, "Dock after narration SaveText", err)
 		if len(dock.Offered) != 0 || dock.Failure != nil {
 			t.Fatalf("narration SaveText did not empty dock: %+v", dock)
 		}
 
-		memstore.WantOK(t, "re-seed dock", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "re-seed dock", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.SetDock(story.Dock{Offered: []string{"opt"}, Failure: &failure.Failure{Line: "f"}})
 		}))
-		memstore.WantOK(t, "AddSwipe narration", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "AddSwipe narration", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.AddSwipe(narrID, story.NewSwipe{Text: "rain falls"})
 			return e
 		}))
-		dock, _ = env.Store.Dock(ctx, gid)
+		dock, err = env.Store.Dock(ctx, gid)
+		storetest.WantOK(t, "Dock after narration AddSwipe", err)
 		if len(dock.Offered) != 0 || dock.Failure != nil {
 			t.Fatalf("narration AddSwipe did not empty dock: %+v", dock)
 		}
 
-		memstore.WantOK(t, "re-seed dock 2", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "re-seed dock 2", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.SetDock(story.Dock{Offered: []string{"opt"}, Failure: &failure.Failure{Line: "f"}})
 		}))
-		memstore.WantErr(t, "AddEvent non-event kind", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "AddEvent non-event kind", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.AddEvent(story.NewMessage{Kind: story.MessageNarration})
 			return e
 		}), errtext.ErrInvalidInput)
 		var evID ident.MessageID
 		wantHeld := []world.LoadedEntryKey{world.LoreEntryKey("bell_lore"), world.CharacterEntryKey("aria")}
-		evState := memstore.SampleSwipeState("yard")
+		evState := storetest.SampleSwipeState("yard")
 		evState.EventRecord = &story.EventRecord{TriggerKey: "trig-pending", Repeat: true, Name: "Pending", Direction: "Wait."}
 		evState.HeldByRepeatingTriggers = wantHeld
-		memstore.WantOK(t, "AddEvent default kind", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "AddEvent default kind", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			var e error
 			evID, e = tx.AddEvent(story.NewMessage{Swipe: story.NewSwipe{
 				Text:        "Bell tolls.",
@@ -149,11 +153,13 @@ func testSaveTextSwipeEvent(t *testing.T, design memstore.Design) {
 		if b.SQLite {
 			env.Reopen(ctx, t)
 		}
-		dock, _ = env.Store.Dock(ctx, gid)
+		dock, err = env.Store.Dock(ctx, gid)
+		storetest.WantOK(t, "Dock after AddEvent", err)
 		if len(dock.Offered) != 0 || dock.Failure != nil {
 			t.Fatalf("AddEvent did not empty dock: %+v", dock)
 		}
-		msgs, _ = env.Store.Story(ctx, gid)
+		msgs, err = env.Store.Story(ctx, gid)
+		storetest.WantOK(t, "Story after AddEvent", err)
 		if msgs[0].Swipes[0].State.HeldByRepeatingTriggers != nil {
 			t.Fatalf("empty HeldByRepeatingTriggers = %#v, want nil", msgs[0].Swipes[0].State.HeldByRepeatingTriggers)
 		}
@@ -168,85 +174,91 @@ func testSaveTextSwipeEvent(t *testing.T, design memstore.Design) {
 	})
 }
 
-func testStoryEditsAndDelete(t *testing.T, design memstore.Design) {
+func testStoryEditsAndDelete(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, _ memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
-			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-edit", DisplayName: "Edit", Settings: memstore.SampleGameSettings(),
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-edit", DisplayName: "Edit", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 
-		memstore.WantErr(t, "DeleteLast opening", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "DeleteLast opening", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.DeleteLast()
 		}), ports.ErrCannotDeleteOpening)
 
 		var msg2 ident.MessageID
-		memstore.WantOK(t, "append msg2", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
-			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "v0", State: memstore.SampleSwipeState("yard")}})
+		storetest.WantOK(t, "append msg2", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "v0", State: storetest.SampleSwipeState("yard")}})
 			if e != nil {
 				return e
 			}
 			msg2 = ids[0]
-			_, e = tx.AddSwipe(msg2, story.NewSwipe{Text: "v1", State: memstore.SampleSwipeState("yard")})
+			_, e = tx.AddSwipe(msg2, story.NewSwipe{Text: "v1", State: storetest.SampleSwipeState("yard")})
 			return e
 		}))
 
-		saved := memstore.SampleSwipeState("loft")
+		saved := storetest.SampleSwipeState("loft")
 		saved.PlayerChosenRoom = true
 		saved.AddedRooms = map[ident.RoomID]story.AddedRoom{"loft": {ID: "loft", Name: "Loft", Description: "Drafty.", RegionID: "attic", Joins: "hall", Direction: "up"}}
-		memstore.WantOK(t, "EditMessage & SaveSwipeState", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "EditMessage & SaveSwipeState", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			if e := tx.EditMessage(msg2, "v1-edited"); e != nil {
 				return e
 			}
 			return tx.SaveSwipeState(msg2, saved)
 		}))
 
-		msgs, _ := env.Store.Story(ctx, gid)
+		msgs, err := env.Store.Story(ctx, gid)
+		storetest.WantOK(t, "Story after Edit/SaveSwipeState", err)
 		last := msgs[1]
 		if last.Swipes[1].Text != "v1-edited" || !reflect.DeepEqual(last.Swipes[1].State, saved) {
 			t.Fatalf("after Edit/SaveSwipeState: %+v", last.Swipes[1])
 		}
 
-		gBefore, _ := env.Store.Game(ctx, gid)
+		gBefore, err := env.Store.Game(ctx, gid)
+		storetest.WantOK(t, "Game before SetFailure", err)
 		env.Clock.Advance(time.Minute)
-		memstore.WantOK(t, "SetFailure & SetDock", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "SetFailure & SetDock", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			if e := tx.SetFailure(&failure.Failure{Line: "boom", Raw: "raw"}); e != nil {
 				return e
 			}
 			return tx.SetDock(story.Dock{Offered: []string{"opt"}, Failure: &failure.Failure{Line: "df"}})
 		}))
-		gAfter, _ := env.Store.Game(ctx, gid)
+		gAfter, err := env.Store.Game(ctx, gid)
+		storetest.WantOK(t, "Game after SetFailure", err)
 		if !gAfter.UpdatedAt.Equal(gBefore.UpdatedAt) {
 			t.Fatalf("SetFailure/SetDock bumped UpdatedAt: %v -> %v", gBefore.UpdatedAt, gAfter.UpdatedAt)
 		}
 
-		memstore.WantErr(t, "SwitchSwipe out of range", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "SwitchSwipe out of range", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.SwitchSwipe(msg2, 2)
 		}), errtext.ErrInvalidInput)
-		memstore.WantOK(t, "SwitchSwipe same idx", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "SwitchSwipe same idx", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.SwitchSwipe(msg2, 1)
 		}))
-		gSw, _ := env.Store.Game(ctx, gid)
-		dock, _ := env.Store.Dock(ctx, gid)
+		gSw, err := env.Store.Game(ctx, gid)
+		storetest.WantOK(t, "Game after SwitchSwipe", err)
+		dock, err := env.Store.Dock(ctx, gid)
+		storetest.WantOK(t, "Dock after SwitchSwipe", err)
 		if gSw.Failure != nil || len(dock.Offered) != 0 || dock.Failure != nil || !gSw.UpdatedAt.After(gBefore.UpdatedAt) {
 			t.Fatalf("SwitchSwipe same idx did not clear/bump: game=%+v dock=%+v", gSw, dock)
 		}
 
-		memstore.WantErr(t, "UpdateGameSettings blank", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
-			return tx.UpdateGameSettings("  ", memstore.SampleGameSettings())
+		storetest.WantErr(t, "UpdateGameSettings blank", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			return tx.UpdateGameSettings("  ", storetest.SampleGameSettings())
 		}), errtext.ErrInvalidInput)
 		env.Clock.Advance(time.Minute)
-		updatedSettings := memstore.SampleGameSettings()
+		updatedSettings := storetest.SampleGameSettings()
 		updatedSettings.AllowRoomChange = true
-		memstore.WantOK(t, "UpdateGameSettings", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "UpdateGameSettings", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.UpdateGameSettings("  New Display  ", updatedSettings)
 		}))
-		gSet, _ := env.Store.Game(ctx, gid)
+		gSet, err := env.Store.Game(ctx, gid)
+		storetest.WantOK(t, "Game after UpdateGameSettings", err)
 		if gSet.DisplayName != "New Display" || !gSet.Settings.AllowRoomChange || !gSet.UpdatedAt.After(gSw.UpdatedAt) {
 			t.Fatalf("UpdateGameSettings = %+v", gSet)
 		}
 
-		memstore.WantOK(t, "attach children & DeleteLast", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "attach children & DeleteLast", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			if _, e := tx.AddChatRequest(msg2, "rewrite me"); e != nil {
 				return e
 			}
@@ -261,15 +273,21 @@ func testStoryEditsAndDelete(t *testing.T, design memstore.Design) {
 			}
 			return tx.SetDock(story.Dock{Offered: []string{"o"}})
 		}))
-		memstore.WantOK(t, "DeleteLast", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "DeleteLast", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.DeleteLast()
 		}))
-		msgs, _ = env.Store.Story(ctx, gid)
-		chats, _ := env.Store.RewriteChats(ctx, gid)
-		mems, _ := env.Store.MemoryEntries(ctx, gid)
-		ccs, _ := env.Store.CardChanges(ctx, gid)
-		dock, _ = env.Store.Dock(ctx, gid)
-		gDel, _ := env.Store.Game(ctx, gid)
+		msgs, err = env.Store.Story(ctx, gid)
+		storetest.WantOK(t, "Story after DeleteLast", err)
+		chats, err := env.Store.RewriteChats(ctx, gid)
+		storetest.WantOK(t, "RewriteChats after DeleteLast", err)
+		mems, err := env.Store.MemoryEntries(ctx, gid)
+		storetest.WantOK(t, "MemoryEntries after DeleteLast", err)
+		ccs, err := env.Store.CardChanges(ctx, gid)
+		storetest.WantOK(t, "CardChanges after DeleteLast", err)
+		dock, err = env.Store.Dock(ctx, gid)
+		storetest.WantOK(t, "Dock after DeleteLast", err)
+		gDel, err := env.Store.Game(ctx, gid)
+		storetest.WantOK(t, "Game after DeleteLast", err)
 		if len(msgs) != 1 || len(chats) != 0 || len(mems) != 0 || len(ccs) != 0 || len(dock.Offered) != 0 || gDel.Failure != nil {
 			t.Fatalf("DeleteLast cascade incomplete: story=%d chats=%d mems=%d ccs=%d dock=%+v fail=%+v",
 				len(msgs), len(chats), len(mems), len(ccs), dock, gDel.Failure)
@@ -277,25 +295,25 @@ func testStoryEditsAndDelete(t *testing.T, design memstore.Design) {
 	})
 }
 
-func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
+func testRewriteChatPerSwipeAndRemove(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
-			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-chat-swipe", DisplayName: "Chat Swipe", Settings: memstore.SampleGameSettings(),
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-chat-swipe", DisplayName: "Chat Swipe", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 		msgs, err := env.Store.Story(ctx, gid)
-		memstore.WantOK(t, "Story", err)
+		storetest.WantOK(t, "Story", err)
 		msgID := msgs[0].ID
 		swipeA := len(msgs[0].Swipes)
 
 		var reqA, reqB0, reqB1, reqB2 ident.RequestID
 		var draftA, draftB0 ident.DraftID
-		memstore.WantOK(t, "add second swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
-			_, e := tx.AddSwipe(msgID, story.NewSwipe{Text: "Second opening.", State: memstore.SampleSwipeState("yard")})
+		storetest.WantOK(t, "add second swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+			_, e := tx.AddSwipe(msgID, story.NewSwipe{Text: "Second opening.", State: storetest.SampleSwipeState("yard")})
 			return e
 		}))
-		memstore.WantOK(t, "chat on swipe 1", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "chat on swipe 1", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			var e error
 			reqA, e = tx.AddChatRequest(msgID, "on-swipe-1")
 			if e != nil {
@@ -304,10 +322,10 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 			draftA, e = tx.StoreDraft(msgID, reqA, "draft-a", nil)
 			return e
 		}))
-		memstore.WantOK(t, "switch to swipe 0", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "switch to swipe 0", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.SwitchSwipe(msgID, 0)
 		}))
-		memstore.WantOK(t, "chat on swipe 0", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "chat on swipe 0", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			var e error
 			if reqB0, e = tx.AddChatRequest(msgID, "on-swipe-0"); e != nil {
 				return e
@@ -328,7 +346,7 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 		activeChat := func(label string) story.RewriteChat {
 			t.Helper()
 			chats, err := env.Store.RewriteChats(ctx, gid)
-			memstore.WantOK(t, label, err)
+			storetest.WantOK(t, label, err)
 			chat, ok := chats[msgID]
 			if !ok {
 				t.Fatalf("%s: no active chat in %+v", label, chats)
@@ -336,55 +354,55 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 			return chat
 		}
 		chats, err := env.Store.RewriteChats(ctx, gid)
-		memstore.WantOK(t, "RewriteChats swipe 0", err)
+		storetest.WantOK(t, "RewriteChats swipe 0", err)
 		if c := chats[msgID]; len(c.Requests) != 3 || c.Requests[0].Text != "on-swipe-0" || c.Requests[2].ID != reqB2 {
 			t.Fatalf("swipe 0 chat = %+v", c)
 		}
-		memstore.WantOK(t, "switch to swipe A", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "switch to swipe A", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.SwitchSwipe(msgID, swipeA)
 		}))
 		if c := activeChat("swipe A"); len(c.Requests) != 1 || c.Requests[0].ID != reqA || len(c.Requests[0].Drafts) != 1 || c.Requests[0].Drafts[0].ID != draftA {
 			t.Fatalf("swipe 1 chat = %+v", c)
 		}
-		memstore.WantErr(t, "StoreDraft with request of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "StoreDraft with request of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.StoreDraft(msgID, reqB0, "wrong", nil)
 			return e
 		}), errtext.ErrNotFound)
-		memstore.WantErr(t, "ShowDraft with request of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "ShowDraft with request of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.ShowDraft(msgID, reqB0, 0)
 		}), errtext.ErrNotFound)
-		memstore.WantErr(t, "UseDraft with draft of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "UseDraft with draft of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.UseDraft(msgID, draftB0)
 			return e
 		}), errtext.ErrNotFound)
-		memstore.WantErr(t, "RemoveChatRequest of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "RemoveChatRequest of another swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.RemoveChatRequest(msgID, reqB0)
 		}), errtext.ErrNotFound)
 
-		memstore.WantOK(t, "switch to swipe 0", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "switch to swipe 0", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.SwitchSwipe(msgID, 0)
 		}))
-		memstore.WantErr(t, "RemoveChatRequest unknown", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "RemoveChatRequest unknown", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.RemoveChatRequest(msgID, 999999)
 		}), errtext.ErrNotFound)
-		memstore.WantOK(t, "remove middle request and later", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "remove middle request and later", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.RemoveChatRequest(msgID, reqB1)
 		}))
 		if c := activeChat("after remove middle"); len(c.Requests) != 1 || c.Requests[0].ID != reqB0 || len(c.Requests[0].Drafts) != 1 || c.Requests[0].Drafts[0].ID != draftB0 {
 			t.Fatalf("chat after removing middle = %+v", c)
 		}
-		memstore.WantOK(t, "remove first request clears chat", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "remove first request clears chat", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.RemoveChatRequest(msgID, reqB0)
 		}))
 		chats, err = env.Store.RewriteChats(ctx, gid)
-		memstore.WantOK(t, "RewriteChats after clear", err)
+		storetest.WantOK(t, "RewriteChats after clear", err)
 		if _, ok := chats[msgID]; ok {
 			t.Fatalf("chat not empty after removing first request: %+v", chats[msgID])
 		}
 		if b.SQLite {
 			env.Reopen(ctx, t)
 		}
-		memstore.WantOK(t, "switch to swipe A after reopen", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "switch to swipe A after reopen", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.SwitchSwipe(msgID, swipeA)
 		}))
 		if c := activeChat("swipe A after reopen"); len(c.Requests) != 1 || c.Requests[0].ID != reqA {
@@ -392,14 +410,14 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 		}
 
 		var delMsg ident.MessageID
-		memstore.WantOK(t, "save message for delete", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "save message for delete", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Delete me."}})
 			if e == nil {
 				delMsg = ids[0]
 			}
 			return e
 		}))
-		memstore.WantOK(t, "chats on two swipes of last message", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "chats on two swipes of last message", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			if _, e := tx.AddChatRequest(delMsg, "zero"); e != nil {
 				return e
 			}
@@ -409,7 +427,7 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 			_, e := tx.AddChatRequest(delMsg, "one")
 			return e
 		}))
-		memstore.WantOK(t, "DeleteLast", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "DeleteLast", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.DeleteLast()
 		}))
 		if b.SQLite {
@@ -419,24 +437,24 @@ func testRewriteChatPerSwipeAndRemove(t *testing.T, design memstore.Design) {
 			t.Fatalf("Story after DeleteLast = %+v, %v", msgsAfter, err)
 		}
 		chats, err = env.Store.RewriteChats(ctx, gid)
-		memstore.WantOK(t, "RewriteChats after delete last message", err)
+		storetest.WantOK(t, "RewriteChats after delete last message", err)
 		if _, ok := chats[delMsg]; ok {
 			t.Fatalf("deleted Message kept a chat: %+v", chats)
 		}
 	})
 }
 
-func testAuthoredSwipes(t *testing.T, design memstore.Design) {
+func testAuthoredSwipes(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
-			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-auth", DisplayName: "Auth", Settings: memstore.SampleGameSettings(),
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-auth", DisplayName: "Auth", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 		opening, err := env.Store.Story(ctx, gid)
-		memstore.WantOK(t, "Story", err)
+		storetest.WantOK(t, "Story", err)
 		scenarios := len(opening[0].Swipes)
-		memstore.WantOK(t, "add to the opening", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "add to the opening", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			msg := opening[0].ID
 			if e := tx.EditMessage(msg, "Edited by the player."); e != nil {
 				return e
@@ -452,14 +470,14 @@ func testAuthoredSwipes(t *testing.T, design memstore.Design) {
 			if _, e = tx.UseDraft(msg, draft); e != nil {
 				return e
 			}
-			_, e = tx.AddSwipe(msg, story.NewSwipe{Text: "Retry", State: memstore.SampleSwipeState("yard")})
+			_, e = tx.AddSwipe(msg, story.NewSwipe{Text: "Retry", State: storetest.SampleSwipeState("yard")})
 			return e
 		}))
 		if b.SQLite {
 			env.Reopen(ctx, t)
 		}
 		after, err := env.Store.Story(ctx, gid)
-		memstore.WantOK(t, "Story", err)
+		storetest.WantOK(t, "Story", err)
 		if len(after[0].Swipes) != scenarios+2 {
 			t.Fatalf("%d Swipes, want %d", len(after[0].Swipes), scenarios+2)
 		}
@@ -471,25 +489,25 @@ func testAuthoredSwipes(t *testing.T, design memstore.Design) {
 	})
 }
 
-func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
+func testRewriteAndUseDraft(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
-			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-rw", DisplayName: "RW", Settings: memstore.SampleGameSettings(),
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-rw", DisplayName: "RW", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 
 		var msg1, msg2 ident.MessageID
 		var req1, req2 ident.RequestID
 		var draft1, draft2 ident.DraftID
 		var earlyCCAt time.Time
-		memstore.WantOK(t, "setup messages", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "setup messages", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			st, e := tx.Story()
 			if e != nil {
 				return e
 			}
 			msg1 = st[0].ID
-			baseState := memstore.SampleSwipeState("yard")
+			baseState := storetest.SampleSwipeState("yard")
 			baseState.EventRecord = &story.EventRecord{TriggerKey: "t-state", Repeat: true, Name: "SE", Direction: "SD"}
 			baseState.HeldByRepeatingTriggers = []world.LoadedEntryKey{world.LoreEntryKey("bell_lore"), world.CharacterEntryKey("aria")}
 			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{
@@ -530,9 +548,10 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 			return tx.SetDock(story.Dock{Offered: []string{"opt"}})
 		}))
 
-		gBeforeRW, _ := env.Store.Game(ctx, gid)
+		gBeforeRW, err := env.Store.Game(ctx, gid)
+		storetest.WantOK(t, "Game before rewrite requests", err)
 		env.Clock.Advance(time.Minute)
-		memstore.WantOK(t, "rewrite requests", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "rewrite requests", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			var e error
 			req1, e = tx.AddChatRequest(msg2, "make it tense")
 			if e != nil {
@@ -553,18 +572,19 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 			_, e = tx.StoreDraft(msg2, req2, "Draft 3", nil)
 			return e
 		}))
-		gAfterRW, _ := env.Store.Game(ctx, gid)
+		gAfterRW, err := env.Store.Game(ctx, gid)
+		storetest.WantOK(t, "Game after rewrite requests", err)
 		if !gAfterRW.UpdatedAt.Equal(gBeforeRW.UpdatedAt) {
 			t.Fatalf("AddChatRequest/StoreDraft bumped UpdatedAt")
 		}
 
-		memstore.WantErr(t, "ShowDraft non-last request", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "ShowDraft non-last request", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.ShowDraft(msg2, req1, 0)
 		}), errtext.ErrInvalidInput)
-		memstore.WantErr(t, "ShowDraft out of range", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "ShowDraft out of range", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.ShowDraft(msg2, req2, 2)
 		}), ports.ErrInvalidDraftIndex)
-		memstore.WantOK(t, "ShowDraft valid", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "ShowDraft valid", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.ShowDraft(msg2, req2, 0)
 		}))
 
@@ -572,14 +592,14 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 			env.Reopen(ctx, t)
 		}
 		chats, err := env.Store.RewriteChats(ctx, gid)
-		memstore.WantOK(t, "RewriteChats", err)
+		storetest.WantOK(t, "RewriteChats", err)
 		if chats[msg2].Requests[1].ShownDraft != 0 || len(chats[msg2].Requests[1].Drafts) != 2 {
 			t.Fatalf("RewriteChats = %+v", chats[msg2])
 		}
 
 		env.Clock.Advance(time.Hour)
 		var newIdx int
-		memstore.WantOK(t, "UseDraft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "UseDraft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			var e error
 			newIdx, e = tx.UseDraft(msg2, draft2)
 			return e
@@ -587,23 +607,23 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 		if newIdx != 1 {
 			t.Fatalf("UseDraft index = %d, want 1", newIdx)
 		}
-		memstore.WantErr(t, "UseDraft of a Draft of another Swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "UseDraft of a Draft of another Swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.UseDraft(msg2, draft2)
 			return e
 		}), errtext.ErrNotFound)
-		memstore.WantErr(t, "UseDraft twice", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "UseDraft twice", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			if e := tx.SwitchSwipe(msg2, 0); e != nil {
 				return e
 			}
 			_, e := tx.UseDraft(msg2, draft2)
 			return e
 		}), errtext.ErrDraftUsed)
-		memstore.WantErr(t, "UseDraft non-last msg", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "UseDraft non-last msg", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.UseDraft(msg1, draft1)
 			return e
 		}), ports.ErrNotLastMessage)
 		var draftOnMsg1 ident.DraftID
-		memstore.WantOK(t, "create draft on msg1", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "create draft on msg1", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			reqOnMsg1, e := tx.AddChatRequest(msg1, "rewrite opening")
 			if e != nil {
 				return e
@@ -611,7 +631,7 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 			draftOnMsg1, e = tx.StoreDraft(msg1, reqOnMsg1, "Opening draft", nil)
 			return e
 		}))
-		memstore.WantErr(t, "UseDraft wrong chat draft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantErr(t, "UseDraft wrong chat draft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.UseDraft(msg2, draftOnMsg1)
 			return e
 		}), errtext.ErrNotFound)
@@ -619,7 +639,8 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 		if b.SQLite {
 			env.Reopen(ctx, t)
 		}
-		story, _ := env.Store.Story(ctx, gid)
+		story, err := env.Store.Story(ctx, gid)
+		storetest.WantOK(t, "Story after UseDraft", err)
 		sw := story[1].Swipes[1]
 		wantHeld := []world.LoadedEntryKey{world.LoreEntryKey("bell_lore"), world.CharacterEntryKey("aria")}
 		if sw.Text != "Draft 2" || sw.GuideDirection != "guide-dir" || sw.ImpersonateDirection != "imp-dir" ||
@@ -630,30 +651,36 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 			!slices.Equal(sw.State.HeldByRepeatingTriggers, wantHeld) {
 			t.Fatalf("UseDraft swipe = %+v", sw)
 		}
-		mems, _ := env.Store.MemoryEntries(ctx, gid)
+		mems, err := env.Store.MemoryEntries(ctx, gid)
+		storetest.WantOK(t, "MemoryEntries after UseDraft", err)
 		if len(mems) != 1 || mems[0].WhatHappened != "before" || mems[0].OwningSwipeIndex != 1 {
 			t.Fatalf("UseDraft memory entries = %+v", mems)
 		}
-		ccs, _ := env.Store.CardChanges(ctx, gid)
+		ccs, err := env.Store.CardChanges(ctx, gid)
+		storetest.WantOK(t, "CardChanges after UseDraft", err)
 		if len(ccs) != 1 || ccs[0].NewText != "ally" || !ccs[0].Undone || ccs[0].OwningSwipeIndex == nil || *ccs[0].OwningSwipeIndex != 1 || !ccs[0].CreatedAt.Equal(earlyCCAt) {
 			t.Fatalf("UseDraft card changes = %+v (want Undone=true, CreatedAt %v)", ccs, earlyCCAt)
 		}
-		cuts, _ := env.Store.HistoryCuts(ctx, gid)
+		cuts, err := env.Store.HistoryCuts(ctx, gid)
+		storetest.WantOK(t, "HistoryCuts after UseDraft", err)
 		if len(cuts) != 1 || cuts[0].OwningSwipeIndex != 1 || !slices.Equal(cuts[0].DroppedLoreIDs, []ident.LoreKey{"kept-lore"}) || !cuts[0].CreatedAt.Equal(earlyCCAt) {
 			t.Fatalf("UseDraft history cuts = %+v (want kept-lore on swipe 1, CreatedAt %v)", cuts, earlyCCAt)
 		}
-		dock, _ := env.Store.Dock(ctx, gid)
+		dock, err := env.Store.Dock(ctx, gid)
+		storetest.WantOK(t, "Dock after UseDraft", err)
 		if len(dock.Offered) != 0 {
 			t.Fatalf("UseDraft did not empty dock: %+v", dock)
 		}
-		chats, _ = env.Store.RewriteChats(ctx, gid)
+		chats, err = env.Store.RewriteChats(ctx, gid)
+		storetest.WantOK(t, "RewriteChats after UseDraft", err)
 		if _, ok := chats[msg2]; ok {
 			t.Fatalf("new active Swipe chat = %+v, want empty", chats[msg2])
 		}
-		memstore.WantOK(t, "switch back to old Swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "switch back to old Swipe", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.SwitchSwipe(msg2, 0)
 		}))
-		chats, _ = env.Store.RewriteChats(ctx, gid)
+		chats, err = env.Store.RewriteChats(ctx, gid)
+		storetest.WantOK(t, "RewriteChats after SwitchSwipe", err)
 		if !chats[msg2].Requests[1].Drafts[0].Used {
 			t.Fatalf("draft not marked Used: %+v", chats[msg2].Requests[1].Drafts[0])
 		}
@@ -663,23 +690,23 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 	})
 }
 
-func assertUseDraftDropsOwnSceneInputCardChange(ctx context.Context, t *testing.T, env *memstore.Env, b memstore.Backend) {
+func assertUseDraftDropsOwnSceneInputCardChange(ctx context.Context, t *testing.T, env *storetest.Env, b storetest.Backend) {
 	t.Helper()
 	gid2, err := env.Store.CreateGame(ctx, story.NewGame{
-		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-rw-scene", DisplayName: "RW Scene", Settings: memstore.SampleGameSettings(),
+		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-rw-scene", DisplayName: "RW Scene", Settings: storetest.SampleGameSettings(),
 	})
-	memstore.WantOK(t, "CreateGame scene", err)
+	storetest.WantOK(t, "CreateGame scene", err)
 	var s1End, s2In, s2Narr ident.MessageID
 	var s2Draft ident.DraftID
-	memstore.WantOK(t, "seed multi-scene card changes", env.Store.Update(ctx, gid2, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "seed multi-scene card changes", env.Store.Update(ctx, gid2, func(tx ports.GameTx) error {
 		st, e := tx.Story()
 		if e != nil {
 			return e
 		}
 		s1End = st[0].ID
 		ids, e := tx.SaveText(
-			story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "Step in.", State: memstore.SampleSwipeState("yard")}},
-			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Scene 2.", State: memstore.SampleSwipeState("yard")}},
+			story.NewMessage{Kind: story.MessageTypedInput, Swipe: story.NewSwipe{Text: "Step in.", State: storetest.SampleSwipeState("yard")}},
+			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Scene 2.", State: storetest.SampleSwipeState("yard")}},
 		)
 		if e != nil {
 			return e
@@ -704,7 +731,7 @@ func assertUseDraftDropsOwnSceneInputCardChange(ctx context.Context, t *testing.
 		s2Draft, e = tx.StoreDraft(s2Narr, rq, "Draft scene 2.", nil)
 		return e
 	}))
-	memstore.WantOK(t, "UseDraft scene 2", env.Store.Update(ctx, gid2, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "UseDraft scene 2", env.Store.Update(ctx, gid2, func(tx ports.GameTx) error {
 		_, e := tx.UseDraft(s2Narr, s2Draft)
 		return e
 	}))
@@ -712,26 +739,26 @@ func assertUseDraftDropsOwnSceneInputCardChange(ctx context.Context, t *testing.
 		env.Reopen(ctx, t)
 	}
 	mems2, err := env.Store.MemoryEntries(ctx, gid2)
-	memstore.WantOK(t, "MemoryEntries scene 2", err)
+	storetest.WantOK(t, "MemoryEntries scene 2", err)
 	if len(mems2) != 1 || mems2[0].WhatHappened != "scene 1" {
 		t.Fatalf("UseDraft scene 2 memory entries = %+v, want only scene 1", mems2)
 	}
 	ccs2, err := env.Store.CardChanges(ctx, gid2)
-	memstore.WantOK(t, "CardChanges scene 2", err)
+	storetest.WantOK(t, "CardChanges scene 2", err)
 	if len(ccs2) != 1 || ccs2[0].NewText != "kept-scene-1" {
 		t.Fatalf("UseDraft scene 2 card changes = %+v, want only kept-scene-1", ccs2)
 	}
 }
 
-func assertUseDraftDropsOwnedCardChangeWithSourceZero(ctx context.Context, t *testing.T, env *memstore.Env, b memstore.Backend) {
+func assertUseDraftDropsOwnedCardChangeWithSourceZero(ctx context.Context, t *testing.T, env *storetest.Env, b storetest.Backend) {
 	t.Helper()
 	gid, err := env.Store.CreateGame(ctx, story.NewGame{
-		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-rw-zero", DisplayName: "RW Zero", Settings: memstore.SampleGameSettings(),
+		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-rw-zero", DisplayName: "RW Zero", Settings: storetest.SampleGameSettings(),
 	})
-	memstore.WantOK(t, "CreateGame zero source", err)
+	storetest.WantOK(t, "CreateGame zero source", err)
 	var msg ident.MessageID
 	var draft ident.DraftID
-	memstore.WantOK(t, "seed zero source card change", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "seed zero source card change", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 		st, e := tx.Story()
 		if e != nil {
 			return e
@@ -750,7 +777,7 @@ func assertUseDraftDropsOwnedCardChangeWithSourceZero(ctx context.Context, t *te
 		draft, e = tx.StoreDraft(msg, rq, "Draft zero.", nil)
 		return e
 	}))
-	memstore.WantOK(t, "UseDraft zero source", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+	storetest.WantOK(t, "UseDraft zero source", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 		_, e := tx.UseDraft(msg, draft)
 		return e
 	}))
@@ -758,15 +785,15 @@ func assertUseDraftDropsOwnedCardChangeWithSourceZero(ctx context.Context, t *te
 		env.Reopen(ctx, t)
 	}
 	ccs, err := env.Store.CardChanges(ctx, gid)
-	memstore.WantOK(t, "CardChanges zero source", err)
+	storetest.WantOK(t, "CardChanges zero source", err)
 	if len(ccs) != 0 {
 		t.Fatalf("UseDraft copied source-0 card change: %+v", ccs)
 	}
 }
 
-func testStartPremiseStorage(t *testing.T, design memstore.Design) {
+func testStartPremiseStorage(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
 		w := world.WorldMeta{
 			Key: "prem-store", Name: "Prem Store",
 			NarratorMode: world.ModeNovel, Perspective: world.PerspectiveSecond, Tense: world.TensePast,
@@ -776,32 +803,32 @@ func testStartPremiseStorage(t *testing.T, design memstore.Design) {
 				{ID: "s2", Name: "Two", StartingRoomID: "start", Text: "Second opening.", StartPremise: "Premise two for {{user}}.", Characters: []ident.CharacterID{}},
 			},
 		}
-		memstore.WantOK(t, "CreateWorld", env.Store.CreateWorld(ctx, w))
-		memstore.WantOK(t, "SavePersona", env.Store.SavePersona(ctx, world.Persona{Key: "p-prem", WorldKey: "prem-store", CardSheet: world.CardSheet{Name: "Julian"}}))
+		storetest.WantOK(t, "CreateWorld", env.Store.CreateWorld(ctx, w))
+		storetest.WantOK(t, "SavePersona", env.Store.SavePersona(ctx, world.Persona{Key: "p-prem", WorldKey: "prem-store", CardSheet: world.CardSheet{Name: "Julian"}}))
 
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
-			WorldKey: "prem-store", PersonaKey: "p-prem", Name: "g-prem", DisplayName: "Prem", Settings: memstore.SampleGameSettings(),
+			WorldKey: "prem-store", PersonaKey: "p-prem", Name: "g-prem", DisplayName: "Prem", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 
 		msgs, err := env.Store.Story(ctx, gid)
-		memstore.WantOK(t, "Story initial", err)
+		storetest.WantOK(t, "Story initial", err)
 		openID := msgs[0].ID
 		if msgs[0].Swipes[0].StartPremise != "Premise one for Julian." || msgs[0].Swipes[1].StartPremise != "Premise two for Julian." {
 			t.Fatalf("opening premises = (%q, %q)", msgs[0].Swipes[0].StartPremise, msgs[0].Swipes[1].StartPremise)
 		}
 
-		memstore.WantOK(t, "EditMessage", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "EditMessage", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			return tx.EditMessage(openID, "Edited first opening.")
 		}))
 		msgs, err = env.Store.Story(ctx, gid)
-		memstore.WantOK(t, "Story after edit", err)
+		storetest.WantOK(t, "Story after edit", err)
 		if msgs[0].Swipes[0].Text != "Edited first opening." || msgs[0].Swipes[0].StartPremise != "Premise one for Julian." {
 			t.Fatalf("EditMessage altered StartPremise: %+v", msgs[0].Swipes[0])
 		}
 
 		var draftID ident.DraftID
-		memstore.WantOK(t, "Switch and Draft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "Switch and Draft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			if e := tx.SwitchSwipe(openID, 1); e != nil {
 				return e
 			}
@@ -812,7 +839,7 @@ func testStartPremiseStorage(t *testing.T, design memstore.Design) {
 			draftID, e = tx.StoreDraft(openID, reqID, "Drafted second opening.", nil)
 			return e
 		}))
-		memstore.WantOK(t, "UseDraft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "UseDraft", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.UseDraft(openID, draftID)
 			return e
 		}))
@@ -820,7 +847,7 @@ func testStartPremiseStorage(t *testing.T, design memstore.Design) {
 			env.Reopen(ctx, t)
 		}
 		msgs, err = env.Store.Story(ctx, gid)
-		memstore.WantOK(t, "Story after UseDraft", err)
+		storetest.WantOK(t, "Story after UseDraft", err)
 		if msgs[0].ActiveSwipeIndex != 2 {
 			t.Fatalf("ActiveSwipeIndex = %d, want 2", msgs[0].ActiveSwipeIndex)
 		}
@@ -831,32 +858,32 @@ func testStartPremiseStorage(t *testing.T, design memstore.Design) {
 	})
 }
 
-func testStoryWindowAndActiveSwipeStates(t *testing.T, design memstore.Design) {
+func testStoryWindowAndActiveSwipeStates(t *testing.T, design storetest.Design) {
 	ctx := context.Background()
-	forEachBackend(t, design, func(t *testing.T, env *memstore.Env, b memstore.Backend) {
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, b storetest.Backend) {
 		_, err := env.Store.StoryWindow(ctx, 99999, ports.StoryWindowQuery{Limit: 10})
-		memstore.WantReadErr(t, "StoryWindow missing game", err, failure.RecordGame, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "StoryWindow missing game", err, failure.RecordGame, errtext.ErrNotFound)
 		_, err = env.Store.StoryOutline(ctx, 99999)
-		memstore.WantReadErr(t, "StoryOutline missing game", err, failure.RecordGame, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "StoryOutline missing game", err, failure.RecordGame, errtext.ErrNotFound)
 		_, err = env.Store.ActiveSwipeStates(ctx, 99999)
-		memstore.WantReadErr(t, "ActiveSwipeStates missing game", err, failure.RecordGame, errtext.ErrNotFound)
+		storetest.WantReadErr(t, "ActiveSwipeStates missing game", err, failure.RecordGame, errtext.ErrNotFound)
 
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
-			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-win", DisplayName: "Win", Settings: memstore.SampleGameSettings(),
+			WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-win", DisplayName: "Win", Settings: storetest.SampleGameSettings(),
 		})
-		memstore.WantOK(t, "CreateGame", err)
+		storetest.WantOK(t, "CreateGame", err)
 
 		_, err = env.Store.StoryWindow(ctx, gid, ports.StoryWindowQuery{Limit: -1})
-		memstore.WantErr(t, "negative limit", err, errtext.ErrInvalidInput)
+		storetest.WantErr(t, "negative limit", err, errtext.ErrInvalidInput)
 		_, err = env.Store.StoryWindow(ctx, gid, ports.StoryWindowQuery{FromID: -1})
-		memstore.WantErr(t, "negative from", err, errtext.ErrInvalidInput)
+		storetest.WantErr(t, "negative from", err, errtext.ErrInvalidInput)
 		_, err = env.Store.StoryWindow(ctx, gid, ports.StoryWindowQuery{BeforeID: -1})
-		memstore.WantErr(t, "negative before", err, errtext.ErrInvalidInput)
+		storetest.WantErr(t, "negative before", err, errtext.ErrInvalidInput)
 
 		assertWindow := func(label string, query ports.StoryWindowQuery, wantSlice []story.Message, wantTotal int, wantEarlier bool) {
 			t.Helper()
 			win, err := env.Store.StoryWindow(ctx, gid, query)
-			memstore.WantOK(t, label, err)
+			storetest.WantOK(t, label, err)
 			if win.Total != wantTotal || win.HasEarlier != wantEarlier {
 				t.Fatalf("%s: Total=%d HasEarlier=%v, want Total=%d HasEarlier=%v", label, win.Total, win.HasEarlier, wantTotal, wantEarlier)
 			}
@@ -866,18 +893,18 @@ func testStoryWindowAndActiveSwipeStates(t *testing.T, design memstore.Design) {
 		}
 
 		shortStory, err := env.Store.Story(ctx, gid)
-		memstore.WantOK(t, "Story short", err)
+		storetest.WantOK(t, "Story short", err)
 		assertWindow("short Limit=50", ports.StoryWindowQuery{Limit: 50}, shortStory, 1, false)
 		assertWindow("short Limit=1", ports.StoryWindowQuery{Limit: 1}, shortStory, 1, false)
 
-		memstore.WantOK(t, "add long story and swipes", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
+		storetest.WantOK(t, "add long story and swipes", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			for i := 0; i < 60; i++ {
 				env.Clock.Advance(time.Second)
 				kind := story.MessageTypedInput
 				if i%2 == 1 {
 					kind = story.MessageNarration
 				}
-				st := memstore.SampleSwipeState("yard")
+				st := storetest.SampleSwipeState("yard")
 				st.NarrationCount = i + 1
 				ids, e := tx.SaveText(story.NewMessage{
 					Kind:  kind,
@@ -900,7 +927,7 @@ func testStoryWindowAndActiveSwipeStates(t *testing.T, design memstore.Design) {
 			if e := tx.DeleteLast(); e != nil {
 				return e
 			}
-			st := memstore.SampleSwipeState("yard")
+			st := storetest.SampleSwipeState("yard")
 			st.NarrationCount = 999
 			_, e := tx.SaveText(story.NewMessage{
 				Kind:  story.MessageNarration,
@@ -914,7 +941,7 @@ func testStoryWindowAndActiveSwipeStates(t *testing.T, design memstore.Design) {
 		}
 
 		full, err := env.Store.Story(ctx, gid)
-		memstore.WantOK(t, "Story full", err)
+		storetest.WantOK(t, "Story full", err)
 		total := len(full)
 		if total != 61 {
 			t.Fatalf("total = %d, want 61", total)
@@ -934,7 +961,7 @@ func testStoryWindowAndActiveSwipeStates(t *testing.T, design memstore.Design) {
 		assertWindow("from[10] before[25] limit 7", ports.StoryWindowQuery{FromID: full[10].ID, BeforeID: full[25].ID, Limit: 7}, full[10:17], total, true)
 
 		states, err := env.Store.ActiveSwipeStates(ctx, gid)
-		memstore.WantOK(t, "ActiveSwipeStates", err)
+		storetest.WantOK(t, "ActiveSwipeStates", err)
 		wantStates := make([]story.SwipeState, len(full))
 		wantOutline := make([]story.OutlineRow, len(full))
 		for i, m := range full {
@@ -952,7 +979,7 @@ func testStoryWindowAndActiveSwipeStates(t *testing.T, design memstore.Design) {
 			t.Fatalf("ActiveSwipeStates mismatch with Story()")
 		}
 		outline, err := env.Store.StoryOutline(ctx, gid)
-		memstore.WantOK(t, "StoryOutline", err)
+		storetest.WantOK(t, "StoryOutline", err)
 		if !reflect.DeepEqual(outline, wantOutline) {
 			t.Fatalf("StoryOutline mismatch with Story()")
 		}
