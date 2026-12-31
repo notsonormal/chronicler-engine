@@ -138,7 +138,7 @@ When the call is released and the Job ends
 And the client GET /screen?parts=status-display
 Then the status response carries the save-failed line, not the line for an unnamed failure
 And the raw storage error is reachable only inside the response's disclosure
-And the story log holds neither that Action's Input nor a Narration of that Action, since the Input and its Narration share one transaction
+And the story log holds neither that Action's Input nor a Narration of that Action, since the Input and its Narration are saved together
 ```
 
 #### Scenario 11: A prompt too long for the connection keeps its own line
@@ -209,15 +209,23 @@ Examples:
 #### Scenario 15: A start state that cannot be read fails the request with the missing-data line
 
 ```gherkin
-Given a Game whose start state cannot be read
-When the client POST /action with command="look"
+Given a Game whose last Narration records an event, and whose start state cannot be read
+When the client sends the request of one row of the Examples table below
 Then the response is 500
-And the response carries the missing-data line that names the start state
+And the second line of the body is the missing-data line that names the start state
 And the response does not carry the raw storage error
+And no model is called
+And the Game is idle
 When the client GET /screen?parts=status-display
 Then the status response carries the same line
 And the raw storage error is reachable only inside the response's disclosure
-And the story log is unchanged
+And the story log and its Swipes are unchanged
+
+Examples:
+| Request |
+| POST /action with command="look" |
+| POST /swipe/new on the last Narration |
+| POST /retrigger on the last Narration |
 ```
 
 #### Scenario 16: A missing preset of the Narrator or of a hook shows the missing-data line that names the preset
@@ -370,17 +378,6 @@ And the raw text naming the timeout and the elapsed seconds is reachable only in
 
 #### Scenario 26: A failure line from an earlier Job's tail shows after a newer Job ends, and that end does not clear it
 
-The rule: a Job that writes a failure line replaces the line on the status display, whichever Job wrote last. The end of a Job that fails nothing clears no line. Only these events clear a line:
-
-- the accept of any Job except the use of a Draft on a typed Input (Scenario 46 of `docs/specs/rewrite.md`)
-- the start of an Autoplay run (`autoplay.md` 30)
-- a Stop
-- a swipe switch (`swipe_switch.md` 5)
-- a delete of the last Message
-- a Reset
-
-So the tail of an earlier Job can end after a newer Job was accepted. Its line then replaces any line that the newer Job wrote. The end of the newer Job does not clear it.
-
 ```gherkin
 Given a World with the always-on toggle on and an options agent
 And the first Job's Options call is held after its Narration and Quantifier finish
@@ -494,8 +491,7 @@ And the Narrator role row stays Healthy with no failure banner raised
 Given any request that writes, or any kind of Job
 And one store call that it makes, or one model call after all its tries, fails
 When the request is answered and its Job has ended
-Then the answer or the screen gives the cause of the failure
-Or the log names it, when the request or the Job goes on without the part that failed:
+Then the answer or the screen gives the cause of the failure, or the log names it when the request or the Job goes on without one of these parts:
   | a call record, or the deletion of old LLM messages |
   | a Story memory write, or an Objective check |
   | the names that the text check ignores, or its settings |

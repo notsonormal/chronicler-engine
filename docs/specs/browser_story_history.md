@@ -2,8 +2,6 @@
 
 Endpoint: browser DOM.
 
-The Story history tab (`story-history`) is a read-only view beside the Game tab. It renders the horizontal timeline scrubber above a single-column stream of 50-Message pages (`#1–#50`, `#51–#100`, and so on).
-
 ## Scenarios
 
 #### Scenario 1: Opening Story history renders the timeline scrubber, Room state headers with coloured Character tags, Message cards, and no portraits or Lorebook strips
@@ -13,7 +11,7 @@ Given a Game with Messages across Rooms, a Character present, and an Event Narra
 When the player opens the Story history tab
 Then the timeline scrubber displays Room bands and Event Narration markers
 And inline state headers show the Room name, Story start on the first Message, Added Room badges, and coloured Character tags without portrait images or redundant room or cast delta text
-And Message cards render Player Input labels and read-only active Swipes with no per-Message Lorebook strips
+And Message cards render Player Input labels and read-only active Swipes, with no controls to change them and no per-Message Lorebook strips
 ```
 
 #### Scenario 2: Paging forward and backward across more than 50 Messages updates the page status and scrubber bracket
@@ -70,10 +68,10 @@ Then Story history stays on page 1 showing Messages #1–#50
 And the expanded Story memory write card stays open
 ```
 
-#### Scenario 7: Switching the active Game resets history_page back to page 1
+#### Scenario 7: Switching the active Game resets Story history back to page 1
 
 ```gherkin
 Given two Games where Game 1 has more than 50 Messages and the player is viewing page 2 of Game 1's Story history
 When the tab switches to Game 2
-Then `<html data-history-page>` resets and Story history opens Game 2 at page 1
+Then Story history opens Game 2 at page 1
 ```

@@ -173,7 +173,7 @@ func TestOpeningGameCharacterOrPersonaOmitsIdentityAndShowsWaitingStoryChanges(t
 				t.Errorf("form missing %s\n%s", want, body)
 			}
 		}
-		for _, forbidden := range []string{`name="name"`, `name="id"`, `name="key"`, `name="inventory"`} {
+		for _, forbidden := range []string{`name="name"`, `name="id"`, `name="key"`, `name="inventory"`, `name="headshot_image"`, `name="profile_image"`} {
 			if strings.Contains(body, forbidden) {
 				t.Errorf("form unexpectedly contains %s\n%s", forbidden, body)
 			}

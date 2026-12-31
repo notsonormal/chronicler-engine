@@ -1,6 +1,7 @@
 package guardrails_test
 
 import (
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -124,6 +125,36 @@ func TestEverySpecScenarioHasATest(t *testing.T) {
 		}
 	}
 	fail(t, slices.Concat(coverage.Problems, guardrails.CheckReferences(references, names)))
+}
+
+func TestTheDocsFollowTheRules(t *testing.T) {
+	t.Parallel()
+	repo, _ := repoFiles(t)
+	docs, err := repo.Markdown()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(docs) == 0 {
+		t.Fatal("no markdown files: the rules would check nothing")
+	}
+	fail(t, guardrails.CheckDocs(docs, repo.Exists))
+}
+
+func TestTheSpecsHoldScenariosAlone(t *testing.T) {
+	t.Parallel()
+	repo, _ := repoFiles(t)
+	specs, err := repo.Specs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(specs) == 0 {
+		t.Fatal("no spec files: docs/specs is empty or missing")
+	}
+	var problems []string
+	for _, name := range slices.Sorted(maps.Keys(specs)) {
+		problems = append(problems, guardrails.CheckSpecGrammar(name, specs[name])...)
+	}
+	fail(t, problems)
 }
 
 func TestABrowserTestThatReadsLayoutRunsOnChromium(t *testing.T) {

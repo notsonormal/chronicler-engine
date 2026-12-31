@@ -63,7 +63,7 @@ export const message = (a, from, to) => {
     const gaveBack = from.G.g1.box === "empty" && to.G.g1.box === "sent";
     const wasRun = from.G.g1.run === "on" && to.G.g1.run === "off";
     return [
-      { call: "POST /stop", from: "Player", to: "Engine" },
+      { call: "POST /status/reset-busy", from: "Player", to: "Engine" },
       {
         answer: wasRun
           ? "clear Autoplay run and Job (idle)"

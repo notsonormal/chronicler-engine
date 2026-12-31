@@ -641,12 +641,16 @@ func TestScreenContextPartScopesPerTabAndHandlesBusyMissingOverflowAndReadOnlyCh
 		}
 
 		release := a.Held("look", mock.Reply{Text: "Held reply."})
+		revision, calls := revisionOf(t, a), len(a.Model.Requests())
 		rec1 := a.Get("/screen?parts=context", "X-Chronicler-Game", fmt.Sprint(a.Game))
 		rec2 := a.Get("/screen?parts=context", "X-Chronicler-Game", fmt.Sprint(second))
 		if rec1.Code != 200 || rec2.Code != 200 {
 			t.Fatalf("screen context codes = %d, %d", rec1.Code, rec2.Code)
 		}
 		b1, b2 := rec1.Body.String(), rec2.Body.String()
+		if after := revisionOf(t, a); after != revision || len(a.Model.Requests()) != calls {
+			t.Errorf("the reads wrote or called a model: revision %d -> %d, calls %d -> %d", revision, after, calls, len(a.Model.Requests()))
+		}
 
 		if !strings.Contains(b1, "A Job is running.") || !strings.Contains(b1, "The Tower — 17 May 2026 (1)") {
 			t.Fatalf("expected busy notice and G1 name in G1 context: %s", b1)

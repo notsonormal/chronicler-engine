@@ -383,8 +383,6 @@ And it holds no <Objective>, <ObjectiveStarted>, or <ObjectiveEnded> block, no p
 
 #### Scenario 32: A Save after Send frees changes nothing in the Job: it keeps the Game settings it started with
 
-A Job reads the Game settings once, when it starts. Send frees at the end of its Narration work, and a Save of the Game settings is then accepted. That Save reaches no step of the running Job. The Options run of the Job follows the toggle, and the Options Step uses the author's note, that the Job started with.
-
 ```gherkin
 Given a World with the always-on toggle on and an options agent whose response yields set A
 And the Game settings carry the author's note "Keep the room cold."

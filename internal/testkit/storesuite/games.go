@@ -21,12 +21,12 @@ func gamesGroup() group {
 	return group{
 		Name: "games",
 		Scenarios: []scenario{
-			{Name: "active_game_unset_and_missing", Covers: "S21", Run: testActiveGame},
-			{Name: "create_game_scenarios_and_validation", Covers: "S20,S23", Run: testCreateGame},
-			{Name: "new_game_starts_with_named_entries_loaded", Covers: "S23,S24", Run: testNewGameLoadsNamedEntries},
-			{Name: "list_saved_games_paging_and_order", Covers: "S22", Run: testListSavedGames},
-			{Name: "reset_game_atomicity_and_moves_llm", Covers: "S24", Run: testResetGame},
-			{Name: "delete_game_rules_and_cascade", Covers: "S25", Run: testDeleteGame},
+			{Name: "active_game_unset_and_missing", Run: testActiveGame},
+			{Name: "create_game_scenarios_and_validation", Run: testCreateGame},
+			{Name: "new_game_starts_with_named_entries_loaded", Run: testNewGameLoadsNamedEntries},
+			{Name: "list_saved_games_paging_and_order", Run: testListSavedGames},
+			{Name: "reset_game_atomicity_and_moves_llm", Run: testResetGame},
+			{Name: "delete_game_rules_and_cascade", Run: testDeleteGame},
 		},
 	}
 }

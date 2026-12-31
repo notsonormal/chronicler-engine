@@ -8,16 +8,6 @@ Endpoints:
 - `POST /worlds/:world_key/objectives/:objective_key/delete`
 - `POST /worlds/:world_key/undo`
 
-The story editor replaces the World tree and the preview pane while the person edits the
-Objectives of one World. A list shows the Objectives in the order of play, a picture shows what
-waits for what, and a form edits the selected Objective.
-
-Each field saves on its own, so a save changes only the fields that it posts. A saved edit answers
-200 with at most one line that says what else the edit changed: which Objectives now wait for
-another one, and what a Scenario now starts with. An Objective has one ending, so saving a
-new text takes away its Event. Saving an Event keeps the text for the author, and no prompt shows it. Games that already run play the
-edited story.
-
 ## Scenarios
 
 #### Scenario 1: The story editor lists the Objectives in the order of play and draws what waits for what
@@ -70,7 +60,7 @@ Given a World with an Objective that ends with an Event
 When the client POST only its direction
 Then only its direction changes
 When the client POST what has happened by its end
-Then its Event no longer ends it
+Then its Event no longer ends it, because an Objective has one ending
 When the client POST that Event as its ending again
 Then the Event ends it, and the text of the old ending stays for the author
 When the client POST one more need, and then the removal of its first need
@@ -84,8 +74,10 @@ And the World does not change
 
 ```gherkin
 Given a World where "Dinner" needs "The park", which needs "The mall" and has an Event
+And a Scenario that starts with "The park"
 When the client POST the delete of "The park"
 Then the response names the deleted Event and says that "Dinner" now waits for "The mall"
+And the response says what that Scenario now starts with
 And the World holds neither "The park" nor its Event
 When one of the Events of "The mall" ends "Dinner" and the client POST the delete of "The mall"
 Then the response is a 400 that names both Objectives, and the World does not change

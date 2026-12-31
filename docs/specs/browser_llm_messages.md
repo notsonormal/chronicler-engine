@@ -2,10 +2,6 @@
 
 Endpoint: browser DOM.
 
-An LLM Messages row is a header. Its Open control loads the full record into the
-edit dialog (`#edit-dialog-body`). The panel is a part of the screen (`llm-messages`). The dialog
-lies outside the panel, so a load of the panel never changes an open record.
-
 ## Scenarios
 
 #### Scenario 1: A new LLM message appears after any number of opens and closes
@@ -13,8 +9,11 @@ lies outside the panel, so a load of the panel never changes an open record.
 ```gherkin
 Given the LLM Messages panel shows an LLM attempt
 When the client opens its record and closes it, twice
-And a new LLM message is recorded
+Then each time the edit dialog shows the full record of that attempt
+When the client opens the record again
+And a new LLM message is recorded while the record stays open
 Then the panel shows the new LLM message without a reload of the page
+And the open record does not change
 ```
 
 #### Scenario 2: The Game filter switches between Games and "All Games", and rows show their call kind

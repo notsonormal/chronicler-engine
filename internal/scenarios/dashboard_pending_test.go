@@ -28,6 +28,7 @@ func TestWhileAJobHasNotSavedItsTypedActionTheStoryLogEndsWithAPendingInputRow(t
 	t.Run("a typed Action", pendingRowUntilTheSave)
 	t.Run("no typed Action", noPendingRowWithoutAnAction)
 	t.Run("impersonate", noPendingRowForImpersonate)
+	t.Run("options", noPendingRowForOptions)
 	t.Run("a stop", pendingRowEndsWithAStop)
 }
 
@@ -88,6 +89,21 @@ func noPendingRowForImpersonate(t *testing.T) {
 		t.Errorf("a pending row for /impersonate: %s", log)
 	}
 	release()
+	a.Done()
+}
+
+func noPendingRowForOptions(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	a.AppendInput("look")
+	gate, started := make(chan struct{}), make(chan struct{})
+	a.Model.Queue("options", mock.Reply{Text: "{}", Gate: gate, Started: started})
+	a.Act("/options")
+	<-started
+	if log := a.Screen("story-log"); strings.Contains(log, "data-pending") {
+		t.Errorf("a pending row for /options: %s", log)
+	}
+	close(gate)
 	a.Done()
 }
 

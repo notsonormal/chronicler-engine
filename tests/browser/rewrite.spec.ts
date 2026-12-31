@@ -994,6 +994,13 @@ test("every Draft has a label and shows its full text", needsLayout, async ({ pa
   for (const text of await texts.all()) {
     expect(await text.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   }
+
+  for (let i = 0; i < 2; i += 1) {
+    const request = (await turns.nth(i).locator(".rewrite-request-row").boundingBox())!;
+    const draft = (await turns.nth(i).locator(".rewrite-draft").boundingBox())!;
+    expect(request.x + request.width, "the request stands at the right side").toBeGreaterThan(draft.x + draft.width);
+    expect(draft.x, "the Draft stands at the left side").toBeLessThan(request.x);
+  }
 });
 
 // [docs/specs/browser_rewrite.md] SCENARIO: 19
@@ -1215,7 +1222,7 @@ test("a slow answer for the old Message does not overwrite the panel after it op
   await expect(page.locator("#rewrite-panel .rewrite-turn")).toHaveCount(0);
 });
 
-// [docs/specs/browser_rewrite.md] SCENARIO: 23
+// [docs/specs/browser_rewrite.md] SCENARIO: 26
 test("an old load that started with the panel closed does not hide the panel's new load", async ({ page, launch }) => {
   const engine = await launch();
   await slowTheTimer(page);

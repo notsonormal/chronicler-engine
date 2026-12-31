@@ -2,8 +2,6 @@
 
 Endpoint: browser DOM.
 
-The **Context** tab sits beside the Game tab and loads the `context` screen part (`docs/specs/context.md`, `docs/specs/context_sent.md`). It provides a read-only segmented mode switch between **Next prompt** (forecast of the next narrator prompt) and **Last prompt sent** (the prompt that wrote the active Swipe of the last Narration Message) for the tab's active Game. In **Next prompt**, Character and Persona rows in `Characters & Persona` and Character rows in `Not in prompt` (`Absent keyed Characters`) include an `Edit` button that opens the per-Game card editor in `#edit-dialog`; **Last prompt sent** has no `Edit` buttons.
-
 ## Scenarios
 
 #### Scenario 1: Opening Context shows the ordered window bar, companion meters, forecast notice, and Edit buttons on Character and Persona rows only
@@ -15,7 +13,7 @@ Then the Context panel shows the forecast notice noting that sizes are estimates
 And the Context window bar displays Characters & Persona, Lore, Objectives, Story memory, Messages, World & State, and Instructions in order alongside Free and Reserved for reply
 And the Not in prompt button appears beside the bar with its count
 And the History space and Story memory companion meters show used, budget, and left estimated token counts alongside their descriptions
-And Character and Persona rows in Next prompt show Edit buttons opening #edit-dialog, while the Context panel holds no inline input, save, filter, search, or item turn-off/spoiler toggle controls (and Last prompt sent shows no Edit buttons)
+And Character and Persona rows in Next prompt show Edit buttons opening the edit dialog, while the Context panel holds no inline input, save, filter, search, or item turn-off/spoiler toggle controls (and Last prompt sent shows no Edit buttons)
 ```
 
 #### Scenario 2: Clicking window segments switches the slice list and expanding a row shows read-only structured fields
@@ -70,7 +68,7 @@ And at 1280px, 768px, and 375px viewport widths the Context panel fits without h
 ```gherkin
 Given a Game with a Narration reply linked to an LLM call carrying provider token counts
 When the player opens the Context tab and switches to Last prompt sent
-Then GET /screen requests context with context_mode=sent
+Then the Context tab loads the Last prompt sent from the server
 And the Context panel displays the call's provider, model, timestamp, and provider token counts alongside the seven category segments
 And switching between Next prompt and Last prompt sent resets the selected slice to Characters & Persona and closes open disclosures
 ```
@@ -114,5 +112,5 @@ Then Last prompt sent shows the seven slices with part names and byte and token 
 ```gherkin
 Given two saved Games and the Context tab open in Last prompt sent mode
 When the player switches to the second Game
-Then context_mode resets back to Next prompt
+Then the Context tab goes back to Next prompt
 ```

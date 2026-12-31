@@ -123,7 +123,16 @@ func TestSelectWorldMapRoomUpdatesLastMessageWithoutTriggersOrClearingState(t *t
 	if !strings.Contains(dockBody, "Check the window") || !strings.Contains(dockBody, "Stay put") {
 		t.Fatalf("options dock cleared: %s", dockBody)
 	}
-	a.Run("look")
+	const disabledButton = `aria-label="Change Room: Room room2" disabled>`
+	release := a.Held("look", mock.Reply{Text: "You look around."})
+	if held := a.Screen("story-log"); !strings.Contains(held, disabledButton) {
+		t.Errorf("Room button not disabled while the Game is busy: %s", held)
+	}
+	release()
+	a.Done()
+	if idle := a.Screen("story-log"); !strings.Contains(idle, `class="action-btn room-btn"`) || strings.Contains(idle, `" disabled><svg class="icon" aria-hidden="true"><use href="#i-map-pin"`) {
+		t.Errorf("Room button not enabled while the Game is idle: %s", idle)
+	}
 	reqs := a.RequestTexts("narration")
 	if len(reqs) == 0 || !strings.Contains(reqs[0], "Current Room: Room room2") {
 		t.Fatalf("narrator prompt missing Current Room: Room room2:\n%v", reqs)

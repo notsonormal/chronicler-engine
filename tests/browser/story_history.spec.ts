@@ -166,6 +166,7 @@ test("opening Story history renders scrubber, state headers with coloured tags, 
   await expect(panel.locator(".story-history-state-characters img")).toHaveCount(0);
   await expect(panel.locator(".lore-diff-strip")).toHaveCount(0);
   await expect(panel.locator(".story-history-msg")).toHaveCount(4);
+  await expect(panel.locator(".story-history-msg :is(button, input, textarea, [contenteditable])")).toHaveCount(0);
   await expect(panel.locator(".story-history-msg.is-input").first()).toContainText("Player Input");
   await expect(panel).not.toContainText("Persona Input");
   await expect(panel.locator(".story-history-msg.is-event")).toContainText("The Bell");

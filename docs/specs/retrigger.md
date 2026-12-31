@@ -1,6 +1,7 @@
 # Feature Spec: Retrigger (POST /retrigger)
 
-Endpoint: `POST /retrigger`, with the form field `message`: the id of the Message that the page rendered the control on
+Endpoints:
+- `POST /retrigger`, with the form field `message`: the id of the Message that the page rendered the control on
 
 ## Scenarios
 
@@ -18,6 +19,7 @@ Then the response is 200 with an empty body
 And the Game is no longer busy
 And the story log holds N+1 Messages (the original history is preserved; the new event narration is appended, not a replacement)
 And the new Message is an event Narration (it carries an event header)
+And no earlier Message changed or gained a Swipe
 And the generation status is Idle
 ```
 
@@ -112,9 +114,11 @@ Then the generation status is an error whose text is "The event narration failed
 And the story log gained no new event Narration entry (the failed continuation is not persisted)
 And the story log still ends in the non-event Narration the failure was reported on
 And the story-log fragment still offers the `.retrigger-btn` control on that Narration
+When the narrator answers again and the client sends POST /retrigger for that Narration
+And the Game is no longer busy
+Then the story log gained one event Narration
+And the generation status is Idle
 ```
-
----
 
 #### Scenario 10: After a Retrigger's event Narration, the Quantifier moves the player, then the Options Step runs if the toggle is on
 
@@ -136,17 +140,3 @@ And the Game is no longer busy
 Then the model received no Options call
 And the dock renders no options strip
 ```
-
-## Properties
-
-These properties hold across every `POST /retrigger` and are observable
-through HTTP. Drift indicates a regression even if all scenarios pass.
-
-- **I.3** Retrigger (`POST /retrigger`) adds exactly one new Message to
-  the story log (the event Narration). It does not add a Swipe.
-- **I.7** A request whose start state is missing is a data-integrity
-  violation: 500 and the failure line "The data for this request is
-  missing: …", not a user error (400).
-- **I.9** A failed event Narration leaves the event record of the last
-  Narration in place. Retrigger stays available as a recovery path after
-  the failure, with no new Action.

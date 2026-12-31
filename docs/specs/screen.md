@@ -4,13 +4,11 @@ Endpoints:
 - `GET /` (the dashboard shell)
 - `GET /screen?parts=<names>`, `GET /screen?parts=<names>&game=<id>`, `GET /screen?parts=<names>&games_page=<n>`, `GET /screen?parts=<names>&history_page=<n>`, `GET /screen?parts=<names>&llm_game=<id|all>`, `GET /screen?parts=<names>&worlds_selection=<selection>`, `GET /screen?parts=<names>&story_from=<messageID>`, `GET /screen?parts=<names>&context_mode=<next|sent>`, and `GET /screen?parts=rewrite-panel&rewrite_message=<id>`
 - every `POST` route
-- the `GET` routes that open a dialog: `GET /fragment/games/new`, `GET /fragment/games/:id/settings`, `GET /fragment/worlds/new`, `GET /worlds/:key/edit`, `GET /fragment/worlds/:key/triggers/new`, `GET /fragment/worlds/:key/triggers/:trigger_key/edit`, `GET /fragment/worlds/:world_key/characters/new`, `GET /fragment/worlds/:world_key/characters/:key/edit`, `GET /fragment/worlds/:world_key/characters/:key/delete`, `GET /fragment/worlds/:world_key/characters/:key/copy`, `GET /fragment/worlds/:world_key/personas/new`, `GET /fragment/worlds/:world_key/personas/:key/edit`, `GET /fragment/worlds/:world_key/personas/:key/copy`, `GET /fragment/personas/new`, `GET /fragment/personas/:key/edit`, `GET /fragment/personas/:key/copy`, `GET /fragment/connections/new`, `GET /fragment/connections/:id/edit`, `GET /fragment/prompt-presets/new`, `GET /fragment/prompt-presets/:id/edit`, `GET /fragment/prompt-presets/:id/view`, `GET /fragment/llm-messages/:id`, `GET /fragment/message/:id/room`, `GET /fragment/game/characters/:id/view`, `GET /fragment/game/persona` and `GET /fragment/game/characters/:id`
-- the Game-bound `POST` routes: `POST /action`, `POST /action/check`, `POST /autoplay`, `POST /swipe/new`, `POST /retrigger`, `POST /reset`, `POST /message/:id/swipe/:index`, `POST /message/:id/room`, `POST /history/:id`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, `POST /rewrite/use`, `POST /rewrite/remove`, `POST /game/characters/save`, `POST /game/characters/reset`, `POST /game/characters/card-change` and `POST /status/reset-busy`
-- the Game-bound `GET` routes: `GET /debug/is_busy`, `GET /debug/state`, `GET /fragment/message/:id/room`, `GET /fragment/game/characters/:id/view`, `GET /fragment/game/persona` and `GET /fragment/game/characters/:id`
+- `GET /fragment/games/new`, `GET /fragment/games/:id/settings`, `GET /fragment/worlds/new`, `GET /worlds/:key/edit`, `GET /fragment/worlds/:key/triggers/new`, `GET /fragment/worlds/:key/triggers/:trigger_key/edit`, `GET /fragment/worlds/:world_key/characters/new`, `GET /fragment/worlds/:world_key/characters/:key/edit`, `GET /fragment/worlds/:world_key/characters/:key/delete`, `GET /fragment/worlds/:world_key/characters/:key/copy`, `GET /fragment/worlds/:world_key/personas/new`, `GET /fragment/worlds/:world_key/personas/:key/edit`, `GET /fragment/worlds/:world_key/personas/:key/copy`, `GET /fragment/personas/new`, `GET /fragment/personas/:key/edit`, `GET /fragment/personas/:key/copy`, `GET /fragment/connections/new`, `GET /fragment/connections/:id/edit`, `GET /fragment/prompt-presets/new`, `GET /fragment/prompt-presets/:id/edit`, `GET /fragment/prompt-presets/:id/view`, `GET /fragment/llm-messages/:id`, `GET /fragment/message/:id/room`, `GET /fragment/game/characters/:id/view`, `GET /fragment/game/persona` and `GET /fragment/game/characters/:id` (each opens a dialog)
+- `POST /action`, `POST /action/check`, `POST /autoplay`, `POST /swipe/new`, `POST /retrigger`, `POST /reset`, `POST /message/:id/swipe/:index`, `POST /message/:id/room`, `POST /history/:id`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, `POST /rewrite/use`, `POST /rewrite/remove`, `POST /game/characters/save`, `POST /game/characters/reset`, `POST /game/characters/card-change` and `POST /status/reset-busy` (Game-bound)
+- `GET /debug/is_busy`, `GET /debug/state`, `GET /fragment/message/:id/room`, `GET /fragment/game/characters/:id/view`, `GET /fragment/game/persona` and `GET /fragment/game/characters/:id` (Game-bound)
 
-The screen is the header, the failure banner and the parts of the visible tab. The `rewrite-panel` part renders the Rewrite chat of the active Swipe of the Message that `rewrite_message` names (`docs/specs/rewrite.md`). The `context` part renders the read-only next-prompt forecast (`docs/specs/context.md`), or the last prompt sent (`docs/specs/context_sent.md`) when `context_mode=sent`. `GET /screen` renders the parts that the page names, in one answer. The part names are `header`, `failure-banner`, `story-log`, `visual-sidebar`, `rewrite-panel`, `options-dock`, `more-actions-control`, `send-control`, `autoplay-start-control`, `autoplay-controls`, `status-display`, `context`, `story-history`, `settings`, `prompt-presets`, `worlds`, `games` and `llm-messages`.
-
-A request that a control sends is a `POST` request, or a `GET` that opens a dialog. A `POST` answers its outcome: a status code and the headers below. An edit of a story also answers one line that says what else changed (`docs/specs/story_editor.md`). The client reads the data of a request from the screen, not from the answer.
+See also: `docs/reference/dashboard.md`.
 
 ## Scenarios
 
@@ -42,6 +40,10 @@ And the X-Revision of the answer equals the `server:revision` that GET /changes 
 When the client POST /games/:id/settings with an empty Display name
 Then the response is a 400
 And the X-Revision of the answer equals the `server:revision` that GET /changes answers right after
+
+When the client POST /settings/text-check and the storage rejects the write
+Then the response is a 500
+And the X-Revision of the answer equals the `server:revision` that GET /changes answers right after
 ```
 
 #### Scenario 3: A busy refusal answers 409 with the wait line and writes nothing
@@ -72,7 +74,7 @@ And each writes nothing and holds no status markup
 
 ```gherkin
 Given an initial Game and a second saved Game that is later deleted
-When the client sends each Game-bound POST route, GET /debug/is_busy, GET /debug/state and GET /fragment/message/:id/room with the header X-Chronicler-Game set to the id of the deleted Game
+When the client sends each Game-bound route of the router with the header X-Chronicler-Game set to the id of the deleted Game
 Then each response status is 409
 And the first line of each response body begins "The Game is gone, so "
 And the second line of each response body is "The request named a Game that does not exist."
@@ -102,6 +104,11 @@ And the initial Game's Message holds the new text
 When the client POST /history/:id with another new text and the header X-Chronicler-Game set to the id of the second Game
 Then the response status is 200
 And the second Game's Message holds the other new text
+
+Given no initial Game and two saved Games
+When the client POST /history/:id with a new text of the Game saved last and no X-Chronicler-Game header
+Then the response status is 200
+And that Game's Message holds the new text, also when the other Game has the higher id
 ```
 
 #### Scenario 7: A header that names no Game is refused on Game-bound routes, and a screen read naming a gone Game renders empty with Game not found
@@ -127,11 +134,33 @@ Then the response status is 409
 
 ```gherkin
 Given an engine with an active Game
+And the part names are:
+  | header |
+  | failure-banner |
+  | story-log |
+  | visual-sidebar |
+  | rewrite-panel |
+  | options-dock |
+  | more-actions-control |
+  | send-control |
+  | autoplay-start-control |
+  | autoplay-controls |
+  | status-display |
+  | context |
+  | story-history |
+  | settings |
+  | prompt-presets |
+  | worlds |
+  | games |
+  | llm-messages |
 When the client GET /screen?parts=status-display,header,story-log
 Then the response status is 200
 And the body holds one template with data-part="status-display", then one with data-part="header", then one with data-part="story-log"
 And the header X-Revision has the form `<server>:<revision>`
 And the header X-Game is the id of the active Game
+When the client GET /screen with all of the part names, in the order of the list, and rewrite_message set to the id of the last Message
+Then the response status is 200
+And the body holds one template for each part name, in the order of the list
 ```
 
 #### Scenario 9: A missing, unknown or repeated part name answers 400 and renders nothing
@@ -198,8 +227,6 @@ And the body holds no template
 
 #### Scenario 30: The parts of one screen load agree on the busy state while a Job ends
 
-One `GET /screen` renders all its parts from one reading of the active Game: its busy state, pending Input, status display and failure line.
-
 ```gherkin
 Given a Game with a busy Job that holds a pending typed Input
 When the client GET /screen?parts=story-log,status-display,send-control and the Job ends or fails after the story log has read the story
@@ -214,33 +241,6 @@ Given a Game with a busy Job that holds a pending typed Input
 When the client GET /screen?parts=story-log,status-display,send-control and the Job saves the typed Input before the story log renders
 Then the story log holds the Input once
 ```
-
----
-
-## Properties
-
-- **S.1** The screen reads the revision before it renders, so it holds at least that revision.
-
-These properties hold across every `POST` route and are observable through HTTP.
-Drift indicates a regression even if all scenarios pass.
-
-- **I.1** The answer carries `X-Revision: <server>:<revision>`. `<server>` and `<revision>` are the `server` and the `revision` of `GET /changes` (`docs/specs/changes.md`), read after the handler has ended. A success, a refusal and a failure all carry it. A request that wrote nothing carries the current stamp.
-- **I.2** A write that the busy state of a Game refuses answers `409`. Story-changing writes (`/swipe/new`, `/retrigger`, `/history/:id`, `/history/delete`, `/message/:id/swipe/:index`, `/message/:id/room`, `/rewrite`, `/rewrite/new-draft`, `/rewrite/show`, `/rewrite/use`, `/rewrite/remove`), `/game/characters/save`, `/game/characters/reset`, `/game/characters/card-change`, and `/autoplay` refuse while any Job or Autoplay run holds the Game. `POST /action` and `POST /action/check` refuse while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. `POST /games/:id/settings` refuses while an Autoplay run, a Draft Job, or a Job before Send frees holds the Game. All other `POST` routes do not check busy. Once the form parses, the busy refusal runs before the handler's own checks, with four exceptions. `POST /action/check` runs Text Check first when the command is not an engine command (`/guide`, `/impersonate`, or `/options`) and returns a `200` preview when Text Check finds an issue. `POST /swipe/new`, `POST /retrigger`, `POST /history/delete`, `POST /rewrite`, `POST /rewrite/new-draft`, `POST /rewrite/show`, `POST /rewrite/use` and `POST /rewrite/remove` check that the form names `message` (and `draft` on `/rewrite/show` and `/rewrite/use`, and `request` on `/rewrite/remove`) before checking busy. `POST /autoplay` validates the cycle count before checking busy (Scenario 10, `docs/specs/autoplay.md`). `POST /games/:id/settings` reads the other settings fields before the busy check, and refuses one that it cannot read with `400` when the Display name is not empty. It checks the Display name, that the Game exists and the presets after the busy check (Scenario 32 of `docs/specs/autoplay.md` and Scenario 49 of `docs/specs/games.md`). Line 1 of the body is "The Game is busy, so <the words of the route>." and line 2 is "Still thinking...". The refusal writes nothing and holds no status markup.
-- **I.7** A `POST` is refused with `403` before any other check when its `Origin` header is not `http://` or `https://` followed by its `Host` header. It is also refused when `Sec-Fetch-Site` is not `same-origin` or `none`. A request with neither header passes. The refusal reads and writes nothing.
-
-These properties hold across every Game-bound route (the endpoints above) and are observable through HTTP.
-
-- **I.3** A request without the `X-Chronicler-Game` header or `game` query acts on the stored initial Game, or the newest saved Game when unset (the choice of the first Game when a tab names none).
-- **I.4** A request naming a Game (via `X-Chronicler-Game` or `game` query) that does not exist (deleted, reset, or unknown) is refused with `409`. The first line of the body is "The Game is gone, so <the words of the route>." and the second line is "The request named a Game that does not exist.". The refusal writes nothing, and it comes before the handler runs. A request naming any existing Game acts on that Game, even when another Game is the stored initial Game.
-- **I.5** `GET /screen`, `GET /fragment/games/new`, `GET /debug/state`, `GET /debug/is_busy`, `GET /fragment/message/:id/room`, `GET /fragment/game/characters/:id/view`, `GET /fragment/game/persona`, and `GET /fragment/game/characters/:id` read the Game named by `X-Chronicler-Game` or `game` query. `GET /screen` answers `200` with an empty `X-Game` and `"Game not found"` in `header` when the named Game is gone.
-- **I.6** A request acts on the Game it named (or the initial Game resolved when it arrived). This holds even when another request creates, switches, or deletes another Game.
-- **I.8** When no Game is named and storage holds no Game, every Game-bound route answers `400` naming `No active game` before its handler runs. I.7 and I.4 refuse first when they apply.
-
-These properties hold across every route that acts on the last Message (`/history/delete`, `/swipe/new`, `/retrigger`, `/message/:id/swipe/:index`, `/message/:id/room`, `/rewrite`, `/rewrite/new-draft`, `/rewrite/show`, `/rewrite/use`, `/rewrite/remove`) and are observable through HTTP.
-
-- **I.9** A request whose Message is an older or deleted Message is refused with `409` before writing anything. The first line of the body is "The last Message changed, so <the words of the route>." and the second line is "The page showed a Message that is no longer the last one.".
-
-## Scenarios of the properties
 
 #### Scenario 14: A games_page that is not a whole number of at least 1 answers 400 and renders nothing
 
@@ -295,7 +295,7 @@ And no body starts with "Error: "
 
 ```gherkin
 Given an initial Game and a second saved Game that was deleted
-When the client sends each Game-bound POST route, GET /debug/is_busy, GET /debug/state and GET /fragment/message/:id/room with the header X-Chronicler-Game set to the id of the deleted Game
+When the client sends each Game-bound route of the router with the header X-Chronicler-Game set to the id of the deleted Game
 Then each response status is 409
 And the first line of each body is "The Game is gone, so <the words of the route>."
 And the second line of each body is "The request named a Game that does not exist."
@@ -407,7 +407,7 @@ And the first line of the body is the sentence of its route
 And the second line holds the text of the rejection, which names the 2000 letters whole
 ```
 
-#### Scenario 25: A form test from another site is refused and calls no provider
+#### Scenario 25: A POST from another site is refused before any other check
 
 ```gherkin
 Given a saved mock connection
@@ -417,9 +417,17 @@ And the response carries X-Revision
 When the client tests the Add/Edit form with a Sec-Fetch-Site of "cross-site" or "same-site"
 Then the response is 403
 And no provider runs a test
-When the client tests the Add/Edit form with an Origin that names its Host, with a Sec-Fetch-Site of "none", or with neither header
+When the client tests the Add/Edit form with an Origin of http or https that names its Host, with a Sec-Fetch-Site of "none", or with neither header
 Then the response is 200
-And a provider runs each of the three tests
+And a provider runs each of the four tests
+When the client sends each POST route of the router with an Origin of another site and X-Chronicler-Game set to an id that no Game has
+Then each response is 403
+And the `server:revision` of GET /changes is the same before and after each request
+And the story log holds the Messages it held before
+
+Given an engine whose storage holds no Game
+When the client sends each POST route of the router with an Origin of another site
+Then each response is 403
 ```
 
 #### Scenario 26: A request that names an older or deleted Message is refused on each last-Message route
@@ -437,7 +445,7 @@ And no story Message, Swipe or Rewrite request changes
 
 ```gherkin
 Given an engine whose storage holds no active Game
-When the client sends each Game-bound POST route, GET /debug/is_busy, GET /debug/state and GET /fragment/message/:id/room
+When the client sends each Game-bound route of the router
 Then each response status is 400
 And each body holds "No active game"
 ```
@@ -473,7 +481,7 @@ And Tab 2 receives X-Game {G2}, G2's Display name in header, and G1 in Saved Gam
 When Tab 1 sends POST /action and Tab 2 sends POST /action concurrently, each carrying its own X-Chronicler-Game
 Then each Game saves only its own Narration
 And GET /debug/state?game={G1} and GET /debug/state?game={G2} each return their own Game's state
-And GET /fragment/message/{id}/room with X-Chronicler-Game {G2} opens the Room dialog for G2
+And GET /fragment/message/{id}/room of a G1 Narration with X-Chronicler-Game {G1} opens the Room dialog, while G2 is the initial Game
 ```
 
 #### Scenario 32: A matching story_token skips rendering story-log and returns data-unchanged
@@ -492,7 +500,7 @@ And status-display still renders and the answer carries X-Revision and X-Game
 
 ```gherkin
 Given an engine with an active Game and its current story_token
-When a story-changing write commits (SaveText, AddSwipe, AddEvent, SaveSwipeState, EditMessage, SwitchSwipe, DeleteLast, UseDraft, UpdateGameSettings, UpdateWorld, SavePersona), or the busy state, pending Input row, active Game, or server id changes, or the client passes an unknown or omitted story_token
+When a write that changes the story is saved (a new Message, a new Swipe, an event Narration, a new Swipe state, an edit of a Message, a Swipe switch, a delete of the last Message, a use of a Draft, or a Save of the Game settings, of the World or of the Persona), or the busy state, pending Input row, active Game, or server id changes, or the client passes an unknown or omitted story_token
 Then GET /screen?parts=story-log&story_token=<token> returns status 200 with full story-log markup and an updated data-token
 ```
 
@@ -522,4 +530,87 @@ When the client GET /screen?parts=context&context_mode=<value> for invalid value
 Then each response status is "400 BAD_REQUEST"
 And each body is an error fragment that names context_mode
 And no body holds a template
+```
+
+#### Scenario 37: A change that lands while the screen renders is newer than the stamp of the answer
+
+```gherkin
+Given an engine with an active Game
+And a GET /screen?parts=story-log that is reading the story
+When the revision of the engine moves
+And the read goes on
+Then the X-Revision of the answer is the stamp from before the read
+```
+
+#### Scenario 38: A Job that has freed Send still refuses each other story write, and takes an Action
+
+```gherkin
+Given a Game with "Generate options after each narration" set
+And a Job that has saved its Narration and is held at its options call
+When the client sends POST /swipe/new, /retrigger, /history/:id, /history/delete, /message/:id/swipe/:index, /message/:id/room, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use, /rewrite/remove, /game/characters/save, /game/characters/reset, /game/characters/card-change and /autoplay
+Then each response status is 409
+And the second line of each body is "Still thinking..."
+When the client POST /action
+Then the response status is 200
+```
+
+#### Scenario 39: A Draft Job holds Send, so it refuses an Action and a Save of the Game settings
+
+```gherkin
+Given a Game whose Draft Job is held at its Draft call
+When the client POST /action, /action/check and /games/:id/settings
+Then each response status is 409
+And the first line of each body is "The Game is busy, so <the words of the route>."
+And the second line of each body is "Still thinking..."
+And GET /fragment/games/:id/settings renders Save disabled, with the reason that a generation holds the Game
+```
+
+#### Scenario 40: A POST route that neither writes the story nor starts a Job is not refused as busy
+
+```gherkin
+Given a Game whose Job is held at its narrator call
+When the client sends each POST route of the router other than /action, /action/check, /autoplay, /swipe/new, /retrigger, /history/:id, /history/delete, /message/:id/swipe/:index, /message/:id/room, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use, /rewrite/remove, /game/characters/save, /game/characters/reset, /game/characters/card-change, /games/:id/settings, /status/reset-busy and /reset
+Then no response body holds "Still thinking..."
+When the client POST /status/reset-busy
+Then the response status is 200
+
+Given another Job held at its narrator call
+When the client POST /reset
+Then the response status is 200
+```
+
+#### Scenario 41: A check of the request that runs before the busy refusal answers on a busy Game
+
+```gherkin
+Given a Game whose Job is held at its narrator call
+And text check mode is Spell
+When the client POST /swipe/new, /retrigger, /history/delete, /rewrite, /rewrite/new-draft, /rewrite/show, /rewrite/use and /rewrite/remove with no field message
+Then each response is a 400
+And each body is one line ending in ": The request names no Message."
+When the client POST /rewrite/show and /rewrite/use with a message and no field draft, and /rewrite/remove with a message and no field request
+Then each response is a 400
+When the client POST /history/delete with a body and no Content-Type header
+Then the response is a 415
+When the client POST /games/:id/settings with a Display name and a narrator_mode that is no Narrator Mode
+Then the response is a 400
+When the client POST /games/:id/settings with an empty Display name
+Then the response is a 409
+When the client POST /action/check with command="look at the casle"
+Then the response is 200 and holds a text-check preview
+And the status display still answers "Generating narration…"
+```
+
+#### Scenario 42: Each GET route that reads a Game reads the Game that the request names
+
+```gherkin
+Given a Game G1 of the World "The Tower" with the Persona Amy, whose Job is held at its narrator call
+And a Game G2 of the World "The Cellar" with the Persona Zed, which is the initial Game and has no Job
+When the client sends GET /debug/is_busy, GET /fragment/games/new and GET /fragment/game/persona with X-Chronicler-Game set to G1
+Then /debug/is_busy answers "true"
+And the New Game form lists the World "The Tower" first
+And the Persona dialog shows Amy
+When the client sends the same three requests with no header
+Then /debug/is_busy answers "false"
+And the New Game form lists the World "The Cellar" first
+And the Persona dialog shows Zed
 ```
