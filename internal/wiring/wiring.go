@@ -143,6 +143,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	}
 	settingsService := appsettings.New(store, env).
 		WithForceStopStoringPrompts(forceStopStoringPrompts).
+		WithBrowserStorageMode(deps.BrowserStorageMode).
 		WithDemo(demoKey)
 	connTestService := appsettings.NewTestService(settingsService, deps.Models, env).
 		WithDemo(demoKey)
@@ -156,7 +157,8 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 	triggerCatalogue := catalogue.NewTriggers(worldCatalogue)
 	objectiveCatalogue := catalogue.NewObjectives(worldCatalogue)
 	imageCatalogue := catalogue.NewImages(store)
-	actionCheckService := apptextcheck.New(store, deps.TextChecker, log)
+	actionCheckService := apptextcheck.New(store, deps.TextChecker, log).
+		WithBrowserStorageMode(deps.BrowserStorageMode)
 	reader := views.NewReader(store, worldCatalogue, engine).
 		WithNextPrompt(steps).
 		WithEnv(env).

@@ -597,7 +597,7 @@ func testRewriteAndUseDraft(t *testing.T, design memstore.Design) {
 			}
 			_, e := tx.UseDraft(msg2, draft2)
 			return e
-		}), ports.ErrDraftUsed)
+		}), errtext.ErrDraftUsed)
 		memstore.WantErr(t, "UseDraft non-last msg", env.Store.Update(ctx, gid, func(tx ports.GameTx) error {
 			_, e := tx.UseDraft(msg1, draft1)
 			return e

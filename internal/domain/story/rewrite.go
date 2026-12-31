@@ -1,9 +1,76 @@
 package story
 
 import (
+	"fmt"
+
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 )
+
+type DraftUsePlan struct {
+	Swipe       NewSwipe
+	Entries     []MemoryEntry
+	CardChanges []CardChange
+	HistoryCuts []HistoryCutRecord
+	ClearDock   bool
+}
+
+func PrepareDraftUse(
+	kind MessageKind,
+	msgID ident.MessageID,
+	priorSwipeIdx int,
+	base Swipe,
+	draft Draft,
+	entries []MemoryEntry,
+	changes []CardChange,
+	cuts []HistoryCutRecord,
+) (DraftUsePlan, error) {
+	if draft.Used {
+		return DraftUsePlan{}, fmt.Errorf("%w: draft %d", errtext.ErrDraftUsed, draft.ID)
+	}
+	var llmID *int64
+	if draft.LLMMessageID != nil {
+		v := *draft.LLMMessageID
+		llmID = &v
+	}
+	var priorEntries []MemoryEntry
+	for _, e := range entries {
+		if e.OwningMessageID == msgID && e.OwningSwipeIndex == priorSwipeIdx {
+			priorEntries = append(priorEntries, e)
+		}
+	}
+	var priorChanges []CardChange
+	for _, c := range changes {
+		if c.OwningMessageID != nil && *c.OwningMessageID == msgID &&
+			c.OwningSwipeIndex != nil && *c.OwningSwipeIndex == priorSwipeIdx {
+			priorChanges = append(priorChanges, c)
+		}
+	}
+	var priorCuts []HistoryCutRecord
+	for _, h := range cuts {
+		if h.OwningMessageID == msgID && h.OwningSwipeIndex == priorSwipeIdx {
+			priorCuts = append(priorCuts, h)
+		}
+	}
+	keptEntries, keptChanges := KeptByDraft(priorEntries, priorChanges, msgID)
+	keptCuts := KeptHistoryCutsByDraft(priorCuts, msgID)
+	return DraftUsePlan{
+		Swipe: NewSwipe{
+			Text:                 draft.Text,
+			StartPremise:         base.StartPremise,
+			LLMMessageID:         llmID,
+			EventRecord:          CloneEventRecord(base.EventRecord),
+			GuideDirection:       base.GuideDirection,
+			ImpersonateDirection: base.ImpersonateDirection,
+			State:                CloneSwipeState(base.State),
+		},
+		Entries:     keptEntries,
+		CardChanges: keptChanges,
+		HistoryCuts: keptCuts,
+		ClearDock:   IsNarrationKind(kind),
+	}, nil
+}
 
 // Returned in input order; the Draft prompt shows them and UseDraft copies lastID-owned records onto the new Swipe.
 func KeptByDraft(entries []MemoryEntry, changes []CardChange, lastID ident.MessageID) ([]MemoryEntry, []CardChange) {

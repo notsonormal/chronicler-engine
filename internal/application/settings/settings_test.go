@@ -549,3 +549,26 @@ func TestConnectionTestRedactsLockedDemoAPIKeyOnNonLimitErrors(t *testing.T) {
 		t.Fatalf("SafeError = %q, want %q", safe, "LLM API returned HTTP 500")
 	}
 }
+
+func TestBrowserStorageModeRefusesEnablingTextCheck(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	store := openTestStore(t, defaultTestSettings())
+	svc := appsettings.New(store, nil).WithBrowserStorageMode(true)
+
+	for _, mode := range []string{"spell", "grammar", "spell_grammar"} {
+		if err := svc.SetTextCheckMode(ctx, mode); !errors.Is(err, errtext.ErrInvalidInput) {
+			t.Fatalf("SetTextCheckMode(%q) = %v, want ErrInvalidInput", mode, err)
+		}
+	}
+	if err := svc.SetTextCheckMode(ctx, "disabled"); err != nil {
+		t.Fatalf("SetTextCheckMode(disabled) = %v, want nil", err)
+	}
+	cfg, err := store.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TextCheck.Mode != settings.TextCheckDisabled {
+		t.Fatalf("TextCheck.Mode = %q, want disabled", cfg.TextCheck.Mode)
+	}
+}

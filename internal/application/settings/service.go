@@ -104,6 +104,7 @@ type Service struct {
 	env                     calls.Env
 	demo                    calls.DemoKey
 	forceStopStoringPrompts bool
+	browserStorageMode      bool
 	mu                      sync.Mutex
 	newID                   func() ident.ConnectionID
 }
@@ -121,6 +122,11 @@ func New(store ports.Store, env calls.Env) *Service {
 
 func (s *Service) WithForceStopStoringPrompts(forced bool) *Service {
 	s.forceStopStoringPrompts = forced
+	return s
+}
+
+func (s *Service) WithBrowserStorageMode(enabled bool) *Service {
+	s.browserStorageMode = enabled
 	return s
 }
 
@@ -277,6 +283,9 @@ func (s *Service) SetTextCheckMode(ctx context.Context, raw string) error {
 	mode, err := settings.ParseTextCheckMode(raw)
 	if err != nil {
 		return fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error())
+	}
+	if s.browserStorageMode && mode.Enabled() {
+		return fmt.Errorf("%w: Text check is unavailable in browser storage mode", errtext.ErrInvalidInput)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

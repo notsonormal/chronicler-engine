@@ -11,6 +11,7 @@ import (
 	apptextcheck "github.com/notsonormal/chronicler-engine/internal/application/textcheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/action"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
@@ -102,6 +103,14 @@ func (s *server) actionCheck(w http.ResponseWriter, r *http.Request, game ident.
 	}
 	dec, err := s.ActionCheck.BeforeSend(r.Context(), game, command)
 	if err != nil {
+		if errors.Is(err, errtext.ErrInvalidInput) {
+			if rl := httpkit.RequestLogFor(w); rl != nil {
+				rl.Reason = "text-check-unavailable"
+			}
+			s.Ledger.WriteRejected(http.StatusBadRequest)
+			httpkit.Fragment(w, http.StatusBadRequest, actionWords.Sentence(), ensurePeriod(stripSentinel(err)))
+			return
+		}
 		if rl := httpkit.RequestLogFor(w); rl != nil {
 			rl.Err = err.Error()
 		}
