@@ -3,6 +3,7 @@ package objectivecheck
 import (
 	"strings"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
@@ -10,9 +11,10 @@ import (
 // Question is the <ObjectiveCheck> block that ends the prompt. It names each Objective by key
 // with its done_when, rendered with vars, and never with its direction.
 func Question(asked []world.Objective, vars preset.Vars) string {
+	escaped := prompt.EscapeVars(vars)
 	lines := make([]string, len(asked))
 	for i, o := range asked {
-		lines[i] = "- key: \"" + string(o.Key) + "\"\n  done_when: " + vars.Render(strings.TrimSpace(o.DoneWhen))
+		lines[i] = "- key: \"" + prompt.EscapeXML(string(o.Key)) + "\"\n  done_when: " + escaped.Render(prompt.EscapeXML(strings.TrimSpace(o.DoneWhen)))
 	}
 	return "<ObjectiveCheck>\n" +
 		"For each Objective below, decide whether the story prose above (especially recent Messages and <LatestMessage>) shows that its `done_when` outcome has already happened.\n" +

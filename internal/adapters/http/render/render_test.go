@@ -20,6 +20,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")
@@ -723,7 +724,7 @@ func TestDeathFlagOpeningMarkdownGolden(t *testing.T) {
 			w.Characters = append(w.Characters, c)
 		}
 	}
-	opening, _ := story.NewOpening(w, "Leon")
+	opening, _ := story.NewOpening(w, world.Persona{CardSheet: world.CardSheet{Name: "Leon"}}, w.Perspective, w.Tense)
 	got := markdown.ToHTML(opening[0].Text, markdown.AllImages)
 	if images := strings.Count(got, "<img "); images != 12 {
 		t.Errorf("the opening shows %d images, want 12", images)

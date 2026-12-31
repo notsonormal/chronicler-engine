@@ -76,6 +76,8 @@ type narratorSpec struct {
 	savedCount   int
 	action       string
 	guide        string
+	eventDir     string
+	eventTrigger ident.TriggerKey
 	impersonate  bool
 	meta         jobspec.WriteMeta
 	rewriteOf    story.DraftOf
@@ -127,16 +129,6 @@ func previousInput(rows []story.Row) string {
 	return ""
 }
 
-func continuationUserMessage(history []story.Row, direction string) string {
-	previous := ""
-	if len(history) > 0 {
-		previous = history[len(history)-1].Text
-	}
-	return "Previous narration:\n" + previous + "\n\nTrigger direction: " + direction + "\n\n" +
-		"Continue the scene naturally, incorporating the trigger event into the narrative. " +
-		"Do NOT repeat or contradict what was already described. Build naturally on the existing scene."
-}
-
 func cutFloorOf(keptFrom int, hist []prompt.HistoryMessage, savedCount int, hasPendingInput bool) jobspec.CutFloor {
 	if keptFrom == 0 {
 		return jobspec.CutFloor{NoCut: true}
@@ -180,22 +172,30 @@ func planNarrator(call jobspec.Call, msgs []story.Message) (narratorSpec, error)
 			spec.state = start
 			spec.history = historyOf(prior)
 			spec.savedCount = len(prior)
-			spec.action = continuationUserMessage(prior, lastActive.EventRecord.Direction)
+			spec.eventDir = lastActive.EventRecord.Direction
+			spec.eventTrigger = lastActive.EventRecord.TriggerKey
 			return spec, nil
+		}
+		var evRecord *story.EventRecord
+		if lastActive.State.EventRecord != nil {
+			evRecord = lastActive.State.EventRecord
+		} else if lastActive.EventRecord != nil {
+			evRecord = lastActive.EventRecord
 		}
 		dir := ""
 		switch {
 		case call.Fired != nil:
 			dir = call.Fired.Text
-		case lastActive.State.EventRecord != nil:
-			dir = lastActive.State.EventRecord.Direction
-		case lastActive.EventRecord != nil:
-			dir = lastActive.EventRecord.Direction
+		case evRecord != nil:
+			dir = evRecord.Direction
 		default:
 			return narratorSpec{}, errors.New("the Message has no stored event record")
 		}
 		spec.history = historyOf(rows)
-		spec.action = continuationUserMessage(rows, dir)
+		spec.eventDir = dir
+		if evRecord != nil {
+			spec.eventTrigger = evRecord.TriggerKey
+		}
 		return spec, nil
 	case jobspec.CallRetry:
 		start, ok := story.StartStateOf(msgs)
@@ -228,7 +228,8 @@ func planNarrator(call jobspec.Call, msgs []story.Message) (narratorSpec, error)
 			}
 			spec.recRole = failure.Trigger
 			spec.callKind = story.CallEvent
-			spec.action = continuationUserMessage(prior, lastActive.EventRecord.Direction)
+			spec.eventDir = lastActive.EventRecord.Direction
+			spec.eventTrigger = lastActive.EventRecord.TriggerKey
 			return spec, nil
 		case story.MessageTypedInput:
 			return narratorSpec{}, errors.New("only a Message that the model wrote has a Retry")
@@ -349,11 +350,20 @@ type quantifierAsk struct {
 	input       quantifier.Input
 	state       story.SwipeState
 	world       world.World
-	personaName string
+	persona     world.Persona
+	perspective world.Perspective
+	tense       world.Tense
 	known       []ident.CharacterID
 }
 
-func quantifierResult(applied rules.QuantifierResult, w world.World, personaName string, log jobspec.CallLog) jobspec.QuantifierResult {
+func quantifierResult(
+	applied rules.QuantifierResult,
+	w world.World,
+	persona world.Persona,
+	perspective world.Perspective,
+	tense world.Tense,
+	log jobspec.CallLog,
+) jobspec.QuantifierResult {
 	present := make([]string, len(applied.Present))
 	for i, id := range applied.Present {
 		present[i] = string(id)
@@ -361,14 +371,14 @@ func quantifierResult(applied rules.QuantifierResult, w world.World, personaName
 	return jobspec.QuantifierResult{
 		Room:    ident.RoomID(applied.Destination),
 		Present: present,
-		State:   stashedReading{result: applied, world: w, personaName: personaName},
+		State:   stashedReading{result: applied, world: w, persona: persona, perspective: perspective, tense: tense},
 		Log:     log,
 	}
 }
 
 func (m *modelAdapter) askQuantifier(ctx context.Context, call jobspec.Call, ask quantifierAsk) (jobspec.QuantifierResult, error) {
 	fallback := func(log jobspec.CallLog) jobspec.QuantifierResult {
-		return quantifierResult(rules.Keeping(ask.state), ask.world, ask.personaName, log)
+		return quantifierResult(rules.Keeping(ask.state), ask.world, ask.persona, ask.perspective, ask.tense, log)
 	}
 	promptMsgs := ask.input.Messages()
 	maxTokens, err := prompt.ClampedMaxTokens(ask.conn, promptMsgs[0].Text, promptMsgs[1].Text)
@@ -387,7 +397,7 @@ func (m *modelAdapter) askQuantifier(ctx context.Context, call jobspec.Call, ask
 	if err != nil {
 		return fallback(sink.log()), toCallError(err)
 	}
-	return quantifierResult(parsed.Apply(rules.Keeping(ask.state), ask.known), ask.world, ask.personaName, sink.log()), nil
+	return quantifierResult(parsed.Apply(rules.Keeping(ask.state), ask.known), ask.world, ask.persona, ask.perspective, ask.tense, sink.log()), nil
 }
 
 func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobspec.QuantifierResult, error) {
@@ -448,8 +458,9 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	if err != nil {
 		return skipQuantifier(jobspec.RecordStory, err)
 	}
+	overlaid := overlayCards(w.Characters, persona, cardChanges, playerChanges, nil)
 	if !agentOn(cfg, "quantifier") {
-		return quantifierResult(rules.Keeping(state), w, persona.Name, jobspec.CallLog{Skip: true}), nil
+		return quantifierResult(rules.Keeping(state), w, overlaid.Persona, world.Perspective(call.Settings.Perspective), world.Tense(call.Settings.Tense), jobspec.CallLog{Skip: true}), nil
 	}
 	room, _ := state.Room(w.Map)
 	recent := rows[:idx]
@@ -464,7 +475,6 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	if idx == 0 || (len(recent) > 0 && recent[0].ID == rows[0].ID) {
 		startPremise = openingStartPremise(msgs)
 	}
-	overlaid := overlayCards(w.Characters, persona, cardChanges, playerChanges, nil)
 	overlaidWorld := w
 	overlaidWorld.Characters = overlaid.Characters
 	in := quantifier.Input{
@@ -478,7 +488,7 @@ func (m *modelAdapter) Quantifier(ctx context.Context, call jobspec.Call) (jobsp
 	}
 	ask := quantifierAsk{
 		preset: qPreset, conn: conn, input: in, state: state, world: w,
-		personaName: persona.Name, known: known,
+		persona: overlaid.Persona, perspective: world.Perspective(call.Settings.Perspective), tense: world.Tense(call.Settings.Tense), known: known,
 	}
 	return m.askQuantifier(ctx, call, ask)
 }
@@ -608,7 +618,7 @@ func (m *modelAdapter) Trigger(ctx context.Context, call jobspec.Call) (jobspec.
 	if !found {
 		return skip, nil
 	}
-	outcome, err := rules.Apply(rulesKindOf(msgKind), current, stashed.result, call.Reading.Done, "", stashed.world, stashed.personaName, mid, resolveCutFloor(call.CutFloor, mid))
+	outcome, err := rules.Apply(rulesKindOf(msgKind), current, stashed.result, call.Reading.Done, "", stashed.world, stashed.persona, world.Perspective(call.Settings.Perspective), world.Tense(call.Settings.Tense), mid, resolveCutFloor(call.CutFloor, mid))
 	if err != nil || outcome.Fired == nil {
 		return skip, nil //nolint:nilerr // SaveQuantifierResult reports contradictions without moving RoleTrigger health
 	}

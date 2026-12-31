@@ -387,3 +387,65 @@ func TestHistoryCutReanchorsTriggeredAndObjectiveEntriesAndClearsCutFloors(t *te
 		}
 	})
 }
+
+func TestEventNarrationIncludesKeyedTriggerCharacterAfterHistoryAndUsesGameVars(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	rig := newTriggerRig(t, []world.Trigger{{
+		Key:         "meet_sera",
+		CharacterID: "sera",
+		Requirement: &world.TriggerRequirement{Operator: world.OperatorEq, Threshold: 0},
+		Narration: &world.TriggerNarration{
+			Name:      "Sera Arrives",
+			Direction: "{{user}} ({{persona_description}}) in {{narrative_perspective}}/{{narrative_tense}} meets Sera.",
+		},
+	}}, func(data *ports.Shipped) {
+		data.Characters = append(data.Characters, world.Character{
+			ID:        "sera",
+			WorldKey:  "alpha",
+			CardSheet: world.CardSheet{Name: "Sera", Description: "Courier with a sealed satchel."},
+		})
+		data.Worlds[0].Lorebook.CharacterModes = append(data.Worlds[0].Lorebook.CharacterModes, world.CharacterLoadRule{
+			CharacterID: "sera", Mode: world.LoadKeyed, Keys: []string{"Sera"},
+		})
+		for i := range data.Personas {
+			if data.Personas[i].Key == "hero-alpha" {
+				data.Personas[i].Description = "a keen envoy"
+			}
+		}
+		data.Worlds[0].Perspective = world.PerspectiveSecond
+		data.Worlds[0].Tense = world.TensePresent
+	})
+
+	rig.model.Queue("narration",
+		mock.Reply{Text: "Alec checks the latch."},
+		mock.Reply{Text: "Sera steps into the yard."},
+	).Queue("quantifier",
+		mock.Reply{Text: `{"characters_present":["alec"],"movement":{"destination":null}}`},
+		mock.Reply{Text: `{"characters_present":["alec","sera"],"movement":{"destination":null}}`},
+	)
+	if rep := rig.engine.Send(ctx, rig.ref(), jobspec.Action{Kind: jobspec.Typed, Text: "Look toward the gate."}); rep.Refusal != nil {
+		t.Fatalf("Action refused: %+v", rep.Refusal)
+	}
+	rig.done()
+
+	reqs := rig.model.Requests()
+	if len(reqs) != 4 {
+		t.Fatalf("requests = %d, want 4", len(reqs))
+	}
+	mainNarr, eventNarr := reqs[0], reqs[2]
+	if mainNarr.Messages[0].Text != eventNarr.Messages[0].Text || mainNarr.Messages[1].Text != eventNarr.Messages[1].Text {
+		t.Fatalf("event Narration altered messages before <ConversationHistory>")
+	}
+	last := eventNarr.Messages[len(eventNarr.Messages)-1].Text
+	if strings.Contains(last, "<PlayerInput>") || strings.Contains(last, "Previous narration:") {
+		t.Fatalf("event Narration leaked <PlayerInput> or Previous narration:\n%s", last)
+	}
+	if !strings.Contains(last, "<LoadedLore>") || !strings.Contains(last, "Courier with a sealed satchel.") {
+		t.Fatalf("event Narration omitted keyed Trigger Character card:\n%s", last)
+	}
+	wantDir := "Trigger direction: Leon (a keen envoy) in second/present meets Sera."
+	if !strings.Contains(last, "<Event>\n"+wantDir) {
+		t.Fatalf("event Narration missing rendered Trigger direction %q:\n%s", wantDir, last)
+	}
+}

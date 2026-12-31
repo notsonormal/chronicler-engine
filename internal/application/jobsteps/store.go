@@ -22,7 +22,9 @@ import (
 type stashedReading struct {
 	result      rules.QuantifierResult
 	world       world.World
-	personaName string
+	persona     world.Persona
+	perspective world.Perspective
+	tense       world.Tense
 }
 
 func resolveCutFloor(c jobspec.CutFloor, current ident.MessageID) ident.MessageID {
@@ -829,7 +831,7 @@ func (t *txAdapter) SaveQuantifierResult(_ context.Context, _ jobspec.GameID, me
 	if !found {
 		return &jobspec.ReadError{Record: jobspec.RecordSavedState, Err: errtext.ErrNotFound}
 	}
-	outcome, err := rules.Apply(rulesKindOf(msgKind), current, stashed.result, res.Done, eventTrigger, stashed.world, stashed.personaName, mid, resolveCutFloor(cf, mid))
+	outcome, err := rules.Apply(rulesKindOf(msgKind), current, stashed.result, res.Done, eventTrigger, stashed.world, stashed.persona, stashed.perspective, stashed.tense, mid, resolveCutFloor(cf, mid))
 	if err != nil {
 		return fmt.Errorf("%s: %w", err.Error(), jobspec.ErrContradiction)
 	}

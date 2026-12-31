@@ -185,7 +185,7 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)`,
 		return 0, err
 	}
 	gid := ident.GameID(n)
-	swipes, active := story.NewOpening(w, per.Name)
+	swipes, active := story.NewOpening(w, per, g.Settings.Perspective, g.Settings.Tense)
 	res, err = q.ExecContext(ctx, "INSERT INTO messages(game_id,kind,timestamp,active_swipe_index) VALUES(?,?,?,?)",
 		gid, story.MessageOpeningNarration, formatTime(now), active)
 	if err != nil {

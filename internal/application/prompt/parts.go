@@ -39,6 +39,7 @@ const (
 	PartNudge              PartKind = "nudge"
 	PartPlayerInput        PartKind = "player_input"
 	PartGuide              PartKind = "guide"
+	PartEvent              PartKind = "event"
 	PartRewrite            PartKind = "rewrite"
 	PartOptionsDirection   PartKind = "options_direction"
 	PartOptionsClosing     PartKind = "options_closing"
@@ -225,6 +226,9 @@ func StripPartFraming(kind PartKind, text string) string {
 		s = strings.TrimSuffix(s, nudgeClose)
 		s = strings.TrimSpace(s)
 		s = strings.TrimPrefix(s, strings.TrimSpace(nudgeLeadIn))
+	case PartEvent:
+		s = strings.TrimPrefix(s, eventOpen)
+		s = strings.TrimSuffix(s, eventClose)
 	}
 	return strings.TrimSpace(s)
 }
