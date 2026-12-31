@@ -11,6 +11,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -111,7 +112,7 @@ func TestLoadShippedLoadsAllSections(t *testing.T) {
 	for _, s := range pkGirl.Scenarios {
 		starts = append(starts, s.Objectives...)
 	}
-	want := []ident.ObjectiveKey{"an_evening_at_the_mall", "ethan_and_rosa", "the_plaza", "where_is_the_base"}
+	want := []ident.ObjectiveKey{"an_evening_at_the_mall", "a_name_at_breakfast", "where_is_the_base"}
 	if !slices.Equal(starts, want) {
 		t.Errorf("Objectives of the Scenarios = %v, want %v", starts, want)
 	}
@@ -122,6 +123,72 @@ func TestLoadShippedLoadsAllSections(t *testing.T) {
 	}
 	if strings.Contains(pkGirl.Objectives[0].Direction, "golden-haired girl") {
 		t.Errorf("Chapter 1 Objective still contains moved name-boundary sentence: %q", pkGirl.Objectives[0].Direction)
+	}
+}
+
+func loadPKGirl(t *testing.T) world.World {
+	t.Helper()
+	shipped, err := datafiles.LoadShipped(os.DirFS("../../../data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(shipped.Worlds, func(w world.World) bool { return w.Key == "the_pk_girl" })
+	if i < 0 {
+		t.Fatal("the_pk_girl not loaded")
+	}
+	return shipped.Worlds[i]
+}
+
+// A saved Game keeps only the states of the Objectives that its World had.
+func TestASavedGameOnTheSecondDaySkipsTheTalkObjectivesThatItWentPast(t *testing.T) {
+	t.Parallel()
+	objectives := loadPKGirl(t).Objectives
+	// An earlier shipped World had both current at breakfast.
+	at := ident.MessageID(0)
+	progress := story.ObjectiveProgress{
+		"monikas_house":   {Status: story.ObjectiveDone},
+		"ethan_and_rosa":  {Status: story.ObjectiveCurrent, StartedAt: &at},
+		"the_plaza":       {Status: story.ObjectiveCurrent, StartedAt: &at},
+		"home_for_dinner": {Status: story.ObjectiveWaiting},
+	}
+	progress.Join(objectives)
+	for key, want := range map[ident.ObjectiveKey]story.ObjectiveStatus{
+		"a_name_at_breakfast": story.ObjectiveSkipped,
+		"word_of_a_silo":      story.ObjectiveSkipped,
+		"ethan_and_rosa":      story.ObjectiveCurrent,
+		"the_plaza":           story.ObjectiveCurrent,
+		"home_for_dinner":     story.ObjectiveWaiting,
+	} {
+		if got := progress[key].Status; got != want {
+			t.Errorf("%s = %q, want %q", key, got, want)
+		}
+	}
+}
+
+// Both event Triggers match in the park, and one fires in a turn.
+func TestThePKGirlPlaysTheCardBeforeTheDrunksWithoutAnEarlierMeeting(t *testing.T) {
+	t.Parallel()
+	w := loadPKGirl(t)
+	state := story.SwipeState{
+		CurrentRoomID: "east_plaza",
+		Objectives:    story.StartingObjectives(w.Objectives, []ident.ObjectiveKey{"the_plaza"}),
+	}
+	var fired []ident.TriggerKey
+	for turn := range 2 {
+		out, err := rules.Apply(rules.KindNarration, state, rules.Keeping(state), nil, "", w, "Jake",
+			ident.MessageID(turn+1), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		state = out.State
+		if out.Fired != nil {
+			fired = append(fired, out.Fired.TriggerKey)
+			rules.MarkEventFired(&state, out.Fired)
+		}
+	}
+	want := []ident.TriggerKey{"card_in_the_crowd", "saffy_and_the_drunks"}
+	if !slices.Equal(fired, want) {
+		t.Errorf("fired = %v, want %v", fired, want)
 	}
 }
 
@@ -613,12 +680,7 @@ func TestThePKGirlHidesPlacesAndNamesThePlacesOfItsObjectives(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var pk world.World
-	for _, w := range shipped.Worlds {
-		if w.Key == "the_pk_girl" {
-			pk = w
-		}
-	}
+	pk := loadPKGirl(t)
 	for _, r := range pk.Map.Regions {
 		wantRegionHidden := r.ID != "majesty_mall"
 		if r.Hidden != wantRegionHidden {
@@ -634,8 +696,10 @@ func TestThePKGirlHidesPlacesAndNamesThePlacesOfItsObjectives(t *testing.T) {
 	wantPlaces := map[ident.ObjectiveKey]string{
 		"the_helicopter": "mall_front", "the_chase": "langston_bridge",
 		"away_from_the_grey_building": "monikas_house", "ethan_and_rosa": "ethans_building",
-		"the_plaza": "plaza_district", "home_for_dinner": "monikas_house",
-		"the_valley_road": "wautomec_valley", "the_roof": "top_of_the_silo",
+		"word_of_a_silo": "monikas_house", "the_plaza": "plaza_district",
+		"home_for_dinner": "monikas_house", "the_empty_chair": "ethans_building",
+		"where_is_the_base": "plaza_district",
+		"the_valley_road":   "wautomec_valley", "the_roof": "top_of_the_silo",
 	}
 	for _, o := range pk.Objectives {
 		if o.Place != wantPlaces[o.Key] {
