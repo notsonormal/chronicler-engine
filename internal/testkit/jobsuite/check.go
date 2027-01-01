@@ -1,17 +1,19 @@
 package jobsuite
 
 import (
+	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-var fireOnce = jobspec.Fired{Text: "the door opens"}
-
-// Untraced says that the run leaves the model (a story the model cannot make, a fault that it
-// does not hold, a request that names no Game): its log is not given to TLC.
 type scenario struct {
 	Name     string
 	Covers   string
@@ -29,10 +31,6 @@ func (c *check) OptionsAnswer(opts ...string) {
 	c.Model.Next(jobspec.RoleOptions, Plan{Answer: ptr(Answer{Options: opts})})
 }
 
-func (c *check) FireNext() {
-	c.Store.FireNext(&fireOnce)
-}
-
 func (c *check) HoldNext(role jobspec.Role) { c.Model.HoldNext(role) }
 
 func (c *check) SendTyped(text string) {
@@ -41,14 +39,11 @@ func (c *check) SendTyped(text string) {
 	c.Settle()
 }
 
-// A failed assert marks the scenario failed and goes on, except where a later step cannot make sense (then it is a Fatal).
 type check struct {
 	*World
 	T *testing.T
 }
 
-// Checks the Accept500 state when the request answers 500 and answers true. When the request is
-// accepted it answers false and checks nothing.
 func (c *check) AcceptTimeRead(text string, kind jobspec.FailKind) bool {
 	c.T.Helper()
 	g := c.PageGame()
@@ -75,8 +70,6 @@ func (c *check) Accepted(what string, r jobspec.Reply) {
 	}
 }
 
-// Each non-empty line must equal the body line; a line starting with "~" must only be
-// contained in it; missing lines are not checked.
 func (c *check) Refused(what string, r jobspec.Reply, status int, reason jobspec.Reason, lines ...string) {
 	c.T.Helper()
 	if r.Refusal == nil {
@@ -159,8 +152,28 @@ func (c *check) Failed(g jobspec.GameID, text string) {
 func (c *check) FailureKind(g jobspec.GameID, kind jobspec.FailKind) {
 	c.T.Helper()
 	line, ok := c.Eng.Failure(c.T.Context(), g)
-	if !ok || line.Kind != kind {
-		c.T.Errorf("failure line of %d: want kind %s, got %s (%v)", g, kind, line.Kind, ok)
+	if !ok {
+		c.T.Errorf("failure line of %d: want kind %s, got none", g, kind)
+		return
+	}
+	got, accept500, recOK := c.Rec.lastFailureKind(g)
+	if !recOK {
+		c.T.Errorf("failure line of %d: want kind %s, no failure recorded in Observer", g, kind)
+		return
+	}
+	if accept500 {
+		classified, _ := failure.ClassifyLine(line.Line)
+		switch classified {
+		case failure.InvalidRoom.String():
+			got = jobspec.FailRoom
+		case failure.MissingData.String():
+			got = jobspec.FailMissing
+		case failure.Other.String():
+			got = jobspec.FailInternal
+		}
+	}
+	if got != kind {
+		c.T.Errorf("failure line of %d: want kind %s, got %s (line %q)", g, kind, got, line.Line)
 	}
 }
 
@@ -173,12 +186,7 @@ func (c *check) NoLine(g jobspec.GameID) {
 
 func (c *check) Kinds(g jobspec.GameID, want string) {
 	c.T.Helper()
-	snap := c.Store.Peek(g)
-	if snap == nil {
-		c.T.Errorf("%s is not stored", g)
-		return
-	}
-	if got := snap.Kinds(); got != want {
+	if got := c.StoryKinds(g); got != want {
 		c.T.Errorf("story of %s: want %q, got %q", g, want, got)
 	}
 }
@@ -192,7 +200,7 @@ func (c *check) Calls(role jobspec.Role, want int) {
 
 func (c *check) Dock(g jobspec.GameID) jobspec.Dock {
 	c.T.Helper()
-	d, err := c.Store.Dock(c.T.Context(), g)
+	d, err := c.JobStore().Dock(c.T.Context(), g)
 	if err != nil {
 		c.T.Errorf("dock of %s: %v", g, err)
 	}
@@ -215,9 +223,49 @@ func (c *check) DockFailure(g jobspec.GameID, want bool) {
 	}
 }
 
+func (c *check) StateDigest() string {
+	c.T.Helper()
+	ctx := c.T.Context()
+	initID, hasInit, err := c.Mem.InitialGame(ctx)
+	if err != nil {
+		c.T.Fatalf("InitialGame: %v", err)
+	}
+	ids, err := c.Mem.ListAllGameIDs(ctx)
+	if err != nil {
+		c.T.Fatalf("ListAllGameIDs: %v", err)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	type gameDump struct {
+		ID      ident.GameID
+		Records ports.GameFileRecords
+	}
+	games := make([]gameDump, 0, len(ids))
+	for _, id := range ids {
+		rec, err := c.Mem.GameFileRecords(ctx, id)
+		if err != nil {
+			c.T.Fatalf("GameFileRecords(%s): %v", id, err)
+		}
+		games = append(games, gameDump{ID: id, Records: rec})
+	}
+	calls, err := c.Mem.ListAllLLMMessages(ctx)
+	if err != nil {
+		c.T.Fatalf("ListAllLLMMessages: %v", err)
+	}
+	b, err := json.Marshal(struct {
+		Initial    ident.GameID
+		HasInitial bool
+		Games      []gameDump
+		Calls      []story.LLMMessage
+	}{Initial: initID, HasInitial: hasInit, Games: games, Calls: calls})
+	if err != nil {
+		c.T.Fatalf("marshal state digest: %v", err)
+	}
+	return string(b)
+}
+
 func (c *check) Same(what, before string) {
 	c.T.Helper()
-	if after := c.Store.Digest(); after != before {
+	if after := c.StateDigest(); after != before {
 		c.T.Errorf("%s: the Store changed:\n before %s\n after  %s", what, before, after)
 	}
 }
@@ -240,20 +288,75 @@ func (c *check) RevisionAbove(what string, floor jobspec.Revision) {
 
 func (c *check) Degraded(role jobspec.Role, want bool) {
 	c.T.Helper()
-	if got := c.Store.NewestCallFailed(role); got != want {
+	newest, err := c.Mem.NewestPerRole(c.T.Context())
+	if err != nil {
+		c.T.Errorf("NewestPerRole: %v", err)
+		return
+	}
+	got := newest[role].Error != ""
+	if got != want {
 		c.T.Errorf("the newest call of %s failed: %v, want %v", role, got, want)
 	}
 }
 
-func (c *check) LastMessage(g jobspec.GameID) jobspec.Message {
-	snap := c.Store.Peek(g)
-	if snap == nil {
-		c.T.Fatalf("%s is not stored", g)
+func (c *check) RecordedCallCount() int {
+	c.T.Helper()
+	msgs, err := c.Mem.ListAllLLMMessages(c.T.Context())
+	if err != nil {
+		c.T.Fatalf("ListAllLLMMessages: %v", err)
 	}
-	return snap.Last()
+	return len(msgs)
 }
 
-func (c *check) Text(g jobspec.GameID, i int) string { return c.Store.Peek(g).Text(i) }
+func (c *check) activeSwipe(g jobspec.GameID, i int) (story.Swipe, bool) {
+	msgs, err := c.Mem.Story(c.T.Context(), g)
+	if err != nil || i < 0 || i >= len(msgs) {
+		return story.Swipe{}, false
+	}
+	m := msgs[i]
+	if m.ActiveSwipeIndex < 0 || m.ActiveSwipeIndex >= len(m.Swipes) {
+		return story.Swipe{}, false
+	}
+	return m.Swipes[m.ActiveSwipeIndex], true
+}
+
+func (c *check) Text(g jobspec.GameID, i int) string {
+	c.T.Helper()
+	sw, _ := c.activeSwipe(g, i)
+	return sw.Text
+}
+
+func (c *check) Room(g jobspec.GameID, i int) jobspec.RoomID {
+	c.T.Helper()
+	sw, _ := c.activeSwipe(g, i)
+	return sw.State.CurrentRoomID
+}
+
+func (c *check) Present(g jobspec.GameID, i int) []string {
+	c.T.Helper()
+	sw, ok := c.activeSwipe(g, i)
+	if !ok {
+		return nil
+	}
+	out := make([]string, len(sw.State.CharactersPresent))
+	for idx, ch := range sw.State.CharactersPresent {
+		out[idx] = string(ch)
+	}
+	return out
+}
+
+func (c *check) Analysed(g jobspec.GameID, i int) bool {
+	c.T.Helper()
+	sw, ok := c.activeSwipe(g, i)
+	if !ok {
+		return false
+	}
+	if i == 0 {
+		return sw.State.NarrationCount > 0
+	}
+	prev, ok := c.activeSwipe(g, i-1)
+	return ok && sw.State.NarrationCount > prev.State.NarrationCount
+}
 
 func (c *check) Held(role jobspec.Role) *Held {
 	c.T.Helper()
@@ -274,7 +377,7 @@ func (c *check) NoHeld() {
 func (c *check) BusyAll(prefix string, calls []busyCall) {
 	c.T.Helper()
 	for _, bc := range calls {
-		before := c.Store.Digest()
+		before := c.StateDigest()
 		rev := c.Revision()
 		r := bc.do(c)
 		c.Busy(prefix+bc.name, r, bc.words)
@@ -290,7 +393,6 @@ type busyCall struct {
 	do          func(*check) jobspec.Reply
 }
 
-// writeCalls are the requests of the table of R25. The Messages that they name are the last one.
 func writeCalls() []busyCall {
 	return []busyCall{
 		{"Action", jobspec.WordsAction, func(c *check) jobspec.Reply { return c.Typed("more") }},
@@ -305,7 +407,7 @@ func writeCalls() []busyCall {
 		{"Edit", jobspec.WordsEdit, func(c *check) jobspec.Reply { return c.Edit(c.Last(), "changed") }},
 		{"Delete", "", func(c *check) jobspec.Reply { return c.Delete() }},
 		{"SwitchSwipe", "", func(c *check) jobspec.Reply { return c.SwitchSwipe(1) }},
-		{"ChangeRoom", jobspec.WordsChangeRoom, func(c *check) jobspec.Reply { return c.ChangeRoom("cellar") }},
+		{"ChangeRoom", jobspec.WordsChangeRoom, func(c *check) jobspec.Reply { return c.ChangeRoom("hall") }},
 		{"StartAutoplay", "", func(c *check) jobspec.Reply { return c.Autoplay(nil) }},
 	}
 }
@@ -360,7 +462,10 @@ func (c *check) DraftOf(m jobspec.Message) jobspec.Draft {
 
 func (c *check) Msg(g jobspec.GameID, i int) jobspec.Message {
 	c.T.Helper()
-	st := c.Store.Peek(g).Story()
+	st, err := c.Real.inner.Story(c.T.Context(), g)
+	if err != nil {
+		c.T.Fatalf("story of %s: %v", g, err)
+	}
 	if i >= len(st) {
 		c.T.Fatalf("%s: the story has %d Messages, want a Message %d", g, len(st), i)
 	}

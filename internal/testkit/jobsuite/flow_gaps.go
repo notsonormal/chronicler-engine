@@ -10,7 +10,7 @@ func gapScenarios() []scenario {
 	return []scenario{
 		{Name: "failed_event_narration_still_runs_the_options_step_and_writes_nothing_ahead", Covers: "R11, R12, R19, G26", Opts: []Option{toggleOn}, Run: func(c *check) {
 			g := c.A()
-			c.FireNext()
+			c.FireTrigger()
 			c.Model.Next(jobspec.RoleNarrator, Plan{})
 			c.FailNext(jobspec.RoleNarrator, jobspec.CallOther)
 			c.HoldNext(jobspec.RoleOptions)
@@ -26,7 +26,7 @@ func gapScenarios() []scenario {
 		}},
 		{Name: "failed_event_call_degrades_the_trigger_role_and_not_the_narrator", Covers: "R11, R17, R39, G26, G28", Run: func(c *check) {
 			g := c.A()
-			c.FireNext()
+			c.FireTrigger()
 			c.Model.Next(jobspec.RoleNarrator, Plan{})
 			c.FailNext(jobspec.RoleNarrator, jobspec.CallOther)
 			c.SendTyped("go")
@@ -40,8 +40,8 @@ func gapScenarios() []scenario {
 		}},
 		{Name: "failed_save_of_the_event_narration_moves_no_health", Covers: "R11, R39, G28", Run: func(c *check) {
 			g := c.A()
-			c.FireNext()
-			c.Store.Fail(OpAddEvent, Once())
+			c.FireTrigger()
+			c.FailStore(OpAddEvent, Once())
 			c.SendTyped("go")
 			c.Failed(g, jobspec.LineEventFailed)
 			c.Kinds(g, "Narr Input Narr")
@@ -51,7 +51,7 @@ func gapScenarios() []scenario {
 		}},
 		{Name: "failure_after_the_text_save_of_an_impersonate_job_keeps_the_input", Covers: "R9, R13, G16", Run: func(c *check) {
 			g := c.A()
-			c.Store.Fail(OpSaveQuantifierResult, Once())
+			c.FailStore(OpSaveQuantifierResult, Once())
 			c.Accepted("/impersonate", c.Impersonate())
 			c.Settle()
 			c.Kinds(g, "Narr Imp")
@@ -68,7 +68,7 @@ func gapScenarios() []scenario {
 		}},
 		{Name: "failure_before_the_text_save_of_an_impersonate_job_stores_nothing", Covers: "R13, R28, G16", Run: func(c *check) {
 			g := c.A()
-			c.Store.Fail(OpSaveText, Once())
+			c.FailStore(OpSaveText, Once())
 			c.Accepted("/impersonate", c.Impersonate())
 			c.Settle()
 			c.Kinds(g, "Narr")
@@ -79,7 +79,7 @@ func gapScenarios() []scenario {
 			c.HoldNext(jobspec.RoleNarrator)
 			c.Accepted("Action", c.Typed("go"))
 			c.Settle()
-			f := c.Store.Fail(ReadOp(jobspec.RecordWorld))
+			f := c.FailStore(ReadOp(jobspec.RecordWorld))
 			c.Held(jobspec.RoleNarrator).Default()
 			c.Settle()
 			hits := f.Hits()
@@ -125,8 +125,7 @@ func gapScenarios() []scenario {
 			}
 			c.Idle(g)
 		}},
-		{Name: "options_action_on_a_game_with_no_text_answers_400", Covers: "R18, G19", Untraced: true, Run: func(c *check) {
-			c.Store.ClearStory(c.A())
+		{Name: "options_action_on_a_game_with_no_text_answers_400", Covers: "R18, G19", Opts: []Option{withNoOpeningText()}, Untraced: true, Run: func(c *check) {
 			r := c.Options()
 			if r.Refusal == nil || r.Refusal.Status != 400 || !strings.Contains(strings.Join(r.Refusal.Lines, "\n"), "No scene to generate options for yet") {
 				c.T.Errorf("/options on a Game with no text: want 400 with %q, got %+v", "No scene to generate options for yet", r.Refusal)

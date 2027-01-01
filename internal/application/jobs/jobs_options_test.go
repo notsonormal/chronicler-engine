@@ -116,7 +116,7 @@ func TestOptionsTailAndConcurrentActionsTraceValid(t *testing.T) {
 				batch.Add("options-missing", log)
 			}()
 
-			if err := w.Store.Update(t.Context(), w.A(), func(tx jobspec.Tx) error {
+			if err := w.JobStore().Update(t.Context(), w.A(), func(tx jobspec.Tx) error {
 				return tx.SetDock(t.Context(), w.A(), jobspec.Dock{Offered: []string{"Keep A", "Keep B"}})
 			}); err != nil {
 				t.Fatal(err)
@@ -133,7 +133,11 @@ func TestOptionsTailAndConcurrentActionsTraceValid(t *testing.T) {
 			if d := dockOf(t, w, w.A()); len(d.Offered) != 2 || d.Failure != nil {
 				t.Fatalf("dangling settings changed dock: %+v", d)
 			}
-			if w.Store.NewestCallFailed(jobspec.RoleOptions) {
+			newest, err := w.Mem.NewestPerRole(t.Context())
+			if err != nil {
+				t.Fatalf("NewestPerRole: %v", err)
+			}
+			if newest[jobspec.RoleOptions].Error != "" {
 				t.Fatal("dangling settings recorded a failed Options call")
 			}
 		})
@@ -163,14 +167,13 @@ func (s blankStoryStore) StoryHasText(context.Context, jobspec.GameID) (bool, er
 
 func TestOptionsErrorsUnavailableAndLimitReached(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		base := jobsuite.NewStore()
-		g := base.AddGame("First", false)
-		model := jobsuite.NewModel()
-		eng := jobs.New(jobspec.Deps{Store: blankStoryStore{Store: base, hasText: false}, Model: model, Clock: jobsuite.NewClock()})
-		defer eng.Close()
+		w := jobsuite.NewWorld(t, func(d jobspec.Deps) jobspec.Engine {
+			d.Store = blankStoryStore{Store: d.Store, hasText: false}
+			return jobs.New(d)
+		})
+		defer w.Finish()
 
-		ref := jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}
-		r := eng.Send(t.Context(), ref, jobspec.Action{Kind: jobspec.Options})
+		r := w.Options()
 		if r.Refusal == nil || r.Refusal.Status != 400 || !strings.Contains(strings.Join(r.Refusal.Lines, " "), "No scene to generate options for yet") {
 			t.Fatalf("blank story /options = %+v", r.Refusal)
 		}
@@ -234,9 +237,12 @@ func TestLateOptionsDroppedWhileNewerJobReads(t *testing.T) {
 func TestWriteAheadSkippedAfterFailedJobWithOptions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		w := jobsuite.NewWorld(t, newEngine, jobsuite.Toggles(true, false))
+		w := jobsuite.NewWorld(t, newEngine, jobsuite.Toggles(true, false), jobsuite.WithSmallHistory())
 		defer w.Finish()
-		w.Memory.WriteAheadAt = 1
+		if r := w.Edit(w.Last(), strings.Repeat("word ", 200)); r.Refusal != nil {
+			t.Fatalf("Edit refused: %+v", r.Refusal)
+		}
+		w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{Answer: &jobsuite.Answer{Text: strings.Repeat("word ", 250)}})
 		if r := w.Typed("look"); r.Refusal != nil {
 			t.Fatalf("first Action refused: %+v", r.Refusal)
 		}
@@ -245,7 +251,7 @@ func TestWriteAheadSkippedAfterFailedJobWithOptions(t *testing.T) {
 		if before == 0 {
 			t.Fatal("a write ahead was not due")
 		}
-		w.Store.FireNext(&jobspec.Fired{Text: "the door opens"})
+		w.FireTrigger()
 		bad := jobsuite.Fail(jobspec.CallOther)
 		w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{})
 		w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{Answer: &bad})
