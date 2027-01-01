@@ -209,11 +209,26 @@ function sendUnsaved() {
   });
 }
 
-// Undo and Redo replace what is typed and not yet sent with what they bring back.
-function dropUnsent() {
-  unsavedForms.forEach((unsaved) => {
-    if (unsaved.state === "typing" || unsaved.state === "failed") dropUnsaved(unsaved);
-  });
+// Undo and Redo of a World replace what is typed in that World and not yet sent with what they
+// bring back. A failed text is not among it: it stays until it is saved or given back.
+function typedIn(address) {
+  const world = worldOfAddress(address);
+  return Array.from(unsavedForms.values())
+    .filter((unsaved) => unsaved.state === "typing" && worldOfAddress(unsaved.address) === world)
+    .map((unsaved) => ({ unsaved: unsaved, typed: JSON.stringify([...unsaved.fields]) }));
+}
+
+// What the person has typed since the step was pressed stays.
+function dropReplaced(replaced) {
+  const gone = replaced.filter(
+    ({ unsaved, typed }) => unsaved.state === "typing" && JSON.stringify([...unsaved.fields]) === typed,
+  );
+  gone.forEach(({ unsaved }) => dropUnsaved(unsaved));
+  // A load that came before the answer has left these forms as they were.
+  if (gone.length) {
+    forgetScreenStamp();
+    askNow();
+  }
 }
 
 // Puts the text of a record into its form, where the screen has it without one.
@@ -315,6 +330,7 @@ function finishSave(save, xhr, late) {
   if (done) {
     endNoticeOf(save.unsaved.key);
     settleSent(save);
+    dropReplaced(save.replaces);
     afterScreenShows(xhr.getResponseHeader("X-Revision")).then(() => {
       const flag = element.getAttribute("data-saved-flag");
       if (flag && !saveQueue.length && !textWasLost() && (savedFlagVersions.get(flag) || 0) === save.version) {
@@ -359,7 +375,7 @@ async function sendSaves() {
 
 document.body.addEventListener("htmx:configRequest", function (evt) {
   const { elt: element, verb, path, parameters } = evt.detail;
-  if (verb !== "post" || !element.closest(".world-frame, .world-lines")) return;
+  if (verb !== "post" || !element.closest(".world-frame, .world-lines, [data-world-step]")) return;
   evt.preventDefault();
   const values = { ...parameters };
   const key = path + JSON.stringify(values);
@@ -384,6 +400,7 @@ document.body.addEventListener("htmx:configRequest", function (evt) {
     encoding: files ? "multipart/form-data" : "application/x-www-form-urlencoded",
     typed: JSON.stringify([...unsaved.fields]),
     version: flagSaved(element, false),
+    replaces: element.matches("[data-world-step]") ? typedIn(screenRoot.dataset.worldsAddress) : [],
   });
   fireSaveEvent("save:queued", { element: element });
   if (saveQueue.length === 1) sendSaves();
@@ -395,6 +412,8 @@ document.addEventListener("screen:loaded", function () {
     if (unsaved.state === "failed" && !hasText(unsaved) && unsaved.address !== screenRoot.dataset.worldsAddress) dropUnsaved(unsaved);
     else if (unsaved.state === "typing" || unsaved.state === "failed") {
       if (showUnsaved(unsaved) && unsaved.state === "failed" && noticeElement().dataset.source === "save") clearNotice();
+      // An edit, such as Undo, can take a form away from the screen that still shows.
+      else if (unsaved.state === "failed" && unsaved.address === screenRoot.dataset.worldsAddress && !document.getElementById(unsaved.id)) tellGone(unsaved);
     }
   });
 });
@@ -405,13 +424,17 @@ function dropUnsavedOf(id) {
   });
 }
 
-// The screen shows another address than the asked one: what was there is gone. A text that was
-// typed there and not sent has no field left.
+// There is no field left for a text that was not saved, so the notice holds it.
+function tellGone(unsaved) {
+  dropUnsaved(unsaved);
+  showNotice(unsaved.name + ": it is no longer in this World, so this was not saved.", "", "save");
+  showTextToCopy(unsaved);
+}
+
+// The screen shows another address than the asked one: what was there is gone.
 function tellOrphaned(asked) {
   unsavedForms.forEach((unsaved) => {
-    if (unsaved.address !== asked || unsaved.state !== "typing" || document.getElementById(unsaved.id)) return;
-    dropUnsaved(unsaved);
-    showNotice(unsaved.name + ": it is no longer in this World, so this was not saved.", "", "save");
-    showTextToCopy(unsaved);
+    if (unsaved.address !== asked || document.getElementById(unsaved.id)) return;
+    if (unsaved.state === "typing" || (unsaved.state === "failed" && hasText(unsaved))) tellGone(unsaved);
   });
 }

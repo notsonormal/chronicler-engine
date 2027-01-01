@@ -286,3 +286,30 @@ Given an image upload that does not arrive
 When the client chooses another part before it fails
 Then the notice names the image and the page, and no other text of the form
 ```
+
+#### Scenario 28: Undo leaves what is typed elsewhere and what was not saved
+
+```gherkin
+Given a text in the Quick setup, and a field of another World whose save failed
+When the client takes back a change of a World
+Then both texts are still there
+Given a field of this World whose save failed
+When an Undo is refused, and a later Undo succeeds
+Then the field keeps its text after each
+```
+
+#### Scenario 29: Undo that takes away what holds an unsaved text gives the text to copy
+
+```gherkin
+Given a field of a new Lore entry whose save failed
+When the client takes the new entry back
+Then a notice names the entry and the field, and shows the text to copy
+```
+
+#### Scenario 30: Undo waits its turn on every screen of the World
+
+```gherkin
+Given a changed World, and the screen "Check this World" or "Try it"
+When the client takes the change back
+Then the Undo is sent through the queue of the saves
+```

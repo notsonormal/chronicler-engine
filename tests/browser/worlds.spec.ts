@@ -850,3 +850,96 @@ test("the finding of a hidden Room leads to the list that shows it", needsLayout
   await expect(page.locator("#room-field-add-shown-by")).toBeFocused();
   await expect(page.locator("#room-field-add-shown-by")).toBeInViewport();
 });
+
+const posts = (key: string) => `**/worlds/${key}/settings`;
+const undo = async (page: Page) => {
+  const answered = page.waitForEvent("requestfinished", (req) => req.url().endsWith("/undo"));
+  await page.locator("#world-undo").click();
+  await answered;
+  await waitForScreen(page);
+};
+const changeStyle = async (page: Page, text: string) => {
+  const saved = savedPost(page, "writing_style");
+  await page.locator('textarea[name="writing_style"]').fill(text);
+  await page.locator('textarea[name="writing_style"]').blur();
+  await saved;
+  await expect(page.locator("#world-undo")).toBeEnabled();
+};
+const failDescription = async (page: Page, key: string, text: string) => {
+  await page.route(posts(key), (route) => route.abort());
+  await page.locator('textarea[name="description"]').fill(text);
+  await page.locator('textarea[name="description"]').blur();
+  await expect(page.locator('[data-error-slot="world-description"]')).toBeVisible();
+  await page.unroute(posts(key));
+};
+
+// [docs/specs/browser_worlds.md] SCENARIO: 28
+test("Undo leaves what is typed elsewhere and what was not saved", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+  await openWorldsTab(page);
+  await page.locator("#world-new-open").click();
+  const quick = page.locator('#world-quick-setup input[name="name"]');
+  await quick.fill("Half a World");
+  await openWorldEditor(page, "death_flag");
+  await failDescription(page, "death_flag", "Not saved there");
+
+  await openWorldEditor(page, "redmist_estate");
+  await changeStyle(page, "To take back");
+  await undo(page);
+
+  await openWorldEditor(page, "death_flag");
+  await expect(page.locator('textarea[name="description"]')).toHaveValue("Not saved there");
+  await page.evaluate(() => (window.location.hash = "quick-setup"));
+  await expect(quick).toHaveValue("Half a World");
+
+  await openWorldEditor(page, "redmist_estate");
+  await changeStyle(page, "To take back again");
+  await failDescription(page, "redmist_estate", "Not saved here");
+  await page.route("**/undo", (route) => route.abort());
+  await page.locator("#world-undo").click();
+  await expect(page.locator("#notice")).toBeVisible();
+  await expect(page.locator('textarea[name="description"]')).toHaveValue("Not saved here");
+  await page.unroute("**/undo");
+  await undo(page);
+  await expect(page.locator('textarea[name="writing_style"]')).not.toHaveValue("To take back again");
+  await expect(page.locator('textarea[name="description"]')).toHaveValue("Not saved here");
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 29
+test("Undo that takes away what holds an unsaved text gives the text to copy", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  const added = await page.request.post(`${engine.url}/worlds/redmist_estate/lore`, { form: { name: "Passing" } });
+  expect(await added.text()).toBe("");
+  expect(added.status()).toBe(200);
+  await askNow(page);
+  await page.getByRole("link", { name: "Passing" }).click();
+  const name = page.locator('.frame-part input[name="name"], .frame-fields input[name="name"]').first();
+  await expect(name).toHaveValue("Passing");
+  await page.route("**/worlds/redmist_estate/lore/passing*", (route) => route.abort());
+  await name.fill("My unsaved name");
+  await name.blur();
+  await expect(page.locator(".frame-page .inline-error-slot:visible")).toBeVisible();
+  await undo(page);
+  await expect(page.getByRole("textbox", { name: "Your text" })).toHaveValue("My unsaved name");
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 30
+test("Undo waits its turn on every screen of the World", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await changeStyle(page, "One");
+  await changeStyle(page, "Two");
+  for (const screen of ["check", "try"]) {
+    await page.evaluate((s) => (window.location.hash = "world/redmist_estate/" + s), screen);
+    await expect(page.locator(`.world-${screen}`)).toBeVisible();
+    await waitForScreen(page);
+    const sent = page.waitForRequest((req) => req.url().endsWith("/undo"));
+    await page.locator("#world-undo").click();
+    expect((await sent).headers()["hx-trigger"]).toBe("save-queue");
+    await waitForScreen(page);
+  }
+});

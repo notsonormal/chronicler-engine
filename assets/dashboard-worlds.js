@@ -181,7 +181,6 @@ let stepHadFocus = false;
 document.addEventListener("save:queued", function (evt) {
   const { element } = evt.detail;
   writeWorldNote("");
-  if (element.matches("[data-world-step]")) dropUnsent();
   // Before the screen loads, because they disable the pressed button.
   stepHadFocus = element.matches("button") && element.contains(document.activeElement);
 });
