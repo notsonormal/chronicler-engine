@@ -17,7 +17,7 @@ func addCharacterWithHeadshot(
 	t *testing.T, do func(*http.Request) (*http.Response, error), base, world, name string, png []byte,
 ) string {
 	t.Helper()
-	post := func(address, contentType string, body *bytes.Buffer) *http.Response {
+	post := func(address, contentType string, body *bytes.Buffer) http.Header {
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, base+address, body)
 		if err != nil {
 			t.Fatal(err)
@@ -27,17 +27,19 @@ func addCharacterWithHeadshot(
 		if err != nil {
 			t.Fatal(err)
 		}
-		_ = res.Body.Close()
+		if err := res.Body.Close(); err != nil {
+			t.Fatal(err)
+		}
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("POST %s = %d", address, res.StatusCode)
 		}
-		return res
+		return res.Header
 	}
 
 	characters := "/worlds/" + world + "/characters"
 	form := url.Values{"name": {name}}.Encode()
 	made := post(characters, "application/x-www-form-urlencoded", bytes.NewBufferString(form))
-	address := made.Header.Get("X-Chronicler-World-Address")
+	address := made.Get("X-Chronicler-World-Address")
 	key := path.Base(address)
 	if !strings.Contains(address, "/character/") {
 		t.Fatalf("address of the new Character = %q", address)
