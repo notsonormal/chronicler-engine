@@ -7,7 +7,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
-	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -23,6 +22,8 @@ type frameHead struct {
 	RedoURL string
 	CanUndo bool
 	CanRedo bool
+	// VersionsURL opens the list of versions.
+	VersionsURL string
 }
 
 type screenTab struct {
@@ -39,7 +40,7 @@ func newFrameHead(key ident.WorldKey, name string, screen WorldScreen, undo, red
 			{Label: "Edit", Href: worldHref(ScreenEdit, key), Current: screen == ScreenEdit},
 			{Label: "Edit story", Href: worldHref(ScreenStory, key), Current: screen == ScreenStory},
 		},
-		UndoURL: base + "/undo", RedoURL: base + "/redo", CanUndo: undo, CanRedo: redo,
+		UndoURL: base + "/undo", VersionsURL: "/fragment" + base + "/versions", RedoURL: base + "/redo", CanUndo: undo, CanRedo: redo,
 	}
 }
 
@@ -53,9 +54,11 @@ type frameData struct {
 	Hits            []hitGroup
 	Groups          []navGroup
 
-	Settings *settingsData
-	Part     *partData
-	Links    []linkGroup
+	// Settings are the fields of the World settings, and Part is the page of any other part.
+	Settings   []block
+	SettingsID string
+	Part       *partData
+	Links      []linkGroup
 }
 
 type navGroup struct {
@@ -97,26 +100,10 @@ type link struct {
 	Href, Name, Note string
 }
 
-type settingsData struct {
-	Key             string
-	SaveURL         string
-	ImageURL        string
-	Name            string
-	Description     string
-	StoryFrame      string
-	WritingStyle    string
-	RoomImage       views.CardPortraitTab
-	NarratorModes   []views.ChoiceOption
-	Perspectives    []views.ChoiceOption
-	Tenses          []views.ChoiceOption
-	OptionsAlwaysOn bool
-}
-
 type partData struct {
 	worldeditor.PartPage
 	Actions []partAction
-	// Note says what this page cannot do yet.
-	Note string
+	Blocks  []block
 }
 
 // partAction is a button or a link of a part. Dialog opens a dialog, Post sends a change after
@@ -175,20 +162,12 @@ func (r *Renderer) WorldFrame(v worldeditor.Frame, images []views.PickableImage)
 		}
 		data.Links = append(data.Links, group)
 	}
-	if s := v.Settings; s != nil {
-		base := "/worlds/" + url.PathEscape(string(v.Key)) + "/settings"
-		data.Settings = &settingsData{
-			Key: string(v.Key), SaveURL: base, ImageURL: base + "/room-image",
-			Name: s.Name, Description: s.Description, StoryFrame: s.StoryFrame, WritingStyle: s.WritingStyle,
-			RoomImage:       views.RoomImageSlot(s.DefaultRoomImage, images),
-			NarratorModes:   choiceOptions(story.NarratorModes, s.NarratorMode, story.NarratorModeLabel),
-			Perspectives:    choiceOptions(story.Perspectives, s.Perspective, story.PerspectiveLabel),
-			Tenses:          choiceOptions(story.Tenses, s.Tense, story.TenseLabel),
-			OptionsAlwaysOn: s.OptionsAlwaysOn,
-		}
+	if v.Settings != nil {
+		data.Settings = settingsBlocks(v.Key, *v.Settings, images)
+		data.SettingsID = "world-settings-" + string(v.Key)
 	}
 	if v.Part != nil {
-		data.Part = partView(v.Key, *v.Part)
+		data.Part = partView(v.Key, *v.Part, images)
 	}
 	return r.run("worlds", worldsData{Frame: &data})
 }
@@ -233,37 +212,40 @@ func groupActions(key ident.WorldKey, kind world.PartKind) []partAction {
 	escaped := url.PathEscape(string(key))
 	fragment := "/fragment/worlds/" + escaped
 	k := string(key)
+	add := func(id, label, path string) []partAction {
+		return []partAction{{ID: id + "-" + k, Label: label, Class: "btn-cyan", Dialog: fragment + "/" + path}}
+	}
 	switch kind {
 	case world.PartScenario:
-		return []partAction{dialog("world-scenarios-edit-open-"+k, "Edit Scenarios JSON", "/worlds/"+escaped+"/edit")}
+		return add("world-scenario-new-open", "+ Starting scenario", "scenarios/new")
 	case world.PartObjective:
-		return []partAction{dialog("objective-new-open-"+k, "New Objective", fragment+"/objectives/new")}
+		return add("objective-new-open", "New Objective", "objectives/new")
 	case world.PartTrigger:
-		return []partAction{dialog("trigger-new-open-"+k, "New Trigger", fragment+"/triggers/new")}
+		return add("trigger-new-open", "New Trigger", "triggers/new")
 	case world.PartRegion:
-		return []partAction{dialog("world-map-edit-open-"+k, "Edit Map JSON", "/worlds/"+escaped+"/edit")}
+		return add("world-map-edit-open", "Edit Map JSON", "map")
 	case world.PartCharacter:
-		return []partAction{dialog("character-new-open-"+k, "New Character", fragment+"/characters/new")}
+		return add("character-new-open", "+ Character", "characters/new")
 	case world.PartPersona:
-		return []partAction{dialog("world-persona-new-open-"+k, "New World Persona", fragment+"/personas/new")}
-	case world.PartSettings, world.PartRoom, world.PartLoreEntry:
+		return add("world-persona-new-open", "+ World Persona", "personas/new")
+	case world.PartLoreEntry:
+		return add("world-lore-new-open", "+ Lore entry", "lore/new")
+	case world.PartSettings, world.PartRoom:
 	}
 	return nil
 }
 
-func partView(key ident.WorldKey, page worldeditor.PartPage) *partData {
-	data := &partData{PartPage: page}
-	data.ProfileImage = views.PreviewURLFor(page.ProfileImage)
-	data.HeadshotImage = views.PreviewURLFor(page.HeadshotImage)
+func partView(key ident.WorldKey, page worldeditor.PartPage, images []views.PickableImage) *partData {
+	data := &partData{PartPage: page, Blocks: partBlocks(key, page, images)}
 	wk, pk := url.PathEscape(string(key)), url.PathEscape(page.Ref.Key)
 	id := string(key) + "-" + page.Ref.Key
 	fragment := "/fragment/worlds/" + wk
-	remove := func(buttonID, label, path, confirm string) partAction {
-		return partAction{ID: buttonID, Label: label, Class: "btn-danger", Post: path, Confirm: confirm}
+	remove := func(buttonID, path, confirm string) partAction {
+		return partAction{ID: buttonID, Label: "Delete", Class: "btn-danger", Post: path, Confirm: confirm}
 	}
 	switch page.Ref.Kind {
 	case world.PartScenario:
-		data.Actions = []partAction{dialog("world-scenario-edit-open-"+id, "Edit Scenarios JSON", "/worlds/"+wk+"/edit")}
+		data.Actions = []partAction{remove("world-scenario-delete-"+id, "/worlds/"+wk+"/scenarios/"+pk+"/delete", page.DeleteQuestion)}
 	case world.PartObjective:
 		data.Actions = []partAction{{
 			ID: "world-story-open-" + id, Label: "Edit story", Class: "btn-primary",
@@ -275,28 +257,25 @@ func partView(key ident.WorldKey, page worldeditor.PartPage) *partData {
 			dialog("trigger-edit-open-"+id, "Edit", fragment+"/triggers/"+pk+"/edit"),
 			{ID: "trigger-up-" + id, Label: "Move up", Class: "btn-cyan", Post: base + "/move", Move: "up", Off: !page.CanMoveUp},
 			{ID: "trigger-down-" + id, Label: "Move down", Class: "btn-cyan", Post: base + "/move", Move: "down", Off: !page.CanMoveDown},
-			remove("trigger-delete-"+id, "Delete", base+"/delete", `Delete Trigger "`+page.Name+
+			remove("trigger-delete-"+id, base+"/delete", `Delete Trigger "`+page.Name+
 				`"? Games keep the story it already told. Its fired marks are ignored from now on.`),
 		}
 	case world.PartRegion, world.PartRoom:
-		data.Actions = []partAction{dialog("world-map-edit-open-"+id, "Edit Map JSON", "/worlds/"+wk+"/edit")}
+		data.Actions = []partAction{dialog("world-map-edit-open-"+id, "Edit Map JSON", fragment+"/map")}
 	case world.PartCharacter:
 		base := fragment + "/characters/" + pk
 		data.Actions = []partAction{
-			dialog("character-edit-open-"+id, "Edit", base+"/edit"),
-			dialog("character-copy-open-"+id, "Copy…", base+"/copy"),
+			dialog("character-copy-open-"+id, "Copy to another World…", base+"/copy"),
 			{ID: "character-delete-open-" + id, Label: "Delete", Class: "btn-danger", Dialog: base + "/delete"},
 		}
 	case world.PartPersona:
 		base := fragment + "/personas/" + pk
 		data.Actions = []partAction{
-			dialog("world-persona-edit-open-"+id, "Edit", base+"/edit"),
 			dialog("world-persona-copy-open-"+id, "Copy…", base+"/copy"),
-			remove("world-persona-delete-"+id, "Delete", "/worlds/"+wk+"/personas/"+pk+"/delete",
-				"Delete Persona "+strconv.Quote(page.Name)+"? This cannot be undone."),
+			remove("world-persona-delete-"+id, "/worlds/"+wk+"/personas/"+pk+"/delete", page.DeleteQuestion),
 		}
 	case world.PartLoreEntry:
-		data.Note = "Lore entries cannot be edited here yet."
+		data.Actions = []partAction{remove("world-lore-delete-"+id, "/worlds/"+wk+"/lore/"+pk+"/delete", page.DeleteQuestion)}
 	case world.PartSettings:
 	}
 	return data

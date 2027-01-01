@@ -90,11 +90,22 @@ func (p *PartPage) written() []string {
 	for _, t := range p.Texts {
 		out = append(out, t.Text)
 	}
-	for _, l := range p.Lists {
-		out = append(out, l.Items...)
+	if s := p.Scenario; s != nil {
+		out = append(out, s.Description, s.Text, s.Premise)
 	}
-	for _, r := range p.Relationships {
-		out = append(out, r.Text)
+	if c := p.Card; c != nil {
+		out = append(out, c.Description, c.Personality, c.Scenario, c.ExampleDialogue, c.Secrets)
+		out = append(out, c.Inventory...)
+		if ch := c.Character; ch != nil {
+			out = append(out, ch.Loading.Keys...)
+			for _, r := range ch.Relationships {
+				out = append(out, r.Text)
+			}
+		}
+	}
+	if l := p.Lore; l != nil {
+		out = append(out, l.Text)
+		out = append(out, l.Loading.Keys...)
 	}
 	return out
 }

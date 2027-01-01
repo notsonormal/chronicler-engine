@@ -15,6 +15,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -184,7 +185,7 @@ func expectBumped(t *testing.T, a *harness.App, before uint64, rec *httptest.Res
 }
 
 // [docs/specs/characters.md] SCENARIO: 1
-func TestCreatingACharacterSavesFieldsTrimsNameAndCleansInventoryAndRelationships(t *testing.T) {
+func TestAddingACharacterTrimsHerNameAndSavesEachFieldAndDropsBlankInventory(t *testing.T) {
 	t.Parallel()
 	w := redmistWorld()
 	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
@@ -193,25 +194,29 @@ func TestCreatingACharacterSavesFieldsTrimsNameAndCleansInventoryAndRelationship
 	})
 
 	before := baseRevision(t, a)
-	rec := postMultipart(t, a, "/worlds/redmist_estate/characters", map[string]string{
-		"id":                 "elara_vance",
-		"name":               "  Elara Vance  ",
-		"description":        "Keeper of lanterns.",
-		"personality":        "Measured and sharp.",
-		"scenario":           "Arrives at dusk.",
-		"example_dialogue":   "\"Mind the threshold.\"",
-		"secrets":            "Carries the brass key.",
-		"headshot_image":     "data/images/gabriella_headshot.png",
-		"profile_image":      "data/images/gabriella.png",
-		"inventory":          "\n  silver ring \n\n  lantern  \n",
-		"relationships_json": `[{"with":"   ","static":"   "},{"with":"gabriella","static":"Old rival."}]`,
-	})
-	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
-		t.Fatalf("POST create = %d %q, want empty 200", rec.Code, rec.Body)
+	key := addCard(t, a, "/worlds/redmist_estate/characters", "  Elara Vance  ")
+	_, after := a.Ledger.Changes()
+	if uint64(after) <= before {
+		t.Fatalf("revision did not bump: before=%d after=%d", before, after)
 	}
-	expectBumped(t, a, before, rec)
+	page := "/worlds/redmist_estate/characters/" + key
+	saveFields(t, a, page,
+		"description", "Keeper of lanterns.",
+		"personality", "Measured and sharp.",
+		"scenario", "Arrives at dusk.",
+		"example_dialogue", "\"Mind the threshold.\"",
+		"secrets", "Carries the brass key.",
+		"add_item", "  silver ring  ",
+		"add_item", "   ",
+		"add_item", "lantern",
+	)
+	postExpectEmpty200(t, a, page, formOf("partner", "character:gabriella", "relationship", "Old rival."))
+	uploadPortraits(t, a, page, map[string]string{
+		"headshot_image": "data/images/gabriella_headshot.png",
+		"profile_image":  "data/images/gabriella.png",
+	})
 
-	got := requireChar(t, a, "redmist_estate", "elara_vance")
+	got := requireChar(t, a, "redmist_estate", ident.CharacterID(key))
 	if got.Name != "Elara Vance" ||
 		got.Description != "Keeper of lanterns." ||
 		got.Personality != "Measured and sharp." ||
@@ -231,45 +236,30 @@ func TestCreatingACharacterSavesFieldsTrimsNameAndCleansInventoryAndRelationship
 }
 
 // [docs/specs/characters.md] SCENARIO: 2
-func TestCreatingACharacterRefusesBlankNamesBadDuplicateAndDeletedSeedKeysAndDuplicateNames(t *testing.T) {
+func TestAddingACharacterRefusesABlankOrTakenName(t *testing.T) {
 	t.Parallel()
 	w := seedWorld("test", "Test World", world.ModeNovel, world.PerspectiveThird)
 	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
-		s.Characters = []world.Character{
-			makeChar(w.Key, "character_1", "Test Character"),
-			makeChar(w.Key, "removed_seed", "Removed Seed"),
-		}
+		s.Characters = []world.Character{makeChar(w.Key, "character_1", "Test Character")}
 	})
-	if _, err := a.Characters.Delete(context.Background(), "test", "removed_seed"); err != nil {
-		t.Fatalf("delete removed_seed: %v", err)
-	}
-
-	assertRejected := func(label string, fields map[string]string) {
-		t.Helper()
-		rec := postMultipart(t, a, "/worlds/test/characters", fields)
+	before := storedWorld(t, a, "test")
+	for _, name := range []string{"", "   \t\n ", "  test character  "} {
+		rec := a.Post("/worlds/test/characters", url.Values{"name": {name}})
 		if rec.Code != http.StatusBadRequest {
-			t.Errorf("%s: status = %d %q, want 400", label, rec.Code, rec.Body)
-		}
-		if id := ident.CharacterID(fields["id"]); id != "" && id != "character_1" {
-			if _, err := a.Store.Character(context.Background(), "test", id); err == nil {
-				t.Errorf("%s: unexpectedly created %q", label, id)
-			}
+			t.Errorf("name %q: status = %d %q, want 400", name, rec.Code, rec.Body)
 		}
 	}
-
-	for _, blank := range []string{"", "   \t\n "} {
-		assertRejected("blank name", map[string]string{"id": "new_char", "name": blank})
+	chars, err := a.Store.Characters(context.Background(), "test")
+	if err != nil || len(chars) != 1 {
+		t.Fatalf("Characters = %+v, %v; want only the first one", chars, err)
 	}
-	for _, badKey := range []string{"BadKey", "9lives", "_lead", "bad-key", strings.Repeat("a", 65), ""} {
-		assertRejected("bad key "+badKey, map[string]string{"id": badKey, "name": "Valid Name"})
+	if !reflect.DeepEqual(storedWorld(t, a, "test"), before) {
+		t.Fatal("a refused add changed the World")
 	}
-	assertRejected("duplicate name", map[string]string{"id": "unique_key", "name": "  test character  "})
-	assertRejected("duplicate key", map[string]string{"id": "character_1", "name": "Other Name"})
-	assertRejected("deleted seed key", map[string]string{"id": "removed_seed", "name": "Other Name"})
 }
 
 // [docs/specs/characters.md] SCENARIO: 3
-func TestEditingACharacterSavesUpdatesKeepsKeyAndPreservesMissingRelationships(t *testing.T) {
+func TestSavingOneFieldOfACharacterKeepsTheOthersHerKeyAndAMissingRelationship(t *testing.T) {
 	t.Parallel()
 	w := redmistWorld()
 	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
@@ -278,50 +268,41 @@ func TestEditingACharacterSavesUpdatesKeepsKeyAndPreservesMissingRelationships(t
 			makeChar(w.Key, "carla", "Carla"),
 		}
 	})
+	page := "/worlds/redmist_estate/characters/gabriella"
 
 	before := baseRevision(t, a)
-	rec := postMultipart(t, a, "/worlds/redmist_estate/characters/gabriella", map[string]string{
-		"id":                 "hijack",
-		"name":               "  Gabriella Updated  ",
-		"description":        "New description",
-		"personality":        "New personality",
-		"scenario":           "New scenario",
-		"example_dialogue":   "New line",
-		"secrets":            "New secret",
-		"inventory":          " key \n\n fan ",
-		"relationships_json": `[{"with":"ghost_char","static":"Still remembered."}]`,
-	})
+	rec := a.Post(page, formOf("name", "  Gabriella Updated  ", "id", "hijack"))
 	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
 		t.Fatalf("POST edit = %d %q, want empty 200", rec.Code, rec.Body)
 	}
 	expectBumped(t, a, before, rec)
+	saveFields(t, a, page, "description", "New description")
 
 	got := requireChar(t, a, "redmist_estate", "gabriella")
 	if got.ID != "gabriella" || got.Name != "Gabriella Updated" || got.Description != "New description" ||
-		strings.Join(got.Inventory, "|") != "key|fan" ||
-		len(got.Relationships) != 1 || got.Relationships[0].With != "ghost_char" || got.Relationships[0].Static != "Still remembered." {
+		got.Personality != "Gabriella pers" ||
+		len(got.Relationships) != 1 || got.Relationships[0].With != "ghost_char" || got.Relationships[0].Static != "Long vanished." {
 		t.Fatalf("unexpected updated character: %+v", got)
 	}
 	if _, err := a.Store.Character(context.Background(), "redmist_estate", "hijack"); err == nil {
 		t.Fatal("hijack key should not exist")
 	}
+	postExpectEmpty200(t, a, page, formOf("partner", "character:ghost_char", "relationship", "Still remembered."))
+	if got := requireChar(t, a, "redmist_estate", "gabriella"); got.Relationships[0].Static != "Still remembered." {
+		t.Fatalf("relationships = %+v", got.Relationships)
+	}
 
-	clash := postMultipart(t, a, "/worlds/redmist_estate/characters/gabriella", map[string]string{
-		"id":                 "gabriella",
-		"name":               "Carla",
-		"relationships_json": "[]",
-	})
+	clash := a.Post(page, formOf("name", "Carla"))
 	if clash.Code != http.StatusBadRequest {
 		t.Fatalf("name clash edit = %d %q, want 400", clash.Code, clash.Body)
 	}
-	after := requireChar(t, a, "redmist_estate", "gabriella")
-	if after.Name != "Gabriella Updated" {
+	if after := requireChar(t, a, "redmist_estate", "gabriella"); after.Name != "Gabriella Updated" {
 		t.Fatalf("character mutated after 400: %+v", after)
 	}
 }
 
 // [docs/specs/characters.md] SCENARIO: 4
-func TestRelationshipsRefuseSelfDuplicateBlankDescriptionBlankTargetAndMalformedJSON(t *testing.T) {
+func TestARelationshipWithHerselfNoPartnerNoTextOrAnUnknownCharacterIsRefused(t *testing.T) {
 	t.Parallel()
 	w := seedWorld("test", "Test World", world.ModeNovel, world.PerspectiveThird)
 	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
@@ -330,35 +311,25 @@ func TestRelationshipsRefuseSelfDuplicateBlankDescriptionBlankTargetAndMalformed
 			makeChar(w.Key, "beta", "Beta"),
 		}
 	})
-
-	cases := []struct {
-		name string
-		raw  string
-	}{
-		{"self", `[{"with":"alpha","static":"Knows herself."}]`},
-		{"duplicate target", `[{"with":"beta","static":"One."},{"with":"beta","static":"Two."}]`},
-		{"blank description", `[{"with":"beta","static":"   \t "}]`},
-		{"blank target", `[{"with":"  ","static":"Missing target."}]`},
-		{"malformed json", `{not-json`},
+	cases := []struct{ name, partner, text string }{
+		{"self", "character:alpha", "Knows herself."},
+		{"blank text", "character:beta", "   \t "},
+		{"no partner", "", "Missing partner."},
+		{"unknown Character", "character:nobody", "Who?"},
 	}
 	for _, tc := range cases {
-		rec := postMultipart(t, a, "/worlds/test/characters/alpha", map[string]string{
-			"name":               "Alpha",
-			"description":        "Should not save",
-			"relationships_json": tc.raw,
-		})
+		rec := a.Post("/worlds/test/characters/alpha", formOf("partner", tc.partner, "relationship", tc.text))
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: status = %d %q, want 400", tc.name, rec.Code, rec.Body)
 		}
-		got := requireChar(t, a, "test", "alpha")
-		if got.Description != "Alpha desc" {
-			t.Errorf("%s: stored character changed to %+v", tc.name, got)
+		if got := requireChar(t, a, "test", "alpha"); len(got.Relationships) != 0 {
+			t.Errorf("%s: stored %+v", tc.name, got.Relationships)
 		}
 	}
 }
 
 // [docs/specs/characters.md] SCENARIO: 5
-func TestEditAndCreateFormsShowPlainTextTriggersAndListSeedImagesRecursively(t *testing.T) {
+func TestACharacterPageShowsHerRelationshipsAndPicturesFromEveryDataFolder(t *testing.T) {
 	t.Parallel()
 	w := redmistWorld()
 	seedDir := t.TempDir()
@@ -383,44 +354,16 @@ func TestEditAndCreateFormsShowPlainTextTriggersAndListSeedImagesRecursively(t *
 		t.Fatal(err)
 	}
 
-	editRec := a.Get("/fragment/worlds/redmist_estate/characters/gabriella/edit")
-	if editRec.Code != http.StatusOK {
-		t.Fatalf("GET edit = %d %q", editRec.Code, editRec.Body)
-	}
-	body := editRec.Body.String()
-	for _, want := range []string{
-		`name="id" value="gabriella" readonly`,
-		`row-flag`,
-		`ghost_char`,
-		`Gabriella Introduction`,
-		`Gabriella silent flag`,
-		`Edit them among the World's Events and Nudges.`,
+	body := getHTML(t, a, editURI("redmist_estate", "character/gabriella"))
+	contains(t, body,
+		"Gabriella desc</textarea>",
+		"ghost_char",
+		"Missing friend.",
 		`data-path="data/images/death_flag/sub_portrait.png"`,
 		`data-path="data/images/test_room.jpg"`,
-	} {
-		if !strings.Contains(body, want) {
-			t.Errorf("edit form missing %q\n%s", want, body)
-		}
-	}
-	if strings.Contains(body, "data-worlds-sel") {
-		t.Fatalf("edit form must not contain data-worlds-sel trigger links:\n%s", body)
-	}
+	)
 	if imgRec := a.Get("/data/images/test_room.jpg"); imgRec.Code != http.StatusOK {
 		t.Fatalf("GET seed dir image = %d, want 200", imgRec.Code)
-	}
-
-	newRec := a.Get("/fragment/worlds/redmist_estate/characters/new")
-	if newRec.Code != http.StatusOK {
-		t.Fatalf("GET new = %d %q", newRec.Code, newRec.Body)
-	}
-	newBody := newRec.Body.String()
-	for _, want := range []string{
-		`data-autokey`,
-		`Save this Character first.`,
-	} {
-		if !strings.Contains(newBody, want) {
-			t.Errorf("new form missing %q\n%s", want, newBody)
-		}
 	}
 }
 
@@ -495,9 +438,10 @@ func TestDeletingACharacterWorksWithActiveGamesLeavesRefsIntactAndBlocksKeyReuse
 	seeded := storedWorld(t, a, "redmist_estate").Triggers
 	before := baseRevision(t, a)
 	rec := a.Post("/worlds/redmist_estate/characters/gabriella/delete", url.Values{"name": {"Gabriella"}})
-	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
-		t.Fatalf("POST delete = %d %q, want empty 200", rec.Code, rec.Body)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST delete = %d %q, want 200", rec.Code, rec.Body)
 	}
+	contains(t, rec.Body.String(), "is deleted", "Test Intro")
 	expectBumped(t, a, before, rec)
 
 	if _, err := a.Store.Character(context.Background(), "redmist_estate", "gabriella"); err == nil {
@@ -529,12 +473,8 @@ func TestDeletingACharacterWorksWithActiveGamesLeavesRefsIntactAndBlocksKeyReuse
 		t.Fatalf("the Action after the delete did not update the state: %v", after)
 	}
 
-	reuse := postMultipart(t, a, "/worlds/redmist_estate/characters", map[string]string{
-		"id":   "gabriella",
-		"name": "Gabriella Returned",
-	})
-	if reuse.Code != http.StatusBadRequest {
-		t.Fatalf("reusing deleted seed key = %d %q, want 400", reuse.Code, reuse.Body)
+	if again := addCard(t, a, "/worlds/redmist_estate/characters", "Gabriella"); again == "gabriella" {
+		t.Fatal("a new Character took the key of the deleted one")
 	}
 }
 
@@ -553,9 +493,9 @@ func TestEditingOrDeletingADeletedCharacterOrMissingWorldAnswers404(t *testing.T
 		label string
 		rec   *httptest.ResponseRecorder
 	}{
-		{"GET edit", a.Get("/fragment/worlds/redmist_estate/characters/gabriella/edit")},
 		{"GET delete", a.Get("/fragment/worlds/redmist_estate/characters/gabriella/delete")},
-		{"POST update", postMultipart(t, a, "/worlds/redmist_estate/characters/gabriella", map[string]string{"name": "Gabriella", "relationships_json": "[]"})},
+		{"POST save", a.Post("/worlds/redmist_estate/characters/gabriella", formOf("name", "Gabriella"))},
+		{"POST portrait", postPortraits(t, a, "/worlds/redmist_estate/characters/gabriella", map[string]string{"headshot_image": ""})},
 		{"POST delete", a.Post("/worlds/redmist_estate/characters/gabriella/delete", url.Values{"name": {"Gabriella"}})},
 	} {
 		if tc.rec.Code != http.StatusNotFound {
@@ -571,8 +511,8 @@ func TestEditingOrDeletingADeletedCharacterOrMissingWorldAnswers404(t *testing.T
 		rec   *httptest.ResponseRecorder
 	}{
 		{"GET new missing world", a.Get("/fragment/worlds/no_such_world/characters/new")},
-		{"POST create missing world", postMultipart(t, a, "/worlds/no_such_world/characters", map[string]string{"id": "x", "name": "X"})},
-		{"POST update missing world", postMultipart(t, a, "/worlds/no_such_world/characters/x", map[string]string{"name": "X", "relationships_json": "[]"})},
+		{"POST add missing world", a.Post("/worlds/no_such_world/characters", formOf("name", "X"))},
+		{"POST save missing world", a.Post("/worlds/no_such_world/characters/x", formOf("name", "X"))},
 		{"POST delete missing world", a.Post("/worlds/no_such_world/characters/x/delete", url.Values{"name": {"X"}})},
 	} {
 		if tc.rec.Code != http.StatusNotFound || !strings.Contains(tc.rec.Body.String(), "no_such_world") {
@@ -604,18 +544,15 @@ func TestEditingACharacterReachesActionAndRetryPromptsOfARunningGame(t *testing.
 		s.Personas = []world.Persona{seedGuestPersona(w.Key)}
 	}))
 
-	rec := postMultipart(t, a, "/worlds/test/characters/character_1", map[string]string{
-		"name":               "ACTION_NAME_MARK",
-		"description":        "ACTION_DESC_MARK",
-		"personality":        "ACTION_PERS_MARK",
-		"scenario":           "ACTION_SCEN_MARK",
-		"example_dialogue":   "ACTION_DIAL_MARK",
-		"secrets":            "ACTION_SECR_MARK",
-		"relationships_json": "[]",
-	})
-	if rec.Code != http.StatusOK {
-		t.Fatalf("first edit = %d %q", rec.Code, rec.Body)
-	}
+	const page = "/worlds/test/characters/character_1"
+	saveFields(t, a, page,
+		"name", "ACTION_NAME_MARK",
+		"description", "ACTION_DESC_MARK",
+		"personality", "ACTION_PERS_MARK",
+		"scenario", "ACTION_SCEN_MARK",
+		"example_dialogue", "ACTION_DIAL_MARK",
+		"secrets", "ACTION_SECR_MARK",
+	)
 	a.Model.Queue("narration", mock.Reply{Text: "First narration."})
 	a.Model.Queue("quantifier", mock.Reply{Text: `{"current_room":"start","characters_present":["character_1"]}`})
 	a.Run("I speak to her.")
@@ -633,18 +570,15 @@ func TestEditingACharacterReachesActionAndRetryPromptsOfARunningGame(t *testing.
 	}
 
 	seen := len(a.Model.Requests())
-	rec = postMultipart(t, a, "/worlds/test/characters/character_1", map[string]string{
-		"name":               "RETRY_NAME_MARK",
-		"description":        "RETRY_DESC_MARK",
-		"personality":        "RETRY_PERS_MARK",
-		"scenario":           "RETRY_SCEN_MARK",
-		"example_dialogue":   "RETRY_DIAL_MARK",
-		"secrets":            "RETRY_SECR_MARK",
-		"relationships_json": `[{"with":"partner","static":"RETRY_REL_MARK"}]`,
-	})
-	if rec.Code != http.StatusOK {
-		t.Fatalf("second edit = %d %q", rec.Code, rec.Body)
-	}
+	saveFields(t, a, page,
+		"name", "RETRY_NAME_MARK",
+		"description", "RETRY_DESC_MARK",
+		"personality", "RETRY_PERS_MARK",
+		"scenario", "RETRY_SCEN_MARK",
+		"example_dialogue", "RETRY_DIAL_MARK",
+		"secrets", "RETRY_SECR_MARK",
+	)
+	postExpectEmpty200(t, a, page, formOf("partner", "character:partner", "relationship", "RETRY_REL_MARK"))
 	a.Model.Queue("narration", mock.Reply{Text: "Retried narration."})
 	a.Model.Queue("quantifier", mock.Reply{Text: `{"current_room":"start","characters_present":["character_1"]}`})
 	if code := postOnLastMessage(a, "/swipe/new"); code != http.StatusOK {
@@ -685,23 +619,14 @@ func TestUploadingAPortraitStoresServesAndShowsItInPortraitStrip(t *testing.T) {
 	webp := makeWebPBytes("profile-webp")
 	pngHash, webpHash := sha256Hex(png), sha256Hex(webp)
 
-	rec := postMultipart(t, a, "/worlds/test/characters", map[string]string{
-		"id":   "uploader",
-		"name": "Uploader",
-	},
+	uploader := "/worlds/test/characters/" + addCard(t, a, "/worlds/test/characters", "Uploader")
+	uploadPortraits(t, a, uploader, nil,
 		uploadPart{field: "headshot_upload", filename: "head.png", contentType: "image/png", data: png},
 		uploadPart{field: "profile_upload", filename: "prof.webp", contentType: "image/webp", data: webp},
 	)
-	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
-		t.Fatalf("create uploader = %d %q", rec.Code, rec.Body)
-	}
 
-	editBody := a.Get("/fragment/worlds/test/characters/uploader/edit").Body.String()
-	for _, want := range []string{catalogue.PathFor(pngHash), catalogue.PathFor(webpHash)} {
-		if !strings.Contains(editBody, want) {
-			t.Errorf("edit form missing %s", want)
-		}
-	}
+	uploaderURI := editURI("test", "character/"+path.Base(uploader))
+	contains(t, getHTML(t, a, uploaderURI), catalogue.PathFor(pngHash), catalogue.PathFor(webpHash))
 	for _, tc := range []struct {
 		hash string
 		mime string
@@ -722,13 +647,8 @@ func TestUploadingAPortraitStoresServesAndShowsItInPortraitStrip(t *testing.T) {
 
 	jpeg := makeJPEGBytes("disguised-svg")
 	jpegHash := sha256Hex(jpeg)
-	upd := postMultipart(t, a, "/worlds/test/characters/character_1", map[string]string{
-		"name":               "Test Character",
-		"relationships_json": "[]",
-	}, uploadPart{field: "headshot_upload", filename: "evil.svg", contentType: "image/svg+xml", data: jpeg})
-	if upd.Code != http.StatusOK {
-		t.Fatalf("upload spoofed jpeg = %d %q", upd.Code, upd.Body)
-	}
+	uploadPortraits(t, a, "/worlds/test/characters/character_1", nil,
+		uploadPart{field: "headshot_upload", filename: "evil.svg", contentType: "image/svg+xml", data: jpeg})
 	sidebar := a.Screen("visual-sidebar")
 	if !strings.Contains(sidebar, catalogue.PathFor(jpegHash)) || !strings.Contains(sidebar, "Test Character") {
 		t.Fatalf("portrait strip missing uploaded headshot:\n%s", sidebar)
@@ -740,30 +660,20 @@ func TestUploadingAPortraitStoresServesAndShowsItInPortraitStrip(t *testing.T) {
 	tenMBBase := makePNGBytes("ten-mb")
 	exact10MB := padPNGToSize(tenMBBase, catalogue.MaxImageBytes)
 	bigHash := sha256Hex(tenMBBase)
-	bigRec := postMultipart(t, a, "/worlds/test/characters", map[string]string{
-		"id":   "ten_mb",
-		"name": "Ten MB",
-	}, uploadPart{field: "profile_upload", filename: "exact.png", contentType: "image/png", data: exact10MB})
-	if bigRec.Code != http.StatusOK || a.Get(catalogue.PathFor(bigHash)).Code != http.StatusOK {
-		t.Fatalf("exact 10 MB upload failed: %d %q", bigRec.Code, bigRec.Body)
+	uploadPortraits(t, a, "/worlds/test/characters/"+addCard(t, a, "/worlds/test/characters", "Ten MB"), nil,
+		uploadPart{field: "profile_upload", filename: "exact.png", contentType: "image/png", data: exact10MB})
+	if code := a.Get(catalogue.PathFor(bigHash)).Code; code != http.StatusOK {
+		t.Fatalf("exact 10 MB upload: GET = %d", code)
 	}
 
-	keepRec := postMultipart(t, a, "/worlds/test/characters/uploader", map[string]string{
-		"name":               "Uploader",
-		"headshot_image":     catalogue.PathFor(pngHash),
-		"profile_image":      catalogue.PathFor(webpHash),
-		"relationships_json": "[]",
+	uploadPortraits(t, a, uploader, map[string]string{
+		"headshot_image": catalogue.PathFor(pngHash),
+		"profile_image":  catalogue.PathFor(webpHash),
 	},
 		uploadPart{field: "headshot_upload", filename: "", data: nil},
 		uploadPart{field: "profile_upload", filename: "", data: nil},
 	)
-	if keepRec.Code != http.StatusOK {
-		t.Fatalf("keep uploads = %d %q", keepRec.Code, keepRec.Body)
-	}
-	editAfter := a.Get("/fragment/worlds/test/characters/uploader/edit").Body.String()
-	if !strings.Contains(editAfter, catalogue.PathFor(pngHash)) || !strings.Contains(editAfter, catalogue.PathFor(webpHash)) {
-		t.Fatalf("empty file parts wiped stored image paths")
-	}
+	contains(t, getHTML(t, a, uploaderURI), catalogue.PathFor(pngHash), catalogue.PathFor(webpHash))
 }
 
 // [docs/specs/characters.md] SCENARIO: 11
@@ -771,11 +681,9 @@ func TestRefusedPortraitTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 	t.Parallel()
 	w := seedWorld("test", "Test World", world.ModeNovel, world.PerspectiveThird)
 	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
-		s.Characters = []world.Character{makeChar(w.Key, "shipped_tomb", "Shipped Tomb")}
+		s.Characters = []world.Character{makeChar(w.Key, "target", "Target")}
 	})
-	if _, err := a.Characters.Delete(context.Background(), w.Key, "shipped_tomb"); err != nil {
-		t.Fatal(err)
-	}
+	const page = "/worlds/test/characters/target"
 
 	for _, tc := range []struct {
 		label    string
@@ -789,10 +697,7 @@ func TestRefusedPortraitTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 		{"two_byte_jpeg", "x.jpg", []byte{0xFF, 0xD8}},
 		{"empty named file", "empty.png", nil},
 	} {
-		rec := postMultipart(t, a, "/worlds/test/characters", map[string]string{
-			"id":   "bad_" + strings.ReplaceAll(tc.label, " ", "_"),
-			"name": "Bad " + tc.label,
-		}, uploadPart{field: "headshot_upload", filename: tc.filename, data: tc.data})
+		rec := postPortraits(t, a, page, nil, uploadPart{field: "headshot_upload", filename: tc.filename, data: tc.data})
 		if rec.Code != http.StatusBadRequest ||
 			!strings.Contains(rec.Body.String(), "headshot") ||
 			!strings.Contains(rec.Body.String(), "PNG, JPEG or WebP") {
@@ -811,10 +716,7 @@ func TestRefusedPortraitTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 		{"huge_pixels", "huge.png", testimages.FakePNGHeader(100000, 100000), "more than 40 million pixels"},
 		{"damaged_png", "broken.png", makePNGBytes("broken")[:20], "damaged or not a valid image"},
 	} {
-		rec := postMultipart(t, a, "/worlds/test/characters", map[string]string{
-			"id":   "bad_" + tc.label,
-			"name": "Bad " + tc.label,
-		}, uploadPart{field: "headshot_upload", filename: tc.filename, data: tc.data})
+		rec := postPortraits(t, a, page, nil, uploadPart{field: "headshot_upload", filename: tc.filename, data: tc.data})
 		if rec.Code != http.StatusBadRequest ||
 			!strings.Contains(rec.Body.String(), "headshot image") ||
 			!strings.Contains(rec.Body.String(), tc.want) {
@@ -823,69 +725,39 @@ func TestRefusedPortraitTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 	}
 
 	over10MB := append(makePNGBytes(""), bytes.Repeat([]byte{1}, catalogue.MaxImageBytes)...)
-	overRec := postMultipart(t, a, "/worlds/test/characters", map[string]string{
-		"id":   "over_ten",
-		"name": "Over Ten",
-	}, uploadPart{field: "profile_upload", filename: "huge.png", data: over10MB})
+	overRec := postPortraits(t, a, page, nil, uploadPart{field: "profile_upload", filename: "huge.png", data: over10MB})
 	if overRec.Code != http.StatusBadRequest || !strings.Contains(overRec.Body.String(), "10 MB") {
 		t.Fatalf("over 10 MB = %d %q, want 400 naming 10 MB", overRec.Code, overRec.Body)
 	}
 
 	over21MB := bytes.Repeat([]byte{1}, catalogue.CardFormBodyLimitBytes+1024)
-	body21Rec := postMultipart(t, a, "/worlds/test/characters", map[string]string{
-		"id":   "over_21",
-		"name": "Over 21",
-	}, uploadPart{field: "profile_upload", filename: "too_big.bin", data: over21MB})
+	body21Rec := postPortraits(t, a, page, nil, uploadPart{field: "profile_upload", filename: "too_big.bin", data: over21MB})
 	if body21Rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(body21Rec.Body.String(), "21 MB") {
 		t.Fatalf("over 21 MB = %d %q, want 413 naming 21 MB", body21Rec.Code, body21Rec.Body)
 	}
 
 	validPNG := makePNGBytes("should-not-persist")
 	validHash := sha256Hex(validPNG)
-	blankName := postMultipart(t, a, "/worlds/test/characters", map[string]string{
-		"id":   "blank_name_char",
-		"name": "   ",
-	}, uploadPart{field: "headshot_upload", filename: "ok.png", data: validPNG})
-	if blankName.Code != http.StatusBadRequest {
-		t.Fatalf("blank name + valid png = %d %q, want 400", blankName.Code, blankName.Body)
-	}
-
-	missingChar := postMultipart(t, a, "/worlds/test/characters/gone", map[string]string{
-		"name":               "Gone",
-		"relationships_json": "[]",
-	}, uploadPart{field: "headshot_upload", filename: "ok.png", data: validPNG})
+	missingChar := postPortraits(t, a, "/worlds/test/characters/gone", nil,
+		uploadPart{field: "headshot_upload", filename: "ok.png", data: validPNG})
 	if missingChar.Code != http.StatusNotFound {
 		t.Fatalf("missing char + valid png = %d %q, want 404", missingChar.Code, missingChar.Body)
 	}
 
 	missingHash := sha256Hex([]byte("never-uploaded"))
-	missingRef := postMultipart(t, a, "/worlds/test/characters", map[string]string{
-		"id":             "missing_ref_char",
-		"name":           "Missing Ref",
-		"headshot_image": catalogue.PathFor(missingHash),
-	})
+	missingRef := postPortraits(t, a, page, map[string]string{"headshot_image": catalogue.PathFor(missingHash)})
 	if missingRef.Code != http.StatusBadRequest || !strings.Contains(missingRef.Body.String(), "no longer stored") {
 		t.Fatalf("missing ref = %d %q, want 400 naming no longer stored", missingRef.Code, missingRef.Body)
 	}
 
-	reservedRec := postMultipart(t, a, "/worlds/test/characters", map[string]string{
-		"id":   "shipped_tomb",
-		"name": "Reserved Key",
-	}, uploadPart{field: "headshot_upload", filename: "ok.png", data: validPNG})
-	if reservedRec.Code != http.StatusBadRequest {
-		t.Fatalf("reserved key + valid png = %d %q, want 400", reservedRec.Code, reservedRec.Body)
+	if got := requireChar(t, a, "test", "target"); got.HeadshotImage != "" || got.ProfileImage != "" {
+		t.Fatalf("a refused save named a picture: %+v", got)
 	}
-
 	if rec := a.Get(catalogue.PathFor(validHash)); rec.Code != http.StatusNotFound {
 		t.Fatalf("valid PNG from failed saves was stored: %d", rec.Code)
 	}
 	if hashes, err := a.Store.ListImageHashes(context.Background()); err != nil || len(hashes) != 0 {
 		t.Fatalf("ListImageHashes after failed saves = (%v, %v), want empty", hashes, err)
-	}
-	for _, key := range []string{"over_ten", "over_21", "blank_name_char", "missing_ref_char", "shipped_tomb", "bad_animated_png", "bad_animated_webp", "bad_huge_pixels", "bad_damaged_png"} {
-		if rec := a.Get("/fragment/worlds/test/characters/" + key + "/edit"); rec.Code != http.StatusNotFound {
-			t.Errorf("refused character %s unexpectedly exists: %d", key, rec.Code)
-		}
 	}
 	if rec := a.Get(catalogue.PathFor(missingHash)); rec.Code != http.StatusNotFound {
 		t.Fatalf("missing hash GET = %d, want 404", rec.Code)
@@ -906,13 +778,11 @@ func TestUnreferencedUploadIsDeletedAndSharedUploadStays(t *testing.T) {
 	shared := makePNGBytes("shared-upload")
 	sharedHash := sha256Hex(shared)
 	sharedPath := catalogue.PathFor(sharedHash)
-	if rec := postMultipart(t, a, "/worlds/test/characters", map[string]string{"id": "uploader", "name": "Uploader"},
-		uploadPart{field: "headshot_upload", filename: "s.png", data: shared}); rec.Code != http.StatusOK {
-		t.Fatalf("create uploader = %d %q", rec.Code, rec.Body)
-	}
-	if rec := postMultipart(t, a, "/worlds/second_world/characters", map[string]string{"id": "twin", "name": "Twin", "headshot_image": sharedPath}); rec.Code != http.StatusOK {
-		t.Fatalf("create twin = %d %q", rec.Code, rec.Body)
-	}
+	uploaderKey := addCard(t, a, "/worlds/test/characters", "Uploader")
+	uploader := "/worlds/test/characters/" + uploaderKey
+	uploadPortraits(t, a, uploader, nil, uploadPart{field: "headshot_upload", filename: "s.png", data: shared})
+	twin := "/worlds/second_world/characters/" + addCard(t, a, "/worlds/second_world/characters", "Twin")
+	uploadPortraits(t, a, twin, map[string]string{"headshot_image": sharedPath})
 	if err := storetest.SavePersona(context.Background(), a.Store, world.Persona{
 		Key:       "keeper",
 		CardSheet: world.CardSheet{Name: "Keeper", HeadshotImage: sharedPath},
@@ -923,15 +793,11 @@ func TestUnreferencedUploadIsDeletedAndSharedUploadStays(t *testing.T) {
 		t.Fatal("shared image should be served")
 	}
 
-	if rec := postMultipart(t, a, "/worlds/test/characters/uploader", map[string]string{
-		"name": "Uploader", "headshot_image": "", "relationships_json": "[]",
-	}); rec.Code != http.StatusOK {
-		t.Fatalf("clear uploader = %d %q", rec.Code, rec.Body)
-	}
+	uploadPortraits(t, a, uploader, map[string]string{"headshot_image": ""})
 	if a.Get(sharedPath).Code != http.StatusOK {
 		t.Fatal("shared image deleted while twin and keeper still name it")
 	}
-	if rec := a.Post("/worlds/second_world/characters/twin/delete", url.Values{"name": {"Twin"}}); rec.Code != http.StatusOK {
+	if rec := a.Post(twin+"/delete", url.Values{"name": {"Twin"}}); rec.Code != http.StatusOK {
 		t.Fatalf("delete twin = %d %q", rec.Code, rec.Body)
 	}
 	if a.Get(sharedPath).Code != http.StatusOK {
@@ -951,22 +817,17 @@ func TestUnreferencedUploadIsDeletedAndSharedUploadStays(t *testing.T) {
 	second := makeJPEGBytes("second")
 	third := makeWebPBytes("third")
 	p1, p2, p3 := catalogue.PathFor(sha256Hex(first)), catalogue.PathFor(sha256Hex(second)), catalogue.PathFor(sha256Hex(third))
-	if rec := postMultipart(t, a, "/worlds/test/characters/uploader", map[string]string{"name": "Uploader", "relationships_json": "[]"},
+	uploadPortraits(t, a, uploader, nil,
 		uploadPart{field: "headshot_upload", filename: "1.png", data: first},
 		uploadPart{field: "profile_upload", filename: "2.jpg", data: second},
-	); rec.Code != http.StatusOK {
-		t.Fatalf("save 1+2 = %d %q", rec.Code, rec.Body)
-	}
-	if rec := postMultipart(t, a, "/worlds/test/characters/uploader", map[string]string{
-		"name": "Uploader", "profile_image": p2, "relationships_json": "[]",
-	}, uploadPart{field: "headshot_upload", filename: "3.webp", data: third}); rec.Code != http.StatusOK {
-		t.Fatalf("save 3+keep2 = %d %q", rec.Code, rec.Body)
-	}
+	)
+	uploadPortraits(t, a, uploader, map[string]string{"profile_image": p2},
+		uploadPart{field: "headshot_upload", filename: "3.webp", data: third})
 	if a.Get(p1).Code != http.StatusOK || a.Get(p2).Code != http.StatusOK || a.Get(p3).Code != http.StatusOK {
 		t.Fatalf("unexpected GC state after replace: p1=%d p2=%d p3=%d", a.Get(p1).Code, a.Get(p2).Code, a.Get(p3).Code)
 	}
 
-	if rec := a.Post("/worlds/test/characters/uploader/delete", url.Values{"name": {"Uploader"}}); rec.Code != http.StatusOK {
+	if rec := a.Post(uploader+"/delete", url.Values{"name": {"Uploader"}}); rec.Code != http.StatusOK {
 		t.Fatalf("delete uploader = %d %q", rec.Code, rec.Body)
 	}
 	for _, path := range []string{sharedPath, p1, p2, p3} {
@@ -990,12 +851,10 @@ func TestPortraitPickerListsUploadsAfterSeedImages(t *testing.T) {
 
 	png := makePNGBytes("picker-upload")
 	uploadPath := catalogue.PathFor(sha256Hex(png))
-	if rec := postMultipart(t, a, "/worlds/test/characters", map[string]string{"id": "uploader", "name": "Uploader"},
-		uploadPart{field: "headshot_upload", filename: "p.png", data: png}); rec.Code != http.StatusOK {
-		t.Fatalf("create uploader = %d %q", rec.Code, rec.Body)
-	}
+	key := addCard(t, a, "/worlds/test/characters", "Uploader")
+	uploadPortraits(t, a, "/worlds/test/characters/"+key, nil, uploadPart{field: "headshot_upload", filename: "p.png", data: png})
 
-	body := a.Get("/fragment/worlds/test/characters/new").Body.String()
+	body := getHTML(t, a, editURI("test", "character/"+key))
 	slots := strings.Split(body, `data-slot-grid`)
 	if len(slots) != 3 {
 		t.Fatalf("expected 2 portrait slot grids, got %d", len(slots)-1)
@@ -1122,27 +981,17 @@ func TestCopyingACharacterToOtherWorldsKeepsOrSuffixesKeyAndLeavesRunningGameUnc
 			t.Fatalf("copy to %s = %d %q", tc.target, rec.Code, rec.Body)
 		}
 		wantAddress := fmt.Sprintf("world/%s/edit/character/%s", tc.target, tc.wantKey)
-		wantEdit := fmt.Sprintf("/fragment/worlds/%s/characters/%s/edit", tc.target, tc.wantKey)
-		if rec.Header().Get("X-Chronicler-World-Address") != wantAddress || rec.Header().Get("X-Chronicler-Copy-Edit") != wantEdit {
-			t.Fatalf("copy headers = (%q, %q), want (%q, %q)",
-				rec.Header().Get("X-Chronicler-World-Address"),
-				rec.Header().Get("X-Chronicler-Copy-Edit"),
-				wantAddress, wantEdit)
+		if got := rec.Header().Get("X-Chronicler-World-Address"); got != wantAddress {
+			t.Fatalf("copy address = %q, want %q", got, wantAddress)
 		}
-		editBody := a.Get(wantEdit).Body.String()
-		for _, want := range []string{
-			fmt.Sprintf(`name="id" value="%s" readonly`, tc.wantKey),
+		contains(t, getHTML(t, a, editURI(tc.target, "character/"+tc.wantKey)),
 			"Sharp eyes.",
 			"data/images/gabriella_headshot.png",
 			"data/images/gabriella.png",
 			"brooch",
 			"Still misses her.",
-			"row-flag",
-		} {
-			if !strings.Contains(editBody, want) {
-				t.Errorf("copy editor for %s missing %q", tc.target, want)
-			}
-		}
+			"names nobody",
+		)
 		if len(storedWorld(t, a, ident.WorldKey(tc.target)).Triggers) != 0 {
 			t.Errorf("target world %s unexpectedly received a trigger", tc.target)
 		}
@@ -1275,23 +1124,22 @@ func TestCopiedCharacterSharesUploadedPortraitUntilBothAreDeleted(t *testing.T) 
 
 	png := makePNGBytes("copy-shared")
 	path := catalogue.PathFor(sha256Hex(png))
-	if rec := postMultipart(t, a, "/worlds/source_world/characters", map[string]string{"id": "uploader", "name": "Uploader"},
-		uploadPart{field: "headshot_upload", filename: "u.png", data: png}); rec.Code != http.StatusOK {
-		t.Fatalf("create uploader = %d %q", rec.Code, rec.Body)
-	}
-	if rec := a.Post("/worlds/source_world/characters/uploader/copy", url.Values{"target": {"world:target_world"}}); rec.Code != http.StatusOK {
+	key := addCard(t, a, "/worlds/source_world/characters", "Uploader")
+	source := "/worlds/source_world/characters/" + key
+	uploadPortraits(t, a, source, nil, uploadPart{field: "headshot_upload", filename: "u.png", data: png})
+	if rec := a.Post(source+"/copy", url.Values{"target": {"world:target_world"}}); rec.Code != http.StatusOK {
 		t.Fatalf("copy uploader = %d %q", rec.Code, rec.Body)
 	}
 	if rec := a.Get(path); rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), png) {
 		t.Fatalf("GET after copy = %d len=%d", rec.Code, rec.Body.Len())
 	}
-	if rec := a.Post("/worlds/source_world/characters/uploader/delete", url.Values{"name": {"Uploader"}}); rec.Code != http.StatusOK {
+	if rec := a.Post(source+"/delete", url.Values{"name": {"Uploader"}}); rec.Code != http.StatusOK {
 		t.Fatalf("delete source = %d %q", rec.Code, rec.Body)
 	}
 	if rec := a.Get(path); rec.Code != http.StatusOK {
 		t.Fatalf("GET after source delete = %d, want 200", rec.Code)
 	}
-	if rec := a.Post("/worlds/target_world/characters/uploader/delete", url.Values{"name": {"Uploader"}}); rec.Code != http.StatusOK {
+	if rec := a.Post("/worlds/target_world/characters/"+key+"/delete", url.Values{"name": {"Uploader"}}); rec.Code != http.StatusOK {
 		t.Fatalf("delete copy = %d %q", rec.Code, rec.Body)
 	}
 	if rec := a.Get(path); rec.Code != http.StatusOK {
@@ -1308,7 +1156,7 @@ func TestCopiedCharacterSharesUploadedPortraitUntilBothAreDeleted(t *testing.T) 
 }
 
 // [docs/specs/characters.md] SCENARIO: 19
-func TestCharacterEditFormAndCopyPreservePersonaRelationship(t *testing.T) {
+func TestCharacterPageAndCopyPreservePersonaRelationship(t *testing.T) {
 	t.Parallel()
 	src := seedWorld("source_world", "Source World", world.ModeNovel, world.PerspectiveThird)
 	dst := seedWorld("target_world", "Target World", world.ModeNovel, world.PerspectiveThird)
@@ -1324,32 +1172,14 @@ func TestCharacterEditFormAndCopyPreservePersonaRelationship(t *testing.T) {
 		s.Personas = nil
 	}))
 
-	editForm := a.Get("/fragment/worlds/source_world/characters/aria/edit")
-	if editForm.Code != http.StatusOK {
-		t.Fatalf("GET edit form = %d %q", editForm.Code, editForm.Body)
-	}
-	body := editForm.Body.String()
-	if !strings.Contains(body, `<option value="" data-rel-persona selected>Persona</option>`) {
-		t.Fatalf("expected Persona option in edit form: %s", body)
-	}
-	if strings.Contains(body, "(missing Character)") {
-		t.Fatalf("WithPersona row must not render as missing Character: %s", body)
+	const page = "/worlds/source_world/characters/aria"
+	body := getHTML(t, a, editURI("source_world", "character/aria"))
+	contains(t, body, "Trusts the traveler.", "Knows Bram.")
+	if strings.Contains(body, "names nobody") {
+		t.Fatalf("the relationship with the Persona is shown as missing: %s", body)
 	}
 
-	relsJSON, err := json.Marshal([]world.Relationship{
-		{WithPersona: true, Static: "Updated Persona bond."},
-		{With: "bram", Static: "Knows Bram."},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	editResp := postMultipart(t, a, "/worlds/source_world/characters/aria", map[string]string{
-		"name":               "Aria",
-		"relationships_json": string(relsJSON),
-	})
-	if editResp.Code != http.StatusOK {
-		t.Fatalf("POST edit with WithPersona = %d %q", editResp.Code, editResp.Body)
-	}
+	postExpectEmpty200(t, a, page, formOf("partner", "persona", "relationship", "Updated Persona bond."))
 	edited := requireChar(t, a, "source_world", "aria")
 	wantRels := []world.Relationship{
 		{WithPersona: true, Static: "Updated Persona bond."},

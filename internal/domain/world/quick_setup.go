@@ -66,7 +66,7 @@ func (q QuickSetup) NewContents(newTag func() string) (Contents, error) {
 	if err != nil {
 		return Contents{}, &FieldError{QuickSetupCharacter, err}
 	}
-	if _, err := c.EditCharacter(character, CharacterEdit{Description: &q.CharacterDescription}); err != nil {
+	if _, err := c.EditCharacter(character, CharacterEdit{CardEdit: CardEdit{Description: &q.CharacterDescription}}); err != nil {
 		return Contents{}, err
 	}
 	if err := c.addPersona(q.Persona, q.PersonaDescription, newTag()); err != nil {

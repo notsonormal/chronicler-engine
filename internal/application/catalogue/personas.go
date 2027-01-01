@@ -14,11 +14,9 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// An empty WorldKey denotes a Free Persona.
+// PersonaFormContext is what the dialog of a Free Persona edits. Persona is nil for a new one.
 type PersonaFormContext struct {
-	WorldKey  ident.WorldKey
-	WorldName string
-	Persona   *world.Persona
+	Persona *world.Persona
 }
 
 // Personas writes each World Persona with an edit of her World, so Undo of the World covers her.
@@ -39,28 +37,8 @@ func (s *Personas) Get(ctx context.Context, key ident.PersonaKey) (world.Persona
 	return p, err
 }
 
-func (s *Personas) NewWorldContext(ctx context.Context, worldKey ident.WorldKey) (PersonaFormContext, error) {
-	w, err := s.requireWorld(ctx, worldKey)
-	if err != nil {
-		return PersonaFormContext{}, err
-	}
-	return PersonaFormContext{WorldKey: w.Key, WorldName: w.Name}, nil
-}
-
 func (s *Personas) NewFreeContext() PersonaFormContext {
 	return PersonaFormContext{}
-}
-
-func (s *Personas) EditWorldContext(ctx context.Context, worldKey ident.WorldKey, key ident.PersonaKey) (PersonaFormContext, error) {
-	w, err := s.requireWorld(ctx, worldKey)
-	if err != nil {
-		return PersonaFormContext{}, err
-	}
-	p, err := s.requirePersonaInPlace(ctx, worldKey, key)
-	if err != nil {
-		return PersonaFormContext{}, err
-	}
-	return PersonaFormContext{WorldKey: w.Key, WorldName: w.Name, Persona: &p}, nil
 }
 
 func (s *Personas) EditFreeContext(ctx context.Context, key ident.PersonaKey) (PersonaFormContext, error) {
@@ -105,15 +83,8 @@ func (s *Personas) CopyContext(ctx context.Context, sourceWorldKey ident.WorldKe
 	}, nil
 }
 
-func (s *Personas) Create(ctx context.Context, worldKey ident.WorldKey, card world.Persona, uploads PortraitUploads) (world.Persona, error) {
-	var worldName string
-	if worldKey != "" {
-		w, err := s.requireWorld(ctx, worldKey)
-		if err != nil {
-			return world.Persona{}, err
-		}
-		worldName = w.Name
-	}
+// Create makes a new Free Persona. A World Persona starts with Add.
+func (s *Personas) Create(ctx context.Context, card world.Persona, uploads PortraitUploads) (world.Persona, error) {
 	keyStr, err := world.ValidateCardKey(string(card.Key), "Persona")
 	if err != nil {
 		return world.Persona{}, invalid(err.Error())
@@ -128,40 +99,11 @@ func (s *Personas) Create(ctx context.Context, worldKey ident.WorldKey, card wor
 			return world.Persona{}, fmt.Errorf("%w: A Persona with key '%s' already exists", errtext.ErrDuplicateName, key)
 		}
 	}
-	// A card that is refused as it is says so before its uploads are read.
-	prepared, err := preparePersona(worldKey, worldName, existing, key, "", card)
-	if err != nil {
-		return world.Persona{}, err
+	prepared, err := s.saveFree(ctx, existing, key, "", card, uploads)
+	if errors.Is(err, errtext.ErrKeyReserved) {
+		return world.Persona{}, fmt.Errorf("%w: Persona key '%s' was deleted and cannot be reused", errtext.ErrKeyReserved, key)
 	}
-	images, err := uploads.AttachTo(&card.CardSheet)
-	if err != nil {
-		return world.Persona{}, err
-	}
-	if worldKey == "" {
-		if prepared, err = preparePersona("", "", existing, key, "", card); err == nil {
-			err = s.store.SavePersona(ctx, prepared, images...)
-		}
-	} else {
-		err = s.worlds.editContents(ctx, worldKey, func(c *world.Contents) error {
-			c.NewImages = images
-			if _, ok := c.Personas[key]; ok {
-				return fmt.Errorf("%w: A Persona with key '%s' already exists", errtext.ErrDuplicateName, key)
-			}
-			var err error
-			if prepared, err = preparePersona(worldKey, c.World.Name, c.PersonaList(), key, "", card); err != nil {
-				return err
-			}
-			c.Personas[key] = prepared.CardSheet
-			return nil
-		})
-	}
-	if err != nil {
-		if errors.Is(err, errtext.ErrKeyReserved) {
-			return world.Persona{}, fmt.Errorf("%w: Persona key '%s' was deleted and cannot be reused", errtext.ErrKeyReserved, key)
-		}
-		return world.Persona{}, mapUnknownImageError(card.CardSheet, err)
-	}
-	return prepared, nil
+	return prepared, err
 }
 
 func (s *Personas) Copy(ctx context.Context, sourceWorldKey ident.WorldKey, sourceKey ident.PersonaKey, targetWorldKey ident.WorldKey) (world.Persona, error) {
@@ -230,47 +172,50 @@ func (s *Personas) Copy(ctx context.Context, sourceWorldKey ident.WorldKey, sour
 	}
 }
 
-func (s *Personas) Update(ctx context.Context, worldKey ident.WorldKey, key ident.PersonaKey, card world.Persona, uploads PortraitUploads) (world.Persona, error) {
-	var worldName string
-	if worldKey != "" {
-		w, err := s.requireWorld(ctx, worldKey)
-		if err != nil {
-			return world.Persona{}, err
-		}
-		worldName = w.Name
-	}
+// Update saves the card of a Free Persona.
+func (s *Personas) Update(ctx context.Context, key ident.PersonaKey, card world.Persona, uploads PortraitUploads) (world.Persona, error) {
 	existing, err := s.store.Personas(ctx)
 	if err != nil {
 		return world.Persona{}, err
 	}
-	// The checks run before the uploads are stored, and again in the write.
-	prepared, err := preparePersona(worldKey, worldName, existing, key, key, card)
-	if err != nil {
+	return s.saveFree(ctx, existing, key, key, card, uploads)
+}
+
+func (s *Personas) saveFree(
+	ctx context.Context, existing []world.Persona, key, exceptKey ident.PersonaKey, card world.Persona, uploads PortraitUploads,
+) (world.Persona, error) {
+	// A card that is refused as it is says so before its uploads are read.
+	if _, err := preparePersona("", "", existing, key, exceptKey, card); err != nil {
 		return world.Persona{}, err
 	}
 	images, err := uploads.AttachTo(&card.CardSheet)
 	if err != nil {
 		return world.Persona{}, err
 	}
-	if worldKey == "" {
-		if prepared, err = preparePersona("", "", existing, key, key, card); err == nil {
-			err = s.store.SavePersona(ctx, prepared, images...)
-		}
-	} else {
-		err = s.worlds.editContents(ctx, worldKey, func(c *world.Contents) error {
-			c.NewImages = images
-			var err error
-			if prepared, err = preparePersona(worldKey, c.World.Name, c.PersonaList(), key, key, card); err != nil {
-				return err
-			}
-			c.Personas[key] = prepared.CardSheet
-			return nil
-		})
-	}
+	prepared, err := preparePersona("", "", existing, key, exceptKey, card)
 	if err != nil {
+		return world.Persona{}, err
+	}
+	if err := s.store.SavePersona(ctx, prepared, images...); err != nil {
 		return world.Persona{}, mapUnknownImageError(card.CardSheet, err)
 	}
 	return prepared, nil
+}
+
+// Add puts a new World Persona with that name into the World and gives her key.
+func (s *Personas) Add(ctx context.Context, worldKey ident.WorldKey, name string) (ident.PersonaKey, error) {
+	return addPart(ctx, s.worlds, worldKey, func(c *world.Contents, tag string) (ident.PersonaKey, error) {
+		return c.AddPersona(name, tag)
+	})
+}
+
+// Edit changes the fields that edit names of a World Persona, as Characters.Edit does.
+func (s *Personas) Edit(
+	ctx context.Context, worldKey ident.WorldKey, key ident.PersonaKey, edit world.CardEdit, uploads PortraitUploads,
+) (world.AlsoChanged, error) {
+	return editCard(ctx, s.worlds, worldKey, &edit, uploads, func(c *world.Contents) (world.AlsoChanged, error) {
+		return c.EditPersona(key, edit)
+	})
 }
 
 // When Games still use the Persona, the returned error wraps errtext.ErrInUse and names those

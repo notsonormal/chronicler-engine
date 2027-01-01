@@ -802,6 +802,8 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 	cfg.Connections[0].Provider = settings.ProviderOpenRouter
 	cfg.Connections[0].APIKey = keySentinel
 	a := appWithSettings(t, cfg, harness.WithSeed(func(s *ports.Shipped) {
+		s.Worlds[0].Scenarios = []world.Scenario{{ID: "test_intro", Name: "Intro", StartingRoomID: "roof", Text: "Opening."}}
+		s.Worlds[0].Lorebook.Entries = []world.LoreEntry{{Key: "bell", Name: "Bell", Text: "Cast.", Mode: world.LoadAlwaysOn}}
 		s.Worlds[0].Objectives = []world.Objective{{
 			Key:       "obj_1",
 			Direction: "Climb the tower.",
@@ -938,6 +940,9 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 		target = strings.NewReplacer(
 			"{world_key}", "tower",
 			"{trigger_key}", "t1",
+			"/scenarios/{key}", "/scenarios/test_intro",
+			"/lore/{key}", "/lore/bell",
+			"{number}", "1",
 			"{objective_key}", "obj_1",
 			"{hash}", imgHash,
 			"{index}", "0",

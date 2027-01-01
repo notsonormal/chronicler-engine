@@ -105,6 +105,40 @@ func (s *Worlds) DeleteLoreEntry(ctx context.Context, key ident.WorldKey, lore i
 	return s.changeWorld(ctx, key, func(w *world.World) (world.AlsoChanged, error) { return w.DeleteLoreEntry(lore) })
 }
 
+// editCard runs the edit of one card, with the portraits that were uploaded for it. An upload takes
+// the place of the picture that edit names for its slot.
+func editCard(
+	ctx context.Context, s *Worlds, key ident.WorldKey, edit *world.CardEdit, uploads PortraitUploads,
+	change func(*world.Contents) (world.AlsoChanged, error),
+) (world.AlsoChanged, error) {
+	var uploaded world.CardSheet
+	images, err := uploads.AttachTo(&uploaded)
+	if err != nil {
+		return world.AlsoChanged{}, err
+	}
+	if uploaded.ProfileImage != "" {
+		edit.ProfileImage = &uploaded.ProfileImage
+	}
+	if uploaded.HeadshotImage != "" {
+		edit.HeadshotImage = &uploaded.HeadshotImage
+	}
+	changes, err := s.changeContents(ctx, key, func(c *world.Contents) (world.AlsoChanged, error) {
+		c.NewImages = images
+		return change(c)
+	})
+	if err != nil {
+		var named world.CardSheet
+		if edit.ProfileImage != nil {
+			named.ProfileImage = *edit.ProfileImage
+		}
+		if edit.HeadshotImage != nil {
+			named.HeadshotImage = *edit.HeadshotImage
+		}
+		return world.AlsoChanged{}, mapUnknownImageError(named, err)
+	}
+	return changes, nil
+}
+
 // QuickSetup makes a new World from the form, in one write, and gives its key.
 func (s *Worlds) QuickSetup(ctx context.Context, form world.QuickSetup) (ident.WorldKey, error) {
 	for {

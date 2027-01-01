@@ -57,32 +57,14 @@ func seedRichGameForExport(t *testing.T, a *harness.App, worldKey ident.WorldKey
 	t.Helper()
 	ctx := context.Background()
 
-	var body bytes.Buffer
-	mw := multipart.NewWriter(&body)
-	for k, v := range map[string]string{
-		"id":          "hero_ally",
-		"name":        "Hero Ally",
-		"description": "Role: Loyal companion. Appearance: Tall.",
-	} {
-		if err := mw.WriteField(k, v); err != nil {
-			t.Fatal(err)
-		}
-	}
-	fw, err := mw.CreateFormFile("headshot_upload", "ally.png")
-	if err != nil {
+	if err := storetest.SaveCharacter(ctx, a.Store, world.Character{
+		WorldKey: worldKey, ID: "hero_ally",
+		CardSheet: world.CardSheet{Name: "Hero Ally", Description: "Role: Loyal companion. Appearance: Tall."},
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fw.Write(testPNGBytes); err != nil {
-		t.Fatal(err)
-	}
-	if err := mw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	charReq := httptest.NewRequest("POST", "/worlds/"+string(worldKey)+"/characters", &body)
-	charReq.Header.Set("Content-Type", mw.FormDataContentType())
-	if rec := a.Do(charReq); rec.Code != http.StatusOK {
-		t.Fatalf("create character with upload: %d %s", rec.Code, rec.Body)
-	}
+	uploadPortraits(t, a, "/worlds/"+string(worldKey)+"/characters/hero_ally", nil,
+		uploadPart{field: "headshot_upload", filename: "ally.png", data: testPNGBytes})
 
 	if err := a.Store.SavePreset(ctx, preset.Preset{
 		ID:           "custom_sys_export",

@@ -1,0 +1,129 @@
+package worldeditor
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+// This file words what an edit of a part also changed, for the head of the editor and for the
+// question before a delete.
+
+// EditedNote says what an edit changed besides what it names, and is empty when it changed nothing
+// else. w is the World after the edit.
+func EditedNote(w world.World, changes world.AlsoChanged) string {
+	gone := ""
+	for _, tr := range changes.Triggers {
+		gone += " “" + tr.DisplayName() + "” is deleted, because it did nothing any more."
+	}
+	return strings.TrimSpace(gone + NeedsNote(w, changes) + StartsNote(w, changes))
+}
+
+// NeedsNote says what the Objectives that wait for something else now wait for.
+func NeedsNote(w world.World, changes world.AlsoChanged) string {
+	note := ""
+	for _, key := range changes.Needs {
+		o, _ := w.Objective(key)
+		if len(o.Needs) == 0 {
+			note += " “" + o.DisplayName() + "” now waits for nothing."
+		} else {
+			note += " “" + o.DisplayName() + "” now waits for " + QuotedNames(w, o.Needs) + "."
+		}
+	}
+	return note
+}
+
+// StartsNote says with which Objectives the changed starting scenarios now start.
+func StartsNote(w world.World, changes world.AlsoChanged) string {
+	var note strings.Builder
+	for _, sc := range w.Scenarios {
+		if !slices.Contains(changes.Starts, sc.ID) {
+			continue
+		}
+		var starts []ident.ObjectiveKey
+		for _, o := range story.StartingObjectives(w.Objectives, sc.Objectives).Current(w.Objectives) {
+			starts = append(starts, o.Key)
+		}
+		if len(starts) > 0 {
+			note.WriteString(" The Scenario “" + sc.Name + "” now starts with " + QuotedNames(w, starts) + ".")
+		}
+	}
+	return note.String()
+}
+
+// QuotedNames names the Objectives of the keys, as a list in a sentence.
+func QuotedNames(w world.World, keys []ident.ObjectiveKey) string {
+	names := make([]string, len(keys))
+	for i, key := range keys {
+		o, _ := w.Objective(key)
+		names[i] = "“" + o.DisplayName() + "”"
+	}
+	return AndList(names)
+}
+
+// AndList joins items as a sentence does.
+func AndList(items []string) string {
+	if len(items) < 2 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
+}
+
+// DeleteQuestion asks before the delete of a part, and names what else the delete changes. before
+// is the World that has the part, and changes what the delete of it would change.
+func DeleteQuestion(before world.World, noun, name string, changes world.AlsoChanged) string {
+	return "Delete the " + noun + " “" + name + "”?" + deletedAlso(before, changes, true)
+}
+
+// DeletedPartNote says that a part is deleted, and what else that changed.
+func DeletedPartNote(before world.World, name string, changes world.AlsoChanged) string {
+	return "“" + name + "” is deleted." + deletedAlso(before, changes, false)
+}
+
+func deletedAlso(before world.World, changes world.AlsoChanged, future bool) string {
+	var note strings.Builder
+	say := func(now, later string) {
+		if future {
+			now = later
+		}
+		note.WriteString(" " + now)
+	}
+	for _, tr := range changes.Triggers {
+		quoted := "“" + tr.DisplayName() + "”"
+		say(quoted+" is deleted too, because it did nothing any more.", quoted+" is deleted too, because it then does nothing.")
+	}
+	var names []string
+	for _, s := range before.Scenarios {
+		if slices.Contains(changes.Scenarios, s.ID) {
+			names = append(names, "the starting scenario “"+s.Name+"”")
+		}
+	}
+	for _, o := range before.Objectives {
+		if slices.Contains(changes.Objectives, o.Key) {
+			names = append(names, "the Objective “"+o.DisplayName()+"”")
+		}
+	}
+	for _, t := range before.Triggers {
+		if slices.Contains(changes.Loads, t.Key) {
+			names = append(names, "the "+t.Kind().String()+" “"+t.DisplayName()+"”")
+		}
+	}
+	if len(names) > 0 {
+		list := AndList(names)
+		list = strings.ToUpper(list[:1]) + list[1:]
+		one := len(names) == 1
+		verb, later := " no longer name it.", " will no longer name it."
+		if one {
+			verb = " no longer names it."
+		}
+		say(list+verb, list+later)
+	}
+	if changes.DefaultScenario {
+		say("The World has no chosen default starting scenario any more.",
+			"The World then has no chosen default starting scenario.")
+	}
+	return note.String()
+}

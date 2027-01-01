@@ -109,54 +109,34 @@ func unpackWorldZipToDir(t *testing.T, raw []byte, dir string) {
 	}
 }
 
-func seedRichExportableWorld(a *harness.App, key ident.WorldKey) {
+// seedRichExportableWorld edits the World and gives the key of the Character that it adds.
+func seedRichExportableWorld(a *harness.App, key ident.WorldKey) string {
 	a.T.Helper()
-	ctx := context.Background()
 	if err := os.WriteFile(filepath.Join(a.DataDirs[0], "images", "room_banner.png"), testPNGBytes, 0o644); err != nil {
 		a.T.Fatal(err)
 	}
 
-	var body bytes.Buffer
-	mw := multipart.NewWriter(&body)
-	for k, v := range map[string]string{
-		"id":          "hero_ally",
-		"name":        "Hero Ally",
-		"description": "Uploaded portrait character.",
-	} {
-		if err := mw.WriteField(k, v); err != nil {
-			a.T.Fatal(err)
-		}
-	}
-	fw, err := mw.CreateFormFile("headshot_upload", "ally.png")
-	if err != nil {
-		a.T.Fatal(err)
-	}
-	if _, err := fw.Write(testPNGBytes); err != nil {
-		a.T.Fatal(err)
-	}
-	if err := mw.Close(); err != nil {
-		a.T.Fatal(err)
-	}
-	req := httptest.NewRequest("POST", "/worlds/"+string(key)+"/characters", &body)
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	if rec := a.Do(req); rec.Code != http.StatusOK {
-		a.T.Fatalf("create character with upload: %d %s", rec.Code, rec.Body)
-	}
+	collection := "/worlds/" + string(key) + "/characters"
+	ally := addCard(a.T, a, collection, "Hero Ally")
+	saveFields(a.T, a, collection+"/"+ally, "description", "Uploaded portrait character.")
+	uploadPortraits(a.T, a, collection+"/"+ally, nil,
+		uploadPart{field: "headshot_upload", filename: "ally.png", data: testPNGBytes})
 
-	form := worldFormValues(string(key), "Edited Shipped World",
+	postSettings(a.T, a, string(key),
+		"name", "Edited Shipped World",
 		"description", "Edited description.",
 		"story_frame", "Edited story frame.",
 		"writing_style", "Edited writing style.",
-		"default_room_image", "data/images/room_banner.png",
 		"narrator_mode", "interactive_fiction",
 		"narrative_perspective", "second",
 		"narrative_tense", "present",
 		"options_always_on", "true",
 	)
-	if rec := a.Post("/worlds/"+string(key), form); rec.Code != http.StatusOK {
-		a.T.Fatalf("update world: %d %s", rec.Code, rec.Body)
+	image := map[string]string{"default_room_image": "data/images/room_banner.png"}
+	if rec := postMultipart(a.T, a, "/worlds/"+string(key)+"/settings/room-image", image); rec.Code != http.StatusOK {
+		a.T.Fatalf("room image: %d %s", rec.Code, rec.Body)
 	}
-	_ = ctx
+	return ally
 }
 
 // [docs/specs/worlds.md] SCENARIO: 29
@@ -179,7 +159,7 @@ func TestWorldExportReturnsDataLayoutZipWithEditsAndImages(t *testing.T) {
 			{Key: "free_one", WorldKey: "", CardSheet: world.CardSheet{Name: "Free Wanderer"}},
 		}
 	})
-	seedRichExportableWorld(a, "shipped_world")
+	ally := seedRichExportableWorld(a, "shipped_world")
 
 	rec := a.Get("/worlds/shipped_world/export")
 	if rec.Code != http.StatusOK {
@@ -200,7 +180,7 @@ func TestWorldExportReturnsDataLayoutZipWithEditsAndImages(t *testing.T) {
 		"worlds/shipped_world/triggers.json",
 		"worlds/shipped_world/lorebook.json",
 		"worlds/shipped_world/objectives.json",
-		"characters/shipped_world/hero_ally.json",
+		"characters/shipped_world/" + ally + ".json",
 		"personas/shipped_world/wp_one.json",
 		"images/room_banner.png",
 	} {
@@ -216,8 +196,8 @@ func TestWorldExportReturnsDataLayoutZipWithEditsAndImages(t *testing.T) {
 	if !strings.Contains(string(entries["worlds/shipped_world/world.json"]), "Edited Shipped World") {
 		t.Errorf("exported world.json did not include player edits: %s", entries["worlds/shipped_world/world.json"])
 	}
-	if !strings.Contains(string(entries["characters/shipped_world/hero_ally.json"]), "data/images/shipped_world/") {
-		t.Errorf("uploaded portrait was not rewritten to data/images path: %s", entries["characters/shipped_world/hero_ally.json"])
+	if !strings.Contains(string(entries["characters/shipped_world/" + ally + ".json"]), "data/images/shipped_world/") {
+		t.Errorf("uploaded portrait was not rewritten to data/images path: %s", entries["characters/shipped_world/" + ally + ".json"])
 	}
 
 	unpackedDir := t.TempDir()
@@ -229,7 +209,7 @@ func TestWorldExportReturnsDataLayoutZipWithEditsAndImages(t *testing.T) {
 	if len(loaded.Worlds) != 1 || loaded.Worlds[0].Name != "Edited Shipped World" {
 		t.Fatalf("loaded.Worlds = %+v", loaded.Worlds)
 	}
-	if len(loaded.Characters) != 1 || loaded.Characters[0].ID != "hero_ally" {
+	if len(loaded.Characters) != 1 || string(loaded.Characters[0].ID) != ally {
 		t.Fatalf("loaded.Characters = %+v", loaded.Characters)
 	}
 	if len(loaded.Personas) != 1 || loaded.Personas[0].Key != "wp_one" {
@@ -264,7 +244,7 @@ func TestWorldImportStoresWorldCharactersPersonasAndImagesAtomically(t *testing.
 	src := appWithSingleWorld(t, w, func(s *ports.Shipped) {
 		s.Personas = []world.Persona{{Key: "wp_src", WorldKey: "export_src", CardSheet: world.CardSheet{Name: "Detective"}}}
 	})
-	seedRichExportableWorld(src, "export_src")
+	ally := seedRichExportableWorld(src, "export_src")
 	expRec := src.Get("/worlds/export_src/export")
 	if expRec.Code != http.StatusOK {
 		t.Fatalf("export = %d: %s", expRec.Code, expRec.Body)
@@ -291,7 +271,7 @@ func TestWorldImportStoresWorldCharactersPersonasAndImagesAtomically(t *testing.
 		t.Fatalf("imported world sections missing: %+v", gotW)
 	}
 	gotChars, err := dst.Store.Characters(ctx, "export_src")
-	if err != nil || len(gotChars) != 1 || gotChars[0].ID != "hero_ally" {
+	if err != nil || len(gotChars) != 1 || string(gotChars[0].ID) != ally {
 		t.Fatalf("imported chars = (%+v, %v)", gotChars, err)
 	}
 	if !strings.HasPrefix(gotChars[0].HeadshotImage, world.UploadedImagePrefix) {

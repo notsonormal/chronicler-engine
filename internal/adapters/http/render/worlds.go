@@ -2,16 +2,8 @@ package render
 
 import "github.com/notsonormal/chronicler-engine/internal/application/views"
 
-func (r *Renderer) WorldForm(v views.WorldForm) (string, error) {
-	return r.run("world-form", v)
-}
-
 func (r *Renderer) WorldImportForm() (string, error) {
 	return r.run("world-import-form", nil)
-}
-
-func (r *Renderer) CharacterForm(v views.CharacterForm) (string, error) {
-	return r.run("character-form", v)
 }
 
 func (r *Renderer) CharacterDeleteConfirm(v views.CharacterDeleteConfirm) (string, error) {

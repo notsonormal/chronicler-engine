@@ -61,7 +61,7 @@ func revertedNote(start string, changes []world.PartChange, now, before world.Wo
 			state = words.removed
 		case world.PartChanged:
 		}
-		text := andList(names)
+		text := AndList(names)
 		return start + strings.ToUpper(text[:1]) + text[1:] + verb + state + "."
 	}
 	return start + "the last change."
@@ -105,11 +105,4 @@ func PartNoun(kind world.PartKind) string {
 		return "World settings"
 	}
 	return "part"
-}
-
-func andList(items []string) string {
-	if len(items) < 2 {
-		return strings.Join(items, "")
-	}
-	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }

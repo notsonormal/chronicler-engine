@@ -200,27 +200,23 @@ func (e randomEdit) run(ctx context.Context, s *editedStore, key ident.WorldKey)
 	newKey := fmt.Sprintf("made%d", e.card%2)
 	switch e.kind {
 	case "new character":
-		_, err = characters.Create(ctx, key, world.Character{ID: ident.CharacterID(newKey), CardSheet: sheet}, catalogue.PortraitUploads{})
+		_, err = characters.Add(ctx, key, newKey)
 	case "change character":
 		id := ident.CharacterID(pick(characterIDs))
-		card := world.Character{ID: id, WorldKey: key, CardSheet: contents.Characters[id].Clone()}
-		card.Description, card.HeadshotImage = sheet.Description, sheet.HeadshotImage
-		_, err = characters.Update(ctx, key, id, card, catalogue.PortraitUploads{})
+		edit := world.CardEdit{Description: &sheet.Description, HeadshotImage: &sheet.HeadshotImage}
+		_, err = characters.Edit(ctx, key, id, world.CharacterEdit{CardEdit: edit}, catalogue.PortraitUploads{})
 	case "delete character":
 		_, err = characters.Delete(ctx, key, ident.CharacterID(pick(characterIDs)))
 	case "new persona":
-		_, err = personas.Create(ctx, key, world.Persona{Key: ident.PersonaKey(newKey), CardSheet: sheet}, catalogue.PortraitUploads{})
+		_, err = personas.Add(ctx, key, newKey)
 	case "change persona":
 		k := ident.PersonaKey(pick(personaKeys))
-		card := world.Persona{Key: k, WorldKey: key, CardSheet: contents.Personas[k].Clone()}
-		card.Description, card.HeadshotImage = sheet.Description, sheet.HeadshotImage
-		_, err = personas.Update(ctx, key, k, card, catalogue.PortraitUploads{})
+		edit := world.CardEdit{Description: &sheet.Description, HeadshotImage: &sheet.HeadshotImage}
+		_, err = personas.Edit(ctx, key, k, edit, catalogue.PortraitUploads{})
 	case "delete persona":
 		err = personas.Delete(ctx, key, ident.PersonaKey(pick(personaKeys)))
 	default:
-		meta := contents.World.WorldMeta.Clone()
-		meta.Description = e.text
-		err = worlds.Update(ctx, key, meta)
+		err = worlds.EditSettings(ctx, key, world.SettingsEdit{Description: &e.text}, nil)
 	}
 	return err
 }

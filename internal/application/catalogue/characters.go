@@ -3,7 +3,6 @@ package catalogue
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -13,14 +12,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
-
-type CharacterFormContext struct {
-	WorldKey        ident.WorldKey
-	WorldName       string
-	OtherCharacters []world.NamedCard
-	Triggers        []string
-	Character       *world.Character
-}
 
 type CharacterDeleteImpact struct {
 	WorldKey      ident.WorldKey
@@ -51,44 +42,6 @@ func NewCharacters(worlds *Worlds) *Characters {
 	return &Characters{worlds: worlds, store: worlds.store}
 }
 
-func (s *Characters) NewContext(ctx context.Context, worldKey ident.WorldKey) (CharacterFormContext, error) {
-	w, err := s.requireWorld(ctx, worldKey)
-	if err != nil {
-		return CharacterFormContext{}, err
-	}
-	chars, err := s.store.Characters(ctx, worldKey)
-	if err != nil {
-		return CharacterFormContext{}, err
-	}
-	return CharacterFormContext{
-		WorldKey:        w.Key,
-		WorldName:       w.Name,
-		OtherCharacters: sortedOtherCharacters(chars, ""),
-	}, nil
-}
-
-func (s *Characters) EditContext(ctx context.Context, worldKey ident.WorldKey, key ident.CharacterID) (CharacterFormContext, error) {
-	w, err := s.requireWorld(ctx, worldKey)
-	if err != nil {
-		return CharacterFormContext{}, err
-	}
-	ch, err := s.requireCharacter(ctx, worldKey, key)
-	if err != nil {
-		return CharacterFormContext{}, err
-	}
-	chars, err := s.store.Characters(ctx, worldKey)
-	if err != nil {
-		return CharacterFormContext{}, err
-	}
-	return CharacterFormContext{
-		WorldKey:        w.Key,
-		WorldName:       w.Name,
-		OtherCharacters: sortedOtherCharacters(chars, key),
-		Triggers:        triggerNamesFor(w, key),
-		Character:       &ch,
-	}, nil
-}
-
 func (s *Characters) CopyContext(ctx context.Context, sourceWorldKey ident.WorldKey, sourceKey ident.CharacterID) (CopyContext, error) {
 	w, err := s.requireWorld(ctx, sourceWorldKey)
 	if err != nil {
@@ -114,55 +67,6 @@ func (s *Characters) CopyContext(ctx context.Context, sourceWorldKey ident.World
 		SourceName:  source.Name,
 		Targets:     targets,
 	}, nil
-}
-
-func (s *Characters) Create(ctx context.Context, worldKey ident.WorldKey, card world.Character, uploads PortraitUploads) (world.Character, error) {
-	w, err := s.requireWorld(ctx, worldKey)
-	if err != nil {
-		return world.Character{}, err
-	}
-	idStr, err := world.ValidateCardKey(string(card.ID), "Character")
-	if err != nil {
-		return world.Character{}, invalid(err.Error())
-	}
-	id := ident.CharacterID(idStr)
-	existing, err := s.store.Characters(ctx, worldKey)
-	if err != nil {
-		return world.Character{}, err
-	}
-	for _, c := range existing {
-		if c.ID == id {
-			return world.Character{}, fmt.Errorf("%w: A Character with key '%s' already exists", errtext.ErrDuplicateName, id)
-		}
-	}
-	// A card that is refused as it is says so before its uploads are read.
-	if _, err := prepareCharacter(w, existing, id, "", card); err != nil {
-		return world.Character{}, err
-	}
-	images, err := uploads.AttachTo(&card.CardSheet)
-	if err != nil {
-		return world.Character{}, err
-	}
-	var prepared world.Character
-	err = s.worlds.editContents(ctx, worldKey, func(c *world.Contents) error {
-		c.NewImages = images
-		if _, ok := c.Characters[id]; ok {
-			return fmt.Errorf("%w: A Character with key '%s' already exists", errtext.ErrDuplicateName, id)
-		}
-		var err error
-		if prepared, err = prepareCharacter(c.World, c.CharacterList(), id, "", card); err != nil {
-			return err
-		}
-		c.Characters[id] = prepared.CardSheet
-		return nil
-	})
-	if err != nil {
-		if errors.Is(err, errtext.ErrKeyReserved) {
-			return world.Character{}, fmt.Errorf("%w: Character key '%s' was deleted and cannot be reused", errtext.ErrKeyReserved, id)
-		}
-		return world.Character{}, mapUnknownImageError(card.CardSheet, err)
-	}
-	return prepared, nil
 }
 
 func (s *Characters) Copy(ctx context.Context, sourceWorldKey ident.WorldKey, sourceKey ident.CharacterID, targetWorldKey ident.WorldKey) (world.Character, error) {
@@ -204,7 +108,7 @@ func (s *Characters) Copy(ctx context.Context, sourceWorldKey ident.WorldKey, so
 			}
 			card := source
 			card.ID = ident.CharacterID(key)
-			if prepared, err = prepareCharacter(c.World, c.CharacterList(), card.ID, "", card); err != nil {
+			if prepared, err = prepareCharacter(c.World, c.CharacterList(), card.ID, card); err != nil {
 				return err
 			}
 			c.Characters[card.ID] = prepared.CardSheet
@@ -221,38 +125,6 @@ func (s *Characters) Copy(ctx context.Context, sourceWorldKey ident.WorldKey, so
 	}
 }
 
-func (s *Characters) Update(ctx context.Context, worldKey ident.WorldKey, key ident.CharacterID, card world.Character, uploads PortraitUploads) (world.Character, error) {
-	w, err := s.requireWorld(ctx, worldKey)
-	if err != nil {
-		return world.Character{}, err
-	}
-	existing, err := s.store.Characters(ctx, worldKey)
-	if err != nil {
-		return world.Character{}, err
-	}
-	if _, err := prepareCharacter(w, existing, key, key, card); err != nil {
-		return world.Character{}, err
-	}
-	images, err := uploads.AttachTo(&card.CardSheet)
-	if err != nil {
-		return world.Character{}, err
-	}
-	var prepared world.Character
-	err = s.worlds.editContents(ctx, worldKey, func(c *world.Contents) error {
-		c.NewImages = images
-		var err error
-		if prepared, err = prepareCharacter(c.World, c.CharacterList(), key, key, card); err != nil {
-			return err
-		}
-		c.Characters[key] = prepared.CardSheet
-		return nil
-	})
-	if err != nil {
-		return world.Character{}, mapUnknownImageError(card.CardSheet, err)
-	}
-	return prepared, nil
-}
-
 // Add puts a new Character with that name into the World and gives her id.
 func (s *Characters) Add(ctx context.Context, worldKey ident.WorldKey, name string) (ident.CharacterID, error) {
 	return addPart(ctx, s.worlds, worldKey, func(c *world.Contents, tag string) (ident.CharacterID, error) {
@@ -265,32 +137,9 @@ func (s *Characters) Add(ctx context.Context, worldKey ident.WorldKey, name stri
 func (s *Characters) Edit(
 	ctx context.Context, worldKey ident.WorldKey, key ident.CharacterID, edit world.CharacterEdit, uploads PortraitUploads,
 ) (world.AlsoChanged, error) {
-	var uploaded world.CardSheet
-	images, err := uploads.AttachTo(&uploaded)
-	if err != nil {
-		return world.AlsoChanged{}, err
-	}
-	if uploaded.ProfileImage != "" {
-		edit.ProfileImage = &uploaded.ProfileImage
-	}
-	if uploaded.HeadshotImage != "" {
-		edit.HeadshotImage = &uploaded.HeadshotImage
-	}
-	changes, err := s.worlds.changeContents(ctx, worldKey, func(c *world.Contents) (world.AlsoChanged, error) {
-		c.NewImages = images
+	return editCard(ctx, s.worlds, worldKey, &edit.CardEdit, uploads, func(c *world.Contents) (world.AlsoChanged, error) {
 		return c.EditCharacter(key, edit)
 	})
-	if err != nil {
-		var named world.CardSheet
-		if edit.ProfileImage != nil {
-			named.ProfileImage = *edit.ProfileImage
-		}
-		if edit.HeadshotImage != nil {
-			named.HeadshotImage = *edit.HeadshotImage
-		}
-		return world.AlsoChanged{}, mapUnknownImageError(named, err)
-	}
-	return changes, nil
 }
 
 func (s *Characters) DeleteImpact(ctx context.Context, worldKey ident.WorldKey, key ident.CharacterID) (CharacterDeleteImpact, error) {
@@ -397,24 +246,13 @@ func (s *Characters) requireCharacter(ctx context.Context, worldKey ident.WorldK
 	return ch, err
 }
 
-func prepareCharacter(w world.World, existing []world.Character, key, exceptKey ident.CharacterID, card world.Character) (world.Character, error) {
-	if exceptKey != "" {
-		found := false
-		for _, c := range existing {
-			if c.ID == exceptKey {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return world.Character{}, characterNotFound(exceptKey)
-		}
-	}
+// prepareCharacter checks card as a new Character key of w, among existing.
+func prepareCharacter(w world.World, existing []world.Character, key ident.CharacterID, card world.Character) (world.Character, error) {
 	samePlace := make([]world.NamedCard, len(existing))
 	for i, c := range existing {
 		samePlace[i] = world.NamedCard{Key: string(c.ID), Name: c.Name}
 	}
-	sheet, err := world.PrepareCardSheet(string(exceptKey), card.CardSheet, samePlace, "Character", world.CardScopePhrase(w.Name))
+	sheet, err := world.PrepareCardSheet("", card.CardSheet, samePlace, "Character", world.CardScopePhrase(w.Name))
 	if err != nil {
 		return world.Character{}, mapPrepareError(err)
 	}
@@ -427,17 +265,6 @@ func prepareCharacter(w world.World, existing []world.Character, key, exceptKey 
 	card.ID = key
 	card.CardSheet = sheet
 	return card, nil
-}
-
-func sortedOtherCharacters(chars []world.Character, exceptKey ident.CharacterID) []world.NamedCard {
-	var others []world.NamedCard
-	for _, c := range chars {
-		if c.ID != exceptKey {
-			others = append(others, world.NamedCard{Key: string(c.ID), Name: c.Name})
-		}
-	}
-	world.SortByNameThenKey(others, func(c world.NamedCard) (string, string) { return c.Name, c.Key })
-	return others
 }
 
 // hasLoadRule says that the Lorebook holds a loading mode or key words of the Character that are

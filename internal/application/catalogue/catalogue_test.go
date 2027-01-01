@@ -126,29 +126,18 @@ func TestWorldsCatalogueUpdateDeleteAndPreserveSections(t *testing.T) {
 	store := openTestStore(t, baseShipped())
 	worlds := catalogue.NewWorlds(store)
 
-	meta := world.WorldMeta{
-		Key:              "keep",
-		Name:             "Alpha Keep Updated",
-		Description:      "New desc",
-		DefaultRoomImage: "/r.png",
-		Scenarios:        []world.Scenario{{ID: "gate", Name: "Gate", StartingRoomID: "gate"}},
-		NarratorMode:     world.ModeNovel,
-		Perspective:      world.PerspectiveThird,
-		Tense:            world.TensePast,
-	}
-	if err := worlds.Update(ctx, "keep", meta); err != nil {
+	name, description := "Alpha Keep Updated", "New desc"
+	if err := worlds.EditSettings(ctx, "keep", world.SettingsEdit{Name: &name, Description: &description}, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := worlds.Get(ctx, "keep")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.DefaultScenarioID != "gate" || len(got.Triggers) != 1 || len(got.Lorebook.Entries) != 1 || len(got.Objectives) != 1 {
-		t.Fatalf("update did not preserve sections: %+v", got)
+	if got.Name != name || len(got.Triggers) != 1 || len(got.Lorebook.Entries) != 1 || len(got.Objectives) != 1 {
+		t.Fatalf("the edit did not preserve the other parts: %+v", got)
 	}
-
-	meta.Scenarios = []world.Scenario{{ID: "other", Name: "Other"}}
-	if err := worlds.Update(ctx, "keep", meta); err != nil {
+	if _, err := worlds.DeleteScenario(ctx, "keep", got.DefaultScenarioID); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ = worlds.Get(ctx, "keep"); got.DefaultScenarioID != "" {
@@ -196,14 +185,13 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 	if _, err := chars.Delete(ctx, "harbor", "aria"); err != nil {
 		t.Fatal(err)
 	}
-	ariaCard, err := store.Character(ctx, "keep", "aria")
+	withPersona := world.CharacterEdit{SetRelationship: &world.Relationship{WithPersona: true, Static: "Trusts the knight."}}
+	if _, err := chars.Edit(ctx, "keep", "aria", withPersona, catalogue.PortraitUploads{}); err != nil {
+		t.Fatalf("chars.Edit with WithPersona: %v", err)
+	}
+	editedAria, err := store.Character(ctx, "keep", "aria")
 	if err != nil {
 		t.Fatal(err)
-	}
-	ariaCard.Relationships = append(ariaCard.Relationships, world.Relationship{WithPersona: true, Static: "Trusts the knight."})
-	editedAria, err := chars.Update(ctx, "keep", "aria", ariaCard, catalogue.PortraitUploads{})
-	if err != nil {
-		t.Fatalf("chars.Update with WithPersona: %v", err)
 	}
 	if len(editedAria.Relationships) != 2 || !editedAria.Relationships[1].WithPersona || editedAria.Relationships[1].Static != "Trusts the knight." {
 		t.Fatalf("editedAria.Relationships = %+v", editedAria.Relationships)
@@ -227,7 +215,7 @@ func TestCharactersPersonasTriggersAndImagesCatalogues(t *testing.T) {
 		t.Fatalf("impact = %+v", impact)
 	}
 
-	if _, err := personas.Create(ctx, "", world.Persona{Key: "knight_2", CardSheet: world.CardSheet{Name: "Knight Two"}}, catalogue.PortraitUploads{}); err != nil {
+	if _, err := personas.Create(ctx, world.Persona{Key: "knight_2", CardSheet: world.CardSheet{Name: "Knight Two"}}, catalogue.PortraitUploads{}); err != nil {
 		t.Fatal(err)
 	}
 	pCopy, err := personas.Copy(ctx, "keep", "knight", "")
@@ -280,7 +268,9 @@ func TestWorldReadAndUpdateErrorsUseDomainSentinels(t *testing.T) {
 	store := openTestStore(t, baseShipped())
 	worlds := catalogue.NewWorlds(store)
 
-	if err := worlds.Update(ctx, "missing", world.WorldMeta{Name: "X"}); !errors.Is(err, errtext.ErrNotFound) || !strings.Contains(err.Error(), "missing") {
+	name := "X"
+	err := worlds.EditSettings(ctx, "missing", world.SettingsEdit{Name: &name}, nil)
+	if !errors.Is(err, errtext.ErrNotFound) || !strings.Contains(err.Error(), "missing") {
 		t.Fatalf("update missing err = %v", err)
 	}
 	if _, err := worlds.Get(ctx, "missing"); !errors.Is(err, errtext.ErrNotFound) || !strings.Contains(err.Error(), "missing") {
@@ -342,33 +332,19 @@ func TestAFailedCardSaveLeavesImageHashesUnchanged(t *testing.T) {
 
 	fake := &faultPortraitStore{Store: base, failWorldErr: errors.New("save char failed")}
 	chars := catalogue.NewCharacters(catalogue.NewWorlds(fake))
-	if _, err := chars.Create(ctx, "keep", world.Character{
-		ID:        "new_char",
-		CardSheet: world.CardSheet{Name: "New Char"},
-	}, catalogue.PortraitUploads{
+	if _, err := chars.Edit(ctx, "keep", "bram", world.CharacterEdit{}, catalogue.PortraitUploads{
 		Headshot: &catalogue.PortraitUpload{Data: pngShared},
 		Profile:  &catalogue.PortraitUpload{Data: pngProf},
 	}); err == nil {
-		t.Fatal("expected a failed write on Create")
+		t.Fatal("expected a failed write of the portraits of a Character")
 	}
 	if got, err := base.ListImageHashes(ctx); err != nil || !slices.Equal(got, wantHashes) {
-		t.Fatalf("ListImageHashes after failed char Create = (%v, %v), want %v", got, err, wantHashes)
-	}
-
-	if _, err := chars.Update(ctx, "keep", "aria", world.Character{
-		CardSheet: world.CardSheet{Name: "Aria Updated"},
-	}, catalogue.PortraitUploads{
-		Headshot: &catalogue.PortraitUpload{Data: pngHead},
-	}); err == nil {
-		t.Fatal("expected a failed write on Update")
-	}
-	if got, err := base.ListImageHashes(ctx); err != nil || !slices.Equal(got, wantHashes) {
-		t.Fatalf("ListImageHashes after failed char Update = (%v, %v), want %v", got, err, wantHashes)
+		t.Fatalf("ListImageHashes after failed char edit = (%v, %v), want %v", got, err, wantHashes)
 	}
 
 	fake = &faultPortraitStore{Store: base, failWorldErr: errors.New("save persona failed"), failSavePersErr: errors.New("save persona failed")}
 	personas := catalogue.NewPersonas(catalogue.NewWorlds(fake))
-	if _, err := personas.Create(ctx, "keep", world.Persona{
+	if _, err := personas.Create(ctx, world.Persona{
 		Key:       "new_p",
 		CardSheet: world.CardSheet{Name: "New Persona"},
 	}, catalogue.PortraitUploads{
@@ -376,7 +352,7 @@ func TestAFailedCardSaveLeavesImageHashesUnchanged(t *testing.T) {
 	}); err == nil {
 		t.Fatal("expected a failed write on Create")
 	}
-	if _, err := personas.Update(ctx, "", "drifter", world.Persona{
+	if _, err := personas.Update(ctx, "drifter", world.Persona{
 		CardSheet: world.CardSheet{Name: "Drifter Updated"},
 	}, catalogue.PortraitUploads{
 		Profile: &catalogue.PortraitUpload{Data: pngProf},
@@ -403,9 +379,9 @@ func TestWorldsUpdateGuardsActiveGameRooms(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	meta := sh.Worlds[0].WorldMeta.Clone()
-	meta.Map.Regions[0].Rooms = []world.Room{{ID: "tower", Name: "Watchtower"}}
-	err = worlds.Update(ctx, "keep", meta)
+	m := sh.Worlds[0].Map.Clone()
+	m.Regions[0].Rooms = []world.Room{{ID: "tower", Name: "Watchtower"}}
+	err = worlds.ReplaceMap(ctx, "keep", m)
 	if !errors.Is(err, errtext.ErrInUse) || !strings.Contains(err.Error(), "Gate Watch") || !strings.Contains(err.Error(), "gate") {
 		t.Fatalf("Update removing active room err = %v", err)
 	}
@@ -413,8 +389,8 @@ func TestWorldsUpdateGuardsActiveGameRooms(t *testing.T) {
 		t.Fatal("refused Update polluted Undo history")
 	}
 
-	meta.Map.Regions[0].Rooms = []world.Room{{ID: "gate", Name: "Gate"}}
-	if err := worlds.Update(ctx, "keep", meta); err != nil {
+	m.Regions[0].Rooms = []world.Room{{ID: "gate", Name: "Gate"}}
+	if err := worlds.ReplaceMap(ctx, "keep", m); err != nil {
 		t.Fatalf("Update keeping active room err = %v", err)
 	}
 
@@ -435,8 +411,8 @@ func TestWorldsUpdateGuardsActiveGameRooms(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	meta.Map.Regions[0].Rooms = []world.Room{{ID: "cellar", Name: "Cellar"}}
-	if err := worlds.Update(ctx, "keep", meta); err != nil {
+	m.Regions[0].Rooms = []world.Room{{ID: "cellar", Name: "Cellar"}}
+	if err := worlds.ReplaceMap(ctx, "keep", m); err != nil {
 		t.Fatalf("Update with Game in added Room err = %v", err)
 	}
 }

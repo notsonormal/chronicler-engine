@@ -1,33 +1,22 @@
 package world
 
 import (
-	"maps"
 	"slices"
-	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
-// CharacterEdit holds the fields to change of a Character, with her loading mode and key words,
-// which the Lorebook holds. A nil or empty field changes nothing, and so does a value that she
-// already has. An edit of a list names one thing that comes or goes.
+// CharacterEdit holds the fields to change of a Character: those of her card, her loading mode and
+// key words, which the Lorebook holds, and her Relationships. A nil or empty field changes nothing,
+// and so does a value that she already has. An edit of a list names one thing that comes or goes.
 type CharacterEdit struct {
-	Name            *string
-	Description     *string
-	Personality     *string
-	Scenario        *string
-	Secrets         *string
-	ExampleDialogue *string
-	ProfileImage    *string
-	HeadshotImage   *string
-	Mode            *LoadingMode
+	CardEdit
+	Mode *LoadingMode
 
 	// AddKey starts a list that replaces the key words she has from her name.
-	AddKey     string
-	RemoveKey  string
-	AddItem    string
-	RemoveItem string
+	AddKey    string
+	RemoveKey string
 	// SetRelationship adds the relationship, or changes the text of the one with the same partner.
 	SetRelationship *Relationship
 	// RemoveRelationship names the partner: a Character, or the Persona.
@@ -44,7 +33,7 @@ func (c *Contents) AddCharacter(name, tag string) (ident.CharacterID, error) {
 	if _, ok := c.Characters[id]; ok {
 		return "", keyTaken("Character", key)
 	}
-	sheet, err := PrepareCardSheet("", CardSheet{Name: name}, c.namedCharacters(), "Character", CardScopePhrase(c.World.Name))
+	sheet, err := PrepareCardSheet("", CardSheet{Name: name}, namedCards(c.Characters), "Character", CardScopePhrase(c.World.Name))
 	if err != nil {
 		return "", err
 	}
@@ -59,25 +48,8 @@ func (c *Contents) EditCharacter(id ident.CharacterID, edit CharacterEdit) (Also
 		return AlsoChanged{}, partMissing("Character", string(id))
 	}
 	sheet := stored.Clone()
-	if edit.Name != nil && *edit.Name != sheet.Name {
-		renamed, err := PrepareCardSheet(string(id), CardSheet{Name: *edit.Name}, c.namedCharacters(), "Character", CardScopePhrase(c.World.Name))
-		if err != nil {
-			return AlsoChanged{}, err
-		}
-		sheet.Name = renamed.Name
-	}
-	setText(&sheet.Description, edit.Description)
-	setText(&sheet.Personality, edit.Personality)
-	setText(&sheet.Scenario, edit.Scenario)
-	setText(&sheet.Secrets, edit.Secrets)
-	setText(&sheet.ExampleDialogue, edit.ExampleDialogue)
-	setText(&sheet.ProfileImage, edit.ProfileImage)
-	setText(&sheet.HeadshotImage, edit.HeadshotImage)
-	if item := strings.TrimSpace(edit.AddItem); item != "" && !slices.Contains(sheet.Inventory, item) {
-		sheet.Inventory = with(sheet.Inventory, item)
-	}
-	if slices.Contains(sheet.Inventory, edit.RemoveItem) {
-		sheet.Inventory = without(sheet.Inventory, edit.RemoveItem)
+	if err := edit.apply(&sheet, string(id), namedCards(c.Characters), "Character", c.World.Name); err != nil {
+		return AlsoChanged{}, err
 	}
 	if err := c.editRelationships(id, &sheet, edit); err != nil {
 		return AlsoChanged{}, err
@@ -113,14 +85,6 @@ func (c *Contents) DeleteCharacter(id ident.CharacterID) (AlsoChanged, error) {
 	return changes, nil
 }
 
-func (c Contents) namedCharacters() []NamedCard {
-	var out []NamedCard
-	for _, id := range slices.Sorted(maps.Keys(c.Characters)) {
-		out = append(out, NamedCard{Key: string(id), Name: c.Characters[id].Name})
-	}
-	return out
-}
-
 // editRelationships checks only the relationship that the edit sets, so that a broken one that she
 // already has is no reason to refuse.
 func (c Contents) editRelationships(id ident.CharacterID, sheet *CardSheet, edit CharacterEdit) error {
@@ -133,7 +97,12 @@ func (c Contents) editRelationships(id ident.CharacterID, sheet *CardSheet, edit
 	if edit.SetRelationship == nil {
 		return nil
 	}
-	cleaned, err := ValidateAndCleanRelationships(id, []Relationship{*edit.SetRelationship})
+	wanted := *edit.SetRelationship
+	wanted.Static = withLF(wanted.Static)
+	if i := slices.IndexFunc(sheet.Relationships, samePartner(wanted)); i >= 0 && sheet.Relationships[i].Static == wanted.Static {
+		return nil
+	}
+	cleaned, err := ValidateAndCleanRelationships(id, []Relationship{wanted})
 	if err != nil || len(cleaned) == 0 {
 		return err
 	}

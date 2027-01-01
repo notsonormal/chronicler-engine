@@ -18,6 +18,9 @@ type Page struct {
 	Name        string
 	Description string
 	Games       int
+	// Version is set when the page shows an earlier version of the World, which can only be read
+	// and restored.
+	Version *world.VersionMark
 
 	RoomCount      int
 	CharacterCount int

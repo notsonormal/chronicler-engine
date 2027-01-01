@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
@@ -16,7 +15,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
-	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -25,44 +23,6 @@ const (
 	// worldAddressHeader says which screen of the Worlds tab the dashboard shows next.
 	worldAddressHeader = "X-Chronicler-World-Address"
 )
-
-func (s *server) editWorldForm(w http.ResponseWriter, r *http.Request) {
-	key := ident.WorldKey(r.PathValue("key"))
-	existing, err := s.Worlds.Get(r.Context(), key)
-	if err != nil {
-		s.writeHTTPError(w, r.Method, formWords, "", err, true)
-		return
-	}
-	form, err := views.BuildWorldForm(existing)
-	if err != nil {
-		httpkit.Fragment(w, http.StatusInternalServerError, formNotOpened, err.Error())
-		return
-	}
-	html, err := s.Renderer.WorldForm(form)
-	writeDialog(w, html, err)
-}
-
-func (s *server) updateWorld(w http.ResponseWriter, r *http.Request) {
-	if !s.parseForm(w, r, saveWorldWords) {
-		return
-	}
-	key := ident.WorldKey(r.PathValue("key"))
-	name := r.PostForm.Get("name")
-	if _, err := s.Worlds.Get(r.Context(), key); err != nil {
-		s.writeHTTPError(w, r.Method, saveWorldWords, name, err, false)
-		return
-	}
-	meta, err := parseWorldMetaForm(r.PostForm, key)
-	if err != nil {
-		s.writeHTTPError(w, r.Method, saveWorldWords, name, fmt.Errorf("%w: %s", errtext.ErrInvalidInput, err.Error()), false)
-		return
-	}
-	if err := s.Worlds.Update(r.Context(), key, meta); err != nil {
-		s.writeHTTPError(w, r.Method, saveWorldWords, name, err, false)
-		return
-	}
-	w.WriteHeader(http.StatusOK)
-}
 
 func (s *server) deleteWorld(w http.ResponseWriter, r *http.Request) {
 	key := ident.WorldKey(r.PathValue("key"))
@@ -139,23 +99,6 @@ func setAddress(w http.ResponseWriter, address render.WorldAddress) {
 	w.Header().Set(worldAddressHeader, address.String())
 }
 
-// openingNew makes the part that a card form sends, and opens it.
-func openingNew[T any](
-	w http.ResponseWriter,
-	worldKey ident.WorldKey,
-	kind world.PartKind,
-	keyOf func(T) string,
-	create func(context.Context, ident.WorldKey, T, catalogue.PortraitUploads) (T, error),
-) func(context.Context, T, catalogue.PortraitUploads) (T, error) {
-	return func(ctx context.Context, card T, uploads catalogue.PortraitUploads) (T, error) {
-		made, err := create(ctx, worldKey, card, uploads)
-		if err == nil {
-			setAddress(w, render.PartAddress(worldKey, world.PartRef{Kind: kind, Key: keyOf(made)}))
-		}
-		return made, err
-	}
-}
-
 // errorFieldHeader names the field of the sent form that a refusal is about.
 const errorFieldHeader = "X-Chronicler-Error-Field"
 
@@ -185,7 +128,7 @@ func (s *server) worldsPart(ctx context.Context, reader *views.Reader, opts scre
 	case render.ScreenQuickSetup:
 		return s.Renderer.QuickSetup()
 	case render.ScreenWorld:
-		page, found, err := s.Editor.Page(ctx, address.World, opts.spoilers)
+		page, found, err := s.worldPage(ctx, address, opts.spoilers)
 		if err != nil {
 			return "", err
 		}
@@ -221,10 +164,22 @@ func (s *server) worldsPart(ctx context.Context, reader *views.Reader, opts scre
 	return s.Renderer.WorldList(list)
 }
 
-// worldFrame draws the editor. Only the World settings need the pictures to pick from.
+// worldPage reads the page of a World, as it is now or, when the address names one that exists, as
+// an earlier version holds it.
+func (s *server) worldPage(ctx context.Context, address render.WorldAddress, spoilers bool) (worldeditor.Page, bool, error) {
+	if number, ok := address.Version(); ok {
+		page, found, err := s.Editor.VersionPage(ctx, address.World, number, spoilers)
+		if err != nil || found {
+			return page, found, err
+		}
+	}
+	return s.Editor.Page(ctx, address.World, spoilers)
+}
+
+// worldFrame draws the editor. Only a page with a picture needs the pictures to pick from.
 func (s *server) worldFrame(ctx context.Context, frame worldeditor.Frame) (string, error) {
 	var images []views.PickableImage
-	if frame.Settings != nil {
+	if frame.Settings != nil || frame.Part != nil && frame.Part.Card != nil {
 		var err error
 		if images, err = s.pickableImages(ctx); err != nil {
 			return "", err
@@ -307,57 +262,4 @@ func (s *server) writeZipTooLarge(w http.ResponseWriter, tooLargeFmt string, max
 	httpkit.Fragment(w, http.StatusRequestEntityTooLarge,
 		fmt.Sprintf(tooLargeFmt, maxBytes/(1024*1024)),
 	)
-}
-
-func parseWorldMetaForm(form url.Values, key ident.WorldKey) (world.WorldMeta, error) {
-	m, err := world.ParseMapJSON(form.Get("map_json"))
-	if err != nil {
-		return world.WorldMeta{}, err
-	}
-	scenarios, err := world.ParseScenariosJSON(form.Get("scenarios_json"))
-	if err != nil {
-		return world.WorldMeta{}, err
-	}
-	mode, perspective, tense, err := parseWorldModePerspectiveTense(form)
-	if err != nil {
-		return world.WorldMeta{}, err
-	}
-	roomImage := form.Get("default_room_image")
-	if strings.TrimSpace(roomImage) == "" {
-		roomImage = ""
-	}
-	return world.WorldMeta{
-		Key:              key,
-		Name:             form.Get("name"),
-		Description:      form.Get("description"),
-		StoryFrame:       form.Get("story_frame"),
-		WritingStyle:     form.Get("writing_style"),
-		DefaultRoomImage: roomImage,
-		Scenarios:        scenarios,
-		NarratorMode:     mode,
-		Perspective:      perspective,
-		Tense:            tense,
-		OptionsAlwaysOn:  formBool(form.Get("options_always_on")),
-		Map:              m,
-	}, nil
-}
-
-func parseWorldModePerspectiveTense(form url.Values) (world.NarratorMode, world.Perspective, world.Tense, error) {
-	const requiredMsg = "Narrator Mode, Perspective and Tense are required"
-	if !form.Has("narrator_mode") || !form.Has("narrative_perspective") || !form.Has("narrative_tense") {
-		return "", "", "", errtext.New(requiredMsg)
-	}
-	mode, err := story.ParseNarratorMode(form.Get("narrator_mode"))
-	if err != nil {
-		return "", "", "", err
-	}
-	perspective, err := story.ParsePerspective(form.Get("narrative_perspective"))
-	if err != nil {
-		return "", "", "", err
-	}
-	tense, err := story.ParseTense(form.Get("narrative_tense"))
-	if err != nil {
-		return "", "", "", err
-	}
-	return mode, perspective, tense, nil
 }

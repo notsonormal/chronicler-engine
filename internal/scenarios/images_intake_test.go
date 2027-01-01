@@ -93,18 +93,14 @@ func scenarioStoredImage(t *testing.T, a *harness.App, path string) []byte {
 	return rec.Body.Bytes()
 }
 
-func scenarioUploadImage(t *testing.T, a *harness.App, id, filename string, data []byte) string {
+func scenarioUploadImage(t *testing.T, a *harness.App, name, filename string, data []byte) string {
 	t.Helper()
-	rec := postMultipart(t, a, "/worlds/test/characters", map[string]string{
-		"id":   id,
-		"name": "Image " + id,
-	}, uploadPart{field: "headshot_upload", filename: filename, data: data})
-	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
-		t.Fatalf("upload %s = %d %q", id, rec.Code, rec.Body)
-	}
-	got := requireChar(t, a, "test", ident.CharacterID(id))
+	key := addCard(t, a, "/worlds/test/characters", "Image "+name)
+	uploadPortraits(t, a, "/worlds/test/characters/"+key, nil,
+		uploadPart{field: "headshot_upload", filename: filename, data: data})
+	got := requireChar(t, a, "test", ident.CharacterID(key))
 	if !strings.HasPrefix(got.HeadshotImage, world.UploadedImagePrefix) {
-		t.Fatalf("%s headshot = %q, want /images/<hash>", id, got.HeadshotImage)
+		t.Fatalf("%s headshot = %q, want /images/<hash>", name, got.HeadshotImage)
 	}
 	return got.HeadshotImage
 }

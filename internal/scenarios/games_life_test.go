@@ -1306,7 +1306,7 @@ func TestNewGameStartsWithAllowRoomChangeOffAndWorldHasNoSuchField(t *testing.T)
 	if strings.Contains(newForm.Body.String(), "allow_room_change") || strings.Contains(newForm.Body.String(), "Allow changing the Room") {
 		t.Errorf("New Game form unexpectedly carries Allow changing the Room: %s", newForm.Body)
 	}
-	worldForm := a.Get("/worlds/tower/edit")
+	worldForm := a.Get(worldScreenURI("world/tower/edit"))
 	if worldForm.Code != 200 {
 		t.Fatalf("World form = %d %s", worldForm.Code, worldForm.Body)
 	}

@@ -2,6 +2,7 @@ package render
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -51,6 +52,22 @@ func StoryAddress(key ident.WorldKey, objective ident.ObjectiveKey) WorldAddress
 	return address
 }
 
+const versionWord = "version"
+
+// VersionAddress is the World page as an earlier version of the World holds it.
+func VersionAddress(key ident.WorldKey, number int) WorldAddress {
+	return WorldAddress{Screen: ScreenWorld, World: key, Part: []string{versionWord, strconv.Itoa(number)}}
+}
+
+// Version is the number of the version that the address names.
+func (a WorldAddress) Version() (int, bool) {
+	if len(a.Part) != 2 || a.Part[0] != versionWord {
+		return 0, false
+	}
+	number, err := strconv.Atoi(a.Part[1])
+	return number, err == nil
+}
+
 // SelectedPart is the part that the address names, and the World settings when it names none.
 func (a WorldAddress) SelectedPart() world.PartRef {
 	if len(a.Part) == 2 && a.Part[1] != "" {
@@ -67,7 +84,7 @@ func (a WorldAddress) SelectedPart() world.PartRef {
 //
 //	worlds
 //	quick-setup
-//	world/<key>
+//	world/<key>[/version/<number>]
 //	world/<key>/edit[/<kind>/<part>]
 //	world/<key>/story[/objective/<part>]
 //
@@ -99,6 +116,9 @@ func ParseWorldAddress(raw string) WorldAddress {
 		return WorldAddress{Screen: ScreenWorlds}
 	}
 	address := WorldAddress{Screen: ScreenWorld, World: ident.WorldKey(segments[1])}
+	if len(segments) > 3 && segments[2] == versionWord {
+		address.Part = segments[2:4]
+	}
 	if len(segments) > 2 && (segments[2] == string(ScreenEdit) || segments[2] == string(ScreenStory)) {
 		address.Screen = WorldScreen(segments[2])
 		if len(segments) > 3 {
@@ -112,7 +132,7 @@ func (a WorldAddress) String() string {
 	var segments []string
 	switch a.Screen {
 	case ScreenWorld:
-		segments = []string{string(ScreenWorld), string(a.World)}
+		segments = append([]string{string(ScreenWorld), string(a.World)}, a.Part...)
 	case ScreenEdit, ScreenStory:
 		segments = append([]string{string(ScreenWorld), string(a.World), string(a.Screen)}, a.Part...)
 	case ScreenQuickSetup, ScreenWorlds:

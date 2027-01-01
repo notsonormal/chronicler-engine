@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -48,7 +49,7 @@ func (s *server) saveWorldSettings(w http.ResponseWriter, r *http.Request) {
 		err = s.Worlds.EditSettings(r.Context(), key, edit, nil)
 	}
 	if err != nil {
-		s.writeSettingsError(w, r, key, err)
+		s.writeSettingsError(w, r, key, saveWorldWords, err)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -83,15 +84,16 @@ func (s *server) saveRoomImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Worlds.EditSettings(r.Context(), key, edit, upload); err != nil {
-		s.writeSettingsError(w, r, key, err)
+		s.writeSettingsError(w, r, key, saveWorldWords, err)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
 }
 
-func (s *server) writeSettingsError(w http.ResponseWriter, r *http.Request, key ident.WorldKey, err error) {
+// writeSettingsError names the World in the refusal of an edit of a field that is its own.
+func (s *server) writeSettingsError(w http.ResponseWriter, r *http.Request, key ident.WorldKey, words httpkit.Words, err error) {
 	stored, _ := s.worldForNote(r, key)
-	s.writeHTTPError(w, r.Method, saveWorldWords, stored.Name, err, true)
+	s.writeHTTPError(w, r.Method, words, stored.Name, err, true)
 }
 
 func parseSettingsForm(form url.Values) (world.SettingsEdit, error) {

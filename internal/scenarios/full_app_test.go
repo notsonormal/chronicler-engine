@@ -81,12 +81,14 @@ func newFullApp(t *testing.T, opts ...harness.Option) fullApp {
 		storetest.SavePersona(t.Context(), a.Store, world.Persona{WorldKey: "spare", Key: "dora", CardSheet: spare}),
 		storetest.SavePersona(t.Context(), a.Store, world.Persona{Key: "free", CardSheet: spare}),
 		a.Store.UpdateWorld(t.Context(), "spare", storetest.OnWorld(func(w *world.World) error {
+			w.Map = world.Map{ID: "spare_map", Name: "Spare", Regions: []world.Region{{ID: "r1", Name: "Region 1", Rooms: []world.Room{{ID: "start", Name: "Start Room"}}}}}
 			w.Objectives = []world.Objective{{Key: "lake", Name: "Lake", DoneWhen: "The player swims."}}
 			w.Triggers = []world.Trigger{{
 				Key: "omen", CharacterID: "cara",
 				Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 1},
 				Narration:   &world.TriggerNarration{Name: "Omen", Direction: "The bell rings."},
 			}}
+			w.Lorebook.Entries = []world.LoreEntry{{Key: "bell", Name: "Bell", Text: "Cast.", Mode: world.LoadAlwaysOn}}
 			return nil
 		})),
 	); err != nil {
@@ -159,6 +161,11 @@ func (a fullApp) eachWorldScreen() map[string]string {
 	visit(a.Get("/screen?parts=worlds").Body.String())
 	return views
 }
+
+const (
+	validMapJSON       = `{"overworld":{"id":"overworld","name":"Overworld","regions":[{"id":"r1","name":"Region 1","rooms":[{"id":"start","name":"Start Room","description":"A room.","exits":{},"items":[]}]}]}}`
+	validScenariosJSON = `[{"id":"intro","name":"Intro","description":"Desc","starting_room_id":"start","text":"Opening.","characters":[]}]`
+)
 
 func spareWorld(t *testing.T) world.WorldMeta {
 	t.Helper()

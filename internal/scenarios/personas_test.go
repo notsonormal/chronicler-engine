@@ -52,25 +52,24 @@ func TestCreatingWorldAndFreePersonasSavesFieldsTrimsNameAndDropsBlankInventoryL
 	w := seedWorld("redmist_estate", "Redmist Estate", world.ModeNovel, world.PerspectiveThird)
 	a := appWithSingleWorld(t, w)
 
-	before := baseRevision(t, a)
-	rec := postMultipart(t, a, "/worlds/redmist_estate/personas", map[string]string{
-		"key":              "clara_redmist",
-		"name":             "  Clara Redmist  ",
-		"description":      "Heir to Redmist.",
-		"personality":      "Sharp and guarded.",
-		"scenario":         "Returns after seven years.",
-		"example_dialogue": "\"Leave the lamp.\"",
-		"secrets":          "Forged the will.",
-		"headshot_image":   "data/images/clara_head.png",
-		"profile_image":    "data/images/clara_prof.png",
-		"inventory":        "\n  silver locket \n\n  brass key  \n",
+	key := addCard(t, a, "/worlds/redmist_estate/personas", "  Clara Redmist  ")
+	page := "/worlds/redmist_estate/personas/" + key
+	saveFields(t, a, page,
+		"description", "Heir to Redmist.",
+		"personality", "Sharp and guarded.",
+		"scenario", "Returns after seven years.",
+		"example_dialogue", "\"Leave the lamp.\"",
+		"secrets", "Forged the will.",
+		"add_item", "  silver locket  ",
+		"add_item", "  ",
+		"add_item", "brass key",
+	)
+	uploadPortraits(t, a, page, map[string]string{
+		"headshot_image": "data/images/clara_head.png",
+		"profile_image":  "data/images/clara_prof.png",
 	})
-	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
-		t.Fatalf("POST world persona = %d %q, want empty 200", rec.Code, rec.Body)
-	}
-	expectBumped(t, a, before, rec)
 
-	clara := requirePersona(t, a, "clara_redmist")
+	clara := requirePersona(t, a, ident.PersonaKey(key))
 	if clara.WorldKey != "redmist_estate" ||
 		clara.Name != "Clara Redmist" ||
 		clara.Description != "Heir to Redmist." ||
@@ -84,7 +83,7 @@ func TestCreatingWorldAndFreePersonasSavesFieldsTrimsNameAndDropsBlankInventoryL
 		t.Fatalf("unexpected world persona: %+v", clara)
 	}
 
-	before = baseRevision(t, a)
+	before := baseRevision(t, a)
 	freeRec := postMultipart(t, a, "/personas", map[string]string{
 		"key":  "nomad_kai",
 		"name": "  Nomad Kai  ",
@@ -140,32 +139,31 @@ func TestCreatingPersonaRefusesBlankNameBadDuplicateAndDeletedSeedKeysAndSamePla
 		}
 	}
 
-	for _, path := range []string{"/worlds/test/personas", "/personas"} {
-		for _, blank := range []string{"", "   \t\n "} {
-			assertRejected("blank name", path, map[string]string{"key": "valid_new_key", "name": blank})
+	for _, blank := range []string{"", "   \t\n "} {
+		assertRejected("blank name", "/personas", map[string]string{"key": "valid_new_key", "name": blank})
+		if rec := a.Post("/worlds/test/personas", formOf("name", blank)); rec.Code != http.StatusBadRequest {
+			t.Errorf("World Persona with a blank name = %d %q, want 400", rec.Code, rec.Body)
 		}
-		for _, badKey := range []string{"BadKey", "9lives", "_lead", "bad-key", strings.Repeat("a", 65), ""} {
-			assertRejected("bad key "+badKey, path, map[string]string{"key": badKey, "name": "Valid Name"})
-		}
-		assertRejected("deleted seed key", path, map[string]string{"key": "removed_persona", "name": "Other Name"})
 	}
-	assertRejected("dup world vs free key", "/worlds/test/personas", map[string]string{"key": "test_player", "name": "Unique World Name"})
+	for _, badKey := range []string{"BadKey", "9lives", "_lead", "bad-key", strings.Repeat("a", 65), ""} {
+		assertRejected("bad key "+badKey, "/personas", map[string]string{"key": badKey, "name": "Valid Name"})
+	}
+	assertRejected("deleted seed key", "/personas", map[string]string{"key": "removed_persona", "name": "Other Name"})
 	assertRejected("dup free vs world key", "/personas", map[string]string{"key": "test_resident", "name": "Unique Free Name"})
-	assertRejected("dup world name", "/worlds/test/personas", map[string]string{"key": "unique_world_key", "name": "  test resident  "})
 	assertRejected("dup free name", "/personas", map[string]string{"key": "unique_free_key", "name": "  test player  "})
+	if rec := a.Post("/worlds/test/personas", formOf("name", "  test resident  ")); rec.Code != http.StatusBadRequest {
+		t.Errorf("World Persona with a taken name = %d %q, want 400", rec.Code, rec.Body)
+	}
 
-	otherRec := postMultipart(t, a, "/worlds/second_world/personas", map[string]string{
-		"key":  "other_resident",
-		"name": "Test Resident",
-	})
+	otherKey := ident.PersonaKey(addCard(t, a, "/worlds/second_world/personas", "Test Resident"))
 	freeRec := postMultipart(t, a, "/personas", map[string]string{
 		"key":  "free_resident",
 		"name": "Test Resident",
 	})
-	if otherRec.Code != http.StatusOK || freeRec.Code != http.StatusOK {
-		t.Fatalf("cross-place same name failed: other=%d %q, free=%d %q", otherRec.Code, otherRec.Body, freeRec.Code, freeRec.Body)
+	if freeRec.Code != http.StatusOK {
+		t.Fatalf("cross-place same name failed: free=%d %q", freeRec.Code, freeRec.Body)
 	}
-	if p := requirePersona(t, a, "other_resident"); p.WorldKey != "second_world" || p.Name != "Test Resident" {
+	if p := requirePersona(t, a, otherKey); p.WorldKey != "second_world" || p.Name != "Test Resident" {
 		t.Fatalf("unexpected other_resident: %+v", p)
 	}
 	if p := requirePersona(t, a, "free_resident"); p.WorldKey != "" || p.Name != "Test Resident" {
@@ -267,28 +265,25 @@ func TestEditingPersonaSavesUpdatesKeepsKeyRefusesDuplicateAndReachesGameCalls(t
 	}
 
 	before = baseRevision(t, a)
-	worldEdit := postMultipart(t, a, "/worlds/test/personas/local_guide", map[string]string{
-		"key":            "hijack_world_key",
-		"name":           "  Senior Guide  ",
-		"description":    "Knows every gate.",
-		"inventory":      "\n lantern \n",
-		"headshot_image": "data/images/guide_head.png",
-	})
+	const guidePage = "/worlds/test/personas/local_guide"
+	worldEdit := a.Post(guidePage, formOf("name", "  Senior Guide  ", "key", "hijack_world_key"))
 	if worldEdit.Code != http.StatusOK || worldEdit.Body.Len() != 0 {
 		t.Fatalf("POST edit world persona = %d %q, want empty 200", worldEdit.Code, worldEdit.Body)
 	}
 	expectBumped(t, a, before, worldEdit)
+	saveFields(t, a, guidePage, "description", "Knows every gate.", "add_item", "lantern")
+	uploadPortraits(t, a, guidePage, map[string]string{"headshot_image": "data/images/guide_head.png"})
 	guide := requirePersona(t, a, "local_guide")
 	if guide.Key != "local_guide" || guide.WorldKey != "test" || guide.Name != "Senior Guide" ||
 		guide.Description != "Knows every gate." || guide.HeadshotImage != "data/images/guide_head.png" ||
-		strings.Join(guide.Inventory, "|") != "lantern" {
+		guide.Personality != "Local Guide pers" || strings.Join(guide.Inventory, "|") != "lantern" {
 		t.Fatalf("unexpected updated world persona: %+v", guide)
 	}
 	if _, err := a.Store.Persona(context.Background(), "hijack_world_key"); err == nil {
 		t.Fatal("hijack_world_key should not exist")
 	}
 
-	worldClash := postMultipart(t, a, "/worlds/test/personas/local_guide", map[string]string{"name": "  gate warden  "})
+	worldClash := a.Post(guidePage, formOf("name", "  gate warden  "))
 	if worldClash.Code != http.StatusBadRequest {
 		t.Fatalf("world name clash = %d %q, want 400", worldClash.Code, worldClash.Body)
 	}
@@ -306,7 +301,7 @@ func TestEditingPersonaSavesUpdatesKeepsKeyRefusesDuplicateAndReachesGameCalls(t
 }
 
 // [docs/specs/personas.md] SCENARIO: 4
-func TestPersonaFormsShowCardInventoryAndPortraitTabsWithoutRelationshipsOrTriggersAndListSeedImages(t *testing.T) {
+func TestAPersonaPageAndDialogShowHerCardAndPicturesWithoutRelationships(t *testing.T) {
 	t.Parallel()
 	w := seedWorld("redmist_estate", "Redmist Estate", world.ModeNovel, world.PerspectiveThird)
 	seedDir := t.TempDir()
@@ -332,44 +327,37 @@ func TestPersonaFormsShowCardInventoryAndPortraitTabsWithoutRelationshipsOrTrigg
 		t.Fatal(err)
 	}
 
-	for _, tc := range []struct {
-		path string
-		key  string
-	}{
-		{"/fragment/worlds/redmist_estate/personas/julian/edit", "julian"},
-		{"/fragment/personas/test_player/edit", "test_player"},
-	} {
-		rec := a.Get(tc.path)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("GET %s = %d %q", tc.path, rec.Code, rec.Body)
-		}
-		body := rec.Body.String()
-		for _, want := range []string{
-			`data-dialog-tab="card"`,
-			`data-dialog-tab="inventory"`,
-			`data-dialog-tab="portrait"`,
-			fmt.Sprintf(`name="key" value="%s" readonly`, tc.key),
-			`data-path="data/images/death_flag/sub_portrait.png"`,
-			`data-path="data/images/test_room.jpg"`,
-		} {
-			if !strings.Contains(body, want) {
-				t.Errorf("%s missing %q\n%s", tc.path, want, body)
-			}
-		}
-		for _, forbidden := range []string{"Relationships", "Triggers"} {
-			if strings.Contains(body, forbidden) {
-				t.Errorf("%s unexpectedly contains %q", tc.path, forbidden)
-			}
+	rec := a.Get("/fragment/personas/test_player/edit")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET edit = %d %q", rec.Code, rec.Body)
+	}
+	body := rec.Body.String()
+	contains(t, body,
+		`data-dialog-tab="card"`,
+		`data-dialog-tab="inventory"`,
+		`data-dialog-tab="portrait"`,
+		`name="key" value="test_player" readonly`,
+		`data-path="data/images/death_flag/sub_portrait.png"`,
+		`data-path="data/images/test_room.jpg"`,
+	)
+	for _, forbidden := range []string{"Relationships", "Triggers"} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("the Free Persona dialog contains %q", forbidden)
 		}
 	}
+	if created := getHTML(t, a, "/fragment/personas/new"); !strings.Contains(created, "data-autokey") {
+		t.Error("the new dialog misses the editable autokey input")
+	}
 
-	for _, path := range []string{"/fragment/worlds/redmist_estate/personas/new", "/fragment/personas/new"} {
-		rec := a.Get(path)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("GET %s = %d %q", path, rec.Code, rec.Body)
-		}
-		if !strings.Contains(rec.Body.String(), "data-autokey") {
-			t.Errorf("%s missing editable autokey input", path)
+	page := getHTML(t, a, editURI("redmist_estate", "persona/julian"))
+	contains(t, page,
+		"Julian desc</textarea>",
+		`data-path="data/images/death_flag/sub_portrait.png"`,
+		`data-path="data/images/test_room.jpg"`,
+	)
+	for _, forbidden := range []string{"Relationships", "Loading mode"} {
+		if strings.Contains(page, forbidden) {
+			t.Errorf("the World Persona page contains %q", forbidden)
 		}
 	}
 }
@@ -387,7 +375,7 @@ func TestDeletingUnusedWorldOrFreePersonaRemovesItAndBlocksKeyReuse(t *testing.T
 
 	before := baseRevision(t, a)
 	delWorld := a.Post("/worlds/redmist_estate/personas/julian/delete", url.Values{})
-	if delWorld.Code != http.StatusOK || delWorld.Body.Len() != 0 {
+	if delWorld.Code != http.StatusOK || !strings.Contains(delWorld.Body.String(), "is deleted") {
 		t.Fatalf("delete julian = %d %q", delWorld.Code, delWorld.Body)
 	}
 	expectBumped(t, a, before, delWorld)
@@ -404,8 +392,8 @@ func TestDeletingUnusedWorldOrFreePersonaRemovesItAndBlocksKeyReuse(t *testing.T
 			t.Errorf("persona %q still present after delete", key)
 		}
 	}
-	if rec := postMultipart(t, a, "/worlds/redmist_estate/personas", map[string]string{"key": "julian", "name": "Julian Reborn"}); rec.Code != http.StatusBadRequest {
-		t.Fatalf("reuse deleted world persona key = %d %q, want 400", rec.Code, rec.Body)
+	if again := addCard(t, a, "/worlds/redmist_estate/personas", "Julian"); again == "julian" {
+		t.Fatal("a new World Persona took the key of the deleted one")
 	}
 	if rec := postMultipart(t, a, "/personas", map[string]string{"key": "wanderer", "name": "Wanderer Reborn"}); rec.Code != http.StatusBadRequest {
 		t.Fatalf("reuse deleted free persona key = %d %q, want 400", rec.Code, rec.Body)
@@ -479,16 +467,14 @@ func TestOpeningSavingOrDeletingGonePersonaOrMissingWorldAnswers404(t *testing.T
 		rec   *httptest.ResponseRecorder
 		want  string
 	}{
-		{"GET edit julian", a.Get("/fragment/worlds/redmist_estate/personas/julian/edit"), "julian"},
-		{"POST update julian", postMultipart(t, a, "/worlds/redmist_estate/personas/julian", map[string]string{"name": "Julian"}), "julian"},
+		{"POST update julian", a.Post("/worlds/redmist_estate/personas/julian", formOf("name", "Julian")), "julian"},
 		{"POST delete julian", a.Post("/worlds/redmist_estate/personas/julian/delete", url.Values{}), "julian"},
 		{"GET edit wanderer", a.Get("/fragment/personas/wanderer/edit"), "wanderer"},
 		{"POST update wanderer", postMultipart(t, a, "/personas/wanderer", map[string]string{"name": "Wanderer"}), "wanderer"},
 		{"POST delete wanderer", a.Post("/personas/wanderer/delete", url.Values{}), "wanderer"},
 		{"GET new ephemeral", a.Get("/fragment/worlds/ephemeral/personas/new"), "ephemeral"},
-		{"GET edit ephemeral", a.Get("/fragment/worlds/ephemeral/personas/guest/edit"), "ephemeral"},
-		{"POST create ephemeral", postMultipart(t, a, "/worlds/ephemeral/personas", map[string]string{"key": "new_p", "name": "New P"}), "ephemeral"},
-		{"POST update ephemeral", postMultipart(t, a, "/worlds/ephemeral/personas/guest", map[string]string{"name": "Guest"}), "ephemeral"},
+		{"POST create ephemeral", a.Post("/worlds/ephemeral/personas", formOf("name", "New P")), "ephemeral"},
+		{"POST update ephemeral", a.Post("/worlds/ephemeral/personas/guest", formOf("name", "Guest")), "ephemeral"},
 		{"POST delete ephemeral", a.Post("/worlds/ephemeral/personas/guest/delete", url.Values{}), "ephemeral"},
 	} {
 		if tc.rec.Code != http.StatusNotFound || !strings.Contains(tc.rec.Body.String(), tc.want) {
@@ -507,12 +493,7 @@ func TestCreatedWorldPersonaAppearsInNewGameFormOfItsWorldOnlyAndEqualNamesCarry
 		s.Characters = nil
 		s.Personas = []world.Persona{makePersona("test", "alpha_resident", "Alpha Resident")}
 	}))
-	if rec := postMultipart(t, a, "/worlds/second_world/personas", map[string]string{
-		"key":  "lady_evelyn_world",
-		"name": "Lady Evelyn",
-	}); rec.Code != http.StatusOK {
-		t.Fatalf("create world persona = %d %q", rec.Code, rec.Body)
-	}
+	evelyn := addCard(t, a, "/worlds/second_world/personas", "Lady Evelyn")
 	if rec := postMultipart(t, a, "/personas", map[string]string{
 		"key":  "lady_evelyn_free",
 		"name": "Lady Evelyn",
@@ -526,7 +507,7 @@ func TestCreatedWorldPersonaAppearsInNewGameFormOfItsWorldOnlyAndEqualNamesCarry
 	if worldGrpIdx < 0 || freeGrpIdx < 0 || freeGrpIdx <= worldGrpIdx {
 		t.Fatalf("persona optgroup ordering wrong:\n%s", firstForm)
 	}
-	worldOpt := `<option value="lady_evelyn_world" data-worlds="[&#34;second_world&#34;]" data-description="" hidden>Lady Evelyn</option>`
+	worldOpt := `<option value="` + evelyn + `" data-worlds="[&#34;second_world&#34;]" data-description="" hidden>Lady Evelyn</option>`
 	firstFreeOpt := `<option value="lady_evelyn_free" data-worlds="[&#34;test&#34;,&#34;second_world&#34;]" data-description="">Lady Evelyn</option>`
 	if !strings.Contains(firstForm, worldOpt) {
 		t.Errorf("expected hidden world option %s in:\n%s", worldOpt, firstForm)
@@ -535,13 +516,13 @@ func TestCreatedWorldPersonaAppearsInNewGameFormOfItsWorldOnlyAndEqualNamesCarry
 		t.Errorf("expected visible free option %s under Free Personas in:\n%s", firstFreeOpt, firstForm)
 	}
 
-	if _, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "second_world", PersonaKey: "lady_evelyn_world"}); err != nil {
+	if _, err := a.Games.Create(context.Background(), games.CreateRequest{WorldKey: "second_world", PersonaKey: ident.PersonaKey(evelyn)}); err != nil {
 		t.Fatal(err)
 	}
 	secondForm := a.Get("/fragment/games/new").Body.String()
 	worldGrpIdx2 := strings.Index(secondForm, `<optgroup label="World Personas"`)
 	freeGrpIdx2 := strings.Index(secondForm, `<optgroup label="Free Personas"`)
-	visibleWorldOpt := `<option value="lady_evelyn_world" data-worlds="[&#34;second_world&#34;]" data-description="" selected>Lady Evelyn</option>`
+	visibleWorldOpt := `<option value="` + evelyn + `" data-worlds="[&#34;second_world&#34;]" data-description="" selected>Lady Evelyn</option>`
 	secondFreeOpt := `<option value="lady_evelyn_free" data-worlds="[&#34;second_world&#34;,&#34;test&#34;]" data-description="">Lady Evelyn</option>`
 	if !strings.Contains(secondForm[worldGrpIdx2:freeGrpIdx2], visibleWorldOpt) {
 		t.Errorf("expected visible world option %s under World Personas in:\n%s", visibleWorldOpt, secondForm)
@@ -564,16 +545,11 @@ func TestUploadingPortraitIntoPersonaSlotStoresImageNamesItAndServesAtImagesHash
 	webpPath := catalogue.PathFor(sha256Hex(webp))
 	jpegPath := catalogue.PathFor(sha256Hex(jpeg))
 
-	worldRec := postMultipart(t, a, "/worlds/test/personas", map[string]string{
-		"key":  "world_portrait",
-		"name": "World Portrait",
-	},
+	key := addCard(t, a, "/worlds/test/personas", "World Portrait")
+	uploadPortraits(t, a, "/worlds/test/personas/"+key, nil,
 		uploadPart{field: "headshot_upload", filename: "h.png", contentType: "image/png", data: png},
 		uploadPart{field: "profile_upload", filename: "p.webp", contentType: "image/webp", data: webp},
 	)
-	if worldRec.Code != http.StatusOK || worldRec.Body.Len() != 0 {
-		t.Fatalf("create world persona with uploads = %d %q", worldRec.Code, worldRec.Body)
-	}
 
 	freeRec := postMultipart(t, a, "/personas", map[string]string{
 		"key":  "free_portrait",
@@ -585,11 +561,7 @@ func TestUploadingPortraitIntoPersonaSlotStoresImageNamesItAndServesAtImagesHash
 		t.Fatalf("create free persona with upload = %d %q", freeRec.Code, freeRec.Body)
 	}
 
-	worldEdit := a.Get("/fragment/worlds/test/personas/world_portrait/edit").Body.String()
-	if !strings.Contains(worldEdit, `name="headshot_image" value="`+pngPath+`"`) ||
-		!strings.Contains(worldEdit, `name="profile_image" value="`+webpPath+`"`) {
-		t.Fatalf("world edit missing upload slot paths:\n%s", worldEdit)
-	}
+	contains(t, getHTML(t, a, editURI("test", "persona/"+key)), pngPath, webpPath)
 	freeEdit := a.Get("/fragment/personas/free_portrait/edit").Body.String()
 	if !strings.Contains(freeEdit, `name="headshot_image" value="`+jpegPath+`"`) {
 		t.Fatalf("free edit missing upload slot path:\n%s", freeEdit)
@@ -623,7 +595,10 @@ func TestPersonaRefusedFileTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 	t.Parallel()
 	w := seedWorld("test", "Test World", world.ModeNovel, world.PerspectiveThird)
 	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
-		s.Personas = []world.Persona{makePersona("", "shipped_tomb_persona", "Shipped Tomb Persona")}
+		s.Personas = []world.Persona{
+			makePersona("", "shipped_tomb_persona", "Shipped Tomb Persona"),
+			makePersona("test", "target", "Target"),
+		}
 	})
 	if err := a.Personas.Delete(context.Background(), "", "shipped_tomb_persona"); err != nil {
 		t.Fatal(err)
@@ -634,72 +609,68 @@ func TestPersonaRefusedFileTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 	missingPath := catalogue.PathFor(sha256Hex([]byte("never-stored-persona")))
 	over21MB := bytes.Repeat([]byte{1}, catalogue.CardFormBodyLimitBytes+1024)
 
-	for _, tc := range []struct {
-		createPath string
-		editPrefix string
-		tag        string
+	const page = "/worlds/test/personas/target"
+	worldRefusal := func(label string, data []byte, want string) {
+		t.Helper()
+		rec := postPortraits(t, a, page, nil, uploadPart{field: "profile_upload", filename: "bad.png", data: data})
+		if rec.Code != http.StatusBadRequest ||
+			!strings.Contains(rec.Body.String(), "profile picture") || !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("World Persona %s = %d %q, want 400 naming profile picture and %q", label, rec.Code, rec.Body, want)
+		}
+	}
+	refusals := []struct {
+		label string
+		data  []byte
+		want  string
 	}{
-		{"/worlds/test/personas", "/fragment/worlds/test/personas/", "w"},
-		{"/personas", "/fragment/personas/", "f"},
+		{"svg", []byte("<svg></svg>"), "PNG, JPEG or WebP"},
+		{"animated_png", scenarioAnimatedPNG(t), "animated images are not supported yet"},
+		{"huge_pixels", testimages.FakePNGHeader(100000, 100000), "more than 40 million pixels"},
+		{"damaged_png", validPNG[:20], "damaged or not a valid image"},
+	}
+	for _, refusal := range refusals {
+		worldRefusal(refusal.label, refusal.data, refusal.want)
+		rec := postMultipart(t, a, "/personas", map[string]string{
+			"key":  "f_" + refusal.label,
+			"name": "Bad " + refusal.label,
+		}, uploadPart{field: "profile_upload", filename: "bad.png", data: refusal.data})
+		if rec.Code != http.StatusBadRequest ||
+			!strings.Contains(rec.Body.String(), "profile picture") || !strings.Contains(rec.Body.String(), refusal.want) {
+			t.Errorf("Free Persona %s = %d %q, want 400 naming profile picture and %q", refusal.label, rec.Code, rec.Body, refusal.want)
+		}
+	}
+
+	big := uploadPart{field: "profile_upload", filename: "big.bin", data: over21MB}
+	for label, rec := range map[string]*httptest.ResponseRecorder{
+		"World": postPortraits(t, a, page, nil, big),
+		"Free":  postMultipart(t, a, "/personas", map[string]string{"key": "f_big", "name": "Big"}, big),
 	} {
-		svgRec := postMultipart(t, a, tc.createPath, map[string]string{
-			"key":  tc.tag + "_svg",
-			"name": "SVG " + tc.tag,
-		}, uploadPart{field: "profile_upload", filename: "bad.svg", contentType: "image/svg+xml", data: []byte("<svg></svg>")})
-		if svgRec.Code != http.StatusBadRequest || !strings.Contains(svgRec.Body.String(), "profile picture") {
-			t.Errorf("%s svg = %d %q", tc.createPath, svgRec.Code, svgRec.Body)
+		if rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec.Body.String(), "21 MB") {
+			t.Errorf("%s >21MB = %d %q", label, rec.Code, rec.Body)
 		}
+	}
+	for label, rec := range map[string]*httptest.ResponseRecorder{
+		"World": postPortraits(t, a, page, map[string]string{"profile_image": missingPath}),
+		"Free": postMultipart(t, a, "/personas",
+			map[string]string{"key": "f_missing_ref", "name": "Missing Ref", "profile_image": missingPath}),
+	} {
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "no longer stored") {
+			t.Errorf("%s missing ref = %d %q", label, rec.Code, rec.Body)
+		}
+	}
+	badKeyRec := postMultipart(t, a, "/personas", map[string]string{"key": "BadKey", "name": "Bad Key"},
+		uploadPart{field: "headshot_upload", filename: "ok.png", data: validPNG})
+	if badKeyRec.Code != http.StatusBadRequest {
+		t.Errorf("bad key = %d %q", badKeyRec.Code, badKeyRec.Body)
+	}
 
-		for _, refusal := range []struct {
-			label string
-			data  []byte
-			want  string
-		}{
-			{"animated_png", scenarioAnimatedPNG(t), "animated images are not supported yet"},
-			{"huge_pixels", testimages.FakePNGHeader(100000, 100000), "more than 40 million pixels"},
-			{"damaged_png", validPNG[:20], "damaged or not a valid image"},
-		} {
-			rec := postMultipart(t, a, tc.createPath, map[string]string{
-				"key":  tc.tag + "_" + refusal.label,
-				"name": "Bad " + refusal.label + " " + tc.tag,
-			}, uploadPart{field: "profile_upload", filename: "bad.png", data: refusal.data})
-			if rec.Code != http.StatusBadRequest ||
-				!strings.Contains(rec.Body.String(), "profile picture") ||
-				!strings.Contains(rec.Body.String(), refusal.want) {
-				t.Errorf("%s %s = %d %q, want 400 naming profile picture and %q", tc.createPath, refusal.label, rec.Code, rec.Body, refusal.want)
-			}
+	for _, key := range []string{"f_svg", "f_animated_png", "f_huge_pixels", "f_damaged_png", "f_big", "f_missing_ref"} {
+		if rec := a.Get("/fragment/personas/" + key + "/edit"); rec.Code != http.StatusNotFound {
+			t.Errorf("refused persona %s unexpectedly exists: %d", key, rec.Code)
 		}
-
-		bigRec := postMultipart(t, a, tc.createPath, map[string]string{
-			"key":  tc.tag + "_big",
-			"name": "Big " + tc.tag,
-		}, uploadPart{field: "profile_upload", filename: "big.bin", data: over21MB})
-		if bigRec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(bigRec.Body.String(), "21 MB") {
-			t.Errorf("%s >21MB = %d %q", tc.createPath, bigRec.Code, bigRec.Body)
-		}
-
-		badKeyRec := postMultipart(t, a, tc.createPath, map[string]string{
-			"key":  "BadKey",
-			"name": "Bad Key " + tc.tag,
-		}, uploadPart{field: "headshot_upload", filename: "ok.png", data: validPNG})
-		if badKeyRec.Code != http.StatusBadRequest {
-			t.Errorf("%s bad key = %d %q", tc.createPath, badKeyRec.Code, badKeyRec.Body)
-		}
-
-		missingRefRec := postMultipart(t, a, tc.createPath, map[string]string{
-			"key":           tc.tag + "_missing_ref",
-			"name":          "Missing Ref " + tc.tag,
-			"profile_image": missingPath,
-		})
-		if missingRefRec.Code != http.StatusBadRequest || !strings.Contains(missingRefRec.Body.String(), "no longer stored") {
-			t.Errorf("%s missing ref = %d %q", tc.createPath, missingRefRec.Code, missingRefRec.Body)
-		}
-
-		for _, key := range []string{tc.tag + "_svg", tc.tag + "_animated_png", tc.tag + "_huge_pixels", tc.tag + "_damaged_png", tc.tag + "_big", tc.tag + "_missing_ref"} {
-			if rec := a.Get(tc.editPrefix + key + "/edit"); rec.Code != http.StatusNotFound {
-				t.Errorf("refused persona %s unexpectedly exists: %d", key, rec.Code)
-			}
-		}
+	}
+	if got := requirePersona(t, a, "target"); got.HeadshotImage != "" || got.ProfileImage != "" {
+		t.Fatalf("a refused save named a picture: %+v", got)
 	}
 
 	goneRec := postMultipart(t, a, "/personas/gone", map[string]string{
@@ -708,14 +679,12 @@ func TestPersonaRefusedFileTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 	if goneRec.Code != http.StatusNotFound {
 		t.Fatalf("POST /personas/gone = %d %q, want 404", goneRec.Code, goneRec.Body)
 	}
-	for _, route := range []string{"/worlds/test/personas", "/personas"} {
-		reservedRec := postMultipart(t, a, route, map[string]string{
-			"key":  "shipped_tomb_persona",
-			"name": "Reserved Persona",
-		}, uploadPart{field: "headshot_upload", filename: "ok.png", data: validPNG})
-		if reservedRec.Code != http.StatusBadRequest {
-			t.Fatalf("POST %s reserved key + valid png = %d %q, want 400", route, reservedRec.Code, reservedRec.Body)
-		}
+	reservedRec := postMultipart(t, a, "/personas", map[string]string{
+		"key":  "shipped_tomb_persona",
+		"name": "Reserved Persona",
+	}, uploadPart{field: "headshot_upload", filename: "ok.png", data: validPNG})
+	if reservedRec.Code != http.StatusBadRequest {
+		t.Fatalf("reserved key + valid png = %d %q, want 400", reservedRec.Code, reservedRec.Body)
 	}
 	if rec := a.Get(validPath); rec.Code != http.StatusNotFound {
 		t.Fatalf("valid PNG from failed saves was stored: %d", rec.Code)
@@ -734,12 +703,8 @@ func TestPersonaUploadIsDeletedWithLastCardThatNamesIt(t *testing.T) {
 	webp := makeWebPBytes("shared-persona-upload")
 	uploadPath := catalogue.PathFor(sha256Hex(webp))
 
-	if rec := postMultipart(t, a, "/worlds/test/personas", map[string]string{
-		"key":  "resident",
-		"name": "Resident",
-	}, uploadPart{field: "profile_upload", filename: "prof.webp", data: webp}); rec.Code != http.StatusOK {
-		t.Fatalf("create resident = %d %q", rec.Code, rec.Body)
-	}
+	resident := "/worlds/test/personas/" + addCard(t, a, "/worlds/test/personas", "Resident")
+	uploadPortraits(t, a, resident, nil, uploadPart{field: "profile_upload", filename: "prof.webp", data: webp})
 	if rec := postMultipart(t, a, "/personas", map[string]string{
 		"key":           "nomad",
 		"name":          "Nomad",
@@ -748,7 +713,7 @@ func TestPersonaUploadIsDeletedWithLastCardThatNamesIt(t *testing.T) {
 		t.Fatalf("create nomad = %d %q", rec.Code, rec.Body)
 	}
 
-	if rec := a.Post("/worlds/test/personas/resident/delete", url.Values{}); rec.Code != http.StatusOK {
+	if rec := a.Post(resident+"/delete", url.Values{}); rec.Code != http.StatusOK {
 		t.Fatalf("delete resident = %d %q", rec.Code, rec.Body)
 	}
 	if rec := a.Get(uploadPath); rec.Code != http.StatusOK {
@@ -870,7 +835,7 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 			wantWorld:   "target_world",
 			wantKey:     "julian_4",
 			wantAddress: "world/target_world/edit/persona/julian_4",
-			wantEdit:    "/fragment/worlds/target_world/personas/julian_4/edit",
+			wantEdit:    "",
 			wantDesc:    "Quiet scholar.",
 			wantHead:    "data/images/julian_head.png",
 			wantProf:    "data/images/julian_prof.png",
@@ -894,7 +859,7 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 			wantWorld:   "target_world",
 			wantKey:     "wanderer_2",
 			wantAddress: "world/target_world/edit/persona/wanderer_2",
-			wantEdit:    "/fragment/worlds/target_world/personas/wanderer_2/edit",
+			wantEdit:    "",
 			wantDesc:    "Travels light.",
 			wantHead:    "data/images/wanderer_head.png",
 			wantProf:    "data/images/wanderer_prof.png",
@@ -906,7 +871,7 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 			wantWorld:   "third_world",
 			wantKey:     "wanderer_3",
 			wantAddress: "world/third_world/edit/persona/wanderer_3",
-			wantEdit:    "/fragment/worlds/third_world/personas/wanderer_3/edit",
+			wantEdit:    "",
 			wantDesc:    "Travels light.",
 			wantHead:    "data/images/wanderer_head.png",
 			wantProf:    "data/images/wanderer_prof.png",
@@ -930,17 +895,13 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 			strings.Join(stored.Inventory, "|") != tc.wantInvJoin {
 			t.Fatalf("unexpected copied persona %s: %+v", tc.wantKey, stored)
 		}
-		editBody := a.Get(tc.wantEdit).Body.String()
-		for _, want := range []string{
-			fmt.Sprintf(`name="key" value="%s" readonly`, tc.wantKey),
-			tc.wantDesc,
-			tc.wantHead,
-			tc.wantProf,
-		} {
-			if !strings.Contains(editBody, want) {
-				t.Errorf("copy edit %s missing %q", tc.wantEdit, want)
-			}
+		if tc.wantEdit == "" {
+			contains(t, getHTML(t, a, editURI(string(tc.wantWorld), "persona/"+string(tc.wantKey))),
+				tc.wantDesc, tc.wantHead, tc.wantProf)
+			continue
 		}
+		contains(t, a.Get(tc.wantEdit).Body.String(),
+			fmt.Sprintf(`name="key" value="%s" readonly`, tc.wantKey), tc.wantDesc, tc.wantHead, tc.wantProf)
 	}
 
 	if got := requirePersona(t, a, "julian"); got.WorldKey != "source_world" || got.Name != "Julian" {

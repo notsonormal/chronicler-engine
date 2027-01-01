@@ -1,7 +1,6 @@
 package views
 
 import (
-	"encoding/json"
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
@@ -44,29 +43,6 @@ type CardPortraitTab struct {
 	Hint           string
 	Slots          []CardPortraitSlot
 	PickableImages []PickableImage
-}
-
-type RelationshipRow struct {
-	WithKey     string
-	WithPersona bool
-	StaticText  string
-	Missing     bool
-}
-
-type CharacterForm struct {
-	IsEdit            bool
-	TitleName         string
-	WorldName         string
-	FormAction        string
-	Key               string
-	SheetFields       CardSheetFields
-	InventoryText     string
-	RelationshipsJSON string
-	Relationships     []RelationshipRow
-	OtherCharacters   []world.NamedCard
-	PortraitTab       CardPortraitTab
-	Triggers          []string
-	SubmitLabel       string
 }
 
 type CharacterDeleteConfirm struct {
@@ -134,67 +110,6 @@ func BuildCardPortraitTab(sheet world.CardSheet, pickable []PickableImage) CardP
 		},
 		PickableImages: pickable,
 	}
-}
-
-func BuildCharacterForm(ctx catalogue.CharacterFormContext, pickable []PickableImage) (CharacterForm, error) {
-	isEdit := ctx.Character != nil
-	submitLabel := "Create Character"
-	formAction := "/worlds/" + string(ctx.WorldKey) + "/characters"
-	var card world.Character
-	if isEdit {
-		card = *ctx.Character
-		submitLabel = "Save"
-		formAction += "/" + string(card.ID)
-	}
-	known := make(map[string]bool, len(ctx.OtherCharacters))
-	for _, other := range ctx.OtherCharacters {
-		known[other.Key] = true
-	}
-	rows := make([]RelationshipRow, len(card.Relationships))
-	for i, rel := range card.Relationships {
-		if rel.WithPersona {
-			rows[i] = RelationshipRow{
-				WithPersona: true,
-				StaticText:  rel.Static,
-			}
-			continue
-		}
-		withKey := string(rel.With)
-		rows[i] = RelationshipRow{
-			WithKey:    withKey,
-			StaticText: rel.Static,
-			Missing:    !known[withKey],
-		}
-	}
-	rels := card.Relationships
-	if rels == nil {
-		rels = []world.Relationship{}
-	}
-	rawRels, err := json.Marshal(rels)
-	if err != nil {
-		return CharacterForm{}, err
-	}
-	return CharacterForm{
-		IsEdit:     isEdit,
-		TitleName:  card.Name,
-		WorldName:  ctx.WorldName,
-		FormAction: formAction,
-		Key:        string(card.ID),
-		SheetFields: CardSheetFields{
-			IDPrefix:     "character",
-			KeyFieldName: "id",
-			IsEdit:       isEdit,
-			Key:          string(card.ID),
-			Sheet:        card.CardSheet,
-		},
-		InventoryText:     strings.Join(card.Inventory, "\n"),
-		RelationshipsJSON: string(rawRels),
-		Relationships:     rows,
-		OtherCharacters:   ctx.OtherCharacters,
-		PortraitTab:       BuildCardPortraitTab(card.CardSheet, pickable),
-		Triggers:          ctx.Triggers,
-		SubmitLabel:       submitLabel,
-	}, nil
 }
 
 func BuildCharacterDeleteConfirm(impact catalogue.CharacterDeleteImpact) CharacterDeleteConfirm {

@@ -7,7 +7,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
-	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -16,50 +15,10 @@ type TreeThumb struct {
 	Initials string
 }
 
-type WorldForm struct {
-	Key              string
-	Name             string
-	Description      string
-	StoryFrame       string
-	WritingStyle     string
-	DefaultRoomImage string
-	MapJSON          string
-	ScenariosJSON    string
-	NarratorModes    []ChoiceOption
-	Perspectives     []ChoiceOption
-	Tenses           []ChoiceOption
-	OptionsAlwaysOn  bool
-}
-
 type preparedWorld struct {
 	world      world.World
 	characters []world.Character
 	personas   []world.Persona
-}
-
-func BuildWorldForm(val world.World) (WorldForm, error) {
-	mapJSON, err := world.FormatMapJSON(val.Map)
-	if err != nil {
-		return WorldForm{}, err
-	}
-	scenariosJSON, err := world.FormatScenariosJSON(val.Scenarios)
-	if err != nil {
-		return WorldForm{}, err
-	}
-	return WorldForm{
-		Key:              string(val.Key),
-		Name:             val.Name,
-		Description:      val.Description,
-		StoryFrame:       val.StoryFrame,
-		WritingStyle:     val.WritingStyle,
-		DefaultRoomImage: val.DefaultRoomImage,
-		MapJSON:          mapJSON,
-		ScenariosJSON:    scenariosJSON,
-		NarratorModes:    choices(story.NarratorModes, val.NarratorMode, story.NarratorModeLabel, nil),
-		Perspectives:     choices(story.Perspectives, val.Perspective, story.PerspectiveLabel, nil),
-		Tenses:           choices(story.Tenses, val.Tense, story.TenseLabel, nil),
-		OptionsAlwaysOn:  val.OptionsAlwaysOn,
-	}, nil
 }
 
 func prepareWorld(entry catalogue.WorldDetails, personas []world.Persona) preparedWorld {

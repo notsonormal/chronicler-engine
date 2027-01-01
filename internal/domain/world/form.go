@@ -1,12 +1,10 @@
 package world
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
-	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
 type mapEnvelope struct {
@@ -52,42 +50,6 @@ func FormatMapJSON(m Map) (string, error) {
 		m.Regions = []Region{}
 	}
 	raw, err := json.MarshalIndent(mapEnvelope{Overworld: m}, "", "  ")
-	if err != nil {
-		return "", err
-	}
-	return string(raw), nil
-}
-
-func ParseScenariosJSON(raw string) ([]Scenario, error) {
-	trimmed := bytes.TrimSpace([]byte(raw))
-	if len(trimmed) == 0 || trimmed[0] != '[' {
-		var check []Scenario
-		err := json.Unmarshal(trimmed, &check)
-		if err == nil {
-			err = fmt.Errorf("expected JSON array")
-		}
-		return nil, errtext.WithCause("Invalid scenarios JSON", err)
-	}
-	var scenarios []Scenario
-	if err := json.Unmarshal(trimmed, &scenarios); err != nil {
-		return nil, errtext.WithCause("Invalid scenarios JSON", err)
-	}
-	for i := range scenarios {
-		if scenarios[i].StartingRoomID == "" {
-			scenarios[i].StartingRoomID = "start"
-		}
-		if scenarios[i].Characters == nil {
-			scenarios[i].Characters = []ident.CharacterID{}
-		}
-	}
-	return scenarios, nil
-}
-
-func FormatScenariosJSON(scenarios []Scenario) (string, error) {
-	if len(scenarios) == 0 {
-		return "[]", nil
-	}
-	raw, err := json.MarshalIndent(scenarios, "", "  ")
 	if err != nil {
 		return "", err
 	}

@@ -43,7 +43,7 @@ func TestEditsOfOneWorldAtTheSameTimeAreAllStored(t *testing.T) {
 		}
 		wg.Go(func() {
 			<-start
-			errs[editors] = worlds.Update(ctx, "alpha", world.WorldMeta{Name: name})
+			errs[editors] = rename(ctx, worlds, "alpha", name)
 		})
 		close(start)
 		wg.Wait()

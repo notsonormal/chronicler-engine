@@ -324,31 +324,17 @@ func TestTwoConcurrentVisitorsAreCompletelyIsolated(t *testing.T) {
 
 	pngBytes := makePNGBytes("visitor-a-only-portrait")
 	imgHash := sha256Hex(pngBytes)
-	var body bytes.Buffer
-	mw := multipart.NewWriter(&body)
-	for k, v := range map[string]string{
-		"id":          "ally_a",
-		"name":        secretCharA,
-		"description": "Secret companion.",
-	} {
-		if err := mw.WriteField(k, v); err != nil {
-			t.Fatal(err)
-		}
+	added := clientA.postForm("/worlds/"+secretWorldA+"/characters", url.Values{"name": {secretCharA}})
+	if added.Code != http.StatusOK {
+		t.Fatalf("A POST character = %d: %s", added.Code, added.Body)
 	}
-	fw, err := mw.CreateFormFile("headshot_upload", "ally.png")
-	if err != nil {
-		t.Fatal(err)
+	address := added.Header().Get("X-Chronicler-World-Address")
+	charA := "/worlds/" + secretWorldA + "/characters/" + address[strings.LastIndex(address, "/")+1:]
+	if rec := clientA.postForm(charA, url.Values{"description": {"Secret companion."}}); rec.Code != http.StatusOK {
+		t.Fatalf("A POST description = %d: %s", rec.Code, rec.Body)
 	}
-	if _, err := fw.Write(pngBytes); err != nil {
-		t.Fatal(err)
-	}
-	if err := mw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	charReq := httptest.NewRequest(http.MethodPost, "/worlds/"+secretWorldA+"/characters", &body)
-	charReq.Header.Set("Content-Type", mw.FormDataContentType())
-	if rec := clientA.do(charReq); rec.Code != http.StatusOK {
-		t.Fatalf("A POST character = %d: %s", rec.Code, rec.Body)
+	if rec := clientA.do(portraitRequest(t, charA, "ally.png", pngBytes)); rec.Code != http.StatusOK {
+		t.Fatalf("A POST portrait = %d: %s", rec.Code, rec.Body)
 	}
 
 	imgRecA := clientA.get("/images/" + imgHash)
@@ -548,29 +534,7 @@ func TestPerVisitorMemoryCapRefusesOversizedWritesCleanly(t *testing.T) {
 	}
 
 	oversizedPNG := testimages.PNGNoise(strings.Repeat("x", 200*1024), 300, 300)
-	var body bytes.Buffer
-	mw := multipart.NewWriter(&body)
-	for k, v := range map[string]string{
-		"id":          "big_char",
-		"name":        "Big Char",
-		"description": "Too big.",
-	} {
-		if err := mw.WriteField(k, v); err != nil {
-			t.Fatal(err)
-		}
-	}
-	fw, err := mw.CreateFormFile("headshot_upload", "big.png")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fw.Write(oversizedPNG); err != nil {
-		t.Fatal(err)
-	}
-	if err := mw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	req := httptest.NewRequest(http.MethodPost, "/worlds/death_flag/characters", &body)
-	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req := portraitRequest(t, "/worlds/death_flag/characters/alec", "big.png", oversizedPNG)
 	rec := client.do(req)
 	if rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversized character upload = %d: %s, want 413", rec.Code, rec.Body)
@@ -735,4 +699,24 @@ func TestBrowserStorageModeHidesAndRefusesTextCheck(t *testing.T) {
 	if refused.Code != http.StatusBadRequest || !strings.Contains(refused.Body.String(), "unavailable") {
 		t.Fatalf("POST /action/check with enabled mode = (%d, %q), want 400 unavailable", refused.Code, refused.Body.String())
 	}
+}
+
+// portraitRequest uploads data into the headshot slot of the card whose page saves to page.
+func portraitRequest(t *testing.T, page, filename string, data []byte) *http.Request {
+	t.Helper()
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, err := mw.CreateFormFile("headshot_upload", filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fw.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, page+"/images", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	return req
 }

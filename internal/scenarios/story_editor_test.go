@@ -317,14 +317,8 @@ func TestARunningGamePlaysTheEditedStory(t *testing.T) {
 func TestUndoTakesBackAnEditOfACharacterAndOfAWorldPersona(t *testing.T) {
 	t.Parallel()
 	a := appWithCards(t)
-	for uri, form := range map[string]map[string]string{
-		"/worlds/keep/characters/aria": {"name": "Ada", "relationships_json": "[]"},
-		"/worlds/keep/personas/hero":   {"name": "Hera"},
-	} {
-		if rec := postMultipart(t, a, uri, form); rec.Code != http.StatusOK {
-			t.Fatalf("POST %s = %d %s", uri, rec.Code, rec.Body)
-		}
-	}
+	saveFields(t, a, "/worlds/keep/characters/aria", "name", "Ada")
+	saveFields(t, a, "/worlds/keep/personas/hero", "name", "Hera")
 	for range 2 {
 		note, _ := mustPost(t, a, "/worlds/keep/undo", nil)
 		contains(t, note, "Undone: ")
@@ -354,10 +348,8 @@ func TestUndoBringsBackADeletedCharacterThatCameWithChronicler(t *testing.T) {
 func TestUndoIsRefusedForAPersonaThatAGameUses(t *testing.T) {
 	t.Parallel()
 	a := appWithCards(t)
-	if rec := postMultipart(t, a, "/worlds/keep/personas", map[string]string{"key": "guest", "name": "Guest"}); rec.Code != http.StatusOK {
-		t.Fatalf("create = %d %s", rec.Code, rec.Body)
-	}
-	if rec := a.Post("/games", harness.CreateForm(t, a, "keep", "guest")); rec.Code != http.StatusOK {
+	guest := ident.PersonaKey(addCard(t, a, "/worlds/keep/personas", "Guest"))
+	if rec := a.Post("/games", harness.CreateForm(t, a, "keep", string(guest))); rec.Code != http.StatusOK {
 		t.Fatalf("create Game = %d %s", rec.Code, rec.Body)
 	}
 	rec := a.Post("/worlds/keep/undo", nil)
@@ -365,7 +357,7 @@ func TestUndoIsRefusedForAPersonaThatAGameUses(t *testing.T) {
 		!strings.Contains(lines[0], "Cannot delete Persona used by 1 Game") {
 		t.Errorf("undo = %d %q, want a 400 that names the Game", rec.Code, lines)
 	}
-	if got := requirePersona(t, a, "guest").Name; got != "Guest" {
+	if got := requirePersona(t, a, guest).Name; got != "Guest" {
 		t.Errorf("the Persona is %q", got)
 	}
 }

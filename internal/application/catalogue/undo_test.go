@@ -1,6 +1,7 @@
 package catalogue_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -52,7 +53,7 @@ func TestUndoTakesBackTheEditsOfEveryFormOneByOne(t *testing.T) {
 		t.Error("a World without edits must have nothing to undo")
 	}
 
-	storetest.WantOK(t, "rename", worlds.Update(ctx, "alpha", world.WorldMeta{Name: "Renamed", Map: first.Map, Scenarios: first.Scenarios}))
+	storetest.WantOK(t, "rename", rename(ctx, worlds, "alpha", "Renamed"))
 	key, _, err := objectives.Add(ctx, "alpha", "The gallery", world.ObjectiveSpot{})
 	storetest.WantOK(t, "Add", err)
 	storetest.WantOK(t, "Create", triggers.Create(ctx, "alpha", world.Trigger{
@@ -100,7 +101,7 @@ func TestUndoKeepsTheLastTwentyStepsAndForgetsADeletedWorld(t *testing.T) {
 		return w.Name
 	}
 	for i := range 60 {
-		storetest.WantOK(t, "Update", worlds.Update(ctx, "mine", world.WorldMeta{Name: fmt.Sprintf("Mine %d", i)}))
+		storetest.WantOK(t, "Update", rename(ctx, worlds, "mine", fmt.Sprintf("Mine %d", i)))
 	}
 	undone := 0
 	for ; canUndo(t, worlds, "mine"); undone++ {
@@ -110,7 +111,7 @@ func TestUndoKeepsTheLastTwentyStepsAndForgetsADeletedWorld(t *testing.T) {
 		t.Errorf("%d steps, the oldest is %q", undone, name())
 	}
 
-	storetest.WantOK(t, "Update", worlds.Update(ctx, "mine", world.WorldMeta{Name: "Again"}))
+	storetest.WantOK(t, "Update", rename(ctx, worlds, "mine", "Again"))
 	storetest.WantOK(t, "Delete", worlds.Delete(ctx, "mine"))
 	storetest.WantOK(t, "Create", storetest.CreateWorld(ctx, store, world.WorldMeta{Key: "mine", Name: "Other"}))
 	if canUndo(t, worlds, "mine") {
@@ -133,7 +134,7 @@ func TestUndoBringsBackTheImagesThatTheEditDropped(t *testing.T) {
 	first := withImage(catalogue.PathFor(img.Hash))
 	first.Key = "mine"
 	storetest.WantOK(t, "Create", storetest.CreateWorld(ctx, store, first))
-	storetest.WantOK(t, "Update", worlds.Update(ctx, "mine", withImage("")))
+	storetest.WantOK(t, "Update", worlds.ReplaceMap(ctx, "mine", withImage("").Map))
 	_, err := store.Image(ctx, img.Hash)
 	storetest.WantOK(t, "an image that Undo can show again stays", err)
 	storetest.WantOK(t, "Undo", undo(t, worlds, "mine"))
@@ -160,13 +161,14 @@ func TestUndoTakesBackTheEditsOfCharactersAndWorldPersonas(t *testing.T) {
 	}
 	firstCharacters, firstPersonas := cards()
 
-	_, err := characters.Create(ctx, "alpha", world.Character{ID: "cora", CardSheet: world.CardSheet{Name: "Cora"}}, catalogue.PortraitUploads{})
+	cora, err := characters.Add(ctx, "alpha", "Cora")
 	storetest.WantOK(t, "create a Character", err)
-	_, err = characters.Update(ctx, "alpha", "aria", world.Character{CardSheet: world.CardSheet{Name: "Aria the Elder"}}, catalogue.PortraitUploads{})
+	elder := "Aria the Elder"
+	_, err = characters.Edit(ctx, "alpha", "aria", world.CharacterEdit{CardEdit: world.CardEdit{Name: &elder}}, catalogue.PortraitUploads{})
 	storetest.WantOK(t, "edit a shipped Character", err)
-	_, err = personas.Create(ctx, "alpha", world.Persona{Key: "second", CardSheet: world.CardSheet{Name: "Second"}}, catalogue.PortraitUploads{})
+	_, err = personas.Add(ctx, "alpha", "Second")
 	storetest.WantOK(t, "create a Persona", err)
-	_, err = characters.Delete(ctx, "alpha", "cora")
+	_, err = characters.Delete(ctx, "alpha", cora)
 	storetest.WantOK(t, "delete a made Character", err)
 
 	for range 4 {
@@ -204,10 +206,10 @@ func TestUndoIsRefusedForAPersonaInUse(t *testing.T) {
 	worlds := catalogue.NewWorlds(store)
 	personas := catalogue.NewPersonas(worlds)
 
-	_, err := personas.Create(ctx, "beta", world.Persona{Key: "pilot", CardSheet: world.CardSheet{Name: "Pilot"}}, catalogue.PortraitUploads{})
+	pilot, err := personas.Add(ctx, "beta", "Pilot")
 	storetest.WantOK(t, "create a Persona", err)
 	_, err = store.CreateGame(ctx, story.NewGame{
-		WorldKey: "beta", PersonaKey: "pilot", Name: "g", DisplayName: "Voyage", Settings: storetest.SampleGameSettings(),
+		WorldKey: "beta", PersonaKey: pilot, Name: "g", DisplayName: "Voyage", Settings: storetest.SampleGameSettings(),
 	})
 	storetest.WantOK(t, "CreateGame", err)
 	err = undo(t, worlds, "beta")
@@ -218,4 +220,8 @@ func TestUndoIsRefusedForAPersonaInUse(t *testing.T) {
 	if !canUndo(t, worlds, "beta") {
 		t.Error("a refused Undo must keep the step")
 	}
+}
+
+func rename(ctx context.Context, worlds *catalogue.Worlds, key ident.WorldKey, name string) error {
+	return worlds.EditSettings(ctx, key, world.SettingsEdit{Name: &name}, nil)
 }

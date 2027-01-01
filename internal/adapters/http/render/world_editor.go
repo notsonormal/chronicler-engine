@@ -88,11 +88,19 @@ type worldPageData struct {
 
 	SpoilerNote, SpoilerButton, SpoilerValue string
 	Spoilers                                 *spoilerData
+	Version                                  *versionData
 }
 
 type person struct {
 	worldeditor.Card
 	Thumb views.TreeThumb
+}
+
+// versionData says that the page shows an earlier version of the World.
+type versionData struct {
+	Number               int
+	At                   string
+	RestoreURL, BackHref string
 }
 
 // fold is a named text that opens on a click.
@@ -132,6 +140,14 @@ func (r *Renderer) WorldPage(v worldeditor.Page) (string, error) {
 		Characters:  people(v.Characters),
 		Personas:    people(v.Personas),
 		Scenarios:   folds("world-scenario-", v.Scenarios),
+	}
+	if mark := v.Version; mark != nil {
+		data.Address = VersionAddress(v.Key, mark.Number).String()
+		data.Version = &versionData{
+			Number: mark.Number, At: versionTime(mark.At),
+			RestoreURL: "/worlds/" + key + "/versions/" + strconv.Itoa(mark.Number) + "/restore",
+			BackHref:   worldHref(ScreenEdit, v.Key),
+		}
 	}
 	if v.Spoilers == nil {
 		data.SpoilerNote, data.SpoilerButton, data.SpoilerValue = hiddenNote(v.Hidden), "Show spoilers", "1"

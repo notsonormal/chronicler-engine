@@ -4,16 +4,10 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
-	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-func TestWorldFormAndHelpers(t *testing.T) {
+func TestCardHelpers(t *testing.T) {
 	t.Parallel()
-	w := world.World{WorldMeta: world.WorldMeta{Key: "k", Name: "N", NarratorMode: world.ModeInteractiveFiction, Perspective: world.PerspectiveSecond, Tense: world.TensePast}}
-	editForm, err := views.BuildWorldForm(w)
-	if err != nil || editForm.Key != "k" {
-		t.Fatalf("editForm = (%+v, %v)", editForm, err)
-	}
 	if got := views.Initials("  alice   vance "); got != "AV" {
 		t.Fatalf("Initials = %q", got)
 	}

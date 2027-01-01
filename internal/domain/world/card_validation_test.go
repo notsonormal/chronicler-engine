@@ -109,7 +109,7 @@ func TestCleanInventoryAndRelationshipsValidation(t *testing.T) {
 	}
 }
 
-func TestMapAndScenariosJSON(t *testing.T) {
+func TestMapJSONAndTriggerNames(t *testing.T) {
 	t.Parallel()
 	m, err := world.ParseMapJSON(`{"overworld":{"id":"overworld","name":"Overworld","regions":[]}}`)
 	if err != nil || m.ID != "overworld" || m.Name != "Overworld" || len(m.Regions) != 0 {
@@ -125,18 +125,6 @@ func TestMapAndScenariosJSON(t *testing.T) {
 		t.Fatalf("FormatMapJSON = (%q, %v)", formattedMap, err)
 	}
 
-	scns, err := world.ParseScenariosJSON(`[{"id":"s1","name":"Start","description":"D"}]`)
-	if err != nil || len(scns) != 1 || scns[0].StartingRoomID != "start" || scns[0].Characters == nil {
-		t.Fatalf("ParseScenariosJSON = (%+v, %v)", scns, err)
-	}
-	for _, bad := range []string{"", "null", "{}", "{not json"} {
-		if _, err := world.ParseScenariosJSON(bad); err == nil || !strings.HasPrefix(err.Error(), "Invalid scenarios JSON") {
-			t.Errorf("ParseScenariosJSON(%q) = %v, want Invalid scenarios JSON", bad, err)
-		}
-	}
-	if emptyScns, err := world.FormatScenariosJSON(nil); err != nil || emptyScns != "[]" {
-		t.Fatalf("FormatScenariosJSON(nil) = (%q, %v), want []", emptyScns, err)
-	}
 	if got := (world.Trigger{Key: ident.TriggerKey("k")}).DisplayName(); got != "K" {
 		t.Fatalf("DisplayName fallback = %q", got)
 	}

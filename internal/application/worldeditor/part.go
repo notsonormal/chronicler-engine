@@ -8,24 +8,25 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-// PartPage is the page of one part. Until a part has a page with fields, it shows what is written
-// of it, and the dialog that edits it.
+// PartPage is the page of one part. A starting scenario, a Character, a World Persona and a Lore
+// entry have their fields. Any other part shows what is written of it, and the dialog that edits it.
 type PartPage struct {
 	Ref  world.PartRef
 	Noun string
 	Name string
+
+	Scenario *ScenarioFields
+	Card     *CardFields
+	Lore     *LoreFields
+	// DeleteQuestion asks before the delete of a part with fields, and names what else changes. A
+	// Character has a dialog of its own instead, which also counts the Games.
+	DeleteQuestion string
+
 	// Facts are short lines on the part, such as when a Trigger fires.
 	Facts []string
 	// Flags say why a Trigger never fires.
 	Flags []TriggerFlag
 	Texts []PartText
-	Lists []PartList
-	// Relationships are those of a Character, and nil for any other part.
-	Relationships []Relationship
-	// Pictures is set for a card, which has a profile picture and a headshot.
-	Pictures      bool
-	ProfileImage  string
-	HeadshotImage string
 	// CanMoveUp and CanMoveDown say how a Trigger can move among the Triggers of the World.
 	CanMoveUp   bool
 	CanMoveDown bool
@@ -35,18 +36,6 @@ type PartPage struct {
 type PartText struct {
 	Label string
 	Text  string
-}
-
-type PartList struct {
-	Label string
-	Items []string
-}
-
-type Relationship struct {
-	With string
-	Text string
-	// Missing says that With names no Character of the World.
-	Missing bool
 }
 
 // partPage gives nil when the World has no such part.
@@ -60,11 +49,13 @@ func partPage(c world.Contents, part world.PartRef) *PartPage {
 		if i < 0 {
 			return nil
 		}
-		s := w.Scenarios[i]
-		page.Name = s.Name
-		text("Description", s.Description)
-		text("Opening text", s.Text)
-		text("Start premise", s.StartPremise)
+		after := w
+		changes, err := after.DeleteScenario(w.Scenarios[i].ID)
+		if err != nil {
+			return nil
+		}
+		page.Name, page.Scenario = w.Scenarios[i].Name, scenarioFields(c, w.Scenarios[i])
+		page.DeleteQuestion = DeleteQuestion(w, page.Noun, page.Name, changes)
 	case world.PartObjective:
 		o, ok := w.Objective(ident.ObjectiveKey(part.Key))
 		if !ok {
@@ -122,73 +113,36 @@ func partPage(c world.Contents, part world.PartRef) *PartPage {
 		text("Description", room.Description)
 		text("Navigation", room.NavigationDescription)
 	case world.PartCharacter:
-		sheet, ok := c.Characters[ident.CharacterID(part.Key)]
+		id := ident.CharacterID(part.Key)
+		sheet, ok := c.Characters[id]
 		if !ok {
 			return nil
 		}
-		cardPage(page, sheet)
-		page.Relationships = relationships(c, sheet)
-		for _, rule := range w.Lorebook.CharacterModes {
-			if string(rule.CharacterID) == part.Key {
-				page.Facts = []string{loadingMode(rule.Mode)}
-				if len(rule.Keys) > 0 {
-					page.Lists = append(page.Lists, PartList{"Key words", rule.Keys})
-				}
-			}
-		}
+		page.Name, page.Card = sheet.Name, cardFields(sheet)
+		page.Card.Character = characterFields(c, id, sheet)
 	case world.PartPersona:
 		sheet, ok := c.Personas[ident.PersonaKey(part.Key)]
 		if !ok {
 			return nil
 		}
-		cardPage(page, sheet)
+		page.Name, page.Card = sheet.Name, cardFields(sheet)
+		page.DeleteQuestion = DeleteQuestion(w, page.Noun, page.Name, world.AlsoChanged{})
 	case world.PartLoreEntry:
-		i := slices.IndexFunc(w.Lorebook.Entries, func(e world.LoreEntry) bool { return string(e.Key) == part.Key })
-		if i < 0 {
+		key := ident.LoreKey(part.Key)
+		e, ok := w.Lorebook.Entry(key)
+		if !ok {
 			return nil
 		}
-		e := w.Lorebook.Entries[i]
-		page.Name = e.DisplayName()
-		page.Facts = []string{loadingMode(e.Mode)}
-		text("Text", e.Text)
-		if len(e.Keys) > 0 {
-			page.Lists = []PartList{{"Key words", e.Keys}}
+		after := w
+		changes, err := after.DeleteLoreEntry(key)
+		if err != nil {
+			return nil
 		}
+		page.Name = e.DisplayName()
+		page.Lore = &LoreFields{Name: e.Name, Text: e.Text, Loading: Loading{e.Mode, e.Keys}}
+		page.DeleteQuestion = DeleteQuestion(w, page.Noun, page.Name, changes)
 	case world.PartSettings:
 		return nil
 	}
 	return page
-}
-
-func cardPage(page *PartPage, sheet world.CardSheet) {
-	page.Name = sheet.Name
-	page.Texts = []PartText{
-		{"Description", sheet.Description},
-		{"Personality", sheet.Personality},
-		{"Scenario", sheet.Scenario},
-		{"Example dialogue", sheet.ExampleDialogue},
-		{"Secrets", sheet.Secrets},
-	}
-	page.Lists = []PartList{{"Inventory", sheet.Inventory}}
-	page.Pictures, page.ProfileImage, page.HeadshotImage = true, sheet.ProfileImage, sheet.HeadshotImage
-}
-
-func relationships(c world.Contents, sheet world.CardSheet) []Relationship {
-	out := make([]Relationship, len(sheet.Relationships))
-	for i, rel := range sheet.Relationships {
-		out[i] = Relationship{With: string(rel.With), Text: rel.Static, Missing: true}
-		if rel.WithPersona {
-			out[i].With, out[i].Missing = "Persona", false
-		} else if other, ok := c.Characters[rel.With]; ok {
-			out[i].With, out[i].Missing = other.Name, false
-		}
-	}
-	return out
-}
-
-func loadingMode(mode world.LoadingMode) string {
-	if mode == world.LoadKeyed {
-		return "Loading mode: Keyed."
-	}
-	return "Loading mode: Always on."
 }

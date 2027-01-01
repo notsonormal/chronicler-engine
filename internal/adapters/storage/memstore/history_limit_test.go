@@ -145,10 +145,9 @@ func TestARefusedEditWithAnUploadLeavesNoImageAndTheWholeHistory(t *testing.T) {
 	_, before, err := st.WorldHistory(ctx, "alpha")
 	storetest.WantOK(t, "WorldHistory", err)
 	characters := catalogue.NewCharacters(catalogue.NewWorlds(st))
-	card, err := st.Character(ctx, "alpha", "aria")
-	storetest.WantOK(t, "Character", err)
-	card.Description = strings.Repeat("x", 40*1024)
-	_, err = characters.Update(ctx, "alpha", "aria", card, catalogue.PortraitUploads{
+	description := strings.Repeat("x", 40*1024)
+	edit := world.CharacterEdit{CardEdit: world.CardEdit{Description: &description}}
+	_, err = characters.Edit(ctx, "alpha", "aria", edit, catalogue.PortraitUploads{
 		Headshot: &catalogue.PortraitUpload{Data: testimages.PNG("headshot")},
 	})
 	storetest.WantErr(t, "Update", err, errtext.ErrStorageLimit)

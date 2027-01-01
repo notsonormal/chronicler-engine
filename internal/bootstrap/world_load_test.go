@@ -134,11 +134,10 @@ func TestShippedWorldDirectoryLoadsIntoSQLiteAndEditsAsCopy(t *testing.T) {
 	if _, ok := loaded.Map.Room("pier"); !ok {
 		t.Fatalf("pier room missing from map: %+v", loaded.Map)
 	}
-	updatedMeta := loaded.WorldMeta
-	updatedMeta.Name = "Harbor Mystery (Edited)"
-	updatedMeta.Description = "Fog hangs over the old pier at midnight."
-	if err := worlds.Update(ctx, "harbor_mystery", updatedMeta); err != nil {
-		t.Fatalf("catalogue.Update: %v", err)
+	name, description := "Harbor Mystery (Edited)", "Fog hangs over the old pier at midnight."
+	edit := world.SettingsEdit{Name: &name, Description: &description}
+	if err := worlds.EditSettings(ctx, "harbor_mystery", edit, nil); err != nil {
+		t.Fatalf("catalogue.EditSettings: %v", err)
 	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)

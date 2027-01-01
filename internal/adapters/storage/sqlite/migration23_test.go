@@ -7,6 +7,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/sqlite"
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
@@ -47,11 +48,8 @@ func TestMigration23GivesAStoredWorldAnEmptyHistory(t *testing.T) {
 	_, _, err = worlds.Undo(ctx, "old_world")
 	storetest.WantErr(t, "Undo before the first edit", err, errtext.ErrInvalidInput)
 
-	meta, err := st.World(ctx, "old_world")
-	storetest.WantOK(t, "World", err)
-	changed := meta.WorldMeta.Clone()
-	changed.Description = "After"
-	storetest.WantOK(t, "Update", worlds.Update(ctx, "old_world", changed))
+	after := "After"
+	storetest.WantOK(t, "EditSettings", worlds.EditSettings(ctx, "old_world", world.SettingsEdit{Description: &after}, nil))
 	first, err := worlds.Version(ctx, "old_world", 1)
 	storetest.WantOK(t, "Version 1", err)
 	if first.World.Description != "Before" {

@@ -1,7 +1,7 @@
 {{define "persona-form"}}
 <div class="editor-form-container world-form-container" data-dialog-form>
-<h2 id="edit-dialog-title">{{if .IsEdit}}Edit {{.TitleName}}{{else if .WorldName}}New World Persona in {{.WorldName}}{{else}}New Free Persona{{end}}</h2>
-<p class="editor-dialog-sub muted">{{if .IsEdit}}Key: <code>{{.Key}}</code> · {{end}}{{if .WorldName}}World: {{.WorldName}}{{else}}Free Persona (no World){{end}}</p>
+<h2 id="edit-dialog-title">{{if .IsEdit}}Edit {{.TitleName}}{{else}}New Free Persona{{end}}</h2>
+<p class="editor-dialog-sub muted">{{if .IsEdit}}Key: <code>{{.Key}}</code> · {{end}}Free Persona (no World)</p>
 <form hx-post="{{.FormAction}}" hx-swap="none" enctype="multipart/form-data" novalidate data-card-editor-form>
 <div class="editor-tabs" role="tablist" aria-label="Persona sections">
 <button type="button" class="editor-subtab" id="persona-tab-btn-card" role="tab" aria-selected="true" aria-controls="persona-tab-card" data-dialog-tab="card">Card</button>

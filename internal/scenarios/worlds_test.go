@@ -20,25 +20,16 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
-const (
-	validMapJSON       = `{"overworld":{"id":"overworld","name":"Overworld","regions":[{"id":"r1","name":"Region 1","rooms":[{"id":"start","name":"Start Room","description":"A room.","exits":{},"items":[]}]}]}}`
-	validScenariosJSON = `[{"id":"intro","name":"Intro","description":"Desc","starting_room_id":"start","text":"Opening.","characters":[]}]`
-)
+// postSettings saves fields of the World settings, as the page does.
+func postSettings(t *testing.T, a *harness.App, key string, fields ...string) {
+	t.Helper()
+	postExpectEmpty200(t, a, "/worlds/"+key+"/settings", formOf(fields...))
+}
 
-func worldFormValues(key, name string, extra ...string) url.Values {
-	v := url.Values{
-		"key":                   {key},
-		"name":                  {name},
-		"description":           {"A test world."},
-		"default_room_image":    {""},
-		"narrator_mode":         {"novel"},
-		"narrative_perspective": {"third"},
-		"narrative_tense":       {"past"},
-		"map_json":              {validMapJSON},
-		"scenarios_json":        {validScenariosJSON},
-	}
-	for i := 0; i+1 < len(extra); i += 2 {
-		v.Set(extra[i], extra[i+1])
+func formOf(fields ...string) url.Values {
+	v := url.Values{}
+	for i := 0; i+1 < len(fields); i += 2 {
+		v.Add(fields[i], fields[i+1])
 	}
 	return v
 }
@@ -119,17 +110,13 @@ func editURI(key string, part ...string) string {
 }
 
 // [docs/specs/worlds.md] SCENARIO: 1
-func TestWorldSaveWritesNarratorModePerspectiveAndTense(t *testing.T) {
+func TestWorldSettingsSaveNarratorModePerspectiveAndTense(t *testing.T) {
 	t.Parallel()
-	w := seedWorld("if_world", "IF World", world.ModeInteractiveFiction, world.PerspectiveSecond)
-	a := appWithSingleWorld(t, w)
+	a := appWithSingleWorld(t, seedWorld("if_world", "IF World", world.ModeInteractiveFiction, world.PerspectiveSecond))
 
-	updateForm := worldFormValues("if_world", "IF World",
-		"narrator_mode", "novel",
-		"narrative_perspective", "third",
-		"narrative_tense", "present",
-	)
-	postExpectEmpty200(t, a, "/worlds/if_world", updateForm)
+	postSettings(t, a, "if_world", "narrator_mode", "novel")
+	postSettings(t, a, "if_world", "narrative_perspective", "third")
+	postSettings(t, a, "if_world", "narrative_tense", "present")
 
 	got := storedWorld(t, a, "if_world")
 	if got.NarratorMode != world.ModeNovel || got.Perspective != world.PerspectiveThird || got.Tense != world.TensePresent {
@@ -139,31 +126,19 @@ func TestWorldSaveWritesNarratorModePerspectiveAndTense(t *testing.T) {
 }
 
 // [docs/specs/worlds.md] SCENARIO: 2
-func TestWorldSaveInvalidModePerspectiveOrTenseAnswers400(t *testing.T) {
+func TestWorldSettingsRefuseAnUnknownModePerspectiveOrTense(t *testing.T) {
 	t.Parallel()
-	w := seedWorld("if_world", "IF World", world.ModeInteractiveFiction, world.PerspectiveSecond)
-	a := appWithSingleWorld(t, w)
+	a := appWithSingleWorld(t, seedWorld("if_world", "IF World", world.ModeInteractiveFiction, world.PerspectiveSecond))
 
-	omitUpdate := worldFormValues("if_world", "Typed Name",
-		"narrator_mode", "novel",
-		"narrative_perspective", "third",
-	)
-	omitUpdate.Del("narrative_tense")
-	rec := a.Post("/worlds/if_world", omitUpdate)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("POST update omitting tense = %d, want 400: %s", rec.Code, rec.Body)
-	}
-	if line := errorFragmentFirstLine(t, rec.Body.String()); !strings.HasPrefix(line, `The World "Typed Name" was not saved:`) {
-		t.Fatalf("first line = %q", line)
-	}
-
-	badUpdate := worldFormValues("if_world", "Typed Name", "narrator_mode", "warp_drive")
-	rec = a.Post("/worlds/if_world", badUpdate)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("POST update invalid mode = %d, want 400: %s", rec.Code, rec.Body)
-	}
-	if line := errorFragmentFirstLine(t, rec.Body.String()); !strings.HasPrefix(line, `The World "Typed Name" was not saved:`) || !strings.Contains(line, "warp_drive") {
-		t.Fatalf("first line = %q", line)
+	for _, field := range []string{"narrator_mode", "narrative_perspective", "narrative_tense"} {
+		rec := a.Post("/worlds/if_world/settings", formOf(field, "warp_drive"))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s = %d, want 400: %s", field, rec.Code, rec.Body)
+		}
+		line := errorFragmentFirstLine(t, rec.Body.String())
+		if !strings.HasPrefix(line, `The World "IF World" was not saved:`) || !strings.Contains(line, "warp_drive") {
+			t.Fatalf("%s: first line = %q", field, line)
+		}
 	}
 
 	got := storedWorld(t, a, "if_world")
@@ -175,99 +150,76 @@ func TestWorldSaveInvalidModePerspectiveOrTenseAnswers400(t *testing.T) {
 // [docs/specs/worlds.md] SCENARIO: 3
 func TestWorldOptionsToggleObeysCheckboxGrammar(t *testing.T) {
 	t.Parallel()
-	w := seedWorld("opt_world", "Opt World", world.ModeNovel, world.PerspectiveThird)
-	a := appWithSingleWorld(t, w)
+	a := appWithSingleWorld(t, seedWorld("opt_world", "Opt World", world.ModeNovel, world.PerspectiveThird))
 
-	onForm := worldFormValues("opt_world", "Opt World", "options_always_on", "true")
-	postExpectEmpty200(t, a, "/worlds/opt_world", onForm)
+	// The form posts a hidden "false", and the checkbox after it when it is ticked.
+	postSettings(t, a, "opt_world", "options_always_on", "false", "options_always_on", "true")
 	if !storedWorld(t, a, "opt_world").OptionsAlwaysOn {
-		t.Fatal("options_always_on = false after posting true")
+		t.Fatal("options_always_on = false after ticking")
 	}
 
-	offForm := worldFormValues("opt_world", "Opt World")
-	postExpectEmpty200(t, a, "/worlds/opt_world", offForm)
+	postSettings(t, a, "opt_world", "options_always_on", "false")
 	if storedWorld(t, a, "opt_world").OptionsAlwaysOn {
-		t.Fatal("options_always_on = true after omitting field")
+		t.Fatal("options_always_on = true after unticking")
 	}
 }
 
 // [docs/specs/worlds.md] SCENARIO: 4
-func TestWorldEditFormRendersModePerspectiveAndTenseSelected(t *testing.T) {
+func TestWorldSettingsPageShowsTheStoredChoicesAndHints(t *testing.T) {
 	t.Parallel()
-	w := seedWorld("if_world", "IF World", world.ModeInteractiveFiction, world.PerspectiveSecond)
-	a := appWithSingleWorld(t, w)
+	a := appWithSingleWorld(t, seedWorld("if_world", "IF World", world.ModeInteractiveFiction, world.PerspectiveSecond))
 
-	body := getHTML(t, a, "/worlds/if_world/edit")
+	body := getHTML(t, a, editURI("if_world"))
 	contains(t, body,
-		"Edit World",
-		`hx-post="/worlds/if_world"`,
+		`hx-post="/worlds/if_world/settings"`,
 		"New Games in this World start with this Narrator Mode, Perspective and Tense.",
-		"data-dialog-form",
-		`id="edit-dialog-title"`,
+		"The player sees it on the World page and when they start a new Game. The narrator reads it too.",
+		"Added to the Writing style of the Prompt Preset. Leave empty to add nothing.",
 	)
-	if strings.Contains(body, "Create New World") {
-		t.Errorf("edit form shows Create New World:\n%s", body)
-	}
-	if sel := selected(t, body, "narrator_mode"); sel.Value != "interactive_fiction" {
-		t.Errorf("narrator_mode selected = %q, want interactive_fiction", sel.Value)
-	}
-	if sel := selected(t, body, "narrative_perspective"); sel.Value != "second" {
-		t.Errorf("narrative_perspective selected = %q, want second", sel.Value)
-	}
-	if sel := selected(t, body, "narrative_tense"); sel.Value != "past" {
-		t.Errorf("narrative_tense selected = %q, want past", sel.Value)
-	}
-	for _, forbidden := range []string{"<fieldset", "<legend", "hx-target", "saved"} {
-		if strings.Contains(strings.ToLower(body), forbidden) {
-			t.Errorf("edit form unexpectedly contains %q:\n%s", forbidden, body)
+	for name, want := range map[string]string{
+		"narrator_mode": "interactive_fiction", "narrative_perspective": "second", "narrative_tense": "past",
+	} {
+		if sel := selected(t, body, name); sel.Value != want {
+			t.Errorf("%s selected = %q, want %q", name, sel.Value, want)
 		}
-	}
-	if strings.Contains(body, "Cancel discards") {
-		t.Errorf("edit form unexpectedly contains Cancel scope note:\n%s", body)
 	}
 }
 
 // [docs/specs/worlds.md] SCENARIO: 6
-func TestWorldUpdateKeepsDefaultScenarioOnlyWhilePresent(t *testing.T) {
+func TestDeletingTheDefaultStartingScenarioClearsIt(t *testing.T) {
 	t.Parallel()
-	w := seedWorld("scn_world", "Scenario World", world.ModeNovel, world.PerspectiveThird)
-	a := appWithSingleWorld(t, w)
+	a := appWithSingleWorld(t, seedWorld("scn_world", "Scenario World", world.ModeNovel, world.PerspectiveThird))
 
-	keepScn := `[{"id":"test_intro","name":"Intro","description":"D","starting_room_id":"start","text":"Hi","characters":[]}]`
-	postExpectEmpty200(t, a, "/worlds/scn_world", worldFormValues("scn_world", "Scenario World", "scenarios_json", keepScn))
+	postExpectEmpty200(t, a, "/worlds/scn_world/scenarios/test_intro", formOf("name", "Intro"))
 	if got := storedWorld(t, a, "scn_world").DefaultScenarioID; got != "test_intro" {
 		t.Fatalf("DefaultScenarioID = %q, want test_intro", got)
 	}
 
-	dropScn := `[{"id":"other_intro","name":"Other","description":"D","starting_room_id":"start","text":"Hi","characters":[]}]`
-	postExpectEmpty200(t, a, "/worlds/scn_world", worldFormValues("scn_world", "Scenario World", "scenarios_json", dropScn))
+	rec := a.Post("/worlds/scn_world/scenarios/test_intro/delete", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete = %d: %s", rec.Code, rec.Body)
+	}
+	contains(t, html.UnescapeString(rec.Body.String()), "default starting scenario")
 	if got := storedWorld(t, a, "scn_world").DefaultScenarioID; got != "" {
 		t.Fatalf("DefaultScenarioID = %q, want empty", got)
 	}
 }
 
 // [docs/specs/worlds.md] SCENARIO: 7
-func TestWorldUpdateInvalidMapOrScenariosJSONAnswers400(t *testing.T) {
+func TestAMapThatIsNotJSONIsRefused(t *testing.T) {
 	t.Parallel()
-	w := seedWorld("bad_upd", "Bad Update", world.ModeNovel, world.PerspectiveThird)
-	a := appWithSingleWorld(t, w)
+	a := appWithSingleWorld(t, seedWorld("bad_upd", "Bad Update", world.ModeNovel, world.PerspectiveThird))
+	before := storedWorld(t, a, "bad_upd")
 
-	badMap := worldFormValues("bad_upd", "Typed Name", "map_json", "{not json")
-	rec := a.Post("/worlds/bad_upd", badMap)
+	rec := a.Post("/worlds/bad_upd/map", formOf("map_json", "{not json"))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("bad map POST = %d, want 400", rec.Code)
 	}
-	if line := errorFragmentFirstLine(t, rec.Body.String()); !strings.HasPrefix(line, `The World "Typed Name" was not saved: Invalid map JSON`) {
+	if line := errorFragmentFirstLine(t, rec.Body.String()); !strings.HasPrefix(line, `The World "Bad Update" was not saved: Invalid map JSON`) {
 		t.Fatalf("bad map line = %q", line)
 	}
-
-	badScn := worldFormValues("bad_upd", "Typed Name", "scenarios_json", "not json")
-	rec = a.Post("/worlds/bad_upd", badScn)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("bad scenarios POST = %d, want 400", rec.Code)
-	}
-	if line := errorFragmentFirstLine(t, rec.Body.String()); !strings.HasPrefix(line, `The World "Typed Name" was not saved: Invalid scenarios JSON`) {
-		t.Fatalf("bad scenarios line = %q", line)
+	if after := storedWorld(t, a, "bad_upd"); !reflect.DeepEqual(after, before) {
+		t.Errorf("a refused map changed the World")
 	}
 }
 
@@ -541,22 +493,21 @@ func TestWorldDeleteRemovesWorldPersonasAndKeepsFreePersonas(t *testing.T) {
 // [docs/specs/worlds.md] SCENARIO: 23
 func TestWorldDefaultRoomImageSavesAndClears(t *testing.T) {
 	t.Parallel()
-	w := seedWorld("img_world", "Image World", world.ModeNovel, world.PerspectiveThird)
-	a := appWithSingleWorld(t, w)
+	a := appWithSingleWorld(t, seedWorld("img_world", "Image World", world.ModeNovel, world.PerspectiveThird))
 
-	postExpectEmpty200(t, a, "/worlds/img_world", worldFormValues("img_world", "Image World", "default_room_image", "/x.png"))
-	if got := storedWorld(t, a, "img_world").DefaultRoomImage; got != "/x.png" {
-		t.Fatalf("updated DefaultRoomImage = %q, want /x.png", got)
-	}
-
-	postExpectEmpty200(t, a, "/worlds/img_world", worldFormValues("img_world", "Image World", "default_room_image", ""))
-	if got := storedWorld(t, a, "img_world").DefaultRoomImage; got != "" {
-		t.Fatalf("cleared DefaultRoomImage = %q, want empty", got)
+	for _, want := range []string{"/x.png", ""} {
+		rec := postMultipart(t, a, "/worlds/img_world/settings/room-image", map[string]string{"default_room_image": want})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("image %q = %d: %s", want, rec.Code, rec.Body)
+		}
+		if got := storedWorld(t, a, "img_world").DefaultRoomImage; got != want {
+			t.Fatalf("DefaultRoomImage = %q, want %q", got, want)
+		}
 	}
 }
 
 // [docs/specs/worlds.md] SCENARIO: 24
-func TestWorldUpdatePreservesTriggersAndLorebook(t *testing.T) {
+func TestWorldEditsKeepTriggersLorebookAndObjectives(t *testing.T) {
 	t.Parallel()
 	w := seedWorld("sec_world", "Sections World", world.ModeNovel, world.PerspectiveThird)
 	w.Triggers = []world.Trigger{{
@@ -567,27 +518,6 @@ func TestWorldUpdatePreservesTriggersAndLorebook(t *testing.T) {
 		CharacterModes: []world.CharacterLoadRule{{CharacterID: "alice", Mode: world.LoadKeyed, Keys: []string{"sigil"}}},
 		Entries:        []world.LoreEntry{{Key: "lore1", Name: "Lore One", Text: "Ancient lore.", Mode: world.LoadAlwaysOn}},
 	}
-	a := appWithSingleWorld(t, w)
-
-	before := storedWorld(t, a, "sec_world")
-	postExpectEmpty200(t, a, "/worlds/sec_world", worldFormValues("sec_world", "Updated Name"))
-
-	got := storedWorld(t, a, "sec_world")
-	if got.Name != "Updated Name" {
-		t.Fatalf("Name = %q, want Updated Name", got.Name)
-	}
-	if len(before.Triggers) != 1 || !reflect.DeepEqual(got.Triggers, before.Triggers) {
-		t.Fatalf("Triggers = %+v, want %+v", got.Triggers, before.Triggers)
-	}
-	if len(before.Lorebook.Entries) != 1 || !reflect.DeepEqual(got.Lorebook, before.Lorebook) {
-		t.Fatalf("Lorebook = %+v, want %+v", got.Lorebook, before.Lorebook)
-	}
-}
-
-// [docs/specs/worlds.md] SCENARIO: 25
-func TestWorldUpdateKeepsObjectivesAndScenarioObjective(t *testing.T) {
-	t.Parallel()
-	w := seedWorld("obj_world", "Objectives World", world.ModeNovel, world.PerspectiveThird)
 	w.Objectives = []world.Objective{{
 		Key:       "find_key",
 		Direction: "Find the brass key.",
@@ -596,72 +526,54 @@ func TestWorldUpdateKeepsObjectivesAndScenarioObjective(t *testing.T) {
 		Key:       "open_door",
 		Direction: "Open the door.",
 		Needs:     []ident.ObjectiveKey{"find_key"},
-		Material:  []ident.LoreKey{"door_lore"},
+		Material:  []ident.LoreKey{"lore1"},
 	}}
 	w.Scenarios[0].Objectives = []ident.ObjectiveKey{"open_door"}
 	a := appWithSingleWorld(t, w)
+	before := storedWorld(t, a, "sec_world")
 
-	scnJSON, err := world.FormatScenariosJSON(w.Scenarios)
-	if err != nil {
-		t.Fatal(err)
-	}
-	postExpectEmpty200(t, a, "/worlds/obj_world", worldFormValues("obj_world", "Updated Obj World", "scenarios_json", scnJSON))
+	postSettings(t, a, "sec_world", "name", "Updated Name")
+	postExpectEmpty200(t, a, "/worlds/sec_world/scenarios/test_intro", formOf("name", "Renamed Intro"))
 
-	got := storedWorld(t, a, "obj_world")
-	if !reflect.DeepEqual(got.Objectives, w.Clone().Objectives) {
-		t.Fatalf("Objectives = %+v, want %+v", got.Objectives, w.Objectives)
+	got := storedWorld(t, a, "sec_world")
+	if got.Name != "Updated Name" || got.Scenarios[0].Name != "Renamed Intro" {
+		t.Fatalf("names = %q, %q", got.Name, got.Scenarios[0].Name)
 	}
-	if len(got.Scenarios) != 1 || !slices.Equal(got.Scenarios[0].Objectives, []ident.ObjectiveKey{"open_door"}) {
-		t.Fatalf("Scenarios = %+v, want the Objectives of the Scenario preserved", got.Scenarios)
+	if !reflect.DeepEqual(got.Triggers, before.Triggers) || !reflect.DeepEqual(got.Lorebook, before.Lorebook) {
+		t.Fatalf("Triggers = %+v, Lorebook = %+v", got.Triggers, got.Lorebook)
+	}
+	if !reflect.DeepEqual(got.Objectives, before.Objectives) || !slices.Equal(got.Scenarios[0].Objectives, before.Scenarios[0].Objectives) {
+		t.Fatalf("Objectives = %+v of %+v", got.Objectives, got.Scenarios[0].Objectives)
 	}
 }
 
 // [docs/specs/worlds.md] SCENARIO: 26
 func TestWorldStoryFrameAndWritingStyleSaveAndDisplay(t *testing.T) {
 	t.Parallel()
-	w := seedWorld("if_world", "IF World", world.ModeInteractiveFiction, world.PerspectiveSecond)
-	a := appWithSingleWorld(t, w)
+	a := appWithSingleWorld(t, seedWorld("if_world", "IF World", world.ModeInteractiveFiction, world.PerspectiveSecond))
 
-	postExpectEmpty200(t, a, "/worlds/if_world", worldFormValues("if_world", "IF World",
-		"story_frame", "Keep the stakes rising.",
-		"writing_style", "Plain, understated prose.",
-	))
+	postSettings(t, a, "if_world", "story_frame", "Keep the stakes rising.")
+	postSettings(t, a, "if_world", "writing_style", "Plain, understated prose.")
 	stored := storedWorld(t, a, "if_world")
 	if stored.StoryFrame != "Keep the stakes rising." || stored.WritingStyle != "Plain, understated prose." {
 		t.Fatalf("stored World fields = (%q, %q)", stored.StoryFrame, stored.WritingStyle)
 	}
-	editHTML := getHTML(t, a, "/worlds/if_world/edit")
-	for _, want := range []string{
-		`<textarea name="story_frame">Keep the stakes rising.</textarea>`,
-		`<textarea name="writing_style">Plain, understated prose.</textarea>`,
-	} {
-		if !strings.Contains(editHTML, want) {
-			t.Errorf("edit form lacks %s:\n%s", want, editHTML)
-		}
-	}
+	contains(t, getHTML(t, a, editURI("if_world")), "Keep the stakes rising.</textarea>", "Plain, understated prose.</textarea>")
 }
 
 // [docs/specs/worlds.md] SCENARIO: 28
-func TestWorldStartPremiseRoundTripsThroughWorldForm(t *testing.T) {
+func TestStartPremiseSavesOnTheStartingScenarioPage(t *testing.T) {
 	t.Parallel()
-	w := seedWorld("prem_world", "Premise World", world.ModeInteractiveFiction, world.PerspectiveSecond)
-	w.Scenarios[0].StartPremise = "{{user}} came alone and knows nobody."
-	a := appWithSingleWorld(t, w)
+	a := appWithSingleWorld(t, seedWorld("prem_world", "Premise World", world.ModeInteractiveFiction, world.PerspectiveSecond))
 
-	scnJSON, err := world.FormatScenariosJSON(w.Scenarios)
-	if err != nil {
-		t.Fatal(err)
-	}
-	postExpectEmpty200(t, a, "/worlds/prem_world", worldFormValues("prem_world", "Premise World", "scenarios_json", scnJSON))
+	postExpectEmpty200(t, a, "/worlds/prem_world/scenarios/test_intro",
+		formOf("start_premise", "{{user}} came alone and knows nobody."))
 
 	stored := storedWorld(t, a, "prem_world")
-	if len(stored.Scenarios) != 1 || stored.Scenarios[0].StartPremise != "{{user}} came alone and knows nobody." {
+	if stored.Scenarios[0].StartPremise != "{{user}} came alone and knows nobody." {
 		t.Fatalf("stored Scenarios = %+v", stored.Scenarios)
 	}
-	editHTML := getHTML(t, a, "/worlds/prem_world/edit")
-	if !strings.Contains(editHTML, "came alone and knows nobody.") {
-		t.Fatalf("edit form missing start_premise in scenarios_json:\n%s", editHTML)
-	}
+	contains(t, getHTML(t, a, editURI("prem_world", "scenario/test_intro")), "came alone and knows nobody.</textarea>")
 }
 
 // [docs/specs/worlds.md] SCENARIO: 35
@@ -694,12 +606,12 @@ func TestWorldUpdateGuardsActiveGameRoomAndAllowsKeptAndAddedRooms(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec := a.Post("/worlds/keep_map", worldFormValues("keep_map", "Typed Name", "map_json", withoutHallMap))
+	rec := a.Post("/worlds/keep_map/map", formOf("map_json", withoutHallMap))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("POST removing active room = %d, want 400: %s", rec.Code, rec.Body)
 	}
 	line := errorFragmentFirstLine(t, rec.Body.String())
-	if !strings.HasPrefix(line, `The World "Typed Name" was not saved:`) ||
+	if !strings.HasPrefix(line, `The World "Keep Map World" was not saved:`) ||
 		!strings.Contains(line, "Great Hall") || !strings.Contains(line, "hall") || !strings.Contains(line, "Courtyard Game") {
 		t.Fatalf("unexpected 400 line: %q", line)
 	}
@@ -715,7 +627,7 @@ func TestWorldUpdateGuardsActiveGameRoomAndAllowsKeptAndAddedRooms(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	postExpectEmpty200(t, a, "/worlds/keep_map", worldFormValues("keep_map", "Typed Name", "map_json", keepHallOnlyMap))
+	postExpectEmpty200(t, a, "/worlds/keep_map/map", formOf("map_json", keepHallOnlyMap))
 	if got, gerr := a.Worlds.Get(context.Background(), "keep_map"); gerr != nil || len(got.Map.Rooms()) != 1 || got.Map.Rooms()[0].ID != "hall" {
 		t.Fatalf("updated map rooms = (%+v, %v), want only hall", got.Map.Rooms(), gerr)
 	}
@@ -738,11 +650,11 @@ func TestWorldUpdateGuardsActiveGameRoomAndAllowsKeptAndAddedRooms(t *testing.T)
 		t.Fatal(err)
 	}
 
-	postExpectEmpty200(t, a, "/worlds/keep_map", worldFormValues("keep_map", "Typed Name", "map_json", withoutHallMap))
+	postExpectEmpty200(t, a, "/worlds/keep_map/map", formOf("map_json", withoutHallMap))
 	if got, gerr := a.Worlds.Get(context.Background(), "keep_map"); gerr != nil || len(got.Map.Rooms()) != 1 || got.Map.Rooms()[0].ID != "cellar" {
 		t.Fatalf("updated map rooms with added Room = (%+v, %v), want cellar", got.Map.Rooms(), gerr)
 	}
-	contains(t, getHTML(t, a, "/worlds/keep_map/edit"), "Wine Cellar")
+	contains(t, getHTML(t, a, editURI("keep_map")), "Wine Cellar")
 }
 
 // [docs/specs/worlds.md] SCENARIO: 27

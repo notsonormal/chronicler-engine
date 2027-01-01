@@ -375,9 +375,11 @@ func testHistoryHoldsImages(t *testing.T, design storetest.Design) {
 		e := newEditing(t, env)
 		storetest.WantOK(t, "Create", storetest.CreateWorld(ctx, e.env.Store, world.WorldMeta{Key: "mine", Name: "Mine"}))
 		ref := e.uploaded("cora")
-		_, err := e.characters.Create(ctx, "mine",
-			world.Character{ID: "cora", CardSheet: world.CardSheet{Name: "Cora", ProfileImage: ref}}, catalogue.PortraitUploads{})
-		storetest.WantOK(t, "create cora", err)
+		_, err := e.characters.Add(ctx, "mine", "Cora")
+		storetest.WantOK(t, "add cora", err)
+		_, err = e.characters.Edit(ctx, "mine", "cora",
+			world.CharacterEdit{CardEdit: world.CardEdit{ProfileImage: &ref}}, catalogue.PortraitUploads{})
+		storetest.WantOK(t, "give cora a portrait", err)
 		storetest.WantOK(t, "delete cora", e.deleteCharacter(ctx, "mine", "cora"))
 		e.wantImage("Undo can show it", ref, nil)
 		e.reopen(b)
@@ -426,9 +428,7 @@ func testHistoryOfEditsAtTheSameTime(t *testing.T, design storetest.Design) {
 		const editors = 8
 		for i := range editors {
 			go func() {
-				_, err := e.characters.Create(t.Context(), key,
-					world.Character{ID: ident.CharacterID("c" + string(rune('a'+i))), CardSheet: world.CardSheet{Name: "C" + string(rune('a'+i))}},
-					catalogue.PortraitUploads{})
+				_, err := e.characters.Add(t.Context(), key, "C"+string(rune('a'+i)))
 				errs <- err
 			}()
 		}

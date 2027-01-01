@@ -5,6 +5,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 type RouteScope string
@@ -91,6 +92,13 @@ var (
 	deletePresetWords      = httpkit.Words{Noun: "preset", Predicate: "was not deleted"}
 	duplicatePresetWords   = httpkit.Words{Noun: "preset", Predicate: "was not duplicated"}
 	modeDefaultPresetWords = httpkit.Words{Noun: "preset", Predicate: "was not made Mode default"}
+	createScenarioWords    = httpkit.Words{Noun: "starting scenario", Predicate: "was not added"}
+	saveScenarioWords      = httpkit.Words{Noun: "starting scenario", Predicate: "was not saved"}
+	deleteScenarioWords    = httpkit.Words{Noun: "starting scenario", Predicate: "was not deleted"}
+	createLoreWords        = httpkit.Words{Noun: "Lore entry", Predicate: "was not added"}
+	saveLoreWords          = httpkit.Words{Noun: "Lore entry", Predicate: "was not saved"}
+	deleteLoreWords        = httpkit.Words{Noun: "Lore entry", Predicate: "was not deleted"}
+	restoreWords           = httpkit.Words{Noun: "version", Predicate: "was not restored"}
 	createWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not created"}
 	saveWorldWords         = httpkit.Words{Noun: "World", Predicate: "was not saved"}
 	deleteWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not deleted"}
@@ -201,10 +209,8 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("POST", "/prompt-presets/{id}/duplicate", "duplicates an engine-wide prompt preset", s.duplicatePreset, duplicatePresetWords),
 		globalFunc("POST", "/quick-setup", "makes a playable World from the Quick setup form", s.quickSetup, createWorldWords),
 		globalFunc("GET", "/fragment/worlds/import", "opens the Import World dialog without an active Game", s.importWorldForm, formWords),
-		globalFunc("GET", "/worlds/{key}/edit", "opens the Edit World dialog without an active Game", s.editWorldForm, formWords),
 		globalFunc("GET", "/worlds/{key}/export", "exports a World, its Characters, its World Personas, and its images as a zip World file", s.exportWorld, exportWorldWords),
 		globalFunc("POST", "/worlds/import", "imports a World file zip independent of the active Game", s.importWorld, importWorldWords),
-		globalFunc("POST", "/worlds/{key}", "updates a World template independent of the active Game", s.updateWorld, saveWorldWords),
 		globalFunc("POST", "/worlds/{key}/delete", "deletes an unused World template independent of the active Game", s.deleteWorld, deleteWorldWords),
 		globalFunc("GET", "/fragment/worlds/{world_key}/triggers/new", "opens the New Trigger dialog independent of the active Game", s.newTriggerForm, formWords),
 		globalFunc("POST", "/worlds/{world_key}/triggers", "creates a Trigger in a World independent of the active Game", s.createTrigger, createTriggerWords),
@@ -220,19 +226,31 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("POST", "/worlds/{world_key}/objectives", "adds an Objective to a World independent of the active Game", s.createObjective, createObjectiveWords),
 		globalFunc("POST", "/worlds/{world_key}/objectives/{objective_key}", "changes the posted fields of an Objective independent of the active Game", s.updateObjective, saveObjectiveWords),
 		globalFunc("POST", "/worlds/{world_key}/objectives/{objective_key}/delete", "deletes an Objective from a World independent of the active Game", s.deleteObjective, deleteObjectiveWords),
-		globalFunc("GET", "/fragment/worlds/{world_key}/characters/new", "opens the New Character dialog independent of the active Game", s.newCharacterForm, formWords),
-		globalFunc("POST", "/worlds/{world_key}/characters", "creates a Character card independent of the active Game", s.createCharacter, createCharacterWords),
-		globalFunc("GET", "/fragment/worlds/{world_key}/characters/{key}/edit", "opens the Edit Character dialog independent of the active Game", s.editCharacterForm, formWords),
-		globalFunc("POST", "/worlds/{world_key}/characters/{key}", "updates a Character card independent of the active Game", s.updateCharacter, saveCharacterWords),
+		globalFunc("GET", "/fragment/worlds/{world_key}/scenarios/new", "opens the + Starting scenario dialog independent of the active Game", s.newPartForm(world.PartScenario), formWords),
+		globalFunc("POST", "/worlds/{world_key}/scenarios", "adds a starting scenario to a World independent of the active Game", s.addPart(world.PartScenario, createScenarioWords, s.addScenario), createScenarioWords),
+		globalFunc("POST", "/worlds/{world_key}/scenarios/{key}", "saves the posted fields of a starting scenario independent of the active Game", s.editPart(saveScenarioWords, s.saveScenario), saveScenarioWords),
+		globalFunc("POST", "/worlds/{world_key}/scenarios/{key}/delete", "deletes a starting scenario independent of the active Game", s.deletePart(deleteScenarioWords, scenarioName, s.removeScenario), deleteScenarioWords),
+		globalFunc("GET", "/fragment/worlds/{world_key}/lore/new", "opens the + Lore entry dialog independent of the active Game", s.newPartForm(world.PartLoreEntry), formWords),
+		globalFunc("POST", "/worlds/{world_key}/lore", "adds a Lore entry to a World independent of the active Game", s.addPart(world.PartLoreEntry, createLoreWords, s.addLoreEntry), createLoreWords),
+		globalFunc("POST", "/worlds/{world_key}/lore/{key}", "saves the posted fields of a Lore entry independent of the active Game", s.editPart(saveLoreWords, s.saveLoreEntry), saveLoreWords),
+		globalFunc("POST", "/worlds/{world_key}/lore/{key}/delete", "deletes a Lore entry independent of the active Game", s.deletePart(deleteLoreWords, loreName, s.removeLoreEntry), deleteLoreWords),
+		globalFunc("GET", "/fragment/worlds/{world_key}/characters/new", "opens the + Character dialog independent of the active Game", s.newPartForm(world.PartCharacter), formWords),
+		globalFunc("POST", "/worlds/{world_key}/characters", "adds a Character to a World independent of the active Game", s.addPart(world.PartCharacter, createCharacterWords, s.addCharacter), createCharacterWords),
+		globalFunc("POST", "/worlds/{world_key}/characters/{key}", "saves the posted fields of a Character independent of the active Game", s.editPart(saveCharacterWords, s.saveCharacter), saveCharacterWords),
+		globalFunc("POST", "/worlds/{world_key}/characters/{key}/images", "saves a portrait of a Character independent of the active Game", s.editImages(saveCharacterWords, s.saveCharacterImages), saveCharacterWords),
 		globalFunc("GET", "/fragment/worlds/{world_key}/characters/{key}/delete", "opens the Character delete confirmation dialog independent of the active Game", s.deleteCharacterConfirm, formWords),
 		globalFunc("POST", "/worlds/{world_key}/characters/{key}/delete", "deletes a Character card independent of the active Game", s.deleteCharacter, deleteCharacterWords),
 		globalFunc("GET", "/fragment/worlds/{world_key}/characters/{key}/copy", "opens the Copy Character dialog independent of the active Game", s.copyCharacterForm, formWords),
 		globalFunc("POST", "/worlds/{world_key}/characters/{key}/copy", "copies a Character card into another World independent of the active Game", s.copyCharacter, copyCharacterWords),
-		globalFunc("GET", "/fragment/worlds/{world_key}/personas/new", "opens the New World Persona dialog independent of the active Game", s.newWorldPersonaForm, formWords),
-		globalFunc("POST", "/worlds/{world_key}/personas", "creates a World Persona card independent of the active Game", s.createWorldPersona, createPersonaWords),
-		globalFunc("GET", "/fragment/worlds/{world_key}/personas/{key}/edit", "opens the Edit World Persona dialog independent of the active Game", s.editWorldPersonaForm, formWords),
-		globalFunc("POST", "/worlds/{world_key}/personas/{key}", "updates a World Persona card independent of the active Game", s.updateWorldPersona, savePersonaWords),
+		globalFunc("GET", "/fragment/worlds/{world_key}/personas/new", "opens the + World Persona dialog independent of the active Game", s.newPartForm(world.PartPersona), formWords),
+		globalFunc("POST", "/worlds/{world_key}/personas", "adds a World Persona to a World independent of the active Game", s.addPart(world.PartPersona, createPersonaWords, s.addPersona), createPersonaWords),
+		globalFunc("POST", "/worlds/{world_key}/personas/{key}", "saves the posted fields of a World Persona independent of the active Game", s.editPart(savePersonaWords, s.savePersona), savePersonaWords),
+		globalFunc("POST", "/worlds/{world_key}/personas/{key}/images", "saves a portrait of a World Persona independent of the active Game", s.editImages(savePersonaWords, s.savePersonaImages), savePersonaWords),
 		globalFunc("POST", "/worlds/{world_key}/personas/{key}/delete", "deletes an unused World Persona card independent of the active Game", s.deleteWorldPersona, deletePersonaWords),
+		globalFunc("GET", "/fragment/worlds/{world_key}/map", "opens the Edit Map JSON dialog independent of the active Game", s.mapForm, formWords),
+		globalFunc("POST", "/worlds/{world_key}/map", "replaces the map of a World independent of the active Game", s.saveMap, saveWorldWords),
+		globalFunc("GET", "/fragment/worlds/{world_key}/versions", "opens the list of the versions of a World independent of the active Game", s.versionList, formWords),
+		globalFunc("POST", "/worlds/{world_key}/versions/{number}/restore", "restores a version of a World independent of the active Game", s.restoreVersion, restoreWords),
 		globalFunc("GET", "/fragment/personas/new", "opens the New Free Persona dialog independent of the active Game", s.newFreePersonaForm, formWords),
 		globalFunc("POST", "/personas", "creates a Free Persona card independent of the active Game", s.createFreePersona, createPersonaWords),
 		globalFunc("GET", "/fragment/personas/{key}/edit", "opens the Edit Free Persona dialog independent of the active Game", s.editFreePersonaForm, formWords),

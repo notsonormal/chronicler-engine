@@ -7,10 +7,10 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
+// PersonaForm is the dialog of a Free Persona.
 type PersonaForm struct {
 	IsEdit        bool
 	TitleName     string
-	WorldName     string
 	FormAction    string
 	Key           string
 	SheetFields   CardSheetFields
@@ -22,26 +22,14 @@ type PersonaForm struct {
 func BuildPersonaForm(ctx catalogue.PersonaFormContext, pickable []PickableImage) PersonaForm {
 	isEdit := ctx.Persona != nil
 	var card world.Persona
+	formAction, submitLabel := "/personas", "Create Free Persona"
 	if isEdit {
 		card = *ctx.Persona
-	}
-	formAction := "/personas"
-	if ctx.WorldKey != "" {
-		formAction = "/worlds/" + string(ctx.WorldKey) + "/personas"
-	}
-	if isEdit {
-		formAction += "/" + string(card.Key)
-	}
-	submitLabel := "Create Free Persona"
-	if isEdit {
-		submitLabel = "Save"
-	} else if ctx.WorldKey != "" {
-		submitLabel = "Create World Persona"
+		formAction, submitLabel = formAction+"/"+string(card.Key), "Save"
 	}
 	return PersonaForm{
 		IsEdit:     isEdit,
 		TitleName:  card.Name,
-		WorldName:  ctx.WorldName,
 		FormAction: formAction,
 		Key:        string(card.Key),
 		SheetFields: CardSheetFields{

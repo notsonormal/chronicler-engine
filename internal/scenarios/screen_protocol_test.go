@@ -126,7 +126,6 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/prompt-presets/{id}/duplicate", "/prompt-presets/missing/duplicate", nil},
 		{"/worlds/import", "/worlds/import", nil},
 		{"/quick-setup", "/quick-setup", quickSetupForm()},
-		{"/worlds/{key}", "/worlds/probe_world", url.Values{"key": {"probe_world"}, "name": {"Probe2"}, "map_json": {`{"overworld":{"id":"ow","name":"OW","regions":[]}}`}, "scenarios_json": {`[]`}, "narrator_mode": {"novel"}, "narrative_perspective": {"third"}, "narrative_tense": {"past"}}},
 		{"/worlds/{key}/delete", "/worlds/probe_world/delete", nil},
 		{"/worlds/{world_key}/undo", "/worlds/tower/undo", nil},
 		{"/worlds/{world_key}/redo", "/worlds/tower/redo", nil},
@@ -147,6 +146,16 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/worlds/{world_key}/personas/{key}", "/worlds/tower/personas/amy", nil},
 		{"/worlds/{world_key}/personas/{key}/delete", "/worlds/tower/personas/missing/delete", nil},
 		{"/worlds/{world_key}/personas/{key}/copy", "/worlds/tower/personas/missing/copy", nil},
+		{"/worlds/{world_key}/scenarios", "/worlds/tower/scenarios", nil},
+		{"/worlds/{world_key}/scenarios/{key}", "/worlds/tower/scenarios/missing", nil},
+		{"/worlds/{world_key}/scenarios/{key}/delete", "/worlds/tower/scenarios/missing/delete", nil},
+		{"/worlds/{world_key}/lore", "/worlds/tower/lore", nil},
+		{"/worlds/{world_key}/lore/{key}", "/worlds/tower/lore/missing", nil},
+		{"/worlds/{world_key}/lore/{key}/delete", "/worlds/tower/lore/missing/delete", nil},
+		{"/worlds/{world_key}/characters/{key}/images", "/worlds/tower/characters/missing/images", nil},
+		{"/worlds/{world_key}/personas/{key}/images", "/worlds/tower/personas/missing/images", nil},
+		{"/worlds/{world_key}/map", "/worlds/tower/map", nil},
+		{"/worlds/{world_key}/versions/{number}/restore", "/worlds/tower/versions/999/restore", nil},
 		{"/personas", "/personas", nil},
 		{"/personas/{key}", "/personas/missing", nil},
 		{"/personas/{key}/delete", "/personas/missing/delete", nil},
@@ -627,8 +636,8 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 			t.Errorf("%s %s body = %q, want [%q]", wrongMethod, r.Pattern, lines, r.Words.Sentence())
 		}
 	}
-	if checked != 102 {
-		t.Fatalf("expected 102 words-table routes, checked %d", checked)
+	if checked != 112 {
+		t.Fatalf("expected 112 words-table routes, checked %d", checked)
 	}
 }
 

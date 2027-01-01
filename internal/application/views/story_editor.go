@@ -197,7 +197,7 @@ func storyLines(w world.World, selected ident.ObjectiveKey) []StoryLine {
 				o, _ := w.Objective(step.Objective)
 				out[i].Objective = storyObjective(w, o, o.Key == selected, unneeded[o.Key])
 				if len(step.After) > 0 {
-					out[i].Heading = "Once " + quotedNames(w, step.After) + " are over"
+					out[i].Heading = "Once " + worldeditor.QuotedNames(w, step.After) + " are over"
 				}
 				continue
 			}
@@ -428,7 +428,7 @@ func BuildNewObjectiveForm(w world.World, reference ident.ObjectiveKey, spot str
 	}
 	after := "It opens when “" + o.DisplayName() + "” is over."
 	if len(next) > 0 {
-		after += " " + quotedNames(w, next) + pluralWord(len(next), " then waits for it.", " then wait for it.")
+		after += " " + worldeditor.QuotedNames(w, next) + pluralWord(len(next), " then waits for it.", " then wait for it.")
 	}
 	form.Spots = []ChoiceOption{
 		{Value: SpotAfter, Label: "After “" + o.DisplayName() + "”", Description: after, Selected: spot == SpotAfter},
@@ -440,19 +440,15 @@ func BuildNewObjectiveForm(w world.World, reference ident.ObjectiveKey, spot str
 
 // w must be the World after the edit.
 func AddedNote(w world.World, key ident.ObjectiveKey, changes world.AlsoChanged) string {
-	note := quotedNames(w, []ident.ObjectiveKey{key}) + " is added."
+	note := worldeditor.QuotedNames(w, []ident.ObjectiveKey{key}) + " is added."
 	if len(changes.Needs) > 0 {
-		note += " " + quotedNames(w, changes.Needs) + pluralWord(len(changes.Needs), " now waits for it.", " now wait for it.")
+		note += " " + worldeditor.QuotedNames(w, changes.Needs) + pluralWord(len(changes.Needs), " now waits for it.", " now wait for it.")
 	}
-	return note + startsNote(w, changes)
+	return note + worldeditor.StartsNote(w, changes)
 }
 
 func EditedNote(w world.World, changes world.AlsoChanged) string {
-	gone := ""
-	for _, tr := range changes.Triggers {
-		gone += " “" + tr.DisplayName() + "” is deleted, because it did nothing any more."
-	}
-	return strings.TrimSpace(gone + needsNote(w, changes) + startsNote(w, changes))
+	return worldeditor.EditedNote(w, changes)
 }
 
 func DeletedNote(w world.World, gone world.Objective, changes world.AlsoChanged) string {
@@ -462,53 +458,7 @@ func DeletedNote(w world.World, gone world.Objective, changes world.AlsoChanged)
 		for i, tr := range changes.Triggers {
 			names[i] = "“" + tr.DisplayName() + "”"
 		}
-		note = "“" + gone.DisplayName() + "” is deleted, and so " + pluralWord(n, "is ", "are ") + andList(names) + "."
+		note = "“" + gone.DisplayName() + "” is deleted, and so " + pluralWord(n, "is ", "are ") + worldeditor.AndList(names) + "."
 	}
-	return note + needsNote(w, changes) + startsNote(w, changes)
-}
-
-func needsNote(w world.World, changes world.AlsoChanged) string {
-	note := ""
-	for _, key := range changes.Needs {
-		o, _ := w.Objective(key)
-		if len(o.Needs) == 0 {
-			note += " “" + o.DisplayName() + "” now waits for nothing."
-		} else {
-			note += " “" + o.DisplayName() + "” now waits for " + quotedNames(w, o.Needs) + "."
-		}
-	}
-	return note
-}
-
-func startsNote(w world.World, changes world.AlsoChanged) string {
-	var note strings.Builder
-	for _, sc := range w.Scenarios {
-		if !slices.Contains(changes.Starts, sc.ID) {
-			continue
-		}
-		var starts []ident.ObjectiveKey
-		for _, o := range startingObjectives(w, sc) {
-			starts = append(starts, o.Key)
-		}
-		if len(starts) > 0 {
-			note.WriteString(" The Scenario “" + sc.Name + "” now starts with " + quotedNames(w, starts) + ".")
-		}
-	}
-	return note.String()
-}
-
-func quotedNames(w world.World, keys []ident.ObjectiveKey) string {
-	names := make([]string, len(keys))
-	for i, key := range keys {
-		o, _ := w.Objective(key)
-		names[i] = "“" + o.DisplayName() + "”"
-	}
-	return andList(names)
-}
-
-func andList(items []string) string {
-	if len(items) < 2 {
-		return strings.Join(items, "")
-	}
-	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
+	return note + worldeditor.NeedsNote(w, changes) + worldeditor.StartsNote(w, changes)
 }

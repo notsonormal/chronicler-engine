@@ -1,0 +1,50 @@
+package render
+
+import (
+	"net/url"
+	"time"
+
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+// NewPart draws the dialog that asks for the name of a new part. rooms are offered to a starting
+// scenario.
+func (r *Renderer) NewPart(key ident.WorldKey, kind world.PartKind, rooms []worldeditor.Option) (string, error) {
+	return r.run("part-new", struct {
+		Title, Action string
+		WantsRoom     bool
+		Rooms         []views.ChoiceOption
+	}{
+		Title:     "+ " + worldeditor.PartNoun(kind),
+		Action:    "/worlds/" + url.PathEscape(string(key)) + "/" + partPaths[kind],
+		WantsRoom: kind == world.PartScenario,
+		Rooms:     optionList(rooms, ""),
+	})
+}
+
+// MapForm draws the dialog of the Map JSON box.
+func (r *Renderer) MapForm(key ident.WorldKey, name, mapJSON string) (string, error) {
+	return r.run("map-form", struct{ Action, Name, JSON string }{"/worlds/" + url.PathEscape(string(key)) + "/map", name, mapJSON})
+}
+
+type versionRow struct {
+	Number   int
+	At, Href string
+}
+
+// Versions draws the list of the versions of a World. The newest one is the World as it is.
+func (r *Renderer) Versions(v worldeditor.VersionList) (string, error) {
+	rows := make([]versionRow, len(v.Versions))
+	for i, mark := range v.Versions {
+		rows[i] = versionRow{Number: mark.Number, At: versionTime(mark.At)}
+		if i > 0 {
+			rows[i].Href = "#" + VersionAddress(v.Key, mark.Number).String()
+		}
+	}
+	return r.run("version-list", rows)
+}
+
+func versionTime(at time.Time) string { return at.UTC().Format("2006-01-02 15:04 UTC") }

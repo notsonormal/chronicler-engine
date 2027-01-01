@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -72,14 +71,10 @@ func (s *Worlds) Details(ctx context.Context, key ident.WorldKey) (WorldDetails,
 	return WorldDetails{World: w, Characters: chars}, nil
 }
 
-func (s *Worlds) Update(ctx context.Context, key ident.WorldKey, meta world.WorldMeta) error {
+// ReplaceMap puts m in the place of the map of the World.
+func (s *Worlds) ReplaceMap(ctx context.Context, key ident.WorldKey, m world.Map) error {
 	return s.edit(ctx, key, func(w *world.World) error {
-		meta.Key = key
-		meta.DefaultScenarioID = ""
-		if slices.ContainsFunc(meta.Scenarios, func(sc world.Scenario) bool { return sc.ID == w.DefaultScenarioID }) {
-			meta.DefaultScenarioID = w.DefaultScenarioID
-		}
-		w.WorldMeta = meta
+		w.Map = m
 		return nil
 	})
 }

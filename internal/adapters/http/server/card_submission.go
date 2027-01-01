@@ -23,6 +23,15 @@ type cardSubmission struct {
 	uploads catalogue.PortraitUploads
 }
 
+// field gives the posted value of a field, and nil for a field that the form does not have.
+func (c cardSubmission) field(name string) *string {
+	value, ok := c.fields[name]
+	if !ok {
+		return nil
+	}
+	return &value
+}
+
 func (c cardSubmission) sheetAndInventory() (world.CardSheet, []string) {
 	return world.CardSheet{
 		Name:            c.fields["name"],

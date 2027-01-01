@@ -397,18 +397,8 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 				wk := m.pickWorldKey(rt)
 				tag := m.nextTag(rt)
 				w, exists := m.worlds[wk]
-				meta := world.WorldMeta{
-					Key:          wk,
-					Name:         "Edited " + tag,
-					Description:  "Edited desc " + tag,
-					NarratorMode: world.ModeInteractiveFiction,
-					Perspective:  world.PerspectiveSecond,
-					Tense:        world.TensePresent,
-				}
-				if exists {
-					meta.Map = w.Map.Clone()
-				}
-				err := worldsSvc.Update(ctx, wk, meta)
+				name, description := "Edited "+tag, "Edited desc "+tag
+				err := worldsSvc.EditSettings(ctx, wk, world.SettingsEdit{Name: &name, Description: &description}, nil)
 				if !exists {
 					if !errors.Is(err, errtext.ErrNotFound) {
 						rt.Fatalf("update missing world %q err = %v", wk, err)
@@ -417,8 +407,7 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 					if err != nil {
 						rt.Fatalf("update world %q err = %v", wk, err)
 					}
-					w.WorldMeta = meta
-					w.DefaultScenarioID = ""
+					w.Name, w.Description = name, description
 					m.worlds[wk] = w
 				}
 
@@ -462,7 +451,6 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 
 			case "create_char":
 				wk := m.pickWorldKey(rt)
-				cid := m.pickCharID(rt)
 				tag := m.nextTag(rt)
 				name := "Char " + tag
 				if rapid.Bool().Draw(rt, "collideCharName") {
@@ -473,11 +461,8 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 						}
 					}
 				}
-				card := world.Character{ID: cid, CardSheet: world.CardSheet{Name: name, Description: "d"}}
-				_, err := charsSvc.Create(ctx, wk, card, catalogue.PortraitUploads{})
-				ck := charRefKey{wk, cid}
+				id, err := charsSvc.Add(ctx, wk, name)
 				_, worldExists := m.worlds[wk]
-				_, charExists := m.chars[ck]
 				nameUsed := false
 				for existingKey, existing := range m.chars {
 					if existingKey.world == wk && strings.EqualFold(strings.TrimSpace(existing.Name), strings.TrimSpace(name)) {
@@ -488,48 +473,43 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 				switch {
 				case !worldExists:
 					if !errors.Is(err, errtext.ErrNotFound) {
-						rt.Fatalf("create char in missing world %q err = %v", wk, err)
-					}
-				case charExists:
-					if !errors.Is(err, errtext.ErrDuplicateName) {
-						rt.Fatalf("create duplicate char %+v err = %v", ck, err)
+						rt.Fatalf("add char in missing world %q err = %v", wk, err)
 					}
 				case nameUsed:
 					if !errors.Is(err, errtext.ErrDuplicateName) {
-						rt.Fatalf("create colliding char name %q err = %v", name, err)
-					}
-				case m.charTombs[ck]:
-					if !errors.Is(err, errtext.ErrKeyReserved) {
-						rt.Fatalf("create tombstoned char %+v err = %v", ck, err)
+						rt.Fatalf("add colliding char name %q err = %v", name, err)
 					}
 				default:
 					if err != nil {
-						rt.Fatalf("create char %+v err = %v", ck, err)
+						rt.Fatalf("add char %q err = %v", name, err)
 					}
-					card.WorldKey = wk
-					card.Name = strings.TrimSpace(name)
-					m.chars[ck] = card
+					ck := charRefKey{wk, id}
+					if _, taken := m.chars[ck]; taken || m.charTombs[ck] {
+						rt.Fatalf("add char took the used key %+v", ck)
+					}
+					m.chars[ck] = world.Character{ID: id, WorldKey: wk, CardSheet: world.CardSheet{Name: strings.TrimSpace(name)}}
 				}
 
 			case "update_char":
 				wk := m.pickWorldKey(rt)
 				cid := m.pickCharID(rt)
-				tag := m.nextTag(rt)
-				card := world.Character{CardSheet: world.CardSheet{Name: "UpdChar " + tag, Description: "upd"}}
-				updated, err := charsSvc.Update(ctx, wk, cid, card, catalogue.PortraitUploads{})
+				name, description := "UpdChar "+m.nextTag(rt), "upd"
+				edit := world.CharacterEdit{CardEdit: world.CardEdit{Name: &name, Description: &description}}
+				_, err := charsSvc.Edit(ctx, wk, cid, edit, catalogue.PortraitUploads{})
 				ck := charRefKey{wk, cid}
 				_, worldExists := m.worlds[wk]
-				_, charExists := m.chars[ck]
+				card, charExists := m.chars[ck]
 				switch {
 				case !worldExists || !charExists:
 					if !errors.Is(err, errtext.ErrNotFound) {
-						rt.Fatalf("update missing char %+v err = %v", ck, err)
+						rt.Fatalf("edit missing char %+v err = %v", ck, err)
 					}
 				default:
 					if err != nil {
-						rt.Fatalf("update char %+v err = %v", ck, err)
+						rt.Fatalf("edit char %+v err = %v", ck, err)
 					}
-					m.chars[ck] = updated.Clone()
+					card.Name, card.Description = name, description
+					m.chars[ck] = card
 				}
 
 			case "copy_char":
@@ -598,18 +578,30 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 				if rapid.Bool().Draw(rt, "worldScopedPersona") {
 					wk = m.pickWorldKey(rt)
 				}
+				name := "Persona " + m.nextTag(rt)
+				if wk != "" {
+					// A World Persona gets its key from its name.
+					key, err := personasSvc.Add(ctx, wk, name)
+					if _, worldExists := m.worlds[wk]; !worldExists {
+						if !errors.Is(err, errtext.ErrNotFound) {
+							rt.Fatalf("add persona to missing world %q err = %v", wk, err)
+						}
+						break
+					}
+					if err != nil {
+						rt.Fatalf("add persona %q err = %v", name, err)
+					}
+					if _, taken := m.personas[key]; taken || m.personaTombs[key] {
+						rt.Fatalf("add persona took the used key %q", key)
+					}
+					m.personas[key] = world.Persona{Key: key, WorldKey: wk, CardSheet: world.CardSheet{Name: name}}
+					break
+				}
 				pk := m.pickPersonaKey(rt)
-				tag := m.nextTag(rt)
-				name := "Persona " + tag
 				card := world.Persona{Key: pk, CardSheet: world.CardSheet{Name: name}}
-				created, err := personasSvc.Create(ctx, wk, card, catalogue.PortraitUploads{})
-				_, worldExists := m.worlds[wk]
+				created, err := personasSvc.Create(ctx, card, catalogue.PortraitUploads{})
 				_, personaExists := m.personas[pk]
 				switch {
-				case wk != "" && !worldExists:
-					if !errors.Is(err, errtext.ErrNotFound) {
-						rt.Fatalf("create persona missing world %q err = %v", wk, err)
-					}
 				case personaExists:
 					if !errors.Is(err, errtext.ErrDuplicateName) {
 						rt.Fatalf("create duplicate persona %q err = %v", pk, err)
@@ -633,16 +625,17 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 				} else if rapid.Bool().Draw(rt, "updateWorldPersona") {
 					wk = m.pickWorldKey(rt)
 				}
-				tag := m.nextTag(rt)
-				card := world.Persona{CardSheet: world.CardSheet{Name: "UpdPersona " + tag, Description: "upd"}}
-				updated, err := personasSvc.Update(ctx, wk, pk, card, catalogue.PortraitUploads{})
-				_, worldExists := m.worlds[wk]
+				name, description := "UpdPersona "+m.nextTag(rt), "upd"
+				var err error
+				if wk == "" {
+					card := world.Persona{CardSheet: world.CardSheet{Name: name, Description: description}}
+					_, err = personasSvc.Update(ctx, pk, card, catalogue.PortraitUploads{})
+				} else {
+					edit := world.CardEdit{Name: &name, Description: &description}
+					_, err = personasSvc.Edit(ctx, wk, pk, edit, catalogue.PortraitUploads{})
+				}
 				p, personaExists := m.personas[pk]
 				switch {
-				case wk != "" && !worldExists:
-					if !errors.Is(err, errtext.ErrNotFound) {
-						rt.Fatalf("update persona missing world %q err = %v", wk, err)
-					}
 				case !personaExists || p.WorldKey != wk:
 					if !errors.Is(err, errtext.ErrNotFound) {
 						rt.Fatalf("update missing/wrong-place persona %q in %q err = %v", pk, wk, err)
@@ -651,7 +644,12 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 					if err != nil {
 						rt.Fatalf("update persona %q err = %v", pk, err)
 					}
-					m.personas[pk] = updated.Clone()
+					if wk == "" {
+						p.CardSheet = world.CardSheet{Name: name, Description: description}
+					} else {
+						p.Name, p.Description = name, description
+					}
+					m.personas[pk] = p
 				}
 
 			case "copy_persona":

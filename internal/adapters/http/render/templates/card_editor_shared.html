@@ -71,3 +71,29 @@
 </form>
 </div>
 {{end}}
+{{define "character-delete-confirm"}}
+<div class="editor-form-container world-form-container confirm-delete" data-dialog-form>
+<h2 id="edit-dialog-title">Delete {{.CharacterName}}?</h2>
+<p class="muted">Key: <code>{{.CharacterKey}}</code> · World: {{.WorldName}}</p>
+<ul class="effects">
+{{if eq .GameCount 0}}<li>No Games in {{.WorldName}} yet.</li>
+{{else if eq .GameCount 1}}<li><strong>1 Game</strong> in {{.WorldName}} keeps playing without {{.CharacterName}}.</li>
+{{else}}<li><strong>{{.GameCount}} Games</strong> in {{.WorldName}} keep playing without {{.CharacterName}}.</li>{{end}}
+{{if and (not .ScenarioNames) (not .TriggerNames) (not .UnloadedNames) (not .DeletedNames) (not .RelationshipOwners) (not .LoadRule)}}<li>Nothing else names this Character.</li>
+{{else}}{{if .ScenarioNames}}<li>{{.CharacterName}} is taken out of these starting scenarios: {{range $i, $s := .ScenarioNames}}{{if $i}}, {{end}}<strong>{{$s}}</strong>{{end}}.</li>{{end}}
+{{if .LoadRule}}<li>The loading mode and key words of {{.CharacterName}} are deleted from the Lorebook.</li>{{end}}
+{{if .UnloadedNames}}<li>These Triggers stay and no longer bring {{.CharacterName}} in: {{range $i, $t := .UnloadedNames}}{{if $i}}, {{end}}<strong>{{$t}}</strong>{{end}}.</li>{{end}}
+{{if .DeletedNames}}<li>These Triggers are deleted, because they only brought {{.CharacterName}} in: {{range $i, $t := .DeletedNames}}{{if $i}}, {{end}}<strong>{{$t}}</strong>{{end}}.</li>{{end}}
+{{if .TriggerNames}}<li>These Triggers stay and will no longer fire: {{range $i, $t := .TriggerNames}}{{if $i}}, {{end}}<strong>{{$t}}</strong>{{end}}.</li>{{end}}
+{{if .RelationshipOwners}}<li>These Characters' relationships keep a missing Character name: {{range $i, $o := .RelationshipOwners}}{{if $i}}, {{end}}<strong>{{$o}}</strong>{{end}}.</li>{{end}}{{end}}
+</ul>
+<form hx-post="{{.DeleteAction}}" hx-swap="none" enctype="application/x-www-form-urlencoded">
+<input type="hidden" name="name" value="{{.CharacterName}}" />
+<div class="inline-error-slot" data-error-slot="character-delete-form" hidden></div>
+<div class="form-actions">
+<button type="submit" class="btn-danger">{{.SubmitLabel}}</button>
+<button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
+</div>
+</form>
+</div>
+{{end}}

@@ -170,7 +170,6 @@ var postRequests = map[string]struct {
 		exported := newFullApp(a.T).Get("/worlds/spare/export")
 		return a.Do(buildWorldImportRequest(a.T, "spare.zip", exported.Body.Bytes(), true))
 	}},
-	"/worlds/{key}":                                         {send: post("/worlds/spare", worldFormValues("spare", "Renamed"))},
 	"/worlds/{key}/delete":                                  {send: post("/worlds/spare/delete", nil)},
 	"/worlds/{world_key}/undo":                              {prepare: renameTheLake, send: post("/worlds/spare/undo", nil)},
 	"/worlds/{world_key}/redo":                              {prepare: renameAndUndo, send: post("/worlds/spare/redo", nil)},
@@ -187,16 +186,26 @@ var postRequests = map[string]struct {
 			a.T.Fatal(rec.Body)
 		}
 	}, post("/worlds/spare/triggers/omen/move", url.Values{"direction": {"down"}})},
-	"/worlds/{world_key}/characters":       {send: postCard("/worlds/spare/characters", map[string]string{"id": "dina", "name": "Dina"})},
-	"/worlds/{world_key}/characters/{key}": {send: postCard("/worlds/spare/characters/cara", map[string]string{"key": "cara", "name": "Renamed"})},
+	"/worlds/{world_key}/scenarios":                 {send: post("/worlds/spare/scenarios", url.Values{"name": {"Night"}, "room": {"start"}})},
+	"/worlds/{world_key}/scenarios/{key}":           {send: post("/worlds/spare/scenarios/intro", url.Values{"name": {"Renamed"}})},
+	"/worlds/{world_key}/scenarios/{key}/delete":    {send: post("/worlds/spare/scenarios/intro/delete", nil)},
+	"/worlds/{world_key}/lore":                      {send: post("/worlds/spare/lore", url.Values{"name": {"Bell"}})},
+	"/worlds/{world_key}/lore/{key}":                {send: post("/worlds/spare/lore/bell", url.Values{"text": {"Bronze."}})},
+	"/worlds/{world_key}/lore/{key}/delete":         {send: post("/worlds/spare/lore/bell/delete", nil)},
+	"/worlds/{world_key}/map":                       {send: post("/worlds/spare/map", url.Values{"map_json": {validMapJSON}})},
+	"/worlds/{world_key}/versions/{number}/restore": {renameTheLake, post("/worlds/spare/versions/1/restore", nil)},
+	"/worlds/{world_key}/characters":                {send: post("/worlds/spare/characters", url.Values{"name": {"Dina"}})},
+	"/worlds/{world_key}/characters/{key}":          {send: post("/worlds/spare/characters/cara", url.Values{"name": {"Renamed"}})},
+	"/worlds/{world_key}/characters/{key}/images":   {send: postCard("/worlds/spare/characters/cara/images", map[string]string{"profile_image": ""})},
 	"/worlds/{world_key}/characters/{key}/delete": {func(a fullApp) {
 		if rec := a.Post("/worlds/spare/triggers/omen/delete", nil); rec.Code != 200 {
 			a.T.Fatal(rec.Body)
 		}
 	}, post("/worlds/spare/characters/cara/delete", nil)},
 	"/worlds/{world_key}/characters/{key}/copy": {send: post("/worlds/spare/characters/cara/copy", url.Values{"target": {"world:tower"}})},
-	"/worlds/{world_key}/personas":              {send: postCard("/worlds/spare/personas", map[string]string{"key": "dina", "name": "Dina"})},
-	"/worlds/{world_key}/personas/{key}":        {send: postCard("/worlds/spare/personas/dora", map[string]string{"key": "dora", "name": "Renamed"})},
+	"/worlds/{world_key}/personas":              {send: post("/worlds/spare/personas", url.Values{"name": {"Dina"}})},
+	"/worlds/{world_key}/personas/{key}":        {send: post("/worlds/spare/personas/dora", url.Values{"name": {"Renamed"}})},
+	"/worlds/{world_key}/personas/{key}/images": {send: postCard("/worlds/spare/personas/dora/images", map[string]string{"profile_image": ""})},
 	"/worlds/{world_key}/personas/{key}/delete": {send: post("/worlds/spare/personas/dora/delete", nil)},
 	"/worlds/{world_key}/personas/{key}/copy":   {send: post("/worlds/tower/personas/amy/copy", url.Values{"target": {"world:spare"}})},
 	"/personas":              {send: postCard("/personas", map[string]string{"key": "dina", "name": "Dina"})},
@@ -316,6 +325,7 @@ func numbered(names []string) iter.Seq2[string, int] {
 var quietFailures = regexp.MustCompile(`msg="the call could not be recorded"|` +
 	`msg="failed to read \w+ for text check|` +
 	`msg="the World could not be read for the answer"|` +
+	`msg="the Persona could not be read for the answer"|` +
 	`msg="the old LLM messages could not be deleted"|` +
 	`msg="job step failed" role=(objective_check|memory) `)
 

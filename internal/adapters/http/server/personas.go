@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -10,26 +11,17 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-func (s *server) newWorldPersonaForm(w http.ResponseWriter, r *http.Request) {
-	worldKey := ident.WorldKey(r.PathValue("world_key"))
-	ctx, err := s.Personas.NewWorldContext(r.Context(), worldKey)
-	s.renderPersonaForm(w, r, ctx, err)
-}
+// copyEditHeader names the dialog that a copy opens.
+const copyEditHeader = "X-Chronicler-Copy-Edit"
 
 func (s *server) newFreePersonaForm(w http.ResponseWriter, r *http.Request) {
 	s.renderPersonaForm(w, r, s.Personas.NewFreeContext(), nil)
-}
-
-func (s *server) editWorldPersonaForm(w http.ResponseWriter, r *http.Request) {
-	worldKey := ident.WorldKey(r.PathValue("world_key"))
-	key := ident.PersonaKey(r.PathValue("key"))
-	ctx, err := s.Personas.EditWorldContext(r.Context(), worldKey, key)
-	s.renderPersonaForm(w, r, ctx, err)
 }
 
 func (s *server) editFreePersonaForm(w http.ResponseWriter, r *http.Request) {
@@ -52,30 +44,16 @@ func (s *server) renderPersonaForm(w http.ResponseWriter, r *http.Request, formC
 	writeDialog(w, html, err)
 }
 
-func (s *server) createWorldPersona(w http.ResponseWriter, r *http.Request) {
-	worldKey := ident.WorldKey(r.PathValue("world_key"))
-	s.savePersonaForm(w, r, createPersonaWords, openingNew(w, worldKey, world.PartPersona,
-		func(c world.Persona) string { return string(c.Key) }, s.Personas.Create))
-}
-
 func (s *server) createFreePersona(w http.ResponseWriter, r *http.Request) {
 	s.savePersonaForm(w, r, createPersonaWords, func(ctx context.Context, card world.Persona, uploads catalogue.PortraitUploads) (world.Persona, error) {
-		return s.Personas.Create(ctx, "", card, uploads)
-	})
-}
-
-func (s *server) updateWorldPersona(w http.ResponseWriter, r *http.Request) {
-	worldKey := ident.WorldKey(r.PathValue("world_key"))
-	key := ident.PersonaKey(r.PathValue("key"))
-	s.savePersonaForm(w, r, savePersonaWords, func(ctx context.Context, card world.Persona, uploads catalogue.PortraitUploads) (world.Persona, error) {
-		return s.Personas.Update(ctx, worldKey, key, card, uploads)
+		return s.Personas.Create(ctx, card, uploads)
 	})
 }
 
 func (s *server) updateFreePersona(w http.ResponseWriter, r *http.Request) {
 	key := ident.PersonaKey(r.PathValue("key"))
 	s.savePersonaForm(w, r, savePersonaWords, func(ctx context.Context, card world.Persona, uploads catalogue.PortraitUploads) (world.Persona, error) {
-		return s.Personas.Update(ctx, "", key, card, uploads)
+		return s.Personas.Update(ctx, key, card, uploads)
 	})
 }
 
@@ -112,15 +90,35 @@ func (s *server) deleteFreePersona(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) deletePersona(w http.ResponseWriter, r *http.Request, worldKey ident.WorldKey, key ident.PersonaKey) {
+	// A deleted World Persona is named in the note, so her name is read before.
+	var name string
+	if worldKey != "" {
+		name = s.personaName(r, worldKey, key)
+	}
 	if err := s.Personas.Delete(r.Context(), worldKey, key); err != nil {
-		var name string
-		if p, err := s.Personas.Get(r.Context(), key); err == nil && p.WorldKey == worldKey {
-			name = p.Name
-		}
-		s.writeHTTPError(w, r.Method, deletePersonaWords, name, err, true)
+		s.writeHTTPError(w, r.Method, deletePersonaWords, s.personaName(r, worldKey, key), err, true)
 		return
 	}
-	w.WriteHeader(http.StatusOK)
+	if worldKey == "" {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	writeNote(w, worldeditor.DeletedPartNote(world.World{}, name, world.AlsoChanged{}))
+}
+
+// personaName names a Persona in an answer, so a failed read stops nothing and only the log tells it.
+func (s *server) personaName(r *http.Request, worldKey ident.WorldKey, key ident.PersonaKey) string {
+	p, err := s.Personas.Get(r.Context(), key)
+	if err != nil {
+		if !errors.Is(err, errtext.ErrNotFound) {
+			s.log.Warn("the Persona could not be read for the answer", "persona", string(key), "error", err)
+		}
+		return ""
+	}
+	if p.WorldKey != worldKey {
+		return ""
+	}
+	return p.Name
 }
 
 func (s *server) copyWorldPersonaForm(w http.ResponseWriter, r *http.Request) {
@@ -163,13 +161,12 @@ func (s *server) copyPersona(w http.ResponseWriter, r *http.Request, sourceWorld
 		s.writeHTTPError(w, r.Method, copyPersonaWords, "", err, true)
 		return
 	}
-	address := render.WorldAddress{Screen: render.ScreenWorlds}
-	editURL := "/fragment/personas/" + url.PathEscape(string(card.Key)) + "/edit"
+	// A World Persona opens on its page, and a Free Persona in its dialog.
 	if card.WorldKey != "" {
-		address = render.PartAddress(card.WorldKey, world.PartRef{Kind: world.PartPersona, Key: string(card.Key)})
-		editURL = "/fragment/worlds/" + url.PathEscape(string(card.WorldKey)) + "/personas/" + url.PathEscape(string(card.Key)) + "/edit"
+		setAddress(w, render.PartAddress(card.WorldKey, world.PartRef{Kind: world.PartPersona, Key: string(card.Key)}))
+	} else {
+		setAddress(w, render.WorldAddress{Screen: render.ScreenWorlds})
+		w.Header().Set(copyEditHeader, "/fragment/personas/"+url.PathEscape(string(card.Key))+"/edit")
 	}
-	setAddress(w, address)
-	w.Header().Set(copyEditHeader, editURL)
 	w.WriteHeader(http.StatusOK)
 }
