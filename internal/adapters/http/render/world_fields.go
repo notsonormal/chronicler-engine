@@ -80,7 +80,7 @@ type relBlock struct {
 
 type imageBlock struct {
 	blockForm
-	Slot views.CardPortraitTab
+	Picture views.CardPortraitTab
 }
 
 type checkBlock struct {
@@ -194,7 +194,7 @@ func settingsBlocks(key ident.WorldKey, s worldeditor.Settings, images []views.P
 	}})
 	image := f.form("image")
 	image.SaveURL = base + "/room-image"
-	f.blocks = append(f.blocks, block{Images: []imageBlock{{blockForm: image, Slot: views.RoomImageSlot(s.DefaultRoomImage, images)}}})
+	f.blocks = append(f.blocks, block{Images: []imageBlock{{blockForm: image, Picture: views.RoomImageSlot(s.DefaultRoomImage, images)}}})
 	return f.blocks
 }
 
@@ -239,7 +239,7 @@ func cardBlocks(f *fieldSet, page worldeditor.PartPage, images []views.PickableI
 	for _, slot := range tab.Slots {
 		form := f.form(slot.FieldName)
 		form.SaveURL += "/images"
-		pictures = append(pictures, imageBlock{blockForm: form, Slot: views.CardPortraitTab{
+		pictures = append(pictures, imageBlock{blockForm: form, Picture: views.CardPortraitTab{
 			Slots: []views.CardPortraitSlot{slot}, PickableImages: tab.PickableImages,
 		}})
 	}

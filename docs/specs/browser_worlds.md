@@ -131,3 +131,47 @@ Then the list shows
 When the client chooses a Character
 Then the page of the Character shows and the list is hidden
 ```
+
+#### Scenario 11: Two fields are saved when the person leaves the page before they are sent
+
+```gherkin
+Given the World settings are open and the connection is slow
+When the client changes Description and Writing style, and then chooses a part, goes Back or opens another tab
+Then both fields are saved
+```
+
+#### Scenario 12: Undo waits for the saves before it
+
+```gherkin
+Given the connection is slow
+When the client changes two fields and activates Undo at once
+Then both are saved first, and Undo takes back the later one
+```
+
+#### Scenario 13: Three quick edits of a list are all saved
+
+```gherkin
+Given a Character is open and the connection is slow
+When the client adds three key words one after another
+Then the page shows all three
+```
+
+#### Scenario 14: A save that does not arrive after the person moved on gives its text back
+
+```gherkin
+Given the World settings are open
+When the client changes Writing style, chooses another part, and the save does not arrive
+Then a notice names the field and the part and says that it was not saved
+When the client opens it from the notice
+Then the field holds the typed text, with the reason
+```
+
+#### Scenario 15: A refused Default Room Image keeps its reason and can be chosen again
+
+```gherkin
+Given the World settings are open
+When the client uploads a file that is no image
+Then the slot says why
+When the screen loads
+Then the reason stays, and the same file can be chosen again
+```

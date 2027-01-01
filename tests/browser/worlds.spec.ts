@@ -76,7 +76,7 @@ test("the selected part and an open group survive a screen load, a tab change an
   const objectives = page.locator("details.frame-group", { has: page.locator('summary > span:text-is("Objectives")') });
 
   const stillThere = async () => {
-    await expect(page.locator('.frame-list a[aria-current="true"]')).toHaveText(name);
+    await expect(page.locator('.frame-list a[aria-current="true"] .frame-item-name')).toHaveText(name);
     await expect(page.locator(".frame-part h2")).toHaveText(name);
   };
 
@@ -364,4 +364,129 @@ test("on a phone the list of parts opens from a button and closes when a part is
   await expect(page.locator(".frame-part h2")).toHaveText("Gabriella");
   await expect(list).toBeHidden();
   await expect(button).toHaveAttribute("aria-expanded", "false");
+});
+
+/** Holds every POST back for a moment, as a slow connection does. */
+async function slowSaves(page: Page): Promise<void> {
+  await page.route("**/worlds/redmist_estate/**", async (route) => {
+    if (route.request().method() === "POST") await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue();
+  });
+}
+
+const setting = (page: Page, name: string) => page.locator(`#world-settings-redmist_estate [name="${name}"]`);
+
+// [docs/specs/browser_worlds.md] SCENARIO: 11
+test("two fields are saved when the person leaves the page before they are sent", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await slowSaves(page);
+
+  const leave = {
+    part: async () => selectPart(page, "character", "gabriella"),
+    back: async () => page.goBack(),
+    tab: async () => page.locator('[data-tab="settings"]').click(),
+  };
+  for (const [way, go] of Object.entries(leave)) {
+    await setting(page, "description").fill(`Description before ${way}`);
+    await setting(page, "writing_style").fill(`Style before ${way}`);
+    await setting(page, "writing_style").blur();
+    await go();
+    await page.waitForResponse((res) => res.request().method() === "POST" && (res.request().postData() ?? "").includes("writing_style"));
+    await openWorldEditor(page, "redmist_estate");
+    await expect(setting(page, "description")).toHaveValue(`Description before ${way}`);
+    await expect(setting(page, "writing_style")).toHaveValue(`Style before ${way}`);
+  }
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 12
+test("Undo waits for the saves before it", async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  const style = await setting(page, "writing_style").inputValue();
+  await setting(page, "description").fill("First");
+  await setting(page, "description").blur();
+  await expect(page.locator("#world-undo")).toBeEnabled();
+  await waitForScreen(page);
+  await slowSaves(page);
+
+  await setting(page, "description").fill("Second");
+  await setting(page, "writing_style").fill("Taken back");
+  await setting(page, "writing_style").blur();
+  await page.locator("#world-undo").click();
+
+  await expect(setting(page, "writing_style")).toHaveValue(style);
+  await expect(setting(page, "description")).toHaveValue("Second");
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 13
+test("three quick edits of a list are all saved", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await selectPart(page, "character", "gabriella");
+  await slowSaves(page);
+
+  const add = page.locator('.frame-page input[name="add_key"]');
+  for (const word of ["lantern", "cellar", "ledger"]) {
+    await add.fill(word);
+    await add.press("Enter");
+  }
+  for (const word of ["lantern", "cellar", "ledger"]) {
+    await expect(page.locator(".frame-chip", { hasText: word })).toBeVisible({ timeout: 10_000 });
+  }
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 14
+test("a save that does not arrive after the person moved on gives its text back", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  await page.route("**/worlds/redmist_estate/settings", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.abort();
+  });
+
+  await setting(page, "writing_style").fill("Never lost");
+  await setting(page, "writing_style").blur();
+  await selectPart(page, "character", "gabriella");
+
+  const notice = page.locator("#notice");
+  await expect(notice).toContainText("Writing style of “World settings”");
+  await expect(notice).toContainText("so this was not saved");
+  await notice.getByRole("link", { name: "Open it, with your text" }).click();
+
+  await expect(setting(page, "writing_style")).toHaveValue("Never lost");
+  await expect(page.locator('[data-error-slot="world-writing-style"]')).toContainText("so this was not saved");
+  await expect(notice).toBeHidden();
+
+  await page.unroute("**/worlds/redmist_estate/settings");
+  await setting(page, "writing_style").focus();
+  await setting(page, "writing_style").fill("Never lost!");
+  await setting(page, "writing_style").blur();
+  await expect(page.locator("#world-saved")).toHaveAttribute("data-saved", "");
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 15
+test("a refused Default Room Image keeps its reason and can be chosen again", needsRealClicks, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+
+  const file = page.locator("#world-settings-redmist_estate [data-slot-file]");
+  await file.setInputFiles({ name: "note.png", mimeType: "image/png", buffer: Buffer.from("not an image") });
+  const reason = page.locator('#world-settings-redmist_estate .frame-image [data-error-slot]');
+  await expect(reason).toContainText("PNG, JPEG or WebP");
+  await bumpRevision(page, engine);
+  await askNow(page);
+  await waitForScreen(page);
+  await expect(reason).toContainText("PNG, JPEG or WebP");
+  await expect(file).toHaveValue("");
 });

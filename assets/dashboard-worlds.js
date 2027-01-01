@@ -133,29 +133,30 @@ document.addEventListener("screen:loaded", function (evt) {
 
 let stepHadFocus = false;
 
-document.body.addEventListener("htmx:beforeRequest", function (evt) {
-  const element = evt.detail.elt;
-  const screen = element.closest(".world-screen");
-  if (!screen || evt.detail.requestConfig.verb === "get") return;
+document.addEventListener("save:queued", function (evt) {
+  const { element } = evt.detail;
   writeWorldNote("");
-  // Before the request, because it disables the pressed button.
-  stepHadFocus = element.matches("button") && screen.contains(document.activeElement);
+  // Before the screen loads, because they disable the pressed button.
+  stepHadFocus = element.matches("button") && element.contains(document.activeElement);
 });
 
-document.body.addEventListener("htmx:afterRequest", function (evt) {
-  const { elt: element, xhr, requestConfig: request } = evt.detail;
-  if (!xhr || request.verb === "get") return;
-  if (requestAnswer(evt).outcome !== "done") {
+document.addEventListener("save:answered", function (evt) {
+  const { element, xhr, done } = evt.detail;
+  if (!done) {
     stepHadFocus = false;
     return;
   }
-  const screen = document.querySelector('[data-part="worlds"] > .world-screen');
-  if (!screen) return;
   // Undo and Redo replace what is typed and not yet saved with what they bring back.
   if (element.matches("[data-world-step]")) {
-    screen.querySelectorAll("[data-editing]").forEach((form) => form.removeAttribute("data-editing"));
+    document.querySelectorAll('[data-part="worlds"] [data-editing]').forEach((form) => form.removeAttribute("data-editing"));
   }
-  if (screen.contains(element) || request.path.endsWith("/objectives")) {
+  if (element.isConnected) writeWorldNote(plainResponseText(xhr.responseText));
+});
+
+// The dialog of a new Objective says here what else its edit changed.
+document.body.addEventListener("htmx:afterRequest", function (evt) {
+  const { xhr, requestConfig: request, elt: element } = evt.detail;
+  if (element.closest("#edit-dialog") && request.path.endsWith("/objectives") && requestAnswer(evt).outcome === "done") {
     writeWorldNote(plainResponseText(xhr.responseText));
   }
 });

@@ -57,7 +57,7 @@ The write ahead runs after the new Narration already shows. The player is not wa
 
 A form that waits for Save opens in one modal dialog outside every part. A screen load then never collides with typed fields, and the page needs no tracking of changed fields. The cost is that the dialog shows the state from when it opened, and the last Save wins.
 
-The story editor has no Save button: a text saves when the person leaves its field.
+The story editor has no Save button: a text saves when the person leaves its field. The editor of a World sends its edits through one queue of the page, because htmx drops a queued request whose form has left the document.
 
 The inline Message edit stays beside the story text that it changes, inside a part. The price is a small set of rules of its own, so that no screen load and no other control changes the story under the unsaved text.
 

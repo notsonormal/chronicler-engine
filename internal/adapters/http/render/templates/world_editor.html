@@ -213,8 +213,8 @@
 <p class="frame-note" id="world-note-{{.Key}}" role="status" data-keep="data-note"></p>
 <span class="saved-flag frame-saved" id="world-saved" data-keep="data-saved"></span>
 <div class="frame-steps">
-<button type="button" class="btn-cyan" id="world-undo" hx-post="{{.UndoURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-world-step{{if not .CanUndo}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Undo</button>
-<button type="button" class="btn-cyan" id="world-redo" hx-post="{{.RedoURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-world-step{{if not .CanRedo}} disabled{{end}}><svg class="icon frame-redo-icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Redo</button>
+<button type="button" class="btn-cyan" id="world-undo" hx-post="{{.UndoURL}}" hx-swap="none" data-world-step{{if not .CanUndo}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Undo</button>
+<button type="button" class="btn-cyan" id="world-redo" hx-post="{{.RedoURL}}" hx-swap="none" data-world-step{{if not .CanRedo}} disabled{{end}}><svg class="icon frame-redo-icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Redo</button>
 <button type="button" class="btn-cyan" id="world-versions" hx-get="{{.VersionsURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">Versions</button>
 <a class="btn-cyan" id="world-done" href="{{.PageHref}}">Done</a>
 </div>
@@ -249,7 +249,7 @@
 </div>
 {{end}}
 {{define "world-options"}}{{range .}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}{{end}}
-{{define "world-saves"}}id="{{.ID}}" hx-post="{{.SaveURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved"{{end}}
+{{define "world-saves"}}id="{{.ID}}" hx-post="{{.SaveURL}}" hx-swap="none" data-saved-flag="world-saved"{{end}}
 {{define "world-slot"}}<div class="inline-error-slot" data-error-slot="{{.Slot}}" hidden></div>{{end}}
 {{define "world-hint"}}{{if .}}<p class="form-field-hint">{{.}}</p>{{end}}{{end}}
 {{define "world-choice"}}<form class="form-group" {{template "world-saves" .}} hx-trigger="change" data-autosave>
@@ -277,7 +277,7 @@
 {{with .Chips}}{{$url := .SaveURL}}<div class="frame-list-field" role="group" aria-labelledby="{{.Input}}-label">
 <p class="frame-label" id="{{.Input}}-label">{{.Label}}</p>
 {{template "world-hint" .Hint}}
-{{$id := .ID}}{{if .Items}}<ul class="frame-chips">{{range $i, $c := .Items}}<li class="frame-chip">{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}<span>{{.Name}}</span>{{end}}<button type="button" class="frame-chip-remove" id="{{$id}}-remove-{{$i}}" aria-label="Remove {{.Name}}" title="Remove" hx-post="{{$url}}" hx-vals="{{.Remove}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></li>{{end}}</ul>{{end}}
+{{$id := .ID}}{{if .Items}}<ul class="frame-chips">{{range $i, $c := .Items}}<li class="frame-chip">{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}<span>{{.Name}}</span>{{end}}<button type="button" class="frame-chip-remove" id="{{$id}}-remove-{{$i}}" aria-label="Remove {{.Name}}" title="Remove" hx-post="{{$url}}" hx-vals="{{.Remove}}" hx-swap="none" data-saved-flag="world-saved"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></li>{{end}}</ul>{{end}}
 {{if .Text}}<form class="frame-add" {{template "world-saves" .}} hx-trigger="change, submit" data-adds>
 <input type="text" id="{{.Input}}" name="{{.AddName}}" placeholder="{{.Prompt}}" aria-label="{{.Prompt}}" autocomplete="off" />
 <button type="submit" class="btn-cyan">Add</button>
@@ -288,7 +288,7 @@
 </form>{{else if not .Items}}<p class="frame-empty">None.</p>{{end}}
 </div>{{end}}
 {{if .Images}}<div class="frame-images">{{range .Images}}<form class="frame-image" {{template "world-saves" .}} hx-encoding="multipart/form-data" hx-trigger="change">
-{{template "card-portrait-tab" .Slot}}
+{{template "card-portrait-tab" .Picture}}
 {{template "world-slot" .}}
 </form>{{end}}</div>{{end}}
 {{template "world-hint" .Hint}}
@@ -302,7 +302,7 @@
 {{.Text}}</textarea>
 {{template "world-slot" .}}
 </form>
-<button type="button" class="btn-danger" id="{{.ID}}-remove" aria-label="Remove the relationship with {{.With}}" hx-post="{{.SaveURL}}" hx-vals="{{.Remove}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved">Remove</button>
+<button type="button" class="btn-danger" id="{{.ID}}-remove" aria-label="Remove the relationship with {{.With}}" hx-post="{{.SaveURL}}" hx-vals="{{.Remove}}" hx-swap="none" data-saved-flag="world-saved">Remove</button>
 </div>{{end}}
 {{with .NewRel}}<form class="frame-rel-new" {{template "world-saves" .}} hx-trigger="submit" data-adds>
 <label for="{{.Input}}">New relationship with</label>
