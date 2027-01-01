@@ -252,10 +252,9 @@ func NextCopyName(siblings []preset.Preset, src preset.Preset) string {
 }
 
 // Delete removes a custom preset atomically inside one storage transaction.
-// Built-in, Mode default, World and Game usage checks run inside Store.DeletePreset, so
-// concurrent Game creation, Game settings updates, World edits and Mode default changes cannot
-// leave a dangling ID. An imported World or Undo can still name an absent preset; that state is
-// handled where presets are used.
+// The usage checks run inside Store.DeletePreset, so concurrent Game creation, Game settings
+// updates and Mode default changes cannot leave a dangling ID. A World can still name an absent
+// preset, after an import, an Undo or a concurrent edit: the forms show it as missing.
 func (s *Service) Delete(ctx context.Context, id ident.PresetID) error {
 	return s.store.DeletePreset(ctx, id)
 }

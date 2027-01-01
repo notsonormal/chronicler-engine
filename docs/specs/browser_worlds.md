@@ -86,10 +86,10 @@ Then the System preset select has "system_if_plain" selected and offers "Mode de
 And the System preset select lists "Mode default" first
 And the Novel-only preset is hidden while the Interactive Fiction presets are visible
 And the form shows the hint "New Games in this World start with these settings. Mode default uses the Narrator Mode's own System preset."
-And the form shows one System preset select after the Tense select, not two
 When the client chooses Novel in the Narrator Mode select
-Then the System preset select shows the Interactive Fiction-only presets hidden instead: "Mode default" and the Novel-only System preset are visible and the Interactive Fiction-only presets are hidden
-When the client chooses "Mode default" then the Novel-only System preset and saves the World
+Then the System preset select changes to "Mode default"
+And it hides the Interactive Fiction-only presets and offers the Novel-only System preset
+When the client chooses the Novel-only System preset and saves the World
 Then the edit dialog closes
 When the page reloads and the client opens the World edit form again
 Then the Narrator Mode select shows "novel" and the System preset select shows the Novel-only System preset

@@ -54,8 +54,8 @@ func markAuthoredSwipes(ctx context.Context, tx *sql.Tx, shipped ports.Shipped, 
 }
 
 // fillWorldSystemPreset gives a stored edit of a shipped World the shipped World's System
-// preset, unless the stored World has another Narrator Mode. Nobody could choose ” before
-// version 23, so no choice is lost.
+// preset, unless the stored World has another Narrator Mode. Nobody could choose a
+// preset before version 23, so no choice is lost.
 func fillWorldSystemPreset(ctx context.Context, tx *sql.Tx, shipped ports.Shipped, _ *slog.Logger) error {
 	for _, w := range shipped.Worlds {
 		if w.SystemPreset == "" {

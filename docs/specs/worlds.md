@@ -486,7 +486,7 @@ And the World option's data-mode-defaults carries "World System" for Interactive
 When a Game of that World is created without choosing presets
 Then the Game's System preset is "World System"
 When the client GET /fragment/games/{game_id}/settings for that Game
-Then the form's ModeDefaults carry "World System" for Interactive Fiction and the Novel Mode default for Novel
+Then the form's data-mode-defaults carries "World System" for Interactive Fiction and the Novel Mode default for Novel
 ```
 
 #### Scenario 39: A World with an absent System preset shows it as missing and starting refuses it

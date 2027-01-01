@@ -6,7 +6,7 @@ OpenAI-compatible chat APIs expect the `system` role to carry instructions and t
 
 ## Presets per Narrator Mode
 
-A Narrator Mode sets the default preset of each kind, so a player switching between Novel and Interactive Fiction gets prompts suited to that stance without picking each one. A World can name its own System Prompt Preset because some Worlds need a different narrator voice or length than their Mode default offers, while their Quantifier, Objective check, Impersonate and Options prompts do not change. The rule lives in one place, `story.SettingsOf`: in the World's own Narrator Mode the World's System preset replaces the Mode default's System preset, and the other four kinds still come from the Mode default. A World preset must be a System preset that allows the World's Narrator Mode. An absent preset stays visible as missing instead of silently falling back to the Mode default, so a broken World file or deleted preset is not hidden.
+Each Narrator Mode has its own defaults, so a player who switches Mode gets prompts suited to that stance without picking each one. A World can name a System preset because some Worlds need another narrator voice or length. An absent preset shows as missing, because a silent fallback would hide a broken World file.
 
 ## Shared assembly for story calls
 

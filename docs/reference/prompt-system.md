@@ -33,9 +33,7 @@ Every card list is in Character id order. An event Narration call has `<Event>`,
 
 ## Presets and Narrator Modes
 
-Each Narrator Mode has a Mode default for each of the five preset kinds: System, Quantifier, Objective check, Impersonate and Options. A Game takes those defaults when it starts in a Mode or switches to it. A preset that a Mode uses must allow that Mode.
-
-A World can name a System Prompt Preset in its `system_preset` field. When a Game takes its settings from that World in the World's own Narrator Mode, its System preset is the World's preset instead of the Mode default, while the other four presets still come from the Mode default. A World's preset must exist, be a System preset and allow the World's Narrator Mode. When the named preset is absent, the engine does not silently fall back: the New Game form shows "(missing) <id>" and starting the Game says the preset was not found.
+Each Narrator Mode has a Mode default for each of the five preset kinds: System, Quantifier, Objective check, Impersonate and Options. A World can name a System preset in `system_preset`. In the World's own Narrator Mode, that preset replaces the Mode default's System preset, for a new Game and after a switch back. A preset must allow the Mode that uses it.
 
 ## Prompt Blocks by Call
 
