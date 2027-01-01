@@ -233,8 +233,8 @@ func TestCreateEditAndDeleteTriggerUpdatesWorldAndPreview(t *testing.T) {
 	}
 
 	delRec := a.Post("/worlds/keep/triggers/hall_welcome/delete", nil)
-	if delRec.Code != http.StatusOK || delRec.Body.Len() != 0 {
-		t.Fatalf("POST delete trigger = %d %q, want empty 200", delRec.Code, delRec.Body)
+	if delRec.Code != http.StatusOK || !strings.Contains(delRec.Body.String(), "Updated Welcome” is deleted.") {
+		t.Fatalf("POST delete trigger = %d %q, want 200 with the note", delRec.Code, delRec.Body)
 	}
 	afterDel := a.Get(editURI("keep")).Body.String()
 	if strings.Contains(afterDel, "Updated Welcome") || strings.Contains(afterDel, "hall_welcome") {

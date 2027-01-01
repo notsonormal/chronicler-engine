@@ -7,9 +7,9 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/sqlite"
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
-	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 

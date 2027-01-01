@@ -80,6 +80,8 @@ function returnFocusAfterClose() {
   const opener = document.getElementById(dialogOpenerId);
   dialogOpenerId = "";
   if (opener) opener.focus();
+  // The opener is gone when the dialog deleted what it stood on.
+  else document.querySelector(".tab-content.active h2[tabindex]")?.focus({ preventScroll: true });
 }
 
 let dialogSession = 0;

@@ -196,8 +196,8 @@ func TestWorldExportReturnsDataLayoutZipWithEditsAndImages(t *testing.T) {
 	if !strings.Contains(string(entries["worlds/shipped_world/world.json"]), "Edited Shipped World") {
 		t.Errorf("exported world.json did not include player edits: %s", entries["worlds/shipped_world/world.json"])
 	}
-	if !strings.Contains(string(entries["characters/shipped_world/" + ally + ".json"]), "data/images/shipped_world/") {
-		t.Errorf("uploaded portrait was not rewritten to data/images path: %s", entries["characters/shipped_world/" + ally + ".json"])
+	if !strings.Contains(string(entries["characters/shipped_world/"+ally+".json"]), "data/images/shipped_world/") {
+		t.Errorf("uploaded portrait was not rewritten to data/images path: %s", entries["characters/shipped_world/"+ally+".json"])
 	}
 
 	unpackedDir := t.TempDir()

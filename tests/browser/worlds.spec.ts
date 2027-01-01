@@ -156,6 +156,14 @@ test("a World made with the Quick setup opens its editor, plays a Game and can b
   await askNow(page);
   await expect(form.locator('input[name="name"]')).toHaveValue("The Quiet Harbour");
 
+  // It stays through another tab, and through another screen of this tab, until Cancel.
+  await page.locator('[data-tab="settings"]').click();
+  await page.locator('[data-tab="worlds"]').click();
+  await expect(form.locator('input[name="name"]')).toHaveValue("The Quiet Harbour");
+  await page.locator(".world-crumbs a", { hasText: "Worlds" }).click();
+  await page.locator("#world-new-open").click();
+  await expect(form.locator('textarea[name="opening"]')).toHaveValue("The bell on the quay rings once.");
+
   let posts = 0;
   page.on("request", (request) => {
     if (request.method() === "POST" && new URL(request.url()).pathname === "/quick-setup") posts += 1;
@@ -489,4 +497,47 @@ test("a refused Default Room Image keeps its reason and can be chosen again", ne
   await waitForScreen(page);
   await expect(reason).toContainText("PNG, JPEG or WebP");
   await expect(file).toHaveValue("");
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 16
+test("Cancel drops what was typed in the Quick setup", needsRealClicks, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldsTab(page);
+
+  await page.locator("#world-new-open").click();
+  await page.locator('#world-quick-setup input[name="name"]').fill("Dropped");
+  await page.locator("#world-quick-setup a", { hasText: "Cancel" }).click();
+  await page.locator("#world-new-open").click();
+
+  await expect(page.locator('#world-quick-setup input[name="name"]')).toHaveValue("");
+});
+
+// [docs/specs/browser_worlds.md] SCENARIO: 17
+test("a delete says what was deleted, and the keyboard stays on a control", needsRealClicks, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  const head = page.locator(".frame-note");
+  const onBody = () => page.evaluate(() => document.activeElement === document.body);
+
+  await selectPart(page, "character", "gabriella");
+  await page.locator("#character-delete-open-redmist_estate-gabriella").click();
+  await page.locator('#edit-dialog button[type="submit"]').click();
+  await expect(head).toHaveAttribute("data-note", /^“.*” is deleted\./);
+  await waitForScreen(page);
+  await expect.poll(onBody).toBe(false);
+
+  await page.locator("#world-undo").focus();
+  await page.keyboard.press("Enter");
+  await expect(partLink(page, "character", "gabriella")).toHaveCount(1);
+  await expect(page.locator("#world-undo")).toBeDisabled();
+  await expect.poll(onBody).toBe(false);
+
+  await page.locator("#world-redo").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#world-redo")).toBeDisabled();
+  await expect.poll(onBody).toBe(false);
 });

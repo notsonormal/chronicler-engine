@@ -125,7 +125,8 @@ document.addEventListener("screen:loaded", function (evt) {
   }
   shownWorldsAddress = address;
   // A pressed button may be off or gone after what it did, so the keyboard goes to Undo or Redo.
-  if (stepHadFocus && !screen.contains(document.activeElement)) {
+  // At this moment a button that the load turned off is still the focused element.
+  if (stepHadFocus && (!screen.contains(document.activeElement) || document.activeElement.disabled)) {
     screen.querySelector("[data-world-step]:enabled")?.focus();
   }
   stepHadFocus = false;
@@ -153,18 +154,45 @@ document.addEventListener("save:answered", function (evt) {
   if (element.isConnected) writeWorldNote(plainResponseText(xhr.responseText));
 });
 
-// The dialog of a new Objective says here what else its edit changed.
+// A dialog of a World, such as the delete question, says here what else its edit changed.
 document.body.addEventListener("htmx:afterRequest", function (evt) {
   const { xhr, requestConfig: request, elt: element } = evt.detail;
-  if (element.closest("#edit-dialog") && request.path.endsWith("/objectives") && requestAnswer(evt).outcome === "done") {
+  if (element.closest("#edit-dialog") && request.path.startsWith("/worlds/") && requestAnswer(evt).outcome === "done") {
     writeWorldNote(plainResponseText(xhr.responseText));
   }
+});
+
+// What was typed in the Quick setup stays, through other tabs and screens, until the World is made
+// or the person presses Cancel.
+let quickDraft = null;
+
+function fieldsOfQuickSetup(form) {
+  return Array.from(form.querySelectorAll("input[name], textarea[name]"));
+}
+
+document.addEventListener("input", function (evt) {
+  const form = evt.target.closest("[data-quick-setup]");
+  if (form) quickDraft = fieldsOfQuickSetup(form).map((field) => [field.name, field.value]);
+});
+
+document.addEventListener("click", function (evt) {
+  if (evt.target.closest("[data-quick-cancel]")) quickDraft = null;
+});
+
+document.addEventListener("screen:loaded", function () {
+  const form = document.querySelector("[data-quick-setup]");
+  if (!form || !quickDraft || form.hasAttribute("data-editing")) return;
+  quickDraft.forEach(([name, value]) => {
+    form.querySelector('[name="' + name + '"]').value = value;
+  });
+  form.setAttribute("data-editing", "");
 });
 
 // A refused Quick setup keeps what was typed. A made World opens, and Back skips the empty form.
 document.body.addEventListener("htmx:afterRequest", function (evt) {
   const { elt: element, xhr } = evt.detail;
   if (!element.matches("[data-quick-setup]") || requestAnswer(evt).outcome !== "done") return;
+  quickDraft = null;
   element.querySelector("button[type=submit]").disabled = true;
   element.removeAttribute("data-editing");
   window.location.replace("#" + xhr.getResponseHeader("X-Chronicler-World-Address"));

@@ -8,6 +8,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -75,12 +76,23 @@ func (s *server) updateTrigger(w http.ResponseWriter, r *http.Request) {
 func (s *server) deleteTrigger(w http.ResponseWriter, r *http.Request) {
 	worldKey := ident.WorldKey(r.PathValue("world_key"))
 	triggerKey := ident.TriggerKey(r.PathValue("trigger_key"))
-	if _, err := s.Triggers.Delete(r.Context(), worldKey, triggerKey); err != nil {
-		name := s.Triggers.StoredName(r.Context(), worldKey, triggerKey)
+	before, _ := s.worldForNote(r, worldKey)
+	name := triggerName(before, triggerKey)
+	changes, err := s.Triggers.Delete(r.Context(), worldKey, triggerKey)
+	if err != nil {
 		s.writeHTTPError(w, r.Method, deleteTriggerWords, name, err, true)
 		return
 	}
-	w.WriteHeader(http.StatusOK)
+	s.writeStoryNote(w, r, worldKey, func(now world.World) string { return worldeditor.DeletedPartNote(now, name, changes) })
+}
+
+func triggerName(w world.World, key ident.TriggerKey) string {
+	for _, t := range w.Triggers {
+		if t.Key == key {
+			return t.DisplayName()
+		}
+	}
+	return ""
 }
 
 func (s *server) moveTrigger(w http.ResponseWriter, r *http.Request) {

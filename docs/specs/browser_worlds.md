@@ -175,3 +175,20 @@ Then the slot says why
 When the screen loads
 Then the reason stays, and the same file can be chosen again
 ```
+
+#### Scenario 16: Cancel drops what was typed in the Quick setup
+
+```gherkin
+Given a name is typed in the Quick setup
+When the client cancels and opens the Quick setup again
+Then the form is empty
+```
+
+#### Scenario 17: A delete says what was deleted, and the keyboard stays on a control
+
+```gherkin
+Given a Character is open in the editor of a World
+When the client deletes it from its page
+Then the head says that it is deleted and what else changed
+And the focus stays on a control after the delete, and after Undo and Redo reach their last step
+```
