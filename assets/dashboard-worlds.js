@@ -191,6 +191,16 @@ document.body.addEventListener("htmx:afterRequest", function (evt) {
   }
 });
 
+// A button outside the editor whose edit opens the screen that the server names, such as Restore on
+// the page of a version. Back comes back to the page of the button.
+document.body.addEventListener("htmx:afterRequest", function (evt) {
+  const { xhr, elt: element } = evt.detail;
+  const answer = requestAnswer(evt);
+  if (!element.matches("[data-world-open]") || answer.outcome !== "done") return;
+  window.location.hash = xhr.getResponseHeader("X-Chronicler-World-Address");
+  afterScreenShows(answer.stamp).then(() => writeWorldNote(plainResponseText(xhr.responseText)));
+});
+
 // What was typed in the Quick setup stays, through other tabs and screens, until the World is made
 // or the person presses Cancel.
 let quickDraft = null;

@@ -575,3 +575,35 @@ test("Back skips the entries of a World that is gone, and Forward is not trapped
   await page.goForward();
   await expect(page).toHaveURL(/#worlds$/);
 });
+
+// [docs/specs/browser_worlds.md] SCENARIO: 19
+test("an older version is read, restored, and the restore undone", needsRealClicks, async ({ page, launch }) => {
+  const engine = await launch();
+  await slowTheTimer(page);
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "redmist_estate");
+  const description = setting(page, "description");
+  for (const text of ["First change", "Second change"]) {
+    await description.fill(text);
+    await description.blur();
+    await expect(page.locator("#world-saved")).toHaveAttribute("data-saved", "");
+    await waitForScreen(page);
+  }
+
+  await page.locator("#world-versions").click();
+  await page.locator("#edit-dialog .world-versions a").last().click();
+  await expect(page.locator("#edit-dialog")).toBeHidden();
+  await expect(page.locator(".world-version")).toContainText("This is not the current World.");
+  await expect(page.locator(".world-column")).not.toContainText("First change");
+  await page.locator("#world-spoilers").click();
+  await expect(page.locator("#world-spoilers")).toHaveText("Hide spoilers");
+
+  await acceptDialogs(page, { once: true });
+  await page.locator("#world-version-restore").click();
+  await expect(description).not.toHaveValue("Second change");
+  await expect(description).not.toHaveValue("First change");
+  await expect(page.locator(".frame-note")).toHaveAttribute("data-note", "Version 1 is restored.");
+
+  await page.locator("#world-undo").click();
+  await expect(description).toHaveValue("Second change");
+});

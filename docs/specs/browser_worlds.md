@@ -204,3 +204,17 @@ Then the screen before the list shows
 When the client goes Forward
 Then the list of Worlds shows
 ```
+
+#### Scenario 19: An older version of a World is read, restored, and the restore undone
+
+```gherkin
+Given the client changed the description of a World twice
+When the client picks the first version in the list of versions
+Then the World page shows that version and says that it is not the current World
+When the client shows the spoilers
+Then the page shows the secrets of that version
+When the client restores the version and accepts the question
+Then the editor shows the description of that version and says that it is restored
+When the client presses Undo
+Then the editor shows the description that was current before the restore
+```
