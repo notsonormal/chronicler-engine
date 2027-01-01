@@ -32,13 +32,17 @@ type Room struct {
 	// TravelExit marks a highlighted area off the map, drawn as one box beside the Room from which
 	// the Persona leaves for it. Its ID is the first visible Room there.
 	TravelExit bool
+	// Hidden marks a Room that a player does not see at first. Only Whole sets it.
+	Hidden bool
 }
 
 // A Way with Route leads from the current Room toward a highlight, and
-// goes from From to To.
+// goes from From to To. So does a Way with OneWay, which only From has an exit for; only Whole
+// sets it.
 type Way struct {
 	From, To ident.RoomID
 	Route    bool
+	OneWay   bool
 }
 
 type OtherPlace struct {
@@ -295,7 +299,10 @@ func (a atlas) ways(visible []int) []Way {
 	})
 	here := slices.IndexFunc(a.rooms, func(r mapRoom) bool { return r.id == a.here.id })
 	cameFrom := map[int]int{here: here}
-	reached := []int{here}
+	var reached []int
+	if here >= 0 {
+		reached = append(reached, here)
+	} // Without a current Room there is no route, as on the map of the author.
 	for i := 0; i < len(reached); i++ {
 		for _, p := range joined {
 			for _, step := range [][2]int{p, {p[1], p[0]}} {

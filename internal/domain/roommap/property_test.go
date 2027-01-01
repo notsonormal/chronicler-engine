@@ -374,3 +374,30 @@ func TestPropertyBuildEnds(t *testing.T) {
 		roommap.Build(g.world, g.states)
 	})
 }
+
+func TestPropertyTheWholeMapShowsEveryRoomOnce(t *testing.T) {
+	t.Parallel()
+	rapid.Check(t, func(rt *rapid.T) {
+		w := randomMap(rt).world
+		times := map[ident.RoomID]int{}
+		for _, area := range roommap.Whole(w) {
+			cells := map[[2]int]ident.RoomID{}
+			for _, r := range area.Rooms {
+				times[r.ID]++
+				cell := [2]int{r.Column, r.Row}
+				if other, taken := cells[cell]; taken || r.Column < 0 || r.Row < 0 {
+					rt.Fatalf("Room %s is in cell %v, with %q", r.ID, cell, other)
+				}
+				cells[cell] = r.ID
+			}
+		}
+		for _, room := range w.Map.Rooms() {
+			if times[room.ID] != 1 {
+				rt.Fatalf("Room %s is on the map %d times", room.ID, times[room.ID])
+			}
+		}
+		if len(times) != len(w.Map.Rooms()) {
+			rt.Fatalf("%d Rooms on the map, %d in the World", len(times), len(w.Map.Rooms()))
+		}
+	})
+}
