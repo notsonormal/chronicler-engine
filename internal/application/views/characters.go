@@ -27,6 +27,8 @@ type CardPortraitSlot struct {
 	Label           string
 	StoredPath      string
 	PreviewURL      string
+	// Hint says where this one picture shows.
+	Hint string
 }
 
 type CardSheetFields struct {
@@ -102,10 +104,9 @@ type CopyDialog struct {
 func RoomImageSlot(stored string, pickable []PickableImage) CardPortraitTab {
 	slot := CardPortraitSlot{
 		FieldName: "default_room_image", UploadFieldName: "room_image_upload", Label: "Default Room Image",
-		StoredPath: stored, PreviewURL: PreviewURLFor(stored),
+		StoredPath: stored, PreviewURL: PreviewURLFor(stored), Hint: "The background of a Room that has no image of its own.",
 	}
 	return CardPortraitTab{
-		Hint:           "The background of a Room that has no image of its own.",
 		Slots:          []CardPortraitSlot{slot},
 		PickableImages: pickable,
 	}

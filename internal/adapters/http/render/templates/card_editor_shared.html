@@ -25,8 +25,8 @@
 </label>
 {{end}}
 {{define "card-portrait-tab"}}
-<p class="form-field-hint">{{.Hint}}</p>
-{{$images := .PickableImages}}{{range .Slots}}{{$stored := .StoredPath}}<section class="slot" data-slot="{{.FieldName}}">
+{{with .Hint}}<p class="form-field-hint">{{.}}</p>
+{{end}}{{$images := .PickableImages}}{{range .Slots}}{{$stored := .StoredPath}}<section class="slot" data-slot="{{.FieldName}}">
 <input type="hidden" name="{{.FieldName}}" value="{{$stored}}" data-slot-input />
 <input type="file" name="{{.UploadFieldName}}" accept="image/png,image/jpeg,image/webp" hidden data-slot-file />
 <div class="slot-head">
@@ -37,7 +37,8 @@
 <button type="button" class="btn-danger" data-slot-clear aria-disabled="{{if $stored}}false{{else}}true{{end}}">Remove</button>
 </div>
 </div>
-<div class="slot-preview" data-slot-preview>
+{{with .Hint}}<p class="form-field-hint slot-hint">{{.}}</p>
+{{end}}<div class="slot-preview" data-slot-preview>
 <img src="{{.PreviewURL}}" alt="" data-slot-img{{if not $stored}} hidden{{end}} />
 <span class="slot-empty muted" data-slot-empty{{if $stored}} hidden{{end}}>No image chosen</span>
 <code class="slot-path" data-slot-path>{{$stored}}</code>

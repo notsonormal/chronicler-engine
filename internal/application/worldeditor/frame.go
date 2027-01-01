@@ -42,6 +42,8 @@ type Group struct {
 type Item struct {
 	Ref  world.PartRef
 	Name string
+	// Tag says which of the two a Trigger is: "Event" or "Nudge".
+	Tag string
 	// Pictured is set for a part that has a portrait, with its path in Image.
 	Pictured bool
 	Image    string
@@ -107,7 +109,7 @@ func groups(c world.Contents) []Group {
 	triggers := func(objective ident.ObjectiveKey) (items []Item) {
 		for _, t := range w.Triggers {
 			if ownerOf(w, t) == objective {
-				items = append(items, Item{Ref: ref(world.PartTrigger, t.Key), Name: t.DisplayName(), Flagged: len(TriggerFlags(w, c.CharacterList(), t)) > 0})
+				items = append(items, Item{Ref: ref(world.PartTrigger, t.Key), Name: t.DisplayName(), Tag: t.Kind().String(), Flagged: len(TriggerFlags(w, c.CharacterList(), t)) > 0})
 			}
 		}
 		return items

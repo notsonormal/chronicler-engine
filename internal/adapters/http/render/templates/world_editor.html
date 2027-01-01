@@ -156,16 +156,18 @@
 {{define "worlds-thumb"}}{{if .Src}}<span class="world-thumb world-thumb-s"><img src="{{.Src}}" alt="" loading="lazy" /></span>{{else}}<span class="world-thumb world-thumb-s world-thumb-none" aria-hidden="true">{{.Initials}}</span>{{end}}{{end}}
 {{define "world-action"}}{{if .Href}}<a class="{{.Class}}" id="{{.ID}}" href="{{.Href}}">{{.Label}}</a>{{else if .Dialog}}<button type="button" class="{{.Class}}" id="{{.ID}}" hx-get="{{.Dialog}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">{{.Label}}</button>{{else}}<button type="button" class="{{.Class}}" id="{{.ID}}" hx-post="{{.Post}}"{{if .Move}} hx-vals='{"direction":"{{.Move}}"}'{{end}}{{if .Confirm}} hx-confirm="{{.Confirm}}"{{end}} hx-swap="none"{{if .Off}} disabled{{end}}>{{.Label}}</button>{{end}}{{end}}
 {{define "world-frame-head"}}<header class="frame-head">
-{{template "world-crumbs" .Crumbs}}
+<a class="frame-worlds" href="{{.ListHref}}">Worlds</a>
+<p class="frame-title" title="{{.Name}}">{{.Name}}</p>
+<nav class="frame-screens" aria-label="Screens">{{range .Screens}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
 <p class="frame-note" id="world-note-{{.Key}}" role="status" data-keep="data-note"></p>
 <span class="saved-flag frame-saved" id="world-saved" data-keep="data-saved"></span>
 <div class="frame-steps">
 <button type="button" class="btn-cyan" id="world-undo" hx-post="{{.UndoURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-world-step{{if not .CanUndo}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Undo</button>
 <button type="button" class="btn-cyan" id="world-redo" hx-post="{{.RedoURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-world-step{{if not .CanRedo}} disabled{{end}}><svg class="icon frame-redo-icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Redo</button>
+<a class="btn-cyan" id="world-done" href="{{.PageHref}}">Done</a>
 </div>
-<nav class="frame-screens" aria-label="Screens">{{range .Screens}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
 </header>{{end}}
-{{define "world-nav-item"}}<li><a class="frame-item" id="{{.ID}}" href="{{.Href}}"{{if .Current}} aria-current="true"{{end}}>{{with .Thumb}}{{template "worlds-thumb" .}}{{end}}<span class="frame-item-name">{{.Name}}</span>{{if .Flagged}}<span class="frame-flag" title="Never fires"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg><span class="visually-hidden">never fires</span></span>{{end}}</a>{{if .Children}}<ul>{{range .Children}}{{template "world-nav-item" .}}{{end}}</ul>{{end}}</li>{{end}}
+{{define "world-nav-item"}}<li><a class="frame-item" id="{{.ID}}" href="{{.Href}}"{{if .Current}} aria-current="true"{{end}}>{{with .Thumb}}{{template "worlds-thumb" .}}{{end}}<span class="frame-item-name">{{.Name}}</span>{{if .Tag}}<span class="frame-tag">{{.Tag}}</span>{{end}}{{if .Flagged}}<span class="frame-flag" title="Never fires"><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg><span class="visually-hidden">never fires</span></span>{{end}}</a>{{if .Children}}<ul>{{range .Children}}{{template "world-nav-item" .}}{{end}}</ul>{{end}}</li>{{end}}
 {{define "world-frame"}}
 <div class="world-screen world-frame" data-world-address="{{.Address}}">
 {{template "world-frame-head" .Head}}
@@ -176,7 +178,7 @@
 {{if .Find}}{{range .Hits}}<section class="frame-hits"><h3>{{.Title}}</h3><ul>{{range .Hits}}<li><a class="frame-item frame-hit" href="{{.Href}}"><span class="frame-item-name">{{.Name}}</span>{{if .Match}}<q>{{.Before}}<mark>{{.Match}}</mark>{{.After}}</q>{{end}}</a></li>{{end}}</ul></section>{{else}}<p class="frame-empty">Nothing in this World has “{{.Find}}” in its name or text.</p>{{end}}
 {{else}}<a class="frame-item" id="world-part-settings" href="{{.SettingsHref}}"{{if .SettingsCurrent}} aria-current="true"{{end}}><span class="frame-item-name">World settings</span></a>
 {{range .Groups}}<details class="frame-group" data-tree-node="{{.Node}}" data-keep="open"{{if .Open}} open{{end}}>
-<summary><svg class="icon frame-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg><span>{{.Title}}</span><span class="frame-count">{{.Count}}</span></summary>
+<summary><svg class="icon frame-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg><span>{{.Title}} <span class="frame-count">{{.Count}}</span></span></summary>
 {{if .Items}}<ul>{{range .Items}}{{template "world-nav-item" .}}{{end}}</ul>{{else}}<p class="frame-empty">None.</p>{{end}}
 {{if .Actions}}<div class="frame-group-actions">{{range .Actions}}{{template "world-action" .}}{{end}}</div>{{end}}
 </details>{{end}}{{end}}
@@ -201,19 +203,22 @@
 </form>
 <form class="form-group" id="world-description-{{.Key}}" hx-post="{{.SaveURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved" hx-trigger="change, submit" data-keeps-typing>
 <label for="world-field-description">Description</label>
-<textarea id="world-field-description" name="description" rows="4">
+<p class="form-field-hint" id="world-description-hint">The player sees it on the World page and when they start a new Game. The narrator reads it too.</p>
+<textarea id="world-field-description" name="description" rows="4" aria-describedby="world-description-hint">
 {{.Description}}</textarea>
 <div class="inline-error-slot" data-error-slot="world-description" hidden></div>
 </form>
 <form class="form-group" id="world-story-frame-{{.Key}}" hx-post="{{.SaveURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved" hx-trigger="change, submit" data-keeps-typing>
 <label for="world-field-story-frame">Story frame</label>
-<textarea id="world-field-story-frame" name="story_frame" rows="8">
+<p class="form-field-hint" id="world-story-frame-hint">The kind of story, where its conflict comes from, and what the narrator must not add.</p>
+<textarea id="world-field-story-frame" name="story_frame" rows="8" aria-describedby="world-story-frame-hint">
 {{.StoryFrame}}</textarea>
 <div class="inline-error-slot" data-error-slot="world-story-frame" hidden></div>
 </form>
 <form class="form-group" id="world-writing-style-{{.Key}}" hx-post="{{.SaveURL}}" hx-sync="closest .world-screen:queue all" hx-swap="none" data-saved-flag="world-saved" hx-trigger="change, submit" data-keeps-typing>
 <label for="world-field-writing-style">Writing style</label>
-<textarea id="world-field-writing-style" name="writing_style" rows="4">
+<p class="form-field-hint" id="world-writing-style-hint">Added to the Writing style of the Prompt Preset. Leave empty to add nothing.</p>
+<textarea id="world-field-writing-style" name="writing_style" rows="4" aria-describedby="world-writing-style-hint">
 {{.WritingStyle}}</textarea>
 <div class="inline-error-slot" data-error-slot="world-writing-style" hidden></div>
 </form>

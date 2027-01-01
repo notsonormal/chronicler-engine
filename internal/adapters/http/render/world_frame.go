@@ -13,8 +13,11 @@ import (
 
 // frameHead is what every screen of the editor has above it.
 type frameHead struct {
-	Key     string
-	Crumbs  worldCrumbs
+	Key  string
+	Name string
+	// ListHref leads to the Worlds and PageHref to the page of this World.
+	ListHref, PageHref string
+
 	Screens []screenTab
 	UndoURL string
 	RedoURL string
@@ -31,8 +34,7 @@ type screenTab struct {
 func newFrameHead(key ident.WorldKey, name string, screen WorldScreen, undo, redo bool) frameHead {
 	base := "/worlds/" + url.PathEscape(string(key))
 	return frameHead{
-		Key:    string(key),
-		Crumbs: crumbs(worldHref(ScreenWorld, key), name),
+		Key: string(key), Name: name, ListHref: worldHref(ScreenWorlds, ""), PageHref: worldHref(ScreenWorld, key),
 		Screens: []screenTab{
 			{Label: "Edit", Href: worldHref(ScreenEdit, key), Current: screen == ScreenEdit},
 			{Label: "Edit story", Href: worldHref(ScreenStory, key), Current: screen == ScreenStory},
@@ -69,6 +71,7 @@ type navItem struct {
 	ID       string
 	Href     string
 	Name     string
+	Tag      string
 	Current  bool
 	Thumb    *views.TreeThumb
 	Flagged  bool
@@ -211,7 +214,7 @@ func navItems(items []worldeditor.Item, current world.PartRef, href func(world.P
 	out := make([]navItem, len(items))
 	for i, item := range items {
 		out[i] = navItem{
-			ID: "world-part-" + partWords[item.Ref.Kind] + "-" + item.Ref.Key, Href: href(item.Ref), Name: item.Name,
+			ID: "world-part-" + partWords[item.Ref.Kind] + "-" + item.Ref.Key, Href: href(item.Ref), Name: item.Name, Tag: item.Tag,
 			Current: item.Ref == current, Flagged: item.Flagged, Children: navItems(item.Children, current, href),
 		}
 		if item.Pictured {
