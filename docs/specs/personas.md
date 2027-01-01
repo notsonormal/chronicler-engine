@@ -3,7 +3,7 @@
 Endpoints:
 - `GET /fragment/worlds/:world_key/personas/new`
 - `POST /worlds/:world_key/personas`
-- `GET /fragment/worlds/:world_key/personas/:key/edit`
+- `POST /worlds/:world_key/personas/:key/images`
 - `POST /worlds/:world_key/personas/:key`
 - `POST /worlds/:world_key/personas/:key/delete`
 - `GET /fragment/personas/new`
@@ -19,31 +19,29 @@ Endpoints:
 
 ## Scenarios
 
-#### Scenario 1: Creating a World Persona and a Free Persona saves all fields, trims name, drops blank inventory lines, and allows empty optional fields
+#### Scenario 1: Creating a World Persona and a Free Persona saves all fields, trims the name, drops blank inventory lines and allows empty optional fields
 
 ```gherkin
 Given a World "redmist_estate"
-When the client POST /worlds/redmist_estate/personas with key "clara_redmist", name "  Clara Redmist  ", description, personality, scenario, example_dialogue, secrets, headshot_image, profile_image, and inventory "\n  silver locket \n\n  brass key  \n"
-Then the response is 200 with an empty body
-And the stored World Persona "clara_redmist" belongs to "redmist_estate" with trimmed name "Clara Redmist", inventory ["silver locket", "brass key"], and both image paths
+When the client POST /worlds/redmist_estate/personas with name "  Clara Redmist  ", and saves each field of her page and both pictures
+Then each response is 200
+And the stored World Persona belongs to "redmist_estate" with the trimmed name "Clara Redmist", the saved texts, the inventory ["silver locket", "brass key"] and both image paths
 When the client POST /personas with key "nomad_kai", name "  Nomad Kai  ", and empty optional fields
 Then the response is 200 with an empty body
-And the stored Free Persona "nomad_kai" has no World, trimmed name "Nomad Kai", and empty optional fields
+And the stored Free Persona "nomad_kai" has no World, the trimmed name "Nomad Kai" and empty optional fields
 ```
 
-#### Scenario 2: Creating a Persona answers 400 for a blank name, a bad or duplicate key, a deleted seed key, or a duplicate name
+#### Scenario 2: Adding a Persona answers 400 for a blank name, a bad or duplicate key, a deleted seed key, or a duplicate name
 
 ```gherkin
 Given Worlds "test" and "second_world", World Persona "test_resident" ("Test Resident") in "test", Free Persona "test_player" ("Test Player"), and a deleted seed Persona key "removed_persona"
 When the client POST /worlds/test/personas or POST /personas with a blank or whitespace-only name
 Then every response is 400 and nothing is created
-When the client POST /worlds/test/personas or POST /personas with invalid keys ("BadKey", "9lives", "_lead", "bad-key", 65 letters, or empty)
+When the client POST /personas with invalid keys ("BadKey", "9lives", "_lead", "bad-key", 65 letters, or empty), the key "test_resident" or the deleted seed key "removed_persona"
 Then every response is 400 and nothing is created
-When the client POST /worlds/test/personas with duplicate key "test_player" or POST /personas with duplicate key "test_resident" or deleted seed key "removed_persona"
+When the client POST /worlds/test/personas with the name "  test resident  " or POST /personas with the name "  test player  "
 Then every response is 400 and nothing is created
-When the client POST /worlds/test/personas with duplicate name "  test resident  " or POST /personas with duplicate name "  test player  "
-Then every response is 400 and nothing is created
-When the client POST /worlds/second_world/personas with key "other_resident" and name "Test Resident", and POST /personas with key "free_resident" and name "Test Resident"
+When the client POST /worlds/second_world/personas with the name "Test Resident", and POST /personas with key "free_resident" and name "Test Resident"
 Then both responses are 200 and both Personas are stored
 ```
 
@@ -67,15 +65,15 @@ When the client POST /personas/copy for a Free Persona keyed "copy" with name " 
 Then the response is 200 with an empty body and the stored Free Persona "copy" has name "Copycat Prime"
 ```
 
-#### Scenario 4: Edit and create Persona forms show Card, Inventory, and Portrait tabs without Relationships or Triggers, and list seed images recursively
+#### Scenario 4: A Persona page and the Free Persona dialog show the card and the pictures, without Relationships or Triggers
 
 ```gherkin
-Given an app configured with an extra data folder and a World "redmist_estate" with World Persona "julian" and Free Persona "test_player"
-When the client GET /fragment/worlds/redmist_estate/personas/julian/edit and GET /fragment/personas/test_player/edit
-Then both responses are 200
-And each form includes the Card, Inventory, and Portrait tabs, no Relationships or Triggers tabs, a readonly key input, and seed images from "images/" (including subfolders) across all configured data folders
-When the client GET /fragment/worlds/redmist_estate/personas/new and GET /fragment/personas/new
-Then both responses are 200 and include an editable autokey input
+Given an app with an extra data folder and a World "redmist_estate" with World Persona "julian", and Free Persona "test_player"
+When the client GET /fragment/personas/test_player/edit
+Then the dialog holds the Card, Inventory and Portrait tabs, no Relationships or Triggers, a readonly key, and the pictures of "images/", subfolders included, of every data folder
+And GET /fragment/personas/new holds an editable autokey input
+When the client asks for the page of "julian"
+Then it holds her texts and the same pictures, and no Relationships or Loading mode
 ```
 
 #### Scenario 5: Deleting an unused World Persona or Free Persona removes it and blocks key reuse
@@ -104,10 +102,10 @@ And "test_player" remains stored
 
 ```gherkin
 Given a World "redmist_estate" whose World Persona "julian" was deleted, and a deleted Free Persona "wanderer"
-When the client GETs the edit dialog or POSTs an update or delete for "julian" or "wanderer"
+When the client saves or deletes "julian", or opens, saves or deletes "wanderer"
 Then every response is 404 naming "julian" or "wanderer" and writes nothing
 When a World "ephemeral" with World Persona "guest" is deleted by another tab
-And the client GETs the new or edit dialog, or POSTs create, update, or delete under World "ephemeral"
+And the client opens the dialog for a new World Persona, or adds, saves or deletes one under "ephemeral"
 Then every response is 404 naming "ephemeral" and writes nothing
 ```
 
@@ -126,19 +124,19 @@ Then "Lady Evelyn" of "second_world" is visible under "World Personas" alongside
 
 ```gherkin
 Given a World "test" and image files that have nothing to remove
-When the client POST /worlds/test/personas with a PNG file in headshot_upload and a WebP file in profile_upload
+When the client adds a World Persona and posts a PNG file in headshot_upload and a WebP file in profile_upload to her images
 And the client POST /personas with a JPEG file in headshot_upload
 Then both responses are 200 with an empty body
-And the edit form of each Persona names "/images/<hash>" in the slot of its file
+And the page of the World Persona and the dialog of the Free Persona name "/images/<hash>" in the slot of their file
 And GET /images/<hash> answers 200 with the bytes and a content type taken from the bytes
-And the picker of the edit form of the Free Persona lists the uploads
+And the picker of the Free Persona dialog lists the uploads
 ```
 
 #### Scenario 10: A Persona file of a refused type or size, or a damaged or animated file, answers 400 or 413, and a save that fails after the read stores nothing
 
 ```gherkin
 Given a World "test"
-When the client POST /worlds/test/personas or /personas with an SVG file in profile_upload
+When the client POST /worlds/test/personas/:key/images or /personas with an SVG file in profile_upload
 Then the response is 400 naming "profile picture"
 When the client POST the same routes with a damaged PNG, an animated PNG, or a PNG that claims 100000 by 100000 pixels in profile_upload
 Then the response is 400 naming "profile picture" and the reason: damaged, animated images not supported yet, or more than 40 million pixels
@@ -150,7 +148,7 @@ When the client POST the same routes with profile_image "/images/<hash>" that no
 Then the response is 400 naming "no longer stored"
 When the client POST /personas/gone with a valid PNG file for a missing Persona
 Then the response is 404
-And after all these requests GET /images/<hash> of the valid PNG answers 404, and the edit form of each refused Persona answers 404
+And after all these requests GET /images/<hash> of the valid PNG answers 404, and no refused Persona is created
 ```
 
 #### Scenario 11: A Persona upload stays while a card or the history of a World names it

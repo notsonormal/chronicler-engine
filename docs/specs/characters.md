@@ -3,7 +3,7 @@
 Endpoints:
 - `GET /fragment/worlds/:world_key/characters/new`
 - `POST /worlds/:world_key/characters`
-- `GET /fragment/worlds/:world_key/characters/:key/edit`
+- `POST /worlds/:world_key/characters/:key/images`
 - `POST /worlds/:world_key/characters/:key`
 - `GET /fragment/worlds/:world_key/characters/:key/delete`
 - `POST /worlds/:world_key/characters/:key/delete`
@@ -13,55 +13,51 @@ Endpoints:
 
 ## Scenarios
 
-#### Scenario 1: Creating a Character saves all fields, trims name, drops blank inventory lines and empty relationship rows
+#### Scenario 1: Adding a Character trims her name, and each field of her page saves on its own
 
 ```gherkin
 Given a World "redmist_estate" with an existing Character "gabriella"
-When the client POST /worlds/redmist_estate/characters with key "elara_vance", name "  Elara Vance  ", description, personality, scenario, example_dialogue, secrets, headshot_image, profile_image, inventory "\n  silver ring \n\n  lantern  \n", and relationships including a completely blank row and a row pointing at "gabriella"
-Then the response is 200 with an empty body
-And the stored Character "elara_vance" has trimmed name "Elara Vance", inventory ["silver ring", "lantern"], only the non-empty relationship with "gabriella", and both image paths
+When the client POST /worlds/redmist_estate/characters with name "  Elara Vance  "
+Then the response is 200, the revision moves, and the address names the page of the new Character
+When the client saves, each on its own, description, personality, scenario, example_dialogue, secrets, the inventory items "  silver ring  ", "   " and "lantern", a relationship with "gabriella", and both pictures
+Then the stored Character has the trimmed name "Elara Vance", each saved text, the inventory ["silver ring", "lantern"], the relationship and both image paths
 ```
 
-#### Scenario 2: Creating a Character refuses blank names, bad keys, duplicate keys, deleted seed keys, and duplicate names with 400
+#### Scenario 2: Adding a Character refuses a blank or a taken name with 400
 
 ```gherkin
-Given a World "test" with Character "character_1" ("Test Character") and a deleted seed key "removed_seed"
-When the client POST /worlds/test/characters with a blank or whitespace-only name
-Then the response is 400 and nothing is created
-When the client POST /worlds/test/characters with invalid keys ("BadKey", "9lives", "_lead", "bad-key", 65 letters, or empty)
-Then every response is 400 and nothing is created
-When the client POST /worlds/test/characters with duplicate name "  test character  " or duplicate key "character_1" or deleted seed key "removed_seed"
-Then every response is 400 and nothing is created
+Given a World "test" with Character "Test Character"
+When the client POST /worlds/test/characters with a blank name or with "  test character  "
+Then every response is 400, the list of parts holds one Character and the World is unchanged
 ```
 
-#### Scenario 3: Editing a Character saves updates, keeps the immutable key, and preserves flagged missing-Character relationships
+#### Scenario 3: Saving one field keeps the others, the key and a relationship with a missing Character
 
 ```gherkin
 Given a Character "gabriella" whose relationships include a missing Character key "ghost_char"
-When the client POST /worlds/redmist_estate/characters/gabriella with updated sheet fields, an altered form field id "hijack", inventory, and the relationship with "ghost_char"
-Then the response is 200 with an empty body
-And the stored Character remains under key "gabriella" with updated fields and still keeps the relationship naming "ghost_char"
-When the client POST /worlds/redmist_estate/characters/gabriella with the name of another Character in "redmist_estate"
+When the client saves her name with another id in the same form, then her description
+Then each response is 200 with an empty body
+And the stored Character remains under key "gabriella" with both changes, her other fields and the relationship naming "ghost_char"
+When the client saves the text of the relationship with "ghost_char"
+Then the stored relationship holds the new text
+When the client saves the name of another Character of "redmist_estate" as her name
 Then the response is 400 and the stored Character is unchanged
 ```
 
-#### Scenario 4: Relationships refuse self, duplicate target, blank description, blank target, and malformed JSON with 400
+#### Scenario 4: A relationship with herself, no partner, no text or an unknown Character is refused with 400
 
 ```gherkin
 Given a World with Characters "alpha" and "beta"
-When the client submits a relationship with "alpha" targeting "alpha", two rows both targeting "beta", a row targeting "beta" with whitespace-only description, a row with empty target and non-empty description, or invalid relationships_json
+When the client saves a relationship of "alpha" with "alpha", with "beta" and a blank text, with no partner, or with an unknown Character
 Then every response is 400 and the stored Character is unchanged
 ```
 
-#### Scenario 5: Edit and create forms show plain-text Triggers without links and list seed images recursively
+#### Scenario 5: A Character page shows her relationships and pictures from every data folder
 
 ```gherkin
-Given an app configured with an extra data folder and a World containing Character "gabriella", Trigger "Gabriella Introduction", a Trigger without narration keyed "gabriella_silent_flag", and a missing-Character relationship
-When the client GET /fragment/worlds/redmist_estate/characters/gabriella/edit
-Then the response is 200
-And the form includes a readonly key input, the missing-Character row flag, plain-text "Gabriella Introduction" and the key of a Trigger without narration, "Edit them among the World's Events and Nudges", no "data-worlds-sel" Trigger links, and seed images from "images/" (including subfolders) across all configured data folders
-When the client GET /fragment/worlds/redmist_estate/characters/new
-Then the response is 200 and includes an editable autokey input and the save-first Triggers hint
+Given an app with an extra data folder and a Character "gabriella" with a relationship that names a missing Character
+When the client asks for the page of the Character
+Then it holds her texts, the missing relationship, and the pictures of "images/", subfolders included, of every data folder
 ```
 
 #### Scenario 6: Delete confirmation states Games going on, named Triggers stopping, and named Characters keeping a missing name
@@ -109,38 +105,34 @@ Then the Retry narrator LLM request carries the newly edited description, person
 
 ```gherkin
 Given a World "test" with Character "character_1" in the starting room of an active Game, and image files that have nothing to remove
-When the client POST /worlds/test/characters with key "uploader" and a PNG file in headshot_upload and a WebP file in profile_upload
+When the client adds the Character "uploader" and posts a PNG file in headshot_upload and a WebP file in profile_upload to her images
 Then the response is 200 with an empty body
-And the edit form of "uploader" names "/images/<hash>" in both image fields, where each hash is a hash of the file's bytes
+And the page of "uploader" names "/images/<hash>" in both image fields, where each hash is a hash of the file's bytes
 And GET /images/<hash> answers 200 with the file's bytes, a content type taken from the bytes, and a long-lived cache header
-When the client POST /worlds/test/characters/character_1 with a JPEG file in headshot_upload
+When the client POST /worlds/test/characters/character_1/images with a JPEG file in headshot_upload
 Then the portrait strip of the Game shows "/images/<hash>" for "Test Character"
 And a file whose name ends in ".svg" but whose bytes are a JPEG file is stored as "image/jpeg"
-When the client POST /worlds/test/characters with a PNG file of exactly 10 MB in profile_upload
+When the client POST /worlds/test/characters/uploader/images with a PNG file of exactly 10 MB in profile_upload
 Then the response is 200 and GET /images/<hash> answers 200
-When the client POST /worlds/test/characters/uploader with both names kept in headshot_image and profile_image and an empty file part with an empty file name in each upload field, as a browser sends for a slot with no file
-Then the response is 200 and the edit form of "uploader" still names both images
+When the client POST /worlds/test/characters/uploader/images with both names kept in headshot_image and profile_image and an empty file part with an empty file name in each upload field, as a browser sends for a slot with no file
+Then the response is 200 and the page of "uploader" still names both images
 ```
 
 #### Scenario 11: A file of a refused type or size, or a damaged or animated file, answers 400 or 413, and a save that fails after the read stores nothing
 
 ```gherkin
-Given a World "test" with no uploaded image
-When the client POST /worlds/test/characters with an SVG file, a GIF file, a WAVE file, a text file, a file of the two bytes of a JPEG start, or an empty file with a file name in headshot_upload
+Given a World "test" with Character "target" and no uploaded image
+When the client POST /worlds/test/characters/target/images with an SVG file, a GIF file, a WAVE file, a text file, a file of the two bytes of a JPEG start, or an empty file with a file name in headshot_upload
 Then every response is 400 naming the slot and "PNG, JPEG or WebP"
-When the client POST /worlds/test/characters with a damaged PNG, an animated PNG, an animated WebP, or a PNG that claims 100000 by 100000 pixels in headshot_upload
+When it posts a damaged PNG, an animated PNG, an animated WebP, or a PNG that claims 100000 by 100000 pixels
 Then every response is 400 naming the slot and the reason: damaged, animated images not supported yet, or more than 40 million pixels
-When the client POST /worlds/test/characters with a PNG file of more than 10 MB in profile_upload
+When it posts a PNG file of more than 10 MB
 Then the response is 400 naming "10 MB"
-When the client POST /worlds/test/characters with a body larger than 21 MB
+When it posts a body larger than 21 MB
 Then the response is 413 naming "21 MB"
-When the client POST /worlds/test/characters with a valid PNG file and a blank name
-Then the response is 400
-When the client POST /worlds/test/characters/gone with a valid PNG file for a missing Character
-Then the response is 404
-When the client POST /worlds/test/characters with headshot_image "/images/<hash>" that no upload holds
+When it posts headshot_image "/images/<hash>" that no upload holds
 Then the response is 400 naming "no longer stored"
-And after all these requests GET /images/<hash> of the valid PNG answers 404, and the edit form of each refused Character answers 404
+And after all these requests "target" names no picture and GET /images/<hash> of the valid PNG answers 404
 When the client GET /images/<hash> for a hash that no upload holds
 Then the response is 404
 ```
