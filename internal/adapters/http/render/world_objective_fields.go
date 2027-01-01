@@ -30,15 +30,7 @@ func objectiveBlocks(f *fieldSet, key ident.WorldKey, objective string, o *world
 				"For example: “Marta has told the truth about the letter.”", o.DoneWhen, 3)
 	}
 
-	objectiveEvents(f, key, objective, o, href)
-	f.blocks = append(f.blocks, block{Heading: "In the story"})
-	try := TryAddress(key, world.PartRef{Kind: world.PartObjective, Key: objective})
-	f.blocks = append(f.blocks, block{Events: &eventList{Items: []link{{
-		Href: "#" + try.String(), Name: "Try it from here", Note: "Play the rules from this Objective, without the AI",
-	}}}})
-	objectiveNeeds(f, o, href(world.PartObjective))
-	objectiveNeededBy(f, key, objective, o, href(world.PartObjective), "&screen=edit")
-
+	// What the player sees of the Objective stands with what ends it.
 	if o.HasMap {
 		choice := f.choiceOf("place", "Place",
 			"The Room or Region where this happens. The player's map shows the way to it.",
@@ -50,6 +42,15 @@ func objectiveBlocks(f *fieldSet, key ident.WorldKey, objective string, o *world
 		f.parts("add_shows", "remove_shows", "Shows hidden Rooms", "The map shows them from the start of this Objective.",
 			"+ Hidden Room", o.Shows, o.OtherShows, href(world.PartRoom))
 	}
+	objectiveEvents(f, key, objective, o, href)
+	f.blocks = append(f.blocks, block{Heading: "In the story"})
+	try := TryAddress(key, world.PartRef{Kind: world.PartObjective, Key: objective})
+	f.blocks = append(f.blocks, block{Events: &eventList{Items: []link{{
+		Href: "#" + try.String(), Name: "Try it from here", Note: "Play the rules from this Objective, without the AI",
+	}}}})
+	objectiveNeeds(f, o, href(world.PartObjective))
+	objectiveNeededBy(f, key, objective, o, href(world.PartObjective), "&screen=edit")
+
 	f.parts("add_material", "remove_material", "Lore entries", "The narrator reads them while this Objective is current.",
 		"+ Lore entry", o.Lore, o.OtherLore, href(world.PartLoreEntry))
 }

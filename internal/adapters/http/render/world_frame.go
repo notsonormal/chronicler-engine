@@ -112,6 +112,8 @@ type linkGroup struct {
 
 type link struct {
 	Href, Name, Note string
+	// Focus is the id of the field that takes the focus on the screen of Href.
+	Focus string
 }
 
 type partData struct {

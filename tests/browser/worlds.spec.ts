@@ -839,3 +839,14 @@ test("every control of the World editor has the look of the dashboard", needsLay
   found.push(...(await browserDrawnControls(page)));
   expect(found).toEqual([]);
 });
+
+test("the finding of a hidden Room leads to the list that shows it", needsLayout, async ({ page, launch }) => {
+  const engine = await launch();
+  await openDashboard(page, engine);
+  await openWorldEditor(page, "the_pk_girl");
+  await page.evaluate(() => (window.location.hash = "world/the_pk_girl/check"));
+  await page.locator("#world-check-hidden summary").click();
+  await page.locator("#world-check-hidden a").first().click();
+  await expect(page.locator("#room-field-add-shown-by")).toBeFocused();
+  await expect(page.locator("#room-field-add-shown-by")).toBeInViewport();
+});

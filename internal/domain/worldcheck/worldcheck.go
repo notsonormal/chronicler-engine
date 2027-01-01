@@ -346,7 +346,7 @@ func (k *checker) rooms() {
 			}
 			if (room.Hidden || region.Hidden) && !shown[room.ID] {
 				k.lookGroup(GroupHidden, part, room.Name, "Nothing tells the player about the hidden Room “%s”. It shows on the map only "+
-					"after a visit. To show it earlier, name it in “Rooms to show” of an Objective.", room.Name)
+					"after a visit. To show it earlier, name it in “Shows hidden Rooms” of an Objective.", room.Name)
 			}
 			for _, exit := range Unmentioned(w.Map, room) {
 				k.lookGroup(GroupExits, part, room.Name, "The Description of “%s” does not mention the exit %s to “%s”.",

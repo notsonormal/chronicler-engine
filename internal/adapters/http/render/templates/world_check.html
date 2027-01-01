@@ -9,8 +9,9 @@
 <ul>{{range .Look}}<li><a href="{{.Href}}">{{.Name}}</a></li>{{end}}</ul>
 {{range .Folds}}<details class="check-common" id="{{.ID}}" data-keep="open"><summary>{{.Title}}</summary>
 <p class="form-field-hint">{{.Hint}}</p>
-<ul>{{range .Links}}<li><a href="{{.Href}}">{{.Name}}</a></li>{{end}}</ul></details>{{end}}</section>{{end}}
+<ul>{{range .Links}}<li><a href="{{.Href}}"{{if .Focus}} data-world-focus="{{.Focus}}"{{end}}>{{.Name}}</a></li>{{end}}</ul></details>{{end}}</section>{{end}}
 {{if not (or .Stops .Look .Folds)}}<p>Nothing to fix. The check does not say how well the story plays.</p>{{end}}
+<p><a href="{{.TryHref}}">Try it</a> plays the rules without the AI, which shows what the check cannot: when each Event and Nudge comes.</p>
 </div>
 </div>
 </div>

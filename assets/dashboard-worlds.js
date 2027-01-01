@@ -117,10 +117,15 @@ document.addEventListener("input", function (evt) {
   askNow();
 });
 
-// A warning leads to the field where the person puts it right.
+// A warning leads to the field where the person puts it right, on this screen or on the one that
+// its link opens.
+let focusAfterLoad = "";
+
 document.addEventListener("click", function (evt) {
   const control = evt.target.closest("[data-world-focus]");
-  if (control) document.getElementById(control.dataset.worldFocus)?.focus();
+  if (!control) return;
+  if (control.hasAttribute("href")) focusAfterLoad = control.dataset.worldFocus;
+  else document.getElementById(control.dataset.worldFocus)?.focus();
 });
 
 document.addEventListener("click", function (evt) {
@@ -161,6 +166,8 @@ document.addEventListener("screen:loaded", function (evt) {
     screen.scrollTop = 0;
   }
   shownWorldsAddress = address;
+  if (focusAfterLoad) document.getElementById(focusAfterLoad)?.focus();
+  focusAfterLoad = "";
   // A pressed button may be off or gone after what it did, so the keyboard goes to Undo or Redo.
   // At this moment a button that the load turned off is still the focused element.
   if (stepHadFocus && (!screen.contains(document.activeElement) || document.activeElement.disabled)) {
