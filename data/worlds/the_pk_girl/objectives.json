@@ -228,7 +228,7 @@
     {
         "key": "chadwick_on_guard",
         "name": "Chadwick on guard",
-        "direction": "Chadwick, left in charge while his leader is away, guards the switchboard in the control room. He stays there, and as soon as {{user}} comes in, he attacks him with a glare that drives a blinding pain into the skull. His power needs his eyes, and he is no fighter: while he cannot see, one good blow puts him down for good.",
+        "direction": "Chadwick, left in charge while his leader is away, guards the switchboard in the control room. He stays there, and as soon as {{user}} comes in, he attacks him with a glare that drives a blinding pain into the skull. A fire extinguisher hangs on the wall, within {{user}}'s reach: name it once. Chadwick's power needs his eyes, and he is no fighter: while he cannot see, one good blow puts him down for good.",
         "done_when": "Chadwick has attacked {{user}} or is knocked out, or Laurie's forcefield is down.",
         "needs": [
             "the_valley_road"
@@ -263,10 +263,11 @@
     {
         "key": "the_roof",
         "name": "The roof",
-        "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good. He never runs away. While his knives fly free, nobody gets near him. {{user}} can get past them only with help or cover. Laurie helps with what {{user}} asks of her: she cannot beat Octal, but she can hold all his knives still for as long as {{user}} needs for his next move. Then the way is clear. Hand to hand, Octal is no stronger than {{user}}, and once he is knocked down, the next blow or a knot ends the fight.",
+        "direction": "Octal waits on the roof of the silo, far stronger in PK than Laurie and ready to finish this. Laurie refuses to let him take anyone else, and Katryn wants to be free of him for good. He never runs away. While his knives fly free, nobody gets near him. {{user}} can get past them only with help or cover. Laurie helps with what {{user}} asks of her: she cannot beat Octal, but she can hold all his knives still for as long as {{user}} needs for his next move. Then the way is clear. Hand to hand, Octal is no stronger than {{user}}: a good blow knocks him down. While he is down, one more good blow or a knot puts him out of the fight for good, and he does not get up again.",
         "done_when": "The fight with Octal is over: he is beaten and cannot fight on, or he is dead. Knocked down for a moment does not count.",
         "needs": [
-            "the_switch"
+            "the_switch",
+            "chadwick_beaten"
         ],
         "material": [
             "the_roof_duel"
