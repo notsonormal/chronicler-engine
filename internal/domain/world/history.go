@@ -326,8 +326,16 @@ func (h *History) keepVersion(before, after Contents, at time.Time, fresh bool) 
 // stamp gives a time that reads back equal from a store.
 func stamp(at time.Time) time.Time { return at.UTC().Round(0) }
 
-// rowBytes is what a version or a step takes besides its Patch.
-const rowBytes = 48
+// rowBytes is what a version or a step takes besides its Patch, and historyBytes what a History
+// takes besides its key and its rows. They cover the fields as the costs of the records do.
+const (
+	rowBytes     = 512
+	historyBytes = 256
+)
+
+// HistoryBytes says about how much memory the History of the World key takes without its versions
+// and steps.
+func HistoryBytes(key ident.WorldKey) int64 { return int64(len(key)) + historyBytes }
 
 // RowBytes says about how much memory a version or a step with this Patch takes.
 func RowBytes(back Patch) int64 { return back.Bytes() + rowBytes }

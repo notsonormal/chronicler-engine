@@ -87,7 +87,7 @@ func (s *memStore) metersFor(histories map[ident.WorldKey]world.History) map[ide
 	out := make(map[ident.WorldKey]historyMeter, len(histories))
 	for key, h := range histories {
 		had := s.meters[key].rows
-		m := historyMeter{rows: map[patchID]rowCost{}, bytes: int64(len(key))}
+		m := historyMeter{rows: map[patchID]rowCost{}, bytes: world.HistoryBytes(key)}
 		backs(h, func(back world.Patch) {
 			id := idOf(back)
 			cost, ok := had[id]

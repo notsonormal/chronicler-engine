@@ -201,8 +201,13 @@ func testAddedImagesAreChecked(t *testing.T, design storetest.Design) {
 				WorldKey: "alpha", ID: "cora", CardSheet: world.CardSheet{ProfileImage: path},
 			}, img))
 			storetest.WantOK(t, "drop", storetest.DeleteCharacter(ctx, env.Store, "alpha", "cora"))
-			_, err := env.Store.Image(ctx, img.Hash)
+			// The store holds its own copy of the bytes that the caller gave.
+			img.Data[0] ^= 0xff
+			held, err := env.Store.Image(ctx, img.Hash)
 			storetest.WantOK(t, "the history names the image", err)
+			if storetest.HashBytes(held.Data) != img.Hash {
+				t.Error("a change of the caller's bytes changed the stored image")
+			}
 			storetest.WantOK(t, "delete the World", env.Store.DeleteWorld(ctx, "alpha"))
 			_, err = env.Store.Image(ctx, img.Hash)
 			storetest.WantErr(t, "an image that nothing names is gone", err, errtext.ErrNotFound)

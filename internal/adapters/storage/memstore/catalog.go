@@ -428,16 +428,12 @@ func (s *memStore) Persona(_ context.Context, key ident.PersonaKey) (world.Perso
 }
 
 func (s *memStore) SavePersona(_ context.Context, p world.Persona, images ...world.Image) error {
-	copies := make([]world.Image, len(images))
-	for i, img := range images {
-		copies[i] = cloneImage(img)
-	}
 	return s.writeStory(func() (bool, error) {
 		var had *world.Persona
 		if visible, err := s.personaLocked(p.Key); err == nil {
 			had = &visible
 		}
-		w, err := world.NewPersonaWrite(had, p, copies)
+		w, err := world.NewPersonaWrite(had, p, images)
 		if err != nil {
 			return false, err
 		}
@@ -577,7 +573,7 @@ func importedRefs(imgs []world.Image) []string {
 func (s *memStore) putImagesLocked(imgs []world.Image) {
 	for _, img := range imgs {
 		if _, ok := s.images[img.Hash]; !ok {
-			s.images[img.Hash] = img
+			s.images[img.Hash] = cloneImage(img)
 			s.imageOrder = append(s.imageOrder, img.Hash)
 			s.imagesBytes += imageBytes(img)
 		}
