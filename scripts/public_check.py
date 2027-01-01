@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""The pre-public check: fails if private paths, internal terms, non-example emails, forbidden files/symlinks, or secrets are tracked.
+"""Scan tracked files and fail if they contain private paths, internal terms, disallowed email addresses, forbidden files or symlinks, or secrets.
 
-    scripts/public_check.py    scans tracked files (the gate runs this)
+    scripts/public_check.py
 
-Exit code: 0 no finding, 1 findings, 2 the check could not run (gitleaks is missing).
+scripts/gate.py runs this check on tracked files.
+
+Exit codes: 0 passed, 1 findings reported, 2 invalid arguments, missing gitleaks, or command failure.
 """
 
 import os
@@ -50,24 +52,24 @@ def _git_grep(pattern: str, excludes: list[str]) -> list[str]:
     proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, errors="replace", check=False)
     if proc.returncode not in (0, 1):
         die(f"git grep failed ({proc.returncode}): {proc.stderr.strip()}")
-    return sorted(set(proc.stdout.splitlines()))
+    return sorted(proc.stdout.splitlines())
 
 
-def _scan_files(label: str, report) -> None:
+def _scan_files(report) -> None:
     own_excludes = [f":(exclude){p}" for p in PATTERN_FILES]
     word_excludes = [f":(exclude){p}" for p in (*PRODUCT_TEXT, *PATTERN_FILES, *WORD_ALLOW)]
 
     report(
-        label,
+        "tracked",
         [f"path: {line}" for line in _git_grep(PATH_PATTERN, own_excludes) if _has_forbidden_path(line)],
     )
-    report(label, [f"word: {line}" for line in _git_grep(WORD_PATTERN, word_excludes)])
+    report("tracked", [f"word: {line}" for line in _git_grep(WORD_PATTERN, word_excludes)])
     email_lines = [
         f"email: {line}"
         for line in _git_grep(EMAIL_PATTERN, [])
         if not EMAIL_ALLOW.search(line)
     ]
-    report(label, email_lines)
+    report("tracked", email_lines)
 
 
 def _forbidden_names(paths: list[str]) -> list[str]:
@@ -141,7 +143,7 @@ def main() -> int:
     tracked_proc = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True)
     report("tracked", _forbidden_names(tracked_proc.stdout.splitlines()))
     report("tracked", _tracked_symlinks())
-    _scan_files("tracked", report)
+    _scan_files(report)
 
     print("== secrets in tracked files", flush=True)
     if not shutil.which("gitleaks"):
