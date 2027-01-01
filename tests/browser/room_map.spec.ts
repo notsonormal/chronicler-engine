@@ -53,7 +53,8 @@ function prepareWideChain(dir: string): void {
   writeFileSync(mapPath, JSON.stringify(map));
   const worldPath = join(dir, "worlds/redmist_estate/world.json");
   const world = JSON.parse(readFileSync(worldPath, "utf8"));
-  world.scenarios[0].starting_room_id = "r3";
+  // The map is replaced, and a Game needs the Room of every starting scenario.
+  for (const scenario of world.scenarios) scenario.starting_room_id = "r3";
   writeFileSync(worldPath, JSON.stringify(world));
 }
 
@@ -150,7 +151,8 @@ function prepareGridMap(dir: string): void {
   writeFileSync(mapPath, JSON.stringify(map));
   const worldPath = join(dir, "worlds/redmist_estate/world.json");
   const world = JSON.parse(readFileSync(worldPath, "utf8"));
-  world.scenarios[0].starting_room_id = "g_1_4";
+  // The map is replaced, and a Game needs the Room of every starting scenario.
+  for (const scenario of world.scenarios) scenario.starting_room_id = "g_1_4";
   writeFileSync(worldPath, JSON.stringify(world));
 }
 
@@ -179,7 +181,8 @@ function prepareEmptyColumnMap(dir: string): void {
   writeFileSync(mapPath, JSON.stringify(map));
   const worldPath = join(dir, "worlds/redmist_estate/world.json");
   const world = JSON.parse(readFileSync(worldPath, "utf8"));
-  world.scenarios[0].starting_room_id = "gap_0";
+  // The map is replaced, and a Game needs the Room of every starting scenario.
+  for (const scenario of world.scenarios) scenario.starting_room_id = "gap_0";
   writeFileSync(worldPath, JSON.stringify(world));
 }
 
