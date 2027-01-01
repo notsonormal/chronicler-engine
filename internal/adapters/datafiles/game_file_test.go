@@ -47,6 +47,7 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 			Description:      "World description",
 			StoryFrame:       "Story frame text",
 			WritingStyle:     "Writing style text",
+			SystemPreset:     "custom_sys_export",
 			DefaultRoomImage: "data/images/field_world/default.png",
 			Scenarios: []world.Scenario{{
 				ID:             "s1",
@@ -101,6 +102,7 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 			},
 			Objective: "obj_1",
 			After:     &afterVal,
+			Name:      "Bell reminder",
 			Nudge:     "Mention the bell.",
 			Every:     &everyVal,
 		}},
@@ -642,7 +644,7 @@ func TestServiceGameExportImportRoundTripsEveryStoredRecordField(t *testing.T) {
 	srcClock := storetest.NewClock(storetest.BaseTime())
 	srcStore, err := memstore.Open(ports.Options{Shipped: shipped, Clock: srcClock.Now})
 	storetest.WantOK(t, "Open src memstore", err)
-	storetest.WantOK(t, "PutImage free", srcStore.PutImage(ctx, freeImg))
+	storetest.WantOK(t, "PutImage free", storetest.PutImage(ctx, srcStore, freeImg))
 	storetest.WantOK(t, "SavePersona", srcStore.SavePersona(ctx, world.Persona{
 		Key: "free_full",
 		CardSheet: world.CardSheet{

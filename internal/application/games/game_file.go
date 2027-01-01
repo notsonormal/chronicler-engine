@@ -547,6 +547,7 @@ func resolveImportPresets(
 	presetIDMap := map[ident.PresetID]ident.PresetID{}
 	var presetsToInsert []preset.Preset
 	batchPresetsByType := map[preset.Type][]preset.Preset{}
+	batchPresetIDs := map[string]bool{}
 	for _, pr := range prepPresets {
 		if ep, exists := idx.presetByID[pr.ID]; exists && !presetTaken[string(pr.ID)] {
 			if presetsEqual(ep, pr) {
@@ -569,20 +570,13 @@ func resolveImportPresets(
 
 		cp := pr.Clone()
 		cp.IsDefault = false
-		if _, exists := idx.presetByID[cp.ID]; exists || presetTaken[string(cp.ID)] {
-			newID := uniqueSuffixed(string(cp.ID), func(cand string) bool {
-				if _, taken := idx.presetByID[ident.PresetID(cand)]; taken || presetTaken[cand] {
-					return true
-				}
-				for _, bp := range presetsToInsert {
-					if string(bp.ID) == cand {
-						return true
-					}
-				}
-				return false
-			})
-			cp.ID = ident.PresetID(newID)
-		}
+		cp.ID = ident.PresetID(uniqueSuffixed(string(cp.ID), func(cand string) bool {
+			if _, taken := idx.presetByID[ident.PresetID(cand)]; taken || presetTaken[cand] {
+				return true
+			}
+			return batchPresetIDs[cand]
+		}))
+		batchPresetIDs[string(cp.ID)] = true
 		siblings := append([]preset.Preset(nil), idx.presetsByType[cp.Type]...)
 		siblings = append(siblings, batchPresetsByType[cp.Type]...)
 		if !preset.NameAvailable(siblings, cp.Type, cp.Name, "") {
@@ -607,30 +601,28 @@ func (s *Service) commitPreparedGameImport(ctx context.Context, prep preparedGam
 	presetTaken := map[string]bool{}
 
 	for {
-		worldPlan, err := s.resolveImportWorld(ctx, prep, idx, worldReserved, personaReserved)
+		presetsToInsert, presetIDMap := resolveImportPresets(prep.presets, idx, presetTaken)
+		attempt := prep
+		attempt.worldImp.World.SystemPreset = remapPresetID(attempt.worldImp.World.SystemPreset, presetIDMap)
+		worldPlan, err := s.resolveImportWorld(ctx, attempt, idx, worldReserved, personaReserved)
 		if err != nil {
 			return 0, err
 		}
-		freePersonaToInsert, finalPersonaKey, err := s.resolveImportFreePersona(prep, idx, worldPlan, personaReserved)
+		freePersonaToInsert, finalPersonaKey, err := s.resolveImportFreePersona(attempt, idx, worldPlan, personaReserved)
 		if err != nil {
 			return 0, err
 		}
 		worldImp := worldPlan.worldImp
 		if worldPlan.reuseWorld {
 			// Static World images would be stored as orphans if passed when reusing a World.
-			worldImp = ports.WorldImport{Images: filterImagesForPersona(prep.worldImp.Images, freePersonaToInsert)}
+			worldImp = ports.WorldImport{Images: filterImagesForPersona(attempt.worldImp.Images, freePersonaToInsert)}
 		}
-		presetsToInsert, presetIDMap := resolveImportPresets(prep.presets, idx, presetTaken)
 
-		game := prep.game
+		game := attempt.game
 		game.WorldKey = worldPlan.finalWorldKey
 		game.PersonaKey = finalPersonaKey
 		game.Settings.Presets = remapPresetBundle(game.Settings.Presets, presetIDMap)
-		baseName := strings.TrimSpace(game.Name)
-		if baseName == "" {
-			baseName = "imported_game"
-		}
-		game.Name = uniqueSuffixed(baseName, func(cand string) bool { return idx.gameNamesTaken[cand] })
+		game.Name = uniqueSuffixed(strings.TrimSpace(game.Name), func(cand string) bool { return idx.gameNamesTaken[cand] })
 
 		msgs := remapCardChangePersonaIDsInMsgs(prep.messages)
 
@@ -702,18 +694,19 @@ func (s *Service) commitPreparedGameImport(ctx context.Context, prep preparedGam
 	}
 }
 
-func remapPresetBundle(b settings.ModePresetBundle, m map[ident.PresetID]ident.PresetID) settings.ModePresetBundle {
-	remap := func(id ident.PresetID) ident.PresetID {
-		if next, ok := m[id]; ok {
-			return next
-		}
-		return id
+func remapPresetID(id ident.PresetID, m map[ident.PresetID]ident.PresetID) ident.PresetID {
+	if next, ok := m[id]; ok {
+		return next
 	}
-	b.System = remap(b.System)
-	b.Quantifier = remap(b.Quantifier)
-	b.ObjectiveCheck = remap(b.ObjectiveCheck)
-	b.Impersonate = remap(b.Impersonate)
-	b.Options = remap(b.Options)
+	return id
+}
+
+func remapPresetBundle(b settings.ModePresetBundle, m map[ident.PresetID]ident.PresetID) settings.ModePresetBundle {
+	b.System = remapPresetID(b.System, m)
+	b.Quantifier = remapPresetID(b.Quantifier, m)
+	b.ObjectiveCheck = remapPresetID(b.ObjectiveCheck, m)
+	b.Impersonate = remapPresetID(b.Impersonate, m)
+	b.Options = remapPresetID(b.Options, m)
 	return b
 }
 
@@ -903,9 +896,6 @@ func semanticValueEqual(va, vb reflect.Value) bool {
 	if kind == reflect.Func {
 		return va.IsNil() && vb.IsNil()
 	}
-	if va.CanInterface() && vb.CanInterface() {
-		return reflect.DeepEqual(va.Interface(), vb.Interface())
-	}
 	return false
 }
 
@@ -1026,9 +1016,6 @@ func exportGameFilename(g story.Game) string {
 	}
 	if len(slug) > 64 {
 		slug = strings.Trim(slug[:64], "_-")
-		if slug == "" {
-			slug = "game-" + g.ID.String()
-		}
 	}
 	return slug + ".zip"
 }

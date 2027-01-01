@@ -161,7 +161,7 @@ func exportRels(in []world.Relationship) []Relationship {
 
 func exportWorld(w world.World, per world.Persona, chars []world.Character) WorldSnapshot {
 	out := WorldSnapshot{
-		WorldKey: w.Key, Name: w.Name, StoryFrame: w.StoryFrame, WritingStyle: w.WritingStyle, OptionsAlwaysOn: w.OptionsAlwaysOn,
+		WorldKey: w.Key, Name: w.Name, StoryFrame: w.StoryFrame, WritingStyle: w.WritingStyle, SystemPreset: w.SystemPreset, OptionsAlwaysOn: w.OptionsAlwaysOn,
 		Scenarios:  make([]Scenario, 0, len(w.Scenarios)),
 		Objectives: make([]Objective, 0, len(w.Objectives)),
 		Persona: Persona{

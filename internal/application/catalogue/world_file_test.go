@@ -22,6 +22,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
@@ -121,6 +122,7 @@ func TestWorldExportImportCoversEveryDomainField(t *testing.T) {
 			Description:      "World description ![Scene](data/images/field_world/scene.png)",
 			StoryFrame:       "Story frame text",
 			WritingStyle:     "Writing style text",
+			SystemPreset:     "system_default",
 			DefaultRoomImage: "data/images/field_world/default.jpg",
 			Scenarios: []world.Scenario{{
 				ID:             "s1",
@@ -239,7 +241,7 @@ func TestWorldExportImportCoversEveryDomainField(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, img := range []world.Image{roomImg, charProf, charHead, persProf, persHead} {
-		if err := srcStore.PutImage(ctx, img); err != nil {
+		if err := storetest.PutImage(ctx, srcStore, img); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -250,7 +252,7 @@ func TestWorldExportImportCoversEveryDomainField(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srcStore.SavePersona(ctx, world.Persona{
+	if err := storetest.SavePersona(ctx, srcStore, world.Persona{
 		Key:       "free_ignored",
 		CardSheet: world.CardSheet{Name: "Free Ignored"},
 	}); err != nil {
@@ -371,7 +373,7 @@ func TestWorldImportCollisionRetriesOnlyCollidingKey(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := dstStore.DeletePersona(ctx, "tomb_hero"); err != nil {
+		if err := storetest.DeletePersona(ctx, dstStore, "tomb_hero"); err != nil {
 			t.Fatal(err)
 		}
 		got, err := newWorldsService(dstStore, nil).Import(ctx, exp.Data)
@@ -599,6 +601,7 @@ func TestWorldExportImportRapidRoundTrip(t *testing.T) {
 				Description:      rapid.StringMatching(`^[A-Za-z0-9 .,]{1,30}$`).Draw(rt, "wdesc") + bannerSuffix,
 				StoryFrame:       rapid.StringMatching(`^[A-Za-z0-9 .,]{0,30}$`).Draw(rt, "wframe"),
 				WritingStyle:     rapid.StringMatching(`^[A-Za-z0-9 .,]{0,30}$`).Draw(rt, "wstyle"),
+				SystemPreset:     ident.PresetID(rapid.SampledFrom([]string{"", "system_if_plain", "custom_preset"}).Draw(rt, "wsys")),
 				DefaultRoomImage: pickImgRef("default_room_img", true),
 				Scenarios: []world.Scenario{{
 					ID:             "start_scn",
@@ -628,7 +631,7 @@ func TestWorldExportImportRapidRoundTrip(t *testing.T) {
 			rt.Fatal(err)
 		}
 		for _, img := range uploadedImgs {
-			if err := srcStore.PutImage(ctx, img); err != nil {
+			if err := storetest.PutImage(ctx, srcStore, img); err != nil {
 				rt.Fatal(err)
 			}
 		}
@@ -639,7 +642,7 @@ func TestWorldExportImportRapidRoundTrip(t *testing.T) {
 		}); err != nil {
 			rt.Fatal(err)
 		}
-		if err := srcStore.SavePersona(ctx, world.Persona{Key: "free_other", CardSheet: world.CardSheet{Name: "Free Other"}}); err != nil {
+		if err := storetest.SavePersona(ctx, srcStore, world.Persona{Key: "free_other", CardSheet: world.CardSheet{Name: "Free Other"}}); err != nil {
 			rt.Fatal(err)
 		}
 		if err := srcStore.CreateWorld(ctx, world.WorldMeta{Key: "other_world", Name: "Other"}); err != nil {

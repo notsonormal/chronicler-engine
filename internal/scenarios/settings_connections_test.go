@@ -26,6 +26,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 // [docs/specs/settings.md] SCENARIO: 15
@@ -818,7 +819,7 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 	}
 	sum := sha256.Sum256(testPNGBytes)
 	imgHash := hex.EncodeToString(sum[:])
-	if err := a.Store.PutImage(t.Context(), world.Image{
+	if err := storetest.PutImage(t.Context(), a.Store, world.Image{
 		Hash:     imgHash,
 		Data:     testPNGBytes,
 		MIMEType: world.ImagePNG,
@@ -971,6 +972,11 @@ func TestStoredAPIKeyNeverEchoedAcrossAnyRoute(t *testing.T) {
 		}
 		if rec.Code >= http.StatusInternalServerError {
 			t.Fatalf("%s %s answered 5xx (%d): %s", route.Method, target, rec.Code, rec.Body.String())
+		}
+		if route.Method == http.MethodPost {
+			// Some routes start a Job that adds a Message, and the routes after them name the last one.
+			a.Done()
+			msgID = strconv.FormatInt(int64(a.Last().ID), 10)
 		}
 		if route.Method == http.MethodPost && (rec.Code == http.StatusNotFound || rec.Code == http.StatusMethodNotAllowed) {
 			t.Fatalf("POST %s = %d, want resolved route: %s", target, rec.Code, rec.Body.String())

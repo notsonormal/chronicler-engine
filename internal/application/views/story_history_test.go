@@ -19,9 +19,9 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-func newHistoryFixture(t *testing.T) fixture {
+func newHistoryFixture(t *testing.T, editShipped ...func(*ports.Shipped)) fixture {
 	t.Helper()
-	f := newFixture(t)
+	f := newFixture(t, editShipped...)
 	f.reader = views.NewReader(f.store, catalogue.NewWorlds(f.store), f.engine)
 	return f
 }
@@ -78,10 +78,10 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 		Name:    w.Map.Name,
 		Regions: []world.Region{{ID: "r_cellar", Name: "Cellar", Rooms: []world.Room{{ID: "cellar", Name: "Cellar"}}}},
 	}
-	storetest.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
+	storetest.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", storetest.OnWorld(func(stored *world.World) error {
 		stored.WorldMeta = w.WorldMeta
 		return nil
-	}))
+	})))
 	storetest.WantOK(t, "seed deleted room messages", store.Update(ctx, id, func(tx ports.GameTx) error {
 		ids, e := tx.SaveText(
 			story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "Back to roof.", State: deletedRoomState}},
@@ -93,7 +93,7 @@ func TestStoryHistoryFailureModesNeverDropMessages(t *testing.T) {
 		msgDeletedRoom, msgQuantFail = ids[0], ids[1]
 		return nil
 	}))
-	storetest.WantOK(t, "DeleteCharacter", store.DeleteCharacter(ctx, "tower", "ghost_char"))
+	storetest.WantOK(t, "DeleteCharacter", storetest.DeleteCharacter(ctx, store, "tower", "ghost_char"))
 
 	h, err := reader.StoryHistory(ctx, id, 1)
 	storetest.WantOK(t, "StoryHistory", err)
@@ -337,4 +337,237 @@ func TestStoryHistoryHandlesConcurrentAppendAndDeleteBetweenOutlineAndWindow(t *
 	if hEmpty.FirstIndex != 0 || hEmpty.LastIndex != 0 || len(hEmpty.Entries) != 0 {
 		t.Fatalf("deleted page 2 = First:%d Last:%d Entries:%d, want 0/0/0", hEmpty.FirstIndex, hEmpty.LastIndex, len(hEmpty.Entries))
 	}
+}
+
+func TestStoryHistoryPaginationBoundariesAndCutTimeline(t *testing.T) {
+	t.Parallel()
+
+	t.Run("exact_page_size_50_and_3_page_navigation", func(t *testing.T) {
+		t.Parallel()
+		ctx := context.Background()
+		f := newHistoryFixture(t)
+
+		storetest.WantOK(t, "seed 49 messages (50 total)", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
+			st := story.SwipeState{CurrentRoomID: "roof"}
+			for i := 2; i <= 50; i++ {
+				if _, e := tx.SaveText(story.NewMessage{
+					Kind:  story.MessageNarration,
+					Swipe: story.NewSwipe{Text: fmt.Sprintf("Msg %d", i), State: st},
+				}); e != nil {
+					return e
+				}
+			}
+			return nil
+		}))
+
+		h50, err := f.reader.StoryHistory(ctx, f.game, 1)
+		storetest.WantOK(t, "StoryHistory 50", err)
+		if h50.TotalMessages != 50 || h50.TotalPages != 1 || h50.HasPrevious || h50.HasNext || h50.PreviousPage != 1 || h50.NextPage != 1 {
+			t.Fatalf("50-message pagination = %+v", h50)
+		}
+
+		storetest.WantOK(t, "seed 51 more messages (101 total)", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
+			st := story.SwipeState{CurrentRoomID: "roof"}
+			for i := 51; i <= 101; i++ {
+				if _, e := tx.SaveText(story.NewMessage{
+					Kind:  story.MessageNarration,
+					Swipe: story.NewSwipe{Text: fmt.Sprintf("Msg %d", i), State: st},
+				}); e != nil {
+					return e
+				}
+			}
+			return nil
+		}))
+
+		p1, err := f.reader.StoryHistory(ctx, f.game, 1)
+		storetest.WantOK(t, "page 1", err)
+		if p1.TotalPages != 3 || p1.HasPrevious || !p1.HasNext || p1.PreviousPage != 1 || p1.NextPage != 2 {
+			t.Fatalf("p1 = %+v", p1)
+		}
+		p2, err := f.reader.StoryHistory(ctx, f.game, 2)
+		storetest.WantOK(t, "page 2", err)
+		if !p2.HasPrevious || !p2.HasNext || p2.PreviousPage != 1 || p2.NextPage != 3 {
+			t.Fatalf("p2 = %+v", p2)
+		}
+		p3, err := f.reader.StoryHistory(ctx, f.game, 3)
+		storetest.WantOK(t, "page 3", err)
+		if !p3.HasPrevious || p3.HasNext || p3.PreviousPage != 2 || p3.NextPage != 3 {
+			t.Fatalf("p3 = %+v", p3)
+		}
+	})
+
+	t.Run("room_region_fallbacks_and_event_headers", func(t *testing.T) {
+		t.Parallel()
+		ctx := context.Background()
+		var regID ident.RegionID
+		var regName string
+		f := newHistoryFixture(t, func(shipped *ports.Shipped) {
+			shipped.Worlds[0].Map.Regions = append(shipped.Worlds[0].Map.Regions, world.Region{
+				ID:    "nameless_reg",
+				Name:  "",
+				Rooms: []world.Room{{ID: "attic", Name: "Attic"}},
+			})
+			regID = shipped.Worlds[0].Map.Regions[0].ID
+			regName = shipped.Worlds[0].Map.Regions[0].Name
+		})
+
+		storetest.WantOK(t, "seed messages", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
+			_, e := tx.SaveText(
+				story.NewMessage{
+					Kind: story.MessageEventNarration,
+					Swipe: story.NewSwipe{
+						Text:        "Event with key only.",
+						State:       story.SwipeState{CurrentRoomID: "roof"},
+						EventRecord: &story.EventRecord{TriggerKey: "tr_only"},
+					},
+				},
+				story.NewMessage{
+					Kind: story.MessageEventNarration,
+					Swipe: story.NewSwipe{
+						Text:        "Event without name or key.",
+						State:       story.SwipeState{CurrentRoomID: "attic"},
+						EventRecord: &story.EventRecord{},
+					},
+				},
+				story.NewMessage{
+					Kind: story.MessageNarration,
+					Swipe: story.NewSwipe{
+						Text: "Added room with known region.",
+						State: story.SwipeState{
+							CurrentRoomID: "added_known",
+							AddedRooms: map[ident.RoomID]story.AddedRoom{
+								"added_known": {ID: "added_known", Name: "Balcony", RegionID: regID},
+							},
+						},
+					},
+				},
+				story.NewMessage{
+					Kind: story.MessageNarration,
+					Swipe: story.NewSwipe{
+						Text: "Added room with unknown region.",
+						State: story.SwipeState{
+							CurrentRoomID: "added_unknown",
+							AddedRooms: map[ident.RoomID]story.AddedRoom{
+								"added_unknown": {ID: "added_unknown", Name: "Crypt", RegionID: "orphan_reg"},
+							},
+						},
+					},
+				},
+			)
+			return e
+		}))
+
+		h, err := f.reader.StoryHistory(ctx, f.game, 1)
+		storetest.WantOK(t, "StoryHistory", err)
+		if len(h.Entries) != 5 {
+			t.Fatalf("entries = %d, want 5", len(h.Entries))
+		}
+		if h.Entries[0].EventHeader != "" || h.Entries[1].EventHeader != "tr_only" || h.Entries[2].EventHeader != "Event" {
+			t.Fatalf("event headers = %q, %q, %q", h.Entries[0].EventHeader, h.Entries[1].EventHeader, h.Entries[2].EventHeader)
+		}
+		if h.Entries[0].StateHeader.RegionName != regName ||
+			h.Entries[2].StateHeader.RegionName != "nameless_reg" ||
+			h.Entries[3].StateHeader.RegionName != regName ||
+			h.Entries[4].StateHeader.RegionName != "orphan_reg" {
+			t.Fatalf("region names = %q, %q, %q, %q",
+				h.Entries[0].StateHeader.RegionName, h.Entries[2].StateHeader.RegionName,
+				h.Entries[3].StateHeader.RegionName, h.Entries[4].StateHeader.RegionName)
+		}
+	})
+
+	t.Run("merge_multiple_cuts_and_timeline_markers", func(t *testing.T) {
+		t.Parallel()
+		ctx := context.Background()
+		f := newHistoryFixture(t, func(shipped *ports.Shipped) {
+			shipped.Worlds[0].Lorebook.Entries = append(shipped.Worlds[0].Lorebook.Entries, world.LoreEntry{
+				Key:  "known_lore",
+				Name: "Known Lore",
+			})
+		})
+
+		msgs0, err := f.store.Story(ctx, f.game)
+		storetest.WantOK(t, "Story", err)
+		m1 := msgs0[0].ID
+
+		storetest.WantOK(t, "seed cuts, memory, and card change", f.store.Update(ctx, f.game, func(tx ports.GameTx) error {
+			st := story.SwipeState{CurrentRoomID: "roof"}
+			ids, e := tx.SaveText(
+				story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "M2", State: st}},
+				story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "M3", State: st}},
+				story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "M4", State: st}},
+				story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "M5", State: st}},
+				story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "M6", State: st}},
+			)
+			if e != nil {
+				return e
+			}
+			m2, m3, m4, m5, m6 := ids[0], ids[1], ids[2], ids[3], ids[4]
+
+			if _, e := tx.SaveHistoryCuts(m4, 0, []story.NewHistoryCutRecord{
+				{
+					FirstLeftMessageID:  m2,
+					LastLeftMessageID:   m3,
+					DroppedLoreIDs:      []ident.LoreKey{"known_lore", "missing_lore"},
+					DroppedCharacterIDs: []ident.CharacterID{"ann", "missing_char"},
+				},
+				{FirstLeftMessageID: m1, LastLeftMessageID: m4},
+			}); e != nil {
+				return e
+			}
+			if _, e := tx.SaveHistoryCuts(m5, 0, []story.NewHistoryCutRecord{
+				{FirstLeftMessageID: m2, LastLeftMessageID: m4},
+				{FirstLeftMessageID: m3, LastLeftMessageID: m3},
+			}); e != nil {
+				return e
+			}
+			if _, e := tx.SaveMemoryEntries(m5, 0, []story.NewMemoryEntry{{
+				FirstMessageID: m1, LastMessageID: m2, StoryTime: "Dusk", Place: "Roof", WhatHappened: "Started.",
+			}}); e != nil {
+				return e
+			}
+			if _, e := tx.SaveCardChanges(m5, 0, []story.NewCardChange{{
+				SourceMessageID: m4, TargetKind: story.CardPersona, TargetName: "Amy", Field: story.FieldScenario, ReplacedText: "a", NewText: "b",
+			}}); e != nil {
+				return e
+			}
+			_, e = tx.SaveMemoryEntries(m6, 0, []story.NewMemoryEntry{{
+				FirstMessageID: m3, LastMessageID: m4, StoryTime: "Night", Place: "Roof", WhatHappened: "Ended.",
+			}})
+			return e
+		}))
+
+		h, err := f.reader.StoryHistory(ctx, f.game, 1)
+		storetest.WantOK(t, "StoryHistory", err)
+
+		cut4 := h.Entries[3].MemoryWrite.HistoryCut
+		if cut4 == nil || cut4.FirstLeftIndex != 1 || cut4.LastLeftIndex != 4 || cut4.LeftCount != 4 {
+			t.Fatalf("cut4 = %+v, want [1..4] count 4", cut4)
+		}
+		if len(cut4.DroppedLore) != 2 || cut4.DroppedLore[0].Name != "Known Lore" || cut4.DroppedLore[1].Name != "missing_lore" {
+			t.Fatalf("cut4 DroppedLore = %+v", cut4.DroppedLore)
+		}
+		if len(cut4.DroppedCharacters) != 2 || cut4.DroppedCharacters[0].Name != "Ann" || cut4.DroppedCharacters[1].Name != "missing_char" {
+			t.Fatalf("cut4 DroppedCharacters = %+v", cut4.DroppedCharacters)
+		}
+		cut5 := h.Entries[4].MemoryWrite.HistoryCut
+		if cut5 == nil || cut5.FirstLeftIndex != 2 || cut5.LastLeftIndex != 4 || cut5.LeftCount != 3 {
+			t.Fatalf("cut5 (wider first) = %+v, want [2..4] count 3", cut5)
+		}
+
+		if len(h.Timeline.MemoryMarkers) != 3 {
+			t.Fatalf("MemoryMarkers = %+v, want 3", h.Timeline.MemoryMarkers)
+		}
+		mk4 := h.Timeline.MemoryMarkers[0]
+		if mk4.EntryCount != 0 || mk4.FirstIndex != 1 || mk4.LastIndex != 4 || mk4.HasCardChanges || !mk4.HasHistoryCut {
+			t.Fatalf("mk4 = %+v", mk4)
+		}
+		mk5 := h.Timeline.MemoryMarkers[1]
+		if mk5.EntryCount != 1 || mk5.FirstIndex != 1 || mk5.LastIndex != 2 || !mk5.HasCardChanges || !mk5.HasHistoryCut {
+			t.Fatalf("mk5 = %+v", mk5)
+		}
+		mk6 := h.Timeline.MemoryMarkers[2]
+		if mk6.EntryCount != 1 || mk6.FirstIndex != 3 || mk6.LastIndex != 4 || mk6.HasCardChanges || mk6.HasHistoryCut {
+			t.Fatalf("mk6 = %+v", mk6)
+		}
+	})
 }

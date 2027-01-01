@@ -67,10 +67,9 @@ func testOnCommitCounts(t *testing.T, design storetest.Design) {
 		storetest.AssertCommits(t, "Purge 0 rows", env.Commits, 0)
 
 		img := storetest.MakeImage(world.ImagePNG, []byte("commit-img"))
-		storetest.WantOK(t, "PutImage new", env.Store.PutImage(ctx, img))
-		storetest.AssertCommits(t, "PutImage new", env.Commits, 1)
-		storetest.WantOK(t, "PutImage dup", env.Store.PutImage(ctx, img))
-		storetest.AssertCommits(t, "PutImage dup", env.Commits, 0)
+		free := world.Persona{Key: "commit-free", CardSheet: world.CardSheet{ProfileImage: world.UploadedImagePrefix + img.Hash}}
+		storetest.WantOK(t, "a Persona with its image", env.Store.SavePersona(ctx, free, img))
+		storetest.AssertCommits(t, "a card and its image", env.Commits, 1)
 
 		var readErr error
 		env.Commits.SetHook(func() {
@@ -142,13 +141,15 @@ func testOnCommitCounts(t *testing.T, design storetest.Design) {
 			{"ResetGame", func() (err error) { gid, err = env.Store.ResetGame(ctx, gid, "g-tx-2"); return err }},
 			{"SetModeDefault", func() error { return env.Store.SetModeDefault(ctx, world.ModeNovel, "sys-default") }},
 			{"UpdateWorld of a shipped World", func() error { return env.Store.UpdateWorld(ctx, "alpha", dropTriggers) }},
-			{"UpdateWorld of a stored World", func() error { return env.Store.UpdateWorld(ctx, "alpha", dropTriggers) }},
-			{"DeleteCharacter", func() error { return env.Store.DeleteCharacter(ctx, "alpha", "bram") }},
-			{"DeletePersona", func() error { return env.Store.DeletePersona(ctx, "traveler-free") }},
+			{"UpdateWorld of a stored World", func() error { return env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(renameWorld)) }},
+			{"DeleteCharacter", func() error { return storetest.DeleteCharacter(ctx, env.Store, "alpha", "bram") }},
+			{"DeletePersona", func() error { return storetest.DeletePersona(ctx, env.Store, "traveler-free") }},
 		} {
 			storetest.WantOK(t, w.name, w.write())
 			storetest.AssertCommits(t, w.name, env.Commits, 1)
 		}
+		storetest.WantOK(t, "UpdateWorld without a change", env.Store.UpdateWorld(ctx, "alpha", noEdit))
+		storetest.AssertCommits(t, "UpdateWorld without a change", env.Commits, 0)
 
 		_, err = env.Store.GameRecords(ctx, gid)
 		storetest.WantOK(t, "GameRecords", err)
@@ -356,7 +357,7 @@ func testOnStoryCommitContract(t *testing.T, design storetest.Design) {
 		p, err := env.Store.Persona(ctx, "hero-alpha")
 		storetest.WantOK(t, "Persona", err)
 		p.Name = "Heroine"
-		storetest.WantOK(t, "SavePersona", env.Store.SavePersona(ctx, p))
+		storetest.WantOK(t, "SavePersona", storetest.SavePersona(ctx, env.Store, p))
 		assertBoth("SavePersona", 1, 1)
 
 		sentinel := errors.New("rollback")
@@ -441,7 +442,13 @@ func testRollbackAndMissingGame(t *testing.T, design storetest.Design) {
 	})
 }
 
-func dropTriggers(w *world.World) error {
+func dropTriggers(c *world.Contents) error {
+	w := &c.World
 	w.Triggers = nil
+	return nil
+}
+
+func renameWorld(w *world.World) error {
+	w.Name = "Renamed"
 	return nil
 }

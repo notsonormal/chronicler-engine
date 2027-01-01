@@ -104,6 +104,37 @@ func TestRoomHeadersShowOnlyWhereTheRoomChanges(t *testing.T) {
 	}
 }
 
+func TestSettingsOfUsesTheWorldSystemPresetAndTheModeDefaultsForTheOtherPresets(t *testing.T) {
+	t.Parallel()
+	w := sampleWorld()
+	w.SystemPreset = "system_world"
+	bundle := settings.ModePresetBundle{
+		System: "system_mode", Quantifier: "quantifier_mode", ObjectiveCheck: "objective_check_mode",
+		Impersonate: "impersonate_mode", Options: "options_mode",
+	}
+	got := story.SettingsOf(w, bundle)
+	if got.Presets.System != "system_world" || got.Presets.Quantifier != "quantifier_mode" ||
+		got.Presets.ObjectiveCheck != "objective_check_mode" || got.Presets.Impersonate != "impersonate_mode" ||
+		got.Presets.Options != "options_mode" {
+		t.Fatalf("SettingsOf with a World System preset = %+v", got.Presets)
+	}
+	w.SystemPreset = ""
+	if got := story.SettingsOf(w, bundle); got.Presets.System != "system_mode" {
+		t.Fatalf("SettingsOf without a World System preset System = %q, want the Mode default", got.Presets.System)
+	}
+	w.SystemPreset = "system_world"
+	if got := story.PresetsForWorldMode(w, w.NarratorMode, bundle); got.System != "system_world" {
+		t.Fatalf("PresetsForWorldMode in the World mode System = %q, want the World's preset", got.System)
+	}
+	other := world.ModeInteractiveFiction
+	if w.NarratorMode == other {
+		other = world.ModeNovel
+	}
+	if got := story.PresetsForWorldMode(w, other, bundle); got != bundle {
+		t.Fatalf("PresetsForWorldMode in another mode = %+v, want the Mode default %+v", got, bundle)
+	}
+}
+
 func TestNudgesAndEventsSettingsDefaultAndValidate(t *testing.T) {
 	t.Parallel()
 	if got := story.NudgesMode("").OrDefault(); got != story.NudgesNormal {

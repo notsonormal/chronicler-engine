@@ -97,7 +97,9 @@ type TriggerLoads struct {
 }
 
 type Trigger struct {
-	Key         ident.TriggerKey
+	Key ident.TriggerKey
+	// Name is what the author calls a Nudge. No prompt gets it. An Event keeps its name in Narration.
+	Name        string
 	CharacterID ident.CharacterID
 	Requirement *TriggerRequirement
 	Narration   *TriggerNarration
@@ -117,7 +119,26 @@ func (t Trigger) DisplayName() string {
 	if t.Narration != nil && t.Narration.Name != "" {
 		return t.Narration.Name
 	}
-	return string(t.Key)
+	if t.Name != "" {
+		return t.Name
+	}
+	return KeyWords(string(t.Key))
+}
+
+// Text is the scene of an Event or the note of a Nudge, and "" for a Trigger that only brings in lore.
+func (t Trigger) Text() string {
+	if t.Nudge == "" && t.Narration != nil {
+		return t.Narration.Direction
+	}
+	return t.Nudge
+}
+
+// Place is the id of the Room or the Region of the Trigger, or "" when it has neither.
+func (t Trigger) Place() string {
+	if t.RoomID != "" {
+		return string(t.RoomID)
+	}
+	return string(t.RegionID)
 }
 
 type CharacterLoadRule struct {

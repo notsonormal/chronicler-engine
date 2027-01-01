@@ -38,6 +38,12 @@ func Migrations() []ports.Migration {
 			SQL: `ALTER TABLE games ADD COLUMN nudges TEXT NOT NULL DEFAULT 'normal' CHECK (nudges IN ('off','normal','instant'));
 ALTER TABLE games ADD COLUMN events TEXT NOT NULL DEFAULT 'normal' CHECK (events IN ('manual','normal','instant'));`,
 		},
+		{Version: 23, Name: "world_history", SQL: worldHistorySQL},
+		{
+			Version: 24,
+			Name:    "world_system_preset",
+			SQL:     "ALTER TABLE worlds ADD COLUMN system_preset TEXT NOT NULL DEFAULT '';",
+		},
 	}
 }
 

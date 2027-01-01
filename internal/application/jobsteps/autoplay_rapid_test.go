@@ -244,6 +244,8 @@ func newAutoplayEnv(rt fataler, optsOn bool) *autoplayEnv {
 	}
 	ctx := context.Background()
 	gs := storetest.SampleGameSettings()
+	// The model counts no event Narration, and the World of the fixtures has one that can come.
+	gs.Events = story.EventsManual
 	gs.OptionsAlwaysOn = optsOn
 	g1, err := st.CreateGame(ctx, story.NewGame{
 		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "ap-g1", DisplayName: "AP G1", Settings: gs,
@@ -279,6 +281,8 @@ func (e *autoplayEnv) ensureOtherGame(rt fataler, active ident.GameID, optsOn bo
 		return other
 	}
 	gs := storetest.SampleGameSettings()
+	// The model counts no event Narration, and the World of the fixtures has one that can come.
+	gs.Events = story.EventsManual
 	gs.OptionsAlwaysOn = optsOn
 	e.spareSeq++
 	recreated, err := e.store.CreateGame(ctx, story.NewGame{

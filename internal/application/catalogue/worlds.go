@@ -9,6 +9,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -19,13 +20,12 @@ type WorldDetails struct {
 
 type Worlds struct {
 	store        ports.Store
-	past         *pastVersions
 	codec        WorldFileCodec
 	staticImages StaticImageReader
 }
 
 func NewWorlds(store ports.Store) *Worlds {
-	return &Worlds{store: store, past: newPastVersions()}
+	return &Worlds{store: store}
 }
 
 func (s *Worlds) WithWorldFiles(codec WorldFileCodec, staticImages StaticImageReader) *Worlds {
@@ -77,6 +77,9 @@ func (s *Worlds) Create(ctx context.Context, meta world.WorldMeta) error {
 	if _, err := world.ValidateCardKey(string(meta.Key), "World"); err != nil {
 		return invalid(err.Error())
 	}
+	if err := s.checkSystemPreset(ctx, meta.SystemPreset, meta.NarratorMode); err != nil {
+		return err
+	}
 	meta.DefaultScenarioID = ""
 	if err := s.store.CreateWorld(ctx, meta); err != nil {
 		if errors.Is(err, errtext.ErrDuplicateName) {
@@ -91,6 +94,15 @@ func (s *Worlds) Create(ctx context.Context, meta world.WorldMeta) error {
 }
 
 func (s *Worlds) Update(ctx context.Context, key ident.WorldKey, meta world.WorldMeta) error {
+	current, err := s.Get(ctx, key)
+	if err != nil {
+		return err
+	}
+	if meta.SystemPreset != current.SystemPreset || meta.NarratorMode != current.NarratorMode {
+		if err := s.checkSystemPreset(ctx, meta.SystemPreset, meta.NarratorMode); err != nil {
+			return err
+		}
+	}
 	return s.edit(ctx, key, func(w *world.World) error {
 		meta.Key = key
 		meta.DefaultScenarioID = ""
@@ -102,13 +114,22 @@ func (s *Worlds) Update(ctx context.Context, key ident.WorldKey, meta world.Worl
 	})
 }
 
-func (s *Worlds) Delete(ctx context.Context, key ident.WorldKey) error {
-	s.past.editing.Lock()
-	defer s.past.editing.Unlock()
-	err := s.store.DeleteWorld(ctx, key)
-	if err == nil {
-		s.past.forget(key)
+func (s *Worlds) checkSystemPreset(ctx context.Context, id ident.PresetID, mode world.NarratorMode) error {
+	if id == "" {
+		return nil
 	}
+	p, err := s.store.Preset(ctx, id)
+	if errors.Is(err, errtext.ErrNotFound) {
+		return fmt.Errorf("%w: Preset not found: %s", errtext.ErrNotFound, id)
+	}
+	if err != nil {
+		return err
+	}
+	return p.CheckSlot(preset.System, mode)
+}
+
+func (s *Worlds) Delete(ctx context.Context, key ident.WorldKey) error {
+	err := s.store.DeleteWorld(ctx, key)
 	if err == nil || errors.Is(err, errtext.ErrNotFound) {
 		return nil
 	}

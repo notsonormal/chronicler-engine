@@ -18,6 +18,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 var (
@@ -438,13 +439,13 @@ func TestStoryHistoryHandlesDeletedWorldRoomDeletedCharacterAndFailedQuantifier(
 		t.Fatal(err)
 	}
 	w.Map.Regions[0].Rooms = w.Map.Regions[0].Rooms[:1]
-	if err := a.Store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
+	if err := a.Store.UpdateWorld(ctx, "tower", storetest.OnWorld(func(stored *world.World) error {
 		stored.WorldMeta = w.WorldMeta
 		return nil
-	}); err != nil {
+	})); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Store.DeleteCharacter(ctx, "tower", "bob"); err != nil {
+	if err := storetest.DeleteCharacter(ctx, a.Store, "tower", "bob"); err != nil {
 		t.Fatal(err)
 	}
 

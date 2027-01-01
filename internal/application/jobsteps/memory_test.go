@@ -272,11 +272,11 @@ func TestMemoryWriterPromptGetsWorldStoryFrameAndWritingStyle(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			r := newMemRig(t, 4096, 450)
-			if err := r.store.UpdateWorld(t.Context(), "w1", func(w *world.World) error {
+			if err := r.store.UpdateWorld(t.Context(), "w1", storetest.OnWorld(func(w *world.World) error {
 				w.StoryFrame = "Escalate threats around {{user}}."
 				w.WritingStyle = "Plain, dry prose."
 				return nil
-			}); err != nil {
+			})); err != nil {
 				t.Fatal(err)
 			}
 			if tc.cut {
@@ -921,10 +921,10 @@ func TestDueNudgeChangesTheReservedCutOfCutAndWriteAhead(t *testing.T) {
 		t.Fatalf("WriteAhead before the nudge is due: %+v", before)
 	}
 
-	if err := r.store.UpdateWorld(t.Context(), "w1", func(w *world.World) error {
+	if err := r.store.UpdateWorld(t.Context(), "w1", storetest.OnWorld(func(w *world.World) error {
 		w.Triggers = append(w.Triggers, world.Trigger{Key: "whisper", Nudge: strings.Repeat("whisper ", 300)})
 		return nil
-	}); err != nil {
+	})); err != nil {
 		t.Fatal(err)
 	}
 	if after := cut(); !after.Due || len(after.Messages) == 0 {

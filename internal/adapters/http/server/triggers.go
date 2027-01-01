@@ -75,7 +75,7 @@ func (s *server) updateTrigger(w http.ResponseWriter, r *http.Request) {
 func (s *server) deleteTrigger(w http.ResponseWriter, r *http.Request) {
 	worldKey := ident.WorldKey(r.PathValue("world_key"))
 	triggerKey := ident.TriggerKey(r.PathValue("trigger_key"))
-	if err := s.Triggers.Delete(r.Context(), worldKey, triggerKey); err != nil {
+	if _, err := s.Triggers.Delete(r.Context(), worldKey, triggerKey); err != nil {
 		name := s.Triggers.StoredName(r.Context(), worldKey, triggerKey)
 		s.writeHTTPError(w, r.Method, deleteTriggerWords, name, err, true)
 		return
@@ -89,12 +89,12 @@ func (s *server) moveTrigger(w http.ResponseWriter, r *http.Request) {
 	}
 	worldKey := ident.WorldKey(r.PathValue("world_key"))
 	triggerKey := ident.TriggerKey(r.PathValue("trigger_key"))
-	var dir catalogue.TriggerMoveDirection
+	var dir world.MoveDirection
 	switch r.PostForm.Get("direction") {
 	case "up":
-		dir = catalogue.MoveUp
+		dir = world.MoveUp
 	case "down":
-		dir = catalogue.MoveDown
+		dir = world.MoveDown
 	default:
 		name := s.Triggers.StoredName(r.Context(), worldKey, triggerKey)
 		err := errtext.Wrap(errtext.ErrInvalidInput, "Move direction must be 'up' or 'down'.")

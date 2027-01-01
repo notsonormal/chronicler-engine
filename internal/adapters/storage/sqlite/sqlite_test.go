@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/binary"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -22,13 +23,23 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
+func reopenMemory(store ports.Store, opts ports.Options) (ports.Store, error) {
+	st, ok := store.(*memstore.Store)
+	if !ok {
+		return nil, fmt.Errorf("not a memory store: %T", store)
+	}
+	snap, _ := st.Snapshot()
+	return memstore.OpenFromSnapshot(memstore.Config{Options: opts}, snap)
+}
+
 func testDesign() storetest.Design {
 	return storetest.Design{
 		OpenSQLite: func(ctx context.Context, path string, opts ports.Options) (ports.Store, error) {
 			return sqlite.OpenSQLite(ctx, path, opts)
 		},
-		OpenMemory: memstore.Open,
-		Migrations: sqlite.Migrations,
+		OpenMemory:   memstore.Open,
+		Migrations:   sqlite.Migrations,
+		ReopenMemory: reopenMemory,
 	}
 }
 
@@ -173,7 +184,7 @@ VALUES(?, 'character', 'a', 'role', '', '', 0, '', '', '2026-01-01T00:00:00.0000
 			t.Fatalf("empty World has nil collection: %#v", w)
 		}
 
-		storetest.WantOK(t, "SaveCharacter empty", st.SaveCharacter(ctx, world.Character{WorldKey: "empty", ID: "c1"}))
+		storetest.WantOK(t, "SaveCharacter empty", storetest.SaveCharacter(ctx, st, world.Character{WorldKey: "empty", ID: "c1"}))
 		ch, err := st.Character(ctx, "empty", "c1")
 		storetest.WantOK(t, "Character empty", err)
 		if ch.Inventory == nil || ch.Relationships == nil {
@@ -398,7 +409,7 @@ func TestMigration12AddsSwipeStartPremiseAndPersistsWorldAndSwipe(t *testing.T) 
 		}},
 	}
 	storetest.WantOK(t, "CreateWorld", st.CreateWorld(ctx, wMeta))
-	storetest.WantOK(t, "SavePersona", st.SavePersona(ctx, world.Persona{Key: "p_prem", WorldKey: "prem_world", CardSheet: world.CardSheet{Name: "Julian"}}))
+	storetest.WantOK(t, "SavePersona", storetest.SavePersona(ctx, st, world.Persona{Key: "p_prem", WorldKey: "prem_world", CardSheet: world.CardSheet{Name: "Julian"}}))
 
 	gid, err := st.CreateGame(ctx, story.NewGame{
 		WorldKey: "prem_world", PersonaKey: "p_prem", Name: "g-prem", DisplayName: "Prem", Settings: storetest.SampleGameSettings(),

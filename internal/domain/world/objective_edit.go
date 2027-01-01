@@ -32,35 +32,30 @@ type ObjectiveEdit struct {
 	RemoveNeed     ident.ObjectiveKey
 	AddMaterial    ident.LoreKey
 	RemoveMaterial ident.LoreKey
-}
-
-// StoryChanges are the parts of a World that an edit of one Objective also changed.
-type StoryChanges struct {
-	Needs     []ident.ObjectiveKey
-	Scenarios []ident.ScenarioID
-	// Triggers are the deleted ones.
-	Triggers []Trigger
+	// AddShows and RemoveShows name a Room that the Room map shows from the start of the Objective.
+	AddShows    ident.RoomID
+	RemoveShows ident.RoomID
 }
 
 // AddObjective puts a new Objective into the story. Its key is made of name and tag, and never
 // changes. A caller gives a new tag each time, because a running Game keeps what it knows of a
 // deleted Objective under the old key.
-func (w *World) AddObjective(name, tag string, spot ObjectiveSpot) (ident.ObjectiveKey, StoryChanges, error) {
+func (w *World) AddObjective(name, tag string, spot ObjectiveSpot) (ident.ObjectiveKey, AlsoChanged, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return "", StoryChanges{}, errtext.New("Objective name cannot be empty.")
+		return "", AlsoChanged{}, errtext.New("Objective name cannot be empty.")
 	}
-	added := Objective{Key: newObjectiveKey(name, tag), Name: name}
+	added := Objective{Key: ident.ObjectiveKey(newPartKey(name, "objective", tag)), Name: name}
 	if w.objectiveIndex(added.Key) >= 0 {
-		return "", StoryChanges{}, errtext.Errorf("The World already has an Objective '%s'.", added.Key)
+		return "", AlsoChanged{}, errtext.Errorf("The World already has an Objective '%s'.", added.Key)
 	}
-	var changes StoryChanges
+	var changes AlsoChanged
 	at := len(w.Objectives)
 	switch {
 	case spot.After != "":
 		i := w.objectiveIndex(spot.After)
 		if i < 0 {
-			return "", StoryChanges{}, objectiveMissing(spot.After)
+			return "", AlsoChanged{}, objectiveMissing(spot.After)
 		}
 		at = i + 1
 		added.Needs = []ident.ObjectiveKey{spot.After}
@@ -68,36 +63,37 @@ func (w *World) AddObjective(name, tag string, spot ObjectiveSpot) (ident.Object
 	case spot.Beside != "":
 		i := w.objectiveIndex(spot.Beside)
 		if i < 0 {
-			return "", StoryChanges{}, objectiveMissing(spot.Beside)
+			return "", AlsoChanged{}, objectiveMissing(spot.Beside)
 		}
 		at = i + 1
 		added.Needs = slices.Clone(w.Objectives[i].Needs)
-		changes.Scenarios = w.addToScenarios(added.Key, func(listed []ident.ObjectiveKey) bool {
+		changes.Starts = w.addToScenarios(added.Key, func(listed []ident.ObjectiveKey) bool {
 			return slices.Contains(listed, spot.Beside)
 		})
 	default:
-		changes.Scenarios = w.addToScenarios(added.Key, func(listed []ident.ObjectiveKey) bool {
+		changes.Starts = w.addToScenarios(added.Key, func(listed []ident.ObjectiveKey) bool {
 			return len(listed) > 0 && !slices.ContainsFunc(listed, func(key ident.ObjectiveKey) bool {
 				o, ok := w.Objective(key)
 				return !ok || len(o.Needs) > 0
 			})
 		})
 	}
+	changes.Scenarios = slices.Clone(changes.Starts)
 	w.Objectives = slices.Insert(w.Objectives, at, added)
 	return added.Key, changes, nil
 }
 
 // EditObjective changes the fields that edit names.
-func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (StoryChanges, error) {
+func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (AlsoChanged, error) {
 	i := w.objectiveIndex(key)
 	if i < 0 {
-		return StoryChanges{}, objectiveMissing(key)
+		return AlsoChanged{}, objectiveMissing(key)
 	}
 	o := w.Objectives[i]
-	var changes StoryChanges
+	var changes AlsoChanged
 	if edit.Name != nil {
 		if o.Name = strings.TrimSpace(*edit.Name); o.Name == "" {
-			return StoryChanges{}, errtext.New("Objective name cannot be empty.")
+			return AlsoChanged{}, errtext.New("Objective name cannot be empty.")
 		}
 	}
 	if edit.Direction != nil {
@@ -108,28 +104,37 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (Story
 	}
 	if edit.DoneBy != nil {
 		if err := w.checkEndsObjective(o, *edit.DoneBy); err != nil {
-			return StoryChanges{}, err
+			return AlsoChanged{}, err
 		}
 		o.DoneBy = *edit.DoneBy
 	}
 	if edit.Place != nil {
 		if *edit.Place != "" && w.PlaceName(*edit.Place) == "" {
-			return StoryChanges{}, errtext.Errorf("The map has no Room or Region '%s'.", *edit.Place)
+			return AlsoChanged{}, errtext.Errorf("The map has no Room or Region '%s'.", *edit.Place)
 		}
 		o.Place = *edit.Place
 	}
 	if lore := edit.AddMaterial; lore != "" {
 		if _, ok := w.Lorebook.Entry(lore); !ok {
-			return StoryChanges{}, errtext.Errorf("The Lorebook has no entry '%s'.", lore)
+			return AlsoChanged{}, errtext.Errorf("The Lorebook has no entry '%s'.", lore)
 		}
 		o.Material = with(o.Material, lore)
 	}
 	o.Material = without(o.Material, edit.RemoveMaterial)
+	if room := edit.AddShows; room != "" && !slices.Contains(o.Shows, room) {
+		if err := w.checkRoom(room); err != nil {
+			return AlsoChanged{}, err
+		}
+		o.Shows = with(o.Shows, room)
+	}
+	if slices.Contains(o.Shows, edit.RemoveShows) {
+		o.Shows = without(o.Shows, edit.RemoveShows)
+	}
 	if edit.AddNeed != "" || edit.RemoveNeed != "" {
 		needs := without(o.Needs, edit.RemoveNeed)
 		if edit.AddNeed != "" {
 			if err := w.checkNeed(o, edit.AddNeed); err != nil {
-				return StoryChanges{}, err
+				return AlsoChanged{}, err
 			}
 			needs = with(needs, edit.AddNeed)
 		}
@@ -146,30 +151,35 @@ func (w *World) EditObjective(key ident.ObjectiveKey, edit ObjectiveEdit) (Story
 				return slices.Contains(early, k) && !slices.Contains(before[s], k)
 			})
 			if len(sc.Objectives) != listed {
-				changes.Scenarios = append(changes.Scenarios, sc.ID)
+				changes.Starts = append(changes.Starts, sc.ID)
+				changes.Scenarios = with(changes.Scenarios, sc.ID)
 			}
 		}
 	}
+	ended := w.Objectives[i].DoneBy
 	w.Objectives[i] = o
+	if o.DoneBy != ended {
+		w.dropIdle(ended, &changes)
+	}
 	return changes, nil
 }
 
 // DeleteObjective takes an Objective out of the story, with the Triggers that belong to it. What
 // needed it now needs what it needed, so that the story keeps its order.
-func (w *World) DeleteObjective(key ident.ObjectiveKey) (StoryChanges, error) {
+func (w *World) DeleteObjective(key ident.ObjectiveKey) (AlsoChanged, error) {
 	i := w.objectiveIndex(key)
 	if i < 0 {
-		return StoryChanges{}, objectiveMissing(key)
+		return AlsoChanged{}, objectiveMissing(key)
 	}
 	gone := w.Objectives[i]
 	belongs := func(t Trigger) bool { return t.Objective == key }
-	var changes StoryChanges
+	var changes AlsoChanged
 	for _, t := range w.Triggers {
 		if !belongs(t) {
 			continue
 		}
 		if o, ok := w.endedBy(t.Key, key); ok {
-			return StoryChanges{}, errtext.Errorf("“%s” cannot be deleted: its Trigger “%s” ends “%s”. Give “%s” another ending first.",
+			return AlsoChanged{}, errtext.Errorf("“%s” cannot be deleted: its Trigger “%s” ends “%s”. Give “%s” another ending first.",
 				gone.DisplayName(), t.DisplayName(), o.DisplayName(), o.DisplayName())
 		}
 		changes.Triggers = append(changes.Triggers, t)
@@ -179,29 +189,21 @@ func (w *World) DeleteObjective(key ident.ObjectiveKey) (StoryChanges, error) {
 	w.Triggers = slices.DeleteFunc(w.Triggers, belongs)
 	w.Objectives = slices.Delete(w.Objectives, i, i+1)
 	changes.Needs = w.replaceNeed(key, gone.Needs)
+	for _, t := range changes.Triggers {
+		w.unfire(t.Key, &changes)
+	}
+	w.dropIdle(gone.DoneBy, &changes)
 	for s := range w.Scenarios {
 		sc := &w.Scenarios[s]
-		sc.FiredTriggers = slices.DeleteFunc(sc.FiredTriggers, func(k ident.TriggerKey) bool {
-			return slices.ContainsFunc(changes.Triggers, func(t Trigger) bool { return t.Key == k })
-		})
 		if !slices.Contains(sc.Objectives, key) {
 			continue
 		}
 		over := ObjectiveNeeds(before, sc.Objectives...)
 		sc.Objectives = w.startsWithout(gone, sc.Objectives, over, changes.Needs)
-		changes.Scenarios = append(changes.Scenarios, sc.ID)
+		changes.Starts = append(changes.Starts, sc.ID)
+		changes.Scenarios = with(changes.Scenarios, sc.ID)
 	}
 	return changes, nil
-}
-
-// DeleteTrigger takes a Trigger out of the World. An Objective that it ends could never end
-// without it.
-func (w *World) DeleteTrigger(key ident.TriggerKey) error {
-	if o, ok := w.endedBy(key, ""); ok {
-		return errtext.Errorf("It ends the Objective “%s”. Give “%s” another ending first.", o.DisplayName(), o.DisplayName())
-	}
-	w.Triggers = slices.DeleteFunc(w.Triggers, func(t Trigger) bool { return t.Key == key })
-	return nil
 }
 
 // PlaceName is the name of the Room or the Region with this id, or "" when the map has none.
@@ -352,36 +354,8 @@ func (w *World) objectiveIndex(key ident.ObjectiveKey) int {
 	return slices.IndexFunc(w.Objectives, func(o Objective) bool { return o.Key == key })
 }
 
-const objectiveKeyMaxLen = 48
-
-func newObjectiveKey(name, tag string) ident.ObjectiveKey {
-	var b strings.Builder
-	gap := false
-	for _, r := range strings.ToLower(name) {
-		switch {
-		case r == '\'' || r == '’':
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
-			if gap && b.Len() > 0 {
-				b.WriteByte('_')
-			}
-			gap = false
-			b.WriteRune(r)
-		default:
-			gap = true
-		}
-		if b.Len() >= objectiveKeyMaxLen {
-			break
-		}
-	}
-	words := b.String()
-	if words == "" || words[0] < 'a' {
-		words = strings.TrimSuffix("objective_"+words, "_")
-	}
-	return ident.ObjectiveKey(words + "_" + tag)
-}
-
 func objectiveMissing(key ident.ObjectiveKey) error {
-	return errtext.Wrapf(errtext.ErrNotFound, "The Objective '%s' no longer exists.", key)
+	return partMissing("Objective", string(key))
 }
 
 // with and without return a new list, because a version for Undo may share the old one.

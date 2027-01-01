@@ -1,0 +1,126 @@
+package catalogue
+
+import (
+	"context"
+	"errors"
+
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+)
+
+// changeContents runs an edit of one part of a World, and says what else it changed.
+func (s *Worlds) changeContents(
+	ctx context.Context, key ident.WorldKey, change func(*world.Contents) (world.AlsoChanged, error),
+) (world.AlsoChanged, error) {
+	var changes world.AlsoChanged
+	err := s.editContents(ctx, key, func(c *world.Contents) error {
+		var err error
+		changes, err = change(c)
+		return refused(err)
+	})
+	if err != nil {
+		return world.AlsoChanged{}, err
+	}
+	return changes, nil
+}
+
+func (s *Worlds) changeWorld(
+	ctx context.Context, key ident.WorldKey, change func(*world.World) (world.AlsoChanged, error),
+) (world.AlsoChanged, error) {
+	return s.changeContents(ctx, key, func(c *world.Contents) (world.AlsoChanged, error) { return change(&c.World) })
+}
+
+// addPart runs an edit that puts a new part into a World, and gives the key of the part.
+func addPart[K ~string](ctx context.Context, s *Worlds, key ident.WorldKey, add func(*world.Contents, string) (K, error)) (K, error) {
+	tag := newKeyTag()
+	var added K
+	err := s.editContents(ctx, key, func(c *world.Contents) (err error) {
+		added, err = add(c, tag)
+		return refused(err)
+	})
+	if err != nil {
+		return "", err
+	}
+	return added, nil
+}
+
+func (s *Worlds) AddRoom(ctx context.Context, key ident.WorldKey, region ident.RegionID, name string) (ident.RoomID, error) {
+	return addPart(ctx, s, key, func(c *world.Contents, tag string) (ident.RoomID, error) {
+		return c.World.AddRoom(region, name, tag)
+	})
+}
+
+func (s *Worlds) EditRoom(ctx context.Context, key ident.WorldKey, id ident.RoomID, edit world.RoomEdit) (world.AlsoChanged, error) {
+	return s.changeWorld(ctx, key, func(w *world.World) (world.AlsoChanged, error) { return w.EditRoom(id, edit) })
+}
+
+// DeleteRoom is refused with errtext.ErrInUse while a Game stands in the Room.
+func (s *Worlds) DeleteRoom(ctx context.Context, key ident.WorldKey, id ident.RoomID) (world.AlsoChanged, error) {
+	return s.changeWorld(ctx, key, func(w *world.World) (world.AlsoChanged, error) { return w.DeleteRoom(id) })
+}
+
+func (s *Worlds) AddRegion(ctx context.Context, key ident.WorldKey, name string) (ident.RegionID, error) {
+	return addPart(ctx, s, key, func(c *world.Contents, tag string) (ident.RegionID, error) {
+		return c.World.AddRegion(name, tag)
+	})
+}
+
+func (s *Worlds) EditRegion(ctx context.Context, key ident.WorldKey, id ident.RegionID, edit world.RegionEdit) (world.AlsoChanged, error) {
+	return s.changeWorld(ctx, key, func(w *world.World) (world.AlsoChanged, error) { return w.EditRegion(id, edit) })
+}
+
+func (s *Worlds) DeleteRegion(ctx context.Context, key ident.WorldKey, id ident.RegionID) (world.AlsoChanged, error) {
+	return s.changeWorld(ctx, key, func(w *world.World) (world.AlsoChanged, error) { return w.DeleteRegion(id) })
+}
+
+func (s *Worlds) AddScenario(ctx context.Context, key ident.WorldKey, name string, room ident.RoomID) (ident.ScenarioID, error) {
+	return addPart(ctx, s, key, func(c *world.Contents, tag string) (ident.ScenarioID, error) {
+		return c.World.AddScenario(name, room, tag)
+	})
+}
+
+func (s *Worlds) EditScenario(ctx context.Context, key ident.WorldKey, id ident.ScenarioID, edit world.ScenarioEdit) (world.AlsoChanged, error) {
+	return s.changeContents(ctx, key, func(c *world.Contents) (world.AlsoChanged, error) {
+		return c.World.EditScenario(id, edit, c.CharacterList())
+	})
+}
+
+func (s *Worlds) DeleteScenario(ctx context.Context, key ident.WorldKey, id ident.ScenarioID) (world.AlsoChanged, error) {
+	return s.changeWorld(ctx, key, func(w *world.World) (world.AlsoChanged, error) { return w.DeleteScenario(id) })
+}
+
+func (s *Worlds) AddLoreEntry(ctx context.Context, key ident.WorldKey, name string) (ident.LoreKey, error) {
+	return addPart(ctx, s, key, func(c *world.Contents, tag string) (ident.LoreKey, error) {
+		return c.World.AddLoreEntry(name, tag)
+	})
+}
+
+func (s *Worlds) EditLoreEntry(ctx context.Context, key ident.WorldKey, lore ident.LoreKey, edit world.LoreEdit) (world.AlsoChanged, error) {
+	return s.changeWorld(ctx, key, func(w *world.World) (world.AlsoChanged, error) { return w.EditLoreEntry(lore, edit) })
+}
+
+func (s *Worlds) DeleteLoreEntry(ctx context.Context, key ident.WorldKey, lore ident.LoreKey) (world.AlsoChanged, error) {
+	return s.changeWorld(ctx, key, func(w *world.World) (world.AlsoChanged, error) { return w.DeleteLoreEntry(lore) })
+}
+
+// QuickSetup makes a new World from the form, in one write, and gives its key.
+func (s *Worlds) QuickSetup(ctx context.Context, form world.QuickSetup) (ident.WorldKey, error) {
+	for {
+		c, err := form.NewContents(newKeyTag)
+		if err != nil {
+			return "", refused(err)
+		}
+		err = s.store.ImportWorld(ctx, ports.WorldImport{World: c.World, Characters: c.CharacterList(), Personas: c.PersonaList()})
+		// A key of the World or of the Persona that is taken, or was deleted, asks for other tags.
+		var taken *ports.ImportCollisionError
+		if errors.As(err, &taken) && (taken.Record == failure.RecordWorld || taken.Record == failure.RecordPersona) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		return c.World.Key, nil
+	}
+}

@@ -7,7 +7,7 @@
 {{else}}
 <div class="game-settings-form" data-dialog-form>
 <h2 id="edit-dialog-title">New Game</h2>
-<form hx-post="/games" hx-swap="none" data-shows-game-tab data-mode-defaults="{{.ModeDefaultsJSON}}">
+<form hx-post="/games" hx-swap="none" data-shows-game-tab data-game-settings>
 <div class="form-group">
 <label for="game-settings-name">Display name</label>
 <input type="text" id="game-settings-name" name="display_name" maxlength="120" placeholder="Leave empty for a generated name" aria-describedby="game-settings-name-hint">
@@ -16,7 +16,7 @@
 <div class="form-group">
 <label for="game-settings-world">World</label>
 <select id="game-settings-world" name="world_key" required aria-describedby="game-settings-world-description">
-{{range $i, $w := .Worlds}}<option value="{{$w.Key}}" data-description="{{$w.Description}}" data-settings="{{$w.SettingsJSON}}"{{if eq $i 0}} selected{{end}}>{{$w.Name}}</option>
+{{range $i, $w := .Worlds}}<option value="{{$w.Key}}" data-description="{{$w.Description}}" data-settings="{{$w.SettingsJSON}}" data-mode-defaults="{{$w.ModeDefaultsJSON}}"{{if eq $i 0}} selected{{end}}>{{$w.Name}}</option>
 {{end}}</select>
 <p class="game-settings-description" id="game-settings-world-description">{{.FirstWorldDescription}}</p>
 </div>
@@ -42,7 +42,7 @@
 {{range .Mode}}<option value="{{.Value}}" data-description="{{.Description}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
 {{end}}</select>
 <p class="game-settings-description" id="game-settings-mode-description">{{.ModeDescription}}</p>
-<p class="game-settings-hint" id="game-settings-mode-hint">Changing the Mode also sets the Perspective and the prompt presets to that Mode's defaults.</p>
+<p class="game-settings-hint" id="game-settings-mode-hint">Changing the Mode also sets the Perspective and the prompt presets to that Mode's defaults. In the World's own Mode, the World's System preset is used if it has one.</p>
 </div>
 <div class="game-settings-pair">
 <div class="form-group">

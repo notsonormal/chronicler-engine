@@ -8,9 +8,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 )
 
-// A convertFunc fills what a migration adds when SQL alone cannot: it may read the shipped data. It
-// runs in the transaction of its migration, after the SQL. A stored value that it cannot read
-// stays as it is and is logged, so that the program still starts.
+// A convertFunc runs in its migration's transaction after the SQL and may read the shipped data.
+// A stored value it cannot read stays as it is and is logged, so the program still starts.
 type convertFunc func(ctx context.Context, tx *sql.Tx, shipped ports.Shipped, log *slog.Logger) error
 
 // Each convertFunc works on the schema of its own version, so it uses plain SQL and no query of this package.
@@ -22,6 +21,7 @@ func conversions() map[int]convertFunc {
 		9:  convertNarrationCount,
 		10: convertObjectiveCheck,
 		21: convertCardOverlayIDs,
+		24: fillWorldSystemPreset,
 	}
 }
 
@@ -52,8 +52,26 @@ func markAuthoredSwipes(ctx context.Context, tx *sql.Tx, shipped ports.Shipped, 
 	return nil
 }
 
-// fillWorldStoryFrameAndWritingStyle gives stored Worlds the two sentences that built-in
-// presets held before migration 7, so existing Games keep the direction they had.
+// Nobody could choose a System preset before version 24, so overwriting a stored edit or its history loses no choice.
+func fillWorldSystemPreset(ctx context.Context, tx *sql.Tx, shipped ports.Shipped, _ *slog.Logger) error {
+	for _, w := range shipped.Worlds {
+		if w.SystemPreset == "" {
+			continue
+		}
+		for _, fill := range []string{
+			"UPDATE worlds SET system_preset = ? WHERE world_key = ? AND narrator_mode = ?",
+			`UPDATE world_history SET patch = json_set(patch, '$.details.system_preset', ?)
+				WHERE world_key = ? AND json_extract(patch, '$.details.narrator_mode') = ?`,
+		} {
+			if _, err := tx.ExecContext(ctx, fill, string(w.SystemPreset), string(w.Key), string(w.NarratorMode)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// The two sentences come from the built-in presets before migration 7, so existing Games keep the direction they had.
 func fillWorldStoryFrameAndWritingStyle(ctx context.Context, tx *sql.Tx, _ ports.Shipped, _ *slog.Logger) error {
 	_, err := tx.ExecContext(ctx, "UPDATE worlds SET story_frame = ?, writing_style = ?",
 		"Proactively introduce new challenges, dangers, conflicts, twists, or events that fit the narrative's causality.",

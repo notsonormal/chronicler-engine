@@ -10,6 +10,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
@@ -404,7 +405,6 @@ type CardPreview struct {
 }
 
 type TriggerPreview struct {
-	// Objective is the one that the Trigger belongs to, if any.
 	Objective *StoryLink
 	WorldKey  string
 	Name      string
@@ -442,6 +442,8 @@ type WorldForm struct {
 	Description          string
 	StoryFrame           string
 	WritingStyle         string
+	SystemPreset         string
+	SystemPresets        []PresetOption
 	DefaultRoomImage     string
 	MapJSON              string
 	ScenariosJSON        string
@@ -476,7 +478,9 @@ func (r *Reader) WorldsPanel(ctx context.Context, requested *WorldsSelection) (W
 	}
 	panel := BuildWorldsPanel(details, personas, gamesPerWorld, requested)
 	if panel.Story != nil {
-		panel.Story.CanUndo = r.worlds.CanUndo(ident.WorldKey(panel.Story.WorldKey))
+		if panel.Story.CanUndo, err = r.worlds.CanUndo(ctx, ident.WorldKey(panel.Story.WorldKey)); err != nil {
+			return WorldsPanel{}, err
+		}
 	}
 	return panel, nil
 }
@@ -515,7 +519,15 @@ func BuildWorldsPanel(details []catalogue.WorldDetails, personas []world.Persona
 	}
 }
 
-func BuildWorldForm(w *world.World) (WorldForm, error) {
+func (r *Reader) WorldForm(ctx context.Context, w *world.World) (WorldForm, error) {
+	presets, err := r.store.Presets(ctx)
+	if err != nil {
+		return WorldForm{}, err
+	}
+	return BuildWorldForm(w, presets)
+}
+
+func BuildWorldForm(w *world.World, presets []preset.Preset) (WorldForm, error) {
 	isEdit := w != nil
 	val := world.World{}.WithDefaults()
 	if isEdit {
@@ -539,6 +551,8 @@ func BuildWorldForm(w *world.World) (WorldForm, error) {
 		Description:      val.Description,
 		StoryFrame:       val.StoryFrame,
 		WritingStyle:     val.WritingStyle,
+		SystemPreset:     string(val.SystemPreset),
+		SystemPresets:    systemPresetOptions(presets, val.NarratorMode, string(val.SystemPreset)),
 		DefaultRoomImage: val.DefaultRoomImage,
 		MapJSON:          mapJSON,
 		ScenariosJSON:    scenariosJSON,
@@ -850,6 +864,8 @@ func groupPreview(entry preparedWorld, group WorldGroupKind) WorldsPreview {
 		total := len(entry.world.Triggers)
 		items := make([]TriggerListItem, total)
 		for i, tr := range entry.world.Triggers {
+			_, _, canUp := entry.world.TriggerNeighbour(tr.Key, world.MoveUp)
+			_, _, canDown := entry.world.TriggerNeighbour(tr.Key, world.MoveDown)
 			items[i] = TriggerListItem{
 				Number:      i + 1,
 				Key:         string(tr.Key),
@@ -857,8 +873,8 @@ func groupPreview(entry preparedWorld, group WorldGroupKind) WorldsPreview {
 				Selection:   (WorldsSelection{Kind: SelectTrigger, WorldKey: wk, TriggerKey: tr.Key}).Encode(),
 				Sentence:    buildTriggerSentence(entry, tr),
 				Flags:       triggerFlags(entry, tr),
-				CanMoveUp:   i > 0,
-				CanMoveDown: i+1 < total,
+				CanMoveUp:   canUp,
+				CanMoveDown: canDown,
 			}
 		}
 		return WorldsPreview{TriggersGroup: &TriggersGroupPreview{

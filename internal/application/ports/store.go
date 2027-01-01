@@ -130,24 +130,44 @@ type Store interface {
 	Worlds(ctx context.Context) ([]world.World, error)
 	World(ctx context.Context, key ident.WorldKey) (world.World, error)
 	// Returns ErrKeyReserved if tombstoned, or ErrDuplicateName if already visible.
+	// CreateWorld and ImportWorld delete the history that a World with the same key left behind.
 	CreateWorld(ctx context.Context, w world.WorldMeta) error
-	// UpdateWorld runs edit on the World, without its Characters, and saves the result, in one
-	// atomic transaction. The first edit of a shipped World stores a user copy of the whole World.
-	// An error of edit comes back unchanged and leaves the World as it was. edit must not call the
-	// Store and must not change the key. A deleted shipped World fails with ErrKeyReserved. An edit
-	// that removes a map Room where an existing Game of the World stands fails with ErrInUse.
-	UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.World) error) error
+	// UpdateWorld runs edit on the World with its Characters and World Personas, and saves what the
+	// edit changed in one atomic transaction: the records, the images of Contents.NewImages that they
+	// name, and the history of the World, which takes the change at the time of the Store's clock
+	// (world.EditWrite). A Character or a World Persona is edited through it or RevertWorld. The first change
+	// of a shipped World or card stores a user copy of that one record, which for a World is the whole
+	// World without its cards. An image stays while a record or the history of a World names it. An
+	// error of edit comes back unchanged. edit must not call the Store and must not change the World
+	// key. Deleting a shipped card reserves its key.
+	//
+	// It fails, and writes nothing, with ErrKeyReserved for a deleted shipped World and for a card
+	// with the key of a deleted shipped one, with ErrDuplicateName for a new Persona key that is not
+	// free, with ErrInUse for an edit that removes a Persona that a Game uses or a map Room where a
+	// Game of the World stands, and with ErrUnknownImage for an edit that adds a reference to an
+	// uploaded image that is not there.
+	UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents) error) error
+	// RevertWorld is UpdateWorld for an edit that brings an earlier state back (world.RevertWrite):
+	// revert takes it from the history, which is the whole one, with the time of the Store's clock.
+	// It can also bring back a deleted card that came with Chronicler, and it does not check image
+	// references.
+	RevertWorld(ctx context.Context, key ident.WorldKey, revert func(*world.Contents, *world.History, time.Time) error) error
+	// WorldHistory reads the World with its cards and its history at one moment. A World that is not
+	// there is ErrNotFound.
+	WorldHistory(ctx context.Context, key ident.WorldKey) (world.Contents, world.History, error)
+	// HasUndo reports whether the history of the World has an Undo step, without reading the history.
+	HasUndo(ctx context.Context, key ident.WorldKey) (bool, error)
 	ImportWorld(ctx context.Context, imp WorldImport) error
 	DeleteWorld(ctx context.Context, key ident.WorldKey) error
 
 	Characters(ctx context.Context, worldKey ident.WorldKey) ([]world.Character, error)
 	Character(ctx context.Context, worldKey ident.WorldKey, id ident.CharacterID) (world.Character, error)
-	SaveCharacter(ctx context.Context, c world.Character) error
-	DeleteCharacter(ctx context.Context, worldKey ident.WorldKey, id ident.CharacterID) error
 
 	Personas(ctx context.Context) ([]world.Persona, error)
 	Persona(ctx context.Context, key ident.PersonaKey) (world.Persona, error)
-	SavePersona(ctx context.Context, p world.Persona) error
+	// SavePersona and DeletePersona write free Personas only: a World Persona is part of UpdateWorld.
+	// SavePersona stores, in the same transaction, the images that the Persona names.
+	SavePersona(ctx context.Context, p world.Persona, images ...world.Image) error
 	DeletePersona(ctx context.Context, key ident.PersonaKey) error
 
 	Presets(ctx context.Context) ([]preset.Preset, error)
@@ -188,9 +208,7 @@ type Store interface {
 	PruneLLMMessages(ctx context.Context, keepPerGame int) (int, error)
 	PurgeLLMPrompts(ctx context.Context, sanitizeError func(string) string) (int, error)
 
-	PutImage(ctx context.Context, img world.Image) error
 	Image(ctx context.Context, hash string) (world.Image, error)
-	DeleteImage(ctx context.Context, hash string) error
 	ListImageHashes(ctx context.Context) ([]string, error)
 
 	GameRecords(ctx context.Context, id ident.GameID) (GameRecords, error)

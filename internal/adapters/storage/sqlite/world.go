@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/importcheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
@@ -17,17 +18,18 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-const worldCols = "world_key,name,description,default_room_image,default_scenario_id,narrator_mode,perspective,tense,options_always_on,map_json,scenarios,triggers,lorebook,objectives,story_frame,writing_style"
+const worldCols = "world_key,name,description,default_room_image,default_scenario_id,narrator_mode,perspective,tense,options_always_on,map_json,scenarios,triggers,lorebook,objectives,story_frame,writing_style,system_preset"
 
 type worldRow struct {
 	key, name, desc, roomImg, defScn, mode, persp, tense    string
 	optAlways                                               bool
 	mapJSON, scn, trig, lore, obj, storyFrame, writingStyle string
+	systemPreset                                            string
 }
 
 func (r *worldRow) dests() []any {
 	return []any{&r.key, &r.name, &r.desc, &r.roomImg, &r.defScn, &r.mode, &r.persp, &r.tense,
-		&r.optAlways, &r.mapJSON, &r.scn, &r.trig, &r.lore, &r.obj, &r.storyFrame, &r.writingStyle}
+		&r.optAlways, &r.mapJSON, &r.scn, &r.trig, &r.lore, &r.obj, &r.storyFrame, &r.writingStyle, &r.systemPreset}
 }
 
 func (r worldRow) world() (world.World, error) {
@@ -37,6 +39,7 @@ func (r worldRow) world() (world.World, error) {
 	w.Description = r.desc
 	w.StoryFrame = r.storyFrame
 	w.WritingStyle = r.writingStyle
+	w.SystemPreset = ident.PresetID(r.systemPreset)
 	w.DefaultRoomImage = r.roomImg
 	w.DefaultScenarioID = ident.ScenarioID(r.defScn)
 	w.NarratorMode = world.NarratorMode(r.mode)
@@ -126,20 +129,6 @@ func (c *catalogStore) notTombed(ctx context.Context, q queryer, key ident.World
 	return nil
 }
 
-func (c *catalogStore) requireWorld(ctx context.Context, q queryer, key ident.WorldKey) error {
-	if err := c.notTombed(ctx, q, key); err != nil {
-		return err
-	}
-	vis, err := c.worldVisible(ctx, q, key)
-	if err != nil {
-		return err
-	}
-	if !vis {
-		return fmt.Errorf("%w: world %q", errtext.ErrNotFound, key)
-	}
-	return nil
-}
-
 func (c *catalogStore) Worlds(ctx context.Context) ([]world.World, error) {
 	out, err := view(ctx, c.db, func(q queryer) ([]world.World, error) {
 		tomb, err := tombSet(ctx, q, "world", "")
@@ -202,15 +191,15 @@ func putWorld(ctx context.Context, q queryer, w world.World) error {
 	if err != nil {
 		return err
 	}
-	_, err = q.ExecContext(ctx, `INSERT INTO worlds(`+worldCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+	_, err = q.ExecContext(ctx, `INSERT INTO worlds(`+worldCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 ON CONFLICT(world_key) DO UPDATE SET name=excluded.name, description=excluded.description,
 default_room_image=excluded.default_room_image, default_scenario_id=excluded.default_scenario_id, narrator_mode=excluded.narrator_mode,
 perspective=excluded.perspective, tense=excluded.tense, options_always_on=excluded.options_always_on, map_json=excluded.map_json, scenarios=excluded.scenarios,
 triggers=excluded.triggers, lorebook=excluded.lorebook, objectives=excluded.objectives,
-story_frame=excluded.story_frame, writing_style=excluded.writing_style`,
+story_frame=excluded.story_frame, writing_style=excluded.writing_style, system_preset=excluded.system_preset`,
 		w.Key, w.Name, w.Description, w.DefaultRoomImage, w.DefaultScenarioID,
 		w.NarratorMode, w.Perspective, w.Tense, boolInt(w.OptionsAlwaysOn), mapJSON, scenarios, triggers, lorebook, objectives,
-		w.StoryFrame, w.WritingStyle)
+		w.StoryFrame, w.WritingStyle, w.SystemPreset)
 	return err
 }
 
@@ -227,41 +216,147 @@ func (c *catalogStore) CreateWorld(ctx context.Context, meta world.WorldMeta) er
 		} else if vis {
 			return fmt.Errorf("%w: world %q already exists", errtext.ErrDuplicateName, meta.Key)
 		}
-		return putWorld(ctx, q, world.World{WorldMeta: meta})
-	})
-}
-
-func (c *catalogStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.World) error) error {
-	return c.db.writeStory(ctx, func(q queryer) error {
-		if err := c.notTombed(ctx, q, key); err != nil {
-			return err
-		}
-		w, err := c.worldQ(ctx, q, key)
+		old, err := deleteHistory(ctx, q, meta.Key)
 		if err != nil {
 			return err
 		}
-		beforeMap := w.Map.Clone()
-		images := world.UploadedImageRefs(w)
-		if err := edit(&w); err != nil {
+		if err := putWorld(ctx, q, world.World{WorldMeta: meta}); err != nil {
 			return err
 		}
-		if w.Key != key {
-			return bad("an edit cannot change the world key")
+		return gcImages(ctx, q, old)
+	})
+}
+
+func (c *catalogStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents) error) error {
+	return c.updateWorld(ctx, key, false, func(before world.Contents, history world.History) (world.Write, error) {
+		return world.EditWrite(before, history, c.db.now(), edit)
+	})
+}
+
+func (c *catalogStore) RevertWorld(
+	ctx context.Context, key ident.WorldKey, revert func(*world.Contents, *world.History, time.Time) error,
+) error {
+	return c.updateWorld(ctx, key, true, func(before world.Contents, history world.History) (world.Write, error) {
+		return world.RevertWrite(before, history, c.db.now(), revert)
+	})
+}
+
+// An edit changes only the latest of the older versions, so only a revert reads them all.
+func (c *catalogStore) updateWorld(
+	ctx context.Context, key ident.WorldKey, allVersions bool,
+	decide func(world.Contents, world.History) (world.Write, error),
+) error {
+	return c.db.writeShown(ctx, func(q queryer) (bool, error) {
+		if err := c.notTombed(ctx, q, key); err != nil {
+			return false, err
 		}
-		if len(story.RemovedMapRooms(beforeMap, w.Map)) > 0 {
-			games, err := activeGameRoomsForWorld(ctx, q, key)
-			if err != nil {
-				return err
-			}
-			if err := story.CheckWorldMapEdit(beforeMap, w.Map, games); err != nil {
-				return err
-			}
+		before, err := c.contentsQ(ctx, q, key)
+		if err != nil {
+			return false, err
 		}
+		old, err := historyQ(ctx, q, key, allVersions)
+		if err != nil {
+			return false, wrapRead(failure.RecordWorld, err)
+		}
+		w, err := decide(before, old)
+		if err != nil {
+			return false, err
+		}
+		if err := checkRooms(ctx, q, before, w.After); err != nil {
+			return false, err
+		}
+		if err := checkWrite(ctx, q, w); err != nil {
+			return false, err
+		}
+		if err := insertImages(ctx, q, w.Images); err != nil {
+			return false, err
+		}
+		if err := c.putContentsChange(ctx, q, w.After.World, w.Change); err != nil {
+			return false, err
+		}
+		if err := putHistory(ctx, q, key, old, w.History); err != nil {
+			return false, err
+		}
+		named := append(before.UploadedImageRefs(), old.UploadedImageRefs()...)
+		// An image that was missing and came with the edit shows in the log as a change does.
+		return w.Change.ShownInStoryLog || len(w.Images) > 0 && w.Change.Empty(), gcImages(ctx, q, named)
+	})
+}
+
+// checkWrite looks up the records that the Write names.
+func checkWrite(ctx context.Context, q queryer, w world.Write) error {
+	key := w.After.World.Key
+	for _, id := range w.FreeCharacters {
+		if t, err := tombed(ctx, q, "character", string(key), string(id)); err != nil {
+			return err
+		} else if t {
+			return fmt.Errorf("%w: character %q in world %q", errtext.ErrKeyReserved, id, key)
+		}
+	}
+	for _, pk := range w.FreePersonas {
+		if t, err := tombed(ctx, q, "persona", "", string(pk)); err != nil {
+			return err
+		} else if t {
+			return fmt.Errorf("%w: persona %q", errtext.ErrKeyReserved, pk)
+		}
+	}
+	return checkImageRefs(ctx, q, w.NeedImages, w.Images)
+}
+
+func checkRooms(ctx context.Context, q queryer, before, after world.Contents) error {
+	if len(story.RemovedMapRooms(before.World.Map, after.World.Map)) == 0 {
+		return nil
+	}
+	games, err := activeGameRoomsForWorld(ctx, q, after.World.Key)
+	if err != nil {
+		return err
+	}
+	return story.CheckWorldMapEdit(before.World.Map, after.World.Map, games)
+}
+
+func (c *catalogStore) contentsQ(ctx context.Context, q queryer, key ident.WorldKey) (world.Contents, error) {
+	w, err := c.worldQ(ctx, q, key)
+	if err != nil {
+		return world.Contents{}, err
+	}
+	characters, err := c.charactersQ(ctx, q, key)
+	if err != nil {
+		return world.Contents{}, wrapRead(failure.RecordCharacter, err)
+	}
+	personas, err := c.personasQ(ctx, q)
+	if err != nil {
+		return world.Contents{}, wrapRead(failure.RecordPersona, err)
+	}
+	return world.NewContents(w, characters, personas), nil
+}
+
+func (c *catalogStore) putContentsChange(ctx context.Context, q queryer, w world.World, change world.ContentsChange) error {
+	if change.World {
 		if err := putWorld(ctx, q, w); err != nil {
 			return err
 		}
-		return gcImages(ctx, q, images)
-	})
+	}
+	for _, ch := range change.SavedCharacters {
+		if err := putCharacter(ctx, q, ch); err != nil {
+			return err
+		}
+	}
+	for _, id := range change.DeletedCharacters {
+		if err := c.removeCharacter(ctx, q, w.Key, id); err != nil {
+			return err
+		}
+	}
+	for _, p := range change.SavedPersonas {
+		if err := c.putWorldPersona(ctx, q, p); err != nil {
+			return err
+		}
+	}
+	for _, key := range change.DeletedPersonas {
+		if err := c.removePersona(ctx, q, key); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func activeGameRoomsForWorld(ctx context.Context, q queryer, key ident.WorldKey) ([]story.ActiveGameRoom, error) {
@@ -323,7 +418,7 @@ func (c *catalogStore) checkImportedPersonaFree(ctx context.Context, q queryer, 
 	return nil
 }
 
-func insertImportedImages(ctx context.Context, q queryer, imgs []world.Image) error {
+func insertImages(ctx context.Context, q queryer, imgs []world.Image) error {
 	for _, img := range imgs {
 		if _, err := q.ExecContext(ctx, "INSERT OR IGNORE INTO images(hash,mime_type,data) VALUES(?,?,?)", img.Hash, img.MIMEType, img.Data); err != nil {
 			return err
@@ -362,19 +457,23 @@ func (c *catalogStore) insertWorldImport(ctx context.Context, q queryer, imp por
 			return err
 		}
 	}
-	if err := insertImportedImages(ctx, q, imp.Images); err != nil {
+	orphaned, err := deleteHistory(ctx, q, imp.World.Key)
+	if err != nil {
 		return err
 	}
-	if err := checkImageRefs(ctx, q, world.UploadedImageRefs(imp.World)); err != nil {
+	if err := insertImages(ctx, q, imp.Images); err != nil {
+		return err
+	}
+	if err := checkImageRefs(ctx, q, world.UploadedImageRefs(imp.World), nil); err != nil {
 		return err
 	}
 	for _, ch := range imp.Characters {
-		if err := checkImages(ctx, q, ch.CardSheet); err != nil {
+		if err := checkImageRefs(ctx, q, ch.UploadedImageRefs(), nil); err != nil {
 			return err
 		}
 	}
 	for _, p := range imp.Personas {
-		if err := checkImages(ctx, q, p.CardSheet); err != nil {
+		if err := checkImageRefs(ctx, q, p.UploadedImageRefs(), nil); err != nil {
 			return err
 		}
 	}
@@ -391,7 +490,7 @@ func (c *catalogStore) insertWorldImport(ctx context.Context, q queryer, imp por
 			return err
 		}
 	}
-	return nil
+	return gcImages(ctx, q, orphaned)
 }
 
 func (c *catalogStore) DeleteWorld(ctx context.Context, key ident.WorldKey) error {
@@ -427,6 +526,11 @@ func (c *catalogStore) DeleteWorld(ctx context.Context, key ident.WorldKey) erro
 		if err != nil {
 			return err
 		}
+		history, err := deleteHistory(ctx, q, key)
+		if err != nil {
+			return err
+		}
+		refs = append(refs, history...)
 		for _, stmt := range []string{
 			"DELETE FROM worlds WHERE world_key=?",
 			"DELETE FROM characters WHERE world_key=?",

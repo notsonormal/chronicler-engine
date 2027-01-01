@@ -115,7 +115,7 @@ func (s *server) deleteCharacter(w http.ResponseWriter, r *http.Request) {
 	worldKey := ident.WorldKey(r.PathValue("world_key"))
 	key := ident.CharacterID(r.PathValue("key"))
 	name := r.PostForm.Get("name")
-	if err := s.Characters.Delete(r.Context(), worldKey, key); err != nil {
+	if _, err := s.Characters.Delete(r.Context(), worldKey, key); err != nil {
 		s.writeHTTPError(w, r.Method, deleteCharacterWords, name, err, true)
 		return
 	}

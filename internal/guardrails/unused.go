@@ -10,6 +10,8 @@ import (
 	"go/types"
 	"io"
 	"io/fs"
+	"iter"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,7 +22,11 @@ import (
 
 var testOnlyPackages = []string{"internal/guardrails", "internal/promptproof", "internal/scenarios", "internal/testkit"}
 
-var KeptForTests = map[string]string{
+// NoPageYet marks a part of a World that the core offers and no route calls yet. What only such
+// an entry reaches needs no entry of its own. The entry is refused once a route calls it.
+const NoPageYet = "a part of a World in the core that no page calls yet"
+
+var KeptUnused = map[string]string{
 	"internal/adapters/llm/mock.Model.Queued":                 "the mock model is a double, and only the browser tests run it inside the product",
 	"internal/adapters/llm/mock.Model.Requests":               "the mock model is a double, and only the browser tests run it inside the product",
 	"internal/adapters/llm/mock.Model.Started":                "the mock model is a double, and only the browser tests run it inside the product",
@@ -28,6 +34,28 @@ var KeptForTests = map[string]string{
 	"internal/adapters/storage/memstore.Open":                 "ports.Store opener kept for tests while bootstrap uses OpenSnapshotStore",
 	"internal/adapters/storage/memstore.OpenWithConfig":       "ports.Store opener kept for testkit and scenario tests while bootstrap uses OpenSnapshotStore",
 	"internal/adapters/storage/memstore.SetLegacyGamePresets": "models a pre-existing Game referencing deleted presets in in-memory store tests",
+	"internal/application/catalogue.Worlds.AddLoreEntry":      NoPageYet,
+	"internal/application/catalogue.Worlds.AddRegion":         NoPageYet,
+	"internal/application/catalogue.Worlds.AddRoom":           NoPageYet,
+	"internal/application/catalogue.Worlds.AddScenario":       NoPageYet,
+	"internal/application/catalogue.Worlds.DeleteLoreEntry":   NoPageYet,
+	"internal/application/catalogue.Worlds.DeleteRegion":      NoPageYet,
+	"internal/application/catalogue.Worlds.DeleteRoom":        NoPageYet,
+	"internal/application/catalogue.Worlds.DeleteScenario":    NoPageYet,
+	"internal/application/catalogue.Worlds.EditLoreEntry":     NoPageYet,
+	"internal/application/catalogue.Worlds.EditRegion":        NoPageYet,
+	"internal/application/catalogue.Worlds.EditRoom":          NoPageYet,
+	"internal/application/catalogue.Worlds.EditScenario":      NoPageYet,
+	"internal/application/catalogue.Worlds.QuickSetup":        NoPageYet,
+	"internal/application/catalogue.Characters.Add":           NoPageYet,
+	"internal/application/catalogue.Characters.Edit":          NoPageYet,
+	"internal/application/catalogue.Triggers.Add":             NoPageYet,
+	"internal/application/catalogue.Triggers.Edit":            NoPageYet,
+	"internal/application/catalogue.Triggers.Switch":          NoPageYet,
+	"internal/application/catalogue.Worlds.Redo":              NoPageYet,
+	"internal/application/catalogue.Worlds.Restore":           NoPageYet,
+	"internal/application/catalogue.Worlds.Version":           NoPageYet,
+	"internal/application/catalogue.Worlds.Versions":          NoPageYet,
 }
 
 func UnusedCode(root string) (map[string]string, error) {
@@ -35,7 +63,16 @@ func UnusedCode(root string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return p.unusedCode(), nil
+	return p.unusedCode(nil), nil
+}
+
+// UnusedProblems checks the unused code of the product against the entries of kept.
+func UnusedProblems(root string, kept map[string]string) ([]string, error) {
+	p, err := loadProduct(root)
+	if err != nil {
+		return nil, err
+	}
+	return p.unusedProblems(kept), nil
 }
 
 func ProductProblems(root string, kept map[string]string) ([]string, error) {
@@ -43,7 +80,7 @@ func ProductProblems(root string, kept map[string]string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	problems := CheckUnused(p.unusedCode(), kept)
+	problems := p.unusedProblems(kept)
 	problems = append(problems, p.singleWriterProblems(storeRules, writePlaces)...)
 	problems = append(problems, p.activeGameProblems(activeGameRules, activeGamePlaces)...)
 	problems = append(problems, p.cardOverlayProblems(cardOverlayRules, cardOverlayPlaces)...)
@@ -51,34 +88,73 @@ func ProductProblems(root string, kept map[string]string) ([]string, error) {
 	return problems, nil
 }
 
-func (p *product) unusedCode() map[string]string {
+func (p *product) unusedProblems(kept map[string]string) []string {
+	unused := p.unusedCode(nil)
+	// Read again as if the product called the NoPageYet entries.
+	beyond := p.unusedCode(func(name string) bool { return kept[name] == NoPageYet })
+	for name := range unused {
+		if kept[name] == "" && beyond[name] == "" {
+			delete(unused, name)
+		}
+	}
+	// A type that only an entry reaches can hold a method that nothing calls.
+	maps.Copy(unused, beyond)
+	return CheckUnused(unused, kept)
+}
+
+// unusedCode names what the product does not reach from its main and init functions, nor from
+// the declarations that alsoFrom picks.
+func (p *product) unusedCode(alsoFrom func(name string) bool) map[string]string {
 	calls := slices.Concat(p.interfaceCalls(), p.templateCalls())
-	reached := p.reach(calls)
+	var roots []types.Object
+	if alsoFrom != nil {
+		for name, d := range p.declarations() {
+			if alsoFrom(name) {
+				roots = append(roots, d.object)
+			}
+		}
+	}
+	reached := p.reach(calls, roots)
 
 	unused := map[string]string{}
-	for _, pkg := range p.packages {
-		path := strings.TrimPrefix(pkg.Path(), p.module+"/")
-		report := func(o types.Object, name string) {
-			if _, isConst := o.(*types.Const); isConst || reached[o] {
-				return
-			}
-			at := p.fset.Position(o.Pos())
-			file, _ := filepath.Rel(p.root, at.Filename)
-			unused[path+"."+name] = fmt.Sprintf("%s:%d", filepath.ToSlash(file), at.Line)
+	for name, d := range p.declarations() {
+		// The methods of an unused type go with it, so only the type is named.
+		if _, isConst := d.object.(*types.Const); isConst || reached[d.object] || d.of != nil && !reached[d.of] {
+			continue
 		}
-		for _, name := range pkg.Scope().Names() {
-			o := pkg.Scope().Lookup(name)
-			if name != "main" || pkg.Name() != "main" {
-				report(o, name)
-			}
-			if named := namedType(o); named != nil && reached[o] {
-				for m := range named.Methods() {
-					report(m, name+"."+m.Name())
+		at := p.fset.Position(d.object.Pos())
+		file, _ := filepath.Rel(p.root, at.Filename)
+		unused[name] = fmt.Sprintf("%s:%d", filepath.ToSlash(file), at.Line)
+	}
+	return unused
+}
+
+type declaration struct {
+	object types.Object
+	of     types.Object // the type of a method, else nil
+}
+
+// declarations yields each package-level declaration and method of the product by the name that
+// KeptUnused gives it.
+func (p *product) declarations() iter.Seq2[string, declaration] {
+	return func(yield func(string, declaration) bool) {
+		for _, pkg := range p.packages {
+			path := strings.TrimPrefix(pkg.Path(), p.module+"/")
+			for _, name := range pkg.Scope().Names() {
+				o := pkg.Scope().Lookup(name)
+				if (name != "main" || pkg.Name() != "main") && !yield(path+"."+name, declaration{object: o}) {
+					return
+				}
+				if named := namedType(o); named != nil {
+					for m := range named.Methods() {
+						if !yield(path+"."+name+"."+m.Name(), declaration{object: m, of: o}) {
+							return
+						}
+					}
 				}
 			}
 		}
 	}
-	return unused
 }
 
 func CheckUnused(unused, kept map[string]string) []string {
@@ -90,7 +166,7 @@ func CheckUnused(unused, kept map[string]string) []string {
 	}
 	for name := range kept {
 		if unused[name] == "" {
-			problems = append(problems, "KeptForTests names "+name+", which the product uses or which is gone")
+			problems = append(problems, "KeptUnused names "+name+", which the product uses or which is gone")
 		}
 	}
 	slices.Sort(problems)
@@ -172,7 +248,7 @@ type call struct {
 	method  types.Object
 }
 
-func (p *product) reach(calls []call) map[types.Object]bool {
+func (p *product) reach(calls []call, roots []types.Object) map[types.Object]bool {
 	names := p.names()
 	reached := map[types.Object]bool{}
 	var visit func(types.Object)
@@ -196,7 +272,7 @@ func (p *product) reach(calls []call) map[types.Object]bool {
 			visit(named.Origin().Obj())
 		}
 	}
-	for _, o := range names[nil] {
+	for _, o := range slices.Concat(names[nil], roots) {
 		visit(o)
 	}
 	for size := -1; size != len(reached); {

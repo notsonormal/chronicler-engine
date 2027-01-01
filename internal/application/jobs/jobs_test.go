@@ -11,6 +11,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/jobs"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/gate"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/jobsuite"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/tlc"
@@ -510,6 +511,342 @@ func TestLastJobEndMarksAndClears(t *testing.T) {
 		w.Settle()
 		if st := w.Eng.Status(ctx, w.A()); st.State != jobspec.StatusIdle || st.LastJobEnd != jobspec.LastJobEndFailed {
 			t.Fatalf("after unsaved failure line = %+v, want idle with LastJobEnd=failed", st)
+		}
+	})
+}
+
+type scriptedMemory struct {
+	plans []jobspec.MemoryPlan
+}
+
+func (m *scriptedMemory) WriteAhead(context.Context, jobspec.Call, jobspec.Story) (jobspec.MemoryPlan, error) {
+	return jobspec.MemoryPlan{}, nil
+}
+
+func (m *scriptedMemory) Cut(context.Context, jobspec.Call, jobspec.Story) (jobspec.MemoryPlan, error) {
+	if len(m.plans) == 0 {
+		return jobspec.MemoryPlan{}, nil
+	}
+	p := m.plans[0]
+	m.plans = m.plans[1:]
+	return p, nil
+}
+
+type landingChunkModel struct {
+	jobspec.Model
+	landAt *jobspec.MemoryTarget
+}
+
+func (m *landingChunkModel) MemoryWriter(ctx context.Context, call jobspec.Call) (jobspec.MemoryWriteResult, error) {
+	res, err := m.Model.MemoryWriter(ctx, call)
+	res.Chunk.LandAt = m.landAt
+	return res, err
+}
+
+func TestRunMemoryLoopDueAndLandingBehaviour(t *testing.T) {
+	t.Parallel()
+	t.Run("not due with messages skips memory writer", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			store := jobsuite.NewStore()
+			g := store.AddGame("First", false)
+			model := jobsuite.NewModel()
+			mem := &scriptedMemory{plans: []jobspec.MemoryPlan{{Due: false, Messages: []jobspec.MessageID{1}}}}
+			eng := jobs.New(jobspec.Deps{Store: store, Model: model, Clock: jobsuite.NewClock(), StoryMemory: mem})
+			defer eng.Close()
+
+			if r := eng.Send(t.Context(), jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}, jobspec.Action{Kind: jobspec.Typed, Text: "go"}); r.Refusal != nil {
+				t.Fatalf("Send refused: %+v", r.Refusal)
+			}
+			synctest.Wait()
+			if got := len(model.CallsOf(jobspec.RoleStoryMemory)); got != 0 {
+				t.Fatalf("MemoryWriter calls = %d, want 0 when Due=false", got)
+			}
+		})
+	})
+
+	t.Run("due with empty messages skips memory writer", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			store := jobsuite.NewStore()
+			g := store.AddGame("First", false)
+			model := jobsuite.NewModel()
+			mem := &scriptedMemory{plans: []jobspec.MemoryPlan{{Due: true, Messages: nil}}}
+			eng := jobs.New(jobspec.Deps{Store: store, Model: model, Clock: jobsuite.NewClock(), StoryMemory: mem})
+			defer eng.Close()
+
+			if r := eng.Send(t.Context(), jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}, jobspec.Action{Kind: jobspec.Typed, Text: "go"}); r.Refusal != nil {
+				t.Fatalf("Send refused: %+v", r.Refusal)
+			}
+			synctest.Wait()
+			if got := len(model.CallsOf(jobspec.RoleStoryMemory)); got != 0 {
+				t.Fatalf("MemoryWriter calls = %d, want 0 when Messages empty", got)
+			}
+		})
+	})
+
+	t.Run("landed chunk is not staged onto narrator call", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			store := jobsuite.NewStore()
+			g := store.AddGame("First", false)
+			baseModel := jobsuite.NewModel()
+			model := &landingChunkModel{Model: baseModel, landAt: &jobspec.MemoryTarget{Message: 1, SwipeIndex: 0}}
+			mem := &scriptedMemory{plans: []jobspec.MemoryPlan{{Due: true, Messages: []jobspec.MessageID{1}}}}
+			eng := jobs.New(jobspec.Deps{Store: store, Model: model, Clock: jobsuite.NewClock(), StoryMemory: mem})
+			defer eng.Close()
+
+			if r := eng.Send(t.Context(), jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}, jobspec.Action{Kind: jobspec.Typed, Text: "go"}); r.Refusal != nil {
+				t.Fatalf("Send refused: %+v", r.Refusal)
+			}
+			synctest.Wait()
+			if got := len(baseModel.CallsOf(jobspec.RoleStoryMemory)); got != 1 {
+				t.Fatalf("MemoryWriter calls = %d, want 1", got)
+			}
+			narr := baseModel.CallsOf(jobspec.RoleNarrator)
+			if len(narr) != 1 || len(narr[0].Call.StagedMemory) != 0 {
+				t.Fatalf("Narrator StagedMemory = %+v, want empty when LandAt is set", narr)
+			}
+		})
+	})
+
+	t.Run("unlanded chunk is staged onto narrator call", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			store := jobsuite.NewStore()
+			g := store.AddGame("First", false)
+			baseModel := jobsuite.NewModel()
+			model := &landingChunkModel{Model: baseModel, landAt: nil}
+			mem := &scriptedMemory{plans: []jobspec.MemoryPlan{{Due: true, Messages: []jobspec.MessageID{1}}}}
+			eng := jobs.New(jobspec.Deps{Store: store, Model: model, Clock: jobsuite.NewClock(), StoryMemory: mem})
+			defer eng.Close()
+
+			if r := eng.Send(t.Context(), jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}, jobspec.Action{Kind: jobspec.Typed, Text: "go"}); r.Refusal != nil {
+				t.Fatalf("Send refused: %+v", r.Refusal)
+			}
+			synctest.Wait()
+			narr := baseModel.CallsOf(jobspec.RoleNarrator)
+			if len(narr) != 1 || len(narr[0].Call.StagedMemory) != 1 {
+				t.Fatalf("Narrator StagedMemory len = %d, want 1", len(narr[0].Call.StagedMemory))
+			}
+		})
+	})
+}
+
+type cutFloorModel struct {
+	jobspec.Model
+	floor jobspec.CutFloor
+}
+
+func (m *cutFloorModel) Narrator(ctx context.Context, call jobspec.Call) (jobspec.NarratorResult, error) {
+	res, err := m.Model.Narrator(ctx, call)
+	res.CutFloor = m.floor
+	return res, err
+}
+
+type cutFloorSpyStore struct {
+	jobspec.Store
+	savedIDs   []jobspec.MessageID
+	savedFloor *jobspec.CutFloor
+}
+
+func (s *cutFloorSpyStore) Update(ctx context.Context, id jobspec.GameID, fn func(jobspec.Tx) error) error {
+	return s.Store.Update(ctx, id, func(tx jobspec.Tx) error {
+		return fn(&cutFloorSpyTx{Tx: tx, spy: s})
+	})
+}
+
+type cutFloorSpyTx struct {
+	jobspec.Tx
+	spy *cutFloorSpyStore
+}
+
+func (t *cutFloorSpyTx) SaveText(ctx context.Context, id jobspec.GameID, meta jobspec.WriteMeta, staged []jobspec.MemoryChunk, w *world.World, entries ...jobspec.StoryEntry) ([]jobspec.MessageID, error) {
+	ids, err := t.Tx.SaveText(ctx, id, meta, staged, w, entries...)
+	if err == nil {
+		t.spy.savedIDs = append([]jobspec.MessageID(nil), ids...)
+	}
+	return ids, err
+}
+
+func (t *cutFloorSpyTx) SaveQuantifierResult(ctx context.Context, id jobspec.GameID, message jobspec.MessageID, res jobspec.QuantifierResult, allowEvent bool, cf jobspec.CutFloor) (*jobspec.Fired, error) {
+	cp := cf
+	t.spy.savedFloor = &cp
+	return t.Tx.SaveQuantifierResult(ctx, id, message, res, allowEvent, cf)
+}
+
+func TestStepWriteCutFloorPendingInputResolution(t *testing.T) {
+	t.Parallel()
+	t.Run("UsePendingInput resolves to saved input message ID", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			base := jobsuite.NewStore()
+			g := base.AddGame("First", false)
+			spy := &cutFloorSpyStore{Store: base}
+			model := &cutFloorModel{Model: jobsuite.NewModel(), floor: jobspec.CutFloor{UsePendingInput: true}}
+			eng := jobs.New(jobspec.Deps{Store: spy, Model: model, Clock: jobsuite.NewClock()})
+			defer eng.Close()
+
+			if r := eng.Send(t.Context(), jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}, jobspec.Action{Kind: jobspec.Typed, Text: "go"}); r.Refusal != nil {
+				t.Fatalf("Send refused: %+v", r.Refusal)
+			}
+			synctest.Wait()
+			if len(spy.savedIDs) != 2 || spy.savedFloor == nil {
+				t.Fatalf("savedIDs=%v savedFloor=%+v", spy.savedIDs, spy.savedFloor)
+			}
+			if spy.savedFloor.UsePendingInput || spy.savedFloor.Message != spy.savedIDs[0] {
+				t.Fatalf("SaveQuantifierResult CutFloor = %+v, want {Message: %d, UsePendingInput: false}", *spy.savedFloor, spy.savedIDs[0])
+			}
+		})
+	})
+
+	t.Run("NoCut is preserved rather than overwritten by input ID", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			base := jobsuite.NewStore()
+			g := base.AddGame("First", false)
+			spy := &cutFloorSpyStore{Store: base}
+			model := &cutFloorModel{Model: jobsuite.NewModel(), floor: jobspec.CutFloor{NoCut: true}}
+			eng := jobs.New(jobspec.Deps{Store: spy, Model: model, Clock: jobsuite.NewClock()})
+			defer eng.Close()
+
+			if r := eng.Send(t.Context(), jobspec.GameRef{Kind: jobspec.NamesGame, Game: g}, jobspec.Action{Kind: jobspec.Typed, Text: "go"}); r.Refusal != nil {
+				t.Fatalf("Send refused: %+v", r.Refusal)
+			}
+			synctest.Wait()
+			if spy.savedFloor == nil || !spy.savedFloor.NoCut || spy.savedFloor.Message != 0 {
+				t.Fatalf("SaveQuantifierResult CutFloor = %+v, want {NoCut: true}", spy.savedFloor)
+			}
+		})
+	})
+}
+
+func TestStepQuantifyDisallowsEventOnDraftUseTypedInput(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		w := jobsuite.NewWorld(t, newEngine)
+		defer w.Finish()
+
+		if r := w.Typed("look"); r.Refusal != nil {
+			t.Fatalf("Typed refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		if r := w.Eng.Delete(t.Context(), w.Ref(), w.Last()); r.Refusal != nil {
+			t.Fatalf("Delete refused: %+v", r.Refusal)
+		}
+		if r := w.Eng.Rewrite(t.Context(), w.Ref(), w.Last(), "tighter"); r.Refusal != nil {
+			t.Fatalf("Rewrite refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		draft := w.Store.Peek(w.A()).Last().Chat[0].Drafts[0].ID
+
+		w.Store.FireNext(&jobspec.Fired{Text: "should not fire on typed input draft use"})
+		if r := w.Eng.DraftUse(t.Context(), w.Ref(), w.Last(), draft); r.Refusal != nil {
+			t.Fatalf("DraftUse refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		if got := w.Store.Peek(w.A()).Kinds(); got != "Narr Input" {
+			t.Fatalf("story kinds = %q, want no event fired on DraftUse(TypedInput)", got)
+		}
+	})
+}
+
+func TestStepEventUsesCallEventVsCallRetrigger(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		w := jobsuite.NewWorld(t, newEngine)
+		defer w.Finish()
+
+		w.Store.FireNext(&jobspec.Fired{Text: "bell tolls"})
+		if r := w.Typed("listen"); r.Refusal != nil {
+			t.Fatalf("Typed refused: %+v", r.Refusal)
+		}
+		w.Settle()
+		if r := w.Eng.Delete(t.Context(), w.Ref(), w.Last()); r.Refusal != nil {
+			t.Fatalf("Delete event refused: %+v", r.Refusal)
+		}
+		if r := w.Eng.Retrigger(t.Context(), w.Ref(), w.Last()); r.Refusal != nil {
+			t.Fatalf("Retrigger refused: %+v", r.Refusal)
+		}
+		w.Settle()
+
+		calls := w.Model.CallsOf(jobspec.RoleNarrator)
+		if len(calls) != 3 {
+			t.Fatalf("narrator calls = %d, want 3 (typed, event, retrigger)", len(calls))
+		}
+		if calls[1].Call.Kind != jobspec.CallEvent {
+			t.Errorf("event call kind = %q, want %q", calls[1].Call.Kind, jobspec.CallEvent)
+		}
+		if calls[2].Call.Kind != jobspec.CallRetrigger {
+			t.Errorf("retrigger call kind = %q, want %q", calls[2].Call.Kind, jobspec.CallRetrigger)
+		}
+	})
+}
+
+func TestSaveFailureRecordsLineSavedFlag(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		w := jobsuite.NewWorld(t, newEngine)
+		defer w.Finish()
+
+		w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{Answer: &jobsuite.Answer{Err: &jobspec.CallError{Failure: jobspec.CallOther}}})
+		if r := w.Typed("saved"); r.Refusal != nil {
+			t.Fatalf("Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+
+		w.Store.Fail(jobsuite.OpSetFailure, jobsuite.Once())
+		w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{Answer: &jobsuite.Answer{Err: &jobspec.CallError{Failure: jobspec.CallOther}}})
+		if r := w.Typed("unsaved"); r.Refusal != nil {
+			t.Fatalf("Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+
+		var flags []bool
+		for _, st := range w.Rec.Steps() {
+			if st.Name == jobspec.ActWriteFails {
+				v, _ := st.Fields[jobspec.FieldLineSaved].(bool)
+				flags = append(flags, v)
+			}
+		}
+		if len(flags) != 2 || !flags[0] || flags[1] {
+			t.Fatalf("ActWriteFails FieldLineSaved flags = %v, want [true false]", flags)
+		}
+	})
+}
+
+func TestPanickedReportsWriteFailsOnlyForStepWrite(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		w := jobsuite.NewWorld(t, newEngine)
+		defer w.Finish()
+
+		boom := jobsuite.Boom()
+		w.Model.Next(jobspec.RoleNarrator, jobsuite.Plan{Answer: &boom})
+		if r := w.Typed("panic write"); r.Refusal != nil {
+			t.Fatalf("Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+
+		w.Model.Next(jobspec.RoleQuantifier, jobsuite.Plan{Answer: &boom})
+		if r := w.Typed("panic quantify"); r.Refusal != nil {
+			t.Fatalf("Send refused: %+v", r.Refusal)
+		}
+		w.Settle()
+
+		var writeFails, panics int
+		for _, st := range w.Rec.Steps() {
+			switch st.Name {
+			case jobspec.ActWriteFails:
+				if st.Fields[jobspec.FieldKind] == string(jobspec.FailInternal) {
+					writeFails++
+				}
+			case jobspec.ActPanic:
+				panics++
+			}
+		}
+		if writeFails != 1 || panics != 1 {
+			t.Fatalf("writeFails(internal)=%d panics=%d, want 1 and 1", writeFails, panics)
 		}
 	})
 }
