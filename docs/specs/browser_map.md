@@ -12,7 +12,9 @@ When the client presses Enter on the box of "Front Gates"
 Then the fields of the Room stand beside the Map, and the box has the focus
 When the client deletes this Room, where a starting scenario starts, and answers yes
 Then a notice names "Front Gates" and says why it was not deleted
-When the client presses a plus sign of the box and creates "Gate House"
+When the client presses a plus sign of the box
+Then the notice is gone, and the dialog does not repeat it
+When the client creates "Gate House"
 Then "Gate House" is on the Map, selected, with its fields beside it
 When the client types a new name and leaves the field
 Then the box has the new name
@@ -40,4 +42,12 @@ When the client turns the wheel over the picture, and then presses an arrow key 
 Then the picture scrolls down and to the side
 When the client chooses the last Room in the list of Rooms
 Then its box is in view, with its fields beside the Map
+```
+
+#### Scenario 4: The notice of a refused delete ends when the delete works
+
+```gherkin
+Given a Room whose delete was refused, with its notice
+When the client deletes it again and the delete works
+Then the Room is gone, and so is the notice
 ```

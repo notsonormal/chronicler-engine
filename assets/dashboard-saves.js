@@ -263,6 +263,7 @@ function tellFailedSave(save, xhr, late) {
   // The reason stays at the field through the screen loads that follow.
   if (!gone && showDraft(draft)) return;
   showNotice(draft.name + ": " + draft.message, draft.detail, "save");
+  noticedDraft = draft.key;
   if (gone) {
     dropDraft(draft);
     if (hasText(draft)) showTextToCopy(draft);
@@ -274,6 +275,24 @@ function tellFailedSave(save, xhr, late) {
   link.textContent = "Open it, with your text";
   noticeElement().querySelector("[data-report]").append(link);
 }
+
+// The draft whose failure the notice tells, when a screen has no field to tell it at.
+let noticedDraft = "";
+
+function endNoticeOf(key) {
+  if (noticedDraft !== key || noticeElement().dataset.source !== "save") return;
+  noticedDraft = "";
+  clearNotice();
+}
+
+// A refusal with no text to give back, such as that of a delete, ends when the person goes on to a
+// dialog, which would show it under its buttons.
+document.addEventListener("dialog:opening", function () {
+  const draft = drafts.get(noticedDraft);
+  if (draft && hasText(draft)) return;
+  if (draft) dropDraft(draft);
+  endNoticeOf(noticedDraft);
+});
 
 // The server has what save sent. The record ends unless the person has typed since.
 function settleDraft(save) {
@@ -294,6 +313,7 @@ function finishSave(save, xhr, late) {
   const done = outcomeOfStatus(xhr ? xhr.status : 0) === "done";
   fireSaveEvent("save:answered", { element: element, xhr: xhr, done: done });
   if (done) {
+    endNoticeOf(save.draft.key);
     settleDraft(save);
     afterScreenShows(xhr.getResponseHeader("X-Revision")).then(() => {
       const flag = element.getAttribute("data-saved-flag");

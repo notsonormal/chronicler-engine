@@ -33,6 +33,9 @@ test("a person adds a Room beside another one on the Map, renames it, and delete
 
   await page.getByRole("button", { name: "Add a Room south of Front Gates" }).click();
   const dialog = page.locator("#edit-dialog");
+  // The refusal ends here, and does not show again under the buttons of the dialog.
+  await expect(page.locator("#notice")).toBeHidden();
+  await expect(page.locator("#edit-dialog-status")).toBeEmpty();
   await dialog.locator('input[name="name"]').fill("Gate House");
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden();
@@ -103,4 +106,29 @@ test("a large Map scrolls with the mouse and the keyboard, and shows the Room th
   await page.locator(".map-bar select", { hasText: "Find a Room" }).selectOption({ label: "Hall 150 (Barracks)" });
   await expect(drawerName(page)).toHaveValue("Hall 150");
   await expect(box(page, "Hall 150")).toBeInViewport();
+});
+
+// [docs/specs/browser_map.md] SCENARIO: 4
+test("the notice of a refused delete ends when the delete works", async ({ page, launch }) => {
+  await openMap(page, await launch(), "redmist_estate");
+  const count = await boxes(page).count();
+  await box(page, "Front Gates").press("Enter");
+  await page.getByRole("button", { name: "Add a Room south of Front Gates" }).click();
+  await page.locator('#edit-dialog input[name="name"]').fill("Gate House");
+  await page.locator('#edit-dialog button[type="submit"]').click();
+  await expect(drawerName(page)).toHaveValue("Gate House");
+  let refuse = true;
+  await page.route("**/worlds/redmist_estate/rooms/*/delete", async (route) => {
+    if (!refuse) return route.fallback();
+    refuse = false;
+    await route.fulfill({ status: 400, body: "This Room is in use." });
+  });
+  const remove = page.locator('.map-drawer [id^="world-room-delete"]');
+  await acceptDialogs(page, { once: true });
+  await remove.click();
+  await expect(page.locator("#notice")).toContainText("This Room is in use.");
+  await acceptDialogs(page, { once: true });
+  await remove.click();
+  await expect(boxes(page)).toHaveCount(count);
+  await expect(page.locator("#notice")).toBeHidden();
 });

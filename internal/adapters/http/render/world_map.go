@@ -20,8 +20,8 @@ type worldMapData struct {
 	// AtMoment says that the map is shown at a moment, and At how its Place was taken.
 	AtMoment bool
 	At       []sentencePart
-	Areas          []mapAreaData
-	Player         *playerMapData
+	Areas    []mapAreaData
+	Player   *playerMapData
 
 	Drawer *mapDrawer
 }

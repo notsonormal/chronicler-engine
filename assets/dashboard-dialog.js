@@ -28,6 +28,7 @@ function openEditDialogWithTemplate(template, opener) {
   dialogOpenerId = opener && opener.id ? opener.id : "";
   editDialogBody.replaceChildren(template.content.cloneNode(true));
   if (!editDialog.open) {
+    fireScreenEvent("dialog:opening");
     editDialog.showModal();
     editDialog.scrollTop = 0;
   }
@@ -44,6 +45,7 @@ document.body.addEventListener("htmx:afterSwap", function (evt) {
   const request = evt.detail.requestConfig;
   if (!editDialog.open) {
     dialogOpenerId = request && request.elt ? request.elt.id : "";
+    fireScreenEvent("dialog:opening");
     editDialog.showModal();
     // A closed dialog keeps its scroll position, so the last form's scroll would hide this form's title.
     editDialog.scrollTop = 0;

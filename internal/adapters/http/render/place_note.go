@@ -21,13 +21,18 @@ func partHref(key ident.WorldKey, ref world.PartRef) string {
 
 func placeSentence(key ident.WorldKey, n worldeditor.PlaceNote) []sentencePart {
 	if n.Place == nil {
-		return []sentencePart{{Text: "The World does not say where the player is at “" + n.Objective + "”: neither it, its Events nor an Objective that it needs has a Place."}}
+		return []sentencePart{{Text: "The World does not say where the player is at “" + n.Objective + "”: neither it, its Events, a starting scenario nor an Objective that it needs names a Place."}}
 	}
 	named := func(p *worldeditor.NamedPart) sentencePart {
 		return sentencePart{Text: p.Name, Href: partHref(key, p.Ref)}
 	}
 	out := []sentencePart{{Text: "“" + n.Objective + "” has no Place. The player is put in "}, named(n.Place)}
 	switch {
+	case n.Scenario != nil && n.Needed != nil:
+		out = append(out, sentencePart{Text: ", where the starting scenario "}, named(n.Scenario), sentencePart{Text: " begins with "}, named(n.Needed),
+			sentencePart{Text: ", which it needs."})
+	case n.Scenario != nil:
+		out = append(out, sentencePart{Text: ", where the starting scenario "}, named(n.Scenario), sentencePart{Text: " begins with it."})
 	case n.Event != nil && n.Needed != nil:
 		out = append(out, sentencePart{Text: ", where the Event "}, named(n.Event), sentencePart{Text: " of "}, named(n.Needed),
 			sentencePart{Text: " happens, an Objective that it needs."})
