@@ -22,7 +22,7 @@ func appWithMap(t *testing.T) *harness.App {
 		{ID: "vault", Name: "Old Vault", Description: "West is the hall.", Hidden: true, Exits: map[string]ident.RoomID{"west": "hall"}},
 		{ID: "shed", Name: "Shed", Description: "A shed.", Exits: map[string]ident.RoomID{"north": "gate"}},
 	}}}
-	w.Objectives = []world.Objective{{Key: "arrive", Direction: "Enter."}, {Key: "loot", Needs: []ident.ObjectiveKey{"arrive"}, Shows: []ident.RoomID{"vault"}}}
+	w.Objectives = []world.Objective{{Key: "arrive", Direction: "Enter.", Place: "gate"}, {Key: "loot", Needs: []ident.ObjectiveKey{"arrive"}, Shows: []ident.RoomID{"vault"}}}
 	w.Triggers = []world.Trigger{{Key: "bell", RoomID: "hall", Narration: &world.TriggerNarration{Name: "The bell", Direction: "It tolls."}}}
 	return harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) {
 		s.Worlds, s.Characters, s.Personas = []world.World{w}, chars, personas
@@ -91,7 +91,27 @@ func TestMapAtAMomentHasOnlyWhatThePlayerKnows(t *testing.T) {
 	if strings.Contains(atEvent, `data-room-id="vault"`) {
 		t.Error("the picture shows a Room that the player does not know")
 	}
-	contains(t, mapOf(t, a, "objective/loot"), `data-room-id="vault"`)
+	loot := mapOf(t, a, "objective/loot")
+	contains(t, loot, `data-room-id="vault"`, "“Loot” has no Place. The player is put in", "Keep Gate", "which it needs.")
+}
+
+// [docs/specs/map.md] SCENARIO: 7
+func TestTheMapAtAnObjectiveTakesThePlaceOfItsEventOrGuessesNothing(t *testing.T) {
+	t.Parallel()
+	a := appWithMap(t)
+	if rec := a.Post("/worlds/keep/objectives/arrive", url.Values{"place": {""}}); rec.Code != 200 {
+		t.Fatalf("clear the Place = %d %s", rec.Code, rec.Body)
+	}
+	unknown := mapOf(t, a, "objective/loot")
+	contains(t, unknown, "The World does not say where the player is at “Loot”")
+	if strings.Contains(unknown, "data-room-id=") {
+		t.Error("a map is drawn for a moment whose Place is not known")
+	}
+	if rec := a.Post("/worlds/keep/events/bell", url.Values{"objective": {"arrive"}}); rec.Code != 200 {
+		t.Fatalf("move the Event = %d %s", rec.Code, rec.Body)
+	}
+	contains(t, mapOf(t, a, "objective/loot"), "Great Hall", "where the Event", "an Objective that it needs.")
+	contains(t, mapOf(t, a, "objective/arrive"), "has no Place. The player is put in", "where its Event")
 }
 
 // [docs/specs/map.md] SCENARIO: 4

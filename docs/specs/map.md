@@ -60,3 +60,13 @@ Given a World with one Room
 When the client opens its Map
 Then the Map draws that Room
 ```
+
+#### Scenario 7: The Map at an Objective without a Place says which Place it took, and guesses none
+
+```gherkin
+Given an Objective without a Place that needs another one
+When neither of them has a Place or an Event in a Place
+Then the Map at the first one says that the World does not say where the player is, and draws no map
+When the needed one has an Event in a Room
+Then the Map puts the player there and says which Event of which Objective it took
+```

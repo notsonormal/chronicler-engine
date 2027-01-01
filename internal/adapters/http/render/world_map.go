@@ -17,6 +17,9 @@ type worldMapData struct {
 	// Rooms and Moments lead to a Room of the map and to the map as the player sees it. Each value is
 	// an address.
 	Rooms, Moments []views.ChoiceOption
+	// AtMoment says that the map is shown at a moment, and At how its Place was taken.
+	AtMoment bool
+	At       []sentencePart
 	Areas          []mapAreaData
 	Player         *playerMapData
 
@@ -52,7 +55,7 @@ type mapDrawer struct {
 // that the image of the selected Room can be picked from.
 func (r *Renderer) WorldMap(v worldeditor.MapScreen, images []views.PickableImage) (string, error) {
 	address := MapAddress(v.Key, v.Selected)
-	if v.Player != nil {
+	if v.Moment != (world.PartRef{}) {
 		address = MomentAddress(v.Key, v.Moment)
 	}
 	base := "/fragment/worlds/" + url.PathEscape(string(v.Key))
@@ -100,6 +103,10 @@ func (r *Renderer) WorldMap(v worldeditor.MapScreen, images []views.PickableImag
 		}
 		data.Areas = append(data.Areas, drawn)
 	}
+	if v.At != nil {
+		data.At = placeSentence(v.Key, *v.At)
+	}
+	data.AtMoment = v.Moment != (world.PartRef{})
 	if v.Player != nil {
 		player := &playerMapData{Map: *v.Player}
 		for _, place := range v.Player.OtherPlaces {

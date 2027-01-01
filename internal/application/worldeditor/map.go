@@ -29,6 +29,9 @@ type MapScreen struct {
 	// it, and Moment the chosen one.
 	Moments []Moment
 	Moment  world.PartRef
+	// At says where the player was put at a moment that names no Place. Player is nil when the
+	// World does not say it.
+	At *PlaceNote
 
 	// Selected is the Room or Region of the drawer, and Part its page. Both are empty when none is.
 	Selected world.PartRef
@@ -85,13 +88,18 @@ func mapScreen(c world.Contents, selected, moment world.PartRef) MapScreen {
 		screen.Moments = append(screen.Moments, Moment{Ref: world.PartRef{Kind: world.PartObjective, Key: string(k)}, Name: o.DisplayName()})
 	}
 	for _, t := range w.Triggers {
-		if placeOf(t) != "" {
+		if t.Place() != "" {
 			screen.Moments = append(screen.Moments, Moment{Ref: world.PartRef{Kind: world.PartTrigger, Key: string(t.Key)}, Name: t.DisplayName(), Tag: t.Kind().String()})
 		}
 	}
 	if slices.ContainsFunc(screen.Moments, func(m Moment) bool { return m.Ref == moment }) {
-		player := playerMap(w, moment)
-		screen.Moment, screen.Player = moment, &player
+		screen.Moment = moment
+		if moment.Kind == world.PartObjective {
+			screen.At = placeNote(w, ident.ObjectiveKey(moment.Key))
+		}
+		if drawn, _, found := playerMap(w, moment); found {
+			screen.Player = &drawn
+		}
 		return screen
 	}
 	for _, area := range roommap.Whole(w) {
@@ -119,46 +127,27 @@ func mapScreen(c world.Contents, selected, moment world.PartRef) MapScreen {
 	return screen
 }
 
-// placeOf is the Room or Region in which the Trigger happens, or "".
-func placeOf(t world.Trigger) string {
-	if t.RoomID != "" {
-		return string(t.RoomID)
-	}
-	return string(t.RegionID)
-}
-
 // playerMap is the Room map of a Game that starts at the moment: at its Objective, or the one that an
-// Event or a Nudge belongs to, with the player in its Place. A Place that is a Region means its first
-// Room, and a moment without a Place means the Room of the first starting scenario.
-func playerMap(w world.World, moment world.PartRef) roommap.Map {
+// Event or a Nudge belongs to, with the player in its Place. A moment without a Place of its own
+// takes the one of its Objective, and standing says which. found is false when the World does not
+// say where the player is.
+func playerMap(w world.World, moment world.PartRef) (drawn roommap.Map, standing world.Standing, found bool) {
 	var scenario world.Scenario
-	key, place := ident.ObjectiveKey(moment.Key), ""
+	key := ident.ObjectiveKey(moment.Key)
 	if moment.Kind == world.PartTrigger {
 		i := slices.IndexFunc(w.Triggers, func(t world.Trigger) bool { return string(t.Key) == moment.Key })
-		key, place = w.Triggers[i].Objective, placeOf(w.Triggers[i])
+		key, standing.Place = w.Triggers[i].Objective, w.Triggers[i].Place()
+		found = w.PlaceName(standing.Place) != ""
 	}
 	if o, ok := w.Objective(key); ok {
 		scenario.Objectives = []ident.ObjectiveKey{o.Key}
-		if place == "" {
-			place = string(o.Place)
+		if !found {
+			standing, found = w.ObjectiveStanding(o.Key)
 		}
 	}
-	room := ident.RoomID(place)
-	if _, ok := w.Map.Room(room); !ok {
-		room = ""
-		for _, region := range w.Map.Regions {
-			if string(region.ID) == place && len(region.Rooms) > 0 {
-				room = region.Rooms[0].ID
-			}
-		}
+	room, ok := w.PlaceRoom(standing.Place)
+	if !found || !ok {
+		return roommap.Map{}, standing, false
 	}
-	if room == "" && len(w.Scenarios) > 0 {
-		room = w.Scenarios[0].StartingRoomID
-	}
-	if room == "" {
-		if rooms := w.Map.Rooms(); len(rooms) > 0 {
-			room = rooms[0].ID
-		}
-	}
-	return roommap.Build(w, []story.SwipeState{story.StartingState(&scenario, w, room)})
+	return roommap.Build(w, []story.SwipeState{story.StartingState(&scenario, w, room)}), standing, true
 }
