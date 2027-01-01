@@ -18,83 +18,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-type Op string
-
-// OpUpdate faults the commit of a whole Update.
-const (
-	// OpSetFailure is the write of a failure line (R38). The clear of a line, SetFailure(nil), is
-	// OpClearFailure: R38 says only that a line cannot be saved, and the spec has no failed clear.
-	OpSetFailure           Op = "SetFailure"
-	OpClearFailure         Op = "ClearFailure"
-	OpSaveText             Op = "SaveText"
-	OpAddSwipe             Op = "AddSwipe"
-	OpAddEvent             Op = "AddEvent"
-	OpSaveQuantifierResult Op = "SaveQuantifierResult"
-	OpSetDock              Op = "SetDock"
-	OpSwitchSwipe          Op = "SwitchSwipe"
-	OpDeleteLast           Op = "DeleteLast"
-	OpShowDraft            Op = "ShowDraft"
-	OpDraftUse             Op = "DraftUse"
-	OpAddChatRequest       Op = "AddChatRequest"
-	OpRemoveChatRequest    Op = "RemoveChatRequest"
-	OpStoreDraft           Op = "StoreDraft"
-	OpSaveMemory           Op = "SaveMemory"
-	OpSaveSettings         Op = "SaveSettings"
-	OpSavePlayerChanges    Op = "SavePlayerChanges"
-	OpResetPlayerField     Op = "ResetPlayerField"
-	OpSetCardChangeUndone  Op = "SetCardChangeUndone"
-	OpEdit                 Op = "Edit"
-	OpSetRoom              Op = "SetRoom"
-	OpUpdate               Op = "Update"
-	OpRecordCall           Op = "RecordCall"
-	OpInitial              Op = "Initial"
-	OpSetInitial           Op = "SetInitial"
-	OpReset                Op = "Reset"
-	OpDelete               Op = "Delete"
-)
-
-func ReadOp(r jobspec.Record) Op { return Op("read " + string(r)) }
-
-var ErrInjected = errors.New("injected store failure")
-
-var ErrNotStored = errors.New("the Game is not stored")
-
-type Fault struct {
-	op    Op
-	game  jobspec.GameID
-	err   error
-	skip  int
-	times int // -1: no limit
-	hits  int
-	s     *Store
-}
-
-type FaultOpt func(*Fault)
-
-func ForGame(id jobspec.GameID) FaultOpt { return func(f *Fault) { f.game = id } }
-
-// A read answers the error inside a *jobspec.ReadError, except jobspec.ErrNoRoom, which a read
-// answers as it is.
-func With(err error) FaultOpt { return func(f *Fault) { f.err = err } }
-
-func Skip(n int) FaultOpt { return func(f *Fault) { f.skip = n } }
-
-func Times(n int) FaultOpt { return func(f *Fault) { f.times = n } }
-
-func Once() FaultOpt { return Times(1) }
-
-func (f *Fault) Clear() {
-	f.s.mu.Lock()
-	defer f.s.mu.Unlock()
-	f.s.faults = slices.DeleteFunc(f.s.faults, func(x *Fault) bool { return x == f })
-}
-
-func (f *Fault) Hits() int {
-	f.s.mu.Lock()
-	defer f.s.mu.Unlock()
-	return f.hits
-}
-
 type draftRec struct {
 	id   jobspec.DraftID
 	text string
@@ -170,13 +93,13 @@ func (g *gameRec) clone() *gameRec {
 // One mutex serializes everything including Update, so holding a Tx across a wait blocks all Games.
 type Store struct {
 	gate
+	faultRegistry
 	mu         sync.Mutex
 	games      map[jobspec.GameID]*gameRec
 	initial    jobspec.GameID
 	hasInitial bool
 	seq        int
 	calls      []jobspec.CallRecord
-	faults     []*Fault
 	firedNext  []*jobspec.Fired
 	updates    int
 }
@@ -220,49 +143,7 @@ func (s *Store) newMessage(kind jobspec.StoryKind, text string) *messageRec {
 }
 
 func (s *Store) Fail(op Op, opts ...FaultOpt) *Fault {
-	f := &Fault{op: op, times: -1, s: s}
-	for _, o := range opts {
-		o(f)
-	}
-	if f.err == nil {
-		f.err = ErrInjected
-		if op == OpSaveQuantifierResult {
-			f.err = jobspec.ErrContradiction
-		}
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.faults = append(s.faults, f)
-	return f
-}
-
-// The mutex is held.
-func (s *Store) check(op Op, game jobspec.GameID) error {
-	for _, f := range s.faults {
-		if f.op != op || (f.game != 0 && f.game != game) {
-			continue
-		}
-		if f.skip > 0 {
-			f.skip--
-			continue
-		}
-		if f.times == 0 {
-			continue
-		}
-		if f.times > 0 {
-			f.times--
-		}
-		f.hits++
-		return f.err
-	}
-	return nil
-}
-
-func (s *Store) readErr(record jobspec.Record, err error) error {
-	if errors.Is(err, jobspec.ErrNoRoom) {
-		return err
-	}
-	return &jobspec.ReadError{Record: record, Err: err}
+	return s.fail(op, opts...)
 }
 
 func (s *Store) game(id jobspec.GameID) (*gameRec, error) {
@@ -279,12 +160,12 @@ func (s *Store) read(ctx context.Context, id jobspec.GameID, record jobspec.Reco
 		return err
 	}
 	if err := s.check(ReadOp(record), id); err != nil {
-		return s.readErr(record, err)
+		return wrapReadError(record, err)
 	}
 	if g == nil {
 		var err error
 		if g, err = s.game(id); err != nil {
-			return s.readErr(record, err)
+			return wrapReadError(record, err)
 		}
 	}
 	get(g)

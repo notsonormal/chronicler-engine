@@ -7,10 +7,16 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/memstore"
+	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/jobsteps"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/application/revision"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 type Constructor func(jobspec.Deps) jobspec.Engine
@@ -26,6 +32,8 @@ type World struct {
 	T      testing.TB
 	Eng    jobspec.Engine
 	Store  *Store
+	Real   *realStore
+	Mem    ports.Store
 	Model  *Model
 	Clock  *Clock
 	Memory *Memory
@@ -40,6 +48,7 @@ type World struct {
 	box       *actionBox
 	closed    bool
 	ctor      Constructor
+	storyMem  jobspec.StoryMemory
 }
 
 type Option func(*World)
@@ -76,13 +85,128 @@ func NewWorld(t testing.TB, ctor Constructor, opts ...Option) *World {
 	return w
 }
 
+func realShipped() ports.Shipped {
+	shipped := storetest.DefaultShipped()
+	for i := range shipped.Worlds {
+		if shipped.Worlds[i].Key != "alpha" {
+			continue
+		}
+		// Keep a single opening Scenario (one Swipe) and prevent background Triggers from
+		// firing unless a scenario enters the vault Room.
+		for _, sc := range shipped.Worlds[i].Scenarios {
+			if sc.ID == shipped.Worlds[i].DefaultScenarioID {
+				shipped.Worlds[i].Scenarios = []world.Scenario{sc}
+				break
+			}
+		}
+		for j := range shipped.Worlds[i].Objectives {
+			shipped.Worlds[i].Objectives[j].DoneBy = ""
+		}
+		if len(shipped.Worlds[i].Map.Regions) > 0 {
+			shipped.Worlds[i].Map.Regions[0].Rooms = append(shipped.Worlds[i].Map.Regions[0].Rooms, world.Room{
+				ID:          "vault",
+				Name:        "Vault",
+				Description: "A locked stone vault.",
+				RegionID:    shipped.Worlds[i].Map.Regions[0].ID,
+			})
+		}
+		shipped.Worlds[i].Triggers = append(shipped.Worlds[i].Triggers, world.Trigger{
+			Key:       "trig-vault",
+			RoomID:    "vault",
+			Repeat:    true,
+			Narration: &world.TriggerNarration{Name: "Vault Door", Direction: "the door opens"},
+		})
+	}
+	return shipped
+}
+
+func newRealWorld(t testing.TB, ctor Constructor, opts ...Option) *World {
+	t.Helper()
+	clock := NewClock()
+	w := &World{
+		T: t, Clock: clock, Rec: newRecorder(), ctor: ctor,
+	}
+	w.box = newActionBox(w.Rec)
+	for _, o := range opts {
+		o(w)
+	}
+	mem, err := memstore.Open(ports.Options{Shipped: realShipped(), Clock: clock.Now})
+	if err != nil {
+		t.Fatalf("memstore.Open: %v", err)
+	}
+	ctx := context.Background()
+	cfg, err := mem.Settings(ctx)
+	if err != nil {
+		t.Fatalf("mem.Settings: %v", err)
+	}
+	wAlpha, err := mem.World(ctx, "alpha")
+	if err != nil {
+		t.Fatalf("mem.World: %v", err)
+	}
+	bundle, ok := cfg.PresetsOf(wAlpha.NarratorMode)
+	if !ok {
+		t.Fatalf("PresetsOf(%s): missing", wAlpha.NarratorMode)
+	}
+	svc := games.New(mem, clock, nil, nil)
+	names := [2]string{"First", "Second"}
+	for i := range 2 {
+		gs := story.SettingsOf(wAlpha, bundle)
+		gs.OptionsAlwaysOn = w.Toggle[i]
+		id, err := svc.Create(ctx, games.CreateRequest{
+			WorldKey: "alpha", PersonaKey: "hero-alpha",
+			DisplayName: names[i],
+			Settings:    &gs,
+		})
+		if err != nil {
+			t.Fatalf("games.Create(%s): %v", names[i], err)
+		}
+		w.Games[i] = id
+	}
+	if err := mem.SetInitialGame(ctx, w.Games[0]); err != nil {
+		t.Fatalf("SetInitialGame: %v", err)
+	}
+	steps := jobsteps.New(mem, nil, clock, func(string) string { return "" }, nil)
+	w.Mem = mem
+	w.Real = newRealStore(steps.Store())
+	w.Model = newModelWithStore(mem)
+	w.storyMem = steps.StoryMemory()
+	w.Rec.Harness(jobspec.ActStart, fieldsOf(
+		jobspec.FieldGames, []string{w.Games[0].String(), w.Games[1].String()},
+		jobspec.FieldActive, w.Games[0].String(),
+		jobspec.FieldToggles, []bool{w.Toggle[0], w.Toggle[1]}))
+	w.Eng = w.build()
+	if w.Eng == nil {
+		t.Fatalf("the constructor answered nil")
+	}
+	w.pageGame = w.Games[0]
+	return w
+}
+
+func (w *World) jobStore() jobspec.Store {
+	if w.Real != nil {
+		return w.Real
+	}
+	return w.Store
+}
+
+func (w *World) failStore(op Op, opts ...FaultOpt) *Fault {
+	if w.Real != nil {
+		return w.Real.Fail(op, opts...)
+	}
+	return w.Store.Fail(op, opts...)
+}
+
 func (w *World) build() jobspec.Engine {
 	w.Ledger = revision.New(nil)
+	mem := w.storyMem
+	if mem == nil {
+		mem = w.Memory
+	}
 	return w.ctor(jobspec.Deps{
-		Store:       w.Store,
+		Store:       w.jobStore(),
 		Model:       w.Model,
 		Clock:       w.Clock,
-		StoryMemory: w.Memory,
+		StoryMemory: mem,
 		Ledger:      w.Ledger,
 		Observer:    w.box,
 	})
@@ -118,7 +242,7 @@ func (w *World) Load() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.Rec.Harness(jobspec.ActPageLoad, fieldsOf())
-	active, ok, _ := w.Store.Initial(context.Background())
+	active, ok, _ := w.jobStore().Initial(context.Background())
 	if !ok {
 		w.pageGame, w.pageStale = 0, true
 		return
@@ -138,6 +262,13 @@ func (w *World) ref() jobspec.GameRef {
 func (w *World) Ref() jobspec.GameRef { return w.ref() }
 
 func (w *World) Last() jobspec.MessageID {
+	if w.Mem != nil {
+		msgs, err := w.Mem.Story(context.Background(), w.PageGame())
+		if err != nil || len(msgs) == 0 {
+			return 0
+		}
+		return msgs[len(msgs)-1].ID
+	}
 	snap := w.Store.Peek(w.PageGame())
 	if snap == nil {
 		return 0
@@ -148,7 +279,14 @@ func (w *World) Last() jobspec.MessageID {
 func (w *World) typing(text string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.pageStale || w.Store.Peek(w.pageGame) == nil {
+	if w.pageStale {
+		return
+	}
+	if w.Mem != nil {
+		if _, err := w.Mem.Game(context.Background(), w.pageGame); err != nil {
+			return
+		}
+	} else if w.Store.Peek(w.pageGame) == nil {
 		return
 	}
 	w.box.typed(w.pageGame, text)
@@ -259,7 +397,14 @@ func (w *World) ChangeRoom(room jobspec.RoomID) jobspec.Reply {
 
 func (w *World) Save(displayName string, optionsAfterNarration bool) jobspec.Reply {
 	w.T.Helper()
-	return w.Eng.SaveGameSettings(context.Background(), w.PageGame(), displayName, story.GameSettings{OptionsAlwaysOn: optionsAfterNarration})
+	chosen := story.GameSettings{OptionsAlwaysOn: optionsAfterNarration}
+	if w.Mem != nil {
+		if g, err := w.Mem.Game(context.Background(), w.PageGame()); err == nil {
+			chosen = g.Settings
+			chosen.OptionsAlwaysOn = optionsAfterNarration
+		}
+	}
+	return w.Eng.SaveGameSettings(context.Background(), w.PageGame(), displayName, chosen)
 }
 
 func (w *World) Autoplay(cycles *int) jobspec.Reply {
@@ -302,6 +447,9 @@ func (w *World) Finish() {
 		return
 	}
 	w.closed = true
+	if w.Mem != nil {
+		defer func() { _ = w.Mem.Close() }()
+	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -331,7 +479,12 @@ func fieldsOf(kv ...any) map[string]any {
 }
 
 func (w *World) Kill() {
-	w.Store.Kill()
+	if w.Real != nil {
+		w.Real.Kill()
+	}
+	if w.Store != nil {
+		w.Store.Kill()
+	}
 	w.Model.Kill()
 	w.Clock.Kill()
 	w.Rec.Kill()

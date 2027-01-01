@@ -13,6 +13,7 @@ type stopRow struct {
 	// hold names the Role whose call is held and which call of that Role (1 is the first).
 	hold  jobspec.Role
 	nth   int
+	fire  bool
 	setup func(c *check)
 	start func(c *check)
 	after func(c *check)
@@ -25,11 +26,18 @@ func (r stopRow) scenarios() []scenario {
 		if late {
 			mode = "late_answer"
 		}
-		out = append(out, scenario{Name: "stop_" + r.name + "_" + mode, Covers: "R27, R29, R43, " + r.covers, Opts: r.opts, Run: func(c *check) {
+		out = append(out, scenario{Name: "stop_" + r.name + "_" + mode, Covers: "R27, R29, R43, " + r.covers, Opts: r.opts, Real: true, Run: func(c *check) {
 			if r.setup != nil {
 				r.setup(c)
 			}
-			for i := 1; i < r.nth; i++ {
+			if r.fire {
+				c.FireTrigger()
+			}
+			startNth := 1
+			if r.fire && r.hold == jobspec.RoleQuantifier {
+				startNth = 2
+			}
+			for i := startNth; i < r.nth; i++ {
 				c.Model.Next(r.hold, Plan{})
 			}
 			c.Model.Next(r.hold, Plan{Hold: true, IgnoreCancel: late})
@@ -39,9 +47,9 @@ func (r stopRow) scenarios() []scenario {
 			c.Accepted("Stop", c.Stop())
 			c.Settle()
 			c.Idle(c.A())
-			stopped := c.Store.Digest()
+			stopped := c.StateDigest()
 			rev := c.Revision()
-			calls := len(c.Store.Calls())
+			calls := c.RecordedCallCount()
 			if late {
 				held.Default()
 				c.Settle()
@@ -52,7 +60,7 @@ func (r stopRow) scenarios() []scenario {
 			}
 			c.Same("the late answer", stopped)
 			c.RevisionIs("the late answer", rev)
-			if got := len(c.Store.Calls()); got != calls {
+			if got := c.RecordedCallCount(); got != calls {
 				c.T.Errorf("the late answer recorded %d calls: it can move the health of a Role", got-calls)
 			}
 			c.Idle(c.A())
@@ -73,33 +81,33 @@ func stopScenarios() []scenario {
 		{name: "quantifier_of_a_narration", covers: "R4", hold: jobspec.RoleQuantifier, nth: 1, start: typedAfter,
 			after: func(c *check) {
 				c.Kinds(c.A(), "Narr Input Narr")
-				if c.Store.Peek(c.A()).Analysed(2) {
+				if c.Analysed(c.A(), 2) {
 					c.T.Errorf("the Narration holds the reading of a stopped Quantifier")
 				}
 			}},
 		{name: "objective_check_of_a_narration", covers: "R4", hold: jobspec.RoleObjectiveCheck, nth: 1, start: typedAfter,
 			after: func(c *check) {
 				c.Kinds(c.A(), "Narr Input Narr")
-				if c.Store.Peek(c.A()).Analysed(2) {
+				if c.Analysed(c.A(), 2) {
 					c.T.Errorf("the Narration holds the reading of a stopped Job")
 				}
 			}},
 		{name: "objective_check_of_the_event_narration", covers: "R4", hold: jobspec.RoleObjectiveCheck, nth: 2,
-			setup: func(c *check) { c.FireNext() }, start: typedAfter,
+			fire: true, start: typedAfter,
 			after: func(c *check) { c.Kinds(c.A(), "Narr Input Narr Event") }},
 		{name: "quantifier_of_an_impersonate", covers: "R13", hold: jobspec.RoleQuantifier, nth: 1,
 			start: func(c *check) { c.Impersonate() },
 			after: func(c *check) { c.Kinds(c.A(), "Narr Imp") }},
 		{name: "event_narrator_call", covers: "R4, R11", hold: jobspec.RoleNarrator, nth: 2,
-			setup: func(c *check) { c.FireNext() }, start: typedAfter,
+			fire: true, start: typedAfter,
 			after: func(c *check) { c.Kinds(c.A(), "Narr Input Narr") }},
 		{name: "quantifier_of_the_event_narration", covers: "R4", hold: jobspec.RoleQuantifier, nth: 2,
-			setup: func(c *check) { c.FireNext() }, start: typedAfter,
+			fire: true, start: typedAfter,
 			after: func(c *check) { c.Kinds(c.A(), "Narr Input Narr Event") }},
 		{name: "options_call", covers: "R19", opts: []Option{Toggles(true, false)}, hold: jobspec.RoleOptions, nth: 1, start: typedAfter,
 			after: func(c *check) {
 				c.Kinds(c.A(), "Narr Input Narr")
-				if got := c.Store.Peek(c.A()).Room(2); got != "hall" {
+				if got := c.Room(c.A(), 2); got != "hall" {
 					c.T.Errorf("room after a Stop in the Options call: %q, want hall", got)
 				}
 				c.Offered(c.A())
@@ -142,7 +150,7 @@ func stopScenarios() []scenario {
 
 func stopOther() []scenario {
 	return []scenario{
-		{Name: "stop_clears_the_failure_line_of_an_idle_game", Covers: "R27, R35", Run: func(c *check) {
+		{Name: "stop_clears_the_failure_line_of_an_idle_game", Covers: "R27, R35", Real: true, Run: func(c *check) {
 			g := c.A()
 			c.Model.Next(jobspec.RoleNarrator, Plan{Answer: ptr(Fail(jobspec.CallOther))})
 			c.Accepted("Action", c.Typed("one"))
@@ -154,7 +162,7 @@ func stopOther() []scenario {
 			c.Settle()
 			c.Idle(g)
 		}},
-		{Name: "stop_acts_on_the_active_game_only", Covers: "R27, R30", Run: func(c *check) {
+		{Name: "stop_acts_on_the_active_game_only", Covers: "R27, R30", Real: true, Run: func(c *check) {
 			a, b := c.A(), c.B()
 			c.HoldNext(jobspec.RoleNarrator)
 			c.Accepted("Action", c.Typed("one"))
@@ -175,12 +183,12 @@ func stopOther() []scenario {
 			c.Settle()
 			c.Idle(a)
 		}},
-		{Name: "stop_that_cannot_read_the_dock_answers_500", Covers: "R27a", Run: func(c *check) {
+		{Name: "stop_that_cannot_read_the_dock_answers_500", Covers: "R27a", Real: true, Run: func(c *check) {
 			g := c.A()
 			c.HoldNext(jobspec.RoleNarrator)
 			c.Accepted("Action", c.Typed("one"))
 			c.Settle()
-			f := c.Store.Fail(ReadOp(jobspec.RecordDock), Once())
+			f := c.FailStore(ReadOp(jobspec.RecordDock), Once())
 			r := c.Stop()
 			if f.Hits() == 0 {
 				c.T.Skip("the design does not read the dock at a Stop: R27a cannot be tested")
@@ -194,7 +202,7 @@ func stopOther() []scenario {
 			c.Idle(g)
 			c.NoLine(g)
 		}},
-		{Name: "stop_during_a_tail_cancels_it", Covers: "R24, R26, R27", Opts: []Option{Toggles(true, false)}, Run: func(c *check) {
+		{Name: "stop_during_a_tail_cancels_it", Covers: "R24, R26, R27", Opts: []Option{Toggles(true, false)}, Real: true, Run: func(c *check) {
 			g := c.A()
 			c.Model.Next(jobspec.RoleOptions, Plan{Hold: true})
 			c.SendTyped("one")

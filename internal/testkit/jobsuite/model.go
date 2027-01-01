@@ -7,7 +7,12 @@ import (
 	"sync"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
 // A call returns the field that fits its Role; Panic makes the call panic in the goroutine of
@@ -61,6 +66,7 @@ type Held struct {
 
 type Model struct {
 	gate
+	store     ports.Store
 	mu        sync.Mutex
 	seq       int
 	plans     map[jobspec.Role][]Plan
@@ -85,12 +91,18 @@ func NewModel() *Model {
 	return &Model{
 		plans: map[jobspec.Role][]Plan{},
 		defaults: map[jobspec.Role]Answer{
-			jobspec.RoleQuantifier:     {QuantifierResult: jobspec.QuantifierResult{Room: "hall", Present: []string{"Mira"}}},
+			jobspec.RoleQuantifier:     {QuantifierResult: jobspec.QuantifierResult{Room: "hall", Present: []string{"aria"}}},
 			jobspec.RoleObjectiveCheck: {},
 			jobspec.RoleOptions:        {Options: []string{"Look around", "Wait"}},
 			jobspec.RoleStoryMemory:    {},
 		},
 	}
+}
+
+func newModelWithStore(store ports.Store) *Model {
+	m := NewModel()
+	m.store = store
+	return m
 }
 
 // For the Narrator and the Draft call an empty Text means a numbered text.
@@ -205,7 +217,93 @@ func (m *Model) Draft(ctx context.Context, call jobspec.Call) (jobspec.NarratorR
 
 func (m *Model) Quantifier(ctx context.Context, call jobspec.Call) (jobspec.QuantifierResult, error) {
 	a, err := m.run(ctx, jobspec.RoleQuantifier, call)
-	return a.QuantifierResult, err
+	res := a.QuantifierResult
+	if m.store != nil && res.State == nil {
+		res = m.withQuantifierState(ctx, call, res, err != nil)
+	}
+	return res, err
+}
+
+func (m *Model) withQuantifierState(ctx context.Context, call jobspec.Call, res jobspec.QuantifierResult, failed bool) jobspec.QuantifierResult {
+	bg := context.WithoutCancel(ctx)
+	g, err := m.store.Game(bg, call.Game)
+	if err != nil {
+		return res
+	}
+	w, err := storyview.LoadWorld(bg, m.store, g.WorldKey)
+	if err != nil {
+		return res
+	}
+	persona, err := m.store.Persona(bg, g.PersonaKey)
+	if err != nil {
+		return res
+	}
+	var applied rules.QuantifierResult
+	if failed && res.Room == "" && len(res.Present) == 0 {
+		if state, ok := currentSwipeState(bg, m.store, call.Game, call.Message); ok {
+			applied = rules.Keeping(state)
+			res.Room = ident.RoomID(applied.Destination)
+			res.Present = make([]string, len(applied.Present))
+			for i, id := range applied.Present {
+				res.Present[i] = string(id)
+			}
+		}
+	} else {
+		present := make([]ident.CharacterID, len(res.Present))
+		for i, p := range res.Present {
+			present[i] = ident.CharacterID(p)
+		}
+		applied = rules.QuantifierResult{
+			Destination: string(res.Room),
+			Present:     present,
+		}
+	}
+	perspective := world.Perspective(call.Settings.Perspective)
+	if perspective == "" {
+		perspective = g.Settings.Perspective
+	}
+	tense := world.Tense(call.Settings.Tense)
+	if tense == "" {
+		tense = g.Settings.Tense
+	}
+	nudges := call.Settings.Nudges
+	if nudges == "" {
+		nudges = g.Settings.Nudges
+	}
+	events := call.Settings.Events
+	if events == "" {
+		events = g.Settings.Events
+	}
+	res.State = &jobspec.QuantifierState{
+		Result:      applied,
+		World:       w,
+		Persona:     persona,
+		Perspective: perspective,
+		Tense:       tense,
+		Nudges:      nudges,
+		Events:      events,
+	}
+	return res
+}
+
+func currentSwipeState(ctx context.Context, st ports.Store, game jobspec.GameID, msgID jobspec.MessageID) (story.SwipeState, bool) {
+	msgs, err := st.Story(ctx, game)
+	if err != nil || len(msgs) == 0 {
+		return story.SwipeState{}, false
+	}
+	target := msgs[len(msgs)-1]
+	if msgID != 0 {
+		for _, m := range msgs {
+			if m.ID == msgID {
+				target = m
+				break
+			}
+		}
+	}
+	if target.ActiveSwipeIndex < 0 || target.ActiveSwipeIndex >= len(target.Swipes) {
+		return story.SwipeState{}, false
+	}
+	return target.Swipes[target.ActiveSwipeIndex].State, true
 }
 
 func (m *Model) ObjectiveCheck(ctx context.Context, call jobspec.Call) (jobspec.ObjectiveCheckResult, error) {
