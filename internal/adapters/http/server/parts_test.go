@@ -3,12 +3,15 @@ package server_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
+	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
+	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
@@ -19,14 +22,19 @@ import (
 var quickForm = world.QuickSetup{
 	Name: " The Lighthouse ", Description: "A lonely rock.", Room: "Lamp room", RoomDescription: "Glass and brass.",
 	Character: "Mara", CharacterDescription: "The keeper.", Opening: "The lamp is dark tonight.",
+	Persona: "Ines", PersonaDescription: " A sailor. ",
 }
 
-// freePersona makes a Persona that plays in any World, because the Quick setup gives a World none.
-func freePersona(t *testing.T, a *harness.App) string {
+// worldPersona is the World Persona that the Quick setup made.
+func worldPersona(t *testing.T, a *harness.App, key ident.WorldKey) world.Persona {
 	t.Helper()
-	p, err := a.Personas.Create(context.Background(), "", world.Persona{Key: "wanderer", CardSheet: world.CardSheet{Name: "Wanderer"}}, catalogue.PortraitUploads{})
-	storetest.WantOK(t, "Create a Persona", err)
-	return string(p.Key)
+	all, err := a.Store.Personas(context.Background())
+	storetest.WantOK(t, "Personas", err)
+	own := slices.DeleteFunc(all, func(p world.Persona) bool { return p.WorldKey != key })
+	if len(own) != 1 {
+		t.Fatalf("World Personas = %+v", own)
+	}
+	return own[0]
 }
 
 func quickWorld(t *testing.T, a *harness.App) (ident.WorldKey, world.World) {
@@ -44,7 +52,7 @@ func TestAGameStartsInAWorldOfTheQuickSetupAndNarrates(t *testing.T) {
 	a := harness.New(t)
 
 	key, w := quickWorld(t, a)
-	a.StartGame(string(key), freePersona(t, a), nil)
+	a.StartGame(string(key), string(worldPersona(t, a, key).Key), nil)
 	a.Model.Queue("narration", mock.Reply{Text: "Mara strikes a match."})
 	a.Run("look around")
 
@@ -57,6 +65,10 @@ func TestAGameStartsInAWorldOfTheQuickSetupAndNarrates(t *testing.T) {
 		scenario.Text != quickForm.Opening || scenario.StartingRoomID != region.Rooms[0].ID ||
 		w.DefaultScenarioID != scenario.ID || len(scenario.Characters) != 1 {
 		t.Errorf("World = %+v", w)
+	}
+	persona := worldPersona(t, a, key)
+	if !strings.HasPrefix(string(persona.Key), "ines_") || persona.Name != "Ines" || persona.Description != "A sailor." {
+		t.Errorf("Persona = %+v", persona)
 	}
 	rows := a.Rows()
 	if got := rows[len(rows)-1].Text; got != "Mara strikes a match." {
@@ -73,12 +85,16 @@ func TestTheQuickSetupNeedsEachNameAndStoresNothingWithout(t *testing.T) {
 	a.Commits.Store(0)
 
 	for _, form := range []world.QuickSetup{
-		{Room: "Lamp room", Character: "Mara"},
-		{Name: "Rock", Character: "Mara"},
-		{Name: "Rock", Room: "Lamp room"},
+		{Room: "Lamp room", Character: "Mara", Persona: "Ines"},
+		{Name: "Rock", Character: "Mara", Persona: "Ines"},
+		{Name: "Rock", Room: "Lamp room", Persona: "Ines"},
+		{Name: "Rock", Room: "Lamp room", Character: "Mara", Persona: " "},
 	} {
 		_, err := a.Worlds.QuickSetup(ctx, form)
 		storetest.WantErr(t, "QuickSetup", err, errtext.ErrInvalidInput)
+		if form.Persona == " " && !strings.Contains(err.Error(), "Persona name cannot be empty.") {
+			t.Errorf("refusal = %v", err)
+		}
 	}
 
 	after, err := a.Store.Worlds(ctx)
@@ -100,6 +116,86 @@ func TestTwoWorldsOfOneQuickSetupGetTheirOwnKeys(t *testing.T) {
 	}
 }
 
+func TestTheCharacterAndThePersonaOfTheQuickSetupMayShareAName(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	form := quickForm
+	form.Persona = form.Character
+
+	key, err := a.Worlds.QuickSetup(context.Background(), form)
+
+	storetest.WantOK(t, "QuickSetup", err)
+	if got := worldPersona(t, a, key).Name; got != "Mara" {
+		t.Errorf("Persona = %q", got)
+	}
+}
+
+// takesKey is a store in which another writer gets a key of the first World that is imported,
+// before that import.
+type takesKey struct {
+	ports.Store
+	take    func(ports.Store, ports.WorldImport) error
+	imports []ports.WorldImport
+}
+
+func (s *takesKey) ImportWorld(ctx context.Context, imp ports.WorldImport) error {
+	if s.imports = append(s.imports, imp); len(s.imports) == 1 {
+		if err := s.take(s.Store, imp); err != nil {
+			return err
+		}
+	}
+	return s.Store.ImportWorld(ctx, imp)
+}
+
+func TestTheQuickSetupTakesOtherKeysWhenOneIsTaken(t *testing.T) {
+	t.Parallel()
+	for name, take := range map[string]func(ports.Store, ports.WorldImport) error{
+		"World key": func(store ports.Store, imp ports.WorldImport) error {
+			return store.ImportWorld(context.Background(), ports.WorldImport{World: imp.World})
+		},
+		"Persona key": func(store ports.Store, imp ports.WorldImport) error {
+			first := world.Persona{Key: imp.Personas[0].Key, CardSheet: world.CardSheet{Name: "First"}}
+			return store.SavePersona(context.Background(), first)
+		},
+		// Only a deleted shipped Persona reserves its key, and no test can ship a random one.
+		"reserved Persona key": func(_ ports.Store, imp ports.WorldImport) error {
+			return &ports.ImportCollisionError{Record: failure.RecordPersona, Key: string(imp.Personas[0].Key), Err: errtext.ErrKeyReserved}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := harness.New(t)
+			store := &takesKey{Store: a.Store, take: take}
+
+			key, err := catalogue.NewWorlds(store).QuickSetup(context.Background(), quickForm)
+
+			storetest.WantOK(t, "QuickSetup", err)
+			if len(store.imports) != 2 {
+				t.Fatalf("%d imports", len(store.imports))
+			}
+			first := store.imports[0]
+			if got := worldPersona(t, a, key).Key; key == first.World.Key || got == first.Personas[0].Key {
+				t.Errorf("keys %q and %q are those of the refused import", key, got)
+			}
+		})
+	}
+}
+
+func TestACharacterEditThatNamesAMissingImageIsInvalidInput(t *testing.T) {
+	t.Parallel()
+	a := harness.New(t)
+	ctx := context.Background()
+	key, w := quickWorld(t, a)
+	gone := "/images/" + strings.Repeat("a", 64)
+
+	_, err := a.Characters.Edit(ctx, key, w.Scenarios[0].Characters[0], world.CharacterEdit{ProfileImage: &gone}, catalogue.PortraitUploads{})
+
+	storetest.WantErr(t, "Edit", err, errtext.ErrInvalidInput)
+	if !strings.Contains(err.Error(), "no longer stored") {
+		t.Errorf("error = %v", err)
+	}
+}
+
 func TestARoomWhereAGameStandsCannotBeDeleted(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
@@ -108,7 +204,7 @@ func TestARoomWhereAGameStandsCannotBeDeleted(t *testing.T) {
 	region := w.Map.Regions[0].ID
 	empty, err := a.Worlds.AddRoom(ctx, key, region, "Cellar")
 	storetest.WantOK(t, "AddRoom", err)
-	a.StartGame(string(key), freePersona(t, a), nil)
+	a.StartGame(string(key), string(worldPersona(t, a, key).Key), nil)
 	// Neither the starting scenario nor a Region keeps the Room, so only the Game does.
 	_, err = a.Worlds.DeleteScenario(ctx, key, w.Scenarios[0].ID)
 	storetest.WantOK(t, "DeleteScenario", err)

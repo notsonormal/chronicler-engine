@@ -112,10 +112,10 @@ func (s *Worlds) QuickSetup(ctx context.Context, form world.QuickSetup) (ident.W
 		if err != nil {
 			return "", refused(err)
 		}
-		err = s.store.ImportWorld(ctx, ports.WorldImport{World: c.World, Characters: c.CharacterList()})
-		// A World key that is taken, or was deleted, asks for another tag.
+		err = s.store.ImportWorld(ctx, ports.WorldImport{World: c.World, Characters: c.CharacterList(), Personas: c.PersonaList()})
+		// A key of the World or of the Persona that is taken, or was deleted, asks for other tags.
 		var taken *ports.ImportCollisionError
-		if errors.As(err, &taken) && taken.Record == failure.RecordWorld {
+		if errors.As(err, &taken) && (taken.Record == failure.RecordWorld || taken.Record == failure.RecordPersona) {
 			continue
 		}
 		if err != nil {

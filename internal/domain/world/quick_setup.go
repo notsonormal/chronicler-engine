@@ -7,7 +7,7 @@ import (
 )
 
 // QuickSetup is the one form that makes a playable World. The names must not be empty. The
-// descriptions and the opening may be.
+// descriptions and the opening may be. The Persona is the World Persona that the player plays.
 type QuickSetup struct {
 	Name                 string
 	Description          string
@@ -15,11 +15,13 @@ type QuickSetup struct {
 	RoomDescription      string
 	Character            string
 	CharacterDescription string
+	Persona              string
+	PersonaDescription   string
 	Opening              string
 }
 
-// NewContents makes the World of the form: one Region with one Room, one Character, and one
-// starting scenario in that Room with her in it. The Region and the scenario have the name of the
+// NewContents makes the World of the form: one Region with one Room, one Character, one World
+// Persona, and one starting scenario in that Room with the Character in it. The Region and the scenario have the name of the
 // World. newTag gives a new tag for each key.
 func (q QuickSetup) NewContents(newTag func() string) (Contents, error) {
 	name, key, err := newNamed(q.Name, "World", newTag())
@@ -47,6 +49,9 @@ func (q QuickSetup) NewContents(newTag func() string) (Contents, error) {
 	if _, err := c.EditCharacter(character, CharacterEdit{Description: &q.CharacterDescription}); err != nil {
 		return Contents{}, err
 	}
+	if err := c.addPersona(q.Persona, q.PersonaDescription, newTag()); err != nil {
+		return Contents{}, err
+	}
 	scenario, err := c.World.AddScenario(name, room, newTag())
 	if err != nil {
 		return Contents{}, err
@@ -57,4 +62,19 @@ func (q QuickSetup) NewContents(newTag func() string) (Contents, error) {
 	}
 	c.World.DefaultScenarioID = scenario
 	return c, nil
+}
+
+// addPersona puts the first World Persona into c.
+func (c *Contents) addPersona(name, description, tag string) error {
+	name, key, err := newNamed(name, "Persona", tag)
+	if err != nil {
+		return err
+	}
+	card := CardSheet{Name: name, Description: strings.TrimSpace(description)}
+	sheet, err := PrepareCardSheet("", card, nil, "Persona", CardScopePhrase(c.World.Name))
+	if err != nil {
+		return err
+	}
+	c.Personas[ident.PersonaKey(key)] = sheet
+	return nil
 }
