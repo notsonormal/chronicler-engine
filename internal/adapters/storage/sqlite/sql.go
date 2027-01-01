@@ -1,8 +1,6 @@
 package sqlite
 
-// schemaSQL is the schema SQLite stored at Version 24, kept verbatim so the stored sqlite_master
-// text matches a database that went through the earlier migrations. Never edit it in place: a
-// schema change adds a Migration with a higher Version.
+// Never edit schemaSQL in place: a schema change adds a Migration with a higher Version.
 const schemaSQL = `
 CREATE TABLE settings (
     id               INTEGER PRIMARY KEY CHECK (id = 1),

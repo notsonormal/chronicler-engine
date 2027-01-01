@@ -8,8 +8,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 )
 
-// The schema is folded into one Migration at the newest Version, so a database the current
-// engine wrote already has this Version and opens without running it.
 func Migrations() []ports.Migration {
 	return []ports.Migration{
 		{Version: 24, Name: "schema", SQL: schemaSQL},
