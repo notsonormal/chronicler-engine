@@ -196,12 +196,14 @@ func DefaultFormContracts() []FormContract {
 		},
 		{
 			File:   tmpl + "world_form.html",
-			Marker: `hx-post="{{.FormAction}}"`,
-			// Shared create/edit form keeps key readonly (still submitted); updateWorld reads key from the URL path.
-			Handlers: []HandlerContract{
-				{Func: "createWorld"},
-				{Func: "updateWorld", IgnoredFormFields: []string{"key"}},
-			},
+			Marker: `hx-post="/worlds/{{.Key}}"`,
+			// The key is readonly and still submitted; updateWorld reads it from the URL path.
+			Handlers: []HandlerContract{{Func: "updateWorld", IgnoredFormFields: []string{"key"}}},
+		},
+		{
+			File:     tmpl + "world_editor.html",
+			Marker:   `id="world-quick-setup"`,
+			Handlers: []HandlerContract{{Func: "quickSetup"}},
 		},
 		{
 			File:     tmpl + "world_import_form.html",

@@ -13,6 +13,7 @@ function activateTab(btn) {
     .querySelectorAll(".tab-content")
     .forEach((c) => c.classList.remove("active"));
   btn.classList.add("active");
+  writeWorldsHash(btn.dataset.tab === "worlds" ? screenRoot.dataset.worldsAddress : "");
   if (!panel) return;
   panel.classList.add("active");
   if (leaving && leaving !== panel) leaveSection(leaving);

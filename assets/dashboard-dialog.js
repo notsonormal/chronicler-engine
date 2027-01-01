@@ -113,7 +113,7 @@ let readyCopiedEditor = null;
 
 function copiedEditControl(editUrl) {
   if (!editUrl) return null;
-  return Array.from(document.querySelectorAll(".world-pane-actions [hx-get]")).find(
+  return Array.from(document.querySelectorAll('[data-part="worlds"] [hx-get]')).find(
     (control) => control.getAttribute("hx-get") === editUrl,
   ) || null;
 }
@@ -176,6 +176,13 @@ document.body.addEventListener("htmx:afterRequest", function (evt) {
   const xhr = evt.detail && evt.detail.xhr;
   const copySelection = xhr && xhr.getResponseHeader("X-Chronicler-Copy-Selection");
   const worldSelection = xhr && xhr.getResponseHeader("X-Chronicler-World-Selection");
+  const worldAddress = xhr && xhr.getResponseHeader("X-Chronicler-World-Address");
+  if (worldAddress) {
+    adoptWorldsAddress(worldAddress);
+    writeWorldsHash(worldAddress);
+    forgetScreenStamp();
+    askNow();
+  }
   if (copySelection) {
     pendingCopiedEditor = {
       selection: copySelection,

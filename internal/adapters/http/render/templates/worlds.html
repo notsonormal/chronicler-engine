@@ -2,11 +2,7 @@
 {{define "worlds-trigger-sentence"}}When {{if and (not .RoomLabel) (not .Condition)}}the Trigger matches{{else}}the player {{if .RoomLabel}}is in {{if .RoomMissing}}<code>{{.RoomLabel}}</code>{{else}}<b>{{.RoomLabel}}</b>{{end}}{{if .Condition}} and {{end}}{{end}}{{if .Condition}}has met {{if .Condition.CharacterMissing}}<code>{{.Condition.CharacterLabel}}</code>{{else}}<b>{{.Condition.CharacterLabel}}</b>{{end}} {{.Condition.ComparisonText}}{{end}}{{end}} → <b>{{.TriggerName}}</b>, {{if .Repeat}}every time{{else}}once{{end}}{{end}}
 {{define "worlds"}}
 {{if .Story}}{{template "story-editor" .Story}}{{else}}<div class="worlds-layout">
-<nav class="worlds-rail" aria-label="Worlds, Characters, Personas and Triggers">
-<div class="worlds-rail-top">
-<button type="button" class="btn-primary btn-new-world" id="world-new-open" hx-get="/fragment/worlds/new" hx-target="#edit-dialog-body" hx-swap="innerHTML">Create New World</button>
-<button type="button" class="btn-cyan btn-import-world" id="world-import-open" hx-get="/fragment/worlds/import" hx-target="#edit-dialog-body" hx-swap="innerHTML">Import World</button>
-</div>
+<nav class="worlds-rail" aria-label="Parts of the World">
 {{if .Worlds}}<ul class="world-tree">
 {{range .Worlds}}<li class="world-tree-world" id="world-{{.Key}}">
 <div class="world-tree-node{{if .Selected}} is-selected{{end}}">
@@ -37,26 +33,9 @@
 </details>
 </li>{{end}}
 </ul>
-<div class="worlds-rail-sep"></div>
-{{end}}<ul class="world-tree">
-<li class="world-tree-world world-tree-free" id="world-free-personas">
-<div class="world-tree-node{{if .FreeNode.Selected}} is-selected{{end}}">
-<button type="button" class="world-tree-label" data-worlds-sel="{{.FreeNode.Selection}}"{{if .FreeNode.Selected}} aria-current="true"{{end}}>Free Personas <span class="world-tree-count">{{len .FreeNode.Personas}}</span></button>
-</div>
-<details class="world-tree-details" data-tree-node="{{.FreeNode.NodeKey}}" data-keep="open"{{if .FreeNode.Expanded}} open{{end}}>
-<summary class="world-tree-chev" aria-label="Toggle Free Personas"><svg class="icon world-tree-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg></summary>
-<ul class="world-tree-children">
-{{range .FreeNode.Personas}}<li><button type="button" class="world-tree-leaf{{if .Selected}} is-selected{{end}}" data-worlds-sel="{{.Selection}}"{{if .Selected}} aria-current="true"{{end}}>{{template "worlds-thumb" .Thumb}}<span class="world-tree-leaf-name">{{.Name}}</span></button></li>{{end}}
-</ul>
-</details>
-</li>
-</ul>
-</nav>
+{{end}}</nav>
 <section class="world-pane" aria-live="polite">
-{{if .Preview.Empty}}<div class="world-pane-body">
-<p class="world-empty-state">No worlds defined. Create your first world to get started.</p>
-</div>
-{{else if .Preview.World}}{{with .Preview.World}}<header class="world-pane-head">
+{{if .Preview.World}}{{with .Preview.World}}<header class="world-pane-head">
 <div>
 <h2>{{.Name}}</h2>
 <div class="world-pane-sub">World · {{.GameCount}} {{if eq .GameCount 1}}Game{{else}}Games{{end}}</div>

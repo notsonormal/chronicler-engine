@@ -126,6 +126,7 @@ func TestEveryPostRouteAnswersWithRevisionStamp(t *testing.T) {
 		{"/prompt-presets/{id}/duplicate", "/prompt-presets/missing/duplicate", nil},
 		{"/worlds", "/worlds", url.Values{"key": {"probe_world"}, "name": {"Probe"}, "map_json": {`{"overworld":{"id":"ow","name":"OW","regions":[]}}`}, "scenarios_json": {`[]`}, "narrator_mode": {"novel"}, "narrative_perspective": {"third"}, "narrative_tense": {"past"}}},
 		{"/worlds/import", "/worlds/import", nil},
+		{"/quick-setup", "/quick-setup", quickSetupForm()},
 		{"/worlds/{key}", "/worlds/probe_world", url.Values{"key": {"probe_world"}, "name": {"Probe2"}, "map_json": {`{"overworld":{"id":"ow","name":"OW","regions":[]}}`}, "scenarios_json": {`[]`}, "narrator_mode": {"novel"}, "narrative_perspective": {"third"}, "narrative_tense": {"past"}}},
 		{"/worlds/{key}/delete", "/worlds/probe_world/delete", nil},
 		{"/worlds/{world_key}/undo", "/worlds/tower/undo", nil},

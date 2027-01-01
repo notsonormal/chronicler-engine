@@ -42,7 +42,7 @@ func (s *server) createObjective(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	selection := views.WorldsSelection{Kind: views.SelectObjective, WorldKey: worldKey, Objective: key}
-	w.Header().Set(worldSelectionHeader, selection.Encode())
+	setSelection(w, worldSelectionHeader, selection)
 	s.writeStoryNote(w, r, worldKey, func(now world.World) string { return views.AddedNote(now, key, changes) })
 }
 

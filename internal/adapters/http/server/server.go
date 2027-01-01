@@ -24,6 +24,7 @@ import (
 	appsettings "github.com/notsonormal/chronicler-engine/internal/application/settings"
 	apptextcheck "github.com/notsonormal/chronicler-engine/internal/application/textcheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 )
 
@@ -50,6 +51,7 @@ type Deps struct {
 	ActionCheck        *apptextcheck.Service
 	Engine             jobspec.Engine
 	Reader             *views.Reader
+	Editor             *worldeditor.Reader
 	Renderer           *render.Renderer
 	Assets             fs.FS
 	DataDirs           []string
@@ -410,6 +412,8 @@ type screenQuery struct {
 	rewriteMessage *ident.MessageID
 	llmFilter      *calls.GameFilter
 	worldsSel      *views.WorldsSelection
+	worldAddress   string
+	spoilers       bool
 	storyFrom      ident.MessageID
 	contextMode    string
 	storyToken     string
@@ -455,6 +459,8 @@ func parseScreenQuery(q url.Values) (screenQuery, string) {
 		rewriteMessage: rewriteMsg,
 		llmFilter:      llmFilter,
 		worldsSel:      worldsSel,
+		worldAddress:   queryLast(q["world_address"]),
+		spoilers:       queryLast(q["spoilers"]) == "1",
 		storyFrom:      storyFrom,
 		contextMode:    contextMode,
 		storyToken:     queryLast(q["story_token"]),
@@ -702,11 +708,7 @@ func (s *server) partRenderers() map[string]partRenderer {
 			return s.Renderer.PromptPresets(view)
 		}),
 		"worlds": plain(func(ctx context.Context, reader *views.Reader, _ *ident.GameID, opts screenOptions) (string, error) {
-			view, err := reader.WorldsPanel(ctx, opts.worldsSel)
-			if err != nil {
-				return "", err
-			}
-			return s.Renderer.Worlds(view)
+			return s.worldsPart(ctx, reader, opts)
 		}),
 		"games": plain(func(ctx context.Context, reader *views.Reader, game *ident.GameID, opts screenOptions) (string, error) {
 			view, err := reader.GamesPanel(ctx, game, opts.gamesPage, opts.missingGame)

@@ -71,23 +71,23 @@ type NewGameForm struct {
 	Personas              PersonaPicker
 }
 
-// The active Game's World comes first; the others and the Personas are sorted by name. Any
+// The chosen World comes first, else the active Game's; the others and the Personas are sorted by name. Any
 // read error fails the whole form, so a dialog never offers a partial list.
-func (r *Reader) NewGameForm(ctx context.Context, active *ident.GameID) (NewGameForm, error) {
+func (r *Reader) NewGameForm(ctx context.Context, active *ident.GameID, chosen ident.WorldKey) (NewGameForm, error) {
 	worlds, err := r.store.Worlds(ctx)
 	if err != nil {
 		return NewGameForm{}, err
 	}
-	var activeWorld ident.WorldKey
-	if active != nil {
+	first := chosen
+	if first == "" && active != nil {
 		game, err := r.store.Game(ctx, *active)
 		if err != nil {
 			return NewGameForm{}, err
 		}
-		activeWorld = game.WorldKey
+		first = game.WorldKey
 	}
 	byName(worlds, func(w world.World) (string, string) { return w.Name, string(w.Key) })
-	sort.SliceStable(worlds, func(i, j int) bool { return worlds[i].Key == activeWorld && worlds[j].Key != activeWorld })
+	sort.SliceStable(worlds, func(i, j int) bool { return worlds[i].Key == first && worlds[j].Key != first })
 	if len(worlds) == 0 {
 		return NewGameForm{}, nil
 	}
@@ -119,9 +119,9 @@ func (r *Reader) NewGameForm(ctx context.Context, active *ident.GameID) (NewGame
 			ObjectiveCheck: defaults.ObjectiveCheck, Impersonate: defaults.Impersonate, Options: defaults.Options,
 		}
 	}
-	first := form.Worlds[0]
-	form.FirstWorldDescription = first.Description
-	v := first.Settings
+	picked := form.Worlds[0]
+	form.FirstWorldDescription = picked.Description
+	v := picked.Settings
 	form.Mode = choices(story.NarratorModes, world.NarratorMode(v.NarratorMode), story.NarratorModeLabel, story.NarratorModeDescription)
 	form.ModeDescription = story.NarratorModeDescription(world.NarratorMode(v.NarratorMode))
 	form.Perspectives = choices(story.Perspectives, world.Perspective(v.Perspective), story.PerspectiveLabel, nil)

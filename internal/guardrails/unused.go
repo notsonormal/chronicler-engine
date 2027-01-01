@@ -46,7 +46,6 @@ var KeptUnused = map[string]string{
 	"internal/application/catalogue.Worlds.EditRegion":        NoPageYet,
 	"internal/application/catalogue.Worlds.EditRoom":          NoPageYet,
 	"internal/application/catalogue.Worlds.EditScenario":      NoPageYet,
-	"internal/application/catalogue.Worlds.QuickSetup":        NoPageYet,
 	"internal/application/catalogue.Characters.Add":           NoPageYet,
 	"internal/application/catalogue.Characters.Edit":          NoPageYet,
 	"internal/application/catalogue.Triggers.Add":             NoPageYet,

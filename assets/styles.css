@@ -2046,7 +2046,9 @@ button.image-container.character-portrait:hover img {
 .llm-messages-panel select,
 #edit-dialog input:not([type="checkbox"]),
 #edit-dialog select,
-#edit-dialog textarea {
+#edit-dialog textarea,
+.world-quick input,
+.world-quick textarea {
     background: var(--color-bg-primary);
     border: 1px solid var(--color-border);
     border-radius: 4px;
@@ -2062,7 +2064,9 @@ button.image-container.character-portrait:hover img {
 .llm-messages-panel select:focus,
 #edit-dialog input:not([type="checkbox"]):focus,
 #edit-dialog select:focus,
-#edit-dialog textarea:focus {
+#edit-dialog textarea:focus,
+.world-quick input:focus,
+.world-quick textarea:focus {
     outline: none;
     border-color: var(--color-accent-ok);
     box-shadow: var(--shadow-focus-ring);

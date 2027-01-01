@@ -196,12 +196,12 @@ func TestCreateEditAndDeleteTriggerUpdatesWorldAndPreview(t *testing.T) {
 		t.Fatalf("POST create trigger = %d %q, want empty 200", createRec.Code, createRec.Body)
 	}
 
-	listScreen := a.Get("/screen?parts=worlds&worlds_selection=world:keep:triggers")
+	listScreen := a.Get(editURI("world:keep:triggers"))
 	if listScreen.Code != http.StatusOK || !strings.Contains(listScreen.Body.String(), "Hall Welcome") {
 		t.Fatalf("triggers list missing Hall Welcome: %d %s", listScreen.Code, listScreen.Body)
 	}
 
-	itemScreen := a.Get("/screen?parts=worlds&worlds_selection=world:keep:trigger:hall_welcome")
+	itemScreen := a.Get(editURI("world:keep:trigger:hall_welcome"))
 	itemBody := itemScreen.Body.String()
 	for _, want := range []string{"Hall Welcome", "Great Hall", "Bram", "at least 1 time", "every time", "Bram greets you.", "<code>hall_welcome</code>"} {
 		if !strings.Contains(itemBody, want) {
@@ -225,7 +225,7 @@ func TestCreateEditAndDeleteTriggerUpdatesWorldAndPreview(t *testing.T) {
 		t.Fatalf("trigger key or order changed unexpectedly: %+v", w.Triggers)
 	}
 
-	updatedScreen := a.Get("/screen?parts=worlds&worlds_selection=world:keep:trigger:hall_welcome").Body.String()
+	updatedScreen := a.Get(editURI("world:keep:trigger:hall_welcome")).Body.String()
 	for _, want := range []string{"in <b>Keep Gate</b> and has met <b>Aria</b> 2 times → <b>Updated Welcome</b>, once", "Aria nods from the gate.", "<code>hall_welcome</code>"} {
 		if !strings.Contains(updatedScreen, want) {
 			t.Errorf("updated trigger preview missing %q: %s", want, updatedScreen)
@@ -236,7 +236,7 @@ func TestCreateEditAndDeleteTriggerUpdatesWorldAndPreview(t *testing.T) {
 	if delRec.Code != http.StatusOK || delRec.Body.Len() != 0 {
 		t.Fatalf("POST delete trigger = %d %q, want empty 200", delRec.Code, delRec.Body)
 	}
-	afterDel := a.Get("/screen?parts=worlds&worlds_selection=world:keep:triggers").Body.String()
+	afterDel := a.Get(editURI("world:keep:triggers")).Body.String()
 	if strings.Contains(afterDel, "Updated Welcome") || strings.Contains(afterDel, "hall_welcome") {
 		t.Fatalf("deleted trigger still visible: %s", afterDel)
 	}
@@ -259,7 +259,7 @@ func TestMoveTriggerReordersWorldListAndUpdatesPreview(t *testing.T) {
 	}
 	a := appWithTriggerWorld(t, []world.Trigger{first, second}, false)
 
-	initial := a.Get("/screen?parts=worlds&worlds_selection=world:keep:triggers").Body.String()
+	initial := a.Get(editURI("world:keep:triggers")).Body.String()
 	firstIdx := strings.Index(initial, "world-trigger-row-keep-first_trigger")
 	secondIdx := strings.Index(initial, "world-trigger-row-keep-second_trigger")
 	if firstIdx < 0 || secondIdx < 0 || firstIdx >= secondIdx {
@@ -278,7 +278,7 @@ func TestMoveTriggerReordersWorldListAndUpdatesPreview(t *testing.T) {
 	if upRec.Code != http.StatusOK || upRec.Body.Len() != 0 {
 		t.Fatalf("move up = %d %q", upRec.Code, upRec.Body)
 	}
-	afterUp := a.Get("/screen?parts=worlds&worlds_selection=world:keep:triggers").Body.String()
+	afterUp := a.Get(editURI("world:keep:triggers")).Body.String()
 	if strings.Index(afterUp, "world-trigger-row-keep-second_trigger") >= strings.Index(afterUp, "world-trigger-row-keep-first_trigger") {
 		t.Fatalf("expected second_trigger before first_trigger after move up: %s", afterUp)
 	}
@@ -287,7 +287,7 @@ func TestMoveTriggerReordersWorldListAndUpdatesPreview(t *testing.T) {
 	if downRec.Code != http.StatusOK || downRec.Body.Len() != 0 {
 		t.Fatalf("move down = %d %q", downRec.Code, downRec.Body)
 	}
-	afterDown := a.Get("/screen?parts=worlds&worlds_selection=world:keep:triggers").Body.String()
+	afterDown := a.Get(editURI("world:keep:triggers")).Body.String()
 	if strings.Index(afterDown, "world-trigger-row-keep-first_trigger") >= strings.Index(afterDown, "world-trigger-row-keep-second_trigger") {
 		t.Fatalf("expected first_trigger before second_trigger after move down: %s", afterDown)
 	}
@@ -457,7 +457,7 @@ func TestTriggerWithMissingCharacterOrRoomIsKeptAndFlagged(t *testing.T) {
 		t.Fatalf("POST save broken trigger = %d %q", saveRec.Code, saveRec.Body)
 	}
 
-	preview := a.Get("/screen?parts=worlds&worlds_selection=world:keep:trigger:broken_ref").Body.String()
+	preview := a.Get(editURI("world:keep:trigger:broken_ref")).Body.String()
 	for _, want := range []string{
 		"Kept, but never fires:",
 		"<code>ghost_char</code> is not in this World",
@@ -654,7 +654,7 @@ func TestMoveTriggerSortsOnlyAmongTheTriggersOfItsObjective(t *testing.T) {
 		return keys
 	}
 
-	screen := a.Get("/screen?parts=worlds&worlds_selection=world:keep:triggers").Body.String()
+	screen := a.Get(editURI("world:keep:triggers")).Body.String()
 	for key, disabled := range map[string]string{
 		"arrive_first": "up", "free_first": "up", "arrive_note": "up", "arrive_second": "down", "free_second": "down", "arrive_hint": "down",
 	} {

@@ -1210,7 +1210,7 @@ func TestReadyEventsMarkup(t *testing.T) {
 func TestStoryEditorGeometryRoutesAndSVGWires(t *testing.T) {
 	t.Parallel()
 	r := newRenderer(t)
-	html, err := r.Worlds(views.WorldsPanel{
+	html, err := r.WorldEdit(render.WorldAddress{Screen: render.ScreenEdit, World: "tower"}, views.WorldsPanel{
 		Story: &views.StoryEditor{
 			WorldKey:          "tower",
 			WorldName:         "The Tower",

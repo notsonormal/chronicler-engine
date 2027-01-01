@@ -109,6 +109,15 @@ func storedWorld(t *testing.T, a *harness.App, key ident.WorldKey) world.World {
 	return w
 }
 
+// editURI is the screen on which the World of selection is edited, with selection shown.
+func editURI(selection string) string {
+	uri := "/screen?parts=worlds&worlds_selection=" + url.QueryEscape(selection)
+	if parts := strings.Split(selection, ":"); len(parts) > 1 && parts[0] == "world" {
+		uri += "&world_address=" + url.QueryEscape("world/"+parts[1]+"/edit")
+	}
+	return uri
+}
+
 func extractWorldsTreeSelections(htmlBody string) []string {
 	re := regexp.MustCompile(`data-worlds-sel="([^"]+)"`)
 	matches := re.FindAllStringSubmatch(htmlBody, -1)
@@ -263,35 +272,6 @@ func TestWorldEditFormRendersModePerspectiveAndTenseSelected(t *testing.T) {
 	}
 }
 
-// [docs/specs/worlds.md] SCENARIO: 5
-func TestNewWorldFormHoldsCreateInputs(t *testing.T) {
-	t.Parallel()
-	a := harness.New(t, harness.NoGame())
-
-	body := getHTML(t, a, "/fragment/worlds/new")
-	contains(t, body,
-		`hx-post="/worlds"`,
-		`name="key"`,
-		`name="name"`,
-		`name="description"`,
-		`name="story_frame"`,
-		`name="writing_style"`,
-		`name="default_room_image"`,
-		`name="map_json"`,
-		`name="scenarios_json"`,
-		`name="options_always_on"`,
-		`name="narrator_mode"`,
-		`name="narrative_perspective"`,
-		`name="narrative_tense"`,
-		"New Games in this World start with this Narrator Mode, Perspective and Tense.",
-	)
-	for _, forbidden := range []string{"<fieldset", "<legend"} {
-		if strings.Contains(strings.ToLower(body), forbidden) {
-			t.Errorf("new form unexpectedly contains %q:\n%s", forbidden, body)
-		}
-	}
-}
-
 // [docs/specs/worlds.md] SCENARIO: 6
 func TestWorldUpdateKeepsDefaultScenarioOnlyWhilePresent(t *testing.T) {
 	t.Parallel()
@@ -402,10 +382,10 @@ func TestWorldsPanelPluralisesGameCountAndOmitsEditorSlot(t *testing.T) {
 		t.Errorf("expected exactly one wrapper <template data-part=\"worlds\">, got:\n%s", panel1)
 	}
 	contains(t, panel1,
-		`id="world-new-open"`,
-		`hx-target="#edit-dialog-body"`,
-		`id="world-edit-open-tower"`,
+		`href="#quick-setup"`,
+		`id="world-import-open"`,
 		`id="world-tower"`,
+		`href="#world/tower"`,
 		"1 Game",
 	)
 	if strings.Contains(panel1, "1 Games") {
@@ -436,7 +416,7 @@ func TestWorldsGroupPreviewTruncatesCharacterDescription(t *testing.T) {
 	}}
 	a := appWithSingleWorld(t, w)
 
-	panel := a.Screen("worlds")
+	panel := getHTML(t, a, editURI("world:w1"))
 	treePart, previewPart, ok := strings.Cut(panel, `<section class="world-pane"`)
 	if !ok {
 		t.Fatalf("missing preview pane:\n%s", panel)
@@ -448,7 +428,7 @@ func TestWorldsGroupPreviewTruncatesCharacterDescription(t *testing.T) {
 		t.Errorf("preview missing full world description:\n%s", previewPart)
 	}
 
-	groupPanel := getHTML(t, a, "/screen?parts=worlds&worlds_selection=world:w1:characters")
+	groupPanel := getHTML(t, a, editURI("world:w1:characters"))
 	_, groupPreview, _ := strings.Cut(groupPanel, `<section class="world-pane"`)
 	if !strings.Contains(groupPreview, "charword…") {
 		t.Errorf("character row does not cut the description after a whole word:\n%s", groupPreview)
@@ -507,16 +487,16 @@ func TestWorldsPreviewFlagsBrokenTriggersAndRelationships(t *testing.T) {
 	}
 	a := appWithSingleWorld(t, w)
 
-	triggersGroup := getHTML(t, a, "/screen?parts=worlds&worlds_selection=world:w1:triggers")
+	triggersGroup := getHTML(t, a, editURI("world:w1:triggers"))
 	contains(t, triggersGroup, "world-tree-flag", "never fires", "missing_npc", "missing_room")
 
-	trig1 := getHTML(t, a, "/screen?parts=worlds&worlds_selection=world:w1:trigger:missing_char_trig")
+	trig1 := getHTML(t, a, editURI("world:w1:trigger:missing_char_trig"))
 	contains(t, trig1, "never fires", "missing_npc")
 
-	trig2 := getHTML(t, a, "/screen?parts=worlds&worlds_selection=world:w1:trigger:missing_room_trig")
+	trig2 := getHTML(t, a, editURI("world:w1:trigger:missing_room_trig"))
 	contains(t, trig2, "never fires", "missing_room")
 
-	charView := getHTML(t, a, "/screen?parts=worlds&worlds_selection=world:w1:character:alice")
+	charView := getHTML(t, a, editURI("world:w1:character:alice"))
 	contains(t, charView, "names nobody", "ghost_char")
 }
 
@@ -531,23 +511,16 @@ func TestWorldsPanelStaleSelectionFallbacksAndEmptyState(t *testing.T) {
 		"world:w1:persona:missing",
 		"world:w1:trigger:missing",
 	} {
-		body := getHTML(t, a, "/screen?parts=worlds&worlds_selection="+url.QueryEscape(stale))
+		body := getHTML(t, a, editURI(stale))
 		_, preview, _ := strings.Cut(body, `<section class="world-pane"`)
 		if !strings.Contains(preview, "<h2>First World</h2>") {
 			t.Errorf("selection %q did not fall back to First World preview:\n%s", stale, preview)
 		}
 	}
 
-	freeBody := getHTML(t, a, "/screen?parts=worlds&worlds_selection="+url.QueryEscape("free:persona:missing"))
-	_, freePreview, _ := strings.Cut(freeBody, `<section class="world-pane"`)
-	if !strings.Contains(freePreview, "<h2>Free Personas</h2>") {
-		t.Errorf("missing free persona did not fall back to Free Personas:\n%s", freePreview)
-	}
-
-	missingWorldBody := getHTML(t, a, "/screen?parts=worlds&worlds_selection="+url.QueryEscape("world:missing_world"))
-	_, missingWorldPreview, _ := strings.Cut(missingWorldBody, `<section class="world-pane"`)
-	if !strings.Contains(missingWorldPreview, "<h2>First World</h2>") {
-		t.Errorf("missing world did not fall back to First World:\n%s", missingWorldPreview)
+	for _, gone := range []string{"/screen?parts=worlds&worlds_selection=free:persona:missing", editURI("world:missing_world")} {
+		body := getHTML(t, a, gone)
+		contains(t, body, `data-world-address="worlds"`, `href="#world/w1"`)
 	}
 
 	emptyApp := harness.New(t, harness.NoGame(), harness.WithSeed(func(s *ports.Shipped) {
@@ -557,8 +530,8 @@ func TestWorldsPanelStaleSelectionFallbacksAndEmptyState(t *testing.T) {
 	}))
 	emptyPanel := emptyApp.Screen("worlds")
 	contains(t, emptyPanel, "Create New World", "Free Personas", "No worlds defined. Create your first world to get started.")
-	if strings.Count(emptyPanel, `class="world-tree-world`) != 1 || !strings.Contains(emptyPanel, `id="world-free-personas"`) {
-		t.Errorf("empty engine tree unexpectedly lists a world:\n%s", emptyPanel)
+	if strings.Contains(emptyPanel, `href="#world/`) {
+		t.Errorf("empty engine unexpectedly lists a world:\n%s", emptyPanel)
 	}
 }
 
@@ -569,7 +542,7 @@ func TestWorldsScreenMalformedSelectionAnswers400(t *testing.T) {
 	a := appWithSingleWorld(t, w)
 
 	for _, bad := range []string{"", "bogus", "world:", "world:test:unknown", "free:other"} {
-		rec := a.Get("/screen?parts=worlds&worlds_selection=" + url.QueryEscape(bad))
+		rec := a.Get(editURI(bad))
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("worlds_selection=%q status = %d, want 400", bad, rec.Code)
 			continue
@@ -599,7 +572,7 @@ func TestWorldsTreeAndPreviewSelectKeysContainingColons(t *testing.T) {
 	}}
 	a := appWithSingleWorld(t, w)
 
-	panel := a.Screen("worlds")
+	panel := getHTML(t, a, editURI("world:world%3Acolon"))
 	sels := extractWorldsTreeSelections(panel)
 	var worldSel, charSel, trigSel string
 	for _, s := range sels {
@@ -616,13 +589,13 @@ func TestWorldsTreeAndPreviewSelectKeysContainingColons(t *testing.T) {
 		t.Fatalf("missing colon selections in %v", sels)
 	}
 
-	wBody := getHTML(t, a, "/screen?parts=worlds&worlds_selection="+url.QueryEscape(worldSel))
+	wBody := getHTML(t, a, editURI(worldSel))
 	contains(t, wBody, "<h2>Colon World</h2>")
 
-	cBody := getHTML(t, a, "/screen?parts=worlds&worlds_selection="+url.QueryEscape(charSel))
+	cBody := getHTML(t, a, editURI(charSel))
 	contains(t, cBody, "<h2>Colon Character</h2>", "Char with colon key.")
 
-	tBody := getHTML(t, a, "/screen?parts=worlds&worlds_selection="+url.QueryEscape(trigSel))
+	tBody := getHTML(t, a, editURI(trigSel))
 	contains(t, tBody, "<h2>Colon Trigger</h2>", "<code>trig:colon</code>")
 }
 
@@ -705,19 +678,19 @@ func TestWorldsPreviewRendersEachTreeItemKind(t *testing.T) {
 		}
 	}
 
-	worldPane := getHTML(t, a, "/screen?parts=worlds&worlds_selection=world:w1")
+	worldPane := getHTML(t, a, editURI("world:w1"))
 	contains(t, worldPane, "Full alpha world description.", "<strong>2</strong><span>Characters</span>", "<strong>1</strong><span>World Personas</span>", "<strong>2</strong><span>Triggers</span>", "<strong>1</strong><span>Rooms</span>", "0 Games")
 	assertNoOtherWorldText("worldPane", worldPane)
 
-	charsGroup := getHTML(t, a, "/screen?parts=worlds&worlds_selection=world:w1:characters")
+	charsGroup := getHTML(t, a, editURI("world:w1:characters"))
 	contains(t, charsGroup, "Characters of Alpha World", "Alice", "Bob")
 	assertNoOtherWorldText("charsGroup", charsGroup)
 
-	personasGroup := getHTML(t, a, "/screen?parts=worlds&worlds_selection=world:w1:personas")
+	personasGroup := getHTML(t, a, editURI("world:w1:personas"))
 	contains(t, personasGroup, "World Personas of Alpha World", "World Hero")
 	assertNoOtherWorldText("personasGroup", personasGroup)
 
-	triggersGroup := getHTML(t, a, "/screen?parts=worlds&worlds_selection=world:w1:triggers")
+	triggersGroup := getHTML(t, a, editURI("world:w1:triggers"))
 	contains(t, triggersGroup, "The first matching Trigger in this order fires.", "First Event", "Second Event", "→")
 	if strings.Index(triggersGroup, "First Event") > strings.Index(triggersGroup, "Second Event") {
 		t.Errorf("triggers out of order:\n%s", triggersGroup)
@@ -728,19 +701,19 @@ func TestWorldsPreviewRendersEachTreeItemKind(t *testing.T) {
 	contains(t, freeGroup, "Free Personas", "Free Traveler")
 	assertNoOtherWorldText("freeGroup", freeGroup)
 
-	charPane := getHTML(t, a, "/screen?parts=worlds&worlds_selection=world:w1:character:alice")
+	charPane := getHTML(t, a, editURI("world:w1:character:alice"))
 	contains(t, charPane, "/images/alice_prof.png", "/images/alice_head.png", "Alice card description.", "Trusted ally", "brass key", `data-worlds-sel="world:w1:trigger:t_first"`)
 	assertNoOtherWorldText("charPane", charPane)
 
-	wpPane := getHTML(t, a, "/screen?parts=worlds&worlds_selection=world:w1:persona:wp1")
+	wpPane := getHTML(t, a, editURI("world:w1:persona:wp1"))
 	contains(t, wpPane, "/images/wp_prof.png", "/images/wp_head.png", "World persona description.", "compass")
 	assertNoOtherWorldText("wpPane", wpPane)
 
 	fpPane := getHTML(t, a, "/screen?parts=worlds&worlds_selection=free:persona:fp1")
-	contains(t, fpPane, "/images/fp_prof.png", "/images/fp_head.png", "Free persona description.", "lantern")
+	contains(t, fpPane, "/images/fp_head.png", "Free persona description.", `hx-get="/fragment/personas/fp1/edit"`)
 	assertNoOtherWorldText("fpPane", fpPane)
 
-	trigPane := getHTML(t, a, "/screen?parts=worlds&worlds_selection=world:w1:trigger:t_first")
+	trigPane := getHTML(t, a, editURI("world:w1:trigger:t_first"))
 	contains(t, trigPane, "First direction.", "<code>t_first</code>", "at least 2 times")
 	assertNoOtherWorldText("trigPane", trigPane)
 }

@@ -279,8 +279,8 @@ func TestWorldImportStoresWorldCharactersPersonasAndImagesAtomically(t *testing.
 	if impRec.Code != http.StatusOK {
 		t.Fatalf("POST /worlds/import = %d: %s", impRec.Code, impRec.Body)
 	}
-	if sel := impRec.Header().Get("X-Chronicler-World-Selection"); sel != "world:export_src" {
-		t.Fatalf("X-Chronicler-World-Selection = %q, want world:export_src", sel)
+	if address := impRec.Header().Get("X-Chronicler-World-Address"); address != "world/export_src" {
+		t.Fatalf("X-Chronicler-World-Address = %q, want world/export_src", address)
 	}
 
 	gotW := storedWorld(t, dst, "export_src")
@@ -322,8 +322,8 @@ func TestWorldImportCollidingOrReservedKeyCreatesCopy(t *testing.T) {
 	if impRec.Code != http.StatusOK {
 		t.Fatalf("collision import = %d: %s", impRec.Code, impRec.Body)
 	}
-	if sel := impRec.Header().Get("X-Chronicler-World-Selection"); sel != "world:the_pk_girl_2" {
-		t.Fatalf("selection = %q, want world:the_pk_girl_2", sel)
+	if address := impRec.Header().Get("X-Chronicler-World-Address"); address != "world/the_pk_girl_2" {
+		t.Fatalf("address = %q, want world/the_pk_girl_2", address)
 	}
 
 	orig := storedWorld(t, a, "the_pk_girl")

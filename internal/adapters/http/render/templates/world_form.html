@@ -1,8 +1,8 @@
 {{define "world-form"}}
 <div class="world-form-container" id="world-form-container" data-dialog-form>
-<h2 id="edit-dialog-title">{{if .IsEdit}}Edit World{{else}}Create New World{{end}}</h2>
-<form hx-post="{{.FormAction}}" hx-swap="none" enctype="application/x-www-form-urlencoded">
-<label>Key: <input type="text" name="key" value="{{.Key}}"{{if .IsReadonly}} readonly{{end}} required /></label>
+<h2 id="edit-dialog-title">Edit World</h2>
+<form hx-post="/worlds/{{.Key}}" hx-swap="none" enctype="application/x-www-form-urlencoded">
+<label>Key: <input type="text" name="key" value="{{.Key}}" readonly required /></label>
 <label>Name: <input type="text" name="name" value="{{.Name}}" required /></label>
 <label>Description: <textarea name="description">{{.Description}}</textarea></label>
 <label>Story frame: <textarea name="story_frame">{{.StoryFrame}}</textarea></label>
@@ -28,14 +28,14 @@
 <label class="checkbox-label"><input type="checkbox" name="options_always_on" value="true"{{if .OptionsAlwaysOn}} checked{{end}} /> Generate options after each narration</label>
 </div>
 <label>Map JSON:
-<textarea name="map_json" class="json-editor" placeholder="{{.MapPlaceholder}}">{{.MapJSON}}</textarea>
+<textarea name="map_json" class="json-editor">{{.MapJSON}}</textarea>
 </label>
 <label>Scenarios JSON:
-<textarea name="scenarios_json" class="json-editor" placeholder="{{.ScenariosPlaceholder}}">{{.ScenariosJSON}}</textarea>
+<textarea name="scenarios_json" class="json-editor">{{.ScenariosJSON}}</textarea>
 </label>
 <div class="inline-error-slot" data-error-slot="world-form" hidden></div>
 <div class="form-actions">
-<button type="submit" class="btn-primary">{{.SubmitText}}</button>
+<button type="submit" class="btn-primary">Update World</button>
 <button type="button" class="btn-cyan" data-close-dialog>Cancel</button>
 </div>
 </form>

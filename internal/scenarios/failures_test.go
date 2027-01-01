@@ -154,6 +154,7 @@ var postRequests = map[string]struct {
 	"/prompt-presets/{id}/delete":       {send: postPreset("/delete", nil)},
 	"/prompt-presets/{id}/duplicate":    {send: postPreset("/duplicate", nil)},
 	"/worlds":                           {send: post("/worlds", worldFormValues("third", "Third"))},
+	"/quick-setup":                      {send: post("/quick-setup", quickSetupForm())},
 	"/games/import": {send: func(a fullApp) *httptest.ResponseRecorder {
 		other := newFullApp(a.T)
 		exported := other.Get("/games/" + other.Game.String() + "/export")

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/storylines"
@@ -377,31 +378,10 @@ func objectiveForm(entry preparedWorld, o world.Objective) *ObjectiveForm {
 			continue
 		}
 		form.Triggers = append(form.Triggers, StoryTrigger{
-			Key: tr.Key, Name: tr.DisplayName(), Kind: tr.Kind().String(), When: triggerWhen(entry, tr), Ends: tr.Key == o.DoneBy, Text: tr.Text(),
+			Key: tr.Key, Name: tr.DisplayName(), Kind: tr.Kind().String(), When: worldeditor.TriggerWhen(w, entry.characters, tr), Ends: tr.Key == o.DoneBy, Text: tr.Text(),
 		})
 	}
 	return form
-}
-
-func triggerWhen(entry preparedWorld, tr world.Trigger) string {
-	var parts []string
-	if tr.After != nil && *tr.After > 0 {
-		parts = append(parts, "after "+pluralCount(*tr.After, "Narration", "Narrations"))
-	}
-	if place := entry.world.PlaceName(tr.Place()); place != "" {
-		parts = append(parts, "in "+place)
-	}
-	if sentence := buildTriggerSentence(entry, tr); sentence.Condition != nil {
-		parts = append(parts, "when the player has met "+sentence.Condition.CharacterLabel+" "+sentence.Condition.ComparisonText)
-	}
-	if len(parts) == 0 {
-		parts = append(parts, "at once")
-	}
-	if tr.Every != nil && *tr.Every > 0 {
-		parts = append(parts, "then every "+pluralCount(*tr.Every, "Narration", "Narrations"))
-	}
-	text := strings.Join(parts, ", ")
-	return strings.ToUpper(text[:1]) + text[1:]
 }
 
 // Pre-selects only SpotAfter when requested by spot, because each place changes what waits.

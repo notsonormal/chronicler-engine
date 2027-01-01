@@ -20,7 +20,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-const storyScreen = "/screen?parts=worlds&worlds_selection=world:keep:"
+const storyScreen = "/screen?parts=worlds&world_address=world/keep/edit&worlds_selection=world:keep:"
 
 func needs(keys ...ident.ObjectiveKey) []ident.ObjectiveKey { return keys }
 

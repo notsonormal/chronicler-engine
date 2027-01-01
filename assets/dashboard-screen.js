@@ -348,6 +348,8 @@ function visibleScreen() {
     historyPage: screenRoot.dataset.historyPage,
     llmGame: screenRoot.dataset.llmGame,
     worldsSelection: screenRoot.dataset.worldsSelection,
+    worldsAddress: screenRoot.dataset.worldsAddress,
+    spoilers: screenRoot.dataset.spoilers,
     storyFrom: screenRoot.dataset.storyFrom,
     contextMode: screenRoot.dataset.contextMode,
     parts: parts,
@@ -363,6 +365,8 @@ function sameScreenLook(asked, now) {
     asked.historyPage === now.historyPage &&
     asked.llmGame === now.llmGame &&
     asked.worldsSelection === now.worldsSelection &&
+    asked.worldsAddress === now.worldsAddress &&
+    asked.spoilers === now.spoilers &&
     asked.storyFrom === now.storyFrom &&
     asked.contextMode === now.contextMode
   );
@@ -388,6 +392,8 @@ async function loadScreen() {
     (asked.worldsSelection
       ? "&worlds_selection=" + encodeURIComponent(asked.worldsSelection)
       : "") +
+    (asked.worldsAddress ? "&world_address=" + encodeURIComponent(asked.worldsAddress) : "") +
+    (asked.spoilers ? "&spoilers=" + asked.spoilers : "") +
     (hasStoryLog && asked.storyFrom
       ? "&story_from=" + encodeURIComponent(asked.storyFrom)
       : "") +

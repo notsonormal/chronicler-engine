@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/http/httpkit"
+	"github.com/notsonormal/chronicler-engine/internal/adapters/http/render"
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -20,17 +22,9 @@ import (
 const (
 	worldFileUploadField = "world_file"
 	worldSelectionHeader = "X-Chronicler-World-Selection"
+	// worldAddressHeader says which screen of the Worlds tab the dashboard shows next.
+	worldAddressHeader = "X-Chronicler-World-Address"
 )
-
-func (s *server) newWorldForm(w http.ResponseWriter, _ *http.Request) {
-	form, err := views.BuildWorldForm(nil)
-	if err != nil {
-		httpkit.Fragment(w, http.StatusInternalServerError, formNotOpened, err.Error())
-		return
-	}
-	html, err := s.Renderer.WorldForm(form)
-	writeDialog(w, html, err)
-}
 
 func (s *server) editWorldForm(w http.ResponseWriter, r *http.Request) {
 	key := ident.WorldKey(r.PathValue("key"))
@@ -39,7 +33,7 @@ func (s *server) editWorldForm(w http.ResponseWriter, r *http.Request) {
 		s.writeHTTPError(w, r.Method, formWords, "", err, true)
 		return
 	}
-	form, err := views.BuildWorldForm(&existing)
+	form, err := views.BuildWorldForm(existing)
 	if err != nil {
 		httpkit.Fragment(w, http.StatusInternalServerError, formNotOpened, err.Error())
 		return
@@ -135,9 +129,77 @@ func (s *server) importWorld(w http.ResponseWriter, r *http.Request) {
 		s.writeHTTPError(w, r.Method, importWorldWords, "", err, false)
 		return
 	}
-	sel := (views.WorldsSelection{Kind: views.SelectWorld, WorldKey: imported.Key}).Encode()
-	w.Header().Set(worldSelectionHeader, sel)
+	w.Header().Set(worldAddressHeader, render.WorldAddress{Screen: render.ScreenWorld, World: imported.Key}.String())
 	w.WriteHeader(http.StatusOK)
+}
+
+func (s *server) quickSetup(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r, createWorldWords) {
+		return
+	}
+	form := parseQuickSetupForm(r.PostForm)
+	key, err := s.Worlds.QuickSetup(r.Context(), form)
+	if err != nil {
+		s.writeHTTPError(w, r.Method, createWorldWords, form.Name, err, false)
+		return
+	}
+	w.Header().Set(worldAddressHeader, render.WorldAddress{Screen: render.ScreenEdit, World: key}.String())
+	w.WriteHeader(http.StatusOK)
+}
+
+// setSelection sends the dashboard to what sel names.
+func setSelection(w http.ResponseWriter, header string, sel views.WorldsSelection) {
+	address := render.WorldAddress{Screen: render.ScreenWorlds}
+	if !sel.IsFree() {
+		address = render.WorldAddress{Screen: render.ScreenEdit, World: sel.WorldKey}
+	}
+	w.Header().Set(header, sel.Encode())
+	w.Header().Set(worldAddressHeader, address.String())
+}
+
+func parseQuickSetupForm(form url.Values) world.QuickSetup {
+	return world.QuickSetup{
+		Name:                 form.Get("name"),
+		Description:          form.Get("description"),
+		Room:                 form.Get("room"),
+		RoomDescription:      form.Get("room_description"),
+		Character:            form.Get("character"),
+		CharacterDescription: form.Get("character_description"),
+		Persona:              form.Get("persona"),
+		PersonaDescription:   form.Get("persona_description"),
+		Opening:              form.Get("opening"),
+	}
+}
+
+// worldsPart shows the screen that address names, and the list of Worlds when its World is gone.
+func (s *server) worldsPart(ctx context.Context, reader *views.Reader, opts screenOptions) (string, error) {
+	address := render.ParseWorldAddress(opts.worldAddress)
+	switch address.Screen {
+	case render.ScreenQuickSetup:
+		return s.Renderer.QuickSetup()
+	case render.ScreenWorld:
+		page, found, err := s.Editor.Page(ctx, address.World, opts.spoilers)
+		if err != nil {
+			return "", err
+		}
+		if found {
+			return s.Renderer.WorldPage(page)
+		}
+	case render.ScreenEdit:
+		panel, found, err := reader.WorldsPanel(ctx, address.World, opts.worldsSel)
+		if err != nil {
+			return "", err
+		}
+		if found {
+			return s.Renderer.WorldEdit(address, panel)
+		}
+	case render.ScreenWorlds:
+	}
+	list, err := s.Editor.List(ctx)
+	if err != nil {
+		return "", err
+	}
+	return s.Renderer.WorldList(list)
 }
 
 func (s *server) readUploadedZip(

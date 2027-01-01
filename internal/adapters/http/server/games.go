@@ -170,7 +170,7 @@ func (s *server) newGameForm(w http.ResponseWriter, r *http.Request) {
 		httpkit.Fragment(w, http.StatusInternalServerError, formNotOpened, err.Error())
 		return
 	}
-	form, err := s.Reader.NewGameForm(r.Context(), resolved.Game)
+	form, err := s.Reader.NewGameForm(r.Context(), resolved.Game, ident.WorldKey(r.URL.Query().Get("world")))
 	var html string
 	if err == nil {
 		html, err = s.Renderer.NewGameForm(form)

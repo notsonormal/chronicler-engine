@@ -179,7 +179,7 @@ func (s *server) copyPersona(w http.ResponseWriter, r *http.Request, sourceWorld
 		}
 		editURL = "/fragment/personas/" + url.PathEscape(string(card.Key)) + "/edit"
 	}
-	w.Header().Set(copySelectionHeader, sel.Encode())
+	setSelection(w, copySelectionHeader, sel)
 	w.Header().Set(copyEditHeader, editURL)
 	w.WriteHeader(http.StatusOK)
 }

@@ -198,7 +198,7 @@ func (s *server) routeTable() []routeEntry {
 		globalFunc("POST", "/prompt-presets/{id}/mode-default", "assigns an engine-wide prompt preset as a Mode default", s.setPresetModeDefault, modeDefaultPresetWords),
 		globalFunc("POST", "/prompt-presets/{id}/delete", "deletes an unused engine-wide custom prompt preset", s.deletePreset, deletePresetWords),
 		globalFunc("POST", "/prompt-presets/{id}/duplicate", "duplicates an engine-wide prompt preset", s.duplicatePreset, duplicatePresetWords),
-		globalFunc("GET", "/fragment/worlds/new", "opens the Create New World dialog without an active Game", s.newWorldForm, formWords),
+		globalFunc("POST", "/quick-setup", "makes a playable World from the Quick setup form", s.quickSetup, createWorldWords),
 		globalFunc("GET", "/fragment/worlds/import", "opens the Import World dialog without an active Game", s.importWorldForm, formWords),
 		globalFunc("GET", "/worlds/{key}/edit", "opens the Edit World dialog without an active Game", s.editWorldForm, formWords),
 		globalFunc("GET", "/worlds/{key}/export", "exports a World, its Characters, its World Personas, and its images as a zip World file", s.exportWorld, exportWorldWords),

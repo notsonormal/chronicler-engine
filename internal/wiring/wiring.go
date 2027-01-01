@@ -25,6 +25,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/storyview"
 	apptextcheck "github.com/notsonormal/chronicler-engine/internal/application/textcheck"
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
+	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 )
 
@@ -203,6 +204,7 @@ func Wire(store ports.Store, deps Deps) (*App, error) {
 		ActionCheck:        actionCheckService,
 		Engine:             engine,
 		Reader:             reader,
+		Editor:             worldeditor.NewReader(store, worldCatalogue),
 		Renderer:           renderer,
 		Assets:             deps.Assets,
 		DataDirs:           deps.DataDirs,

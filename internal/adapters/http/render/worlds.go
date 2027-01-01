@@ -7,14 +7,6 @@ type worldsPanelData struct {
 	Story *storyEditorData
 }
 
-func (r *Renderer) Worlds(v views.WorldsPanel) (string, error) {
-	data := worldsPanelData{WorldsPanel: v}
-	if v.Story != nil {
-		data.Story = buildStoryEditorData(v.Story)
-	}
-	return r.run("worlds", data)
-}
-
 func (r *Renderer) WorldForm(v views.WorldForm) (string, error) {
 	return r.run("world-form", v)
 }

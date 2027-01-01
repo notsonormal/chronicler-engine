@@ -117,8 +117,8 @@ func TestEveryShippedWorldExportsFromSQLiteAndPKGirlPlaysOnFreshInstall(t *testi
 		if rec.Code != http.StatusOK {
 			t.Fatalf("POST /worlds/import (%s) = %d: %s", key, rec.Code, rec.Body)
 		}
-		if sel := rec.Header().Get("X-Chronicler-World-Selection"); sel != "world:"+key {
-			t.Fatalf("imported selection for %s = %q, want world:%s", key, sel, key)
+		if address := rec.Header().Get("X-Chronicler-World-Address"); address != "world/"+key {
+			t.Fatalf("imported address for %s = %q, want world/%s", key, address, key)
 		}
 	}
 

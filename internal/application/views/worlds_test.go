@@ -110,24 +110,20 @@ func TestWorldsPanelSortingFlagsAndFallbacks(t *testing.T) {
 	}
 	staleFree := views.WorldsSelection{Kind: views.SelectFreePersona, PersonaKey: "missing"}
 	sf := views.BuildWorldsPanel(details, nil, nil, &staleFree)
-	if sf.Preview.CardList == nil || sf.Preview.CardList.Title != "Free Personas" {
+	if sf.Preview.World == nil {
 		t.Fatalf("stale free fallback = %+v", sf.Preview)
 	}
 	empty := views.BuildWorldsPanel(nil, nil, nil, nil)
-	if !empty.Preview.Empty {
+	if len(empty.Worlds) != 0 || empty.Preview.World != nil {
 		t.Fatalf("expected empty preview, got %+v", empty.Preview)
 	}
 }
 
 func TestWorldFormAndHelpers(t *testing.T) {
 	t.Parallel()
-	newForm, err := views.BuildWorldForm(nil)
-	if err != nil || newForm.IsEdit || newForm.FormAction != "/worlds" || newForm.SubmitText != "Create World" {
-		t.Fatalf("newForm = (%+v, %v)", newForm, err)
-	}
 	w := world.World{WorldMeta: world.WorldMeta{Key: "k", Name: "N", NarratorMode: world.ModeInteractiveFiction, Perspective: world.PerspectiveSecond, Tense: world.TensePast}}
-	editForm, err := views.BuildWorldForm(&w)
-	if err != nil || !editForm.IsEdit || !editForm.IsReadonly || editForm.FormAction != "/worlds/k" {
+	editForm, err := views.BuildWorldForm(w)
+	if err != nil || editForm.Key != "k" {
 		t.Fatalf("editForm = (%+v, %v)", editForm, err)
 	}
 	if got := views.Initials("  alice   vance "); got != "AV" {
@@ -138,14 +134,5 @@ func TestWorldFormAndHelpers(t *testing.T) {
 	}
 	if got := views.PreviewURLFor("data/images/a.png"); got != "/data/images/a.png" {
 		t.Fatalf("PreviewURLFor = %q", got)
-	}
-	if got := views.ComparisonText(world.OperatorEq, "2 times"); got != "2 times" {
-		t.Fatalf("ComparisonText Eq = %q", got)
-	}
-	if got := views.ComparisonText(world.OperatorLt, "2 times"); got != "fewer than 2 times" {
-		t.Fatalf("ComparisonText Lt = %q", got)
-	}
-	if got := views.ComparisonText(world.OperatorGte, "1 time"); got != "at least 1 time" {
-		t.Fatalf("ComparisonText Gte = %q", got)
 	}
 }

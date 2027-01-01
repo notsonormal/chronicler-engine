@@ -125,10 +125,15 @@ func (a fullApp) eachPart() map[string]string {
 var (
 	dialogOpenerTagRe = regexp.MustCompile(`<[^>]*hx-target="#edit-dialog-body"[^>]*>`)
 	worldsSelectionRe = regexp.MustCompile(`data-worlds-sel="([^"]*)"`)
+	worldLinkRe       = regexp.MustCompile(`href="#world/([^"/]+)"`)
 	hxRequestRe       = regexp.MustCompile(`hx-(get|post)="([^"]*)"`)
 )
 
+// selectionURI shows selection where it is edited. A Free Persona is on the list of Worlds.
 func selectionURI(selection string) string {
+	if strings.HasPrefix(selection, "world:") {
+		return editURI(selection)
+	}
 	return "/screen?parts=worlds&worlds_selection=" + url.QueryEscape(selection)
 }
 
@@ -149,7 +154,11 @@ func (a fullApp) eachWorldsSelection() map[string]string {
 			visit(views[m[1]])
 		}
 	}
-	visit(a.Get("/screen?parts=worlds").Body.String())
+	list := a.Get("/screen?parts=worlds").Body.String()
+	visit(list)
+	for _, m := range worldLinkRe.FindAllStringSubmatch(list, -1) {
+		visit(a.Get("/screen?parts=worlds&world_address=world/" + m[1] + "/edit").Body.String())
+	}
 	return views
 }
 

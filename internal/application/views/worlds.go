@@ -3,12 +3,14 @@ package views
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
+	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -283,14 +285,6 @@ type WorldTreeNode struct {
 	Triggers           []TriggerLeaf
 }
 
-type FreePersonasNode struct {
-	NodeKey   string
-	Selection string
-	Expanded  bool
-	Selected  bool
-	Personas  []TreeLeaf
-}
-
 type WorldPreview struct {
 	Key             string
 	GroupSelections WorldGroupSelections
@@ -418,7 +412,6 @@ type TriggerPreview struct {
 }
 
 type WorldsPreview struct {
-	Empty         bool
 	World         *WorldPreview
 	CardList      *CardListPreview
 	TriggersGroup *TriggersGroupPreview
@@ -428,31 +421,24 @@ type WorldsPreview struct {
 
 type WorldsPanel struct {
 	// Story replaces the rest while the person edits the story of a World.
-	Story    *StoryEditor
-	Worlds   []WorldTreeNode
-	FreeNode FreePersonasNode
-	Preview  WorldsPreview
+	Story   *StoryEditor
+	Worlds  []WorldTreeNode
+	Preview WorldsPreview
 }
 
 type WorldForm struct {
-	IsEdit               bool
-	IsReadonly           bool
-	Key                  string
-	Name                 string
-	Description          string
-	StoryFrame           string
-	WritingStyle         string
-	DefaultRoomImage     string
-	MapJSON              string
-	ScenariosJSON        string
-	NarratorModes        []ChoiceOption
-	Perspectives         []ChoiceOption
-	Tenses               []ChoiceOption
-	OptionsAlwaysOn      bool
-	FormAction           string
-	MapPlaceholder       string
-	ScenariosPlaceholder string
-	SubmitText           string
+	Key              string
+	Name             string
+	Description      string
+	StoryFrame       string
+	WritingStyle     string
+	DefaultRoomImage string
+	MapJSON          string
+	ScenariosJSON    string
+	NarratorModes    []ChoiceOption
+	Perspectives     []ChoiceOption
+	Tenses           []ChoiceOption
+	OptionsAlwaysOn  bool
 }
 
 type preparedWorld struct {
@@ -461,26 +447,31 @@ type preparedWorld struct {
 	personas   []world.Persona
 }
 
-func (r *Reader) WorldsPanel(ctx context.Context, requested *WorldsSelection) (WorldsPanel, error) {
-	details, err := r.worlds.ListDetails(ctx)
+// WorldsPanel gives the tree and the preview of one World. found is false when there is no such World.
+func (r *Reader) WorldsPanel(ctx context.Context, key ident.WorldKey, requested *WorldsSelection) (panel WorldsPanel, found bool, err error) {
+	all, err := r.worlds.ListDetails(ctx)
 	if err != nil {
-		return WorldsPanel{}, err
+		return WorldsPanel{}, false, err
+	}
+	details := slices.DeleteFunc(all, func(d catalogue.WorldDetails) bool { return d.World.Key != key })
+	if len(details) == 0 {
+		return WorldsPanel{}, false, nil
 	}
 	personas, err := r.store.Personas(ctx)
 	if err != nil {
-		return WorldsPanel{}, err
+		return WorldsPanel{}, false, err
 	}
 	gamesPerWorld, err := r.worlds.GamesPerWorld(ctx)
 	if err != nil {
-		return WorldsPanel{}, err
+		return WorldsPanel{}, false, err
 	}
-	panel := BuildWorldsPanel(details, personas, gamesPerWorld, requested)
+	panel = BuildWorldsPanel(details, personas, gamesPerWorld, requested)
 	if panel.Story != nil {
-		if panel.Story.CanUndo, err = r.worlds.CanUndo(ctx, ident.WorldKey(panel.Story.WorldKey)); err != nil {
-			return WorldsPanel{}, err
+		if panel.Story.CanUndo, err = r.worlds.CanUndo(ctx, key); err != nil {
+			return WorldsPanel{}, false, err
 		}
 	}
-	return panel, nil
+	return panel, true, nil
 }
 
 func BuildWorldsPanel(details []catalogue.WorldDetails, personas []world.Persona, gamesPerWorld map[ident.WorldKey]int, requested *WorldsSelection) WorldsPanel {
@@ -490,15 +481,7 @@ func BuildWorldsPanel(details []catalogue.WorldDetails, personas []world.Persona
 	}
 	world.SortByNameThenKey(prepared, func(p preparedWorld) (string, string) { return p.world.Name, string(p.world.Key) })
 
-	var freePersonas []world.Persona
-	for _, p := range personas {
-		if p.IsFree() {
-			freePersonas = append(freePersonas, p)
-		}
-	}
-	world.SortByNameThenKey(freePersonas, func(p world.Persona) (string, string) { return p.Name, string(p.Key) })
-
-	resolved := resolveWorldsSelection(prepared, freePersonas, requested)
+	resolved := resolveWorldsSelection(prepared, requested)
 	if resolved != nil && (resolved.Kind == SelectStory || resolved.Kind == SelectObjective) {
 		for _, entry := range prepared {
 			if entry.world.Key == resolved.WorldKey {
@@ -511,31 +494,21 @@ func BuildWorldsPanel(details []catalogue.WorldDetails, personas []world.Persona
 		nodes[i] = buildWorldTreeNode(entry, resolved)
 	}
 	return WorldsPanel{
-		Worlds:   nodes,
-		FreeNode: buildFreePersonasNode(freePersonas, resolved),
-		Preview:  buildWorldsPreview(prepared, freePersonas, gamesPerWorld, resolved),
+		Worlds:  nodes,
+		Preview: buildWorldsPreview(prepared, gamesPerWorld, resolved),
 	}
 }
 
-func BuildWorldForm(w *world.World) (WorldForm, error) {
-	isEdit := w != nil
-	val := world.World{}.WithDefaults()
-	if isEdit {
-		val = *w
+func BuildWorldForm(val world.World) (WorldForm, error) {
+	mapJSON, err := world.FormatMapJSON(val.Map)
+	if err != nil {
+		return WorldForm{}, err
 	}
-	var mapJSON, scenariosJSON string
-	var err error
-	if isEdit {
-		if mapJSON, err = world.FormatMapJSON(val.Map); err != nil {
-			return WorldForm{}, err
-		}
-		if scenariosJSON, err = world.FormatScenariosJSON(val.Scenarios); err != nil {
-			return WorldForm{}, err
-		}
+	scenariosJSON, err := world.FormatScenariosJSON(val.Scenarios)
+	if err != nil {
+		return WorldForm{}, err
 	}
-	form := WorldForm{
-		IsEdit:           isEdit,
-		IsReadonly:       isEdit,
+	return WorldForm{
 		Key:              string(val.Key),
 		Name:             val.Name,
 		Description:      val.Description,
@@ -548,17 +521,7 @@ func BuildWorldForm(w *world.World) (WorldForm, error) {
 		Perspectives:     choices(story.Perspectives, val.Perspective, story.PerspectiveLabel, nil),
 		Tenses:           choices(story.Tenses, val.Tense, story.TenseLabel, nil),
 		OptionsAlwaysOn:  val.OptionsAlwaysOn,
-		FormAction:       "/worlds",
-		SubmitText:       "Create World",
-	}
-	if isEdit {
-		form.FormAction = "/worlds/" + string(val.Key)
-		form.SubmitText = "Update World"
-	} else {
-		form.MapPlaceholder = `Example: {"overworld":{"id":"overworld","name":"Overworld","regions":[]}}`
-		form.ScenariosPlaceholder = `Example: [{"id":"intro","name":"Intro","starting_room_id":"start","text":"...","start_premise":"...","characters":[]}]`
-	}
-	return form, nil
+	}, nil
 }
 
 func prepareWorld(entry catalogue.WorldDetails, personas []world.Persona) preparedWorld {
@@ -574,35 +537,16 @@ func prepareWorld(entry catalogue.WorldDetails, personas []world.Persona) prepar
 	return preparedWorld{world: entry.World, characters: chars, personas: worldPersonas}
 }
 
-func resolveWorldsSelection(worlds []preparedWorld, freePersonas []world.Persona, requested *WorldsSelection) *WorldsSelection {
-	firstWorld := func() *WorldsSelection {
-		if len(worlds) == 0 {
-			return nil
-		}
-		return &WorldsSelection{Kind: SelectWorld, WorldKey: worlds[0].world.Key}
+func resolveWorldsSelection(worlds []preparedWorld, requested *WorldsSelection) *WorldsSelection {
+	if len(worlds) == 0 {
+		return nil
 	}
-	if requested == nil {
-		return firstWorld()
-	}
-	switch requested.Kind {
-	case SelectFreePersonas:
-		return &WorldsSelection{Kind: SelectFreePersonas}
-	case SelectFreePersona:
-		for _, p := range freePersonas {
-			if p.Key == requested.PersonaKey {
-				cp := *requested
-				return &cp
-			}
-		}
-		return &WorldsSelection{Kind: SelectFreePersonas}
-	case SelectWorld, SelectWorldGroup, SelectCharacter, SelectWorldPersona, SelectTrigger, SelectStory, SelectObjective:
+	if requested != nil && !requested.IsFree() {
 		if res := resolveWorldSelection(worlds, *requested); res != nil {
 			return res
 		}
-		return firstWorld()
-	default:
-		return firstWorld()
 	}
+	return &WorldsSelection{Kind: SelectWorld, WorldKey: worlds[0].world.Key}
 }
 
 func resolveWorldSelection(worlds []preparedWorld, sel WorldsSelection) *WorldsSelection {
@@ -712,52 +656,16 @@ func buildWorldTreeNode(entry preparedWorld, resolved *WorldsSelection) WorldTre
 	}
 }
 
-func buildFreePersonasNode(freePersonas []world.Persona, resolved *WorldsSelection) FreePersonasNode {
-	leaves := make([]TreeLeaf, len(freePersonas))
-	for i, p := range freePersonas {
-		leaves[i] = TreeLeaf{
-			Key:       string(p.Key),
-			Name:      p.Name,
-			Selection: (WorldsSelection{Kind: SelectFreePersona, PersonaKey: p.Key}).Encode(),
-			Selected:  resolved != nil && resolved.Kind == SelectFreePersona && resolved.PersonaKey == p.Key,
-			Thumb:     cardThumb(p.CardSheet),
-		}
-	}
-	return FreePersonasNode{
-		NodeKey:   freeNodeKey,
-		Selection: (WorldsSelection{Kind: SelectFreePersonas}).Encode(),
-		Expanded:  resolved != nil && resolved.IsFree(),
-		Selected:  resolved != nil && resolved.Kind == SelectFreePersonas,
-		Personas:  leaves,
-	}
-}
-
-func buildWorldsPreview(worlds []preparedWorld, freePersonas []world.Persona, gamesPerWorld map[ident.WorldKey]int, resolved *WorldsSelection) WorldsPreview {
+func buildWorldsPreview(worlds []preparedWorld, gamesPerWorld map[ident.WorldKey]int, resolved *WorldsSelection) WorldsPreview {
 	if resolved == nil {
-		return WorldsPreview{Empty: true}
+		return WorldsPreview{}
 	}
-	switch resolved.Kind {
-	case SelectFreePersonas:
-		return WorldsPreview{CardList: freePersonasPreview(freePersonas)}
-	case SelectFreePersona:
-		for _, p := range freePersonas {
-			if p.Key == resolved.PersonaKey {
-				return WorldsPreview{Card: personaPreview(p, "", "")}
-			}
-		}
-		return WorldsPreview{CardList: freePersonasPreview(freePersonas)}
-	case SelectWorld, SelectWorldGroup, SelectCharacter, SelectWorldPersona, SelectTrigger, SelectStory, SelectObjective:
-		wk := resolved.WorldKeyOrEmpty()
-		for _, entry := range worlds {
-			if entry.world.Key != wk {
-				continue
-			}
+	for _, entry := range worlds {
+		if entry.world.Key == resolved.WorldKeyOrEmpty() {
 			return buildWorldItemPreview(entry, gamesPerWorld, *resolved)
 		}
-		return WorldsPreview{Empty: true}
-	default:
-		return WorldsPreview{Empty: true}
 	}
+	return WorldsPreview{}
 }
 
 func buildWorldItemPreview(entry preparedWorld, gamesPerWorld map[ident.WorldKey]int, sel WorldsSelection) WorldsPreview {
@@ -788,9 +696,9 @@ func buildWorldItemPreview(entry preparedWorld, gamesPerWorld map[ident.WorldKey
 		}
 		return WorldsPreview{World: worldPreview(entry, gamesPerWorld)}
 	case SelectStory, SelectObjective, SelectFreePersonas, SelectFreePersona:
-		return WorldsPreview{Empty: true}
+		return WorldsPreview{}
 	default:
-		return WorldsPreview{Empty: true}
+		return WorldsPreview{}
 	}
 }
 
@@ -871,30 +779,7 @@ func groupPreview(entry preparedWorld, group WorldGroupKind) WorldsPreview {
 			Triggers:  items,
 		}}
 	default:
-		return WorldsPreview{Empty: true}
-	}
-}
-
-func freePersonasPreview(freePersonas []world.Persona) *CardListPreview {
-	items := make([]CardListItem, len(freePersonas))
-	for i, p := range freePersonas {
-		items[i] = CardListItem{
-			Name:             p.Name,
-			ShortDescription: TruncatedPreview(p.Description),
-			Selection:        (WorldsSelection{Kind: SelectFreePersona, PersonaKey: p.Key}).Encode(),
-			Thumb:            cardThumb(p.CardSheet),
-		}
-	}
-	return &CardListPreview{
-		Title:     "Free Personas",
-		Subtitle:  pluralCount(len(freePersonas), "Persona", "Personas") + " that belong to no World and can play in any World",
-		EmptyText: "No Free Personas yet.",
-		NewButton: &CardNewButton{
-			ID:    "free-persona-new-open",
-			HxGet: "/fragment/personas/new",
-			Label: "New Free Persona",
-		},
-		Items: items,
+		return WorldsPreview{}
 	}
 }
 
@@ -953,28 +838,15 @@ func characterPreview(entry preparedWorld, card world.Character) *CardPreview {
 
 func personaPreview(p world.Persona, worldKey ident.WorldKey, worldName string) *CardPreview {
 	pk := string(p.Key)
-	var actions *CardEditActions
-	if worldKey != "" {
-		wk := string(worldKey)
-		actions = &CardEditActions{
-			EditID:        "world-persona-edit-open-" + wk + "-" + pk,
-			EditGet:       "/fragment/worlds/" + wk + "/personas/" + pk + "/edit",
-			CopyID:        "world-persona-copy-open-" + wk + "-" + pk,
-			CopyGet:       "/fragment/worlds/" + wk + "/personas/" + pk + "/copy",
-			DeleteID:      "world-persona-delete-" + wk + "-" + pk,
-			DeleteURL:     "/worlds/" + wk + "/personas/" + pk + "/delete",
-			DeleteConfirm: fmt.Sprintf(`Delete Persona %q? This cannot be undone.`, p.Name),
-		}
-	} else {
-		actions = &CardEditActions{
-			EditID:        "free-persona-edit-open-" + pk,
-			EditGet:       "/fragment/personas/" + pk + "/edit",
-			CopyID:        "free-persona-copy-open-" + pk,
-			CopyGet:       "/fragment/personas/" + pk + "/copy",
-			DeleteID:      "free-persona-delete-" + pk,
-			DeleteURL:     "/personas/" + pk + "/delete",
-			DeleteConfirm: fmt.Sprintf(`Delete Persona %q? This cannot be undone.`, p.Name),
-		}
+	wk := string(worldKey)
+	actions := &CardEditActions{
+		EditID:        "world-persona-edit-open-" + wk + "-" + pk,
+		EditGet:       "/fragment/worlds/" + wk + "/personas/" + pk + "/edit",
+		CopyID:        "world-persona-copy-open-" + wk + "-" + pk,
+		CopyGet:       "/fragment/worlds/" + wk + "/personas/" + pk + "/copy",
+		DeleteID:      "world-persona-delete-" + wk + "-" + pk,
+		DeleteURL:     "/worlds/" + wk + "/personas/" + pk + "/delete",
+		DeleteConfirm: fmt.Sprintf(`Delete Persona %q? This cannot be undone.`, p.Name),
 	}
 	return &CardPreview{
 		Name:            p.Name,
@@ -1068,7 +940,7 @@ func buildTriggerSentence(entry preparedWorld, tr world.Trigger) TriggerSentence
 		cond = &TriggerCondition{
 			CharacterLabel:   label,
 			CharacterMissing: missing,
-			ComparisonText:   ComparisonText(tr.Requirement.Operator, times),
+			ComparisonText:   worldeditor.ComparisonText(tr.Requirement.Operator, times),
 		}
 	}
 	return TriggerSentence{
@@ -1077,23 +949,6 @@ func buildTriggerSentence(entry preparedWorld, tr world.Trigger) TriggerSentence
 		Condition:   cond,
 		TriggerName: tr.DisplayName(),
 		Repeat:      tr.Repeat,
-	}
-}
-
-func ComparisonText(op world.RequirementOperator, times string) string {
-	switch op {
-	case world.OperatorEq:
-		return times
-	case world.OperatorLt:
-		return "fewer than " + times
-	case world.OperatorGte:
-		return "at least " + times
-	case world.OperatorLte:
-		return "at most " + times
-	case world.OperatorGt:
-		return "more than " + times
-	default:
-		return times
 	}
 }
 

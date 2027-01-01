@@ -1,0 +1,155 @@
+{{define "world-list"}}
+<div class="world-screen world-sheet" data-world-address="{{.Address}}">
+<div class="world-column">
+<header class="world-head">
+<h2 tabindex="-1">Worlds</h2>
+<div class="world-actions">
+<a class="btn-primary" id="world-new-open" href="{{.QuickSetupHref}}">Create New World</a>
+<button type="button" class="btn-cyan" id="world-import-open" hx-get="/fragment/worlds/import" hx-target="#edit-dialog-body" hx-swap="innerHTML">Import World</button>
+</div>
+</header>
+{{if .Worlds}}<ul class="world-rows">
+{{range .Worlds}}<li class="world-row" id="world-{{.Key}}">
+<div class="world-row-main">
+<a class="world-row-name" href="{{.Href}}">{{.Name}}</a>
+{{if .Description}}<p class="world-row-text">{{.Description}}</p>{{end}}
+</div>
+<span class="world-row-note">{{.Games}}</span>
+</li>{{end}}
+</ul>
+{{else}}<p class="world-empty-state">No worlds defined. Create your first world to get started.</p>
+{{end}}<section class="world-section" id="world-free-personas" aria-labelledby="world-free-title">
+<div class="world-head">
+<div>
+<h3 id="world-free-title">Free Personas</h3>
+<p class="world-meta">Personas that belong to no World and can play in any World</p>
+</div>
+<div class="world-actions">
+<button type="button" class="btn-cyan" id="free-persona-new-open" hx-get="/fragment/personas/new" hx-target="#edit-dialog-body" hx-swap="innerHTML">New Free Persona</button>
+</div>
+</div>
+{{if .Personas}}<ul class="world-rows">
+{{range .Personas}}<li class="world-row" id="free-persona-{{.Key}}">
+{{template "worlds-thumb" .Thumb}}
+<div class="world-row-main">
+<strong>{{.Name}}</strong>
+{{if .Description}}<p class="world-row-text">{{.Description}}</p>{{end}}
+</div>
+<div class="world-actions">
+<button type="button" class="btn-cyan" id="free-persona-edit-open-{{.Key}}" hx-get="{{.EditURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML" aria-label="Edit {{.Name}}">Edit</button>
+<button type="button" class="btn-cyan" id="free-persona-copy-open-{{.Key}}" hx-get="{{.CopyURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML" aria-label="Copy {{.Name}}">Copy…</button>
+<button type="button" class="btn-danger" id="free-persona-delete-{{.Key}}" hx-post="{{.DeleteURL}}" hx-confirm="{{.DeleteConfirm}}" hx-swap="none" aria-label="Delete {{.Name}}">Delete</button>
+</div>
+</li>{{end}}
+</ul>
+{{else}}<p class="world-empty-state">No Free Personas yet.</p>
+{{end}}</section>
+</div>
+</div>
+{{end}}
+{{define "world-crumbs"}}<nav class="world-crumbs" aria-label="Breadcrumb"><a href="{{.ListHref}}">Worlds</a><span aria-hidden="true">›</span>{{if .PageHref}}<a href="{{.PageHref}}">{{.Name}}</a>{{else}}<span aria-current="page">{{.Name}}</span>{{end}}</nav>{{end}}
+{{define "world-person"}}<article class="world-person">
+{{template "worlds-thumb" .Thumb}}
+<div class="world-person-main">
+<h4>{{.Name}}</h4>
+{{if .Description}}<p class="world-text">{{.Description}}</p>{{end}}
+{{if .Personality}}<h5>Personality</h5><p class="world-text">{{.Personality}}</p>{{end}}
+{{if .Secrets}}<h5>Secrets</h5><p class="world-text">{{.Secrets}}</p>{{end}}
+</div>
+</article>{{end}}
+{{define "world-fold"}}<details class="world-fold" id="{{.ID}}" data-keep="open">
+<summary><span class="world-fold-name">{{.Name}}</span>{{if .Note}} <span class="world-row-note">{{.Note}}</span>{{end}}</summary>
+{{if .Text}}<p class="world-text">{{.Text}}</p>{{else if not .Events}}<p class="world-meta">Nothing written yet.</p>{{end}}
+{{range .Events}}{{template "world-fold" .}}{{end}}
+</details>{{end}}
+{{define "world-page"}}
+<div class="world-screen world-sheet" data-world-address="{{.Address}}">
+<div class="world-column">
+{{template "world-crumbs" .Crumbs}}
+<header class="world-head">
+<div>
+<h2 tabindex="-1">{{.Name}}</h2>
+<p class="world-meta">{{.Counts}}</p>
+</div>
+<div class="world-actions">
+<button type="button" class="btn-primary" id="world-game-new-open-{{.Key}}" hx-get="{{.NewGameURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">New Game</button>
+<a class="btn-cyan" id="world-edit-{{.Key}}" href="{{.EditHref}}">Edit World</a>
+<a class="btn-cyan" id="world-export-{{.Key}}" href="{{.ExportURL}}" download="{{.Key}}.zip">Export</a>
+<button type="button" class="btn-danger" id="world-delete-{{.Key}}" hx-post="{{.DeleteURL}}" hx-confirm="Delete this world? This cannot be undone." hx-swap="none">Delete</button>
+</div>
+</header>
+{{if .Description}}<p class="world-text">{{.Description}}</p>{{else}}<p class="world-meta">No description yet.</p>{{end}}
+{{if .Characters}}<section class="world-section"><h3>Characters</h3>{{range .Characters}}{{template "world-person" .}}{{end}}</section>{{end}}
+{{if .Personas}}<section class="world-section"><h3>World Personas</h3>{{range .Personas}}{{template "world-person" .}}{{end}}</section>{{end}}
+{{if .Scenarios}}<section class="world-section"><h3>Starting scenarios</h3>{{range .Scenarios}}{{template "world-fold" .}}{{end}}</section>{{end}}
+<section class="world-spoilers">
+<p class="world-meta">{{.SpoilerNote}}</p>
+<button type="button" class="btn-cyan" id="world-spoilers" data-spoilers="{{.SpoilerValue}}">{{.SpoilerButton}}</button>
+</section>
+{{with .Spoilers}}
+{{if .LaterCharacters}}<section class="world-section"><h3>Characters from later in the story</h3>{{range .LaterCharacters}}{{template "world-person" .}}{{end}}</section>{{end}}
+{{if .StoryFrame}}<section class="world-section"><h3>Story frame</h3><p class="world-text">{{.StoryFrame}}</p></section>{{end}}
+{{if .Objectives}}<section class="world-section"><h3>Objectives</h3>{{range .Objectives}}{{template "world-fold" .}}{{end}}</section>{{end}}
+{{if .Events}}<section class="world-section"><h3>{{.EventsTitle}}</h3>{{range .Events}}{{template "world-fold" .}}{{end}}</section>{{end}}
+{{if .Regions}}<section class="world-section"><h3>Rooms</h3>{{range .Regions}}{{if .Name}}<h4>{{.Name}}</h4>{{end}}{{range .Rooms}}{{template "world-fold" .}}{{end}}{{end}}</section>{{end}}
+{{if .Lore}}<section class="world-section"><h3>Lore entries</h3>{{range .Lore}}{{template "world-fold" .}}{{end}}</section>{{end}}
+{{end}}
+</div>
+</div>
+{{end}}
+{{define "quick-setup"}}
+<div class="world-screen world-sheet" data-world-address="{{.Address}}">
+<div class="world-column world-column-form">
+{{template "world-crumbs" .Crumbs}}
+<header class="world-head"><h2 tabindex="-1">Create New World</h2></header>
+<form class="world-quick" id="world-quick-setup" hx-post="/quick-setup" hx-swap="none" hx-disabled-elt="find button" hx-sync="this:drop" data-quick-setup data-keeps-typing>
+<label class="world-field">Name
+<input type="text" name="name" autocomplete="off" required />
+</label>
+<label class="world-field">Description
+<textarea name="description" rows="3"></textarea>
+</label>
+<fieldset><legend>Room</legend>
+<label class="world-field">Name
+<input type="text" name="room" autocomplete="off" required />
+</label>
+<label class="world-field">Description
+<textarea name="room_description" rows="2"></textarea>
+</label>
+</fieldset>
+<fieldset><legend>Character</legend>
+<label class="world-field">Name
+<input type="text" name="character" autocomplete="off" required />
+</label>
+<label class="world-field">Description
+<textarea name="character_description" rows="2"></textarea>
+</label>
+</fieldset>
+<fieldset><legend>World Persona</legend>
+<label class="world-field">Name
+<input type="text" name="persona" autocomplete="off" required />
+</label>
+<label class="world-field">Description
+<textarea name="persona_description" rows="2"></textarea>
+</label>
+</fieldset>
+<fieldset><legend>Starting scenario</legend>
+<label class="world-field">Opening text
+<textarea name="opening" rows="4"></textarea>
+</label>
+</fieldset>
+<div class="inline-error-slot" data-error-slot="quick-setup" hidden></div>
+<div class="form-actions">
+<button type="submit" class="btn-primary">Create World</button>
+<a class="btn-cyan" href="{{.Crumbs.ListHref}}">Cancel</a>
+</div>
+</form>
+</div>
+</div>
+{{end}}
+{{define "world-edit"}}
+<div class="world-screen world-edit" data-world-address="{{.Address}}">
+{{template "world-crumbs" .Crumbs}}
+{{template "worlds" .Panel}}
+</div>
+{{end}}
