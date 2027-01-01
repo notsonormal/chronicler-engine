@@ -112,14 +112,14 @@ func testBootSettings(t *testing.T, design storetest.Design) {
 	t.Cleanup(func() { _ = reopenedBad.Close() })
 }
 
-func danglingActiveScenario() scenario {
+func danglingInitialGameScenario() scenario {
 	return scenario{
-		Name: "dangling_active_pointer_fails_loudly",
-		Run:  testDanglingActivePointer,
+		Name: "dangling_initial_game_pointer_fails_loudly",
+		Run:  testDanglingInitialGamePointer,
 	}
 }
 
-func testDanglingActivePointer(t *testing.T, design storetest.Design) {
+func testDanglingInitialGamePointer(t *testing.T, design storetest.Design) {
 	if design.OpenSQLite == nil {
 		t.Fatal("design.OpenSQLite is nil")
 	}
@@ -137,7 +137,7 @@ func testDanglingActivePointer(t *testing.T, design storetest.Design) {
 	storetest.WantOK(t, "CreateGame probe", err)
 	storetest.WantOK(t, "close before raw delete", st.Close())
 
-	// Foreign keys are off so the active Game pointer is left dangling.
+	// Foreign keys are off so the initial Game pointer is left dangling.
 	raw := openRawSQLite(t, path)
 	if removed := deleteRowsWithSentinel(t, raw, sentinelName); removed == 0 {
 		t.Fatal("failed to locate and remove probe Game row via raw SQL")
@@ -148,14 +148,14 @@ func testDanglingActivePointer(t *testing.T, design storetest.Design) {
 	storetest.WantOK(t, "reopen dangling", err)
 	t.Cleanup(func() { _ = reopened.Close() })
 
-	_, _, err = reopened.ActiveGame(ctx)
-	storetest.WantReadErr(t, "ActiveGame dangling", err, failure.RecordGame, errtext.ErrNotFound)
+	_, _, err = reopened.InitialGame(ctx)
+	storetest.WantReadErr(t, "InitialGame dangling", err, failure.RecordGame, errtext.ErrNotFound)
 	page, err := reopened.ListSavedGames(ctx, nil, 1, 50)
 	storetest.WantOK(t, "ListSavedGames after dangling probe", err)
 	if page.Total != 0 {
 		t.Fatalf("ListSavedGames Total = %d, want 0", page.Total)
 	}
 	// The pointer must not be silently cleared or repaired.
-	_, _, err = reopened.ActiveGame(ctx)
-	storetest.WantReadErr(t, "ActiveGame dangling repeated", err, failure.RecordGame, errtext.ErrNotFound)
+	_, _, err = reopened.InitialGame(ctx)
+	storetest.WantReadErr(t, "InitialGame dangling repeated", err, failure.RecordGame, errtext.ErrNotFound)
 }

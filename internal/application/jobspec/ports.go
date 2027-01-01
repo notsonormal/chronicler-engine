@@ -308,8 +308,8 @@ type Store interface {
 
 	Exists(ctx context.Context, id GameID) (bool, error)
 	Initial(ctx context.Context) (GameID, bool, error)
-	SetActive(ctx context.Context, id GameID) error
-	// Replaces the Game with a fresh copy and updates the active pointer if it pointed to id or was unset.
+	SetInitial(ctx context.Context, id GameID) error
+	// Replaces the Game with a fresh copy and updates the stored initial Game if it pointed to id or was unset.
 	Reset(ctx context.Context, id GameID) (GameID, error)
 	Delete(ctx context.Context, id GameID) error
 	StoryHasText(ctx context.Context, id GameID) (bool, error)

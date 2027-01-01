@@ -108,7 +108,7 @@ GameSwitch(g, b) ==
     /\ lastWriteOK' = TRUE
     /\ UNCHANGED <<rev, revStateVer, exists, busy, pending, lastChanges, inFlight, dialogWait, lastPostRev>>
 
-\* Switch to the already-active Game: no-op, no bump.
+\* Switch to the Game that is already the stored initial Game: no-op, no bump.
 GameSwitchSame(g) ==
     /\ exists[g]
     /\ active = g
@@ -317,8 +317,8 @@ ScreenStampNotNewerThanData ==
         (inFlight[r].open /\ inFlight[r].hasSnap) =>
             inFlight[r].minVer <= inFlight[r].dataVer
 
-\* S4 / S8: Active Game (S4) and any busy Game (S8) must exist.
-ActiveGameExists == active # NoGame => exists[active]
+\* S4 / S8: Initial Game (S4) and any busy Game (S8) must exist.
+InitialGameExists == active # NoGame => exists[active]
 BusyGameExists == \A g \in Games : busy[g] => exists[g]
 
 \* S8: Any non-empty dialogWait is bounded by the current revision.

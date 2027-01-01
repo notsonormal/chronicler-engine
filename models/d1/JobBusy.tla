@@ -48,7 +48,7 @@ VARIABLES
     jb,       \* per stamp: the Job that was accepted n-th
     late,     \* stamps of stopped Jobs whose model answer is still to come
     health,   \* per Role: "ok" or "bad" (the failure banner)
-    active,   \* the active Game
+    active,   \* the stored initial Game
     page,     \* the Game that the open dashboard page shows; its requests name it.
               \* "stale" after a reset or a create that this page sent, until the next load.
     next      \* the stamp of the next Job

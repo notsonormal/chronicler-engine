@@ -29,7 +29,7 @@ func TestAlwaysOnToggleGeneratesOptionsAfterNarration(t *testing.T) {
 	}
 	id, ok, _ := a.Games.Initial(context.Background())
 	if !ok {
-		t.Fatal("no active game after create")
+		t.Fatal("no initial Game after create")
 	}
 	a.Game = id
 

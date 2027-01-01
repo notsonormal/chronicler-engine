@@ -7,7 +7,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/guardrails"
 )
 
-func TestActiveGameGuardrailRejectsNonInitialReads(t *testing.T) {
+func TestInitialGameGuardrailRejectsNonInitialReads(t *testing.T) {
 	t.Parallel()
 	root := writeModule(t, map[string]string{
 		"go.mod": "module github.com/notsonormal/chronicler-engine\n\ngo 1.27\n",
@@ -16,11 +16,11 @@ func TestActiveGameGuardrailRejectsNonInitialReads(t *testing.T) {
 import "context"
 
 type Store interface {
-	ActiveGame(ctx context.Context) (int64, bool, error)
+	InitialGame(ctx context.Context) (int64, bool, error)
 }
 
-func InitialGame(ctx context.Context, s Store) (int64, bool) {
-	id, ok, _ := s.ActiveGame(ctx)
+func ResolveInitialGame(ctx context.Context, s Store) (int64, bool) {
+	id, ok, _ := s.InitialGame(ctx)
 	return id, ok
 }
 `,
@@ -30,7 +30,7 @@ import "context"
 
 type Store struct{}
 
-func (*Store) ActiveGame(ctx context.Context) (int64, bool, error) {
+func (*Store) InitialGame(ctx context.Context) (int64, bool, error) {
 	return 1, true, nil
 }
 `,
@@ -52,22 +52,22 @@ import (
 type Service struct{ store ports.Store }
 
 func (s *Service) Initial(ctx context.Context) (int64, bool) {
-	return ports.InitialGame(ctx, s.store)
+	return ports.ResolveInitialGame(ctx, s.store)
 }
 
 func (s *Service) BadDirect(ctx context.Context) (int64, bool) {
-	id, ok, _ := s.store.ActiveGame(ctx)
+	id, ok, _ := s.store.InitialGame(ctx)
 	return id, ok
 }
 
 func (s *Service) BadMethodValue(ctx context.Context) (int64, bool) {
-	fn := s.store.ActiveGame
+	fn := s.store.InitialGame
 	id, ok, _ := fn(ctx)
 	return id, ok
 }
 
 func (s *Service) BadHelperValue(ctx context.Context) (int64, bool) {
-	fn := ports.InitialGame
+	fn := ports.ResolveInitialGame
 	return fn(ctx, s.store)
 }
 `,
@@ -85,12 +85,12 @@ func ReadConcreteGameSvc(ctx context.Context, svc *games.Service) (int64, bool) 
 }
 
 func ReadConcreteSQLite(ctx context.Context, st *sqlite.Store) (int64, bool) {
-	id, ok, _ := st.ActiveGame(ctx)
+	id, ok, _ := st.InitialGame(ctx)
 	return id, ok
 }
 
 func ReadMethodExpr(ctx context.Context, st *sqlite.Store) (int64, bool) {
-	id, ok, _ := (*sqlite.Store).ActiveGame(st, ctx)
+	id, ok, _ := (*sqlite.Store).InitialGame(st, ctx)
 	return id, ok
 }
 
@@ -121,28 +121,28 @@ func main() {
 }
 `,
 	})
-	rules := []guardrails.ActiveReadRule{
-		{Name: "ports.Store.ActiveGame", Pkg: "internal/application/ports", Type: "Store", Method: "ActiveGame"},
-		{Name: "ports.InitialGame", Pkg: "internal/application/ports", Method: "InitialGame"},
+	rules := []guardrails.InitialGameReadRule{
+		{Name: "ports.Store.InitialGame", Pkg: "internal/application/ports", Type: "Store", Method: "InitialGame"},
+		{Name: "ports.ResolveInitialGame", Pkg: "internal/application/ports", Method: "ResolveInitialGame"},
 		{Name: "httpkit.GameLookup.Initial", Pkg: "internal/adapters/http/httpkit", Type: "GameLookup", Method: "Initial"},
 	}
-	places := []guardrails.ActiveReadPlace{
-		{Target: "ports.Store.ActiveGame", File: "internal/application/ports/store.go", Function: "InitialGame"},
-		{Target: "ports.InitialGame", File: "internal/application/games/games.go", Function: "Initial"},
+	places := []guardrails.InitialGameReadPlace{
+		{Target: "ports.Store.InitialGame", File: "internal/application/ports/store.go", Function: "ResolveInitialGame"},
+		{Target: "ports.ResolveInitialGame", File: "internal/application/games/games.go", Function: "Initial"},
 	}
-	problems, err := guardrails.CheckActiveGame(root, rules, places)
+	problems, err := guardrails.CheckInitialGame(root, rules, places)
 	if err != nil {
 		t.Fatal(err)
 	}
 	joined := strings.Join(problems, "\n")
 	for _, want := range []string{
-		"internal/application/games/games.go:15 (BadDirect): forbidden read of stored active Game via ports.Store.ActiveGame",
-		"internal/application/games/games.go:20 (BadMethodValue): forbidden read of stored active Game via ports.Store.ActiveGame",
-		"internal/application/games/games.go:26 (BadHelperValue): forbidden read of stored active Game via ports.InitialGame",
-		"internal/adapters/http/server/bad.go:11 (ReadConcreteGameSvc): forbidden read of stored active Game via httpkit.GameLookup.Initial",
-		"internal/adapters/http/server/bad.go:15 (ReadConcreteSQLite): forbidden read of stored active Game via ports.Store.ActiveGame",
-		"internal/adapters/http/server/bad.go:20 (ReadMethodExpr): forbidden read of stored active Game via ports.Store.ActiveGame",
-		"internal/adapters/http/server/bad.go:25 (ReadIfaceValue): forbidden read of stored active Game via httpkit.GameLookup.Initial",
+		"internal/application/games/games.go:15 (BadDirect): forbidden read of stored initial Game via ports.Store.InitialGame",
+		"internal/application/games/games.go:20 (BadMethodValue): forbidden read of stored initial Game via ports.Store.InitialGame",
+		"internal/application/games/games.go:26 (BadHelperValue): forbidden read of stored initial Game via ports.ResolveInitialGame",
+		"internal/adapters/http/server/bad.go:11 (ReadConcreteGameSvc): forbidden read of stored initial Game via httpkit.GameLookup.Initial",
+		"internal/adapters/http/server/bad.go:15 (ReadConcreteSQLite): forbidden read of stored initial Game via ports.Store.InitialGame",
+		"internal/adapters/http/server/bad.go:20 (ReadMethodExpr): forbidden read of stored initial Game via ports.Store.InitialGame",
+		"internal/adapters/http/server/bad.go:25 (ReadIfaceValue): forbidden read of stored initial Game via httpkit.GameLookup.Initial",
 		"internal/adapters/http/server/bad.go:29 (RawSQL): forbidden reference to SQL table active_game",
 	} {
 		if !strings.Contains(joined, want) {
@@ -154,7 +154,7 @@ func main() {
 	}
 }
 
-func TestActiveGameGuardrailReportsStalePlace(t *testing.T) {
+func TestInitialGameGuardrailReportsStalePlace(t *testing.T) {
 	t.Parallel()
 	root := writeModule(t, map[string]string{
 		"go.mod": "module github.com/notsonormal/chronicler-engine\n\ngo 1.27\n",
@@ -163,17 +163,17 @@ func TestActiveGameGuardrailReportsStalePlace(t *testing.T) {
 import "context"
 
 type Store interface {
-	ActiveGame(ctx context.Context) (int64, bool, error)
+	InitialGame(ctx context.Context) (int64, bool, error)
 }
 `,
 	})
-	rules := []guardrails.ActiveReadRule{
-		{Name: "ports.Store.ActiveGame", Pkg: "internal/application/ports", Type: "Store", Method: "ActiveGame"},
+	rules := []guardrails.InitialGameReadRule{
+		{Name: "ports.Store.InitialGame", Pkg: "internal/application/ports", Type: "Store", Method: "InitialGame"},
 	}
-	places := []guardrails.ActiveReadPlace{
-		{Target: "ports.Store.ActiveGame", File: "internal/application/games/games.go", Function: "Boot"},
+	places := []guardrails.InitialGameReadPlace{
+		{Target: "ports.Store.InitialGame", File: "internal/application/games/games.go", Function: "Boot"},
 	}
-	problems, err := guardrails.CheckActiveGame(root, rules, places)
+	problems, err := guardrails.CheckInitialGame(root, rules, places)
 	if err != nil {
 		t.Fatal(err)
 	}

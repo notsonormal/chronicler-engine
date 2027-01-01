@@ -521,10 +521,10 @@ func testGameFileRecordsAndImport(t *testing.T, design storetest.Design) {
 		storetest.WantOK(t, "ImportGame fresh", err)
 		storetest.AssertCommits(t, "ImportGame fresh", freshEnv.Commits, 1)
 
-		activeID, ok, err := freshEnv.Store.ActiveGame(ctx)
-		storetest.WantOK(t, "ActiveGame after ImportGame", err)
-		if !ok || activeID != newGID {
-			t.Fatalf("ActiveGame = (%d, %v), want (%d, true)", activeID, ok, newGID)
+		initialID, ok, err := freshEnv.Store.InitialGame(ctx)
+		storetest.WantOK(t, "InitialGame after ImportGame", err)
+		if !ok || initialID != newGID {
+			t.Fatalf("InitialGame = (%d, %v), want (%d, true)", initialID, ok, newGID)
 		}
 
 		dstRec, err := freshEnv.Store.GameFileRecords(ctx, newGID)

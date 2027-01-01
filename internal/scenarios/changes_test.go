@@ -105,7 +105,7 @@ func TestAJobRaisesTheRevisionWhenItStartsAndAgainWhenItEnds(t *testing.T) {
 }
 
 // [docs/specs/changes.md] SCENARIO: 8
-func TestAJobOfAGameThatIsNotActiveStillRaisesTheRevision(t *testing.T) {
+func TestAJobOfAGameThatIsNotTheInitialGameStillRaisesTheRevision(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
 	release := a.Held("look", mock.Reply{Text: "You look."})
@@ -113,8 +113,8 @@ func TestAJobOfAGameThatIsNotActiveStillRaisesTheRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if active, _, _ := a.Games.Initial(context.Background()); active != second {
-		t.Fatal("the second Game is not active")
+	if initial, _, _ := a.Games.Initial(context.Background()); initial != second {
+		t.Fatal("the second Game is not the initial Game")
 	}
 	created := revisionOf(t, a)
 	release()

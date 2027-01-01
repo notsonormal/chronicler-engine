@@ -508,7 +508,7 @@ func seedInterleavedStory(t *testing.T, a *harness.App, total int) []story.Row {
 	if rec := a.Post("/games", g2Form); rec.Code != 200 {
 		t.Fatalf("create g2 = %d %s", rec.Code, rec.Body)
 	}
-	g2 := activeGame(t, a)
+	g2 := initialGame(t, a)
 	if rec := a.Post(fmt.Sprintf("/games/%d/switch", a.Game), url.Values{}); rec.Code != 200 {
 		t.Fatalf("switch back = %d %s", rec.Code, rec.Body)
 	}

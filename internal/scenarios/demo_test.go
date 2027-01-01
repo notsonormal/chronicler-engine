@@ -110,8 +110,8 @@ func (d *demoSaveSession) SaveSnapshot() (visitors.SaveSnapshot, error) {
 		tombs[i] = datafiles.BrowserStorageTombstone{Kind: t.Kind, Scope: t.Scope, ID: t.ID}
 	}
 	stateEnc, err := datafiles.EncodeBrowserStorageState(datafiles.BrowserStorageState{
-		HasActive: snap.HasActive,
-		ActiveID:  snap.ActiveID,
+		HasInitial:    snap.HasInitial,
+		InitialGameID: snap.InitialGameID,
 		Seqs: datafiles.BrowserStorageSeqs{
 			Game: snap.Seqs.Game, Msg: snap.Seqs.Msg, Req: snap.Seqs.Req, Draft: snap.Seqs.Draft,
 			Mem: snap.Seqs.Mem, Card: snap.Seqs.Card, HistoryCut: snap.Seqs.HistoryCut, PlayerCard: snap.Seqs.PlayerCard,
@@ -390,18 +390,18 @@ func newDemoRigWithHTTP(t *testing.T, customClient func(*httptest.Server) *http.
 			st.Settings = norm
 
 			snap := memstore.Snapshot{
-				HasActive:   st.HasActive,
-				ActiveID:    st.ActiveID,
-				Seqs:        memstore.SnapshotSeqs(st.Seqs),
-				HasSettings: st.HasSettings,
-				Settings:    st.Settings,
-				Worlds:      st.Worlds,
-				Characters:  st.Characters,
-				Personas:    st.Personas,
-				Presets:     st.Presets,
-				ImageHashes: st.ImageHashes,
-				Games:       make(map[ident.GameID]memstore.GameSnapshot, len(req.Games)),
-				Images:      make(map[string]world.Image, len(req.Images)),
+				HasInitial:    st.HasInitial,
+				InitialGameID: st.InitialGameID,
+				Seqs:          memstore.SnapshotSeqs(st.Seqs),
+				HasSettings:   st.HasSettings,
+				Settings:      st.Settings,
+				Worlds:        st.Worlds,
+				Characters:    st.Characters,
+				Personas:      st.Personas,
+				Presets:       st.Presets,
+				ImageHashes:   st.ImageHashes,
+				Games:         make(map[ident.GameID]memstore.GameSnapshot, len(req.Games)),
+				Images:        make(map[string]world.Image, len(req.Images)),
 			}
 			for _, tb := range st.Tombstones {
 				snap.Tombstones = append(snap.Tombstones, memstore.Tombstone{Kind: tb.Kind, Scope: tb.Scope, ID: tb.ID})

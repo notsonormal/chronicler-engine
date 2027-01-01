@@ -84,7 +84,7 @@ func TestCreatingGameInIFWorldInheritsModePerspectiveTenseAndBundle(t *testing.T
 	if rec := a.Post("/games", harness.CreateForm(t, a, "tower", "amy")); rec.Code != 200 {
 		t.Fatalf("POST /games = %d %s", rec.Code, rec.Body)
 	}
-	a.Game = activeGame(t, a)
+	a.Game = initialGame(t, a)
 	a.Run("open the door")
 
 	var narrCall *story.LLMMessage

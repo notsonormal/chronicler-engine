@@ -94,7 +94,7 @@ func TestAnOlderDatabaseOpensWithItsGamesAndPlays(t *testing.T) {
 		}
 	}()
 	if app.Game != 5 {
-		t.Fatalf("booted Game = %d, want the stored active Game 5", app.Game)
+		t.Fatalf("booted Game = %d, want the stored initial Game 5", app.Game)
 	}
 
 	facts := []struct{ query, want string }{

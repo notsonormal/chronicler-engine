@@ -28,14 +28,14 @@ type WritePlace struct {
 var storeRules = []StoreRule{
 	{
 		Name: "ports.Store", Pkg: "internal/application/ports", Type: "Store",
-		Writes: []string{"Update", "SetActiveGame", "CreateGame", "ResetGame", "DeleteGame", "ImportGame"},
+		Writes: []string{"Update", "SetInitialGame", "CreateGame", "ResetGame", "DeleteGame", "ImportGame"},
 		Other: []string{
 			"Close", "Worlds", "World", "CreateWorld", "UpdateWorld", "RevertWorld", "WorldHistory", "HasUndo", "ImportWorld", "DeleteWorld",
 			"Characters", "Character",
 			"Personas", "Persona", "SavePersona", "DeletePersona",
 			"Presets", "Preset", "SavePreset", "DeletePreset",
 			"Settings", "SaveSettings", "DeleteConnection", "SetModeDefault",
-			"ActiveGame", "Game", "ListSavedGames", "ListAllGameIDs",
+			"InitialGame", "Game", "ListSavedGames", "ListAllGameIDs",
 			"Story", "StoryWindow", "StoryOutline", "Dock", "RewriteChats", "MemoryEntries", "CardChanges", "HistoryCuts", "PlayerChanges",
 			"RecordCall", "LLMMessage", "ListLLMMessages", "ListAllLLMMessages", "NewestPerRole", "PruneLLMMessages", "PurgeLLMPrompts",
 			"Image", "ListImageHashes",
@@ -44,22 +44,22 @@ var storeRules = []StoreRule{
 	},
 	{
 		Name: "jobspec.Store", Pkg: "internal/application/jobspec", Type: "Store",
-		Writes: []string{"Update", "SetRoom", "SaveSettings", "SavePlayerChanges", "ResetPlayerField", "SetCardChangeUndone", "SetActive", "Reset", "Delete"},
+		Writes: []string{"Update", "SetRoom", "SaveSettings", "SavePlayerChanges", "ResetPlayerField", "SetCardChangeUndone", "SetInitial", "Reset", "Delete"},
 		Other:  []string{"Game", "Settings", "Story", "Dock", "Read", "RecordCall", "Exists", "Initial", "StoryHasText", "CheckStartState", "CheckActiveRoom", "ReadyEvent"},
 	},
 }
 
 var writePlaces = []WritePlace{
 	{Store: "ports.Store", File: "internal/application/jobsteps/store.go",
-		Methods: []string{"Update", "SetActiveGame", "ResetGame", "DeleteGame"}}, // it is the engine's way to the store
+		Methods: []string{"Update", "SetInitialGame", "ResetGame", "DeleteGame"}}, // it is the engine's way to the store
 	{Store: "ports.Store", File: "internal/application/games/games.go", Function: "Create",
 		Methods: []string{"CreateGame"}}, // it runs inside HoldGameCreate, under the lock of the engine
 	{Store: "ports.Store", File: "internal/application/games/game_file.go", Function: "commitPreparedGameImport",
 		Methods: []string{"ImportGame"}}, // it runs inside HoldGameCreate, under the lock of the engine
 	{Store: "ports.Store", File: "internal/application/games/games.go", Function: "Boot",
-		Methods: []string{"SetActiveGame"}}, // it runs before the server answers requests
+		Methods: []string{"SetInitialGame"}}, // it runs before the server answers requests
 	{Store: "jobspec.Store", File: "internal/application/jobs/",
-		Methods: []string{"Update", "SetRoom", "SaveSettings", "SavePlayerChanges", "ResetPlayerField", "SetCardChangeUndone", "SetActive", "Reset", "Delete"}}, // the Job engine is the only writer of a saved Game
+		Methods: []string{"Update", "SetRoom", "SaveSettings", "SavePlayerChanges", "ResetPlayerField", "SetCardChangeUndone", "SetInitial", "Reset", "Delete"}}, // the Job engine is the only writer of a saved Game
 }
 
 type storeSpec struct {

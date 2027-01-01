@@ -158,7 +158,7 @@ func TestOpenReadOnly(t *testing.T) {
 		if rec.Game.ID != gid {
 			t.Fatalf("read Game ID = %d, want %d", rec.Game.ID, gid)
 		}
-		if err := ro.SetActiveGame(ctx, gid); err == nil {
+		if err := ro.SetInitialGame(ctx, gid); err == nil {
 			t.Fatal("expected write on read-only store to fail")
 		}
 		storetest.WantOK(t, "Close ro", ro.Close())

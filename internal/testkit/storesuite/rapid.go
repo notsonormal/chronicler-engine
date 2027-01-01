@@ -459,13 +459,13 @@ func (d *diffRunner) assertFullParity(label string) {
 	imM, eM := d.mem.ListImageHashes(d.ctx)
 	d.assertEqualRead(label+".ListImageHashes", imS, eS, imM, eM)
 
-	type activeResult struct {
+	type initialResult struct {
 		id ident.GameID
 		ok bool
 	}
-	agS, okS, eS := d.sq.ActiveGame(d.ctx)
-	agM, okM, eM := d.mem.ActiveGame(d.ctx)
-	d.assertEqualRead(label+".ActiveGame", activeResult{agS, okS}, eS, activeResult{agM, okM}, eM)
+	inS, okS, eS := d.sq.InitialGame(d.ctx)
+	inM, okM, eM := d.mem.InitialGame(d.ctx)
+	d.assertEqualRead(label+".InitialGame", initialResult{inS, okS}, eS, initialResult{inM, okM}, eM)
 
 	llmS, eS := d.sq.ListAllLLMMessages(d.ctx)
 	llmM, eM := d.mem.ListAllLLMMessages(d.ctx)

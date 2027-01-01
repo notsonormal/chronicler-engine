@@ -108,7 +108,7 @@ func exportGameIDs(t *testing.T, dataDir, dbPath string) []int64 {
 	return out
 }
 
-func TestRemovingTheActiveGamesWorldOpensAnotherGameAndLogsWhy(t *testing.T) {
+func TestRemovingTheInitialGamesWorldOpensAnotherGameAndLogsWhy(t *testing.T) {
 	t.Parallel()
 	dataDir := copyDataDir(t)
 	dbPath := filepath.Join(t.TempDir(), "db.sqlite")
@@ -260,11 +260,11 @@ func TestAWorldKeyTypoStopsTheStartAndNeverOpensAnotherWorld(t *testing.T) {
 	}
 	defer func() { _ = reopened.Close() }()
 	if reopened.Game != deathFlagGame {
-		t.Fatalf("opened Game %d, want the unchanged active Game %d", reopened.Game, deathFlagGame)
+		t.Fatalf("opened Game %d, want the unchanged initial Game %d", reopened.Game, deathFlagGame)
 	}
 }
 
-func TestWithAWorldFilterTheStartOpensThatWorldsGameNotAnotherActiveGame(t *testing.T) {
+func TestWithAWorldFilterTheStartOpensThatWorldsGameNotAnotherInitialGame(t *testing.T) {
 	t.Parallel()
 	dataDir := copyDataDir(t)
 	dbPath := filepath.Join(t.TempDir(), "db.sqlite")

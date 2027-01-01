@@ -47,7 +47,7 @@ func (e *Engine) begin(ctx context.Context, ref jobspec.GameRef, r jobspec.Reque
 			return nil, rep
 		}
 		if !ok {
-			no := e.refuse(400, jobspec.ReasonNoGame, jobspec.NoActiveGame)
+			no := e.refuse(400, jobspec.ReasonNoGame, jobspec.NoInitialGame)
 			return nil, &no
 		}
 		target = id

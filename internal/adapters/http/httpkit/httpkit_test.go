@@ -55,7 +55,7 @@ func guarded(a active, ran *int) http.Handler {
 	})
 }
 
-func TestGameBoundRunsForNoNameOrTheActiveGame(t *testing.T) {
+func TestGameBoundRunsForNoNameOrTheInitialGame(t *testing.T) {
 	t.Parallel()
 	ran := 0
 	h := guarded(active{id: 3, ok: true}, &ran)
