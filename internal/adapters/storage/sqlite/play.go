@@ -166,14 +166,12 @@ func (p *playStore) insertGame(ctx context.Context, q queryer, g story.Game, w w
 	}
 	now := p.db.now()
 	g.CreatedAt, g.UpdatedAt, g.Failure = now, now, nil
-	res, err := q.ExecContext(ctx, `INSERT INTO games(world_key,persona_key,name,display_name,created_at,updated_at,narrator_mode,perspective,tense,
-preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options,options_always_on,allow_room_change,nudges,events,authors_note,failure_line,failure_raw)
-VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)`,
-		g.WorldKey, g.PersonaKey, g.Name, g.DisplayName, formatTime(now), formatTime(now),
-		g.Settings.NarratorMode, g.Settings.Perspective, g.Settings.Tense,
-		g.Settings.Presets.System, g.Settings.Presets.Quantifier, g.Settings.Presets.ObjectiveCheck,
-		g.Settings.Presets.Impersonate, g.Settings.Presets.Options,
-		boolInt(g.Settings.OptionsAlwaysOn), boolInt(g.Settings.AllowRoomChange), g.Settings.Nudges.OrDefault(), g.Settings.Events.OrDefault(), g.Settings.AuthorsNote)
+	args := make([]any, 0, 6+len(gameSettingsColList))
+	args = append(args, g.WorldKey, g.PersonaKey, g.Name, g.DisplayName, formatTime(now), formatTime(now))
+	args = append(args, gameSettingsArgs(g.Settings)...)
+	res, err := q.ExecContext(ctx,
+		"INSERT INTO games(world_key,persona_key,name,display_name,created_at,updated_at,"+gameSettingsCols+",failure_line,failure_raw) VALUES(?,?,?,?,?,?,"+gameSettingsPlaceholders+",NULL,NULL)",
+		args...)
 	if err != nil {
 		if isUnique(err, "games.name") {
 			return 0, dupErr()

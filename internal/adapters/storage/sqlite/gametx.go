@@ -338,11 +338,13 @@ func (t *gtx) UpdateGameSettings(displayName string, s story.GameSettings) error
 	if err := settings.CheckBundleTransition(cur.Settings.Presets, s.Presets, cur.Settings.NarratorMode, s.NarratorMode, true, t.cat.presetLookup(t.ctx, t.q)); err != nil {
 		return err
 	}
-	_, err = t.q.ExecContext(t.ctx, `UPDATE games SET display_name=?, narrator_mode=?, perspective=?, tense=?, preset_system=?, preset_quantifier=?,
-preset_objective_check=?, preset_impersonate=?, preset_options=?, options_always_on=?, allow_room_change=?, nudges=?, events=?, authors_note=?, updated_at=? WHERE id=?`,
-		name, s.NarratorMode, s.Perspective, s.Tense, s.Presets.System, s.Presets.Quantifier,
-		s.Presets.ObjectiveCheck, s.Presets.Impersonate, s.Presets.Options,
-		boolInt(s.OptionsAlwaysOn), boolInt(s.AllowRoomChange), s.Nudges, s.Events, s.AuthorsNote, formatTime(t.db.now()), t.id)
+	args := make([]any, 0, 1+len(gameSettingsColList)+2)
+	args = append(args, name)
+	args = append(args, gameSettingsArgs(s)...)
+	args = append(args, formatTime(t.db.now()), t.id)
+	_, err = t.q.ExecContext(t.ctx,
+		"UPDATE games SET display_name=?, "+gameSettingsUpdateSet+", updated_at=? WHERE id=?",
+		args...)
 	if err != nil {
 		return err
 	}

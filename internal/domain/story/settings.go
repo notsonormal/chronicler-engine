@@ -37,6 +37,29 @@ func (s GameSettings) WithDefaults() GameSettings {
 	return s
 }
 
+func (s GameSettings) Validate() error {
+	if _, err := ParseNarratorMode(string(s.NarratorMode)); err != nil {
+		return err
+	}
+	if _, err := ParsePerspective(string(s.Perspective)); err != nil {
+		return err
+	}
+	if _, err := ParseTense(string(s.Tense)); err != nil {
+		return err
+	}
+	if s.Nudges != "" {
+		if _, err := ParseNudgesMode(string(s.Nudges)); err != nil {
+			return err
+		}
+	}
+	if s.Events != "" {
+		if _, err := ParseEventsMode(string(s.Events)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s GameSettings) NormalizeAndCheck() (GameSettings, error) {
 	out := s.WithDefaults()
 	if _, err := ParseNudgesMode(string(out.Nudges)); err != nil {

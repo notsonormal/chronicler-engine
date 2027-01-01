@@ -80,16 +80,14 @@ func (p *playStore) ImportGame(ctx context.Context, imp ports.GameImport) (ident
 		if normGame.Failure != nil {
 			fl, fr = normGame.Failure.Line, normGame.Failure.Raw
 		}
-		res, err := q.ExecContext(ctx, `INSERT INTO games(world_key,persona_key,name,display_name,created_at,updated_at,narrator_mode,perspective,tense,
-preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options,options_always_on,allow_room_change,nudges,events,authors_note,failure_line,failure_raw)
-VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			normGame.WorldKey, normGame.PersonaKey, normGame.Name, normGame.DisplayName,
-			formatTime(normGame.CreatedAt), formatTime(normGame.UpdatedAt),
-			normGame.Settings.NarratorMode, normGame.Settings.Perspective, normGame.Settings.Tense,
-			normGame.Settings.Presets.System, normGame.Settings.Presets.Quantifier, normGame.Settings.Presets.ObjectiveCheck,
-			normGame.Settings.Presets.Impersonate, normGame.Settings.Presets.Options,
-			boolInt(normGame.Settings.OptionsAlwaysOn), boolInt(normGame.Settings.AllowRoomChange),
-			normGame.Settings.Nudges, normGame.Settings.Events, normGame.Settings.AuthorsNote, fl, fr)
+		args := make([]any, 0, 6+len(gameSettingsColList)+2)
+		args = append(args, normGame.WorldKey, normGame.PersonaKey, normGame.Name, normGame.DisplayName,
+			formatTime(normGame.CreatedAt), formatTime(normGame.UpdatedAt))
+		args = append(args, gameSettingsArgs(normGame.Settings)...)
+		args = append(args, fl, fr)
+		res, err := q.ExecContext(ctx,
+			"INSERT INTO games(world_key,persona_key,name,display_name,created_at,updated_at,"+gameSettingsCols+",failure_line,failure_raw) VALUES(?,?,?,?,?,?,"+gameSettingsPlaceholders+",?,?)",
+			args...)
 		if err != nil {
 			if isUnique(err, "games.name") {
 				return &ports.ImportCollisionError{Record: failure.RecordGame, Key: imp.Game.Name, Err: errtext.ErrDuplicateName}
