@@ -5,6 +5,7 @@ import type { Engine } from "./support/engine";
 import { expect, openDashboard, test } from "./support/fixtures";
 import { openWorldEditor } from "./support/worlds";
 import { acceptDialogs } from "./support/dialogs";
+import { needsLayout } from "./support/chromium";
 
 async function openMap(page: Page, engine: Engine, world: string): Promise<void> {
   await openDashboard(page, engine);
@@ -48,7 +49,7 @@ test("a person adds a Room beside another one on the Map, renames it, and delete
 });
 
 // [docs/specs/browser_map.md] SCENARIO: 2
-test("the Map shows what the player sees at a moment @chromium", async ({ page, launch }) => {
+test("the Map shows what the player sees at a moment", needsLayout, async ({ page, launch }) => {
   await openMap(page, await launch(), "the_pk_girl");
   const count = await boxes(page).count();
   const show = page.locator(".map-bar select").first();
@@ -87,7 +88,7 @@ function addLargeRegion(dir: string): void {
 }
 
 // [docs/specs/browser_map.md] SCENARIO: 3
-test("a large Map scrolls with the mouse and the keyboard, and shows the Room that is chosen @chromium", async ({ page, launch }) => {
+test("a large Map scrolls with the mouse and the keyboard, and shows the Room that is chosen", needsLayout, async ({ page, launch }) => {
   await openMap(page, await launch({}, { prepareData: addLargeRegion }), "redmist_estate");
   const picture = page.locator("#world-map-picture");
   const scrolled = () => picture.evaluate((el) => [el.scrollLeft, el.scrollTop]);
