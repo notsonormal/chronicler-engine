@@ -84,14 +84,10 @@ func TestADraftJobRefusesAnActionAndASettingsSave(t *testing.T) {
 	a.Model.Queue("narration", mock.Reply{Text: "A shorter look.", Gate: gate, Started: started})
 	postExpectEmpty200(t, a, "/rewrite", url.Values{"message": {fmt.Sprint(narration)}, "request": {"Shorter"}})
 	<-started
-	game, err := a.Store.Game(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	assertBusyLine(t, "/action", a.Post("/action", harness.Command("again")), "the Action was not sent")
 	assertBusyLine(t, "/action/check", a.Post("/action/check", harness.Command("again")), "the Action was not sent")
-	assertBusyLine(t, "settings", a.Post("/games/"+a.Game.String()+"/settings", settingsFormValues(game)), "the Game settings were not saved")
+	assertBusyLine(t, "settings", a.Post("/games/"+a.Game.String()+"/settings", a.GameSettingsFormValues(a.Game)), "the Game settings were not saved")
 	settingsForm := a.Get("/fragment/games/" + a.Game.String() + "/settings").Body.String()
 	saveDisabled := slices.ContainsFunc(autoplayTagRe.FindAllString(settingsForm, -1), func(tag string) bool {
 		return strings.Contains(tag, `type="submit"`) && strings.Contains(tag, " disabled")
@@ -173,12 +169,8 @@ func TestACheckThatRunsBeforeTheBusyRefusalAnswersOnABusyGame(t *testing.T) {
 		t.Errorf("POST /history/delete with no Content-Type = %d %s", rec.Code, rec.Body)
 	}
 
-	game, err := a.Store.Game(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
 	settings := "/games/" + a.Game.String() + "/settings"
-	form := settingsFormValues(game)
+	form := a.GameSettingsFormValues(a.Game)
 	form.Set("narrator_mode", "no_such_mode")
 	if rec := a.Post(settings, form); rec.Code != 400 {
 		t.Errorf("save with an unknown Narrator Mode = %d %s", rec.Code, rec.Body)

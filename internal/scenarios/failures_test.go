@@ -21,6 +21,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/calls"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
+	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -130,12 +131,12 @@ var postRequests = map[string]struct {
 		return a.Post(fmt.Sprintf("/games/%d/delete", a.second), nil)
 	}},
 	"/games/{id}/settings": {send: func(a fullApp) *httptest.ResponseRecorder {
-		g, err := a.Store.Game(a.T.Context(), a.Game)
-		if err != nil {
-			a.T.Fatal(err)
+		form := make(url.Values, len(a.settingsForm))
+		for k, v := range a.settingsForm {
+			form[k] = slices.Clone(v)
 		}
-		g.DisplayName = "Renamed"
-		return a.Post(fmt.Sprintf("/games/%d/settings", a.Game), settingsFormValues(g))
+		form.Set("display_name", "Renamed")
+		return a.Post(fmt.Sprintf("/games/%d/settings", a.Game), form)
 	}},
 	"/connections/add":                  {send: post("/connections/add", connForm("Third", "mock", "m3"))},
 	"/connections/{id}/edit":            {send: postConn("/connections/%s/edit", connForm("Renamed", "mock", "m3"))},
@@ -256,17 +257,19 @@ func offerRetrigger(a fullApp) {
 
 func offerManualEvent(a fullApp) {
 	ctx := a.T.Context()
-	g, err := a.Store.Game(ctx, a.Game)
-	if err != nil {
-		a.T.Fatal(err)
-	}
-	g.Settings.Events = story.EventsManual
+	var worldKey ident.WorldKey
 	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
+		g, err := tx.Game()
+		if err != nil {
+			return err
+		}
+		worldKey = g.WorldKey
+		g.Settings.Events = story.EventsManual
 		return tx.UpdateGameSettings(g.DisplayName, g.Settings)
 	}); err != nil {
 		a.T.Fatal(err)
 	}
-	if err := a.Store.UpdateWorld(ctx, g.WorldKey, storetest.OnWorld(func(w *world.World) error {
+	if err := a.Store.UpdateWorld(ctx, worldKey, storetest.OnWorld(func(w *world.World) error {
 		w.Triggers = append(w.Triggers, world.Trigger{
 			Key:       "ann_bell",
 			Narration: &world.TriggerNarration{Name: "Bell", Direction: "Ann rings the bell."},
@@ -476,13 +479,22 @@ func TestEveryFailedStoreAndModelCallIsTold(t *testing.T) {
 						if !strings.Contains(screen, failure.LineAuthRefused) && !strings.Contains(screen, plantedFailure) && !logged.MatchString(log) {
 							t.Errorf("nothing names the failed call: %s\n%s", screen, log)
 						}
-						records, err := a.Store.ListLLMMessages(t.Context(), &a.Game, 100)
+						panel, err := a.Reader.LLMMessages(t.Context(), &a.Game, nil)
 						if err != nil {
 							t.Fatal(err)
 						}
-						if !slices.ContainsFunc(records, func(m story.LLMMessage) bool {
-							return strings.Contains(m.Error, plantedFailure) && len(m.RawRequest) > 0
-						}) {
+						foundFailedWithRequest := false
+						for _, row := range panel.Messages {
+							rec, err := a.Reader.LLMMessageRecord(t.Context(), row.ID)
+							if err != nil {
+								t.Fatal(err)
+							}
+							if strings.Contains(rec.ErrorMessage, plantedFailure) && len(rec.RawRequestJSON) > 0 {
+								foundFailedWithRequest = true
+								break
+							}
+						}
+						if !foundFailedWithRequest {
 							t.Error("no record holds the failed call with its request")
 						}
 						checkTheActionIsSavedWithItsNarration(t, a)

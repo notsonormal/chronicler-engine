@@ -7,6 +7,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/games"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
@@ -126,4 +127,61 @@ func (a *App) GameNames() []string {
 		names = append(names, g.Name)
 	}
 	return names
+}
+
+// GameSettingsFormValues builds a POST /games/{id}/settings form from the rendered view.
+func (a *App) GameSettingsFormValues(id ident.GameID) url.Values {
+	a.T.Helper()
+	f, ok, err := a.Reader.GameSettingsForm(context.Background(), id)
+	if err != nil {
+		a.T.Fatal(err)
+	}
+	if !ok {
+		a.T.Fatalf("Game %d not found in GameSettingsForm", id)
+	}
+	v := url.Values{
+		"display_name":              {f.DisplayName},
+		"narrator_mode":             {selectedChoice(f.Mode)},
+		"narrative_perspective":     {selectedChoice(f.Perspectives)},
+		"narrative_tense":           {selectedChoice(f.Tenses)},
+		"system_preset_id":          {selectedPreset(f.System)},
+		"quantifier_preset_id":      {selectedPreset(f.Quantifier)},
+		"objective_check_preset_id": {selectedPreset(f.ObjectiveCheck)},
+		"impersonate_preset_id":     {selectedPreset(f.Impersonate)},
+		"options_preset_id":         {selectedPreset(f.Options)},
+	}
+	if f.OptionsAlwaysOn {
+		v.Set("options_always_on", "true")
+	}
+	if f.AllowRoomChange {
+		v.Set("allow_room_change", "true")
+	}
+	if nudges := selectedChoice(f.Nudges); nudges != "" {
+		v.Set("nudges", nudges)
+	}
+	if events := selectedChoice(f.Events); events != "" {
+		v.Set("events", events)
+	}
+	if f.AuthorsNote != "" {
+		v.Set("authors_note", f.AuthorsNote)
+	}
+	return v
+}
+
+func selectedChoice(opts []views.ChoiceOption) string {
+	for _, o := range opts {
+		if o.Selected {
+			return o.Value
+		}
+	}
+	return ""
+}
+
+func selectedPreset(opts []views.PresetOption) string {
+	for _, o := range opts {
+		if o.Selected {
+			return o.Value
+		}
+	}
+	return ""
 }

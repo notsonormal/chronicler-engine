@@ -3,6 +3,7 @@ package jobsteps_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -330,5 +331,44 @@ func TestQuantifierMessageZeroAndTargetMessage(t *testing.T) {
 	reqs = env.mock.Requests()
 	if strings.Contains(reqs[1].Messages[1].Text, "SECOND_MESSAGE_MARKER") {
 		t.Fatalf("Quantifier(%d) targeted last message %d instead:\n%s", env.msgID, id2, reqs[1].Messages[1].Text)
+	}
+}
+
+func TestRecordCallPrunesToCallRecordsKeptPreservingRareRole(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	env := newBridgeEnv(t, nil)
+
+	record := func(role failure.Role, kind story.CallKind, fault string) int64 {
+		t.Helper()
+		id, err := env.store.RecordCall(ctx, story.LLMMessage{
+			GameID: &env.gid, Role: role, Kind: kind, Provider: "Mock", Model: "m", Error: fault, At: env.clock.Now(),
+		})
+		storetest.WantOK(t, "RecordCall", err)
+		return id
+	}
+	rareID := record(failure.Quantifier, story.CallQuantifier, "rare quantifier error")
+	oldID := record(failure.Options, story.CallOptions, "")
+	for range 999 {
+		record(failure.Options, story.CallOptions, "")
+	}
+
+	_, err := env.jstore.RecordCall(ctx, jobspec.CallRecord{
+		Game: env.gameID, Role: failure.Options, Connection: "Mock", Model: "m", At: env.clock.Now(),
+	})
+	storetest.WantOK(t, "jstore.RecordCall", err)
+
+	rows, err := env.store.ListAllLLMMessages(ctx)
+	storetest.WantOK(t, "ListAllLLMMessages", err)
+	if len(rows) != 1001 || slices.ContainsFunc(rows, func(m story.LLMMessage) bool { return m.ID == oldID }) {
+		t.Fatalf("rows = %d (contains oldID=%v), want 1001 without oldID", len(rows), slices.ContainsFunc(rows, func(m story.LLMMessage) bool { return m.ID == oldID }))
+	}
+	if !slices.ContainsFunc(rows, func(m story.LLMMessage) bool { return m.ID == rareID }) {
+		t.Fatalf("rareID %d was pruned", rareID)
+	}
+	newest, err := env.store.NewestPerRole(ctx)
+	storetest.WantOK(t, "NewestPerRole", err)
+	if newest[failure.Quantifier].ID != rareID {
+		t.Fatalf("newest quantifier = %+v, want ID %d", newest[failure.Quantifier], rareID)
 	}
 }

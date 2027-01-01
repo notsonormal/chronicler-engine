@@ -161,3 +161,11 @@ func (a *App) RunIntoUnknownRoom(text string, room ident.RoomID, quantifier ...m
 	close(gate)
 	a.Done()
 }
+
+func (a *App) WaitForGameFailure() {
+	a.T.Helper()
+	a.WaitFor(func() bool {
+		g, err := a.Store.Game(context.Background(), a.Game)
+		return err == nil && g.Failure != nil
+	})
+}
