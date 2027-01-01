@@ -93,7 +93,7 @@ func New(deps Deps) *Server {
 		pattern := entry.Method + " " + entry.Pattern
 		switch entry.Scope {
 		case ScopeGameBound:
-			if entry.Words.Noun == "" || entry.Words.Predicate == "" || entry.gameHandler == nil {
+			if entry.Words.Subject == "" || entry.Words.Predicate == "" || entry.gameHandler == nil {
 				panic("server: invalid GameBound route " + pattern)
 			}
 			gh := entry.gameHandler

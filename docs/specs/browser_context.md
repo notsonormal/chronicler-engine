@@ -19,10 +19,10 @@ And Character and Persona rows in Next prompt show Edit buttons opening the edit
 #### Scenario 2: Clicking window segments switches the slice list and expanding a row shows read-only structured fields
 
 ```gherkin
-Given an active Game with an applied Engine Card change on a Character and keyed Material loaded by an Objective
+Given an active Game with an applied Card change on a Character and keyed Material loaded by an Objective
 When the player opens the Context tab
 Then clicking each slice segment in the Context window bar shows only that slice's item list
-And expanding a Character row reveals read-only structured fields with the Engine Card change highlighted
+And expanding a Character row reveals read-only structured fields with the Card change highlighted
 ```
 
 #### Scenario 3: Not in prompt groups excluded items with a reason on every line

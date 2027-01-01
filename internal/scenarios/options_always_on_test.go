@@ -150,7 +150,7 @@ func TestFailedAlwaysOnOptionsRunEmptiesSetAndReportsInDockAndBannerOnly(t *test
 	)
 	a.Run("look")
 	if dockView, err := a.Reader.OptionsDock(t.Context(), a.Game); err != nil || !slices.Equal(dockView.Options, setAItems) {
-		t.Fatalf("first turn offered = %v (err=%v)", dockView.Options, err)
+		t.Fatalf("first narration offered = %v (err=%v)", dockView.Options, err)
 	}
 
 	a.Run("look")

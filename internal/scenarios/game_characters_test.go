@@ -566,7 +566,7 @@ func TestWorldChangedAndSkippedStoryChangeNoticesShowOnCard(t *testing.T) {
 	contains(t, body,
 		"The World's text changed since you edited this.",
 		"World Ann changed later.",
-		"A story Card change was skipped because the passage changed",
+		"A Card change was skipped because the passage changed",
 		">Use the World's text<",
 	)
 }
@@ -582,9 +582,9 @@ func TestBusyGameRefusesCardRoutesWithRouteWords(t *testing.T) {
 		form     url.Values
 		sentence string
 	}{
-		{"/game/characters/save", url.Values{"target_kind": {"character"}, "target_id": {"ann"}, "scenario": {"Draft"}}, "the card changes were not saved"},
+		{"/game/characters/save", url.Values{"target_kind": {"character"}, "target_id": {"ann"}, "scenario": {"Draft"}}, "your changes to the card were not saved"},
 		{"/game/characters/reset", url.Values{"target_kind": {"character"}, "target_id": {"ann"}, "field": {"scenario"}}, "the field was not reset to the World's text"},
-		{"/game/characters/card-change", url.Values{"card_change_id": {"1"}, "undone": {"true"}}, "the story card change was not updated"},
+		{"/game/characters/card-change", url.Values{"card_change_id": {"1"}, "undone": {"true"}}, "the Card change was not updated"},
 	} {
 		rec := a.Post(tc.uri, tc.form)
 		lines := errorLines(t, rec.Body.String())

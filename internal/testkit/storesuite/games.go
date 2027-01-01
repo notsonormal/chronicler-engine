@@ -337,7 +337,7 @@ func testResetGame(t *testing.T, design storetest.Design) {
 		_ = otherID
 
 		storetest.WantOK(t, "populate old", env.Store.Update(ctx, oldID, func(tx ports.GameTx) error {
-			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "turn 1"}})
+			ids, e := tx.SaveText(story.NewMessage{Kind: story.MessageNarration, Swipe: story.NewSwipe{Text: "message 1"}})
 			if e != nil {
 				return e
 			}

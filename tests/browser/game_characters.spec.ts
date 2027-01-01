@@ -149,7 +149,7 @@ test("editing an absent Character from Context persists across reload and reache
 });
 
 // [docs/specs/browser_game_characters.md] SCENARIO: 4
-test("undoing and redoing a story Card change updates the card in place", async ({ page, launch }) => {
+test("undoing and redoing a Card change updates the card in place", async ({ page, launch }) => {
   const longFiller = Array.from({ length: 60 }, (_, i) => `Sentence ${i} in the dungeon hall with stone walls and torches.`).join(" ");
   const memReply = JSON.stringify({
     entries: [{
@@ -283,7 +283,7 @@ test("saving while the Game is busy shows the inline error slot and keeps the ty
 
   const errorSlot = dialog.locator('[data-error-slot="game-character-form"]');
   await expect(errorSlot).toBeVisible();
-  await expect(errorSlot).toContainText("The Game is busy, so the card changes were not saved.");
+  await expect(errorSlot).toContainText("The Game is busy, so your changes to the card were not saved.");
   await expect(dialog).toBeVisible();
   await expect(dialog.locator("#game-card-secrets")).toHaveValue("Draft typed while busy.");
 

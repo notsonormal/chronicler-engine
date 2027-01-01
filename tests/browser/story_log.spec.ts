@@ -613,7 +613,7 @@ test("a load that appends an entry or event follows the log's bottom without scr
   await test.step("appended event Narration follows bottom without page scroll", async () => {
     const page = await context.newPage();
     try {
-      const road = Array.from({ length: 40 }, (_, i) => `Turn ${i + 1} of the road.`).join("\n\n");
+      const road = Array.from({ length: 40 }, (_, i) => `Message ${i + 1} of the road.`).join("\n\n");
       const engine = await launch(
         { narration: [{ text: road }, { text: "The gate swings open." }] },
         { prepareData: prepareEventTrigger },

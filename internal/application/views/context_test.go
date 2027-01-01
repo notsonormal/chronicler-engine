@@ -187,7 +187,7 @@ func TestContextAlignsMessageOrdinalsAcrossGappedMessageIDs(t *testing.T) {
 		if it.ID == "ann" {
 			for _, f := range it.Fields {
 				if f.CardChange {
-					wantNote := "Engine Card change (from Message #2)"
+					wantNote := "Card change (from Message #2)"
 					if f.CardChangeNote != wantNote {
 						t.Fatalf("CardChangeNote = %q, want %q", f.CardChangeNote, wantNote)
 					}

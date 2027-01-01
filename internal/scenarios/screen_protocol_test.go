@@ -280,9 +280,9 @@ func TestBusyRefusalAnswers409WithWaitLineAndWritesNothing(t *testing.T) {
 		{"/rewrite/show", "/rewrite/show", url.Values{"message": {"1"}, "draft": {"999"}}, "the Draft was not shown"},
 		{"/rewrite/use", "/rewrite/use", url.Values{"message": {"1"}, "draft": {"999"}}, "the Draft was not used"},
 		{"/rewrite/remove", "/rewrite/remove", url.Values{"message": {"1"}, "request": {"999"}}, "the request was not removed"},
-		{"/game/characters/save", "/game/characters/save", url.Values{"target_kind": {"character"}, "target_id": {"missing"}}, "the card changes were not saved"},
+		{"/game/characters/save", "/game/characters/save", url.Values{"target_kind": {"character"}, "target_id": {"missing"}}, "your changes to the card were not saved"},
 		{"/game/characters/reset", "/game/characters/reset", url.Values{"target_kind": {"character"}, "target_id": {"missing"}, "field": {"scenario"}}, "the field was not reset to the World's text"},
-		{"/game/characters/card-change", "/game/characters/card-change", url.Values{"card_change_id": {"999999"}, "undone": {"true"}}, "the story card change was not updated"},
+		{"/game/characters/card-change", "/game/characters/card-change", url.Values{"card_change_id": {"999999"}, "undone": {"true"}}, "the Card change was not updated"},
 	}
 
 	wantBusy := map[string]bool{}
@@ -600,7 +600,7 @@ func TestEachRowOfWordsTableWordsItsRoute(t *testing.T) {
 	a := harness.New(t)
 	checked := 0
 	for _, r := range a.Handler.Routes {
-		if r.Words.Noun == "" {
+		if r.Words.Subject == "" {
 			continue
 		}
 		checked++

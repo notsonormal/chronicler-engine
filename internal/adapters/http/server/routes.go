@@ -31,7 +31,7 @@ type routeEntry struct {
 }
 
 func (r RouteInfo) alternateMethod() (string, bool) {
-	if r.Words.Noun == "" {
+	if r.Words.Subject == "" {
 		return "", false
 	}
 	if r.Method == http.MethodGet {
@@ -50,68 +50,68 @@ func Routes(demoMode bool) []RouteInfo {
 }
 
 var (
-	actionWords            = httpkit.Words{Noun: "Action", Predicate: "was not sent"}
-	autoplayWords          = httpkit.Words{Noun: "Autoplay run", Predicate: "did not start"}
-	retryWords             = httpkit.Words{Noun: "Retry", Predicate: "was not started"}
-	retriggerWords         = httpkit.Words{Noun: "Retrigger", Predicate: "was not started"}
-	triggerEventWords      = httpkit.Words{Noun: "event", Predicate: "was not started"}
-	roomWords              = httpkit.Words{Noun: "Room", Predicate: "was not changed"}
-	switchSwipeWords       = httpkit.Words{Noun: "swipe", Predicate: "was not switched"}
-	editWords              = httpkit.Words{Noun: "edit", Predicate: "was not saved"}
-	deleteWords            = httpkit.Words{Noun: "Message", Predicate: "was not deleted"}
-	rewriteWords           = httpkit.Words{Noun: "Draft", Predicate: "was not started"}
-	showDraftWords         = httpkit.Words{Noun: "Draft", Predicate: "was not shown"}
-	useDraftWords          = httpkit.Words{Noun: "Draft", Predicate: "was not used"}
-	chatRemoveWords        = httpkit.Words{Noun: "request", Predicate: "was not removed"}
-	stopWords              = httpkit.Words{Noun: "Generation", Predicate: "was not stopped"}
-	busyWords              = httpkit.Words{Noun: "busy state", Predicate: "was not read"}
-	debugStateWords        = httpkit.Words{Noun: "debug state", Predicate: "was not read"}
-	gameWords              = httpkit.Words{Noun: "Game", Predicate: "was not started"}
-	switchGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not switched"}
-	deleteGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not deleted"}
-	resetGameWords         = httpkit.Words{Noun: "Game", Predicate: "was not reset"}
-	saveGameSettingsWords  = httpkit.Words{Noun: "Game settings", Predicate: "were not saved"}
-	exportGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not exported"}
-	importGameWords        = httpkit.Words{Noun: "Game", Predicate: "was not imported"}
-	savePlayerChangesWords = httpkit.Words{Noun: "card changes", Predicate: "were not saved"}
-	resetPlayerFieldWords  = httpkit.Words{Noun: "field", Predicate: "was not reset to the World's text"}
-	undoCardChangeWords    = httpkit.Words{Noun: "story card change", Predicate: "was not updated"}
-	formWords              = httpkit.Words{Noun: "form", Predicate: "was not opened"}
-	addConnWords           = httpkit.Words{Noun: "Connection", Predicate: "was not saved"}
-	editConnWords          = httpkit.Words{Noun: "Connection", Predicate: "was not saved"}
-	testConnWords          = httpkit.Words{Noun: "Connection", Predicate: "was not tested"}
-	deleteConnWords        = httpkit.Words{Noun: "Connection", Predicate: "was not deleted"}
-	setNarratorWords       = httpkit.Words{Noun: "Narrator", Predicate: "was not changed"}
-	setQuantifierWords     = httpkit.Words{Noun: "Quantifier", Predicate: "was not changed"}
-	setObjectiveCheckWords = httpkit.Words{Noun: "Objective check", Predicate: "was not changed"}
-	textCheckWords         = httpkit.Words{Noun: "text-check setting", Predicate: "was not saved"}
-	promptStorageWords     = httpkit.Words{Noun: "prompt-storage setting", Predicate: "was not saved"}
-	purgePromptsWords      = httpkit.Words{Noun: "stored prompts", Predicate: "were not deleted"}
-	savePresetWords        = httpkit.Words{Noun: "preset", Predicate: "was not saved"}
-	deletePresetWords      = httpkit.Words{Noun: "preset", Predicate: "was not deleted"}
-	duplicatePresetWords   = httpkit.Words{Noun: "preset", Predicate: "was not duplicated"}
-	modeDefaultPresetWords = httpkit.Words{Noun: "preset", Predicate: "was not made Mode default"}
-	createWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not created"}
-	saveWorldWords         = httpkit.Words{Noun: "World", Predicate: "was not saved"}
-	deleteWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not deleted"}
-	exportWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not exported"}
-	importWorldWords       = httpkit.Words{Noun: "World", Predicate: "was not imported"}
-	createTriggerWords     = httpkit.Words{Noun: "Trigger", Predicate: "was not created"}
-	saveTriggerWords       = httpkit.Words{Noun: "Trigger", Predicate: "was not saved"}
-	deleteTriggerWords     = httpkit.Words{Noun: "Trigger", Predicate: "was not deleted"}
-	moveTriggerWords       = httpkit.Words{Noun: "Trigger", Predicate: "was not moved"}
-	createObjectiveWords   = httpkit.Words{Noun: "Objective", Predicate: "was not added"}
-	saveObjectiveWords     = httpkit.Words{Noun: "Objective", Predicate: "was not saved"}
-	deleteObjectiveWords   = httpkit.Words{Noun: "Objective", Predicate: "was not deleted"}
-	undoWorldWords         = httpkit.Words{Noun: "last change", Predicate: "was not undone"}
-	createCharacterWords   = httpkit.Words{Noun: "Character", Predicate: "was not created"}
-	saveCharacterWords     = httpkit.Words{Noun: "Character", Predicate: "was not saved"}
-	deleteCharacterWords   = httpkit.Words{Noun: "Character", Predicate: "was not deleted"}
-	copyCharacterWords     = httpkit.Words{Noun: "Character", Predicate: "was not copied"}
-	createPersonaWords     = httpkit.Words{Noun: "Persona", Predicate: "was not created"}
-	savePersonaWords       = httpkit.Words{Noun: "Persona", Predicate: "was not saved"}
-	deletePersonaWords     = httpkit.Words{Noun: "Persona", Predicate: "was not deleted"}
-	copyPersonaWords       = httpkit.Words{Noun: "Persona", Predicate: "was not copied"}
+	actionWords            = httpkit.Words{Subject: "the Action", Predicate: "was not sent"}
+	autoplayWords          = httpkit.Words{Subject: "the Autoplay run", Predicate: "did not start"}
+	retryWords             = httpkit.Words{Subject: "the Retry", Predicate: "was not started"}
+	retriggerWords         = httpkit.Words{Subject: "the Retrigger", Predicate: "was not started"}
+	triggerEventWords      = httpkit.Words{Subject: "the event", Predicate: "was not started"}
+	roomWords              = httpkit.Words{Subject: "the Room", Predicate: "was not changed"}
+	switchSwipeWords       = httpkit.Words{Subject: "the swipe", Predicate: "was not switched"}
+	editWords              = httpkit.Words{Subject: "the edit", Predicate: "was not saved"}
+	deleteWords            = httpkit.Words{Subject: "the Message", Predicate: "was not deleted"}
+	rewriteWords           = httpkit.Words{Subject: "the Draft", Predicate: "was not started"}
+	showDraftWords         = httpkit.Words{Subject: "the Draft", Predicate: "was not shown"}
+	useDraftWords          = httpkit.Words{Subject: "the Draft", Predicate: "was not used"}
+	chatRemoveWords        = httpkit.Words{Subject: "the request", Predicate: "was not removed"}
+	stopWords              = httpkit.Words{Subject: "the Generation", Predicate: "was not stopped"}
+	busyWords              = httpkit.Words{Subject: "the busy state", Predicate: "was not read"}
+	debugStateWords        = httpkit.Words{Subject: "the debug state", Predicate: "was not read"}
+	gameWords              = httpkit.Words{Subject: "the Game", Predicate: "was not started"}
+	switchGameWords        = httpkit.Words{Subject: "the Game", Predicate: "was not switched"}
+	deleteGameWords        = httpkit.Words{Subject: "the Game", Predicate: "was not deleted"}
+	resetGameWords         = httpkit.Words{Subject: "the Game", Predicate: "was not reset"}
+	saveGameSettingsWords  = httpkit.Words{Subject: "the Game settings", Predicate: "were not saved"}
+	exportGameWords        = httpkit.Words{Subject: "the Game", Predicate: "was not exported"}
+	importGameWords        = httpkit.Words{Subject: "the Game", Predicate: "was not imported"}
+	savePlayerChangesWords = httpkit.Words{Subject: "your changes to the card", Predicate: "were not saved"}
+	resetPlayerFieldWords  = httpkit.Words{Subject: "the field", Predicate: "was not reset to the World's text"}
+	undoCardChangeWords    = httpkit.Words{Subject: "the Card change", Predicate: "was not updated"}
+	formWords              = httpkit.Words{Subject: "the form", Predicate: "was not opened"}
+	addConnWords           = httpkit.Words{Subject: "the Connection", Predicate: "was not saved"}
+	editConnWords          = httpkit.Words{Subject: "the Connection", Predicate: "was not saved"}
+	testConnWords          = httpkit.Words{Subject: "the Connection", Predicate: "was not tested"}
+	deleteConnWords        = httpkit.Words{Subject: "the Connection", Predicate: "was not deleted"}
+	setNarratorWords       = httpkit.Words{Subject: "the Narrator", Predicate: "was not changed"}
+	setQuantifierWords     = httpkit.Words{Subject: "the Quantifier", Predicate: "was not changed"}
+	setObjectiveCheckWords = httpkit.Words{Subject: "the Objective check", Predicate: "was not changed"}
+	textCheckWords         = httpkit.Words{Subject: "the text-check setting", Predicate: "was not saved"}
+	promptStorageWords     = httpkit.Words{Subject: "the prompt-storage setting", Predicate: "was not saved"}
+	purgePromptsWords      = httpkit.Words{Subject: "the stored prompts", Predicate: "were not deleted"}
+	savePresetWords        = httpkit.Words{Subject: "the preset", Predicate: "was not saved"}
+	deletePresetWords      = httpkit.Words{Subject: "the preset", Predicate: "was not deleted"}
+	duplicatePresetWords   = httpkit.Words{Subject: "the preset", Predicate: "was not duplicated"}
+	modeDefaultPresetWords = httpkit.Words{Subject: "the preset", Predicate: "was not made Mode default"}
+	createWorldWords       = httpkit.Words{Subject: "the World", Predicate: "was not created"}
+	saveWorldWords         = httpkit.Words{Subject: "the World", Predicate: "was not saved"}
+	deleteWorldWords       = httpkit.Words{Subject: "the World", Predicate: "was not deleted"}
+	exportWorldWords       = httpkit.Words{Subject: "the World", Predicate: "was not exported"}
+	importWorldWords       = httpkit.Words{Subject: "the World", Predicate: "was not imported"}
+	createTriggerWords     = httpkit.Words{Subject: "the Trigger", Predicate: "was not created"}
+	saveTriggerWords       = httpkit.Words{Subject: "the Trigger", Predicate: "was not saved"}
+	deleteTriggerWords     = httpkit.Words{Subject: "the Trigger", Predicate: "was not deleted"}
+	moveTriggerWords       = httpkit.Words{Subject: "the Trigger", Predicate: "was not moved"}
+	createObjectiveWords   = httpkit.Words{Subject: "the Objective", Predicate: "was not added"}
+	saveObjectiveWords     = httpkit.Words{Subject: "the Objective", Predicate: "was not saved"}
+	deleteObjectiveWords   = httpkit.Words{Subject: "the Objective", Predicate: "was not deleted"}
+	undoWorldWords         = httpkit.Words{Subject: "the last change", Predicate: "was not undone"}
+	createCharacterWords   = httpkit.Words{Subject: "the Character", Predicate: "was not created"}
+	saveCharacterWords     = httpkit.Words{Subject: "the Character", Predicate: "was not saved"}
+	deleteCharacterWords   = httpkit.Words{Subject: "the Character", Predicate: "was not deleted"}
+	copyCharacterWords     = httpkit.Words{Subject: "the Character", Predicate: "was not copied"}
+	createPersonaWords     = httpkit.Words{Subject: "the Persona", Predicate: "was not created"}
+	savePersonaWords       = httpkit.Words{Subject: "the Persona", Predicate: "was not saved"}
+	deletePersonaWords     = httpkit.Words{Subject: "the Persona", Predicate: "was not deleted"}
+	copyPersonaWords       = httpkit.Words{Subject: "the Persona", Predicate: "was not copied"}
 )
 
 func (s *server) routeTable() []routeEntry {

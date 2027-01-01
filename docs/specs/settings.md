@@ -813,7 +813,7 @@ And the Connections panel holds no Roles heading or role rows
 And the Add Connection control is present
 ```
 
-#### Scenario 66: Adding the first Connection fills the Narrator and Quantifier slots and a turn then runs
+#### Scenario 66: Adding the first Connection fills the Narrator and Quantifier slots and a Job then runs
 
 ```gherkin
 Given a Game whose stored Settings hold no Connection

@@ -175,7 +175,7 @@ And the story log is as it was when the pause began
 #### Scenario 14: A Job before Send frees or a run refuses a Save of the Game settings
 
 ```gherkin
-Given a Game with a Display name, a Narrator Mode, a Perspective, a Tense and four preset selections
+Given a Game with a Display name, a Narrator Mode, a Perspective, a Tense and five preset selections
 And a run between its first Job and its second Job
 When the client POST /games/:id/settings with another Display name, another Perspective and Tense, and the other mode
 Then the response status is 409

@@ -498,7 +498,7 @@ Then the answer or the screen gives the cause of the failure, or the log names i
   | the names in the note of a story edit |
 ```
 
-#### Scenario 34: A refused turn with no Connection says no Connection exists and names Settings
+#### Scenario 34: A refused Job with no Connection says no Connection exists and names Settings
 
 ```gherkin
 Given a Game whose stored Settings hold no Connection

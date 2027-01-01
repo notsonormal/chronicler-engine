@@ -6,7 +6,7 @@ An interactive fiction engine in Go: an HTTP server with an HTMX dashboard, LLM-
 
 - `VISION.md`: read before you judge whether a change fits the product.
 - `ARCHITECTURE.md`: the principles that show when the code drifts (single writer, single source of truth, deep modules, hexagonal architecture). Read it before you plan, write or review a code change. An agent never edits it on its own: a principle changes only when the owner says so.
-- `CONTEXT.md`: domain glossary. Use its words in code, tests, and docs.
+- `CONTEXT.md`: domain glossary. Code, tests, docs and player-visible text use its words; an entry marked `_Code and docs only_` stays out of player-visible text.
 - `CODING_STANDARDS.md`: judgement rules to read before writing or reviewing code, tests, or docs. `scripts/gate.py` enforces mechanical rules.
 - `DOCUMENTATION_STANDARDS.md`: read before adding, editing, or reviewing any file in `docs/`.
 - `docs/specs/`: the behaviour that a client sees. When you change that behaviour, change its scenario and the tagged test in the same commit.

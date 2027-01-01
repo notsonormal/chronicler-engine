@@ -37,12 +37,12 @@ And it holds Free and Reserved for reply capacity counts alongside them
 And Context holds the History space and Story memory companion meters with used, budget, and remaining token counts
 ```
 
-#### Scenario 4: Read-only structured fields mark Engine Card changes, Player changes, and Objective-loaded Lore
+#### Scenario 4: Read-only structured fields mark Card changes, Player changes, and Objective-loaded Lore
 
 ```gherkin
-Given a Game with an applied Engine Card change on a Character, a Player change on the Persona, and a current Objective with keyed Material
+Given a Game with an applied Card change on a Character, a Player change on the Persona, and a current Objective with keyed Material
 When the client reads Context
-Then the Character row marks "Engine Card change" on both the row and the changed field
+Then the Character row marks "Card change" on both the row and the changed field
 And the Persona row marks "Edited" on both the row and the changed field
 And the Objective's keyed Material appears in Lore marked "Loaded by Objective"
 And expandable fields stay structured and read-only for Characters, Persona, Lore, Objectives, Memory entries, Messages, World & State, and Instructions

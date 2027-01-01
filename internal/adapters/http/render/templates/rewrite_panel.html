@@ -9,7 +9,7 @@
 <div class="rewrite-current">{{.CurrentText}}</div>
 <ol class="rewrite-chat">
 {{range .Requests}}
-<li class="rewrite-turn" id="rewrite-turn-{{.ID}}">
+<li class="rewrite-entry" id="rewrite-entry-{{.ID}}">
 <div class="rewrite-request-row">
 <div class="rewrite-request">{{.Text}}</div>
 <button type="button" class="rewrite-remove" hx-post="/rewrite/remove" hx-vals='{"message": {{$msg}}, "request": {{.ID}}}' hx-swap="none" hx-sync="this:drop" title="Remove this request and everything after it" aria-label="Remove this request and everything after it"{{if $busy}} disabled{{end}}><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>

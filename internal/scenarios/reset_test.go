@@ -379,7 +379,7 @@ func TestResetKeepsPlayerChanges(t *testing.T) {
 	card := a.Get("/fragment/game/characters/ann").Body.String()
 	contains(t, card, "Player Ann scenario kept across reset.", "Changed by you", "World Ann personality.")
 	if strings.Contains(card, "Changed by the story") || strings.Contains(card, "Story Ann role.") || strings.Contains(card, "Player Ann personality.") {
-		t.Fatalf("Reset kept story card change or unreset personality on card:\n%s", card)
+		t.Fatalf("Reset kept Card change or unreset personality on card:\n%s", card)
 	}
 	personaCard := a.Get("/fragment/game/persona").Body.String()
 	contains(t, personaCard, "Changed by you", `aria-label="Relationship with Ann" placeholder="Leave blank to remove this relationship in this Game"></textarea>`)
