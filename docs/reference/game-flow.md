@@ -8,9 +8,9 @@ A request that generates text starts a background **Job** in `jobs.Engine` (`int
 
 The lock order is `jobs.Engine.mu -> store -> revision.Ledger.mu`.
 
-## The initial Game
+## The Initial Game
 
-The **initial Game** is stored behind `ports.Store` as `active_game`: in SQLite, or in memory in `browser` storage mode. It answers one question: which Game a tab opens when it names none. When it is unset, the newest saved Game answers. The engine keeps no second record of an active Game.
+The **Initial Game** is stored behind `ports.Store` as `active_game`: in SQLite, or in memory in `browser` storage mode. It answers one question: which Game a tab opens when it names none. When it is unset, the newest saved Game answers. The engine keeps no second record of an active Game.
 
 ## Swipe state
 
@@ -56,4 +56,4 @@ The destination "On the Road" gives the fixed Room `story.OnTheRoad`, unless a R
 
 - [Job and busy-state spec](../../models/d1/spec.md): the rules that the model of the Job checks.
 - [Model Diagrams](../diagrams/README.md): generated diagrams of the three models.
-- [Storage Reference](storage.md): `Store.Update`, the stored initial Game and the delete of a Game.
+- [Storage Reference](storage.md): `Store.Update`, the stored Initial Game and the delete of a Game.

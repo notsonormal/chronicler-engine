@@ -45,7 +45,7 @@ async function startStubChatServer(): Promise<{ url: string; close(): Promise<vo
 }
 
 // [docs/specs/browser_settings.md] SCENARIO: 8
-test("with no Connection the dashboard asks for one and the first Connection fills both roles and runs a turn", async ({
+test("with no Connection the dashboard asks for one and the first Connection fills both roles and runs a Job", async ({
   page,
   launch,
 }) => {

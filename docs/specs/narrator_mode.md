@@ -26,7 +26,7 @@ And the story log contains one Input entry with text "open the door" and at leas
 #### Scenario 2: A Save that switches a Novel game to Interactive Fiction narrates with the saved System preset and Perspective
 
 ```gherkin
-Given an active game in Novel mode with perspective "second"
+Given an Initial Game in Novel mode with perspective "second"
 And a completed narration whose recorded system prompt carries the Novel system preset
 And a System preset that allows Interactive Fiction and is not the System preset of the Interactive Fiction mode
 When the client POST /games/{game_id}/settings with narrator_mode="interactive_fiction", narrative_perspective="third" and that System preset
@@ -42,7 +42,7 @@ And the user messages of the narration call resolve the perspective macro to "th
 #### Scenario 3: Impersonate steering is available in an Interactive Fiction game
 
 ```gherkin
-Given an active game in Interactive Fiction mode
+Given an Initial Game in Interactive Fiction mode
 When the client POST /action with command="/impersonate hello"
 And the Game is no longer busy
 Then the story log contains exactly one Input entry with the impersonated flag set and the impersonate direction "hello"

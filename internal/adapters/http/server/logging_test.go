@@ -61,15 +61,15 @@ func (m *panicNarratorModel) Narrator(ctx context.Context, call jobspec.Call) (j
 	return m.Model.Narrator(ctx, call)
 }
 
-type panickingActiveGames struct {
+type panickingInitialGames struct {
 	server.Games
 }
 
-func (panickingActiveGames) Initial(context.Context) (ident.GameID, bool, error) {
+func (panickingInitialGames) Initial(context.Context) (ident.GameID, bool, error) {
 	panic("boom in http handler")
 }
 
-func (panickingActiveGames) Exists(context.Context, ident.GameID) (bool, error) {
+func (panickingInitialGames) Exists(context.Context, ident.GameID) (bool, error) {
 	panic("boom in http handler")
 }
 
@@ -209,7 +209,7 @@ func TestHTTPPanicRecoveryMiddleware(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	h := server.New(server.Deps{
 		Ledger: revision.New(nil),
-		Games:  panickingActiveGames{},
+		Games:  panickingInitialGames{},
 		Log:    log,
 	})
 	req := httptest.NewRequest(http.MethodGet, "/debug/state", nil)

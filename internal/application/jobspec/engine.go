@@ -25,11 +25,11 @@ type Revision uint64
 type RefKind int
 
 const (
-	// Refused when the named Game is not the active Game (R31).
+	// Refused when the named Game is gone (R31).
 	NamesGame RefKind = iota
 	// Refused like a stale page (R31); the page sends it after its own reset or create.
 	NamesNoGame
-	// Acts on the active Game (R31a).
+	// Acts on the stored Initial Game (R31a).
 	NamesNothing
 )
 
@@ -161,9 +161,9 @@ const (
 	WordsChatRemove        = "the request was not removed"
 	WordsEdit              = "the edit was not saved"
 	WordsSaveSettings      = "the Game settings were not saved"
-	WordsSavePlayerChanges = "the card changes were not saved"
+	WordsSavePlayerChanges = "your changes to the card were not saved"
 	WordsResetPlayerField  = "the field was not reset to the World's text"
-	WordsUndoCardChange    = "the story card change was not updated"
+	WordsUndoCardChange    = "the Card change was not updated"
 	WordsChangeRoom        = "the Room was not changed"
 	WordsReset             = "the Game was not reset"
 	StopNotDone            = "The Generation was not stopped."
@@ -174,7 +174,7 @@ const (
 	NoMessageTail          = ": The request names no Message."
 	StaleLead              = "The Game is gone, so "
 	StaleWhy               = "The request named a Game that does not exist."
-	NoActiveGame           = "No active game"
+	NoInitialGame          = "No active game"
 	DraftRequestEmpty      = "The Draft was not started: The request is empty."
 	DraftNoRequest         = "The Draft was not started: The chat has no request yet."
 	DraftNotShown          = "The Draft was not shown: Draft not found."
@@ -216,10 +216,10 @@ type Engine interface {
 	StartAutoplay(ctx context.Context, game GameRef, cycles *int) Reply
 	// Never refused as busy; ends every Job and run on the target Game immediately (R27, R27a, R29).
 	Stop(ctx context.Context, game GameRef) Reply
-	// Sets the stored initial Game only when the reset Game was initial or none was set (R30).
+	// Sets the stored Initial Game only when the reset Game was initial or none was set (R30).
 	Reset(ctx context.Context, game GameRef) (Reply, GameID)
 	HoldGameCreate(create func() (GameID, error)) (GameID, error)
-	// Updates the stored initial Game pointer without stopping running Jobs (R23c, R30).
+	// Updates the stored Initial Game pointer without stopping running Jobs (R23c, R30).
 	SwitchGame(ctx context.Context, game GameID) Reply
 	// Refused if game is open in requester; otherwise stops its Job or run and deletes it (R23c, R26, R30).
 	RemoveGame(ctx context.Context, requester GameRef, game GameID) Reply

@@ -26,7 +26,7 @@ Chronicler belongs to the same family as SillyTavern and Marinara Engine. The au
 ## Operating Context
 
 - The server runs locally. The player opens the dashboard in a desktop browser.
-- Each model call goes to a Connection: a provider, an address and a model. A turn costs money and takes several seconds.
+- Each model call goes to a Connection: a provider, an address and a model. A Job costs money and takes several seconds.
 - Play is a long reading session. The story log grows to many Messages in one Game.
 - An Autoplay run plays the Persona by itself for a set number of Cycles while the player watches.
 
@@ -47,7 +47,7 @@ Chronicler belongs to the same family as SillyTavern and Marinara Engine. The au
 
 ## Evidence on Hand
 
-- Three shipped Worlds: Redmist Estate (`data/worlds/redmist_estate`), Death Flag (`data/worlds/death_flag`) and The PK Girl (`data/worlds/the_pk_girl`). They come with Characters, Personas, and location pictures and Character portraits in `data/images/`.
+- Three shipped Worlds: Redmist Estate (`data/worlds/redmist_estate`), Death Flag (`data/worlds/death_flag`) and The PK Girl (`data/worlds/the_pk_girl`). They come with Characters, Personas, and Room pictures and Character portraits in `data/images/`.
 - Prompt presets in `data/prompt_presets/`.
 - No players other than the author, no testimonials and no usage data. Future work must not invent them.
 

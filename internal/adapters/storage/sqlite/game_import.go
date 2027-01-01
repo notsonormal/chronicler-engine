@@ -147,7 +147,7 @@ func (p *playStore) ImportGame(ctx context.Context, imp ports.GameImport) (ident
 		if err := insertImportedPlayerChanges(ctx, q, gid, prep.PlayerChanges); err != nil {
 			return err
 		}
-		return setActive(ctx, q, gid)
+		return setInitial(ctx, q, gid)
 	})
 	if err != nil {
 		return 0, err

@@ -186,7 +186,7 @@ func TestStoryHistoryMultiPageStabilityAndCrossPageBoundaryHeader(t *testing.T) 
 			}
 			if _, err := tx.SaveText(story.NewMessage{
 				Kind:  story.MessageNarration,
-				Swipe: story.NewSwipe{Text: fmt.Sprintf("Turn %d", i), State: st},
+				Swipe: story.NewSwipe{Text: fmt.Sprintf("Message %d", i), State: st},
 			}); err != nil {
 				return err
 			}
@@ -205,7 +205,7 @@ func TestStoryHistoryMultiPageStabilityAndCrossPageBoundaryHeader(t *testing.T) 
 	if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
 		_, err := tx.SaveText(story.NewMessage{
 			Kind:  story.MessageNarration,
-			Swipe: story.NewSwipe{Text: "Turn 56", State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"bob"}}},
+			Swipe: story.NewSwipe{Text: "Message 56", State: story.SwipeState{CurrentRoomID: "hall", CharactersPresent: []ident.CharacterID{"bob"}}},
 		})
 		return err
 	}); err != nil {
@@ -660,7 +660,7 @@ func TestStoryHistoryDoesNotCallFullStoryRead(t *testing.T) {
 		for i := 2; i <= 115; i++ {
 			if _, err := tx.SaveText(story.NewMessage{
 				Kind:  story.MessageNarration,
-				Swipe: story.NewSwipe{Text: fmt.Sprintf("Turn %d %s", i, strings.Repeat("alpha ", 60)), State: st},
+				Swipe: story.NewSwipe{Text: fmt.Sprintf("Message %d %s", i, strings.Repeat("alpha ", 60)), State: st},
 			}); err != nil {
 				return err
 			}

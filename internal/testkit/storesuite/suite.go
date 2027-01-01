@@ -41,7 +41,7 @@ func allGroups() []group {
 	overlay.Scenarios = append(overlay.Scenarios, bootSettingsScenario())
 
 	games := gamesGroup()
-	games.Scenarios = append(games.Scenarios, danglingActiveScenario())
+	games.Scenarios = append(games.Scenarios, danglingInitialGameScenario())
 
 	return []group{
 		migrationsGroup(),

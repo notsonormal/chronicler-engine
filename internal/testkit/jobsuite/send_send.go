@@ -240,16 +240,16 @@ func busyScenarios() []scenario {
 			c.Refused("Action with no Game name", c.Typed("one"), 409, jobspec.ReasonStaleGame, jobspec.StaleLead+jobspec.WordsAction+".", jobspec.StaleWhy)
 			c.Load()
 			c.SendTyped("two")
-			active, _, _ := c.Store.Initial(c.T.Context())
-			c.Kinds(active, "Narr Input Narr")
+			initial, _, _ := c.Store.Initial(c.T.Context())
+			c.Kinds(initial, "Narr Input Narr")
 		}},
-		{Name: "a_request_with_no_game_name_acts_on_the_active_game", Covers: "R31a", Untraced: true, Run: func(c *check) {
+		{Name: "a_request_with_no_game_name_acts_on_the_initial_game", Covers: "R31a", Untraced: true, Run: func(c *check) {
 			r := c.Eng.Send(c.T.Context(), jobspec.GameRef{Kind: jobspec.NamesNothing}, jobspec.Action{Kind: jobspec.Typed, Text: "one"})
 			c.Accepted("Action naming nothing", r)
 			c.Settle()
 			c.Kinds(c.A(), "Narr Input Narr")
 		}},
-		{Name: "no_active_game", Covers: "R31b, R32", Untraced: true, Run: func(c *check) {
+		{Name: "no_initial_game", Covers: "R31b, R32", Untraced: true, Run: func(c *check) {
 			if err := c.Store.Delete(c.T.Context(), c.A()); err != nil {
 				c.T.Fatal(err)
 			}
@@ -268,13 +268,13 @@ func busyScenarios() []scenario {
 				"Rewrite": c.Eng.Rewrite(ctx, ref, 1, "x"),
 			} {
 				c.Refused(name, r, 400, jobspec.ReasonNoGame)
-				if r.Refusal != nil && !contains(r.Refusal.Lines, jobspec.NoActiveGame) {
-					c.T.Errorf("%s: body %q does not hold %q", name, r.Refusal.Lines, jobspec.NoActiveGame)
+				if r.Refusal != nil && !contains(r.Refusal.Lines, jobspec.NoInitialGame) {
+					c.T.Errorf("%s: body %q does not hold %q", name, r.Refusal.Lines, jobspec.NoInitialGame)
 				}
 			}
 			s := c.Eng.Status(ctx, 0)
 			if s.State != jobspec.StatusIdle || s.Label != jobspec.LabelReady {
-				c.T.Errorf("status with no active Game: %+v, want Ready", s)
+				c.T.Errorf("status with no Initial Game: %+v, want Ready", s)
 			}
 		}},
 	}

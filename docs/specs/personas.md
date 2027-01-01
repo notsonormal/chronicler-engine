@@ -50,7 +50,7 @@ Then both responses are 200 and both Personas are stored
 #### Scenario 3: Editing a Persona saves updates, keeps the immutable key, refuses same-place duplicate names, and reaches the next Game call including its name
 
 ```gherkin
-Given an active Game in World "test" playing Free Persona "test_player", another Free Persona "wanderer" ("Wanderer"), and World Personas "local_guide" ("Local Guide") and "gate_warden" ("Gate Warden") in World "test"
+Given an Initial Game in World "test" playing Free Persona "test_player", another Free Persona "wanderer" ("Wanderer"), and World Personas "local_guide" ("Local Guide") and "gate_warden" ("Gate Warden") in World "test"
 When the client POST /personas/test_player with updated sheet fields including name "  Captain Rowan  ", altered form field key "hijack", inventory, and portraits
 Then the response is 200 with an empty body
 And the stored Free Persona remains under key "test_player" with trimmed name "Captain Rowan" and updated fields

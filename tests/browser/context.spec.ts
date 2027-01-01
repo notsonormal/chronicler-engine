@@ -168,11 +168,11 @@ test("clicking Context segments switches slices and expanding a row shows struct
   const charPanel = page.locator('[data-context-panel="characters"]');
   await expect(charPanel).toBeVisible();
   const alecDetails = charPanel.locator("details", { hasText: "Alec" }).first();
-  await expect(alecDetails).toContainText("Engine Card change");
+  await expect(alecDetails).toContainText("Card change");
   await alecDetails.locator("summary").click();
   await expect(alecDetails).toHaveAttribute("open", "");
   await expect(alecDetails.locator(".context-field.is-card-change")).toContainText("Alec broke free of his chains");
-  await expect(alecDetails.locator(".context-field.is-card-change")).toContainText("Engine Card change");
+  await expect(alecDetails.locator(".context-field.is-card-change")).toContainText("Card change");
 
   await page.locator('[data-context-slice="lore"]').click();
   await expect(charPanel).toBeHidden();

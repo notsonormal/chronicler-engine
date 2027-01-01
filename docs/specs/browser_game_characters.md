@@ -32,16 +32,16 @@ Then the edit dialog closes and reopening the card from Context after a page rel
 And the next Narration call receives the updated text
 ```
 
-#### Scenario 4: Undoing and redoing a story Card change updates the card in place
+#### Scenario 4: Undoing and redoing a Card change updates the card in place
 
 ```gherkin
-Given a running dashboard on a Game with an applied story Card change on a Character field
+Given a running dashboard on a Game with an applied Card change on a Character field
 When the player opens that Character's card from Context Edit
 Then the field shows "Changed by the story", the prior text, an "Undo" button, and "Use the World's text"
 When the player clicks "Undo"
 Then the edit dialog stays open, the field reverts to its prior text, and a "Redo" button appears
 When the player clicks "Redo"
-Then the edit dialog stays open and the story Card change is active again with "Changed by the story"
+Then the edit dialog stays open and the Card change is active again with "Changed by the story"
 ```
 
 #### Scenario 5: Clicking "Use the World's text" restores the World's text in place
@@ -52,22 +52,22 @@ When the player opens that Character's card from Context Edit and clicks "Use th
 Then the edit dialog stays open and the field shows the World's text with no "Changed by you" label
 ```
 
-#### Scenario 6: A conflict on Save shows the new current text beside the player's typed draft without losing the draft
+#### Scenario 6: A conflict on Save shows the new current text beside the player's typed unsaved text without losing it
 
 ```gherkin
 Given a running dashboard with a Character card open in the edit dialog from Context Edit
 When the World's author updates Scenario before the player types a new Scenario and clicks Save
-Then the edit dialog stays open, shows the new World Scenario beside the player's text field, and keeps the player's typed draft
+Then the edit dialog stays open, shows the new World Scenario beside the player's text field, and keeps the player's typed unsaved text
 When the player clicks Save again after reviewing the conflict
 Then the edit dialog closes and the resolved Scenario is saved
 ```
 
-#### Scenario 7: Saving while the Game is busy shows the inline error in the form's error slot and keeps the typed draft
+#### Scenario 7: Saving while the Game is busy shows the inline error in the form's error slot and keeps the typed unsaved text
 
 ```gherkin
 Given a running dashboard on a Game whose Job is held inside its narrator call
 When the player opens a Character card from Context Edit, types new text into a field, and clicks Save
 Then the edit dialog stays open
-And the form's inline error slot shows "The Game is busy, so the card changes were not saved."
+And the form's inline error slot shows "The Game is busy, so your changes to the card were not saved."
 And the player's typed text remains in the field
 ```

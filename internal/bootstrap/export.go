@@ -26,8 +26,8 @@ type ExportConfig struct {
 }
 
 type GameList struct {
-	ActiveGameID *ident.GameID  `json:"active_game_id"`
-	GameIDs      []ident.GameID `json:"game_ids"`
+	InitialGameID *ident.GameID  `json:"active_game_id"`
+	GameIDs       []ident.GameID `json:"game_ids"`
 }
 
 func openReadOnlyStore(ctx context.Context, dataDirs []string, dbPath string) (ports.Store, error) {
@@ -73,7 +73,7 @@ func Export(ctx context.Context, cfg ExportConfig) ([]byte, error) {
 	defer func() { _ = st.Close() }()
 
 	if cfg.List {
-		active, ok, err := st.ActiveGame(ctx)
+		initial, ok, err := st.InitialGame(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -83,14 +83,14 @@ func Export(ctx context.Context, cfg ExportConfig) ([]byte, error) {
 		}
 		list := GameList{GameIDs: ids}
 		if ok {
-			list.ActiveGameID = &active
+			list.InitialGameID = &initial
 		}
 		return encodeExportJSON(list)
 	}
 
 	target := parsedID
 	if cfg.Game == "active" {
-		id, ok, err := st.ActiveGame(ctx)
+		id, ok, err := st.InitialGame(ctx)
 		if err != nil {
 			return nil, err
 		}

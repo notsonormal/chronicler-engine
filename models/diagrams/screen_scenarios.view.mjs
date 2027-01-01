@@ -18,7 +18,7 @@ export const message = (a, from, to) => {
     ];
   }
   if (a === "ScreenSnapshot") {
-    return [{ note: `snapshot initial ${gameLabel(to.active)}`, over: "Server" }];
+    return [{ note: `snapshot Initial ${gameLabel(to.active)}`, over: "Server" }];
   }
   if (a === "ScreenRespond") {
     return [

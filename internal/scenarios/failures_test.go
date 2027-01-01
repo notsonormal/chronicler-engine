@@ -335,8 +335,12 @@ func checkAFailureIsTold(t *testing.T, a failingApp, words httpkit.Words, rec *h
 	body := html.UnescapeString(rec.Body.String())
 	screen := html.UnescapeString(a.Screen("status-display", "options-dock", "failure-banner"))
 	if rec.Code != http.StatusOK {
+		prefix := words.Subject
+		if prefix != "" {
+			prefix = strings.ToUpper(prefix[:1]) + prefix[1:]
+		}
 		if lines := errorLines(t, rec.Body.String()); rec.Code != 500 || rec.Header().Get("HX-Reswap") != "" ||
-			len(lines) != 2 || !strings.HasPrefix(lines[0], "The "+words.Noun) || !strings.HasSuffix(lines[0], words.Predicate+".") || !engineText.MatchString(lines[1]) {
+			len(lines) != 2 || !strings.HasPrefix(lines[0], prefix) || !strings.HasSuffix(lines[0], words.Predicate+".") || !engineText.MatchString(lines[1]) {
 			t.Errorf("%d %q, want 500 with the sentence of the route and the cause", rec.Code, body)
 		}
 	}

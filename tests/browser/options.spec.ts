@@ -187,7 +187,7 @@ test("a dock that opens or grows keeps a story log at its bottom and leaves scro
     const page = await context.newPage();
     try {
       const engine = await launch({
-        narration: [{ text: Array.from({ length: 40 }, (_, i) => `Turn ${i + 1} of the road.`).join("\n\n") }],
+        narration: [{ text: Array.from({ length: 40 }, (_, i) => `Message ${i + 1} of the road.`).join("\n\n") }],
         options: [
           { text: "<Option>Wait</Option><Option>Leave</Option>" },
           { text: `<Option>${longOption}</Option>`.repeat(3) },
@@ -195,7 +195,7 @@ test("a dock that opens or grows keeps a story log at its bottom and leaves scro
       });
       await openDashboard(page, engine);
       await sendAction(page, "look");
-      await expect(page.locator("#story-log")).toContainText("Turn 40 of the road.");
+      await expect(page.locator("#story-log")).toContainText("Message 40 of the road.");
       await expect(page.locator("#status-display")).toHaveText("Ready");
       await waitForSendsDone(page);
       await expect(page.locator("#options-dock .option-item")).toHaveCount(0);
@@ -348,12 +348,12 @@ test("a Job that fails before its Narration brings the Options back", async ({ p
 // [docs/specs/browser_options.md] SCENARIO: 9
 test("an Options failure shows at the end of the story and scrolls to it", needsLayout, async ({ page, launch }) => {
   const engine = await launch({
-    narration: [{ text: Array.from({ length: 40 }, (_, i) => `Turn ${i + 1} of the road.`).join("\n\n") }],
+    narration: [{ text: Array.from({ length: 40 }, (_, i) => `Message ${i + 1} of the road.`).join("\n\n") }],
     options: [{ text: "not parseable" }, { text: "still not parseable" }],
   });
   await openDashboard(page, engine);
   await sendAction(page, "look");
-  await expect(page.locator("#story-log")).toContainText("Turn 40 of the road.");
+  await expect(page.locator("#story-log")).toContainText("Message 40 of the road.");
   await expect(page.locator("#status-display")).toHaveText("Ready");
   await waitForSendsDone(page);
   await page.evaluate(() => {
@@ -377,12 +377,12 @@ test("an Options failure shows at the end of the story and scrolls to it", needs
 test("an Option at the end of the story keeps the reading width and does not widen the page", needsLayout, async ({ page, launch }) => {
   const longWord = "UnbrokenOptionWord".repeat(20);
   const engine = await launch({
-    narration: [{ text: Array.from({ length: 30 }, (_, i) => `Turn ${i + 1} of the road.`).join("\n\n") }],
+    narration: [{ text: Array.from({ length: 30 }, (_, i) => `Message ${i + 1} of the road.`).join("\n\n") }],
     options: [{ text: `<Option>${longWord}</Option><Option>Wait</Option>` }],
   });
   await openDashboard(page, engine);
   await sendAction(page, "look");
-  await expect(page.locator("#story-log")).toContainText("Turn 30 of the road.");
+  await expect(page.locator("#story-log")).toContainText("Message 30 of the road.");
   await expect(page.locator("#status-display")).toHaveText("Ready");
   await waitForSendsDone(page);
   const sent = await page.request.post(engine.url + "/action", {
@@ -451,7 +451,7 @@ test("a longer Swipe or a saved longer edit keeps a story at its end at its bott
   await test.step("Previous swipe to a longer Swipe", async () => {
     const page = await context.newPage();
     try {
-      const earlier = Array.from({ length: 30 }, (_, i) => `Turn ${i + 1} of the road.`).join("\n\n");
+      const earlier = Array.from({ length: 30 }, (_, i) => `Message ${i + 1} of the road.`).join("\n\n");
       const longer = `The longer swipe begins. ${Array.from({ length: 60 }, (_, i) => `Longer paragraph ${i + 1}.`).join(" ")}`;
       const shorter = "The shorter swipe ends.";
       const engine = await launch({
@@ -460,7 +460,7 @@ test("a longer Swipe or a saved longer edit keeps a story at its end at its bott
       });
       await openDashboard(page, engine);
       await sendAction(page, "look");
-      await expect(page.locator("#story-log")).toContainText("Turn 30 of the road.");
+      await expect(page.locator("#story-log")).toContainText("Message 30 of the road.");
       await expect(page.locator("#status-display")).toHaveText("Ready");
 
       await sendAction(page, "wait");
@@ -494,14 +494,14 @@ test("a longer Swipe or a saved longer edit keeps a story at its end at its bott
   await test.step("saved edit that makes the last Narration longer", async () => {
     const page = await context.newPage();
     try {
-      const road = Array.from({ length: 30 }, (_, i) => `Turn ${i + 1} of the road.`).join("\n\n");
+      const road = Array.from({ length: 30 }, (_, i) => `Message ${i + 1} of the road.`).join("\n\n");
       const engine = await launch({
         narration: [{ text: road }, { text: "A short last narration." }],
         options: [{ text: "<Option>Wait</Option><Option>Leave</Option>" }],
       });
       await openDashboard(page, engine);
       await sendAction(page, "look");
-      await expect(page.locator("#story-log")).toContainText("Turn 30 of the road.");
+      await expect(page.locator("#story-log")).toContainText("Message 30 of the road.");
       await expect(page.locator("#status-display")).toHaveText("Ready");
 
       await sendAction(page, "wait");

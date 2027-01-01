@@ -324,7 +324,7 @@ func TestGameImportRunsImageCheckOnImportedImagesAndRoundTripsEqual(t *testing.T
 		t.Fatalf("imported Game image width = %d, want 2048", config.Width)
 	}
 
-	dstGID := activeGame(t, dst)
+	dstGID := initialGame(t, dst)
 	reexp := dst.Get(fmt.Sprintf("/games/%d/export", dstGID))
 	if reexp.Code != http.StatusOK {
 		t.Fatalf("re-export = %d %q", reexp.Code, reexp.Body)

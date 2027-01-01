@@ -357,8 +357,8 @@ func (s *memStore) ImportGame(_ context.Context, imp ports.GameImport) (ident.Ga
 		}
 		s.games.Games[gid] = rec
 		s.gamesBytes += rec.bytes
-		s.games.ActiveID = gid
-		s.games.HasActive = true
+		s.games.InitialGameID = gid
+		s.games.HasInitial = true
 		return true, nil
 	})
 	if err != nil {

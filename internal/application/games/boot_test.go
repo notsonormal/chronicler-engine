@@ -73,7 +73,7 @@ func warningCount(log string) int {
 	return strings.Count(log, "skipping a Game whose World is missing")
 }
 
-func TestBootOpensTheActiveGameFirstInAnyWorld(t *testing.T) {
+func TestBootOpensTheInitialGameFirstInAnyWorld(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	store := openBootStore(t)
@@ -87,7 +87,7 @@ func TestBootOpensTheActiveGameFirstInAnyWorld(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetActiveGame(ctx, tower); err != nil {
+	if err := store.SetInitialGame(ctx, tower); err != nil {
 		t.Fatal(err)
 	}
 	got, err := svc.Boot(ctx, "", "zed")
@@ -95,7 +95,7 @@ func TestBootOpensTheActiveGameFirstInAnyWorld(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got != tower {
-		t.Fatalf("Boot opened Game %d, want the active Game %d (not the newer saved Game %d)", got, tower, cellar)
+		t.Fatalf("Boot opened Game %d, want the Initial Game %d (not the newer saved Game %d)", got, tower, cellar)
 	}
 	if log.Len() != 0 {
 		t.Errorf("Boot logged with every World readable:\n%s", log.String())
@@ -119,10 +119,10 @@ func TestBootSkipsAMissingWorldWithOneWarningAndOpensTheNewestSavedGame(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetActiveGame(ctx, active); err != nil {
+	if err := store.SetInitialGame(ctx, active); err != nil {
 		t.Fatal(err)
 	}
-	activeGame, err := store.Game(ctx, active)
+	towerGame, err := store.Game(ctx, active)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,13 +139,13 @@ func TestBootSkipsAMissingWorldWithOneWarningAndOpensTheNewestSavedGame(t *testi
 	if warningCount(logged) != 1 {
 		t.Fatalf("warnings = %d, want 1:\n%s", warningCount(logged), logged)
 	}
-	for _, want := range []string{"game=" + active.String(), activeGame.Name, "world_key=tower"} {
+	for _, want := range []string{"game=" + active.String(), towerGame.Name, "world_key=tower"} {
 		if !strings.Contains(logged, want) {
 			t.Errorf("the warning lacks %q:\n%s", want, logged)
 		}
 	}
-	if current, ok, err := store.ActiveGame(ctx); err != nil || !ok || current != second {
-		t.Fatalf("active Game = %d %v %v, want %d", current, ok, err, second)
+	if current, ok, err := store.InitialGame(ctx); err != nil || !ok || current != second {
+		t.Fatalf("Initial Game = %d %v %v, want %d", current, ok, err, second)
 	}
 }
 
@@ -163,7 +163,7 @@ func TestBootSkipsAGameWhosePersonaIsMissing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetActiveGame(ctx, active); err != nil {
+	if err := store.SetInitialGame(ctx, active); err != nil {
 		t.Fatal(err)
 	}
 	var log bytes.Buffer
@@ -191,7 +191,7 @@ func TestBootStopsOnAPersonaReadErrorThatIsNotMissing(t *testing.T) {
 	}
 }
 
-func TestBootOpensAHealthyActiveGameWhenTheSavedGamesCannotBeRead(t *testing.T) {
+func TestBootOpensAHealthyInitialGameWhenTheSavedGamesCannotBeRead(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	store := openBootStore(t)
@@ -202,7 +202,7 @@ func TestBootOpensAHealthyActiveGameWhenTheSavedGamesCannotBeRead(t *testing.T) 
 	}
 	faults := faultStore{Store: store, saved: errors.New("a damaged row")}
 	if got, err := bootService(faults, &log).Boot(ctx, "", "zed"); err != nil || got != active {
-		t.Fatalf("Boot = (%d, %v), want the active Game %d", got, err, active)
+		t.Fatalf("Boot = (%d, %v), want the Initial Game %d", got, err, active)
 	}
 }
 
@@ -226,7 +226,7 @@ func TestBootStopsOnAWorldReadErrorThatIsNotMissing(t *testing.T) {
 		t.Errorf("a read error was logged as a missing World:\n%s", log.String())
 	}
 	if ids, err := store.ListAllGameIDs(ctx); err != nil || len(ids) != 1 || ids[0] != active {
-		t.Fatalf("Game IDs = %v (%v), want only the active Game %d", ids, err, active)
+		t.Fatalf("Game IDs = %v (%v), want only the Initial Game %d", ids, err, active)
 	}
 }
 
@@ -278,7 +278,7 @@ func TestBootWithANamedWorldMakesANewGameThere(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got == tower {
-		t.Fatalf("Boot opened the active Game %d of another World", tower)
+		t.Fatalf("Boot opened the Initial Game %d of another World", tower)
 	}
 	game, err := store.Game(ctx, got)
 	if err != nil {
