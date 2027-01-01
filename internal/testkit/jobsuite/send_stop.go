@@ -26,7 +26,7 @@ func (r stopRow) scenarios() []scenario {
 		if late {
 			mode = "late_answer"
 		}
-		out = append(out, scenario{Name: "stop_" + r.name + "_" + mode, Covers: "R27, R29, R43, " + r.covers, Opts: r.opts, Real: true, Run: func(c *check) {
+		out = append(out, scenario{Name: "stop_" + r.name + "_" + mode, Covers: "R27, R29, R43, " + r.covers, Opts: r.opts, Run: func(c *check) {
 			if r.setup != nil {
 				r.setup(c)
 			}
@@ -150,7 +150,7 @@ func stopScenarios() []scenario {
 
 func stopOther() []scenario {
 	return []scenario{
-		{Name: "stop_clears_the_failure_line_of_an_idle_game", Covers: "R27, R35", Real: true, Run: func(c *check) {
+		{Name: "stop_clears_the_failure_line_of_an_idle_game", Covers: "R27, R35", Run: func(c *check) {
 			g := c.A()
 			c.Model.Next(jobspec.RoleNarrator, Plan{Answer: ptr(Fail(jobspec.CallOther))})
 			c.Accepted("Action", c.Typed("one"))
@@ -162,7 +162,7 @@ func stopOther() []scenario {
 			c.Settle()
 			c.Idle(g)
 		}},
-		{Name: "stop_acts_on_the_active_game_only", Covers: "R27, R30", Real: true, Run: func(c *check) {
+		{Name: "stop_acts_on_the_active_game_only", Covers: "R27, R30", Run: func(c *check) {
 			a, b := c.A(), c.B()
 			c.HoldNext(jobspec.RoleNarrator)
 			c.Accepted("Action", c.Typed("one"))
@@ -183,7 +183,7 @@ func stopOther() []scenario {
 			c.Settle()
 			c.Idle(a)
 		}},
-		{Name: "stop_that_cannot_read_the_dock_answers_500", Covers: "R27a", Real: true, Run: func(c *check) {
+		{Name: "stop_that_cannot_read_the_dock_answers_500", Covers: "R27a", Run: func(c *check) {
 			g := c.A()
 			c.HoldNext(jobspec.RoleNarrator)
 			c.Accepted("Action", c.Typed("one"))
@@ -202,7 +202,7 @@ func stopOther() []scenario {
 			c.Idle(g)
 			c.NoLine(g)
 		}},
-		{Name: "stop_during_a_tail_cancels_it", Covers: "R24, R26, R27", Opts: []Option{Toggles(true, false)}, Real: true, Run: func(c *check) {
+		{Name: "stop_during_a_tail_cancels_it", Covers: "R24, R26, R27", Opts: []Option{Toggles(true, false)}, Run: func(c *check) {
 			g := c.A()
 			c.Model.Next(jobspec.RoleOptions, Plan{Hold: true})
 			c.SendTyped("one")

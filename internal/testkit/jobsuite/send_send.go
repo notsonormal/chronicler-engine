@@ -7,7 +7,7 @@ import (
 
 func sendScenarios() []scenario {
 	return []scenario{
-		{Name: "typed_action_saves_input_and_narration", Covers: "R1, R3, R4, R5, R7, R42", Real: true, Run: func(c *check) {
+		{Name: "typed_action_saves_input_and_narration", Covers: "R1, R3, R4, R5, R7, R42", Run: func(c *check) {
 			g := c.A()
 			rev := c.Revision()
 			r := c.Typed("open the door")
@@ -31,7 +31,7 @@ func sendScenarios() []scenario {
 			}
 			c.RevisionAbove("the end of the Job", r.Revision)
 		}},
-		{Name: "continue_and_guide_add_only_a_narration", Covers: "R5, R6", Real: true, Run: func(c *check) {
+		{Name: "continue_and_guide_add_only_a_narration", Covers: "R5, R6", Run: func(c *check) {
 			g := c.A()
 			c.Accepted("Continue", c.Continue())
 			c.Settle()
@@ -50,7 +50,7 @@ func sendScenarios() []scenario {
 			}
 			c.Idle(g)
 		}},
-		{Name: "impersonate_writes_an_input_only", Covers: "R13, R19", Real: true, Run: func(c *check) {
+		{Name: "impersonate_writes_an_input_only", Covers: "R13, R19", Run: func(c *check) {
 			g := c.A()
 			c.Accepted("/impersonate", c.Impersonate())
 			c.Settle()
@@ -58,7 +58,7 @@ func sendScenarios() []scenario {
 			c.Calls(jobspec.RoleQuantifier, 1)
 			c.Idle(g)
 		}},
-		{Name: "step_labels_and_pending_row", Covers: "R5, R7, R24, R32, R32a, R36", Real: true, Run: func(c *check) {
+		{Name: "step_labels_and_pending_row", Covers: "R5, R7, R24, R32, R32a, R36", Run: func(c *check) {
 			g := c.A()
 			c.HoldNext(jobspec.RoleNarrator)
 			c.HoldNext(jobspec.RoleQuantifier)
@@ -84,13 +84,13 @@ func sendScenarios() []scenario {
 			c.Idle(g)
 			c.Status(c.B(), jobspec.StatusIdle, jobspec.LabelReady)
 		}},
-		{Name: "impersonate_label", Covers: "R7", Real: true, Run: func(c *check) {
+		{Name: "impersonate_label", Covers: "R7", Run: func(c *check) {
 			c.HoldNext(jobspec.RoleNarrator)
 			c.Accepted("/impersonate", c.Impersonate())
 			c.Settle()
 			c.Thinking(c.A(), jobspec.StepWrite, jobspec.LabelImpersonate)
 		}},
-		{Name: "event_narration_follows_a_fired_trigger", Covers: "R4, R11", Real: true, Run: func(c *check) {
+		{Name: "event_narration_follows_a_fired_trigger", Covers: "R4, R11", Run: func(c *check) {
 			g := c.A()
 			c.FireTrigger()
 			c.SendTyped("pull the lever")
@@ -102,7 +102,7 @@ func sendScenarios() []scenario {
 				c.T.Errorf("the Narration that fired the Trigger does not offer Retrigger")
 			}
 		}},
-		{Name: "send_frees_before_the_options_tail", Covers: "R4, R24, R32", Opts: []Option{Toggles(true, false)}, Real: true, Run: func(c *check) {
+		{Name: "send_frees_before_the_options_tail", Covers: "R4, R24, R32", Opts: []Option{Toggles(true, false)}, Run: func(c *check) {
 			g := c.A()
 			c.HoldNext(jobspec.RoleOptions)
 			c.SendTyped("wait")
@@ -121,7 +121,7 @@ func sendScenarios() []scenario {
 
 func busyScenarios() []scenario {
 	return []scenario{
-		{Name: "busy_refuses_every_write_request", Covers: "R22, R25, R26, R33a", Real: true, Run: func(c *check) {
+		{Name: "busy_refuses_every_write_request", Covers: "R22, R25, R26, R33a", Run: func(c *check) {
 			g := c.A()
 			c.SendTyped("first")
 			c.HoldNext(jobspec.RoleNarrator)
@@ -131,7 +131,7 @@ func busyScenarios() []scenario {
 			c.Busy("Game settings save", c.Save("First", false), jobspec.WordsSaveSettings)
 			c.Kinds(g, "Narr Input Narr")
 		}},
-		{Name: "one_request_is_accepted_at_a_time", Covers: "R3, R25", Real: true, Run: func(c *check) {
+		{Name: "one_request_is_accepted_at_a_time", Covers: "R3, R25", Run: func(c *check) {
 			g := c.A()
 			c.HoldNext(jobspec.RoleNarrator)
 			r1 := c.Typed("one")
@@ -146,7 +146,7 @@ func busyScenarios() []scenario {
 				c.T.Errorf("the Input is %q, want the accepted Action", got)
 			}
 		}},
-		{Name: "tail_accepts_actions_and_saves_only", Covers: "R12, R24, R26, R32", Opts: []Option{Toggles(true, false)}, Real: true, Run: func(c *check) {
+		{Name: "tail_accepts_actions_and_saves_only", Covers: "R12, R24, R26, R32", Opts: []Option{Toggles(true, false)}, Run: func(c *check) {
 			g := c.A()
 			c.HoldNext(jobspec.RoleOptions)
 			c.SendTyped("one")
@@ -177,7 +177,7 @@ func busyScenarios() []scenario {
 				c.T.Errorf("the saved toggle off still started an Options Step for the second Job")
 			}
 		}},
-		{Name: "a_request_for_an_older_message_is_refused", Covers: "R25a", Real: true, Run: func(c *check) {
+		{Name: "a_request_for_an_older_message_is_refused", Covers: "R25a", Run: func(c *check) {
 			g := c.A()
 			c.SendTyped("one")
 			old := c.Msg(g, 1).ID
@@ -211,7 +211,7 @@ func busyScenarios() []scenario {
 			c.Same("a request with no Message", before)
 			c.Idle(g)
 		}},
-		{Name: "stale_page_is_refused", Covers: "R31, R42", Real: true, Run: func(c *check) {
+		{Name: "stale_page_is_refused", Covers: "R31, R42", Run: func(c *check) {
 			a, b := c.A(), c.B()
 			c.HoldNext(jobspec.RoleNarrator)
 			c.Accepted("Action", c.Typed("one"))
@@ -235,7 +235,7 @@ func busyScenarios() []scenario {
 			c.Settle()
 			c.Kinds(a, "Narr Input Narr")
 		}},
-		{Name: "after_a_reset_the_page_names_no_game", Covers: "R31", Real: true, Run: func(c *check) {
+		{Name: "after_a_reset_the_page_names_no_game", Covers: "R31", Run: func(c *check) {
 			c.Accepted("reset", c.Reset())
 			c.Refused("Action with no Game name", c.Typed("one"), 409, jobspec.ReasonStaleGame, jobspec.StaleLead+jobspec.WordsAction+".", jobspec.StaleWhy)
 			c.Load()
@@ -243,13 +243,13 @@ func busyScenarios() []scenario {
 			initial, _, _ := c.JobStore().Initial(c.T.Context())
 			c.Kinds(initial, "Narr Input Narr")
 		}},
-		{Name: "a_request_with_no_game_name_acts_on_the_initial_game", Covers: "R31a", Untraced: true, Real: true, Run: func(c *check) {
+		{Name: "a_request_with_no_game_name_acts_on_the_initial_game", Covers: "R31a", Untraced: true, Run: func(c *check) {
 			r := c.Eng.Send(c.T.Context(), jobspec.GameRef{Kind: jobspec.NamesNothing}, jobspec.Action{Kind: jobspec.Typed, Text: "one"})
 			c.Accepted("Action naming nothing", r)
 			c.Settle()
 			c.Kinds(c.A(), "Narr Input Narr")
 		}},
-		{Name: "no_initial_game", Covers: "R31b, R32", Untraced: true, Real: true, Run: func(c *check) {
+		{Name: "no_initial_game", Covers: "R31b, R32", Untraced: true, Run: func(c *check) {
 			if err := c.JobStore().Delete(c.T.Context(), c.A()); err != nil {
 				c.T.Fatal(err)
 			}

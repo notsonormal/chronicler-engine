@@ -23,7 +23,7 @@ func failureScenarios() []scenario {
 		{jobspec.CallRateLimited, jobspec.LineRateLimited},
 		{jobspec.CallTimedOut, jobspec.LineTimeout},
 	} {
-		out = append(out, scenario{Name: "narrator_" + string(row.kind) + "_shows_its_line", Covers: "R8, R28, R34, R37, R39", Real: true, Run: func(c *check) {
+		out = append(out, scenario{Name: "narrator_" + string(row.kind) + "_shows_its_line", Covers: "R8, R28, R34, R37, R39", Run: func(c *check) {
 			g := c.A()
 			c.FailNext(jobspec.RoleNarrator, row.kind)
 			c.SendTyped("go")
@@ -41,7 +41,7 @@ func failureScenarios() []scenario {
 		}})
 	}
 	out = append(out,
-		scenario{Name: "empty_answer_stores_nothing", Covers: "R8, R37, R39", Real: true, Run: func(c *check) {
+		scenario{Name: "empty_answer_stores_nothing", Covers: "R8, R37, R39", Run: func(c *check) {
 			g := c.A()
 			c.Model.Next(jobspec.RoleNarrator, Plan{Answer: ptr(Answer{})})
 			c.SendTyped("go")
@@ -54,7 +54,7 @@ func failureScenarios() []scenario {
 			c.FailureKind(g, jobspec.FailEmpty)
 			c.Kinds(g, "Narr")
 		}},
-		scenario{Name: "the_nine_own_lines_are_distinct", Covers: "R37", Real: true, Run: func(c *check) {
+		scenario{Name: "the_nine_own_lines_are_distinct", Covers: "R37", Run: func(c *check) {
 			g := c.A()
 			seen := map[string]string{}
 			note := func(what string) {
@@ -99,7 +99,7 @@ func failureScenarios() []scenario {
 				}
 			}
 		}},
-		scenario{Name: "room_that_does_not_exist_and_save_failure_store_nothing", Covers: "R8, R37", Real: true, Run: func(c *check) {
+		scenario{Name: "room_that_does_not_exist_and_save_failure_store_nothing", Covers: "R8, R37", Run: func(c *check) {
 			g := c.A()
 			// A Room that does not exist stays missing for every read of the start state, so the
 			// fault holds until it is cleared. The start state is read at the accept (500, R37 last
@@ -125,7 +125,7 @@ func failureScenarios() []scenario {
 		{jobspec.RecordStartState, "Narr"},
 		{jobspec.RecordSavedState, "Narr Input Narr"},
 	} {
-		out = append(out, scenario{Name: "unreadable_" + strings.ReplaceAll(string(row.record), " ", "_") + "_shows_the_missing_data_line", Covers: "R8, R9, R37", Real: true, Run: func(c *check) {
+		out = append(out, scenario{Name: "unreadable_" + strings.ReplaceAll(string(row.record), " ", "_") + "_shows_the_missing_data_line", Covers: "R8, R9, R37", Run: func(c *check) {
 			g := c.A()
 			f := c.FailStore(ReadOp(row.record), Once())
 			// R37 (last paragraph) lets a request fail at its accept, with a 500 and no Job, when
@@ -148,7 +148,7 @@ func failureScenarios() []scenario {
 			c.Kinds(g, row.kinds)
 		}})
 	}
-	out = append(out, scenario{Name: "unreadable_story_at_the_accept_answers_500_and_starts_no_job", Covers: "R9, R37, G40", Real: true, Run: func(c *check) {
+	out = append(out, scenario{Name: "unreadable_story_at_the_accept_answers_500_and_starts_no_job", Covers: "R9, R37, G40", Run: func(c *check) {
 		g := c.A()
 		f := c.FailStore(ReadOp(jobspec.RecordStory), Once())
 		r := c.Typed("go")
@@ -170,7 +170,7 @@ func failureScenarios() []scenario {
 
 func failureMore() []scenario {
 	return []scenario{
-		{Name: "failure_after_the_text_save_keeps_the_text_and_send_until_options_ran", Covers: "R9, R12, R24, R36, G27", Opts: []Option{Toggles(true, false)}, Real: true, Run: func(c *check) {
+		{Name: "failure_after_the_text_save_keeps_the_text_and_send_until_options_ran", Covers: "R9, R12, R24, R36, G27", Opts: []Option{Toggles(true, false)}, Run: func(c *check) {
 			g := c.A()
 			c.FailStore(OpSaveQuantifierResult, Once())
 			c.HoldNext(jobspec.RoleOptions)
@@ -188,7 +188,7 @@ func failureMore() []scenario {
 			c.FailureKind(g, jobspec.FailContradiction)
 			c.Calls(jobspec.RoleStoryMemory, 0)
 		}},
-		{Name: "failed_quantifier_is_not_a_failure_of_the_job", Covers: "R10, R39", Real: true, Run: func(c *check) {
+		{Name: "failed_quantifier_is_not_a_failure_of_the_job", Covers: "R10, R39", Run: func(c *check) {
 			g := c.A()
 			c.FailNext(jobspec.RoleQuantifier, jobspec.CallUnreadable)
 			c.SendTyped("go")
@@ -201,7 +201,7 @@ func failureMore() []scenario {
 			c.SendTyped("again")
 			c.Degraded(jobspec.RoleQuantifier, false)
 		}},
-		{Name: "failed_quantifier_with_a_fallback_reading_still_runs_the_game_rules", Covers: "R4, R10", Real: true, Run: func(c *check) {
+		{Name: "failed_quantifier_with_a_fallback_reading_still_runs_the_game_rules", Covers: "R4, R10", Run: func(c *check) {
 			g := c.A()
 			fail := &jobspec.CallError{Failure: jobspec.CallUnreadable, Detail: "unreadable"}
 			fallback := Answer{Err: fail, QuantifierResult: jobspec.QuantifierResult{Room: "vault", Present: []string{"bram"}}}
@@ -215,7 +215,7 @@ func failureMore() []scenario {
 			}
 			c.Degraded(jobspec.RoleQuantifier, true)
 		}},
-		{Name: "failed_event_narration_keeps_the_narration", Covers: "R11, R17, R37", Real: true, Run: func(c *check) {
+		{Name: "failed_event_narration_keeps_the_narration", Covers: "R11, R17, R37", Run: func(c *check) {
 			g := c.A()
 			c.FireTrigger()
 			c.Model.Next(jobspec.RoleNarrator, Plan{})
@@ -232,7 +232,7 @@ func failureMore() []scenario {
 			c.Kinds(g, "Narr Input Narr Event")
 			c.Idle(g)
 		}},
-		{Name: "panic_in_the_write_step", Covers: "R40, R8", Real: true, Run: func(c *check) {
+		{Name: "panic_in_the_write_step", Covers: "R40, R8", Run: func(c *check) {
 			g := c.A()
 			c.PanicNext(jobspec.RoleNarrator)
 			c.SendTyped("go")
@@ -242,21 +242,21 @@ func failureMore() []scenario {
 			c.SendTyped("go")
 			c.Idle(g)
 		}},
-		{Name: "panic_after_the_text_save", Covers: "R40, R9", Real: true, Run: func(c *check) {
+		{Name: "panic_after_the_text_save", Covers: "R40, R9", Run: func(c *check) {
 			g := c.A()
 			c.PanicNext(jobspec.RoleQuantifier)
 			c.SendTyped("go")
 			c.Failed(g, jobspec.LineInternal)
 			c.Kinds(g, "Narr Input Narr")
 		}},
-		{Name: "panic_in_the_tail", Covers: "R40", Opts: []Option{Toggles(true, false)}, Real: true, Run: func(c *check) {
+		{Name: "panic_in_the_tail", Covers: "R40", Opts: []Option{Toggles(true, false)}, Run: func(c *check) {
 			g := c.A()
 			c.PanicNext(jobspec.RoleOptions)
 			c.SendTyped("go")
 			c.Failed(g, jobspec.LineInternal)
 			c.Kinds(g, "Narr Input Narr")
 		}},
-		{Name: "failure_line_that_cannot_be_saved_is_a_silent_end", Covers: "R38", Real: true, Run: func(c *check) {
+		{Name: "failure_line_that_cannot_be_saved_is_a_silent_end", Covers: "R38", Run: func(c *check) {
 			g := c.A()
 			c.FailStore(OpSetFailure)
 			c.FailNext(jobspec.RoleNarrator, jobspec.CallOther)
@@ -264,7 +264,7 @@ func failureMore() []scenario {
 			c.Idle(g)
 			c.Kinds(g, "Narr")
 		}},
-		{Name: "options_failure_is_not_the_failure_line", Covers: "R19, R35", Opts: []Option{Toggles(true, false)}, Real: true, Run: func(c *check) {
+		{Name: "options_failure_is_not_the_failure_line", Covers: "R19, R35", Opts: []Option{Toggles(true, false)}, Run: func(c *check) {
 			g := c.A()
 			c.FailNext(jobspec.RoleOptions, jobspec.CallOther)
 			c.SendTyped("go")
@@ -273,7 +273,7 @@ func failureMore() []scenario {
 			c.DockFailure(g, true)
 			c.Degraded(jobspec.RoleOptions, true)
 		}},
-		{Name: "accept_that_cannot_read_a_record_answers_500", Covers: "R20, R34, R37", Untraced: false, Real: true, Run: func(c *check) {
+		{Name: "accept_that_cannot_read_a_record_answers_500", Covers: "R20, R34, R37", Untraced: false, Run: func(c *check) {
 			g := c.A()
 			f := c.FailStore(ReadOp(jobspec.RecordGame), Once())
 			r := c.Typed("go")
@@ -286,7 +286,7 @@ func failureMore() []scenario {
 			c.Calls(jobspec.RoleNarrator, 0)
 			c.Failed(g, missing(jobspec.RecordGame))
 		}},
-		{Name: "status_of_an_unreadable_game_is_not_idle", Covers: "R32", Untraced: true, Real: true, Run: func(c *check) {
+		{Name: "status_of_an_unreadable_game_is_not_idle", Covers: "R32", Untraced: true, Run: func(c *check) {
 			f := c.FailStore(ReadOp(jobspec.RecordGame), Once())
 			s := c.Eng.Status(c.T.Context(), c.A())
 			if f.Hits() == 0 {
@@ -296,7 +296,7 @@ func failureMore() []scenario {
 				c.T.Errorf("status of an unreadable Game: %+v, want the missing-data line and not idle", s)
 			}
 		}},
-		{Name: "a_failure_line_of_an_earlier_tail_shows_after_a_newer_job", Covers: "R35, R36, G1", Opts: []Option{Toggles(true, false)}, Real: true, Run: func(c *check) {
+		{Name: "a_failure_line_of_an_earlier_tail_shows_after_a_newer_job", Covers: "R35, R36, G1", Opts: []Option{Toggles(true, false)}, Run: func(c *check) {
 			g := c.A()
 			c.HoldNext(jobspec.RoleOptions)
 			c.SendTyped("one")
@@ -335,7 +335,7 @@ func clearingScenarios() []scenario {
 		{"a_swipe_switch", func(c *check) jobspec.Reply { return c.SwitchSwipe(1) }},
 		{"a_delete", func(c *check) jobspec.Reply { return c.Delete() }},
 	} {
-		out = append(out, scenario{Name: "failure_line_is_cleared_by_" + row.name, Covers: "R35, G38", Real: true, Run: func(c *check) {
+		out = append(out, scenario{Name: "failure_line_is_cleared_by_" + row.name, Covers: "R35, G38", Run: func(c *check) {
 			setup(c)
 			c.Accepted(row.name, row.do(c))
 			c.Settle()
@@ -343,7 +343,7 @@ func clearingScenarios() []scenario {
 			c.Idle(c.A())
 		}})
 	}
-	out = append(out, scenario{Name: "failure_line_stays_after_a_refusal_and_a_save", Covers: "R35", Real: true, Run: func(c *check) {
+	out = append(out, scenario{Name: "failure_line_stays_after_a_refusal_and_a_save", Covers: "R35", Run: func(c *check) {
 		setup(c)
 		line := c.LineOf(c.A())
 		c.Accepted("Game settings save", c.Save("First", false))

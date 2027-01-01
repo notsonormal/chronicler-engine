@@ -14,8 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 )
 
-var fireOnce = jobspec.Fired{Text: "the door opens"}
-
 // Untraced says that the run leaves the model (a story the model cannot make, a fault that it
 // does not hold, a request that names no Game): its log is not given to TLC.
 type scenario struct {
@@ -23,7 +21,6 @@ type scenario struct {
 	Covers   string
 	Opts     []Option
 	Untraced bool
-	Real     bool
 	Run      func(c *check)
 }
 
@@ -34,10 +31,6 @@ type group struct {
 
 func (c *check) OptionsAnswer(opts ...string) {
 	c.Model.Next(jobspec.RoleOptions, Plan{Answer: ptr(Answer{Options: opts})})
-}
-
-func (c *check) FireNext() {
-	c.Store.FireNext(&fireOnce)
 }
 
 func (c *check) FailStore(op Op, opts ...FaultOpt) *Fault {
@@ -216,29 +209,31 @@ func (c *check) NoLine(g jobspec.GameID) {
 	}
 }
 
-func (c *check) Kinds(g jobspec.GameID, want string) {
+func (c *check) StoryKinds(g jobspec.GameID) string {
 	c.T.Helper()
 	if c.Mem != nil {
 		msgs, err := c.Mem.Story(c.T.Context(), g)
 		if err != nil {
 			c.T.Errorf("story of %s: %v", g, err)
-			return
+			return ""
 		}
 		parts := make([]string, len(msgs))
 		for i, m := range msgs {
 			parts[i] = shortKind(m.Kind)
 		}
-		if got := strings.Join(parts, " "); got != want {
-			c.T.Errorf("story of %s: want %q, got %q", g, want, got)
-		}
-		return
+		return strings.Join(parts, " ")
 	}
 	snap := c.Store.Peek(g)
 	if snap == nil {
 		c.T.Errorf("%s is not stored", g)
-		return
+		return ""
 	}
-	if got := snap.Kinds(); got != want {
+	return snap.Kinds()
+}
+
+func (c *check) Kinds(g jobspec.GameID, want string) {
+	c.T.Helper()
+	if got := c.StoryKinds(g); got != want {
 		c.T.Errorf("story of %s: want %q, got %q", g, want, got)
 	}
 }

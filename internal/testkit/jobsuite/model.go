@@ -328,6 +328,9 @@ func (m *Model) MemoryWriter(ctx context.Context, call jobspec.Call) (jobspec.Me
 			LastMessageID:  call.Messages[len(call.Messages)-1],
 		}}
 	}
+	if call.Writer != nil {
+		chunk.LandAt = call.Writer.LandAt
+	}
 	return jobspec.MemoryWriteResult{Chunk: chunk}, nil
 }
 

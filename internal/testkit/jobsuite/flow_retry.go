@@ -36,8 +36,9 @@ func retryScenarios() []scenario {
 			c.Idle(g)
 		}},
 		{Name: "a_typed_input_has_no_retry", Covers: "R14", Untraced: true, Run: func(c *check) {
-			c.Store.Seed(c.A(), jobspec.StoryEntry{Kind: jobspec.KindInput, Text: "hi"})
-			before := c.Store.Digest()
+			c.SendTyped("hi")
+			c.Accepted("delete", c.Delete())
+			before := c.StateDigest()
 			c.Refused("Retry", c.Retry(), 400, jobspec.ReasonInvalid)
 			c.Same("Retry of a typed Input", before)
 			c.Idle(c.A())
@@ -63,11 +64,11 @@ func retryScenarios() []scenario {
 			if m.Swipes != 2 || m.Active != 2 {
 				c.T.Errorf("opening Narration after a Retry: swipes %d active %d", m.Swipes, m.Active)
 			}
-			if !c.Store.Peek(g).Analysed(0) || c.Store.Peek(g).Room(0) != "hall" {
+			if !c.Analysed(g, 0) || c.Room(g, 0) != "hall" {
 				c.T.Errorf("the Quantifier did not read the new Swipe of the opening Narration")
 			}
 			c.Offered(g)
-			c.FireNext()
+			c.FireTrigger()
 			c.Accepted("Retry", c.Retry())
 			c.Settle()
 			c.Kinds(g, "Narr Event")
@@ -80,7 +81,7 @@ func retryScenarios() []scenario {
 		}},
 		{Name: "retry_of_an_event_narration_writes_it_again", Covers: "R14, R15", Run: func(c *check) {
 			g := c.A()
-			c.FireNext()
+			c.FireTrigger()
 			c.SendTyped("go")
 			c.Accepted("Retry of the event", c.Retry())
 			c.Settle()
@@ -98,7 +99,7 @@ func retryScenarios() []scenario {
 		}},
 		{Name: "retrigger_adds_an_event_narration", Covers: "R17, R19", Opts: []Option{toggleOn}, Run: func(c *check) {
 			g := c.A()
-			c.FireNext()
+			c.FireTrigger()
 			c.SendTyped("go")
 			c.Kinds(g, "Narr Input Narr Event")
 			c.Refused("Retrigger on an event Narration", c.Retrigger(), 400, jobspec.ReasonInvalid)
@@ -116,14 +117,14 @@ func retryScenarios() []scenario {
 		{Name: "retrigger_without_an_event_record_is_refused", Covers: "R17", Run: func(c *check) {
 			g := c.A()
 			c.SendTyped("go")
-			before := c.Store.Digest()
+			before := c.StateDigest()
 			c.Refused("Retrigger", c.Retrigger(), 400, jobspec.ReasonInvalid)
 			c.Same("Retrigger without an event", before)
 			c.Idle(g)
 		}},
 		{Name: "a_failed_retrigger_adds_no_message", Covers: "R17, R11", Run: func(c *check) {
 			g := c.A()
-			c.FireNext()
+			c.FireTrigger()
 			c.SendTyped("go")
 			c.Accepted("delete", c.Delete())
 			c.FailNext(jobspec.RoleNarrator, jobspec.CallOther)
@@ -133,7 +134,8 @@ func retryScenarios() []scenario {
 			c.Failed(g, jobspec.LineEventFailed)
 		}},
 		{Name: "retrigger_after_an_input_is_refused", Covers: "R17", Untraced: true, Run: func(c *check) {
-			c.Store.Seed(c.A(), jobspec.StoryEntry{Kind: jobspec.KindInput, Text: "hi"})
+			c.SendTyped("hi")
+			c.Accepted("delete", c.Delete())
 			c.Refused("Retrigger on an Input", c.Retrigger(), 400, jobspec.ReasonInvalid)
 		}},
 	}

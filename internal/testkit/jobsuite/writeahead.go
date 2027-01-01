@@ -1,6 +1,8 @@
 package jobsuite
 
 import (
+	"strings"
+
 	"github.com/notsonormal/chronicler-engine/internal/application/jobspec"
 )
 
@@ -28,10 +30,16 @@ func (c *check) HoldMemory() {
 // It answers false when the design never writes ahead.
 func (c *check) ImpersonateWithWriteAhead(fire bool) bool {
 	c.T.Helper()
+	words := 550
+	if fire {
+		words = 300
+	}
+	text := strings.Repeat("word ", words)
 	for range maxTries {
 		c.HoldMemory()
+		c.Model.Next(jobspec.RoleNarrator, Plan{Answer: &Answer{Text: text}})
 		if fire {
-			c.FireNext()
+			c.FireTrigger()
 		}
 		c.Accepted("/impersonate", c.Impersonate())
 		c.Settle()
@@ -39,7 +47,6 @@ func (c *check) ImpersonateWithWriteAhead(fire bool) bool {
 			return true
 		}
 		c.Model.DropPlans(jobspec.RoleStoryMemory)
-		c.Store.DropFired()
 		c.Accepted("Continue", c.Continue())
 		c.Settle()
 	}
@@ -49,9 +56,11 @@ func (c *check) ImpersonateWithWriteAhead(fire bool) bool {
 // It answers false when the design never writes ahead.
 func (c *check) UseOnTypedInputWithWriteAhead(g jobspec.GameID) bool {
 	c.T.Helper()
+	longDraft := strings.Repeat("word ", 550)
 	for range maxTries {
 		c.SendTyped("go")
 		c.Accepted("delete", c.Delete())
+		c.Model.Next(RoleDraft, Plan{Answer: &Answer{Text: longDraft}})
 		c.RewriteOK("shorter")
 		c.HoldMemory()
 		c.Accepted("DraftUse", c.DraftUse(c.Draft(g)))

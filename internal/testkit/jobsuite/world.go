@@ -42,13 +42,14 @@ type World struct {
 	Games  [2]jobspec.GameID
 	Toggle [2]bool
 
-	mu        sync.Mutex // guards pageGame and pageStale
-	pageGame  jobspec.GameID
-	pageStale bool
-	box       *actionBox
-	closed    bool
-	ctor      Constructor
-	storyMem  jobspec.StoryMemory
+	mu         sync.Mutex // guards pageGame and pageStale
+	pageGame   jobspec.GameID
+	pageStale  bool
+	box        *actionBox
+	closed     bool
+	ctor       Constructor
+	storyMem   jobspec.StoryMemory
+	shippedMod func(*ports.Shipped)
 }
 
 type Option func(*World)
@@ -56,6 +57,43 @@ type Option func(*World)
 // The default is off, off.
 func Toggles(first, second bool) Option {
 	return func(w *World) { w.Toggle = [2]bool{first, second} }
+}
+
+const writeAheadHistoryLimit = 500
+
+func withSmallHistory() Option {
+	return func(w *World) {
+		prev := w.shippedMod
+		w.shippedMod = func(s *ports.Shipped) {
+			if prev != nil {
+				prev(s)
+			}
+			for i := range s.DefaultSettings.Connections {
+				if s.DefaultSettings.Connections[i].ID == "conn-main" {
+					s.DefaultSettings.Connections[i].MaxHistoryTokens = writeAheadHistoryLimit
+				}
+			}
+		}
+	}
+}
+
+func withNoOpeningText() Option {
+	return func(w *World) {
+		prev := w.shippedMod
+		w.shippedMod = func(s *ports.Shipped) {
+			if prev != nil {
+				prev(s)
+			}
+			for i := range s.Worlds {
+				if s.Worlds[i].Key != "alpha" {
+					continue
+				}
+				for j := range s.Worlds[i].Scenarios {
+					s.Worlds[i].Scenarios[j].Text = ""
+				}
+			}
+		}
+	}
 }
 
 // NewWorld builds the Engine from the ctor with the doubles, writes `Start` and loads the page
@@ -130,43 +168,27 @@ func newRealWorld(t testing.TB, ctor Constructor, opts ...Option) *World {
 	for _, o := range opts {
 		o(w)
 	}
-	mem, err := memstore.Open(ports.Options{Shipped: realShipped(), Clock: clock.Now})
+	shipped := realShipped()
+	if w.shippedMod != nil {
+		w.shippedMod(&shipped)
+	}
+	mem, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock.Now})
 	if err != nil {
 		t.Fatalf("memstore.Open: %v", err)
 	}
-	ctx := context.Background()
-	cfg, err := mem.Settings(ctx)
-	if err != nil {
-		t.Fatalf("mem.Settings: %v", err)
-	}
-	wAlpha, err := mem.World(ctx, "alpha")
-	if err != nil {
-		t.Fatalf("mem.World: %v", err)
-	}
-	bundle, ok := cfg.PresetsOf(wAlpha.NarratorMode)
-	if !ok {
-		t.Fatalf("PresetsOf(%s): missing", wAlpha.NarratorMode)
-	}
-	svc := games.New(mem, clock, nil, nil)
+	w.Mem = mem
 	names := [2]string{"First", "Second"}
 	for i := range 2 {
-		gs := story.SettingsOf(wAlpha, bundle)
-		gs.OptionsAlwaysOn = w.Toggle[i]
-		id, err := svc.Create(ctx, games.CreateRequest{
-			WorldKey: "alpha", PersonaKey: "hero-alpha",
-			DisplayName: names[i],
-			Settings:    &gs,
-		})
+		id, err := w.createGame(names[i], w.Toggle[i])
 		if err != nil {
 			t.Fatalf("games.Create(%s): %v", names[i], err)
 		}
 		w.Games[i] = id
 	}
-	if err := mem.SetInitialGame(ctx, w.Games[0]); err != nil {
+	if err := mem.SetInitialGame(context.Background(), w.Games[0]); err != nil {
 		t.Fatalf("SetInitialGame: %v", err)
 	}
 	steps := jobsteps.New(mem, nil, clock, func(string) string { return "" }, nil)
-	w.Mem = mem
 	w.Real = newRealStore(steps.Store())
 	w.Model = newModelWithStore(mem)
 	w.storyMem = steps.StoryMemory()
@@ -180,6 +202,29 @@ func newRealWorld(t testing.TB, ctor Constructor, opts ...Option) *World {
 	}
 	w.pageGame = w.Games[0]
 	return w
+}
+
+func (w *World) createGame(displayName string, optionsAlwaysOn bool) (jobspec.GameID, error) {
+	ctx := context.Background()
+	cfg, err := w.Mem.Settings(ctx)
+	if err != nil {
+		return 0, err
+	}
+	wAlpha, err := w.Mem.World(ctx, "alpha")
+	if err != nil {
+		return 0, err
+	}
+	bundle, ok := cfg.PresetsOf(wAlpha.NarratorMode)
+	if !ok {
+		return 0, fmt.Errorf("PresetsOf(%s): missing", wAlpha.NarratorMode)
+	}
+	gs := story.SettingsOf(wAlpha, bundle)
+	gs.OptionsAlwaysOn = optionsAlwaysOn
+	return games.New(w.Mem, w.Clock, nil, nil).Create(ctx, games.CreateRequest{
+		WorldKey: "alpha", PersonaKey: "hero-alpha",
+		DisplayName: displayName,
+		Settings:    &gs,
+	})
 }
 
 func (w *World) jobStore() jobspec.Store {
