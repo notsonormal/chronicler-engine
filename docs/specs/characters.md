@@ -156,11 +156,11 @@ When both Worlds are deleted
 Then GET /images/<hash> of every upload answers 404
 ```
 
-#### Scenario 13: The portrait picker of the Character editor lists the uploads after the seed images
+#### Scenario 13: The portrait picker of a Character page lists the uploads after the seed images
 
 ```gherkin
 Given a World "test" and an uploaded image "/images/<hash>" that a Character names
-When the client GET /fragment/worlds/test/characters/new
+When the client asks for the page of the Character
 Then each slot's picker lists the seed images and then "/images/<hash>"
 ```
 
