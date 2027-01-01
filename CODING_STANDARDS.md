@@ -4,7 +4,7 @@ These rules require judgement. `scripts/gate.py` enforces the mechanical rules; 
 
 ## Implementation
 
-Do not keep backward compatibility unless the user asks for it. Stored data is the exception: a database written by an older version of the program must open with every Game intact, so each change to the stored shape converts what is stored in its migration.
+Do not keep backward compatibility unless the user asks for it.
 
 Name symbols with domain words that map 1-to-1 to `CONTEXT.md`, without inventing shorthand that replaces a glossary term. Keep Go package names short so callers read cleanly without stuttering (`quantifier.Input`, `story.SwipeState`, `world.Room`).
 
