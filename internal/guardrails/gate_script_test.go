@@ -302,7 +302,7 @@ print(json.dumps({step: {path: bool(re.compile(reuse.NOT_READ[step]).match(path)
                   for step in ("browser", "race", "rapid", "traces")}))
 `
 
-func TestEveryReuseKeyIgnoresTheHookAndTreePass(t *testing.T) {
+func TestReuseKeyExclusionsMatchEachStep(t *testing.T) {
 	t.Parallel()
 	repo, _ := repoFiles(t)
 	allSteps := map[string]bool{"browser": true, "race": true, "rapid": true, "traces": true}

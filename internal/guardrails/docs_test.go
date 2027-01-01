@@ -225,4 +225,30 @@ func (s *server) routeTable() []routeEntry {
 	if _, err := guardrails.ExtractRoutes(bad); err == nil {
 		t.Fatal("expected ExtractRoutes to reject unrecognized route helper")
 	}
+
+	badIf := maps.Clone(valid)
+	badIf["internal/adapters/http/server/routes.go"] = []byte(`package server
+func (s *server) routeTable() []routeEntry {
+	globalFunc := func(m, p string) routeEntry { return routeEntry{} }
+	routes := append([]routeEntry{}, s.assets.routes()...)
+	if s.DemoMode {
+		routes = append(routes, globalFunc("GET", "/demo-only"))
+	}
+	return routes
+}
+`)
+	if _, err := guardrails.ExtractRoutes(badIf); err == nil {
+		t.Fatal("expected ExtractRoutes to reject if s.DemoMode branch")
+	}
+
+	badInit := maps.Clone(valid)
+	badInit["internal/adapters/http/server/routes.go"] = []byte(`package server
+func (s *server) routeTable() []routeEntry {
+	routes := append([]routeEntry{{}}, s.assets.routes()...)
+	return routes
+}
+`)
+	if _, err := guardrails.ExtractRoutes(badInit); err == nil {
+		t.Fatal("expected ExtractRoutes to reject non-empty slice literal in routes initialization")
+	}
 }

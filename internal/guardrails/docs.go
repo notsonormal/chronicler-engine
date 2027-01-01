@@ -380,8 +380,8 @@ func extractServerRouteTable(file *ast.File, path string) ([]string, error) {
 	var routes []string
 	sawStatic := false
 
-	var walkStmts func([]ast.Stmt) error
-	walkStmts = func(stmts []ast.Stmt) error {
+	var walkStmts func([]ast.Stmt, bool) error
+	walkStmts = func(stmts []ast.Stmt, inIf bool) error {
 		for _, stmt := range stmts {
 			switch s := stmt.(type) {
 			case *ast.AssignStmt:
@@ -409,7 +409,10 @@ func extractServerRouteTable(file *ast.File, path string) ([]string, error) {
 				if !ok || fun.Name != "append" || len(call.Args) < 2 {
 					return fmt.Errorf("%s: routes assignment is not append(...)", path)
 				}
-				if s.Tok == token.DEFINE && isStaticRoutesExpr(call.Args[1]) && call.Ellipsis.IsValid() && len(call.Args) == 2 {
+				if s.Tok == token.DEFINE {
+					if inIf || sawStatic || len(call.Args) != 2 || !isEmptySliceOrNil(call.Args[0]) || !isStaticRoutesExpr(call.Args[1]) || !call.Ellipsis.IsValid() {
+						return fmt.Errorf("%s: unsupported routes initialization in routeTable", path)
+					}
 					sawStatic = true
 					continue
 				}
@@ -424,14 +427,14 @@ func extractServerRouteTable(file *ast.File, path string) ([]string, error) {
 					routes = append(routes, route)
 				}
 			case *ast.IfStmt:
-				if s.Init != nil || s.Else != nil {
+				if inIf || s.Init != nil || s.Else != nil || !isNotDemoMode(s.Cond) {
 					return fmt.Errorf("%s: unsupported if statement in routeTable", path)
 				}
-				if err := walkStmts(s.Body.List); err != nil {
+				if err := walkStmts(s.Body.List, true); err != nil {
 					return err
 				}
 			case *ast.ReturnStmt:
-				if len(s.Results) != 1 || !isIdent(s.Results[0], "routes") {
+				if inIf || len(s.Results) != 1 || !isIdent(s.Results[0], "routes") {
 					return fmt.Errorf("%s: unexpected return in routeTable", path)
 				}
 			default:
@@ -441,13 +444,30 @@ func extractServerRouteTable(file *ast.File, path string) ([]string, error) {
 		return nil
 	}
 
-	if err := walkStmts(fn.Body.List); err != nil {
+	if err := walkStmts(fn.Body.List, false); err != nil {
 		return nil, err
 	}
 	if !sawStatic {
 		return nil, fmt.Errorf("%s: routeTable does not include s.assets.routes()", path)
 	}
 	return routes, nil
+}
+
+func isEmptySliceOrNil(expr ast.Expr) bool {
+	if isIdent(expr, "nil") {
+		return true
+	}
+	lit, ok := expr.(*ast.CompositeLit)
+	return ok && len(lit.Elts) == 0
+}
+
+func isNotDemoMode(expr ast.Expr) bool {
+	unary, ok := expr.(*ast.UnaryExpr)
+	if !ok || unary.Op != token.NOT {
+		return false
+	}
+	sel, ok := unary.X.(*ast.SelectorExpr)
+	return ok && isIdent(sel.X, "s") && sel.Sel.Name == "DemoMode"
 }
 
 func extractHelperRoute(expr ast.Expr, helpers map[string]bool) (string, error) {
