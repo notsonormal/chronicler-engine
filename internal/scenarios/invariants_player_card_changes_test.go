@@ -16,6 +16,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func allCallKindsPromptSeed(s *ports.Shipped) {
@@ -281,7 +282,7 @@ func TestPlayerCardChangeResetAndStoryConflictsAndDeletedCharacter(t *testing.T)
 		t.Fatal(err)
 	}
 	ann.Scenario = "Author updated scenario."
-	if err := a.Store.SaveCharacter(t.Context(), ann); err != nil {
+	if err := storetest.SaveCharacter(t.Context(), a.Store, ann); err != nil {
 		t.Fatal(err)
 	}
 
@@ -298,7 +299,7 @@ func TestPlayerCardChangeResetAndStoryConflictsAndDeletedCharacter(t *testing.T)
 		t.Fatalf("valid save refused: %+v", saveRep.Refusal)
 	}
 	ann.Scenario = "Author changed after player."
-	if err := a.Store.SaveCharacter(t.Context(), ann); err != nil {
+	if err := storetest.SaveCharacter(t.Context(), a.Store, ann); err != nil {
 		t.Fatal(err)
 	}
 	staleWorld := "Author updated scenario."
@@ -357,7 +358,7 @@ func TestPlayerCardChangeResetAndStoryConflictsAndDeletedCharacter(t *testing.T)
 		t.Fatalf("expected SetCardChangeUndone conflict, got %+v", undoConflict.Refusal)
 	}
 
-	if err := a.Store.DeleteCharacter(t.Context(), "tower", "ann"); err != nil {
+	if err := storetest.DeleteCharacter(t.Context(), a.Store, "tower", "ann"); err != nil {
 		t.Fatal(err)
 	}
 	delSave := a.Engine.SavePlayerChanges(t.Context(), ref, jobspec.PlayerCardEdit{

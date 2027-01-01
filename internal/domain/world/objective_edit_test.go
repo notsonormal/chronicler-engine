@@ -199,10 +199,10 @@ func TestAScenarioThatLosesOneOfItsObjectivesGoesOnWithWhatThatOneLedTo(t *testi
 func TestATriggerThatEndsAnObjectiveIsNotDeleted(t *testing.T) {
 	t.Parallel()
 	w := storyWorld()
-	if err := w.DeleteTrigger("alarm"); err == nil || !strings.Contains(err.Error(), "“Mall”") || len(w.Triggers) != 3 {
+	if _, err := w.DeleteTrigger("alarm"); err == nil || !strings.Contains(err.Error(), "“Mall”") || len(w.Triggers) != 3 {
 		t.Errorf("got %v, left %+v", err, w.Triggers)
 	}
-	if err := w.DeleteTrigger("bell"); err != nil || len(w.Triggers) != 2 {
+	if _, err := w.DeleteTrigger("bell"); err != nil || len(w.Triggers) != 2 {
 		t.Errorf("got %v, left %+v", err, w.Triggers)
 	}
 }

@@ -304,7 +304,7 @@ func ShippedWorldAlpha() world.World {
 					StartingRoomID: "yard",
 					Text:           "{{user}} steps onto wet cobbles as bells ring for {{user}}.",
 					Characters:     []ident.CharacterID{"aria", "ghost", "aria"},
-					FiredTriggers:  []ident.TriggerKey{"trig-bell"},
+					FiredTriggers:  []ident.TriggerKey{"trig-bell", "trig-nudge"},
 					Objectives:     []ident.ObjectiveKey{"obj-2"},
 				},
 			},

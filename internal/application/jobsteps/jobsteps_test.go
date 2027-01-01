@@ -3,6 +3,7 @@ package jobsteps_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
@@ -254,5 +256,79 @@ func TestRewriteChatsAndQuantifierStoryErrorsPropagate(t *testing.T) {
 	_, err = storyWrapped.Model().Quantifier(ctx, jobspec.Call{Game: e.gameID, Settings: e.settings(), JobID: 9, Kind: jobspec.CallQuantifier, Message: e.msgID})
 	if !errors.As(err, &re) || re.Record != jobspec.RecordStory || !errors.Is(err, storyBoom) {
 		t.Fatalf("Quantifier Story err = %v, want RecordStory wrapping storyBoom", err)
+	}
+}
+
+func TestNarratorExcludesPromptedEntriesFromUnprompted(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	shipped := storetest.DefaultShipped()
+	for i := range shipped.Worlds {
+		if shipped.Worlds[i].Key == "alpha" {
+			shipped.Worlds[i].Lorebook.Entries = append(shipped.Worlds[i].Lorebook.Entries, world.LoreEntry{
+				Key: "obsidian_key", Name: "Obsidian Key", Text: "A cold key.", Mode: world.LoadKeyed, Keys: []string{"obsidian"},
+			})
+		}
+	}
+	clock := storetest.NewClock(storetest.BaseTime())
+	st, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock.Now})
+	storetest.WantOK(t, "Open", err)
+	t.Cleanup(func() { _ = st.Close() })
+
+	gid, err := st.CreateGame(ctx, story.NewGame{
+		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g1", DisplayName: "G1",
+		Settings: storetest.SampleGameSettings(),
+	})
+	storetest.WantOK(t, "CreateGame", err)
+
+	m := mock.New().Queue("narration", mock.Reply{Text: "The obsidian shard glints."})
+	steps := jobsteps.New(st, func(settings.Connection) (ports.Model, error) { return m, nil }, clock, func(string) string { return "" }, nil)
+	cfg, err := steps.Store().Settings(ctx, gid)
+	storetest.WantOK(t, "Settings", err)
+
+	res, err := steps.Model().Narrator(ctx, jobspec.Call{
+		Game: gid, JobID: 1, Kind: jobspec.CallNarration, Settings: cfg,
+		Action: jobspec.Action{Kind: jobspec.Typed, Text: "I hold the obsidian."},
+	})
+	storetest.WantOK(t, "Narrator", err)
+	if len(res.Log.Messages) != 1 {
+		t.Fatalf("log messages = %d, want 1", len(res.Log.Messages))
+	}
+	if got := res.Log.Messages[0].UnpromptedEntries; len(got) != 0 {
+		t.Fatalf("already-prompted obsidian_key appeared in UnpromptedEntries: %v", got)
+	}
+}
+
+func TestQuantifierMessageZeroAndTargetMessage(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	env := newBridgeEnv(t, nil)
+
+	id2 := appendMessage(t, env, story.NewMessage{
+		Kind: story.MessageTypedInput, Timestamp: storetest.BaseTime(),
+		Swipe: story.NewSwipe{Text: "SECOND_MESSAGE_MARKER", State: activeState(t, env)},
+	})
+
+	env.mock.Queue("quantifier", mock.Reply{Text: `{"movement":{"destination":"hall"},"characters_present":[]}`})
+	qLast, err := env.jmodel.Quantifier(ctx, jobspec.Call{
+		Game: env.gameID, Settings: env.settings(), JobID: 1, Kind: jobspec.CallQuantifier, Message: 0,
+	})
+	storetest.WantOK(t, "Quantifier(0)", err)
+	if qLast.Room != "hall" {
+		t.Fatalf("Quantifier(0) room = %q, want hall", qLast.Room)
+	}
+	reqs := env.mock.Requests()
+	if !strings.Contains(reqs[0].Messages[1].Text, "SECOND_MESSAGE_MARKER") {
+		t.Fatalf("Quantifier(0) did not target last message: %s", reqs[0].Messages[1].Text)
+	}
+
+	env.mock.Queue("quantifier", mock.Reply{Text: `{"movement":{"destination":"hall"},"characters_present":[]}`})
+	_, err = env.jmodel.Quantifier(ctx, jobspec.Call{
+		Game: env.gameID, Settings: env.settings(), JobID: 2, Kind: jobspec.CallQuantifier, Message: env.msgID,
+	})
+	storetest.WantOK(t, "Quantifier(msgID)", err)
+	reqs = env.mock.Requests()
+	if strings.Contains(reqs[1].Messages[1].Text, "SECOND_MESSAGE_MARKER") {
+		t.Fatalf("Quantifier(%d) targeted last message %d instead:\n%s", env.msgID, id2, reqs[1].Messages[1].Text)
 	}
 }

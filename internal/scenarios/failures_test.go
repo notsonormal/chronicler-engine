@@ -25,6 +25,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 const plantedFailure = "planted failure"
@@ -265,13 +266,13 @@ func offerManualEvent(a fullApp) {
 	}); err != nil {
 		a.T.Fatal(err)
 	}
-	if err := a.Store.UpdateWorld(ctx, g.WorldKey, func(w *world.World) error {
+	if err := a.Store.UpdateWorld(ctx, g.WorldKey, storetest.OnWorld(func(w *world.World) error {
 		w.Triggers = append(w.Triggers, world.Trigger{
 			Key:       "ann_bell",
 			Narration: &world.TriggerNarration{Name: "Bell", Direction: "Ann rings the bell."},
 		})
 		return nil
-	}); err != nil {
+	})); err != nil {
 		a.T.Fatal(err)
 	}
 }

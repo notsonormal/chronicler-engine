@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
@@ -238,8 +239,28 @@ func (s faultyStore) CreateWorld(ctx context.Context, w world.WorldMeta) error {
 	return errOrFault(ctx, s.f, fault{name: "CreateWorld"}, func() error { return s.Store.CreateWorld(ctx, w) })
 }
 
-func (s faultyStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.World) error) error {
+func (s faultyStore) UpdateWorld(ctx context.Context, key ident.WorldKey, edit func(*world.Contents) error) error {
 	return errOrFault(ctx, s.f, fault{name: "UpdateWorld"}, func() error { return s.Store.UpdateWorld(ctx, key, edit) })
+}
+
+func (s faultyStore) RevertWorld(
+	ctx context.Context, key ident.WorldKey, edit func(*world.Contents, *world.History, time.Time) error,
+) error {
+	return errOrFault(ctx, s.f, fault{name: "RevertWorld"}, func() error { return s.Store.RevertWorld(ctx, key, edit) })
+}
+
+func (s faultyStore) HasUndo(ctx context.Context, key ident.WorldKey) (bool, error) {
+	if err := s.f.check(ctx, fault{name: "HasUndo", record: failure.RecordWorld}); err != nil {
+		return false, err
+	}
+	return s.Store.HasUndo(ctx, key)
+}
+
+func (s faultyStore) WorldHistory(ctx context.Context, key ident.WorldKey) (world.Contents, world.History, error) {
+	if err := s.f.check(ctx, fault{name: "WorldHistory", record: failure.RecordWorld}); err != nil {
+		return world.Contents{}, world.History{}, err
+	}
+	return s.Store.WorldHistory(ctx, key)
 }
 
 func (s faultyStore) ImportWorld(ctx context.Context, imp ports.WorldImport) error {
@@ -266,14 +287,6 @@ func (s faultyStore) Character(ctx context.Context, worldKey ident.WorldKey, id 
 	return orFault(ctx, s.f, fault{name: "Character", record: failure.RecordCharacter}, func() (world.Character, error) { return s.Store.Character(ctx, worldKey, id) })
 }
 
-func (s faultyStore) SaveCharacter(ctx context.Context, c world.Character) error {
-	return errOrFault(ctx, s.f, fault{name: "SaveCharacter"}, func() error { return s.Store.SaveCharacter(ctx, c) })
-}
-
-func (s faultyStore) DeleteCharacter(ctx context.Context, worldKey ident.WorldKey, id ident.CharacterID) error {
-	return errOrFault(ctx, s.f, fault{name: "DeleteCharacter"}, func() error { return s.Store.DeleteCharacter(ctx, worldKey, id) })
-}
-
 func (s faultyStore) Personas(ctx context.Context) ([]world.Persona, error) {
 	return orFault(ctx, s.f, fault{name: "Personas", record: failure.RecordPersona}, func() ([]world.Persona, error) { return s.Store.Personas(ctx) })
 }
@@ -282,8 +295,8 @@ func (s faultyStore) Persona(ctx context.Context, key ident.PersonaKey) (world.P
 	return orFault(ctx, s.f, fault{name: "Persona", record: failure.RecordPersona}, func() (world.Persona, error) { return s.Store.Persona(ctx, key) })
 }
 
-func (s faultyStore) SavePersona(ctx context.Context, p world.Persona) error {
-	return errOrFault(ctx, s.f, fault{name: "SavePersona"}, func() error { return s.Store.SavePersona(ctx, p) })
+func (s faultyStore) SavePersona(ctx context.Context, p world.Persona, images ...world.Image) error {
+	return errOrFault(ctx, s.f, fault{name: "SavePersona"}, func() error { return s.Store.SavePersona(ctx, p, images...) })
 }
 
 func (s faultyStore) DeletePersona(ctx context.Context, key ident.PersonaKey) error {
@@ -431,16 +444,8 @@ func (s faultyStore) PurgeLLMPrompts(ctx context.Context, sanitizeError func(str
 	return orFault(ctx, s.f, fault{name: "PurgeLLMPrompts"}, func() (int, error) { return s.Store.PurgeLLMPrompts(ctx, sanitizeError) })
 }
 
-func (s faultyStore) PutImage(ctx context.Context, img world.Image) error {
-	return errOrFault(ctx, s.f, fault{name: "PutImage"}, func() error { return s.Store.PutImage(ctx, img) })
-}
-
 func (s faultyStore) Image(ctx context.Context, hash string) (world.Image, error) {
 	return orFault(ctx, s.f, fault{name: "Image"}, func() (world.Image, error) { return s.Store.Image(ctx, hash) })
-}
-
-func (s faultyStore) DeleteImage(ctx context.Context, hash string) error {
-	return errOrFault(ctx, s.f, fault{name: "DeleteImage"}, func() error { return s.Store.DeleteImage(ctx, hash) })
 }
 
 func (s faultyStore) ListImageHashes(ctx context.Context) ([]string, error) {

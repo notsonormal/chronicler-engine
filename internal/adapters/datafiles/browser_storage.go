@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -62,6 +61,7 @@ type BrowserStorageState struct {
 	Presets     []preset.Preset
 	Tombstones  []BrowserStorageTombstone
 	ImageHashes []string
+	Histories   map[ident.WorldKey]world.History
 }
 
 type BrowserStorageGame struct {
@@ -97,6 +97,7 @@ type browserStorageStateDTO struct {
 	Presets       []preset.Preset           `json:"presets,omitempty"`
 	Tombstones    []BrowserStorageTombstone `json:"tombstones,omitempty"`
 	ImageHashes   []string                  `json:"image_hashes,omitempty"`
+	History       []byte                    `json:"history,omitempty"`
 }
 
 type browserStorageWorldDTO struct {
@@ -302,10 +303,15 @@ func EncodeBrowserStorageState(state BrowserStorageState) (EncodedBrowserStorage
 		})
 		dto.Tombstones = tombs
 	}
+	history, err := encodeHistories(state.Histories)
+	if err != nil {
+		return EncodedBrowserStorage{}, err
+	}
+	dto.History = history
 	return encodeCanonicalJSON(dto)
 }
 
-func DecodeBrowserStorageState(raw []byte) (BrowserStorageState, error) {
+func DecodeBrowserStorageState(raw []byte, maxHistoryBytes int64) (BrowserStorageState, error) {
 	var env browserStorageSchemaEnvelope
 	if err := json.Unmarshal(raw, &env); err != nil {
 		return BrowserStorageState{}, invalidSave("invalid browser storage state JSON")
@@ -317,9 +323,6 @@ func DecodeBrowserStorageState(raw []byte) (BrowserStorageState, error) {
 	var dto browserStorageStateDTO
 	if err := decodeStrictJSON(migrated, &dto); err != nil {
 		return BrowserStorageState{}, invalidSave("invalid browser storage state: %v", err)
-	}
-	if dto.SchemaVersion != BrowserStorageSchemaVersion {
-		return BrowserStorageState{}, invalidSave("unexpected schema_version %d", dto.SchemaVersion)
 	}
 	if dto.HasActive && dto.ActiveGameID <= 0 {
 		return BrowserStorageState{}, invalidSave("active game id must be positive when has_active is true")
@@ -339,6 +342,11 @@ func DecodeBrowserStorageState(raw []byte) (BrowserStorageState, error) {
 		HasSettings: dto.HasSettings,
 		ImageHashes: slices.Clone(dto.ImageHashes),
 	}
+	histories, err := decodeHistories(dto.History, maxHistoryBytes)
+	if err != nil {
+		return BrowserStorageState{}, err
+	}
+	out.Histories = histories
 	if dto.HasSettings {
 		if dto.Settings == nil {
 			return BrowserStorageState{}, invalidSave("missing settings when has_settings is true")
@@ -718,9 +726,6 @@ func DecodeBrowserStorageGame(raw []byte) (BrowserStorageGame, error) {
 	if err := decodeStrictJSON(migrated, &dto); err != nil {
 		return BrowserStorageGame{}, invalidSave("invalid browser storage game: %v", err)
 	}
-	if dto.SchemaVersion != BrowserStorageSchemaVersion {
-		return BrowserStorageGame{}, invalidSave("unexpected schema_version %d", dto.SchemaVersion)
-	}
 	if dto.ID <= 0 {
 		return BrowserStorageGame{}, invalidSave("game id must be positive")
 	}
@@ -767,7 +772,7 @@ func DecodeBrowserStorageGame(raw []byte) (BrowserStorageGame, error) {
 	msgs := make([]story.Message, len(dto.Messages))
 	var lastMsgID ident.MessageID
 	for i, m := range dto.Messages {
-		if m.ID <= 0 || m.ID <= lastMsgID {
+		if m.ID <= lastMsgID {
 			return BrowserStorageGame{}, invalidSave("message id %d is out of order", m.ID)
 		}
 		lastMsgID = m.ID
@@ -1022,10 +1027,6 @@ func DecodeBrowserStorageGame(raw []byte) (BrowserStorageGame, error) {
 		}
 	}
 
-	var dockOffered []string
-	if dto.Dock.Offered != nil {
-		dockOffered = slices.Clone(dto.Dock.Offered)
-	}
 	var failureCopy *failure.Failure
 	if dto.Failure != nil {
 		cp := *dto.Failure
@@ -1060,7 +1061,7 @@ func DecodeBrowserStorageGame(raw []byte) (BrowserStorageGame, error) {
 			},
 		},
 		Dock: story.Dock{
-			Offered: dockOffered,
+			Offered: slices.Clone(dto.Dock.Offered),
 			Failure: dockFailure,
 		},
 		Messages:      msgs,
@@ -1075,9 +1076,6 @@ func DecodeBrowserStorageGame(raw []byte) (BrowserStorageGame, error) {
 func EncodeBrowserStorageImage(img world.Image) ([]byte, error) {
 	if err := img.Validate(); err != nil {
 		return nil, invalidSave("invalid image: %v", err)
-	}
-	if len(img.MIMEType) > math.MaxUint16 {
-		return nil, invalidSave("mime type too long")
 	}
 	out := make([]byte, 0, len(BrowserStorageImageMagic)+2+len(img.MIMEType)+len(img.Data))
 	out = append(out, BrowserStorageImageMagic...)
@@ -1160,31 +1158,21 @@ func decodeStrictJSON(raw []byte, dst any) error {
 func cloneSaveSettings(s settings.Settings) settings.Settings {
 	conns := make([]settings.Connection, len(s.Connections))
 	for i, c := range s.Connections {
-		if c.ProviderOrder != nil {
-			c.ProviderOrder = slices.Clone(c.ProviderOrder)
-		}
+		c.ProviderOrder = slices.Clone(c.ProviderOrder)
 		conns[i] = c
 	}
 	modes := make(map[world.NarratorMode]settings.ModePresetBundle, len(s.ModeDefaults))
 	for k, v := range s.ModeDefaults {
 		modes[k] = v
 	}
-	var ignored []string
-	if s.TextCheck.IgnoredWords != nil {
-		ignored = slices.Clone(s.TextCheck.IgnoredWords)
-	}
-	var agents []settings.Agent
-	if s.Agents != nil {
-		agents = slices.Clone(s.Agents)
-	}
 	return settings.Settings{
 		Connections: conns,
 		Slots:       s.Slots,
 		TextCheck: settings.TextCheck{
 			Mode:         s.TextCheck.Mode,
-			IgnoredWords: ignored,
+			IgnoredWords: slices.Clone(s.TextCheck.IgnoredWords),
 		},
-		Agents:             agents,
+		Agents:             slices.Clone(s.Agents),
 		ModeDefaults:       modes,
 		StopStoringPrompts: s.StopStoringPrompts,
 	}

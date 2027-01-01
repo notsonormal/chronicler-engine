@@ -197,6 +197,7 @@ func toDatafilesState(snap memstore.Snapshot) datafiles.BrowserStorageState {
 		Presets:     snap.Presets,
 		Tombstones:  tombs,
 		ImageHashes: snap.ImageHashes,
+		Histories:   snap.Histories,
 	}
 }
 
@@ -237,12 +238,13 @@ func decodeBrowserStorageSnapshot(
 	imageRaws map[string][]byte,
 	requireSettings bool,
 	slr *sealer.Sealer,
+	maxBytes int64,
 ) (memstore.Snapshot, error) {
 	plainState, err := unsealBrowserStoragePart(stateRaw, slr)
 	if err != nil {
 		return memstore.Snapshot{}, err
 	}
-	state, err := datafiles.DecodeBrowserStorageState(plainState)
+	state, err := datafiles.DecodeBrowserStorageState(plainState, maxBytes)
 	if err != nil {
 		return memstore.Snapshot{}, err
 	}
@@ -329,6 +331,7 @@ func decodeBrowserStorageSnapshot(
 		Presets:     state.Presets,
 		Tombstones:  tombs,
 		ImageHashes: state.ImageHashes,
+		Histories:   state.Histories,
 		Games:       games,
 		Images:      images,
 	}, nil

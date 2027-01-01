@@ -15,6 +15,8 @@ type Design struct {
 	OpenSQLite func(ctx context.Context, path string, opts ports.Options) (ports.Store, error)
 	OpenMemory func(opts ports.Options) (ports.Store, error)
 	Migrations func() []ports.Migration
+	// ReopenMemory opens a new in-memory store on what store holds, as the restore of a visitor does.
+	ReopenMemory func(store ports.Store, opts ports.Options) (ports.Store, error)
 }
 
 type Env struct {

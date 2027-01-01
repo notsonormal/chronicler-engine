@@ -21,7 +21,7 @@ func conversions() map[int]convertFunc {
 		9:  convertNarrationCount,
 		10: convertObjectiveCheck,
 		21: convertCardOverlayIDs,
-		23: fillWorldSystemPreset,
+		24: fillWorldSystemPreset,
 	}
 }
 
@@ -52,16 +52,20 @@ func markAuthoredSwipes(ctx context.Context, tx *sql.Tx, shipped ports.Shipped, 
 	return nil
 }
 
-// Nobody could choose a System preset before version 23, so overwriting a stored edit loses no choice.
+// Nobody could choose a System preset before version 24, so overwriting a stored edit or its history loses no choice.
 func fillWorldSystemPreset(ctx context.Context, tx *sql.Tx, shipped ports.Shipped, _ *slog.Logger) error {
 	for _, w := range shipped.Worlds {
 		if w.SystemPreset == "" {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx,
+		for _, fill := range []string{
 			"UPDATE worlds SET system_preset = ? WHERE world_key = ? AND narrator_mode = ?",
-			string(w.SystemPreset), string(w.Key), string(w.NarratorMode)); err != nil {
-			return err
+			`UPDATE world_history SET patch = json_set(patch, '$.details.system_preset', ?)
+				WHERE world_key = ? AND json_extract(patch, '$.details.narrator_mode') = ?`,
+		} {
+			if _, err := tx.ExecContext(ctx, fill, string(w.SystemPreset), string(w.Key), string(w.NarratorMode)); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

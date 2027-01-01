@@ -143,7 +143,7 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 			}))
 
 			// "able" sorts before "ann", shifting <CharacterCards> off "ann"; adding a memory entry shifts <StoryMemory>.
-			storetest.WantOK(t, "add sibling character", store.SaveCharacter(ctx, world.Character{
+			storetest.WantOK(t, "add sibling character", storetest.SaveCharacter(ctx, store, world.Character{
 				WorldKey:  "tower",
 				ID:        "able",
 				CardSheet: world.CardSheet{Name: "Able", Description: "New sibling character."},
@@ -221,7 +221,7 @@ func TestContextSentNoPromptTextAndSingleUserMessageDoNotFalselyFlagContainerSib
 				t.Fatalf("expected unwrapped AuthorsNote marked ChangedSinceCall by token diff, got ok=%t item=%+v", ok, noteItem)
 			}
 
-			storetest.WantOK(t, "delete zara", store.DeleteCharacter(ctx, "tower", "zara"))
+			storetest.WantOK(t, "delete zara", storetest.DeleteCharacter(ctx, store, "tower", "zara"))
 			sentAfterDelete, err := reader.ContextSent(ctx, id, false)
 			storetest.WantOK(t, "ContextSent after delete", err)
 			zaraAfter, foundZara := findItem(sentAfterDelete, views.SliceCharactersAndPersona, prompt.PartCharacter, "zara")
@@ -351,10 +351,10 @@ func TestContextSentObjectiveLoreWithAndWithoutClosingTagDoesNotFalselyFlagChang
 			w, err := store.World(ctx, "tower")
 			storetest.WantOK(t, "World", err)
 			w.Objectives[0].Material = []ident.LoreKey{"iron_key", "brass_lamp"}
-			storetest.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
+			storetest.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", storetest.OnWorld(func(stored *world.World) error {
 				stored.WorldMeta = w.WorldMeta
 				return nil
-			}))
+			})))
 
 			sent, err := reader.ContextSent(ctx, id, false)
 			storetest.WantOK(t, "ContextSent", err)
@@ -682,10 +682,10 @@ func TestContextSentPartObjectiveStartedDoesNotFalselyFlagChangedAndAvoidsFullSt
 			w, err := store.World(ctx, "tower")
 			storetest.WantOK(t, "World", err)
 			w.Objectives[0].Material = []ident.LoreKey{"iron_key"}
-			storetest.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
+			storetest.WantOK(t, "UpdateWorld", store.UpdateWorld(ctx, "tower", storetest.OnWorld(func(stored *world.World) error {
 				stored.WorldMeta = w.WorldMeta
 				return nil
-			}))
+			})))
 
 			guarded := &forbidStoryStore{Store: store}
 			eng := &stubEngine{status: map[jobspec.GameID]jobspec.Status{
@@ -725,10 +725,10 @@ func TestContextSentPartObjectiveStartedDoesNotFalselyFlagChangedAndAvoidsFullSt
 				t.Fatalf("unchanged PartObjectiveStarted find_cellar falsely marked ChangedSinceCall: %+v", startedItem)
 			}
 
-			storetest.WantOK(t, "clear objectives", store.UpdateWorld(ctx, "tower", func(stored *world.World) error {
+			storetest.WantOK(t, "clear objectives", store.UpdateWorld(ctx, "tower", storetest.OnWorld(func(stored *world.World) error {
 				stored.Objectives = nil
 				return nil
-			}))
+			})))
 			sentRemoved, err := reader.ContextSent(ctx, id, false)
 			storetest.WantOK(t, "ContextSent after objective removal", err)
 			var removedItem views.ContextItem

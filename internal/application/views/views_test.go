@@ -65,10 +65,14 @@ type fixture struct {
 	game   ident.GameID
 }
 
-func newFixture(t *testing.T) fixture {
+func newFixture(t *testing.T, editShipped ...func(*ports.Shipped)) fixture {
 	t.Helper()
 	ctx := context.Background()
-	store, err := memstore.Open(ports.Options{Shipped: storetest.SampleShipped(), Clock: clock{}.Now})
+	shipped := storetest.SampleShipped()
+	for _, edit := range editShipped {
+		edit(&shipped)
+	}
+	store, err := memstore.Open(ports.Options{Shipped: shipped, Clock: clock{}.Now})
 	if err != nil {
 		t.Fatal(err)
 	}

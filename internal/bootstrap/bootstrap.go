@@ -371,7 +371,7 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 		MaxBytes:      maxBytes,
 		Log:           log,
 		Restore: func(_ context.Context, generation uint64, req browserstorage.RestoreRequest) (visitors.Session, error) {
-			snap, err := decodeBrowserStorageSnapshot(req.State, req.Games, req.Images, !shipped.DefaultSettings.IsZero(), slr)
+			snap, err := decodeBrowserStorageSnapshot(req.State, req.Games, req.Images, !shipped.DefaultSettings.IsZero(), slr, maxBytes)
 			if err != nil {
 				return visitors.Session{}, err
 			}
@@ -395,7 +395,7 @@ func buildBrowser(cfg Config, shipped ports.Shipped, scripted *mock.Model, log *
 				ForceStopStoringPrompts: true,
 			}, snap)
 			if err != nil {
-				if errors.Is(err, ports.ErrUnknownImage) || errors.Is(err, ports.ErrPersonaMismatch) {
+				if errors.Is(err, ports.ErrPersonaMismatch) {
 					return visitors.Session{}, fmt.Errorf("%w: %w", errtext.ErrInvalidInput, err)
 				}
 				return visitors.Session{}, err

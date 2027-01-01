@@ -22,9 +22,9 @@ import (
 
 var testOnlyPackages = []string{"internal/guardrails", "internal/promptproof", "internal/scenarios", "internal/testkit"}
 
-// NoPageYet marks an edit of a World that the core offers and no route calls yet. What only such
+// NoPageYet marks a part of a World that the core offers and no route calls yet. What only such
 // an entry reaches needs no entry of its own. The entry is refused once a route calls it.
-const NoPageYet = "an edit of Events and Nudges that no page calls yet"
+const NoPageYet = "a part of a World in the core that no page calls yet"
 
 var KeptUnused = map[string]string{
 	"internal/adapters/llm/mock.Model.Queued":                 "the mock model is a double, and only the browser tests run it inside the product",
@@ -34,9 +34,28 @@ var KeptUnused = map[string]string{
 	"internal/adapters/storage/memstore.Open":                 "ports.Store opener kept for tests while bootstrap uses OpenSnapshotStore",
 	"internal/adapters/storage/memstore.OpenWithConfig":       "ports.Store opener kept for testkit and scenario tests while bootstrap uses OpenSnapshotStore",
 	"internal/adapters/storage/memstore.SetLegacyGamePresets": "models a pre-existing Game referencing deleted presets in in-memory store tests",
+	"internal/application/catalogue.Worlds.AddLoreEntry":      NoPageYet,
+	"internal/application/catalogue.Worlds.AddRegion":         NoPageYet,
+	"internal/application/catalogue.Worlds.AddRoom":           NoPageYet,
+	"internal/application/catalogue.Worlds.AddScenario":       NoPageYet,
+	"internal/application/catalogue.Worlds.DeleteLoreEntry":   NoPageYet,
+	"internal/application/catalogue.Worlds.DeleteRegion":      NoPageYet,
+	"internal/application/catalogue.Worlds.DeleteRoom":        NoPageYet,
+	"internal/application/catalogue.Worlds.DeleteScenario":    NoPageYet,
+	"internal/application/catalogue.Worlds.EditLoreEntry":     NoPageYet,
+	"internal/application/catalogue.Worlds.EditRegion":        NoPageYet,
+	"internal/application/catalogue.Worlds.EditRoom":          NoPageYet,
+	"internal/application/catalogue.Worlds.EditScenario":      NoPageYet,
+	"internal/application/catalogue.Worlds.QuickSetup":        NoPageYet,
+	"internal/application/catalogue.Characters.Add":           NoPageYet,
+	"internal/application/catalogue.Characters.Edit":          NoPageYet,
 	"internal/application/catalogue.Triggers.Add":             NoPageYet,
 	"internal/application/catalogue.Triggers.Edit":            NoPageYet,
 	"internal/application/catalogue.Triggers.Switch":          NoPageYet,
+	"internal/application/catalogue.Worlds.Redo":              NoPageYet,
+	"internal/application/catalogue.Worlds.Restore":           NoPageYet,
+	"internal/application/catalogue.Worlds.Version":           NoPageYet,
+	"internal/application/catalogue.Worlds.Versions":          NoPageYet,
 }
 
 func UnusedCode(root string) (map[string]string, error) {

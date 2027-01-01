@@ -9,13 +9,14 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
 func TestGameCharacterPreviewAndCardOverlay(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := newFixture(t)
-	if err := f.store.SaveCharacter(ctx, world.Character{
+	if err := storetest.SaveCharacter(ctx, f.store, world.Character{
 		WorldKey: "tower",
 		ID:       "bob",
 		CardSheet: world.CardSheet{
@@ -31,7 +32,7 @@ func TestGameCharacterPreviewAndCardOverlay(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.store.SaveCharacter(ctx, world.Character{
+	if err := storetest.SaveCharacter(ctx, f.store, world.Character{
 		WorldKey: "tower",
 		ID:       "cara",
 		CardSheet: world.CardSheet{
@@ -123,7 +124,7 @@ func TestGameCharacterCardFiltersPresentPartnersFromAddOptions(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := newFixture(t)
-	if err := f.store.SaveCharacter(ctx, world.Character{
+	if err := storetest.SaveCharacter(ctx, f.store, world.Character{
 		WorldKey: "tower",
 		ID:       "bob",
 		CardSheet: world.CardSheet{
@@ -133,7 +134,7 @@ func TestGameCharacterCardFiltersPresentPartnersFromAddOptions(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.store.SaveCharacter(ctx, world.Character{
+	if err := storetest.SaveCharacter(ctx, f.store, world.Character{
 		WorldKey:  "tower",
 		ID:        "cara",
 		CardSheet: world.CardSheet{Name: "Cara"},

@@ -86,8 +86,9 @@ func sealedTestDesign() storetest.Design {
 		OpenSQLite: func(ctx context.Context, path string, opts ports.Options) (ports.Store, error) {
 			return sqlite.OpenSQLite(ctx, path, opts, sqlite.WithSealer(slr))
 		},
-		OpenMemory: memstore.Open,
-		Migrations: sqlite.Migrations,
+		OpenMemory:   memstore.Open,
+		Migrations:   sqlite.Migrations,
+		ReopenMemory: reopenMemory,
 	}
 }
 

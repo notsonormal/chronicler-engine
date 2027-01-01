@@ -293,13 +293,16 @@ func TestAMoveSortsOnlyTheTriggersOfOneObjective(t *testing.T) {
 func TestADeletedTriggerIsNoLongerFiredInAScenario(t *testing.T) {
 	t.Parallel()
 	w := storyWorld()
-	if err := w.DeleteTrigger("bell"); err != nil {
+	if _, err := w.DeleteTrigger("bell"); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.Scenarios[1].FiredTriggers; !slices.Equal(got, []ident.TriggerKey{"alarm"}) || len(w.Triggers) != 2 {
 		t.Fatalf("fired = %v, triggers = %+v", got, w.Triggers)
 	}
-	wantRefused(t, "an Event that ends an Objective", w, func() error { return w.DeleteTrigger("alarm") })
+	wantRefused(t, "an Event that ends an Objective", w, func() error {
+		_, err := w.DeleteTrigger("alarm")
+		return err
+	})
 }
 
 func TestAnEditKeepsTheNamesOfWhatIsGone(t *testing.T) {

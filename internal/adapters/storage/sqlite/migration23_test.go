@@ -6,13 +6,13 @@ import (
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/sqlite"
+	"github.com/notsonormal/chronicler-engine/internal/application/catalogue"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
-	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
-	"github.com/notsonormal/chronicler-engine/internal/domain/world"
+	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 )
 
-func TestMigration23GivesEditedShippedWorldItsSystemPresetAndPersists(t *testing.T) {
+func TestMigration23GivesAStoredWorldAnEmptyHistory(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	dbPath := filepath.Join(t.TempDir(), "v22.db")
@@ -26,68 +26,37 @@ func TestMigration23GivesEditedShippedWorldItsSystemPresetAndPersists(t *testing
 			}
 		}
 	}
-	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 22"); err != nil {
-		t.Fatal(err)
-	}
-	shippedWorld := func(key ident.WorldKey, mode world.NarratorMode, systemPreset ident.PresetID) world.World {
-		return world.World{WorldMeta: world.WorldMeta{
-			Key: key, Name: string(key), NarratorMode: mode, SystemPreset: systemPreset,
-			Map: world.Map{ID: "m", Name: "M"},
-		}}
-	}
-	shipped := ports.Shipped{
-		Worlds: []world.World{
-			shippedWorld("edited_shipped", world.ModeNovel, "system_if_plain"),
-			shippedWorld("mode_changed_shipped", world.ModeNovel, "system_if_plain"),
-		},
-	}
 	execAll(t, raw,
+		"PRAGMA user_version = 22",
 		`INSERT INTO worlds(world_key,name,description,default_room_image,default_scenario_id,
 			narrator_mode,perspective,tense,options_always_on,map_json,scenarios,triggers,lorebook,objectives,story_frame,writing_style)
-			VALUES('edited_shipped','Edited','','','','novel','third','past',0,'{"id":"m","name":"M","regions":[]}','[]','[]','{"character_modes":[],"entries":[]}','[]','','')`,
-		`INSERT INTO worlds(world_key,name,description,default_room_image,default_scenario_id,
-			narrator_mode,perspective,tense,options_always_on,map_json,scenarios,triggers,lorebook,objectives,story_frame,writing_style)
-			VALUES('mode_changed_shipped','Mode Changed','','','','interactive_fiction','second','present',0,'{"id":"m","name":"M","regions":[]}','[]','[]','{"character_modes":[],"entries":[]}','[]','','')`,
-		`INSERT INTO worlds(world_key,name,description,default_room_image,default_scenario_id,
-			narrator_mode,perspective,tense,options_always_on,map_json,scenarios,triggers,lorebook,objectives,story_frame,writing_style)
-			VALUES('custom_world','Custom','','','','novel','third','past',0,'{"id":"m","name":"M","regions":[]}','[]','[]','{"character_modes":[],"entries":[]}','[]','','')`,
+			VALUES('old_world','Old','Before','','','novel','third','past',0,'{"id":"m","name":"M","regions":[]}','[]','[]','{"character_modes":[],"entries":[]}','[]','','')`,
 	)
 	storetest.WantOK(t, "close raw v22", raw.Close())
 
-	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: shipped})
-	storetest.WantOK(t, "OpenSQLite migrates v22 to v23", err)
+	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "OpenSQLite migrates v22", err)
 	t.Cleanup(func() { _ = st.Close() })
+	worlds := catalogue.NewWorlds(st)
 
-	rawCheck, err := sql.Open("sqlite", dbPath)
-	storetest.WantOK(t, "open migrated raw", err)
-	defer func() { _ = rawCheck.Close() }()
-	for key, want := range map[string]string{
-		"edited_shipped":       "system_if_plain",
-		"mode_changed_shipped": "",
-		"custom_world":         "",
-	} {
-		var got string
-		if err := rawCheck.QueryRowContext(ctx, "SELECT system_preset FROM worlds WHERE world_key = ?", key).Scan(&got); err != nil {
-			t.Fatalf("read migrated system_preset for %s: %v", key, err)
-		}
-		if got != want {
-			t.Errorf("migrated system_preset for %s = %q, want %q", key, got, want)
-		}
+	marks, err := worlds.Versions(ctx, "old_world")
+	storetest.WantOK(t, "Versions", err)
+	if len(marks) != 0 {
+		t.Fatalf("versions after migration = %v", marks)
 	}
-	storetest.WantOK(t, "UpdateWorld SystemPreset", st.UpdateWorld(ctx, "custom_world", func(w *world.World) error {
-		w.SystemPreset = "sys-default"
-		return nil
-	}))
-	var systemPreset string
-	if err := rawCheck.QueryRowContext(ctx, "SELECT system_preset FROM worlds WHERE world_key = 'custom_world'").Scan(&systemPreset); err != nil {
-		t.Fatal(err)
+	_, _, err = worlds.Undo(ctx, "old_world")
+	storetest.WantErr(t, "Undo before the first edit", err, errtext.ErrInvalidInput)
+
+	meta, err := st.World(ctx, "old_world")
+	storetest.WantOK(t, "World", err)
+	changed := meta.WorldMeta.Clone()
+	changed.Description = "After"
+	storetest.WantOK(t, "Update", worlds.Update(ctx, "old_world", changed))
+	first, err := worlds.Version(ctx, "old_world", 1)
+	storetest.WantOK(t, "Version 1", err)
+	if first.World.Description != "Before" {
+		t.Fatalf("version 1 description = %q", first.World.Description)
 	}
-	if systemPreset != "sys-default" {
-		t.Fatalf("saved system_preset = %q, want sys-default", systemPreset)
-	}
-	w, err := st.World(ctx, "custom_world")
-	storetest.WantOK(t, "World after save", err)
-	if w.SystemPreset != "sys-default" {
-		t.Fatalf("saved World SystemPreset = %q, want sys-default", w.SystemPreset)
-	}
+	_, _, err = worlds.Undo(ctx, "old_world")
+	storetest.WantOK(t, "Undo", err)
 }

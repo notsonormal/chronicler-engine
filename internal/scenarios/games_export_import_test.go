@@ -28,6 +28,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
@@ -587,10 +588,10 @@ func TestGameImportDeduplicatesIdenticalAndCopiesDifferingWithoutOverwrite(t *te
 
 	editedW := w.WorldMeta
 	editedW.Description = "Modified in target"
-	if err := a.Store.UpdateWorld(ctx, "dedup_world", func(stored *world.World) error {
+	if err := a.Store.UpdateWorld(ctx, "dedup_world", storetest.OnWorld(func(stored *world.World) error {
 		stored.WorldMeta = editedW
 		return nil
-	}); err != nil {
+	})); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.Store.SavePreset(ctx, preset.Preset{

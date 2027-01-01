@@ -2,7 +2,6 @@ package memstore
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"time"
 
@@ -110,6 +109,8 @@ type memStore struct {
 	presets     map[ident.PresetID]preset.Preset
 	tombstones  map[tombKey]bool
 	images      map[string]world.Image
+	histories   map[ident.WorldKey]world.History
+	meters      map[ident.WorldKey]historyMeter
 	imageOrder  []string
 	hasSettings bool
 	settings    settings.Settings
@@ -125,6 +126,7 @@ type memStore struct {
 	settingsBytes int64
 	gamesBytes    int64
 	llmBytes      int64
+	historyBytes  int64
 }
 
 var _ ports.Store = (*memStore)(nil)
@@ -150,6 +152,20 @@ func OpenSnapshotStore(cfg Config) (*Store, error) {
 			return nil, err
 		}
 	}
+	s := newStore(cfg, shipped)
+	if shipped.hasSettings {
+		s.settings = cloneSettings(shipped.defaultSettings)
+		if cfg.ForceStopStoringPrompts {
+			s.settings.StopStoringPrompts = true
+		}
+		s.hasSettings = true
+		s.settingsBytes = settingsBytes(s.settings)
+	}
+	return &Store{memStore: s}, nil
+}
+
+// newStore gives a store that holds the shipped data and nothing else.
+func newStore(cfg Config, shipped *ShippedCache) *memStore {
 	clock := cfg.Options.Clock
 	if clock == nil {
 		clock = func() time.Time { return time.Now().UTC() }
@@ -169,17 +185,10 @@ func OpenSnapshotStore(cfg Config) (*Store, error) {
 		presets:         map[ident.PresetID]preset.Preset{},
 		tombstones:      map[tombKey]bool{},
 		images:          map[string]world.Image{},
+		histories:       map[ident.WorldKey]world.History{},
 	}
 	s.games = newPlayEngine(s.now)
-	if shipped.hasSettings {
-		s.settings = cloneSettings(shipped.defaultSettings)
-		if cfg.ForceStopStoringPrompts {
-			s.settings.StopStoringPrompts = true
-		}
-		s.hasSettings = true
-		s.settingsBytes = settingsBytes(s.settings)
-	}
-	return &Store{memStore: s}, nil
+	return s
 }
 
 func (s *memStore) Close() error { return nil }
@@ -188,17 +197,7 @@ func (s *memStore) now() time.Time { return normTime(s.clock()) }
 
 func (s *memStore) usedBytesLocked() int64 {
 	return s.imagesBytes + s.worldsBytes + s.charsBytes + s.personasBytes +
-		s.presetsBytes + s.settingsBytes + s.gamesBytes + s.llmBytes
-}
-
-func (s *memStore) checkLimitLocked(delta int64) error {
-	if s.maxBytes <= 0 || delta <= 0 {
-		return nil
-	}
-	if s.usedBytesLocked()+delta > s.maxBytes {
-		return fmt.Errorf("%w: visitor storage limit reached", ports.ErrStorageLimit)
-	}
-	return nil
+		s.presetsBytes + s.settingsBytes + s.gamesBytes + s.llmBytes + s.historyBytes
 }
 
 func (s *memStore) notify(changed, storyChanged bool) {
@@ -211,31 +210,39 @@ func (s *memStore) notify(changed, storyChanged bool) {
 }
 
 func (s *memStore) write(fn func() (bool, error)) error {
-	s.mu.Lock()
-	changed, err := fn()
-	if err == nil && changed {
-		s.dataVer++
-	}
-	s.mu.Unlock()
-	if err != nil {
-		return err
-	}
-	s.notify(changed, false)
-	return nil
+	return s.commit(func() (bool, bool, error) {
+		changed, err := fn()
+		return changed, false, err
+	})
 }
 
 func (s *memStore) writeStory(fn func() (bool, error)) error {
-	s.mu.Lock()
-	changed, err := fn()
-	if err == nil && changed {
-		s.dataVer++
-	}
-	s.mu.Unlock()
+	return s.commit(func() (bool, bool, error) {
+		changed, err := fn()
+		return changed, changed, err
+	})
+}
+
+// commit runs fn under the write lock and calls the commit callbacks outside it. fn says whether it
+// changed anything, and whether the story log can show the change.
+func (s *memStore) commit(fn func() (changed, story bool, err error)) error {
+	changed, story, err := s.locked(fn)
 	if err != nil {
 		return err
 	}
-	s.notify(changed, changed)
+	s.notify(changed, story)
 	return nil
+}
+
+// locked unlocks in a defer: fn runs an edit of the caller, which can panic.
+func (s *memStore) locked(fn func() (changed, story bool, err error)) (changed, story bool, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed, story, err = fn()
+	if err == nil && changed {
+		s.dataVer++
+	}
+	return changed, story, err
 }
 
 func (s *memStore) Update(_ context.Context, gameID ident.GameID, fn func(ports.GameTx) error) error {

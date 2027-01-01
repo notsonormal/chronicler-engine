@@ -252,15 +252,13 @@ func (a atlas) areaName(first mapRoom) string {
 	return stripNamePrefix(first.name)
 }
 
-var opposite = map[string]string{"north": "south", "south": "north", "east": "west", "west": "east"}
-
 // travelSide says on which side of the current Region another lies, or nothing when the
 // World does not tell.
 func (a atlas) travelSide(to ident.RegionID) string {
 	if side := a.regions[a.here.region].TravelDirections[to]; side != "" {
 		return side
 	}
-	return opposite[a.regions[to].TravelDirections[a.here.region]]
+	return world.OppositeSide(a.regions[to].TravelDirections[a.here.region])
 }
 
 func (a atlas) highlighted(r mapRoom) bool {

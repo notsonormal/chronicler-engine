@@ -547,6 +547,7 @@ func resolveImportPresets(
 	presetIDMap := map[ident.PresetID]ident.PresetID{}
 	var presetsToInsert []preset.Preset
 	batchPresetsByType := map[preset.Type][]preset.Preset{}
+	batchPresetIDs := map[string]bool{}
 	for _, pr := range prepPresets {
 		if ep, exists := idx.presetByID[pr.ID]; exists && !presetTaken[string(pr.ID)] {
 			if presetsEqual(ep, pr) {
@@ -569,20 +570,13 @@ func resolveImportPresets(
 
 		cp := pr.Clone()
 		cp.IsDefault = false
-		if _, exists := idx.presetByID[cp.ID]; exists || presetTaken[string(cp.ID)] {
-			newID := uniqueSuffixed(string(cp.ID), func(cand string) bool {
-				if _, taken := idx.presetByID[ident.PresetID(cand)]; taken || presetTaken[cand] {
-					return true
-				}
-				for _, bp := range presetsToInsert {
-					if string(bp.ID) == cand {
-						return true
-					}
-				}
-				return false
-			})
-			cp.ID = ident.PresetID(newID)
-		}
+		cp.ID = ident.PresetID(uniqueSuffixed(string(cp.ID), func(cand string) bool {
+			if _, taken := idx.presetByID[ident.PresetID(cand)]; taken || presetTaken[cand] {
+				return true
+			}
+			return batchPresetIDs[cand]
+		}))
+		batchPresetIDs[string(cp.ID)] = true
 		siblings := append([]preset.Preset(nil), idx.presetsByType[cp.Type]...)
 		siblings = append(siblings, batchPresetsByType[cp.Type]...)
 		if !preset.NameAvailable(siblings, cp.Type, cp.Name, "") {
@@ -628,11 +622,7 @@ func (s *Service) commitPreparedGameImport(ctx context.Context, prep preparedGam
 		game.WorldKey = worldPlan.finalWorldKey
 		game.PersonaKey = finalPersonaKey
 		game.Settings.Presets = remapPresetBundle(game.Settings.Presets, presetIDMap)
-		baseName := strings.TrimSpace(game.Name)
-		if baseName == "" {
-			baseName = "imported_game"
-		}
-		game.Name = uniqueSuffixed(baseName, func(cand string) bool { return idx.gameNamesTaken[cand] })
+		game.Name = uniqueSuffixed(strings.TrimSpace(game.Name), func(cand string) bool { return idx.gameNamesTaken[cand] })
 
 		msgs := remapCardChangePersonaIDsInMsgs(prep.messages)
 
@@ -906,9 +896,6 @@ func semanticValueEqual(va, vb reflect.Value) bool {
 	if kind == reflect.Func {
 		return va.IsNil() && vb.IsNil()
 	}
-	if va.CanInterface() && vb.CanInterface() {
-		return reflect.DeepEqual(va.Interface(), vb.Interface())
-	}
 	return false
 }
 
@@ -1029,9 +1016,6 @@ func exportGameFilename(g story.Game) string {
 	}
 	if len(slug) > 64 {
 		slug = strings.Trim(slug[:64], "_-")
-		if slug == "" {
-			slug = "game-" + g.ID.String()
-		}
 	}
 	return slug + ".zip"
 }

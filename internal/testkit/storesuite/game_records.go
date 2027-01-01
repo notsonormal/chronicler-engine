@@ -187,23 +187,23 @@ func testGameFileRecordsAndImport(t *testing.T, design storetest.Design) {
 		freeImg := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\nfree-hero"))
 		orphanImg := storetest.MakeImage(world.ImagePNG, []byte("\x89PNG\r\n\x1a\norphan-unused"))
 		for _, img := range []world.Image{worldImg, charImg, worldPersImg, freeImg, orphanImg} {
-			storetest.WantOK(t, "PutImage", env.Store.PutImage(ctx, img))
+			storetest.WantOK(t, "PutImage", storetest.PutImage(ctx, env.Store, img))
 		}
-		storetest.WantOK(t, "UpdateWorld image", env.Store.UpdateWorld(ctx, "alpha", func(w *world.World) error {
+		storetest.WantOK(t, "UpdateWorld image", env.Store.UpdateWorld(ctx, "alpha", storetest.OnWorld(func(w *world.World) error {
 			w.DefaultRoomImage = world.UploadedImagePrefix + worldImg.Hash
 			return nil
-		}))
+		})))
 		aria, err := env.Store.Character(ctx, "alpha", "aria")
 		storetest.WantOK(t, "Character aria", err)
 		aria.HeadshotImage = world.UploadedImagePrefix + charImg.Hash
-		storetest.WantOK(t, "SaveCharacter aria image", env.Store.SaveCharacter(ctx, aria))
+		storetest.WantOK(t, "SaveCharacter aria image", storetest.SaveCharacter(ctx, env.Store, aria))
 		rowan, err := env.Store.Persona(ctx, "hero-alpha")
 		storetest.WantOK(t, "Persona hero-alpha", err)
 		rowan.ProfileImage = world.UploadedImagePrefix + worldPersImg.Hash
-		storetest.WantOK(t, "SavePersona hero-alpha image", env.Store.SavePersona(ctx, rowan))
+		storetest.WantOK(t, "SavePersona hero-alpha image", storetest.SavePersona(ctx, env.Store, rowan))
 
 		freeImgRef := world.UploadedImagePrefix + freeImg.Hash
-		storetest.WantOK(t, "SavePersona free-hero", env.Store.SavePersona(ctx, world.Persona{
+		storetest.WantOK(t, "SavePersona free-hero", storetest.SavePersona(ctx, env.Store, world.Persona{
 			Key: "free-hero",
 			CardSheet: world.CardSheet{
 				Name:            "Free Rowan",

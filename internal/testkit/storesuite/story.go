@@ -807,7 +807,7 @@ func testStartPremiseStorage(t *testing.T, design storetest.Design) {
 			},
 		}
 		storetest.WantOK(t, "CreateWorld", env.Store.CreateWorld(ctx, w))
-		storetest.WantOK(t, "SavePersona", env.Store.SavePersona(ctx, world.Persona{Key: "p-prem", WorldKey: "prem-store", CardSheet: world.CardSheet{Name: "Julian"}}))
+		storetest.WantOK(t, "SavePersona", storetest.SavePersona(ctx, env.Store, world.Persona{Key: "p-prem", WorldKey: "prem-store", CardSheet: world.CardSheet{Name: "Julian"}}))
 
 		gid, err := env.Store.CreateGame(ctx, story.NewGame{
 			WorldKey: "prem-store", PersonaKey: "p-prem", Name: "g-prem", DisplayName: "Prem", Settings: storetest.SampleGameSettings(),

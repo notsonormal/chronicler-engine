@@ -103,3 +103,40 @@ And the client POST /action and the Game is no longer busy
 Then the Narration call holds the new direction
 And the debug state shows the new Objective waiting
 ```
+
+#### Scenario 8: Undo takes back an edit that was made before a restart
+
+```gherkin
+Given a World with one edited Objective
+When the server restarts and the client POST /worlds/{key}/undo
+Then the response names the Objective
+And the World is as it was before the edit
+```
+
+#### Scenario 9: Undo takes back an edit of a Character and of a World Persona
+
+```gherkin
+Given a World with a Character and a World Persona
+When the client changes the name of each of them
+And the client POST /worlds/{key}/undo twice
+Then each response says that a change is undone
+And both cards are as they were
+```
+
+#### Scenario 10: Undo brings back a deleted Character that came with Chronicler
+
+```gherkin
+Given a World that came with Chronicler, with a Character
+When the client deletes the Character and POST /worlds/{key}/undo
+Then the response says that a change is undone
+And the Character is as it was
+```
+
+#### Scenario 11: Undo is refused for a Persona that a Game uses
+
+```gherkin
+Given a World where the client created a World Persona, and a Game that uses it
+When the client POST /worlds/{key}/undo
+Then the response is a 400 that says which Game uses the Persona
+And the World is as it was before the request
+```

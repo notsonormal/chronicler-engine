@@ -35,22 +35,12 @@ func imageBytes(img world.Image) int64 {
 	return int64(len(img.Hash)+len(img.MIMEType)+len(img.Data)) + 64
 }
 
-func cardSheetBytes(cs world.CardSheet) int64 {
-	n := int64(len(cs.Name)+len(cs.Description)+len(cs.Personality)+len(cs.Scenario)+
-		len(cs.ExampleDialogue)+len(cs.Secrets)+len(cs.ProfileImage)+len(cs.HeadshotImage)) +
-		strSliceBytes(cs.Inventory) + int64(len(cs.Relationships))*32
-	for _, rel := range cs.Relationships {
-		n += int64(len(rel.With) + len(rel.Static))
-	}
-	return n
-}
-
 func charBytes(c world.Character) int64 {
-	return int64(len(c.WorldKey)+len(c.ID)) + cardSheetBytes(c.CardSheet) + 64
+	return int64(len(c.WorldKey)+len(c.ID)) + c.Bytes() + 64
 }
 
 func personaBytes(p world.Persona) int64 {
-	return int64(len(p.Key)+len(p.WorldKey)) + cardSheetBytes(p.CardSheet) + 64
+	return int64(len(p.Key)+len(p.WorldKey)) + p.Bytes() + 64
 }
 
 func presetBytes(p preset.Preset) int64 {

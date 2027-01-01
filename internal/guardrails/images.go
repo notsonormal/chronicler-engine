@@ -3,68 +3,13 @@ package guardrails
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
-	"go/token"
 	"go/types"
 	"slices"
-	"strings"
 )
 
-type imageStorePlace struct {
-	file     string
-	function string
-}
-
-// New image bytes must pass catalogue.IntakeImage before they are stored. Only these places call
-// PutImage: card uploads after the intake, and undo restoring images the engine already holds.
-var imageStorePlaces = []imageStorePlace{
-	{file: "internal/application/catalogue/images.go", function: "verifyAndStorePortraits"},
-	{file: "internal/application/catalogue/undo.go", function: "Undo"},
-}
-
-func CheckImageIntake(files []GoFile) ([]string, error) {
-	var problems []string
-	for _, file := range files {
-		if file.IsTest() || strings.HasPrefix(file.Path, "internal/testkit/") {
-			continue
-		}
-		fset := token.NewFileSet()
-		parsed, err := parser.ParseFile(fset, file.Path, file.Source, 0)
-		if err != nil {
-			return nil, err
-		}
-		for _, decl := range parsed.Decls {
-			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Body == nil {
-				continue
-			}
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				call, ok := n.(*ast.CallExpr)
-				if !ok {
-					return true
-				}
-				sel, ok := call.Fun.(*ast.SelectorExpr)
-				if !ok || sel.Sel.Name != "PutImage" {
-					return true
-				}
-				for _, place := range imageStorePlaces {
-					if place.file == file.Path && place.function == fn.Name.Name {
-						return true
-					}
-				}
-				position := fset.Position(sel.Pos())
-				problems = append(problems, fmt.Sprintf(
-					"%s:%d: %s calls PutImage outside the image intake: new image bytes must pass catalogue.IntakeImage first",
-					file.Path, position.Line, fn.Name.Name,
-				))
-				return true
-			})
-		}
-	}
-	return problems, nil
-}
-
-// World and Game imports store through ports.WorldImport.Images without calling PutImage directly, so CheckImageIntake alone cannot see them.
+// CheckImageImportIntake finds image bytes that reach a store without catalogue.IntakeImage: the
+// image lists of a World import, of a Game import and of a World edit, and the images of a Persona
+// save.
 func CheckImageImportIntake(root string) ([]string, error) {
 	p, err := loadProduct(root)
 	if err != nil {
@@ -89,6 +34,13 @@ func (p *product) imageImportIntakeProblems() []string {
 				top := fn.Name.Name
 				ast.Inspect(fn.Body, func(n ast.Node) bool {
 					switch node := n.(type) {
+					case *ast.CallExpr:
+						if p.savesPersonaImages(node) && !isTrustedImportImages(node.Args[2], reaches[fnObj], p) {
+							problems = append(problems, fmt.Sprintf(
+								"%s:%d: %s passes images to SavePersona outside the image intake: they must come from catalogue.IntakeImage",
+								rel, p.fset.Position(node.Pos()).Line, top,
+							))
+						}
 					case *ast.AssignStmt:
 						for i, lhs := range node.Lhs {
 							sel, ok := lhs.(*ast.SelectorExpr)
@@ -268,6 +220,12 @@ func (p *product) objectsUsingIntake(intake types.Object) map[types.Object]bool 
 	return out
 }
 
+func (p *product) savesPersonaImages(call *ast.CallExpr) bool {
+	callee := p.calledFunction(call.Fun)
+	return callee != nil && callee.Name() == "SavePersona" && len(call.Args) > 2 &&
+		callee.Pkg().Path() == p.module+"/internal/application/ports"
+}
+
 func (p *product) isImportImageSelector(sel *ast.SelectorExpr) bool {
 	selection := p.info.Selections[sel]
 	if selection == nil {
@@ -288,11 +246,7 @@ func (p *product) isImportStructLit(lit *ast.CompositeLit) bool {
 	if named == nil {
 		return false
 	}
-	obj := named.Obj()
-	if obj.Pkg() == nil || obj.Pkg().Path() != p.module+"/internal/application/ports" {
-		return false
-	}
-	return obj.Name() == "WorldImport" || obj.Name() == "GameImport"
+	return p.isImportType(named)
 }
 
 func (p *product) importTypeName(sel *ast.SelectorExpr) string {
@@ -305,6 +259,7 @@ func (p *product) importTypeName(sel *ast.SelectorExpr) string {
 	return "WorldImport"
 }
 
+// isImportType reports whether t carries images to a store.
 func (p *product) isImportType(t types.Type) bool {
 	if ptr, ok := t.(*types.Pointer); ok {
 		t = ptr.Elem()
@@ -314,10 +269,14 @@ func (p *product) isImportType(t types.Type) bool {
 		return false
 	}
 	obj := named.Obj()
-	if obj.Pkg() == nil || obj.Pkg().Path() != p.module+"/internal/application/ports" {
+	if obj.Pkg() == nil {
 		return false
 	}
-	return obj.Name() == "WorldImport" || obj.Name() == "GameImport"
+	if obj.Pkg().Path() == p.module+"/internal/domain/world" {
+		return obj.Name() == "Contents"
+	}
+	return obj.Pkg().Path() == p.module+"/internal/application/ports" &&
+		(obj.Name() == "WorldImport" || obj.Name() == "GameImport")
 }
 
 func namedStruct(t types.Type) *types.Named {
