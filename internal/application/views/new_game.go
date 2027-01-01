@@ -202,7 +202,7 @@ func matchingPresetOptions(all []preset.Preset, kind preset.Type, mode world.Nar
 	return out
 }
 
-// The World form reads this, so a legacy empty slot is not shown as missing.
+// The World form reads this, so an empty slot is not shown as missing.
 func systemPresetOptions(all []preset.Preset, mode world.NarratorMode, selected string) []PresetOption {
 	modes := make([]string, len(story.NarratorModes))
 	for i, m := range story.NarratorModes {

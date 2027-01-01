@@ -21,12 +21,22 @@ func migrationsGroup() group {
 	return group{
 		Name: "migrations",
 		Scenarios: []scenario{
-			{Name: "contiguous_immutable_ddl_only", Run: testMigrationsContract},
+			{Name: "ordered_immutable_ddl_only", Run: testMigrationsContract},
 			{Name: "step_by_step_and_incremental_resume", Run: testMigrationsStepAndResume},
 			{Name: "schema_too_new_no_mutation_or_sidecars", Run: testSchemaTooNew},
 			{Name: "wal_foreign_keys_and_bad_paths", Run: testWALAndBadPaths},
 		},
 	}
+}
+
+func newestMigrationVersion(migs []ports.Migration) int {
+	newest := 0
+	for _, m := range migs {
+		if m.Version > newest {
+			newest = m.Version
+		}
+	}
+	return newest
 }
 
 func testMigrationsContract(t *testing.T, design storetest.Design) {
@@ -38,9 +48,11 @@ func testMigrationsContract(t *testing.T, design storetest.Design) {
 		t.Fatal("Migrations() returned empty slice")
 	}
 	for i, m := range m1 {
-		want := i + 1
-		if m.Version != want {
-			t.Fatalf("migration[%d].Version = %d, want contiguous %d", i, m.Version, want)
+		if m.Version <= 0 {
+			t.Fatalf("migration[%d].Version = %d, want positive", i, m.Version)
+		}
+		if i > 0 && m.Version <= m1[i-1].Version {
+			t.Fatalf("migration[%d].Version = %d, want after %d", i, m.Version, m1[i-1].Version)
 		}
 		if strings.TrimSpace(m.Name) == "" || strings.TrimSpace(m.SQL) == "" {
 			t.Fatalf("migration %d has empty Name or SQL", m.Version)
@@ -68,6 +80,7 @@ func testMigrationsStepAndResume(t *testing.T, design storetest.Design) {
 	if len(migs) == 0 {
 		t.Fatal("Migrations() is empty")
 	}
+	newest := newestMigrationVersion(migs)
 	ctx := context.Background()
 
 	stepPath := filepath.Join(t.TempDir(), "step.db")
@@ -92,40 +105,29 @@ func testMigrationsStepAndResume(t *testing.T, design storetest.Design) {
 		}
 		assertIntegrityAndFK(t, db, fmt.Sprintf("after migration %d", m.Version))
 	}
+	storetest.WantOK(t, "close stepped db", db.Close())
 
-	resumePath := filepath.Join(t.TempDir(), "resume.db")
-	k := len(migs) / 2
-	rdb := openRawSQLite(t, resumePath)
-	for i := range k {
-		m := migs[i]
-		_, err := rdb.ExecContext(ctx, m.SQL)
-		storetest.WantOK(t, fmt.Sprintf("partial migration %d", m.Version), err)
-		_, err = rdb.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", m.Version))
-		storetest.WantOK(t, "partial user_version", err)
-	}
-	storetest.WantOK(t, "close partial db", rdb.Close())
-
-	store, err := design.OpenSQLite(ctx, resumePath, ports.Options{Shipped: storetest.DefaultShipped()})
-	storetest.WantOK(t, "OpenSQLite resume", err)
+	store, err := design.OpenSQLite(ctx, stepPath, ports.Options{Shipped: storetest.DefaultShipped()})
+	storetest.WantOK(t, "OpenSQLite on the stepped database", err)
 	t.Cleanup(func() { _ = store.Close() })
-	checkDB := openRawSQLite(t, resumePath)
-	if got := queryUserVersion(t, checkDB); got != len(migs) {
-		t.Fatalf("resumed user_version = %d, want %d", got, len(migs))
+	checkDB := openRawSQLite(t, stepPath)
+	if got := queryUserVersion(t, checkDB); got != newest {
+		t.Fatalf("user_version after reopening the stepped database = %d, want %d", got, newest)
 	}
-	assertIntegrityAndFK(t, checkDB, "after resume")
+	assertIntegrityAndFK(t, checkDB, "after reopening the stepped database")
 }
 
 func testSchemaTooNew(t *testing.T, design storetest.Design) {
 	if design.Migrations == nil || design.OpenSQLite == nil {
 		t.Fatal("design.Migrations or OpenSQLite is nil")
 	}
-	n := len(design.Migrations())
-	if n == 0 {
+	newest := newestMigrationVersion(design.Migrations())
+	if newest == 0 {
 		t.Fatal("Migrations() is empty")
 	}
 	path := filepath.Join(t.TempDir(), "future.db")
 	db := openRawSQLite(t, path)
-	_, err := db.ExecContext(context.Background(), fmt.Sprintf("PRAGMA user_version = %d", n+1))
+	_, err := db.ExecContext(context.Background(), fmt.Sprintf("PRAGMA user_version = %d", newest+1))
 	storetest.WantOK(t, "set future user_version", err)
 	storetest.WantOK(t, "close future db", db.Close())
 

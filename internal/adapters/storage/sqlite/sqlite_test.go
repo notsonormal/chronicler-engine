@@ -14,7 +14,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/adapters/storage/sqlite"
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
-	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
@@ -316,14 +315,14 @@ func TestLoadShippedOpensBothStores(t *testing.T) {
 func TestAGameThatNamesDeletedPresetsIsReadAndReset(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	dbPath := filepath.Join(t.TempDir(), "legacy.db")
+	dbPath := filepath.Join(t.TempDir(), "deleted-presets.db")
 	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
 	storetest.WantOK(t, "OpenSQLite", err)
 	t.Cleanup(func() { _ = st.Close() })
 
 	gs := storetest.SampleGameSettings()
 	gid, err := st.CreateGame(ctx, story.NewGame{
-		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-legacy", DisplayName: "Legacy Run", Settings: gs,
+		WorldKey: "alpha", PersonaKey: "hero-alpha", Name: "g-deleted", DisplayName: "Deleted Run", Settings: gs,
 	})
 	storetest.WantOK(t, "CreateGame", err)
 
@@ -340,160 +339,11 @@ func TestAGameThatNamesDeletedPresetsIsReadAndReset(t *testing.T) {
 		t.Fatalf("Presets = %+v, want the three that still exist", rec.Presets)
 	}
 
-	newID, err := st.ResetGame(ctx, gid, "g-legacy-reset")
+	newID, err := st.ResetGame(ctx, gid, "g-deleted-reset")
 	storetest.WantOK(t, "ResetGame", err)
 	resetGame, err := st.Game(ctx, newID)
 	storetest.WantOK(t, "Game after Reset", err)
 	if resetGame.Settings.Presets.System != "deleted_preset" || resetGame.Settings.Presets.Impersonate != "deleted_imp" {
-		t.Fatalf("reset lost legacy presets: %+v", resetGame.Settings.Presets)
-	}
-}
-
-func TestMigration12AddsSwipeStartPremiseAndPersistsWorldAndSwipe(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	dbPath := filepath.Join(t.TempDir(), "v11.db")
-	raw, err := sql.Open("sqlite", dbPath)
-	storetest.WantOK(t, "open raw v11", err)
-	raw.SetMaxOpenConns(1)
-	for _, m := range sqlite.Migrations() {
-		if m.Version <= 11 {
-			if _, err := raw.ExecContext(ctx, m.SQL); err != nil {
-				t.Fatalf("migration %d: %v", m.Version, err)
-			}
-		}
-	}
-	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 11"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := raw.ExecContext(ctx, `INSERT INTO worlds(world_key,name,description,global_rules,default_room_image,default_scenario_id,
-		narrator_mode,perspective,tense,options_always_on,map_json,scenarios,triggers,lorebook,objectives,story_frame,writing_style)
-		VALUES('old_world','Old','','[]','','','novel','third','past',0,'{"id":"m","name":"M","regions":[]}','[{"id":"s1","name":"S1","starting_room_id":"start","text":"Old opening.","characters":[]}]','[]','{"character_modes":[],"entries":[]}','[]','','')`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := raw.ExecContext(ctx, `INSERT INTO personas(persona_key,world_key,name,description,personality,scenario,secrets,example_dialogue,inventory,relationships,profile_image,headshot_image)
-		VALUES('p1','old_world','P','','','','','','[]','[]','','')`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := raw.ExecContext(ctx, `INSERT INTO games(id,world_key,persona_key,name,display_name,created_at,updated_at,
-		narrator_mode,perspective,tense,preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options,options_always_on,authors_note)
-		VALUES(1,'old_world','p1','g1','Old Game','2026-01-01T00:00:00.000000000Z','2026-01-01T00:00:00.000000000Z','novel','third','past','sys','quant','obj','imp','opt',0,'')`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := raw.ExecContext(ctx, `INSERT INTO messages(id,game_id,kind,timestamp,active_swipe_index) VALUES(1,1,'opening_narration','2026-01-01T00:00:00.000000000Z',0)`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := raw.ExecContext(ctx, `INSERT INTO swipes(message_id,idx,text,authored,has_event,event_repeat,event_trigger_key,event_name,event_direction,guide_direction,impersonate_direction,state)
-		VALUES(1,0,'Old opening.',1,0,0,'','','','','','{"current_room_id":"start","added_rooms":{},"characters_present":[],"encounters":{},"fired_triggers":[],"loaded_entries":{"characters":{},"lore":{}},"objectives":{}}')`); err != nil {
-		t.Fatal(err)
-	}
-	storetest.WantOK(t, "close raw v11", raw.Close())
-
-	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
-	storetest.WantOK(t, "OpenSQLite migrates v11 to v12", err)
-	t.Cleanup(func() { _ = st.Close() })
-
-	oldMsgs, err := st.Story(ctx, 1)
-	storetest.WantOK(t, "Story old migrated game", err)
-	if oldMsgs[0].Swipes[0].StartPremise != "" {
-		t.Fatalf("migrated swipe StartPremise = %q, want empty", oldMsgs[0].Swipes[0].StartPremise)
-	}
-
-	wMeta := world.WorldMeta{
-		Key: "prem_world", Name: "Premise World",
-		NarratorMode: world.ModeNovel, Perspective: world.PerspectiveSecond, Tense: world.TensePast,
-		Map: world.Map{ID: "m", Name: "M", Regions: []world.Region{{ID: "r", Name: "R", Rooms: []world.Room{{ID: "start", Name: "Start"}}}}},
-		Scenarios: []world.Scenario{{
-			ID: "s1", Name: "S1", StartingRoomID: "start", Text: "Opening for {{user}}.",
-			StartPremise: "{{user}} arrived alone.", Characters: []ident.CharacterID{},
-		}},
-	}
-	storetest.WantOK(t, "CreateWorld", st.CreateWorld(ctx, wMeta))
-	storetest.WantOK(t, "SavePersona", storetest.SavePersona(ctx, st, world.Persona{Key: "p_prem", WorldKey: "prem_world", CardSheet: world.CardSheet{Name: "Julian"}}))
-
-	gid, err := st.CreateGame(ctx, story.NewGame{
-		WorldKey: "prem_world", PersonaKey: "p_prem", Name: "g-prem", DisplayName: "Prem", Settings: storetest.SampleGameSettings(),
-	})
-	storetest.WantOK(t, "CreateGame", err)
-
-	gotW, err := st.World(ctx, "prem_world")
-	storetest.WantOK(t, "World", err)
-	if gotW.Scenarios[0].StartPremise != "{{user}} arrived alone." {
-		t.Fatalf("World Scenario StartPremise = %q", gotW.Scenarios[0].StartPremise)
-	}
-	gotMsgs, err := st.Story(ctx, gid)
-	storetest.WantOK(t, "Story new game", err)
-	if gotMsgs[0].Swipes[0].StartPremise != "Julian arrived alone." {
-		t.Fatalf("Swipe StartPremise = %q, want rendered premise", gotMsgs[0].Swipes[0].StartPremise)
-	}
-}
-
-func TestMigration14AddsAllowRoomChangeDefaultingOff(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	dbPath := filepath.Join(t.TempDir(), "v13.db")
-	raw, err := sql.Open("sqlite", dbPath)
-	storetest.WantOK(t, "open raw v13", err)
-	raw.SetMaxOpenConns(1)
-	for _, m := range sqlite.Migrations() {
-		if m.Version <= 13 {
-			if _, err := raw.ExecContext(ctx, m.SQL); err != nil {
-				t.Fatalf("migration %d: %v", m.Version, err)
-			}
-		}
-	}
-	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 13"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := raw.ExecContext(ctx, `INSERT INTO worlds(world_key,name,description,default_room_image,default_scenario_id,
-		narrator_mode,perspective,tense,options_always_on,map_json,scenarios,triggers,lorebook,objectives,story_frame,writing_style)
-		VALUES('old_world','Old','','','','novel','third','past',0,'{"id":"m","name":"M","regions":[]}','[{"id":"s1","name":"S1","starting_room_id":"start","text":"Old opening.","characters":[]}]','[]','{"character_modes":[],"entries":[]}','[]','','')`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := raw.ExecContext(ctx, `INSERT INTO personas(persona_key,world_key,name,description,personality,scenario,secrets,example_dialogue,inventory,relationships,profile_image,headshot_image)
-		VALUES('p1','old_world','P','','','','','','[]','[]','','')`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := raw.ExecContext(ctx, `INSERT INTO games(id,world_key,persona_key,name,display_name,created_at,updated_at,
-		narrator_mode,perspective,tense,preset_system,preset_quantifier,preset_objective_check,preset_impersonate,preset_options,options_always_on,authors_note)
-		VALUES(1,'old_world','p1','g1','Old Game','2026-01-01T00:00:00.000000000Z','2026-01-01T00:00:00.000000000Z','novel','third','past','sys','quant','obj','imp','opt',0,'')`); err != nil {
-		t.Fatal(err)
-	}
-	storetest.WantOK(t, "close raw v13", raw.Close())
-
-	st, err := sqlite.OpenSQLite(ctx, dbPath, ports.Options{Shipped: storetest.DefaultShipped()})
-	storetest.WantOK(t, "OpenSQLite migrates v13 to v14", err)
-	t.Cleanup(func() { _ = st.Close() })
-
-	rawCheck, err := sql.Open("sqlite", dbPath)
-	storetest.WantOK(t, "open migrated raw", err)
-	defer func() { _ = rawCheck.Close() }()
-	var stored int
-	if err := rawCheck.QueryRowContext(ctx, "SELECT allow_room_change FROM games WHERE id = 1").Scan(&stored); err != nil {
-		t.Fatalf("read migrated allow_room_change: %v", err)
-	}
-	if stored != 0 {
-		t.Fatalf("migrated allow_room_change = %d, want 0", stored)
-	}
-
-	g, err := st.Game(ctx, 1)
-	storetest.WantOK(t, "Game after migration", err)
-	if g.Settings.AllowRoomChange {
-		t.Fatal("migrated Game has AllowRoomChange on")
-	}
-	g.Settings.AllowRoomChange = true
-	storetest.WantOK(t, "UpdateGameSettings on", st.Update(ctx, 1, func(tx ports.GameTx) error {
-		return tx.UpdateGameSettings(g.DisplayName, g.Settings)
-	}))
-	if err := rawCheck.QueryRowContext(ctx, "SELECT allow_room_change FROM games WHERE id = 1").Scan(&stored); err != nil {
-		t.Fatal(err)
-	}
-	if stored != 1 {
-		t.Fatalf("saved allow_room_change = %d, want 1", stored)
-	}
-	g, err = st.Game(ctx, 1)
-	storetest.WantOK(t, "Game after save", err)
-	if !g.Settings.AllowRoomChange {
-		t.Fatal("saved Game lost AllowRoomChange")
+		t.Fatalf("reset lost deleted presets: %+v", resetGame.Settings.Presets)
 	}
 }

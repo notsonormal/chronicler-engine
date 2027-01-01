@@ -13,24 +13,6 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
-const worldHistorySQL = `
-CREATE TABLE world_history_heads (
-    world_key TEXT PRIMARY KEY,
-    newest    INTEGER NOT NULL,
-    edited_at TEXT NOT NULL,
-    last_step INTEGER NOT NULL
-);
-CREATE TABLE world_history (
-    world_key TEXT NOT NULL,
-    list      TEXT NOT NULL CHECK (list IN ('version','undo','redo')),
-    id        INTEGER NOT NULL,
-    at        TEXT NOT NULL,
-    patch     TEXT NOT NULL CHECK (json_valid(patch)),
-    images    TEXT NOT NULL,
-    PRIMARY KEY (world_key, list, id)
-);
-`
-
 const (
 	listVersion = "version"
 	listUndo    = "undo"

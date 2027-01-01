@@ -48,7 +48,12 @@ func TestOpenReadOnly(t *testing.T) {
 	})
 
 	t.Run("schema_version_checks", func(t *testing.T) {
-		known := len(sqlite.Migrations())
+		known := 0
+		for _, m := range sqlite.Migrations() {
+			if m.Version > known {
+				known = m.Version
+			}
+		}
 		cases := []struct {
 			name    string
 			version int
