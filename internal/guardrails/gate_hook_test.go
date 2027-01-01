@@ -17,7 +17,7 @@ func cleanEnv(env []string, extra ...string) []string {
 	var out []string
 	for _, item := range env {
 		name, _, _ := strings.Cut(item, "=")
-		if strings.HasPrefix(name, "GIT_") || name == "CHRONICLER_GATE_REUSE_DIR" || name == "PYTHONDONTWRITEBYTECODE" {
+		if strings.HasPrefix(name, "GIT_") || name == "CHRONICLER_GATE_REUSE" || name == "CHRONICLER_GATE_REUSE_DIR" || name == "PYTHONDONTWRITEBYTECODE" {
 			continue
 		}
 		out = append(out, item)
