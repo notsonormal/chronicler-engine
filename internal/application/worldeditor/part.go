@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -71,7 +72,7 @@ func partPage(c world.Contents, part world.PartRef) *PartPage {
 		t := w.Triggers[i]
 		page.Name, page.Noun = t.DisplayName(), t.Kind().String()
 		page.Event = eventFields(c, t)
-		page.Flags = TriggerFlags(w, c.CharacterList(), t)
+		page.Flags = TriggerFlags(w, c.CharacterList(), t, story.NeverStarts(w.Objectives, w.Scenarios))
 		page.Facts = []string{"Key: " + string(t.Key)}
 		_, _, page.CanMoveUp = w.TriggerNeighbour(t.Key, world.MoveUp)
 		_, _, page.CanMoveDown = w.TriggerNeighbour(t.Key, world.MoveDown)

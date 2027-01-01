@@ -54,9 +54,10 @@ func links(c world.Contents, part world.PartRef) []LinkGroup {
 	delete(connected, part)
 
 	var out []LinkGroup
+	items := flatten(groups(c))
 	for _, g := range partGroups {
 		group := LinkGroup{Title: g.title}
-		for _, item := range flatten(groups(c)) {
+		for _, item := range items {
 			if item.Ref.Kind != g.kind || !connected[item.Ref] {
 				continue
 			}

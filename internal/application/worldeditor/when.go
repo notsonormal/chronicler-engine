@@ -7,7 +7,6 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/rules"
-	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -110,7 +109,7 @@ type TriggerFlag struct {
 }
 
 // TriggerFlags says why a Trigger never comes, and is empty when it can.
-func TriggerFlags(w world.World, characters []world.Character, t world.Trigger) []TriggerFlag {
+func TriggerFlags(w world.World, characters []world.Character, t world.Trigger, never map[ident.ObjectiveKey]bool) []TriggerFlag {
 	var flags []TriggerFlag
 	flag := func(kind, key, why string) {
 		flags = append(flags, TriggerFlag{KindLabel: kind, MissingKey: key, PlaceLabel: why})
@@ -118,7 +117,6 @@ func TriggerFlags(w world.World, characters []world.Character, t world.Trigger) 
 	if _, ok := w.Objective(t.Objective); !ok && t.Objective != "" {
 		flag("Objective", string(t.Objective), "is not in this World")
 	}
-	never := story.NeverStarts(w.Objectives, w.Scenarios)
 	if objectives, _ := rules.CountedBy(w, t); len(objectives) > 0 &&
 		!slices.ContainsFunc(objectives, func(o world.Objective) bool { return !never[o.Key] }) {
 		flag("the Objective “"+objectives[0].DisplayName()+"”", "", "never starts")

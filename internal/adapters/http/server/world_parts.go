@@ -31,14 +31,13 @@ func (s *server) newPartForm(kind world.PartKind) http.HandlerFunc {
 		}
 		query := r.URL.Query()
 		form := render.NewPartForm{Kind: kind, Screen: render.WorldScreen(query.Get("screen"))}
-		switch kind {
-		case world.PartScenario:
+		from, beside := stored.Map.Room(ident.RoomID(query.Get("from")))
+		switch {
+		case kind == world.PartScenario:
 			form.Rooms = worldeditor.RoomOptions(stored)
-		case world.PartRoom:
-			if from, ok := stored.Map.Room(ident.RoomID(query.Get("from"))); ok {
-				form.From, form.Side, form.FromRoomName = string(from.ID), query.Get("side"), from.Name
-				break
-			}
+		case kind == world.PartRoom && beside:
+			form.From, form.Side, form.FromRoomName = string(from.ID), query.Get("side"), from.Name
+		case kind == world.PartRoom:
 			form.Region = query.Get("region")
 			for _, region := range stored.Map.Regions {
 				form.Regions = append(form.Regions, worldeditor.Option{Key: string(region.ID), Name: region.Name})

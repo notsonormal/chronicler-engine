@@ -5,6 +5,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 )
 
@@ -112,6 +113,7 @@ func (r *Reader) Edit(ctx context.Context, key ident.WorldKey, part world.PartRe
 
 func groups(c world.Contents) []Group {
 	w := c.World
+	never := story.NeverStarts(w.Objectives, w.Scenarios)
 	scenarios := Group{Kind: world.PartScenario, Title: "Starting scenarios", Count: len(w.Scenarios)}
 	for _, s := range w.Scenarios {
 		scenarios.Items = append(scenarios.Items, Item{Ref: ref(world.PartScenario, s.ID), Name: s.Name})
@@ -120,7 +122,7 @@ func groups(c world.Contents) []Group {
 	triggers := func(objective ident.ObjectiveKey) (items []Item) {
 		for _, t := range w.Triggers {
 			if ownerOf(w, t) == objective {
-				items = append(items, Item{Ref: ref(world.PartTrigger, t.Key), Name: t.DisplayName(), Tag: t.Kind().String(), Flagged: len(TriggerFlags(w, c.CharacterList(), t)) > 0})
+				items = append(items, Item{Ref: ref(world.PartTrigger, t.Key), Name: t.DisplayName(), Tag: t.Kind().String(), Flagged: len(TriggerFlags(w, c.CharacterList(), t, never)) > 0})
 			}
 		}
 		return items
@@ -130,7 +132,7 @@ func groups(c world.Contents) []Group {
 		o, _ := w.Objective(key)
 		item := Item{Ref: ref(world.PartObjective, key), Name: o.DisplayName(), Children: triggers(key)}
 		switch {
-		case neverStarts(w, o) != "":
+		case never[key]:
 			item.Lacks = neverStartsMark
 		case unended(w, o):
 			item.Lacks = noEndingMark

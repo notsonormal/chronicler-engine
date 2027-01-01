@@ -13,6 +13,7 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/pages"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/shippeddata"
@@ -218,69 +219,100 @@ func exportedWorld(t *testing.T, a *harness.App, key ident.WorldKey) map[string]
 func TestEveryFieldOfEveryShippedPartIsReadAndChanged(t *testing.T) {
 	t.Parallel()
 	shipped := shippeddata.LoadShipped(t, "../../data")
-	a := harness.New(t, harness.NoGame(), harness.WithDataDir("../../data"),
-		harness.WithSeed(func(s *ports.Shipped) { *s = shipped }))
-
-	checked := map[string]int{}
+	// Not every World has each of these, so the test asks it of all together.
+	var lore, objectives, triggers int
 	for _, w := range shipped.Worlds {
-		before := exportedWorld(t, a, w.Key)
-		check := func(kind, collection, part string) {
-			page := editURI(string(w.Key), kind+"/"+part)
-			base := "/worlds/" + url.PathEscape(string(w.Key)) + "/" + collection + "/" + url.PathEscape(part)
-			forms := pageForms(getHTML(t, a, page), base)
-			if len(forms) == 0 {
-				t.Fatalf("%s has no forms", page)
-			}
-			for _, form := range forms {
-				if !form.adds {
-					form.post(t, a, form.values)
-				}
-			}
-			changeEveryField(t, a, page, base, forms)
-			checked[kind]++
-		}
-		for _, region := range w.Map.Regions {
-			check("region", "regions", string(region.ID))
-			for _, room := range region.Rooms {
-				check("room", "rooms", string(room.ID))
-			}
-		}
-		for _, s := range w.Scenarios {
-			check("scenario", "scenarios", string(s.ID))
-		}
-		for _, c := range shipped.Characters {
-			if c.WorldKey == w.Key {
-				check("character", "characters", string(c.ID))
-			}
-		}
-		for _, p := range shipped.Personas {
-			if p.BelongsToWorld(w.Key) {
-				check("persona", "personas", string(p.Key))
-			}
-		}
-		for _, e := range w.Lorebook.Entries {
-			check("lore", "lore", string(e.Key))
-		}
-		for _, o := range w.Objectives {
-			check("objective", "objectives", string(o.Key))
-		}
-		for _, tr := range w.Triggers {
-			check("trigger", "events", string(tr.Key))
-		}
-		after := exportedWorld(t, a, w.Key)
-		for name := range maps.Keys(before) {
-			// A count of 0 Narrations and no count mean the same, and a changed and restored field stores none.
-			if strings.ReplaceAll(after[name], `"after": 0`, `"after": null`) != strings.ReplaceAll(before[name], `"after": 0`, `"after": null`) {
-				t.Errorf("%s: %s changed:\n%s\nwant\n%s", w.Key, name, after[name], before[name])
-			}
-		}
-		if len(after) != len(before) {
-			t.Errorf("%s: %d files after, %d before", w.Key, len(after), len(before))
+		lore, objectives, triggers = lore+len(w.Lorebook.Entries), objectives+len(w.Objectives), triggers+len(w.Triggers)
+	}
+	if lore == 0 || objectives == 0 || triggers == 0 {
+		t.Fatalf("shipped data has %d lore entries, %d Objectives, %d Triggers", lore, objectives, triggers)
+	}
+	// The pages of one World are many, so the map and the rest run beside each other, each on its
+	// own copy of the shipped data.
+	for _, w := range shipped.Worlds {
+		for _, half := range []string{"map", "story"} {
+			t.Run(string(w.Key)+"/"+half, func(t *testing.T) {
+				t.Parallel()
+				everyFieldOfOneWorld(t, w.Key, half == "map")
+			})
 		}
 	}
-	if checked["scenario"] == 0 || checked["character"] == 0 || checked["persona"] == 0 || checked["lore"] == 0 ||
-		checked["objective"] == 0 || checked["trigger"] == 0 ||
-		checked["region"] == 0 || checked["room"] == 0 {
-		t.Errorf("a kind of part was not checked: %v", checked)
+}
+
+// everyFieldOfOneWorld changes every field of the pages of the map of one World, or of all its
+// other pages, and compares the World file before and after.
+func everyFieldOfOneWorld(t *testing.T, key ident.WorldKey, ofMap bool) {
+	t.Helper()
+	shipped := shippeddata.LoadShipped(t, "../../data")
+	a := harness.New(t, harness.NoGame(), harness.WithDataDir("../../data"),
+		harness.WithSeed(func(s *ports.Shipped) { *s = shipped }))
+	w := shipped.Worlds[slices.IndexFunc(shipped.Worlds, func(other world.World) bool { return other.Key == key })]
+
+	checked := map[string]int{}
+	before := exportedWorld(t, a, w.Key)
+	check := func(kind, collection, part string) {
+		if (kind == "region" || kind == "room") != ofMap {
+			return
+		}
+		page := editURI(string(w.Key), kind+"/"+part)
+		base := "/worlds/" + url.PathEscape(string(w.Key)) + "/" + collection + "/" + url.PathEscape(part)
+		forms := pageForms(getHTML(t, a, page), base)
+		if len(forms) == 0 {
+			t.Fatalf("%s has no forms", page)
+		}
+		for _, form := range forms {
+			if !form.adds {
+				form.post(t, a, form.values)
+			}
+		}
+		changeEveryField(t, a, page, base, forms)
+		checked[kind]++
+	}
+	for _, region := range w.Map.Regions {
+		check("region", "regions", string(region.ID))
+		for _, room := range region.Rooms {
+			check("room", "rooms", string(room.ID))
+		}
+	}
+	for _, s := range w.Scenarios {
+		check("scenario", "scenarios", string(s.ID))
+	}
+	for _, c := range shipped.Characters {
+		if c.WorldKey == w.Key {
+			check("character", "characters", string(c.ID))
+		}
+	}
+	for _, p := range shipped.Personas {
+		if p.BelongsToWorld(w.Key) {
+			check("persona", "personas", string(p.Key))
+		}
+	}
+	for _, e := range w.Lorebook.Entries {
+		check("lore", "lore", string(e.Key))
+	}
+	for _, o := range w.Objectives {
+		check("objective", "objectives", string(o.Key))
+	}
+	for _, tr := range w.Triggers {
+		check("trigger", "events", string(tr.Key))
+	}
+	after := exportedWorld(t, a, w.Key)
+	for name := range maps.Keys(before) {
+		// A count of 0 Narrations and no count mean the same, and a changed and restored field stores none.
+		if strings.ReplaceAll(after[name], `"after": 0`, `"after": null`) != strings.ReplaceAll(before[name], `"after": 0`, `"after": null`) {
+			t.Errorf("%s: %s changed:\n%s\nwant\n%s", w.Key, name, after[name], before[name])
+		}
+	}
+	if len(after) != len(before) {
+		t.Errorf("%s: %d files after, %d before", w.Key, len(after), len(before))
+	}
+	wanted := []string{"scenario", "character", "persona"}
+	if ofMap {
+		wanted = []string{"region", "room"}
+	}
+	for _, kind := range wanted {
+		if checked[kind] == 0 {
+			t.Errorf("no %s was checked", kind)
+		}
 	}
 }
