@@ -182,7 +182,7 @@ func (s *server) saveLoreEntry(ctx context.Context, key ident.WorldKey, part str
 	})
 }
 
-func cardEditOf(form url.Values) (world.CardEdit, error) {
+func cardEditOf(form url.Values) world.CardEdit {
 	edit := world.CardEdit{
 		Name: textOf(form, "name"), Description: textOf(form, "description"), Personality: textOf(form, "personality"),
 		Scenario: textOf(form, "scenario"), ExampleDialogue: textOf(form, "example_dialogue"), Secrets: textOf(form, "secrets"),
@@ -192,24 +192,16 @@ func cardEditOf(form url.Values) (world.CardEdit, error) {
 		edit.SetItem = &world.ItemEdit{Old: form.Get("item_old"), Text: form.Get("item_text")}
 	}
 	edit.RemoveItem = form.Get("remove_item")
-	return edit, nil
+	return edit
 }
 
 func (s *server) savePersona(ctx context.Context, key ident.WorldKey, part string, form url.Values) (world.AlsoChanged, error) {
-	edit, err := cardEditOf(form)
-	if err != nil {
-		return world.AlsoChanged{}, err
-	}
-	return s.Personas.Edit(ctx, key, ident.PersonaKey(part), edit, catalogue.PortraitUploads{})
+	return s.Personas.Edit(ctx, key, ident.PersonaKey(part), cardEditOf(form), catalogue.PortraitUploads{})
 }
 
 func (s *server) saveCharacter(ctx context.Context, key ident.WorldKey, part string, form url.Values) (world.AlsoChanged, error) {
-	card, err := cardEditOf(form)
-	if err != nil {
-		return world.AlsoChanged{}, err
-	}
 	edit := world.CharacterEdit{
-		CardEdit: card, Mode: modeOf(form),
+		CardEdit: cardEditOf(form), Mode: modeOf(form),
 		AddKey: form.Get("add_key"), RemoveKey: form.Get("remove_key"),
 	}
 	if form.Has("remove_partner") {
