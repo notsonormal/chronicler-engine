@@ -200,6 +200,9 @@ func TestPromptPartSpansSliceAllFiveSwipeWritingCallsWithImage(t *testing.T) {
 	if last.Kind != story.MessageEventNarration {
 		t.Fatalf("expected event narration, got %s", last.Kind)
 	}
+	if page := getHTML(t, a, "/screen?parts=context&context_mode=sent"); strings.Contains(page, "Trigger event") {
+		t.Fatal("Last prompt sent names the Event a Trigger")
+	}
 	a.Model.Queue("narration", mock.Reply{Text: "The bronze bell rings out twice."}).
 		Queue("quantifier", harness.QuantifierResult("", "", "ann"))
 	if rep := a.Engine.Retry(t.Context(), ref, last.ID); rep.Refusal != nil {

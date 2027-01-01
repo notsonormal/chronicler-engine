@@ -271,6 +271,9 @@ func (r *Reader) buildSentSlices(
 
 		name := sp.Name
 		switch kind {
+		case prompt.PartEvent, prompt.PartNudge:
+			// An earlier call stored these under a word that no page says.
+			name = ""
 		case prompt.PartMessage:
 			if better, ok := msgNames[sp.Item]; ok {
 				name = better

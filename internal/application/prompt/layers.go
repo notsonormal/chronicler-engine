@@ -381,7 +381,7 @@ func nudgeParts(nudges []string, v preset.Vars) []Part {
 		} else {
 			body = layerSeparator + body
 		}
-		parts = append(parts, Part{Kind: PartNudge, Name: "Trigger nudge", Text: body})
+		parts = append(parts, Part{Kind: PartNudge, Name: "Nudge", Text: body})
 	}
 	if len(parts) == 0 {
 		return nil
@@ -402,7 +402,7 @@ func eventParts(direction string) []Part {
 	body := "Trigger direction: " + strings.TrimSpace(EscapeXML(direction)) + layerSeparator + eventInstruction
 	return []Part{{
 		Kind: PartEvent,
-		Name: "Trigger event",
+		Name: "Event",
 		Text: eventOpen + "\n" + body + "\n" + eventClose + "\n",
 	}}
 }
