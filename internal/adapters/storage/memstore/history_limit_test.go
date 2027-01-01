@@ -185,3 +185,38 @@ func TestARestoreLeavesOutTheHistoryOfAWorldThatIsGone(t *testing.T) {
 		t.Fatal("the new World has the Undo of the old one")
 	}
 }
+
+// An edit that cannot fit is refused without dropping the history row by row: with this many
+// versions that would take minutes.
+func TestAnEditThatCannotFitIsRefusedSoonAlsoWithALongHistory(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	clock := storetest.NewClock(storetest.BaseTime())
+	shipped, err := memstore.PrepareShipped(storetest.DefaultShipped())
+	storetest.WantOK(t, "PrepareShipped", err)
+	st, err := memstore.OpenWithConfig(memstore.Config{
+		Options: ports.Options{Clock: clock.Now}, Shipped: shipped, MaxBytes: 4 << 20,
+	})
+	storetest.WantOK(t, "OpenWithConfig", err)
+	describe := func(text string) error {
+		clock.Advance(2 * time.Hour)
+		return st.UpdateWorld(ctx, "alpha", func(c *world.Contents) error {
+			c.World.Description = text
+			return nil
+		})
+	}
+	const versions = 2000
+	for i := range versions {
+		storetest.WantOK(t, "edit", describe(strings.Repeat(string(rune('a'+i%26)), 1024)))
+	}
+	start := time.Now()
+	storetest.WantErr(t, "an edit that never fits", describe(strings.Repeat("z", 5<<20)), errtext.ErrStorageLimit)
+	if took := time.Since(start); took > 20*time.Second {
+		t.Fatalf("the refusal took %s", took)
+	}
+	_, history, err := st.WorldHistory(ctx, "alpha")
+	storetest.WantOK(t, "WorldHistory", err)
+	if len(history.Older) != versions {
+		t.Fatalf("%d versions are left, want %d", len(history.Older), versions)
+	}
+}
