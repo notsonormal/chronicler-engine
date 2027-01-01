@@ -7,6 +7,10 @@
     "type": "object",
     "properties": {
       "key": { "type": "string", "minLength": 1 },
+      "name": {
+        "description": "Optional name of a nudge Trigger, for the author. No prompt gets it. An event Trigger is named by narration.name.",
+        "type": "string"
+      },
       "character_id": {
         "oneOf": [
           { "type": "string", "minLength": 1 },
@@ -81,7 +85,7 @@
         ]
       },
       "after": {
-        "description": "Optional count of Narrations. The Trigger fires only once its Objective has been current for that many Narrations. Needs objective.",
+        "description": "Optional count of Narrations. The Trigger fires only once its Objective, or the Objective that it ends, has been current for that many Narrations. Without either, it counts the Narrations of the Game.",
         "oneOf": [
           { "type": "integer", "minimum": 0 },
           { "type": "null" }

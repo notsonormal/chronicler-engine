@@ -33,7 +33,7 @@ func metaBytes(m WorldMeta) int64 {
 func (w World) Bytes() int64 {
 	n := metaBytes(w.WorldMeta)
 	for _, tr := range w.Triggers {
-		n += int64(len(tr.Key)+len(tr.CharacterID)+len(tr.RoomID)+len(tr.RegionID)+len(tr.Objective)+len(tr.Nudge)) +
+		n += int64(len(tr.Key)+len(tr.Name)+len(tr.CharacterID)+len(tr.RoomID)+len(tr.RegionID)+len(tr.Objective)+len(tr.Nudge)) +
 			stringsBytes(tr.Loads.Characters) + stringsBytes(tr.Loads.Lore) + 96
 		if tr.Narration != nil {
 			n += int64(len(tr.Narration.Name)+len(tr.Narration.Direction)) + 32

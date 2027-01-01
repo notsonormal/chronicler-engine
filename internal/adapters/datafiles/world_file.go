@@ -218,6 +218,7 @@ func encodeTriggerDTOs(in []world.Trigger) []triggerDTO {
 		}
 		dto := triggerDTO{
 			Key:         t.Key,
+			Name:        t.Name,
 			CharacterID: t.CharacterID,
 			Repeat:      t.Repeat,
 			RoomID:      t.RoomID,

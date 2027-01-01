@@ -87,6 +87,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 		Triggers: []world.Trigger{
 			{
 				Key:         "trig_1",
+				Name:        "Bell",
 				CharacterID: "char_a",
 				Requirement: &world.TriggerRequirement{Operator: world.OperatorGte, Threshold: 2},
 				Narration:   &world.TriggerNarration{Name: "Bell", Direction: "Ring the bell."},
@@ -112,6 +113,7 @@ func TestBrowserStorageStateAndGameRoundTripEveryField(t *testing.T) {
 				},
 				Objective: "obj_1",
 				After:     &afterVal,
+				Name:      "Bell reminder",
 				Nudge:     "Mention the bell.",
 				Every:     &everyVal,
 			},

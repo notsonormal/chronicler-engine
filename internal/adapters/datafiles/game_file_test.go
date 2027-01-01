@@ -102,6 +102,7 @@ func TestGameFileRoundTripsEveryField(t *testing.T) {
 			},
 			Objective: "obj_1",
 			After:     &afterVal,
+			Name:      "Bell reminder",
 			Nudge:     "Mention the bell.",
 			Every:     &everyVal,
 		}},

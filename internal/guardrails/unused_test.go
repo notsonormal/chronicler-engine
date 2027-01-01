@@ -3,6 +3,7 @@ package guardrails_test
 import (
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/notsonormal/chronicler-engine/internal/guardrails"
@@ -11,7 +12,7 @@ import (
 func TestTheProductCodeFollowsItsRules(t *testing.T) {
 	t.Parallel()
 	repo, _ := repoFiles(t)
-	problems, err := guardrails.ProductProblems(repo.Root, guardrails.KeptForTests)
+	problems, err := guardrails.ProductProblems(repo.Root, guardrails.KeptUnused)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,4 +114,52 @@ const Free = 2
 	if len(problems) != 2 {
 		t.Errorf("problems = %q, want the unkept function and the stale entry", problems)
 	}
+}
+
+func TestWhatOnlyAnEntryWithNoPageYetReachesNeedsNoEntry(t *testing.T) {
+	t.Parallel()
+	module := func(main string) string {
+		return writeModule(t, map[string]string{
+			"go.mod":          "module example.com/m\n\ngo 1.27\n",
+			"cmd/app/main.go": main,
+			"internal/a/a.go": `package a
+
+type Draft struct{}
+
+func (Draft) Orphan() {}
+
+func Add(Draft) { check() }
+
+func check() {}
+
+func Used() {}
+`,
+		})
+	}
+	problems := func(main string, kept map[string]string) []string {
+		t.Helper()
+		got, err := guardrails.UnusedProblems(module(main), kept)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	names := func(problems []string, want ...string) {
+		t.Helper()
+		if len(problems) != len(want) {
+			t.Fatalf("problems = %q, want %q", problems, want)
+		}
+		for _, name := range want {
+			if !slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, name) }) {
+				t.Errorf("problems = %q, want one for %s", problems, name)
+			}
+		}
+	}
+	waiting := "package main\n\nimport \"example.com/m/internal/a\"\n\nfunc main() { a.Used() }\n"
+	kept := map[string]string{"internal/a.Add": guardrails.NoPageYet}
+
+	names(problems(waiting, kept), "internal/a.Draft.Orphan:")
+	names(problems(waiting, map[string]string{"internal/a.Add": "another reason"}), "internal/a.Draft:", "internal/a.check:")
+	called := "package main\n\nimport \"example.com/m/internal/a\"\n\nfunc main() { a.Used(); a.Add(a.Draft{}) }\n"
+	names(problems(called, kept), "KeptUnused names internal/a.Add,", "internal/a.Draft.Orphan:")
 }

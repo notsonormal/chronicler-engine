@@ -137,7 +137,7 @@ func TestMapAndScenariosJSON(t *testing.T) {
 	if emptyScns, err := world.FormatScenariosJSON(nil); err != nil || emptyScns != "[]" {
 		t.Fatalf("FormatScenariosJSON(nil) = (%q, %v), want []", emptyScns, err)
 	}
-	if got := (world.Trigger{Key: ident.TriggerKey("k")}).DisplayName(); got != "k" {
+	if got := (world.Trigger{Key: ident.TriggerKey("k")}).DisplayName(); got != "K" {
 		t.Fatalf("DisplayName fallback = %q", got)
 	}
 	if got := (world.Trigger{Key: "k", Narration: &world.TriggerNarration{Name: "Boom"}}).DisplayName(); got != "Boom" {

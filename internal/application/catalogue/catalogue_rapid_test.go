@@ -845,9 +845,9 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 				if wExists && len(w.Triggers) > 0 && rapid.Bool().Draw(rt, "pickMoveTrig") {
 					tk = w.Triggers[rapid.IntRange(0, len(w.Triggers)-1).Draw(rt, "moveTrigIdx")].Key
 				}
-				dir := catalogue.MoveUp
+				dir := world.MoveUp
 				if rapid.Bool().Draw(rt, "moveDown") {
-					dir = catalogue.MoveDown
+					dir = world.MoveDown
 				}
 				err := triggersSvc.Move(ctx, wk, tk, dir)
 				if !wExists {
@@ -862,26 +862,32 @@ func TestRapidCopyOnEditAndTombstones(t *testing.T) {
 							break
 						}
 					}
+					target := -1
+					if idx >= 0 {
+						step := -1
+						if dir == world.MoveDown {
+							step = 1
+						}
+						moved := w.Triggers[idx]
+						for i := idx + step; i >= 0 && i < len(w.Triggers); i += step {
+							if w.Triggers[i].Objective == moved.Objective && (w.Triggers[i].Nudge == "") == (moved.Nudge == "") {
+								target = i
+								break
+							}
+						}
+					}
 					switch {
 					case idx < 0:
 						if !errors.Is(err, errtext.ErrNotFound) {
 							rt.Fatalf("move missing trigger %q err = %v", tk, err)
 						}
-					case dir == catalogue.MoveUp && idx == 0:
+					case target < 0:
 						if !errors.Is(err, errtext.ErrInvalidInput) {
-							rt.Fatalf("move first trigger up err = %v", err)
-						}
-					case dir == catalogue.MoveDown && idx+1 >= len(w.Triggers):
-						if !errors.Is(err, errtext.ErrInvalidInput) {
-							rt.Fatalf("move last trigger down err = %v", err)
+							rt.Fatalf("move trigger %q past its end err = %v", tk, err)
 						}
 					default:
 						if err != nil {
 							rt.Fatalf("move trigger %q err = %v", tk, err)
-						}
-						target := idx - 1
-						if dir == catalogue.MoveDown {
-							target = idx + 1
 						}
 						w.Triggers = slices.Clone(w.Triggers)
 						w.Triggers[idx], w.Triggers[target] = w.Triggers[target], w.Triggers[idx]

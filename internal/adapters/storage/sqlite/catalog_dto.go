@@ -47,6 +47,7 @@ type storedScenario struct {
 
 type storedTrigger struct {
 	Key         string             `json:"key"`
+	Name        string             `json:"name,omitempty"`
 	CharacterID string             `json:"character_id"`
 	Requirement *storedTriggerReq  `json:"requirement,omitempty"`
 	Narration   *storedTriggerNarr `json:"narration,omitempty"`
@@ -217,6 +218,7 @@ func encodeTriggers(in []world.Trigger) (string, error) {
 	for i, t := range in {
 		st := storedTrigger{
 			Key:         string(t.Key),
+			Name:        t.Name,
 			CharacterID: string(t.CharacterID),
 			Repeat:      t.Repeat,
 			RoomID:      string(t.RoomID),
@@ -250,6 +252,7 @@ func decodeTriggers(raw string) ([]world.Trigger, error) {
 	for i, t := range st {
 		tr := world.Trigger{
 			Key:         ident.TriggerKey(t.Key),
+			Name:        t.Name,
 			CharacterID: ident.CharacterID(t.CharacterID),
 			Repeat:      t.Repeat,
 			RoomID:      ident.RoomID(t.RoomID),
