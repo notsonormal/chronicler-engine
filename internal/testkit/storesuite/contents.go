@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/ports"
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
@@ -185,6 +186,14 @@ func testAddedImagesAreChecked(t *testing.T, design storetest.Design) {
 					return nil
 				}), ports.ErrUnknownImage)
 			}
+
+			// A revert brings a state back as it was, also with an image that is not there.
+			storetest.WantOK(t, "a revert that names a missing image", env.Store.RevertWorld(ctx, "alpha",
+				func(c *world.Contents, _ *world.History, _ time.Time) error {
+					c.Characters["cora"] = world.CardSheet{Name: "Cora", ProfileImage: other}
+					return nil
+				}))
+			storetest.WantOK(t, "delete cora", storetest.DeleteCharacter(ctx, env.Store, "alpha", "cora"))
 
 			img := storetest.MakeImage(world.ImagePNG, []byte("portrait"))
 			path := world.UploadedImagePrefix + img.Hash
