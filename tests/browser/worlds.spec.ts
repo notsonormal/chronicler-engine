@@ -814,6 +814,7 @@ async function browserDrawnControls(page: Page): Promise<string[]> {
   );
 }
 
+// [docs/specs/browser_worlds.md] SCENARIO: 33
 test("every control of the World editor has the look of the dashboard", needsLayout, async ({ page, launch }) => {
   const engine = await launch();
   await openDashboard(page, engine);
@@ -840,6 +841,7 @@ test("every control of the World editor has the look of the dashboard", needsLay
   expect(found).toEqual([]);
 });
 
+// [docs/specs/browser_worlds.md] SCENARIO: 34
 test("the finding of a hidden Room leads to the list that shows it", needsLayout, async ({ page, launch }) => {
   const engine = await launch();
   await openDashboard(page, engine);

@@ -331,3 +331,19 @@ Given an Event with a number in its condition
 When the client types "1e" in that field
 Then the field says that it was not saved, and the Event keeps the number
 ```
+
+#### Scenario 33: No control of the World editor keeps the look of the browser
+
+```gherkin
+Given a World with a part of each kind
+When the client visits each screen of the editor and the Quick setup
+Then no field, choice or button has the browser's own background
+```
+
+#### Scenario 34: The finding of a hidden Room leads to the list that shows it
+
+```gherkin
+Given a World with a hidden Room that nothing shows
+When the client follows its finding in "Check this World"
+Then the page of the Room has the focus on "Shown by Objectives"
+```
