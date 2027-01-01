@@ -264,3 +264,13 @@ Then the stored image is a PNG of 2048 by 1536 with its transparency kept
 When the client POST /worlds/test/characters with a 4000 by 3000 opaque PNG in headshot_upload
 Then the stored image is a JPEG of 2048 by 1536
 ```
+
+#### Scenario 21: Deleting a Character takes her out of the starting scenarios and of what Triggers load, and the confirmation says so
+
+```gherkin
+Given a World "redmist_estate" whose starting scenario lists "gabriella" and "carla", with a Lorebook rule for "gabriella", a Trigger "Gabriella Introduction" that loads her and "carla", and a Trigger that only loads her
+When the client GET /fragment/worlds/redmist_estate/characters/gabriella/delete
+Then the response is 200 and states that Gabriella is taken out of the starting scenario, that "Gabriella Introduction" no longer brings her in, and that the second Trigger is deleted
+When the client POST /worlds/redmist_estate/characters/gabriella/delete with name="Gabriella"
+Then the response is 200 and neither the starting scenario, the Lorebook nor a Trigger loads "gabriella", and the second Trigger is gone
+```

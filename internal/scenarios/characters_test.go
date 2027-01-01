@@ -1376,3 +1376,51 @@ func deleteWorlds(t *testing.T, a *harness.App, keys ...ident.WorldKey) {
 		storetest.WantOK(t, "DeleteWorld", a.Store.DeleteWorld(context.Background(), key))
 	}
 }
+
+// [docs/specs/characters.md] SCENARIO: 21
+func TestDeletingACharacterTakesHerOutOfStartingScenariosAndLoads(t *testing.T) {
+	t.Parallel()
+	w := redmistWorld()
+	w.Scenarios[0].Characters = []ident.CharacterID{"gabriella", "carla"}
+	w.Lorebook.CharacterModes = []world.CharacterLoadRule{{CharacterID: "gabriella", Mode: world.LoadKeyed}}
+	w.Triggers = []world.Trigger{
+		{
+			Key:       "gabriella_intro",
+			Narration: &world.TriggerNarration{Name: "Gabriella Introduction", Direction: "She enters."},
+			Loads:     world.TriggerLoads{Characters: []ident.CharacterID{"gabriella", "carla"}},
+		},
+		{Key: "quiet_arrival", Loads: world.TriggerLoads{Characters: []ident.CharacterID{"gabriella"}}},
+	}
+	a := appWithSingleWorld(t, w, func(s *ports.Shipped) {
+		s.Characters = []world.Character{makeChar(w.Key, "gabriella", "Gabriella"), makeChar(w.Key, "carla", "Carla")}
+	})
+
+	dialog := a.Get("/fragment/worlds/redmist_estate/characters/gabriella/delete")
+	if dialog.Code != http.StatusOK {
+		t.Fatalf("GET delete = %d %q", dialog.Code, dialog.Body)
+	}
+	for _, want := range []string{
+		`Gabriella is taken out of these starting scenarios: <strong>Test Intro</strong>.`,
+		`no longer bring Gabriella in: <strong>Gabriella Introduction</strong>.`,
+		`are deleted, because they only brought Gabriella in: <strong>Quiet arrival</strong>.`,
+	} {
+		if !strings.Contains(dialog.Body.String(), want) {
+			t.Errorf("the confirmation misses %q\n%s", want, dialog.Body)
+		}
+	}
+
+	rec := a.Post("/worlds/redmist_estate/characters/gabriella/delete", url.Values{"name": {"Gabriella"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST delete = %d %q", rec.Code, rec.Body)
+	}
+	stored := storedWorld(t, a, "redmist_estate")
+	if got := stored.Scenarios[0].Characters; !reflect.DeepEqual(got, []ident.CharacterID{"carla"}) {
+		t.Errorf("starting Characters = %v", got)
+	}
+	if got := stored.Lorebook.CharacterModes; len(got) != 0 {
+		t.Errorf("Lorebook rules = %+v", got)
+	}
+	if len(stored.Triggers) != 1 || !reflect.DeepEqual(stored.Triggers[0].Loads.Characters, []ident.CharacterID{"carla"}) {
+		t.Errorf("Triggers = %+v", stored.Triggers)
+	}
+}
