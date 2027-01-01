@@ -101,15 +101,15 @@
 <div class="world-screen world-sheet" data-world-address="{{.Address}}">
 <div class="world-column world-column-form">
 {{template "world-crumbs" .Crumbs}}
-<header class="world-head"><h2 tabindex="-1">Create New World</h2></header>
+<header class="world-head"><h2 tabindex="-1">Quick setup</h2></header>
 <form class="world-quick" id="world-quick-setup" hx-post="/quick-setup" hx-swap="none" hx-disabled-elt="find button" hx-sync="this:drop" data-quick-setup data-keeps-typing>
-<label class="world-field">Name
+<label class="world-field">World name
 <input type="text" name="name" autocomplete="off" required />
 </label>
-<label class="world-field">Description
+<label class="world-field">World description
 <textarea name="description" rows="3"></textarea>
 </label>
-<fieldset><legend>Room</legend>
+<fieldset><legend>Starting Room</legend>
 <label class="world-field">Name
 <input type="text" name="room" autocomplete="off" required />
 </label>
@@ -117,7 +117,7 @@
 <textarea name="room_description" rows="2"></textarea>
 </label>
 </fieldset>
-<fieldset><legend>Character</legend>
+<fieldset><legend>First Character</legend>
 <label class="world-field">Name
 <input type="text" name="character" autocomplete="off" required />
 </label>
