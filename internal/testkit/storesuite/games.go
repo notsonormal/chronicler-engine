@@ -12,6 +12,8 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/errtext"
 	"github.com/notsonormal/chronicler-engine/internal/domain/failure"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/preset"
+	"github.com/notsonormal/chronicler-engine/internal/domain/settings"
 	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/storetest"
@@ -23,6 +25,7 @@ func gamesGroup() group {
 		Scenarios: []scenario{
 			{Name: "active_game_unset_and_missing", Run: testActiveGame},
 			{Name: "create_game_scenarios_and_validation", Run: testCreateGame},
+			{Name: "game_settings_round_trip_create_update_reset", Run: testGameSettingsRoundTrip},
 			{Name: "new_game_starts_with_named_entries_loaded", Run: testNewGameLoadsNamedEntries},
 			{Name: "list_saved_games_paging_and_order", Run: testListSavedGames},
 			{Name: "reset_game_atomicity_and_moves_llm", Run: testResetGame},
@@ -482,3 +485,147 @@ func testDeleteGame(t *testing.T, design storetest.Design) {
 }
 
 func mustGameErr(_ ident.GameID, err error) error { return err }
+
+func testGameSettingsRoundTrip(t *testing.T, design storetest.Design) {
+	ctx := context.Background()
+	forEachBackend(t, design, func(t *testing.T, env *storetest.Env, _ storetest.Backend) {
+		bothModes := []world.NarratorMode{world.ModeNovel, world.ModeInteractiveFiction}
+		customPresets := []preset.Preset{
+			{ID: "gs-sys-1", Name: "GS Sys 1", Type: preset.System, Instructions: "Sys.", AllowedModes: bothModes},
+			{ID: "gs-quant-1", Name: "GS Quant 1", Type: preset.Quantifier, Instructions: "Quant.", AllowedModes: bothModes},
+			{ID: "gs-obj-1", Name: "GS Obj 1", Type: preset.ObjectiveCheck, Instructions: "Obj.", AllowedModes: bothModes},
+			{ID: "gs-imp-1", Name: "GS Imp 1", Type: preset.Impersonate, Instructions: "Imp.", AllowedModes: bothModes},
+			{ID: "gs-opt-1", Name: "GS Opt 1", Type: preset.Options, Instructions: "Opt.", AllowedModes: bothModes},
+		}
+		for _, p := range customPresets {
+			storetest.WantOK(t, "SavePreset "+string(p.ID), env.Store.SavePreset(ctx, p))
+		}
+
+		createSettings := story.GameSettings{
+			NarratorMode: world.ModeInteractiveFiction,
+			Perspective:  world.PerspectiveSecond,
+			Tense:        world.TensePresent,
+			Presets: settings.ModePresetBundle{
+				System:         "gs-sys-1",
+				Quantifier:     "gs-quant-1",
+				ObjectiveCheck: "gs-obj-1",
+				Impersonate:    "gs-imp-1",
+				Options:        "gs-opt-1",
+			},
+			OptionsAlwaysOn: true,
+			AllowRoomChange: true,
+			Nudges:          story.NudgesOff,
+			Events:          story.EventsManual,
+			AuthorsNote:     "Create note.",
+		}
+		updateSettings := story.GameSettings{
+			NarratorMode:    world.ModeNovel,
+			Perspective:     world.PerspectiveThird,
+			Tense:           world.TensePast,
+			Presets:         storetest.DefaultPresetBundle(),
+			OptionsAlwaysOn: false,
+			AllowRoomChange: false,
+			Nudges:          story.NudgesInstant,
+			Events:          story.EventsInstant,
+			AuthorsNote:     "Update note.",
+		}
+
+		requireAllFieldsNonZero(t, "createSettings", reflect.ValueOf(createSettings))
+		requireAllFieldsDiffer(t, "GameSettings", reflect.ValueOf(createSettings), reflect.ValueOf(updateSettings))
+
+		gid, err := env.Store.CreateGame(ctx, story.NewGame{
+			WorldKey:    "alpha",
+			PersonaKey:  "hero-alpha",
+			Name:        "gs-roundtrip",
+			DisplayName: "Round Trip",
+			Settings:    createSettings,
+		})
+		storetest.WantOK(t, "CreateGame", err)
+
+		gotCreated, err := env.Store.Game(ctx, gid)
+		storetest.WantOK(t, "Game after CreateGame", err)
+		if !reflect.DeepEqual(gotCreated.Settings, createSettings) {
+			t.Fatalf("CreateGame settings mismatch:\ngot:  %+v\nwant: %+v", gotCreated.Settings, createSettings)
+		}
+
+		resetID, err := env.Store.ResetGame(ctx, gid, "gs-roundtrip-reset")
+		storetest.WantOK(t, "ResetGame", err)
+		gotReset, err := env.Store.Game(ctx, resetID)
+		storetest.WantOK(t, "Game after ResetGame", err)
+		if !reflect.DeepEqual(gotReset.Settings, createSettings) {
+			t.Fatalf("ResetGame settings mismatch:\ngot:  %+v\nwant: %+v", gotReset.Settings, createSettings)
+		}
+
+		storetest.WantOK(t, "UpdateGameSettings all changed", env.Store.Update(ctx, resetID, func(tx ports.GameTx) error {
+			return tx.UpdateGameSettings("Round Trip Updated", updateSettings)
+		}))
+		gotUpdated, err := env.Store.Game(ctx, resetID)
+		storetest.WantOK(t, "Game after UpdateGameSettings", err)
+		if !reflect.DeepEqual(gotUpdated.Settings, updateSettings) {
+			t.Fatalf("UpdateGameSettings mismatch:\ngot:  %+v\nwant: %+v", gotUpdated.Settings, updateSettings)
+		}
+
+		asymmetric := updateSettings
+		asymmetric.OptionsAlwaysOn = true
+		asymmetric.AllowRoomChange = false
+		storetest.WantOK(t, "UpdateGameSettings asymmetric bools", env.Store.Update(ctx, resetID, func(tx ports.GameTx) error {
+			return tx.UpdateGameSettings("Round Trip Asymmetric", asymmetric)
+		}))
+		gotAsymmetric, err := env.Store.Game(ctx, resetID)
+		storetest.WantOK(t, "Game after asymmetric UpdateGameSettings", err)
+		if !reflect.DeepEqual(gotAsymmetric.Settings, asymmetric) {
+			t.Fatalf("asymmetric UpdateGameSettings mismatch:\ngot:  %+v\nwant: %+v", gotAsymmetric.Settings, asymmetric)
+		}
+	})
+}
+
+func requireAllFieldsNonZero(t *testing.T, prefix string, v reflect.Value) {
+	t.Helper()
+	for v.Kind() == reflect.Pointer {
+		if v.IsNil() {
+			t.Errorf("%s is nil", prefix)
+			return
+		}
+		v = v.Elem()
+	}
+	if v.Kind() == reflect.Struct {
+		typ := v.Type()
+		for i := 0; i < v.NumField(); i++ {
+			sf := typ.Field(i)
+			if !sf.IsExported() {
+				continue
+			}
+			fieldPath := prefix + "." + sf.Name
+			if sf.Anonymous {
+				fieldPath = prefix
+			}
+			requireAllFieldsNonZero(t, fieldPath, v.Field(i))
+		}
+		return
+	}
+	if v.IsZero() {
+		t.Errorf("%s is zero", prefix)
+	}
+}
+
+func requireAllFieldsDiffer(t *testing.T, prefix string, a, b reflect.Value) {
+	t.Helper()
+	if a.Kind() == reflect.Struct {
+		typ := a.Type()
+		for i := 0; i < a.NumField(); i++ {
+			sf := typ.Field(i)
+			if !sf.IsExported() {
+				continue
+			}
+			fieldPath := prefix + "." + sf.Name
+			if sf.Anonymous {
+				fieldPath = prefix
+			}
+			requireAllFieldsDiffer(t, fieldPath, a.Field(i), b.Field(i))
+		}
+		return
+	}
+	if reflect.DeepEqual(a.Interface(), b.Interface()) {
+		t.Errorf("%s did not change between create and update fixtures (%v)", prefix, a.Interface())
+	}
+}

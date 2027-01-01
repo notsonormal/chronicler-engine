@@ -688,17 +688,7 @@ func EncodeBrowserStorageGame(g BrowserStorageGame) (EncodedBrowserStorage, erro
 		CreatedAt:     formatGameTime(g.Game.CreatedAt),
 		UpdatedAt:     formatGameTime(g.Game.UpdatedAt),
 		Failure:       failureCopy,
-		Settings: gameSettingsDTO{
-			NarratorMode:    g.Game.Settings.NarratorMode,
-			Perspective:     g.Game.Settings.Perspective,
-			Tense:           g.Game.Settings.Tense,
-			Presets:         g.Game.Settings.Presets,
-			OptionsAlwaysOn: g.Game.Settings.OptionsAlwaysOn,
-			AllowRoomChange: g.Game.Settings.AllowRoomChange,
-			Nudges:          g.Game.Settings.Nudges.OrDefault(),
-			Events:          g.Game.Settings.Events.OrDefault(),
-			AuthorsNote:     g.Game.Settings.AuthorsNote,
-		},
+		Settings:      gameSettingsToDTO(g.Game.Settings),
 		Dock: gameDockDTO{
 			Offered: slices.Clone(g.Dock.Offered),
 			Failure: dockFailure,
@@ -732,24 +722,8 @@ func DecodeBrowserStorageGame(raw []byte) (BrowserStorageGame, error) {
 	if dto.WorldKey == "" || dto.PersonaKey == "" || strings.TrimSpace(dto.Name) == "" || strings.TrimSpace(dto.DisplayName) == "" {
 		return BrowserStorageGame{}, invalidSave("game requires world_key, persona_key, name, and display_name")
 	}
-	if _, err := story.ParseNarratorMode(string(dto.Settings.NarratorMode)); err != nil {
+	if err := dto.Settings.toDomain().Validate(); err != nil {
 		return BrowserStorageGame{}, invalidSave("%v", err)
-	}
-	if _, err := story.ParsePerspective(string(dto.Settings.Perspective)); err != nil {
-		return BrowserStorageGame{}, invalidSave("%v", err)
-	}
-	if _, err := story.ParseTense(string(dto.Settings.Tense)); err != nil {
-		return BrowserStorageGame{}, invalidSave("%v", err)
-	}
-	if dto.Settings.Nudges != "" {
-		if _, err := story.ParseNudgesMode(string(dto.Settings.Nudges)); err != nil {
-			return BrowserStorageGame{}, invalidSave("%v", err)
-		}
-	}
-	if dto.Settings.Events != "" {
-		if _, err := story.ParseEventsMode(string(dto.Settings.Events)); err != nil {
-			return BrowserStorageGame{}, invalidSave("%v", err)
-		}
 	}
 	createdAt, err := parseGameTime(dto.CreatedAt, "created_at")
 	if err != nil {
@@ -1048,17 +1022,7 @@ func DecodeBrowserStorageGame(raw []byte) (BrowserStorageGame, error) {
 			CreatedAt:   createdAt,
 			UpdatedAt:   updatedAt,
 			Failure:     failureCopy,
-			Settings: story.GameSettings{
-				NarratorMode:    dto.Settings.NarratorMode,
-				Perspective:     dto.Settings.Perspective,
-				Tense:           dto.Settings.Tense,
-				Presets:         dto.Settings.Presets,
-				OptionsAlwaysOn: dto.Settings.OptionsAlwaysOn,
-				AllowRoomChange: dto.Settings.AllowRoomChange,
-				Nudges:          dto.Settings.Nudges.OrDefault(),
-				Events:          dto.Settings.Events.OrDefault(),
-				AuthorsNote:     dto.Settings.AuthorsNote,
-			},
+			Settings:    dto.Settings.toDomain(),
 		},
 		Dock: story.Dock{
 			Offered: slices.Clone(dto.Dock.Offered),
@@ -1099,7 +1063,7 @@ func DecodeBrowserStorageImage(expectedHash string, raw []byte) (world.Image, er
 	}
 	mimeType := string(raw[headerLen : headerLen+mimeLen])
 	data := raw[headerLen+mimeLen:]
-	// The bytes come from the visitor's own session; HashImage only checks their hash and type and never cleans or encodes them.
+	// The bytes come from the visitor's own session, so HashImage hashes them as stored to preserve expectedHash.
 	img, err := catalogue.HashImage(data, "browser storage image")
 	if err != nil {
 		return world.Image{}, invalidSave("invalid browser storage image: %v", err)
