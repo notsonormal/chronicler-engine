@@ -53,13 +53,8 @@ func (s *server) renderCharacterForm(w http.ResponseWriter, r *http.Request, for
 
 func (s *server) createCharacter(w http.ResponseWriter, r *http.Request) {
 	worldKey := ident.WorldKey(r.PathValue("world_key"))
-	s.saveCharacterForm(w, r, createCharacterWords, func(ctx context.Context, card world.Character, uploads catalogue.PortraitUploads) (world.Character, error) {
-		made, err := s.Characters.Create(ctx, worldKey, card, uploads)
-		if err == nil {
-			setAddress(w, render.PartAddress(worldKey, world.PartRef{Kind: world.PartCharacter, Key: string(made.ID)}))
-		}
-		return made, err
-	})
+	s.saveCharacterForm(w, r, createCharacterWords, openingNew(w, worldKey, world.PartCharacter,
+		func(c world.Character) string { return string(c.ID) }, s.Characters.Create))
 }
 
 func (s *server) updateCharacter(w http.ResponseWriter, r *http.Request) {

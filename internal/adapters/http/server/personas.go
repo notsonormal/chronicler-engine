@@ -54,13 +54,8 @@ func (s *server) renderPersonaForm(w http.ResponseWriter, r *http.Request, formC
 
 func (s *server) createWorldPersona(w http.ResponseWriter, r *http.Request) {
 	worldKey := ident.WorldKey(r.PathValue("world_key"))
-	s.savePersonaForm(w, r, createPersonaWords, func(ctx context.Context, card world.Persona, uploads catalogue.PortraitUploads) (world.Persona, error) {
-		made, err := s.Personas.Create(ctx, worldKey, card, uploads)
-		if err == nil {
-			setAddress(w, render.PartAddress(worldKey, world.PartRef{Kind: world.PartPersona, Key: string(made.Key)}))
-		}
-		return made, err
-	})
+	s.savePersonaForm(w, r, createPersonaWords, openingNew(w, worldKey, world.PartPersona,
+		func(c world.Persona) string { return string(c.Key) }, s.Personas.Create))
 }
 
 func (s *server) createFreePersona(w http.ResponseWriter, r *http.Request) {

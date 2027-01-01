@@ -139,6 +139,23 @@ func setAddress(w http.ResponseWriter, address render.WorldAddress) {
 	w.Header().Set(worldAddressHeader, address.String())
 }
 
+// openingNew makes the part that a card form sends, and opens it.
+func openingNew[T any](
+	w http.ResponseWriter,
+	worldKey ident.WorldKey,
+	kind world.PartKind,
+	keyOf func(T) string,
+	create func(context.Context, ident.WorldKey, T, catalogue.PortraitUploads) (T, error),
+) func(context.Context, T, catalogue.PortraitUploads) (T, error) {
+	return func(ctx context.Context, card T, uploads catalogue.PortraitUploads) (T, error) {
+		made, err := create(ctx, worldKey, card, uploads)
+		if err == nil {
+			setAddress(w, render.PartAddress(worldKey, world.PartRef{Kind: kind, Key: keyOf(made)}))
+		}
+		return made, err
+	}
+}
+
 // errorFieldHeader names the field of the sent form that a refusal is about.
 const errorFieldHeader = "X-Chronicler-Error-Field"
 
@@ -181,7 +198,7 @@ func (s *server) worldsPart(ctx context.Context, reader *views.Reader, opts scre
 			return "", err
 		}
 		if found {
-			return s.worldFrame(ctx, reader, frame)
+			return s.worldFrame(ctx, frame)
 		}
 	case render.ScreenStory:
 		editor, found, err := reader.StoryEditor(ctx, address.World, ident.ObjectiveKey(address.SelectedPart().Key))
@@ -205,7 +222,7 @@ func (s *server) worldsPart(ctx context.Context, reader *views.Reader, opts scre
 }
 
 // worldFrame draws the editor. Only the World settings need the pictures to pick from.
-func (s *server) worldFrame(ctx context.Context, reader *views.Reader, frame worldeditor.Frame) (string, error) {
+func (s *server) worldFrame(ctx context.Context, frame worldeditor.Frame) (string, error) {
 	var images []views.PickableImage
 	if frame.Settings != nil {
 		var err error
