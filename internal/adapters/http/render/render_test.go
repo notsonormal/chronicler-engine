@@ -1229,13 +1229,28 @@ func TestStoryLinesGeometryRoutesAndSVGWires(t *testing.T) {
 		`hx-get="/fragment/worlds/tower/objectives/new?objective=first&amp;where=after"`,
 		`hx-post="/worlds/tower/objectives/first"`,
 		`href="#world/tower/edit/objective/first"`,
-		`style="width:200px;height:232px"`,
-		`id="story-box-first" style="left:16px;top:16px"`,
-		`id="story-box-second" style="left:16px;top:116px"`,
+		`style="--width:200px;--height:232px;--phone-width:200px;--phone-height:232px"`,
+		`id="story-box-first" style="--left:16px;--top:16px;--phone-left:16px;--phone-top:16px"`,
+		`id="story-box-second" style="--left:16px;--top:116px;--phone-left:16px;--phone-top:116px"`,
 		`<path class="story-wire is-near" d="M100 80C100 107 100 87 100 114"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("Story lines miss %s\nin %s", want, html)
+		}
+	}
+
+	roomy := worldeditor.StoryBox{Box: storylines.Box{Objective: "first"}, Name: "First", Direction: "Go.", Events: 1, Nudges: 2}
+	wide, err := r.StoryLines(worldeditor.StoryLines{Key: "tower", Columns: 2, Rows: 1, Wide: true, Boxes: []worldeditor.StoryBox{roomy}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`class="story-canvas is-wide" style="--width:296px;--height:180px;--phone-width:200px;`,
+		`<span class="story-box-direction">Go.</span>`,
+		`<span class="story-box-holds">1 Event, 2 Nudges</span>`,
+	} {
+		if !strings.Contains(wide, want) {
+			t.Errorf("wide Story lines miss %s\nin %s", want, wide)
 		}
 	}
 

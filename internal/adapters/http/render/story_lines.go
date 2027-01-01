@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"net/url"
+	"strings"
 
 	"github.com/notsonormal/chronicler-engine/internal/application/worldeditor"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
@@ -12,35 +13,51 @@ import (
 // This file draws the screen "Story lines" and the dialog of a new Objective.
 
 const (
-	storyBoxWidth  = 168
-	storyBoxHeight = 64
-	storyGapX      = 16
-	storyGapY      = 36
-	storyEdge      = 16
+	storyGapX = 16
+	storyGapY = 36
+	storyEdge = 16
+)
+
+// boxSize is the size of the boxes of one picture. A wide box also shows the Direction of its
+// Objective and counts its Events and Nudges. A phone has no room for that.
+type boxSize struct{ width, height int }
+
+var (
+	narrowBox = boxSize{168, 64}
+	wideBox   = boxSize{264, 112}
 )
 
 type storyBoxData struct {
 	Key        string
-	Left       int
-	Top        int
+	At, Phone  storySpot
 	Name       string
 	Place      string
 	Unfinished string
+	Direction  string
+	Holds      string
 	Href       string
 	Selected   bool
 	NewURL     string
 }
+
+type storySpot struct{ Left, Top int }
 
 type storyWireData struct {
 	Path string
 	Near bool
 }
 
+// storyShape is the size of the picture and the ways in it, for one size of its boxes.
+type storyShape struct {
+	Width, Height int
+	Links         []storyWireData
+}
+
 type storyPictureData struct {
-	Width  int
-	Height int
-	Boxes  []storyBoxData
-	Links  []storyWireData
+	Wide  bool
+	Boxes []storyBoxData
+	// Shape goes with wide boxes in a wide picture, and with Phone with the narrow ones.
+	Shape, Phone storyShape
 }
 
 type storyStartData struct {
@@ -79,35 +96,65 @@ func linesHref(key ident.WorldKey, objective string) string {
 	return "#" + LinesAddress(key, ident.ObjectiveKey(objective)).String()
 }
 
-func storyPicture(v worldeditor.StoryLines) storyPictureData {
-	x := func(column int) int { return storyEdge + column*(storyBoxWidth+storyGapX)/2 }
-	y := func(row int) int { return storyEdge + row*(storyBoxHeight+storyGapY) }
-	out := storyPictureData{
+// shape places the boxes of one size and draws the ways between them.
+func shape(v worldeditor.StoryLines, size boxSize) (storyShape, map[ident.ObjectiveKey]storySpot) {
+	x := func(column int) int { return storyEdge + column*(size.width+storyGapX)/2 }
+	y := func(row int) int { return storyEdge + row*(size.height+storyGapY) }
+	out := storyShape{
 		Width:  x(v.Columns) - storyGapX + storyEdge,
 		Height: y(v.Rows) - storyGapY + storyEdge + storyGapY,
 	}
-	spots := make(map[string]storyBoxData, len(v.Boxes))
+	spots := make(map[ident.ObjectiveKey]storySpot, len(v.Boxes))
+	for _, b := range v.Boxes {
+		spots[b.Objective] = storySpot{x(b.Column), y(b.Row)}
+	}
+	bend := storyGapY * 3 / 4
+	for _, l := range v.Links {
+		from, to := spots[l.From], spots[l.To]
+		x1, y1 := from.Left+size.width/2, from.Top+size.height
+		x2, y2 := to.Left+size.width/2, to.Top-2
+		out.Links = append(out.Links, storyWireData{
+			Path: fmt.Sprintf("M%d %dC%d %d %d %d %d %d", x1, y1, x1, y1+bend, x2, y2-bend, x2, y2),
+			Near: string(l.From) == v.Current || string(l.To) == v.Current,
+		})
+	}
+	return out, spots
+}
+
+// holds counts the Events and Nudges of a box in words.
+func holds(events, nudges int) string {
+	var parts []string
+	if events > 0 {
+		parts = append(parts, fmt.Sprintf("%d %s", events, pluralWord(events, "Event", "Events")))
+	}
+	if nudges > 0 {
+		parts = append(parts, fmt.Sprintf("%d %s", nudges, pluralWord(nudges, "Nudge", "Nudges")))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func storyPicture(v worldeditor.StoryLines) storyPictureData {
+	size := narrowBox
+	if v.Wide {
+		size = wideBox
+	}
+	out := storyPictureData{Wide: v.Wide}
+	var at, phone map[ident.ObjectiveKey]storySpot
+	out.Shape, at = shape(v, size)
+	out.Phone, phone = shape(v, narrowBox)
 	for _, b := range v.Boxes {
 		key := string(b.Objective)
 		box := storyBoxData{
-			Key: key, Left: x(b.Column), Top: y(b.Row), Name: b.Name, Place: b.Place, Unfinished: b.Unfinished,
+			Key: key, At: at[b.Objective], Phone: phone[b.Objective], Name: b.Name, Place: b.Place, Unfinished: b.Unfinished,
 			Href: LinesAddress(v.Key, b.Objective).String(), Selected: key == v.Current,
+		}
+		if v.Wide {
+			box.Direction, box.Holds = b.Direction, holds(b.Events, b.Nudges)
 		}
 		if box.Selected {
 			box.NewURL = newObjectiveURL(string(v.Key), key) + "&where=" + worldeditor.SpotAfter
 		}
-		spots[key] = box
 		out.Boxes = append(out.Boxes, box)
-	}
-	bend := storyGapY * 3 / 4
-	for _, l := range v.Links {
-		from, to := spots[string(l.From)], spots[string(l.To)]
-		x1, y1 := from.Left+storyBoxWidth/2, from.Top+storyBoxHeight
-		x2, y2 := to.Left+storyBoxWidth/2, to.Top-2
-		out.Links = append(out.Links, storyWireData{
-			Path: fmt.Sprintf("M%d %dC%d %d %d %d %d %d", x1, y1, x1, y1+bend, x2, y2-bend, x2, y2),
-			Near: from.Selected || to.Selected,
-		})
 	}
 	return out
 }

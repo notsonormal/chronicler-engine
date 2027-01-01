@@ -11,7 +11,7 @@ function fitStoryPicture() {
   const canvas = document.querySelector(".story-canvas");
   if (!canvas) return;
   const room = canvas.parentElement.clientWidth;
-  canvas.style.zoom = Math.max(SMALLEST_STORY_ZOOM, Math.min(1, room / canvas.dataset.width));
+  canvas.style.zoom = Math.max(SMALLEST_STORY_ZOOM, Math.min(1, room / parseFloat(getComputedStyle(canvas).width)));
 }
 
 const ROOM_FOR_PLUS = 36;

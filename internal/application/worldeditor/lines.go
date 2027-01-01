@@ -21,6 +21,7 @@ type StoryLines struct {
 	CanRedo bool
 
 	Columns, Rows int
+	Wide          bool
 	Boxes         []StoryBox
 	Links         []storylines.Link
 
@@ -35,7 +36,8 @@ type StoryLines struct {
 // StoryBox is one Objective in the picture.
 type StoryBox struct {
 	storylines.Box
-	Name, Place, Unfinished string
+	Name, Place, Unfinished, Direction string
+	Events, Nudges                     int
 }
 
 type StoryStart struct {
@@ -62,10 +64,20 @@ func (r *Reader) Lines(ctx context.Context, key ident.WorldKey, selected ident.O
 func storyLines(c world.Contents, selected ident.ObjectiveKey) StoryLines {
 	w := c.World
 	drawn := storylines.Draw(w.Objectives)
-	lines := StoryLines{Key: w.Key, Name: w.Name, Columns: drawn.Columns, Rows: drawn.Rows, Links: drawn.Links}
+	lines := StoryLines{Key: w.Key, Name: w.Name, Columns: drawn.Columns, Rows: drawn.Rows, Wide: drawn.Wide, Links: drawn.Links}
 	for _, box := range drawn.Boxes {
 		o, _ := w.Objective(box.Objective)
-		lines.Boxes = append(lines.Boxes, StoryBox{Box: box, Name: o.DisplayName(), Place: w.PlaceName(o.Place), Unfinished: unfinished(w, o)})
+		drawnBox := StoryBox{Box: box, Name: o.DisplayName(), Place: w.PlaceName(o.Place), Unfinished: unfinished(w, o), Direction: o.Direction}
+		for _, t := range w.Triggers {
+			switch {
+			case t.Objective != o.Key:
+			case t.Kind() == world.TriggerEvent:
+				drawnBox.Events++
+			default:
+				drawnBox.Nudges++
+			}
+		}
+		lines.Boxes = append(lines.Boxes, drawnBox)
 	}
 	for _, s := range w.Scenarios {
 		start := StoryStart{Scenario: s.Name}

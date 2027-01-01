@@ -16,6 +16,7 @@ Endpoints:
 Given a World whose Objective "Dinner" needs "The park" and "The plaza", which both need "The mall"
 When the client requests GET /screen?parts=worlds with the World's address of Story lines
 Then the picture holds one box for each Objective and one line for each need, and each line goes down
+And each box shows its Direction, because no more than two stand side by side
 And the side names the starting Objectives of each starting scenario
 And an Objective without a Direction or an End condition says what it needs
 And there is nothing to undo

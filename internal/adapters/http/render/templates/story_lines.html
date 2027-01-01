@@ -5,10 +5,12 @@
 <div class="lines-map">
 <p class="lines-rule">An Objective starts when every Objective with an arrow into it has ended.</p>
 <section class="story-picture" aria-label="Story lines" tabindex="0">
-{{with .Picture}}{{if .Boxes}}<div class="story-canvas" data-width="{{.Width}}" style="width:{{.Width}}px;height:{{.Height}}px">
-<svg width="{{.Width}}" height="{{.Height}}" aria-hidden="true"><defs><marker id="story-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs>{{range .Links}}<path class="story-wire{{if .Near}} is-near{{end}}" d="{{.Path}}" marker-end="url(#story-arrow)"/>{{end}}</svg>
-{{range .Boxes}}<div class="story-box{{if .Selected}} is-selected{{end}}" id="story-box-{{.Key}}" style="left:{{.Left}}px;top:{{.Top}}px">
-<button type="button" class="story-box-name" data-world-go="{{.Href}}"{{if .Selected}} aria-current="true"{{end}}><b>{{.Name}}</b><span>{{if .Unfinished}}<em class="story-unfinished">{{.Unfinished}}</em>{{else}}{{.Place}}{{end}}</span></button>
+{{with .Picture}}{{if .Boxes}}<div class="story-canvas{{if .Wide}} is-wide{{end}}" style="--width:{{.Shape.Width}}px;--height:{{.Shape.Height}}px;--phone-width:{{.Phone.Width}}px;--phone-height:{{.Phone.Height}}px">
+<svg class="story-arrows" aria-hidden="true"><defs><marker id="story-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs></svg>
+<svg class="story-ways" aria-hidden="true">{{template "story-wires" .Shape.Links}}</svg>
+<svg class="story-ways is-phone" aria-hidden="true">{{template "story-wires" .Phone.Links}}</svg>
+{{range .Boxes}}<div class="story-box{{if .Selected}} is-selected{{end}}" id="story-box-{{.Key}}" style="--left:{{.At.Left}}px;--top:{{.At.Top}}px;--phone-left:{{.Phone.Left}}px;--phone-top:{{.Phone.Top}}px">
+<button type="button" class="story-box-name" data-world-go="{{.Href}}"{{if .Selected}} aria-current="true"{{end}}><b>{{.Name}}</b>{{if .Direction}}<span class="story-box-direction">{{.Direction}}</span>{{end}}<span>{{if .Unfinished}}<em class="story-unfinished">{{.Unfinished}}</em>{{else}}{{.Place}}{{end}}</span>{{if .Holds}}<span class="story-box-holds">{{.Holds}}</span>{{end}}</button>
 {{if .NewURL}}<button type="button" class="story-box-new" id="story-box-new" title="+ Objective after this" aria-label="+ Objective after {{.Name}}" hx-get="{{.NewURL}}" hx-target="#edit-dialog-body" hx-swap="innerHTML">+</button>{{end}}
 </div>{{end}}
 </div>{{else}}<div class="story-empty"><p>This World has no Objectives. In such a World, players do what they like, and nothing pulls them along.</p><p>To give it a story, add its first Objective: one beat of the story, with a Direction for the narrator and an End condition.</p></div>{{end}}{{end}}
@@ -50,3 +52,5 @@
 </form>
 </div>
 {{end}}
+
+{{define "story-wires"}}{{range .}}<path class="story-wire{{if .Near}} is-near{{end}}" d="{{.Path}}" marker-end="url(#story-arrow)"/>{{end}}{{end}}

@@ -115,10 +115,11 @@ func TestStoryLinesDrawTheObjectivesAndSayWhereTheyStart(t *testing.T) {
 	})
 	body := getHTML(t, a, storyScreen)
 	picture, side, _ := strings.Cut(body, `class="lines-drawer"`)
-	if boxes, lines := strings.Count(picture, `id="story-box-`), strings.Count(picture, `class="story-wire`); boxes != 4 || lines != 4 {
-		t.Errorf("the picture holds %d boxes and %d lines, want 4 and 4", boxes, lines)
+	if boxes, lines := strings.Count(picture, `id="story-box-`), strings.Count(picture, `class="story-wire`); boxes != 4 || lines != 2*4 {
+		t.Errorf("the picture holds %d boxes and %d lines, want 4 and 4 for each size of box", boxes, lines)
 	}
 	contains(t, picture, "needs its Direction and its End condition")
+	contains(t, picture, `class="story-box-direction"`)
 	for _, wire := range regexp.MustCompile(`d="M\d+ (\d+)C[^"]* (\d+)"`).FindAllStringSubmatch(picture, -1) {
 		from, _ := strconv.Atoi(wire[1])
 		if to, _ := strconv.Atoi(wire[2]); from >= to {

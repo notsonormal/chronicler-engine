@@ -29,7 +29,9 @@ type Step struct {
 // Picture places each Objective on a grid. A box is two columns wide.
 type Picture struct {
 	Columns, Rows int
-	Boxes         []Box
+	// Wide says that at most two boxes stand side by side, so each has room for more than its name.
+	Wide  bool
+	Boxes []Box
 	Links         []Link
 }
 
@@ -84,6 +86,7 @@ func Draw(objectives []world.Objective) Picture {
 			p.Links = append(p.Links, Link{From: need, To: key})
 		}
 	}
+	p.Wide = p.Columns <= 2*2
 	return p
 }
 

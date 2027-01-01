@@ -40,12 +40,20 @@
 
 .story-canvas {
     position: relative;
+    width: var(--width);
+    height: var(--height);
     margin: 0 auto;
 }
 
 .story-canvas svg {
     position: absolute;
     inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.story-ways.is-phone {
+    display: none;
 }
 
 .story-wire {
@@ -62,10 +70,31 @@
     fill: #9a9a9a;
 }
 
+/* The two sizes of a box are boxSize in render/story_lines.go. */
 .story-box {
     position: absolute;
+    top: var(--top);
+    left: var(--left);
     width: 168px;
     height: 64px;
+}
+
+.is-wide .story-box {
+    width: 264px;
+    height: 112px;
+}
+
+.is-wide .story-box b {
+    -webkit-line-clamp: 1;
+}
+
+.story-box .story-box-direction {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin: 2px 0;
+    white-space: normal;
+    line-height: 1.35;
 }
 
 .story-box-name {
@@ -230,5 +259,37 @@
         overflow-y: visible;
         border-left: none;
         border-top: 1px solid var(--color-border);
+    }
+}
+
+@media (max-width: 768px) {
+    .story-canvas {
+        width: var(--phone-width);
+        height: var(--phone-height);
+    }
+
+    .story-ways {
+        display: none;
+    }
+
+    .story-ways.is-phone {
+        display: block;
+    }
+
+    .story-box,
+    .is-wide .story-box {
+        top: var(--phone-top);
+        left: var(--phone-left);
+        width: 168px;
+        height: 64px;
+    }
+
+    .is-wide .story-box b {
+        -webkit-line-clamp: 2;
+    }
+
+    .story-box .story-box-direction,
+    .story-box .story-box-holds {
+        display: none;
     }
 }
