@@ -2,6 +2,7 @@ package scenarios_test
 
 import (
 	"context"
+	"encoding/json"
 	"html"
 	"regexp"
 	"testing"
@@ -69,11 +70,21 @@ func seedOffered(t *testing.T, a *harness.App, items []string) {
 
 func currentDock(t *testing.T, a *harness.App) story.Dock {
 	t.Helper()
-	d, err := a.Store.Dock(context.Background(), a.Game)
+	rec := a.Get("/debug/state")
+	if rec.Code != 200 {
+		t.Fatalf("GET /debug/state = %d: %s", rec.Code, rec.Body)
+	}
+	var dbg struct {
+		CurrentOptions []string `json:"current_options"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &dbg); err != nil {
+		t.Fatalf("decode /debug/state: %v (%s)", err, rec.Body)
+	}
+	view, err := a.Reader.OptionsDock(context.Background(), a.Game)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return d
+	return story.Dock{Offered: dbg.CurrentOptions, Failure: view.Failure}
 }
 
 func dockNotice(body string) string {

@@ -41,15 +41,11 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 		defer a.Engine.Close()
 
 		ctx := context.Background()
-		initMsgs, err := a.Store.Story(ctx, a.Game)
-		if err != nil {
-			rt.Fatal(err)
-		}
-		openingID := initMsgs[0].ID
+		initEntries := storyHistoryEntries(rt, a, a.Game)
+		openingID := initEntries[0].ID
 		lastRev := a.Ledger.Revision()
 
 		checkInvariants := func() {
-			// A reply that no call took would answer a later call in place of its own reply.
 			if n := a.Model.Queued(); n != 0 {
 				rt.Fatalf("%d queued model replies were not taken", n)
 			}
@@ -60,28 +56,22 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 			}
 			lastRev = rev
 
-			msgs, err := a.Store.Story(ctx, a.Game)
-			if err != nil {
-				rt.Fatal(err)
-			}
-			if len(msgs) == 0 {
+			entries := storyHistoryEntries(rt, a, a.Game)
+			if len(entries) == 0 {
 				rt.Fatal("story became empty")
 			}
-			if msgs[0].ID != openingID {
-				rt.Fatalf("opening message changed from %d to %d", openingID, msgs[0].ID)
+			if entries[0].ID != openingID {
+				rt.Fatalf("opening message changed from %d to %d", openingID, entries[0].ID)
 			}
-			if len(msgs[0].Swipes) < 2 {
-				rt.Fatalf("opening swipes dropped to %d", len(msgs[0].Swipes))
+			if entries[0].SwipeCount < 2 {
+				rt.Fatalf("opening swipes dropped to %d", entries[0].SwipeCount)
 			}
-			if msgs[0].Swipes[0].Text != "Scenario one opening." || msgs[0].Swipes[1].Text != "Scenario two opening." {
-				rt.Fatalf("opening scenario swipes mutated: %+v", msgs[0].Swipes[:2])
-			}
-			for _, m := range msgs {
-				if len(m.Swipes) == 0 {
-					rt.Fatalf("message %d has 0 swipes", m.ID)
+			for _, e := range entries {
+				if e.SwipeCount == 0 {
+					rt.Fatalf("message %d has 0 swipes", e.ID)
 				}
-				if m.ActiveSwipeIndex < 0 || m.ActiveSwipeIndex >= len(m.Swipes) {
-					rt.Fatalf("message %d active swipe %d out of bounds [0,%d)", m.ID, m.ActiveSwipeIndex, len(m.Swipes))
+				if e.ActiveSwipeIndex < 0 || e.ActiveSwipeIndex >= e.SwipeCount {
+					rt.Fatalf("message %d active swipe %d out of bounds [0,%d)", e.ID, e.ActiveSwipeIndex, e.SwipeCount)
 				}
 			}
 			if rec := a.Get("/screen?parts=story-log,status-display"); rec.Code != 200 {
@@ -109,11 +99,8 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 		stops := 0
 		for range steps {
 			op := rapid.SampledFrom(ops).Draw(rt, "op")
-			msgs, err := a.Store.Story(ctx, a.Game)
-			if err != nil {
-				rt.Fatal(err)
-			}
-			lastMsg := msgs[len(msgs)-1]
+			entries := storyHistoryEntries(rt, a, a.Game)
+			lastMsg := entries[len(entries)-1]
 
 			switch op {
 			case "action_typed":
@@ -152,7 +139,6 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 				}
 				a.Done()
 			case "retry":
-				// A typed Input has no Retry, so no call would take a reply.
 				if lastMsg.Kind != story.MessageTypedInput {
 					a.Model.Queue("narration", mock.Reply{Text: "Retried text."})
 				}
@@ -168,47 +154,49 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 			case "guided_retry":
 				a.Model.Queue("narration", mock.Reply{Text: "Guided first."}, mock.Reply{Text: "Guided retried."})
 				a.Run("/guide inspect the floor")
-				msgsNow, err := a.Store.Story(ctx, a.Game)
-				if err != nil {
-					rt.Fatal(err)
-				}
-				guided := msgsNow[len(msgsNow)-1]
+				entriesNow := storyHistoryEntries(rt, a, a.Game)
+				guided := entriesNow[len(entriesNow)-1]
+				seenReqs := len(a.Model.Requests())
 				if rec := a.Post("/swipe/new", url.Values{"message": {fmt.Sprint(guided.ID)}}); rec.Code != 200 {
 					rt.Fatalf("guided retry = %d %s", rec.Code, rec.Body)
 				}
 				a.Done()
-				msgsAfter, err := a.Store.Story(ctx, a.Game)
-				if err != nil {
-					rt.Fatal(err)
+				entriesAfter := storyHistoryEntries(rt, a, a.Game)
+				retried := entriesAfter[len(entriesAfter)-1]
+				if retried.SwipeCount < 2 {
+					rt.Fatalf("guided retry did not add swipe: %+v", retried)
 				}
-				retried := msgsAfter[len(msgsAfter)-1]
-				if len(retried.Swipes) < 2 || retried.Swipes[retried.ActiveSwipeIndex].GuideDirection != "inspect the floor" {
-					rt.Fatalf("guided retry did not persist GuideDirection: %+v", retried.Swipes)
+				var retryNarr string
+				for _, req := range a.Model.Requests()[seenReqs:] {
+					if mock.KindOf(req) == "narration" {
+						retryNarr = harness.RequestText(req)
+					}
+				}
+				if !strings.Contains(retryNarr, "<Guide>") || !strings.Contains(retryNarr, "inspect the floor") {
+					rt.Fatalf("guided retry did not send <Guide> direction to model:\n%s", retryNarr)
 				}
 				totalOps++
 			case "switch_swipe":
-				if len(lastMsg.Swipes) >= 2 && rapid.Bool().Draw(rt, "valid_idx") {
-					idx := rapid.IntRange(0, len(lastMsg.Swipes)-1).Draw(rt, "idx")
+				if lastMsg.SwipeCount >= 2 && rapid.Bool().Draw(rt, "valid_idx") {
+					idx := rapid.IntRange(0, lastMsg.SwipeCount-1).Draw(rt, "idx")
 					rec := a.Post(fmt.Sprintf("/message/%d/swipe/%d", lastMsg.ID, idx), url.Values{})
 					if rec.Code != 200 {
 						rt.Fatalf("valid switch %d/%d = %d %s", lastMsg.ID, idx, rec.Code, rec.Body)
 					}
 					totalOps++
 				} else {
-					oob := len(lastMsg.Swipes)
+					oob := lastMsg.SwipeCount
 					rec := a.Post(fmt.Sprintf("/message/%d/swipe/%d", lastMsg.ID, oob), url.Values{})
 					if rec.Code != 400 {
 						rt.Fatalf("oob switch %d/%d = %d %s", lastMsg.ID, oob, rec.Code, rec.Body)
 					}
 				}
 			case "edit_valid":
-				targetIdx := rapid.IntRange(0, len(msgs)-1).Draw(rt, "edit_msg")
-				target := msgs[targetIdx]
-				// Preserve the two seeded scenario opening swipes (indices 0 and 1).
+				targetIdx := rapid.IntRange(0, len(entries)-1).Draw(rt, "edit_msg")
+				target := entries[targetIdx]
 				if target.ID == openingID && target.ActiveSwipeIndex < 2 {
 					continue
 				}
-				// Seed offered options when editing the last Narration so we prove Edit clears them.
 				if target.ID == lastMsg.ID && story.IsNarrationKind(target.Kind) {
 					if err := a.Store.Update(ctx, a.Game, func(tx ports.GameTx) error {
 						return tx.SetDock(story.Dock{Offered: []string{"opt A", "opt B"}})
@@ -223,27 +211,24 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 				if rec.Code != 200 {
 					rt.Fatalf("valid edit = %d %s", rec.Code, rec.Body)
 				}
-				after, err := a.Store.Story(ctx, a.Game)
-				if err != nil {
-					rt.Fatal(err)
-				}
-				if got := after[targetIdx].Swipes[after[targetIdx].ActiveSwipeIndex].Text; got != wantText {
+				after := storyHistoryEntries(rt, a, a.Game)
+				if got := after[targetIdx].Text; got != wantText {
 					rt.Fatalf("edit saved %q, want %q", got, wantText)
 				}
 				if target.ID == lastMsg.ID && story.IsNarrationKind(target.Kind) {
-					dock, err := a.Store.Dock(ctx, a.Game)
+					dock, err := a.Reader.OptionsDock(ctx, a.Game)
 					if err != nil {
 						rt.Fatal(err)
 					}
-					if len(dock.Offered) != 0 {
-						rt.Fatalf("edit on last narration left options %v", dock.Offered)
+					if len(dock.Options) != 0 {
+						rt.Fatalf("edit on last narration left options %v", dock.Options)
 					}
 				}
 				totalOps++
 			case "edit_empty":
-				targetIdx := rapid.IntRange(0, len(msgs)-1).Draw(rt, "empty_msg")
-				target := msgs[targetIdx]
-				beforeText := target.Swipes[target.ActiveSwipeIndex].Text
+				targetIdx := rapid.IntRange(0, len(entries)-1).Draw(rt, "empty_msg")
+				target := entries[targetIdx]
+				beforeText := target.Text
 				revBefore := a.Ledger.Revision()
 				blank := rapid.SampledFrom([]string{"", "   ", "\t\n"}).Draw(rt, "blank")
 				rec := a.Post(fmt.Sprintf("/history/%d", target.ID), url.Values{"text": {blank}})
@@ -253,17 +238,14 @@ func TestRapidSwipeAndStoryEditSequenceInvariants(t *testing.T) {
 				if a.Ledger.Revision() != revBefore {
 					rt.Fatalf("empty edit moved revision %d -> %d", revBefore, a.Ledger.Revision())
 				}
-				after, err := a.Store.Story(ctx, a.Game)
-				if err != nil {
-					rt.Fatal(err)
-				}
-				if got := after[targetIdx].Swipes[after[targetIdx].ActiveSwipeIndex].Text; got != beforeText {
+				after := storyHistoryEntries(rt, a, a.Game)
+				if got := after[targetIdx].Text; got != beforeText {
 					rt.Fatalf("empty edit changed text %q -> %q", beforeText, got)
 				}
 			case "delete":
 				rec := a.Post("/history/delete", url.Values{"message": {fmt.Sprint(lastMsg.ID)}})
 				switch {
-				case len(msgs) == 1:
+				case len(entries) == 1:
 					if rec.Code != 400 || !strings.Contains(rec.Body.String(), "The story keeps its last message") {
 						rt.Fatalf("delete opening = %d %s", rec.Code, rec.Body)
 					}

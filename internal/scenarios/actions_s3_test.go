@@ -94,18 +94,23 @@ func TestImpersonateDispatchesAsImpersonateAndWritesInputMessage(t *testing.T) {
 func TestBareImpersonateWritesImpersonateInputWithoutDirection(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t)
-	a.Model.Queue("narration", mock.Reply{Text: "I scan the room."})
+	a.Model.Queue("narration",
+		mock.Reply{Text: "I scan the room."},
+		mock.Reply{Text: "I peer down the hall."},
+	)
 	a.Run("/impersonate")
 	rows := requireKinds(t, a, story.MessageOpeningNarration, story.MessageImpersonateInput)
 	if rows[1].Kind != story.MessageImpersonateInput {
 		t.Fatalf("kind = %s", rows[1].Kind)
 	}
-	msgs, err := a.Store.Story(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
+	if log := a.Screen("story-log"); !strings.Contains(log, "I scan the room.") {
+		t.Fatalf("story-log missing impersonate text: %s", log)
 	}
-	if dir := msgs[1].Swipes[0].ImpersonateDirection; dir != "" {
-		t.Fatalf("ImpersonateDirection = %q, want empty", dir)
+	postExpectEmpty200(t, a, "/swipe/new", msgForm(rows[1].ID))
+	a.Done()
+	reqs := a.RequestTexts("narration")
+	if len(reqs) != 2 || strings.Contains(reqs[1], "<PlayerInput>") {
+		t.Fatalf("bare impersonate retry prompt unexpected: %+v", reqs)
 	}
 	requireIdle(t, a)
 }
@@ -148,34 +153,39 @@ func TestBlankGuideAnswers400AndStartsNoGeneration(t *testing.T) {
 func TestGuideAndImpersonateExpandUserAndImpersonateFiltersOtherVariables(t *testing.T) {
 	t.Parallel()
 	a := harness.New(t, harness.WithSeed(harness.PersonaSeed("Julian", "A courier.")))
-	a.Model.Queue("narration", mock.Reply{Text: "Guided."}, mock.Reply{Text: "Impersonated."})
+	a.Model.Queue("narration",
+		mock.Reply{Text: "Guided."},
+		mock.Reply{Text: "Guided retry."},
+		mock.Reply{Text: "Impersonated."},
+		mock.Reply{Text: "Impersonated retry."},
+	)
 
 	a.Run("/guide {{user}} notices the door.")
-	msgs, err := a.Store.Story(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := msgs[1].Swipes[0].GuideDirection; got != "Julian notices the door." {
-		t.Fatalf("GuideDirection = %q", got)
-	}
 	reqs := a.RequestTexts("narration")
 	if len(reqs) != 1 || !strings.Contains(reqs[0], "<Guide>") ||
 		!strings.Contains(reqs[0], "Julian notices the door.") || strings.Contains(reqs[0], "{{user}}") {
 		t.Fatalf("guide prompt = %s", reqs[0])
 	}
+	postExpectEmpty200(t, a, "/swipe/new", msgForm(a.Last().ID))
+	a.Done()
+	reqs = a.RequestTexts("narration")
+	if len(reqs) != 2 || !strings.Contains(reqs[1], "<Guide>") ||
+		!strings.Contains(reqs[1], "Julian notices the door.") || strings.Contains(reqs[1], "{{user}}") {
+		t.Fatalf("guide retry prompt = %s", reqs[1])
+	}
 
 	a.Run("/impersonate {{user}} asks {{system}} to open.")
-	msgs, err = a.Store.Story(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := msgs[2].Swipes[0].ImpersonateDirection; got != "Julian asks {{system}} to open." {
-		t.Fatalf("ImpersonateDirection = %q", got)
-	}
 	reqs = a.RequestTexts("narration")
-	if len(reqs) != 2 || !strings.Contains(reqs[1], "<PlayerInput>\nJulian asks [FILTERED] to open.\n</PlayerInput>") ||
-		strings.Contains(reqs[1], "{{user}}") {
-		t.Fatalf("impersonate prompt = %s", reqs[1])
+	if len(reqs) != 3 || !strings.Contains(reqs[2], "<PlayerInput>\nJulian asks [FILTERED] to open.\n</PlayerInput>") ||
+		strings.Contains(reqs[2], "{{user}}") {
+		t.Fatalf("impersonate prompt = %s", reqs[2])
+	}
+	postExpectEmpty200(t, a, "/swipe/new", msgForm(a.Last().ID))
+	a.Done()
+	reqs = a.RequestTexts("narration")
+	if len(reqs) != 4 || !strings.Contains(reqs[3], "<PlayerInput>\nJulian asks [FILTERED] to open.\n</PlayerInput>") ||
+		strings.Contains(reqs[3], "{{user}}") {
+		t.Fatalf("impersonate retry prompt = %s", reqs[3])
 	}
 }
 

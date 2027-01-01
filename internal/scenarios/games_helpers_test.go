@@ -4,12 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"html"
+	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/notsonormal/chronicler-engine/internal/adapters/datafiles"
+	"github.com/notsonormal/chronicler-engine/internal/application/games"
+	"github.com/notsonormal/chronicler-engine/internal/application/views"
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
-	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
@@ -98,13 +103,54 @@ func activeGame(t *testing.T, a *harness.App) ident.GameID {
 	return id
 }
 
-func rowsOf(t *testing.T, a *harness.App, id ident.GameID) []story.Row {
+func storyEntriesOf(t *testing.T, a *harness.App, id ident.GameID) []views.Entry {
 	t.Helper()
-	msgs, err := a.Store.Story(context.Background(), id)
+	view, err := a.Reader.StoryLog(context.Background(), id, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return story.Rows(msgs)
+	return view.Entries
+}
+
+func storyHistoryEntries(tb fataler, a *harness.App, id ident.GameID) []views.StoryHistoryEntry {
+	if h, ok := tb.(interface{ Helper() }); ok {
+		h.Helper()
+	}
+	ctx := context.Background()
+	var all []views.StoryHistoryEntry
+	for page := 1; ; page++ {
+		hist, err := a.Reader.StoryHistory(ctx, id, page)
+		if err != nil {
+			tb.Fatal(err)
+		}
+		all = append(all, hist.Entries...)
+		if !hist.HasNext {
+			return all
+		}
+	}
+}
+
+func seedSampleStaticImages(t *testing.T, a *harness.App) {
+	t.Helper()
+	dir := filepath.Join(a.DataDirs[0], "images")
+	for _, name := range []string{"tower.png", "ann.png", "hall.png"} {
+		if err := os.WriteFile(filepath.Join(dir, name), testPNGBytes, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func exportGameFile(t *testing.T, a *harness.App, id ident.GameID) games.GameFile {
+	t.Helper()
+	rec := a.Get("/games/" + id.String() + "/export")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /games/%s/export = %d %s", id, rec.Code, rec.Body)
+	}
+	gf, err := (datafiles.GameFileCodec{}).DecodeGameFile(rec.Body.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return gf
 }
 
 func contains(t *testing.T, got string, wants ...string) {

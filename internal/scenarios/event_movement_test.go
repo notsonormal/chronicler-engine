@@ -130,7 +130,7 @@ func TestEventRetryThatMovesPlayerHoldsUntilSwipeBack(t *testing.T) {
 		a.Model.Queue("narration", mock.Reply{Text: "A muffled bell."}).Queue("quantifier", nowhere)
 		postExpectEmpty200(t, a, "/rewrite", url.Values{"message": {fmt.Sprint(ev.ID)}, "request": {"Quieter"}})
 		a.Done()
-		postUseDraftOK(t, a, ev.ID, firstReqDraftID(t, a, ev.ID, 0))
+		postUseDraftOK(t, a, ev.ID, firstDraftID(t, a, ev.ID))
 		stands("a used Draft", "room_1")
 
 		switchSwipe(t, a, ev.ID, 0)

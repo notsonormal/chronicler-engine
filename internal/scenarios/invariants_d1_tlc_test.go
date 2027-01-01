@@ -102,18 +102,18 @@ func TestProductionD1Trace(t *testing.T) {
 	if err := a.Store.SetActiveGame(ctx, g1); err != nil {
 		t.Fatal(err)
 	}
-	game1, err := a.Store.Game(ctx, g1)
-	if err != nil {
-		t.Fatal(err)
+	form1, ok1, err := a.Reader.GameSettingsForm(ctx, g1)
+	if err != nil || !ok1 {
+		t.Fatalf("GameSettingsForm(%d): ok=%v err=%v", g1, ok1, err)
 	}
-	game2, err := a.Store.Game(ctx, g2)
-	if err != nil {
-		t.Fatal(err)
+	form2, ok2, err := a.Reader.GameSettingsForm(ctx, g2)
+	if err != nil || !ok2 {
+		t.Fatalf("GameSettingsForm(%d): ok=%v err=%v", g2, ok2, err)
 	}
 	rec.start(observe.Fields{
 		jobspec.FieldGames:   []string{g1.String(), g2.String()},
 		jobspec.FieldActive:  g1.String(),
-		jobspec.FieldToggles: []bool{game1.Settings.OptionsAlwaysOn, game2.Settings.OptionsAlwaysOn},
+		jobspec.FieldToggles: []bool{form1.OptionsAlwaysOn, form2.OptionsAlwaysOn},
 	})
 
 	a.Model.Queue("narration", mock.Reply{Text: "The wind crosses the roof."})
@@ -147,15 +147,14 @@ func TestProductionD1Trace(t *testing.T) {
 		t.Fatalf("POST /rewrite = %d %s", res.Code, res.Body)
 	}
 	a.Done()
-	chats, err := a.Store.RewriteChats(ctx, g1)
+	panel, err := a.Reader.RewritePanel(ctx, g1, rows[len(rows)-1].ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	chat := chats[rows[len(rows)-1].ID]
-	if len(chat.Requests) == 0 || len(chat.Requests[0].Drafts) == 0 {
-		t.Fatalf("expected rewrite draft on message %s, got %+v", lastID, chat)
+	if len(panel.Requests) == 0 || panel.Requests[0].Draft == nil {
+		t.Fatalf("expected rewrite draft on message %s, got %+v", lastID, panel)
 	}
-	draftID := strconv.FormatInt(int64(chat.Requests[0].Drafts[0].ID), 10)
+	draftID := strconv.FormatInt(int64(panel.Requests[0].Draft.ID), 10)
 	if res := a.Post("/rewrite/use", url.Values{"message": {lastID}, "draft": {draftID}}); res.Code != 200 {
 		t.Fatalf("POST /rewrite/use = %d %s", res.Code, res.Body)
 	}

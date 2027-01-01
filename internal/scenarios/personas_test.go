@@ -19,6 +19,7 @@ import (
 	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
 	"github.com/notsonormal/chronicler-engine/internal/domain/world"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
+	"github.com/notsonormal/chronicler-engine/internal/testkit/pages"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/testimages"
 )
 
@@ -37,13 +38,29 @@ func makePersona(worldKey ident.WorldKey, key ident.PersonaKey, name string) wor
 	}
 }
 
-func requirePersona(t *testing.T, a *harness.App, key ident.PersonaKey) world.Persona {
+type personaFormValues struct {
+	Fields map[string]string
+	Sub    string
+}
+
+func readPersonaEditForm(t *testing.T, a *harness.App, path string) personaFormValues {
 	t.Helper()
-	p, err := a.Store.Persona(context.Background(), key)
+	body := getHTML(t, a, path)
+	fields, sub, err := pages.FormValues(body, "editor-dialog-sub")
 	if err != nil {
-		t.Fatalf("Persona(%q): %v", key, err)
+		t.Fatalf("parse %s: %v", path, err)
 	}
-	return p
+	return personaFormValues{Fields: fields, Sub: sub}
+}
+
+func worldPersonaForm(t *testing.T, a *harness.App, worldKey ident.WorldKey, key ident.PersonaKey) personaFormValues {
+	t.Helper()
+	return readPersonaEditForm(t, a, fmt.Sprintf("/fragment/worlds/%s/personas/%s/edit", worldKey, key))
+}
+
+func freePersonaForm(t *testing.T, a *harness.App, key ident.PersonaKey) personaFormValues {
+	t.Helper()
+	return readPersonaEditForm(t, a, fmt.Sprintf("/fragment/personas/%s/edit", key))
 }
 
 // [docs/specs/personas.md] SCENARIO: 1
@@ -70,18 +87,18 @@ func TestCreatingWorldAndFreePersonasSavesFieldsTrimsNameAndDropsBlankInventoryL
 	}
 	expectBumped(t, a, before, rec)
 
-	clara := requirePersona(t, a, "clara_redmist")
-	if clara.WorldKey != "redmist_estate" ||
-		clara.Name != "Clara Redmist" ||
-		clara.Description != "Heir to Redmist." ||
-		clara.Personality != "Sharp and guarded." ||
-		clara.Scenario != "Returns after seven years." ||
-		clara.ExampleDialogue != `"Leave the lamp."` ||
-		clara.Secrets != "Forged the will." ||
-		clara.HeadshotImage != "data/images/clara_head.png" ||
-		clara.ProfileImage != "data/images/clara_prof.png" ||
-		strings.Join(clara.Inventory, "|") != "silver locket|brass key" {
-		t.Fatalf("unexpected world persona: %+v", clara)
+	clara := worldPersonaForm(t, a, "redmist_estate", "clara_redmist")
+	if !strings.Contains(clara.Sub, "World: Redmist Estate") ||
+		clara.Fields["name"] != "Clara Redmist" ||
+		clara.Fields["description"] != "Heir to Redmist." ||
+		clara.Fields["personality"] != "Sharp and guarded." ||
+		clara.Fields["scenario"] != "Returns after seven years." ||
+		clara.Fields["example_dialogue"] != `"Leave the lamp."` ||
+		clara.Fields["secrets"] != "Forged the will." ||
+		clara.Fields["headshot_image"] != "data/images/clara_head.png" ||
+		clara.Fields["profile_image"] != "data/images/clara_prof.png" ||
+		clara.Fields["inventory"] != "silver locket\nbrass key" {
+		t.Fatalf("unexpected world persona form: %+v", clara)
 	}
 
 	before = baseRevision(t, a)
@@ -94,18 +111,18 @@ func TestCreatingWorldAndFreePersonasSavesFieldsTrimsNameAndDropsBlankInventoryL
 	}
 	expectBumped(t, a, before, freeRec)
 
-	kai := requirePersona(t, a, "nomad_kai")
-	if kai.WorldKey != "" ||
-		kai.Name != "Nomad Kai" ||
-		kai.Description != "" ||
-		kai.Personality != "" ||
-		kai.Scenario != "" ||
-		kai.ExampleDialogue != "" ||
-		kai.Secrets != "" ||
-		kai.HeadshotImage != "" ||
-		kai.ProfileImage != "" ||
-		len(kai.Inventory) != 0 {
-		t.Fatalf("unexpected free persona: %+v", kai)
+	kai := freePersonaForm(t, a, "nomad_kai")
+	if !strings.Contains(kai.Sub, "Free Persona (no World)") ||
+		kai.Fields["name"] != "Nomad Kai" ||
+		kai.Fields["description"] != "" ||
+		kai.Fields["personality"] != "" ||
+		kai.Fields["scenario"] != "" ||
+		kai.Fields["example_dialogue"] != "" ||
+		kai.Fields["secrets"] != "" ||
+		kai.Fields["headshot_image"] != "" ||
+		kai.Fields["profile_image"] != "" ||
+		kai.Fields["inventory"] != "" {
+		t.Fatalf("unexpected free persona form: %+v", kai)
 	}
 }
 
@@ -134,8 +151,8 @@ func TestCreatingPersonaRefusesBlankNameBadDuplicateAndDeletedSeedKeysAndSamePla
 			t.Errorf("%s (%s): status = %d %q, want 400", label, path, rec.Code, rec.Body)
 		}
 		if key := ident.PersonaKey(fields["key"]); key != "" && key != "test_resident" && key != "test_player" {
-			if _, err := a.Store.Persona(context.Background(), key); err == nil {
-				t.Errorf("%s (%s): unexpectedly created %q", label, path, key)
+			if check := a.Get("/fragment" + path + "/" + string(key) + "/edit"); check.Code != http.StatusNotFound {
+				t.Errorf("%s (%s): unexpectedly created %q (edit=%d)", label, path, key, check.Code)
 			}
 		}
 	}
@@ -165,10 +182,10 @@ func TestCreatingPersonaRefusesBlankNameBadDuplicateAndDeletedSeedKeysAndSamePla
 	if otherRec.Code != http.StatusOK || freeRec.Code != http.StatusOK {
 		t.Fatalf("cross-place same name failed: other=%d %q, free=%d %q", otherRec.Code, otherRec.Body, freeRec.Code, freeRec.Body)
 	}
-	if p := requirePersona(t, a, "other_resident"); p.WorldKey != "second_world" || p.Name != "Test Resident" {
+	if p := worldPersonaForm(t, a, "second_world", "other_resident"); !strings.Contains(p.Sub, "World: Second World") || p.Fields["name"] != "Test Resident" {
 		t.Fatalf("unexpected other_resident: %+v", p)
 	}
-	if p := requirePersona(t, a, "free_resident"); p.WorldKey != "" || p.Name != "Test Resident" {
+	if p := freePersonaForm(t, a, "free_resident"); !strings.Contains(p.Sub, "Free Persona (no World)") || p.Fields["name"] != "Test Resident" {
 		t.Fatalf("unexpected free_resident: %+v", p)
 	}
 }
@@ -212,16 +229,16 @@ func TestEditingPersonaSavesUpdatesKeepsKeyRefusesDuplicateAndReachesGameCalls(t
 	}
 	expectBumped(t, a, before, rec)
 
-	rowan := requirePersona(t, a, "test_player")
-	if rowan.Key != "test_player" || rowan.Name != "Captain Rowan" ||
-		rowan.Description != "ROWAN_DESC_MARK" ||
-		rowan.HeadshotImage != "data/images/rowan_head.png" ||
-		rowan.ProfileImage != "data/images/rowan_prof.png" ||
-		strings.Join(rowan.Inventory, "|") != "compass|spyglass" {
+	rowan := freePersonaForm(t, a, "test_player")
+	if rowan.Fields["key"] != "test_player" || rowan.Fields["name"] != "Captain Rowan" ||
+		rowan.Fields["description"] != "ROWAN_DESC_MARK" ||
+		rowan.Fields["headshot_image"] != "data/images/rowan_head.png" ||
+		rowan.Fields["profile_image"] != "data/images/rowan_prof.png" ||
+		rowan.Fields["inventory"] != "compass\nspyglass" {
 		t.Fatalf("unexpected updated test_player: %+v", rowan)
 	}
-	if _, err := a.Store.Persona(context.Background(), "hijack"); err == nil {
-		t.Fatal("hijack key should not exist")
+	if check := a.Get("/fragment/personas/hijack/edit"); check.Code != http.StatusNotFound {
+		t.Fatalf("hijack key edit = %d, want 404", check.Code)
 	}
 
 	seen := len(a.Model.Requests())
@@ -262,7 +279,7 @@ func TestEditingPersonaSavesUpdatesKeepsKeyRefusesDuplicateAndReachesGameCalls(t
 	if freeClash.Code != http.StatusBadRequest {
 		t.Fatalf("free name clash = %d %q, want 400", freeClash.Code, freeClash.Body)
 	}
-	if got := requirePersona(t, a, "test_player"); got.Name != "Captain Rowan" {
+	if got := freePersonaForm(t, a, "test_player"); got.Fields["name"] != "Captain Rowan" {
 		t.Fatalf("free persona mutated after 400: %+v", got)
 	}
 
@@ -278,21 +295,21 @@ func TestEditingPersonaSavesUpdatesKeepsKeyRefusesDuplicateAndReachesGameCalls(t
 		t.Fatalf("POST edit world persona = %d %q, want empty 200", worldEdit.Code, worldEdit.Body)
 	}
 	expectBumped(t, a, before, worldEdit)
-	guide := requirePersona(t, a, "local_guide")
-	if guide.Key != "local_guide" || guide.WorldKey != "test" || guide.Name != "Senior Guide" ||
-		guide.Description != "Knows every gate." || guide.HeadshotImage != "data/images/guide_head.png" ||
-		strings.Join(guide.Inventory, "|") != "lantern" {
+	guide := worldPersonaForm(t, a, "test", "local_guide")
+	if guide.Fields["key"] != "local_guide" || !strings.Contains(guide.Sub, "World: Test World") || guide.Fields["name"] != "Senior Guide" ||
+		guide.Fields["description"] != "Knows every gate." || guide.Fields["headshot_image"] != "data/images/guide_head.png" ||
+		guide.Fields["inventory"] != "lantern" {
 		t.Fatalf("unexpected updated world persona: %+v", guide)
 	}
-	if _, err := a.Store.Persona(context.Background(), "hijack_world_key"); err == nil {
-		t.Fatal("hijack_world_key should not exist")
+	if check := a.Get("/fragment/worlds/test/personas/hijack_world_key/edit"); check.Code != http.StatusNotFound {
+		t.Fatalf("hijack_world_key edit = %d, want 404", check.Code)
 	}
 
 	worldClash := postMultipart(t, a, "/worlds/test/personas/local_guide", map[string]string{"name": "  gate warden  "})
 	if worldClash.Code != http.StatusBadRequest {
 		t.Fatalf("world name clash = %d %q, want 400", worldClash.Code, worldClash.Body)
 	}
-	if got := requirePersona(t, a, "local_guide"); got.Name != "Senior Guide" {
+	if got := worldPersonaForm(t, a, "test", "local_guide"); got.Fields["name"] != "Senior Guide" {
 		t.Fatalf("world persona mutated after 400: %+v", got)
 	}
 
@@ -300,8 +317,8 @@ func TestEditingPersonaSavesUpdatesKeepsKeyRefusesDuplicateAndReachesGameCalls(t
 	if copyKeyEdit.Code != http.StatusOK || copyKeyEdit.Body.Len() != 0 {
 		t.Fatalf("POST /personas/copy = %d %q, want empty 200", copyKeyEdit.Code, copyKeyEdit.Body)
 	}
-	if got := requirePersona(t, a, "copy"); got.Name != "Copycat Prime" {
-		t.Fatalf("copy persona name = %q, want Copycat Prime", got.Name)
+	if got := freePersonaForm(t, a, "copy"); got.Fields["name"] != "Copycat Prime" {
+		t.Fatalf("copy persona name = %q, want Copycat Prime", got.Fields["name"])
 	}
 }
 
@@ -399,10 +416,11 @@ func TestDeletingUnusedWorldOrFreePersonaRemovesItAndBlocksKeyReuse(t *testing.T
 	}
 	expectBumped(t, a, before, delFree)
 
-	for _, key := range []ident.PersonaKey{"julian", "wanderer"} {
-		if _, err := a.Store.Persona(context.Background(), key); err == nil {
-			t.Errorf("persona %q still present after delete", key)
-		}
+	if check := a.Get("/fragment/worlds/redmist_estate/personas/julian/edit"); check.Code != http.StatusNotFound {
+		t.Errorf("world persona julian edit = %d, want 404", check.Code)
+	}
+	if check := a.Get("/fragment/personas/wanderer/edit"); check.Code != http.StatusNotFound {
+		t.Errorf("free persona wanderer edit = %d, want 404", check.Code)
 	}
 	if rec := postMultipart(t, a, "/worlds/redmist_estate/personas", map[string]string{"key": "julian", "name": "Julian Reborn"}); rec.Code != http.StatusBadRequest {
 		t.Fatalf("reuse deleted world persona key = %d %q, want 400", rec.Code, rec.Body)
@@ -439,14 +457,14 @@ func TestDeletingPersonaUsedByGamesIsRefusedWith400NamingThoseGames(t *testing.T
 		!strings.Contains(worldDel.Body.String(), "Redmist Second") {
 		t.Fatalf("delete in-use world persona = %d %q", worldDel.Code, worldDel.Body)
 	}
-	_ = requirePersona(t, a, "julian")
+	_ = worldPersonaForm(t, a, "redmist_estate", "julian")
 
 	freeDel := a.Post("/personas/test_player/delete", url.Values{})
 	if freeDel.Code != http.StatusBadRequest ||
 		!strings.Contains(freeDel.Body.String(), "Free Play") {
 		t.Fatalf("delete in-use free persona = %d %q", freeDel.Code, freeDel.Body)
 	}
-	_ = requirePersona(t, a, "test_player")
+	_ = freePersonaForm(t, a, "test_player")
 }
 
 // [docs/specs/personas.md] SCENARIO: 7
@@ -720,8 +738,8 @@ func TestPersonaRefusedFileTypeOrSizeAndFailedSaveStoreNothing(t *testing.T) {
 	if rec := a.Get(validPath); rec.Code != http.StatusNotFound {
 		t.Fatalf("valid PNG from failed saves was stored: %d", rec.Code)
 	}
-	if hashes, err := a.Store.ListImageHashes(context.Background()); err != nil || len(hashes) != 0 {
-		t.Fatalf("ListImageHashes after failed persona saves = (%v, %v), want empty", hashes, err)
+	if newForm := getHTML(t, a, "/fragment/personas/new"); strings.Contains(newForm, `data-path="`+world.UploadedImagePrefix) {
+		t.Fatalf("persona picker listed uploaded images after failed saves:\n%s", newForm)
 	}
 }
 
@@ -765,12 +783,8 @@ func TestPersonaUploadIsDeletedWithLastCardThatNamesIt(t *testing.T) {
 	if rec := a.Get(uploadPath); rec.Code != http.StatusNotFound {
 		t.Fatalf("GET upload after the history is gone = %d, want 404", rec.Code)
 	}
-	hashes, err := a.Store.ListImageHashes(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(hashes) != 0 {
-		t.Fatalf("expected no stored images, got %v", hashes)
+	if newForm := getHTML(t, a, "/fragment/personas/new"); strings.Contains(newForm, `data-path="`+world.UploadedImagePrefix) {
+		t.Fatalf("persona picker still lists deleted upload:\n%s", newForm)
 	}
 }
 
@@ -853,28 +867,30 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 	}
 
 	for _, tc := range []struct {
-		postPath    string
-		target      string
-		wantWorld   ident.WorldKey
-		wantKey     ident.PersonaKey
-		wantSel     string
-		wantEdit    string
-		wantDesc    string
-		wantHead    string
-		wantProf    string
-		wantInvJoin string
+		postPath      string
+		target        string
+		wantWorld     ident.WorldKey
+		wantWorldName string
+		wantKey       ident.PersonaKey
+		wantSel       string
+		wantEdit      string
+		wantDesc      string
+		wantHead      string
+		wantProf      string
+		wantInvJoin   string
 	}{
 		{
-			postPath:    "/worlds/source_world/personas/julian/copy",
-			target:      "world:target_world",
-			wantWorld:   "target_world",
-			wantKey:     "julian_4",
-			wantSel:     "world:target_world:persona:julian_4",
-			wantEdit:    "/fragment/worlds/target_world/personas/julian_4/edit",
-			wantDesc:    "Quiet scholar.",
-			wantHead:    "data/images/julian_head.png",
-			wantProf:    "data/images/julian_prof.png",
-			wantInvJoin: "ledger|quill",
+			postPath:      "/worlds/source_world/personas/julian/copy",
+			target:        "world:target_world",
+			wantWorld:     "target_world",
+			wantWorldName: "Target World",
+			wantKey:       "julian_4",
+			wantSel:       "world:target_world:persona:julian_4",
+			wantEdit:      "/fragment/worlds/target_world/personas/julian_4/edit",
+			wantDesc:      "Quiet scholar.",
+			wantHead:      "data/images/julian_head.png",
+			wantProf:      "data/images/julian_prof.png",
+			wantInvJoin:   "ledger|quill",
 		},
 		{
 			postPath:    "/worlds/source_world/personas/julian/copy",
@@ -889,28 +905,30 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 			wantInvJoin: "ledger|quill",
 		},
 		{
-			postPath:    "/personas/wanderer/copy",
-			target:      "world:target_world",
-			wantWorld:   "target_world",
-			wantKey:     "wanderer_2",
-			wantSel:     "world:target_world:persona:wanderer_2",
-			wantEdit:    "/fragment/worlds/target_world/personas/wanderer_2/edit",
-			wantDesc:    "Travels light.",
-			wantHead:    "data/images/wanderer_head.png",
-			wantProf:    "data/images/wanderer_prof.png",
-			wantInvJoin: "cloak",
+			postPath:      "/personas/wanderer/copy",
+			target:        "world:target_world",
+			wantWorld:     "target_world",
+			wantWorldName: "Target World",
+			wantKey:       "wanderer_2",
+			wantSel:       "world:target_world:persona:wanderer_2",
+			wantEdit:      "/fragment/worlds/target_world/personas/wanderer_2/edit",
+			wantDesc:      "Travels light.",
+			wantHead:      "data/images/wanderer_head.png",
+			wantProf:      "data/images/wanderer_prof.png",
+			wantInvJoin:   "cloak",
 		},
 		{
-			postPath:    "/personas/wanderer/copy",
-			target:      "world:third_world",
-			wantWorld:   "third_world",
-			wantKey:     "wanderer_3",
-			wantSel:     "world:third_world:persona:wanderer_3",
-			wantEdit:    "/fragment/worlds/third_world/personas/wanderer_3/edit",
-			wantDesc:    "Travels light.",
-			wantHead:    "data/images/wanderer_head.png",
-			wantProf:    "data/images/wanderer_prof.png",
-			wantInvJoin: "cloak",
+			postPath:      "/personas/wanderer/copy",
+			target:        "world:third_world",
+			wantWorld:     "third_world",
+			wantWorldName: "Third World",
+			wantKey:       "wanderer_3",
+			wantSel:       "world:third_world:persona:wanderer_3",
+			wantEdit:      "/fragment/worlds/third_world/personas/wanderer_3/edit",
+			wantDesc:      "Travels light.",
+			wantHead:      "data/images/wanderer_head.png",
+			wantProf:      "data/images/wanderer_prof.png",
+			wantInvJoin:   "cloak",
 		},
 	} {
 		rec := a.Post(tc.postPath, url.Values{"target": {tc.target}})
@@ -924,10 +942,17 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 				rec.Header().Get("X-Chronicler-Copy-Edit"),
 				tc.wantSel, tc.wantEdit)
 		}
-		stored := requirePersona(t, a, tc.wantKey)
-		if stored.WorldKey != tc.wantWorld || stored.Description != tc.wantDesc ||
-			stored.HeadshotImage != tc.wantHead || stored.ProfileImage != tc.wantProf ||
-			strings.Join(stored.Inventory, "|") != tc.wantInvJoin {
+		stored := readPersonaEditForm(t, a, tc.wantEdit)
+		if tc.wantWorld == "" {
+			if !strings.Contains(stored.Sub, "Free Persona (no World)") {
+				t.Fatalf("expected free persona %s: %+v", tc.wantKey, stored)
+			}
+		} else if !strings.Contains(stored.Sub, "World: "+tc.wantWorldName) {
+			t.Fatalf("expected world persona %s in %s (%s): %+v", tc.wantKey, tc.wantWorld, tc.wantWorldName, stored)
+		}
+		if stored.Fields["description"] != tc.wantDesc ||
+			stored.Fields["headshot_image"] != tc.wantHead || stored.Fields["profile_image"] != tc.wantProf ||
+			strings.ReplaceAll(stored.Fields["inventory"], "\n", "|") != tc.wantInvJoin {
 			t.Fatalf("unexpected copied persona %s: %+v", tc.wantKey, stored)
 		}
 		editBody := a.Get(tc.wantEdit).Body.String()
@@ -943,10 +968,10 @@ func TestCopyingPersonaBetweenWorldAndFreeTakesFirstFreeSuffixAndLeavesRunningGa
 		}
 	}
 
-	if got := requirePersona(t, a, "julian"); got.WorldKey != "source_world" || got.Name != "Julian" {
+	if got := worldPersonaForm(t, a, "source_world", "julian"); !strings.Contains(got.Sub, "World: Source World") || got.Fields["name"] != "Julian" {
 		t.Fatalf("source julian changed: %+v", got)
 	}
-	if got := requirePersona(t, a, "wanderer"); got.WorldKey != "" || got.Name != "Wanderer" {
+	if got := freePersonaForm(t, a, "wanderer"); !strings.Contains(got.Sub, "Free Persona (no World)") || got.Fields["name"] != "Wanderer" {
 		t.Fatalf("source wanderer changed: %+v", got)
 	}
 	if len(a.Rows()) != len(rowsBefore) {
@@ -1066,8 +1091,8 @@ func TestOneWorldInstallOffersSubmittableFreePersonasCopyTarget(t *testing.T) {
 			copyRec.Header().Get("X-Chronicler-Copy-Selection"),
 			copyRec.Header().Get("X-Chronicler-Copy-Edit"))
 	}
-	copied := requirePersona(t, a, "julian_2")
-	if copied.WorldKey != "" || copied.Name != "Julian" {
+	copied := freePersonaForm(t, a, "julian_2")
+	if !strings.Contains(copied.Sub, "Free Persona (no World)") || copied.Fields["name"] != "Julian" {
 		t.Fatalf("unexpected copied persona: %+v", copied)
 	}
 }

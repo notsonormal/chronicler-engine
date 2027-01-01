@@ -1,7 +1,6 @@
 package scenarios_test
 
 import (
-	"context"
 	"fmt"
 	"net/url"
 	"slices"
@@ -10,30 +9,13 @@ import (
 
 	"github.com/notsonormal/chronicler-engine/internal/adapters/llm/mock"
 	"github.com/notsonormal/chronicler-engine/internal/application/prompt"
-	"github.com/notsonormal/chronicler-engine/internal/domain/ident"
+	"github.com/notsonormal/chronicler-engine/internal/domain/story"
 	"github.com/notsonormal/chronicler-engine/internal/testkit/harness"
 )
 
 func lastSwipeCount(t *testing.T, a *harness.App) int {
 	t.Helper()
-	msgs, err := a.Store.Story(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return len(msgs[len(msgs)-1].Swipes)
-}
-
-func firstDraftID(t *testing.T, a *harness.App, msgID ident.MessageID) ident.DraftID {
-	t.Helper()
-	chats, err := a.Store.RewriteChats(context.Background(), a.Game)
-	if err != nil {
-		t.Fatal(err)
-	}
-	chat := chats[msgID]
-	if len(chat.Requests) == 0 || len(chat.Requests[0].Drafts) == 0 {
-		t.Fatalf("message %d has no draft: %+v", msgID, chat)
-	}
-	return chat.Requests[0].Drafts[0].ID
+	return a.Last().SwipeCount
 }
 
 // [docs/specs/story_memory.md] SCENARIO: 28
@@ -289,9 +271,6 @@ func TestStoryMemoryDraftUsePreservesEarlierCardChangeAndDropsOwnSceneChange(t *
 		t.Fatalf("expected scene 1 write-ahead to cover #%d", firstLastID)
 	}
 
-	// Action 2 writes a second scene covering the new last Narration (#5) with its own card change
-	// anchored on scene 2's Input (secondNarrID - 1 < secondNarrID, still inside scene 2's entry).
-	// Note the second message ID after Action 1 is firstLastID+2 (Input is +1, Narration is +2).
 	secondNarrID := firstLastID + 2
 	a.Model.Queue("narration", mock.Reply{Text: longOrig}).
 		Queue("memory", sceneWithChanges([]string{"Ann"}, memSecondEntry, relationshipChange("Ann", "Amy", "Own scene bond dropped.", secondNarrID-1)))
@@ -326,12 +305,27 @@ func TestStoryMemoryDraftUsePreservesEarlierCardChangeAndDropsOwnSceneChange(t *
 	if !strings.Contains(writerPrompt, draftNeedle) || strings.Contains(writerPrompt, origNeedle) {
 		t.Fatalf("write-ahead writer prompt must hold Draft and not original swipe:\n%s", writerPrompt[:min(len(writerPrompt), 500)])
 	}
-	changes, err := a.Store.CardChanges(context.Background(), a.Game)
+	card, err := a.Reader.GameCharacterCard(t.Context(), a.Game, story.CardCharacter, "ann")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(changes) != 1 || changes[0].NewText != "Earlier scenario kept." {
-		t.Fatalf("card changes after DraftUse = %+v, want only Earlier scenario kept.", changes)
+	var scenarioOK bool
+	for _, f := range card.Fields {
+		if f.Field == story.FieldScenario && f.EffectiveText == "Earlier scenario kept." &&
+			len(f.AppliedStoryChanges) == 1 && f.AppliedStoryChanges[0].NewText == "Earlier scenario kept." {
+			scenarioOK = true
+		}
+	}
+	if !scenarioOK {
+		t.Fatalf("expected Earlier scenario kept. applied on Ann, got %+v", card.Fields)
+	}
+	for _, r := range card.Relationships {
+		if r.PartnerKind == story.CardPersona || len(r.AppliedStoryChanges) > 0 {
+			t.Fatalf("expected dropped own-scene relationship change, got %+v", r)
+		}
+	}
+	if hist := a.Screen("story-history&history_page=1"); !strings.Contains(hist, "Earlier scenario kept.") || strings.Contains(hist, "Own scene bond dropped.") {
+		t.Fatalf("story-history = %s", hist)
 	}
 }
 
@@ -345,7 +339,6 @@ func rewritePanelDoesNotShowPendingDuringActionMemoryWriter(t *testing.T) {
 	}
 	a.Done()
 
-	// Drain Model.Started from earlier Rewrite before starting an Action that hits memoryBefore.
 	for len(a.Model.Started()) > 0 {
 		<-a.Model.Started()
 	}
